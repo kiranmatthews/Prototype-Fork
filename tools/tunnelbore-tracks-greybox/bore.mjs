@@ -1,7 +1,7 @@
 // All the framing here is built from the same few flat-colour beams and
 // blocks. Nothing in a background layer can catch a rider or a grind.
 import { c, scene, draw, colours as C } from './survey.mjs';
-import { WINCH, CUT, WELL, SPAN, TRUSS, BRINK, LAND, ESCAPE, runs } from './route.mjs';
+import { WINCH_DOOR, WINCH, CUT, WELL_DOOR, WELL, SPAN, TRUSS, BRINK, LAND, BANK, BEND, bends, runs } from './route.mjs';
 import { range, shade, hash, rad } from '../ripcord-river-greybox/kit.mjs';
 
 const sides = [-1, 1];
@@ -49,7 +49,7 @@ function sleepers(a, b) {
     c.decal('Sleepers', ties, C.wood, { lift: .025 });
   }
 }
-function viaduct(a, b, waterY, pitch = 18) {
+function viaduct(a, b, waterY, pitch = 18, flood = true) {
   const cross = range(a, b, pitch);
   for (const [i, s] of cross.entries()) {
     scene(s);
@@ -66,7 +66,7 @@ function viaduct(a, b, waterY, pitch = 18) {
       block(body, s, 0, -13, 15, .65, 1.8, C.wood);
     });
   }
-  draw('Deep water beneath the railway', body => {
+  if (flood) draw('Deep water beneath the railway', body => {
     for (const s of cross) {
       body.box(c.p(s, 0, 0, waterY - 2), [110, 4, pitch * 2.8], c.yaw(s), C.water);
     }
@@ -80,7 +80,7 @@ function gorge(a, b, end, tone) {
     for (const side of sides) {
       if (side === 1 && (s < a + 33 || s > b - 38)) continue;
       // Sightlines across the bend to the steps on the far bank.
-      const opening = side > 0 ? Math.abs(s-217)<44 || Math.abs(s-1694)<39 : Math.abs(s-1451)<39;
+      const opening = side > 0 ? Math.abs(s-217)<44 || Math.abs(s-1894)<39 : Math.abs(s-1651)<39;
       draw('Faulted basalt', body => {
         for (let r = 0; r < 3; r++) {
           const u = side * (30 + 17 * r + hash('wall', s, side, r) * 11);
@@ -142,19 +142,19 @@ function plug() {
       if (!slot) block(b, 37.5, (i - 2.5) * 3, 1 + row * 2, 2.98, 1.98, 1.05, shade(C.ink,.12*hash(row,i)));
     }
     for (const side of sides) block(b, 37.5, side * 4.5, 7, .5, 10, 1.12, C.sleeper);
-    sun(b, c.p(38.52, 0, 4.1), 4.3, 180, true);
+    sun(b, c.p(38.52, 0, 4.1), 4.3, 90, true);
   }, { solid: true, cue: { by: 'boulder', zone: zone(38.5), burst: 19, dust: 6, quake: .8 } });
   tunnel(40, 106, 15.6);
   // The exposed end of the bore is cut into a daylight face above the
   // first trestle. Keep the mouth clear of the roof timbers and the lens.
   scene(0);
   draw('Rock around the portal', b => {
-    b.box(c.p(60,0,0,19), [37,58,87], 0, C.cliff);
+    b.box(c.p(60,0,0,19), [37,58,87], -90, C.cliff);
     for (const side of sides) {
       for (const [u,d,top] of [[16,102,73],[27,96,79],[38,87,69],[49,72,62]]) {
         const y = top + (side > 0 ? 4 : 0);
-        b.box(c.p(d-38,u*side,0,y/2-5), [12,y+10,76], 0, u%2 ? C.stone : C.cliff);
-        b.box(c.p(d-38,u*side,0,y), [12.3,1.3,76.4], 0, shade(C.jade,-.38));
+        b.box(c.p(d-38,u*side,0,y/2-5), [12,y+10,76], -90, u%2 ? C.stone : C.cliff);
+        b.box(c.p(d-38,u*side,0,y), [12.3,1.3,76.4], -90, shade(C.jade,-.38));
       }
     }
   });
@@ -189,7 +189,7 @@ function arch(s, name, entry) {
       for (const h of [1.3,8.9]) block(b, s + 1, side * 3.5, h, 5.1, .6, .23, C.ink);
       block(b, s + 1, side * 2.3, top/2, 2, 2, .28, C.jade, 45);
     }, { solid: true, cue: { by: 'runner', zone: zone(s + 5), seconds: .36, ease: 'slide', quake: .32, dust: 1,
-      from: { move: [0,0,5.65 * side] } } });
+      from: { move: [-5.65 * side,0,0] } } });
   }
 }
 
@@ -203,7 +203,7 @@ function hopper({ from: s, drop }, name, tint) {
   // lockwork into stepped banks, leaving a slot of sky behind the drop.
   draw(name + ' · footing', b => {
     const floor = c.y(s);
-    b.box(c.p(s - 13,0,0,floor/2-3), [22,floor+1,39],-90,C.cliff);
+    b.box(c.p(s - 13,0,0,floor/2-3), [22,floor+1,39],-180,C.cliff);
     for (const side of sides) {
       const back = side < 0 ? 8 : 0;
       for (let j = 0; j < 4; j++) {
@@ -211,7 +211,7 @@ function hopper({ from: s, drop }, name, tint) {
         const y = [6,15,11,22][j] + back;
         const x = s + 3 + 4 * j;
         const height = floor + y + 6;
-        b.box(c.p(x,u,0,height/2-6),[11,height,26+5*j],-90,j%2 ? C.stone : C.cliff);
+        b.box(c.p(x,u,0,height/2-6),[11,height,26+5*j],-180,j%2 ? C.stone : C.cliff);
         block(b,x,u,y,11.4,1.3,26.4+5*j,j%2 ? C.ink : tint);
       }
       for (let i = 0; i < 3; i++) {
@@ -239,14 +239,14 @@ function hopper({ from: s, drop }, name, tint) {
     block(b,s,0,h,25,2.3,14,C.ink);
     block(b,s,0,h+1.4,26,.8,14.5,C.sand);
     block(b,s,0,h+2.3,21,1.1,13.6,tint);
-    sun(b,c.p(s+7.37,0,h+.6),2.4,90,true);
+    sun(b,c.p(s+7.37,0,h+.6),2.4,0,true);
   });
   for (const side of sides) draw(name + ' · hinged bed', b => {
     block(b,s,side*3.86,drop-.39,7.68,.78,8,C.wood);
     for (const d of [-3.7,0,3.7]) block(b,s+d,side*3.86,drop-.91,7.68,.45,.62,C.iron);
     block(b,s,side*3.86,drop-.34,7.68,.44,8.17,C.gold);
   }, { cue: { by: 'boulder', zone: [...c.p(s,0,drop+6.6),2,2,2], seconds: .28, ease: 'launch',
-    to: { turn: -90*side, axis: [1,0,0], pivot: c.p(s,side*7.7,drop-.39) } } });
+    to: { turn: -90*side, axis: [0,0,1], pivot: c.p(s,side*7.7,drop-.39) } } });
 }
 
 function spillway() {
@@ -265,19 +265,41 @@ function spillway() {
 }
 
 export function bore() {
-  const ties = [[37,74],[74,173],[173,256],[256,WINCH],[WINCH+153,783],[783,1010],[1013.5,WELL],
-    [WELL+186,1483],[1483,1685],[1685,TRUSS],[TRUSS+39,BRINK-30],[LAND,ESCAPE]];
+  for (const { at, entering } of bends) {
+    // Carry the pair of inset tracks cleanly around the piers, with the
+    // exposed trestles underneath the outside of each curve.
+    scene(at);
+    const stop = at + BEND + (entering ? 9 : 0);
+    for (const sign of sides) {
+      const path = range(at, stop, 1).map(s => [s, sign * 2.33]);
+      c.paint('Turning rail', path, .31, C.iron, { lift: .047 });
+      c.paint('Rail head', path, .089, C.sand, { lift: .059 });
+    }
+    draw('Bend sleepers', b => {
+      for (const s of range(at + 1, stop - 1, 2.4))
+        block(b, s, 0, .01, 6.05, .025, .47, C.sleeper);
+      if (entering) {
+        block(b, stop, 0, .02, 5.75, .055, .52, C.iron);
+        block(b, stop + .5, 0, .01, 5.52, .047, .32, C.gold);
+      }
+    });
+    // The trestles stand in the same pool as the climbing decks.
+    const pool = entering ? at + BEND : at < CUT ? WINCH : WELL;
+    viaduct(at, at + BEND, c.y(pool) - 12.6, 14, false);
+  }
+  const ties = [[37,74],[74,173],[173,256],[256,WINCH_DOOR],[WINCH+153+BEND,883],[883,1110],[1113.5,WELL_DOOR],
+    [WELL+186+BEND,1683],[1683,1885],[1885,TRUSS],[TRUSS+39,BRINK-30],[LAND,BANK]];
   for (const [a,b] of ties) sleepers(a,b);
   plug();
-  viaduct(103, WINCH - 7, -1);
-  gorge(93, WINCH - 19, -3, C.cliff);
+  viaduct(103, WINCH_DOOR - 7, -1);
+  gorge(93, WINCH_DOOR - 19, -3, C.cliff);
   arch(106, 'Mouth of the mine', false);
-  arch(WINCH, 'Winch doors', true);
+  arch(WINCH_DOOR, 'Winch doors', true);
   hopper(runs[1], 'Sluice hopper', C.jade);
   spillway();
-  viaduct(CUT + 6, WELL - 7, 15);
-  gorge(CUT + 10, WELL - 8, 13, '#2f5a67');
-  arch(WELL, 'The well doors', true);
+  viaduct(CUT + 6, WELL_DOOR - 7, 15);
+  gorge(CUT + 10, WELL_DOOR - 8, 13, '#2f5a67');
+  arch(WELL_DOOR, 'The well doors', true);
   hopper(runs[2], 'Counterweight tower', C.rust);
   viaduct(SPAN + 7, TRUSS - 2, 2);
   gorge(SPAN + 28, TRUSS - 12, 1, '#675652');

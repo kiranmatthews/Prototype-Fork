@@ -26,7 +26,7 @@ import { WallPlantBody, type WallAhead } from './wallPlantBody';
 import { legacyWallPlantPose, legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
-import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
+import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -2698,6 +2698,7 @@ export class Player {
   private readonly reachRecovery = new ReachRecovery();
   private readonly rungTakeup = new RungTakeup();
   private releasedLadder: Ladder | null = null;
+  private ladderHop: { up: boolean; requested: boolean } | null = null;
   private readonly releasedAt = new THREE.Vector3(); // where he let go of it
   private ladderReach: LadderLeap | null = null;
   private ladderLaunch: LadderPush | null = null;
@@ -7190,6 +7191,7 @@ export class Player {
     this.ropeObj = null;
     this.heldLine.drop();
     this.ladderGrip = this.releasedLadder = null;
+    this.ladderHop = null;
     this.fitRungGrips(0);
     this.ladderReach = null;
     this.ladderLaunch = null;
@@ -8468,6 +8470,7 @@ export class Player {
     if (level.ladders.length) {
       level.syncLadders();
       const classic = legacyLadderReplay();
+      this.updateLadderHop(input);
       // A leap clears the old frame. It can reach a different ladder
       // immediately, or the same frame on the way down with a fresh Up.
       const above = this.releasedLadder && ladderReachEnabled() && this.releasedLadder.anchor.y - this.pos.y < .50;
@@ -16594,6 +16597,7 @@ export class Player {
     // cross-heading drift and the air-steer lockout into the NEXT air.
     this.cancelSlideTraversal();
     this.ladderGrip = null;
+    this.ladderHop = null;
     this.ladderReach = null;
     this.ropeObj = rs;
     this.ropeD = d;
@@ -16643,6 +16647,29 @@ export class Player {
       Math.abs(hit.y - point.y) < .13 && !this.ledgeBodyBlocked(point, hit.y, level);
   }
 
+  // A fresh Up near the apex commits the hands to a higher bar. Give the
+  // reach a short head start on the way down, still using the real contact
+  // with the moving frame. Holding Up from take-off keeps the usual timing.
+  private updateLadderHop(input: Input): void {
+    const hop = this.ladderHop, ladder = this.releasedLadder;
+    if (!hop) return;
+    const higher = ladder && this.pos.y - this.releasedAt.y >= ladder.pitch;
+    if (!ladder || this.state !== 'air' || this.doubleJumpAir || this.grabbing || this.spinning ||
+        input.moveY < -.35 || Math.abs(input.moveX) > .35 || (!higher && this.vVel < 0)) {
+      this.ladderHop = null;
+      return;
+    }
+    const up = input.moveY > .35;
+    if (up && !hop.up && higher && this.vVel <= 5) hop.requested = true;
+    hop.up = up;
+  }
+
+  // Predict and use the same contact tick. Keep the full recovery for
+  // backflips, and never shorten the lockout for a nearby swing rope.
+  private get ladderRegrabWait(): number {
+    return this.ladderHop?.requested && this.ropeReleaseDuration <= 0 ? this.ropeCoolT - .04 : this.ropeCoolT;
+  }
+
   private tryLadderGrab(level: Level, input: Input): void {
     const approach = legacyLadderReplay() ? undefined : {
       vx: this.lastVelX, vz: this.lastVelZ, vy: this.grounded ? 0 : this.vVel,
@@ -16650,10 +16677,12 @@ export class Player {
       board: this.freeSkate, requested: input.moveY > .35,
     };
     for (const ladder of level.ladders) {
-      if (ladder === this.releasedLadder) continue;
+      const returning = ladder === this.releasedLadder;
+      if (returning && (!this.ladderHop?.requested || this.vVel >= 0 || this.ladderRegrabWait > 0)) continue;
       const grip = LadderGrip.catch(ladder, this.pos, input.moveY < -.35, this.grounded,
-        point => this.ladderLanding(level, point), approach);
+        point => this.ladderLanding(level, point), returning && approach ? { ...approach, requested: true } : approach);
       if (!grip) continue;
+      if (returning) this.releasedLadder = null;
       // Remember the approaching glove before the rope hold clears the reach.
       const leap = this.ladderCrossing;
       grip.stowing = grip.board && !this.ladderBoard.crossing;
@@ -16692,10 +16721,11 @@ export class Player {
       approach.vx = this.axisF.x * TUNING.walkSpeed;
       approach.vz = this.axisF.z * TUNING.walkSpeed;
     }
+    if (approach && this.ladderHop?.requested) approach.requested = true;
     this.ladderSpot = approach && ladderReachEnabled() && this.state === 'air' && !this.ladderPush && !this.ladderReach &&
       !this.ladderBoard.crossing && !this.spinning && this.flipT <= 0 && !this.grabbing && input.moveY > -.35
       ? spotLadder(level.ladders, this.releasedLadder, this.pos, approach, this.animationRig, this.ladderSpot,
-        this.ropeReleaseDuration > 0 || this.doubleJumpAir ? Infinity : this.ropeCoolT)
+        this.ropeReleaseDuration > 0 || this.doubleJumpAir ? Infinity : this.ladderRegrabWait)
       : withdrawReach(this.ladderSpot);
   }
 
@@ -16945,6 +16975,8 @@ export class Player {
     } else if (this.ladderGrip) {
       const { ladder, height } = this.ladderGrip;
       flexibleRopeVelocity(ladder.line, ladder.len - height, ROPE_V);
+      this.ladderHop = ladderHopEnabled() && !ladder.rigging && Math.abs(this.rawInput.moveX) < .3 && this.rawInput.moveY > -.35
+        ? { up: this.rawInput.moveY > .35, requested: false } : null;
       this.releasedLadder = ladder;
       this.releasedAt.copy(this.pos);
       this.ladderGrip = null;
@@ -19104,6 +19136,7 @@ export class Player {
     this.resetTeeter();
     this.ropeObj = null;
     this.ladderGrip = this.releasedLadder = null;
+    this.ladderHop = null;
     this.ledgeT = 0;
     this.ledgePiece = this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.ledgeClimbQueued = false;

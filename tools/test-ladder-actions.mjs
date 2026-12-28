@@ -171,9 +171,9 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
   recorder.record(makeInput(up));
   const file = recorder.export();
   assert.ok(isReplayFile(file));
-  assert.equal(file.ladderPolicy, 2);
+  assert.equal(file.ladderPolicy, 3);
   assert.equal(file.geometryPolicy, GEOMETRY_POLICY);
-  assert.equal(isReplayFile({ ...file, ladderPolicy: 3 }), false);
+  assert.equal(isReplayFile({ ...file, ladderPolicy: 4 }), false);
   // The original rigging recordings predate the new edge saves.
   const original = { ...file, ladderPolicy: 1, geometryPolicy: 10 };
   assert.ok(isReplayFile(original));
@@ -189,6 +189,33 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
     assert.equal(catchAt(.92, 1.4, from.z), null, 'old takes preserve their misses');
   } finally { player.end(); }
   assert.ok(ladderReachEnabled() && !legacyLadderReplay() && !legacySupportReplay() && !legacyTeeterReplay());
+
+  // Jump from the same low hold on every try. A single tick of Up just
+  // before the apex should be enough, even when released before the catch.
+  function rungTap(when, after = {}) {
+    start();
+    until(() => p.heldLadder, up, 60);
+    until(() => p.ladderGrip.height >= 1.2, up, 96);
+    jump(2, when === 0 ? up : {});
+    for (let n = 1; n <= 38 && !p.heldLadder; n++)
+      tick(when === 0 || n === when ? up : n > when ? after : {});
+    return p.heldLadder === steel ? hookRung(p.ladderGrip, true, vec()).y : 0;
+  }
+  assert.equal(rungTap(6), 0, 'early Up must not queue a whole jump');
+  assert.equal(rungTap(-1), 0, 'a free jump still leaves the ladder');
+  const heldRow = rungTap(0);
+  assert.ok(heldRow > 0 && rungTap(18) > heldRow, 'a well-timed tap hooks a higher bar than held Up');
+  assert.ok(rungTap(26) > heldRow, 'a tap just after the apex also works');
+  assert.equal(rungTap(18, down), 0, 'Down cancels a pending catch');
+  assert.equal(rungTap(18, left), 0, 'steering away cancels the buffered tap');
+  const heldOnly = { ...file, ladderPolicy: 2 };
+  assert.ok(isReplayFile(heldOnly));
+  player.begin(heldOnly);
+  try {
+    assert.ok(ladderReachEnabled());
+    assert.equal(rungTap(18), 0, 'earlier recordings require held Up');
+    assert.equal(rungTap(0), heldRow, 'holding Up keeps the same hold');
+  } finally { player.end(); }
 
   // Enter the real forward practice bay down the centre and steer to
   // either rail. A digital stick all the way out must still find a hold.
@@ -494,6 +521,20 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
     }
     assert.ok(!p.heldLadder && !p.ladderSpot && Math.abs(p.grabSpinAngle) > .15,
       'holding Down passes the ladder and restores the turn');
+    // Carry a board into the ladder, let go of Up after take-off, then
+    // give a single new Up before the peak.
+    start();
+    jump(48, left);
+    until(() => p.heldLadder, up, 20);
+    run(32, up);
+    const startHeight = p.ladderGrip.height;
+    jump(6, up);
+    run(4, up);
+    run(13);
+    tick(up);
+    until(() => p.heldLadder, {}, 16);
+    assert.ok(p.heldLadder === fixed && p.ladderGrip.board && p.ladderGrip.height >= startHeight + fixed.pitch,
+      'carry the board to a higher hold on a timed re-press');
     // Attack while the deck is still climbing past the elbow. The free
     // hand used to bend back over the cuff as it changed direction.
     for (const moveX of [-1, 1]) {

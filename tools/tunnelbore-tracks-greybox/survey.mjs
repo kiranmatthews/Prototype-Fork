@@ -1,21 +1,28 @@
 // Distances throughout the drawing are metres along the track. Positive u is to
-// the runner's right, towards the lens in the two shafts. Only the maths and
+// the runner's right, towards the lens in the galleries. Only the maths and
 // plain shape helpers are shared with Ripcord. No course is read by the drawing.
 import { Plan, Relief, Course, Body, range, rollBall, slim, smooth, lerp } from '../ripcord-river-greybox/kit.mjs';
 
-import { START, WINCH, CUT, WELL, SPAN, TRUSS, BRINK, LAND, ESCAPE, END, runs } from './route.mjs';
-const plan = new Plan({ z: START })
-  .go(139).go(168, 90).go(68, -22).go(66, 22).go(279)
-  .go(98, -29).go(103, 45).go(104, -16).go(384)
-  .go(112, -36).go(121, 36).go(END - 1642);
+import { START, BEND, WINCH_DOOR, WINCH, CUT, WELL_DOOR, WELL, SPAN, TRUSS, BRINK, LAND, BANK, ESCAPE, END, bends, runs } from './route.mjs';
+
+// Each downhill run arrives southbound (+Z). Turn the *line* east to
+// cross a gallery, then south again. The camera looks north over both legs.
+const plan = new Plan({ x: -START, heading: 90 })
+  .go(139).go(168, 90).go(68, -22).go(66, 22);
+for (const { at, entering } of bends) {
+  plan.go(at - plan.length + 6).go(BEND - 12, entering ? -90 : 90).go(6);
+  if (!entering && at < CUT) plan.go(CUT + 52 - plan.length).go(98, -29).go(103, 45).go(104, -16);
+  if (!entering && at > CUT) plan.go(SPAN + 36 - plan.length).go(112, -36).go(121, 36);
+}
+plan.go(END - plan.length);
 const relief = new Relief(57).start(0)
   .to(74).to(173, -8).drop(2.6).to(256, -6).drop(2.4).to(450, -13).to(WINCH)
   .to(WINCH + 60).to(WINCH + 69, 16.1, null, true).to(WINCH + 92)
   .to(WINCH + 106, 16.8, null, true).to(CUT + 8)
-  .to(783, -6).drop(2.3).to(907, -7).to(1010, -6).drop(3.6).to(1116, -5).to(WELL)
+  .to(883, -6).drop(2.3).to(1007, -7).to(1110, -6).drop(3.6).to(1216, -5).to(WELL)
   .to(WELL + 39).to(WELL + 46, 9.8, null, true).to(WELL + 96)
   .to(WELL + 115, 23.8, null, true).to(SPAN + 8)
-  .to(1483, -8).drop(2.8).to(1599, -7).to(1685, -6).drop(3.2).to(TRUSS, -5).to(ESCAPE + 35)
+  .to(1683, -8).drop(2.8).to(1799, -7).to(1885, -6).drop(3.2).to(TRUSS, -5).to(ESCAPE + 35)
   .to(ESCAPE + 42, 9.8, null, true).to(END);
 
 export const c = new Course(plan, relief);
@@ -25,10 +32,10 @@ export const colours = {
   stone: '#42606a', cliff: '#49666b', iron: '#303942', rust: '#a65434', wood: '#895031', sleeper: '#bf7646',
 };
 const chapters = [
-  [0, 'The buried sun'], [120, 'The runaway line'], [WINCH, 'The winding house'],
-  [WINCH + 77, 'The broken hoist'], [CUT, 'The flooded cutting'], [884, 'The sluice'],
-  [WELL, 'The hanging stair'], [WELL + 85, 'The sun well'], [WELL + 128, 'The split bridge'],
-  [SPAN, 'The last train'], [1599, 'The falling viaduct'], [TRUSS + 39, 'The ore sink'], [ESCAPE, 'Daybreak'],
+  [0, 'The buried sun'], [120, 'The runaway line'], [WINCH_DOOR, 'The winding house'],
+  [WINCH + 77, 'The broken hoist'], [CUT, 'The flooded cutting'], [984, 'The sluice'],
+  [WELL_DOOR, 'The hanging stair'], [WELL + 85, 'The sun well'], [WELL + 128, 'The split bridge'],
+  [SPAN, 'The last train'], [1799, 'The falling viaduct'], [TRUSS + 39, 'The ore sink'], [BANK, 'Daybreak'],
 ];
 export function scene(s) {
   c.group = chapters.findLastIndex(([start]) => s >= start) + 1;
@@ -47,13 +54,19 @@ export function lens(...keys) {
     shots.push({ s, at: c.p(s), distance, height, fov, lead, lift, orbit });
   }
 }
-export function sideCamera(s, a, b, lift, distance, name) {
-  const from = c.p(s + a), to = c.p(s + b), p = c.p(s + (a + b) / 2);
+export function sideCamera(a, b, distance, name) {
+  const from = c.p(a), to = c.p(b), p = from.map((v, i) => (v + to[i]) / 2);
   courseCamera.push({ from, to });
-  c.put({ t: 'camnode', nm: name, p, s: [b - a + 12, 130, 28], cameraView: true, radius: 4,
+  // Daybreak ends facing east. Allow the full width of the outer
+  // shoulder inside the view before its eight-metre feather starts.
+  const shoulder = b === END ? 8 : 0;
+  p[2] += shoulder / 2;
+  // One translating composition from straight track to straight track.
+  // The screen axes stay +X/right and +Z/down throughout both curves.
+  c.put({ t: 'camnode', nm: name, p, s: [to[0] - from[0] + 34, 130, to[2] - from[2] + 18 + shoulder], cameraView: true, radius: 8,
     cameraPresentationOnly: true, cameraTelephoto: true, cameraKeepDistance: true,
-    cameraPosition: [p[0], p[1] + 6, p[2] + 28], cameraTarget: p, cameraFollowLead: .25,
-    cameraFollowDistance: distance, cameraFollowTargetHeight: lift, cameraAspect: 16 / 9, cameraFov: 39 });
+    cameraPosition: [p[0], p[1] + 10, p[2] + 27], cameraTarget: p, cameraFollowLead: .17,
+    cameraFollowDistance: distance, cameraFollowTargetHeight: 1.3, cameraAspect: 16 / 9, cameraFov: 39 });
 }
 
 export function course() {
@@ -65,10 +78,16 @@ export function course() {
   const tracks = runs.map(({ from, end, pace, change: [a, b, fast] }) =>
     rollBall(s => c.y(s, 0, true), from, end, { radius, step: .25,
       pace: s => lerp(pace, fast, smooth(Math.min(1, Math.max(0, (s - a) / (b - a))))) }));
-  // Keep the same 2 m sample budget on the long straights, with exact
-  // points at the lips, cradles, doors and launch marks.
-  const pins = [173, 256, 783, 1010, 1483, 1685, LAND, ...runs.flatMap(r => [r.from, r.at, r.end])];
-  const samples = [...range(0, END, 2).filter(s => pins.every(k => Math.abs(k - s) > .8)), ...pins].sort((a,b) => a-b);
+  // Spend the path samples on curves and rolling contacts. The three
+  // straight climbing floors need only a few points to track elevation.
+  const pins = [...new Set([0, END, 173, 256, 883, 1110, 1683, 1885, LAND,
+    ...bends.flatMap(({ at }) => [at, at + BEND]), ...runs.flatMap(r => [r.from, r.at, r.end])])].sort((a,b) => a-b);
+  const samples = pins.flatMap((s, i) => {
+    if (!i) return [s];
+    const a = pins[i-1], arc = bends.find(k => k.at === a);
+    const pitch = arc ? 1.35 : [WINCH, WELL, ESCAPE].includes(a) ? 5 : 2.3;
+    return range(a, s, pitch).slice(1);
+  });
   const path = samples.map(s => {
     const i = runs.findIndex(r => s >= r.from && s <= r.end);
     if (i < 0) return at(s);
@@ -99,7 +118,7 @@ export function course() {
       [{ at: at(a), pace }, { at: at(b), pace: fast }]),
     releases: runs.map(({ from, at: cue, drop }) =>
       ({ from: at(from), at: at(cue), drop, quake: .75 })),
-    shelters: [{ entry: at(WINCH), exit: at(CUT) }, { entry: at(WELL), exit: at(SPAN) }],
+    shelters: [{ entry: at(WINCH_DOOR), exit: at(CUT) }, { entry: at(WELL_DOOR), exit: at(SPAN) }],
     brink: at(BRINK), courseCamera,
     shots: shots.sort((a, b) => a.s - b.s).map(({ s, ...shot }) => shot),
   };

@@ -6,14 +6,16 @@ import { sun } from './bore.mjs';
 import { range, hash, shade, rad } from '../ripcord-river-greybox/kit.mjs';
 
 function workings(s, end, high, wall) {
-  const y0 = c.y(s);
-  const p = (x,y,z) => c.p(s+x, z, 0, y0+y);
+  // The works continue along the bank after the rails turn away.
+  const [x0,y0,z0] = c.p(s);
+  const p = (x,y,z=0) => [x0+x,y0+y,z0+z];
   const trigger = (x,y,w=3,h=8) => [...p(x,y,0),w,h,10];
   const beam = (b,x,y,z,w,h,d,tint,roll=0) => b.box(p(x,y,z),[w,h,d],0,tint,{roll});
   // Keep the water below the catch ledges, even at the widest camera angle.
   scene(s);
   draw('Tailwater', b => {
-    beam(b,end/2,-14.6,-15,end+6,4,50,C.water);
+    // The last pool begins beyond the open ore sink.
+    beam(b,end/2+20,-14.6,wall?0:-2,end+204,4,wall?196:76,C.water);
     for (const z of [-29,-24,-17,-11,-5]) for(const x of range(6,end-6,11))
       beam(b,x,-12.58,z+hash(x,z)*3,2+6*hash(z,x),.08,.47,'#4899aa');
   },{castShadow:false});
@@ -107,6 +109,64 @@ function workings(s, end, high, wall) {
         beam(b,x+(k-3)*w/7,yy-(dy-length)*hash(k,x)-length/2,z+1.65,.19,length,.15,C.foam);
       }
     }, { castShadow:false });
+  }
+  if (wall) {
+    // As the track sweeps away from the gallery the camera can see
+    // right along the far bank, through the arch of the next hopper.
+    scene(s+end);
+    const sluice = s===WINCH, roof = sluice ? 32.9 : 33.6;
+    const tone = sluice ? C.cliff : '#71534a';
+    draw('Far bank of the cutting', b=>{
+      for (let i=0;i<8;i++) {
+        const x=end+7+18*i, h=roof+[4,11,-1,6,15,-3,9,17][i], z=-78+7*hash(s,i);
+        beam(b,x,(h-20)/2,z,22,h+20,26,shade(tone,.15*hash(i,s)-.08));
+        beam(b,x,h,z,22.4,1.4,26.4,shade(C.jade,-.37));
+      }
+      for (let i=0;i<6;i++) {
+        const x=end+76+10*i, h=roof-8+14*hash(s,i,2), z=-42+14*i;
+        beam(b,x,(h-20)/2,z,24,h+20,27,tone);
+        beam(b,x,h,z,24.5,1.4,27.5,C.stone);
+      }
+    });
+    if (sluice) {
+      // The open bays feed the flooded cutting below.
+      draw('Sluice head', b=>{
+        beam(b,end+36,roof-22,-46,74,47,9,C.stone);
+        beam(b,end+36,roof+1.4,-46,75,1.6,10.5,C.sand);
+        for (let i=0;i<5;i++) {
+          const x=end+18*i;
+          beam(b,x,roof-21,-41,5.5,52,8,C.ink);
+          beam(b,x,roof+4,-41,6.6,1,8.7,C.jade);
+          beam(b,x,roof-7,-37,3,3,1,C.sleeper,45);
+        }
+      });
+      for (const x of [9,27,45,63]) fall(end+x,roof+1.52,-15,-41,11);
+    } else {
+      // A terraced sun shrine marks the turn onto the last railway.
+      draw('Sun steps across the well', b=>{
+        const x=end+36;
+        beam(b,x,1,-52,78,35,33,tone);
+        for (let i=0;i<6;i++) {
+          const w=72-i*10, y=roof-14+i*3.2;
+          beam(b,x,y,-49,w,3.4,w*.47,i%2?tone:C.rust);
+          beam(b,x,y+1.44,-49,w+.6,.58,w*.47+.6,C.sand);
+        }
+        // The rider sees the shrine from below its lintel. Set the sun on
+        // the near face, above the highest tread of the central stair.
+        for (let i=0;i<12;i++) {
+          const z=-31.1-i*.66, top=roof-12.3+i*.8;
+          beam(b,x,top-2,z,10,4,3,C.wood);
+          beam(b,x,top-.1,z+1.24,10.1,.2,.78,C.sand);
+        }
+        beam(b,x,roof+.7,-42,14,12.8,5,C.ink);
+        for (const side of [-1,1]) {
+          beam(b,x+side*7,roof+.7,-43,1.8,12.8,10,C.stone);
+          for (const y of [-4,5.8]) beam(b,x+side*7,roof+y,-43,2.3,.64,10.6,C.gold);
+        }
+        beam(b,x,roof+7.6,-44,21,1.4,13,C.gold);
+        sun(b,p(x,roof+1.3,-38.2),5.2,0,true);
+      });
+    }
   }
   // Chevron pairs at the last useful rung indicate a sideways launch.
   function leap(x,y,sign=1){

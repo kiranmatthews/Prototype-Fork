@@ -145,8 +145,8 @@ function oreWorks() {
   // Carry the river up to the lip. The rock faces descend below the
   // whole flight, so there is neither sky under the banks nor a false floor.
   draw('Cliffs above the sink', b => {
-    b.box(c.p(near - 44,0,-78), [164,100,88],-90,C.cliff);
-    b.box(c.p(near - 44,0,-28.2), [164,1.2,88],-90,C.water);
+    b.box(c.p(near - 44,0,-78), [164,100,88],-180,C.cliff);
+    b.box(c.p(near - 44,0,-28.2), [164,1.2,88],-180,C.water);
     for (const side of both) {
       for (let i = 0; i < 5; i++) {
         const s = near - 62 + i * 33;
@@ -154,47 +154,47 @@ function oreWorks() {
           const u = side * (40 + 24*k);
           const h = -7 + 19*k + 27*hash('ledge',i,k,side);
           const width = i < 2 ? 34 : 29;
-          b.box(c.p(s,u,h/2-63),[width,126+h,34],-90,shade(C.cliff, -.2*hash('ledge',i,k)));
-          b.box(c.p(s,u,h),[width+.4,1,34.3],-90,shade(C.jade,-.44));
+          b.box(c.p(s,u,h/2-63),[width,126+h,34],-180,shade(C.cliff, -.2*hash('ledge',i,k)));
+          b.box(c.p(s,u,h),[width+.4,1,34.3],-180,shade(C.jade,-.44));
         }
       }
     }
   });
   draw('Tailrace into the ore sink', b => {
-    b.box(c.p(near - 5,0,-64),[60,103,10],-90,C.ink);
-    sun(b,c.p(near + .67,0,-15),6.3,90,true);
+    b.box(c.p(near - 5,0,-64),[60,103,10],-180,C.ink);
+    sun(b,c.p(near + .67,0,-15),6.3,0,true);
     for (const side of both) {
       const u = 9.1*side;
-      b.box(c.p(near + .45,u,-5),[5.5,1,1.8],-90,C.stone);
+      b.box(c.p(near + .45,u,-5),[5.5,1,1.8],-180,C.stone);
       for (let j=0;j<6;j++) {
         const line = u + (j-2.5)*.7, offset = near+1.4+hash('stream',j,side)*.7;
-        b.box(c.p(offset,line,-58),[.75,106,1.45],-90,['#23809a','#43b8ba','#298eac'][j%3]);
-        b.box(c.p(offset,line,-5.25),[.75,.74,1.65],-90,C.foam);
-        b.box(c.p(offset+.74,line,-13-7*hash('streak',j,side)),[.16,8,.15],-90,C.aqua);
+        b.box(c.p(offset,line,-58),[.75,106,1.45],-180,['#23809a','#43b8ba','#298eac'][j%3]);
+        b.box(c.p(offset,line,-5.25),[.75,.74,1.65],-180,C.foam);
+        b.box(c.p(offset+.74,line,-13-7*hash('streak',j,side)),[.16,8,.15],-180,C.aqua);
       }
     }
   });
   draw('Abutments of the ore sink', b => {
     for (const s of [near - 5, LAND + 5]) {
-      b.box(c.p(s,0,-60),[22,115,10],-90,C.stone);
-      b.box(c.p(s,0,-3),[22,1.5,10],-90,C.ink);
-      b.box(c.p(s,0,-4.1),[22,.54,10],-90,C.gold);
+      b.box(c.p(s,0,-60),[22,115,10],-180,C.stone);
+      b.box(c.p(s,0,-3),[22,1.5,10],-180,C.ink);
+      b.box(c.p(s,0,-4.1),[22,.54,10],-180,C.gold);
     }
     for (const side of both) {
       for (let j = 0; j < 7; j++) {
         const s = near + j * 14 + 7;
-        b.box(c.p(s,side*20,-58),[12,98,14],-90,j%2?C.stone:C.ink);
-        b.box(c.p(s,side*20,-9),[12.8,1.5,14],-90,C.sand);
-        b.box(c.p(s,side*14,-52),[1.6,95,2.5],-90,C.iron);
-        for (const y of [-6,-15,-31,-57]) b.box(c.p(s,side*14,y),[2.1,.64,3.1],-90,C.rust);
+        b.box(c.p(s,side*20,-58),[12,98,14],-180,j%2?C.stone:C.ink);
+        b.box(c.p(s,side*20,-9),[12.8,1.5,14],-180,C.sand);
+        b.box(c.p(s,side*14,-52),[1.6,95,2.5],-180,C.iron);
+        for (const y of [-6,-15,-31,-57]) b.box(c.p(s,side*14,y),[2.1,.64,3.1],-180,C.rust);
       }
       for (const x of [4,17,30]) {
         const s = BRINK + x;
-        b.box(c.p(s,side*10.9,.53),[7.5,1,1.25],-90,C.wood);
-        b.box(c.p(s,side*7.6,1.04),[1,.47,1.55],-90,C.iron);
-        b.box(c.p(s,side*11,-3.1),[.84,9,1],-90,C.sleeper,{roll:side*45});
-        b.box(c.p(s,side*14.1,-2),[2,6.6,2.6],-90,C.iron);
-        b.box(c.p(s,side*14.1,1.24),[2.26,.5,2.96],-90,C.gold);
+        b.box(c.p(s,side*10.9,.53),[7.5,1,1.25],-180,C.wood);
+        b.box(c.p(s,side*7.6,1.04),[1,.47,1.55],-180,C.iron);
+        b.box(c.p(s,side*11,-3.1),[.84,9,1],-180,C.sleeper,{roll:side*45});
+        b.box(c.p(s,side*14.1,-2),[2,6.6,2.6],-180,C.iron);
+        b.box(c.p(s,side*14.1,1.24),[2.26,.5,2.96],-180,C.gold);
       }
     }
   });
@@ -209,15 +209,15 @@ export function crossings() {
   obelisk(406,1);
   terrace(436,-1,52,-22,9,41);
   // An aqueduct drains down both sides of the line in three steps.
-  for(const args of [[692,1,18,15,19],[745,-1,24,15,13],[797,1,16,15,14],
-    [853,-1,21,15,20],[883,1,22,15,14],[961,-1,15,15,19],[1028,1,14,15,14],[1083,-1,20,15,17]])
+  for(const args of [[792,1,18,15,19],[845,-1,24,15,13],[897,1,16,15,14],
+    [953,-1,21,15,20],[983,1,22,15,14],[1061,-1,15,15,19],[1128,1,14,15,14],[1183,-1,20,15,17]])
     waterfall(...args);
-  waterwheel(719,1,9.3);waterwheel(832,-1,12.6);waterwheel(974,1,10.4);
-  portcullis(910,C.jade);
+  waterwheel(819,1,9.3);waterwheel(932,-1,12.6);waterwheel(1074,1,10.4);
+  portcullis(1010,C.jade);
   // A colonnade coming down one side at a time, then open sky.
-  terrace(1451,-1,50,-33,11,50);
-  for (const [s,k] of [[1435,1],[1488,-1],[1556,1],[1612,-1],[1666,1]]) obelisk(s,k);
-  terrace(1694,1,47,-34,11,44);
+  terrace(1651,-1,50,-33,11,50);
+  for (const [s,k] of [[1635,1],[1688,-1],[1756,1],[1812,-1],[1866,1]]) obelisk(s,k);
+  terrace(1894,1,47,-34,11,44);
   for(const s of [TRUSS,TRUSS+39]) uprights(s,24,11.9,C.stone);
   oreWorks();
 }

@@ -1,9 +1,9 @@
 import { c, draw, scene, sideCamera, lens, colours as C } from './survey.mjs';
-import { WINCH, WELL, ESCAPE } from './route.mjs';
+import { BEND, WINCH, WELL, ESCAPE, SPAN } from './route.mjs';
 
 // The galleries are eastbound. Heights on the drawing are relative to the
 // threshold of each room, and the playing plane passes through both mitts.
-function gallery(s, end, label, lift, distance, last = false) {
+function gallery(s, end, label, distance, last = false) {
   scene(s);
   const y0 = c.y(s);
   const p = (x, y, z = 0) => c.p(s + x, z, 0, y0 + y);
@@ -11,7 +11,7 @@ function gallery(s, end, label, lift, distance, last = false) {
   const deck = (a, b, y, nm, { depth = 4.8, thickness = 1, color = C.limestone, ...more } = {}) => {
     // Edges outside the line would pull a grind through a side wall.
     add('platform', nm, (a + b) / 2, y - thickness / 2, {
-      s: [b - a, thickness, depth], tex: 'solid', color, edgeGrinding: false, feetOnly: true, ...more,
+      s: [b - a, thickness, depth], tex: 'solid', color, edgeGrinding: false, ...more,
     });
   };
   const fruit = (...points) => c.fruit(points.map(([x, y]) => p(x, y)), 'Transfer');
@@ -61,45 +61,43 @@ function gallery(s, end, label, lift, distance, last = false) {
     draw('Counterweighted drawbridge', beam => {
       beam.box(p((a + b) / 2, y - .41), [b - a, .82, 4.8], 0, C.sleeper);
       for (const u of [-2.2, 2.2]) beam.box(p((a + b) / 2, y - .61, u), [b - a, .5, .45], 0, C.gold);
-    }, { solid: true, feetOnly: true, cue: {
+    }, { solid: true, cue: {
       by: 'runner', zone: [...p(trigger, y), 3, 18, 10],
       from: { turn: -79, pivot, axis: [0, 0, 1] }, seconds: 1.12, quake: .44, dust: 3,
     } });
   }
 
   add('zone', label, (end + 5) / 2, 0, { s: [end - 5, 1, 14], dir: 'E', sideOn: true });
-  // A narrowing vestibule catches a wide approach, even during the mandatory
-  // dismount. Keep enough depth to shimmy onto the ledges from either side.
+  // One continuous guide on each side. A second, box-shaped guide
+  // across the neck would present an end face to a fast, wide board.
   for (const sign of [-1, 1]) {
-    const points = [[0, 6.3], [13, .91], [end - 4, .91], [end, 5]];
+    const points = [[0, 6.3], [12, 2.04], [15, 1.2], [17, .91], [end - 4, .91], [end, 2.75]];
     add('wallpath', 'Gallery edge', 0, -24, {
       pts: points.map(([x, z]) => [x, sign * z]), rise: 90, w: .6, invisible: true, containment: true,
     });
-    add('wall', 'Climbing plane', (13 + end - 4) / 2, -24, {
-      s: [end - 17, 90, .6], invisible: true, containment: true,
-    }, sign * .91);
   }
-  add('tumblezone', 'Stone sill', .25, 5, { s: [15, 12, 1.3], yaw: -90, checkpointTrip: true });
-  draw('Dismount sill', b => b.box(p(.25, .08), [1.2, .24, 12], 0, C.gold));
-  deck(0, 13, 0, 'Lintel floor', { depth: 14, thickness: 3 });
-  if (last) {
-    // Keep the bridge in frame during the roll, then clear the last
-    // checkpoint with a full side view before the jump stripes.
-    lens([s - 10, 27, 9, 45, 2, 2, -9], [s + 5, 30, 11, 44, -3, 1.7, -19],
-         [s + 11, 32, 10, 43, -2.5, 1.4, -38], [s + 21, distance, 7, 39, 5, lift, -90]);
-  } else {
-    lens([s - 14, 21, 5.2, 50, 1, 2.6], [s + 2, 16, 4, 48, 1, 2.4, -10],
-         [s + 8, 22, 6.5, 44, .5, 3.2, -35], [s + 15, distance, 8, 39, 6, lift, -90]);
-  }
-  sideCamera(s, last ? 21 : 15, end - (last ? 0 : 11), lift, distance, label + ' · follow the climb');
-  if (!last) lens([s + end - 11, distance, 8, 39, 5, lift, -90],
-       [s + end - 3, 25, 6.8, 41, 3, 3.7, -62], [s + end + 6, 19, 5, 50, 2, 2.2, -7]);
+  const door = s - BEND;
+  const out = s + end + (last ? 0 : BEND);
+  // S uses world-aligned controls, with Up pointing north. Give the
+  // single-line zone above priority where the landing narrows.
+  const turn = a => {
+    const from = c.p(a), to = c.p(a + BEND);
+    c.put({ t: 'zone', nm: label + ' · steering', dir: 'S',
+      p: from.map((v, i) => (v + to[i]) / 2), s: [to[0] - from[0] + 22, 1, to[2] - from[2] + 22] });
+  };
+  turn(door);
+  if (!last) turn(s + end);
+  // Start and finish the dolly on straight stretches, while the chase
+  // shot already looks north. No swivel is needed to reveal the turn.
+  lens([door - 13, 25, 9.5, 41, 0, 1.6], [door, distance, 10.5, 39, 0, 1.3]);
+  sideCamera(door - 2, out + (last ? 0 : 3), distance, label + ' · through the bends');
+  if (!last) lens([out, distance, 10.5, 39, 0, 1.3], [out + 14, 25, 8, 46, 0, 2.9]);
   return { add, deck, fruit, ladder, swing, brink, checkpoint, stacks, pool, bridge, returnFloor };
 }
 
 export function windingHouse() {
   const { deck, fruit, ladder, swing, brink, checkpoint, stacks, pool, bridge, returnFloor } =
-    gallery(WINCH, 157, 'The winding house', 3.5, 26);
+    gallery(WINCH, 153, 'The winding house', 26);
   deck(13, 34, 0, 'Apron');
   checkpoint(16, 0, 'The winding house');
   stacks(22, 0, 'Provision boxes');
@@ -130,7 +128,7 @@ export function windingHouse() {
 
 export function sunWell() {
   const { add, deck, fruit, ladder, swing, brink, checkpoint, stacks, pool, bridge, returnFloor } =
-    gallery(WELL, 190, 'The sun well', 3.7, 28);
+    gallery(WELL, 186, 'The sun well', 28);
   deck(13, 34, 0, 'Pump platform');
   checkpoint(16, 0, 'Pump platform');
   stacks(22, 0, 'Survey cases', 4);
@@ -171,13 +169,12 @@ export function sunWell() {
   pool(163, 177, 22);
   deck(176, 186, 33.6, 'Signal box');
   checkpoint(182, 33.6, 'Signal box');
-  add('bonusplatform', 'Willowmill siding', 203, 33.6, { to: c.p(WELL + 207, 2, .18) }, 4.5);
-  lens([WELL + 203, 21, 8, 47, 2.5, 1.2]);
+  add('bonusplatform', 'Willowmill siding', 203 + BEND, 33.6, { to: c.p(SPAN - 21, 2, .18) }, 4.5);
 }
 
 export function daybreak() {
   const { add, deck, fruit, swing, ladder, brink, checkpoint, stacks, pool } =
-    gallery(ESCAPE, 77, 'Daybreak', 3.3, 26, true);
+    gallery(ESCAPE, 77, 'Daybreak', 26, true);
   deck(13, 33, 0, 'Last pier');
   checkpoint(16, 0, 'Last pier');
   brink(33, 0);

@@ -75,11 +75,14 @@ export function legacyContactReplay(): boolean { return legacyContact || legacyS
 // a board and moving sideways all change where the next input is read.
 let legacyLadders = false;
 let spinIntoLadders = false;
-export function setLegacyLadderReplay(value: boolean, spin = value): void {
+let requireHeldUp = false;
+export function setLegacyLadderReplay(value: boolean, spin = value, heldUp = spin): void {
   legacyLadders = value;
   spinIntoLadders = spin;
+  requireHeldUp = heldUp;
 }
 export function legacyLadderReplay(): boolean { return legacyLadders || legacyContactReplay(); }
 // First-generation air catches still allowed Up to start a bare board
 // spin. That changes the landing if the rider steers away from the bar.
 export function ladderReachEnabled(): boolean { return !spinIntoLadders && !legacyLadderReplay(); }
+export function ladderHopEnabled(): boolean { return !requireHeldUp && ladderReachEnabled(); }

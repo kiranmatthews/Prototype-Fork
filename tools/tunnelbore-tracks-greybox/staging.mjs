@@ -3,8 +3,9 @@
 // inside each refuge. play.mjs separately verifies the actual input routes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Box3, Mesh, Vector3 } from 'three';
+import { Box3, Mesh, PerspectiveCamera, Vector3 } from 'three';
 import { createServer } from 'vite';
+import { BEND, bends } from './route.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../../src/levels/tunnelbore-tracks-greybox.json', import.meta.url)));
 const spec = data.boulderChase;
@@ -18,10 +19,39 @@ try {
   const stones = spec.releases.map(() => ({ mesh: new Mesh(), box: new Box3(), r: spec.radius, speed: 0 }));
   const chase = new BoulderChase(spec, stones, spawn);
   const pit = data.components.find(p => p.t === 'pit' && p.nm === 'Ore sink');
-  const mid = chase.project(new Vector3(...pit.p)), half = pit.s[0] / 2;
+  const mid = chase.project(new Vector3(...pit.p)), half = pit.s[2] / 2;
   assert(validBoulderChase(spec));
   for (const drawDistance of [-1, Infinity, '370']) assert(!validBoulderChase({ ...spec, drawDistance }));
   assert(Math.abs(mid - half - (chase.finish - 30)) < .05 && half === 49);
+
+  // Keep the camera looking north, including the playable shoulders of
+  // the curve. The rider should turn a full quarter circle underneath it.
+  const { cameraViewAt, CameraViewFraming } = await server.ssrLoadModule('/src/cameraViews.ts');
+  const views = data.components.filter(v => v.t === 'camnode' && v.cameraPresentationOnly)
+    .map(v => ({ ...v, yaw: v.yaw ?? 0, feather: v.radius }));
+  const framing = new CameraViewFraming(), camera = new PerspectiveCamera(55, 16/9);
+  camera.position.set(20, 5, 0);
+  camera.lookAt(0, 1, 0);
+  const east = new Vector3(1,0,0), south = new Vector3(0,0,1);
+  for (const { at, entering } of bends) {
+    assert(chase.tangent(at).dot(entering ? south : east) > .9999);
+    assert(chase.tangent(at + BEND).dot(entering ? east : south) > .9999);
+    for (let s = at; s <= at + BEND; s++) {
+      assert(chase.courseFilms(s), 'Camera change on a curve at ' + s);
+      const f = chase.tangent(s);
+      assert(f.angleTo(chase.tangent(s + 1)) < .07, 'Sharp corner at ' + s);
+      for (const u of [-8, 0, 8]) {
+        const p = chase.sample(s).addScaledVector(new Vector3(-f.z, 0, f.x), u);
+        const match = cameraViewAt(views, p.x, p.y, p.z);
+        assert.equal(match?.weight, 1, 'Uncovered edge at ' + s);
+        framing.apply(camera, match, p, true);
+        assert(camera.getWorldDirection(new Vector3()).setY(0).normalize().dot(south) < -.9999,
+          'Camera turned with the track at ' + s);
+        framing.restore(camera);
+      }
+    }
+  }
+  console.log('Five continuous quarter turns under a fixed heading');
 
   for (const speed of [22.5, TUNING.downhillMax]) {
     chase.reset(spawn, true);
@@ -31,7 +61,7 @@ try {
     while (s < chase.length) {
       chase.sampleCamera(s, pose);
       // Ride out on the outside of the fork.
-      if (s > chase.finish && s < mid + half) pose.z += 7.6;
+      if (s > chase.finish && s < mid + half) pose.x += 7.6;
       chase.update(dt, pose);
       const active = chase.actors[chase.stage];
       if (s >= active.cue - 12 && ['waiting', 'dropping', 'chasing'].includes(active.phase)) {

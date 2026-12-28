@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import { withSkateRuntime } from '../jungle-cup-harness.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
 import { pilot } from './pilot.mjs';
-import { WINCH, CUT, WELL, BRINK, LAND, ESCAPE } from './route.mjs';
+import { BEND, CUT, WELL, BRINK, LAND, ESCAPE, bends } from './route.mjs';
 
 const flag = name => process.argv.includes('--' + name);
 const id = 'tunnelbore-tracks-greybox';
 const data = JSON.parse(readFileSync(new URL('../../src/levels/' + id + '.json', import.meta.url)));
-const options = { cruise: flag('cruise'), keys: flag('keys'), boxes: flag('boxes'),
+const options = { cruise: flag('cruise'), keys: flag('keys'), boxes: flag('boxes'), ride: flag('ride'), hops: flag('hops'),
   crystal: flag('crystal'), recover: flag('recover'), trial: flag('trial'), rails: flag('rails') };
 assert(!options.rails || !(options.keys || options.cruise), 'The rail run uses analogue balance at full speed');
+assert(!options.ride || !options.cruise, 'The mounted run holds Jump to remount before each exit');
 assert(!options.trial || !(options.boxes || options.crystal || options.recover),
   'The trial clock disables checkpoints and collectibles');
 for (const key of ['swing', 'hold', 'early', 'approach', 'offset', 'bypass']) {
@@ -24,6 +25,7 @@ const cases = flag('sweep') ? [
   { cruise: true, keys: true, approach: -3.8, bypass: -1 },
   { cruise: true, keys: true, offset: 97, hold: 4, early: 1.65, swing: .35, approach: 3.8, bypass: 1 },
   { keys: true, hold: 5, early: .55, swing: .85, offset: 61 },
+  { ride: true, hops: true, boxes: true, crystal: true },
   { cruise: true, boxes: true, crystal: true, hold: 7, offset: 222, early: .9, swing: .53 },
   { crystal: true, recover: true, offset: 39 },
 ] : [options];
@@ -46,6 +48,7 @@ function miss(cp, s, ladder) {
 await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => {
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   assert(normalizeCustomLevelData(data), 'The editor must accept the course');
+  assert(!data.components.some(k => k.feetOnly || k.checkpointTrip), 'No forced step-offs in the galleries');
   p.enterLevel(id);
   p.competitionMode = false;
   p.endlessDeaths = true;
@@ -73,6 +76,8 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
     assert(!p.hasCrystal && !l.crystalPickup.collected && !checkpoint());
     let n = 0, previous = {}, drive = pilot(test), last, dead = false, failure;
     let highest = 0, still = 0, cp = 0, ridden = 0, lastOnRail = 0, missedSink = false;
+    let takeoff, higherHolds = 0;
+    const carved = new Set();
     const retries = new Set(), touched = new Set(), grinds = new Set();
     const margin = course.actors.map(() => Infinity);
     const time = () => (n * dt).toFixed(2);
@@ -83,7 +88,7 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
     };
     const step = (go = {}) => {
       const input = normalizeGameInput({ moveX: go.x ?? 0, moveY: go.y ?? 0,
-        jumpHeld: go.jump, spinHeld: go.spin, grindHeld: go.grind }, previous);
+        jumpHeld: go.jump, spinHeld: go.spin, grindHeld: go.grind, grabHeld: go.grab }, previous);
       p.beginFixedStep();
       p.step(dt, input, l);
       l.update(dt);
@@ -113,8 +118,18 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
       const state = ladder >= 0 ? 'L' + ladder : rope >= 0 ? 'R' + rope : rail ? 'raised rail'
         : p.isBailing ? 'dismount' : p.state + (p.freeSkate ? ' board' : '');
       if (ladder >= 0 || rope >= 0) touched.add(state);
-      if (test.rails && p.isBailing) assert([WINCH,WELL,ESCAPE].some(end => s > end - 1 && s < end + 17),
-        'Unplanned dismount at ' + describe());
+      if (test.rails || test.ride) assert(!p.isBailing, 'Unplanned dismount at ' + describe());
+      if (test.ride) for (const bend of bends) {
+        if (s < bend.at || s > bend.at + BEND) continue;
+        assert(p.freeSkate, 'Board lost on the turn at ' + describe());
+        carved.add(bend);
+      }
+      if (test.hops) {
+        if (ladder >= 0) {
+          if (last === 'air' && takeoff?.ladder === ladder && p.pos.y > takeoff.y + p.heldLadder.pitch) higherHolds++;
+          takeoff = { ladder, y: p.pos.y };
+        } else if (p.state !== 'air') takeoff = null;
+      }
       if (rail && p.grindTime > .5) grinds.add(p.grindRail);
       if (rail && s >= BRINK - 30 && s <= LAND) {
         if (!lastOnRail) assert(actor.phase === 'chasing' && actor.stone.mesh.visible, 'Grind under pursuit');
@@ -159,6 +174,11 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
     console.log('Finish', describe(), [...touched].join(' '), 'closest leads (m)',
       margin.map(d => d.toFixed(1)).join(' '), 'boxes left', remaining, 'crystal', p.hasCrystal);
     assert.equal(p.state, 'finished');
+    if (test.ride) assert.equal(carved.size, 5, 'Ride through all five curves');
+    if (test.hops) {
+      console.log('Higher catches', higherHolds);
+      assert(higherHolds >= 10, 'Time a series of catches on the long ladders');
+    }
     assert.equal(cp, test.trial ? 0 : 8);
     if (test.trial) {
       assert(elapsed > 0 && !p.ttActive, 'The station clock must stop at the gate');

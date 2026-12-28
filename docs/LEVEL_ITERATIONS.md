@@ -21800,3 +21800,45 @@ rider to the launch bank. The high bounce reached the rope and the cage
 stopped the shortcut. Dying in the blast restored the TNT and all 27 Nitro.
 After a successful climb, falling into the next pool kept the crystal
 through the respawn and the finish gate. The console stayed clear.
+
+## 2026-12-28 — Tunnelbore Tracks (Grey Box), five railway bends
+
+**12 minutes 44 seconds to the first playable finish** (21:56:05 to
+22:08:49 UTC). The first input run reached the gate with the crystal and
+all the crates. The subsequent passes covered the outer shoulders,
+mounted approaches, ladder timing and scenery beyond the curves.
+
+Five 50 m lengths of track turn through 90 degrees. The camera looks
+north across each bend while the railway turns from south to east or
+back again. The new track is outside the three chases. The route now
+measures 2,206.5 m. The gallery decks and drawbridges allow mounting,
+and none of the three entrances trips the rider. On wide approaches
+the taper leads onto a single continuous boundary. An overlapping box
+wall had been stopping the board just before the checkpoint.
+
+A straight jump off a ladder now accepts a fresh Up near the peak to
+reach back for a higher bar. Sideways steering or Down cancels the reach.
+The catch uses the moving rung and the normal jump arc. Holding Up keeps
+the previous timing. New recordings use ladder policy 3. Earlier takes
+retain their original catch rules.
+
+The [play check](TUNNELBORE_TRACKS_GREYBOX.md#editing-and-checking)
+rode every bend, remounted on both exits and made 25 higher catches
+on a 2:51.12 collection run. The climb to the first transfer in the
+sun well took about 7.1 seconds with timed hops and 9.3 holding Up.
+Three jump timings reached Willowmill Cache from the new approach.
+
+The seven-route sweep reached the gate on every run. A charged ollie
+fell short of the 98 m crossing and the retry made it by grinding.
+The separate time trial took 2:36.38. A keyboard recording played back
+all 10,518 ticks, passing eight checkpoints, taking all 31 crates and
+the crystal and staying mounted through all five bends. The camera
+check covered the centre and both shoulders of each bend at one-metre
+intervals.
+
+In the MAX/native release, the menu, both checkpoint keys and a fall
+into the water at checkpoint 4 worked. The 2:51.12 run spent all 265
+ticks of the rail crossing under pursuit. Dropping that recording into
+active play reproduced the finish on tick 10,267 with no bails, deaths
+or console errors. Camera review also caught a slab hiding the sun on
+the far bank. The sun now faces the track above the shrine stairs.

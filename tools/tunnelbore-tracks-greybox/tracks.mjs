@@ -1,5 +1,5 @@
 import { c, draw, lens, colours as C, scene } from './survey.mjs';
-import { WINCH, CUT, WELL, SPAN, TRUSS, BRINK, LAND, ESCAPE, lines } from './route.mjs';
+import { BEND, WINCH_DOOR, WINCH, CUT, WELL_DOOR, WELL, SPAN, TRUSS, BRINK, LAND, BANK, bends, lines } from './route.mjs';
 import { lerp, range, smooth } from '../ripcord-river-greybox/kit.mjs';
 
 // Guard stones pinch the outer lanes. A skater can always follow the brass
@@ -69,6 +69,38 @@ function terrace(a, b, nm, color) {
 function boundary(a, b) {
   c.bound(a, b, { narrow: [[b - 3, b, 0, 5.15]], late: .6 });
 }
+
+// The kerbs, floor and guides all follow the same centreline. The short
+// straight ends join a narrow climbing deck on one side and a wide
+// railway on the other, with room to carve on the outside of the arc.
+function stationTurn({ at, entering }) {
+  scene(at);
+  const end = at + BEND;
+  const width = s => entering
+    ? 5.4 + 2.6 * smooth((s - at) / 13) - 1.8 * smooth((s - end + 11) / 11)
+    : 2.4 + 5.6 * smooth((s - at) / 14);
+  const floor = (nm, a, b, half) => c.ground(nm, a, b, {
+    edge: s => [-half(s), half(s)], color: C.limestone, depth: 2.6, rims: [0, 0], ds: 1,
+  });
+  floor(entering ? 'Station approach' : 'Departure curve', at, end, s => width(s) + .5);
+  // Continue the stone and brass into a tapered apron. The coping
+  // drops flush with the gallery before the first checkpoint.
+  if (entering) floor('Station apron', end, end + 13, s => lerp(width(end) + .5, 2.4, (s - end) / 13));
+  const stop = entering ? end + 13 : end;
+  const edge = s => s <= end ? width(s) : lerp(width(end), 1.9, (s - end) / 13);
+  const height = s => .75 - .71 * smooth((s - end) / 13);
+  for (const side of [-1, 1]) {
+    c.wall('Turning parapet', at, stop, {
+      u: s => side * edge(s), side, thick: .87, h: height, ds: 1, color: C.stone,
+      inner: true, extra: { edgeGrinding: true },
+    });
+    c.paint('Gold rim', range(at, stop, 1).map(s => [s, side * (edge(s) + .36)]), .36, C.gold,
+      { y: s => c.y(s) + height(s), lift: .02 });
+  }
+  c.bound(at, end, { ds: 1 });
+  for (const offset of [6, 21, 36]) arrows(at + offset);
+  c.fruit(range(at + 4, end - 4, 6).map(s => c.p(s, 0, 1.1)), 'Follow the bend');
+}
 // The weight of the rider unpins the two outer walks after each crossing.
 // The railway stays up to carry the stone, even on a very fast escape.
 function lastTruss() {
@@ -79,52 +111,52 @@ function lastTruss() {
     const color = i % 2 ? C.limestone : C.sand;
     const dir = i % 2 ? 1 : -1;
     const cue = {
-      by: 'boulder', zone: [...c.p(b - 2, 0, 4), 2, 16, 20], delay: .9, shake: .14,
-      to: { move: [0,-38,dir*6], turn: dir * 97, axis: [1,0,0], pivot: c.p(m) },
+      by: 'boulder', zone: [...c.p(b - 2, 0, 4), 20, 16, 2], delay: .9, shake: .14,
+      to: { move: [-dir*6,-38,0], turn: dir * 97, axis: [0,0,1], pivot: c.p(m) },
       seconds: 1.34, gone: true, dust: 1.7, quake: .32,
     };
     c.ground('Shearing span ' + i, a, b, { w: 8.2, depth: 2.4, color, rims: [0,0],
       extra: { cue, solidSides: false } });
     draw('Truss joints', body => {
       for (const k of [-1,1])
-        body.box(c.p(m, k * 2.33, .02), [.33, .075, b - a], -90, C.iron);
+        body.box(c.p(m, k * 2.33, .02), [.33, .075, b - a], -180, C.iron);
       for(const s of range(a + .48, b - .48, 2.4))
-        body.box(c.p(s, 0, .005), [6.35, .035, .46], -90, C.wood);
-      body.box(c.p(a + .2, 0, .03), [8.2, .08, .4], -90, C.rust);
+        body.box(c.p(s, 0, .005), [6.35, .035, .46], -180, C.wood);
+      body.box(c.p(a + .2, 0, .03), [8.2, .08, .4], -180, C.rust);
     }, { cue });
     for (const k of [-1,1]) {
       const peel = {
-        by: 'runner', zone: [...c.p(b + 3, 0, 4), 3, 18, 20], delay: dir === k ? .14 : .24, shake: .14,
-        to: { move: [0,-25,k*4], turn: k * 106, axis: [1,0,0], pivot: c.p(m, k * 4.1) },
+        by: 'runner', zone: [...c.p(b + 3, 0, 4), 20, 18, 3], delay: dir === k ? .14 : .24, shake: .14,
+        to: { move: [-k*4,-25,0], turn: k * 106, axis: [0,0,1], pivot: c.p(m, k * 4.1) },
         seconds: 1.28, gone: true, dust: 1.4, quake: dir === k ? .21 : 0,
       };
       c.ground('Folding walk ' + i, a, b, { edge: () => k > 0 ? [4.1,8.5] : [-8.5,-4.1],
         depth: 2.4, color, rims: [0,0], extra: { cue: peel, solidSides: false } });
       kerb(a, b, k, peel);
       draw('Parting cables', body => {
-        body.box(c.p(a + .2, 6.05 * k, .03), [3.9, .08, .4], -90, C.rust);
-        body.box(c.p(m, k * 6.8, -3.1), [1.1, 2.16, b - a], -90, C.wood);
-        body.box(c.p(m, k * 6.8, -4.2), [1.3, .5, b - a], -90, C.iron);
+        body.box(c.p(a + .2, 6.05 * k, .03), [3.9, .08, .4], -180, C.rust);
+        body.box(c.p(m, k * 6.8, -3.1), [1.1, 2.16, b - a], -180, C.wood);
+        body.box(c.p(m, k * 6.8, -4.2), [1.3, .5, b - a], -180, C.iron);
         const height = s => 2.25 + .038 * (s - (TRUSS + 19.5)) ** 2;
         const y = (height(a) + height(b)) * .5, rise = height(b) - height(a);
         const z = k * 8.43;
-        body.box(c.p(m, z, y), [Math.hypot(b-a,rise),.41,.43], 0, C.iron,
+        body.box(c.p(m, z, y), [Math.hypot(b-a,rise),.41,.43], -90, C.iron,
           { roll: Math.atan2(rise, b-a) * 180 / Math.PI });
         body.box(c.p(m,z,y / 2), [.26,y,.26], 0, C.wood);
         body.box(c.p(m,z,y), [.69,.71,.69], 0, C.gold);
       }, { cue: peel });
     }
   }
-  c.put({t:'pit', p:c.p(TRUSS + 19.5,0,-15),s:[39,1,22],invisible:true,nm:'The missing viaduct'});
+  c.put({t:'pit', p:c.p(TRUSS + 19.5,0,-15),s:[22,1,39],invisible:true,nm:'The missing viaduct'});
 }
 // A pair of gold rails rides on the iron girders. The girders end over
 // the ore sink. Only the two grind lines bend round it to the other side.
 function oreSink() {
   const lip = BRINK - 30, start = BRINK - 62;
   terrace(TRUSS + 39, lip, 'Switch bed', C.ink);
-  terrace(LAND, ESCAPE, 'Receiving bank', C.sand);
+  terrace(LAND, BANK, 'Receiving bank', C.sand);
   c.put({ t: 'pit', nm: 'Ore sink', p: c.p((lip + LAND) / 2, 0, -9),
-    s: [LAND - lip, 1, 26], invisible: true });
+    s: [26, 1, LAND - lip], invisible: true });
   for (const side of [-1,1]) {
     const point = s => {
       const split = smooth((s - (BRINK - 18)) / 21) - smooth((s - BRINK - 32) / 34);
@@ -162,11 +194,11 @@ function oreSink() {
       // A matched pair of narrow, exposed beams supports the stone until
       // the exact lip. No cross-member under its flight or under the grind.
       const u = side * 1.6;
-      b.box(c.p(BRINK - 15,u,-.48), [.78,1.86,30], -90, C.iron);
-      b.box(c.p(BRINK - 9,u,.48), [.28,.15,18], -90, C.rust);
+      b.box(c.p(BRINK - 15,u,-.48), [.78,1.86,30], -180, C.iron);
+      b.box(c.p(BRINK - 9,u,.48), [.28,.15,18], -180, C.rust);
       for (const s of range(lip + 1, BRINK - 1, 4)) {
-        b.box(c.p(s,u,-.59), [1.03,1.53,.46], -90, C.sleeper);
-        b.box(c.p(s,u,-1.46), [1.14,.42,.55], -90, C.iron);
+        b.box(c.p(s,u,-.59), [1.03,1.53,.46], -180, C.sleeper);
+        b.box(c.p(s,u,-1.46), [1.14,.42,.55], -180, C.iron);
       }
       for (const s of range(start + 6, lip, 3)) {
         const [x,y,z] = point(s), h = y - c.y(s);
@@ -189,6 +221,7 @@ function jumpRail(a, b, sign) {
 }
 
 export function tracks() {
+  for (const bend of bends) stationTurn(bend);
   scene(0);
   terrace(20, 74, 'The portal', C.sand);
   c.put({ t: 'clock', p: c.p(43, 3.85), nm: 'Station clock' });
@@ -203,10 +236,10 @@ export function tracks() {
   shoulder(226, 1, .96, 'Broken right pier');
   terrace(256, 450, 'The fan', C.sand);
   shoulder(379, -1, 1.1, 'Tumbled buttress');
-  terrace(450, WINCH, 'Winch station', C.sand);
+  terrace(450, WINCH_DOOR, 'Winch station', C.sand);
   lip(173); lip(256);
   guide(lines[0]);
-  boundary(20, WINCH);
+  boundary(20, WINCH_DOOR);
   lens([42, 8.8, 3.2, 48, .6, 1.6], [66, 11, 3.7, 49, 1, 1.9],
     [90, 18, 5.4, 52, -1, 4.2], [109, 35, 6.6, 34, 2, 4.1],
     [135, 42, 11, 38, 5, 4], [170, 37, 10.5, 43, 5, 4.6, 5],
@@ -214,55 +247,55 @@ export function tracks() {
     [292, 35, 9, 42, 4, 3.6, 6], [330, 43, 12, 38, 6, 4.5, 2],
     [375, 39, 11, 41, 5, 3.8, 5], [416, 45, 10, 35, 5, 3.5, -6], [454, 28, 7, 45, 3, 2.5]);
 
-  terrace(WINCH + 153, CUT, 'Mine entrance', C.sand);
+  terrace(WINCH + 153 + BEND, CUT, 'Mine entrance', C.sand);
   arrows(CUT - 18);
   scene(CUT);
   boards(CUT - 7, 15.8);
   terrace(CUT, CUT + 8, 'Release gate', C.sand);
-  terrace(CUT + 8, 783, 'Wheel race', C.sand);
-  shoulder(755, 1, .1, 'Broken waterwheel');
-  terrace(783, 907, 'The flume', C.limestone);
-  jumpRail(800, 866, -1);
-  scene(884);
-  terrace(907, 1010, 'Split track', C.sleeper);
-  shoulder(943, -1, -1.1, 'Hinged sluice');
-  terrace(1013.5, 1116, 'Low line', C.sand);
-  terrace(1116, WELL, 'Drainage floor', C.sand);
-  shoulder(1044, 1, 0, 'Spilled ore');
-  shoulder(1103, -1, .9, 'Sheared pillar');
-  lip(783); lip(1010);
-  c.put({ t: 'pit', p: c.p(1011.75, 0, -6), s: [22, 1, 6], yaw: c.yaw(1012), invisible: true, nm: 'Tailrace' });
+  terrace(CUT + 8, 883, 'Wheel race', C.sand);
+  shoulder(855, 1, .1, 'Broken waterwheel');
+  terrace(883, 1007, 'The flume', C.limestone);
+  jumpRail(900, 966, -1);
+  scene(984);
+  terrace(1007, 1110, 'Split track', C.sleeper);
+  shoulder(1043, -1, -1.1, 'Hinged sluice');
+  terrace(1113.5, 1216, 'Low line', C.sand);
+  terrace(1216, WELL_DOOR, 'Drainage floor', C.sand);
+  shoulder(1144, 1, 0, 'Spilled ore');
+  shoulder(1203, -1, .9, 'Sheared pillar');
+  lip(883); lip(1110);
+  c.put({ t: 'pit', p: c.p(1111.75, 0, -6), s: [22, 1, 6], yaw: c.yaw(1112), invisible: true, nm: 'Tailrace' });
   guide(lines[1]);
-  boundary(WINCH + 153, WELL);
+  boundary(WINCH + 153 + BEND, WELL_DOOR);
   lens([CUT + 9, 36, 10, 54, 0, 10.8], [CUT + 28, 36, 11.4, 51, 0, 9.5],
-    [CUT + 56, 37, 9, 41, 4, 4.7], [756, 39, 11, 41, 6, 4.4, 9],
-    [797, 40, 11, 39, 6, 5.1, 5], [843, 34, 8.5, 44, 3, 3.2, -5],
-    [888, 49, 13, 36, 6, 4.6, -10], [944, 40, 12, 39, 6, 4.1], [1004, 39, 11, 42, 6, 4.5, 7],
-    [1046, 37, 10.5, 42, 6, 4.1], [1092, 37, 10.5, 40, 5, 3.9, -6], [1117, 28, 7, 48, 4, 2.6]);
+    [CUT + 56, 37, 9, 41, 4, 4.7], [856, 39, 11, 41, 6, 4.4, 9],
+    [897, 40, 11, 39, 6, 5.1, 5], [943, 34, 8.5, 44, 3, 3.2, -5],
+    [988, 49, 13, 36, 6, 4.6, -10], [1044, 40, 12, 39, 6, 4.1], [1104, 39, 11, 42, 6, 4.5, 7],
+    [1146, 37, 10.5, 42, 6, 4.1], [1192, 37, 10.5, 40, 5, 3.9, -6], [1217, 28, 7, 48, 4, 2.6]);
 
-  terrace(WELL + 186, SPAN, 'Bonus siding', C.sand);
+  terrace(WELL + 186 + BEND, SPAN, 'Bonus siding', C.sand);
   arrows(SPAN - 33);
   arrows(SPAN - 18);
   scene(SPAN);
   boards(SPAN - 8, 15.8);
   terrace(SPAN, SPAN + 8, 'The capstone', C.sand);
-  terrace(SPAN + 8, 1483, 'Gold line', C.sleeper);
-  terrace(1483, 1599, 'East gallery', C.sand);
-  shoulder(1525, 1, -.85, 'Ruptured trestle');
-  rail(1494, 1562, -4.65, 'Escapement rail');
-  terrace(1599, 1685, 'West gallery', C.sand);
-  shoulder(1642, -1, -1.2, 'Fallen abutment');
-  terrace(1685, TRUSS, 'The knife edge', C.sleeper);
+  terrace(SPAN + 8, 1683, 'Gold line', C.sleeper);
+  terrace(1683, 1799, 'East gallery', C.sand);
+  shoulder(1725, 1, -.85, 'Ruptured trestle');
+  rail(1694, 1762, -4.65, 'Escapement rail');
+  terrace(1799, 1885, 'West gallery', C.sand);
+  shoulder(1842, -1, -1.2, 'Fallen abutment');
+  terrace(1885, TRUSS, 'The knife edge', C.sleeper);
   lastTruss();
   oreSink();
-  lip(1483); lip(1685);
+  lip(1683); lip(1885);
   guide(lines[2]);
-  boundary(WELL + 186, ESCAPE);
+  boundary(WELL + 186 + BEND, BANK);
   lens([SPAN + 8, 43, 12, 55, 0, 12.8], [SPAN + 23, 40, 11, 52, -.5, 11],
-    [SPAN + 50, 41, 9, 37, 4, 4.2], [1498, 43, 12, 39, 6, 5.6, 11],
-    [1570, 35, 10, 42, 5, 3.5], [1648, 43, 12, 38, 6, 4.6, -8],
-    [1696, 42, 11, 41, 5, 4.1], [TRUSS, 47, 12, 37, 5, 4.8],
-    [1760, 36, 14, 45, 6, 6, 8], [1787, 36, 17, 49, 8, 6.1, 11],
-    [1813, 42, 18, 46, 6, 4.8, 4], [BRINK, 39, 12, 45, 3, 3.5],
+    [SPAN + 50, 41, 9, 37, 4, 4.2], [1698, 43, 12, 39, 6, 5.6, 11],
+    [1770, 35, 10, 42, 5, 3.5], [1848, 43, 12, 38, 6, 4.6, -8],
+    [1896, 42, 11, 41, 5, 4.1], [TRUSS, 47, 12, 37, 5, 4.8],
+    [1960, 36, 14, 45, 6, 6, 8], [1987, 36, 17, 49, 8, 6.1, 11],
+    [2013, 42, 18, 46, 6, 4.8, 4], [BRINK, 39, 12, 45, 3, 3.5],
     [BRINK + 33, 39, 14, 44, 1, 1.7, -9], [LAND, 33, 12, 45, 1, 1.9, -11]);
 }
