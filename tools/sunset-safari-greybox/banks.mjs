@@ -6,10 +6,10 @@ export function banks(k) {
     trail, stripe, add, p, emit, foe } = k;
   scene(1, 'The first print');
   water(-14, 166, -8, 58);
-  shot('Through the legs', -15, 9, 1, 4.75, 15.15, 1.3, 61, 9, 21);
-  // Keep the lens near bank height through the splash, then turn
-  // towards the shallows. The toes and the dry banks run above the shot.
-  shot('Into the first print', 5, 24, -5.5, 6.4, 9.6, 25.75, 61, 4.35, 11);
+  shot('Through the legs', -15, 6.7, 1, 4.75, 15.15, 1.3, 61, 9, 21);
+  // Look back across the toes from above the right bank. Swimmers
+  // cut behind the little toe as runners leap over the middle one.
+  shot('Into the first print', 6.75, 32, 0, 4.5, 14.4, 64, 61, 9.5, 32, 46, 14);
   ribbon('Broken rim', [[-10, 0, -7, 9], [-2, 0, -8, 7], [5, 0, -11, 5], [9, 0, -11.5, 6.5]],
     { base: -9 });
   stripe(9, 0, .3, 6);
@@ -20,9 +20,9 @@ export function banks(k) {
   ribbon('Broken heel', [[24.3, 1.7, -14, -9], [30, 1.7, -13, -7.5], [39, .4, -10, -4.2]], { base: -9 });
   ribbon('Cut bank', [[9, 0, 6.3, 9], [15, .5, 8, 12.8], [22, 1.4, 10.3, 14],
     [28, 1.3, 9, 15], [39, .4, 7.6, 12]], { base: -9, color: C.stone, side: C.clay });
-  step('Toe · little', 14.8, .8, -2.4, 6.75, 6.8, { depth: 6.8 });
-  step('Toe · middle', 23.6, 1.7, 1.75, 7.8, 7, { depth: 7.7 });
-  step('Toe · long', 33.3, 1.15, 4.3, 6.7, 7.3, { depth: 5 });
+  step('Toe · little', 14.8, .8, -2.4, 6.75, 6.8, { vertical: true, depth: 6.8 });
+  step('Toe · middle', 23.6, 1.7, 1.75, 7.8, 7, { vertical: true, depth: 7.7 });
+  step('Toe · long', 33.3, 1.15, 4.3, 6.7, 7.3, { vertical: true, depth: 5 });
   cache('In the footprint', 23.7, 1.7, 1.75);
   trail([3, .9, -.45], [7, .9, -1.5], [11.2, 3, -2.25], [15, 1.7, -2.4],
     [19.3, 4, -.2], [28.4, 4.1, 3], [33.2, 2.05, 4.3], [38.7, 1.3, 3.8]);
@@ -33,23 +33,30 @@ export function banks(k) {
 
   scene(2, 'A track still filling');
   shot('Into the second print', 44, 64, -5.05, 6.57, 9.35, 26.5, 61, 5, 12);
-  pool('Rain in the track', [[48, -6, 7], [54, -12, 9], [64, -14, 11], [70, -12, 10], [81, -8, 6]], -.5, 70, 2.1);
-  ribbon('Wet clay', [[48, 1.15, -10, -5.9], [54, 1.15, -15, -11.6], [64, 1.15, -17, -13.6],
-    [70, 1.15, -16, -11.6], [81, 2.1, -11, -7.6]], { base: -9, color: C.stone, side: C.clay });
+  // Watch the three boxes ride out to the right from the dry bar.
+  // The third landing splits them. The next flood gathers them again.
+  pool('Rain in the track', [[48, -6, 7], [54, -12, 14.5], [60, -14, 14.7], [64, -14, 11],
+    [70, -12, 10], [81, -8, 6]], -.5, 70, 2.1,
+    { id: 1, rise: 3.85, low: 3.3, travel: 1.9, high: 3, current: [2.55, -.3], start: 'crest', wake: 21 });
+  k.gauges([[51.8, -8.6], [51.5, 7.7], [63.8, -11.9], [70.7, 7.5]], -.5, 3.35);
+  ribbon('Wet clay', [[48, 1.15, -10, -5.9], [54, 3.65, -15, -11.6], [64, 3.65, -17, -13.6],
+    [70, 3.65, -16, -11.6], [81, 2.1, -11, -7.6]], { base: -9, color: C.stone, side: C.clay });
   // The high bank dies out. Cut back over the moving toe or drop into the shallows.
-  ribbon('Rind', [[48, 1.15, 6.6, 12], [55.5, 3.7, 8.8, 15.8], [61, 3.7, 9.2, 15.65],
+  ribbon('Rind', [[48, 1.15, 6.6, 12], [53.45, 1.5, 8.8, 15.8], [60.95, 1.5, 8.6, 15.65],
     [64, 3.7, 7.4, 13.5], [68.5, 3.7, 4.9, 10.5]], { color: C.nest, side: C.leaf, base: -9, line: C.rim });
-  step('Outer toe', 57, 1.5, .5, 8.5, 9.5, { depth: 7 });
-  row('First marks', 57.75, 3.7, 11.95, 3);
+  step('Outer toe', 57, 1.5, .5, 8.5, 9.5, { vertical: true, depth: 7 });
+  k.drift(1, 'From the heel', 1.5, 'wood', [54.4, .25], [54.65, 11.2], [54.6, -1.1]);
+  k.drift(1, 'From the heel', 1.5, 'wood', [56.9, 1.7], [57.15, 11.55], [57.2, -.4]);
+  k.drift(1, 'From the heel', 1.5, 'wood', [59.5, 2.1], [59.75, 11.9], [58.3, 10.1]);
   glide('An unsettled toe', 67.1, 2.2, -1.2, 7.3, 6.5, 2.4, 0, 0, 1.24, -.45);
-  step('Dry toe', 76, 2.75, -3.45, 9.35, 7.4, { depth: 6.6 });
+  step('Dry toe', 76, 2.75, -3.45, 9.35, 7.4, { vertical: true, depth: 6.6 });
   stack('Above the wash', 76, 2.75, -4, 2);
   stripe(48, 1.15, 1.35, 5.8, C.orange, .65);
-  trail([44.5, 1.45, 2.9], [47.2, 2.05, 1.8], [51.2, 4.25, 1.2], [54.4, 2.4, .75],
+  trail([44.5, 1.45, 2.9], [47.2, 2.05, 1.8], [51.2, 4.25, 1.2], [52.25, 3.15, .35],
     [62.15, 4.6, -.4], [67.1, 3.1, -1.2], [71.7, 5.1, -2.8], [79, 3.65, -3.2]);
-  trail([50.2, 2.65, 9.4], [54.1, 4.1, 11.35], [60, 4.6, 12.3], [64, 4.6, 10.7],
+  trail([50.2, 2.65, 9.4], [53.2, 2.4, 11.1], [61.8, 3.05, 10.94], [64, 4.6, 10.7],
     [67.2, 4.6, 6.85], [71.45, 7.25, 1.3]);
-  k.box('Silk moth', 61.5, 3.7, 12.65, 'life');
+  k.box('Silk moth', 64.2, 3.7, 10.75, 'life');
 
   scene(3, 'Walk between the feet');
   ribbon('Ankle', [[81, 2.1, -11, 8], [85, 3, -10, 7], [89, 3, -8, 8], [103, 3, -7, 7]], { base: -9 });

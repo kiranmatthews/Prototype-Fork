@@ -1,16 +1,18 @@
 // Run the published data through the real Level and Player. See docs/SUNSET_SAFARI_GREYBOX.md.
-// node tools/sunset-safari-greybox/play.mjs [--all] [--rail=horn|whisker|left|right] [--early=0.52] [--from=1] [--to=23] [--delay=0]
+// node tools/sunset-safari-greybox/play.mjs [--all] [--tides] [--rail=horn|whisker|left|right] [--early=0.52] [--from=1] [--to=23] [--delay=0]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { makeInput, withSkateRuntime } from '../jungle-cup-harness.mjs';
 import { driver, respond } from './driver.mjs';
+import { bearing } from './kit.mjs';
 import { checkpoints, route, railRoute, willowmill } from './ride.mjs';
 import { sightlines } from './survey.mjs';
+import { testTides } from './tides.mjs';
 
 const { values: args } = parseArgs({
   options: {
-    all: { type: 'boolean' }, rail: { type: 'string' }, early: { type: 'string' },
+    all: { type: 'boolean' }, tides: { type: 'boolean' }, rail: { type: 'string' }, early: { type: 'string' },
     from: { type: 'string' }, to: { type: 'string' }, delay: { type: 'string' },
   }
 });
@@ -54,6 +56,8 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
   const hips = p.animationRig?.jointsById.get('hips')?.node, rest = hips?.position.clone();
   const dt = CONST.fixedStep;
   let frames = 0, bonusDone = false, paddle = 0, swim = 0, grinding = 0;
+  const [bendX, bendZ] = bearing().world(1431, 0);
+  let low = Infinity, nextFlood = -Infinity;
   const seconds = () => (frames * dt).toFixed(2) + 's';
   const mark = (n, title) => console.log(seconds(), String(n).padStart(2, '0'), title, p.cratesBroken + p.bonusCrates);
   const buttons = ['jump', 'spin', 'grind', 'grab', 'transfer'];
@@ -64,6 +68,12 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
     let next = from, best = -Infinity, moved = 0, roots;
     for (let frame = 0; frame < 60 * 600; frame++) {
       const track = pilot.record();
+      if (track.s >= 1389 && track.s <= 1486 && frame % 6 === 0) {
+        const height = course.swimmingSurfaceAt(bendX, bendZ);
+        assert.notEqual(height, null, 'Missing water at the bend');
+        if (height < low) { low = height; nextFlood = height; }
+        else nextFlood = Math.max(nextFlood, height);
+      }
       if (track.s > best + .25) { best = track.s; moved = frame; }
       assert(frame - moved < 360, 'Stuck at ' + track.s.toFixed(1));
       if (frame % 4 === 0) camera.sample(p.pos, track.s, 4 * dt, p.launchCameraPresentation);
@@ -82,7 +92,7 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
     throw Error('Run stalled at ' + pilot.record().s.toFixed(1));
   }
 
-  function play(level, moves) {
+  function play(level, moves, expectDeath = false) {
     const mind = {};
     let previous = {};
     for (const want of moves) {
@@ -104,6 +114,7 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
       if (p.state === 'grind') grinding++;
       if (p.paddleboarding) paddle++;
       else if (p.swimming) swim++;
+      if (expectDeath && p.state === 'dead') return;
       assert(!p.isBailing && p.state !== 'dead' && p.state !== 'gameover',
         'Lost the line at ' + seconds() + ' ' + p.pos.toArray().map(v => v.toFixed(2)));
       if (p.state === 'finished') return;
@@ -159,6 +170,10 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
     p.respawn(course, true);
     assert.equal(course.checkpoints.length, checkpoints.length);
     assert.equal(course.bonusCrateTotal, room.totalCrates);
+    if (args.tides) {
+      const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
+      return testTides(course, p, dt, play, normalizeCustomLevelData);
+    }
     for (let i = 1; i < from; i++) assert(p.warpCheckpoint(course, 1));
     if (from > 1) p.respawn(course);
     if (from === 7) assert(p.freeSkate, 'Lost the board on a Giraffe Gate retry');
@@ -169,8 +184,7 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
       if (rail.stretch === 23) assert(paddle > 10, 'Missed the pool');
     }
     if (from <= 14 && to >= 14) {
-      const river = course.setPieces.bodies.find(b => b.mesh.name === 'Draining the bend');
-      assert.equal(river?.phase, 'done', 'Flood still covers the heel');
+      assert(low < 10.4 && nextFlood > 16.65, 'The bend must drain and flood again');
     }
     if (to > checkpoints.length) assert.equal(p.state, 'finished', 'Missed the finish gate');
     console.log('Camera rotation', Math.round(camera.degrees), 'degrees, peak yaw and pitch',

@@ -42,6 +42,40 @@ export function refineStandingWater(geometry: THREE.BufferGeometry): THREE.Buffe
   geometry.dispose();return grid;
 }
 
+/** When water overtops a low bank the player can see the flood edge-on.
+ * Extract its perimeter before tessellation so shared triangle seams never
+ * become walls. Only the horizontal surface participates in swimming. */
+export function createTideSides(surface: THREE.BufferGeometry, color: string, depth: number): THREE.Mesh {
+  const outline = new THREE.EdgesGeometry(surface);
+  const ends = outline.getAttribute('position');
+  const positions: number[] = [], colors: number[] = [], indices: number[] = [];
+  const water = new THREE.Color(color);
+  const lip = water.clone().lerp(new THREE.Color(0xffffff), .62);
+  const deep = water.clone().multiplyScalar(.24);
+  for (let i = 0; i < ends.count; i += 2) {
+    const start = positions.length / 3;
+    for (const j of [i, i + 1]) {
+      const x = ends.getX(j), y = ends.getY(j), z = ends.getZ(j);
+      positions.push(x, y, z, x, y - .12, z, x, y - depth, z);
+      colors.push(lip.r, lip.g, lip.b, water.r, water.g, water.b, deep.r, deep.g, deep.b);
+    }
+    for (const v of [0, 1, 3, 3, 1, 4, 1, 2, 4, 4, 2, 5]) indices.push(start + v);
+  }
+  outline.dispose();
+  const sides = new THREE.BufferGeometry();
+  sides.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  sides.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  sides.setIndex(indices);
+  const material = new THREE.MeshBasicMaterial({
+    vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .8,
+    depthWrite: false, forceSinglePass: true,
+  });
+  const mesh = new THREE.Mesh(sides, material);
+  mesh.userData.visualOnly = mesh.userData.noWaterShore = true;
+  mesh.raycast = () => {};
+  return mesh;
+}
+
 /** Pools stay flat and quiet. Only a flowing surface opts into wave shaders. */
 export function createStandingWaterMaterial(clock: {value:number}, color: string, emissive: string | undefined,
   geometry: THREE.BufferGeometry, flowing = false, tide?: THREE.Vector4): THREE.MeshStandardMaterial {
@@ -64,10 +98,14 @@ export function createStandingWaterMaterial(clock: {value:number}, color: string
         coastSwells(xz,shore*4.0,uStillTime,vec4(18.0,0.075,0.45,0.5),vec2(0.85,0.53),
           vec4(8.0,0.035,0.5,0.4),vec2(-0.3,0.954),disp,slope);
       }\n`;
+    // A tide already moves the whole mesh. Keep its perimeter flush with
+    // the sides and use the wave slopes for light on the moving water.
+    const swell = tide ? '' : `
+      vec3 waterDisp;vec2 waterSlope;stillWave(vStillXZ,vStillShore,waterDisp,waterSlope);
+      transformed.y+=waterDisp.y;`;
     shader.vertexShader=shared+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       vStillXZ=(modelMatrix*vec4(position,1.0)).xz;vStillShore=stillShore(position.xz);
-      vec3 waterDisp;vec2 waterSlope;stillWave(vStillXZ,vStillShore,waterDisp,waterSlope);
-      transformed.y+=waterDisp.y;`);
+      ${swell}`);
     shader.fragmentShader=shared+shader.fragmentShader
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
         vec3 waterDisp;vec2 waterSlope;stillWave(vStillXZ,vStillShore,waterDisp,waterSlope);

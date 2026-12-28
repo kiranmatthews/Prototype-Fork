@@ -151,14 +151,17 @@ export function layout() {
   }
   function step(nm, s, y, u, w, len, opts = {}) {
     const { color = C.ground, side = C.stone, depth = 3.6, sides = 10,
-      edges = false, ...props } = opts;
+      edges = false, vertical = false, ...props } = opts;
     const body = new Body(nm), a = rad(yaw(s)), [x, , z] = p(s, y, u);
     const ring = (h, t) => Array.from({ length: sides }, (_, j) => {
       const v = Math.PI * 2 * j / sides;
       const b = .5 * t * w * Math.cos(v), d = .5 * t * len * Math.sin(v);
       return [x + b * Math.cos(a) - d * Math.sin(a), h, z - b * Math.sin(a) - d * Math.cos(a)];
     });
-    const cap = ring(y, 1), lip = ring(y - .49, 1.03), bottom = ring(y - depth, .8);
+    // The side sweep registers vertical triangles. Swimmers must go
+    // around a raised toe even when the water is well below its lip.
+    const cap = ring(y, 1), lip = ring(y - .49, vertical ? 1 : 1.03);
+    const bottom = ring(y - depth, vertical ? 1 : .8);
     const idx = [], walls = [];
     for (let j = 1; j < sides - 1; j++) idx.push(0, j, j + 1);
     for (let j = 0; j < sides; j++) {
@@ -186,8 +189,30 @@ export function layout() {
       tex: 'solid', color: C.gold, edgeGrinding: false, ...opts });
   }
 
-  // Give shallow water a bed rising continuously through the exit.
-  function pool(nm, rows, y, exit, top) {
+  // Each stop is a real spot on the curved trail. The crate keeps its
+  // identity (and checkpoint state) as the flood carries it between them.
+  function drift(pool, nm, y, kind, ...places) {
+    const [[s, u], ...later] = places, [x, , z] = p(s, y, u);
+    const stops = later.map(([station, side]) => {
+      const [tx, , tz] = p(station, y, side);
+      return [tx - x, tz - z];
+    });
+    box(nm, s, y, u, kind, { drift: { pool, stops } });
+  }
+  // White bands on the measuring sticks are the low and high marks.
+  // Keep the tips visible at high tide even from the water.
+  function gauges(points, low, high) {
+    const body = new Body('Flood marks');
+    for (const [s, u] of points) {
+      const h = high - low;
+      body.drum(p(s, low - 1, u), .24, .18, h + 1.85, 8, C.dark);
+      for (const y of [low, low + h / 2, high]) body.drum(p(s, y - .12, u), .28, .28, .24, 8, '#fff5cd');
+      body.drum(p(s, high + .21, u), .31, .31, .5, 8, C.orange)
+        .drum(p(s, high + .71, u), .31, .14, .21, 8, C.gold);
+    }
+    emit(body, { castShadow: false });
+  }
+  function poolSurface(nm, rows, y, tide) {
     const sheet = new Body(nm), foam = new Body(nm + ' · waterline');
     for (let j = 1; j < rows.length; j++) {
       const a = rows[j - 1], b = rows[j];
@@ -196,8 +221,13 @@ export function layout() {
       for (const u of [.045, .93])
         foam.quad(at(a, u, .055), at(a, u + .012, .055), at(b, u + .018, .055), at(b, u, .055), C.foam);
     }
-    emit(sheet, { materialStyle: 'water', swimDepth: 5, doubleSided: true, castShadow: false, opacity: .79 });
-    emit(foam, { castShadow: false, doubleSided: true });
+    emit(sheet, { materialStyle: 'water', swimDepth: 5 + (tide?.rise ?? 0), tide,
+      doubleSided: true, castShadow: false, opacity: tide ? .89 : .79 });
+    if (!tide) emit(foam, { castShadow: false, doubleSided: true });
+  }
+  // Give shallow water a bed rising continuously through the exit.
+  function pool(nm, rows, y, exit, top, tide) {
+    poolSurface(nm, rows, y, tide);
     const end = rows.at(-1)[0], low = y - 3.85;
     ribbon(nm + ' · ford', rows.map(([s, l, r, bed]) => [
       s, bed ?? lerp(low, top, Math.max(0, (s - exit) / (end - exit))), l - .18, r + .18
@@ -235,8 +265,8 @@ export function layout() {
   }
   function lane(s, y, u = 0, radius = 0) { add('camnode', 'Travel', s, y, u, { radius }); }
   // Presentation only. Keep the input axes on the course tangent.
-  function shot(nm, a, b, y, height, distance, pitch, fov = 59, feather = 10, vertical = 44, width = 46) {
-    const s = (a + b) / 2, t = rad(pitch), h = rad(-yaw(s));
+  function shot(nm, a, b, y, height, distance, pitch, fov = 59, feather = 10, vertical = 44, width = 46, lookLeft = 0) {
+    const s = (a + b) / 2, t = rad(pitch), h = rad(-yaw(s) - lookLeft);
     const target = p(s, y + height);
     add('camnode', nm, s, y, 0, {
       cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true,
@@ -277,6 +307,6 @@ export function layout() {
   return {
     plan, parts: components, scene, wire, p, yaw, add, emit, ledge, spring, crumble,
     box, stack, row, cache, fruit, trail, cp, foe, water, stripe, shot, spine,
-    ribbon, step, rail, pool, glide, finish,
+    ribbon, step, rail, pool, poolSurface, gauges, drift, glide, finish,
   };
 }

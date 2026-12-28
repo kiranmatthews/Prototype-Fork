@@ -53,9 +53,16 @@ export function course() {
   // spring. Return to the running pitch as the lift takes over.
   k.shot('Look up to the fig', 367, 398.5, 29.5, 5.65, 15.8, 10.75, 61, 11.5, 44);
   k.shot('Round the upper trunk', 1873, 1900, 40, 3.55, 13.7, 17.75, 61, 13.45, 40);
+  // Lift past the ledge, drop to face the first drifting charge,
+  // then turn with the river to see the swim lane behind the switch.
+  k.shot('Over the herd', 1148, 1189, 18, 3.75, 16, 49, 61, 13, 46, 58);
+  k.shot('The green switch', 1192, 1226, 18, 3.75, 16, 60, 61, 12, 46, 58, 7);
   // Rise as the river goes down so the toes emerge on the inside
   // of the turn before the runner commits to either bank.
-  k.shot('As the river falls', 1380, 1431, 16, 2.2, 17.85, 35, 61, 20, 49);
+  k.shot('As the river falls', 1380, 1423.3, 16, 2.2, 17.85, 35, 61, 20, 49);
+  // Swing over the channel between the second and third toes. The
+  // water, the shallow ramp and the high landing share the frame.
+  k.shot('Into the eddy', 1424, 1461, 13, 2, 16.85, 59, 61, 13.5, 45, 54);
   // The stone overtakes from behind. Look over its top at the refuges
   // on the two sides of the curve, then duck back under the rib cage.
   k.shot('Over the stone', 1496, 1550, 6, 1.9, 17.55, 40, 61, 18, 48);

@@ -189,7 +189,7 @@ import { rooReady, rooLoaded } from "./roofont"; // crate stencils are set in Ro
 import { puffs, PUFF_PRESETS } from "./puffs";
 import { swirls, SWIRL_PRESETS, type Swirl } from "./swirls";
 import { CoastWater, type ShoreSample } from "./water";
-import { createStandingWaterMaterial, isStandingWater, refineStandingWater } from './standingWater';
+import { createStandingWaterMaterial, createTideSides, isStandingWater, refineStandingWater } from './standingWater';
 import { PoolTide, validPoolTide, validCrateDrift, type PoolTideSpec, type CrateDrift } from './poolTide';
 import { createJungleStreamMaterial, JungleStreamReflectionOwner, JungleStreamSkyReflection } from './jungleStream';
 import { addTreehouseTrialsMaterialLook } from './treehouseTrialsPresentation';
@@ -7443,6 +7443,8 @@ export class Level {
     let material: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial | THREE.MeshPhongMaterial | THREE.MeshBasicMaterial;
     const standingWater=isStandingWater(c);
     const tideFoam = c.tide && !EDITOR_BUILD ? new THREE.Vector4() : undefined;
+    const tideSides = tideFoam && c.swimDepth ?
+      createTideSides(geometry, c.color ?? '#476c63', c.swimDepth / (c.s?.[1] ?? 1)) : undefined;
     const jungleStream=c.materialStyle==='jungle-stream';
     if(c.tex==='waterslide-shallows'&&standingWater)material=createShallowSlideWater(this.standingWaterClock,c);
     else if(c.tex==='custard-pool')material=custardPoolMaterial(this.standingWaterClock,c,this.builtFromData?.components??[]);
@@ -7596,6 +7598,7 @@ export class Level {
     }
     if(c.outline&&c.materialStyle==='unity-sand')material=material.clone();
     const mesh = new THREE.Mesh(geometry, material);
+    if (tideSides) mesh.add(tideSides);
     mesh.position.set(...c.p);
     mesh.rotation.y = THREE.MathUtils.degToRad(c.yaw ?? 0);
     mesh.scale.set(...(c.s ?? [1, 1, 1]));
