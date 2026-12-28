@@ -258,26 +258,29 @@ export class Midway extends Course {
         start = x + 14;
       }
       end(b);
+      // Match the lateral framing to the chase camera before the turn.
+      // The underlying rig takes a few metres to swing round on a board.
+      // Shift the blend six metres down the track to keep the rider in frame at 4:3.
       const z = line[2],
-        x = line[0],
+        x = line[0] + 6,
         span = b - a;
       this.put({
         t: 'camnode',
         nm: 'The promenade · look ahead',
         p: [x, 9, z],
-        s: [span + 34, 160, 102],
+        s: [span + 28, 160, 102],
         cameraView: true,
         cameraPresentationOnly: true,
         cameraTelephoto: true,
         cameraKeepDistance: true,
         cameraPosition: [x, 9, z + 40],
         cameraTarget: [x, 3, z],
-        cameraFollowDistance: 40.45,
+        cameraFollowDistance: 22.6,
         cameraFollowTargetHeight: 3.2,
-        cameraFollowLead: 0.29,
+        cameraFollowLead: 0.255,
         cameraAspect: 16 / 9,
-        cameraFov: 27.8,
-        radius: 34,
+        cameraFov: 48.6,
+        radius: 28,
       });
     }
   }

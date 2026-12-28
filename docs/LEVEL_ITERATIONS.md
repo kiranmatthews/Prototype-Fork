@@ -21523,6 +21523,8 @@ into a pull-up through the wall. Six receiving decks now slope down
 towards a short jump. Moving the dodgem arch six metres down the straight
 kept the checkpoint in reach at full charge. The galleon now swings into
 place in time for the fastest approach and for a restart on the dock.
+Shortening the side camera's follow distance and moving its blend six
+metres down the track kept the board in shot through the turns at 4:3.
 
 The 17 enemies guard lines of boxes, shove across lane changes and
 challenge the grind through the flume. A punched ticket brings six
