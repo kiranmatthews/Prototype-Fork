@@ -1193,12 +1193,11 @@ export class TitanRig {
     w.nose.set(.39,1.19,3.456).multiplyScalar(this.size).applyMatrix4(head).applyMatrix4(deck);
     w.knuckle.set(.231,.31,.34).multiplyScalar(this.size)
       .applyMatrix4(grip.digits[1].bones[0].matrixWorld).applyMatrix4(deck);
-    // The first drop arrives over the index knuckle. The others collect
-    // on the palm side, then roll over the pads as the fingers turn down.
-    const pad = .174-.412*(1-smooth(t,-.076,-.014));
+    // Only the first drop rolls over the index knuckle. Keep the others
+    // centered on their pads so the wrist turn can't pull them through a nail.
     for (let i=0; i<4; i++) {
       const finger = grip.digits[i+1].bones;
-      w.pads[i].set(0,.54,i === 0 ? .174 : pad).multiplyScalar(this.size)
+      w.pads[i].set(0,.54,i === 0 ? .174 : 0).multiplyScalar(this.size)
         .applyMatrix4(finger[2].matrixWorld).applyMatrix4(deck);
     }
   }

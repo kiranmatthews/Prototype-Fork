@@ -20683,8 +20683,11 @@ follow the vowels in his calls and laughter. On a flick, the held camera
 now keeps Bone Man in view right up to the glass. It cracks once, then
 Luke's laugh comes back into view as Bone Man slides off.
 
-Two independent frame reviews led to changes to the eyelids, wrist path,
+Three independent frame reviews led to changes to the eyelids, wrist path,
 finger contact and the way a strand breaks on the long sideways throws.
+Checking the wrist turn from both sides of the pipe at half-frame intervals
+caught a bead peeking through a nail. Only the index drop travels around a
+knuckle now. The other drops hang from the centers of the finger pads.
 The same inputs reproduced the original movement and underlying joint
 poses for 9,364 steps. The browser run cleared all three rounds with no
 deaths or console errors. Separate runs checked the flick, a slime kill,
