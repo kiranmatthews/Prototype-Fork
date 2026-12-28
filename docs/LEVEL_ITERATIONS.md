@@ -20781,3 +20781,55 @@ room to stop and jump back onto the pad.
 entered Quayside with 83 boxes, banked all 25 in the room and reached
 the gate with 205/205, the crystal and the box gem. The rider used
 15 rails and hit all 14 checkpoints without a skip or a death.
+
+## 2026-12-28 — Guard, patrol and skating encounters
+
+The permanent guard was playable 14 min 29 s after the brief. The first
+combined roster revision took 19 min 36 s from the follow-up. All three
+skating attacks ran against the board controller after 10 min 09 s.
+The first MAX/native browser pass through all three impacts took 46 min 34 s
+from the skating brief.
+
+[Enemy Lab](../src/levels/enemy-lab.ts) has 42 practice starts and 20
+checkpoints on the way to the gate at 1,333 m. The [encounter guide](ENEMY_ENCOUNTERS.md)
+links each start to the game and the corresponding rig. There are 38
+enemy types and a moving grind rail. A patrol group and the two full-circle
+firing posts use the same rigs as their solo or forward-facing lessons.
+
+The guard follows the lane and pushes back immediately on contact or spin.
+A slide or stomp defeats it. The patrol looks up to 10 m ahead. Three on
+the wide deck take turns approaching and punching while the others spread
+out. A player can duck the punch or move away once the fist sets its line.
+The ground wave fills the lit disk. The walking armour closes on every side,
+then opens again. The laser holds a continuous line to cover. In water a
+spin can break the fish's rush and a swimming jump can land on its back.
+
+Retired ground ambush, pursue and strike, timed breach, armoured rush,
+closing gate, rear pursuit and two-stage heavy. Their recorded input
+numbers stay unused. The original tracked crate carrier has its claws,
+treads, screen reactions, animations and sounds back. Its stomp uses the
+shared foot margin. With the timed leap gone, a held fourth jump now
+reaches the life in Pier Pressure. Both stances can collect all 174 boxes.
+
+The three new approaches start and retry on the board. The blocker leads
+a carve, fixes the bar's reach and leaves the player 36% of their speed
+on a wheel hit. The shoulder check commits to one diagonal. Braking seven
+ticks into its warning at cruise stopped the board 3.71 m short of the
+crossing. Steering back after contact cut the full-speed sideways drift
+from 1.75 m to 0.42 m. The rail rider wakes on its own rail in either
+direction. Spinning through it or hopping and catching the rail again kept
+11.85 m/s. A missed counter popped the rider off at 7.11 m/s. None of
+these contacts spends a life or grants protection against the next hazard.
+
+The camera looks past the player to the low bar and the rail. It keeps
+both skaters in the shot as they draw level. The grind meter sits above
+the incoming carriage. These shots leave steering unchanged. The branch
+keeps the latest Tribal Run, Monkey Luke and Uga Ambush work. Uga Ambush
+ran to the gate in 2:20.05 on the fast route. The Quayside detour finished
+with 205/205 boxes, the crystal, the box gem and no deaths.
+
+All 39 role checks passed. The full wharf run reached the gate without
+a takedown. Browser checks covered both spring edges, a lost life, pit
+respawn, checkpoint selection, mounted retry, live warnings and the finish.
+Blender reopened 39 bind poses and 39 motion files. Across 9,960 frames,
+38,090 sampled points on the meshes matched the game within 0.003 mm.

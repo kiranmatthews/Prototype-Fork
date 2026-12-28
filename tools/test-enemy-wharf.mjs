@@ -524,7 +524,7 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST,THR
     // layout through the final 12 m, including a narrow portrait phone.
     const framing=new CameraViewFraming();
     for(const aspect of [16/9,390/844,.5]){
-      const camera=new T.PerspectiveCamera(58,aspect,.1,200);
+      const camera=new T.PerspectiveCamera(level.cameraRig.camFov,aspect,.1,200);
       for(const [kind,y,half] of [['roadblock',0,1.76],['railRider',.95,.5]]){
         const z=enemy(kind).homePosition.z;
         for(const distance of [4,6,8,12]){
@@ -544,8 +544,24 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST,THR
           framing.restore(camera);
         }
       }
+      // At cruise the checker is level with the player as it commits.
+      // The entire shoulder pad and the far end of the line must fit.
+      const x=enemy('sideswipe').homePosition.x;
+      for(const d of [1182,1186,1190]){
+        const rider=new T.Vector3(0,0,-d);
+        const shot=cameraViewAt(level.cameraPresentationViews,0,0,-d);
+        assert.equal(shot?.weight,1,'paired approach');
+        assert.equal(cameraViewAt(level.cameraViews,0,0,-d),null,'straight steering through the cut');
+        framing.apply(camera,shot,rider,true);
+        camera.updateMatrixWorld();
+        for(const v of [new T.Vector3(x+.60,1.3,-d),new T.Vector3(x,.01,-d),new T.Vector3(-.8,.01,-d-6)]){
+          v.project(camera);
+          assert.ok(Math.abs(v.x)<.96&&Math.abs(v.y)<.9,'shoulder or stripe cropped at '+aspect+' '+v.toArray());
+        }
+        framing.restore(camera);
+      }
     }
-    console.log('PASS low bar and rail carriage stay visible beside the rider without changing steering.');
+    console.log('PASS bar, shoulder, stripe and rail carriage stay visible without changing steering.');
   }
   function boardPasses(){
     for(const [kind,route] of [['roadblock','hit'],['roadblock','ollie'],['sideswipe','hit'],['sideswipe','steer']]){

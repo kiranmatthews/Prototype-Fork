@@ -112,6 +112,14 @@ try{
         ctx.fillText=text;
         hud.update(l,g.player.pos.z,g.player.pos.x);
       }
+      // Full-game balance art is laid out from this element even when
+      // rendered into the pre-CRT canvas. Keep it clear of the rail.
+      const balance=g.player.balanceMeter;
+      try{
+        g.ui.updateBalance({mode:'grind',bal:0,crit:false});
+        const track=document.querySelector('.hud-balance').getBoundingClientRect();
+        if(track.top<0||track.width<135||track.bottom>innerHeight*.3)bad.push(['balance over the rail',track]);
+      }finally{g.ui.updateBalance(balance);}
       const r=hud.canvas.getBoundingClientRect();
       for(const b of document.querySelectorAll('.tc-btn,.tc-trigger')){
         const rect=b.getBoundingClientRect();

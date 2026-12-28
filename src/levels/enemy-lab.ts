@@ -232,6 +232,12 @@ function enemyLab(): CustomLevelData {
     cameraFollowDistance:9.4,cameraFollowTargetHeight:2,cameraFollowLead:.22,cameraFov:58});
   station(1157.5,'Keep your line',true);
   enemy('sideswipe',1180,2.6,{range:3.6,yaw:180},1159);
+  // Both skaters share the shot before the cut. The extra room to the
+  // right keeps the shoulder visible in portrait while the rider paces.
+  components.push({t:'camnode',cameraView:true,cameraPresentationOnly:true,
+    p:[0,4,-1183],s:[46,48,52],radius:12,grp,nm:'Shoulder check approach',
+    cameraPosition:[0,5.3,-1174.3],cameraTarget:[0,0,-1183],
+    cameraFollowDistance:10.75,cameraFollowTargetHeight:1.8,cameraFollowLead:.29,cameraFov:58});
   trail(1180,-2.2);
 
   // Jump, stay low, then choose the side the stream has already swept.
