@@ -5,7 +5,7 @@ import { withBlockworksRuntime } from '../blockworks-runner.mjs';
 import { runWaterfallBonus } from '../waterfall-climb-pilot.mjs';
 import { inputs } from './line.mjs';
 import { project, frame, FOUNTAIN } from './course.mjs';
-import { checkPools, checkTurns, watchCurrent } from './survey.mjs';
+import { checkCrystalCage, checkPools, checkTurns, watchCurrent } from './survey.mjs';
 
 const args = process.argv.slice(2);
 const number = (name, fallback) => Number(args.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? fallback);
@@ -15,7 +15,7 @@ const all = args.includes('--all'), bonus = args.includes('--bonus'), trial = ar
 const board = trial || args.includes('--board');
 const keys = args.includes('--keys'), high = args.includes('--high'), trace = args.includes('--trace');
 assert(Number.isInteger(from) && Number.isInteger(to) && from >= 1 && from <= to && to <= 19);
-assert(Number.isInteger(entry) && Math.abs(entry) <= 60);
+assert(Number.isInteger(entry) && Math.abs(entry) <= 75);
 assert(Number.isFinite(clock) && Number.isInteger(late) && late >= -4 && late <= 5);
 if (trial) assert(!bonus && !all && from === 1 && to === 19, 'Use --trial for a full race from spawn');
 const id = 'waterfall-climb-greybox';
@@ -37,6 +37,12 @@ await withBlockworksRuntime(async r => {
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   assert.ok(normalizeCustomLevelData(structuredClone(source)), 'Must survive the level editor');
   assert.equal(source.components.filter(c => c.t === 'gate').length, 1);
+  if (args.includes('--sealed')) {
+    assert.ok(!bonus && !trial);
+    checkCrystalCage(r);
+    console.log('PASS', source.name, 'Nitro blocked the crystal from all four directions');
+    return;
+  }
   if (!bonus) {
     const { kineticPose } = await server.ssrLoadModule('/src/kineticPlatforms.ts');
     const { cameraViewAt } = await server.ssrLoadModule('/src/cameraViews.ts');

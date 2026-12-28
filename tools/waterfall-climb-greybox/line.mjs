@@ -77,9 +77,10 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
   function* crystalClimb() {
     yield* boost(105.5, 111, null, 104.9);
     yield* stop(104.9);
-    const bombs = l.crates.filter(c => (c.nitro || c.tnt) && c.box.distanceToPoint(p.pos) < 12);
+    const bombs = l.crates.filter(c => c.nitro || c.tnt);
     const fuse = bombs.find(c => c.tnt);
-    if (!fuse?.alive) throw Error('Missing the fuse on the balcony');
+    if (!fuse?.alive || bombs.some(c => !c.alive) || p.hasCrystal)
+      throw Error('Expected a sealed crystal before lighting the fuse');
     // Stomp the red lid, retreat right on the bounce, then watch the
     // blast walk up the green stack. Keep spin off near the TNT.
     for (let i = 0; i < 7; i++) yield { ...aim(100.3, 0), jump: true };
@@ -132,7 +133,7 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
       const distance = upper ? q.d - origin - edge : q.u - lane;
       // Leave room to run up. Vary the start relative to this live bar
       // independently of the clock at which the player reached the ledge.
-      const target = (upper ? 3.4 : 4) - entry * Math.abs(m.lastDelta.x);
+      const target = (upper ? 3.1 : 4) - entry * Math.abs(m.lastDelta.x);
       return distance >= target && distance < target + .1;
     }), () => ({}));
     yield* run(edge - 1.6, lane);
@@ -148,12 +149,15 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
       const left = () => p.grindDir > 0 ? rail.totalLength - p.grindT : p.grindT;
       yield* until(() => left() < .87, () => ({ jump: true }), 150);
       if (p.grindRail !== rail) throw Error('Washed out on rail ' + (bar + 1));
-      if (upper && bar < 2 && !bars.some(m => m.rail.grindable && m.rail.points[0].x > rail.points.at(-1).x))
-        throw Error('Next upstream rail still submerged at takeoff');
+      if (upper && bar < 2 && !bars.some(m => m.rail.grindable && m.rail.points[0].x > rail.points.at(-1).x &&
+        project(m.rail.points[0].x, m.rail.points[0].z, locate().d).d - origin <= 58.7 - 3))
+        throw Error('Next upstream rail needs three metres in view before takeoff');
       yield {};
     }
-    yield* until(() => p.grounded, () => stick(1), 185);
+    // Carry the last pop onto the slope before braking for the overlook.
+    yield* until(() => p.grounded && (!upper || s() >= 63), () => stick(1), 185);
     yield* until(() => !p.freeSkate, () => ({ grab: true }));
+    if (upper) yield* run(88);
   }
   if (from <= 1) {
     mark(1);
@@ -307,7 +311,7 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
   if (from <= 16) {
     mark(16);
     if (all) yield* crystalClimb();
-    yield* leap(all ? 104.8 : 105.5); yield* leap(131); yield* leap(146);
+    yield* leap(all ? 105.6 : 105.5); yield* leap(131); yield* leap(146);
   }
   origin = LOCK;
   if (from <= 17) {

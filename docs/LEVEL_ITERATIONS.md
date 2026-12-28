@@ -21766,3 +21766,37 @@ A fresh run reached the gate with all 31 boxes and the crystal
 without a death or console error. Of 5.3 seconds grinding above the
 shaft, 2.77 seconds were under pursuit. The stones stayed at least
 65 cm outside the thresholds even as they settled against the doors.
+
+## 2026-12-28 — Limewire Lakes, the outlet and the Nitro cage
+
+**About 7 minutes from request to the first playable layout** (22:28:38 to
+22:35:20 UTC). The first three-grind crossing and TNT climb both worked
+by minute nine. Early and late starts then exposed a high landing lip.
+
+At Salmon Run a rail slides out between two piers every four seconds.
+Four bars circulate. Both ends of each bar stay inside the banks while
+it resets. The low stone lip gives the third jump a landing before the
+moss carries the rider to the flower. Eleven starts at quarter-second
+intervals from 1.25 seconds early to 1.25 seconds late reached the
+overlook in three grinds.
+
+A held bounce from that flower can catch the rope above the TNT shelf.
+Taking this shortcut now hits Nitro on the upper balcony before pickup.
+The TNT trips a switch buried in the lower stack and clears 11 Nitro
+beside the rope and 16 enclosing the crystal. The camera shows all four
+sides of the frame from the overlook. Separate contact tests approached
+from the left, right, above and below. All four lost a life without
+collecting the crystal.
+
+The keyboard run reached the gate with all 128 main boxes and the
+crystal. The lower route earned gold in 3:05.27. The level checks,
+production build and release-size check passed. The bundled main
+course and bonus match their source data. Only scenes 15 and 16 and
+their view changed in the level.
+
+In the MAX/native production build, I opened the level through the menu
+and checked both checkpoint keys. Missing the second grind returned the
+rider to the launch bank. The high bounce reached the rope and the cage
+stopped the shortcut. Dying in the blast restored the TNT and all 27 Nitro.
+After a successful climb, falling into the next pool kept the crystal
+through the respawn and the finish gate. The console stayed clear.

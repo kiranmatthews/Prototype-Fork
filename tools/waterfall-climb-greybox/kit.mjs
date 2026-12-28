@@ -4,7 +4,7 @@ import { place, cuts, heading, frame } from './course.mjs';
 const TAU = 2 * Math.PI;
 const stone = '#e7d5ac', basalt = '#435468', iron = '#234558';
 const wood = '#ee994c';
-const grid = 1.152;
+export const grid = 1.152;
 
 /** The drawing calls everything in river coordinates (distance, height, right).
  * A turn changes the position and orientation of every cross section, including
@@ -227,6 +227,7 @@ export function reach(level, origin, side = false) {
       const { tx, tz } = frame(origin + s);
       const delta = grid * (i - (columns.length - 1) / 2) / Math.max(Math.abs(tx), Math.abs(tz));
       for (const [j, letter] of [...col].entries()) {
+        if (letter === ' ') continue; // open cell inside a frame
         const kind = ({ w: 'wood', L: 'life', '!': 'bang', T: 'tnt', N: 'nitro', G: 'nitrobang' })[letter];
         if (!kind) throw Error('Unknown box ' + letter);
         const p = point(s, y + j * grid, u);

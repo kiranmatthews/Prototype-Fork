@@ -68,32 +68,80 @@ export function checkTurns(l, THREE, cameraViewAt) {
   }
 }
 
+// Isolate contact with each side of the frame, even when the runner has
+// already skipped the lower shelf. Start each probe outside the Nitro.
+export function checkCrystalCage({ l, p, THREE, tick }) {
+  const pickup = l.crystalPickup;
+  const centre = pickup.box.getCenter(new THREE.Vector3());
+  for (const [side, dx, dy, moveX] of [
+    ['left', -5, -2.35, 1], ['right', 4.3, -.2, -1],
+    ['above', 0, 5, 0], ['below', 0, -7.8, 0],
+  ]) {
+    const position = centre.clone().add(new THREE.Vector3(dx, dy, 0));
+    p.respawn(l, true, false, { position, heading: new THREE.Vector3(moveX || 1, 0, 0) });
+    if (side === 'below') {
+      // Meet the underside on the way up from a spring.
+      p.state = 'air';
+      p.grounded = false;
+      p.vVel = 22;
+    }
+    for (let i = 0; i < 80 && p.state !== 'dead'; i++) {
+      tick({ moveX });
+      assert.ok(!pickup.collected && !p.hasCrystal, 'Crystal collected from ' + side + ' before the blast');
+    }
+    assert.equal(p.state, 'dead', 'Open crystal cage from ' + side);
+    assert.ok(l.crates.some(c => c.nitro && !c.alive && c.box.distanceToPoint(centre) < 4),
+      'Expected contact with a cage crate from ' + side);
+    assert.ok(l.crates.some(c => c.tnt && c.alive), 'Fuse already spent');
+  }
+}
+
 // Watch each floating rail through one actual recycle. The steel and the
 // grind nodes travel together, and the reset must impart no velocity.
 export function watchCurrent(l, source) {
   const pending = new Map();
   const launch = source.components.find(c => c.nm === 'Salmon · launch');
   const lip = launch.p[0] + launch.s[0] / 2;
+  const outlet = source.components.find(c => c.nm === 'Salmon · outlet');
+  const mouth = outlet.p[0] - outlet.s[0] / 2;
+  const recess = source.components.find(c => c.nm === 'Salmon · outlet recess');
+  const inside = recess.p[0] - recess.s[0] / 2;
+  const slope = source.components.find(c => c.nm === 'Moss · Salmon · run out');
+  const back = slope.p[0] + Math.max(...slope.vertices.filter((_, i) => i % 3 === 0));
   const upstream = l.movingRails.filter(m => m.rail.object.userData.sourceName?.startsWith('Salmon · upstream'));
-  assert.equal(upstream.length, 3);
+  assert.equal(upstream.length, 4);
+  assert.ok(inside > mouth, 'Missing outlet overhang');
   for (const m of l.movingRails) {
     if (!m.rail.floating) continue;
     assert.ok(!m.rail.walkable && m.amp > 0 && m.speed > 0);
     const offset = m.object.position;
     pending.set(m, { base: m.rail.points[0].clone().sub(offset), x: offset.x });
   }
-  assert.equal(pending.size, 9);
+  assert.equal(pending.size, 10);
+  let lastExit;
   return () => {
     if (!pending.size) return;
-    assert.ok(upstream.filter(m => m.rail.grindable).length >= 2, 'No second upstream catch');
+    let visible = 0;
+    for (const { rail, object } of upstream) {
+      const nose = rail.points[0].x, tail = rail.points.at(-1).x;
+      // Allow only the ordinary 5.5 cm bob outside the banks. Checking
+      // grindability alone misses the second half of the emergence.
+      if (!rail.grindable || Math.abs(object.position.y) > .05501)
+        assert.ok(tail <= lip || (nose >= inside && tail <= back), 'Salmon bar rising or sinking in view');
+      if (rail.grindable && Math.min(mouth, tail) - Math.max(lip, nose) >= 3) visible++;
+    }
+    assert.ok(visible >= 2, 'Need two exposed catches in the channel');
     for (const [m, prev] of pending) {
       const { position } = m.object;
       const point = m.rail.points[0];
       assert.ok(Math.hypot(point.x - prev.base.x - position.x, point.y - prev.base.y - position.y,
         point.z - prev.base.z - position.z) < 1e-6, 'Separated grind line');
       if (position.y <= -1) assert.ok(!m.rail.grindable, 'Underwater catch');
-      if (upstream.includes(m) && position.x < 0 && !m.rail.grindable)
-        assert.ok(m.rail.points.at(-1).x <= lip, 'Salmon bar sank in open water');
+      if (upstream.includes(m) && prev.base.x + prev.x > mouth && point.x <= mouth) {
+        if (lastExit !== undefined)
+          assert.ok(Math.abs(l.time - lastExit - 4) < .02, 'Uneven spacing at the outlet');
+        lastExit = l.time;
+      }
       if (position.x > prev.x) {
         assert.ok(!m.rail.grindable && position.y < -1 && !m.lastDelta.lengthSq(), 'Upstream teleport');
         pending.delete(m);

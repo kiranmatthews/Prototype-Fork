@@ -15,7 +15,7 @@ By the time the player reaches the mill, the place to brake is another moving le
 | Lime stripes | Slippery moss. Set up a turn on the stone before it. A low bank pulls the slide sideways. |
 | Green leaf | Ride it. Broken lines on the water show the ferry's path. Arrows round an island show the current. |
 | Pink leaf with a gold centre | It springs on contact. For extra height, press Jump again on the way down and hold through contact. |
-| Silver rail on orange floats | Grind it. Two pale rings show where the next bar will rise. Release Jump at the double orange band. |
+| Silver rail on orange floats | Grind it. Look for rings at Kingfisher and a low opening under the far bank at Salmon Run. Release Jump at the double orange band. |
 | Sandstone | Dry footing. Look for the next boat, line up a jump or brake the board here. |
 | Orange door | Spin by the hinge to drop a bridge. Jump and spin for a raised hinge. |
 | Blue pool | A fall costs a life in Classic. The pale vertical sheets behind the ledges mark the falls. |
@@ -32,11 +32,11 @@ comes out of the side waterfall every 3.2 seconds. Run up as the first bar appro
 the white arrow. It carries you left, and the second one drifts into your path during
 the jump. You can make both catches holding Up. Brake on the stone for the boxes.
 
-**Salmon Run, scene 15.** Brake on the stone after the moss. Start running right when
-the near end of a bar is about half a rail length from the ledge. Link three grinds.
-The current carries each bar all the way under the launch stone. A new one surfaces
-beside the far slope every 4.5 seconds. On the last jump, keep going right. A short
-landing slides down the moss into the same pink spring as a long one.
+**Salmon Run, scene 15.** A bar slides out between the piers under the far arrow
+every four seconds. You can catch the nose as soon as you see it. Each bar travels
+all the way under the launch stone. Start running right when the near end of a bar
+is about three metres from the ledge. Link three grinds. Keep going right over the
+arrow and onto the moss, then brake for the pink spring and the overlook.
 
 ## Following the bends
 
@@ -75,8 +75,8 @@ and start at spawn or the scene’s checkpoint. They measure horizontal travel a
 | 1,072 | 12. Two boats | The boats run in opposite phases. Four boxes are on the left. Either boat leads to the same landing. |
 | 1,151 | 13. Figure eight | Two currents turn opposite ways. Ride the outside for a quick crossing. For the boxes, leave both orbits and visit their centres. |
 | 1,226 | 14. Underflow | Drop the lock, slide left to a drifting leaf and take the opposite bank right into the light. |
-| 1,379 | 15. Salmon run | Link three grinds against the current. Pop onto the moss or straight to the flower that throws you up to the overlook. |
-| 1,441 | 16. Eye of the falls | Look for the crystal above the steps before descending. A normal bounce carries you right. The upper branch of fruit curves left to the TNT. |
+| 1,379 | 15. Salmon run | Link three grinds against the current. Pop onto the outlet and slide down the moss to the pink flower. |
+| 1,445 | 16. Eye of the falls | Look for the crystal inside the green frame above the steps. A normal bounce carries you right. The upper branch of fruit curves left to the TNT. |
 | 1,522 | 17. Two falling doors | Knock the first door down in the air. The second falls into place as a moss slide while you rise. Brake on the long leaf for a shot at the high life. |
 | 1,685 | 18. The fountain | One jump starts three consecutive launches. Keep moving right. Both normal and boosted bounces clear the cascade. |
 | 1,743 | 19. The source | The highest spring throws you over the river's lip. Spin through the hanging three, slide home and take the last four on the stone. |
@@ -99,14 +99,15 @@ pink leaf and hold Jump through contact. Steer back left to land on the sandston
 of the lower balcony. Jump onto the red TNT and use the rebound to get back onto
 the sandstone. Wait there through the three-second fuse and the blast.
 
-The blast trips the green switch under the stack and clears all nine Nitro crates.
-Jump left over the spent switch to grab the rope, or land on its metal lid and jump from
-there. Hold **Up** to climb. Jump right near the top, collect the crystal and jump
-right again onto the same pink leaf.
+The blast trips the green switch inside the lower stack. That clears the 11 Nitro
+beside the rope and all 16 around the crystal, including its roof and floor.
+Jump left over the spent switch to grab the rope, or land on its metal lid and jump
+from there. Hold **Up** to climb. Jump right near the top, walk through the crystal
+and jump right again onto the same pink leaf.
 Ride the bounce to the far bank. Both routes feed into the narrow moss shelf beyond it.
 
-The course has 92 breakable boxes and 18 checkpoint boxes. Switches are uncounted.
-The original greybox bonus adds 46 for **156 total**. All pickups and times
+The course has 110 breakable boxes and 18 checkpoint boxes. Switches are uncounted.
+The original greybox bonus adds 46 for **174 total**. All pickups and times
 stay outside campaign progress.
 
 ## Racing for gold
@@ -138,6 +139,9 @@ water and centre its journey at `p`. It travels from −`amp` to +`amp`
 along the signed horizontal axis, sinks and returns underwater. Each cycle takes
 2π divided by `speed` seconds. Space copies evenly in `phase` to set the interval.
 The far row at Kingfisher trails the near row by 1.55 m, about half a second of current.
+At Salmon Run the four bars are 10.5 m apart and drift at 2.625 m/s. Keep both ends
+of a returning bar inside the bank for the entire half-second reset. The stone lip
+overhangs the recess so the first visible motion is along the water.
 
 The [drawing](../tools/waterfall-climb-greybox/draw.mjs) records the dimensions and
 timings for the port. It prints to stdout and has no part in the build. Keep subsequent hand
@@ -149,21 +153,22 @@ The tests read the level data through the game. Before driving, the main-course 
 checks every leaf against its water polygon at 48 phases and follows the same camera
 cursor through all of the turns at three heights. The latter catches a bad first frame
 when leaving a long side view. The pilot also tracks the bars through their underwater
-reset and checks for linked grinds on distinct bars. At Salmon Run it checks that at
-least two bars stay live, each outgoing bar sinks under the stone and the next catch
-is available before takeoff.
+reset and checks for linked grinds on distinct bars. At Salmon Run it checks that
+both banks hide the reset, at least two bars show three metres of usable steel
+and the next bar has that much in view before each transfer.
 
 From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with any of these options.
 
 | Options | Check |
 |---|---|
 | No options | Direct route from spawn to gate, skipping the crystal |
-| `--all` | All 110 main boxes and the crystal |
+| `--all` | All 128 main boxes and the crystal |
 | `--all --board` | The same full route with all three downhill clusters taken on the board |
 | `--trial` | Touch the stopwatch, ride the board down the right lane and beat the gold time |
 | `--bonus` | All 46 boxes and the return gate in the separate room |
 | `--from=3 --to=3 --entry=-12` | Start the Kingfisher run-up 12 frames early and take both bars. |
-| `--from=15 --to=15 --entry=60` | Start the Salmon Run approach one second late and reach the overlook in three grinds. Use `--entry=-60` for an early start. |
+| `--from=15 --to=15 --entry=75` | Start the Salmon Run approach 1.25 seconds late and reach the overlook in three grinds. Use `--entry=-75` for an early start. |
+| `--sealed` | Start just outside each side of the crystal frame and check that contact with live Nitro prevents pickup. |
 | `--from=16 --to=16 --all --keys` | Light the fuse, clear the Nitro, climb the rope and rejoin the course with the crystal. |
 | `--from=11 --to=12 --board` | Board carve into the right lane, dismount and ferries. Add `--all` for the cargo lane. |
 | `--keys --high --clock=1.4` | Digital directions, a held fountain chain and a different starting phase |
