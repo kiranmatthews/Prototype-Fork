@@ -17,7 +17,6 @@ export class BossPresentation {
   private meter: BossMeter | null = null;
   private surface?: GameHudSurface;
   private composited = false;
-  private curtain: HTMLElement | null = null;
   private lastPaint = '';
   private appearance = getRooAppearance();
 
@@ -26,7 +25,10 @@ export class BossPresentation {
     this.bar.className = 'boss-health'; this.bar.setAttribute('role', 'meter');
     this.bar.setAttribute('aria-valuemin', '0');
     this.name.className = 'boss-name'; this.name.setAttribute('aria-hidden', 'true');
-    this.root.append(this.name, this.bar); document.body.append(this.root);
+    this.root.append(this.name, this.bar);
+    // Cracked glass temporarily moves the entire gameplay HUD into WebGL,
+    // even with CRT off. Hide the direct portrait with the other counters.
+    (document.querySelector('.game-hud-layer') ?? document.body).append(this.root);
   }
 
   render(boss: BossEncounter | null, suppressed: boolean, dt: number): void {
@@ -107,13 +109,11 @@ export class BossPresentation {
 
   draw(renderer: THREE.WebGLRenderer, size: { width: number; height: number }, target: THREE.WebGLRenderTarget | null): void {
     if (this.root.hidden || !this.surface) return;
-    // The DOM version already sits under the death curtain. Fade the flattened texture as a unit.
-    if (!this.curtain?.isConnected) this.curtain = document.querySelector('.hud-fade');
-    const veil = this.curtain ? Number(getComputedStyle(this.curtain).opacity) || 0 : 0;
-    if (veil >= 1) return;
-    this.surface.opacity = 1 - veil;
-    const ratio = target === null ? renderer.getPixelRatio() : 1;
-    this.paint(Math.round(size.width * ratio), Math.round(size.height * ratio));
+    // The direct path already painted this frame at native resolution.
+    if (this.composited) {
+      const ratio = target === null ? renderer.getPixelRatio() : 1;
+      this.paint(Math.round(size.width * ratio), Math.round(size.height * ratio));
+    }
     this.surface.composite(renderer, size, target);
   }
 

@@ -20939,3 +20939,7 @@ CRT, full victories and the camera flick. Frame comparisons at double
 density checked the seams through recoil and the transparent cuts at
 the corners. Reduced motion holds the current expression without idle
 redraws. Run `node tools/test-boss-hud.mjs` for the art and state checks.
+
+A frame after the camera flick showed the boss bar over black. The glass
+effect temporarily moves the life counter into the game image even with
+CRT off. Both counters now draw below the glass and share the death fade.
