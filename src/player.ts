@@ -95,6 +95,7 @@ import { Input } from './input';
 import {
   Checkpoint,
   Crate,
+  crateTouchable,
   type Enemy,
   deckTrickFromInput,
   deckTrickInfo,
@@ -4020,7 +4021,7 @@ export class Player {
         this.fallCameraHit.copy(surface.point);
       }
       for (const crate of level.crates) {
-        if (!crate.alive || crate.pending || crate.nitro) continue;
+        if (!crateTouchable(crate) || crate.nitro) continue;
         const hit = ray.ray.intersectBox(crate.box, this.fallCameraNormal);
         const d = hit?.distanceTo(from) ?? Infinity;
         if (hit && d <= ray.far && d < distance) {
@@ -8286,7 +8287,7 @@ export class Player {
     this.crateSupportLostThisStep = false;
     if (
       this.crateFloor !== null &&
-      (!this.crateFloor.alive || this.crateFloor.pending)
+      !crateTouchable(this.crateFloor)
     ) {
       // A destroyed support releases the rider for at least this fixed step;
       // do not spend the old latch by snapping straight to a lower stack box.
@@ -16034,7 +16035,7 @@ export class Player {
     sfx.play('bodySlam', .9);
     this.emitSparks(12, 0xd8e6ff, 2.5);
     for (const c of level.crates) {
-      if (!c.alive || c.bouncy || c.metalBounce || c.pending) continue;
+      if (!crateTouchable(c) || c.bouncy || c.metalBounce) continue;
       const p = c.mesh.position;
       const dx = p.x - this.pos.x;
       const dz = p.z - this.pos.z;
@@ -16984,7 +16985,7 @@ export class Player {
     const cy = this.pos.y + 0.9;
     const reach = CONST.ropeSpinReach;
     for (const c of level.crates) {
-      if (!c.alive || c.pending || c.bouncy || c.metalBounce) continue;
+      if (!crateTouchable(c) || c.bouncy || c.metalBounce) continue;
       const p = c.mesh.position;
       const dx = p.x - this.pos.x;
       const dy = p.y - cy;
@@ -20360,7 +20361,7 @@ export class Player {
     let best: Crate | null = null;
     let bestD = Infinity;
     for (const c of this.grindRun) {
-      if (!c.alive || c.pending) continue;
+      if (!crateTouchable(c)) continue;
       const dx = c.mesh.position.x - this.pos.x;
       const dz = c.mesh.position.z - this.pos.z;
       const d = dx * dx + dz * dz;
@@ -21720,7 +21721,7 @@ export class Player {
       // A bounce/solid lid has consumed this descent. Do not reuse its old
       // swept contacts on the neighbouring lids or convert them to side hits.
       if (singleCrateLanding && this.vVel >= 0) break;
-      if (!c.alive || c.pending) continue;
+      if (!crateTouchable(c)) continue;
       this.refreshCrateBounds();
       const solid = metalCrate(c);
       // Side-by-side steel lids share a lip. Do not restart the lift on
@@ -23908,7 +23909,7 @@ export class Player {
     for (let index = 0; index < level.crates.length; index++) {
       const c = level.crates[index];
       const solid = metalCrate(c);
-      if (!c.alive || c.pending) continue;
+      if (!crateTouchable(c)) continue;
       // A crossed sole/lid is a swept landing contact even when the airborne
       // pose lifts its visible feet above the final sampled box.
       if (this.vVel < 0) {
@@ -24255,7 +24256,7 @@ export class Player {
         this.characterHeadBounds.isEmpty()) return NO_CRATE_CONTACTS;
     let raised: Set<Crate> | undefined;
     for (const c of level.crates) {
-      if (!c.alive || c.pending || c.nitro || c.tnt || (c.fallVel ?? 0) > 0 ||
+      if (!crateTouchable(c) || c.nitro || c.tnt || (c.fallVel ?? 0) > 0 ||
           stomps.has(c) || bonks.has(c) || c.box.min.y <= this.playerBox.max.y ||
           c.box.max.y < this.characterHeadBounds.min.y || c.box.min.y > this.characterHeadBounds.max.y ||
           !this.crateBodyBox.intersectsBox(c.box)) continue;
@@ -24573,7 +24574,7 @@ export class Player {
     const step = this.metalStep;
     if (!step) return;
     const { crate, nx, nz } = step;
-    if (!this.freeSkate || this.isBailing || this.state !== 'air' || !crate.alive || crate.pending ||
+    if (!this.freeSkate || this.isBailing || this.state !== 'air' || !crateTouchable(crate) ||
         this.slamActive || this.wallriding || this.vertAir || !this.bodyUnderBox(crate.box, METAL_STEP_NOSE + .1)) {
       this.metalStep = null;
       return;
@@ -25115,8 +25116,7 @@ export class Player {
       if (ledgeBlockerIntersects(wall, LEDGE_BODY, supportY)) return true;
     for (const crate of level.crates)
       if (
-        crate.alive &&
-        !crate.pending &&
+        crateTouchable(crate) &&
         (crate.metal || crate.metalBounce || crate.bang || crate.nitroBang) &&
         ledgeBlockerIntersects(crate.box, LEDGE_BODY, supportY)
       )
@@ -29564,7 +29564,7 @@ export class Player {
     // Nothing stands where he goes: in front of the face as he comes up it, over the lip, or on the top.
     const blocked = (depth: number, y: number): boolean => {
       if (this.ledgeBodyBlocked(LEDGE_PATH.set(lipX + fx * (depth / into), y, lipZ + fz * (depth / into)), top.y, level)) return true;
-      for (const crate of level.crates) if (crate.alive && !crate.pending && ledgeBlockerIntersects(crate.box, LEDGE_BODY, top.y)) return true;
+      for (const crate of level.crates) if (crateTouchable(crate) && ledgeBlockerIntersects(crate.box, LEDGE_BODY, top.y)) return true;
       return false;
     };
     if (blocked(-B.standOff, top.y - 0.9) || blocked(-B.standOff, top.y + 0.02) || blocked(B.over, top.y + 0.02) ||
@@ -29773,7 +29773,7 @@ export class Player {
     if (b.metal) {
       if (this.crateMotion?.kind === 'step') this.crateMotion = null;
       const lid = b.metal.crate;
-      if (lid.alive && !lid.pending && this.crateLidOverlapsSole(lid.box, this.pos.x, this.pos.z))
+      if (crateTouchable(lid) && this.crateLidOverlapsSole(lid.box, this.pos.x, this.pos.z))
         this.standOnCrate(lid);
     }
     this.lastJumpType = b.metal ? 'Crate Clamber' : b.kind === 'grab' ? 'Board Ledge Grab' : 'Board Clamber';
@@ -31165,7 +31165,7 @@ export class Player {
     const hit = this.deathSupport;
     if (!hit || hit.normal.y < .3) return false;
     if (hit.crate) {
-      if (!hit.crate.alive || hit.crate.pending) return false;
+      if (!crateTouchable(hit.crate)) return false;
       hit.y = hit.crate.box.max.y;
       return this.pos.x >= hit.crate.box.min.x && this.pos.x <= hit.crate.box.max.x &&
         this.pos.z >= hit.crate.box.min.z && this.pos.z <= hit.crate.box.max.z;
@@ -31551,7 +31551,7 @@ export class Player {
     let best: Crate | null = null;
     let bestTop = -Infinity;
     for (const c of level.crates) {
-      if (!c.alive || c.pending || c.nitro) continue;
+      if (!crateTouchable(c) || c.nitro) continue;
       const top = c.box.max.y;
       // above the feet by more than a bouncing box can climb in a frame, or
       // deep enough below them that we have already stepped off it
@@ -31951,7 +31951,7 @@ export class Player {
     if (!includeCrates) return groundY;
     let fatal = hit?.object.userData.lethal === true || hit?.object.userData.outOfBounds === true;
     for (const crate of level.crates) {
-      if (!crate.alive || crate.pending || crate.nitro) continue;
+      if (!crateTouchable(crate) || crate.nitro) continue;
       const top = crate.box.max.y;
       // A shadow is a downward projection, not permission to stand on an
       // overhead stack. Match the existing crate-support reach at the feet.

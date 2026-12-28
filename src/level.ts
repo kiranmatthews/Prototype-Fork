@@ -52,6 +52,7 @@ import { BreakableScenery, type BreakableKind } from './breakableScenery';
 import { SetPieces, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
+import { conveyorDrop, fitConveyorChutes, type ConveyorChutes } from './conveyorChutes';
 import { custardWaterfallMaterial } from './custardWaterfall';
 import {createWaterfallClimbCurtain} from './waterfallClimbMaterials';
 import { HazardVisuals } from './hazardVisuals';
@@ -328,7 +329,8 @@ export interface Crate {
   homeX?: number; // authored X, so a respawn restores conveyor-carried crates
   homeY?: number; // authored height, so a respawn can undo settleCrates
   homeZ?: number; // authored Z, so a respawn restores conveyor-carried crates
-  lastDelta?: THREE.Vector3; // displacement carried by a conveyor or tide this tick
+  lastDelta?: THREE.Vector3; // rider displacement this tick, excluding the return under the deck
+  chute?: { belt: Conveyor; drop: number }; // descent into a return shaft, shared by a whole column
   drift?: CrateDrift;
   afloat?: boolean;
   nitroBang?: boolean; // green '!' crate: breaking it detonates every nitro on the map
@@ -347,6 +349,11 @@ export interface Crate {
   lostToBlast?: boolean;
   cargo?: boolean; // authored in the arms of a cargo bot (part of the enemy's own component, never saved as a crate)
   held?: boolean; // it is in those arms now: it goes where they go, and does not fall
+}
+
+/** A box under a conveyor deck is still alive for counts, fuses and checkpoint saves. */
+export function crateTouchable(crate: Crate): boolean {
+  return crate.alive && !crate.pending && (!crate.chute || crate.box.max.y > crate.chute.belt.topY);
 }
 
 const NO_BROKEN_CRATES: Crate[] = [];
@@ -557,6 +564,7 @@ interface Mover {
 // contact with the belt while still allowing him to move freely on it.
 export interface Conveyor {
   mesh: THREE.Mesh;
+  chutes?: ConveyorChutes;
   beltTexture: THREE.CanvasTexture;
   center: THREE.Vector3; // center of top surface (x, topY, z)
   dir: THREE.Vector3; // unit horizontal travel direction in XZ
@@ -6386,7 +6394,8 @@ export class Level {
     this.reconcileCrateColumnGrounds(); // support floors cannot depend on component order
     this.refreshCartonTops(true);
     if (!EDITOR_BUILD && this.enemies.length) void prepareEnemySounds(this.enemies);
-    this.snapshotHome(); // last: reset() needs where everything actually started
+    this.snapshotHome(); // reset needs the authored positions before the first lift moves
+    this.updateConveyors(0);
     for (const tide of this.tides) tide.bind(this.crates);
     this.ropeBridges.bindCrates(this.crates);
     this.rebuildCrateRails(); // every crate is placed: derive the grind lines
@@ -6853,7 +6862,7 @@ export class Level {
     // player's crate loop). Metal and '!' switches are in for the opposite
     // reason: they read as a ledge and simply refuse to break.
     const live: Crate[] = [];
-    for (const c of this.crates) if (c.alive && !c.pending && !c.held && !c.afloat) live.push(c);
+    for (const c of this.crates) if (crateTouchable(c) && !c.held && !c.afloat) live.push(c);
     const stableOrder = new Map<Crate, number>();
     for (let i = 0; i < this.crates.length; i++) stableOrder.set(this.crates[i], i);
 
@@ -7016,7 +7025,7 @@ export class Level {
    * instead of being quietly deleted; metal and '!' switches survive, as ever.
    */
   smashGrindCrate(c: Crate): void {
-    if (!c.alive || c.pending) return;
+    if (!crateTouchable(c)) return;
     if (c.nitro || c.tnt) {
       this.detonate(c);
       return;
@@ -7111,6 +7120,7 @@ export class Level {
   // extent so odd-sized crates keep their size.
   private restoreCrateHome(c: Crate): void {
     c.fallVel = undefined;
+    c.chute = undefined;
     const hx = c.homeX ?? c.mesh.position.x;
     const hy = c.homeY ?? c.mesh.position.y;
     const hz = c.homeZ ?? c.mesh.position.z;
@@ -11372,7 +11382,7 @@ export class Level {
       // Use the full swept rock footprint, including its final rush into the gate.
       for(const actor of b.course.actors){
         if(actor.crushBox.isEmpty())continue;
-        for(const c of this.crates)if(c.alive&&!c.pending&&b.course.crushes(actor,c.box))this.crushCrate(c);
+        for(const c of this.crates)if(crateTouchable(c)&&b.course.crushes(actor,c.box))this.crushCrate(c);
         for(const enemy of this.enemies)if(enemy.alive&&actor.crushBox.intersectsBox(enemy.box))this.killEnemy(enemy);
         for(const stone of this.stones)if(!stone.chase&&!stone.crushed&&actor.crushBox.intersectsBox(stone.box)){
           this.smashChaseHazard(stone.mesh,stone.box);stone.crushed=true;
@@ -11414,7 +11424,7 @@ export class Level {
           new THREE.Vector3(12.5, st.r * 1.9, st.r * 1.4),
         );
         for (const c of this.crates) {
-          if (!c.alive || c.pending || c.metalBounce) continue; // the boulder can still slam a '!' switch
+          if (!crateTouchable(c) || c.metalBounce) continue; // the boulder can still slam a '!' switch
           const cp = c.mesh.position;
           if (
             Math.abs(cp.z - p.z) < st.r + 0.8 &&
@@ -11876,7 +11886,7 @@ export class Level {
       if (ex.t <= CONST.blastGrow + 0.05) {
         const r = ex.radius * Math.min(1, ex.t / CONST.blastGrow);
         for (const c of this.crates) {
-          if (!c.alive || c.bouncy || c.metalBounce || c.pending) continue;
+          if (!crateTouchable(c) || c.bouncy || c.metalBounce) continue;
           if (c.mesh.position.distanceTo(ex.center) < r + 0.6) {
             if (c.nitro || c.tnt) this.detonate(c);
             else if (c.bang || c.nitroBang)
@@ -12022,6 +12032,7 @@ export class Level {
       const halfHeight = (c.box.max.y - c.box.min.y) / 2;
       // the highest thing under this crate's footprint, and WHAT it is
       let rest = (c.mesh.userData.groundBaseY as number | undefined) ?? myBase;
+      if (c.chute) rest = c.chute.belt.topY - c.chute.drop;
       let restOn: Crate | null = null;
       for (const support of snapshot) {
         if (support.crate === c || !support.solid) continue;
@@ -12674,12 +12685,8 @@ export class Level {
 
     // Crumble pads grow back whole.
     for (const c of this.crumbles) this.restoreCrumble(c);
-    for (const cv of this.conveyors) {
-      cv.uvOffset = 0;
-      cv.lastDelta.set(0, 0, 0);
-      cv.beltTexture.offset.set(0, 0);
-    }
-    for (const cr of this.crates) cr.lastDelta?.set(0, 0, 0);
+    for (const cv of this.conveyors) cv.uvOffset = 0;
+    this.updateConveyors(0);
     // Timed steps run on the level clock, which a reset does not stop: put
     // each back in its state for this moment at once, quietly.
     this.syncPhasePads(false);
@@ -16485,14 +16492,17 @@ export class Level {
       cv.uvOffset = (((cv.uvOffset + cv.speed * dt * cv.uvRepeatPerMeter) % 1) + 1) % 1;
       if (cv.uvAxis === "x") cv.beltTexture.offset.x = -cv.uvOffset;
       else cv.beltTexture.offset.y = cv.uvOffset;
-      if (Math.abs(cv.speed) < 1e-4 || dt <= 0) continue;
+      if (Math.abs(cv.speed) < 1e-4) continue;
 
       // Identify crates resting directly on the belt (NOT floating above it),
       // plus stacked crates resting on top of carried crates.
       const baseCrateOf = new Map<Crate, Crate>();
+      let lifting = false;
       for (const cr of this.crates) {
-        if (!cr.alive || cr.pending || cr.concealed || cr.drift) continue;
-        if (Math.abs(cr.box.min.y - cv.topY) > 0.14) continue;
+        if (!cr.alive || cr.pending || cr.concealed || cr.held || cr.drift) continue;
+        if (cr.chute?.belt === cv) lifting = true;
+        if (cr.chute && cr.chute.belt !== cv) continue;
+        if (Math.abs(cr.box.min.y + (cr.chute?.drop ?? 0) - cv.topY) > 0.14) continue;
         const dx = cr.mesh.position.x - cv.center.x;
         const dz = cr.mesh.position.z - cv.center.z;
         const along = dx * cv.dir.x + dz * cv.dir.z;
@@ -16501,13 +16511,13 @@ export class Level {
           baseCrateOf.set(cr, cr);
         }
       }
-      if (baseCrateOf.size === 0) continue;
-
+      if (!baseCrateOf.size && !lifting) continue;
       let grew = true;
       while (grew) {
         grew = false;
         for (const top of this.crates) {
-          if (!top.alive || top.pending || top.concealed || top.drift || baseCrateOf.has(top)) continue;
+          if (!top.alive || top.pending || top.concealed || top.held || top.drift || baseCrateOf.has(top)) continue;
+          if (top.chute && top.chute.belt !== cv) continue;
           for (const [bot, root] of baseCrateOf) {
             if (Math.abs(top.box.min.y - bot.box.max.y) > 0.10) continue;
             if (Math.abs(top.mesh.position.x - bot.mesh.position.x) > CRATE_SIZE * 0.65) continue;
@@ -16519,31 +16529,42 @@ export class Level {
         }
       }
 
-      // Compute per-column wrap shifts so stacks wrap atomically at belt ends.
-      const wrapShift = new Map<Crate, number>();
+      // If a box breaks mid-lift, its falling cap keeps travelling with the lift.
+      if (lifting) for (const cr of this.crates) {
+        if (cr.alive && cr.chute?.belt === cv && !baseCrateOf.has(cr)) baseCrateOf.set(cr, cr);
+      }
+
+      // Use one lift and one return point per column, even for offset stacks.
+      const chutes = fitConveyorChutes(cv, baseCrateOf);
+      const travel = new Map<Crate, { shift: number; drop: number }>();
       const span = cv.halfLen * 2;
       for (const [cr, root] of baseCrateOf) {
         if (cr !== root) continue;
         const nx = cr.mesh.position.x + cv.lastDelta.x;
         const nz = cr.mesh.position.z + cv.lastDelta.z;
         const along = (nx - cv.center.x) * cv.dir.x + (nz - cv.center.z) * cv.dir.z;
-        if (cv.speed > 0 && along > cv.halfLen) wrapShift.set(root, -span);
-        else if (cv.speed < 0 && along < -cv.halfLen) wrapShift.set(root, span);
+        const shift = -span * Math.floor((along + cv.halfLen) / span);
+        travel.set(root, { shift, drop: conveyorDrop(cv, chutes, along + shift) });
       }
 
       for (const [cr, root] of baseCrateOf) {
-        const extra = wrapShift.get(root) ?? 0;
-        const sx = cv.lastDelta.x + cv.dir.x * extra;
-        const sz = cv.lastDelta.z + cv.dir.z * extra;
-        cr.mesh.position.x += sx;
-        cr.mesh.position.z += sz;
-        cr.box.min.x += sx;
-        cr.box.max.x += sx;
-        cr.box.min.z += sz;
-        cr.box.max.z += sz;
+        const { shift, drop } = travel.get(root)!;
+        const sx = cv.lastDelta.x + cv.dir.x * shift;
+        const sz = cv.lastDelta.z + cv.dir.z * shift;
+        const sy = (cr.chute?.drop ?? 0) - drop;
+        const oldTop = cr.box.max.y;
+        MR_DELTA.set(sx, sy, sz);
+        cr.mesh.position.add(MR_DELTA);
+        cr.box.translate(MR_DELTA);
+        cr.mesh.userData.baseY += sy;
+        if (drop > 0) {
+          cr.chute ??= { belt: cv, drop };
+          cr.chute.drop = drop;
+        } else cr.chute = undefined;
         if (!cr.lastDelta) cr.lastDelta = new THREE.Vector3();
-        if (extra === 0) cr.lastDelta.set(sx, 0, sz);
-        else cr.lastDelta.set(0, 0, 0);
+        // A rider steps off onto the deck. Neither the descent below the lip
+        // nor the transfer to the other end may carry them through the floor.
+        if (!shift && dt > 0) cr.lastDelta.set(sx, Math.max(cr.box.max.y, cv.topY) - Math.max(oldTop, cv.topY), sz);
         movedAnyCrate = true;
       }
     }
