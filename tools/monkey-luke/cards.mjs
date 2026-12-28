@@ -1,8 +1,7 @@
-// Authoring pass for the medallion and level selector. Runs only in a local
+// Authoring pass for the island materials and level selector. Runs only in a local
 // browser on the build machine. Use the live rig, view and water shaders.
 import * as T from 'three';
 import { configureJungleAssetRenderer } from '../../src/jungleAssets';
-import { TitanRig } from '../../src/boss/titanRig';
 import { TitanEncounter } from '../../src/boss/titanEncounter';
 import { CALDERA_VERT_LEVEL } from '../../src/levels/caldera-vert';
 
@@ -22,30 +21,6 @@ async function exportImage(name, source, width, height, quality) {
   if (!blob || blob.type !== type || blob.size < 1024) throw Error('Empty render for ' + name);
   const response = await fetch('/' + location.hash.slice(1) + '/' + name, { method: 'POST', body: blob });
   if (!response.ok) throw Error('Could not save ' + name);
-}
-
-async function portrait(renderer) {
-  const rig = new TitanRig();
-  await rig.ready;
-  const scene = new T.Scene();
-  scene.add(rig.object);
-  for (const mesh of rig.skin.meshes) mesh.visible = ['face', 'mane', 'crown'].includes(mesh.name);
-  const camera = new T.PerspectiveCamera(24, 1, .1, 150);
-  rig.body.jaw = .061;
-  rig.snap();
-  rig.update(0);
-  rig.present(1);
-  const point = rig.bone('head').getWorldPosition(new T.Vector3());
-  point.y += 1.995;
-  point.z += .69;
-  camera.position.copy(point).add(new T.Vector3(-4.56, 1.54, 20.41).multiplyScalar(1.054));
-  camera.lookAt(point);
-  rig.skin.expression(.8, new T.Vector3(7, 10.51, 51), .63, 0, 0);
-  renderer.setClearColor(0, 0);
-  renderer.setSize(1024, 1024);
-  renderer.render(scene, camera);
-  await exportImage('portrait.webp', renderer.domElement, 384, 384, .97);
-  rig.dispose();
 }
 
 async function cover(renderer) {
@@ -90,7 +65,6 @@ export async function render() {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.outputColorSpace = T.SRGBColorSpace;
   configureJungleAssetRenderer(renderer);
-  await portrait(renderer);
   await cover(renderer);
   renderer.dispose();
 }

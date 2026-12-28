@@ -6,7 +6,7 @@ import { LukeActing } from './lukeActing';
 import { colossusVoice as voice } from './calderaVoice';
 import { sfx } from '../audio';
 import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
-import { prepareLukePortrait } from './plate';
+import { BossPlate } from './plate';
 import { TitanPipePose } from './titanPipePose';
 import { TITAN_SHELF, TitanArena, type TitanMark } from './titanArena';
 import { TitanBrood, SCATTER_DELAYS, THROW_DELAYS, type ImpPace } from './titanBrood';
@@ -316,6 +316,7 @@ const _p2: Vec2 = { x: 0, y: 0 }, _q2: Vec2 = { x: 0, y: 0 }, _f2: Vec2 = { x: 0
 const _carry = new THREE.Vector3(), _wait = new THREE.Vector3();
 
 export class TitanEncounter implements BossEncounter {
+  readonly plate = new BossPlate({ id: 'luke' });
   readonly ready: Promise<void>;
   readonly pipePose = new TitanPipePose();
   readonly maxHealth = MAX_HEALTH;
@@ -484,7 +485,7 @@ export class TitanEncounter implements BossEncounter {
     this.rig = new TitanRig({ size: SIZE });
     this.rig.object.position.copy(HOME);
     this.arena = new TitanArena(root, this.rig);
-    this.ready = Promise.all([this.rig.ready, this.arena.ready, this.acting.ready, prepareLukePortrait()]).then(() => undefined);
+    this.ready = Promise.all([this.rig.ready, this.arena.ready, this.acting.ready, this.plate.ready]).then(() => undefined);
     // The original pipe, slab and kerbs stay in the raycast sets. Hide just their
     // render surfaces. The moving scenery never contributes to collision or grinding.
     root.traverse(object => {
@@ -628,7 +629,7 @@ export class TitanEncounter implements BossEncounter {
   }
 
   private startRound(round: number, opening: MoveKind, settle: boolean): void {
-    if (settle) { this.acting.reset(); this.wipe = -10; }
+    if (settle) { this.plate.restart++; this.acting.reset(); this.wipe = -10; }
     this.round = round;
     this.roundOver = false;
     this.pattern = 0;

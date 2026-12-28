@@ -14,7 +14,7 @@ import { UtuLamps } from './utuLamps';
 import { utuDust } from './utuPaint';
 import { BALL_R, TYRE_R, UtuBall, UtuBottle, UtuCut, UtuLump, UtuOrbit, type UtuProp, UtuSign, UtuTyre } from './utuProps';
 import type { Chapter } from './utuLight';
-import { GangPlate, type GangHurt, type Hurt } from './utuPortrait';
+import { BossPlate, type GangHurt, type Hurt } from './plate';
 import { UtuRoad } from './utuRoad';
 import { KoalaSkin } from './utuSkins';
 import { UtuTow } from './utuTow';
@@ -187,7 +187,9 @@ export class UtuEncounter implements BossEncounter {
   private readonly face = new THREE.Box3(); private faced = false; private touched = false;
   /** What each of them has taken (the plate's faces, and their own). */
   private readonly hurt: GangHurt = { l: 0, r: 0, b: 0 };
-  readonly plate = new GangPlate(this.hurt);
+  private volley: readonly Actor[] = [];
+  readonly plate = new BossPlate({ id: 'utu', hurt: this.hurt, struck: side => this.volley.some(a => a.end === side) });
+  readonly ready = this.plate.ready;
   /** They have not got here yet: no meter for a fight that has not begun. */
   arriving = false;
   private arrived = false;
@@ -354,6 +356,8 @@ export class UtuEncounter implements BossEncounter {
 
   /** Cut to the start of the round the fight is in. */
   private start(opening: boolean): void {
+    this.plate.restart++;
+    this.volley = [];
     this.chain.still(); this.fx.clear(); this.daze.clear();
     this.tasks.length = 0;
     this.chain.level = LINK_HALF; this.chain.slack = 1;
@@ -989,6 +993,7 @@ export class UtuEncounter implements BossEncounter {
   }
 
   private landHit(...who: Actor[]): void {
+    this.volley = who;
     this.health = Math.max(0, this.health - 1);
     this.hitStop = .12; this.shake = Math.max(this.shake, .85);
     voice.hit();

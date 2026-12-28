@@ -6,7 +6,6 @@ import { paintSilverSecondaryText } from "./secondaryText";
 import { paintInputPrompts, sampleInputPrompts } from "./inputPromptUI";
 import { presentationCssViewport } from './presentationCssViewport';
 import type { CompetitionPresentation } from "./competition/presentation";
-import type { BossPresentation } from './boss/presentation';
 import type { CoachScreen } from './coach/screen';
 
 // The black transition curtain is compositor-owned. Copying it into this
@@ -41,7 +40,7 @@ export class GameInterfaceSurface {
   private readonly invalidate = (): void => { this.paintRevision++; };
   /** The first level's coach, while there is one (main.ts). */
   coach: CoachScreen | null = null;
-  constructor(private competition?: CompetitionPresentation, private boss?: BossPresentation) {
+  constructor(private competition?: CompetitionPresentation) {
     const style = document.createElement("style");
     // Filter opacity preserves source CSS opacity (including fades), layout,
     // pointer capture and hit testing. Never hide via display/visibility here.
@@ -63,12 +62,10 @@ export class GameInterfaceSurface {
     this.composited = value;
     document.body.classList.toggle("game-interface-composited", value);
     this.competition?.setComposited(value);
-    this.boss?.setComposited(value);
     this.coach?.setComposited(value);
   }
   get diagnostics() { return { composited: this.composited, cursorDrawn: this.cursorDrawn, competition: this.competition?.diagnostics ?? null, surface: this.surface?.diagnostics ?? null }; }
   draw(renderer: THREE.WebGLRenderer, size: { width: number; height: number }, target: THREE.WebGLRenderTarget | null, opacity = 1): void {
-    this.boss?.draw(renderer, size, target);
     this.coach?.draw(renderer, size, target);
     this.drawShared(renderer,size,target,opacity);
     this.competition?.draw(renderer,size,target);

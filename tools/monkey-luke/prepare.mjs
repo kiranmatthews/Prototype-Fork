@@ -1,4 +1,4 @@
-// Rebuild the ten fitted skins and render both menu images on a fresh checkout.
+// Rebuild the ten fitted skins and render the level preview on a fresh checkout.
 // No authoring dependencies or source textures are served to players.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const here = 'tools/monkey-luke';
 const art = 'public/enemies/monkey-luke';
 const skins = ['face', 'mane', 'crown', 'torso', 'coat', 'wrap', 'hand-l', 'hand-r', 'cuff-l', 'cuff-r'];
 const preview = 'caldera-vert.jpg';
-const files = new Map(['masonry.webp', 'reliefs.webp', 'horizon.webp', 'portrait.webp'].map(f => [f, join(art, f)]));
+const files = new Map(['masonry.webp', 'reliefs.webp', 'horizon.webp'].map(f => [f, join(art, f)]));
 files.set(preview, 'public/level-previews/' + preview);
 
 function fit() {

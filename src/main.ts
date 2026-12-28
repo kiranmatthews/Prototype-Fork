@@ -1163,6 +1163,7 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
   const wantsPreCrtHud = showHud && wantsPreCrtUi;
   let overlayRan = false;
   ui.setGameHudComposited(wantsPreCrtHud);
+  bossUI.setComposited(wantsPreCrtHud);
   gameInterface.setComposited(wantsPreCrtUi);
   renderPrimaryScene(
     dt,
@@ -1178,6 +1179,8 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
           if (showHud) {
             player.drawFlyingFruit(context.renderer);
             ui.drawIcons(context.renderer, dt, size);
+            // The glass and death curtain must cover both health and lives.
+            if (level.boss) bossUI.draw(context.renderer, size, context.target);
             ui.drawGameHud(context.renderer, size, context.target, crackedDisplay.paintFrame);
           }
           worldMapUI?.draw(context.renderer, dt, size, context.target);
@@ -1192,6 +1195,7 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
   // Direct/lite fallback: the DOM copy remains visible, while the two
   // pre-existing WebGL overlay helpers still draw over the world.
   ui.setGameHudComposited(false);
+  bossUI.setComposited(false);
   gameInterface.setComposited(false);
   worldMapUI?.draw(renderer, dt);
   if (!showHud) return;
@@ -1201,7 +1205,9 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
     // Direct/lite also captures world + cracks + curtain as one image.
     ui.setGameHudComposited(true);
     const size=renderer.getSize(new THREE.Vector2());
-    ui.drawGameHud(renderer,{width:size.x,height:size.y},null,crackedDisplay.paintFrame);
+    const targetSize = { width: size.x, height: size.y };
+    if (level.boss) bossUI.draw(renderer, targetSize, null);
+    ui.drawGameHud(renderer, targetSize, null, crackedDisplay.paintFrame);
   }
 }
 
@@ -1531,7 +1537,7 @@ const competitionUI = new CompetitionPresentation(handleCompetitionAction, {
   bonusAvailable: () => level.allowsBonus && !level.bonusRoundCompleted,
 });
 const bossUI = new BossPresentation();
-const gameInterface = new GameInterfaceSurface(competitionUI, bossUI);
+const gameInterface = new GameInterfaceSurface(competitionUI);
 /** The friend beside you on the first level (src/coach/). He belongs to one built Level, and every other has none. */
 let coach: Coach | null = null;
 function syncCoach(): void {
@@ -5110,7 +5116,7 @@ function advanceFrame(nowMs: number): void {
     }
   }
   gameFlow.update(nowMs);
-  bossUI.render(level.boss, gameFlow.blocksGameplay || editor.active || paused);
+  if (!level.boss || editor.active) bossUI.render(level.boss, true, 0);
   // (a take plays back without him: it already holds whatever he pressed)
   coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
   if (gameFlow.blocksGameplay || editor.active || paused) ui.setEnemyLab();
@@ -5185,6 +5191,7 @@ function advanceFrame(nowMs: number): void {
   }
 
   if (gameFlow.blocksGameplay) {
+    if (level.boss) bossUI.render(level.boss, true, 0);
     input.consumeEdges(true);
     acc = 0;
     sfx.stopLoops();suspendStormSquall();
@@ -5379,6 +5386,8 @@ function advanceFrame(nowMs: number): void {
   }
   competitionUI.render(competition);
 
+  // Read the same fixed-step damage and poses the camera is about to show.
+  if (level.boss) bossUI.render(level.boss, gameFlow.blocksGameplay, dt);
   if (!bonusSession && campaign.active)
     campaign.updateInventory(player.lives, player.fruit);
 

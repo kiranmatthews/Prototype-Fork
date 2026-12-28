@@ -20915,3 +20915,31 @@ pit respawn and finish passed with no console errors. In an editor test,
 disabling chutes survived undo, redo and reimport. The player crossed
 under five stationary boxes. The conveyor regression also checks a rotated
 Z belt, breaking a support on a bend and releasing a rider.
+
+## 2026-12-28 — Boss portraits and breakable health bars
+
+About 20 minutes from the HUD request to the first local playable version.
+The matte finish and single Utu Boys illustration were playable about
+13 minutes after the group portrait request.
+
+The three fights share a row of painted bevels. A single strip keeps the
+joins straight as the bar recoils. A lost panel flashes, cracks into pieces
+and clears away. Luke's last panel darkens by thirds as he takes the three
+returned rocks. The boss name and live value remain on the accessible meter.
+
+The [28 portrait drawings](../art/boss-hud/README.md) follow the fight.
+Luke snarls at six, Petra loses her shades with the rig, and each Utu
+drawing holds all three brothers. Their crash changes the expression
+without costing a second segment. A phone rotation check also caught a
+stretched edge in Luke's distant island painting. Its UV span now fits
+the wider lens.
+
+MAX/native Chromium checks covered damage, checkpoints, the touch layout,
+CRT, full victories and the camera flick. Frame comparisons at double
+density checked the seams through recoil and the transparent cuts at
+the corners. Reduced motion holds the current expression without idle
+redraws. Run `node tools/test-boss-hud.mjs` for the art and state checks.
+
+A frame after the camera flick showed the boss bar over black. The glass
+effect temporarily moves the life counter into the game image even with
+CRT off. Both counters now draw below the glass and share the death fade.

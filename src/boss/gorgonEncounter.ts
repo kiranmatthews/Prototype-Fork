@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Checkpoint, CustomLevelData, Level } from '../level';
 import { puffs } from '../puffs';
 import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
-import { type BossPlate, GORGON_BARE_PLATE, GORGON_PLATE } from './plate';
+import { BossPlate } from './plate';
 import { Brood, SLITHER, type Wave } from './gorgonBrood';
 import { Finale, type Show } from './gorgonFinale';
 import { glowAhead, HitRing, LaneMarks, Motes, RippleGlow } from './gorgonFx';
@@ -103,7 +103,8 @@ const OPEN: THREE.Box3[] = [];
 
 export class GorgonEncounter implements BossEncounter, Show {
   /** Her face by the health bar: it has its glasses on for as long as she has. */
-  get plate(): BossPlate { return this.rig.glasses.visible ? GORGON_PLATE : GORGON_BARE_PLATE; }
+  readonly plate = new BossPlate({ id: 'petra', glasses: () => this.rig.glasses.visible });
+  readonly ready = this.plate.ready;
   readonly chase = true;
   readonly maxHealth = MAX_HEALTH;
   health = MAX_HEALTH;
@@ -297,6 +298,7 @@ export class GorgonEncounter implements BossEncounter, Show {
 
   /** The start of a stop, everything where it begins. */
   private begin(stop: number): void {
+    this.plate.restart++;
     // (once she has seen herself she stays beaten: it is only the getting away that is to do again)
     this.stop = stop; this.defeated = stop === 3 && this.shown.has('stone'); this.canFinish = false; this.health = this.defeated ? 0 : STOP_HEALTH[stop]; this.origin = GORGON_STOP_X[stop];
     this.dice.reset(0x7e57 + stop * 977);

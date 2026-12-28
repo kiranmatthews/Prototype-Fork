@@ -125,8 +125,8 @@ export interface BossEncounter {
   readonly ready?: Promise<void>;
   /** Draw-only support on the moving halfpipe. */
   readonly pipePose?: TitanPipePose;
-  /** Who the health bar is made out to: Monkey Luke by default. */
-  readonly plate?: BossPlate;
+  /** Portrait art and live cues for the shared health bar. */
+  readonly plate: BossPlate;
   /** The fight is a chase: the lens goes on with him through every hop, and only stops for a bail or a death. */
   readonly chase?: boolean;
   readonly maxHealth: number;

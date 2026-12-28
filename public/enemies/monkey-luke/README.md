@@ -20,7 +20,8 @@ provided by the owner of Prototype Fork under
 
 All four adaptations have new weights, surface colours, texture coordinates
 and baked contact shading. The sky, masonry and carvings use original ImageGen
-artwork. The HUD portrait comes from a transparent render of this character.
+artwork. The [HUD portraits](../../../art/boss-hud/README.md) use a render
+of this rig for his likeness and [Bone Head](../../bone-head.png) for style.
 
 The islands reuse the project's Ancient Gates ruins, Carlisle Coast cliffs,
 Drowned Crown palms and Treehouse Trials vegetation. The seeded layout and
@@ -47,9 +48,8 @@ under `node_modules`. The hosted game needs none of these tools.
 Run `node tools/monkey-luke/prepare.mjs --force` to fit the meshes again.
 The exporter queries the live bind pose, reads the owner's imported Meshy
 surfaces and writes the GLBs here. A local browser encodes the texture
-masters, renders the transparent portrait, then advances the encounter
-159 steps to photograph the island for the level selector. The artwork
-uses the same GPU shaders as play.
+masters, then advances the encounter 159 steps to photograph the island
+for the level selector. The artwork uses the same GPU shaders as play.
 
 The release build packs all ten GLBs with the project's lossless Meshopt
 step. It verifies the decoded buffers against the originals. If a piece is
