@@ -12,8 +12,9 @@ into a chain of grinds, spring landings and transfers on the way back to the cro
 ## First ride
 
 Hold **Up / W** into the bends and steer across the lane. The chase camera turns with the
-course. Stay on Up through the three broken keys, even as the last landing swings into view.
-Roll over the green pad. Follow the double arrow to **Right / D** as you bounce into profile.
+course. Stay on Up through the three broken keys until the wheels touch the last lever.
+Steering sideways before touchdown spins the board. Roll over the green pad and follow
+the double arrow to **Right / D** as you bounce into profile.
 At the drum beyond the loop, roll back to **Up / W** as the camera comes behind you. You can
 hold the two directions together through either change. Let the drums do the jumping.
 
@@ -63,11 +64,13 @@ controls visible, use **K** and **L** during play to move between restarts.
   carries the board around 395° between 304 and 545 m. The rail and the lower slalom come
   out underneath the entrance.
 * At 732 m watch where the three landings point. The board turns most while it has ground
-  under it. The camera starts to pan on the last lever at 829 m. The side controls take
-  over at 846 m, just before the pad. Keep the guides continuous through the first cup.
+  under it. The pan begins at 822 m, after the last stripe. When the side controls take
+  over at 839 m the camera is nearly in profile. Keep the guides continuous through the first cup.
   A free end in the lane can turn a fast board back towards the water.
 * At 1051 m ride through the loop. The return drum sends the board past the end of the
   side zone at 1110 m. The camera trails that change, allowing time to see the first anvil.
+  Two overlapping views hold the same shot through the pipes. Their separate blends give
+  the faster return turn 35 m to develop and the entrance 20 m.
 * At 2444 m watch the two routes separate against the sky. The high crescent brings the
   rider back over the same drum they saw at the start, now on the opposite bank.
 
@@ -99,10 +102,15 @@ and 2:45. The high lines carry time boxes that make a longer route competitive.
 The [route check](../tools/tribal-run-greybox/bot.mjs) drives the game's Player and Level with
 normal controls on the checked-in JSON. Use `--keys` for digital directions, `--late=6` for a
 tenth of a second of button delay, and `--events` for takeoffs, landings and boxes. The early
-turn switches to Right on the last lever at 835 m. The late one holds Up to 902 m, beyond the
-checkpoint. Both should play the drum once. The brake check holds Left into the turn, releases
+turn switches to Right as the board drops onto the last lever. The late one holds Up to 902 m,
+beyond the checkpoint. Both should play the drum once. The brake check holds Left into the turn, releases
 to neutral at a stop, then presses Right. The marks in
 [ride.mjs](../tools/tribal-run-greybox/ride.mjs) belong to this layout.
+
+At both control changes the test samples the game's camera volumes at the board. At least
+90% of the shot should already be in profile. A smaller contribution lets the underlying
+chase camera pull the picture round as the input axis changes. Check the turn at speed as
+well, especially the clear view from the last key to the pad.
 
 ```sh
 node tools/tribal-run-greybox/bot.mjs --keys
@@ -112,6 +120,7 @@ node tools/tribal-run-greybox/bot.mjs --from=165 --all --keys --retry=296 --to=3
 node tools/tribal-run-greybox/bot.mjs --all --vault --keys
 node tools/tribal-run-greybox/bot.mjs --from=316 --all --vault --keys
 node tools/tribal-run-greybox/bot.mjs --from-vault --all --keys --to=542
+node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=830 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=835 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=902 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --crosswind=-1 --recover --enter=866 --to=912

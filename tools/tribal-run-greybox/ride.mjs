@@ -53,7 +53,7 @@ export function ride(plan, p, level, options = {}) {
     if (keys) stick = Math.abs(stick) < 0.15 ? 0 : Math.sign(stick);
     const go = side ? { x: 1, y: 0 } : { x: p.grounded ? stick : 0, y: 1 };
     // Vary the steering change independently of crossing the camera boundary.
-    if (options.enter && s >= 835 && s < 918) {
+    if (options.enter && s >= 820 && s < 918) {
       const before = s < options.enter;
       go.x = before ? 0 : 1;
       go.y = before ? 1 : 0;

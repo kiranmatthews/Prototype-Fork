@@ -33,6 +33,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
   p.competitionMode = false;
   p.endlessDeaths = true;
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
+  const { cameraViewAt, cameraSideWeight } = await server.ssrLoadModule('/src/cameraViews.ts');
   if (!normalizeCustomLevelData(structuredClone(data))) throw Error('Invalid level data');
   const point = has('from-vault') ? level.bonusReturnPoint() : null;
   const from = point ? plan.station(point.x, point.z, 500) : opt('from'),
@@ -99,6 +100,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     rest = hips?.position.clone();
   let far = from,
     stopped = 0;
+  let side;
   let held = {},
     frame = -20,
     idle = 0,
@@ -158,7 +160,26 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     if (entered) break;
     if (frame < 0) continue;
     if (!frame) assert.ok(p.grounded && p.freeSkate, 'start supported on the board');
-    if (p.state === 'dead') continue;
+    if (p.state === 'dead') {
+      side = undefined;
+      continue;
+    }
+    if (s >= 810 && s < 1140) {
+      const { x, y, z } = p.pos;
+      const across = level.zoneAt(x, z)?.line === true;
+      // At half weight the old shot let a sudden change of chase heading
+      // through on the first side frame. Keep at least 90% of the profile
+      // composition at each handoff, including the return over the drum.
+      const change = side !== undefined && side !== across;
+      const inPipes = s >= 898 && s <= 1095;
+      if (inPipes) assert.ok(across, `side controls lost at ${s} m`);
+      if (change || inPipes) {
+        const shot = cameraViewAt(level.cameraPresentationViews, x, y, z);
+        const profile = shot && shot.weight * cameraSideWeight(shot.view, { x: 1, z: 0 });
+        assert.ok(profile >= 0.9, `profile lost at ${s} m (weight ${profile})`);
+      }
+      side = across;
+    }
     if (!p.freeSkate && p.state !== 'finished') feet++;
     if (p.grounded) visits.add(p.surfaceName);
     if (deathAt && !injected && s >= deathAt) {

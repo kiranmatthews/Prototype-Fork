@@ -247,16 +247,16 @@ export class River extends Course {
       span = b - a,
       [x, , z] = this.p(middle);
     this.group = this.groupAt(middle);
-    this.put({ t: 'zone', p: [x, 0, z], s: [span, 1, 14], dir: 'E', sideOn: true, nm: 'Across the gorge' });
-    // Begin the pan as the third key comes up. The pedal and the far
-    // bank are in view when the board hits the pad. After the loop
-    // the camera swings back behind the rider over the second pedal.
-    const panIn = 829,
-      panOut = 1137;
-    this.put({
+    this.put({ t: 'zone', p: [x, 0, z], s: [span, 1, 18], dir: 'E', sideOn: true, nm: 'Across the gorge' });
+    // One profile shot with different eases at each end. Leave the stripe
+    // face-on until the third takeoff. Turn with the landing, so the camera
+    // is almost broadside when the controls change. The much faster exit
+    // needs a longer sweep. Both volumes have full weight over the first cup.
+    const profile = (nm, from, to, radius) => this.put({
       t: 'camnode',
-      p: [x + (panIn + panOut) / 2 - middle, 0, z],
-      s: [panOut - panIn, 165, 84],
+      p: [n2(x + (from + to) / 2 - middle), 0, z],
+      s: [to - from, 165, 84],
+      grp: this.groupAt((from + to) / 2),
       cameraView: true,
       cameraPresentationOnly: true,
       cameraKeepDistance: true,
@@ -267,9 +267,11 @@ export class River extends Course {
       cameraFollowLead: 0.18,
       cameraFov: 49,
       cameraAspect: 1.778,
-      radius: 34,
-      nm: 'Drumworks in profile',
+      radius,
+      nm,
     });
+    profile('Across the last key', 822, 967, 20);
+    profile('Drumworks in profile', 877, 1140, 35);
     // The first shot holds the brow and the two closed eyes above the
     // rider. The normal chase tilt returns before the bottom of the roof.
     this.put({

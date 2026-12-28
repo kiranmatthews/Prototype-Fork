@@ -20633,15 +20633,23 @@ The [grey box](TRIBAL_RUN_GREYBOX.md) now winds around the mill. The rider sees 
 crown from the balcony, goes through the mouth below it, descends through 395° and
 passes under the approach. On the way home a rail crosses over the opening drum.
 Of the 2,620 m centre line, 1,765 m change heading. The turns ease in and out.
-The nine camera views show the approaches, the choices of line and the landings.
+The nine shots show the approaches, the choices of line and the landings.
 Only the eastbound pipes and loop use side controls.
 
 On the way into profile, a board brushing the end of a guide could turn back
-towards the water. The last lever now starts the pan. The guides narrow together
+towards the water. The pan starts just after takeoff. The guides narrow together
 and continue through the cups. The board lines up on the runway before hitting
 the pad. The first drum throws it onto a scooped bank with space to land before
 the checkpoint. The answering drum carries it back into chase view after the loop.
 Shared movement and camera settings are unchanged.
+
+Reviewing the ride at 30 fps caught a 9.9° step when steering changed. The
+profile shot was only halfway in. An earlier pan on the loose key made Right
+look safe when it could still spin the board. The final turn keeps the last
+stripe ahead of the rider, follows the landing for 20 m and crosses to side
+controls on the firm runway at 839 m. The return has its own 35 m blend.
+The handoff frames measured 2.5° on entry and 1.2° on exit from the checkpoint
+starts. Moving the tall flag to the far bank cleared the sightline.
 
 Browser key presses on the MAX/native build took the three jumps with W and
 Space, rolled from W through W+D to D on the bounce and reached the checkpoint.
@@ -20654,7 +20662,7 @@ The same move has three uses. Ride the first rim into a rebound, catch the next
 bar on the water stair, then pop off the high crescent for the crystal. Each has
 a lower way out. On the completion line the board spent 42.82 s grinding. On the
 low route it spent 13.03 s grinding. Both reached the gate on the board.
-The keyboard trial scored 1:54.05 on the direct line and 1:16.70 with all 134
+The keyboard trial scored 1:54.18 on the direct line and 1:16.83 with all 134
 trial boxes.
 
 The bank stack after the second tooth sits 1.5 m farther up the approach. This

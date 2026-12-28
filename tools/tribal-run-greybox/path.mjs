@@ -44,7 +44,9 @@ function trace() {
 }
 
 export const plan = trace();
-export const SIDE = [846, 1110];
+// Start on the solid runway beyond the last hinge. A change in the
+// air would leave the stick turning the board until it touches down.
+export const SIDE = [839, 1110];
 
 export function straight(a, b) {
   return (

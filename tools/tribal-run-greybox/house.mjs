@@ -28,14 +28,16 @@ function keys(c) {
     islet(c, s, u, -31, y, w, d, what, turn);
   const b = new Body('Workshop · flags at the ends of the keys');
   for (const [s, side] of [
-    [751, -1], [776, 1], [786, 1], [816, -1], [836, 1], [843, -1],
+    // The last pair is on the far bank. The camera crosses the near
+    // one at head height as the last lever comes level with the pad.
+    [751, -1], [776, 1], [786, 1], [816, -1], [831, -1], [843, -1],
   ]) {
-    const u = (s === 776 || s === 836 ? 9.4 : 8.41) * side;
+    const u = (s === 776 || s === 831 ? 9.4 : 8.41) * side;
     const f = frame(c, s, u);
     f.box(b, 0, -6.75, 0, 2.22, 14.5, 2.18, plum, { taper: 0.75 });
     f.box(b, 0, 0.02, 0, 2.27, 1.03, 2.4, clay);
     f.box(b, 0, 0.52, 0, 2.42, 0.25, 2.62, flax);
-    banner(c, b, s, u, c.y(s), s === 786 || s === 836 ? 7 : 5, side === 1 ? jade : clay);
+    banner(c, b, s, u, c.y(s), s === 786 || s === 831 ? 7 : 5, side === 1 || s === 831 ? jade : clay);
   }
   piece(c, 790, b);
 }
