@@ -25,8 +25,9 @@ press Right again to push off.
 | --- | --- |
 | Three red stripes | Charge Jump (Space) as you approach. Release on the broad stripe. On the broken keys it sits two metres back from the edge. |
 | White lip | Roll straight off. Let the orange skin underneath throw you. Hold Jump as it recoils for a higher arc. |
-| Gold stringer and arrows | Hold Grind (E). On the rail centre the stick, then tap against the balance needle. |
-| Red band across a rail | Charge and release Jump. Hold Grind for the recatch. On paired rails flick toward the second one just before release. |
+| Gold stringer and arrows | Hold Grind (E) to catch. Once locked on, let go of Grind, centre the stick and tap against the needle to balance. |
+| Red band across a rail | Charge Jump (Space) and release at the band. **Press E again in the air** and hold through the landing. For a transfer, flick toward the other rail as you release Space. |
+| Carriage with a green lid | Watch the strip light up on the rail. Pop at the band or hit Spin (F) as the buffer comes out. If it catches you, let go of Grind and steer up the blue-green deck. |
 | Blue-green deck under the brass | A lower route or a landing after a miss. Open water below the route costs the attempt. |
 | Pale blue bank | Start steering before the apex. The wheels slide on the wet patch. |
 | Spikes or a glider | Spin (F) as you reach it. The first guard can clear the boxes behind it. |
@@ -47,14 +48,14 @@ controls visible, use **K** and **L** during play to move between restarts.
 | 732 | 06 Broken keys | Charge three times. Watch the hinges come up. Cross the loose red key to the firm stripe, then roll off the white lip. | Each flight has a box. Nudge left on each of the first two landings and straighten up for the stripe. Holding Up alone can leave you wide of the last box. |
 | 898 | 07 Resonators | At the first right lip tap Jump during the hang with Right held. Pop out again at the second cup to take the low deck. | Press Grind in the air at the second lip. If you stall, use Transfer (T) or drop back in. Hold Jump on the next drum to reach the life. |
 | 1051 | 08 The bass drum | Stay low through the boost and ride the hoop. The far drum turns you back into the gorge. | Break the three beyond the loop. The turn out gives time to line up the next bar. |
-| 1107 | 09 The anvils | Pop over steel and catch the rail. Repeat over Nitro. Both bars have a deck below. | Aim for the wood on each recatch. The switch at the crown clears the Nitro. |
+| 1107 | 09 The anvils | Hop the hammer on the first bar and the Nitro on the second. Both have a deck below. | Spin the hammer away to keep grinding. Each recatch pays three boxes. Leave the Nitro for the switch at the crown. |
 | 1270 | 10 The conch · daylight | Cut down the slick inside chute where the shell opens. | Climb the outside rim. Spin on the bend and ride through the seven before dropping to the quay. |
 | 1414 | 11 Crosscurrent | Thread the left branch to a drum travelling across the line. | Take the right boost and rising grind. The switch opens a row of five ahead of you. |
 | 1519 | 12 Canopy weave | Turn left then right on the roots. Line up the uphill grind at the next checkpoint. | Collect the inside stacks. Pop over the red band through three boxes and catch the same rail again. |
 | 1742 | 13 The water stair | Cross two rising drums. Their hoops swing up in front of you. | Catch both rails. Spin the glider into the hanging target on the turn. |
 | 1945 | 14 The sounding bridge | Pass the spiked guard and ride the eight keys as they fold out of the banks. Charge on the long run-up beyond the checkpoint. | Break the opening stacks. Watch the hinges alternate as the path shifts left and back. |
 | 2087 | 15 The twin falls | Climb through two jets of fire, this time right then left. | Take the dry stacks. Leave the green pairs for the final switch. |
-| 2199 | 16 Echo switch | Let the left rail run out onto the lower deck. | Charge straight. Flick Right and release at the band to transfer for four boxes. |
+| 2199 | 16 Echo switch | Spin through the hammer and roll off the end onto the lower deck. | The hammer can only strike along its own bar. Charge straight, then flick Right and release at the band to transfer for four boxes. |
 | 2310 | 17 Last chorus | Aim left for the first skin and right for the second. Watch the next jaw open above you. | Cut through the low pair, spin at the second tongue and take three on arrival. |
 | 2444 | 18 Crown of the great drum | Grind the lead-in and drop onto the last skin. Cross six folding keys and take the green switch on the brow. | Use the strong rebound for the high crescent and the crystal. Both routes meet at the gate above the first drum. |
 
@@ -71,14 +72,22 @@ controls visible, use **K** and **L** during play to move between restarts.
   side zone at 1110 m. The camera trails that change, allowing time to see the first anvil.
   Two overlapping views hold the same shot through the pipes. Their separate blends give
   the faster return turn 35 m to develop and the entrance 20 m.
+* At 1129 m the lens looks across the bend. The hammer comes up to the left of the
+  balance meter, then the Nitro to the right. The two high piers trade sides as the
+  line curves under the camera. Ride straight into the hammer to check the recovery
+  deck. A hit costs speed but leaves the rider on the board.
+* At 2199 m the lens swings out to separate the two rails. Follow the red band and
+  the gold arrows to the right. Leaving the first rail cancels the stroke, so there
+  is time to settle the board before catching the next one.
 * At 2444 m watch the two routes separate against the sky. The high crescent brings the
   rider back over the same drum they saw at the start, now on the opposite bank.
 
 ## The crystal
 
 From the last checkpoint look between the two discs. Let the lead-in rail carry you off its end.
-Hold Jump at the drum, hold Grind on the way up, then balance on the high rail. Release Jump
-at the red band for a straight pop through the crystal. Hold Grind again to ride the arc home.
+Hold Jump at the drum, hold Grind on the way up, then let go of Grind and balance on the high
+rail. Release Jump at the red band for a straight pop through the crystal. Press Grind again
+in the air to ride the arc home.
 This combines the strong rebound from the resonators with the pop above the rising vine.
 
 An ordinary bounce, a high bounce without a catch, and a high grind without a pop all have a way
@@ -127,8 +136,12 @@ node tools/tribal-run-greybox/bot.mjs --from=732 --keys --crosswind=-1 --recover
 node tools/tribal-run-greybox/bot.mjs --from=732 --all --keys --late=6 --to=1143
 node tools/tribal-run-greybox/bot.mjs --from=898 --keys --early-grind --to=1055
 node tools/tribal-run-greybox/bot.mjs --from=1051 --keys --exit=1126 --to=1133
+node tools/tribal-run-greybox/bot.mjs --from=1051 --keys --hammer=spin --to=1195
+node tools/tribal-run-greybox/bot.mjs --from=1129 --keys --hammer=hit --to=1195
+node tools/tribal-run-greybox/bot.mjs --from=1129 --keys --late=6 --to=1271
 node tools/tribal-run-greybox/bot.mjs --from=1414 --all --keys --retry=1498 --to=1522
 node tools/tribal-run-greybox/bot.mjs --from=2041 --pit
+node tools/tribal-run-greybox/bot.mjs --from=2041 --keys --hammer=hit --to=2312
 node tools/tribal-run-greybox/bot.mjs --from=2444 --miss-finish
 node tools/tribal-run-greybox/bot.mjs --from=2444 --all --skip-pop
 node tools/tribal-run-greybox/bot.mjs --from=2444 --all --retry=2550

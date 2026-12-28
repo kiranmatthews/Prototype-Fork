@@ -20943,3 +20943,38 @@ redraws. Run `node tools/test-boss-hud.mjs` for the art and state checks.
 A frame after the camera flick showed the boss bar over black. The glass
 effect temporarily moves the life counter into the game image even with
 CRT off. Both counters now draw below the glass and share the death fade.
+
+## 2026-12-28 — Tribal Run, two ways past the hammer
+
+The first full 151-box ride with the new rail encounters came 5 h 09 min
+after resuming the review. The rail pass itself took 22 min to that ride.
+
+The turn out of the hoop now looks across both anvils. The first bar runs
+towards the upper left of the picture and the second towards the upper
+right. A rider grinding the first bar can pop over the carriage, spin it
+away or take the hit and drop to the deck. Echo switch brings the same
+warning back on the left bar of a pair. Flick right at release to escape
+the stroke and take the four boxes on the other bar.
+
+At the 1129 m restart the carriage initially read the snap onto the rail
+as approach speed. It now waits for the board to settle. The near piers
+trade sides so the camera has room to follow a fall. A longer climb from
+the deck keeps the rail boxes above head height.
+
+MAX/native recordings showed the balance meter covering the first warning.
+The new diagonals kept the carriage clear of the meter through all 14
+sampled windup frames at the anvils and all 15 at the switch. The
+[ride checks](TRIBAL_RUN_GREYBOX.md#playtest-routes) cover hits, spins,
+late releases and both restart and loop speeds.
+
+The production keyboard test used the same 21.5 m/s entry twice. A fresh
+Grind press in the air caught the bar for all three boxes. The deliberate
+miss cost 40% of the entry speed, kept the rider mounted and left the row
+intact. Both runs reached the next approach, at 21.2 and 12 m/s respectively.
+Holding Grind continuously through an ollie caused a bail. The guide now
+calls out the second press.
+
+The all-box ride spent 42.83 s grinding and finished with the crystal.
+The 134-box trial clock stopped at 1:16.83. A separate MAX/native run
+returned from the vault with 52, took the left pocket and earned the box
+gem at 203/203. It reached every checkpoint with no deaths or console errors.

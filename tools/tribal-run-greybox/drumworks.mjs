@@ -181,14 +181,28 @@ export function drumworks(c) {
   c.check(1129, 'Across the anvils', -13);
   for (const s of [1160, 1224]) {
     c.bar(s === 1160 ? 'Practice bar' : 'Live bar', s - 21, s + 25, -12.1);
-    c.pop(s - 4.5, -12.1);
-    c.crate(s, 0, { kind: s === 1160 ? 'metal' : 'nitro', y: -12.1, nm: s === 1160 ? 'Anvil · hop' : 'Anvil · live' });
-    c.row(s + 12, 0, 3, 'On the recatch', -12.1);
-    c.fruitAt('Pop and catch', s - 11, s + 11, 3.6, 0, q => 1.05 + 2.3 * Math.max(0, 1 - ((q - s) / 5.5) ** 2), -12.1);
-    c.road('Catch under the anvil', s - 10, s + 24, 14, { color: C.teal, y: p => -16.6 + 3.6 * smooth((p - s - 5) / 19) });
+    if (s === 1160) {
+      // Let the snap onto the bar settle before the carriage reads the
+      // closing speed. Otherwise it fires early on a checkpoint restart.
+      c.object('enemy', 'The answering hammer', 1163, 0, -12.1, { foe: 'railRider', aloft: true, wake: 18.5 });
+      c.pop(1157, -12.1);
+      // Start the fruit just past the band. Earlier pickups obscure the
+      // warning as they sweep up to the HUD on this leftward diagonal.
+      c.fruitAt('Over the hammer', 1158, 1168, 2.5, 0, q => 1.6 + 1.9 * (1 - ((q - 1163) / 5) ** 2), -12.1);
+      c.row(1174, 0, 3, 'On the recatch', -12.1);
+    } else {
+      c.pop(s - 4.5, -12.1);
+      c.crate(s, 0, { kind: 'nitro', y: -12.1, nm: 'Anvil · live' });
+      c.row(s + 12, 0, 3, 'On the recatch', -12.1);
+      c.fruitAt('Pop and catch', s - 11, s + 11, 3.6, 0, q => 1.05 + 2.3 * Math.max(0, 1 - ((q - s) / 5.5) ** 2), -12.1);
+    }
+    // Leave headroom all the way under the recatch. Rising earlier lets
+    // a skater on the deck punch through the row from underneath.
+    c.road('Catch under the anvil', s - 10, s + 32, 14, { color: C.teal, y: p => -17.2 + 4.2 * smooth((p - s - 12) / 20) });
   }
-  c.slab('Reset the line', 1184, 1214, 14, -13);
-  c.slab('Above the next fall', 1248, 1290, 15, -13);
+  c.slab('Reset the line', 1192, 1214, 14, -13);
+  c.fruit([c.p(1192, 0, 1, -13)], 'Find the next bar');
+  c.slab('Above the next fall', 1256, 1290, 15, -13);
   c.check(1270, 'Back to the river', -13);
   eastTurn(c);
   gallery(c);

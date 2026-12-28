@@ -13,7 +13,7 @@ function reach(c) {
   // outside. Hold back the tallest trees until the fork comes into view.
   for (const [s, u, h, w, d, kind, angle] of [
     [1132, 25, -18, 16, 19, 'palm', 13],
-    [1148, -22, -10, 22, 18, 'house', 24],
+    [1148, -27, -10, 22, 18, 'house', 24],
     [1161, 34, -10, 24, 18, 'tree', 12],
     [1179, -20, -15, 14, 16, 'leaves', 7],
     [1194, 21, -21, 14, 14, 'palm', -4],
@@ -34,9 +34,14 @@ function reach(c) {
     islet(c, s, u, -31, h, w, d, kind, angle);
   for (const s of [1160, 1224]) {
     const b = new Body('Foundry · anvil and slots');
-    const f = frame(c, s, 0, -13);
+    const cross = frame(c, s, 0, -13);
+    const side = s === 1160 ? -1 : 1, nearPost = 15.9, farPost = 9.7;
     for (const k of [-1, 1]) {
-      const u = k * 9.7;
+      // Step down the near pier on each diagonal. Keep the camera free
+      // to follow a fall onto either side of the green deck.
+      const near = k === side;
+      const f = frame(c, s, 0, near ? -17.4 : -11.5);
+      const u = k * (near ? nearPost : farPost);
       f.box(b, u, -6.7, 0, 3.2, 23, 4.2, plum, { taper: 0.76 });
       f.box(b, u, 1.24, 0, 3.4, 4, 4.44, jade);
       f.box(b, u, -1, 0, 3.78, 0.76, 4.93, ink);
@@ -47,7 +52,7 @@ function reach(c) {
         [0.73, 0.24, clay],
         [0.43, 0.28, cream],
       ]);
-      beam(b, f.at(u, -10, 0), f.at(0, -8, 0), 1.04, 2.2, cedar);
+      beam(b, cross.at(u, -10, 0), cross.at(0, -8, 0), 1.04, 2.2, cedar);
       // The bars on the approach beam are behind the actual takeoff.
       // A glance down also shows a way through below the obstruction.
       for (let i = 0; i < 3; i++) {
@@ -55,7 +60,7 @@ function reach(c) {
         q.box(b, 0, 0.017, 0, 2.1, 0.052, 0.77 - i * 0.15, '#ed5233');
       }
     }
-    f.box(b, 0, -9, 0, 18.77, 1.1, 4.96, enamel);
+    cross.box(b, side * (nearPost - farPost) / 2, -9, 0, nearPost + farPost, 1.1, 4.96, enamel);
     piece(c, s, b);
   }
   const b = new Body('Shell · inside supports');

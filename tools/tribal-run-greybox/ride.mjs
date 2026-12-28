@@ -81,7 +81,9 @@ export function ride(plan, p, level, options = {}) {
     for (const edge of [760, 790, 820]) if (over(edge - (options.windup ?? 12), edge - (options.lead ?? 2))) go.jump = true;
     hang = p.vertAir ? hang + 1 : 0;
     if ((over(929, 940) || (low && over(971, 980))) && hang >= 4 && hang < 8) go.jump = true;
-    const hurdle = over(1135, 1186) ? 1160 : over(1199, 1250) ? 1224 : 0;
+    // Aim the arc between the resting carriage and its extended buffer.
+    const testHammer = options.hammer && (over(1135, 1186) || over(2214, 2297));
+    const hurdle = over(1135, 1186) ? 1161.5 : over(1199, 1250) ? 1224 : 0;
     const pop = hurdle && s > hurdle - 16 && s < hurdle - Math.max(4, p.speed * 0.32);
     if (pop) go.jump = true;
     go.spin = [186, 614, 1341, 1874, 1970, 2387].some(q => over(q - Math.max(3.7, 0.26 * p.speed), q - 0.5));
@@ -112,16 +114,25 @@ export function ride(plan, p, level, options = {}) {
     if (low && (over(964, 1008) || over(2250, 2297))) go.grind = false;
     if ((low && over(85, 126)) || (missFinish && s >= 2513)) go.grind = false;
     if (skipPop && over(2538, 2548)) go.grind = true;
+    // An ollie needs a fresh Grind press in the air to arm the catch.
     if (hurdle && s > hurdle - 2 && s < hurdle + 1) go.grind = false;
     onRail = p.state === 'grind' ? onRail + 1 : 0;
     if (onRail) {
       const lean = p.balance + p.balanceVel * 0.12;
       go.x = onRail < 4 || Math.abs(lean) < 0.05 ? 0 : -Math.sign(lean);
       go.y = 0;
-      if ((hurdle && over(hurdle - 16, hurdle - 1)) || (all && (over(1704, 1708) || over(2539, 2542)))) go.x = 0;
+      if ((hurdle && !testHammer && over(hurdle - 16, hurdle - 1)) || (all && (over(1704, 1708) || over(2539, 2542)))) go.x = 0;
       // The lateral flick and the release are one gesture. Holding Right
       // for the entire charge would throw the rider off balance.
       go.right = !low && over(2249, 2254);
+    }
+    if (testHammer) {
+      // Balance straight through the warning. Let go of Grind so a hit
+      // has to reach the deck instead of snapping back to the same bar.
+      const at = hurdle ? 1163 : 2256.4;
+      go.jump = go.right = false;
+      go.spin = options.hammer === 'spin' && over(at - Math.max(5.6, p.speed * 0.31), at);
+      if (s >= at - 5) go.grind = false;
     }
     return go;
   };
