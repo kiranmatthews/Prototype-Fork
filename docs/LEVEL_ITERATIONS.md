@@ -21543,3 +21543,46 @@ next one or the gate. The trial clock gave 1:41.48 at full charge and
 
 This changes the independent grey box. Its separate bonus room, the
 campaign level, movement tuning and progression are unchanged.
+
+## 2026-12-28 — Tunnelbore Tracks (Grey Box), the buried sun
+
+**About 10 minutes 12 seconds from the request to the first playable
+finish** (10:28:20 to 10:38:32 UTC). The input pilot reached the gate
+before the scenery, camera and recovery passes.
+
+The [greybox](TUNNELBORE_TRACKS_GREYBOX.md) takes Ripcord River's
+alternation between a head-on chase and a climb seen from the side
+into a flooded railway. Three descents and eight checkpoints cover
+1,403 m. The first bend leaves the middle open. No descent requires
+a trick. Riding past the gold sill sends the skater tumbling to safety.
+
+The winding house has a shallow catch floor to learn the first swing
+and a sideways jump between long ladders. Above the flood, climb
+fourteen metres, jump to a swaying ladder and swing to a fixed one.
+Double back for the crown crystal or take the two tow ropes across
+the split bridge. At the viaduct the outer walks give way under the
+camera. The boulder tears down the middle as the rider escapes towards
+the sun gate.
+
+The drawing has twelve editor groups. An earlier browser edit of the
+bores moves aside as an independent level. The campaign course, the
+Willowmill Cache room and the shared movement settings are unchanged.
+
+In six input runs the pilot reached the gate from the normal start.
+The two wide approaches used keyboard steering at ordinary speed.
+Moving the first rail closer to the kerb also let a fast keyboard turn
+recover. A collection run reached all 31 main-route boxes, the crystal,
+seven ropes and ten ladders in 2:42.18. Deliberate misses restored
+checkpoints 3, 4 and 6 with the banked items intact. The separate
+station clock run recorded 2:23.05 against a gold target of 2:35.
+An optional line took all three raised rails in one collection run
+with only the three planned dismounts. On the first bend, holding
+grind too soon caught the kerb, so this check counts raised rails
+separately from the track edges.
+
+Chromium at MAX/native opened the route from the MENU and from the
+packaged game's direct link. K and L moved between markers. A fall
+into the flood returned the rider to checkpoint 4. A fresh run through
+the gate triggered all 79 set pieces, collected every main-route box
+and the crystal, and logged no console errors. The level, greybox edit,
+build and release size checks passed.

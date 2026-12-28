@@ -144,6 +144,8 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // The published course has no room of its own (its pad opens Willowmill Cache); the copy has its own.
   { id: 'tunnelbore-tracks-greybox', name: 'Tunnelbore Tracks (Grey Box)', parentKey: 'hollowwake-descent',
     bonusName: 'Bonus: Willowmill Cache (Tunnelbore Grey Box)',
+    // Keep local edits of the original monochrome bores as separate levels.
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/tunnelbore-tracks-greybox').then(module => (
       { level: module.TUNNELBORE_TRACKS_GREYBOX_LEVEL, bonus: module.TUNNELBORE_TRACKS_GREYBOX_BONUS })) },
   { id: 'carlisle-coast-greybox', name: 'Carlisle Coast (Grey Box)', parentKey: 'carlisle-coast',
