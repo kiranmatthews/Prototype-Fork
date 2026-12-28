@@ -1044,6 +1044,7 @@ export interface CustomComponent {
   drift?: CrateDrift; // a wood or Nitro crate with successive landings in a tidal pool
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
   feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump) or climbs up here with it; a rider who rolls here keeps his
+  crawlUnder?: boolean; // raised rectangular platform: use standing/crawling height at the underside
   beachSand?: boolean;
   len?: number;
   rise?: number;
@@ -3087,7 +3088,7 @@ const LEVEL_DATA_KEYS = new Set([
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
-  "tide", "drift",
+  "tide", "drift", "crawlUnder",
   "orbit", "spin", "bounce", "legacyBounce",
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
@@ -3548,7 +3549,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     ...(migrate ? [...RETIRED_SURFACES.keys(), ...RETIRED_ROOM_PICTURES] : []),
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
-    "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading",
+    "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
     "slip", "closed", "vert", "lit", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
@@ -4041,6 +4042,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (component.cameraView && (component.t !== "camnode" || !component.s)) return null;
     if (component.solidSides !== undefined && (component.t !== "mesh" || component.solid === false)) return null;
     if (component.sweptLanding !== undefined && (component.t !== "mesh" || component.solid === false)) return null;
+    if (component.crawlUnder !== undefined && (component.t !== "platform" || component.pts || component.bridgeSpan ||
+        component.dkind || component.cloudRoad || (component.yaw ?? 0) % 90 !== 0 || (component.s?.[1] ?? 1) <= .25)) return null;
     if (component.arcSteps !== undefined && (component.t !== "vertramp" ||
         !Number.isInteger(component.arcSteps) || component.arcSteps < 8 || component.arcSteps > 48)) return null;
     if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined) {
@@ -5006,6 +5009,7 @@ export class Level {
   currentSpawn = new THREE.Vector3(0, 0.1, 0); // last activated checkpoint
   activeCheckpoint: CheckpointSnapshot | null = null; // crate or completed bonus
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
+  readonly crawlRoofs: THREE.Box3[] = [];
   readonly invisibleWalls = new WeakSet<THREE.Box3>();
   isInvisibleWall(box: THREE.Box3): boolean { return this.invisibleWalls.has(box); }
   /** A long, invisible containment slab on each side of a side view
@@ -7876,6 +7880,7 @@ export class Level {
             slipGravity: m.userData.slipGravity as number | undefined,
             groundSpeedLimit: m.userData.groundSpeedLimit as number | undefined,
             feetOnly: m.userData.feetOnly === true ? true : undefined,
+            crawlUnder: m.userData.crawlUnder === true ? true : undefined,
             ...edgeInfo(m),
           });
         }
@@ -9147,12 +9152,15 @@ export class Level {
                   const swapped = yawQ % 180 !== 0;
                   const w = swapped ? s[2] : s[0];
                   const d = swapped ? s[0] : s[2];
-                  this.walls.push(
-                    new THREE.Box3().setFromCenterAndSize(
-                      new THREE.Vector3(c.p[0], (top + bottom) / 2, c.p[2]),
-                      new THREE.Vector3(w, top - bottom, d),
-                    ),
+                  const wall = new THREE.Box3().setFromCenterAndSize(
+                    new THREE.Vector3(c.p[0], (top + bottom) / 2, c.p[2]),
+                    new THREE.Vector3(w, top - bottom, d),
                   );
+                  this.walls.push(wall);
+                  if (c.crawlUnder) {
+                    mesh.userData.crawlUnder = true;
+                    this.crawlRoofs.push(wall);
+                  }
                 } else {
                   // free-spun: fill the rotated footprint with slabs (slight
                   // inset — the walk surface must win at the rim)

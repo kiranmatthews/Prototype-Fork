@@ -7574,7 +7574,23 @@ export class Player {
     if (!held.brake) this.oBrakeHold = false;
   }
 
+  // A normal platform uses the small movement hull even while standing. Only
+  // marked underpasses test headroom. The roof is also a regular rideable deck.
+  private underLowRoof(roof: THREE.Box3, height: number): boolean {
+    const { x, y, z } = this.pos, half = this.hitboxHalf;
+    const room = roof.min.y - y;
+    return room > 0 && room < height &&
+      x + half.x >= roof.min.x && x - half.x <= roof.max.x &&
+      z + half.z >= roof.min.z && z - half.z <= roof.max.z;
+  }
+
   step(dt: number, input: Input, level: Level): void {
+    // Letting go in a tunnel must never stand the player inside its ceiling.
+    // Leave movement, reversal, crouched spins and restart available.
+    if (this.crawling && this.grounded && level.crawlRoofs?.some(roof => this.underLowRoof(roof, ENCOUNTER_HEIGHT.stand))) {
+      input = { ...input, grabHeld: true, grabPressed: false, jumpHeld: false,
+        jumpPressed: false, jumpReleased: false } as Input;
+    }
     // Deform the rideable grid before contact so feet and pixels use the same facets.
     level.vortex?.update(dt, this.pos.z, this.renderPosition);
     // (the wall plant's picture is on him only between steps: the game reads and moves the pose under it)
@@ -22676,6 +22692,14 @@ export class Player {
         if (!leaving || this.freeSkate || this.isBailing || (!this.grounded && !this.strideDrop) ||
             x < back.min.x - this.hitboxHalf.x || x > back.max.x + this.hitboxHalf.x ||
             z < back.min.z - this.hitboxHalf.z || z > back.max.z + this.hitboxHalf.z) this.strideDropWall = null;
+      }
+      if (level.crawlRoofs?.length) {
+        // Leave contact with the actual hull to the wall pass below. Only
+        // the extra headroom needed for this stance can hit the lintel here.
+        const height = this.crawling ? ENCOUNTER_HEIGHT.crawl : ENCOUNTER_HEIGHT.stand;
+        for (const roof of level.crawlRoofs) {
+          if (roof.min.y > this.playerBox.max.y && this.underLowRoof(roof, height)) this.pushOutOf(roof);
+        }
       }
       for (const w of level.walls) {
         if (w === this.exitBackWall || w === this.strideDropWall || this.passesTripObstacle(w)) continue;

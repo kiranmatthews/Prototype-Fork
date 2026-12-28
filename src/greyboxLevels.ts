@@ -137,6 +137,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Haunted Hassle's campaign entry keeps the progress key of its first form, the Codex switchback.
   { id: 'haunted-hassle-greybox', name: 'Haunted Hassle (Grey Box)', parentKey: 'codex-switchback',
     bonusName: 'Bonus: Haunted Hassle (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/haunted-hassle-greybox').then(module => (
       { level: module.HAUNTED_HASSLE_GREYBOX_LEVEL, bonus: module.HAUNTED_HASSLE_GREYBOX_BONUS })) },
   // Tunnelbore Tracks' campaign entry keeps the progress key of its data name, Hollowwake Descent.

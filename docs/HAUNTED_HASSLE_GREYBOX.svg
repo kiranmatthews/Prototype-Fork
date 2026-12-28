@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1816 1470" width="1816" height="1470">
+<title id="title">Haunted Hassle | Guide to the midway</title>
+<desc id="desc">The track starts in the southwest. Two stretches of side scrolling with four wall climbs alternate with two stretches of chase camera. The ghost train is in the north, beyond the last of five rails.</desc>
+<rect width="1816" height="1470" rx="22" fill="#19162f"/>
+<text x="85" y="98" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="20" letter-spacing="3" fill="#63e3ca">PORT REFERENCE    /    PARK MAP</text>
+<text x="80" y="196" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="720" font-size="91" letter-spacing="-4" fill="#fff1d0">Haunted Hassle</text>
+<text x="86" y="248" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="400" font-size="31" letter-spacing="0" fill="#b6adc9">Three kilometres of boardwalk over the lagoon</text>
+<path d="M87,290 L866,290" stroke="#312a49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M88,343 L126,343" stroke="#63e3ca" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="149" y="350" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="500" font-size="22" letter-spacing="0" fill="#fff5e6">Side view</text>
+<path d="M88,393 L126,393" stroke="#fff1d0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="149" y="400" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="500" font-size="22" letter-spacing="0" fill="#fff5e6">Chase view</text>
+<path d="M88,443 L126,443" stroke="#ffcd58" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="149" y="450" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="500" font-size="22" letter-spacing="0" fill="#fff5e6">Prize rail</text>
+<circle cx="107" cy="493" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<text x="149" y="500" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="500" font-size="22" letter-spacing="0" fill="#fff5e6">Checkpoint</text>
+<rect x="447" y="336" width="14" height="14" fill="#ffcd58" stroke="#19162f" stroke-width="3"/>
+<text x="496" y="350" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="500" font-size="22" letter-spacing="0" fill="#fff5e6">Crawl for crates</text>
+<path d="M454,376 l17,17 -17,17 -17,-17 Z" fill="#fc7889" stroke="#19162f" stroke-width="3"/>
+<path d="M449,396 L454,390 L459,396" stroke="#151528" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="496" y="400" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="500" font-size="22" letter-spacing="0" fill="#fff5e6">Wall jumps</text>
+<circle cx="454" cy="430" r="13" fill="#19162f" stroke="#63e3ca" stroke-width="5"/>
+<circle cx="454" cy="430" r="4" fill="#ffcd58" stroke="none" stroke-width="0"/>
+<text x="496" y="450" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="500" font-size="22" letter-spacing="0" fill="#fff5e6">Loop</text>
+<path d="M454,477 l16,16 -16,16 -16,-16 Z" fill="#c29eff" stroke="#19162f" stroke-width="3"/>
+<path d="M454,487 l6,6 -6,6 -6,-6 Z" fill="#fff5e6" stroke="#c29eff" stroke-width="3"/>
+<text x="496" y="500" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="500" font-size="22" letter-spacing="0" fill="#fff5e6">Crystal</text>
+<path d="M87,548 L585,548" stroke="#312a49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="87" y="594" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="410" font-size="24" letter-spacing="0" fill="#b6adc9">Follow the arrows from the bottom left.</text>
+<text x="1731" y="100" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="20" letter-spacing="0" fill="#b6adc9">N</text>
+<path d="M1731,123 L1731,171" stroke="#b6adc9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1721,134 L1731,120 L1741,134" stroke="#b6adc9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1577,207 L1677,207" stroke="#766e92" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1577,201 L1577,213" stroke="#766e92" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1677,201 L1677,213" stroke="#766e92" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1627" y="241" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="500" font-size="19" letter-spacing="0" fill="#b6adc9">100 m</text>
+<path d="M150,1320 L143,1399" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="130" y="1406" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="27" letter-spacing="0" fill="#ffcd58">Start</text>
+<path d="M196,1320 L214,1232" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="201" y="1239" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Prizes</text>
+<path d="M289,1320 L272,1165" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="259" y="1172" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fc7889">2 kicks</text>
+<path d="M426,1320 L419,1231" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="406" y="1238" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fc7889">4 kicks</text>
+<path d="M582,1320 L542,1165" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="529" y="1172" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Serpent</text>
+<path d="M757,1218 L793,1263" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="806" y="1270" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Bumper cars</text>
+<path d="M721,1077 L827,1140" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="840" y="1147" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Ice</text>
+<path d="M629,998 L527,1027" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="514" y="1034" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#ffcd58">Flume</text>
+<path d="M752,815 L864,910" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="877" y="917" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Carousel</text>
+<path d="M623,789 L480,853" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="467" y="860" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#ffcd58">Ticket punch</text>
+<path d="M666,729 L545,683" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="532" y="690" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#ffcd58">Bonus pad</text>
+<path d="M767,729 L774,611" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="761" y="618" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Fortune teller</text>
+<path d="M833,729 L792,831" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="805" y="838" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fc7889">4 kicks</text>
+<path d="M902,729 L928,517" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="915" y="524" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Swinging ship</text>
+<path d="M1038,729 L1060,831" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1047" y="838" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fc7889">6 kicks</text>
+<path d="M1090,729 L1101,600" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1114" y="607" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#c29eff">Hour wheel</text>
+<path d="M1133,729 L1183,814" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1196" y="821" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Escape loop</text>
+<path d="M1428,687 L1495,667" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1508" y="674" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Coaster yard</text>
+<path d="M1439,536 L1323,502" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1310" y="509" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#ffcd58">Broken rail</text>
+<path d="M1615,417 L1650,455" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1663" y="462" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="22" letter-spacing="0" fill="#ffcd58">Relay</text>
+<path d="M1461,326 L1373,338" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1360" y="345" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Final climb</text>
+<path d="M1455,244 L1335,244" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1322" y="251" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="23" letter-spacing="0" fill="#fff1d0">Last jump</text>
+<path d="M1455,157 L1402,125" stroke="#766e92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="1389" y="132" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="620" font-size="33" letter-spacing="0" fill="#fc7889">Ghost train</text>
+<path d="M143,1320 L149,1320 L155,1320 L161,1320 L167,1320 L173,1320 L179,1320 L185,1320 L191,1320 L197,1320 L203,1320 L209,1320 L215,1320 L221,1320 L227,1320 L233,1320 L239,1320 L245,1320 L251,1320 L257,1320 L263,1320 L269,1320 L275,1320 L281,1320 L287,1320 L293,1320 L299,1320 L305,1320 L311,1320 L317,1320 L323,1320 L329,1320 L335,1320 L341,1320 L347,1320 L353,1320 L359,1320 L365,1320 L371,1320 L377,1320 L383,1320 L389,1320 L395,1320 L401,1320 L407,1320 L413,1320 L419,1320 L425,1320 L431,1320 L437,1320 L443,1320 L449,1320 L455,1320 L461,1320 L467,1320 L473,1320 L479,1320 L485,1320 L491,1320 L497,1320 L503,1320 L509,1320 L515,1320 L521,1320 L527,1320 L533,1320 L539,1320 L545,1320 L551,1320 L557,1320 L563,1320 L569,1320 L575,1320 L581,1320 L587,1320 L593,1320 L599,1320 L605,1320 L611,1320 L617,1320 L623,1320 L629,1320 L635,1320 L641,1320 L647,1320 L653,1320 L659,1320 L665,1320 L671,1320 L677,1320 L683,1320 L689,1320 L695,1320 L701,1320 L707,1319 L713,1319 L719,1317 L724,1315 L730,1312 L735,1309 L739,1305 L744,1301 L747,1296 L750,1291 L753,1286 L755,1280 L756,1274 L756,1268 L757,1262 L757,1256 L757,1250 L757,1244 L757,1238 L757,1232 L757,1226 L757,1220 L757,1214 L757,1208 L757,1202 L757,1196 L757,1190 L757,1184 L757,1178 L757,1172 L757,1166 L757,1160 L757,1154 L757,1148 L757,1142 L757,1136 L757,1130 L756,1124 L755,1118 L753,1113 L751,1107 L748,1102 L744,1097 L741,1092 L736,1088 L732,1084 L727,1081 L722,1077 L717,1074 L712,1070 L707,1067 L702,1063 L697,1060 L692,1056 L688,1053 L683,1050 L678,1046 L673,1043 L668,1039 L663,1036 L658,1032 L653,1029 L648,1025 L644,1021 L640,1017 L636,1012 L633,1007 L630,1002 L628,996 L627,990 L626,984 L626,978 L627,972 L628,966 L630,961 L633,955 L636,950 L640,946 L644,941 L648,937 L653,934 L658,930 L663,927 L668,923 L673,920 L678,916 L683,913 L688,910 L692,906 L697,903 L702,899 L707,896 L712,892 L717,889 L722,885 L727,882 L731,878 L736,874 L740,870 L744,865 L747,860 L750,855 L752,849 L754,843 L755,837 L755,831 L754,825 L753,820 L751,814 L749,808 L746,803 L742,798 L738,794 L734,790 L729,787 L723,784 L718,782 L712,780 L706,780 L700,779 L694,780 L688,780 L682,782 L676,783 L671,785 L665,786 L659,788 L653,790 L647,791 L641,792 L635,792 L630,791 L624,789 L619,787 L614,783 L610,778 L608,773 L606,767 L605,761 L606,755 L608,749 L611,744 L615,739 L619,736 L625,733 L630,731 L636,730 L642,729 L648,729 L654,729 L660,729 L666,729 L672,729 L678,729 L684,729 L690,729 L696,729 L702,729 L708,729 L714,729 L720,729 L726,729 L732,729 L738,729 L744,729 L750,729 L756,729 L762,729 L768,729 L774,729 L780,729 L786,729 L792,729 L798,729 L804,729 L810,729 L816,729 L822,729 L828,729 L834,729 L840,729 L846,729 L852,729 L858,729 L864,729 L870,729 L876,729 L882,729 L888,729 L894,729 L900,729 L906,729 L912,729 L918,729 L924,729 L930,729 L936,729 L942,729 L948,729 L954,729 L960,729 L966,729 L972,729 L978,729 L984,729 L990,729 L996,729 L1002,729 L1008,729 L1014,729 L1020,729 L1026,729 L1032,729 L1038,729 L1044,729 L1050,729 L1056,729 L1062,729 L1068,729 L1074,729 L1080,729 L1086,729 L1092,729 L1098,729 L1104,729 L1110,729 L1116,729 L1122,729 L1128,729 L1134,729 L1140,729 L1146,729 L1152,729 L1158,729 L1164,729 L1170,729 L1176,729 L1182,729 L1188,729 L1194,729 L1200,729 L1206,729 L1212,729 L1218,729 L1224,729 L1230,729 L1236,729 L1242,729 L1248,729 L1254,729 L1260,729 L1266,729 L1272,729 L1278,729 L1284,729 L1290,729 L1296,729 L1302,729 L1308,729 L1314,729 L1320,729 L1326,729 L1332,729 L1338,729 L1344,729 L1350,729 L1356,729 L1362,729 L1368,729 L1374,729 L1380,729 L1386,728 L1392,726 L1398,724 L1403,722 L1408,718 L1413,715 L1417,710 L1420,706 L1424,700 L1426,695 L1428,689 L1429,683 L1430,677 L1430,671 L1430,665 L1430,659 L1430,653 L1430,647 L1430,641 L1430,635 L1430,629 L1430,623 L1430,617 L1430,611 L1430,605 L1430,599 L1430,593 L1430,587 L1430,581 L1430,575 L1430,569 L1431,563 L1432,557 L1433,552 L1435,546 L1437,540 L1440,535 L1443,530 L1447,525 L1451,521 L1456,517 L1461,514 L1466,511 L1471,508 L1477,506 L1483,504 L1488,503 L1494,501 L1500,499 L1506,497 L1511,496 L1517,494 L1523,492 L1529,490 L1534,488 L1540,487 L1546,485 L1552,483 L1557,481 L1563,480 L1569,478 L1574,476 L1580,474 L1586,473 L1591,470 L1597,468 L1602,464 L1607,461 L1610,456 L1614,451 L1616,445 L1617,440 L1618,434 L1618,428 L1616,422 L1614,416 L1611,411 L1607,406 L1603,402 L1598,399 L1593,396 L1587,394 L1582,392 L1576,390 L1570,388 L1565,386 L1559,384 L1553,382 L1548,380 L1542,378 L1536,376 L1531,374 L1525,372 L1519,370 L1514,368 L1508,366 L1502,364 L1497,362 L1491,359 L1486,356 L1481,352 L1477,348 L1473,344 L1469,340 L1466,335 L1463,329 L1460,324 L1458,318 L1457,312 L1456,306 L1455,301 L1455,295 L1455,289 L1455,283 L1455,277 L1455,271 L1455,265 L1455,259 L1455,253 L1455,247 L1455,241 L1455,235 L1455,229 L1455,223 L1455,217 L1455,211 L1455,205 L1455,199 L1455,193 L1455,187 L1455,181 L1455,175 L1455,169 L1455,163 L1455,157" stroke="#312a49" stroke-width="31" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M143,1320 L149,1320 L155,1320 L161,1320 L167,1320 L173,1320 L179,1320 L185,1320 L191,1320 L197,1320 L203,1320 L209,1320 L215,1320 L221,1320 L227,1320 L233,1320 L239,1320 L245,1320 L251,1320 L257,1320 L263,1320 L269,1320 L275,1320 L281,1320 L287,1320 L293,1320 L299,1320 L305,1320 L311,1320 L317,1320 L323,1320 L329,1320 L335,1320 L341,1320 L347,1320 L353,1320 L359,1320 L365,1320 L371,1320 L377,1320 L383,1320 L389,1320 L395,1320 L401,1320 L407,1320 L413,1320 L419,1320 L425,1320 L431,1320 L437,1320 L443,1320 L449,1320 L455,1320 L461,1320 L467,1320 L473,1320 L479,1320 L485,1320 L491,1320 L497,1320 L503,1320 L509,1320 L515,1320 L521,1320 L527,1320 L533,1320 L539,1320 L545,1320 L551,1320 L557,1320 L563,1320 L569,1320 L575,1320 L581,1320 L587,1320 L593,1320 L599,1320 L605,1320 L611,1320 L617,1320 L623,1320 L629,1320 L635,1320 L641,1320 L647,1320 L653,1320 L659,1320 L660,1320" stroke="#63e3ca" stroke-width="17" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M660,1320 L666,1320 L672,1320 L678,1320 L684,1320 L690,1320 L696,1320 L702,1320 L708,1319 L714,1318 L720,1317 L725,1315 L731,1312 L736,1309 L740,1305 L744,1300 L748,1295 L751,1290 L753,1285 L755,1279 L756,1273 L757,1267 L757,1261 L757,1255 L757,1249 L757,1243 L757,1237 L757,1231 L757,1225 L757,1219 L757,1213 L757,1207 L757,1201 L757,1195 L757,1189 L757,1183 L757,1177 L757,1171 L757,1165 L757,1159 L757,1153 L757,1147 L757,1141 L757,1135 L756,1129 L756,1123 L754,1117 L753,1112 L750,1106 L747,1101 L744,1096 L740,1091 L736,1087 L731,1084 L726,1080 L721,1077 L716,1073 L711,1070 L706,1066 L701,1063 L697,1059 L692,1056 L687,1052 L682,1049 L677,1046 L672,1042 L667,1039 L662,1035 L657,1032 L652,1028 L648,1024 L643,1020 L639,1016 L635,1011 L632,1006 L630,1001 L628,995 L627,989 L626,983 L626,977 L627,971 L629,966 L631,960 L633,955 L637,950 L640,945 L645,941 L649,937 L654,933 L659,930 L664,926 L669,923 L674,919 L679,916 L683,912 L688,909 L693,906 L698,902 L703,899 L708,895 L713,892 L718,888 L723,885 L727,881 L732,877 L736,873 L741,869 L744,864 L748,859 L750,854 L752,848 L754,842 L755,836 L755,830 L754,824 L753,819 L751,813 L748,807 L745,802 L742,798 L737,793 L733,789 L728,786 L722,784 L717,782 L711,780 L705,779 L699,779 L693,780 L687,781 L681,782 L675,783 L670,785 L664,787 L658,788 L652,790 L646,791 L640,792 L634,792 L629,791 L623,789 L618,786 L613,782 L610,777 L607,772 L606,766 L605,760 L606,754 L608,748 L611,743 L615,739 L620,735 L626,733 L631,731 L637,730 L643,729 L649,729 L655,729 L661,729 L667,729 L673,729 L679,729 L685,729 L691,729 L693,729" stroke="#fff1d0" stroke-width="17" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M693,729 L699,729 L705,729 L711,729 L717,729 L723,729 L729,729 L735,729 L741,729 L747,729 L753,729 L759,729 L765,729 L771,729 L777,729 L783,729 L789,729 L795,729 L801,729 L807,729 L813,729 L819,729 L825,729 L831,729 L837,729 L843,729 L849,729 L855,729 L861,729 L867,729 L873,729 L879,729 L885,729 L891,729 L897,729 L903,729 L909,729 L915,729 L921,729 L927,729 L933,729 L939,729 L945,729 L951,729 L957,729 L963,729 L969,729 L975,729 L981,729 L987,729 L993,729 L999,729 L1005,729 L1011,729 L1017,729 L1023,729 L1029,729 L1035,729 L1041,729 L1047,729 L1053,729 L1059,729 L1065,729 L1071,729 L1077,729 L1083,729 L1089,729 L1095,729 L1101,729 L1107,729 L1113,729 L1119,729 L1125,729 L1131,729 L1137,729 L1143,729 L1149,729 L1155,729 L1161,729 L1167,729 L1173,729 L1179,729 L1185,729 L1191,729 L1197,729 L1203,729 L1209,729 L1215,729 L1221,729 L1227,729 L1233,729 L1239,729 L1245,729 L1251,729 L1257,729 L1263,729 L1269,729 L1275,729 L1281,729 L1287,729 L1293,729 L1299,729 L1305,729 L1311,729 L1317,729 L1323,729" stroke="#63e3ca" stroke-width="17" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1323,729 L1329,729 L1335,729 L1341,729 L1347,729 L1353,729 L1359,729 L1365,729 L1371,729 L1377,729 L1383,728 L1389,727 L1395,725 L1400,723 L1406,720 L1410,717 L1415,713 L1419,708 L1422,703 L1425,698 L1427,692 L1428,686 L1429,680 L1430,674 L1430,668 L1430,662 L1430,656 L1430,650 L1430,644 L1430,638 L1430,632 L1430,626 L1430,620 L1430,614 L1430,608 L1430,602 L1430,596 L1430,590 L1430,584 L1430,578 L1430,572 L1430,566 L1431,560 L1432,554 L1434,549 L1436,543 L1438,538 L1442,533 L1445,528 L1449,523 L1454,519 L1458,516 L1463,512 L1469,510 L1474,507 L1480,505 L1486,503 L1491,502 L1497,500 L1503,498 L1509,496 L1514,495 L1520,493 L1526,491 L1531,489 L1537,488 L1543,486 L1549,484 L1554,482 L1560,481 L1566,479 L1572,477 L1577,475 L1583,474 L1589,471 L1594,469 L1599,466 L1604,463 L1609,458 L1612,454 L1615,448 L1617,443 L1618,437 L1618,431 L1617,425 L1615,419 L1613,414 L1609,409 L1605,404 L1601,401 L1595,397 L1590,395 L1584,393 L1579,391 L1573,389 L1567,387 L1562,385 L1556,383 L1550,381 L1545,379 L1539,377 L1533,375 L1528,373 L1522,371 L1516,369 L1511,367 L1505,365 L1500,363 L1494,360 L1489,358 L1484,354 L1479,350 L1475,346 L1471,342 L1467,337 L1464,332 L1461,327 L1459,321 L1457,315 L1456,309 L1455,304 L1455,298 L1455,292 L1455,286 L1455,280 L1455,274 L1455,268 L1455,262 L1455,256 L1455,250 L1455,244 L1455,238 L1455,232 L1455,226 L1455,220 L1455,214 L1455,208 L1455,202 L1455,196 L1455,190 L1455,184 L1455,178 L1455,172 L1455,166 L1455,160 L1455,157" stroke="#fff1d0" stroke-width="17" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M661,1016 L657,1012 L653,1009 L650,1006 L647,1002 L645,999 L644,995 L642,991 L641,986 L641,982 L641,978 L642,973 L643,969 L645,965 L647,961 L649,958 L652,955 L655,951 L657,950" stroke="#ffcd58" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M657,804 L650,806 L643,807 L635,807 L626,806 L618,803 L610,799 L603,793 L598,786 L594,778 L591,770 L590,761 L591,752 L594,743 L598,735 L604,729 L611,723 L615,721" stroke="#ffcd58" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1416,560 L1417,552 L1419,545 L1422,538 L1424,533" stroke="#ffcd58" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1429,524 L1433,518 L1438,513 L1444,508 L1450,503 L1456,499 L1458,498" stroke="#ffcd58" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1602,438 L1603,435 L1603,431 L1602,427 L1601,424 L1600,421 L1597,418 L1595,415 L1592,413 L1588,410 L1583,408 L1580,407" stroke="#ffcd58" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1470,261 L1470,255 L1470,249 L1470,243 L1470,237 L1470,231 L1470,225 L1470,219 L1470,213 L1470,207 L1470,204" stroke="#ffcd58" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<circle cx="253" cy="1320" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="389" cy="1320" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="554" cy="1320" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="757" cy="1242" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="668" cy="1039" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="704" cy="898" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="670" cy="785" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="722" cy="729" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="852" cy="729" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="1005" cy="729" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="1113" cy="729" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="1430" cy="657" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="1495" cy="500" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<circle cx="1511" cy="367" r="7.7" fill="#19162f" stroke="#fff1d0" stroke-width="3.4"/>
+<path d="M289,1303 l17,17 -17,17 -17,-17 Z" fill="#fc7889" stroke="#19162f" stroke-width="3"/>
+<path d="M284,1323 L289,1317 L294,1323" stroke="#151528" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M426,1303 l17,17 -17,17 -17,-17 Z" fill="#fc7889" stroke="#19162f" stroke-width="3"/>
+<path d="M421,1323 L426,1317 L431,1323" stroke="#151528" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M833,712 l17,17 -17,17 -17,-17 Z" fill="#fc7889" stroke="#19162f" stroke-width="3"/>
+<path d="M828,732 L833,726 L838,732" stroke="#151528" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1038,712 l17,17 -17,17 -17,-17 Z" fill="#fc7889" stroke="#19162f" stroke-width="3"/>
+<path d="M1033,732 L1038,726 L1043,732" stroke="#151528" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<circle cx="582" cy="1307" r="13" fill="#19162f" stroke="#63e3ca" stroke-width="5"/>
+<circle cx="582" cy="1307" r="4" fill="#ffcd58" stroke="none" stroke-width="0"/>
+<circle cx="1133" cy="716" r="13" fill="#19162f" stroke="#63e3ca" stroke-width="5"/>
+<circle cx="1133" cy="716" r="4" fill="#ffcd58" stroke="none" stroke-width="0"/>
+<rect x="189" y="1313" width="14" height="14" fill="#ffcd58" stroke="#19162f" stroke-width="3"/>
+<rect x="760" y="722" width="14" height="14" fill="#ffcd58" stroke="#19162f" stroke-width="3"/>
+<rect x="137" y="1313" width="14" height="14" fill="#ffcd58" stroke="#19162f" stroke-width="3"/>
+<circle cx="666" cy="729" r="10" fill="#ffcd58" stroke="#151528" stroke-width="3"/>
+<path d="M1090,713 l16,16 -16,16 -16,-16 Z" fill="#c29eff" stroke="#19162f" stroke-width="3"/>
+<path d="M1090,723 l6,6 -6,6 -6,-6 Z" fill="#fff5e6" stroke="#c29eff" stroke-width="3"/>
+<circle cx="1455" cy="157" r="19" fill="#fc7889" stroke="#19162f" stroke-width="4"/>
+<path d="M1447,163 L1447,151 L1463,151 L1463,163" stroke="#151528" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M-4,-6 L3,0 -4,6" transform="translate(222 1320) rotate(0)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(339 1320) rotate(0)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(496 1320) rotate(0)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(633 1320) rotate(0)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(734 1310) rotate(-35)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(757 1138) rotate(-91)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(697 1060) rotate(-145)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(627 972) rotate(-80)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(748 858) rotate(-61)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(723 784) rotate(-156)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(605 762) rotate(-91)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(803 729) rotate(0)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(950 729) rotate(0)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(1202 729) rotate(0)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(1313 729) rotate(0)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(1426 695) rotate(-69)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(1430 608) rotate(-90)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(1549 484) rotate(-17)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(1579 391) rotate(-161)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(1456 307) rotate(-98)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M-4,-6 L3,0 -4,6" transform="translate(1455 211) rotate(-90)" stroke="#19162f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="1008" y="939" width="726" height="449" rx="21" fill="#241f3a" stroke="#484063" stroke-width="2"/>
+<text x="1052" y="1002" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="690" font-size="35" letter-spacing="0" fill="#fff1d0">A ticket for every ride</text>
+<text x="1053" y="1066" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="690" font-size="21" letter-spacing="0" fill="#ffcd58">01</text>
+<text x="1117" y="1066" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="650" font-size="25" letter-spacing="0" fill="#63e3ca">Stay on the board</text>
+<text x="1117" y="1105" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="410" font-size="21" letter-spacing="0" fill="#fff5e6">Charge on the flat. Release on the wide red stripe.</text>
+<text x="1053" y="1177" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="690" font-size="21" letter-spacing="0" fill="#ffcd58">02</text>
+<text x="1117" y="1177" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="650" font-size="25" letter-spacing="0" fill="#63e3ca">Duck under the counters</text>
+<text x="1117" y="1216" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="410" font-size="21" letter-spacing="0" fill="#fff5e6">Crawl left at the start and below both prize wells.</text>
+<text x="1053" y="1288" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="690" font-size="21" letter-spacing="0" fill="#ffcd58">03</text>
+<text x="1117" y="1288" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="650" font-size="25" letter-spacing="0" fill="#63e3ca">Catch the top car</text>
+<text x="1117" y="1327" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-weight="410" font-size="21" letter-spacing="0" fill="#fff5e6">Hold Jump through the net after the six wall kicks.</text>
+</svg>

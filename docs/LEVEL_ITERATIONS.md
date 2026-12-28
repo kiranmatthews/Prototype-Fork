@@ -21500,3 +21500,44 @@ Reviewing the flick frame by frame caught a second grab starting behind
 the cracked glass. Luke now finishes his swing and lets his hand settle
 while he laughs. A missed return also leaves the pipe clear until the
 rider respawns. Neither change alters the attack pattern during play.
+
+## 2026-12-28 — Haunted Hassle (Grey Box), last train over the lagoon
+
+Prompt to first playable ride took **16 min 14 s** (10:26:17 to
+10:42:31 UTC). The first mounted input run went from the ticket windows
+to the finish. The [park map](HAUNTED_HASSLE_GREYBOX.svg) and
+[play guide](HAUNTED_HASSLE_GREYBOX.md) cover the finished route.
+
+The new boardwalk stays outdoors from the ticket window to the station.
+Start in profile, turn through the dodgems, flume and
+carousel, come back to profile for the swinging ship and hour wheel, then
+race the empty cars up to the jaws of the ghost train. Two ideas from
+the opening come back at the arcade. First a spring catches a missed
+jump beside a crawl passage. Later you can choose that detour for a life.
+The high wire's upper arc pays fruit at first and the crystal at the wheel.
+
+The 26 board jumps have red release marks. The four high strikers take
+two, four, four and six wall kicks. A dropped kick leaves the approach
+open. Thin treads above the strike plates stopped a late kick turning
+into a pull-up through the wall. Six receiving decks now slope down
+towards a short jump. Moving the dodgem arch six metres down the straight
+kept the checkpoint in reach at full charge. The galleon now swings into
+place in time for the fastest approach and for a restart on the dock.
+
+The 17 enemies guard lines of boxes, shove across lane changes and
+challenge the grind through the flume. A punched ticket brings six
+crates to life round the next bend. The chain lift asks the rider to
+leave the rail over Nitro and catch it again. The last switch clears
+five Nitros. All three tills need a low spin. The short movement hull
+used to let a standing player walk under a counter, so only the three
+marked decks check standing and crawling heights.
+
+On keyboard the rider collected 117 main crates and the crystal in
+2:53.12 without stepping off. The three tills brought the total to
+126 in 3:29.85. Both rides cleared all 14 checkpoints and both loops.
+The charged road run took 2:20.03. Every checkpoint restart reached the
+next one or the gate. The trial clock gave 1:41.48 at full charge and
+2:22.68 on the keyboard road line.
+
+This changes the independent grey box. Its separate bonus room, the
+campaign level, movement tuning and progression are unchanged.
