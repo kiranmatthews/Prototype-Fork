@@ -381,6 +381,15 @@ export class LukeIsland {
     // A little salt haze over the most distant mountains.
     this.sky.material.onBeforeCompile = shader => {
       shader.uniforms.windClock = this.clock;
+      // At 16:9 the 931 m painting already spans the lens. Fit it to the wider
+      // frustum on phones, including the pull-in just after rotating out of portrait.
+      // Keep a fixed span through the fight so stage motion can't pump the skyline.
+      shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
+        #include <uv_vertex>
+        float skyDepth = max(1224., -modelViewMatrix[3].z + 58.);
+        float skyFit = min(1., 465.5 * projectionMatrix[0][0] / skyDepth);
+        vMapUv.x = .5 + (vMapUv.x - .5) * skyFit;
+      `);
       shader.fragmentShader = skyBirds + shader.fragmentShader.replace('#include <map_fragment>', `
         #include <map_fragment>
         diffuseColor.rgb *= mix(vec3(1.),vec3(.688,.841,.788),smoothstep(.366,.934,vMapUv.y));

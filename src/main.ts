@@ -5110,7 +5110,7 @@ function advanceFrame(nowMs: number): void {
     }
   }
   gameFlow.update(nowMs);
-  bossUI.render(level.boss, gameFlow.blocksGameplay || editor.active || paused);
+  if (!level.boss || editor.active) bossUI.render(level.boss, true, 0);
   // (a take plays back without him: it already holds whatever he pressed)
   coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
   if (gameFlow.blocksGameplay || editor.active || paused) ui.setEnemyLab();
@@ -5185,6 +5185,7 @@ function advanceFrame(nowMs: number): void {
   }
 
   if (gameFlow.blocksGameplay) {
+    if (level.boss) bossUI.render(level.boss, true, 0);
     input.consumeEdges(true);
     acc = 0;
     sfx.stopLoops();suspendStormSquall();
@@ -5379,6 +5380,8 @@ function advanceFrame(nowMs: number): void {
   }
   competitionUI.render(competition);
 
+  // Read the same fixed-step damage and poses the camera is about to show.
+  if (level.boss) bossUI.render(level.boss, gameFlow.blocksGameplay, dt);
   if (!bonusSession && campaign.active)
     campaign.updateInventory(player.lives, player.fruit);
 

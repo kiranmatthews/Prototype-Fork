@@ -1,13 +1,50 @@
-.boss-hud{position:fixed;top:max(18px,env(safe-area-inset-top));left:calc(22px + env(safe-area-inset-left));width:440px;height:120px;z-index:18;pointer-events:none;font-family:Roo,sans-serif}
-/* under the death curtain (.hud-fade, 19) like the rest of the HUD; right of the touch pause button */
-body.tc-on .boss-hud{left:max(72px,calc(env(safe-area-inset-left) + 64px));top:max(10px,env(safe-area-inset-top))}
-/* the inventory's top-left counters (fruit) open below the plate instead of over the chief's portrait and health */
-body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-tl{top:calc(max(18px,env(safe-area-inset-top)) + 128px)}
-.boss-hud[hidden]{display:none}.boss-hud.boss-composited>*{opacity:0}
-.boss-portrait{position:absolute;left:0;top:0;width:calc(84px*var(--wide,1));height:84px}
-.boss-name{position:absolute;left:calc(84px*var(--wide,1) - 5px);top:14px;color:#ffe9c2;font-size:20px;font-weight:bold;white-space:nowrap;text-shadow:0 0 3px #140907,0 2px 0 #140907}
-.boss-health{position:absolute;left:calc(84px*var(--wide,1) - 18px);top:39px;width:300px;height:20px;border:3px solid #140907;background:#140907;display:flex;gap:3px;box-sizing:content-box}
-.boss-health span{flex:1;background:linear-gradient(#ffe07a,#ff8a1c 50%,#d1300a)}
-.boss-health span.last{margin-right:7px}
-.boss-health span.spent{background:#3a1c14}
-@media(max-width:699px),(max-height:479px){body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-tl{top:calc(max(10px,env(safe-area-inset-top)) + 96px)}.boss-hud{left:calc(10px + env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:calc(100% - 100px);height:88px}.boss-portrait{width:calc(60px*var(--wide,1));height:60px}.boss-name{left:calc(60px*var(--wide,1) - 1px);top:8px;font-size:15px}.boss-health{left:calc(60px*var(--wide,1) - 14px);top:27px;width:min(210px,calc(100vw - 120px));height:16px}}
+/* Match the touch pause button and the right-side reserve/SPECIAL readout. */
+.boss-hud {
+  position: fixed;
+  left: calc(clamp(12px, 2.5vh, 42px) + env(safe-area-inset-left));
+  top: max(clamp(10px, 2vh, 32px), env(safe-area-inset-top));
+  right: calc(clamp(164px, 26vw, 340px) + env(safe-area-inset-right));
+  height: 0;
+  z-index: 18;
+  pointer-events: none;
+}
+body.tc-on .boss-hud {
+  left: max(72px, calc(env(safe-area-inset-left) + 64px));
+  top: max(10px, env(safe-area-inset-top));
+}
+/* In portrait the second row belongs to the boss. On short, wide screens
+   that row crosses the bright horizon. Keep deaths beside the skull. */
+@media (max-width: 560px) and (orientation: portrait), (min-width: 600px) and (max-height: 560px) {
+  body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-life-row.hud-deathcount {
+    flex-direction: row-reverse;
+    gap: 8px;
+  }
+  body.boss-hud-on .game-hud-layer .hud-deathcount .hud-lives {
+    min-width: 0;
+    max-width: min(190px, 100vw - 166px);
+  }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-life-row {
+    top: max(10px, env(safe-area-inset-top));
+    max-width: calc(100vw - 94px);
+  }
+  body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-life-face-wrap {
+    width: clamp(48px, 8vh, 64px);
+    height: clamp(48px, 8vh, 64px);
+  }
+  body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-life-row:not(.hud-deathcount) .hud-lives {
+    font-size: clamp(44px, 7.5vh, 60px);
+  }
+  .boss-hud, body.tc-on .boss-hud {
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    top: calc(clamp(48px, 8vh, 64px) + 10px + max(10px, env(safe-area-inset-top)));
+    max-width: 340px;
+  }
+}
+body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-tl { top: var(--boss-bottom, 152px); }
+.boss-hud[hidden] { display: none; }
+.boss-composited { opacity: 0; }
+.boss-portrait { position: absolute; }
+.boss-name, .boss-health { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
