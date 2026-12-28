@@ -20623,3 +20623,47 @@ MAX/native Chromium held 1.5 m/s at a walk and 9 m/s at a run through
 touchdown. Both gloves cleared the stone. Spawn, the checkpoint, pit
 respawn and the finish passed without console errors. The production
 build and release size check passed.
+
+## 2026-12-28 — Tribal Run, back over the first drum
+
+**1 h 56 min from the revision request to the first full playable ride**, including
+1 h 21 min from the note about curvature. Camera, placement and recovery tests followed.
+
+The [grey box](TRIBAL_RUN_GREYBOX.md) now winds around the mill. The rider sees the
+crown from the balcony, goes through the mouth below it, descends through 395° and
+passes under the approach. On the way home a rail crosses over the opening drum.
+Of the 2,620 m centre line, 1,765 m change heading. The turns ease in and out.
+The nine camera views show the approaches, the choices of line and the landings.
+Only the eastbound pipes and loop use side controls.
+
+On the way into profile, a board brushing the end of a guide could turn back
+towards the water. The last lever now starts the pan. The guides narrow together
+and continue through the cups. The board lines up on the runway before hitting
+the pad. The first drum throws it onto a scooped bank with space to land before
+the checkpoint. The answering drum carries it back into chase view after the loop.
+Shared movement and camera settings are unchanged.
+
+Browser key presses on the MAX/native build took the three jumps with W and
+Space, rolled from W through W+D to D on the bounce and reached the checkpoint.
+The return test rode the loop and reversed that input over the exit drum.
+Both finished on the board at the next checkpoint without deaths or console
+errors. Changing to Right on the last lever or waiting until after the landing
+also worked. Collecting the third box rewards a short left steer on the loose key.
+
+The same move has three uses. Ride the first rim into a rebound, catch the next
+bar on the water stair, then pop off the high crescent for the crystal. Each has
+a lower way out. On the completion line the board spent 42.82 s grinding. On the
+low route it spent 13.03 s grinding. Both reached the gate on the board.
+The keyboard trial scored 1:54.05 on the direct line and 1:16.70 with all 134
+trial boxes.
+
+The bank stack after the second tooth sits 1.5 m farther up the approach. This
+gives the rider time to break it and still steer onto the short vault rail.
+The rail bends in to meet the board. On return, the left pocket is still in reach.
+
+In MAX/native Chromium a scripted ride took all 151 main-course boxes including
+17 checkpoints, played 11 drums, completed the loop and took the crystal through
+the gate without getting off the board. A second run visited the Resonance Vault,
+cleared its 52 boxes on foot, then came back for the left pocket. The gate
+awarded the box gem at 203/203 with the crystal, no deaths and no console errors.
+Deliberate deaths at both switch rows, the bridge and the crown checked recovery.

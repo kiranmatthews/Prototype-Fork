@@ -1,170 +1,212 @@
 // Broad, flat-colour masses hold the route in a single valley. Keep the road brighter
 // than the banks and the water, and keep the near bank out of the side camera's way.
 import { Body, hash, pick, shade } from '../ripcord-river-greybox/kit.mjs';
-import { C } from './course.mjs';
+import { frame, piece } from './workshop.mjs';
 
-const rock = ['#2f5160', '#3d5f68', '#37515d', '#395968'];
+const rock = ['#547b7d', '#62887b', '#628281', '#466d71'];
 const moss = ['#498979', '#54986f', '#478e85', '#39796e'];
 const foam = '#96e0dc';
-const water = '#288cad';
-
-export function place(c, s, body, settings = {}) {
-  body.group = c.groupAt(s);
-  c.put(body.emit({ ...settings }));
-}
+const water = '#329bb0';
 
 // Each reach ends at a fall. The uppermost one stops short of the underpass.
 // The home deck sits high above the first reach. Its own pool stops
 // before the overpass so that no invisible hazard hangs over the start.
 function watercourse(c) {
   const sheet = (s, x0, x1, z0, z1, y, across = false) => {
+    // Source both contact and the visible surface from the same bank
+    // coordinates. A fall on the outside of a turn enters the same pool.
+    c.put({
+      t: 'pit',
+      nm: 'River contact',
+      invisible: true,
+      grp: c.groupAt(s),
+      p: [(x0 + x1) / 2, y, (z0 + z1) / 2],
+      s: [x1 - x0, 1, z1 - z0],
+    });
     const b = new Body('River surface');
     b.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], water);
-    const n = Math.ceil((z1 - z0) * (x1 - x0) / 480);
+    const n = Math.ceil(((z1 - z0) * (x1 - x0)) / 480);
     for (let i = 0; i < n; i++) {
       const x = x0 + 2 + hash(s, i, 'x') * (x1 - x0 - 4);
       const z = z0 + 2 + hash(s, i, 'z') * (z1 - z0 - 4);
-      const a = .16 + hash(s, i, 'cut') * .52, l = 1 + hash(s, i, 'ld') * 9;
-      const w = across ? l : a, d = across ? a : l, h = y + .06;
+      const a = 0.16 + hash(s, i, 'cut') * 0.52,
+        l = 1 + hash(s, i, 'ld') * 9;
+      const w = across ? l : a,
+        d = across ? a : l,
+        h = y + 0.06;
       const tint = pick(['#57b8c8', '#3597b6', '#41a3be', '#72c2ca'], s, i);
-      b.quad([x, h, z], [x + w, h, z], [x + w + .32, h, z - d], [x + .32, h, z - d], tint);
+      b.quad([x, h, z], [x + w, h, z], [x + w + 0.32, h, z - d], [x + 0.32, h, z - d], tint);
     }
-    place(c, s, b, { castShadow: false });
+    piece(c, s, b, { castShadow: false });
   };
-  sheet(0, -110, 88, -320, 46, -9);
-  sheet(385, -140, 110, -730, -320, -31);
-  for (const [i, x] of [110, 300, 490].entries()) sheet(800 + i * 190, x, x + 190, -735, -570, -31, true);
-  sheet(1486, 550, 810, -569.98, -406, -31);
-  sheet(1378, 680, 810, -735, -570, -31);
-  sheet(1700, 552, 810, -406, -225, -17);
-  sheet(1930, 390, 810, -225, -50, -17, true);
-  sheet(2220, 70, 390, -225, -50, -4, true);
-  // The headrace spills into the same pool the board crossed two minutes ago.
-  sheet(2500, 17, 70, -177, -101, 9, true);
-  const lip = new Body('Headwater drop');
-  lip.box([17, 0, -139], [1.2, 18, 76], 0, '#389bb7');
-  lip.box([70, 2.5, -139], [1, 13, 76], 0, '#368da4');
-  for (let i = 0; i < 23; i++) {
-    const z = -175 + i * 3.25, k = hash(i, 'spill');
-    lip.box([16.35, 9 - 9 * k, z], [.3, 18 * k, 1 + k], 0, '#67c3cc');
-    lip.box([15.5, -9, z], [2 + 4 * k, k + .3, 4], 0, foam);
+  for (const [i, x] of [-170, 30, 230, 430, 630].entries()) {
+    for (const z of [-565, -365, -165, 35]) sheet(120 + i * 520, x, x + 200, z, z + 200, -31, z < -300);
   }
-  place(c, 2500, lip, { castShadow: false });
-  // Downhill at Rainwash and at the return from the vines.
-  for (const [s, y, bottom, width] of [[320, -9, -31, 164], [1616, -17, -31, 200], [2180, -4, -17, 172]]) {
-    const b = new Body('Spill at the level change');
-    const [x, , z] = c.p(s), side = s === 2180, yaw = side ? 90 : 0;
-    b.box([x, (y + bottom) / 2, z], [width, y - bottom, .4], yaw, water);
-    for (let k = -10; k <= 10; k++) {
-      const u = k * (width / 21), w = 1.4 + hash('wf', k) * 2.8;
-      b.box([side ? x : x + u, (y + bottom) / 2, side ? z + u : z], [w, y - bottom, .64], yaw, '#58bcd1');
-      b.box([side ? x : x + u, bottom, side ? z + u : z], [width / 21, .28, w * 2], yaw, foam);
-    }
-    place(c, s, b, { castShadow: false });
-  }
-}
-
-// The high crossings see beyond both banks. Overlap a few broad silhouettes
-// at the water's edge to close the horizon without blocking the long lens.
-function skyline(c) {
-  const ridge = (s, x, z, steps, east, base) => {
-    const b = new Body('Far bank');
-    for (let i = 0; i < steps; i++) {
-      const m = hash(s, i, 0), shift = 9 * (m - .5), high = base + 20 * hash(s, i, 1);
-      const cx = x + (east ? i * 33 : shift), cz = z + (east ? shift : i * 33);
-      const yaw = (east ? 0 : 90) + 12 * (m - .5);
-      const stone = pick(['#416378', '#426d79', '#436676'], s, i);
-      b.box([cx, (high - 36) / 2, cz], [53, 36 + high, 31], yaw, stone, { taper: .81 });
-      if (m > .35) b.box([cx, high + 2, cz], [36, 5, 21], yaw, '#56877f', { taper: .88 });
-      if (m > .78) b.box([cx, high + 9, cz], [19, 22, 15], yaw, stone, { taper: .65 });
-    }
-    place(c, s, b, { castShadow: false });
-  };
-  ridge(105, -103, -302, 10, false, 12);
-  ridge(447, -120, -699, 12, false, 3);
-  ridge(392, 92, -576, 10, false, 5);
-  for (let i = 0; i < 4; i++) ridge(715 + i * 180, 198 * i - 22, -734, 7, true, -5);
-  ridge(1519, 800, -718, 11, false, 6);
-  ridge(1760, 800, -370, 11, false, 19);
-  ridge(1594, 559, -550, 10, false, 5);
-  for (let i = 0; i < 3; i++) {
-    ridge(2030 + i * 225, 535 - i * 220, -47, 8, true, 12 + i * 5);
-    ridge(2080 + i * 220, 420 - i * 165, -231, 6, true, 11);
-  }
-}
-
-// Strata stepping away from the banks. In the side gallery only the far wall is
-// present. Breaks between the nearer blocks frame the high piece of road seen on the way out.
-function gorge(c) {
-  const bank = (start, end, sign, gap, step, height, seed, top = 0) => {
-    const b = new Body('Gorge wall');
-    for (let s = start; s < end; s += step) {
-      const h = c.y(s), u = sign * (gap + 5 * hash(seed, s, 7));
-      const crest = h + top + height * (.26 + .74 * hash(seed, s));
-      const r = 10 + hash(seed, s, 1) * 5;
-      const stone = pick(rock, seed, s), green = pick(moss, seed, s);
-      const yaw = c.yaw(s) + (hash(seed, s, 2) - .5) * 24;
-      const point = y => c.p(s, u, 0, y);
-      b.box(point((crest - 40) / 2), [r * 2, crest + 40, step * 1.35], yaw, stone, { taper: .84 });
-      b.box(point(crest - 1.1), [r * 1.76, 2.4, step * 1.2], yaw, green, { taper: 1.04 });
-      if (hash(seed, s, 3) > .3) {
-        const ledge = crest - 6 - hash(seed, s, 4) * 10;
-        b.box(c.p(s, u - sign * 9, 0, (ledge - 39) / 2), [11, ledge + 39, step * .77], yaw, shade(stone, -.15));
-        b.box(c.p(s, u - sign * 9, 0, ledge), [11.6, 1.4, step * .8], yaw, shade(green, -.2));
+  // Each raised pool is a complete basin. These curtains are clear of the
+  // lower deck in the well and of the air around the final drum.
+  const basin = (s, x, X, z, Z, y) => {
+    sheet(s, x, X, z, Z, y);
+    const b = new Body('Spill over the basin');
+    for (const [a, t] of [
+      [
+        [x, z],
+        [X, z],
+      ],
+      [
+        [X, z],
+        [X, Z],
+      ],
+      [
+        [X, Z],
+        [x, Z],
+      ],
+      [
+        [x, Z],
+        [x, z],
+      ],
+    ]) {
+      const l = Math.hypot(a[0] - t[0], a[1] - t[1]),
+        yaw = (Math.atan2(t[0] - a[0], t[1] - a[1]) * 180) / Math.PI;
+      const angle = ((yaw + 90) * Math.PI) / 180;
+      const point = (u, h, r = 0) => [
+        a[0] + u * (t[0] - a[0]) + r * Math.sin(angle),
+        h,
+        a[1] + u * (t[1] - a[1]) + r * Math.cos(angle),
+      ];
+      b.quad(point(0, y), point(1, y), point(1, -31), point(0, -31), '#2d8fa6');
+      for (let i = 1; i < l; i += 3.6) {
+        const k = hash(i, s),
+          drop = 4 + (y + 27) * k,
+          lo = (i - 0.55) / l,
+          hi = Math.min(1, (i + 0.7 + 1.4 * k) / l);
+        // Foam lies on the receiving water. A ragged edge gives the
+        // spray a scalloped outline from the two high crossings.
+        const l0 = y - drop;
+        b.quad(
+          point(lo, y - 0.04, 0.07),
+          point(hi, y - 0.04, 0.07),
+          point(hi, l0, 0.08),
+          point(lo, l0, 0.08),
+          k > 0.3 ? '#76cbd4' : '#59c2ce',
+        );
+        b.quad(
+          point((i - 1) / l, -30.88),
+          point((i + 2.65) / l, -30.88),
+          point((i + 2.2) / l, -30.86, 2 + k * 1.4),
+          point((i - 0.8) / l, -30.85, 1.5 + k * 2),
+          foam,
+        );
       }
     }
-    place(c, start, b);
+    piece(c, s, b, { castShadow: false, doubleSided: true });
   };
-  for (const sign of [-1, 1]) {
-    bank(-10, 92, sign, 32, 15, 17, 'entrance' + sign, -4);
-    bank(185, 312, sign, 40, 18, 32, 'response' + sign, -8);
-    bank(320, 512, sign, 37, 19, 28, 'chute' + sign);
-    bank(514, 648, sign, 43, 19, 36, 'court' + sign, -9);
-    bank(1460, 1578, sign, 38, 16, 22, 'roots' + sign, -3);
-    bank(1594, 1750, sign, 38, 16, 23, 'upper' + sign, -2);
-    bank(1754, 1850, sign, 47, 17, 26, 'stair' + sign, -8);
-    bank(1940, 2096, sign, 48, 18, 19, 'keys' + sign, -6);
-    bank(2100, 2320, sign, 42, 17, 28, 'spray' + sign, -4);
-    bank(2322, 2440, sign, 34, 16, 29, 'finish' + sign);
-  }
-  for (const [a, b] of [[702, 892], [892, 1100], [1100, 1321]]) bank(a, b, -1, 43, 18, 25, 'gallery' + a, -5);
-  for (const a of [665, 1350, 1886]) {
-    const b = new Body('The outside of the bend');
-    for (let s = a - 25; s <= a + 32; s += 7) {
-      const foot = c.p(s, -41, 0, -38), h = 34 + hash('bend', s) * 22;
-      b.drum(foot, 17, 12, h, 7, pick(rock, s));
-      b.drum([foot[0], -38 + h, foot[2]], 12.6, 12, 2, 7, pick(moss, s));
+  basin(1, -93, 119, -212, 48, -9);
+  basin(1820, 299, 636, -38, 151, -17);
+  basin(2095, 288, 430, -188, -38, -17);
+  basin(2217, 121, 288, -188, 6, -4);
+}
+
+// A collection of separate stepped outcrops. Each makes a silhouette of
+// its own from above. The hot side of the gorge is drier than the far bank.
+const spires = [
+  [-77, 5, 35, 28], [-81, -58, 21, 28], [-74, -124, 43, 23], [-113, -186, 60, 34], [-117, -247, 27, 43],
+  [-111, -317, 55, 54], [-70, -388, 24, 36], [-37, -460, 46, 37], [58, -503, 19, 42], [138, -479, 69, 38],
+  [199, -472, 43, 49], [311, -487, 40, 56], [450, -453, 70, 58], [543, -441, 34, 49], [578, -332, 42, 35],
+  [595, -219, 32, 58], [630, -103, 61, 49], [614, -35, 36, 42], [628, 71, 26, 27], [579, 160, 59, 34],
+  [492, 201, 28, 47], [384, 217, 57, 63], [323, 125, 42, 39], [272, 76, 31, 42], [194, 64, 66, 51], [129, 75, 48, 49],
+  [46, 56, 36, 48], [91, -271, 34, 26], [134, -246, 17, 32], [190, -237, 38, 42], [270, -205, 47, 38],
+  [355, -254, 17, 40], [291, -288, 26, 25], [81, -32, 37, 22], [60, -78, 13, 19],
+];
+function skyline(c) {
+  for (const [x, z, h, r] of spires) {
+    const s = c.plan.station(x, z);
+    const b = new Body('Outcrop');
+    for (let j = 0; j < 5; j++) {
+      const a = j * 2.3 + hash(x, z) * 3,
+        reach = j ? r * 0.81 : 0;
+      const u = x + Math.cos(a) * reach,
+        v = z + Math.sin(a) * reach;
+      const w = r * (j ? 0.32 + hash(z, j) * 0.26 : 0.82),
+        y = j ? h - (h + 30) * (0.22 + hash(x, j) * 0.55) : h;
+      const tint = pick(rock, x, j),
+        shift = (hash(u, v) - 0.5) * 0.25 * w;
+      b.drum([u, -34, v], w * 1.13, w * 0.87, y + 34, 7, tint, { turn: a, dx: shift });
+      b.drum([u + shift, y - 1.5, v], w * 0.9, w * 0.85, 2.4, 7, pick(moss, u, j), { turn: a });
+      b.drum([u + shift, y - 3.2, v], w * 0.875, w * 0.881, 1.1, 7, shade(tint, -0.11), { turn: a });
+      if (j === 0 || j === 2)
+        for (let i = 0; i < 3; i++) {
+          const dx = (i - 1) * w * 0.39;
+          b.blob(
+            [u + dx, y + 1, v + ((i % 2) - 0.5) * w * 0.5],
+            [w * 0.47, w * (0.18 + 0.22 * hash(z, i)), w * 0.48],
+            pick(moss, s, i),
+            s + i,
+            0.19,
+            true,
+          );
+        }
     }
-    place(c, a, b);
+    piece(c, s, b, { castShadow: false });
   }
 }
 
-// Pale vertical strokes behind the road, deliberately much cooler than any take-off.
-function falls(c, s, u, y, floor, w) {
-  const b = new Body('Waterfall'), yaw = c.yaw(s);
-  const box = (dx, dh, du, span, h, d, colour) => b.box(c.p(s + dx, u + du, dh, floor), [d, h, span], yaw, colour);
-  const h = y - floor;
-  box(0, h / 2, 0, w, h, 1.2, '#3aa0bf');
-  for (let i = 0; i < 9; i++) {
-    const x = (i - 4) * w / 9, t = hash('fall', s, i), a = h * (.28 + .72 * t);
-    box(x, h - a / 2, .7, w * .064, a, .46, i % 2 ? '#73c9d3' : foam);
-    box(x, .05, 0, w * .16, .5 + t, 3 + 7 * t, foam);
+// Water rolls out past the lip. The sheet cleaves into a handful of strips
+// with different widths. White at the ends, quiet in the centre behind a jump.
+export function falls(c, s, u, top, bottom, width, { yaw = c.yaw(s), base = true } = {}) {
+  const b = new Body('The fall'),
+    f = frame(c, s, u, 0, yaw),
+    e = u > 0 ? -1 : 1;
+  const h = top - bottom;
+  const P = (x, y, d) => f.at(e * x, y, d);
+  if (base) {
+    const [x, , z] = P(-6, 0, 0);
+    c.put({
+      t: 'decor',
+      dkind: 'coastv2buttress',
+      p: [x, bottom - 1, z],
+      s: [14, h + 1.28, width + 7],
+      yaw,
+      scenerySolid: false,
+      solid: false,
+      color: pick(rock, s, u),
+      nm: 'The spillway · buttress',
+      grp: c.groupAt(s),
+    });
   }
-  box(0, h - .75, 0, w + 3, 1.45, 2.5, C.deep);
-  box(0, h, 0, w + .6, .65, 2.8, foam);
-  place(c, s, b, { castShadow: false });
+  f.box(b, 0, top - 1.6, 0, 5, 3.4, width + 3, shade(pick(rock, s), 0.04));
+  f.box(b, 0, top + 0.02, 0, 5.4, 0.8, width, foam);
+  const strip = (a, z, d, drop, col) => {
+    const points = [
+      [2, top + 0.39],
+      [3.12, top + 0.24],
+      [4.16, top - 0.46],
+      [4.76, top - 2.14],
+      [5.15, top - drop],
+    ];
+    for (let i = 1; i < points.length; i++) {
+      const [x, y] = points[i - 1],
+        [tx, ty] = points[i];
+      b.quad(P(x + d, y, a), P(tx + d, ty, a), P(tx + d, ty, z), P(x + d, y, z), col);
+    }
+  };
+  strip(-width / 2, width / 2, 0, h, '#4aadc8');
+  for (let j = 0; j < 12; j++) {
+    const t = hash(s, j),
+      a = (-0.5 + j / 12) * width;
+    strip(a, a + width * (0.015 + t * 0.063), 0.12 + 0.19 * t, h * (0.12 + 0.88 * t), j % 3 ? '#8fdadc' : foam);
+    b.blob(P(5, bottom, a), [3.5, 0.56 + t, width * 0.19], foam, s + j, 0.24, true);
+  }
+  piece(c, s, b, { castShadow: false, doubleSided: true });
 }
 
 export function valley(c) {
   watercourse(c);
   skyline(c);
-  gorge(c);
-  for (const [s, u, top, y, width] of [
-    [98, -28, 11, -9, 13], [104, 33, 18, -9, 18], [271, -31, 11, -9, 23],
-    [367, -28, 4, -31, 16], [458, 28, 3, -31, 15], [584, -32, 9, -31, 24],
-    [779, -22, 4, -31, 13], [835, -22, 5, -31, 15], [878, -25, 4, -31, 12],
-    [1041, -25, 3, -31, 16], [1126, -21, 1, -31, 12], [1260, -26, 6, -31, 20],
-    [1478, -35, -2, -31, 18], [1834, -32, 6, -17, 27], [2029, -38, 12, -17, 16],
-    [2116, -33, 15, -17, 13], [2157, 32, 21, -17, 18], [2268, -33, 14, -4, 16],
-  ]) falls(c, s, u, top, y, width);
+  for (const [s, u, top, y, w] of [
+    [98, -33, 12, -9, 16], [94, 33, 14, -9, 22], [207, -32, 18, -31, 14], [574, -32, 13, -31, 23],
+    [645, -39, 7, -31, 24], [888, -29, 5, -31, 16], [948, -33, 7, -31, 22], [993, -33, 8, -31, 18],
+    [1040, -35, 2, -31, 19], [1113, -49, 6, -31, 29], [1377, 46, 8, -31, 12], [1465, -37, 1, -31, 19],
+    [1804, 38, 7, -17, 21], [2101, -38, 15, -31, 29], [2268, -37, 12, -4, 24],
+  ])
+    falls(c, s, u, top, y, w);
 }

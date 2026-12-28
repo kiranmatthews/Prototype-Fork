@@ -20,6 +20,13 @@ try {
   }
   const motu = await loadGreyboxLevel('motu-beach-invitational-greybox'), before = { ...motu.entry.data, groups: motu.entry.data.groups.filter(group => group.nm !== 'Coast') };
   check(motu.outdated(await kept(motu.entry, before)), `${motu.entry.name}: an edit of the park from before the town stood round it moves aside`);
+  // Both Drumlines use colour and the same named side zone. Check the saved
+  // dimensions so an edited copy of the new pipes can still open in place.
+  const tribal = await loadGreyboxLevel('tribal-run-greybox');
+  const gallery = { t: 'zone', p: [345.03, 0, -669.67], s: [652, 1, 12], dir: 'E', sideOn: true, nm: 'Across the gorge' };
+  const withGallery = zone => kept(tribal.entry, { ...plain, greyboxColours: true, components: [...plain.components, zone] });
+  check(tribal.outdated(await withGallery(gallery)), 'Tribal Run: preserve the old 652 m gallery as a separate level');
+  check(!tribal.outdated(await withGallery({ ...gallery, s: [265, 1, 14] })), 'Tribal Run: keep a resized set of pipes in place');
   const { entry, outdated } = await loadGreyboxLevel('beach-street-greybox');
   check(!outdated(await kept(entry, plain)) && !outdated(await kept(entry, entry.data)), `${entry.name}: its layout was never replaced, so every edit stays`);
 } finally { await server.close(); }

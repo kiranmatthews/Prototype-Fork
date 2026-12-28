@@ -1,5 +1,10 @@
 // Input-only route check with the game's Player and Level. Run with no flags
 // for the main line, --all for boxes and crystal, or --trial for the clock.
+//   --all --vault --keys          reach the vault from spawn with both shoulders cleared
+//   --from=316 --vault --keys      take the right fork onto the bonus stone
+//   --from-vault --all --to=540    return for the life crate and bank it
+//   --from=732 --enter=873 --to=910 change from Up to Right during flight
+//   --from=898 --early-grind       stall on the lip, then use Transfer
 //   --from=898 --to=1061 --low     start on the actual checkpoint and pop out twice
 //   --from=2041 --pit              roll off the long gap and watch the restart
 //   --from=2444 --miss-finish      miss the final catch
@@ -16,55 +21,141 @@ import { build } from './layout.mjs';
 
 const id = 'tribal-run-greybox';
 export function load(args) {
-  return args.includes('--source') ? JSON.parse(readFileSync(new URL('../../src/levels/tribal-run-greybox.json', import.meta.url))) : build();
+  return args.includes('--source')
+    ? JSON.parse(readFileSync(new URL('../../src/levels/tribal-run-greybox.json', import.meta.url)))
+    : build();
 }
 
 export async function run({ player: p, level, CONST, server, scene }, data, args) {
   const opt = (name, def = 0) => Number(args.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? def);
   const has = name => args.includes('--' + name);
-  p.enterLevel(id); p.competitionMode = false; p.endlessDeaths = true;
+  p.enterLevel(id);
+  p.competitionMode = false;
+  p.endlessDeaths = true;
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   if (!normalizeCustomLevelData(structuredClone(data))) throw Error('Invalid level data');
-  const from = opt('from'), end = opt('to', plan.length), trace = opt('trace'), deathAt = opt('retry');
-  const fall = has('pit') || has('miss-finish');
-  const lead = data.components.find(q => q.t === 'checkpoint' && plan.station(q.p[0], q.p[2], from) === from);
-  if (from && !lead) throw Error('Start at a checkpoint');
+  const point = has('from-vault') ? level.bonusReturnPoint() : null;
+  const from = point ? plan.station(point.x, point.z, 500) : opt('from'),
+    end = opt('to', plan.length),
+    trace = opt('trace'),
+    deathAt = opt('retry');
+  const fall = has('pit');
+  // Across the well several stations share a bearing. Pick the actual box
+  // at this station, even when a different restart lies on the same radial.
+  const at = plan.at(from);
+  const lead = data.components.find(q => q.t === 'checkpoint' && Math.hypot(q.p[0] - at.x, q.p[2] - at.z) < 0.1);
+  if (from && !lead && !point) throw Error('Start at a checkpoint');
   const index = data.components.filter(q => q.t === 'checkpoint').indexOf(lead);
-  level.time = opt('clock'); level.update(0); scene.updateMatrixWorld(true);
+  level.time = opt('clock');
+  level.update(0);
+  scene.updateMatrixWorld(true);
   p.respawn(level, true);
-  if (from) {
+  if (point) {
+    p.resumeSuspendedLevel(level, point, p.captureRunState());
+    if (!has('vault')) level.activateBonusCheckpoint(point, 0, 0, 0);
+  } else if (from) {
     const cp = level.checkpoints[index];
     level.activateCheckpoint(cp, 0, 0, 0, 'silent');
     p.respawn(level, false);
   }
-  const makeBot = (start, all) => ride(plan, p, level, {
-    all, delay: opt('late'), from: start, straight: has('straight') || has('pit'), missFinish: has('miss-finish'),
-    trial: has('trial'), low: has('low'), skipPop: has('skip-pop'), earlyGrind: has('early-grind'), keys: has('keys'),
-  });
+  const makeBot = (start, all) =>
+    ride(plan, p, level, {
+      all,
+      delay: opt('late'),
+      from: start,
+      straight: has('straight') || has('pit'),
+      missFinish: has('miss-finish'),
+      windup: opt('windup', 12),
+      lead: opt('lead', 2),
+      vault: has('vault'),
+      dropIn: has('drop-in'),
+      enter: opt('enter'),
+      exit: opt('exit'),
+      crosswind: opt('crosswind'),
+      recover: has('recover'),
+      trial: has('trial'),
+      low: has('low'),
+      skipPop: has('skip-pop'),
+      earlyGrind: has('early-grind'),
+      keys: has('keys'),
+    });
   let bot = makeBot(from, has('all'));
-  const firstLaunch = p.trampolineLaunchId, firstLoop = p.loopStatus.completed;
+  const firstLaunch = p.trampolineLaunchId,
+    firstLoop = p.loopStatus.completed;
   const visits = new Set();
-  let trial = false, retry = false, time = 0, injected = false, collected = false;
-  p.onTTStart = () => { trial = true; };
-  p.onTTFinish = value => { time = value; };
-  const hips = p.animationRig?.jointsById.get('hips')?.node, rest = hips?.position.clone();
-  let far = from, stopped = 0;
-  let held = {}, frame = -20, idle = 0, old = '', boxes = 0, launches = 0, foes = 0, feet = 0, grinds = 0;
-  const log = (...a) => console.log((frame / 60).toFixed(2), bot.s, p.pos.toArray().map(x => x.toFixed(2)).join(', '), p.state,
-    p.freeSkate ? 'board' : 'foot', p.speed.toFixed(1), p.vVel.toFixed(1), p.surfaceName, ...a);
+  let entered = false;
+  let trial = false,
+    retry = false,
+    time = 0,
+    injected = false,
+    collected = false;
+  p.onTTStart = () => {
+    trial = true;
+  };
+  p.onTTFinish = value => {
+    time = value;
+  };
+  const hips = p.animationRig?.jointsById.get('hips')?.node,
+    rest = hips?.position.clone();
+  let far = from,
+    stopped = 0;
+  let held = {},
+    frame = -20,
+    idle = 0,
+    old = '',
+    boxes = 0,
+    deaths = 0,
+    wasDead = false,
+    launches = 0,
+    foes = 0,
+    feet = 0,
+    grinds = 0;
+  const log = (...a) =>
+    console.log(
+      (frame / 60).toFixed(2),
+      bot.s,
+      p.pos
+        .toArray()
+        .map(x => x.toFixed(2))
+        .join(', '),
+      p.state,
+      p.freeSkate ? 'board' : 'foot',
+      p.speed.toFixed(1),
+      p.vVel.toFixed(1),
+      p.surfaceName,
+      ...a,
+    );
   while (frame < 18000) {
-    const want = frame < 0 || (fall || injected && !retry) && p.totalDeaths ? {} : bot.next();
+    const want = frame < 0 || (fall && deaths) || (injected && !retry) ? {} : bot.next();
     const input = makeInput({ moveX: want.x ?? 0, moveY: want.y ?? 0 });
-    for (const k of ['jump', 'spin', 'grind', 'grab']) {
-      input[k + 'Held'] = !!want[k]; input[k + 'Pressed'] = !!want[k] && !held[k]; input[k + 'Released'] = !want[k] && !!held[k];
+    for (const k of ['jump', 'spin', 'grind', 'grab', 'transfer']) {
+      input[k + 'Held'] = !!want[k];
+      input[k + 'Pressed'] = !!want[k] && !held[k];
+      input[k + 'Released'] = !want[k] && !!held[k];
     }
     held = want;
     p.beginFixedStep();
     p.rawInput = input;
     if (hips) hips.position.copy(rest);
-    p.step(CONST.fixedStep, input, level); level.update(CONST.fixedStep); p.flushLevelCrateRewards(level);
-    p.commitRenderStep(level); input.consumeEdges(); frame++;
+    p.step(CONST.fixedStep, input, level);
+    level.update(CONST.fixedStep);
+    p.flushLevelCrateRewards(level);
+    if (has('vault'))
+      entered = level.consumeBonusLanding(p.pos, {
+        enabled: !p.ttActive && !level.timeTrial && !p.comboRun && !p.skateCameraBailing,
+        grounded: p.grounded,
+        jump: input.jumpPressed || input.jumpReleased,
+        rising: p.vVel > 0.2,
+      });
+    p.commitRenderStep(level);
+    input.consumeEdges();
+    frame++;
     const s = bot.update();
+    // In Modern mode a life crate reduces totalDeaths. Count each death
+    // when it happens so a later pickup cannot hide a failed crossing.
+    if (p.state === 'dead' && !wasDead) deaths++;
+    wasDead = p.state === 'dead';
+    if (entered) break;
     if (frame < 0) continue;
     if (!frame) assert.ok(p.grounded && p.freeSkate, 'start supported on the board');
     if (p.state === 'dead') continue;
@@ -73,58 +164,122 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     if (deathAt && !injected && s >= deathAt) {
       collected = p.hasCrystal;
       p.die('contact');
+      assert.equal(p.state, 'dead', 'trigger the requested retry');
       injected = true;
       continue;
     }
-    if ((fall || injected && !retry) && p.totalDeaths && p.state === 'ride' && p.grounded && Math.abs(s - from) <= 2) {
+    if ((fall || (injected && !retry)) && deaths && p.state === 'ride' && p.grounded && Math.abs(s - from) <= 2) {
       retry = true;
       if (fall) break;
       assert.equal(p.hasCrystal, collected, 'retain the crystal on a checkpoint retry');
       bot = makeBot(from, has('all') && !collected);
-      far = from; stopped = 0; held = {};
+      far = from;
+      stopped = 0;
+      held = {};
     }
     if (p.state === 'grind') grinds++;
-    const count = level.crates.filter(c => !c.alive && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang).length + level.checkpoints.filter(c => c.active).length;
+    const count =
+      level.crates.filter(c => !c.alive && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang).length +
+      level.checkpoints.filter(c => c.active).length;
     const kills = level.enemies.filter(e => !e.alive).length;
     const state = p.state + p.grounded + p.vertAir + p.loopStatus.active;
-    if ((has('events') && (old !== state || boxes !== count || kills !== foes || p.trampolineLaunchId !== launches))
-        || trace && frame % trace === 0) log(boxes !== count ? 'boxes ' + count : '', kills !== foes ? 'kills ' + kills : '',
-          p.trampolineLaunchId !== launches ? 'BOUNCE' : '', p.vertAir ? 'vert' : '', p.loopStatus.active ? 'loop' : '');
-    old = state; boxes = count; launches = p.trampolineLaunchId; foes = kills;
-    idle = Math.abs(p.speed) < .1 && !p.vertAir ? idle + 1 : 0;
-    if (s > far) { far = s; stopped = 0; } else stopped++;
-    if (stopped > 540 || !fall && (p.isBailing || idle > 150 || p.totalDeaths > Number(injected)) || s >= end || p.state === 'finished') break;
+    if (
+      (has('events') && (old !== state || boxes !== count || kills !== foes || p.trampolineLaunchId !== launches)) ||
+      (trace && frame % trace === 0)
+    )
+      log(
+        boxes !== count ? 'boxes ' + count : '',
+        kills !== foes ? 'kills ' + kills : '',
+        p.trampolineLaunchId !== launches ? 'BOUNCE' : '',
+        p.vertAir ? 'vert' : '',
+        p.loopStatus.active ? 'loop' : '',
+      );
+    old = state;
+    boxes = count;
+    launches = p.trampolineLaunchId;
+    foes = kills;
+    idle = Math.abs(p.speed) < 0.1 && !p.vertAir ? idle + 1 : 0;
+    if (s > far) {
+      far = s;
+      stopped = 0;
+    } else stopped++;
+    if (
+      stopped > 540 ||
+      (!fall && (p.isBailing || idle > 150 || deaths > Number(injected))) ||
+      s >= end ||
+      p.state === 'finished'
+    )
+      break;
   }
   const main = level.totalCrates - (level.runMode ? 0 : level.bonusCrateTotal);
-  const drums = launches - firstLaunch, loops = p.loopStatus.completed - firstLoop;
+  const drums = launches - firstLaunch,
+    loops = p.loopStatus.completed - firstLoop;
   const checkpoints = level.checkpoints.filter(c => c.active).length;
-  log(p.isBailing ? 'BAIL' : '', boxes + '/' + main + ' boxes', drums + ' drums', foes + ' enemies', loops + ' loops',
-    checkpoints + ' checkpoints', retry ? 'RESPAWN' : '', trial ? time.toFixed(2) + ' trial' : '',
-    (grinds / 60).toFixed(2) + 's grinding', feet + ' steps on foot', p.hasCrystal ? 'CRYSTAL' : '');
-  if (has('left')) for (const q of level.crates.filter(c => c.alive && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang)) {
-    const v = q.mesh.position; console.log(q.pending ? 'pending' : 'left', plan.station(v.x, v.z), ...v.toArray());
+  log(
+    p.isBailing ? 'BAIL' : '',
+    boxes + '/' + main + ' boxes',
+    drums + ' drums',
+    foes + ' enemies',
+    loops + ' loops',
+    checkpoints + ' checkpoints',
+    retry ? 'RESPAWN' : '',
+    trial ? time.toFixed(2) + ' trial' : '',
+    (grinds / 60).toFixed(2) + 's grinding',
+    feet + ' steps on foot',
+    p.hasCrystal ? 'CRYSTAL' : '',
+  );
+  if (has('left')) {
+    for (const cp of level.checkpoints) if (!cp.active) console.log('unbanked', plan.station(cp.spawnPos.x, cp.spawnPos.z));
+    console.log(
+      'switches',
+      level.crates.filter(q => q.bang || q.nitroBang).map(q => q.bangUsed),
+    );
+    for (const q of level.crates.filter(c => c.alive && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang)) {
+      const v = q.mesh.position;
+      console.log(q.pending ? 'pending' : 'left', plan.station(v.x, v.z), ...v.toArray());
+    }
   }
   if (fall) {
-    assert.ok(retry && p.freeSkate && p.totalDeaths === 1, 'expected a mounted checkpoint respawn');
+    assert.ok(retry && p.freeSkate && deaths === 1, 'expected a mounted checkpoint respawn');
+    return;
+  }
+  if (has('vault')) {
+    assert.ok(entered && !feet && !deaths, 'land on the bonus stone');
+    if (has('all') && !from) {
+      assert.equal(boxes, 39, 'break every box before the fork on the way to the vault');
+      assert.equal(p.cratesBroken, boxes, 'bank both shoulders on the approach');
+    }
+    if (has('all') && !point && from === 316) assert.equal(boxes, 10, 'two bank stacks, four on the grind and a checkpoint');
+    log('VAULT');
     return;
   }
   if (end === plan.length) assert.equal(p.state, 'finished', 'must actually take the gate, stopped at ' + bot.s);
   else assert.ok(p.state === 'finished' || bot.s >= end, 'route stopped at ' + bot.s);
   assert.equal(feet, 0, 'every playable step on the board');
-  assert.equal(p.totalDeaths, deathAt ? 1 : 0);
+  assert.equal(deaths, deathAt ? 1 : 0, 'no unexpected deaths');
   if (deathAt) assert.ok(retry, 'went back to the starting checkpoint');
+  if (retry && has('all') && from === 165 && end === 318)
+    assert.equal(boxes, 13, 'restore the collar switch, both rows, and the life after a death');
+  if (retry && has('all') && from === 1414 && end === 1522)
+    assert.equal(boxes, 7, 'restore the five outlines between the quay and the branch landing');
   if (has('trial')) assert.ok(trial && (p.state !== 'finished' || time > 0), 'take the clock and run');
+  if (point && has('all') && end >= 540 && end < 556) assert.equal(boxes, 7, 'six at the pocket, then the checkpoint');
+  if (from === 732 && end >= 896 && end <= 979) {
+    assert.equal(drums, 1, 'take the first pedal once while changing to profile');
+    if (end >= 901) assert.equal(checkpoints, 2, 'reach the restart beyond the pedal');
+  }
   if (!from && end === plan.length) {
-    assert.equal(drums, 8, 'each drum exactly once');
+    assert.equal(drums, 11, 'each drum exactly once');
     assert.equal(loops, 1, 'around the hoop');
     if (!trial) assert.equal(checkpoints, level.checkpoints.length, 'bank every checkpoint');
-    if (has('all') && !trial) {
-      assert.equal(boxes, main, 'clear every main-course box');
-      assert.equal(p.cratesBroken, main, 'all boxes credited');
+    if (has('all')) {
+      assert.equal(boxes, main, 'clear every available main-course box');
+      if (!trial) assert.equal(p.cratesBroken, main, 'all boxes credited');
     }
     assert.ok(visits.has('Key 4'), 'ride the unfolding bridge');
   }
-  if (p.state === 'finished') assert.equal(!!p.hasCrystal, has('all') && !has('skip-pop') && !trial, 'optional high pop');
+  if (p.state === 'finished')
+    assert.equal(!!p.hasCrystal, has('all') && !has('skip-pop') && !has('miss-finish') && !trial, 'optional high pop');
   return { boxes, main, feet, loops, drums, checkpoints, time, elapsed: frame / 60 };
 }
 
@@ -138,8 +293,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   let standIns = 0;
   console.warn = (...values) => {
     const response = values[1]?.response;
-    if (response?.status === 404 && response.url === '' &&
-        /^(Crate|Metal|Explosive) sculpt could not load/.test(values[0])) standIns++;
+    if (response?.status === 404 && response.url === '' && /^(Crate|Metal|Explosive) sculpt could not load/.test(values[0]))
+      standIns++;
     else warn(...values);
   };
   try {
