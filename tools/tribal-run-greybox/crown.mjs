@@ -40,6 +40,9 @@ export function crown(c) {
       ],
       s,
     );
+  // Echo the hammer on the takeoff rail. The second line is out of
+  // its reach and the deck below runs up to the same checkpoint.
+  c.object('enemy', 'The last hammer', 2256.4, 0, 11.85, { foe: 'railRider', aloft: true });
   c.pop(2250, 11.85);
   c.bar('Right-hand line', 2246, 2296, 11.85, cross);
   c.road('Catch lane under the switch', 2228, 2290, 15, { color: C.teal, y: s => 7 + 4 * smooth((s - 2270) / 20) });

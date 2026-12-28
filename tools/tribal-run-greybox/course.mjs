@@ -324,12 +324,18 @@ export class River extends Course {
     shot('A look down the well', 298, 7, 49, 36, 72, 43, 26, 16.9, 1.63, 0, 53, 14);
     // Open the sightline to the far bank as the brass wraps across it.
     shot('The curl of the shell', 652, -14, 60, 50, 61, 74, 27, 16.4, 1.7, 0.16, 52, 24);
+    // Look across both anvils from the bisector of the bend. Approach
+    // the hammer on one diagonal and the Nitro on the opposite one.
+    shot('Across the anvils', 1192, -13, 84, 62, 95, 158, 23.5, 14.8, 1.9, 0, 53, 11.5);
     // Sweep out to the side of the suspended vine so the red mark and
     // the three lids float free of one another before the pop.
     shot('Across the vine', 1705, -4, 64, 74, 52, 128, 14, 16.25, 3.05, 0.22, 49, 21);
     // See past the balance needle to the target as the board banks
     // right and the batted glider leaves the line on a tangent.
     shot('A shot across the bend', 1872, -1, 76, 72, 60, 246, 13, 14.9, 1.85, 0.14, 49, 24);
+    // Separate the two bars under the balance meter. Ease back behind
+    // the rider once the wheels have reached the right string.
+    shot('Across the switch', 2249, 11, 64, 50, 77, 181, 24, 15.1, 1.74, 0.05, 51, 24);
     // The next skin sits ten metres up. See the next pair of tusks lift
     // from the flat tongue, before taking the throw.
     shot('The staircase', 2379, 18, 65, 68, 91, 310, 10, 15.6, 3.34, 0.16, 55, 24);

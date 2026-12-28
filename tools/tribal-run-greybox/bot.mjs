@@ -6,6 +6,10 @@
 //   --from=732 --enter=873 --to=910 change from Up to Right during flight
 //   --from=898 --early-grind       stall on the lip, then use Transfer
 //   --from=898 --to=1061 --low     start on the actual checkpoint and pop out twice
+//   --from=1129 --to=1195 --hammer=hit  take the hit and use the lower deck
+//   --from=1051 --to=1195 --hammer=spin bat the first carriage at loop speed
+//   --from=1663 --to=1758 --keys   grind under the three boxes, add --all to pop through them
+//   --from=2041 --to=2312 --hammer=hit  miss the rail transfer
 //   --from=2041 --pit              roll off the long gap and watch the restart
 //   --from=2444 --miss-finish      miss the final catch
 //   --from=2444 --all --skip-pop   ride the high rail without taking its reward
@@ -59,9 +63,14 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     level.activateCheckpoint(cp, 0, 0, 0, 'silent');
     p.respawn(level, false);
   }
+  const hammer = args.find(a => a.startsWith('--hammer='))?.slice('--hammer='.length);
+  if (hammer !== undefined) assert.ok(['spin', 'hit'].includes(hammer), 'use --hammer=spin or --hammer=hit');
+  const carriages = level.enemies.filter(e => e.kind === 'railRider');
+  const warned = new Set();
   const makeBot = (start, all) =>
     ride(plan, p, level, {
       all,
+      hammer,
       delay: opt('late'),
       from: start,
       straight: has('straight') || has('pit'),
@@ -84,6 +93,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
   const firstLaunch = p.trampolineLaunchId,
     firstLoop = p.loopStatus.completed;
   const visits = new Set();
+  let vineCatch = false;
   let entered = false;
   let trial = false,
     retry = false,
@@ -182,6 +192,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     }
     if (!p.freeSkate && p.state !== 'finished') feet++;
     if (p.grounded) visits.add(p.surfaceName);
+    for (const e of carriages) if (e.state === 'lock') warned.add(e);
     if (deathAt && !injected && s >= deathAt) {
       collected = p.hasCrystal;
       p.die('contact');
@@ -202,6 +213,10 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     const count =
       level.crates.filter(c => !c.alive && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang).length +
       level.checkpoints.filter(c => c.active).length;
+    if (from === 1663 && s > 1700 && s < 1740) {
+      if (count > boxes) assert.equal(p.state, 'air', 'only a pop should reach the three above the vine');
+      if (s >= 1724 && p.state === 'grind') vineCatch = true;
+    }
     const kills = level.enemies.filter(e => !e.alive).length;
     const state = p.state + p.grounded + p.vertAir + p.loopStatus.active;
     if (
@@ -283,11 +298,31 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     assert.equal(boxes, 13, 'restore the collar switch, both rows, and the life after a death');
   if (retry && has('all') && from === 1414 && end === 1522)
     assert.equal(boxes, 7, 'restore the five outlines between the quay and the branch landing');
+  if (hammer || (!from && end === plan.length && has('all') && !trial)) {
+    const first = from <= 1129 && end >= 1192;
+    const last = from <= 2041 && end >= 2290;
+    assert.ok(first || last, 'ride at least one complete hammer approach');
+    assert.equal(warned.size, Number(first) + Number(last), 'carriage reads the grind and winds up');
+    for (const e of warned) {
+      assert.equal(e.mind.spent, hammer === 'hit', 'only a missed pop should cost speed');
+      assert.equal(!e.alive, hammer === 'spin', 'spinning should knock the carriage off its rail');
+    }
+    if (hammer === 'hit') {
+      if (first) assert.ok(visits.has('Catch under the anvil'), 'land on the first deck');
+      if (last) assert.ok(visits.has('Catch lane under the switch'), 'land under the transfer');
+      if (from === 1129 && end <= 1210) assert.equal(boxes, 1, 'no rail boxes through the deck');
+    }
+  }
   if (has('trial')) assert.ok(trial && (p.state !== 'finished' || time > 0), 'take the clock and run');
   if (point && has('all') && end >= 540 && end < 556) assert.equal(boxes, 7, 'six at the pocket, then the checkpoint');
   if (from === 732 && end >= 896 && end <= 979) {
     assert.equal(drums, 1, 'take the first pedal once while changing to profile');
     if (end >= 901) assert.equal(checkpoints, 2, 'reach the restart beyond the pedal');
+  }
+  if (from === 1663 && end >= 1757 && end < 1784) {
+    assert.equal(boxes - checkpoints, has('all') ? 3 : 0, 'pop through the row or pass beneath it');
+    assert.ok(vineCatch && visits.has('Stepping off'), 'ride the vine out to the landing');
+    assert.equal(checkpoints, 2, 'reach the water stair');
   }
   if (!from && end === plan.length) {
     assert.equal(drums, 11, 'each drum exactly once');

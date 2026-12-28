@@ -142,9 +142,11 @@ function roots(c, line) {
   c.bar('Rising vine', 1679, 1742, s => c.y(s) + 0.9);
   c.arrow(1678, c.y(1678));
   c.arrow(1682, c.y(1682));
+  // The board climbs under each box. Leave the rider's head room to
+  // clear the far edge on a plain grind. The pop is the crystal rehearsal.
   for (let i = 0; i < 3; ++i) {
     const s = 1710 + BOX * i;
-    c.crate(s, 0, { nm: 'Three above the vine', y: c.y(s) + 3.1 });
+    c.crate(s, 0, { nm: 'Three above the vine', y: c.y(s) + 4.25 });
   }
   c.pop(1706, c.y(1706) + 0.9);
   c.fruitAt('First ascent', 1684, 1740, 6, 0, 1.95);
