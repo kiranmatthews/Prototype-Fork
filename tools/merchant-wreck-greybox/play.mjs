@@ -191,6 +191,9 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
   p.rawInput = makeInput();
   const pos = () => p.pos.toArray().map(v => v.toFixed(2)).join(' ');
   const checkpoint = () => l.checkpoints.indexOf(l.activeCheckpoint) + 1;
+  // The shrouds and moving ladder share a station. Use their anchors,
+  // since the clock disables checkpoint progression in a time trial.
+  const gaff = l.ladders.filter(ladder => Math.abs(survey(stern, ladder.anchor).s - 118.54) < 1);
   for (const options of cases) {
     console.log('Run', JSON.stringify(options));
     // A hard restart banks the last run's crystal. Each timing case is a fresh visitor.
@@ -300,12 +303,16 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
     assert.equal(crossings.length, 4, 'the cargo, both halves of the mast and the spar');
     const expected = options.rails && !options.crossover ? 3 : 5;
     assert(options.retries ? transfers >= expected : transfers === expected,'missed transfer '+status());
+    if (options.rails) {
+      assert.equal(gaff.length, 3, 'both shrouds and the moving ladder at High water');
+      assert(gaff.every(net => sails.has(net)), 'missed the climb across the gaff');
+    }
     if (options.crossover) {
-      assert.equal(grinds,5,'hawser, backstay, jib, stay and tow');
-      assert.equal(sails.size,7,'both shrouds and the moving ladder are on the line');
+      assert.equal(grinds, 5, 'hawser, backstay, jib, stay and tow');
+      // At the bow, keyboard steering takes the tall starboard net in one climb.
+      assert.equal(sails.size, options.keys ? 6 : 7, 'crossover climbs');
     } else if (options.rails) {
       assert(grinds >= (options.rideOut ? 5 : 6), 'missed a cable or the second catch');
-      assert(sails.size >= 5, 'missed the climb across the gaff');
     }
     if (!options.offset && !options.retries) {
       // Recovering from the nest collects the crystal, then drops to the deck

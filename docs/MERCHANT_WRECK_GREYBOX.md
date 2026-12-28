@@ -264,6 +264,12 @@ the view down each deck open as the camera passes between them.
   to set this up. Grind a little early and you'll get the outer deck edge.
   It has the same three marks. You can make the same jump from there.
 
+Aim for the first or second binding if you want to keep moving. Of 42
+releases from the two lines, all 16 over the marks led to both transfers.
+Late landings sometimes needed an extra trip up the wall. At the extremes,
+three early jumps off the rim fell short. Two releases beyond 143.8 on the
+stay carried over the first ridge into the next trough.
+
 **195–324 · The last mast.** Cutting the cradle at 201 lets the stays part.
 Carve right of the windlass while the spar falls away from you. All 45 m settle
 onto the line between 251 and 296. Hold straight until the fourth band and begin
@@ -295,8 +301,7 @@ elsewhere on the route. The doors open onto the gate at 697.
 
 These are splits in seconds from three uninterrupted controller runs. Each row
 starts at one bell and ends as the next one breaks. Lift and swing phases
-change with the approach. See the chart for the two different paths between
-the same bells.
+change with the approach. See the chart for the different paths between the same bells.
 
 | Between bells | Direct | Rigging and crystal | All main boxes and crystal |
 | --- | ---: | ---: | ---: |
@@ -385,7 +390,7 @@ node tools/merchant-wreck-greybox/play.mjs --trial
 
 The direct run uses the walking and board routes, including all five transfers.
 `--keys` steers with eight directions, including taps to balance on the long
-wires. It reached the gate in 3:35.07 on the direct route and 3:29.25 via all
+wires. It reached the gate in 3:35.07 on the direct route and 3:29.17 via all
 five swings and the crystal. The collector takes the skiffs, the
 gunwale cache and the upper yards. It checks **152** boxes on the main course,
 including the checkpoint boxes. The optional room adds **35** for **187**.
@@ -396,12 +401,17 @@ adds the sounding line on the quay and both swings above the hoist. It
 checks five different swinging ropes and the crystal. `--ride-out` skips
 the backstay, jumps to the jib from below and finishes on the board.
 
-**All three lines in one run.** `--crossover` follows the high route until the
+**Five swings, five grinds, five transfers.** `--crossover` follows the high route until the
 red bindings, then cuts left into the powder barge. It uses five swings,
 seven different nets or ladders and five grinds. The hawser, backstay and
 jib come first. The windward stay feeds the last two of the five transfers.
 The tow carries you around the bank after the spar. At **3:34.20**, this took
 1.80 seconds longer than clearing the collar on the high line.
+
+Try `--crossover --keys` to combine the five swings, grinds and transfers
+in **3:31.00** using WASD. At the bow this run takes the long starboard
+shroud in one climb. Both runs catch the moving ladder between the shrouds
+at bell 12.
 
 **Five and five.** Combine `--collect --rigging` to jump onto the weight,
 spin through the cases and swing to the high walk. Ride the four hulls and
@@ -418,11 +428,11 @@ three routes. The greybox never banks times or collectibles in the campaign.
 | Time trial route | To the gate | On the watch |
 | --- | ---: | ---: |
 | Direct | 3:27.92 | 2:59.75 |
-| High wires | 3:18.58 | 2:53.43 |
-| Freight | 3:37.85 | 2:07.53 |
+| High wires | 3:18.53 | 2:53.38 |
+| Freight | 3:37.90 | 2:07.58 |
 
 The high wires got to the bank first. Taking all the detours brought the
-watch in 45.90 seconds earlier thanks to the time crates. There is room to
+watch in 45.80 seconds earlier thanks to the time crates. There is room to
 leave a few behind and still beat 2:40 for gold.
 
 For changes to more than one stretch, `--timing` runs seven variations and
