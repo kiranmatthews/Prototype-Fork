@@ -1,15 +1,18 @@
-import { Body, C, BOX, group, leg, range, components, slim, n2, STERN, BOW, liftSpeed, winchMotion } from './dockyard.mjs';
+import { Body, C, BOX, group, leg, range, components, slim } from './dockyard.mjs';
 import { slipway, countingHouse } from './harbour.mjs';
-import { Course, Plan, Relief, smooth } from '../ripcord-river-greybox/kit.mjs';
-import { derrick, lintel, stack, wayRail, launch, battery, crownDoor } from './works.mjs';
+import { stern, sweep } from './chart.mjs';
+import { ratlines } from './halyards.mjs';
+import { drydock } from './ribs.mjs';
+import { Course, Relief, smooth } from '../ripcord-river-greybox/kit.mjs';
+import { lintel, stack, wayRail, launch, battery, crownDoor } from './works.mjs';
 
 export function escape() {
-  const d = leg('escape');
+  const start = components.length;
+  const d = leg('quay');
   const { scene, put, point, checkpoint, floor, arc, lip, fruit, load, enemy, arrow, moving, shot } = d;
   scene(11, 'Captain’s business');
-  put('zone', 'Turn north at the transom', point(89, 0), { s: [60, 1, 212], dir: 'S' });
+  put('zone', 'Turn north at the transom', point(4), { s: [48, 1, 38], dir: 'S' });
   floor('Chart room', 5.8, 36.2, 16, 14, 0, { color: C.pier, base: -8 });
-  shot('The manifest or the ledger', -10, 53, { height: 2.35, distance: 16.7, above: 11.7, radius: 10 });
   checkpoint('Logbook', 12.4, 16);
   // The two dead ends are in sight at once. One buys time in the Ledger, the other buys a return trip.
   floor('Captain’s landing', 14.3, 31, 16, 7.6, 10.8, { color: C.sole });
@@ -25,13 +28,15 @@ export function escape() {
   stack(d, 'Companionway', 28.8, 35, 0, 3.3, 16, 3.7);
   for (const sign of [-1, 1]) lip(36.2, 16, 5, sign * 4.4);
   arc(34.8, 41.2, 16, 17.2, -4.1, -4.75);
-  floor('Gunwale · above', 39.35, 52.4, 17.2, 5.7, -4.8);
+  // The port gunwale is the outside of the bend. Bring the first plank
+  // under an early short hop after the manifest spin.
+  floor('Gunwale · above', 38.32, 52.4, 17.2, 5.7, -4.8);
   load('Gunwale cache', 45.9, -5.3, 17.2, ['www', 'w w']);
   lip(52.4, 17.2, 5.7, -4.8);
   arc(51, 58, 17.2, 18.05, -4.6, -3.6);
   // Leave room to take off early after spinning through the five crates.
   // The old lip caught a short tap by the hands and cost a second before the guard.
-  floor('Gunwale · home', 55.48, 66.7, 18.05, 5.55, -3.6);
+  floor('Gunwale · home', 54.41, 66.7, 18.05, 5.55, -3.6);
   lip(66.7, 18.05, 5.55, -3.6);
   arc(65.2, 73, 18.05, 16.4, -3.6, -2);
   arc(34.85, 42.2, 16, 15.28, 4.5, 4.5);
@@ -46,7 +51,7 @@ export function escape() {
   // Let the guard close the direct route to the TNT. The left lane cuts
   // behind the shield. Give a bad spin a landing on either side of the post,
   // then ask the player to turn right for the boxes before the powder.
-  floor('Capstan court', 69.32, 98, 16.4, 14.6, .6);
+  floor('Capstan court', 69.32, 98, 16.4, 15.8, .6);
   enemy('Deck guard · face or flank', 79.8, 1.32, 16.4, .88, 3.2, 'guard');
   load('Keep out of the powder', 86.95, -5.2, 16.4, ['nnn'], { along: true });
   load('Mess tins · second powder lot', 91.6, 4.55, 16.4, ['wtw']);
@@ -56,24 +61,10 @@ export function escape() {
   scene(12, 'Running rigging');
   floor('Last capstan', 98, 114, 16.4, 10);
   checkpoint('High water', 104, 16.4);
-  lip(114, 16.4, 8.7);
-  arc(112.45, 119.3, 16.4, 16.65, -1.34, -1.6);
-  derrick(d, 'The last balance', 121, 16.4, 14);
-  // Match the hoist. Arriving one beat earlier earns the earlier ride.
-  moving('Yard lift', 116.42, 125.4, 19.34, 6.3, -1.6, { axis: 'y', amp: 2.91, ...winchMotion(liftSpeed, 5.3408) });
-  arc(124, 130.88, 22.25, 22, -1.4, -.6);
-  floor('Ratline', 128.55, 146, 22, 10);
+  ratlines(d);
+  floor('Ratline', 128.55, 142.8, 22, 10);
   load('Port rations', 136, -2.57, 22, ['wmw', ' w']);
-  lip(146, 22, 6.6, -.85);
-  // At height the loose cargo is replaced with a live cross sling between two loose loads.
-  // Its whole stroke fits a jump made along the seam. The rail takes a quicker line outside it.
-  arc(144.6, 151.5, 22, 21.5, -.8, -2);
-  moving('The loose end', 149.65, 156.25, 21.5, 5.7, -2.2, { shake: 1.96, speed: 36 });
-  arc(154.9, 162.2, 21.5, 21.65, -1.22, .68);
-  moving('Lead the sling', 159.32, 166, 21.65, 6, .68, { axis: 'x', amp: 1.68, ...winchMotion(1.54, 3.87) });
-  arc(164.25, 171.23, 21.65, 21.2, .6, -.4);
-  moving('The frayed end', 169.35, 175.62, 21.2, 5.28, -1.33, { shake: 1.94, speed: 36 });
-  arc(174.2, 181.9, 21.2, 21, -.6, 0);
+  drydock(d);
   d.pad('Fill the sail', 135.5, 22, 2.65, 20.45, 1.1, 2.74);
   // On the second cable the middle is long and straight. Clear the two
   // green boxes on the collar and catch the same cable before it turns in.
@@ -88,23 +79,24 @@ export function escape() {
   load('Fouled cable', 165.6, 7.84, 24.44, ['nn']);
   arc(160.6, 170.6, 24.62, 24.62, 7.84, 7.84, 2.17, 5);
   floor('Poop deck', 179.02, 206, 21, 14);
-  // The rider comes off the cross sling with lateral drift. Centre the
-  // two high boxes on that arrival, clear of the cable's right-hand exit.
-  load('Keep the launch clear', 187, -3.5, 21, ['www', 'w w']);
+  // The open hull feeds directly through the five cases on its left.
+  load('Keep the launch clear', 185.26, -3.46, 21, ['wwwww'], { along: true });
 
   scene(13, 'Abandon ship');
   checkpoint('Abandon ship', 195.5, 21);
-  shot('Brace for the spar', 166, 299, { height: 3.12, distance: 14.35, above: 6.6, radius: 24, fov: 60 });
+  // As the two routes separate vertically, rise above the near lip to see into
+  // both troughs and down the stay. Keep looking along the same bearing.
+  shot('Over the gaff', 117, 208, { height: 3.72, distance: 15.2, above: 10.74, width: 86, radius: 28, fov: 60 });
   d.pad('Cut the cradle', 202, 21, 13.95, 21.5);
   launch(d);
+  sweep(stern, components.slice(start));
   runout();
 }
 
 // The slipway bends round the headland. Its lane, surfaces, rail, fruit and scenery
-// all use the same survey. Only this one stretch changes heading continuously.
+// all use the same survey. Keep its two banks on the same line as the approach.
 function runout() {
-  const plan = new Plan({ x: STERN, z: -BOW })
-    .go(318).go(80, -34).go(45).go(80, 34).go(204);
+  const plan = stern;
   const grade = new Relief(21).start(206).to(324).to(397, -7, null, true).to(407)
     .to(420, 1.7).drop(3.8).to(443).to(523, -6.7, null, true).to(563).drop(1.3).to(720);
   const c = new Course(plan, grade);
@@ -167,8 +159,8 @@ function runout() {
   c.fruit(range(373,467,8.6).map(s => { const [x,y,z]=cable(s); return [x,y+1,z]; }));
   battery(c);
   slipway(c, bank, reverse, cable);
-  const [x, z] = plan.world(523);
-  const end = leg('escape', [n2(x), n2(z + 523)]);
+  const start = components.length;
+  const end = leg('quay');
   const { scene, put, point, checkpoint, floor, arc, lip, fruit, load, enemy, moving, arrow } = end;
   end.join(13);
   floor('Surf walk', 523, 563, 5.2, 17.6, 0, { base: -7 });
@@ -189,26 +181,29 @@ function runout() {
   arc(627.15, 633.6, 3.9, 4.47, 1.25, 2.25);
   moving('Last load · give way', 631.58, 638.5, 4.47, 6.1, 2.12, { shake: 2.12, speed: 34 });
   arc(637.3, 644.4, 4.47, 4.8, 1.3, -1);
-  // Turning diagonally in three short taps costs nearly half a metre of
-  // forward travel. Bring this face 72 cm closer. Keep the final lip fixed.
-  floor('Last lighter', 640.9, 652.9, 4.8, 7.3, -1.82, { color: C.cargo, base: -8 });
+  // Carry the inside edge under a diagonal turn as the lighter swings
+  // round the bend. Keep the final lip and double-jump distance fixed.
+  floor('Last lighter', 640.45, 652.9, 4.8, 7.3, -1.82, { color: C.cargo, base: -8 });
   lip(652.9, 4.8, 7.3, -1.82, { long: true });
   arc(651.6, 662.5, 4.8, 5.2, -1.25, -.45, 3.42, 6);
   // This guard can cover a wider strip, faster. Give him the right side
   // between the jump and the payout. Keep room to recover on the outside.
-  floor('Treasury', 659.65, 683, 5.2, 16.4, .8, { base: -8 });
+  floor('Treasury', 659.65, 683, 5.2, 17.5, 1.25, { base: -8 });
   enemy('Treasury guard', 667.9, 2.16, 5.2, 1.1, 4.5, 'guard');
   // One line across the deck. Spin right through the five, then left to
   // the switch. A runner going straight can clip it without taking the detour.
   load('King’s share', 675, 3.9, 5.2, ['www', 'ww']);
-  load('Settle the powder account', 675, -3.8, 5.2, ['g']);
+  // On the oblique bank the inside corner of a square switch sticks
+  // farther into the running line. Leave that corner clear of a walk.
+  load('Settle the powder account', 674.625, -3.99, 5.2, ['g']);
   floor('Vault threshold', 683, 710, 5.2, 11.8, 0, { base: -8 });
   crownDoor(end);
   countingHouse(end);
   end.join(14);
   for (const s of [683, 686, 689, 692]) fruit(s, 0, 6.12);
   put('gate', 'The Crown', point(697, 0, 4.72));
-  // The two straight legs use travel zones. Continue straight out of that last zone before starting the bend.
+  sweep(stern, components.slice(start));
+  // Carry the survey from the chart room to the counting house.
   for (const s of range(0, 720, 6)) put('camnode', 'Slipway axis', c.p(s, 0, 0, s < 195 ? 16 : grade.at(s)), { radius: 0, grp: 13 });
   components.push(...c.out.map(slim));
 }

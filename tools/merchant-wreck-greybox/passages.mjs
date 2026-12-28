@@ -1,0 +1,224 @@
+// Short probes for the places where two ways through come back together.
+// Run by name through approaches.mjs. All contacts are made by the player.
+import assert from 'node:assert/strict';
+import { grotto, port, portPoint, stern, survey } from './chart.mjs';
+import { keyboardPilot, pilot } from './pilot.mjs';
+
+function position(plan, s, u, y) {
+  const [x,z] = plan.world(s,u);
+  return [x,y,z];
+}
+
+// Give the pursuer an extra start while still in the first straight.
+// Finally stand in the way. A ball that cannot catch you is a prop.
+export function bore({ reset, tick, p, l }) {
+  const ball = l.setPieces.stones[0];
+  const at = () => survey(grotto,p.pos).s;
+  for (const keys of [false,true]) {
+    const results = [];
+    for (const wait of [0,18,36,600]) {
+      reset(position(grotto,75,0,10.09),0,false);
+      let last = 0, stopped = 0, closest = Infinity;
+      const press = keys ? keyboardPilot() : pilot();
+      for (let i=0; i<1280 && at()<211 && p.state!=='dead'; i++) {
+        const s = at();
+        tick(s>101 && stopped++<wait ? {} : press(p,l));
+        if (ball.phase === 'rolling') closest = Math.min(closest, p.pos.distanceTo(ball.stone.mesh.position));
+        last = i;
+      }
+      assert(closest<28,'a live shot must come down the same channel');
+      if (wait===600) assert(p.state==='dead' && at()<118,'the ball missed a stationary runner');
+      else assert(at()>=211 && p.grounded && !p.isBailing,'missed the turn after waiting '+wait);
+      results.push([wait,closest.toFixed(2),last,p.state]);
+    }
+    console.log(keys?'Keys':'Stick','pause ticks, closest centre in metres, time in ticks and result',results);
+  }
+}
+
+// The three entries share the same catchment. Take a running start below
+// the lip and hold Forward until the whole character is on the bowsprit.
+export function breach({ reset, tick, p, l }) {
+  const paths = new Map();
+  for (const time of [.34,2.1]) for (let col=-8; col<=8; col++) {
+    reset([col*.7,6.47,-534.15],time,false);
+    const frames = new Set();
+    for(let i=0; i<720 && p.pos.z>-544.4; i++) {
+      tick({ y:1 });
+      if (p.ladderGrip) frames.add(l.ladders.indexOf(p.ladderGrip.ladder));
+      if (p.state==='dead') break;
+    }
+    const route = Array.from(frames).join('/');
+    assert(p.pos.z<=-544.4 && p.grounded && p.pos.y>=12.49 && frames.size, 'column '+col+' at '+time+' '+p.pos.toArray()+' '+p.state+' '+route);
+    paths.set(route, (paths.get(route)??0)+1);
+  }
+  console.log('Breach from 17 lanes at two phases',Array.from(paths));
+  assert(paths.size >= 3,'need the long shrouds, the two webs and the pilot ladder');
+}
+
+export function tackles({ reset, tick, p, l }) {
+  const count=20, period=2*Math.PI/1.93;
+  const ticks=[], saves=[];
+  for (let i=0; i<count; i++) {
+    reset([55,9.06,-560.11],i*period/count,true);
+    const press=pilot();
+    const seen = new Set();
+    let n=0;
+    for (; n<810 && p.pos.x<85 && p.state!=='dead'; n++) {
+      tick(press(p,l));
+      if(p.ropeObj)seen.add(l.ropeSwings.indexOf(p.ropeObj));
+    }
+    assert(p.pos.x>=85 && !p.isBailing && p.grounded,'tackle crossing '+i);
+    assert.deepEqual(Array.from(seen),[0,1],'tackle order '+i);
+    ticks.push(n);
+  }
+  for(const x of [63,67,71,74]){
+    reset([x,5.24,-560.2],.82,true);
+    const press=pilot();
+    let net=false, floor=false;
+    for (let n=0; n<690 && p.pos.x<84; n++) {
+      tick(press(p,l));
+      floor ||= p.grounded && p.pos.y<5;
+      net ||= !!p.ladderGrip;
+    }
+    assert(floor && net && p.pos.x>=84 && p.grounded,'missed the torn sail from '+x+' '+p.pos.toArray()+' on sail '+floor+' on net '+net);
+    saves.push(x);
+  }
+  console.log('Both ropes in order',count,'starts, ticks',Math.min(...ticks),'to',Math.max(...ticks),'rescues',saves);
+}
+
+const realSeconds = ticks => Math.round(ticks/6)/10;
+
+// Start at a different point in the moving ladder's stroke each time.
+// A catch on an automatic grind edge cannot stand in for the high line.
+export function gaff({ reset, tick, p, l }) {
+  const runs = [];
+  for(let i=0; i<12; i++) {
+    reset(position(stern,106,0,16.53),i*(2*Math.PI/1.63)/12,false);
+    const press=pilot({ rails:true, early:[.72,1.1,1.55][i%3], ollie:[-1.3,0,1.45][i%3] });
+    const seen=new Set(), contacts=[];
+    let n=0, s=0;
+    for (; n<970 && s<193 && p.state!=='dead' && !p.isBailing; n++) {
+      const before=p.state;
+      tick(press(p,l));
+      if(p.ladderGrip)seen.add(l.ladders.indexOf(p.ladderGrip.ladder));
+      s=survey(stern,p.pos).s;
+      if(p.state==='grind' && before!=='grind')contacts.push(s);
+    }
+    assert.equal(seen.size,3,'gaff, pilot ladder, starboard shroud at '+i);
+    assert(contacts.length===2 && contacts[0]<145 && contacts[1]>165 && contacts[1]<178, 'two catches on the stay at '+i);
+    assert(s>=193 && p.grounded && p.freeSkate && !p.isBailing,'rejoin above the stern at '+i);
+    runs.push(realSeconds(n));
+  }
+  console.log('All three climbs and both grinds',runs.length,'starts, seconds',Math.min(...runs),'to',Math.max(...runs));
+}
+
+
+// Once with each lip ignored. Keep holding the direction through the
+// return swing and ask again in the next hang. No reset at the crest.
+export function spines({ reset, tick, p, l }) {
+  for(const across of [true,false]) {
+    const total=across?3:2, times=[];
+    for (const skip of [-1, ...Array.from({length:total},(_,i)=>i)]) {
+      for(const crest of skip<0 ? [4,10,20,30,38] : [12]) {
+        reset(across?[162.92,7.61,-560.14]:position(stern,139,-1.52,22.12),0,across);
+        const press=pilot({ crest });
+        const progress=()=>across?p.pos.x:survey(stern,p.pos).s;
+        const ends=across?[179.6,194.45,206.95]:[157.3,172.29];
+        let n=0, last=0, suppressed=false;
+        const contacts=[];
+        for(; n<1610 && progress()<(across?216.5:182) && !p.isBailing && p.state!=='dead'; n++){
+          const q=press(p,l), s=progress(), prev=p.spineTransferDiagnostics.number;
+          if(skip>=0 && p.vertAir && Math.abs(s-ends[skip])<.49 && (!suppressed||n-last===1)){
+            q.jump=false; suppressed=true; last=n;
+          }
+          tick(q);
+          if(p.spineTransferDiagnostics.number!==prev) contacts.push(progress());
+        }
+        const label=[across?'across':'ahead',skip,crest,contacts.join(','),progress()].join(' ');
+        assert(skip<0 || suppressed,label);
+        assert.equal(contacts.length,total,label);
+        assert(contacts.every((s,i)=>Math.abs(s-ends[i])<.55),label);
+        assert(progress()>=(across?216.5:182) && p.grounded && p.freeSkate && !p.isBailing,label);
+        times.push(realSeconds(n));
+      }
+    }
+    console.log(total,'linked spines, crossing times in seconds including a missed hang',times);
+  }
+}
+
+// A direct transfer into the backstay at the top of the third air, and
+// a catch of the jib from the ground in case the high branch was missed.
+export function jib({ reset, tick, p, l }) {
+  for(const rideOut of [false,true]){
+    let tests=0;
+    const departures=[], landings=[];
+    for(const catchTick of rideOut ? [25] : [17,27,43,52]) {
+      for(const launch of rideOut ? [227.68,228.5,229.32] : [218.1,219.68,221.4]) {
+        reset([162.92,7.61,-560.14],tests*.48,true);
+        const press=pilot({ rails:true,rideOut,launch,catchTick });
+        const catches=[];
+        let transfers=0, landing=false, rebound=false;
+        for(let n=0; n<1460 && p.pos.x<295 && !p.isBailing && p.state!=='dead'; n++){
+          const s=p.pos.x, state=p.state, m=p.spineTransferDiagnostics.number;
+          tick(press(p,l));
+          if(m!==p.spineTransferDiagnostics.number) transfers++;
+          if(state!=='grind' && p.state==='grind') catches.push(p.pos.x);
+          if(state==='grind' && p.state==='air' && s<225) departures.push(s);
+          if(s>269 && p.grounded && !landing) { landing=true; landings.push(p.pos.x); }
+          if(landing && !p.grounded && s<281.45) rebound=true;
+        }
+        const label=[rideOut,catchTick,launch,p.state,p.pos.x].join(' ');
+        assert.equal(transfers,3,label);
+        assert(catches.length===(rideOut?1:2) && (rideOut||Math.abs(catches[0]-207)<.7) && Math.abs(catches.at(-1)-231)<5,label);
+        assert(landing && !rebound && !p.isBailing && p.pos.x>=295 && p.grounded,label);
+        tests++;
+      }
+    }
+    const range=a=>[Math.min(...a).toFixed(2),Math.max(...a).toFixed(2)];
+    console.log(rideOut?'Deck':'Backstay',tests,'runs',rideOut?'':range(departures),'landings',range(landings));
+  }
+}
+
+
+// The rope oscillates at 1.65 rad/s while the pulley runs at 1.43.
+// Sample both sides of the stroke. A high jump can clear the net.
+export function sounding({ reset, tick, p, l }) {
+  let nets = 0;
+  for (let i=0; i<22; i++) {
+    const press = pilot({rigging:true, rails:true});
+    reset(portPoint(143,1.33,1.35),i*.286);
+    let swung = false, onNet = false;
+    for (let j=0; j<500 && survey(port,p.pos).s<172; j++) {
+      tick(press(p,l));
+      swung ||= p.state==='rope';
+      onNet ||= !!p.ladderGrip;
+      assert(p.state!=='dead' && !p.isBailing,'fell off the sounding line '+i);
+    }
+    assert(swung && survey(port,p.pos).s>=172 && p.grounded && Math.abs(p.pos.y-6.05)<.05,'missed high walk '+i);
+    if (onNet) nets++;
+  }
+  assert(nets>0 && nets<22,'check both exits over the net');
+  console.log('Sounding line to high walk',nets,'up the web',22-nets,'over the top');
+}
+
+// Ride the lift, reverse across both yards, then turn again on the
+// bell rope. Sample successive lift cycles to vary the two rope angles.
+export function crown({reset,tick,p,l}) {
+  for (let i=0; i<6; i++) {
+    const press = pilot({boxes:true,crystal:true,early:[.33,1.1,1.65][i%3]});
+    p.setCampaignRelics({crystal:false,gem:false,combo:false});
+    reset([298.5,6.52,-560.06],i*3.4,true);
+    assert(!p.hasCrystal && !l.crystalPickup.collected,'start below an uncollected crystal');
+    const ropes = new Set();
+    let stood = false;
+    for (let j=0; j<1800 && p.pos.x<327; j++) {
+      tick(press(p,l));
+      if (p.state==='rope') ropes.add(p.ropeObj);
+      stood ||= p.grounded && p.pos.y>28.6;
+      assert(p.state!=='dead' && !p.isBailing,'fell off the yards '+i);
+    }
+    assert(ropes.size===2 && stood && l.crystalPickup.collected,`climb ${i}, ${ropes.size} ropes, nest ${stood}, crystal ${l.crystalPickup.collected}, end ${p.pos.toArray()}`);
+    assert(p.grounded && p.pos.x>=327 && Math.abs(p.pos.y-18.4)<.05,'missed the deck '+i);
+  }
+  console.log('Bell rope to storm pennant, six climbs and returns');
+}

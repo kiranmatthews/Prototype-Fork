@@ -1,4 +1,7 @@
-import { Body, C, leg, BOX } from './dockyard.mjs';
+import { breach, soundingLine } from './halyards.mjs';
+import { sweep, port, portPoint } from './chart.mjs';
+import { passage } from './grotto.mjs';
+import { Body, C, leg, BOX, components, range } from './dockyard.mjs';
 import { derrick, wreckingShot, stack, lintel, wayRail } from './works.mjs';
 
 export function quay() {
@@ -71,19 +74,18 @@ export function quay() {
   lip(153.5, 1.32, 6.7, 1.55);
   arc(152, 158.5, 1.32, 1.62, 1.6, 1.7);
   derrick(d, 'Bucket lift', 160, 1.52, 15);
-  // Reach 12 cm farther under the late jump off the red stripe. Leave the exit fixed.
-  moving('Up sling', 155.62, 164.1, 3.9, 6.8, 1.7, { axis: 'y', amp: 2.4, speed: 1.43, phase: 2.2 });
-  moving('Down weight', 157.3, 163.1, 3.9, 3.3, -5.5, { axis: 'y', amp: 2.4, speed: 1.43, phase: 2.2 + Math.PI });
+  // Keep a single continuous boarding window as the load rounds bottom.
+  moving('Up sling', 155.37, 164.1, 3.9, 6.8, 1.7, { axis: 'y', amp: 2.4, speed: 1.43, phase: 2.2 });
+  const returnStroke = { axis: 'y', amp: 2.4, speed: 1.43, phase: 2.2 + Math.PI };
+  moving('Down weight', 157.3, 163.1, 3.9, 3.3, -5.5, returnStroke);
+  soundingLine(d, returnStroke);
   arc(162.8, 169.6, 6.2, 6.05, 1.7, .8);
   floor('High walk', 167.25, 188.6, 6.05, 10.2);
   enemy('Stevedore · guard the short line', 176, -.7, 6.05, 2.9, 2.8);
   load('Hand carry', 181.2, -2.7, 6.05, ['www']);
-  // Carry the eye across the high walk. With the chase camera alone the
-  // life went out of frame just as a spin on the left freed the rider to turn.
-  shot('The customs skiff', 162, 189, { height: 1.42, distance: 16.22, above: 6.5, pan: 3.6, lead: .245, fov: 57, radius: 7.4, width: 60 });
   // The first life is on an outrigger. Jump back onto the same floor or carry the angle forward.
-  floor('Customs skiff', 176.1, 185, 6.65, 5, 10.05, { color: C.cargo, base: -7 });
-  load('Undeclared · starboard', 180.5, 10.2, 6.65, ['ww', ' l']);
+  floor('Customs skiff', 176.1, 185, 6.65, 6.2, 10.58, { color: C.cargo, base: -7 });
+  load('Undeclared · starboard', 180.5, 11.12, 6.65, ['ww', ' l']);
   fruit(178.2, 4.35, 7.2);
   fruit(179.3, 6.55, 8.85);
   lip(188.6, 6.05, 8.8);
@@ -96,7 +98,6 @@ export function quay() {
 
   // A loose pair in a straight line, then three reversing the line. The rail is a bypass.
   scene(3, 'Break bulk');
-  shot('Read the loose boards', 189, 312, { height: 1.22, distance: 13.25, above: 9.2, radius: 19 });
   checkpoint('Packing floor', 212, 5.1);
   floor('Packing floor', 218, 229, 5.1, 8);
   lip(229, 5.1, 6.7);
@@ -108,7 +109,7 @@ export function quay() {
   // Turning for the cable trades forward travel for sideways travel as the
   // floor rises. Give that jump room and keep the grindable right edge out
   // of reach until the board meets the cable.
-  floor('Tally island', 249.6, 273, 5.55, 15.2, -.4);
+  floor('Tally island', 249.21, 273, 5.55, 15.2, -.4);
   // The first red lid sticks out in front. A stomp clears both ranks behind it. A clear lane between the load and the post leads to the loose boards.
   load('Powder scales · lid', 262, -5.46, 5.55, ['t']);
   load('Powder scales · shoulders', 262 + BOX, -5.46, 5.55, ['www', ' w']);
@@ -132,13 +133,20 @@ export function quay() {
   pad('Haul taut', 256.4, 5.55, 3.32, 17.2, 1.1, 3.3);
   wayRail(d, 'Standing hawser', [[256.2, 3.3, 6.12], [264, 3.69, 6.3], [273, 4.42, 6.55], [289, 6.45, 7.45],
     [305, 3.37, 7.25], [313, 1.36, 7.06]]);
-  floor('Pilot house', 305.15, 332, 6.6, 12.4);
+  floor('Pilot house', 305.15, 323, 6.6, 12.4);
   load('To the left of the bell', 314, -3.45, 6.6, ['www', 'ww']);
   lintel(d, 319, 6.6, 12.5, 11.25, 'Harbour bell');
 
+  sweep(port, components);
+  for (const s of range(-10,323,3)) put('camnode', 'Port · through the market', portPoint(s, 0,
+    s < 105 ? .55 : s < 150 ? 1.32 : s < 200 ? 6.05 : s < 247 ? 5.1 : 6.4),
+    { radius: 0, grp: s<104?1:s<212?2:3 });
+  passage();
+
   // The green launch is clear of freight. Stagger two tall blocks at a time, then a single open cut.
   scene(4, 'The gun run');
-  shot('Aim down the mole', 315, 505, { height: 2.95, distance: 15.45, above: 5.56, radius: 18, fov: 61 });
+  floor('Lantern spit', 308, 332, 6.6, 14.5, 0, { base: -7 });
+  for (const s of [311,315,319]) fruit(s,0,7.55);
   checkpoint('Bar entrance', 324, 6.6);
   pad('Haul out', 329, 6.6, 12.35, 20);
   floor('Inner mole', 332, 401, 6.6, 15.4, 0, { base: -6 });
@@ -157,7 +165,7 @@ export function quay() {
   floor('First barrage', 408.4, 462, 5.4, 15.4, 0, { base: -6 });
   wreckingShot(d, 'Chain shot · split the mole', 349, 404.7, 6.6, -1, 7.4);
   // Two clean ways round the broken mast. The port lane takes the boxes but asks for a longer change back.
-  stack(d, 'Fallen mast shoe', 438, 446.5, 0, 5.3, 5.4, 3.74);
+  stack(d, 'Fallen mast shoe', 438, 446.5, 0, 4.54, 5.4, 3.74);
   // Centre the row on the port line. Each hit slows the board. Leave three
   // ticks between hits even when the rider leans into the middle case.
   load('Mole · take port', 432, -4.95, 5.4, ['www'], { along: true });
@@ -190,11 +198,8 @@ export function quay() {
     put('wallpath', 'Boarding ramp · brass cap', point(521, 0, 4.29),
       { pts, w: .76, rise: .22, solid: false, tex: 'solid', color: C.brass });
   }
-  put('rigging', 'Boarding net', point(539.68, 0, 12.5), { len: 6.15, amp: 0, w: 11.2 });
-  floor('Bowsprit', 540, 548.25, 12.5, 13, 0, { color: C.cargo, base: -8, feetOnly: true });
-  for (const y of [7.66, 9.34, 11.02]) fruit(539.15, 0, y);
-  shot('Follow the ratlines', 505, 550, { height: 3.6, distance: 12.9, above: 3.85, radius: 11 });
-  load('Beside the port', 546, -4.1, 12.5, ['www', ' w']);
+  breach(d);
+  load('Beside the port', 546.44, -3.75, 12.5, ['www', ' w']);
   // The gunport shutter lifts as the rider reaches the foot of the net.
   const hide = new Body('Gun port · boarding cut');
   for (let i=0;i<5;i++) block(hide, 546, 546.5, 0, 14.5, 12.5+i*1.63,14.1+i*1.63,i%2 ? C.oak : C.hull);
@@ -225,8 +230,7 @@ export function quay() {
   wall('Bow · backstop', 565, 567, -6, 26, 15, .9);
   arrow(559.8, 1, 9, 90, 1.5, C.brass);
   for (const u of [2.6, 5.35]) fruit(560, u, 9.98);
+  for (const s of range(310,560,5)) put('camnode', 'Lagoon · the breach', point(s, 0, s<408?6.6:s<470?5.4:s<528?3.9:9),{radius:0});
   put('zone', 'Bow · look into the hatch', [-12, 0, -558], { s: [32, 60, 22], dir: 'S' });
-  // The first matching zone wins. Even at x = 6.5 the turned controls must
-  // wait for the white sill and the flat deck beyond it.
-  put('zone', 'Quay · forward', [0, 0, -238.5], { s: [54, 60, 637], dir: 'S' });
+  put('zone', 'Boarding sill · hold until the drop', [0, 0, -545], { s: [54, 60, 24], dir: 'S' });
 }

@@ -111,7 +111,7 @@ export function wayRail(d, name, path) {
 export function holdFracture(d) {
   // One hit on the outside, then a tear travelling along the inner skin.
   for (let i = 0; i < 9; i++) {
-    const a = 199 + i * 7;
+    const a = 212 + i * 7;
     const bay = new Body('Gun deck · tear ' + (i + 1));
     for (let j = 0; j < 5; j++) d.block(bay, a, a + 6.94, -6.6, 1.22, -5 + 3.85*j, -1.23 + 3.85*j, shade(C.oak, j % 2 ? .08 : 0));
     d.block(bay, a + .45, a + 1.65, -5.64, .85, -5, 15.3, C.hull);
@@ -130,13 +130,17 @@ export function holdFracture(d) {
 
 export function crownHoist(d) {
   const frame = new Body('Queenpost · royal hoist');
-  for (const s of [289, 317.55]) {
+  for (const s of [286.38, 318.25]) {
     d.block(frame, s - 1.42, s + 1.42, -6, 2.85, -7, 36, C.oak);
-    for (const y of [4, 12, 18, 24, 31.5, 34]) d.block(frame, s - 1.6, s + 1.6, -6, 3.15, y, y + .6, C.brass);
+    for (const y of [4, 12, 18, 24, 29.5, 34]) d.block(frame, s - 1.6, s + 1.6, -6, 3.15, y, y + .6, C.brass);
   }
-  d.block(frame, 282, 325, -6, 1.6, 31, 32.8, C.hull);
-  for (const [s, y] of [[288.9,25.5], [299.95,23.2], [308.32,21.2]]) {
-    d.block(frame, s - .29, s + .29, -4.3, .52, y - 1.35, 31, C.iron);
+  d.block(frame, 282, 325, -6, 1.6, 35.55, 37.35, C.hull);
+  for (const [s, y] of [[291.7, 33.8], [314.08, 35.3]]) {
+    d.block(frame, s - .58, s + .58, -2.65, 6.25, y, 36.72, C.oak);
+    d.block(frame, s - .71, s + .71, 0, .85, y - .16, 36.82, C.brass);
+  }
+  for (const [s, y] of [[288.9,21.1], [299.95,23.2], [308.32,21.2], [298.5,28.74], [306.68,28.74]]) {
+    d.block(frame, s - .29, s + .29, -4.3, .52, y - 1.35, 35.6, C.iron);
     d.block(frame, s - .43, s + .43, -2.1, 4.9, y - 1.45, y - .7, C.brass);
   }
   // The lift runs up against two vertical stays. Keep them behind the play line in the cutaway.

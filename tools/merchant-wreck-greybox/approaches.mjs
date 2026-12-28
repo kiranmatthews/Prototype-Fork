@@ -1,4 +1,4 @@
-// Run a short passage from several slightly different approaches. See the route
+// Run one or several named passages from several slightly different approaches. See the route
 // guide for what each one exercises. Use play.mjs for continuous gate checks.
 //   node tools/merchant-wreck-greybox/approaches.mjs --hawser
 //   node tools/merchant-wreck-greybox/approaches.mjs --net
@@ -12,50 +12,87 @@
 //   node tools/merchant-wreck-greybox/approaches.mjs --kicker
 //   node tools/merchant-wreck-greybox/approaches.mjs --lighter
 //   node tools/merchant-wreck-greybox/approaches.mjs --tally
+//   node tools/merchant-wreck-greybox/approaches.mjs --sounding
+//   node tools/merchant-wreck-greybox/approaches.mjs --crown
+//   node tools/merchant-wreck-greybox/approaches.mjs --bore
+//   node tools/merchant-wreck-greybox/approaches.mjs --breach
+//   node tools/merchant-wreck-greybox/approaches.mjs --tackles
+//   node tools/merchant-wreck-greybox/approaches.mjs --gaff
+//   node tools/merchant-wreck-greybox/approaches.mjs --spines
+//   node tools/merchant-wreck-greybox/approaches.mjs --jib
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
+import { port, portPoint, stern, survey } from './chart.mjs';
 import { line as interpolate, pilot, slipwayPosition } from './pilot.mjs';
+import { bore, breach, tackles, gaff, spines, jib, sounding, crown } from './passages.mjs';
 
 const id = 'merchant-wreck-greybox';
-const data = JSON.parse(readFileSync(new URL('../../src/levels/' + id + '.json', import.meta.url)));
+const source = JSON.parse(readFileSync(new URL('../../src/levels/' + id + '.json', import.meta.url)));
+const atStern = (s, u, y) => {
+  const [x,z]=stern.world(s,u);
+  return [x,y,z];
+};
+const station = p => survey(stern, p.pos).s;
 const tasks = {
+  '--sounding': sounding, '--crown': crown,
+  '--bore': bore, '--breach': breach, '--tackles': tackles, '--gaff': gaff, '--spines': spines, '--jib': jib,
   '--hawser': hawser, '--net': gunRun, '--fruit': followFruit, '--chain': chainLocker,
   '--lifts': boardLifts, '--splinters': splinters, '--yard': lastYard, '--shields': shields,
   '--spar': bowsprit, '--kicker': kicker, '--lighter': lighter, '--tally': treasury,
 };
-const mode = process.argv[2];
-assert(Object.hasOwn(tasks, mode) && process.argv.length === 3, 'Choose one of ' + Object.keys(tasks).join(', '));
+const modes = process.argv.slice(2);
+assert(modes.length && modes.every(m => Object.hasOwn(tasks,m)), 'Choose from ' + Object.keys(tasks).join(', '));
 
 // Retain the travel axes for every test. Use the bell before each board run
 // and local starting positions for the other passages.
-if (mode === '--hawser') {
-  data.components = data.components.filter(c => c.grp === 3 || ['camnode', 'zone', 'gate'].includes(c.t));
-} else if (mode === '--fruit') {
-  data.components = data.components.filter(c => c.grp === 4 || c.grp === 5 || c.nm === 'Pilot house' || ['camnode', 'zone', 'gate'].includes(c.t));
-} else if (mode === '--kicker' || mode === '--spar') {
-  data.components = data.components.filter(c => c.grp === 13 || c.nm === 'Poop deck'
-    || ['camnode', 'zone', 'gate', 'mover'].includes(c.t));
-} else if (mode === '--lifts') {
-  const decks = new Set(['The weighbeam', 'Up sling', 'Mast foot', 'Royal hoist · full stroke', 'Last capstan', 'Yard lift']);
-  data.components = data.components.filter(c => decks.has(c.nm) || ['camnode', 'zone', 'gate'].includes(c.t));
-} else if (mode === '--yard') {
-  // Keep the winch the side-view pilot checks on its way through the ship.
-  data.components = data.components.filter(c => ['camnode', 'zone', 'gate', 'crusher'].includes(c.t)
-    || (c.grp === 10 && ['platform', 'mover'].includes(c.t)));
-} else if (mode === '--shields') {
-  data.components = data.components.filter(c => ['camnode', 'zone', 'gate'].includes(c.t)
-    || (['platform', 'enemy', 'crate'].includes(c.t) && ((c.p[2] > -657 && c.p[2] < -628) || c.p[2] < -1190)));
-} else if (mode === '--splinters' || mode === '--lighter') {
-  const group = mode === '--splinters' ? 8 : 14;
-  data.components = data.components.filter(c => ['camnode', 'zone', 'gate'].includes(c.t)
-    || (c.grp === group && (c.t === 'platform' || c.t === 'crumble')));
-} else if (mode !== '--net') {
-  const local = mode === '--chain'
-    ? c => c.t === 'gate' || c.t === 'crusher' || (c.t === 'platform' && [6, 7].includes(c.grp))
-    : c => ['platform', 'crate', 'enemy', 'gate'].includes(c.t) && c.grp === 14 && c.p[2] < -1185;
-  data.components = data.components.filter(c => ['camnode', 'zone'].includes(c.t) || local(c));
+function passage(mode) {
+  const data = { ...source };
+  const section = {
+    '--sounding':[2], '--crown':[9],
+    '--bore':[15,16,17], '--breach':[5], '--tackles':[6], '--gaff':[12,13],
+    '--spines':[8,12], '--jib':[8,9],
+  }[mode];
+  if (section) {
+    data.components = data.components.filter(c => section.includes(c.grp)
+      || (mode === '--crown' && (c.nm === 'Mast foot' || c.t === 'mover')) // retain the approach and lift order
+      || c.nm === 'Poop deck'
+      || c.nm === 'Width of the gun deck' || ['camnode','zone','gate','crusher'].includes(c.t));
+  } else if (mode === '--hawser') {
+    data.components = data.components.filter(c => c.grp === 3 || ['camnode', 'zone', 'gate'].includes(c.t));
+  } else if (mode === '--fruit') {
+    data.components = data.components.filter(c => c.grp === 4 || c.grp === 5 || c.nm === 'Pilot house' || ['camnode', 'zone', 'gate'].includes(c.t));
+  } else if (mode === '--kicker' || mode === '--spar') {
+    data.components = data.components.filter(c => c.grp === 13 || c.nm === 'Poop deck'
+      || ['camnode', 'zone', 'gate', 'mover'].includes(c.t));
+  } else if (mode === '--lifts') {
+    const decks = new Set(['The weighbeam', 'Up sling', 'Mast foot', 'Royal hoist · full stroke']);
+    data.components = data.components.filter(c => decks.has(c.nm) || ['camnode', 'zone', 'gate'].includes(c.t));
+  } else if (mode === '--yard') {
+    // Keep the winch the side-view pilot checks on its way through the ship.
+    data.components = data.components.filter(c => ['camnode', 'zone', 'gate', 'crusher'].includes(c.t)
+      || (c.grp === 10 && ['platform', 'mover'].includes(c.t)));
+  } else if (mode === '--shields') {
+    data.components = data.components.filter(c => ['camnode', 'zone', 'gate'].includes(c.t)
+      || (['platform', 'enemy', 'crate'].includes(c.t) && ((c.grp === 11 && c.p[2] < -625) || (c.grp === 14 && c.p[2] < -1190))));
+  } else if (mode === '--splinters' || mode === '--lighter') {
+    const group = mode === '--splinters' ? 8 : 14;
+    data.components = data.components.filter(c => ['camnode', 'zone', 'gate'].includes(c.t)
+      || (c.grp === group && (c.t === 'platform' || c.t === 'crumble')));
+  } else if (mode !== '--net') {
+    const local = mode === '--chain'
+      ? c => c.t === 'gate' || c.t === 'crusher' || (c.t === 'platform' && [6, 7].includes(c.grp))
+      : c => ['platform', 'crate', 'enemy', 'gate'].includes(c.t) && c.grp === 14
+        && survey(stern,{x:c.p[0],z:c.p[2]}).s > 636;
+    data.components = data.components.filter(c => ['camnode', 'zone'].includes(c.t) || local(c));
+  }
+  // A narrow slice containing green crates also needs the finish switch.
+  // Supply its actual support so the game never has to find a fallback.
+  if (data.components.some(c => c.kind === 'nitro') && !data.components.some(c => c.kind === 'nitrobang')) {
+    data.components.push(...source.components.filter(c => c.kind === 'nitrobang' || c.nm === 'Treasury'));
+  }
+  return data;
 }
 
 // Count in once at the approach to the first splinter. From then on, play
@@ -65,13 +102,13 @@ function splinters({ reset, tick, p, dt }) {
   for (const hold of [3, 5, 8]) {
     let clean = 0;
     for (let offset = -4; offset <= 4; offset++) {
-      reset([214, 5.34, -560.18], 0, true);
+      reset([227, 5.34, -560.18], 0, true);
       for (let i = 0; i < 3; i++) tick({});
       assert(p.grounded);
       let first = Infinity, contacts = 0;
       const label = 'hold ' + hold + ', offset ' + offset;
-      for (let i = 0; i < 420 && p.pos.x < 260; i++) {
-        if (first === Infinity && p.pos.x >= 219) first = i + 26 + offset;
+      for (let i = 0; i < 420 && p.pos.x < 273; i++) {
+        if (first === Infinity && p.pos.x >= 232) first = i + 26 + offset;
         const t = i - first;
         const jump = t >= -hold && t < 3 * second && (t + hold) % second < hold;
         if (t >= 0 && t <= 3 * second && t % second === 0) assert(p.grounded, label);
@@ -83,7 +120,7 @@ function splinters({ reset, tick, p, dt }) {
           if (contacts <= 3) assert.equal(p.groundHit?.mesh?.name, 'Keel splinter ' + contacts, label);
         }
       }
-      assert(contacts === 4 && p.pos.x > 259 && p.grounded && p.pos.y > 6.44, label);
+      assert(contacts === 4 && p.pos.x > 272 && p.grounded && p.pos.y > 6.44, label);
       clean++;
     }
     console.log('Hold', hold, 'ticks,', clean, 'runs on all four beats');
@@ -93,30 +130,34 @@ function splinters({ reset, tick, p, dt }) {
 // One takeoff into the last loose load, then vary the second jump by
 // four ticks in either direction. Turn diagonally in three short taps or
 // one hold. All turns use only Forward and Left on the keyboard.
-function lighter({ reset, tick, p }) {
+function lighter({ data, reset, tick, p }) {
   const deck = data.components.find(c => c.nm === 'Last lighter');
-  const near = deck.p[2] + deck.s[2] / 2;
-  const mark = -542.14 - 627.444; // first release on the keyboard line
-  let start = -542.14 - 618, steps = 0;
+  const near = survey(stern,{x:deck.p[0],z:deck.p[2]}).s-deck.s[2]/2;
+  const mark = 627.444;
+  let start = 618, steps = 0;
   function stand() {
-    reset([380.401, 3.94, start]);
+    reset(atStern(start,1.37,3.94));
     for (let i = 0; i < 3; i++) tick({});
     assert(p.grounded);
   }
   // Keep the fraction of a tick between the trace and the painted stripe.
   stand();
-  while (p.pos.z > mark && steps < 110) { tick({ y: 1 }); steps++; }
+  while (station(p) < mark && steps < 110) { tick({ y: 1 }); steps++; }
   assert(steps >= 5 && steps < 110);
-  start += mark - p.pos.z;
+  for (let i=0;i<3;i++) {
+    start += mark - station(p);
+    stand();
+    for (let n=0;n<steps;n++) tick({ y:1, jump:n>=steps-5 });
+  }
   for (const side of ['taps', 12, 18, 24]) {
     let count = 0, least = Infinity;
     for (const wait of [1, 5, 9]) for (let shift = -4; shift <= 4; shift++) {
       stand();
       for (let i = 0; i < steps; i++) tick({ y: 1, jump: i >= steps - 5 });
-      assert(Math.abs(p.pos.z - mark) < .002 && p.grounded);
+      assert(Math.abs(station(p) - mark) < .002 && p.grounded);
       const label = [side, wait, shift].join(' ');
       let contacts = 0;
-      for (let i = 0; i < 146 && p.pos.z > -542.14 - 647; i++) {
+      for (let i = 0; i < 146 && station(p) < 647; i++) {
         const t = i - 67 - shift, turn = t - wait;
         const left = turn >= 0 && (side === 'taps' ? turn < 30 && turn % 12 < 6 : turn < side);
         const ground = p.grounded;
@@ -125,7 +166,7 @@ function lighter({ reset, tick, p }) {
         if (!ground && p.grounded) {
           contacts++;
           if (contacts === 1) assert.equal(p.groundHit?.mesh?.name, 'Last load · give way', label);
-          if (contacts === 2) least = Math.min(least, near - p.pos.z);
+          if (contacts === 2) least = Math.min(least, station(p) - near);
         }
       }
       assert(contacts === 2 && p.grounded && Math.abs(p.pos.y - 4.8) < .01, label);
@@ -145,12 +186,12 @@ function hawser({ reset, tick, p, l }) {
     let grabs = 0;
     for (let held = 21; held <= 39; held += 3) {
       for (const early of [.75, 1.05, 1.5, 1.8]) {
-        reset([0, 5.26, -220.04], 32);
+        reset(portPoint(220.04,0,5.26), 32);
         const entry = pilot({ rails: true });
         const last = pilot({ rails: true, early, hold: 6 });
         let right = 0, pulled = false, riding = false;
-        for (let i = 0; i < 760 && !p.isBailing && p.state !== 'dead' && -p.pos.z < 319; i++) {
-          const s = -p.pos.z;
+        for (let i = 0; i < 760 && !p.isBailing && p.state !== 'dead' && survey(port,p.pos).s < 319; i++) {
+          const s = survey(port,p.pos).s;
           if (p.state === 'grind') {
             if (s >= 270 && p.pos.y > 6.2 && p.freeSkate) riding = true;
             const lean = p.balance + .06 * p.balanceVel;
@@ -162,7 +203,7 @@ function hawser({ reset, tick, p, l }) {
         }
         runs++;
         if (pulled) grabs++;
-        if (riding && -p.pos.z >= 319 && p.grounded && !p.isBailing) {
+        if (riding && survey(port,p.pos).s >= 319 && p.grounded && !p.isBailing) {
           caught++;
           if (!pulled) clean++;
         } else console.log('Missed', turn, held, early, p.state, p.pos.toArray());
@@ -182,8 +223,8 @@ function gunRun({ reset, tick, p, l }) {
   for (let left = 15; left <= 21; left++) {
     for (let right = 32; right <= 38; right++) {
       reset();
-      for (let i = 0; i < 3; i++) assert(p.warpCheckpoint(l, 1));
-      assert.equal(l.activeCheckpoint, l.checkpoints[2]);
+      for (let i = 0; i < 5; i++) assert(p.warpCheckpoint(l, 1));
+      assert.equal(l.activeCheckpoint, l.checkpoints[4]);
       const steer = pilot();
       let a = 0, d = 0, ramp = false, landed = false;
       for (let i = 0; i < 950 && !p.isBailing && p.state !== 'dead'; i++) {
@@ -209,7 +250,7 @@ function gunRun({ reset, tick, p, l }) {
 // Ignore the pilot's list of targets. Pick the left or right fruit at each
 // fork and follow that line. Keep steering in flight. If the fruit makes
 // the player turn hard there, the board starts a spin instead of steering.
-function followFruit({ reset, tick, p, l }) {
+function followFruit({ data, reset, tick, p, l }) {
   const forks = new Map();
   for (const c of data.components) {
     if (c.grp !== 4 || c.t !== 'wumpa') continue;
@@ -276,14 +317,13 @@ function chainLocker({ reset, tick, p, l, dt }) {
   assert(count[0] > cycle / 2 && count[0] === count[1] && count[1] === count[2]);
 }
 
-// Stand on each of the three red stripes. Start moving and press Jump together.
-// Sweep the same interval around the bottom of the stroke on all three lifts.
+// Stand on each of the two red stripes. Start moving and press Jump together.
+// Sweep the same interval around the bottom of the stroke on both lifts.
 // Keep ledge grabs separate so they don't inflate the clean boarding window.
 function boardLifts({ reset, tick, p, l, dt }) {
   const stops = [
-    ['Up sling', [1.7, 1.40, -153.25]],
+    ['Up sling', portPoint(153.25,1.7,1.40)],
     ['Royal hoist', [310.75, 6.53, -560.18]],
-    ['Yard lift', [448.4, 16.48, -673.75]],
   ];
   assert.equal(l.movers.length, stops.length);
   const windows = [];
@@ -291,7 +331,7 @@ function boardLifts({ reset, tick, p, l, dt }) {
     const m = l.movers[i], side = i === 1;
     const bottom = (3.5 * Math.PI - m.phase) / m.speed;
     const forward = side ? { x: 1 } : { y: 1 };
-    const progress = () => side ? p.pos.x - at[0] : at[2] - p.pos.z;
+    const progress = () => side ? p.pos.x - at[0] : survey(port,p.pos).s - 153.25;
     const clean = [];
     let line = '';
     for (let n = -100; n <= 100; n++) {
@@ -328,7 +368,7 @@ function boardLifts({ reset, tick, p, l, dt }) {
 // Double off the shot locker, then make the single jump off the moving yard.
 // Test the two contacts together. The yard's height at the second release also
 // depends on when the player lands on it and starts running again.
-function lastYard({ reset, tick, p, l }) {
+function lastYard({ data, reset, tick, p, l }) {
   assert.equal(l.movers.length, 1);
   const period = 2 * Math.PI / data.components.find(c => c.t === 'mover').speed;
   const phases = 44;
@@ -356,27 +396,29 @@ function lastYard({ reset, tick, p, l }) {
 
 // Try both ways past a guard, both counters, and a bad spin. On a shield
 // impact let go of everything. How much room is left at the end of the skid?
-function shields({ reset, tick, p, l }) {
+function shields({ data, reset, tick, p, l }) {
   const posts = data.components.filter(c => c.foe === 'guard');
   const guards = l.enemies.filter(e => e.kind === 'guard');
   assert.equal(posts.length, 2);
   assert.equal(guards.length, 2);
   for (const [i, post] of posts.entries()) {
     const [x, y, z] = post.p;
-    const deck = data.components.find(c => c.t === 'platform' && Math.abs(c.p[2] - z) <= c.s[2] / 2);
+    const {s,u}=survey(stern,{x,z});
+    const deck = data.components.find(c => c.nm === (i ? 'Treasury' : 'Capstan court'));
+    const centre=survey(stern,{x:deck.p[0],z:deck.p[2]});
     const guard = guards[i];
     let count = 0, pushes = 0, clearance = Infinity;
     function approach(action, offset, mark = 0, speed = 1) {
-      reset([x + offset, y + .04, z + 7.4]);
+      reset(atStern(s-7.4,u+offset,y+.04));
       const label = [post.nm, action, offset, mark, speed].join(' ');
       const before = p.bumps;
       let hit = Infinity, start = Infinity;
       count++;
       for (let n = 0; n < 375; n++) {
-        if (p.pos.z - z <= mark) start = Math.min(start, n);
+        if (s - station(p) <= mark) start = Math.min(start, n);
         const t = n - start;
         const side = action === 'left' ? -1 : action === 'right' ? 1 : 0;
-        const dodge = side && t >= 0 && (p.pos.x - x) * side < 2.87;
+        const dodge = side && t >= 0 && (survey(stern,p.pos).u - u) * side < 2.87;
         tick(n > hit ? {} : {
           x: dodge ? .94 * side : 0, y: dodge ? .18 : speed,
           jump: action === 'stomp' && t >= 0 && t < 3,
@@ -387,10 +429,10 @@ function shields({ reset, tick, p, l }) {
         if (p.bumps > before) {
           assert(action === 'run' || action === 'spin', label);
           hit = Math.min(hit, n);
-          clearance = Math.min(clearance, deck.s[0] / 2 - Math.abs(p.pos.x - deck.p[0]),
-            deck.s[2] / 2 - Math.abs(p.pos.z - deck.p[2]));
+          clearance = Math.min(clearance, deck.s[0] / 2 - Math.abs(survey(stern,p.pos).u - centre.u),
+            deck.s[2] / 2 - Math.abs(station(p) - centre.s));
           if (n >= hit + 55 && p.grounded) { pushes++; return; }
-        } else if (p.pos.z - z < -3.6) {
+        } else if (station(p) - s > 3.6) {
           assert.equal(!guard.alive, action === 'slide' || action === 'stomp', label);
           return;
         }
@@ -414,46 +456,24 @@ function treasury({ reset, tick, p, l }) {
   const button = l.crates.find(c => c.nitroBang);
   assert.equal(l.crates.length, 6);
   assert(button);
-  // The sideways approach to the switch depends on the turn round the
-  // guard. Try it first from that deck, then carry the jump into the turn.
-  for (const lighter of [false, true]) {
-    let clean = 0;
-    const holds = lighter ? [[.4, 4, 24], [1.1, 5, 22], [1.65, 3, 19]] : [[1.1, 5, 22]];
-    const lanes = lighter ? [-2.6, -.85] : [-1.4, -1.9, -.9];
-    for (const [early, hold, double] of holds) {
-      for (const x of lanes) for (const z of [0, .03, .06, .09, .12, .14]) {
-        const y = lighter ? 4.84 : 5.24;
-        reset([379.03 + x, y, (lighter ? -1188.25 : -1203.1) - z]);
-        const steer = pilot({ boxes: true, early, hold, double });
-        for (let i = 0; i < 410 && !p.isBailing && p.state !== 'dead' && -p.pos.z < 1222; i++) tick(steer(p, l));
-        const boxes = l.crates.filter(c => !c.nitroBang && !c.alive && !c.pending).length;
-        if (boxes === 5 && button.bangUsed && -p.pos.z >= 1222) clean++;
-        else console.log('Start', x, z, early, 'boxes', boxes, 'switch', button.bangUsed, p.pos.toArray());
-      }
-    }
-    const runs = holds.length * lanes.length * 6;
-    console.log(lighter ? 'From the lighter' : 'From the deck', 'cleared all five and used the switch', clean, '/', runs);
-    assert.equal(clean, runs);
-  }
-
   // A player going straight past the guard can tag the switch with the
   // outside of a spin. Walking the very same line must still work. Keep
   // the spin marks fixed on the floor when moving the switch in the editor.
   let hits = 0;
   for (const lane of [-2.65, -2.5, -2.357, -2.2, -2.05]) {
     for (let mark = -1; mark < 14; mark++) {
-      reset([379.03 + lane, 5.24, -1208.9]);
-      const start = mark < 0 ? Infinity : 1214.62 + .15 * mark;
+      reset(atStern(666.76,lane,5.24));
+      const start = mark < 0 ? Infinity : 672.48 + .15 * mark;
       let press = Infinity;
-      for (let i = 0; i < 124 && -p.pos.z < 1221.48; i++) {
-        if (-p.pos.z >= start) press = Math.min(i, press);
+      for (let i = 0; i < 124 && station(p) < 679.34; i++) {
+        if (station(p) >= start) press = Math.min(i, press);
         tick({ y: 1, spin: i >= press && i < press + 6 });
-        if (-p.pos.z >= 1214) assert(p.speed > 8.9, `Bumped the switch on lane ${lane} at mark ${mark}`);
+        if (station(p) >= 671.86) assert(p.speed > 8.9, `Bumped the switch on lane ${lane} at mark ${mark}`);
       }
-      assert(-p.pos.z >= 1221.48 && p.grounded && !p.isBailing);
+      assert(station(p) >= 679.34 && p.grounded && !p.isBailing);
       if (mark < 0) {
         assert(!button.bangUsed);
-        assert(Math.abs(p.pos.x - 379.03 - lane) < .01, 'A straight run must stay straight');
+        assert(Math.abs(survey(stern,p.pos).u - lane) < .01, 'A straight run must stay straight');
       } else {
         // The last line is deliberately at the very tip of the swing.
         if (lane <= -2.2) assert(button.bangUsed, `Missed on lane ${lane} at mark ${mark}`);
@@ -463,12 +483,34 @@ function treasury({ reset, tick, p, l }) {
   }
   console.log('Rolling spins on five lines past the switch', hits, '/ 70');
   assert(hits >= 66);
+
+  // The sideways approach to the switch depends on the turn round the
+  // guard. Try it first from that deck, then carry the jump into the turn.
+  for (const lighter of [false, true]) {
+    let clean = 0;
+    const holds = lighter ? [[.4, 4, 24], [1.1, 5, 22], [1.65, 3, 19]] : [[1.1, 5, 22]];
+    const lanes = lighter ? [-2.6, -.85] : [-1.4, -1.9, -.9];
+    for (const [early, hold, double] of holds) {
+      for (const x of lanes) for (const z of [0, .03, .06, .09, .12, .14]) {
+        const y = lighter ? 4.84 : 5.24;
+        reset(atStern((lighter ? 646.11 : 660.96) + z,x,y));
+        const steer = pilot({ boxes: true, early, hold, double });
+        for (let i = 0; i < 410 && !p.isBailing && p.state !== 'dead' && station(p) < 679.86; i++) tick(steer(p, l));
+        const boxes = l.crates.filter(c => !c.nitroBang && !c.alive && !c.pending).length;
+        if (boxes === 5 && button.bangUsed && station(p) >= 679.86) clean++;
+        else console.log('Start', x, z, early, 'boxes', boxes, 'switch', button.bangUsed, p.pos.toArray());
+      }
+    }
+    const runs = holds.length * lanes.length * 6;
+    console.log(lighter ? 'From the lighter' : 'From the deck', 'cleared all five and used the switch', clean, '/', runs);
+    assert.equal(clean, runs);
+  }
 }
 
-// Start at save 11. Hold Forward, steer right of the windlass, then left at
+// Start at the launch checkpoint. Hold Forward, steer right of the windlass, then left at
 // the fourth hoop. Check the fast and coasting lines with just two key presses.
 // The player has to ride the spar itself and pass the stump at the other end.
-function bowsprit({ reset, tick, p, l }) {
+function bowsprit({ data, reset, tick, p, l }) {
   const spar = l.setPieces.bodies.find(body => body.physical && body.mesh.name === 'Falling bowsprit · load bearing');
   assert(spar);
   for (const charge of [false, true]) {
@@ -478,7 +520,7 @@ function bowsprit({ reset, tick, p, l }) {
       assert(p.warpCheckpoint(l, 1));
       let solid, contact, rightUntil = 0, leftUntil = 0;
       for (let i = 0; i < 680; i++) {
-        const s = -p.pos.z - 560;
+        const s = station(p);
         if (spar.solid) solid ??= i;
         if (p.grounded && p.groundHit?.mesh === spar.mesh) contact ??= i;
         if (s >= 326 && p.grounded) break;
@@ -489,7 +531,7 @@ function bowsprit({ reset, tick, p, l }) {
         assert(!p.isBailing && p.state !== 'dead' && p.pos.y > 18, 'lost the launch at ' + s);
       }
       assert(contact > solid, 'the spar must settle before the first contact');
-      assert(-p.pos.z >= 886 && p.grounded && p.freeSkate && p.speed > 14, 'stopped at the broken stump');
+      assert(station(p) >= 326 && p.grounded && p.freeSkate && p.speed > 14, 'stopped at the broken stump');
       margins.push(contact - solid);
     }
     console.log(charge ? 'Holding Jump' : 'Coasting', 'ticks solid before contact', ...margins);
@@ -531,7 +573,7 @@ function bowsprit({ reset, tick, p, l }) {
 // Coast through the bank and break the six cases. Charge as the first
 // painted bar passes under the wheels. Sweep the response to the last thin
 // bar, including releases so late that the ramp itself launches the board.
-function kicker({ reset, tick, p, l }) {
+function kicker({ data, reset, tick, p, l }) {
   const marks = data.components.filter(c => c.nm === 'Jump the wash').map(c => {
     const at = [];
     for (let i = 0; i < c.vertices.length; i += 3) {
@@ -575,7 +617,7 @@ console.warn = (...args) => {
   if (!/sculpt could not load/.test(String(args[0])) || !String(args[1]).includes('fetch for ""')) warn(...args);
 };
 
-await withSkateRuntime(({ THREE, level: l, player: p, scene, CONST }) => {
+function run({ THREE, player: p, scene, CONST }, mode, data, l) {
   const dt = CONST.fixedStep;
   p.enterLevel(id);
   p.competitionMode = false;
@@ -587,6 +629,10 @@ await withSkateRuntime(({ THREE, level: l, player: p, scene, CONST }) => {
     l.time = time;
     l.update(0);
     const heading = side ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, -1);
+    if (at && !side) {
+      const {h} = survey(at[0]>300 ? stern : port,{x:at[0],z:at[2]});
+      heading.set(Math.sin(h*Math.PI/180),0,-Math.cos(h*Math.PI/180));
+    }
     p.respawn(l, true, false, at ? { position: new THREE.Vector3(...at), heading } : undefined);
     l.update(0);
     scene.updateMatrixWorld(true);
@@ -603,5 +649,19 @@ await withSkateRuntime(({ THREE, level: l, player: p, scene, CONST }) => {
     p.commitRenderStep(l);
     prev.consumeEdges();
   }
-  tasks[mode]({ reset, tick, p, l, dt });
-}, { animationScheme: 'D', levelEntry: { id, name: data.name, data } });
+  tasks[mode]({ data, reset, tick, p, l, dt });
+}
+
+// The animation suite is expensive to start. Named probes can share it.
+// Each one still gets a fresh world with its own clock and collisions.
+const first = passage(modes[0]);
+const entry = data => ({ id, name: data.name, data });
+await withSkateRuntime(engine => {
+  for (const [i,mode] of modes.entries()) {
+    console.log('Testing',mode);
+    const data = i === 0 ? first : passage(mode);
+    const level = i === 0 ? engine.level : new engine.Level(engine.scene,entry(data));
+    try { run(engine,mode,data,level); }
+    finally { if (i > 0) level.dispose(); }
+  }
+}, { animationScheme: 'D', levelEntry: entry(first) });

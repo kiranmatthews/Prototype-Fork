@@ -1,5 +1,6 @@
-// Exercise the initial layout with the real Player and Level, through controls alone.
+// Exercise the greybox with the real Player and Level, through controls alone.
 //   node tools/merchant-wreck-greybox/play.mjs [trial.json] [--collect|--rails] [--retries] [--trace]
+//   node tools/merchant-wreck-greybox/play.mjs --rigging [--keys]
 //   node tools/merchant-wreck-greybox/play.mjs --keys
 //   node tools/merchant-wreck-greybox/play.mjs --ride-out
 //   node tools/merchant-wreck-greybox/play.mjs --timing
@@ -13,15 +14,30 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
+import { grotto, port, stern, survey } from './chart.mjs';
 import { keyboardPilot, pilot } from './pilot.mjs';
 
 const args = process.argv.slice(2);
 const destination = args.find(a => a.startsWith('--record='))?.slice('--record='.length);
 const file = args.find(a => !a.startsWith('--')) ?? new URL('../../src/levels/merchant-wreck-greybox.json', import.meta.url);
 const data = JSON.parse(readFileSync(file, 'utf8'));
+// Collision can be correct even when the opening pose is wrong. The
+// bindings and the road must fall about the same hinge at the near edge.
+const spar = data.components.find(c => c.nm === 'Falling bowsprit · load bearing');
+const bands = data.components.find(c => c.nm === 'Bowsprit · banded length');
+assert.deepEqual(spar?.cue?.from, bands?.cue?.from, 'the stays must follow the spar');
+const [hingeX,hingeY,hingeZ] = spar.cue.from.pivot;
+const extent = axis => spar.vertices.filter((_,i) => i%3===axis).map(v => v + spar.p[axis]);
+assert(Math.abs((Math.max(...extent(0))+Math.min(...extent(0)))/2-hingeX)<.05 &&
+  Math.abs(Math.max(...extent(1))-hingeY)<.05 && Math.abs(Math.max(...extent(2))-hingeZ)<.05,
+  'bowsprit should tip from the centre of the near lip');
+
 const id = 'merchant-wreck-greybox', trace = args.includes('--trace');
 const recover = args.includes('--recover');
 const rideOut = args.includes('--ride-out');
+const rigging = args.includes('--rigging');
+assert(!rigging || !args.some(a => ['--timing', '--trial', '--sweep', '--collect', '--recover', '--retries', '--ride-out'].includes(a)),
+  'The rigging run climbs for the crystal and takes every high wire. Use --rigging with or without --keys.');
 assert(!rideOut || !args.some(a => ['--timing', '--trial', '--keys', '--sweep', '--collect', '--recover', '--retries'].includes(a)),
   'The mounted finish takes the cable route. Use --ride-out on its own.');
 assert(!recover || !args.some(a => ['--timing', '--trial', '--keys', '--sweep', '--rails', '--retries'].includes(a)),
@@ -29,7 +45,7 @@ assert(!recover || !args.some(a => ['--timing', '--trial', '--keys', '--sweep', 
 assert(!(args.includes('--rails') && (args.includes('--collect') || args.includes('--retries'))),
   'The rail route skips the freight and the loose boards. Test it separately.');
 assert(!args.includes('--keys') || !args.some(a => ['--timing', '--trial', '--collect', '--retries', '--rails'].includes(a)),
-  'Use --keys by itself for the direct route.');
+  'Use --keys for the direct route or --rigging --keys to go high.');
 const collect = { boxes: true, crystal: true };
 // Nine release positions on each of three routes. Rotate the holds independently
 // of the start phase so the same early jump can meet a different part of a stroke.
@@ -57,7 +73,7 @@ const cases = args.includes('--sweep') ? sweep() : args.includes('--trial') ? [
   { early: .73, hold: 6, offset: 147, ...collect, ollie: .4 },
   { early: 1.53, hold: 5, offset: 208, ...collect, ollie: -.4 },
 ] : [{
-  ...(recover || args.includes('--collect') ? collect : {}), rails: rideOut || args.includes('--rails'), rideOut,
+  ...(recover || args.includes('--collect') ? collect : { crystal: rigging }), rails: rigging || rideOut || args.includes('--rails'), rigging, rideOut,
   retries: args.includes('--retries'), keys: args.includes('--keys'),
 }];
 
@@ -90,19 +106,21 @@ function miss(p, cp) {
   const {x, y, z} = p.pos;
   const across = {x: 1}, forward = {y: 1}, ride = {y: 1, jump: true};
   switch (cp) {
-    case 0: if (-z > 81) return across; break;
-    case 1: if (-z > 185) return forward; break;
-    case 2: if (-z > 298 && p.state !== 'grind') return forward; break;
-    case 3: if (-z > 453) return ride; break;
-    case 4: if (x > 72) return across; break;
-    case 5: if (x > 149.25) return {}; break;
-    case 6: if (x > 247) return across; break;
-    case 7: if (x > 318.55 && y > 15) return across; break;
-    case 8: if (x > 403) return across; break;
-    case 9: if (-z > 622) return forward; break;
-    case 10: if (-z > 732) return forward; break;
-    case 11: if (-z > 1094) return ride; break;
-    case 12: if (-z > 1190) return forward; break;
+    case 0: if (survey(port,p.pos).s > 81) return across; break;
+    case 1: if (survey(port,p.pos).s > 185) return forward; break;
+    case 2: if (survey(port,p.pos).s > 298 && p.state !== 'grind') return forward; break;
+    case 3: if (survey(grotto,p.pos).s > 107) return {}; break;
+    case 4: if (survey(grotto,p.pos).s > 247) return across; break;
+    case 5: if (-z > 453) return ride; break;
+    case 6: if (x > 40) return across; break;
+    case 7: if (x > 149.25) return {}; break;
+    case 8: if (x > 243) return across; break;
+    case 9: if (x > 311.15 && y < 12) return {}; break;
+    case 10: if (x > 403) return across; break;
+    case 11: if (survey(stern,p.pos).s > 64) return forward; break;
+    case 12: if (survey(stern,p.pos).s > 110) return {x:-1}; break;
+    case 13: if (survey(stern,p.pos).s > 542) return ride; break;
+    case 14: if (survey(stern,p.pos).s > 648) return forward; break;
   }
 }
 
@@ -113,7 +131,7 @@ function missYards(options) {
     ['hoist', (x, y) => x > 315 && y > 18.2, 310.18],
     ['lower yard', (x, y) => x < 311 && y > 21, 304],
     ['upper yard', (x, y) => x < 302 && y > 23, 295.5],
-    ['nest', (x, y) => x < 291 && y > 25, 295.5],
+    ['nest', (x, y) => x > 301.8 && x < 305 && y > 28.6, 295.6],
   ];
   let falling = false, next = 0, move = pilot(options), brakeTail = 0;
   return {
@@ -130,7 +148,7 @@ function missYards(options) {
         if (q.grab) brakeTail = 6;
         return q;
       }
-      if (l.activeCheckpoint !== l.checkpoints[6]) return move(p, l);
+      if (l.activeCheckpoint !== l.checkpoints[8]) return move(p, l);
       const [from, ready, target] = drops[next];
       if (p.grounded && ready(x, y)) falling = true;
       if (!falling) return move(p, l);
@@ -181,9 +199,11 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
     scene.updateMatrixWorld(true);
     assert(!p.hasCrystal && !l.crystalPickup.collected && !p.cratesBroken && !l.activeCheckpoint, 'fresh start');
     const yards = recover ? missYards(options) : null;
-    let press = yards?.press ?? (options.keys ? keyboardPilot() : pilot(options)), prev = {}, dead = false, failing = null;
+    let press = yards?.press ?? (options.keys ? keyboardPilot(options) : pilot(options)), prev = {}, dead = false, failing = null;
     let n = 0, idle = 0, cp = 0, grinds = 0, grabs = 0, speed = 0;
     const retried = new Set(), splits = [];
+    const sails = new Set(), purchases = new Set();
+    let transfers = 0;
     // Measure from collision becoming live, including the timber's last rebound.
     // A retry rewinds any crossing ahead of the checkpoint. Count its next landing too.
     const crossings = l.setPieces.bodies
@@ -193,7 +213,7 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
     const status = () => [time(), 's', pos(), p.state, p.cratesBroken + '/' + count, 'CP', cp].join(' ');
     const was = p.pos.clone();
     const measure = args.includes('--measure') ? measureFlights(dt) : null;
-    while (p.state !== 'finished' && n * dt < (options.retries ? 560 : 265)) {
+    while (p.state !== 'finished' && n * dt < (options.retries ? 660 : 340)) {
       if (options.retries && !dead && !retried.has(cp) && !failing) {
         failing = miss(p, cp);
         if (failing) console.log('Miss', status());
@@ -208,7 +228,11 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
       was.copy(p.pos);
       p.beginFixedStep();
       recorder.record(input, p.camDir);
+      const transfer = p.spineTransferDiagnostics.number;
       p.step(dt, input, l);
+      if (p.spineTransferDiagnostics.number > transfer) transfers++;
+      if (p.ladderGrip) sails.add(p.ladderGrip.ladder);
+      if (p.ropeObj) purchases.add(p.ropeObj);
       if (p.bailFeedback) recorder.recordBail(p.bailFeedback);
       l.update(dt);
       p.flushLevelCrateRewards(l);
@@ -241,8 +265,8 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
       if (dead) {
         assert.equal(checkpoint(), cp, 'changed checkpoint on retry');
         assert.equal(p.cratesBroken, l.activeCheckpoint?.savedCratesBroken ?? 0, 'restore the banked tally');
-        if (options.crystal && cp >= 7) assert(l.crystalPickup.collected, 'lost the crystal on a retry');
-        if (options.boxes && cp === 9) assert(l.crates.filter(c => c.wasOutline).every(c => c.pending), 'reset the dispatches');
+        if (options.crystal && cp >= 10) assert(l.crystalPickup.collected, 'lost the crystal on a retry');
+        if (options.boxes && cp === 11) assert(l.crates.filter(c => c.wasOutline).every(c => c.pending), 'reset the dispatches');
         console.log('Return', status());
         retried.add(cp);
         dead = false;
@@ -265,9 +289,22 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
       }
     }
     console.log(status(), 'grinds', grinds, 'pull-ups', grabs, 'peak', speed.toFixed(2), 'm/s');
+    console.log('Transfers', transfers, 'swing ropes', purchases.size, 'nets and ladders', sails.size);
     console.log('Checkpoint splits in seconds', splits.join(' '));
     assert.equal(p.state, 'finished', status());
     assert.equal(crossings.length, 4, 'the cargo, both halves of the mast and the spar');
+    const expected = options.rails ? 3 : 5;
+    assert(options.retries ? transfers >= expected : transfers === expected,'missed transfer '+status());
+    if (options.rails) {
+      assert(grinds >= (options.rideOut ? 5 : 6), 'missed a cable or the second catch');
+      assert(sails.size >= 5, 'missed the climb across the gaff');
+    }
+    if (!options.offset && !options.retries) {
+      // Recovering from the nest collects the crystal, then drops to the deck
+      // before the last swing. On the return, the lift goes straight to the exit.
+      const swings = options.rigging ? 5 : recover ? 3 : options.crystal ? 4 : 2;
+      assert.equal(purchases.size, swings, 'swing sequence');
+    }
     const leads = crossings.map(({ body, leads }) => {
       assert(leads.length && Math.min(...leads) > 0, 'missing crossing ' + body.mesh.name);
       return leads.join('/');
@@ -281,7 +318,6 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
     assert.equal(cp, l.checkpoints.length, 'skipped a checkpoint');
     yards?.verify();
     if (options.retries) assert.equal(retried.size, cp+1, 'missed a restart');
-    if (options.rails) assert(grinds >= 4, 'missed a cable or the second catch');
     if (options.rideOut) assert(p.freeSkate && !grabs, 'lost the board on the approach to the bank');
     if (options.crystal) assert(l.crystalPickup.collected, 'missed the crystal');
     if (options.boxes) {

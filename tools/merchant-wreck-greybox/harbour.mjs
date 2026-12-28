@@ -1,6 +1,9 @@
+import { wreck } from './wreck.mjs';
 // Sightlines off the road. Large planes, timber sections and silhouettes.
 // Each is a drawing in the editor. None of these shapes can carry a rider.
-import { Body, C, leg, range, group, weights } from './dockyard.mjs';
+import { caves } from './cavern.mjs';
+import { stern, port, sweep, portPoint } from './chart.mjs';
+import { Body, C, leg, range, group, weights, components } from './dockyard.mjs';
 import { hash, pick, lerp } from '../ripcord-river-greybox/kit.mjs';
 
 const salt = '#ecddbd', tile = '#ae5a49', wall = '#ca9b7c', sail = '#f7e5bd';
@@ -24,7 +27,7 @@ function water(d) {
   function ripple(b, x, z, w, depth, y, color, slant = 0) {
     b.quad([x-w,y,z+depth], [x+w,y,z+depth], [x+w+slant,y,z-depth], [x-w+slant,y,z-depth], color);
   }
-  for (const [x, z, w, depth] of [[0,-95,115,142],[0,-338,123,125],[192,-553,323,116],
+  for (const [x, z, w, depth] of [[-154,-149,112,108],[-72,-338,168,125],[192,-553,323,116],
     [448,-768,160,98],[403,-1012,157,146],[379,-1278,147,117]]) {
     const b = new Body('Tide · sun on the chop');
     for (let i = 0; i < 74; i++) {
@@ -37,10 +40,16 @@ function water(d) {
   }
   // Continuous shallows under the piers. The outer contour varies between
   // stations to keep a bright cross-line from reading as another take-off.
-  for (const [x, z, w, a, end, side] of [[0,0,15,-24,540], [0,-560,13,-42,458,true],
-    [450,-560,17,2,333], [379,-542,17,478,702]]) {
+  for (const [x, z, w, a, end, side, quay] of [[0,0,15,245,540], [0,0,15,-24,323,false,true], [0,-560,13,-42,458,true],
+    [450,-560,17,2,333], [450,-560,17,478,702]]) {
     const b = new Body('Shoals');
-    const at = (s, u, lift) => side ? [x+s,tide+lift+.014,z+u] : [x+u,tide+lift,z-s];
+    const at = (s, u, lift) => {
+      if(x===450) {
+        const [a,b]=stern.world(s,u);
+        return [a,tide+lift,b];
+      }
+      return quay ? portPoint(s,u,tide+lift) : side ? [x+s,tide+lift+.014,z+u] : [x+u,tide+lift,z-s];
+    };
     let last;
     for (const [i, s] of range(a,end,9).entries()) {
       const r = (e,k) => e*w*(.89+.39*hash(z,i,e,k));
@@ -67,10 +76,10 @@ function water(d) {
 function coast(d) {
   d.scene(22, 'Breakwaters');
   for (const [x, z, w, h] of [
-    [-109,-42,133,47],[129,-35,151,81],[-84,-203,91,56],[119,-241,92,63],
-    [138,-374,67,31],[-171,-428,135,67],[-111,-641,133,62],[49,-671,125,44],
+    [-192,42,116,47],[129,-35,151,81],[-260,-203,82,56],[119,-241,92,63],
+    [138,-374,67,31],[-214,-445,114,67],[-111,-641,133,62],[49,-671,125,44],
     [183,-735,138,63],[307,-726,102,41],[590,-673,122,71],[540,-808,90,39],
-    [339,-866,111,55],[284,-974,96,65],[498,-1052,100,70],[487,-1187,97,46],
+    [339,-866,111,55],[284,-974,96,65],[498,-1052,100,70],[525,-1193,96,58],
     [291,-1211,84,55],[396,-1362,176,72],
   ]) {
     const b = new Body('Headland');
@@ -87,7 +96,7 @@ function coast(d) {
     d.body(b, { castShadow: false });
   }
   // The stripe and the little pitched roof are recognisable from the other side of the ship.
-  for (const [x,z,y] of [[-71,-420,39],[186,-714,66],[493,-1050,66],[308,-1225,50]]) {
+  for (const [x,z,y] of [[186,-714,66],[493,-1050,66],[308,-1225,50]]) {
     const b = new Body('Harbour light');
     for (const i of [0,1,2,3]) b.drum([x,y-22+i*11,z], 8-i, 7-i, 11, 9, i%2 ? tile : salt);
     b.drum([x,y+22,z], 6.6, 6.6, 1.6, 9, C.hull);
@@ -123,9 +132,9 @@ function rig(b, x, z, base, h, w, stripe) {
 
 function fleet(d) {
   d.scene(23, 'The roadstead');
-  for (const [x,z,h,a] of [[-33,-115,34,46],[40,-149,56,-29],[-58,-307,40,23],
-    [-47,-417,44,16],[54,-478,49,-39],[214,-640,55,-10],[251,-676,48,46],
-    [531,-730,62,15],[477,-911,53,-14],[307,-1077,55,23],[329,-1196,36,45]]) {
+  for (const [x,z,h,a] of [[-64,-131,34,46],[-221,-155,56,-29],[-212,-291,40,23],
+    [214,-640,55,-10],[251,-676,48,46],
+    [531,-730,62,15],[510,-931,53,-14],[307,-1077,55,23],[329,-1196,36,45]]) {
     const b = new Body('Fleet · profile');
     b.box([x,-2,z], [h*.93,h*.22,h*.27], 0, C.hull, { taper: 1.28 });
     b.box([x,h*.11-1.4,z], [h*1.21,1.4,h*.35], 0, wall);
@@ -142,10 +151,15 @@ export function harbour() {
   coast(d);
   fleet(d);
   // The three parts of the harbour are separate from the playable editor groups.
+  const market = components.length;
   customs(d);
+  sweep(port, components.slice(market));
+  caves(d);
   broadside(d);
   interior(leg('hold'));
-  shipyard(leg('escape'));
+  const transom = components.length;
+  shipyard(leg('quay'));
+  sweep(stern, components.slice(transom));
 }
 
 function customs(d) {
@@ -237,8 +251,7 @@ function customs(d) {
     for (const s of range(a,z,10)) block(b,s-.51,s+.51,0,31,20.3,21.5,C.oak);
     body(b);
   }
-  // The next load is torn free above the pilot house. It leaves the
-  // vertical silhouette of the ship visible through the opening.
+  // The bell tears loose and drops away on both sides of the ravine.
   for (const e of pair) {
     const wing = new Body('Pilot house · tear the awning');
     const u = e*9.6;
@@ -253,7 +266,7 @@ function customs(d) {
 }
 
 function broadside(d) {
-  d.scene(26, 'HMS Crown · port battery');
+  d.scene(26, 'The Crown · port battery');
   const { block, body, point } = d;
   // The ship reads as a single broadside from the mole. Its cutaway is
   // 46 m beyond the near skin, enough room for the widest side camera.
@@ -277,22 +290,26 @@ function broadside(d) {
     for (const x of [a+1,z-1]) block(b,510.75,518,x,1.82,-6,top+1.78,C.hull);
     body(b);
   }
-  for (const [x,s,y,h,w] of [[-27,516,17,60,50],[59,516,16,91,86],[115,516,14,60,46],
-    [224,512,8,52,69],[310,516,16,93,97],[404,516,20,73,57]]) {
-    const mast = new Body('Broadside · pale canvas');
-    rig(mast,x,-s,y,h,w,C.flag);
-    body(mast, { doubleSided: true });
-  }
+  wreck(d,beam);
   const b = new Body('Broken gun port');
   for (const e of pair) {
     const u = e*11.8;
-    block(b,512,539,u,5.4,-7,21.8,C.hull);
+    block(b,512,e<0?539:526,u,5.4,-7,21.8,C.hull);
+    if (e>0) block(b,526,539,u,5.4,-7,8.3,C.hull);
     block(b,511,513,u,3.7,-6,22.6,C.oak);
     for (const y of [4,8.5,16.35,19]) block(b,510.61,514,u,4,y,y+.73,C.brass);
     beam(b, point(512,u,12.8), point(512,e*5,21.6),1.75,C.oak);
-    block(b,537.8,547,e*7.6,2.37,-6,17.3,C.oak);
-    for (const y of [6.14,11.8,16.2]) block(b,537.5,547,e*7.6,2.69,y,y+.82,C.brass);
+    block(b,537.8,547,e*7.6,2.37,-6,e<0?17.3:8.3,C.oak);
+    for (const y of (e<0?[6.14,11.8,16.2]:[6.14])) block(b,537.5,547,e*7.6,2.69,y,y+.82,C.brass);
   }
+  // As the shutter rises, the starboard casing gives way. By the time
+  // the runner steps into the cutaway there is a real hole for the eye.
+  const casing = new Body('Gun port · lose the cheek');
+  block(casing,526,539,11.8,5.4,8.3,21.8,C.hull);
+  block(casing,537.8,547,7.6,2.37,8.3,17.3,C.oak);
+  for (const y of [11.8,16.2]) block(casing,537.5,547,7.6,2.69,y,y+.82,C.brass);
+  body(casing,{cue:d.cue(542.85,{delay:.26,shake:.24,seconds:.92,gone:true,dust:2,
+    to:{move:[4.5,-25.3,0],turn:-28,axis:[0,0,1],pivot:point(535,13,9)}},9)});
   block(b,510.5,515,0,32.2,20,24.4,C.hull);
   block(b,510,515,0,32.85,23.4,24.3,C.brass);
   block(b,509.36,510.55,0,6.8,18.8,25.6,C.brass,0,{roll:45});
@@ -333,10 +350,36 @@ function interior(d) {
     }
     body(b);
   };
-  bays(8,94,9,6);
-  bays(94,164,10.4,5);
-  bays(164,198,5.3,2);
-  bays(263,280,6.45,1);
+  // Leave a single torn port behind the tackles. With regular ribs, a
+  // swinging rope passes over a dark upright just as the rider lets go.
+  bays(8,55,9,4);
+  const window = new Body('Sail loft · view through the missing ribs');
+  block(window,55,85,-10.5,2.4,-8,3.95,C.hull);
+  block(window,55,85,-10.5,2.8,3.9,4.49,C.oak);
+  block(window,55,85,-10.5,2.4,19.73,21.23,C.hull);
+  block(window,55,85,-10.5,3.3,20.4,20.91,C.brass);
+  body(window);
+  bays(85,94,9,1);
+  bays(94,154,10.4,5);
+  // A missing section of the far skin puts the full air against the lagoon.
+  // Keep the crosspiece above the head of a rider on the highest backstay.
+  bays(154,165.6,7.5,1);
+  const breach = new Body('Bilge · torn away above the water');
+  block(breach,165,212,-10.4,2.4,-8,-1.35,C.hull);
+  block(breach,165,212,-10.4,2.68,-1.38,-.74,C.oak);
+  block(breach,165,212,-10.4,2.47,18.65,21.22,C.hull);
+  block(breach,165,212,-10.4,2.7,18.22,18.86,C.oak);
+  for (const x of [166,174.5,187.4,200.3,211.5]) {
+    block(breach,x-.77,x+.77,-9.15,1.4,17.13,21.9,C.oak);
+    block(breach,x-.9,x+.9,-9.15,1.6,17.35,17.75,C.brass);
+  }
+  for (const x of [166,211.5]) {
+    const towards = x === 166 ? 1 : -1;
+    block(breach,x-.92,x+.92,-9.52,2,-8,19.2,C.hull);
+    beam(breach,point(x,-9.38,13.65),point(x+5.4*towards,-9.38,18.91),1.24,C.oak);
+  }
+  body(breach);
+  bays(276,280,6.45,1);
   bays(330,356,18.4,2);
   // The player can turn back toward port from the chart room. Stop the last
   // rib before it can get between that crossing and the chase camera.
@@ -355,8 +398,8 @@ function interior(d) {
   }
   body(winch);
   const keel = new Body('Keel · edge on');
-  for (const [a,z,y] of [[8,31,9],[43,62,9],[80,105,10.4],[105,162,10.4],[165,205,5.3],
-    [214,224,5.3],[254,268,6.45],[281,311,6.45],[326,358,18.4],[384,406,18.4],[424,444,19.35]]) {
+  for (const [a,z,y] of [[8,31,9],[43,62,9],[80,105,10.4],[105,154,10.4],[154,165.6,7.5],
+    [214,237,5.3],[267,281,6.45],[294,311,6.45],[326,358,18.4],[384,406,18.4],[424,430.5,19.35]]) {
     for (const x of range(a+1.23,z-1.23,10)) {
       block(keel,x-.95,x+.95,0,5.1,y-1.84,y-1,C.oak);
       block(keel,x-.62,x+.62,0,5.28,y-1.73,y-1.41,C.brass);
@@ -365,13 +408,12 @@ function interior(d) {
   }
   body(keel);
 
-  // Frame the climb against a clear opening. The high view back to the
-  // left also sees the remains of the waterline it has just come through.
+  // Frame the full climb against a clear opening, down to the waterline.
   const high = new Body('High stays · open sky');
   for (const s of [282,329]) {
     const u=-10;
-    beam(high,point(s,u,4),point(s,u,28),1.38,C.hull);
-    beam(high,point(s,u,27),point(s+(s<300?9:-9),-6,31.5),1.15,C.oak);
+    beam(high,point(s,u,4),point(s,u,36),1.38,C.hull);
+    beam(high,point(s,u,31),point(s+(s<300?9:-9),-6,36.5),1.15,C.oak);
     block(high,s-.8,s+.8,u,1.6,22,22.6,C.brass);
   }
   block(high,280,330,-10.5,2, -8,3.55,C.hull);
@@ -412,7 +454,7 @@ function shipyard(d) {
       const x = (t===68 ? 15.3 : 12.7)*e, top = t<130 ? 18.6 : 24;
       block(gallery,t-.9,t+.9,x,1.8,-7,top,C.oak);
       block(gallery,t-1,t+1,x,2,top-1.72,top-1.07,C.brass);
-      beam(gallery,point(t,x,top-12),point(t,4.75*e,top-4),.74,C.hull);
+      beam(gallery,point(t,x,top-12),point(t,4.75*e,top-(t===170 ? 6 : 4)),.74,C.hull);
     }
   }
   body(gallery);

@@ -1,5 +1,6 @@
 // The Merchant Wreck (Grey Box) is an independent development course and an Unreal port reference.
-// It starts on the quay toward -Z, runs along +X through the hold and leaves via a bending slipway.
+// Round the customs quay, run towards the camera through the sluice and board the wreck in the lagoon.
+// Cross the hulls in side view, then turn towards the head-on transfers and the winding slipway.
 // The course uses flat colours for play cues. See docs/MERCHANT_WRECK_GREYBOX.md for the survey.
 //
 // The two JSON files are the editable sources, one component per line. Keep edits here or export

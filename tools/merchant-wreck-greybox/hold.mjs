@@ -1,3 +1,5 @@
+import { tackles } from './halyards.mjs';
+import { ribs } from './ribs.mjs';
 import { leg, Body, C, liftSpeed, weights, winchCycle, winchLead, winchMotion } from './dockyard.mjs';
 import { holdFracture, mastFall, crownHoist } from './works.mjs';
 
@@ -15,10 +17,10 @@ export function hold() {
     });
     wall('Width of the gun deck', 14, 435, -13, 66, .6, sign * 1.18, C.oak, hidden);
   }
-  // Keep the cutaway continuous through the falling hatch and recoil bridge.
-  // Overlap the full weights to cut on a safe floor. A feather down to zero brings
-  // the chase camera back between two side views and can lose the player.
-  shot('Gun ports', 3, 295, { above: 4.78, distance: 19.5, lead: .3, fov: 49, radius: 9 });
+  // One view along the cut face. Keep the lip, the flight and the next
+  // wall the same size. No cut as the hoist changes direction.
+  shot('Gun ports · through the cutaway', -.5, 450, { height: 1.3, above: 3.28, distance: 27.2,
+    lead: .046, fov: 56, width: 32, radius: 14.4 });
   const deck = (nm, a, b, y, options = {}) => floor(nm, a, b, y, 5.4, 0,
     { color: C.pier, piers: false, feetOnly: true, ...options });
 
@@ -50,11 +52,7 @@ export function hold() {
   lip(54.75, 12.31, 5.4, 0, { drop: true });
   enemy('Stevedore · work the plank', 51.7, 0, 9, 2.25, 2.2);
   lip(62, 9, 5.4);
-  arc(60.6, 67.25, 9, 9.72);
-  deck('Covered hatch', 65.12, 76.8, 9.72, { color: C.cargo });
-  fruit(70.4, 0, 10.68);
-  lip(76.8, 9.72, 5.4);
-  arc(75.55, 82, 9.72, 10.4);
+  tackles(d);
   deck('Loose stores', 79.98, 105, 10.4);
   load('High and dry', 88, 0, 10.4, ['wmw', 'w w']);
 
@@ -63,7 +61,7 @@ export function hold() {
   // Slower players have room for a fresh start on either length of clear deck.
   scene(7, 'The chain locker');
   checkpoint('At the winch', 99.5, 10.4);
-  deck('Cable bed', 105, 163, 10.4, { color: C.cargo });
+  deck('Cable bed', 105, 154, 10.4, { color: C.cargo });
   // The winch posts stand on the block's centre line. Put that line
   // behind the runner and carry the weight out to the near edge of the deck.
   for (const [index, s] of weights.entries()) {
@@ -80,55 +78,49 @@ export function hold() {
     fruit(s + 4.1, 0, 11.35);
   }
   // A chain pulls the hatch out. Both running off the lip and riding it down reach one fixed floor.
-  lip(163, 10.4, 5.4, 0, { drop: true });
+  lip(154, 10.4, 5.4, 0, { drop: true });
   const trap = new Body('Floor tears out');
-  block(trap, 163, 175, 0, 5.4, 9.6, 10.4, C.loose);
+  block(trap, 154, 165.6, 0, 5.4, 9.6, 10.4, C.loose);
   // Tip the near side down as the chain pulls the hatch away from the
   // camera. Clear the back of the landing before dipping below its top.
-  const release = cue(158, {
+  const release = cue(149.8, {
     delay: .73, seconds: .5, ease: 'slide', gone: true, dust: 3,
-    to: { turn: 38, pivot: point(175, -2.7, 10.4), axis: [1, 0, 0], move: [0, -7.5, -15] },
-  });
+    to: { turn: 38, pivot: point(165.6, -2.7, 10.4), axis: [1, 0, 0], move: [0, -7.5, -15] },
+  }, 19);
   body(trap, { solid: true, cue: release });
   // Rattle the ironwork while the player is running on it. Shaking the solid
   // mesh itself changed the contact height with the rendering frame rate.
   const bolts = new Body('Hatch catches · shake loose');
-  for (const s of [164.2, 167.4, 170.6, 173.8]) {
+  for (const s of [155.2, 158.2, 161.2, 164.2]) {
     block(bolts, s - .19, s + .19, 0, 5.72, 9.55, 10.43, C.iron);
     block(bolts, s - .11, s + .11, 2.9, .22, 9.75, 10.18, C.brass);
   }
   body(bolts, { cue: { ...release, dust: 0, shake: .66 } });
-  deck('Bilge · catch', 163, 205, 5.3, { color: C.sole });
-  for (const s of [171, 175.5]) fruit(s, 0, 6.25);
-  load('Under the winch', 180.2, 0, 5.3, ['ww', 'w']);
-
-  scene(8, 'A hole below water');
-  checkpoint('Pump room', 190, 5.3);
-  // A double over a bright strip of water before three quick, level hops. No timer on the first take-off.
-  lip(205, 5.3, 5.4, 0, { long: true });
-  arc(203.7, 213.2, 5.3, 5.3, 0, 0, 3.35, 6);
-  deck('Split hatch', 211.35, 224, 5.3);
+  deck('Bilge · catch', 154, 165.6, 7.5, { color: C.sole });
+  scene(8, 'The ships inside the ship');
+  checkpoint('Bilge · the four hulls', 162.9, 7.5);
+  arrow(165, 0, 7.5, 0, 1.02, C.brass);
+  for (const s of [166.2,168.4]) fruit(s, 0, 8.5);
+  ribs(d);
   holdFracture(d);
-  for (const [i, s] of [227.25, 236.35, 245.1].entries()) {
+  for (const [i, s] of [240.25, 249.35, 258.1].entries()) {
     const y = 5.3 + i * .36;
     moving('Keel splinter ' + (i + 1), s, s + 5.65, y, 5, 0, { shake: 2.01 - i * .06, speed: 34 });
     arc(s - 4.5, s + 2, i ? y - .36 : y, y);
   }
-  lip(224, 5.3, 5.4);
-  arc(249.55, 256.5, 6.02, 6.45);
-  deck('Chain release', 254.15, 268.6, 6.45, { color: C.cargo });
-  bridge('Recoil bridge', 268.6, 6.45, 12.8, 5.3, 0, { hold: 3.25 });
-  for (const s of [271, 275, 279]) fruit(s, 0, 7.4);
-  deck('Mast foot', 281.4, 311, 6.45);
-  load('Below the crown', 291.5, 0, 6.45, ['ww', ' w']);
+  lip(237, 5.3, 5.4);
+  arc(262.55, 269.5, 6.02, 6.45);
+  // A pile under the wire bounced a fast rider into the upright bridge.
+  // Lay the cases end to end at the landing. Let the wet deck bleed the
+  // last of the speed before the player steps off and spins the latch.
+  deck('Chain release', 267.15, 281.6, 6.45, { color: C.cargo, groundSpeedLimit:8.65 });
+  load('Below the crown', 277.64, 0, 6.45, ['www']);
+  bridge('Recoil bridge', 281.6, 6.45, 12.8, 5.3, 0, { hold: 3.25 });
+  for (const s of [284, 288, 292]) fruit(s, 0, 7.4);
+  deck('Mast foot', 294.4, 311, 6.45);
 
   scene(9, 'The royal hoist');
   checkpoint('Hoist landing', 298.5, 6.45);
-  // Read this shot both ways. From below, keep the crystal above the save
-  // in frame. From the lower yard, show the hoist even at the bottom of
-  // its stroke. Match the runner's screen X across both changes of angle.
-  shot('Look up the return above the winch', 274, 338,
-    { height: 1.55, pan: -28, above: 5.5, distance: 44.5, lead: .30, radius: 11 });
   crownHoist(d);
   lip(311, 6.45, 5.4);
   arc(309.55, 315.7, 6.45, 6.7);
@@ -138,19 +130,29 @@ export function hold() {
     { axis: 'y', amp: 6.6, ...winchMotion(liftSpeed, 3.6208) },
     [[315.42, 315.77], [316.15, 316.39], [319.99, 320.34]]);
   arc(320.15, 326.35, 19.58, 18.4);
-  deck('Quarterdeck', 323.63, 358, 18.4);
-  // Getting off right is easy. Jump back left high, go against the run and double back over the same rungs.
+  // The near end of the landing catches a long swing from overhead.
+  // Leave a break between the lift and the deck for a clear jump.
+  deck('Quarterdeck', 322.32, 358, 18.4);
+  // From the rising hoist look back across the two yards. Catch the bell
+  // rope, climb, then reverse direction up over the yards. The storm
+  // pennant takes the runner right over the hoist onto the quarterdeck.
   deck('Lower yard', 306.1, 310.55, 21.2, { color: C.sole, h: .7 });
   deck('Upper yard', 297.8, 302, 23.2, { color: C.sole, h: .7 });
-  deck('Crow’s nest', 286.5, 293.1, 25.5, { color: C.lift });
-  put('crystal', 'The crown', point(289.2, 0, 25.5));
-  for (const [s, y] of [[312.05, 23.28], [308.25, 22.14], [304, 25.1], [299.9, 24.14], [295.4, 27.45]]) fruit(s, 0, y);
+  deck('Bell platform', 286.5, 293.1, 21.1, { color: C.sole, h: .75 });
+  put('ropeswing', 'Bell rope · climb', point(291.7, 0, 33.8),
+    { yaw: 0, len: 10.64, amp: .24, speed: 1.77, phase: .76 });
+  deck('Crow’s nest', 296.85, 308.11, 28.74, { color: C.lift, h: .66 });
+  lip(308.11, 28.74, 5.4);
+  put('crystal', 'The crown', point(302.24, 0, 28.74));
+  put('ropeswing', 'Storm pennant · leap', point(314.08, 0, 35.3),
+    { yaw: 0, len: 7.65, amp: .43, speed: 1.7, phase: 2.43 });
+  for (const [s, y] of [[312.05, 23.28], [308.25, 22.14], [304, 25.1], [299.9, 24.14], [295.4, 25.85],
+    [291.7, 26.1], [291.7, 28.04], [291.7, 29.98], [295.1, 31.35],
+    [305.5, 29.67], [309.35, 32.02], [312.26, 34.13], [318.38, 29.8], [322.16, 25.5]]) fruit(s, 0, y);
   load('Cabin account', 331.9, 0, 18.4, ['ww', 'ww']);
 
   // The mainmast falls out of the painting and across the split in the deck.
   scene(10, 'The mainmast');
-  shot('Watch the mast fall', 316, 396, { height: 6, pan: 26, distance: 36, above: 4, lead: .31, radius: 9 });
-  shot('Last yard', 376, 464, { distance: 20, above: 4.2, lead: .27, radius: 5, width: 15 });
   checkpoint('The split', 340.35, 18.4);
   mastFall(d);
   for (const s of [359.5, 363.5, 367, 376, 381.5]) fruit(s, 0, 19.34);
@@ -165,8 +167,12 @@ export function hold() {
   arc(419.8, 426.5, 19.45, 19.35);
   // At the bottom of the stroke the yard sits 1.35 m below the transom.
   // Carry the shelf 42 cm farther out so an early tap still lands at a run.
-  deck('Through the transom', 424.13, 443.5, 19.35, { color: C.cargo });
-  lip(443.5, 19.35, 5.4, 0, { drop: true });
+  deck('Through the transom', 424.13, 430.5, 19.35, { color: C.cargo });
+  // Bring the feet down before the view turns out of the ship. A free
+  // fall at the turn put the landing at the bottom of the screen.
+  put('ramp', 'Down to the logbook', point(437, 0, 16), {
+    w: 5.4, len: 13, rise: 3.35, yaw: 90, color: C.cargo, tex: 'solid', feetOnly: true,
+  });
   floor('Turn aft', 443.5, 456.5, 16, 11.6, 0, { color: C.sole, feetOnly: true, base: -7 });
   wall('Transom · end stop', 456.5, 458.5, -7, 36, 12.8, 0);
   arrow(450.5, -.3, 16, -90, 1.6, C.brass);

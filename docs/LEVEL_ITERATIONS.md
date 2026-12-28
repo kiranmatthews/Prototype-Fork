@@ -21324,3 +21324,65 @@ had 14 boxes at checkpoint 12, 22 at 13 and 33 at 14.
 
 The level checks, focused tide tests, production build and release size
 check passed. The campaign level and movement settings are unchanged.
+
+## 2026-12-28 — The Merchant Wreck, Lantern Lagoon and the rigging
+
+**54 minutes from the follow-up to the first playable course with both
+transfer lines.** The first continuous high run reached the gate six
+minutes later. The [chart and play notes](MERCHANT_WRECK_GREYBOX.md)
+cover the revised 2.02 km from the scale house to the counting house.
+
+The port bends around the weights. A suspended bridge turns the player
+towards the camera. On the far side of checkpoint 3 a loose shot breaks
+four roof trusses. Run around three broken timbers before the shot goes
+straight on into the sump. A 36-tick head start for the shot still left
+time to escape on foot. Stopping let it catch the runner. The turn onto
+an oblique net opens the first view of the ship in the cave.
+
+Four stretches of special framing remain from the earlier fourteen. The
+chase shows the pursuer, the lookout frames the wreck and the cutaway
+opens the side of the hull. A higher angle over the gaff keeps the stay
+and barges in sight together. The same camera follows the stevedore,
+weights, transfers, crystal and split mast in the hold. The cave wall
+behind the flying jib hid the rider, so I opened that part of the wall.
+A 13 m slope into the chart room brought the peak turn there down from
+42° to 17° per second.
+
+The first swing moves against the sling. All 22 approaches caught the
+knot. Nineteen used the net and three cleared it. Two more swings span
+the torn sail in the hold. A missed jump there puts the player below
+the next room, with a net back up to the running line.
+
+Drop into the four hulls and tap across three common lips. Catch the
+backstay on the last air, jump the bindings and catch the flying jib.
+Or brake on the sand and play four jumps a second apart. The two lines
+meet at the same spin latch. The last two transfers run away from the
+camera under a high stay. Miss any of the five and a return swing gives
+another chance. Skipping one deliberately cost about four seconds.
+Frame review caught a red cap hiding the wheels on entry and a cable
+passing across the rider on the way down from the gaff. The red caps
+now sit on the far edge and the nets brace against the outside masts.
+
+The lift climbs through two yards. Take them in reverse, climb the bell
+rope and come back the other way across the crystal. Extending the nest
+by 86 cm took the uncertainty out of the jump to the storm pennant.
+Three launch timings, each at 36 phases, caught it and reached the
+quarterdeck. Walking off the lift, either yard or the nest left all four
+retries on dry ground at the mast foot.
+
+The direct run took 3:31.35. A keyboard run took 3:35.07. Five swings,
+seven nets or ladders, six grinds and a trip up to the crystal took
+3:32.45. Taking the skiffs, freight and crystal finished in 3:51.55
+with all 152 main-course boxes. The climb used 14.37 more seconds than
+the direct exit on the high run, almost paid for by the shortcuts.
+An eight-direction keyboard run also took all five swings, the crystal
+and the high wires in 3:29.25. In time trial, collecting freight took
+19.27 seconds longer than riding the high wires. The time crates still
+put that run 45.90 seconds ahead on the watch.
+
+I recovered all 152 main-course boxes after a deliberate death before
+the first checkpoint and one after each of the 14 saves. In a separate
+MAX/native game I took the round pad at the chart room, broke all 35
+crates in the unchanged Ledger, returned for the manifest and finished
+with 187 of 187, the crystal and the clear gem. The browser logged no
+errors.
