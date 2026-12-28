@@ -7447,8 +7447,9 @@ export class Level {
     let material: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial | THREE.MeshPhongMaterial | THREE.MeshBasicMaterial;
     const standingWater=isStandingWater(c);
     const tideFoam = c.tide && !EDITOR_BUILD ? new THREE.Vector4() : undefined;
+    const overflow = tideFoam && c.tide?.spill !== undefined ? new THREE.Vector4() : undefined;
     const tideSides = tideFoam && c.swimDepth ?
-      createTideSides(geometry, c.color ?? '#476c63', c.swimDepth / (c.s?.[1] ?? 1)) : undefined;
+      createTideSides(geometry, c.color ?? '#476c63', c.swimDepth / (c.s?.[1] ?? 1), overflow) : undefined;
     const jungleStream=c.materialStyle==='jungle-stream';
     if(c.tex==='waterslide-shallows'&&standingWater)material=createShallowSlideWater(this.standingWaterClock,c);
     else if(c.tex==='custard-pool')material=custardPoolMaterial(this.standingWaterClock,c,this.builtFromData?.components??[]);
@@ -7697,7 +7698,7 @@ export class Level {
     if(c.swimDepth!==undefined&&(standingWater||jungleStream)){
       mesh.userData.swimDepth=c.swimDepth;mesh.updateMatrixWorld(true);
       const bounds = geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
-      const tide = c.tide && tideFoam ? new PoolTide(c.tide, mesh, bounds, tideFoam) : undefined;
+      const tide = c.tide && tideFoam ? new PoolTide(c.tide, mesh, bounds, tideFoam, overflow) : undefined;
       if (tide) this.tides.push(tide);
       this.swimmingPools.push({mesh, bounds, depth:c.swimDepth, tide});
     }

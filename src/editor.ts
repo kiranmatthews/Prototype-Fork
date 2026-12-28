@@ -4138,7 +4138,10 @@ export class Editor {
       if (!c) continue;
       this.materializeDims(c);
       if (c.drift) c.drift.stops = c.drift.stops.map(([x, z]) => [x * sx, z * sz]);
-      if (c.tide) c.tide.rise *= sy;
+      if (c.tide) {
+        c.tide.rise *= sy;
+        if (c.tide.spill !== undefined) c.tide.spill *= sy;
+      }
       if(c.bridgeSpan)c.bridgeSpan=c.bridgeSpan.map(a=>[
         anchor.x+(a[0]-anchor.x)*sx,anchor.y+(a[1]-anchor.y)*sy,anchor.z+(a[2]-anchor.z)*sz,
       ]) as NonNullable<CustomComponent["bridgeSpan"]>;
@@ -8115,6 +8118,8 @@ export class Editor {
       const t = c.tide;
       if (t) {
         num("tide rise m", () => t.rise, v => t.rise = THREE.MathUtils.clamp(v, .01, 20), .1);
+        if (t.spill !== undefined)
+          num("spillway above low m", () => t.spill!, v => t.spill = THREE.MathUtils.clamp(v, 0, 20), .05);
         num("wake range m", () => t.wake, v => t.wake = THREE.MathUtils.clamp(v, 0, 200));
         for (const key of ["low", "travel", "high"] as const)
           num(key === "travel" ? "rise / fall s" : key + " hold s", () => t[key],

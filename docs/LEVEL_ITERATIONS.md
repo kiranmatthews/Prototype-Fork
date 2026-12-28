@@ -21325,6 +21325,29 @@ had 14 boxes at checkpoint 12, 22 at 13 and 33 at 14.
 The level checks, focused tide tests, production build and release size
 check passed. The campaign level and movement settings are unchanged.
 
+**Spillway follow-up, 3 minutes 41 seconds from the first blocked frame
+to a playable fix** (12:00:02 to 12:03:43 UTC). When the current carried the
+player into the gorge, the rock behind the left bank hid the fall.
+I tapered the outside of that bank and moved one depth marker out of the
+current. The waterline and the two paths stayed in place.
+
+The camera test reproduced the obstruction before the change. Replaying
+11 approaches at 16:9 and 4:3 kept the swimmer visible on all of them.
+At the downstream end of the notch, two late recoveries reached checkpoint
+14. A swimmer who had already gone over the lip fell into the river.
+
+The clearer view exposed a vertical edge on the pool. I used the existing
+water mesh to carry foam down the rock when the surface rises past 8.25 m.
+The fall stops as the pool drains below the lip. A second check traced
+3,746 points around the three pools, including the notch. All other banks
+held at the crest. Both routes reached checkpoint 14 with 84 degrees of
+camera rotation. The high route picked up all eleven boxes on the way.
+
+I started two browser runs from the same spot on the rim. Swimming right
+kept the player clear of the drop and both Nitros until the rim emerged.
+With no input the camera followed the player over the falls to the river.
+The retry put the player back on the dry approach at checkpoint 13.
+
 ## 2026-12-28 — The Merchant Wreck, Lantern Lagoon and the rigging
 
 **54 minutes from the follow-up to the first playable course with both

@@ -172,7 +172,7 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
     assert.equal(course.bonusCrateTotal, room.totalCrates);
     if (args.tides) {
       const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
-      return testTides(course, p, dt, play, normalizeCustomLevelData);
+      return testTides(course, p, dt, play, normalizeCustomLevelData, camera);
     }
     for (let i = 1; i < from; i++) assert(p.warpCheckpoint(course, 1));
     if (from > 1) p.respawn(course);

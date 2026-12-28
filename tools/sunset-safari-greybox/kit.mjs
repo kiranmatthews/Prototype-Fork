@@ -230,7 +230,8 @@ export function layout() {
   // of the enclosing ground. A low shoulder is a spillway at the crest.
   function basin(nm, rows, low, tide) {
     const high = low + tide.rise;
-    poolSurface(nm, rows, low, tide);
+    const sill = Math.min(...rows.map(row => Math.min(row[4], row[5])));
+    poolSurface(nm, rows, low, sill < high ? { ...tide, spill: round(sill - low) } : tide);
     const bed = rows.map(([s, a, b, y]) => [s, y, a - .25, b + .25]);
     // Extend the dry end past the waterline, including on the inside of
     // the turn where separate rounded vertices could show a thin seam.
@@ -258,9 +259,12 @@ export function layout() {
         bank.quad(cap[2], cap[3], foot, tip, C.ledge);
       }
       let prev;
-      for (const [s, l, r, floor, left, right] of rows) {
+      // The optional scale factors taper the land outside each shore.
+      // Keep the inner slope and the waterline fixed.
+      for (const [s, l, r, floor, left, right, spreadLeft = 1, spreadRight = 1] of rows) {
         const edge = d < 0 ? l : r, top = d < 0 ? left : right;
-        const point = (out, y) => p(s, y, edge + d * out);
+        const spread = d < 0 ? spreadLeft : spreadRight;
+        const point = (out, y) => p(s, y, edge + d * (out > 0 ? out * spread : out));
         const spill = top < high;
         // Dark wet clay slopes up from the bed. The rock behind it is
         // upright so a swimmer meets the bank before reaching the edge
@@ -268,7 +272,7 @@ export function layout() {
         const line = Math.min(top - .15, Math.max(high + .12, floor + .06));
         const toe = Math.min(line - .12, Math.max(low - .36, floor + .05));
         const out = spill ? 0 : 2.4 + 3.6 * hash(s, d);
-        const shoulder = spill ? top : top + 1.3 + 3 * hash(s, 'hill' + d);
+        const shoulder = spill ? top : top + spread * (1.3 + 3 * hash(s, 'hill' + d));
         const row = [
           point(-2.2, floor - .05), point(-1.14, toe), point(-.27, line),
           point(-.27, top), point(out, shoulder), point(out + (spill ? .02 : 4.6), shoulder - .24),

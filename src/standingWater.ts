@@ -45,7 +45,8 @@ export function refineStandingWater(geometry: THREE.BufferGeometry): THREE.Buffe
 /** When water overtops a low bank the player can see the flood edge-on.
  * Extract its perimeter before tessellation so shared triangle seams never
  * become walls. Only the horizontal surface participates in swimming. */
-export function createTideSides(surface: THREE.BufferGeometry, color: string, depth: number): THREE.Mesh {
+export function createTideSides(surface: THREE.BufferGeometry, color: string, depth: number,
+  overflow?: THREE.Vector4): THREE.Mesh {
   const outline = new THREE.EdgesGeometry(surface);
   const ends = outline.getAttribute('position');
   const positions: number[] = [], colors: number[] = [], indices: number[] = [];
@@ -67,9 +68,39 @@ export function createTideSides(surface: THREE.BufferGeometry, color: string, de
   sides.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   sides.setIndex(indices);
   const material = new THREE.MeshBasicMaterial({
-    vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .8,
+    vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: overflow ? .96 : .8,
     depthWrite: false, forceSinglePass: true,
   });
+  if (overflow) {
+    // Leave the top welded to the pool. The lower two rows clear the
+    // rock at the outlet, with the rest of the perimeter buried in clay.
+    const top = surface.getAttribute('position').getY(0);
+    material.onBeforeCompile = shader => {
+      shader.uniforms.uSpill = { value: overflow };
+      shader.uniforms.uWaterTop = { value: top };
+      const shared = 'uniform vec4 uSpill; varying vec2 vSheet;\n';
+      shader.vertexShader = shared + 'uniform float uWaterTop;\n' + shader.vertexShader.replace(
+        '#include <project_vertex>', `
+        vec4 bank = modelMatrix * vec4(transformed, 1.0);
+        float drop = max(0.0, uWaterTop - position.y);
+        vSheet = vec2(dot(bank.xz, vec2(-uSpill.y, uSpill.x)), drop * length(modelMatrix[1].xyz));
+        bank.xz += uSpill.xy * (.10 * uSpill.z * step(.001, drop));
+        vec4 mvPosition = viewMatrix * bank;
+        gl_Position = projectionMatrix * mvPosition;`);
+      // Map streaks to travel time so the foam accelerates as it falls.
+      shader.fragmentShader = shared + shader.fragmentShader.replace(
+        '#include <color_fragment>', `#include <color_fragment>
+        float fallTime = (sqrt(4.0 + 19.62 * vSheet.y) - 2.0) / 9.81;
+        float t = fallTime - uSpill.w;
+        float lane = vSheet.x * 3.8 + .15 * sin(t * 7.0 + vSheet.x * 2.1);
+        float seed = sin(floor(lane) * 15.3);
+        float stripe = 1.0 - smoothstep(.025, .17, abs(fract(lane) - .5));
+        float foam = stripe * smoothstep(.36, .94, sin(t * (11.0 + seed * 3.0) + seed * 9.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.83, 1., .99), uSpill.z * (.09 + .81 * foam));
+        diffuseColor.a *= uSpill.z;`);
+    };
+    material.customProgramCacheKey = () => 'spillway-v1';
+  }
   const mesh = new THREE.Mesh(sides, material);
   mesh.userData.visualOnly = mesh.userData.noWaterShore = true;
   mesh.raycast = () => {};

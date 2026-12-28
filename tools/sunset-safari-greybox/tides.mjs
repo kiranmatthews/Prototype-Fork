@@ -18,6 +18,7 @@ function checkBanks(level, plan, water) {
     const edges = new EdgesGeometry(pool);
     const ends = edges.getAttribute('position');
     const low = c.p[1] + c.vertices[1], crest = low + c.tide.rise;
+    let sill = Infinity;
     for (let i = 0; i < ends.count; i += 2) {
       a.fromBufferAttribute(ends, i);
       b.fromBufferAttribute(ends, i + 1);
@@ -30,9 +31,12 @@ function checkBanks(level, plan, water) {
         const { s, u } = measure(plan, point, 1425);
         assert(c.tide.id === 3 && s > 1418 && s < 1432 && u < -16 && ground > low,
           c.nm + ' leaks at ' + point.x.toFixed(2) + ', ' + point.z.toFixed(2));
+        sill = Math.min(sill, ground);
         spill = true;
       }
     }
+    if (Number.isFinite(sill)) assert(Math.abs(sill - low - c.tide.spill) < .02, 'Spillway height disagrees with the bank');
+    else assert.equal(c.tide.spill, undefined);
     edges.dispose();
     pool.dispose();
   }
@@ -55,6 +59,11 @@ function cycle(level, tide, dt, point) {
     tide.step(dt, probe);
     const y = level.swimmingSurfaceAt(...point, undefined, volume);
     assert(Math.abs(y - tide.bounds.max.y) < 1e-5, 'Raycast surface disagrees with the tide');
+    const lip = tide.spec.spill;
+    if (lip !== undefined) {
+      if (y <= bottom + lip) assert.equal(tide.overflow.z, 0, 'Dry spillway is flowing');
+      if (y >= bottom + lip + .25) assert.equal(tide.overflow.z, 1, 'Flood stopped above the spillway');
+    } else assert.equal(tide.overflow, undefined);
     highSpeed = Math.max(highSpeed, volume.current.length());
     const dry = Math.abs(y - bottom) < 1e-5;
     if (dry && !lowBefore) {
@@ -79,7 +88,7 @@ function cycle(level, tide, dt, point) {
   assert(Math.abs(highSpeed - Math.hypot(...current)) < 1e-5);
 }
 
-export function testTides(level, p, dt, play, normalize) {
+export function testTides(level, p, dt, play, normalize, camera) {
   const plan = bearing(), data = level.captureData(), { components } = data;
   const water = components.filter(c => c.tide), crates = components.filter(c => c.drift);
   assert.equal(water.length, 3);
@@ -90,7 +99,8 @@ export function testTides(level, p, dt, play, normalize) {
   const small = { v: 1, name: 'Pool', spawn: [0, 1, 0], killY: -50,
     components: [water[0], crates[0], components.find(c => c.t === 'gate')].map(({grp, ...c}) => c) };
   assert(normalize(small));
-  for (const [i, key, bad] of [[0, 'current', [8, 0]], [0, 'travel', 0], [1, 'pool', 77], [1, 'stops', []]]) {
+  for (const [i, key, bad] of [[0, 'current', [8, 0]], [0, 'travel', 0], [0, 'spill', -1], [0, 'spill', Infinity],
+    [1, 'pool', 77], [1, 'stops', []]]) {
     const test = structuredClone(small);
     test.components[i][i ? 'drift' : 'tide'][key] = bad;
     assert.equal(normalize(test), null, 'Accepted invalid ' + key);
@@ -123,6 +133,9 @@ export function testTides(level, p, dt, play, normalize) {
     function* crossing() {
       for (let i = 0; i < 1600; i++) {
         const t = pilot.record();
+        // The camera drops below the ridge just before a washout.
+        // Follow the entire fall, including the last step above the gorge.
+        if (!swim) camera.sample(p.pos, t.s, dt);
         if (p.swimming) wet++;
         if (t.s > 1487.1) return;
         yield pilot.next(t, (w, {s, u}) => {
@@ -137,7 +150,10 @@ export function testTides(level, p, dt, play, normalize) {
     play(level, crossing(), !swim);
     assert(wet > 70, 'Rim failed to submerge');
     if (swim) assert(level.checkpoints[13].active && p.grounded, 'Could not swim to safety');
-    else assert(p.state === 'dead' && pilot.record().u < -18, 'Current did not wash out the idle player');
+    else {
+      assert(p.state === 'dead' && pilot.record().u < -18, 'Current did not wash out the idle player');
+      assert.deepEqual(camera.blocked.slice(0, 2), [], 'The bank hides the fall over the spillway');
+    }
   }
 
   // Arrive a cycle later. The same three wooden boxes that the fast

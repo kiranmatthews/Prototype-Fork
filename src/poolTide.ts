@@ -10,6 +10,7 @@ export interface PoolTideSpec {
   travel: number;
   high: number;
   current: [number, number]; // metres per second in world XZ at high water
+  spill?: number; // height of an open bank above low water, in metres
   wake: number; // start on approach to the pool
   start?: 'crest' | 'drain';
 }
@@ -21,7 +22,7 @@ export interface CrateDrift {
   stops: [number, number][];
 }
 
-const tideKeys = new Set(['id', 'rise', 'low', 'travel', 'high', 'current', 'wake', 'start']);
+const tideKeys = new Set(['id', 'rise', 'low', 'travel', 'high', 'current', 'spill', 'wake', 'start']);
 const id = (n: number) => Number.isSafeInteger(n) && n > 0 && n <= 1e6;
 const pair = (p: number[]) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 const duration = (n: number) => Number.isFinite(n) && n >= .5 && n <= 120;
@@ -30,6 +31,7 @@ export function validPoolTide(t: PoolTideSpec): boolean {
     Number.isFinite(t.rise) && t.rise > 0 && t.rise <= 20 &&
     duration(t.low) && duration(t.high) && duration(t.travel) &&
     pair(t.current) && Math.hypot(...t.current) <= 6 &&
+    (t.spill === undefined || (Number.isFinite(t.spill) && t.spill >= 0 && t.spill <= 20)) &&
     Number.isFinite(t.wake) && t.wake >= 0 && t.wake <= 200 &&
     (t.start === undefined || t.start === 'crest' || t.start === 'drain');
 }
@@ -54,7 +56,7 @@ export class PoolTide {
   private awake = false;
 
   constructor(readonly spec: PoolTideSpec, private mesh: Mesh, private bounds: Box3,
-    private foam: Vector4) {
+    private foam: Vector4, private overflow?: Vector4) {
     this.base = mesh.position.y;
     this.lowY = bounds.max.y;
     const [x, z] = spec.current;
@@ -109,6 +111,12 @@ export class PoolTide {
     const warning = t < low ? smooth(1 + t - low) : 1 - smooth((t - low) / travel);
     this.foam.z = Math.max(force, warning * .68);
     this.foam.w += dt * (this.speed * force + warning * 1.2);
+    // The surface foam can warn of a rising wave earlier. The curtain
+    // below the rim only runs once water actually clears the bank.
+    if (this.overflow && this.spec.spill !== undefined) {
+      const amount = smooth((lift - this.spec.spill) / .25);
+      this.overflow.set(this.foam.x, this.foam.y, amount, this.elapsed);
+    }
 
     let ledgesChanged = false;
     for (const c of this.crates) {
