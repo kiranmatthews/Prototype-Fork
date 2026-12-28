@@ -12,9 +12,11 @@ export function soundingLine(d, stroke) {
   put('rigging', 'Weigh net · low release', point(166.94, -2.76, 6.05),
     { w: 4.57, len: 6.71, amp: 0 });
   const derrick = new Body('Sounding line · pulley and lashings');
-  block(derrick, 157, 160.34, -2.71, 1.24, 14.68, 15.35, C.oak);
-  block(derrick, 157.18, 157.91, -2.71, 1.41, 14.59, 15.37, C.brass);
-  for (const u of [-3.24, -2.18]) block(derrick, 157.42, 157.65, u, .11, 10.13, 15.21, C.iron);
+  block(derrick, 157, 160.34, -3.15, 1.05, 14.86, 15.35, C.oak);
+  block(derrick, 157.18, 157.91, -3.15, 1.16, 14.78, 15.37, C.brass);
+  // Hang both guides on the port cheek. The other side is the sightline
+  // through the block to the landing when the knot comes back down.
+  for (const u of [-3.44, -3.2]) block(derrick, 157.42, 157.65, u, .11, 10.13, 15.21, C.iron);
   block(derrick, 166.85, 167.29, -2.76, 4.62, 5.48, 5.91, C.oak);
   for (const u of [-4.86, -.63]) block(derrick, 166.74, 167.35, u, .34, 5.32, 6, C.brass);
   body(derrick);

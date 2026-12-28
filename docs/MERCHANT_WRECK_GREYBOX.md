@@ -13,7 +13,7 @@ over the water. The yellow timbers behind the ship mark the way out.
 | --- | --- | --- |
 | **3 · The powder fuse** | Hold **S+D** around the bend, then **S** to run towards the camera. Steer right, left, right on screen. Leave the shot behind at the waterfall. | Jump the broken roof timbers instead. At the next bell, climb diagonally across the shrouds or leap off the net to the right. |
 | **8 · Bilge** | Hold **D**. Tap Jump on the lip to drop in. Tap again in each of the three hangs. Step off on the sand and jump the loose boards in time. | On the third air, press **E** after the transfer starts. Ollie off the red bands, let go of **E**, then catch the long rope with a fresh **E**. |
-| **12 · High water** | Jump for the net and climb straight over it. Jump from the little platform, then drop into the barges. Hold **W** through the airs and steer left to take the row of cases. | While still on the first web, aim right and jump to the moving ladder. Jump right again to the high net. Take the stay over the barges and jump the green collar. |
+| **12 · High water** | Jump for the net and climb straight over it. Jump from the little platform, then drop into the barges. Hold **W** through the airs and steer left to take the row of cases. | While still on the first web, aim right and jump to the moving ladder. Jump right again to the high net. On the stay, ollie left at the red bindings to ride both barges. To stay high, ride on and jump the green collar. |
 
 **Controls.** Move with WASD, arrows or a stick. Hold **Space** and release it to jump.
 Press again in the air for a double. **F** spins through a stack or drops a gangplank.
@@ -256,6 +256,13 @@ the view down each deck open as the camera passes between them.
   stay out over the gunwale. The two green cases on its collar sit level with
   the middle of the line. Ollie at 160, clear the collar, catch the same stay
   with a fresh grind and ride back to the centre. The bell is on the common deck.
+- **Cut back into the barges.** Catch the stay with **E** as the board reaches
+  the yellow line. Load an ollie and hold **A**. Release **Space** over the
+  three red bindings, then press **W** to follow the arc of fruit down into
+  the powder barge. At the top of each air tap **Space** for the transfer.
+  The first 6.45 m of cable run almost parallel to the keel to give you room
+  to set this up. Grind a little early and you'll get the outer deck edge.
+  It has the same three marks. You can make the same jump from there.
 
 **195–324 · The last mast.** Cutting the cradle at 201 lets the stays part.
 Carve right of the windlass while the spar falls away from you. All 45 m settle
@@ -299,13 +306,13 @@ the same bells.
 | 4–5 · Net to lookout | 17.37 | 13.87 | 17.35 |
 | 8–9 · Four hulls to hoist | 17.65 | 13.37 | 17.67 |
 | 9–10 · Hoist to quarterdeck | 7.30 | 21.67 | 19.07 |
-| 12–13 · Stay or barges | 12.33 | 10.27 | 12.67 |
-| **Whole course** | **3:31.35** | **3:32.45** | **3:51.55** |
+| 12–13 · Stay or barges | 12.33 | 10.22 | 12.67 |
+| **Whole course** | **3:31.35** | **3:32.40** | **3:51.55** |
 
 The two vertical lifts teach opposite choices. Move left to keep going when the
 up sling leaves. At the royal hoist, wait and look back over your shoulder.
 The climb cost the high route 14.37 seconds on that split. The time saved
-elsewhere covered all but 1.10 seconds by the finish.
+elsewhere covered all but 1.05 seconds by the finish.
 
 Aiming for a better time in the hulls is mostly a choice of exit. Pressing
 Jump at 4, 10, 20, 30 or 38 ticks into each hang gave the same crossing
@@ -339,7 +346,12 @@ and around the spillway. The first jump afterwards catches the diagonal net.
 
 ## Playing the edits back
 
-The camera follows the road. Four stretches ask it to do something extra.
+Follow the bend on the quay and watch the sounding line swing back. As you
+climb the first web, the camera tracks a little to starboard to see past
+the loose rope. The bearing, pitch and lens stay the same. The move eases
+in and out over 8.5 m.
+
+Four stretches change the viewing angle.
 
 | Where | What should stay in shot | When it gives the view back |
 | --- | --- | --- |
@@ -364,6 +376,7 @@ node tools/merchant-wreck-greybox/play.mjs --keys
 node tools/merchant-wreck-greybox/play.mjs --rigging --keys
 node tools/merchant-wreck-greybox/play.mjs --collect --measure --record=/tmp/wreck-cargo.json
 node tools/merchant-wreck-greybox/play.mjs --rigging --record=/tmp/wreck-high.json
+node tools/merchant-wreck-greybox/play.mjs --crossover --record=/tmp/wreck-weave.json
 node tools/merchant-wreck-greybox/play.mjs --collect --rigging --record=/tmp/wreck-five.json
 node tools/merchant-wreck-greybox/play.mjs --collect --retries
 node tools/merchant-wreck-greybox/play.mjs --recover
@@ -382,6 +395,13 @@ Collect the clear gem beside the gate after the last green cases go.
 adds the sounding line on the quay and both swings above the hoist. It
 checks five different swinging ropes and the crystal. `--ride-out` skips
 the backstay, jumps to the jib from below and finishes on the board.
+
+**All three lines in one run.** `--crossover` follows the high route until the
+red bindings, then cuts left into the powder barge. It uses five swings,
+seven different nets or ladders and five grinds. The hawser, backstay and
+jib come first. The windward stay feeds the last two of the five transfers.
+The tow carries you around the bank after the spar. At **3:34.20**, this took
+1.80 seconds longer than clearing the collar on the high line.
 
 **Five and five.** Combine `--collect --rigging` to jump onto the weight,
 spin through the cases and swing to the high walk. Ride the four hulls and
@@ -437,7 +457,7 @@ node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crow
 | `--splinters` | Four jumps exactly a second apart, nine starting times and three tap lengths. |
 | `--crown` | Reverse direction twice above the hoist. Take the bell rope, crystal and pennant on successive lift cycles. |
 | `--shields` | Hit the face and both flanks of each shield. Look for space to recover after a shove. |
-| `--gaff` | Cross to the high shroud and jump over the collar. |
+| `--gaff` | Reach the high shroud, then clear the collar. Try both transfers from the stay and the rim at six ladder phases each. |
 | `--spar` and `--kicker` | Walk or charge past the windlass and stump. Follow the fruit to the bank and vary the launch after the six cases. |
 | `--lighter` and `--tally` | Steer onto the last lighter and into the cargo turn. Run right past the switch or clip it with a spin. |
 

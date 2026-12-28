@@ -95,7 +95,7 @@ export function wreckingShot(d, name, start, impact, y, side, length) {
   }
 }
 
-export function wayRail(d, name, path) {
+export function wayRail(d, name, path, trail = path) {
   const [o, ...rest] = path.map(k => d.point(...k));
   d.put('rail', name, o, { pts: [[0, 0], ...rest.map(p => [p[0] - o[0], p[2] - o[2], 0, p[1] - o[1]])],
     wobble: .38, tex: 'solid', color: C.rail });
@@ -105,7 +105,7 @@ export function wayRail(d, name, path) {
     d.block(pins, s - .53, s + .53, u, 1.06, y - .68, y - .27, C.brass);
   }
   d.body(pins, { castShadow: false });
-  for (const [s, u, y] of path) d.fruit(s, u, y + 1);
+  for (const [s, u, y] of trail) d.fruit(s, u, y + 1);
 }
 
 export function holdFracture(d) {

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000" viewBox="0 0 1400 1000" role="img" aria-labelledby="title desc">
 <title id="title">The Merchant Wreck. Course chart and three jump profiles.</title>
-<desc id="desc">A curved route down to the lagoon, across the cut side of the ship and back into the harbour. Fourteen numbered checkpoints and four special camera views. Side profiles compare the runs through the hulls and over the barges, and show the crystal above the royal hoist.</desc>
+<desc id="desc">A curved route down to the lagoon, across the cut side of the ship and back into the harbour. Fourteen numbered checkpoints and four changes of camera angle. Side profiles compare the runs through the hulls and over the barges, and show the crystal above the royal hoist.</desc>
 <defs>
   <pattern id="sea" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M0 0H26V26" fill="none" stroke="#183346" stroke-width="1.3"/></pattern>
   <pattern id="draft" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0H20V20" fill="none" stroke="#274452" stroke-width="1"/></pattern>

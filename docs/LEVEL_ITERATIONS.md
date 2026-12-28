@@ -21429,6 +21429,25 @@ just beyond the boxes and spins back through all four. It finished in
 3:55.28 with five swings, five different nets or ladders, all five spine
 transfers, the crystal and all 152 boxes on the main course.
 
+### The Merchant Wreck, a way down from the stay
+
+**About eight minutes from trying the left ollie to a playable link.**
+The first version landed on the right edge of the powder barge. The
+first 6.45 m of the stay now run nearly parallel to the barge. Three
+red bindings on the wire and the outer edge echo the exit from the
+backstay in the hold. Load the jump to the left and let go over the
+marks. Push forward for the last two transfers.
+
+The direct climb and the high line still work. I tried the cut from
+each edge at six starting phases of the moving ladder. All twelve
+landed inside the barge and cleared both ridges. A continuous run with
+the crystal linked five swings, five grinds and five transfers in
+3:34.20, 1.80 s behind the run that stayed on the wire.
+
+At the first web the loose sounding line could pass in front of the
+climber. The camera now slides a little to starboard there. It keeps
+the same angle and lens, and the pulley guides hang to port.
+
 ## 2026-12-28 — Monkey Luke, a sneeze in the halfpipe
 
 **56 minutes from request to the first playable browser pass** (09:26:49

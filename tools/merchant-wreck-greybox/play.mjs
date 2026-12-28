@@ -1,6 +1,7 @@
 // Exercise the greybox with the real Player and Level, through controls alone.
 //   node tools/merchant-wreck-greybox/play.mjs [trial.json] [--collect|--rails] [--retries] [--trace]
 //   node tools/merchant-wreck-greybox/play.mjs --rigging [--keys | --collect]
+//   node tools/merchant-wreck-greybox/play.mjs --crossover [--keys]
 //   node tools/merchant-wreck-greybox/play.mjs --keys
 //   node tools/merchant-wreck-greybox/play.mjs --ride-out
 //   node tools/merchant-wreck-greybox/play.mjs --timing
@@ -35,7 +36,10 @@ assert(Math.abs((Math.max(...extent(0))+Math.min(...extent(0)))/2-hingeX)<.05 &&
 const id = 'merchant-wreck-greybox', trace = args.includes('--trace');
 const recover = args.includes('--recover');
 const rideOut = args.includes('--ride-out');
-const rigging = args.includes('--rigging');
+const crossover = args.includes('--crossover');
+const rigging = crossover || args.includes('--rigging');
+assert(!crossover || !args.includes('--collect'),
+  'The crossover takes the stay into the powder barge and skips the freight.');
 assert(!rigging || !args.some(a => ['--timing', '--trial', '--sweep', '--recover', '--retries', '--ride-out'].includes(a)),
   'Use --rigging for the high wires, --rigging --keys for keyboard or --rigging --collect for all five transfers.');
 assert(!rideOut || !args.some(a => ['--timing', '--trial', '--keys', '--sweep', '--collect', '--recover', '--retries'].includes(a)),
@@ -74,7 +78,7 @@ const cases = args.includes('--sweep') ? sweep() : args.includes('--trial') ? [
   { early: 1.53, hold: 5, offset: 208, ...collect, ollie: -.4 },
 ] : [{
   ...(recover || args.includes('--collect') ? collect : { crystal: rigging }),
-  rails: (rigging && !args.includes('--collect')) || rideOut || args.includes('--rails'), rigging, rideOut,
+  rails: (rigging && !args.includes('--collect')) || rideOut || args.includes('--rails'), rigging, crossover, rideOut,
   retries: args.includes('--retries'), keys: args.includes('--keys'),
 }];
 
@@ -294,9 +298,12 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
     console.log('Checkpoint splits in seconds', splits.join(' '));
     assert.equal(p.state, 'finished', status());
     assert.equal(crossings.length, 4, 'the cargo, both halves of the mast and the spar');
-    const expected = options.rails ? 3 : 5;
+    const expected = options.rails && !options.crossover ? 3 : 5;
     assert(options.retries ? transfers >= expected : transfers === expected,'missed transfer '+status());
-    if (options.rails) {
+    if (options.crossover) {
+      assert.equal(grinds,5,'hawser, backstay, jib, stay and tow');
+      assert.equal(sails.size,7,'both shrouds and the moving ladder are on the line');
+    } else if (options.rails) {
       assert(grinds >= (options.rideOut ? 5 : 6), 'missed a cable or the second catch');
       assert(sails.size >= 5, 'missed the climb across the gaff');
     }

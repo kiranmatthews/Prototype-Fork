@@ -143,6 +143,17 @@ export function quay() {
   lintel(d, 319, 6.6, 12.5, 11.25, 'Harbour bell');
 
   sweep(port, components);
+  // The released rope hangs between the camera and a runner on the web.
+  // Track a little to starboard without turning or changing the lens.
+  // Feather off across the up sling as well as along the high walk.
+  const web = portPoint(167.5, -9, 6);
+  put('camnode', 'Weigh net · see past the sounding line', web, {
+    grp: 2, s: [24, 38, 25], yaw: -port.at(167.5).h, radius: 8.5,
+    cameraView: true, cameraPresentationOnly: true, cameraTarget: web,
+    cameraPosition: portPoint(157.5, -9, 6 + 10 * Math.tan(20.8 * Math.PI / 180)),
+    cameraKeepDistance: true, cameraFollowDistance: 14.78,
+    cameraFollowTargetHeight: 2.1, cameraFollowLead: .105,
+  });
   for (const s of range(-10,323,3)) put('camnode', 'Port · through the market', portPoint(s, 0,
     s < 105 ? .55 : s < 150 ? 1.32 : s < 200 ? 6.05 : s < 247 ? 5.1 : 6.4),
     { radius: 0, grp: s<104?1:s<212?2:3 });

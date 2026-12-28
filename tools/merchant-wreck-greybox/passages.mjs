@@ -110,6 +110,34 @@ export function gaff({ reset, tick, p, l }) {
     runs.push(realSeconds(n));
   }
   console.log('All three climbs and both grinds',runs.length,'starts, seconds',Math.min(...runs),'to',Math.max(...runs));
+
+  // An early press takes the rim instead of the stay. Both sets of red
+  // bindings should lead to a running landing before the first ridge.
+  for (const rim of [false,true]) {
+    for (let i=0; i<6; i++) {
+      reset(position(stern,106,0,16.53),i*(2*Math.PI/1.63)/6,false);
+      const press=pilot({rails:true,crossover:true});
+      let s=0, launch=0, landing=0, transfers=0;
+      for (let n=0; n<940 && s<193; n++) {
+        const q=press(p,l);
+        if (rim && s>133.5 && s<136) q.grind=true;
+        const before=p.state, count=p.spineTransferDiagnostics.number;
+        tick(q);
+        const here=survey(stern,p.pos);
+        s=here.s;
+        if (before==='grind' && p.state==='air') {
+          launch=s;
+          assert.equal(here.u>4,rim,'wrong line at release');
+        }
+        if (launch && !landing && p.grounded) landing=s;
+        if (p.spineTransferDiagnostics.number>count) transfers++;
+        assert(!p.isBailing && p.state!=='dead','missed the powder barge');
+      }
+      assert(launch>137 && launch<141 && landing>148 && landing<155,'late landing in the barge');
+      assert(transfers===2 && p.freeSkate && p.grounded && s>=193,'missed the two transfers');
+    }
+  }
+  console.log('12 crossovers from the rim and the stay into both transfers');
 }
 
 

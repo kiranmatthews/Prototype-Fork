@@ -66,10 +66,25 @@ export function escape() {
   load('Port rations', 136, -2.57, 22, ['wmw', ' w']);
   drydock(d);
   d.pad('Fill the sail', 135.5, 22, 2.65, 20.45, 1.1, 2.74);
-  // On the second cable the middle is long and straight. Clear the two
-  // green boxes on the collar and catch the same cable before it turns in.
-  wayRail(d, 'Windward stay', [[137, 2.44, 22.57], [142, 3.54, 22.86], [148, 5.65, 23.41],
-    [156.4, 7.84, 24.62], [175.2, 7.84, 24.62], [183, 4.81, 22.66], [189.3, 2.19, 21.38]]);
+  // Leave the stay nearly parallel to the trough for one short ollie.
+  // A rider who catches the outboard edge early can make the same cut.
+  // After the red bindings the line bends out over the collar.
+  const throat = [[136.75, 2.64, 22.57], [143.2, 3.23, 22.905]];
+  const outside = [[145.4, 3.93, 23.145],
+    [149.35, 6.16, 23.65], [156.4, 7.84, 24.62], [175.2, 7.84, 24.62],
+    [183, 4.81, 22.66], [189.3, 2.19, 21.38]];
+  wayRail(d, 'Windward stay', [...throat, [144.3, 3.445, 23.025], ...outside], [throat[0], ...outside]);
+  const bindings = new Body('Windward stay · jump left into the powder barge');
+  for (const s of [137.9, 139.1, 140.3]) {
+    const [a,b] = throat;
+    const k = (s-a[0])/(b[0]-a[0]);
+    const u = a[1]+k*(b[1]-a[1]), y = a[2]+k*(b[2]-a[2]);
+    d.block(bindings,s-.17,s+.17,u,.53,y-.21,y+.17,C.cue);
+    d.block(bindings,s-.17,s+.17,4.76,.52,21.94,22.035,C.cue);
+  }
+  d.body(bindings, {castShadow:false});
+  for (const [s,u,y] of [[143.4,2.42,24.85],[146.6,2.18,24.94],[149.8,1.96,23.81],[152.9,1.77,21.53]])
+    fruit(s,u,y);
   floor('Windward stay · collar', 164.78, 166.42, 24.44, 2.88, 7.84,
     { h: .47, piers: false, color: C.iron, edgeGrinding: false });
   const band = new Body('Windward stay · fouled');

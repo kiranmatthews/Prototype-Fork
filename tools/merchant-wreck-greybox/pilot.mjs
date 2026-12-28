@@ -39,7 +39,7 @@ export function slipwayPosition(l, p) {
   return survey(stern,p);
 }
 
-export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = false, crystal = false, rails = false, rigging = false, trial = false, rideOut = false, crest = 10, catchTick = 25, launch = rideOut ? 228.5 : 219.68 } = {}) {
+export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = false, crystal = false, rails = false, rigging = false, crossover = false, trial = false, rideOut = false, crest = 10, catchTick = 25, launch = rideOut ? 228.5 : 219.68 } = {}) {
   let step = 0, pop = -1, twice = -1, release = -1, lastSpin = -55;
   const done = new Set();
   function tap(s, at, key, when, fn) {
@@ -267,17 +267,23 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
   const stay = [[113,-1.6],[125,8.1],[128,7.52],[132,4.35],[135.5,2.67],[144,3.8],[156,7.84],[175,7.84],[189.3,2.19],[194,0],[200,0]];
   const tow = [[350,4.7],[368,5.55],[387,6.82],[472,-4.4],[485,-4.66],[510,-3.6]];
   const bank = [[616,0],[626,-1.49],[672,-1.49],[688,0]];
-  let upGaff=0, upLadder=0;
+  let upGaff=0, upLadder=0, cutLeft=0;
   function escape(p, l) {
     const { s, u } = slipwayPosition(l, p.pos);
-    if (!rails && s >= 142.8 && s < 181.5) {
+    // Catch the rising stay. Lean left through the release, then push
+    // forward to meet the inside curve of the powder barge on the board.
+    if (crossover && s >= 137.55 && s < 143) {
+      if (!cutLeft && p.state === 'grind') cutLeft = step;
+      if (cutLeft) return step <= cutLeft+4 ? { x:-1, jump:step < cutLeft+4 } : { y:1 };
+    }
+    if ((!rails || cutLeft) && s >= 142.8 && s < 181.5) {
       perchAge = p.dropInPerch ? perchAge+1 : 0;
       flightAge = p.vertAir ? flightAge+1 : 0;
       return { x: boxes ? clamp((-3.57-u)*.58,.48) : 0, y:1,
         jump: (perchAge >= 8 && perchAge < 12) || (flightAge >= crest && flightAge < crest+4) };
     }
     if (boxes && s>=181.5 && s<186.6 && p.freeSkate) return {y:1};
-    if (!rails && s >= 181.5 && s < 202 && p.freeSkate)
+    if ((!rails || cutLeft) && s >= 181.5 && s < 202 && p.freeSkate)
       return { x:clamp((.2-u)*.21, .62), y:1 };
     // Release Grind for the hop. The second catch needs a new press.
     if (rails && s>=157.8 && s<172.7) return { grind: s < 159.6 || s > 165.7, y: 1, jump: s < 160.4 + ollie };
@@ -432,7 +438,11 @@ export function keyboardPilot(options = {}) {
   return (p, l) => {
     const q = guide(p, l);
     const s = p.pos.x < -26 ? 0 : -p.pos.z;
-    if (p.state === 'grind') {
+    if (options.crossover && p.state === 'grind' && q.x === -1 && !q.y) {
+      // Keep the ollie pointed left through release. Resume W in the air.
+      x = -1;
+      y = next = 0;
+    } else if (p.state === 'grind') {
       // Use taps for balance even on the two wires above the side-on hulls.
       if (next-- <= 0) {
         next = 5;
