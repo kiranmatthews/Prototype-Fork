@@ -21,9 +21,9 @@ function target(s, prizes) {
     if (s >= 916 && s < 1030) return 2.55;
     if (s >= 1312 && s < 1370) return -2.6;
     if (s >= 2168 && s < 2271) return 4.5;
-    // Take the kicker a little right of centre. Landing dead centre
-    // leaves barely enough time to clear the fender and hit its stack.
-    if (s >= 2271 && s < 2319) return 0.68;
+    // Bank the checkpoint in the middle, then take the kicker a little
+    // right of centre to clear the fender and hit its stack.
+    if (s >= 2295 && s < 2319) return 0.5;
     if (s >= 2358 && s < 2443) return -2.8;
     if (s >= 2471 && s < 2578) return -3.15;
     if (s >= 2578 && s < 2671) return -4.25;

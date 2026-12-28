@@ -21988,3 +21988,10 @@ In 129 samples on the last turn, camera yaw and pitch stayed fixed
 while the road turned. Moved the pavilion behind the arcade after a
 post obstructed the return view. The turn tests now check the view
 through the actual scenery as well as the direction of travel.
+
+All 14 independent keyboard restarts reached the next checkpoint or
+the gate. Both bonus exits supported an immediate remount. The prize
+route now crosses the switch yard checkpoint in the middle before
+drifting right on the kicker. All eight passes with keyboard or stick
+at four different starting times collected the fender stack, cleared
+the live insulator and banked the next checkpoint.

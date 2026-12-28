@@ -89,10 +89,11 @@ last bend away from the camera.
 ### 2120–2987 m · train yard
 
 Ride the signal box roof on the right for four lockers or race the
-crossing car down in the cutting. The routes rejoin for a kicker over
-the points. Go right of the barrier, then cut left onto the chain lift.
-Release Grind, ollie over the live insulator and catch the rail again
-for four more boxes. There is room to take the hill by road.
+crossing car down in the cutting. Aim for the centre as the routes
+rejoin. Hit the checkpoint, then edge right on the kicker over the
+points. Go past the right fender for three boxes and cut left onto
+the chain lift. Release Grind, ollie over the live insulator and catch
+the rail again for four more boxes. There is room to take the hill by road.
 
 Take the stack on the left before the pair of moving awnings. Pick a
 descending roof. Beyond it, the high left parapet carries a speed pad
