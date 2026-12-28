@@ -132,6 +132,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Deadwater Park's campaign entry has the progress key 'waterpark'.
   { id: 'deadwater-park-greybox', name: 'Deadwater Park (Grey Box)', parentKey: 'waterpark',
     bonusName: 'Bonus: Deadwater Valve House (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/deadwater-park-greybox').then(module => (
       { level: module.DEADWATER_PARK_GREYBOX_LEVEL, bonus: module.DEADWATER_PARK_GREYBOX_BONUS })) },
   // Haunted Hassle's campaign entry keeps the progress key of its first form, the Codex switchback.

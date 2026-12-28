@@ -21586,3 +21586,49 @@ into the flood returned the rider to checkpoint 4. A fresh run through
 the gate triggered all 79 set pieces, collected every main-route box
 and the crystal, and logged no console errors. The level, greybox edit,
 build and release size checks passed.
+
+## 2026-12-28 — Deadwater Park (Grey Box), the last ride
+
+**40 minutes 8 seconds from request to a playable gate run** (10:22:15 to
+11:02:23 UTC). The first ride took all three loops, the crystal and all
+98 then-available main boxes. For the finished course see the
+[route map](DEADWATER_PARK_GREYBOX.svg) and [riding guide](DEADWATER_PARK_GREYBOX.md).
+
+The original 60 m plunge feeds a new 38 m vert. A miss rolls back to the
+pump for another try. The drained lazy river bends under the photo bridge,
+then three wave pools lead to a long diving board. In the flooded arcade,
+climb the bell rope, jump between the awnings and spin the prize switch
+before riding the high striker back to Board Hire.
+
+The first Boomerang teaches a high catch. The next one reveals the crystal
+above a broken rail. Catch, ollie and grind again to reach it. Missing the
+second catch drops the rider onto a lower slide with a spare board and
+enough room to jump the Nitro. Fly through the tipping bucket, circle back
+under it on the live wire and hit the green switch before the coaster.
+All 19 ride surfaces of the original triple loop survive at the new site.
+The gate works independently of the loop count.
+
+The ordered camera spine follows 3.35 km of course, including both crossings
+and the three inversions. Thirteen local views frame the ride. There are 17
+enemies, 92 counted crates, 14 checkpoints and 32 boxes in the existing
+Valve House. The campaign park, bonus source and movement settings are
+unchanged. Earlier local edits of the park keep their own slot.
+
+With three ticks of delay on the buttons the lower route finished in
+2:12.27. The keyboard run took the crystal and all 106 main boxes in
+2:10.93. The watch showed 1:27.53 for gold. A single ride including the
+Valve House took 3:31.17 of simulation time. In Chromium at MAX/native
+the return preserved the 43 boxes already earned, added the room's 32,
+and awarded the gem on the approach to the pad with 138 in total. That
+run reached the gate without a bail, death or console error.
+
+Every checkpoint worked from a standing start. Losing the torn awning
+returned the rider to the prize desk and put the canvas back. Dying at
+the wire restored its switch and both rows of prizes. A death after the
+crystal kept it through the finish.
+
+The 7,856-frame keyboard recording played through the gate in Chromium
+with all 14 checkpoint counts matching the combined run. The guide lists
+the times and counts. The production build opened at the ticket queue and
+the pit under the first awning cost one reserve before the rider returned
+to the desk. Level checks, saved edits, the build and release size passed.
