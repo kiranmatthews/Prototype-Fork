@@ -9,6 +9,9 @@ await withBlockworksRuntime(async r=>{
  const {CameraViewFraming,cameraViewAt}=await r.server.ssrLoadModule('/src/cameraViews.ts');
  const upperRail=l.rails.findIndex(a=>r.source.components[a.object.userData.editorIdx]?.nm==='Test Course 146');
  assert.ok(upperRail>=0,'upper rail');
+ const toe=r.source.components.find(c=>c.nm==='Ambush · loose toe board');
+ const net=r.source.components.find(c=>c.nm==='Ambush · slingshot');
+ const over=(part,x)=>Math.abs(x-part.p[0])<part.s[0]/2;
  const stage=q=>{p.respawn(l,true,false,{position:new THREE.Vector3(...q),heading:new THREE.Vector3(0,0,-1)});r.stepFor(20);assert.ok(p.grounded);};
  const land=(q,label)=>{
   r.until(()=>p.grounded,()=>({...r.steerToward(q),jumpHeld:p.state==='hang'}),{maxFrames:300,label});
@@ -25,7 +28,7 @@ await withBlockworksRuntime(async r=>{
  for(const q of [[3.35,-3.75,-192],[3.95,-2,-201.8],[3.15,-.25,-210.4],[3.6,1.5,-218.3]])
   double(q,'unassisted stair '+q[2]);
  for(const [route,late,hill,crates] of [
-  ['steps',0,true,16],['steps',-5,false,11],['underpass',5,false,9],['rail',0,false,18],['board',0,true,22],
+  ['steps',0,true,16],['steps',-5,false,11],['underpass',5,false,9],['rail',0,false,18],['board',0,true,23],
  ]){
   const label=route+' crossing, timing '+late;
   stage(route==='board'?[8,-18.9,-1720]:[0,-18.9,-1698]);
@@ -37,6 +40,13 @@ await withBlockworksRuntime(async r=>{
   assert.equal(result.crates,crates,label);
   assert.equal(result.launches.length,route==='underpass'?1:2,label);
   assert.equal(result.grinding>=60,route==='rail'||route==='board',label);
+  if(route==='board'){
+   const approach=r.trace.slice(start,start+result.launches[0]);
+   assert.equal(approach.filter(f=>f.input.jumpReleased).length,1,'one ollie to the first spring');
+   const takeoff=approach.at(-1).position[0];
+   assert.ok(over(net,takeoff)&&takeoff<net.p[0],'board lands on the near half of the net');
+   assert.ok(p.freeSkate,'ride out of the presses');
+  }
   if(route==='underpass'){
    // The head can overlap the timbers while the movement collider still fits.
    // Leave room under both the boards and the ropes holding them up.
@@ -56,8 +66,8 @@ await withBlockworksRuntime(async r=>{
    for(const [a,b] of [[0,1],[2,3],[4,5],[5,6]])
     assert.ok(Math.abs(taps[b]-taps[a]-56)<=1,'jump spacing '+a);
    const at=frame=>new THREE.Vector3(...r.trace[start+frame-1].position);
-   assert.ok(at(landings[0]).x>27.6&&at(landings[0]).x<33.2);
-   assert.ok(at(launches[0]).x>34.85&&at(launches[0]).x<42.4);
+   assert.ok(over(toe,at(landings[0]).x),'first running jump lands on the loose board');
+   assert.ok(over(net,at(launches[0]).x),'second running jump hits the net');
    assert.ok(r.trace[start+landings[5]-1].mover!==null,'landed on the moving rung');
    assert.ok(at(landings[7]).x<127.15,'on foot, first catch the loose half of the balcony');
    // Frame the next actual foothold from each takeoff with no jumps

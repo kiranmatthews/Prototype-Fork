@@ -48,15 +48,16 @@ export function buildAmbushCrossing(at: (index: number) => CustomComponent): Cus
   // lands on the net below it. Take a breather on top of the rock,
   // then drop to the suspended spar and hop back up to the checkpoint.
   shelf(49, 13, 24.8, -19, 8);
-  timber(27.6, 33.2, -18.3, 'Ambush · loose toe board', .65);
-  net(34.85, 42.4, -18.65, 20.2, 'Ambush · slingshot');
-  // A slower ollie catches the back of the net. Allow for the rider's
-  // rising wheels at the near face as well as the early foot landing.
+  // The running line takes two taps. A single charged ollie from the
+  // same lip reaches the net just beyond the plank. Sink it under the
+  // wheels so a short ollie rolls off the board into the same throw.
+  timber(27.6, 32.67, -18.3, 'Ambush · loose toe board', .65);
+  net(33.26, 42.4, -18.95, 20.2, 'Ambush · slingshot');
   shelf(50, 44.5, 51.6, -15.6, 7);
   timber(54.5, 60.25, -16.32, 'Ambush · hanging spar');
   shelf(51, 62.7, 77.8, -16, 12);
   arc([24.4,-17.8], [26.5,-16.1], [28.6,-16.8],
-      [32.8,-17.1], [35,-15.5], [37,-16.5],
+      [32.1,-17.1], [35,-15.5], [37,-16.8],
       [39.4,-16.7], [41.4,-13.4], [43.4,-12.4], [45.5,-13.4],
       [51.1,-14.4], [53.5,-12.9], [56,-14.2], [59.6,-15.12],
       [61.7,-14.1], [63.8,-14.5]);

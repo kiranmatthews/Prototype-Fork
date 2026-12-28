@@ -86,7 +86,9 @@ export function* runAmbushRail({p},{entry,end,turns=[],charge=false,spinAt}){
 export function* runAmbushCrossing({p,l},{route='steps',late=0,hill=false,ollieAt=23.5}={}){
  const board=route==='board',rail=board||route==='rail',low=route==='underpass';
  const shift=late*.15;
- const jump=board?[31.9,76,112.7]:[
+ // The board clears the plank on one release. Tapping again above it
+ // would spend a double jump and carry the rider beyond the spring.
+ const jump=board?[76,112.7]:[
   23.5,31.9,50.3,58.7,...(rail?[76.05]:[76.4,84.8,93.2]),low?131.2:112.7,
  ].map(x=>x+shift);
  const spin=[8.8,14.7,18.9,47.25,68.3,106.65,110.8,...(low?[]:[129.6])];
