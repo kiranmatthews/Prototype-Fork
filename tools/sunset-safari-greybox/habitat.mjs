@@ -36,20 +36,35 @@ function hollow(k) {
   const at = (x, z) => [x, -11.75, z];
   for (let x = -540; x < 900; x += 100) for (let z = -990; z < 390; z += 100)
     ground.quad(at(x, z), at(x, z + 100), at(x + 100, z + 100), at(x + 100, z), '#426479');
+  // Broken light on the far bank picks up the stripes of the sun as
+  // the dive camera flattens out and the rider reaches the exit pad.
+  for (const [i, x] of [-231, -222, -212, -204, -192, -179, -168, -155, -141, -126].entries()) {
+    const w = 14 - i * 1.27, z = -113.8 - (x + 81) * .186 + Math.sin(i * 3.4) * 1.2;
+    ground.quad([x, -11.57, z - w], [x, -11.57, z + w], [x + 2.4, -11.57, z + .6 * w],
+      [x + 2.4, -11.57, z - .83 * w], i % 2 === 0 ? '#ffda91' : '#e99765');
+  }
   k.emit(ground, { castShadow: false });
-  const disk = new Body('Low sun');
   // A cut-paper disk behind the ford. Its base is broken by the
   // horizon. The back is open to the valley on the far side.
-  const x = 52, y = 65, z = -226, r = 53;
-  const point = (a, sign) => [x + sign * r * Math.cos(a), y + r * Math.sin(a), z];
-  for (let i = -12; i < 16; i++) {
-    if (i === -8 || i === -5 || i === -3) continue;
-    const a = i * Math.PI / 32, b = (i + 1) * Math.PI / 32;
-    const color = i < -4 ? '#ffbc68' : '#ffe393';
-    if (i === 15) disk.add([point(a, -1), point(a, 1), point(b, 1)], [0, 1, 2], color);
-    else disk.quad(point(a, -1), point(a, 1), point(b, 1), point(b, -1), color);
+  function sun(x, y, z, r, west) {
+    const disk = new Body(west ? 'Last light' : 'Low sun');
+    const point = (a, sign) => {
+      const u = sign * r * Math.cos(a), v = y + r * Math.sin(a);
+      return west ? [x, v, z - u] : [x + u, v, z];
+    };
+    for (let i = -12; i < 16; i++) {
+      if (i === -8 || i === -5 || i === -3) continue;
+      const a = i * Math.PI / 32, b = (i + 1) * Math.PI / 32;
+      const color = i < -4 ? '#ffbc68' : '#ffe393';
+      if (i === 15) disk.add([point(a, -1), point(a, 1), point(b, 1)], [0, 1, 2], color);
+      else disk.quad(point(a, -1), point(a, 1), point(b, 1), point(b, -1), color);
+    }
+    k.emit(disk, { castShadow: false, fog: west, emissive: '#ba793a' });
   }
-  k.emit(disk, { castShadow: false, fog: false, emissive: '#ba793a' });
+  sun(52, 65, -226, 53, false);
+  // The ford and the gate face different horizons. Reveal the last
+  // slice through the mist as we turn into the channel beyond the pool.
+  sun(-264, 3.5, -79.8, 24.2, true);
   const shore = new Body('Tracks on the bank');
   for (const [a, b, h, t, tree] of [
     [-32, -11, 3, 11, 14], [-43, -36, 8, 16, 16], [-38, -53, -1, 12], [-39, -68, 2, 9, 9],
@@ -57,8 +72,11 @@ function hollow(k) {
     [29, -64, 4, 14, 15], [47, -64, 8, 15], [49, -91, 2, 12],
     [94, -100, 30.8, 44], [79, -73, 26.1, 19, 18], [63, -113, 17, 17, 17], [85, -142, 22, 21],
     [-43, -148, 7.35, 11, 13], [-37, -133, 1.6, 9.45], [-33, -159, 5, 12],
-    [-75, -62, 18, 21, 21], [-85, -81, 11, 13], [-100, -154, 7, 20, 15],
-    [-131, -100, 16, 19], [-133, -129, 21.1, 21, 17],
+    [-75, -54, 22, 23, 16], [-86, -17, 24, 25], [-85, -81, 11, 13], [-100, -154, 7, 20, 15],
+    // Leave the gate clear as the overhead dive turns out to the horizon.
+    [-117, -74, 5, 17, 13], [-135, -145, 1, 14, 18], [-146, -57, 3, 16, 15],
+    [-149, -124, -6, 8, 10], [-174, -69, -.7, 14, 16], [-177, -149, 6, 14],
+    [-205, -104, -7.2, 13, 8], [-223, -126, -2, 16], [-201, -38, 5, 23, 15],
     [44, -142, 9, 21, 26], [30, -170, 15, 18], [20, -169, 9.5, 10, 15],
     [75, -203, 26, 27, 23], [103, -219, 40, 26], [132, -189, 18.5, 35],
     [-62, -173, 12.5, 16, 24], [-86, -168, 18, 21], [-119, -174, 14, 20, 18],

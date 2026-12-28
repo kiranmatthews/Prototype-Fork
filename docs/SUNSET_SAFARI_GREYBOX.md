@@ -11,13 +11,13 @@ Look up from the first footprint. The stone elephant is the last stretch of the 
 Follow the fruit into a turn. Where the trail divides, look at the surface on the other side of the gap before jumping. The camera looks ahead into the bend. Forward follows the path under your feet even as the view moves.
 
 - **Turquoise water** lets you swim to a sloping bank. A fall into the dark channel costs an attempt.
-- **Gold** marks moving footholds and grind lines. **Red** footholds break away.
+- **Red** footholds break away. Look for the narrow rails along the horns, the whisker and the tusks.
 - **Orange** marks a takeoff. On a board, charge on the approach and release at the edge. On foot, if the orange tray is **below** the lip, walk off to bounce.
 - **Mint** marks a detour. The three small chevrons at the falls and on the elephant point to a high landing. Hold Jump **after stepping off the lip and before touching the tray** to reach it.
 
 ## Places to try
 
-The numbers in the plan are checkpoints. In playtest with debug controls visible, use K and L to move between them.
+The numbers in the plan are checkpoints. Press **M** to show the debug controls if they're hidden. Use **L** for the next checkpoint and **K** for the previous one.
 
 | Start at | Look for | Try this |
 | --- | --- | --- |
@@ -26,13 +26,13 @@ The numbers in the plan are checkpoints. In playtest with debug controls visible
 | 2 | Split trunk | Take the left branch over the lower path to the nest. The right branch passes underneath and ends at a spring. Spin the bridge open or jump along the loose bark. |
 | 3–4 | The oxbow and dam | Jump up the water jets on the inside of the bend, or follow the long ledge into the waterfall. Try the held bounce to the fig on the right. |
 | 5–6 | Giraffe gate | Grind the inside horn across a missing piece of riverbank. The road around it banks up the outside. Keep right at the giraffes and jump the gap in the high shoulder, or duck between their knees. A retry at 6 starts on the board. The bonus pad is on the left at the jetty. |
-| 7–8 | Willowmill | The first wheel carries you around a right turn. Leave it at the narrow waist, then catch the faster wheel turning the other way. For the boxes, cut inside both rims on the fixed shelves. |
+| 7–8 | Willowmill | Hold forward around the first wheel. Jump off at the narrow waist and catch the faster wheel turning the other way. For the boxes, cut inside both rims on the fixed shelves. |
 | 9 | Sluices | Bounce off the TNT, give it time to set off the switch, then spin through the newly solid boxes above the jet. The lock doors come down one at a time around the bend. |
 | 10–12 | The migration | Vault the crossing herd or run up the outer bank. Find the green switch behind the hippos. Take a board across the lagoon and use the island to line up a jump over the fish. |
-| 13–14 | The water draws back | Watch the flood drain out of another footprint. This time, take the broken rim or commit to the five exposed toes. Get onto a rib to let the stone roll by. |
+| 13–14 | The water draws back | As the footprint drains, stay wide of the burrower on the left rim or jump across the five exposed toes. Get onto a rib to let the stone roll by. |
 | 15–16 | Acacia crowns | Cross from crown to crown via a swinging bough. The narrow branch on the right takes you to a crumbling nest. |
 | 17–18 | Baobab | The path wraps all the way around the tree. Jump inside the first curve for a life, then look outside the next bend for the three knots. Finish directly above the entrance. |
-| 19–20 | The last board run | Ride the whisker on the left, launch over the cut, or stay low on the right for the boxes. Come off the board and follow the tail back over the ford. |
+| 19–20 | The last board run | Ride the whisker on the left, launch over the cut, or stay low on the right for the boxes. If you take the jump, steer left after landing to line up with the checkpoint. Follow the tail back over the ford. |
 | 21–22 | Sunback | Use the bounce you learned at the dam, this time to the **left**. Jump along the ear to the crystal. If you land in the saddle, circle back on the right. Balance to the tip of a tusk to skim out on the board. For the last boxes take the trunk and swim out. |
 
 ## How the camera follows the route

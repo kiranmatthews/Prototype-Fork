@@ -173,7 +173,14 @@ export function layout() {
   }
   function rail(nm, points, color = C.gold) {
     const q = points.map(t => p(...t)), [x, y, z] = q[0];
-    const pts = q.map(([a, b, c]) => [a - x, c - z, 0, b - y]);
+    // The editor rounds a node in all three dimensions. Leave the
+    // straight approach and the last tangent intact for catching and
+    // leaving the rail, and ease through the changes of bank in between.
+    const pts = q.map(([a, b, c], j) => {
+      const arm = i => Math.hypot(q[i][0] - a, q[i][2] - c);
+      const trim = j && j + 1 < q.length ? Math.min(5, .42 * arm(j - 1), .42 * arm(j + 1)) : 0;
+      return [a - x, c - z, trim, b - y];
+    });
     put({ t: 'rail', nm, p: q[0], pts, tex: 'solid', color });
   }
   function glide(nm, s, y, u, w, len, dx, dy, dz, speed = 1, phase = 0, opts = {}) {

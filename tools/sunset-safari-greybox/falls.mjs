@@ -28,9 +28,11 @@ function rideHome(k) {
   // The low route exits wider. Give the board a full turn to merge.
   ribbon('Runout', [[2119, 45.4, -10.55, 14.45], [2126, 45.4, -10.7, 13.25],
     [2135, 45.4, -10.6, 10.3]], { ...skate, openFront: true });
+  // Bend back onto the bank early. The ground still turns under the
+  // board while it drops from the tip, even with the stick released.
   const hair = [[2050, 56.2, -8.25], [2058, 56.8, -9.3], [2067, 58.4, -10.75],
     [2076, 59.05, -12.75], [2088, 55.25, -14.3], [2101, 49.25, -12.4],
-    [2115, 46.9, -8.1], [2126.6, 45.85, -4.2]];
+    [2115, 46.9, -4.4], [2126.6, 45.85, -1.3]];
   rail('Whisker', hair);
   for (const [s, y, u] of hair) k.fruit(s, y + 1, u);
   stack('The lower cut', 2073.3, 47.2, 12.25, 3, 'life');
