@@ -1422,6 +1422,9 @@ export class TitanEncounter implements BossEncounter {
   /** The next move: the round's pattern, read against where the rider is. */
   private next(): void {
     if (this.defeated) { this.begin('defeat'); return; }
+    // Finish the swing that hit him, then let the hands settle. A grab
+    // after the flick would slam the stage again behind the cracked glass.
+    if (this.riderDead) { this.begin('idle'); return; }
     if (this.roundOver) {
       this.roundOver = false;
       this.leaveFrom();
@@ -1504,7 +1507,7 @@ export class TitanEncounter implements BossEncounter {
   }
 
   private stepIdle(m: Move): void {
-    if (m.t > m.windup) this.next();
+    if (!this.riderDead && m.t > m.windup) this.next();
   }
 
   // Round 1 -----------------------------------------------------------------------------------
@@ -2318,7 +2321,7 @@ export class TitanEncounter implements BossEncounter {
       return;
     }
     if (m.beat === 1) {
-      if (this.brood.alive > 0 && m.t - m.since < BROOD_LIMIT) return;
+      if (this.riderDead || (this.brood.alive > 0 && m.t - m.since < BROOD_LIMIT)) return;
       if (this.brood.alive > 0) { this.brood.burst(); this.broodTimeouts++; }
       m.beat = 2; m.since = m.t;
       // The last of them beaten: he takes it badly.
@@ -2552,7 +2555,7 @@ export class TitanEncounter implements BossEncounter {
       if (m.t - m.since < .06) this.hazards.push({ box: { x0: this.bomb.pos.x - BLAST_REACH, x1: this.bomb.pos.x + BLAST_REACH,
         y0: this.bomb.pos.y - BLAST_REACH - .9, y1: this.bomb.pos.y + BLAST_REACH - .9 }, cause: 'blast' });
       this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
-      if (m.t - m.since > 1.1) this.begin('volley', next => { next.windup = VOLLEY_INHALE[Math.min(2, this.volleyHits)]; });
+      if (!this.riderDead && m.t - m.since > 1.1) this.begin('volley', next => { next.windup = VOLLEY_INHALE[Math.min(2, this.volleyHits)]; });
       return;
     }
     // Struck in the face and reeling; then the next rock.

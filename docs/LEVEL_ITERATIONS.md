@@ -21495,3 +21495,8 @@ after the hand adjustment kept the same attack timings.
 The focused encounter and portrait tests, production build and release
 size check passed. Decoding all ten skinned parts in the release verified
 that the geometry, weights and tooth groups survived packing.
+
+Reviewing the flick frame by frame caught a second grab starting behind
+the cracked glass. Luke now finishes his swing and lets his hand settle
+while he laughs. A missed return also leaves the pipe clear until the
+rider respawns. Neither change alters the attack pattern during play.

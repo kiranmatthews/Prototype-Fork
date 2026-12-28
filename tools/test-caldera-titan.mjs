@@ -452,6 +452,7 @@ await withBlockworksRuntime(async r => {
   p.respawn(l);
   p.cam = camera;
   let flight, onGlass = 0;
+  const onDeath = p.onDeath;
   p.onDeath = () => {
     assert.equal(boss.diagnostics.move, 'flick');
     flight = p.beginLensRun(camera.position, camera.getWorldDirection(head));
@@ -469,6 +470,7 @@ await withBlockworksRuntime(async r => {
       assert.equal(p.holdingBossDeath, false, 'only the cracked display drives the flick fade');
       glass.frame(camera);
       p.holdLensRunToShot(camera, alpha);
+      if (flight.hitAge > .5) assert.equal(boss.diagnostics.move, 'idle', 'no follow-up grab behind the glass');
       if (flight.hit && flight.hitAge < .5) {
         const skull = p.headM.getWorldPosition(head).project(camera);
         assert.ok(Math.abs(skull.z) < 1, `flicked skull clipped at near ${camera.near}`);
@@ -488,9 +490,24 @@ await withBlockworksRuntime(async r => {
   lens.restore(camera);
   assert.equal(camera.near, .17);
   console.log('PASS A real flick reaches the held camera, cracks it once and returns to the stage.');
+  // Miss the spin. Luke can finish the burst and laugh without charging
+  // another shot while the rider is down.
+  p.onDeath = onDeath;
+  p.respawn(l, true);
+  for (let i = 0; i < 3; ++i) p.warpCheckpoint(l, 1);
+  for (let i = 0; i < 60 * 20 && p.state !== 'dead'; ++i) r.tick({});
+  assert.equal(p.state, 'dead');
+  assert.equal(boss.diagnostics.move, 'volley');
+  let afterMiss = 0;
+  while (p.holdingBossDeath && afterMiss < 60 * 5) {
+    r.tick({});
+    ++afterMiss;
+    assert.ok(['off', 'boom'].includes(boss.diagnostics.bomb.state), 'no new shot over the laugh');
+  }
+  assert.ok(afterMiss * dt >= 3.6);
+  console.log('PASS Luke holds the reaction after a missed return.');
   // Isolate the attack the pilot evades. Use the existing stops to place
   // the player. Skip the brood and first toss, then play without input.
-  p.onDeath = undefined;
   for (const stop of [3, 1, 2]) {
     p.respawn(l, true);
     for (let i=0; i<stop; ++i) p.warpCheckpoint(l, 1);
