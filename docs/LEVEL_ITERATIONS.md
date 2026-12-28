@@ -20943,3 +20943,74 @@ redraws. Run `node tools/test-boss-hud.mjs` for the art and state checks.
 A frame after the camera flick showed the boss bar over black. The glass
 effect temporarily moves the life counter into the game image even with
 CRT off. Both counters now draw below the glass and share the death fade.
+
+## 2026-12-28 — Sunset Safari (Grey Box) returns over the ford
+
+**About 2 h 34 min from the curvature brief to the playable rebuild** (19:56
+to 22:30 UTC on 27 December). The first full run finished at 00:22 UTC on
+28 December.
+
+[The course plan](SUNSET_SAFARI_GREYBOX.svg) shows where the end crosses the
+start. The player swims or hops through two footprints below a stone elephant,
+crosses the two branches of a fallen tree and follows the bank around the
+falls. The first spring teaches the held bounce to the fig. On the return, the
+same move in the other direction opens the route to the crystal on the ear.
+Both tusks lead to the pool, with a dive down the trunk for the last boxes.
+
+The steering lane follows the bends. The camera looks eight metres ahead,
+rises over the first mill wheel, changes direction with the second and turns
+a full circle with the climb around the baobab. The second pass above the
+ford keeps its own heading. Eleven local camera views leave the controls
+on the path underfoot. In the MAX browser run the view turned 358°
+between checkpoints 17 and 19.
+
+Before the tide pass the ordinary run took 3:58.92. The collection run
+took 4:15.03 and finished with the crystal and all 199 boxes, including
+27 from Willowmill Cache. Both used the game's fixed step from spawn to gate. Each wheel
+carried the rider through ten approaches with different takeoff times.
+All four grinds cleared their exits. The last road rail curves back early
+enough to put the board through the checkpoint even with the stick released.
+
+All 22 checkpoints supported a restart. A short bounce and a missed jump
+on the ear both allowed a return through the saddle, another try and a
+finish with the crystal. A fall after collection kept the crystal on retry.
+
+## 2026-12-28 — Sunset Safari's three floods
+
+**About 11 minutes from the tide brief to a playable first pass** (04:21
+to 04:32 UTC). The first six controller crossings finished at 04:34.
+
+The second footprint introduces the tide. Three wooden crates
+wash onto the bank below the life. At the hippos, two Nitros move across
+the swimming lanes. The green switch stays above the crest. Hitting it
+clears the moving charges here and on the outside bend. There, the water
+drops 6.35 m to reveal the toes, then sweeps the three wooden boxes onto
+the outside rim. A player who misses the jump to the high toe can swim
+around its inside edge and climb a sloping bank to the fourth.
+
+The swimmable mesh, foam, current and crate collisions use one clock per
+pool. Each flood carries the surviving crates to the next of three authored
+layouts. Retries restore the banked breaks and switches. The editor can
+change the timings, flow and stops, or duplicate a pool with its crates.
+
+On the same wave at checkpoint 11, swimming straight into the lane let
+a Nitro catch the swimmer. Pulling left put the swimmer behind it and
+within reach of the switch without jumping. The channel on the right
+led to checkpoint 12 with both charges still live. At 13, staying still
+on the flooded rim swept the player over the edge. Swimming right kept
+them on the shelf as the water went down.
+
+Fourteen camera views now frame the route. The new ones look over the
+entry to the hippo pool, behind the green switch and into the channel
+beside the high toe. The opening view turns across the footprint as
+the player moves under the elephant. I checked sightlines on 17
+approaches at both 16:9 and 4:3.
+
+The ordinary route took 3:59.07. The collection route took 4:15.23 and
+finished with the crystal, 179 course boxes and all 27 bonus boxes.
+
+In Chromium at MAX, the three crossings ended at checkpoints 1, 12 and
+14 with 10, 14 and 11 boxes respectively. The camera turned 83° from
+13 to 14. In separate controller runs I waited two waves at the bend.
+Taking the rim collected one of the three wooden boxes and taking the
+toes collected the other two. Both paths led back to checkpoint 14.

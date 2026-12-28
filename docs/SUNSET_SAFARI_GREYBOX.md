@@ -45,6 +45,8 @@ Three pools change while you play. Watch the striped poles and the white ripples
 | Hippos, checkpoint 11 | 12 s | Two floating Nitros cross the swim lanes. Pull left against the current to swim behind the first charge and climb out beside the green switch. Or use the diagonal of wooden boxes to jump there. The switch clears the charges here and downstream. The first wave leaves two boxes beside it. The right channel lets you swim past both charges. |
 | Outside bend, checkpoint 13 | 12.85 s | The water drops 6.35 m, exposing the left rim and the toes on the right. The next flood carries the boxes onto the rim. If it catches you there, **swim right**. Treading water lets the current carry you over the left edge. Look for the shallow ramp beside the high toe if you miss your jump. |
 
+Miss the jump off the moving hippo? Swim right around the next back or press and release Jump again once you are in the water. Just beyond checkpoint 13, stop at the lip above the water to watch the crossing change. After the second wave, one box sits on the rim and the other two are back on the first toe.
+
 ## How the camera follows the route
 
 The [gameplay bible](GAMEPLAY_DESIGN_BIBLE.md#part-xiv--section-beats-camera-and-level-flow) calls for the next decision to be visible. At the dam you can see both the left bank and the high fig on the right before you step off. The ear repeats that choice in reverse. At Willowmill the view rises over the first wheel so you can pick your exit. The second wheel turns the other way and brings the view down to running height.
