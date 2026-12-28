@@ -148,24 +148,30 @@ function flyingFish(c) {
   stilts(c, 889, 963, 14, 20);
 
   c.scene('The shuttered arcade · service entrance');
-  const width = s => 19 - 11 * smooth((s - 951) / 32);
-  c.road('Access ramp', 927, 983, s => width(s) + 1.2, P.concrete);
-  c.guard('Converging queues', 927, 983, width);
-  c.check(962, 'At the arcade door');
-  c.arrow(937);
-  c.arrow(961);
-  c.trail('Through the shutters', 937, 980, 1.2);
-  c.stripe(939, 3.6, P.red, { u: -5.1, thick: 0.65 });
-  c.trail('Ollie out to the Valve House', 935, 945, s => -4.7 - 0.19 * (s - 935), { ds: 3, lift: s => (s > 940 ? 1.9 : 1) });
-  c.thing('bonusplatform', 'Closed arcade side entrance', 948, -7.32, 39, { to: c.p(948, -1.8, 0.1) });
-  sign(c, 'ARCADE', 967, 0, 52.5, { width: 16 });
-  ribs(c, 968, 979, 19, { step: 11, h: 13 });
+  // Face north in front of the entrance. Give the lens a straight run
+  // to settle before the floor peels off to the player's right.
+  const width = s => 19 - 11 * smooth((s - 1016) / 51);
+  c.road('Access ramp', 927, 1067, s => width(s) + 1.2, P.concrete, { ds: 1.4 });
+  c.guard('Converging queues', 927, 1067, width, { ds: 1.4 });
+  stilts(c, 977, 1061, 8, 20);
+  c.check(1007, 'At the arcade door');
+  for (const s of [937, 961, 984, 1011, 1023, 1034, 1043, 1054, 1063]) c.arrow(s);
+  c.trail('Through the shutters', 937, 1066, 0);
+  c.stripe(975, 3.6, P.red, { u: -6.1, thick: 0.65 });
+  c.trail('Stay left off the rail', 934, 971, s => -4.4 - 1.5 * smooth((s - 934) / 37), { ds: 5 });
+  c.trail('Ollie out to the Valve House', 974, 986, s => -6.1 - 0.08 * (s - 974), {
+    ds: 3,
+    lift: s => 1 + 1.56 * Math.sin((Math.PI * Math.max(0, s - 975)) / 15),
+  });
+  c.thing('bonusplatform', 'Closed arcade side entrance', 988, -7.32, 39, { to: c.p(988, -1.8, 0.1) });
+  sign(c, 'ARCADE', 990, 0, 52.5, { width: 16 });
+  ribs(c, 989, 998, 19, { step: 9, h: 13 });
   for (const e of [-1, 1]) gatehousePair(c, e);
 }
 
 function gatehousePair(c, e) {
   const b = new Body('Shuttered service hatch');
-  const { box } = frame(c, 959, e * 14, 39);
+  const { box } = frame(c, 992, e * 14, 39);
   box(b, 0, 1, 0, 8, 10, 22, P.rust);
   box(b, 0, 6, 0, 8.6, 0.65, 23, P.metal);
   box(b, -3.96 * e, 2, 0, 0.25, 4, 19, P.deep);

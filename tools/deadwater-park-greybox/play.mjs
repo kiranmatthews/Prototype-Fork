@@ -99,7 +99,11 @@ await withSkateRuntime(
         l.update(0);
         scene.updateMatrixWorld(true);
         const shelf = source.components.find(k => k.nm === 'Upper reward gallery');
-        const room = { launchX: 67, switchX: 83, shelf: { a: shelf.p[0] - shelf.s[0] / 2, y: shelf.p[1] + shelf.s[1] / 2 } };
+        const room = {
+          launchX: 67,
+          switchX: 83,
+          shelf: { a: shelf.p[0] - shelf.s[0] / 2, y: shelf.p[1] + shelf.s[1] / 2 },
+        };
         const runtime = {
           p,
           l,
@@ -159,11 +163,12 @@ await withSkateRuntime(
       assert.equal(p.loopStatus.completed, 3);
       assert.equal(p.hasCrystal, all);
 
-      if (options.trial) assert(time > 0 && time <= copy.entry.data.medalTimes.gold, 'Missed the watch or the gold time');
+      if (options.trial)
+        assert(time > 0 && time <= copy.entry.data.medalTimes.gold, 'Missed the watch or the gold time');
       else {
         assert(
           course.checkpoints.every(cp => cp.active),
-          'Missed checkpoint'
+          'Missed checkpoint ' + course.checkpoints.flatMap((cp, i) => (cp.active ? [] : [i + 1])).join(', ')
         );
         if (all) {
           const left = course.crates.filter(k => k.alive && !k.bang && !k.nitroBang);

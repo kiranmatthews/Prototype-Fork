@@ -1,6 +1,7 @@
 // The park sits in a series of drained concrete terraces. Keep cooler, quieter
 // colours on the far side of the fences. Orange and cream belong to the ride.
-import { Body, hash } from '../ripcord-river-greybox/kit.mjs';
+import { Body, hash, n2 } from '../ripcord-river-greybox/kit.mjs';
+import { lower } from './path.mjs';
 import { P } from './course.mjs';
 import { dress, frame, stilts } from './structures.mjs';
 
@@ -46,7 +47,8 @@ function catchment(c, x, z, y, w, d, h, { dry = false } = {}) {
       b.box([xx, y + 0.54, z + e * (d * 0.35 - (i % 4) * 2.2)], [1.4, 0.08, d * 0.1], 0, dry ? old : P.blue);
     }
   }
-  for (let i = 1; i < 6; i++) b.box([x + w * (i / 6 - 0.5), y + 0.54, z], [0.48, 0.09, d - 8], 0, dry ? P.blue : '#2e8095');
+  for (let i = 1; i < 6; i++)
+    b.box([x + w * (i / 6 - 0.5), y + 0.54, z], [0.48, 0.09, d - 8], 0, dry ? P.blue : '#2e8095');
   dress(c, b);
 }
 
@@ -98,9 +100,9 @@ function mesa(c, x, z, foot, w, h, seed) {
 
 export function grounds(c) {
   c.scene('Grounds · admission and pool courts');
-  terrace(c, 'Concourse', -320, 235, -62, 355, 38, silt);
-  terrace(c, 'Promenade', -320, 457, -435, -62, 19, old);
-  terrace(c, 'Behind the arcade', 235, 457, -62, 180, 18, silt);
+  terrace(c, 'Concourse', -320, 235, -62, 390, 38, silt);
+  terrace(c, 'Promenade', -320, 457 + lower[0], -435 + lower[2], -62, 19, old);
+  terrace(c, 'Behind the arcade', 235, 457 + lower[0], -62, 180, 18, silt);
   catchment(c, 61, 16, 38, 106, 131, 19, { dry: true });
   catchment(c, -81, 129, 38, 96, 133, 15);
   catchment(c, -87, -156, 19, 79, 162, 12, { dry: true });
@@ -120,7 +122,9 @@ export function grounds(c) {
     for (let i = 0; i < 6; i++) {
       tank.box([-18 + e * 20.7, 62 + i * 11, 201], [1.1, 2, 28], 0, P.blue);
     }
-  dress(c, tank);
+  const housing = tank.emit({ scenerySolid: false });
+  for (const part of housing) part.p = part.p.map((v, i) => n2(v + c.openingOffset[i]));
+  c.put(housing);
   stilts(c, 169, 201, 15, 38, { step: 18 });
   // Both rides use the same structure. Short beams carry the upper
   // span over the lower turn. No posts stand in the tunnel.
@@ -136,6 +140,7 @@ export function grounds(c) {
   }
   dress(c, viaduct);
 
+  const lowerGrounds = c.out.length;
   c.scene('Grounds · turbine terraces');
   terrace(c, 'Scrubber pit', 457, 905, -714, -111, -54, silt);
   catchment(c, 560, -488, -54, 78, 75, 25);
@@ -163,6 +168,11 @@ export function grounds(c) {
   }
   catchment(c, 689, -1191, -226, 174, 121, 9);
 
+  const translate = from => {
+    for (const part of c.out.slice(from)) part.p = part.p.map((v, j) => n2(v + lower[j]));
+  };
+  translate(lowerGrounds);
+
   c.scene('Grounds · canyon walls');
   let i = 0;
   const row = (x, z, dx, dz, count, foot, width, maxH) => {
@@ -181,9 +191,11 @@ export function grounds(c) {
   };
   row(-320, 290, 0, -78, 10, -51, 82, 211);
   row(228, 233, -4, -79, 5, -60, 74, 238);
-  row(-218, -433, 82, 0, 8, -64, 88, 183);
+  row(-218, -433 + lower[2], 82, 0, 8, -64, 88, 183);
+  const canyon = c.out.length;
   row(831, -192, -3, -82, 7, -115, 96, 210);
   row(365, -544, 8, -74, 11, -179, 82, 219);
   row(852, -763, -3, -84, 8, -246, 90, 213);
   row(490, -1320, 79, 0, 5, -240, 81, 149);
+  translate(canyon);
 }

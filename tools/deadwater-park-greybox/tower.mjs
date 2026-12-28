@@ -1,8 +1,9 @@
-import { Body, n2, range } from '../ripcord-river-greybox/kit.mjs';
-import { P } from './course.mjs';
+import { Body, Plan, n2, rad, range } from '../ripcord-river-greybox/kit.mjs';
+import { dropSurface } from './track.mjs';
+import { Park, P } from './course.mjs';
 import { dress, frame, gatehouse, hinge, sign, stilts } from './structures.mjs';
 
-export function tower(c) {
+function admission(c) {
   c.scene('Last summer · the turnstiles');
   c.slab('Giant vert admission deck', -14, 69, 18, 130, P.concrete, { d: 2.5 });
   c.guard('Ticket queue parapet', -14, 69, 17, { h: 1.45 });
@@ -23,7 +24,7 @@ export function tower(c) {
   c.foe('grunt', 'Gate patrol · spin into the shutters', 33, 0, { range: 1, speed: 1.7, wake: 18 });
   for (const e of [-1, 1]) c.stack('Break both wings with a spin', 38, e * 0.576, 2);
   c.check(54, 'At the diving board');
-  c.pad('Slide start', 62, 17, 22, { cycle: 0.2 });
+  c.pad('Slide start', 62, 17, 36, { cycle: 0.2 });
   for (const e of [-1, 1])
     c.paint(
       'Queue lane',
@@ -38,73 +39,189 @@ export function tower(c) {
   c.stripe(68, 17, P.porcelain);
   c.view('Over the empty kiosks', -12, 41, { pitch: 13, lift: 2.3, distance: 10.4, fov: 61, feather: 8 });
   c.scene('The high dive · giant vert');
-  // Keep the actual 60 m drop of the hand-edited park. The wall now
-  // crosses the run. Its open side returns a miss straight to the pump.
   const drop = c.parts.find(k => k.nm === 'Giant vert left entry drop');
-  c.put({ ...drop, p: c.p(69), grp: c.group, color: P.tile, sweptLanding: true });
-  c.pool('Giant vert · over the crest', 116, 70, 0, 38, 8, 18, 0, 8, P.orange, { gravityTrack: true });
-  c.pad('Return pump · back up after a miss', 118.3, 18, 62, { len: 4.5, cycle: 0.15, y: 70 });
-  c.slab('Return pump · flat runout', 120.7, 124.2, 18, 70.14, P.tile, { d: 0.2, edgeGrinding: false });
-  c.pipeEnds('Giant vert end guard', 68, 171, 17.5, 64, 92);
-  const base = new Body('Concrete flood chamber');
+  c.put({ ...dropSurface(drop), p: c.p(69), grp: c.group, color: P.tile });
+  runout(c);
+  c.trackView('Diving board tracking', 45.5, 162.5, { anchor: 102, width: 39, height: 137, feather: 15 });
+  c.put({
+    t: 'vertramp',
+    nm: 'Giant shared vert wall — left entry, right exit',
+    p: [0, 70, 100],
+    yaw: 90,
+    len: 88,
+    rise: 32,
+    w: 0,
+    vkind: 'quarter',
+    arc: 90,
+    arcSteps: 48,
+    deck: 0,
+    gravityTrack: true,
+    skateCamera: true,
+    vert: true,
+    rails: false,
+    edgeGrinding: false,
+    tex: 'solid',
+    color: P.orange,
+  });
+  c.pipeEnds('Drop guards', 68, 116, 17.5, 64, 92);
   for (const e of [-1, 1]) {
-    const { box } = frame(c, 120, 0, 70);
-    box(base, e * 10, -8, 0, 2, 22, 112, P.deep);
-    box(base, e * 10, 3.5, 0, 2.4, 0.85, 112, P.foam);
-    for (const s of [86, 106, 134, 154]) {
-      const { box } = frame(c, s, 0, 70);
-      box(base, e * 12, 8, 0, 2, 62, 2, P.rust);
-      box(base, e * 12, 36, 0, 4, 1, 4, P.gold);
-    }
-    const path = range(69, 116, 1.5).map(s => [s, e * 8.45]);
+    c.put({
+      t: 'wallpath',
+      p: [44.7 * e, 64, 108],
+      pts: [
+        [0, 0],
+        [0, -44],
+      ],
+      w: 1.2,
+      rise: 102,
+      containment: true,
+      invisible: true,
+      nm: 'Vert end guard',
+    });
+    const path = range(69, 116, 1).map(s => [s, e * 8.45]);
     c.paint('Drop outside stripe', path, 0.56, P.porcelain, { lift: 0.13 });
-    const curve = h => 124 + Math.sqrt(38 * 38 - (38 - h) ** 2);
-    for (const h of [10, 18, 25, 30, 37.65]) {
-      const { box } = frame(c, curve(h), 0, 70 + h);
-      box(base, e * 8.41, 0, 0.1, 1.1, 1.05, 0.5, h > 24 ? P.red : P.porcelain);
-    }
   }
-  dress(c, base);
-  sign(c, 'GIANT VERT', 159, -18, 106, { width: 14, feet: 67, angle: 12 });
-  stilts(c, -8, 66, 14, 51, { step: 14 });
   c.trail('Into the plunge', 69, 108, 0, { ds: 7, lift: 1.35 });
-  c.trail('Keep pumping', 122, 160, 0, { base: s => 108 - Math.sqrt(38 ** 2 - Math.max(s - 124, 0) ** 2), ds: 5 });
-  // The upper chevrons sit slightly behind the lip. Read their climb
-  // against the sky without hiding the board on the way back down.
-  const lip = new Body('Photo finish height gauge');
-  for (const e of [-1, 1]) {
-    const { box } = frame(c, 163, 0, 108);
-    const post = e === 1 ? 9.7 : -13.7;
-    box(lip, post, 9, 0, 0.7, 25, 0.9, P.deep);
-    for (let i = 0; i <= 10; i++)
-      box(lip, post - e * 0.42, 2 * i, 0, i % 5 === 0 ? 2 : 1, 0.46, 1.2, i % 5 === 0 ? P.red : P.porcelain);
-    for (let i = 0; i < 3; i++)
-      for (const k of [-1, 1]) box(lip, e * 5 + k * 0.61, 1.65 + i * 1.5, 0, 1.74, 0.59, 0.38, P.red, { roll: -k * 32 });
-  }
-  dress(c, lip);
   c.fruit(
-    [2, 4.4, 7, 10, 12.2, 13.9].map((h, i) => c.p(162 + Math.max(0, i - 1) * 0.57, 0, h, 108)),
-    'Tap Jump over the red lip'
+    [10, 20, 30, 40, 50, 60, 70, 80].map(d => {
+      const a = (d * Math.PI) / 180;
+      return [-18 + 2.69 * a, 102 - 30.8 * Math.cos(a), 100 - 30.8 * Math.sin(a)];
+    }),
+    'Left wall takeoff'
   );
-  c.stack('Top of the gauge · charge the drop', 164.6, 0, 2, { y: 122.3, top: 'life' });
+  const back = new Body('High water mark');
+  back.box([0, 63, 86], [88, 13.6, 43], 0, P.deep);
+  for (const e of [-1, 1]) {
+    const x = e * 43.45;
+    back.box([x, 83, 66], [1.1, 74, 1.6], 0, P.deep);
+    for (let i = 0; i < 13; i++)
+      back.box(
+        [x - e * 0.58, 88 + 2.5 * i, 66.5],
+        [i % 4 === 0 ? 3 : 1.8, 0.55, 1.4],
+        0,
+        i % 4 === 0 ? P.red : P.porcelain
+      );
+    for (const depth of [74, 87, 100]) back.box([x, 53, depth], [1, 32, 1], 0, P.rust);
+  }
+  for (const x of [-7, -1, 5, 11])
+    for (const e of [-1, 1]) back.box([x, 106.3 + e * 1.22, 65.8], [4.6, 1.12, 0.75], 0, P.gold, { roll: -e * 34 });
+  dress(c, back);
+  sign(c, 'GIANT VERT', 162, -11, 106, { width: 16, feet: 67 });
+  stilts(c, -8, 66, 14, -10, { step: 14 });
+}
+
+// One flush surface between the drop and the wall. The pad faces
+// slightly right: a board that turned back down the entry gets a new
+// angle into the transfer. Forward momentum on the first pass is kept.
+function runout(c) {
+  const p = [-26.5, 70, 104],
+    yaw = -7,
+    angle = rad(yaw),
+    w = 34.65,
+    d = 3.3;
+  c.put({ t: 'speedpad', nm: 'Giant vert left runout', p, s: [w, 0.18, d], yaw, speed: 72, cycle: 0.1, boards: true });
+  const points = [
+    [-1, 1],
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+  ];
+  const vertices = [],
+    indices = [];
+  for (const [a, b] of points) {
+    const x = (a * w) / 2,
+      z = (b * d) / 2;
+    vertices.push(
+      a * 17.5,
+      0,
+      b * 4,
+      x * Math.cos(angle) + z * Math.sin(angle),
+      0,
+      z * Math.cos(angle) - x * Math.sin(angle)
+    );
+  }
+  for (let i = 0; i < 8; i += 2) {
+    const next = (i + 2) % 8;
+    indices.push(i, next, i + 1, next, next + 1, i + 1);
+  }
+  c.put({
+    t: 'mesh',
+    nm: 'Flush apron',
+    p,
+    vertices,
+    indices,
+    tex: 'solid',
+    color: P.tile,
+    doubleSided: true,
+    edgeGrinding: false,
+    gravityTrack: true,
+  });
+}
+
+// Work in the original wall's coordinates. Turn back on the right-hand
+// chute and align its final tangent with the existing photo bridge.
+export function tower(c) {
+  const entry = new Park(c.parts);
+  admission(entry);
+  const track = new Plan({ x: 17.5, z: 100, heading: 180 });
+  track.go(25).go(118, -180).go(47).go(53, -66).go(26).go(53, 66).go(24);
+  const end = track.length;
+  const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
+  // Gather both returns before opening back out onto the bridge.
+  const width = s => 53 - 33 * ease(s / 69) - 10 * ease((s - 267) / 60) + 8 * ease((s - 327) / 19);
+  const chute = new Park(c.parts, track, s => 70 - 10 * ease((s - 24) / 274));
+  chute.group = entry.group;
+  chute.road('Giant vert right exit chute', 0, end, width, P.tile, { skateCamera: true, ds: 1.5 });
+  chute.guard('Chute coping', 0, end, s => width(s) - 1, { ds: 1.5 });
+  for (const e of [-1, 1]) {
+    const path = range(1, end - 1, 1.5).map(s => [s, e * (width(s) / 2 - 1.25)]);
+    chute.paint('Return stripe', path, 0.39, P.porcelain, { lift: 0.07 });
+  }
+  chute.trail('Down the return chute', 3, end - 4, 0, { ds: 7 });
+  for (const s of [18, 24, 30, 54, 81, 106, 134, 185, 214, 246, 281, 315]) chute.arrow(s);
+  stilts(chute, 12, end - 2, 16, -10, { step: 18 });
+  const [x, , z] = chute.p(end);
+  const delta = [-18 - x, 48, 54 - z];
+  const move = p => p.map((v, i) => (i < 3 ? n2(v + delta[i]) : v));
+  c.openingSpawn = move(entry.p(0, 0, 0.14));
+  c.openingOffset = delta;
+  // Up on approach should aim into the wall, not chase the return lane.
+  // The small right bias carries air across the face even without steering.
+  const lane = [
+    ...range(-12, 69, 4).map(s => entry.p(s)),
+    ...range(69, 116, 4)
+      .slice(1)
+      .map(s => entry.p(s)),
+    [-18, 70, 100],
+  ];
+  for (let i = 1; i <= 18; i++) {
+    const a = (i * Math.PI) / 36;
+    lane.push([-18 + 32 * 0.084 * a, 102 - 32 * Math.cos(a), 100 - 32 * Math.sin(a)]);
+  }
+  lane.push([-13.7, 115, 67.9], [19, 115, 68], [24, 102, 68], [24, 74, 86]);
+  for (const s of range(0, end, 3.5).slice(0, -1)) lane.push(chute.p(s));
+  c.openingLane = lane.map(move);
+  c.group = entry.group;
+  c.groups.push(...entry.groups);
+  for (const part of [entry, chute]) {
+    part.finish();
+    for (const k of [...part.out, ...part.shots]) {
+      k.p = move(k.p);
+      if (k.cue?.zone) k.cue.zone = move(k.cue.zone);
+      if (k.cameraPosition) k.cameraPosition = move(k.cameraPosition);
+      if (k.cameraTarget) k.cameraTarget = move(k.cameraTarget);
+    }
+    c.put(part.out);
+    c.shots.push(...part.shots);
+  }
+  c.stack('Photo finish', 178, 0, 2, { top: 'life' });
   c.slab('Photo booth runout', 170, 183, 18, 108, P.foam);
-  hinge(c, 'The photo bridge falls into place', 183, 196, 18, 108, 154, { fold: 71, time: 1.05 });
+  hinge(c, 'The photo bridge falls into place', 183, 196, 18, 108, 154, { fold: 71, time: 0.7 });
   c.slab('Lifeguard bridge', 196, 214, 18, 108, P.foam);
   c.guard('Bridge balustrade', 170, 214, 17);
   c.stripe(180.5, 17, P.gold);
   c.trail('Follow the falling bridge', 172, 201);
   c.check(205, 'Lazy river intake');
-  c.view('From the side of the high dive', 116, 189, {
-    heading: 42,
-    pitch: 22,
-    lift: 2.5,
-    anchor: 101,
-    height: 104,
-    distance: 17.9,
-    lead: 0.1,
-    fov: 58,
-    feather: 16,
-  });
 }
 
 // The owner’s original pair of palms and their planters, relocated to
@@ -154,8 +271,7 @@ function shutters(c) {
   dress(c, supports);
 }
 
-// The moving bridges and the red launch marks share a white and orange
-// edge. Repeat it on the old measuring board and the face of the drop.
+// Ceramic coping and expansion joints along the admission deck.
 function trim(c) {
   const b = new Body('Admission deck · faded tile and expansion joints');
   for (const e of [-1, 1]) {

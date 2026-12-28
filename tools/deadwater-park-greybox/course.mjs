@@ -1,7 +1,8 @@
 // The water park is laid out in metres down the centre of the flume (s), right
 // of it (u) and height above datum (y). The editor gets ordinary components.
 import { Course, Relief, n2, rad, range, slim } from '../ripcord-river-greybox/kit.mjs';
-import { plan, yaw, elevation, side, summit, hoops } from './path.mjs';
+import { loopPoint } from './track.mjs';
+import { plan, elevation, side, summit, hoops, gate } from './path.mjs';
 
 export const P = {
   tile: '#73c9c4',
@@ -22,9 +23,11 @@ export const P = {
 const BOX = 1.152;
 const value = (fn, s) => (typeof fn === 'function' ? fn(s) : fn);
 export class Park extends Course {
-  constructor(parts) {
-    super(plan, new Relief(130).start(-16));
+  constructor(parts, track = plan, height = elevation) {
+    super(track, new Relief(130).start(-16));
+    this.height = height;
     this.parts = parts;
+    this.rig = { camDist: 9.4, camHeight: 6.5, camPitch: 21, camFov: 58 };
     this.groups = [];
     this.wiring = [];
     this.poolStations = [];
@@ -40,10 +43,10 @@ export class Park extends Course {
     return id;
   }
   yaw(s) {
-    return n2(yaw(s));
+    return n2(((((180 - this.plan.at(s).h) % 360) + 360) % 360) - 180);
   }
   y(s) {
-    return elevation(s);
+    return this.height(s);
   }
   thing(t, nm, s, u = 0, y = this.y(s), properties = {}) {
     this.put({ t, nm, p: this.p(s, u, 0, y), ...properties });
@@ -73,7 +76,13 @@ export class Park extends Course {
       extra,
     });
   }
-  guard(nm, a, b, width, { height = (s, u) => this.y(s, u), h = 1.1, base, color = P.deep, ends = [-1, 1], ds = 3 } = {}) {
+  guard(
+    nm,
+    a,
+    b,
+    width,
+    { height = (s, u) => this.y(s, u), h = 1.1, base, color = P.deep, ends = [-1, 1], ds = 3 } = {}
+  ) {
     for (const e of ends) {
       const u = s => (e * value(width, s)) / 2;
       this.wall(nm, a, b, {
@@ -119,7 +128,8 @@ export class Park extends Course {
     this.thing('enemy', nm, s, u, y, { foe, wake: 27, range: 0.6, speed: 1.65, yaw: this.yaw(s), ...o });
   }
   stack(nm, s, u, n, { y = this.y(s), top = 'wood', ...opts } = {}) {
-    for (let i = 0; i < n; i++) this.thing('crate', nm, s, u, y + i * BOX, { kind: i === n - 1 ? top : 'wood', ...opts });
+    for (let i = 0; i < n; i++)
+      this.thing('crate', nm, s, u, y + i * BOX, { kind: i === n - 1 ? top : 'wood', ...opts });
   }
   row(nm, s, u, n, y, opts = {}) {
     for (let i = 0; i < n; i++) this.stack(nm, s + BOX * i, u, 1, { y, ...opts });
@@ -227,6 +237,20 @@ export class Park extends Course {
     this.poolStations.push({ start, y, near, far, flat, end, width, grp: this.group });
     return end;
   }
+  // Match the gravity track rig on both sides of brief interruptions
+  // in its contact, such as a speed pad or the ravine flight.
+  trackView(nm, a, b, options) {
+    const { camPitch: pitch, camDist: distance, camHeight: height } = this.rig;
+    const slope = rad(pitch);
+    this.view(nm, a, b, {
+      heading: 0,
+      pitch,
+      distance: distance / Math.cos(slope),
+      lift: height - distance * Math.tan(slope),
+      fov: 75,
+      ...options,
+    });
+  }
   // Still camera angles only affect the composition. The ordered spine
   // continues to own steering, including the crossing below the first bridge.
   view(
@@ -234,7 +258,7 @@ export class Park extends Course {
     a,
     b,
     {
-      heading = yaw((a + b) / 2) * -1,
+      heading = -this.yaw((a + b) / 2),
       pitch = 18,
       distance = 13,
       fov = 53,
@@ -276,7 +300,8 @@ export class Park extends Course {
   axis() {
     this.groups.push({ id: 90, nm: 'Camera spine and framing', editorOnly: true });
     this.group = 90;
-    for (const s of range(-12, summit, 3.5).slice(0, -1)) {
+    for (const p of this.openingLane) this.put({ t: 'camnode', nm: 'Vert and return chute', p, radius: 0 });
+    for (const s of range(170, summit, 3.5).slice(0, -1)) {
       let y = this.y(s);
       for (const p of this.poolStations) {
         if (s < p.start || s > p.end) continue;
@@ -286,23 +311,26 @@ export class Park extends Course {
       }
       this.thing('camnode', 'Down the slide', s, 0, y + 0.7, { radius: 0 });
     }
+    // The road is straight through all three loops. The loop frames
+    // handle inversion. Do not also ask the planar camera to turn back
+    // underneath each ring while the skater passes over the top.
+    const entry = summit - 23,
+      exit = gate + 31;
+    this.thing('zone', 'Forward through the three rings', (entry + exit) / 2, 30, 0, {
+      s: [104, 1, exit - entry],
+      dir: 'S',
+    });
     let last = summit;
     for (let i = 0; i <= 3; i++) {
       const end = hoops[i] ?? plan.length;
       for (const s of range(last, end, 4)) this.thing('camnode', 'Coaster centre', s, 20 * i, this.y(s), { radius: 0 });
-      if (i < 3)
+      if (i < 3) {
         for (let j = 1; j < 32; j++) {
-          const t = j / 32;
-          this.thing(
-            'camnode',
-            'Inside ring ' + (i + 1),
-            end + 26 * Math.sin(2 * Math.PI * t),
-            20 * (i + t),
-            this.y(end) + 26 * (1 - Math.cos(2 * Math.PI * t)),
-            { radius: 0 }
-          );
+          const [x, h, z] = loopPoint(j / 32);
+          this.thing('camnode', 'Inside ring ' + (i + 1), end - z, 20 * i + x, this.y(end) + h, { radius: 0 });
         }
-      last = end;
+        last = end - loopPoint(1)[2];
+      }
     }
     this.put(this.shots);
     this.thing('zone', 'Across the arcade', (side[0] + side[1]) / 2, 0, 0, {
@@ -327,7 +355,7 @@ export class Park extends Course {
     return {
       v: 1,
       name: 'Deadwater Park (Grey Box)',
-      spawn: this.p(0, 0, 0.14),
+      spawn: this.openingSpawn,
       killY: -250,
       startWarpPad: false,
       fallRecoveryDrop: 30,
@@ -340,7 +368,7 @@ export class Park extends Course {
       jungleDepthFade: false,
       cameraAirLift: 1,
       cameraLookAhead: 11,
-      cameraRig: { camDist: 9.4, camHeight: 6.5, camPitch: 21, camFov: 58 },
+      cameraRig: this.rig,
       trampolineCamera: { weight: 0.55, sideTilt: 15 },
       atmosphere: {
         backdrop: 'fog',
@@ -363,9 +391,14 @@ export class Park extends Course {
         drawDistance: 435,
         shadowStrength: 0.66,
       },
-      medalTimes: { gold: 105, silver: 140, bronze: 180 },
+      medalTimes: { gold: 120, silver: 155, bronze: 195 },
       groups: [...this.groups, ...this.wiring],
-      components: components.map(slim),
+      // Keep the analytical contact normals through steep transitions.
+      components: components.map(k => {
+        const saved = slim(k);
+        if (k.normals && (k.gravityTrack || k.loopRadius)) saved.normals = k.normals;
+        return saved;
+      }),
     };
   }
 }

@@ -1,9 +1,8 @@
-// Keep the three rings, their approach meshes and their little recovery
-// crossings as built in this greybox. Move the whole structure once, using
-// the top of its first drop as a datum.
+// Keep the hand-built coaster and dress each ring in its own frame.
+import { dropSurface, landing, loopPoint, ring, turnSupport } from './track.mjs';
 import { Body, n2, range } from '../ripcord-river-greybox/kit.mjs';
 import { P } from './course.mjs';
-import { summit, gate, hoops } from './path.mjs';
+import { summit, gate, hoops, lower } from './path.mjs';
 import { dress, flood, frame, sign } from './structures.mjs';
 
 const first = 'First loop gravity drop';
@@ -36,49 +35,56 @@ export function coaster(c) {
           : k.nm === 'Coaster runout'
             ? P.foam
             : P.tile;
-    c.put({ ...k, grp: c.group, p, color });
+    const relative = summit + Math.round(datum[2] - k.p[2]);
+    const deck = k.loopRadius
+      ? ring(k)
+      : k.nm.endsWith('drop') || k.nm.endsWith('descent')
+        ? dropSurface(k)
+        : landing(k, relative, hoops);
+    c.put({ ...deck, grp: c.group, p, color });
   }
   steelwork(c, translation);
-  sign(c, 'TRIPLE DEATH LOOP', 2167, 0, -13, { width: 26, feet: -30 });
+  sign(c, 'TRIPLE DEATH LOOP', 2305, 0, -13, { width: 26, feet: -30 });
   for (const [i, s] of hoops.entries()) {
     const u = i * 20,
       y = c.y(s);
     sign(c, 'I'.repeat(i + 1), s - 3, u - 13.4, y + 7.6, { feet: y - 5, width: 3 + 2 * i, bg: P.rust });
     const points = range(0.04, 0.96, 0.064).map(t => {
-      const angle = t * 2 * Math.PI,
-        r = 25.11;
-      return c.p(s + r * Math.sin(angle), u + 20 * t, 0, y + 26 - r * Math.cos(angle));
+      const [x, h, z] = loopPoint(t, 0.89);
+      return c.p(s - z, u + x, h, y);
     });
     c.fruit(points, 'Stay inside ring ' + (i + 1));
-    const a = [2173, 2274, 2514][i];
+    // Leave a tangent before each rim. Start gathering riders while
+    // they're still high on the hill, where the board can afford a turn.
+    guides(c, 'Into the ring', [2310, 2404, 2652][i], s - 4, u, 9.7, 5.95);
+    const a = [2311, 2412, 2652][i];
     c.trail('Stay centred for ring ' + (i + 1), a, s - 6, u, { ds: 8 });
   }
-  c.pack('First ring payout', 2269, 20, [1, 2]);
-  c.trail('Spot the launch', 2335, 2386, 40, { base: s => (s < 2370 ? c.y(s) : -132 + (s - 2370) * 0.1), ds: 7 });
-  c.jump(2390, 17.8, { u: 40, y: s => -132 + (s - 2370) * 0.1 });
-  flood(c, 'The burst main', 2406, -149, 53, 49, 40);
+  c.pack('First ring payout', 2407, 20, [1, 2]);
+  c.trail('Spot the launch', 2473, 2524, 40, { base: s => (s < 2508 ? c.y(s) : -132 + (s - 2508) * 0.1), ds: 7 });
+  c.jump(2528, 17.8, { u: 40, y: s => -132 + (s - 2508) * 0.1 });
+  flood(c, 'The burst main', 2544, -149, 53, 49, 40);
   // A roll-off reaches the runout. The familiar red-stripe ollie
   // buys enough height for the four boxes hanging over the ravine.
-  c.trail('Over the burst main', 2393, 2461, 40, {
+  c.trail('Over the burst main', 2531, 2599, 40, {
     ds: 6,
-    base: s => -130.1 + 0.272 * (s - 2387) - 0.00432 * (s - 2387) ** 2,
+    base: s => -130.1 + 0.272 * (s - 2525) - 0.00432 * (s - 2525) ** 2,
   });
-  for (const u of [39.424, 40.576]) c.stack('High water mark', 2417, u, 2, { y: -125.98, top: u > 40 ? 'life' : 'wood' });
-  c.pack('Land in the right lane', 2498, 42.9, [1, 2, 1]);
-  c.trail('Settle the landing', 2465, 2508, s => 40 + Math.min(2.9, (s - 2465) * 0.12), { ds: 6 });
-  c.view('Over the burst main', 2362, 2479, {
-    heading: -26,
-    pitch: 18,
-    distance: 18,
-    anchor: -129,
-    width: 148,
-    height: 76,
-    fov: 57,
-    feather: 25,
+  for (const u of [39.424, 40.576])
+    c.stack('High water mark', 2555, u, 2, { y: -125.98, top: u > 40 ? 'life' : 'wood' });
+  c.pack('Land in the right lane', 2636, 42.9, [1, 2, 1]);
+  c.trail('Settle the landing', 2603, 2646, s => 40 + Math.min(2.9, (s - 2603) * 0.12), { ds: 6 });
+  c.trackView('Along the splash coaster', summit - 29, gate + 37, {
+    anchor: -100,
+    width: 210,
+    height: 340,
+    feather: 23,
   });
   c.scene('Out of service · exit pool');
-  c.slab('Finish promenade foundation', 2594, 2667, 28, -201.04, P.concrete, { u: 60, d: 7, edgeGrinding: false });
-  c.thing('coastwall', 'Enclosed finish court safety boundary', 2594, 48, -201, {
+  const foundation = new Body('Finish promenade foundation');
+  frame(c, 2768.5, 60, -201).box(foundation, 0, -4.1, 0, 28, 6.8, 73, P.concrete);
+  dress(c, foundation);
+  c.thing('coastwall', 'Enclosed finish court safety boundary', 2732, 48, -201, {
     pts: [
       [0, 0],
       [0, -72],
@@ -88,12 +94,38 @@ export function coaster(c) {
     w: 0.65,
     rise: 10,
   });
-  for (const e of [-1, 1]) c.slab('Pool curb', 2601, 2666, 1, -199.68, P.deep, { u: 60 + 11.5 * e, d: 2.6 });
+  for (const e of [-1, 1]) c.slab('Pool curb', 2739, 2804, 1, -199.68, P.deep, { u: 60 + 11.5 * e, d: 2.6 });
   promenade(c);
-  c.trail('Slide home', 2604, 2644, 60);
+  guides(c, 'Finish chute', 2741, 2783, 60, 7.3, 2.04);
+  c.trail('Slide home', 2742, 2782, 60);
   // The stone is round. Face its prize socket up the approach so a
   // clean last loop takes the box gem before the pad ends the run.
   c.thing('gate', 'The last way out', gate, 60, -201, { yaw: -90 });
+}
+
+// Low swept curbs. Ease to parallel so an off-centre board leaves
+// on the same heading as a centred one. Keep the exit pad open.
+function guides(c, nm, a, b, lane, wide, narrow) {
+  const y = c.y(a);
+  for (const e of [-1, 1]) {
+    const pts = range(a, b, 1.25).map(s => {
+      const t = (b - s) / (b - a);
+      const blend = t < 0.15 ? (t * t) / 0.3 : t - 0.075;
+      return [n2(e * (narrow + ((wide - narrow) * blend) / 0.925)), n2(a - s), 0, n2(c.y(s) - y)];
+    });
+    c.put({
+      t: 'wallpath',
+      nm,
+      p: c.p(a, lane, -0.24, y),
+      pts,
+      w: 0.44,
+      rise: 0.55,
+      collisionHeight: 3,
+      tex: 'solid',
+      color: P.gold,
+      containment: true,
+    });
+  }
 }
 
 // Keep the original truss and rolled edges with their own rides. These
@@ -111,27 +143,43 @@ function steelwork(c, translation) {
     'Gravity ramp support': P.metal,
   };
   const legs = new Body('Ravine foundations');
+  const onRing = new Map([
+    ['Loop outboard lattice chord', 4],
+    ['Loop lattice diagonal', 32],
+    ['Coaster splayed steel support', 4],
+    ['Coaster support brace', 4],
+  ]);
+  const counts = new Map();
   for (const k of c.parts) {
     if (!Object.hasOwn(colours, k.nm)) continue;
-    const p = k.p.map((n, i) => n2(n + translation[i]));
-    c.put({ ...k, p, grp: c.group, color: colours[k.nm], scenerySolid: false });
+    const p = k.p.map((n, i) => Math.round((n + translation[i]) * 1e5) / 1e5);
+    let piece = { ...k, p, grp: c.group, color: colours[k.nm], scenerySolid: false };
+    if (onRing.has(k.nm)) {
+      const count = counts.get(k.nm) ?? 0;
+      const i = Math.floor(count / onRing.get(k.nm));
+      piece = turnSupport(piece, p, c.p(hoops[i], 20 * i));
+      counts.set(k.nm, count + 1);
+    }
+    c.put(piece);
     if (!/support$|pier$/.test(k.nm)) continue;
     const v = k.vertices;
     let i = 1;
     for (let j = 4; j < v.length; j += 3) if (v[j] < v[i]) i = j;
-    const x = p[0] + v[i - 1],
-      y = p[1] + v[i],
-      z = p[2] + v[i + 1];
-    const bottom = z > -760 ? -97 : z > -844 ? -128 : z > -922 ? -150 : z > -1066 ? -160 : z > -1110 ? -196 : -227;
+    const a = ((piece.yaw ?? 0) * Math.PI) / 180;
+    const x = piece.p[0] + v[i - 1] * Math.cos(a) + v[i + 1] * Math.sin(a),
+      y = piece.p[1] + v[i],
+      z = piece.p[2] - v[i - 1] * Math.sin(a) + v[i + 1] * Math.cos(a);
+    const z0 = z - lower[2];
+    const bottom = z0 > -760 ? -97 : z0 > -844 ? -128 : z0 > -922 ? -150 : z0 > -1066 ? -160 : z0 > -1110 ? -196 : -227;
     if (y <= bottom) continue;
-    legs.box([x, (y + bottom) / 2, z], [2, y - bottom, 2], 0, P.deep);
+    legs.box([x, (y + bottom + 0.14) / 2, z], [2, y - bottom + 0.14, 2], 0, P.deep);
     legs.box([x, y, z], [3.8, 2, 3.8], 0, P.concrete);
     legs.box([x, bottom + 1, z], [5.4, 4, 5.4], 0, P.rust);
   }
   dress(c, legs);
   const b = new Body('Overflow at the third ride');
   for (const e of [-1, 1]) {
-    const { box } = frame(c, 2406, 40, -149);
+    const { box } = frame(c, 2544, 40, -149);
     box(b, e * 26, 1, 0, 3, 22, 47, P.deep);
     box(b, e * 26, 12, 0, 3.5, 0.8, 48, P.concrete);
     for (const d of [-19, -12, -5, 2, 9, 16]) {
@@ -145,7 +193,7 @@ function steelwork(c, translation) {
 
 function promenade(c) {
   const b = new Body('Out of service · boarded-up pool exit');
-  const { box } = frame(c, 2652, 60, -201);
+  const { box } = frame(c, 2790, 60, -201);
   for (const e of [-1, 1]) {
     box(b, e * 20, -11, 3, 14, 38, 38, P.concrete);
     box(b, e * 20, 8, 3, 15, 1.2, 39, P.deep);

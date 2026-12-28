@@ -38,7 +38,7 @@ function counter(c, a, b, y, color, { shutter = false } = {}) {
 function bell(c) {
   // High enough on the cord to make the leap. The two pointers stay
   // behind the rider. On the way down they point to the prize counter.
-  const { box } = frame(c, 1014, 0, 52),
+  const { box } = frame(c, 1098, 0, 52),
     b = new Body('High striker · lost bell');
   for (const e of [-1, 1]) {
     box(b, -6, -12, e * 6, 1.1, 31, 1, P.rust);
@@ -59,12 +59,14 @@ function bell(c) {
 function hall(c) {
   const b = new Body('Abandoned amusements');
   for (const [s, w, y, t] of [
-    [1003, 27, 51, 0],
-    [1038, 45, 52, 0],
-    [1072, 23, 58, -3],
-    [1094, 21, 65, 0],
-    [1115, 21, 70, 4],
-    [1138, 25, 74, 0],
+    [1087, 27, 51, 0],
+    [1122, 45, 52, 0],
+    [1158, 26, 52, -2],
+    [1184.5, 26, 52, 1],
+    [1210, 23, 58, -3],
+    [1232, 21, 65, 0],
+    [1253, 21, 70, 4],
+    [1276, 25, 74, 0],
   ]) {
     const { box } = frame(c, s, 0, 19),
       h = y - 19;
@@ -80,9 +82,9 @@ function hall(c) {
   }
   dress(c, b);
   const cabinets = new Body('Burnt-out games · prize backboard');
-  for (const s of [1021, 1025, 1029, 1033, 1037]) {
+  for (const s of [1105, 1109, 1113, 1117, 1121]) {
     const { box } = frame(c, s, -9, 42);
-    const col = s === 1033 ? P.rust : steel;
+    const col = s === 1117 ? P.rust : steel;
     box(cabinets, 0, -3.9, 0, 2, 12, 3.8, old);
     box(cabinets, 0, 0.18, 0, 2.7, 4.1, 3.23, col);
     box(cabinets, 0.8, 1.64, 0, 2, 3, 3.1, col, { roll: 12 });
@@ -94,9 +96,9 @@ function hall(c) {
   dress(c, cabinets);
   const posts = new Body('Impulse towers · broken light strips');
   for (const [s, h] of [
-    [1074.5, 45.3],
-    [1095.5, 51.3],
-    [1117.5, 57.3],
+    [1212.5, 43.1],
+    [1233.5, 51.3],
+    [1255.5, 57.3],
   ]) {
     const { box } = frame(c, s, 0, h);
     box(posts, -3, -(h - 20) / 2, 0, 1, h - 20, 4.1, P.metal);
@@ -113,10 +115,10 @@ function stage(c) {
   // exactly where the metal does. Leave the missing panel open to sky.
   const b = new Body('Boomerang · tiled pool faces');
   for (const [a, z, base] of [
-    [1150, 1200, 56],
-    [1200, 1225, 66],
-    [1225, 1285, 51],
-    [1285, 1376, 66],
+    [1288, 1338, 56],
+    [1338, 1363, 66],
+    [1363, 1423, 51],
+    [1423, 1514, 66],
   ]) {
     const { box } = frame(c, (a + z) / 2, 0, base),
       w = z - a;
@@ -132,8 +134,8 @@ function stage(c) {
   }
   // Back wall only, so the near lip never hides the climb.
   for (const [s, w, y] of [
-    [1176, 32, 56],
-    [1255, 42, 51],
+    [1314, 32, 56],
+    [1393, 42, 51],
   ]) {
     const { box } = frame(c, s, -9.6, y);
     box(b, 0, 1, 0, 4, 25, w + 14, glass);
@@ -146,11 +148,11 @@ function stage(c) {
   dress(c, b);
   const stands = new Body('Shattered light boxes');
   for (const [a, z, h] of [
-    [1196, 1216, 6],
-    [1280, 1292, 9],
-    [1296, 1309, 8],
-    [1310, 1328, 5],
-    [1329, 1342, 1],
+    [1334, 1354, 6],
+    [1418, 1430, 9],
+    [1434, 1447, 8],
+    [1448, 1466, 5],
+    [1467, 1480, 1],
   ]) {
     const { box } = frame(c, (a + z) / 2, -5, 66),
       w = z - a;
@@ -166,13 +168,14 @@ export function gallery(c) {
   hall(c);
   bell(c);
   for (const [a, b, y, ink, shutter] of [
-    [985, 1009, 39, P.blue, true],
-    [1019, 1040, 42, P.rust, true],
-    [1043, 1049, 43.1, P.blue],
-    [1061, 1072, 45.3, P.blue],
-    [1080, 1093, 51.3, P.orange, true],
-    [1101, 1115, 57.3, P.rust, true],
-    [1124, 1150, 68, P.blue, true],
+    [1069, 1093, 39, P.blue, true],
+    [1103, 1142.5, 42, P.rust, true],
+    [1155.5, 1172.25, 42, P.blue],
+    [1185.5, 1190, 42, P.rust],
+    [1199, 1210, 43.1, P.blue],
+    [1218, 1231, 51.3, P.orange, true],
+    [1239, 1253, 57.3, P.rust, true],
+    [1262, 1288, 68, P.blue, true],
   ])
     counter(c, a, b, y, ink, { shutter });
   c.scene('Grounds · the old double');

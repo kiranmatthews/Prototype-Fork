@@ -1,7 +1,7 @@
 # Deadwater Park (Grey Box)
 
 [Ride the course](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=deadwater-park-greybox)
-or open **MENU → Deadwater Park (Grey Box)**. The ride starts in the ticket queue, 130 m up.
+or open **MENU → Deadwater Park (Grey Box)**. The ride starts in the ticket queue, 178 m up.
 Look down from the first bridge. Later you skate through its shadow. The second time you
 cross your own path, a 75 m flight through a tipping bucket takes you over a live rail.
 You come back under that bucket to ride the wire.
@@ -10,29 +10,36 @@ You come back under that bucket to ride the wire.
 
 ## First ride
 
-- **Up** follows the flume, even when the camera swings out. Steer into the trail of fruit.
-  Hold **Jump** (Space) on the board. Let go at red stripes for an ollie. Roll off white edges.
-- **On a tall wall**, keep pointing out over the far lip. Once the wheels leave the wall,
-  release Jump and tap it again in the air. The red arrows and measuring sticks mark these exits.
-  If you come down inside the giant vert, let the pump at the bottom send you back up.
-- **At the arcade**, follow the picture to the right. Jump at the end of the queue, climb
-  the bell rope with Up and jump off to the right. Spin (F) to clear the patrol. Jump between
-  the awnings, then just run onto each spring. The orange awning starts shaking when you land.
-- **At Board Hire**, press Jump to drop in from the coping. Use Right to leave both bowls.
-  Resume Up as the camera comes back behind you. At the end, carry speed through the
-  three inversions. The exit is open on every run.
+- **At the high dive**, hold **Up** down the 60 m plunge. The green pad sends you up
+  the left side of the orange wall. You can clear the lip without charging. Hold
+  **Jump** (Space) for more height. Drift right in the air and ride down the same wall.
+  If you land back on the left, the angled pad lines up another attempt.
+- **On the flumes**, Up follows the bends. Hold Jump on the board, release at the red
+  stripes for an ollie and roll off white edges. On tall transfers, keep pointing out
+  over the lip, release Jump and tap again in the air.
+- **At the arcade**, let the road turn across the screen. Use **Right** along the
+  queue, jump for the bell rope, climb with Up and jump off to the right. Spin (F)
+  through the patrol. The checkpoint gives you a run-up to two broken canopies.
+- **Over the water**, run right and slide (Q) at the second red mark. Hold Jump
+  during the slide, release at the edge and tap again near the top of the arc.
+  Alternatively, mount the board, build speed and ollie off each stripe. The spans
+  are 13 m and 13.25 m. Jump off the shaking orange canvas, then run onto the springs.
+- **At Board Hire**, press Jump to drop in from the coping. Use Right across both
+  Boomerangs. When the road curves away from the seats, resume Up. Keep Jump held
+  on the three loop descents to pump the board through each inversion. The finish
+  pad stays open on every run.
 
 ## What to look for
 
 | Checkpoints | Line | For the boxes |
 |---|---|---|
-| Start to 2 | Spin the patrol through the ticket queue. Take the 60 m drop into the 38 m orange wall. The photo bridge folds down ahead. | Stay on the middle line for the life above the gauge. The time trial watch is on the left at admission. |
+| Start to 2 | Spin the patrol through the ticket queue. Ride the 32 m vert up on the left and down on the right. Follow the chute round to the folding bridge. | Centre up for the life stack on the photo bridge. The time trial watch is on the left at admission. |
 | 2 to 4 | Take the right lane round the first Nitro, cut behind the shutter and carve the drained lazy river. Two filters fall on opposite sides of the next straight. | Take the left marquee rail instead. Spin the carriage. Cross to the far bank on landing, then follow the left and right filter openings. |
 | 4 to 6 | Cross the three crests at Wave Court. At Flying Fish, release on red to cross the old splashdown. | Aim centre, left, then right for the three pairs in the air. Cut back left for the long diving board grind. Stay left for the bonus. |
-| 6 to 8 | Get through the arcade on foot. The springs take you up the old high striker. | Spin the metal **!** just beyond the awnings. It lights up two boxes on each landing. Spin after your feet come down. |
+| 6 to 8 | Cross the broken awnings on foot or on the board. The brake mat sets up the first of three springs. | Spin the metal **!** just beyond the awnings. It lights up two boxes on each landing. Spin after your feet come down. |
 | 8 to 10 | Ride the two Boomerang walls. The first teaches the high catch. The second has a broken rail over a lower deck. | Catch the rail over the first guard for four boxes. See the crystal line below. If you miss the second catch, the lower deck gives you another board before the red stripes. Ollie over the Nitro. |
-| 10 to 12 | Bank left, cross to the right, line up in the centre and drop into the Typhoon. | Release Jump on the orange kicker for four boxes in the open bottom of the bucket. The ordinary roll-off reaches the receiving slide. |
-| 12 to 13 | Pass the turbine jets and cut left past the broken handrail. The low fruit line turns right underneath the wire. | Grind up the left rail through the second **!**. Spin the rider, take the first three prizes, jump the live fuse at the red markers and catch the wire again for three more. |
+| 10 to 12 | Bank left, cross to the right, line up in the centre and drop into the Typhoon. | Release Jump on the orange kicker to sweep four low boxes in a single layer before the hoop. The ordinary roll-off reaches the receiving slide. |
+| 12 to 13 | Pass the turbine jets and cut left past the broken handrail. The low fruit line turns right underneath the wire. | Grind up the left rail. Spin the second **!** on the yellow shelf to your left. Knock off the rider, take the first three prizes, jump the live fuse at the red markers and catch the wire again for three more. |
 | 13 to 14 | Fly through the three rings of the Tornado. | Steer a little left to hit the **green !** on the plaza. It clears all five Nitro, including the one on the wire. |
 | 14 to gate | The first and last descents drop 70 and 65 m. Each loop stands 52 m high and shifts the board 20 m right. | Centre after the first loop. After the second, release on red for the life stack over the ravine. Land right of centre, then straighten up for the last loop. |
 
@@ -69,29 +76,34 @@ you hit the green switch on the way to checkpoint 14.
 | Checkpoint | Landmark | Time | Main boxes so far |
 |---:|---|---:|---:|
 | 1 | At the diving board | 0:04 | 7 |
-| 2 | Lazy river intake | 0:12 | 10 |
-| 3 | At the filters | 0:23 | 24 |
-| 4 | The three crests | 0:28 | 29 |
-| 5 | Flying fish | 0:38 | 36 |
-| 6 | At the arcade door | 0:47 | 44 |
-| 7 | Prize desk | 0:55 | 49 |
-| 8 | Board hire | 1:07 | 56 |
-| 9 | The summit of the double | 1:15 | 61 |
-| 10 | The mouth of the Typhoon | 1:23 | 62 |
-| 11 | Typhoon drop | 1:28 | 71 |
-| 12 | Turbine house | 1:35 | 76 |
-| 13 | Tornado | 1:45 | 89 |
-| 14 | Triple Death Loop | 1:51 | 95 |
-| Gate | Exit pool | 2:11 | 106 |
+| 2 | Lazy river intake | 0:28 | 10 |
+| 3 | At the filters | 0:39 | 24 |
+| 4 | The three crests | 0:44 | 29 |
+| 5 | Flying fish | 0:54 | 36 |
+| 6 | At the arcade door | 1:05 | 44 |
+| 7 | Prize desk | 1:16 | 49 |
+| 8 | Board hire | 1:33 | 56 |
+| 9 | The summit of the double | 1:40 | 61 |
+| 10 | The mouth of the Typhoon | 1:49 | 62 |
+| 11 | Typhoon drop | 1:54 | 71 |
+| 12 | Turbine house | 2:01 | 76 |
+| 13 | Tornado | 2:11 | 89 |
+| 14 | Triple Death Loop | 2:17 | 95 |
+| Gate | Exit pool | 2:37 | 106 |
 
 </details>
 
 ## Layout notes
 
-- [Ripcord River](RIPCORD_RIVER_GREYBOX.md) uses changing camera angles to announce a change
-  of pace. Here two banked turns come back under earlier rides. The ordered camera spine
-  stays on the right deck. Thirteen local views change the composition, with a single
-  eastward travel zone for the arcade and the double bowl.
+- [Ripcord River](RIPCORD_RIVER_GREYBOX.md) uses changing viewpoints to mark a change of
+  pace. Here the camera looks north while the track curves east towards the bell and
+  back north after the bowls. The first quarter-turn runs for 46 m and the return for
+  56 m. One continuous shot covers both. Steering follows the ordered spine except
+  for the eastbound arcade and the straight approach through the three rings.
+- Each loop gains 20 m across the course. Rotating its helical surface by about 7°
+  lines the tangent up with the road at both ends. The entry and exit decks meet
+  those diagonal seams edge to edge. Low curbs bring wide approaches onto each ring.
+  The loop camera handles the inversion while the course view looks down the ride.
 - [Pier Pressure](PIER_PRESSURE.md) links pipe transfers, rails and short stretches on foot.
   The two Boomerang walls use that rhythm. The first shows how to land above the guard,
   the second adds the broken rail, and the live wire asks for the same catch at speed.
@@ -122,10 +134,12 @@ It retains the opening plunge, the coaster's 19 ride surfaces, bracing, letterin
 from the earlier grey box. The campaign park and bonus room stay independent. An earlier
 grey layout saved in the browser moves aside as **Old Deadwater Park** when the new one loads.
 
-The projected route runs 2,652 m from the ticket queue to the gate. The camera spine runs
-about 3,348 m including height changes and the three loops. Scene groups 1–19 organise the
-ride, 20–27 the surroundings and 90 the camera. Keep the two prize circuits in separate
-gameplay groups 100 and 101.
+The ordered camera spine runs about 3,915 m from the queue to the gate, including
+height changes and the three loops. Eleven local views frame the ride.
+Scene groups 1–19 organise the ride, 20–27 the surroundings and 90 the camera. Keep the two
+prize circuits in separate gameplay groups 100 and 101.
+
+The watch uses local targets of 2:00, 2:35 and 3:15 for gold, silver and bronze.
 
 The [construction scripts](../tools/deadwater-park-greybox) record this particular iteration.
 They use the grey box itself for the retained pieces. A checksum guards hand edits.
@@ -147,7 +161,8 @@ The pilots read the editor source and feed controls at the game's fixed step. `t
 the low road with three ticks of button delay. `keys` uses digital directions for the
 main boxes and crystal. `boxes` does that ride with a stick. `bonus` also plays the Valve
 House and checks the gem. `trial` takes the watch and races the gold time. `recovery`
-exercises misses, deaths, the falling awning and switch resets. `restarts` rides from
+checks the uncharged vert, both canopy routes, the falling awning, missed rail
+catches, switch clearance and checkpoint restores. `restarts` rides from
 each checkpoint at rest to the next one or the gate.
 
 To watch, load this grey box and drop the recorded JSON on the game window. Start

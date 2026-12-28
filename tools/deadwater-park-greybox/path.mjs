@@ -1,5 +1,6 @@
-// Metres along the unloaded slide, beginning 40 m back from the old admission gantry.
-// The projected distance stays still while the rider turns upside down in a ring.
+// The admission deck and the chute use their own local coordinates up
+// to the photo bridge. From the bridge (170), s measures distance in
+// plan. On the coaster, s is distance along the valley floor.
 import { Plan, rad } from '../ripcord-river-greybox/kit.mjs';
 
 export const plan = new Plan({ x: -18, z: 224 });
@@ -14,17 +15,20 @@ export const tangents = [
   [763, -360],
   [850, -302],
   [927, -302],
-  [983, -270],
-  [1390, -270],
-  [1484, -360],
-  [1630, -360],
-  [1694, -450],
-  [1700, -450],
-  [1812, -573],
-  [1926, -694],
-  [1977, -694],
-  [2020, -720],
-  [2170, -720],
+  [979, -360],
+  [1021, -360],
+  [1067, -270],
+  [1514, -270],
+  [1570, -360],
+  [1622, -360],
+  [1768, -360],
+  [1832, -450],
+  [1838, -450],
+  [1950, -573],
+  [2064, -694],
+  [2115, -694],
+  [2158, -720],
+  [2308, -720],
 ];
 for (let i = 1; i < tangents.length; i++) {
   const [s, h] = tangents[i],
@@ -32,16 +36,18 @@ for (let i = 1; i < tangents.length; i++) {
   plan.go(s - last, h - prev);
 }
 
-export const side = [988, 1376];
-export const yaw = s => ((((180 - plan.at(s).h) % 360) + 360) % 360) - 180;
+// Both quarter turns run under the same north-facing lens.
+export const side = [1067, 1514];
+// Off-course buildings in the lower terraces keep their local registration.
+export const lower = [plan.at(1622).x - 605.13, 0, plan.at(1622).z + 362.6];
 export function across(s, p) {
   const { x, z, h } = plan.at(s);
   return (p.x - x) * Math.cos(rad(h)) + (p.z - z) * Math.sin(rad(h));
 }
 
-// The old splash coaster has three 20 m side steps. Each one starts and ends at
-// the same station. Only the actual loop and its camera knots climb over the top.
-export const summit = 2170;
+// The old splash coaster has three 20 m side steps. The track and the ordered camera
+// spine go over the top. The profile describes the approach and exit decks.
+export const summit = 2308;
 export const hoops = [90, 160, 428].map(s => summit + s);
 plan.go(520);
 export const gate = summit + 482;
@@ -65,49 +71,57 @@ export const profile = [
   [850, 43],
   [872, 43],
   [887, 39],
-  [1009, 39],
-  [1019, 42],
-  [1040, 42],
-  [1061, 45.3],
-  [1072, 45.3],
-  [1080, 51.3],
-  [1093, 51.3],
-  [1101, 57.3],
-  [1115, 57.3],
-  [1124, 68],
-  [1150, 68],
-  [1160, 68],
-  [1192, 66],
-  [1240, 66],
-  [1320, 66],
-  [1386, 66],
-  [1484, 53],
-  [1492, 53],
-  [1538, 25],
-  [1554, 30],
-  [1630, 26],
-  [1700, 26],
-  [1780, 15],
-  [1870, 8],
-  [1972, -10],
-  [2020, -10],
-  [2062, -30],
-  [2080, -21],
-  [2112, -24],
-  [2170, -24],
-  [2250, -94],
-  [2264, -94],
-  [2318, -116],
-  [2334, -116],
-  [2368, -132],
-  [2370, -132],
-  [2390, -130],
-  [2422, -136],
-  [2512, -136],
-  [2584, -201],
-  [2690, -201],
+  [1093, 39],
+  [1103, 42],
+  [1186, 42],
+  [1196, 42.3],
+  [1199, 43.1],
+  [1210, 43.1],
+  [1218, 51.3],
+  [1231, 51.3],
+  [1239, 57.3],
+  [1253, 57.3],
+  [1262, 68],
+  [1288, 68],
+  [1298, 68],
+  [1330, 66],
+  [1378, 66],
+  [1458, 66],
+  [1514, 66],
+  [1570, 61],
+  [1622, 53],
+  [1630, 53],
+  [1676, 25],
+  [1692, 30],
+  [1768, 26],
+  [1838, 26],
+  [1918, 15],
+  [2008, 8],
+  [2110, -10],
+  [2158, -10],
+  [2200, -30],
+  [2218, -21],
+  [2250, -24],
+  [2308, -24],
+  [2388, -94],
+  [2402, -94],
+  [2456, -116],
+  [2472, -116],
+  [2506, -132],
+  [2508, -132],
+  [2528, -130],
+  [2560, -136],
+  [2650, -136],
+  [2722, -201],
+  [2828, -201],
 ];
 export function elevation(s) {
+  // Ease out of the trough over four metres, then hold one launch
+  // angle through every takeoff mark on the tipping-bucket ramp.
+  if (s >= 1676 && s <= 1692) {
+    const d = s - 1676;
+    return 25 + (5 / 14) * (d < 4 ? (d * d) / 8 : d - 2);
+  }
   const i = profile.findIndex(k => k[0] >= s);
   if (i <= 0) return profile[i < 0 ? profile.length - 1 : 0][1];
   const [a, from] = profile[i - 1],

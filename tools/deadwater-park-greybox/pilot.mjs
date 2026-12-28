@@ -8,9 +8,12 @@ export function rider(plan, p, level, options = {}) {
     perch = 0,
     rope = 0,
     striking = false,
-    letGo = 0;
+    letGo = 0,
+    slideAt = 0,
+    slideTicks = 0;
   const queue = [];
-  let previousOffset = 0;
+  let previousOffset = 0,
+    opening = s < 170;
   // Steering targets at successive metre marks along the ride.
   const way = [
     [0, 0],
@@ -48,26 +51,26 @@ export function rider(plan, p, level, options = {}) {
     [845, all ? -4.4 : 1.6],
     [918, all ? -4.4 : 1.6],
     [940, 0],
-    [1390, 0],
-    [1411, -4.2],
-    [1428, -4.2],
-    [1454, 3.7],
-    [1463, 3.7],
-    [1484, 0],
-    [1698, 0],
-    [1719, -3.5],
-    [1743, -3.5],
-    [1770, 3.4],
-    [1821, 3.4],
-    [1850, -3.6],
-    [1871, -3.6],
-    [1901, all ? -3.6 : 3.3],
-    [1981, all ? -3.6 : 3.3],
-    [2003, 0],
-    [2124, 0],
-    [2142, all ? -2.4 : 0],
-    [2151, all ? -2.4 : 0],
-    [2164, 0],
+    [1568, 0],
+    [1583, -3.8],
+    [1590, -3.8],
+    [1602, 2.85],
+    [1608, 2.85],
+    [1620, 0],
+    [1836, 0],
+    [1857, -3.5],
+    [1881, -3.5],
+    [1908, 3.4],
+    [1959, 3.4],
+    [1988, -3.6],
+    [2009, -3.6],
+    [2039, all ? -3.6 : 3.3],
+    [2119, all ? -3.6 : 3.3],
+    [2141, 0],
+    [2262, 0],
+    [2280, all ? -2.4 : 0],
+    [2289, all ? -2.4 : 0],
+    [2302, 0],
   ];
   function target(keys, station) {
     const i = keys.findIndex(k => k[0] >= station);
@@ -77,6 +80,19 @@ export function rider(plan, p, level, options = {}) {
     return l + ((r - l) * (station - a)) / (b - a);
   }
   function next() {
+    if (opening) {
+      const u = p.pos.x - level.checkpoints[0].mesh.position.x;
+      const aim = trial && s < 7 ? -4.2 : 0;
+      let steer = 0;
+      if (trial && s < 48) steer = Math.max(-0.86, Math.min(0.86, (aim - u) * 0.26));
+      if (s > 119) {
+        const offset = p.pos.x + 18;
+        const error = -offset - 14 * (offset - previousOffset);
+        previousOffset = offset;
+        steer = keys ? (Math.abs(error) < 0.45 ? 0 : Math.sign(error)) : Math.max(-0.86, Math.min(0.86, error * 0.26));
+      }
+      return { moveX: steer, moveY: 1, jumpHeld: true, spinHeld: s >= 29 && s <= 34 };
+    }
     const line = plan.at(s),
       theta = (line.h * Math.PI) / 180;
     const u = (p.pos.x - line.x) * Math.cos(theta) + (p.pos.z - line.z) * Math.sin(theta);
@@ -84,15 +100,29 @@ export function rider(plan, p, level, options = {}) {
     const near = (a, b) => s >= a && s < b;
     const aim = trial && s < 7 ? -4.2 : target(way, s + 5);
     let stick = Math.max(-0.86, Math.min(0.86, (aim - u) * 0.26));
+    // Countersteer before reaching the second stack. At full speed
+    // the board will still be moving right as the boxes break.
+    if (!keys && near(1596, 1640)) {
+      const error = target(way, s + 9) - u - 11 * (u - previousOffset);
+      stick = Math.max(-0.86, Math.min(0.86, error * 0.32));
+    }
     if (keys) {
       stick = Math.abs(stick) < 0.19 ? 0 : Math.sign(stick);
       // Lift off the D-pad as we climb the third wall. On the banked
       // Typhoon corner, steer against the remaining sideways speed.
+      if (all && near(625, 654) && Math.abs(u) < 0.73) stick = 0;
       if (all && near(709, 713)) stick = 0;
-      if (near(1422.5, 1536)) {
+      if (near(170, 209) || near(1556, 1674)) {
         const error = target(way, s + 8) - u - 11 * (u - previousOffset);
         stick = Math.abs(error) < 0.5 ? 0 : Math.sign(error);
       }
+    }
+    // Keep the inside line off the diving board. After the room
+    // returns us to the deck, immediately aim down the road again.
+    const enterRoom = bonus && !level.bonusRoundCompleted && near(924, 992);
+    if (enterRoom) {
+      const spot = -5.4 - 1.3 * Math.min(1, Math.max(0, (s - 960) / 14));
+      stick = Math.max(-0.86, Math.min(0.86, (spot - u - 13 * (u - previousOffset)) * 0.38));
     }
     previousOffset = u;
     // Let the outside curve come to the board as it leaves the rail.
@@ -101,56 +131,69 @@ export function rider(plan, p, level, options = {}) {
     hang = p.vertAir ? hang + 1 : 0;
     perch = p.dropInPerch ? perch + 1 : 0;
     q.jumpHeld =
-      (near(0, 162) && !p.vertAir) ||
-      near(172, 654) ||
+      near(170, 654) ||
       near(659, 686) ||
       near(691, 714) ||
       near(722, 870) ||
       (all && near(859, 920)) ||
-      near(907, 1006);
-    if (bonus && near(923, 952)) {
-      q.moveX = p.grounded ? -0.11 : 0;
-      q.jumpHeld = s < 939;
-    }
-    if (s >= 1140) {
+      near(907, 1090);
+    if (enterRoom) q.jumpHeld = s < 975;
+    if (s >= 1278) {
       q.jumpHeld =
-        near(1164, 1192) ||
-        near(1218, 1276) ||
-        (near(1285, 1290) && all) ||
-        (!all && near(1287, 1311.5)) ||
-        near(1345, 1551) ||
-        near(1600, all ? 1942 : 2077) ||
-        near(1980, 2077) ||
-        s >= 2140;
+        near(1302, 1330) ||
+        near(1356, 1414) ||
+        (near(1423, 1428) && all) ||
+        (!all && near(1425, 1449.5)) ||
+        near(1483, 1690) ||
+        near(1738, all ? 2080 : 2215) ||
+        near(2118, 2215) ||
+        s >= 2278;
     }
     if (p.vertAir) q.jumpHeld = hang >= 5 && hang < 10;
     if (perch) q.jumpHeld = perch > 6 && perch < 12;
-    q.spinHeld = [33, 321, 357, 400, 450, 786, 1207, 1779, 1909, 1917, 2149].some(t =>
+    q.spinHeld = [33, 321, 357, 400, 450, 786, 1345, 1917, 2022, 2047, 2055, 2287].some(t =>
       near(t - Math.max(4, p.speed * 0.26), t + 0.4)
     );
     q.grindHeld =
       all &&
       (near(291, 383) ||
         near(839, 925) ||
-        near(1193, 1217) ||
-        near(1277, 1288) ||
-        near(1294, 1342) ||
-        near(1861, 1936) ||
-        near(1949, 1997));
-    if (near(1009, 1148)) {
+        near(1331, 1355) ||
+        near(1415, 1426) ||
+        near(1432, 1480) ||
+        near(1999, 2074) ||
+        near(2087, 2135));
+    if (near(1093, 1286)) {
       if (p.state === 'rope') {
         rope++;
         q.moveY = 1;
-        if (!letGo && p.pos.y > 44.35 && s >= 1014) letGo = rope;
+        if (!letGo && p.pos.y > 44.35 && s >= 1098) letGo = rope;
         q.jumpHeld = letGo > 0 && rope - letGo < 10;
       } else {
-        q.spinHeld = near(1025, 1028.5) || near(1030.5, 1033) || near(1035, 1038);
+        q.spinHeld = near(1109, 1112.5) || near(1114.5, 1117) || near(1119, 1122);
         // A late approach can bring the feet down against the stack.
         // Spin on landing and tap again if the lower box still blocks us.
-        const prize = [1067, 1084, 1105, 1131, 1141].some(t => near(t - 2, t + 0.5));
+        const prize = [1205, 1222, 1243, 1269, 1279].some(t => near(t - 2, t + 0.5));
         striking = prize && p.grounded && (p.spinning || !striking);
         q.spinHeld ||= striking;
-        q.jumpHeld = [1040, 1049, 1058].some(t => near(t - 1.1, t - 0.55));
+        if (near(1121, 1185)) {
+          const edge = s < 1155.5 ? 1142.5 : 1172.25;
+          if (options.board ?? trial) {
+            q.jumpHeld = s >= 1122 && s < edge - 0.5 && p.grounded;
+          } else {
+            if (slideAt !== edge && s >= edge - 4.7) {
+              slideAt = edge;
+              slideTicks = 0;
+            }
+            if (slideAt === edge) {
+              q.grabHeld = slideTicks < 10;
+              q.jumpHeld = (slideTicks >= 4 && slideTicks < 22) || (slideTicks >= 53 && slideTicks < 57);
+              slideTicks++;
+            }
+          }
+        } else {
+          q.jumpHeld = p.freeSkate ? near(1186.5, 1193.5) : near(1195, 1195.5);
+        }
       }
     }
     riding = p.state === 'grind' ? riding + 1 : 0;
@@ -159,12 +202,12 @@ export function rider(plan, p, level, options = {}) {
       q.moveX = riding < 4 || Math.abs(lean) < 0.04 ? 0 : -Math.sign(lean);
       q.moveY = 0;
     }
-    if (s > 2169) {
-      const targetU = s < 2260 ? 0 : s < 2330 ? 20 : all && near(2466, 2501) ? 42.9 : s < 2598 ? 40 : 60;
+    if (s > 2307) {
+      const targetU = s < 2398 ? 0 : s < 2468 ? 20 : all && near(2604, 2639) ? 42.9 : s < 2736 ? 40 : 60;
       q.moveY = 1;
       q.moveX = p.loopStatus.active ? 0 : Math.max(-0.78, Math.min(0.78, (targetU - u) * 0.18));
       if (keys) q.moveX = Math.abs(q.moveX) < 0.12 ? 0 : Math.sign(q.moveX);
-      q.jumpHeld = !all || !near(2387, 2410);
+      q.jumpHeld = !all || !near(2525, 2548);
     }
     const { moveX, moveY, ...buttons } = q;
     queue.push(buttons);
@@ -176,6 +219,12 @@ export function rider(plan, p, level, options = {}) {
       return s;
     },
     update() {
+      if (opening) {
+        if (s < 110) s = level.checkpoints[0].mesh.position.z + 54 - p.pos.z;
+        else s = Math.max(112, 224 - p.pos.z);
+        if (s < 170) return s;
+        opening = false;
+      }
       return (s = plan.station(p.pos.x, p.pos.z, s));
     },
   };
