@@ -145,11 +145,16 @@ export function buildCarlisleArt(native:readonly CustomComponent[],
  }
  canyon(0,18,-1695);canyon(152,-1741,-2330);
  // Deliberate carved remnants, not a giant identical arch at every checkpoint.
- for(const [x,y,z] of [[0,0,-28],[0,-13.5,-928],[0,-22,-1110],[0,-19,-1655],[152,-26,-2024],[152,-26,-2308]] as P[]){
+ for(const [x,y,z] of [[0,0,-28],[0,-13.5,-928],[0,-22,-1110],[152,-26,-2024],[152,-26,-2308]] as P[]){
   const room=breathingRoom(x,z);
   for(const side of [-1,1])prop('coastpillar',[x+side*(room+.8),y-1,z],3.1,
    `Carlisle temple remnant ${z} ${side}`,side*8,G.ruins,false,'#d7cbb2');
  }
+ // Frame the crystal from above and the rolling line below. The carved
+ // posts stand on the bottom of the bowl, outside the trail on both sides.
+ const courtFloor=nativeFloor(0,-1662);
+ for(const side of [-1,1])prop('coastpillar',[side*7.3,courtFloor-.35,-1662],3.5,
+  `Court · crystal pillar ${side}`,side*6,G.ruins,false,'#d7cbb2');
  // Side-view canyon has real deep-rooted ledges and permanent rear mass.
  // The near bank and foreground planting cut away without changing support.
  // The wider turn shot sees over the entrance. Set its horizon well back

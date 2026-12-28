@@ -62,6 +62,8 @@ protectedPoints.push([-4,-13,-1542], [-4,-12,-1548], [-4,-11,-1553],
 // A runner can turn towards the elevator or spring as soon as the
 // landing starts. Keep both paths open past the guard's shoulders.
 protectedPoints.push([4.9,-19,-1603], [4.9,-19,-1608], [4.9,-19,-1613]);
+// Keep the full width of the bowl under both carved gateposts.
+for(const side of [-1,1])protectedPoints.push([side*8.2,-26.4,-1662]);
 // Keep the natural cliff edge outside the approach to the spur rail.
 protectedPoints.push([-4.9,-13,-1484], [-4.9,-13,-1489], [-4.9,-13,-1494]);
 // Leave the whole S through the presses open to a runner who makes the
