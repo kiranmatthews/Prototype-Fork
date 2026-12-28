@@ -1273,6 +1273,25 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     title: "MOVING & FIRE",
     items: [
       {
+        label: "conveyor belt",
+        keywords: "crate chutes moving floor",
+        icon: (x) => {
+          x.fillStyle = "#485765";
+          x.fillRect(1, 4, 16, 11);
+          x.fillStyle = "#ffb52c";
+          x.fillRect(1, 4, 16, 2);
+          x.fillRect(1, 13, 16, 2);
+          glyph(x, "→", "#ffffff");
+        },
+        make: (at) => ({
+          t: "conveyor",
+          p: [at.x, at.y, at.z],
+          s: [12, 0.5, 6],
+          axis: "x",
+          speed: 4,
+        }),
+      },
+      {
         label: "mover",
         icon: (x) => {
           x.fillStyle = "#8a96c8";
@@ -1885,6 +1904,7 @@ const RESIZABLE = new Set([
   "crumble",
   "crusher",
   "mover",
+  "conveyor",
   "phasepad",
   "slotstep",
   "ramp",
@@ -4675,6 +4695,7 @@ export class Editor {
     if (c.t === "crumble") return [3, 1, 3];
     if (c.t === "crusher") return [4, 3, 3];
     if (c.t === "mover") return [6, 0.8, 6];
+    if (c.t === "conveyor") return [8, 0.5, 4];
     if (c.t === "phasepad") return [5, 0.6, 5];
     if (c.t === "slotstep") return [3, 0.5, 5];
     if (c.t === "trampoline" || c.t === "speedpad") return [5, 0.45, 5];
@@ -5003,6 +5024,7 @@ export class Editor {
       c.t === "crumble" ||
       c.t === "crusher" ||
       c.t === "mover" ||
+      c.t === "conveyor" ||
       c.t === "phasepad" ||
       c.t === "slotstep" ||
       c.t === "trampoline" ||
@@ -7354,6 +7376,7 @@ export class Editor {
       "wallpath",
       "crumble",
       "spinbridge",
+      "conveyor",
       "slotstep",
       "rock",
       "rail",
@@ -7807,6 +7830,7 @@ export class Editor {
         "pit",
         "crumble",
         "spinbridge",
+        "conveyor",
         "slotstep",
         "rock",
         "pendulum",
@@ -9668,6 +9692,22 @@ export class Editor {
         (v) => (c.phase = v),
         0.2,
       );
+    } else if (c.t === "conveyor") {
+      sizeRow(0, "width");
+      sizeRow(1, "thickness");
+      sizeRow(2, "depth");
+      num("yaw °", () => c.yaw ?? 0, v => this.setYaw(c, v), 15);
+      this.propsEl.appendChild(this.pickRow("travel axis", [["z", "Z"]],
+        () => c.axis === "z" ? "z" : "", v => { c.axis = v === "z" ? "z" : "x"; }, "X"));
+      num("speed m/s", () => c.speed ?? 4, v => { c.speed = v; }, 0.1);
+      boolRow("crate chutes", () => c.chutes !== false, on => {
+        if (on) delete c.chutes;
+        else c.chutes = false;
+      });
+      const note = document.createElement("div");
+      note.className = "ed-dim";
+      note.textContent = "Crates resting on the belt ride between chutes. Hovering crates stay put. Turn off chutes to carry only the player. Negative speed reverses the belt.";
+      this.propsEl.appendChild(note);
     } else if (c.t === "mover") {
       sizeRow(0, "width");
       sizeRow(1, "thickness");
@@ -9929,7 +9969,7 @@ export class Editor {
       "platform", "thorn", "ramp", "rail", "trickrail", "wall", "pit", "crumble", "spinbridge",
       "rock", "pendulum", "ropeswing", "ladder", "ropeladder", "rigging", "enemy", "gate", "vertramp", "rope",
       "trampoline", "speedpad", "trickgate", "returnportal", "grindosaurus",
-      "decor", "crusher", "mover", "phasepad", "slotstep", "zone", "stone",
+      "decor", "crusher", "mover", "conveyor", "phasepad", "slotstep", "zone", "stone",
       "terrain", "woodpath", "wallpath", "worldmap", "bonusplatform", "tumblezone", "coastwall", "mesh",
     ]);
     if (rotatable.has(c.t)) {
