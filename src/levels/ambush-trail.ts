@@ -78,9 +78,9 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   // Ease the presentation around the difficult sight lines. These shots
   // leave the travel axis and the player's steering frame alone.
   function shot(nm: string, from: number, to: number, y: number, x: number,
-    offset: number, height: number, back: number, target: number, fov: number, feather = 16) {
+    offset: number, height: number, back: number, target: number, fov: number, feather = 16, spanY = 68) {
     const z = -(from + to) / 2;
-    extra.push({ t: 'camnode', p: [x,y,z], s: [2 * (feather + 9),68,to - from],
+    extra.push({ t: 'camnode', p: [x,y,z], s: [2 * (feather + 9),spanY,to - from],
       cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true,
       cameraPosition: [x + offset,y + height,z + back], cameraTarget: [x,y + target,z],
       cameraFollowDistance: r(Math.hypot(offset, height - target, back)),
@@ -92,7 +92,11 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   // Look up the grade to see both the passing rail and the high landing.
   shot('Ascent · look up the hill', 1210, 1382, -16, 0, -1.85, 5.25, 10.4, 3.4, 52, 22);
   // The top of the lift is ten metres above the guard at its foot.
-  shot('Lift · the two heights', 1578, 1643, -15, 0, 0, 4.6, 11.8, 3.1, 53);
+  shot('Lift · the two heights', 1578, 1631, -15, 0, 0, 4.6, 11.8, 3.1, 53, 12);
+  // Look down as the high path steps away. Keep the feet in the same
+  // part of the screen and the planks square to the controls. The shot
+  // ends at y = -19 so riders in the bowl can still see the crystal above.
+  shot('Court · down the steps', 1631, 1658, -4, 0, 0, 12, 4.3, 5.95, 56, 7, 30);
   // See across all three piers, including the two ways back to the arrow.
   shot('Dock · overview', 2028, 2163, -26, 152, 0, 8.1, 10, 3.3, 53, 18);
 
@@ -366,13 +370,16 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   // The long lift pays off in a third flight. From the high bank, step
   // down across the face of the bowl to the crystal. The short way takes
   // the bank below the trestle. A missed step rejoins the same road.
+  // Three taps 8.4 m apart. Give a late first tap some rock underfoot
+  // and leave the lip of the crystal perch visible below the loose step.
+  floor(45, 1629, 1635.25, -5, 5, -9);
   grade('Court · hollow', 1635, 1654, 0, 18, -19, -26.4);
   floor(46, 1654, 1669, 0, 18, -26.4);
   grade('Court · home bank', 1669, 1688, 0, 17, -26.4, -19);
   floor(47, 1688, 1710, 0, 14, -19);
   board('Court · high step', 1637.3, 1643.2, -4.4, 4.3, -10.35);
   board('Court · sinking step', 1646, 1651.8, -2.9, 4.2, -12.8, 1.12);
-  board('Court · crystal perch', 1654.7, 1666.7, 0, 5.4, -16.86);
+  board('Court · crystal perch', 1655.6, 1666.7, 0, 5.4, -16.86);
   trail([1635.2,-4.6,-6.1], [1640,-4.4,-9.15], [1644.6,-3.6,-8.2],
     [1649,-2.9,-11.6], [1653.2,-1.8,-10.6], [1657.8,-.3,-15.66],
     [1666,.8,-15.66], [1670.5,1.5,-17.5], [1674,1.8,-20.5],

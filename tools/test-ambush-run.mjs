@@ -111,7 +111,7 @@ function* tour(r,fast){
   yield* walkTo(-5,1616.8);
   yield* rideLift(p,l);
   yield* go(1708,{path:[[1641,-4.4],[1649,-2.85],[1709,0]],
-   spins:[1689.9],jumps:[1634.7,1642.45,1650.45,1665.7]});
+   spins:[1689.9],jumps:[1633.6,1642,1650.4,1665.7]});
  }
  // Carry the speed out of the bowl and charge into the turn. The high
  // path arrives on foot and takes two steps to reach the same spring.
@@ -165,7 +165,7 @@ function* tour(r,fast){
 function* rideLift(p,l){
  const lift=l.movers.find(m=>Math.abs(m.base.z+1623)<1);
  let last=lift.mesh.position.y,phase='wait',tap=0;
- while(-p.pos.z<1634.7){
+ while(-p.pos.z<1633.6){
   const a=-p.pos.z,up=lift.mesh.position.y>last,top=lift.mesh.position.y+.4;
   last=lift.mesh.position.y;
   let moveY=1;

@@ -12,7 +12,47 @@ await withBlockworksRuntime(async r=>{
  const toe=r.source.components.find(c=>c.nm==='Ambush · loose toe board');
  const net=r.source.components.find(c=>c.nm==='Ambush · slingshot');
  const over=(part,x)=>Math.abs(x-part.p[0])<part.s[0]/2;
+ // From the top, the lower board used to hide behind the one under
+ // the player's feet. Project both lips along the same line of travel.
+ const stairs=['high step','sinking step','crystal perch'].map(n=>r.source.components.find(c=>c.nm==='Court · '+n));
+ const top=c=>c.p[1]+(c.t==='crumble'?0:c.s[1]/2);
+ const {camHeight,camDist,camPitch,camFov}=r.source.cameraRig;
+ for(const [i,d] of [[0,1640],[1,1649]]){
+  const here=stairs[i],next=stairs[i+1],x=(here.p[0]+next.p[0])/2;
+  const feet=new THREE.Vector3(here.p[0],top(here),-d);
+  const eye=new THREE.PerspectiveCamera(camFov,16/9,.08,240);
+  eye.position.copy(feet).add(new THREE.Vector3(0,camHeight,camDist));
+  eye.rotation.x=-camPitch*Math.PI/180;
+  const view=cameraViewAt(l.cameraPresentationViews,feet.x,feet.y,feet.z);
+  assert.ok(view?.weight>.9,'look down from '+here.nm);
+  new CameraViewFraming().apply(eye,view,feet,true,undefined,{travel:{x:0,z:-1},distance:camDist});
+  eye.updateMatrixWorld();
+  const lip=(c,side)=>new THREE.Vector3(x,top(c),c.p[2]+side*c.s[2]/2).project(eye).y;
+  assert.ok(lip(next,1)-lip(here,-1)>.075,'distinct landing from '+here.nm);
+ }
+ assert.equal(cameraViewAt(l.cameraPresentationViews,3,-22.9,-1645),null,'look ahead through the bowl');
  const stage=q=>{p.respawn(l,true,false,{position:new THREE.Vector3(...q),heading:new THREE.Vector3(0,0,-1)});r.stepFor(20);assert.ok(p.grounded);};
+ for(const late of [0,-5,5]){
+  stage([-5,-8.9,-1630]);
+  const taps=[1633.6,1642,1650.4].map(d=>d+late*.15),landings=[];
+  let held=0;
+  for(let i=0;i<280&&-p.pos.z<1662;i++){
+   const ground=p.grounded,d=-p.pos.z,x=d<1641?-4.4:d<1649?-2.85:0;
+   if(d>=taps[0]){
+    assert.ok(ground,'firm takeoff at '+d+' with '+late+' frames of offset');
+    taps.shift();held=3;
+   }
+   r.tick({moveY:1,moveX:Math.max(-1,Math.min(1,(x-p.pos.x)*.64)),jumpHeld:held-- >0,spinHeld:i<3});
+   if(!ground&&p.grounded)landings.push(p.pos.toArray());
+  }
+  assert.equal(landings.length,3,'three steps to the crystal');
+  for(const [i,[x,y,z]] of landings.entries()){
+   const step=stairs[i];
+   assert.ok(over(step,x)&&Math.abs(y-top(step))<.2&&Math.abs(z-step.p[2])<step.s[2]/2,'land on '+step.nm);
+  }
+  assert.ok(p.hasCrystal&&p.totalDeaths===0&&p.grounded);
+  report.push({label:'crystal descent',late,landings});
+ }
  const land=(q,label)=>{
   r.until(()=>p.grounded,()=>({...r.steerToward(q),jumpHeld:p.state==='hang'}),{maxFrames:300,label});
   assert.ok(Math.abs(p.pos.y-q[1])<.3,label+' height '+p.pos.toArray());assert.ok(r.distanceTo(q)<2,label+' distance '+p.pos.toArray());assert.equal(p.totalDeaths,0);report.push({label,landing:p.pos.toArray(),deaths:p.totalDeaths});
