@@ -39,7 +39,7 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
   // Full controller, real selector, and a separate mount from a run. All
   // counters use input after the fixed stripe appears, with no player warp.
   const offsets={};
-  for(const route of ['walk','mount','cruise','charge','recover','brake','steer','ollie','spin','stomp']){
+  for(const route of ['walk','mount','cruise','charge','recover','brake','brakeKey','steer','ollie','spin','stomp']){
     const foot=route==='mount'||route==='walk';
     if(foot)p.respawn(level,true,false,{position:new T.Vector3(0,.15,-1159),heading:new T.Vector3(0,0,-1)});
     else inputs({enemyLabRole:labRoleId('sideswipe')});
@@ -49,13 +49,14 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
     const bumps=p.bumps,lives=p.lives;
     let lock=-1,cut=-1,line,launch,firstHit=0,high=0;
     for(let i=0;i<290;i++){
-      const charge=route!=='walk'&&route!=='cruise';
+      const charge=route!=='walk'&&route!=='cruise'&&route!=='brakeKey';
       const age=lock<0?-1:i-lock;
       const release=route==='stomp'?23:route==='ollie'?34:Infinity;
       const correcting=route==='recover'&&firstHit!==0;
       const heading=p.axisF.x;
       inputs({
         moveY:route==='brake'&&age>=7?-1:1,
+        brakeHeld:route==='brakeKey'&&age>=7,
         moveX:correcting?1:route==='steer'&&age>=4&&age<15?-1:0,
         jumpPressed:charge&&i===21,jumpHeld:charge&&i>=21&&age<release,jumpReleased:age===release,
         spinPressed:route==='spin'&&age===32,spinHeld:route==='spin'&&age>=32,
@@ -100,6 +101,14 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
       offsets[route]=p.pos.x.toFixed(2);
     }
     if(route==='brake')assert.ok(!p.speed&&p.pos.z>launch.z);
+    if(route==='brakeKey'){
+      // L2/I eases in. The skater can pass the start of the diagonal
+      // while braking and still stop before it crosses the centre line.
+      const cross=launch.z+(line.z-launch.z)*launch.x/(launch.x-line.x);
+      const margin=p.pos.z-cross;
+      assert.ok(p.boardCombat&&Math.abs(p.speed)<.05&&margin>1,'I brake '+JSON.stringify({margin,speed:p.speed,board:p.boardCombat}));
+      console.log('PASS dedicated brake with forward held, stopped '+margin.toFixed(2)+' m short of the crossing.');
+    }
     if(route==='steer')assert.ok(p.pos.x<-1&&p.grounded&&p.boardCombat);
     if(route==='ollie')assert.ok(high>1.5&&p.grounded&&p.boardCombat);
     if(route==='stomp')assert.ok(e.state==='stomped'&&p.vVel>0);

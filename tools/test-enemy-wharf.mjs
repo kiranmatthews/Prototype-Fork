@@ -5,7 +5,7 @@ import {withSkateRuntime, makeInput} from './jungle-cup-harness.mjs';
 
 const placeholder = {id:'start',name:'Start',data:{v:1,name:'Start',spawn:[0,.1,8],killY:-12,
   components:[{t:'platform',p:[0,-.5,0],s:[16,1,100]},{t:'gate',p:[0,0,-42]}]}};
-await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>{
+await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST,THREE:T})=>{
   stock.dispose();
   const {findLevel}=await server.ssrLoadModule('/src/level.ts');
   const level=new Level(scene,findLevel('enemy-lab')), dt=CONST.fixedStep;
@@ -517,6 +517,36 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     assert.ok(flank&&ducked>0&&new Set(turns).size===3,JSON.stringify({turns,flank,ducked,at:distance()}));
     console.log('PASS guard contact and spin rebounds, crouch through alternating group punches.');
   }
+  const {CameraViewFraming,cameraViewAt}=await server.ssrLoadModule('/src/cameraViews.ts');
+  function boardView(){
+    // A straight approach used to hide the low bar behind the player
+    // and the approaching carriage behind the balance meter. Check the
+    // layout through the final 12 m, including a narrow portrait phone.
+    const framing=new CameraViewFraming();
+    for(const aspect of [16/9,390/844,.5]){
+      const camera=new T.PerspectiveCamera(58,aspect,.1,200);
+      for(const [kind,y,half] of [['roadblock',0,1.76],['railRider',.95,.5]]){
+        const z=enemy(kind).homePosition.z;
+        for(const distance of [4,6,8,12]){
+          const rider=new T.Vector3(0,y,z+distance);
+          const shot=cameraViewAt(level.cameraPresentationViews,rider.x,y,rider.z);
+          assert.equal(shot?.weight,1,kind+' full approach view');
+          assert.equal(cameraViewAt(level.cameraViews,rider.x,y,rider.z),null,'steering axes stay fixed');
+          framing.apply(camera,shot,rider,true);
+          camera.updateMatrixWorld();
+          const project=(x,h,d)=>new T.Vector3(x,h,d).project(camera);
+          const head=project(0,y+1.85,rider.z),body=project(0,y+.45,z);
+          assert.ok((body.x-head.x)*aspect>.13,kind+' visible beside rider at '+distance);
+          for(const side of [-half,half]){
+            const edge=project(side,y+.45,z);
+            assert.ok(Math.abs(edge.x)<.96&&Math.abs(edge.y)<.9,kind+' cropped at '+aspect);
+          }
+          framing.restore(camera);
+        }
+      }
+    }
+    console.log('PASS low bar and rail carriage stay visible beside the rider without changing steering.');
+  }
   function boardPasses(){
     for(const [kind,route] of [['roadblock','hit'],['roadblock','ollie'],['sideswipe','hit'],['sideswipe','steer']]){
       const e=select(kind),bar=kind==='roadblock',end=-e.homePosition.z;
@@ -591,7 +621,7 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     const only=process.argv.slice(2).map(k=>k==='late'?'bypass':k);
     const cases={
       guidance,lessons,boardAdvice,resting,spring,firingLines,teaching,circuits,
-      patrol,boardPasses,lastStation,firingPasses,
+      patrol,boardView,boardPasses,lastStation,firingPasses,
       swim:()=>['contact','attack','evade'].forEach(swim),
       grind:()=>[0,1,2,3,4,5].forEach(grind),
       bypass:()=>bypass(process.argv.includes('late')?805:0),
