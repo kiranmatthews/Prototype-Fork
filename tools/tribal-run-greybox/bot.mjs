@@ -8,6 +8,7 @@
 //   --from=898 --to=1061 --low     start on the actual checkpoint and pop out twice
 //   --from=1129 --to=1195 --hammer=hit  take the hit and use the lower deck
 //   --from=1051 --to=1195 --hammer=spin bat the first carriage at loop speed
+//   --from=1663 --to=1758 --keys   grind under the three boxes, add --all to pop through them
 //   --from=2041 --to=2312 --hammer=hit  miss the rail transfer
 //   --from=2041 --pit              roll off the long gap and watch the restart
 //   --from=2444 --miss-finish      miss the final catch
@@ -92,6 +93,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
   const firstLaunch = p.trampolineLaunchId,
     firstLoop = p.loopStatus.completed;
   const visits = new Set();
+  let vineCatch = false;
   let entered = false;
   let trial = false,
     retry = false,
@@ -211,6 +213,10 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     const count =
       level.crates.filter(c => !c.alive && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang).length +
       level.checkpoints.filter(c => c.active).length;
+    if (from === 1663 && s > 1700 && s < 1740) {
+      if (count > boxes) assert.equal(p.state, 'air', 'only a pop should reach the three above the vine');
+      if (s >= 1724 && p.state === 'grind') vineCatch = true;
+    }
     const kills = level.enemies.filter(e => !e.alive).length;
     const state = p.state + p.grounded + p.vertAir + p.loopStatus.active;
     if (
@@ -312,6 +318,11 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
   if (from === 732 && end >= 896 && end <= 979) {
     assert.equal(drums, 1, 'take the first pedal once while changing to profile');
     if (end >= 901) assert.equal(checkpoints, 2, 'reach the restart beyond the pedal');
+  }
+  if (from === 1663 && end >= 1757 && end < 1784) {
+    assert.equal(boxes - checkpoints, has('all') ? 3 : 0, 'pop through the row or pass beneath it');
+    assert.ok(vineCatch && visits.has('Stepping off'), 'ride the vine out to the landing');
+    assert.equal(checkpoints, 2, 'reach the water stair');
   }
   if (!from && end === plan.length) {
     assert.equal(drums, 11, 'each drum exactly once');

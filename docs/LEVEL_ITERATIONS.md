@@ -20978,3 +20978,25 @@ The all-box ride spent 42.83 s grinding and finished with the crystal.
 The 134-box trial clock stopped at 1:16.83. A separate MAX/native run
 returned from the vault with 52, took the left pocket and earned the box
 gem at 203/203. It reached every checkpoint with no deaths or console errors.
+
+## 2026-12-28 — Tribal Run, the pop above the vine
+
+The revised 151-box ride reached the gate 6 h 14 min after resuming the
+review, seven minutes after the two rides exposed a shortcut at the vine.
+
+The rider's head could hit all three boxes without a jump. The rail
+climbs under each box, so even an extra 85 cm left the back edge within
+reach. Raising the row by 1.15 m let the rider grind underneath. A
+straight pop through the row now rehearses the move for the crystal.
+
+From the 1663 m checkpoint, releases at the red mark and two metres
+either side cleared all three and caught the vine again. A tenth of a
+second of button delay also worked. The paired checks in the
+[ride guide](TRIBAL_RUN_GREYBOX.md#playtest-routes) test both approaches
+through the next checkpoint.
+
+In MAX/native Chromium, the same 10,603 steering and action samples on
+the low ride finished with 69 instead of 72 boxes. The rider entered and
+left the vine with 42. On the vault route the tally rose from 101 at
+takeoff to 104 at the catch. That ride finished with all 203 boxes, the
+box gem, the crystal and zero deaths. The 134-box trial scored 1:16.82.

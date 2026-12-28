@@ -76,6 +76,9 @@ controls visible, use **K** and **L** during play to move between restarts.
   balance meter, then the Nitro to the right. The two high piers trade sides as the
   line curves under the camera. Ride straight into the hammer to check the recovery
   deck. A hit costs speed but leaves the rider on the board.
+* At 1663 m take the boost up the vine twice. Balance straight through the first time.
+  All three boxes should stay overhead. On the second try, pop at the red band and press
+  Grind again on the way up. The same move earns the crystal above the crown.
 * At 2199 m the lens swings out to separate the two rails. Follow the red band and
   the gold arrows to the right. Leaving the first rail cancels the stroke, so there
   is time to settle the board before catching the next one.
@@ -140,6 +143,9 @@ node tools/tribal-run-greybox/bot.mjs --from=1051 --keys --hammer=spin --to=1195
 node tools/tribal-run-greybox/bot.mjs --from=1129 --keys --hammer=hit --to=1195
 node tools/tribal-run-greybox/bot.mjs --from=1129 --keys --late=6 --to=1271
 node tools/tribal-run-greybox/bot.mjs --from=1414 --all --keys --retry=1498 --to=1522
+node tools/tribal-run-greybox/bot.mjs --from=1663 --keys --to=1758
+node tools/tribal-run-greybox/bot.mjs --from=1663 --all --keys --to=1758
+node tools/tribal-run-greybox/bot.mjs --from=1663 --all --keys --late=6 --to=1758
 node tools/tribal-run-greybox/bot.mjs --from=2041 --pit
 node tools/tribal-run-greybox/bot.mjs --from=2041 --keys --hammer=hit --to=2312
 node tools/tribal-run-greybox/bot.mjs --from=2444 --miss-finish
