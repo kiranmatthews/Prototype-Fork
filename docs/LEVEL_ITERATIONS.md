@@ -20944,6 +20944,20 @@ A frame after the camera flick showed the boss bar over black. The glass
 effect temporarily moves the life counter into the game image even with
 CRT off. Both counters now draw below the glass and share the death fade.
 
+## 2026-12-28 — Continuous colour across boss health segments
+
+About five minutes from the request to the first local playable version.
+The bar keeps its painted saturation. Short notches in the upper and
+lower bevels mark the segments while the gold-to-red gradient continues
+through the middle. Breaking a panel exposes a fresh inked end. Two
+smaller pairs of notches mark Luke's final three rock returns.
+
+Checked 1,485 frames across the three bosses at 1×, 1.25× and 2× pixel
+density, plus both phone orientations. The [browser test](../tools/test-boss-gauge-browser.mjs)
+checks the assembled colours, notches and exposed ends through every
+health value and a reset. It caught both the old dividers and the old
+saturation filter when each was reintroduced in isolation.
+
 ## 2026-12-28 — Tribal Run, two ways past the hammer
 
 The first full 151-box ride with the new rail encounters came 5 h 09 min

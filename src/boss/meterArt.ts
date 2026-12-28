@@ -99,40 +99,66 @@ function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
 
 /** Five adjacent panels cut from the complete painting, seam centre to seam centre. */
 const pitch = 180, height = 216;
-const bands = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+const bands = new WeakMap<HTMLImageElement, { layer: Pen; join: HTMLCanvasElement; end: number }>();
 
-/** Assemble at native resolution. Sharing one filtered draw keeps the straight
- * joins closed even when a hit moves the HUD through a fractional pixel. */
-function band(art: HTMLImageElement | null, count: number): HTMLCanvasElement | null {
+/** Carry the painted face through a join, leaving a short cut in each bevel. */
+function paintJoin(art: HTMLImageElement): HTMLCanvasElement {
+  const c = surface(140, height);
+  c.translate(70, 0);
+  c.clip(new Path2D('M-70 29 H-12 L-3 43 L0 61 L3 43 L12 29 H70 V184 H12 L3 171 L0 153 L-3 171 L-12 184 H-70 Z'));
+  // Keep the grain and the colour ramp at their original height. Feather the
+  // sides well beyond the ink so there's no vertical edge to the new paint.
+  c.drawImage(art, -pitch / 2, 0);
+  const fade = c.createLinearGradient(-70, 0, 70, 0);
+  fade.addColorStop(0, '#0000'); fade.addColorStop(.38, '#000');
+  fade.addColorStop(.62, '#000'); fade.addColorStop(1, '#0000');
+  c.globalCompositeOperation = 'destination-in';
+  c.fillStyle = fade; c.fillRect(-70, 0, 140, height);
+  c.globalCompositeOperation = 'source-atop';
+  c.strokeStyle = '#ffca54ce'; c.lineWidth = 2;
+  c.stroke(new Path2D('M12 29 L3 43 L0 61 M12 184 L3 171 L0 153'));
+  return c.canvas;
+}
+
+/** Assemble at native resolution. Scaling a single strip keeps the joins
+ * continuous even when a hit moves the HUD through a fractional pixel. */
+function band(meter: BossMeter, end: number): HTMLCanvasElement | null {
+  const { plate: { gauge: art, cast }, maxHealth: count } = meter;
   if (!art?.naturalWidth) return null;
-  const cached = bands.get(art);
-  if (cached) return cached;
-  const layer = surface(count * pitch, height);
+  let cached = bands.get(art);
+  if (!cached) {
+    cached = { layer: surface(count * pitch, height), join: paintJoin(art), end: -1 };
+    bands.set(art, cached);
+  }
+  const { layer, join } = cached;
+  if (cached.end === end) return layer.canvas;
+  // Only join live neighbours. Every newly exposed end and detached shard
+  // keeps its original inked side. The intro reveal just crops this strip.
+  cached.end = end;
+  layer.clearRect(0, 0, layer.canvas.width, height);
+  for (let x = 0; x < layer.canvas.width; x += art.naturalWidth) layer.drawImage(art, x, 0);
+  for (let i = 1; i < end; i++) layer.drawImage(join, i * pitch - join.width / 2, 0);
+  if (end === 1 && cast.id === 'luke') {
+    // Luke's last three rocks share one panel. Borrow just the two tips of
+    // a join, three quarters as wide, so the centre still reads as one face.
+    const depth = 63;
+    for (const x of [pitch / 3, 2 * pitch / 3]) {
+      for (const y of [0, height - depth]) {
+        layer.clearRect(x - 12, y, 24, depth);
+        layer.drawImage(art, pitch - 16, y, 32, depth, x - 12, y, 24, depth);
+        layer.drawImage(join, join.width / 2 - 16, y, 32, depth, x - 12, y, 24, depth);
+      }
+    }
+  }
   // Temper the highlight at the fold. At play size the top facet is only
   // four pixels tall and a row of bright edges can merge into a stripe.
-  layer.filter = 'saturate(94%)';
-  for (let x = 0; x < layer.canvas.width; x += art.naturalWidth) layer.drawImage(art, x, 0);
-  layer.filter = 'none';
+  layer.save();
   layer.globalCompositeOperation = 'source-atop';
   const shade = layer.createLinearGradient(0, 24, 0, 32);
   shade.addColorStop(0, '#81391100'); shade.addColorStop(.6, '#81391120'); shade.addColorStop(1, '#81391100');
   layer.fillStyle = shade; layer.fillRect(0, 24, layer.canvas.width, 8);
-  bands.set(art, layer.canvas);
+  layer.restore();
   return layer.canvas;
-}
-
-/** The final panel holds three returned rocks. */
-function volley(c: Pen, pip: number, fill: number, h: number): void {
-  if (fill < 1) {
-    c.fillStyle = '#2c0e21c9';
-    c.fillRect(fill * pip, 0, (1 - fill) * pip, h);
-  }
-  for (let n = 1; n < 3; n++) {
-    const x = n * pip / 3;
-    c.fillStyle = n / 3 < fill - .001 ? '#ffcc75' : '#8e4436';
-    c.fillRect(x, 0, 1, h);
-    c.fillStyle = '#481816'; c.fillRect(x - 1.35, 0, 1.35, h);
-  }
 }
 
 interface Chip {
@@ -163,15 +189,12 @@ function split(c: Pen, image: HTMLCanvasElement | null, loss: Impact, age: numbe
   const start = loss.to * w, width = (loss.from - loss.to) * w;
   const heat = 1 - ease((age - .04) / .14);
   if (age <= .075) {
-    // Flash inside the inked edge of the 180 × 216 panel. Leave the two
-    // etched lines on Luke's final panel dark while each third lights up.
+    // Flash inside the inked edge of the panel and its smaller notches.
     c.save(); c.globalCompositeOperation = 'source-atop';
-    c.scale(w / pitch, h / height);
-    c.clip(new Path2D('M4 20 L18 7 H162 L176 20 V196 L162 209 H18 L4 196 Z'));
-    const left = start + (loss.to > 0 ? 1 : 0);
-    const right = start + width - (loss.from < 1 ? 1.35 : 0);
+    c.translate(start, 0); c.scale(w / pitch, h / height);
+    const span = pitch * (loss.from - loss.to);
     c.fillStyle = '#fff0bd'; c.globalAlpha *= .7 * heat;
-    c.fillRect(left * pitch / w, 0, (right - left) * pitch / w, height);
+    c.fill(new Path2D(`M4 20 L18 7 H${span - 18} L${span - 4} 20 V196 L${span - 18} 209 H18 L4 196 Z`));
     c.restore();
   }
   const p = unit((age - .075) / .53);
@@ -229,10 +252,11 @@ function split(c: Pen, image: HTMLCanvasElement | null, loss: Impact, age: numbe
  * through the entrance, the return wave and the last-panel pulse. */
 function track(c: Pen, meter: BossMeter, width: number, motion: boolean, shine: number): void {
   const { plate, health, time, maxHealth: count } = meter;
-  const painted = band(plate.gauge, count), pip = width / count, h = pip * height / pitch;
+  const pip = width / count, h = pip * height / pitch;
   const age = motion ? time - meter.lastHit : Infinity;
   const hit = motion ? meter.impacts[meter.impacts.length - 1] : undefined;
   const displayed = hit && age <= .075 ? hit.pip + hit.from : health;
+  const painted = band(meter, Math.ceil(displayed));
   const fill = displayed * (motion && meter.intro ? ease(time / .47) : 1);
   const volleying = plate.cast.id === 'luke' && displayed > 0 && displayed <= 1;
   const panels = volleying ? 1 : fill;
@@ -244,7 +268,10 @@ function track(c: Pen, meter: BossMeter, width: number, motion: boolean, shine: 
     else { c.fillStyle = '#ed8625'; c.fillRect(0, 0, panels * pip, h); }
     // Keep both the idle light and the reflected impact inside the corner cuts.
     c.save(); c.globalCompositeOperation = 'source-atop';
-    if (volleying) volley(c, pip, fill, h);
+    if (volleying && fill < 1) {
+      c.fillStyle = '#2c0e21c9';
+      c.fillRect(end, 0, pip - end, h);
+    }
     if (motion && health <= 1) {
       c.fillStyle = '#ffd485'; c.globalAlpha = .065 + .06 * Math.sin(time * 7);
       c.fillRect(0, 0, end, h); c.globalAlpha = 1;

@@ -36,14 +36,18 @@ finished painting. The five adjoining panels run from the middle of one
 dark seam to the middle of another at 180 px intervals. Keep the small V
 cuts transparent. The level shows through them as the portrait breathes.
 
-The [painter](../../src/boss/meterArt.ts) assembles one continuous strip
-at source resolution. Its nine or ten panels move as a unit. Each hit
-flashes the exposed end, then the broken pieces carry their part of the
-painted bevel away. Two fine cuts divide Luke's last panel into thirds.
-Each spent third darkens. The final blow leaves the knockout portrait alone.
+The [painter](../../src/boss/meterArt.ts) assembles one strip at source
+resolution. Between the top and bottom notches, the painted gradient runs
+through each join at full saturation. Only the exposed ends and broken
+pieces keep the full inked edge. The nine or ten panels move as a unit.
+Two smaller pairs of notches mark Luke's last three rocks. Each spent
+third darkens. The final blow leaves the knockout portrait alone.
 
 The state changes live in [meter.ts](../../src/boss/meter.ts). Run
 `node tools/test-boss-hud.mjs` after changing the layout or timing.
+With a Vite dev server and Playwright, run
+`node tools/test-boss-gauge-browser.mjs http://127.0.0.1:5173/` to compare
+the painted joins with the source colours through each hit and reset.
 
 ## Credit
 

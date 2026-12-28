@@ -18,7 +18,7 @@ for (const [id, rows, size] of [['luke', 2, 448], ['petra', 2, 448], ['utu', 3, 
     }
     for (const x of [0, 179, 180, 359, 360, 539, 540, 719, 720, 899]) {
       for (const y of [8, 206]) assert.ok(channel(x, y, 3) < 10, 'open corner notches');
-      for (let y = 25; y < 190; y++) assert.ok(channel(x, y, 0) < 80, 'straight dark seams');
+      for (let y = 25; y < 190; y++) assert.ok(channel(x, y, 0) < 80, 'inked source edges for exposed ends and chips');
     }
     for (const x of [90, 270, 450, 630, 810]) {
       for (const y of [8, 206]) assert.ok(channel(x, y, 3) >= 245, 'solid top and bottom bevels');
