@@ -109,7 +109,7 @@ function build(){
   if(kind==='grindosaurus')reaction.setAttribute('aria-pressed','false');
   reaction.hidden=!actions[kind];
   reaction.textContent=actions[kind]??'';
-  (el('play-encounter') as HTMLAnchorElement).href='../../?playtest&level=enemy-lab&foe='+encodeURIComponent(kind);
+  (el('play-encounter') as HTMLAnchorElement).href='./?playtest&level=enemy-lab&foe='+encodeURIComponent(kind);
   // Run the actual level simulation in a separate scene. Show its live objects
   // on a neutral inspection floor, without course lighting, HUD or scenery.
   const world=new T.Scene();

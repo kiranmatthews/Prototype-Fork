@@ -11,7 +11,12 @@ page.setDefaultTimeout(160000);
 page.on('pageerror',e=>{console.error(e);errors.push(e.message);});
 page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text());}});
 try{
-  await page.goto(new URL('tools/enemies/motion-review.html',process.env.BASE_URL??'http://127.0.0.1:5291/').href,{waitUntil:'domcontentloaded'});
+  const root=new URL('./',process.env.BASE_URL??'http://127.0.0.1:5291/');
+  page.on('response',response=>{
+    if(response.status()>=400)errors.push(response.status()+' '+new URL(response.url()).pathname);
+  });
+  await page.goto(new URL('tools/enemies/motion-review.html',root).href,{waitUntil:'domcontentloaded'});
+  assert.equal(await page.evaluate(()=>document.baseURI),root.href);
   await page.waitForFunction(()=>document.querySelector('#time')?.textContent.includes(' s'));
   const kinds=await page.locator('#role option').evaluateAll(options=>options.map(o=>o.value));
   assert.equal(kinds.length,39);
@@ -34,7 +39,8 @@ try{
   for(const k of kinds){
     console.log('Reviewing',k);
     await page.selectOption('#role',k);
-    assert.equal(await page.locator('#play-encounter').getAttribute('href'),'../../?playtest&level=enemy-lab&foe='+k);
+    assert.equal(await page.locator('#play-encounter').evaluate(link=>link.href),
+      new URL('?playtest&level=enemy-lab&foe='+k,root).href);
     await page.click('#step');
     await page.waitForFunction(()=>document.querySelector('#time').textContent!=='0.00 s');
     const overflow=await page.locator('aside').evaluate(node=>node.scrollHeight-node.clientHeight);

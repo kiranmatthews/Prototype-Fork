@@ -20843,3 +20843,10 @@ the crystal, then 134/134 in the time trial with a time of 1:16.83.
 The three puzzle routes cleared 48, 48 and 55 boxes without a death.
 In Clockwork the player waits for a high shot to pass, bounces off
 the fuse and closes on the sideways sentry during its recovery.
+
+On a subfolder install, the motion viewer initially looked for the two
+life portraits, crate effects and trial clock beside its own HTML file.
+It now requests them from the game root. Native browser checks opened
+all three mounted starts and all three rig links. All 39 exports matched
+the supplied bind poses byte for byte. The subfolder check also verifies
+each resolved play link and fails on missing assets.
