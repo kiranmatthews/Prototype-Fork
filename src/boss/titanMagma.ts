@@ -1,14 +1,18 @@
 import * as THREE from 'three';
 
-// MAGMA: the titan's fire, drawn in the level's own space (on the stage). A pool of embers for every burst
-// (an imp popped, a rock exploding, the finale's blow in his mouth) and the molten rock he spits in the
-// finale, which a spin sends back at him.
+import { ProceduralFire } from '../fire-lab/procedural-fire';
+import { slimeDroplets } from './lukeSlime';
 
+// The temple sparks and green cinders share one pool. All gameplay
+// coordinates stay in the level frame, including a spin return.
 const EMBER_COUNT = 224;
 const EMBER_GRAVITY = 15;
 const HOT = new THREE.Color(1, .9, .45), WARM = new THREE.Color(1, .42, .08), COLD = new THREE.Color(.38, .06, .02);
+const CORE = new THREE.Color(0xf6ff99), LIME = new THREE.Color(0x90fe24), JADE = new THREE.Color(0x158c4b);
+const FOAM = new THREE.Color(0xf2fff1), SPRAY = new THREE.Color(0x8cffe0), MIST = new THREE.Color(0x194b64);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
-const _axis = new THREE.Vector3(0, 1, 0), _velocity = new THREE.Vector3(), _c = new THREE.Color();
+const _axis = new THREE.Vector3(0, 1, 0), _forward = new THREE.Vector3(0,0,1);
+const _velocity = new THREE.Vector3(), _c = new THREE.Color();
 
 // Keep each cinder in the same ballistic arc. Its long axis projects the
 // instantaneous velocity, so a spark foreshortens as it flies at the camera.
@@ -40,12 +44,12 @@ function emberPaint(): THREE.ShaderMaterial {
         p.x *= 1.27 - .32*clamp(p.y, -1., 1.);
         float d = length(p);
         float aa = clamp(fwidth(d)*.5,.064,.68);
-        float body = (1. - smoothstep(.53-aa, .53+aa, d)) * min(1.,heat.r*1.35);
+        float body = (1. - smoothstep(.53-aa, .53+aa, d)) * min(1.,max(heat.r,heat.g)*1.35);
         float glow = max(0.,exp(-.84*dot(spark,spark))-.005);
-        vec3 core = heat*vec3(1.54,.72,.53) + vec3(.35,.7,.65)*heat.g*(1.-smoothstep(.06,.61,d));
+        vec3 core = heat*vec3(1.17,1.23,.96)+vec3(.39,.66,.53)*min(heat.r,heat.g)*(1.-smoothstep(.06,.61,d));
         gl_FragColor = vec4(core,body);
         #include <colorspace_fragment>
-        gl_FragColor.rgb = gl_FragColor.rgb*body + glow*(1.-.6*body)*vec3(.383,.226,.12)*heat;
+        gl_FragColor.rgb = gl_FragColor.rgb*body + glow*(1.-.6*body)*vec3(.356,.347,.191)*heat;
       }
     `,
   });
@@ -55,6 +59,7 @@ function emberPaint(): THREE.ShaderMaterial {
 export class TitanEmbers {
   readonly mesh: THREE.InstancedMesh;
   private readonly pos = new Float32Array(EMBER_COUNT * 3);
+  private readonly spark = new Uint8Array(EMBER_COUNT);
   private readonly prev = new Float32Array(EMBER_COUNT * 3);
   private readonly vel = new Float32Array(EMBER_COUNT * 3);
   private readonly life = new Float32Array(EMBER_COUNT);
@@ -82,13 +87,14 @@ export class TitanEmbers {
   }
 
   /** `count` embers from (x, y, z), flying out at up to `speed`, biased `up`; each about `size` across. */
-  burst(x: number, y: number, z: number, count: number, speed: number, size = .2, up = 3, life = .9): void {
+  burst(x: number, y: number, z: number, count: number, speed: number, size = .2, up = 3, life = .9, stone = false): void {
     for (let n = 0; n < count; n++) {
       const i = this.next; this.next = (this.next + 1) % EMBER_COUNT;
       const a = this.random() * Math.PI * 2, b = this.random() * 2 - 1, r = Math.sqrt(1 - b * b), v = speed * (.35 + .65 * this.random());
       const k = i * 3;
       this.pos[k] = this.prev[k] = x; this.pos[k + 1] = this.prev[k + 1] = y; this.pos[k + 2] = this.prev[k + 2] = z;
       this.vel[k] = Math.cos(a) * r * v; this.vel[k + 1] = b * v + up * (.5 + this.random()); this.vel[k + 2] = Math.sin(a) * r * v * .6;
+      this.spark[i] = Number(stone);
       this.span[i] = this.life[i] = life * (.55 + .7 * this.random());
       this.size[i] = size * (.6 + .8 * this.random());
     }
@@ -96,6 +102,27 @@ export class TitanEmbers {
 
   /** A short trail: a few slow embers left behind where something hot passes. */
   trail(x: number, y: number, z: number, size = .22): void { this.burst(x, y, z, 1, 1.2, size, .6, .5); }
+
+  /** A kick of water off the bowl, or the skater landing on the lit palm.
+   * Start the first spray a little apart so the hit pause catches a fan. */
+  impact(x: number, y: number, bowl: boolean): void {
+    const count = bowl ? 28 : 17;
+    for (let n = 0; n < count; ++n) {
+      const i = this.next, k = i*3, side = n%2 ? 1 : -1;
+      this.next = (i+1)%EMBER_COUNT;
+      const height = this.random(), wide = .49+.51*this.random();
+      const dx = side*wide*(bowl ? 11.5 : 9.2);
+      const dy = (bowl ? 3 : 2.6)+height*(bowl ? 8 : 6);
+      const f = .019+.058*this.random();
+      this.pos[k] = this.prev[k] = x+dx*f + (bowl ? side*1.91 : 0);
+      this.pos[k+1] = this.prev[k+1] = y+dy*f;
+      this.pos[k+2] = this.prev[k+2] = .2+1.5*this.random();
+      this.vel[k] = dx; this.vel[k+1] = dy; this.vel[k+2] = 5*this.random()-2;
+      this.spark[i] = bowl ? 2 : 0;
+      this.span[i] = this.life[i] = (bowl ? .41 : .27)*(.53+.74*this.random());
+      this.size[i] = (.137+.126*this.random())*(bowl ? .77 : 1);
+    }
+  }
 
   update(dt: number): void {
     const drag = Math.exp(-dt * 1.4);
@@ -128,7 +155,10 @@ export class TitanEmbers {
       const s = this.size[i] * (age < .1 ? .6 + 4 * age : 1 - .85 * (age - .1) / .9);
       _m.compose(_p, _q, _s.set(s, s + Math.min(2.7*s, speed*.046), s));
       this.mesh.setMatrixAt(i, _m);
-      if (age < .35) _c.copy(HOT).lerp(WARM, age / .35); else _c.copy(WARM).lerp(COLD, (age - .35) / .65);
+      const water = this.spark[i] === 2, stone = this.spark[i] === 1;
+      const warm = water ? SPRAY : stone ? WARM : LIME;
+      if (age < .35) _c.copy(water ? FOAM : stone ? HOT : CORE).lerp(warm, age/.35);
+      else _c.copy(warm).lerp(water ? MIST : stone ? COLD : JADE, (age-.35)/.65);
       this.mesh.setColorAt(i, _c);
     }
     if (any || this.shown) {
@@ -151,7 +181,7 @@ export type BombState = 'off' | 'held' | 'fly' | 'back' | 'boom';
 
 const BOMB_RADIUS = 1.45;
 
-/** The molten rock of the finale: grown in his mouth, spat in a lob at the rider, sent back by a spin. */
+/** A molten lump of snot. The sneeze launches it and a spin sends it back. */
 export class MagmaBomb {
   readonly group = new THREE.Group();
   state: BombState = 'off';
@@ -170,37 +200,51 @@ export class MagmaBomb {
   private spinRate = 0;
   private boomT = 0;
   private readonly rock: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly drops = slimeDroplets(4);
   private readonly halo: THREE.Sprite;
   private readonly flash: THREE.Sprite;
   private readonly texture: THREE.CanvasTexture;
+  private readonly flame?: ProceduralFire;
+  private readonly trail = new THREE.Vector3();
+  private readonly socket = new THREE.Vector3();
+  private mouthHit = false;
   private readonly axis = new THREE.Vector3(.3, .2, 1).normalize();
   private readonly spinQ = new THREE.Quaternion();
 
   constructor(private readonly embers: TitanEmbers) {
-    this.group.name = 'Titan magma rock';
+    this.group.name = 'Luke • sneeze volley';
+    if (typeof WebGL2RenderingContext !== 'undefined') {
+      const fire = this.flame = new ProceduralFire('wisp', 275);
+      const ink = fire.uniforms.inks.value;
+      ink[0].setHex(0x00a638); ink[1].setHex(0x72ff09); ink[2].setHex(0xf6ff8a);
+      fire.uniforms.speed.value = 1.47;
+      this.group.add(fire);
+    }
     this.rock = new THREE.Mesh(rockGeometry(BOMB_RADIUS), moltenCrust());
-    this.rock.name = 'Magma rock';
+    this.rock.name = 'Molten snot';
     this.texture = glowTexture();
-    const halo = new THREE.SpriteMaterial({ map: this.texture, color: 0xff7a1e, transparent: true, depthWrite: false,
+    const halo = new THREE.SpriteMaterial({ map: this.texture, color: 0x76ff31, transparent: true, depthWrite: false,
       blending: THREE.AdditiveBlending, toneMapped: false });
     this.halo = new THREE.Sprite(halo);
     this.halo.renderOrder = 8;
-    const flash = new THREE.SpriteMaterial({ map: this.texture, color: 0xffd9a0, transparent: true, depthWrite: false,
+    const flash = new THREE.SpriteMaterial({ map: this.texture, color: 0xcaff76, transparent: true, depthWrite: false,
       blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 });
     this.flash = new THREE.Sprite(flash);
     this.flash.renderOrder = 9;
     this.flash.visible = false;
-    this.group.add(this.rock, this.halo, this.flash);
+    this.drops.count = 4;
+    for (let i=0; i<4; ++i) this.drops.setColorAt(i,_c.setScalar(0));
+    this.group.add(this.rock, this.halo, this.flash, this.drops);
     this.group.visible = false;
   }
 
-  /** In his mouth (level point `at`), `grow` 0..1 of its size. */
+  /** Stage anchor for the lob. The drawn lump clings to a nostril. */
   hold(at: THREE.Vector3, grow: number): void {
     if (this.state !== 'held') { this.state = 'held'; this.t = 0; this.prev.copy(at); this.spin = 0; this.spinRate = 2; }
     this.pos.copy(at); this.grow = THREE.MathUtils.clamp(grow, 0, 1);
   }
 
-  /** Spat from where it is to `to` in `flight` seconds, lobbed `lift` over the straight line. */
+  /** Lob from the current position to `to` in `flight` seconds, arcing `lift` over the straight line. */
   throwAt(to: THREE.Vector3, flight: number, lift: number): void {
     this.state = 'fly'; this.t = 0; this.grow = 1;
     this.from.copy(this.pos); this.to.copy(to); this.flight = flight; this.lift = lift;
@@ -218,16 +262,17 @@ export class MagmaBomb {
   /** Steer a returning rock's end to where his mouth is now. */
   retarget(to: THREE.Vector3): void { if (this.state === 'back') this.to.copy(to); }
 
-  /** It bursts where it is. */
-  explode(scale = 1): void {
+  /** The volley can end in the moving jaw or against the stonework. */
+  explode(scale = 1, at = this.pos): void {
+    this.mouthHit = this.state === 'back';
     this.state = 'boom'; this.t = 0; this.boomT = 0;
-    this.embers.burst(this.pos.x, this.pos.y, this.pos.z, Math.round(46 * scale), 13 * scale, .3, 5, 1.1);
-    this.embers.burst(this.pos.x, this.pos.y, this.pos.z, Math.round(20 * scale), 5, .5, 2, .7);
+    this.embers.burst(at.x, at.y, at.z, Math.round(46 * scale), 13 * scale, .3, this.mouthHit ? -2 : 5, 1.1);
+    this.embers.burst(at.x, at.y, at.z, Math.round(20 * scale), 5, .5, this.mouthHit ? -1 : 2, .7);
   }
 
   clear(): void { this.state = 'off'; this.t = 0; this.group.visible = false; }
 
-  /** One fixed step. Returns 'landed' when a spat rock reaches its mark and 'arrived' when a returned one
+  /** One fixed step. Returns 'landed' when a shot reaches its mark and 'arrived' when a returned one
    * reaches his mouth (the encounter decides what that does). */
   step(dt: number): 'landed' | 'arrived' | null {
     this.prev.copy(this.pos);
@@ -237,6 +282,11 @@ export class MagmaBomb {
       const u = Math.min(1, this.t / this.flight);
       this.pos.lerpVectors(this.from, this.to, u);
       this.pos.y += 4 * this.lift * u * (1 - u);
+      // Take the lob out in front of the muzzle. The parry, landing and
+      // trajectory run in the same XY plane as the rider. The sparks follow
+      // the actual depth of the lump on its way across the face.
+      if (this.state === 'fly') this.pos.z = (1-u)*(4.23+2.5*u);
+      else this.pos.z += 2.15*Math.sin(Math.PI*u);
       if (this.t > .04) this.embers.trail(this.pos.x, this.pos.y, this.pos.z, this.state === 'back' ? .28 : .22);
       if (u >= 1) return this.state === 'fly' ? 'landed' : 'arrived';
       return null;
@@ -248,35 +298,91 @@ export class MagmaBomb {
     return null;
   }
 
-  present(alpha: number, time: number): void {
+  present(alpha: number, time: number, nostril: THREE.Vector3, lips: THREE.Vector3,
+    extra: boolean, dt: number): void {
     const on = this.state !== 'off';
     this.group.visible = on;
     if (!on) return;
-    const boom = this.state === 'boom';
-    this.rock.visible = !boom;
-    this.halo.visible = !boom;
+    const boom = this.state === 'boom', held = this.state === 'held', back = this.state === 'back';
+    const age = Math.max(0,this.t-(1-alpha)*dt);
+    const u = Math.min(1,age/this.flight);
+    this.drops.visible = this.rock.visible = this.halo.visible = !boom;
     this.flash.visible = boom;
-    this.group.position.lerpVectors(this.prev, this.pos, alpha);
+    const centre = this.group.position.lerpVectors(this.prev,this.pos,alpha);
+    if (this.flame) this.flame.visible = !boom;
     if (boom) {
-      const k = Math.min(1, this.boomT / .5);
-      this.flash.scale.setScalar(4 + 14 * Math.sqrt(k));
-      this.flash.material.opacity = (1 - k) * (1 - k);
+      const k = Math.min(1,this.boomT/.5);
+      if (this.mouthHit) {
+        centre.copy(lips).z += 1.84;
+      }
+      this.flash.scale.setScalar(3.4+12.1*Math.sqrt(k));
+      this.flash.material.opacity = (1-k)*(1-k);
       return;
     }
-    const size = this.state === 'held' ? .25 + .75 * this.grow : 1;
-    this.rock.scale.setScalar(size);
-    this.spinQ.setFromAxisAngle(this.axis, this.spin);
+    const load = held ? THREE.MathUtils.smoothstep(this.grow,.05,.92) : 1;
+    const size = .046+.954*load;
+    // Ease from the animated nostril into the unchanged parry trajectory.
+    // On a return meet the real jaw. The fast last lob comes off his teeth.
+    const contact = back ? THREE.MathUtils.smoothstep(u,.34,.982)
+      : held ? 1 : 1-THREE.MathUtils.smoothstep(u,.0,.26);
+    if (extra || back) {
+      this.socket.copy(lips);
+      this.socket.z += 1.28;
+    } else {
+      this.socket.copy(nostril);
+      this.socket.y -= .18+size*1.064+.12*load*Math.sin(age*13.7);
+      this.socket.z += .394+size*1.014;
+    }
+    centre.lerp(this.socket,contact);
+    const give = extra && !back ? .408*Math.exp(-age*12)*Math.cos(26*age) : held ? .084*load*Math.cos(age*14) : .206*Math.exp(-age*8)*Math.cos(27*age);
+    this.rock.scale.set(size*(1-give*.5),size*(1+give),size*(1-give*.5));
+    this.spinQ.setFromAxisAngle(this.axis,this.spin-(1-alpha)*this.spinRate*dt);
     this.rock.quaternion.copy(this.spinQ);
-    const back = this.state === 'back';
-    const pulse = .85 + .15 * Math.sin(time * (back ? 30 : 14));
-    // White hot on its way back; red hot coming in.
+    const pulse = .936+.064*Math.sin(time*(back ? 21 : 14));
     this.rock.material.uniforms.returned.value = back ? 1 : 0;
-    this.halo.material.color.setHex(back ? 0xffd27a : 0xff6a14);
-    this.halo.material.opacity = (back ? .95 : .75) * pulse;
-    this.halo.scale.setScalar(size * (back ? 6.2 : 5.2) * pulse);
+    this.rock.material.uniforms.mucus.value = held ? 1 : back ? 0 : contact;
+    this.halo.material.color.setHex(back ? 0xc5ff83 : 0x79ff18);
+    this.halo.material.opacity = (back ? .633 : .478)*pulse;
+    this.halo.scale.setScalar(size*(back ? 6.2 : 5.2)*pulse);
+    if (this.flame) {
+      // Orient the original Fire Lab wisp along the tangent to the lob.
+      const fire = this.flame;
+      const velocity = this.trail.subVectors(this.from,this.to);
+      velocity.y -= 4*this.lift*(1-2*u);
+      velocity.z *= .43;
+      velocity.normalize().lerp(_axis,held ? 1 : .113).normalize();
+      const wake = held ? 0 : THREE.MathUtils.smoothstep(age,0,.135);
+      fire.scale.set(size*1.63,size*(.41+(back ? 1.48 : 1.167)*wake),size*1.63);
+      fire.position.copy(velocity).multiplyScalar(.44*size);
+      fire.quaternion.setFromUnitVectors(_axis,velocity);
+      fire.update(time);
+      // A wet edge survives the crust. Pull two beads into the flame,
+      // then pinch them off on slightly different beats. Align this
+      // wake with the lob so a parry reverses it with the rock.
+      const liquid = this.drops;
+      liquid.quaternion.copy(fire.quaternion);
+      liquid.scale.setScalar(size);
+      for (let i=0; i<4; ++i) {
+        const side = i%2 ? 1 : -1;
+        const phase = time*(i%2 ? 2.18 : 3.17) + .571*i;
+        const wobble = Math.sin(phase*6.283);
+        const k = i < 2 ? 0 : phase%1;
+        const radius = (i < 2 ? .286+.041*wobble : .187*Math.sin(Math.PI*k))*(back ? .76 : 1.);
+        const reach = (held ? -.621 : .82+1.68*k) + .139*wobble;
+        const length = radius*(1.52+(1.13+.44*wobble)*wake);
+        _p.set(side*(.893+.343*k+.084*wobble),reach,.41+.21*Math.cos(phase*6.283));
+        _q.setFromAxisAngle(_forward,-side*(.378+.13*wobble));
+        liquid.setMatrixAt(i,_m.compose(_p,_q,_s.set(radius,length,radius)));
+      }
+      liquid.instanceMatrix.needsUpdate = true;
+    }
   }
 
   dispose(): void {
+    this.flame?.dispose();
+    this.drops.geometry.dispose();
+    (this.drops.material as THREE.Material).dispose();
+    this.drops.dispose();
     this.group.removeFromParent();
     this.rock.geometry.dispose(); this.rock.material.dispose();
     this.halo.material.dispose(); this.flash.material.dispose();
@@ -287,7 +393,7 @@ export class MagmaBomb {
 /** Give the original faces hot, irregular seams that turn with the rock. */
 function moltenCrust(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { returned: { value: 0 } },
+    uniforms: { returned: { value: 0 }, mucus: { value: 0 } },
     toneMapped: false,
     vertexShader: /* glsl */`
       varying vec3 surface, face;
@@ -298,7 +404,7 @@ function moltenCrust(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */`
-      uniform float returned;
+      uniform float returned, mucus;
       varying vec3 surface, face;
       // Angular plates with continuous, warped edges in object space. The
       // gap between the nearest two sites closes along a fissure.
@@ -323,16 +429,23 @@ function moltenCrust(): THREE.ShaderMaterial {
         float fissure = dot(sin(p+sin(p.zxy*1.9)),vec3(.52,.36,.46));
         float flow = max(-.68, fissure + .58*sin(p.y*.45+p.z));
         float edge = crust(1.25*surface + .091*sin(p.zxy*.94 + .91*sin(p)) + .034*sin(2.24*p));
-        float d = edge - .056 - .064*flow;
+        float d = edge - .053 - .083*flow;
         float aa = clamp(.44*fwidth(d),.004,.074);
-        float crack = 1.-smoothstep(-aa,aa,d);
+        float film = smoothstep(-.3,1.08,-flow+.21*sin(p.x+.54*p.z));
+        float crack = (1.-smoothstep(-aa,aa,d))*(1.-.883*film);
         float lava = 1.-smoothstep(-.024,.26,d);
-        vec3 ash = mix(vec3(.012,.003,.011),vec3(.131,.065,.081),smoothstep(-.49,1.,light));
-        ash *= 1. + .31*fissure;
-        vec3 rock = ash + lava*lava*vec3(.87,.038,.004);
-        vec3 fire = mix(vec3(1.9,.41,.019),vec3(2.,.986,.32),smoothstep(-.51,1.28,flow));
-        vec3 col = mix(rock, fire, crack) + rim * vec3(.98,.21,.012);
-        col += returned * (vec3(.084,.029,.001) + lava*vec3(.52,.53,.19) + crack*vec3(.67,.69,.74));
+        // Glassy jade lobes with hot yellow-green cracks. The hanging
+        // glob is wetter and more translucent before the sneeze bakes it.
+        vec3 ash = mix(vec3(.002,.035,.019),vec3(.133,.384,.017),smoothstep(-.36,1.,light));
+        ash *= 1.+.25*fissure;
+        vec3 rock = ash + lava*lava*vec3(.098,.603,.004);
+        vec3 fire = mix(vec3(.38,1.64,.018),vec3(1.22,2.,.241),smoothstep(-.51,1.28,flow));
+        vec3 col = mix(rock,fire,crack)+rim*vec3(.217,.826,.013);
+        float wet = max(0.,dot(normalize(vec3(-.45,.66,.81)),n));
+        vec3 skin = mix(vec3(.018,.159,.004),vec3(.443,.982,.045),smoothstep(-.94,.62,light));
+        col = mix(col,skin+.43*rim*vec3(.17,1.,.47),.734*mucus+.33*film*(1.-mucus));
+        col += vec3(.71,.943,.62)*pow(wet,33.)*(.38+mucus*.814);
+        col += returned*(vec3(.036,.114,.147)+lava*vec3(.16,.5,.39)+crack*vec3(.63,.78,.81));
         gl_FragColor = vec4(col,1.);
         #include <colorspace_fragment>
       }

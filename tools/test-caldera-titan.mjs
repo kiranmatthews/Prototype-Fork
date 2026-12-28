@@ -21,7 +21,7 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 // Throughout, something holds the stage up: the pillar, a hand on one of its ends, or it is thrown,
 // falls, or lies on the rock.
 const ID = 'caldera-vert', SLOT = 'crab-chief';
-const MOVES = { 1: ['hammer', 'punch'], 2: ['brood', 'flick', 'grab'], 3: ['brood', 'toss', 'bite', 'heave', 'fury', 'volley', 'defeat'] };
+const MOVES = { 1: ['hammer', 'punch'], 2: ['brood', 'flick', 'grab'], 3: ['brood', 'toss', 'sneeze', 'heave', 'fury', 'volley', 'defeat'] };
 /** Moves that belong to more than one round. */
 const SHARED = new Set(['brood']);
 
@@ -91,16 +91,46 @@ await withBlockworksRuntime(async r => {
   let lowHops = 0, knockdowns = 0;
   // Exercise the drawn pose between simulation steps, including the checkpoint
   // retry. The limbs used for contact are measured before the acting pass.
-  let wiped = false, hurtFrame = -100, glares = 0, laughs = 0;
+  let wiped = false, hurtFrame = -100, glares = 0, laughs = 0, snorts = 0;
   const waves = [0, 0];
+  // A strike can be harmless to the rider and still pass visibly
+  // through him. Check the articulated fingers from board to skull.
+  const digit = new r.THREE.Line3(), point = p.pos.clone(), nearest = p.pos.clone();
+  function checkFingers() {
+    const hand = boss.rig.colliders.hands[boss.move.side];
+    p.headM.getWorldPosition(head);
+    for (const { a, b, r } of hand.fingers) {
+      boss.toLevel(a, digit.start);
+      boss.toLevel(b, digit.end);
+      for (let n = 0; n <= 5; n++) {
+        point.lerpVectors(p.pos, head, n/5);
+        digit.closestPointToPoint(point, true, nearest);
+        assert.ok(point.distanceTo(nearest) > r + .38, `finger crosses the rider during ${boss.move.kind} at ${time()} s`);
+      }
+    }
+  }
   function checkActing(before, d) {
-    if (d.health < before.health) hurtFrame = r.frame;
+    const m = boss.move;
+    if (m.kind === 'hammer' && m.stung && m.t - m.since > .17) checkFingers();
+    if (d.health < before.health) {
+      hurtFrame = r.frame;
+      boss.present(.5);
+      assert.ok(boss.acting.pose.face.x > .9, 'the portrait and face wince on the same hit');
+    }
     const reaction = r.frame - hurtFrame === 16;
     const release = d.move === 'brood' && d.beat === 0;
-    if (!reaction && !release && p.state !== 'dead') return;
+    const launch = d.move === 'volley' && !m.extra && before.beat === 0 && d.beat === 1;
+    if (!reaction && !release && !launch && p.state !== 'dead') return;
     boss.present(.5);
     const pose = boss.acting.pose;
-    assert.ok([...pose.face, pose.pitch, pose.yaw, pose.roll, pose.gape, pose.shoulders, pose.drawBack].every(Number.isFinite));
+    assert.ok([...pose.face, pose.pitch, pose.yaw, pose.roll, pose.gape, pose.snort, pose.shoulders, pose.drawBack].every(Number.isFinite));
+    if (launch) {
+      const { rig } = boss, jaw = rig.bone('jaw');
+      const nose = rig.nostrils[boss.volleyHits % 2];
+      assert.ok(jaw.quaternion.angleTo(rig.rest.get('jaw').quaternion) < .17, 'clench the jaw into the sneeze');
+      assert.ok(boss.bomb.group.position.distanceTo(nose) < 2.3, 'each shot starts at the animated nostril');
+      snorts++;
+    }
     if (reaction) {
       assert.ok(pose.face.x > .9, 'a hit brings the brows down into a glare');
       glares++;
@@ -199,11 +229,22 @@ await withBlockworksRuntime(async r => {
   let d = boss.diagnostics;
   for (let i = 0; i < 60 * 60 && p.state !== 'dead'; i++) d = step({});
   assert.equal(p.state, 'dead', 'a rider who never moves is killed');
+  assert.ok(p.deathPresentationDelay >= 3.6, 'leave time for the laugh on an ordinary death');
   assert.equal(d.health, 9, 'and has not scratched him');
   const killer = d.move;
   assert.ok(MOVES[1].includes(killer), `killed by one of his round one blows (${killer})`);
   assert.ok(p.pos.y > -10, 'by a blow, not a fall');
-  for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) d = step({});
+  let heldLaugh = 0;
+  for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) {
+    if (p.holdingBossDeath) {
+      ++heldLaugh;
+      assert.ok(!boss.vulnerable && !boss.rig.glow.back.l && !boss.rig.glow.back.r,
+        'the hand stays put without advertising a hit after a death');
+      assert.ok(boss.marks.every(mark => !mark.group.visible), 'clear danger signs while he laughs');
+    }
+    d = step({});
+  }
+  assert.ok(heldLaugh*dt >= 3.6 && heldLaugh*dt < 3.72, 'finish laughing before fading the scene');
   assert.notEqual(p.state, 'dead', 'the rider is stood back up');
   assert.ok(p.pos.distanceTo(spawn) < 1.5, 'at the spawn');
   assert.equal(d.round, 1); assert.equal(d.health, 9);
@@ -265,7 +306,7 @@ await withBlockworksRuntime(async r => {
     bot.px = x; bot.py = p.pos.y;
     const pending = d.moveT < d.windup + .35;
     let want = 'pipe', avoid = 0, target = 0;
-    if ((d.move === 'punch' || d.move === 'bite') && pending) want = 'deck';
+    if ((d.move === 'punch' || d.move === 'sneeze') && pending) want = 'deck';
     if ((d.move === 'hammer' || d.move === 'grab') && pending) avoid = d.side;
     if (d.move === 'flick' && pending && Math.abs(d.target - x) < 3) avoid = Math.sign(d.target);
     // (its mark follows him into the bowl: there he keeps moving off it, and hops as it snaps)
@@ -337,6 +378,7 @@ await withBlockworksRuntime(async r => {
     bot.jump = out.jumpHeld;
     return out;
   };
+  const initialBot = { ...bot };
   const partThree = r.frame, deathsBefore = p.totalDeaths, errors = [];
   // What parts one and two saw (an idle rider on the deck, a blow that tilts the stage, the warps' moves)
   // must not count toward the fight's own record.
@@ -363,6 +405,7 @@ await withBlockworksRuntime(async r => {
   // a round's points back and they are struck again, so count the blows that took him to a new low.)
   const hits = events.filter(e => 'hit' in e), stomps = hits.filter(e => !e.rock), rocks = hits.filter(e => e.rock);
   assert.ok(glares >= 11, 'all eight stomps and three rock hits drew angry reactions');
+  assert.ok(snorts >= 3, 'each volley starts with a sneeze');
   assert.ok(waves.every(count => count >= 2), 'both waves in both rounds were wiped and dropped');
   assert.ok(lowHops > 0, 'the ride included low board airs');
   assert.ok(knockdowns > 0, 'the rider went down inside the pipe');
@@ -393,7 +436,7 @@ await withBlockworksRuntime(async r => {
   assert.ok(flicks.length >= 2 && flicks.some(x => Math.abs(x) < LIP), `flicks laid in the bowl (${flicks})`);
   // The stage was dropped onto the rock below, came to rest there, and the results waited a beat after that.
   assert.ok(drop.landed !== null && drop.rest !== null && drop.rest >= drop.landed, `the stage landed and settled (${JSON.stringify(drop)})`);
-  assert.ok(report.drop.finished - drop.rest >= 1.5, `a beat before the results (${JSON.stringify(report.drop)})`);
+  assert.ok(report.drop.finished - drop.rest >= 2.7, `a beat before the results (${JSON.stringify(report.drop)})`);
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
   // The pilot evades his finger. Play through the second round's waves,
   // restart at that checkpoint and stand still for a real hit. Test the
@@ -413,6 +456,7 @@ await withBlockworksRuntime(async r => {
     assert.equal(boss.diagnostics.move, 'flick');
     flight = p.beginLensRun(camera.position, camera.getWorldDirection(head));
     assert.ok(flight);
+    assert.ok(flight.watchSeconds >= 3.6, 'the last laugh plays out on the glass');
     p.holdDeathPresentation(flight.watchSeconds);
     glass.begin(flight, camera);
   };
@@ -422,6 +466,7 @@ await withBlockworksRuntime(async r => {
     p.applyRenderInterpolation(alpha);
     if (p.state === 'dead') {
       lens.hold(camera, boss, dt, p.lensNearLimit);
+      assert.equal(p.holdingBossDeath, false, 'only the cracked display drives the flick fade');
       glass.frame(camera);
       p.holdLensRunToShot(camera, alpha);
       if (flight.hit && flight.hitAge < .5) {
@@ -443,5 +488,81 @@ await withBlockworksRuntime(async r => {
   lens.restore(camera);
   assert.equal(camera.near, .17);
   console.log('PASS A real flick reaches the held camera, cracks it once and returns to the stage.');
+  // Isolate the attack the pilot evades. Use the existing stops to place
+  // the player. Skip the brood and first toss, then play without input.
+  p.onDeath = undefined;
+  for (const stop of [3, 1, 2]) {
+    p.respawn(l, true);
+    for (let i=0; i<stop; ++i) p.warpCheckpoint(l, 1);
+    boss.debugRound(3);
+    boss.broodDone[3] = true;
+    boss.pattern = 1;
+    let high = 0, seen = false, thrown = false;
+    const reaction = new Set();
+    for (let i=0; i<60*7; ++i) {
+      r.tick({});
+      if (boss.diagnostics.move !== 'sneeze') {
+        if (seen) break;
+        continue;
+      }
+      seen = true;
+      high = Math.max(high, p.pos.y);
+      if (p.state === 'air' && p.vVel > 14) thrown = true;
+      if (p.state === 'air') {
+        reaction.add(p.animationClipHint);
+        assert.equal(p.launchCameraPresentation, null, 'the gust leaves the camera on the arena');
+      }
+      assert.notEqual(p.state, 'dead', 'the gust is a shove');
+    }
+    assert.ok(seen);
+    assert.equal(thrown,stop === 3,'the gust lifts only the rider inside the pipe');
+    if (stop === 3) {
+      assert.ok(high > DECK && Math.abs(p.pos.x) > LIP, 'blown out of the bowl');
+      assert.ok(reaction.has('player.launch-rise') && reaction.has('player.launch-gather'), 'wind up, kick and gather');
+    } else assert.ok(Math.abs(p.pos.x) >= LIP && p.grounded, 'perched safely on the deck');
+    assert.equal(boss.pipePose.gust, null, 'touchdown releases the airborne pose');
+  }
+  console.log('PASS The sneeze blows a rider out of the bowl and leaves both decks safe.');
+  // Drop into the first planted fist early, before the hand has
+  // lifted. The knockdown starts on the ramp and must stay on the
+  // curved playable surface, never the flat foundation underneath.
+  const { titanSurfaceY } = await r.server.ssrLoadModule('/src/boss/titanEncounter.ts');
+  Object.assign(bot, initialBot);
+  p.respawn(l, true);
+  let bounced = 0;
+  for (let i = 0; i < 60 * 24; ++i) {
+    p.beginFixedStep();
+    r.tick(pilot());
+    if (boss.diagnostics.move !== 'punch') {
+      if (bounced) break;
+      continue;
+    }
+    if (p.isBailing && p.grounded && Math.abs(p.pos.x) < LIP) {
+      const floor = titanSurfaceY(p.pos.x);
+      assert.ok(p.pos.y >= floor - .15, `the shove leaves the rider on the pipe (${p.pos.y} vs ${floor})`);
+      bounced++;
+    }
+  }
+  assert.ok(bounced > 24, 'early drop-in exercised the planted fist and its knockdown');
+  console.log('PASS An early drop into the fist stays on the playable face.');
+  // Roll up to the west coping and wait through the whole centre punch.
+  // The rider must stay in the stall through the impact and the rebound.
+  p.respawn(l, true);
+  boss.debugRound(1);
+  boss.pattern = 2;
+  boss.firstHammer = false;
+  let perched = 0;
+  for (let i = 0; i < 60 * 7; ++i) {
+    p.beginFixedStep();
+    r.tick({ moveX: !p.freeSkate && p.pos.x < -LIP - .005 ? 1 : 0 });
+    const d = boss.diagnostics;
+    if (d.move !== 'punch' || d.moveT < d.windup) continue;
+    checkFingers();
+    assert.ok(p.lipStallT > 0 && Math.abs(p.pos.x + LIP) < .01 && !p.isBailing && p.state === 'ride',
+      'the centre strike leaves the rider perched on the left lip');
+    ++perched;
+  }
+  assert.ok(perched > 90, 'waited out the fist on the coping');
+  console.log('PASS A rider can wait on the left lip through the centre punch.');
   console.log('PASS Monkey Luke in the boss slot and its side-on stage, a blow for an idle rider, the round and finale stops, and an input-only win on foot and on the board over all three rounds, both broods and the finale.');
 }, { modulePath: '/src/levels/caldera-vert.ts', source: m => m.CALDERA_VERT_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 40000 });

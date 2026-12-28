@@ -1,7 +1,7 @@
 // Rebuild the ten fitted skins and render the level preview on a fresh checkout.
 // No authoring dependencies or source textures are served to players.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -12,7 +12,7 @@ const here = 'tools/monkey-luke';
 const art = 'public/enemies/monkey-luke';
 const skins = ['face', 'mane', 'crown', 'torso', 'coat', 'wrap', 'hand-l', 'hand-r', 'cuff-l', 'cuff-r'];
 const preview = 'caldera-vert.jpg';
-const files = new Map(['masonry.webp', 'reliefs.webp', 'horizon.webp'].map(f => [f, join(art, f)]));
+const files = new Map(['masonry.webp', 'reliefs.webp', 'horizon.webp', 'moss.webp'].map(f => [f, join(art, f)]));
 files.set(preview, 'public/level-previews/' + preview);
 
 function fit() {
@@ -143,6 +143,11 @@ async function cards() {
 }
 
 mkdirSync(art, { recursive: true });
-const rebuild = process.argv.includes('--force') || skins.some(name => !existsSync(join(art, name + '.glb')));
+// A checkout that has already played the fight can still have the old,
+// untracked face and hands. The fitted face now carries the tooth ranges.
+const changed = Math.max(...['bind.mjs', 'dress.py', 'fit.py', 'body.py', 'face.py', 'occlusion.mjs']
+  .map(file => statSync(join(here, file)).mtimeMs));
+const rebuild = process.argv.includes('--force') || skins.some(name =>
+  (statSync(join(art, name + '.glb'), { throwIfNoEntry: false })?.mtimeMs ?? 0) < changed);
 if (rebuild) fit();
 if (rebuild || [...files.values()].some(path => !existsSync(path))) await cards();

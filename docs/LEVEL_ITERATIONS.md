@@ -21409,3 +21409,51 @@ MAX/native game I took the round pad at the chart room, broke all 35
 crates in the unchanged Ledger, returned for the manifest and finished
 with 187 of 187, the crystal and the clear gem. The browser logged no
 errors.
+
+## 2026-12-28 — Monkey Luke, a sneeze in the halfpipe
+
+**56 minutes from request to the first playable browser pass** (09:26:49
+to 10:23:01 UTC). The input pilot first beat the modified fight at
+09:48:13 UTC.
+
+The opening looks up past the coping as Luke pulls himself into view.
+The lens follows his closed hand through the nose wipe and stays a little
+closer for each wave of slimes. The usual side angle returns for the
+attacks. Red marks trace the surface at risk. When a hand can take a hit
+its skin glows green and a green sight pulses over the contact point.
+Wet moss runs over the coping and through the bowl. The island torches
+and the green flames on the shots use Fire Lab.
+
+Luke keeps his rig. His hands have rounder fingertips, padded knuckles
+and fuller palms. His elbow clears a rider on either lip when he punches
+the centre. An early drop into the planted fist now keeps the rider on
+the curved floor during the knockdown. The centre headbutt became a
+sneeze that sweeps the rider up a wall. Both decks are safe. He winces,
+bruises and loses teeth as the portrait changes. Spin the green shots
+back into his mouth. His last catch needs a second return.
+
+An ordinary defeat gives Luke 3.65 seconds to laugh. The flick retains
+the body flight and a single impact on the glass. After the knockout
+the camera pulls wide for the fall and holds for the splash and settle.
+
+A frame review caught two different hand overlaps. Luke now winds up
+beside his face, brings his elbow over the wrist for the centre punch
+and draws the slapped palm out to the side before lifting. The thumb
+opens after the board has cleared it on the rebound. The closest part
+of the centre swing was the cuff. In sampled poses the left and right
+lips had 0.91 m and 0.87 m to spare around a rider on the coping.
+
+Close-ups from both decks showed the jaw stretching sideways against
+the chest. Luke now lifts his chin on the roar and clenches his teeth
+on the shots. A cool rim on the skater and a softer reflection on Luke’s
+eyes keep the board and skull legible during the wipe.
+
+The input run cleared all three rounds with no deaths. There were eight
+stomps and three hits to the mouth. The stage was at rest for 3.79 seconds
+before the results appeared. The head and board stayed in frame on a
+second run at 16:9, 4:3, 1:1, 9:16 and 2.37:1. Repeating those inputs
+after the hand adjustment kept the same attack timings.
+
+The focused encounter and portrait tests, production build and release
+size check passed. Decoding all ten skinned parts in the release verified
+that the geometry, weights and tooth groups survived packing.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ProceduralFire } from '../fire-lab/procedural-fire';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   createJungleAssetScope, JUNGLE_ASSETS, jungleAssetMatrix, type JungleAssetKind, type Template,
@@ -30,6 +31,7 @@ export class LukeIsland {
   private readonly flutter = { value: 0 };
   readonly leaves?: LooseLeaves;
   private readonly falls: Cascade[] = [];
+  private readonly fires: ProceduralFire[] = [];
   private fronds?: THREE.BufferGeometry;
   private water?: LukeLagoon;
   private noise?: THREE.DataTexture;
@@ -374,7 +376,10 @@ export class LukeIsland {
   private async paintSky(): Promise<void> {
     const map = await islandTexture('horizon');
     if (this.dead) { map.dispose(); return; }
-    const plane = new THREE.PlaneGeometry(2900,1360);
+    // The low reveal looks well above the painted clouds. Continue the
+    // blue to the zenith and put the whole sky behind the farthest island.
+    const plane = new THREE.PlaneGeometry(5480,3100);
+    map.wrapS = THREE.MirroredRepeatWrapping;
     const pos = plane.getAttribute('position'), uv = plane.getAttribute('uv');
     for(let i=0; i<pos.count; i++) uv.setXY(i, .5+pos.getX(i)/931, .068+pos.getY(i)/316);
     this.sky = new THREE.Mesh(plane,new THREE.MeshBasicMaterial({ map, fog:false, depthWrite:false, transparent:false }));
@@ -386,13 +391,17 @@ export class LukeIsland {
       // Keep a fixed span through the fight so stage motion can't pump the skyline.
       shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
         #include <uv_vertex>
-        float skyDepth = max(1224., -modelViewMatrix[3].z + 58.);
-        float skyFit = min(1., 465.5 * projectionMatrix[0][0] / skyDepth);
-        vMapUv.x = .5 + (vMapUv.x - .5) * skyFit;
+        vMapUv.x = .5 + (vMapUv.x - .5) * .947;
+      `).replace('#include <project_vertex>', `
+        #include <project_vertex>
+        gl_Position.z = gl_Position.w * .99999;
       `);
       shader.fragmentShader = skyBirds + shader.fragmentShader.replace('#include <map_fragment>', `
         #include <map_fragment>
         diffuseColor.rgb *= mix(vec3(1.),vec3(.688,.841,.788),smoothstep(.366,.934,vMapUv.y));
+        float upper = smoothstep(.817,1.141,vMapUv.y);
+        vec3 blue = mix(vec3(.0,.121,.647),vec3(.006,.043,.338),smoothstep(1.,2.93,vMapUv.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb,blue,upper);
         float veil = 1. - smoothstep(.076,.504,vMapUv.y);
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.211,.711,.875),.536*veil);
         diffuseColor.rgb = mix(vec3(.264,.763,.86),diffuseColor.rgb,smoothstep(.073,.108,vMapUv.y));
@@ -446,6 +455,21 @@ export class LukeIsland {
       e[13] = highest - e[5]*(kind === 'crowntropicalpalm' ? .092 : kind === 'trialsv2crownb' ? .34 : .209);
       return true;
     };
+    // Set each flame on the actual cap of its carved pier. The piers lean
+    // independently and the two by the landing are hidden until the fall.
+    const pier = new THREE.Mesh(models.get('ancienttikipier')!.geometry,material);
+    for (const [parent,group] of this.groups) for (const item of group.get('ancienttikipier') ?? []) {
+      pier.matrixWorld.copy(item.matrix);
+      ray.ray.origin.set(0,1,0).applyMatrix4(item.matrix).y += 4;
+      const top = ray.intersectObject(pier,false)[0];
+      if (!top) continue;
+      const s = new THREE.Vector3().setFromMatrixScale(item.matrix).x;
+      const fire = new ProceduralFire('torch',128+19*this.fires.length);
+      fire.scale.setScalar(s*.326);
+      fire.position.copy(top.point).y -= s*.036;
+      parent.add(fire);
+      this.fires.push(fire);
+    }
     const projection = new THREE.Matrix4(), view = new THREE.Frustum();
     for (const [parent,group] of this.groups) for (const [kind, entries] of group) {
       const source = models.get(kind)!;
@@ -528,11 +552,13 @@ export class LukeIsland {
     this.clock.value = time;
     this.flutter.value = this.leaves?.update(time) ?? 0;
     this.water?.splashdown(defeatTime);
+    for (const fire of this.fires) if (fire.parent?.visible) fire.update(time);
   }
 
   dispose(): void {
     this.dead = true;
     this.water?.dispose();
+    for (const fire of this.fires) fire.dispose();
     this.leaves?.dispose();
     this.noise?.dispose();
     this.sun.dispose();

@@ -120,7 +120,7 @@ export class BodyLensRun implements LensImpactRun {
    * skull's size (the glass is where its face stands out to). `fov` and `aspect`: the shot's vertical field
    * of view (degrees) and its width over its height as the run begins; track() keeps them. */
   constructor(root: THREE.Vector3, hips: THREE.Vector3, eye: THREE.Vector3, view: THREE.Vector3,
-    public skull: LensSkull, fov: number, aspect = 16 / 9) {
+    public skull: LensSkull, fov: number, aspect = 16 / 9, private readonly minWatch = 0) {
     this.from.copy(hips);
     this.point.copy(hips);
     this.rootOffset.copy(root).sub(hips);
@@ -142,7 +142,7 @@ export class BodyLensRun implements LensImpactRun {
   }
 
   get hitAge(): number { return Math.max(0, this.elapsed - this.duration); }
-  get watchSeconds(): number { return this.duration + 2.3; }
+  get watchSeconds(): number { return Math.max(this.duration + 2.3, this.minWatch); }
   /** How far into its splat on the glass the body has spread: none as it leaves the stage, all of it before it
    * lands (the player poses it). */
   get spread(): number { return this.hit ? 1 : THREE.MathUtils.smoothstep(this.flight, .12, .8); }

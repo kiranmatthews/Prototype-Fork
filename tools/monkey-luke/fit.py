@@ -168,6 +168,7 @@ class Skin:
         self.name, self.budget, self.parts = name, budget, []
         self.parent = 'head'
         self.fins = []
+        self.loose = []
 
     def add(self, p, f, material, color, bone=None, uv=None, labels=None, auto=True, soft=0, detail=0):
         p = np.asarray(p).reshape(-1, 3)
@@ -279,6 +280,10 @@ class Skin:
 
     def finish(self):
         self.solid = sum(len(part[1]) for part in self.parts)
+        # Detachable teeth occupy consecutive ranges from the end of the
+        # face index. A run can reveal or hide them without editing a buffer.
+        for _,_,part in sorted(self.loose,key=lambda row: -row[0]):
+            self.parts.append(part)
         self.parts.extend(self.fins)
         offset = 0
         tris = []
@@ -343,6 +348,10 @@ class Skin:
         nodes.append(dict(name=self.name, mesh=0, skin=0))
         if self.fins:
             nodes[-1]['extras'] = dict(fringeStart=3*self.solid)
+        if self.loose:
+            nodes[-1]['extras'] = dict(teeth=[
+                dict(loss=loss, side=sign, count=len(part[1])*3)
+                for loss,sign,part in reversed(sorted(self.loose,key=lambda row: -row[0]))])
         skin = dict(inverseBindMatrices=put(inverse, '<f', 'MAT4', 5126), joints=list(range(len(bones))), skeleton=0)
         document = dict(asset=dict(version='2.0', generator='BONE MAN · Monkey Luke'), scene=0,
                         scenes=[dict(nodes=[0, len(bones)])], nodes=nodes, skins=[skin],

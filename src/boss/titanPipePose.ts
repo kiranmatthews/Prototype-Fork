@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { launchRiseProgress, type LaunchPresentation } from '../animation/launchJump';
+import type { EncounterRider } from './encounter';
 import { CharacterInteractionBounds } from '../character/interactionBounds';
 import { TITAN_DECK_Y as DECK, TITAN_LIP_X as LIP, TITAN_STAGE as STAGE } from '../levels/caldera-vert';
 
@@ -27,6 +29,35 @@ export class TitanPipePose {
   private readonly normal = new THREE.Vector3();
   private readonly floor = new THREE.Vector3();
   private readonly skin = new CharacterInteractionBounds();
+  gust: LaunchPresentation | null = null;
+  private gustSpeed = 0;
+
+  /** Reuse the keyed kick, pedal and gather from a spring launch. Sample
+   * them from the actual flight. The mounted take keeps both feet on deck. */
+  blowAway(rider: EncounterRider): void {
+    if (rider.verticalSpeed <= 0 || rider.vertAir) return;
+    this.gustSpeed = rider.verticalSpeed;
+    this.gust = { id: -1, board: rider.onBoard, strength: 1, elapsed: 0,
+      rise: 0, gather: 0, verticalSpeed: this.gustSpeed };
+  }
+
+  followGust(rider: EncounterRider, dt: number, floor: number): void {
+    const launch = this.gust;
+    if (!launch) return;
+    if (rider.supported || rider.holding || rider.vertAir || rider.slamming || rider.spinning || !rider.alive) {
+      this.gust = null;
+      return;
+    }
+    launch.elapsed += dt;
+    const speed = launch.verticalSpeed = rider.verticalSpeed;
+    const gravity = Math.max(1,rider.airGravity);
+    launch.rise = launchRiseProgress(launch.elapsed,speed,this.gustSpeed,this.gustSpeed/gravity);
+    if (speed < 0) {
+      const drop = Math.max(0,rider.position.y-floor);
+      const untilLanding = 2*drop/(Math.sqrt(speed*speed+2*gravity*drop)-speed);
+      launch.gather = THREE.MathUtils.clamp(1-untilLanding/.15,0,1);
+    }
+  }
 
   capture(root: THREE.Object3D, surface: THREE.Quaternion, air: THREE.Vector3 | null,
     landing: THREE.Vector3 | null, snap: number, bail?: THREE.Object3D | null): void {

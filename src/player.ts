@@ -2494,6 +2494,13 @@ export class Player {
       launch.slamProgress = launch.elapsed / this.trampolineSlamDuration;
     return launch;
   }
+  /** A gust borrows the launch clips without engaging the trampoline
+   * camera, somersault or movement rules. */
+  private get animationLaunch(): LaunchPresentation | null {
+    const gust = this.runLevel?.boss?.pipePose?.gust;
+    if (gust && this.state === 'air' && !this.isBailing && !this.doubleJumpAir && !this.vertAir && !this.pipeHang) return gust;
+    return this.launchPresentation;
+  }
   /** The original ejection owns its flip/fall until the supported landing roll. */
   get boardAbandonActive(): boolean { return this.emergencyEjectLandingPending; }
   /** Special launches do not advance D's on-foot source clock. Keep their
@@ -4219,7 +4226,7 @@ export class Player {
       return this.animationPlanarSpeed > 0.001 ? 'player.crawl' : 'player.crouch';
     }
     if (this.sliding || this.slidePose > 0.25) return 'player.slide';
-    const launch = this.launchPresentation;
+    const launch = this.animationLaunch;
     if (launch) return launchClip(launch);
     if (this.state === 'air' || !this.grounded) {
       if (this.doubleJumpAir) return 'player.double-jump';
@@ -4341,7 +4348,7 @@ export class Player {
         : 0.5 * (1 - this.bailDownT / Math.max(CONST.bailDownTime, 0.001))
       : 0;
     const forwardRoll = this.forwardRollPresentation();
-    const launch = isLaunchClip(clipId) ? this.launchPresentation : null;
+    const launch = isLaunchClip(clipId) ? this.animationLaunch : null;
     let actionProgress = 0;
     if (launch) {
       actionProgress = clipId === LAUNCH_CLIPS.gather || clipId === LAUNCH_CLIPS.boardGather
@@ -4470,7 +4477,7 @@ export class Player {
           jakImpact: this.footStudyImpact,
           footSpeed: this.walkVelocity.length(),
           travelSign,
-          launchId: this.trampolineLaunchId,
+          launchId: launch?.id ?? this.trampolineLaunchId,
           launchRise: launch?.rise ?? 0,
           launchBalance: launch?.regular ? THREE.MathUtils.smoothstep(this.bounceBalance, 0, 1) : 0,
           launchElapsed: launch?.elapsed ?? 0,
@@ -4618,7 +4625,7 @@ export class Player {
     const body = this.measureLensBody();
     const hips = body.hips.sub(this.group.position).add(this.pos);
     this.lensRun = new BodyLensRun(this.pos, hips, eye, view, this.measureLensSkull(), this.cam?.fov ?? TUNING.camFov,
-      this.cam?.aspect);
+      this.cam?.aspect, this.runLevel?.boss?.deathWatch);
     sfx.play('woosh2', .9, .8, 0);
     return this.lensRun;
   }
@@ -4820,8 +4827,19 @@ export class Player {
       this.respawnTimer = Math.max(this.respawnTimer, watchSeconds + CONST.respawnDelay);
   }
 
+  private get deathWatch(): number {
+    return Math.max(this.pitFall?.duration ?? CONST.deathWatchTime, this.runLevel?.boss?.deathWatch ?? 0);
+  }
+
   get deathPresentationDelay(): number {
-    return this.bailing && !this.downhill?.fall.lost ? this.pitFall?.duration ?? CONST.deathWatchTime : 0;
+    return this.bailing && !this.downhill?.fall.lost ? this.deathWatch : 0;
+  }
+
+  /** Keep the curtain on the boss's clock through a pause or a slow
+   * frame. A flick has its own hold, driven by the cracked display. */
+  get holdingBossDeath(): boolean {
+    return this.state === 'dead' && !!this.runLevel?.boss?.deathWatch && !this.lensRun &&
+      this.deathElapsed < this.deathPresentationDelay;
   }
 
   get bailRecoveryK(): number {
@@ -13318,7 +13336,12 @@ export class Player {
     }
     if (ridingPipe) {
       const along = ridingPipe.alongCoord(this.pos.x, this.pos.z);
-      const previousRideSide = ridingPipe.isRideSide(
+      // A collision with a planted fist can push a grounded rider back up
+      // the curve after support was sampled. On a bail the feet can start
+      // the next tick inside the thin shell. Keep following this same pipe
+      // through that shove, or the slab underneath steals the landing.
+      const followingFace = this.isBailing && level.boss && ridingPipe.sideOn && previousGroundHit?.halfpipe === ridingPipe;
+      const previousRideSide = followingFace || ridingPipe.isRideSide(
         ridingPipe.crossCoord(this.prevPos.x, this.prevPos.z),
         this.prevPos.y,
       );
@@ -31450,7 +31473,7 @@ export class Player {
         this.gameOverPending = true;
       } else this.lives--;
     }
-    this.respawnTimer = CONST.respawnDelay + (this.pitFall?.duration ?? CONST.deathWatchTime);
+    this.respawnTimer = CONST.respawnDelay + this.deathWatch;
     this.armBailRecovery(this.respawnTimer + 1);
     this.bailing = true;
     this.deathElapsed = 0;

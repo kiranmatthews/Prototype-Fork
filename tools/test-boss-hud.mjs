@@ -56,7 +56,9 @@ try {
     assert.equal(luke.impacts[0].pip, hp);
     const held = hp === 1 ? 7 : hp <= 3 ? 2 : hp <= 6 ? 5 : 0;
     assert.equal(luke.portrait(false), held);
-    luke.update(hp, .4);
+    luke.update(hp, .36);
+    if (held === 0) assert.equal(luke.portrait(true), 1, 'the grin waits for the recoil');
+    luke.update(hp, .04);
     assert.equal(luke.portrait(true), held);
     luke.update(hp, .4);
     assert.equal(luke.impacts.length, 0);

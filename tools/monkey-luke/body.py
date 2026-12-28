@@ -281,11 +281,11 @@ def hand(hands, side):
                {palm:.689,'lowerarm_'+side:.311},n=23,m=12,detail=s)
     digits = ('thumb','index','middle','ring','pinky')
     chains = [[f'{digit}_0{i}_{side}' for i in [1,2,3]] for digit in digits]
-    radii = [.531,.447,.466,.444,.386]
+    radii = [.594,.511,.542,.512,.449]
     # Turn the Rattle's profile into a function along the bind axis for blending at the webbing.
     x,y,z,t,f = limb_points([(0.,.016),(.07,1.116),(.16,1.098),(.261,.949),(.36,.828),
-                             (.464,.851),(.544,.807),(.662,.729),(.744,.736),(.817,.69),
-                             (.91,.749),(.943,.697),(.989,.384),(1.,.003)],1)
+                             (.464,.856),(.544,.836),(.662,.764),(.744,.791),(.817,.742),
+                             (.91,.815),(.943,.755),(.989,.427),(1.,.003)],1)
     sections = np.linspace(.0,1.,33)
     kernels = np.exp(-((t[:,None]-sections)/.024)**2)
     r = np.hypot(x,z) @ kernels / kernels.sum(0)
@@ -293,16 +293,16 @@ def hand(hands, side):
     # Open the fingers during contouring so no web or shared skin weights
     # bridge the middle phalanges. Close them back to the bind pose before
     # laying in the joint creases and fitting the nail beds.
-    fan = s * np.array([0., .417, .144, -.139, -.401])
+    fan = s * np.array([0., .627, .213, -.209, -.614])
     def spread(y):
-        return smooth(2.771,4.241,y)
+        return smooth(2.614,4.192,y)
 
     def distance(q):
         x,y,z = q.T
         opened = spread(y)
         y = y+.234*(x/1.51)**2-.077*s*x
         width = np.interp(y,[-.67,-.33,.23,1.04,2.13,2.674,3.31],[.46,.816,.983,1.336,1.626,1.699,1.396])
-        depth = np.interp(y,[-.7,.2,1.55,2.77,3.244],[.58,.546,.472,.463,.25])
+        depth = np.interp(y,[-.7,.2,1.55,2.77,3.244],[.58,.562,.504,.49,.25])
         pads = np.exp(-((x*s-.839)/.556)**2 - ((y-1.16)/.875)**2)
         # Four low dorsal ridges fan towards the MCPs. The webbing is lower
         # than the knuckles on the back, deeper on the fleshy palm side.
@@ -324,18 +324,19 @@ def hand(hands, side):
             fold = np.exp(-((d-.145)/.054)**2)
             bend = np.exp(-(d/.273)**2)
             nail = smooth(reach-l3-.05,reach-.034,ty)
-            tip = ty - (reach-.075)
-            end = .742*radius
+            tip = ty - (reach-.088)
+            end = .810*radius
             thickness = np.interp((ty+.429)/(reach+.643),sections,r)*radius
             # Padded tips, folds on the inside of the bend, broad, raised
             # knuckles on the outside. Centre the nail on its last phalanx.
-            tx = tx + s*[.0,-.086,-.009,.084,.102][i]*smooth(l1-.36,reach+.1,ty)
+            tx = tx + s*[.0,-.149,-.034,.111,.196][i]*smooth(l1-.36,reach+.1,ty)
             tz = tz - .062*bend + .049*nail + .034*np.sin(np.pi*ty/l1)
-            kn = .068*smooth(.077,.379,tz)*np.exp(-((ty+.034)/.471)**2)
-            thickness += .028*bend + kn - .021*fold*smooth(.032,-.296,tz)
-            thickness += .048*smooth(-.01,-.264,tz)*nail
+            kn = .092*smooth(.077,.379,tz)*np.exp(-((ty+.034)/.471)**2)
+            thickness += .049*bend + kn - .036*fold*smooth(.117,-.273,tz)
+            thickness -= .022*np.exp(-((d-.191)/.077)**2)*smooth(.135,.33,tz)
+            thickness += .065*smooth(-.01,-.264,tz)*nail
             thickness = np.where(tip>0, np.sqrt(np.maximum(.0,end*end-tip*tip)), thickness)
-            radial = np.hypot(tx,tz*(.952-.035*nail))
+            radial = np.hypot(tx,tz*(.937-.035*nail))
             digit = np.maximum(radial-thickness, np.maximum(-ty-.415,tip-end))
             ds.append(digit)
         return base,np.column_stack(ds)
@@ -347,7 +348,7 @@ def hand(hands, side):
         return np.minimum(d,base)-radius*.25*smooth(1,0,abs(base-d)/radius)
     lo=np.array([-4.118,-1.039,-2.79])
     hi=np.array([4.118,7.916,1.301])
-    p,f=contour(union,lo,hi,.0877)
+    p,f=contour(union,lo,hi,.0942)
     p=fair(p,f,3,.396)
     x,y,z=p.T
     base,ds=distance(p)
@@ -391,7 +392,7 @@ def hand(hands, side):
         crease = np.exp(-((atlas-.132)/.053)**2)
         folds = np.exp(-((atlas-.067)/.088)**2)
         inner = smooth(.91,.327,abs(tx)/radii[i])
-        tone -= coef*inner*((.143-.082*dorsal)*crease+(.124-.09*dorsal)*folds
+        tone -= coef*inner*((.188-.081*dorsal)*crease+(.147-.074*dorsal)*folds
                            +.113*np.exp(-np.square(ty/.119))*(1-dorsal))
         tone += coef*(.057*np.exp(-np.square((ty+.08)/.37))*dorsal
                       +.052*smooth(l1+l2,l1+l2+l3,ty))
@@ -410,12 +411,12 @@ def hand(hands, side):
     gap = smooth(.204,.409,abs(dx).min(axis=1))
     metacarpal = above*(1-blend)*smooth(2.979,2.111,y)
     ridge = above*np.exp(-np.square((y-2.926+.122*(x-.243*s)**2)/.493))
-    z += (.046*tendon-.011*gap)*metacarpal+.069*lobe*above-.054*gap*ridge
+    z += (.046*tendon-.016*gap)*metacarpal+.085*lobe*above-.068*gap*ridge
     tone += (.083*tendon-.039-.057*gap)*metacarpal
     tone += .169*lobe*above-.155*gap*ridge
     arc = dy+.029-.52*dx*dx
     stripe = np.exp(-np.square((arc+.117)/.061))+.62*np.exp(-np.square((arc-.074)/.05))
-    tone -= .081*above*np.max(stripe*np.exp(-np.square(dx/.247)),axis=1)
+    tone -= .119*above*np.max(stripe*np.exp(-np.square(dx/.247)),axis=1)
     # Diffuse the influence across the *connected surface* at the finger
     # roots. Euclidean smoothing here would rejoin two neighbouring pads.
     weights = np.column_stack(list(bone.values()))
@@ -430,7 +431,7 @@ def hand(hands, side):
     for i,(chain,radius) in enumerate(zip(chains,radii)):
         hands.parent=chain[2]
         l=length(chain[2])
-        drift=s*[.0,.086,.009,-.084,-.102][i]
+        drift=s*[.0,.149,.034,-.111,-.196][i]
         # Project a rounded plate onto the actual distal pad. Fit against the
         # smoothed triangles, including the thumb's twist, before skinning.
         # The outer row dips below the skin and seats the cuticle.
@@ -443,9 +444,9 @@ def hand(hands, side):
         a,ab,ac,cross = a[valid],ab[valid],ac[valid],cross[valid]
         u,v,tri,_=grid(12,12,closed=False)
         u,v=2*u-1,2*v-1
-        width = [.529,.491,.54,.533,.477][i] * (1.+.076*v-.096*v*v)
+        width = [.543,.514,.562,.544,.498][i] * (1.+.076*v-.096*v*v)
         x = drift + radius*width*u*np.sqrt(1.-.535*v*v)+.018*v*s*(2-i)
-        y = l-.184 + min(.275,l*.29)*v*np.sqrt(1.-.59*u*u)
+        y = l-.192 + min(.299,l*.33)*v*np.sqrt(1.-.59*u*u)
         x0,y0=x[:,None]-a[:,0],y[:,None]-a[:,1]
         h=(x0*ac[:,1]-y0*ac[:,0])/cross
         k=(y0*ab[:,0]-x0*ab[:,1])/cross
@@ -454,9 +455,9 @@ def hand(hands, side):
         if np.min(z)<.036:
             raise ValueError(f'{chain[2]} nail left the fingertip')
         rim = np.maximum(abs(u),abs(v))
-        z += .017+.011*(1.-u*u)-.039*smooth(.79,1.,rim)
+        z += .021+.016*(1.-u*u)-.051*smooth(.79,1.,rim)
         shade=.828+.172*smooth(1.,.568,rim)
-        bed = gradient('a7523f','d0835d',smooth(-.85,.53,v))
+        bed = gradient('9d4936','d98764',smooth(-.85,.53,v))
         polish=mix(bed,rgb('ffe3af'),.443*smooth(.645,.835,v+.163*u*u))
         hands.add(stack(x,y,z),tri,NAIL,colors(polish,shade),uv=stack(u,v),soft=1,auto=False,detail=s)
 

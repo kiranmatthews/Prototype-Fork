@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LukePose } from './lukeActing';
-import { colourTarget, MonkeyLuke } from './monkeyLuke';
+import { LukeBeacon } from './lukeBeacon';
+import { MonkeyLuke } from './monkeyLuke';
 import { solveTwoBoneIk } from '../animation/ik';
 import { characterElasticityAmplitudes } from '../animation/elasticity';
 import { RIG_SCHEMA, RIG_SCHEMA_VERSION, type RigDefinition, type RigJointDefinition } from '../animation/types';
@@ -57,6 +58,10 @@ export const HAND_SHAPES = {
   /** Palm flat on a surface at impact: fingers splayed and pressed back. */
   slam: shape(-.16, -.06, .02, 1, -.2, -.2),
   fist: shape(1, 1, .85, 0, .95, .55, { thumb: [.55, .75, .55] }),
+  wipe: shape(1.029,.974,1.11,.051,.871,.794,{
+    thumb: [.682,.863,.604], index: [.933,1.086,1.14], middle: [1.03,1.049,1.091],
+    ring: [1.098,1.017,1.017], pinky: [1.152,1.01,.975],
+  }),
   claw: shape(.12, .78, .9, .85, .45, .3),
   /** Closed round a beam or a lip: the fingers wrap, the thumb comes round the other side. */
   grip: shape(.58, .72, .6, .12, .8, .38),
@@ -448,7 +453,7 @@ export class TitanRig {
   /** Glow of the weak points: each palm's eye, the gem on the back of each hand and the head's two
    * eyes (0..1, plus a hit flash); `maw` the magma pooled in his open mouth and `rage` the heat of his
    * head (0..1). */
-  readonly glow = { palm: { l: 0, r: 0 }, back: { l: 0, r: 0 }, eyes: .6, flash: 0, rage: 0, maw: 0 };
+  readonly glow = { back: { l: 0, r: 0 }, eyes: .6, flash: 0, rage: 0, maw: 0 };
 
   private readonly specs: JointSpec[];
   private readonly rest = new Map<string, { position: THREE.Vector3; quaternion: THREE.Quaternion }>();
@@ -462,14 +467,13 @@ export class TitanRig {
     time: -10, reach: 0, nose: new THREE.Vector3(), knuckle: new THREE.Vector3(),
     pads: Array.from({length: 4}, () => new THREE.Vector3()),
   };
+  readonly fixedFace = { nose: new THREE.Vector3(), lips: new THREE.Vector3() };
+  readonly nose = new THREE.Vector3();
+  readonly nostrils = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  readonly lips = new THREE.Vector3();
   private readonly wipeShape = createHandShape();
   private readonly handRigs: Record<Side, HandRig>;
-  private readonly palmTargets: Record<Side, THREE.Mesh>;
-  private readonly backTargets: Record<Side, THREE.Mesh>;
-  /** A ring round each back gem, swelling out from it: the bullseye on a hand that can be stomped. */
-  private readonly backRings: Record<Side, THREE.Mesh>;
-  private readonly materials: THREE.Material[] = [];
-  private readonly geometries: THREE.BufferGeometry[] = [];
+  private readonly targets: Record<Side, LukeBeacon>;
   private readonly amplitude = { torso: .065, upper: .03, fore: .05 };
   private readonly lean = new THREE.Vector3();
   private readonly leanRate = new THREE.Vector3();
@@ -540,67 +544,13 @@ export class TitanRig {
 
     this.skin = new MonkeyLuke(this);
     this.ready = this.skin.ready;
-    const targetColor = options.colors?.target ?? 0xff5a1f;
-    // A weak point in each palm: a glowing disc on the palm side of the hand.
-    const targetGeometry = new THREE.RingGeometry(0, .8 * S, 48, 7);
-    colourTarget(targetGeometry, targetColor, false);
-    this.geometries.push(targetGeometry);
-    const palmTarget = (sx: Side): THREE.Mesh => {
-      const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0,
-        side: THREE.DoubleSide, depthWrite: false });
-      this.materials.push(material);
-      const disc = new THREE.Mesh(targetGeometry, material);
-      disc.name = `Titan palm eye ${sx}`;
-      // Bone frame: +Y along the hand, +Z out of its back. The disc faces out of the palm (-Z).
-      disc.position.set(0, PALM_LENGTH * .55 * S, -(.50 * S + .04));
-      disc.rotation.x = Math.PI;
-      this.bone(`hand_${sx}`).add(disc);
-      return disc;
+    const beacon = (side: Side) => {
+      const sight = new LukeBeacon(.93 * S, options.colors?.target);
+      sight.position.set(0, PALM_LENGTH * .47 * S, .686 * S);
+      this.bone(`hand_${side}`).add(sight);
+      return sight;
     };
-    this.palmTargets = { l: palmTarget('l'), r: palmTarget('r') };
-    // A gem on the back of each hand: a dome, so it reads from the side when the hand lies flat.
-    const gemGeometry = new THREE.SphereGeometry(.62 * S, 72, 32, 0, Math.PI * 2, 0, Math.PI / 2);
-    colourTarget(gemGeometry, targetColor, true);
-    this.geometries.push(gemGeometry);
-    const backTarget = (sx: Side): THREE.Mesh => {
-      const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0, depthWrite: false });
-      this.materials.push(material);
-      const gem = new THREE.Mesh(gemGeometry, material);
-      gem.name = `Titan back gem ${sx}`;
-      // Bone frame: the dome stands out of the back of the hand (+Z).
-      gem.position.set(0, PALM_LENGTH * .5 * S, .42 * S);
-      gem.rotation.x = Math.PI / 2;
-      gem.scale.set(1, .7, 1);
-      this.bone(`hand_${sx}`).add(gem);
-      return gem;
-    };
-    this.backTargets = { l: backTarget('l'), r: backTarget('r') };
-    const ringGeometry = new THREE.RingGeometry(.92 * S, 1.22 * S, 64, 6);
-    const rings = ringGeometry.getAttribute('position');
-    const glints = new THREE.Float32BufferAttribute(new Float32Array(4*rings.count),4);
-    for (let i = 0; i < rings.count; i++) {
-      const x = rings.getX(i), y = rings.getY(i);
-      const t = (Math.hypot(x,y)/S-.92)/.3;
-      const ray = (.5+.5*Math.cos(8*Math.atan2(y,x)))**3;
-      const edge = THREE.MathUtils.smoothstep(t,.48,.85);
-      glints.setXYZW(i,1,.541+edge*.379,.103+edge*.467,
-        (1-THREE.MathUtils.smoothstep(t,.849,1))*(edge+.53*ray*(1-edge)));
-    }
-    ringGeometry.setAttribute('color',glints);
-    this.geometries.push(ringGeometry);
-    const backRing = (sx: Side): THREE.Mesh => {
-      const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0,
-        side: THREE.DoubleSide, depthWrite: false });
-      this.materials.push(material);
-      const ring = new THREE.Mesh(ringGeometry, material);
-      ring.name = `Titan back ring ${sx}`;
-      // Bone frame: flat on the back of the hand (+Z), round the gem.
-      ring.position.set(0, PALM_LENGTH * .5 * S, .543 * S + .05);
-      ring.visible = false;
-      this.bone(`hand_${sx}`).add(ring);
-      return ring;
-    };
-    this.backRings = { l: backRing('l'), r: backRing('r') };
+    this.targets = { l: beacon('l'), r: beacon('r') };
 
     // Hands.
     const handRig = (side: Side): HandRig => {
@@ -700,6 +650,15 @@ export class TitanRig {
     for (const digit of rig.digits) for (let i = 0; i < 3; i++) this.kick(digit.bones[i].name, .9 * k);
   }
 
+  /** Exhale against the braced arms. The neck leads the head by the
+   * difference in spring response of the two elastic segments. */
+  sneeze(power: number): void {
+    this.kick('neck_01', -1.36*power);
+    this.kick('head', -.83*power);
+    this.kick('spine_03', -1.31*power);
+    this.kick('spine_02', .72*power);
+  }
+
   /** A blow lands on him: the head snaps back and squashes, the trunk whips. */
   flinch(strength: number): void {
     const k = Math.min(1.5, Math.max(0, strength));
@@ -770,10 +729,39 @@ export class TitanRig {
       this.wipeNose(acting, deckFromWorld);
     }
     this.skin.present(this.elasticById, deckFromWorld, defeat, rider, head);
+    if (deckFromWorld) {
+      // Cancel the previous rendered parent transform, then follow the
+      // acting pass on the actual head and jaw in this frame's stage space.
+      const stage = _inv.copy(this.object.parent?.matrixWorld ?? IDENTITY).invert().premultiply(deckFromWorld);
+      this.faceSockets(stage,this);
+      // Sample the animated nostrils at the same compression, flare and
+      // snarl as the muzzle shader. These are visual launch points only.
+      const pinch = acting?.face.z ?? 0, flare = acting?.flare ?? 0;
+      const snarl = acting ? acting.face.x*(.65+.35*acting.face.w) : 0;
+      const x = .497*(1+.124*snarl+.12*pinch+.168*flare);
+      const y = 1.281+.121*snarl+.115*pinch+.087*flare;
+      const z = 3.573+.068*snarl-.151*pinch+.142*flare;
+      for (let i=0;i<2;i++) this.nostrils[i].set(i ? x : -x,y,z)
+        .multiplyScalar(this.size).applyMatrix4(this.bone('head').matrixWorld).applyMatrix4(stage);
+    }
+  }
+
+  /** Measure the same sockets on the simulation skeleton for debris and
+   * again on the interpolated performance for the film of slime. */
+  private faceSockets(space: THREE.Matrix4, face: { nose: THREE.Vector3; lips: THREE.Vector3 }): void {
+    const skull = this.bone('head').matrixWorld;
+    face.nose.set(0,1.246,3.63).multiplyScalar(this.size).applyMatrix4(skull).applyMatrix4(space);
+    _mouthA.set(0,.042,2.99).multiplyScalar(this.size).applyMatrix4(skull);
+    _mouthB.set(0,3.078,-.289).multiplyScalar(this.size).applyMatrix4(this.bone('jaw').matrixWorld);
+    face.lips.lerpVectors(_mouthA,_mouthB,.5).applyMatrix4(space);
   }
 
   /** Palms and finger pads for the stonework's contact shading, in the stage frame. */
   get palmShadows() { return this.skin.palms; }
+
+  trackLob(point: THREE.Vector3, strength: number): void {
+    this.skin.trackLob(point,strength);
+  }
 
   /** Keep this step's pose to draw from; a step that is not blended from the last (a cut) starts afresh. */
   private keepStep(blend: boolean): void {
@@ -879,26 +867,7 @@ export class TitanRig {
     const thump = Math.exp(-(((beat - .08) / .07) ** 2)) + .55 * Math.exp(-(((beat - .3) / .08) ** 2));
     const rage = THREE.MathUtils.clamp(this.glow.rage, 0, 1) * (.1 + .72 * thump);
     this.skin.expression(this.time, this.look, eyeHeat, rage, maw);
-    for (const side of SIDES) {
-      const disc = this.palmTargets[side], material = disc.material as THREE.MeshBasicMaterial;
-      const heat = this.glow.palm[side];
-      material.opacity = Math.min(1, heat);
-      disc.visible = heat > .01;
-      const pulse = 1 + .12 * Math.sin(this.time * 9) * heat;
-      disc.scale.setScalar(pulse);
-      const gem = this.backTargets[side], gemMaterial = gem.material as THREE.MeshBasicMaterial;
-      const back = this.glow.back[side];
-      gemMaterial.opacity = Math.min(1, back);
-      gem.visible = back > .01;
-      const beat = 1 + .16 * Math.sin(this.time * 10) * back;
-      gem.scale.set(beat, .7 * beat, beat);
-      // The bullseye swells out from the gem and fades, over and over.
-      const ring = this.backRings[side], ringMaterial = ring.material as THREE.MeshBasicMaterial;
-      const swell = (this.time * 1.6) % 1;
-      ring.visible = back > .01;
-      ring.scale.setScalar(.85 + .75 * swell);
-      ringMaterial.opacity = Math.min(1, back) * (1 - swell) * .95;
-    }
+    for (const side of SIDES) this.targets[side].present(this.time, this.glow.back[side]);
   }
 
   /** Turn a joint so its +Z (its front) points more toward `target` (world space), by `weight`. */
@@ -1133,7 +1102,7 @@ export class TitanRig {
     // nostrils. Start outside the stage on the way up and return around it.
     const depth = 5.647+.104*smooth(rub,0,.29)-.519*rub*rub;
     const across = 1.49+3.04*rub;
-    const press = .849+.168*Math.sin(Math.PI*rub)+.219*(1-smooth(rub,.5,.93));
+    const press = .424+.179*Math.sin(Math.PI*rub)+.179*(1-smooth(rub,.5,.93));
     _target.set(across, press, depth+.663*(1-rise))
       .multiplyScalar(this.size).applyMatrix4(head);
     const settle = smooth(t,-.026,.18)-.34*smooth(t,.18,.406);
@@ -1148,7 +1117,7 @@ export class TitanRig {
     // In round three he holds the underside of the stone. Draw the wrist
     // out sideways before rotating or closing the fingers around the edge.
     const arc = 4*carry*(1-carry);
-    const lift = cradle ? 4.48 : 7.592;
+    const lift = cradle ? 3.78 : 5.346;
     const out = cradle ? 14.17-8.55*carry : 4.136+4.61*(1-carry)**2;
     const front = 3.042+2.39*carry+(cradle ? 1.46*(1-carry)**2 : 0);
     _target.addScaledVector(_w.setFromMatrixColumn(deck,0),out*arc)
@@ -1161,8 +1130,11 @@ export class TitanRig {
 
     // The elbow takes the twist. Let the palm lead the fingers into the
     // release, then the tips uncurl through the same hand-shape library.
-    handBasis(_v.set(-1,.107,-.125).transformDirection(head),
-      _w.set(0,.951,.237).transformDirection(head),_qa);
+    // Roll the back of the hand towards the camera on approach, and
+    // let the leading row of knuckles slip underneath the nostrils.
+    const roll = .78-.271*rub+.054*Math.sin(Math.PI*rise);
+    handBasis(_v.set(-1,-.091+.162*rub,-.134).transformDirection(head),
+      _w.set(0,Math.cos(roll),Math.sin(roll)).transformDirection(head),_qa);
     handBasis(_v.set(-.51,-.163-.204*spread-spring,.79).transformDirection(deck),
       _w.set(-.21,.94,.43).transformDirection(deck),_qb);
     _qa.slerp(_qb,release);
@@ -1171,7 +1143,7 @@ export class TitanRig {
     _q.set(0,local.y,0,local.w).normalize();
     lower.quaternion.multiply(_q);
     hand.quaternion.copy(local.premultiply(_q.invert()));
-    blendHandShape(this.wipeShape,HAND_SHAPES.fist,HAND_SHAPES.open,spread);
+    blendHandShape(this.wipeShape,HAND_SHAPES.wipe,HAND_SHAPES.open,spread);
     // Take the weight one pad at a time. A short straightening and recoil
     // travel down the three joints of the finger that just let go.
     for (let i=0; i<pose.drops.length; i++) {
@@ -1248,6 +1220,7 @@ export class TitanRig {
     at(head, .3 * this.size, _mouthA, 2.45 * this.size);
     at(this.bone('jaw'), 2.25 * this.size, _mouthB, 1 * this.size);
     this.colliders.mouth.copy(_mouthA).add(_mouthB).multiplyScalar(.5);
+    this.faceSockets(_inv,this.fixedFace);
     at(this.bone('spine_03'), 1.2 * this.size, this.colliders.chest.center);
   }
 
@@ -1294,14 +1267,13 @@ export class TitanRig {
       bones: this.bones.size,
       segments: this.elastic.length,
       skins: this.skin.meshes.length,
-      drawCalls: this.skin.meshes.reduce((n, mesh) => n + Math.max(1,mesh.geometry.groups.length), 0) + 2 + 6,
+      drawCalls: this.skin.meshes.reduce((n, mesh) => n + Math.max(1,mesh.geometry.groups.length), 0) + 2 + SIDES.length,
     };
   }
 
   dispose(): void {
     this.object.removeFromParent();
-    for (const geometry of this.geometries) geometry.dispose();
-    for (const material of this.materials) material.dispose();
+    for (const side of SIDES) this.targets[side].dispose();
     this.skin.dispose();
     this.skeleton.dispose();
   }

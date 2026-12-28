@@ -107,7 +107,9 @@ export class BossMeter {
   portrait(motion: boolean): number {
     const age = this.time - this.lastHit;
     if (!motion) return this.cel;
-    if (age < .31) return this.reaction;
+    // Wait for the first knuckle recoil before the grin comes back.
+    const grin = this.plate.cast.id === 'luke' && this.cel === luke.grin;
+    if (age < (grin ? .395 : .31)) return this.reaction;
     const phase = this.time % 6.7;
     if (age > .7 && ((phase > 2.21 && phase < 2.34) || (phase > 5 && phase < 5.11))) {
       const { id } = this.plate.cast;

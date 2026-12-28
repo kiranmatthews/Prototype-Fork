@@ -4242,7 +4242,7 @@ player.onDeath = () => {
   const view=camera.getWorldDirection(new THREE.Vector3());
   const run=level.boulder?.course?.beginCameraRun(player.fatalChaseBoulder,camera.position,view)??player.beginLensRun(camera.position,view);
   if(run){player.holdDeathPresentation(run.watchSeconds);crackedDisplay.begin(run,camera);return;}
-  ui.deathFade(true,player.deathPresentationDelay);
+  if(!player.holdingBossDeath)ui.deathFade(true,player.deathPresentationDelay);
 };
 // Off a downhill road and out of reach of it: the picture goes while he is still rolling.
 player.onRoadLost = () => ui.deathFade(true, 0);
@@ -4401,7 +4401,10 @@ let cameraRigChanged=false;
 const periodicSightline=new CameraSightline();
 let cameraVerticalLoopOffset=0;
 function updateCamera(dt: number): void {
-  if (cameraFallHold.shouldHold(player, level.killY, () => player.cameraLandingAhead(level), () => player.cameraCanRecoverFall(level))) return;
+  // The normal fall hold freezes every death. Allow the encounter to
+  // finish its reaction shot. A lens impact has its own fixed camera.
+  if (!player.holdingBossDeath &&
+    cameraFallHold.shouldHold(player, level.killY, () => player.cameraLandingAhead(level), () => player.cameraCanRecoverFall(level))) return;
   const relocated = cameraRenderSnapVersion !== player.renderSnapVersion;
   const course = level.boulder?.course, films = !!course && !course.courseFilms(course.project(player.renderPosition));
   cameraRigChanged = chaseFilmsLevel === level && films !== chaseFilms;
@@ -5351,7 +5354,9 @@ function advanceFrame(nowMs: number): void {
     else {
       parkChaseCamera.beforeStep(player);
       const deadBefore = player.state === "dead" || !!player.downhill?.fall.lost;
+      const held = player.holdingBossDeath;
       player.step(CONST.fixedStep, input, level);
+      if (held && !player.holdingBossDeath && player.state === 'dead') ui.deathFade(true, 0);
       if (recording && player.bailFeedback) recorder.recordBail(player.bailFeedback);
       parkChaseCamera.afterStep(player);
       if (player.warpedThisStep && current.id !== SOUND_CHECK_ID)
@@ -5423,14 +5428,15 @@ function advanceFrame(nowMs: number): void {
     frameStats.specialName = player.activeSpecialName;
     frameStats.specialSequence = player.specialSequence;
 
-    // Ordinary deaths hold the last shot. Authored water deaths frame the
-    // visible splash surface; the respawn teleport restores the course rig.
+    // Hold the last shot through a lens impact. A boss reaction or a
+    // visible water death can keep directing the shot until the fade.
     launchReview?.restoreCamera?.();
     // The encounter's world is drawn between its last two fixed steps, like the rider. Its sparks
     // are sized against the target the world is drawn into, not the CRT output that scales it up.
     level.boss?.setViewport(fixedResolutionActive() ? renderQualitySizes.inputHeight : renderer.domElement.height);
     level.boss?.present(renderAlpha);
-    if (!level.boulder?.course?.cameraRun && (player.waterDeathSurface!==null||(player.state !== "dead" && player.state !== "gameover"))) updateCamera(dt);
+    if (!level.boulder?.course?.cameraRun && (player.holdingBossDeath || player.waterDeathSurface !== null ||
+      (player.state !== "dead" && player.state !== "gameover"))) updateCamera(dt);
     else bossCamera.hold(camera, level.boss, dt, player.lensNearLimit);
     launchReview?.afterCamera?.();
     if(crackedDisplay.frame(camera))ui.deathFade(true,0);

@@ -12,9 +12,21 @@ import { TITAN_END_X, TITAN_DECK_Y, TITAN_STAGE } from '../levels/caldera-vert';
  * (portrait) frame sees that far down, so it is shown only from his defeat on, in the flash of the rock that ends
  * him (showShelf). It is never shown with the first round's pillar, which stands and falls where it lies. */
 export const TITAN_SHELF = { top: -24, half: 22 } as const;
+const BAND_STEPS = 64;
+// Measure along the coping, so a warning crossing a lip doesn't make a
+// chord through the pipe or extend past the end of the stone.
+const FLAT = TITAN_STAGE.flatHalf, WALL = TITAN_STAGE.wall;
+const QUARTER = Math.PI/2;
+function along(x: number): number {
+  const d = Math.abs(x) - FLAT;
+  if (d <= 0) return x;
+  const arc = d < WALL ? WALL*Math.asin(d/WALL) : WALL*QUARTER+d-WALL;
+  return Math.sign(x)*(FLAT+arc);
+}
+
 const FRONT_Z = 3.04; // the stage's front face (the pipe and its slab are 6 m deep)
 const TARGET_Z = -1.42; // keep airborne warnings behind the rider and the board
-const MARK_HOT = new THREE.Color(0xffd36a), MARK_COLD = new THREE.Color(0xff4a1a);
+const MARK_HOT = new THREE.Color(0xff2335), MARK_COLD = new THREE.Color(0xef001a);
 
 export type MarkKind = 'strike' | 'beam' | 'sweep' | 'ring';
 
@@ -29,13 +41,16 @@ export class TitanMark {
   /** Drawn by a move this step (a mark no move draws goes out). */
   touched = false;
   private pulse = 0;
+  private left = NaN;
+  private right = NaN;
 
-  constructor(gradient: THREE.Texture) {
+  constructor(gradient: THREE.Texture, warning: THREE.Texture) {
     const material = (color: number, map: THREE.Texture | null): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({
       color, map, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     });
-    this.band = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material(0xff5a1f, null));
-    this.beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), material(0xff7a2a, gradient));
+    this.band = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, BAND_STEPS), material(0xffffff,warning));
+    this.band.material.forceSinglePass = true;
+    this.beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), material(0xff001c, gradient));
     // A bright inner wire with a dark lip on each side. At the opening camera
     // distance the full stroke is only about five pixels across.
     const segments = 64;
@@ -44,10 +59,10 @@ export class TitanMark {
     const colors = new THREE.BufferAttribute(new Float32Array(ring.attributes.position.count * 3), 3);
     for (let i = 0; i < colors.count; ++i) {
       const value = intensity[Math.floor(i / (segments + 1))];
-      colors.setXYZ(i, value, value * 1.65, value * 1.74);
+      colors.setXYZ(i, value, value, value);
     }
     ring.setAttribute('color', colors);
-    this.ring = new THREE.Mesh(ring, material(0xff5a1f, null));
+    this.ring = new THREE.Mesh(ring, material(0xff001c, null));
     this.ring.material.vertexColors = true;
     this.ring.material.forceSinglePass = true;
     for (const mesh of [this.band, this.beam, this.ring]) { mesh.renderOrder = 6; mesh.frustumCulled = false; this.group.add(mesh); }
@@ -55,12 +70,42 @@ export class TitanMark {
   }
 
   /** A mark over level x from x0 to x1, on a surface at `floor`, its beam `height` tall. */
-  strike(x0: number, x1: number, floor: number, height: number, onDeck: boolean): void {
+  strike(x0: number, x1: number, floor: number, height: number, closing = 0): void {
+    x0 = THREE.MathUtils.clamp(x0, -TITAN_END_X, TITAN_END_X);
+    x1 = THREE.MathUtils.clamp(x1, -TITAN_END_X, TITAN_END_X);
     const w = Math.max(.4, x1 - x0), cx = (x0 + x1) / 2;
-    this.band.visible = onDeck;
-    this.band.position.set(cx, TITAN_DECK_Y - .32, FRONT_Z); this.band.scale.set(w, .62, 1);
+    // Keep a crisp footprint on the front coping, including the curved
+    // section where most of the airborne light is behind the bottom slab.
+    this.band.visible = true;
+    this.band.position.set(0, 0, FRONT_Z);
+    this.band.scale.set(1, 1, 1);
+    if (this.left !== x0 || this.right !== x1) {
+      this.left = x0; this.right = x1;
+      const p = this.band.geometry.attributes.position;
+      const uv = this.band.geometry.attributes.uv;
+      const start = along(x0), span = along(x1) - start;
+      for (let i=0; i<=BAND_STEPS; ++i) {
+        const s = start + span*i/BAND_STEPS, d = Math.abs(s)-FLAT;
+        const angle = THREE.MathUtils.clamp(d/WALL,0,QUARTER);
+        const deck = Math.max(0,d-WALL*QUARTER);
+        const nx = Math.sign(s)*Math.sin(angle), ny = Math.cos(angle);
+        const x = d < 0 ? s : Math.sign(s)*(FLAT+deck)+WALL*nx;
+        const y = WALL*(1-ny);
+        // Cut the outside edge short as it meets the flat deck.
+        const dx = nx*Math.max(0,.43-deck);
+        const dy = Math.max(ny*.43,THREE.MathUtils.smoothstep(d-WALL*QUARTER,-.68,0)*.55);
+        p.setXYZ(i,x,y,0);
+        p.setXYZ(i+BAND_STEPS+1,x+dx,y-dy,0);
+        const u = span*i/(BAND_STEPS*.974);
+        uv.setXY(i,u,1); uv.setXY(i+BAND_STEPS+1,u,0);
+      }
+      uv.needsUpdate = p.needsUpdate = true;
+    }
     this.beam.visible = true; this.ring.visible = false;
-    this.beam.position.set(cx, floor, TARGET_Z); this.beam.scale.set(w, height, 1);
+    // Collapse the light ahead of a descending hand. Keep the red edge
+    // and its reflection live until contact without slicing through the pads.
+    const clear = 1 - THREE.MathUtils.smoothstep(closing, 0, .88);
+    this.beam.position.set(cx, floor, TARGET_Z); this.beam.scale.set(w, Math.max(.001, height * clear), 1);
     this.group.visible = true; this.touched = true;
   }
 
@@ -68,6 +113,16 @@ export class TitanMark {
   sweep(x0: number, x1: number, y0: number, y1: number): void {
     const w = Math.abs(x1 - x0), cx = (x0 + x1) / 2;
     this.band.visible = true; this.beam.visible = false; this.ring.visible = false;
+    if (Number.isFinite(this.left)) {
+      this.left = this.right = NaN;
+      const {position:p, uv} = this.band.geometry.attributes;
+      for (let i=0; i<=BAND_STEPS; ++i) {
+        const x = i/BAND_STEPS-.5;
+        p.setXYZ(i,x,.5,0); p.setXYZ(i+BAND_STEPS+1,x,-.5,0);
+        uv.setXY(i,.07,.56); uv.setXY(i+BAND_STEPS+1,.07,.56);
+      }
+      uv.needsUpdate = p.needsUpdate = true;
+    }
     this.band.position.set(cx, (y0 + y1) / 2, TARGET_Z); this.band.scale.set(w, Math.max(.1, y1 - y0), 1);
     this.group.visible = true; this.touched = true;
   }
@@ -81,16 +136,22 @@ export class TitanMark {
 
   hide(): void { this.heat = 0; this.group.visible = false; }
 
+  reflect(zone: THREE.Vector3): boolean {
+    if (!this.group.visible || !this.beam.visible) return false;
+    zone.set(this.left, this.right, this.beam.material.opacity);
+    return true;
+  }
+
   present(dt: number): void {
     if (!this.group.visible) return;
     this.pulse += dt * (6 + this.heat * 14);
-    const flicker = .78 + .22 * Math.sin(this.pulse);
+    const flicker = .856 + .144 * Math.sin(this.pulse);
     const k = THREE.MathUtils.clamp(this.heat, 0, 1);
-    this.band.material.opacity = (.35 + .6 * k) * flicker;
-    this.beam.material.opacity = (.08 + .3 * k) * flicker;
-    this.ring.material.opacity = (.62 + .38 * k) * (.35 + .65 * flicker);
-    this.band.material.color.copy(MARK_COLD).lerp(MARK_HOT, k * k);
-    this.ring.material.color.copy(this.band.material.color);
+    this.band.material.opacity = (.78+.22*k)*(.41+.59*flicker);
+    this.beam.material.opacity = (.27 + .342 * k) * flicker;
+    this.ring.material.opacity = (.82 + .18 * k) * (.35 + .65 * flicker);
+    this.band.material.color.setScalar(.844+.383*k*k);
+    this.ring.material.color.copy(MARK_COLD).lerp(MARK_HOT,k*k);
   }
 
   dispose(): void {
@@ -109,7 +170,7 @@ export class TitanArena {
   readonly pillar = new THREE.Group();
   readonly marks: TitanMark[] = [];
   private readonly flingBands: THREE.Mesh[] = [];
-  private readonly slickBands: THREE.Mesh[] = [];
+  private slick = false;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly textures: THREE.Texture[] = [];
@@ -129,10 +190,10 @@ export class TitanArena {
     });
     this.ready = Promise.all([this.stone.ready,this.island.ready]).then(() => undefined);
     // Telegraph marks, pooled.
-    const beam = verticalFade();
-    this.textures.push(beam);
+    const beam = verticalFade(), warning = warningTexture();
+    this.textures.push(beam,warning);
     for (let i = 0; i < 6; i++) {
-      const mark = new TitanMark(beam);
+      const mark = new TitanMark(beam,warning);
       this.marks.push(mark);
       this.stage.add(mark.group);
     }
@@ -151,26 +212,13 @@ export class TitanArena {
       this.stage.add(band);
       this.flingBands.push(band);
     }
-    // Slick decks (rounds two and three): a cold sheen along the front of each deck.
-    const sheen = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: .55, depthWrite: false, toneMapped: false });
-    this.materials.push(sheen);
-    const sheenGeometry = new THREE.PlaneGeometry(TITAN_STAGE.deck, .16);
-    this.geometries.push(sheenGeometry);
-    for (const side of [-1, 1]) {
-      const band = new THREE.Mesh(sheenGeometry, sheen);
-      band.position.set(side * (TITAN_END_X - TITAN_STAGE.deck / 2), TITAN_DECK_Y - .07, FRONT_Z - .005);
-      band.renderOrder = 5;
-      this.stage.add(band);
-      this.slickBands.push(band);
-    }
     this.pillarHome.copy(this.pillar.position);
   }
 
-  /** Which round the stage is in: fling stripes in the first, slick sheen after it, the pillar gone. (The shelf is
-   * hidden again: showShelf.) */
+  /** The opening has launch stripes. The later rounds have a slick moss runway. */
   setRound(round: number): void {
     for (const band of this.flingBands) band.visible = round === 1;
-    for (const band of this.slickBands) band.visible = round > 1;
+    this.slick = round > 1;
     this.island.leaves?.clear();
     this.pillarFall = -1;
     this.pillar.visible = round === 1;
@@ -202,8 +250,15 @@ export class TitanArena {
   }
 
   present(dt: number, rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[]): void {
+    this.stone.wet(this.slick, this.clock);
     this.stone.contact(rider, head, feet);
-    for (const mark of this.marks) mark.present(dt);
+    let i = 0;
+    const zones = this.stone.warnings;
+    for (const mark of this.marks) {
+      mark.present(dt);
+      if (i < zones.length && mark.reflect(zones[i])) ++i;
+    }
+    while (i < zones.length) zones[i++].z = 0;
   }
 
   dispose(): void {
@@ -220,16 +275,43 @@ export class TitanArena {
 /** Warning light just above a threatened deck. */
 function verticalFade(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 4; canvas.height = 128;
+  canvas.width = canvas.height = 128;
   const c = canvas.getContext('2d');
   if (c) {
     const g = c.createLinearGradient(0, 128, 0, 0);
     g.addColorStop(0, '#fff');
-    g.addColorStop(.25, 'rgba(255,255,255,.55)');
+    g.addColorStop(.31, 'rgba(255,255,255,.67)');
     g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g; c.fillRect(0, 0, 4, 128);
+    c.fillStyle = g; c.fillRect(0,0,128,128);
+    const sides = c.createLinearGradient(0,0,128,0);
+    sides.addColorStop(0,'rgba(255,255,255,0)'); sides.addColorStop(.085,'#fff');
+    sides.addColorStop(.915,'#fff'); sides.addColorStop(1,'rgba(255,255,255,0)');
+    c.globalCompositeOperation = 'destination-in';
+    c.fillStyle = sides; c.fillRect(0,0,128,128);
   }
   const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+// A bevel and broad slashes distinguish a danger strip from the golden
+// launch arrows even when the reds and greens are hard to tell apart.
+function warningTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128; canvas.height = 64;
+  const c = canvas.getContext('2d');
+  if (c) {
+    const g = c.createLinearGradient(0,0,0,64);
+    g.addColorStop(0,'#760620'); g.addColorStop(.11,'#ff8374');
+    g.addColorStop(.22,'#ff2934'); g.addColorStop(.76,'#f60021');
+    g.addColorStop(.89,'#bd0013'); g.addColorStop(1,'#54051b');
+    c.fillStyle = g; c.fillRect(0,0,128,64);
+    c.fillStyle = '#900320';
+    c.beginPath(); c.moveTo(58,12); c.lineTo(108,12);
+    c.lineTo(70,53); c.lineTo(20,53); c.closePath(); c.fill();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }

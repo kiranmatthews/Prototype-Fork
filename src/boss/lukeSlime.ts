@@ -6,6 +6,9 @@ import type { TitanRig } from './titanRig';
 // A whole wave is one draw, including eyes and grin. Another draws every
 // stretched strand and loose bead. All positions here are in the pipe's space.
 const BEADS = 128;
+// Give each glob a different pull and volume. Release times still
+// come from the encounter, including the alternating four-finger throw.
+const HEFT = [1.134,.742,1.233,.847], PULL = [1.27,.773,.954,1.075];
 const [bounce, , wobble] = characterElasticityAmplitudes('jump');
 const up = new THREE.Vector3(0,1,0), point = new THREE.Vector3(), size = new THREE.Vector3();
 const axis = new THREE.Vector3(), rotation = new THREE.Quaternion(), matrix = new THREE.Matrix4();
@@ -29,11 +32,16 @@ function batch(geometry: THREE.BufferGeometry, count: number, spray: boolean): T
   return mesh;
 }
 
+/** The nose wipe and the hot volley shed the same glossy beads. */
+export function slimeDroplets(count: number): THREE.InstancedMesh {
+  return batch(new THREE.SphereGeometry(1,14,18),count,true);
+}
+
 export class LukeSlime {
   readonly group = new THREE.Group();
   readonly feet = Array.from({length: 4}, () => new THREE.Vector3(0,-100,0));
   private readonly blobs: THREE.InstancedMesh;
-  private readonly spray = batch(new THREE.SphereGeometry(1, 14, 18), BEADS + 8, true);
+  private readonly spray = slimeDroplets(BEADS + 12);
   private readonly drops = Array.from({length: BEADS}, () =>
     ({ at: new THREE.Vector3(), velocity: new THREE.Vector3(), start: -10, life: 0, radius: 0 }));
   private index = 0;
@@ -131,7 +139,7 @@ export class LukeSlime {
       const age = t-delays[i];
       // Only the first drop rolls around his index knuckle. The others
       // well up on their own pads as each fingertip turns into view.
-      const spread = i === 0 ? smooth(t,-.211,-.06) : smooth(t,-.159+i*.014,-.054+i*.013);
+      const spread = i === 0 ? smooth(t,-.211,-.06) : smooth(t,-.178+i*.028,-.071+i*.027);
       if (i === 0) anchor.lerpVectors(tip,wipe.pads[i],spread);
       else anchor.copy(wipe.pads[i]);
       anchor.y -= .814*spread;
@@ -151,17 +159,36 @@ export class LukeSlime {
       }
       const stretch = spread*(.315*Math.sin(t*17+i*2.56)+.358*smooth(age,-.107,0));
       const mass = i === 0 ? gather : spread;
-      const r = (.729-.164*spread+.085*Math.sin(i*17))*mass*(1-smooth(age,.008,.114));
+      const r = (.729+spread*(.591*HEFT[i]-.729))*mass*(1-smooth(age,.008,.114));
       // Remember the last wet contact. Once the drop breaks free it cannot
       // be lifted by the fingers on their way back to the stage.
       if (age <= .024 || !drip.held) {
         drip.origin.copy(anchor);
-        drip.origin.y -= 1.563*mass+.421*spread+stretch;
+        drip.origin.y -= 1.563*mass+(.421+1.83*(PULL[i]-1))*spread+stretch;
         drip.origin.x += spread*(.15*Math.sin(12*t+3*i)-.253*(1-smooth(t,-.041,.146)));
         drip.held = true;
       }
       drip.end.copy(drip.origin);
       drip.radius = r/Math.sqrt(1+stretch*.47);
+    }
+    // A web between the first two pads necks down as the fist opens.
+    // End it before either release. A last pinhead drops off the waist.
+    const wetPads = smooth(t,-.119,-.038);
+    if (!wetPads || t > .144) return;
+    const cut = smooth(t,-.044,.032);
+    const index = this.drips[0], middle = this.drips[1];
+    root.lerpVectors(index.pad,index.origin,.36);
+    tip.lerpVectors(middle.pad,middle.origin,.52);
+    arc.lerpVectors(root,tip,.481);
+    const sag = .37+.278*cut;
+    if (cut < 1) {
+      const width = wetPads*(1-cut)*.338;
+      this.strand(root,tip,width,sag);
+    }
+    if (cut > 0) {
+      arc.y -= sag+47*Math.max(0,t+.016)**2;
+      const r = .178*cut*(1-smooth(t,.039,.144));
+      this.bead(arc,rotation.identity(),r,r*1.38);
     }
   }
 

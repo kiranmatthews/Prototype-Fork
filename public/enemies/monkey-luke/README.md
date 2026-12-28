@@ -2,7 +2,7 @@
 
 Monkey Luke is a copper-maned ape who guards the sun temple. The browser loads
 these ten pieces onto the original 56 joints of the Titan encounter. The eyes,
-the strike targets and the warm glow inside his mouth follow the same controls
+the strike targets and the lime glow inside his mouth follow the same controls
 as the fight. His temple, the lagoon and all the vegetation belong to the level.
 
 ## Credit
@@ -19,8 +19,8 @@ provided by the owner of Prototype Fork under
 | [Midnight Chain Denim](../../characters/meshy-shorts/README.md) | Recut the shell, gathered it under a sash and added a woven border, a sunstone clasp and fur below the hem. |
 
 All four adaptations have new weights, surface colours, texture coordinates
-and baked contact shading. The sky, masonry and carvings use original ImageGen
-artwork. The [HUD portraits](../../../art/boss-hud/README.md) use a render
+and baked contact shading. The sky, masonry, carvings and moss on the
+pipe use original ImageGen artwork. The [HUD portraits](../../../art/boss-hud/README.md) use a render
 of this rig for his likeness and [Bone Head](../../bone-head.png) for style.
 
 The islands reuse the project's Ancient Gates ruins, Carlisle Coast cliffs,
@@ -33,8 +33,15 @@ The green minions reuse the encounter's imp bodies, eyes and grins. Their
 wet shader and the drops that stretch between Luke's nose and fingertips
 are in `src/boss/lukeSlime.ts`.
 
-`reactions.mp3` contains original ape calls, laughter and wet sound effects
-made with Sound. The cut times and jaw animation in `src/boss/lukeActing.ts`
+The tooth groups at the end of the face index buffer are ordered by hit.
+The GLB stores each group's index count, side and hit number in `extras.teeth`.
+`src/boss/lukeTeeth.ts` uses the jaw or skull transform on impact to launch
+those same teeth. The curled end of the tongue follows the jaw. Its last
+five rings form the rounded tip that bobs after the splash.
+
+`reactions.mp3` contains original ape calls, laughter and wet sound effects.
+`sneezes.mp3` adds the inhale and two sizes of sneeze. Both were made with
+Sound. The cut times and jaw animation in `src/boss/lukeActing.ts`
 share the same clock. Preserve the gaps between clips when editing the file.
 
 ## Rebuilding the skins
@@ -58,14 +65,14 @@ renamed, update both the loader in `src/boss/monkeyLuke.ts` and the list in
 
 | Piece | Triangles |
 | --- | ---: |
-| Face | 29,843 |
+| Face | 29,955 |
 | Mane | 29,458 |
 | Diadem | 4,228 |
 | Torso and arms | 20,280 |
 | Coat | 29,640 |
 | Sash, shorts and legs | 18,117 |
-| Left hand | 29,432 |
-| Right hand | 29,448 |
+| Left hand | 29,616 |
+| Right hand | 29,580 |
 | Left cuff | 2,864 |
 | Right cuff | 2,864 |
 

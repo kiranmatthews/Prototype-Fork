@@ -39,14 +39,15 @@ async function cover(renderer) {
   scene.add(root);
   const boss = new TitanEncounter({ checkpoints: [], groundMeshes: [], addCollisionSurfaces() {} }, root, null);
   await boss.ready;
-  const target = new T.Vector3(), eye = new T.Vector3();
   const camera = new T.PerspectiveCamera(24, 16 / 9, 4.25, a.drawDistance);
   renderer.setSize(1920, 1080);
   for (let step = 0; step < 159; ++step) boss.update(1 / 60);
   boss.present(1);
-  boss.shot(new T.Vector3(), eye, target, camera.aspect);
-  camera.position.copy(eye);
-  camera.lookAt(target);
+  // Hold the normal playing distance for the level selector. The live
+  // intro pushes past both hands to catch his eyes in the same pose.
+  const distance = 15.5 / Math.tan(T.MathUtils.degToRad(camera.fov/2));
+  camera.position.set(0,10.5+distance*.05,distance);
+  camera.lookAt(0,10.5,0);
   renderer.render(scene, camera);
   if (renderer.getContext().getError() !== 0 || renderer.info.render.triangles < 100000)
     throw Error('Incomplete island preview');
@@ -55,8 +56,8 @@ async function cover(renderer) {
 }
 
 export async function render() {
-  // Encode the three painted texture masters once, without shipping the PNGs.
-  for (const [id, quality] of [['masonry', .94], ['reliefs', .92], ['horizon', .96]]) {
+  // Encode the painted texture masters once, without shipping the PNGs.
+  for (const [id, quality] of [['masonry', .94], ['reliefs', .92], ['horizon', .96], ['moss', .91]]) {
     const image = new Image();
     image.src = '/tools/monkey-luke/textures/' + id + '.png';
     await image.decode();

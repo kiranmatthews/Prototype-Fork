@@ -137,12 +137,21 @@ def muzzle(face):
     face.add(p, f, np.where(row <= 3, THROAT, LEATHER + .5*rim), pigment,
              {'head': 1-jaw, 'jaw': jaw}, uv, labels, detail=-2.-smooth(16,8,row))
     # An arched row with long canines. Upper and lower teeth remain on opposite bones.
+    # Number teeth from the centre of the smile. The first gaps appear
+    # with the bruised and panicked portraits. Each return in the finale
+    # frees another set. Leave some teeth in his knockout grin.
+    losses = {
+        (-1, False): [3,0,1,4], (1, False): [1,0,4,5],
+        (-1, True): [1,5,3,0], (1, True): [3,2,5,0],
+    }
     for sign in (-1,1):
         edges = [0,.549,1.028,1.379,1.614]
         for i,(x0,x1) in enumerate(zip(edges,edges[1:])):
             for lower in [False, True]:
                 fang = i == 2
-                u,v,f,labels = grid(16, 12)
+                # Keep the detail on the exposed crown and fangs. The
+                # four narrow molars tuck inside the cheek.
+                u,v,f,labels = grid(10, 8) if i == 3 else grid(16, 12)
                 angle = u*TAU
                 def soften(x):
                     return np.sign(x)*np.abs(x)**.42
@@ -155,6 +164,13 @@ def muzzle(face):
                 k = x/1.7
                 height = (h*.276-.416 if lower else h*.308-.018) + smile(k)
                 height -= (.129 if lower else .071)*k*k
+                if lower:
+                    # The jaw becomes thin behind the corners of a deep
+                    # frown. Seat the roots inside that taper without
+                    # changing the height or silhouette of the bite.
+                    seat = smooth(.39,.736,abs(k))*(1-h)*.5
+                    height += .286*seat
+                    x *= 1-.051*seat
                 if fang:
                     height += (.174*(h+1) if lower else -.17*(1-h))
                 depth = 2.968-.578*k*k-.191*int(lower)+.159*z*taper-.131*smooth(.736,.99,abs(k))
@@ -165,6 +181,9 @@ def muzzle(face):
                     c *= (.55+.45*smooth(-.874,.251,h))[:,None]
                 face.add(stack(x,height,depth), f, IVORY, c, 'jaw' if lower else 'head',
                          stack(u,v),labels,detail=-3)
+                loss = losses[sign,lower][i]
+                if loss:
+                    face.loose.append((loss,sign,face.parts.pop()))
 
     # One continuous surface from the dark pharynx to the cupped tongue,
     # then under the lower teeth and up into the inside of the lower lip.
@@ -216,6 +235,14 @@ def muzzle(face):
     h -= (.336+.234*k)*smooth(.493,.994,abs(k))*smooth(.721,.29,v)*(1.-.257*rear)
     face.add(stack(x,h,z),f[:,::-1],TONGUE,colour,'jaw',stack(u,v),labels,auto=False,
              detail=-3.+.613*tuck*outside)
+    # The tip rolls out on the knockout. Contours around the fold stay
+    # continuous even in silhouette. The last five describe the round end.
+    s,t,tri,labels = grid(28,18)
+    section = np.pi*.5*np.clip((t*18-13)/5,0.,1.)
+    r = np.cos(section)
+    labels[t == 1.] = labels[-1]
+    rolled = stack(.43*np.cos(TAU*s)*r, -.49+.124*np.sin(TAU*s)*r, 1.41+.42*t)
+    face.add(rolled,tri,TONGUE,'b83932','jaw',stack(s,t),labels,auto=False,detail=-6)
 
 
 def nose(face):

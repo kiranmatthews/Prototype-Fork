@@ -158,6 +158,10 @@ export class LukeStage {
   readonly ready: Promise<void>;
   private readonly meshes: THREE.Mesh[] = [];
   private readonly maps: THREE.Texture[] = [];
+  // Two warnings can be active at once, one on each deck.
+  readonly warnings = [new THREE.Vector3(),new THREE.Vector3()];
+  private readonly moisture = { value: new THREE.Vector3() };
+  private moss?: THREE.Texture;
   private readonly foot = { value: new THREE.Vector3(0,-100,0) };
   private readonly slime = { value: Array.from({length: 4}, () => new THREE.Vector3(0,-100,0)) };
   private readonly bounce = new THREE.SpotLight(0x73deff, 0, 7.12, .436, .74);
@@ -168,12 +172,14 @@ export class LukeStage {
     if (typeof WebGL2RenderingContext === 'undefined') { this.ready = Promise.resolve(); return; }
     // A narrow, cool rim on the rider's right shoulder opposite the warm
     // sun. Set almost level to keep the pale limestone out of the light.
-    const rim = new THREE.DirectionalLight(0xc9f5ff, 9.46);
+    const rim = new THREE.DirectionalLight(0xc9f5ff, 10.76);
     rim.position.set(3.91,.52,-9);
     stage.add(rim, rim.target, this.bounce, this.bounce.target);
-    this.ready = Promise.all(['masonry','reliefs'].map(islandTexture)).then(([tiles, reliefs]) => {
-      if (this.dead) { tiles.dispose(); reliefs.dispose(); return; }
-      this.maps.push(tiles,reliefs);
+    this.ready = Promise.all(['masonry','reliefs','moss'].map(islandTexture)).then(([tiles, reliefs, moss]) => {
+      if (this.dead) { tiles.dispose(); reliefs.dispose(); moss.dispose(); return; }
+      this.maps.push(tiles,reliefs,moss);
+      moss.wrapS = moss.wrapT = THREE.MirroredRepeatWrapping;
+      this.moss = moss;
       const stone = new Masonry(), top = new Masonry(), carving = new Masonry(true);
       halfpipe(stone,top,carving);
       this.add(stage,stone,tiles,'Sun temple · stonework');
@@ -191,6 +197,10 @@ export class LukeStage {
     });
   }
 
+  wet(slick: boolean, time: number): void {
+    this.moisture.value.set(slick ? 1 : 0, time, Math.abs(this.hands.press));
+  }
+
   contact(rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[]): void {
     for (let i=0; i<this.slime.value.length; i++) {
       const foot = this.slime.value[i];
@@ -199,12 +209,12 @@ export class LukeStage {
     }
     // Keep a sliver of lagoon blue along the skater's unlit edge,
     // especially when the dark red shirt crosses the auburn chest.
-    this.bounce.intensity = rider ? 549 : 0;
+    this.bounce.intensity = rider ? 637 : 0;
     if (rider) {
       this.foot.value.copy(rider);
       const centre = this.bounce.target.position.set(0,1.65,0).add(rider);
       if (head) centre.lerp(head,.884);
-      this.bounce.position.set(-3,.47,-3.05).add(centre);
+      this.bounce.position.set(-3,1.05,-1.81).add(centre);
     } else this.foot.value.set(0,-100,0);
   }
 
@@ -217,6 +227,9 @@ export class LukeStage {
       // Follow the fingers around the coping onto the front relief, where
       // the shadow of the curled hand breaks into separate tapered strokes.
       material.onBeforeCompile = shader => {
+        shader.uniforms.moss = { value: this.moss };
+        shader.uniforms.moisture = this.moisture;
+        shader.uniforms.warnings = { value: this.warnings };
         shader.uniforms.foot = this.foot;
         shader.uniforms.slime = this.slime;
         shader.uniforms.west = { value: this.hands.r };
@@ -227,6 +240,56 @@ export class LukeStage {
         shader.fragmentShader = /* glsl */`
           varying vec3 deckPoint;
           uniform vec3 foot, west, east, pads[30], slime[4];
+          uniform sampler2D moss;
+          uniform vec3 moisture, warnings[2];
+          float reflectedRed(vec3 zone) {
+            float inset = min(deckPoint.x-zone.x,zone.y-deckPoint.x);
+            return zone.z*smoothstep(-.33,.15,inset);
+          }
+          // Unroll the coping and continue the moss around its front edge.
+          // Distance along the riding arc stays uniform even at the vertical.
+          float overgrowth(inout vec3 stone, out float alarm) {
+            vec3 p = deckPoint;
+            float d = abs(p.x), flatEnd = ${F.toFixed(2)}, lip = ${LIP.toFixed(2)}, r = ${R.toFixed(2)};
+            vec2 arm = vec2(max(0.,d-flatEnd),max(.001,r-p.y));
+            float along = min(d,flatEnd)+r*atan(arm.x,arm.y)+max(0.,d-lip);
+            float drop = d < lip ? length(arm)-r : r-p.y;
+            // The blocks supporting each end finish behind the riding cap.
+            float apron = smoothstep(2.66,2.939,p.z);
+            float face = max(.0,drop)*apron;
+            vec2 uv = vec2(along*sign(p.x),p.z+face*.96);
+            float wet = moisture.x;
+            vec2 bend = .136*sin(uv.yx*1.61+uv*.874)+.072*cos(uv*2.373-uv.yx);
+            vec3 carpet = texture2D(moss,(uv+bend)*.217).rgb;
+            vec3 bloom = texture2D(moss,uv*.088+vec2(.584,.391)).rgb;
+            float clump = carpet.g*.82+bloom.g*.63;
+            float edge = smoothstep(.51,2.372,abs(p.z));
+            float density = clump+.291*edge+.183*wet+.207+.106*sin(uv.x*2.8+uv.y) + .097*sin(uv.x*1.3-.814*uv.y);
+            float height = (.181+.73*clump+.113*wet) * mix(.11,1.,apron);
+            float fringe = smoothstep(-.047,.062,height-drop);
+            float growth = smoothstep(.518,.829,density)*fringe;
+            growth *= 1.-smoothstep(.61,.87,p.y-r);
+            float ridge = smoothstep(.105,.55,carpet.g);
+            vec3 leaves = carpet*vec3(.535,.711,.608)+vec3(.008,.016,.023);
+            leaves = mix(leaves,leaves*vec3(.71,.851,1.13),wet);
+            leaves *= .571+.421*ridge+.141*edge;
+            leaves *= mix(vec3(1.),vec3(.39,.5,.438),smoothstep(.067,.51,face));
+            // The water catches a broken strip of reflected sky. Warm dry
+            // lichen is confined to the banks, the slick track stays cool.
+            float run = uv.y+.092*sin(uv.x*4.94+moisture.y*.77)+.037*sin(uv.x*11.4-1.13*moisture.y);
+            float streak = abs(sin(run*6.87+clump*2.37));
+            float shine = (1.-smoothstep(.022,.379,streak))*smoothstep(.315,.58,bloom.g+.202*carpet.g);
+            leaves += wet*(1.-smoothstep(.02,.218,face))*vec3(.171,.302,.353)*(.084+.76*shine);
+            // Restrain the strong side sunlight on the near-vertical arc.
+            float upright = smoothstep(.56,.96,arm.x/r)*step(d,lip);
+            leaves *= 1.-upright*mix(.39,.61,step(p.x,0.));
+            stone *= 1.-.42*fringe*smoothstep(.261,.617,density)*(1.-growth);
+            stone = mix(stone,leaves,growth);
+            float light = max(reflectedRed(warnings[0]),reflectedRed(warnings[1]));
+            alarm = light*(1.-smoothstep(.08,.41,abs(drop)))*(.83+.32*clump+.36*shine);
+            stone *= 1.-vec3(.13,.87,.82)*min(1.,1.86*alarm);
+            return wet*growth;
+          }
           float shadePalm(vec3 hand) {
             vec3 d = hand - deckPoint;
             d.xz += vec2(.33,-.21)*max(0.,d.y-1.);
@@ -261,10 +324,15 @@ export class LukeStage {
           }
         ` + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
           #include <color_fragment>
+          float alarm;
+          float damp = overgrowth(diffuseColor.rgb,alarm);
           vec3 offset = foot - deckPoint;
           float shade = .84*max(shadePalm(west),shadePalm(east));
           if (abs(deckPoint.x-east.x)<16.) shade = max(shade,fingers(0));
           if (abs(deckPoint.x-west.x)<16.) shade = max(shade,fingers(15));
+          vec3 fist = deckPoint*vec3(.278,1.51,.419);
+          float pressed = (1.-smoothstep(.68,1.23,length(fist)))*moisture.z;
+          shade = max(shade,pressed);
           float shoe = 1.-smoothstep(.23,1.33,length(offset*vec3(.87,1.23,1.86)));
           float bounce = 1.-smoothstep(.26,2.1,length(offset*vec3(.94,.72,1.02)));
           float jelly = 0.;
@@ -273,7 +341,26 @@ export class LukeStage {
             jelly = max(jelly,1.-smoothstep(.186,.971,length(d)));
           }
           diffuseColor.rgb *= mix(vec3(1.),vec3(.213,.336,.317),jelly);
-          diffuseColor.rgb *= (1.-.63*shoe-.19*bounce)*mix(vec3(1.),vec3(.178,.237,.359),shade);
+          diffuseColor.rgb *= (1.-.63*shoe-.19*bounce)*mix(vec3(1.),vec3(.178,.237,.359),shade)*(1.-.51*pressed);
+        `).replace('#include <roughnessmap_fragment>', `
+          #include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor,.485,damp);
+        `).replace('#include <lights_fragment_end>', `
+          #include <lights_fragment_end>
+          // The steep left arc catches the skater's blue rim light at
+          // grazing incidence. Roll its reflection off into wet glints.
+          vec3 spec = reflectedLight.directSpecular;
+          float peak = max(spec.r,max(spec.b,spec.g));
+          reflectedLight.directSpecular = spec/(1.+7.6*peak);
+          vec3 direct = reflectedLight.directDiffuse;
+          float brightest = max(direct.r,max(direct.b,direct.g));
+          reflectedLight.directDiffuse /= 1.+.95*max(0.,brightest-.55);
+        `).replace('#include <opaque_fragment>', `
+          // The wet highlight picks up the same scarlet as the strip,
+          // even on the sunlit bank where the moss reflects yellow.
+          outgoingLight.gb *= 1.-vec2(.904,.56)*min(1.,2.54*alarm);
+          outgoingLight += vec3(1.16,.002,.048)*alarm;
+          #include <opaque_fragment>
         `);
       };
     }
