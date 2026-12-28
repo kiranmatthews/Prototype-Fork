@@ -120,8 +120,9 @@ function mouth(c) {
     }
   }
   eyes(b, [x, y + 15.45, z + 3.3], 1.49);
-  // Complete the black tunnel behind the opening, including the view through
-  // the rising teeth. Perspective stripes stop the void reading as a wall.
+  // Continue the track bed under the sleepers beyond the finish. Otherwise
+  // the camera sees water between the two rails through the open mouth.
+  box(0, -0.55, -15, 13, 1, 31, night);
   box(0, 4.4, -30, 16, 14, 0.6, voidColor);
   box(0, 9.5, -15, 15, 2, 29, night);
   for (const e of [-1, 1]) box(e * 6.8, 3.74, -16, 2, 14, 30, night);
@@ -205,14 +206,14 @@ function tracks(c) {
 }
 
 function trestle(c) {
-  const [x, y, z] = at(697, 15);
+  const [x, y, z] = at(697, 19.5);
   const b = new Body('Elevated train · first crossing');
   for (const e of [-1, 1]) {
     b.box([x, y - 0.27, z + 1.5 * e], [120, 0.52, 0.41], 0, brass);
     b.box([x, y - 1.63, z + 1.5 * e], [120, 1.26, 0.51], 0, night);
   }
   for (const d of range(-59, 59, 2.75)) b.box([x + d, y - 0.76, z], [0.95, 0.58, 4.75], 0, berry);
-  for (const e of [-1, 1]) for (const d of [10, 29, 48]) b.box([x + d * e, 3, z], [2.17, 22, 3.3], 0, night);
+  for (const e of [-1, 1]) for (const d of [10, 29, 48]) b.box([x + d * e, 5.25, z], [2.17, 26.5, 3.3], 0, night);
   c.put(b.emit(unlit));
   train(c, [x - 31, y, z], -90, trigger(661, 4.6, [85, 0, 0]));
 }

@@ -1,6 +1,5 @@
 import { Body, Course, Relief, n2, range, rad, lerp, smooth } from '../ripcord-river-greybox/kit.mjs';
-import { plan, profiles, inProfile } from './route.mjs';
-import { createLoopMeshData } from '../../src/loopRide.ts';
+import { plan, profiles, inProfile, corner } from './route.mjs';
 
 export const C = {
   ivory: '#ffedbd',
@@ -33,7 +32,6 @@ export class Midway extends Course {
     this.groups = [];
     this.sections = [];
     this.decks = [];
-    this.hoops = [];
     this.towers = [];
     this.rails = [];
   }
@@ -140,7 +138,7 @@ export class Midway extends Course {
     }
   }
   rail(a, b, y, u, nm, options = {}) {
-    this.rails.push({ a, b, y, u, nm, grp: this.group });
+    if (!options.amp) this.rails.push({ a, b, y, u, nm, grp: this.group });
     const q = range(a, b, 2.5).map((s) => at(s, sample(y, s), sample(u, s))),
       [x, y0, z] = q[0];
     this.put({
@@ -164,22 +162,6 @@ export class Midway extends Course {
       boards: true,
     });
   }
-  hoop(s, y, nm) {
-    this.hoops.push(s);
-    this.pad(s - 8, y, 36, nm + ' · catapult', 5, 0, 0.6);
-    this.item('mesh', nm, s, y + 0.02, -1.6, {
-      yaw: -90,
-      ...createLoopMeshData(4, 2, 3.2, 128),
-      loopRadius: 4,
-      loopOffset: 3.2,
-      loopSide: true,
-      w: 2,
-      tex: 'solid',
-      color: C.gold,
-      doubleSided: true,
-      edgeGrinding: false,
-    });
-  }
   // The lip above the strike plate is a thin tread. A second thick box
   // immediately behind that face would offer a handhold through the plate
   // and take over a rising wall kick if the jump button arrived a tick late.
@@ -187,24 +169,92 @@ export class Midway extends Course {
     this.deck(s + 0.56, s + 2.8, top, nm + ' · rim', C.ivory, { thick: 0.2 });
     this.deck(s + 2.8, b, top, nm);
   }
-  // Two more contacts add one pair of stripes. The rubber approach limits
-  // the first rebound to the same pace as the last one. No wall has a ledge.
-  tower(s, y, height, nm, width = 4.8) {
-    const near = s - width,
+  // Hang the return face above a board-height entrance. The spring
+  // skips a pair of contacts. The tall wheel offsets its upper jaws.
+  tower(s, y, height, nm, { spring = false, offset = 0 } = {}) {
+    const right = s - offset,
+      near = right - 4.8,
       top = y + height;
-    this.towers.push({ s, y, top, nm, grp: this.group });
-    this.deck(s - 21, s, y, nm + ' · rubber mat', C.tread, { groundSpeedLimit: 12 });
-    this.item('wall', nm + ' · backboard', near - 0.5, y + 2.55, 0, {
-      s: [1, height + 1.55, 5],
-      tex: 'solid',
-      color: C.violet,
+    const first = spring ? 5.6 : 1.8,
+      count = spring ? 2 : Math.round(height / 2.1);
+    const open = spring ? 6.4 : 2.55;
+    const marks = Array.from({ length: count }, (_, i) => ({
+      x: (i % 2 ? near : right) + (i >= 4 ? offset : 0),
+      e: i % 2 ? -1 : 1,
+      h: y + first + 2.22 * i,
+    }));
+    this.towers.push({ s, y, top, nm, grp: this.group, marks, open, offset });
+    this.deck(spring ? s - 37 : s - 21, spring ? s - 10.25 : right, y, nm + ' · rubber mat', C.tread, {
+      groundSpeedLimit: 12,
     });
-    this.item('wall', nm + ' · strike plate', s + 0.28, y, 0, { s: [0.56, height, 5], tex: 'solid', color: C.violet });
-    this.bars(s - 3.85, y, 5, C.red, 'Pop between the uprights', 0, [0], true);
-    this.fruit(s - 1, y + 2.1, 0, 'First plant');
-    for (let i = 1; i <= Math.round(height / 2.1); i++)
-      this.fruit(i % 2 ? near + 1 : s - 1, y + 2.05 + i * 2.05, 0, 'Strike the lit face');
-    this.fruit(s + 2.7, top + 1.3, 0, 'Ride out');
+    if (spring) {
+      this.item('trampoline', nm + ' · sprung bowsprit', s - 5.125, y - 1.85, 0, {
+        s: [10.25, 0.36, 5],
+        bounce: 21,
+        amp: 1,
+        tex: 'solid',
+        color: C.orange,
+        edgeGrinding: false,
+      });
+      this.line(s - 8, s - 3, (q) => y + 0.9 + 3.6 * ((q - s + 8) / 5) ** 2, 0, 1.6, 'Run onto the net');
+    } else this.bars(right - 3.85, y, 5, C.red, 'Pop between the uprights', 0, [0], true);
+
+    // Recess the face on the camera side. The board still meets
+    // exactly the same vertical plane, visible all the way up.
+    const plate = (name, x, lo, hi, w) =>
+      this.item('wall', nm + ' · ' + name, x, lo, -0.85, {
+        s: [w, hi - lo, 3.3],
+        tex: 'solid',
+        color: C.violet,
+      });
+    plate('Backboard', near - 0.5, y + open, offset ? y + 10.2 : top + 4, 1);
+    plate('Strike plate', right + 0.28 + offset / 2, y, offset ? y + 8.1 : top, 0.56 + offset);
+    if (offset) {
+      plate('Overhanging return', s - 5.3, y + 10.85, top + 4, 1);
+      plate('Offset plate', s + 0.28, y + 8.1, top, 0.56);
+    }
+    for (const { x, e, h } of marks) this.fruit(x - e, h + 0.4, 0, 'Strike the lit face');
+    this.fruit(s + 0.17, top + 2.67, 0, 'Over the lip');
+  }
+  cornerGuide(seam, sign, y) {
+    const path = range(-2, corner + 7, 1.25).map((d) => seam + sign * d);
+    const [x, , z] = at(seam, 0);
+    // The view stays fixed, so allow a held Right, Up or diagonal
+    // throughout the part of the bend that plays on a single track.
+    this.put({
+      t: 'zone',
+      dir: 'E',
+      laneTurn: true,
+      nm: 'Round the corner',
+      p: [x + sign * 18, 0, z - sign * 12],
+      s: [36, 1, 36],
+    });
+    const edge = ease(0, corner + 7, 0.53, 6.45);
+    for (const e of [-1, 1]) {
+      const offset = (s) => e * (edge((s - seam) * sign) + 0.36);
+      const p = at(path[0], -8, offset(path[0]));
+      const pts = path.map((s) => {
+        const [x, , z] = at(s, -8, offset(s));
+        return [n2(x - p[0]), n2(z - p[2]), 0, 0];
+      });
+      this.put({
+        t: 'wallpath',
+        nm: 'Turn along the kerb',
+        p,
+        w: 0.72,
+        rise: 38,
+        containment: true,
+        invisible: true,
+        pts,
+      });
+      this.paint(
+        'Turning track',
+        path.map((s) => [s, offset(s)]),
+        0.38,
+        e < 0 ? C.pink : C.mint,
+        { y: () => y },
+      );
+    }
   }
   cameras() {
     this.group = 80;
@@ -214,61 +264,32 @@ export class Midway extends Course {
       const mid = (a + b) / 2,
         line = at(mid, 0);
       this.item('zone', 'Right along the promenade', mid, 0, 0, { dir: 'E', sideOn: true, s: [b - a, 1, 16] });
-      let start = a;
-      if (a > 0) {
-        // Steer a rider on either side into the slot, along a face rather
-        // than into the square ends of two containment boxes.
-        const edge = ease(a - 18, a + 1, 5.84, 0.53);
-        for (const sign of [-1, 1]) {
-          const p = at(a - 18, -8, sign * (edge(a - 18) + 0.4));
-          const pts = range(a - 18, a + 8, 1.25).map((s) => {
-            const [x, , z] = at(s, -8, sign * (edge(s) + 0.4));
-            return [n2(x - p[0]), n2(z - p[2]), 0, 0];
-          });
-          this.put({
-            t: 'wallpath',
-            nm: 'The arcade · funnel',
-            p,
-            w: 0.8,
-            rise: 27,
-            containment: true,
-            invisible: true,
-            pts,
-          });
-          this.paint(
-            'Into the arcade',
-            range(a - 18, a + 4, 1.25).map((s) => [s, sign * (edge(s) + 0.12)]),
-            0.24,
-            C.mint,
-            { y: () => 3.4 },
-          );
-        }
-        start = a + 6;
-      }
-      const end = (stop) => {
-        for (const u of [-0.83, 0.83])
-          this.item('wall', 'Profile boundary', (start + stop) / 2, -26, u, {
-            s: [stop - start, 110, 0.6],
-            invisible: true,
-            containment: true,
-          });
-      };
-      for (const x of this.hoops.filter((x) => x > a && x < b)) {
-        end(x - 14);
-        start = x + 14;
-      }
-      end(b);
-      // Match the lateral framing to the chase camera before the turn.
-      // The underlying rig takes a few metres to swing round on a board.
-      // Shift the blend six metres down the track to keep the rider in frame at 4:3.
-      const z = line[2],
-        x = line[0] + 6,
-        span = b - a;
+      // On the two promenades only depth is constrained. Turn both
+      // guide faces WITH the deck at each end, widening into the road.
+      for (const u of [-0.83, 0.83])
+        this.item('wall', 'Profile boundary', mid, -26, u, {
+          s: [b - a, 110, 0.6],
+          invisible: true,
+          containment: true,
+        });
+      if (a > 0) this.cornerGuide(a, -1, 3.4);
+      this.cornerGuide(b, 1, b === 510 ? 3.4 : 7);
+
+      // The same south-facing shot spans BOTH physical quarter turns.
+      // Only blend distance/pitch after the chase road is pointing north.
+      const feather = 36,
+        reach = 8 + feather;
+      const left = plan.at(a - corner).x - reach,
+        right = plan.at(b + corner).x + reach;
+      const south = a < 0 ? line[2] + reach : plan.at(a - corner).z + reach;
+      const north = plan.at(b + corner).z - reach;
+      const x = (left + right) / 2,
+        z = (south + north) / 2;
       this.put({
         t: 'camnode',
         nm: 'The promenade · look ahead',
         p: [x, 9, z],
-        s: [span + 28, 160, 102],
+        s: [right - left, 160, south - north],
         cameraView: true,
         cameraPresentationOnly: true,
         cameraTelephoto: true,
@@ -280,7 +301,7 @@ export class Midway extends Course {
         cameraFollowLead: 0.255,
         cameraAspect: 16 / 9,
         cameraFov: 48.6,
-        radius: 28,
+        radius: feather,
       });
     }
   }

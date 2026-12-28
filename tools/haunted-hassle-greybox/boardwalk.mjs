@@ -102,7 +102,7 @@ function piers(c) {
   }
 }
 
-function highStriker(c, { s, y, top, grp, nm }) {
+function highStriker(c, { s, y, top, grp, nm, marks, open, offset }) {
   c.group = grp;
   const [x, , z] = at(s, top),
     center = x - 2.4;
@@ -117,19 +117,18 @@ function highStriker(c, { s, y, top, grp, nm }) {
       b.box([center + e * 3.05, k, z - 2.73], [0.2, 0.2, 0.11], 0, C.gold, { roll: 45 });
   }
   // Yellow ribs on the faces that take an input, at rebound height.
-  for (let i = 0; i < Math.round((top - y) / 2.1); i++) {
-    const e = i % 2 ? -1 : 1,
-      h = y + 2.12 + 2.04 * i,
-      side = x + (e < 0 ? -4.8 : 0);
+  for (const mark of marks) {
+    const { e, h } = mark,
+      [side] = at(mark.x, h);
     for (const j of [0, 0.26, 0.52])
-      b.box([side + e * 0.22, h + j, z], [0.56, 0.13, 5.12], 0, j === 0.26 ? C.ivory : C.gold);
+      b.box([side + e * 0.22, h + j, z - 0.85], [0.56, 0.13, 3.42], 0, j === 0.26 ? C.ivory : C.gold);
     pawl(b, side - e * 1.63, h + 0.64, z - 2.66, 0.57, e, C.mint);
     b.box([center, h + 0.23, z - 2.84], [0.55, 0.55, 0.12], 0, C.orange, { roll: 45 });
   }
   for (const e of [-1, 1]) {
-    const k = e > 0 ? x + 0.28 : x - 5.3;
-    const h = e > 0 ? y : y + 2.55;
-    b.box([k, h + 0.1, z], [e > 0 ? 0.59 : 1.05, 0.19, 5.15], 0, C.gold);
+    const k = (e > 0 ? x + 0.28 : x - 5.3) - offset;
+    const h = e > 0 ? y : y + open;
+    b.box([k, h + 0.1, z - 0.85], [e > 0 ? 0.59 : 1.05, 0.19, 3.45], 0, C.gold);
   }
   circle(b, [center, top + 4, z - 3.1], 1.51, C.gold, 0.28);
   c.put(b.emit(unlit));

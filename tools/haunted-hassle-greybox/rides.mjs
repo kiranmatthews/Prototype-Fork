@@ -62,27 +62,6 @@ function wheel(c, s, u, y, r, speed) {
   eyes(sign, [x, y, z + 2.5], r * 0.024);
   c.put(sign.emit(unlit));
 }
-function loop(c, s, y) {
-  const [x, , z] = at(s, y + 4, -4.9);
-  const b = new Body('Serpent · light chase');
-  for (const d of [5.55, 6.22]) circle(b, [x, y + 4, z], d, d > 6 ? steel : melon, 0.38, 32);
-  for (let i = 0; i < 32; i++) {
-    const t = (i * Math.PI) / 16;
-    b.box([x + Math.cos(t) * 5.88, y + 4 + Math.sin(t) * 5.88, z + 0.22], [0.24, 0.24, 0.22], 0, i % 2 ? bulb : brass, {
-      roll: 45,
-    });
-  }
-  for (const e of [-1, 1]) brace(b, [x + e * 9, -7, z], [x + e * 3.83, y + 7.92, z], 1, steel);
-  c.put(b.emit(unlit));
-  const dial = new Body('Serpent · pinwheel');
-  for (let i = 0; i < 10; i++) {
-    const a = rad(i * 36);
-    const pt = (r, t) => [x + Math.cos(a + t) * r, y + 4 + Math.sin(a + t) * r, z - 1];
-    dial.quad(pt(0.8, 0), pt(4, 0.18), pt(4, 0.5), pt(0.8, 0.31), i % 2 ? melon : lagoon);
-  }
-  c.put(dial.emit({ ...unlit, origin: [x, y + 4, z - 1], turning: { axis: [0, 0, 1], speed: 19 } }));
-}
-
 // Striped polygon roofs. The carousel is on the inside of its own bend.
 function canopy(c, s, u, h, r, rotates = false) {
   const [x, , z] = at(s, h, u),
@@ -176,7 +155,9 @@ export function rides(c) {
     [978, 38, 13, 13, -15],
     [1204, -40, 16, 28, true],
     [1376, 32, 10, 14, true],
-    [1459, 29, 11, 12],
+    // The camera stays south of the curve. Put the pavilion on its
+    // far shore so its posts never sweep over the board on the return.
+    [1488, -32, 11, 12],
     [1591, -24, 9, 13],
     [1755, -37, 13, 16],
     [2050, -30, 12, 16],
@@ -185,8 +166,6 @@ export function rides(c) {
     [2496, 35, 15, 16],
   ])
     canopy(c, ...p);
-  loop(c, 432, 5.4);
-  loop(c, 1930, 20.2);
   gantry(c);
   prizeRings(c);
 }

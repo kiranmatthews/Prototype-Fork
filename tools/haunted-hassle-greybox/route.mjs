@@ -4,17 +4,19 @@ import { Plan, rad } from '../ripcord-river-greybox/kit.mjs';
 // on the road, towards the camera on the two eastbound promenades.
 export const plan = new Plan({ heading: 90 });
 for (const [s, heading] of [
-  [540, 90],
-  [650, 0],
+  [510, 90],
+  [554, 0],
   [760, 0],
   [838, -55],
   [912, -55],
   [1048, 55],
   [1110, 55],
-  [1310, -107],
-  [1450, 90],
-  [2160, 90],
-  [2270, 0],
+  [1300, -72],
+  [1368, 0],
+  [1446, 0],
+  [1490, 90],
+  [2120, 90],
+  [2164, 0],
   [2350, 0],
   [2460, 73],
   [2550, 73],
@@ -25,6 +27,7 @@ for (const [s, heading] of [
 ])
   plan.go(s - plan.length, heading - plan.h.at(-1));
 
+export const corner = 44;
 export const profiles = [
   [-27, 510],
   [1490, 2120],

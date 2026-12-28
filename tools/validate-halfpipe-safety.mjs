@@ -272,8 +272,29 @@ try {
     "crossing an open pipe end must not become a cross-section catch",
   );
 
+  // The analytic samples and the actual backing move with the same
+  // carriage as the visible ramp. A seek/reset never imparts momentum.
+  const slab = new THREE.Box3(new THREE.Vector3(10, 0, -5), new THREE.Vector3(11, 5, 5));
+  pipe.backWalls[1] = slab;
+  for (const [offset, carry, delta] of [[2, false, 0], [1.5, true, -.5], [-2, true, -3.5], [0, false, 0]]) {
+    pipe.liftTo(offset, carry);
+    assert.equal(pipe.liftDelta, delta);
+    assert.equal(pipe.lipYOf(1), 6 + offset);
+    assert.equal(pipe.surfaceY(pipe.crossToU(cross)), surfaceY + offset);
+    assert.equal(slab.min.y, offset);
+    player.pos.set(cross, surfaceY + offset + .5, 0);
+    player.prevPos.copy(player.pos);
+    assert.equal(player.queryGround(contactLevel)?.halfpipe, pipe);
+    const probe = new THREE.Raycaster(player.pos, new THREE.Vector3(0, -1, 0));
+    const [visible] = probe.intersectObjects(pipe.walls);
+    assert.ok(visible && Math.abs(visible.point.y - (surfaceY + offset)) < .025,
+      "moving pipe mesh must agree with its supporting surface");
+  }
+
   const playerSource = await readFile(`${root}src/player.ts`, "utf8");
-  assert.match(playerSource, /const previousRideSide = ridingPipe\.isRideSide/);
+  // Only a grounded boss shove may continue through the same thin face.
+  assert.match(playerSource, /const followingFace = this\.isBailing && level\.boss && ridingPipe\.sideOn && previousGroundHit\?\.halfpipe === ridingPipe/);
+  assert.match(playerSource, /const previousRideSide = followingFace \|\| ridingPipe\.isRideSide/);
   assert.match(playerSource, /Math\.abs\(pr\.pen\) < TUNING\.wallStick/);
   assert.match(playerSource, /const previousAlong = hp\.alongCoord/);
   assert.match(playerSource, /hp\.rideSideCrossing\(/);

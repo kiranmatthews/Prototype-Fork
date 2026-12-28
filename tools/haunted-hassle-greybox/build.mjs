@@ -31,7 +31,7 @@ const head = {
   cameraAirLift: 0.77,
   cameraLookAhead: 6,
   cameraRig: { camDist: 10.8, camHeight: 6.65, camPitch: 21, camFov: 59 },
-  medalTimes: { gold: 120, silver: 156, bronze: 210 },
+  medalTimes: { gold: 125, silver: 156, bronze: 210 },
   atmosphere: {
     backdrop: 'sky',
     fallbackStars: true,

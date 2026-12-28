@@ -16,6 +16,19 @@ face above its curve (`lipRise`) or a deck behind its lip. Outside a side-on zon
 vert says the same thing: the course crosses it, whichever way the camera looks. The flag is also what
 lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
 
+## Lifting a pair of spines
+
+The Waltzer in Haunted Hassle (Grey Box) uses three adjoining halfpipes.
+Each explicitly sets `sideOn: true`, `axis: 'y'`, `amp: 2.45`, `speed: 1`
+and `phase: 0`. Use the same values on any moving base underneath.
+The offset in metres is `amp * sin(time * speed + phase)`. A rider on
+the curve, coping or deck goes with it. A rider in the air is free to land
+on the moving surface. Leave off the built-in coping rails and use a
+separate travelling bar for a catch.
+
+At the last lip, pop as the bar comes towards you. If the timing looks bad,
+let the board come back down and take another pass through the bowl.
+
 ## Data
 
 ```ts
