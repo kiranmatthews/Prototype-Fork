@@ -6,6 +6,7 @@
 //   --from=732 --enter=873 --to=910 change from Up to Right during flight
 //   --from=732 --follow-pan --to=912 roll a stick toward Right as the shot turns
 //   --from=898 --early-grind       stall on the lip, then use Transfer
+//   --from=898 --pop-to-rail       pop out twice and catch the gold rail near the apex
 //   --from=898 --to=1061 --low     start on the actual checkpoint and pop out twice
 //   --from=1129 --to=1195 --hammer=hit  take the hit and use the lower deck
 //   --from=1051 --to=1195 --hammer=spin bat the first carriage at loop speed
@@ -31,10 +32,13 @@ export function load(args) {
     : build();
 }
 
-export async function run({ player: p, level, CONST, server, scene }, data, args) {
+export async function run({ player: p, level, CONST, TUNING, server, scene }, data, args) {
   const opt = (name, def = 0) => Number(args.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? def);
   const has = name => args.includes('--' + name);
   p.enterLevel(id);
+  // Each route starts with an empty shelf, even when several tests
+  // share one Player. A retry inside a route keeps its own pickups.
+  p.setCampaignRelics({ crystal: false, gem: false, combo: false });
   p.competitionMode = false;
   p.endlessDeaths = true;
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
@@ -89,6 +93,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
       low: has('low'),
       skipPop: has('skip-pop'),
       earlyGrind: has('early-grind'),
+      popToRail: has('pop-to-rail'),
       keys: has('keys'),
     });
   let bot = makeBot(from, has('all'));
@@ -96,6 +101,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     firstLoop = p.loopStatus.completed;
   const visits = new Set();
   let vineCatch = false;
+  let rimCatch;
   let entered = false;
   let trial = false,
     retry = false,
@@ -161,6 +167,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     p.beginFixedStep();
     p.rawInput = input;
     if (hips) hips.position.copy(rest);
+    const verticalSpeed = p.vVel;
     p.step(CONST.fixedStep, input, level);
     level.update(CONST.fixedStep);
     p.flushLevelCrateRewards(level);
@@ -189,6 +196,14 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     if (s >= 810 && s < 1140) {
       if (followPan && s >= 820 && s < SIDE[0])
         assert.ok(p.sketchyT <= 0 && !p.isBailing, `camera invited an early spin at ${s} m`);
+      // A boost can hide a bad turn. Check the coast on the runway
+      // before the pad has a chance to repair a wide rider's speed.
+      if (followPan && p.grounded && p.surfaceName === 'Release' && !visits.has('Into the cup'))
+        assert.ok(p.speed >= TUNING.cruiseSpeed, `guide braked the board to ${p.speed.toFixed(1)} m/s at ${s} m`);
+      // Up becomes a spin input in profile. Even a rider still holding
+      // it should be able to roll off the white lip onto the drum.
+      if (visits.has('Into the cup') && p.surfaceName === 'Pedal drum')
+        assert.ok(p.sketchyT <= 0, `off-balance landing on the pedal at ${s} m`);
       const { x, y, z } = p.pos;
       const across = level.zoneAt(x, z)?.line === true;
       // At half weight the old shot let a sudden change of chase heading
@@ -228,6 +243,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
       held = {};
     }
     if (p.state === 'grind') grinds++;
+    if (s > 971 && s < 1005 && p.state === 'grind') rimCatch ??= { s, verticalSpeed };
     const count =
       level.crates.filter(c => !c.alive && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang).length +
       level.checkpoints.filter(c => c.active).length;
@@ -334,8 +350,16 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
   if (has('trial')) assert.ok(trial && (p.state !== 'finished' || time > 0), 'take the clock and run');
   if (point && has('all') && end >= 540 && end < 556) assert.equal(boxes, 7, 'six at the pocket, then the checkpoint');
   if (from === 732 && end >= 896 && end <= 979) {
+    if (followPan) assert.ok(visits.has('Into the cup'), 'reach the pad on the outside of the bend');
     assert.equal(drums, 1, 'take the first pedal once while changing to profile');
     if (end >= 901) assert.equal(checkpoints, 2, 'reach the restart beyond the pedal');
+  }
+  // Both high lines collect the same boxes. Check where the rail
+  // received the board so a snap straight up the wall cannot pass.
+  if (from <= 898 && end >= 1006 && !has('early-grind')) {
+    if (has('low')) assert.ok(!rimCatch && visits.has('Sounding board'), 'land on the deck below the rail');
+    else if (has('pop-to-rail')) assert.ok(rimCatch?.s >= 975, 'clear the lip before catching the rail');
+    else assert.ok(rimCatch && rimCatch.verticalSpeed <= 0, 'land on the rail on the way down');
   }
   if (from === 1663 && end >= 1757 && end < 1784) {
     assert.equal(boxes - checkpoints, has('all') ? 3 : 0, 'pop through the row or pass beneath it');

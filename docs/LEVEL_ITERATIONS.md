@@ -21632,3 +21632,93 @@ with all 14 checkpoint counts matching the combined run. The guide lists
 the times and counts. The production build opened at the ticket queue and
 the pit under the first awning cost one reserve before the rider returned
 to the desk. Level checks, saved edits, the build and release size passed.
+
+## 2026-12-28 — Tribal Run, the outside of the last key
+
+The wider landing passed its first ride in the level file 12 h 45 min
+after the review resumed. The last 25 min went into the approach to
+the first drum in side view.
+
+Releasing Jump one metre before all three broad stripes puts the board
+near the outside edge. Following the camera with the stick landed that
+ride at 22.4 m/s. The guide closed in just as the controls changed.
+By the time the board touched the green pad it was down to 4.3 m/s.
+The boost still got it over the drum, hiding the slowdown.
+
+The guides now catch a wide landing on the wet key and open out as
+the rider turns. The pad reaches both wheel lines. Two narrow stripes
+follow the curved edge of the stone beside the straight chevrons.
+The board reached the pad at 20.8 m/s, 0.42 s earlier.
+
+The [turn check](TRIBAL_RUN_GREYBOX.md#playtest-routes) now measures
+speed on the dry stone before the boost. It caught a second slowdown
+with releases two metres early. Letting the guide open all the way
+to the rim and carrying the taper across the flight to the rising bank
+put that rider on the pad at 13.4 m/s, above cruising speed.
+
+Holding Up until the far bank exposed a second problem. Near the
+bottom of the drum's stroke the extra drop gave Up one more frame
+to spin the board. Three of 16 start times cost the rider 22% of
+their speed on contact. The pedal now travels 10 cm and crests one
+beat later. Even at its lowest it catches the board within a 1.45 m
+drop. A wide ride that used to rebound at 17.6 m/s now leaves at
+22.6 m/s.
+
+In 108 entries and 30 returns the rider reached the far bank every
+time. Two early turns still cost speed. Both began in the air just
+before the wet key. A separate wide run held Up through all three
+jumps, added Right after landing and took the edge of the boost.
+
+The second cup repeats the red pop marks from the first. Its gold
+block lines up with a rail that bends in over the lip. Holding Grind
+in the air used to pull the skater up onto the rail as soon as the
+button went down. The rail now meets the wheels on the descent.
+Jumping first lets the board level out above the gold block and
+catch the bar farther down. Leave Grind alone to clear it entirely.
+
+A delayed second Jump exposed a snag. Twelve timings put the wheels
+into the leading end of the rail on the way to the low deck. The
+bend now comes in just behind the wall and turns away as the board
+leaves it. The gold strip narrows here to leave room for the rider's
+shoulder. The [late jump checks](TRIBAL_RUN_GREYBOX.md#playtest-routes)
+hold Right the whole way and require the board to land on the deck.
+Missing the jump altogether costs a return swing of about 3.7 s.
+
+In MAX/native Chromium, timed from pressing Right at 898 m to
+crossing 1051 m, the keyboard pop and catch took 12.72 s and the
+direct catch took 12.95 s. Both earned the three high boxes. The
+low route took 13.90 s. Releasing Right to balance after 0.9 s
+still saved both grinds in the timing test. Waiting one second
+lost both. In two deliberate falls the lower deck caught the
+skater. The keyboard test held Right and added Jump about half
+a second after the rider stood up. That left 4 m and 6.5 m of
+deck after the remount. Both rides reached the checkpoint on
+the rebound.
+
+After the hoop, the side view now releases two metres earlier.
+The chase camera has the rail catch to itself before the view
+across the two hammers starts to turn.
+
+From the in-game menu the fourth checkpoint skip put the board
+at 732 m. The ride cleared three boxes and reached the next
+checkpoint. A simulated gamepad followed the rendered camera
+through both turns without a spin. A deliberate fall beyond the
+bridge respawned on the board at 2041 m. The gate took the crystal.
+
+Both keyboard replays matched their recorded positions at every
+step. The high ride collected 151 boxes and the crystal, the low
+one 69 boxes. Both stayed mounted through all 17 checkpoints,
+11 drum launches and the hoop.
+
+The lower ride made up 2.8 s inside the conch. On the very next
+crossing the high ride won back 2.1 s with the rising grind. From
+first input to gate they finished 0.05 s apart, 2:56.70 on
+the crystal line and 2:56.75 on the low line. In separate time
+trials the two high routes took all 134 time boxes. The pop
+scored 1:17.55 and the direct catch 1:17.83.
+
+Another MAX/native run took the fork with 39 boxes, banked all
+52 in the vault on foot and returned for the left pocket. It
+finished with the crystal and box gem at 203/203. No deaths or
+console errors. Level checks, the build and the release size
+check passed.

@@ -2,15 +2,22 @@ import { Body, n2, rad, range, smooth } from '../ripcord-river-greybox/kit.mjs';
 import { frame, trigger, piece, beam, roundel, jade, cedar, clay, flax, ink, plum, enamel, cream } from './workshop.mjs';
 import { C, sample } from './course.mjs';
 
-// The guide walls and the coloured inlays share the same profile as
-// the landing and release. Move either piece without leaving a seam.
-export const guideWidth = s =>
-  sample(
-    [
-      [825, 7.25], [837, 5.54], [851, 3.52], [865, 4.4], [896, 0.72],
-    ],
-    s,
-  );
+// On the last key, catch a wide landing while the rider can still
+// steer. Open out to the full pad through the change to side view.
+// Spread the return to centre across the flight and the rising bank.
+// Pick up the original curve just before the flat, so both lines
+// arrive at the first pipe on the same heading as before.
+const cup = s => sample([[865, 4.4], [896, 0.72]], s);
+export function guideWidth(s) {
+  if (s <= 845) return sample([[825, 7.25], [836, 5.5], [845, 6]], s);
+  // Put both approaches on the same line before the second wall.
+  // Open out again as the rail curves away from the low jump.
+  if (s > 937) return sample([[937, 0.72], [954, 0.53], [960, 0.53], [974, 0.72]], s);
+  if (s >= 880) return cup(s);
+  const t = (s - 845) / 35;
+  return 6 + (cup(880) - 6) * t * (0.75 + 0.25 * t);
+}
+
 export const release = s => -19.6 + 0.6 * smooth((s - 837) / 9);
 export const scoop = s => -18.5 + 2.5 * smooth((s - 863) / 19);
 export const overlook = s => -15.26 + 2.26 * smooth((s - 1107) / 13);

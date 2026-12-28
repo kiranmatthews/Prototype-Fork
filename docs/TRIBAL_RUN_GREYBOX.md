@@ -19,8 +19,20 @@ green pad and follow the double arrow over the drum. Turning in the air can spin
 At the drum beyond the loop, roll back to **Up / W** as the camera comes behind you. You can
 hold the two directions together through either change. Let the drums do the jumping.
 
-In the pipes you can reverse for another swing. If you brake to a stop, centre the stick and
-press Right again to push off.
+In the pipes, hold Right and tap Jump as you rise above each right lip.
+If you miss the pop, keep holding Right and leave Jump alone on the way back.
+The board swings up the same wall again in about four seconds.
+
+On the second cup the last block is gold. For the high line, press Grind as the board
+levels out above that block. You can also skip the second Jump, hold Grind above the
+lip and let the wheels come down onto the bar. As the meter appears, release **both
+Right and Grind**. A held Right still means travel. A fresh tap moves the needle.
+Press Right again as you leave the rail. If you brake to a stop, centre the stick
+and press Right again to push off.
+
+If you lose your balance, the lower deck can catch the fall. As soon as you
+get up, hold **Right + Jump** to mount again. Keep Jump held until the drum
+throws you. At that speed the board lands on the bank below the high boxes.
 
 | Look for | What to do |
 | --- | --- |
@@ -47,7 +59,7 @@ controls visible, use **K** and **L** during play to move between restarts.
 | 538 | 04 Fire mouths | Pass the first flame on its left and the second on its right. Spin on the way out. | Take both cool-side stacks and knock the last guard into the barricade. |
 | 625 | 05 The long brass turn | Drop into the bank and follow the gold arrows round. | Ride high on the outside. The lens opens up to show the row and where the bar meets the bank again. |
 | 732 | 06 Broken keys | Charge three times. Watch the hinges come up. Cross the loose red key to the firm stripe, then roll off the white lip. | Each flight has a box. Nudge left on each of the first two landings and straighten up for the stripe. Holding Up alone can leave you wide of the last box. |
-| 898 | 07 Resonators | At the first right lip tap Jump during the hang with Right held. Pop out again at the second cup to take the low deck. | Press Grind in the air at the second lip. If you stall, use Transfer (T) or drop back in. Hold Jump on the next drum to reach the life. |
+| 898 | 07 Resonators | Pop over both right lips. Stay in front of the rail for the low deck. | Pop and catch the descending rail. If you stall, use Transfer (T) or drop back in. Hold Jump on the next drum to reach the life. |
 | 1051 | 08 The bass drum | Stay low through the boost and ride the hoop. The far drum turns you back into the gorge. | Break the three beyond the loop. The turn out gives time to line up the next bar. |
 | 1107 | 09 The anvils | Hop the hammer on the first bar and the Nitro on the second. Both have a deck below. | Spin the hammer away to keep grinding. Each recatch pays three boxes. Leave the Nitro for the switch at the crown. |
 | 1270 | 10 The conch · daylight | Cut down the slick inside chute where the shell opens. | Climb the outside rim. Spin on the bend and ride through the seven before dropping to the quay. |
@@ -62,18 +74,36 @@ controls visible, use **K** and **L** during play to move between restarts.
 
 ## Reviewing the turns
 
+For a quick start at the broken keys, press **M** on the balcony to show the
+developer controls. Tap **L** four times, waiting for each landing. Press **M**
+again to hide the controls. The red flag on the left marks the first takeoff.
+
 * At 298 m look down into the well. The dark arch below leads to the vault fork. The lane
   carries the board around 395° between 304 and 545 m. The rail and the lower slalom come
   out underneath the entrance.
 * At 732 m watch where the three landings point. The pan begins at 828 m, just past the top
   of the last ollie. The wet key lets an early Right press slide towards the pad. The side
-  controls take over at 842.5 m on the dry runway. The camera is fully in profile at 845 m.
-  Keep the guides continuous through the first cup. A free end in the lane can turn a fast
-  board back towards the water.
+  controls take over on the dry runway. The zone cuts the centre line at 842.5 m.
+  A rider on the outside of the bend crosses it slightly earlier. The camera is fully
+  in profile by the pad. Try releasing each jump one metre before the broad stripe.
+  Hold Up through the three jumps. The board lands wide of the last box. Add Right
+  on the wet key and let go of Up on the green pad. Watch the near wheels take the
+  boost without a correction back to the middle.
+  The guides catch a wide entry on the wet key, flare out to the full width of the runway,
+  then narrow over the drum. Keep them continuous through the first cup. A free end in the
+  lane can turn a fast board back towards the water.
+* At 898 m try the second lip three ways. Hold Grind above the wall. The end of the rail
+  curves over the lip to meet the wheels on the way down. Pop out first to catch the
+  descending rail sooner. Or skip Grind and let the rail pass behind the board on the way
+  to the low deck. For a late exit, hold Right and tap Jump at the top of the arc.
+  The wheels should still miss the bar. Keep the bend in the bar just
+  behind the wall and the guides together across the flat between cups. Even a short
+  straight run of rail parallel to the jump can catch a falling rider.
 * At 1051 m ride through the loop. The return drum sends the board past the end of the
   side zone at 1110 m. The camera trails that change, allowing time to see the first anvil.
   Two overlapping views hold the same shot through the pipes. Their separate blends give
-  the faster return turn 35 m to develop and the entrance 17 m.
+  the faster return turn 33 m to develop and the entrance 17 m. At the catch on the first
+  rail, the chase camera takes over briefly between the two turns.
 * At 1129 m the lens looks across the bend. The hammer comes up to the left of the
   balance meter, then the Nitro to the right. The two high piers trade sides as the
   line curves under the camera. Ride straight into the hammer to check the recovery
@@ -123,7 +153,14 @@ to neutral at a stop, then presses Right. The marks in
 
 Use `--follow-pan` from the broken keys to roll a stick with the estimated camera turn.
 The test uses the current view weight and the lane tangent, with no delay. Any off-balance
-landing on the wet key fails the check. Use `--lead` to vary the release distance in metres.
+landing on the wet key fails the check. The rider must also keep at least cruising speed
+on the runway before hitting the boost. A pinched turn used to pass the drum test because
+the boost restored the lost speed. Use `--lead` to vary the release distance in metres.
+
+To test a late change, use `--enter=887` to hold Up over the white lip and the drum.
+In side view Up spins the board in the air. The drum needs to catch it before it turns
+too far, even at the bottom of the stroke. Use `--clock` to vary the start time in seconds.
+The drum takes four seconds to complete a cycle.
 
 At both control changes the test samples the game's camera volumes at the board. At least
 90% of the shot should already be in profile. A smaller contribution lets the underlying
@@ -141,12 +178,19 @@ node tools/tribal-run-greybox/bot.mjs --from-vault --all --keys --to=542
 node tools/tribal-run-greybox/bot.mjs --from=732 --follow-pan --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --follow-pan --lead=1 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --follow-pan --lead=3 --to=912
+node tools/tribal-run-greybox/bot.mjs --from=732 --follow-pan --lead=4 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=830 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=835 --to=912
+node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=887 --clock=3.25 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=902 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --crosswind=-1 --recover --enter=866 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --all --keys --late=6 --to=1143
 node tools/tribal-run-greybox/bot.mjs --from=898 --keys --early-grind --to=1055
+node tools/tribal-run-greybox/bot.mjs --from=898 --keys --all --to=1055
+node tools/tribal-run-greybox/bot.mjs --from=898 --keys --all --pop-to-rail --to=1055
+node tools/tribal-run-greybox/bot.mjs --from=898 --keys --low --to=1055
+node tools/tribal-run-greybox/bot.mjs --from=898 --keys --low --late=26 --to=1055
+node tools/tribal-run-greybox/bot.mjs --from=898 --keys --low --late=35 --to=1055
 node tools/tribal-run-greybox/bot.mjs --from=1051 --keys --exit=1126 --to=1133
 node tools/tribal-run-greybox/bot.mjs --from=1051 --keys --hammer=spin --to=1195
 node tools/tribal-run-greybox/bot.mjs --from=1129 --keys --hammer=hit --to=1195

@@ -69,11 +69,14 @@ function cues(c) {
     [1120, 1127, () => -13],
   ];
   for (const [a, b, h] of cuts) {
-    const u = s => (s < 900 ? 0.32 + guideWidth(s) : 1.07 + Math.max(0, s - 1124) * 0.31);
+    // The chevrons are straight but the runway is still turning.
+    // Inlay a narrow pair against the rim on either side of the pad.
+    const rim = h === release;
+    const u = s => (rim ? 5.79 : s < 900 ? 0.32 + guideWidth(s) : 1.07 + Math.max(0, s - 1124) * 0.31);
     for (const side of [-1, 1]) {
       const p = offset => range(a, b, 1.1).map(s => [s, side * (u(s) + offset)]);
-      c.paint('Into the organ loft', p(0), 0.19, cedar, { y: h, lift: 0.046 });
-      c.paint('Into the organ loft', p(0.15), 0.11, cream, { y: h, lift: 0.053 });
+      c.paint('Into the organ loft', p(0), rim ? 0.16 : 0.19, cedar, { y: h, lift: 0.046 });
+      c.paint('Into the organ loft', p(rim ? 0.12 : 0.15), rim ? 0.09 : 0.11, cream, { y: h, lift: 0.053 });
     }
   }
   const b = new Body('Ivory arrows · the new direction');

@@ -175,10 +175,10 @@ export class River extends Course {
     });
   }
   // The coloured bar is the actual line. There is a short straight at each end for a predictable exit tangent.
-  bar(nm, a, b, y, u = 0, extra = {}) {
+  bar(nm, a, b, y, u = 0, { rimHalfWidth, ...extra } = {}) {
     const at = s => this.p(s, typeof u === 'function' ? u(s) : u, 0, typeof y === 'function' ? y(s) : y);
     this.rail(nm, range(a, b, 1.5).map(at), { color: C.gold, ...extra });
-    this.notes.push({ kind: 'rail', a, b, at });
+    this.notes.push({ kind: 'rail', a, b, at, rimHalfWidth });
     return at;
   }
   fruitAt(nm, a, b, step, u = 0, up = 1, y) {
@@ -261,7 +261,9 @@ export class River extends Course {
       nm,
     });
     profile('Across the last key', 828, 967, 17);
-    profile('Drumworks in profile', 877, 1140, 35);
+    // Start the return over the answering drum as before. Give the
+    // chase camera the full shot as the board snaps to the first rail.
+    profile('Drumworks in profile', 877, 1138, 33);
     // The first shot holds the brow and the two closed eyes above the
     // rider. The normal chase tilt returns before the bottom of the roof.
     this.put({
@@ -326,7 +328,9 @@ export class River extends Course {
     shot('The curl of the shell', 652, -14, 60, 50, 61, 74, 27, 16.4, 1.7, 0.16, 52, 24);
     // Look across both anvils from the bisector of the bend. Approach
     // the hammer on one diagonal and the Nitro on the opposite one.
-    shot('Across the anvils', 1192, -13, 84, 62, 95, 158, 23.5, 14.8, 1.9, 0, 53, 11.5);
+    // Trim a metre off each fade. The camera settles at the same
+    // point on the approach but no longer fights the end of profile.
+    shot('Across the anvils', 1192, -13, 84, 62, 93, 158, 23.5, 14.8, 1.9, 0, 53, 10.5);
     // Sweep out to the side of the suspended vine so the red mark and
     // the three lids float free of one another before the pop.
     shot('Across the vine', 1705, -4, 64, 74, 52, 128, 14, 16.25, 3.05, 0.22, 49, 21);

@@ -63,7 +63,7 @@ function band(c, { s, w, y, jump, u }) {
 
 // A coloured stringer immediately below the rail. The actual tube and
 // its supports stay native rails, so a face-on miss has a physical cost.
-function rim(c, { a, b, at }) {
+function rim(c, { a, b, at, rimHalfWidth }) {
   const body = new Body('Gilt rim'),
     steps = range(a, b, 1.5);
   const sections = steps.map(s => {
@@ -73,7 +73,8 @@ function rim(c, { a, b, at }) {
     const x = before[2] - after[2],
       z = after[0] - before[0],
       length = Math.hypot(x, z);
-    const point = (side, down) => [p[0] + (side * 0.18 * x) / length, p[1] - down, p[2] + (side * 0.18 * z) / length];
+    const w = rimHalfWidth?.(s) ?? 0.18;
+    const point = (side, down) => [p[0] + (side * w * x) / length, p[1] - down, p[2] + (side * w * z) / length];
     return [point(-1, 0.06), point(1, 0.06), point(1, 0.31), point(-1, 0.31)];
   });
   // Reuse the two vertices along a shared edge instead of emitting them

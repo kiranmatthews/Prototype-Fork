@@ -32,13 +32,13 @@ function pipe(c, s, y, nm) {
     tex: 'solid',
     color: C.ice,
   });
-  // Coloured blocks on the near face stay visible in profile. Red at
-  // the Jump exit, gold where the second exit offers an airborne grind.
+  // Repeat the two red Jump marks up each wall. Only the last block
+  // turns gold on the second cup, where the board can catch a rail.
   const cue = new Body(nm + ' · exit lip');
-  const color = s === 920 ? C.red : C.gold;
   for (const [back, drop] of [
     [0, 0], [0.83, 1.19], [1.66, 2.18],
   ]) {
+    const color = s === 962 && back === 0 ? C.gold : C.red;
     cue.box(c.p(s + 12.45 - back, 3.54, -0.36 - drop, y), [back ? 0.43 : 1.05, 0.8, 0.18], 0, color);
   }
   c.put(cue.emit({ castShadow: false }));
@@ -63,17 +63,20 @@ export function drumworks(c) {
     c.edge(s, s === 760 ? 13 : 12, s === 790 ? -18.5 : -19, true, 0, [1.64, 3.84, 6.04]);
     c.fruitAt('Long, long, short', s - 5, s + 13, 4.5, 0, q => 1 + 1.7 * Math.max(0, 1 - ((q - s - 5) / 7) ** 2));
   }
-  // Lock the board along the runway before leaving it. Even a rider
-  // who brushed a guide gets the same push, with a white lip still visible.
+  // The pad reaches the wheel line at both guides. Keep a strip of
+  // stone either side and a white lip beyond the chevrons.
   c.object('speedpad', 'Into the cup', 848, 0, -18.93, {
-    s: [8.12, 0.14, 3.74],
+    s: [11.1, 0.14, 3.74],
     yaw: -90,
     speed: 23.4,
     cycle: 0.4,
     boards: true,
   });
   c.edge(851, 12, -19, false);
-  c.drum('Pedal drum', 857.05, -20.48, 5.84, 23.15, { amp: 0.12 });
+  // Delay the crest by one beat of the pad. Limit the drop to 1.45 m
+  // even in the trough. One more frame in the air lets a held Up input
+  // turn the deck too far for a clean landing.
+  c.drum('Pedal drum', 857.05, -20.4, 5.84, 23.15, { amp: 0.05, phase: -Math.PI / 5 });
   // A fast roll-off reaches the landing while the board is still rising.
   // Scoop the front lip down so the nose passes it before the drum's apex.
   c.road('Scoop the landing', 863, 882, 13, {
@@ -102,7 +105,7 @@ export function drumworks(c) {
         ? guideWidth(s)
         : sample(
             [
-              [958, 0.72], [970, 2.1], [995, 2.1], [1006, 0.72],
+              [958, guideWidth(958)], [970, 2.1], [995, 2.1], [1006, 0.72],
             ],
             s,
           ),
@@ -115,11 +118,26 @@ export function drumworks(c) {
   c.fruitAt('Pop over the coping', 932, 936, 1.9, 0, s => 1.15 + 3.1 * Math.max(0, 1 - ((s - 934) / 2.4) ** 2), -16);
   c.stack(946, 0, 2, 'Between cups', -16);
   pipe(c, 962, -16, 'The singing cup');
-  const fall = s => -12.45 - 4.5 * (1 - Math.max(0, 1 - (s - 974) / 20) ** 3);
-  // Set the bar behind the lip. A second vert pop passes in front of it,
-  // and a missed catch gets a clear path down to the deck.
-  const back = s => -1.24 * (1 - smooth((s - 993) / 11));
-  c.bar('Play the rim', 974.1, 1007, fall, back);
+  // Bow the leading end of the rail in over the coping. A rider who
+  // holds Grind above the wall lands on the bar on the way down.
+  // Jumping out first clears the lip and lets the rider catch it farther
+  // along. Keep it behind both arcs for a clear path to the low deck.
+  const fall = s => {
+    const t = s - 974;
+    const descent = -12.45 - 4.5 * (1 - Math.max(0, 1 - t / 20) ** 3);
+    return descent - 0.47 * Math.max(0, 1 - t / 2.05) ** 2;
+  };
+  // Put the bend just behind the wall. A vertical drop is within
+  // reach of the bar. Even the first step of a late pop takes the
+  // board clear of it. The gold trim narrows to clear the rider's
+  // shoulder as the board levels out on an early pop.
+  const bend = 973.51;
+  const flare = s => smooth(Math.abs(s - bend) / 1.5);
+  const back = s => {
+    const depth = 0.56 + (s < bend ? 0.68 : 0.86) * flare(s);
+    return -(depth - 0.18 * smooth((s - 975.1) / 4.5)) * (1 - smooth((s - 993) / 11));
+  };
+  c.bar('Play the rim', 971.99, 1007, fall, back, { rimHalfWidth: s => 0.11 + 0.07 * flare(s) });
   c.road('Sounding board', 979, 1006.5, 7, { y: s => -16 - 2.4 * smooth((s - 979) / 9), color: C.teal });
   c.fruitAt('Redrop', 979, 1005, 5, back, 1.1, fall);
   c.drum('Ringing skin', 1013.5, -19, 7, 24);

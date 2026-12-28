@@ -7,6 +7,7 @@ import { cuts, shoal, seam } from './river.mjs';
 // The rider follows the lane with the stick. All actions are in normal game controls.
 export function ride(plan, p, level, options = {}) {
   const { all = false, delay = 0, from = 0, straight, trial, low, earlyGrind, skipPop, keys, missFinish } = options;
+  const popToRail = options.popToRail && !earlyGrind && !low;
   const clamp = (x, k) => Math.max(-k, Math.min(k, x));
   let s = from;
   const buffer = [];
@@ -80,7 +81,7 @@ export function ride(plan, p, level, options = {}) {
     if (all && !skipPop && !missFinish && over(2526, 2541)) go.jump = true;
     for (const edge of [760, 790, 820]) if (over(edge - (options.windup ?? 12), edge - (options.lead ?? 2))) go.jump = true;
     hang = p.vertAir ? hang + 1 : 0;
-    if ((over(929, 940) || (low && over(971, 980))) && hang >= 4 && hang < 8) go.jump = true;
+    if ((over(929, 940) || ((low || popToRail) && over(971, 980))) && hang >= 4 && hang < 8) go.jump = true;
     // Aim the arc between the resting carriage and its extended buffer.
     const testHammer = options.hammer && (over(1135, 1186) || over(2214, 2297));
     const hurdle = over(1135, 1186) ? 1161.5 : over(1199, 1250) ? 1224 : 0;
@@ -100,6 +101,9 @@ export function ride(plan, p, level, options = {}) {
       over(2254, 2296.5) ||
       over(2460, 2500.5) ||
       (all && (over(2514, 2541) || over(2545, 2598.5)));
+    // Repeat the first cup's pop. Give the deck time to level out
+    // over the gold block before committing to the descending rail.
+    if (popToRail && p.state !== 'grind' && over(971, 975.5)) go.grind = false;
     if (all && over(1706, 1710)) go.grind = false;
     // Pressing Grind on the way up deliberately stalls on the lip.
     // Either step over it with Transfer or ride back for another swing.
