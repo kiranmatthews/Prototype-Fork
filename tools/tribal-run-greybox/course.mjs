@@ -125,16 +125,6 @@ export class River extends Course {
   foe(foe, nm, s, u = 0, settings = {}) {
     this.object('enemy', nm, s, u, undefined, { foe, wake: 24, range: 0.4, speed: 1, yaw: this.yaw(s), ...settings });
   }
-  // The spout starts on approach, so stopping long before a gap never consumes the tell.
-  breach(s, y, water, wake) {
-    this.object('enemy', 'Breach in the gap', s, 0, y, {
-      foe: 'leaper',
-      range: 0.35,
-      amp: n2(y - water),
-      wake,
-      yaw: this.yaw(s),
-    });
-  }
   // A round, spring-loaded drumhead. Its actual landing surface travels with the coloured rings.
   drum(nm, s, y, radius, bounce, { u = 0, axis = 'y', amp = 0.28, phase = 0, speed = Math.PI / 2 } = {}) {
     this.notes.push({ kind: 'drum', s, y, radius, u });

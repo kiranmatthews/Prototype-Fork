@@ -68,9 +68,6 @@ export function layout() {
   function trail(...points) { for (const point of points) fruit(...point); }
   function cp(s, y, u = 0, extra) { return add('checkpoint', 'Checkpoint ' + ++number + ' · ' + section, s, y, u, extra); }
   function foe(nm, foe, s, y, u, range, speed, options) { return add('enemy', nm, s, y, u, { foe, range, speed, ...options }); }
-  function breach(nm, s, height, waterY, u, range, options) {
-    return foe(nm, 'leaper', s, height, u, range, 0, { amp: height - waterY, cycle: 2.8, wake: 14, ...options });
-  }
   function water(a, b, y, span = 78, u = 0) {
     waterlines.push({ x: startX, z: startZ, east, a, b, y, span, u });
     // The pit and its solid waterline travel together. A fallen skater can be briefly invulnerable.
@@ -133,6 +130,6 @@ export function layout() {
   }
   return {
     parts: components, waterlines, reach, scene, wire, p, size, add, emit, deck, wall, ledge, spring, crumble, box, stack, row,
-    cache, fruit, trail, cp, foe, breach, water, stripe, lane, frame, forkShot, profile, finish
+    cache, fruit, trail, cp, foe, water, stripe, lane, frame, forkShot, profile, finish
   };
 }

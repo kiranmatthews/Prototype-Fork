@@ -2,7 +2,7 @@ import { reach } from './kit.mjs';
 import { FALLS, MILL } from './course.mjs';
 
 export function face(level) {
-  const { scene, rock, post, moss, lily, pool, falls, chevron, fruit, cp, boxes, fish, shove, sluice, shift } = reach(level, FALLS, true);
+  const { scene, rock, post, moss, lily, pool, falls, chevron, fruit, cp, boxes, shove, sluice, shift } = reach(level, FALLS, true);
   scene(6, 'Petal steps');
   rock('First ledge', 17, 35, 17.8, 6, 0, 14);
   cp(22, 17.8);
@@ -30,7 +30,6 @@ export function face(level) {
   pool('Spill stair · headrace', 148, 194, 36.52);
   moss('Spray tooth', [[158.5, 38.6, 5], [164.7, 38.6, 5]]);
   rock('Keeper’s seat', 167.3, 175.5, 39.6, 6, 0, 35);
-  fish('Silver fin · drop past the bill', 177.1, 36.52, 0, 4.8, 2.2, .5);
   lily('Long drop', 181.4, 37.04, 0, 7.4, 6.4, { along: .9, period: 3.8, bounce: 30 });
   rock('Tail of the race', 188.3, 208, 47.5, 6, 0, 35);
   boxes('Catch between flights', 149, 37.5, 0, ['w', 'ww', 'w']);
@@ -52,8 +51,6 @@ export function face(level) {
   shove('Keeper · bet on the dry stone', 248, 60.5);
   pool('Shield pool', 243, 278, 59.14);
   moss('Between two fins', [[260, 60.1, 5], [267.4, 60.1, 5]]);
-  fish('Silver fin · on the way in', 258.7, 59.14, 0, 2.65, 2.5, .62, 19);
-  fish('Silver fin · on the way out', 268.65, 59.14, 0, 2.9, 2.7, .62, 19);
   rock('Head of the mill slide', 270, 280, 61, 8, 0, 57);
   fruit([203, 48.35], [209.6, 49.85], [214.7, 50.25], [216.6, 54.55], [218.8, 56.4], [221, 56.2],
     [226.6, 55.5], [232, 56.3], [233.75, 60.25], [236, 63.45], [238.3, 63.55], [241.2, 61.35],

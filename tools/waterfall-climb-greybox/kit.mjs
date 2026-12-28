@@ -224,11 +224,9 @@ export function reach(level, origin, side = false) {
       }
     });
   }
-  const fish = (nm, s, water, u, leap, range, phase, wake = 20, cycle = 3.4) =>
-    add('enemy', nm, { p: point(s, water + leap, u), foe: 'leaper', range, amp: leap, cycle, phase, wake, yaw: heading(origin + s), aloft: true });
   const shove = (nm, s, y, u = 0) => add('enemy', nm, { p: point(s, y, u), foe: 'shover', range: 0, speed: 0, windup: .7, recovery: 1.5, wake: 18 });
   const sluice = (nm, s, y, u, l, w, hold) => add('spinbridge', nm, { p: point(s, y, u), s: [l, .4, w], yaw: 90 - heading(origin + s), cycle: .35, hold, tex: 'solid', color: wood });
-  return { add, scene, point, rock, block, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, fish, shove, sluice, shift };
+  return { add, scene, point, rock, block, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, shove, sluice, shift };
 }
 
 export function json(level) {

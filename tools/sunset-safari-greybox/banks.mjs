@@ -4,7 +4,7 @@ import { C } from './kit.mjs';
 // player in the pool. The last ledge has a beach to walk back out on.
 export function banks(k) {
   const { reach, scene, add, deck, ledge, wall, stripe, spring, cp, stack, cache, row,
-    trail, foe, breach, water, lane, bar, pool, beach, ferry } = k;
+    trail, foe, water, lane, bar, pool, beach, ferry } = k;
   reach(0, 0);
   scene(1, 'The watering hole');
   lane(-10, 0);
@@ -54,7 +54,6 @@ export function banks(k) {
   // Two fingers of land almost touch. The pool below this one is dark.
   bar('Heron bill', 159, 176, 4, 3.4, 7.6, -8);
   stripe(175.8, 4, 3.4, 3.75, C.orange);
-  breach('Whiskers', 177.8, 4.8, -6.5, 1.5, 6.3, { wake: 15, phase: 1.35 });
   bar('Near reeds', 179, 194.3, 4, -.25, 9.2, -8);
   trail([158, 4.9, 3.9], [165, 4.9, 3.4], [171, 4.9, 3.3], [175, 5.6, 2.9],
     [177.8, 6.9, 1.48], [181.2, 4.95, .5], [188, 4.95, 0]);

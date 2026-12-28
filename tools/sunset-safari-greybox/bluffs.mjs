@@ -4,7 +4,7 @@ import { C } from './kit.mjs';
 // crossing comes into view while the player is still on the rising column.
 export function bluffs(k) {
   const { reach, scene, add, deck, ledge, stripe, spring, cp, stack, cache, row, trail,
-    foe, breach, water, lane, profile, ferry, spout, pool, beach } = k;
+    foe, water, lane, profile, ferry, spout, pool, beach } = k;
   reach(0, -296, true);
   scene(4, 'White Falls');
   // Close down to one line before the one-way drop.
@@ -33,7 +33,7 @@ export function bluffs(k) {
   beach('Landing slip', 67.8, 76.8, -3.9, 1, 7.2, 0, true);
   trail([43, 1.9], [47, 3.1], [51.5, 2.1], [56, 2.1], [61, 2.1], [65, 2.1], [70, 2.1], [74, 2.1]);
   deck('The mooring', 76.8, 99, 1);
-  foe('Chase them onto the sand', 'hunter', 87, 1, 0, 4, 2, { wake: 11 });
+  foe('Chase them onto the sand', 'striker', 87, 1, 0, 4, 2, { wake: 11 });
   stack('A wall to knock down', 92, 1, 0, 3);
   stripe(99, 1, 0, 6, C.orange);
   // Water carries a whole heavy slab. This short stroke lets a normal
@@ -49,7 +49,6 @@ export function bluffs(k) {
   // The burrow breaks up a long approach. Its warning comes up under a
   // line of fruit. A shell beyond the burrow can be kept for a second try.
   deck('Soft ground', 142, 164, 4.7);
-  foe('Underfoot', 'burrower', 145, 4.7, 0, 0, 0, { wake: 10.8 });
   trail([140, 5.6], [144.9, 6.8], [148.6, 5.6], [152, 5.6]);
   foe('Mobile spring', 'turtle', 156, 4.7, 0, .8, 1.6, { yaw: 90, wake: 9 });
   row('Out of reach', 158.9, 10.85, 0, 3);
@@ -62,7 +61,6 @@ export function bluffs(k) {
   trail([163, 5.6], [166, 7.4], [171.1, 10.8], [176, 11.8], [181, 10.2]);
   stripe(195, 9.3, 0, 6);
   spring('A breach in the ledge', 198.5, 6.9, 0, 6, 7, 26);
-  breach('From the waterfall', 203.6, 13.8, -2.9, 0, 4.5, { yaw: 90, wake: 13, phase: 1.7 });
   trail([194, 10.2], [197, 7.8], [200.2, 15.6], [204, 18], [207, 14.8], [210, 12.5]);
   deck('Foot of the cataract', 205.4, 238, 11.6);
   cache('The catch', 215, 11.6);

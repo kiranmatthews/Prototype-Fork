@@ -26,7 +26,7 @@ function wheel(k, s, y, r, count, rate, b) {
 
 export function mill(k) {
   const { reach, scene, add, deck, wall, stripe, spring, cp, box, stack, cache, row, trail,
-    foe, breach, water, lane, profile, p, emit } = k;
+    foe, water, lane, profile, p, emit } = k;
   reach(394, -787, true);
   scene(13, 'Willowmill');
   deck('Past the mill door', 10, 22, 14, 0, 11);
@@ -111,7 +111,6 @@ export function mill(k) {
     }
     trail([a - 1.45, y + 2.3], [a + 2.65, y + .9]);
   }
-  breach('Let loose', 210.1, 23, 12, 0, 4.15, { yaw: 90, wake: 13.5, phase: 1.6 });
   emit(pivots, { castShadow: false });
   trail([210.1, 25.5], [213, 24.9]);
   deck('Inner lock', 211.6, 231, 24);

@@ -29,7 +29,7 @@ function drawdown(k, a, b, floor, surface, start, end, seconds) {
 
 export function race(k) {
   const { reach, scene, add, deck, wall, stripe, cp, stack, cache, row, trail, bar, beach, pool,
-    fruit, foe, breach, water, lane, ferry, emit, p } = k;
+    fruit, foe, water, lane, ferry, emit, p } = k;
   scene(8, 'Behind the veil');
   stripe(328, 33.2, 0, 6);
   deck('Heron point', 328, 349, 29, 0, 6.5);
@@ -119,7 +119,6 @@ export function race(k) {
   pool('The long shortcut', 200, 232, 17.05, 28);
   beach('Under the crossing', 219, 232, 13, 18, 26);
   ferry('Cargo raft', 214, 18.25, 0, 11, 12, 'x', 3.1, 1.12, 1.3);
-  breach('Flying fish', 208, 21.8, 17, 0, 9, { wake: 22, phase: 1.8 });
   trail([185, 21.7], [196, 21.7], [201, 22.8], [206, 24.3], [211, 22.8], [216, 19.25], [222, 18.1], [228, 17.75]);
   deck('High water mark', 232, 276, 18, 0, 13, { feetOnly: true });
   lane(240, 18);
@@ -134,7 +133,6 @@ export function race(k) {
   stripe(276, 18, 0, 13);
   bar('The first tide line', 275.9, 290, 15.4, -1.4, 13, 2);
   stack('Left high and dry', 282.4, 15.4, -2, 3);
-  foe('Under the surface', 'burrower', 287.9, 15.4, -2, 0, 0, { wake: 9 });
   bar('The second tide line', 289.8, 307, 12.7, -3, 10, 2);
   trail([269, 18.9], [275, 18.9, -.5], [279, 16.3, -2], [288, 18, -2], [294, 13.6, -3], [301, 13.6, -3]);
   stripe(307, 12.7, -3, 5, C.orange);
@@ -158,7 +156,7 @@ export function race(k) {
   wall('Stone in the stream', 364, 383, 1, 16, 0, 3.9, C.clay);
   bar('The far side of the stone', 366.6, 384.8, 10.2, -5.55, 7.25, 1);
   row('Under the lee', 375.2, 10.2, -5.55, 5);
-  foe('An ambush', 'hunter', 381.75, 10.2, -5.55, 2, 1.45, { wake: 9 });
+  foe('An ambush', 'striker', 381.75, 10.2, -5.55, 2, 1.45, { wake: 9 });
   k.crumble('Fording the mud', 374.9, 10.24, 5.34, 6.6, 20.4, 2.68);
   bar('Long sand spit', 387.5, 411, 11.3, 0, 16, 1);
   trail([354, 11.1], [360, 11.1, -3], [365, 11.1, -4.8], [371, 11.1, -5.5], [384, 11.4, -5.55],

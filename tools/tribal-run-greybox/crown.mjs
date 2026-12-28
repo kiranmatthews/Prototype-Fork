@@ -26,7 +26,6 @@ export function crown(c) {
   c.slab('The long run-up', 2034, 2076, 15, -6);
   c.check(2041, 'Across the ravine');
   c.edge(2076, 15, -6);
-  c.breach(2081.5, -5.5, -17, 21);
   c.fruitAt('Charge for the far bank', 2049, 2094, 4.6, 0, s => 1 + 1.65 * Math.max(0, 1 - ((s - 2082) / 7.5) ** 2));
   c.scene(2087, 'The twin falls');
   falls(c, line);

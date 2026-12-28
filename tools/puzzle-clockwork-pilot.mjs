@@ -110,14 +110,16 @@ export function* runClockworkJourney(r) {
   yield* phaseCross(0,[103.3,1.6,0],107,[112,1.6,0],'first phase relay');
   yield* phaseCross(1,[115.25,1.6,0],119,[123,2.8,0],'offset phase relay');
   yield* c.checkpoint(126,'bank both timed relays');
-  yield* c.enemy(l.enemies[3],'pursuit bait and recovery opening');
+  yield* c.enemy(l.enemies[3],'intercept the patrol before its punch');
   yield* c.walk([144.3,2.8,0],'vertical lift takeoff');
   const lift=l.movers[0];
   yield* c.until(()=>lift.mesh.position.y<3.4,{}, {label:'wait for a low lift receiver',limit:900});
   yield* c.hop(()=>[150,lift.mesh.position.y+.3,0],'board the vertical lift',{heightTolerance:.2});
-  yield* c.until(()=>lift.mesh.position.y>3.8,{}, {label:'ride lift to upper deck height',limit:900});
-  // Land on the safe lip before reading the spinner. A landing at 156 enters
-  // the active enemy's contact envelope and can knock the rider off the edge.
+  // The deployed blade reaches the lip. Start charging while the lift
+  // is high so the arms fold during the jump and stay in for the approach.
+  const rotor=l.enemies[4];
+  yield* c.until(()=>lift.mesh.position.y>3.8&&rotor.state==='out'&&rotor.stateT>=1.3&&rotor.stateT<1.65,
+    {}, {label:'ride lift and time the upper blade opening',limit:1500});
   yield* c.hop([155.2,4,0],'leave lift for upper blade terrace',{heightTolerance:.2});
   yield* c.enemy(l.enemies[4],'upper blade recovery window');
   const returnArrow=at(162,4);
@@ -168,6 +170,10 @@ export function* runClockworkJourney(r) {
   const fuse=at(237,4),secondFuse=at(241.8,4),sentry=l.enemies[6];
   yield* c.hop([farSwitch.mesh.position.x+1.7,4,0],'jump over the spent far return switch');
   if(fuse.alive||secondFuse.alive) {
+    // A high shot aimed at the switch jump can clear the TNT cover.
+    // Let that pass before stepping up onto the fuse in its flight path.
+    yield* evadeTo([farSwitch.mesh.position.x+1.7,4,0],'let the shot over the switch pass behind the fuse',
+      {ready:()=>sentry.state!=='charge'});
     const first=fuse.alive?fuse:secondFuse;
     if(first===secondFuse)yield* evadeTo([239.9,4,0],'approach the surviving second fuse');
     yield* c.charge();yield* c.tick({jumpReleased:true});
@@ -186,7 +192,7 @@ export function* runClockworkJourney(r) {
     r.report.evidence.push({action:'commit to the sentry only after its shot and while it recovers',
       sentryState:sentry.state,position:p.pos.toArray(),approachingProjectiles:l.projectiles.filter(shot=>shot.mesh.position.x>p.pos.x).length});
   }
-  if(sentry.alive)yield* c.enemy(sentry,'finish the sentry during its charge window');
+  if(sentry.alive)yield* c.enemy(sentry,'close on the sentry after the volley');
   yield* c.until(()=>!fuse.alive&&!secondFuse.alive,{}, {label:'wait for both deliberately primed final TNT',limit:240});
   yield* c.stepFor(55);
   for(const x of [237,239.4,241.8])c.check(!at(x,4).alive,`final explosive cluster ${x} survived`);
@@ -209,7 +215,8 @@ export function* runClockworkJourney(r) {
   yield* c.walk([254.1,4,0],'final crumble observation ledge');
   yield* c.hop([259,4,0],'board the familiar crumble receiver');
   yield* c.hop([264.2,5.2,0],'leave crumble before it disappears',{heightTolerance:.2});
-  for(const x of [271,275])if(at(x,5.2).alive)yield* c.hit(at(x,5.2),`final permanent-floor reward ${x}`);
+  // The last reward is behind the stack at 271. Clear the actual
+  // columns in order, including the bonus route's shifted crates.
   yield* harvest(269,278,'final permanent-floor cargo');
   yield* c.clearAll('Clockwork active-stage crate route');
   const completion=yield* c.finish('cross the real Clockwork gate',{limit:220});

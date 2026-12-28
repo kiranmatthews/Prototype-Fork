@@ -2,7 +2,7 @@ import { reach } from './kit.mjs';
 import { CROWN, LOCK, FOUNTAIN, heading } from './course.mjs';
 
 export function crown(level) {
-  const { scene, add, point, rock, block, post, moss, lily, pool, falls, fruit, cp, boxes, fish, sluice, shift, chevron } = reach(level, CROWN, true);
+  const { scene, add, point, rock, block, post, moss, lily, pool, falls, fruit, cp, boxes, sluice, shift, chevron } = reach(level, CROWN, true);
   scene(15, 'Salmon run');
   rock('The high steps', 15, 34, 82.4, 6, 0, 78);
   cp(22, 82.4);
@@ -11,8 +11,6 @@ export function crown(level) {
   lily('Jump with the fish', 50.55, 80.52, 0, 7.35, 6.8, { along: .7, phase: .25, period: 4 });
   lily('Jump against the fish', 59.65, 80.52, 0, 7.35, 6.8, { along: .7, phase: .75, period: 4 });
   lily('Head of the shoal', 68.7, 80.52, 0, 7.55, 6.8, { along: .7, phase: .25, period: 4, bounce: 36 });
-  fish('Salmon · first', 54.95, 80, 0, 2.55, 2.5, .65, 19, 3.5);
-  fish('Salmon · second', 64.05, 80, 0, 2.95, 2.5, .65, 19, 3.5);
   rock('The overlook', 76.8, 91, 96.35, 6, 0, 77);
   fruit([30, 83.25], [37.4, 82.6], [42, 82], [47, 83.5], [55, 83], [64, 83],
     [69, 85.5], [70.5, 90], [72.1, 94], [74, 97.85], [76.3, 100], [78.6, 100.5], [81, 98.5]);

@@ -61,10 +61,6 @@ export function drumworks(c) {
     c.edge(s, s === 760 ? 13 : 12, s === 790 ? -18.5 : -19, true, 0, [1.64, 3.84, 6.04]);
     c.fruitAt('Long, long, short', s - 5, s + 13, 4.5, 0, q => 1 + 1.7 * Math.max(0, 1 - ((q - s - 5) / 7) ** 2));
   }
-  // A spout chases a fast rider's heels, then one nearer the apex. Keep
-  // the middle crossing to the loose keys free of a second moving hazard.
-  c.breach(762.5, -18.3, -31, 11.5);
-  c.breach(823, -18.4, -31, 18.5);
   // Lock the board along the runway before leaving it. Even a rider
   // who brushed a guide gets the same push, with a white lip still visible.
   c.object('speedpad', 'Into the cup', 848, 0, -18.93, {

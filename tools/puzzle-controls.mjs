@@ -106,7 +106,10 @@ export function puzzleControls(r) {
   }
   function* enemy(foe,label='read and defeat enemy') {
     check(foe?.alive,`${label} missing enemy`);
-    yield* walk([foe.x0-2,foe.baseY,foe.group.position.z],`${label} safe approach`);
+    // Bounds follow the patrol axis. For a post turned across the lane,
+    // x0 is a Z coordinate and cannot be used for the approach along X.
+    const approachX=foe.axis==='z'?foe.group.position.x:foe.x0;
+    yield* walk([approachX-2,foe.baseY,foe.group.position.z],`${label} safe approach`);
     if(foe.kind==='turtle') {
       yield* charge();yield* tick({jumpReleased:true});
       yield* until(()=>!foe.alive,()=>steer([foe.group.position.x,foe.box.max.y,foe.group.position.z]),{label:`${label} stomp`,limit:140});

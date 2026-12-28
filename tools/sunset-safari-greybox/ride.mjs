@@ -97,10 +97,13 @@ export function* ride(p, level, options = {}) {
     yield* run(94);
   });
   yield* section(2, 'Flood marks', function*() {
-    yield* jump(110);
+    // Jump before the growing disk reaches the near side, then land
+    // during the recovery. The centre stays live until the wave ends.
+    yield* jump(107.4);
     yield* run(131);
     yield* bounce();
-    yield* run(145);
+    yield* run(142);
+    yield* run(153.3, 5.5);
     yield* run(166, 3.9);
     yield* jump(176, 3.15);
     yield* run(185, -.2);
@@ -247,8 +250,8 @@ export function* ride(p, level, options = {}) {
     yield* run(382, line, {}, 4);
     yield* jump(385, line);
     yield* run(390, Math.sign(line) * 3.55);
-    yield* run(435);
-    yield* jump(438);
+    yield* run(433);
+    yield* jump(435.4);
     yield* run(446);
     if (options.bonus) {
       yield* run(450, -2.4);

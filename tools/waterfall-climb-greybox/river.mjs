@@ -2,7 +2,7 @@ import { FALLS } from './course.mjs';
 import { reach } from './kit.mjs';
 
 export function river(level) {
-  const { scene, add, point, rock, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, fish, shove, sluice } = reach(level, 0);
+  const { scene, add, point, rock, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, shove, sluice } = reach(level, 0);
   scene(1, 'First drift');
   pool('Reedwater', -32, 213, -.52);
   // The first falls bracket the two moves the river teaches. One is behind a
@@ -41,7 +41,6 @@ export function river(level) {
   lily('Bank to bank', 149.7, 0, 0, 7.2, 7.6, { across: 5.3, phase: .62, period: 5.6 });
   rock('The opposite bank', 155.5, 169, .65, 8, 5);
   chevron(165, .65, 4);
-  fish('Silver fin · in the open', 170.5, -.52, 4, 1.85, 3.6, .85);
   moss('On the diagonal', [[172, .65, 7, 3.6], [178, .6, 6.5, 2], [183, .5, 6.5, .3]]);
   rock('Pink water lookout', 185.8, 197, .85, 10);
   boxes('Head for the rose', 188.8, .85, 0, ['w', 'ww', 'w']);
@@ -85,7 +84,6 @@ export function river(level) {
   shove('Keeper · push back on moss', 354.5, 11.2, 1.8);
   lily('By the sluice', 367.2, 10.9, 3.1, 7.9, 8.6, { across: 2.1, period: 4.5 });
   rock('Fish stair', 373, 378.5, 11.6, 6.8, 2.8);
-  fish('Silver fin · before the flower', 379.8, 10.38, 2.4, 2.35, 3.4, .35, 18);
   lily('Fish stair', 384, 10.9, 2, 7.4, 7.6, { across: 1.6, period: 5, bounce: 26 });
   rock('Rim of the eddy', 389.7, 410, 18.4, 13, 0, 10);
   falls('Fish stair', -18, -6.5, 10.38, 18.12, 392);

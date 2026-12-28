@@ -4,7 +4,7 @@ import { UPPER, CROWN } from './course.mjs';
 const HEAD = CROWN - UPPER;
 
 export function source(level) {
-  const { scene, point, rock, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, fish, sluice } = reach(level, UPPER);
+  const { scene, point, rock, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, sluice } = reach(level, UPPER);
   scene(11, 'The comb');
   pool('Under the channels', 7, 145, 66, 44);
   falls('Comb · east chute', 10, 18, 66, 94, 49);
@@ -41,13 +41,12 @@ export function source(level) {
   scene(12, 'Two boats');
   cp(157, 69.5);
   pool('Boat pond', 145, 227, 68.22);
-  // Both ends are flat. One leaf is always coming back. The fish guards the cargo lane.
+  // Both ends are flat. One leaf is always coming back.
   for (const sign of [-1, 1]) {
     wake(180, 68.22, 7.4, 0, 4.25 * sign);
     lily(sign < 0 ? 'Port' : 'Starboard', 180, 68.74, 4.25 * sign, 7.6, 7.1, { along: 5.45, period: 5, phase: sign * .25 });
     chevron(165, 69.5, 4 * sign);
   }
-  fish('Silver fin · port bow', 189.3, 68.22, -4.3, 2.75, 2.8, .4, 22);
   rock('Twin landing', 191, 206, 69.6, 17);
   boxes('Port holds the freight', 197, 69.6, -4.25, ['w', 'ww', 'w']);
   lily('On the bias', 211.7, 68.74, 0, 8.1, 9.3, { across: 2, period: 4.7 });

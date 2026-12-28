@@ -20833,3 +20833,13 @@ a takedown. Browser checks covered both spring edges, a lost life, pit
 respawn, checkpoint selection, mounted retry, live warnings and the finish.
 Blender reopened 39 bind poses and 39 motion files. Across 9,960 frames,
 38,090 sampled points on the meshes matched the game within 0.003 mm.
+
+The standalone course builders no longer place the retired enemies.
+The Sunset Safari pilot jumps before each growing disk reaches the near
+side. Both routes reached the gate and the detour collected all 214 boxes
+and the crystal. Waterfall Climb finished with 100/100 boxes, including
+12 on the downhill board run. Tribal Run collected 151/151 boxes and
+the crystal, then 134/134 in the time trial with a time of 1:16.83.
+The three puzzle routes cleared 48, 48 and 55 boxes without a death.
+In Clockwork the player waits for a high shot to pass, bounces off
+the fuse and closes on the sideways sentry during its recovery.

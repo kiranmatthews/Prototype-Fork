@@ -4,7 +4,7 @@ import { C } from './kit.mjs';
 // starting line. A missed back resets at the water right beneath it.
 export function falls(k) {
   const { scene, add, deck, ledge, stripe, spring, crumble, cp, box, stack, cache, row, trail,
-    foe, breach, water, lane } = k;
+    foe, water, lane } = k;
   scene(17, 'The fan');
   cp(13, 64);
   deck('First brink', 21, 32, 64, 0, 10);
@@ -33,7 +33,6 @@ export function falls(k) {
   stripe(101, 37, 2.45, 10, C.orange);
   crumble('Loose shale', 106.25, 37, .2, 5.8, 5.1, .8);
   crumble('Last bit of shale', 114.45, 37, -3.35, 5.8, 5.4, .8);
-  breach('A flash in the rapids', 110.4, 37.75, 29, -1.6, 5.8, { wake: 15, phase: 1.6 });
   deck('Far spit', 120, 129, 37, -3, 7);
   trail([100, 37.9, 1.6], [102.5, 39.8, .75], [106.3, 37.9, .2], [110.4, 40, -1.6], [114.45, 37.9, -3.35],
     [118.5, 39.9, -3.2], [122, 37.9, -3]);
@@ -103,7 +102,6 @@ export function falls(k) {
   deck('Between streams', 332.1, 337.6, -27.1, .9, 5.6);
   stripe(337.6, -27.1, .9, 5.6, C.orange);
   crumble('One last loose step', 343.3, -27.1, -2.1, 5.8, 5.6, .75);
-  breach('Against the tide', 347.5, -26.45, -39, -1.9, 5.8, { wake: 14.5, phase: 1.4 });
   deck('The sun deck', 349, 360, -28, -1.5, 8.5);
   stack('Beyond the fish', 354.4, -28, -1.9, 3);
   trail([327, -27.1, 2.2], [330.55, -25, 1.25], [334.8, -26.2, .9], [339, -24.2, -.7], [343.3, -26.2, -2.1],
