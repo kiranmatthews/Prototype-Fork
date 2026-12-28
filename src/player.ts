@@ -19484,9 +19484,9 @@ export class Player {
     const rail = this.grindRail!;
     const previousX = this.grindJumpInput.x, previousY = this.grindJumpInput.y;
     this.grindJumpInput.set(this.rawInput.moveX, this.rawInput.moveY);
-    // A surface edge that stops being grindable must never leave an invisible
-    // rider attachment.
-    if (!rail.grindable && level.isSurfaceEdgeRail(rail)) {
+    // Drop a rider where the support went under, before a floating bar
+    // can reappear upstream. A disappearing surface edge releases too.
+    if (!rail.grindable && (rail.floating || level.isSurfaceEdgeRail(rail))) {
       this.exitGrind(0, level);
       return;
     }

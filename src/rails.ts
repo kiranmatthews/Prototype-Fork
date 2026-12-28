@@ -91,6 +91,9 @@ export class Rail {
   hopsTo: ((ground: boolean) => readonly Rail[]) | null = null;
   /** False for a thing nobody could stand on, a live one say: coming down on it on foot is never a tightrope walk. */
   walkable = true;
+  /** A floating bar can go under and resurface upstream. */
+  readonly floating: boolean;
+  private readonly arrival?: { group: THREE.Group; foam: THREE.MeshBasicMaterial };
   private hasVisual = true;
   /** A BAR: a rail that draws its own tube and stands free on its posts. A body does not pass
    * through one. Met across his travel it is clambered over; met along it, it is run into.
@@ -108,12 +111,20 @@ export class Rail {
   private queryBoundsDirty = true;
 
   constructor(points: THREE.Vector3[], visual = true, readonly closed = false,
-    supports?: { inset: number; height: number }) {
+    supports?: { inset: number; height: number; floating?: boolean }) {
     if (points.length < 2) throw new Error('rail needs at least 2 points');
     if (closed && points[0].distanceToSquared(points[points.length - 1]) > 1e-10)
       points = [...points, points[0].clone()];
     this.points = points;
     this.hasVisual = visual;
+    this.floating = supports?.floating === true;
+    if (this.floating) {
+      this.walkable = false;
+      if (visual) this.arrival = {
+        group: new THREE.Group(),
+        foam: new THREE.MeshBasicMaterial({ color: 0xc8faff, transparent: true, depthWrite: false }),
+      };
+    }
 
     let total = 0;
     for (let i = 0; i < points.length - 1; i++) {
@@ -322,12 +333,26 @@ export class Rail {
     return 0;
   }
 
+  // The two rings mark where the next pair of floats will break the
+  // surface. Keep them still even while this bar is far downstream.
+  signalArrival(seconds: number, upstream: number, axis: THREE.Vector3, offset: THREE.Vector3): void {
+    if (!this.arrival) return;
+    const { group: rings, foam } = this.arrival;
+    rings.visible = seconds >= -1.15 && seconds < .65;
+    if (!rings.visible) return;
+    rings.position.copy(axis).multiplyScalar(upstream).sub(offset);
+    const t = (seconds + 1.15) / 1.8;
+    foam.opacity = 1 - THREE.MathUtils.smoothstep(t, .65, 1);
+    for (const ring of rings.children) ring.scale.setScalar(.2 + 1.25 * t);
+  }
+
   private buildVisual(supports?: { inset: number; height: number }): THREE.Group {
     const group = new THREE.Group();
-    const mat = new THREE.MeshLambertMaterial({ color: 0xc8d8e8, emissive: 0x223344 });
+    const mat = new THREE.MeshLambertMaterial({ color: this.floating ? 0xf0faff : 0xc8d8e8, emissive: 0x223344 });
     const up = new THREE.Vector3(0, 1, 0);
+    const radius = this.floating ? .135 : .09;
     for (let i = 0; i < this.segLengths.length; i++) {
-      const geo = new THREE.CylinderGeometry(0.09, 0.09, this.segLengths[i], 6);
+      const geo = new THREE.CylinderGeometry(radius, radius, this.segLengths[i], 6);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.copy(this.points[i]).addScaledVector(this.segDirs[i], this.segLengths[i] / 2);
       mesh.quaternion.setFromUnitVectors(up, this.segDirs[i]);
@@ -344,6 +369,42 @@ export class Rail {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, height, 0.15), postMat);
       post.position.set(p.x, p.y - height / 2, p.z);
       group.add(post);
+    }
+    if (this.arrival) {
+      // Short cross-floats straddle the bar at the waterline. The double
+      // amber band sits just before each end, on the moving take-off itself.
+      const amber = new THREE.MeshLambertMaterial({ color: 0xff9f19, emissive: 0x512100 });
+      const dark = new THREE.MeshLambertMaterial({ color: 0x17334b });
+      const { group: rings, foam } = this.arrival;
+      rings.visible = false;
+      group.add(rings);
+      for (const [i, end] of ends.entries()) {
+        const at = (s: number) => i === 0 ? s : this.totalLength - s;
+        const dir = this.tangentAt(at(inset));
+        const ring = new THREE.Mesh(new THREE.RingGeometry(.8, 1, 16), foam);
+        ring.position.copy(end);
+        ring.position.y -= .94;
+        ring.rotation.x = -Math.PI / 2;
+        rings.add(ring);
+        const float = new THREE.Mesh(new THREE.BoxGeometry(1.8, .47, .76), amber);
+        float.position.copy(end);
+        float.position.y -= height;
+        float.rotation.y = Math.atan2(dir.x, dir.z);
+        group.add(float);
+        for (const x of [-.55, .55]) {
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(.16, .49, .78), dark);
+          strap.position.copy(float.position);
+          strap.rotation.copy(float.rotation);
+          strap.translateX(x);
+          group.add(strap);
+        }
+        for (const d of [inset, inset + .45]) {
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, .24, 8), amber);
+          band.position.copy(this.pointAt(at(d)));
+          band.quaternion.setFromUnitVectors(up, dir);
+          group.add(band);
+        }
+      }
     }
     return group;
   }

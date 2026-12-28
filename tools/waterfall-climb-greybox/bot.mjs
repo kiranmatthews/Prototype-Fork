@@ -5,15 +5,17 @@ import { withBlockworksRuntime } from '../blockworks-runner.mjs';
 import { runWaterfallBonus } from '../waterfall-climb-pilot.mjs';
 import { inputs } from './line.mjs';
 import { project, frame, FOUNTAIN } from './course.mjs';
-import { checkPools, checkTurns } from './survey.mjs';
+import { checkPools, checkTurns, watchCurrent } from './survey.mjs';
 
 const args = process.argv.slice(2);
 const number = (name, fallback) => Number(args.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? fallback);
 const from = number('from', 1), to = number('to', 19), late = number('late', 0), clock = number('clock', 0);
+const entry = number('entry', 0);
 const all = args.includes('--all'), bonus = args.includes('--bonus'), trial = args.includes('--trial');
 const board = trial || args.includes('--board');
 const keys = args.includes('--keys'), high = args.includes('--high'), trace = args.includes('--trace');
 assert(Number.isInteger(from) && Number.isInteger(to) && from >= 1 && from <= to && to <= 19);
+assert(Number.isInteger(entry) && Math.abs(entry) <= 60);
 assert(Number.isFinite(clock) && Number.isInteger(late) && late >= -4 && late <= 5);
 if (trial) assert(!bonus && !all && from === 1 && to === 19, 'Use --trial for a full race from spawn');
 const id = 'waterfall-climb-greybox';
@@ -74,14 +76,16 @@ await withBlockworksRuntime(async r => {
     }
     assert.ok(p.ttActive && l.timeTrial, 'Missed the stopwatch');
   }
-  const samples = bonus ? runWaterfallBonus(r) : inputs(p, l, { from, all, board, keys, high, late, mark });
+  const samples = bonus ? runWaterfallBonus(r) : inputs(p, l, { from, all, board, keys, high, late, entry, mark });
   const cargo = () => p.cratesBroken - l.checkpoints.filter(cp => cp.active).length;
+  const checkCurrent = bonus ? null : watchCurrent(l);
   let mounted = false, boardBoxes = 0;
   for (const sample of samples) {
     if (stage > to || p.state === 'finished') break;
     const carving = board && stage === 11;
     const before = carving ? cargo() : 0;
     const pose = r.tick(sample);
+    checkCurrent?.();
     if (carving && p.freeSkate) {
       mounted = true;
       boardBoxes += cargo() - before;

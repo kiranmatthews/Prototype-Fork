@@ -8861,20 +8861,30 @@ export class Editor {
       }
         if (c.t === "rail") {
           // travel > 0 sends the whole line ferrying on a cycle — a moving rail
+          boolRow("float downstream", () => c.floating === true, (value) => {
+            if (value) {
+              c.floating = true;
+              if (c.axis === "y") c.axis = "x";
+              if ((c.amp ?? 0) <= 0) c.amp = 6;
+              if ((c.speed ?? .6) <= 0) c.speed = .6;
+            } else delete c.floating;
+            this.renderProps();
+          });
           const axisBtn = document.createElement("button");
           axisBtn.className = "ed-btn";
           axisBtn.textContent = `travel: ${(c.axis ?? "x").toUpperCase()}${c.axis === "y" ? " (lift)" : ""}`;
-          axisBtn.title =
-            "which way the whole rail slides — X / Z slide, Y lifts (travel 0 = a fixed rail)";
+          axisBtn.title = c.floating
+            ? "Direction of the current. Place the bar 1 m above the water."
+            : "which way the whole rail slides — X / Z slide, Y lifts (travel 0 = a fixed rail)";
           axisBtn.addEventListener("click", () => {
             const axis = c.axis ?? "x";
-            c.axis = axis === "x" ? "z" : axis === "z" ? "y" : "x";
+            c.axis = axis === "x" ? "z" : axis === "z" && !c.floating ? "y" : "x";
             this.commit();
             this.renderProps();
           });
           this.propsEl.appendChild(axisBtn);
-          num("travel", () => c.amp ?? 0, (v) => (c.amp = Math.max(0, v)), 0.5);
-          num("speed", () => c.speed ?? 0.6, (v) => (c.speed = Math.max(0, v)), 0.1);
+          num("travel", () => c.amp ?? 0, (v) => (c.amp = Math.max(c.floating ? .1 : 0, v)), 0.5);
+          num("speed", () => c.speed ?? 0.6, (v) => (c.speed = Math.max(c.floating ? .01 : 0, v)), 0.1);
           num("phase", () => c.phase ?? 0, (v) => (c.phase = v), 0.2);
         }
       if (c.t === "rail")

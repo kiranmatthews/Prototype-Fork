@@ -1143,6 +1143,7 @@ export interface CustomComponent {
   scaffold?: boolean; // woodpath: bamboo posts/braces/handrails beneath and beside the deck
   supports?: boolean; // woodpath: generate terrain-reaching/fixed-depth support posts (default follows scaffold)
   coping?: boolean; // rail: flush lip, not a freestanding street barrier
+  floating?: boolean; // rail: ride a one-way current between ±amp, then submerge and repeat. speed/phase in radians as on a normal travelling rail. Set p.y 1 m above the water.
   wobble?: number; // rail: how restless the balance needle is on it, 0..1 (default 1, a bare bar). A fat log is steadier
   trip?: boolean; // rail: a bar set as a trip hazard. It is never clambered over: it catches a skater's trucks as a rail always did
   rails?: boolean; // woodpath: handrails; vertramp: automatic coping rails (default true)
@@ -3089,7 +3090,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
   "lit", "pickupLift", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
-  "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "spacing",
+  "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
   "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "dir", "gemColour",
@@ -3669,6 +3670,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.travelSign !== undefined &&
         ((component.travelSign !== 1 && component.travelSign !== -1) ||
           !["mover", "rail", "ropeswing"].includes(component.t))) ||
+      (component.floating !== undefined &&
+        (typeof component.floating !== "boolean" || component.t !== "rail" ||
+          (component.floating && (component.axis === "y" || (component.amp ?? 0) <= 0 || (component.speed ?? .6) <= 0)))) ||
       (component.travelPhase !== undefined && component.t !== "ropeswing") ||
       (component.curve !== undefined && !curves.has(component.curve)) ||
       (component.vkind !== undefined && !vertKinds.has(component.vkind)) ||
@@ -6230,6 +6234,10 @@ export class Level {
     });
     let rockCopingMat:THREE.MeshStandardMaterial|undefined;
     for (const rail of this.rails) {
+      if (rail.floating) {
+        if (!EDITOR_BUILD) batchRailVisuals(rail.object);
+        continue; // keep the waterline floats and jump bands
+      }
       if (rail.object.userData.nightworksRock || rail.object.userData.cityRail) continue;
       rail.object.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -8033,6 +8041,7 @@ export class Level {
           : {}),
         invisible: mr.rail.object.children.length === 0 ? true : undefined,
         ...(mr.rail.coping ? { coping: true } : {}),
+        ...(mr.rail.floating ? { floating: true, wobble: mr.rail.wobble } : {}),
       });
     }
     for (const rail of this.rails) {
@@ -9441,54 +9450,30 @@ export class Level {
           } else if (c.t === "rail") {
             // invisible = a bare grind line (captured deck-edge ledges): full
             // physics, no chrome — the editor still shows its node handles
+            let points: THREE.Vector3[];
             if (c.pts && c.pts.length >= 2) {
               // multi-node rail: pen-drawn path — corner radii round the
               // bends, per-node height offsets climb and dive
-              const rp = roundCorners(c.pts, c.closed === true);
-              const rail = new Rail(
-                rp.map(
-                  (q) =>
-                    new THREE.Vector3(c.p[0] + q.x, c.p[1] + q.y, c.p[2] + q.z),
-                ),
-                !c.invisible,
-                c.closed === true,
-              );
-              this.rails.push(rail);
-              this.root.add(rail.object);
-              if (c.amp)
-                this.attachRailMotion(
-                  rail, c.axis ?? "x", c.amp, c.speed ?? 0.6, c.phase ?? 0, c.travelSign ?? 1,
-                );
-            } else if (c.amp) {
-              // amp on a straight rail = the whole line TRAVELS on a cycle
-              this.movingRail(
-                c.p[0],
-                c.p[1],
-                c.p[2],
-                c.len ?? 12,
-                c.yaw ?? 0,
-                c.axis ?? "x",
-                c.amp,
-                c.speed ?? 0.6,
-                c.phase ?? 0,
-                !c.invisible,
-                c.travelSign ?? 1,
+              points = roundCorners(c.pts, c.closed === true).map(
+                (q) => new THREE.Vector3(c.p[0] + q.x, c.p[1] + q.y, c.p[2] + q.z),
               );
             } else {
               const len = c.len ?? 12;
               const a = THREE.MathUtils.degToRad(c.yaw ?? 0);
               const dx = (Math.sin(a) * len) / 2;
               const dz = (Math.cos(a) * len) / 2;
-              const rail = new Rail(
-                [
-                  new THREE.Vector3(c.p[0] - dx, c.p[1], c.p[2] - dz),
-                  new THREE.Vector3(c.p[0] + dx, c.p[1], c.p[2] + dz),
-                ],
-                !c.invisible,
-              );
-              this.rails.push(rail);
-              this.root.add(rail.object);
+              points = [
+                new THREE.Vector3(c.p[0] - dx, c.p[1], c.p[2] - dz),
+                new THREE.Vector3(c.p[0] + dx, c.p[1], c.p[2] + dz),
+              ];
             }
+            const rail = new Rail(points, !c.invisible, !!c.pts && c.closed === true,
+              c.floating ? { inset: .48, height: .9, floating: true } : undefined);
+            this.rails.push(rail);
+            this.root.add(rail.object);
+            if (c.amp) this.attachRailMotion(
+              rail, c.axis ?? "x", c.amp, c.speed ?? .6, c.phase ?? 0, c.travelSign ?? 1,
+            );
             if(c.dkind==='bw-grind-rail'&&!c.invisible){
               const rail=this.rails[this.rails.length-1],ray=new THREE.Raycaster();
               for(const mesh of this.groundMeshes)mesh.updateWorldMatrix(true,false);
@@ -11489,15 +11474,27 @@ export class Level {
     // untouched — so nodes and visual move by the SAME delta and the grind
     // line stays exactly under the bar.
     for (const mr of this.movingRails) {
-      const s = cycleOffset(mr, this.time);
-      MR_DELTA.copy(mr.axisV)
-        .multiplyScalar(s)
-        .sub(mr.object.position); // object.position IS the accumulated offset
+      if (mr.rail.floating) {
+        // Stagger copies by phase to feed a stream. The whole bar sinks
+        // before it recycles upstream, including its grind target.
+        const turn = 2 * Math.PI;
+        const angle = THREE.MathUtils.euclideanModulo(this.time * mr.speed + mr.phase, turn);
+        const surfacing = THREE.MathUtils.smoothstep(Math.min(angle, turn - angle), 0, .5 * mr.speed);
+        MR_DELTA.copy(mr.axisV).multiplyScalar(mr.amp * (2 * angle / turn - 1));
+        MR_DELTA.y = -1.6 * (1 - surfacing) + .055 * Math.sin(4 * angle);
+        mr.rail.grindable = MR_DELTA.y > -.85;
+        mr.rail.signalArrival((angle > Math.PI ? angle - turn : angle) / mr.speed, -mr.amp, mr.axisV, MR_DELTA);
+      } else {
+        MR_DELTA.copy(mr.axisV).multiplyScalar(cycleOffset(mr, this.time));
+      }
+      MR_DELTA.sub(mr.object.position); // object.position IS the accumulated offset
       if (MR_DELTA.lengthSq() < 1e-12) {
         mr.lastDelta.set(0, 0, 0);
         continue;
       }
-      mr.lastDelta.copy(MR_DELTA);
+      // A wrap is never a launch velocity.
+      if (mr.rail.floating && (dt === 0 || MR_DELTA.dot(mr.axisV) < 0)) mr.lastDelta.set(0, 0, 0);
+      else mr.lastDelta.copy(MR_DELTA);
       mr.object.position.add(MR_DELTA);
       mr.rail.translate(MR_DELTA);
     }
@@ -12693,6 +12690,12 @@ export class Level {
     this.updateSlotSteps(false);
     // Travelling rails back to their build position (nodes AND visual).
     for (const mr of this.movingRails) {
+      // The river clock continues through a checkpoint retry. Preserve
+      // the current spacing instead of stacking every float at its centre.
+      if (mr.rail.floating) {
+        mr.lastDelta.set(0, 0, 0);
+        continue;
+      }
       MR_DELTA.copy(mr.object.position).negate();
       if (MR_DELTA.lengthSq() > 1e-12) {
         mr.object.position.set(0, 0, 0);
@@ -16915,34 +16918,6 @@ export class Level {
   // A grind line that TRAVELS. Only a rigid translation is safe (the rail
   // bakes its segment directions and arc length at construction), so every
   // node and the whole visual move by the same delta.
-  private movingRail(
-    x: number,
-    y: number,
-    z: number,
-    len: number,
-    yawDeg: number,
-    axis: "x" | "y" | "z",
-    amp: number,
-    speed: number,
-    phase = 0,
-    visible = true,
-    travelSign = 1,
-  ): void {
-    const a = THREE.MathUtils.degToRad(yawDeg);
-    const dx = (Math.sin(a) * len) / 2;
-    const dz = (Math.cos(a) * len) / 2;
-    const rail = new Rail(
-      [
-        new THREE.Vector3(x - dx, y, z - dz),
-        new THREE.Vector3(x + dx, y, z + dz),
-      ],
-      visible,
-    );
-    this.rails.push(rail);
-    this.root.add(rail.object);
-    this.attachRailMotion(rail, axis, amp, speed, phase, travelSign);
-  }
-
   private attachRailMotion(
     rail: Rail,
     axis: "x" | "y" | "z",

@@ -7,7 +7,7 @@ import { height } from './camera.mjs';
 export function checkPools(l, THREE, kineticPose) {
   const centre = new THREE.Vector3(), v = new THREE.Vector3();
   const leaves = l.movers.filter(m => /^(Lily|Bloom) · /.test(m.mesh.name));
-  assert.equal(leaves.length, 55);
+  assert.equal(leaves.length, 52);
   for (const m of leaves) {
     const { name, geometry } = m.mesh, points = geometry.getAttribute('position');
     const box = geometry.boundingBox;
@@ -66,4 +66,33 @@ export function checkTurns(l, THREE, cameraViewAt) {
     }
     assert.ok(travel > 3 * Math.PI, 'Missing bends in camera lane');
   }
+}
+
+// Watch each floating rail through one actual recycle. The steel and the
+// grind nodes travel together, and the reset must impart no velocity.
+export function watchCurrent(l) {
+  const pending = new Map();
+  for (const m of l.movingRails) {
+    if (!m.rail.floating) continue;
+    assert.ok(!m.rail.walkable && m.amp > 0 && m.speed > 0);
+    const offset = m.object.position;
+    pending.set(m, { base: m.rail.points[0].clone().sub(offset), x: offset.x });
+  }
+  assert.equal(pending.size, 8);
+  return () => {
+    for (const [m, prev] of pending) {
+      const { position } = m.object;
+      const point = m.rail.points[0];
+      assert.ok(Math.hypot(point.x - prev.base.x - position.x, point.y - prev.base.y - position.y,
+        point.z - prev.base.z - position.z) < 1e-6, 'Separated grind line');
+      if (position.y <= -1) assert.ok(!m.rail.grindable, 'Underwater catch');
+      if (position.x > prev.x) {
+        assert.ok(!m.rail.grindable && position.y < -1 && !m.lastDelta.lengthSq(), 'Upstream teleport');
+        pending.delete(m);
+      } else {
+        assert.ok(position.x < prev.x, 'Stationary float');
+        prev.x = position.x;
+      }
+    }
+  };
 }

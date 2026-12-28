@@ -2,7 +2,7 @@ import { FALLS } from './course.mjs';
 import { reach } from './kit.mjs';
 
 export function river(level) {
-  const { scene, add, point, rock, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, shove, sluice } = reach(level, 0);
+  const { scene, add, point, rock, post, moss, lily, pool, stream, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, shove, sluice, shift } = reach(level, 0);
   scene(1, 'First drift');
   pool('Reedwater', -32, 213, -.52);
   // The first falls bracket the two moves the river teaches. One is behind a
@@ -56,11 +56,18 @@ export function river(level) {
   scene(3, 'Running upstream');
   cp(216, 5.5);
   pool('Kingfisher pool', 213, 303, 4.18);
-  // One leaf swims towards him. Land on it coming in and let it take him straight back out.
-  wake(237, 4.18, 7.5, 0);
-  lily('Returning boat', 237, 4.7, 0, 7, 7.5, { along: 5.5, period: 5.4, phase: .89 });
-  rock('Crooked landing', 248.2, 263, 5.2, 10);
-  boxes('Boat landing', 253, 5.2, 0, ['w', 'ww']);
+  // Enter on the right. The first grind carries the rider through the
+  // middle. The next bar trails it by one flight, so jump straight ahead.
+  shift(0, true);
+  falls('Kingfisher · feeder falls', 228, 251, 4.18, 17, 13.6);
+  shift(0, false);
+  chevron(224.75, 5.5, 2.15);
+  stream('Kingfisher · first catch', 233.3, 4.18, 7.4, 3, 9, 2.8);
+  stream('Kingfisher · second catch', 245.8, 4.18, 7.4, 3, 9, 2.8, 1.55);
+  wake(233.3, 4.18, 0, 13);
+  wake(245.8, 4.18, 0, 13);
+  rock('Crooked landing', 253, 263, 5.2, 11, -.85);
+  boxes('Boat landing', 258, 5.2, -2.15, ['w', 'ww']);
   // Two drifts with the same clock: the second comes to where the first was a second earlier.
   lily('Follow the first', 268.5, 4.7, -1.5, 7.2, 8.2, { across: 2.4, period: 4.2, phase: .31 });
   lily('Its wake', 277, 4.7, -1.5, 7.2, 8.2, { across: 2.4, period: 4.2, phase: .06 });
@@ -69,7 +76,8 @@ export function river(level) {
   rock('Lock landing', 299.1, 323, 11.8, 12, 0, 3.8);
   falls('Kingfisher · left', -17, -6, 4.18, 11.55, 302);
   falls('Kingfisher · right', 6, 20, 4.18, 11.55, 302);
-  fruit([223, 6.35], [228, 7.7], [232.1, 5.75], [242, 5.75], [246.9, 7.2],
+  fruit([221, 6.35, 1.7], [224, 6.35, 2.15], [227.5, 7.75, 2.15], [231, 6.2, 1.7],
+    [235, 6.2, .45], [239.5, 7.65], [244, 6.2, -.55], [248, 6.2, -1.8], [251.8, 7.65, -2.15],
     [260, 6.05, -1.4], [265, 7.35, -1.5], [272.8, 7.05, -1.5], [281, 7.2, -1.5],
     [290, 7.5, -1.5], [294.7, 8, -1.3], [296.2, 11.5, -1], [298, 14.1, -.8], [300.3, 14.35, -.6], [302.3, 12.9, -.4]);
 

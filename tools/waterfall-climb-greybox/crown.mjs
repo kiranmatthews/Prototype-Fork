@@ -2,17 +2,20 @@ import { reach } from './kit.mjs';
 import { CROWN, LOCK, FOUNTAIN, heading } from './course.mjs';
 
 export function crown(level) {
-  const { scene, add, point, rock, block, post, moss, lily, pool, falls, fruit, cp, boxes, sluice, shift, chevron } = reach(level, CROWN, true);
+  const { scene, add, point, rock, block, post, moss, lily, pool, stream, falls, fruit, cp, boxes, sluice, shift, chevron } = reach(level, CROWN, true);
   scene(15, 'Salmon run');
-  rock('The high steps', 15, 34, 82.4, 6, 0, 78);
+  rock('The high steps', 15, 24.5, 82.4, 6, 0, 78);
   cp(22, 82.4);
   pool('Salmon run', 24.5, 81, 80);
-  moss('Salmon run', [[34, 82.4, 6], [40, 81.15, 5.6], [45, 81.15, 5.6]]);
-  lily('Jump with the fish', 50.55, 80.52, 0, 7.35, 6.8, { along: .7, phase: .25, period: 4 });
-  lily('Jump against the fish', 59.65, 80.52, 0, 7.35, 6.8, { along: .7, phase: .75, period: 4 });
-  lily('Head of the shoal', 68.7, 80.52, 0, 7.55, 6.8, { along: .7, phase: .25, period: 4, bounce: 36 });
+  moss('Salmon run', [[24.5, 82.4, 6], [28, 81.15, 5.6], [29, 81.15, 5.6]]);
+  rock('Salmon · launch', 29, 33.5, 81.15, 5.6, 0, 78);
+  chevron(32.4, 81.15);
+  // Three catches against the current. A fresh bar rises at the flower
+  // while the one the rider left sinks by the foot of the slide.
+  stream('Salmon · upstream', 49.15, 80, 7.2, 2, 11.8, 2.4);
+  lily('Head of the shoal', 69, 80.52, 0, 8.6, 6.8, { along: .28, phase: .25, period: 4, bounce: 36 });
   rock('The overlook', 76.8, 91, 96.35, 6, 0, 77);
-  fruit([30, 83.25], [37.4, 82.6], [42, 82], [47, 83.5], [55, 83], [64, 83],
+  fruit([26, 82.65], [31, 82], [35.5, 83.5], [40, 82], [46, 83.35], [50, 82], [55, 83.35], [59, 82], [64, 83],
     [69, 85.5], [70.5, 90], [72.1, 94], [74, 97.85], [76.3, 100], [78.6, 100.5], [81, 98.5]);
 
   scene(16, 'Eye of the falls');

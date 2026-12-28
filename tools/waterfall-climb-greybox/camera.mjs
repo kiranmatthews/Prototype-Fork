@@ -88,6 +88,9 @@ export function cameras(level) {
       cameraAspect: 16 / 9, cameraFollowLead: lead,
     });
   }
+  // Look across the feeder from the left bank. Separate the two rows of
+  // steel in depth without changing Up or steering an ollie sideways.
+  view('Kingfisher · crossing the current', 202, 266, 14, 18, 51, 16, 0, 5.6, 20);
   view('Petals and the lip', FALLS + 5, FALLS + 285, 9, 33, 41, 20, .29, 3.6, 9);
   view('Window · see the far rim', MILL + 353, UPPER + 21, 88, 25, 51, 28, .11, 6.65, 13);
   view('Eye · keep the balcony', CROWN + 5, CROWN + 174, 0, 36.5, 38, 20, .32, 4, 8);

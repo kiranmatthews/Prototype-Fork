@@ -15,9 +15,27 @@ By the time the player reaches the mill, the place to brake is another moving le
 | Lime stripes | Slippery moss. Set up a turn on the stone before it. A low bank pulls the slide sideways. |
 | Green leaf | Ride it. Broken lines on the water show the ferry's path. Arrows round an island show the current. |
 | Pink leaf with a gold centre | It springs on contact. For extra height, press Jump again on the way down and hold through contact. |
+| Silver rail on orange floats | Grind it. Two pale rings show where the next bar will rise. Release Jump at the double orange band. |
 | Sandstone | Dry footing. Look for the next boat, line up a jump or brake the board here. |
 | Orange door | Spin by the hinge to drop a bridge. Jump and spin for a raised hinge. |
 | Blue pool | A fall costs a life in Classic. The pale vertical sheets behind the ledges mark the falls. |
+
+## Linking the floating rails
+
+Jump from the bank and press **Grind** (E or Triangle) in the air. Once on the rail,
+let go of Grind and hold **Jump** (Space or Cross). Release Jump as the board reaches
+the two orange bands at the far end. **Press Grind again in the air** to catch the next bar.
+Keep moving through the last jump to reach the bank or the spring.
+
+**Kingfisher Pool, scene 3.** Start on the right, following the fruit. A pair of bars
+comes out of the side waterfall every 3.2 seconds. Run up as the first bar approaches
+the white arrow. It carries you left, and the second one drifts into your path during
+the jump. You can make both catches holding Up. Brake on the stone for the boxes.
+
+**Salmon Run, scene 15.** Brake on the little shelf after the moss. Run right and meet
+the oncoming rail. The current eats into the distance of each grind. Watch for the
+ripples beside the flower as you jump to the second bar. Catch the new one as it comes
+up, then pop off the third grind onto the pink leaf. A new bar arrives every 4.9 seconds.
 
 ## Following the bends
 
@@ -44,7 +62,7 @@ and start at spawn or the scene’s checkpoint. They measure horizontal travel a
 |---:|---|---|
 | 0 | 1. First drift | One broad leaf, then two moving in different directions. Step off to the left islet for a life and get back on the second one. |
 | 101 | 2. Counterbank | Slip past the keeper to the left jetty. Let the leaf carry you right. Take the first flower to the upper bank. |
-| 216 | 3. Running upstream | Jump onto the approaching leaf. Let it turn under you. The next two leaves follow each other across the channel. |
+| 216 | 3. Running upstream | Grind across Kingfisher Pool in two catches. Jump from the landing to a pair of leaves that follow each other around the bend. |
 | 307 | 4. The sluice | Spin through the boxes at the hinge. This bridge stays down. Pass the keeper on the slick and line up the spring. |
 | 399 | 5. The water clock | Four leaves circle the life on the island. Ride past a missed exit and it comes round again. Beyond the arch the waterfall parts. Go left for **The Hidden Spillway**, right for the climb. |
 | 492 | 6. Petal steps | Bounce up one terrace, then try a held bounce on the second for the two high boxes. |
@@ -56,7 +74,7 @@ and start at spawn or the scene’s checkpoint. They measure horizontal travel a
 | 1,072 | 12. Two boats | The boats run in opposite phases. Four boxes are on the left. Either boat leads to the same landing. |
 | 1,151 | 13. Figure eight | Two currents turn opposite ways. Ride the outside for a quick crossing. For the boxes, leave both orbits and visit their centres. |
 | 1,226 | 14. Underflow | Drop the lock, slide left to a drifting leaf and take the opposite bank right into the light. |
-| 1,379 | 15. Salmon run | Cross all three leaves, then let the last flower throw you to the overlook. |
+| 1,379 | 15. Salmon run | Link three grinds against the current. Jump from the last bar to the flower that throws you up to the overlook. |
 | 1,441 | 16. Eye of the falls | Look for the crystal above the steps before descending. A normal bounce carries you right. The upper branch of fruit curves back left. |
 | 1,522 | 17. Two falling doors | Knock the first door down in the air. The second falls into place as a moss slide while you rise. Brake on the long leaf for a shot at the high life. |
 | 1,685 | 18. The fountain | One jump starts three consecutive launches. Keep moving right. Both normal and boosted bounces clear the cascade. |
@@ -97,24 +115,32 @@ Edit [the level data](../src/levels/waterfall-climb-greybox.json) directly or ex
 the editor. Earlier local copies move aside as **Old Waterfall Climb**. The
 [bonus room](../src/levels/waterfall-climb-greybox-bonus.json) is a separate file.
 Groups 101–104 hold the riverbanks and curtains. Group 105 contains the steering lane,
-the five camera views and the boundaries between river and cliff. Moving the ordinary
-lane nodes affects steering. The five named views change framing only.
+the six camera views and the boundaries between river and cliff. Moving the ordinary
+lane nodes affects steering. The six named views change framing only.
 
 Keep a leaf's top 0.52 m above the pool. A mover takes its top height in `p.y`.
 The 0.68 m skirt sits 0.16 m below the waterline. The water sheet is level with the
 top of its pit, 0.25 m above the pit's `p.y`. Check both ends of the leaf's travel
 before raising the next pool.
 
+On a rail, enable **float downstream** (`floating: true`). Set the travel axis to X
+or Z and use **reverse travel** for a negative current. Place the bar 1 m above the
+water and centre its journey at `p`. It travels from −`amp` to +`amp`
+along the signed horizontal axis, sinks and returns underwater. Each cycle takes
+2π divided by `speed` seconds. Space copies evenly in `phase` to set the interval.
+The far row at Kingfisher trails the near row by 1.55 m, about half a second of current.
+
 The [drawing](../tools/waterfall-climb-greybox/draw.mjs) records the dimensions and
 timings for the port. It prints to stdout and has no part in the build. Keep subsequent hand
 edits in the level data. [Course](../tools/waterfall-climb-greybox/course.mjs) maps running
 metres and lateral offsets to the banks, moss, water and moving pads. [Camera](../tools/waterfall-climb-greybox/camera.mjs)
-places the follow lane and the five views.
+places the follow lane and the six views.
 
 The tests read the level data through the game. Before driving, the main-course pilot
 checks every leaf against its water polygon at 48 phases and follows the same camera
 cursor through all of the turns at three heights. The latter catches a bad first frame
-when leaving a long side view.
+when leaving a long side view. The pilot also tracks the bars through their underwater
+reset and checks for linked grinds on distinct bars at each transfer.
 
 From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with any of these options.
 
@@ -125,6 +151,8 @@ From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with 
 | `--all --board` | The same full route with all three downhill clusters taken on the board |
 | `--trial` | Touch the stopwatch, ride the board down the right lane and beat the gold time |
 | `--bonus` | All 46 boxes and the return gate in the separate room |
+| `--from=3 --to=3 --entry=-12` | Start the Kingfisher run-up 12 frames early and take both bars. |
+| `--from=15 --to=15 --entry=12` | Start the Salmon Run approach 12 frames late and reach the overlook in three grinds. |
 | `--from=11 --to=12 --board` | Board carve into the right lane, dismount and ferries. Add `--all` for the cargo lane. |
 | `--keys --high --clock=1.4` | Digital directions, a held fountain chain and a different starting phase |
 
