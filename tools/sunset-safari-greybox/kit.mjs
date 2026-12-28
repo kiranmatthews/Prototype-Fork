@@ -225,9 +225,69 @@ export function layout() {
       doubleSided: true, castShadow: false, opacity: tide ? .89 : .79 });
     if (!tide) emit(foam, { castShadow: false, doubleSided: true });
   }
+  // The two shores and the bed share every cross section with the water.
+  // Stations give left and right water limits, bed height, and the heights
+  // of the enclosing ground. A low shoulder is a spillway at the crest.
+  function basin(nm, rows, low, tide) {
+    const high = low + tide.rise;
+    poolSurface(nm, rows, low, tide);
+    const bed = rows.map(([s, a, b, y]) => [s, y, a - .25, b + .25]);
+    // Extend the dry end past the waterline, including on the inside of
+    // the turn where separate rounded vertices could show a thin seam.
+    const [end, y, l, r] = bed.at(-1);
+    bed.push([end + .16, y, l, r]);
+    // The same clay is exposed all the way up the exit as the tide
+    // recedes. Only the horizontal water surface should read as blue.
+    ribbon(nm + ' · bed', bed, { ds: Infinity, depth: 1.3, color: '#bd8362', side: C.clay, edges: false });
+    const colors = ['#517f73', '#976257', C.clay, C.stone, '#668164', C.ledge];
+    for (const d of [-1, 1]) {
+      const bank = new Body(nm + (d < 0 ? ' · left bank' : ' · right bank'));
+      // Carry the sides past the two dry lips and taper them down into
+      // the approach. This also closes the rock when seen from above.
+      function headland(s, edge, sign, row) {
+        const at = (dist, u, y) => p(s + sign * dist, y, edge + d * u);
+        const base = row[3][1], toe = at(0, -.27, -12);
+        const tip = at(8.75, 1.6, base - 2.6), foot = at(8.75, 1.6, -12);
+        const cap = [at(4.8, -.32, base - .9), at(6.9, 2.5, base + .25),
+          at(5.7, 5.8, base), at(6.1, 8.1, -12)];
+        for (let i = 0; i < 3; i++)
+          bank.quad(row[i + 3], row[i + 4], cap[i + 1], cap[i], colors[i + 3]);
+        bank.quad(row[3], cap[0], foot, toe, C.clay);
+        bank.add([cap[0], cap[1], tip, foot], [0, 1, 2, 0, 2, 3], C.stone);
+        bank.add([cap[1], cap[2], tip], [0, 1, 2], colors[4]);
+        bank.quad(cap[2], cap[3], foot, tip, C.ledge);
+      }
+      let prev;
+      for (const [s, l, r, floor, left, right] of rows) {
+        const edge = d < 0 ? l : r, top = d < 0 ? left : right;
+        const point = (out, y) => p(s, y, edge + d * out);
+        const spill = top < high;
+        // Dark wet clay slopes up from the bed. The rock behind it is
+        // upright so a swimmer meets the bank before reaching the edge
+        // of the water mesh. Leave no walkable shelf beyond a spillway.
+        const line = Math.min(top - .15, Math.max(high + .12, floor + .06));
+        const toe = Math.min(line - .12, Math.max(low - .36, floor + .05));
+        const out = spill ? 0 : 2.4 + 3.6 * hash(s, d);
+        const shoulder = spill ? top : top + 1.3 + 3 * hash(s, 'hill' + d);
+        const row = [
+          point(-2.2, floor - .05), point(-1.14, toe), point(-.27, line),
+          point(-.27, top), point(out, shoulder), point(out + (spill ? .02 : 4.6), shoulder - .24),
+          point(out + (spill ? .02 : 7.5), -12),
+        ];
+        if (!prev) headland(s, edge, -1, row);
+        if (s === end) headland(s, edge, 1, row);
+        if (prev) for (let i = 0; i < colors.length; i++) {
+          const a = d < 0 ? i + 1 : i, b = d < 0 ? i : i + 1;
+          bank.quad(prev[a], prev[b], row[b], row[a], colors[i]);
+        }
+        prev = row;
+      }
+      emit(bank, { solid: true, doubleSided: true });
+    }
+  }
   // Give shallow water a bed rising continuously through the exit.
-  function pool(nm, rows, y, exit, top, tide) {
-    poolSurface(nm, rows, y, tide);
+  function pool(nm, rows, y, exit, top) {
+    poolSurface(nm, rows, y);
     const end = rows.at(-1)[0], low = y - 3.85;
     ribbon(nm + ' · ford', rows.map(([s, l, r, bed]) => [
       s, bed ?? lerp(low, top, Math.max(0, (s - exit) / (end - exit))), l - .18, r + .18
@@ -307,6 +367,6 @@ export function layout() {
   return {
     plan, parts: components, scene, wire, p, yaw, add, emit, ledge, spring, crumble,
     box, stack, row, cache, fruit, trail, cp, foe, water, stripe, shot, spine,
-    ribbon, step, rail, pool, poolSurface, gauges, drift, glide, finish,
+    ribbon, step, rail, pool, basin, gauges, drift, glide, finish,
   };
 }

@@ -21,7 +21,7 @@ The numbers in the plan are checkpoints. Press **M** to show the debug controls 
 
 | Start at | Look for | Try this |
 | --- | --- | --- |
-| Spawn | Two flooded footprints | Skip across the toes. For the life, climb the right bank of the second print and cut back across the water. If you miss, swim out through the gap in the rim. |
+| Spawn | Two flooded footprints | Skip across the toes. For the life, follow the right bank down into the second print and back up to the mint ledge. If you miss, swim past the last toe and walk up the shallows. |
 | 1 | The stamping feet | Cross diagonally between the falling feet. The lower shelf under the left ankle is a second way across. |
 | 2 | Split trunk | Take the left branch over the lower path to the nest. The right branch passes underneath and ends at a spring. Spin the bridge open or jump along the loose bark. |
 | 3–4 | The oxbow and dam | Jump up the water jets on the inside of the bend, or follow the long ledge into the waterfall. Try the held bounce to the fig on the right. |
@@ -37,13 +37,13 @@ The numbers in the plan are checkpoints. Press **M** to show the debug controls 
 
 ## Riding the flood
 
-Three pools change while you play. Watch the striped poles and the white ripples. When the water rises, it lifts the remaining boxes. They drift across at the crest, then settle as the water drains. Each pool cycles through three arrangements. A box you broke stays broken. A retry starts the wave over and keeps the boxes you banked.
+All three pools sit below the trail. You can wait on the dry approach and watch the water climb the striped poles. White ripples show which way the current will carry you. When the water rises, it lifts the remaining boxes. They drift across at the crest, then settle as the water drains. Each pool cycles through three arrangements. A box you broke stays broken. A retry starts the wave over and keeps the boxes you banked.
 
 | Pool | One cycle | What to watch |
 | --- | ---: | --- |
 | Second footprint, before checkpoint 1 | 10.1 s | The first wave takes the three wooden boxes from the toe to the right bank. The next splits them across both paths. Follow the first load to the extra life. |
 | Hippos, checkpoint 11 | 12 s | Two floating Nitros cross the swim lanes. Pull left against the current to swim behind the first charge and climb out beside the green switch. Or use the diagonal of wooden boxes to jump there. The switch clears the charges here and downstream. The first wave leaves two boxes beside it. The right channel lets you swim past both charges. |
-| Outside bend, checkpoint 13 | 12.85 s | The water drops 6.35 m, exposing the left rim and the toes on the right. The next flood carries the boxes onto the rim. If it catches you there, **swim right**. Treading water lets the current carry you over the left edge. Look for the shallow ramp beside the high toe if you miss your jump. |
+| Outside bend, checkpoint 13 | 12.85 s | The water drops 6.35 m, exposing the left rim and the toes on the right. The next flood carries the boxes onto the rim. If it catches you there, **swim right**. The current spills through the notch in the left bank into the gorge. Miss the high toe and you can follow the fruit up the slope beside it to the fourth toe. |
 
 Miss the jump off the moving hippo? Swim right around the next back or press and release Jump again once you are in the water. Just beyond checkpoint 13, stop at the lip above the water to watch the crossing change. After the second wave, one box sits on the rim and the other two are back on the first toe.
 
@@ -59,7 +59,7 @@ The [course JSON](../src/levels/sunset-safari-greybox.json) and [Willowmill Cach
 
 Groups 01–21 contain the playable sections. Groups 22–28 hold the landmarks. Group 29 contains the surface marks and group 30 contains the steering lane and most of the camera views. The powder switch and its outline boxes share group 51.
 
-Select the water mesh to edit the rise, timing and current. Select a floating box to edit its second and third stops. The offsets use world X and Z from the first position, which you can move with the box. Duplicate the pool and boxes together to give the copy its own clock. See [playable water](LEVEL_FILE_FORMAT.md#playable-water) for the data format.
+Select the water mesh to edit the rise, timing and current. Keep the highest mark below both ends of the crossing. The solid bed slopes up to meet the exit. Only the low notch beside the outside rim should overflow. Select a floating box to edit its second and third stops. The offsets use world X and Z from the first position, which you can move with the box. Duplicate the pool and boxes together to give the copy its own clock. See [playable water](LEVEL_FILE_FORMAT.md#playable-water) for the data format.
 
 The layout in [the course tools](../tools/sunset-safari-greybox/) uses metres along the route, height and offset to the right. The horizontal plan is 2,343 m long. Heights distinguish the two passes through the ford and those around the tree. The lane samples the path at intervals of at most 2.75 m. Fourteen local views blend in and out without changing the controls. The camera rises over the first print so a swimmer stays visible behind the toes. A lower view in the second print looks up the bank towards the exit. At the hippos the view dips to face the approaching Nitro, then rises around the bend so you can see behind the switch island.
 
@@ -77,6 +77,6 @@ node tools/sunset-safari-greybox/map.mjs > docs/SUNSET_SAFARI_GREYBOX.svg
 
 With no output path the builder checks the last generated file’s hash before writing to the editable course. The map reads the saved course. The pilot uses the game’s Level and Player, supplies stick and button inputs, and runs at the fixed physics rate. `--from` and `--to` select stretches **1–23**. Stretch 1 starts at spawn and stretch 23 starts at checkpoint 22. `--delay` waits a number of frames before moving.
 
-The ordinary run takes the low fork and the moving paddles at Willowmill. `--early` sets how many metres before a marked lip the pilot releases a charged jump. The default is 0.52 m. `--all` also visits Willowmill Cache, breaks all 206 counted boxes including checkpoints and bonus boxes, and collects the crystal. `--tides` checks all nine layouts, swimming against the current, washout, the switch and a checkpoint retry. `--rail=horn`, `--rail=whisker`, `--rail=left` and `--rail=right` each start at the checkpoint before a grind. The last two runs also check that the board lands in water and reaches the gate.
+The ordinary run takes the low fork and the moving paddles at Willowmill. `--early` sets how many metres before a marked lip the pilot releases a charged jump. The default is 0.52 m. `--all` also visits Willowmill Cache, breaks all 206 counted boxes including checkpoints and bonus boxes, and collects the crystal. `--tides` traces the banks at high water and checks the spillway, all nine layouts, swimming against the current, washout, the switch and a checkpoint retry. `--rail=horn`, `--rail=whisker`, `--rail=left` and `--rail=right` each start at the checkpoint before a grind. The last two runs also check that the board lands in water and reaches the gate.
 
 The camera test samples the heading, local views and spring camera every four frames. It measures rotation between checkpoints 17 and 19, checks for abrupt turns and casts rays to the runner’s chest and head. Moving actors, the animated pose and browser presentation effects still need visual playtesting.

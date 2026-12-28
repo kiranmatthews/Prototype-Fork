@@ -21276,3 +21276,51 @@ the rope. A missed boost landed back on the stairs. Dying in the blast
 restored the whole stack. After collecting the crystal, falling in the
 next pool restored the boxes but kept the crystal through the finish gate.
 Level checks, the production build and the release size check passed.
+
+## 2026-12-28 — Lowering the three pools in Sunset Safari
+
+**About 6½ minutes from the request to a playable first pass** (08:08:14
+to 08:14:42 UTC). Both routes through each pool reached the next checkpoint
+by 08:15:57.
+
+The second footprint sits 3.1 m lower, the hippo wallow 2.25 m lower
+and the outside bend 6 m lower. Each crossing has a dry approach, a solid
+bed, sloping clay banks and a climb out of the water. The left bank at
+the bend has one low notch. It holds water when the toes are exposed and
+spills into the gorge when the rim floods. The tide clocks, currents and
+three crate layouts per pool are unchanged.
+
+After missing the high toe, a swimmer could catch on the side of the
+fourth toe. Extending the clay ramp to the top let all five approaches
+reach checkpoint 14. The camera kept the player in frame at 16:9 and 4:3.
+
+The tide test traces the banks at high water. It caught a deliberate
+1.5 m overfill in each test copy. All 27 resting positions for the nine
+wooden boxes have solid ground under them.
+
+Standing on the approaches for a full cycle left at least 0.57 m, 2.45 m
+and 3.27 m of clearance above the water. All three runs then reached
+the next checkpoint. The last pool checks distance in three dimensions,
+so its trigger reaches 15.75 m to start the drain in the same place as
+before, a metre after checkpoint 13.
+
+The ordinary route finished in 3:58.95. The collection route finished in
+4:15.37 with the crystal, 179 course boxes and 27 bonus boxes. Both
+routes passed all 22 checkpoints.
+
+I tried the swim exits at eight start times per pool. At the footprint
+the waterline moved more than six metres along the bank. All eight runs
+walked out there and all eight cleared the right channel in the wallow.
+At the bend seven runs crossed cleanly. In the other run a swimmer hit
+a wooden box and swam into the second Nitro. Retrying that wave and
+turning right 0.58, 0.75 or 1.05 seconds after hitting the wood cleared
+both Nitros. All three runs went up the slope to the fourth toe.
+
+The first browser pass exposed the end of a water surface beyond the
+hippos. I extended the banks past the speed pad on both sides. In
+Chromium at MAX the opening reached checkpoint 1 with ten boxes. The
+continuous run from the hippos through the lagoon and down the bend
+had 14 boxes at checkpoint 12, 22 at 13 and 33 at 14.
+
+The level checks, focused tide tests, production build and release size
+check passed. The campaign level and movement settings are unchanged.

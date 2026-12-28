@@ -184,7 +184,10 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
       if (rail.stretch === 23) assert(paddle > 10, 'Missed the pool');
     }
     if (from <= 14 && to >= 14) {
-      assert(low < 10.4 && nextFlood > 16.65, 'The bend must drain and flood again');
+      const bend = entry.data.components.find(c => c.tide?.id === 3);
+      const lowMark = bend.p[1] + bend.vertices[1];
+      assert(Math.abs(low - lowMark) < .05 && Math.abs(nextFlood - lowMark - bend.tide.rise) < .05,
+        'The bend must drain and flood again');
     }
     if (to > checkpoints.length) assert.equal(p.state, 'finished', 'Missed the finish gate');
     console.log('Camera rotation', Math.round(camera.degrees), 'degrees, peak yaw and pitch',

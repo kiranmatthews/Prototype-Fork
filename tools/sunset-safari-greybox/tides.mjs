@@ -1,8 +1,43 @@
 // Dedicated fixed-step checks for the three pools. Run with play.mjs --tides.
 import assert from 'node:assert/strict';
-import { driver } from './driver.mjs';
+import { BufferGeometry, EdgesGeometry, Float32BufferAttribute, Raycaster, Vector3 } from 'three';
+import { driver, measure } from './driver.mjs';
 import { bearing } from './kit.mjs';
 import { checkpoints, route } from './ride.mjs';
+
+// Trace the perimeter of each flat water mesh against the collision
+// geometry. At high water only the outer bend can drain into the gorge.
+function checkBanks(level, plan, water) {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  const a = new Vector3(), b = new Vector3(), point = ray.ray.origin;
+  let spill = false;
+  for (const c of water) {
+    const pool = new BufferGeometry();
+    pool.setAttribute('position', new Float32BufferAttribute(c.vertices, 3));
+    pool.setIndex(c.indices);
+    const edges = new EdgesGeometry(pool);
+    const ends = edges.getAttribute('position');
+    const low = c.p[1] + c.vertices[1], crest = low + c.tide.rise;
+    for (let i = 0; i < ends.count; i += 2) {
+      a.fromBufferAttribute(ends, i);
+      b.fromBufferAttribute(ends, i + 1);
+      const steps = Math.ceil(a.distanceTo(b) / .25);
+      for (let j = 0; j <= steps; j++) {
+        point.lerpVectors(a, b, j / steps);
+        point.set(point.x + c.p[0], crest + 10, point.z + c.p[2]);
+        const ground = level.raycastGround(ray)[0]?.point.y;
+        if (ground >= crest) continue;
+        const { s, u } = measure(plan, point, 1425);
+        assert(c.tide.id === 3 && s > 1418 && s < 1432 && u < -16 && ground > low,
+          c.nm + ' leaks at ' + point.x.toFixed(2) + ', ' + point.z.toFixed(2));
+        spill = true;
+      }
+    }
+    edges.dispose();
+    pool.dispose();
+  }
+  assert(spill, 'The flood has no outlet on the outside bend');
+}
 
 function cycle(level, tide, dt, point) {
   level.reset(true);
@@ -50,6 +85,7 @@ export function testTides(level, p, dt, play, normalize) {
   assert.equal(water.length, 3);
   assert.equal(crates.length, 13);
   assert.equal(level.tides.length, 3);
+  checkBanks(level, plan, water);
   // Test the same strict importer used for edits, on a small subset.
   const small = { v: 1, name: 'Pool', spawn: [0, 1, 0], killY: -50,
     components: [water[0], crates[0], components.find(c => c.t === 'gate')].map(({grp, ...c}) => c) };
@@ -161,5 +197,5 @@ export function testTides(level, p, dt, play, normalize) {
     if (lane === 'left') assert(level.checkpoints[11].active && clear(), 'Swim to the switch blocked');
     if (lane === 'right') assert(level.checkpoints[11].active && !hit, 'Outside swim lane blocked');
   }
-  console.log('PASS three layouts per pool, swimming, washout, Nitro hit and escape, switch, collision and checkpoint state');
+  console.log('PASS high-water banks and spillway, three layouts per pool, swimming, washout, Nitro hit and escape, switch, collision and checkpoint state');
 }
