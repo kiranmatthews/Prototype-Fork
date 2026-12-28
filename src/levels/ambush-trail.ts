@@ -503,6 +503,9 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   guard(400, 'grunt', 2247, 152, -26, .2, .5, 8);
   grade('Sanctuary · dip', 2256, 2267, 151, 10, -26, -27.55);
   grade('Sanctuary · home', 2267, 2280, 152, 11, -27.55, -26);
+  // Leave room to ride past the pad for the gem and turn back. At the
+  // speed out of the dip a late brake can carry the board to 2309.
+  floor(68, 2280, 2314, 152, 14, -26);
   trail([2172,151,-24.8], [2179,149.5,-23.8], [2186,149.5,-22.2], [2192,149.2,-21.2],
     [2177,155.7,-24.8], [2184,156.4,-24.8], [2191,156.4,-24.8],
     [2198,156.4,-24.8], [2204,156.4,-24.8], [2210,156.4,-24.8], [2216,156.4,-24.8],

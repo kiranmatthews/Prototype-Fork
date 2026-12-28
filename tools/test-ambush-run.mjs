@@ -1,9 +1,10 @@
 // Run with node tools/test-ambush-run.mjs for all the main-course boxes.
 // Use --fast to stay on the board through the market and take the bowl.
-// The separately loaded Quayside room has its own pilot.
+// Use --bonus to take the Quayside detour and collect the gem at 205.
 import assert from 'node:assert/strict';
-import {withBlockworksRuntime} from './blockworks-runner.mjs';
-import {runAmbushRail,runAmbushCrossing} from './ambush-pilot.mjs';
+import {normalizeGameInput,withBlockworksRuntime} from './blockworks-runner.mjs';
+import {runAmbushRail,runAmbushCrossing,runQuaysideBonus} from './ambush-pilot.mjs';
+import {runInputPilot} from './test-puzzle-trilogy.mjs';
 
 const clamp=x=>Math.max(-1,Math.min(1,x));
 function balance(p){
@@ -11,7 +12,7 @@ function balance(p){
  return p.balanceAge<.08||Math.abs(lean)<.05?0:-Math.sign(lean);
 }
 
-function* tour(r,fast){
+function* tour(r,fast,bonus=false){
  const {p,l}=r;
  const d=()=>-p.pos.z;
 
@@ -86,8 +87,16 @@ function* tour(r,fast){
    path:[[1124,-2.8]],steer:(_,a)=>a>1097&&p.state!=='grind'?{moveX:0}:{}});
   yield* dismount();
   yield* go(1143,{path:[[1143,1.1]],spins:[1139]});
-  yield* go(1236.8,{spins:[1174.2,1207.5,1226.85],jumps:[1157.5,1165.9],
-   path:[[1156,1.1],[1186,-1.1],[1218,2.35],[1227.2,.7],[1239,2.35]]});
+  if(bonus){
+   // Send the guard down the centre, then jump left onto the stone.
+   yield* go(1182,{spins:[1174.2],jumps:[1157.5,1165.9],path:[[1156,1.1],[1187,-1.1]]});
+   yield* go(1192,{path:[[1192,-3.95]],jumps:[1183.3]});
+   assert.equal(p.bonusCrates,l.bonusCrateTotal,'return from Quayside');
+   yield* go(1236.8,{spins:[1207.5,1226.85],path:[[1218,2.35],[1227.2,.7],[1239,2.35]]});
+  }else{
+   yield* go(1236.8,{spins:[1174.2,1207.5,1226.85],jumps:[1157.5,1165.9],
+    path:[[1156,1.1],[1186,-1.1],[1218,2.35],[1227.2,.7],[1239,2.35]]});
+  }
  }
  yield* runAmbushRail(r,{entry:1237,end:1408,turns:[[1297,-1],[1338,1]],charge:true});
  yield* go(1552,{spins:[1412.5,1465.7,1524.9,1537.3],charges:[[1426,1440],[1456,1553]],grinds:[[1487,1517]],
@@ -158,7 +167,17 @@ function* tour(r,fast){
   yield* go(2169,{path:[[2145,157.5],[2170,152]],spins:[2133.3,2162.3],jumps:[2123.3]});
  }
  yield* go(2242,{path:[[2189,149.5],[2243,152]],grinds:[[2186.5,2236]]});
- yield* go(2311,{path:[[2272,152],[2287,154.1],[2312,152]],spins:[2244,2286.4],jumps:[2289.2]});
+ if(bonus){
+  // Take the gem at speed. Brake late on the shoulder, then come
+  // back for the pad. Narrowing the stone here used to lose the run.
+  yield* go(2303,{path:[[2271,152],[2312,155.25]],spins:[2244,2286.4]});
+  assert.ok(p.gemEarned&&p.freeSkate&&p.speed>14,'rolling pickup beside the finish');
+  yield* dismount();
+  yield* walkTo(154.7,2295);
+  for(let i=0;i<150&&p.state!=='finished';i++)yield {moveX:-1,jumpHeld:i<3};
+ }else{
+  yield* go(2311,{path:[[2272,152],[2287,154.1],[2312,152]],spins:[2244,2286.4],jumps:[2289.2]});
+ }
 }
 
 // Watch the direction of the platform, so either arrival phase works.
@@ -183,17 +202,58 @@ function* rideLift(p,l){
  }
 }
 
-const fast=process.argv.includes('--fast');
+// The browser normally suspends the course during the transfer. Run the
+// linked room on the same player and bank only the boxes actually broken.
+async function visitQuayside({p,l,server,scene,Level,dt}){
+ const {resolveBonusLevel}=await server.ssrLoadModule('/src/levels/themed-bonuses.ts');
+ const {mergeCompletedBonusInventory}=await server.ssrLoadModule('/src/campaign.ts');
+ const source=resolveBonusLevel('test');
+ p.bankFlyingFruit();
+ const state=p.captureRunState(),fruit=p.captureIdleFruit(),back=l.bonusReturnPoint();
+ l.setActive(false);
+ const room=new Level(scene,{id:'bonus:test',name:source.name,data:source});
+ let previous={},frames=0;
+ try{
+  p.respawn(room,true,true);
+  p.bonusMode=true;p.uberTimer=state.uberTimer??0;p.lives=0;p.fruit=0;
+  const result=runInputPilot({p,l:room,source,frame:0,tick(sample){
+   const input=normalizeGameInput(sample,previous);
+   previous={...input};
+   p.step(dt,input,room);room.update(dt);p.flushLevelCrateRewards(room);p.commitRenderStep(room);
+   this.frame++;
+   assert.ok(!p.warpedThisStep&&!p.isBailing&&p.state!=='dead','Quayside interrupted');
+  }},runQuaysideBonus);
+  assert.equal(result.state,'finished');assert.equal(result.deaths,0);
+  assert.equal(p.cratesBroken,l.bonusCrateTotal);
+  p.bankFlyingFruit();
+  Object.assign(state,mergeCompletedBonusInventory(state,p),{bonusCrates:p.cratesBroken});
+  frames=result.frames;
+ }finally{
+  room.dispose(l);l.setActive(true);
+ }
+ p.resumeSuspendedLevel(l,back,state);p.restoreIdleFruit(fruit);
+ l.activateBonusCheckpoint(back,state.cratesBroken,state.fruit,state.points);
+ return frames;
+}
+
+const fast=process.argv.includes('--fast'),bonus=process.argv.includes('--bonus');
+assert.ok(!(fast&&bonus),'Choose either the fast route or the full collection route');
 await withBlockworksRuntime(async r=>{
  const {p,l}=r;
  const {camYawOf}=await r.server.ssrLoadModule('/src/replay.ts');
  const rails=new Set(),yaw=camYawOf({x:0,z:-1});
- for(const input of tour(r,fast)){
+ let bonusFrames=0;
+ for(const input of tour(r,fast,bonus)){
   p.camDir.set(Math.sin(yaw),0,Math.cos(yaw));
   const frame=r.tick(input);
   if(frame.rail!==null)rails.add(frame.rail);
   if(p.warpedThisStep||p.isBailing||p.state==='dead'||p.state==='hang')
    throw Error('Interrupted at '+JSON.stringify(frame));
+  if(l.consumeBonusLanding(p.pos,{enabled:true,grounded:p.grounded,rising:p.vVel>.2,
+   jump:frame.input.jumpPressed||frame.input.jumpReleased})){
+   assert.ok(bonus&&!bonusFrames,'unexpected bonus landing');
+   bonusFrames=await visitQuayside(r);
+  }
  }
  const banks=l.checkpoints.filter(c=>c.active).length;
  assert.equal(p.state,'finished');
@@ -207,7 +267,13 @@ await withBlockworksRuntime(async r=>{
   assert.equal(banks,l.checkpoints.length);
   assert.equal(p.cratesBroken,l.totalCrates-l.bonusCrateTotal);
  }
- console.log('PASS Uga Ambush',JSON.stringify({frames:r.frame,seconds:r.frame*r.dt,rails:rails.size,
-  checkpoints:banks,boxes:p.cratesBroken,crystal:p.hasCrystal,deaths:p.totalDeaths}));
+ if(bonus){
+  assert.ok(bonusFrames>0&&p.gemEarned);
+  assert.equal(p.cratesBroken+p.bonusCrates,l.totalCrates);
+ }
+ const frames=r.frame+bonusFrames;
+ console.log('PASS Uga Ambush',JSON.stringify({frames,seconds:frames*r.dt,rails:rails.size,
+  checkpoints:banks,boxes:p.cratesBroken,crystal:p.hasCrystal,deaths:p.totalDeaths,
+  ...(bonus?{bonusFrames,bonusBoxes:p.bonusCrates,total:l.totalCrates,gem:p.gemEarned}:{})}));
 },{modulePath:'/src/levels/carlisle-coast.ts',source:m=>m.CARLISLE_COAST_LEVEL,
  levelId:'test',endlessDeaths:false,controlFrame:()=>({x:0,z:-1}),maxFrames:16000});

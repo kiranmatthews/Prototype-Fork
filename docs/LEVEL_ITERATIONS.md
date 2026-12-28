@@ -20758,3 +20758,15 @@ separate Quayside run earned its gem with 25 out of 25. With `--fast`
 the rider kept the board from the bowl through both presses and
 finished in 2:20.05 with 154 boxes. Neither full run used a checkpoint
 skip or lost a life.
+
+The first trip through Quayside and back exposed a problem after the
+last switch. The rider collected the gem beside the finish at 16 m/s,
+then ran out of stone while braking. The shoulder now stays wide past
+the pad and extends four metres further. Turning left off the switch
+lets the rider take the gem and finish in one ollie. A late turn leaves
+room to stop and jump back onto the pad.
+
+`node tools/test-ambush-run.mjs --bonus` tests the late stop. The run
+entered Quayside with 83 boxes, banked all 25 in the room and reached
+the gate with 205/205, the crystal and the box gem. The rider used
+15 rails and hit all 14 checkpoints without a skip or a death.

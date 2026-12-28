@@ -31,6 +31,12 @@ await withBlockworksRuntime(async r=>{
   assert.ok(lip(next,1)-lip(here,-1)>.075,'distinct landing from '+here.nm);
  }
  assert.equal(cameraViewAt(l.cameraPresentationViews,3,-22.9,-1645),null,'look ahead through the bowl');
+ // A 16 m/s board can pass the warp pad to claim the all-box gem on
+ // the right. The old shoulder ended under the rider before it stopped.
+ for(const x of [154.6,155.5,156.4])for(let d=2293;d<=2310;d+=.5){
+  const y=l.nearbyFloorY(x,-d,-26);
+  assert.ok(y!==null&&Math.abs(y+26)<.05,'braking room beside the gem at '+[x,-d]);
+ }
  const stage=q=>{p.respawn(l,true,false,{position:new THREE.Vector3(...q),heading:new THREE.Vector3(0,0,-1)});r.stepFor(20);assert.ok(p.grounded);};
  for(const late of [0,-5,5]){
   stage([-5,-8.9,-1630]);

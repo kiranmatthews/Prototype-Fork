@@ -72,6 +72,9 @@ protectedPoints.push([149,-26,-1817], [149,-26,-1822], [155,-26,-1852], [155,-26
 // A long diagonal ollie off the right stall still carries left after
 // the timber ends. Keep that run-out continuous into the left pier.
 protectedPoints.push([146,-26,-2037], [146,-26,-2043], [146,-26,-2049], [146,-26,-2054]);
+// The gem spawns beside the pad. Keep the stone flat all the way
+// through that line, including the braking distance beyond the gate.
+for(const d of [2293,2298,2303,2308,2311])protectedPoints.push([156.7,-26,-d]);
 const sculpted:CustomComponent[]=[];
 const floorAtNative=(c:CustomComponent,x:number,z:number):number|null=>{
  if(c.t==='platform'&&c.s&&Math.abs(x-c.p[0])<=c.s[0]/2+.01&&Math.abs(z-c.p[2])<=c.s[2]/2+.01)return c.p[1]+c.s[1]/2;
