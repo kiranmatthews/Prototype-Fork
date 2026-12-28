@@ -70,22 +70,30 @@ export function checkTurns(l, THREE, cameraViewAt) {
 
 // Watch each floating rail through one actual recycle. The steel and the
 // grind nodes travel together, and the reset must impart no velocity.
-export function watchCurrent(l) {
+export function watchCurrent(l, source) {
   const pending = new Map();
+  const launch = source.components.find(c => c.nm === 'Salmon · launch');
+  const lip = launch.p[0] + launch.s[0] / 2;
+  const upstream = l.movingRails.filter(m => m.rail.object.userData.sourceName?.startsWith('Salmon · upstream'));
+  assert.equal(upstream.length, 3);
   for (const m of l.movingRails) {
     if (!m.rail.floating) continue;
     assert.ok(!m.rail.walkable && m.amp > 0 && m.speed > 0);
     const offset = m.object.position;
     pending.set(m, { base: m.rail.points[0].clone().sub(offset), x: offset.x });
   }
-  assert.equal(pending.size, 8);
+  assert.equal(pending.size, 9);
   return () => {
+    if (!pending.size) return;
+    assert.ok(upstream.filter(m => m.rail.grindable).length >= 2, 'No second upstream catch');
     for (const [m, prev] of pending) {
       const { position } = m.object;
       const point = m.rail.points[0];
       assert.ok(Math.hypot(point.x - prev.base.x - position.x, point.y - prev.base.y - position.y,
         point.z - prev.base.z - position.z) < 1e-6, 'Separated grind line');
       if (position.y <= -1) assert.ok(!m.rail.grindable, 'Underwater catch');
+      if (upstream.includes(m) && position.x < 0 && !m.rail.grindable)
+        assert.ok(m.rail.points.at(-1).x <= lip, 'Salmon bar sank in open water');
       if (position.x > prev.x) {
         assert.ok(!m.rail.grindable && position.y < -1 && !m.lastDelta.lengthSq(), 'Upstream teleport');
         pending.delete(m);

@@ -1,7 +1,7 @@
-# Waterfall Climb (Grey Box)
+# Limewire Lakes (Grey Box)
 
-Play [Waterfall Climb](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=waterfall-climb-greybox)
-or choose **Waterfall Climb (Grey Box)** in MENU. The 1,815 m route climbs 160.7 m from the first
+Play [Limewire Lakes](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=waterfall-climb-greybox)
+or choose **Limewire Lakes (Grey Box)** in MENU. The 1,815 m route climbs 160.7 m from the first
 stone to the gate. The chase camera follows the bends, pulling out for three climbs along the cliff.
 With debug controls visible, K and L move between checkpoints.
 
@@ -32,10 +32,11 @@ comes out of the side waterfall every 3.2 seconds. Run up as the first bar appro
 the white arrow. It carries you left, and the second one drifts into your path during
 the jump. You can make both catches holding Up. Brake on the stone for the boxes.
 
-**Salmon Run, scene 15.** Brake on the little shelf after the moss. Run right and meet
-the oncoming rail. The current eats into the distance of each grind. Watch for the
-ripples beside the flower as you jump to the second bar. Catch the new one as it comes
-up, then pop off the third grind onto the pink leaf. A new bar arrives every 4.9 seconds.
+**Salmon Run, scene 15.** Brake on the stone after the moss. Start running right when
+the near end of a bar is about half a rail length from the ledge. Link three grinds.
+The current carries each bar all the way under the launch stone. A new one surfaces
+beside the far slope every 4.5 seconds. On the last jump, keep going right. A short
+landing slides down the moss into the same pink spring as a long one.
 
 ## Following the bends
 
@@ -74,8 +75,8 @@ and start at spawn or the scene’s checkpoint. They measure horizontal travel a
 | 1,072 | 12. Two boats | The boats run in opposite phases. Four boxes are on the left. Either boat leads to the same landing. |
 | 1,151 | 13. Figure eight | Two currents turn opposite ways. Ride the outside for a quick crossing. For the boxes, leave both orbits and visit their centres. |
 | 1,226 | 14. Underflow | Drop the lock, slide left to a drifting leaf and take the opposite bank right into the light. |
-| 1,379 | 15. Salmon run | Link three grinds against the current. Jump from the last bar to the flower that throws you up to the overlook. |
-| 1,441 | 16. Eye of the falls | Look for the crystal above the steps before descending. A normal bounce carries you right. The upper branch of fruit curves back left. |
+| 1,379 | 15. Salmon run | Link three grinds against the current. Pop onto the moss or straight to the flower that throws you up to the overlook. |
+| 1,441 | 16. Eye of the falls | Look for the crystal above the steps before descending. A normal bounce carries you right. The upper branch of fruit curves left to the TNT. |
 | 1,522 | 17. Two falling doors | Knock the first door down in the air. The second falls into place as a moss slide while you rise. Brake on the long leaf for a shot at the high life. |
 | 1,685 | 18. The fountain | One jump starts three consecutive launches. Keep moving right. Both normal and boosted bounces clear the cascade. |
 | 1,743 | 19. The source | The highest spring throws you over the river's lip. Spin through the hanging three, slide home and take the last four on the stone. |
@@ -93,13 +94,19 @@ of the eight, jump in and hit the `!` to fill the outlines on the upper island. 
 leaf out. Check the left side of the stone between the circles for another three boxes.
 The switch and its five targets share group 113. Falling before the next checkpoint resets them.
 
-**Eye of the falls.** From the overlook, walk down three steps under the gold balcony.
-Jump to the pink leaf, boost and steer back left in the air to land on the balcony.
-For the return, drop right onto the same flower and ride the bounce to the far bank.
-Both routes feed into the narrow moss shelf beyond it.
+**Eye of the falls.** Walk down the steps under the two gold balconies. Jump onto the
+pink leaf and hold Jump through contact. Steer back left to land on the sandstone end
+of the lower balcony. Jump onto the red TNT and use the rebound to get back onto
+the sandstone. Wait there through the three-second fuse and the blast.
 
-The course has 82 breakable boxes in 23 clusters plus 18 checkpoint boxes. The switch does
-not count. The original greybox bonus adds 46 for **146 total**. All pickups and times
+The blast trips the green switch under the stack and clears all nine Nitro crates.
+Jump left over the spent switch to grab the rope, or land on its metal lid and jump from
+there. Hold **Up** to climb. Jump right near the top, collect the crystal and jump
+right again onto the same pink leaf.
+Ride the bounce to the far bank. Both routes feed into the narrow moss shelf beyond it.
+
+The course has 92 breakable boxes and 18 checkpoint boxes. Switches are uncounted.
+The original greybox bonus adds 46 for **156 total**. All pickups and times
 stay outside campaign progress.
 
 ## Racing for gold
@@ -112,7 +119,9 @@ The targets for the longer route are **3:25** for gold, **4:10** for silver and 
 ## Editing and testing
 
 Edit [the level data](../src/levels/waterfall-climb-greybox.json) directly or export it from
-the editor. Earlier local copies move aside as **Old Waterfall Climb**. The
+the editor. The original `waterfall-climb-greybox` ID keeps play links and editor
+saves working. A local copy of the old monochrome layout moves aside as
+**Old Limewire Lakes**. The
 [bonus room](../src/levels/waterfall-climb-greybox-bonus.json) is a separate file.
 Groups 101–104 hold the riverbanks and curtains. Group 105 contains the steering lane,
 the six camera views and the boundaries between river and cliff. Moving the ordinary
@@ -140,19 +149,22 @@ The tests read the level data through the game. Before driving, the main-course 
 checks every leaf against its water polygon at 48 phases and follows the same camera
 cursor through all of the turns at three heights. The latter catches a bad first frame
 when leaving a long side view. The pilot also tracks the bars through their underwater
-reset and checks for linked grinds on distinct bars at each transfer.
+reset and checks for linked grinds on distinct bars. At Salmon Run it checks that at
+least two bars stay live, each outgoing bar sinks under the stone and the next catch
+is available before takeoff.
 
 From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with any of these options.
 
 | Options | Check |
 |---|---|
 | No options | Direct route from spawn to gate, skipping the crystal |
-| `--all` | All 100 main boxes and the crystal |
+| `--all` | All 110 main boxes and the crystal |
 | `--all --board` | The same full route with all three downhill clusters taken on the board |
 | `--trial` | Touch the stopwatch, ride the board down the right lane and beat the gold time |
 | `--bonus` | All 46 boxes and the return gate in the separate room |
 | `--from=3 --to=3 --entry=-12` | Start the Kingfisher run-up 12 frames early and take both bars. |
-| `--from=15 --to=15 --entry=12` | Start the Salmon Run approach 12 frames late and reach the overlook in three grinds. |
+| `--from=15 --to=15 --entry=60` | Start the Salmon Run approach one second late and reach the overlook in three grinds. Use `--entry=-60` for an early start. |
+| `--from=16 --to=16 --all --keys` | Light the fuse, clear the Nitro, climb the rope and rejoin the course with the crystal. |
 | `--from=11 --to=12 --board` | Board carve into the right lane, dismount and ferries. Add `--all` for the cargo lane. |
 | `--keys --high --clock=1.4` | Digital directions, a held fountain chain and a different starting phase |
 

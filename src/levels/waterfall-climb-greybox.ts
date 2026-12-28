@@ -1,4 +1,4 @@
-// Waterfall Climb (Grey Box) is an independent layout for playtesting and the Unreal port.
+// Limewire Lakes (Grey Box) keeps its original level ID for play links and editor saves.
 // A curved steering lane follows the river between three side-on climbs.
 // Edit waterfall-climb-greybox.json by hand or export it from the editor. Its numbered
 // groups, colour key and movement tests are described in docs/WATERFALL_CLIMB_GREYBOX.md.

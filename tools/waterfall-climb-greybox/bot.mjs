@@ -78,7 +78,7 @@ await withBlockworksRuntime(async r => {
   }
   const samples = bonus ? runWaterfallBonus(r) : inputs(p, l, { from, all, board, keys, high, late, entry, mark });
   const cargo = () => p.cratesBroken - l.checkpoints.filter(cp => cp.active).length;
-  const checkCurrent = bonus ? null : watchCurrent(l);
+  const checkCurrent = bonus ? null : watchCurrent(l, source);
   let mounted = false, boardBoxes = 0;
   for (const sample of samples) {
     if (stage > to || p.state === 'finished') break;

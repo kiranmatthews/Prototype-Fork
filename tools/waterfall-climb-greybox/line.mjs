@@ -74,6 +74,26 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
       spin: i > (twice ? 34 : 15) && i < (twice ? 41 : 22),
     }), 160);
   }
+  function* crystalClimb() {
+    yield* boost(105.5, 111, null, 104.9);
+    yield* stop(104.9);
+    const bombs = l.crates.filter(c => (c.nitro || c.tnt) && c.box.distanceToPoint(p.pos) < 12);
+    const fuse = bombs.find(c => c.tnt);
+    if (!fuse?.alive) throw Error('Missing the fuse on the balcony');
+    // Stomp the red lid, retreat right on the bounce, then watch the
+    // blast walk up the green stack. Keep spin off near the TNT.
+    for (let i = 0; i < 7; i++) yield { ...aim(100.3, 0), jump: true };
+    yield* until(() => fuse.fuse !== undefined, () => aim(100.3, 0), 90);
+    yield* until(() => p.grounded && bombs.every(c => !c.alive), () => aim(105, 0));
+    const step = l.crates.find(c => c.nitroBang);
+    if (!step?.bangUsed) throw Error('TNT did not trip the switch under the Nitro');
+    yield* until(() => s() <= 99.1, () => stick(-1));
+    yield* until(() => p.state === 'rope', i => ({ ...stick(-1), jump: i < 7 }), 80);
+    yield* until(() => p.pos.y > 110.42, () => ({ y: 1 }));
+    for (let i = 0; i < 7; i++) yield { ...stick(1), jump: true };
+    yield* until(() => p.hasCrystal, () => aim(102.4, 0), 140);
+    yield* stop(102.4);
+  }
   const m = nm => l.movers.find(k => k.mesh.name.endsWith('· ' + nm));
   const ferry = q => project(q.mesh.position.x, q.mesh.position.z, locate().d);
   const along = q => ferry(q).d - origin;
@@ -112,7 +132,7 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
       const distance = upper ? q.d - origin - edge : q.u - lane;
       // Leave room to run up. Vary the start relative to this live bar
       // independently of the clock at which the player reached the ledge.
-      const target = (upper ? 6.96 : 4) - entry * Math.abs(m.lastDelta.x);
+      const target = (upper ? 3.4 : 4) - entry * Math.abs(m.lastDelta.x);
       return distance >= target && distance < target + .1;
     }), () => ({}));
     yield* run(edge - 1.6, lane);
@@ -128,6 +148,8 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
       const left = () => p.grindDir > 0 ? rail.totalLength - p.grindT : p.grindT;
       yield* until(() => left() < .87, () => ({ jump: true }), 150);
       if (p.grindRail !== rail) throw Error('Washed out on rail ' + (bar + 1));
+      if (upper && bar < 2 && !bars.some(m => m.rail.grindable && m.rail.points[0].x > rail.points.at(-1).x))
+        throw Error('Next upstream rail still submerged at takeoff');
       yield {};
     }
     yield* until(() => p.grounded, () => stick(1), 185);
@@ -284,11 +306,8 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
   }
   if (from <= 16) {
     mark(16);
-    if (all) {
-      yield* boost(105.5, 111, null, 102.4);
-      yield* stop(102.4);
-    }
-    yield* leap(105.5); yield* leap(131); yield* leap(146);
+    if (all) yield* crystalClimb();
+    yield* leap(all ? 104.8 : 105.5); yield* leap(131); yield* leap(146);
   }
   origin = LOCK;
   if (from <= 17) {
@@ -329,7 +348,7 @@ export function* inputs(p, l, options = {}) {
       x = digital(x); y = digital(y);
     }
     if (!spin && frame >= nextSpin && p.grounded) {
-      spin = l.crates.some(c => c.alive && !c.pending && !c.bangUsed && c.box.distanceToPoint(p.pos) < 1.6)
+      spin = l.crates.some(c => c.alive && !c.pending && !c.bangUsed && !c.tnt && !c.nitro && c.box.distanceToPoint(p.pos) < 1.6)
         || l.checkpoints.some(c => !c.active && c.box.distanceToPoint(p.pos) < 1.65)
         || l.enemies.some(e => e.alive && e.spinKill && e.box.distanceToPoint(p.pos) < 2.25);
     }

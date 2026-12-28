@@ -227,7 +227,7 @@ export function reach(level, origin, side = false) {
       const { tx, tz } = frame(origin + s);
       const delta = grid * (i - (columns.length - 1) / 2) / Math.max(Math.abs(tx), Math.abs(tz));
       for (const [j, letter] of [...col].entries()) {
-        const kind = ({ w: 'wood', L: 'life', '!': 'bang' })[letter];
+        const kind = ({ w: 'wood', L: 'life', '!': 'bang', T: 'tnt', N: 'nitro', G: 'nitrobang' })[letter];
         if (!kind) throw Error('Unknown box ' + letter);
         const p = point(s, y + j * grid, u);
         p[0] += delta * (side ? tx : -tz);

@@ -99,7 +99,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     outdated: edit => !edit.greyboxColours || !!edit.groups?.some(group => group.nm === '01 · The watering hole'),
     load: () => import('./levels/sunset-safari-greybox').then(module => (
       { level: module.SUNSET_SAFARI_GREYBOX_LEVEL, bonus: module.SUNSET_SAFARI_GREYBOX_BONUS })) },
-  { id: 'waterfall-climb-greybox', name: 'Waterfall Climb (Grey Box)', parentKey: 'waterfall-climb',
+  { id: 'waterfall-climb-greybox', name: 'Limewire Lakes (Grey Box)', parentKey: 'waterfall-climb',
     bonusName: 'Bonus: The Hidden Spillway (Grey Box)',
     outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/waterfall-climb-greybox').then(module => (

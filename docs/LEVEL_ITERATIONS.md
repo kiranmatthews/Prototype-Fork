@@ -21246,3 +21246,33 @@ frames. It opens away from the player.
 
 The level, saved edit, lift, production build and release size checks passed.
 The campaign course, bonus room and movement tuning are unchanged.
+
+## 2026-12-28 — Limewire Lakes, the floating rails and the fuse shelf
+
+**About 15 minutes from request to the first playable crossing and round trip.**
+Renamed Waterfall Climb (Grey Box) to Limewire Lakes (Grey Box). Its original
+ID still opens the same level from play links and saved edits.
+
+Salmon Run now feeds three bars through the pool. A new bar rises every
+4.5 seconds. Each remains grindable for 13 seconds and disappears under
+the launch stone. At least two are always active. A short final jump
+slides down the moss onto the pink spring. The three catches worked
+across a 2.5-second range of starts sampled at quarter-second intervals.
+
+The turn into the climb reveals the rope, TNT and crystal from the overlook.
+Hold Jump on the flower and steer left. Stomp the TNT and bounce back onto
+sandstone. The blast hits the green switch in the stack and clears nine
+Nitro crates. Jump from the spent switch or clear it in one leap, climb
+the rope and jump right to the crystal. The raised pool below lets the rider
+drop straight back to the flower. A normal bounce still skips the puzzle.
+
+The keyboard pilot reached the gate with all 110 main boxes and the
+crystal. The 46 boxes in the original bonus bring the total to 156.
+The stopwatch run took the lower path and earned gold in 3:05.43.
+
+In the MAX/native release build, missing the second catch returned the
+rider to the launch stone. A double jump from the overlook fell short of
+the rope. A missed boost landed back on the stairs. Dying in the blast
+restored the whole stack. After collecting the crystal, falling in the
+next pool restored the boxes but kept the crystal through the finish gate.
+Level checks, the production build and the release size check passed.

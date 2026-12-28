@@ -8,7 +8,7 @@ import { source } from './source.mjs';
 import { crown } from './crown.mjs';
 
 const level = {
-  v: 1, crateLayoutRevision: 1, name: 'Waterfall Climb (Grey Box)', spawn: [0, 1.92, 0],
+  v: 1, crateLayoutRevision: 1, name: 'Limewire Lakes (Grey Box)', spawn: [0, 1.92, 0],
   startWarpPad: false, killY: -19, fallRecoveryDrop: 32, hugeDropBail: false,
   sky: 'day', keepPlayFog: true, cameraAirLift: .52, trampolineCamera: { weight: .38 },
   cameraRig: { camDist: 10.6, camHeight: 6.8, camPitch: 20, camFov: 60 },
