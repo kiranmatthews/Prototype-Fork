@@ -2555,6 +2555,11 @@ export class Editor {
     const prepared = prepareUserLevelChange({ id, name, data });
     if (prepared) return prepared;
     if (!normalizeCustomLevelData(data)) {
+      const orphan = data.components.find(c => c.drift && !data.components.some(p => p.tide?.id === c.drift!.pool));
+      if (orphan) {
+        this.showMessage("MISSING TIDE", "include the floating crates with their pool, or turn off their drift first");
+        return null;
+      }
       this.showMessage("CHANGE REJECTED", "values or geometry exceed safe authoring limits");
       return null;
     }
@@ -3324,6 +3329,22 @@ export class Editor {
     const previousNodes = new Set(this.selVtxs);
     const previousSecretComboGem = this.data.secretComboGem;
     if (replacing.has("comboorb")) this.data.secretComboGem = true;
+    // Duplicate the pool and its stops as a unit. A crate copied alone
+    // keeps using the clock of its original pool.
+    if (clean.some(c => c.tide)) {
+      const used = new Set(retained.flatMap(c => c.tide ? [c.tide.id] : []));
+      const ids = new Map<number, number>();
+      let free = 1;
+      for (const c of clean) if (c.tide) {
+        const old = c.tide.id;
+        while (used.has(free)) free++;
+        const id = used.has(old) ? free : old;
+        ids.set(old, id);
+        used.add(id);
+        c.tide.id = id;
+      }
+      for (const c of clean) if (c.drift) c.drift.pool = ids.get(c.drift.pool) ?? c.drift.pool;
+    }
     this.remapGroups(clean, sourceGroups);
     this.data.components = [...retained, ...clean];
     if (commit && !this.commit()) {
@@ -4096,6 +4117,8 @@ export class Editor {
       const c = this.data.components[idx];
       if (!c) continue;
       this.materializeDims(c);
+      if (c.drift) c.drift.stops = c.drift.stops.map(([x, z]) => [x * sx, z * sz]);
+      if (c.tide) c.tide.rise *= sy;
       if(c.bridgeSpan)c.bridgeSpan=c.bridgeSpan.map(a=>[
         anchor.x+(a[0]-anchor.x)*sx,anchor.y+(a[1]-anchor.y)*sy,anchor.z+(a[2]-anchor.z)*sz,
       ]) as NonNullable<CustomComponent["bridgeSpan"]>;
@@ -7366,6 +7389,8 @@ export class Editor {
       moveSetPiece(c, ([x, y, z]) => { const [tx, tz] = rot(x - cx, z - cz); return [Math.round((cx + tx) * 100) / 100, y, Math.round((cz + tz) * 100) / 100]; },
         ([x, y, z]) => { const [tx, tz] = rot(x, z); return [tx, y, tz]; }, deg);
       const [rx, rz] = rot(c.p[0] - cx, c.p[2] - cz);
+      if (c.tide) c.tide.current = rot(...c.tide.current);
+      if (c.drift) c.drift.stops = c.drift.stops.map(([x, z]) => rot(x, z));
       c.p = [
         Math.round((cx + rx) * 100) / 100,
         c.p[1],
@@ -8063,6 +8088,19 @@ export class Editor {
         if(value){c.swimDepth=4;delete c.lethal;}else delete c.swimDepth;this.renderProps();
       });
       if(c.swimDepth!==undefined)num('water depth',()=>c.swimDepth!,value=>{c.swimDepth=Math.min(100,Math.max(2,value));},.25);
+      const t = c.tide;
+      if (t) {
+        num("tide rise m", () => t.rise, v => t.rise = THREE.MathUtils.clamp(v, .01, 20), .1);
+        num("wake range m", () => t.wake, v => t.wake = THREE.MathUtils.clamp(v, 0, 200));
+        for (const key of ["low", "travel", "high"] as const)
+          num(key === "travel" ? "rise / fall s" : key + " hold s", () => t[key],
+            v => t[key] = THREE.MathUtils.clamp(v, .5, 120), .05);
+        for (const i of [0, 1] as const)
+          num("flow " + "xz"[i] + " m/s", () => t.current[i], v => {
+            const max = Math.sqrt(36 - t.current[1 - i] ** 2);
+            t.current[i] = THREE.MathUtils.clamp(v, -max, max);
+          }, .1);
+      }
     }
     // Figma-style node editing: with a shape in resize mode, grabbing a node
     // selects it and its CORNER RADIUS is editable here. Rounds the visual,
@@ -9099,17 +9137,29 @@ export class Editor {
       }
       sel.addEventListener("change", () => {
         c.kind = sel.value as CustomComponent["kind"];
+        if (c.kind !== "wood" && c.kind !== "nitro") delete c.drift;
         this.commit();
         this.renderProps();
       });
       this.propsEl.appendChild(sel);
+      const drift = c.drift;
+      if (drift) {
+        boolRow("float on tide " + drift.pool, () => !!c.drift, enabled => {
+          if (!enabled) delete c.drift;
+          this.renderProps();
+        });
+        drift.stops.forEach((stop, i) => {
+          num(`stop ${i + 2} Δx`, () => stop[0], v => stop[0] = v, .1);
+          num(`stop ${i + 2} Δz`, () => stop[1], v => stop[1] = v, .1);
+        });
+      }
       if (c.kind === "bang") {
         const note = document.createElement("div");
         note.className = "ed-dim";
         note.textContent =
           "metal switch: hit it in play to materialize the OUTLINE crates in its group (⌘G). ungrouped = fires all ungrouped outlines. never breaks, not counted";
         this.propsEl.appendChild(note);
-      } else {
+      } else if (!drift) {
         // outline state: any crate can start as a pass-through ghost
         const row = document.createElement("div");
         row.className = "ed-row";

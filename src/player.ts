@@ -1727,7 +1727,7 @@ export class Player {
   private swimEffects: SwimEffects | null = null;
   private swimFast = false; // legacy replay only
   private swimJumpAir = false;
-  private readonly swimVolume = { bottom: -Infinity };
+  private readonly swimVolume: { bottom: number; current?: THREE.Vector3 } = { bottom: -Infinity };
   private swimPlungeT = 0;
   private swimSlamAge = -1;
   private swimSlamFloor = -Infinity;
@@ -9635,7 +9635,7 @@ export class Player {
     if (this.swimSlamAge >= 0) this.swimSlamAge += dt;
     if (this.swimSlamAge > 1.24) this.swimSlamAge = -1;
     const mounted = this.paddleboarding;
-    const surface = level.swimmingSurfaceAt(this.pos.x, this.pos.z, this.pos.y);
+    const surface = level.swimmingSurfaceAt(this.pos.x, this.pos.z, this.pos.y, this.swimVolume);
     if (surface === null) {
       this.state = 'air';
       if (mounted) {
@@ -9653,6 +9653,9 @@ export class Player {
     stepSwimVelocity(this.swimVelocity, this.axisF, input.moveX, input.moveY, input.moveAnalog, dt,
       this.swimFast, legacyShoreReplay() ? undefined : this.axisL);
     this.pos.addScaledVector(this.swimVelocity, dt);
+    // Drift belongs to the pool. Do not add it to the stroke or carry
+    // it out of the water as a boost on a jump or a remount.
+    if (this.swimVolume.current) this.pos.addScaledVector(this.swimVolume.current, dt);
     this.speed = this.swimVelocity.dot(this.axisF);
     this.lastPlanar = this.swimVelocity.length();
     const nextSurface = level.swimmingSurfaceAt(this.pos.x, this.pos.z, this.pos.y, this.swimVolume) ?? surface;

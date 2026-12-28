@@ -189,6 +189,7 @@ import { puffs, PUFF_PRESETS } from "./puffs";
 import { swirls, SWIRL_PRESETS, type Swirl } from "./swirls";
 import { CoastWater, type ShoreSample } from "./water";
 import { createStandingWaterMaterial, isStandingWater, refineStandingWater } from './standingWater';
+import { PoolTide, validPoolTide, validCrateDrift, type PoolTideSpec, type CrateDrift } from './poolTide';
 import { createJungleStreamMaterial, JungleStreamReflectionOwner, JungleStreamSkyReflection } from './jungleStream';
 import { addTreehouseTrialsMaterialLook } from './treehouseTrialsPresentation';
 import {addCarlisleTerrainLook,applyCarlisleChannelUV} from './carlislePresentation';
@@ -327,7 +328,9 @@ export interface Crate {
   homeX?: number; // authored X, so a respawn restores conveyor-carried crates
   homeY?: number; // authored height, so a respawn can undo settleCrates
   homeZ?: number; // authored Z, so a respawn restores conveyor-carried crates
-  lastDelta?: THREE.Vector3; // horizontal displacement carried by a conveyor this tick
+  lastDelta?: THREE.Vector3; // displacement carried by a conveyor or tide this tick
+  drift?: CrateDrift;
+  afloat?: boolean;
   nitroBang?: boolean; // green '!' crate: breaking it detonates every nitro on the map
   systemicEndNitroBang?: boolean; // derived finish switch: never captured as authored level data
   pending?: boolean; // OUTLINE state: ghost visual, no collision, no interactions — until a '!' fires
@@ -1027,6 +1030,8 @@ export interface CustomComponent {
   outOfBounds?: boolean; // solid mesh: break the combo and return to safe ground without a score/death penalty
   lethal?: boolean; // solid surface or authored water: contact causes a death instead of a safe landing
   swimDepth?: number; // non-solid authored water: bounded swimming volume below the surface
+  tide?: PoolTideSpec; // flat swimming water, authored at the low mark
+  drift?: CrateDrift; // a wood or Nitro crate with successive landings in a tidal pool
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
   feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump) or climbs up here with it; a rider who rolls here keeps his
   beachSand?: boolean;
@@ -3070,6 +3075,7 @@ const LEVEL_DATA_KEYS = new Set([
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
+  "tide", "drift",
   "orbit", "spin", "bounce", "legacyBounce",
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
@@ -3557,6 +3563,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   let meshTriangles = 0;
   const singletonKinds = new Set<string>();
   const breakGroups = new Map<number, BreakableKind>();
+  const tideIds = new Set<number>();
+  const driftPools = new Set<number>();
   let breakableCount = 0;
   const dynamicKinds = new Set(["enemy", "crusher", "mover", "conveyor", "firetiki", "torch", "phasepad", "slotstep",
     "stone", "pendulum", "ladder", "ropeladder", "rigging", "ropeswing", "grindosaurus", "crumble",
@@ -3738,6 +3746,20 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       component.materialStyle!=='water'&&component.materialStyle!=='jungle-stream'))) return null;
     if(component.swimDepth!==undefined&&(component.t!=='mesh'||component.solid!==false||component.lethal===true||
       !['water','jungle-stream'].includes(component.materialStyle??'')||!Number.isFinite(component.swimDepth)||component.swimDepth<2||component.swimDepth>100))return null;
+    if (component.tide !== undefined) {
+      if (component.swimDepth === undefined || component.materialStyle !== 'water' ||
+          (component.tex ?? 'solid') !== 'solid' || component.turning || component.bridgeSpan ||
+          component.invisible || component.outline || !validPoolTide(component.tide) ||
+          tideIds.has(component.tide.id) || !Array.isArray(component.vertices) ||
+          component.vertices.some((v, i, a) => i % 3 === 1 && v !== a[1])) return null;
+      tideIds.add(component.tide.id);
+    }
+    if (component.drift !== undefined) {
+      if (component.t !== 'crate' || !['wood', 'nitro'].includes(component.kind ?? 'wood') ||
+          component.strapped || component.outline || component.invisible || component.bridgeSpan ||
+          !validCrateDrift(component.drift)) return null;
+      driftPools.add(component.drift.pool);
+    }
     if(component.minefieldTrap!==undefined&&(component.t!=='rail'||!source.minefields?.some(f=>f.id===component.minefieldTrap)))return null;
     if(component.checkpointTrip!==undefined&&component.t!=='tumblezone')return null;
     if(component.openFloor!==undefined&&(component.t!=='decor'||!['roofedtemple','hollowcavebore'].includes(component.dkind??'')))return null;
@@ -3845,7 +3867,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       const length=Math.hypot(component.bridgeSpan[1][0]-component.bridgeSpan[0][0],component.bridgeSpan[1][2]-component.bridgeSpan[0][2]);
       aggregateSamples+=Math.min(320,Math.ceil(length/.58))*Math.max(12,(component.indices?.length??(component.vertices?.length??0)/3)/3);
     }
-    const dynamic = !!component.bridgeSpan || dynamicKinds.has(component.t) ||
+    const dynamic = !!component.tide || !!component.drift || !!component.bridgeSpan || dynamicKinds.has(component.t) ||
       (component.t === "rail" && (component.amp ?? 0) > 0) || component.cue !== undefined || component.turning !== undefined;
     if (dynamic && ++dynamicCount > 1024) return null;
     if (component.t === "checkpoint" && ++checkpointCount > 128) return null;
@@ -4220,6 +4242,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       if (aggregateSamples > MAX_GENERATED_SAMPLES) return null;
     }
   }
+  for (const pool of driftPools) if (!tideIds.has(pool)) return null;
   if (
     source.groups !== undefined &&
     (!Array.isArray(source.groups) ||
@@ -5149,7 +5172,8 @@ export class Level {
   // Visual shallows can cover a solid floor without ever putting the player
   // into swim mode. Keep these out of ground and camera collision queries.
   private readonly foleyWater: {mesh: THREE.Mesh; bounds: THREE.Box3}[] = [];
-  private swimmingPools: {mesh:THREE.Mesh;bounds:THREE.Box3;depth:number}[]=[];
+  private swimmingPools: {mesh:THREE.Mesh;bounds:THREE.Box3;depth:number;tide?:PoolTide}[]=[];
+  private readonly tides: PoolTide[] = [];
   private poolRay=new THREE.Raycaster();
   private poolHits:THREE.Intersection[]=[];
   private poolWater={heightAt:(x:number,z:number)=>this.swimmingSurfaceAt(x,z)??0};
@@ -6363,6 +6387,7 @@ export class Level {
     this.refreshCartonTops(true);
     if (!EDITOR_BUILD && this.enemies.length) void prepareEnemySounds(this.enemies);
     this.snapshotHome(); // last: reset() needs where everything actually started
+    for (const tide of this.tides) tide.bind(this.crates);
     this.ropeBridges.bindCrates(this.crates);
     this.rebuildCrateRails(); // every crate is placed: derive the grind lines
     // All geometry and authoring transforms are now final. Build local-space
@@ -6828,7 +6853,7 @@ export class Level {
     // player's crate loop). Metal and '!' switches are in for the opposite
     // reason: they read as a ledge and simply refuse to break.
     const live: Crate[] = [];
-    for (const c of this.crates) if (c.alive && !c.pending && !c.held) live.push(c);
+    for (const c of this.crates) if (c.alive && !c.pending && !c.held && !c.afloat) live.push(c);
     const stableOrder = new Map<Crate, number>();
     for (let i = 0; i < this.crates.length; i++) stableOrder.set(this.crates[i], i);
 
@@ -7399,6 +7424,7 @@ export class Level {
     if(c.tex==='rally-cloth'){geometry.boundingBox?.expandByScalar(1);if(geometry.boundingSphere)geometry.boundingSphere.radius+=1;}
     let material: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial | THREE.MeshPhongMaterial | THREE.MeshBasicMaterial;
     const standingWater=isStandingWater(c);
+    const tideFoam = c.tide && !EDITOR_BUILD ? new THREE.Vector4() : undefined;
     const jungleStream=c.materialStyle==='jungle-stream';
     if(c.tex==='waterslide-shallows'&&standingWater)material=createShallowSlideWater(this.standingWaterClock,c);
     else if(c.tex==='custard-pool')material=custardPoolMaterial(this.standingWaterClock,c,this.builtFromData?.components??[]);
@@ -7421,7 +7447,7 @@ export class Level {
         let reflection=this.surfTexCache.get(key);
         if(!reflection){reflection=this.surfaceImage(file);this.surfTexCache.set(key,reflection);}
         material=createCrownWater(this.standingWaterClock,c,reflection);
-      }else material=createStandingWaterMaterial(this.standingWaterClock,c.color??'#476c63',c.emissive,geometry,flowingWater);
+      }else material=createStandingWaterMaterial(this.standingWaterClock,c.color??'#476c63',c.emissive,geometry,flowingWater,tideFoam);
       material.vertexColors=!!c.colors;material.fog=c.fog!==false;material.opacity=c.opacity??1;material.transparent=material.opacity<1;
       material.side=c.doubleSided===false?THREE.FrontSide:THREE.DoubleSide;
     } else if (c.materialStyle === "unity-sand") {
@@ -7645,7 +7671,10 @@ export class Level {
     }
     if(c.swimDepth!==undefined&&(standingWater||jungleStream)){
       mesh.userData.swimDepth=c.swimDepth;mesh.updateMatrixWorld(true);
-      this.swimmingPools.push({mesh,bounds:geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld),depth:c.swimDepth});
+      const bounds = geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
+      const tide = c.tide && tideFoam ? new PoolTide(c.tide, mesh, bounds, tideFoam) : undefined;
+      if (tide) this.tides.push(tide);
+      this.swimmingPools.push({mesh, bounds, depth:c.swimDepth, tide});
     }
     if(c.lethal&&(standingWater||jungleStream)){
       mesh.updateMatrixWorld(true);
@@ -9626,6 +9655,7 @@ export class Level {
                 strapped: c.strapped && (c.kind ?? 'wood') === 'wood',
               },
             );
+            if (c.drift && !EDITOR_BUILD) this.crates[this.crates.length - 1].drift = c.drift;
             if(c.dkind==='bw-steel-block'&&c.kind==='metal'){
               const crate=this.crates[this.crates.length-1];
               (this.blockworksAssets??=new BlockworksAssetKit(this.root,!EDITOR_BUILD,this.standingWaterClock)).bindNative(c,crate.mesh,()=>crate.alive&&!crate.pending,crate.ghostMat);
@@ -10052,7 +10082,7 @@ export class Level {
     this.ancientMechanisms?.dispose();this.ancientMechanisms=null;
     this.hazardVisuals?.dispose();this.hazardVisuals=null;
     this.foleyWater.length=0;
-    this.lethalWater.length=0;this.swimmingPools.length=0;
+    this.lethalWater.length=0;this.swimmingPools.length=0;this.tides.length=0;
     this.jungleStreamReflections?.dispose();this.jungleStreamReflections=null;
     this.jungleStreamSkyReflection?.clear();this.jungleStreamSkyReflection=null;
     this.custardFinale?.dispose();this.custardFinale=undefined;
@@ -10989,12 +11019,12 @@ export class Level {
   }
 
   /** Explicit water triangles own their footprint and depth; oceans retain their bounds. */
-  swimmingSurfaceAt(x: number, z: number, feetY=Infinity, volume?: {bottom:number}): number | null {
+  swimmingSurfaceAt(x: number, z: number, feetY=Infinity, volume?: {bottom:number; current?: THREE.Vector3}): number | null {
     // A deep plunge must stay inside the selected water volume, even if
     // an authored pool has no solid floor at its lower boundary.
-    if (volume) volume.bottom = -Infinity;
+    if (volume) { volume.bottom = -Infinity; volume.current = undefined; }
     let surface:number|null=null;
-    for(const {mesh,bounds,depth} of this.swimmingPools){
+    for(const {mesh,bounds,depth,tide} of this.swimmingPools){
       if(x<bounds.min.x||x>bounds.max.x||z<bounds.min.z||z>bounds.max.z||feetY<bounds.min.y-depth-.5)continue;
       this.poolRay.ray.origin.set(x,bounds.max.y+1,z);this.poolRay.ray.direction.set(0,-1,0);
       this.poolRay.far=bounds.max.y-bounds.min.y+2;this.poolHits.length=0;
@@ -11002,7 +11032,7 @@ export class Level {
       const hit=this.poolHits[0];
       if(hit&&feetY>=hit.point.y-depth-.5&&(surface===null||hit.point.y>surface)){
         surface=hit.point.y;
-        if(volume)volume.bottom=surface-depth;
+        if (volume) { volume.bottom = surface - depth; volume.current = tide?.current; }
       }
     }
     const b = this.capturedOceanSpec?.swimBounds;
@@ -11010,7 +11040,7 @@ export class Level {
       const ocean=this.water.heightAt(x,z);
       if(surface===null||ocean>surface){
         surface=ocean;
-        if(volume)volume.bottom=-Infinity;
+        if (volume) { volume.bottom = -Infinity; volume.current = undefined; }
       }
     }
     return surface;
@@ -11258,6 +11288,9 @@ export class Level {
       portal.visual.rotation.z += dt * 0.7;
     }
     for (const value of this.grindosauri) value.step(dt, this.time, this.playerPos);
+    // Lift or beach the rows before updating the rails, so a grind never
+    // targets a box that has already left the beach.
+    for (const tide of this.tides) if (tide.step(dt, this.playerPos)) this.crateRailsDirty = true;
     // Re-derive the crate grind lines only when the boxes actually changed —
     // one broke, one finished settling somewhere new, or a respawn put them
     // all back. Nothing recomputes this per frame.
@@ -11796,7 +11829,7 @@ export class Level {
     this.time += dt;
     for (const thorn of this.thornClusters) thorn.update(this.time);
     for (const c of this.crates) {
-      if (!c.nitro || c.concealed) continue;
+      if (!c.nitro || c.concealed || c.drift) continue;
       c.mesh.position.y = (c.mesh.userData.baseY as number) + (c.explosiveBundle || c.art ? 0 :
         Math.sin(this.time * 4 + c.mesh.position.z) * 0.12);
     }
@@ -11984,7 +12017,7 @@ export class Level {
     let falling = 0;
     for (const state of snapshot) {
       const c = state.crate;
-      if (!state.solid || c.nitro) continue;
+      if (!state.solid || c.nitro || c.drift) continue;
       const myBase = state.base;
       const halfHeight = (c.box.max.y - c.box.min.y) / 2;
       // the highest thing under this crate's footprint, and WHAT it is
@@ -12565,6 +12598,7 @@ export class Level {
       }
     }
 
+    for (const tide of this.tides) tide.reset();
     for (const c of this.crates) if (c.art) {
       c.art.pulse = 0; this.syncCrateArt(c); updateCrateArt(c.art, 0, this.time);
     }
@@ -16444,7 +16478,7 @@ export class Level {
 
   private updateConveyors(dt: number): void {
     if (this.conveyors.length === 0) return;
-    for (const cr of this.crates) cr.lastDelta?.set(0, 0, 0);
+    for (const cr of this.crates) if (!cr.drift) cr.lastDelta?.set(0, 0, 0);
     let movedAnyCrate = false;
     for (const cv of this.conveyors) {
       cv.lastDelta.copy(cv.dir).multiplyScalar(cv.speed * dt);
@@ -16457,7 +16491,7 @@ export class Level {
       // plus stacked crates resting on top of carried crates.
       const baseCrateOf = new Map<Crate, Crate>();
       for (const cr of this.crates) {
-        if (!cr.alive || cr.pending || cr.concealed) continue;
+        if (!cr.alive || cr.pending || cr.concealed || cr.drift) continue;
         if (Math.abs(cr.box.min.y - cv.topY) > 0.14) continue;
         const dx = cr.mesh.position.x - cv.center.x;
         const dz = cr.mesh.position.z - cv.center.z;
@@ -16473,7 +16507,7 @@ export class Level {
       while (grew) {
         grew = false;
         for (const top of this.crates) {
-          if (!top.alive || top.pending || top.concealed || baseCrateOf.has(top)) continue;
+          if (!top.alive || top.pending || top.concealed || top.drift || baseCrateOf.has(top)) continue;
           for (const [bot, root] of baseCrateOf) {
             if (Math.abs(top.box.min.y - bot.box.max.y) > 0.10) continue;
             if (Math.abs(top.mesh.position.x - bot.mesh.position.x) > CRATE_SIZE * 0.65) continue;

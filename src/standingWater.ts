@@ -44,7 +44,7 @@ export function refineStandingWater(geometry: THREE.BufferGeometry): THREE.Buffe
 
 /** Pools stay flat and quiet. Only a flowing surface opts into wave shaders. */
 export function createStandingWaterMaterial(clock: {value:number}, color: string, emissive: string | undefined,
-  geometry: THREE.BufferGeometry, flowing = false): THREE.MeshStandardMaterial {
+  geometry: THREE.BufferGeometry, flowing = false, tide?: THREE.Vector4): THREE.MeshStandardMaterial {
   geometry.computeBoundingBox();const b=geometry.boundingBox!;
   const material=new THREE.MeshStandardMaterial({color,emissive:emissive??'#000000',roughness:0.38,
     metalness:0.04,side:THREE.DoubleSide});
@@ -77,7 +77,25 @@ export function createStandingWaterMaterial(clock: {value:number}, color: string
         float foam=surfFoam(vStillShore,vStillXZ,uStillTime,noise);
         diffuseColor.rgb=mix(diffuseColor.rgb*mix(0.78,1.08,smoothstep(0.0,2.5,vStillShore)),
           vec3(0.83,0.94,0.94),foam);`);
+    if (tide) {
+      // Stagger the ripples across the stream. Their pointed ends face
+      // downstream and the foam travels at the speed of the current.
+      shader.uniforms.uTide = {value:tide};
+      shader.fragmentShader = 'uniform vec4 uTide;\n' + shader.fragmentShader.replace(
+        '#include <alphamap_fragment>', `
+        vec2 stream = vec2(dot(vStillXZ,uTide.xy)-uTide.w, dot(vStillXZ,vec2(-uTide.y,uTide.x)));
+        float lane = floor(stream.y / 3.1);
+        float along = mod(stream.x+sin(lane*17.2)*18.0,6.4)-3.2;
+        float across = mod(stream.y,3.1)-1.55;
+        float edge = along + 0.86*abs(across) + 0.055*sin(stream.y*7.0+uStillTime);
+        float lip = 1.0-smoothstep(.07,.16,abs(edge));
+        float trail = 1.0-smoothstep(.04,.11,abs(edge+.52));
+        float wake = max(lip,trail*.8)*(1.0-smoothstep(.49,.91,abs(across)));
+        float streak = (1.0-smoothstep(.01,.09,abs(across-1.17)))*(1.0-smoothstep(.55,1.35,abs(along+1.2)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,1.0,.93),max(wake,streak)*uTide.z);
+        #include <alphamap_fragment>`);
+    }
   };
-  material.customProgramCacheKey=()=> 'sheltered-coastal-water-v1';
+  material.customProgramCacheKey=()=> tide ? 'tidal-water-v1' : 'sheltered-coastal-water-v1';
   return material;
 }

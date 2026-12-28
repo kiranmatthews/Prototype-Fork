@@ -396,6 +396,25 @@ parts it would refuse.
 
 ### Playable water
 
+For a swimming pool, give a non-solid, non-lethal mesh the material style `water` or `jungle-stream` and a `swimDepth` of 2–100 metres. The water triangles define the shoreline.
+
+A flat `water` mesh with a solid colour can also have a `tide`. Draw it at low water. A nearby player starts the clock, which the renderer, swimming surface, current and moving crates share. The [second footprint in Sunset Safari](SUNSET_SAFARI_GREYBOX.md#riding-the-flood) starts at high water.
+
+```json
+{
+  "tide": {
+    "id": 1, "rise": 3.85, "low": 3.3, "travel": 1.9, "high": 3,
+    "current": [2.55, -0.3], "wake": 21, "start": "crest"
+  }
+}
+```
+
+- Give each pool a unique integer `id` from 1 to 1,000,000. The trigger distance `wake` is 0–200 m from the initial bounds. The surface travels up by `rise` metres (greater than zero, at most 20). Set `swimDepth` deep enough to cover the rise and the intended dive below the low mark.
+- The `low` and `high` holds and each one-way `travel` take 0.5–120 seconds each. Omit `start` to begin at low water. Use `"crest"` to start carrying crates immediately, or `"drain"` to lower the water onto the original layout first.
+- `current` gives world X and Z velocities in m/s, with a combined speed of up to 6. Foam shows the downstream direction. The current only moves swimmers and fades with the water height.
+- For a visible wood or Nitro crate, `"drift": {"pool": 1, "stops": [[3, 5], [2, -1]]}` gives three landings. The first is the authored position. Each of the 1–7 additional stops gives an XZ offset from that same position, up to 96 m away. The last layout leads back to the first. Use the same number of stops on all crates that move together. Keep dry landings level with the original one, and leave the crossing clear at high water.
+- A wave moves only surviving crates. A retry keeps banked crates broken, restores switches to their checkpoint state and restarts each pool in its authored phase.
+
 An `ocean` may opt into swimming with `swimBounds: [minX, minZ, maxX, maxZ]` in world Three XZ coordinates. The four finite values must be ordered and within the existing coordinate limits. The bounds describe playable water, independently of the longer visual horizon. Actual surface height uses the ocean wave sample. Omit this property to retain a presentation-only ocean. See [SWIMMING.md](SWIMMING.md).
 
 `cameraLookAhead` is an optional level-wide presentation distance in metres (0–30). A positive value keeps that point ahead on the ordered camera lane in view, using the same branch cursor through crossings. It changes the shot’s yaw and trailing position without changing local course input, replay heading, pitch, lens, or physics. Omitting it keeps the existing camera. Native capture, copies, imports and saved-level migrations retain it.
