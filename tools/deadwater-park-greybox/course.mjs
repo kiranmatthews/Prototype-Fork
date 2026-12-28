@@ -27,7 +27,9 @@ export class Park extends Course {
     super(track, new Relief(130).start(-16));
     this.height = height;
     this.parts = parts;
-    this.rig = { camDist: 9.4, camHeight: 6.5, camPitch: 21, camFov: 58 };
+    // Match the park camera at the foot of the giant vert. The speed
+    // effect has already added six degrees by the end of the drop.
+    this.rig = { camDist: 9.6, camHeight: 5.85, camPitch: 21, camFov: 60.67 };
     this.groups = [];
     this.wiring = [];
     this.poolStations = [];

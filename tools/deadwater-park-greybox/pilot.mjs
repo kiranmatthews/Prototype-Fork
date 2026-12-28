@@ -63,7 +63,9 @@ export function rider(plan, p, level, options = {}) {
     [1908, 3.4],
     [1959, 3.4],
     [1988, -3.6],
-    [2009, -3.6],
+    // Leave room beside the rail head on the low road.
+    [2004, all ? -3.6 : -1.65],
+    [2012, all ? -3.6 : -1.65],
     [2039, all ? -3.6 : 3.3],
     [2119, all ? -3.6 : 3.3],
     [2141, 0],
@@ -108,9 +110,12 @@ export function rider(plan, p, level, options = {}) {
     }
     if (keys) {
       stick = Math.abs(stick) < 0.19 ? 0 : Math.sign(stick);
-      // Lift off the D-pad as we climb the third wall. On the banked
-      // Typhoon corner, steer against the remaining sideways speed.
-      if (all && near(625, 654) && Math.abs(u) < 0.73) stick = 0;
+      // Settle on the centre stripe before dropping into Wave Court.
+      // Wait until we land in pool two to begin the left carve.
+      if (all && near(610, 654)) {
+        const error = -u - 11 * (u - previousOffset);
+        stick = Math.abs(error) < 0.24 ? 0 : Math.sign(error);
+      }
       if (all && near(709, 713)) stick = 0;
       if (near(170, 209) || near(1556, 1674)) {
         const error = target(way, s + 8) - u - 11 * (u - previousOffset);

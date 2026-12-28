@@ -63,7 +63,7 @@ function admission(c) {
     tex: 'solid',
     color: P.orange,
   });
-  c.pipeEnds('Drop guards', 68, 116, 17.5, 64, 92);
+  c.pipeEnds('Drop guards', 68, 110, 17.5, 64, 92);
   for (const e of [-1, 1]) {
     c.put({
       t: 'wallpath',
@@ -110,16 +110,20 @@ function admission(c) {
   stilts(c, -8, 66, 14, -10, { step: 14 });
 }
 
-// One flush surface between the drop and the wall. The pad faces
-// slightly right: a board that turned back down the entry gets a new
-// angle into the transfer. Forward momentum on the first pass is kept.
+// Cover the full area that can still steer back up the drop, including
+// landings aimed straight at the divider. The pad points a little right
+// so each retry moves the board closer to the exit.
+const split = 1.5;
 function runout(c) {
-  const p = [-26.5, 70, 104],
-    yaw = -7,
+  const width = 44 + split,
+    p = [-44 + width / 2, 70, 104],
+    yaw = -8,
     angle = rad(yaw),
-    w = 34.65,
-    d = 3.3;
-  c.put({ t: 'speedpad', nm: 'Giant vert left runout', p, s: [w, 0.18, d], yaw, speed: 72, cycle: 0.1, boards: true });
+    w = width - 0.35,
+    d = 1.5;
+  // Enough for an uncharged crest. A harder shove here can make an
+  // early pop on the lower curve count as a heavy landing.
+  c.put({ t: 'speedpad', nm: 'Giant vert left runout', p, s: [w, 0.18, d], yaw, speed: 67.25, cycle: 0.1, boards: true });
   const points = [
     [-1, 1],
     [1, 1],
@@ -132,7 +136,7 @@ function runout(c) {
     const x = (a * w) / 2,
       z = (b * d) / 2;
     vertices.push(
-      a * 17.5,
+      (a * width) / 2,
       0,
       b * 4,
       x * Math.cos(angle) + z * Math.sin(angle),
@@ -168,13 +172,26 @@ export function tower(c) {
   const end = track.length;
   const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
   // Gather both returns before opening back out onto the bridge.
-  const width = s => 53 - 33 * ease(s / 69) - 10 * ease((s - 267) / 60) + 8 * ease((s - 327) / 19);
+  const width = s => 53 - 33 * ease((s - 8) / 61) - 10 * ease((s - 267) / 60) + 8 * ease((s - 327) / 19);
   const chute = new Park(c.parts, track, s => 70 - 10 * ease((s - 24) / 274));
   chute.group = entry.group;
-  chute.road('Giant vert right exit chute', 0, end, width, P.tile, { skateCamera: true, ds: 1.5 });
-  chute.guard('Chute coping', 0, end, s => width(s) - 1, { ds: 1.5 });
+  chute.ground('Giant vert right exit chute', 0, 8, {
+    edge: () => [-26.5, 17.5 - split],
+    y: () => 70,
+    depth: 3.2,
+    color: P.tile,
+    sideColor: P.blue,
+    caps: false,
+    rims: [0, 0],
+    extra: { skateCamera: true },
+  });
+  chute.road('Giant vert right exit chute', 8, end, width, P.tile, { skateCamera: true, ds: 1.5 });
+  // Leave the whole apron open across the join. The divider starts
+  // where the drop and the chute have separated, clear of the landing.
+  chute.guard('Chute coping', 0, end, s => width(s) - 1, { ds: 1.5, ends: [-1] });
+  chute.guard('Chute coping', 17, end, s => width(s) - 1, { ds: 1.5, ends: [1] });
   for (const e of [-1, 1]) {
-    const path = range(1, end - 1, 1.5).map(s => [s, e * (width(s) / 2 - 1.25)]);
+    const path = range(e === 1 ? 17 : 1, end - 1, 1.5).map(s => [s, e * (width(s) / 2 - 1.25)]);
     chute.paint('Return stripe', path, 0.39, P.porcelain, { lift: 0.07 });
   }
   chute.trail('Down the return chute', 3, end - 4, 0, { ds: 7 });
@@ -215,6 +232,9 @@ export function tower(c) {
     c.shots.push(...part.shots);
   }
   c.stack('Photo finish', 178, 0, 2, { top: 'life' });
+  // Match the chase camera as the wheels leave the chute. Ease back to
+  // the longer follow distance while the hinged bridge unfolds.
+  c.trackView('Across the photo bridge', 150, 202, { anchor: 108, width: 48, height: 38, feather: 15 });
   c.slab('Photo booth runout', 170, 183, 18, 108, P.foam);
   hinge(c, 'The photo bridge falls into place', 183, 196, 18, 108, 154, { fold: 71, time: 0.7 });
   c.slab('Lifeguard bridge', 196, 214, 18, 108, P.foam);

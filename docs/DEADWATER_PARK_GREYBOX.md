@@ -39,7 +39,7 @@ You come back under that bucket to ride the wire.
 | 6 to 8 | Cross the broken awnings on foot or on the board. The brake mat sets up the first of three springs. | Spin the metal **!** just beyond the awnings. It lights up two boxes on each landing. Spin after your feet come down. |
 | 8 to 10 | Ride the two Boomerang walls. The first teaches the high catch. The second has a broken rail over a lower deck. | Catch the rail over the first guard for four boxes. See the crystal line below. If you miss the second catch, the lower deck gives you another board before the red stripes. Ollie over the Nitro. |
 | 10 to 12 | Bank left, cross to the right, line up in the centre and drop into the Typhoon. | Release Jump on the orange kicker to sweep four low boxes in a single layer before the hoop. The ordinary roll-off reaches the receiving slide. |
-| 12 to 13 | Pass the turbine jets and cut left past the broken handrail. The low fruit line turns right underneath the wire. | Grind up the left rail. Spin the second **!** on the yellow shelf to your left. Knock off the rider, take the first three prizes, jump the live fuse at the red markers and catch the wire again for three more. |
+| 12 to 13 | Pass the turbine jets and cut left past the broken handrail. Follow the low fruit and the white arrow just right of the rail. | Grind up the left rail. Spin the second **!** on the yellow shelf to your left. Knock off the rider, take the first three prizes, jump the live fuse at the red markers and catch the wire again for three more. |
 | 13 to 14 | Fly through the three rings of the Tornado. | Steer a little left to hit the **green !** on the plaza. It clears all five Nitro, including the one on the wire. |
 | 14 to gate | The first and last descents drop 70 and 65 m. Each loop stands 52 m high and shifts the board 20 m right. | Centre after the first loop. After the second, release on red for the life stack over the ravine. Land right of centre, then straighten up for the last loop. |
 
@@ -95,6 +95,10 @@ you hit the green switch on the way to checkpoint 14.
 
 ## Layout notes
 
+- The left drop and the right chute meet one 88 m wall. The pad on the flat points
+  eight degrees across the wall. Its right end covers the line back into the chute
+  divider. Keep that area open so a short transfer can take another run at the lip.
+  The divider starts 17 m back from the wall.
 - [Ripcord River](RIPCORD_RIVER_GREYBOX.md) uses changing viewpoints to mark a change of
   pace. Here the camera looks north while the track curves east towards the bell and
   back north after the bowls. The first quarter-turn runs for 46 m and the return for
@@ -131,11 +135,13 @@ you hit the green switch on the way to checkpoint 14.
 
 The [main JSON](../src/levels/deadwater-park-greybox.json) is the editable level.
 It retains the opening plunge, the coaster's 19 ride surfaces, bracing, lettering and palms
-from the earlier grey box. The campaign park and bonus room stay independent. An earlier
-grey layout saved in the browser moves aside as **Old Deadwater Park** when the new one loads.
+from the earlier grey box. The campaign park and bonus room stay independent. The first
+uncoloured layout moves aside as **Old Deadwater Park**. A more recent editor save can still
+cover the source. Export any edits you want to keep before using **PROJECT → restore original**.
 
 The ordered camera spine runs about 3,915 m from the queue to the gate, including
-height changes and the three loops. Eleven local views frame the ride.
+height changes and the three loops. Fifteen local views frame the ride. On the steep
+drops, the approach and landing shots match the distance and pitch of the gravity camera.
 Scene groups 1–19 organise the ride, 20–27 the surroundings and 90 the camera. Keep the two
 prize circuits in separate gameplay groups 100 and 101.
 
@@ -161,8 +167,8 @@ The pilots read the editor source and feed controls at the game's fixed step. `t
 the low road with three ticks of button delay. `keys` uses digital directions for the
 main boxes and crystal. `boxes` does that ride with a stick. `bonus` also plays the Valve
 House and checks the gem. `trial` takes the watch and races the gold time. `recovery`
-checks the uncharged vert, both canopy routes, the falling awning, missed rail
-catches, switch clearance and checkpoint restores. `restarts` rides from
+checks the uncharged vert, early ollie, left-side relaunch, both canopy routes, the falling
+awning, missed rail catches, switch clearance and checkpoint restores. `restarts` rides from
 each checkpoint at rest to the next one or the gate.
 
 To watch, load this grey box and drop the recorded JSON on the game window. Start

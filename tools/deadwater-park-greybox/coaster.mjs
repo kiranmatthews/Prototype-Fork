@@ -1,5 +1,5 @@
 // Keep the hand-built coaster and dress each ring in its own frame.
-import { dropSurface, landing, loopPoint, ring, turnSupport } from './track.mjs';
+import { dropSurface, joinCoping, landing, loopPoint, ring, turnSupport } from './track.mjs';
 import { Body, n2, range } from '../ripcord-river-greybox/kit.mjs';
 import { P } from './course.mjs';
 import { summit, gate, hoops, lower } from './path.mjs';
@@ -143,6 +143,8 @@ function steelwork(c, translation) {
     'Gravity ramp support': P.metal,
   };
   const legs = new Body('Ravine foundations');
+  const coping = [],
+    feet = [];
   const onRing = new Map([
     ['Loop outboard lattice chord', 4],
     ['Loop lattice diagonal', 32],
@@ -161,6 +163,7 @@ function steelwork(c, translation) {
       counts.set(k.nm, count + 1);
     }
     c.put(piece);
+    if (k.nm.endsWith('rolled edge')) coping.push(piece);
     if (!/support$|pier$/.test(k.nm)) continue;
     const v = k.vertices;
     let i = 1;
@@ -174,7 +177,21 @@ function steelwork(c, translation) {
     if (y <= bottom) continue;
     legs.box([x, (y + bottom + 0.14) / 2, z], [2, y - bottom + 0.14, 2], 0, P.deep);
     legs.box([x, y, z], [3.8, 2, 3.8], 0, P.concrete);
-    legs.box([x, bottom + 1, z], [5.4, 4, 5.4], 0, P.rust);
+    feet.push({ x, z, bottom });
+  }
+  joinCoping(coping);
+  // The splayed pairs sit less than one footing apart. Carry both
+  // posts on one plinth without doubling its top surface.
+  while (feet.length) {
+    const { x, z, bottom } = feet.pop();
+    const i = feet.findIndex(f => f.bottom === bottom && Math.abs(x - f.x) < 5.4 && Math.abs(z - f.z) < 5.4);
+    const b = i < 0 ? { x, z } : feet.splice(i, 1)[0];
+    legs.box(
+      [(x + b.x) / 2, bottom + 1, (z + b.z) / 2],
+      [5.4 + Math.abs(x - b.x), 4, 5.4 + Math.abs(z - b.z)],
+      0,
+      P.rust
+    );
   }
   dress(c, legs);
   const b = new Body('Overflow at the third ride');
@@ -199,18 +216,18 @@ function promenade(c) {
     box(b, e * 20, 8, 3, 15, 1.2, 39, P.deep);
     box(b, e * 20, 3, -16, 11, 6, 1, P.rust);
     for (let i = 0; i < 8; i++) box(b, e * 20, 0.6 + i * 0.62, -16.6, 10, 0.48, 0.3, P.blue);
-    for (const k of [-1, 1]) box(b, e * 20, 3, -17, 0.6, 9, 0.42, P.metal, { roll: k * 54 });
+    for (const k of [-1, 1]) box(b, e * 20, 3, -17.22 + k * 0.22, 0.6, 9, 0.42, P.metal, { roll: k * 54 });
     for (let i = 0; i < 6; i++) {
       const d = -40 + i * 9;
       box(b, e * 10, -15, d, 4, 20, 2, P.rust);
       box(b, e * 11.6, 2, d, 0.62, 2, 0.62, P.rust);
-      box(b, e * 11.6, 3, d, 0.83, 0.45, 9.2, P.gold);
     }
+    box(b, e * 11.6, 3, -17.5, 0.83, 0.45, 54.2, P.gold);
     box(b, e * 13, 1, 14, 20, 19, 4, P.blue);
     box(b, e * 9, 1, 11, 1.1, 24, 2, P.metal);
   }
-  box(b, 0, 11, 11, 46, 2, 2.6, P.rust);
-  box(b, 0, 9.75, 11, 46, 0.5, 2.6, P.orange);
+  box(b, 0, 11, 11, 47.6, 2, 2.6, P.rust);
+  box(b, 0, 9.75, 11, 47.6, 0.5, 2.6, P.orange);
   for (let i = -5; i <= 5; i++) box(b, i * 1.34, 3.5, 14, 1.14, 9, 1, P.deep);
   dress(c, b);
 }

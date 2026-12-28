@@ -5,6 +5,40 @@ import { deg, rad } from '../ripcord-river-greybox/kit.mjs';
 
 const round = v => Math.round(v * 1e5) / 1e5;
 
+// The original rolled edges are short rectangular sections. At a
+// change in grade their square ends leave a wedge on one side and
+// overlap on the other. Mitre both to one shared cross section. Each
+// corner has a separate vertex per face in the editor mesh.
+export function joinCoping(parts) {
+  const ends = new Map();
+  for (const part of parts) {
+    const { p } = part;
+    const v = (part.vertices = [...part.vertices]);
+    for (const sign of [-1, 1]) {
+      const row = [];
+      for (let i = 0; i < v.length; i += 3) if (v[i + 2] * sign > 0) row.push(i);
+      row.sort((a, b) => v[a + 1] - v[b + 1]);
+      const z = p[2] + (v[row[0] + 2] + v[row.at(-1) + 2]) / 2;
+      const key = [p[0], z.toFixed(1)].join(',');
+      const other = ends.get(key);
+      if (!other) {
+        ends.set(key, { row, p, v });
+        continue;
+      }
+      for (let i = 0; i < row.length; i++) {
+        for (const axis of [1, 2]) {
+          const a = row[i] + axis,
+            b = other.row[i] + axis;
+          const world = (p[axis] + v[a] + other.p[axis] + other.v[b]) / 2;
+          v[a] = round(world - p[axis]);
+          other.v[b] = round(world - other.p[axis]);
+        }
+      }
+      ends.delete(key);
+    }
+  }
+}
+
 export function dropSurface(k) {
   const depth = -k.vertices.at(-1),
     rise = k.vertices.at(-2),

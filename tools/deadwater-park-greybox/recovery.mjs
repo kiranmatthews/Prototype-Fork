@@ -83,6 +83,73 @@ export function recoveries(level, player, tick, everyStart = false) {
     if (player.grounded && player.groundHit?.name === 'Giant vert right exit chute') returned = true;
   });
   assert(peak > lip + 3 && returned && checkpoint(205).active, 'Hold Up to clear the giant vert');
+  // An early release low on the transition is a regular board ollie.
+  // Check for a heavy landing, then keep riding past the divider. A
+  // single frame on the first piece of the chute isn't a safe exit.
+  start(54);
+  let release = 0,
+    early = false;
+  ride(211, q => {
+    if (!release && player.groundHit?.vert && player.pos.y >= lip - 26) release = 1;
+    if (release) {
+      if (release++ <= 24) q.jumpHeld = false;
+      if (player.vertAir && player.pos.y < lip - 18) early = true;
+    }
+    assert(!player.isBailing, 'Bail after the early ollie');
+  });
+  assert(early && checkpoint(205).active, 'Lost the early return at the divider');
+
+  // Land a grab back on the entry side. Without the angled runout the
+  // board can keep returning to the same strip of orange indefinitely.
+  start(54);
+  let left = 0,
+    launches = 0,
+    hanging = false,
+    retry = false;
+  returned = false;
+  for (let i = 0; i < 1200 && !returned; i++) {
+    const steer = left < 25 && (left > 0 || (player.groundHit?.vert && player.pos.y >= lip - 20));
+    tick(level, {
+      moveY: 1,
+      moveX: steer ? -1 : 0,
+      jumpHeld: left === 0 || !steer,
+      grabHeld: left >= 5 && left < 22,
+    });
+    if (steer) left++;
+    assert(!player.isBailing && player.state !== 'dead', 'Lost the board on the return to the entry');
+    if (player.vertAir && !hanging) launches++;
+    hanging = player.vertAir;
+    if (launches && player.groundHit?.name === 'Giant vert left runout') retry = true;
+    returned = player.grounded && player.groundHit?.name === 'Giant vert right exit chute';
+  }
+  assert(retry && launches >= 2 && returned, 'Missed the second launch or the right chute');
+
+  // Start from rest, without the extra speed from the previous bend.
+  // Both ends of the takeoff window should sweep all four low boxes.
+  for (const release of [1682, 1691, Infinity]) {
+    start(1626);
+    ride(1770, (q, s) => {
+      q.moveX = 0;
+      q.moveY = 1;
+      q.jumpHeld = s < release;
+      assert(!player.isBailing, 'Bail through the tipping bucket');
+    });
+    assert(player.grounded && player.groundHit?.name === 'Across the spillway', 'Missed the Typhoon landing');
+    if (Number.isFinite(release)) assert.equal(player.cratesBroken, 4, 'Missed the bullseye from ' + release);
+  }
+
+  // A straight input should cross all six seams without steering assistance
+  // from the pilot. Leave the ravine prizes for the regular collection run.
+  start(2302);
+  ride(2793, q => {
+    q.moveX = 0;
+    q.moveY = 1;
+    q.jumpHeld = true;
+    assert(!player.isBailing, 'Bail on the coaster');
+  });
+  assert.equal(player.loopStatus.completed, 3);
+  assert.equal(player.state, 'finished');
+
   start(1358);
   let bailed = false;
   ride(1496, (q, s) => {
@@ -177,6 +244,6 @@ export function recoveries(level, player, tick, everyStart = false) {
   assert.equal(player.loopStatus.completed, 3);
   assert(player.hasCrystal);
   console.log(
-    'PASS uncharged vert, missed regrind, both canopy routes, falling awning, switch clearance and rollbacks, crystal and gate'
+    'PASS uncharged vert, early ollie, left-side retry, Typhoon releases, straight coaster, missed regrind, both canopy routes, falling awning, switch clearance and rollbacks, crystal and gate'
   );
 }

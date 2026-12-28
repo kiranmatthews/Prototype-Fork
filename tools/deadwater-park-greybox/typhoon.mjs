@@ -44,7 +44,10 @@ function jump(c) {
   c.guard('Bridge edge', 1804, 1838, 17);
   tipper(c);
   c.check(1836, 'Turbine house');
-  c.view('Into the bucket', 1664, 1737, {
+  // The two neutral shots meet the gravity camera at its own distance.
+  // Return behind the board before even a roll-off can touch down.
+  c.trackView('Typhoon drop-in', 1609, 1660, { anchor: 53, width: 56, height: 52, feather: 20 });
+  c.view('Into the bucket', 1664, 1714, {
     heading: 19,
     anchor: 42,
     height: 40,
@@ -52,8 +55,9 @@ function jump(c) {
     distance: 17.8,
     lift: 2.6,
     fov: 57,
-    feather: 17,
+    feather: 15,
   });
+  c.trackView('Out of the bucket', 1714, 1778, { anchor: 32, width: 42, height: 36, feather: 11 });
 }
 
 export function typhoon(c) {
@@ -81,8 +85,14 @@ function tipper(c) {
     ring(18.7, 6.5, 1.7, 1, P.gold);
     if (!(i % 2)) ring(18.79, 0, 1.25, 0.9, P.porcelain);
   }
+  // The live rail passes directly below the left bearing. Set that
+  // pillar back on the bank and carry the axle on a high bracket.
+  f.box(support, 19.6, -17, 0, 2.2, 46, 3.2, P.deep);
+  f.box(support, -19.6, -26.5, -24, 2.2, 27, 3.2, P.deep);
+  f.box(support, -19.6, -14, -12, 2.5, 2.3, 27.6, P.deep);
+  f.box(support, -19.6, -4, 0, 2.2, 20, 3.2, P.deep);
+  f.box(support, -19.6, -7, -12, 1.64, 1.5, 26, P.rust, { tilt: 28 });
   for (const e of [-1, 1]) {
-    f.box(support, e * 19.6, -17, 0, 2.2, 46, 3.2, P.deep);
     f.box(support, e * 19, 0, 0, 4.2, 3.5, 3.5, P.gold);
     f.box(support, e * 20, -10, 0, 2.7, 1, 3.7, P.rust);
   }
@@ -139,7 +149,11 @@ function drains(c) {
   });
   baffle(c, 'Collapsed handrail', 1958, -1, 8.3, 17);
   baffle(c, 'Off its hinges', 1999, 1, 8.3, 17);
-  c.trail('Last cutback', 1941, 2006, s => 3.4 - 7 * smooth((s - 1960) / 29));
+  // Fork the fruit before the head of the rail. The high line rises
+  // onto the wire, the low one passes between the wire and the baffle.
+  c.trail('Last cutback', 1941, 2001, s => 3.4 - 7 * smooth((s - 1960) / 29), {
+    lift: s => 0.95 + 0.86 * smooth((s - 1990) / 16),
+  });
   c.foe('roadblock', 'Guard the high rail', 1981, 1.9, { range: 2.2, wake: 28 });
   c.arrow(1990, -3.6);
   const height = s => c.y(s) + 0.86 + 5 * smooth((s - 2006) / 39) - 5 * smooth((s - 2099) / 21);
@@ -182,7 +196,8 @@ function drains(c) {
   });
   c.stack('Short circuit · jump and catch again', 2087, -3.6, 1, { y: height(2087), top: 'nitro' });
   c.trail('Grind again', 2093, 2122, -3.6, { base: height, ds: 5 });
-  c.trail('Under the bridge', 2013, 2126, s => -3.2 + 6.5 * smooth((s - 2013) / 26), { ds: 7 });
+  c.arrow(2006, -1.65, { color: P.porcelain, size: 0.58 });
+  c.trail('Under the bridge', 1999, 2126, s => -1.65 + 4.95 * smooth((s - 2012) / 26), { ds: 7 });
   c.foe('spiker', 'Filter guard below the rail', 2055, 1, { range: 1.6, wake: 33 });
   c.foe('jet', 'Leaking return · behind the nozzle', 2098, -0.6, { range: 0, wake: 35, yaw: -90 });
   c.arrow(2135);
@@ -191,14 +206,16 @@ function drains(c) {
 
 function tornado(c) {
   c.scene('Tornado · over the falls');
+  c.trackView('Tornado drop-in', 2127, 2182, { heading: 4, anchor: -10, width: 52, height: 46, feather: 18 });
   c.road('Last descent', 2155, 2200, 18, P.tile, { ds: 1, gravityTrack: true });
   c.road('Tornado ramp', 2200, 2218, 18, P.orange, { ds: 1, gravityTrack: true });
-  c.guard('Tornado lip', 2155, 2218, 17, { ds: 1.6 });
+  // Set the coping ends in from the exposed faces of both decks.
+  c.guard('Tornado lip', 2155, 2217.88, 17, { ds: 1.6 });
   c.jump(2218, 17);
   c.trail('Down the funnel', 2156, 2204);
   flood(c, 'Tornado basin', 2234, -41, 52, 54);
   c.slab('Loop plaza', 2250, 2308, 25, -24, P.porcelain, { d: 4 });
-  c.guard('Plaza coping', 2250, 2308, 23);
+  c.guard('Plaza coping', 2250.12, 2307.88, 23);
   c.thing('crate', 'Blow the last circuit', 2287, -2.4, -24, { kind: 'nitrobang' });
   c.check(2302, 'Triple Death Loop');
 }

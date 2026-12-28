@@ -93,7 +93,7 @@ export function flood(c, nm, s, y, w, len, u = 0) {
   const b = new Body(nm + ' · stagnant water');
   f.box(b, 0, -0.29, 0, w, 0.62, len, P.water);
   for (const e of [-1, 1]) {
-    f.box(b, e * (w / 2 - 0.45), 0.04, 0, 0.7, 0.065, len, P.blue);
+    f.box(b, e * (w / 2 - 0.45), 0.04, 0, 0.7, 0.065, len - 0.2, P.blue);
     for (let j = 0; j < 5; j++)
       f.box(
         b,
