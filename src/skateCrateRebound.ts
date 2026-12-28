@@ -1,5 +1,5 @@
 import { MathUtils, Vector3, type Box3, type Object3D } from 'three';
-import type { Checkpoint, Crate, Level } from './level';
+import { crateTouchable, type Checkpoint, type Crate, type Level } from './level';
 import { DEFAULT_SKATEBOARD_SETTINGS, type SkateboardSettingsValue } from './skateboard/settings';
 import type { SkateCrateMotion } from './skateCrateMotion';
 
@@ -69,7 +69,7 @@ export function skateCrateApproach(level: Level, position: Vector3, vx: number, 
     canBounce = eligible;
   };
   for (const c of level.crates) {
-    if (!c.alive || c.pending) continue;
+    if (!crateTouchable(c)) continue;
     const hard = c.metal || c.metalBounce || c.bang || c.nitroBang || c.nitro || c.tnt;
     consider(c.box, hard ? 0 : margin, !c.metal && !c.bangUsed && !c.nitro);
   }
@@ -97,7 +97,7 @@ export class SkateLidPress {
 
   constructor(private readonly lid: Crate | Checkpoint, level: Level | null) {
     const box = lid.box.clone().expandByScalar(1);
-    this.adjacent = level?.crates.filter(c => c !== lid && c.alive && !c.pending &&
+    this.adjacent = level?.crates.filter(c => c !== lid && crateTouchable(c) &&
       Math.abs(c.box.max.y - lid.box.max.y) < .20 && c.box.intersectsBox(box)) ?? [];
   }
 
@@ -124,7 +124,7 @@ export class SkateLidPress {
         // Straddling a seam, the unloaded truck can still be on solid
         // wood while the struck lid dips away beneath the other foot.
         for (const c of this.adjacent) {
-          if (!c.alive || c.pending) continue;
+          if (!crateTouchable(c)) continue;
           const other = lidSupport(c.box, s, (x, y, z) =>
             this.point.set(x, y, z).applyMatrix4(board.matrixWorld).add(offset), 0);
           if (other.dx || other.dz) continue;

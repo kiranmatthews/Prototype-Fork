@@ -20850,3 +20850,23 @@ It now requests them from the game root. Native browser checks opened
 all three mounted starts and all three rig links. All 39 exports matched
 the supplied bind poses byte for byte. The subfolder check also verifies
 each resolved play link and fails on missing assets.
+
+## 2026-12-28 — Enclosed conveyor returns
+
+About 6 minutes from prompt to the first playable version, 11 minutes to
+the first full browser pass.
+
+Crates lower into a steel chute at the end of the belt and rise through a
+matching chute at the other end. Amber arrows point down and green arrows
+point up. The wells fit the width of the load and the height of its tallest
+stack. Recessing them leaves the walking line through both ends open. Empty
+belts keep their rollers and boxes suspended above the belt stay put.
+
+In Side Pipe Lab, its Forward view and Sunset Safari (Grey Box), the top
+of the tallest load was 32 cm below the deck on both sides of the return.
+Both Lab routes reached the gate. The MAX/native Chromium pass at 1280×720
+also covered a crossing with a spin, a pit death, checkpoint respawn and the
+finish, with no console errors. `node tools/test-conveyor-chutes.mjs` checks
+two circuits in either direction, a rotated Z belt, breaking a support
+during descent, and soft and hard resets. A rider on a steel crate stepped
+onto the deck at the intake and stayed there while the crate returned.
