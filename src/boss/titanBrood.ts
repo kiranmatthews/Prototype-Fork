@@ -1,17 +1,12 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { sfx } from '../audio';
 import type { EncounterRider } from './encounter';
-import type { TitanEmbers } from './titanMagma';
+import type { LukeActing } from './lukeActing';
+import { LukeSlime } from './lukeSlime';
+import type { TitanRig } from './titanRig';
 
-// THE BROOD: the titan's imps, the beat between his rounds. Little basalt devils with hot eyes, dropped from
-// his hand or crawling out of his grip onto the stage. They hop along the stage's surface after the rider and,
-// close enough, crouch and lunge. A touch kills; a spin flings one off the stage and a jump onto one squashes
-// it and bounces the rider up, as every enemy of the game does. They live in the level's own space, on the
-// stage, and move only along it (x, with y on its surface): the fight is read from the side.
-//
-// One instanced draw for their crust and one for their glow. Every hop squashes before it leaves, stretches in
-// the air and squashes again as it lands: their whole animation is that spring and a lean.
+// The brood still runs entirely on the pipe's surface. Only their entrance
+// behind it follows the wiping hand. Once in reach, their feet are always at
+// the interpolated position used for a lunge, spin or stomp.
 
 const MAX_IMPS = 10;
 /** The body's top over its feet (a stomp lands on it), and the half width and height of what a touch kills. */
@@ -21,6 +16,10 @@ const SPIN_REACH = 1.75, STOMP_HALF = .95;
 /** The nearest to the rider an ordinary hop lands: well clear of a touch (HARM_HALF and his half width). */
 const HOP_CLEAR = 1;
 const GRAVITY = 30;
+// Release times in finger order, index to little finger. The last wave
+// still alternates between the two ends, outside pair first.
+export const THROW_DELAYS = [0,.07,.14] as const;
+export const SCATTER_DELAYS = [.2,.65,.45,0] as const;
 
 export interface ImpPace {
   /** Metres per hop, seconds in the air, seconds on the ground between hops. */
@@ -57,17 +56,21 @@ interface Imp {
   wait: number;
   /** Pitch toward where it is going (rad): into a hop, back as it lands, back as it crouches. */
   lean: number;
+  /** Turn and scale carried across a render between two fixed steps. */
+  yaw: number; prevYaw: number; prevLean: number; prevRoll: number; prevSquash: number; prevHeat: number;
+  finger: number;
 }
 
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3();
-const _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color(), _v = new THREE.Vector3();
-const EYE_COLD = new THREE.Color(.45, .12, .03), EYE_WARM = new THREE.Color(1, .62, .16), EYE_HOT = new THREE.Color(1.6, 1.4, 1);
+const _q = new THREE.Quaternion(), _p = new THREE.Vector3();
+const _s = new THREE.Vector3(), _e = new THREE.Euler(), _v = new THREE.Vector3();
+const smooth = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp;
 
 export class TitanBrood {
-  readonly group = new THREE.Group();
+  private readonly slime = new LukeSlime(MAX_IMPS);
+  readonly group = this.slime.group;
+  readonly feet = this.slime.feet;
   private readonly imps: Imp[] = [];
-  private readonly crust: THREE.InstancedMesh;
-  private readonly glow: THREE.InstancedMesh;
+  private dt = 0;
   private pace: ImpPace = { hop: 1.25, air: .34, ground: .16, reach: 3, crouch: .45, lunge: 3.4 };
   private soundGate = 0;
   private riderX = 0;
@@ -75,27 +78,13 @@ export class TitanBrood {
   private riderAlive = true;
   private riderGuarded = false;
 
-  constructor(private readonly surface: (x: number) => number, private readonly embers: TitanEmbers,
+  constructor(private readonly surface: (x: number) => number, private readonly acting: LukeActing,
     private readonly bounds: BroodBounds) {
-    this.group.name = 'Titan brood';
-    const crustMaterial = basalt();
-    const glowMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-    this.crust = new THREE.InstancedMesh(impCrust(), crustMaterial, MAX_IMPS);
-    this.glow = new THREE.InstancedMesh(impGlow(), glowMaterial, MAX_IMPS);
-    this.crust.name = 'Imp crust'; this.glow.name = 'Imp glow';
-    for (const mesh of [this.crust, this.glow]) {
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.frustumCulled = false;
-      this.group.add(mesh);
-    }
-    this.crust.castShadow = true;
     for (let i = 0; i < MAX_IMPS; i++) {
-      this.glow.setColorAt(i, EYE_WARM);
       this.imps.push({ state: 'off', t: 0, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0,
         T: 1, lift: 0, lunging: false, delay: 0, vx: 0, vy: 0, vz: 0, face: 1, squash: 1, squashRate: 0, spin: 0, spinRate: 0,
-        tilt: 0, heat: .6, wait: 0, lean: 0 });
+        tilt: 0, heat: .6, wait: 0, lean: 0, yaw: 0, prevYaw: 0, prevLean: 0, prevRoll: 0, prevSquash: 1, prevHeat: .6, finger: 0 });
     }
-    this.glow.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     this.present(1);
   }
 
@@ -110,34 +99,27 @@ export class TitanBrood {
 
   private free(): Imp | null { return this.imps.find(imp => imp.state === 'off') ?? null; }
 
-  /** Thrown out of his hand at level (x, y, z): lands at x on the stage, after `delay`, `flight` seconds on. */
-  release(x: number, y: number, z: number, toX: number, delay: number, flight: number): void {
+  /** Keep the original arc from behind the stage to the deck. The finger
+   * sets the delay, the drawn point of release and the note of the pluck. */
+  drop(kind: 'throw' | 'scatter', x: number, y: number, z: number, toX: number, finger: number): void {
     const imp = this.free();
     if (!imp) return;
-    const tx = this.clampX(toX);
-    this.fly(imp, x, y, z, tx, this.surface(tx), 0, flight, 1.6 + Math.max(0, (y - this.surface(tx)) * .05));
-    imp.state = 'drop'; imp.delay = delay; imp.t = 0;
-    imp.face = Math.sign(this.riderX - tx) || 1;
-    imp.spinRate = (imp.face > 0 ? -1 : 1) * 11; imp.spin = 0;
+    const scatter = kind === 'scatter', tx = this.clampX(toX), ty = this.surface(tx);
+    this.fly(imp,x,y,z,tx,ty,0,scatter ? .62 : .75+.1*finger,scatter ? 1.4 : 1.6+Math.max(0,(y-ty)*.05));
+    imp.state = 'drop'; imp.delay = (scatter ? SCATTER_DELAYS : THROW_DELAYS)[finger];
+    imp.face = Math.sign(this.riderX - tx) || (scatter ? -Math.sign(tx) : 1) || 1;
+    imp.spinRate = scatter ? 0 : -imp.face*11; imp.spin = 0;
     imp.heat = .6; imp.squash = 1; imp.squashRate = 0; imp.tilt = 0; imp.lean = 0;
-    imp.px = imp.x = x; imp.py = imp.y = y; imp.pz = imp.z = z;
-  }
-
-  /** Out of his grip at a deck's end (from, behind the stage) and onto the deck at x, after `delay`. */
-  emerge(x: number, y: number, z: number, toX: number, delay: number): void {
-    const imp = this.free();
-    if (!imp) return;
-    const tx = this.clampX(toX);
-    this.fly(imp, x, y, z, tx, this.surface(tx), 0, .62, 1.4);
-    imp.state = 'drop'; imp.delay = delay; imp.t = 0;
-    imp.face = Math.sign(this.riderX - tx) || -Math.sign(tx) || 1;
-    imp.spinRate = 0; imp.spin = 0;
-    imp.heat = .6; imp.squash = 1; imp.squashRate = 0; imp.tilt = 0; imp.lean = 0;
-    imp.px = imp.x = x; imp.py = imp.y = y; imp.pz = imp.z = z;
+    imp.x = x; imp.y = y; imp.z = z;
+    imp.finger = finger; imp.yaw = .51 * imp.face;
+    this.slime.arm(finger);
+    this.remember(imp);
   }
 
   /** All of them gone at once (a reset). */
   clear(): void {
+    this.slime.clear();
+    this.soundGate = 0;
     for (const imp of this.imps) imp.state = 'off';
     this.present(1);
   }
@@ -166,16 +148,24 @@ export class TitanBrood {
     imp.x0 = x0; imp.y0 = y0; imp.z0 = z0; imp.x1 = x1; imp.y1 = y1; imp.z1 = z1; imp.T = T; imp.lift = lift; imp.t = 0;
   }
 
-  private play(name: string, volume: number, pitch: number): void {
+  private play(name: 'plip' | 'plop' | 'pluck', volume: number, pitch: number): void {
     if (this.soundGate > 0) return;
     this.soundGate = .07;
-    sfx.play(name, volume, pitch, .08);
+    this.acting.wet(name, volume, pitch);
+  }
+
+  private remember(imp: Imp): void {
+    imp.px = imp.x; imp.py = imp.y; imp.pz = imp.z;
+    imp.prevYaw = imp.yaw; imp.prevRoll = imp.tilt + imp.spin;
+    imp.prevLean = imp.lean; imp.prevSquash = imp.squash; imp.prevHeat = imp.heat;
   }
 
   // ---- the fixed step ------------------------------------------------------------------------
 
   /** `riderGuarded`: the rider is down in a bail, or otherwise can't be struck; they back off him meanwhile. */
   update(dt: number, riderX: number, riderY: number, riderAlive: boolean, riderGuarded: boolean): void {
+    this.dt = dt;
+    this.slime.step(dt);
     this.riderX = riderX; this.riderY = riderY; this.riderGuarded = riderGuarded;
     if (riderAlive !== this.riderAlive) {
       this.riderAlive = riderAlive;
@@ -186,10 +176,11 @@ export class TitanBrood {
     }
     this.soundGate = Math.max(0, this.soundGate - dt);
     for (const imp of this.imps) {
-      imp.px = imp.x; imp.py = imp.y; imp.pz = imp.z;
       if (imp.state === 'off') continue;
+      this.remember(imp);
       imp.t += dt;
       this.stepImp(imp, dt);
+      imp.yaw += (.51 * imp.face - imp.yaw) * (1 - Math.exp(-dt * 18));
       // The squash spring: every squash comes back, past rest and home (stretch, compression, rebound).
       imp.squashRate += (-160 * (imp.squash - 1) - 2 * .32 * 12.6 * imp.squashRate) * dt;
       imp.squash = THREE.MathUtils.clamp(imp.squash + imp.squashRate * dt, .35, 1.6);
@@ -200,7 +191,11 @@ export class TitanBrood {
     switch (imp.state) {
       case 'drop': {
         if (imp.t < imp.delay) { imp.px = imp.x = imp.x0; imp.py = imp.y = imp.y0; imp.pz = imp.z = imp.z0; return; }
-        imp.spin += imp.spinRate * dt;
+        if (imp.t - dt < imp.delay || imp.t === dt) this.acting.wet('pluck', .47, .92 + imp.finger*.113);
+        // Complete the somersault before touching down. Never reset part way through a turn.
+        const u = (imp.t - imp.delay)/imp.T;
+        imp.spin = Math.sign(imp.spinRate)*Math.PI*2*smooth(u,0,.954);
+        imp.tilt = this.slope(imp.x1)*smooth(u,.7,1);
         if (this.flight(imp, imp.t - imp.delay)) {
           imp.spin = 0; imp.spinRate = 0;
           this.land(imp, .45);
@@ -221,7 +216,7 @@ export class TitanBrood {
         // (up or down a coping too: a rider stood at one is in reach of an imp in the pipe below it)
         if (Math.abs(dx) < this.pace.reach && Math.abs(this.riderY - imp.y) < 3.4) {
           imp.state = 'crouch'; imp.t = 0; imp.face = Math.sign(dx) || imp.face;
-          this.play('broodLaunch', .35, 1.9);
+          this.play('pluck', .27, .88);
           return;
         }
         if (Math.abs(dx) > .3) imp.face = Math.sign(dx);
@@ -256,11 +251,12 @@ export class TitanBrood {
         this.fly(imp, imp.x, imp.y, 0, tx, ty, 0, .42 + .05 * Math.abs(rise), 1.25 + Math.max(0, rise) * .6);
         imp.state = 'air'; imp.lunging = true;
         imp.squash = .7; imp.squashRate += 16;
-        this.play('broodLaunch', .45, 1.45);
+        this.play('plip', .42, 1.32);
         return;
       }
       case 'air': {
         const u = imp.t / imp.T;
+        imp.tilt = mix(this.slope(imp.x0),this.slope(imp.x1),smooth(u,.15,.91));
         imp.lean += ((imp.lunging ? .55 : .25) * (1 - 2 * u) - imp.lean) * Math.min(1, dt * 14);
         if (this.flight(imp, imp.t)) {
           this.land(imp, imp.lunging ? .55 : .7);
@@ -285,7 +281,8 @@ export class TitanBrood {
         imp.vy -= GRAVITY * dt;
         imp.x += imp.vx * dt; imp.y += imp.vy * dt; imp.z += imp.vz * dt;
         imp.spin += imp.spinRate * dt;
-        if (imp.t > .05 && imp.t < .7) this.embers.trail(imp.x, imp.y + .5, imp.z, .16);
+        if (imp.t > .05 && imp.t < .7 && Math.floor(imp.t*28) !== Math.floor((imp.t-dt)*28))
+          this.slime.burst(imp.x, imp.y+.5, imp.z, 1, 1.4, .118);
         if (imp.t > 2 || imp.y < -40) imp.state = 'off';
         return;
       }
@@ -304,7 +301,7 @@ export class TitanBrood {
     this.fly(imp, imp.x, imp.y, 0, tx, ty, 0, this.pace.air + .07 * Math.abs(rise), .5 + Math.max(0, rise) * .62 + Math.max(0, -rise) * .1);
     imp.state = 'air'; imp.lunging = false;
     imp.squashRate += 9; // off the ground: stretch
-    this.play('broodLaunch', .22, 1.75);
+    this.play('plip', .178, 1.116 + imp.finger*.079);
   }
 
   /** A hop away from the rider, `dx` off (rider less imp); false when there is no room to go. */
@@ -331,7 +328,9 @@ export class TitanBrood {
   private land(imp: Imp, squash: number): void {
     imp.squash = squash; imp.squashRate = 0;
     imp.tilt = this.slope(imp.x);
-    this.play('broodLanding', .22, 1.6);
+    const hard = squash < .6;
+    this.play('plop', hard ? .36 : .17, (hard ? .92 : 1.18) + .074*imp.finger);
+    this.slime.burst(imp.x,imp.y+.11,imp.z,hard ? 6 : 2,hard ? 2.9 : 1.92,hard ? .11 : .068);
   }
 
   /** The surface's roll under level x (the pipe's walls lean an imp standing on them). */
@@ -341,7 +340,7 @@ export class TitanBrood {
   }
 
   private pop(imp: Imp): void {
-    this.embers.burst(imp.x, imp.y + .45, imp.z, 16, 6, .2, 3, .8);
+    this.slime.burst(imp.x, imp.y + .21, imp.z, 15, 5.39, .15);
     imp.state = 'off';
   }
 
@@ -365,9 +364,8 @@ export class TitanBrood {
       // (a stomp is a fall onto one from the air: rolling down a wall over one is not)
       if (falling && !rider.supported && prevY >= top - .18 && p.y <= top + .3 && Math.abs(dx) < STOMP_HALF) {
         imp.state = 'squash'; imp.t = 0; imp.squash = .4; imp.squashRate = 0;
-        sfx.play('crunch', .7, 1.3, .05);
-        sfx.play('enemyOrganicDown', .55, 1.25, .06);
-        this.embers.burst(imp.x, imp.y + .4, imp.z, 8, 4, .16, 1.5, .5);
+        this.acting.wet('splat', .71, 1.17 + .05*imp.finger);
+        this.slime.burst(imp.x, imp.y + .34, imp.z, 9, 4.6, .168);
         rider.stomped();
         rider.takedown(true);
         continue;
@@ -396,151 +394,44 @@ export class TitanBrood {
     imp.state = 'flung'; imp.t = 0;
     imp.vx = away * 15 * power; imp.vy = 9 + 3 * power; imp.vz = 7 * power;
     imp.spinRate = -away * 18; imp.heat = .2;
-    sfx.play('fruitSpun', .8, 1.1, .05);
+    this.acting.wet('splat', .62, .93 + .1*imp.finger);
+    this.slime.burst(imp.x, imp.y + .54, imp.z, 13, 5.7, .154);
   }
 
   // ---- drawing -------------------------------------------------------------------------------
 
-  present(alpha: number): void {
-    let any = false;
-    for (let i = 0; i < MAX_IMPS; i++) {
-      const imp = this.imps[i];
-      const hidden = imp.state === 'off' || (imp.state === 'drop' && imp.t < imp.delay);
-      if (hidden) { _m.makeScale(0, 0, 0); this.crust.setMatrixAt(i, _m); this.glow.setMatrixAt(i, _m); continue; }
-      any = true;
-      _p.set(imp.px + (imp.x - imp.px) * alpha, imp.py + (imp.y - imp.py) * alpha, imp.pz + (imp.z - imp.pz) * alpha);
-      // Turned three quarters to the lens, toward where it is going; rolled to the surface; leaning into a hop.
-      const sq = imp.squash, side = 1 / Math.sqrt(Math.max(.2, sq));
-      _q.setFromEuler(_e.set(0, imp.face * .95, 0, 'YXZ'));
-      if (imp.state === 'flung' || imp.state === 'drop') _q2.setFromAxisAngle(_v.set(0, 0, 1), imp.spin);
-      else _q2.setFromAxisAngle(_v.set(0, 0, 1), imp.tilt);
-      _q.premultiply(_q2);
-      _q2.setFromAxisAngle(_v.set(1, 0, 0), imp.lean);
-      _q.multiply(_q2);
-      _s.set(side * (imp.state === 'squash' ? 1.5 : 1), sq, side * (imp.state === 'squash' ? 1.5 : 1));
-      _m.compose(_p, _q, _s);
-      this.crust.setMatrixAt(i, _m);
-      this.glow.setMatrixAt(i, _m);
-      const heat = imp.heat;
-      if (heat < .6) _c.copy(EYE_COLD).lerp(EYE_WARM, heat / .6); else _c.copy(EYE_WARM).lerp(EYE_HOT, Math.min(1, (heat - .6) / .9));
-      this.glow.setColorAt(i, _c);
+  present(alpha: number, wipe?: TitanRig['wipe'], drops: readonly number[] = THROW_DELAYS): void {
+    this.slime.begin(alpha,this.dt);
+    if (wipe) this.slime.wiping(wipe,drops);
+    for (const imp of this.imps) {
+      if (imp.state === 'off' || (imp.state === 'drop' && imp.t < imp.delay)) continue;
+      _p.set(mix(imp.px,imp.x,alpha),mix(imp.py,imp.y,alpha),mix(imp.pz,imp.z,alpha));
+      const yaw = mix(imp.prevYaw,imp.yaw,alpha);
+      const spin = imp.spin + imp.tilt - imp.prevRoll;
+      const roll = imp.prevRoll + alpha * Math.atan2(Math.sin(spin),Math.cos(spin));
+      _q.setFromEuler(_e.set(mix(imp.prevLean,imp.lean,alpha),yaw,roll,'ZYX'));
+      const sq = mix(imp.prevSquash,imp.squash,alpha);
+      const width = (imp.state === 'squash' ? 1.5 : 1) / Math.sqrt(sq);
+      _s.set(width,sq,width);
+      if (imp.state === 'drop' && wipe && wipe.time >= -.1) {
+        const t = imp.t - imp.delay - (1-alpha)*this.dt;
+        this.slime.release(imp.finger, t, imp.T, imp.x1-imp.x0, _p, _s);
+      }
+      // Tumble about the centre. Settle back over the soles before contact.
+      const flung = imp.state === 'flung';
+      if (flung || imp.state === 'drop') {
+        const pivot = .52 * _s.y * (flung ? 1 : 1 - smooth((imp.t - imp.delay)/imp.T,.69,.99));
+        _p.y += pivot;
+        _p.sub(_v.set(0,pivot,0).applyQuaternion(_q));
+      }
+      this.slime.body(_p,_q,_s,mix(imp.prevHeat,imp.heat,alpha),imp.squashRate,yaw/.51,!flung,imp.finger);
     }
-    this.crust.instanceMatrix.needsUpdate = true;
-    this.glow.instanceMatrix.needsUpdate = true;
-    this.glow.instanceColor!.needsUpdate = true;
-    this.group.visible = any;
+    this.slime.finish();
   }
 
   get diagnostics(): { state: string; x: number; y: number }[] {
     return this.imps.filter(imp => imp.state !== 'off').map(imp => ({ state: imp.state, x: +imp.x.toFixed(2), y: +imp.y.toFixed(2) }));
   }
 
-  dispose(): void {
-    this.group.removeFromParent();
-    for (const mesh of [this.crust, this.glow]) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); mesh.dispose(); }
-  }
-}
-
-/** The imps are often only twenty pixels high. Give the existing horns
- * a hot tip, with a cool edge where the dark shell crosses the copper fur. */
-function basalt(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    toneMapped: false,
-    vertexShader: /* glsl */`
-      attribute float part;
-      varying float horn;
-      varying vec3 p, face;
-      void main() {
-        #include <beginnormal_vertex>
-        #include <defaultnormal_vertex>
-        face = transformedNormal;
-        p = position;
-        horn = part;
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.);
-      }
-    `,
-    fragmentShader: /* glsl */`
-      varying float horn;
-      varying vec3 p, face;
-      void main() {
-        vec3 n = normalize(face);
-        float lit = dot(n,vec3(-.64,.66,.38));
-        float rim = pow(1.-abs(n.z),2.);
-        float glare = pow(max(0.,dot(n,normalize(vec3(-.42,.52,.74)))),12.);
-        vec3 col = mix(vec3(.009,.002,.012),vec3(.115,.064,.103),smoothstep(-.48,1.,lit));
-        col += vec3(.34,.23,.17)*glare;
-        col += mix(vec3(.14,.41,.68),vec3(.96,.34,.05),smoothstep(-.54,.56,lit))*rim;
-        vec3 q = vec3(abs(p.x),p.yz);
-        float socket = length(q - vec3(.18,.66,.406));
-        col *= .36+.64*smoothstep(.12,.28,socket);
-        col += vec3(.55,.052,.006)*(1.-smoothstep(.086,.207,socket));
-        if (horn>.5) {
-          col = mix(vec3(.42,.019,.001),vec3(1.7,.76,.16),smoothstep(.938,1.16,p.y));
-          col *= .76 + .47*max(0.,lit);
-        }
-        gl_FragColor = vec4(col,1.);
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-}
-
-/** The crust: a squat round body, two horns and two feet. Its feet are at y 0, its face toward +Z. */
-function impCrust(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const body = new THREE.SphereGeometry(.5, 18, 12);
-  body.scale(1.05, 1, .95); body.translate(0, .52, 0);
-  parts.push(body);
-  const brow = new THREE.SphereGeometry(.36, 20, 10);
-  brow.scale(1.25, .235, .75); brow.translate(0, .856, .197);
-  const arch = brow.attributes.position;
-  for (let i = 0; i < arch.count; i++) {
-    const x = Math.abs(arch.getX(i));
-    arch.setY(i, arch.getY(i) - .09*Math.exp(-45*x*x) - .49*x*x + .135*x);
-    arch.setZ(i, arch.getZ(i) - .38*x*x);
-  }
-  brow.computeVertexNormals();
-  parts.push(brow);
-  for (const sx of [-1, 1]) {
-    const horn = new THREE.ConeGeometry(.085, .34, 7);
-    horn.translate(0, .17, 0); horn.rotateZ(-sx * .5); horn.translate(sx * .22, .9, .02);
-    parts.push(horn);
-    const foot = new THREE.SphereGeometry(.16, 10, 6);
-    foot.scale(1, .55, 1.35); foot.translate(sx * .21, .07, .1);
-    parts.push(foot);
-    const arm = new THREE.SphereGeometry(.12, 8, 6);
-    arm.scale(.8, 1.3, .8); arm.translate(sx * .5, .42, .08);
-    parts.push(arm);
-  }
-  for (const part of parts) {
-    const horn = part.type === 'ConeGeometry';
-    const labels = new Float32Array(part.attributes.position.count).fill(horn ? 1 : 0);
-    part.setAttribute('part', new THREE.BufferAttribute(labels,1));
-  }
-  const merged = mergeGeometries(parts, false)!;
-  for (const part of parts) part.dispose();
-  return merged;
-}
-
-/** The glow: two big eyes and a grin. */
-function impGlow(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const sx of [-1, 1]) {
-    const eye = new THREE.SphereGeometry(.13, 12, 8);
-    eye.scale(.935, 1.15, .7); eye.rotateZ(-sx*.216); eye.translate(sx * .18, .636, 0);
-    parts.push(eye);
-  }
-  const grin = new THREE.TorusGeometry(.17, .04, 6, 12, Math.PI);
-  grin.rotateZ(Math.PI); grin.translate(0, .44, 0);
-  parts.push(grin);
-  // Set the glowing marks into the shell, even in three-quarter view.
-  const merged = mergeGeometries(parts,false)!;
-  const p = merged.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i)/.525, y = (p.getY(i)-.52)/.5;
-    p.setZ(i,.475*Math.sqrt(Math.max(0,1-x*x-y*y)) + p.getZ(i)*.594);
-  }
-  merged.computeVertexNormals();
-  for (const part of parts) part.dispose();
-  return merged;
+  dispose(): void { this.slime.dispose(); }
 }

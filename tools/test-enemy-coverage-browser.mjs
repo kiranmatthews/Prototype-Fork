@@ -11,10 +11,15 @@ page.setDefaultTimeout(160000);
 page.on('pageerror',e=>{console.error(e);errors.push(e.message);});
 page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text());}});
 try{
-  await page.goto(new URL('tools/enemies/motion-review.html',process.env.BASE_URL??'http://127.0.0.1:5291/').href,{waitUntil:'domcontentloaded'});
+  const root=new URL('./',process.env.BASE_URL??'http://127.0.0.1:5291/');
+  page.on('response',response=>{
+    if(response.status()>=400)errors.push(response.status()+' '+new URL(response.url()).pathname);
+  });
+  await page.goto(new URL('tools/enemies/motion-review.html',root).href,{waitUntil:'domcontentloaded'});
+  assert.equal(await page.evaluate(()=>document.baseURI),root.href);
   await page.waitForFunction(()=>document.querySelector('#time')?.textContent.includes(' s'));
   const kinds=await page.locator('#role option').evaluateAll(options=>options.map(o=>o.value));
-  assert.equal(kinds.length,43);
+  assert.equal(kinds.length,39);
   assert.ok(kinds.includes('grindosaurus'));
   await page.click('#play');
   // Batch export is a single download. Compare every entry byte for byte
@@ -32,16 +37,18 @@ try{
   assert.equal(await page.textContent('#play'),'Play');
   assert.equal(await page.locator('#export-error').isVisible(),false);
   for(const k of kinds){
+    console.log('Reviewing',k);
     await page.selectOption('#role',k);
-    assert.equal(await page.locator('#play-encounter').getAttribute('href'),'../../?playtest&level=enemy-lab&foe='+k);
+    assert.equal(await page.locator('#play-encounter').evaluate(link=>link.href),
+      new URL('?playtest&level=enemy-lab&foe='+k,root).href);
     await page.click('#step');
     await page.waitForFunction(()=>document.querySelector('#time').textContent!=='0.00 s');
     const overflow=await page.locator('aside').evaluate(node=>node.scrollHeight-node.clientHeight);
     assert.ok(overflow<=1,k+' controls overflow '+overflow+' px at 1600×900');
-    if(k==='hunter'||k==='guard'||k==='spiker'||k==='burst'||k==='orbit'){
-      await page.locator('#bones').setChecked(k==='hunter');
-      await page.locator('#boxes').setChecked(k==='hunter');
-      if(k==='hunter')assert.match(await page.innerText('#keys'),/Landing/);
+    if(k==='striker'||k==='guard'||k==='spiker'||k==='carrier'||k==='shutters'||k==='burst'||k==='orbit'){
+      await page.locator('#bones').setChecked(k==='striker');
+      await page.locator('#boxes').setChecked(k==='striker');
+      if(k==='striker')assert.match(await page.innerText('#keys'),/Landing/);
       if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+k+'.png'});
     }
     if(k==='cable'){
@@ -98,15 +105,23 @@ try{
       await page.click('#reaction');
       assert.equal(await page.getAttribute('#reaction','aria-pressed'),'false');
     }
-    if(k==='pursuer'){
+    if(k==='roadblock'||k==='sideswipe'||k==='railRider'){
+      await page.check('#freeze');
       await page.click('#reaction');
       await page.click('#play');
-      await page.waitForFunction(()=>document.querySelector('#state').textContent.startsWith('chase'));
-      await page.click('#play');
-      assert.ok(parseFloat(await page.inputValue('#z'))<-6,'chase starts behind a running probe');
-      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-pursuer.png'});
+      await page.waitForFunction(()=>document.querySelector('#play').textContent==='Play'&&document.querySelector('#contact').dataset.hit==='true');
+      assert.match(await page.textContent('#state'),k==='railRider'?/^rush/:k==='roadblock'?/^block/:/^cut/);
+      assert.match(await page.textContent('#contact'),k==='railRider'?/^Grind interrupted/:k==='roadblock'?/^Speed cut/:/^Sideways shove/);
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+k+'.png'});
+      await page.uncheck('#freeze');
       await page.click('#reset');
-      assert.equal(await page.inputValue('#z'),'3.5');
+      assert.equal(await page.inputValue('#z'),k==='sideswipe'?'21':'22');
+    }
+    if(k==='guard'){
+      assert.match(await page.textContent('#state'),/^block/);
+      await page.click('#reaction');
+      assert.match(await page.textContent('#state'),/^block/);
+      assert.equal(await page.textContent('#moves'),'Stomp · Slide');
     }
     if(k==='crossing'){
       assert.equal(await page.textContent('#moves'),'Jump · Wait');
@@ -129,19 +144,21 @@ try{
       await page.uncheck('#freeze');
       await page.click('#reset');
     }
-    if(k==='heavy'){
+    if(k==='burst'){
+      await page.check('#freeze');
       await page.click('#play');
-      await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('locked'));
+      await page.waitForFunction(()=>document.querySelector('#play').textContent==='Play'&&document.querySelector('#contact').dataset.hit==='true');
+      assert.match(await page.textContent('#state'),/^fire/);
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-live-beam.png'});
+      await page.check('#cover');
+      await page.waitForFunction(()=>document.querySelector('#contact').dataset.hit==='false');
+      await page.uncheck('#cover');
+      // Receding cover must not extend an already warned beam.
+      await page.click('#step');
+      await page.waitForFunction(()=>document.querySelector('#contact').dataset.hit==='false');
       await page.click('#play');
-      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-heavy.png'});
-      await page.click('#reaction');
-      await page.waitForFunction(()=>document.querySelector('#state').textContent.startsWith('crack'));
-      assert.ok(await page.isDisabled('#reaction'));
-      await page.click('#play');
-      await page.waitForFunction(()=>document.querySelector('#state').textContent.startsWith('expose'));
-      await page.click('#play');
-      assert.equal(await page.textContent('#moves'),'Spin');
-      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-core.png'});
+      await page.waitForFunction(()=>document.querySelector('#play').textContent==='Play'&&document.querySelector('#contact').dataset.hit==='true');
+      await page.uncheck('#freeze');
     }
     if(k==='skimmer'){
       assert.equal(await page.inputValue('#y'),'-1.65');

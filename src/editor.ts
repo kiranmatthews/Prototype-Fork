@@ -27,7 +27,6 @@ import { createLoopMeshData } from "./loopRide";
 import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TUNING } from "./tuning";
-import { LEAPER } from "./enemies/leaper";
 import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
 import {
   Level,
@@ -1572,7 +1571,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
       ...ENEMY_KINDS.map((kind):PalItem=>({
         label: ENEMY_NAMES[kind],
         keywords: `enemy ${kind}`,
-        make: at=>({t:'enemy',p:[at.x,at.y+(kind==='skimmer'?0:.5),at.z],foe:kind,
+        make: at=>({t:'enemy',p:[at.x,at.y+(kind==='skimmer'||kind==='railRider'?0:.5),at.z],foe:kind,
           range: ENEMY_ROSTER[kind].range, speed: ENEMY_ROSTER[kind].speed,
           ...(kind==='runner'?{yaw:90}:{}),
         }),
@@ -3955,7 +3954,7 @@ export class Editor {
         if (c.amp != null) c.amp *= sy;
         break;
       case "enemy":
-        if (c.range != null) c.range *= c.foe === "pursuer" ? sLocZ : sLocX; // local direction of travel
+        if (c.range != null) c.range *= sLocX; // local direction of travel
         break;
       case "pendulum":
         if (c.len != null) c.len = Math.max(1, c.len * sy); // arm length is vertical
@@ -5135,10 +5134,8 @@ export class Editor {
     } else if (c.t === "enemy" && ENEMY_ROSTER[c.foe ?? "grunt"].movement !== "post") {
       const r = c.range ?? ENEMY_ROSTER[c.foe ?? "grunt"].range;
       const quarter = enemyQuarter(c.yaw);
-      const chase = c.foe === "pursuer";
-      const alongZ = (quarter % 2 === 1) !== chase;
+      const alongZ = quarter % 2 === 1;
       const patrol = alongZ ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
-      if (chase && quarter < 2) patrol.negate();
       span(
         patrol,
         P.clone().addScaledVector(patrol, r).setY(P.y + 0.4),
@@ -5146,7 +5143,7 @@ export class Editor {
         0,
         false,
       );
-      if (!chase) span(
+      span(
         patrol.clone().negate(),
         P.clone().addScaledVector(patrol, -r).setY(P.y + 0.4),
         "range",
@@ -7827,7 +7824,7 @@ export class Editor {
       }
       if (all.every(cc => cc.t === "enemy" && ENEMY_ROSTER[cc.foe ?? "grunt"].movement !== "post")) {
         const role = ENEMY_ROSTER[prim.foe ?? "grunt"];
-        if (all.every(cc => cc.foe !== "leaper")) brow(
+        brow(
           "speed",
           () => prim.speed ?? role.speed,
           (cc, v) => (cc.speed = Math.max(0, v)),
@@ -9504,7 +9501,7 @@ export class Editor {
         delete c.windup;
         delete c.recovery;
         if (c.foe !== "carrier") delete c.carry;
-        if (c.foe !== "leaper") delete c.amp;
+        if (c.foe !== "sentry" && c.foe !== "burst") delete c.omni;
         if (!next.timed) delete c.cycle;
         this.commit();
         this.renderProps();
@@ -9512,27 +9509,34 @@ export class Editor {
       this.propsEl.appendChild(sel);
       const hint = document.createElement("div");
       hint.className = "ed-dim";
-      hint.textContent = role.counter;
+      hint.textContent = role.counter + (c.foe==='railRider'?
+        ' Place its base within 0.4 m of a single grindable rail, clear of the ends.':
+        c.foe==='sideswipe'?' Face along the rider’s direction of travel.':
+        c.foe==='roadblock'?' Face oncoming riders.':'');
       this.propsEl.appendChild(hint);
-      const fish = role.movement === "leap";
       const stationary = role.movement === "post";
       const radial = role.movement === "radius";
       const quarter = enemyQuarter(c.yaw);
       const alongZ = quarter % 2 === 1;
       if (!stationary) {
         num(
-          role.movement === "pool" ? "swim radius" : role.movement === "chase" ? "chase length (m)" :
-            c.foe === "orbit" ? "loop radius (m)" : radial ? "reach (m)" : fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
+          role.movement === "pool" ? "swim radius" :
+            c.foe === "guard" ? (alongZ ? "block ±z" : "block ±x") : c.foe === "orbit" ? "loop radius (m)" : c.foe==="striker" ? "chase radius (m)" : radial ? "reach (m)" : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? role.range,
           (v) => (c.range = Math.max(0, v)),
         );
-        if (!fish) num(
+        num(
           "speed",
           () => c.speed ?? role.speed,
           (v) => (c.speed = Math.max(0, v)),
         );
       }
-      if (fish) num("leap height", () => c.amp ?? LEAPER.depth, (v) => (c.amp = Math.max(1, v)));
+      if (c.foe === "sentry" || c.foe === "burst") {
+        boolRow("360° aim", () => !!c.omni, v => {
+          if (v) c.omni = true;
+          else delete c.omni;
+        });
+      }
       if (c.foe === "carrier") {
         const box = document.createElement("select");
         box.className = "ed-select";
@@ -9549,7 +9553,7 @@ export class Editor {
       // (0 stands for "not given": the round is the kind's own, and begins with the level)
       const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
         num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
-      if (c.foe && ['guard','striker','shover','hunter','swoop','bounder','runner','intercept','pounce','duelist','nest','cable','dropper','heavy','pursuer','antiAir'].includes(c.foe)) {
+      if (c.foe && ['striker','shover','swoop','bounder','runner','intercept','pounce','duelist','nest','cable','dropper','roadblock','sideswipe','railRider','antiAir'].includes(c.foe)) {
         for (const key of ['windup','recovery'] as const) {
           num(key + ' s (0 = default)', () => c[key] ?? 0, v => {
             if (v <= 0) delete c[key];
@@ -9560,7 +9564,7 @@ export class Editor {
       given("wakes within m", "wake", 1, 200);
       given("round begun s", "phase", 0.1, 60);
       if (role.timed) given("round s", "cycle", 0.1, 60);
-      if (!fish && role.movement !== "pool") {
+      if (role.movement !== "pool" && c.foe!=="railRider") {
         boolRow("keeps its height", () => c.aloft === true, v => {
           if (v) c.aloft = true;
           else delete c.aloft;
@@ -9574,7 +9578,7 @@ export class Editor {
         }
       }
       const directional = isDirectionalEnemy(c.foe);
-      if (directional || !stationary && !radial && role.movement !== "pool") {
+      if (directional || c.foe==='striker' || !stationary && !radial && role.movement !== "pool") {
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";
         axisBtn.textContent = directional

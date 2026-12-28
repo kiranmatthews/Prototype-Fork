@@ -153,9 +153,15 @@ export function shoveVelocity(e:Enemy,world:Pick<Level,'walls'|'crates'>,body:Bo
   e.mind.otherHand.makeEmpty();
   e.signal?.hide();
   out.set(Math.sin(e.group.rotation.y),0,Math.cos(e.group.rotation.y));
-  const speed=5.6,rise=SHOVER.lift**2/(2*TUNING.riseGravity);
+  return limitShove(e,world,body,out,5.6,SHOVER.lift);
+}
+
+/** Shorten the impulse before solid scenery. Pits and hazards deliberately
+ * leave the travel unconstrained. */
+export function limitShove(e:Enemy,world:Pick<Level,'walls'|'crates'>,body:Box3,out:Vector3,speed:number,lift:number){
+  const rise=lift**2/(2*TUNING.riseGravity);
   const drop=rise+Math.max(0,body.min.y-e.baseY);
-  const air=SHOVER.lift/TUNING.riseGravity+Math.sqrt(2*drop/TUNING.fallGravity)+CONST.fixedStep;
+  const air=lift/TUNING.riseGravity+Math.sqrt(2*drop/TUNING.fallGravity)+CONST.fixedStep;
   const stop=air+.5*speed*TUNING.walkSlowdownTime/Math.max(.01,TUNING.walkSpeed);
   const gap=.045;
   let distance=speed*stop+gap;

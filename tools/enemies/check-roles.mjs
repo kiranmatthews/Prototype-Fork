@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { withEnemyModules } from './role-harness.mjs';
 
-const aliases={striker:'high-punch',carrier:'carrier-grip',turtle:'spring',stompOnly:'stomp-only'};
+const aliases={carrier:'carrier-grip',turtle:'spring',stompOnly:'stomp-only'};
 let roles;
 await withEnemyModules(async server=>{
   const {ENEMY_KINDS}=await server.ssrLoadModule('/src/enemies/types.ts');

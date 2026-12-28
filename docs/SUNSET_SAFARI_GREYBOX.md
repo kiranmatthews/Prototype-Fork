@@ -28,8 +28,8 @@ The numbers in the plan are checkpoints. Press **M** to show the debug controls 
 | 5–6 | Giraffe gate | Grind the inside horn across a missing piece of riverbank. The road around it banks up the outside. Keep right at the giraffes and jump the gap in the high shoulder, or duck between their knees. A retry at 6 starts on the board. The bonus pad is on the left at the jetty. |
 | 7–8 | Willowmill | Hold forward around the first wheel. Jump off at the narrow waist and catch the faster wheel turning the other way. For the boxes, cut inside both rims on the fixed shelves. |
 | 9 | Sluices | Bounce off the TNT, give it time to set off the switch, then spin through the newly solid boxes above the jet. The lock doors come down one at a time around the bend. |
-| 10–12 | The migration | Vault the crossing herd or run up the outer bank. Find the green switch behind the hippos. Take a board across the lagoon and use the island to line up a jump over the fish. |
-| 13–14 | The water draws back | As the footprint drains, stay wide of the burrower on the left rim or jump across the five exposed toes. Get onto a rib to let the stone roll by. |
+| 10–12 | The migration | Vault the crossing herd or run up the outer bank. Find the green switch behind the hippos. Take a board across the lagoon and cut left from the jump bank to land on the moving raft. |
+| 13–14 | The water draws back | As the footprint drains, swing wide around the left rim or jump across the five exposed toes. Get onto a rib to let the stone roll by. |
 | 15–16 | Acacia crowns | Cross from crown to crown via a swinging bough. The narrow branch on the right takes you to a crumbling nest. |
 | 17–18 | Baobab | The path wraps all the way around the tree. Jump inside the first curve for a life, then look outside the next bend for the three knots. Finish directly above the entrance. |
 | 19–20 | The last board run | Ride the whisker on the left, launch over the cut, or stay low on the right for the boxes. If you take the jump, steer left after landing to line up with the checkpoint. Follow the tail back over the ford. |

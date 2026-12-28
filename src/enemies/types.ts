@@ -1,20 +1,24 @@
 import type * as THREE from 'three';
 
-export const ENEMY_KINDS = [
+// One-based input IDs are persisted in Enemy Lab takes. Keep retired
+// slots vacant so an old retry can never select an unrelated opponent.
+const labSlots = [
   'grunt','spiker','stompOnly','slider','turtle','airlane',
-  'guard','shover','striker','hunter','burrower','dropper',
+  'guard','shover','striker',null,null,'dropper',
   'sentry','burst','mortar','pulse','spinner','sweeper',
-  'carrier','leaper','skimmer',
-  'shutters','ram','bounder','press','runner','swoop','intercept','pounce',
-  'disc','seeker','cable','clamps','nest','fuse','duelist',
-  'orbit','pursuer','heavy',
-  'crossing','jet','antiAir',
+  'carrier',null,'skimmer',
+  'shutters',null,'bounder','press','runner','swoop','intercept','pounce',
+  'disc','seeker','cable',null,'nest','fuse','duelist',
+  'orbit',null,null,'crossing','jet','antiAir',
+  'roadblock','sideswipe','railRider',
 ] as const;
-export type EnemyKind = typeof ENEMY_KINDS[number];
+export type EnemyKind = NonNullable<typeof labSlots[number]>;
+export const ENEMY_KINDS:readonly EnemyKind[]=labSlots.filter((k): k is EnemyKind=>k!==null);
 export type RigKind = EnemyKind | 'grindosaurus';
-// One-based debug input IDs are persisted in Enemy Lab takes. Keep the
-// roster append-only, with a reserved slot for the independent rail.
-export const labRoleId=(kind:RigKind)=>kind==='grindosaurus'?63:ENEMY_KINDS.indexOf(kind)+1;
+const extraLessons = {patrolGroup:60,sentry360:61,laser360:62,grindosaurus:63} as const;
+export type LabLesson = EnemyKind | keyof typeof extraLessons;
+export const labRoleId=(kind:LabLesson)=>kind in extraLessons?
+  extraLessons[kind as keyof typeof extraLessons]:labSlots.indexOf(kind as EnemyKind)+1;
 export interface EnemyAnimationFrame {
   state:string;
   stateTime:number;
@@ -24,6 +28,10 @@ export interface EnemyAnimationFrame {
   warning?:number;
   guardRecoil?:number;
   aimPitch?:number;
+  omni?:boolean;
+  alive?:boolean;
+  flung?:boolean;
+  burning?:boolean;
   railYaw?:number;
   railLoad?:number; // signed landing compression and rebound
   blades?:number;

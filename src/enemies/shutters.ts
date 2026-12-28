@@ -1,4 +1,4 @@
-import { frame, metal as steel, pad, hazard, tool, type Part, type Joint, type Joints, type Solve } from './proxy';
+import { frame, metal as steel, pad, hazard, tool, light, type Part, type Joint, type Joints, type Solve } from './proxy';
 import { Matrix4, Vector3 } from 'three';
 import type { Enemy } from '../level';
 import type { EnemyAnimationFrame } from './types';
@@ -6,104 +6,126 @@ import { ENEMY_ROSTER } from './catalog';
 import { enemyElasticPulse, flex } from './elasticity';
 import { ease } from './motion';
 
-const transfer=.3, tell=.22;
+const tell=.6;
 
-/** The turn at the end of the lane and the armour clock are independent.
- * Even a very short authored cycle leaves time to jump or run into a slide. */
+/** The lane and the armour clock run independently. The warning is part
+ * of the opening, so a jump started as the walker braces can still land. */
 export function stepShutters(e:Enemy,dt:number){
-  const hold=Math.max(.85,(e.cycle??3.2)/2-transfer);
-  const fixed=e.state==='pad'||e.state==='feet', duration=fixed?hold:transfer;
+  const cycle=Math.max(2.4,e.cycle??3.2), sealed=cycle*5/16;
+  const duration=e.state==='open'?cycle-sealed-tell:e.state==='brace'?tell:sealed;
   e.stateT+=dt;
   if(e.stateT>=duration-1e-6){
     e.stateT=Math.max(0,e.stateT-duration);
-    e.state=e.state==='pad'?'lift':e.state==='lift'?'feet':e.state==='feet'?'lower':'pad';
+    e.state=e.state==='open'?'brace':e.state==='brace'?'sealed':'open';
+  }
+  e.spinKill=e.stompKill=e.meleeKill=e.slamKill=e.state!=='sealed';
+  e.touchHurt=true;
+  e.spinRecoil=false;
+  e.mind.warning=e.state==='brace'?ease(e.stateT/tell):0;
+  // Only retract after actually sealing. A fresh patrol starts unfolded.
+  e.mind.blades=e.state==='sealed'?1:Math.max(0,e.mind.blades-dt/.22);
+}
+
+const sides=['Left','Right'] as const;
+const point=.19, tooth=.17;
+
+/** Each gauntlet carries a folded front and back plate. They meet down the
+ * centre as the walker braces. The crown and all four faces spring out on
+ * the same tick. The hands stay on the inner handles throughout the stride. */
+export function buildShutters(j:Joints,part:Part,w:number,h:number,joint:Joint){
+  const cap=joint('Helmet',j.Root,0,.955*h);
+  part(cap,'pin',frame,[.43*w,.106*h,.43*w],[0,-.055*h,0]);
+  part(cap,'pin',steel,[.66*w,.08*h,.66*w],[0,-.045*h,0]);
+  part(cap,'pin',frame,[.76*w,.046*h,.76*w],[0,-.023*h,0]);
+  const lid=joint('LandingPad',j.Root,0,h);
+  part(lid,'pin',pad,[.71*w,.045*h,.71*w],[0,-.025*h,0]);
+  part(lid,'pin',frame,[.4*w,.006*h,.4*w],[0,-.004*h,0]);
+  part(lid,'pin',pad,[.245*w,.006*h,.245*w],[0,-.003*h,0]);
+
+  const crown=joint('CrownSpikes',j.Root,0,h);
+  part(crown,'pin',hazard,[.83*w,.044*h,.83*w],[0,-(point+.004)*h,0]);
+  for(const x of [-1,1])for(const z of [-1,1]){
+    part(crown,'tip',hazard,[.24*w,point*h,.24*w],[x*.195*w,-point*.5*h,z*.195*w]);
+    part(crown,'tip',light,[.085*w,point*.33*h,.085*w],[x*.195*w,-point*.165*h,z*.195*w]);
   }
 
-  // Check the resulting pose. Both counters work during the entire handover.
-  e.stompKill=e.state!=='feet';
-  e.meleeKill=e.state!=='pad';
-  e.touchHurt=e.spinRecoil=true;
-  e.spinKill=false;
-  const moving=e.state==='lift'||e.state==='lower';
-  e.mind.warning=.48*(moving?1-ease(e.stateT/.13):ease((e.stateT-hold+tell)/tell));
-}
-const reach=.45, thickness=.056, pivot=.455, bottom=.11;
+  for(const side of sides){
+    const sign=side==='Left'?1:-1;
+    const plate=joint(side+'Shutter',j.Root,sign*.31*w,.56*h);
+    part(plate,'box',frame,[.106*w,.48*h,.706*w]);
+    part(plate,'box',steel,[.05*w,.397*h,.628*w],[sign*.038*w,0,0]);
+    for(const y of [-1,1])
+      part(plate,'box',tool,[.13*w,.036*h,.71*w],[0,y*.182*h,0]);
+    const grip=joint(side+'Grip',plate,-sign*.093*w);
+    part(grip,'pin',tool,[.067*w,.25*h,.067*w]);
+    const strip=joint(side+'Band',plate,sign*.064*w);
+    part(strip,'box',pad,[.012*w,.125*h,.62*w]);
 
-/** The hinge runs across the short end of the plate. Its outside face becomes
- * the top of the roof. The recessed centre of the roof receives the pad. */
-export function buildShutters(j:Joints,part:Part,w:number,h:number,joint:Joint){
-  const lid=joint('LandingPad',j.Root,0,h);
-  part(lid,'pin',frame,[.51*w,.19*h,.51*w],[0,-.15*h,0]);
-  part(lid,'pin',frame,[.82*w,.046*h,.82*w],[0,-.071*h,0]);
-  part(lid,'pin',pad,[.8*w,.046*h,.8*w],[0,-.025*h,0]);
-  part(lid,'pin',frame,[.45*w,.008*h,.45*w],[0,-.005*h,0]);
-  part(lid,'pin',pad,[.27*w,.008*h,.27*w],[0,-.004*h,0]);
-
-  const d=thickness*h, length=reach*w;
-  for(const sign of [1,-1]){
-    const side=sign>0?'Left':'Right';
-    const plate=joint(side+'Shutter',j.Root,sign*pivot*w,bottom*h);
-    part(plate,'box',frame,[d*1.55,length*.98,w*.79],[0,length*.49,0]);
-    part(plate,'box',steel,[d*.36,length*.67,w*.7],[sign*.78*d,length*.55,0]);
-    part(plate,'box',hazard,[d*.43,length*.21,w*.79],[sign*.785*d,length*.895,0]);
-    // The folded ends protect the approaches from the front and back.
-    for(const z of [-.39*w,.39*w]){
-      part(plate,'box',frame,[.19*w,length*.98,.06*w],[-sign*.05*w,length*.49,z]);
-      part(plate,'box',hazard,[.197*w,length*.21,.069*w],[-sign*.05*w,length*.895,z]);
+    const spikes=joint(side+'Spikes',plate,sign*.06*w);
+    spikes.rotation.z=-sign*Math.PI/2;
+    part(spikes,'box',hazard,[.203*h,.023*w,.635*w]);
+    for(const z of [-1,1]){
+      part(spikes,'pin',frame,[.246*w,.036*w,.246*w],[0,.002*w,z*.153*w]);
+      part(spikes,'tip',hazard,[.25*w,.13*w,.25*w],[0,.065*w,z*.153*w]);
+      part(spikes,'tip',light,[.086*w,.043*w,.086*w],[0,.1085*w,z*.153*w]);
     }
-    part(plate,'pin',tool,[2*d,w*.88,2*d],[0,d,0],Math.PI/2);
-    part(plate,'pin',frame,[d,w*.9,d],[0,d,0],Math.PI/2);
-    const grip=joint(side+'Grip',plate,-sign*.116*w,.32*length,.18*w);
-    part(grip,'box',tool,[.115*w,.088*h,.106*w],[sign*.047*w,0,0]);
 
-    // Extend the cyan cuffs out of the boots. The ankle solve keeps them
-    // clear of the ground through the deepest crouch and the turn.
-    const cuff=joint(side+'Cuff',j[side+'Ankle']);
-    part(cuff,'pin',pad,[.286*w,.163*h,.286*w],[0,.073*h,0]);
-    part(cuff,'pin',frame,[.292*w,.024*h,.292*w],[0,.023*h,0]);
+    const leaves=joint(side+'Plates',plate,sign*.05*w);
+    const teeth=joint(side+'Teeth',leaves);
+    for(const z of [-1,1]){
+      part(leaves,'box',frame,[.36*w,.47*h,.075*w],[-sign*.18*w,0,z*.312*w]);
+      part(leaves,'box',steel,[.30*w,.40*h,.03*w],[-sign*.18*w,0,z*.347*w]);
+      part(leaves,'box',tool,[.032*w,.47*h,.033*w],[-sign*.326*w,0,z*.349*w]);
+      part(teeth,'pin',hazard,[.26*w,.04*w,.26*w],[-sign*.18*w,0,z*.368*w],z*Math.PI/2);
+      part(teeth,'tip',hazard,[.29*w,tooth*w,.29*w],[-sign*.18*w,0,z*(.5-tooth/2)*w],z*Math.PI/2);
+      part(teeth,'tip',light,[.1*w,.055*w,.1*w],[-sign*.18*w,0,z*.4725*w],z*Math.PI/2);
+    }
   }
 }
 
 const toChest=new Matrix4(), wrist=new Vector3(), elbow=new Vector3();
-function arm(j:Joints,left:boolean,rise:number,solve:Solve){
-  const plate=left?j.LeftShutter:j.RightShutter, grip=left?j.LeftGrip:j.RightGrip;
-  const shoulder=left?j.LeftShoulder:j.RightShoulder, forearm=left?j.LeftElbow:j.RightElbow;
-  const end=left?j.LeftWrist:j.RightWrist, hand=left?j.LeftHand:j.RightHand, sign=left?1:-1;
-  // The shared solve leaves the wrist upright in chest space. Compensate
-  // for the hand offset after removing the spine's lean and compression.
-  wrist.copy(grip.position).applyQuaternion(plate.quaternion).add(plate.position)
-    .applyMatrix4(toChest).sub(hand.position);
-  elbow.set((.22+.48*rise)*sign,-.41-.7*rise,-1+.96*rise);
-  solve(shoulder,forearm,end,wrist,-forearm.position.y,sign,true,elbow);
-}
-
 export function poseShutters(j:Joints,f:EnemyAnimationFrame,solve:Solve){
-  const {size:[w,h]}=ENEMY_ROSTER.shutters;
-  const t=f.stateTime, rise=f.state==='feet'?1:f.state==='lift'?ease(t/transfer):
-    f.state==='lower'?1-ease(t/transfer):0;
-  // Swing out first to clear the torso, then slide the two leaves together.
-  // Follow the outermost corner so even a tilted leaf stays below the lid.
-  const angle=Math.PI/2*ease((rise-.2)/.8);
-  const high=h-thickness*h*Math.sin(angle)-reach*w*Math.cos(angle);
-  const x=w*(pivot+.29*4*rise*(1-rise)), y=bottom*h+(high-bottom*h)*ease(rise/.55);
-  j.LeftShutter.position.set(x,y,0);
-  j.RightShutter.position.set(-x,y,0);
-  j.LeftShutter.rotation.z=angle;
-  j.RightShutter.rotation.z=-angle;
-  const open=.32+.68*ease(rise/.32);
-  j.LeftCuff.scale.setScalar(open);
-  j.RightCuff.scale.setScalar(open);
-  const close=ease((rise-.55)/.29), radius=1-.58*close;
-  j.LandingPad.scale.set(radius,1,radius);
-  j.LandingPad.position.y=h*(1-.126*close);
-  const settle=f.state==='feet'||f.state==='pad'?enemyElasticPulse(t,.25):0;
-  const duck=flex.impulse[0]*(.73*rise-.36*settle);
+  const [w,h]=ENEMY_ROSTER.shutters.size;
+  const t=f.stateTime, sealed=f.state==='sealed', brace=f.state==='brace';
+  const fold=sealed?1:brace?ease(t/tell):ease(f.blades??0);
+  const settle=sealed||f.blades?enemyElasticPulse(t,.22):0;
+  const duck=flex.impulse[0]*(fold-.45*settle);
   j.Spine.scale.y-=duck;
   j.Spine.scale.x+=.45*duck;
   j.Spine.scale.z+=.45*duck;
-  j.Neck.position.set(0,h*(.09-.079*rise),h*(.041+.064*rise));
+  j.Chest.scale.set(1-.33*fold,1,1-.13*fold);
+  j.Neck.position.set(0,h*(.065-.117*fold),h*(.045-.035*fold));
+
+  // Keep a flat target up to and including the last warning frame. The
+  // helmet sinks under the rising tips, leaving the same contact height.
+  const points=sealed?.65+.35*ease(t/.09):.001;
+  j.LandingPad.scale.setScalar(sealed?.001:1);
+  j.LandingPad.position.y=h*(sealed?.7:1);
+  j.CrownSpikes.scale.set(sealed?1:.001,points,sealed?1:.001);
+  j.CrownSpikes.position.y=sealed?h:.91*h;
+  j.Helmet.position.y=h*(sealed?1-point*points:.955);
+  const width=1+.19*fold;
+  j.Helmet.scale.set(width,1+.4*fold,width);
+
   j.Chest.updateWorldMatrix(true,false);
   toChest.copy(j.Chest.matrixWorld).invert().multiply(j.Root.matrixWorld);
-  arm(j,true,rise,solve);
-  arm(j,false,rise,solve);
+  for(const side of sides){
+    const sign=side==='Left'?1:-1, plate=j[side+'Shutter'];
+    // Carry the folded guards opposite the swinging feet. Pull them
+    // together before the teeth can emerge from their sockets.
+    const stride=j.Root.worldToLocal(j[side+'Ankle'].getWorldPosition(wrist)).z;
+    plate.position.set(sign*w*(.38-.07*fold),h*(.41+.15*fold+.012*settle),
+      (.04*w-.52*stride)*(1-fold));
+    plate.scale.set(1,.6+.4*fold,.5+.5*fold);
+    j[side+'Plates'].scale.x=.001+.999*ease((fold-.35)/.65);
+    j[side+'Band'].scale.setScalar(sealed?.001:1);
+    j[side+'Teeth'].scale.setScalar(sealed?1:.001);
+    j[side+'Spikes'].scale.setScalar(sealed?1:.001);
+
+    const shoulder=j[side+'Shoulder'], forearm=j[side+'Elbow'];
+    wrist.copy(j[side+'Grip'].position).add(plate.position)
+      .applyMatrix4(toChest).sub(j[side+'Hand'].position);
+    elbow.set(-.48*sign,-.58,-1);
+    solve(shoulder,forearm,j[side+'Wrist'],wrist,-forearm.position.y,sign,true,elbow);
+  }
 }

@@ -47,7 +47,7 @@ footer{border-top:1px solid var(--rule);padding:14px 18px}
 </style>
 </head>
 <body>
-<header><h1>Enemy lab <span style="font-weight:400;color:var(--soft)"> / Movement and combat</span></h1><a id="play-encounter" href="../../?playtest&amp;level=enemy-lab">Play this encounter →</a></header>
+<header><h1>Enemy lab <span style="font-weight:400;color:var(--soft)"> / Movement and combat</span></h1><a id="play-encounter" href="./?playtest&amp;level=enemy-lab">Play this encounter →</a></header>
 <main>
 <section>
 <div id="stage">
@@ -84,4 +84,11 @@ footer{border-top:1px solid var(--rule);padding:14px 18px}
 </div><output id="export-error" role="alert" hidden></output>
 </aside></main>
 <script type="module" src="../../src/enemies/review.ts"></script>
+<script>
+  // Vite's entry and styles resolve from this page. The shared level loaders
+  // need the game root before the deferred module requests its first assets.
+  const gameBase = document.createElement('base');
+  gameBase.href = new URL('../../', location.href).href;
+  document.head.prepend(gameBase);
+</script>
 </body></html>

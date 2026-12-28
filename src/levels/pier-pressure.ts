@@ -132,9 +132,6 @@ const foe = (kind: NonNullable<CustomComponent['foe']>, x: number, y: number, nm
   add({ t: 'enemy', foe: kind, p: [r(x), r(y), LINE], grp: GR.foes, nm, ...extra });
 /** A patrol in time: `beats` from one turn to the next at that speed. */
 const legs = (beats: number, speed: number): { speed: number; range: number } => ({ speed, range: r(speed * (2 * beats * 28 - 1) / 240) });
-/** A marlin that leaps through the gap at x every four beats, its middle `over` metres above `top` when it is highest, from one end of `wide` metres to the other. */
-const marlin = (x: number, top: number, over: number, wide: number, nm: string, extra: Partial<CustomComponent> = {}): void =>
-  foe('leaper', x, top + over, nm, { amp: r(top + over - SEA), range: r(wide / 2), ...extra });
 /** How hard a net throws (m/s up). */
 const NET = 23;
 let checkpoints = 0;
@@ -203,14 +200,11 @@ const SPRING = r(6 + 4 * HOP + 4.46);
   // way of his feet, and a Spin in passing still takes them.)
   foe('grunt', crab, 0, 'Count-in: the crab that is a ball', { ...legs(1, 1.5), wake: 12 });
   pads.forEach((middle, i) => { for (let k = 0; k < 3 - i; k++) crate(0, 0, 'wood', `Count-in: ${['three', 'two', 'one'][i]} for the ball`, { p: [r(middle + (k - (2 - i) / 2) * G), .5 * (i + 1), LINE - 1.1] }); });
-  // Two marlins in one round, set going by where he is: whoever keeps running leaps over the first one's spout and over the second
-  // one's splash, and stands between the two of them when they are highest. Whoever stops can read it: a beat of spout, two of leap.
-  marlin(24.5, 1, 1.2, .4, 'Count-in: the first marlin, up behind whoever keeps running', { wake: 21.4 });
-  marlin(32.9, 1.5, 1.2, .4, 'Count-in: the second marlin, down before him', { wake: 14.3 });
-  // (No jump gets as high as this. The fish does.)
-  crate(32.6, 9.6, 'life', 'Count-in: the bait over the second marlin');
+  // The fourth short hop passes under the life. Hold Jump longer on the
+  // last pad to break the box from below and land on the first pipe deck.
+  crate(32.6, 6.75, 'life', 'Count-in: extra life above the jump');
   // A hop further, where the count would go on, stands a spring: three steel arrows on the deck. In time he comes down on them as on any pad and is thrown on, higher than he
-  // can jump and without a button; whoever does not jump stands before them and has all the time there is. And what the fish has over it the spring has too: five hits hang
+  // can jump and without a button; whoever does not jump stands before them and has all the time there is. Five hits hang
   // there, and it plays them by itself, one a beat, for whoever lets go of the stick.
   row(r(SPRING - BOX), 2, ['metalbounce', 'metalbounce', 'metalbounce'], 'Count-in: the spring, where a fifth hop comes down');
   crate(SPRING - BOX / 2, r(2 + BOX + 5.9), 'multihit', 'Count-in: five hits over the spring');
@@ -268,7 +262,7 @@ const RUN = 6;
   const b = pipe('Net: the pipe after', a.east + 7.4, top, 2.5, [2.5, 4], [1, 4], MINT);
   water(a.east, b.west - 1, top - 1, 'Net: open water');
   phrase('net', 'Pipe, net, pipe', x + 2, top, { lip: a.west, out: a.east, net: r((n0 + n1) / 2), in: b.west, out2: b.east });
-  // Two ways up from the net. Just behind the top of the throw hangs a aerial crossing, an arm's length out of his way: whoever only rides on falls
+  // Two ways up from the net. Just behind the top of the throw hangs an aerial crossing, an arm's length out of his way: whoever only rides on falls
   // past under its nose. One Spin at the top (from a little before it to a little after), and it is a ball as the crab was, and takes the
   // box over the pipe with it. With Jump held he goes over it, half as high again, through a box at the very top, but comes down flat and
   // has to swing the pipe once more. Jump held and a Spin on the way past: all of it.
@@ -298,10 +292,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   const b = pipe('Ladder: the pipe after', a.east + 7.6, top, 2, [4.5, 5], [1, 4], MINT);
   water(a.east, b.west - 1, top - 1, 'Ladder: open water');
   phrase('ladder', 'Pipe, ladder, pipe', x + 3.2, top, { lip: a.west, out: a.east, ladder: r(a.east + 2.9), in: b.west, out2: b.east });
-  // A marlin leaps as high over the decks here as anywhere: where he is caught it snaps at his heels and cannot reach him. The two boxes
-  // in the gap stand in the way of the leap from the last rungs, as the ladder swings over, and his leap from where he was caught passes
-  // above them. Whoever wants them lets it snap, climbs down into its reach and is off through them before it is back.
-  marlin(a.east + 2.8, top, 1.2, .4, 'Ladder: the marlin at his heels', { wake: 10 });
+  // The low exit from the rope still passes through both boxes.
   stack(a.east + 5.35, top + 1, ['wood', 'wood'], 'Ladder: the low way off');
   A2.x = b.end; A2.top = b.eastY;
 }
@@ -357,7 +348,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   beam('post', l + .65, top + 7.91, LINE - 1.32, 1.8, .18, 1.3);
   // It begins where the leap begins to fall: off a ladder a held Grind takes hold of nothing for the first half second, and by then his feet must be level with the lids.
   row(l + 3.9, top + 8.6, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Chain: a line for whoever asks for it', { grp: over, outline: true });
-  foe('airlane', l + 9.25, top + 4.8, 'Chain: a aerial crossing over the second net', { aloft: true, wake: 12, range: .2, speed: .4, cycle: r(8 * 28 / 60) });
+  foe('airlane', l + 9.25, top + 4.8, 'Chain: an aerial crossing over the second net', { aloft: true, wake: 12, range: .2, speed: .4, cycle: r(8 * 28 / 60) });
   phrase('chain', 'The long chain', x + 2, top, { lip: a.west, out: a.east, ladder: r(l), net2: r((m[0] + m[1]) / 2), in: b.west, out2: b.east });
   A2.x = r(b.end + 2); A2.top = b.eastY;
 }
@@ -480,7 +471,7 @@ let S = 0; // how far along it the building has come
   pier(pursuer + 5, foot, low, 'Slalom: the pit, behind the pursuer', 9, PALE);
   add({ t: 'ramp', p: on((foot + top) / 2, 0, low), len: r(top - foot), rise: r(way - low), w: 9, yaw: 0, tex: 'pavement', color: CORAL, paint: 'chevrons|ply', grp: GR.deck, nm: 'Slalom: up out of the pit' });
   pier(top, over, way, 'Slalom: the low deck', 9, PALE);
-  foeOn('hunter', pursuer, 0, low, 'Slalom: the pursuer under the rails', { yaw: 90, range: 3, speed: 4, wake: 24 });
+  foeOn('striker', pursuer, 0, low, 'Slalom: the patrol under the rails', { yaw: 90, range: 3, speed: 4, wake: 24 });
   for (const [dx, storey] of [[-1, 0], [0, 0], [1, 0], [-.5, 1], [.5, 1], [0, 2]]) crateOn(tins, dx * G, low + storey * G, 'wood', 'Slalom: a pyramid for the pursuer');
   for (let i = 0; i < n; i++) {
     // (The first one's near end is bent down to the deck: jumped for late, he comes up over it and not against it. And each
@@ -523,7 +514,7 @@ const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (
     for (const x of [-7, 6.9]) banner(PATTERNS[(i * 2 + (x > 0 ? 1 : 0)) % 4], BEND.x + x - (x < 0 ? 2.2 : -.6), anchor + .3, BEND.z - s, 1.7, 5.4);
   });
   // A rope is a safe place to look from, and to hit from: on it nothing hurts him, and his Spin reaches two metres. Beside the far
-  // end of the first hangs a box, low: to be climbed down to. By the far end of the second a aerial crossing comes down to look at him, once
+  // end of the first hangs a box, low: to be climbed down to. By the far end of the second an aerial crossing comes down to look at him, once
   // a swing (he has seen it do so from the first), and behind it, over its head, hangs what it watches: from the very end of the
   // swing one Spin has them both.
   const boxes = [r(a.eastY + .92), r(a.eastY + 5.2)];
@@ -916,7 +907,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   // wakes when somebody comes over the bot: his count is four beats, the way to him is one. Come through the doorway spinning. Who
   // stands and looks is shot at every four beats, and has the steel to go back behind.
   foe('carrier', X + 9.6, Y, 'Shaft: the bot with the steel box', { carry: 'metal', ...lane, wake: 13, phase: 1.67 });
-  foe('sentry', x + 1.7, Y, 'Shaft: the gunner at the foot of it', { cycle: r(4 * 28 / 60), wake: 8 });
+  foe('sentry', x + 1.7, Y, 'Shaft: the gunner at the foot of it', { yaw: 270, cycle: r(4 * 28 / 60), wake: 8 });
   shaft(x, Y, top, width, 'Shaft');
   // KICK, SPIN, KICK. Right, left, right: a box beside the face he is on the way to, a hand's breadth behind his line. Who only kicks passes them.
   for (const [i, y] of [4.4, 6.6, 8.8].entries()) { const at = r(i % 2 ? x + .7 : x + width - .7); crate(at, Y + y, 'wood', `Shaft: between kicks ${i + 2} and ${i + 3}`, { p: [at, r(Y + y), LINE - 1.4] }); beam('timber', at, Y + y - .12, LINE - 1.8, BOX + .3, .2, 1.8); }
@@ -935,7 +926,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   ropeLadder(a.east + 2.3, top + 5.4, 7, .14, 5, late(-4.6), 'Encore: the ladder');
   const n0 = a.east + 4.6, n1 = n0 + 5, up = top + .6;
   net(n0, n1, up, 'Encore: the net', 28);
-  // ONE OF EVERYTHING, where it has been met before: a box at the top of a leap, a aerial crossing on the way up from a net, a box to hit from a rope.
+  // ONE OF EVERYTHING, where it has been met before: a box at the top of a leap, an aerial crossing on the way up from a net, a box to hit from a rope.
   crate(n0 + .5, up + 3.3, 'wood', 'Encore: at the top of the leap', { p: [r(n0 + .5), r(up + 3.3), LINE - 1.55] }); beam('post', n0 - .9, up + 3.6 + BOX, LINE - 1.9, 3.4, .24, .24);
   foe('airlane', (n0 + n1) / 2 + 1.2, up + 6.5, 'Encore: the aerial crossing over the net', { aloft: true, range: 0, speed: 0, phase: 2.6 });
   const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;

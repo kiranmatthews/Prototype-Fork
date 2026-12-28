@@ -97,9 +97,9 @@ await withSkateRuntime(async ({THREE:T,level,player,CONST,step,server})=>{
   for(const front of [true,false]){
     reset();guard.group.rotation.y=front?-Math.PI/2:Math.PI/2;
     launch(guardLane);tick(8);
-    assert.equal(guard.alive,front);
+    assert.equal(guard.alive,true);
     assert.ok(behindGuard.alive&&!guardLane.mind.bowling);
-    assert.equal(level.consumeBowlingHits(),front?0:1);
+    assert.equal(level.consumeBowlingHits(),0);
   }
 
   // An upright target's near padded face lies exactly at 8.40 m.

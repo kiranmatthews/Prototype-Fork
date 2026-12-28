@@ -17,16 +17,22 @@ export function checkRig(kind,{createRig,createEnemyVisual,T}){
   for(const b of skeleton.bones)assert.ok(b.scale.distanceTo(new T.Vector3(1,1,1))<1e-6,
     kind+' '+b.name+' needs unit bind scale for skinning');
   for(let i=0;i<skinIndex.count;i++){
-    assert.equal(skinWeight.getX(i),1);
+    const w=skinWeight.getX(i),second=skinWeight.getY(i);
+    assert.ok(Math.abs(w+second-1)<1e-6&&w>=0&&second>=0);
+    if(kind!=='carrier')assert.equal(w,1);
+    if(second)assert.ok(skinIndex.getY(i)<skeleton.bones.length);
     assert.ok(skinIndex.getX(i)<skeleton.bones.length);
   }
   const vis=createEnemyVisual(kind);
-  assert.deepEqual(vis.skeleton.bones.map(b=>b.name),skeleton.bones.map(b=>b.name));
+  if(kind==='carrier'){
+    assert.ok(rest.joints.trackL&&rest.joints.trackR&&rest.joints.handL&&rest.joints.lug17);
+    for(const b of skeleton.bones.slice(1))assert.ok(vis.joints[b.name],b.name+' missing from tracked bot');
+  }else assert.deepEqual(vis.skeleton.bones.map(b=>b.name),skeleton.bones.map(b=>b.name));
   const foot=new T.Vector3(), prev=new T.Vector3();
   let planted=false,contacts=0;
   // Side-step and leap rigs plan their own world-space root curves. Exercise
   // their grounded holds here. Their live curves are sampled in role tests.
-  const speed=['intercept','pounce','heavy','pursuer','orbit'].includes(kind)?0:kind==='runner'?6.4:1;
+  const speed=['intercept','pounce','sideswipe','orbit'].includes(kind)?0:kind==='runner'?6.4:1;
   const state=kind==='runner'?'sprint':speed?'patrol':'watch';
   for(let i=0;i<100;i++){
     vis.group.position.z=i*speed/60;
@@ -54,7 +60,8 @@ export function checkRig(kind,{createRig,createEnemyVisual,T}){
     obj.update(0,frame);
     obj.group.updateMatrixWorld(true);
   }
-  for(const bone of fresh.skeleton.bones){
+  // The carrier's expression timings are intentionally staggered per spawn.
+  for(const bone of kind==='carrier'?skeleton.bones.slice(1).map(b=>fresh.joints[b.name]):fresh.skeleton.bones){
     const actual=vis.joints[bone.name].matrixWorld.elements;
     const error=Math.max(...bone.matrixWorld.elements.map((x,i)=>Math.abs(x-actual[i])));
     assert.ok(error<1e-5,kind+' retry changed '+bone.name+' by '+error);

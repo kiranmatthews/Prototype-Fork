@@ -1,7 +1,6 @@
 import { Box3, Line3, Ray, Vector3 } from 'three';
 import type { Crate, Enemy, Level } from '../level';
 import { solidContact } from '../worldSolids';
-import { guardsFront } from './tactics';
 
 type World = Pick<Level, 'enemies' | 'killEnemy' | 'projectilePathBlocked'> &
   Partial<Pick<Level, 'worldSolids' | 'walls' | 'crates' | 'isLaneGuide'>>;
@@ -84,8 +83,7 @@ function strike(world: World, source: Enemy, dt: number, stop: number): boolean 
   }
   if (!first) return false;
   source.mind.bowling = false;
-  const vulnerable = first.kind === 'guard' ? !guardsFront(first, launch) : first.spinKill;
-  return vulnerable && world.killEnemy(first);
+  return first.spinKill && world.killEnemy(first);
 }
 
 function retire(source: Enemy) {

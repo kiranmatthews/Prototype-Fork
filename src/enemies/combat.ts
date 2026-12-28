@@ -1,18 +1,15 @@
 import * as THREE from 'three';
 import type { Enemy, Level } from '../level';
-import { BEATS, enter, guardsFront } from './tactics';
+import { BEATS, enter } from './tactics';
 import { ENEMY_ROSTER } from './catalog';
-import { leaperBox, fitLeaperBoxes, touchesLeaper } from './leaper';
 import { fitSkimmerBoxes, touchesSkimmer } from './skimmer';
-import { isMeleeLive } from './highPunch';
+import { isMeleeLive, fitStrikerBox, fitStrikerBoxes, strikerHits } from './highPunch';
 import { fitBounderBox } from './bounder';
 import { fitSweeperBoxes, touchesSweeper } from './sweeper';
 import { fitSpinnerBoxes, touchesSpinner, spinnerHits } from './spinner';
 import { fitMortarBox, mortarHits } from './mortar';
 import { fitPulseBoxes, pulseHits } from './pulse';
 import { fitDropperBoxes, touchesDropper } from './dropper';
-import { fitBurrowerBoxes, touchesBurrower } from './burrower';
-import { fitHunterBox, fitHunterBoxes, hunterHits } from './hunter';
 import { fitShoverBox, fitShoverBoxes, shoverHits } from './shover';
 import { fitAirlaneBoxes } from './airlane';
 import { fitGuardBox, fitGuardBoxes, guardHits } from './guard';
@@ -22,7 +19,6 @@ import { fitStompOnlyBox } from './stompOnly';
 import { fitDuelistBox, fitDuelistBoxes, provokeDuelist } from './duelist';
 import { fitFuseBox, fuseHits } from './fuse';
 import { fitNestBox } from './nest';
-import { fitClampBoxes } from './clamps';
 import { fitCableBox } from './cable';
 import { fitPounceBox } from './pounce';
 import { fitInterceptBox } from './intercept';
@@ -30,11 +26,13 @@ import { fitSwoopBox } from './swoop';
 import { fitRunnerBox } from './runner';
 import { fitPressBox } from './press';
 import { fitOrbitBoxes, touchesOrbit, orbitTopTime } from './orbit';
-import { fitPursuerBoxes } from './pursuer';
 import { fitCrossingBoxes, touchesCrossing } from './crossing';
 import { fitAntiAirBoxes } from './antiAir';
+import { fitSideswipeBoxes, sideswipeHits } from './sideswipe';
+import { fitRailRiderBoxes, railRiderHits } from './railRider';
+import { fitRoadblockBoxes, roadblockHits } from './roadblock';
+import { fitLaserBox, laserHits } from './laser';
 import { fitJetBoxes, jetHits } from './jet';
-import { fitHeavyBoxes, heavyHits } from './heavy';
 
 const size = new THREE.Vector3(), centre = new THREE.Vector3(), tip = new THREE.Vector3();
 
@@ -84,7 +82,6 @@ export function enemyProjectileHits(player:THREE.Box3,pr:Level['projectiles'][nu
 
 export function enemyBodyHits(e:Enemy, hurt:THREE.Box3):boolean {
   if(!e.touchHurt)return false;
-  if(e.kind==='leaper')return touchesLeaper(e,hurt);
   if(e.kind==='skimmer')return touchesSkimmer(e,hurt);
   if(e.kind==='spiker')return touchesSpiker(e,hurt);
   if(e.kind==='crossing')return touchesCrossing(e,hurt);
@@ -93,7 +90,6 @@ export function enemyBodyHits(e:Enemy, hurt:THREE.Box3):boolean {
   if(e.kind==='sweeper')return touchesSweeper(e,hurt);
   if(e.kind==='spinner')return touchesSpinner(e,hurt);
   if(e.kind==='dropper')return touchesDropper(e,hurt);
-  if(e.kind==='burrower')return touchesBurrower(e,hurt);
   return hurt.intersectsBox(e.mind.contactBox);
 }
 
@@ -121,30 +117,25 @@ export function updateCombatBoxes(e: Enemy): void {
   if(e.kind==='swoop')fitSwoopBox(e);
   if(e.kind==='runner')fitRunnerBox(e);
   if(e.kind==='guard')fitGuardBox(e);
-  if(e.kind==='hunter')fitHunterBox(e);
+  if(e.kind==='striker')fitStrikerBox(e);
   if(e.kind==='shover')fitShoverBox(e);
   if(e.kind==='press')fitPressBox(e);
   if(e.kind==='stompOnly')fitStompOnlyBox(e);
   if(e.kind==='duelist')fitDuelistBox(e);
-  if(e.fish)e.box.setFromCenterAndSize(p,leaperBox(e,size));
-  if(e.fish && e.state!=='leap')e.box.makeEmpty();
   m.contactBox.copy(e.box).expandByScalar(-.09);
   m.targetBox.copy(e.box).expandByVector(TARGET_PADDING);
   if(e.kind==='airlane')fitAirlaneBoxes(e);
   if(e.kind==='orbit')fitOrbitBoxes(e);
-  if(e.kind==='pursuer')fitPursuerBoxes(e);
   if(e.kind==='spiker')fitSpikerBoxes(e);
   if(e.kind==='slider')fitSliderBox(e);
   if(e.kind==='dropper')fitDropperBoxes(e);
-  if(e.kind==='burrower')fitBurrowerBoxes(e);
   if(e.kind==='skimmer')fitSkimmerBoxes(e);
-  if(e.kind==='leaper')fitLeaperBoxes(e);
   e.attackBox?.makeEmpty();
   m.otherHand.makeEmpty();
   const strike=isMeleeLive(e.state,e.stateT) && !m.spent;
   if(e.kind==='guard')fitGuardBoxes(e);
   else if(e.kind==='shover')fitShoverBoxes(e);
-  else if(e.kind==='hunter')fitHunterBoxes(e);
+  else if(e.kind==='striker')fitStrikerBoxes(e);
   else {
     if(strike&&e.visual.getAttackPosition(tip,'Right')){
       const box=e.attackBox??=new THREE.Box3();
@@ -155,18 +146,20 @@ export function updateCombatBoxes(e: Enemy): void {
     m.sweeping=strike;
   }
   if(e.kind==='duelist')fitDuelistBoxes(e);
-  if(e.kind==='heavy')fitHeavyBoxes(e);
   if(e.kind==='crossing')fitCrossingBoxes(e);
+  if(e.kind==='sideswipe')fitSideswipeBoxes(e);
+  if(e.kind==='roadblock')fitRoadblockBoxes(e);
+  if(e.kind==='burst')fitLaserBox(e);
   if(e.kind==='jet')fitJetBoxes(e);
   if(e.kind==='antiAir')fitAntiAirBoxes(e);
   if(e.kind==='nest')fitNestBox(e);
-  if(e.kind==='clamps')fitClampBoxes(e);
   if(e.kind==='cable')fitCableBox(e);
   if(e.kind==='pulse')fitPulseBoxes(e);
   if(e.kind==='sweeper')fitSweeperBoxes(e);
   if(e.kind==='spinner')fitSpinnerBoxes(e);
   if(e.kind==='mortar')fitMortarBox(e);
   if(e.kind==='fuse')fitFuseBox(e);
+  if(e.kind==='railRider')fitRailRiderBoxes(e);
 }
 
 /** If a swinging limb actually reaches behind a solid, the part on that
@@ -185,13 +178,14 @@ function clipTip(root: THREE.Vector3, strike: THREE.Box3, world: Pick<Level, 'pr
 
 const upright = new THREE.Box3();
 
-/** A thin annulus leaves safe space behind a travelling shock front.
- * A spinning rotor cannot hit someone in a corner of its enclosing square. */
+/** A spinning rotor cannot hit someone in a corner of its enclosing square. */
 export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0,
     origin?:THREE.Vector3, world?: Pick<Level,'projectilePathBlocked'> & Partial<Pick<Level,'nearbyFloorY'>>): boolean {
   if(e.kind==='spinner')return spinnerHits(e,player,origin,world);
+  if(e.kind==='railRider')return railRiderHits(e,player,origin,world);
+  if(e.kind==='roadblock')return roadblockHits(e,player,origin,world);
+  if(e.kind==='burst')return laserHits(e,player,origin);
   if(e.kind==='jet')return jetHits(e,player,origin,world);
-  if(e.kind==='heavy')return heavyHits(e,player,origin,world);
   if(e.kind==='mortar')return mortarHits(e,player,world,origin);
   if(e.kind==='pulse')return pulseHits(e,player,world,origin);
   if(e.kind==='fuse')return fuseHits(e,player,world,origin);
@@ -202,7 +196,8 @@ export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0,
     player = upright.copy(player);
     player.max.y = Math.max(player.max.y, player.min.y + torsoHeight - 2 * VERTICAL_INSET);
   }
-  if(e.kind==='hunter')return hunterHits(e,player,origin,world);
+  if(e.kind==='sideswipe')return sideswipeHits(e,player,origin,world);
+  if(e.kind==='striker')return strikerHits(e,player,origin,world);
   if(e.kind==='dropper')return e.touchHurt&&touchesDropper(e,player);
   if(e.kind==='guard')return guardHits(e,player,origin,world);
   if(e.kind==='shover')return shoverHits(e,player,origin,world);
@@ -253,7 +248,7 @@ export function firstEnemyLanding(enemies:readonly Enemy[],before:THREE.Vector3,
     const e=enemies[i];
     if(!e.alive&&!e.shell)continue;
     const spike=e.kind==='spiker';
-    if(!spike&&!e.shell&&!(slam?(e.kind==='guard'?!guardsFront(e,after):e.slamKill):e.stompKill||e.kind==='press'))continue;
+    if(!spike&&!e.shell&&!(slam?e.slamKill:e.stompKill||e.kind==='press'))continue;
     const lid=e.shell?.box??e.box;
     if(after.y>lid.max.y+.05000001)continue;
     const t=enemyTopTime(e,before,after);
@@ -288,7 +283,7 @@ function movingTopTime(lid: THREE.Box3, previous: THREE.Box3 | undefined,
   let exit = depth ? Math.min(1, (start + depth + epsilon) / (start - end)) : crossing;
   for (const axis of horizontal) {
     // Each distance is positive on the inside. Clip against both moving
-    // faces separately because a turning leaper can also change width.
+    // faces separately because a turning enemy can also change width.
     const a = before[axis] - old.min[axis] + margin, b = after[axis] - lid.min[axis] + margin;
     const c = old.max[axis] - before[axis] + margin, d = lid.max[axis] - after[axis] + margin;
     if ((a < 0 && b < 0) || (c < 0 && d < 0)) return Infinity;

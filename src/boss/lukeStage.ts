@@ -159,6 +159,7 @@ export class LukeStage {
   private readonly meshes: THREE.Mesh[] = [];
   private readonly maps: THREE.Texture[] = [];
   private readonly foot = { value: new THREE.Vector3(0,-100,0) };
+  private readonly slime = { value: Array.from({length: 4}, () => new THREE.Vector3(0,-100,0)) };
   private readonly bounce = new THREE.SpotLight(0x73deff, 0, 7.12, .436, .74);
   private dead = false;
 
@@ -190,7 +191,12 @@ export class LukeStage {
     });
   }
 
-  contact(rider?: THREE.Vector3, head?: THREE.Vector3): void {
+  contact(rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[]): void {
+    for (let i=0; i<this.slime.value.length; i++) {
+      const foot = this.slime.value[i];
+      if (feet?.[i]) foot.copy(feet[i]);
+      else foot.y = -100;
+    }
     // Keep a sliver of lagoon blue along the skater's unlit edge,
     // especially when the dark red shirt crosses the auburn chest.
     this.bounce.intensity = rider ? 549 : 0;
@@ -212,6 +218,7 @@ export class LukeStage {
       // the shadow of the curled hand breaks into separate tapered strokes.
       material.onBeforeCompile = shader => {
         shader.uniforms.foot = this.foot;
+        shader.uniforms.slime = this.slime;
         shader.uniforms.west = { value: this.hands.r };
         shader.uniforms.east = { value: this.hands.l };
         shader.uniforms.pads = { value: this.hands.fingers };
@@ -219,7 +226,7 @@ export class LukeStage {
           '#include <begin_vertex>', '#include <begin_vertex>\n deckPoint = position;');
         shader.fragmentShader = /* glsl */`
           varying vec3 deckPoint;
-          uniform vec3 foot, west, east, pads[30];
+          uniform vec3 foot, west, east, pads[30], slime[4];
           float shadePalm(vec3 hand) {
             vec3 d = hand - deckPoint;
             d.xz += vec2(.33,-.21)*max(0.,d.y-1.);
@@ -260,6 +267,12 @@ export class LukeStage {
           if (abs(deckPoint.x-west.x)<16.) shade = max(shade,fingers(15));
           float shoe = 1.-smoothstep(.23,1.33,length(offset*vec3(.87,1.23,1.86)));
           float bounce = 1.-smoothstep(.26,2.1,length(offset*vec3(.94,.72,1.02)));
+          float jelly = 0.;
+          for (int i=0; i<4; ++i) {
+            vec3 d = (slime[i]-deckPoint)*vec3(.936,1.16,1.33);
+            jelly = max(jelly,1.-smoothstep(.186,.971,length(d)));
+          }
+          diffuseColor.rgb *= mix(vec3(1.),vec3(.213,.336,.317),jelly);
           diffuseColor.rgb *= (1.-.63*shoe-.19*bounce)*mix(vec3(1.),vec3(.178,.237,.359),shade);
         `);
       };

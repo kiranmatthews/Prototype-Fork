@@ -18,6 +18,7 @@ try{
     const g=window.__game;
     return g?.getCurrentLevel().id==='enemy-lab'&&!g.gameFlow.blocksGameplay&&g.player.grounded;
   });
+  await page.evaluate(()=>window.__game.getLevel().enemies.find(e=>e.kind==='carrier').visual.ready);
   const start=await page.evaluate(()=>{
     const g=window.__game;
     return [g.player.pos.z,g.getLevel().currentSpawn.z,g.renderQualitySettings.enabled,
@@ -38,7 +39,7 @@ try{
       // Isolate render states on snapshots. The moving actors, live
       // shots and spring conversion in the real level stay untouched.
       const poses=[
-        ['burst','fire','First shot',{locked:true,pathPhase:1,spent:false}],
+        ['burst','fire','Beam live',{locked:true,pathPhase:1,spent:false}],
         ['sentry','fire','Shot in flight',{},'direct'],
         ['disc','fire','Spin to return',{},'disc'],
         ['disc','fire','Returning',{},'return'],
@@ -47,16 +48,19 @@ try{
         ['pulse','wave','Wave moving'],['press','compress','Slam now'],
         ['striker','strike','Duck · Slide'],['carrier','reel','Shield broken'],
         ['intercept','cut','Passed',{spent:true}],
-        ['hunter','gather','Swing locked',{locked:true}],
+        ['guard','block','Blocking'],['striker','brace','Punch locked'],
         ['shover','recover','Shove spent',{spent:true}],
-        ['shutters','feet','Slide through'],['shutters','pad','top is open'],
+        ['shutters','open','Exposed'],['shutters','brace','Arming'],['shutters','sealed','Spikes out'],
         ['skimmer','flare','Rush locked',{locked:true}],
         ['nest','dive','Spin the drone'],['cable','live','Line live'],
         ['fuse','burst','Detonated'],['intercept','cut','Lane locked'],
         ['duelist','chamber','Counter ready'],['dropper','lock','Drop marked'],
-        ['pursuer','brace','Behind you'],['pursuer','chase','Closing in'],
-        ['heavy','hoist','Paired impact'],['heavy','crack','Armour broken',{volley:1}],
-        ['heavy','pound','Staggered hits',{volley:1}],
+        ['roadblock','block','Waiting for a board',{},null,'Bar extended'],
+        ['roadblock','lock','Waiting for a board',{},null,'Line locked'],
+        ['sideswipe','lock','Waiting for a board',{},null,'Cut locked'],
+        ['sideswipe','cut','Waiting for a board',{spent:false},null,'Checking'],
+        ['sideswipe','coast','Pass complete'],
+        ['railRider','lock','Rail locked'],['railRider','rush','Closing in'],
         ['crossing','turn','Jump · Wait'],['antiAir','lock','Jump spotted'],['antiAir','cut','Cutting across'],
         ['jet','charge','Jet priming',{locked:true}],['jet','live','Sweeping',{locked:true}],
         ['jet','live','Blocked',{locked:false}],['jet','recover','Nozzle down'],
@@ -72,8 +76,9 @@ try{
         for(const e of actors){
           current=e.kind;
           hud.update({enemies:e.rail?[]:[e],grindosauri:e.rail?[e]:[],projectiles:[]},1e4,0);
-          if(hud.currentKind!==current)bad.push([current,'wrong kind',hud.currentKind]);
-          const icon=hud.portraits.get(current)??(current==='shutters'&&hud.portraits.get('shutters-feet'));
+          const lesson=e.omni?(e.kind==='burst'?'laser360':'sentry360'):current;
+          if(hud.currentLesson!==lesson)bad.push([current,'wrong lesson',hud.currentLesson]);
+          const icon=hud.portraits.get(current)??(current==='shutters'&&hud.portraits.get('shutters-sealed'));
           if(!icon)bad.push([current,'missing portrait']);
           else {
             const data=icon.getContext('2d').getImageData(0,0,icon.width,icon.height).data;
@@ -83,7 +88,7 @@ try{
           }
           names.push(hud.canvas.getAttribute('aria-label').split(' · ')[0]);
         }
-        for(const [kind,state,expected,mind,mode] of poses){
+        for(const [kind,state,expected,mind,mode,mountedAction] of poses){
           const actor=actors.find(e=>e.kind===kind);
           const e={...actor,state,asleep:false,mind:{...actor.mind,...mind}};
           if(kind==='carrier')e.cargo={held:true,alive:false};
@@ -94,11 +99,12 @@ try{
           if(!card.includes(expected))bad.push([current,'missing action',expected,card]);
           hud.update({enemies:[e],grindosauri:[],projectiles},1e4,0,true);
           const mounted=hud.canvas.getAttribute('aria-label');
+          if(mountedAction&&!mounted.includes(mountedAction))bad.push([current,'missing rider action',mountedAction,mounted]);
           if(kind==='press'&&!mounted.includes('Bounce · Pass'))bad.push([current,'missing mounted action',mounted]);
           if(/\b(duck|slide|slam|crouch)\b/i.test(mounted.slice(mounted.indexOf(' · ')+3)))
             bad.push([current,'unavailable move on board',mounted]);
         }
-        const base=hud.portraits.get('shutters'),covered=hud.portraits.get('shutters-feet');
+        const base=hud.portraits.get('shutters'),covered=hud.portraits.get('shutters-sealed');
         if(!base||!covered||base.toDataURL()===covered.toDataURL())bad.push(['armour pose unchanged']);
         hud.update({enemies:[],grindosauri:[],projectiles:[]});
         if(!hud.canvas.getAttribute('aria-label').includes('End of the wharf'))bad.push(['missing finish card']);
@@ -106,6 +112,14 @@ try{
         ctx.fillText=text;
         hud.update(l,g.player.pos.z,g.player.pos.x);
       }
+      // Full-game balance art is laid out from this element even when
+      // rendered into the pre-CRT canvas. Keep it clear of the rail.
+      const balance=g.player.balanceMeter;
+      try{
+        g.ui.updateBalance({mode:'grind',bal:0,crit:false});
+        const track=document.querySelector('.hud-balance').getBoundingClientRect();
+        if(track.top<0||track.width<135||track.bottom>innerHeight*.3)bad.push(['balance over the rail',track]);
+      }finally{g.ui.updateBalance(balance);}
       const r=hud.canvas.getBoundingClientRect();
       for(const b of document.querySelectorAll('.tc-btn,.tc-trigger')){
         const rect=b.getBoundingClientRect();
@@ -122,11 +136,11 @@ try{
       return {count:actors.length,states:poses.length,bad,box:[r.x,r.y,r.width,r.height],native:!g.renderQualitySettings.enabled};
     });
     console.log(width+'×'+height,result);
-    assert.equal(result.count,43);
+    assert.equal(result.count,39);
     assert.ok(result.native);
     assert.deepEqual(result.bad,[]);
     if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+width+'.png'});
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS 43 rig portraits, live counters, text bounds, pre-CRT mirror and direct lesson bookmark');
+  console.log('PASS 39 rig portraits, live counters, text bounds, pre-CRT mirror and direct lesson bookmark');
 }finally{await browser.close();}

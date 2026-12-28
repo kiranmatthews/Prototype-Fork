@@ -695,7 +695,7 @@ export function buildCinderSanctum(): TempleRoute {
   crate(T + 63.5, 8.46, 33.5, 'life', 'Life over the Nitro row: jump from beside it and bonk it; a stomp lands on Nitro', 'suspended');
   sentinel(T + 17.5, -6, 30, 1, 7.8, 28, 0, 'Terrace sentinel, first of the wave'); sentinel(T + 25.5, 6, 30, -1, 7.8, 28, 7.13, 'Terrace sentinel, second of the wave');
   sentinel(T + 68.5, -6, 30, 1, 7.8, 28, 7.53, 'Terrace sentinel beyond the dais: the wave\'s break');
-  patrol(T + 37.5, 18.2, 30, 'hunter', 18, 2.4, 'pursuer running the right side of the terrace: read the windup, keep left, strike during recovery', true);
+  patrol(T + 37.5, 18.2, 30, 'striker', 18, 2.4, 'patrol running the right side of the terrace: read the windup, keep left, strike during recovery', true);
   tower(T + 74.5, 3, 30, ['wood', 'wood', 'wood'], 'Height budget stack: stomp the top once, then double jump');
   crate(T + 74.5, 3, 38.4, 'wood', 'Target 8.4 m up: reached only from the intact stack', 'suspended');
   crate(T + 78.5, -4, 30, 'nitrobang', 'Green switch, the last thing before the gate: it counts both Nitro rows');

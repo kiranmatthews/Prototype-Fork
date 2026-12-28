@@ -21,6 +21,7 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
   const end=56*list.length;
   const level=new Level(scene,{id:'counters',name:data.name,data:{...data,components:[
     {t:'platform',p:[0,-.5,-end/2],s:[18,1,end+72]},...list,
+    {t:'rail',p:[0,0,-56*ENEMY_KINDS.indexOf('railRider')],len:32},
     {t:'grindosaurus',p:[0,0,18],yaw:90,range:0,speed:0},{t:'gate',p:[0,0,-end]},
   ]}});
   scene.updateMatrixWorld(true);
@@ -65,7 +66,7 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
     assert.deepEqual(level.captureData().components.filter(c=>c.t==='enemy').map(c=>c.foe??'grunt'),ENEMY_KINDS);
     reset();
     level.enemyTargetLive=false;
-    for(const kind of ['guard','shover','striker','runner','ram','intercept','heavy','swoop','pounce','hunter','skimmer','antiAir']){
+    for(const kind of ['guard','shover','striker','runner','roadblock','intercept','sideswipe','swoop','pounce','skimmer','antiAir']){
       const e=actor(kind);
       at(e,0,1.7,kind==='skimmer'?-1.65:0);
       for(let i=0;i<70;i++){
@@ -87,12 +88,8 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
     assert.ok(!crossesEnemyTop(spring,corner(.64,.09,.36),corner(.39,-.24,.6)),'diagonal clears both edges at different times');
     assert.ok(!crossesEnemyTop(spring,corner(.67,.04,0),corner(.32,-.64,0)),'already below the lip when the foot arrives');
     assert.ok(!crossesEnemyTop(spring,corner(.25,-.12,0),corner(.25,.08,0)),'upward pass');
-    const skim=actor('skimmer'), breach=actor('leaper');
-    assert.ok(skim.spinKill&&!skim.stompKill&&!skim.meleeKill);
-    until(breach,'leap');
-    assert.ok(breach.spinKill&&!breach.stompKill&&!breach.meleeKill);
-    step(Math.ceil(.56/dt));
-    assert.ok(breach.stompKill&&!breach.meleeKill);
+    const skim=actor('skimmer');
+    assert.ok(skim.spinKill&&skim.stompKill&&!skim.meleeKill);
     reset();
     const strike=actor('striker');
     const copy=level.captureData().components.find(c=>c.foe==='striker');
@@ -120,44 +117,26 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
     const guard=actor('guard');
     at(guard,0,1.7);step();
     assert.ok(!guard.spinKill&&guard.stompKill&&guard.spinRecoil);
-    step(Math.ceil(.4/dt));
-    const lock=guard.mind.target.clone();
-    at(guard,2,-1);step(4);
-    assert.ok(guard.spinKill&&guard.mind.target.equals(lock));
-    until(guard,'strike');step(Math.ceil(.14/dt));
+    step(100);
+    assert.ok(guard.state==='block'&&guard.meleeKill&&!guard.slamKill&&!guard.touchHurt);
     for(const [side,b] of [['Right',guard.attackBox],['Left',guard.mind.otherHand]]){
       assert.ok(guard.visual.getAttackPosition(tip,side)&&b.containsPoint(tip));
     }
     cover(guard,.42);step();
     assert.ok(guard.attackBox.isEmpty()&&guard.mind.otherHand.isEmpty());
     level.walls.pop();
-    until(guard,'recover');assert.ok(guard.attackBox.isEmpty()&&guard.spinKill);
-    const hunter=actor('hunter');
-    at(hunter,0,5);cover(hunter);step(70);
-    assert.equal(hunter.state,'watch','cover blocks notice');
-    level.walls.pop();until(hunter,'chase');step(14);
-    assert.ok(hunter.group.position.z>hunter.homePosition.z);
-    cover(hunter,2);until(hunter,'return');level.walls.pop();
-    until(hunter,'watch');
-    assert.ok(hunter.group.position.distanceTo(hunter.homePosition)<.12);
-    at(hunter,0,2);until(hunter,'gather');at(hunter,3,0);
-    until(hunter,'swipe');step(Math.ceil(.145/dt));
-    assert.ok(!hunter.touchHurt && !hunter.attackBox.isEmpty());
-    assert.ok(!enemyAttackHits(hunter,box(level.playerPos,.8,2)),'sidestep stays safe');
-    until(hunter,'recover');
-    assert.ok(hunter.attackBox.isEmpty());
+    at(guard,2,-1);step(60);
+    assert.ok(guard.state==='block'&&!guard.spinKill&&guard.mind.sweeping);
+    assert.ok(guard.group.position.x>guard.homePosition.x+1.5);
     const trap=actor('dropper');
     at(trap,0,1);until(trap,'lock');at(trap,4,0);
     until(trap,'drop');assert.ok(trap.touchHurt&&!trap.spinKill);
     until(trap,'grounded');assert.ok(!trap.touchHurt&&trap.spinKill);
-    const burrow=actor('burrower');
-    at(burrow,1,1);until(burrow,'tremor');assert.ok(burrow.box.isEmpty());
-    until(burrow,'exposed');assert.ok(burrow.meleeKill&&!burrow.spinKill&&!burrow.slamKill);
     const pulse=actor('pulse');
     at(pulse,0,2);until(pulse,'wave');step(20);
     const r=pulse.mind.radius,center=pulse.group.position;
     const hit=(x,y,z)=>enemyAttackHits(pulse,box(center.clone().add(new T.Vector3(x,y,z))));
-    assert.ok(hit(r-.1,.13,0)&&!hit(0,.13,0)&&!hit(r-.1,1,0)&&!hit(r-.1,.13,r-.1));
+    assert.ok(hit(r-.1,.13,0)&&hit(0,.13,0)&&!hit(r-.1,1,0)&&!hit(r-.1,.13,r-.1));
     const rotor=actor('sweeper');
     until(rotor,'high');step(20);
     const low=box(rotor.group.position.clone().add(new T.Vector3(.98,-.6,0)),.4,.8);
@@ -169,9 +148,10 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
       level.walls.pop();until(e,'charge');step(Math.ceil(.39/dt));
       const point=e.mind.target.clone();at(e,4,6);
       until(e,'fire');assert.ok(e.mind.target.equals(point));
+      if(kind==='burst')assert.ok(!e.attackBox.isEmpty(),'laser emitted a live volume');
       const fired=new Set(level.projectiles);
       while(e.state==='fire'){step();for(const shot of level.projectiles)fired.add(shot);}
-      assert.equal(fired.size,kind==='burst'?3:1);
+      assert.equal(fired.size,kind==='burst'?0:1);
       for(const shot of fired)assert.ok(Math.abs(shot.vel.x)<.01);
       level.killEnemy(e);assert.equal(level.projectiles.length,0);
     }

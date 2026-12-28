@@ -188,9 +188,6 @@ export function phrases(b, course) {
   const swungOver = (i, part, least = 4, high = -Infinity) => b.until(k => k >= least && b.far(i, part) && p.pos.y >= high, on, 600, 'the far end of the rope');
   /** Down on an arrow with Jump held, and long enough for the whole of its throw. (Not until he lands: let go of on the ground it is a hop.) */
   const thrown = function* () { yield* b.until(() => p.vVel > 14.5, { x: 1, jump: true }, 200, 'the arrow'); yield* b.hold({ x: 1, jump: true }, 14); };
-  /** The marlin that leaps at x, and waiting until it has been spouting for so many steps. */
-  const marlinAt = x => level.enemies.find(q => q.fish && Math.abs(q.group.position.x - x) < 2);
-  const spouting = (x, steps) => { const e = marlinAt(x); return b.until(() => e.state === 'spout' && Math.round(e.stateT * 60) >= steps - 1, {}, 400, `the spout at ${x}`); };
   /** Up the wall of a pipe and back into it: the stick held, and no Jump in the hang. */
   const swung = function* (there) { yield* b.until(() => p.vertAir && there(p.pos.x), right, 300, 'the hang'); yield* b.until(() => p.grounded, right, 200, 'the wall again'); };
   /** Grind held along whatever comes, a rail or a line of boxes, one after the other and the needle kept in the middle, until `met`. */
@@ -208,15 +205,12 @@ export function phrases(b, course) {
     *count() { for (let i = 0; i < 4; i++) { const edge = m.count[`edge${i}`]; if (i === 3) { yield* b.to(edge - 2.3); yield* b.spin(); } yield* b.to(edge - 1); yield* b.jump(2); yield* b.land(); } yield* F.sprung(); },
     /** The fifth hop, onto the spring. (`meanwhile`: what he does on it.) */
     *sprung(meanwhile = null) { yield* b.to(m.count.spring - 5); yield* b.jump(2); yield* b.until(() => p.vVel > 15, right, 60, 'the spring'); if (meanwhile) yield* meanwhile(); yield* b.land(); },
-    // (off the second marlin's back, a beat after its spout has begun, up to the bait; and the stick let go on the spring, which plays the five hits by itself)
+    // Spin the last pin on landing, then hold Jump for a higher fourth hop to the life.
     *'count*'() {
       const t = m.count;
       for (let i = 0; i < 3; i++) { yield* b.to(t[`edge${i}`] - 1); yield* b.jump(2); yield* b.land(); }
-      yield* b.to(t.edge3 - 2.2); yield* b.spin({}); yield* b.hold({}, 26); yield* spouting(32.9, 28);
-      yield* b.jump(2, { spin:false }); yield* b.until(() => p.pos.x > 32.5, { x: 1, spin:false }, 30, 'the middle of the gap');
-      // Save the airborne spin for later. The reflex would now hit the spread fins before the landing pad.
-      yield* b.until(() => p.vVel > 13, { spin:false }, 60, 'its back'); yield* b.hold({}, 22); yield* b.jump(3, {}); yield* b.until(() => p.vVel < 0, {}, 60, 'the bait');
-      yield* b.land(); yield* F.sprung(() => { const five = level.crates.find(c => c.multiHit && Math.abs(c.mesh.position.x - t.spring) < 1.2); return b.until(() => !five.alive, () => ({ x: Math.max(-1, Math.min(1, (five.mesh.position.x - p.pos.x) * 2)) }), 400, 'the fifth hit'); });
+      yield* b.spin(); yield* b.jump(17); yield* b.land();
+      yield* F.sprung(() => { const five = level.crates.find(c => c.multiHit && Math.abs(c.mesh.position.x - t.spring) < 1.2); return b.until(() => !five.alive, () => ({ x: Math.max(-1, Math.min(1, (five.mesh.position.x - p.pos.x) * 2)) }), 400, 'the fifth hit'); });
     },
     *refrain() { yield* b.enter(m.refrain.lip); yield* b.popOut(m.refrain.out - 3); yield* b.land(); },
     *triple() { const t = m.triple; yield* b.enter(t.lip); for (const lip of [t.ridge1, t.ridge2, t.out]) { yield* b.popOut(lip - 3); yield* b.land(); } },
@@ -242,12 +236,12 @@ export function phrases(b, course) {
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.caught(); yield* b.hold(on, 10); yield* b.leap(); yield* b.land();
       yield* b.popOut(t.out2 - 3); yield* b.land();
     },
-    // (above its reach until the marlin has snapped and the ladder is on its way over, then down to the last rung, and off through the boxes)
+    // Descend to the last rung as the ladder swings forward, then jump through both boxes.
     *'ladder*'() {
-      const t = m.ladder, fish = marlinAt(t.ladder), down = { y: -1 };
-      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.caught(); yield* b.until(() => p.pos.y < 6.2, down, 100, 'its reach');
+      const t = m.ladder, down = { y: -1 };
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.caught(); yield* b.until(() => p.pos.y < 6.2, down, 100, 'the lower rungs');
       let x = p.pos.x; const over = () => { const on = p.pos.x > x; x = p.pos.x; return on && x > t.ladder - .3; };
-      yield* b.until(() => over() && (!fish.alive || fish.state === 'leap' && fish.vy < -6), {}, 700, 'the snap'); yield* b.until(() => p.pos.y < 4.62, down, 200, 'the last rung');
+      yield* b.until(over, {}, 300, 'the forward swing'); yield* b.until(() => p.pos.y < 4.62, down, 200, 'the last rung');
       yield* b.leap(); yield* b.land(); yield* b.enter(t.in); yield* b.popOut(t.out2 - 3); yield* b.land();
     },
     /** The rail over the low deck, and on along both lines of boxes: one Grind, held from the hang to the wall. */
@@ -280,7 +274,7 @@ export function phrases(b, course) {
       const t = m.bend;
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.low - 2.2); yield* b.jump(14);
       yield* b.until(() => p.state === 'grind', { grind: true }, 60, 'the rail'); yield* b.balance(); yield* b.land(on);
-      // (by this way he comes off the rail at twenty metres a second, and would meet the pursuer before its windup: so he brakes)
+      // Brake after the fast rail exit to line up the spin on the low deck.
       for (let i = 0; i < 24; i++) yield p.speed > 13 ? { y: -1 } : {};
     },
     // ---------------------------------------------------------------- the pier
@@ -296,12 +290,12 @@ export function phrases(b, course) {
       }
       yield* b.land(on);
     },
-    /** Straight on instead of up onto the first rail: down to the pursuer, which can be spun into the boxes behind it; what it leaves is taken in passing; and from below up to the third rail. */
+    /** Spin the patrol into the pyramid, clear the remaining boxes and rejoin the third rail. */
     *'slalom*'() {
-      const t = m.slalom, pursuer = nearest('hunter', t.pursuer);
+      const t = m.slalom, patrol = nearest('striker', t.pursuer);
       if (!p.freeSkate) { yield* b.hold({}, 6); yield* b.hold({ y: 1, jump: true }, 40); yield* b.hold(on, 4); yield* b.land(on); }
       yield* b.calmly(b.until(() => along() > 24, steer(0), 400, 'the low deck'));
-      yield* b.calmly(b.until(() => pursuer.spinKill && pursuer.group.position.distanceTo(p.pos) < 2.35, steer(0), 200, 'the pursuer within reach'));
+      yield* b.calmly(b.until(() => patrol.spinKill && patrol.group.position.distanceTo(p.pos) < 2.35, steer(0), 200, 'the patrol within reach'));
       yield* b.spin(on); yield* b.until(() => along() > t.top - 5, steer(0), 400, 'the ramp'); yield* b.jump(3, on); yield* b.tapRail(() => on, 70, 'the line of boxes');
       // (to the end of the row, for the last of its ten; late, he hops at its very last lid)
       yield* b.balance(() => along() < t.end2 + 1.3 - 4 * p.speed / 60); yield* b.hold({ x: 1, y: 1, jump: true }, 4); yield { x: 1, y: 1 };

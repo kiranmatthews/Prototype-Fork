@@ -145,15 +145,16 @@ export function* runSwitchyardJourney(r) {
   c.check(returnLaunch.alive, 'return arrow was destroyed before the outward key');
   const returnY = shelfTop('Return gallery appears only after the outward switch');
   yield* highGallery(returnLaunch, [138.4, returnY, 0], 'conserved arrow to activated return row');
-  for (const crate of l.crates.filter(crate => crate.alive && !crate.bang && crate.box.min.y > 9 && crate.mesh.position.x >= 138 && crate.mesh.position.x <= 145))
-    if (crate.alive) yield* c.hit(crate, 'activated upper return row');
+  // The bonus fills the spaces between the original three columns.
+  // Clear the nearest timber before walking towards the next column.
+  yield* harvest(138,145,returnY,'activated upper return row');
   yield* c.hop([134.4, 2.8, 0], 'return to clear conserved loop arrow', { tolerance: 1 });
   yield* c.stepFor(40);
   yield* c.hit(returnLaunch, 'return-loop launcher last');
   yield* c.walk([145, 2.8, 0], 'used second key obstacle approach');
   yield* c.hop([150, 2.8, 0], 'hop over used outward switch');
   yield* c.walk([170, 2.8, 0], 'newly materialized second bridge');
-  yield* c.enemy(foeAt(177), 'pursuer windup and recovery');
+  yield* c.enemy(foeAt(177), 'patrol windup and recovery');
   yield* c.hit(at(184, 2.8), 'clear later Nitro field');
   yield* c.until(() => !l.crates.some(crate => crate.alive && crate.nitro), {},
     { label: 'Nitro cleanup resolved', limit: 90 });

@@ -43,20 +43,20 @@ and start at spawn or the scene’s checkpoint. They measure horizontal travel a
 | Metres | Scene | Line through it |
 |---:|---|---|
 | 0 | 1. First drift | One broad leaf, then two moving in different directions. Step off to the left islet for a life and get back on the second one. |
-| 101 | 2. Counterbank | Slip past the keeper to the left jetty. Let the leaf carry you right. Meet the first fish and the first flower separately. |
+| 101 | 2. Counterbank | Slip past the keeper to the left jetty. Let the leaf carry you right. Take the first flower to the upper bank. |
 | 216 | 3. Running upstream | Jump onto the approaching leaf. Let it turn under you. The next two leaves follow each other across the channel. |
-| 307 | 4. The sluice | Spin through the boxes at the hinge. This bridge stays down. Face a keeper on the slick and a fish just before a spring. |
+| 307 | 4. The sluice | Spin through the boxes at the hinge. This bridge stays down. Pass the keeper on the slick and line up the spring. |
 | 399 | 5. The water clock | Four leaves circle the life on the island. Ride past a missed exit and it comes round again. Beyond the arch the waterfall parts. Go left for **The Hidden Spillway**, right for the climb. |
 | 492 | 6. Petal steps | Bounce up one terrace, then try a held bounce on the second for the two high boxes. |
-| 571 | 7. The spill stair | Drop a timed bridge, cross to the flower and work back up to a short slick shelf. Spin past the fish on the drop. |
+| 571 | 7. The spill stair | Drop a timed bridge, cross to the flower and work back up to a short slick shelf. |
 | 666 | 8. On the lip | A spring lands you on a moving green leaf in the next pool. Jump to the second spring. A keeper guards the rest before the two fins. |
 | 747 | 9. Mill slide | Carry speed down the chute. The long green leaf gives room to slow before the spring and the raised lock. |
 | 879 | 10. Window in the falls | One tall flight onto a curved sill. The gold arrow leads into the downhill carve. |
 | 929 | 11. The comb | Carve left, then right round the teeth on foot or on the board. Stay right for speed or cross left for five boxes. Brake on the landing stage. |
-| 1,072 | 12. Two boats | The boats run in opposite phases. The fish and four boxes are on the left. Either boat leads to the same landing. |
+| 1,072 | 12. Two boats | The boats run in opposite phases. Four boxes are on the left. Either boat leads to the same landing. |
 | 1,151 | 13. Figure eight | Two currents turn opposite ways. Ride the outside for a quick crossing. For the boxes, leave both orbits and visit their centres. |
 | 1,226 | 14. Underflow | Drop the lock, slide left to a drifting leaf and take the opposite bank right into the light. |
-| 1,379 | 15. Salmon run | Two fish leap between three leaves. Spin across the seams, then let the last flower throw you to the overlook. |
+| 1,379 | 15. Salmon run | Cross all three leaves, then let the last flower throw you to the overlook. |
 | 1,441 | 16. Eye of the falls | Look for the crystal above the steps before descending. A normal bounce carries you right. The upper branch of fruit curves back left. |
 | 1,522 | 17. Two falling doors | Knock the first door down in the air. The second falls into place as a moss slide while you rise. Brake on the long leaf for a shot at the high life. |
 | 1,685 | 18. The fountain | One jump starts three consecutive launches. Keep moving right. Both normal and boosted bounces clear the cascade. |

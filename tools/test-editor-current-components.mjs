@@ -162,7 +162,7 @@ try {
     const pick = (editor, has) => elements(editor.propsEl).find(e => e.tagName?.toLowerCase() === "select" && e.children.some(o => o.value === has));
     const editor = editorFor({ t: "enemy", foe: "carrier", p: [0, 0, 0], range: 3, speed: 3 }); editor.renderProps();
     const box = pick(editor, "tnt"); box.value = "tnt"; box.dispatch("change"); assert.equal(editor.data.components[0].carry, "tnt"); assert.ok(normalizeCustomLevelData(editor.data));
-    const others = pick(editor, "carrier").children.map(o => o.value).filter(kind => kind !== "carrier"); assert.ok(others.includes("leaper") && others.length > 8);
+    const others = pick(editor, "carrier").children.map(o => o.value).filter(kind => kind !== "carrier"); assert.ok(others.includes("sideswipe") && others.includes("roadblock") && !others.includes("leaper") && others.length > 8);
     for (const kind of others) {
       const one = editorFor({ t: "enemy", foe: "carrier", carry: "tnt", p: [0, 0, 0], range: 3, speed: 3 }); one.renderProps();
       const foe = pick(one, "carrier"); foe.value = kind; foe.dispatch("change");

@@ -1,216 +1,281 @@
 // node tools/enemies/check-guard.mjs
 import assert from 'node:assert/strict';
 import { makeInput, withSkateRuntime } from '../jungle-cup-harness.mjs';
+import { checkRig } from '../test-enemy-runtime.mjs';
 
+// Independent lanes. A blade sits beyond the +X shield and the -X shield
+// faces the edge of the deck. Neither danger overlaps the initial shove.
+const headings=[[0,1],[1,0],[0,-1],[-1,0]];
 const levelEntry={id:'guard-test',name:'Guard',data:{
-  v:1,name:'Guard',spawn:[0,.1,1.6],killY:-12,components:[
-    {t:'platform',p:[0,-.5,-8],s:[24,1,46]},
-    {t:'enemy',foe:'guard',p:[0,0,0]},{t:'gate',p:[0,0,-28]},
+  v:1,name:'Guard',spawn:[0,.1,7],killY:-6,components:[
+    {t:'platform',p:[2,-.5,-48],s:[20,1,124]},
+    ...[0,90,180,-90].map((yaw,i)=>({t:'enemy',foe:'guard',p:[i>1?-6:0,0,-30*i],yaw,wake:16})),
+    {t:'pendulum',p:[3.1,3,-30],len:2,amp:.2,speed:1},
+    {t:'gate',p:[0,0,-106]},
   ]}};
-const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
-await withSkateRuntime(async ({THREE:T,level,player:p,CONST,step,server})=>{
+const vitePlugins=[{name:'headless',config:()=>({publicDir:false,server:{hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})}];
+await withSkateRuntime(async ({THREE:T,level,player:p,CONST,TUNING,step,server})=>{
   const {enemyAttackHits}=await server.ssrLoadModule('/src/enemies/combat.ts');
-  const {GUARD}=await server.ssrLoadModule('/src/enemies/guard.ts');
-  const dt=CONST.fixedStep,[e]=level.enemies,{group,visual:v}=e,j=v.joints;
-  const mesh=group.getObjectByName('Proxy'),skin=mesh.geometry.attributes.skinIndex;
-  const axes=['Left','Right'].map(side=>{
-    const id=mesh.skeleton.bones.indexOf(j[side+'Hand']);
-    const indices=Array.from({length:skin.count},(_,i)=>i).filter(i=>skin.getX(i)===id);
-    return {side,indices,ankle:side+'Ankle',foot:new T.Vector3(),hand:new T.Vector3()};
-  });
-  const dir=new T.Vector3(),cross=new T.Vector3(),tip=new T.Vector3(),at=new T.Vector3();
-  const shape=new T.Box3(),body=new T.Box3(),size=new T.Vector3(),origin=new T.Vector3();
-  const stats={poses:0,slip:0,handStep:0,releaseStep:0,crownError:0,plateError:0,
-    reach:0,gap:Infinity,dodge:Infinity,diagonal:Infinity};
-  function place(z,x=0){
-    p.pos.copy(group.position).addScaledVector(dir,z).addScaledVector(cross,x);
-    p.prevPos.copy(p.pos);
+  const {createEnemyVisual}=await server.ssrLoadModule('/src/enemies/runtime.ts');
+  const {createRig}=await server.ssrLoadModule('/src/enemies/rig.ts');
+  checkRig('guard',{T,createRig,createEnemyVisual});
+
+  const dt=CONST.fixedStep,[e,blade,edge,drop]=level.enemies,{group,visual:v}=e;
+  const at=new T.Vector3(),idle=makeInput(),run=makeInput({moveY:1});
+  const spin=()=>makeInput({spinPressed:true,spinHeld:true});
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b);
+  function blocking(actor=e){
+    assert.equal(actor.state,'block');
+    assert.ok(actor.alive&&actor.spinRecoil&&actor.meleeKill&&actor.stompKill);
+    assert.ok(!actor.touchHurt&&!actor.spinKill&&!actor.slamKill&&!actor.signal?.visible);
+    assert.ok(actor.mind.sweeping&&!actor.attackBox.isEmpty()&&!actor.mind.otherHand.isEmpty());
+  }
+  function reset(z=7,x=0,y=0){
+    level.time=0;p.rawInput=makeInput();p.respawn(level,true);
+    p.pos.set(x,y,z);p.prevPos.copy(p.pos);
+    p.grounded=y===0;p.state=p.grounded?'ride':'air';
+    p.invulnTimer=p.uberTimer=p.vVel=p.spinTimer=p.slideTimer=p.spinCd=p.slideCd=0;
     level.playerPos.copy(p.pos);
+    assert.ok(!e.mind.guardContact&&!e.mind.blockedSpin&&!e.mind.recoil);
+    return p.bumps;
   }
   function tick(n=1){
     for(let i=0;i<n;i++){level.time+=dt;level.updateEnemies(dt);}
   }
-  function reset(z=1.6,yaw=0){
-    level.time=0;p.rawInput=makeInput();p.respawn(level,true);
-    p.state='ride';p.grounded=true;
-    p.vVel=p.invulnTimer=p.uberTimer=p.spinTimer=p.slideTimer=p.spinCd=p.slideCd=0;
-    dir.set(Math.sin(yaw),0,Math.cos(yaw));cross.set(dir.z,0,-dir.x);
-    group.rotation.y=yaw;v.reset();place(z);level.updateEnemies(0);
-    assert.ok(e.alive&&e.state==='watch'&&!e.touchHurt&&!e.signal.visible);
-    assert.ok(!e.mind.locked&&!e.mind.recoil&&!e.mind.blockedSlide&&!e.mind.blockedSpin);
-    assert.ok(!e.mind.sweeping&&(!e.attackBox||e.attackBox.isEmpty())&&e.mind.otherHand.isEmpty());
+  function until(condition,input,limit=100){
+    for(let i=0;i<limit&&!condition();i++)step(input);
+    assert.ok(condition(),'timed out at '+p.pos.toArray()+' in '+p.state);
   }
-  function hit(x,z,y=.46){
-    at.copy(group.position).addScaledVector(cross,x).addScaledVector(dir,z).setY(y);
-    return enemyAttackHits(e,body.setFromCenterAndSize(at,size.setScalar(.8)),0,origin,level);
-  }
-  assert.equal(dt,1/60);
-  for(const yaw of [0,Math.PI/4,-Math.PI/2,Math.PI])for(const [windup,recovery] of
-    [[undefined,undefined],[.25,.25],[.9,1.4]]){
-    e.windup=windup;e.recovery=recovery;
-    reset(1.6,yaw);
-    for(const {side,ankle,foot,hand} of axes){
-      j[ankle].getWorldPosition(foot);
-      v.getAttackPosition(hand,side);
-    }
-    tick();
-    assert.equal(e.state,'brace');
-    const count={brace:0,strike:0,recover:0},liveTicks=[];
-    let lock;
-    while(e.state!=='watch'){
-      assert.ok(count[e.state]++<180);
-      if(e.mind.locked){
-        lock??=e.mind.target.clone();
-        assert.ok(lock.equals(e.mind.target)&&Math.abs(group.rotation.y-yaw)<1e-6);
-        place(-1.5,count[e.state]%2?1:-1);
-      }
-      tick();
-      const live=e.state==='strike'&&count.strike>=4&&count.strike<=15;
-      if(live)liveTicks.push(count.strike);
-      assert.equal(e.mind.sweeping,live);
-      assert.ok(e.stompKill&&!e.touchHurt);
-      if(e.state==='recover')assert.ok(e.spinKill&&e.meleeKill&&e.slamKill);
-      group.updateMatrixWorld(true);
-      stats.poses++;
-      if(!yaw){
-        shape.setFromObject(mesh,true);
-        stats.crownError=Math.max(stats.crownError,Math.abs(shape.max.y-e.box.max.y),Math.abs(shape.min.y));
-      }
-      for(const {side,foot,hand,ankle,indices} of axes){
-        const sign=side==='Left'?1:-1,box=sign===1?e.mind.otherHand:e.attackBox;
-        assert.equal(!!box&&!box.isEmpty(),live);
-        assert.ok(v.planted[ankle]);
-        stats.slip=Math.max(stats.slip,j[ankle].getWorldPosition(at).distanceTo(foot));
-        assert.ok(v.getAttackPosition(tip,side));
-        stats.handStep=Math.max(stats.handStep,hand.distanceTo(tip));
-        if(e.state==='recover'&&!count.recover){
-          stats.releaseStep=Math.max(stats.releaseStep,hand.distanceTo(tip));
-          for(const i of indices){
-            mesh.getVertexPosition(i,at).applyMatrix4(mesh.matrixWorld);
-            stats.gap=Math.min(stats.gap,2*sign*at.dot(cross));
-          }
-        }
-        hand.copy(tip);
-        if(e.state==='brace'&&e.mind.locked)assert.ok(Math.abs(2*sign*tip.dot(cross)-GUARD.halfWidth)<1e-6);
-        if(!live)continue;
-        // Compare the actual skinned vertices against the two combat boxes.
-        shape.makeEmpty();
-        for(const i of indices)shape.expandByPoint(mesh.getVertexPosition(i,at).applyMatrix4(mesh.matrixWorld));
-        stats.plateError=Math.max(stats.plateError,shape.min.distanceTo(box.min),shape.max.distanceTo(box.max));
-        const z=tip.dot(dir),margin=.4*(Math.abs(dir.x)+Math.abs(dir.z));
-        stats.reach=Math.max(stats.reach,z+.12);
-        assert.ok(hit(sign*(GUARD.halfWidth+margin-.002),z)&&origin.distanceTo(tip)<1e-6);
-        assert.ok(!hit(sign*(GUARD.halfWidth+margin+.002),z));
-        assert.ok(hit(sign*GUARD.halfWidth/2,z+.12+margin-.002));
-        assert.ok(!hit(sign*GUARD.halfWidth/2,z+.12+margin+.002));
-        assert.ok(!hit(0,-.12));
-      }
-      if(live){
-        const a=e.attackBox.clone(),b=e.mind.otherHand.clone();
-        level.updateEnemies(0);
-        assert.ok(a.equals(e.attackBox)&&b.equals(e.mind.otherHand));
-      }
-    }
-    assert.deepEqual(liveTicks,[4,5,6,7,8,9,10,11,12,13,14,15]);
-    if(!windup)assert.deepEqual(count,{brace:48,strike:21,recover:74});
-    if(windup===.25)assert.equal(count.brace,48,'minimum readable lock');
-    if(windup===.9)assert.equal(count.brace,54,'longer custom windup');
-  }
-  assert.ok(stats.slip<1e-6&&stats.crownError<1e-5&&stats.plateError<1e-5,JSON.stringify(stats));
-  assert.ok(Math.abs(stats.reach-GUARD.reach)<1e-6&&stats.handStep<.15&&stats.releaseStep<.065&&stats.gap>.36,
-    JSON.stringify(stats));
-  e.windup=e.recovery=undefined;
 
-  // Lock on frame 11 of the default brace. A direction reversal after
-  // lock cannot pivot the feet, the target or the shield.
-  reset();tick();place(0,1.7);tick(10);
-  assert.ok(!e.mind.locked&&Math.abs(group.rotation.y-10*4.8*dt)<1e-6);
-  tick();
-  const bearing=group.rotation.y,locked=e.mind.target.clone();
-  assert.ok(e.mind.locked&&e.signal.visible);
-  place(0,-1.7);tick(48);
-  assert.ok(e.mind.sweeping&&e.mind.target.equals(locked)&&bearing===group.rotation.y);
-  assert.ok(e.spinKill&&e.meleeKill&&!e.spinRecoil);
-  p.respawn(level,false);
-  assert.ok(!e.mind.sweeping&&!e.signal.visible&&!e.mind.locked&&e.mind.previousBox.isEmpty());
+  // Turn and shadow the runner on either side of every authored lane.
+  // The body must also push while the plates still face the wrong way.
+  for(const [i,[dx,dz]] of headings.entries()){
+    const actor=level.enemies[i],{homePosition:home}=actor;
+    reset(home.z+dz,home.x+dx);
+    blocking(actor);
+    near(actor.group.getWorldDirection(at).dot(new T.Vector3(dx,0,dz)),1);
+    for(const sign of [1,-1]){
+      level.playerPos.copy(home);
+      level.playerPos.x+=sign*(4*dx+dz);
+      level.playerPos.z+=sign*(4*dz-dx);
+      for(let n=0;n<40;n++){tick();blocking(actor);}
+      near(actor.group.position.x,home.x+sign*dz);
+      near(actor.group.position.z,home.z-sign*dx);
+      actor.group.getWorldDirection(at);
+      near(at.x,sign*dx);near(at.z,sign*dz);
+    }
+    for(const attack of [false,true]){
+      const range=attack?1.8:.95,before=reset(range*dz,range*dx);
+      step(attack?spin():idle);
+      assert.equal(p.bumps,before+1);
+      near(p.walkVelocity.x,dx*TUNING.walkSpeed);near(p.walkVelocity.z,dz*TUNING.walkSpeed);
+      if(attack)assert.equal(e.mind.blockedSpin,p.debrisSpinToken);
+      blocking();
+    }
+  }
 
-  // An obstruction covering one hand must leave the other one live.
+  // Compare the skinned armour to both live boxes, throughout a reversal,
+  // a turn and the recoil. At least one boot must be fixed in world space.
+  const mesh=group.getObjectByName('Proxy'),skin=mesh.geometry.attributes.skinIndex;
+  const sides=['Right','Left'].map(side=>{
+    const id=mesh.skeleton.bones.indexOf(v.joints[side+'Hand']);
+    const indices=Array.from({length:skin.count},(_,i)=>i).filter(i=>skin.getX(i)===id);
+    assert.ok(indices.length);
+    return {side,indices,ankle:v.joints[side+'Ankle'],foot:new T.Vector3(),down:false};
+  });
+  const shape=new T.Box3(),local=new T.Box3(),toLocal=new T.Matrix4(),tip=new T.Vector3(),origin=new T.Vector3();
+  const stats={poses:0,slip:0,plateError:0,crownError:0};
+  function sample(){
+    blocking();
+    group.updateMatrixWorld(true);
+    toLocal.copy(group.matrixWorld).invert();
+    if(stats.poses++%8===0){
+      shape.setFromObject(mesh,true);
+      stats.crownError=Math.max(stats.crownError,Math.abs(shape.max.y-e.box.max.y));
+      near(shape.min.y,e.box.min.y);
+    }
+    for(const leg of sides){
+      const {side,indices,ankle,foot}=leg,box=side==='Right'?e.attackBox:e.mind.otherHand;
+      ankle.getWorldPosition(at);
+      if(leg.down&&v.planted[ankle.name])stats.slip=Math.max(stats.slip,foot.distanceTo(at));
+      leg.down=v.planted[ankle.name];foot.copy(at);
+      shape.makeEmpty();local.makeEmpty();
+      for(const i of indices){
+        mesh.getVertexPosition(i,at).applyMatrix4(mesh.matrixWorld);
+        shape.expandByPoint(at);
+        local.expandByPoint(at.applyMatrix4(toLocal));
+      }
+      stats.plateError=Math.max(stats.plateError,shape.min.distanceTo(box.min),shape.max.distanceTo(box.max));
+      near(side==='Right'?local.max.x:local.min.x,0);
+      assert.ok(v.getAttackPosition(tip,side));
+      near(box.getCenter(at).distanceTo(tip),0);
+    }
+    assert.ok(sides.some(leg=>leg.down),'lost both planted boots');
+    assert.ok(sides[0].foot.distanceTo(sides[1].foot)>.4,'boots crossed');
+  }
+  function hit(x,z){
+    at.set(x,.46,z);group.localToWorld(at);
+    shape.setFromCenterAndSize(at,new T.Vector3(.8,.8,.8));
+    return enemyAttackHits(e,shape,0,origin,level);
+  }
+  // The square enclosing a diagonal plate must not catch a near miss.
+  function corners(){
+    const yaw=group.rotation.y,margin=.4*(Math.abs(Math.cos(yaw))+Math.abs(Math.sin(yaw)));
+    for(const {side} of sides){
+      v.getAttackPosition(tip,side);
+      const {x,z}=group.worldToLocal(at.copy(tip)),sign=Math.sign(x);
+      // Probe each outer edge so the other plate cannot claim the hit.
+      assert.ok(hit(2*x,z+.12+margin-.002)&&origin.distanceTo(tip)<1e-5);
+      assert.ok(!hit(2*x,z+.12+margin+.002));
+      assert.ok(hit(2*x+sign*(margin-.002),z));
+      assert.ok(!hit(2*x+sign*(margin+.002),z));
+    }
+  }
+  reset(1.04);sample();corners();
+  step(idle);
+  assert.ok(e.mind.recoil>0);
+  for(const [x,z] of [[0,2],[-1,-4],[e.x1+4,4]]){
+    level.playerPos.set(x,0,z);
+    for(let i=0;i<64;i++){tick();sample();}
+  }
+  near(group.position.x,e.x1);
+  near(group.getWorldDirection(at).x,Math.SQRT1_2);corners();
+  assert.ok(stats.slip<1e-5&&stats.plateError<1e-5&&stats.crownError<1e-5,JSON.stringify(stats));
+
+  // The outside foot must stop at the edge, a low wall or a live crate.
+  reset(-56,-10);tick(60);
+  assert.ok(edge.box.min.x>=-8&&edge.box.min.x<-7.85);
+  for(const crate of [false,true]){
+    reset(6,2);
+    const box=new T.Box3(new T.Vector3(1.45,0,-.4),new T.Vector3(1.7,.5,.4));
+    if(crate)level.crates.push({alive:true,box});else level.walls.push(box);
+    tick(40);
+    assert.ok(e.box.max.x>1.3&&e.box.max.x<=box.min.x);
+    level.playerPos.x=-1;tick(36);
+    near(group.position.x,-1);
+    if(crate)level.crates.pop();else level.walls.pop();
+  }
+
+  // A wall can cover either hand independently.
   for(const sign of [-1,1]){
-    reset();tick(58);
+    reset();
     level.walls.push(new T.Box3(new T.Vector3(sign<0?-1:.035,0,.42),new T.Vector3(sign<0?-.035:1,2,.45)));
     tick();
-    assert.equal(e.attackBox.isEmpty(),sign<0);
-    assert.equal(e.mind.otherHand.isEmpty(),sign>0);
     assert.ok(!hit(sign*.61,1.15)&&hit(-sign*.61,1.15));
     level.walls.pop();
   }
-  // Classify the actual contact, including the step that crosses the
-  // edge of the shield before the next simulation update.
-  for(const facing of [.249,.251]){
-    reset();tick(22);place(facing,Math.sqrt(1-facing*facing));
-    p.spinTimer=.2;p.debrisSpinToken={};p.collide(level);
-    assert.equal(e.alive,facing>.25);
+  // Respawn against cover. Player collision runs before the first enemy
+  // update, so a wall must clip both plates as soon as the round starts.
+  level.walls.push(new T.Box3(new T.Vector3(-1,0,.48),new T.Vector3(1,2,.53)));
+  for(const input of [idle,spin(),makeInput({moveY:1,grabPressed:true})]){
+    const before=reset(input===idle?1.06:1.3);
+    assert.ok(e.attackBox.isEmpty()&&e.mind.otherHand.isEmpty());
+    step(input);
+    assert.ok(e.alive&&p.bumps===before&&p.grounded);
+    if(input!==idle)assert.ok(p.spinning||p.sliding);
+    assert.ok((p.spinning?p.spinBox:p.feetBox).intersectsBox(e.mind.targetBox));
   }
-  for(const move of ['spin','slide']){
-    reset(.9);tick(22);
-    if(move==='spin'){p.spinTimer=.2;p.debrisSpinToken={};}
-    else p.slideTimer=.2;
-    for(const z of [.9,.4,0,-.4,-.9]){
-      place(z);p.collide(level);tick();
-      assert.ok(e.alive&&p.state!=='dead');
+  level.walls.pop();
+
+  // Real full-speed approaches. Repeatedly holding forward cannot bait a
+  // recovery. Releasing the stick leaves a short, fast shove on foot.
+  for(const x of [-2.3,0,2.3]){
+    const before=reset(7,x),life=[p.lives,p.totalDeaths,p.invulnTimer];
+    until(()=>p.bumps>before,run);
+    near(group.position.x,x);
+    assert.ok(p.state==='air'&&p.walkVelocity.z>=8&&p.vVel>0&&p.pos.z>0);
+    const start=p.pos.z;
+    for(let i=0;i<100;i++){
+      step(x?idle:run);
+      blocking();
+      assert.ok(!p.freeSkate&&!p.isBailing&&p.pos.z>0);
+      assert.deepEqual([p.lives,p.totalDeaths,p.invulnTimer],life);
     }
-    if(move==='spin'){
-      assert.equal(e.mind.blockedSpin,p.debrisSpinToken);
-      p.debrisSpinToken={};
-    }else{p.slideTimer=0;p.collide(level);p.slideTimer=.2;}
-    p.collide(level);
-    assert.ok(!e.alive&&p.state!=='dead');
+    if(x)assert.ok(p.grounded&&p.pos.z-start>2&&p.pos.z-start<4&&p.bumps===before+1);
+    else assert.ok(p.bumps>=before+3);
   }
-  reset(1.76);tick(68);p.spinTimer=.2;p.debrisSpinToken={};p.collide(level);
-  assert.equal(e.mind.blockedSpin,p.debrisSpinToken);
-  tick(2);p.collide(level);
-  assert.ok(e.alive&&e.state==='recover');
-  p.debrisSpinToken={};p.collide(level);assert.ok(!e.alive);
-  for(const n of [1,49,52,53,64,65,69,70,143,144])for(const move of ['touch','spin','slide','stomp']){
-    reset(1.16);tick(n);
-    const live=n>=53&&n<=64,open=n>=70&&n<=143;
-    if(move==='spin'){p.spinTimer=.2;p.debrisSpinToken={};}
-    if(move==='slide')p.slideTimer=.2;
-    if(move==='stomp'){
-      place(.43);p.spinTimer=.2;p.state='air';p.grounded=false;p.vVel=-12;p.airJumpUsed=true;
-      p.prevPos.y=e.mind.previousBox.max.y+.08;p.pos.y=e.box.max.y-.12;
-    }
-    p.collide(level);
-    assert.equal(!e.alive,move==='stomp'||move!=='touch'&&open,n+' '+move);
-    assert.equal(p.state==='dead',live&&move!=='stomp',n+' '+move);
-    if(move==='stomp')assert.ok(p.vVel>0&&!p.airJumpUsed);
-  }
-  // The lock is a usable cue. From rest at close range, a sidestep on
-  // either side must clear the first live plate even with six ticks of delay.
-  for(const yaw of [0,Math.PI/4])for(const sign of [0,-1,1]){
-    e.windup=yaw?.25:undefined;
-    reset(1.16,yaw);
-    const input=makeInput();
-    for(let i=0;i<12;i++)step(input);
-    assert.ok(e.mind.locked);
-    for(let i=0;i<6;i++)step(input);
-    input.moveX=sign*cross.x;input.moveY=-sign*cross.z;
-    for(let i=0;i<42&&p.state!=='dead';i++){
+  // Re-enter before the first recoil animation finishes.
+  const first=reset(1.04);
+  step(idle);
+  until(()=>!e.mind.guardContact,idle,6);
+  assert.ok(e.mind.recoil>0&&p.bumps===first+1);
+  p.pos.z=1.04;p.prevPos.copy(p.pos);
+  p.collide(level);
+  assert.equal(p.bumps,first+2);
+
+  // Continuous contact against a wall is one impact. A new spin still
+  // meets the shield immediately, even before the player separates.
+  for(const [wall,input] of [[1.615,run],[1.92,idle]]){
+    const before=reset(1.1);
+    level.walls.push(new T.Box3(new T.Vector3(-2,0,wall),new T.Vector3(2,2,2.1)));
+    for(let i=0;i<75;i++){
       step(input);
-      if(sign&&e.mind.sweeping){
-        const clearance=sign*p.pos.dot(cross)-.4*(Math.abs(cross.x)+Math.abs(cross.z))-GUARD.halfWidth;
-        const key=yaw?'diagonal':'dodge';
-        stats[key]=Math.min(stats[key],clearance);
-      }
+      assert.ok(p.pos.z>.99&&p.pos.z+p.hitboxHalf.z<wall);
+      assert.equal(p.bumps,before+1);
     }
-    assert.equal(p.state==='dead',!sign,JSON.stringify({yaw,sign,stats}));
+    assert.ok(p.grounded&&!p.freeSkate);
+    step(spin());
+    assert.equal(p.bumps,before+2);
+    level.walls.pop();
   }
-  e.windup=undefined;
-  assert.ok(stats.dodge>.25&&stats.diagonal>.09&&Number.isFinite(stats.dodge+stats.diagonal),JSON.stringify(stats));
-  // Drive a complete front-to-back slide using the normal input and physics.
-  reset(2.2);const input=makeInput({moveY:1,grabPressed:true});
-  let blocked=false;
-  for(let i=0;i<24;i++){step(input);blocked||=e.mind.blockedSlide;}
-  assert.ok(blocked&&e.alive&&p.pos.z<-1.35&&p.state!=='dead');
-  console.log('PASS guard',stats);
+
+  // A live slide beats even an earlier spin contact. A canceled slide
+  // grants no protection. Also test the back while the guard pivots.
+  for(const mixed of [false,true])for(const sign of [1,-1]){
+    const before=reset(sign*2.5);
+    const input=makeInput({moveY:sign,grabPressed:true,spinHeld:mixed,spinPressed:mixed});
+    until(()=>!e.alive,input,12);
+    assert.ok(p.sliding&&p.spinning===mixed&&p.grounded&&p.bumps===before);
+    assert.ok(e.attackBox.isEmpty()&&e.mind.otherHand.isEmpty()&&e.mind.contactBox.isEmpty());
+  }
+  const cancel=reset(5.27),kick=makeInput({moveY:1,grabPressed:true});
+  for(let i=0;i<12;i++)step(kick);
+  assert.ok(p.sliding&&p.slideTimer<=CONST.slideSpinCancel);
+  step(makeInput({moveY:1,spinHeld:true,spinPressed:true}));
+  assert.ok(e.alive&&!p.sliding&&p.spinning&&p.bumps===cancel+1);
+
+  // Normal jump, then a spinning descent with only the toe over the lid.
+  reset();until(()=>p.pos.z<=4.4,run);
+  step(makeInput({moveY:1,jumpPressed:true,jumpHeld:true}));
+  step(makeInput({moveY:1,jumpHeld:true}));
+  step(makeInput({moveY:1,jumpReleased:true}));
+  until(()=>!e.alive,run,45);
+  assert.ok(e.state==='stomped'&&p.vVel===TUNING.crateBounce&&!p.airJumpUsed);
+  for(const offset of [.419,.421]){
+    const before=reset();
+    p.pos.set(e.box.max.x+offset,e.box.max.y+.08,0);p.prevPos.copy(p.pos);
+    p.state='air';p.grounded=false;p.vVel=-8;p.airJumpUsed=true;
+    step(offset<.42?spin():idle);
+    assert.equal(e.alive,offset>.42);
+    if(!e.alive)assert.ok(p.spinning&&p.vVel===TUNING.crateBounce&&!p.airJumpUsed);
+    assert.equal(p.bumps,before);
+  }
+
+  // A direct pancake slam is a shove, and nearby ground shock does nothing.
+  for(const z of [.5,1.6]){
+    const before=reset(z,0,2.7);
+    step(makeInput({grabPressed:true,grabHeld:true}));
+    assert.ok(p.slamActive&&z<TUNING.slamRadius);
+    until(()=>p.grounded,idle);
+    assert.equal(p.bumps-before,z<1?1:0);
+    blocking();
+  }
+  reset(1.04);p.uberTimer=2;
+  assert.ok(!level.killEnemy(e)&&!level.killEnemy(e,new T.Vector3(10,0,0),{}));
+  step(idle);
+  assert.ok(e.alive&&p.state==='air'&&p.invincible);
+
+  // Only the subsequent environmental hit spends a Classic reserve.
+  p.competitionMode=p.endlessDeaths=false;
+  for(const actor of [blade,drop]){
+    const before=reset(actor.homePosition.z,actor.homePosition.x+actor.attackSign*1.04);
+    p.lives=1;
+    step(idle);
+    assert.ok(actor.alive&&p.bumps===before+1&&p.state==='air'&&!p.invulnTimer&&p.lives===1);
+    until(()=>p.state==='dead',idle);
+    if(actor===drop)assert.ok(p.pos.y<level.killY);
+    else assert.ok(p.playerBox.intersectsBox(level.pendulums[0].box));
+    assert.ok(actor.alive&&p.lives===0&&!p.gameOverPending);
+  }
+  console.log('PASS directional guard',stats);
 },{levelEntry,vitePlugins});

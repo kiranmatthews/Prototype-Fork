@@ -8,14 +8,14 @@ await withEnemyModules(async server=>{
   const { createEnemyVisual }=await load('runtime');
   const { EnemyMind }=await load('tactics');
   const { FIN,stepSkimmer,finLift }=await load('skimmer');
-  const { enemyBodyHits,updateCombatBoxes }=await load('combat');
+  const { crossesEnemyTop,enemyBodyHits,updateCombatBoxes }=await load('combat');
   const { ENEMY_ROSTER:{skimmer} }=await load('catalog');
   const { SWIMMING,stepSwimVelocity }=await server.ssrLoadModule('/src/swimming.ts');
   const {range,speed}=skimmer,dt=1/60;
   const visual=createEnemyVisual('skimmer'),{group,joints:j,skeleton}=visual;
   const triangles=group.getObjectByName('Proxy').geometry.index.count/3;
   assert.ok(triangles<30000&&j.Jaw.parent===j.Head&&j.TailTip.parent===j.Peduncle);
-  assert.deepEqual(skimmer.attacks,['spin']);
+  assert.deepEqual(skimmer.attacks,['spin','stomp']);
   const playerPos=new Vector3(),hurt=new Box3(),point=new Vector3();
   const zero=new Vector3(0,0,0),body=new Vector3(.8,1,.8);
   let water=0,depth=3,scans=0;
@@ -34,7 +34,7 @@ await withEnemyModules(async server=>{
       verticalVelocity:e.vy,warning:m.warning,locked:m.locked,aimPitch:m.pitch,blades:m.blades,flight:m.pathPhase});
     group.updateMatrixWorld(true);
     updateCombatBoxes(e);
-    assert.ok(e.spinKill&&!e.stompKill&&!e.meleeKill&&!e.slamKill);
+    assert.ok(e.spinKill&&e.stompKill&&!e.meleeKill&&!e.slamKill);
     assert.ok(Math.abs(group.position.y-e.baseY-finLift(e.state,e.stateT,m.hoverFrom))<1e-8);
     if(step>0)assert.ok(group.position.distanceTo(old)<.29,'position snapped in '+e.state);
     for(const b of skeleton.bones)assert.ok(b.matrixWorld.elements.every(Number.isFinite),b.name);
@@ -104,6 +104,9 @@ await withEnemyModules(async server=>{
       const head=j.Head.getWorldPosition(point);
       assert.ok(enemyBodyHits(e,hurt.setFromCenterAndSize(head,zero))&&m.targetBox.containsPoint(head));
       assert.ok(!enemyBodyHits(e,hurt.setFromCenterAndSize(m.contactBox.max,zero)),'square corner caught');
+      assert.ok(e.box.containsBox(m.contactBox),'exposed cheek outside the landing surface');
+      const before=head.clone().setY(m.previousBox.max.y+.12),after=head.clone().setY(e.box.max.y-.10);
+      assert.ok(crossesEnemyTop(e,before,after)&&!crossesEnemyTop(e,after,before),'descending sole only');
       if(e.stateT>.2){
         const folded=j.LeftWeb.getWorldPosition(point).distanceTo(j.RightWeb.getWorldPosition(new Vector3()));
         assert.ok(wide>folded*1.3&&j.Ribs.scale.z>1.08&&j.Jaw.rotation.x<.3);
@@ -188,12 +191,10 @@ await withEnemyModules(async server=>{
     assert.ok(group.position.clone().setY(0).equals(origin),'moved through late '+kind);
   }
 
-  // A waterless motion preview still has a dangerous spin-only body.
-  // The closed-top descent used in the shared gameplay check must hit.
+  // A waterless motion preview still has a dangerous body from the side.
   const preview=start();
   world.swimmingSurfaceAt=()=>null;
-  const {box}=preview;
-  hurt.setFromCenterAndSize(point.set(0,box.max.y-.13+.5,box.max.z),body);
+  hurt.setFromCenterAndSize(point.set(0,preview.group.position.y,preview.box.max.z),body);
   assert.ok(enemyBodyHits(preview,hurt));
   until(preview,e=>e.state==='rush');
 

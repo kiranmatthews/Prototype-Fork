@@ -106,8 +106,9 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
       { level: module.WATERFALL_CLIMB_GREYBOX_LEVEL, bonus: module.WATERFALL_CLIMB_GREYBOX_BONUS })) },
   { id: 'tribal-run-greybox', name: 'Tribal Run (Grey Box)', parentKey: 'tribal-run',
     bonusName: 'Bonus: The Resonance Vault (Grey Box)',
-    // The old straight river was monochrome. Keep browser edits of it under a separate name.
-    outdated: edit => !edit.greyboxColours,
+    // Keep saves of the monochrome river and the original long side gallery as separate levels.
+    outdated: edit => !edit.greyboxColours || edit.components.some(part =>
+      part.t === 'zone' && part.nm === 'Across the gorge' && part.s?.[0] === 652),
     load: () => import('./levels/tribal-run-greybox').then(module => (
       { level: module.TRIBAL_RUN_GREYBOX_LEVEL, bonus: module.TRIBAL_RUN_GREYBOX_BONUS })) },
   // Uga Ambush's campaign entry keeps the progress key of its first form, the test course.

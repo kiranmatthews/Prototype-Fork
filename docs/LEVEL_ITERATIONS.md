@@ -20623,3 +20623,230 @@ MAX/native Chromium held 1.5 m/s at a walk and 9 m/s at a run through
 touchdown. Both gloves cleared the stone. Spawn, the checkpoint, pit
 respawn and the finish passed without console errors. The production
 build and release size check passed.
+
+## 2026-12-28 — Tribal Run, back over the first drum
+
+**1 h 56 min from the revision request to the first full playable ride**, including
+1 h 21 min from the note about curvature. Camera, placement and recovery tests followed.
+
+The [grey box](TRIBAL_RUN_GREYBOX.md) now winds around the mill. The rider sees the
+crown from the balcony, goes through the mouth below it, descends through 395° and
+passes under the approach. On the way home a rail crosses over the opening drum.
+Of the 2,620 m centre line, 1,765 m change heading. The turns ease in and out.
+The nine shots show the approaches, the choices of line and the landings.
+Only the eastbound pipes and loop use side controls.
+
+On the way into profile, a board brushing the end of a guide could turn back
+towards the water. The pan starts just after takeoff. The guides narrow together
+and continue through the cups. The board lines up on the runway before hitting
+the pad. The first drum throws it onto a scooped bank with space to land before
+the checkpoint. The answering drum carries it back into chase view after the loop.
+Shared movement and camera settings are unchanged.
+
+Reviewing the ride at 30 fps caught a 9.9° step when steering changed. The
+profile shot was only halfway in. An earlier pan on the loose key made Right
+look safe when it could still spin the board. The final turn keeps the last
+stripe ahead of the rider, follows the landing for 20 m and crosses to side
+controls on the firm runway at 839 m. The return has its own 35 m blend.
+The handoff frames measured 2.5° on entry and 1.2° on exit from the checkpoint
+starts. Moving the tall flag to the far bank cleared the sightline.
+
+Browser key presses on the MAX/native build took the three jumps with W and
+Space, rolled from W through W+D to D on the bounce and reached the checkpoint.
+The return test rode the loop and reversed that input over the exit drum.
+Both finished on the board at the next checkpoint without deaths or console
+errors. Changing to Right on the last lever or waiting until after the landing
+also worked. Collecting the third box rewards a short left steer on the loose key.
+
+The same move has three uses. Ride the first rim into a rebound, catch the next
+bar on the water stair, then pop off the high crescent for the crystal. Each has
+a lower way out. On the completion line the board spent 42.82 s grinding. On the
+low route it spent 13.03 s grinding. Both reached the gate on the board.
+The keyboard trial scored 1:54.18 on the direct line and 1:16.83 with all 134
+trial boxes.
+
+The bank stack after the second tooth sits 1.5 m farther up the approach. This
+gives the rider time to break it and still steer onto the short vault rail.
+The rail bends in to meet the board. On return, the left pocket is still in reach.
+
+In MAX/native Chromium a scripted ride took all 151 main-course boxes including
+17 checkpoints, played 11 drums, completed the loop and took the crystal through
+the gate without getting off the board. A second run visited the Resonance Vault,
+cleared its 52 boxes on foot, then came back for the left pocket. The gate
+awarded the box gem at 203/203 with the crystal, no deaths and no console errors.
+Deliberate deaths at both switch rows, the bridge and the crown checked recovery.
+
+## 2026-12-28 — Monkey Luke wipes his nose
+
+The first playable MAX/native pass took 45 min 26 s from the brief.
+Luke rubs his nose with a closed fist before each of the four waves.
+His knuckles carry a strand of slime away from his nostril. As the hand
+opens, the drops run down his fingers and stretch toward the pipe.
+The original imps keep their bodies, eyes, grins and spring motion.
+Their new shader adds trapped bubbles, a dark green core and wet highlights.
+
+All eight hand strikes and three returned rocks pull the corners of his
+mouth down, pinch the brows and flare the nostrils. The jaw and shoulders
+follow the vowels in his calls and laughter. On a flick, the held camera
+now keeps Bone Man in view right up to the glass. It cracks once, then
+Luke's laugh comes back into view as Bone Man slides off.
+
+Three independent frame reviews led to changes to the eyelids, wrist path,
+finger contact and the way a strand breaks on the long sideways throws.
+Checking the wrist turn from both sides of the pipe at half-frame intervals
+caught a bead peeking through a nail. Only the index drop travels around a
+knuckle now. The other drops hang from the centers of the finger pads.
+The same inputs reproduced the original movement and underlying joint
+poses for 9,364 steps. The browser run cleared all three rounds with no
+deaths or console errors. Separate runs checked the flick, a slime kill,
+the lost reserve and the return to the checkpoint.
+
+## 2026-12-27 — Uga Ambush, from the depot to the docks
+
+**About 33 minutes from the follow-up brief to the first playable pass,
+including a workspace outage. The first complete crossing took about 38 minutes.**
+
+The first ramp shows three ways down. Aim left for the net, hop the
+timber to the right or grind the bend through six boxes. The next time
+a rail dives off a ledge, four short jumps put you above the boulder.
+Spin the top pair and ride through three more crates. A net below the
+rail throws you back into the next three.
+
+The trestle and the gully share a bend. Under the trestle there's one
+spring. In the deeper gully there are two, with an island in between.
+The end of the rail now passes to the left of the second landing.
+The channel asks for a swerve in each direction before the switch
+reveals the route around the Nitro. The market switch builds a six-box
+bridge to the roof. After the next bowling shot, go left for the
+Quayside bonus or right to ride over the boulder. The old automatic
+bonus site caught riders by the hands as they turned into the right
+lane. Returning from the bonus puts the player just past the pad,
+facing the boulder and its ramp. At the lift the upper route descends
+over the bowl to the crystal. The lower route rolls straight through.
+
+The ravine uses Pier Pressure’s 28-frame beat at a run. Two taps 56
+frames apart lead to a net that throws the runner onto a rock. A
+charged ollie from the same lip clears the loose board in one jump.
+Shortening the board by 53 cm and lowering the net by 30 cm let the
+early rider and the late runner catch the same spring. The second
+pair of taps drops onto a hanging plank and climbs to the checkpoint.
+Three more taps cross a falling board and a lift. The arch above
+carries seven crates. After the guard, catch the loose balcony on
+foot, land on the solid half at speed or take the lower crossing.
+
+The long side view shows the next landing before each jump. Changes
+of angle show the hurdle behind the switch, the uphill transfer,
+the top of the lift and the crosswalks between the piers. The high
+harbour rail and the lower sweep both line up a shot at four pins.
+An ollie from the right stall lands on the left one. Short jumps
+meet a rising timber apron. The first loose plank lets a late turn
+reach either pier. The middle pier climbs and falls, the left keeps
+its steel arrow and the right springs the player up to a loft.
+
+Of 170 main-course boxes, 67 ride on 14 of the 16 visible rails.
+The finish switch credits the warehouse load and both Nitro hurdles.
+The HUD total stays at 205 including 14 checkpoints and 25 bonus boxes.
+
+The carved pillars now stand on the bowl floor. The lower fruit
+trail clears the closest corner by 1.6 metres. From the top of the
+lift the descending timbers looked joined. The camera now tips down
+on the high route, keeping the player’s feet at the same height in
+the frame. An extra 1.25 metres of stone at the lift gives the first
+jump a run-up. Pulling the crystal platform back 90 cm lets the
+runner see both edges from the sinking board. Three jumps 8.4 metres
+apart reached the crystal on time, five frames early and five frames
+late. The rider below keeps the forward view through the pillars.
+
+In the ravine the lower shelf leaves room for the runner’s head under
+the balcony ropes. The moving board took 24 landings across eight
+phases at the same three timings. Both pits returned the player to
+the right checkpoint with room to clear the crossing on the next try.
+
+`node tools/test-ambush-run.mjs` uses ordinary controls from the
+depot to the gate. In 3:24.28 the runner took 15 rails and collected
+the crystal, all 14 checkpoints and all 180 main-course boxes. The
+separate Quayside run earned its gem with 25 out of 25. With `--fast`
+the rider kept the board from the bowl through both presses and
+finished in 2:20.05 with 154 boxes. Neither full run used a checkpoint
+skip or lost a life.
+
+The first trip through Quayside and back exposed a problem after the
+last switch. The rider collected the gem beside the finish at 16 m/s,
+then ran out of stone while braking. The shoulder now stays wide past
+the pad and extends four metres further. Turning left off the switch
+lets the rider take the gem and finish in one ollie. A late turn leaves
+room to stop and jump back onto the pad.
+
+`node tools/test-ambush-run.mjs --bonus` tests the late stop. The run
+entered Quayside with 83 boxes, banked all 25 in the room and reached
+the gate with 205/205, the crystal and the box gem. The rider used
+15 rails and hit all 14 checkpoints without a skip or a death.
+
+## 2026-12-28 — Guard, patrol and skating encounters
+
+The permanent guard was playable 14 min 29 s after the brief. The first
+combined roster revision took 19 min 36 s from the follow-up. All three
+skating attacks ran against the board controller after 10 min 09 s.
+The first MAX/native browser pass through all three impacts took 46 min 34 s
+from the skating brief.
+
+[Enemy Lab](../src/levels/enemy-lab.ts) has 42 practice starts and 20
+checkpoints on the way to the gate at 1,333 m. The [encounter guide](ENEMY_ENCOUNTERS.md)
+links each start to the game and the corresponding rig. There are 38
+enemy types and a moving grind rail. A patrol group and the two full-circle
+firing posts use the same rigs as their solo or forward-facing lessons.
+
+The guard follows the lane and pushes back immediately on contact or spin.
+A slide or stomp defeats it. The patrol looks up to 10 m ahead. Three on
+the wide deck take turns approaching and punching while the others spread
+out. A player can duck the punch or move away once the fist sets its line.
+The ground wave fills the lit disk. The walking armour closes on every side,
+then opens again. The laser holds a continuous line to cover. In water a
+spin can break the fish's rush and a swimming jump can land on its back.
+
+Retired ground ambush, pursue and strike, timed breach, armoured rush,
+closing gate, rear pursuit and two-stage heavy. Their recorded input
+numbers stay unused. The original tracked crate carrier has its claws,
+treads, screen reactions, animations and sounds back. Its stomp uses the
+shared foot margin. With the timed leap gone, a held fourth jump now
+reaches the life in Pier Pressure. Both stances can collect all 174 boxes.
+
+The three new approaches start and retry on the board. The blocker leads
+a carve, fixes the bar's reach and leaves the player 36% of their speed
+on a wheel hit. The shoulder check commits to one diagonal. Braking seven
+ticks into its warning at cruise stopped the board 3.71 m short of the
+crossing. Steering back after contact cut the full-speed sideways drift
+from 1.75 m to 0.42 m. The rail rider wakes on its own rail in either
+direction. Spinning through it or hopping and catching the rail again kept
+11.85 m/s. A missed counter popped the rider off at 7.11 m/s. None of
+these contacts spends a life or grants protection against the next hazard.
+
+The camera looks past the player to the low bar and the rail. It keeps
+both skaters in the shot as they draw level. The grind meter sits above
+the incoming carriage. These shots leave steering unchanged. The branch
+keeps the latest Tribal Run, Monkey Luke and Uga Ambush work. Uga Ambush
+ran to the gate in 2:20.05 on the fast route. The Quayside detour finished
+with 205/205 boxes, the crystal, the box gem and no deaths.
+
+All 39 role checks passed. The full wharf run reached the gate without
+a takedown. Browser checks covered both spring edges, a lost life, pit
+respawn, checkpoint selection, mounted retry, live warnings and the finish.
+Blender reopened 39 bind poses and 39 motion files. Across 9,960 frames,
+38,090 sampled points on the meshes matched the game within 0.003 mm.
+
+The standalone course builders no longer place the retired enemies.
+The Sunset Safari pilot jumps before each growing disk reaches the near
+side. Both routes reached the gate and the detour collected all 214 boxes
+and the crystal. Waterfall Climb finished with 100/100 boxes, including
+12 on the downhill board run. Tribal Run collected 151/151 boxes and
+the crystal, then 134/134 in the time trial with a time of 1:16.83.
+The three puzzle routes cleared 48, 48 and 55 boxes without a death.
+In Clockwork the player waits for a high shot to pass, bounces off
+the fuse and closes on the sideways sentry during its recovery.
+
+On a subfolder install, the motion viewer initially looked for the two
+life portraits, crate effects and trial clock beside its own HTML file.
+It now requests them from the game root. Native browser checks opened
+all three mounted starts and all three rig links. All 39 exports matched
+the supplied bind poses byte for byte. The subfolder check also verifies
+each resolved play link and fails on missing assets.

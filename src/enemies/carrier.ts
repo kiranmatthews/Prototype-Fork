@@ -18,6 +18,8 @@ export const CARRIER = {
   lead: 1.16, lift: .34,
   /** Its own body. No higher than its box, so that landing on the one never meets the other. */
   width: 1, height: 1.48,
+  /** How far beside its head he may still land on it. */
+  head: .3,
   /** It turns on the spot in one beat; with a lit fuse in its arms it is quicker. */
   turn: 28 / 60, spinRound: 12 / 60,
   /** As its box goes it is shoved back for a beat, out of the way of whoever comes on at the speed he had, and is dizzy for
@@ -79,7 +81,7 @@ export function stepCarrier(e: Enemy, dt: number, player: THREE.Vector3): void {
     const want = Math.sign(gap) || e.dir;
     if (want !== e.dir && Math.abs(gap) > .7) turnTo(want, CARRIER.spinRound);
     else if (Math.abs(gap) > CARRIER.lead) at[key] = THREE.MathUtils.clamp(at[key] + e.dir * e.speed * CARRIER.chase * dt, e.x0, e.x1);
-  } else if (e.x0 < e.x1 && e.speed > 0) {
+  } else {
     const way = e.speed * (holding ? 1 : CARRIER.bare) * dt, end = e.dir > 0 ? e.x1 : e.x0, left = (end - at[key]) * e.dir;
     if (left > way) at[key] += e.dir * way;
     // (shoved out beyond its lane it turns round where it is)
@@ -87,12 +89,8 @@ export function stepCarrier(e: Enemy, dt: number, player: THREE.Vector3): void {
   }
   if (e.state !== 'turn') e.group.rotation.y = facing(e, e.dir);
   if (bot.grace && e.state !== 'reel' && (Math.abs(gap) > 1.9 || player.y > e.baseY + CARRIER.height + .6)) bot.grace = false;
-  // Test the bearing of the box, even partway through a turn. A player
-  // beside an arm can reach the cab without breaking a shield in front.
-  const dx = player.x - at.x, dz = player.z - at.z, yaw = e.group.rotation.y;
-  const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-  const across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-  const shielded = holding && ahead > .3 && Math.abs(across) < ahead + .24;
+  // Its box is between them, as long as it has one and he is on that side.
+  const shielded = holding && gap * e.dir > .3 && e.state !== 'turn';
   const reeling = e.state === 'reel' || e.state === 'overboard';
   e.spinKill = e.meleeKill = !shielded && (!reeling || e.stateT > CARRIER.sameSpin);
   e.stompKill = true;

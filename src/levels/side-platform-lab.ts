@@ -87,7 +87,7 @@ const fruitRow = (x0: number, x1: number, y: number, n: number): void => {
 const checkpoint = (x: number, top: number, nm: string): void =>
   add({ t: 'checkpoint', p: [r(x), r(top), 0], grp: GR.floor, nm });
 const foe = (kind: NonNullable<CustomComponent['foe']>, x: number, top: number, range: number, speed: number, nm: string): void =>
-  add({ t: 'enemy', foe: kind, p: [r(x), r(top), 0], range, speed, grp: GR.enemies, nm });
+  add({ t: 'enemy', foe: kind, yaw:kind==='sentry'?270:undefined, p: [r(x), r(top), 0], range, speed, grp: GR.enemies, nm });
 /** Two boxes and a cap, standing in the lane of a floor that is walked: spin through. */
 const pyramid = (x: number, top: number, cap: Kind, nm: string): void => {
   crate(x, top, 'wood', nm);
@@ -538,11 +538,11 @@ const tiki = (x: number, top: number, phase: number, amp: number, nm: string): v
 // ============================================================== ENEMIES ==
 
 { // ---- Pursuer with room to chase, miss and recover
-  const { a, t, mark } = begin('pursuer', 'The pursuer', STONE);
+  const { a, t, mark } = begin('pursuer', 'The patrol', STONE);
   floor(a, a + 14, t, 'Pursuer: a place to watch from');
   crate(a + 7, t, 'wood', 'A crate before the pursuer');
   floor(a + 14, a + 34, t, 'Pursuer: its floor', { color: PEN });
-  foe('hunter', a + 24, t, 9, 2.4, 'Pursuer — strike during windup or recovery');
+  foe('striker', a + 24, t, 9, 2.4, 'Patrol — strike during windup or recovery');
   floor(a + 34, a + 46, t, 'Pursuer: way off');
   pyramid(a + 38, t, 'wood', 'Boxes behind the pursuer');
   mark('pen', a + 14); mark('pursuer', a + 24); mark('penEnd', a + 34);

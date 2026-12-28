@@ -18,7 +18,7 @@ export const CARLISLE_ART_GROUPS:CustomGroup[]=[
 /** Compose actual rock mass around the carved supports. The scene deliberately
  * has no flat rectangular top overlays or planar hanging side panels. */
 export function buildCarlisleArt(native:readonly CustomComponent[],
- _supports:readonly CustomComponent[],caps:readonly CustomComponent[]):CustomComponent[]{
+ nativeIndices:readonly number[],caps:readonly CustomComponent[]):CustomComponent[]{
  const out:CustomComponent[]=[];
  function prop(kind:Kind,p:P,width:number,name:string,yaw=0,group=G.stone,cutaway=false,color='#ffffff',castShadow?:boolean){
   const size=CARLISLE_ASSETS[kind].size,k=width/size[0];
@@ -56,9 +56,9 @@ export function buildCarlisleArt(native:readonly CustomComponent[],
  }
  // Deep landing fingers mask no collision. Their cap is buried below the
  // sculpted support; their full 3D tapered roots interrupt procedural courses.
- for(const c of native){
+ for(const [i,c] of native.entries()){
   if(c.t!=='platform'||!c.s||c.tex==='wood')continue;
-  const index=Number(c.nm?.match(/\d+$/)?.[0]),[w,h,d]=c.s,[x,y,z]=c.p;
+  const index=nativeIndices[i],[w,h,d]=c.s,[x,y,z]=c.p;
   const width=Math.min(8,Math.min(w,d)*.55),height=CARLISLE_ASSETS.coastv2ledge.size[1]*width/10;
   const depth=CARLISLE_ASSETS.coastv2ledge.size[2]*width/10;
   const top=y+h/2,across=index>=49&&index<=56;
@@ -90,10 +90,18 @@ export function buildCarlisleArt(native:readonly CustomComponent[],
  function breathingRoom(x:number,z:number){
   let width=5.0+wave(z+11)*.65;
   if(z>-44)width=9.4+wave(z)*.65;
-  if(z<-180&&z>-220)width=7.0;
+  if(z<-178&&z>-242)width=7.6;
   if(z<-1078&&z>-1130)width=8.2;
-  if(z<-1633&&z>-1700)width=8.8;
+  if(z<-1175&&z>-1205)width=7.2;
+  if(z<-1530&&z>-1586)width=6.7;
+  if(z<-1598&&z>-1700)width=8.8;
+  if(z<-1738&&z>-1868)width=7;
+  if(z<-1868&&z>-1960)width=7.5;
   if(z<-1980&&z>-2055)width=8.1;
+  // The outboard walkways extend past the eroded middle of the two
+  // landings. Keep the outside rail, jump and net clear of cliff toes.
+  if(z<-2040&&z>-2158)width=9.3;
+  if(z<-2170&&z>-2235)width=7.2;
   if(z<-710&&z>-830)width=11.0;
   for(const c of native)if(c.t==='platform'&&c.s&&Math.abs(c.p[0]-x)<.1&&Math.abs(c.p[2]-z)<c.s[2]/2)
    width=Math.max(width,c.s[0]*.38+1.2);
@@ -137,15 +145,20 @@ export function buildCarlisleArt(native:readonly CustomComponent[],
  }
  canyon(0,18,-1695);canyon(152,-1741,-2330);
  // Deliberate carved remnants, not a giant identical arch at every checkpoint.
- for(const [x,y,z] of [[0,0,-28],[0,-13.5,-928],[0,-22,-1110],[0,-19,-1655],[152,-26,-2024],[152,-26,-2308]] as P[]){
+ for(const [x,y,z] of [[0,0,-28],[0,-13.5,-928],[0,-22,-1110],[152,-26,-2024],[152,-26,-2308]] as P[]){
   const room=breathingRoom(x,z);
   for(const side of [-1,1])prop('coastpillar',[x+side*(room+.8),y-1,z],3.1,
    `Carlisle temple remnant ${z} ${side}`,side*8,G.ruins,false,'#d7cbb2');
  }
+ // Frame the crystal from above and the rolling line below. The carved
+ // posts stand on the bottom of the bowl, outside the trail on both sides.
+ const courtFloor=nativeFloor(0,-1662);
+ for(const side of [-1,1])prop('coastpillar',[side*7.3,courtFloor-.35,-1662],3.5,
+  `Court · crystal pillar ${side}`,side*6,G.ruins,false,'#d7cbb2');
  // Side-view canyon has real deep-rooted ledges and permanent rear mass.
  // The near bank and foreground planting cut away without changing support.
  // The wider turn shot sees over the entrance. Set its horizon well back
- // from the court so the first checkpoint and ascending stacks stand out.
+ // from the court so the checkpoint and first jump stand out.
  prop('coastv2buttress',[-6,-35,-1751],29,'Ambush distant west rim',-11,G.stone,false,'#bbb09c',false);
  prop('coastv2buttress',[16,-38,-1761],26,'Ambush distant saddle',12,G.stone,false,'#a49f8d',false);
  prop('coastv2buttress',[36,-36,-1755],28,'Ambush distant east rim',-27,G.stone,false,'#bbb09c',false);

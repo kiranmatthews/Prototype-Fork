@@ -1,108 +1,159 @@
 # Tribal Run (Grey Box)
 
-**The Drumline** is a 2.62 km board ride around a river gorge. Grind the rim of a drum, let its end
-drop you onto the skin, and catch the next rim in the air. Look up on the first rebound. The bridge
-over your head is the way home.
+[Play The Drumline](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=tribal-run-greybox)
+or open MENU and select **Tribal Run (Grey Box)**. This is a standalone, 2.62 km skate course.
+The campaign, its times and its collectibles are separate. The right fork under the mill leads
+to the existing [Resonance Vault](../src/levels/tribal-run-greybox-bonus.json).
 
-[Play the grey box](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=tribal-run-greybox)
-or pick **Tribal Run (Grey Box)** in MENU. The campaign's Tribal Run is a separate course.
-The grey box keeps the existing [Resonance Vault](../src/levels/tribal-run-greybox-bonus.json)
-behind the pad on the right of the first wide court. Its run, collectibles and times stay outside
-campaign progress. An editor save from the original monochrome layout moves to its own entry, Old
-Tribal Run. Edits of this layout stay in place.
+Watch the face across the river when the first roof drops away. You enter through the mouth.
+The bridge over your head is the finish. A move that starts here with a single rebound grows
+into a chain of grinds, spring landings and transfers on the way back to the crown.
 
-## Riding the course
+## First ride
 
-You start on the board. Hold Up or W along the river. In the side view hold Right or D. The two
-camera changes happen while a long rail is carrying you. While grinding, centre the stick, then
-tap against the balance needle. The board can stay under you all the way to the finish.
+Hold **Up / W** into the bends and steer across the lane. The chase camera turns with the
+course. Stay on Up through the three broken keys until the wheels touch the last lever.
+Steering sideways before touchdown spins the board. Roll over the green pad and follow
+the double arrow to **Right / D** as you bounce into profile.
+At the drum beyond the loop, roll back to **Up / W** as the camera comes behind you. You can
+hold the two directions together through either change. Let the drums do the jumping.
 
-| Look for | Move |
+In the pipes you can reverse for another swing. If you brake to a stop, centre the stick and
+press Right again to push off.
+
+| Look for | What to do |
 | --- | --- |
-| Red bars ending in a thick red stripe | Hold Jump (Space) on approach and release at the stripe. On a rail this is a pop over a box or a change of line. |
-| White lip | Ride straight off. An early jump can overshoot the drum. |
-| Gold chevrons and a gold rim | Line up and hold Grind (E). Aim for the next gold bar on the way down. |
-| Round orange skin | Let the drum do the work. Hold Jump **at contact** for the higher arc. |
-| Pale blue chute | Start the next turn early. The wet bank carries speed. |
-| Dark posts and spiked walkers | Steer round the stone. Spin (F) into the walkers from the side. |
-| Red keys in the side view | They fall after contact. Keep moving to the firm lip. |
-| Teal lane underneath a rail | A miss can still rejoin the route. Blue water below costs the attempt. |
+| Three red stripes | Charge Jump (Space) as you approach. Release on the broad stripe. On the broken keys it sits two metres back from the edge. |
+| White lip | Roll straight off. Let the orange skin underneath throw you. Hold Jump as it recoils for a higher arc. |
+| Gold stringer and arrows | Hold Grind (E). On the rail centre the stick, then tap against the balance needle. |
+| Red band across a rail | Charge and release Jump. Hold Grind for the recatch. On paired rails flick toward the second one just before release. |
+| Blue-green deck under the brass | A lower route or a landing after a miss. Open water below the route costs the attempt. |
+| Pale blue bank | Start steering before the apex. The wheels slide on the wet patch. |
+| Spikes or a glider | Spin (F) as you reach it. The first guard can clear the boxes behind it. |
 
-## The ride
+## Reading the level in the editor
 
-Distances follow the centre line from spawn. The numbers match the groups in the editor.
-The last column is a second route for the player going after every box.
+Distances measure the winding centre line from spawn. The first column gives the start of each
+editor group. A checkpoint can sit just before or after the group boundary. With the development
+controls visible, use **K** and **L** during play to move between restarts.
 
-| m | Group | Ride to the gate | Box line |
+| Metres | Group | Ride to the gate | A second line |
 | ---: | --- | --- | --- |
-| 0 | 01 First echo | Spin the walker into the stack. Ollie the small cut. Follow the first curved rim over a shallow catch lane. | Steer right off the rebound to take five boxes and cut back for the checkpoint. |
-| 163 | 02 Call and response | A second ollie, then the same drum over open water. Grind again on the way down. | Grind through the switch. Six outlines fill in ahead of the board. |
-| 316 | 03 Rainwash | Carve right, left, right through the three broken banks. | Cut hard left across the last bend. Pass outside two Nitros for the life. There is room to double back for the bonus pad. |
-| 538 | 04 Fire mouths | Pass the two fire heads on opposite banks, then catch the rail into the gallery. | Break the two cool-side stacks, spin the walker and hold the grind through two groups on the turn. |
-| 732 | 05 Broken keys | Three jumps to the right. The middle landing gives way. Roll off the white edge onto the drum. | Stay on the board through the stack after the scooped landing. |
-| 898 | 06 Resonators | In the hang over the first right lip, press Jump with Right held. At the second, press Grind in the air for the falling bar, or pop out again onto the low deck. | From the bar, hold Jump as the skin throws you. Take the high row and its life crate. This is the first half of the crystal move. |
-| 1059 | 07 The anvils | Pop over steel and catch the rail again. Repeat over Nitro. The practice bar has a floor under it. | The first wood on each recatch tells you where to come down. |
-| 1199 | 08 Inside the bass drum | Stay low across the pad and ride the hoop. Catch the curving bar back into the chase view. | Two stacks at the loop exit, then a switch and two rows on the bend. |
-| 1414 | 09 Crosscurrent | Pick either rail around the rock. Both converge over a travelling drum. | The right rail has a switch and five outlines. |
-| 1519 | 10 Canopy weave | Cut left and then right around the trunks. Line up the pad before the uphill grind. | Take the inside stacks. Pop into the three boxes above the rising rail and catch it again. This is the other half of the crystal move. |
-| 1742 | 11 The water stair | Ride off the white ledge. Each drum swings a hoop upright. Catch the short rail through the first and the long rail through the second. | Both catches pay out on the rail. |
-| 1945 | 12 The sounding bridge | The eight keys fold down in front of you. Charge across the long run-up beyond them for the 11 m leap. | Spin through the guard into the bridge's opening stack. |
-| 2087 | 13 The twin falls | Climb through the fire heads, this time right then left. | Take the outer stacks. Leave the green pairs for the final switch. |
-| 2199 | 14 Echo switch | Let the first rail run out onto a lower road or transfer. | Charge straight. Tap Right just before you release Jump at the red band, then grind the second rail through the row. |
-| 2310 | 15 Last chorus | Chase the last bends uphill, left then right. | Spin at each blind side of the stone to clear the stack behind it. |
-| 2444 | 16 Crown of the great drum | Drop onto the last skin, catch the lower rail and cross the first drum from above. | Both lines pass the green switch. It clears the Nitro you left behind. |
+| 0 | 01 Dawn · the balcony | Follow the S down the tiled roof. Ollie the cut or let the spare skin catch you. | Cross from the left stack to the right, grind under the left ear and take the five on the far cheek. |
+| 165 | 02 Under the tongue | Spin the guard into the stack. Take the low opening to the right of the clapper. | Catch the left string. The switch makes the boxes on both sides of the collar drum solid. Grind again on the way down. |
+| 316 | 03 Rainwash | Dive round the inside of the well. Cut right, left and right past the three teeth. Pass under your own approach. | Grind past the middle tooth. Cut back through the last stack and take the right rail into the vault. Return to the fork and carve left around the green pair for the life. |
+| 538 | 04 Fire mouths | Pass the first flame on its left and the second on its right. Spin on the way out. | Take both cool-side stacks and knock the last guard into the barricade. |
+| 625 | 05 The long brass turn | Drop into the bank and follow the gold arrows round. | Ride high on the outside. The lens opens up to show the row and where the bar meets the bank again. |
+| 732 | 06 Broken keys | Charge three times. Watch the hinges come up. Cross the loose red key to the firm stripe, then roll off the white lip. | Each flight has a box. Nudge left on each of the first two landings and straighten up for the stripe. Holding Up alone can leave you wide of the last box. |
+| 898 | 07 Resonators | At the first right lip tap Jump during the hang with Right held. Pop out again at the second cup to take the low deck. | Press Grind in the air at the second lip. If you stall, use Transfer (T) or drop back in. Hold Jump on the next drum to reach the life. |
+| 1051 | 08 The bass drum | Stay low through the boost and ride the hoop. The far drum turns you back into the gorge. | Break the three beyond the loop. The turn out gives time to line up the next bar. |
+| 1107 | 09 The anvils | Pop over steel and catch the rail. Repeat over Nitro. Both bars have a deck below. | Aim for the wood on each recatch. The switch at the crown clears the Nitro. |
+| 1270 | 10 The conch · daylight | Cut down the slick inside chute where the shell opens. | Climb the outside rim. Spin on the bend and ride through the seven before dropping to the quay. |
+| 1414 | 11 Crosscurrent | Thread the left branch to a drum travelling across the line. | Take the right boost and rising grind. The switch opens a row of five ahead of you. |
+| 1519 | 12 Canopy weave | Turn left then right on the roots. Line up the uphill grind at the next checkpoint. | Collect the inside stacks. Pop over the red band through three boxes and catch the same rail again. |
+| 1742 | 13 The water stair | Cross two rising drums. Their hoops swing up in front of you. | Catch both rails. Spin the glider into the hanging target on the turn. |
+| 1945 | 14 The sounding bridge | Pass the spiked guard and ride the eight keys as they fold out of the banks. Charge on the long run-up beyond the checkpoint. | Break the opening stacks. Watch the hinges alternate as the path shifts left and back. |
+| 2087 | 15 The twin falls | Climb through two jets of fire, this time right then left. | Take the dry stacks. Leave the green pairs for the final switch. |
+| 2199 | 16 Echo switch | Let the left rail run out onto the lower deck. | Charge straight. Flick Right and release at the band to transfer for four boxes. |
+| 2310 | 17 Last chorus | Aim left for the first skin and right for the second. Watch the next jaw open above you. | Cut through the low pair, spin at the second tongue and take three on arrival. |
+| 2444 | 18 Crown of the great drum | Grind the lead-in and drop onto the last skin. Cross six folding keys and take the green switch on the brow. | Use the strong rebound for the high crescent and the crystal. Both routes meet at the gate above the first drum. |
+
+## Reviewing the turns
+
+* At 298 m look down into the well. The dark arch below leads to the vault fork. The lane
+  carries the board around 395° between 304 and 545 m. The rail and the lower slalom come
+  out underneath the entrance.
+* At 732 m watch where the three landings point. The board turns most while it has ground
+  under it. The pan begins at 822 m, after the last stripe. When the side controls take
+  over at 839 m the camera is nearly in profile. Keep the guides continuous through the first cup.
+  A free end in the lane can turn a fast board back towards the water.
+* At 1051 m ride through the loop. The return drum sends the board past the end of the
+  side zone at 1110 m. The camera trails that change, allowing time to see the first anvil.
+  Two overlapping views hold the same shot through the pipes. Their separate blends give
+  the faster return turn 35 m to develop and the entrance 20 m.
+* At 2444 m watch the two routes separate against the sky. The high crescent brings the
+  rider back over the same drum they saw at the start, now on the opposite bank.
 
 ## The crystal
 
-Start at the last checkpoint. From the lead-in rail look for the high rim between the two discs.
-Ride off the end. Hold Jump before the board meets the orange skin, then hold Grind on the descent.
-The higher throw puts you on the upper rail. Release Jump at the red band for a straight pop through
-the crystal. Hold Grind again to take the falling rim to the bridge.
+From the last checkpoint look between the two discs. Let the lead-in rail carry you off its end.
+Hold Jump at the drum, hold Grind on the way up, then balance on the high rail. Release Jump
+at the red band for a straight pop through the crystal. Hold Grind again to ride the arc home.
+This combines the strong rebound from the resonators with the pop above the rising vine.
 
-An ordinary rebound reaches the lower rail. Staying on the high rail without popping also takes
-you home. The switch and gate work from either route. A miss into the water gives you the approach
-again from the final checkpoint.
+An ordinary bounce, a high bounce without a catch, and a high grind without a pop all have a way
+to the finish. The lower fan unfolds below the rail. The final switch and gate work on either line.
+A death after collection keeps the crystal for the retry.
 
 ## Playtest routes
 
-There are **144 boxes** on the main course, including 17 checkpoint boxes. The vault accounts for another
-52. One ride through the main course can take all 144 and the crystal. A death between switches
-restores their unbanked boxes. You can retry from the checkpoint. For the trial, steer left into
-the clock at the start. The local gold, silver and bronze times are 1:38, 2:05 and 2:45.
+The course has **151 boxes**, including 17 checkpoints. The vault has 52 more. The main-course
+boxes and crystal fit in one continuous mounted ride.
 
-These checks drive the game’s Player on the checked-in JSON. Use `--keys` to steer with digital
-directions and `--late=6` to delay jumps, grinds, spins and rail transfers by a tenth of a second.
-The driver uses the game's stick limits and rounding. It knows the turns of this version and
-will need new marks after a layout edit.
+For all **203**, watch the three boxes high on the bank after the second stone tooth. Turn
+left as the board touches down. As you line up with the stack, ease right and hold Grind
+at the gold arrow. You should have 39 boxes. Let the rail dip and roll onto the stone
+without jumping. Both a retry and a successful visit put you back before the fork.
+The vault exit banks the bonus. Take the left pocket for the six boxes by the green pair.
+
+Steer left into the clock on the balcony for a trial. The local medal targets are 1:38, 2:05
+and 2:45. The high lines carry time boxes that make a longer route competitive.
+
+The [route check](../tools/tribal-run-greybox/bot.mjs) drives the game's Player and Level with
+normal controls on the checked-in JSON. Use `--keys` for digital directions, `--late=6` for a
+tenth of a second of button delay, and `--events` for takeoffs, landings and boxes. The early
+turn switches to Right as the board drops onto the last lever. The late one holds Up to 902 m,
+beyond the checkpoint. Both should play the drum once. The brake check holds Left into the turn, releases
+to neutral at a stop, then presses Right. The marks in
+[ride.mjs](../tools/tribal-run-greybox/ride.mjs) belong to this layout.
+
+At both control changes the test samples the game's camera volumes at the board. At least
+90% of the shot should already be in profile. A smaller contribution lets the underlying
+chase camera pull the picture round as the input axis changes. Check the turn at speed as
+well, especially the clear view from the last key to the pad.
 
 ```sh
-node tools/tribal-run-greybox/bot.mjs
-node tools/tribal-run-greybox/bot.mjs --all
-node tools/tribal-run-greybox/bot.mjs --trial --keys --late=6
+node tools/tribal-run-greybox/bot.mjs --keys
+node tools/tribal-run-greybox/bot.mjs --all --keys
+node tools/tribal-run-greybox/bot.mjs --trial --all --keys
+node tools/tribal-run-greybox/bot.mjs --from=165 --all --keys --retry=296 --to=318
+node tools/tribal-run-greybox/bot.mjs --all --vault --keys
+node tools/tribal-run-greybox/bot.mjs --from=316 --all --vault --keys
+node tools/tribal-run-greybox/bot.mjs --from-vault --all --keys --to=542
+node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=830 --to=912
+node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=835 --to=912
+node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=902 --to=912
+node tools/tribal-run-greybox/bot.mjs --from=732 --keys --crosswind=-1 --recover --enter=866 --to=912
+node tools/tribal-run-greybox/bot.mjs --from=732 --all --keys --late=6 --to=1143
+node tools/tribal-run-greybox/bot.mjs --from=898 --keys --early-grind --to=1055
+node tools/tribal-run-greybox/bot.mjs --from=1051 --keys --exit=1126 --to=1133
+node tools/tribal-run-greybox/bot.mjs --from=1414 --all --keys --retry=1498 --to=1522
 node tools/tribal-run-greybox/bot.mjs --from=2041 --pit
 node tools/tribal-run-greybox/bot.mjs --from=2444 --miss-finish
 node tools/tribal-run-greybox/bot.mjs --from=2444 --all --skip-pop
+node tools/tribal-run-greybox/bot.mjs --from=2444 --all --retry=2550
 ```
-
-For a checkpoint test, add `--from=2444 --all --retry=2550`. The driver forces a death just after
-the pickup, checks the crystal on respawn, then rides the lower rail to the gate.
 
 ## Editing
 
-The [course JSON](../src/levels/tribal-run-greybox.json) is the editable source. Each component
-occupies one line. Units are metres, Y is up, and the route runs north (−Z), east (+X), south (+Z)
-and west (−X). The side gallery is the eastbound stretch. Keep the camera nodes ordered through
-the overpass. The loop and the return bridge share an X coordinate but sit in different corridors.
-
-The [construction sketch](../tools/tribal-run-greybox/layout.mjs) uses the geometry helpers in
-`tools/ripcord-river-greybox/kit.mjs`. It reads neither campaign course. The game loads only the
-JSON. Edit it directly or replace it with an export. The builder checks its last output before
-writing and will stop at a hand edit. For experiments write to a separate file.
+[The level JSON](../src/levels/tribal-run-greybox.json) is the playable copy. Edit it directly or
+replace it with an editor export. The [construction script](../tools/tribal-run-greybox/layout.mjs)
+uses the geometry helpers in `tools/ripcord-river-greybox/kit.mjs`. It reads neither campaign
+course. The builder checks its last output before writing and stops at a hand edit. For experiments
+use a separate file.
 
 ```sh
 node tools/tribal-run-greybox/build.mjs /tmp/drumline.json
 ```
 
-The [gameplay guide](GAMEPLAY_DESIGN_BIBLE.md) covers the box layer, board contacts, side pipes,
-encounters and pacing. The [crystal guide](CRYSTAL_DESIGN_BIBLE.md) covers the approach, sighting
-and recovery. A reviewer can use K and L to move between checkpoints in a normal playtest.
+In [the path table](../tools/tribal-run-greybox/path.mjs), `s` measures metres along the river
+and `u` measures metres to the rider's right. Headings start at 0° along −Z. Keep them unwrapped
+so that the descent past 360° continues turning. The mill runs under its approach and station 2570
+crosses above 139. Preserve the order of the camera nodes through both crossings. The one eastbound
+travel zone controls the board through the pipes. The other camera views change framing while the
+stick stays on the lane.
+
+An older monochrome save or one with the previous 652 m side gallery moves to **Old Tribal Run**
+when loaded outside the editor. The campaign and [vault](../src/levels/tribal-run-greybox-bonus.json)
+remain independent. See the [gameplay guide](GAMEPLAY_DESIGN_BIBLE.md) and
+[crystal guide](CRYSTAL_DESIGN_BIBLE.md) for placement and review checks.

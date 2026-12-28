@@ -28,6 +28,14 @@ the plant placement on the rock surfaces live in `src/boss/lukeIsland.ts`.
 The lagoon and its shoreline, cascades and impact spray are in
 `src/boss/lukeLagoon.ts`.
 
+The green minions reuse the encounter's imp bodies, eyes and grins. Their
+wet shader and the drops that stretch between Luke's nose and fingertips
+are in `src/boss/lukeSlime.ts`.
+
+`reactions.mp3` contains original ape calls, laughter and wet sound effects
+made with Sound. The cut times and jaw animation in `src/boss/lukeActing.ts`
+share the same clock. Preserve the gaps between clips when editing the file.
+
 ## Rebuilding the skins
 
 The first `npm run build` or `npm run dev` on a clean checkout prepares the

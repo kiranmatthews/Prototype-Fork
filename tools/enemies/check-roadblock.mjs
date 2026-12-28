@@ -1,0 +1,246 @@
+// node tools/enemies/check-roadblock.mjs
+import assert from 'node:assert/strict';
+import { makeInput, withSkateRuntime } from '../jungle-cup-harness.mjs';
+
+const levelEntry={id:'roadblock-test',name:'Board blocker',data:{
+  v:1,name:'Board blocker',spawn:[0,.1,22],killY:-12,components:[
+    {t:'platform',p:[0,-.5,-30],s:[190,1,190]},
+    ...[[0,0,0],[0,0,-60],[-48,0,-60],[48,0,-60]].map((p,i)=>({t:'enemy',foe:'roadblock',p,yaw:i*90})),
+    {t:'gate',p:[0,0,-100]},
+  ]}};
+const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
+await withSkateRuntime(async ({THREE:T,level,player:p,step,server,CONST})=>{
+  const {enemyFacing}=await server.ssrLoadModule('/src/enemies/direction.ts');
+  const {enemyAttackHits}=await server.ssrLoadModule('/src/enemies/combat.ts');
+  const [actor]=level.enemies,dt=CONST.fixedStep,q=level.playerPos;
+  const mesh=actor.group.getObjectByName('Proxy'),triangles=mesh.geometry.index.count/3;
+  assert.ok(triangles<30000);
+  function reset(){
+    level.reset(true);
+    level.time=0;
+    level.enemyTargetLive=level.enemyTargetBoard=true;
+    assert.ok(actor.group.position.equals(actor.homePosition)&&actor.state==='idle');
+    assert.ok(actor.alive&&!actor.touchHurt&&!actor.mind.locked&&!actor.signal.visible);
+    assert.ok(!actor.attackBox||actor.attackBox.isEmpty());
+  }
+  function approach(e,depth,speed,lane=0,drift=0){
+    const {side,forward,sign}=enemyFacing(e);
+    q.copy(e.homePosition);
+    q[side]+=lane;
+    q[forward]+=sign*depth;
+    level.enemyBoardVelocity.setScalar(0)[forward]=-sign*speed;
+    level.enemyBoardVelocity[side]=drift;
+  }
+  function tick(n=1){
+    for(let i=0;i<n;i++){
+      level.time+=dt;
+      level.updateEnemies(dt);
+    }
+  }
+  const box=new T.Box3(),size=new T.Vector3(.8,.8,.8),centre=new T.Vector3();
+  function hit(e,y=0){
+    centre.copy(q).setY(y+.46);
+    box.setFromCenterAndSize(centre,size);
+    return enemyAttackHits(e,box,0,undefined,level);
+  }
+
+  // Same lead, fixed warning and wheel contact in all four orientations.
+  for(const e of level.enemies)for(const speed of [5,12,23,32]){
+    reset();
+    const {side,forward,sign}=enemyFacing(e);
+    let lock,first,braked=false;
+    for(let i=0;i*speed*dt<39;i++){
+      const depth=38-i*speed*dt;
+      approach(e,depth,speed);
+      tick();
+      assert.ok(!e.touchHurt&&e.stompKill&&e.spinKill&&e.meleeKill&&e.slamKill);
+      assert.equal(e.mind.locked,e.signal.visible);
+      assert.equal(Boolean(e.attackBox&&!e.attackBox.isEmpty()),e.state==='block');
+      if(e.state==='lock')lock??=i;
+      if(e.state==='block'){
+        first??=i;
+        assert.equal(first-lock,33);
+        assert.ok(Math.abs(e.attackBox.max[side]-e.attackBox.min[side]-3.52)<1e-5);
+        assert.ok(Math.abs(e.attackBox.getCenter(centre)[forward]-e.homePosition[forward]-.39*sign)<1e-5);
+      }
+      braked||=hit(e);
+      assert.ok(!hit(e,.51),'only the low bumper can brake a board');
+    }
+    assert.ok(braked&&first>lock&&e.state==='recover');
+  }
+  for(const direction of [-1,1]){
+    reset();
+    let i=0;
+    while(!actor.mind.locked&&i<100){
+      approach(actor,20-.2*i,12,direction*(i*.03-1.04),direction*1.8);
+      tick();i++;
+    }
+    const start=actor.mind.origin.clone(),end=actor.mind.target.clone();
+    assert.ok((actor.group.position.x-q.x)*direction>.75,'bar leads a lane change');
+    const span=[];
+    for(let n=0;n<=34;n++){
+      approach(actor,8,12,-direction*3);
+      tick();
+      assert.ok(actor.mind.origin.equals(start)&&actor.mind.target.equals(end),'feint moved the mark');
+      actor.group.updateMatrixWorld(true);
+      box.setFromObject(mesh,true);
+      span.push(box.max.x-box.min.x);
+      assert.ok(Math.abs(box.min.y)<1e-5&&Math.abs(box.max.y-actor.box.max.y)<1e-5);
+    }
+    assert.ok(span[0]<1.2&&span[24]>span[0]&&span[31]>span[24]);
+    assert.ok(Math.abs(box.min.x-start.x)<1e-5&&Math.abs(box.max.x-end.x)<1e-5);
+    approach(actor,.7,12,actor.group.position.x);
+    assert.ok(hit(actor));
+    level.enemyTargetBoard=false;
+    assert.ok(!hit(actor),'dismount stops contact on that frame');
+    tick();
+    assert.ok(!actor.signal.visible&&actor.attackBox.isEmpty()&&actor.state==='recover');
+    tick(60);
+    assert.ok(actor.group.position.equals(actor.homePosition));
+  }
+
+  // Ignore an obstructed or receding board. A thin wall, a live crate and
+  // an unsupported kerb each limit the corresponding end of the bar.
+  reset();
+  const screen=new T.Box3(new T.Vector3(-1,0,2),new T.Vector3(1,2,2.1));
+  approach(actor,-6,12);tick(8);
+  approach(actor,6,-12);tick(8);
+  assert.equal(actor.state,'idle');
+  level.walls.push(screen);
+  approach(actor,6,12);tick(8);
+  assert.equal(actor.state,'idle');
+  level.walls.pop();
+  const wall=new T.Box3(new T.Vector3(.95,0,.25),new T.Vector3(.96,1,.47));
+  const floor=level.nearbyFloorY;
+  for(const kind of ['wall','crate','ledge']){
+    reset();
+    if(kind==='wall')level.walls.push(wall);
+    if(kind==='crate')level.crates.push({alive:true,box:wall});
+    if(kind==='ledge')level.nearbyFloorY=(x,z,y)=>x>.95?null:floor.call(level,x,z,y);
+    approach(actor,16,12,2);tick(25);
+    assert.ok(actor.group.position.x+.56<.95,'carriage left its deck');
+    approach(actor,6,12);tick();
+    assert.equal(actor.state,'lock');
+    const stop=actor.mind.target.clone();
+    assert.ok(stop.x<=.95);
+    if(kind==='wall')level.walls.pop();
+    if(kind==='crate')level.crates.pop();
+    level.nearbyFloorY=floor;
+    tick(33);
+    assert.equal(actor.attackBox.max.x,stop.x);
+    const intrusion=stop.x-.05;
+    assert.ok(intrusion>actor.box.max.x,'new cover should touch only the extended bar');
+    level.walls.push(wall.clone().translate(new T.Vector3(intrusion-wall.min.x,0,0)));
+    tick();
+    level.walls.pop();
+    assert.ok(actor.attackBox.isEmpty()&&!actor.signal.visible);
+    actor.group.updateMatrixWorld(true);
+    assert.ok(box.setFromObject(mesh,true).max.x<intrusion,'bar through new cover');
+  }
+  reset();
+  approach(actor,6,12);
+  tick(12);
+  level.nearbyFloorY=(x,z,y)=>x>1.25?null:floor.call(level,x,z,y);
+  tick(22);
+  level.nearbyFloorY=floor;
+  assert.ok(actor.state==='recover'&&actor.attackBox.isEmpty(),'lost support during warning');
+
+  // Actual controls from the same 22 m approach as the wharf. A direct
+  // impact costs speed exactly once and leaves the player mounted.
+  const runs={};
+  for(const mode of ['direct','ollie','left','right','outsideL','outsideR','walk','spin']){
+    reset();
+    const x=mode==='outsideL'?-4.75:mode==='outsideR'?4.75:0;
+    p.respawn(level,true,false,{position:new T.Vector3(x,.15,22),heading:new T.Vector3(0,0,-1)});
+    for(let i=0;i<20;i++)step(makeInput());
+    assert.ok(p.grounded&&!p.boardCombat);
+    let brakes=0,lock=false,active=false,jumped=false,spun=false;
+    const foot=mode==='walk'||mode==='spin',lives=p.lives,bumps=p.bumps;
+    for(let i=0;i<240&&p.pos.z>-2;i++){
+      const release=mode==='ollie'&&!jumped&&p.pos.z<6;
+      const spin=mode==='spin'&&!spun&&p.pos.z<1.4;
+      const carve=mode==='left'?-1:mode==='right'?1:0;
+      const before=p.speed;
+      step(makeInput({moveY:1,moveX:lock&&p.pos.z<9&&Math.abs(p.pos.x)<3.5?carve:0,
+        jumpHeld:!foot&&i>=21&&!release&&!jumped,jumpPressed:!foot&&i===21,jumpReleased:release,
+        spinPressed:spin,spinHeld:spin}));
+      assert.ok(p.state!=='dead'&&!p.isBailing&&p.lives===lives,mode);
+      if(before>9&&p.speed<before*.65){
+        assert.ok(p.boardCombat&&p.grounded,mode);
+        brakes++;
+      }
+      lock||=actor.mind.locked;
+      active||=actor.state==='block';
+      jumped||=release&&p.state==='air';
+      spun||=spin;
+    }
+    assert.ok(p.pos.z<=-2,mode+' did not cross');
+    assert.equal(brakes,mode==='direct'?1:0,mode);
+    assert.equal(p.bumps-bumps,brakes,mode);
+    assert.equal(lock,!foot,mode);
+    assert.equal(active,!foot,mode);
+    assert.equal(jumped,mode==='ollie',mode);
+    assert.equal(actor.alive,mode!=='spin',mode);
+    assert.equal(p.boardCombat,!foot,mode);
+    runs[mode]=Math.round(p.speed*10)/10;
+  }
+  // The end of a spin can reach across a thin wall. Require an actual
+  // opening between the two bodies, including on the approach to a rail.
+  function onDeck(z){
+    p.respawn(level,true,false,{position:new T.Vector3(0,.15,z),heading:new T.Vector3(0,0,-1)});
+    p.pos.set(0,0,z);
+    p.prevPos.copy(p.pos);
+    p.state='ride';
+    p.grounded=true;
+    p.invulnTimer=0;
+  }
+  for(const covered of [true,false]){
+    reset();
+    onDeck(1.5);
+    p.spinTimer=.2;
+    if(covered)level.walls.push(new T.Box3(new T.Vector3(-1,0,.8),new T.Vector3(1,2,.85)));
+    p.collide(level);
+    if(covered)level.walls.pop();
+    assert.equal(actor.alive,covered,'spin respects cover');
+  }
+  function atBar(){
+    reset();
+    onDeck(.39);
+    p.freeSkate=true;
+    p.speed=12;
+    p.spinTimer=0;
+    level.enemyTargetLive=level.enemyTargetBoard=true;
+    approach(actor,6,12);tick(34);
+    assert.equal(actor.state,'block');
+    approach(actor,.39,12);
+  }
+
+  // Two coincident weapons have one consequence. Use the real collision
+  // shapes in both authoring orders, then stay in them for a second tick.
+  for(const kind of ['roadblock','sideswipe'])for(const first of [true,false]){
+    atBar();
+    const other={...actor,kind,dir:1,mind:{...actor.mind,sweeping:true},
+      attackBox:actor.attackBox.clone(),signal:undefined};
+    if(kind==='sideswipe'){
+      other.state='cut';
+      other.attackBox.setFromCenterAndSize(new T.Vector3(0,.94,.39),new T.Vector3(.4,.4,.4));
+    }
+    assert.ok(enemyAttackHits(other,box.setFromCenterAndSize(new T.Vector3(0,.46,.39),size),2,undefined,level));
+    const before=p.bumps;
+    if(first)level.enemies.unshift(other);else level.enemies.push(other);
+    p.collide(level);p.collide(level);
+    if(first)level.enemies.shift();else level.enemies.pop();
+    assert.equal(p.bumps-before,1,'one impact across both weapons');
+    assert.ok(actor.mind.spent&&other.mind.spent);
+    assert.ok(Math.abs(p.speed-12*.36)<1e-6&&Math.abs(p.axisF.x)<1e-6,'wheel contact takes precedence');
+  }
+  // A check cannot suppress a hazard already touching the player.
+  atBar();
+  const before=p.bumps;
+  level.killBoxes.push(new T.Box3(new T.Vector3(-.2,0,.29),new T.Vector3(.2,.3,.49)));
+  p.collide(level);
+  level.killBoxes.pop();
+  assert.equal(p.bumps,before+1);
+  assert.equal(p.state,'dead','same-frame hazard after braking');
+  console.log('PASS board blocker',triangles,'triangles, four bearings, 5–32 m/s, cover, exit speeds',runs);
+},{levelEntry,vitePlugins});

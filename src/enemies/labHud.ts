@@ -1,4 +1,5 @@
 import type { Enemy, Grindosaurus, Level } from '../level';
+import type { LabLesson } from './types';
 import { BOARD_OPPONENTS, ENEMY_ROSTER } from './catalog';
 import { rigPortrait } from './portrait';
 import { holdsBox } from './carrier';
@@ -9,7 +10,7 @@ import { createEnemyVisual } from './runtime';
 
 type Opponent = Enemy | Grindosaurus;
 type Wharf = Pick<Level,'enemies'|'grindosauri'|'projectiles'>;
-const danger = new Set(['chase','swipe','strike','rush','wave','drop','flight','pass','dive','fire','burst','pounce','close','closed','live','blast']);
+const danger = new Set(['chase','swipe','strike','rush','wave','drop','flight','pass','cut','block','sealed','dive','fire','burst','pounce','close','closed','live','blast']);
 
 type Shot=Level['projectiles'][number];
 function showShot(shot:Shot,z:number,x:number):boolean{
@@ -31,14 +32,14 @@ export function closestShot(level:Pick<Level,'projectiles'>,enemy:Opponent|undef
 }
 
 function threatening(e:Enemy){
-  if(e.asleep)return false;
-  if(e.kind==='intercept'&&e.mind.spent)return false;
+  if(e.asleep||e.kind==='guard')return false;
+  if((e.kind==='intercept'||e.kind==='sideswipe'||e.kind==='roadblock'||e.kind==='railRider')&&e.mind.spent)return false;
   if(e.kind==='jet')return e.mind.locked&&(e.state==='live'||e.state==='charge');
   if(e.kind==='antiAir')return e.state==='cut'||e.state==='lock';
   if(e.kind==='bounder'&&e.state==='vault')return true;
   return danger.has(e.state)||e.mind.warning>.02||e.mind.sweeping||
     !!e.attackBox&&!e.attackBox.isEmpty()||!e.mind.otherHand.isEmpty()||
-    e.touchHurt&&(e.state==='erupt'||e.kind==='intercept');
+    e.touchHurt&&e.kind==='intercept';
 }
 
 /** The wharf runs down -Z. A passing patrol shouldn't steal focus from an
@@ -70,11 +71,11 @@ export function wharfOpponent(level:Wharf,z:number,x=0,previous?:Opponent):Oppon
     // A distant wire charging behind the player cannot hit them. Follow
     // a mobile threat still giving chase or a shot crossing the camera.
     const chasing=e.state==='chase'||e.state==='rush'||e.state==='pass'||e.state==='swipe';
-    // During a rear chase the leading edge of the visible strip can be
-    // the closest threat even after the driver has left the camera.
-    if(e.kind==='pursuer'&&(e.state==='brace'||chasing)&&z>=e.mind.target.z-.5&&
-        Math.abs(e.group.position.x-x)<2.3)consider(e,{z,x:e.group.position.x},true);
-    else consider(e,e.fish&&e.homePosition?e.homePosition:e.group.position,hot,chasing);
+    consider(e,e.group.position,hot,chasing||!!e.omni&&hot);
+    if(e.kind==='burst'&&hot&&e.omni&&z<at.z&&e.mind.locked){
+      const to=e.mind.target, along=(z-at.z)/(to.z-at.z);
+      if(along>0&&along<=1&&Math.abs(at.x+(to.x-at.x)*along-x)<1.8)consider(e,{x,z},true);
+    }
     if(e.kind==='nest'&&droneActive(e.state))consider(e,e.mind.origin,true,true);
     if(e.kind==='mortar'&&(e.state==='flight'||e.state==='burst'))consider(e,e.mind.target,true);
   }
@@ -88,10 +89,22 @@ export function wharfOpponent(level:Wharf,z:number,x=0,previous?:Opponent):Oppon
 const states:Record<string,string>={
   watch:'Watching',brace:'Winding up',gather:'Winding up',tuck:'Stopped',reel:'Off balance',
   charge:'Aiming',fire:'Firing',track:'Tracking',stagger:'Stunned',recover:'Recovering',cooldown:'Reloading',
-  tremor:'Rising soon',exposed:'Exposed',swim:'Circling',spout:'About to breach',under:'Underwater',
+  swim:'Circling',notice:'Alert',flank:'Flanking',pace:'Matching speed',coast:'Rolling out',
   sink:'Sinking',drop:'Falling',out:'Arms out',in:'Arms folded',lower:'Lowering',rise:'Rising',
-  flare:'Taking aim',plant:'Landed',pad:'Pad open',feet:'Legs open',sprint:'Escaping',grounded:'Grounded',
+  flare:'Taking aim',plant:'Landed',sprint:'Escaping',grounded:'Grounded',
 };
+/** The drawer retries the same encounter even when several lessons use
+ * one rig. Classify a patrol by its home neighbours so pursuing, returning
+ * or losing a teammate cannot change the selected start. */
+export function wharfLesson(level:Wharf, enemy:Opponent):LabLesson {
+  if(enemy.kind==='sentry'&&enemy.omni)return 'sentry360';
+  if(enemy.kind==='burst'&&enemy.omni)return 'laser360';
+  if(enemy.kind==='striker'&&enemy.homePosition&&level.enemies.some(other=>
+    other!==enemy&&other.kind==='striker'&&other.homePosition&&
+    other.homePosition.distanceToSquared(enemy.homePosition!)<100))return 'patrolGroup';
+  return enemy.kind;
+}
+
 export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false){
   if(!e)return {name:'End of the wharf',action:'Route clear',moves:'Finish',hint:'Head through the gate or open the debug menu to practise another encounter.',hot:false};
   if(e.kind==='grindosaurus')return {name:BOARD_OPPONENTS.grindosaurus.name,action:e.state==='turn'?'Turning':'Patrol',
@@ -104,18 +117,36 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false)
   let counter=m.targetBox.isEmpty()?'Wait':moves.length===4?'Any attack':moves.join(' · ')||'Dodge';
   let hint=role.counter;
   if(m.locked&&['brace','charge','lock','gather','aim'].includes(state))action='Aim locked';
-  if(kind==='guard'&&!e.spinKill&&state!=='recover')hint='The shield blocks front hits. Stomp the top or sidestep the thrust and hit the back.';
+  if(kind==='guard')action='Blocking';
   if(kind==='shover'&&m.spent){action='Shove spent';hint='The push is over. Pass safely or hit the exposed body.';}
   if(kind==='carrier'){
-    if(holdsBox(e)){
-      counter='Break box · Flank';
-      hint='Spin the wood, then use a fresh spin after the pushback. You can also hit the back or stomp the top.';
+    const box=e.cargo;
+    if(holdsBox(e)&&box){
+      if(box.tnt){
+        const lit=box.fuse!==undefined;
+        action=lit?'Fuse lit':'Carrying TNT';
+        counter=lit?'Run':'Bounce · Evade';
+        hint=lit?'It chases you until the TNT explodes. Keep moving and give it room.':
+          'Land on the TNT to light the fuse, then get away. Spinning the crate sets it off immediately.';
+      }else if(box.bouncy||box.metalBounce){
+        counter='Bounce · Flank';
+        hint='Land on the arrow for a high bounce. Hit the carrier from behind to drop the spring.';
+      }else if(box.metal){
+        counter='Ride · Flank';
+        hint='Stand on the steel crate for a ride, or attack the carrier from behind.';
+      }else{
+        counter='Break box · Flank';
+        hint='Spin the wood, then use a fresh spin after the pushback. You can also hit the back or stomp the top.';
+      }
     }else{
       action=state==='reel'?'Shield broken':'Unshielded';
       hint=e.spinKill?'The box is gone. Spin the body now or land on top.':'Wait for the recoil, then spin again. The first spin only breaks the box.';
     }
   }
+  if(kind==='striker'&&state==='flank')hint='It is making room for the next punch. Break away or hit it before it closes.';
+  if(kind==='striker'&&state==='chase')hint='It spotted you. Cut behind cover, interrupt the approach or duck once it plants its feet.';
   if(kind==='striker'&&(state==='brace'||state==='strike')){
+    action=state==='brace'?'Punch locked':'Punching';
     counter='Duck · Slide';
     hint='Stay low until the fist retracts. Slide under the glove to hit the body.';
   }
@@ -123,35 +154,27 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false)
     if(!e.touchHurt)action=m.warning>0?'Arming':state==='in'&&m.blades>0?'Folding arms':'Hub exposed';
     else counter='Jump or wait';
   }
-  if(kind==='leaper'){
-    if(state==='leap'){
-      action=e.stompKill?'Back open':'Rising';
-      hint=e.stompKill?'The back is level. Land on the pad now or spin from the side.':'The nose is dangerous. Spin from the side or wait for the back to open.';
-    }else if(state==='bonk')action='Diving';
-    else if(state==='spout')counter='Watch the spray';
-  }
   if(kind==='skimmer'){
-    if(state==='flare'&&m.locked){action='Rush locked';counter='Swim aside';}
+    if(state==='flare'&&m.locked){action='Rush locked';counter='Spin · Stomp';hint='Spin in the water as it closes, or jump now and land on its back.';}
     if(state==='recover'||state==='return'){
       action=state==='recover'?'Recovering':'Swimming back';
-      hint='The rush is over. Swim past safely or jump and spin to take it out.';
+      hint='The rush is over. Swim past safely or spin in the water to take it out.';
     }
   }
   if(kind==='sentry'||kind==='burst'){
-    const triple=kind==='burst';
+    const beam=kind==='burst';
     if(state==='charge'&&m.locked){
       counter='Sidestep';
-      hint=triple?'Three shots will follow the same line. Step aside and stay out until the last one passes.':
+      hint=beam?'The beam is lined up. Leave the line now and wait until the light goes out.':
         'The aim is fixed. Move off the line, jump the shot or get behind cover. Spinning cannot block it.';
-    }else if(state==='fire'&&!m.spent&&triple&&m.pathPhase<3){
-      action=m.pathPhase===1?'First shot':'Second beat';
-      counter='Stay clear';
-      hint='The barrel holds this line for all three beats. Take cover or approach from the side.';
+    }else if(state==='fire'&&beam){
+      action='Beam live';counter='Stay clear';
+      hint='The whole beam hurts. Hold your lane behind cover or approach from the side.';
     }else if(shot&&state!=='charge'){
-      action=triple?'Volley out':'Shot in flight';
+      action='Shot in flight';
       counter='Jump · Sidestep';
       hint='Clear the shot before attacking the post. A spin leaves you exposed to this ammunition.';
-    }
+    }else if(e.omni)hint='It can turn all the way around. Move off the line as soon as the aim locks.';
   }
   if(kind==='mortar'){
     if(state==='charge'&&m.locked){
@@ -163,55 +186,50 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false)
     }else if(state==='burst'){action='Impact';counter='Stay clear';}
   }
   if(kind==='pulse'){
-    if(state==='brace'){action='Compressing';hint='Hit before the stamp or wait to jump the ring. The gap behind it is safe.';}
-    if(state==='wave'){action='Wave moving';counter='Jump';hint='Clear the bright rim. Land inside the ring and attack once the hub opens.';}
+    if(state==='brace'){action='Compressing';hint='Hit before the stamp or time a jump. The entire lit floor will hurt.';}
+    if(state==='wave'){action='Wave moving';counter='Jump';hint='Stay above the whole lit area. Land after the light goes out or outside the rim.';}
   }
   if(kind==='sweeper'&&(state==='high'||state==='low'))counter=state==='high'?'Crouch':'Jump';
   if(kind==='shutters'){
-    if(state==='pad')hint='The top is open. Land on the pad before the armour rises.';
-    else if(state==='feet')hint='Slide through the exposed legs. The top is covered and a spin deflects.';
-    else {action='Switching';hint='Both openings count while the plates move.';}
+    if(state==='sealed'){action='Spikes out';counter='Keep clear';hint='All sides are dangerous. Wait for the spikes to fold or jump clear.';}
+    else if(state==='brace'){action='Arming';hint='The plates are closing. Hit now or get clear before the spikes rise.';}
+    else {action='Exposed';hint='The spikes are folded. Attack from any side before the armour seals.';}
   }
   if(kind==='bounder'&&state==='vault')hint='Run under the high arc. Keep clear of the landing ring or land on the top.';
-  if(kind==='ram'&&state==='stagger')hint='The collision stunned it. Attack before it turns back.';
-  if(kind==='burrower'){
-    if(state==='tremor'||state==='erupt')counter='Move aside';
-    if(state==='exposed')hint='Slide through the base now. Keep off the spikes.';
-  }
   if(kind==='dropper'){
     if(state==='lock'||state==='drop'){action=state==='lock'?'Drop marked':'Falling';counter='Leave the ring';}
     if(state==='grounded')hint='The weight has landed. Hit the exposed body before it rises.';
     if(state==='lift'||state==='raised')counter='Pass under';
   }
-  if(kind==='hunter'&&m.locked){
-    action=state==='gather'?'Swing locked':'Low swing';
-    hint='The club can no longer turn. Jump over it or sidestep and strike from the flank.';
-  }
   if(kind==='runner'&&state==='tired')hint='Catch it before it recovers. A direct hit earns double points.';
-  if(kind==='pursuer'){
-    if(state==='brace'||state==='chase'){
-      action=state==='brace'?'Behind you':'Closing in';
-      counter='Run · Sidestep';
-      hint='Stay ahead of the chase or step out of the marked lane. The roof takes a stomp.';
-    }else if(state==='brake'||state==='recover'){
-      action='Braking';
-      hint='The chase is over. Attack the exposed body or keep moving.';
-    }else if(state==='return'){
-      action='Resetting';hint='It is harmless on the way back. Cross the start again to repeat the chase.';
+  if(kind==='railRider'){
+    if(state==='recover'||m.spent&&state==='rush'){
+      action='Returning';hint='The rail is clear. Press Grind again on the way down to catch it.';
+    }else if(state==='lock'||state==='rush'){
+      action=state==='rush'?'Closing in':'Rail locked';counter='Spin · Hop';
+      hint='Spin to stay on the rail. Or hop over it and press Grind again as you descend.';
+    }else{
+      action='Perched';counter='Grind · Pass';
+      hint='Catch the centre rail to wake it. Stay on either side for a clear route past.';
     }
   }
-  if(kind==='heavy'){
-    if(state==='crack'||state==='expose'){
-      action='Armour broken';counter=e.spinKill?'Spin':'Wait';
-      hint='The plate is gone. Use a fresh spin on the core once it opens.';
-    }else if(m.volley){
-      action=state==='hoist'||state==='pound'?'Staggered hits':'Core exposed';
-      counter='Spin';
-      hint='The weights now land one after the other. Leave both rings or spin through the core.';
-    }else if(state==='hoist'||state==='pound'){
-      action='Paired impact';
-      hint='Both weights land together. Jump the rings and land on the top plate.';
-    }
+  if(kind==='roadblock'){
+    if(!mounted){action='Waiting for a board';hint='Ride at it to trigger the bumper. On foot you can pass or take out the centre.';}
+    else if(state==='block'||state==='lock'){
+      action=state==='block'?'Bar extended':'Line locked';counter='Ollie · Carve';
+      hint='Jump the low bar or steer around either end. Hitting it scrubs speed.';
+    }else if(state==='recover'){action='Folding';hint='The bar is down. Ride through or attack the centre.';}
+    else {action=state==='track'?'Tracking':'Watching';counter='Ollie · Carve';
+      hint='Wait for the bar to lock, then carve around an end or ollie over it. A hit slows you down.';}
+  }
+  if(kind==='sideswipe'){
+    if(state==='coast'||state==='rest'||m.spent){action='Pass complete';hint='The check is over. Pass safely, spin or land on top.';}
+    else if(!mounted){action='Waiting for a board';hint='Ride alongside to trigger the shoulder check. It leaves runners alone.';}
+    else if(state==='lock'||state==='cut'){
+      action=state==='lock'?'Cut locked':'Checking';counter='Brake · Spin';
+      hint='Brake behind the marked pass or spin into the rider. The shoulder pushes you sideways.';
+    }else {action=state==='pace'?'Matching speed':'Watching';counter='Brake · Spin';
+      hint='Watch the shoulder. Brake behind the stripe or spin as the rider crosses. Steer back after a hit.';}
   }
   if(kind==='press'){
     counter=state==='compress'?'Slam now':'Slam';
@@ -257,14 +275,6 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false)
       hint='Step off the marked line or slide under the mitt. Spin again once the arm drops.';
     }else if(state==='recover')hint='The guard is open. Use a fresh spin, slide or stomp.';
   }
-  if(kind==='clamps'){
-    if(state==='open'){
-      counter='Pass then spin';
-      hint='Run between the open jaws and spin the post. Stomp its pad or pass on the outside.';
-    }
-    if(state==='brace'||state==='close'){action='Closing';counter='Jump · Flank';}
-    if(state==='closed')counter='Jump · Flank';
-  }
   if(kind==='nest'&&droneActive(state)){
     counter='Spin the drone';
     if(state==='lock'||state==='dive')hint='Leave the marked spot or spin the drone. Break the launcher to stop the next one.';
@@ -298,6 +308,9 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false)
   // The board keeps spin and landing attacks. Teach a viable path through
   // the same pose when a low hit or a downward strike requires a dismount.
   if(mounted)switch(kind){
+    case 'guard':
+      hint='Land on top. Riding or spinning into the shield shoves you back. Watch the edge behind you.';
+      break;
     case 'slider':
       counter='Jump · Pass';
       hint='Clear the whole body or ride around it. Only an on-foot hit to the legs works.';
@@ -309,19 +322,9 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false)
       counter='Ride under · Spin';
       hint='Stay low and ride underneath, or spin as you jump into its flight path.';
       break;
-    case 'burrower':
-      counter=state==='buried'?'Ride past':'Go around';
-      hint='Ride around the shaking floor. The exposed base needs a low hit on foot.';
-      break;
     case 'press':
       counter='Bounce · Pass';
       hint='Bounce off the plate or ride around it. Break it with a downward strike on foot.';
-      break;
-    case 'shutters':
-      if(!e.stompKill){
-        counter='Wait · Pass';
-        hint='The plates cover the top. Wait for the pad to open or ride around it.';
-      }else hint='The top is open. Land on the pad before the plates close.';
       break;
     case 'striker':
       if(state==='brace'||state==='strike')counter='Swerve';
@@ -349,7 +352,7 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false)
       hint='Ride through the clear centre. Spin from the side or lead a stomp onto the inside pad.';
       break;
   }
-  return {name:role.name,action,moves:counter,hint,hot};
+  return {name:e.omni?role.name+' · 360°':role.name,action,moves:counter,hint,hot};
 }
 
 const cardWidth=500;
@@ -369,7 +372,7 @@ export class EnemyLabHud {
   private vh=1;
   active=false;
 
-  get currentKind(){return this.previous?.kind;}
+  currentLesson?:LabLesson;
 
   constructor(layer:HTMLElement){
     this.canvas.id='enemy-lab-hud';
@@ -383,13 +386,19 @@ export class EnemyLabHud {
   update(level?:Wharf,z=0,x=0,mounted=false):void {
     if(!level){
       if(this.active)this.canvas.style.display='none';
-      this.previous=undefined;
+      this.previous=undefined;this.currentLesson=undefined;
       this.active=false;
       return;
     }
     const enemy=this.previous=wharfOpponent(level,z,x,this.previous);
     const shot=closestShot(level,enemy,z,x);
-    const {name,hint,action,moves,hot}=describeEncounter(enemy,shot,mounted);
+    this.currentLesson=enemy&&wharfLesson(level,enemy);
+    const card=describeEncounter(enemy,shot,mounted);
+    const group=this.currentLesson==='patrolGroup';
+    const name=group?'Patrol · group':card.name;
+    const hint=group&&enemy&&(enemy.state==='patrol'||enemy.state==='notice')?
+      'One closes in while the others flank. Keep moving and watch which fist winds up.':card.hint;
+    const {action,moves,hot}=card;
     const home=document.documentElement.hasAttribute('data-home-screen');
     const w=this.vw=(home&&this.viewport?.clientWidth)||window.innerWidth;
     const h=this.vh=(home&&this.viewport?.clientHeight)||window.innerHeight;
@@ -411,8 +420,8 @@ export class EnemyLabHud {
     this.active=true;
     const text=[name,action,moves,hint].join(' · ');
     const form=enemy?.kind==='turtle'&&enemy.shell?'spring':
-      enemy?.kind==='heavy'&&enemy.mind.volley&&enemy.spinKill?'core':
-      enemy?.kind==='shutters'&&(enemy.state==='feet'||enemy.state==='lower')?'shutters-feet':enemy?.kind;
+      enemy?.kind==='shutters'&&enemy.state==='sealed'?'shutters-sealed':
+      enemy?.kind==='carrier'&&!enemy.visual.body.children.length?'carrier-loading':enemy?.kind;
     const key=[form,text,hot,this.left,this.bottom,width,compact,column].join('|');
     if(this.last===key)return;
     this.last=key;
@@ -442,12 +451,10 @@ export class EnemyLabHud {
     if(enemy&&form){
       let icon=this.portraits.get(form);
       if(!icon){
-        // Hidden ambushes need a recognisable preview before they surface.
-        // Show the stable armoured poses even if the first sighting happens
-        // halfway through the transfer between them.
-        const preview=enemy.kind==='burrower'||enemy.kind==='shutters'?createEnemyVisual(enemy.kind):undefined;
-        if(enemy.kind==='shutters')preview?.update(0,{
-          state:form==='shutters-feet'?'feet':'pad',stateTime:.45,time:0,speed:0,verticalVelocity:0,
+        // Capture stable poses even on a first sighting mid-transition.
+        const preview=enemy.kind==='shutters'?createEnemyVisual(enemy.kind):undefined;
+        preview?.update(0,{
+          state:form==='shutters-sealed'?'sealed':'open',stateTime:.45,time:0,speed:0,verticalVelocity:0,
         });
         icon=rigPortrait(preview??enemy.visual);
         preview?.dispose();

@@ -99,7 +99,7 @@ group=7;deck(711,734,8,'Bristle orchard wall');deck(740,754,9.2,'Walker branch')
 deck(780,794,8.5,'Shell branch');deck(801,844,6,'Pursuer orchard and refuge');
 foe(723,8,'spiker',3,'Orchard Spin-only walker',2.1);foe(747,9.2,'grunt',2,'Orchard Walker',2);
 foe(768,7.5,'airlane',2.1,'Orchard Aerial crossing',1.5);foe(787,8.5,'turtle',2,'Orchard Mobile spring',2.2);
-foe(816,6,'hunter',9,'Orchard Pursuer',2.4);box(830,6,'wood','Pursuer refuge offering');
+foe(816,6,'striker',9,'Orchard patrol',2.4);box(830,6,'wood','Patrol refuge offering');
 for(const [a,b,y] of [[734,740,8.6],[754,760,8.3],[774,780,8],[794,801,7.2]]){pit(a,b,'Orchard branch opening');fruit(a,b,y);}
 
 // 8: a fire mouth leads to three disappearing steps that light in turn up

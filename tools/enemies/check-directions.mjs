@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { withSkateRuntime } from '../jungle-cup-harness.mjs';
 
-const kinds=['disc','seeker','intercept','clamps','cable'];
+const kinds=['disc','seeker','intercept','cable'];
 const posts=kinds.flatMap((foe,row)=>[undefined,90,180,-90].map((yaw,col)=>({
   t:'enemy',foe,p:[40*col,0,-40*row],yaw,wake:16,
   phase:(foe==='disc'||foe==='seeker') ? .05 : undefined,
@@ -82,15 +82,6 @@ await withSkateRuntime(async ({level,server,THREE:T,CONST})=>{
       const front=e.visual.joints.Brace.getWorldPosition(new T.Vector3());
       assert.ok(e.mind.contactBox.containsPoint(front),tag+' front contact');
       place(0,-.1);tick();assert.ok(!e.touchHurt&&e.mind.spent,tag+' passed');
-    }else if(foe==='clamps'){
-      near(e.attackBox.getCenter(new T.Vector3()),point(-1.85,2.6,.45));
-      near(e.mind.otherHand.getCenter(new T.Vector3()),point(1.85,2.6,.45));
-      level.walls.push(box(1.65,2.6),box(-1,-2.6));tick();
-      near(e.mind.otherHand.getCenter(new T.Vector3()),point(1.15,2.6,.45));
-      assert.ok(enemyAttackHits(e,box(-1.85,2.6)),tag+' rear wall');
-      level.crates.push({alive:true,box:box(-.5,1.2)});tick();
-      assert.ok(e.attackBox.isEmpty()&&!e.mind.otherHand.isEmpty(),tag+' blocked drive');
-      level.crates.pop();level.walls.pop();level.walls.pop();
     }else{
       place(0,-3);tick();assert.equal(e.state,'idle',tag+' rear');
       place(2,4);level.walls.push(box(0,4.2),box(0,-1));tick(55);
@@ -112,5 +103,5 @@ await withSkateRuntime(async ({level,server,THREE:T,CONST})=>{
     level.reset(true);
     initial();
   }
-  console.log('PASS 20 attack headings, spawn, reset, capture, lock, muzzle, guidance, cover and contact');
+  console.log('PASS 16 attack headings, spawn, reset, capture, lock, muzzle, guidance, cover and contact');
 },{levelEntry:{id:'signed-attacks',name:data.name,data},vitePlugins});

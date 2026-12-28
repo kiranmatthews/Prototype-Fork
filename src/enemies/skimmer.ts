@@ -21,7 +21,9 @@ const rest=-.12, low=-.27, raised=.11;
 
 export function finLift(state:string,t:number,from=rest):number {
   if(state==='flare')return lerp(from,raised,ease(t/.54))-.055*Math.sin(Math.PI*ease(t/.32));
-  if(state==='rush')return raised+.155*Math.sin(Math.PI*ease(t/FIN.rush))**2;
+  // After the warning rise, cut through the surface. At mid-rush the
+  // back is 40 cm above the pool, within an ordinary tapped water jump.
+  if(state==='rush')return raised-.155*Math.sin(Math.PI*ease(t/FIN.rush))**2;
   if(state==='recover')return lerp(from,low,ease(t/.44))+.075*enemyElasticPulse(t,.58);
   if(state==='return')return low;
   return lerp(from,rest+.066*Math.sin(t*4.15),ease(t/.36));
@@ -206,8 +208,8 @@ export function stepSkimmer(e:Enemy,world:World,dt:number):void {
   if(e.state!=='flare'&&e.state!=='rush')m.locked=false;
   m.warning=e.state==='flare'?ease(e.stateT/FIN.warning):0;
   e.touchHurt=e.state!=='recover'&&e.state!=='return'&&!m.spent;
-  e.stompKill=e.meleeKill=e.slamKill=false;
-  e.spinKill=true;
+  e.meleeKill=e.slamKill=false;
+  e.spinKill=e.stompKill=true;
 }
 
 const sides=['Left','Right'] as const;
@@ -311,6 +313,9 @@ export function fitSkimmerBoxes(e:Enemy){
   m.targetBox.union(bounds.expandByVector(padding));
   bounds.setFromCenterAndSize(tail,span.setScalar(2*tailRoot));
   m.contactBox.union(bounds);
+  // A descending shoe can land on the nose and tail that can bite from
+  // the side. The shared swept landing test follows these moving faces.
+  e.box.union(m.contactBox);
 }
 
 /** Corners of the enclosing box stay clear on a diagonal pass. A deep

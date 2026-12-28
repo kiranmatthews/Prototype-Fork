@@ -24,28 +24,42 @@ try{
  level=new Level(new THREE.Scene(),{id:'test',name:data.name,data});await level.prepareJungleAssets();level.root.updateMatrixWorld(true);
  assert.ok(level.jungleAssetDiagnostics);assert.deepEqual(level.jungleAssetDiagnostics.errors,[]);assert.equal(level.crates.length,boxes.length,'no automatic duplicate box/switch');
  const authoredRails=level.rails.filter(r=>data.components[r.object.userData.editorIdx]?.t==='rail');
- assert.equal(authoredRails.length,73,'all original authored grind paths participate in clearance checks');
+ assert.equal(authoredRails.length,16,'all sixteen authored paths participate in clearance checks');
  const visibleRails=authoredRails.filter(r=>!data.components[r.object.userData.editorIdx].invisible);
- assert.equal(visibleRails.length,11,'all original visibly authored rails participate in real render-surface checks');
+ assert.equal(visibleRails.length,authoredRails.length,'no invisible authored beams over the old road');
  const ray=new THREE.Raycaster(),up=new THREE.Vector3(0,1,0),down=up.clone().negate();
  const floor=(x,y,z)=>{ray.set(new THREE.Vector3(x,y,z),down);ray.far=5;return ray.intersectObjects(level.groundMeshes,false)[0];};
- const supportErrors=[],wallErrors=[],railErrors=[];
+ const supportErrors=[],wallErrors=[],railErrors=[],cargoRails=new Set();
+ let onRail=0,bridge=0;
  for(const [i,c] of level.crates.entries()){
   const x=(c.box.min.x+c.box.max.x)/2,z=(c.box.min.z+c.box.max.z)/2,y=c.box.min.y;
-  const support=floor(x,y+.025,z),below=level.crates.find(other=>other!==c&&Math.abs(other.box.max.y-y)<.025&&Math.abs(other.box.min.x-c.box.min.x)<.025&&Math.abs(other.box.min.z-c.box.min.z)<.025);
-  if(!below&&(!support||Math.abs(support.point.y-y)>.025))supportErrors.push({i,x,y,z,floor:support?.point.y});
+  const spec=data.components[c.mesh.userData.editorIdx];
+  const support=floor(x,y+.025,z);
+  const base=level.crates.filter(other=>other!==c&&Math.abs(other.box.max.y-y)<.025&&
+   other.box.min.x<=x+.01&&other.box.max.x>=x-.01&&other.box.min.z<=z+.01&&other.box.max.z>=z-.01);
+  const onBridge=spec.nm==='Market · breakable bridge',cargo=spec.nm.startsWith('Grind ·');
+  if(onBridge){assert.ok(c.pending&&c.groupIds.includes(9201));bridge++;}
   if(level.walls.some(b=>b.containsPoint(new THREE.Vector3(x,y+.45,z))))wallErrors.push({i,x,y,z});
+  let sitsOn=0;
   for(const rail of authoredRails){
    const contact=rail.closestXZ(new THREE.Vector3(x,y,z));
-   if(contact.distXZ<.48+.09+.08&&contact.point.y+.09>y&&contact.point.y-.09<c.box.max.y)railErrors.push({i,x,y,z,rail:rail.object.userData.editorIdx});
+   if(cargo&&contact.distXZ<.002&&Math.abs(y-contact.point.y-.085)<.002){sitsOn++;cargoRails.add(rail);continue;}
+   if(contact.distXZ<(c.box.max.x-x)+.09&&contact.point.y+.09>y&&contact.point.y-.09<c.box.max.y)
+    railErrors.push({i,x,y,z,rail:rail.object.userData.editorIdx});
   }
+  if(cargo){
+   const cap=base.length===1&&data.components[base[0].mesh.userData.editorIdx].nm===spec.nm;
+   assert.equal(sitsOn,cap?0:1,'cargo on a single visible beam or its own lower crate: '+spec.nm);
+   onRail++;
+  }else if(!onBridge&&!base.length&&(!support||Math.abs(support.point.y-y)>.025))
+   supportErrors.push({i,x,y,z,floor:support?.point.y});
  }
- assert.deepEqual(supportErrors,[],'every box has ground or an authored stack beneath it');
- assert.deepEqual(wallErrors,[],'no boxes inside a collision wall');assert.deepEqual(railErrors,[],'box routes leave all visible grind beams clear');
- // Keep the dangerous landing/run-up parts empty; optional paths may carry
- // their own bounce puzzle away from these central travel corridors.
+ assert.equal(bridge,6);assert.equal(onRail,67);assert.equal(cargoRails.size,14);
+ assert.deepEqual(supportErrors,[],'all ground formations have terrain or a crate beneath them');
+ assert.deepEqual(wallErrors,[],'no boxes inside a collision wall');assert.deepEqual(railErrors,[],'no stray beams through boxes');
+ // Protect takeoffs and landings. The final high bar crosses over a landing.
  for(const [x,z0,z1] of [[0,-288,-298],[0,-330,-350],[0,-410,-421],[0,-488,-502],[0,-575,-567],[0,-655,-666],[0,-818,-838],[0,-910,-919],[0,-1013,-1023],[0,-1565,-1581],[152,-1856,-1870],[152,-1955,-1959],[152,-2145,-2151],[152,-2220,-2228],[152,-2234,-2239]])
-  assert.ok(boxes.every(c=>Math.abs(c.p[0]-x)>5||c.p[2]<Math.min(z0,z1)||c.p[2]>Math.max(z0,z1)),`clear run-up/landing ${z0}..${z1}`);
+  assert.ok(boxes.every(c=>c.nm.startsWith('Grind ·')||Math.abs(c.p[0]-x)>5||c.p[2]<Math.min(z0,z1)||c.p[2]>Math.max(z0,z1)),`clear run-up/landing ${z0}..${z1}`);
  const crateOnly=process.argv.includes('--crates-only');
  let surfaceProbes=0,minGroundClearance=Infinity;
  for(const rail of crateOnly?[]:visibleRails)for(let t=.31;t<rail.totalLength-.1;t+=.73){
@@ -67,7 +81,7 @@ try{
  level.updateCityVisibility(camera,true);assert.ok(tagged.every(o=>!o.visible),'foreground obstruction hidden');
  level.updateCityVisibility(camera,false);assert.ok(tagged.some(o=>o.visible),'foreground restores for other views');
  assert.ok(beforeWalls.every((b,i)=>b.equals(level.walls[i])),'cutaway is render-only');
- // Both switches reveal only their own six-step crate stacks.
+ // The rail switch and the bridge switch each reveal six crates in isolation.
  for(const switchBox of level.crates.filter(c=>c.bang)){
   const pending=level.crates.filter(c=>c.pending),own=pending.filter(c=>c.groupIds.some(id=>switchBox.groupIds.includes(id)));
   assert.equal(own.length,6);level.breakCrate(switchBox);assert.ok(own.every(c=>!c.pending));assert.ok(pending.filter(c=>!own.includes(c)).every(c=>c.pending));

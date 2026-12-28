@@ -89,12 +89,47 @@ await withBlockworksRuntime(async r => {
   const head = p.pos.clone(), fixedPosition = p.group.position.clone(), fixedTurn = p.group.quaternion.clone();
   const up = p.pos.clone(), wall = p.pos.clone();
   let lowHops = 0, knockdowns = 0;
+  // Exercise the drawn pose between simulation steps, including the checkpoint
+  // retry. The limbs used for contact are measured before the acting pass.
+  let wiped = false, hurtFrame = -100, glares = 0, laughs = 0;
+  const waves = [0, 0];
+  function checkActing(before, d) {
+    if (d.health < before.health) hurtFrame = r.frame;
+    const reaction = r.frame - hurtFrame === 16;
+    const release = d.move === 'brood' && d.beat === 0;
+    if (!reaction && !release && p.state !== 'dead') return;
+    boss.present(.5);
+    const pose = boss.acting.pose;
+    assert.ok([...pose.face, pose.pitch, pose.yaw, pose.roll, pose.gape, pose.shoulders, pose.drawBack].every(Number.isFinite));
+    if (reaction) {
+      assert.ok(pose.face.x > .9, 'a hit brings the brows down into a glare');
+      glares++;
+    }
+    if (p.state === 'dead' && pose.face.y > .9 && pose.gape > .4) laughs++;
+    if (!release) return;
+    const { rig } = boss, { wipe } = rig;
+    if (d.moveT === 0) wiped = false;
+    if (wipe.time < 0 && wipe.knuckle.distanceTo(wipe.nose) < 1) {
+      const finger = rig.bone('index_02_l');
+      assert.ok(finger.quaternion.angleTo(rig.rest.get(finger.name).quaternion) > 1.2, 'wipe with a closed fist');
+      wiped = true;
+    }
+    const dropping = imp => imp.state === 'drop';
+    if (d.imps.some(dropping) && !before.imps.some(dropping)) {
+      assert.ok(wiped, 'each wave starts at his nose');
+      assert.equal(d.imps.filter(dropping).length, d.round === 2 ? 3 : 4);
+      assert.ok(wipe.knuckle.distanceTo(wipe.nose) > 3 && boss.brood.group.visible, 'slime leaves the opening hand');
+      waves[d.round-2]++;
+      wiped = false;
+    }
+  }
   /** One fixed step, with everything the fight did in it written down and its standing rules checked. */
   const step = sample => {
     const before = boss.diagnostics;
     p.beginFixedStep();
     r.tick(sample);
     const d = boss.diagnostics, pos = p.pos.toArray().map(round);
+    checkActing(before,d);
     // A quick hop across the flat can arrive at the other wall before
     // the drawn pipe tilt has settled. The belly of the curve also catches
     // the ragdoll after the toss. Check an in-between frame of each.
@@ -173,6 +208,7 @@ await withBlockworksRuntime(async r => {
   assert.ok(p.pos.distanceTo(spawn) < 1.5, 'at the spawn');
   assert.equal(d.round, 1); assert.equal(d.health, 9);
   assert.equal(p.totalDeaths, 1);
+  assert.ok(laughs > 0, 'he laughs after taking a life');
 
   // Part two. The debug stops are the rounds, each at its own checkpoint, from wherever he stands.
   const stops = [];
@@ -326,6 +362,8 @@ await withBlockworksRuntime(async r => {
   // Eight stomps took him to his last point, and three rocks spun back into his face took that. (A death gives
   // a round's points back and they are struck again, so count the blows that took him to a new low.)
   const hits = events.filter(e => 'hit' in e), stomps = hits.filter(e => !e.rock), rocks = hits.filter(e => e.rock);
+  assert.ok(glares >= 11, 'all eight stomps and three rock hits drew angry reactions');
+  assert.ok(waves.every(count => count >= 2), 'both waves in both rounds were wiped and dropped');
   assert.ok(lowHops > 0, 'the ride included low board airs');
   assert.ok(knockdowns > 0, 'the rider went down inside the pipe');
   const lows = list => list.filter((e, i) => list.slice(0, i).every(h => h.hit > e.hit)).map(e => round(e.hit));
@@ -357,5 +395,53 @@ await withBlockworksRuntime(async r => {
   assert.ok(drop.landed !== null && drop.rest !== null && drop.rest >= drop.landed, `the stage landed and settled (${JSON.stringify(drop)})`);
   assert.ok(report.drop.finished - drop.rest >= 1.5, `a beat before the results (${JSON.stringify(report.drop)})`);
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
+  // The pilot evades his finger. Play through the second round's waves,
+  // restart at that checkpoint and stand still for a real hit. Test the
+  // same held projection, crack and interpolation the game draws.
+  const { CrackedDisplay } = await r.server.ssrLoadModule('/src/crackedDisplay.ts');
+  globalThis.Image.prototype.decode ??= () => Promise.resolve(); // The headless DOM has no image decoder.
+  const glass = new CrackedDisplay();
+  const camera = new r.THREE.PerspectiveCamera(49, 16/9, .17, r.source.atmosphere.drawDistance);
+  p.respawn(l, true);
+  p.warpCheckpoint(l, 1);
+  for (let i = 0; i < 60 * 90 && !boss.diagnostics.broodDone[0]; i++) r.tick(pilot());
+  assert.ok(boss.diagnostics.broodDone[0]);
+  p.respawn(l);
+  p.cam = camera;
+  let flight, onGlass = 0;
+  p.onDeath = () => {
+    assert.equal(boss.diagnostics.move, 'flick');
+    flight = p.beginLensRun(camera.position, camera.getWorldDirection(head));
+    assert.ok(flight);
+    p.holdDeathPresentation(flight.watchSeconds);
+    glass.begin(flight, camera);
+  };
+  for (let i = 0; i < 60 * 12; i++) {
+    p.beginFixedStep(); r.tick({});
+    const alpha = (i % 4) * .25;
+    p.applyRenderInterpolation(alpha);
+    if (p.state === 'dead') {
+      lens.hold(camera, boss, dt, p.lensNearLimit);
+      glass.frame(camera);
+      p.holdLensRunToShot(camera, alpha);
+      if (flight.hit && flight.hitAge < .5) {
+        const skull = p.headM.getWorldPosition(head).project(camera);
+        assert.ok(Math.abs(skull.z) < 1, `flicked skull clipped at near ${camera.near}`);
+        onGlass++;
+      }
+    } else {
+      lens.restore(camera);
+      lens.apply(camera, boss, p.pos, dt, i === 0 || !!flight);
+    }
+    p.restoreRenderPose();
+    if (flight && p.state !== 'dead') break;
+  }
+  assert.ok(onGlass >= 28, 'skull visible throughout the hold');
+  assert.equal(glass.diagnostics.impacts, 1);
+  assert.equal(p.lensNearLimit, undefined);
+  assert.ok(camera.near >= 4 && boss.diagnostics.round === 2, 'checkpoint restores the stage shot');
+  lens.restore(camera);
+  assert.equal(camera.near, .17);
+  console.log('PASS A real flick reaches the held camera, cracks it once and returns to the stage.');
   console.log('PASS Monkey Luke in the boss slot and its side-on stage, a blow for an idle rider, the round and finale stops, and an input-only win on foot and on the board over all three rounds, both broods and the finale.');
 }, { modulePath: '/src/levels/caldera-vert.ts', source: m => m.CALDERA_VERT_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 40000 });

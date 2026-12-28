@@ -64,6 +64,7 @@ export const FILES: Record<string, string> = {
   enemyTurtleGrumble: 'enemies/turtle-grumble.wav',
   broodLaunch: 'enemies/launch.wav',
   broodLanding: 'enemies/landing.wav',
+  carrierDizzy: 'enemies/carrier-dizzy.wav',
   enemySentryCharge: 'enemies/sentry-charge.wav',
   enemySentryFire: 'enemies/sentry-fire.wav',
   enemySentryCool: 'enemies/sentry-cool.wav',

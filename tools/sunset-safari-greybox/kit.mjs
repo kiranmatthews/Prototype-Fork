@@ -101,9 +101,6 @@ export function layout() {
   function trail(...points) { for (const point of points) fruit(...point); }
   function cp(s, y, u = 0, extra) { return add('checkpoint', 'Checkpoint ' + ++number + ' · ' + section, s, y, u, extra); }
   function foe(nm, foe, s, y, u, range, speed, options) { return add('enemy', nm, s, y, u, { foe, range, speed, ...options }); }
-  function breach(nm, height, waterY, s, u, range, options) {
-    return foe(nm, 'leaper', s, height, u, range, 0, { amp: height - waterY, cycle: 2.8, wake: 14, ...options });
-  }
 
   // [station, centre height, left, right, bank (dy/dx)]. Interpolate
   // across the bend. Weld the top to avoid interior grinds at seams.
@@ -279,7 +276,7 @@ export function layout() {
   }
   return {
     plan, parts: components, scene, wire, p, yaw, add, emit, ledge, spring, crumble,
-    box, stack, row, cache, fruit, trail, cp, foe, breach, water, stripe, shot, spine,
+    box, stack, row, cache, fruit, trail, cp, foe, water, stripe, shot, spine,
     ribbon, step, rail, pool, glide, finish,
   };
 }

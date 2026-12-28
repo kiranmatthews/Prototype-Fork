@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import { makeInput, withSkateRuntime } from '../jungle-cup-harness.mjs';
 
 const data={v:1,name:'Direct fire',spawn:[0,.1,10],killY:-12,components:[
-  {t:'platform',p:[0,-.5,-37],s:[84,1,166]},
+  {t:'platform',p:[0,-.5,-37],s:[160,1,166]},
   {t:'enemy',foe:'sentry',p:[0,0,0]},
   {t:'platform',p:[0,1,-80],s:[2,2,2]},
   {t:'enemy',foe:'sentry',p:[0,2,-80],yaw:90},
+  {t:'enemy',foe:'sentry',p:[50,0,0],yaw:180,omni:true},
+  {t:'enemy',foe:'sentry',p:[-50,0,0],yaw:270},
   {t:'gate',p:[0,0,-111]},
 ]};
 
 await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
-  const [gun,high]=level.enemies, dt=CONST.fixedStep, j=gun.visual.joints;
+  const [gun,high,omni,west]=level.enemies, dt=CONST.fixedStep, j=gun.visual.joints;
   const proxy=gun.group.getObjectByName('Proxy'), triangles=proxy.geometry.index.count/3;
   const pt=new T.Vector3(), dir=new T.Vector3(), bounds=new T.Box3();
   const near=(a,b,label='')=>assert.ok(Math.abs(a-b)<1e-6,label+' '+a+' vs '+b);
@@ -92,9 +94,17 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
     if(death)assert.ok(death>=159&&death<=163,'unexpected contact at '+death);
   }
 
-  // The actual locked ray must survive a sidestep, a jump and a reversed
-  // approach, including the downward line from the raised side gun.
-  for(const [e,x,y,z] of [[gun,-4,3,-10],[gun,7,1,9],[high,10,0,-82]]){
+  // A forward mount cannot swivel into its blind half. An all-around
+  // mount follows the same release and lock rules from every quadrant.
+  for(const [e,x,z] of [[gun,0,-10],[high,-10,-80],[west,-40,0]]){
+    reset(x,0,z);tick(165);
+    assert.ok(e.state==='track'&&!e.signal.visible&&!level.projectiles.length);
+    near(e.body.rotation.y,0,'parked at authored heading');
+  }
+  assert.ok(omni.omni&&!gun.omni);
+  assert.ok(omni.visual.joints.Azimuth.scale.x>j.Azimuth.scale.x);
+  for(const [e,x,y,z] of [[gun,-4,3,10],[gun,7,1,9],[high,10,0,-82],[west,-60,0,2],
+      [omni,50,0,10],[omni,40,0,-6],[omni,58,2,-4],[omni,60,0,4]]){
     reset(x,y,z);tick(98);
     const aim=e.mind.target.clone(), bearing=e.mind.velocity.clone();
     assert.ok(e.mind.locked);
@@ -103,6 +113,13 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
     assert.ok(e.mind.target.equals(aim));
     checkSocket(e,level.projectiles[0],bearing);
   }
+
+  // An actual rear approach costs a life if the player ignores the tell.
+  reset(50,0,10);
+  p.pos.copy(level.playerPos);p.prevPos.copy(p.pos);
+  const rear=makeInput();
+  for(let n=0;n<175&&p.state!=='dead';n++)step(rear);
+  assert.equal(p.state,'dead','360 degree rear hit');
 
   // Insert thin cover on either side of the release socket, before the
   // charge, after commitment, and in front of a live projectile.
@@ -141,19 +158,38 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
   assert.ok(!level.projectiles.length&&!second.mesh.parent);
   reset();tick(111);reset();tick(111);assert.equal(level.projectiles.length,0,'stale lock');
 
+  // Travel along +X needs a west-facing post. Test published components
+  // after the level builders have finished assembling each course.
+  const source=name=>server.ssrLoadModule('/src/levels/'+name+'.ts');
+  const {SIDE_PLATFORM_LAB_LEVEL:side}=await source('side-platform-lab');
+  const {PUZZLE_LEVELS:puzzles}=await source('puzzle-trilogy');
+  const {CINDER_SANCTUM_LEVEL:cinder}=await source('cinder-sanctum');
+  const {ENEMY_LAB_LEVEL:lab}=await source('enemy-lab');
+  const {addActionBays}=await source('sound-actions');
+  const {enemyFacingLabel}=await server.ssrLoadModule('/src/enemies/direction.ts');
+  const sound={components:[]};addActionBays(sound.components,0,50);
+  const sentry=data=>data.components.find(c=>c.foe==='sentry'&&!c.omni);
+  for(const course of [side,puzzles.find(p=>p.id==='clockwork-gauntlet').data,cinder]){
+    assert.ok(sentry(course),course.name);
+    assert.equal(enemyFacingLabel('sentry',sentry(course).yaw),'-X',course.name);
+  }
+  for(const course of [sound,lab])assert.equal(enemyFacingLabel('sentry',sentry(course).yaw),'+Z');
+
   // Use the actual campaign clocks. No elapsed time before wake, and
   // phase is consumed once regardless of the previous respawn location.
   const {PIER_PRESSURE_LEVEL}=await server.ssrLoadModule('/src/levels/pier-pressure.ts');
   const parts=PIER_PRESSURE_LEVEL.components.filter(c=>c.foe==='sentry');
   assert.equal(parts.length,2);
-  for(const [i,{wake,phase,cycle}] of parts.entries()){
+  for(const [i,{wake,phase,cycle,yaw}] of parts.entries()){
+    assert.equal(yaw,i?270:90);
+    gun.axis='z';gun.attackSign=i?-1:1;
     gun.wake=wake;gun.headStart=phase;gun.cycle=cycle;
     const first=i?112:130, next=i?112:154;
     for(const z of [20,-20]){
       reset(0,0,z);tick(120);
       assert.ok(gun.asleep&&!level.projectiles.length);
       near(gun.roundT,phase??0);
-      level.playerPos.z=6.2;
+      level.playerPos.set(6.2*gun.attackSign,0,0);
       tick(first-1);assert.ok(!gun.asleep&&gun.mind.locked&&!level.projectiles.length);
       tick();assert.equal(gun.state,'fire');
       tick(next-1);assert.equal(level.projectiles.length,1);
@@ -161,5 +197,5 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
     }
   }
   console.log('PASS direct fire, ticks 78 / 98 / 112, repeat 164, Pier Pressure 130+154 and 112+112, '+
-    triangles+' triangles, spin, jump, sidesteps, cover, expiry, cancellation and reset');
+    triangles+' triangles, forward and 360 degree aim, spin, jump, sidesteps, cover, expiry, cancellation and reset');
 },{levelEntry:{id:'check-sentry',name:data.name,data}});

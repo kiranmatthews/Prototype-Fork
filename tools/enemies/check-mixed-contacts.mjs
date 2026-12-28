@@ -188,7 +188,11 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
   assert.ok(solo.alive&&p.isBailing,'a clear huge drop still bails');
   // A spin reaches the armour first. The still-moving slide must get
   // an independent hit when its tighter body box reaches exposed legs.
-  for(const e of [shutters,intercept,duelist]){
+  reset(0,0,shutters.homePosition.z+2.5);
+  assert.ok(shutters.spinKill&&shutters.meleeKill,'the warning is still open to both attacks');
+  for(let n=0;n<8&&shutters.alive;n++)step(makeInput({moveY:1,grabPressed:true,spinPressed:true,spinHeld:true}));
+  assert.ok(!shutters.alive&&p.state==='ride','overlapping attacks beat the arming walker');
+  for(const e of [intercept,duelist]){
     for(const mode of ['slide','early','cancel']){
       const cancel=mode==='cancel';
       reset(0,0,e.homePosition.z+(cancel?5.27:2.5));
@@ -220,15 +224,12 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
     }
   }
 
-  // An overlapping spin and slide still meet a directional shield.
+  // A valid slide wins even on the same frame as a shielded spin.
   reset(8,0,-97.5);
   const charge=makeInput({moveY:1,grabPressed:true,spinPressed:true,spinHeld:true});
-  let blocked=false;
-  for(let n=0;n<24;n++){
-    step(charge);
-    blocked||=guard.mind.blockedSlide&&guard.mind.blockedSpin===p.debrisSpinToken;
-  }
-  assert.ok(blocked&&guard.alive&&p.pos.z<guard.homePosition.z-1&&p.state==='ride');
+  const beforeGuard=p.bumps;
+  for(let n=0;n<24&&guard.alive;n++)step(charge);
+  assert.ok(!guard.alive&&p.bumps===beforeGuard&&p.state==='ride');
 
   // Interrupt an actual grind on the two wooden boxes. Level.reset
   // reuses the Crate instances, so a stale run exempts those very boxes.

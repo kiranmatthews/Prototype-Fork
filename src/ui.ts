@@ -604,7 +604,7 @@ export class UI {
 
     this.sideGroups = {
       left: new DebugSidePanelGroup('left', 'menu', () => {
-        const kind=this.enemyLabHud?.currentKind;
+        const kind=this.enemyLabHud?.currentLesson;
         if(kind)this.selectEnemyLesson(kind);
         this.onSideTab?.('left');
       }),
@@ -1793,6 +1793,7 @@ export class UI {
   ): void {
     this.currentLevelId = id;
     this.enemyLabMenu.hidden=id!=='enemy-lab';
+    this.gameHudLayer.classList.toggle('hud-enemy-lab',id==='enemy-lab');
     this.setEnemyLab();
     this.hudMode = hudMode;
     this.scoringHudEnabled = hudMode === "competition";
@@ -2946,6 +2947,11 @@ export class UI {
       .game-hud-layer.hud-combo-present .hud-balance,
       .game-hud-layer.hud-combo-present .hud-vbalance {
         top: 35%;
+      }
+      /* Keep the warning and the carriage visible down the rail.
+         Hold this position throughout the grind, even after a takedown. */
+      .game-hud-layer.hud-enemy-lab .hud-balance {
+        top: 19%; width: min(clamp(180px,25vw,320px),40vh,50vw);
       }
       .hud-balance-center {
         position: absolute; left: 50%; top: 2px; bottom: 2px; width: 2px;

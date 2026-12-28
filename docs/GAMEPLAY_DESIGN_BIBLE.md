@@ -412,20 +412,25 @@ to check the open side and the frame when an attack locks.
 
 | Lesson | Enemy types |
 |---|---|
-| Pick the approach | Walker, spin-only walker with a deadly top, stomp-only walker, slide-only walker, mobile spring, aerial crossing, switching armour, slam plate, two-stage heavy |
-| Read a route | Loop patrol, fixed vault, fleeing target, lane interceptor, targeted leap, diving flier, rear pursuit, unbreakable crossing, jump interceptor |
-| Control position | Directional guard, non-damaging shove, high punch from patrol, pursuit with a committed lunge, crate carrier, armoured rush, spin counter |
-| Choose when to enter | Ground ambush, vertical drop, timed rotor, alternating low and high sweep, expanding ground wave, high tripwire, closing jaws, proximity fuse, sweeping jet |
-| Read a shot | Direct fire, locked three-shot burst, indirect fire at a marked point, returnable disc, guided ring, drone launcher |
-| Read water and board movement | Timed breach, surface intercept, moving grind rail |
+| Pick the approach | Walker, spin-only walker with a deadly top, stomp-only walker, slide-only walker, mobile spring, aerial crossing, switching armour walker, slam plate |
+| Read a route | Loop patrol, fixed vault, fleeing target, lane interceptor, targeted leap, diving flier, unbreakable crossing, jump interceptor |
+| Control position | Directional guard, non-damaging shove, solo or group patrol, crate carrier, spin counter |
+| Choose when to enter | Vertical drop, timed rotor, alternating low and high sweep, expanding ground wave, high tripwire, proximity fuse, sweeping jet |
+| Read a shot | Direct fire, laser beam, indirect fire at a marked point, returnable disc, guided ring, drone launcher |
+| Read water and board movement | Surface intercept, board blocker, shoulder check, rail rider, moving grind rail |
 
-Place `{t:'enemy', foe, p, range, speed}`. A patrol travels `range` metres each
-side of `p` on X, or Z at 90° yaw. The hunter uses it as a leash around
-home. It sets the radius of a loop patrol and the forward travel of a rear
-pursuit. Keep a clear side lane for a player who stops during that chase.
-The speed is in m/s. Posts stay still. Use `aloft` to keep the authored
-height. Set `carry` for a crate shield and `amp` for the breach height. The
-board encounter is a separate `grindosaurus` component with a live moving
+Place `{t:'enemy', foe, p, range, speed}`. A lane extends `range` metres each
+side of `p` on X, or Z at 90° yaw. A patrol uses it as the radius of its home
+area. Leave flanking space for groups and an exit beyond the first punch.
+For a loop it sets the radius. Speed is in m/s. Use `aloft` to keep the
+authored height and `carry` for a crate shield. Enable `omni` for 360° aim
+on direct fire and laser posts. Leave a visible escape after the aim locks.
+
+At board speed, check both outside lines and the approach after a slow
+restart. A wheel block costs speed, a shoulder pushes sideways and a rail
+rider interrupts a grind. Keep a first miss recoverable. Place the rail
+rider on a single grindable rail with space to hop off and catch it again.
+The moving grind rail is a separate `grindosaurus` component with its own
 rail and a required `coverage` fraction.
 
 Set `wake` in metres to delay the first movement. Advance an initial patrol or

@@ -40,7 +40,7 @@ function migration(k) {
   row('River cargo', 1143.5, 22, -.95, 4);
 }
 function pools(k) {
-  const { scene, water, add, yaw, cp, stripe, step, stack, trail, row, pool, glide, cache, ribbon, foe, breach } = k;
+  const { scene, water, add, yaw, cp, stripe, step, stack, trail, row, pool, glide, cache, ribbon, foe } = k;
   scene(11, 'Hippo pools');
   cp(1155, 22);
   water(1161, 1282, 8, 56);
@@ -80,7 +80,6 @@ function pools(k) {
   ribbon('Jump bank', [[1304, 18.65, -4.1, 8.2], [1312, 19.56, -4, 7.8], [1316, 20.55, -3.65, 8.2]],
     { base: 13, sweptLanding: true });
   stripe(1316, 20.55, 2.25, 11.8, C.orange, .96);
-  breach('Flying fish', 21.7, 18.6, 1323, 2, 8, { wake: 22, phase: 1.8 });
   glide('Cargo raft', 1327.55, 19.12, -5.45, 10.5, 10.2, 2.1, 0, 0, 1.17, 1.35);
   trail([1313.7, 21.05, -1.85], [1318.9, 23.25, -3.3], [1323.5, 22.05, -5.5], [1328.2, 20.03, -5.55]);
   ribbon('Shoal', [[1340, 18.65, -8.85, 6], [1347, 20.06, -10.2, 8.1],
@@ -95,7 +94,7 @@ function pools(k) {
 }
 
 function drawdown(k) {
-  const { scene, water, cp, ribbon, step, stack, row, trail, stripe, p, emit, foe } = k;
+  const { scene, water, cp, ribbon, step, stack, row, trail, stripe, p, emit } = k;
   scene(13, 'The water draws back');
   cp(1389, 18);
   water(1381, 1499, -.4, 54);
@@ -130,7 +129,6 @@ function drawdown(k) {
     else k.fruit(s, y + .9, u);
     trail([s - 5.25, y + 3.65, u - (j < 3 ? 1.7 : -1.5)]);
   }
-  foe('Beneath the surface', 'burrower', 1424.45, 14.02, -10.3, 0, 0, { wake: 9 });
   ribbon('Channel floor', [[1476.8, 10, -9, 9.5], [1486, 10, -9.5, 10.4], [1498, 10, -7.4, 8]], { base: -1 });
   row('Salvage', 1480.55, 10, -.1, 4);
   cp(1486, 10);

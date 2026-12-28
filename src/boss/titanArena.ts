@@ -201,8 +201,8 @@ export class TitanArena {
     }
   }
 
-  present(dt: number, rider?: THREE.Vector3, head?: THREE.Vector3): void {
-    this.stone.contact(rider, head);
+  present(dt: number, rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[]): void {
+    this.stone.contact(rider, head, feet);
     for (const mark of this.marks) mark.present(dt);
   }
 

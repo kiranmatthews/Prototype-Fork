@@ -4,14 +4,13 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { Level } from '../level';
 import { CONST, TUNING } from '../tuning';
 import { SWIMMING } from '../swimming';
+import { sampleCarrierPose } from './carrierVisual';
 import { createRig } from './rig';
 import { deflectSpin, enemyAttackHits, enemyBodyHits, enemyHurtBox, enemyProjectileHits } from './combat';
 import { landPress } from './press';
-import { landHeavy } from './heavy';
 import { describeEncounter, closestShot } from './labHud';
 import { droneActive } from './nest';
 import { sliderOpening } from './slider';
-import { burrowerOpening } from './burrower';
 import { BOARD_OPPONENTS, ENEMY_ROSTER } from './catalog';
 import { ENEMY_KINDS, type RigKind } from './types';
 
@@ -26,11 +25,11 @@ const input=(id:string)=>el(id) as HTMLInputElement;
 const menu=el('role') as HTMLSelectElement;
 for(const kind of roles)menu.add(new Option(info(kind).name,kind));
 const query=new URLSearchParams(location.search).get('kind') as RigKind;
-menu.value=roles.includes(query)?query:'hunter';
+menu.value=roles.includes(query)?query:'striker';
 const reaction=el('reaction') as HTMLButtonElement;
 const actions:Partial<Record<RigKind,string>>={
   guard:'Block spin',duelist:'Provoke counter',stompOnly:'Block spin',press:'Bounce on plate',
-  antiAir:'Jump in lane',heavy:'Break armour',pursuer:'Run past',turtle:'Convert to spring',disc:'Return disc',seeker:'Break ring',grindosaurus:'Load rail',
+  antiAir:'Jump in lane',railRider:'Grind past',roadblock:'Ride past',sideswipe:'Ride past',turtle:'Convert to spring',disc:'Return disc',seeker:'Break ring',grindosaurus:'Load rail',
 };
 const stage=el('stage');
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,.06,110);
@@ -83,9 +82,10 @@ let level:Level, kind:RigKind, bones:T.SkeletonHelper;
 let preview:ReturnType<typeof createRig>;
 let time=0, accumulator=0, running=true, railLoad=false;
 let runZ:number|undefined, cameraZ=0, jumpTime=-1;
+const riding=()=>kind==='roadblock'||kind==='sideswipe'||kind==='railRider';
 function stopRun(){
   runZ=undefined;
-  if(kind==='pursuer')reaction.textContent=actions.pursuer!;
+  if(riding())reaction.textContent=actions[kind]!;
 }
 function build(){
   if(level){
@@ -99,7 +99,7 @@ function build(){
   jumpTime=-1;
   kind=menu.value as RigKind;
   const role=info(kind);
-  const aquatic=kind==='skimmer'||kind==='leaper';
+  const aquatic=kind==='skimmer';
   floor.position.y=aquatic?-2.8:-.005;
   surface.visible=aquatic;
   railLoad=false;
@@ -109,16 +109,17 @@ function build(){
   if(kind==='grindosaurus')reaction.setAttribute('aria-pressed','false');
   reaction.hidden=!actions[kind];
   reaction.textContent=actions[kind]??'';
-  (el('play-encounter') as HTMLAnchorElement).href='../../?playtest&level=enemy-lab&foe='+encodeURIComponent(kind);
+  (el('play-encounter') as HTMLAnchorElement).href='./?playtest&level=enemy-lab&foe='+encodeURIComponent(kind);
   // Run the actual level simulation in a separate scene. Show its live objects
   // on a neutral inspection floor, without course lighting, HUD or scenery.
   const world=new T.Scene();
   level=new Level(world,{id:'enemy-test',name:'Inspection',data:{
     v:1,name:'Inspection',spawn:[0,.1,8],killY:-18,components:[
       {t:'platform',p:[0,aquatic?-3.3:-.5,0],s:[42,1,64]},
+      ...(kind==='railRider'?[{t:'rail' as const,p:[0,.8,5] as [number,number,number],len:40}]:[]),
       kind==='grindosaurus'?{t:'grindosaurus',p:[0,0,0],range:role.range,speed:role.speed,coverage:.65}:
-      {t:'enemy',foe:kind,p:[0,kind==='leaper'?2.6:0,0],amp:kind==='leaper'?2.6:undefined,
-        range:role.range,speed:role.speed,aloft:kind==='skimmer',yaw:kind==='runner'?90:0},
+      {t:'enemy',foe:kind,p:[kind==='sideswipe'?2.6:0,kind==='railRider'?.8:0,0],
+        range:role.range,speed:role.speed,aloft:kind==='skimmer',yaw:kind==='runner'?90:kind==='sideswipe'?180:0},
       {t:'gate',p:[0,0,-17]},
     ],
   }});
@@ -129,36 +130,37 @@ function build(){
   cover.rotation.y=kind==='cable'?Math.PI/2:0;
   wall.setFromObject(cover);
   for(const node of parent.children){
-    if(node===e.group||node.name==='Enemy ground signal'||node===level.enemies[0]?.cargo?.mesh||node===level.grindosauri[0]?.rail.object)continue;
+    if(node===level.rails[0]?.object||node===e.group||node.name==='Enemy ground signal'||node===level.enemies[0]?.cargo?.mesh||node===level.grindosauri[0]?.rail.object)continue;
     node.visible=false;
   }
   scene.add(parent);
   scene.background=new T.Color(0x192739);
   preview=createRig(kind);scene.add(preview.group);
-  bones=new T.SkeletonHelper(e.visual.joints.Root);
+  bones=new T.SkeletonHelper(preview.joints.Root);
   scene.add(bones);
   el('number').textContent=String(roles.indexOf(kind)+1).padStart(2,'0')+' / '+roles.length+'   ·   '+role.movement;
   el('name').textContent=role.name;
   el('hint').textContent=role.counter;
-  el('rig').textContent=role.rig+' / '+e.visual.skeleton.bones.length+' joints / '+(preview.mesh.geometry.index!.count/3).toLocaleString()+' triangles';
+  el('rig').textContent=role.rig+' / '+preview.skeleton.bones.length+' joints / '+(preview.mesh.geometry.index!.count/3).toLocaleString()+' triangles';
   input('x').value=kind==='cable'?'2':'0';
   el('height-label').textContent=aquatic?'Feet relative to water':'Feet above floor';
   input('y').min=aquatic?'-2.5':'0';
-  input('y').value=kind==='skimmer'?String(-SWIMMING.idleImmersion):'0';
+  input('y').value=kind==='skimmer'?String(-SWIMMING.idleImmersion):kind==='railRider'?'.8':'0';
   input('low').checked=false;
   lastHit=false;
   const distances:Partial<Record<RigKind,number>>={
     sentry:6,burst:6,mortar:7,disc:10,seeker:10,nest:6,runner:5,pounce:4.5,intercept:3.2,
-    crossing:0,jet:4,antiAir:0,pursuer:3.5,orbit:0,dropper:1.2,ram:6,swoop:4.5,grindosaurus:4,cable:3,clamps:2.6,duelist:1.4,
+    crossing:0,jet:4,antiAir:0,roadblock:22,sideswipe:21,railRider:22,orbit:0,dropper:1.2,swoop:4.5,grindosaurus:4,cable:3,duelist:1.4,
   };
-  input('z').min=kind==='pursuer'?'-25':'-5';
+  input('z').max=riding()?'22':'12';
+  input('z').min=riding()?'-25':'-5';
   input('z').value=String(distances[kind]??1.7);
-  const wide=['sentry','burst','disc','seeker','nest','mortar','ram','pounce','swoop','bounder','cable','clamps','runner','grindosaurus','orbit','crossing','antiAir'].includes(kind);
-  const along=['disc','seeker','swoop','ram','nest','mortar','jet'].includes(kind);
-  const scale=kind==='leaper'?Math.max(1.55,role.range/3):wide?1.82:Math.max(['pulse','dropper'].includes(kind)?1.55:1,role.movement==='lane'?role.range/3:1);
+  const wide=['sentry','burst','disc','seeker','nest','mortar','pounce','swoop','bounder','cable','runner','grindosaurus','orbit','crossing','antiAir'].includes(kind);
+  const along=['disc','seeker','swoop','nest','mortar','jet'].includes(kind);
+  const scale=wide?1.82:Math.max(['pulse','dropper'].includes(kind)?1.55:1,role.movement==='lane'?role.range/3:1);
   controls.target.set(0,kind==='skimmer'?0:kind==='dropper'||kind==='swoop'||kind==='bounder'||kind==='airlane'||kind==='antiAir'?2:1,along?2.8:kind==='runner'?-2.5:0);
   camera.position.set(along?6.3:4,3.1,along?3.2:5.2).multiplyScalar(scale).add(controls.target);
-  if(kind==='pursuer')camera.position.set(12,6,3).add(controls.target);
+  if(riding())camera.position.set(12,6,3).add(controls.target);
   controls.update();
   toggleBind();
   setCover();
@@ -169,16 +171,22 @@ function setCover(){
   const i=level.walls.indexOf(wall);
   if(i>=0)level.walls.splice(i,1);
   if(cover.visible)level.walls.push(wall);
-  if(kind==='jet')level.refreshJetCover(level.enemies[0]);
+  if(kind==='jet'||kind==='burst')level.refreshJetCover(level.enemies[0]);
 }
 function toggleBind(){
   const bind=input('bind').checked;
   preview.group.visible=bind;
+  if(kind==='carrier'&&bind){
+    // The live overlay drives our proxy. Recreate its neutral bind before showing it.
+    preview.group.removeFromParent();
+    preview.mesh.geometry.dispose();preview.mesh.material.dispose();preview.skeleton.dispose();
+    preview=createRig(kind);scene.add(preview.group);
+  }
   const e=actor();
   e.group.parent!.visible=!bind;
   probe.visible=!bind;
   bones.dispose();bones.removeFromParent();
-  bones=new T.SkeletonHelper(bind?preview.joints.Root:e.visual.joints.Root);
+  bones=new T.SkeletonHelper(bind||kind==='carrier'?preview.joints.Root:e.visual.joints.Root);
   (bones.material as T.LineBasicMaterial).depthTest=false;bones.renderOrder=10;
   scene.add(bones);
   setCover();
@@ -198,17 +206,18 @@ function probeOverlap(){
   if(!e)return level.grindosauri[0].touches(hurt)?'Body contact':'';
   if(!e.alive)return '';
   if(enemyAttackHits(e,hurt,input('low').checked?0:upper,undefined,level)){
-    return e.kind==='shover'?'Push without damage':'Attack contact';
+    return e.kind==='railRider'?'Grind interrupted':e.kind==='roadblock'?'Speed cut':e.kind==='sideswipe'?'Sideways shove':e.kind==='shover'||e.kind==='guard'?'Push without damage':'Attack contact';
   }
   if(enemyBodyHits(e,hurt))return 'Body contact';
   for(const shot of level.projectiles)if(enemyProjectileHits(hurt,shot))return 'Projectile contact';
   return '';
 }
 function tick(){
-  // Use a real crossing at running pace so the rear attack can be
-  // stepped from anticipation to braking, even with playback paused.
+  // Feed the same mounted velocity used by the traffic AI during play.
+  level.enemyTargetBoard=runZ!==undefined;
+  level.enemyBoardVelocity.set(0,0,level.enemyTargetBoard?-14:0);
   if(runZ!==undefined){
-    runZ=Math.max(-25,runZ-TUNING.walkSpeed*CONST.fixedStep);
+    runZ=Math.max(-25,runZ+level.enemyBoardVelocity.z*CONST.fixedStep);
     input('z').value=String(runZ);
     if(runZ<=-25)stopRun();
   }
@@ -223,6 +232,8 @@ function tick(){
     if(y<=0)jumpTime=-1;
   }
   level.playerPos.copy(placeProbe());
+  level.enemyGrindRail=kind==='railRider'&&level.enemyTargetBoard&&Math.abs(feet.x)<.1&&Math.abs(feet.y-.8)<.1?
+    level.rails[0]:null;
   if(railLoad)level.grindosauri[0].loadRail();
   level.update(CONST.fixedStep);time+=CONST.fixedStep;
   if(input('freeze').checked){
@@ -245,6 +256,7 @@ function draw(){
   }
   const e=actor(), foe=level.enemies[0], m=foe?.mind;
   bones.visible=input('bones').checked;
+  if(kind==='carrier'&&bones.visible&&!bind)sampleCarrierPose(preview,e.visual);
   for(const axis of ['x','y','z']){
     const node=el('read-'+axis),value=input(axis).valueAsNumber.toFixed(axis==='y'?2:1)+' m';
     if(node.textContent!==value)node.textContent=value;
@@ -252,19 +264,19 @@ function draw(){
   reaction.disabled=bind||(!e.alive&&!foe?.shell)||
     (kind==='antiAir'&&(jumpTime>=0||e.state!=='perch'))||
     (kind==='duelist'&&e.state!=='watch')||
-    (kind==='heavy'&&!!m?.volley)||(kind==='pursuer'&&runZ===undefined&&e.state!=='watch')||
+    (riding()&&runZ===undefined&&e.state!=='idle'&&e.state!=='rest')||
     (kind==='disc'||kind==='seeker')&&!level.projectiles.some(pr=>pr.mode&&pr.mode!=='return')||
     (kind==='duelist'||kind==='guard'||kind==='stompOnly')&&!foe?.spinRecoil;
   if(foe?.shell)reaction.textContent='Bounce on spring';
   const target=foe?.kind==='slider'?sliderOpening(foe,opening):
-    foe?.kind==='burrower'?burrowerOpening(foe,opening):foe?.shell?.box??m?.targetBox;
+    foe?.shell?.box??m?.targetBox;
   // A receptive top and a hittable body are independent. Keep the nominal
   // lid separate from the forgiving sweep of the player's feet.
   const lid=foe?.shell?.box??(foe?.alive&&(foe.stompKill||foe.kind==='press')?foe.box:null);
   const landing=lid&&!lid.isEmpty()?landingPlane.copy(lid):null;
   if(landing)landing.min.y=landing.max.y-.014;
   const open=foe?.alive&&(foe.spinKill||foe.meleeKill||foe.slamKill);
-  const shapes=foe?[foe.shell||open?target:null,foe.alive&&foe.touchHurt?m.contactBox:null,
+  const shapes=foe?[foe.shell||open?target:null,foe.alive&&(foe.touchHurt||kind==='guard')?m.contactBox:null,
     foe.attackBox,m.otherHand,landing]:[null,level.grindosauri[0].body,null,null,null];
   for(const pr of level.projectiles)if(pr.mode!=='return')shapes.push(pr.box);
   while(helpers.length<shapes.length){
@@ -291,13 +303,13 @@ function draw(){
   el('time').textContent=time.toFixed(2)+' s';
   // The same call supplies the bottom card and this frame's description.
   // Keep the complete core move list here, separate from remote targets.
-  const hint=bind?info(kind).counter:describeEncounter(e,closestShot(level,e,feet.z,feet.x)).hint;
+  const hint=bind?info(kind).counter:describeEncounter(e,closestShot(level,e,feet.z,feet.x),level.enemyTargetBoard).hint;
   if(el('hint').textContent!==hint)el('hint').textContent=hint;
   const moves=bind?'—':!foe?'Grind 65% of the rail':foe.shell?'Bounce · Spin · Slam':
     kind==='crossing'?'Jump · Wait':m.targetBox.isEmpty()?'Out of reach':
     [foe.spinKill&&'Spin',foe.stompKill&&'Stomp',foe.meleeKill&&'Slide',foe.slamKill&&'Slam'].filter(Boolean).join(' · ')||'Evade';
   el('moves').textContent=kind==='nest'&&!bind&&droneActive(e.state)?'Drone · Spin  /  Post · '+moves:moves;
-  if(kind==='pursuer'){
+  if(riding()){
     // Follow the actor while leaving the user's orbit and zoom alone.
     // Bring the inspection camera home for the bind pose and after reset.
     const z=bind?0:e.group.position.z;
@@ -322,16 +334,17 @@ reaction.onclick=()=>{
     for(const axis of ['x','y','z'])input(axis).value='0';
     input('low').checked=false;
     if(running)tick();
-  }else if(kind==='pursuer'){
+  }else if(riding()){
     if(runZ!==undefined)stopRun();
     else{
-      runZ=3.5;
+      if(e.state==='rest')build();
+      runZ=kind==='sideswipe'?21:22;
       input('x').value='0';
       input('z').value=String(runZ);
-      reaction.textContent='Stop run';
+      if(kind==='railRider')input('y').value='.8';
+      reaction.textContent='Stop ride';
     }
-  }else if(e.kind==='heavy')landHeavy(e,{});
-  else if(e.kind==='press')landPress(e);
+  }else if(e.kind==='press')landPress(e);
   else if(e.shell)e.shell.bounceT=0;
   else if(e.kind==='turtle')level.killEnemy(e);
   else if(e.kind==='disc'||e.kind==='seeker'){
@@ -348,7 +361,7 @@ input('bind').onchange=toggleBind;
 input('cover').onchange=setCover;
 input('z').oninput=stopRun;
 input('y').oninput=()=>{jumpTime=-1;};
-el('near').onclick=()=>{stopRun();input('x').value='0';input('z').value='1.4';};
+el('near').onclick=()=>{stopRun();input('x').value='0';input('z').value=kind==='guard'?'1':'1.4';};
 el('dodge').onclick=()=>{input('x').value=Number(input('x').value)>0?'-3':'3';};
 el('far').onclick=()=>{stopRun();input('z').value='11';};
 const saveOne=el('export') as HTMLButtonElement, saveAll=el('export-all') as HTMLButtonElement;
@@ -407,6 +420,7 @@ async function exportRigs(all:boolean){
       'Preserve joint names, local axes, hierarchy and inverse bind matrices.',
       'Bind your new surface to these bones. Use Proxy for clearance and remove it once the new skin fits.',
       'Check feet, wrists, muzzle and landing pads through a full cycle before changing any contacts.',
+      'The tracked carrier exports its mechanical joints. The game supplies the screen, cargo and effects.',
       'Use rigs.json to match each joint index to its parent and each rig to its encounter.','',
     ].join('\n'));
     saveFile('enemy-lab-rigs.zip',new Blob([zipSync(files,{level:4})],{type:'application/zip'}));
