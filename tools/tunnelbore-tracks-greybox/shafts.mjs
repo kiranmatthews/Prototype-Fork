@@ -1,4 +1,5 @@
-import { c, draw, scene, sideCamera, lens, colours as C, WINCH, WELL, EXIT } from './survey.mjs';
+import { c, draw, scene, sideCamera, lens, colours as C } from './survey.mjs';
+import { WINCH, WELL, ESCAPE } from './route.mjs';
 
 // The galleries are eastbound. Heights on the drawing are relative to the
 // threshold of each room, and the playing plane passes through both mitts.
@@ -87,8 +88,8 @@ function gallery(s, end, label, lift, distance, last = false) {
     lens([s - 10, 27, 9, 45, 2, 2, -9], [s + 5, 30, 11, 44, -3, 1.7, -19],
          [s + 11, 32, 10, 43, -2.5, 1.4, -38], [s + 21, distance, 7, 39, 5, lift, -90]);
   } else {
-    lens([s - 14, 21, 5.2, 50, 1, 2.6], [s + 1, 15, 4, 48, 1, 2.4, -14],
-         [s + 9, 23, 6.5, 43, 4, 3.2, -68], [s + 15, distance, 8, 39, 6, lift, -90]);
+    lens([s - 14, 21, 5.2, 50, 1, 2.6], [s + 2, 16, 4, 48, 1, 2.4, -10],
+         [s + 8, 22, 6.5, 44, .5, 3.2, -35], [s + 15, distance, 8, 39, 6, lift, -90]);
   }
   sideCamera(s, last ? 21 : 15, end - (last ? 0 : 11), lift, distance, label + ' · follow the climb');
   if (!last) lens([s + end - 11, distance, 8, 39, 5, lift, -90],
@@ -176,7 +177,7 @@ export function sunWell() {
 
 export function daybreak() {
   const { add, deck, fruit, swing, ladder, brink, checkpoint, stacks, pool } =
-    gallery(EXIT + 19, 77, 'Daybreak', 3.3, 26, true);
+    gallery(ESCAPE, 77, 'Daybreak', 3.3, 26, true);
   deck(13, 33, 0, 'Last pier');
   checkpoint(16, 0, 'Last pier');
   brink(33, 0);

@@ -1,4 +1,5 @@
-import { c, draw, lens, colours as C, scene, WINCH, CUT, WELL, SPAN, EXIT } from './survey.mjs';
+import { c, draw, lens, colours as C, scene } from './survey.mjs';
+import { WINCH, CUT, WELL, SPAN, TRUSS, BRINK, LAND, ESCAPE, lines } from './route.mjs';
 import { lerp, range, smooth } from '../ripcord-river-greybox/kit.mjs';
 
 // Guard stones pinch the outer lanes. A skater can always follow the brass
@@ -71,14 +72,14 @@ function boundary(a, b) {
 // The weight of the rider unpins the two outer walks after each crossing.
 // The railway stays up to carry the stone, even on a very fast escape.
 function lastTruss() {
-  const joints = [1340, 1351, 1361, 1370, EXIT + 19];
+  const joints = [0, 11, 21, 30, 39].map(x => TRUSS + x);
   for (let i = 1; i < joints.length; i++) {
     const a = joints[i-1], b = joints[i], m = (a + b) / 2;
     scene(a);
     const color = i % 2 ? C.limestone : C.sand;
     const dir = i % 2 ? 1 : -1;
     const cue = {
-      by: 'boulder', zone: [...c.p(b - 2, 0, 4), 2, 16, 20], delay: .12, shake: .12,
+      by: 'boulder', zone: [...c.p(b - 2, 0, 4), 2, 16, 20], delay: .9, shake: .14,
       to: { move: [0,-38,dir*6], turn: dir * 97, axis: [1,0,0], pivot: c.p(m) },
       seconds: 1.34, gone: true, dust: 1.7, quake: .32,
     };
@@ -104,7 +105,7 @@ function lastTruss() {
         body.box(c.p(a + .2, 6.05 * k, .03), [3.9, .08, .4], -90, C.rust);
         body.box(c.p(m, k * 6.8, -3.1), [1.1, 2.16, b - a], -90, C.wood);
         body.box(c.p(m, k * 6.8, -4.2), [1.3, .5, b - a], -90, C.iron);
-        const height = s => 2.25 + .038 * (s - 1359.5) ** 2;
+        const height = s => 2.25 + .038 * (s - (TRUSS + 19.5)) ** 2;
         const y = (height(a) + height(b)) * .5, rise = height(b) - height(a);
         const z = k * 8.43;
         body.box(c.p(m, z, y), [Math.hypot(b-a,rise),.41,.43], 0, C.iron,
@@ -114,14 +115,75 @@ function lastTruss() {
       }, { cue: peel });
     }
   }
-  c.put({t:'pit', p:c.p(1360,0,-15),s:[39,1,22],invisible:true,nm:'The missing viaduct'});
+  c.put({t:'pit', p:c.p(TRUSS + 19.5,0,-15),s:[39,1,22],invisible:true,nm:'The missing viaduct'});
 }
+// A pair of gold rails rides on the iron girders. The girders end over
+// the ore sink. Only the two grind lines bend round it to the other side.
+function oreSink() {
+  const lip = BRINK - 30, start = BRINK - 62;
+  terrace(TRUSS + 39, lip, 'Switch bed', C.ink);
+  terrace(LAND, ESCAPE, 'Receiving bank', C.sand);
+  c.put({ t: 'pit', nm: 'Ore sink', p: c.p((lip + LAND) / 2, 0, -9),
+    s: [LAND - lip, 1, 26], invisible: true });
+  for (const side of [-1,1]) {
+    const point = s => {
+      const split = smooth((s - (BRINK - 18)) / 21) - smooth((s - BRINK - 32) / 34);
+      const lift = .1 + .42 * smooth((s - start) / 16) + .85 * split;
+      return c.p(s, side * (1.6 + 6 * split), lift);
+    };
+    const path = [start, start + 16, BRINK - 18, BRINK + 3, BRINK + 32, LAND - 2, LAND + 6];
+    const samples = path.flatMap((s,i) => i ? range(path[i-1], s, 1.65).slice(1) : [s]);
+    c.rail(side < 0 ? 'North bypass' : 'South bypass', samples.map(point), { wobble: .06, color: C.gold });
+    // Stop the fruit at the approach. A chain on the far side would
+    // pass directly in front of the skater during the plunge.
+    c.fruit(range(start, start + 16, 5).map(s => {
+      const [x,y,z] = point(s); return [x, y + 1.25, z];
+    }), 'Take the gold rail');
+    // A bright flange under the actual grind surface makes the forks
+    // legible against the dark shaft even at the widest camera angle.
+    draw('Brass bypass girder', b => {
+      const knots = samples.filter(s => path.includes(s) || (s > BRINK - 18 && s < BRINK + 3)
+        || (s > BRINK + 32 && s < LAND - 2));
+      for (let j = 1; j < knots.length; j++) {
+        const a = point(knots[j-1]), p = point(knots[j]);
+        const [x,y,z] = p.map((v,k) => v-a[k]), m = p.map((v,k) => (v+a[k])/2);
+        const yaw = Math.atan2(x,z) * 180 / Math.PI;
+        const tilt = -Math.atan2(y,Math.hypot(x,z)) * 180 / Math.PI;
+        const d = Math.hypot(x,y,z) + .04;
+        b.box([m[0],m[1]-.2,m[2]], [.54,.26,d], yaw, C.gold, { tilt });
+        b.box([m[0],m[1]-.47,m[2]], [.36,.31,d], yaw, C.iron, { tilt });
+      }
+    });
+    for (const s of [start - 8, start - 3, start + 2, start + 7]) {
+      const arrow = [[s - 1.6, side*5.9], [s, side*3.3], [s + 1.6, side*5.9]];
+      c.paint('Take the rails', arrow, .66, C.gold, { lift: .085 });
+    }
+    draw('Ore chute · dead end', b => {
+      // A matched pair of narrow, exposed beams supports the stone until
+      // the exact lip. No cross-member under its flight or under the grind.
+      const u = side * 1.6;
+      b.box(c.p(BRINK - 15,u,-.48), [.78,1.86,30], -90, C.iron);
+      b.box(c.p(BRINK - 9,u,.48), [.28,.15,18], -90, C.rust);
+      for (const s of range(lip + 1, BRINK - 1, 4)) {
+        b.box(c.p(s,u,-.59), [1.03,1.53,.46], -90, C.sleeper);
+        b.box(c.p(s,u,-1.46), [1.14,.42,.55], -90, C.iron);
+      }
+      for (const s of range(start + 6, lip, 3)) {
+        const [x,y,z] = point(s), h = y - c.y(s);
+        b.box([x,y-h/2,z],[.36,h,.36],0,C.iron);
+      }
+      for (const s of [LAND + 1, LAND + 5]) b.box(c.p(s,u,.24), [.4,.52,.4],0,C.iron);
+    });
+  }
+}
+
 // A diagonal, low kicker off one of the two tracks. The centre stays clear.
 function jumpRail(a, b, sign) {
   const u = sign * 4;
   c.ground('Ore chute', a, a + 9, { edge: () => [u - 2.7, u + 2.7],
     y: (s, w) => c.y(s, w) + 1.85 * (s - a) / 9, depth: 2.5, color: '#f28236',
-    extra: { solidSides: false, sweptLanding: true } });
+    extra: { solidSides: false, sweptLanding: true,
+      cue: { by: 'boulder', zone: [...c.p(a + 5, u, 1), 5.4, 2, 4, c.yaw(a + 5)], burst: 9, dust: 2, quake: .23 } } });
   c.fruit(range(a + 6, a + 24, 3).map(s => c.p(s, u, 2 + 2.6 * Math.sin(Math.PI * (s - a - 6) / 18))), 'Kicker line');
   rail(a + 25, b, u, 'Upper ore rail');
 }
@@ -130,7 +192,6 @@ export function tracks() {
   scene(0);
   terrace(20, 74, 'The portal', C.sand);
   c.put({ t: 'clock', p: c.p(43, 3.85), nm: 'Station clock' });
-  c.put({ t: 'wall', p: c.p(37, 0, -1), s: [20, 16, 1], tex: 'solid', color: C.stone, invisible: true, containment: true, nm: 'Back of the plug' });
   for (const [s, u, h] of [[43, -3, 0], [43, -4.16, 0], [43, -4.16, 1.152]])
     c.crate(s, u, { lift: h, nm: 'Supplies beside the start' });
   boards(63, 16.3);
@@ -140,62 +201,68 @@ export function tracks() {
   terrace(173, 256, 'Upper track', C.sleeper);
   rail(180, 237, -7.35, 'Inside rail');
   shoulder(226, 1, .96, 'Broken right pier');
-  terrace(256, 318, 'The fan', C.sand);
-  terrace(318, WINCH, 'Winch station', C.sand);
+  terrace(256, 450, 'The fan', C.sand);
+  shoulder(379, -1, 1.1, 'Tumbled buttress');
+  terrace(450, WINCH, 'Winch station', C.sand);
   lip(173); lip(256);
-  guide([[62, 0], [118, 0], [144, 2.5], [166, 1.5], [204, -2.5], [237, -2.6], [270, 1.4], [310, .6], [331, 0]]);
+  guide(lines[0]);
   boundary(20, WINCH);
   lens([42, 8.8, 3.2, 48, .6, 1.6], [66, 11, 3.7, 49, 1, 1.9],
-    [85, 18, 5.4, 52, -1, 4.2], [106, 35, 6.6, 34, 2, 4.1],
-    [135, 42, 12, 37, 6, 2.5], [170, 35, 11.5, 42, 6, 2.1],
-    [211, 39, 12, 39, 5.5, 2, -9], [253, 40, 10, 39, 6, 2.1, -11],
-    [292, 35, 9, 42, 4, 2.6], [314, 26, 7, 45, 3, 2]);
+    [90, 18, 5.4, 52, -1, 4.2], [109, 35, 6.6, 34, 2, 4.1],
+    [135, 42, 11, 38, 5, 4], [170, 37, 10.5, 43, 5, 4.6, 5],
+    [211, 39, 10, 40, 5.5, 5, 14], [253, 40, 9, 40, 5, 4.6, 13],
+    [292, 35, 9, 42, 4, 3.6, 6], [330, 43, 12, 38, 6, 4.5, 2],
+    [375, 39, 11, 41, 5, 3.8, 5], [416, 45, 10, 35, 5, 3.5, -6], [454, 28, 7, 45, 3, 2.5]);
 
   terrace(WINCH + 153, CUT, 'Mine entrance', C.sand);
-  arrows(502);
+  arrows(CUT - 18);
   scene(CUT);
   boards(CUT - 7, 15.8);
   terrace(CUT, CUT + 8, 'Release gate', C.sand);
-  terrace(CUT + 8, 603, 'Wheel race', C.sand);
-  shoulder(578, 1, .1, 'Broken waterwheel');
-  terrace(603, 689, 'The flume', C.limestone);
-  jumpRail(618, 678, -1);
-  scene(675);
-  terrace(689, 750, 'Split track', C.sleeper);
-  shoulder(721, -1, -1.1, 'Hinged sluice');
-  terrace(753.5, 816, 'Low line', C.sand);
-  terrace(816, WELL, 'Drainage floor', C.sand);
-  shoulder(788, 1, 0, 'Spilled ore');
-  lip(603); lip(750);
-  c.put({ t: 'pit', p: c.p(751.75, 0, -6), s: [22, 1, 6], yaw: c.yaw(752), invisible: true, nm: 'Tailrace' });
-  guide([[526, 0], [560, -2], [584, -3.2], [617, .3], [671, .7], [710, 3.4],
-    [741, 3.5], [760, 1.1], [784, -3.4], [799, -3.1], [828, 0]]);
+  terrace(CUT + 8, 783, 'Wheel race', C.sand);
+  shoulder(755, 1, .1, 'Broken waterwheel');
+  terrace(783, 907, 'The flume', C.limestone);
+  jumpRail(800, 866, -1);
+  scene(884);
+  terrace(907, 1010, 'Split track', C.sleeper);
+  shoulder(943, -1, -1.1, 'Hinged sluice');
+  terrace(1013.5, 1116, 'Low line', C.sand);
+  terrace(1116, WELL, 'Drainage floor', C.sand);
+  shoulder(1044, 1, 0, 'Spilled ore');
+  shoulder(1103, -1, .9, 'Sheared pillar');
+  lip(783); lip(1010);
+  c.put({ t: 'pit', p: c.p(1011.75, 0, -6), s: [22, 1, 6], yaw: c.yaw(1012), invisible: true, nm: 'Tailrace' });
+  guide(lines[1]);
   boundary(WINCH + 153, WELL);
-  lens([526, 22, 5.5, 50, 1, 3.8], [545, 32, 7, 38, 2, 4.7], [579, 39, 11, 41, 6, 2.6, 9],
-    [612, 40, 12, 37, 6, 3, 5], [648, 34, 8.5, 44, 3, 2.5, -5],
-    [683, 49, 13, 36, 6, 4, -10], [721, 40, 12, 39, 6, 2.1], [752, 39, 12, 40, 6, 1.5, 7],
-    [793, 37, 10.5, 42, 6, 2.5], [810, 28, 7, 48, 4, 2.1]);
+  lens([CUT + 9, 36, 10, 54, 0, 10.8], [CUT + 28, 36, 11.4, 51, 0, 9.5],
+    [CUT + 56, 37, 9, 41, 4, 4.7], [756, 39, 11, 41, 6, 4.4, 9],
+    [797, 40, 11, 39, 6, 5.1, 5], [843, 34, 8.5, 44, 3, 3.2, -5],
+    [888, 49, 13, 36, 6, 4.6, -10], [944, 40, 12, 39, 6, 4.1], [1004, 39, 11, 42, 6, 4.5, 7],
+    [1046, 37, 10.5, 42, 6, 4.1], [1092, 37, 10.5, 40, 5, 3.9, -6], [1117, 28, 7, 48, 4, 2.6]);
 
   terrace(WELL + 186, SPAN, 'Bonus siding', C.sand);
-  arrows(1033);
-  arrows(1048);
+  arrows(SPAN - 33);
+  arrows(SPAN - 18);
   scene(SPAN);
   boards(SPAN - 8, 15.8);
   terrace(SPAN, SPAN + 8, 'The capstone', C.sand);
-  terrace(SPAN + 8, 1140, 'Gold line', C.sleeper);
-  terrace(1140, 1216, 'East gallery', C.sand);
-  shoulder(1169, 1, -.85, 'Ruptured trestle');
-  rail(1146, 1209, -4.65, 'Escapement rail');
-  terrace(1216, 1278, 'West gallery', C.sand);
-  shoulder(1241, -1, -1.2, 'Fallen abutment');
-  terrace(1278, 1340, 'The knife edge', C.sleeper);
+  terrace(SPAN + 8, 1483, 'Gold line', C.sleeper);
+  terrace(1483, 1599, 'East gallery', C.sand);
+  shoulder(1525, 1, -.85, 'Ruptured trestle');
+  rail(1494, 1562, -4.65, 'Escapement rail');
+  terrace(1599, 1685, 'West gallery', C.sand);
+  shoulder(1642, -1, -1.2, 'Fallen abutment');
+  terrace(1685, TRUSS, 'The knife edge', C.sleeper);
   lastTruss();
-  lip(1140); lip(1278);
-  guide([[1070, 0], [1126, 0], [1166, -3.55], [1197, -2.1],
-    [1234, 3.45], [1257, 3.5], [1294, -.5], [1353, 0]]);
-  boundary(WELL + 186, EXIT + 19);
-  lens([1069, 22, 5, 52, 1, 4.2], [1087, 31, 7, 46, -.5, 7.3],
-    [1107, 41, 9, 34, 4, 3.8], [1154, 42, 13, 36, 6, 2, 11],
-    [1204, 35, 10, 42, 5, 2.8], [1245, 43, 13, 37, 6, 2.2, -8],
-    [1288, 42, 11, 41, 5, 2.6], [1324, 48, 12, 30, 4, 3], [1352, 29, 6, 46, 3, 2.9]);
+  oreSink();
+  lip(1483); lip(1685);
+  guide(lines[2]);
+  boundary(WELL + 186, ESCAPE);
+  lens([SPAN + 8, 43, 12, 55, 0, 12.8], [SPAN + 23, 40, 11, 52, -.5, 11],
+    [SPAN + 50, 41, 9, 37, 4, 4.2], [1498, 43, 12, 39, 6, 5.6, 11],
+    [1570, 35, 10, 42, 5, 3.5], [1648, 43, 12, 38, 6, 4.6, -8],
+    [1696, 42, 11, 41, 5, 4.1], [TRUSS, 47, 12, 37, 5, 4.8],
+    [1760, 36, 14, 45, 6, 6, 8], [1787, 36, 17, 49, 8, 6.1, 11],
+    [1813, 42, 18, 46, 6, 4.8, 4], [BRINK, 39, 12, 45, 3, 3.5],
+    [BRINK + 33, 39, 14, 44, 1, 1.7, -9], [LAND, 33, 12, 45, 1, 1.9, -11]);
 }

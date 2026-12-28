@@ -50,6 +50,8 @@ export interface BoulderChaseData {
   cameraPath?:Point[];
   radius:number;
   speed:number;
+  /** How far along the course a stone can be seen in either direction (default 160 m). */
+  drawDistance?:number;
   paces?:number[];
   openingDrop?:boolean;
   headStart:number;
@@ -138,7 +140,8 @@ const validLook=(look:unknown):look is BoulderLook=>!!look&&typeof look==='objec
 export function validBoulderChase(value:unknown):value is BoulderChaseData {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const d=value as BoulderChaseData;
-  if(Object.keys(d).some(k=>!['path','radius','speed','headStart','shelters','brink','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera','paceKeys','look'].includes(k)))return false;
+  if(Object.keys(d).some(k=>!['path','radius','speed','drawDistance','headStart','shelters','brink','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera','paceKeys','look'].includes(k)))return false;
+  if(d.drawDistance!==undefined&&!inRange(d.drawDistance,1,10000))return false;
   if(d.look!==undefined&&!validLook(d.look))return false;
   if(d.cameraMode!==undefined&&d.cameraMode!=='tunnel')return false;
   if(d.cameraPath!==undefined&&(!Array.isArray(d.cameraPath)||d.cameraPath.length<2||d.cameraPath.length>1024||!d.cameraPath.every(validPoint)||d.cameraPath.some((p,i)=>i>0&&Math.hypot(p[0]-d.cameraPath![i-1][0],p[2]-d.cameraPath![i-1][2])<.01)))return false;
@@ -404,7 +407,10 @@ export class BoulderChase {
   /** A rock that is to burst out of somewhere is out of sight until it moves: the runner may pass its hiding place.
    * After a retry beyond its cue it waits on the open road instead, and starts from there like any other. */
   burstsOut(a:ChaseBoulder):boolean {return a.rolling&&a.trigger===a.cue;}
-  private concealed(a:ChaseBoulder):boolean {return this.burstsOut(a)&&a.phase==='waiting';}
+  private visible(a:ChaseBoulder):boolean {
+    return a.phase!=='gone'&&!(this.burstsOut(a)&&a.phase==='waiting')&&
+      Math.abs(a.progress-this.playerProgress)<(this.data.drawDistance??160);
+  }
   private place(a:ChaseBoulder):void {
     this.sampleBoulder(a.progress,a.stone.mesh.position).y+=this.data.radius+a.drop;
   }
@@ -459,7 +465,7 @@ export class BoulderChase {
       }else a.trigger=a.cue;
       a.pace=this.paceOf(a);
       for(const fork of this.forks)if(a.progress>=fork.start&&a.progress<=fork.end)fork.locked=true;
-      this.place(a);a.stone.mesh.visible=a.phase!=='gone'&&!this.concealed(a)&&Math.abs(a.progress-this.playerProgress)<160;
+      this.place(a);a.stone.mesh.visible=this.visible(a);
     }
   }
   update(dt:number,player:{x:number;y:number;z:number}):boolean {
@@ -476,7 +482,7 @@ export class BoulderChase {
         mesh.visible=true;this.cameraRun.update(dt,mesh);a.progress=this.project(mesh.position);a.speed=this.cameraRun.hit?0:a.pace;continue;
       }
       if(a.phase==='gone'){mesh.visible=false;continue;}
-      mesh.visible=!this.concealed(a)&&Math.abs(a.progress-this.playerProgress)<160;
+      mesh.visible=this.visible(a);
       if(a.phase==='waiting'){
         this.place(a);
         if(a.index===this.stage&&this.playerProgress>a.trigger){

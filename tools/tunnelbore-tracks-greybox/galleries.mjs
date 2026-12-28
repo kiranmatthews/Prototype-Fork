@@ -1,6 +1,7 @@
 // The shafts run in front of the old workings. All vertical offsets below
 // are measured from the sill, just as they are in shafts.mjs.
-import { c, draw, scene, colours as C, WINCH, WELL, EXIT } from './survey.mjs';
+import { c, draw, scene, colours as C } from './survey.mjs';
+import { WINCH, WELL, ESCAPE } from './route.mjs';
 import { sun } from './bore.mjs';
 import { range, hash, shade, rad } from '../ripcord-river-greybox/kit.mjs';
 
@@ -170,6 +171,20 @@ function deepWell(){
   scene(WELL);
   // The rolling load crosses on a separate line in deep space. It opens
   // the lower gate just as the player takes the first drawbridge.
+  // The one-shot gallery stone starts inside a covered chute, hidden
+  // from the climbing camera. The incline ends over open tailwater.
+  draw('Feed to the floodgate', b => {
+    for (const z of [-17.2, -6.8]) {
+      beam(b,11,19,z,20,14,1.7,C.stone);
+      beam(b,11,25,z,21,1.3,2.1,C.ink);
+      beam(b,11,14,z,20.5,.6,2.04,C.gold);
+      for (const x of [3,20]) beam(b,x,6,z,1.9,38,2.4,C.ink);
+    }
+    beam(b,11,26.3,-12,21,1.6,13,C.sand);
+    beam(b,2,19,-12,1.8,14,10,C.stone);
+    beam(b,5,16.73,-12,6,1.22,8,C.stone,-6.58);
+    sun(b,p(11,19.3,-5.73),4.1,0,true);
+  });
   const line=[[8,17],[34,14],[52,12],[60,10],[65,6],[69,1],[74,-9],[78,-22]];
   const path=line.map(([x,y])=>p(x,y,-12));
   c.put({t:'stone',nm:'Runaway on the gallery behind',p:path[0],pts:path,radius:3.7,speed:17,
@@ -211,8 +226,8 @@ function deepWell(){
 }
 
 function outside(){
-  const { p,beam,trigger,piles,bracket,gallows,wheel,fall }=workings(EXIT+19,77,28);
-  scene(EXIT);
+  const { p,beam,trigger,piles,bracket,gallows,wheel,fall }=workings(ESCAPE,77,28);
+  scene(ESCAPE);
   piles(13,33,0); piles(42.45,77,9.8);
   gallows(35.9,10.8);bracket(41.7,9.8,-15);
   // The hoist breaks out into daylight. The stepped ridge continues into

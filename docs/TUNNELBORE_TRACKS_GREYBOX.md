@@ -4,17 +4,21 @@
 or choose **Tunnelbore Tracks (Grey Box)** in the development MENU.
 
 A stone sun seals the old railway. When the seal breaks, ride down to the
-winding house, climb through the flooded works and get off the last bridge
-before the span gives way. The route covers 1,403 m along the track from
-the start to the gate. It has three pursuits and eight checkpoints.
+winding house, climb through the flooded works and grind round the ore
+sink as the last boulder plunges between the rails. The route covers
+1,956.5 m along the centreline from the start to the gate. It has three
+pursuits and eight checkpoints.
 
 ## Playing the route
 
 - **Hold Down** on the railway. The camera is in front of you. Steer around
   the dark blocks in the direction of the gold arrows. The fruit marks a
-  clear line. Ride straight off white edges. All three descents work at
-  ordinary board speed without a compulsory ollie or grind. For a higher
-  line, hold **E** or **Triangle** near a raised rail and balance left or right.
+  clear line. Ride straight off white edges. The first three raised rails
+  give you optional routes around broken machinery.
+- **Hold E or Triangle** as the side walks break away on the last viaduct.
+  Aim between the gold arrows and stay on either rail until it brings you
+  back to stone. Balance with small left or right corrections. The rails
+  begin 32 m before the edge. The 98 m crossing requires a grind.
 - **Move Right** when the camera swings to the side. The stone threshold
   knocks you off the board. Spin through the checkpoint and supply boxes
   with **F** on a keyboard or **Square** on a controller.
@@ -28,23 +32,37 @@ the start to the gate. It has three pursuits and eight checkpoints.
 
 ## Along the line
 
-Distances follow the track in plan from the playable start. The twelve
+Distances follow the track in plan from the playable start. The thirteen
 numbered groups in the editor follow the same order.
 
 | From | Group | What to look for |
 | ---: | --- | --- |
-| 0 m | The buried sun | The first ball splits the stone seal and tears the roof timbers out behind you. |
-| 76 m | The runaway line | Two broken piers teach alternate steering on a sweeping bend. Both leave the centre free. |
-| 296 m | The winding house | Checkpoint 1, a practice swing over a shallow tray, then a jump between two long ladders. |
-| 373 m | The broken hoist | Checkpoint 2, a fixed ladder, a swinging cable and a suspended ladder. A counterweight lowers the way across to checkpoint 3. |
-| 476 m | The flooded cutting | Shutters slam across the track behind you. The second ball breaks through into the waterwheels. |
-| 631 m | The sluice | Follow the fruit through two wider changes of lane. Carry speed across the washed-out track. |
-| 794 m | The hanging stair | Checkpoint 4. Swing to the long ladder above the flood. A loose stone runs down a separate line behind the crossing. |
-| 879 m | The sun well | Checkpoint 5. The shutters part on a fourteen-metre ascent. Jump to a swaying ladder, a rope and a rigid ladder. |
-| 922 m | The split bridge | From checkpoint 6, use both tow ropes as the bridge comes apart. Cross the red sleepers to checkpoint 7. |
-| 1,022 m | The last train | A boulder drops down a chute. The first pillars fall across the railway as you pass. |
-| 1,172 m | The falling viaduct | Change sides one last time. The outer walkways peel away behind you. The boulder brings down the four remaining sections of track. |
-| 1,316 m | Daybreak | Checkpoint 8, one last swing and a climb into daylight. The sun gate is at 1,403 m. |
+| 0 m | The buried sun | The first ball rolls out of a blind bore, splits the stone seal and tears out the roof timbers. |
+| 76 m | The runaway line | Take the sweeping bend past three broken piers. The centre stays clear. |
+| 444 m | The winding house | Doors catch the boulder behind you. Checkpoint 1, a practice swing over a shallow tray, then a jump between long ladders. |
+| 521 m | The broken hoist | Checkpoint 2, a fixed ladder, a swinging cable and a suspended ladder. A counterweight lowers the way across to checkpoint 3. |
+| 624 m | The flooded cutting | The sluice hopper opens behind you. The stone smashes through the shutters and the timber kicker. |
+| 840 m | The sluice | Follow the fruit through the changes of lane. Carry speed across the washed-out track. |
+| 1,101 m | The hanging stair | Doors stop the second stone outside checkpoint 4. Swing to the ladder above the flood. A smaller stone runs down a chute behind the crossing. |
+| 1,186 m | The sun well | Checkpoint 5. The shutters part on a fourteen-metre ascent. Jump to a swaying ladder, a rope and a rigid ladder. |
+| 1,229 m | The split bridge | From checkpoint 6, use both tow ropes as the bridge comes apart. Cross the red sleepers to checkpoint 7. |
+| 1,329 m | The last train | The counterweight tower drops the third stone onto the railway. The pillars topple as you pass. |
+| 1,555 m | The falling viaduct | Change sides one last time. The outer walks peel away. The centre spans fall after the stone clears them. |
+| 1,725 m | The ore sink | Grind the gold rails. They fork away from the dead-end iron beams carrying the boulder. |
+| 1,888.5 m | Daybreak | Checkpoint 8, one last swing and a climb into daylight. The sun gate is at 1,956.5 m. |
+
+## Pursuit marks
+
+Each run starts when you pass the release mark. The first two end at
+the shelter threshold. The last ends where the iron beams run out, 30 m
+into the grind crossing. The gold rails continue for another 68 m over
+the open shaft before reaching the landing.
+
+| Run | Release | End | Chase distance |
+| --- | ---: | ---: | ---: |
+| Bore | 55.5 m | 444 m | 388.5 m |
+| Sluice | 654 m | 1,101 m | 447 m |
+| Counterweight | 1,353 m | 1,798.5 m | 445.5 m |
 
 ## Two detours
 
@@ -79,13 +97,20 @@ overwrite a hand edit. To try a variation, pass the drawing the path of a
 new file outside the repository. Neither the drawing nor the controller
 runs during a build.
 
+Run `node tools/tunnelbore-tracks-greybox/staging.mjs` to check the
+stone releases, a 20-second wait at each threshold and the final fall.
+This includes a sustained maximum downhill speed case. A fast skater
+can open a lead of over 160 m, so this course keeps stones visible out
+to its 370 m scenery range.
+
 Run `node tools/tunnelbore-tracks-greybox/play.mjs` for an input-only
 playthrough of the source with the gameplay animation rig. Add `--trace`
 to print time, station, lateral offset, elevation, speed and contacts.
 Use `--boxes --crystal` for the collection route, `--keys --cruise` for
 digital steering at ordinary speed, or `--recover --crystal` to retry the
-second pursuit, flooded ladder and red sleepers. The optional `--sweep`
-combines these with different approach lines, entry times and releases.
-Use `--rails` for all three raised rails at full speed. Run `--trial`
-separately to pick up the station clock and check the time at the gate
-with checkpoints disabled.
+second pursuit, flooded ladder, red sleepers and a failed jump across the
+ore sink. The optional `--sweep` combines these with different approach
+lines, entry times and releases. Use `--bypass=-1` or `--bypass=1` to pick
+a side at the sink, or `--rails` for all three optional rails and the
+required grind at full speed. Run `--trial` separately to pick up the
+station clock and check the time at the gate with checkpoints disabled.

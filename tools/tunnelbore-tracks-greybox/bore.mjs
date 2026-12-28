@@ -1,6 +1,7 @@
 // All the framing here is built from the same few flat-colour beams and
 // blocks. Nothing in a background layer can catch a rider or a grind.
-import { c, scene, draw, colours as C, WINCH, CUT, WELL, SPAN } from './survey.mjs';
+import { c, scene, draw, colours as C } from './survey.mjs';
+import { WINCH, CUT, WELL, SPAN, TRUSS, BRINK, LAND, ESCAPE, runs } from './route.mjs';
 import { range, shade, hash, rad } from '../ripcord-river-greybox/kit.mjs';
 
 const sides = [-1, 1];
@@ -79,7 +80,7 @@ function gorge(a, b, end, tone) {
     for (const side of sides) {
       if (side === 1 && (s < a + 33 || s > b - 38)) continue;
       // Sightlines across the bend to the steps on the far bank.
-      const opening = side > 0 ? Math.abs(s-217)<44 || Math.abs(s-1290)<39 : Math.abs(s-1118)<39;
+      const opening = side > 0 ? Math.abs(s-217)<44 || Math.abs(s-1694)<39 : Math.abs(s-1451)<39;
       draw('Faulted basalt', body => {
         for (let r = 0; r < 3; r++) {
           const u = side * (30 + 17 * r + hash('wall', s, side, r) * 11);
@@ -125,19 +126,44 @@ function tunnel(a, b, h) {
 
 function plug() {
   scene(0);
-  draw('The buried sun · stone plug', b => {
-    for (let row = 0; row < 6; row++) for (let i = 0; i < 6; i++) {
-      block(b, 37.5, (i - 2.5) * 3, 1 + row * 2, 2.98, 1.98, 1.05, shade(C.ink,.12*hash(row,i)));
+  // The first shot sees a banded stone in a short blind bore, through
+  // the slots in the seal. The stone rolls from rest into the masonry.
+  draw('Head of the bore', b => {
+    block(b, 19.5, 0, 6, 19, 18, 1.8, C.ink);
+    block(b, 29, 0, 15.3, 21, 2.7, 20, C.stone);
+    for (const side of sides) {
+      block(b, 29, side * 9.3, 7, 2.4, 15, 20, C.stone);
+      block(b, 29, side * 7.7, 3, 1.4, 7, 19, C.iron);
     }
+  }, { solid: true });
+  draw('The buried sun · stone plug', b => {
+    for (let row = 0; row < 7; row++) for (let i = 0; i < 6; i++) {
+      const slot = row > 0 && row < 6 && (i === 1 || i === 4);
+      if (!slot) block(b, 37.5, (i - 2.5) * 3, 1 + row * 2, 2.98, 1.98, 1.05, shade(C.ink,.12*hash(row,i)));
+    }
+    for (const side of sides) block(b, 37.5, side * 4.5, 7, .5, 10, 1.12, C.sleeper);
     sun(b, c.p(38.52, 0, 4.1), 4.3, 180, true);
-  }, { cue: { by: 'boulder', zone: zone(36), burst: 19, dust: 6, quake: .8 } });
-  tunnel(40, 106, 12.8);
+  }, { solid: true, cue: { by: 'boulder', zone: zone(38.5), burst: 19, dust: 6, quake: .8 } });
+  tunnel(40, 106, 15.6);
+  // The exposed end of the bore is cut into a daylight face above the
+  // first trestle. Keep the mouth clear of the roof timbers and the lens.
+  scene(0);
+  draw('Rock around the portal', b => {
+    b.box(c.p(60,0,0,19), [37,58,87], 0, C.cliff);
+    for (const side of sides) {
+      for (const [u,d,top] of [[16,102,73],[27,96,79],[38,87,69],[49,72,62]]) {
+        const y = top + (side > 0 ? 4 : 0);
+        b.box(c.p(d-38,u*side,0,y/2-5), [12,y+10,76], 0, u%2 ? C.stone : C.cliff);
+        b.box(c.p(d-38,u*side,0,y), [12.3,1.3,76.4], 0, shade(C.jade,-.38));
+      }
+    }
+  });
 }
 
 function arch(s, name, entry) {
   scene(s);
   // Clear the moving lens as it travels under the lintel.
-  const half = entry ? 5.8 : 8.6, top = entry ? 10.4 : 16;
+  const half = entry ? 5.8 : 8.6, top = entry ? 11.8 : 16;
   // A low aperture for a refuge. An open-topped frame where the boulder
   // breaks through behind the player. Keep the front of a side view clear.
   draw(name, b => {
@@ -155,18 +181,77 @@ function arch(s, name, entry) {
     for (const d of [-1,1]) sun(b, c.p(s + d * 2.03, 0, top + 2), 2.55, c.yaw(s) + (d > 0 ? 180 : 0), true);
   });
   if (entry) {
-    // The jambs close after the rider. They take the blow on the other side.
+    // The engine parks the stone with its nose 75 cm short of this
+    // threshold. The back of each closed door meets that exact plane.
     for (const side of sides) draw('Stone iris', b => {
-      block(b, s + .2, side * 8.9, top/2, 6.6, top, 1.7, C.stone);
-      block(b, s + 1.1, side * 6.1, top/2, .8, top, .22, C.gold);
-    }, { cue: { by: 'runner', zone: zone(s + 7), seconds: .51, ease: 'slide', quake: .32, dust: 3,
-      to: { move: [0,0,-5.65 * side] } } });
+      block(b, s + .1, side * 3.25, top/2, 6.5, top, 1.7, C.stone);
+      block(b, s + 1, side * .44, top/2, .8, top, .22, C.gold);
+      for (const h of [1.3,8.9]) block(b, s + 1, side * 3.5, h, 5.1, .6, .23, C.ink);
+      block(b, s + 1, side * 2.3, top/2, 2, 2, .28, C.jade, 45);
+    }, { solid: true, cue: { by: 'runner', zone: zone(s + 5), seconds: .36, ease: 'slide', quake: .32, dust: 1,
+      from: { move: [0,0,5.65 * side] } } });
   }
+}
+
+// Twin trapdoors open down the side walls, outside the falling stone.
+// The cue only sees a moving boulder, so nothing moves on a visit to the
+// landing above the track or when waiting for a checkpoint restart.
+function hopper({ from: s, drop }, name, tint) {
+  scene(s);
+  const h = drop + 15.5;
+  // Each tower stands on the last buttress of the gallery. Recess the
+  // lockwork into stepped banks, leaving a slot of sky behind the drop.
+  draw(name + ' · footing', b => {
+    const floor = c.y(s);
+    b.box(c.p(s - 13,0,0,floor/2-3), [22,floor+1,39],-90,C.cliff);
+    for (const side of sides) {
+      const back = side < 0 ? 8 : 0;
+      for (let j = 0; j < 4; j++) {
+        const u = side * (17 + j * 10);
+        const y = [6,15,11,22][j] + back;
+        const x = s + 3 + 4 * j;
+        const height = floor + y + 6;
+        b.box(c.p(x,u,0,height/2-6),[11,height,26+5*j],-90,j%2 ? C.stone : C.cliff);
+        block(b,x,u,y,11.4,1.3,26.4+5*j,j%2 ? C.ink : tint);
+      }
+      for (let i = 0; i < 3; i++) {
+        const y = 5 + i * 8, u = side * (16 - i*2);
+        block(b,s,u,y,9-i*2,8,11.2,tint);
+        block(b,s,u,y+3.3,9.3-i*2,1,11.6,C.ink);
+        block(b,s,u,y+3.8,9.4-i*2,.41,11.7,C.sand);
+      }
+    }
+  });
+  draw(name, b => {
+    for (const side of sides) {
+      const u = side * 9.7;
+      block(b,s,u,h/2-6,3.4,h+12,12.6,tint);
+      for (const d of [-6,6]) {
+        block(b,s+d,u,h/2,4.2,h,1.1,C.ink);
+        block(b,s+d,u,h-.7,4.8,2.2,1.8,C.sand);
+      }
+      for (const y of [3,drop-.35,drop+7.2,h-2]) {
+        block(b,s,u,y,4.44,1.1,14,C.iron);
+        block(b,s,u,y+.27,4.54,.29,14.2,C.gold);
+      }
+      block(b,s,u,drop-.48,5,1.6,3.4,C.sleeper);
+    }
+    block(b,s,0,h,25,2.3,14,C.ink);
+    block(b,s,0,h+1.4,26,.8,14.5,C.sand);
+    block(b,s,0,h+2.3,21,1.1,13.6,tint);
+    sun(b,c.p(s+7.37,0,h+.6),2.4,90,true);
+  });
+  for (const side of sides) draw(name + ' · hinged bed', b => {
+    block(b,s,side*3.86,drop-.39,7.68,.78,8,C.wood);
+    for (const d of [-3.7,0,3.7]) block(b,s+d,side*3.86,drop-.91,7.68,.45,.62,C.iron);
+    block(b,s,side*3.86,drop-.34,7.68,.44,8.17,C.gold);
+  }, { cue: { by: 'boulder', zone: [...c.p(s,0,drop+6.6),2,2,2], seconds: .28, ease: 'launch',
+    to: { turn: -90*side, axis: [1,0,0], pivot: c.p(s,side*7.7,drop-.39) } } });
 }
 
 function spillway() {
   scene(CUT);
-  const sluice = CUT + 8;
+  const sluice = CUT + 71;
   arch(sluice, 'Sluice house', false);
   // The sluice slams down first, then the next ball bursts through it.
   draw('Sluice shutters', b => {
@@ -174,24 +259,26 @@ function spillway() {
       block(b, sluice, j * 1.83, 6.8, 1.8, 14, 1, C.wood);
       for (const h of [2, 10.8]) block(b, sluice + .58, j * 1.83, h, 1.83, 1.1, .23, C.iron);
     }
-    sun(b, c.p(sluice + .95,0,6), 4.2, 90, true);
+    sun(b, c.p(sluice + .95,0,6), 4.2, c.yaw(sluice) + 180, true);
   }, { cue: { by: 'runner', zone: zone(sluice + 5), from: { move: [0,19,0] },
     seconds: .82, burst: 15, dust: 5, quake: .45 } });
 }
 
 export function bore() {
-  const ties = [[37,74],[74,173],[173,256],[256,WINCH],[WINCH+153,603],[603,750],[753.5,WELL],
-    [WELL+186,1140],[1140,1278],[1278,1340]];
+  const ties = [[37,74],[74,173],[173,256],[256,WINCH],[WINCH+153,783],[783,1010],[1013.5,WELL],
+    [WELL+186,1483],[1483,1685],[1685,TRUSS],[TRUSS+39,BRINK-30],[LAND,ESCAPE]];
   for (const [a,b] of ties) sleepers(a,b);
   plug();
-  viaduct(103, 333, -1);
-  gorge(93, 321, -3, C.cliff);
+  viaduct(103, WINCH - 7, -1);
+  gorge(93, WINCH - 19, -3, C.cliff);
   arch(106, 'Mouth of the mine', false);
   arch(WINCH, 'Winch doors', true);
+  hopper(runs[1], 'Sluice hopper', C.jade);
   spillway();
-  viaduct(526, 831, 15);
-  gorge(530, 830, 13, '#2f5a67');
+  viaduct(CUT + 6, WELL - 7, 15);
+  gorge(CUT + 10, WELL - 8, 13, '#2f5a67');
   arch(WELL, 'The well doors', true);
-  viaduct(SPAN + 7, 1338, 2);
-  gorge(1094, 1328, 1, '#675652');
+  hopper(runs[2], 'Counterweight tower', C.rust);
+  viaduct(SPAN + 7, TRUSS - 2, 2);
+  gorge(SPAN + 28, TRUSS - 12, 1, '#675652');
 }

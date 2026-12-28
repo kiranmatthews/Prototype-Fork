@@ -21722,3 +21722,47 @@ Another MAX/native run took the fork with 39 boxes, banked all
 finished with the crystal and box gem at 203/203. No deaths or
 console errors. Level checks, the build and the release size
 check passed.
+
+## 2026-12-28 — Tunnelbore Tracks (Grey Box), the ore sink
+
+**16 minutes 16 seconds to the first playable finish** (20:35:54 to
+20:52:10 UTC). The pilot took the optional rails and reached the gate
+before the clearance and camera passes.
+
+Each [pursuit](TUNNELBORE_TRACKS_GREYBOX.md#pursuit-marks) is 50% longer
+from its release mark to the shelter or the drop. The three distances
+are 388.5 m, 447 m and 445.5 m. The first stone waits behind a slotted
+seal. The other two sit on trapdoors above the railway, beyond the
+refuges. A pair of sliding doors takes the impact at each shelter.
+The smaller stone in the sun well comes out of a covered chute.
+
+The last stone rides two exposed iron beams out over the ore sink.
+Hold grind between the arrows to catch either gold bypass. The rails
+start 32 m before the deck ends. They fork around the stone's fall
+and cross 98 m of open shaft while the centre beams stop after 30 m.
+The route from spawn to the gate now measures 1,956.5 m.
+
+A sustained downhill-speed test opened a 173 m lead. Tunnelbore sets
+the chase draw distance to 370 m so the stones stay visible through
+the long shots. Other courses keep the 160 m default. The movement
+settings, campaign level and bonus room are unchanged.
+
+The staging check held at each threshold for 20 seconds. Both stones
+stayed outside and the third fell entirely inside the open shaft.
+A charged jump without grinding missed and returned to checkpoint 7.
+An input run took all three optional rails and the south bypass with
+all 31 main-route boxes and the crystal. The station clock stopped at
+2:45.22 on a separate trial.
+
+All six runs in the input sweep reached the gate. Both keyboard
+approaches cleared the fork at cruising speed. The recovery run
+missed at checkpoints 3, 4, 6 and 7 and finished with the crystal.
+Level validation, the production build and the release-size check
+passed. The bundled greybox and bonus room match their editor sources.
+
+The MAX/native production run opened the level through the MENU,
+checked K and L, and respawned at checkpoint 4 after a pit fall.
+A fresh run reached the gate with all 31 boxes and the crystal
+without a death or console error. Of 5.3 seconds grinding above the
+shaft, 2.77 seconds were under pursuit. The stones stayed at least
+65 cm outside the thresholds even as they settled against the doors.

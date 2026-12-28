@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { withSkateRuntime } from '../jungle-cup-harness.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
 import { pilot } from './pilot.mjs';
+import { WINCH, CUT, WELL, BRINK, LAND, ESCAPE } from './route.mjs';
 
 const flag = name => process.argv.includes('--' + name);
 const id = 'tunnelbore-tracks-greybox';
@@ -14,14 +15,14 @@ const options = { cruise: flag('cruise'), keys: flag('keys'), boxes: flag('boxes
 assert(!options.rails || !(options.keys || options.cruise), 'The rail run uses analogue balance at full speed');
 assert(!options.trial || !(options.boxes || options.crystal || options.recover),
   'The trial clock disables checkpoints and collectibles');
-for (const key of ['swing', 'hold', 'early', 'approach', 'offset']) {
+for (const key of ['swing', 'hold', 'early', 'approach', 'offset', 'bypass']) {
   const arg = process.argv.find(k => k.startsWith('--' + key + '='));
   if (arg) options[key] = Number(arg.split('=')[1]);
 }
 const cases = flag('sweep') ? [
   { boxes: true, crystal: true },
-  { cruise: true, keys: true, approach: -3.8 },
-  { cruise: true, keys: true, offset: 97, hold: 4, early: 1.65, swing: .35, approach: 3.8 },
+  { cruise: true, keys: true, approach: -3.8, bypass: -1 },
+  { cruise: true, keys: true, offset: 97, hold: 4, early: 1.65, swing: .35, approach: 3.8, bypass: 1 },
   { keys: true, hold: 5, early: .55, swing: .85, offset: 61 },
   { cruise: true, boxes: true, crystal: true, hold: 7, offset: 222, early: .9, swing: .53 },
   { crystal: true, recover: true, offset: 39 },
@@ -33,12 +34,13 @@ console.warn = (...args) => {
   if (!String(args[0]).includes('Crate sculpt could not load')) warn(...args);
 };
 
-// Stop on a pursuit, climb off the bottom of a ladder, and wait for a
-// sleeper to break. Reverse and replay the missed section from its marker.
+// Fail a chase, a ladder, a sleeper and the ore sink. The last attempt
+// charges an ollie and jumps from the edge without ever holding grind.
 function miss(cp, s, ladder) {
-  if (cp === 3 && s > 566) return { y: 1 };
+  if (cp === 3 && s > CUT + 65) return { y: 1 };
   if (cp === 4 && ladder === 4) return { y: -1 };
-  if (cp === 6 && s > 1003) return {};
+  if (cp === 6 && s > WELL + 165) return {};
+  if (cp === 7 && s > BRINK - 74) return { y: -1, jump: true };
 }
 
 await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => {
@@ -51,6 +53,12 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
   const checkpoint = () => l.checkpoints.indexOf(l.activeCheckpoint) + 1;
   const fixtures = data.components.filter(k => k.t === 'mesh' && k.cue);
   assert.equal(l.setPieces.bodies.length, fixtures.length);
+  for (const [i, original] of [259, 298, 297].entries()) {
+    const actor = course.actors[i], end = course.shelters[i]?.entry ?? course.finish;
+    assert(Math.abs(end - actor.cue - original * 1.5) < .1, 'Chase length ' + (i + 1));
+    assert(!actor.rolling, 'Show the waiting stone before its release');
+    if (i) assert(actor.start - actor.stone.r > course.shelters[i-1].exit, 'Chute outside the shelter');
+  }
   for (const test of cases) {
     console.log('Run', JSON.stringify(test));
     p.setCampaignRelics({ crystal: false, gem: false, combo: false });
@@ -64,7 +72,7 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
     scene.updateMatrixWorld(true);
     assert(!p.hasCrystal && !l.crystalPickup.collected && !checkpoint());
     let n = 0, previous = {}, drive = pilot(test), last, dead = false, failure;
-    let highest = 0, still = 0, cp = 0;
+    let highest = 0, still = 0, cp = 0, ridden = 0, lastOnRail = 0, missedSink = false;
     const retries = new Set(), touched = new Set(), grinds = new Set();
     const margin = course.actors.map(() => Infinity);
     const time = () => (n * dt).toFixed(2);
@@ -91,6 +99,13 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
       const s = course.project(p.pos), actor = course.actors[course.stage];
       const ladder = l.ladders.indexOf(p.heldLadder), rope = l.ropeSwings.indexOf(p.ropeObj);
       if (test.recover && !retries.has(cp) && !failure) failure = miss(cp, s, ladder);
+      if (s >= actor.cue - 12 && s < ESCAPE && ['waiting','dropping','chasing'].includes(actor.phase))
+        assert(actor.stone.mesh.visible, 'Hidden pursuit at ' + describe());
+      for (const [i, room] of course.shelters.entries()) {
+        if (s < room.entry || s > room.exit) continue;
+        const stone = course.actors[i].stone;
+        assert(course.project(stone.mesh.position) + stone.r < room.entry - .6, 'Stone inside refuge');
+      }
       if (actor.phase === 'chasing' && !failure) {
         margin[course.stage] = Math.min(margin[course.stage], s - actor.progress);
       }
@@ -98,9 +113,19 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
       const state = ladder >= 0 ? 'L' + ladder : rope >= 0 ? 'R' + rope : rail ? 'raised rail'
         : p.isBailing ? 'dismount' : p.state + (p.freeSkate ? ' board' : '');
       if (ladder >= 0 || rope >= 0) touched.add(state);
-      if (test.rails && p.isBailing) assert([340,838,1379].some(end => s > end - 1 && s < end + 17),
+      if (test.rails && p.isBailing) assert([WINCH,WELL,ESCAPE].some(end => s > end - 1 && s < end + 17),
         'Unplanned dismount at ' + describe());
       if (rail && p.grindTime > .5) grinds.add(p.grindRail);
+      if (rail && s >= BRINK - 30 && s <= LAND) {
+        if (!lastOnRail) assert(actor.phase === 'chasing' && actor.stone.mesh.visible, 'Grind under pursuit');
+        if (lastOnRail) ridden += s - lastOnRail;
+        lastOnRail = s;
+      } else lastOnRail = 0;
+      if (failure && cp === 7) {
+        assert(!rail && s < LAND, 'No jump-only escape');
+        if (s >= BRINK - 31) failure.jump = false;
+        if (s > BRINK - 30 && p.pos.y < course.sample(s).y - 8) missedSink = true;
+      }
       if (flag('trace') && (n % 24 === 0 || last !== state))
         console.log(describe(), state, actor.phase, cp);
       last = state;
@@ -140,12 +165,16 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
       console.log('Trial', elapsed.toFixed(2), 'seconds');
     }
     assert.equal(p.hasCrystal, !!test.crystal);
-    if (test.rails) assert.equal(grinds.size, 3, 'Ride all three raised rails');
+    assert(ridden > 96, 'Grind across the full ore sink');
+    if (test.rails) assert.equal(grinds.size, 4, 'Ride the optional rails and one bypass');
     if (test.boxes) {
       assert.equal(remaining, 0);
       assert.equal(p.cratesBroken, l.totalCrates - l.bonusCrateTotal, 'Crates banked on the main line');
     }
-    if (test.recover) assert.deepEqual([...retries], [3, 4, 6]);
+    if (test.recover) {
+      assert(missedSink, 'An ollie without grinding must fall into the ore sink');
+      assert.deepEqual([...retries], [3, 4, 6, 7]);
+    }
     for (let i = 0; i < l.ropeSwings.length; i++) assert(touched.has('R' + i), 'Missed rope ' + i);
     for (let i = 0; i < l.ladders.length; i++) {
       if (i !== 8 || test.crystal) assert(touched.has('L' + i), 'Missed ladder ' + i);
@@ -157,6 +186,8 @@ await withSkateRuntime(async ({ player: p, level: l, scene, CONST, server }) => 
       if (body.phase === 'ready') unplayed.push(name);
       if (/^(Shearing span|Folding walk)/.test(name)) assert(!body.solid, 'The last truss must fall');
       if (name.includes('drawbridge')) assert(body.solid, 'The bridge must land');
+      if (name === 'Stone iris') assert(body.solid, 'Shelter doors must close');
+      if (name === 'Ore chute') assert(!body.solid, 'The boulder breaks the kicker');
     });
     assert.deepEqual(unplayed, [], 'Every set piece should fire');
   }

@@ -1,12 +1,14 @@
-// Controller for the initial drawing. All steering and jump choices are
+import { route } from './route.mjs';
+
+// Controller for the greybox. All steering and jump choices are
 // made from the live pose. The same controller runs in the browser.
 export function pilot({ early = 1.1, hold = 5, swing = .68, cruise = false, crystal = false,
-  boxes = false, keys = false, approach = 0, trial = false, rails = false } = {}) {
-  const lane = [[0,0],[115,0],[143,2.5],[166,1.5],[204,-2.5],[237,-2.6],[270,1.4],[310,.6],
-    [331,0],[530,0],[560,-2],[585,-3.2],[617,.3],[671,.7],[710,3.4],[741,3.5],[760,1.1],[784,-3.4],
-    [799,-3.1],[828,0],[1126,0],[1166,-3.55],[1197,-2.1],[1234,3.45],[1257,3.5],[1294,-.5],[1353,0]];
+  boxes = false, keys = false, approach = 0, trial = false, rails = false, bypass = 0 } = {}, layout = route) {
+  const { WINCH, WELL, BRINK, LAND, ESCAPE } = layout;
+  const lane = layout.lines.flat();
   const target = s => {
-    if (approach && [340, 838, 1379].some(end => s > end - 37 && s < end + 10)) return approach;
+    if (s > BRINK - 105 && s < BRINK - 28) return bypass * 1.6;
+    if (approach && [WINCH, WELL, ESCAPE].some(end => s > end - 37 && s < end + 10)) return approach;
     const i = lane.findIndex(([a]) => a > s);
     if (i <= 0) return 0;
     const [a,u] = lane[i-1], [b,v] = lane[i];
@@ -14,10 +16,12 @@ export function pilot({ early = 1.1, hold = 5, swing = .68, cruise = false, crys
   };
   const clamp = (n, cap = 1) => Math.max(-cap, Math.min(cap, n));
   // Start steering, hold grind, ride out, offset from the track centre.
-  const lines = [[168,180,237,-7.35], [578,626,678,-4], [1090,1142,1209,-4.65]];
+  const lines = [[168,180,237,-7.35], [755,808,866,-4], [1421,1490,1562,-4.65]];
   const jumps = new Set();
   let frame = 0, spin = -100, pop = -100, grab = 0, held = null, returning = false, steer = 0;
-  function walk(p, l, s) {
+  function walk(p, l, station) {
+    const start = station >= ESCAPE - 1 ? ESCAPE : station >= WELL - 1 ? WELL : WINCH;
+    const s = station - start;
     const grip = p.heldLadder ?? p.ropeObj;
     if (held !== grip) { held = grip; grab = frame; }
     if (grip) {
@@ -29,25 +33,26 @@ export function pilot({ early = 1.1, hold = 5, swing = .68, cruise = false, crys
       return p.heldLadder ? { y: 1 } : {};
     }
     const go = { x: 1 };
-    for (const at of [356,362,390,418,423,486,854,860,925,964,969.5,1020,1395,1433]) {
+    for (const at of start === WINCH ? [16,22,50,78,83,146] :
+      start === WELL ? [16,22,87,126,131.5,182] : [16,54]) {
       if (s > at - 1.45 && s < at + .3 && p.grounded && frame - spin > 25) spin = frame;
     }
     if (p.grounded && frame - spin > 28 && p.speed < .2 && !p.isBailing) spin = frame;
     go.spin = frame - spin < 5;
-    for (const at of [374,872,981,1412]) {
-      if (p.grounded && s >= at - early - hold * .15 && s < at && !jumps.has(at)) {
-        jumps.add(at); pop = frame + hold;
+    for (const at of start === WINCH ? [34] : start === WELL ? [34,143] : [33]) {
+      if (p.grounded && s >= at - early - hold * .15 && s < at && !jumps.has(start + at)) {
+        jumps.add(start + at); pop = frame + hold;
       }
     }
-    if (p.grounded && [403,434,937].some(at => Math.abs(at - s) < .67)) {
+    if (p.grounded && (start === WINCH ? [63,94] : start === WELL ? [99] : []).some(at => Math.abs(at - s) < .67)) {
       go.y = 1; go.x = 0;
     }
-    if (crystal && s > 937 && s < 958 && p.pos.y > 60) {
-      if (!l.crystalPickup.collected && (s > 952.6 || returning)) {
+    if (crystal && start === WELL && s > 99 && s < 120 && p.pos.y > 60) {
+      if (!l.crystalPickup.collected && (s > 114.6 || returning)) {
         returning = true;
         go.x = -1;
-        if (p.grounded && s < 953.7 && !jumps.has('back')) { jumps.add('back'); pop = frame + hold; }
-      } else if (l.crystalPickup.collected && s < 947 && s > 944.8 && p.grounded && !jumps.has('out')) {
+        if (p.grounded && s < 115.7 && !jumps.has('back')) { jumps.add('back'); pop = frame + hold; }
+      } else if (l.crystalPickup.collected && s < 109 && s > 106.8 && p.grounded && !jumps.has('out')) {
         jumps.add('out'); pop = frame + hold;
       }
     }
@@ -67,10 +72,13 @@ export function pilot({ early = 1.1, hold = 5, swing = .68, cruise = false, crys
       if (u < -1.25 && frame - spin > 28) spin = frame;
       return { x: u < -4 ? 0 : 1, spin: frame - spin < 5 };
     }
+    const crossing = s > BRINK - 67 && s < LAND + 7;
+    if ((crossing || rails) && p.state === 'grind') {
+      const counter = -3.2 * p.balance - .18 * p.balanceVel;
+      const x = keys ? (Math.abs(counter) < .38 ? 0 : Math.sign(counter)) : clamp(counter, .9);
+      return { x, y: -1, jump: !cruise, grind: true };
+    }
     if (rails) {
-      if (p.state === 'grind') return {
-        x: clamp(-3.2 * p.balance - .18 * p.balanceVel, .9), y: -1, jump: true, grind: true,
-      };
       const line = lines.find(([from,,end]) => s > from && s < end);
       if (line) {
         const x = p.grounded ? clamp((u - line[3]) * .143, .74) : 0;
@@ -81,6 +89,6 @@ export function pilot({ early = 1.1, hold = 5, swing = .68, cruise = false, crys
     const error = u - target(s + d);
     if (keys && frame % 6 === 0) steer = Math.abs(error) < 1.05 ? 0 : Math.sign(error);
     const x = !p.grounded ? 0 : keys ? steer : clamp(error * 1.55 / d, .74);
-    return { x, y: keys ? -1 : -Math.sqrt(1-x*x), jump: p.freeSkate && !cruise };
+    return { x, y: keys ? -1 : -Math.sqrt(1-x*x), jump: p.freeSkate && !cruise, grind: crossing };
   };
 }
