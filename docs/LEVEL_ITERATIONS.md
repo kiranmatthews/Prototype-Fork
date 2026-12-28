@@ -20870,3 +20870,26 @@ finish, with no console errors. `node tools/test-conveyor-chutes.mjs` checks
 two circuits in either direction, a rotated Z belt, breaking a support
 during descent, and soft and hard resets. A rider on a steel crate stepped
 onto the deck at the intake and stayed there while the crate returned.
+
+## 2026-12-28 — Grind the current in Waterfall Climb (Grey Box)
+
+**About 12 minutes from the request to two playable crossings.**
+At Kingfisher Pool the camera swings out over the left bank. Run up
+on the right, grind across the current and jump as the double orange
+band reaches the board. The second bar trails the first by half a
+second and carries the rider towards the boxes on the left bank.
+A fresh pair arrives every 3.2 seconds.
+
+Salmon Run turns the same move against the flow. Brake on stone after
+the moss and link three grinds to reach the spring leaf. A bar rises
+beside the flower every 4.9 seconds. Ripples mark the next arrival.
+The outgoing bar sinks and lets go of the rider before it returns
+upstream. Both crossings use the ordinary grind, balance and jump inputs.
+
+The keyboard pilot took all 100 main boxes and the crystal, including
+all 12 downhill boxes on the board. The stopwatch route earned gold
+in 3:04.38 against 3:25. In MAX/native Chromium a missed transfer cost
+one life and returned the rider to the launch checkpoint. The retry
+linked two catches. The upper run linked three and reached the next
+checkpoint off the flower. The rail inspector round trip, restore and
+finish gate passed with no console errors.

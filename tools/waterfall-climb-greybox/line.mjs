@@ -5,7 +5,7 @@ import { FALLS, MILL, UPPER, CROWN, LOCK, FOUNTAIN, frame, project } from './cou
 const clamp = (n, max = 1) => Math.min(max, Math.max(-max, n));
 const val = v => typeof v === 'function' ? v() : v;
 
-function* play(p, l, { from = 1, all = false, board = false, keys = false, high = false, late = 0, mark = () => {} } = {}) {
+function* play(p, l, { from = 1, all = false, board = false, keys = false, high = false, late = 0, entry = 0, mark = () => {} } = {}) {
   // Read positions in metres along and across the same bends as the water.
   // Only the actual projected position advances the pilot. On the turning
   // aprons a held Up is north, not down the river, so roll the stick too.
@@ -99,6 +99,40 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
     yield* until(i => s() > a + 1, i => ({ ...go(b), spin: i % 20 < 5 }));
     yield* leap(end, b);
   }
+  // Approach a moving bar from dry stone. Once on the steel, charge a
+  // pop, release at the double band and re-press Grind in the next air.
+  function* current(upper) {
+    const lane = upper ? 0 : 2.15, edge = upper ? 33.5 : 226;
+    yield* stop(upper ? 29.6 : 220, lane);
+    const first = upper ? 'Salmon · upstream' : 'Kingfisher · first catch';
+    const bars = l.movingRails.filter(m => m.rail.object.userData.sourceName?.startsWith(first));
+    yield* until(() => bars.some(m => {
+      const { x, z } = m.rail.points[0];
+      const q = project(x, z, locate().d);
+      const distance = upper ? q.d - origin - edge : q.u - lane;
+      // Leave room to run up. Vary the start relative to this live bar
+      // independently of the clock at which the player reached the ledge.
+      const target = (upper ? 6.96 : 4) - entry * Math.abs(m.lastDelta.x);
+      return distance >= target && distance < target + .1;
+    }), () => ({}));
+    yield* run(edge - 1.6, lane);
+    for (let i = 0; i < 5 + late; i++) yield { ...go(lane), jump: true };
+    yield go(lane);
+    let previous;
+    for (let bar = 0; bar < (upper ? 3 : 2); bar++) {
+      yield* until(() => p.state === 'grind', i => ({ ...(bar ? {} : go(lane)), grind: i >= 9 }), 75);
+      const rail = p.grindRail;
+      if (!rail?.floating || previous === rail || p.comboMult < bar + 1)
+        throw Error('Missed floating rail combo at catch ' + (bar + 1));
+      previous = rail;
+      const left = () => p.grindDir > 0 ? rail.totalLength - p.grindT : p.grindT;
+      yield* until(() => left() < .87, () => ({ jump: true }), 150);
+      if (p.grindRail !== rail) throw Error('Washed out on rail ' + (bar + 1));
+      yield {};
+    }
+    yield* until(() => p.grounded, () => stick(1), 185);
+    yield* until(() => !p.freeSkate, () => ({ grab: true }));
+  }
   if (from <= 1) {
     mark(1);
     yield* leap(37); yield* leap(46);
@@ -127,13 +161,9 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
   }
   if (from <= 3) {
     mark(3);
-    const q = m('Returning boat');
-    yield* stop(223);
-    yield* until(() => along(q) < 233.2 && approaching(q), () => ({}));
-    yield* leap(226);
-    yield* until(() => along(q) > 241, () => ride(q, .2));
-    yield* leap(() => along(q) + 3.4);
-    yield* run(255); yield* leap(263, -1.5);
+    yield* current(false);
+    if (all) yield* stop(258, -2.15);
+    yield* leap(263, -1.5);
     yield* leap(271.45, -1.5); yield* leap(280, -1.5);
     yield* leap(288, -1.5, -.75);
   }
@@ -250,7 +280,7 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
   origin = CROWN;
   if (from <= 15) {
     mark(15);
-    yield* leap(45); yield* leap(53.9, 0, 0, { spin: true }); yield* leap(62.8, 0, 0, { spin: true });
+    yield* current(true);
   }
   if (from <= 16) {
     mark(16);
@@ -307,6 +337,6 @@ export function* inputs(p, l, options = {}) {
     spinning = spin;
     frame++;
     const scale = Math.max(1, Math.hypot(x, y));
-    yield { moveX: x / scale, moveY: y / scale, jumpHeld: !!q.jump, spinHeld: !!spin, grabHeld: !!q.grab };
+    yield { moveX: x / scale, moveY: y / scale, jumpHeld: !!q.jump, grindHeld: !!q.grind, spinHeld: !!spin, grabHeld: !!q.grab };
   }
 }

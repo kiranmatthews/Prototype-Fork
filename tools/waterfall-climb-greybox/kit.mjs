@@ -107,6 +107,18 @@ export function reach(level, origin, side = false) {
       ...motion, speed: TAU / period, yaw: yaw(s), spin, bounce, ...leaf(width, depth, !!bounce, side),
     });
   }
+  // In the lower pool the stream runs across the shot. In profile the
+  // same current runs towards the rider. Each stagger is one more bar.
+  function stream(name, s, water, len, count, pitch, speed, lag = 0) {
+    const travel = count * pitch;
+    for (let i = 0; i < count; i++) {
+      add('rail', name + ' · ' + (i + 1), {
+        p: point(s, water + 1), len, yaw: side ? 90 : 0, floating: true, wobble: side ? .6 : .42,
+        axis: 'x', travelSign: -1, amp: travel / 2, speed: TAU * speed / travel,
+        phase: TAU * (i / count - lag / travel),
+      });
+    }
+  }
   function pool(nm, a, b, y, width = side ? 22 : 45, spillTo) {
     // The rendered sheet and the polygonal pit use identical cross-sections.
     add('pit', nm + ' · water contact', { ...slab(a, b, y - .25, width, 0, 1), invisible: true });
@@ -168,7 +180,7 @@ export function reach(level, origin, side = false) {
   // A curtain is a bank of long, flat strips. Use narrower streams between the playable ledges,
   // and broad falls to show the room that the next spring climbs.
   function falls(nm, a, b, bot, top, u, cue) {
-    const face = (rgb, l, r, y, h, offset) => side ? flank(rgb, l, r, y, h, u + offset) : front(rgb, u - offset, y, h, l, r);
+    const face = (rgb, l, r, y, h, offset) => side ? flank(rgb, l, r, y, h, u - Math.sign(u) * offset) : front(rgb, u - offset, y, h, l, r);
     const quads = [face(0x77cde6, a, b, bot, top, 0)];
     for (let i = 0; i < 8; i++) {
       const w = (b - a) / 9, start = a + (i + .35) * w;
@@ -226,7 +238,7 @@ export function reach(level, origin, side = false) {
   }
   const shove = (nm, s, y, u = 0) => add('enemy', nm, { p: point(s, y, u), foe: 'shover', range: 0, speed: 0, windup: .7, recovery: 1.5, wake: 18 });
   const sluice = (nm, s, y, u, l, w, hold) => add('spinbridge', nm, { p: point(s, y, u), s: [l, .4, w], yaw: 90 - heading(origin + s), cycle: .35, hold, tex: 'solid', color: wood });
-  return { add, scene, point, rock, block, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, shove, sluice, shift };
+  return { add, scene, point, rock, block, post, moss, lily, pool, stream, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, shove, sluice, shift };
 }
 
 export function json(level) {
