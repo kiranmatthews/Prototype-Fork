@@ -199,6 +199,32 @@ export function sounding({ reset, tick, p, l }) {
   }
   assert(nets>0 && nets<22,'check both exits over the net');
   console.log('Sounding line to high walk',nets,'up the web',22-nets,'over the top');
+
+  // A player arriving on the left can clear the weight in one jump,
+  // run off its lid and take the same swing. Check the two distinct
+  // landings, including room to charge a new jump before the rope.
+  const lane = -2.62;
+  for (const hold of [4, 7, 10]) {
+    for (const mark of [133.6, 134.3, 135.05, 135.8, 136.55]) {
+      const press = pilot({rigging:true, rails:true});
+      reset(portPoint(132.75,lane,1.38));
+      let start = Infinity, cap = 0, run = 0, swung = false;
+      for (let i=0; i<500; i++) {
+        const {s,u} = survey(port,p.pos);
+        if (s >= 172) break;
+        if (s >= mark) start = Math.min(start,i);
+        if (p.grounded && Math.abs(p.pos.y-3.19)<.04 && s<143) cap++;
+        if (cap && p.grounded && Math.abs(p.pos.y-1.32)<.04 && s>142.4) run++;
+        const x = Math.max(-.42,Math.min(.42,(lane-u)/2));
+        tick(s>=140 ? press(p,l) : {x, y:Math.sqrt(1-x*x), jump:i>=start && i<start+hold});
+        swung ||= !!p.ropeObj;
+        assert(p.state!=='dead' && !p.isBailing,'missed the weight');
+      }
+      assert(cap>=12 && run>=30 && swung && survey(port,p.pos).s>=172 && p.grounded,
+        'missed the step or its exit with hold '+hold+' at '+mark);
+    }
+  }
+  console.log('15 weight jumps and running catches');
 }
 
 // Ride the lift, reverse across both yards, then turn again on the

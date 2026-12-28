@@ -69,7 +69,12 @@ export function quay() {
   moving('Cross sling', 122.1, 128.6, .9, 6.8, -1.6, { axis: 'x', amp: 2.25, speed: 1.18, phase: .32 });
   arc(127.3, 133.65, .9, 1.32, -1.1, .2);
   floor('The weighbeam', 131.65, 153.5, 1.32, 10, .45);
-  stack(d, 'Stone weight', 138.5, 146.8, -2.8, 3.5, 1.32, 4.6);
+  // Steer outside the load for the cases or hop up on its cap. Leave
+  // a full run to the left-hand rope after the load clears the camera.
+  stack(d, 'Stone weight', 137.85, 142.35, -2.8, 3.5, 1.32, 1.65);
+  put('platform', 'Weighbeam · cap', point(140.1,-2.8,3.08), {
+    s: [3.54,.22,4.58], color: C.plank, tex: 'solid',
+  });
   load('Weigh twice · under cover', 142, 2.36, 1.32, ['wmw', ' w']);
   lip(153.5, 1.32, 6.7, 1.55);
   arc(152, 158.5, 1.32, 1.62, 1.6, 1.7);

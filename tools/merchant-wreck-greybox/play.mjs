@@ -1,6 +1,6 @@
 // Exercise the greybox with the real Player and Level, through controls alone.
 //   node tools/merchant-wreck-greybox/play.mjs [trial.json] [--collect|--rails] [--retries] [--trace]
-//   node tools/merchant-wreck-greybox/play.mjs --rigging [--keys]
+//   node tools/merchant-wreck-greybox/play.mjs --rigging [--keys | --collect]
 //   node tools/merchant-wreck-greybox/play.mjs --keys
 //   node tools/merchant-wreck-greybox/play.mjs --ride-out
 //   node tools/merchant-wreck-greybox/play.mjs --timing
@@ -36,8 +36,8 @@ const id = 'merchant-wreck-greybox', trace = args.includes('--trace');
 const recover = args.includes('--recover');
 const rideOut = args.includes('--ride-out');
 const rigging = args.includes('--rigging');
-assert(!rigging || !args.some(a => ['--timing', '--trial', '--sweep', '--collect', '--recover', '--retries', '--ride-out'].includes(a)),
-  'The rigging run climbs for the crystal and takes every high wire. Use --rigging with or without --keys.');
+assert(!rigging || !args.some(a => ['--timing', '--trial', '--sweep', '--recover', '--retries', '--ride-out'].includes(a)),
+  'Use --rigging for the high wires, --rigging --keys for keyboard or --rigging --collect for all five transfers.');
 assert(!rideOut || !args.some(a => ['--timing', '--trial', '--keys', '--sweep', '--collect', '--recover', '--retries'].includes(a)),
   'The mounted finish takes the cable route. Use --ride-out on its own.');
 assert(!recover || !args.some(a => ['--timing', '--trial', '--keys', '--sweep', '--rails', '--retries'].includes(a)),
@@ -73,7 +73,8 @@ const cases = args.includes('--sweep') ? sweep() : args.includes('--trial') ? [
   { early: .73, hold: 6, offset: 147, ...collect, ollie: .4 },
   { early: 1.53, hold: 5, offset: 208, ...collect, ollie: -.4 },
 ] : [{
-  ...(recover || args.includes('--collect') ? collect : { crystal: rigging }), rails: rigging || rideOut || args.includes('--rails'), rigging, rideOut,
+  ...(recover || args.includes('--collect') ? collect : { crystal: rigging }),
+  rails: (rigging && !args.includes('--collect')) || rideOut || args.includes('--rails'), rigging, rideOut,
   retries: args.includes('--retries'), keys: args.includes('--keys'),
 }];
 

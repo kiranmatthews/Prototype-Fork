@@ -333,6 +333,20 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
   const sounding = [[141,1.38],[147,-.6],[152,-2.76],[164,-2.77],[172,-2.56]];
   let gripping = 0, launched = 0;
   function counterweight(p, s, u) {
+    // Take the lid and still collect the four cases. Turn just before the far
+    // edge so the spin starts on the deck, then cut back across to the rope.
+    if (boxes && !done.has('past weight')) {
+      if (p.grounded && p.pos.y > 3.14 && s < 144) done.add('on weight');
+      if (s < 141.48) {
+        const x = clamp((-2.43 - u) / 2.41, .8);
+        return { x, y: Math.sqrt(1 - x*x), jump: s > 134.11 && s < 134.95 };
+      }
+      if (!done.has('on weight')) throw Error('Missed the timber cap');
+      const y = clamp((143.22 - s) / 2.08, .65);
+      tap(u, .86, 'spin weight', p.grounded, () => { lastSpin = step; });
+      if (u > 2.17) done.add('past weight');
+      return { x: Math.sqrt(1 - y*y), y, spin: step < lastSpin + 6 };
+    }
     if (p.ladderGrip) return { y: 1 };
     if (p.state === 'rope') {
       const low = p.pos.y < 5.02;
@@ -393,7 +407,7 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
       }
       return { y: 1, ...walk(p, s, [], x < -1.8 ? [546.86] : [], 'q') };
     }
-    if (rigging && s >= 140 && s < 171) return counterweight(p, s, x);
+    if (rigging && (boxes ? s > 128.4 : s >= 140) && s < 171) return counterweight(p, s, x);
     // Wait on fixed ground for the descending sling. Jump off it on the way up.
     const lift = l.movers[1];
     if (s >= 148.7 && s < 151 && (lift.mesh.position.y > 3.36 || lift.lastDelta.y > 0) && !done.has('board')) return {};

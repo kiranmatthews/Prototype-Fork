@@ -21410,6 +21410,25 @@ crates in the unchanged Ledger, returned for the manifest and finished
 with 187 of 187, the crystal and the clear gem. The browser logged no
 errors.
 
+### The weighbeam on the first bend
+
+**Five minutes from spotting the obstruction to the first playable fix.**
+Cutting left for the sounding line brought the stone weight between
+the camera and the player for 23 frames at 30 fps. I shortened the load
+from 8.3 m to 4.5 m and put a walkable lid 1.87 m above the floor. This
+keeps the approach to the crates on the right and gives the left line
+a step up. The camera stays on the bend.
+
+All 15 combinations of jump timing and hold length landed on the lid,
+ran off onto the deck and caught the swing. Of 22 approaches from the
+deck, 19 went up the web and three cleared it. The previous high route
+still matched its 12,747 simulation steps and the timing of each cue.
+
+The new `--collect --rigging` run turns right at the end of the lid, lands
+just beyond the boxes and spins back through all four. It finished in
+3:55.28 with five swings, five different nets or ladders, all five spine
+transfers, the crystal and all 152 boxes on the main course.
+
 ## 2026-12-28 — Monkey Luke, a sneeze in the halfpipe
 
 **56 minutes from request to the first playable browser pass** (09:26:49

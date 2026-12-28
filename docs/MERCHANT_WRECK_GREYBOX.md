@@ -65,9 +65,19 @@ something they just saw moving. The split mast asks for a jump in the middle of
 the same idea. At the bowsprit it happens at board speed.
 
 **104–212 · Move a little, then commit.** Cross the first sling from the left at
-119. Take its far edge at 128.6. Skirt the weight on the right. The four cases here
-buy a view of the counterweight and time to check the ascending sling. From the stripe
-at 153.5, jump as it nears bottom. Get off at 164.1 on the way up.
+119. Take its far edge at 128.6. Skirt the weight on the right to spin through
+four cases and check the ascending sling. Jump from the stripe at 153.5 as the
+sling nears bottom. Get off at 164.1 on the way up.
+
+On the left you can jump up onto the weight. Its timber cap starts at
+137.81, stands 1.87 m above the deck and ends 11.11 m before the launch.
+Walk off the far edge. There is time to land and charge for the rope. Both
+ways past the weight give a clear view of the fork.
+
+To take both lines in one pass, turn right just before stepping off the cap.
+Land one pace beyond the stack. Spin as you cross its near corner and cut
+back left along the fruit. The knot can be above your head by the time you
+reach it. Save the double for that catch.
 
 A second trail of fruit peels left behind the weight. Follow it when the sling is
 too high. The sounding line swings between the two moving loads. Its top block
@@ -354,6 +364,7 @@ node tools/merchant-wreck-greybox/play.mjs --keys
 node tools/merchant-wreck-greybox/play.mjs --rigging --keys
 node tools/merchant-wreck-greybox/play.mjs --collect --measure --record=/tmp/wreck-cargo.json
 node tools/merchant-wreck-greybox/play.mjs --rigging --record=/tmp/wreck-high.json
+node tools/merchant-wreck-greybox/play.mjs --collect --rigging --record=/tmp/wreck-five.json
 node tools/merchant-wreck-greybox/play.mjs --collect --retries
 node tools/merchant-wreck-greybox/play.mjs --recover
 node tools/merchant-wreck-greybox/play.mjs --trial
@@ -371,6 +382,12 @@ Collect the clear gem beside the gate after the last green cases go.
 adds the sounding line on the quay and both swings above the hoist. It
 checks five different swinging ropes and the crystal. `--ride-out` skips
 the backstay, jumps to the jib from below and finishes on the board.
+
+**Five and five.** Combine `--collect --rigging` to jump onto the weight,
+spin through the cases and swing to the high walk. Ride the four hulls and
+both barges. The take reached the gate in **3:55.28** with all five swings,
+five transfers, the crystal and 152 boxes. The first landing on the spar
+came 13 ticks after it settled enough to carry a rider.
 
 `--measure` prints time on support, flight, horizontal travel, rise and type
 of contact. `--trace` prints positions. `--retries` misses once before the
@@ -408,7 +425,7 @@ node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crow
 | Option | What to look for |
 | --- | --- |
 | `--lifts` | One continuous interval for a clean landing on each of the up sling and royal hoist. |
-| `--sounding` | A jump to the swinging counterweight. Climb the net on a low exit or jump straight onto the high walk. |
+| `--sounding` | Jump to the swinging counterweight from the deck and via the weight. Check both landings, the catch and the exit over the net. |
 | `--hawser` | A keyboard approach to the first grind from either side. |
 | `--bore` | Hesitate for up to 36 ticks and get away with a keyboard or stick. Then stand still and let the shot catch you. |
 | `--net` and `--fruit` | Cross the gun road from the bell. Follow the fruit on both sides to the breach. |
