@@ -227,7 +227,11 @@ import { LabFires, LAB_FIRES, type FireArrangement, type LabFire } from './labFi
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
 import { GroveKit, GROVE_KINDS, GROVE_LABELS, isGroveKind } from './nightmareGrove/kit';
 import { ChargeArt } from './nightmareGrove/chargeArt';
-import { GROVE_EARTH, groveEarthMarks, groveEarthMaterial } from './nightmareGrove/ground';
+import { GROVE_EARTH, GROVE_PAINTED, groveEarthMarks, groveEarthMaterial } from './nightmareGrove/ground';
+import { groveMaterial } from './nightmareGrove/model';
+import { GroveLight, type Lamp as GroveLamp } from './nightmareGrove/lamplight';
+import { NightSounds } from './nightmareGrove/nightSounds';
+import { validLightKey, type LightKey } from './roadLight';
 import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix, GREYBOX_SCENERY_COLOUR } from "./jungleAssets";
 import { createHoldShadowOccluder, type PlanarShadowOccluder } from "./planarShadowOcclusion";
 import { isJungleAssembly, jungleAssemblyWork } from "./jungleAssemblies";
@@ -1530,6 +1534,12 @@ export interface CustomLevelData {
   /** False permits authored large drops; trick, wall and rail landing judgement still applies. */
   hugeDropBail?: boolean;
   keepPlayFog?: boolean;
+  /** The light of a course that runs toward -Z, written along it: keyframes by place, eased from one to the next as he goes
+   * (roadLight.ts). What a key leaves out is `atmosphere`. A chase has its own (`boulderChase.light`). */
+  light?: LightKey[];
+  /** What shows where he will come down. Absent: the game's yellow cross. 'pool': a soft round pool of light, for a level whose
+   * clues mean "not here" by a cross. */
+  landingMark?: 'pool';
   /** 0..1 camera-only airborne vertical follow; absent preserves shared camera tuning. */
   cameraAirLift?: number;
   /** Presentation-only distance along the camera lane to keep the next bend visible. */
@@ -3111,7 +3121,7 @@ const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
   'encounter', 'kiteTow', 'kiteRoute', 'downhill',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
-  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "batchedBlocks", "atmosphere", "desertHeat",
+  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "batchedBlocks", "atmosphere", "light", "landingMark", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
@@ -3414,6 +3424,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
   for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
+  if (source.light !== undefined && (!Array.isArray(source.light) || source.light.length > 64 || !source.light.every(validLightKey) || source.boulderChase !== undefined)) return null;
+  if (source.landingMark !== undefined && source.landingMark !== 'pool') return null;
   if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
       source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
   if (source.skateCollectathon && (!source.skatepark || !source.components.some(c => c?.t === 'wumpa'))) return null;
@@ -3725,7 +3737,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       return null;
     if (
       (component.tex !== undefined &&
-        (typeof component.tex !== "string" || !textureKinds.has(component.tex) && !(component.t === 'mesh' && component.tex === GROVE_EARTH))) ||
+        (typeof component.tex !== "string" || !textureKinds.has(component.tex) && !(component.t === 'mesh' && (component.tex === GROVE_EARTH || component.tex === GROVE_PAINTED)))) ||
       (component.t !== "mesh" && (component.opacity !== undefined || component.fog !== undefined || component.materialStyle !== undefined || (component.castShadow !== undefined && component.t!=="decor"))) ||
       (component.materialStyle !== undefined && !(
         (component.materialStyle === "crown-quartz" && (component.tex === undefined || component.tex === "solid")) ||
@@ -5118,6 +5130,9 @@ export class Level {
    * off it. A Shopify park always has them; a take recorded before the main
    * game took them replays without. */
   get boardRules(): boolean { return this.parkSurfaces !== undefined || !legacyBoardRulesReplay(); }
+  get landingPool(): boolean { return this.builtFromData?.landingMark === 'pool'; }
+  /** Its light, written along it (CustomLevelData.light). */
+  get light(): readonly LightKey[] | undefined { return this.builtFromData?.light; }
   /** It draws its own night (a 'grovesky'): the painted dome is never seen in play, and its picture need not be fetched. */
   get ownSky(): boolean { return this.builtFromData?.components.some(c => c.dkind === 'grovesky') === true; }
   /** A first-steps course (CustomLevelData.gentle): no trial clock, and deaths are free. */
@@ -6451,7 +6466,7 @@ export class Level {
     this.jungleAssets?.flush();
     this.cityAssets?.flush();
     this.grove?.flush();
-    if(this.minefields?.buried.list.length)this.chargeArt=new ChargeArt(this.root,this.minefields.buried,this.groveClock);
+    if(this.minefields?.buried.list.length)this.chargeArt=new ChargeArt(this.root,this.minefields.buried,this.groveClock,this.lamplight);
     if(this.builtFromData?.emberCourt)this.emberCourt=new EmberCourtPresentation(this.root);
     if(this.builtFromData?.lostBoard)this.lostBoard=new LostBoard(this.root,this.builtFromData.lostBoard);
     if(this.builtFromData?.components.some(c=>c.nm==='Motu / continuous concrete apron'))
@@ -7550,7 +7565,8 @@ export class Level {
     const tideSides = tideFoam && c.swimDepth ?
       createTideSides(geometry, c.color ?? '#476c63', c.swimDepth / (c.s?.[1] ?? 1), overflow) : undefined;
     const jungleStream=c.materialStyle==='jungle-stream';
-    if(c.tex===GROVE_EARTH)material=groveEarthMaterial(this.surfaceTexture(GROVE_EARTH));
+    if(c.tex===GROVE_EARTH){material=groveEarthMaterial(this.surfaceTexture(GROVE_EARTH),this.lamplight);this.lamplight.ground(geometry.getAttribute('position').array,...c.p);}
+    else if(c.tex===GROVE_PAINTED){material=groveMaterial(this.groveClock,this.lamplight);if(c.doubleSided)material.side=THREE.DoubleSide;}
     else if(c.tex==='waterslide-shallows'&&standingWater)material=createShallowSlideWater(this.standingWaterClock,c);
     else if(c.tex==='custard-pool')material=custardPoolMaterial(this.standingWaterClock,c,this.builtFromData?.components??[]);
     else if(jungleStream){
@@ -10228,7 +10244,7 @@ export class Level {
     this.lostBoard = null;
     this.emberCourt?.dispose();this.emberCourt=null;
     this.labFires?.dispose();this.labFires=null;
-    this.grove?.dispose();this.grove=null;
+    this.grove?.dispose();this.grove=null;this.groveLight?.dispose();this.groveLight=null;this.nightSounds?.stop();this.nightSounds=null;
     this.chargeArt?.dispose();this.chargeArt=null;
     const preservedGeometry = new Set<THREE.BufferGeometry>();
     const preservedMaterials = new Set<THREE.Material>();
@@ -11378,6 +11394,7 @@ export class Level {
     this.lostBoard?.update(dt, this.playerPos);
     this.rainWeather?.update(dt);
     this.minefields?.update(dt, this.explosions, this.chargeErupted);
+    if (this.ownSky) (this.nightSounds ??= new NightSounds()).update(dt, -this.playerPos.z, true); // (crickets, frogs, a far dog, the rotors at the end)
     if (this.greatBlast.length) { this.erupt(this.greatBlast); this.greatBlast = []; }
     if (this.afterfires.length) this.burnOn(dt);
     this.kiteSetPieces?.update(dt,this.kiteDistance);
@@ -11675,7 +11692,17 @@ export class Level {
         f.visible = t.burn > 0.03;
       }
     }
-    if (this.torchLights.length > 0) {
+    if (this.groveLight && this.torchLights.length > 0) {
+      // Where the grove's own light is, these stand in for the lamps that are strongest a few paces before him: they serve the
+      // rider, the boxes and whatever else is not the grove's.
+      this.groveLight.strongest(MR_DELTA.copy(this.playerPos).setZ(this.playerPos.z - 5), this.torchLights.length, this.lampsAbout);
+      this.torchLights.forEach((light, i) => {
+        const lamp = this.lampsAbout[i];
+        if (!lamp) { light.intensity = 0; return; }
+        light.position.copy(lamp.at); light.color.copy(lamp.colour); light.distance = lamp.reach;
+        light.intensity = lamp.power * (1 + .05 * Math.sin(this.time * 11 + lamp.at.z));
+      });
+    } else if (this.torchLights.length > 0) {
       // nearest-N by squared distance: a partial selection sort over a handful
       // of slots, cheap enough to run every frame with dozens of fires
       const px = this.playerPos.x;
@@ -16787,6 +16814,7 @@ export class Level {
       const t: Torch = { group, flames: [], lightAt: new THREE.Vector3(x, baseY + h + .8 * scale, z), seed: this.torches.length * 1.7,
         burn: 1, wantBurn: 1, smokeT: Infinity, lab };
       this.torches.push(t);
+      if (this.builtFromData?.minefields) this.lamplight.add(t.lightAt, lab.tint, 7.2 * Math.min(1.6, scale), undefined, true);
       return t;
     }
     // Three nested cones, hot core outward to a smoky tip. Basic material: a
@@ -18171,11 +18199,17 @@ export class Level {
   }
   updateSceneryView(camera:THREE.Camera,clearInspectionView=false):void {
     this.emberCourt?.view(this.time,this.playerPos);
-    this.grove?.burn(()=>this.labFires??=new LabFires(this.root),field=>this.minefields?.buried.fuse(field)??null);
+    this.grove?.burn(()=>this.labFires??=new LabFires(this.root),this.minefields?.buried??null);
     this.labFires?.view(this.time,camera,clearInspectionView);
     this.groveClock.value=this.time;
-    const reach=clearInspectionView||!this.keepPlayFog?Infinity:(this.atmosphere?.fogFar??Infinity)+6;
-    this.grove?.view(this.time,camera,reach,this.chargesGone);
+    const reach=clearInspectionView||!this.keepPlayFog?Infinity:(this.airReach<Infinity?this.airReach:this.atmosphere?.fogFar??Infinity)+6;
+    if(this.groveLight){
+      for(const ex of this.explosions)if(!this.flashed.has(ex)){this.flashed.add(ex);this.groveLight.flash(ex.center,38*Math.min(3,ex.radius/1.7),.8);}
+      // (what lights him stands behind him; what lights his way is a few paces ahead, where he looks)
+      this.groveLight.moving(0,MR_DELTA.set(this.playerPos.x,this.playerPos.y+4.6,this.playerPos.z-3.6),clearInspectionView?0:this.riderLamp.power*.62,'#ffeedd',12);
+      this.grove?.view(this.time,camera,reach,this.playerPos,this.minefields?.buried??null,clearInspectionView);
+      this.groveLight.view(this.time,camera,clearInspectionView?undefined:this.playerPos,clearInspectionView);
+    }
     this.chargeArt?.view(camera,reach);
     if(this.verticalLoop){
       this.verticalLoopView??=new VerticalLoopView(this.root,this.verticalLoop,index=>{
@@ -18236,7 +18270,15 @@ export class Level {
   private grove:GroveKit|null=null;
   private chargeArt:ChargeArt|null=null;
   private readonly groveClock={value:0};
-  private readonly chargesGone=(field:number):boolean=>this.minefields?.buried.gone(field)===true;
+  /** The light of all that burns in the grove (nightmareGrove/lamplight.ts); absent where nothing of the grove is. */
+  private groveLight:GroveLight|null=null;
+  private nightSounds:NightSounds|null=null;
+  private get lamplight():GroveLight{return this.groveLight??=new GroveLight();}
+  private readonly lampsAbout:GroveLamp[]=[];
+  private readonly flashed=new WeakSet<object>();
+  /** The light that goes with the rider, as the picture has it (main.ts), and how far one can see where he is. */
+  readonly riderLamp={at:new THREE.Vector3(),power:0};
+  airReach=Infinity;
 
   get hollowwakeDiagnostics(){return this.hollowwakeTunnels?.diagnostics??null;}
   private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox',this.greyboxColours);this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
@@ -18370,7 +18412,7 @@ export class Level {
     if (isJungleAsset(c.dkind)) return this.jungleAsset(c);
     if (isGroveKind(c.dkind)) {
       this.noteDecor(c.dkind, ...c.p, { vr: c.vr, w: c.w, yaw: c.yaw, amp: c.amp, s: c.s });
-      const piece = (this.grove ??= new GroveKit(this.root, !EDITOR_BUILD, this.groveClock)).add(c);
+      const piece = (this.grove ??= new GroveKit(this.root, !EDITOR_BUILD, this.groveClock, this.lamplight)).add(c);
       if (piece) this.root.add(piece); // (in the editor each is a thing of its own)
       return;
     }

@@ -1,0 +1,145 @@
+import type { CustomComponent } from '../../level';
+import { GROVE_EARTH, UNDERFOOT } from '../../nightmareGrove/ground';
+import { BANK, BANK_RISE, FIELDS, HANGS, LANE, STRIP, SUMMIT, SUMMIT_FLOOR } from './fields';
+
+// THE LIE OF THE LAND. An old road into Saigon: through the last houses, the jungle that has closed over it, a plantation, a
+// planter's yard, flooded paddies, along a dyke, up a market street and the ramp of the bridge, over the river, and down the
+// far embankment to the landing ground. s is metres down the course from where he starts, x metres to his right.
+
+const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): number => Math.round(v * 1000) / 1000;
+export const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
+const hash = (x: number, y: number): number => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+export function noise(x: number, y: number): number {
+  const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v), mix = (p: number, q: number, k: number): number => p + (q - p) * k;
+  return mix(mix(hash(a, b), hash(a + 1, b), s), mix(hash(a, b + 1), hash(a + 1, b + 1), s), t) * 2 - 1;
+}
+const remembered = <T>(work: (s: number) => T): (s: number) => T => { const known = new Map<number, T>(); return s => { let v = known.get(s); if (v === undefined) known.set(s, v = work(s)); return v; }; };
+
+export const DESCENT = SUMMIT + 26, FOOT = DESCENT + 104, END = FOOT + 36, LAND_END = END + 34, LAND_START = -34;
+/** A place in the camp behind field `id`: metres from the top of its bank. */
+export const after = (id: number, d: number): number => r2(FIELDS[id - 1].top + d);
+
+/** Where one kind of country goes over into the next. */
+export const PLACE = { houses: [LAND_START, 44], jungle: [44, 190], plantation: [190, 302], pagoda: [302, 340], yard: [340, 392], paddy: [392, 480], drop: [480, 520], dyke: [520, 604], street: [604, 670], ramp: [670, 750], bridge: [750, DESCENT], bank: [DESCENT, FOOT], field: [FOOT, LAND_END] } as const;
+export type Place = keyof typeof PLACE;
+export const placeAt = (s: number): Place => { for (const [name, [a, b]] of Object.entries(PLACE)) if (s >= a && s < b) return name as Place; return s < 0 ? 'houses' : 'field'; };
+/** 1 inside a stretch, 0 outside, eased over `soft` metres at either end. */
+const inside = (s: number, [a, b]: readonly [number, number] | readonly number[], soft = 6): number => smooth((s - a) / soft + .5) * smooth((b - s) / soft + .5);
+
+/** The floor he runs on. */
+export function floorAt(s: number): number {
+  for (const f of FIELDS) {
+    if (s < f.to + STRIP) return f.floor;
+    if (s < f.top) return f.floor + BANK_RISE * (s - f.to - STRIP) / BANK;
+  }
+  // From the bridge it goes down in three long slopes with a landing between them, all the way he has climbed.
+  const t = (s - DESCENT) / (FOOT - DESCENT);
+  if (t <= 0) return SUMMIT_FLOOR;
+  if (t >= 1) return 0;
+  const legs = [[0, .28], [.36, .64], [.72, 1]]; let down = 0;
+  for (const [a, b] of legs) down += smooth((t - a) / (b - a)) * .35 + Math.max(0, Math.min(1, (t - a) / (b - a))) * .65;
+  return SUMMIT_FLOOR * (1 - down / 3);
+}
+/** Half the width of the floor. The fields are halls of one width up to the top of the bank; between them the camps open
+ * out, each by so much. */
+const HALL = LANE / 2 + .35, WIDE = [8.4, 8.4, 8, 8, 9, 8, 9.4, 8, 0, 0];
+const CAMPS: readonly (readonly [number, number, number])[] = [[-24, 50, 8.4], [51, 62, 8],
+  ...FIELDS.slice(1).flatMap((f, i) => WIDE[i + 1] ? [[FIELDS[i].top + .1, f.hall - 1.6, WIDE[i + 1]] as const] : []), [SUMMIT + .1, DESCENT + 5, 8.6], [DESCENT + 4, FOOT + 3, 5.7], [FOOT - 3, END + 20, 13]];
+export const halfAt = remembered(s => {
+  let half = HALL;
+  for (const [a, b, wide] of CAMPS) if (s > a && s < b) half = Math.max(half, HALL + (wide - HALL) * smooth((s - a) / 6) * smooth((b - s) / 6));
+  return half;
+});
+/** THE LOST LOAD lies in a pocket of the jungle, to the right of the sixth camp. */
+export const LOST = { x: 11, s: after(6, 22.5), reach: 15.6 } as const;
+/** How far the floor goes to either side (x < 0: to his left). */
+export function edgeAt(x: number, s: number): number {
+  const half = halfAt(s);
+  return x > 0 && s > LOST.s - 13 && s < LOST.s + 13 ? half + (LOST.reach - half) * smooth((s - LOST.s + 12) / 6) * smooth((LOST.s + 12 - s) / 6) : half;
+}
+
+/** The river under the bridge; the level of the paddies beside the dyke. */
+export const RIVER = 6, RIVER_FROM = SUMMIT - 12, RIVER_TO = DESCENT + 22;
+const rises = remembered(s => ({ floor: floorAt(s), high: [0, 40].map(side => 2.7 + .9 * noise(s * .045 + side, 3) + .5 * noise(s * .13 + side, 9)) }));
+/** 1 where the ground lies between the lens and a clue: there the bank to his left is low, or it would hide the foot of the paper. */
+const CLUES_AT = FIELDS.flatMap((f, i) => HANGS[i].map(([, v]) => f.from + v)), before = remembered(s => Math.max(0, ...CLUES_AT.map(at => smooth((s - at + 21) / 5) * smooth((at + 5 - s) / 4))));
+/** The land out to where the picture ends. */
+export function landAt(x: number, s: number): number {
+  const out = Math.abs(x) - edgeAt(x, s), { floor, high } = rises(s);
+  if (out <= 0) return floor;
+  // A bank at the edge of the floor, then rising ground: that is the jungle.
+  const rough = noise(x * .12, s * .12) * smooth((out - 2) / 4), jungle = high[x < 0 ? 0 : 1] * smooth(out / 2.6) + (out > 2 ? .13 * (out - 2) + .9 * rough : 0);
+  let up = jungle;
+  if (x < 0) up += (.95 * smooth(out / 2.6) + .3 * rough - up) * before(s) * smooth((14 - out) / 5);
+  const blend = (to: number, k: number): void => { up += (to - up) * k; };
+  // A pavement before the houses; the flat floor of the plantation; the court of the pagoda, to his left; the planter's garden.
+  blend(.02 * smooth(out / .1) + .05 * Math.max(0, out - 7) + .3 * rough * smooth((out - 7) / 4), inside(s, PLACE.houses, 8));
+  blend(.75 * smooth(out / 2.2) + .25 * rough, inside(s, PLACE.plantation, 10));
+  blend((x < 0 ? .3 : 1.1) * smooth(out / 1.6) + (out > 17 ? .1 * (out - 17) : 0) + (x < 0 ? 0 : .3 * rough), inside(s, PLACE.pagoda, 8));
+  blend((x > 0 ? .45 : 1.3) * smooth(out / 1.6) + .3 * rough, inside(s, PLACE.yard, 8));
+  // Water to either side, behind a low bund; along the dyke it lies lower than the road.
+  blend(.42 * smooth(out / .5) * smooth((2.2 - out) / .9) - .12 * smooth((out - 1.4) / .8), inside(s, PLACE.paddy, 8));
+  blend(.22 * smooth(out / .4) - 1.7 * smooth((out - .7) / 3), inside(s, PLACE.dyke, 8));
+  blend(.02 * smooth(out / .1), inside(s, PLACE.street, 6));
+  let y = floor + up;
+  const to = (level: number, k: number): void => { y += (level - y) * k; };
+  // The houses beside the ramp stand where the street stood: the road climbs away from them between two walls.
+  to(FIELDS[7].floor + .02 - .3 * smooth((out - 9) / 8), smooth((s - 668) / 6) * smooth((RIVER_FROM + 4 - s) / 8) * smooth((out - .3) / .12));
+  // The river. (What is seen of it is its own water: this is its bed.)
+  const over = smooth((s - RIVER_FROM) / 10) * smooth((RIVER_TO - s) / 14); to(RIVER - 2, over * smooth((out - .3) / .12));
+  // The far embankment falls away in grass on both sides; at its foot lies the open ground.
+  const far = smooth((s - RIVER_TO + 10) / 12); if (far > 0) { const low = .3 + .5 * noise(x * .07, s * .07); to(s > FOOT + 2 ? low + .7 * smooth(out / 3) : Math.max(low, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over)); }
+  return y;
+}
+/** How the ground lies at a place, for what is set into it: degrees about X and about Z. */
+export const lieOf = (x: number, s: number): [number, number] => { const e = .5; return [Math.round(Math.atan((landAt(x, s + e) - landAt(x, s - e)) / (2 * e)) * 180 / Math.PI), Math.round(Math.atan((landAt(x + e, s) - landAt(x - e, s)) / (2 * e)) * 180 / Math.PI)]; };
+
+/** 0 in a hall, 1 in a camp, and a pace and a half from the one to the other. */
+export const campAt = remembered(s => { let camp = 1; for (const f of FIELDS) camp = Math.min(camp, s < f.hall - .6 ? smooth((f.hall - .6 - s) / 1.5) : s > f.top ? smooth((s - f.top) / 1.5) : 0); return camp; });
+/** What lies on the ground at a place, for the shader that paints it (ground.ts): how much is grown over, and what is under it. */
+function groundAt(x: number, s: number): [number, number] {
+  const half = edgeAt(x, s), a = Math.abs(x), n = noise(x * .55, s * .55), m = noise(x * .16 + 7, s * .16), place = placeAt(s), much = (v: number): number => Math.max(0, Math.min(1, .5 + v)), town = place === 'street' || place === 'ramp' || place === 'bridge';
+  if (a > half + .02) {
+    const out = a - half;
+    if (place === 'paddy' && out > 1.7 || place === 'dyke' && out > 2.4) return [0, UNDERFOOT.water];
+    if (town || place === 'houses' && out < 6) return [much((out - 5) / 4 + .3 * n), UNDERFOOT.street];
+    if (place === 'bank' || place === 'field') return [much(.3 + .25 * n), UNDERFOOT.soil];
+    // A bank is bare at its foot, all along; green over that, and further off the floor of the jungle.
+    return [much((out / 2.6 - .62 + .2 * n) * 1.5) * (1 - .6 * smooth((out - 4) / 5)), UNDERFOOT.soil + smooth((out - 3) / 5)];
+  }
+  const field = FIELDS.find(f => s >= f.hall - .6 && s <= f.top);
+  // Between the round logs all the ground is dug: that is where the mines are. (The rafts lie in water, and between the slabs of
+  // the yard there is only old mud.)
+  if (field && s > field.from - .001 && s < field.to + .001) return [0, field.glyph === 'rafts' ? UNDERFOOT.water : field.glyph === 'map' ? UNDERFOOT.path : UNDERFOOT.dug];
+  if (town || place === 'field') return [0, UNDERFOOT.street];
+  if (field && s > field.to && place !== 'dyke') return [0, UNDERFOOT.soil];
+  // The old road runs down the middle, mud over it at the sides, and the green comes in as far as it dares.
+  const road = 3.1 + .7 * m + .35 * n, green = (a - road - 2.4) / 2.6 + .75 * m;
+  return [much(green) * campAt(s) * (place === 'bank' ? 1 : .96), a < road ? UNDERFOOT.street : UNDERFOOT.path];
+}
+
+/** The ground, in pieces that a level file can hold; and what keeps him on it: a wall nobody sees along either edge. */
+export function layLand(add: (c: CustomComponent) => unknown, group: { earth: number; wall: number }): void {
+  // Rows are a metre and a bit apart, and double where the colour or the slope of the ground turns on a line.
+  const rows: number[] = []; for (let s = LAND_START; s <= LAND_END; s += 1.25) rows.push(s);
+  for (const f of FIELDS) for (const edge of [f.from, f.to, f.to + STRIP, f.top, f.hall]) rows.push(edge - .02, edge + .02);
+  rows.sort((p, q) => p - q);
+  const s = rows.filter((v, i) => i === 0 || v - rows[i - 1] > .015), inner = LANE / 2;
+  const outward = (edge: number): number[] => [.9, 1.8, 2.6, 3.4, 4.2, inner - .02, inner + .02, ...[.25, .5, .75].map(k => inner + .02 + (edge - inner - .02) * k), ...[0, .06, .32, .44, .9, 1.7, 2.8, 5, 9, 15, 24].map(v => edge + v)];
+  const across = (at: number): number[] => [...outward(edgeAt(-1, at)).map(v => -v).reverse(), 0, ...outward(edgeAt(1, at))];
+  const columns = across(0).length, most = Math.floor(4096 / (2 * (columns - 1))) + 1;
+  for (let from = 0; from < s.length - 1; from += most - 1) {
+    const part = s.slice(from, from + most), vertices: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [], origin = part[0];
+    part.forEach((at, i) => across(at).forEach((x, j) => {
+      const y = landAt(x, at), e = .3, dx = landAt(x + e, at) - landAt(x - e, at), ds = landAt(x, at + e) - landAt(x, at - e), l = Math.hypot(dx, 2 * e, ds);
+      vertices.push(r2(x), r2(y), r2(origin - at)); normals.push(r2(-dx / l), r2(2 * e / l), r2(ds / l));
+      uvs.push(...groundAt(x, at).map(r2));
+      if (i && j) { const k = i * columns + j; indices.push(k - columns - 1, k - columns, k - 1, k - columns, k, k - 1); }
+    }));
+    add({ t: 'mesh', p: [0, 0, r3(-origin)], vertices, normals, uvs, indices, tex: GROVE_EARTH, edgeGrinding: false, castShadow: false, grp: group.earth, nm: 'Grove earth · soil' });
+  }
+  for (const side of [-1, 1]) {
+    const pts: [number, number][] = []; for (let at = LAND_START; at <= LAND_END; at += 2) pts.push([r2(side * (edgeAt(side, at) + .25)), r2(-at)]);
+    for (let i = 0; i < pts.length - 1; i += 60) { const run = pts.slice(i, i + 61); add({ t: 'coastwall', p: [0, -4, 0], pts: run, w: .5, rise: 60, grp: group.wall, nm: `Foot of the ${side < 0 ? 'left' : 'right'} bank` }); }
+  }
+}
