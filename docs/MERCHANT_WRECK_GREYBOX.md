@@ -24,7 +24,7 @@ strip.
 
 - Move with WASD, arrows or a stick. Hold **X** on the controller or **Space** on the keyboard and release to jump. Press again in flight for a double.
 - Hold **X and a direction** on the ground to start skating. With the default tuning the hold takes 0.55 s. On the move you need 5 m/s. You can also push off from a standstill. A green strip gives a rider speed. A runner crosses on foot.
-- On a net, centre the stick to rest. Release Jump with **Up** or an upward diagonal near the yard to jump up and over. A low diagonal reaches sideways for the next web. Pull back to jump away.
+- On a net, centre the stick to rest. Climb with **Up**. Charge Jump near the yard and release with **Up**, an upward diagonal or the direction of the far deck on screen. At the plunge pool that's **Right**. Aim along the web to transfer sideways. Pull back to jump away.
 - On a swinging rope, climb with **W**, charge the jump and release as you swing towards the next catch. Release Jump between catches to charge again.
 - **E** catches a line. Release the approach direction, then lean left or right to balance. **F** spins. **Q** slides under a shield on foot. On a rolling board hold **Q** to brake and step off.
 
@@ -39,9 +39,10 @@ The same moves work [in the pipe labs](SIDE_ON_PIPES.md).
 A recording stores inputs and settings. It loads the current geometry
 for the level named in the file. During playback, board rules 5 and 6
 still block a push-off on marked floors. Only 6 puts a runner on the board
-at a marked speed pad. Ladder rules through 3 use the earlier exits. New
-runs record 7 and 4 respectively. The beach, tunnel and climbing net have moved, so use a fresh
-take to compare routes through this version.
+at a marked speed pad. Ladder rules through 3 use the earlier exits. Version 4
+recognises upward releases over the yard. Version 5 also reads the direction
+of the far side in the recorded camera view. New runs record board rules 7
+and ladder rules 5. Use a fresh take to try the new controls.
 
 ## Survey for the editor
 
@@ -137,23 +138,30 @@ input gives the board a turning radius of 29.1 m.
 **379–524 · Find the ship.** The sand slows the approach to the first
 exposed yard. Keep Right pressed and release Jump at the stripe before
 391. The net sits two cells inside the turn to meet the line of an early
-carve. Climb towards the right and jump up and over near the top. On the
-lookout, choose the two foot jumps from 421 and 434.5 or the lower,
-sagging jib stay on the right from 409 to 446.
-Follow the light round the rock. The torn sail appears before the bow.
-The floor leads to the next bell on the sand.
+carve. Climb, charge and jump **Right** over the yard. If you start too
+low to clear the timber, keep holding towards the far side to catch the
+web higher up. Try again from there.
+
+Above the falls, choose the two foot jumps from 421 and 434.5 or
+grind the sagging jib stay on the right from 409 to 446. Follow the
+fruit round the limestone bend. The wall and ceiling close in on the
+road. Look through the last arch for the bow, then follow the mast up
+to the torn black sail as the wind swings the yard into view.
 
 ### Reef
 
 **308–516 · Pick a lane on the ground.** Mount after the bell at 318,
 before the strip at 334. Turn left of the first tooth and right of the next.
-A stalactite punches through the reef and a broken mast follows on the
-second crossing. Choose either branch of fruit **before** you take off.
-Steering hard in flight can start a spin. Charge through the thin bars and
-release before the wide bands at 401 and 462. The first jump crosses
-10.6 m of water to 411.6. The outside of the second jump spans 11.9 m
-to 473.9. Collect the three cases on the left at 432 and aim diagonally
-back towards the tongue of rock at 472.56. Head right for a straighter run.
+The two scraps of sail swing apart as you carve. Choose a branch of
+fruit **before** takeoff. Steering hard in flight can start a spin.
+Charge through the thin bars and release at the wide band at 401.
+The first jump crosses 10.6 m of water to 411.6.
+
+Watch the yard on the right swing a piece of the deck onto the line.
+Either collect three cases on the left at 432 and aim diagonally back
+towards the tongue of timber at 472.56, or take the straighter line
+on the right. Release at the band at 462. The outer edge of the deck
+is 11.9 m away. Ride between the slings and back onto rock at 487.4.
 
 **516–560 · Board the wreck.** The sand, ramp and brass cheeks take the
 full width of the approach into three climbs. The long starboard shroud
@@ -387,7 +395,7 @@ Four stretches change the viewing angle.
 | Where | What should stay in shot | When it gives the view back |
 | --- | --- | --- |
 | The sluice | The skater, the boulder coming through the timber and the gold on the inside of the next turn. | The boulder takes the spit as the player turns. |
-| The lookout | The last stretch of rope, the landing on the right and the sail through the rock. | Before the first board descent. |
+| The sea tunnel | Keep the usual angle for the last rope. As the floor straightens, lift from the waterline to the masthead. Keep the player, the bell and the landing under the sail in view. | As the board accelerates out of the bell. |
 | The cutaway | One view across four hulls. The camera stays 30.8 m out and 9.2 m above the point it follows. Look for the crystal on the way up the hoist and the cream lip under the pennant on the way down. | The sloping yard leads down to the chart room. The side of the hull ends here. |
 | The gaff | Look down the length of the stay far enough to see the green collar. The barges below share this view. | The stay and the second pipe both lead to the same bell. |
 
@@ -492,7 +500,7 @@ node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crow
 | `--sounding` | Jump to the swinging counterweight from the deck and via the weight. Check both landings, the catch and the exit over the net. |
 | `--hawser` | Land on the split rock. Vary when you turn, how long you hold the diagonal and how early you left the previous board. |
 | `--bore` | Check the visible cradle, cross the strip on foot, brake after launch, then escape from three starting lines on both stick and keys. |
-| `--lookout` | Jump up and over the net from three approaches on foot and on the board. Try Up and both diagonals, including the recorded release heights and holds. |
+| `--lookout` | Jump up and over the net from three approaches on foot and on the board. Try Up, both diagonals, screen Right, a partial stick and a direction released just before or pressed just after Jump. |
 | `--carve` | Follow the three gold bands on keys without correcting the heading. Shift all the inputs by up to three metres, then vary each press or release separately by four ticks. Catch the net on the way out. |
 | `--net` and `--fruit` | Cross the reef from the bell. Follow the fruit on both sides to the breach. |
 | `--breach` | Land across the breadth of the bow at two points in the ladder's swing. |

@@ -22127,3 +22127,37 @@ into the offline skin fitter. The slap timing now lives with the
 visual effect. The focused fight test starts the fitter outside its
 browser shims and checks all 56 bind matrices against the joint list
 used in the game.
+
+## 2026-12-29 — The Merchant Wreck (Grey Box), through the sea tunnel
+
+**27 min 27 s from the new replay to a playable crossing on both lines.**
+The first run reached the finish 29 min 53 s after the brief. The
+drawing and the two routes belong to the independent greybox. The net
+control and opaque rendering changes apply throughout the game.
+
+The far side of the plunge pool net is almost due screen right. The old
+jump took Right along the yard instead. I ran each release from its
+own recorded approach. At 2:55.90, 3:05.57 and 3:18.50 the feet cleared
+the yard and the board landed on the far side 39, 39 and 33 ticks later.
+At 2:49.45 the rider was 2.95 m below the timber. Right came one tick
+late. He caught a higher hold, centred the stick three ticks before the
+second release and made the deck. The input window is 80 ms. A deliberate
+turn away cancels the stored aim. Old takes keep their recorded rules.
+New takes use ladder rules 5 and the same board rules 7.
+
+Removed the foreground window from `799978a90`, including its hooks into
+the renderer and block batches. An opaque deck can batch with the blocks
+around it again. The run over the pool and the climbs on the wreck keep
+the rider visible without a material change.
+
+The limestone now encloses the bend. The last arch frames the bow while
+the floor goes from cold rock to sand. Follow the yard up to the black
+sail, then look through the two headsails as they open. A spar hauls a deck across
+the water into the second landing. The red cloth and all four slings travel with
+the wood. The trigger is upstream of the first jump so there is time
+to see it settle and commit to the next one.
+
+The plunge pool test landed 39 releases on foot and 39 mounted, plus a
+two-jump recovery each way. At the reef, 27 lines through the three
+cases and 27 around them all reached the boarding net. The deck was
+solid at least 105 ticks before contact on the left and 84 on the right.
