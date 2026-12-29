@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { clamp, Dice, follow, lerp, smooth } from './gorgonKit';
+import { KITE_ATTACHMENT_SITES, kiteCanopyPoint } from '../kiteArt';
+import type { KiteSail } from '../kiteTowVisual';
 import type { HankActor } from './hankActor';
-import { PIVOT_Y, ROPE as ROPE_LONG, type HankFight, type Note } from './hankFight';
+import { LAPS as OFTEN, PIVOT_Y, ROPE as ROPE_LONG, type HankFight, type Note } from './hankFight';
 import type { Part, Stage } from './hankStage';
 import { bothSides, SkinRig, type Joint, type Piece, type RigPlan, type Socket, type V3 } from './skinRig';
 
@@ -16,8 +18,9 @@ import { bothSides, SkinRig, type Joint, type Piece, type RigPlan, type Socket, 
 // to the reel at his belt. When he is spun they are twisted together over his head as often as he is, and the one that goes to the
 // reel is wound round him as often: how much of it is still on him is how long he is still to be had. It is let off him from the top.
 //
-// In the last act it is the rider's lines that are wire. They are tied to his cuffs and to a turn of it round his belt (`ends`), and
-// with every time over the top another lash of it goes round him and stays there.
+// In the last act it is the rider's lines that are wire. Hank cuts them one by one, and what was tight falls loose at both ends; then he
+// has all four in his two fists (`ends`), and with every time over the top another lash of it goes round him and stays there: his
+// arms first, and then all of him but his face.
 //
 // Everything is worked out in the carriage (the rules' own metres), and strung afresh for every picture from what is drawn in it.
 
@@ -113,6 +116,14 @@ export class HankKiteRig extends SkinRig {
   private readonly sewn: THREE.Object3D[][] = TORN.map(() => []); private looked = false;
   /** Every bone in the kite's own space, and what has become of its surroundings since rest. */
   private readonly now: THREE.Matrix4[] = []; private readonly since: THREE.Matrix4[] = []; private readonly inverse = this.bindInverses(); private readonly up: number[] = [];
+
+  /** How much of a storm there is behind it (0..1). There is more light let through its cloth then; and what is all but white on it (the long johns) would be the brightest thing in the sky, and be taken for somebody: so there is a third less of that. */
+  private readonly dim = { value: 0 }; set storm(k: number) { this.dim.value = k; this.fill.set(lerp(.24, .56, k), lerp(0, .2, k)); }
+  override fit<M extends THREE.Material>(m: M): M {
+    super.fit(m); const before = m.onBeforeCompile, key = m.customProgramCacheKey(), { dim } = this;
+    m.onBeforeCompile = (shader, renderer) => { before.call(m, shader, renderer); shader.uniforms.uDim = dim; shader.fragmentShader = shader.fragmentShader.replace('uniform vec4 uFlash;', 'uniform vec4 uFlash; uniform float uDim;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1. - uDim * .42 * smoothstep(.4, .58, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));'); };
+    m.customProgramCacheKey = () => `${key} dim`; return m;
+  }
 
   constructor() {
     super(HANK_KITE); this.over = true;
@@ -422,9 +433,13 @@ const THIN = .02, THICK = .03;
 const PITCH = .13, HIPS = 1.17;
 /** How far over his shoulders the twist begins: over his hat. */
 const OVER_HAT = 1.12;
-/** Where on him the rider's wire goes with each time over the top. */
-const LASHES = [{ at: 1.36, up: .10, tilt: .10, way: .4 }, { at: 1.68, up: .10, tilt: -.16, way: .2 }, { at: 0, up: 0, tilt: 0, way: 0 }] as const;
+/** Where on him the rider's wire goes with each time over the top: his arms first, and then the rest of him, up to his chin. (No `at`: round his shins.) So many turns of it to each. */
+const LASHES = [{ at: 1.5, up: .12, tilt: .08, way: .4 }, { at: 1.26, up: .1, tilt: -.12, way: 1.2 }, { at: 1.78, up: .11, tilt: .1, way: 2.6 }, { at: 0, up: 0, tilt: 0, way: 0 }, { at: 1.6, up: .13, tilt: -.3, way: .9 }] as const;
 const LASH = .24, LAPS = 3.15;
+/** The rider's four lines as they lie beside each other, from the left of the picture to the right: that is how they are cut. And where each is made fast to his canopy (as that is drawn: the two outer ones at its tips, the two inner ones at a knot of its bridle). */
+const ACROSS = [0, 2, 3, 1] as const, MOUNTS = [kiteCanopyPoint(KITE_ATTACHMENT_SITES[0].point), kiteCanopyPoint(KITE_ATTACHMENT_SITES[5].point), new THREE.Vector3(-1.95, -.35, 4.6), new THREE.Vector3(1.9, -.35, 4.6)] as const;
+/** What the rider's lines look like, for the ends of them; how long after they are cut Hank has them, and how long that takes (s). */
+const LINE = 0xe7d9b8, GRABS = .15, GRAB = .16;
 /** Where the knot is, from his belt (m): while he hangs over the middle of the road, x being to whichever side it is; and as it is about to be cut loose, where that can be seen. */
 const BERTH = { x: 12.6, y: 7.8, z: -6, give: .34 } as const, CUT = { x: 14.5, y: 4.4, z: -6.5 } as const;
 /** Seconds till a kite that is cut loose is out of the picture. */
@@ -440,11 +455,13 @@ class Sprung {
 
 export class HankKite implements Part {
   readonly rig = new HankKiteRig();
-  /** What the rider's own four lines run to while it is Hank he hangs from (world), in the order the kite strings them: left and right steering, left and right load. They are his two cuffs and two places on his belt. */
+  /** What the rider's own four lines run to when it is not his canopy any more (world), in the order the kite strings them: left and right steering, left and right load. As they are cut that is so far as they are straight; and then it is Hank's two
+   * fists, and later on, when those are tied to his sides, two of them are at his belt. */
   readonly ends: readonly THREE.Vector3[] = [0, 1, 2, 3].map(() => new THREE.Vector3());
   private readonly strands: Strands; private readonly girth: Girth; private readonly dice = new Dice(0x71e);
   private readonly tail = new Whip(TAILS + 1, TAIL);
   /** What is left of his own wire when it is cut: on the kite, and on him; and what the rider lets go of. */
+  private readonly cut = [0, 1, 2, 3].map(() => ({ hand: new Whip(12, .3), sail: new Whip(12, .3), t: 99 })); private canopy: KiteSail | null = null; private readonly fists = [0, 1, 2, 3].map(() => new THREE.Vector3()); /** Where his kite was last told that they end (carriage): the rest of each goes on from there. */ private readonly told = [0, 1, 2, 3].map(() => new THREE.Vector3());
   private readonly above = new Whip(12, .24); private readonly below = new Whip(12, .24); private readonly after = new Whip(18, .27);
 
   private fight: HankFight | null = null; private time = 0;
@@ -455,7 +472,7 @@ export class HankKite implements Part {
   /** How much he is towed along behind it, as against hung under it; how far it stands to one side, to be cut loose; how many handfuls it has shown; and for how long it has been cut loose (-1: it has not). */
   private tow = 1; private aside = 0; private shown = 0; private adrift = -1;
   /** Hung over the middle of the road, where the rider's kite is, his own stands off to one side: how far it is there, and which side that is; and how far it is let down for one who hangs so high that it would be out of the picture. And how much of a storm there is behind it. */
-  private off = 0; private berth: 1 | -1 = 1; private high = 0; private storm = 0;
+  private off = 0; private berth: 1 | -1 = 1; private high = 0; private storm = 0; /** How far up it has gone, to have him out of the picture (m); and how far out what he comes down in is to hang. */ private lift = 0; private under = 0;
   /** The turns on him, as drawn; how far they have sprung off him; how hard they are let off. */
   private readonly wound = new Sprung(); private burst = 0; private burstWas = 0; private from = 0; private winding = 0;
   /** The wire: how it is plucked, and how slack. */
@@ -463,7 +480,7 @@ export class HankKite implements Part {
   /** What it runs down to is the tyre he comes to sit in, and not his back: the one strand as soon as there is a tyre to be held up, the other when he is in it. And that tyre, once it has been looked for. */
   private swings = false; private seated = false; private tyre: THREE.Object3D | null | undefined;
   /** Seconds since each lash was laid on (99: it is not), since he became the kite, and how loose it all hangs. */
-  private readonly lash = [99, 99, 99]; private held = 99; private readonly loose = new Sprung(); private readonly bite = new Sprung();
+  private readonly lash: number[] = LASHES.map(() => 99); private held = 99; private readonly loose = new Sprung(); private readonly bite = new Sprung();
   /** The rider's left hand line goes to his right cuff, when he faces him. */
   private crossed = true;
   private readonly into = new THREE.Matrix4(); private readonly bar = new THREE.Vector3();
@@ -477,8 +494,8 @@ export class HankKite implements Part {
   // -------------------------------------------------------------------- lifecycle --
 
   reset(fight: HankFight): void {
-    this.fight = fight; this.time = 0; this.dice.reset(0x71e + fight.stop * 31); this.tow = 1; this.aside = 0; this.adrift = fight.cut ? AWAY : -1; this.shown = fight.lost; this.leanWas = fight.hank.lean; this.v.set(0, 0, 0); this.off = this.high = this.w.beat = this.w.side = this.w.kick = 0; this.berth = fight.hank.x < 0 ? -1 : 1; this.storm = fight.stop >= 2 ? 1 : 0; this.light();
-    this.pitch.set(.55); this.yaw.set(0); this.roll.set(0); this.load.set(.7); this.wound.set(0); this.burst = this.burstWas = this.from = this.winding = 0; this.twang.set(0); this.slack.set(.1); this.swings = this.seated = false; this.loose.set(0); this.bite.set(0); this.lash.fill(99); this.held = fight.cut ? 9 : 99;
+    this.fight = fight; this.time = 0; this.dice.reset(0x71e + fight.stop * 31); this.tow = 1; this.aside = 0; this.adrift = fight.cut ? AWAY : -1; this.shown = fight.lost; this.leanWas = fight.hank.lean; this.v.set(0, 0, 0); this.off = this.high = this.lift = this.w.beat = this.w.side = this.w.kick = 0; this.berth = fight.hank.x < 0 ? -1 : 1; this.storm = fight.stop >= 2 ? 1 : 0; this.light();
+    this.pitch.set(.55); this.yaw.set(0); this.roll.set(0); this.load.set(.7); this.wound.set(0); this.burst = this.burstWas = this.from = this.winding = 0; this.twang.set(0); this.slack.set(.1); this.swings = this.seated = false; this.loose.set(0); this.bite.set(0); this.lash.fill(99); this.held = fight.cut ? 9 : 99; for (const c of this.cut) { c.t = 99; c.hand.on = c.sail.on = false; }
     this.above.on = this.below.on = this.after.on = false; TORN.forEach((p, i) => { this.rig.off[i] = p.tear! <= fight.lost ? 9 : -1; }); for (const s of ['l', 'r'] as const) this.rig.loose[s] = CORNERS[s] <= fight.lost ? 1 : 0;
     // (it has been flying for a while: its tail has had time to hang)
     this.rig.cut(); this.rig.toRest(); this.rig.root.visible = !fight.cut; this.want(fight, _d); this.rig.root.position.copy(this.stand(_d, this.t1)); this.poseRig(0);
@@ -489,7 +506,8 @@ export class HankKite implements Part {
   private inward(): THREE.Matrix4 { return this.into.copy(this.stage.carriage.matrixWorld).invert(); }
   /** Where his kite's knot should be: over the point the rules have him swing from; or, towed along the road, ahead of him, above, and out over the wheat. */
   private want(fight: HankFight, out: THREE.Vector3): THREE.Vector3 {
-    const h = fight.hank, side = h.x < 0 ? -1 : 1; out.set(h.x - h.wire * Math.sin(h.lean), h.y + h.wire * Math.cos(h.lean), h.z);
+    // (over the tyre that he comes down in it is over where that is to hang, and not on its way there with the rules)
+    const h = fight.hank, side = h.x < 0 ? -1 : 1; out.set((fight.act === 'tyre' && fight.actT < .5 ? this.under : h.x) - h.wire * Math.sin(h.lean), h.y + h.wire * Math.cos(h.lean), h.z);
     // (he may hang so high that it would be over the top of the picture: then he is hauled up short, and it stands to the inside of him, so that there is sky behind where he is to be hit)
     out.x -= side * .9 * this.high; out.y -= .8 * this.high;
     // (the rider's own is drawn to the other side as he swings, and this gives way to it by as much)
@@ -500,8 +518,8 @@ export class HankKite implements Part {
   }
   /** ...and where the poles cross, for the knot to be there. */
   private stand(knot: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 { this.q1.setFromEuler(_e.set(this.pitch.x, this.yaw.x, this.roll.x, 'ZYX')); _e.order = 'XYZ'; return out.set(0, -.35, 3.3).applyQuaternion(this.q1).negate().add(knot); }
-  /** With cloud behind it the cloth would be a dark thing on a dark thing: so there is more of the light through it. */
-  private light(): void { this.rig.fill.set(lerp(.24, .56, this.storm), lerp(0, .2, this.storm)); }
+  /** With cloud behind it the cloth would be a dark thing on a dark thing. */
+  private light(): void { this.rig.storm = this.storm; }
   private poseRig(dt: number): void { const w = this.w; w.t = this.time; w.beat = (w.beat + dt * (5.2 + 3 * w.kick)) % TAU; w.load = Math.max(-.2, this.load.x); w.luff = clamp(1.05 - this.load.x * 1.5, 0, 1); w.side += (this.v.x - w.side) * Math.min(1, dt * 9); this.rig.root.quaternion.copy(this.q1); this.rig.pose(w); }
   private blowTail(dt: number): void { const t = this.time; this.tail.step(dt, this.t1, 0, -8.5, -7 - 2 * this.load.x, 1.1, i => i * .9 * Math.sin(t * 5.4 - i * .85) + Math.sin(t * 2.1) * 1.2); }
 
@@ -518,23 +536,23 @@ export class HankKite implements Part {
     }
     // (it sings until there is his whole weight on it)
     this.twang.to(0, 46, act === 'reap' ? .6 : .085, dt); const lean = (h.lean - this.leanWas) / Math.max(1e-3, dt); this.leanWas = h.lean; const free = act === 'struck' && fight.actT < .7;
-    this.slack.to(act === 'wound' ? .34 : free ? .5 : act === 'ride' || act === 'reap' || act === 'draw' ? .02 : .12, 11, .5, dt); const swings = act === 'tyre' || act === 'boing', seated = swings && (this.seated || act === 'boing' || fight.actT > .45); if (swings !== this.swings || seated !== this.seated) this.twang.v += 9; this.swings = swings; this.seated = seated;
+    this.slack.to(act === 'wound' ? .34 : free ? .5 : act === 'ride' || act === 'reap' || act === 'draw' ? .02 : .12, 11, .5, dt); const swings = act === 'tyre' || act === 'boing', seated = swings; if (swings !== this.swings || seated !== this.seated) this.twang.v += 9; this.swings = swings; this.seated = seated;
 
     // ---- the kite ----
     this.aside += ((act === 'cut' ? 1 : 0) - this.aside) * follow(6, dt);
     const board = act === 'ride' || act === 'post' || act === 'notice' || act === 'cheer'; this.tow += ((board && h.y < 3.4 ? 1 : 0) - this.tow) * follow(3.2, dt);
-    const mid = act !== 'cut' && h.y > 3.4 ? smooth((-2.5 - h.z) / 2) * (1 - smooth((Math.abs(h.x) - 4.8) / 2)) : 0; if (mid > .5 && this.off < .12) { const at = root.position.x; this.berth = Math.abs(at) > 1 ? at < 0 ? -1 : 1 : fight.side > 0 ? -1 : 1; } this.off += (mid - this.off) * follow(3.6, dt);
+    const mid = act !== 'cut' && act !== 'tyre' && h.y > 3.4 ? smooth((-2.5 - h.z) / 2) * (1 - smooth((Math.abs(h.x) - 4.8) / 2)) : 0; if (mid > .5 && this.off < .12) { const at = root.position.x; this.berth = Math.abs(at) > 1 ? at < 0 ? -1 : 1 : fight.side > 0 ? -1 : 1; } this.off += (mid - this.off) * follow(3.6, dt);
     this.high += (smooth((h.y + h.wire - 12.2) / 2.4) * smooth((h.z + 4.5) / 2) - this.high) * follow(6, dt);
     if (this.storm !== (fight.stop >= 2 ? 1 : 0)) { this.storm = clamp(this.storm + (fight.stop >= 2 ? dt : -dt) / 4, 0, 1); this.light(); }
     const base = act === 'wound' ? lerp(.55, .16, clamp(h.wound / 5, 0, 1)) : act === 'wind' ? .35 : act === 'struck' ? .35 : act === 'cheer' ? .5 : act === 'ride' ? .78 : act === 'cut' ? 1 : .6; this.load.to(base + Math.min(1.1, lean * lean * .12), 12, .42, dt);
-    for (let i = 0; i < 3; i++) if (this.lash[i] < 90) this.lash[i] += dt; if (this.held < 90) this.held += dt;
+    for (let i = 0; i < this.lash.length; i++) if (this.lash[i] < 90) this.lash[i] += dt; if (this.held < 90) this.held += dt;
     if (this.adrift < 0) {
       const wag = act === 'cheer' || act === 'gloat' ? .34 * Math.sin(this.time * 11) : 0, idle = this.time;
       const { high } = this;
       this.pitch.to(lerp(.56, .36, high) - .16 * (this.load.x - .6) + .05 * Math.sin(idle * 1.7) + this.v.y * .02, 7, .45, dt); this.yaw.to(clamp(h.x / 5, -1, 1) * -.14 * high + clamp(-this.v.x * lerp(.035, .015, high), -.4, .4) + .06 * Math.sin(idle * 1.1) + (act === 'wound' ? .22 * Math.sin(idle * 8.5) * clamp(h.wound / 3, .3, 1) : 0), 7, .4, dt); this.roll.to(clamp(h.lean, -1.2, 1.2) * .45 - clamp(this.v.x * .012, -.2, .2) + .05 * Math.sin(idle * 1.3) + wag, 7.5, .38, dt);
       // It hangs on a spring from where it ought to be: late on the way there, past it, and back. Pulled hard it gives a little; let go slack it sinks.
-      this.want(fight, _d); _d.x += .22 * Math.sin(idle * .9); _d.y += .16 * Math.sin(idle * 1.9) - 1.3 * clamp(.45 - this.load.x, 0, .5); const pull = clamp(this.load.x - .75, 0, 1) * .55; _a.set(h.x, h.y, h.z).sub(_d).normalize(); _d.addScaledVector(_a, pull);
-      const at = this.stand(_d, this.t2).sub(root.position), rate = 10.5; this.v.addScaledVector(at, rate * rate * dt).multiplyScalar(Math.exp(-2 * .46 * rate * dt)).clampLength(0, 36); root.position.addScaledVector(this.v, dt);
+      this.want(fight, _d); this.lift += ((this.hank.aloft > 0 ? 17 : 0) - this.lift) * follow(this.hank.aloft > 0 ? 9 : 6, dt); _d.y += this.lift; _d.x += .22 * Math.sin(idle * .9); _d.y += .16 * Math.sin(idle * 1.9) - 1.3 * clamp(.45 - this.load.x, 0, .5); const pull = clamp(this.load.x - .75, 0, 1) * .55; _a.set(h.x, h.y, h.z).sub(_d).normalize(); _d.addScaledVector(_a, pull);
+      const at = this.stand(_d, this.t2).sub(root.position), rate = 10.5; this.v.addScaledVector(at, rate * rate * dt).multiplyScalar(Math.exp(-2 * (.46 + .5 * Math.min(1, this.lift)) * rate * dt)).clampLength(0, 36); root.position.addScaledVector(this.v, dt);
     } else if (this.adrift < AWAY) this.sail(dt, root); this.w.kick += ((act === 'struck' ? 1 : act === 'cheer' ? .8 : this.adrift >= 0 ? 1 : clamp(Math.abs(this.v.x) * .05, 0, .5)) - this.w.kick) * follow(6, dt);
     root.visible = this.adrift < AWAY; if (root.visible) {
       this.flyOff(dt); this.poseRig(dt); root.updateMatrixWorld(true); rig.socket('foot', this.t1).applyMatrix4(this.inward()); this.blowTail(dt); rig.hangTail(this.tail.p);
@@ -545,6 +563,10 @@ export class HankKite implements Part {
     if (this.above.on) { rig.socket('knot', this.t1).applyMatrix4(this.inward()); this.above.step(dt, this.t1, 0, -14, -4, .6); if (this.adrift >= AWAY) this.above.on = false; }
     if (this.below.on) { this.hank.rig.socket('wire', this.t1).applyMatrix4(this.inward()); this.below.link = .2 * (1 - smooth((this.below.t - .55) / .4)); this.below.step(dt, this.t1, 0, -20, 2, .5); if (this.below.t > .95) this.below.on = false; }
     if (this.after.on) { this.hank.rig.socket('reel', this.t1).applyMatrix4(this.inward()); this.after.step(dt, this.t1, 0, -16, 0, act === 'pole' ? 2.6 : .7, still, .05); }
+    for (const [i, c] of this.cut.entries()) {
+      if (c.t > 90) continue; c.t += dt; if (c.hand.on) { c.hand.step(dt, this.hold(i, this.t1), 0, -17, 3, .9); if (this.held < 90 && this.held > GRABS + GRAB) c.hand.on = false; }
+      if (c.sail.on) { c.sail.step(dt, this.mount(i, this.t1), 0, -15, 2, .8); if (c.t > 1.5 || this.canopy && !this.canopy.shown) c.sail.on = false; }
+    }
     // ---- on him ----
     this.loose.to(act === 'pole' ? 1 : 0, 9, .28, dt); this.bite.to(fight.bound, 14, .5, dt);
     const r = fight.rider, reach = (fight.line.rope ?? ROPE_LONG) - 1.2; this.bar.set(reach * Math.sin(r.angle), PIVOT_Y - reach * Math.cos(r.angle), -.4);
@@ -557,7 +579,11 @@ export class HankKite implements Part {
     else if (note.say === 'aimed' || note.say === 'near') this.twang.v += 4;
     else if (note.say === 'miss') { this.twang.v -= 11 * note.side; this.load.v += 5; }
     else if (note.say === 'boing' || note.say === 'sling' || note.say === 'bat') this.twang.v += 7 * note.side;
-    else if (note.say === 'over' && note.n > 0) { this.lash[note.n - 1] = 0; this.bite.v += 4; }
+    else if (note.say === 'over' && note.n > 0) { this.lash[Math.min(OFTEN, note.n) - 1] = 0; this.bite.v += 4; }
+    // (nobody sees it, up there: it comes down again over the tyre)
+    else if (note.say === 'tyre') { this.under = note.x; if (this.lift > 8) { this.off = 0; this.rig.root.position.x = note.x; this.v.set(0, 0, 0); this.rig.cut(); this.tail.lay(this.t1.copy(this.rig.root.position).add(_a.set(0, -3, 0)), this.t2.copy(this.t1).add(_a.set(0, 1, 0))); } }
+    else if (note.say === 'ping') this.snip(note.n);
+    else if (note.say === 'gust') this.load.v += 5;
     else if (note.say === 'twang') this.part();
     else if (note.say === 'throw') this.letGo();
     else if (note.say === 'thunk') this.loose.v += 5;
@@ -573,6 +599,25 @@ export class HankKite implements Part {
     const rig = this.rig; for (const s of ['l', 'r'] as const) if (CORNERS[s] <= this.shown) rig.loose[s] = Math.min(1, rig.loose[s] + dt * 5);
     rig.off.forEach((off, n) => { if (off < 0 || off > 3) return; rig.off[n] = off + dt; const f = rig.flown[n]; f.v.z -= 15 * dt; f.v.y += (Math.sin(off * 13) * 9 - 3) * dt; f.v.x += Math.cos(off * 11) * 12 * dt; f.p.addScaledVector(f.v, dt); f.q.multiply(this.q1.setFromEuler(_e.set(f.spin.x * dt, f.spin.y * dt, f.spin.z * dt))).normalize(); });
     this.q1.setFromEuler(_e.set(this.pitch.x, this.yaw.x, this.roll.x, 'ZYX')); _e.order = 'XYZ';
+  }
+
+  /** Where line `i` starts, at the rider's bar; and where it is made fast to his canopy (carriage). */
+  private hold(i: number, out: THREE.Vector3): THREE.Vector3 { return out.copy(this.bar).setX(this.bar.x + [-.6, .6, -.03, .03][i]); }
+  private mount(i: number, out: THREE.Vector3): THREE.Vector3 { const sail = this.canopy; if (!sail) return this.hold(i, out).add(_a.set([-2.6, 2.6, -1.2, 1.2][i], 9, -5)); out.copy(MOUNTS[i]).multiplyScalar(sail.scale).applyQuaternion(sail.turn).add(sail.at); out.z -= this.stage.z; return out; }
+  /** One of the rider's lines is through, where the blade is by now. What he has of it falls, and so does what his canopy has. */
+  private snip(n: number): void {
+    const i = ACROSS[clamp(n, 0, 3)], c = this.cut[i], blade = this.hank.scythe, from = this.hold(i, this.t1), to = this.mount(i, this.t2), at = this.t3, into = this.inward(); blade.socket('heel', at).lerp(blade.socket('tip', this.t4), .5).applyMatrix4(into); const k = clamp((at.y - from.y) / Math.max(1, to.y - from.y), .15, .85); at.copy(from).lerp(to, k);
+    c.t = 0; c.hand.link = at.distanceTo(from) / (c.hand.count - 1); c.sail.link = at.distanceTo(to) / (c.sail.count - 1); c.hand.lay(from, to); c.sail.lay(to, from); c.hand.flick(8, 7, 5); c.sail.flick(5, 6, 3); c.sail.on = !!this.canopy;
+    this.stage.straw.burst(at.x, at.y, this.stage.z + at.z + .15, { count: 7, speed: 6, up: 1.5, size: .1, life: .3, gravity: 9, spread: .04, along: this.stage.pace, color: 0xffffff, to: 0xffe9b0 });
+  }
+  /** For the rider's own kite, as it is about to be strung: what its lines run to, or nothing as long as they are whole. */
+  strung(sail: KiteSail): readonly THREE.Vector3[] | null {
+    this.canopy = sail; if (!this.fight?.cut && this.cut.every(c => c.t > 90)) return null; this.lines(this.stage.z); this.told.forEach((at, i) => at.copy(this.ends[i]).setZ(this.ends[i].z - this.stage.z)); return this.ends;
+  }
+  /** ...those that are whole to his canopy; those that are cut only so far as they are straight; and once Hank has hold of them, to him. */
+  private lines(z: number): void {
+    const k = this.held > 90 ? 0 : smooth((this.held - GRABS) / GRAB);
+    for (const [i, c] of this.cut.entries()) { const end = this.ends[i]; if (k >= 1 || this.fight?.cut && c.t > 90) { end.copy(this.fists[i]); continue; } if (c.t > 90) this.mount(i, end); else c.hand.at(2, 1, end); end.z += z; if (k > 0) end.lerp(this.fists[i], k); }
   }
 
   /** He has cut his own: the kite is let go with an end of wire on it, and he has the other. */
@@ -595,7 +640,7 @@ export class HankKite implements Part {
     hank.root.updateWorldMatrix(true, false); hank.root.updateMatrixWorld(true); this.girth.look(into); s.begin();
     if (rig.root.visible) this.bridle(into);
     if (this.adrift < 0) this.hangs(fight, alpha, into);
-    if (fight.cut) this.tied(alpha, into); else this.places(into, .1);
+    if (fight.cut) this.tied(alpha, into); else this.places(into, .1); this.lines(this.stage.drawnZ); this.loosed(alpha, into);
     for (const whip of [this.above, this.below, this.after]) if (whip.on) { for (let i = 0; i < whip.count; i++) s.put(whip.at(i, alpha, this.t1)); s.tie(THIN * (whip === this.after ? .8 : 1.15), STEEL, THIN * .7); }
     s.end();
   }
@@ -658,11 +703,11 @@ export class HankKite implements Part {
     for (let o: THREE.Object3D | null = this.tyre; o; o = o.parent) if (!o.visible) return null; this.tyre.updateWorldMatrix(true, false); return this.tyre;
   }
 
-  /** Where the rider's lines are made fast on him: his cuffs, and his belt to either side. */
+  /** Where the rider's lines are made fast on him: his cuffs; and two of them in his fists, till those are tied to his sides, and then at his belt. */
   private places(into: THREE.Matrix4, stand: number): void {
-    const hank = this.hank.rig, [l, r, bl, br] = this.ends, a = this.crossed ? r : l, b = this.crossed ? l : r, world = this.stage.carriage.matrixWorld; void into;
-    hank.socket('cuff_l', a, this.t1).addScaledVector(this.t1, stand * .3); hank.socket('cuff_r', b, this.t2).addScaledVector(this.t2, stand * .3);
-    this.girth.round(1.27, this.crossed ? Math.PI - .5 : .5, .03, bl).applyMatrix4(world); this.girth.round(1.27, this.crossed ? .5 : Math.PI - .5, .03, br).applyMatrix4(world);
+    const hank = this.hank.rig, [l, r, bl, br] = this.fists, a = this.crossed ? r : l, b = this.crossed ? l : r, c = this.crossed ? br : bl, d = this.crossed ? bl : br, world = this.stage.carriage.matrixWorld, tied = smooth((this.lash[1] > 90 ? 0 : this.lash[1]) / .3); void into;
+    hank.socket('cuff_l', a, this.t1).addScaledVector(this.t1, stand * .3); hank.socket('cuff_r', b, this.t2).addScaledVector(this.t2, stand * .3); hank.socket('grip_l', c); hank.socket('grip_r', d); if (tied <= 0) return;
+    c.lerp(this.girth.round(1.27, .5, .03, this.t1).applyMatrix4(world), tied); d.lerp(this.girth.round(1.27, Math.PI - .5, .03, this.t1).applyMatrix4(world), tied);
   }
   /** He is the kite: what holds the lines to him, and as much of them as has been wound on. */
   private tied(alpha: number, into: THREE.Matrix4): void {
@@ -675,13 +720,21 @@ export class HankKite implements Part {
     for (let i = 0; i <= 34; i++) { const a = i / 34 * TAU * 2; girth.round(1.25 + .045 * i / 34, a, .02 + (1 - grip) * .5 + loose * .05, at); at.y -= loose * .05 * (1 + Math.cos(a - 1)); s.put(at); } s.tie(THICK * .85, COIL);
     this.lash.forEach((t, j) => { if (t < 99) this.whipped(j, t, loose, bite); });
   }
+  /** The ends of what has been cut, beyond where they are straight: in the rider's hands till Hank has got them, and at his canopy. */
+  private loosed(alpha: number, into: THREE.Matrix4): void {
+    const s = this.strands, k = this.held > 90 ? 0 : smooth((this.held - GRABS) / GRAB), fist = this.t2;
+    for (const [i, { hand, sail }] of this.cut.entries()) {
+      if (hand.on) { fist.copy(this.ends[i]).applyMatrix4(into); for (let j = 2; j < hand.count; j++) { if (j < 3 && this.canopy) this.t1.copy(this.told[i]); else hand.at(j, alpha, this.t1); if (k > 0) this.t1.lerp(fist, k); s.put(this.t1); } s.tie(.034, LINE, .03, 2); }
+      if (sail.on) { for (let j = 0; j < sail.count; j++) s.put(sail.at(j, alpha, this.t1)); s.tie(.03, LINE, .026, 2); }
+    }
+  }
   /** A lash of it, on its way round him from the rider's hands; there with a crack, and there it stays. */
   private whipped(j: number, t: number, loose: number, bite: number): void {
     const s = this.strands, girth = this.girth, at = this.t4, { at: y, up, tilt, way } = LASHES[j], all = LAPS * TAU, k = clamp(t / LASH, 0, 1), laid = all * Math.pow(k, 1.25), n = Math.max(2, Math.ceil(laid / TAU * 22)), snap = smooth((t - LASH) / .1), tight = .024 - .022 * clamp(bite, 0, 1.3), start = -Math.PI / 2 + j;
-    const sag = loose * (.09 + .05 * j);
+    const sag = loose * (.09 + .025 * j);
     for (let i = 0; i <= n; i++) {
       const a = laid * i / n, turns = a / TAU, age = t - LASH * Math.pow(a / all, .8), off = tight + 1.7 * Math.exp(-Math.max(0, age) * 21) - .03 * Math.exp(-Math.max(0, age - .1) * 14) * smooth(age / .1) + loose * (.055 + .03 * Math.sin(a * 1.7 + j));
-      if (j === 2) { girth.shins(.18 + .19 * turns / LAPS * 1.6 + loose * .3, start + a, off, at); at.y -= sag * (.5 + .5 * Math.cos(a + 1)); } else { girth.round(clamp(y + up * (turns - LAPS / 2) + tilt * Math.cos(start + a - way) - loose * .06, 1.1, 2), start + a, off, at); at.y -= sag * (1 + Math.cos(start + a - 1.2)); }
+      if (!y) { girth.shins(.18 + .19 * turns / LAPS * 1.6 + loose * .3, start + a, off, at); at.y -= sag * (.5 + .5 * Math.cos(a + 1)); } else { girth.round(clamp(y + up * (turns - LAPS / 2) + tilt * Math.cos(start + a - way) - loose * .06, 1.1, 2), start + a, off, at); at.y -= sag * (1 + Math.cos(start + a - 1.2)); }
       s.put(at);
     }
     // (white as it lands; and steel for as long as it is in the air, where it has the sky behind it)

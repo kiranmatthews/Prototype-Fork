@@ -158,17 +158,13 @@ class CrowRig extends SkinRig {
 // -------------------------------------------------------------- its wings --
 
 type Frames = Record<string, readonly [run: V3, front: V3]>;
-/** Shut against its side, and locked back to go through the air like something thrown: which way each bone of the left wing runs, and which way its upper side faces, in its own space. (Out flat is how the table has it.) */
+/** Shut against its side: which way each bone of the left wing runs, and which way its upper side faces, in its own space. (Out flat is how the table has it.) */
 const SHUT: Frames = {
   wing_01: [[.42, -.3, -1], [1, .4, .3]], wing_02: [[.1, -.22, 1], [1, .4, 0]], wing_03: [[-.06, .1, -1], [1, .4, 0]],
   fan_01: [[-.17, .06, -1], [1, .4, -.1]], fan_02: [[-.15, .02, -1], [1, .4, -.1]], fan_03: [[-.13, -.03, -1], [1, .4, -.1]], fan_04: [[-.1, -.09, -1], [1, .4, -.1]], second: [[-.08, -.05, -1], [1, .45, 0]], tert: [[-.12, -.06, -1], [.9, .7, 0]],
 };
-const LOCKED: Frames = {
-  wing_01: [[1, .55, -.4], [-.3, 1, .1]], wing_02: [[1, -.12, -.15], [.1, 1, .1]], wing_03: [[.55, -.2, -.85], [.2, 1, 0]],
-  fan_01: [[.52, -.06, -1], [.05, 1, 0]], fan_02: [[.38, -.05, -1], [.05, 1, 0]], fan_03: [[.24, -.04, -1], [0, 1, 0]], fan_04: [[.1, -.03, -1], [0, 1, 0]], second: [[-.08, -.03, -1], [0, 1, 0]], tert: [[-.1, -.02, -1], [0, 1, 0]],
-};
 const WING = Object.keys(SHUT);
-interface WingBone { i: number; id: string; k: Side; out: THREE.Quaternion; shut: THREE.Quaternion; locked: THREE.Quaternion }
+interface WingBone { i: number; id: string; k: Side; out: THREE.Quaternion; shut: THREE.Quaternion }
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), ZERO: V3 = [0, 0, 0];
@@ -176,11 +172,8 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 function wings(rig: SkinRig): WingBone[] {
   const parent = new Map(CROW.joints.map(j => [j.id, j])), turn = (run: V3, front: V3): THREE.Quaternion => new THREE.Quaternion().setFromRotationMatrix(restFrame(ZERO, run, front)), all: WingBone[] = [];
   for (const [s, k] of [['l', 1], ['r', -1]] as const) for (const id of WING) {
-    const local = (frames: Frames): THREE.Quaternion => {
-      const of = (name: string): THREE.Quaternion => { const f = frames[name.slice(0, -2)]; if (f) return turn([f[0][0] * k, f[0][1], f[0][2]], [f[1][0] * k, f[1][1], f[1][2]]); const j = parent.get(name)!; return turn([j.tail[0] - j.head[0], j.tail[1] - j.head[1], j.tail[2] - j.head[2]], j.front); };
-      return of(parent.get(`${id}_${s}`)!.parent!).invert().multiply(of(`${id}_${s}`));
-    };
-    const i = rig.at(`${id}_${s}`); all.push({ i, id, k, out: rig.rest[i].q, shut: local(SHUT), locked: local(LOCKED) });
+    const of = (name: string): THREE.Quaternion => { const f = SHUT[name.slice(0, -2)]; if (f) return turn([f[0][0] * k, f[0][1], f[0][2]], [f[1][0] * k, f[1][1], f[1][2]]); const j = parent.get(name)!; return turn([j.tail[0] - j.head[0], j.tail[1] - j.head[1], j.tail[2] - j.head[2]], j.front); };
+    const i = rig.at(`${id}_${s}`); all.push({ i, id, k, out: rig.rest[i].q, shut: of(parent.get(`${id}_${s}`)!.parent!).invert().multiply(of(`${id}_${s}`)) });
   }
   return all;
 }
@@ -212,8 +205,8 @@ const LURK_X = 9, LURK_Z = -30;
 
 /** All there is to say about how a crow holds itself, each of them 0..1 unless it says; `want` is where it is going and `now` is how far it has got. */
 interface Hold {
-  /** Wings shut; wings locked back. */
-  shut: number; locked: number;
+  /** Wings shut. */
+  shut: number;
   /** How far up and down they go (1 is a good beat), how many beats a second, and how high they are held besides (rad). */
   beat: number; rate: number; high: number;
   /** Legs: under it, trailing, or out in front for something to stand on. The rest is all anyhow. */
@@ -221,10 +214,10 @@ interface Hold {
   /** Down on its hunkers; body up (rad); neck out (m); beak open; eyes shut (.35 is how they are, 0 is staring); cross (-1..1, or worried); crest up (-1..1); tail spread; flat as a pancake; puffed up. */
   crouch: number; up: number; neck: number; beak: number; lid: number; cross: number; crest: number; fan: number; flat: number; puff: number;
 }
-const REST: Hold = { shut: 0, locked: 0, beat: .8, rate: 2.7, high: .12, stand: 0, trail: 1, reach: 0, crouch: 0, up: 0, neck: 0, beak: 0, lid: .35, cross: 0, crest: 0, fan: .35, flat: 0, puff: 0 };
+const REST: Hold = { shut: 0, beat: .8, rate: 2.7, high: .12, stand: 0, trail: 1, reach: 0, crouch: 0, up: 0, neck: 0, beak: 0, lid: .35, cross: 0, crest: 0, fan: .35, flat: 0, puff: 0 };
 const KEYS = Object.keys(REST) as (keyof Hold)[];
 /** How quickly each of them is got to (per second). */
-const HASTE: Partial<Hold> = { shut: 11, locked: 13, beat: 12, rate: 9, stand: 14, trail: 9, reach: 12, crouch: 20, beak: 26, lid: 24, flat: 60, crest: 14, neck: 14 };
+const HASTE: Partial<Hold> = { shut: 11, beat: 12, rate: 9, stand: 14, trail: 9, reach: 12, crouch: 20, beak: 26, lid: 24, flat: 60, crest: 14, neck: 14 };
 
 class Bird {
   readonly rig: CrowRig; readonly dice: Dice; readonly wing: WingBone[];
@@ -291,7 +284,7 @@ class Bird {
   private look(dt: number): void {
     // (in the crow's own space, from between its eyes)
     _v.subVectors(this.gaze, this.p); _v.y -= .3 * this.self.size; _v.applyQuaternion(_p.copy(this.rig.root.quaternion).invert());
-    let yaw = clamp(Math.atan2(_v.x, _v.z), -2.5, 2.5), pitch = clamp(-Math.atan2(_v.y, Math.hypot(_v.x, _v.z)), -1.3, 1.1); if (this.now.locked > .5) { yaw *= .3; pitch *= .3; }
+    const yaw = clamp(Math.atan2(_v.x, _v.z), -2.5, 2.5), pitch = clamp(-Math.atan2(_v.y, Math.hypot(_v.x, _v.z)), -1.3, 1.1);
     if (dt <= 0) { this.headYaw = yaw; this.headPitch = pitch; return; }
     this.headYawV += ((yaw - this.headYaw) * 210 - this.headYawV * 17) * dt; this.headYaw += this.headYawV * dt; this.headPitchV += ((pitch - this.headPitch) * 210 - this.headPitchV * 17) * dt; this.headPitch += this.headPitchV * dt; this.tilt += (this.tiltTo - this.tilt) * follow(12, dt);
   }
@@ -299,7 +292,7 @@ class Bird {
   pose(dt: number): void {
     const { rig, now: h, self, beat } = this, root = rig.root; rig.toRest();
     // On its feet it is lower by what its knees are bent; in the air it is up on the way down of its wings, and drops on the way up.
-    const flying = 1 - h.stand, amp = h.beat * (1 - h.shut) * (1 - h.locked), b = beat - Math.floor(beat); this.bob = amp * .15 * self.size * (b < DOWNBEAT ? -Math.cos(Math.PI * b / DOWNBEAT) : Math.cos(Math.PI * (b - DOWNBEAT) / (1 - DOWNBEAT))) * flying;
+    const flying = 1 - h.stand, amp = h.beat * (1 - h.shut), b = beat - Math.floor(beat); this.bob = amp * .15 * self.size * (b < DOWNBEAT ? -Math.cos(Math.PI * b / DOWNBEAT) : Math.cos(Math.PI * (b - DOWNBEAT) / (1 - DOWNBEAT))) * flying;
     const bend = clamp(h.crouch + this.squash * .5, -.15, 1) * .95, a1 = .32 + bend, a2 = Math.asin(clamp((.158 * Math.sin(a1) + .022) / .184, -1, 1)); this.drop = (.32 - .158 * Math.cos(a1) - .184 * Math.cos(a2)) * self.size * h.stand;
     root.scale.setScalar(self.size * this.swell); root.position.copy(this.p); root.position.y += this.bob - this.drop; root.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, this.roll, 'YXZ')); if (this.spin) root.quaternion.multiply(_q.setFromAxisAngle(_v.set(.8, .35, .5).normalize(), this.spin));
     this.look(dt);
@@ -308,7 +301,7 @@ class Bird {
     rig.bone('head_vol').scale.set(self.head * (1 + .16 * s + flat * .4), self.head * (1 - .2 * s - flat * .5), self.head * (1 + .06 * s)); rig.bone('scar_vol').scale.setScalar(self.scar ? 1 : .001);
     // Body, neck and head. The head keeps its own level whatever the body does under it, as a bird's does.
     const up = -h.up, wag = amp * .09 * stroke(beat - .1); this.turn('body', up + wag); const hy = this.headYaw, hp = this.headPitch - up - wag, tuck = clamp(-h.neck * 4, 0, 1), out = h.neck + self.neck;
-    this.turn('neck_01', hp * .25 - tuck * .7 + h.locked * .5, hy * .3); this.turn('neck_02', hp * .3 + tuck * .35 + h.locked * .25, hy * .3); this.turn('head', hp * .45 + tuck * .35 - h.locked * .72, hy * .4, this.tilt - this.roll * .5 * flying * (Math.abs(this.roll) < 1.2 ? 1 : 0));
+    this.turn('neck_01', hp * .25 - tuck * .7, hy * .3); this.turn('neck_02', hp * .3 + tuck * .35, hy * .3); this.turn('head', hp * .45 + tuck * .35, hy * .4, this.tilt - this.roll * .5 * flying * (Math.abs(this.roll) < 1.2 ? 1 : 0));
     rig.bone('neck_02').position.y += out * .5 - this.bob * .35; rig.bone('head').position.y += out * .5 - s * .03;
     this.turn('beak_upper', -.32 * h.beak); this.turn('beak_lower', .62 * h.beak); this.turn('crest', clamp((h.crest + self.crest) * .75, -.9, .9) + wag * 2);
     // Eyes. One of them has a life of its own.
@@ -323,12 +316,12 @@ class Bird {
   private wings(amp: number): void {
     const { now: h, beat, self } = this, s0 = stroke(beat), s1 = stroke(beat - .08), s2 = stroke(beat - .17), into = drawnIn(beat), shut = clamp(h.shut + .4 * into * Math.min(1, amp), 0, 1), bulk = Math.max(0, self.fat - 1) * .11 + h.puff * .03;
     for (const w of this.wing) {
-      const bone = this.rig.bones[w.i], q = bone.quaternion.copy(w.out).slerp(w.shut, w.id === 'wing_03' || w.id.startsWith('fan') ? clamp(shut * 1.08, 0, 1) : shut); if (h.locked > .001) q.slerp(w.locked, h.locked);
-      const open = 1 - h.shut, air = open * (1 - h.locked * .8);
-      if (w.id === 'wing_01') { q.multiply(_q.setFromAxisAngle(X, (h.high + amp * (.92 * s0 + .1)) * air - h.flat * .1)).multiply(_q.setFromAxisAngle(Y, w.k * amp * .22 * Math.sin(Math.PI * 2 * beat))); bone.position.x += w.k * bulk; }
-      else if (w.id === 'wing_02') q.multiply(_q.setFromAxisAngle(X, amp * .6 * (s1 - s0) - h.high * .4 * air));
-      else if (w.id === 'wing_03') q.multiply(_q.setFromAxisAngle(X, amp * .8 * (s2 - s1) + h.locked * Math.sin(this.time * 47) * .03));
-      else if (w.id.startsWith('fan')) { const n = +w.id[5] - 2.5; q.multiply(_q.setFromAxisAngle(X, amp * .42 * (s2 - s0) + h.locked * Math.sin(this.time * 53 + n) * .04)).multiply(_q.setFromAxisAngle(Z, w.k * n * (.05 * open - .12 * into * amp))); if (self.bent && w.k > 0 && w.id === 'fan_02') q.multiply(_q.setFromAxisAngle(X, .95)).multiply(_q.setFromAxisAngle(Z, -.35)); }
+      const bone = this.rig.bones[w.i], q = bone.quaternion.copy(w.out).slerp(w.shut, w.id === 'wing_03' || w.id.startsWith('fan') ? clamp(shut * 1.08, 0, 1) : shut);
+      const open = 1 - h.shut;
+      if (w.id === 'wing_01') { q.multiply(_q.setFromAxisAngle(X, (h.high + amp * (.92 * s0 + .1)) * open - h.flat * .1)).multiply(_q.setFromAxisAngle(Y, w.k * amp * .22 * Math.sin(Math.PI * 2 * beat))); bone.position.x += w.k * bulk; }
+      else if (w.id === 'wing_02') q.multiply(_q.setFromAxisAngle(X, amp * .6 * (s1 - s0) - h.high * .4 * open));
+      else if (w.id === 'wing_03') q.multiply(_q.setFromAxisAngle(X, amp * .8 * (s2 - s1)));
+      else if (w.id.startsWith('fan')) { const n = +w.id[5] - 2.5; q.multiply(_q.setFromAxisAngle(X, amp * .42 * (s2 - s0))).multiply(_q.setFromAxisAngle(Z, w.k * n * (.05 * open - .12 * into * amp))); if (self.bent && w.k > 0 && w.id === 'fan_02') q.multiply(_q.setFromAxisAngle(X, .95)).multiply(_q.setFromAxisAngle(Z, -.35)); }
       else q.multiply(_q.setFromAxisAngle(X, amp * .3 * (s1 - s0)));
     }
   }
@@ -382,13 +375,13 @@ class Feathers {
   }
 }
 
-/** The glow about what is lit: a beak and two feet to each of them. A beak is no more than a few dots when it breaks out of the wheat, and has to be seen as what it is. */
+/** The glow about what is lit: a beak and two feet to each of them. A beak is no more than a few dots when it breaks out of the wheat, and has to be seen as what it is. (And no more of it than that: two lamps coming up a road are a car.) */
 class Lights {
   readonly mesh: THREE.InstancedMesh; private readonly look: THREE.InstancedBufferAttribute; private n = 0;
   constructor(parent: THREE.Object3D) {
     const g = new THREE.PlaneGeometry(2, 2); this.look = new THREE.InstancedBufferAttribute(new Float32Array(CROWS * 3), 1).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute; g.setAttribute('lit', this.look);
     this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false, uniforms: { uPale: { value: new THREE.Color(PALE) } },
-      vertexShader: 'attribute float lit; varying vec2 vAt; varying float vLit; void main(){ vAt = position.xy; vLit = lit; vec4 at = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.); float size = instanceMatrix[0].x; at.xy += position.xy * max(size, -at.z * .026 * step(.24, size)); at.z += .12; gl_Position = projectionMatrix * at; }',
+      vertexShader: 'attribute float lit; varying vec2 vAt; varying float vLit; void main(){ vAt = position.xy; vLit = lit; vec4 at = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.); float size = instanceMatrix[0].x; at.xy += position.xy * max(size, -at.z * .012 * step(.2, size)); at.z += .12; gl_Position = projectionMatrix * at; }',
       fragmentShader: `uniform vec3 uPale; varying vec2 vAt; varying float vLit; void main(){ float r = length(vAt), a = min(1., pow(max(0., 1. - r), 1.7) * 1.15) * vLit; if (a < .01) discard; gl_FragColor = vec4(uPale, a);
         #include <colorspace_fragment>
       }` }), CROWS * 3);
@@ -477,7 +470,7 @@ export class HankCrows implements Part {
 
   /** Out of the picture, wherever the lens is: behind it, or off to a side of it. (Where it is on its way to somewhere else there is no telling, and nobody is.) */
   private unseen(p: THREE.Vector3, view: string): boolean {
-    if (p.y < -.4) return true; if (view === 'pole' || view === 'throw' || view === 'cut') return false; const lens = this.stage.lens, depth = lens.z - this.stage.z - p.z; return depth < .4 || Math.abs(p.x - lens.x) > depth * .6 * this.stage.aspect * 1.05 + 1.6;
+    if (p.y < -.4) return true; if (view === 'pole' || view === 'throw' || view === 'cut' || view === 'caught') return false; const lens = this.stage.lens, depth = lens.z - this.stage.z - p.z; return depth < .4 || Math.abs(p.x - lens.x) > depth * .6 * this.stage.aspect * 1.05 + 1.6;
   }
 
   /** The next place on the wires for one of a pair, so far on that it has time to get there and be seen sitting. */
@@ -569,8 +562,8 @@ export class HankCrows implements Part {
     this.aim(b, fight); const waited = b.wait > 0; this.move(b, dt); this.mind(b, fight, dt); b.measure(dt); this.face(b, fight, dt); b.settle(dt); b.pose(dt); b.firm = b.role === 'wire' ? 1 : clamp(b.firm + (b.role === 'far' && b.there ? dt * 3 : -dt * 6), 0, 1); if (b.firm > 0 || b.role === 'stair' || b.trodden < .5) this.pin(b);
     if (waited && b.wait <= 0) this.down.burst(b.p.x, b.p.y, this.stage.z + b.p.z, 1, 3, this.stage.pace);
     b.rig.heat.value = b.role === 'rise' ? smooth(b.roleT / .5) : b.role === 'skim' ? 1 : Math.max(0, b.rig.heat.value - dt * 9);
-    // (a crow is a small thing at forty metres, and one that matters is to be seen at forty metres: it is drawn up big with it, and is its own size by the time it gets there)
-    b.swell += ((b.role === 'rise' || b.role === 'skim' ? 1 + .55 * smooth(-b.p.z / 26) : b.role === 'wire' ? 1.12 + .55 * smooth(-b.p.z / 30) : b.role === 'stair' || b.trodden < .5 ? 1.3 : 1) - b.swell) * follow(b.role === 'rise' ? 9 : 14, dt);
+    // (a crow is a small thing at forty metres, and one that matters is to be seen at forty metres: it is drawn up big with it, and is nearly its own size by the time it gets there)
+    b.swell += ((b.role === 'rise' || b.role === 'skim' ? 1.25 + .7 * smooth(-b.p.z / 26) : b.role === 'wire' ? 1.12 + .55 * smooth(-b.p.z / 30) : b.role === 'stair' || b.trodden < .5 ? 1.3 : 1) - b.swell) * follow(b.role === 'rise' ? 9 : 14, dt);
     b.rig.root.visible = b.role !== 'gone' && !(b.role === 'lurk' && b.p.y < -.4) && !(b.role === 'hit' && b.p.y < .3 && Math.abs(b.p.x) > 7.4); b.rig.keep();
   }
   private readonly last = Array.from({ length: CROWS }, () => new THREE.Vector2()); private left = false;
@@ -608,8 +601,8 @@ export class HankCrows implements Part {
       if (b.lands && b.gone < b.of && b.left < .5) { const k = smooth(1 - b.left / .5); w.reach = 1; w.trail = 0; w.fan = 1; w.beat = .95; w.rate = 4.4 * Math.sqrt(tempo); w.high = .4 * k; w.neck = .03; w.lid = .1; }
     }
     if (b.role === 'rise') { const caw = t > .2 && t < .78; w.beat = 1.15; w.rate = 3.3; w.beak = caw ? .85 + .15 * Math.sin(t * 60) : .1; w.cross = .8; w.lid = .3; w.crest = caw ? 1 : .2; w.fan = .8; w.trail = .7; b.gaze.x = this.eyes.x; }
-    else if (b.role === 'skim') { // One beat, and it is an arrow.
-      const beat = t < .3; w.beat = beat ? 1.25 : 0; w.rate = beat ? 1 / .75 : 1; w.locked = t > .2 ? 1 : 0; w.high = 0; w.neck = .05; w.cross = 1; w.lid = .38; w.crest = -.6; w.fan = 0; w.beak = b.p.z > -14 ? .5 : .06; b.gaze.set(b.p.x, 1.1, b.p.z + 12);
+    else if (b.role === 'skim') { // One beat, and it comes on with its wings held out as wide as they go: that is how much of the road it takes up.
+      const beat = t < .3; w.beat = beat ? 1.25 : .1; w.rate = beat ? 1 / .75 : 5; w.high = .24; w.neck = .05; w.cross = 1; w.lid = .38; w.crest = -.6; w.fan = .7; w.beak = b.p.z > -14 ? .5 : .06; b.gaze.set(b.p.x, 1.1, b.p.z + 12);
     } else if (b.role === 'hit') {
       const flat = b.trodden < .15; w.shut = .3 + .25 * Math.sin(b.time * 13 + 1); w.beat = .7; w.rate = 7; w.trail = 0; w.puff = flat ? 0 : 1; w.beak = .9; w.lid = flat ? 0 : .15; w.crest = 1; w.fan = 1; w.flat = flat ? 1 : 0; if (flat) { w.shut = 0; w.beat = 0; w.high = 0; w.neck = -.07; w.beak = 1; } b.gaze.set(b.p.x, b.p.y + 1, b.p.z + 3);
     } else if (b.role === 'wire') { // It weighs more than both of them, it is hot, and it was not their idea.
@@ -680,7 +673,7 @@ export class HankCrows implements Part {
   present(alpha: number): void {
     this.lights.begin(); for (const b of this.birds) {
       if (!b.rig.root.visible) continue; b.rig.present(alpha); const hot = b.rig.heat.value; if (hot < .03) continue; const s = b.self.size, carriage = this.stage.carriage;
-      b.rig.socket('tip', _v); carriage.worldToLocal(_v); this.lights.add(_v, .3 * s, hot); for (const foot of ['foot_l', 'foot_r']) { b.rig.socket(foot, _v); carriage.worldToLocal(_v); this.lights.add(_v, .2 * s, hot * .8); }
+      b.rig.socket('tip', _v); carriage.worldToLocal(_v); this.lights.add(_v, .24 * s, hot * .6); for (const foot of ['foot_l', 'foot_r']) { b.rig.socket(foot, _v); carriage.worldToLocal(_v); this.lights.add(_v, .16 * s, hot * .45); }
     }
     this.lights.end();
     const held = this.down.held; if (held.on) { // (one end of it in his collar until it comes out, and then it gets shorter)

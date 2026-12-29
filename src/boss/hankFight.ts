@@ -17,12 +17,12 @@ import type { KiteFlightSpan, KitePendulum } from '../kiteRoute';
 //   takes him round and round after it, and he hangs there wound up in his wire where the rider swings back to.
 // Round 2, THE PATCH. There and back. Strings of pumpkins at the side he is on, and each way out goes higher than the last. The last
 //   pumpkin is a green one, and is sent back.
-// Round 3, THE LIVE WIRE. Up. His crows bring it at the rider from hedge to hedge: Jump, at the bottom of the swing, and with what that
-//   gives him over the side of an old tractor tyre with Hank sitting in it.
+// Round 3, THE LIVE WIRE. Up. His crows bring it at the rider from hedge to hedge, the first time cold: Jump, at the bottom of the swing;
+//   and with what that gives him over the side of an old tractor tyre with Hank sitting in it.
 // Between them he is on the road: the crows come skimming at him, and then bales do.
 // TWO STICKS AND A RAG. There is no straw left in him. He cuts the rider's lines, all four, and with the same sweep his own; the rider has
-//   hold of the end of his wire; and the wind gets under his coat. He is the kite now. There is lightning on the side the rider tops out on; over the top, three times, and the wire
-//   is wound round him with every one. The last of it throws him.
+//   hold of the end of his wire; and the wind gets under his coat. He is the kite now. There is lightning on the side the rider tops out on; over the top, and over, faster and
+//   faster, and the wire is wound round him with every one. The last of it throws him.
 // THE POLE. It has stood there all along.
 //
 // Everything is measured from the point under the kite as it goes along: x across the field, + to the right; y over the road; z along
@@ -77,7 +77,9 @@ export const whirling = (due: number, total: number): number => lerp(4.2, 9.2, s
 export interface Mark extends Spot { r: number }
 const onArc = (side: Side, degrees: number, r: number, lift = 0): Mark => { const p = feet(rad(degrees) * side, lift); return { x: p.x, y: p.y, r }; };
 /** Out of reach of one who only leans (he gets to 40°), and the first thing that one who swings across comes to. */
-const WOUND = [57, 66, 87] as const, WOUND_R = 2.05;
+const WOUND = [57, 66, 87] as const, WOUND_R = 1.75;
+/** Hank is hit wherever a pair of boots gets to him, hat, shins and all: how far it is from them to the nearest of him. */
+const reach = (boots: Spot, him: Spot): number => Math.hypot(boots.x - him.x, boots.y - clamp(boots.y, him.y - 1.3, him.y + 1.5));
 /** The tyre: how high the top of it is (m), how far out its near side, and where Hank is, over it. Jump at the bottom of the swing, where the wire has just had it, has him up in time however fast he
  * comes: his feet are then at 5.0, 5.7 and 6.6 m as he gets to the side of it, and without it at 3.5, 4.2 and 5.1, whatever his swing. (How wide he can swing has been asked in the round before: here it is how high.) */
 export const TYRE = [{ high: 4.6, out: 5.8, at: 48 }, { high: 5.3, out: 6.5, at: 54 }, { high: 6.1, out: 7.2, at: 60 }] as const;
@@ -98,7 +100,7 @@ export type Act =
 
 export type Say =
   | 'lift' | 'pop' | 'pop-big' | 'land' | 'draw' | 'aimed' | 'reap' | 'miss' | 'whirl' | 'sling' | 'whiz' | 'struck-him' | 'tock' | 'near' | 'open' | 'shut'
-  | 'boot' | 'bat' | 'wire' | 'wire-by' | 'boing' | 'tyre' | 'ping' | 'twang' | 'whump' | 'bolt' | 'stair' | 'over' | 'throw' | 'thunk' | 'perch' | 'sigh'
+  | 'boot' | 'bat' | 'wire' | 'let-go' | 'wire-by' | 'boing' | 'tyre' | 'ping' | 'twang' | 'whump' | 'bolt' | 'gust' | 'stair' | 'over' | 'throw' | 'thunk' | 'perch' | 'sigh'
   | 'skim' | 'bonk' | 'clip' | 'bale' | 'ramp' | 'slip' | 'dead' | 'round' | 'top';
 export interface Note { say: Say; x: number; y: number; z: number; side: Side; n: number }
 
@@ -110,6 +112,10 @@ export interface Red {
   /** Drawn in outline only: the one before it has not struck yet. */
   faint: boolean;
   done: boolean;
+  /** The first of the wires comes cold: it trips him, and that is all. */
+  cold?: boolean;
+  /** A wire that has been let go at him: how long it takes from there (s). Till then it is on its way to where it hangs, or hangs there. */
+  goes?: number;
 }
 /** Where his feet are to go. */
 export interface Green extends Mark { side: Side; on: 'hank' | 'tyre' | 'pumpkin' | 'crow'; /** 0..1, as it comes up. */ up: number; /** Seconds left of it, and of how many. */ left: number; of: number; /** How long he has hung still with his thumb toward it (s): it wants a swing, and that starts on the other side. */ still?: number }
@@ -136,8 +142,8 @@ export type Order =
   | { do: 'push'; spin: number } | { do: 'kick'; side: Side; spin: number } | { do: 'launch'; speed: number }
   | { do: 'stagger'; side: Side; grace: number } | { do: 'kill'; how: Death; side: Side };
 
-/** What the lens has to hold. */
-export type View = 'road' | 'swing' | 'cut' | 'kite' | 'throw' | 'pole';
+/** What the lens has to hold. (`cut`: up his lines, from behind him. `caught`: whose hands they are in.) */
+export type View = 'road' | 'swing' | 'cut' | 'caught' | 'kite' | 'throw' | 'pole';
 
 export const CROWS = 6;
 /** How much faster than the road a bale comes at him that is rolled down it (m/s); and how fast the wire does. */
@@ -146,6 +152,8 @@ export const ROLLING = 4, WIRE_PACE = 17;
 const HANGS = .88;
 /** How far off his pole is at each stop (m); as he is thrown at it; and how long he is in the air (s). */
 export const POLE = [380, 300, 230, 170] as const, THROW = 46, THROWN = 1.5;
+/** How often he has to go over the top for all of the wire to be round Hank. */
+export const LAPS = 5;
 
 export class HankFight {
   health = MAX_HEALTH; stop = 0; beat = '';
@@ -183,12 +191,16 @@ export class HankFight {
   rally: Rally | null = null;
   /** The string of pumpkins last let go at him: seconds since, and the side. */
   readonly shot = { t: 99, side: 1 as Side };
-  /** The live wire, while there is one. */
-  wire: { z: number; high: number } | null = null;
+  /** The wire, while there is one, and whether there is anything in it. */
+  wire: { z: number; high: number; live: boolean } | null = null;
+  /** Over it: where his feet are to be when it gets to him, and whether that is soon (0: it only hangs there; 1: it has been let go). */
+  above: { x: number; y: number; now: number } | null = null;
   readonly lumps: Lump[] = [];
   readonly crows: Crow[] = Array.from({ length: CROWS }, (_, i) => ({ i, mode: 'off', x: 0, y: 0, z: -30, t: 0, side: 1 }));
   /** The last act: how often the wire has been round him, and how much of him is bound (0..1). */
   laps = 0; bound = 0;
+  /** He has been over the top, and is to go on over it: which way. */
+  round: Side | 0 = 0;
   /** Seconds since the last bolt fell, and the side. */
   readonly bolt = { t: 99, side: 1 as Side };
   /** How far ahead his pole is (m), once it stands still; and seconds since he was thrown at it. */
@@ -219,7 +231,7 @@ export class HankFight {
 
   begin(stop: number): void {
     this.stop = stop; this.health = STOP_HEALTH[stop]; this.beaten = this.over = this.gone = false; this.cut = stop === 3; this.dice.reset(0x4a7 + stop * 977);
-    this.orders.length = this.notes.length = this.reds.length = this.lumps.length = 0; this.hitStop = 0; this.green = this.rally = this.wire = null;
+    this.orders.length = this.notes.length = this.reds.length = this.lumps.length = 0; this.hitStop = 0; this.green = this.rally = this.wire = this.above = null; this.round = 0;
     for (const crow of this.crows) Object.assign(crow, { mode: 'off', t: 0, z: -30 });
     this.flight = null; this.cruise = 18; this.easy(); this.view = 'road'; this.shot.t = this.bolt.t = this.thrown = 99;
     this.laps = 0; this.bound = 0; this.poleZ = POLE[stop]; this.missed = 0; this.clock = this.deadT = 0; this.wasSpin = 0; this.sinceTop = 99; this.topAngle = 0;
@@ -234,7 +246,9 @@ export class HankFight {
     if (!this.rider.alive) {
       // (nothing goes on behind the picture of his end but Hank's pleasure in it)
       if (!this.deadT) {
-        this.reds.length = 0; this.green = null; this.rider.pace = 0; this.say('dead');
+        this.reds.length = 0; this.green = this.above = null; this.round = 0; this.rider.pace = 0; this.say('dead');
+        // (a wire that was still on its way to him, when it was something else that had him, does not come: it would go right through the picture of that)
+        if (this.wire && this.by !== 'wire') { this.wire = null; for (const crow of this.crows) if (crow.mode === 'wire') crow.mode = 'off'; }
         // (he comes and dances over him; but one who is stuck to the glass he need not come to: he has the whole picture between them)
         if (!this.beaten && this.stop < 3) { this.does('cheer'); if (this.by !== 'scythe') this.goTo(3.6 * signOf(this.hank.x || -this.rider.x), 4.2, -2.6, .55, { wire: 6 }); }
       }
@@ -306,7 +320,8 @@ export class HankFight {
     if (red.by === 'bolt') { this.bolt.t = 0; this.bolt.side = red.side; this.say('bolt', { side: red.side }); }
     if (!r.flying) return;
     const at = feet(near(r.angle), this.cut ? 0 : r.lift, this.line.rope);
-    if (red.shape === 'half' ? Math.atan2(at.x * red.side, PIVOT_Y - at.y) > -rad(PAST - MERCY) : at.y < OVER_WIRE) this.fells(red.by, red.side);
+    if (!(red.shape === 'half' ? Math.atan2(at.x * red.side, PIVOT_Y - at.y) > -rad(PAST - MERCY) : at.y < OVER_WIRE)) return;
+    if (red.cold) this.clip(signOf(r.spin)); else this.fells(red.by, red.side);
   }
   private fells(how: Death, side: Side): void {
     this.by = how; const r = this.rider, at = r.flying ? feet(r.angle, r.lift, this.line.rope) : r; this.say('struck-him', { x: at.x, y: at.y, side }); this.orders.push({ do: 'kill', how, side: -side as Side });
@@ -325,13 +340,13 @@ export class HankFight {
   private *idle(): Script { for (;;) yield; }
   private *wait(seconds: number): Script { for (let t = 0; t < seconds - 1e-6; t += STEP) yield; }
   private *until(done: () => boolean, limit = 1e9): Script { for (let t = 0; t < limit && !done(); t += STEP) yield; }
-  private easy(): void { Object.assign(this.hang, HANG, { over: false, taut: false }); this.line.rope = ROPE; this.line.swing = 100; }
+  private easy(): void { Object.assign(this.hang, HANG, { over: false }); this.line.rope = ROPE; this.line.swing = 100; }
 
   // -------------------------------------------------------------- the script --
 
   private *play(stop: number): Script {
     // (a round is his as he takes the last of it, and not when he is down again)
-    if (stop <= 0) { yield* this.overture(); yield* this.roundOne(); this.reached(1); yield* this.down(); yield* this.skims(); }
+    if (stop <= 0) { yield* this.overture(); yield* this.roundOne(); this.reached(1); yield* this.rest(); yield* this.down(); yield* this.skims(); }
     if (stop <= 1) { if (stop === 1) yield* this.again(); yield* this.roundTwo(); this.reached(2); yield* this.down(); yield* this.bales(); }
     if (stop <= 2) { if (stop === 2) yield* this.again(); yield* this.roundThree(); this.reached(3); }
     yield* this.twoSticks(stop === 3);
@@ -358,7 +373,8 @@ export class HankFight {
     yield* this.until(() => ramp.z >= -.4, 9); yield* this.lift();
   }
   private *lift(): Script {
-    const r = this.rider, big = !r.onGround && r.y > .5 && r.climb > -4, way = this.leaning();
+    // (he has jumped as soon as he is on his way up, however low he is yet)
+    const r = this.rider, big = !r.onGround && (r.y > .5 && r.climb > -4 || r.climb > 3), way = this.leaning();
     // (one who is on his way down from a hop is thrown up as well: the swing has no floor under it)
     if (!big || r.climb < -1) this.orders.push({ do: 'launch', speed: big ? 2 : 6.5 });
     this.say(big ? 'pop-big' : 'pop', { x: r.x, y: r.y, z: 0, side: way }); this.view = this.cut ? 'kite' : 'swing';
@@ -379,23 +395,27 @@ export class HankFight {
 
   /** An opening: his feet to it, before it shuts. True if they got there. */
   private *open(on: Green['on'], side: Side, mark: Mark, seconds: number, tyre?: (typeof TYRE)[number]): Generator<void, boolean, void> {
-    const r = this.rider, green: Green = { ...mark, side, on, up: 0, left: seconds, of: seconds }; this.green = green; this.beat = 'open'; this.say('open', { x: mark.x, y: mark.y, side });
+    const r = this.rider, h = this.hank, green: Green = { ...mark, side, on, up: 0, left: seconds, of: seconds }; this.green = green; this.beat = 'open'; this.say('open', { x: mark.x, y: mark.y, side });
     let best = 99, turned = r.spin * side > 0, off = 0, inside = false, high = tyre?.high ?? 0, sure = 0, was = 99;
-    for (; green.left > 0 || sure; green.left -= STEP) {
+    // (it does not shut in his face: if he is on his way up to it by then, he is let get there)
+    const comes = (): boolean => green.left > -.9 && r.spin * side > .3 && near(r.angle) * side > 0;
+    for (; green.left > 0 || sure || comes(); green.left -= STEP) {
       green.up = Math.min(1, green.up + STEP / .22); green.still = Math.max(0, Math.min(1.6, (green.still ?? 0) + (Math.abs(r.spin) < .6 && r.stick * side > .3 ? STEP : -4 * STEP))); off = Math.max(0, off - STEP); if (!off && this.act === 'boing') this.does('tyre', 0, side);
       // (whoever has hauled himself up is let reach down: only the side of the tyre asks how high he is)
-      const at = feet(r.angle, tyre ? r.lift : Math.min(r.lift, .5)), d = Math.hypot(at.x - mark.x, at.y - mark.y), gap = Math.hypot(at.x - this.hank.x, at.y - this.hank.y); best = Math.min(best, d);
-      // (once there is no missing him the swing is let carry the boots all the way into him)
-      if (sure) { sure += STEP; if (gap < 1 || gap > was || sure > .5) { yield* this.boot(side, at); return true; } was = gap; yield; continue; }
+      const at = feet(r.angle, tyre ? r.lift : Math.min(r.lift, .5)), d = tyre ? Math.hypot(at.x - mark.x, at.y - mark.y) : reach(at, h), gap = Math.hypot(at.x - h.x, at.y - h.y); best = Math.min(best, d);
+      // (once there is no missing him the swing is let carry the boots all the way into him; and he hangs from a wire, and comes a little to meet them)
+      if (sure) {
+        sure += STEP; if (gap < 1 || gap > was || sure > .5) { yield* this.boot(side, at); return true; } was = gap;
+        this.move.t = this.move.of; h.x += clamp(at.x - h.x, -3 * STEP, 3 * STEP); h.y += clamp(at.y + .4 - h.y, -3 * STEP, 3 * STEP); yield; continue;
+      }
       if (tyre) {
-        // Over the side of it, it is Hank; into the side of it, it is a tyre: he is boinged off it, back to where a good swing starts from. (One it came down
+        // With his boots over the side of it, it is Hank; into the side of it, it is a tyre: he is boinged off it, back to where a good swing starts from. (One it came down
         // under is not over it yet: he has to come to it.)
-        inside ||= at.x * side < tyre.out - .3;
-        const over = at.y > high - .25;
-        if (!off && inside && r.spin * side > .2 && at.x * side > tyre.out + (over ? .3 : -.3) && r.angle * side < Math.PI / 2) {
-          if (over) { sure = STEP; yield; continue; }
+        inside ||= at.x * side < tyre.out - .5;
+        if (!off && inside && r.spin * side > .2 && at.x * side > tyre.out - .3 && r.angle * side < Math.PI / 2) {
+          if (at.y > high - .25) { sure = STEP; yield; continue; }
           // (and it comes down a notch on its rope: twice, at the most)
-          off = .7; high = Math.max(tyre.high - .6, high - .3); this.goTo(this.hank.x, high + .9, this.hank.z, .6);
+          off = .7; high = Math.max(tyre.high - .6, high - .3); this.goTo(h.x, high + .9, h.z, .6);
           this.orders.push({ do: 'kick', side: -side as Side, spin: 2.5 }); this.does('boing', .7, side); this.say('boing', { x: at.x, y: at.y, side });
         }
       } else if (d < mark.r) { sure = STEP; yield; continue; }
@@ -405,10 +425,10 @@ export class HankFight {
     }
     this.green = null; this.missed++; this.say('shut', { side }); return false;
   }
-  /** Boots to it, and another handful of straw out of him. */
+  /** Boots to it, and another handful of straw out of him. It sends him out past the lens, where what he makes of that is to be seen. */
   private *boot(side: Side, at: Spot): Script {
     this.green = null; this.missed = 0; this.health--; this.hitStop = .09;
-    this.say('tock', { x: at.x, y: at.y, z: 0, side, n: Math.abs(this.rider.spin) }); this.does('struck', 1.3, side); this.goTo(this.hank.x + side * 3.4, Math.max(3, this.hank.y - .5), -3, 1.1, { lean: side * .7, dip: -1.6 });
+    this.say('tock', { x: at.x, y: at.y, z: 0, side, n: Math.abs(this.rider.spin) }); this.does('struck', 1.3, side); this.goTo(side * 7.4, clamp(this.hank.y, 6.8, 8.4), NEARER, .9, { lean: side * .08, dip: -1.6 });
     this.orders.push({ do: 'kick', side: -side as Side, spin: 2 }); yield* this.wait(.5);
   }
   /** After two that went by, he hangs lower to enjoy it. */
@@ -432,8 +452,8 @@ export class HankFight {
     yield* this.reaps([1.45, 1.4]); yield* this.rest();
     yield* this.reaps([1.35, 1.25, 1.2]);
   }
-  /** Nothing is asked of him: he swings as he likes, and Hank counts what there is left of himself. (He is only let down when a round is over: the air is where this is fought.) */
-  private *rest(): Script { this.beat = 'rest'; yield* this.wait(1.7); }
+  /** Nothing is asked of him: he swings as he likes, and Hank counts what there is left of himself, where it can be seen; and goes back to his place. (He is only let down when a round is over: the air is where this is fought.) */
+  private *rest(): Script { this.beat = 'rest'; yield* this.wait(1.35); if (this.hank.z > 0) this.goTo(this.hank.x, 8, -2.5, .5, { wire: 6 }); yield* this.wait(.5); }
 
   /** A run of them, each on the side he is on as it is begun: there is no side to sit on. The last of them has Hank wound up in his own wire. */
   private *reaps(tells: readonly number[]): Script {
@@ -497,8 +517,8 @@ export class HankFight {
   }
 
   private *patch(step: 1 | 2): Script {
-    let tells: readonly number[] = step === 2 ? [2, 1.8, 1.75, 1.75] : [2.2, 1.85, 1.8];
-    for (;; tells = [2]) { this.overPatch(.7); yield* this.wait(.4); const side = yield* this.volley(tells); if (yield* this.windUp(side, WOUND[step])) return; }
+    let tells: readonly number[] = step === 2 ? [1.75, 1.6, 1.55, 1.5] : [1.95, 1.65, 1.6];
+    for (;; tells = [1.9]) { this.overPatch(.7); yield* this.wait(.4); const side = yield* this.volley(tells); if (yield* this.windUp(side, WOUND[step])) return; }
   }
 
   /** His own swing, run on ahead of him until it comes to something, or null if it does not in that time. `thumb`: what he does with the stick meanwhile, going so fast. */
@@ -513,7 +533,7 @@ export class HankFight {
   /** When he will next top out on that side, and how far out. (He is taken at his word that he means to go where he is going.) */
   private apex(side: Side): { t: number; angle: number } | null { return this.ahead(2.6, w => Math.sign(w) || side, (_t, a, w, _a, w0) => w0 * side > 0 && w * side <= 0 && a * side > 0); }
 
-  /** There is one left, and it is not ripe. It has the green on it: sent back at the top of his swing, three times, it is Hank who is late, and then he has it on for a hat. */
+  /** There is one left, and it is not ripe. It has the green on it: sent back at the top of his swing, three times, it is Hank who is late, and then he has it on for a hat. Every time it is further up, and does not hang there as long. */
   private *greenOne(): Script {
     const r = this.rider, HIGH = [60, 76, 86];
     for (let tries = 0;; tries++) {
@@ -521,13 +541,11 @@ export class HankFight {
       let side = yield* this.volley([2]); const turns = tries >= 2 ? 1 : 2; let won = false; this.beat = 'green one'; this.does('serve', .3, side); yield* this.wait(.3);
       for (let n = 0; ; n++) {
         const ball: Rally = this.rally = { side, way: 1, t: 0, x: 0, y: 6, n, live: true }; this.say('bat', { side, n });
-        const high = HIGH[n] - this.ease, green: Green = this.green = { ...onArc(side, high, 2.2), side, on: 'pumpkin', up: 0, left: 3, of: 3 }; let met = false;
-        for (let t = 0; t < 2.8; t += STEP) {
-          // It is hung up there for him to come to: it gets there as he does (or as he tops out, short of it), and that is all it does for him. Every time it is further up.
-          const top = r.spin * side > 0 || r.angle * side < 0 ? this.ahead(2.6, w => Math.sign(w) || side, (_t, a, w, _a, w0) => a * side >= rad(high) || w0 * side > 0 && w * side <= 0 && a * side > 0) : null, left = top ? top.t : Math.max(.05, 1.6 - t);
-          green.up = Math.min(1, green.up + STEP / .2); ball.t = Math.min(1, ball.t + (1 - ball.t) * Math.min(1, STEP / Math.max(STEP, left))); ball.x = green.x; ball.y = green.y;
+        const high = HIGH[n] - this.ease, green: Green = this.green = { ...onArc(side, high, 2.2), side, on: 'pumpkin', up: 0, left: 99, of: 99 }; let met = false;
+        const hangs = this.long([1.6, 1.42, 1.3][n]) + this.missed * .12;
+        for (let t = 0; t < hangs; t += STEP) {
+          green.up = Math.min(1, green.up + STEP / .2); ball.t = Math.min(1, t); ball.x = green.x; ball.y = green.y;
           const at = feet(r.angle, Math.min(r.lift, .4)); if (ball.t > .82 && Math.hypot(at.x - green.x, at.y - green.y) < green.r) { met = true; break; }
-          if (!top && ball.t >= .999 && t > .5) break;
           yield;
         }
         this.green = null;
@@ -550,38 +568,49 @@ export class HankFight {
     yield* this.liveWire(2);
   }
 
-  /** When he will next be at the bottom of his swing, with his thumb where it is; null if he will not. */
-  private bottom(): number | null { const { stick } = this.rider; return this.ahead(1.7, () => stick, (_t, a, w, a0) => a0 * a <= 0 && Math.abs(w) > .5)?.t ?? null; }
+  /** When he will next be at the bottom of his swing; null if he will not. (If he is swinging at all, he is taken at his word that he goes with it: by then he has turned his thumb.) */
+  private bottom(): number | null { const on = Math.abs(this.rider.stick) > .3 ? 1 : 0; return this.ahead(1.7, w => on * Math.sign(w), (_t, a, w, a0) => a0 * a <= 0 && Math.abs(w) > .5)?.t ?? null; }
   /** Which side of the road he will be over by then, with his thumb where it is. */
   private sideIn(seconds: number): Side { const { stick } = this.rider, at = this.ahead(seconds + 1, () => stick, t => t >= seconds)!; return signOf(Math.abs(at.angle) > rad(8) ? at.angle : at.spin); }
 
   /** How long the next wire will be on its way (s): never so short that there is no time to see it, and the first time longer. And how far off it starts from, for that (m). */
   private get wireIn(): number { return this.long(this.health === STOP_HEALTH[2] ? 2.4 : 1.7); }
   get wireFrom(): number { return this.wireIn * WIRE_PACE; }
-  /** Something to have him swinging (the last time, everything there has been); then the wire, which gets to him at the bottom of it, where Jump is the only way over. And as soon as he is over that there is Hank in his tyre
-   * on the other side of the road, and it takes the same again: a whole swing, and hauled up at the end of it. */
+  /** Something to have him swinging (the last time, everything there has been); then the wire. And when he is over that there is Hank in his tyre, coming down on the other side of the road, and it takes the same again:
+   * a whole swing, and hauled up at the end of it. */
   private *liveWire(step: 0 | 1 | 2): Script {
-    const r = this.rider; let tyre: (typeof TYRE)[number] = TYRE[step];
+    let tyre: (typeof TYRE)[number] = TYRE[step];
     for (let first = true;; first = false) {
       if (first && step === 2) { this.beat = 'reap'; yield* this.reap(1.35); }
-      this.overPatch(.7); yield* this.wait(.4); if (step) yield* this.volley([step === 2 && first ? 1.8 : 2]);
-      const least = this.wireIn; this.beat = 'wire'; const red = this.light('low', this.side, least, 'wire'); this.does('conduct', red.left); this.wire = { z: -red.left * WIRE_PACE, high: WIRE }; this.say('wire', { x: 0, y: WIRE, z: this.wire.z });
-      for (const side of [-1, 1] as const) Object.assign(this.crows[side < 0 ? 4 : 5], { mode: 'wire', t: 0, side, x: side * 13, y: WIRE, z: this.wire.z });
-      // It comes to where there is no missing it, and hangs there and spits, until he falls back from the top of his swing; and then it comes, to be there as he goes through the bottom of it. The law of every other
-      // blow. (One who hardly swings has not long to wait for it. And it keeps its eye on him till the last: he may yet change his mind.)
-      const far = (left: number): void => { if (this.wire) this.wire.z = -left * WIRE_PACE; }; let hung = 0, comes = .7;
-      yield* this.until(() => { far(red.left); return red.left <= HANGS; });
-      yield* this.until(() => {
-        red.left = HANGS; far(HANGS); hung += STEP; const to = this.bottom(); if (to !== null && to > .45 && to < HANGS) { comes = to; return true; }
-        return hung > 2.2 || hung > .3 && Math.abs(r.spin) < .8 && Math.abs(near(r.angle)) < rad(26);
-      });
-      red.left = comes; yield* this.until(() => { const to = red.left > .25 ? this.bottom() : null; if (to !== null) red.left += clamp(to - red.left, -.5 * STEP, .8 * STEP); far(HANGS * red.left / comes); return red.left <= .35; });
-      const side = -this.sideIn(.55) as Side;
-      if (this.missed >= 2) tyre = TYRE[Math.max(0, step - 1)];
-      const mark = onArc(side, tyre.at, 2, .6); this.does('tyre', 0, side); this.goTo(mark.x, tyre.high + .9, BESIDE, .5, { lean: 0, wire: 5 }); this.say('tyre', { x: mark.x, y: tyre.high, side }); yield* this.until(() => red.done); this.say('wire-by', { x: 0, y: WIRE, z: 0 });
-      yield* this.wait(.15); if (yield* this.open('tyre', side, mark, 6.4, tyre)) return;
+      this.overPatch(.7); yield* this.wait(.4);
+      // (what it wants of him he is let find out for nothing)
+      if (!this.shown.has('wire')) { this.shown.add('wire'); yield* this.bring(false); yield* this.wait(.35); }
+      if (step) yield* this.volley([step === 2 && first ? 1.7 : 1.9]);
+      yield* this.bring(true); yield* this.wait(.1); if (this.missed >= 2) tyre = TYRE[Math.max(0, step - 1)];
+      const side = -this.sideIn(.4) as Side, mark = onArc(side, tyre.at, 2, .6); this.does('tyre', 0, side); this.goTo(mark.x, tyre.high + .9, BESIDE, .5, { lean: 0, wire: 5 }); this.say('tyre', { x: mark.x, y: tyre.high, side });
+      yield* this.wait(.4); if (yield* this.open('tyre', side, mark, 6.4, tyre)) return;
       this.does('free', .8, side); yield* this.wait(.5);
     }
+  }
+  /** The wire, from hedge to hedge between two crows, and gone by. It comes to where there is no missing it, and hangs there and spits, until he falls back from the top of his swing; and then it comes, to be there as he goes
+   * through the bottom of it, where Jump is the only way over. (One who hardly swings has not long to wait for it. And it keeps its eye on him till the last: he may yet change his mind.) */
+  private *bring(live: boolean): Script {
+    const r = this.rider, red = this.light('low', this.side, this.wireIn * (live ? 1 : .8), 'wire'), above = this.above = { x: 0, y: WIRE + 2.2, now: 0 }; red.cold = !live; this.beat = 'wire'; this.does('conduct', red.left);
+    this.wire = { z: -red.left * WIRE_PACE, high: WIRE, live }; this.say('wire', { x: 0, y: WIRE, z: this.wire.z, n: live ? 1 : 0 });
+    for (const side of [-1, 1] as const) Object.assign(this.crows[side < 0 ? 4 : 5], { mode: 'wire', t: 0, side, x: side * 13, y: WIRE, z: this.wire.z });
+    // (where it gets to him is the bottom of his swing; or right where he is, if he hardly has one)
+    const far = (left: number): void => { if (this.wire) this.wire.z = -left * WIRE_PACE; }, still = (): boolean => Math.abs(r.spin) < .8 && Math.abs(near(r.angle)) < rad(26), over = (): void => { above.x += ((still() ? feet(r.angle).x : 0) - above.x) * .12; }; let hung = 0, comes = .7;
+    yield* this.until(() => { far(red.left); over(); return red.left <= HANGS; });
+    yield* this.until(() => {
+      red.left = HANGS; far(HANGS); hung += STEP; over(); const to = this.bottom(); if (to !== null && to > .45 && to < HANGS) { comes = to; return true; }
+      return hung > 2.2 || hung > .3 && still();
+    });
+    red.left = red.goes = comes; above.now = 1; this.say('let-go', { x: 0, y: WIRE, z: -HANGS * WIRE_PACE, n: live ? 1 : 0 });
+    yield* this.until(() => {
+      if (red.left > .25) { const to = this.bottom(); if (to !== null) red.left += clamp(to - red.left, -.5 * STEP, .8 * STEP); }
+      over(); if (!red.done) far(HANGS * red.left / comes); return red.done;
+    });
+    this.above = null; this.say('wire-by', { x: 0, y: WIRE, z: 0, n: live ? 1 : 0 });
   }
 
   // ------------------------------------------------------- between the rounds --
@@ -589,7 +618,7 @@ export class HankFight {
   /** The crows, up out of the wheat and along the road at him. Hopped, or spun through; one that gets him only knocks him about. */
   private *skims(): Script {
     this.view = 'road'; this.beat = 'skims'; yield* this.wait(.8); let n = 0;
-    for (const at of [[0], [-1, 1], [0, -3.6, 3.6]]) {
+    for (const at of [[0], [-1, 1]]) {
       const x = clamp(this.rider.x, -3, 3);
       for (const off of at) { const crow = this.crows[n++ % CROWS]; Object.assign(crow, { mode: 'rise', t: 0, x: clamp(x + off, -6.6, 6.6), y: .6, z: -30, side: off < 0 ? -1 : 1 }); }
       this.say('skim', { n: at.length, x, y: 1, z: -30 }); yield* this.wait(2.5);
@@ -627,7 +656,7 @@ export class HankFight {
 
   // ------------------------------------------------------------ the last act --
 
-  /** Out of straw, he has the rider's lines, and now they are his own; and the wind gets under his coat. Over the top three times. */
+  /** Out of straw, he has the rider's lines, and now they are his own; and the wind gets under his coat. Over the top, and over, until there is no wire left. */
   private *twoSticks(fresh: boolean): Script {
     const r = this.rider; this.beat = 'cut'; const CATCH = ROPE + UP + HANG.height + .8;
     if (fresh) { yield* this.road(this.back); this.goTo(0, CATCH, -.8, .8, { wire: 0 }); this.does('kite'); }
@@ -636,28 +665,32 @@ export class HankFight {
       // Line after line; for a moment he has nothing; and then he has the end of Hank's wire.
       yield* this.wait(1.1); for (let i = 0; i < 4; i++) { this.say('ping', { x: 0, y: CATCH - 1, z: 0, n: i }); yield* this.wait(.13); }
       // (and that was his own as well: there go two kites)
-      this.cut = true; this.say('twang', { x: 0, y: CATCH + 2, z: -2 }); for (let t = 0; t < .34; t += STEP) { this.hang.height = HANG.height - .8 * smooth(t / .34); yield; }
+      this.cut = true; this.view = 'caught'; this.say('twang', { x: 0, y: CATCH + 2, z: -2 }); for (let t = 0; t < .34; t += STEP) { this.hang.height = HANG.height - .8 * smooth(t / .34); yield; }
       this.goTo(0, CATCH, -.8, .35, { wire: 0 }); this.does('kite'); this.say('whump', { x: 0, y: CATCH, z: 0 }); this.hitStop = .05;
       for (let t = 0; t < .3; t += STEP) { this.hang.height = HANG.height - .8 + .8 * smooth(t / .3); yield; } this.hang.height = HANG.height;
     }
-    this.cruise = 22; this.beat = 'kite'; Object.assign(this.hang, HANG, { over: true, taut: true, drag: .02, climb: { ...HANG.climb!, by: 1.6, along: true } });
-    if (fresh) this.say('whump', { x: 0, y: CATCH, z: 0 }); 
+    this.cruise = 22; this.beat = 'kite'; Object.assign(this.hang, HANG, { over: true, drag: .02, climb: { ...HANG.climb!, by: 1.6, along: true } });
+    if (fresh) this.say('whump', { x: 0, y: CATCH, z: 0 });
     // (that is to be seen: he has the lines in his own two hands, and the wind has him)
-    yield* this.wait(fresh ? .35 : .85); this.view = 'kite';
+    yield* this.wait(fresh ? 0 : .45); this.view = 'kite'; yield* this.wait(fresh ? .35 : .55);
     // The crows are steps on the way up: one that a good push gets to, one past the level, one at the very top. Each shows as the one before it is trodden on.
     // Lightning is on the side he tops out on: the same law as ever, and it takes him over. While he goes round and round there is neither; if he does not, there is both again.
-    const STEPS = [50, 104, 180], STALLED = 1.9; let step = 0, stair: Crow | null = null, turn = Math.floor((r.angle + Math.PI) / TURN), rope = ROPE, want = ROPE, bolt: Red | null = null, since = STALLED, rest = 1, still = fresh ? 0 : .5;
+    const STEPS = [50, 104, 180], STALLED = 1.9; let step = 0, stair: Crow | null = null, turn = Math.floor((r.angle + Math.PI) / TURN), rope = ROPE, want = ROPE, bolt: Red | null = null, bolts = 0, since = STALLED, rest = 1, still = fresh ? 0 : .3;
     const away = (): void => { if (stair?.mode === 'stair') { stair.mode = 'hit'; stair.t = 0; } stair = null; this.green = null; };
-    // (never in the red: it is always the way out of that which leads to one)
+    // (never in the red: it is always the way out of that which leads to one. So there is none before there is something to get out of)
     const place = (side: Side): void => {
       const p = feet(rad(STEPS[step]) * side, 0, rope), crow = stair = this.crows[step]; Object.assign(crow, { mode: 'stair', t: 0, x: p.x, y: p.y, z: -.3, side });
       this.green = { x: p.x, y: p.y, r: 2.2, side, on: 'crow', up: 0, left: 99, of: 99 };
     };
-    while (this.laps < 3) {
+    while (this.laps < LAPS) {
       const at = feet(r.angle, 0, rope), mine = stair as Crow | null; since += STEP; if (this.green) this.green.up = Math.min(1, this.green.up + STEP / .25);
-      if (since >= STALLED && !mine && step < STEPS.length && this.reds.length < 2) place(-(this.reds[0]?.side ?? (step ? signOf(near(r.angle)) : this.hisSide())) as Side);
+      // (once he is over he falls, and comes up again on the other side with all that he had: a thumb that is still the wrong way round does not stop him in that)
+      const falls = this.laps > 0 && since < 1.4; this.hang.brake = falls ? HANG.damping : HANG.brake; this.round = this.laps && since < STALLED ? signOf(r.spin) : 0;
+      if (falls && r.stick * r.spin < 0) this.orders.push({ do: 'push', spin: signOf(r.spin) * Math.abs(r.stick) * HANG.rate ** 2 * Math.sin(rad(HANG.lean)) * STEP });
+      if (since >= STALLED && !mine && step < STEPS.length && this.reds.length < 2 && (step || this.reds.length)) place(-(this.reds[0]?.side ?? signOf(near(r.angle))) as Side);
       if (mine?.mode === 'stair' && Math.hypot(at.x - mine.x, at.y - mine.y) < 2.2) { this.say('stair', { x: mine.x, y: mine.y, z: 0, side: mine.side, n: step }); away(); this.orders.push({ do: 'push', spin: signOf(r.spin) * .5 }); step++; }
-      if (bolt?.done) { bolt = null; rest = 1.2; } rest -= STEP;
+      // (whoever is late for one after the other has the wind take him under the arms, every time a little more)
+      if (bolt?.done) { bolt = null; rest = 1.2; if (++bolts > 3) { this.orders.push({ do: 'push', spin: signOf(r.spin) * Math.min(1.5, (bolts - 3) * .3) }); this.say('gust', { x: at.x, y: at.y, z: 0, side: signOf(r.spin), n: Math.min(5, bolts - 3) }); } } rest -= STEP;
       // (and at first there is only that to look at: that Hank is the kite)
       if ((still -= STEP) <= 0 && since >= STALLED && this.reds.length < 2 && (this.sinceTop < STEP * 1.5 && this.topAngle > rad(14) && this.topSide !== bolt?.side && (bolt?.left ?? 0) < .3 || !bolt && rest <= 0)) {
         const side = this.sinceTop < .1 ? this.topSide : this.hisSide(); bolt = this.light('half', side, this.long(this.shown.has('bolt') ? 1.8 : 2.2), 'bolt'); this.shown.add('bolt'); this.say('aimed', { x: side * 7, y: 18, z: -2, side });
@@ -665,14 +698,14 @@ export class HankFight {
       }
       const now = Math.floor((r.angle + Math.PI) / TURN);
       if (now !== turn) {
-        turn = now; since = 0; step = 1; this.laps++; want = ROPE - this.laps * 1.8; this.poleZ = lerp(POLE[3], THROW, this.laps / 3); this.hitStop = .07; this.reds.length = 0; bolt = null; rest = 0; away();
+        turn = now; since = 0; step = 1; this.laps++; want = ROPE - this.laps * 1.35; this.poleZ = lerp(POLE[3], THROW, this.laps / LAPS); this.hitStop = .07; this.reds.length = 0; bolt = null; bolts = 0; rest = 0; away();
         this.say('over', { x: at.x, y: at.y, z: 0, n: this.laps }); this.does('lash', .7); this.orders.push({ do: 'push', spin: signOf(r.spin) * .5 });
       }
       if (rope !== want) { const before = rope; rope = Math.max(want, rope - 4 * STEP); this.onWire(rope); this.orders.push({ do: 'push', spin: r.spin * (before / rope - 1) * .8 }); }
-      this.bound += clamp(this.laps / 3 - this.bound, -.05, .05); if (this.act === 'lash' && this.actT > .7) this.does('kite'); yield;
+      this.bound += clamp(this.laps / LAPS - this.bound, -.05, .05); if (this.act === 'lash' && this.actT > .7) this.does('kite'); yield;
     }
     // And in: there is no more wire.
-    this.beat = 'thrown'; for (let t = 0; t < .3; t += STEP) { this.onWire(lerp(rope, 1.6, smooth(t / .3))); yield; }
+    this.round = 0; this.beat = 'thrown'; for (let t = 0; t < .3; t += STEP) { this.onWire(lerp(rope, 1.6, smooth(t / .3))); yield; }
     this.health = 0; this.beaten = true; this.hitStop = .16; this.bound = 1; this.thrown = 0; this.view = 'throw'; this.poleZ = THROW; this.does('thrown', THROWN); this.say('throw', { x: 0, y: CATCH, z: 0 });
     this.flight = null; this.gone = true;
   }
@@ -687,6 +720,6 @@ export class HankFight {
   }
 }
 
-/** Where Hank is on the road (m ahead), and beside the rider in the air; and which side of the road his pole is on. */
-const RIDE_Z = -7, BESIDE = -.6;
+/** Where Hank is on the road (m ahead), and beside the rider in the air; so far behind him, and that much nearer to the lens, is what he does when he has been hit; and which side of the road his pole is on. */
+const RIDE_Z = -7, BESIDE = -.6, NEARER = 5.2;
 export const POLE_X = 8.4;

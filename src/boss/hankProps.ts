@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, Dice, lerp, smooth, type Kit } from './gorgonKit';
-import type { Surf } from './hankRig';
-import { SkinRig, type Joint, type RigPlan, type Socket, type V3 } from './skinRig';
+import { LitRig, type Surf } from './hankRig';
+import type { Joint, RigPlan, Socket, V3 } from './skinRig';
 
 // HANK'S THINGS, each a rig of its own on one bone or a few, for the same reason he is one: whoever models it is given a table of
 // where it begins and ends and where it is held, and may change anything but that. A thing's own space has its origin where it is
@@ -57,12 +57,12 @@ function stalk(from: V3, mid: V3, tip: V3, r: number, blunt = 0): THREE.BufferGe
 const zigzag = (x: number): number => Math.abs((x - Math.floor(x)) * 2 - 1);
 const ringOf = (n: number, at: (a: number) => V3): V3[] => Array.from({ length: n }, (_, i) => at(i * TURN / n));
 /** One bone, and all of it on that. (With the little light from the lens that he has on him himself: hankRig.) */
-const rig = (p: RigPlan, draw: (kit: Kit) => void): SkinRig => {
-  const r = new SkinRig(p); r.over = true; r.fill.set(.05, .16); r.grey(on => draw(on(p.joints[0].id))); return r;
+const rig = (p: RigPlan, draw: (kit: Kit) => void): LitRig => {
+  const r = new LitRig(p); r.over = true; r.fill.set(.05, .16); r.grey(on => draw(on(p.joints[0].id))); return r;
 };
 
 /** His hat: he has sat on it, and a crow has had a piece of the brim. */
-export const hat = (): SkinRig => rig(HAT, k => {
+export const hat = (): LitRig => rig(HAT, k => {
   const dice = new Dice(0x4a7), BITE = 2.15, WIDE = .46;
   // Round from the back by his right (the front is the middle of it): how far out the brim goes, and how it hangs. Up in front, where he wants to be seen; down behind; a wedge gone on his left.
   const rim = (a: number): number => .66 + .035 * Math.sin(2 * a + .6) + .02 * Math.sin(5 * a) - .3 * Math.max(0, 1 - Math.abs(a - BITE) / WIDE) ** .7 - .02 * zigzag(a * 5.1), hang = (a: number, r: number): number => (r - .28) * (.44 * Math.cos(a) - .22 + .16 * Math.sin(2 * a + .9) + .1 * Math.sin(3 * a)) - .008;
@@ -84,7 +84,7 @@ export const hat = (): SkinRig => rig(HAT, k => {
 });
 
 /** His scythe. The blade is far too big for it. */
-export const scythe = (): SkinRig => rig(SCYTHE, k => {
+export const scythe = (): LitRig => rig(SCYTHE, k => {
   // The shaft goes through both his hands as straight as he needs it to, and is bent like a dog's leg below them.
   const bend = (y: number): number => -.13 * Math.sin(Math.PI * clamp((-.8 - y) / 1.3, 0, 1)) + .07 * smooth((y - .12) / .3) ** 2;
   k.add(sheet((u, v, p) => { const y = lerp(-2.13, .44, v), a = -u * TURN, r = .04 * (1 + .07 * Math.sin(y * 17) + .06 * Math.sin(2 * a + y * 5)) * (v > .97 ? 1.2 : 1); return p.set(bend(y) + Math.cos(a) * r, y, Math.sin(a) * r); }, 7, 20, true), WOOD).ball(.045, SAWN, { x: bend(.44), y: .44, sy: .5 }, [8, 5]);
@@ -101,7 +101,7 @@ export const scythe = (): SkinRig => rig(SCYTHE, k => {
 });
 
 /** A barn door's worth of planks, as a board to ride the wheat on: hinges at one end of it and the other bitten off. */
-export const plank = (): SkinRig => rig(PLANK, k => {
+export const plank = (): LitRig => rig(PLANK, k => {
   const dice = new Dice(0x51);
   // (it goes nose first, and that is -z: turned up, where the grain has split)
   const rise = (z: number): number => .2 * smooth((-.66 - z) / .5) ** 1.5;
@@ -118,7 +118,7 @@ export const plank = (): SkinRig => rig(PLANK, k => {
 });
 
 /** A tractor's back tyre, slung flat from one knot by three ropes. */
-export const tyre = (): SkinRig => rig(TYRE_RIG, k => {
+export const tyre = (): LitRig => rig(TYRE_RIG, k => {
   const R = 1.1, BARS = 22;
   // The tube of it: square in the shoulders, hollow in the middle, with a pale line round the wall.
   const wall: readonly (readonly [number, number])[] = [[-.36, -.3], [-.31, -.43], [-.14, -.5], [.18, -.49], [.38, -.4], [.46, -.2], [.47, .2], [.38, .4], [.18, .49], [-.14, .5], [-.31, .43], [-.36, .3]];
@@ -139,14 +139,14 @@ export const tyre = (): SkinRig => rig(TYRE_RIG, k => {
 });
 
 /** The drum of wire on his belt. It has a crank, so that it is seen to turn. */
-export const reel = (): SkinRig => rig(REEL, k => {
+export const reel = (): LitRig => rig(REEL, k => {
   for (const y of [.012, .188]) { k.tube(.165, .165, .024, 16, WOOD, { y }); for (let i = 0; i < 5; i++) { const a = i / 5 * TURN; k.tube(.022, .022, .03, 6, 0x4a3524, { x: Math.cos(a) * .115, y, z: Math.sin(a) * .115 }); } }
   k.tube(.105, .105, .16, 14, WIRE, { y: .1 }); for (let i = 0; i < 5; i++) k.ring(.107, .013, i % 2 ? 0xb4bac0 : 0x868c94, { y: .04 + i * .03, rx: Math.PI / 2 }, [4, 16]);
   k.tube(.03, .03, .27, 7, 0x4c4f58, { y: .115 }).block(.15, .018, .035, .006, 0x4c4f58, { x: .06, y: .245 }).tube(.02, .024, .1, 7, PALE, { x: .122, y: .295 }).ball(.028, PALE, { x: .122, y: .345 }, [7, 5]).add(rope([[.06, .1, .09], [.1, .1, .04], [.1, .1, 0]], .008, false, 4), WIRE);
 });
 
 /** The last of the pumpkins, burst over his head: it has a face-sized hole in it, and his face. */
-export const cap = (): SkinRig => rig(CAP, k => {
+export const cap = (): LitRig => rig(CAP, k => {
   const dice = new Dice(0x9b), R = .47, H = .4, LOBES = 11;
   // How far down it goes, all round: over his ears and down his neck, and broken off above his eyes.
   const N = 44, edge = Array.from({ length: N + 1 }, (_, i) => { const a = (i % N / N - .5) * TURN, open = smooth((1.12 - Math.abs(a)) / .32); return lerp(-.36, .33, open) + (i % 2 ? .1 : -.05) * dice.range(.6, 1.2) * (open > .02 && open < .98 ? .4 : 1); }); edge[N] = edge[0];

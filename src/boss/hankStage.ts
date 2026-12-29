@@ -4,7 +4,8 @@ import type { Spray } from './kiteFx';
 
 // WHERE THE FIGHT WITH HANK IS PLAYED, and what everything on it has in common. The rules (hankFight) say what happens; the parts
 // say what that looks and sounds like. Each of them knows the rules, and is told nothing by the others: only his kite, his crows and
-// what he throws are given Hank himself, for they hang from him, sit on him, or leave his hand.
+// what he throws are given Hank himself, for they hang from him, sit on him, or leave his hand. (And the green ring finds the middle of
+// him by the name of his rig.)
 
 /** The stage, as every part has it. */
 export interface Stage {

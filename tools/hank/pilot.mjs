@@ -24,12 +24,12 @@ export const HANDS = {
   poor: { react: .45, vary: .12, over: .40, late: .20, rock: .3, wrong: 1 / 3, fix: .8, jump: [.45, .20, .25], knows: .65, pops: .1, haul: 6 },
 };
 
-/** One of HANDS, or: `idle`, who does nothing; `hugger`, who holds one side for good; `masher`, who does everything. `without`: 'swing' (he never touches the stick)
+/** One of HANDS (or a hand of one's own), or: `idle`, who does nothing; `hugger`, who holds one side for good; `masher`, who does everything. `without`: 'swing' (he never touches the stick)
  * or 'jump'. `tilt`: how much of the stick gets through (.71 is a key held forward with it). `tap`: he has the habit of tapping Jump, so often (s). `hop`: and of hopping along the road. Give it the fight and the time; it gives back the stick and the buttons. */
 export function pilot(kind, seed = 1, { without = '', tilt = 1, tap = 0, hop = false } = {}) {
-  const { next, bell } = dice(seed), hand = HANDS[kind] ?? HANDS.novice, seen = new Set();
+  const { next, bell } = dice(seed), hand = typeof kind === 'object' ? kind : HANDS[kind] ?? HANDS.novice, seen = new Set();
   let stick = 0, queue = [], mode = 'idle', side = 1, last = 0, still = 0, patience = 1.1 + .4 * next();
-  let green = null, from = 1e9, till = -1, spin = 0, lump = null, over = null, flew = false, low = null, burnt = 0, atWire = false;
+  let green = null, from = 1e9, till = -1, spin = 0, lump = null, over = null, flew = false, low = null, burnt = 0, atWire = false, tripped = false;
   const after = () => Math.max(.1, hand.react + hand.vary * bell()), at = (t, u) => { queue = queue.filter(e => e.t < t); queue.push({ t, u }); };
   const flee = (t, red) => {
     mode = 'hold'; side = -red; const when = t + after();
@@ -53,7 +53,7 @@ export function pilot(kind, seed = 1, { without = '', tilt = 1, tap = 0, hop = f
   return (fight, t) => {
     const r = fight.rider, angle = (r.angle - Math.round(r.angle / (2 * Math.PI)) * 2 * Math.PI) * DEG;
     // (whoever has been caught by the wire thinks of Jump a little more surely the next time)
-    if (atWire && !r.alive) burnt++; atWire = r.alive && fight.beat === 'wire';
+    if (atWire && !r.alive || tripped && !fight.reds.some(red => red.cold)) burnt++; atWire = r.alive && fight.beat === 'wire'; tripped = r.alive && fight.reds.some(red => red.cold);
     if (!r.alive) { seen.clear(); green = null; stick = 0; queue = []; mode = 'idle'; till = -1; from = 1e9; lump = low = null; return { stick: 0, jump: false, spin: false }; }
     if (kind === 'idle') return { stick: 0, jump: false, spin: false };
     if (kind === 'hugger') return { stick: 1, jump: false, spin: false };

@@ -215,7 +215,9 @@ export class HankVoice implements Part {
       case 'bat': this.shot('Bat', .6, SOUND.bat(n), { x: this.side }); break;
       case 'boot': this.shot('Tock', .85, SOUND.tock(n), { x }); this.hold(.6, .12); break;
       case 'wire': this.crow([{ throat: 1.05, for: .2, bend: .9 }, { throat: .88, for: .24, at: .26, bend: .9 }], .26, -.4); break;
-      case 'wire-by': this.shot('Zip', .6, SOUND.zip); break;
+      // (it is let go at him with a twang; and a cold one goes by like any old rope, and gives somebody an idea)
+      case 'let-go': this.shot('Loose', n ? .62 : .34, SOUND.twang(n ? .95 : .3)); if (n) this.shot('Whoosh', .3, SOUND.whoosh(.7)); break;
+      case 'wire-by': if (n) this.shot('Zip', .6, SOUND.zip); else { this.shot('Pass', .5, SOUND.near); if (r.alive) this.after(.25, () => this.say('Sly', LINES.sly, 2, 1)); } break;
       case 'tyre': this.shot('Tyre', .7, SOUND.tyre, { x }); this.say('Comfy', LINES.comfy, 1, .8, { wait: .72 }); this.remark = 2.4; break;
       case 'boing': this.shot('Boing', .85, SOUND.boing, { x }); this.after(.32, () => this.laughs(2, 0)); break;
       case 'ping': this.shot('Ping', .62, SOUND.ping(n), { x: [-.35, .35, -.15, .15][n] ?? 0, gap: .02 }); break;
@@ -225,6 +227,7 @@ export class HankVoice implements Part {
       case 'aimed': if (fight.cut) { this.say('Eep', LINES.eep, 1, .7); if (turn.crow++ % 2) this.crow([{ throat: 1.15, for: .14, bend: 1.1 }, { throat: 1.22, for: .14, at: .18, bend: 1.1 }], .3, side * .6); } break;
       case 'bolt': this.shot('Thunder', .95, SOUND.thunder, { x: side * .6, gap: .5 }); this.hold(.35, .5); break;
       case 'stair': this.shot('Stair', .7, SOUND.stair(n), { x }); this.crow([{ throat: [1.3, 1.05, 1.95][clamp(n, 0, 2)], for: .2, bend: .6 }], .5, x, { wait: .02 }); break;
+      case 'gust': this.gust = 1 + .16 * n; this.shot('Whoosh', .22 + .05 * n, SOUND.whoosh(.8), { x: -side * .5, to: side * .6, over: .7 }); break;
       case 'over': this.shot('Lash', .9, SOUND.lash(n)); this.say('Choke', choke(n), 3, 1, { wait: .05 }); this.hold(.5, .2); break;
       case 'throw':
         this.shot('Throw', 1, SOUND.throw, { x: 0, to: .35, over: 1.2 }); this.say('Terror', LINES.terror, 4, 1.35, { wait: .12, x: 0, to: .3, over: 1.2, manner: { shaken: [11, 1.3] } }); this.hold(.4, 1.5); this.gust = 1;
@@ -295,7 +298,7 @@ export class HankVoice implements Part {
 
     // The wire the crows have; or a cloud with his name on it.
     const z = f.wire ? f.wire.z : 99, bolt = f.reds.find(one => one.by === 'bolt' && !one.faint), nears = f.wire ? .12 + .88 / (1 + (Math.abs(z) / 10) ** 1.7) : 0, c = bolt ? 1 - bolt.left / bolt.of : 0;
-    if (bolt) this.live.play(dt, alive ? (.07 + .4 * c * c) : 0, { hz: 118 + 110 * c, open: 700 + 3600 * c, spark: .5 + .9 * c, buzz: .12 + .2 * c, pan: bolt.side * .6 }, .03); else this.live.play(dt, alive && f.wire ? nears * (z > 0 ? Math.exp(-z * .22) : 1) : 0, { hz: 99 * (1 - .17 * Math.tanh(z / 3)), open: 700 + 6000 * nears, spark: .25 + 1.1 * nears, buzz: .7, pan: 0 }, .02);
+    if (bolt) this.live.play(dt, alive ? (.07 + .4 * c * c) : 0, { hz: 118 + 110 * c, open: 700 + 3600 * c, spark: .5 + .9 * c, buzz: .12 + .2 * c, pan: bolt.side * .6 }, .03); else this.live.play(dt, alive && f.wire?.live ? nears * (z > 0 ? Math.exp(-z * .22) : 1) : 0, { hz: 99 * (1 - .17 * Math.tanh(z / 3)), open: 700 + 6000 * nears, spark: .25 + 1.1 * nears, buzz: .7, pan: 0 }, .02);
 
     // Whatever is rolling.
     let bale = 99; for (const lump of f.lumps) if (lump.kind === 'bale' && Math.abs(lump.z) < Math.abs(bale)) bale = lump.z; const by = bale < 90 ? 1 / (1 + (bale / 11) ** 2) : 0; this.rumble.play(dt, alive && bale < 12 ? .1 + .85 * by : 0, { rate: (r.pace + 4) / 3.7, open: 105 + 130 * by, pan: 0 }, .04);

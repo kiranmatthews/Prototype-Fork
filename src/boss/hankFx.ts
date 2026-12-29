@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { clamp, Dice, follow, Kit, lerp, smooth } from './gorgonKit';
-import { CROWS, FEET, feet, PAST, PIVOT_Y, rad, REAP, reaping, WIRE, type Green, type HankFight, type Note, type Red } from './hankFight';
+import { CROWS, FEET, feet, PAST, PIVOT_Y, rad, REAP, reaping, ROPE, WIRE, type Green, type HankFight, type Note, type Red } from './hankFight';
 import type { Part, Stage } from './hankStage';
 import { AirMarks, bootsX, bootsY, FLOOR, GREEN, RED, SwingTrail } from './kiteFx';
 import { LukeBeacon } from './lukeBeacon';
+import { SkinRig } from './skinRig';
 
 // WHAT TELLS HIM. Red is air that is about to be struck, and green is where to put his feet; nothing else on the stage is either. What
 // is marked is what is struck: the shapes here are the ones the rules go by. And then what comes of it: straw, dust, a star where a
@@ -15,6 +16,9 @@ import { LukeBeacon } from './lukeBeacon';
 const STRAW = 0xf2d668, STRAW_OLD = 0xb98f3a, DUST = 0xd8c9a0, DUST_OLD = 0x9c8f70;
 /** A number out of a number, 0..1: the same every time it is asked. */
 export const hash = (n: number): number => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+
+/** What stands for a thing that knocks him about and does not kill; the edge of red glass; and how high up the way of the wire it burns while that only waits (m). */
+const PALE = new THREE.Color(0xffebbe), HOT_RIM = [1, .87, .82] as const, LOW = .4;
 
 const _a = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _c = new THREE.Color();
 
@@ -86,6 +90,8 @@ export class Strokes {
   flat(x0: number, x1: number, y: number, z: number, deep: number, k0 = 1, k1 = k0): this { this.lift(x0, y, z); this.put(x0, y, z, -deep, k0, 0, 0, 1); this.put(x1, y, z, -deep, k1, 0, 0, 1); return this; }
   /** Something spilt, or burnt: round, and flat on the ground. */
   pool(x: number, y: number, z: number, r: number, deep = r, k = 1): this { this.lift(x - r, y, z); this.put(x - r, y, z, -deep, k, 0, 0, 1, -1); this.put(x + r, y, z, -deep, k, 0, 0, 1, 1); return this; }
+  /** An arrowhead, flat on the ground, its tip here and pointed at the lens: so wide to each side, so long, and notched behind. */
+  dart(x: number, y: number, tip: number, wide: number, long: number, k = 1): this { const deep = long * .34, back = tip - long; this.lift(x - wide, y, back); this.put(x - wide, y, back, -.01, k, 0, 0, 1); this.put(x, y, tip - deep, -deep, k, 0, 0, 1); this.put(x + wide, y, back, -.01, k, 0, 0, 1); return this; }
   /** A line that cannot make up its mind, from here to there: `wild` metres off the straight at its middle, by `seed`. */
   jag(ax: number, ay: number, az: number, bx: number, by: number, bz: number, n: number, wild: number, seed: number, w0: number, w1: number, k = 1): this {
     this.from(ax, ay, az, w0, k);
@@ -174,27 +180,34 @@ export class Bits {
   }
 }
 
-/** The strip across the field that the wire will go through, up to where he has to be over it. Red glass, like the air is (AirMarks), and it burns in from both ends to the middle, where he is. */
+/** The strip across the field that the wire will go through, up to where he has to be over it. Glass, like the air is (AirMarks), and it fills from the road up: the edge that burns lies low and gutters for as long as the
+ * wire is only on its way, or hangs there; once that has been let go the edge climbs, dead level, and is at the top of the strip as the wire is at his boots. How soon and where to are the one thing: over this. (Before a wire that is cold it is
+ * pale: that knocks him about, and no more.) */
 class LowMark {
-  readonly mesh: THREE.Mesh; private readonly u = { uFuse: { value: 0 }, uLit: { value: 0 }, uTime: { value: 0 }, uBeat: { value: 0 }, uRed: { value: new THREE.Color(RED) } }; private asked = false;
+  readonly mesh: THREE.Mesh; private readonly u = { uUp: { value: 0 }, uGo: { value: 0 }, uLit: { value: 0 }, uTime: { value: 0 }, uBeat: { value: 0 }, uInk: { value: new THREE.Color(RED) }, uHot: { value: new THREE.Color(...HOT_RIM) } }; private asked = false;
   constructor(parent: THREE.Object3D) {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(26, WIRE).translate(0, WIRE / 2, 0), new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, fog: false, toneMapped: false, uniforms: this.u,
       vertexShader: 'varying vec2 vAt; void main(){ vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: /* glsl */`uniform float uFuse, uLit, uTime, uBeat; uniform vec3 uRed; varying vec2 vAt;
+      fragmentShader: /* glsl */`uniform float uUp, uGo, uLit, uTime, uBeat; uniform vec3 uInk, uHot; varying vec2 vAt;
         ${FLOOR}
         float edge(float d, float w){ return 1. - smoothstep(0., w, abs(d)); }
-        void main(){ if (uLit <= 0.) discard; float from = 13. - abs(vAt.x), burnt = uFuse * 13., full = smoothstep(burnt + .1, burnt - .3, from), front = from - burnt, over = vAt.y - floorAt(vAt.x);
-          float flame = edge(front, .14) + .55 * smoothstep(-3., 0., front) * step(front, 0.), top = edge(${WIRE.toFixed(2)} - vAt.y - .09, .1), halo = edge(${WIRE.toFixed(2)} - vAt.y - .09, .7), foot = edge(over - .05, .07);
-          float bars = smoothstep(.46, .54, abs(fract((abs(vAt.x) * .5 + vAt.y) * .8 - uTime * 1.5) - .5) * 2.), pulse = .5 + .5 * sin(uBeat), late = smoothstep(.62, 1., uFuse), glass = .12 + full * (.27 + .10 * bars) + late * .18 * pulse;
-          float in_ = smoothstep(-.03, .03, over) * smoothstep(0., .8, from), light = glass + .3 * halo + .7 * top + .4 * foot + .5 * flame, hold = glass * 1.28 + .24 * halo + .8 * top + .4 * foot + .45 * flame;
-          gl_FragColor = vec4(mix(uRed, vec3(1., .87, .82), clamp(top * (.45 + .3 * late * pulse) + flame * .6, 0., .82)), 1.);
+        void main(){ if (uLit <= 0.) discard; float from = 13. - abs(vAt.x), over = vAt.y - floorAt(vAt.x), goes = step(.0001, uGo), late = smoothstep(.55, 1., uGo), pulse = .5 + .5 * sin(uBeat);
+          // (level, but for what fire does; and while there is nothing to burn for it is nearly out, and then it is not)
+          float lick = .5 * sin(vAt.x * 1.9 + uTime * 3.7) + .3 * sin(vAt.x * 4.7 - uTime * 6.1) + .2 * sin(vAt.x * 9.3 + uTime * 11.), front = uUp + lick * .05 - vAt.y, burns = mix(.5 + .28 * sin(uTime * 21.) * sin(uTime * 8.3 + vAt.x * .5) + .22 * lick, 1., goes);
+          float full = smoothstep(-.03, .05, front), flame = burns * (edge(front, .11) + .6 * smoothstep(-.34 - .2 * lick, 0., front) * step(front, 0.) + .5 * smoothstep(1.1, 0., front) * step(0., front));
+          float top = edge(${WIRE.toFixed(2)} - vAt.y - .09, .1), halo = edge(${WIRE.toFixed(2)} - vAt.y - .09, .7), foot = edge(over - .05, .07), bars = smoothstep(.44, .56, abs(fract(vAt.y * 1.15 - uTime * mix(.5, 2.4, goes)) - .5) * 2.);
+          float glass = .12 + full * (.29 + .10 * bars) + late * .18 * pulse, in_ = smoothstep(-.03, .03, over) * smoothstep(0., .8, from);
+          float light = glass + .3 * halo + .7 * top + .4 * foot + .62 * flame, hold = glass * 1.28 + .24 * halo + .8 * top + .4 * foot + .56 * flame;
+          gl_FragColor = vec4(mix(uInk, uHot, clamp(top * (.45 + .3 * late * pulse) + flame * .66, 0., .86)), 1.);
           #include <colorspace_fragment>
           gl_FragColor = vec4(gl_FragColor.rgb * min(light, .94), min(hold, .94)) * in_ * uLit;
         }` }));
     this.mesh.name = 'The way of the wire'; this.mesh.renderOrder = 5; this.mesh.frustumCulled = false; this.mesh.userData.noShadow = true; this.mesh.position.z = -.9; parent.add(this.mesh);
   }
-  ask(fuse: number): void { this.asked = true; this.u.uFuse.value = fuse; this.u.uLit.value = 1; }
-  update(dt: number): void { this.u.uTime.value = (this.u.uTime.value + dt) % 600; this.u.uBeat.value += dt * lerp(6, 40, this.u.uFuse.value ** 2); if (!this.asked) this.u.uLit.value = Math.max(0, this.u.uLit.value - dt * 7); this.asked = false; this.mesh.visible = this.u.uLit.value > 0; }
+  ask(red: Red): void {
+    const { u } = this, go = red.goes ? clamp(1 - red.left / red.goes, 0, 1) : 0; this.asked = true; u.uGo.value = go; u.uUp.value = lerp(LOW, WIRE, go); u.uLit.value = 1; if (red.cold) { u.uInk.value.copy(PALE); u.uHot.value.setRGB(1, .96, .8); } else { u.uInk.value.set(RED); u.uHot.value.setRGB(...HOT_RIM); }
+  }
+  update(dt: number): void { this.u.uTime.value = (this.u.uTime.value + dt) % 600; this.u.uBeat.value += dt * lerp(6, 40, this.u.uGo.value ** 2); if (!this.asked) this.u.uLit.value = Math.max(0, this.u.uLit.value - dt * 7); this.asked = false; this.mesh.visible = this.u.uLit.value > 0; }
   clear(): void { this.u.uLit.value = this.u.uBeat.value = 0; this.mesh.visible = false; }
 }
 
@@ -228,10 +241,10 @@ class Star {
   clear(): void { this.age = 1; this.mesh.visible = false; }
 }
 
-/** What else is green, in one draw: a sight with nothing hanging from it, the ghost of one, and arrowheads. They are cut like the sight that stands over Hank (LukeBeacon) and out of the
- * same green, and face the lens; each is put where it is anew for every frame. */
-type Shape = 'arrow' | 'sight' | 'ghost';
-const SIGNS = 12;
+/** What is green, in one draw: arrowheads; a sight, which is a place in the air; the ghost of one; a ring, which goes round the middle of somebody and has nothing in it, so that he is seen; and what a sight comes to
+ * when he has been there. They are cut like the one that hangs over a thing with its point down at it (LukeBeacon) and out of the same green, and face the lens; each is put where it is anew for every frame. */
+const SHAPES = ['arrow', 'sight', 'ghost', 'ring', 'burst'] as const, SIGNS = 16;
+type Shape = (typeof SHAPES)[number];
 class Signs {
   readonly mesh: THREE.InstancedMesh; private readonly how: THREE.InstancedBufferAttribute; private n = 0; private readonly u = { uInk: { value: new THREE.Color(GREEN) }, uTime: { value: 0 } };
   constructor(parent: THREE.Object3D) {
@@ -239,14 +252,17 @@ class Signs {
     this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false, uniforms: this.u,
       vertexShader: /* glsl */`attribute vec4 how; varying vec2 vAt; varying vec3 vHow;
         void main(){ vAt = position.xy; vHow = how.xzw; vec4 at = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.); float c = cos(how.y), s = sin(how.y); at.xy += mat2(c, s, -s, c) * position.xy * instanceMatrix[0].x; gl_Position = projectionMatrix * at; }`,
-      // (vHow: which of them, how strong it is, and how bright)
+      // (vHow: which of them, how strong it is, and how bright; or of a burst, how far it has got)
       fragmentShader: /* glsl */`uniform vec3 uInk; uniform float uTime; varying vec2 vAt; varying vec3 vHow;
         void main(){ vec2 p = vAt, q = abs(p); float d = length(p), aa = max(fwidth(d) * .58, .003), shape, glow = 0., thin = 0.;
+          float t = fract(uTime * 1.28), beat = .017 * cos(uTime * 9.4), bright = vHow.z;
           if (vHow.x < .5) { shape = max(abs(p.y - .3 + q.x * .82) - .2, q.x - .62); glow = .3 * exp(-3. * d * d) * vHow.z; }
-          else { float t = fract(uTime * 1.28), ghost = step(1.5, vHow.x), radius = .43 + .017 * cos(uTime * 9.4), circle = abs(d - radius) - .073; vec2 cross_ = vec2(max(q.x, q.y), min(q.x, q.y)); float ticks = max(abs(cross_.x - radius) - .159, cross_.y - .046);
+          else if (vHow.x > 3.5) { float u = bright * (2. - bright), left = 1. - bright, a = abs(fract(atan(p.y, p.x) / .785398) - .5) * .785398; shape = 1.5 * min(abs(d - mix(.14, .54, u)) - .09 * left, d * sin(a) + abs(d - mix(.44, .78, u)) * .26 - .075 * left); glow = max(1.5 * exp(-14. * d * d) * left * left * left, .4 * exp(-4. * d * d) * left); bright = 1.; }
+          else if (vHow.x > 2.5) { float radius = .6 + beat; vec2 r = abs(vec2(p.x + p.y, p.x - p.y)) * .70711; shape = min(abs(d - radius) - .064, max(abs(max(r.x, r.y) - radius - .2) - .11, min(r.x, r.y) - .046)); glow = max((1. - smoothstep(.009, .009 + aa * 2., abs(d - .7 - .28 * t))) * (1. - t) * .8, .3 * exp(-90. * (d - radius) * (d - radius))); }
+          else { float ghost = step(1.5, vHow.x), radius = .43 + beat, circle = abs(d - radius) - .073; vec2 cross_ = vec2(max(q.x, q.y), min(q.x, q.y)); float ticks = max(abs(cross_.x - radius) - .159, cross_.y - .046);
             shape = min(circle, ticks); if (ghost < .5) { shape = min(shape, d - .137); glow = max(.46 * exp(-3.2 * d * d), (1. - smoothstep(.009, .009 + aa * 2., abs(d - .51 - .43 * t))) * (1. - t) * .94); } thin = ghost; }
           float rim = 1. - smoothstep(.069 - aa, .069 + aa, shape), edge = 1. - smoothstep(.009 - aa, .009 + aa, shape), lit = 1. - smoothstep(-.048 - aa, -.048 + aa, shape);
-          vec3 ink = mix(uInk, vec3(.8, 1., .86), max(thin, vHow.z * .35)), c = mix(ink, vec3(.002, .047, .015), rim); c = mix(c, ink, edge); c = mix(c, vec3(.92, 1., .67), lit * mix(.87, 1., vHow.z) * (1. - thin));
+          vec3 ink = mix(uInk, vec3(.8, 1., .86), max(thin * .55, bright * .35)), c = mix(ink, vec3(.002, .047, .015), rim); c = mix(c, ink, edge); c = mix(c, vec3(.92, 1., .67), lit * mix(.87, 1., bright) * (1. - thin));
           // (a ghost is all outline: there is nothing in it, and no ink round it)
           float a = max(mix(rim, rim * .5, thin * (1. - edge)), glow) * vHow.y; if (a < .004) discard;
           gl_FragColor = vec4(c, a);
@@ -256,19 +272,24 @@ class Signs {
   }
   begin(time: number): this { this.n = 0; this.u.uTime.value = time; return this; }
   /** `turn`: which way it points, from straight up, + to the left (rad). */
-  add(shape: Shape, x: number, y: number, z: number, size: number, turn: number, strong: number, bright = 0): void { if (this.n >= SIGNS || strong <= .01) return; this.mesh.setMatrixAt(this.n, _m.makeScale(size, size, size).setPosition(x, y, z)); this.how.setXYZW(this.n++, shape === 'arrow' ? 0 : shape === 'sight' ? 1 : 2, turn, strong, bright); }
+  add(shape: Shape, x: number, y: number, z: number, size: number, turn: number, strong: number, bright = 0): void { if (this.n >= SIGNS || strong <= .01) return; this.mesh.setMatrixAt(this.n, _m.makeScale(size, size, size).setPosition(x, y, z)); this.how.setXYZW(this.n++, SHAPES.indexOf(shape), turn, strong, bright); }
   end(): void { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.how.needsUpdate = true; } }
 }
 
-/** The way a good pair of boots takes over the side of the tyre, from its edge: up from under it on the outside, and in over the top. (Metres; across is + toward the middle of it.) */
-const OVER: readonly (readonly [number, number])[] = [[-2.5, -2.9], [-1.75, -1.1], [-1.05, 1.5], [1.35, 1.3]];
+/** The way a good pair of boots takes over the side of the tyre, from its edge: up from under it on the outside, over that, and in. (Metres; across is + toward the middle of it.) */
+const OVER: readonly (readonly [number, number])[] = [[-2.5, -3], [-2, -1], [-1.8, 1.9], [.5, .7]];
 /** So far along it (0..1): where, and which way it goes there. */
 function overIt(u: number, out: { x: number; y: number; dx: number; dy: number }): void {
   const v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u, [p, q, r, s] = OVER; out.x = a * p[0] + b * q[0] + c * r[0] + d * s[0]; out.y = a * p[1] + b * q[1] + c * r[1] + d * s[1];
   const e = v * v, f = 2 * v * u, g = u * u; out.dx = e * (q[0] - p[0]) + f * (r[0] - q[0]) + g * (s[0] - r[0]); out.dy = e * (q[1] - p[1]) + f * (r[1] - q[1]) + g * (s[1] - r[1]);
 }
-/** How far from the middle of the tyre its side is (m), and from where he sits down to the top of it. */
-const RIM = 1.7, SEAT = .9;
+/** How far from the middle of the tyre its side is (m), and from where he sits down to the top of it; and what counts there: from so far short of the side, and so far under it. */
+const RIM = 1.7, SEAT = .9, SHORT = .3, UNDER = .25;
+
+/** The crow at the very top, which he goes over upside down. */
+const topmost = (g: Green): boolean => g.on === 'crow' && Math.abs(g.x) < 1;
+/** The size of what goes round somebody: 1.3 m across. */
+const ROUND = 1.08;
 
 /** A handful of straw: a dozen stalks that were lying together. */
 function handful(): THREE.BufferGeometry {
@@ -279,16 +300,24 @@ function handful(): THREE.BufferGeometry {
 
 /** Loops of the wire round Hank as they are drawn tight, each with the time it has had; and rings that go out from a blow. */
 interface Hoop { t: number; of: number; x: number; y: number; z: number; from: number; to: number; tight: boolean; way: number; hue: THREE.Color }
-const WHITE = new THREE.Color(0xffffff), CREAM = new THREE.Color(0xfff3cc), INK = new THREE.Color(0x4a3a30), WIND = new THREE.Color(0xf4f8ff), HOT = new THREE.Color(0xfff2c0), BLUE = new THREE.Color(0x9fd0ff), DUSTY = new THREE.Color(DUST), DULL = new THREE.Color(0x9b9da3), SOOTY = new THREE.Color(0x2b2c31), PALE = new THREE.Color(0xfff0cc);
+const WHITE = new THREE.Color(0xffffff), CREAM = new THREE.Color(0xfff3cc), INK = new THREE.Color(0x4a3a30), WIND = new THREE.Color(0xf4f8ff), HOT = new THREE.Color(0xfff2c0), BLUE = new THREE.Color(0x9fd0ff), DUSTY = new THREE.Color(DUST), DULL = new THREE.Color(0x9b9da3), SOOTY = new THREE.Color(0x2b2c31), COAL = new THREE.Color(0x0b0c10);
 const GUSTS = 16, SIGHT = .95;
+/** How far it is from the middle of a sight to the outside of it, of its size; where there is a side to be got over it is so wide (m): as wide as what counts there. */
+const OUTER = .5, WIDE = .72;
 
 export class HankFx implements Part {
-  private readonly marks: [AirMarks, AirMarks]; private readonly about: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()];
+  private readonly marks: [AirMarks, AirMarks]; private readonly about: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()]; /** Which red each of the two is for. */ private readonly of: [Red | null, Red | null] = [null, null];
   private readonly low: LowMark; private readonly sight = new LukeBeacon(SIGHT, GREEN); private readonly signs: Signs; private readonly trail: SwingTrail; private readonly star: Star;
   /** Where the sight is, and was a step ago; what it is on; since when; and whether he has been thrown back off that. */
   private readonly sightAt = new THREE.Vector3(); private readonly sightWas = new THREE.Vector3(); private marked: Green | null = null; private lit = 0; private bounced = 0; private way = 1;
-  /** How long he has hung still, and how much is to be seen of the ghost of the sight that sends him back. */
-  private still = 0; private ghost = 0; private readonly bend = { x: 0, y: 0, dx: 0, dy: 0 };
+  /** The middle of Hank, as he is drawn. */
+  private middle?: THREE.Object3D;
+  /** How long he has hung still, and how much is to be seen of the ghost of the sight that sends him back; and how often an opening that is nearly over has blinked. */
+  private still = 0; private ghost = 0; private wink = 0; private readonly bend = { x: 0, y: 0, dx: 0, dy: 0 };
+  /** The sight over the way of the wire: how much of it there is, how much it means it, where it is and was, and how far the arrows have run up to it; and where one has burst, and how long ago. */
+  private readonly over = { k: 0, now: 0, x: 0, was: 0, y: 0, run: 0 }; private readonly burst = { t: 9, x: 0, y: 0 };
+  /** The way round, once he has been over the top: which, on how much rope, and where on it he is and was; and the wind that takes him under the arms: how long ago, which way, and how hard (1..5). */
+  private readonly round = { k: 0, way: 1, rope: ROPE, angle: 0, was: 0, run: 0 }; private readonly uplift = { t: 9, way: 1, n: 1 };
   /** A dull knock on rubber, and the wind of a miss: seconds since, and where. And the crows that skim: where on the road each of them is, and was. */
   private readonly thud = { t: 9, x: 0, y: 0, side: 1 }; private readonly breath = { t: 9, x: 0, y: 0, side: 1 }; private readonly skims = Array.from({ length: CROWS }, () => ({ k: 0, x: 0, z: 0, was: 0 }));
   private readonly strokes: Strokes; private readonly sparks: Sparks; private readonly puffs: Puffs; private readonly handfuls: Bits;
@@ -302,14 +331,15 @@ export class HankFx implements Part {
   }
 
   reset(_fight: HankFight): void {
-    for (const m of this.marks) { m.clear(); m.mesh.visible = false; } this.low.clear(); this.trail.clear(); this.star.clear(); this.sparks.clear(); this.puffs.clear(); this.handfuls.clear(); this.strokes.begin().end(); for (const h of this.hoops) h.t = h.of; this.open = this.gale = this.lit = this.bounced = this.still = this.ghost = 0; this.landed = this.thud.t = this.breath.t = 9; this.marked = null; for (const one of this.skims) one.k = 0; this.sight.visible = false; this.signs.begin(0).end(); this.dice.reset(0x91c);
+    const hank = this.stage.carriage.getObjectByName('hank'); this.middle = hank && SkinRig.of(hank)?.bone('spine_01');
+    for (const m of this.marks) { m.clear(); m.mesh.visible = false; } this.low.clear(); this.trail.clear(); this.star.clear(); this.sparks.clear(); this.puffs.clear(); this.handfuls.clear(); this.strokes.begin().end(); for (const h of this.hoops) h.t = h.of; this.open = this.gale = this.lit = this.bounced = this.still = this.ghost = 0; this.landed = this.thud.t = this.breath.t = this.burst.t = this.uplift.t = 9; this.wink = this.over.k = this.round.k = 0; this.of[0] = this.of[1] = this.marked = null; for (const one of this.skims) one.k = 0; this.sight.visible = false; this.signs.begin(0).end(); this.dice.reset(0x91c);
     for (let i = 0; i < GUSTS; i++) this.blow(i, true);
   }
 
   step(dt: number, fight: HankFight, notes: readonly Note[]): void {
-    this.dt = dt; this.time += dt; fight.reds.slice(0, 2).forEach((red, i) => this.mark(i as 0 | 1, red, fight, dt));
+    this.dt = dt; this.time += dt; this.redden(dt, fight);
     this.marks[0].update(dt); this.marks[1].update(dt); this.low.update(dt); this.star.update(dt); this.sparks.update(dt); this.puffs.update(dt); this.handfuls.update(dt); for (const h of this.hoops) { h.t = Math.min(h.of, h.t + dt); if (!h.way) h.z += this.stage.pace * .45 * dt; }
-    this.point(dt, fight);
+    this.point(dt, fight); this.lead(dt, fight, notes);
     const r = fight.rider, me = this.stage.rider; this.trail.update(bootsX(me.x, r.angle, r.flying), r.flying ? bootsY(me.y, r.angle, true) : me.y + .1, clamp(Math.abs(r.spin) / 2.4, 0, 1), r.flying);
     // (sparks off his wheels, for as long as they are still finding out that this is a road again)
     this.landed += dt; if (this.landed < .3 && me.ground) this.sparks.burst(2, me.x + this.dice.range(-.3, .3), .06, .5, 2, 0, 2.5, 9, .35);
@@ -327,53 +357,83 @@ export class HankFx implements Part {
   private fuse(red: Red, dt: number): number {
     if (red.faint) return 0; const is = clamp(1 - red.left / red.of, 0, 1), was = this.burnt.get(red) ?? is, now = Math.min(is, was + Math.max((is - was) * follow(9, dt), (1 - was) * dt / Math.max(dt, red.left))); this.burnt.set(red, now); return now;
   }
+  /** What is lit. Each red keeps the glass it was first drawn on: so one that is over goes out where it was, and the next is not drawn twice. */
+  private redden(dt: number, fight: HankFight): void {
+    const { of } = this, { reds } = fight; for (const i of [0, 1] as const) if (of[i] && !reds.includes(of[i]!)) of[i] = null;
+    for (const red of reds) { if (red.shape === 'low') this.low.ask(red); else if (!of.includes(red)) { const free = of.indexOf(null); if (free >= 0) of[free] = red; } }
+    for (const i of [0, 1] as const) if (of[i]) this.mark(i, of[i]!, fight, dt);
+  }
   private mark(i: 0 | 1, red: Red, fight: HankFight, dt: number): void {
-    const fuse = this.fuse(red, dt), s = red.side;
-    if (red.shape === 'low') { this.low.ask(fuse); return; }
+    // (one that is done keeps the shape it had left: it is still in there for a step, and by then Hank is about something else)
+    if (red.done) return; const fuse = this.fuse(red, dt), s = red.side;
     if (red.shape === 'reap') {
       // (as he comes through it, what is behind his scythe goes out)
       const front = fight.act === 'reap' ? reaping(fight.actT / REAP.seconds) : REAP.from + 6, a = rad(REAP.to) * s, b = rad(front) * s; this.about[i].set(s * REAP.out, REAP.high, -1);
       this.marks[i].set(0, { from: Math.min(a, b), to: Math.max(a, b), near: REAP.near, far: REAP.far, fuse }); return;
     }
-    const a = -rad(PAST) * s, b = rad(red.by === 'bolt' ? 178 : 106) * s; this.about[i].set(0, PIVOT_Y, -1);
+    const a = -rad(PAST) * s, b = rad(red.by === 'bolt' ? 178 : 100) * s; this.about[i].set(0, PIVOT_Y, -1);
     this.marks[i].set(0, { from: Math.min(a, b), to: Math.max(a, b), near: 2.6, far: FEET + 1, fuse });
   }
 
-  /** The green sight. It stands over somebody's hat, or right on the spot if that is only a place in the air; always between the two of them and never before the rider. It beats faster as its time runs out. */
+  /** The green: where his boots count, and as big as that is. Round the middle of Hank, wherever on him they land; over the side of the tyre that he comes to; right on the spot if that is only a place in the air. It is
+   * between the two of them and never before the rider, there is nothing in it where there is somebody to be seen through it, and in the last second it blinks, faster and faster. */
   private point(dt: number, fight: HankFight): void {
-    const g = fight.green, still = g?.still ?? 0; this.open = g ? g.up : 0; this.pulse += dt * (g && g.left < 98 ? 1 + 1.1 * smooth((1.6 - g.left) / 1.6) : 1); this.thud.t += dt; this.breath.t += dt; this.lit += dt;
+    const g = fight.green, still = g?.still ?? 0; this.open = g ? g.up : 0; this.pulse += dt * (g && g.left < 98 ? 1 + 1.1 * smooth((1.6 - g.left) / 1.6) : 1); this.thud.t += dt; this.breath.t += dt; this.lit += dt; this.wink = g && g.left < 1 ? this.wink + dt * lerp(3, 10, clamp(1 - g.left, 0, 1)) : 0;
     // Who hangs still with his thumb toward it is short of it for good: he is shown the other end of his swing, until he is seen to have gone for that.
     this.ghost = clamp(this.ghost + (g && still > .8 && still >= this.still ? dt * 5 : -dt * 9), 0, 1); this.still = still; if (!g) { this.marked = null; this.bounced = 0; return; }
     const fresh = g !== this.marked; if (fresh) { this.marked = g; this.lit = this.bounced = 0; } this.sightWas.copy(this.sightAt); this.way = g.side;
-    // (its own middle is 1.2 m over where it is put, and its point .45 m)
+    // (the one with a point to it has its own middle 1.2 m over where it is put, and the point .45 m)
     const h = fight.hank, p = this.sightAt; if (g.on === 'pumpkin') p.set(g.x, g.y - 1.2, -.5);
-    // (over the crow; but the one at the very top is at the top of the picture as well, and that is on it)
-    else if (g.on === 'crow') p.set(g.x, g.y + lerp(.5, -1.3, smooth((g.y - 14) / 4)), -.45);
+    // (over the crow; but the one at the very top is at the top of the picture as well, and it has the ring round it, before it: he is not there yet)
+    else if (g.on === 'crow') { if (topmost(g)) p.set(g.x, g.y, .2); else p.set(g.x, g.y + .5, -.45); }
     // (over the side of the tyre that he comes to: what counts there is boots over that, and not boots in it)
-    else if (g.on === 'tyre') p.set(h.x - g.side * RIM, h.y - SEAT, h.z + .15);
-    else p.set(h.x, h.y + 1.62, -.45);
+    else if (g.on === 'tyre') p.set(h.x - g.side * (RIM + SHORT - WIDE), h.y - SEAT - UNDER + WIDE, h.z + .15);
+    // (he sways on his wire: it goes with him)
+    else if (this.middle) { this.middle.updateWorldMatrix(true, false); p.setFromMatrixPosition(this.middle.matrixWorld).add(_a.set(0, .12, .5 - this.stage.carriage.position.z)); } else p.set(h.x, h.y + .22, h.z + .5);
     if (fresh || p.distanceToSquared(this.sightWas) > 4) this.sightWas.copy(p);
   }
+  /** Where he is to be, over the wire, when it gets to him: from the first that is seen of that. And the way on round, once he has been over the top. */
+  private lead(dt: number, fight: HankFight, notes: readonly Note[]): void {
+    const a = fight.above, o = this.over, r = fight.rider, q = this.round, said = (say: Note['say']): boolean => notes.some(n => n.say === say); this.burst.t += dt; this.uplift.t += dt; o.was = o.x; o.run += dt * lerp(.5, 1.75, o.now);
+    if (a) { if (o.k <= 0) { o.was = a.x; o.now = o.run = 0; } o.x = a.x; o.y = a.y; o.k = Math.min(1, o.k + dt * 6); o.now += (a.now - o.now) * follow(13, dt); } else o.k = Math.max(0, o.k - dt * 10);
+    // (it is by, and he was over it: there it bursts, at his boots. If he was not, it is only gone)
+    if (said('wire-by') && !said('struck-him') && !said('clip')) { const at = feet(r.angle, r.lift); Object.assign(this.burst, { t: 0, x: at.x, y: at.y }); o.k = 0; }
+    q.was = q.angle; q.angle = r.angle; q.run += dt * 1.5; q.k = clamp(q.k + (fight.round ? dt * 9 : -dt * 7), 0, 1); if (fight.round) { q.way = fight.round; q.rope = fight.line.rope ?? ROPE; }
+  }
 
-  /** As drawn: the sight; over the side of the tyre, the way up and over it; and the ghost of it on the other side. */
+  /** As drawn: whatever there is of it. */
   private green(alpha: number): void {
-    const s = this.signs.begin(this.pulse), g = this.marked, p = _a.lerpVectors(this.sightWas, this.sightAt, alpha), tyre = g?.on === 'tyre', { bend } = this; if (!tyre) this.sight.position.copy(p); this.sight.present(this.pulse, tyre ? 0 : this.open);
-    if (tyre) {
-      // One after the other they run up the outside of it and in over the top. Once he has been thrown back off the side of it there is no overlooking them.
-      const big = 1 + .42 * this.bounced, up = clamp(this.lit / .2, 0, 1), n = 5, spring = 1 - Math.exp(-16 * this.lit) * Math.cos(20 * this.lit);
-      for (let i = 0; i < n; i++) { const u = (this.pulse * .62 + i / n) % 1, k = smooth(u / .16) * smooth((1 - u) / .14), beat = Math.max(0, Math.cos((this.pulse * 1.55 - u * 1.4) * Math.PI * 2)) ** 3; overIt(u, bend); /* (in at the one side of the sight and out at the other: not across it) */ const by = smooth((Math.hypot(bend.x - .1, bend.y - 1.06) - .62 * big) / .3); s.add('arrow', p.x + bend.x * this.way, p.y + bend.y, p.z, .72 * big * (.84 + .16 * beat), Math.atan2(-bend.dx * this.way, bend.dy), k * by * up, .15 + .5 * beat + .35 * this.bounced); }
-      s.add('sight', p.x + .1 * this.way, p.y + 1.06 + .06 * Math.sin(this.pulse * 9.4), p.z + .02, SIGHT * (1 + .18 * this.bounced) * spring, 0, up, this.bounced);
+    const s = this.signs.begin(this.pulse), g = this.marked, p = _a.lerpVectors(this.sightWas, this.sightAt, alpha), { bend } = this, ghost = smooth(this.ghost), ring = !!g && (g.on === 'hank' || topmost(g)), up = clamp(this.lit / .2, 0, 1), spring = 1 - Math.exp(-16 * this.lit) * Math.cos(20 * this.lit);
+    // (one sign at a time: while it is the other side that is meant, there is only a third of this one, and no arrows to it)
+    const k = up * (1 - .67 * ghost) * (this.wink % 1 > .55 ? .22 : 1), beacon = !!g && !ring && g.on !== 'tyre'; if (beacon) this.sight.position.copy(p); this.sight.present(this.pulse, beacon ? this.open : 0);
+    if (ring) s.add('ring', p.x, p.y, p.z, ROUND * spring, 0, k);
+    else if (g?.on === 'tyre') {
+      // One after the other they run up the outside of it, over the side and in. Once he has been thrown back off that there is no overlooking them.
+      const big = 1 + .3 * this.bounced, n = 5, x = p.x - this.way * (WIDE - SHORT), y = p.y - WIDE + UNDER;
+      for (let i = 0; i < n; i++) { const u = (this.pulse * .62 + i / n) % 1, beat = Math.max(0, Math.cos((this.pulse * 1.55 - u * 1.4) * Math.PI * 2)) ** 3; overIt(u, bend); /* (and what they come to is the sight: they are not to be seen in it) */ const by = smooth((Math.hypot(bend.x - WIDE + SHORT, bend.y - WIDE + UNDER) - WIDE - .1) / .35); s.add('arrow', x + bend.x * this.way, y + bend.y, p.z, .74 * big * (.84 + .16 * beat), Math.atan2(-bend.dx * this.way, bend.dy), smooth(u / .16) * by * up * (1 - ghost), .15 + .5 * beat + .35 * this.bounced); }
+      s.add('sight', p.x, p.y + .03 * Math.sin(this.pulse * 9.4), p.z + .02, WIDE / OUTER * spring, 0, k, this.bounced);
     }
     if (this.ghost > .01 && this.way) {
       // (so far round to the other side as gives him all the swing he needs)
-      const side = -this.way, far = 45, at = feet(rad(far) * side), k = smooth(this.ghost); s.add('ghost', at.x, at.y, -.45, SIGHT * 1.15, 0, k * (.8 + .2 * Math.sin(this.pulse * 9.4)));
-      for (let i = 0; i < 3; i++) { const u = (this.pulse * .8 + i / 3) % 1, a = rad(lerp(-4, far - 9, u)) * side, on = feet(a); s.add('arrow', on.x, on.y, -.45, .62, a - side * Math.PI / 2, k * .85 * smooth(u / .2) * smooth((1 - u) / .2), 1); }
+      const side = -this.way, far = 45, at = feet(rad(far) * side); s.add('ghost', at.x, at.y, -.45, SIGHT * 1.15, 0, ghost * (.8 + .2 * Math.sin(this.pulse * 9.4)));
+      for (let i = 0; i < 3; i++) { const u = (this.pulse * .8 + i / 3) % 1, a = rad(lerp(-4, far - 9, u)) * side, on = feet(a); s.add('arrow', on.x, on.y, -.45, .62, a - side * Math.PI / 2, ghost * .85 * smooth(u / .2) * smooth((1 - u) / .2), 1); }
+    }
+    const o = this.over; if (o.k > .01) {
+      // Over the wire: up out of the road, up through the red and up to where his boots have to be. They go to both sides of him, so that he is never before them; dim and slow while it waits, and then in earnest.
+      const { now } = o, x = lerp(o.was, o.x, alpha), n = 4, much = smooth(o.k);
+      for (const side of [-1, 1]) for (let i = 0; i < n; i++) { const u = (o.run + i / n) % 1; s.add('arrow', x + side * lerp(1.75, 1.2, u * u), lerp(.3, o.y, u), -.44, lerp(.62, .95, now), side * .3 * u, much * lerp(.6, 1, now) * smooth(u / .12) * smooth((1 - u) / .16), .2 + .8 * now); }
+      s.add('sight', x, o.y, -.43, lerp(SIGHT, WIDE / OUTER, now), 0, much * lerp(.65, 1, now), now);
+    }
+    const w = this.burst; if (w.t < .34) { const u = clamp((w.t - (1 - alpha) * this.dt) / .34, 0, 1); s.add('burst', w.x, w.y, -.4, 2.1, 0, 1 - smooth((u - .4) / .5), u); }
+    const q = this.round; if (q.k > .01) {
+      // On, round: along the way his boots go, from well before them to nearly over on the other side of it.
+      const at = lerp(q.was, q.angle, alpha), n = 6; for (let i = 0; i < n; i++) { const u = (q.run + i / n) % 1, a = at + q.way * rad(lerp(40, 150, u)), on = feet(a, 0, q.rope); s.add('arrow', on.x, on.y, -.45, lerp(1.05, .8, u), a - q.way * Math.PI / 2, q.k * smooth(u / .1) * smooth((1 - u) / .35), 1); }
     }
     s.end();
   }
 
   private tell(n: Note, fight: HankFight): void {
-    const { straw, dust, z } = this.stage, along = this.stage.pace * .85, at = z + n.z, d = this.dice;
+    const { straw, dust, z } = this.stage, along = this.stage.pace * .85, at = z + n.z;
     if (n.say === 'tock' && fight.act !== 'capped') this.boots(n.x, n.y, n.side);
     else if (n.say === 'tock') {
       // (only a hat, but a heavy one)
@@ -395,8 +455,9 @@ export class HankFx implements Part {
       this.sparks.burst(26, h.x, h.y + .2, h.z + .3, 9, 0, 1, 2, .45, 0); straw.burst(h.x, h.y, z + h.z, { count: 34, speed: 9, up: 2, size: .19, life: 1.2, gravity: 6, along, color: STRAW, to: STRAW_OLD }); this.fling(h.x, h.y, h.z + .3, 2, 0);
     } else if (n.say === 'throw') { const h = fight.hank; this.star.fire(h.x, h.y, h.z - 1, 5, .3, .4, SCORED, -20); this.sparks.burst(30, h.x, h.y, h.z, 12, 0, 2, 0, .5); straw.burst(h.x, h.y, z + h.z, { count: 70, speed: 12, up: 2, size: .2, life: 1.3, gravity: 6, along, color: STRAW, to: STRAW_OLD }); this.fling(h.x, h.y, h.z + .3, 6, 0); }
     else if (n.say === 'whump') { const h = fight.hank; this.ring(h.x, h.y, h.z - .4, 1, 6, .4, WIND); }
-    else if (n.say === 'ping') this.sparks.burst(9, n.x + d.range(-.6, .6), n.y, n.z + .2, 7, 0, 1, 2, .4);
-    else if (n.say === 'twang') this.sparks.burst(20, n.x, n.y, n.z + .2, 10, 0, 1, 2, .5);
+    else if (n.say === 'gust') Object.assign(this.uplift, { t: 0, way: n.side, n: n.n });
+    // (his own wire, where the blade goes through it. What parts before that is the rider's, and HankKite sees to it)
+    else if (n.say === 'twang') this.sparks.burst(20, 2.2, 9, -2.2, 10, 0, 1, 2, .5);
     else if (n.say === 'stair') { straw.burst(n.x, n.y, at, { count: 20, speed: 6, up: 2, size: .22, life: 1, gravity: 5, along, color: 0x3a3d4a, to: 0x1c1e26 }); }
     else if (n.say === 'clip' || n.say === 'bonk') this.star.fire(n.x, n.y + (n.say === 'clip' ? .9 : .2), n.z - (n.say === 'clip' ? -.5 : .8), n.say === 'clip' ? .95 : 1.3, .2, n.x, KNOCK);
     else if (n.say === 'thunk') { const p = this.stage.pole; this.puffs.burst(16, p.x, .9, p.z + .3, { speed: 5, up: 2.4, size: .7, life: 1.2, spread: .8, color: 0xdcbf7a }); straw.burst(p.x, 3, p.z + .3, { count: 50, speed: 6, up: 3, size: .13, life: 1.6, gravity: 5, spread: .5, color: STRAW, to: STRAW_OLD }); }
@@ -409,15 +470,16 @@ export class HankFx implements Part {
     straw.burst(x + side * .4, y, z - .1, { count: 70, speed: 7, up: 3, size: .17, life: 1.9, gravity: 3.6, spread: .8, along: pace, x: side * 2, color: 0xf8e59a, to: STRAW_OLD });
     // (behind him: what he makes of it is not to be missed)
     this.puffs.burst(13, x + side * .7, y - .4, z - 2.4, { speed: 7, up: 1.4, size: .9, life: .7, spread: .8, along: pace + 3, x: side * 4, color: 0xecd9a4 });
-    this.fling(x + side * .3, y + .2, .2, 14, side);
-    for (let i = 0; i < 20; i++) { const a = d.range(-1.1, 1.9), f = d.range(5, 15); this.handfuls.throw(x + side * d.range(0, .8), y + d.range(-.4, .6), -.3, side * Math.cos(a) * f, Math.sin(a) * f + 2, d.range(-4, 4), { size: d.range(.28, .6), life: d.range(.6, 1.3), gravity: 10, spin: 13, drag: 1.4 }); }
+    // (nor in front of him: he goes to the lens as well, and is to be seen there)
+    this.fling(x + side * .3, y + .2, .2, 14, side, true);
+    for (let i = 0; i < 20; i++) { const a = d.range(-1.1, 1.9), f = d.range(5, 15); this.handfuls.throw(x + side * d.range(0, .8), y + d.range(-.4, .6), -.3, side * Math.cos(a) * f, Math.sin(a) * f + 2, d.range(-8, 0), { size: d.range(.28, .6), life: d.range(.6, 1.3), gravity: 10, spin: 13, drag: 1.4 }); }
   }
-  /** Handfuls: some every way, and one in two at the lens, slowly, to either side of the middle of it. */
-  private fling(x: number, y: number, z: number, n: number, side: number): void {
+  /** Handfuls: some every way, and one in two at the lens, slowly, to either side of the middle of it; or `under` it, and the rest of them away from it, when there is somebody there to look at. */
+  private fling(x: number, y: number, z: number, n: number, side: number, under = false): void {
     const d = this.dice, eye = this.stage.lens, ex = eye.x, ey = eye.y, ez = Math.max(8, eye.z - this.stage.z);
     for (let i = 0; i < n; i++) {
-      if (i % 2) { const s = i % 4 === 1 ? 1 : -1, t = d.range(1.1, 1.9), g = 1.2; this.handfuls.throw(x, y, z, (ex + s * d.range(2.4, 5) - x) / t, (ey + d.range(-2, 2.4) - y) / t + .5 * g * t, (ez - z) / t, { size: d.range(.8, 1.25), life: t + .3, gravity: g, spin: 3.2 }); }
-      else this.handfuls.throw(x, y, z, side * 4 + d.range(-7, 7), d.range(2, 9), d.range(-1, 5), { size: d.range(.7, 1.2), life: d.range(.9, 1.5), gravity: 9, spin: 9, drag: .7 });
+      if (i % 2) { const s = under ? -side : i % 4 === 1 ? 1 : -1, t = d.range(1.1, 1.9), g = 1.2; this.handfuls.throw(x, y, z, (ex + s * d.range(2.4, 5) - x) / t, (ey + (under ? d.range(-6, -4) : d.range(-2, 2.4)) - y) / t + .5 * g * t, (ez - z) / t, { size: d.range(.8, 1.25), life: t + .3, gravity: g, spin: 3.2 }); }
+      else this.handfuls.throw(x, y, z, side * 4 + d.range(-7, 7), d.range(2, 9), under ? d.range(-9, -2) : d.range(-1, 5), { size: d.range(.7, 1.2), life: d.range(.9, 1.5), gravity: 9, spin: 9, drag: .7 });
     }
   }
   private ring(x: number, y: number, z: number, from: number, to: number, of: number, hue = CREAM, flat = false): void { this.hoop = (this.hoop + 1) % this.hoops.length; Object.assign(this.hoops[this.hoop], { t: 0, of, x, y, z, from, to, tight: false, way: flat ? 0 : 1, hue }); }
@@ -437,7 +499,7 @@ export class HankFx implements Part {
       const r = lerp(h.from, h.to, 1 - (1 - u) ** 3), w = .24 * (1 - u) ** 1.4 * smooth(.25 + u * 6) + .012, k = 1 - u ** 3, n = 36;
       for (const pass of [0, 1]) { s.ink(pass ? h.hue : INK, pass ? 1 : .55); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, x = h.x + Math.cos(a) * r, y = h.y + (h.way ? Math.sin(a) * r : 0), z = h.z + (h.way ? 0 : Math.sin(a) * r * .8), wide = pass ? w : w + .05; if (i) s.to(x, y, z, wide, k); else s.from(x, y, z, wide, k); } }
     }
-    if (this.thud.t < .22) this.thump(s, clamp((this.thud.t - back) / .22, 0, 1)); if (this.breath.t < .5) this.breeze(s, clamp((this.breath.t - back) / .5, 0, 1)); this.ahead(s, alpha);
+    if (this.thud.t < .22) this.thump(s, clamp((this.thud.t - back) / .22, 0, 1)); if (this.breath.t < .5) this.breeze(s, clamp((this.breath.t - back) / .5, 0, 1)); this.ahead(s, alpha); if (this.uplift.t < .7) this.updraught(s, clamp((this.uplift.t - back) / .7, 0, 1), alpha);
     if (this.gale > .02) {
       s.ink(WIND, .62 * this.gale); const way = this.galeWay >= 0 ? 1 : -1;
       for (let i = 0; i < GUSTS; i++) { const k = i * 5, x = this.gust[k], y = this.gust[k + 1], z = this.gust[k + 2], age = this.gust[k + 4], f = clamp(age * 5, 0, 1) * clamp((1.5 - age) * 3, 0, 1), long = this.gust[k + 3] * .19; for (let j = 0; j < 7; j++) { const u = j / 6, px = x - way * long * (1 - u), py = y - .1 * long * (1 - u) + .22 * Math.sin(px * .7 + i), w = .075 * Math.sin(Math.PI * (.05 + .9 * u ** 1.6)); if (j) s.to(px, py, z, w, f); else s.from(px, py, z, w, f); } }
@@ -452,13 +514,23 @@ export class HankFx implements Part {
   private breeze(s: Strokes, u: number): void {
     const { x, y, side } = this.breath; s.ink(WIND, .72, .6); for (let i = 0; i < 3; i++) { const v = clamp((u - i * .1) / .8, 0, 1); if (v <= 0 || v >= 1) continue; const head = lerp(-2.6, 3.4, 1 - (1 - v) ** 1.7), long = 2.6 - i * .4; for (let j = 0; j < 9; j++) { const q = j / 8, a = head - long * (1 - q), px = x + side * a, py = y - .7 + i * .62 + .16 * (a + 1) * (a + 1) * .5, w = .055 * Math.sin(Math.PI * (.04 + .92 * q ** 1.4)), k = 1 - v ** 3; if (j) s.to(px, py, .3, w, k); else s.from(px, py, .3, w, k); } }
   }
-  /** What goes before a crow: a pale streak down the road, and lights that run on along it to where the rider is. */
+  /** The wind takes him under the arms: broad streaks that come up behind him along the way he goes and on past him, more of them and broader every time. */
+  private updraught(s: Strokes, u: number, alpha: number): void {
+    const { way, n } = this.uplift, q = this.round, at = lerp(q.was, q.angle, alpha), much = 2 + n;
+    for (const pass of [0, 1]) { s.ink(WIND, pass ? .8 : .5, pass ? .6 : .34, pass ? 0 : 1); for (let i = 0; i < much; i++) {
+      const v = clamp((u - .22 * hash(i * 5.3)) / .78, 0, 1); if (v <= 0 || v >= 1) continue; const r = FEET + lerp(-3.4, 1.5, (i + .5) / much) + .5 * hash(i * 9.7), head = at + way * lerp(-1.2, .6, 1 - (1 - v) ** 1.8), long = .62 + .09 * n + .25 * hash(i * 3.1), w = (.1 + .035 * n) * (.7 + .6 * hash(i * 7.9)) * (pass ? .55 : 2.6), k = Math.sin(Math.PI * v) ** .6;
+      for (let j = 0; j <= 12; j++) { const e = j / 12, a = head - way * long * (1 - e), x = Math.sin(a) * r, y = PIVOT_Y - Math.cos(a) * r, wide = w * Math.sin(Math.PI * (.03 + .94 * e ** 1.5)); if (j) s.to(x, y, -.6, wide, k * e); else s.from(x, y, -.6, wide, 0); }
+    } }
+  }
+  /** What goes before a crow: arrowheads as black as it is, flat on the road, that run on ahead of it to where the rider is. (With a pale rim, or they would be its shadow.) */
   private ahead(s: Strokes, alpha: number): void {
-    for (const one of this.skims) {
-      // (it is broad for being so far off: from the lens thirty metres down a road are not much)
-      if (one.k <= .01) continue; const z = lerp(one.was, one.z, alpha), long = clamp(1.5 - z, 1, 15), y = .06, far = smooth(-z / 26);
-      s.ink(PALE, one.k, .8 * one.k, 1).from(one.x, y, z - .8, .5 + .4 * far, .6).to(one.x, y, z + long * .3, .75 + .35 * far, 1).to(one.x, y, z + long, .25, 0);
-      s.ink(PALE, one.k); for (let i = 0; i < 4; i++) { const u = (this.time * 1.7 + i / 4) % 1, a = z + long * u, w = (.62 + .3 * far) * (1 - .7 * u), k = smooth(u / .12) * (1 - u * u); s.from(one.x - w, y, a - 1.1, .02, .4 * k).to(one.x, y, a + .5, .13 + .07 * far, k).to(one.x + w, y, a - 1.1, .02, .4 * k); }
+    const eye = Math.max(8, this.stage.lens.z - this.stage.z); for (const one of this.skims) {
+      if (one.k <= .01) continue; const z = lerp(one.was, one.z, alpha), long = clamp(-z, 2, 17), n = 3;
+      for (let i = 0; i < n; i++) {
+        // (seen so flat and from so far off they have to be long, to be seen as what they are)
+        const u = (this.time * 1.3 + i / n) % 1, tip = z + 1.6 + long * u, off = eye - tip, far = smooth((off - 9) / 26), k = one.k * smooth(u / .12) * smooth((1 - u) / .22), w = lerp(.6, .92, far), l = lerp(1.7, 4.4, far), rim = lerp(.07, .12, far), deep = rim * clamp(off / 6, 1.2, 6);
+        s.ink(PALE, k, k).dart(one.x, .05, tip + deep * 1.4, w + rim * 2.2, l + deep * 2); s.ink(COAL, k, k).dart(one.x, .06, tip, w, l);
+      }
     }
   }
   dispose(): void { this.sight.dispose(); }

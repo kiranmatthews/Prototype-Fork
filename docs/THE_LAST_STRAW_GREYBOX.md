@@ -10,27 +10,29 @@ Two kites over the wheat at Mayfield, and somebody hanging from each. Hank is a 
 |---|---|---|---|
 | 1 The reap | 10 to 7 | Lean | A ramp throws the rider up. Hank draws back and comes through one half of the air with his scythe. The other half is clear. The scythe takes him round and round until he hangs wound up in his own wire, and the swing back is the blow. One pass, then two, then three. |
 | Road | | Hop or spin | Crows skim up the road. They knock him about and do no worse. |
-| 2 The patch | 7 to 4 | There and back | Strings of pumpkins at the side the rider is on, each lit as he tops out there, so leaving it is a push at the right moment. Hank winds himself up at 66 degrees, then at 87. The last pumpkin is green and is sent back three times, from 60, 76 and 86 degrees. |
+| 2 The patch | 7 to 4 | There and back | Strings of pumpkins at the side the rider is on, each lit as he tops out there, so leaving it is a push at the right moment. Hank winds himself up at 66 degrees, then at 87. The last pumpkin is green and is sent back three times, from 60, 76 and 86 degrees. It hangs there for 1.6, 1.4 and 1.3 seconds, whether he comes or not. |
 | Road | | Jump | Two rows of bales in hot wire, which kill, then a ramp of them. |
-| 3 The live wire | 4 to 1 | Up | Two crows bring a live wire. It hangs in front of the rider and spits until he falls back from the top of his swing, then comes at him to meet him at the bottom. Jump is the way over. Then Hank comes down on the other side in a tractor tyre, and the same move, with a whole swing behind it, carries the rider over its edge. |
-| 4 Two sticks and a rag | 1 to 0 | Over the top | Hank cuts the rider's four lines, and his own with the same sweep. The rider hangs from the end of his wire and Hank is the kite. Lightning on the side the rider tops out on, crows to step on, three times over the top. |
+| 3 The live wire | 4 to 1 | Up | Two crows bring a wire. The first one is cold and only trips him. The next is live. It hangs in front of the rider and spits until he falls back from the top of his swing, then comes at him to meet him at the bottom. Jump is the way over. When it has gone by, Hank comes down on the other side in a tractor tyre, and the same move, with a whole swing behind it, carries the rider over its edge. |
+| 4 Two sticks and a rag | 1 to 0 | Over the top | Hank cuts the rider's four lines, and his own with the same sweep. The rider hangs from the end of his wire and Hank is the kite. Lightning on the side the rider tops out on, crows to step on, then five times over the top, faster each time as the wire winds in. |
 | The pole | | | Hank lands where he came from. The rider comes down on his board and rolls up to him. |
 
-The rider stays in the air for a whole round. After each blow there are about two seconds in which nothing is asked and Hank counts what is left of him. A good run takes about two minutes, three quarters of it in the swing.
+The rider stays in the air for a whole round. Each blow sends Hank out past the lens, and for about two seconds nothing is asked while he counts what is left of him where it can be seen. A good run takes a little over two minutes, three quarters of it in the swing.
 
-The stick is a push. Held, it carries the rider out to 40 degrees and leaves him leaning at 23. Turned at the end of a swing it gives 60, 78 and 100. Let go, he stops in under a second. A stick pushed off level, or a key held forward with it, gives the whole push. Jump hauls him 3.4 m up the lines for as long as his gloves hold, which is 0.9 s for a tap and 1.7 s at the most.
+The stick is a push. Held, it carries the rider out to 40 degrees and leaves him leaning at 23. Turned at the end of a swing it gives 60, 78 and 100. Let go, he stops in under a second. A stick pushed off level, or a key held forward with it, gives the whole push. Jump hauls him 3.4 m up the lines for as long as his gloves hold, which is 0.9 s for a tap and 1.7 s at the most. Pressed again up there it only keeps him there for what is left of that, and he has to be down for a moment before the next one.
 
-A blow falls as the rider tops out on the clear side, so a quick rider has a quick fight, but never before he has had time to see it. Whoever leaves the red as he sees it and holds is never struck, from any state of the swing and more than half a second late. `rules` checks that for every attack and every run of them. Each death in a round makes its warnings 11 per cent longer, up to a third, and after two chances let go by the next is easier.
+A blow falls as the rider tops out on the clear side, so a quick rider has a quick fight, but never before he has had time to see it. Whoever leaves the red as he sees it and holds is never struck, from any state of the swing and more than half a second late. `rules` checks that for every attack and every run of them. Each death in a round makes its warnings 11 per cent longer, up to a third, and after two chances let go by the next is easier. An opening does not shut while the rider is on his way up to it. In the last act the wind takes him under the arms, a little more with every bolt after the third.
 
-To make all of it harder or easier, change `long` in `hankFight.ts`: every warning goes through it. To make one round harder, change its tells (`reaps`, `patch`) or its table (`WOUND`, `TYRE`).
+To make all of it harder or easier, change `long` in `hankFight.ts`: every warning goes through it. To make one round harder, change its tells (`reaps`, `patch`) or its table (`WOUND`, `TYRE`). `LAPS` is how often he goes over the top.
 
 ## Colour key
 
 | Colour | Meaning |
 |---|---|
 | Red | What kills: air about to be struck, a live wire, a bale. What is marked is what is struck |
-| Pale cream | A crow about to be flown into, and the streak on the road ahead of it. It knocks the rider about and does not kill |
-| Green sight | Put your feet here. At the tyre it stands over the edge with arrows running up and over: higher than this. A hollow one on the other side: swing back there first |
+| Pale cream | What only knocks the rider about: the cold wire, the eyes and beak of a crow about to be flown into |
+| Black arrowheads on the road | A crow is coming along here |
+| Green sight | Put your feet here. Round Hank's middle it is a ring with nothing in it: boots anywhere on him count. Over the wire and over the edge of the tyre it has arrows climbing up to it: be higher than this. A pale one on the other side: swing back there first. It blinks in the last second |
+| Green arrows round the circle | Over the top once, and on over it |
 | Amber | The ramp that throws him up |
 | Everything else | Safe |
 

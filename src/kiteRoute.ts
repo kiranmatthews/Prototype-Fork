@@ -43,12 +43,10 @@ export interface KitePendulum {
   height: number;
   /** All the way round is open to him; otherwise the span's `swing` is as far as he goes. */
   over?: boolean;
-  /** The line is being wound on something: `rope` is where it is at once, and the fight changes it little by little itself. */
-  taut?: boolean;
   /** Jump hauls him up the lines. Without this he is up for as long as it is held, as on the route's own flights. */
   climb?: KiteClimb;
 }
-/** A haul up the lines that is a move and not a place to stay: every press is one, whether it is tapped or held. */
+/** A haul up the lines that is a move and not a place to stay: a press is one, whether it is tapped or held, and pressed again up there it only keeps him up for what is left of it. */
 export interface KiteClimb {
   /** What the shortest tap is good for (s), and how long he stays up once he has let go. */
   least: number;
@@ -231,6 +229,8 @@ export const KITE_SWING = Object.freeze({
   rope: 9, swing: 56, rate: 2.35, damping: .26, liftHeight: 3.4, liftRate: 3.4,
   catchRate: 3.1, exitSettle: 34, kick: .62,
 });
+/** From the end of a haul till he can do another (s): down the lines, and his hands back on the bar. */
+const SLIDE = .6;
 export class KiteSwing {
   active = false; angle = 0; spin = 0; lift = 0; age = 0;
   /** He hangs as a weight does (an encounter's flight), and may go right round: `angle` counts on over the top. */
@@ -239,27 +239,25 @@ export class KiteSwing {
   knock = 0; knockSide = 0;
   /** He has held on too long and is sliding down the lines. */
   slipping = false;
-  /** Seconds since he began to haul himself up, or -1; the button a step ago, and how long it has been let go. */
-  private hauled = -1; private held = false; private loose = 0;
+  /** Seconds since he began to haul himself up, or -1; the button a step ago, and how long it has been let go; and how long he has been waiting to go up again (s), or -1. */
+  private hauled = -1; private held = false; private loose = 0; private again = -1;
   private ex = 0; private ey = 0; private evx = 0; private evy = 0;
-  /** The line he was on a step ago (m): let out or taken in, he follows it there and is not put there. */
-  private rope: number = KITE_SWING.rope;
   x = 0; rise = 0; vx = 0; vy = 0;
-  reset(): void { this.active = this.free = false; this.slipping = this.held = false; this.hauled = -1; this.angle = this.spin = this.lift = this.age = this.knock = this.knockSide = this.loose = 0; this.x = this.rise = this.vx = this.vy = 0; }
-  /** One press, one haul: up at once, held there a moment however short it was, and not for ever however long. */
+  reset(): void { this.active = this.free = false; this.slipping = this.held = false; this.hauled = this.again = -1; this.angle = this.spin = this.lift = this.age = this.knock = this.knockSide = this.loose = 0; this.x = this.rise = this.vx = this.vy = 0; }
+  /** One press, one haul: up at once, held there a moment however short it was, and not for ever however long or however often. (Pressed as he slides down, he goes up again as soon as he is down and has his hands back.) */
   private haul(dt: number, lift: boolean, climb: KiteClimb): boolean {
-    if (lift && !this.held) this.hauled = 0;
-    else if (this.hauled >= 0) this.hauled += dt;
+    if (lift && !this.held) this.again = 0; else if (this.again >= 0 && (this.again += dt) > SLIDE + .05) this.again = -1;
+    if (this.hauled >= 0) this.hauled += dt; else if (this.again >= 0) { this.hauled = 0; this.again = -1; }
     this.held = lift; this.loose = lift ? 0 : this.loose + dt;
     const up = this.hauled >= 0 && this.hauled < climb.most && (lift || this.hauled < climb.least || this.loose < climb.after);
+    if (up) this.again = -1; else if (this.hauled >= 0) { this.hauled = Math.max(this.hauled, climb.most); if (this.hauled > climb.most + SLIDE) this.hauled = -1; }
     this.slipping = lift && this.hauled >= climb.most;
-    if (!up && !lift) this.hauled = -1;
     return up;
   }
   /** Takes over a rider at (lateral, height above the path) without a step in position or speed. */
   begin(lateral: number, height: number, lateralSpeed: number, climb: number, span?: KiteFlightSpan): void {
     this.reset(); this.active = true;
-    const free = span?.free, rope = this.rope = free ? span.rope ?? KITE_SWING.rope : KITE_SWING.rope;
+    const free = span?.free, rope = free ? span.rope ?? KITE_SWING.rope : KITE_SWING.rope;
     this.angle = THREE.MathUtils.clamp(lateral / rope, -.4, .4);
     const x = rope * Math.sin(this.angle), y = rope * (1 - Math.cos(this.angle));
     this.ex = lateral - x; this.ey = height - y; this.evx = lateralSpeed; this.evy = climb;
@@ -276,8 +274,6 @@ export class KiteSwing {
     const settle = smooth(remaining / KITE_SWING.exitSettle), free = span.free;
     this.free = !!free;
     if (free) {
-      if (rope !== this.rope && !free.taut) { this.ex += (this.rope - rope) * Math.sin(this.angle); this.ey += (this.rope - rope) * (1 - Math.cos(this.angle)); }
-      this.rope = rope;
       // (a key held forward or back with it, or a stick pushed a little off level, takes nothing from the push)
       steer = THREE.MathUtils.clamp(steer * 1.45, -1, 1);
       // (going over the top he is let push the way he turns or the way he is seen to go: up there they are not the same)

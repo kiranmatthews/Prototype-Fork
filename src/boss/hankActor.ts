@@ -4,7 +4,7 @@ import { AIMED, FEET, REAP, reaping, THROWN, whirling, type Act, type HankFight,
 import { HankFace } from './hankFace';
 import { Frame, HankBody, HANDS, placeOf, sideOf, SpringTurn, turned, v3, Want, type From, type Hand, type Held } from './hankPoses';
 import { cap, hat, plank, reel, scythe, tyre } from './hankProps';
-import { HankRig, type Stuffing } from './hankRig';
+import { HankRig, type LitRig, type Stuffing } from './hankRig';
 import type { Part, Stage } from './hankStage';
 import type { SkinRig } from './skinRig';
 import { Spring, Spring3 } from './utuKoala';
@@ -60,7 +60,9 @@ export class HankActor implements Part {
   readonly hat = hat(); readonly scythe = scythe(); readonly plank = plank(); readonly tyre = tyre(); readonly reel = reel(); readonly cap = cap();
   readonly body = new HankBody(this.rig);
   private readonly face = new HankFace(this.rig); private readonly want = new Want(); private readonly dice = new Dice(0x5c3);
-  private readonly things: readonly SkinRig[] = [this.hat, this.scythe, this.plank, this.tyre, this.reel, this.cap];
+  private readonly things: readonly LitRig[] = [this.hat, this.scythe, this.plank, this.tyre, this.reel, this.cap];
+  /** How much of a storm there is behind him (0..1). */
+  private gloom = 0;
   private time = 0; private fight!: HankFight; private side: Side = 1; private t = 0; private act: Act = 'ride';
   /** How much of each part of him is still there. */
   private readonly full = new Map<Stuffing, number>(); private emptied: Hand | 'none' = 'none'; private pour = 0;
@@ -71,7 +73,7 @@ export class HankActor implements Part {
   /** How far ahead he rides, as the rules have it: his plank waits for him there. */
   private rideZ = -7; private deckZ = -7;
   private readonly deck = new Frame(); private readonly deckY = new Spring(-1.4); private readonly deckYaw = new Spring(); private readonly deckRoll = new Spring(); private readonly deckPitch = new Spring(); private deckX = 6;
-  private readonly tyreAt = new Spring3(); private readonly tyreTilt = new Spring(); private readonly tyreDrop = new Loose(this.tyre, .12, 17, 0); private seated = 0; private tyreYaw = 0; private readonly rung = v3(); private spun = 0; private readonly line: THREE.Mesh; private readonly star: THREE.Mesh; private glint = 9;
+  private readonly tyreAt = new Spring3(); private readonly tyreTilt = new Spring(); private readonly tyreDrop = new Loose(this.tyre, .12, 17, 0); private seated = false; private tyreYaw = 0; private readonly rung = v3(); private spun = 0; private readonly star: THREE.Mesh; private glint = 9;
   private knot: THREE.Object3D | null | undefined; private gesture = 0; private gestureT = 0; private rest = 2;
   /** What the tyre hangs by is only wound round and hooked: it slips when that is kicked. How often it has, and how long ago (s); how high he was before it, and whether it has been this time. */
   readonly rope = { slips: 0, t: 9 }; private hungAt = 0; private slipped = false;
@@ -82,8 +84,7 @@ export class HankActor implements Part {
   constructor(readonly stage: Stage) {
     const { carriage } = stage; this.lower.copy(placeOf(this.scythe.socketNode('grip_b'), this.scythe.root, _f).p); carriage.add(this.rig.root, this.scythe.root, this.plank.root, this.tyre.root);
     this.rig.socketNode('crown').add(this.hat.root, this.cap.root); this.rig.socketNode('reel').add(this.reel.root);
-    // (what the scythe goes round on, for its last sweep; and the light that runs along the edge of it as he stops)
-    this.line = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, 1, 5).translate(0, .5, 0), new THREE.MeshLambertMaterial({ color: 0x9aa0a6 })); this.line.name = 'Wire on the scythe'; this.line.frustumCulled = false; this.line.visible = false; carriage.add(this.line);
+    // (the light that runs along the edge of the scythe as he stops)
     const g = new THREE.BufferGeometry(), at: number[] = []; for (let i = 0; i < 8; i++) { const p = (k: number): number[] => { const a = k * PI / 4, r = k % 2 ? .07 : k % 4 ? .62 : 1; return [Math.sin(a) * r, Math.cos(a) * r, 0]; }; at.push(0, 0, 0, ...p(i + 1), ...p(i)); } g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     this.star = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfffbe6, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); this.star.name = 'Glint'; this.star.frustumCulled = false; this.star.renderOrder = 7; this.star.userData.noShadow = true; this.star.visible = false; carriage.add(this.star);
   }
@@ -91,11 +92,11 @@ export class HankActor implements Part {
   // -------------------------------------------------------------------- lifecycle --
 
   reset(fight: HankFight): void {
-    const f = this.fight = fight; this.time = f.stop * 7; this.dice.reset(0x5c3 + f.stop * 77); this.side = f.side; this.act = f.act; this.t = 0; this.glint = 9; this.alarm = 0; this.rest = 1.6; this.gesture = 0; this.emptied = 'none'; this.pour = 0; this.perched = this.sighed = 99; this.whirled = 0; this.spun = 0; this.wasFree = false;
+    const f = this.fight = fight; this.light(f.stop >= 2 ? 1 : 0); this.time = f.stop * 7; this.dice.reset(0x5c3 + f.stop * 77); this.side = f.side; this.act = f.act; this.t = 0; this.glint = 9; this.alarm = 0; this.rest = 1.6; this.gesture = 0; this.emptied = 'none'; this.pour = 0; this.perched = this.sighed = 99; this.whirled = 0; this.spun = 0; this.wasFree = this.among = this.fresh = false; this.gust = 9;
     for (const l of [this.toss, this.hatFly, this.capFly, this.tyreDrop]) l.on = false; for (const s of [this.hatUp, this.hatTip, this.hatRoll, this.capUp, this.deckRoll, this.tyreTilt, this.spread]) s.set(0);
-    this.rig.socketNode('crown').add(this.hat.root, this.cap.root); this.hat.root.visible = f.lost < HATLESS; this.cap.root.visible = this.capped = false; this.tyre.root.visible = false; this.line.visible = this.star.visible = false; this.scythe.root.visible = !f.cut; this.reel.root.visible = !f.cut;
+    this.rig.socketNode('crown').add(this.hat.root, this.cap.root); this.hat.root.visible = f.lost < HATLESS; this.cap.root.visible = this.capped = false; this.tyre.root.visible = false; this.star.visible = false; this.scythe.root.visible = !f.cut; this.reel.root.visible = !f.cut;
     for (const part of PARTS) this.full.set(part, strawIn(part, f.lost)); this.puff = 0; this.rope.slips = 0; this.rope.t = 9; this.slipped = false; if (!f.cut) this.rideZ = f.hank.z;
-    this.deckX = f.hank.x; this.deckZ = this.rideZ; this.deckYaw.set(0); this.deckY.set(f.cut ? -1.6 : this.ears(this.wide(f.hank.x))); this.deckPitch.set(.1); this.seated = 0; this.spread.set(f.cut ? 1 : 0);
+    this.deckX = f.hank.x; this.deckZ = this.rideZ; this.deckYaw.set(0); this.deckY.set(f.cut ? -1.6 : this.ears(this.wide(f.hank.x))); this.deckPitch.set(.1); this.seated = false; this.spread.set(f.cut ? 1 : 0);
     this.rig.cut(); this.rig.toRest(); this.body.cut(); this.face.cut(); for (const thing of this.things) thing.cut();
     // (the curtain goes up before the first step, and it is to go up on what comes first)
     if (f.stop === 0 && !f.met) this.act = 'post';
@@ -105,17 +106,17 @@ export class HankActor implements Part {
 
   step(dt: number, fight: HankFight, notes: readonly Note[]): void {
     this.fight = fight; this.rig.recall(); if (fight.clock > 0 || fight.stop || !fight.rider.alive) { if (fight.act !== this.act || fight.actT < this.t) { this.act = fight.act; this.side = fight.side; this.t = fight.actT; this.begin(false); } this.t = fight.actT; }
-    this.pose(dt, notes); this.keep();
+    this.pose(dt, notes); this.keep(); const storm = fight.stop >= 2 ? 1 : 0; if (this.gloom !== storm) this.light(clamp(storm, this.gloom - dt / 3, this.gloom + dt / 3));
   }
+  private light(gloom: number): void { this.gloom = this.rig.gloom = gloom; for (const thing of this.things) thing.gloom = gloom; }
   private keep(): void { this.rig.keep(); for (const thing of this.things) thing.keep(); }
 
   present(alpha: number): void {
     this.rig.present(alpha); for (const thing of this.things) thing.present(alpha);
     // (it lies on the blade as that is drawn, and is turned to the lens)
     const k = this.glint, on = k < .5; this.star.visible = on; if (on) { placeOf(this.scythe.socketNode('tip'), this.stage.carriage, _f); placeOf(this.scythe.socketNode('heel'), this.stage.carriage, _g); this.star.position.copy(_g.p).lerp(_f.p, .3 + k * 1.1); this.star.position.z += .12; this.star.scale.setScalar(2.2 * smooth(k / .07) * (1 - smooth((k - .1) / .4)) + .01); this.star.rotation.z = k * 2.2; }
-    if (this.line.visible) { placeOf(this.rig.socketNode('grip_r'), this.stage.carriage, _f); placeOf(this.scythe.socketNode('butt'), this.stage.carriage, _g); _a.copy(_g.p).sub(_f.p); this.line.position.copy(_f.p); this.line.scale.set(1, Math.max(.01, _a.length()), 1); this.line.quaternion.setFromUnitVectors(Y, _a.normalize()); }
   }
-  dispose(): void { this.rig.dispose(); for (const thing of this.things) thing.dispose(); for (const m of [this.line, this.star]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.removeFromParent(); } }
+  dispose(): void { this.rig.dispose(); for (const thing of this.things) thing.dispose(); this.star.geometry.dispose(); (this.star.material as THREE.Material).dispose(); this.star.removeFromParent(); }
 
   // ------------------------------------------------------------ how to say it --
 
@@ -140,16 +141,17 @@ export class HankActor implements Part {
 
   /** An act begins. */
   private begin(first: boolean): void {
-    const f = this.fight, b = this.body, { act } = this; b.righted(); this.yaw0 = b.yaw.x; this.gestureT = 0;
+    const f = this.fight, b = this.body, { act } = this; b.righted(); this.yaw0 = b.yaw.x; this.gestureT = this.went = this.aloft = 0;
+    // (sat in something, or in among the rider's lines, he was not where the rules have him: he goes there from where he is)
+    if (!first && (this.seated && act !== 'tyre' && act !== 'boing' || this.among && act !== 'cut')) { b.jolt(b.belt.p.x - f.hank.x, b.belt.p.y - f.hank.y, b.belt.p.z - f.hank.z); this.seated = this.among = false; }
     if (act === 'ride') { this.gesture = 0; this.rest = first ? 1.2 : .9; }
     if (act === 'wound') this.woundAt = b.yaw.x; if (act === 'whirl') this.whirled = Math.max(.6, f.actOf);
     if (act === 'kite') this.wasFree = !f.laps && this.spread.x < .5;
-    if (act === 'tyre' && (!this.tyre.root.visible || this.tyreDrop.on)) { this.tyre.root.visible = this.tyreDrop.on = this.hung = false; this.coming = true; this.seated = 0; this.tyreTilt.set(0); this.tyreYaw = -this.side * SAT_ROUND; this.rope.slips = 0; }
+    if (act === 'tyre' && (!this.tyre.root.visible || this.tyreDrop.on)) { this.tyre.root.visible = this.tyreDrop.on = this.hung = false; this.coming = this.fresh = true; this.seated = false; this.tyreTilt.set(0); this.tyreYaw = -this.side * SAT_ROUND; this.rope.slips = 0; }
     if (act === 'boing') { this.hungAt = f.hank.y; this.slipped = false; }
     if (act === 'capped') { this.capped = true; this.capFly.on = false; this.rig.socketNode('crown').add(this.cap.root); this.cap.root.visible = true; this.cap.root.quaternion.identity(); this.cap.cut(); this.capUp.set(1.1); this.capUp.v = -9; b.knock(-7, 4); b.shove(0, -6, 0); }
     if (act === 'thrown') this.throwFrom.copy(b.belt.p).setZ(b.belt.p.z + this.stage.z);
     if (act === 'pole') b.knock(-9, 7); if (act === 'free') b.knock(4, -3);
-    if (act === 'cut') { this.laid.p.copy(this.scythe.root.position); this.laid.q.copy(this.scythe.root.quaternion); this.toss.p.copy(this.laid.p); }
   }
 
   private pose(dt: number, notes: readonly Note[]): void {
@@ -157,7 +159,7 @@ export class HankActor implements Part {
     w.belt.set(h.x, h.y, h.z); w.lean = h.lean; this.perched += dt; this.sighed += dt; this.glint += dt; this.pour = Math.max(0, this.pour - dt);
     w.wind.set(-b.speed.x * .5, 0, 3 + pace * .28); w.flap = 5 + pace * .25; w.look = this.him();
     // (never quite still)
-    w.sway = .05 * Math.sin(n * 1.31); w.twist = .06 * Math.sin(n * .93 + 1); w.nod = .05 * Math.sin(n * 1.7); w.tilt = .06 * Math.sin(n * 1.13 + 2); w.long = 1 + .012 * Math.sin(n * 2.3); w.yaw = nearest(0, b.yaw.x);
+    w.sway = .05 * Math.sin(n * 1.31); w.twist = .06 * Math.sin(n * .93 + 1); w.nod = .05 * Math.sin(n * 1.7); w.tilt = .06 * Math.sin(n * 1.13 + 2); w.long = 1 + .012 * Math.sin(n * 2.3); w.yaw = nearest(0, b.yaw.x); this.brim = this.low = 0;
     for (const note of notes) this.hear(note);
     switch (this.act) {
       case 'ride': this.ride(dt); break; case 'post': this.post(); break; case 'notice': this.notice(); break; case 'gloat': this.gloat(); break; case 'cheer': this.cheer(); break;
@@ -188,7 +190,8 @@ export class HankActor implements Part {
     else if (n.say === 'near' && this.act === 'wound') b.shove(s * 1.6, .5, 0);
     else if (n.say === 'twang') this.letFly();
     else if (n.say === 'perch') this.perched = 0; else if (n.say === 'sigh') this.sighed = 0;
-    else if (n.say === 'ping') b.knock(0, 0, 0, 1.2);
+    else if (n.say === 'ping') b.knock(-1.2, 0, 0, 1.2);
+    else if (n.say === 'gust') { this.spread.v += 14; this.gust = 0; b.shove(0, 3, 0, -s * 2); b.knock(3, -4); }
     else if (n.say === 'bat') { b.shove(s * 1.5, 1, 1.5); b.knock(-1.5); }
   }
 
@@ -197,11 +200,11 @@ export class HankActor implements Part {
     const b = this.body, s = n.side, at = b.yaw.x, front = Math.sin(at) * s < 0 ? 1 : -1; this.folds = front; placeOf(this.rig.socketNode('belly'), this.stage.carriage, _f); _a.set(n.x + s * .3, n.y + .15, -.3).sub(_f.p); _a.z *= .5; _a.clampLength(0, .6); b.jolt(_a.x, _a.y, _a.z);
     b.yaw.x = lerp(at, nearest(-s * front * PI * .5, at), .55); b.yaw.v = 0; this.yaw0 = nearest(-s * front * PI * .5, at); b.fold(.34 * front); b.knock(-6, 7 * front); b.shove(s * 13, 2.5, -3, 0, -3 * front);
     for (const h of HANDS) { const k = sideOf(h); b.flick('arm', h, k * 2, 5, 18 * front); b.flick('leg', h, k * 1.5, 9, 16 * front); } this.lose(this.fight.lost);
-    if (this.tyre.root.visible && !this.tyreDrop.on) { this.tyreDrop.p.copy(this.tyreAt.x); this.tyreDrop.q.copy(this.tyre.root.quaternion); this.tyreDrop.go(s * 3.5, 1.5, -1.5, .6, .4, -s * 2.4); this.seated = 0; }
+    if (this.tyre.root.visible && !this.tyreDrop.on) { this.tyreDrop.p.copy(this.tyreAt.x); this.tyreDrop.q.copy(this.tyre.root.quaternion); this.tyreDrop.go(s * 3.5, 1.5, -1.5, .6, .4, -s * 2.4); this.seated = false; }
   }
   /** Another handful is out of him. */
   private lose(lost: number): void {
-    this.pour = 1; this.emptied = lost === 1 ? 'l' : lost === 2 ? 'r' : 'none';
+    this.pour = this.act === 'struck' ? .5 : 1; this.emptied = lost === 1 ? 'l' : lost === 2 ? 'r' : 'none';
     if (!this.hat.root.visible || this.hatFly.on) return;
     // (his hat goes up, and comes down on him again: until there is something else that comes down on him)
     if (lost < HATLESS) { this.hatUp.v = 21; this.hatTip.v += 7; this.hatRoll.v -= this.side * 9; }
@@ -349,58 +352,73 @@ export class HankActor implements Part {
     if (t < .5) this.hands(.95, .15 + .2 * Math.sin(a), .35, 8, .45); else this.wield(-.2, -.3, .5, [.6, .7, .2], [-.6, .6, -.4], 'chest', 5, .6); if (t < .5) { w.hand.r.hold = 1; const c = w.scythe; c.on = 'hands'; c.at.set(-.85, .1, .4); c.shaft.set(-.5, .8, .2); c.blade.set(.6, .5, .4); c.from = 'chest'; c.hz = 5; } this.feet(.3, -1.05, .1 + .2 * k * Math.sin(a - 2), 5, .5); face.set(t < .4 ? -.2 : 1, 0, k > .4 ? .9 : .2, .4 * k);
   }
 
-  /** What a pair of boots does. */
+  /** What a pair of boots does. It sends him out past the rider's kite to where the lens is all but in his face, and there he is for a second, against the sky, before he is let go back. */
   private struck(): void {
-    const f = this.fight, w = this.want, face = this.face.want, s = this.side, t = this.t, n = this.time, b = this.body, fold = 1 - smooth((t - .1) / .16), fly = pulse(t, .1, .22, .62, .95), limp = smooth((t - .85) / .35), { lost } = f;
-    // Round them, like a wet towel. And away, heels over head, once; and there he hangs, and counts what there is left of him.
-    const q = this.folds, over = t < .1 ? 0 : -q * TURN * smooth((t - .1) / .78); w.pitch = over; w.hz = t < .1 ? 6 : 14; w.damping = 1; if (t > .9) { b.righted(); w.pitch = 0; w.hz = 2.2; w.damping = .35; }
-    if (t < .5) this.slapped = false; this.yaw1 = nearest(0, this.yaw0 + s * q * PI * .5) + s * q * TURN; w.yaw = lerp(this.yaw0, this.yaw1, smooth((t - .15) / .9)); w.yawHz = 9; w.yawDamping = .9; w.bend = q * (1.55 * fold - .5 * fly) + .22 * limp; w.tuck = -.75 * fold * q; w.long = 1 - .2 * fold + .14 * fly; w.backHz = 7; w.look = null; w.nod = q * (.75 * fold - .5 * fly) + .55 * limp; w.headHz = 6; w.headDamping = .45; w.more = -f.hank.lean * .85 * limp;
-    if (fold > .3) { this.feet(.2, -.5, .95 * q, 9, .7); this.hands(.26, -.42, .95 * q, 9, .7, [.4, -.6, -.4 * q], .1); w.hand.r.hold = 0; if (q < 0) for (const h of HANDS) w.foot[h].bend.set(sideOf(h) * .3, -1, -.2); }
-    else if (limp < .5) { const a = n * 17; this.feet(.62, -.95 + .25 * Math.sin(a), .25 * Math.cos(a), 5, .45); this.hand('l', .95, .45 + .35 * Math.sin(a), .35 * Math.cos(a), 6, .45); this.hand('r', -.95, .45 - .35 * Math.sin(a), -.35 * Math.cos(a), 6, .45); w.foot.r.at.y = -.95 - .25 * Math.sin(a); }
-    else { this.hands(.42, -1.0, .18, 2, .3); this.feet(.18, -1.15, .1, 1.8, .3); for (const h of HANDS) w.hand[h].slack = Math.max(.35, w.hand[h].slack); if (t > 1.15 && lost === 3) { this.hand('l', .12, .78, .12, 5, .6).bend.set(1, 0, 0); w.nod = -.1; } }
-    if (!f.cut) { const c = w.scythe; c.on = 'back'; } face.set(-.7, 1, t < .7 ? 0 : .35, t < .7 ? 1 : .35); face.pop = 1 - smooth((t - .4) / .3); face.spin = t > .5 ? 1.6 * (1 - smooth((t - 1.2) / .3)) : 0; face.hz = 11;
-    if (t > .95) this.count(lost, (t - .95) / 1.25);
+    const f = this.fight, w = this.want, face = this.face.want, s = this.side, t = this.t, n = this.time, b = this.body, fold = 1 - smooth((t - .1) / .14), fly = pulse(t, .1, .2, .48, .7), { lost } = f;
+    // (in a narrow picture there is less of a side for him to be at)
+    const narrow = clamp((1.5 - this.stage.aspect) / 1.04, 0, 1); if (lost < 9 && t < 1.86) w.shift.x = -s * 3.2 * narrow * smooth((t - .15) / .5);
+    // Round them, like a wet towel. And away, heels over head, once; and there he hangs, the right way up, with his face to whoever is watching, and it is all in that.
+    const q = this.folds, over = t < .1 ? 0 : -q * TURN * smooth((t - .1) / .56); w.pitch = over; w.hz = t < .1 ? 6 : 14; w.damping = 1; if (t > .7) { b.righted(); w.pitch = -.06; w.hz = 3; w.damping = .5; }
+    if (t < .5) this.slapped = false; this.yaw1 = nearest(-s * TO_LENS * (1 - .7 * narrow), this.yaw0 + s * q * PI * .5) + s * q * TURN; w.yaw = lerp(this.yaw0, this.yaw1, smooth((t - .14) / .58)); w.yawHz = 9; w.yawDamping = .9; w.bend = q * (1.55 * fold - .5 * fly); w.tuck = -.75 * fold * q; w.long = 1 - .2 * fold + .14 * fly; w.backHz = 7; w.look = null; w.nod = q * (.75 * fold - .5 * fly); w.headHz = 6; w.headDamping = .5; w.more = -f.hank.lean * .85 * (1 - fly);
+    if (fold > .3) { this.feet(.2, -.5, .95 * q, 9, .7); this.hands(.26, -.42, .95 * q, 9, .7, [.4, -.6, -.4 * q], .1); if (q < 0) for (const h of HANDS) w.foot[h].bend.set(sideOf(h) * .3, -1, -.2); }
+    else if (t < .56) { const a = n * 17; this.feet(.62, -.95 + .25 * Math.sin(a), .25 * Math.cos(a), 5, .45); this.hand('l', .95, .45 + .35 * Math.sin(a), .35 * Math.cos(a), 6, .45); this.hand('r', -.95, .45 - .35 * Math.sin(a), -.35 * Math.cos(a), 6, .45); w.foot.r.at.y = -.95 - .25 * Math.sin(a); }
+    else { this.hands(1.0, .42, .2, 7, .5, [.3, -1, -.2], 0); this.feet(.4, -1.05, .12, 5, .45); }
+    if (!f.cut) w.scythe.on = 'back'; face.set(-.8, 1, 0, 1); face.pop = 1; face.hz = 11; face.spin = t < .6 ? 1.6 : 0;
+    if (t > .6) { w.look = this.lens(); w.headHz = 7; this.brim = .3; }
+    if (t > .84 && lost < 9) this.count(lost, clamp(t - .84, 0, 1), t - 1.86);
   }
+  /** Where he is looked at from: by the lens where it is in the swing; and at the end of the first round it comes up to him. */
+  private lens(): THREE.Vector3 { const h = this.fight.hank, p = this.body.belt.p; return this.fight.lost === 3 ? this.eye.set(p.x - 1.4 * this.side, p.y + .6, p.z + 5.4) : this.eye.set(h.x * .23, 6.6, this.stage.aspect < 1.2 ? 24 : 14); }
 
-  /** Nobody is after anybody for a second or so, and he looks to see what there is left of him. Every handful is found to be gone in a way of its own, and in one that can be told from where the rider is: what
-   * is empty is held up, waved, whirled or blown into. `u`: from 0 to 1, by when it is over. */
-  private count(lost: number, u: number): void {
-    const w = this.want, face = this.face.want, b = this.body, t = this.t, home = nearest(0, b.yaw.x);
+  /** Nobody is after anybody for a second or so, and he looks to see what there is left of him. Every handful is found to be gone in a way of its own: one big thing that he does, to the lens, with what is empty.
+   * `u`: how long he has been at it (s), and it is all over in one; `late`: how long he has been on his way back to his place. */
+  private count(lost: number, u: number, late: number): void {
+    const w = this.want, face = this.face.want, b = this.body, s = this.side;
+    if (late > 0) { this.brim = .1; this.sulk(smooth(late / .2), lost !== 5); if (lost === 8) this.flown(late); return; }
     if (lost === 1) {
-      // A trouser leg with nothing in it but a boot. He holds it up by the cuff, and shakes it.
-      const up = pulse(u, .02, .2, .68, .74), shake = Math.sin(t * 46) * .09 * pulse(u, .3, .36, .6, .66), x = .3 + .82 * up, y = lerp(-1.1, -.42, up) + shake, z = .2 + .1 * up;
-      if (up > .01) { const h = this.hand('l', x, y + .1, z + .05, 8, .7); h.slack = 0; h.fist = 1; h.bend.set(1, -.6, 0); const a = this.foot('l', x, y, z, 9, .8, 'chest'); a.slack = 1 - smooth(up / .3); a.bend.set(0, 1, .4); w.sway = -.34 * up; w.more -= .16 * up; w.look = null; w.turn = .85 * up; w.nod = -.05; w.tilt = -.2 * up; face.set(-.8, 1, 0, .3 + .3 * up); face.pop = .5 * up; if (shake < -.07 && !this.shook) { placeOf(this.rig.socketNode('trouser_l'), this.stage.carriage, _f); this.stage.straw.burst(_f.p.x, _f.p.y, this.stage.z + _f.p.z, { count: 2, speed: 1, up: .4, size: .12, life: .8, gravity: 9, spread: .05, along: this.stage.pace * .9, color: 0xf0cf5a, to: 0xb98f3a }); } this.shook = shake < -.07; }
-      if (u > .7) { this.sulk(smooth((u - .7) / .1)); }
+      // A trouser leg with nothing in it but a boot. He has it by the ankle, straight out and up beside him, and shakes it: there must be something in there.
+      const up = backOut(clamp(u / .2, 0, 1)), shake = Math.sin(u * 40) * .13 * pulse(u, .34, .4, .72, .8), x = lerp(.3, 1.1, up), y = lerp(-1.1, .2, up) + shake;
+      const h = this.hand('l', x - .04, y - .1, .4, 9, .7); h.slack = 0; h.fist = 1; h.bend.set(.3, 1, -.4); const a = this.foot('l', x, y, .3, 10, .8, 'chest'); a.slack = 1 - smooth(up / .3); a.bend.set(1, -.3, .3); a.wrist = lerp(-.7, .3, up); this.hand('r', -.72, -.3, .3, 5, .5).fist = 0; this.foot('r', -.3, -1.12, .1, 4, .4);
+      w.sway = -.3 * up; w.more -= .14 * up; const at = u > .16 && u < .6; w.look = at ? this.eye.copy(b.head.p).add(_a.set(x + .3, .1, .6).applyQuaternion(b.chest.q)) : this.lens(); w.tilt = -.16 * up; face.set(-.9, 1, 0, at ? .5 : .85); face.pop = 1;
+      if (shake < -.1 && !this.shook) { placeOf(this.rig.socketNode('trouser_l'), this.stage.carriage, _f); this.stage.straw.burst(_f.p.x, _f.p.y, this.stage.z + _f.p.z, { count: 2, speed: 1, up: .4, size: .12, life: .8, gravity: 9, spread: .05, along: this.stage.pace * .95, color: 0xf0cf5a, to: 0xb98f3a }); } this.shook = shake < -.1;
     } else if (lost === 2) {
-      // Both of them now: out to the sides, like a skirt that is to be curtsied in. He looks at the one, and at the other.
-      const up = pulse(u, .02, .2, .74, .8), left = pulse(u, .2, .28, .4, .46), right = pulse(u, .46, .54, .68, .74);
-      if (up > .01) for (const h of HANDS) { const s = sideOf(h), x = s * (.3 + .86 * up), y = lerp(-1.1, -.62, up) + .16 * (h === 'l' ? left : right), a = this.hand(h, x, y + .1, .4, 8, .7), g = this.foot(h, x, y, .35, 9, .8, 'chest'); a.slack = 0; a.fist = 1; a.bend.set(s, -.4, -.3); g.slack = 1 - smooth(up / .3); g.bend.set(0, 1, .4); }
-      w.look = null; w.turn = 1.0 * left - 1.0 * right; w.nod = .35 * up; w.long = 1 - .06 * (left + right); face.set(-.8, 1, 0, .25 + .45 * right); face.pop = .4 * up; if (u > .78) this.sulk(smooth((u - .78) / .1));
+      // Both of them now: out to the sides, as wide as he can, like a skirt; and down he goes in a curtsey, for whoever cares to clap.
+      const up = backOut(clamp(u / .22, 0, 1)), dip = pulse(u, .3, .48, .68, .86); for (const h of HANDS) { const k = sideOf(h), x = k * lerp(.3, 1.08, up), y = lerp(-1.1, -.3, up) + .16 * dip, a = this.hand(h, x, y, .4, 9, .7), g = this.foot(h, x, y - .1, .34, 10, .8, 'chest'); a.slack = 0; a.fist = 1; a.bend.set(k, .5, -.4); g.slack = 1 - smooth(up / .3); g.bend.set(k * .3, -1, .4); }
+      w.shift.y = -.75 * dip; w.shiftHz = 6; w.long = 1.04 - .14 * dip; w.bend = .3 * dip; w.tilt = s * .34 * dip; w.nod = .22 * dip; this.brim = .3 - .1 * dip; if (u < .24) { face.set(-.8, 1, 0, .8); face.pop = 1; } else face.set(-.35, .9, lerp(.15, .8, dip), .12);
+    } else if (lost === 3) {
+      // Half of what was in his head: and down comes his hat over his eyes. He feels for it where it always was, and there is nothing there; and then he has it by the brim, and up it goes, and there he is.
+      const off = pulse(u, .1, .16, .74, .8), pat = pulse(u, .2, .3, .5, .56), has = smooth((u - .5) / .1), up = smooth((u - .74) / .07); if (u > .12 && !this.slapped) { this.slapped = true; b.knock(-7, 5); } this.low = off;
+      for (const h of HANDS) { const k = sideOf(h), a = this.hand(h, 0, 0, 0, 10, .7, 'air'); if (u < .2) a.at.set(k * .85, .1, .45).applyQuaternion(b.chest.q).add(b.chest.p); else a.at.set(k * lerp(.24, .5, has), lerp(1.0 + .09 * Math.sin(u * 44 + k * 1.3) * pat, .2 + .26 * up, has), lerp(.1, .24, has)).applyQuaternion(b.head.q).add(b.head.p); a.slack = 0; a.bend.set(k, .1, .1); a.fist = u < .2 ? 0 : lerp(.05, .8, has); }
+      this.feet(.16, -1.16, .06, 3, .4); w.nod = .04 - .12 * up; w.tilt = .14 * Math.sin(u * 9) * off; w.long = 1 + .06 * pat; this.brim = .3 * up; face.set(-.8, 1, 0, off > .5 ? .25 : 1); face.pop = 1; if (up > .3) { face.set(-.4, 1, .05, .5); face.pop = 1; }
     } else if (lost === 4) {
-      // He takes the empty one by the wrist and has it wave to the rider, as if there were nothing the matter. He lets go of it, and it comes down on his head.
-      const up = smooth((u - .14) / .12), go = u > .7, wave = Math.sin(t * 21) * pulse(u, .26, .32, .62, .68), x = lerp(.4, .84, up) + .24 * wave, y = lerp(-.9, .5, up) - .07 * Math.abs(wave), z = lerp(.2, .34, up);
-      if (!go) { const r = this.hand('r', lerp(.32, x - .12, up), y - .17, z + .1, u < .14 ? 6 : 10, .75); r.fist = 1; r.bend.set(-.4, -.5, .6); if (u > .1) { const l = this.hand('l', x, y, z, 10, .75); l.slack = .06; l.fist = .1; l.bend.set(1, -.2, -.2); l.wrist = -.5 * Math.cos(t * 21); } w.look = u < .2 ? null : this.him(1.5, 5); w.nod = u < .2 ? .5 : -.05; w.turn = u < .2 ? .6 : 0; w.tilt = -.3 * up; w.sway = -.12 * up; w.twist = .35 * up; w.long = 1.05; face.set(-.2, .8, .3, .45 * up); face.ha = .25 * up; }
-      else { if (!this.slapped) { this.slapped = true; b.knock(-5, 9, 0, 3); } this.hand('l', .3, -.6, .3, 2, .3).slack = .95; this.hand('r', -.5, -.35, .3, 5, .6); w.nod = .35 * (1 - smooth((u - .8) / .12)); face.set(.6, 0, .85, .05); if (u > .84) this.sulk(1); }
+      // He has the empty one by the wrist, over his head, and has it wave, as if there were nothing the matter.
+      const up = backOut(clamp(u / .2, 0, 1)), wave = Math.sin((u - .2) * 21) * smooth((u - .16) / .1), x = lerp(.4, .92, up) + .32 * wave * up, y = lerp(-.9, .82, up) - .12 * wave * wave; const l = this.hand('l', x, y, .3, 11, .75); l.slack = .05; l.fist = 0; l.bend.set(1, -.2, -.1); l.wrist = .9 * Math.cos((u - .2) * 21); const r = this.hand('r', x - .13, y - .2, .38, 11, .75); r.fist = 1; r.bend.set(-.5, -1, .5);
+      this.feet(.22, -1.12, .08, 3, .4); w.sway = .14 * up + .1 * wave; w.twist = .3 * up; w.long = 1.06; w.tilt = -.3 * up; w.nod = -.04; if (u < .18) { face.set(-.8, 1, 0, .9); face.pop = 1; } else { face.set(-.25, .9, .28, .7); face.ha = .2; }
     } else if (lost === 5) {
-      // There is no hand left to lift the other with. But whoever turns fast enough has sleeves that stand out by themselves: so round he goes; and stops, and they do not, and he is done up in them.
-      const k = smooth((u - .06) / .5), fly = pulse(u, .12, .3, .52, .62), wrap = smooth((u - .6) / .1); w.yaw = this.yaw1 + this.side * TURN * 2 * k; w.yawHz = 9; w.yawDamping = 1; w.look = null; w.headHz = 7;
-      for (const h of HANDS) { const s = sideOf(h); if (wrap < .2) { const a = this.hand(h, s * lerp(.4, 1.28, fly), lerp(-1.0, .02, fly), .1 - .3 * fly, 7, .6); a.slack = 1 - .9 * fly; a.bend.set(s * .2, -1, -.2); a.fist = .1; this.foot(h, s * lerp(.16, .5, fly), -1.1 + .1 * fly, 0, 5, .5).slack = .9 - .4 * fly; } else { const a = this.hand(h, -s * .26, -.26 - (s > 0 ? .1 : 0), .36, 9, .5); a.slack = .05; a.bend.set(s, -.7, .5); a.fist = .3; } }
-      w.long = 1 + .1 * fly - .14 * pulse(u, .58, .64, .68, .8); w.nod = -.15 * fly + .2 * wrap; w.tilt = .3 * Math.sin(t * 9) * pulse(u, .6, .66, .8, 1); face.set(-.5, 1, 0, .5 * fly); face.spin = 1.8 * pulse(u, .4, .6, .78, .9); if (u > .82) { this.sulk(1, false); w.look = this.him(1.4, 5); w.nod = .1; }
+      // And now neither of them will stay up. He flaps them, both together, with all that he has: it does nothing for him, but there is no overlooking it.
+      const a = u * TURN * 3.1 - .6, y = Math.sin(a), go = smooth(u / .12); for (const h of HANDS) { const k = sideOf(h), arm = this.hand(h, k * (1.12 - .22 * y * y), lerp(-.9, .06 + 1.02 * y, go), .1 + .12 * Math.cos(a), 11, .7); arm.slack = .12; arm.fist = 0; arm.bend.set(0, y > 0 ? -1 : 1, -.2); arm.wrist = -.9 * Math.cos(a); }
+      this.feet(.2, -1.12, .05 - .12 * Math.cos(a), 3, .4); w.shift.y = -.26 * Math.sin(a - .7) * go; w.shiftHz = 7; w.shiftDamping = .8; w.long = 1 - .09 * y; w.nod = -.06; face.set(u < .2 ? -.8 : .5, 1, 0, .55 + .35 * y); face.pop = 1; this.brim = .3 + .12 * y;
     } else if (lost === 7) {
-      // With nothing in his middle there is nothing to keep the top of him up. He folds, takes himself by the hair, and stands himself up again; and as long as he holds on he can be seen to be quite all right.
-      const pull = pulse(u, .26, .46, .82, .92), flop = 1 - pull; w.yaw = home - this.side * 1.05; w.yawHz = 3.4; w.bend = 2.35 * flop * smooth(u / .12) - .08 * pull; w.backHz = pull > .5 ? 4 : 6; w.backDamping = .4; w.long = 1 - .08 * flop + .07 * pull; w.look = pull > .8 ? this.him(1.5, 5) : null; w.nod = .5 * flop; w.pitch = -.35 * flop;
-      const h = this.hand('l', .3, -.9, .3, 3, .4); h.slack = .9; if (u > .1 && u < .88) { _a.set(.02, .44, .02).applyQuaternion(b.head.q).add(b.head.p); const a = this.hand('r', _a.x, _a.y, _a.z, 10, .75, 'air'); a.slack = 0; a.fist = 1; a.bend.set(-1, .3, .1); } else this.hand('r', -.3, -.9, .3, 3, .4).slack = .9;
-      for (const g of HANDS) this.foot(g, sideOf(g) * .14, -1.17, .05, 3, .4); face.set(-.3, .9, pull > .7 ? .35 : .05, pull > .7 ? .5 : .15); face.pop = .5 * flop; if (pull > .8) face.ha = .2;
+      // With nothing in his middle there is nothing to keep the top of him up, and over it goes. He takes himself by the hair and stands himself up again; and as long as he holds on he is seen to be quite all right.
+      const down = smooth((u - .1) / .12), pull = backOut(clamp((u - .42) / .2, 0, 1)), flop = down * (1 - pull), far: Hand = s > 0 ? 'r' : 'l', near: Hand = s > 0 ? 'l' : 'r'; w.yaw = this.yaw1 - s * .75 * down * (1 - .45 * pull); w.yawHz = 5; w.bend = 2.3 * flop - .1 * pull * down; w.backHz = 6; w.backDamping = .45; w.long = 1 - .06 * flop + .1 * clamp(pull, 0, 1); w.nod = .4 * flop; w.neck = .16 * clamp(pull, 0, 1); if (flop > .4) w.look = null; w.tilt = -.14 * pull * Math.sin(u * 13);
+      if (u > .3) { _a.set(.02, .5, .02).applyQuaternion(b.head.q).add(b.head.p); const a = this.hand(far, _a.x, _a.y, _a.z, 11, .75, 'air'); a.slack = 0; a.fist = 1; a.bend.set(sideOf(far), .2, .1); } else { this.hand(far, sideOf(far) * .8, lerp(.3, -.7, down), .3, 6, .5).slack = .2; } this.hand(near, sideOf(near) * lerp(.8, .55, down), lerp(.3, -.8, down), .3, 5, .5).slack = .5;
+      for (const g of HANDS) this.foot(g, sideOf(g) * .18, -1.17, .05, 3, .4); if (u < .6) { face.set(-.8, 1, 0, .8); face.pop = 1; } else { face.set(-.2, .9, .3, .62); face.ha = .2; }
     } else if (lost === 8) {
-      // All of his front has gone in on itself. A thumb in his mouth, and he blows himself up again; and it all comes out at once.
-      const p1 = smooth((u - .14) / .06), p2 = smooth((u - .28) / .06), p3 = smooth((u - .42) / .06), blown = (p1 + p2 + p3) / 3, off = u > .64, v = clamp((u - .64) / .22, 0, 1), e = Math.sin(PI * v); this.puff = off ? 0 : blown * 1.45; w.yaw = home; w.backHz = 5; w.backDamping = .35; w.look = null;
-      if (!off) { w.long = lerp(.56, 1.36, blown); w.bend = lerp(.3, -.2, blown); _a.set(-.02, -.12, .33).applyQuaternion(b.head.q).add(b.head.p); const a = this.hand('r', _a.x, _a.y, _a.z, 9, .75, 'air'); a.slack = 0; a.fist = 1; a.wrist = .5; a.bend.set(-1, -.5, .2); this.hand('l', .35 + .5 * blown, lerp(-.9, -.1, blown), .15, 5, .5).slack = .3; w.nod = lerp(.35, -.12, blown) + .12 * (pulse(u, .1, .14, .16, .22) + pulse(u, .24, .28, .3, .36) + pulse(u, .38, .42, .44, .5)); face.set(lerp(-.2, .7, blown), blown, lerp(.3, 0, blown), .02); face.pop = blown; }
-      else { if (!this.slapped) { this.slapped = true; this.pour = .22; this.emptied = 'none'; } w.long = lerp(1, .6, smooth(v * 3)); w.shift.set(.8 * Math.sin(v * 19) * e, .75 * Math.sin(v * 13 + .4) * e, .4 * Math.cos(v * 23) * e); w.shiftHz = 9; w.shiftDamping = .8; w.more += .9 * Math.sin(v * 21) * e; w.hz = 7; w.twist = .5 * Math.sin(v * 33) * e; for (const h of HANDS) { this.hand(h, sideOf(h) * lerp(.4, .8, e), lerp(-.9, .5, e), 0, 7, .5).slack = .5; this.foot(h, sideOf(h) * .3, -1.0, -.2 * e, 5, .4); } w.nod = v > .9 ? .6 : -.3 * e; face.set(-.8, 1, v < 1 ? 0 : .4, v < 1 ? 1 : .25); face.pop = e; }
+      // All of his front has gone in on itself. A thumb in his mouth, and he blows himself up again, bigger than he ever was; and all of it is still in there when he is let go.
+      const p1 = smooth((u - .2) / .1), p2 = smooth((u - .46) / .1), p3 = smooth((u - .72) / .1), blown = (p1 + p2 + p3) / 3, puff = pulse(u, .16, .2, .24, .32) + pulse(u, .42, .46, .5, .58) + pulse(u, .68, .72, .76, .84); this.puff = blown * 2.2; w.backHz = 6; w.backDamping = .35; w.long = lerp(.72, 1.3, blown); w.bend = lerp(.3, -.22, blown);
+      _a.set(-.03, -.12, .36).applyQuaternion(b.head.q).add(b.head.p); const a = this.hand('r', _a.x, _a.y, _a.z, 11, .75, 'air'); a.slack = 0; a.fist = 1; a.wrist = .5; a.bend.set(-1, .1, .1); this.hand('l', .45 + .6 * blown, lerp(-.8, .15, blown), .15, 6, .5).slack = .2; this.feet(.16 + .25 * blown, -1.14, .06, 4, .4); w.nod = .1 - .16 * blown + .12 * puff; w.tilt = 0; face.set(lerp(-.4, .8, blown), 1, 0, .02); face.pop = .3 + blown; this.brim = .3;
     }
   }
+  /** What was blown into him comes out of him again at once, and takes him along: round and about, all the way back to where he is to be. */
+  private flown(v: number): void {
+    const w = this.want, face = this.face.want, k = clamp(v / .5, 0, 1), e = Math.sin(PI * k); if (k >= 1) return; if (!this.slapped) { this.slapped = true; this.pour = .5; this.emptied = 'none'; } this.puff = 2.2 * Math.max(0, 1 - k * 1.6); w.long = lerp(1.2, .7, smooth(k * 2));
+    w.shift.set(1.1 * Math.sin(k * 15) * e, .9 * Math.sin(k * 11 + .4) * e, 0); w.shiftHz = 9; w.shiftDamping = .8; w.more += 1.0 * Math.sin(k * 14) * e; w.hz = 7; w.look = null; w.nod = -.3 * e; for (const h of HANDS) { this.hand(h, sideOf(h) * .9, lerp(-.5, .7, e), 0, 8, .5).slack = .4; this.foot(h, sideOf(h) * .35, -1.0, -.3 * e, 6, .4); } face.set(-.8, 1, 0, 1); face.pop = 1;
+  }
   /** It cannot be helped. Somebody will be made to pay for it, though. (`arms`: with a shrug.) */
-  private sulk(k: number, arms = true): void { const w = this.want, face = this.face.want; w.look = this.him(1.4, 4); w.headHz = 6; w.nod = .12; w.turn = 0; if (arms) for (const h of HANDS) { const a = this.hand(h, sideOf(h) * .66, lerp(-.8, -.38, k), .38, 5, .5); a.bend.set(sideOf(h) * .4, -1, -.3); a.fist = .05; a.wrist = .7; } w.long = 1 - .05 * k; face.set(lerp(-.3, 1, k), 0, .2, .1); face.lift.r = .6; }
+  private sulk(k: number, arms = true): void { const w = this.want, face = this.face.want; w.yaw = nearest(0, this.body.yaw.x); w.yawHz = 3; w.look = this.him(1.4, 4); w.headHz = 6; w.nod = .12; w.turn = 0; if (arms) for (const h of HANDS) { const a = this.hand(h, sideOf(h) * .66, lerp(-.8, -.38, k), .38, 5, .5); a.bend.set(sideOf(h) * .4, -1, -.3); a.fist = .05; a.wrist = .7; } w.long = 1 - .05 * k; face.set(lerp(-.3, 1, k), 0, .2, .1); face.lift.r = .6; }
   private slapped = false; private shook = false; private yaw1 = 0;
+  /** How far the brim of his hat is tipped up, off his eyes (rad); and how far down over them the whole of it has sunk (0..1). */
+  private brim = 0; private low = 0;
 
   // ---- round two ----
 
@@ -455,63 +473,74 @@ export class HankActor implements Part {
     w.yaw = nearest(PI, b.yaw.x); w.yawHz = 2.6; w.look = this.him(1.6, 4); w.headHz = 3.4; w.bend = -.22 * hold + .55 * down; w.long = 1 + .12 * hold - .1 * down; w.shift.y = .35 * hold - .45 * down; w.shiftHz = down > 0 ? 7 : 2.5; w.sway = .12 * Math.sin(n * 1.6) * (1 - hold); w.tilt = .22 * Math.sin(n * 1.6 + 1) * (1 - down);
     for (const h of HANDS) { const s = sideOf(h), a = this.hand(h, s * lerp(lerp(.55, 1.0, up), .5, down), lerp(lerp(-.38 - .2 * tap, .82 + q, up), -.62, down), lerp(lerp(.62, .3, up), .7, down), down > 0 ? 10 : 4, down > 0 ? .6 : .7); a.bend.set(s, -.6, -.2); a.fist = h === 'r' ? .8 : .1; a.wrist = lerp(-.6, .5, up) - .9 * down; } this.feet(.14, -1.17, -.05 * hold, 3, .5); if (down > .2) this.feet(.3, -.98, -.35, 6, .5);
     face.set(-.15, .7, lerp(.55, .2, hold), .18 + .2 * hold); face.shut.r = lerp(.6, .2, hold); if (down > .1) face.set(1, 0, .1, .9);
+    // (and with that he is wanted elsewhere: his kite has him up and out of the picture, before anybody but the wire is to be looked at. A cold one he stays and watches)
+    if (f.wire?.live && (this.went || due < .42)) { this.went += 1 / 60; const k = clamp(this.went / .46, 0, 1); this.aloft = SKY * k * (.35 + .65 * k); w.shift.y = this.aloft; w.shiftHz = 12; w.shiftDamping = 1; w.hurry = .9; w.long = 1 + .25 * k; w.bend = 0; this.hands(.3, 1.05, .1, 9, .7, [1, .2, -.2], 1); this.feet(.12, -1.25, -.2, 4, .4); face.set(-.2, 1, .1, .8); }
   }
+  /** How long ago his kite was called for him (s); and how far over where the rules have him he is by now: it goes there before him. */
+  private went = 0; aloft = 0;
 
-  /** Come down on him out of the sky, and sat in as if it had been ordered. */
+  /** Let down out of the sky on its rope, straight down on the side that it is to hang on, and he has been sitting in it all the while. */
   private lounge(dt: number): void {
     const f = this.fight, h = f.hank, w = this.want, face = this.face.want, s = this.side, t = this.t, n = this.time, b = this.body, T = this.tyreAt, boing = this.act === 'boing';
-    // (where he is being put can be told from how far he has got of the half second it takes him: it comes straight down there, and they get there together)
-    if (this.coming && t < .5) { const k = smooth(t / .5), o = this.outset; if (k < 1e-4) o.set(h.x, h.y, h.z); else { this.rung.set(o.x + (h.x - o.x) / k, o.y + (h.y - o.y) / k - 1.4, o.z + (h.z - o.z) / k); if (!this.hung) { this.hung = true; T.x.copy(this.rung).setY(this.rung.y + 9.5); T.v.set(0, -27, 0); this.tyre.root.visible = true; this.tyre.cut(); } } }
-    else { this.coming = false; this.rung.set(h.x, h.y - 1.4, h.z); }
+    // (where it is to hang can be told from how far he has got of the half second that the rules take to put him there. It is over that from the first, and all he had to do up there was to sit down)
+    if (this.coming && t < .5) {
+      const k = smooth(t / .5), o = this.outset, u = clamp(t / FALLS, 0, 1); if (k < 1e-4) o.set(h.x, h.y, h.z);
+      else {
+        this.rung.set(o.x + (h.x - o.x) / k, o.y + (h.y - o.y) / k - 1.4, o.z + (h.z - o.z) / k); if (!this.hung) { this.hung = true; this.tyre.root.visible = true; this.tyre.cut(); this.rig.cut(); this.scythe.cut(); b.cut(); }
+        if (u < 1) { T.x.copy(this.rung); T.x.y += SKY * (1 - u * (.5 + .5 * u)); T.v.set(0, -7, 0); this.tyre.root.position.copy(T.x); }
+      }
+    } else { this.coming = false; this.rung.set(h.x, h.y - 1.4, h.z); }
+    const lands = pulse(t, FALLS, FALLS + .05, FALLS + .1, FALLS + .35) * (this.fresh ? 1 : 0); if (t > .9) this.fresh = false;
     // Kicked, it swings; and then the knot that it all hangs by lets a turn of the wire through, and down it comes with a jerk. (The rules bring it down there in their own time: what it comes to can be told as soon as it has set out.)
     if (boing) { const far = smooth(t / .6), to = this.hungAt + (h.y - this.hungAt) / Math.max(.1, far); if (t < SLIPS) this.rung.y = this.hungAt - 1.4; else { this.rung.y = to - 1.4; if (!this.slipped && to < this.hungAt - .1) { this.slipped = true; this.rope.slips++; this.rope.t = 0; T.v.y -= 5; this.tyreTilt.v += s * 2.4; b.knock(8, -6); this.hatUp.v += 7; this.stage.dust.burst(T.x.x, T.x.y + 2.6, this.stage.z + T.x.z, { count: 9, speed: 3, up: 1, size: .13, life: .5, gravity: 9, spread: .15, along: this.stage.pace, color: 0xffffff, to: 0xb08d57 }); } } }
     const fright = pulse(this.rope.t, 0, .06, .5, .75), wary = pulse(this.rope.t, .5, .7, 1.3, 1.6);
-    this.seated = clamp(this.seated + dt * (t > .3 || boing ? 4.5 : 0), 0, 1); const sit = smooth(this.seated), r = f.rider;
+    const r = f.rider; this.seated = true;
     // He likes it there, and he can see everything. And then, over the side of it, he can see a pair of boots.
     const bx = FEET * Math.sin(r.angle) * s, by = this.stage.rider.y, near = !boing && r.flying && r.spin * s > .4 ? smooth((bx - (h.x * s - 6.2)) / 2.6) * smooth((by - (this.rung.y - .9)) / 1.2) : 0; this.alarm += (near - this.alarm) * Math.min(1, dt * 14); const k = this.alarm, rock = Math.sin(n * 1.9), jig = boing ? Math.sin(t * 30) : 0;
     // (in the sack, which is slung across the back of the hole; and up out of it and over the side, to see)
-    placeOf(this.tyre.socketNode('seat'), this.stage.carriage, _g); _a.set(0, lerp(.17, .42, k), lerp(.02, .95, k)).applyQuaternion(_q.setFromAxisAngle(Y, this.tyreYaw)).add(_g.p); if (sit > 0) w.shift.set(_a.x - h.x, _a.y - h.y, _a.z - h.z).multiplyScalar(sit); w.shiftHz = lerp(3, 7, sit); w.shiftDamping = .8; w.yaw = nearest(lerp(this.tyreYaw, -s * 1.3, k), b.yaw.x); w.pitch = lerp(-.62 + .05 * rock, .42, k) * sit; w.more = (this.tyreTilt.x + .04 * rock) * sit; w.tuck = .1 * sit; w.bend = lerp(.35, .1, k) * sit; w.hz = 4; w.damping = .6; w.twist = s * .2; w.look = this.him(1.5, 4 - 3 * k); w.tilt = s * .15 * (1 - k); w.long = 1 + .05 * jig;
-    for (const q of HANDS) { const e = sideOf(q); if (sit < .3) this.hand(q, e * .8, .3, .3, 5, .5); else if (boing) this.hand(q, e * lerp(.12, .5, .5 + .5 * jig), .1, .55, 9, .6).fist = 0; else { const a = this.hand(q, e * lerp(.2, .55, k), lerp(.44, .05, k), lerp(-.2, .75, k), lerp(4, 8, k), .6); a.bend.set(e, lerp(.5, -.4, k), lerp(.1, -.4, k)); a.fist = 0; } this.foot(q, e * .22, lerp(-.42, -.3, k), .98 + .12 * Math.sin(n * 2.2 + e), 4, .5).bend.set(e * .2, 1, .4); w.foot[q].wrist = .2; w.foot[q].slack = .15; }
+    placeOf(this.tyre.socketNode('seat'), this.stage.carriage, _g); _a.set(0, lerp(.17, .42, k), lerp(.02, .95, k)).applyQuaternion(_q.setFromAxisAngle(Y, this.tyreYaw)).add(_g.p); w.belt.copy(_a); w.hurry = .9; w.yaw = nearest(lerp(this.tyreYaw, -s * 1.3, k), b.yaw.x); w.pitch = lerp(-.62 + .05 * rock, .42, k); w.more = this.tyreTilt.x + .04 * rock; w.tuck = .1; w.bend = lerp(.35, .1, k); w.hz = 4; w.damping = .6; w.twist = s * .2; w.look = this.him(1.5, 4 - 3 * k); w.tilt = s * .15 * (1 - k); w.long = 1 + .05 * jig - .16 * lands;
+    for (const q of HANDS) { const e = sideOf(q); if (boing) this.hand(q, e * lerp(.12, .5, .5 + .5 * jig), .1, .55, 9, .6).fist = 0; else { const a = this.hand(q, e * lerp(.2, .55, k), lerp(.44, .05, k), lerp(-.2, .75, k), lerp(4, 8, k), .6); a.bend.set(e, lerp(.5, -.4, k), lerp(.1, -.4, k)); a.fist = 0; } this.foot(q, e * .22, lerp(-.42, -.3, k), .98 + .12 * Math.sin(n * 2.2 + e), 4, .5).bend.set(e * .2, 1, .4); w.foot[q].wrist = .2; w.foot[q].slack = .15; }
     // (whatever happens to other people, that rope is not to do that)
     if (fright > .02 || wary > .4) { const at = this.tyre.root; for (const q of HANDS) { if (fright <= .02 && q === (s > 0 ? 'l' : 'r')) continue; const e = sideOf(q), a = this.hand(q, 0, 0, 0, 11, .8, 'air'); a.at.set(e * .6, 1.28, .35).applyQuaternion(at.quaternion).add(at.position); a.fist = 1; a.slack = 0; a.bend.set(e, -.6, -.2); } w.look = this.eye.copy(this.kiteAt(_d)); w.headHz = 9; w.nod = -.15; w.long = 1 - .12 * fright; w.pitch *= 1 - .7 * fright; }
     face.set(.1, .35, .55, .14); face.lift.r = .8; if (fright > .3) { face.set(-1, 1, 0, .7); face.pop = 1; } else if (wary > .4) { face.set(-.6, .5, .15, .1); face.lift.l = 1; } else if (boing) { face.set(-.2, .9, .6, .5); face.ha = .5; } else if (k > .3) { face.set(-1, 1, 0, .75); face.pop = 1; }
   }
   /** Where he set out from to it, and whether they are still on their way; and whether it has been hung up yet. */
-  private readonly outset = v3(); private coming = false; private hung = false;
+  private readonly outset = v3(); private coming = false; private hung = false; private fresh = false;
 
   // ---- two sticks and a rag ----
 
-  /** He has nothing left in him but this. One great round of it, on its wire: high before him and low behind, so that all of it can be seen; under him and through the rider's
-   * four, one after the other, and up the other side, hauled in, and over his head. There is only one wire there. */
+  /** He has nothing left in him but this. Down he comes in among the rider's four lines; it is drawn back over the one shoulder, and stops; and then it goes under him from the one side to the other, low, where it is all to be seen from below, and through the four of
+   * them, one after the other; and on up, and through the only thing that he hangs from himself. (`HankKite` has them cut where the blade is, as the rules say that they are.) */
   private sweep(): void {
-    const w = this.want, face = this.face.want, t = this.t, n = this.time, b = this.body, look = smooth((t - 1.8) / .1), IN = PI - .72, PASS = 1.44 / .42, c = this.around;
-    // How far round (rad, from high in front of him, by way of his left): off, faster, and then as fast as the four of them are apart; and then the wire is short.
-    const k = clamp((t - .12) / .96, 0, 1), h = k * k * (3 - 2 * k), late = smooth((t - 1.49) / .15), a = t < 1.08 ? lerp(-2.1, IN, h) + PASS * .96 * k * k * (k - 1) : t < 1.5 ? IN + PASS * (t - 1.08) : lerp(PI + .72, TURN - .3, late), far = lerp(lerp(.15, 1.45, smooth((t - .1) / .5)), .1, late), tip = lerp(-.88, -1.42, late), sx = Math.sin(a), cx = Math.cos(a);
-    const out = _b.set(sx, -Math.sin(tip) * cx, Math.cos(tip) * cx), on = _c.set(cx, Math.sin(tip) * sx, -Math.cos(tip) * sx);
-    if (t < 1.63) {
-      c.p.copy(b.chest.p).addScaledVector(out, .8); const hand = this.hand('r', c.p.x, c.p.y, c.p.z, 11, .85, 'air'); hand.fist = 1; hand.slack = .1; hand.bend.set(-1, -.4, -.4);
-      // (it flies out from his fist: the wire, then the shaft, and the blade going first)
-      _a.copy(c.p).addScaledVector(out, far + .42); turned(_d.copy(out).negate(), on.cross(_d), _r); const from = smooth(t / .3); this.scythe.root.position.lerpVectors(this.laid.p, _a, from); this.scythe.root.quaternion.copy(this.laid.q).slerp(_r, from); this.toss.v.copy(this.scythe.root.position).sub(this.toss.p).multiplyScalar(60); this.toss.p.copy(this.scythe.root.position); this.line.visible = t > .16; this.line.scale.x = this.line.scale.z = from;
-      w.shift.set(-sx * .55, .25 * cx, -.5 * Math.cos(tip) * cx).multiplyScalar(smooth(t / .4)); w.shiftHz = 5; w.more = sx * .34; w.yaw = nearest(.5 * sx, b.yaw.x); w.pitch = -.2 * cx; w.bend = .14 - .3 * cx; w.sway = -.16 * sx; w.twist = -.3 * sx; w.long = 1.08; w.look = this.eye.copy(_a).addScaledVector(out, 1.4); w.look.z = Math.max(w.look.z, b.head.p.z + 1.2); w.headHz = 5; w.hz = 4;
-      const l = this.hand('l', .75 - .25 * sx, .25 - .3 * cx, .25, 4, .5); l.bend.set(.4, -1, -.2); this.foot('l', .3 - .35 * sx, -1.05, .1 - .3 * cx, 3.4, .45); this.foot('r', -.3 - .35 * sx, -1.05, .1 - .3 * cx, 3.4, .45); face.set(1, 0, .08, .55 + .2 * Math.sin(n * 20)); face.lift.r = .5 * smooth((t - .9) / .2);
+    const f = this.fight, h = f.hank, w = this.want, face = this.face.want, t = this.t, n = this.time, b = this.body, down = smooth(t / .62), after = t - CUT; this.among = true;
+    // (between the two in the middle, and just behind them: `x` is where the rider's bar is, and they run from there to the middle of the road)
+    const reachX = 7.8 * Math.sin(f.rider.angle) * .7 - .15, fall = after > 0 ? -7 * after * after - .6 * smooth(after / .2) : 0; w.belt.set(lerp(h.x, reachX, down), lerp(h.y, AMONG.y, down) + fall, lerp(h.z, AMONG.z, down)); w.lean *= 1 - down; w.hurry = .8;
+    if (after < 0) {
+      // How far round it is (deg, from straight down, + being to his left): off with it, held there, and through. The four of them are as far apart as the rules' four notes are, and that is as fast as it goes.
+      const back = lerp(-60, -128, smooth((t - .1) / .5)) - 9 * smooth((t - .72) / .2), go = t - 1.1, at = go < 0 ? lerp(back, -64, clamp((t - .97) / .13, 0, 1) ** 2.2) : go < .39 ? lerp(-64, 27, go / .39 * (1.06 - .06 * go / .39)) : lerp(27, 104, clamp((go - .39) / .13, 0, 1)), a = at * PI / 180, sx = Math.sin(a), cx = Math.cos(a), hold = pulse(t, .62, .74, .95, 1.0); this.swept = clamp((at + 128) / 232, 0, 1);
+      if (t > .78 && this.glint > .5 && t < .9) this.glint = 0;
+      _a.copy(b.chest.p); this.wield(_a.x + .34 * sx, _a.y - .1 - .3 * cx, _a.z + .6, [sx, -cx, .05], [cx, sx, .03], 'air', at > -100 ? 14 : 7, .85); w.hand.r.bend.set(-1, -.3, -.3); w.hand.l.bend.set(1, -.3, -.3);
+      w.yaw = nearest(.3 * sx, b.yaw.x); w.yawHz = 6; w.more = -.2 * sx; w.sway = .26 * sx; w.twist = .5 * sx; w.pitch = .1 * cx; w.bend = .1 + .22 * Math.max(0, cx); w.hz = 5; w.backHz = 6; w.long = 1.02 + .08 * smooth((t - 1) / .15); w.headHz = 7;
+      this.foot('l', .3 - .4 * sx, -1.0, .1 + .1 * Math.sin(n * 7), 4, .5); this.foot('r', -.3 - .4 * sx, -1.0, .1 - .1 * Math.sin(n * 7), 4, .5);
+      w.look = t < 1 ? this.him(2.6, 4) : this.eye.copy(b.chest.p).add(_a.set(2.4 * sx, -2.2 * cx, 2.2)); w.tilt = .12 * sx; w.nod = -.05; face.set(1, 0, .05, .35 + .5 * smooth((t - 1) / .1)); face.lift.r = .6; if (hold > .5) { face.jaw = .1; face.shut.l = .45; }
     } else {
-      // It was all of them. It was, now he comes to look at it, all of them.
-      this.line.visible = false; w.yaw = nearest(0, b.yaw.x); w.pitch = -.12; w.shift.y = -.4 * smooth((t - 1.7) / .25); w.shiftHz = 5; w.look = this.him(1.5, 3); w.headHz = 7; this.hands(.62, lerp(1.0, .3, look), .25, 9, .5, [1, -.4, -.2], 1); this.feet(.26, -1.08, .05, 4, .45); face.set(-.1, .8, .3, .85); face.ha = .2; if (look > 0) { const q = this.hand('r', -.12, .1, .66, 10, .7); q.fist = 1; q.bend.set(-1, -.6, 0); w.look = null; w.nod = .3; w.turn = -.1; face.set(-1, 1, 0, .25); face.pop = look; }
+      // It was all of them. It was, now he comes to look at it, all of them. There is nothing else there to catch hold of.
+      const grab = smooth((after - .08) / .14); w.scythe.on = 'away'; w.yaw = nearest(0, b.yaw.x); w.yawHz = 6; w.pitch = .22; w.bend = .2; w.hz = 5; w.long = 1.12; for (const k of HANDS) { const e = sideOf(k), a = this.hand(k, e * lerp(.9, .3, grab), lerp(.5, -.42, grab), lerp(.2, .72, grab), 12, .7); a.fist = grab; a.slack = 0; a.bend.set(e, -.2, -.4); } this.feet(.3, -.95, -.2 + .15 * Math.sin(n * 22), 6, .5);
+      w.look = this.eye.copy(b.chest.p).add(_a.set(0, -2, 2.4)); w.headHz = 8; w.nod = -.1; face.set(-1, 1, 0, 1); face.pop = 1; face.hz = 12;
     }
-    w.scythe.on = 'away';
   }
-  /** Where his fist is on its way round; and where the scythe was when he took hold of it. */
-  private readonly around = new Frame(); private readonly laid = new Frame();
+  /** How far the blade has got (0..1); and that he is down there. */
+  swept = 0; private among = false;
   /** And that was that. It goes on by itself. */
-  private letFly(): void { if (this.toss.on || !this.scythe.root.visible) return; const v = this.toss.v.clampLength(0, 16); this.toss.p.copy(this.scythe.root.position); this.toss.q.copy(this.scythe.root.quaternion); this.toss.go(v.x + 5, Math.max(6, v.y), v.z * .5 + 1, 1, 2, -10); this.line.visible = false; }
+  private letFly(): void { if (this.toss.on || !this.scythe.root.visible) return; this.toss.p.copy(this.scythe.root.position); this.toss.q.copy(this.scythe.root.quaternion); this.toss.go(9, 12, -2, 1, 2, 10); this.star.visible = false; }
 
   /** The wind is under his coat. It is the end of him; and then he looks along one arm, and along the other. */
   private fly(): void {
     const f = this.fight, w = this.want, face = this.face.want, b = this.body, t = this.t, n = this.time, r = f.rider, lash = this.act === 'lash', bound = f.bound, a = r.angle, sx = Math.sin(a), cy = Math.cos(a), pull = clamp(r.spin * r.spin * .05, 0, 1), first = this.wasFree && !f.laps && !lash;
     // What hangs from him swings, and he goes with it, a little: over, and round, and down toward it.
     w.more = .42 * sx * (1 - .4 * bound); w.yaw = nearest(.55 * sx, b.yaw.x); w.yawHz = 3; w.pitch = -.16 - .12 * cy; w.roll = 0; w.hz = 2.6; w.damping = .5; w.shift.set(sx * (.45 + .4 * pull), -cy * (.3 + .4 * pull) + .16 * Math.sin(n * 2.2), 0); w.shiftHz = 3; w.shiftDamping = .5; w.wind.set(0, 0, 13); w.flap = 13; w.scythe.on = 'away'; w.sway += .05 * Math.sin(n * 3.3); w.bend = -.12;
-    const open = 1 - bound, snap = smooth(t / .1) || 1, k = first ? snap : 1, wave = .07 * Math.sin(n * 7.5); this.spreadTo = open * k;
-    for (const h of HANDS) { const s = sideOf(h), free = clamp(1.25 - bound * 1.35, 0, 1), lift = s * sx * .12; const q = this.hand(h, s * lerp(.29, 1.23, free), lerp(-.92, -.02 + lift + wave * s, free) - .12 * Math.sin(PI * free), lerp(.08, -.08, free), first && t < .4 ? 11 : 6, first ? .4 : .55); q.bend.set(s * .3, -1 * free, -.6); q.fist = lerp(.8, .15, free); q.slack = .22 * free; }
+    const free = 1 - smooth((bound - .06) / .32), snap = smooth(t / .1) || 1, k = first ? snap : 1, wave = .07 * Math.sin(n * 7.5), blown = pulse(this.gust, 0, .08, .3, .9); this.gust += 1 / 60; this.spreadTo = (free * .92 + .08 * (1 - bound) + .4 * blown * free) * k; w.long += .14 * blown; w.shift.y += .9 * blown;
+    for (const h of HANDS) { const s = sideOf(h), lift = s * sx * .12; const q = this.hand(h, s * lerp(.29, 1.23, free), lerp(-.92, -.02 + lift + wave * s, free) - .12 * Math.sin(PI * free), lerp(.08, -.08, free), first && t < .4 ? 11 : 6, first ? .4 : .55); q.bend.set(s * .3, -1 * free, -.6); q.fist = lerp(.8, .15, free); q.slack = .22 * free; }
     this.feet(.16, -1.16, -.1 - .08 * Math.sin(n * 5), 2.4, .35);
     if (lash) { const z = pulse(t, 0, .05, .16, .6); w.long = 1 + .2 * z; w.twist = .5 * z * Math.sin(t * 40); w.nod = -.35 * z; w.look = null; face.set(-.9, 1, 0, 1 - .6 * smooth((t - .2) / .3)); face.pop = z; face.hz = 11; w.headHz = 6; return; }
     if (first && t < 1.15) { const shake = Math.sin(n * 47) * .05; w.look = null; w.nod = -.22 + shake; w.turn = shake; w.long = 1.08; face.set(-1, 1, 0, .95); face.pop = 1; face.ha = .1; face.haHz = 14; w.headHz = 7; return; }
@@ -519,7 +548,7 @@ export class HankActor implements Part {
     if (left > .02 || right > .02) { w.look = null; w.turn = 1.25 * left - 1.25 * right; w.nod = -.02; } w.tilt = .22 * Math.sin(n * 2.6) * joy; w.nod -= .12 * joy; w.long += .03 * Math.sin(n * 5) * joy;
     if (bound < .3) { face.set(lerp(-.7, -.05, joy), 1, lerp(.02, .5, joy * (.5 + .5 * Math.sin(n * 1.7))), lerp(.3, .62, joy)); face.ha = .3 * joy; face.haHz = 3.2; face.pop = 1 - joy; } else { face.set(.8, .1, .2, .3); face.slant.r = -.2; w.twist += .3 * Math.sin(n * 13) * pulse(t % 1.7, .5, .7, 1.1, 1.4); w.nod += .12; }
   }
-  private spreadTo = 0;
+  private spreadTo = 0; /** Since the wind last got under it (s). */ private gust = 9;
 
   /** Off the end of it like a top. What was round him comes off him as he goes, and his arms come out. */
   private thrown(): void {
@@ -548,7 +577,7 @@ export class HankActor implements Part {
   /** Where the scythe is: on his back, or where he wants it. It is heavier than he is: it is late, and it goes past. */
   private mow(dt: number, w: Want): void {
     const c = w.scythe, b = this.body, root = this.scythe.root; if (this.toss.on) { this.toss.step(dt, this.stage.pace); return; } if (c.on === 'away') return;
-    const back = c.on === 'back', slung = this.act === 'conduct' ? ASIDE : SLUNG; b.place(back ? slung.at : c.at, back ? 'chest' : c.from, _a); b.way(back ? slung.shaft : c.shaft, back ? 'chest' : c.from, _b).negate(); b.way(back ? slung.blade : c.blade, back ? 'chest' : c.from, _c); turned(_b, _c.cross(_b), _r);
+    const back = c.on === 'back', slung = this.act === 'conduct' || this.act === 'struck' && this.fight.lost === 7 ? ASIDE : SLUNG; b.place(back ? slung.at : c.at, back ? 'chest' : c.from, _a); b.way(back ? slung.shaft : c.shaft, back ? 'chest' : c.from, _b).negate(); b.way(back ? slung.blade : c.blade, back ? 'chest' : c.from, _c); turned(_b, _c.cross(_b), _r);
     b.belt.in(_a); _r.premultiply(_q.copy(b.belt.q).conjugate()); const snap = b.fresh; if (snap) { this.grip.set(_a); this.blade.set(_r); }
     else if (!w.still) { if (!back && c.hz < 8) b.late(dt, .7, this.grip.v); _d.copy(this.grip.x); this.grip.step(_a, back ? 7 : c.hz, back ? .8 : c.damping, dt); const l = _d.sub(this.grip.x).length(); if (l > .5) this.grip.x.addScaledVector(_d, 1 - .5 / l); this.blade.step(_r, back ? 6 : c.hz * .85, back ? .8 : c.damping, dt); }
     const place = (): void => { root.position.copy(this.grip.x); b.belt.out(root.position); root.quaternion.copy(b.belt.q).multiply(this.blade.x); this.held.a.copy(root.position); this.held.b.copy(this.lower).applyQuaternion(root.quaternion).add(root.position); this.held.axis.copy(Y).applyQuaternion(root.quaternion); }; place();
@@ -559,7 +588,7 @@ export class HankActor implements Part {
   /** So much straw as there is in him; and what goes out of him, goes. */
   private dress(dt: number): void {
     const { rig, body: b, fight: f } = this;
-    for (const part of PARTS) { const own = strawIn(part, f.lost), to = part === 'chest' || part === 'head' ? Math.max(this.puff, own) : own, is = this.full.get(part) ?? 1, k = is + clamp(to - is, -dt / .14, dt / .2); this.full.set(part, k); rig.stuff(part, k); if (k > 1) rig.bone(part === 'chest' ? 'chest_vol' : 'head_vol').scale.multiplyScalar(1 + .7 * (k - 1)); } b.fill();
+    for (const part of PARTS) { const own = strawIn(part, f.lost), to = part === 'chest' || part === 'belly' ? Math.max(this.puff, own) : own, is = this.full.get(part) ?? 1, k = is + clamp(to - is, -dt / .14, dt / .2); this.full.set(part, k); rig.stuff(part, k); if (k > 1) for (const bone of part === 'chest' ? ['chest_vol'] : ['belly_vol', 'pelvis_vol']) { const b = rig.bone(bone).scale, big = 1 + (k - 1) * (bone[0] === 'b' ? .95 : .6); b.x *= big; b.z *= big; } } b.fill();
     // (with a pumpkin over it his hair lies flat)
     if (this.cap.root.visible && !this.capFly.on) rig.bone('head_vol').scale.x *= .86;
     this.spread.step(this.spreadTo, 4.2, .34, dt); if (this.act !== 'kite' && this.act !== 'lash' && this.act !== 'thrown') this.spreadTo = 0; const k = clamp(this.spread.x, 0, 1.3); if (k > .01) rig.spread(k); b.sides(k);
@@ -569,7 +598,7 @@ export class HankActor implements Part {
   /** On his head, and on his belt. */
   private wear(dt: number): void {
     const { hat: H, cap: C, body: b, fight: f } = this, up = clamp(-b.nod.v * .02 - b.speed.y * .003, -.03, .14);
-    if (this.hatFly.on) this.hatFly.step(dt, this.stage.pace); else if (H.root.visible) { const y = this.hatUp.step(up, 3.2, .34, dt), tip = this.hatTip.step(-.04 - b.nod.v * .012, 3.6, .3, dt), roll = this.hatRoll.step(-.06 + b.tilt.v * .012, 3.6, .3, dt); if (y < 0) { this.hatUp.x = 0; this.hatUp.v = Math.max(0, -this.hatUp.v * .3); } H.root.position.set(0, Math.max(0, y), 0); H.root.quaternion.setFromAxisAngle(X, -clamp(tip, -.5, .5)).multiply(_q.setFromAxisAngle(Z, clamp(roll, -.5, .5))); if (f.lost >= HATLESS) this.lose(f.lost); }
+    if (this.hatFly.on) this.hatFly.step(dt, this.stage.pace); else if (H.root.visible) { const y = this.hatUp.step(up, 3.2, .34, dt), tip = this.hatTip.step(-.04 + this.brim - b.nod.v * .012, this.brim ? 5 : 3.6, .3, dt), roll = this.hatRoll.step(-.06 + b.tilt.v * .012, 3.6, .3, dt); if (y < 0) { this.hatUp.x = 0; this.hatUp.v = Math.max(0, -this.hatUp.v * .3); } H.root.position.set(0, Math.max(0, y) - SUNK * this.low, SUNK * this.low); H.root.quaternion.setFromAxisAngle(X, -clamp(tip, -.5, .5) + .62 * this.low).multiply(_q.setFromAxisAngle(Z, clamp(roll, -.5, .5))); if (f.lost >= HATLESS) this.lose(f.lost); }
     if (this.capFly.on) this.capFly.step(dt, this.stage.pace); else if (C.root.visible) { const y = this.capUp.step(0, 5, .32, dt); C.root.position.set(0, Math.max(-.06, y), 0); C.root.quaternion.setFromAxisAngle(Z, .1 * Math.sin(this.time * 9) * clamp(Math.abs(this.capUp.v) * .3, 0, 1)); }
     // (it turns as the wire is let out, or taken in)
     this.spun += (this.act === 'wind' || this.act === 'wound' ? 14 : this.act === 'draw' ? -16 * (1 - smooth(this.t / .7)) : clamp(b.speed.y * 2, -14, 14)) * dt; this.reel.root.position.set(0, 0, 0); this.reel.root.quaternion.setFromAxisAngle(Y, this.spun);
@@ -588,7 +617,7 @@ export class HankActor implements Part {
   /** The tyre: it hangs from what he hung from, and swings; and when he is out of it, it is let go. */
   private swing(dt: number): void {
     const root = this.tyre.root, T = this.tyreAt; if (this.tyreDrop.on) { this.tyreDrop.step(dt, this.stage.pace); return; } if (!root.visible) return;
-    if (this.act === 'tyre' || this.act === 'boing') { if (this.hung) T.step(this.rung, 1.7, .34, dt); this.tyreTilt.step(0, 1.1, .22, dt); root.position.copy(T.x); root.quaternion.setFromAxisAngle(Z, this.tyreTilt.x + .03 * Math.sin(this.time * 1.9)).multiply(_q.setFromAxisAngle(X, .05 * Math.sin(this.time * 1.3))).multiply(_q.setFromAxisAngle(Y, this.tyreYaw + .1 * Math.sin(this.time * .7))); }
+    if (this.act === 'tyre' || this.act === 'boing') { if (this.hung && !(this.coming && this.t < FALLS)) T.step(this.rung, 1.7, .34, dt); this.tyreTilt.step(0, 1.1, .22, dt); root.position.copy(T.x); root.quaternion.setFromAxisAngle(Z, this.tyreTilt.x + .03 * Math.sin(this.time * 1.9)).multiply(_q.setFromAxisAngle(X, .05 * Math.sin(this.time * 1.3))).multiply(_q.setFromAxisAngle(Y, this.tyreYaw + .1 * Math.sin(this.time * .7))); }
     else { this.tyreDrop.p.copy(T.x); this.tyreDrop.q.copy(root.quaternion); this.tyreDrop.go(this.side * 1.5, 0, -1, .5, .3, -this.side * 1.4); }
   }
 }
@@ -596,5 +625,11 @@ export class HankActor implements Part {
 const SAT_ROUND = 1.15, SLIPS = .26;
 /** What he does hung on his wire with nothing else to say how he hangs. */
 const LEANS: ReadonlySet<Act> = new Set<Act>(['post', 'whirl', 'sling', 'serve', 'return', 'swipe', 'capped', 'conduct', 'gloat', 'cheer']);
+/** How far round he is turned for his face to be to the lens, out where he is sent by a pair of boots (rad); and how far down and forward his hat goes when there is not the head to hold it up (m). */
+const TO_LENS = .58, SUNK = .13;
+/** How far up he is when he is out of the picture (m), and how long the tyre is on its way down from there (s). */
+const SKY = 14, FALLS = .4;
+/** When the last of the lines is through, and his own with it (s into the act: the rules' 'twang'); and where he hangs to do that, in among them (m). */
+const CUT = 1.62, AMONG = { y: 8.2, z: -2.2 } as const;
 /** How far his shoulder may be from what he holds (m); how high his pole is, and how far before the middle of it he hangs: it is stout, and both his sticks are let into the front of it. */
 const ARM = 1.42, POLE_TOP = 3.1, POST = .33;

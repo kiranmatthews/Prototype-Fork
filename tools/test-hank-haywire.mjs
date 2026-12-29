@@ -10,7 +10,9 @@ import { HANDS, pilot } from './hank/pilot.mjs';
 //
 // rules   The fight as numbers, on the game's own swing. Whoever leaves the red as he sees it and holds is never struck: not by one blow
 //         and not by a run of them, from any state of the swing, a fifth to more than half a second late. What is green is never in what
-//         is red. One who only leans gets to nothing. A tap of Jump is enough, and holding it is no place to stay.
+//         is red. One who only leans gets to nothing. A tap of Jump is enough, and neither holding nor tapping it is a way to stay up. The
+//         first wire comes cold and only trips. No opening shuts on somebody who is on his way to it, and boots count wherever they
+//         touch him. A very slow thumb still gets over the top in the last act.
 // hands   Whole fights flown by thumbs of every kind (tools/hank/pilot.mjs): all who swing win; who does nothing, holds one side or
 //         mashes never takes a point.
 // fight   The production Level and Player from the first step to the results, by device input alone; and a rider who leaves the
@@ -92,7 +94,7 @@ if (part('rules')) await withRules(async m => {
   const all = function* (...some) { for (const one of some) yield* one; };
   const attacks = {
     'the first reap': f => f.reap(1.75), 'reap and reap': f => all(f.reap(1.45), f.reap(1.4)), 'three reaps': f => all(f.reap(1.35), f.reap(1.25), f.reap(1.2)),
-    'three strings': f => f.volley([2.2, 1.85, 1.8]), 'four strings': f => f.volley([2, 1.8, 1.75, 1.75]), 'a reap and a string': f => all(f.reap(1.35), f.volley([1.8])), 'lightning': f => f.volley([2.2, 1.8, 1.8], 'bolt'),
+    'three strings': f => f.volley([1.95, 1.65, 1.6]), 'four strings': f => f.volley([1.75, 1.6, 1.55, 1.5]), 'a reap and a string': f => all(f.reap(1.35), f.volley([1.7])), 'lightning': f => f.volley([2.2, 1.8, 1.8], 'bolt'),
   };
   for (const [name, make] of Object.entries(attacks)) for (const late of [.2, .33, .45, .55]) {
     const hit = states.filter(state => meet(make, state, late).struck); assert.equal(hit.length, 0, `${name}: one who left the red ${late} s after it was lit was struck from ${hit.length} of ${states.length} states of the swing, the first ${JSON.stringify(hit[0])}`);
@@ -103,14 +105,26 @@ if (part('rules')) await withRules(async m => {
   // One who only leans gets to nothing; one who swings across comes to it.
   const reach = (from, stick) => { const swing = new KiteSwing(), f = new HankFight(); swing.begin(0, 1.1, 0, 0, f.line); swing.angle = rad(from); let far = 0; for (let t = 0; t < 4; t += STEP) { swing.step(STEP, stick, false, f.line, 1e9, 0); far = Math.max(far, swing.angle); } return far; };
   const wound = feet(rad(57)), nearest = a => { let d = 99; for (let q = 0; q <= a; q += .01) { const p = feet(q); d = Math.min(d, Math.hypot(p.x - wound.x, p.y - wound.y)); } return d; };
-  assert.ok(nearest(reach(0, 1)) > 2.05, 'one who leaned from hanging still reached him'); assert.ok(nearest(reach(-23, 1)) < 1, 'one who swung across did not');
+  assert.ok(nearest(reach(0, 1)) > 2.4, 'one who leaned from hanging still reached him'); assert.ok(nearest(reach(-23, 1)) < 1, 'one who swung across did not');
 
   // Jump is a move: the shortest tap has him up for the best part of a second, and however long it is held he comes down again until it is pressed afresh.
   const climb = held => { const swing = new KiteSwing(), f = new HankFight(); swing.begin(0, 1.1, 0, 0, f.line); let up = 0, last = 0; for (let t = 0; t < 4; t += STEP) { swing.step(STEP, 0, t < held, f.line, 1e9, 0); if (swing.lift > .7) up += STEP; last = swing.lift; } return { up, last }; };
   const tap = climb(.03), hold = climb(9); assert.ok(tap.up > .5 && tap.up < 1, `a tap has him up ${tap.up.toFixed(2)} s`); assert.ok(hold.up > 1.2 && hold.up < 1.9 && hold.last < .05, `held, ${hold.up.toFixed(2)} s, and still ${hold.last.toFixed(2)} up at the end`);
+  // (tapped without a stop, he still comes down between one and the next)
+  { const swing = new KiteSwing(), f = new HankFight(); swing.begin(0, 1.1, 0, 0, f.line); let low = 0; for (let t = 0; t < 20; t += STEP) { swing.step(STEP, 0, t % .35 < .12, f.line, 1e9, 0); if (feet(0, swing.lift).y < m.OVER_WIRE) low += STEP; } assert.ok(low > 2, `tapping Jump all the time he was low enough for a wire for ${low.toFixed(1)} s of 20`); }
+  // The first wire is cold: it trips one who hangs there, and that is all. The next one is not.
+  { const one = bench(m), clips = []; one.fight.debugRound(3); let cold = 0; while (one.fight.rider.alive && one.t < 30) { one.step({}); if (one.fight.reds.some(red => red.cold)) cold++; assert.ok(!one.fight.wire || !!one.fight.above === one.fight.reds.some(red => red.shape === 'low'), 'a wire without the sign over it'); for (const n of one.fight.notes.splice(0)) if (n.say === 'clip') clips.push(one.t); }
+    assert.ok(cold > 60, 'no cold wire'); assert.equal(clips.length, 1, `tripped ${clips.length} times`); assert.equal(one.how, 'wire', `and then died of ${one.how}`); }
+  // An opening that would shut on his way up to it waits for him; one that nobody is on his way to shuts. And boots count from his hat to his shins.
+  const opening = (from, spin, seconds, at) => { const fight = new HankFight(), swing = new KiteSwing(), r = fight.rider; fight.reset(true); swing.begin(0, 1.1, 0, 0, fight.line); swing.angle = rad(from); swing.spin = spin; fight.does('wound', 0, 1); Object.assign(fight.hank, { x: at.x, y: at.y, z: -.6 }); let got = null;
+    fight.script = (function* () { got = yield* fight.open('hank', 1, { ...at, r: 1.75 }, seconds); for (;;) yield; })(); for (let t = 0; t < 3 && got === null; t += STEP) { swing.step(STEP, 1, false, fight.line, 1e9, 0); Object.assign(r, { flying: true, angle: swing.angle, spin: swing.spin, lift: swing.lift, x: swing.x, y: swing.rise, started: true, stick: 1 }); fight.step(STEP); } return got; };
+  assert.equal(opening(8, 4.2, .1, wound), true, 'it shut in his face'); assert.equal(opening(0, 0, .1, wound), false, 'it waited for one who hung there'); for (const up of [1.2, -1.3]) assert.equal(opening(-30, 3.2, 4, { x: feet(rad(48)).x + .9, y: feet(rad(48)).y - up }), true, `boots ${up > 0 ? 'over his hat' : 'through his shins'} did nothing`);
+  // Somebody who answers a light only after seven tenths of a second gets over the top all the same.
+  const slow = { react: .7, vary: .1, over: -.1, late: .12, rock: .5, wrong: 1 / 3, fix: .5, jump: [.45, .2, .3], knows: .8, pops: .1, haul: 0 }, took = []; for (let seed = 1; seed <= 12; seed++) { const one = bench(m), fly = pilot(slow, seed * 41); one.fight.debugRound(4); while (!one.fight.beaten && one.t < 200) { one.step(fly(one.fight, one.t)); one.fight.notes.length = 0; } took.push(one.t); }
+  assert.ok(Math.max(...took) < 120, `a slow thumb was at the last act for ${Math.max(...took).toFixed(0)} s`);
   // Nobody leans his way over the wire: that is what Jump is for.
   assert.ok(feet(rad(HANG.lean + 1.5)).y < m.OVER_WIRE, 'one who only leans has his feet over the wire'); assert.equal(ROPE, 9);
-  console.log(`rules: ${Object.keys(attacks).length} runs of attacks from ${states.length} states of the swing at four reaction times, nobody struck who left`);
+  console.log(`rules: ${Object.keys(attacks).length} runs of attacks from ${states.length} states of the swing at four reaction times, nobody struck who left; the first wire only trips; a slow thumb is done with the last act in ${took.sort((a, b) => a - b)[6].toFixed(0)} s`);
 });
 
 if (part('hands')) await withRules(async m => {
@@ -233,7 +247,7 @@ if (part('look')) await runtime(async g => {
       const miss = (what, x, y, z, slack = 1) => { v.set(x, y, z).project(c); if (Math.abs(v.x) > slack || Math.abs(v.y) > slack) (outside[`${name} ${what}`] ??= []).push(`${fight.act} ${v.x.toFixed(2)},${v.y.toFixed(2)}`); };
       miss('the rider', p.pos.x, p.pos.y + 1.3, p.pos.z, .98); const h = fight.hank, z = p.pos.z;
       if (['draw', 'reap', 'wound', 'whirl', 'tyre', 'kite', 'conduct'].includes(fight.act) && fight.actT > .5) miss('Hank', h.x, h.y, z + h.z, 1);
-      if (fight.green) miss('the green', fight.green.x, fight.green.y, z, 1);
+      if (fight.green) miss('the green', fight.green.x, fight.green.y, z, 1); if (fight.above) miss('the way over the wire', fight.above.x, fight.above.y, z, 1);
     });
   }
   assert.equal(p.state, 'finished'); for (const [what, list] of Object.entries(outside)) console.log(`look: ${what} out of the picture ${list.length} times, as ${[...new Set(list)].slice(0, 3).join('; ')}`);

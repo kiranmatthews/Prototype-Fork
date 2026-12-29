@@ -36,10 +36,11 @@ const LENS: Readonly<Record<Exclude<View, 'throw' | 'pole'> | 'lane', Lens>> = {
   lane: { back: 9.8, high: 6.2, with: .5, at: .9, ahead: 11, fov: 58 },
   // in the swing: square to it, the whole of his arc on the screen and both kites over it
   swing: { back: 13.9, high: 6.4, with: .16, at: 7, ahead: 0, fov: 60 },
-  // at the cut: up there with Hank, to see whose hands the lines are in now
-  cut: { back: 6.4, high: 12.4, with: 0, at: 12, ahead: 1, fov: 52 },
+  // at the cut: over his shoulder and up his own four lines, with somebody among them; and then up there, to see whose hands they are in now
+  cut: { back: 6.6, high: 3.3, with: 1, at: 7.9, ahead: 2, fov: 68 },
+  caught: { back: 6.4, high: 12.4, with: 0, at: 12, ahead: 1, fov: 52 },
   // over the top: all the way round, and Hank in the middle
-  kite: { back: 20.5, high: 10.6, with: .05, at: 11.2, ahead: 0, fov: 62 },
+  kite: { back: 19.6, high: 10.6, with: .05, at: 11.2, ahead: 0, fov: 62 },
 };
 /** What each of them does to him. (The scythe takes him clean off his lines and at the glass.) */
 const CAUSE: Readonly<Record<Death, WipeoutCause>> = { scythe: 'flick', pumpkin: 'blast', wire: 'lightning', bolt: 'lightning', bale: 'crush' };
@@ -96,7 +97,7 @@ export class HankEncounter implements BossEncounter {
     const fight = this.fight, sail = this.sail, wires = this.wires;
     this.kite = {
       get flight() { return fight.flight; }, get cruise() { return fight.cruise; }, wind: 0, seed: 0x4a7,
-      get sail() { sail.ends = fight.cut ? wires.ends : null; return sail; }, get gone() { return fight.gone; }, rides: true,
+      get sail() { sail.ends = wires.strung(sail); return sail; }, get gone() { return fight.gone; }, rides: true,
     };
     // (what is only light throws no shadow. The game knows light by its material, and these are made of ones of their own)
     this.root.traverse(o => { if (((o as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.isShaderMaterial) o.userData.noShadow = true; });
@@ -130,7 +131,7 @@ export class HankEncounter implements BossEncounter {
   reset(hard: boolean): void { this.fight.reset(hard); this.begin(); }
   debugRound(round: number): void { this.fight.debugRound(round); this.begin(); }
   private begin(): void {
-    this.plate.restart++; this.cut = true; this.shake = this.between = this.aside = this.apart = 0; this.adrift = this.fight.cut ? 9 : -1; Object.assign(this.lens, LENS.road);
+    this.plate.restart++; this.cut = true; this.shake = this.between = this.aside = this.apart = this.lane = this.up = 0; this.adrift = this.fight.cut ? 9 : -1; Object.assign(this.lens, LENS.road);
     const from = this.fight.stop ? this.checkpoints[this.fight.stop - 1]?.spawnPos.z ?? 0 : 0; this.stage.z = this.stage.drawnZ = this.zWas = from; this.stage.pace = 0; Object.assign(this.stage.rider, { x: 0, y: 0, flying: false, ground: true, alive: true });
     this.stage.pole.set(POLE_X, 0, from - this.fight.poleZ); this.stage.straw.clear(); this.stage.dust.clear(); this.stage.carriage.position.z = from;
     for (const part of this.parts) part.reset(this.fight);
@@ -177,16 +178,19 @@ export class HankEncounter implements BossEncounter {
     // (so much way as he can still take off before he is there; and once he is past it, none)
     const most = Math.sqrt(2 * 17 * Math.max(0, left)); if (rider.speed > most) rider.slow(most < .4 ? 0 : most / rider.speed);
   }
-  /** Where his canopy stands, and all of it is to be seen: out ahead of him on the road, as it tows him; and in the swing over the point he swings from, and drawn to the other side of it as he swings, so that he is seen to hang there. */
+  /** Where his canopy stands, and all of it is to be seen: out ahead of him on the road, as it tows him; and in the swing over the point he swings from, its front edge down so that all four lines run straight to him, and drawn to the other side
+   * of it as he swings, so that he is seen to hang there. */
   private flySail(): void {
     const f = this.fight, { at, turn } = this.sail, air = f.view === 'road' ? 0 : 1, x = this.stage.rider.x; this.up += (air - this.up) * .05;
-    if (f.cut) { this.adrift = this.adrift < 0 ? 0 : this.adrift + 1 / 60; const t = this.adrift; this.sail.shown = t < 1.7; if (t <= 0) this.lost.copy(at).setZ(at.z - this.stage.z); at.copy(this.lost).add(_v.set(-7 * t * t, 9 * t, this.stage.z + 6 * t)); turn.setFromEuler(_e.set(-.5 + t * 1.6, t * .9, t * 2.2)); return; }
+    if (f.cut) { this.adrift = this.adrift < 0 ? 0 : this.adrift + 1 / 60; const t = this.adrift; this.sail.shown = t < 1.7; if (t <= 0) this.lost.copy(at).setZ(at.z - this.stage.z); at.copy(this.lost).add(_v.set(-7 * t * t, 9 * t, this.stage.z + 6 * t)); turn.setFromEuler(_e.set(.8 + t * 1.6, t * .9, t * 2.2)); return; }
     this.sail.shown = true; const k = smooth(this.up), lead = lerp(-22, -5, k), high = lerp(10.6, 13.3, k);
-    // (at the cut it is out of the way, over Hank and behind him: it is his hands that are to be seen)
+    // (at the cut it is straight over the two of them, so that the lines go up past Hank on both sides of him)
     this.apart += ((f.view === 'cut' ? 1 : 0) - this.apart) * .05; const c = smooth(this.apart);
-    at.set(lerp(-x * .3 * this.up + x * .25 * (1 - this.up), -.5, c), lerp(high, 17.2, c), this.stage.z + lerp(lead, -11, c)); turn.setFromEuler(_e.set(lerp(-.5, -.72, k), 0, clamp(x * .035, -.4, .4) * this.up));
+    // (and when something comes up the road at him it stands off to the one side of it, or his own lines would be all he sees of that)
+    this.lane += ((air || f.beat !== 'skims' && f.beat !== 'bales' ? 0 : f.hank.x < 0 ? 1 : -1) - this.lane) * .04; const lane = this.lane * (1 - k);
+    at.set(lerp(-x * .3 * this.up + x * .25 * (1 - this.up) + lane * 7.5, x * .3, c), lerp(high - 2.6 * Math.abs(lane), 18.4, c), this.stage.z + lerp(lead, -4.2, c)); turn.setFromEuler(_e.set(lerp(lerp(-.5, .5, k), .8, c), 0, clamp(x * .035, -.4, .4) * this.up - lane * .2));
   }
-  private up = 0; private apart = 0; private readonly lost = new THREE.Vector3();
+  private up = 0; private apart = 0; private lane = 0; private readonly lost = new THREE.Vector3();
 
   update(dt: number): void {
     const f = this.fight; this.time += dt; f.step(dt); this.shake = Math.max(0, this.shake - dt * 1.9);
@@ -217,6 +221,8 @@ export class HankEncounter implements BossEncounter {
     if (f.beat === 'overture' && f.rider.onGround && (f.act === 'post' || f.act === 'notice' && f.actT < .95)) return { from: [-1.9, .95, 5.4], at: [0, .55, 0], fov: 46 };
     // The green one, on his head.
     if (f.act === 'capped' && f.actT > .1 && f.actT < 1.3) return { from: [-1.8, .7, 5.4], at: [0, .55, 0], fov: 46 };
+    // The end of the first round: with half his head gone he feels for his hat.
+    if (f.act === 'struck' && f.lost === 3 && f.beat === 'rest' && f.actT > .85 && f.actT < 2) return { from: [-1.4 * f.side, .5, 5.2], at: [.3 * f.side, .55, 0], fov: 44 };
     return null;
   }
 
@@ -240,8 +246,8 @@ export class HankEncounter implements BossEncounter {
       return { fov: f.stop < 3 ? 50 : 62, response: 6, anchor: this.anchor, near: .3 };
     }
     const near = this.close;
-    // (his lines are drawn for somebody who stands far off: from close by they would be bars across the picture)
-    this.sail.line = near ? .9 : 2.6;
+    // (his lines are drawn for somebody who stands far off: from among them they would be bars across the picture)
+    this.sail.line = near ? 0 : 2.6;
     if (near) {
       const b = this.hank.body.belt.p, z = this.stage.drawnZ + b.z, [x, y, back] = near.from; eye.set(b.x + x, b.y + y, z + back * Math.max(1, 1.2 / aspect)); target.set(b.x + near.at[0], b.y + near.at[1], z + near.at[2]);
       // (the wheat is laid out for where he is ridden behind from, close-up or not)
@@ -249,14 +255,15 @@ export class HankEncounter implements BossEncounter {
       return { fov: near.fov, response: 9, anchor: this.anchor, near: .3 };
     }
     // (the more of the wire is wound in, the nearer it is stood to)
-    const want = LENS[f.view === 'road' && (f.beat === 'skims' || f.beat === 'bales') ? 'lane' : f.view], k = follow(3.4, dt), wound = f.view === 'kite' ? (ROPE - (f.line.rope ?? ROPE)) * 1.55 : 0; for (const key of ['back', 'high', 'with', 'at', 'ahead', 'fov'] as const) l[key] += (want[key] - (key === 'back' ? wound : 0) - l[key]) * k;
+    const want = LENS[f.view === 'road' && (f.beat === 'skims' || f.beat === 'bales') ? 'lane' : f.view], k = follow(3.4, dt), wound = f.view === 'kite' ? (ROPE - (f.line.rope ?? ROPE)) * 1.9 : 0; for (const key of ['back', 'high', 'with', 'at', 'ahead', 'fov'] as const) l[key] += (want[key] - (key === 'back' ? wound : 0) - l[key]) * k;
     // (a narrow picture is stood further back from, and goes along with him more)
     const narrow = 1 - smooth((aspect - .6) / .8), wide = clamp(1.5 / Math.max(.5, aspect), 1, 2.4), up = f.view === 'road' ? rider.y : f.view === 'swing' ? Math.max(0, rider.y - 9, (f.hank.y - 8.5) * 1.2) : 0, along = lerp(l.with, f.view === 'swing' ? .4 : .62, narrow);
     // (in the swing it is the two of them that are looked at, and it stands between)
-    this.between += ((f.view === 'swing' && f.act !== 'ride' ? clamp(f.hank.x, -14, 14) * .23 : 0) - this.between) * follow(3.7, dt);
-    // (a little to one side of him, up there: his own arms are out)
-    this.aside += ((f.view === 'cut' ? 3.4 : 0) - this.aside) * follow(3.7, dt);
-    eye.set(rider.x * along + this.between - this.aside, l.high + up * .4, rider.z + l.back * wide); target.set(rider.x * along * .9 + this.between, l.at + up * .5, rider.z - l.ahead); this.stage.lens.copy(eye);
+    this.between += ((f.view === 'swing' ? (f.act !== 'ride' ? clamp(f.hank.x, -14, 14) * .23 : 0) + (OPENS && shape > 1.4 ? THUMBS : 0) : 0) - this.between) * follow(3.7, dt);
+    // (a little to one side of the two of them: over the one's shoulder, and past the other's arms)
+    this.aside += ((f.view === 'cut' ? -2.4 : f.view === 'caught' ? 3.4 : 0) - this.aside) * follow(3.7, dt);
+    // (in an upright picture there is a health bar over the fight and nothing but road under it: so it is brought down to the middle)
+    eye.set(rider.x * along + this.between - this.aside, l.high + up * .4, rider.z + l.back * wide); target.set(rider.x * along * .9 + this.between, l.at + up * .5 + 2.2 * (1 - smooth((shape - .5) / .4)), rider.z - l.ahead); this.stage.lens.copy(eye);
     return { fov: l.fov, response: 7, anchor: this.anchor, near: .5 };
   }
 
@@ -273,6 +280,8 @@ export class HankEncounter implements BossEncounter {
 }
 /** How long he is seen to quiver on his pole from where the rider is, before he is gone up to (s). */
 const QUIVER = 1.1;
+/** How far to the right of the fight the lens stands where there are buttons for his right thumb on the picture (m): what is on that side is not to be behind them. */
+const THUMBS = 1.5;
 /** How far from the middle of the road the wheat starts to give him back (m). */
 const VERGE = 6.2;
 const SHAKE: Partial<Record<string, number>> = { tock: .5, 'struck-him': .85, bolt: .7, 'wire-by': .12, boing: .3, over: .45, throw: .9, thunk: .35, clip: .45, whump: .5, boot: .25, land: .1 };

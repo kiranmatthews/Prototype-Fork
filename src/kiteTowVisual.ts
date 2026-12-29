@@ -11,7 +11,7 @@ export interface KiteSail {
   shown: boolean;
   /** What the four lines run to, in the order they are strung (left and right steering, left and right load); null: the canopy's own mounts. */
   ends: readonly THREE.Vector3[] | null;
-  /** How many times their own thickness the lines are drawn: a fight is watched from further off than a street. */
+  /** How many times their own thickness the lines are drawn: a fight is watched from further off than a street. At 0 they are not (the lens is among them). */
   line: number;
 }
 type Arm = {root: THREE.Object3D; mid: THREE.Object3D; end: THREE.Object3D; grip?: THREE.Object3D};
@@ -45,7 +45,7 @@ export class KiteTowVisual {
   /** Way the tow is going; -Z except along a kite route. */
   private readonly ahead = new THREE.Vector3(0, 0, -1);
   private yaw = 0;
-  private strung: KiteSail | null = null;
+  private strung: KiteSail | null = null; private thick = 1;
 
   /** Destination loading waits for both parts before revealing Beach Street. */
   prepare(): Promise<void> {
@@ -255,7 +255,7 @@ export class KiteTowVisual {
   private fly(pos: THREE.Vector3, sail: KiteSail | null): void {
     if (!sail && !this.strung) return;
     const line = sail?.line ?? 1;
-    if (line !== (this.strung?.line ?? 1)) for (const mesh of this.lines) mesh.scale.set(.010 * line, mesh.scale.y, .010 * line);
+    if (line !== this.thick) { this.thick = line; for (const mesh of this.lines) mesh.scale.set(.010 * Math.max(line, .1), mesh.scale.y, .010 * Math.max(line, .1)); for (const mesh of [...this.lines, ...this.leaders]) mesh.visible = line > 0; }
     this.strung = sail; this.sail.visible = sail?.shown ?? true; this.sail.scale.setScalar(sail?.scale ?? KITE_FLIGHT.canopyScale);
     if (!sail) return;
     this.sail.position.copy(sail.at).sub(pos).applyAxisAngle(UP, -this.yaw);

@@ -127,7 +127,7 @@ interface Stain { x: number; y: number; z: number; r: number; t: number; of: num
 /** A rig of loose things, with where each was thrown from. */
 interface Row { rig: SkinRig; lump: Lump | null; turn: number; hop: number; t: number }
 
-const CORE = new THREE.Color(0xffffff), RUDDY = new THREE.Color(0xff2a1c), EMBER = new THREE.Color(0xff6a4a), STEEL = new THREE.Color(0x6a6f78), SHINE = new THREE.Color(0xc9d0d8), ICE = new THREE.Color(0xbfe2ff), VIOLET = new THREE.Color(0x4f5ae0), GOLD = new THREE.Color(AMBER), LIME = new THREE.Color(0x9ff5b4), SPARK = new THREE.Color(0xffe3b0), SOOT = new THREE.Color(0x16130f), RIND = new THREE.Color(0xc85a1e), PULP = new THREE.Color(0xf4b45c);
+const CORE = new THREE.Color(0xffffff), RUDDY = new THREE.Color(0xff2a1c), EMBER = new THREE.Color(0xff6a4a), STEEL = new THREE.Color(0x6a6f78), SHINE = new THREE.Color(0xc9d0d8), ICE = new THREE.Color(0xbfe2ff), VIOLET = new THREE.Color(0x4f5ae0), GOLD = new THREE.Color(AMBER), LIME = new THREE.Color(0x9ff5b4), SPARK = new THREE.Color(0xffe3b0), SOOT = new THREE.Color(0x16130f), RIND = new THREE.Color(0xc85a1e), PULP = new THREE.Color(0xf4b45c), TAR = new THREE.Color(0x121318), DULL = new THREE.Color(0x5c606b);
 
 export class HankThrows implements Part {
   private readonly glow = { value: 1 }; private readonly beacon = { value: 1 };
@@ -136,7 +136,7 @@ export class HankThrows implements Part {
   private readonly rows: readonly [Row, Row]; private readonly ramp: SkinRig; private rampAt: { z: number; was: number } | null = null;
   private readonly strokes: Strokes; private readonly bits: Bits; private readonly sparks: Sparks; private readonly puffs: Puffs; private readonly dice = new Dice(0x3c1);
   private readonly fist = new THREE.Vector3(); private readonly stains: Stain[] = Array.from({ length: 10 }, () => ({ x: 0, y: 0, z: 0, r: 1, t: 9, of: 1, burnt: false })); private spot = 0;
-  private time = 0; private dt = 1 / 60; private flick = 0; private wire: { z: number; was: number; left: number; /** Where both ends of it are, and were. */ ends: Ends; before: Ends; /** How much it hangs there and waits, and how much it has made up its mind (0..1); and how long since that. */ hangs: number; comes: number; gone: number } | null = null;
+  private time = 0; private dt = 1 / 60; private flick = 0; private wire: { z: number; was: number; left: number; /** Whether there is anything in it. */ live: boolean; /** Where both ends of it are, and were. */ ends: Ends; before: Ends; /** How much it hangs there and waits, and how much it has made up its mind (0..1); and how long since that. */ hangs: number; comes: number; gone: number } | null = null;
   /** The two that have it in their beaks. */
   private readonly bearers: (SkinRig | undefined)[] = []; private storm: { side: Side; left: number; of: number } | null = null; private struck: { t: number; side: Side; him: { x: number; y: number } | null } = { t: 99, side: 1, him: null };
 
@@ -303,8 +303,9 @@ export class HankThrows implements Part {
     for (const c of fight.crows) if (c.mode === 'wire') { const o = c.side < 0 ? 0 : 3, by = this.bearers[o / 3]; if (by) { by.socket('beak', _d); ends[o] = _d.x; ends[o + 1] = _d.y; ends[o + 2] = _d.z - this.stage.carriage.position.z; } else { ends[o] = c.x; ends[o + 2] = c.z; } }
     // It comes, and hangs there: slack, spitting, swinging in their beaks. And then it comes on, as straight as a rule, and white.
     const still = !!last && !!red && Math.abs(w.z - last.z) < 1e-4, comes = !!last && !still && last.hangs > .02 || !!last?.gone || !red, was = last?.hangs ?? 0;
-    const wire = this.wire = { z: w.z, was: last?.z ?? w.z, left: red?.left ?? 0, ends, before: last?.ends ?? ends, hangs: clamp(was + (comes ? -dt * 9 : still ? dt * 6 : 0), 0, 1), comes: clamp((last?.comes ?? 0) + (comes ? dt * 9 : 0), 0, 1), gone: comes ? (last?.gone ?? 0) + dt : 0 };
-    const d = this.dice, close = clamp(1 - wire.left / .4, 0, 1), y = w.high - wire.hangs * .9;
+    const wire = this.wire = { z: w.z, was: last?.z ?? w.z, left: red?.left ?? 0, live: w.live, ends, before: last?.ends ?? ends, hangs: clamp(was + (comes ? -dt * 9 : still ? dt * 6 : 0), 0, 1), comes: clamp((last?.comes ?? 0) + (comes ? dt * 9 : 0), 0, 1), gone: comes ? (last?.gone ?? 0) + dt : 0 };
+    // (the first one comes cold: it is a cable, and that is all it is)
+    if (!w.live) return; const d = this.dice, close = clamp(1 - wire.left / .4, 0, 1), y = w.high - wire.hangs * .9;
     if (d.next() < .3 + .7 * Math.max(close, wire.hangs)) { const x = d.range(-12.5, 12.5); this.sparks.burst(close > 0 ? 3 : 2, x, y - .05, w.z, 3 + close * 3, 0, -.5, WIRE_PACE * -.1, .5, d.next() < .4 ? 2 : 0); }
     // (it spits)
     if (wire.hangs > .5 && d.next() < .16) { const x = d.range(-6.5, 6.5); this.sparks.burst(9, x, y - .5, w.z, 4.5, 0, 2.4, 1.5, .7, d.next() < .5 ? 2 : 0); }
@@ -335,7 +336,7 @@ export class HankThrows implements Part {
     if (this.ballMode !== 'off') { this.green.present(alpha); this.comet(s); }
     for (const row of this.rows) if (row.lump) { row.rig.present(alpha); this.heat(s, row); }
     if (this.rampAt) { this.ramp.root.position.set(0, 0, lerp(this.rampAt.was, this.rampAt.z, alpha) + .42); this.lamps(s, now); }
-    if (this.wire) this.hum(s, alpha, now); if (this.storm) this.prickle(s, this.storm, now); if (this.struck.t < .46) this.fork(s, this.struck.t - back, now);
+    if (this.wire) { if (this.wire.live) this.hum(s, alpha, now); else this.cable(s, alpha, now); } if (this.storm) this.prickle(s, this.storm, now); if (this.struck.t < .46) this.fork(s, this.struck.t - back, now);
     this.sparks.draw(s, back, .045); s.end();
   }
 
@@ -377,6 +378,14 @@ export class HankThrows implements Part {
     const z = this.ramp.root.position.z; for (let i = 0; i < 7; i++) { const x = -6.3 + i * 2.1; for (let j = 0; j < 4; j++) { const u = j / 3, on = .35 + .65 * Math.max(0, Math.cos((now * 2.2 - u * .75) * Math.PI * 2)) ** 2; s.ink(GOLD, .75, .42, 1).dot(x, .16 + 1.1 * u, z - 3 * u, .3 + .34 * on, on); } }
   }
 
+  /** With nothing in it: black and slack, and it sways as they carry it. As it comes they have it up to where it trips him, all along. */
+  private cable(s: Strokes, alpha: number, now: number): void {
+    const w = this.wire!, e = w.before.map((v, i) => lerp(v, w.ends[i], alpha)) as Ends, near = smooth((w.z + 46) / 40), slack = lerp(1.15, .2, smooth(w.comes)), n = 30;
+    for (const pass of [0, 1]) {
+      s.ink(pass ? DULL : TAR, 1); const wide = pass ? lerp(.03, .02, near) : lerp(.125, .075, near), up = pass ? wide * 1.4 : 0;
+      for (let i = 0; i <= n; i++) { const u = i / n, m = 4 * u * (1 - u), x = lerp(e[0], e[3], u), y = Math.max(.1, lerp(e[1], e[4], u) - slack * m + .1 * m * Math.sin(now * 4.3 + u * 7)) + up, z = lerp(e[2], e[5], u) + .3 * m * Math.sin(now * 2.6 + u * 3); if (i) s.to(x, y, z, wide); else s.from(x, y, z, wide); }
+    }
+  }
   /** White inside and red about it, from beak to beak, and never still: the light of it goes along the road under it. While it waits it is slack and dull, and gutters; when it comes it is drawn tight, and is white from end to end. */
   private hum(s: Strokes, alpha: number, now: number): void {
     const w = this.wire!, q = w.before, r = w.ends, e = q.map((v, i) => lerp(v, r[i], alpha)) as Ends, dz = (w.was - w.z) * (1 - alpha), close = clamp(1 - w.left / .4, 0, 1), live = w.left > 0 || w.z < 1, beat = close > 0 && live ? .5 + .5 * Math.sin(now * 75) : 0, near = smooth((w.z + 46) / 40), n = 44, seed = Math.floor(now * 24) * 13.7, hangs = smooth(w.hangs), taut = smooth(w.comes) * (1 - .6 * smooth((w.z - .6) / 2.4));

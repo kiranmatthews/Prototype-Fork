@@ -110,16 +110,16 @@ const TURN = Math.PI * 2;
 /** A surface: a place for every `u` and `v` from 0 to 1. Its outside is where du x dv points. */
 export type Surf = (u: number, v: number, p: THREE.Vector3) => THREE.Vector3;
 interface Cut { /** So far off the surface (m). */ lift?: number; /** Its other side. */ flip?: boolean }
-const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _r = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3();
+const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _n = new THREE.Vector3();
 
-/** Which way out is. */
+/** Which way out is. (A surface may be told by way of another's, and come back here to ask for that: so what is worked with is its own.) */
 function normalOf(at: Surf, u: number, v: number, out: THREE.Vector3): THREE.Vector3 {
-  const E = 2e-3;
+  const E = 2e-3, p = new THREE.Vector3(), q = new THREE.Vector3(), r = new THREE.Vector3(), s = new THREE.Vector3();
   // (a pole has no way round it: it is taken from just beside it)
   for (const off of [0, .02, -.02]) {
     const w = clamp(v + off, 0, 1), k = clamp(u, 0, 1);
-    at(Math.min(1, k + E), w, _p).sub(at(Math.max(0, k - E), w, _q)); at(k, Math.min(1, w + E), _r).sub(at(k, Math.max(0, w - E), _s));
-    if (out.crossVectors(_p, _r).lengthSq() > 1e-16) break;
+    at(Math.min(1, k + E), w, p).sub(at(Math.max(0, k - E), w, q)); at(k, Math.min(1, w + E), r).sub(at(k, Math.max(0, w - E), s));
+    if (out.crossVectors(p, r).lengthSq() > 1e-16) break;
   }
   return out.normalize();
 }
@@ -373,11 +373,26 @@ const EMPTY: Readonly<Record<Stuffing, readonly Flat[]>> = {
 const SAIL: readonly (readonly [string, number])[] = [['coat_01', 47], ['coat_02', 46], ['tail_01', 24], ['tail_02', -48], ['tail_03', -4]];
 const _t = new THREE.Quaternion(), _e = new THREE.Euler(), FRONT = new THREE.Vector3(0, 0, 1), DEG = Math.PI / 180;
 
-/** How much of him is seen in the dark. */
-const LIT = .05;
+/** How much of him is seen in the dark; and in the storm, where all there is behind him is dark as well, how much more, and how bright the edge is that he has from what light there is low down behind him. */
+const LIT = .05, GLOOM = .26, EDGE = .6;
+
+/** He, and all that he has on him or in his hands: with a storm behind them they are made out all the same. (In a finished model as in the grey box: it is in the paint.) */
+export class LitRig<J extends string = string, S extends string = string> extends SkinRig<J, S> {
+  /** How much of a storm there is behind it (0..1). */
+  gloom = 0; private readonly edge = { value: 0 };
+  override fit<M extends THREE.Material>(m: M): M {
+    super.fit(m); if ((m as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial) return m; const before = m.onBeforeCompile, key = m.customProgramCacheKey(), { edge } = this;
+    m.onBeforeCompile = (shader, renderer) => {
+      before.call(m, shader, renderer); shader.uniforms.uEdge = edge;
+      shader.fragmentShader = shader.fragmentShader.replace('uniform vec4 uFlash;', 'uniform vec4 uFlash; uniform float uEdge;').replace('outgoingLight = mix(outgoingLight, uFlash', 'outgoingLight += vec3(1., .84, .6) * uEdge * (.7 + .3 * normal.y) * pow(1. - max(0., dot(normalize(vViewPosition), normal)), 2.6);\noutgoingLight = mix(outgoingLight, uFlash');
+    };
+    m.customProgramCacheKey = () => `${key} edge`; return m;
+  }
+  override present(alpha: number): void { super.present(alpha); this.fill.x = LIT + GLOOM * this.gloom; this.edge.value = EDGE * this.gloom; }
+}
 
 /** Hank in his grey box. What a turn of his face does is in the note of his plan. */
-export class HankRig extends SkinRig {
+export class HankRig extends LitRig {
   /** (He has his face to the rider, and is as often as not against the light: there is a little on him from the lens.) */
   constructor() { super(HANK); this.over = true; this.fill.set(LIT, .16); this.grey(drawHank); }
 
@@ -395,5 +410,5 @@ export class HankRig extends SkinRig {
   }
 
   /** Stretched for a sail, his coat has the sky behind it, and lets some of that through. */
-  override present(alpha: number): void { super.present(alpha); const i = this.at('coat_01_l'); this.fill.x = LIT + .34 * smooth(this.bones[i].quaternion.angleTo(this.rest[i].q) / (SAIL[0][1] * DEG) * 1.6 - .6); }
+  override present(alpha: number): void { super.present(alpha); const i = this.at('coat_01_l'); this.fill.x += .34 * smooth(this.bones[i].quaternion.angleTo(this.rest[i].q) / (SAIL[0][1] * DEG) * 1.6 - .6); }
 }
