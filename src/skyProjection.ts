@@ -141,7 +141,7 @@ export function installSkyProjection(
       diffuseColor.rgb=mix(diffuseColor.rgb,uSkyFlash.rgb*mix(1.12,.6,smoothstep(-.02,.75,skyRay.y))*(.72+min(.6,3.5*dot(diffuseColor.rgb,vec3(.3,.55,.15)))),uSkyFlash.a);
       float stormCone=pow(max(0.0,dot(skyRay,normalize(uSkyStorm.xyz))),10.0);
       float stormCloud=smoothstep(.035,.18,skyRay.y)*(1.0-smoothstep(.55,.9,skyRay.y));
-      diffuseColor.rgb+=vec3(.22,.28,.36)*uSkyStorm.w*stormCone*stormCloud*(1.0-uSkySea);
+      diffuseColor.rgb+=(uSkyFlash.b>0.0?uSkyFlash.rgb*1.15:vec3(.22,.28,.36))*uSkyStorm.w*stormCone*stormCloud*(1.0-uSkySea);
       float horizonAir = smoothstep(0.01, uSkyHazeElevation, skyRay.y);
       diffuseColor.rgb = mix(diffuseColor.rgb, uSkyHazeColor,
         (1.0 - horizonAir) * uSkyHazeStrength * (1.0 - uSkySea));
@@ -169,7 +169,7 @@ export function installSkyProjection(
 
     `);
   };
-  material.customProgramCacheKey = () => 'sea-level-hemisphere-v11-storm-flash';
+  material.customProgramCacheKey = () => 'sea-level-hemisphere-v12-storm-flash';
   return {setDesertSun(direction){if(direction)desertSun.value.set(direction[0],direction[1],direction[2],1);else desertSun.value.w=0;},setCloudRoadSky(enabled){cloudRoadSky.value=enabled?1:0;},setStormFlash(color,amount){stormFlash.value.set(color.r,color.g,color.b,THREE.MathUtils.clamp(amount,0,1));},setStormGlow(strength,azimuth){stormGlow.value.set(Math.sin(azimuth),.27,Math.cos(azimuth),THREE.MathUtils.clamp(strength,0,1));},setHazeElevation(elevation){hazeElevation.value=THREE.MathUtils.clamp(elevation,.02,1);},setSeaLevel(height) {
     const enabled = height !== null;
     seaLevel = height; sea.value = enabled ? 1 : 0;

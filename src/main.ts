@@ -868,7 +868,7 @@ function applyTheme(): void {
     },
     thunder(gain,rate){sfx.play('rooftopThunder',gain,rate,.03);},
   },atmosphere,(chase?.data.light??[]).map(key=>({at:chase!.project({x:key.at[0],z:key.at[2]}),key}))):undefined;
-  if(!roadLight){(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');skyProjection.setStormFlash(stormMist,0);}
+  if(!roadLight){(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');skyProjection.setStormFlash(stormMist.setRGB(0,0,0),0);}
   mapIslandLighting=level.isCampaignMap&&!editorViewActive?new MapIslandLighting({hemi,sun,fill,
     fog:scene.fog instanceof THREE.Fog?scene.fog:null,background:scene.background as THREE.Color,haze:skyHazeColor.value},atmosphere,level.atmosphere):undefined;
   if(mapIslandLighting){skyHazeStrength.value=atmosphere.fogEnabled?1:0;mapIslandLighting.update(campaign.recommendedMapLevelKey(),0);}
