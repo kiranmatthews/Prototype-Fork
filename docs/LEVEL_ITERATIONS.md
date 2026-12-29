@@ -22711,7 +22711,7 @@ chance. The bell at the end clears every green box on the coast.
 The course is 3.64 km long and the plain ride takes 5:32 (3:53 on the stopwatch),
 1 % of it standing still. It passes with every button 8 steps late, with Jump held
 on every net and from eight points of the machines' round. A greedy ride from start
-to gate took the crystal and left five boxes standing; every section gives up all of
+to gate took the crystal and left eight boxes standing; every section gives up all of
 its boxes from its own checkpoint. Of 216 attempts by simulated ordinary players (80 to 180 ms
 late, unsteady, half of them on a keyboard) 210 got through their section at the
 first try, the crown being the hardest with 9 of 12. Eleven sections can also be ridden

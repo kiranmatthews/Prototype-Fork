@@ -56,7 +56,8 @@ Metres count along the course from the start and give the first metre of each se
 ## Boxes, crystal, times
 
 * **348** boxes count, 18 checkpoints among them, and 21 more in the harbour bonus. 29 of the boxes are green: the bell at the end is what clears them.
-  All of them can be had in one ride. Whoever simply rides through takes about 60 %.
+  Every section gives up all of its boxes from its own checkpoint; one greedy ride from start to gate left eight standing.
+  Whoever simply rides through takes about 60 %.
 * Four lives stand on the boldest lines: on the perch after the lifts, on the golden perch of the dial, on the mast between the blades, and over the green box of the crown.
 * The **crystal** is in the crow's nest over the lighthouse (section 6), in sight from the first step of the climb. Only a held Jump on the last net reaches it; section 3 teaches that.
 * The stone to **Springtide Skippers** stands on a small pier to the left of the quay of section 10.
