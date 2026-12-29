@@ -397,7 +397,7 @@ const FUSE = switchFor('what the fuse fills in'), LAMP_STEP = 2.5, lampX = r(X7 
 crate('tnt', lampX, yardY + LAP, yard.n + 10, 'The head of the fuse');
 const lamps = [[2.5, 8.2], [3.6, 5.3], [3.7, 2.2], [3.6, -.9], [2.9, -3.9], [1.5, -6.6], [0, -9.2], ...[1, 2, 3, 4, 5, 6, 7].map(i => [0, -9.2 - LAMP_STEP * i])]; // (from the row's line and the brink; a blast reaches 3.35 m)
 for (const [x, at] of lamps) crate('nitro', lampX + x, yardY + (at > 1 ? LAP : -.3), yard.n + at, 'A lamp of the fuse');
-crate('bang', lampX, yardY - .3, yard.n + lamps.at(-1)![1] - 2.8, 'The end of the fuse: the !', { grp: FUSE });
+crate('bang', lampX, yardY - .3, yard.n + lamps[lamps.length - 1][1] - 2.8, 'The end of the fuse: the !', { grp: FUSE });
 z = r(yard.n - 3.4 - HALF.rock); brink = yard.n;
 [0, 1, 2, 3].forEach(k => { if (k % 2) isle(`Nave ${k + 1}`, STONE, X7, yardY, z, SIZE, SIZE, 3.8); else quickRock(`Nave ${k + 1}`, X7, yardY, z); over([X7, yardY, brink], [X7, yardY, z + HALF.rock], 2); if (k % 2 === 0) crag(X7 - 4.9, yardY - .2, z - 4.2); brink = r(z - HALF.rock); z = r(z - HOP); });
 const naveRest = isle('The nave: the stone that stays', PLATEAU, X7, yardY, z, 6.4, 6.4, 5); torch(X7 - 2.3, yardY, z - 1.4, 1.5, .9);
