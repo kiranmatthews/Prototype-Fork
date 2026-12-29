@@ -123,19 +123,19 @@ export function strand(d) {
   bridge(d,95,21.34,18.68,11);
   bridge(d,213,23.82,19.54,8.64);
   bridge(d,312,25.46,20.1,17.86);
-  // Bend the last palm out to sea. An inward bow crosses the camera
-  // for a full second on the high rope, even with the base off the line.
-  for(const [s,u,h,rise,lean] of [[1.4,6.1,0,9.3],[3.3,-6.32,0,11.7],[14.4,-6.49,0,11.26],
-    [51.71,6.13,.9,10.34],[75.89,4.01,.55,13.11],[104,-5.35,.55,12.74],
-    [147,5.99,1.32,11.37],[196,-5.9,5.1,11.24],[215,5.9,5.1,11.72],[270,6.68,5.55,12.8,-.19]]){
+  // Frame the wet line between the crowns. The camera rises through
+  // the fronds on the two beach jumps and the high rope if they lean in.
+  for(const [s,u,h,rise,lean] of [[1.4,6.1,0,9.3,.07],[3.3,-6.32,0,11.7,-.18],[14.4,-6.49,0,11.26,.22],
+    [51.71,6.13,.9,10.34,-.1],[75.89,4.24,.55,13.11,-.3],[104,-5.35,.55,12.74,.35],
+    [147,5.99,1.32,11.37,-.04],[196,-5.9,5.1,11.24,-.18],[215,5.9,5.1,11.72,.04],[270,6.9,5.55,12.8,-.31]]){
     const p=(a,b)=>{const [x,z]=local(a,b);return [x,h-.13,z]};
-    d.put('decor','Palm on the lip',p(s,u),{dkind:'palm',rise,amp:lean??(u<0?-.18:.39)});
+    d.put('decor','Palm on the lip',p(s,u),{dkind:'palm',rise,amp:lean});
     d.put('decor','Salt fern',p(s+1.12,u*.973),{dkind:'fern',w:1.61,yaw:154*hash(u)});
   }
-  for (const [s,u,h] of [[10,-5.88,0],[31,-4.71,.25],[44,5.74,.9],[80,-5.16,.55],
-    [106,-4.95,.55],[172,4.62,6.05],[186,-4.75,6.05],[213,-5.69,5.1],[269,-7.24,5.55],[319,5.82,6.6]]) {
+  for (const [s,u,h,w=1.48] of [[10,-5.88,0],[31,-4.94,.25,.92],[44,5.74,.9],[80,-5.16,.55],
+    [106,-4.95,.55],[172,4.62,6.05],[186,-4.75,6.05,1],[213,-5.69,5.1],[269,-7.24,5.55],[319,5.82,6.6]]) {
     const [x,z]=local(s,u);
-    d.put('decor','Strand leaves',[x,h-.12,z],{dkind:'broadleaf',w:1.48,yaw:s*9%360});
+    d.put('decor','Strand leaves',[x,h-.12,z],{dkind:'broadleaf',w,yaw:s*9%360});
   }
 }
 
@@ -154,4 +154,3 @@ export function islands(d) {
     [594,22,7],[605,-21,9],[636,19,7],[647,-21,8],[669,22,8]].entries())
     cay(d,stern.world(s,u),r,1.12+i%3,180+i,{beach:true});
 }
-
