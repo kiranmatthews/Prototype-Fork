@@ -182,6 +182,8 @@ mark. Go just as it leaves the ground. At a run you reach the other two 137 and
 102 simulation steps later. All three use the same 3.4 second cycle, offset by
 those intervals. Each clear stretch also has room to stop and read the next
 weight. The floor comes away after the last one. The bell below banks the descent.
+The red hatch ends 2.1 m before the bell to keep the landing visible even
+when skipping here for a practice run.
 
 **169–237 · Three transfers, two exits.** The hold has four smaller boats stowed
 side by side. Each transfer takes the board from one real halfpipe to the next.
@@ -495,7 +497,7 @@ node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crow
 | `--net` and `--fruit` | Cross the reef from the bell. Follow the fruit on both sides to the breach. |
 | `--breach` | Land across the breadth of the bow at two points in the ladder's swing. |
 | `--tackles` | Take both swings. Miss them deliberately and climb back from the torn sail. |
-| `--chain` and `--yard` | Vary the start under the three weights and the crossing of the last moving yard. |
+| `--chain` and `--yard` | Vary the start under the three weights, check the drop to the bell and vary the crossing of the last moving yard. |
 | `--spines` | Clear three ridges in profile and two head on. Miss each transfer separately and ride back into it. |
 | `--jib` | Jump to the flying jib from the backstay and from the sand. Check the landing before the latch. |
 | `--splinters` | Four jumps exactly a second apart, nine starting times and three tap lengths. |

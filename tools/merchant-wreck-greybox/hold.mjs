@@ -79,19 +79,22 @@ export function hold() {
   }
   // A chain pulls the hatch out. Both running off the lip and riding it down reach one fixed floor.
   lip(154, 10.4, 5.4, 0, { drop: true });
+  // Leave the bell visible even if a checkpoint skip puts us on the
+  // lower landing before this hatch opens. A runner is at 156 when it lets go.
   const trap = new Body('Floor tears out');
-  block(trap, 154, 165.6, 0, 5.4, 9.6, 10.4, C.loose);
+  const hinge = 160.8;
+  block(trap, 154, hinge, 0, 5.4, 9.6, 10.4, C.loose);
   // Tip the near side down as the chain pulls the hatch away from the
   // camera. Clear the back of the landing before dipping below its top.
   const release = cue(149.8, {
     delay: .73, seconds: .5, ease: 'slide', gone: true, dust: 3,
-    to: { turn: 38, pivot: point(165.6, -2.7, 10.4), axis: [1, 0, 0], move: [0, -7.5, -15] },
+    to: { turn: 38, pivot: point(hinge, -2.7, 10.4), axis: [1, 0, 0], move: [0, -7.5, -15] },
   }, 19);
   body(trap, { solid: true, cue: release });
   // Rattle the ironwork while the player is running on it. Shaking the solid
   // mesh itself changed the contact height with the rendering frame rate.
   const bolts = new Body('Hatch catches · shake loose');
-  for (const s of [155.2, 158.2, 161.2, 164.2]) {
+  for (const s of [154.85, 156.55, 158.25, 159.95]) {
     block(bolts, s - .19, s + .19, 0, 5.72, 9.55, 10.43, C.iron);
     block(bolts, s - .11, s + .11, 2.9, .22, 9.75, 10.18, C.brass);
   }

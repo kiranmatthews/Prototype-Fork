@@ -22059,3 +22059,12 @@ all 14 bells, five swings, five transfers and the crystal. The keyboard
 line linked six grinds in 3:46.02. The stick line collected the 152 main
 boxes in 4:02.45. A separate run missed once before the first bell and
 after each checkpoint. It recovered the count and reached the gate.
+
+Jumping directly to the eighth bell in the packaged game exposed an
+overhang. The hatch opens during the normal crossing. On a skip, its
+near edge hid the runner's head until the chain pulled it away. The
+shorter hatch leaves 2.1 m clear at the bell and still drops a runner
+from the same spot. The chain check now follows the runner all the way
+to the bell and checks the clearance on a fresh skip. Of 204 starting
+times, 109 cleared the first weight without waiting. All 109 passed
+both remaining weights and banked the bell.

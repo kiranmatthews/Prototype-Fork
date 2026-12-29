@@ -86,6 +86,7 @@ function passage(mode) {
   } else {
     const local = mode === '--chain'
       ? c => c.t === 'gate' || c.t === 'crusher' || (c.t === 'platform' && [6, 7].includes(c.grp))
+        || (c.grp === 7 && c.cue) || (c.grp === 8 && c.t === 'checkpoint')
       : c => ['platform', 'crate', 'enemy', 'gate'].includes(c.t) && c.grp === 14
         && survey(stern,{x:c.p[0],z:c.p[2]}).s > 636;
     data.components = data.components.filter(c => ['camnode', 'zone'].includes(c.t) || local(c));
@@ -309,6 +310,17 @@ function chainLocker({ reset, tick, p, l, dt }) {
   const [first, second, third] = l.crushers;
   const cycle = Math.round(first.cycle / dt);
   const count = [0, 0, 0];
+  const [bell] = l.checkpoints;
+  // A fresh skip leaves the moving floor in place until the cue plays.
+  // Leave a full body width clear of it before it even starts to open.
+  reset();
+  assert(p.warpCheckpoint(l, 1));
+  const hatch = l.setPieces.bodies;
+  assert.equal(hatch.length, 2);
+  for (const panel of hatch) {
+    assert(panel.bounds.max.x < p.pos.x - 1, 'hatch obscures the restart');
+  }
+  let banked = 0;
   for (let n = 0; n < cycle; n++) {
     reset([first.x - 12.85, 10.51, -560.18], 8 * first.cycle + n * dt);
     // A player held at the side of a weight has had to wait. End the run
@@ -321,8 +333,15 @@ function chainLocker({ reset, tick, p, l, dt }) {
     for (const [j, c] of [first, second, third].entries()) {
       if (p.pos.x > c.x + 2.2) count[j]++;
     }
+    if (p.pos.x <= third.x + 2.2) continue;
+    for (let i = 0; i < 90 && p.pos.x < bell.spawnPos.x; i++)
+      tick({ x: 1, spin: p.pos.x > bell.spawnPos.x - 2.5 });
+    assert(p.grounded && Math.abs(p.pos.y - 7.5) < .01 && hatch.every(body => !body.mesh.visible));
+    assert.equal(l.activeCheckpoint, bell);
+    banked++;
   }
-  console.log('Straight through at full speed, out of', cycle, count);
+  console.log('Straight through at full speed, out of', cycle, count, 'banked below the hatch', banked);
+  assert.equal(banked, count[2]);
   assert(count[0] > cycle / 2 && count[0] === count[1] && count[1] === count[2]);
 }
 
