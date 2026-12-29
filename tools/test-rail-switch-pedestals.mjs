@@ -1,7 +1,8 @@
-// Ride the actual bars and switch circuits in isolation. The full-course
-// pilots also check that the approach and the prize lines work in context.
+// Build the whole course. The floor under a pedestal matters because a
+// nearby bank can pull a switch down into the shelf during level loading.
 import assert from 'node:assert/strict';
 import { withSkateRuntime } from './jungle-cup-harness.mjs';
+import { prepareCrateModels } from './headless-crate-models.mjs';
 import { normalizeGameInput } from './blockworks-runner.mjs';
 
 const sites = [
@@ -21,8 +22,20 @@ await withSkateRuntime(async ({ server, THREE, scene, Level, level: stock, playe
   const { loadGreyboxLevel } = await server.ssrLoadModule('/src/greyboxLevels.ts');
   stock.setActive(false);
   p.competitionMode = false;
-  for (const [id, name, bar] of sites) {
-    const { data } = id.endsWith('-greybox') ? (await loadGreyboxLevel(id)).entry : findLevel(id);
+  for (const id of new Set(sites.map(([id]) => id))) {
+    const entry = id.endsWith('-greybox') ? (await loadGreyboxLevel(id)).entry : findLevel(id);
+    const level = new Level(scene, entry);
+    try {
+      p.enterLevel(id);
+      for (const [course, name, bar] of sites) {
+        if (course === id) checkSwitch(level, entry.data, name, bar);
+      }
+    } finally {
+      level.dispose();
+    }
+  }
+
+  function checkSwitch(level, data, name, bar) {
     const button = data.components.find(k => k.t === 'crate' && k.nm === name);
     const rail = data.components.find(k => k.t === 'rail' && k.nm === bar);
     assert(rail && button && ['bang', 'nitrobang'].includes(button.kind), name);
@@ -38,74 +51,63 @@ await withSkateRuntime(async ({ server, THREE, scene, Level, level: stock, playe
     const rewards = data.components.filter(k => k.t === 'crate' &&
       (button.kind === 'nitrobang' ? k.kind === 'nitro' : k.outline && k.grp === button.grp));
     assert(rewards.length > 0, name + ' needs targets');
-    const level = new Level(scene, {
-      id, name, data: {
-        v: 1, name, crateLayoutRevision: data.crateLayoutRevision, groups: data.groups,
-        spawn: [x, y - 11, z], killY: -300,
-        components: [
-          rail, button, ...stand, ...rewards,
-          ...data.components.filter(k => k.t === 'zone' || k.t === 'camnode'),
-          { t: 'platform', p: [x, y - 12, z], s: [45, 1, 45] },
-          { t: 'gate', p: [x + 25, y, z] },
-        ],
-      },
-    });
-    try {
-      p.enterLevel(id);
-      const line = level.rails[0], target = line.closest(new THREE.Vector3(x, y, z)).t;
-      const at = Math.max(0.14, target - 5), heading = line.tangentAt(at);
-      heading.y = 0;
-      heading.normalize();
-      const position = line.pointAt(at);
-      position.y += CONST.railRideHeight;
-      const crate = level.crates.find(c => c.bang || c.nitroBang);
-      const targets = level.crates.filter(c => crate.nitroBang ? c.nitro : c.wasOutline);
-      assert.equal(targets.length, rewards.length, name + ' needs its whole circuit');
-      for (const speed of [12, 24]) for (const stance of [-1, 1]) for (const spin of [false, true]) {
-        const label = [name, speed, stance, spin ? 'spin' : 'grind'].join(' / ');
-        // Drop into the normal catch envelope, before the switch.
-        p.respawn(level, true, false, { position, heading });
-        level.update(0);
-        scene.updateMatrixWorld(true);
-        p.pos.copy(position);
-        p.prevPos.copy(position);
-        p.axisF.copy(heading);
-        p.axisL.set(heading.z, 0, -heading.x);
-        p.camDir.set(0, 0, -1);
-        p.state = 'air';
-        p.grounded = false;
-        p.freeSkate = p.airFromSkate = true;
-        p.speed = speed;
-        p.vVel = -1;
-        p.stance = stance;
-        let previous = {};
-        for (let i = 0; i < 80; i++) {
-          const lead = (target - p.grindT) / p.speed;
-          const input = normalizeGameInput({
-            grindHeld: true,
-            spinHeld: spin && p.state === 'grind' && lead < 0.17 && lead > 0.08,
-          }, previous);
-          p.beginFixedStep();
-          p.step(CONST.fixedStep, input, level);
-          level.update(CONST.fixedStep);
-          p.flushLevelCrateRewards(level);
-          p.commitRenderStep(level);
-          input.consumeEdges();
-          previous = input;
-          if (i < 5 && p.grindRail !== line) continue;
-          assert(p.grindRail === line && !p.isBailing, label + ' lost the rail');
-          assert(!p.playerBox.intersectsBox(crate.box), label + ' clipped the steel');
-          if (p.grindT > target + 0.8) break;
-        }
-        assert(p.grindT > target + 0.8, label + ' stalled');
-        assert.equal(!!crate.bangUsed, spin, label);
-        for (const c of targets) {
-          assert.equal(c.nitro ? c.alive : !!c.pending, !spin, label + ' did not match the circuit');
-        }
+    const line = level.rails.find(r => r.object.userData.sourceName === bar);
+    const crate = level.crates.find(c => (c.bang || c.nitroBang) &&
+      Math.hypot(c.mesh.position.x - x, c.mesh.position.z - z) < 0.02);
+    assert(line && crate, name + ' needs the loaded rail and switch');
+    assert(Math.abs(crate.box.min.y - top) < 0.02,
+      name + ' sits at ' + crate.box.min.y + ' but the shelf is at ' + top);
+    const targets = level.crates.filter(c => crate.nitroBang ? c.nitro : c.wasOutline && c.groupIds?.includes(button.grp));
+    assert.equal(targets.length, rewards.length, name + ' needs its whole circuit');
+    const target = line.closest(new THREE.Vector3(x, y, z)).t;
+    const at = Math.max(0.14, target - 5), heading = line.tangentAt(at);
+    heading.y = 0;
+    heading.normalize();
+    const position = line.pointAt(at);
+    position.y += CONST.railRideHeight;
+    for (const speed of [12, 24]) for (const stance of [-1, 1]) for (const spin of [false, true]) {
+      const label = [name, speed, stance, spin ? 'spin' : 'grind'].join(' / ');
+      // Drop into the normal catch envelope, before the switch.
+      p.respawn(level, true, false, { position, heading });
+      level.update(0);
+      scene.updateMatrixWorld(true);
+      p.pos.copy(position);
+      p.prevPos.copy(position);
+      p.axisF.copy(heading);
+      p.axisL.set(heading.z, 0, -heading.x);
+      p.camDir.copy(heading);
+      p.state = 'air';
+      p.grounded = false;
+      p.freeSkate = p.airFromSkate = true;
+      p.speed = speed;
+      p.vVel = -1;
+      p.stance = stance;
+      let previous = {};
+      for (let i = 0; i < 80; i++) {
+        const lead = (target - p.grindT) / p.speed;
+        const input = normalizeGameInput({
+          grindHeld: true,
+          spinHeld: spin && p.state === 'grind' && lead < 0.17 && lead > 0.08,
+        }, previous);
+        p.beginFixedStep();
+        p.step(CONST.fixedStep, input, level);
+        level.update(CONST.fixedStep);
+        p.flushLevelCrateRewards(level);
+        p.commitRenderStep(level);
+        input.consumeEdges();
+        previous = input;
+        if (i < 5 && p.grindRail !== line) continue;
+        assert(p.grindRail === line && !p.isBailing, label + ' lost the rail');
+        assert(!p.playerBox.intersectsBox(crate.box), label + ' clipped the steel');
+        if (p.grindT > target + 0.8) break;
       }
-      console.log('PASS', name, 'clears the rail and responds to spin in both stances');
-    } finally {
-      level.dispose();
+      assert(p.grindT > target + 0.8, label + ' stalled');
+      assert(Math.abs(crate.box.min.y - top) < 0.02, label + ' sank into the shelf');
+      assert.equal(!!crate.bangUsed, spin, label);
+      for (const c of targets) {
+        assert.equal(c.nitro ? c.alive : !!c.pending, !spin, label + ' did not match the circuit');
+      }
     }
+    console.log('PASS', name, 'clears the rail and responds to spin in both stances');
   }
-});
+}, { prepareRuntime: prepareCrateModels });

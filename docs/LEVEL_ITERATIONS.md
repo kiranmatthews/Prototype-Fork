@@ -22245,6 +22245,12 @@ the end of Tribal Run still clears the Nitro. Each site passed at 12 and
 24 m/s with either foot forward. Coasting past left the switch alone.
 Spinning from the rail operated it without hitting the steel.
 
+On the bank at the ticket exchange, the road pulled the switch 57 cm
+down through its shelf when the level loaded. The shelf now sits one
+metre above the bank. The rail test loads each whole course and
+compares the bottom of the live switch with the top of its shelf.
+In Chromium the ticket punch stayed flush with its stand on both passes.
+
 All 15 early releases on the quarter pipe cleared the lip in one pass.
 Starting from rest at checkpoint 1, holding Up on the board without a
 charge cleared it by just over 3 m. The two orange arcs share both their
