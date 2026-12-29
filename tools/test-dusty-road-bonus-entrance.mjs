@@ -5,7 +5,8 @@ const out=process.env.DUSTY_CRATE_OUTPUT??'/tmp/dusty-crates';await mkdir(out,{r
 await withBlockworksRuntime(async r=>{
  const {p,l,THREE,sourceModule:m}=r,entry=new THREE.Vector3(...m.DESERT_BONUS_ENTRANCE),q=new THREE.Vector3(...m.desertPoint(m.DESERT_BONUS_STATION,2.7));
  const ray=new THREE.Raycaster(q.clone().add(new THREE.Vector3(0,3,0)),new THREE.Vector3(0,-1,0),0,6),floor=l.raycastGround(ray)[0];assert.ok(floor);
- p.respawn(l,true,false,{position:floor.point.clone().add(new THREE.Vector3(0,.12,0)),heading:entry.clone().sub(q).setY(0).normalize()});r.stepFor(30);assert.ok(p.grounded);enabled=true;
+ p.respawn(l,true,false,{position:floor.point.clone().add(new THREE.Vector3(0,.12,0)),heading:entry.clone().sub(q).setY(0).normalize()});
+ r.stepFor(30,{grabHeld:true});assert.ok(p.grounded&&!p.freeSkate,'Brake to step off the board beside the pad');enabled=true;
  r.stepFor(26,{jumpHeld:true});r.tick({jumpHeld:false});assert.equal(p.state,'air');
  r.until(()=>entries>0,()=>{const distance=Math.hypot(entry.x-p.pos.x,entry.z-p.pos.z);return r.steerToward(entry,{pace:Math.min(.8,distance/.8)});},{maxFrames:360,label:'Jump from the trail onto Cactus Cache'});
  r.stepFor(30);assert.equal(entries,1);assert.equal(p.totalDeaths,0);const landed=p.pos.toArray();

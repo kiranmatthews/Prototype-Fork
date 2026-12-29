@@ -33,6 +33,26 @@ The clear gem appears on the right of the finish once all 52 boxes, including th
 Run `npm run check:slipstream` to compare the riding line with the original 450 points and check the trial,
 collection route, both tunnels, manuals and edge deaths.
 
+## Dusty Road and The Skystream
+
+[Dusty Road](../src/levels/desert-canyon.ts) starts on the board facing right.
+Hold Right down the first wall, then tap Jump as the board clears the far lip to transfer.
+The high fruit over the wash leads onto the grind. The low fruit leads through the trough.
+Follow the timber bend into the canyon and press forward to tuck. The steeper shoulders
+throw the rider, while a shallow bank can leave him free to get up and walk back.
+Brake to a stop to visit the supply stacks or Cactus Cache. The west shoulder still
+leads around the finish to the yellow gem.
+
+[The Skystream](../src/levels/skystream.ts) has the same tuck, slide and manuals.
+Coasting off the edge of the cloud road costs an attempt. An ollie or a jump out of a
+grind can still take the trail of fruit to a lower road. On Seraph Coil, slide right
+on touchdown to hold the new line. Heavenfall and the three rings carry the speed
+earned on the approach into the dive. The road controls resume before Last Flight.
+
+Both descents use the width of the road at the rider's wheels. Checkpoints on
+the road restart him on the board at 14 m/s. A deep tumble fades once and costs
+one attempt, with the last Classic attempt still playable at zero reserves.
+
 ## Riding it
 
 Every control keeps the meaning it has in the rest of the game. Only what it does at speed is new.

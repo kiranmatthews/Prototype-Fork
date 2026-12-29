@@ -74,6 +74,8 @@ export interface DownhillSubject {
   readonly grounded: boolean;
   /** On a guardrail. */
   readonly rail: boolean;
+  /** Can leave this bank to land on a different stretch of road. */
+  readonly shortcuts?: boolean;
   /** Rolling down the bank, or lying on it. */
   readonly down: boolean;
   /** What of him is in the picture. */
@@ -151,7 +153,8 @@ export class DownhillCamera {
   update(camera: THREE.PerspectiveCamera, road: DownhillRoad, run: DownhillRun | null, rider: DownhillSubject, dt: number,
       snap: boolean, cast: (ray: THREE.Raycaster) => THREE.Intersection[]): void {
     const K = DOWNHILL_SHOT, { at } = rider, v = Math.abs(rider.speed);
-    if (snap) this.spot.s = run?.spot.s ?? -1;
+    // The board can touch a lower ribbon hundreds of metres farther on in a single shortcut.
+    if (snap || run && Math.abs(this.spot.s - run.spot.s) > 45) this.spot.s = run?.spot.s ?? -1;
     const { s, u } = road.locate(at.x, at.z, this.spot.s, this.spot, 45, at.y);
     const h = road.heading(s), tuck = run?.ride.tuck ?? 0, slide = run?.ride.depth ?? 0, side = run?.ride.side ?? 1;
     this.time += dt;
@@ -163,7 +166,8 @@ export class DownhillCamera {
     this.back = go(this.back, three(K.back) + K.stretch * Math.max(0, v - 12) + (rider.rail ? K.rail : 0), 2.6);
     this.up = go(this.up, three(K.up), 2.4);
     const asks = v * v * Math.max(Math.abs(road.bend(s)), Math.abs(road.bend(s + v * .9)));
-    const within = (out: number) => out < 0 ? Math.max(out, Math.min(0, .2 - road.halfWidth - u)) : Math.min(out, Math.max(0, road.halfWidth - .2 - u));
+    const halfWidth = road.halfWidthAt(s);
+    const within = (out: number) => out < 0 ? Math.max(out, Math.min(0, .2 - halfWidth - u)) : Math.min(out, Math.max(0, halfWidth - .2 - u));
     const out = mix(K.aside[0], K.aside[1], tuck * (1 - smooth(K.straight[0], K.straight[1], asks)));
     const met = !!rider.traffic && this.meets(rider.traffic, s, u, v);
     if (this.met < .02) this.keeps = this.aside < 0 ? -1 : 1;
@@ -192,13 +196,22 @@ export class DownhillCamera {
     const strain = run?.ride.strain ?? 0;
     this.jolt = go(this.jolt, strain * .9 + slide * .32 + .16 * smooth(16, 34, v), 7);
     const t = this.time, j = this.jolt * .0042;
-    const yaw = h + this.turn + j * (Math.sin(t * 37) + .6 * Math.sin(t * 61 + 1)), pitch = this.pitch + j * (Math.sin(t * 43 + 2) + .6 * Math.sin(t * 71));
     this.lens = go(this.lens, mix(K.lens[0], K.lens[1], smooth(K.lensAt[0], K.lensAt[1], v)), 2);
+    let yaw = h + this.turn + j * (Math.sin(t * 37) + .6 * Math.sin(t * 61 + 1));
+    const pitch = this.pitch + j * (Math.sin(t * 43 + 2) + .6 * Math.sin(t * 71));
+    if (rider.shortcuts && !rider.down) {
+      // On an inside cut he can travel across the shot as fast as he rides
+      // forward. Leave room for his arms before handing off to the air shot.
+      const angle = turned(Math.atan2(at.x - eye.x, eye.z - at.z) - yaw);
+      const safe = Math.atan(Math.tan(THREE.MathUtils.degToRad(this.lens) / 2) * camera.aspect * .46);
+      const past = Math.max(0, Math.abs(angle) - safe);
+      yaw += Math.sign(angle) * past * smooth(0, .18, past);
+    }
     this.roll = go(this.roll, -clamp((run?.ride.across ?? 0) / 15, -1, 1) * K.lean, 3);
     ahead.set(eye.x + Math.sin(yaw) * Math.cos(pitch) * 10, eye.y - Math.sin(pitch) * 10, eye.z - Math.cos(yaw) * Math.cos(pitch) * 10);
 
     // A FALL. From the road beside him, over its edge, going along with him and never far off.
-    const falling = rider.down && !!run && (run.fall.active || this.fall > .02 && Math.abs(u) > road.halfWidth);
+    const falling = rider.down && !!run && (run.fall.active || this.fall > .02 && Math.abs(u) > halfWidth);
     this.fall = snap ? 0 : clamp(this.fall + (falling ? dt / .3 : -dt / .9));
     if (rider.bounds) rider.bounds.getCenter(this.body); else this.body.copy(at).y += .8;
     let lens = this.lens;
@@ -208,7 +221,7 @@ export class DownhillCamera {
       this.drift.x += ((this.body.x - this.last.x) / step - this.drift.x) * pull;
       this.drift.z += ((this.body.z - this.last.z) / step - this.drift.z) * pull;
       this.last.copy(this.body);
-      const edge = road.halfWidth - .5, want = road.place(s - K.fallBack * .72, clamp(u * .55, -edge, edge), this.want) as THREE.Vector3;
+      const edge = halfWidth - .5, want = road.place(s - K.fallBack * .72, clamp(u * .55, -edge, edge), this.want) as THREE.Vector3;
       const dx = want.x - this.body.x, dz = want.z - this.body.z, far = Math.hypot(dx, dz), near = far > K.fallMost ? K.fallMost / far : 1;
       this.eye.x = ease(this.eye.x + this.drift.x * dt, this.body.x + dx * near, 2.8, dt);
       this.eye.z = ease(this.eye.z + this.drift.z * dt, this.body.z + dz * near, 2.8, dt);

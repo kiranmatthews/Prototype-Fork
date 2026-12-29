@@ -32,7 +32,8 @@ if(!process.argv.includes('--bonus-only'))await withBlockworksRuntime(async r=>{
   const base=Math.min(...boxes.map(b=>b.box.min.y)),lower=boxes.find(b=>b.box.min.y===base);
   for(const dx of [-.556,.556])for(const dz of [-.556,.556]){ray.set(lower.mesh.position.clone().setY(base+2).add(new THREE.Vector3(dx,0,dz)),down);ray.far=4;const h=l.raycastGround(ray)[0];assert.ok(h,prefix+' corner support');report.maxFloorError=Math.max(report.maxFloorError,Math.abs(h.point.y-base));}
   const q=new THREE.Vector3(...m.desertPoint(station));ray.set(q.clone().add(new THREE.Vector3(0,3,0)),down);ray.far=6;const floor=l.raycastGround(ray)[0];assert.ok(floor,prefix+' route approach');
-  p.respawn(l,true,false,{position:floor.point.clone().add(new THREE.Vector3(0,.1,0)),heading:new THREE.Vector3(...m.desertPoint(station+2)).sub(q).setY(0).normalize()});r.stepFor(18);const first=r.frame;let held=false;
+  p.respawn(l,true,false,{position:floor.point.clone().add(new THREE.Vector3(0,.1,0)),heading:new THREE.Vector3(...m.desertPoint(station+2)).sub(q).setY(0).normalize()});
+  r.stepFor(30,{grabHeld:true});assert.ok(!p.freeSkate,'Dismount to collect a supply stack');const first=r.frame;let held=false;
   r.until(()=>boxes.every(b=>!b.alive),()=>{const spin=p.spinning||!held;held=spin;return{...r.steerToward(lower.mesh.position,{pace:p.spinning?.3:0}),spinHeld:spin};},{maxFrames:900,label:prefix});assert.equal(p.totalDeaths,0);
   report.harvests.push({name:prefix,count:boxes.length,station,fromMainRoute:true,frames:r.frame-first,deaths:0});
   if(side>0&&index%2)console.log(`PASS supplies in checkpoint section ${Math.floor(index/2)+1}`);

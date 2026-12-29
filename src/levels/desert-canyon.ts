@@ -7,6 +7,7 @@ import {desertPlantSize,isDesertCactus,type DesertPlantKind} from '../desertPlan
 import {desertRockFooting} from '../desertGrounding';
 import {stitchDesertTerrain} from '../desertTerrainSeams';
 import {DESERT_SUN_DIRECTION} from '../desertLighting';
+import {DUSTY_START,DUSTY_ROAD_ENTRY,dustyVert,vertShelf} from './dusty-road-vert';
 
 type Point=[number,number,number];
 /** User replay 2026-11-07T18-58-38, recovered from Sunset Promontory after
@@ -161,7 +162,7 @@ export function desertGround(x:number,z:number):number{
   // The distant basin opens gradually around the canyon's shoulders. A hard
   // z=-2100 switch made a several-hundred-metre vertical cut visible ahead.
   const vistaBlend=Math.max(smooth(-2250,-2420,z),smooth(-1750,-2250,z)*smooth(300,500,Math.abs(x)));
-  return mix(ground,vistaGround(),vistaBlend);
+  return vertShelf(x,z,mix(ground,vistaGround(),vistaBlend));
 }
 
 export const DESERT_BONUS_STATION=DESERT_VISTA_START+848;
@@ -213,7 +214,7 @@ export const DESERT_SUPPLY_STATIONS: readonly (readonly [number,number,number])[
 function buildComponents():CustomComponent[]{
 let seed=71115;
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-const C:CustomComponent[]=[];
+const C:CustomComponent[]=dustyVert(desertGround);
 const add=(c:CustomComponent)=>{C.push(c);return c;};
 const decorate=(kind:DecorKind,p:Point,size:Point,yaw:number,nm:string,grp=30,solid=false)=>add({t:'decor',dkind:kind,p:p.map(round) as Point,s:size,yaw,scenerySolid:isDesertCactus(kind)||solid,grp,nm});
 function groundedRock(kind:DecorKind,p:Point,size:Point,yaw:number,nm:string,grp:number,solid=true){
@@ -461,8 +462,10 @@ for(let i=0;i<DESERT_CHECKPOINTS.length;i++){
   const s=DESERT_CHECKPOINTS[i],p=desertPoint(s,2.7);
   add({t:'checkpoint',p,grp:50,nm:`${i+1} · ${DESERT_CHECKPOINT_NAMES[i]}`});
 }
-for(let s=0;s<=DESERT_LENGTH;s+=12)add({t:'camnode',p:desertPoint(s),radius:5,grp:51,nm:'Continuous descending camera lane'});
-add({t:'camnode',p:desertPoint(DESERT_LENGTH),radius:4,grp:51});
+// Sample the spline itself. Rounding it again would concentrate the bend at
+// the middle of each short fillet and make the downhill grip pulse.
+for(let s=0;s<DESERT_LENGTH;s+=6)add({t:'camnode',p:desertPoint(s),w:desertWidth(s),grp:51,nm:'Continuous descending camera lane'});
+add({t:'camnode',p:desertPoint(DESERT_LENGTH),w:desertWidth(DESERT_LENGTH),grp:51});
 const finish=desertPoint(DESERT_LENGTH-16);
 add({t:'gate',p:finish,yaw:desertYaw(DESERT_LENGTH-16),grp:50,nm:'Dusty Road finish'});
 for(let s=115;s<DESERT_LENGTH-45;s+=57){const p=desertPoint(s);p[1]+=1;add({t:'wumpa',p,grp:50});}
@@ -485,7 +488,10 @@ return C;
 }
 
 export const DESERT_CANYON_LEVEL:CustomLevelData={
-  v:1,name:'Dusty Road',spawn:desertPoint(6).map((n,i)=>i===1?n+.35:n) as Point,startWarpPad:false,
+  v:1,name:'Dusty Road',spawn:DUSTY_START,startWarpPad:false,alwaysSkate:true,
+  downhill:{halfWidth:4.5,surface:'dirt',earth:'#c57443',manuals:true,forgiving:[390,590],
+    // The west shoulder goes around the finish to the hidden yellow gem.
+    freeSkate:[[-300,DUSTY_ROAD_ENTRY,80,820],[-700,-5100,-111,-3800],[-700,-5100,300,-3840]]},
   killY:-1700,sky:'bryce-golden-hour',jungleStyle:'painterly',hugeDropBail:false,
   keepPlayFog:true,cameraLookAhead:14,cameraAirLift:.12,
   cameraRig:{camDist:8,camHeight:3.6,camPitch:9,camFov:70},
@@ -497,6 +503,7 @@ export const DESERT_CANYON_LEVEL:CustomLevelData={
     fallbackSunColor:'#fff2d5',fallbackSunU:.68,fallbackSunV:.17},
   components:[],groups:[
     {id:1,nm:'Boardwalk launch and complete descent',editorOnly:true},{id:2,nm:'Carved Bryce Canyon landform',editorOnly:true},
+    {id:3,nm:'High mesa · side-on vert and trestle',editorOnly:true},
     {id:20,nm:'Near RockGenerator hoodoos',editorOnly:true},{id:21,nm:'Native sandstone skyline',editorOnly:true},
     {id:22,nm:'Eroded talus',editorOnly:true},{id:30,nm:'Sculpted desert cacti',editorOnly:true},
     {id:31,nm:'Sculpted dry weeds and grasses',editorOnly:true},{id:40,nm:'Reference race dressings',editorOnly:true},
