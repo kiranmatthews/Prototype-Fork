@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyFeetOnlyReplay, legacyPadMountReplay, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled, screenNetVaultEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyStoodBoardReplay, legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -3616,6 +3616,7 @@ export class Player {
   private haltCd = 0; // screech-sound cooldown for wall stops
   private brakeT = 0; // how long Circle has been held as a brake on the board (eases the slow-down in)
   private brakeLockT = 0; // pull-back-brake RUN lock timer; refreshed while braking near a stop, counts down once the brake releases (then eases the walk back)
+  private aboutTurn = false; // stood still the wrong way round in a boulder chase: the board pivots under the stick
   private brakeRampT = 0; // after the run lock, walk/sidestep ease-back timer (counts down; movement scales 0->1 over brakeLockRamp)
   private chaseBrakeAngle: number | null = null; // stick direction at the start of a chase-camera stop
   private oBrakeHold = false; // Circle brake CROUCH lock: no crawl until you release Circle (the classic lock-til-release, kept separate from the run lock)
@@ -7111,6 +7112,7 @@ export class Player {
     this.endParkBoardStop();
     this.parkPushTime = -1;
     this.parkBraking = false;
+    this.aboutTurn = false;
     this.brakeLockT = 0;
     this.brakeRampT = 0;
     this.chaseBrakeAngle = null;
@@ -7384,7 +7386,7 @@ export class Player {
     this.visualYaw = facing && facing.lengthSq() > 1e-8
       ? wrapAngle(Math.atan2(facing.x, facing.z) - Math.PI)
       : level.parkCamera || level.downhillRoad && zn ? travelYaw
-        : this.downhill && lf0 ? wrapAngle(Math.atan2(lf0.x, lf0.z) - Math.PI) : 0;
+        : this.downhill && lf0 ? wrapAngle(Math.atan2(lf0.x, lf0.z) - Math.PI) : level.boulder?.course?.facing(this.pos) ?? 0;
     this.bodyGroup.rotation.y = this.visualYaw;
     this.flipTimer = 0;
     this.balance = 0;
@@ -7615,6 +7617,11 @@ export class Player {
     }
     // A fight that has let go of him on his board rides him in itself: what he still has pressed was meant for the swing, and would turn him over in the air.
     if (level.boss?.kite?.gone && level.boss.kite.rides) input = { ...input, ...THUMBS_OFF } as Input;
+    // Somebody has hold of him (setPieces.ts).
+    if (level.setPieces?.holding) {
+      input = { ...input, moveX: 0, moveY: 0 } as Input;
+      if (this.grounded && this.state === 'ride') { this.speed = 0; this.walkVelocity.set(0, 0, 0); }
+    }
     // Deform the rideable grid before contact so feet and pixels use the same facets.
     level.vortex?.update(dt, this.pos.z, this.renderPosition);
     // (the wall plant's picture is on him only between steps: the game reads and moves the pose under it)
@@ -8312,6 +8319,13 @@ export class Player {
     if (this.iceSlideCarry && ((this.state !== 'ride' && this.state !== 'air') || this.freeSkate || this.isBailing)) this.iceSlideCarry = false;
     if(this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished'&&level.boulder?.course?.consumeLightning()){
       level.strikeChaseLightning(this.pos);this.die('lightning');
+    }
+    // He stood in a ring that a bolt had burnt into the road (storm.ts): thrown, as by anything that stands in his way.
+    if (level.storm.takeHit() && this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished' &&
+      !this.isBailing && !this.invincible && this.invulnTimer <= 0) {
+      this.emitSparks(14, 0x9fe8ff, 3);
+      if (this.state === 'grind') this.bailFromRail(this.stance); // (he has to leave the rail first)
+      else this.bail(Math.abs(this.speed), 'trip');
     }
     if (level.kiteRoute && this.state !== 'dead' && this.state !== 'gameover') {
       this.kiteD = level.kiteRoute.project(this.pos.x, this.pos.z, this.kiteD, this.kiteFrame).d;
@@ -12945,6 +12959,14 @@ export class Player {
           } else {
             this.chaseBrakeAngle = null;
           }
+          // Stopped by a bump and turned round, with a boulder coming: a stick held down the course turns the board where it
+          // stands, then he goes. A held brake asks for nothing of the kind, and a side view turns him round by itself.
+          if (this.aboutTurn && (Math.abs(steering.angle) < CONST.carveBrakeAngle * .6 || this.speed > 2.5)) this.aboutTurn = false;
+          else if (steering.intent === 'pullback-brake' && this.speed < .5 && !sideLine && level.boulder?.course && !this.manualing && !legacyStoodBoardReplay()) {
+            const on = level.boulder.course.tangent(level.boulder.course.playerProgress);
+            this.aboutTurn = on.x * steering.targetX + on.z * steering.targetZ > .3;
+          }
+          if (this.aboutTurn) steering = { ...steering, intent: 'carve' };
           const ang = steering.angle;
           this.iceSkateSteering = ang;
           if (this.softSkateImpactT > 0 &&
@@ -12990,7 +13012,7 @@ export class Player {
               TUNING.carveGripHigh,
               this.halfpipeSteering ? TUNING.pipeTurnRate : 0,
             );
-            const maxTurn = THREE.MathUtils.degToRad(grip) * slick * dt;
+            const maxTurn = THREE.MathUtils.degToRad(this.aboutTurn ? 620 : grip * slick) * dt;
             // At pushing speed, a straight stick nearly square to a steep
             // bank follows the uphill line. Any lateral steering takes over.
             let aim = ang;
@@ -13009,7 +13031,8 @@ export class Player {
             this.axisL.set(this.axisF.z, 0, -this.axisF.x);
             // The charge only ADDS speed up to maxSpeed — it must never chop
             // hard-earned downhill overspeed back down (that read as greasy).
-            if (this.charging && this.speed < TUNING.maxSpeed+this.trickSpeedBoost)
+            if (this.aboutTurn) this.speed = Math.min(this.speed, .3);
+            else if (this.charging && this.speed < TUNING.maxSpeed+this.trickSpeedBoost)
               this.speed = Math.min(this.speed + TUNING.chargeBoost * iceGrip * dt, groundDriveCeiling(this.speed,TUNING.maxSpeed+this.trickSpeedBoost,this.groundHit));
             else if (!this.charging && !onPipe) {
               if (onBelt) {
@@ -25110,9 +25133,9 @@ export class Player {
       const heading=this.axisF.x*contact.nx+this.axisF.z*contact.nz;
       if (heading<0 && this.speed>0) {
         this.speed*=Math.sqrt(Math.max(0,1-heading*heading));
-        // On a first-steps course it turns the board along itself as well. Whoever steers into it goes on
-        // beside it: elsewhere a thumb held a little to one side grinds him to a halt against it.
-        if (level.gentle && this.freeSkate && !this.isBailing && heading>-.999) {
+        // On a first-steps course, and with a boulder behind him, it turns the board along itself as well. Whoever steers
+        // or flies into it goes on beside it: elsewhere a thumb held a little to one side grinds him to a halt against it.
+        if ((level.gentle || level.boulder?.course && !legacyStoodBoardReplay()) && this.freeSkate && !this.isBailing && heading>-.999) {
           this.axisF.set(this.axisF.x-contact.nx*heading,0,this.axisF.z-contact.nz*heading).normalize();
           this.axisL.set(this.axisF.z,0,-this.axisF.x);
         }
