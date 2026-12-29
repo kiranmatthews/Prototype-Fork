@@ -21,6 +21,10 @@ import type { CustomComponent, CustomLevelData } from './level';
 const BEAM = { share: 0.055, min: 0.16, max: 0.6 };
 /** The gap the lashings cross, between the frame and the net's bound edge, in beams. */
 const LASH_GAP = 0.35;
+/** On a coloured grey box the same net is hung in Carlisle's orange rope, in a frame of the pad's own colour, with a pale
+ * ring woven into it: how far out that ring lies and how wide it is, as shares of the opening's shorter half. Its knots are
+ * plain ones: such a course may have a great many nets in sight. */
+const TARGET = { radius: 0.5, width: 0.17, color: 0xfff1c9 };
 /** How far the frame stands proud of the net. Low: a walker crosses it. */
 const PROUD = 0.035;
 const TIMBER_DARK = 0x3a2616;
@@ -42,8 +46,8 @@ export function ropeTrampolineOpening(w: number, d: number): [number, number, nu
   return [-w / 2 + inset, w / 2 - inset, -d / 2 + inset, d / 2 - inset];
 }
 
-function layoutFor(w: number, d: number): MarineNetLayout {
-  const beam = ropeTrampolineBeam(w, d);
+function layoutFor(w: number, d: number, target = false): MarineNetLayout {
+  const beam = ropeTrampolineBeam(w, d), half = Math.min(w, d) / 2 - beam * (1 + LASH_GAP);
   // The lashings are tied at the frame's inner edge: two to a side, a quarter of the way in from each end.
   const ex = (w / 2 - beam) / w, ez = (d / 2 - beam) / d;
   return {
@@ -51,6 +55,7 @@ function layoutFor(w: number, d: number): MarineNetLayout {
     bounds: ropeTrampolineOpening(w, d),
     eyes: [[-ex, .87, -.25], [-ex, .87, .25], [ex, .87, -.25], [ex, .87, .25], [-.25, .87, -ez], [.25, .87, -ez], [-.25, .87, ez], [.25, .87, ez]],
     corners: [w / 2 - beam * 0.5, d / 2 - beam * 0.5],
+    ...(target ? { ring: { radius: half * TARGET.radius, width: half * TARGET.width, color: TARGET.color }, plainKnots: true } : {}),
   };
 }
 
@@ -91,6 +96,8 @@ class RopeTrampolines {
   private readonly inner = new THREE.MeshLambertMaterial({ color: TIMBER_DARK });
   private readonly entries: Entry[] = [];
   private readonly probe = new THREE.Raycaster();
+  /** The frames of a coloured grey box, by colour. */
+  private readonly painted = new Map<string, THREE.Material>();
 
   constructor(data: CustomLevelData, private readonly ground: THREE.Object3D[], private readonly timberMaterial: THREE.Material) {
     for (const object of ground) {
@@ -104,10 +111,11 @@ class RopeTrampolines {
       mount.name = 'Rope trampoline';
       mount.userData.visualOnly = true;
       pad.add(mount);
-      const net = new CarlisleMarineNet(w, d, marineFrameHeight(w, d), 'tribal', layoutFor(w, d));
+      const coloured = data.greyboxColours === true;
+      const net = new CarlisleMarineNet(w, d, marineFrameHeight(w, d), coloured ? 'marine' : 'tribal', layoutFor(w, d, coloured));
       net.group.position.y = top + 0.02;
       mount.add(net.group);
-      const well = this.frame(mount, w, thick, d);
+      const well = this.frame(mount, w, thick, d, coloured ? this.paint(c.color ?? '#ffffff') : this.timberMaterial);
       this.entries.push({ mesh: pad, material: pad.material, mount, net, impact: pad.userData.trampolineVisualImpact?.id ?? 0, thick, well, measured: false });
       // The pad is not drawn, but it keeps a material that is its own in everything else: its colour and
       // its texture kind are what a level editor reads back off it.
@@ -120,8 +128,14 @@ class RopeTrampolines {
     }
   }
 
+  private paint(colour: string): THREE.Material {
+    let material = this.painted.get(colour);
+    if (!material) this.painted.set(colour, material = new THREE.MeshLambertMaterial({ color: colour }));
+    return material;
+  }
+
   /** The timber round the net, and the dark of the well under it. Returns the well's bottom. */
-  private frame(mount: THREE.Group, w: number, thick: number, d: number): THREE.Mesh {
+  private frame(mount: THREE.Group, w: number, thick: number, d: number, timberMaterial: THREE.Material): THREE.Mesh {
     const beam = ropeTrampolineBeam(w, d), top = thick / 2 + PROUD, deep = Math.max(0.12, Math.min(beam, thick + PROUD));
     const post = beam * 1.3, cap = Math.min(0.14, beam * 0.5);
     const wood: THREE.BufferGeometry[] = [], ropes: THREE.BufferGeometry[] = [], shade: THREE.BufferGeometry[] = [];
@@ -157,7 +171,7 @@ class RopeTrampolines {
       mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true;
       mount.add(mesh);
     };
-    add(wood, this.timberMaterial, 'Rope trampoline: timber frame and posts');
+    add(wood, timberMaterial, 'Rope trampoline: timber frame and posts');
     add(shade, this.inner, 'Rope trampoline: boarded sides');
     add(ropes, this.rope, 'Rope trampoline: corner lashings');
     const well = new THREE.Mesh(new THREE.PlaneGeometry(w - beam * 0.6, d - beam * 0.6), this.dark);
@@ -203,6 +217,7 @@ class RopeTrampolines {
     }
     this.entries.length = 0;
     this.dark.dispose(); this.rope.dispose(); this.inner.dispose(); this.timberMaterial.dispose();
+    this.painted.forEach(material => material.dispose()); this.painted.clear();
   }
 }
 
