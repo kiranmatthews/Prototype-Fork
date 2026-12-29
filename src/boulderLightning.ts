@@ -11,13 +11,14 @@ export class BoulderLightning {
  private readonly up=new THREE.Vector3(0,1,0);
  private age=1;
  strikes=0;
- constructor(){
+ /** `lamp`: whether it brings a light of its own. Three compiles every lit material anew for another number of lights: where a storm has lamps already, it does without. */
+ constructor(lamp=true){
   this.group.name='Boulder overtaking lightning';this.group.visible=false;
   for(let i=0;i<25;i++){
    const segment=new THREE.Group(),core=new THREE.Mesh(this.geometry,this.core),glow=new THREE.Mesh(this.geometry,this.glow);
    core.scale.set(.07,1,.07);glow.scale.set(.24,1,.24);segment.add(core,glow);this.group.add(segment);this.segments.push(segment);
   }
-  this.light.position.y=2;this.group.add(this.light);
+  this.light.position.y=2;if(lamp)this.group.add(this.light);
  }
  strike(at:THREE.Vector3):void {
   this.age=0;this.strikes++;this.group.position.copy(at);this.group.visible=true;

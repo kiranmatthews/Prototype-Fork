@@ -400,6 +400,7 @@ hinge and route along.
 | `brink` | Where the last boulder rolls off an edge. The road may go on beyond it, out of danger |
 | `look` | Grey boxes only. `{color, band?, face?, glow?}`, colours as `#rrggbb`: the boulder's colour, and a ring round it that shows how it rolls. `face: "holes"` drills three finger holes into it, as into a bowling ball; `face: "skull"` makes it a skull with burning eyes (`glow`), of at least 2 m radius; `band` is then the colour of its hollows. A release may have a `look` of its own |
 | `light` | 1 to 128 keyframes `{at, …}` in the order of the road for its light, eased from one to the next. Every field may be left out and is then the level's own `atmosphere`: `fogNear`, `fogFar`, `fogColor`, `ambientSky`, `ambientGround`, `ambientIntensity`, `sunColor`, `sunIntensity`, `fillColor`, `fillIntensity`; `sky` (brightness of the sky, 0–3, default 1), `flashColor` (what lightning gives it, default a middle lilac), `rain` (share of the level's rain, 0–1, default 1), `distant` (how often and how brightly it lightens by itself far away, 0–1, default 0), `rider` (a soft light that goes with the rider, 0–1, default 0: for places as dark behind him as he is) |
+| `facing` | `"road"`: wherever the rider is put back, he looks along the road. Without it he looks north, whichever way the road runs |
 
 A shot leaves out what is ordinary:
 
@@ -429,7 +430,7 @@ again on a beat. `src/storm.ts` runs it on the fixed step. Its settings stand in
 
 | Field | Meaning |
 | --- | --- |
-| `every`, `phase` | Instead of a `cue`: strikes every so many seconds of the level's clock (1.5–60), starting so many seconds later (0–60) |
+| `every`, `phase` | Instead of a `cue`: strikes every so many seconds of the level's clock (1.5–60), starting so many seconds later (0–60), while the rider is within 600 m |
 | `shows` | A name of 1 to 40 letters, digits, spaces, `_` or `-`. Meshes with `solid: false` and `seen: "that name"` are in sight only in the light of this bolt. Such a mesh is scenery: it has no `cue`, `turning`, `breakable`, `outline`, `invisible` or `swimDepth` of its own, and nobody falls against it |
 | `flash` | How much of the night it lights, 0–1. Default 1; a ring that shows nothing lights the road around itself and the rest only by 0.22 |
 | `seconds` | Until it is dark again (0.3–2, default 0.62). The light has two pulses |
@@ -438,9 +439,11 @@ again on a beat. `src/storm.ts` runs it on the fixed step. Its settings stand in
 | `warn` | With `mark`: seconds in which the ring burns up before the strike (0–5): on a beat (default 1), or during the `delay` of the cue; there it is out of sight until then |
 | `high`, `lean` | Height of the cloud it comes from (10–600 m, default 130), and how far aside that is along X and Z |
 | `thunder` | How loud, 0–1. It arrives later the further away the bolt is |
+| `still` | `true`, with a cue `by: "runner"` that has a `delay`: it strikes only if he is still in the zone when the delay is over; if he has left, it waits for him anew. Something to see for whoever stands still |
 
-For 1.2 s after the second pulse of a flash no other bolt lights the night, except that one with `shows` takes the light over: never
-more than three pulses of the whole picture in a second. The far light of `distant` keeps out of the way as well. After a death in a
+For 1.2 s after a flash has begun no other bolt lights the night, except that one with `shows` takes the light over, without a second
+pulse of its own; and a flash that begins within a second of the last pulse has no second one either: never more than three pulses of
+the whole picture in a second. The far light of `distant` keeps out of the way as well. After a death in a
 chase, what struck behind the place where he starts again has struck, unless the next boulder rolls there again; in a level without
 a chase all bolts and lamps wait again.
 

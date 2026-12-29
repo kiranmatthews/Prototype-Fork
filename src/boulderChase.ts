@@ -86,6 +86,8 @@ export interface BoulderChaseData {
   courseCamera?:{from:Point;to:Point}[];
   /** Ordered keyframes of the level's light along the road, eased in between (roadLight.ts). */
   light?:LightKey[];
+  /** `road`: wherever he is put back, he looks along the road. Without it he looks north, whichever way the road runs. */
+  facing?:'road';
 }
 export const MIN_BOULDER_RADIUS=2,MAX_BOULDER_RADIUS=14;
 /** Metres a second squared that bend the flight of a thrown stone. Less than what pulls at the rider: it is seen from far away. */
@@ -170,7 +172,8 @@ const validLook=(look:unknown):look is BoulderLook=>!!look&&typeof look==='objec
 export function validBoulderChase(value:unknown):value is BoulderChaseData {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const d=value as BoulderChaseData;
-  if(Object.keys(d).some(k=>!['path','radius','speed','drawDistance','headStart','shelters','brink','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera','paceKeys','look','light'].includes(k)))return false;
+  if(Object.keys(d).some(k=>!['path','radius','speed','drawDistance','headStart','shelters','brink','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera','paceKeys','look','light','facing'].includes(k)))return false;
+  if(d.facing!==undefined&&d.facing!=='road')return false;
   if(d.drawDistance!==undefined&&!inRange(d.drawDistance,1,10000))return false;
   if(d.look!==undefined&&(!validLook(d.look)||tooQuick(d.look,d.radius)))return false;
   if(d.cameraMode!==undefined&&d.cameraMode!=='tunnel')return false;
@@ -367,6 +370,11 @@ export class BoulderChase {
     let lo=0,hi=this.points.length-1;
     while(hi-lo>1){const mid=(lo+hi)>>1;if(this.lengths[mid]>s)hi=mid;else lo=mid;}
     return out.copy(this.points[lo]).lerp(this.points[hi],(s-this.lengths[lo])/(this.lengths[hi]-this.lengths[lo]));
+  }
+  /** Which way he looks where he is put back, as a turn from north; null on a course that does not say. */
+  facing(at:THREE.Vector3):number|null {
+    if(this.data.facing!=='road')return null;
+    const way=this.tangent(this.project(at));return Math.atan2(-way.x,-way.z);
   }
   tangent(s:number,out=new THREE.Vector3()):THREE.Vector3 {
     this.sample(s-2,this.point);this.sample(s+2,out);return out.sub(this.point).setY(0).normalize();

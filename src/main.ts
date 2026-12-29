@@ -1497,7 +1497,7 @@ async function warmDestinationPresentation(): Promise<void> {
           ...level.plainBlockSamples.map(mesh=>({mesh,material:mesh.material as THREE.Material})),
           // what the first stroke of lightning needs, wherever it stands
           ...(level.storm.active?level.storm.unseen:[]).map(mesh=>({mesh,material:mesh.material}))],
-        !LITE_RENDER&&coastPost?.active?[]:level.boss?.straight?'all':puffPreparation);
+        !LITE_RENDER&&coastPost?.active?[]:level.boss?.straight?'all':[...puffPreparation,...(level.storm.active?level.storm.unseen:[])]);
     } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); showHidden(false); }
   }
 }

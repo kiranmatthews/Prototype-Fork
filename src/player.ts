@@ -7381,7 +7381,7 @@ export class Player {
     this.visualYaw = facing && facing.lengthSq() > 1e-8
       ? wrapAngle(Math.atan2(facing.x, facing.z) - Math.PI)
       : level.parkCamera ? travelYaw
-        : level.downhillRoad && lf0 ? wrapAngle(Math.atan2(lf0.x, lf0.z) - Math.PI) : 0;
+        : level.downhillRoad && lf0 ? wrapAngle(Math.atan2(lf0.x, lf0.z) - Math.PI) : level.boulder?.course?.facing(this.pos) ?? 0;
     this.bodyGroup.rotation.y = this.visualYaw;
     this.flipTimer = 0;
     this.balance = 0;

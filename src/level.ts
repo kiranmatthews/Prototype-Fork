@@ -3762,7 +3762,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (component.turning !== undefined && (component.t !== 'mesh' || component.solid !== false || !validTurning(component.turning) || component.breakable || component.outline ||
       source.toonPark !== undefined && component.paint !== undefined)) return null;
     // A bolt is set off like a stone, or strikes on a beat. A body that only its light shows is scenery that nothing else moves or batches.
-    if ((component.t === 'bolt') !== (component.bolt !== undefined) || component.t === 'bolt' && !validBolt(component.bolt, component.cue !== undefined)) return null;
+    if ((component.t === 'bolt') !== (component.bolt !== undefined) || component.t === 'bolt' && !validBolt(component.bolt, component.cue)) return null;
     if (component.seen !== undefined && (component.t !== 'mesh' || component.solid !== false || !validFlashName(component.seen) ||
       component.cue || component.turning || component.breakable || component.outline || component.invisible || component.swimDepth !== undefined)) return null;
     if (component.cue !== undefined) {
@@ -5359,7 +5359,7 @@ export class Level {
   readonly storm = new Storm({
     struck: bolt => this.boltStruck(bolt),
     ground: (around, reach) => {
-      const box = new THREE.Box3(), near = this.worldSurfaceBinding ? null : this.groundMeshes.filter(mesh => {
+      const box = new THREE.Box3(), near = this.groundMeshes.filter(mesh => {
         if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
         box.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
         return box.min.x <= around.x + reach && box.max.x >= around.x - reach && box.min.z <= around.z + reach && box.max.z >= around.z - reach;
@@ -5367,7 +5367,7 @@ export class Level {
       return point => {
         // (from just over the road: the roof or the arch above it is not the ground)
         const ray = this.setPieceRay; ray.ray.origin.set(point.x, point.y + 1.5, point.z); ray.far = 9.5;
-        const hit = (near ? ray.intersectObjects(near, false) : this.raycastGround(ray))[0]; if (!hit?.face) return null;
+        const hit = ray.intersectObjects(near, false)[0]; if (!hit?.face) return null;
         return { y: hit.point.y, normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
       };
     },
@@ -10105,7 +10105,7 @@ export class Level {
       }
       const course=new BoulderChase(spec,stones,this.spawnPos);
       if([spec.look,...(spec.releases??[]).map(release=>release?.look)].some(look=>look?.face==='skull'))this.skullShow=new SkullShow(this.root);
-      this.chaseLightning=new BoulderLightning();this.root.add(this.chaseLightning.group);
+      this.chaseLightning=new BoulderLightning(!data.components.some(component=>component.t==='bolt'));this.root.add(this.chaseLightning.group);
       this.walls.push(...course.actors.map(a=>a.jamBox));
       const cradles=course.actors.map(a=>{
         const p=course.sample(a.start);

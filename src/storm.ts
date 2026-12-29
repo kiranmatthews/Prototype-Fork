@@ -33,17 +33,20 @@ export interface BoltData {
   wire?: Vec[];
   /** How loud, 0 to 1 (default 1). */
   thunder?: number;
+  /** With a cue of the rider's that has a `delay`: it strikes only if he is still in its zone when the delay is over. Otherwise it
+   * waits for him anew. Something to see for whoever stands still. */
+  still?: boolean;
 }
 
 const finite = (value: unknown, low: number, high: number): boolean =>
   typeof value === 'number' && Number.isFinite(value) && value >= low && value <= high;
-const KEYS = ['every', 'phase', 'high', 'lean', 'flash', 'seconds', 'shows', 'mark', 'warn', 'wire', 'thunder'];
+const KEYS = ['every', 'phase', 'high', 'lean', 'flash', 'seconds', 'shows', 'mark', 'warn', 'wire', 'thunder', 'still'];
 export const validFlashName = (value: unknown): value is string => typeof value === 'string' && /^[\w -]{1,40}$/.test(value);
-/** `cued`: it has a cue. A bolt has either that or a beat. */
-export function validBolt(value: unknown, cued: boolean): value is BoltData {
+/** `cue`: what sets it off. A bolt has either that or a beat. */
+export function validBolt(value: unknown, cue: SetPieceCue | undefined): value is BoltData {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !KEYS.includes(key))) return false;
   const bolt = value as BoltData;
-  return cued === (bolt.every === undefined) && (bolt.every !== undefined || bolt.phase === undefined) && (bolt.mark !== undefined || bolt.warn === undefined && bolt.wire === undefined) &&
+  return (cue !== undefined) === (bolt.every === undefined) && (bolt.still === undefined || bolt.still === true && cue?.by === 'runner' && (cue.delay ?? 0) > 0) && (bolt.every !== undefined || bolt.phase === undefined) && (bolt.mark !== undefined || bolt.warn === undefined && bolt.wire === undefined) &&
     (bolt.wire === undefined || Array.isArray(bolt.wire) && bolt.wire.length >= 2 && bolt.wire.length <= 64 && bolt.wire.every(p => Array.isArray(p) && p.length === 3 && p.every(n => finite(n, -10000, 10000)))) &&
     (bolt.every === undefined || finite(bolt.every, 1.5, 60)) && (bolt.phase === undefined || finite(bolt.phase, 0, 60)) &&
     (bolt.high === undefined || finite(bolt.high, 10, 600)) &&
@@ -59,10 +62,13 @@ export function flashCurve(age: number, seconds: number, echo = true): number {
   const first = t < .09 ? 1 : Math.exp(-(t - .09) * 9), second = !echo || t < .42 ? 0 : t < .5 ? (t - .42) / .08 : Math.exp(-(t - .5) * 7);
   return Math.min(1, Math.max(first, .62 * second)) * Math.min(1, (1 - t) * 5);
 }
-/** Seconds between the second pulse of a flash and the next flash of the whole picture. A bolt that comes sooner is
- * drawn, heard and felt, but does not light the picture again: that keeps it to three pulses a second. Only a bolt that
- * has something to show takes the light over at once, and then without its second pulse. */
+/** Seconds between the first pulses of two flashes of the whole picture. A bolt that comes sooner is drawn, heard and felt,
+ * but does not light the picture again; one that has something to show takes the light over at once, without its second
+ * pulse. A flash that begins within a second of the last pulse has no second one either: never more than three in a second. */
 export const FLASH_SPACING = 1.2;
+/** A bolt on a beat strikes only when the rider is within so many metres of it. Without a trigger it would light the night,
+ * and take the light from the ring beside him, from anywhere in the level. */
+export const BEAT_REACH = 600;
 /** How much of the night a bolt lights. */
 export const share = (data: BoltData): number => data.flash ?? (data.mark !== undefined && data.shows === undefined ? .22 : 1);
 
@@ -97,6 +103,8 @@ export class Storm {
   private readonly hidden = new Map<string, THREE.Object3D[]>();
   private readonly views: BoltView[] = [];
   private since = FLASH_SPACING; private sinceShown = FLASH_SPACING;
+  /** Seconds since the last pulse of the picture, less than nothing while a second one is still to come. */
+  private quiet = 1;
   private hit: StormBolt | null = null;
   private staged = false;
   /** Lights what stands around a ring when it strikes. One for the whole level, made with it. */
@@ -129,7 +137,7 @@ export class Storm {
 
   update(dt: number, runner: THREE.Vector3, rolling: readonly RollingBody[], clock: number): void {
     if (dt <= 0 || !this.active || this.staged) return;
-    this.since += dt; this.sinceShown += dt; this.burning = 0;
+    this.since += dt; this.sinceShown += dt; this.quiet += dt; this.burning = 0;
     for (const bolt of this.bolts) {
       const { cue, data } = bolt; if (bolt.phase !== 'ready') bolt.time += dt;
       if (bolt.cooled < 1) bolt.cooled = Math.min(1, bolt.cooled + dt / 3.5);
@@ -137,7 +145,7 @@ export class Storm {
         const beat = (clock - (data.phase ?? 0)) / data.every, left = (Math.ceil(beat) - beat) * data.every, warn = data.warn ?? 1;
         bolt.heat = beat < -1 ? 0 : THREE.MathUtils.clamp(1 - left / Math.max(.01, warn), 0, 1);
         const whole = Math.floor(beat), next = whole !== bolt.beat; bolt.beat = whole;
-        if (next && whole >= 0) { this.strike(bolt, runner); continue; }
+        if (next && whole >= 0 && bolt.at.distanceTo(runner) <= BEAT_REACH) { this.strike(bolt, runner); continue; }
       } else if (bolt.phase === 'ready' || bolt.phase === 'waiting') {
         if (bolt.mark && data.warn === undefined) bolt.heat = THREE.MathUtils.clamp(1.25 - bolt.at.distanceTo(runner) / 60, 0, 1);
         const set = bolt.phase === 'ready' && (cue!.by === 'runner' ? bolt.trigger.touches(runner, .5) : rolling.some(ball => bolt.trigger.touches(ball.position, ball.radius)));
@@ -145,7 +153,7 @@ export class Storm {
       }
       if (bolt.phase === 'waiting' && data.warn !== undefined) bolt.heat = THREE.MathUtils.clamp((bolt.time - (cue?.delay ?? 0) + data.warn) / Math.max(.01, data.warn), 0, 1);
       if (bolt.mark && bolt.heat > 0) this.burning = Math.max(this.burning, bolt.heat * Math.max(0, 1 - bolt.at.distanceTo(runner) / 48));
-      if (bolt.phase === 'waiting' && bolt.time >= (cue?.delay ?? 0)) this.strike(bolt, runner);
+      if (bolt.phase === 'waiting' && bolt.time >= (cue?.delay ?? 0)) { if (data.still && !bolt.trigger.touches(runner, .5)) { bolt.phase = 'ready'; bolt.time = bolt.heat = 0; } else this.strike(bolt, runner); }
       else if (bolt.phase === 'lit' && bolt.time >= bolt.seconds) this.fade(bolt);
     }
     this.light();
@@ -153,9 +161,9 @@ export class Storm {
 
   private strike(bolt: StormBolt, runner: THREE.Vector3): void {
     bolt.view?.rest(); bolt.view = null; bolt.phase = 'lit'; bolt.time = 0; bolt.strikes++; bolt.heat = 0;
-    const shows = bolt.data.shows !== undefined && this.sinceShown >= FLASH_SPACING; bolt.echo = this.since >= FLASH_SPACING;
-    bolt.lights = share(bolt.data) > 0 && (bolt.echo || shows);
-    if (bolt.lights) { if (!bolt.echo) for (const other of this.bolts) if (other !== bolt) other.lights = false; this.since = bolt.echo ? -bolt.seconds * .5 : 0; if (bolt.data.shows !== undefined) this.sinceShown = 0; }
+    const shows = bolt.data.shows !== undefined && this.sinceShown >= FLASH_SPACING, clear = this.since >= FLASH_SPACING; bolt.echo = clear && this.quiet >= 1;
+    bolt.lights = share(bolt.data) > 0 && (clear || shows);
+    if (bolt.lights) { if (!bolt.echo) for (const other of this.bolts) if (other !== bolt) other.lights = false; this.since = 0; this.quiet = bolt.echo ? -bolt.seconds * .5 : 0; if (bolt.data.shows !== undefined) this.sinceShown = 0; }
     if (bolt.mark) {
       bolt.cooled = 0;
       const dx = runner.x - bolt.at.x, dz = runner.z - bolt.at.z;
@@ -364,13 +372,18 @@ class MarkView {
     this.glow.name = 'lightning on the road'; this.glow.visible = false; this.glow.renderOrder = 4; this.glow.userData.visualOnly = true; this.glow.raycast = () => {};
     this.lay(() => at.y + .06);
   }
-  /** `carried`: whether there is ground at a place; where there is none, no light falls. */
-  private lay(height: (x: number, z: number) => number, carried: (x: number, z: number) => boolean = () => true): void {
+  /** `height` also gets the place one row further in, on the same spoke. `carried`: whether there is
+   * ground at a place; where there is none, no light falls. */
+  private lay(height: (x: number, z: number, inner?: Vec) => number, carried: (x: number, z: number) => boolean = () => true): void {
     const position = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const rows = RINGS.length + WALL.length;
-    for (let r = 0; r < rows; r++) for (let i = 0; i <= AROUND; i++) {
-      const floor = r < RINGS.length, reach = (floor ? RINGS[r] : 1) * this.radius, turn = i % AROUND / AROUND * Math.PI * 2, x = this.at.x + Math.cos(turn) * reach, z = this.at.z + Math.sin(turn) * reach;
-      position.setXYZ(r * (AROUND + 1) + i, x, height(x, z) + (floor ? 0 : WALL[r - RINGS.length] * Math.min(2.6, 1.2 + this.radius * .4)), z);
+    for (let i = 0; i <= AROUND; i++) {
+      const turn = i % AROUND / AROUND * Math.PI * 2, C = Math.cos(turn), S = Math.sin(turn); let inner: Vec | undefined, rim = 0;
+      for (const [r, share] of RINGS.entries()) {
+        const reach = share * this.radius, x = this.at.x + C * reach, z = this.at.z + S * reach;
+        inner = [x, height(x, z, inner), z]; if (share === 1) rim = inner[1];
+        position.setXYZ(r * (AROUND + 1) + i, ...inner);
+      }
+      for (const [k, up] of WALL.entries()) position.setXYZ((RINGS.length + k) * (AROUND + 1) + i, this.at.x + C * this.radius, rim + up * Math.min(2.6, 1.2 + this.radius * .4), this.at.z + S * this.radius);
     }
     position.needsUpdate = true; this.mesh.geometry.computeBoundingSphere();
     const pool = this.glow.geometry.getAttribute('position') as THREE.BufferAttribute, far = this.glow.geometry.getAttribute('aFar') as THREE.BufferAttribute, wide = 11 + this.radius;
@@ -386,7 +399,12 @@ class MarkView {
     const point = new THREE.Vector3(), under = host.ground(this.at, this.radius + 11.5), here = under(this.at), plane = here ?? { y: this.at.y, normal: new THREE.Vector3(0, 1, 0) };
     const slope = (x: number, z: number): number => plane.y - (plane.normal.x * (x - this.at.x) + plane.normal.z * (z - this.at.z)) / Math.max(.2, plane.normal.y);
     const found = (x: number, z: number): number | null => { const y = slope(x, z), hit = under(point.set(x, y + 1.2, z)); return hit && Math.abs(hit.y - y) < 1.2 ? hit.y : null; };
-    this.lay((x, z) => (found(x, z) ?? slope(x, z)) + .07, (x, z) => found(x, z) !== null);
+    // The ring goes over bumps and up a curved wall, but not up a step: there it runs on into it.
+    this.lay((x, z, inner) => {
+      const plain = slope(x, z) + .07, y = found(x, z); if (y === null) return plain; if (!inner) return y + .07;
+      const off = inner[1] - slope(inner[0], inner[2]) - .07, rise = y + .07 - plain - off;
+      return Math.abs(rise) <= .15 + .6 * Math.hypot(x - inner[0], z - inner[2]) ? y + .07 : plain + off;
+    }, (x, z) => found(x, z) !== null);
   }
   show(heat: number, cooled: number, phase: BoltPhase): void {
     const { uniforms } = this.mesh.material; uniforms.uHeat.value = phase === 'done' || phase === 'lit' ? 0 : heat; uniforms.uCooled.value = cooled;

@@ -67,6 +67,7 @@ export class RoadLight {
     const look = {} as Look;
     for (const name of COLORS) look[name] = atmosphereColor(key[name] ?? (name === 'flashColor' ? FLASH_COLOR : this.base[name]));
     for (const name of NUMBERS) look[name] = key[name] ?? (name in OWN_DEFAULTS ? OWN_DEFAULTS[name as keyof typeof OWN_DEFAULTS] : this.base[name as 'fogNear']);
+    look.fogNear = Math.min(look.fogNear, look.fogFar - 1); // (a key may give one of the two, and the level's own atmosphere the other)
     return look;
   }
   get lightsRider(): boolean { return this.keys.some(key => key.look.rider > 0); }
