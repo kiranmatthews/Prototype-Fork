@@ -26,7 +26,7 @@ import { WallPlantBody, type WallAhead } from './wallPlantBody';
 import { legacyWallPlantPose, legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
-import { replayMountOverrides, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled } from './boardRulesPolicy';
+import { legacyFeetOnlyReplay, legacyPadMountReplay, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -3596,7 +3596,7 @@ export class Player {
   private treehouseBoardBlocked = false;
   private get boardMountBlocked(): boolean {
     return this.kiteReleased || this.treehouseBoardBlocked || this.runLevel?.lostBoard?.waiting === true ||
-      (replayMountOverrides() && !this.freeSkate && this.groundHit?.mesh?.userData.feetOnly === true);
+      (legacyFeetOnlyReplay() && !this.freeSkate && this.groundHit?.mesh?.userData.feetOnly === true);
   }
   // Travel axes, latched across zone boundaries: the course usually runs
   // along -Z ('S'), but turned stretches run along +X ('E') / -X ('W').
@@ -6445,7 +6445,7 @@ export class Player {
   private applySpeedPad(): void {
     const hit = this.groundHit;
     // Only recorded V6 inputs rely on a strip placing the board under a runner.
-    if (replayMountOverrides() && hit?.speedPadBoards && !this.freeSkate && this.state === 'ride' && this.grounded && !this.isBailing) {
+    if (legacyPadMountReplay() && hit?.speedPadBoards && !this.freeSkate && this.state === 'ride' && this.grounded && !this.isBailing) {
       const pace = Math.hypot(this.walkVelocity.x, this.walkVelocity.z);
       if (pace > 1) {
         this.axisF.set(this.walkVelocity.x / pace, 0, this.walkVelocity.z / pace);

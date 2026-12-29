@@ -36,7 +36,8 @@ await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST, TU
   const recorder = new Recorder(), replay = new Replayer();
   recorder.start('__lab');
   recorder.record(makeInput());
-  const recorded = { ...recorder.export(), boardRulesPolicy: 6 };
+  const recorded = recorder.export();
+  assert.equal(recorded.boardRulesPolicy, 7);
   for (const boards of [true, false]) {
     const level = build([{ t: 'speedpad', p: [0, .06, -20], s: [6, .12, 5], yaw: 0, speed: 30, cycle: .6, ...(boards ? { boards } : {}) }]), said = boards ? 'a pad with `boards`' : 'a pad without it';
     start(level, -8, { speed: 9 }); for (let i = 0; i < 160 && p.pos.z > -21; i++) step(level, { y: 1 });
@@ -49,12 +50,14 @@ await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST, TU
     assert.ok(p.freeSkate && p.skateChargeT >= TUNING.skateHoldTime, 'the usual hold puts the board down first');
     step(level, { jump: true, y: 1 });
     assert.ok(p.speed > 29 && p.grindBoostT > 0, `${said} boosts a deliberate mount (speed ${p.speed}, charge ${p.skateChargeT}, z ${p.pos.z}, board ${p.freeSkate})`);
-    if (boards) {
-      replay.begin(recorded);
+    if (boards) for (const boardRulesPolicy of [5, 6, 7]) {
+      replay.begin({ ...recorded, boardRulesPolicy });
       try {
         start(level, -8, { speed: 9 });
         for (let i = 0; i < 160 && p.pos.z > -21; i++) step(level, { y: 1 });
-        assert.ok(p.freeSkate && p.axisF.z * p.speed < -25, 'the old recording keeps its automatic mount');
+        assert.ok(p.groundHit?.speedPadId, 'crossed the pad');
+        assert.equal(p.freeSkate, boardRulesPolicy === 6, 'only V6 recorded the automatic mount');
+        if (p.freeSkate) assert.ok(p.axisF.z * p.speed < -25, 'the V6 recording keeps its boost');
       } finally { replay.end(); }
     }
     start(level, -8, { board: true, speed: 12 }); for (let i = 0; i < 90 && p.pos.z > -21; i++) step(level);
@@ -73,12 +76,15 @@ await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST, TU
       for (let i = 0; i < 90 && !p.freeSkate; i++) step(level, { x, y, jump: true });
       assert.ok(p.freeSkate && p.skateChargeT >= TUNING.skateHoldTime && p.speed > 0, 'hold + direction mounts on marked ground');
     }
-    replay.begin(recorded);
-    try {
-      start(level, -8);
-      for (let i = 0; i < 60; i++) step(level, { jump: true, y: 1 });
-      assert.ok(!p.freeSkate, 'on marked ground the V6 take stays on foot');
-    } finally { replay.end(); }
+    for (const boardRulesPolicy of [4, 5, 6, 7]) {
+      replay.begin({ ...recorded, boardRulesPolicy });
+      try {
+        start(level, -8);
+        for (let i = 0; i < 60; i++) step(level, { jump: true, y: 1 });
+        assert.equal(p.freeSkate, boardRulesPolicy !== 5 && boardRulesPolicy !== 6,
+          'only V5 and V6 blocked a push-off on a marked floor, testing V' + boardRulesPolicy);
+      } finally { replay.end(); }
+    }
   }
 
   // ---- the checkpoint -------------------------------------------------------

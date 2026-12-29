@@ -48,11 +48,12 @@ export function legacyRampCatchReplay(): boolean { return legacyLipRoll; }
 // ...and a cargo net he had leapt off let him fly past all the rest of it.
 export function legacyNetCatchReplay(): boolean { return legacyLipRoll; }
 
-// V6 recordings could call the board by crossing certain pads, or lose
-// the ability to call it on a marked floor. Live play never does either.
-let recordedMountOverrides = false;
-export function setRecordedMountOverrides(value: boolean): void { recordedMountOverrides = value; }
-export function replayMountOverrides(): boolean { return recordedMountOverrides; }
+// Shore Thing's marked floors date to V5. Automatic mounts on some
+// speed pads came later, in V6. Neither overrides a live push-off.
+let recordedMountPolicy: number | undefined;
+export function setRecordedMountPolicy(version?: number): void { recordedMountPolicy = version; }
+export function legacyFeetOnlyReplay(): boolean { return recordedMountPolicy === 5 || recordedMountPolicy === 6; }
+export function legacyPadMountReplay(): boolean { return recordedMountPolicy === 6; }
 
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.
