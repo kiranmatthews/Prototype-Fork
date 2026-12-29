@@ -44,12 +44,15 @@ export class Line {
     this.relief.to(this.length, rise, null, ease); return this;
   }
   /**
-   * On to the world point [x, z], arriving at `heading`: straight, round one bend of radius `r`, straight again. `y` is the height there (default:
-   * level), climbed evenly over the whole of it. The point is met to within half a metre; the next `to` starts from where the line really is.
+   * On to the world point [x, z], arriving at `heading`: straight, round one bend of radius `r` (default: as wide as there is room for), straight
+   * again. `y` is the height there (default: level), climbed evenly over the whole of it. The point is met to within half a metre; the next `to`
+   * starts from where the line really is.
    */
-  to([x, z], heading = this.heading, { r = 30, y } = {}) {
+  to([x, z], heading = this.heading, { r, y } = {}) {
     const p = this.plan, h0 = p.h.at(-1), turn = ((heading - h0 + 540) % 360 + 360) % 360 - 180, a0 = rad(h0), a1 = rad(h0 + turn), side = Math.sign(turn), D = [x - p.x.at(-1), z - p.z.at(-1)];
-    const d0 = [Math.sin(a0), -Math.cos(a0)], d1 = [Math.sin(a1), -Math.cos(a1)], r0 = [Math.cos(a0), Math.sin(a0)], r1 = [Math.cos(a1), Math.sin(a1)], rest = D.map((v, i) => v - side * r * (r0[i] - r1[i])), det = d0[0] * d1[1] - d0[1] * d1[0];
+    const d0 = [Math.sin(a0), -Math.cos(a0)], d1 = [Math.sin(a1), -Math.cos(a1)], r0 = [Math.cos(a0), Math.sin(a0)], r1 = [Math.cos(a1), Math.sin(a1)], det = d0[0] * d1[1] - d0[1] * d1[0];
+    if (r === undefined) r = Math.abs(det) < 1e-6 ? 30 : clamp(.995 * Math.min((D[0] * d1[1] - D[1] * d1[0]) / det, (d0[0] * D[1] - d0[1] * D[0]) / det) / Math.tan(rad(Math.abs(turn)) / 2), 2, 400);
+    const rest = D.map((v, i) => v - side * r * (r0[i] - r1[i]));
     const [a, b] = Math.abs(det) < 1e-6 ? [rest[0] * d0[0] + rest[1] * d0[1], 0] : [(rest[0] * d1[1] - rest[1] * d1[0]) / det, (d0[0] * rest[1] - d0[1] * rest[0]) / det], off = Math.hypot(rest[0] - a * d0[0] - b * d1[0], rest[1] - a * d0[1] - b * d1[1]);
     if (a < -.3 || b < -.3 || off > .5) throw Error(`No way to ${x}, ${z} at ${heading} degrees round one bend of ${r} m from ${p.x.at(-1).toFixed(1)}, ${p.z.at(-1).toFixed(1)} at ${h0.toFixed(1)}: ${off > .5 ? `it runs past ${off.toFixed(1)} m to the side` : `${a.toFixed(1)} m before the bend and ${b.toFixed(1)} m after it`}`);
     const bend = r * rad(Math.abs(turn)), whole = Math.max(0, a) + bend + Math.max(0, b), up = (y ?? this.height) - this.height;
