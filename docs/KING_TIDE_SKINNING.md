@@ -13,15 +13,15 @@ Sizes are width × height × depth in metres. **Ask for** is the triangle budget
 | `king` | 7.00 × 5.90 × 3.55 | 28,000 | 1 | Hips, chest, belly and skull squash, the belly most. Model him bare-headed and empty-handed: crown, band and staff are rigs of their own. Keep the skull close to ours, for the band lies round it and the player lands on it. Seen from the front and well above. In the last round he floats on his back, and his soles show. |
 | `staff` | 1.16 × 5.39 × 1.14 | 5,000 | 1 | A pole that bends, with a bell in a cage. His fists take it anywhere in the lower 3.3 m: keep that round and slim. The bell swings if it is a separate thing. |
 | `band` | 1.63 × 0.35 × 1.63 | 2,000 | 1 | The lifebelt of his crown. A grom wears it at the end. |
-| `crown_01` | 0.62 × 1.62 × 0.22 | 1,500 | 1 | The nose of a longboard. The lowest hand's breadth of all nine pieces is hidden in the band. Each flies off at a hit and lies about for a while: both faces are seen. |
+| `crown_01` | 0.62 × 1.62 × 0.27 | 1,500 | 1 | The nose of a longboard. The lowest hand's breadth of all nine pieces is hidden in the band. Each flies off at a hit and lies about for a while: both faces are seen. |
 | `crown_02` | 0.50 × 1.54 × 0.11 | 1,200 | 1 | A paddle. |
 | `crown_03` | 0.65 × 1.21 × 0.28 | 1,500 | 1 | A swim fin. |
 | `crown_04` | 0.50 × 1.12 × 0.31 | 1,500 | 1 | Half a skateboard. |
 | `crown_05` | 0.63 × 0.86 × 0.09 | 800 | 1 | A little fin, over his nose. The last to go. |
-| `crown_06` | 0.62 × 0.95 × 0.10 | 1,200 | 1 | A corner of a bodyboard. |
+| `crown_06` | 0.62 × 0.95 × 0.12 | 1,200 | 1 | A corner of a bodyboard. |
 | `crown_07` | 0.31 × 1.35 × 0.17 | 1,200 | 1 | An oar. |
 | `crown_08` | 0.34 × 1.50 × 0.38 | 1,200 | 1 | A water ski. |
-| `crown_09` | 0.60 × 1.58 × 0.56 | 1,500 | 1 | The tail of a surfboard. |
+| `crown_09` | 0.60 × 1.58 × 0.57 | 1,500 | 1 | The tail of a surfboard. |
 | `heap` | 4.65 × 5.36 × 6.49 | 8,000 | 1 | What he sleeps under. Every thing on it falls by itself, so model them apart. Seen for five seconds: do it last, or leave it grey. |
 | `grom` | 1.49 × 1.12 × 1.22 | 5,000 | 3 | Squashes more than anything else: stamped flat it is a third as high. The eyes light up orange before it lunges, at the place where ours are. Keep them there and no bigger. Model it bare-headed. |
 | `hat_bucket` | 1.13 × 0.40 × 1.13 | 1,500 | 3 | Says "jump on me". Round, soft, nothing sharp. The brim flaps. |
