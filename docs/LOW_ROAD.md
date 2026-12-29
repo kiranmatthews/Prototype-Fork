@@ -12,9 +12,12 @@ totals, no menu artwork. The crystal on each of them is there to be tried for an
 ## The Slipstream
 
 The campaign's [Slipstream](../src/levels/slipstream.ts) uses the downhill controls and encounters on
-[its own route](../src/levels/slipstream-route.ts). It follows the original ribbon, reservoir and final turns.
-Each spiral carries the road over itself, with the lower pass in a tunnel. The river changes banks twice.
-Look for the rockfall sign on the uphill side and the line of fruit through the open lane.
+[its original three-act route](../src/levels/slipstream-route.ts). The dirt road descends 259 m in 3.05 km.
+The opening ribbon curls back under itself in a rock tunnel. The reservoir keeps its high fork and short
+slalom. A second tunnel follows the bend into the Chimeworks straight. Ride under the stone arch to finish.
+
+The river changes banks twice. Watch for rocks breaking loose on the uphill side and follow the fruit
+through the open lane. Moving carts can still be dodged or spun away. The shoulders are bare.
 
 Three optional fields on `downhill` distinguish this ride from the three experiments.
 
@@ -22,12 +25,13 @@ Three optional fields on `downhill` distinguish this ride from the three experim
 |---|---|
 | `surface: 'dirt'` | The wheels stir up earth and the board rolls over gravel without the knocks of pavement joints. |
 | `manuals: true` | Flick forward then back for a manual, or back then forward for a nose manual. Correct the balance with forward and back. Holding forward still tucks, and a brake still powerslides. |
-| `fatalEdges: true` | Rolling off either edge, even slowly, ends in a tumble and a pit death. An ollie can land back on the road, and the edge and guardrails can still be ground. A fall past the line cannot earn a finish. |
+| `fatalEdges: true` | Rolling off either edge, even slowly, ends in a tumble and a pit death. An ollie can land back on the road. Both dirt edges are grindable. A fall past the line cannot earn a finish. |
 
 The short right-hand log teaches the reservoir grind. After the high-route checkpoint, follow the fruit to
 the left-hand log, ollie onto it and balance through the crystal. The log sets the board down in the left lane.
 The clear gem appears on the right of the finish once all 52 boxes, including the checkpoints, are broken.
-Run `npm run check:slipstream` for the trial and the collection route, the tunnel crossings, both manuals and edge deaths.
+Run `npm run check:slipstream` to compare the riding line with the original 450 points and check the trial,
+collection route, both tunnels, manuals and edge deaths.
 
 ## Riding it
 

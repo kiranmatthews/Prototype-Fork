@@ -22567,3 +22567,67 @@ test. The last grind after a shutter restart now leaves the ridge at 15 m/s.
 The final browser recording ran for 6,507 fixed steps. Playback matched the
 rider's position, speed, state, checkpoints and pickups at all 226 samples
 and reached results with two broken panes, the crystal and no deaths.
+
+## 2026-12-29 — The Slipstream, the original line and bare shoulders
+
+**12 minutes from the request at 09:34 UTC to the first playable
+MAX/native browser ride at 09:46 UTC.**
+
+The first dirt road stretched the opening ribbon and added a spiral
+beyond the original finish. This revision uses the three original acts
+at their original offsets. It rounds the bends locally and softens the
+old launch lips into rolls. Across all 450 points of the continuous
+course the horizontal offset averages 16 cm and peaks at 1.22 m.
+The average height difference is 12 cm. The largest is 2.13 m on
+the roll after the slalom.
+
+The road drops 259 m in 3.05 km. The rock tunnel under the ribbon
+passes 26 m below the upper leg. The second tunnel follows the existing
+Chimeworks bend. The stone arch frames the old finish. The reservoir
+keeps its fork, with a fallen cedar over the rapids leading to the
+crystal at its original position.
+
+There are no cones, signs, posts, guardrails, road markings or tunnel
+lights. Bare rock above the cut and fruit in the open lane give the
+rider advance warning of the seven rockfalls. The moving carts remain
+in play. The downhill cart before the reservoir now clears the next
+rockfall even on the slower collection run. There are 38 boxes in
+12 short rows on the dirt, plus 14 checkpoints.
+
+The time trial took the left rows by the river crossing and after
+the lower tunnel, earning gold in 2:33.97. The collection run broke
+all 52 boxes, ground the cedar for the crystal and picked up the clear
+gem in 3:10.85. Both runs used ordinary inputs, triggered all seven
+rockfalls and finished without a collision or death.
+
+The upper bank used to hang low over the left grind just past the
+first tunnel. Extending its shelf raised the minimum clearance to
+8.4 m. Ground probes checked 1,081 positions, including both sides of
+each exit every half metre. All 20 exit grinds stayed on the edge
+at entry speeds from 16 to 30 m/s.
+
+The slalom's inside bank used to separate from the dirt by up to
+2.7 m. The ground columns and their blend into the hillside now
+narrow together on tight bends. The reservoir bend also keeps the
+coarse hill below the right shoulder. The 115 extra ground probes
+follow those two banks. All 2,012 Forest, Coast and Canyon components
+matched their previous data exactly.
+
+Eight approaches from the centre of the road before the checkpoint
+caught the cedar, took the crystal and landed in the left lane.
+Missing the entry and losing balance above the water each cost one
+reserve and returned the rider to the fork. In a separate Classic run
+the rider fell just after picking up the crystal, took the lower road
+from the checkpoint and reached the gate with the crystal in 3:24.82.
+
+In Chromium at MAX/native, I selected Slipstream from the menu, rode
+both levels of the crossing, tested the manuals and hit a rolling rock.
+The keyboard grind carried the rider 14.4 m left of the road centre.
+Going over the edge after landing cost one reserve and returned the
+rider to Spillway. The crystal stayed with the rider and was credited
+at the finish. The browser reported no console errors.
+
+The first rows of trees and brush now follow the same blend into the
+hillside as the road shoulders. A ground check under all 1,359 firs
+confirmed that every trunk meets the bank. The level checks, both
+Slipstream runs, production build and release size check passed.

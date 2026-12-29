@@ -57,6 +57,8 @@ export interface SceneryOptions {
   stretch?: number;
   /** The editor's group these go into. */
   grp?: number;
+  /** Editor label for the flat-shaded pieces in this group. */
+  facetsName?: string;
   seed?: number;
   /** The road's own texture, so that what is laid on the road shows it too. */
   grain?: Grain;
@@ -73,6 +75,7 @@ export class RoadScenery {
   private readonly piles = new Map<string, Pile>();
   private readonly stretch: number;
   private readonly grp: number;
+  private readonly facetsName: string;
   private readonly grain?: Grain;
 
   constructor(readonly kit: RoadKit, options: SceneryOptions) {
@@ -80,6 +83,7 @@ export class RoadScenery {
     this.wind = unit([options.wind?.[0] ?? 1, 0, options.wind?.[1] ?? 0]);
     this.stretch = options.stretch ?? 64;
     this.grp = options.grp ?? 5;
+    this.facetsName = options.facetsName ?? 'Stones and road furniture';
     this.grain = options.grain;
     this.random = dice(options.seed ?? 4207);
   }
@@ -107,7 +111,7 @@ export class RoadScenery {
   /** Round things that throw a shadow: trunks, leaves in the lump, wire. */
   shading(s: number, points: number, faces: number): Pile { return this.pile(s, 'shading', points, faces, { nm: 'Trees and brush' }); }
   /** Hard things with crisp faces: stones, posts, boards. They share their corners and need no normals. */
-  facets(s: number, points: number, faces: number): Pile { return this.pile(s, 'facets', points, faces, { nm: 'Stones and road furniture', flatShading: true }, undefined, 2); }
+  facets(s: number, points: number, faces: number): Pile { return this.pile(s, 'facets', points, faces, { nm: this.facetsName, flatShading: true }, undefined, 2); }
   /** Rock broken out of the hill: crisp faces with brushwork on them. */
   rocks(s: number, points: number, faces: number): Pile { return this.pile(s, 'rocks', points, faces, { nm: 'Broken rock', flatShading: true }, STONEWORK, 3); }
   /** Throws none: grass and small leaves. */
