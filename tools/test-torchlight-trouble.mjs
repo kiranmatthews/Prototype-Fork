@@ -46,6 +46,7 @@ await withTorchlightBot(async ({ course, list, source }) => {
       const [dx, dy, dz] = view.cameraTarget.map((v, i) => v - view.cameraPosition[i]);
       near(dx, 0, 1e-6, `${name} looks north`); assert.ok(dz < 0); near(Math.atan2(-dy, -dz) * 180 / Math.PI, camPitch, .05, `${name} has the tilt of the camera behind him`); near(view.cameraFov, camFov, 1e-6, `${name} has its lens`);
       assert.ok(view.cameraFollowDistance / camDist < 1.25, 'and stands hardly farther off');
+      assert.ok(!view.yaw, `${name}: its volume lies along the leg and not across it`); assert.ok(view.cameraKeepDistance && view.cameraEaseSteps, `${name} keeps its distance, and is calm when hands close on something`);
       for (let x = from.w + 2; x < to.e - 2; x += 1) assert.ok(Math.abs(x - view.p[0]) < view.s[0] / 2 - view.radius, `${name} frames all of it: ${x}`);
       // (what he rides there: from four metres before the brink to the end of the last bar or row)
       const rides = [...of('rail').filter(c => c.yaw === 90 && Math.abs(c.p[2] - line) < .01).map(c => c.p[0] + c.len / 2), ...of('crate').filter(c => c.outline && Math.abs(c.p[2] - line) < .01).map(c => c.p[0])];
@@ -63,6 +64,9 @@ await withTorchlightBot(async ({ course, list, source }) => {
     for (const row of [['Snake 1', 'Snake 2', 'Snake 3', 'Snake 4'], ['Swell 1', 'Swell 2', 'Swell 3', 'Swell 4', 'Swell 5'], ['Bridge 1', 'Bridge 2'], ['Crossing 1', 'Crossing 2', 'The bar that sways'], ['Slow lift 1', 'Slow lift 2'], ['Nave lift 1', 'Nave lift 2'], ['Encore 1', 'Encore 2']])
       row.slice(1).forEach((name, i) => near(lag(row[i], name), Math.PI / 3, 2e-3, `${name} follows ${row[i]} by one jump`));
     near(HOP, 8.4, 1e-6, 'a hop is two beats of running');
+    for (const [row, axis] of [[['Snake 1', 'Snake 2', 'Snake 3', 'Snake 4'], 2], [['Swell 1', 'Swell 2', 'Swell 3', 'Swell 4', 'Swell 5'], 0], [['Zipper 1 left', 'Zipper 2 left', 'Zipper 3 left', 'The zipper: the stone that stays', 'Zipper 4', 'Zipper 5'], 2], [['Crossing 1', 'Crossing 2'], 2],
+      [['Nave 1', 'Nave 2', 'Nave 3', 'Nave 4', 'The nave: the stone that stays'], 2], [['Scale 1', 'Scale 2', 'Scale 3'], 0], [['Encore 1', 'Encore 2', 'Encore 3', 'Encore 4'], 0]])
+      row.slice(1).forEach((name, i) => near(Math.abs(C.find(c => c.nm === name).p[axis] - C.find(c => c.nm === row[i]).p[axis]), HOP, .45, `${name} lies a hop from ${row[i]}`));
     // A rock on the way that takes turns stands beside its partner (the zipper's pairs) or ALONE between two that stay: from a rock that goes nobody has the time to look at the next one.
     const pads = of('phasepad').filter(c => /^(Zipper|Nave|Encore)/.test(c.nm)), twin = c => c.nm.replace(/left|right/, w => w === 'left' ? 'right' : 'left');
     for (const a of pads) for (const b of pads) if (a !== b && Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < 1.3 * HOP) assert.ok(/left|right/.test(a.nm) && /left|right/.test(b.nm), `${a.nm} and ${b.nm} are neighbours that both go`);
@@ -81,12 +85,16 @@ await withTorchlightBot(async ({ course, list, source }) => {
     const switches = of('crate').filter(c => c.kind === 'bang'), groups = new Set(switches.map(c => c.grp)); assert.equal(groups.size, switches.length, 'every "!" has a group of its own');
     for (const c of switches) { const fills = of('crate').filter(q => q.grp === c.grp && q.outline).length; assert.ok(fills >= 4, `${c.nm} fills in ${fills}`); assert.ok(of('crate').every(q => q.grp !== c.grp || q === c || q.outline)); }
     assert.ok(of('crate').every(c => !c.outline || groups.has(c.grp)), 'and no outline waits in vain');
-    // (a Nitro takes the next one with it at 3.25 m, and him at the same distance; the rocks beside the fuse are two and a half metres wide on either side of the middle)
+    // (a Nitro takes the next one with it within 3.35 m, and him within 3.25 m; the rocks beside the fuse are two and a half metres wide on either side of the middle)
     const lamps = of('crate').filter(c => c.nm === 'A lamp of the fuse'), fuse = [C.find(c => c.nm === 'The head of the fuse'), ...lamps, C.find(c => c.nm === 'The end of the fuse: the !')];
-    fuse.slice(1).forEach((c, i) => assert.ok(Math.hypot(...c.p.map((v, k) => v - fuse[i].p[k])) < 3, 'each lamp lights the next')); for (const c of lamps) assert.ok(Math.abs(c.p[0] - P.X7) > 2.48 + .3 + 3.25 - .5, 'and none reaches the rocks he runs on');
+    fuse.slice(1).forEach((c, i) => assert.ok(Math.hypot(...c.p.map((v, k) => v - fuse[i].p[k])) < 3, 'each lamp lights the next')); for (const c of lamps) assert.ok(Math.abs(c.p[0] - P.X7) > 2.48 + 3.25, 'and none reaches the rocks he runs on');
     for (const e of level.enemies) { assert.ok(e.wake !== undefined || e.kind === 'turtle', `${e.kind} waits for him`);
       for (const c of level.checkpoints) if (Math.abs(e.baseY - c.spawnPos.y) < 2) { const x = Math.max(e.x0 ?? e.group.position.x, Math.min(e.x1 ?? e.group.position.x, c.spawnPos.x)); assert.ok(Math.hypot(e.axis === 'z' ? e.group.position.x - c.spawnPos.x : x - c.spawnPos.x, e.group.position.z - c.spawnPos.z) >= 4.75, `${e.kind} comes near a checkpoint`); } }
     // Every island's rock is wider than the groove that leads off it, and the groove's walls begin outside it.
+    // Over every gap two unseen boundaries, one on either side of the line: from before the brink, where he runs up, to where the island ends and beyond.
+    for (const [name, line, brink] of [['the spit', P.L1, P.spit.e], ['the horn', P.L3, P.horn.e], ['the balcony', P.L5, P.balcony.e], ['the wall', P.L7, P.wallSpit.e], ['the hearth', P.L7, P.hearth.e], ['the plank', P.L9, P.plank.e]]) for (const side of [-1, 1])
+      assert.ok(of('wallpath').some(w => Math.abs(w.p[2] - line) < .01 && Math.sign(w.pts.at(-1)[1]) === side && w.p[0] < brink - 7 && w.p[0] + w.pts.at(-1)[0] > brink + 2), `${name}: a boundary leads him to the line on the ${side < 0 ? 'far' : 'near'} side`);
+    assert.ok(LEVEL.ledgeAssist > 0, 'hands on a lip stay on the line');
     for (const w of of('wallpath')) { assert.ok(Math.abs(w.pts[0][1]) >= 8, `${w.nm} begins outside its island`); assert.ok(w.glide && w.containment && w.invisible, `${w.nm} takes nothing from a rider`);
       const end = w.p[0] + w.pts.at(-1)[0], isle = [P.runwayQuay, P.gateQuay, P.hearth, P.lanternQuay, P.terrace].find(q => Math.abs(q.w - end) < 4); assert.ok(!isle || end < isle.w - 1, `${w.nm} ends before the far brink`); }
     assert.equal(of('wall').length, 0, 'the unseen walls have no seams');
@@ -95,13 +103,13 @@ await withTorchlightBot(async ({ course, list, source }) => {
     return;
   }
 
-  /** On the line wherever the view is from the side: over the gap of each leg his feet stay within half a metre of it (on the scales he steps back to the boxes). */
-  const drift = new Map(), watch = b => { const { x, z } = b.p.pos; for (const [name, line, from, to] of legs) if (x > from.e + 1 && x < to.w - 1 && Math.abs(z - line) < 8) { const wide = name === 'The scales and the wheel' && x < P.hearth.e; if (!wide) drift.set(name, Math.max(drift.get(name) ?? 0, Math.abs(z - line))); } };
+  /** On the line wherever the view is from the side: over the gap of each leg his feet stay within half a metre of it. */
+  const drift = new Map(), watch = b => { const { x, z } = b.p.pos; for (const [name, line, from, to] of legs) if (x > from.e + 1 && x < to.w - 1 && Math.abs(z - line) < 8) { drift.set(name, Math.max(drift.get(name) ?? 0, Math.abs(z - line))); } };
   const stood = ride => ride.stands.filter(s => s.what.startsWith('stands')).reduce((n, s) => n + s.seconds, 0);
   if (part === 'ride') {
     const times = [];
     for (const clock of [0, 4.1]) {
-      const ride = course.play(list.map(q => ({ ...q, run: q.run })), { clock, watch }); assert.ok(ride.finished, tell(ride, []));
+      const ride = course.play(list, { clock, watch }); assert.ok(ride.finished, tell(ride, []));
       const first = ride.log.filter(e => e.what === 'checkpoint').map(e => e.name); assert.deepEqual(first, course.checkpoints.map(q => q.name), 'every checkpoint, in its order');
       assert.ok(stood(ride) < 5, `he hardly ever stands still: ${stood(ride).toFixed(1)} s`); assert.ok(ride.fruit.taken / ride.fruit.of > .92, `the fruit lies on his way: ${ride.fruit.taken} of ${ride.fruit.of}`); times.push(ride.seconds);
       // THE SILENCES: from one accent to the next (a take-off, a landing, a Spin at something, hands on a rope or a bar), without the holds on a rope and the rides on a stone.
@@ -137,8 +145,6 @@ await withTorchlightBot(async ({ course, list, source }) => {
       const ride = course.play(function* (b) { yield* b.until(() => b.p.pos.x > brink - short - 1.2, 'E', 200, 'the brink'); yield* b.until(() => b.p.pos.x > brink - short, () => ({ x: .3, y: 0 }), 200, 'the brink'); yield* b.hold(null, 60); const at = b.p.pos.x; yield* b.hold('W', 40); if (!(at < brink + .05 && b.p.pos.x < at - 1)) b.fail('was pushed'); }, { from: [brink - 3, y + .1, line + .1], clock: 20, seconds: 8 }); // (past the checkpoint's box and the robot)
       assert.ok(ride.ok, `${name}: he stands ${short} m before the brink and walks back: ${tell(ride, [])}`);
     }
-  }
-  if (part === 'clock') {
     for (const [name, rim, line, y] of [['the gate stones', P.gateQuay.w, P.L3, P.gateY], ['the hearth', P.hearth.w, P.L7, P.hearthY], ['the lantern', P.lanternQuay.w, P.L7, P.lanternY], ['the last stone', P.last.w, P.L9, P.lastY]]) for (const off of [-.8, -.3, 0, .3, .8]) {
       let back = 99; const ride = course.play(function* (b) { for (let i = 0; i < 100 && b.p.pos.x > rim + .7; i++) { yield { x: -1, y: 0 }; back = b.p.pos.x - rim; } }, { from: [rim + 5, y + .15, line + off], clock: 20, seconds: 4 });
       assert.ok(ride.ok && back < 1, `${name}: whoever turns back gets to the brink, ${off} m beside the line: ${back.toFixed(1)} m before it`);

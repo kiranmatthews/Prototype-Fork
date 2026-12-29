@@ -6,7 +6,7 @@ import {Plume} from './fire-lab/plume';
 // The Fire Lab's torch flame for a level with dozens of torches. A plume costs
 // about 36 µs a frame to simulate, whoever looks at it, so a few are simulated
 // and every torch draws one of them, turned its own way. The gas, its colours
-// and its two depths are the lab's own: one torch alone matches ProceduralFire.
+// and its two depths are the lab's own. Only the blend differs (below).
 
 /** What a torch is to its flame. */
 export interface TorchBurner {
@@ -17,7 +17,7 @@ export interface TorchBurner {
   readonly scale:number;
   /** 0 (out) to 1 (lit). */
   readonly burn:number;
-  /** The lab's cyan spirit flame instead of the golden one. */
+  /** The lab's cyan spirit flame instead of the golden one. (`Level.torch` offers it, no level asks for it at present.) */
   readonly cool?:boolean;
 }
 interface Slot {

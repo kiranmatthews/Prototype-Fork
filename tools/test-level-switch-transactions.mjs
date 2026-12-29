@@ -66,6 +66,7 @@ try {
       // As with '?keepgraphics': nothing on a graphics chip to release headlessly.
       graphicsResidency: null,
       stormCutscene: null,
+      releaseTitleScreen() {},
       campaignLevelById: id => id === "missing-alias" ? { fallbackLevelId: next.id } : undefined,
       setEditorBuild: api.setEditorBuild, bonusSession: null,
       resultsPresentation: { retained: true },

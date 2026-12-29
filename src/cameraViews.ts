@@ -86,12 +86,12 @@ export function cameraViewAt(views: readonly CameraView[], x:number,y:number,z:n
   return match;
 }
 
+/** Metres a second a subject may move before `cameraEaseSteps` takes it for a jolt: a rider at full pace on a side leg, and a little more. */
+const EASE_ABOVE=13.2;
+
 /** A presentation layer over the live rig, including chase and split cameras.
  * Restore the underlying pose before its next step so a fixed shot never
  * feeds back into follow-camera damping or changes movement physics. */
-/** Metres a second: a rider at full pace on a side leg, and a little more. */
-const EASE_ABOVE=13.2;
-
 export class CameraViewFraming {
   private applied=false;
   private readonly position=new THREE.Vector3();
@@ -151,11 +151,11 @@ export class CameraViewFraming {
       if(subject){
         const targetHeight=THREE.MathUtils.lerp(groundFollow && !composed && !bonus ? 2.7 : view.cameraFollowTargetHeight??1.3,1.3,side);
         this.followTarget.copy(subject);
-        if(view.cameraEaseSteps&&!bonus){
+        if(view.cameraEaseSteps&&!bonus&&sideFollow?.dt!==undefined){
           // A catch sets him over by up to a metre in one step. He takes it at
           // once. What is faster than anybody runs or rides comes into the shot
           // as an offset that dies away.
-          const dt=Math.max(0,sideFollow?.dt??0);
+          const dt=Math.max(0,sideFollow.dt);
           if(snap||this.easeView!==view)this.ease.set(0,0,0);
           else{
             const dx=subject.x-this.easeFrom.x,dz=subject.z-this.easeFrom.z,step=Math.hypot(dx,dz),over=step>0?Math.max(0,1-EASE_ABOVE*dt/step):0;

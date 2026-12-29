@@ -31,7 +31,7 @@ const ROPE_BEHIND = 5 * Math.PI / 4;
  * (A ride falls into step with the clock where it has to wait, at the first rope at the latest. From there on they all come to a passage at the same beat. For whoever has stopped nothing is
  * lost, he waits a little. To be found again when the way there gets longer or shorter: `tools/torchlight-trouble-bot.mjs --clocks` says when each ride comes to where.)
  */
-const LATE: Readonly<Record<string, number>> = { crossing: 6.5, ropes: 1, nave: 1.5, scales: 6.5, wheel: 2, encore: 4.5 };
+const LATE: Readonly<Record<string, number>> = { crossing: 7, ropes: 5, nave: 5.5, scales: 2, wheel: 2, encore: 0 };
 let late = 0;
 
 type Kind = NonNullable<CustomComponent['kind']>;
@@ -186,7 +186,7 @@ const guides: CustomComponent[] = [];
 const guide = (c: CustomComponent): void => { guides.push({ ...c, grp: GR.guides }); };
 /**
  * From the side nobody can see how deep a rock lies, so over a gap his feet are kept on the line: an unseen boundary on either side, `free` metres from him. Before the brink
- * the two are a funnel, that begins outside the island (so that nobody comes to stand behind it) and gets shallower as it gets narrower: 45, 18 and 5
+ * the two are a funnel, that begins outside the island (so that nobody comes to stand behind it) and gets shallower as it gets narrower: 45, about 20 and 4
  * degrees. A slanted wall takes from a runner what he runs against it, and where two of them had hold of him at once he stood still. From a rider these take
  * nothing (`glide`). Each side is ONE path from its beginning to its end: at a seam between two walls the game pushed whoever stood there over the brink.
  * And they end BEFORE the far brink: a hand's breadth into the island they stood in the way of whoever turned back there, like posts nobody can see.
@@ -256,13 +256,13 @@ checkpoint(5, LAP, L1, 'the cliff');
 torch(-3.4, 0, cliffIn.s - 4); torch(3.2, LAP, L1 - 2.2, 1.5); torch(12, LAP, L1 - 2, 1.5); brazier(9, LAP, L1 + 2);
 trail(LAP, [1, L1 + 3.2], [3, L1], [spit.e - 1, L1]);
 
-// THE SWELL (east): five lifts, the third the highest, and the wave runs up them at his pace.
+// THE SWELL (east): five lifts, each higher than the one before it. The third swings the farthest, and the wave runs through them at his pace.
 phrase('swell', 'The swell');
 const runwayY = 6;
 let x = r(spit.e + GAP + HALF.w), from: Spot = [spit.e, LAP, L1];
 [1, 2, 3, 2, 1].forEach((amp, k) => {
   const y = 1.1 * (k + 1); stone(`Swell ${k + 1}`, x, y, L1, 'y', amp, k, SEEN_FROM_THE_SIDE); over(from, [x - HALF.w, y, L1]); from = [x + HALF.e, y, L1];
-  // Nobody comes near the life from anywhere but the top of the highest stone. Then it is one good jump away.
+  // Nobody comes near the life from anywhere but the top of the stone that swings the farthest. Then it is one good jump away.
   if (k === 2) crate('life', x, y + amp + 5.9, L1, 'The crest: a life');
   x = r(x + HOP);
 });
@@ -347,7 +347,7 @@ crate('tnt', FIVE, footY + LEVEL_LID, match, 'The match'); crate('multihit', FIV
 const bridgeEnd = rowNorth(striped - 4.3, FIVE, footY + LEVEL_LID, wood(6), 'The bridge that five bounces count in', { outline: true, grp: COUNT });
 over([FIVE, footY, match], [FIVE, footY, striped], 3, 2.6); for (const up of [1.6, 2.6, 3.6]) fruit(FIVE, footY + up, striped);
 crag(FIVE - 4.6, footY - .4, foot.n - 6); crag(FIVE - 4.2, footY - .4, foot.n - 14);
-const BROAD = 6.1, broad = { n: RIM[STONE].N * BROAD, s: RIM[STONE].S * BROAD }, balconyFront = r(bridgeEnd - .35), between = r((foot.n - balconyFront - 2 * (broad.n + broad.s)) / 3); // (broader stones than anywhere, and three gaps of the usual width)
+const BROAD = 6.1, broad = { n: RIM[STONE].N * BROAD, s: RIM[STONE].S * BROAD }, balconyFront = r(bridgeEnd - .35), between = r((foot.n - balconyFront - 2 * (broad.n + broad.s)) / 3); // (broader stones than anywhere, and three gaps of about the usual width)
 z = r(foot.n - between - broad.s); let ledge: Spot = [X5 + 3.8, footY, foot.n];
 [.6, .9].forEach((up, k) => { stone(`Slow lift ${k + 1}`, X5 + 3.8, footY + up, z, 'y', 1.2, k, { s: [BROAD, 4.6, BROAD] }); over(ledge, [X5 + 3.8, footY + up, z + broad.s]); ledge = [X5 + 3.8, footY + up, z - broad.n]; z = r(z - broad.n - between - broad.s); });
 // THE BALCONY: a parapet across the way, and to the right a shelf with a robot on it. Goods outwards: one Spin for the box it holds out,
@@ -384,11 +384,11 @@ trail(yardY, [yardQuay.w + 2.4, L5], [X7 - 3, L5], [X7, L5 - 2.6]);
 
 // THE NAVE (north): a quick rock, a stone, a quick rock, a stone, each a hop. Beside them, on the right, a row of green lamps to
 // the far end, and TNT at its head on a stone of its own. Jumped on, it gives him three seconds; then the lamps go off one after the other, half a beat apart, a little
-// faster than he runs, 5.6 m from the middle of his way: a lamp reaches 3.25 m, and the rocks two and a half. The last one fires the !, and on the stone at the end a gate
+// faster than he runs, 5.75 m from the middle of his way: a lamp reaches him at 3.25 m, and the rocks are two and a half wide on that side. The last one fires the !, and on the stone at the end a gate
 // of four stands ready for one Spin.
 phrase('nave', 'The nave');
 stack(X7 + 5.4, yardY + LAP, L5 - 9.4, ['tnt', 'wood', 'life'], 'Eat it from the top');
-const FUSE = switchFor('what the fuse fills in'), LAMPS = 10, LAMP_STEP = 2.5, lampX = r(X7 + 5.6), head = r(yard.n - 1.9);
+const FUSE = switchFor('what the fuse fills in'), LAMPS = 10, LAMP_STEP = 2.5, lampX = r(X7 + 5.75), head = r(yard.n - 1.9);
 isle('The nave: the stone of the fuse', STONE, lampX, yardY - LAP, r(head - .3), 4.2, 5.2, 6); // (out over the brink, or every lamp would go off behind his back)
 crate('tnt', lampX, yardY + LAP, head, 'The head of the fuse');
 for (let i = 1; i <= LAMPS; i++) { const at = head - LAMP_STEP * i; crate('nitro', lampX, yardY + (at > yard.n - .3 ? LAP : -.3), at, 'A lamp of the fuse'); }

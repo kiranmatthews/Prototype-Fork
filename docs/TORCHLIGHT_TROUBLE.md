@@ -15,8 +15,8 @@ Two rules hold it together:
 
 The last part puts both together in a wheel that can be ridden, with the crystal in its eye.
 
-The course goes about 880 m. A clean run takes the route bot @CLEAN@ s, one with all 120 boxes and the crystal @ALL@ s, and the
-stopwatch reads @WATCH@ s for the clean one (gold is 115 s). There are 12 checkpoints and 12 enemies; the bonus room (the Fuse
+The course goes about 880 m. A clean run takes the route bot 113 s, one with all 120 boxes and the crystal 201 s, and the
+stopwatch reads 90 s for the clean one (gold is 105 s). There are 12 checkpoints and 12 enemies; the bonus room (the Fuse
 Store, unchanged) holds 20 more boxes.
 
 ## One camera
@@ -36,7 +36,7 @@ from 15 m. At a corner nothing changes but the way the runner goes in the pictur
 | The gate stones, east to north | a wall of rock at the right, and a doorway between two posts with fires on them |
 | The balcony, north to east | a parapet across the way, a shelf to the right with a robot on it |
 | The yard, east to north | the quay opens to a wide yard, and rocks blink at its far side |
-| The great wall, north to east | twenty metres of rock, a spit to the right |
+| The great wall, north to east | nine metres of rock, a spit to the right |
 | The lantern, east to north | the ground ends at the right under the tallest flame so far |
 | The plank, north to east | two boulders ahead, a beam to the right |
 | The terrace, east to north | a round field, and the avenue of lamps beyond it |
@@ -64,12 +64,13 @@ How it is done, for whoever changes it:
 ## The score
 
 A **beat** is 28 steps of the simulation (0.467 s), as at [the pier](PIER_PRESSURE.md): 4.2 m at a run. A jump and the run to
-the next one take two (8.4 m). Everything that moves has a round of eight; the wheel has sixteen.
+the next one take two (8.4 m). Whatever slides, rises or swings has a round of eight, the wheel one of sixteen. A rock that takes
+turns is there for four beats and gone for four, a quick one there for three and gone for one.
 
 | # | Phrase | What is strung together | Beats |
 |---|---|---|---|
 | 1 | The snake (N) | the drum: two rocks beside the start take turns, a box over one, a life over the other, nothing to lose; stacks of one, two, three, a fire across from each; four stones that slide across the way, all alike, so that running straight on is enough, a box over the places where two of them turn back; the crab that is a ball, a wall of six, and four more boxes on the cliff | a Spin every 1, a landing every 2 |
-| 2 | The swell (E) | five lifts, the third the highest, and the wave runs up them at a runner's pace; a life over the crest; a thorn on the quay, and the first TNT in a heap left of the way | a landing every 2 |
+| 2 | The swell (E) | five lifts, each higher than the last, and a wave runs through them at a runner's pace; a life over the third, which swings the farthest; a thorn on the quay, and the first TNT in a heap left of the way | a landing every 2 |
 | 3 | The zipper (N) | three pairs of rocks that take turns and share the two metres in the middle: straight on is right whatever they do; a stone that stays, with a box of five hits to watch them by; then a single one, there for six beats and gone for two | a landing every 2 |
 | 4 | The drawbridge (E) | TNT on the brink is the step up to three bars; it goes off during the ride, and the outlines behind the last bar become a line of five boxes: Grind, held on, takes them all. Over the doorway hangs a lintel of five more, whose `!` stands on the right post | 3 a bar |
 | 5 | The crossing (N) | out between the gate stones over two sliding stones and a bar that sways with them; three boxes right across the way for the board to burst, and a beat after them the checkpoint | 2, 2, 3½ on the bar |
@@ -85,10 +86,10 @@ the next one take two (8.4 m). Everything that moves has a round of eight; the w
 **A question at a time.** The zipper's single rock, the nave's two and the encore's one ask the same: when do I go? Each stands
 alone between stones that stay, because from a rock that goes nobody has the time to look at the next one. They are there for
 three quarters of their round, and whoever goes when the ghost fills in is right every time. What changes is the speed: a round
-of eight beats, of four, and of four seen from a lift.
+of eight beats first, then of four, then of four seen from a lift.
 
-**The clocks are set for whoever comes.** From the ropes on, every clean ride reaches a passage at the same beat, because the
-ropes bring it into step. `LATE` in the level holds one number per passage, the beats it runs behind the level's clock, so that
+**The clocks are set for whoever comes.** A clean ride falls into step with the clock where it has to wait, at the first rope at
+the latest, and from there on every ride reaches a passage at the same beat. `LATE` in the level holds one number per passage, the beats it runs behind the level's clock, so that
 the rope is in reach, the quick rock there and the wheel's stone on its way up when a clean ride arrives. Change the length of
 the way before one of them and its number has to be found again: `node tools/torchlight-trouble-bot.mjs --clocks` prints the beat
 at which rides reach each checkpoint and where they wait.
@@ -101,8 +102,8 @@ beat later. No stretch in a clean ride is without a take-off, a landing, a Spin 
 - **What moves follows, what burns opens.** The first TNT (the runway) is an offer: 2.3 m left of the way, out of reach of a
   Spin in passing. The second is a step on the way and fills in what is about to be ridden. The third counts. The fourth runs
   alongside. The last is lit from far away, by a robot.
-- **Outlines are always in the picture before their `!` is**, and the `!` stands beside the way, never on it: it turns to steel
-  and stays.
+- **Outlines are in the picture before their `!` is**, and the `!` stands beside the way, never on it: it turns to steel and
+  stays. The first one is the exception: by the time the ride brings the place into the picture, the fuse has made it boxes.
 - **Nothing is owed.** Every phrase can be passed without its puzzle: the bars without the TNT, the lifts beside the bridge that
   counts, the nave without its fuse, the scales without a Spin, the avenue on foot.
 - **Five hits last as long as a fuse** (195 steps against 180, and an outline is solid 15 after that). In a time trial a five-hit
@@ -114,8 +115,8 @@ beat later. No stretch in a clean ride is without a take-off, a landing, a Spin 
 - **A thrown enemy flies from the runner through the enemy**, at 42 m/s and up to a man's height, and breaks what lies within a
   metre and a half of its path. So the robots stand where there is room for a second Spin before the brink, the last one in line
   with its checkpoint, and the avenue lies 90 cm higher than the terrace, just where the robot flies by then.
-- **Lamps.** A Nitro takes the next one with it if that stands within 3.25 m, and a runner at the same distance. In the nave
-  they stand 2.5 m apart and 5.6 m from the middle of the way: the rocks beside them are 2.5 m wide to either side, so nobody
+- **Lamps.** A Nitro takes the next one with it within 3.35 m, and a runner within 3.25 m. In the nave
+  they stand 2.5 m apart and 5.75 m from the middle of the way: the rocks beside them are 2.5 m wide to either side, so nobody
   on a rock is in reach. The row begins beyond the yard's brink, or it would go off behind the runner's back. In the avenue
   whoever does not want the fire goes over the TNT and two boxes, lid to lid, and is down 1.9 s after lighting it.
 - **The crystal** stands in the eye of the wheel, on a rock that is there for four beats and gone for four. The wheel brings a
