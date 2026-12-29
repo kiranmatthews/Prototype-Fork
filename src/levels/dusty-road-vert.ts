@@ -1,19 +1,70 @@
 import type { CustomComponent } from '../level';
 import { desertPlantSize, isDesertCactus, type DesertPlantKind } from '../desertPlants';
+import { desertRockFooting } from '../desertGrounding';
 
 type Point = [number, number, number];
 const Z = 722, DEPTH = 7, BASE = 332, TURN = -32;
 export const DUSTY_START: Point = [-204, 364.12, Z];
 export const DUSTY_ROAD_ENTRY = 676;
 
-// A shelf across the head of the canyon. The trestle curves out over the same
-// excavation as the old launch. Leave the far ridge standing behind the pipes.
-export function vertShelf(x: number, z: number, ground: number): number {
-  if (z <= 652 || x < -260 || x > 58) return ground;
+// Leave the original trail and the walls immediately around it alone. Beyond
+// them, the ridge used to stand above the side camera and fill its entire view.
+export function vertShelf(x: number, z: number, ground: number, trailDistance: number): number {
+  if (z <= 310 || x < -300 || x > 58) return ground;
   const ease = (t: number) => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t);
-  const cut = ease((z - 652) / 47) * ease((x + 260) / 40) * ease((58 - x) / 43);
+  const crossing = ease((z - 652) / 47) * ease((x + 260) / 40) * ease((58 - x) / 43);
+  const valley = ease((z - 310) / 155) * ease((x + 300) / 38) * ease((-x - 14) / 32) * ease((trailDistance - 25) / 25);
   const shelf = 335 + 2 * Math.cos(x / 15) + 1.4 * Math.sin(z / 8) + Math.max(0, -x - 36) * .07;
-  return ground + cut * (Math.min(shelf, ground) - ground);
+  const ridge = 294 + 12 * Math.cos(x / 29 + z / 37) + 8 * Math.sin(z / 16 - x / 39);
+  const lower = ridge + (shelf - ridge) * ease((z - 631) / 68);
+  const backdrop = ground + valley * Math.min(0, lower - ground);
+  return backdrop + crossing * Math.min(0, shelf - backdrop);
+}
+
+type Profile = (depth: number) => [number, number][];
+
+// Painted timber facing on the exposed south edge. Bands follow the radius
+// of the actual transition. Mitre them into the deck or stop at a shared
+// spine, so neighbouring walls never draw on top of one another.
+function facing(add: (c: CustomComponent) => void, name: string, profile: Profile): void {
+  const front = Z + DEPTH / 2 + .03;
+  const strip = (top: number, bottom: number | null, color: string, emissive: string) => {
+    const a = profile(top), b = bottom === null ? a.map(([x]) => [x, BASE]) : profile(bottom);
+    const vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
+    for (let k = 0; k < a.length; k++) {
+      const i = 2 * k;
+      for (const [x, y] of [a[k], b[k]]) {
+        vertices.push(x, y, 0);
+        uvs.push(x / 3, y / 3);
+      }
+      if (i) indices.push(i - 2, i - 1, i, i, i - 1, i + 1);
+    }
+    add({ t: 'mesh', p: [0, 0, front], vertices, indices, uvs, solid: false, castShadow: false,
+      tex: bottom === null ? 'plank' : 'solid', color, emissive, nm: name + ' · fascia' });
+  };
+  strip(.01, .12, '#fee6aa', '#c28249');
+  strip(.12, .59, '#1eacb1', '#0a5559');
+  strip(.59, .72, '#fff2b5', '#ebb36b');
+  strip(.72, .96, '#e4592e', '#932712');
+  strip(.96, 1.12, '#613329', '#2a1215');
+  strip(1.12, null, '#dc9f6c', '#492319');
+
+  const points = profile(.35), vertices: number[] = [], indices: number[] = [];
+  let next = 1;
+  for (let i = 1; i < points.length; i++) {
+    const [x, y] = points[i - 1], dx = points[i][0] - x, dy = points[i][1] - y, length = Math.hypot(dx, dy);
+    for (; next < length; next += 2) {
+      const j = vertices.length / 3;
+      for (let k = 0; k < 6; k++) {
+        const a = k * Math.PI / 3;
+        vertices.push(x + dx * next / length + .071 * Math.cos(a), y + dy * next / length + .071 * Math.sin(a), 0);
+        if (k > 1) indices.push(j, j + k - 1, j + k);
+      }
+    }
+    next -= length;
+  }
+  add({ t: 'mesh', p: [0, 0, front + .018], vertices, indices, solid: false, castShadow: false,
+    tex: 'solid', color: '#ffc977', emissive: '#cc8b47', nm: name + ' · brass studs' });
 }
 
 /** Copings are specified by their west lip. A bare lip shares its exact
@@ -22,40 +73,35 @@ export function dustyVert(ground: (x: number, z: number) => number): CustomCompo
   const parts: CustomComponent[] = [];
   const add = (c: CustomComponent) => parts.push({ grp: 3, ...c });
   const fruit = (x: number, y: number, z = Z) => add({ t: 'wumpa', p: [x, y, z] });
-  const deck = (from: number, to: number, y: number, nm: string) => {
+  const deck = (from: number, to: number, y: number, nm: string, footing = false) => {
     add({ t: 'platform', p: [(from + to) / 2, (BASE + y) / 2, Z], s: [to - from, y - BASE, DEPTH],
       tex: 'desert-sandstone', color: '#efba8c', nm });
+    if (!footing) facing(add, nm, d => [[from, y - d], [to, y - d]]);
   };
   const pipe = (nm: string, west: number, top: number, flat: number, down: number, up: number,
-    apron: [number, number]) => {
+    apron: [number, number], adjoiningRadius = 0) => {
     const floor = top - down, centre = west + down + flat, east = centre + flat + up;
-    deck(west - apron[0], east + apron[1], floor - .06, nm + ' · sandstone footing');
+    deck(west - apron[0], east + apron[1], floor - .06, nm + ' · sandstone footing', true);
     add({ t: 'vertramp', p: [centre, floor, Z], len: DEPTH, vkind: 'half', sideOn: true,
       w: flat, rise: Math.max(down, up), wallRise: [down, up], wallDeck: apron,
       tex: 'pavement', color: '#ffdca5', nm });
 
-    // Glazed bands on the exposed section trace the riding surface, including
-    // its straight landings. Keep both the contact and the lip wholly analytic.
-    const edge: [number, number, number, number][] = [];
-    if (apron[0]) edge.push([west - apron[0], top, 0, 1]);
-    for (const side of [-1, 1]) {
-      const radius = side < 0 ? down : up;
-      for (let j = 0; j <= 20; j++) {
-        const a = (side < 0 ? 20 - j : j) * Math.PI / 40, s = Math.sin(a), c = Math.cos(a);
-        edge.push([centre + side * (flat + radius * s), floor + radius * (1 - c), -side * s, c]);
+    facing(add, nm, d => {
+      const edge: [number, number][] = [];
+      if (apron[0]) edge.push([west - apron[0], top - d]);
+      for (const side of [-1, 1]) {
+        const radius = side < 0 ? down : up, decked = side < 0 ? apron[0] : apron[1];
+        // Intersection of the two offset circles at an asymmetric spine.
+        const join = d * (radius - adjoiningRadius) / (radius + adjoiningRadius);
+        const outer = radius + d, end = decked ? Math.acos(d / outer) : Math.asin((radius + join) / outer);
+        for (let i = 0; i <= 22; i++) {
+          const a = end * (side < 0 ? 22 - i : i) / 22;
+          edge.push([centre + side * (flat + outer * Math.sin(a)), floor + radius - outer * Math.cos(a)]);
+        }
       }
-    }
-    if (apron[1]) edge.push([east + apron[1], floor + up, 0, 1]);
-    for (const [start, end, color] of [[.06, .52, '#166269'], [.52, .66, '#ffe8a0'], [.66, .84, '#ca4d28']] as const) {
-      const vertices: number[] = [], indices: number[] = [];
-      for (const [x, y, nx, ny] of edge) {
-        const i = vertices.length / 3;
-        for (const d of [start, end]) vertices.push(x - nx * d, y - ny * d, 0);
-        if (i) indices.push(i - 2, i - 1, i, i, i - 1, i + 1);
-      }
-      add({ t: 'mesh', p: [0, 0, Z + DEPTH / 2 + .025], vertices, indices, solid: false, doubleSided: true,
-        castShadow: false, tex: 'solid', color, nm: nm + ' · painted rim' });
-    }
+      if (apron[1]) edge.push([east + apron[1], floor + up - d]);
+      return edge;
+    });
 
     // A low string follows the wheels. The pair hanging over the exit
     // marks the moment to press Jump with Right still held.
@@ -75,8 +121,8 @@ export function dustyVert(ground: (x: number, z: number) => number): CustomCompo
   add({ t: 'clock', p: [-209, 364, Z], nm: 'Time trial · back of the start deck' });
   const lip = pipe('Sun cup · first drop', -195, 364, 2.5, 3.5, 3.5, [4, 5]);
   deck(lip.x + 5, -172, lip.y, 'First rollout');
-  const spine = pipe('Saddle · pump up', -168, lip.y, 2, 3.5, 5.5, [4, 0]);
-  const plunge = pipe('Saddle · deep transfer', spine.x, spine.y, 3.25, 7, 3.5, [0, 5]);
+  const spine = pipe('Saddle · pump up', -168, lip.y, 2, 3.5, 5.5, [4, 0], 7);
+  const plunge = pipe('Saddle · deep transfer', spine.x, spine.y, 3.25, 7, 3.5, [0, 5], 5.5);
   deck(plunge.x + 5, -128, plunge.y, 'Ridge before the wash');
   const wash = pipe('Dry wash · long trough', -124, plunge.y, 11, 7, 4, [4, 5]);
   for (let x = -116; x < -95; x += 3) fruit(x, plunge.y - 6);
@@ -88,8 +134,8 @@ export function dustyVert(ground: (x: number, z: number) => number): CustomCompo
   for (let i = 0; i <= 4; i++) fruit(-117 + i * 3, plunge.y + .65 - i * 15 / 14);
 
   deck(wash.x + 5, -82, wash.y, 'Last launch deck');
-  const ridge = pipe('Twin fins · first wall', -78, wash.y, 2.5, 4, 5, [4, 0]);
-  const exit = pipe('Twin fins · eight metre drop', ridge.x, ridge.y, 2.75, 8, 3.5, [0, 6]);
+  const ridge = pipe('Twin fins · first wall', -78, wash.y, 2.5, 4, 5, [4, 0], 8);
+  const exit = pipe('Twin fins · eight metre drop', ridge.x, ridge.y, 2.75, 8, 3.5, [0, 6], 5);
   deck(exit.x + 6, TURN, exit.y, 'Runout to the timber bend');
 
   // Keep the entire crossing on one plane, including its high grind.
@@ -98,8 +144,8 @@ export function dustyVert(ground: (x: number, z: number) => number): CustomCompo
     invisible: true, containment: true, nm: 'Vert play plane' });
   add({ t: 'wall', p: [-212.3, BASE, Z], s: [.6, 80, DEPTH], invisible: true, containment: true, nm: 'Mesa edge' });
   add({ t: 'camnode', p: [-126, 363, Z], s: [222, 114, 31], cameraView: true, cameraPresentationOnly: true,
-    cameraPosition: [-126, 367, Z + 31], cameraTarget: [-126, 363, Z], cameraFollowDistance: 32,
-    cameraKeepDistance: true, cameraTelephoto: true, cameraFov: 29, cameraFollowLead: .21, radius: 12,
+    cameraPosition: [-126, 366.4, Z + 31], cameraTarget: [-126, 363, Z], cameraFollowDistance: 32,
+    cameraKeepDistance: true, cameraTelephoto: true, cameraFov: 33.5, cameraFollowLead: .32, radius: 12,
     nm: 'Rim profile · view from the south' });
 
   // Right and Up both follow the curving trestle. The camera swings behind
@@ -124,11 +170,16 @@ export function dustyVert(ground: (x: number, z: number) => number): CustomCompo
   }
 
   // Reuse the canyon's own formations and planting, entirely behind play.
-  for (const [x, h, width, yaw] of [[-215, 32, 14, 35], [-178, 28, 10, 61], [-146, 35, 14, 20],
-    [-139, 25, 7, 35], [-120, 23, 8, 100], [-84, 38, 15, 80], [-75, 24, 8, 12], [-50, 26, 8, 35]]) {
-    const z = Z - 18;
-    add({ t: 'decor', dkind: width > 10 ? 'deserthoodoofluted' : 'deserthoodoocap',
-      p: [x, ground(x, z) - 5, z], s: [width, h, width * .82], yaw, scenerySolid: true, nm: 'Rim skyline' });
+  for (const [x, z, h, w, yaw] of [
+    [-215,704,32,14,35], [-178,704,28,10,61], [-146,704,35,14,20], [-139,704,25,7,35],
+    [-120,704,23,8,100], [-84,704,38,15,80], [-75,704,24,8,12], [-50,704,26,8,35],
+    [-188,681,45,13,50], [-196,676,38,7,12], [-156,655,60,19,86],
+    [-104,679,41,12,12], [-99,678,33,6,100], [-61,672,50,12,31],
+    [-219,609,86,28,71], [-133,593,72,23,122], [-83,623,75,22,45],
+  ]) {
+    const y = desertRockFooting(ground, x, z, w, w * .82, yaw);
+    add({ t: 'decor', dkind: w > 18 ? 'deserthoodootwins' : w > 10 ? 'deserthoodoofluted' : 'deserthoodoocap',
+      p: [x, y, z], s: [w, h, w * .82], yaw, scenerySolid: true, nm: 'Rim skyline' });
   }
   const garden = (kind: DesertPlantKind, x: number, y: number, height: number, yaw: number) =>
     add({ t: 'decor', dkind: kind, p: [x, y - .26, Z - 3], s: desertPlantSize(kind, height),

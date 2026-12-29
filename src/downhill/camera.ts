@@ -82,6 +82,7 @@ export interface DownhillSubject {
   readonly bounds: THREE.Box3 | null;
   /** Who and what else is on the road. */
   readonly traffic: RoadTraffic | null;
+  readonly crates?: readonly { alive: boolean; box: THREE.Box3 }[];
 }
 
 export class DownhillCamera {
@@ -91,6 +92,7 @@ export class DownhillCamera {
   readonly aim = new THREE.Vector3();
   private readonly spot: RoadSpot = { s: -1, u: 0 };
   private readonly far: RoadSpot = { s: -1, u: 0 };
+  private readonly stack: RoadSpot = { s: -1, u: 0 };
   private back = 0; private up = 0; private aside = 0; private u = 0; private above = 0; private stood = 0;
   /** The slide it has come round to: how much of it, + to his right. */
   private slid = 0;
@@ -146,6 +148,26 @@ export class DownhillCamera {
       this.sides.set(cart, side);
       const short = side * (cart.u - u) + wide / 2 + K.clear;
       if (short > 0) to = side > 0 ? Math.max(to, u + short * near) : Math.min(to, u - short * near);
+    }
+    return to - u;
+  }
+
+  /** A tuck puts the lens beside the rider, right at the height of the
+   * second box in a supply stack. Come inside that row before passing it. */
+  private pastStacks(road: DownhillRoad, crates: NonNullable<DownhillSubject['crates']>, eye: THREE.Vector3, line: number): number {
+    const { s, u } = this.far;
+    let to = u;
+    for (const { alive, box } of crates) {
+      if (!alive) continue;
+      const x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2;
+      if ((x - eye.x) ** 2 + (z - eye.z) ** 2 > 26 ** 2) continue;
+      const { s: at, u: across } = road.locate(x, z, s, this.stack, 30);
+      const height = box.min.y - road.height(at);
+      if (height < .6 || height > 2.5 || at < s - 6 || at > s + 24) continue;
+      const near = smooth(24, 8, at - s) * smooth(-6, -1, at - s);
+      const side = line < across ? -1 : 1;
+      const clear = mix(u, across + side * 1.25, near);
+      to = side < 0 ? Math.min(to, clear) : Math.max(to, clear);
     }
     return to - u;
   }
@@ -237,7 +259,9 @@ export class DownhillCamera {
     // WHOEVER ELSE IS THERE. A cart he has just gone by is beside the lens a moment later.
     road.locate(eye.x, eye.z, behind, this.far);
     const w = smooth(0, 1, this.fall);
-    const over = rider.traffic ? this.past(rider.traffic, this.far.s, this.far.u, u, v * (1 - w)) : 0, most = snap ? Infinity : DOWNHILL_SHOT.overMost * dt;
+    const over = rider.traffic ? this.past(rider.traffic, this.far.s, this.far.u, u, v * (1 - w))
+      : rider.crates ? this.pastStacks(road, rider.crates, eye, u) * (1 - w) : 0;
+    const most = snap ? Infinity : DOWNHILL_SHOT.overMost * dt;
     this.over += clamp(go(this.over, over, 11) - this.over, -most, most);
     if (Math.abs(this.over) > 1e-4) {
       const b = road.heading(this.far.s), x = Math.cos(b) * this.over, z = Math.sin(b) * this.over, k = .6 * (1 - w);

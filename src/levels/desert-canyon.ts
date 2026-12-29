@@ -8,6 +8,7 @@ import {desertRockFooting} from '../desertGrounding';
 import {stitchDesertTerrain} from '../desertTerrainSeams';
 import {DESERT_SUN_DIRECTION} from '../desertLighting';
 import {DUSTY_START,DUSTY_ROAD_ENTRY,dustyVert,vertShelf} from './dusty-road-vert';
+import {finishChequers} from './finish-chequers';
 
 type Point=[number,number,number];
 /** User replay 2026-11-07T18-58-38, recovered from Sunset Promontory after
@@ -162,7 +163,7 @@ export function desertGround(x:number,z:number):number{
   // The distant basin opens gradually around the canyon's shoulders. A hard
   // z=-2100 switch made a several-hundred-metre vertical cut visible ahead.
   const vistaBlend=Math.max(smooth(-2250,-2420,z),smooth(-1750,-2250,z)*smooth(300,500,Math.abs(x)));
-  return vertShelf(x,z,mix(ground,vistaGround(),vistaBlend));
+  return vertShelf(x,z,mix(ground,vistaGround(),vistaBlend),near.distance);
 }
 
 export const DESERT_BONUS_STATION=DESERT_VISTA_START+848;
@@ -444,7 +445,7 @@ function fence(a:number,b:number,side:number){
     // was centred on the first post, leaving holes at bends and on descents.
     const dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2];
     add({t:'mesh',p,vertices:[0,0,0,dx,dy,dz,dx,dy+1.25,dz,0,1.25,0],indices:[0,1,2,0,2,3],
-      solidSides:true,invisible:true,edgeGrinding:false,grp:40,nm:'Race fence contact'});
+      solidSides:true,doubleSided:true,invisible:true,edgeGrinding:false,grp:40,nm:'Race fence contact'});
   }
 }
 fence(core(9),core(49),-1);fence(core(330),core(384),-1);fence(core(428),core(481),-1);fence(core(575),core(632),1);fence(core(745),core(780),-1);
@@ -466,8 +467,12 @@ for(let i=0;i<DESERT_CHECKPOINTS.length;i++){
 // the middle of each short fillet and make the downhill grip pulse.
 for(let s=0;s<DESERT_LENGTH;s+=6)add({t:'camnode',p:desertPoint(s),w:desertWidth(s),grp:51,nm:'Continuous descending camera lane'});
 add({t:'camnode',p:desertPoint(DESERT_LENGTH),w:desertWidth(DESERT_LENGTH),grp:51});
-const finish=desertPoint(DESERT_LENGTH-16);
-add({t:'gate',p:finish,yaw:desertYaw(DESERT_LENGTH-16),grp:50,nm:'Dusty Road finish'});
+const line=DESERT_LENGTH-16,finish=desertPoint(line),width=desertWidth(line);
+add({t:'gate',p:finish,yaw:desertYaw(line),w:width,invisible:true,grp:50,nm:'Dusty Road finish'});
+add(finishChequers(finish,50,16,(across,row)=>{
+  const s=line+row*.74,u=across*(desertWidth(s)/2-.15),p=desertPoint(s,u);
+  return [p[0]-finish[0],trailHeight(s,u)+.028-finish[1],p[2]-finish[2]];
+}));
 for(let s=115;s<DESERT_LENGTH-45;s+=57){const p=desertPoint(s);p[1]+=1;add({t:'wumpa',p,grp:50});}
 for(const s of [65,70,75,80]){const p=desertPoint(s);p[1]=352.6+Math.sin((s-65)/15*Math.PI)*1.6;add({t:'wumpa',p,grp:50,nm:'Boardwalk jump arc'});}
 add({t:'crystal',p:desertPoint(DESERT_LENGTH-30),grp:50,nm:'Canyon descent crystal'});

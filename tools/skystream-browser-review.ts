@@ -27,12 +27,15 @@ p.commitRenderStep=(...args:any[])=>{realCommit(...args);if(!pilot||finished||fa
  frame++;pilot.observe(p,g.getLevel());
  if(reviewMode==='fall'){
   const evidence=pilot.evidence;
-  if(evidence.departure===null&&!p.grounded&&p.state==='air')evidence.departure=frame;
+  if(evidence.departure===null&&p.downhill?.fall.active&&p.isBailing)evidence.departure=frame;
+  if(evidence.fade===null&&p.downhill?.fall.lost)evidence.fade=frame;
   if(evidence.death===null&&p.state==='dead'){evidence.death=frame;evidence.deathY=p.pos.y;}
   if(evidence.death!==null&&p.state!=='dead'&&!p.isBailing&&p.grounded){
    evidence.fallSeconds=(evidence.death-evidence.departure)*CONST.fixedStep;
    evidence.returnSeconds=(frame-evidence.departure)*CONST.fixedStep;
-   finished=true;if(evidence.returnSeconds>5)failed='Fall recovery exceeded five seconds';
+   finished=true;
+   if(evidence.departure===null||evidence.fade===null||!p.freeSkate||p.speed<13)failed='Expected a tumble, fade and rolling restart';
+   else if(evidence.returnSeconds>5)failed='Fall recovery exceeded five seconds';
   }
   if(frame>900)failed='Fall recovery timed out';
   return;
@@ -45,11 +48,8 @@ p.commitRenderStep=(...args:any[])=>{realCommit(...args);if(!pilot||finished||fa
 add('Run full route',()=>{g.gameFlow.hide();g.switchLevel('skystream');p.respawn(g.getLevel(),true);reviewMode='route';pilot=createSkystreamPilot(source);frame=0;finished=false;failed=null;});
 add('Test fall recovery',()=>{
  g.gameFlow.hide();g.switchLevel('skystream');p.respawn(g.getLevel(),true);reviewMode='fall';frame=0;finished=false;failed=null;
- pilot={evidence:{departure:null,death:null},observe:()=>{},sample:()=>{
-  if(pilot.evidence.death!==null)return {};
-  const direction=p.courseInputDirection(g.getLevel())??p.camDir,length=Math.hypot(direction.x,direction.z)||1;
-  return {moveX:-direction.z/length,moveY:direction.x/length,jumpHeld:true};
- }};
+ pilot={evidence:{departure:null,fade:null,death:null},observe:()=>{},
+  sample:()=>pilot.evidence.departure===null?{moveX:1,moveY:1}:{}};
 });
 add('Stop pilot',()=>{pilot=null;});
 for(const [i,cp]of source.SKYSTREAM_CHECKPOINTS.entries())add(`Sanctuary ${i+1}`,()=>{pilot=null;g.gameFlow.hide();p.respawn(g.getLevel(),true,false,{position:new THREE.Vector3(...cp).add(new THREE.Vector3(0,.1,0)),heading:new THREE.Vector3(0,0,-1)});});

@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {build} from 'esbuild';
 import {normalizeGameInput} from '../blockworks-runner.mjs';
+import {createCourseCameraHarness} from '../course-camera-harness.mjs';
 import {dustyPilot} from './ride.mjs';
 import {withSkateRuntime,makeInput} from '../jungle-cup-harness.mjs';
 const bundle=await build({entryPoints:['src/levels/desert-canyon.ts'],bundle:true,format:'esm',platform:'node',write:false});
@@ -91,15 +92,24 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
     const cf=p.inputBasis(level);
     return {moveX:(-dx*cf.z+dz*cf.x)/d*pace,moveY:(dx*cf.x+dz*cf.z)/d*pace};
   };
-  const ride=pilot=>{
+  const rig=await createCourseCameraHarness({THREE,server,p,l:level});
+  const ride=(pilot,openingOnly=false)=>{
     let input=makeInput(), frames=0;
+    const rider=new THREE.Vector3();
     for(;frames<30000&&p.state!=='finished';frames++){
       const next=normalizeGameInput(pilot.sample(),input);
       step(next);
       input=next;
       assert.ok(p.freeSkate&&!p.isBailing&&!['dead','gameover','hang'].includes(p.state),
         `Lost line at ${frames}: ${p.pos.toArray()} (${p.state})`);
-      if(p.downhill&&pilot.evidence.grind)break;
+      p.commitRenderStep(level);p.collapseRenderInterpolation();
+      rig.step(1/60);rig.camera.updateMatrixWorld(true);p.camDir.copy(rig.heading);
+      rider.copy(p.pos);rider.y+=1.3;rider.project(rig.camera);
+      assert.ok(Math.abs(rider.x)<.82&&Math.abs(rider.y)<.88&&Math.abs(rider.z)<=1,
+        'Rider lost from the shot at '+p.pos.toArray());
+      assert.ok(!level.crates.some(c=>c.alive&&c.box.containsPoint(rig.camera.position)),
+        'Camera passed through a supply stack at '+p.pos.toArray());
+      if(openingOnly&&p.downhill&&level.checkpoints[0].active)break;
     }
     return frames;
   };
@@ -107,7 +117,8 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
     p.respawn(level,true);
     assert.ok(p.freeSkate&&!p.downhill,'Start on the board in the side view');
     const high=dustyPilot(level,p,m,true);
-    assert.ok(ride(high)<1800&&high.evidence.grind&&high.evidence.walls===6,'High grind returns to the vert line');
+    assert.ok(ride(high,true)<1800&&high.evidence.grind&&high.evidence.walls===6,'High grind returns to the vert line');
+    assert.ok(p.downhill&&level.checkpoints[0].active,'The timber bend hands the rider to the first road checkpoint');
     p.respawn(level,true);
   }else{
     const s=m.DESERT_VISTA_START+20,q=new THREE.Vector3(...m.desertPoint(s));q.y+=.4;
@@ -135,16 +146,16 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
   assert.equal(p.state,'dead','Opening pit must trigger native death');
   p.respawn(level);assert.equal(p.speed,14);step(makeInput());
   assert.ok(p.grounded&&Math.hypot(p.pos.x-checkpoint.spawnPos.x,p.pos.z-checkpoint.spawnPos.z)<1,'Death must recover to the banked checkpoint');
-  // Ride the right shoulder in three places. The last crosses the native
-  // valley boundary during the tumble, before the ordinary bank timer ends.
+  // Ride the right shoulder in three places. A shelf of native rock catches
+  // the second fall. The third keeps descending into the valley.
   const road=level.downhillRoad;
-  for(const [s,deep] of [[800,false],[4400,true],[5010,true]]){
+  for(const [s,deep] of [[800,false],[4400,false],[5010,true]]){
     const position=road.place(s,0,new THREE.Vector3()),h=road.heading(s);
     position.y+=.1;
     p.respawn(level,true,false,{position,heading:new THREE.Vector3(Math.sin(h),0,-Math.cos(h))});
     let tumble=false,fade=false,death=false,returned=false;
     for(let i=0;i<620;i++){
-      step(normalizeGameInput(tumble?{}:{moveX:i>120?1:0,moveY:1}));
+      step(normalizeGameInput(tumble?{}:{moveX:i>84?1:0,moveY:1}));
       tumble ||= p.isBailing&&p.downhill?.fall.active;
       fade ||= p.downhill?.fall.lost;
       death ||= p.state==='dead';

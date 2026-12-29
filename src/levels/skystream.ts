@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CustomComponent, CustomLevelData } from '../level';
 import { SAVED_SLIPSTREAM_LEVEL } from './skystream-source';
 import { SKY_BRIDGE_LEVEL } from './sky-bridge';
+import { finishChequers } from './finish-chequers';
 import { createLoopMeshData, sampleLoop, type LoopShape } from '../loopRide';
 
 type P = [number, number, number];
@@ -174,7 +175,13 @@ for (const z of [-2146, -2160, -2240]) {
   lane.push(p);
   widths.set(p, 26);
 }
-add({t:'gate',p:SKYSTREAM_FINISH,grp:7});
+add({t:'gate',p:SKYSTREAM_FINISH,w:26,invisible:true,grp:7});
+// A final half-ring frames the entire court without painting the cloud or
+// putting a raised pad in the middle of the finish slide.
+add(finishChequers(SKYSTREAM_FINISH,7,40,(across,row)=>{
+  const a=across*Math.PI/2;
+  return [(15.5+.84*row)*Math.sin(a),(7.6+.84*row)*Math.cos(a)-.6,0];
+}));
 
 const partPoint = (name: string, t: number): P => { const p = SKYSTREAM_PARTS.find(part => part.name === name)!.points; return [...p[Math.round((p.length - 1) * t)]]; };
 export const SKYSTREAM_CHECKPOINTS: P[] = [[0, .2, -854], partPoint('Broken constellation launch', .3), partPoint('Falling feather switchbacks', .13), [80, -225, -1640], [164, -414, -1994]];
