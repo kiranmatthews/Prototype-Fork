@@ -18,6 +18,10 @@ const utu = { grin: 0, blink: 1, impact: 2, bruteHit: 3, lash: 4, torch: 5, brui
 // knocked off must not be back for a third of a second.
 const tide = { calm: 0, blink: 1, wince: 2, angry: 3, sore: 4, fury: 5, dazed: 6, out: 7 };
 
+// The hat goes with the fourth hit from the end, so what he does on either side of that is drawn twice.
+const hank = { sly: 0, blink: 1, gloat: 2, struck: 3, worried: 4, furious: 5, spent: 6, flying: 7,
+  bareGloat: 8, bareStruck: 9, worriedBlink: 10, out: 11 };
+
 function pose(cast: BossCast, hp: number): number {
   if (cast.id === 'utu') {
     const { b, l, r } = cast.hurt;
@@ -39,6 +43,16 @@ function pose(cast: BossCast, hp: number): number {
     if (hp <= 1) return tide.fury;
     return hp <= 4 ? tide.sore : hp <= 7 ? tide.angry : tide.calm;
   }
+  if (cast.id === 'hank') {
+    if (hp <= 0) {
+      const fate = cast.fate?.() ?? 'perched';
+      return fate === 'aloft' ? hank.flying : fate === 'landed' ? hank.spent : hank.out;
+    }
+    // On the end of the rider's wire he has other things to do than laugh.
+    if (hp <= 1) return hank.flying;
+    if (cast.gloat?.()) return hp <= 4 ? hank.bareGloat : hank.gloat;
+    return hp <= 2 ? hank.spent : hp <= 4 ? hank.worried : hp <= 7 ? hank.furious : hank.sly;
+  }
   if (hp <= 0) return luke.out;
   if (hp <= 1) return luke.fury;
   return hp <= 3 ? luke.weak : hp <= 6 ? luke.rage : luke.grin;
@@ -57,6 +71,8 @@ function recoil(cast: BossCast, hp: number, cel: number): number {
   }
   // (from his throne on he comes down on hard things, on his own weight)
   if (cast.id === 'tide') return hp < 4 ? tide.dazed : tide.wince;
+  // The one that takes his hat off is still to be seen on his head.
+  if (cast.id === 'hank') return hp <= 0 ? hank.flying : hp < 4 ? hank.bareStruck : hank.struck;
   // Keep his bruises and tooth gaps during the flinch. The last few
   // hits roll his eyes back before he can yell again.
   return hp <= 1 ? luke.dazed : hp <= 3 ? luke.weakBlink : luke.wince;
@@ -85,7 +101,7 @@ export class BossMeter {
   update(health: number, dt: number): void {
     this.time += dt;
     // Faster breathing when hurt, without jumping to another point in the cycle.
-    if (this.health > 0) this.breath += dt * (this.tired ? 4.9 : 3.3);
+    if (!this.down) this.breath += dt * (this.tired ? 4.9 : 3.3);
     const delta = this.health - health;
     const cel = pose(this.plate.cast, health);
     while (this.impacts.length && this.time - this.impacts[0].at >= .7) this.impacts.shift();
@@ -109,8 +125,20 @@ export class BossMeter {
     this.health = health;
   }
 
+  /** It is over with him. Hank has some way to fly first. */
+  get down(): boolean {
+    return this.health <= 0 && (this.plate.cast.id !== 'hank' || this.cel === hank.out);
+  }
+
+  /** What moves Hank besides his breath: laughter, or the wind. */
+  get antic(): 'laugh' | 'flutter' | null {
+    if (this.plate.cast.id !== 'hank') return null;
+    return this.cel === hank.gloat || this.cel === hank.bareGloat ? 'laugh' : this.cel === hank.flying ? 'flutter' : null;
+  }
+
   get tired(): boolean {
     const { id } = this.plate.cast;
+    if (id === 'hank') return this.cel === hank.worried || this.cel === hank.spent;
     if (id === 'utu') return this.cel === utu.exhausted || this.cel === utu.battered || this.cel === utu.panic;
     if (id === 'petra') return this.cel === petra.weak || this.cel === petra.panic;
     if (id === 'tide') return this.cel === tide.sore || this.cel === tide.fury;
@@ -134,6 +162,8 @@ export class BossMeter {
       if (id === 'tide' && this.cel === tide.calm) return tide.blink;
       if (id === 'luke' && this.cel === luke.grin) return luke.blink;
       if (id === 'luke' && this.cel === luke.weak) return luke.weakBlink;
+      if (id === 'hank' && this.cel === hank.sly) return hank.blink;
+      if (id === 'hank' && this.cel === hank.worried) return hank.worriedBlink;
     }
     return this.cel;
   }

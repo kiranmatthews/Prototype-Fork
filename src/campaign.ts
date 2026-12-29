@@ -392,9 +392,10 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'carlisle-coast': {name:'Carlisle Coast',levelId:'carlisle-coast',previewKey:'carlisle-coast',bonus:true,relicTime:500},
   'country-club': {name:'Country Club Circuit',levelId:'country-club',placeholder:true,inactive:true},
   'rooftop-relay': {name:'Hogsworth Harbour',levelId:'rooftop-relay',previewKey:'rooftop-relay'},
-  // Course, bonus room and assets deleted (17 December 2026); the slot stays on the map and in Level Select.
-  'maynard-course-4': {name:'Mayfield Mall',levelId:'mayfield-mall',placeholder:true},
-  // The next two open slots (17 November 2026). The sixth was reserved for a Maynard Quay boss; it now holds an
+  // The Maynard Quay boss. The slot was Mayfield Mall's (deleted 17 December 2026): the mall is gone and the fields are still
+  // there. As with Rusty Rails the fight has a level id of its own, and a clear of the mall does not count as a win over Hank.
+  'maynard-course-4': {name:'The Last Straw',levelId:'the-last-straw',previewKey:'the-last-straw',boss:true,relicTime:240},
+  // The next two open slots (17 November 2026). The sixth was once reserved for the boss of this island; it holds an
   // ordinary course, so clearing Powderkeg Peak opens Quagmire Caverns. Both keep their slot keys for saved progress.
   'maynard-course-5': {name:'Cinder Sanctum',levelId:'cinder-sanctum',previewKey:'cinder-sanctum',relicTime:220},
   'maynard-boss': {name:'Powderkeg Peak',levelId:'powderkeg-peak',previewKey:'powderkeg-peak',boss:false,relicTime:165},
@@ -890,6 +891,10 @@ function cloneSlots(
   return slots.map((save) => (save ? cloneSave(save) : null));
 }
 
+/** Bosses that took the slot of a deleted course, and its save key with it (Ghost Train's, Mayfield Mall's). A clear banked under
+ * such a key is a win only if it says whom it beat (`beaten`). The other bosses are older than that note, and need none. */
+const BOSSES_IN_COURSE_SLOTS: ReadonlySet<string> = new Set(['rusty-rails', 'the-last-straw']);
+
 function normalizeLevelProgress(value: unknown, levelId: string): CampaignLevelProgress {
   const raw = value && typeof value === "object"
     ? value as Partial<CampaignLevelProgress>
@@ -897,8 +902,8 @@ function normalizeLevelProgress(value: unknown, levelId: string): CampaignLevelP
   const trialTimes = normalizeTrialTimes(raw.trialTimes, raw.bestTime);
   const timeMedal = earnedTimeMedal(raw);
   return {
-    // A clear of the Ghost Train course, from before the boss took its slot, is not a win over the boss.
-    cleared: raw.cleared === true && (levelId !== 'rusty-rails' || raw.beaten === levelId),
+    // A clear of the course that was here before the boss is not a win over the boss.
+    cleared: raw.cleared === true && (!BOSSES_IN_COURSE_SLOTS.has(levelId) || raw.beaten === levelId),
     // Preserve banked awards on retired slots without counting them as goals.
     // Placeholder slots whose course was deleted keep the crystal the save already banked.
     crystal: raw.crystal === true && (campaignLevelById(levelId)?.inactive || campaignLevelById(levelId)?.placeholder || levelAllowsCrystal(levelId)),
@@ -967,7 +972,7 @@ function normalizeSave(value: unknown, slot: number): CampaignSaveV1 | null {
   const focus = savedLevel(raw.mapFocus === 'slipstream-2' || raw.mapFocus === 'chimeworks' ? 'slipstream' : raw.mapFocus);
   const last = savedLevel(raw.lastFinishedLevel);
   // (the deleted course again: what was last finished in that slot was not the boss)
-  const finished = last?.levelId === 'rusty-rails' && !levels[last.progressKey].cleared ? null : last;
+  const finished = last && BOSSES_IN_COURSE_SLOTS.has(last.levelId) && !levels[last.progressKey].cleared ? null : last;
   const rawLives =
     typeof raw.lives === "number" && Number.isFinite(raw.lives)
       ? Math.floor(raw.lives)

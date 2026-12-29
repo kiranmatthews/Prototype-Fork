@@ -149,8 +149,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/tunnelbore-tracks-greybox').then(module => (
       { level: module.TUNNELBORE_TRACKS_GREYBOX_LEVEL, bonus: module.TUNNELBORE_TRACKS_GREYBOX_BONUS })) },
+  // Its layout was drawn again in December 2026, and only that one is a coloured grey box.
   { id: 'carlisle-coast-greybox', name: 'Carlisle Coast (Grey Box)', parentKey: 'carlisle-coast',
     bonusName: 'Bonus: Springtide Skippers (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/carlisle-coast-greybox').then(module => (
       { level: module.CARLISLE_COAST_GREYBOX_LEVEL, bonus: module.CARLISLE_COAST_GREYBOX_BONUS })) },
   // Hogsworth Harbour's campaign entry keeps the progress key of its data name, Rooftop Relay.
@@ -182,9 +184,11 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     bonusName: 'Bonus: Caldera Counterweights (Grey Box)',
     load: () => import('./levels/guptus-eruptus-greybox').then(module => (
       { level: module.GUPTUS_ERUPTUS_GREYBOX_LEVEL, bonus: module.GUPTUS_ERUPTUS_GREYBOX_BONUS })) },
-  // Rolling Bones's campaign entry is the secret slot 'secret-4'.
+  // Rolling Bones's campaign entry is the secret slot 'secret-4'. Its layout was drawn again in December 2026: only that
+  // one is a night whose light is written along the road.
   { id: 'rolling-bones-greybox', name: 'Rolling Bones (Grey Box)', parentKey: 'secret-4',
     bonusName: 'Bonus: Moonbone Vault (Grey Box)',
+    outdated: edit => !edit.boulderChase?.light?.length,
     load: () => import('./levels/rolling-bones-greybox').then(module => (
       { level: module.ROLLING_BONES_GREYBOX_LEVEL, bonus: module.ROLLING_BONES_GREYBOX_BONUS })) },
 ];

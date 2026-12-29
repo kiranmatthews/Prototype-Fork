@@ -49,7 +49,11 @@ import { RoadTrafficView } from './downhill/trafficView';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
-import { SetPieces, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
+import { SkullShow } from './skullBoulder';
+import { stageSound } from './stageSounds';
+import { Storm, validBolt, validFlashName, type BoltData, type StormBolt } from './storm';
+import { crackle, thunder } from './thunder';
+import { SetPieces, Trigger, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
 import { conveyorTravel, fitConveyorChutes, type ConveyorChutes, type ConveyorLoad } from './conveyorChutes';
@@ -216,6 +220,7 @@ import type { BossEncounter } from './boss/encounter';
 import { TitanEncounter } from './boss/titanEncounter';
 import { UtuEncounter } from './boss/utuEncounter';
 import { GorgonEncounter } from './boss/gorgonEncounter';
+import { HankEncounter } from './boss/hankEncounter';
 import { TideEncounter } from './boss/tideEncounter';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
@@ -619,6 +624,7 @@ interface Torch {
   burn: number; // 0..1 — eased; a phase pad's torch dies as the pad goes ghost
   wantBurn: number; // what it's easing TOWARD (1 lit, 0 out)
   smokeT: number; // countdown to this torch's next puff (its own irregular clock)
+  cue?: { data: SetPieceCue; trigger: Trigger; cold: boolean; time: number }; // goes out at its cue, or stands dark until then
 }
 
 // A TIMED STEP that flips between real and not. Active: solid. Inactive: a
@@ -965,6 +971,7 @@ export interface CustomComponent {
     | "bonusplatform" // bonus-stage entrance: p = ground/base point, enter on the raised deck, to = return feet point
     | "worldmap" // campaign diorama: p/yaw move its frame; pts are local hub feet coordinates in campaign order
     | "tumblezone" // invisible ragdoll trigger: p center, s bounds
+    | "bolt" // lightning that strikes p, set off by its cue or on a beat (storm.ts)
     | "coastwall" // invisible continuous safety wall: p base, pts XZ path, w thickness, rise height
     | "mesh" // bounded authored triangle surface: local metre vertices, optional indices/normals/uvs/colors; s is a scale factor
     | "enemy" // patrols along X around p, range each way
@@ -1096,6 +1103,7 @@ export interface CustomComponent {
   tn?: number; // decor: which tint within the family
 
   lit?: boolean; // mover: carries a burning brazier (warm-iron deck, a moving light in the dark)
+  cold?: boolean; // torch with a cue: stands dark until the cue lights it (otherwise the cue blows it out)
   chutes?: boolean; // conveyor only. False leaves crates stationary at their authored heights.
   pickupLift?: boolean; // vertical box lift over a recessed floor. The two leaves open to collect a waiting rider.
   berms?: boolean; // terrain: kerbs + grindable lips down both edges
@@ -1185,6 +1193,8 @@ export interface CustomComponent {
   radius?: number; // camnode: lane corner radius · stone: the boulder's radius
   cue?: SetPieceCue; // mesh: one scripted move or burst, set off by the runner or a boulder · stone: rolls its `pts` (floor points) once at `speed`
   turning?: Turning; // mesh with solid:false: machinery that turns for ever about an axis through `p`
+  bolt?: BoltData; // bolt: its light, its height, the ring it burns into the road
+  seen?: string; // mesh with solid:false: in sight only while a bolt that `shows` this name lights the picture
   materialStyle?: "unity-sand" | "water" | "jungle-stream" | "crown-quartz"; // mesh only: registered material factory
   castShadow?: boolean; // mesh: visual overlays can receive light without casting onto their support
   emissive?: string; // bounded surface emission on EMISSIVE_COMPONENT_TYPES
@@ -1463,10 +1473,11 @@ export interface CustomLevelData {
   /** Source-authored boss, retained by editor copy/export/import. 'titan': the side-on fight on a stage
    * that the titan tilts, lifts and throws (src/boss/titanEncounter.ts). 'gorgon': the chase down a railway
    * after a gorgon's wagon, all of it ground (src/boss/gorgonEncounter.ts). 'utu-boys': the side-on fight on a slab
-   * three bikers drag down a highway (src/boss/utuEncounter.ts). 'king-tide': on foot, from stool to stool, on a sandbar
-   * the tide comes in over (src/boss/tideEncounter.ts). A boss's rounds start at the level's checkpoints,
-   * in order. */
-  encounter?: 'titan' | 'gorgon' | 'utu-boys' | 'king-tide';
+   * three bikers drag down a highway (src/boss/utuEncounter.ts). 'hank': the chase after a scarecrow under his own
+   * kite, by road and on the swing of the rider's (src/boss/hankEncounter.ts). 'king-tide': on foot, from stool to
+   * stool, on a sandbar the tide comes in over (src/boss/tideEncounter.ts). A boss's rounds start at the level's
+   * checkpoints, in order. */
+  encounter?: 'titan' | 'gorgon' | 'utu-boys' | 'hank' | 'king-tide';
   /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
@@ -1537,7 +1548,8 @@ export interface CustomLevelData {
   /** Scoped scenery materials; native Jungle rendering remains the default. 'greybox' draws every
    * scenery model in one flat untextured grey, for a development copy of a course. */
   jungleStyle?: 'painterly' | 'greybox';
-  /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. */
+  /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. One that does not also ask
+   * for `jungleStyle: 'greybox'` keeps its rope trampolines: orange nets in a frame of the pad's own colour, a pale ring in the middle. */
   greyboxColours?: boolean;
   /** Draw the plain blocks (`platform` and `wall` with `tex: "solid"`) by the cell instead of one by one: the same picture for far
    * fewer draw calls. Only the order of drawing changes, and that decides wherever depth cannot. So it asks for a level without two
@@ -3062,7 +3074,7 @@ export const CUSTOM_COMPONENT_TYPES = new Set<CustomComponent["t"]>([
   "ladder", "ropeladder", "rigging", "ropeswing", "gate", "clock", "comboorb", "colouredgem", "zone", "rope", "terrain",
   "woodpath", "trampoline", "speedpad", "trickgate", "trickrail",
   "returnportal", "grindosaurus", "thorn", "decor", "wumpa", "crystal",
-  "bonusplatform", "worldmap", "tumblezone", "coastwall", "mesh",
+  "bonusplatform", "worldmap", "tumblezone", "coastwall", "mesh", "bolt",
 ]);
 const VALID_CRATE_KINDS = new Set<NonNullable<CustomComponent["kind"]>>([
   "wood", "bouncy", "metalbounce", "metal", "nitro", "tnt",
@@ -3098,12 +3110,12 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "lit", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
   "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "dir", "gemColour",
-  "cue", "turning", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
+  "cue", "turning", "bolt", "seen", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => keys.has(key));
@@ -3374,7 +3386,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
   if (source.crateLayoutRevision !== undefined && source.crateLayoutRevision !== 1) return null;
-  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys' && source.encounter !== 'king-tide') return null;
+  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys' && source.encounter !== 'hank' && source.encounter !== 'king-tide') return null;
   if (source.atmosphere !== undefined && !validAtmosphere(source.atmosphere)) return null;
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
@@ -3556,7 +3568,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
-    "slip", "closed", "vert", "lit", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
+    "slip", "closed", "vert", "lit", "cold", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
@@ -3587,7 +3599,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   let breakableCount = 0;
   const dynamicKinds = new Set(["enemy", "crusher", "mover", "conveyor", "firetiki", "torch", "phasepad", "slotstep",
     "stone", "pendulum", "ladder", "ropeladder", "rigging", "ropeswing", "grindosaurus", "crumble",
-    "rope", "trickgate", "returnportal", "thorn", "spinbridge"]);
+    "rope", "trickgate", "returnportal", "thorn", "spinbridge", "bolt"]);
   for (const component of source.components) {
     // Keep ordinary meshes in older editor copies of the loose box stacks.
     if (component?.t === 'mesh' && 'sourceBox' in component) delete component.sourceBox;
@@ -3756,11 +3768,18 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (component.t === 'stone' && (component.cue !== undefined) !== (component.pts !== undefined)) return null;
     if (component.turning !== undefined && (component.t !== 'mesh' || component.solid !== false || !validTurning(component.turning) || component.breakable || component.outline ||
       source.toonPark !== undefined && component.paint !== undefined)) return null;
+    // A bolt is set off like a stone, or strikes on a beat. A body that only its light shows is scenery that nothing else moves or batches.
+    if ((component.t === 'bolt') !== (component.bolt !== undefined) || component.t === 'bolt' && !validBolt(component.bolt, component.cue)) return null;
+    if (component.seen !== undefined && (component.t !== 'mesh' || component.solid !== false || !validFlashName(component.seen) ||
+      component.cue || component.turning || component.breakable || component.outline || component.invisible || component.swimDepth !== undefined)) return null;
     if (component.cue !== undefined) {
-      if (component.t === 'stone') {
-        if (!validCue(component.cue, true) || component.pts!.some((point, i) => point.length !== 3 ||
+      if (component.t === 'bolt' || component.t === 'torch') {
+        if (!validCue(component.cue, true) || component.cue.hidden !== undefined || component.cue.holds) return null;
+      } else if (component.t === 'stone') {
+        if (!validCue(component.cue, true) || component.cue.holds || component.cue.visit || component.pts!.some((point, i) => point.length !== 3 ||
             i > 0 && Math.hypot(...point.map((value, k) => value - component.pts![i - 1][k])) < .01) || (component.speed ?? 20) <= 0) return null;
-      } else if (component.t !== 'mesh' || !validCue(component.cue) || component.breakable || component.outline || component.invisible ||
+      // (an unseen wall may stand in his way for a moment, if it goes)
+      } else if (component.t !== 'mesh' || !validCue(component.cue) || component.breakable || component.outline || component.invisible && (!(component.cue.to && component.cue.gone) || component.cue.holds) ||
         component.loopRadius !== undefined || component.cloudRoad || component.swimDepth !== undefined || component.bridgeSpan ||
         source.toonPark !== undefined && component.paint !== undefined ||
         component.cue.hidden && component.solid !== false && !component.cue.from) return null; // (a wall that nobody can see)
@@ -4228,7 +4247,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
             (component.w ?? 1) < .4 || (component.w ?? 1) > 3) return null;
         break;
       case "torch":
-        if ((component.rise ?? 2.2) < 0 || (component.w ?? 1) < 0.2)
+        if ((component.rise ?? 2.2) < 0 || (component.w ?? 1) < 0.2 || component.cold !== undefined && (typeof component.cold !== 'boolean' || !component.cue))
           return null;
         break;
       case "terrain":
@@ -5340,8 +5359,28 @@ export class Level {
       const ray = this.setPieceRay; ray.ray.origin.set(point.x, point.y + above, point.z); ray.far = above + below;
       return this.raycastGround(ray)[0]?.point.y ?? null;
     },
-    impact: (at, size, dust, quake, kind) => this.setPieceImpact(at, size, dust, quake, kind),
+    impact: (at, size, dust, quake, kind, sound) => { this.setPieceImpact(at, size, dust, quake, kind); if (sound) stageSound(sound, THREE.MathUtils.clamp(1.15 - at.distanceTo(this.playerPos) / 130, .12, 1)); },
   });
+  /** Lightning placed by the level: strokes, the light they throw, rings on the road, bodies seen only by them. */
+  private skullShow:SkullShow|undefined;
+  readonly storm = new Storm({
+    struck: bolt => this.boltStruck(bolt),
+    ground: (around, reach) => {
+      const box = new THREE.Box3(), near = this.groundMeshes.filter(mesh => {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        box.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
+        return box.min.x <= around.x + reach && box.max.x >= around.x - reach && box.min.z <= around.z + reach && box.max.z >= around.z - reach;
+      });
+      return point => {
+        // (from just over the road: the roof or the arch above it is not the ground)
+        const ray = this.setPieceRay; ray.ray.origin.set(point.x, point.y + 1.5, point.z); ray.far = 9.5;
+        const hit = ray.intersectObjects(near, false)[0]; if (!hit?.face) return null;
+        return { y: hit.point.y, normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
+      };
+    },
+  });
+  /** Share of the level's rain that falls where the rider is (roadLight.ts). */
+  rainShare = 1;
   private readonly setPieceRoad = new THREE.Vector3();
   private readonly setPieceRay = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
   private cameraQuake = 0;
@@ -6285,7 +6324,7 @@ export class Level {
     this.scene = scene;
     this.desertContacts=hasDesertContacts(entry.id)?new DesertContacts(this.worldSolids,entry.id==='bryce-canyon'):null;
     scene.add(this.root);
-    this.root.add(this.discardedBoards.root, this.breakableScenery.root, this.crateEffects.root, this.setPieces.root);
+    this.root.add(this.discardedBoards.root, this.breakableScenery.root, this.crateEffects.root, this.setPieces.root, this.storm.root);
     this.discardedBoards.onImpact = (broken, speed, floor) => {
       const volume = Math.min(broken ? .4 : .28, .07 + speed * .012);
       sfx.play(broken ? 'crateBreak1' : 'crateBounce', volume, broken ? 1.15 : 1.3);
@@ -6349,6 +6388,7 @@ export class Level {
     else this.buildJungle(); // "jungle": the enclosed corridor course
     if (this.builtFromData?.encounter === 'titan') this.boss = new TitanEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'gorgon') this.boss = new GorgonEncounter(this, this.root, this.builtFromData);
+    else if (this.builtFromData?.encounter === 'hank') this.boss = new HankEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'utu-boys') this.boss = new UtuEncounter(this, this.root);
     else if (this.builtFromData?.encounter === 'king-tide') this.boss = new TideEncounter(this, this.root, this.builtFromData);
     // Older published Sky Bridge data inherits the native sightline defaults.
@@ -6504,6 +6544,7 @@ export class Level {
     // Every collider and grind edge was built in its authored place. Only now
     // may the bodies that arrive later step out to where they wait.
     this.resetSetPieces(true);
+    this.storm.settle();
   }
 
   /** The boulders that can set off a cue: the pursuers, wherever their mass is moving or parked. */
@@ -6515,21 +6556,39 @@ export class Level {
   }
   /** In the editor every piece stands where it is authored; back in play each waits for its cue again. */
   stageSetPieces(editing: boolean): void {
-    if (!this.setPieces.active) return;
-    if (editing) this.setPieces.display(); else this.resetSetPieces(true);
+    for (const t of this.torches) if (t.cue) { t.cue.time = -1; t.wantBurn = editing || !t.cue.cold ? 1 : 0; }
+    if (!this.setPieces.active && !this.storm.active) return;
+    if (editing) this.setPieces.display(); else { this.setPieces.visited = false; this.resetSetPieces(true); }
+    if (editing) this.storm.stage(true); else { this.storm.stage(false); this.storm.reset(null); }
   }
   resetSetPieces(hard: boolean, passed = false): void {
     this.cameraQuake = 0;
-    if (!this.setPieces.active) return;
     const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
-    // The boulder waiting behind the rider rolls that stretch again, so what it smashes there is whole again too.
+    // The boulder waiting behind the rider rolls that stretch again, so what it smashes, strikes and blows out there is whole again too.
     const next = course?.actors[course.stage], rolls = next?.phase === 'waiting' ? next.progress : Infinity;
+    const behind = course && start !== null ? (point: THREE.Vector3, by: SetPieceCue['by']): boolean => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity) : null;
+    this.setPieces.visited ||= this.setPieces.begun || this.storm.begun || this.torches.some(t => t.cue?.data.visit === 'first' && t.cue.time >= (t.cue.data.delay ?? 0));
+    this.storm.reset(behind, this.setPieces.visited);
+    // A fire that was blown out, or lit, behind the restart stays so.
+    for (const t of this.torches) if (t.cue) {
+      const { data, trigger } = t.cue, past = this.setPieces.visited && data.visit === 'first' || (t.cue.time >= 0 || passed && data.by === 'runner') && behind?.(trigger.centre, data.by) === true;
+      t.cue.time = past ? Math.max(0, t.cue.time) : -1; t.wantBurn = past === t.cue.cold ? 1 : 0; t.burn = t.wantBurn;
+    }
+    if (!this.setPieces.active) return;
     // Without a chase there is no road to measure along: what had happened when he took his checkpoint stays.
     const banked = this.activeCheckpoint?.savedSetPieces;
-    this.setPieces.reset(hard ? null : course && start !== null
-      ? (point, by) => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity)
-      : (_point, _by, i) => banked?.[i] === true, this.rollingBodies(true), passed, banked);
+    this.setPieces.reset(hard ? null : behind ?? ((_point, _by, i) => banked?.[i] === true), this.rollingBodies(true), passed, banked);
     this.syncSurfaceEdgeRails();
+  }
+  private boltStruck(bolt: StormBolt): void {
+    const { at, data, cue } = bolt, away = at.distanceTo(this.playerPos), quake = cue?.quake ?? 0;
+    this.cameraQuake = Math.max(this.cameraQuake, quake);
+    thunder(away, data.thunder ?? 1);
+    const clouds = Math.min(6, Math.round((cue?.dust ?? (data.mark ? 1 : 0)) * 2));
+    for (let i = 0; i < clouds; i++) {
+      const turn = i * 2.39996, reach = (data.mark ?? 3) * Math.sqrt((i + .5) / clouds);
+      puffs.burst('dustLandHeavy', at.x + Math.cos(turn) * reach, at.y + .3, at.z + Math.sin(turn) * reach, { strength: 5, count: 10, groundY: at.y, surface: 'stone', tint: 0xb8e7ff, ambient: true });
+    }
   }
   private setPieceImpact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll'): void {
     this.cameraQuake = Math.max(this.cameraQuake, quake);
@@ -7609,7 +7668,7 @@ export class Level {
     // Keep Carlisle's cone placeholders individually replaceable after their
     // animated skin loads; their separate contact volumes are unchanged.
     const coneRow=this.builtFromData?.name==='Carlisle Coast'&&isCarlisleConeRow(c);
-    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.turning&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
+    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.turning&&!c.seen&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
       !c.colors&&!c.depthBias&&!c.cameraCutaway&&!c.slip&&c.iceGrip===undefined&&c.castShadow===undefined&&(c.s??[1,1,1]).every(scale=>scale>0)&&
       c.vert===undefined&&(c.opacity??1)===1){
       const key=JSON.stringify([c.color??'#ffffff',c.emissive??'#000000',c.tex??'checker',!!c.doubleSided,!!c.flatShading,c.fog??null]);
@@ -7737,6 +7796,7 @@ export class Level {
     }else if (c.solid !== false) this.groundMeshes.push(mesh);
     if(c.cue)this.setPieces.add(mesh,c.cue,c.solid!==false);
     if(c.turning)this.setPieces.addTurning(mesh,c.turning);
+    if(c.seen)this.storm.hide(c.seen,mesh);
   }
 
   captureData(): CustomLevelData {
@@ -8332,6 +8392,7 @@ export class Level {
         p: [r2(t.group.position.x), r2(t.group.position.y), r2(t.group.position.z)],
         rise: spec ? r2(spec.h) : undefined,
         w: spec ? r2(spec.scale) : undefined,
+        ...(t.cue ? { cue: JSON.parse(JSON.stringify(t.cue.data)), ...(t.cue.cold ? { cold: true } : {}) } : {}),
       });
     }
     for (const pad of this.phasePads) {
@@ -9578,6 +9639,11 @@ export class Level {
             this.buildTumbleZone(c);
           } else if (c.t === "coastwall") {
             this.buildCoastWall(c);
+          } else if (c.t === "bolt") {
+            this.storm.add(c.p, c.bolt!, c.cue);
+            // (in the editor a cyan spike marks the place)
+            const marker = new THREE.Mesh(new THREE.ConeGeometry(.7, 6, 5).rotateX(Math.PI).translate(0, 3, 0), new THREE.MeshBasicMaterial({ color: 0x74ecff, transparent: true, opacity: .8, depthWrite: false }));
+            marker.position.set(c.p[0], c.p[1], c.p[2]); marker.visible = false; marker.userData.editorGhost = true; this.root.add(marker);
           } else if (c.t === "spinbridge") {
             const size = c.s ?? [5, .36, 1.2];
             const material = this.patterned(new THREE.MeshLambertMaterial({
@@ -9778,7 +9844,8 @@ export class Level {
             // A greybox tiki keeps its fire breath but has no burning crown.
             if(this.jungleStyle!=='greybox')this.torch(c.p[0], c.p[1]+2.85*(c.w??1), c.p[2], 0, 1.4*(c.w??1)).group.userData.tikiCrown=true;
           } else if (c.t === "torch") {
-            this.torch(c.p[0], c.p[1], c.p[2], c.rise ?? 2.2, c.w ?? 1);
+            const torch = this.torch(c.p[0], c.p[1], c.p[2], c.rise ?? 2.2, c.w ?? 1);
+            if (c.cue) { torch.cue = { data: c.cue, trigger: new Trigger(c.cue.zone), cold: c.cold === true, time: -1 }; torch.group.userData.torchCue = c.cue; if (c.cold) torch.burn = torch.wantBurn = 0; }
           } else if (c.t === "phasepad") {
             const s = c.s ?? [5, 0.6, 5];
             this.phasePad(c.p[0], c.p[1], c.p[2], s[0], s[2],
@@ -10042,12 +10109,14 @@ export class Level {
     if(data.boulderChase){
       const spec=data.boulderChase,start=spec.path[0],stones:Stone[]=[];
       for(let i=0;i<1+(spec.shelters?.length??0);i++){
-        this.stone(start[0],start[1],start[2],start[2],spec.speed,spec.radius);
+        const own=spec.releases?.[i],radius=own?.radius??spec.radius;
+        this.stone(start[0],start[1],start[2],start[2],spec.speed,radius);
         const st=this.stones[this.stones.length-1];st.mesh.name=`Rumblewater pursuit boulder ${i+1}`;stones.push(st);
-        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,spec.radius,spec.look);
+        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,radius,own?.look??spec.look);
       }
       const course=new BoulderChase(spec,stones,this.spawnPos);
-      this.chaseLightning=new BoulderLightning();this.root.add(this.chaseLightning.group);
+      if([spec.look,...(spec.releases??[]).map(release=>release?.look)].some(look=>look?.face==='skull'))this.skullShow=new SkullShow(this.root);
+      this.chaseLightning=new BoulderLightning(!data.components.some(component=>component.t==='bolt'));this.root.add(this.chaseLightning.group);
       this.walls.push(...course.actors.map(a=>a.jamBox));
       const cradles=course.actors.map(a=>{
         const p=course.sample(a.start);
@@ -10081,7 +10150,7 @@ export class Level {
     this.carlisleScenery.dispose();
     this.worldSurfaceBinding?.dispose();this.worldSurfaceBinding=null;
     this.breakableScenery.dispose();
-    this.setPieces.dispose();
+    this.setPieces.dispose(); this.storm.dispose();
     for (const can of this.trashcans) can.stopSounds();
     this.trashcans.length = 0;
     this.boss?.dispose();
@@ -11378,6 +11447,7 @@ export class Level {
         const a=b.course.actors[b.course.stage];sfx.play('crunch',.9,.55);
         if(b.course.burstsOut(a))this.cameraQuake=Math.max(this.cameraQuake,a.quake);
       }
+      this.skullShow?.update(b.course);
       b.st=b.course.stone;
       for(const event of b.course.events){
         const a=event.actor,floor=b.course.sampleBoulder(a.progress);
@@ -11486,7 +11556,8 @@ export class Level {
       }
     }
 
-    this.setPieces.update(dt, this.playerPos, this.rollingBodies(), this.time);
+    { const rolling = this.rollingBodies(); this.setPieces.update(dt, this.playerPos, rolling, this.time);
+      if (this.storm.active) { this.storm.update(dt, this.playerPos, this.setPieces.rolling(rolling), this.time); crackle(dt, this.storm.burning); } }
 
     // Keep adjacent spines and their moving deck/rail catches on one clock.
     for (const lift of this.pipeLifts) lift.pipe.liftTo(cycleOffset(lift, this.time), dt > 0);
@@ -11567,6 +11638,7 @@ export class Level {
     // TORCHES: flicker every fire, then aim the small pool of real lights at
     // whichever ones are nearest the skater.
     for (const t of this.torches) {
+      if (t.cue) this.torchCue(t, dt);
       t.burn += (t.wantBurn - t.burn) * Math.min(1, 9 * dt);
       const lick = 0.82 + 0.18 * Math.sin(this.time * 11 + t.seed * 3.1);
       const sway = Math.sin(this.time * 7 + t.seed) * 0.12;
@@ -16689,6 +16761,15 @@ export class Level {
     return t;
   }
 
+  /** Something blows a fire out, or lights it: the rider or a boulder coming by. */
+  private torchCue(t: Torch, dt: number): void {
+    const cue = t.cue!, idle = cue.data.visit !== undefined && (cue.data.visit === 'first') === this.setPieces.visited;
+    if (cue.time < 0 && !idle) {
+      if ((cue.data.by === 'runner' ? cue.trigger.touches(this.playerPos, .5) : this.setPieces.rolling(this.rollingBodies()).some(ball => cue.trigger.touches(ball.position, ball.radius)))) cue.time = 0;
+    }
+    if (cue.time < 0) return;
+    cue.time += dt; if (cue.time >= (cue.data.delay ?? 0)) t.wantBurn = cue.cold ? 1 : 0;
+  }
   // The light pool. Built once, at a fixed size, AFTER the builder has placed
   // every torch — adding a light later would recompile every material in the
   // scene. Aimed each frame at whichever fires are nearest the skater.
@@ -18002,7 +18083,7 @@ export class Level {
   private nightworksFog:NightworksFogVisibility|null|undefined;
   private heightFog:HeightFog|undefined;
   private rainWeather:RainWeather|undefined;
-  get rainPresentation(){return {amount:this.rainWeather?.group.visible?(this.atmosphere?.rain?.lens??0):0,time:this.rainWeather?.uniforms.uTime.value??0};}
+  get rainPresentation(){return {amount:this.rainWeather?.group.visible?(this.atmosphere?.rain?.lens??0)*this.rainShare:0,time:this.rainWeather?.uniforms.uTime.value??0};}
   get rainDiagnostics(){return this.rainWeather?.diagnostics??null;}
   private nightworksPlume:NightworksPlume|undefined;
   private nightworksLighting:NightworksLighting|undefined;
@@ -18027,7 +18108,7 @@ export class Level {
     }
     if(this.atmosphere?.rain){
       if(!this.rainWeather){this.rainWeather=new RainWeather(ray=>this.raycastGround(ray));this.root.add(this.rainWeather.group);}
-      this.rainWeather.setView(camera,this.atmosphere.rain,!clearInspectionView);
+      this.rainWeather.setView(camera,this.rainShare<1?{...this.atmosphere.rain,intensity:this.atmosphere.rain.intensity*this.rainShare}:this.atmosphere.rain,!clearInspectionView);
     }else if(this.rainWeather)this.rainWeather.group.visible=false;
     this.jungleAssets?.setWeatherWind(clearInspectionView?undefined:this.atmosphere?.rain,this.rainWeather?.uniforms.uTime.value??0);
     if(this.atmosphere?.heightFog){
@@ -18037,6 +18118,7 @@ export class Level {
     this.pickupVisualBatch?.sync();
     this.crateShellBatch?.sync();
     this.plainBlockBatch?.sync();
+    this.storm.face(camera,this.time);
     this.hollowwakeTunnels?.setView(camera.position);
     this.custardFinale?.update(camera);
     if(!clearInspectionView)this.tribalTrampolines?.view(camera,this.scene);

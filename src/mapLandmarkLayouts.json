@@ -3446,92 +3446,23 @@
     ]
   },
   "maynard-course-4": {
-    "theme": "Mayfield shopfronts and stacked service-yard cargo",
+    "theme": "The Last Straw · a bare tree with its arms out in the last of the wheat, the mill house and the stacked bales",
+    "footprint": [46, 38],
     "pieces": [
-      {
-        "asset": "baybody",
-        "p": [
-          -11,
-          0,
-          -15
-        ],
-        "extent": 15,
-        "yaw": 10
-      },
-      {
-        "asset": "bayroof",
-        "p": [
-          -11,
-          8,
-          -15
-        ],
-        "extent": 16,
-        "yaw": 10
-      },
-      {
-        "asset": "baybody",
-        "p": [
-          11,
-          0,
-          -18
-        ],
-        "extent": 16,
-        "yaw": -15
-      },
-      {
-        "asset": "bayroof",
-        "p": [
-          11,
-          9,
-          -18
-        ],
-        "extent": 17,
-        "yaw": -15
-      },
-      {
-        "asset": "bayawning",
-        "p": [
-          11,
-          2,
-          -8
-        ],
-        "extent": 8,
-        "yaw": -15
-      },
-      {
-        "asset": "cargo",
-        "p": [
-          -13,
-          0,
-          7
-        ],
-        "extent": 6,
-        "yaw": 15
-      },
-      {
-        "asset": "dumpster",
-        "p": [
-          12,
-          0,
-          6
-        ],
-        "extent": 6,
-        "yaw": -20
-      },
-      {
-        "asset": "hibiscus",
-        "p": [
-          -15,
-          0,
-          -1
-        ],
-        "extent": 5,
-        "yaw": 0
-      }
-    ],
-    "footprint": [
-      46,
-      38
+      {"asset":"watermill","p":[-9,0,-14.5],"extent":13.5,"yaw":-62},
+      {"asset":"treehost","p":[6,0,-12],"size":[13,18.5,6],"extent":1,"yaw":-4},
+      {"asset":"gorge","p":[15.6,0,-9.6],"size":[7.2,5.4,4.6],"extent":1,"yaw":-26},
+      {"asset":"gorge","p":[13,0,4.5],"size":[5.2,2.8,3.6],"extent":1,"yaw":18},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[-1.6,0,-9],"extent":6.6,"yaw":10},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[3,0,-8],"extent":7,"yaw":130},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[8,0,-8],"extent":7.2,"yaw":250},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[0.5,0,-14.5],"extent":7,"yaw":80},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[11.6,0,-13.5],"extent":7.2,"yaw":320},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[11.6,0,-5.8],"extent":5.6,"yaw":200},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[-13,0,5.5],"extent":6,"yaw":40},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[-8.4,0,7.4],"extent":5.4,"yaw":165},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[8,0,8],"extent":4.8,"yaw":300},
+      {"asset":"cargo","p":[-7.6,0,-5.6],"extent":4.6,"yaw":25}
     ]
   },
   "quagmire-race": {

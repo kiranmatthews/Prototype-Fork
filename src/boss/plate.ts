@@ -7,10 +7,13 @@ export interface GangHurt { l: Hurt; r: Hurt; b: Hurt; }
 export type BossCast =
   | { id: 'luke' }
   | { id: 'petra'; glasses: () => boolean }
+  // Is he laughing at a dead rider? And once he is beaten: still in the air, on his pole again, or on it with a crow on his head?
+  // (Without the two of them he never laughs, and is on it at once.)
+  | { id: 'hank'; gloat?: () => boolean; fate?: () => 'aloft' | 'landed' | 'perched' }
   | { id: 'utu'; hurt: Readonly<GangHurt>; struck: (side: 'l' | 'r') => boolean }
   | { id: 'tide' };
 
-const names: Record<BossCast['id'], string> = { luke: 'Monkey Luke', petra: 'Madame Petra Fye', utu: 'The Utu Boys', tide: 'King Tide' };
+const names: Record<BossCast['id'], string> = { luke: 'Monkey Luke', petra: 'Madame Petra Fye', utu: 'The Utu Boys', hank: 'Hank Haywire', tide: 'King Tide' };
 
 /** Load only this encounter's sheet. The level owns the decoded images, including on a retry. */
 export class BossPlate {
