@@ -24,7 +24,7 @@ const since = (look: ToonLook): ToonLook => ({ ...look, fresh: true });
 
 const paints: Record<string, ToonLook> = {
   // (the plants' first: a plant can only name a look among the first 256)
-  trunk: { colour: '#8a7460', slab: [10, .55], line: .1 }, bark: plain('#6e5a4b'), frond: plain('#9c8c50'), 'frond-dark': plain('#7a6f45'), 'frond-pale': plain('#bba765'), weed: plain('#7f8a4c'), 'weed-dark': plain('#5d6b42'), 'weed-pale': plain('#a9a962'), kelp: plain('#5c6e3f'),
+  trunk: { colour: '#8a7460', slab: [10, .55], line: .1 }, bark: plain('#6e5a4b'), frond: plain('#9c8c50'), 'frond-dark': plain('#7a6f45'), 'frond-pale': plain('#bba765'), weed: since(plain('#7f8a4c')), 'weed-dark': since(plain('#5d6b42')), 'weed-pale': since(plain('#a9a962')), kelp: since(plain('#5c6e3f')),
   // ---- the pier's deck: sound boards are one flat floor of planks
   deck: boards('#9c8a7a'), 'deck-uv': boards('#9c8a7a', {}, true), 'deck-pale': boards('#b5a591'), 'deck-pale-uv': boards('#b5a591', {}, true), 'deck-grey': boards('#8f8780'), 'deck-grey-uv': boards('#8f8780', {}, true), 'deck-wet': boards('#6a615b', { grime: .5 }),
   /** Painted boards: the midway's stripes, a dance floor. */
@@ -32,7 +32,7 @@ const paints: Record<string, ToonLook> = {
   // ---- boards that will not hold: each is a piece of its own, in one of these. (They were laid over the gaps since the fire: pale on black, they are seen from afar)
   loose: since(plain('#cdb99a', { grime: .15 })), 'loose-pale': since(plain('#ddccb0', { grime: .12 })), 'loose-dark': since(plain('#ab967b', { grime: .2 })), 'loose-green': since(plain('#86b6a4', { under: '#cdb99a', flaked: .5, patch: 1.2 })),
   // ---- timber
-  timber: plain('#77685d', { grime: .3 }), 'timber-pale': plain('#a39482', { grime: .25 }), 'timber-dark': plain('#54483f'), 'timber-green': plain('#6f9f98', { under: '#77685d', flaked: .4, patch: 1.4 }), 'timber-white': plain('#e2d9c6', { under: '#8a7d71', flaked: .42, grime: .2, patch: 1.4 }), pile: plain('#675a50', { grime: .55 }), barnacle: { colour: '#8f9a87', facets: true }, char: plain('#2f282b'), 'char-pale': plain('#453b3d'), ash: plain('#8b8580'),
+  timber: plain('#77685d', { grime: .3 }), 'timber-pale': plain('#a39482', { grime: .25 }), 'timber-dark': plain('#54483f'), 'timber-green': plain('#6f9f98', { under: '#77685d', flaked: .4, patch: 1.4 }), 'timber-white': plain('#e2d9c6', { under: '#8a7d71', flaked: .42, grime: .2, patch: 1.4 }), pile: plain('#675a50', { grime: .55 }), barnacle: since({ colour: '#8f9a87', facets: true }), char: plain('#2f282b'), 'char-pale': plain('#453b3d'), ash: plain('#8b8580'),
   // ---- the kraken: its pool's plaster, its bed, the tiles under its lip, its suckers; and its arms where they come up out of the deck. Faded raspberry and rose: nothing else in the park is,
   // so the beast is one thing from wherever one looks at it
   pool: plain('#e6c8ba', { grime: .3 }), 'pool-wall': { colour: '#e9cabd', slab: [4.8, 60], line: .035, dark: .3, uv: true, worn: { under: PLASTER, flaked: .16, grime: .34, rust: .12, patch: 3.4 } }, 'pool-floor': plain('#d9a79c', { under: '#e0c6b4', flaked: .2, grime: .3, patch: 3.6 }), 'pool-deep': plain('#bf8583', { under: '#d3aea2', flaked: .14, grime: .34, patch: 3.6 }), 'pool-pale': plain('#e3b8aa', { grime: .28, patch: 3.6 }), tile: { colour: '#74384f', slab: [.4, .4], line: .02, dark: .3, tint: .08, uv: true, worn: { under: PLASTER, flaked: .2, patch: 1.1 } }, sucker: plain('#f0dfc6', { grime: .25 }), 'sucker-ring': plain('#b0586a', { grime: .2 }),
@@ -60,7 +60,7 @@ const paints: Record<string, ToonLook> = {
   water: { flat: '#3f8583', water: true },
   // ---- the shore, and what is only seen from afar
   sand: plain('#d9bb8f'), 'wet-sand': plain('#a8896a'), rock: { colour: '#7f7478', facets: true }, 'rock-dark': { colour: '#5f565e', facets: true }, cliff: { colour: '#6e6472', facets: true }, grass: plain('#8a8a52'), 'grass-dark': plain('#67683f'), hill: { colour: '#7a7650', facets: true }, 'hill-dark': { colour: '#5a5850', facets: true },
-  'far-near': smooth('#8a6f86'), 'far-blue': smooth('#a5839a'), 'far-haze': smooth('#c59b9d'), 'far-window': { flat: '#ffd08a', glow: '#ff9a3c', power: .7 }, house: plain('#b7a08e', { grime: .3 }), 'house-pale': plain('#cbb7a0', { grime: .3 }), 'house-rose': plain('#b98577', { grime: .3 }), 'house-roof': { colour: '#6d5057', slab: [.45, 9], line: .05, dark: .22 }, shutter: smooth('#5b6f72'),
+  'far-near': smooth('#8a6f86'), 'far-blue': smooth('#a5839a'), 'far-haze': smooth('#c59b9d'), 'far-window': { flat: '#ffd08a', glow: '#ff9a3c', power: .7 }, house: plain('#b7a08e', { grime: .3 }), 'house-pale': plain('#cbb7a0', { grime: .3 }), 'house-rose': plain('#b98577', { grime: .3 }), 'house-roof': { colour: '#6d5057', slab: [.45, 9], line: .05, dark: .22 }, shutter: since(smooth('#5b6f72')),
 };
 
 const MADE = {

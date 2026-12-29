@@ -228,8 +228,8 @@ to 22 m is landed. Turning right round takes 7 m of width at 12, 11 at 16, 17 at
 ## Limits
 
 One mesh holds 4,096 corners and 4,096 triangles; the plan cuts larger ones by itself. A triangle costs about 30 characters of
-level data. The Motu Beach park is the largest so far. A level edited in the browser has to fit the browser's storage with the
-owner's other edits; one that does not can still be exported. Floors need few triangles: `spacing` 5 to 8 on the flat, 2 to 3 in
+level data; `tools/check-toon-park.mjs` complains from 6 million characters and 4,000 parts. The browser keeps the owner's edited
+levels packed when they do not fit (a park to about a seventh of its size), but every edit writes all of it out. Floors need few triangles: `spacing` 5 to 8 on the flat, 2 to 3 in
 bowls.
 
 Keep every ridden floor above the sea. The sea is drawn at its height under the whole park, bowls included.
