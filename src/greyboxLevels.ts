@@ -156,6 +156,8 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Hogsworth Harbour's campaign entry keeps the progress key of its data name, Rooftop Relay.
   { id: 'hogsworth-harbour-greybox', name: 'Hogsworth Harbour (Grey Box)', parentKey: 'rooftop-relay',
     bonusName: 'Bonus: The Storm Parlour (Grey Box)',
+    // Keep edits of the monochrome skyline available as separate levels.
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/hogsworth-harbour-greybox').then(module => (
       { level: module.HOGSWORTH_HARBOUR_GREYBOX_LEVEL, bonus: module.HOGSWORTH_HARBOUR_GREYBOX_BONUS })) },
   // Cinder Sanctum's campaign entry has the progress key of its Maynard Quay slot, 'maynard-course-5'.

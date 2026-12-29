@@ -7,6 +7,8 @@ import {desertPlantSize,isDesertCactus,type DesertPlantKind} from '../desertPlan
 import {desertRockFooting} from '../desertGrounding';
 import {stitchDesertTerrain} from '../desertTerrainSeams';
 import {DESERT_SUN_DIRECTION} from '../desertLighting';
+import {DUSTY_START,DUSTY_ROAD_ENTRY,dustyVert,vertShelf} from './dusty-road-vert';
+import {finishChequers} from './finish-chequers';
 
 type Point=[number,number,number];
 /** User replay 2026-11-07T18-58-38, recovered from Sunset Promontory after
@@ -161,7 +163,7 @@ export function desertGround(x:number,z:number):number{
   // The distant basin opens gradually around the canyon's shoulders. A hard
   // z=-2100 switch made a several-hundred-metre vertical cut visible ahead.
   const vistaBlend=Math.max(smooth(-2250,-2420,z),smooth(-1750,-2250,z)*smooth(300,500,Math.abs(x)));
-  return mix(ground,vistaGround(),vistaBlend);
+  return vertShelf(x,z,mix(ground,vistaGround(),vistaBlend),near.distance);
 }
 
 export const DESERT_BONUS_STATION=DESERT_VISTA_START+848;
@@ -215,6 +217,8 @@ let seed=71115;
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 const C:CustomComponent[]=[];
 const add=(c:CustomComponent)=>{C.push(c);return c;};
+const dressingBatches=new Map<string,{vertices:number[];indices:number[]}>();
+C.push(...dustyVert(desertGround,box));
 const decorate=(kind:DecorKind,p:Point,size:Point,yaw:number,nm:string,grp=30,solid=false)=>add({t:'decor',dkind:kind,p:p.map(round) as Point,s:size,yaw,scenerySolid:isDesertCactus(kind)||solid,grp,nm});
 function groundedRock(kind:DecorKind,p:Point,size:Point,yaw:number,nm:string,grp:number,solid=true){
   const floor=desertRockFooting(desertGround,p[0],p[2],size[0],size[2],yaw);
@@ -419,7 +423,6 @@ for(let i=0;i<370;i++){
 
 // Timber observation platforms and the existing safety fencing. Course
 // flags and directional road signs were removed at the user’s request.
-const dressingBatches=new Map<string,{vertices:number[];indices:number[]}>();
 function flushDressing(color:string){
   const batch=dressingBatches.get(color);if(!batch?.vertices.length)return;
   add({t:'mesh',p:[0,0,0],...batch,color,tex:'solid',solid:false,grp:40,nm:'Batched course furniture'});
@@ -443,7 +446,7 @@ function fence(a:number,b:number,side:number){
     // was centred on the first post, leaving holes at bends and on descents.
     const dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2];
     add({t:'mesh',p,vertices:[0,0,0,dx,dy,dz,dx,dy+1.25,dz,0,1.25,0],indices:[0,1,2,0,2,3],
-      solidSides:true,invisible:true,edgeGrinding:false,grp:40,nm:'Race fence contact'});
+      solidSides:true,doubleSided:true,invisible:true,edgeGrinding:false,grp:40,nm:'Race fence contact'});
   }
 }
 fence(core(9),core(49),-1);fence(core(330),core(384),-1);fence(core(428),core(481),-1);fence(core(575),core(632),1);fence(core(745),core(780),-1);
@@ -461,10 +464,16 @@ for(let i=0;i<DESERT_CHECKPOINTS.length;i++){
   const s=DESERT_CHECKPOINTS[i],p=desertPoint(s,2.7);
   add({t:'checkpoint',p,grp:50,nm:`${i+1} · ${DESERT_CHECKPOINT_NAMES[i]}`});
 }
-for(let s=0;s<=DESERT_LENGTH;s+=12)add({t:'camnode',p:desertPoint(s),radius:5,grp:51,nm:'Continuous descending camera lane'});
-add({t:'camnode',p:desertPoint(DESERT_LENGTH),radius:4,grp:51});
-const finish=desertPoint(DESERT_LENGTH-16);
-add({t:'gate',p:finish,yaw:desertYaw(DESERT_LENGTH-16),grp:50,nm:'Dusty Road finish'});
+// Sample the spline itself. Rounding it again would concentrate the bend at
+// the middle of each short fillet and make the downhill grip pulse.
+for(let s=0;s<DESERT_LENGTH;s+=6)add({t:'camnode',p:desertPoint(s),w:desertWidth(s),grp:51,nm:'Continuous descending camera lane'});
+add({t:'camnode',p:desertPoint(DESERT_LENGTH),w:desertWidth(DESERT_LENGTH),grp:51});
+const line=DESERT_LENGTH-16,finish=desertPoint(line),width=desertWidth(line);
+add({t:'gate',p:finish,yaw:desertYaw(line),w:width,invisible:true,grp:50,nm:'Dusty Road finish'});
+add(finishChequers(finish,50,16,(across,row)=>{
+  const s=line+row*.74,u=across*(desertWidth(s)/2-.15),p=desertPoint(s,u);
+  return [p[0]-finish[0],trailHeight(s,u)+.028-finish[1],p[2]-finish[2]];
+}));
 for(let s=115;s<DESERT_LENGTH-45;s+=57){const p=desertPoint(s);p[1]+=1;add({t:'wumpa',p,grp:50});}
 for(const s of [65,70,75,80]){const p=desertPoint(s);p[1]=352.6+Math.sin((s-65)/15*Math.PI)*1.6;add({t:'wumpa',p,grp:50,nm:'Boardwalk jump arc'});}
 add({t:'crystal',p:desertPoint(DESERT_LENGTH-30),grp:50,nm:'Canyon descent crystal'});
@@ -485,7 +494,10 @@ return C;
 }
 
 export const DESERT_CANYON_LEVEL:CustomLevelData={
-  v:1,name:'Dusty Road',spawn:desertPoint(6).map((n,i)=>i===1?n+.35:n) as Point,startWarpPad:false,
+  v:1,name:'Dusty Road',spawn:DUSTY_START,startWarpPad:false,alwaysSkate:true,
+  downhill:{halfWidth:4.5,surface:'dirt',earth:'#c57443',manuals:true,forgiving:[390,590],
+    // The west shoulder goes around the finish to the hidden yellow gem.
+    freeSkate:[[-300,DUSTY_ROAD_ENTRY,80,820],[-700,-5100,-111,-3800],[-700,-5100,300,-3840]]},
   killY:-1700,sky:'bryce-golden-hour',jungleStyle:'painterly',hugeDropBail:false,
   keepPlayFog:true,cameraLookAhead:14,cameraAirLift:.12,
   cameraRig:{camDist:8,camHeight:3.6,camPitch:9,camFov:70},
@@ -497,6 +509,7 @@ export const DESERT_CANYON_LEVEL:CustomLevelData={
     fallbackSunColor:'#fff2d5',fallbackSunU:.68,fallbackSunV:.17},
   components:[],groups:[
     {id:1,nm:'Boardwalk launch and complete descent',editorOnly:true},{id:2,nm:'Carved Bryce Canyon landform',editorOnly:true},
+    {id:3,nm:'High mesa · side-on vert and trestle',editorOnly:true},
     {id:20,nm:'Near RockGenerator hoodoos',editorOnly:true},{id:21,nm:'Native sandstone skyline',editorOnly:true},
     {id:22,nm:'Eroded talus',editorOnly:true},{id:30,nm:'Sculpted desert cacti',editorOnly:true},
     {id:31,nm:'Sculpted dry weeds and grasses',editorOnly:true},{id:40,nm:'Reference race dressings',editorOnly:true},

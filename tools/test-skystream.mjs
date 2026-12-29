@@ -21,6 +21,9 @@ await withBlockworksRuntime(async r=>{
  assert.deepEqual(original.SAVED_SLIPSTREAM_LEVEL,saved,'Keep the exact exported saved course as the mirrored foundation');
  const api=await r.server.ssrLoadModule('/src/level.ts');
  assert.ok(api.normalizeCustomLevelData(source),'The full editor data must survive normalization');
+ assert.ok(p.freeSkate&&p.downhill?.road===l.downhillRoad&&l.downhillRoad.data.fatalEdges);
+ assert.equal(l.downhillRoad.halfWidthAt(0),11,'Cloudhead court spans 22 metres');
+ assert.equal(l.downhillRoad.halfWidthAt(l.downhillRoad.finish),13);
  const before=slipstreamPlayableLength(saved).playable,after=slipstreamPlayableLength(source).playable;
  console.log({baselineMetres:before,skystreamMetres:after,ratio:after/before,components:source.components.length});
  assert.ok(after/before>3.3&&after/before<4,'Retain the long route and extend it with two full loops');
@@ -82,6 +85,8 @@ await withBlockworksRuntime(async r=>{
    assert.ok(!p.isBailing&&!['dead','gameover'].includes(p.state),'Lost route '+JSON.stringify({index:pilot.index,...r.snapshot()}));
   }
   assert.equal(p.state,'finished');assert.equal(p.totalDeaths,0);
+  assert.ok(pilot.evidence.tucked&&pilot.evidence.slid&&p.downhill.over);
+  assert.equal(pilot.evidence.checkpoints.length,l.checkpoints.length);
   assert.ok(pilot.evidence.inverted&&pilot.evidence.loopEntrySpeed>55);
   assert.equal(p.loopStatus.completed,3);
   assert.ok(pilot.evidence.loops[0].inverted&&pilot.evidence.loops[1].wall&&pilot.evidence.loops[2].inverted);
@@ -90,14 +95,23 @@ await withBlockworksRuntime(async r=>{
   finished={...r.snapshot(),cratesBroken:p.cratesBroken,totalCrates:l.totalCrates,
    remainingCrates:l.crates.filter(c=>c.alive).map(c=>c.mesh.position.toArray())};
   assert.equal(p.cratesBroken,l.totalCrates-l.bonusCrateTotal,'Collect every main-course box/checkpoint in one forward skating run');
+  r.stepFor(150);
+  assert.ok(p.grounded&&p.speed===0&&p.downhill.over,'Roll out on the finish court');
   // A normal retry uses the checkpoint earned by the route above. Drive off
   // its edge, let the real pit/death path run, and verify the supported return.
   p.respawn(l,false);
   const checkpoint=p.pos.clone();
-  for(let i=0;i<1200&&p.totalDeaths===0;i++)r.tick({...r.worldDirectionInput([1,0,0]),jumpHeld:true});
-  assert.equal(p.totalDeaths,1,'Leaving the course must reach its kill plane');
+  let bail=false,fade=false;
+  for(let i=0;i<600&&p.totalDeaths===0;i++){
+   r.tick(bail?{}:{moveX:1});
+   bail ||= p.isBailing&&p.downhill?.fall.active;
+   fade ||= p.downhill?.fall.lost;
+  }
+  assert.ok(bail&&fade,'Leaving the ribbon tumbles and fades before the pit death');
+  assert.equal(p.totalDeaths,1);
   for(let i=0;i<600&&(p.isBailing||p.state==='dead'||!p.grounded);i++)r.tick({});
   assert.ok(p.grounded&&!p.isBailing&&p.pos.distanceTo(checkpoint)<3,'Pit respawn must return to the earned checkpoint');
+  assert.ok(p.freeSkate&&p.speed>13,'Rejoin the road rolling');
   recovery=r.snapshot();
  }catch(e){error=String(e);}
  await writeFile(join(output,'native.json'),JSON.stringify({evidence:pilot.evidence,index:pilot.index,end:finished??r.snapshot(),recovery,error,trace:r.trace}));

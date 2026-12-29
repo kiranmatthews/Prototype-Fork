@@ -10,10 +10,14 @@ You come back under that bucket to ride the wire.
 
 ## First ride
 
-- **At the high dive**, hold **Up** down the 60 m plunge. The green pad sends you up
-  the left side of the orange wall. You can clear the lip without charging. Hold
-  **Jump** (Space) for more height. Drift right in the air and ride down the same wall.
-  If you land back on the left, the angled pad lines up another attempt.
+- **At the ticket queue**, hold **Up + Jump** (Space) to get on the board.
+  Spin (F) through the patrol. Hit the green pad and keep Up held down the 60 m
+  slide to clear the orange lip. Keep Jump held for extra height. The slide
+  lifts out of the way so you can land on either side of the wall.
+- **In Splashdown**, aim between the flags for two boxes. Follow the low fruit
+  around the spiker, or cut left and hold **Grind** (E) for the lane rope.
+  **Spin** (F) at the gold pedestal to light three outlines over the wave.
+  Both lines come out facing the lifeguard. Spin him into the stack on the right.
 - **On the flumes**, Up follows the bends. Hold Jump on the board, release at the red
   stripes for an ollie and roll off white edges. On tall transfers, keep pointing out
   over the lip, release Jump and tap again in the air.
@@ -33,13 +37,13 @@ You come back under that bucket to ride the wire.
 
 | Checkpoints | Line | For the boxes |
 |---|---|---|
-| Start to 2 | Spin the patrol through the ticket queue. Ride the 32 m vert up on the left and down on the right. Follow the chute round to the folding bridge. | Centre up for the life stack on the photo bridge. The time trial watch is on the left at admission. |
+| Start to 2 | Spin the patrol through the ticket queue. Ride the 32 m wall up and back down. Take the banked pool under the entrance. | Break the pair at the flags, spin the timing switch from the left rail and take the skittles on the right. Centre up for the life stack on the photo bridge. |
 | 2 to 4 | Take the right lane round the first Nitro, cut behind the shutter and carve the drained lazy river. Two filters fall on opposite sides of the next straight. | Take the left marquee rail instead. Spin the carriage. Cross to the far bank on landing, then follow the left and right filter openings. |
 | 4 to 6 | Cross the three crests at Wave Court. At Flying Fish, release on red to cross the old splashdown. | Aim centre, left, then right for the three pairs in the air. Cut back left for the long diving board grind. Stay left for the bonus. |
 | 6 to 8 | Cross the broken awnings on foot or on the board. The brake mat sets up the first of three springs. | Spin the metal **!** just beyond the awnings. It lights up two boxes on each landing. Spin after your feet come down. |
-| 8 to 10 | Ride the two Boomerang walls. The first teaches the high catch. The second has a broken rail over a lower deck. | Catch the rail over the first guard for four boxes. See the crystal line below. If you miss the second catch, the lower deck gives you another board before the red stripes. Ollie over the Nitro. |
+| 8 to 10 | Ride the two Boomerang walls. The first teaches the high catch. The second has a broken rail over a lower deck. | Catch the rail over the first guard for four boxes. See the crystal line below. If you miss the second catch, hold Right and Jump to mount on the green strip. Ollie over the Nitro. |
 | 10 to 12 | Bank left, cross to the right, line up in the centre and drop into the Typhoon. | Release Jump on the orange kicker to sweep four low boxes in a single layer before the hoop. The ordinary roll-off reaches the receiving slide. |
-| 12 to 13 | Pass the turbine jets and cut left past the broken handrail. Follow the low fruit and the white arrow just right of the rail. | Grind up the left rail. Spin the second **!** on the yellow shelf to your left. Knock off the rider, take the first three prizes, jump the live fuse at the red markers and catch the wire again for three more. |
+| 12 to 13 | Pass the turbine jets and cut left past the broken handrail. Follow the low fruit and the white arrow just right of the rail. | Grind up the left rail. Spin the tunnel **!** on the yellow shelf to your left. Knock off the rider, take the first three prizes, jump the live fuse at the red markers and catch the wire again for three more. |
 | 13 to 14 | Fly through the three rings of the Tornado. | Steer a little left to hit the **green !** on the plaza. It clears all five Nitro, including the one on the wire. |
 | 14 to gate | The first and last descents drop 70 and 65 m. Each loop stands 52 m high and shifts the board 20 m right. | Centre after the first loop. After the second, release on red for the life stack over the ravine. Land right of centre, then straighten up for the last loop. |
 
@@ -49,8 +53,10 @@ The side view shows the crystal as you rise above the orange lip of the second B
 Pop out with Right and Jump, then use **Grind** (E) to land on the short upper rail.
 Balance with Left and Right. Let go of Grind, charge an ollie and release Jump at the red bulbs.
 **Press Grind again in the air** to catch the far half. The rail passes through the crystal
-and feeds back onto the main deck. Checkpoint 9 is just before the drop. A death after
-pickup keeps the crystal for that run.
+and feeds back onto the main deck. If you miss the second rail, hold **Right + Jump**
+as you get up on the deck below. The board picks up speed on the green strip.
+Release Jump on red to clear the Nitro. Checkpoint 9 is just before the drop.
+A death after pickup keeps the crystal for that run.
 
 ### The Valve House and the box gem
 
@@ -60,8 +66,8 @@ short red stripe onto the round bonus stone. The room is this grey box's own
 Keep the last arrow box for the return trip from the switch. Bounce back up to the gallery
 before breaking it. The room banks its boxes on a successful return.
 
-The main count is **92 breakable boxes + 14 checkpoint boxes**. The two ordinary switches
-and the green switch are separate. Add the Valve House's **32** to get **138**.
+The main count is **114** including 100 breakable boxes and 14 checkpoint boxes. The three ordinary switches
+and the green switch are separate. Add the Valve House's **32** to get **146**.
 The gem sits on the approach to the exit pad. Like other grey boxes, the course records
 no campaign progress, relics or collectible totals.
 
@@ -76,29 +82,33 @@ you hit the green switch on the way to checkpoint 14.
 | Checkpoint | Landmark | Time | Main boxes so far |
 |---:|---|---:|---:|
 | 1 | At the diving board | 0:04 | 7 |
-| 2 | Lazy river intake | 0:25 | 10 |
-| 3 | At the filters | 0:36 | 24 |
-| 4 | The three crests | 0:41 | 29 |
-| 5 | Flying fish | 0:51 | 36 |
-| 6 | At the arcade door | 1:02 | 44 |
-| 7 | Prize desk | 1:13 | 49 |
-| 8 | Board hire | 1:30 | 56 |
-| 9 | The summit of the double | 1:37 | 61 |
-| 10 | The mouth of the Typhoon | 1:46 | 62 |
-| 11 | Typhoon drop | 1:51 | 71 |
-| 12 | Turbine house | 1:58 | 76 |
-| 13 | Tornado | 2:08 | 89 |
-| 14 | Triple Death Loop | 2:14 | 95 |
-| Gate | Exit pool | 2:34 | 106 |
+| 2 | Lazy river intake | 0:20 | 18 |
+| 3 | At the filters | 0:30 | 32 |
+| 4 | The three crests | 0:36 | 37 |
+| 5 | Flying fish | 0:46 | 44 |
+| 6 | At the arcade door | 0:57 | 52 |
+| 7 | Prize desk | 1:07 | 57 |
+| 8 | Board hire | 1:24 | 64 |
+| 9 | The summit of the double | 1:32 | 69 |
+| 10 | The mouth of the Typhoon | 1:40 | 70 |
+| 11 | Typhoon drop | 1:45 | 79 |
+| 12 | Turbine house | 1:52 | 84 |
+| 13 | Tornado | 2:02 | 97 |
+| 14 | Triple Death Loop | 2:08 | 103 |
+| Gate | Exit pool | 2:28 | 114 |
 
 </details>
 
 ## Layout notes
 
-- The left drop and the right chute meet one 88 m wall. The pad on the flat points
-  eight degrees across the wall. Its right end covers the line back into the chute
-  divider. Keep that area open so a short transfer can take another run at the lip.
-  The divider starts 17 m back from the wall.
+- The admission pad points straight down the slide. The two orange surfaces share the
+  same 32 m radius, with ordinary board ollies on the bottom half and vert air above
+  45°. Both sides of the 88 m wall lead out under the hinged slide. The lower camera
+  spine turns back under the wall while the vert camera follows the flight.
+- Splashdown runs 238 m from the foot of the wall to the folding bridge's approach.
+  The low line crosses the bank below the lane rope. The raised line passes a switch
+  26 m before the first outline. Both the timing and tunnel switches sit on pedestals
+  beside their rails. You can grind past either one without activating it.
 - [Ripcord River](RIPCORD_RIVER_GREYBOX.md) uses changing viewpoints to mark a change of
   pace. Here the camera looks north while the track curves east towards the bell and
   back north after the bowls. The first quarter-turn runs for 46 m and the return for
@@ -115,7 +125,7 @@ you hit the green switch on the way to checkpoint 14.
   river, going high trades a ground patrol for a rider on the rail. The leaking jets in
   the turbine bend leave the prizes on opposite banks. The fruit crosses the lane ahead
   of each turn so there's time to move over.
-- Of the 32 reward clusters, 13 are pairs, seven are triples and 11 hold four boxes.
+- Of the 35 reward clusters, 14 are pairs, nine are triples and 11 hold four boxes.
   The lone single is the Nitro on the live wire. The green switch waits on the last
   flat before the coaster, where there's room to steer back towards it if you miss.
 - The project's [Waterpark research](thps-bible/DEVELOPER_EVIDENCE.md) for *THPS 3 + 4*
@@ -139,11 +149,11 @@ from the earlier grey box. The campaign park and bonus room stay independent. Th
 uncoloured layout moves aside as **Old Deadwater Park**. A more recent editor save can still
 cover the source. Export any edits you want to keep before using **PROJECT → restore original**.
 
-The ordered camera spine runs about 3,915 m from the queue to the gate, including
-height changes and the three loops. Fifteen local views frame the ride. On the steep
+The ordered camera spine runs about 3,684 m from the queue to the gate, including
+height changes and the three loops. Seventeen local views frame the ride. On the steep
 drops, the approach and landing shots match the distance and pitch of the gravity camera.
-Scene groups 1–19 organise the ride, 20–27 the surroundings and 90 the camera. Keep the two
-prize circuits in separate gameplay groups 100 and 101.
+Scene groups 1–19 organise the ride, 20–27 the surroundings and 90 the camera. Keep the three
+prize circuits in separate gameplay groups 100, 101 and 102.
 
 The watch uses local targets of 2:00, 2:35 and 3:15 for gold, silver and bronze.
 
@@ -160,6 +170,7 @@ node tools/deadwater-park-greybox/play.mjs bonus
 node tools/deadwater-park-greybox/play.mjs trial
 node tools/deadwater-park-greybox/play.mjs recovery
 node tools/deadwater-park-greybox/play.mjs restarts
+node tools/test-rail-switch-pedestals.mjs
 node tools/crate-placement-report.mjs --levels deadwater-park-greybox --json /tmp/deadwater.json --md /tmp/deadwater.md
 ```
 
@@ -167,8 +178,8 @@ The pilots read the editor source and feed controls at the game's fixed step. `t
 the low road with three ticks of button delay. `keys` uses digital directions for the
 main boxes and crystal. `boxes` does that ride with a stick. `bonus` also plays the Valve
 House and checks the gem. `trial` takes the watch and races the gold time. `recovery`
-checks the uncharged vert, early ollie, left-side relaunch, both canopy routes, the falling
-awning, missed rail catches, switch clearance and checkpoint restores. It also takes early
+checks the uncharged vert, early ollie, landings on both sides, countersteering, both canopy
+routes, the falling awning, missed rail catches, switch clearance and checkpoint restores. It also takes early
 and late ollies through the Typhoon boxes, rolls off the same ramp and rides the three loops
 with just Up and Jump. `restarts` rides from each checkpoint at rest to the next one or the gate.
 

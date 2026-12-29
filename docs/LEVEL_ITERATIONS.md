@@ -22393,3 +22393,286 @@ At native 1280 × 720, Chromium replayed the upper route through the
 deliberate pit fall and the gate with no console errors or failed
 requests. The previous browser save reopened as Old Cinder Sanctum.
 All 828 components of the new layout survived an editor save and reload.
+
+## 2026-12-29 — Deadwater Park (Grey Box), Splashdown and the rail switches
+
+**60 minutes 54 seconds from request to the first full keyboard gate run**
+(06:57:49 to 07:58:43 UTC). The [riding guide](DEADWATER_PARK_GREYBOX.md)
+and [map](DEADWATER_PARK_GREYBOX.svg) show the new pool.
+
+The angled boost and the left return used to send a rider back up the
+wall. In the supplied recording a long left carve made the right correction
+brake to a stop. The boost now sits straight at the top of the slide, which
+hinges up as the board reaches the quarter pipe. Both sides of the 88 m
+wall feed one return. The ordinary board turn works across the whole face.
+An early ollie on the lower arc can carry up into the steep part.
+At frame 1024 of the same recording the board was still carving at
+30.2 m/s. The replay reached checkpoint 2 without a bail. The comparison
+ends there because the new route changes the timing of the rest of the ride.
+
+Cut the runout from 346 to 238 m. The first pair of boxes comes about
+1.3 seconds after touchdown on a charged run. The low fruit leads round
+a spiker. The high line follows a pool divider, with a switch on the
+left to light the three boxes over the wave. Both lines let you spin
+the lifeguard into the skittles before the photo bridge.
+
+Moved the steel switches beside the grind in Pier Pressure (2), Tribal Run
+(Grey Box, 3), Haunted Hassle (Grey Box, 1) and Uga Ambush (1). These
+and the two in Deadwater use the same yellow shelf. The green switch at
+the end of Tribal Run still clears the Nitro. Each site passed at 12 and
+24 m/s with either foot forward. Coasting past left the switch alone.
+Spinning from the rail operated it without hitting the steel.
+
+On the bank at the ticket exchange, the road pulled the switch 57 cm
+down through its shelf when the level loaded. The shelf now sits one
+metre above the bank. The rail test loads each whole course and
+compares the bottom of the live switch with the top of its shelf.
+In Chromium the ticket punch stayed flush with its stand on both passes.
+
+All 15 early releases on the quarter pipe cleared the lip in one pass.
+Starting from rest at checkpoint 1, holding Up on the board without a
+charge cleared it by just over 3 m. The two orange arcs share both their
+positions and their normals. The raised slide clears the track by 16 m.
+The low route with three ticks of button delay reached the gate in
+148.62 seconds. The watch run clocked 93.05 seconds with time boxes.
+On the lower route under the Broken Crown, a rider mounting after a
+missed catch could finish the push-off beyond the green strip. Extended
+the boost to just short of the red take-off marks.
+
+In Chromium at MAX, an input recording reached the pad in 2:27.98 with
+114 main boxes, the crystal, all three loops and no deaths. Dropping the
+file into a fresh game reproduced the finish on tick 8879 and matched
+all 1,480 position samples. A separate trip through the Valve House
+added the remaining 32 boxes for the gem. Each of the 14 restarts reached
+the next checkpoint or the gate from rest. A missed canopy on the release
+build took one life and restored the awning at checkpoint 7.
+From checkpoint 14, Up and Jump carried the board through the three
+inversions to the gate. The MAX release test logged no console errors.
+
+The all-box runs collected 174 in Pier Pressure in both stances, 151 on
+Tribal Run's main line, 142 plus 29 in Haunted Hassle and 180 on the
+main course in Uga Ambush. Replaying the tribal collar and canopy sections
+after a death restored their switches. Both the ordinary and delayed
+rides in Pier Pressure took all 288 fruit. The level checks, production
+build and release size check passed.
+
+## 2026-12-29 — Tribal Run, a right turn into the drum house
+
+The revised course was playable in the level file 40 min 20 s after the
+replay arrived. The first finish took about three more minutes.
+
+When we played the recording on the previous course, the camera turned
+71° between the wet landing and the pad. The board turned less than 2°.
+The pad still looked straight ahead on landing.
+
+The last three keys now aim across the river at 74°, then 35°, then due
+north. After the wet landing the road carries the rider 24.7 m away and
+24.7 m right to meet the eastbound straight. Beyond the hoop the road
+travels another 29 m right and 29 m away to bring the rider back into the
+gorge. Side controls start and end on the straight, two metres clear of
+the bends. The same shot looks north from the landing to the overlook.
+
+Coasting after a jump from the stripe took the board 20° off the line.
+The pad hid the lost speed. Moving the low point of the bank beyond the
+inside edge brought the error down to 8° on the same run. A raised
+outer shoulder catches a hard carve. The fruit follows the board just
+inside the centre line. A slow ride back from the far landing could
+stick under the white lip. The drum now throws that ride over the lip
+and the pad boosts either way.
+
+The river runs around two diagonal anvils, doubles back around the
+conch and weaves through the canopy into the water stair. Moving one
+tree island put open water behind the glider and the hanging drum in
+the same shot. The brow still crosses the road 32 m above the morning
+drum landing.
+
+Three rows of square boxes overlapped on the new diagonals. We spaced
+the stacks so that the nearest faces touch. On the rising vine a late pop
+caught the underside of the first box and stopped the climb.
+Moving the row 1.4 m uphill left room to approach it from the side.
+Straight grinds passed underneath. We tested pops on the band, two
+and three metres to either side of it, and with 100 ms of input delay.
+Each one took all three boxes and caught the vine.
+
+In Chromium the rider in the recording came to rest on the wet key.
+The camera stayed within 0.01° of north from touchdown to the last
+frame. In a separate run we kept the first 5,411 frames, including the
+extra jump on the bank, and held Right where the recording turned back.
+The board reached the side controls at 23.6 m/s and took one rebound
+to the checkpoint. We also kept all 6,061 frames and continued from
+rest with Up and Jump, then Right. The board made the same crossing.
+
+We tested 204 approaches to the first turn and 74 to the second from
+the nearby checkpoints. These included coasting, steering with the
+road, switching early and late, and varying the drum phase. All 278
+crossings stayed on the board. In one run a late takeoff followed by
+pressing Right before landing caused a 0.6 s wobble. With the wheels
+down the rider can change direction anywhere on the bank.
+
+We kept the three new rail switches on their stands. The post beside
+the collar string originally came within 47 cm of the line in the
+recording. Moving it to the inside of the rail gave that line 2.75 m
+to the centre of the post. At 12 and 24 m/s a spin with either foot
+forward hit the switch. A plain grind passed all three without
+triggering them.
+
+In the MAX build, live keyboard runs from the broken keys and the
+bass drum took one bounce each and stayed grounded through both banks.
+The board turned from 1° to 89.5° on entry and from 89.9° to 0.4° on
+the return. The camera held north. The pit restored the board at the
+checkpoint and took one life.
+
+Digital and analogue runs each collected the crystal and all 151
+main-course boxes, including 17 checkpoints, in one ride. The lower
+line also reached the gate on the board. The vault fork still accepted
+a rider with 39 boxes before the split.
+
+The [ride guide](TRIBAL_RUN_GREYBOX.md) includes checkpoint numbers
+and tests for turning early or late, coasting and doubling back.
+
+## 2026-12-29 — Hogsworth Harbour (Grey Box), over the roof ridges
+
+**About 32 minutes from the brief to the first uninterrupted ride to the gate.**
+The six districts keep their turning camera lane. The fog follows the descent,
+leaving the chimneys and the tops of neighbouring houses above it. Copper marks
+the actual convex creases in the pitched roofs. Red marks the takeoffs.
+
+The first dormer teaches the grind between two chimney pots. At the market,
+the left ridge curls over the gardens. The middle route breaks through the
+skylight and drops into the basin. Regatta Row bends three roofs into a single
+143 m spine. Jump left near its end to reach the Storm Parlour. The next
+choice is between carving the folded fish market and climbing the right roof
+to the crystal inside the lighthouse. Six shutters fold away in pairs at the
+sail loft. The last cross pitch carries speed into the clock face. A final
+dormer lines up the Nitro switch with the box gem at the gate.
+
+The harbour and its tests use the independent greybox. The campaign course,
+the Storm Parlour layout and the shared movement settings are unchanged.
+Earlier monochrome browser edits move to a separate level on load.
+
+The focused rides in `tools/hogsworth-harbour-greybox/play.mjs` finished the
+lower route without grinding in 1:41.83 and the high route with 16 grinds and
+the crystal in 1:48.45. The keyboard ride banked all nine checkpoints in
+1:43.42. The watch read 1:23.95. The collection run broke all three panes,
+banked 86 harbour boxes and 43 bonus boxes and picked up both the crystal and
+the gem. All nine restarts reached the next checkpoint or finish from rest.
+Five falls included misses before and after the lighthouse pickup.
+
+The high route reached the results screen in Chromium at 1600 × 900, MAX,
+with all nine checkpoints, the crystal and no console errors. That ride
+exposed a climb at walking speed. Easing the final pair of roof profiles
+raised the speed through the dial from 5 to about 22 m/s in the fixed-step
+test. The last grind after a shutter restart now leaves the ridge at 15 m/s.
+
+The final browser recording ran for 6,507 fixed steps. Playback matched the
+rider's position, speed, state, checkpoints and pickups at all 226 samples
+and reached results with two broken panes, the crystal and no deaths.
+
+## 2026-12-29 — The Slipstream, the original line and bare shoulders
+
+**12 minutes from the request at 09:34 UTC to the first playable
+MAX/native browser ride at 09:46 UTC.**
+
+The first dirt road stretched the opening ribbon and added a spiral
+beyond the original finish. This revision uses the three original acts
+at their original offsets. It rounds the bends locally and softens the
+old launch lips into rolls. Across all 450 points of the continuous
+course the horizontal offset averages 16 cm and peaks at 1.22 m.
+The average height difference is 12 cm. The largest is 2.13 m on
+the roll after the slalom.
+
+The road drops 259 m in 3.05 km. The rock tunnel under the ribbon
+passes 26 m below the upper leg. The second tunnel follows the existing
+Chimeworks bend. The stone arch frames the old finish. The reservoir
+keeps its fork, with a fallen cedar over the rapids leading to the
+crystal at its original position.
+
+There are no cones, signs, posts, guardrails, road markings or tunnel
+lights. Bare rock above the cut and fruit in the open lane give the
+rider advance warning of the seven rockfalls. The moving carts remain
+in play. The downhill cart before the reservoir now clears the next
+rockfall even on the slower collection run. There are 38 boxes in
+12 short rows on the dirt, plus 14 checkpoints.
+
+The time trial took the left rows by the river crossing and after
+the lower tunnel, earning gold in 2:33.97. The collection run broke
+all 52 boxes, ground the cedar for the crystal and picked up the clear
+gem in 3:10.85. Both runs used ordinary inputs, triggered all seven
+rockfalls and finished without a collision or death.
+
+The upper bank used to hang low over the left grind just past the
+first tunnel. Extending its shelf raised the minimum clearance to
+8.4 m. Ground probes checked 1,081 positions, including both sides of
+each exit every half metre. All 20 exit grinds stayed on the edge
+at entry speeds from 16 to 30 m/s.
+
+The slalom's inside bank used to separate from the dirt by up to
+2.7 m. The ground columns and their blend into the hillside now
+narrow together on tight bends. The reservoir bend also keeps the
+coarse hill below the right shoulder. The 115 extra ground probes
+follow those two banks. All 2,012 Forest, Coast and Canyon components
+matched their previous data exactly.
+
+Eight approaches from the centre of the road before the checkpoint
+caught the cedar, took the crystal and landed in the left lane.
+Missing the entry and losing balance above the water each cost one
+reserve and returned the rider to the fork. In a separate Classic run
+the rider fell just after picking up the crystal, took the lower road
+from the checkpoint and reached the gate with the crystal in 3:24.82.
+
+In Chromium at MAX/native, I selected Slipstream from the menu, rode
+both levels of the crossing, tested the manuals and hit a rolling rock.
+The keyboard grind carried the rider 14.4 m left of the road centre.
+Going over the edge after landing cost one reserve and returned the
+rider to Spillway. The crystal stayed with the rider and was credited
+at the finish. The browser reported no console errors.
+
+The first rows of trees and brush now follow the same blend into the
+hillside as the road shoulders. A ground check under all 1,359 firs
+confirmed that every trunk meets the bank. The level checks, both
+Slipstream runs, production build and release size check passed.
+
+## 2026-12-29 — Dusty Road and The Skystream, downhill board controls
+
+The first locally playable production build was ready at 10:19 UTC,
+about 29 minutes after the request at 09:50 UTC.
+
+Dusty Road starts facing right on a high mesa. Six linked halfpipes lead
+through two spine transfers and a long wash with an optional high grind.
+The timber bend takes both routes into the original canyon descent.
+In Chromium at MAX, the high line crossed both trail jumps, banked all
+17 checkpoints and collected the crystal in 4:03.2 without a death.
+The low line reached the gate in 4:02.8 in the course test. Separate
+approaches reached all 180 supplies and the Cactus Cache entrance.
+A timed ride from the clock on the back of the start deck took 3:12.48
+with the numbered boxes, inside the unchanged 3:30 gold target.
+Starting 45 m before the stripe, I stepped off the board, walked around
+the west end of the line and used short hops on the last steep bank.
+The yellow gem registered without a finish, death or warp.
+
+The camera moves inside the paired supply stacks as the rider passes.
+No stack obscured the rider on any of the 13,197 downhill frames in
+the direct run. The jump camera also keeps the rider in shot where the
+first boardwalk crests above the landing.
+
+Both descents use the [Low Road controls](LOW_ROAD.md) for tucks, turns,
+powerslides and manuals. In Chromium, both rides held each manual for
+75 frames and slid under each brake input. The camera and edge checks
+follow the local road width. A shallow tumble can leave the rider on
+foot. A deep fall fades and restarts the board at the last downhill
+checkpoint at 14 m/s.
+A fall with one Classic reserve left a playable attempt at zero. The next
+fatal fall ended the game.
+
+The Skystream keeps its gravity dive and three rings. The course test
+and the MAX browser run each took 3:24.1, cleared four jumps and
+collected all 60 boxes and seven checkpoints without a death. The
+camera kept the rider in frame for all 12,246 steps, including the
+dive and the rings. Each of the four optional fruit trails follows a
+measured ollie to a lower ribbon. The camera and steering pick up
+the new road on landing. A separate time trial with all 60 numbered
+boxes finished in 2:40.58 against the unchanged 3:00 gold target.
+
+Both finish lines span the road. A chequered stripe follows the
+sandstone and a half-ring frames the last cloud court. The rider can
+slide to a stop without crossing through a raised warp pad.

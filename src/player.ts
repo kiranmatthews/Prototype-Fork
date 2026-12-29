@@ -6765,7 +6765,7 @@ export class Player {
     if(!hard&&!placement&&(level.activeCheckpoint?.boards||level.enemyLessonMounted))
       this.startMounted(level.id==='enemy-lab');
     // After a fall down a hill road he is put back already rolling: it is the going down it that he wants to try again.
-    if (!hard && !placement && level.downhillRoad && this.freeSkate) { this.standOnArrival = false; this.speed = DOWNHILL.again; }
+    if (!hard && !placement && this.downhill && this.freeSkate) { this.standOnArrival = false; this.speed = DOWNHILL.again; }
     this.recoveryAnchor.copy(level.spawnPos);this.recoveryCandidate.copy(level.spawnPos);
     this.recoveryHeading.set(0,0,-1);
     // (a park's start faces the way its zone turns him, and so does a return to it)
@@ -7000,10 +7000,7 @@ export class Player {
     this.kiteD = level.syncKiteRoute(this.pos);
     // A restart past the dismount is already on foot; the kite is not flown away a second time.
     this.kiteReleaseT = level.kiteRoute && this.kiteD >= level.kiteRoute.data.release ? 5 : -1;
-    // (a hill road has him from the first step, on foot too: its bank, its carts and its finish are not only for riders)
-    if (!level.downhillRoad) this.downhill = null;
-    else if (this.downhill?.road === level.downhillRoad) this.downhill.reset(); else this.downhill = new DownhillRun(level.downhillRoad);
-    this.downhill?.locate(this.pos.x, this.pos.z, this.pos.y);
+    this.syncDownhill(level, true);
     this.breakApart?.reset();
     this.competitionFinishT = -1;
     this.competitionParkedBoard?.removeFromParent();
@@ -7380,8 +7377,8 @@ export class Player {
     // A hill road is filmed the same way, and is hardly ever running down -Z where he is put back on it.
     this.visualYaw = facing && facing.lengthSq() > 1e-8
       ? wrapAngle(Math.atan2(facing.x, facing.z) - Math.PI)
-      : level.parkCamera ? travelYaw
-        : level.downhillRoad && lf0 ? wrapAngle(Math.atan2(lf0.x, lf0.z) - Math.PI) : level.boulder?.course?.facing(this.pos) ?? 0;
+      : level.parkCamera || level.downhillRoad && zn ? travelYaw
+        : this.downhill && lf0 ? wrapAngle(Math.atan2(lf0.x, lf0.z) - Math.PI) : level.boulder?.course?.facing(this.pos) ?? 0;
     this.bodyGroup.rotation.y = this.visualYaw;
     this.flipTimer = 0;
     this.balance = 0;
@@ -8317,6 +8314,7 @@ export class Player {
     }
     this.kiteDrama.step(dt);
     if (this.stepDeathOnly(dt, input, level)) return;
+    if (level.downhillRoad?.data.freeSkate) this.syncDownhill(level);
     if (level.kiteTow && !this.kiteReleased && this.state !== 'finished') {
       const releaseZ = level.kiteRoute ? -Infinity : (level.finishBox.min.z + level.finishBox.max.z) * .5 + KITE_TOW.releaseDistance;
       if (level.kiteRoute && this.kiteD >= level.kiteRoute.data.release && this.state !== 'grind') this.releaseKite(input);
@@ -9550,7 +9548,7 @@ export class Player {
         this.onRelic('ALL BOXES!', where === 'gate' ? 'the gem is at the finish' : 'grab the gem');
       }
       // Every unrecoverable fall uses the same native pit-death presentation.
-      const courseVoid = level.fallRecoveryDrop !== undefined && this.state === 'air' &&
+      const courseVoid = level.fallRecoveryDrop !== undefined && !this.downhill?.fall.active && this.state === 'air' &&
         !this.grounded && this.vVel < 0 && this.airPeakY - this.pos.y >= level.fallRecoveryDrop &&
         !level.hasReachableFallLanding(this.pos, this.vVel,
           Math.max(Math.abs(this.speed), TUNING.maxSpeed, TUNING.downhillMax, TUNING.vertMax),
@@ -11506,6 +11504,11 @@ export class Player {
     return this.cameraRenderBounds.translate(this.cameraRenderShift.copy(this.renderPosition).sub(this.pos));
   }
 
+  /** Wheel contact for the downhill spray on ordinary decks and banks. */
+  get roadContactNormal(): THREE.Vector3 | null {
+    return this.grounded && this.downhill?.weight && this.groundHit ? this.groundHit.normal : null;
+  }
+
   /** Surface frame at the interpolated render pose; never consumed by gameplay. */
   get loopPresentationFrame(): LoopCameraFrame | null {
     const ride = this.loopRide;
@@ -11634,8 +11637,8 @@ export class Player {
   private fallBails(level: Level | null | undefined): boolean {
     if (!level) return false;
     if (this.hostRideRules) return level.hugeDropBail;
-    // (an encounter throws him as part of the fight: its level's own setting holds)
-    if (level.boss) return level.hugeDropBail;
+    // Encounters and authored flights to a lower road have their own landing policy.
+    if (level.boss || this.downhill?.cutting) return level.hugeDropBail;
     return level.boardRules && !this.trampolineAir ? true : level.hugeDropBail;
   }
 
@@ -13940,15 +13943,26 @@ export class Player {
     this.skateOverdrive.boost(Math.abs(this.speed), TUNING.maxSpeed);
   }
 
+  /** At a change of discipline the board keeps its actual velocity. The road only owns the wheels,
+   * camera and checkpoint rules on its stretch. Never cancel a fall or the finish slide halfway through. */
+  private syncDownhill(level: Level, reset = false): void {
+    const road = level.downhillRoad;
+    if (!reset && (this.downhill?.fall.active || this.downhill?.over || this.downhill?.cutting)) return;
+    if (!road?.ridesAt(this.pos.x, this.pos.z)) { this.downhill = null; return; }
+    if (this.downhill?.road !== road) this.downhill = new DownhillRun(road);
+    else if (reset) this.downhill.reset();
+    else return;
+    this.downhill.locate(this.pos.x, this.pos.z, this.pos.y);
+  }
+
   /** On a downhill road at speed the road's own rules steer the board and set its pace (src/downhill/ride.ts).
    * The controls keep their meaning: a stick held forward goes faster, by folding him into the tuck, and any of
    * the board's brakes brakes, by throwing it sideways. Slower than that, off the road, going up it, in the air or
    * on a rail he is on the ordinary board. True when this step was theirs. */
   private stepDownhill(dt: number, input: Input, level: Level): boolean {
-    const road = level.downhillRoad;
-    if (!road) { this.downhill = null; return false; }
-    if (this.downhill?.road !== road) this.downhill = new DownhillRun(road);
-    const run = this.downhill!, { moveX, moveY } = this.rawInput, balancing = this.manualing !== 0;
+    const run = this.downhill;
+    if (!run) return false;
+    const { road } = run, { moveX, moveY } = this.rawInput, balancing = this.manualing !== 0;
     const { axisF: f, rideNormal: n } = this, h = road.heading(run.locate(this.pos.x, this.pos.z).s);
     run.heading = f.x * Math.sin(h) - f.z * Math.cos(h);
     const brake = !balancing && (input.grabHeld || moveY < -.45);
@@ -14108,7 +14122,19 @@ export class Player {
   private stepRoadEdge(dt: number, input: Input): void {
     const run = this.downhill!, { fall, road } = run;
     run.settle(dt);
-    const { s, u } = run.locate(this.pos.x, this.pos.z), side = u > 0 ? 1 : -1, out = Math.abs(u) - road.halfWidth, below = road.height(s) - this.pos.y;
+    // An ollie off a high ribbon can land on a much later leg. The normal fall-landing test
+    // watches that flight. Only a real touchdown (or a grind) can claim the lower branch.
+    if (run.cutting && (this.grounded || this.state === 'grind')) {
+      run.cutting = false;
+      run.spot.s = -1;
+      this.laneCursor.s = -1;
+    }
+    const { s, u } = run.locate(this.pos.x, this.pos.z, this.pos.y), side = u > 0 ? 1 : -1, out = Math.abs(u) - run.halfWidth, below = road.height(s) - this.pos.y;
+    if (this.runLevel?.fallRecoveryDrop && this.state === 'air' && !this.isBailing &&
+        (run.cutting || out > 0 && (this.boardOllieAir || this.grindExitAir))) {
+      run.cutting = true;
+      return;
+    }
     // (rolled slowly off it, he is out on the dirt, and picking up speed there he has no edge under him)
     if (this.isBailing || this.grounded && (!this.freeSkate || out > ROAD_FALL.past && this.speed < ROAD_FALL.from)) run.onceOnRoad = false;
     else if (this.grounded && out < -.5) run.onceOnRoad = true;
@@ -20726,7 +20752,7 @@ export class Player {
         const along = (t.x * this.axisF.x + t.z * this.axisF.z) * this.grindDir;
         this.speed = along * this.grindVel;
       }
-      if (level?.downhillRoad) this.aimForRoad(level.downhillRoad);
+      if (this.downhill) this.aimForRoad(this.downhill.road);
     }
     this.railLeft();
     this.grindRail = null;
@@ -20744,10 +20770,11 @@ export class Player {
    * in or further out as the stick is held. The road may bend away under him, so he is sent to where it will be when he
    * lands. */
   private aimForRoad(road: DownhillRoad): void {
-    const run = this.downhill, { s, u } = run?.locate(this.pos.x, this.pos.z) ?? { s: 0, u: 0 }, out = Math.abs(u) - road.halfWidth;
+    const run = this.downhill, { s, u } = run?.locate(this.pos.x, this.pos.z) ?? { s: 0, u: 0 }, out = Math.abs(u) - road.halfWidthAt(s);
     if (!run || out < -1 || out > 1.5 || s <= 0 || s >= road.length || this.speed < 4) return;
     const h = road.heading(s), way = this.axisF.x * Math.sin(h) - this.axisF.z * Math.cos(h) < 0 ? -1 : 1, side = u > 0 ? 1 : -1;
-    const to = road.place(s + way * this.speed * .6, side * (road.halfWidth - 1.75 + .9 * side * THREE.MathUtils.clamp(this.rawInput.moveX, -1, 1)), Player.ROAD_TOUCH);
+    const landing = s + way * this.speed * .6;
+    const to = road.place(landing, side * (road.halfWidthAt(landing) - 1.75 + .9 * side * THREE.MathUtils.clamp(this.rawInput.moveX, -1, 1)), Player.ROAD_TOUCH);
     this.axisF.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize();
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
     this.grindAirLat = 0;
@@ -22637,8 +22664,12 @@ export class Player {
 
     // Exact canyon cactus contact and the exposed valley drop are fatal even
     // during a spin/grind or temporary protection. Soft dry weeds stay soft.
-    if(level.desertContacts?.fatal(this.prevPos,this.pos,this.hitboxHalf)){
-      this.die('contact');return;
+    if (level.desertContacts?.fatal(this.prevPos, this.pos, this.hitboxHalf)) {
+      // An existing shoulder tumble can reach the valley boundary before the
+      // road's normal watch time. Commit that same fall to the fade once.
+      const fall = this.downhill?.fall;
+      if (!fall?.active) { this.die('contact'); return; }
+      if (!fall.lost) { fall.lose(fall.side); this.onRoadLost(); }
     }
     // Swinging blades and other touch-kill hazards: same rules as stones.
     // Death pits use the body box WITHOUT the grind reach-down — grinding a
@@ -31585,7 +31616,7 @@ export class Player {
    * picture goes as it always does there and comes back with him standing on the road behind the line. */
   private backOnRoad(level: Level): void {
     const run = this.downhill!, { road } = run, s = Math.min(road.length - 4, road.finish + 6), h = road.heading(s);
-    const at = road.place(s, run.fall.side * road.halfWidth * .4, Player.ROAD_TOUCH);
+    const at = road.place(s, run.fall.side * road.halfWidthAt(s) * .4, Player.ROAD_TOUCH);
     this.pos.set(at.x, at.y + .05, at.z); level.playerPos.copy(this.pos);
     this.settle(level, new THREE.Vector3(Math.sin(h), 0, -Math.cos(h)));
     run.over = true;
