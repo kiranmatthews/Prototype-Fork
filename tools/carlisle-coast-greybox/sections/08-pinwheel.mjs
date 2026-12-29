@@ -1,53 +1,55 @@
 // 8 · PINWHEEL HANDOFFS. Three wheels like gears, and he runs from arm to arm. The first two meet tip to tip, every three
 // and a half seconds, and that is where one hands him over to the other: whoever boards the first as an arm comes round and simply keeps
 // going is there when it happens. The second and the third stand closer, their arms go in between each other like teeth: after
-// the one moment he had to be in time for there is always something to hop to.
-import { BOX, C, shade, Solid } from '../course.mjs';
+// the one moment he had to be in time for there is always something to hop to. Then two throws up, and down through the first Nitro.
+import { BOX, C, rad, shade, Solid } from '../course.mjs';
 import { level, next, slideAt, start } from '../path.mjs';
 
 export const id = 'pinwheel';
 const R = 12, WIDE = 6, GAP = 2, ARMS = 4, SPIN = 25.714; // tips at 5.4 m/s, an arm every three and a half seconds: that is how long a runner takes from one meeting to the next, so he need not wait. The hop from tip to tip is there for just under two of them
-const MESH = 19.5, SLIM = 4.6, RING = 7; // from hub to hub of the pair in mesh, and the arms of the third wheel: they pass the others' arms at .7 to 2 m, so there is a hop to be had at any time, and straight ahead lies the floor round the hub
+const MESH = 19.5, SLIM = 4.6, RING = [7.2, 7.1]; // from hub to hub of the pair in mesh, the arms of the third wheel, and how far the round floors of the two reach: as far as the other's arms leave room for. They pass each other at .3 to 2 m, so there is a hop to be had
+// at any time. And 5.2 m lie between floor and floor: whoever sees no arm and simply jumps straight ahead still comes over, at the worst by his hands
 
 export function build(c) {
-  const a = start(id), top = level(id), high = 34, near = a + 14, h1 = near + GAP + R, h2 = h1 + 2 * R + GAP, h3 = h2 + MESH, far = h3 + R + GAP, lip = far + 13, land = lip + 54;
+  const a = start(id), top = level(id), high = 34, near = a + 14, h1 = near + GAP + R, h2 = h1 + 2 * R + GAP, h3 = h2 + MESH, far = h3 + R + 1.6, lip = far + 9, land = lip + 36;
   const m = c.section(id, 'Pinwheel handoffs', a, { near, h1, h2, h3, far, lip, land, mid: (h1 + h2) / 2, slide: slideAt(id), end: next(id), out: level('dredger'), w1: 'First wheel', w2: 'Second wheel', w3: 'Third wheel' });
   c.deck('Pinwheel quay', a, near, 14, top, { color: C.rest }); c.check(a + 5, top, 'Pinwheel handoffs');
   c.lip(near, 14, top, { jump: true });
   c.spokes(m.w1, h1, top, { arms: ARMS, ring: [4.7, 6.6], r: R, wide: WIDE, spin: SPIN, turn: 0 }); c.axle('First wheel · post', h1, top, 2.6);
   roulette(c, m.w2, h2, top, { spin: -SPIN, turn: 0 }); c.axle('Second wheel · post', h2, top, 2.6);
-  c.spokes(m.w3, h3, top, { arms: ARMS, ring: [4.7, RING], r: R, wide: SLIM, spin: SPIN, turn: 45 }); c.axle('Third wheel · post', h3, top, 2.6);
+  c.spokes(m.w3, h3, top, { arms: ARMS, ring: [4.7, RING[1]], r: R, wide: SLIM, spin: SPIN, turn: 45 }); c.axle('Third wheel · post', h3, top, 2.6);
   c.round('First hub', h1, top, 4.6, { color: C.rest }); c.round('Third hub', h3, top, 4.6, { color: C.rest });
-  c.stack(h1, 0, top, 2, 'On the first hub'); c.row(h3, 0, top, 2, { nm: 'On the third hub' }); // (one Spin a wheel)
+  // The box on the first hub can be bounced on five times, and five bounces take as long as the arms need to meet again: something to do for whoever has to wait, or wants to.
+  c.box(h1, 0, top, 'multihit', 'On the first hub'); c.row(h3, 0, top, 2, { nm: 'On the third hub' });
   // The wheels carry him to the islets: whoever stays on the arm a second and a half after the meeting is set down in the notch on that side, left the first time and right the second,
   // and the next wheel's arm comes by there too. So whoever is too late for the handing over is in time for the islet, and nobody ever goes back.
   m.left = [m.mid, -10.4]; m.right = [h2 + MESH / 2, 13.4];
   c.round('Left islet', m.left[0], top, 2.7, { u: m.left[1], color: shade(C.deck, -.06), n: 12 }); c.stack(m.left[0], m.left[1] - .8, top, 3, 'Left islet');
-  c.round('Right islet', m.right[0], top, 2.7, { u: m.right[1], color: shade(C.deck, -.06), n: 12 }); c.row(m.right[0], m.right[1] + .5, top, 2, { along: true, nm: 'Right islet' }); c.box(m.right[0], m.right[1] + .5, top + BOX, 'wood', 'Right islet');
+  c.round('Right islet', m.right[0], top, 2.7, { u: m.right[1], color: shade(C.deck, -.06), n: 12 }); c.stack(m.right[0], m.right[1] + .5, top, 2, 'Right islet');
   // Under the meeting place hangs a net, as at the circus: it throws whoever comes short up past the arms again and on to the second wheel. That costs him two seconds, not the section.
   // (Only there: between the second and the third wheel there are arms overhead all the time, and a net would only throw him against them.)
   c.net('Safety net', m.mid - .5, top - 7.5, { u: -1.5, wide: 17, long: 12, bounce: 39, low: true }); // (a little to the left: that is where the arms are going)
   // The second floor turns under a crab that stays where it is: one Spin sends it into the two boxes behind it.
-  c.foe('grunt', h2 + 2.6, 0, top, 'Crab over the second wheel', { range: .8, speed: 1 });
-  c.row(h2 + 4.8, 0, top, 2, { nm: 'Over the second wheel' }); // (three metres past the place where the net sets him down)
-  // Fruit hangs where the arms meet: that is the place to be.
+  c.foe('grunt', h2 + 2.8, 0, top, 'Crab over the second wheel', { range: .8, speed: 1 });
+  c.row(h2 + 5.4, 0, top, 2, { nm: 'Over the second wheel' }); // (the crab stands three metres past the place where the net sets down whoever has only held forward)
+  // Fruit hangs where the arms meet: that is the place to be. And in a curve over the first and the third wheel, half a second apart, where the arm he has walked out on carries him round to it: it shows which way the wheel turns.
   for (const s of [near, m.mid - 1, h3 + R]) c.fruitLine([[s - .8, 0, top + .9], [s + 1, 0, top + 1.6], [s + 2.8, 0, top + .9]], 'Over the gap');
-  c.deck('Far quay', far, lip, 14, top); c.pile(far + 6.5, 0, top, 2, 'Far quay'); c.lip(lip, 14, top);
-  m.nets = [[lip + 5.5, top - 1.7], [lip + 23, 20.5, 3], [lip + 40.5, 27, -3]];
+  for (const h of [h1, h3]) c.fruitLine([58, 45, 32, 19].map((q, i) => [h + Math.cos(rad(q)) * (7.4 + i * .9), Math.sin(rad(q)) * (7.4 + i * .9), top]), 'Carried round');
+  c.deck('Far quay', far, lip, 14, top); c.lip(lip, 14, top);
+  m.nets = [[lip + 5.5, top - 1.7], [lip + 23.5, 23.8, -2.6, { bounce: 44 }]]; // (one and a half more than a plain rider needs, for whoever comes from the column at its side)
   const f = c.nets('Pinwheel nets', m.nets, { last: [land + 4, high] });
-  m.column = c.column(f[1], -1);
-  c.deck('High landing', land, m.slide, 14, high); for (const e of [-1, 1]) c.box(m.slide - 4, 1.2 * e, high, 'wood', 'Gatepost of the slide');
-  // The first Nitro: two gates across the ice, their lanes on opposite sides and two seconds apart. Five metres and a half are clear in each, seen from the deck above.
-  // A box stands at the kerb on the far side of either lane: whoever leans out for it has the longer way back across. Two more stand where everybody crosses over.
-  const y = c.slick('Pinwheel slide', m.slide, m.end, { from: high, to: m.out, wide: 15 }), q = 1.33; // (boxes stand square to the world, so on the bend they are set a little wider)
-  m.gates = [[m.slide + 26, 1], [m.slide + 60, -1]];
-  for (const [s, e] of m.gates) { for (let i = 0; i < 6; i++) c.box(s, -e * (7 - i * q), y(s), 'nitro', 'Nitro gate'); c.box(s, e * 6.2, y(s), 'wood', 'At the kerb'); }
-  c.row(m.slide + 41, 0, y(m.slide + 41), 2, { nm: 'Between the gates' });
-  c.fruitLine([[3, .5], [9, 1.7], [15, 2.8], [21, 3.4], [27, 3.4], [33, 2.4], [38, 1.2], [46, -1.2], [51, -2.4], [57, -3.4], [63, -3], [70, -1.4]].map(([s, u]) => [m.slide + s, u, y(m.slide + s)]));
+  m.column = c.column(f[0], -1); // (the net lies a little to the left, and the column to the left of that: who forgets to steer comes down well clear of it)
+  c.deck('High landing', land, m.slide, 14, high);
+  // The first Nitro: two gates across the ice, their lanes on opposite sides and two seconds apart, both seen from the deck above. Eight metres are clear in each,
+  // and in the middle of them stands a stack: straight at it with a Spin is the best line, and there is room on either side of it for whoever has none. It keeps nearly five metres from the Nitro, which a Spin sets off from two. (A stack, not a row: a single box on a slope this steep is run up on to, its lid is hardly over his feet a metre before it.)
+  const y = c.slick('Pinwheel slide', m.slide, m.end, { from: high, to: m.out, wide: 15 }), bank = c.lean(m.slide, m.end), on = (s, u) => y(s) - Math.tan(rad(bank(s))) * u;
+  m.gates = [[m.slide + 24, 1], [m.slide + 54, -1]];
+  for (const [s, e] of m.gates) { const h = rad(c.plan.at(s).h), d = BOX / Math.max(Math.abs(Math.cos(h)), Math.abs(Math.sin(h))); for (let u = 1; u < 7.1; u += d) c.box(s, -e * u, on(s, -e * u) + .1, 'nitro', 'Nitro gate'); c.pack(s, e * 3.8, y, { rows: [1, 1], bank, nm: 'In the gate' }); } // (boxes stay square to the world, so on the bend they are set as much wider as it lies aslant)
+  c.fruitLine([[3, .6], [8, 1.5], [13, 2.4], [18, 3], [30, 2.6], [35, 1.3], [40, -.4], [45, -2], [58, -2.6], [63, -1.6]].map(([s, u]) => [m.slide + s, u, on(m.slide + s, u)]));
 }
 /** The wheel whose very middle turns: its floor is cut into light and dark, so that he sees it go round under what stands still over it. */
 function roulette(c, nm, s, top, { spin, turn }) {
-  const m = new Solid(1), n = 8, ring = 5.8; for (let i = 0; i < n; i++) { const k = shade(C.spin, i % 2 ? .3 : .12); m.disc(.05, ring, k, { from: i * 360 / n - 22.5, to: (i + 1) * 360 / n - 22.5, trim: k, n: 32, rise: .02 }); }
+  const m = new Solid(1), n = 8, ring = RING[0]; for (let i = 0; i < n; i++) { const k = shade(C.spin, i % 2 ? .3 : .12); m.disc(.05, ring, k, { from: i * 360 / n - 22.5, to: (i + 1) * 360 / n - 22.5, trim: k, n: 32, rise: .02 }); }
   for (let i = 0; i < ARMS; i++) m.arm(i * 360 / ARMS, Math.sqrt(ring ** 2 - WIDE ** 2 / 4) - .05, R, WIDE, i % 2 ? shade(C.spin, -.12) : C.spin);
   c.machine(nm, s, top, m, { spin, yaw: c.yaw(s) - turn });
 }
@@ -83,35 +85,37 @@ function* over(b, w, there, { beside, end = R - 1.3, wait = 60 } = {}) {
     return b.toward(...on(q, side, .12), { pace: left > 2.4 || there(...on(end + .2, side, k), k) ? 1 : .45 });
   });
 }
-/** Through both gates, `out` metres from the middle, and over the two boxes between them. */
+/** Through both gates, `out` metres from the middle. */
 function* weave(b, m, out) {
-  yield* b.go(m.slide - 1, 0); const [[s, e], [z, f]] = m.gates;
-  yield* b.go(s - (out > 4 ? 1.5 : -.8), e * out, { ahead: 7 }); yield* b.go(m.slide + 40, f * (out > 4 ? 1.4 : .3), { ahead: 7 }); yield* b.go(z + .8, f * (out > 4 ? 6.8 : out), { ahead: 7, spin: out > 4 ? q => q.s > z - 3.5 && q.s < z - 2 : undefined }); yield* b.go(m.end + 3, 0);
+  const [[s, e], [z, f]] = m.gates; yield* b.go(m.slide - 1, e * 1.6);
+  yield* b.go(s + .8, e * out, { ahead: 7 }); yield* b.go(z + .8, f * out, { ahead: 7 }); yield* b.go(m.end + 3, 0);
 }
 /** Somewhere on an islet, coming from (x, z). */
 const isle = (b, [s, u]) => (x, z) => { const [cx, cz] = b.plan.world(s, u), d = Math.hypot(cx - x, cz - z), r = Math.max(0, d - FAR); if (r < 1.9) return () => [cx + (x - cx) / d * r, cz + (z - cz) / d * r]; };
 const quay = (b, m) => (x, z) => { const at = b.plan.world(m.far + .8, Math.max(-5.5, Math.min(5.5, b.u))); return Math.hypot(at[0] - x, at[1] - z) < FAR && (() => at); };
 /** From the first wheel to the second: tip to tip, or, when he is too late for that (or wants the boxes), by the islet that the same arm comes to next. */
 function* handing(b, m, w1, w2, late) {
-  const tip = floor(b, w2), side = isle(b, m.left); yield* over(b, w1, (...at) => !late && tip(...at) || side(...at)); if (b.u > m.left[1] + 4) return;
+  const tip = floor(b, w2, RING[0]), side = isle(b, m.left); yield* over(b, w1, (...at) => !late && tip(...at) || side(...at)); if (b.u > m.left[1] + 4) return;
   yield* b.until(() => b.p.grounded && Math.abs(b.u - m.left[1]) < .4, () => b.to(...m.left), 60); yield* b.hold({ spin: true }, 4); yield* across(b, tip, () => b.to(m.left[0] + 1.4, m.left[1] + 1.2));
 }
+/** In along whatever arm he has come down on: straight for the hub, not across the corner. */
+function* inward(b, hub) { yield* b.until(() => Math.hypot(b.s - hub, b.u) < 2, () => b.to(hub, 0), 240, 'the hub'); }
 export function* ride(b, m) {
   const [w1, w2, w3] = [m.w1, m.w2, m.w3].map(b.mover);
   yield* board(b, m, w1); yield* b.go(m.h1 - 1.5, 0); yield* b.go(m.h1 + 1, 1.6);
   yield* handing(b, m, w1, w2);
   yield* b.go(m.h2 + 3, 0);
-  yield* over(b, w2, floor(b, w3, RING, SLIM), { beside: w3 });
-  yield* b.go(m.h3 - 1.5, 0); yield* b.go(m.h3 + 1, 1.6);
+  yield* over(b, w2, floor(b, w3, RING[1], SLIM), { beside: w3 });
+  yield* inward(b, m.h3); yield* b.go(m.h3 + 1, 1.6);
   yield* over(b, w3, quay(b, m), { end: R - 1, wait: 35 });
-  yield* nets(b, m); yield* weave(b, m, 3.3);
+  yield* nets(b, m); yield* weave(b, m, 3.2);
 }
 function* nets(b, m, side) {
   yield* b.off(m.lip);
-  for (const [i, [s, , u = 0]] of m.nets.entries()) { const k = i === 2 && side; yield* b.net(() => k ? b.plan.world(k.s, k.u + 1.2) : b.plan.world(s, u), { held: b.held, spinAt: k ? k.y + 11 : undefined }); }
+  for (const [i, [s, , u = 0]] of m.nets.entries()) { const k = i === 1 && side; yield* b.net(() => k ? b.plan.world(k.s, k.u + 1.2) : b.plan.world(s, u), { held: b.held, spinAt: k ? k.y + 11 : undefined }); }
   yield* b.down(() => b.plan.world(m.land + 3.5, 0));
 }
-/** Both islets by staying on the arm, the column beside the third net, and the boxes at the kerbs beyond the gates. */
+/** Both islets by staying on the arm, and the column beside the second net. */
 export function* boxes(b, m) {
   const [w1, w2, w3] = [m.w1, m.w2, m.w3].map(b.mover);
   yield* board(b, m, w1);
@@ -119,7 +123,7 @@ export function* boxes(b, m) {
   yield* handing(b, m, w1, w2, true);
   yield* b.go(m.h2 + 4, 0);
   yield* over(b, w2, isle(b, m.right)); yield* b.until(() => b.p.grounded && Math.abs(b.u - m.right[1]) < .4, () => b.to(...m.right), 60);
-  yield* b.hold({ spin: true }, 4); yield* across(b, floor(b, w3, RING, SLIM), () => b.to(m.right[0] + 1, m.right[1] - 1.4));
-  yield* b.until(() => Math.hypot(b.s - m.h3, b.u) < 2, () => b.to(m.h3, 0), 200, 'the third hub'); yield* b.hold(() => ({ ...b.to(m.h3, 0), spin: true }), 4); yield* b.go(m.h3 + 1, 1.6); yield* over(b, w3, quay(b, m), { end: R - 1, wait: 35 });
-  yield* nets(b, m, m.column); yield* weave(b, m, 6.2);
+  yield* b.hold({ spin: true }, 4); yield* across(b, floor(b, w3, RING[1], SLIM), () => b.to(m.right[0] + 1, m.right[1] - 1.4));
+  yield* inward(b, m.h3); yield* b.hold(() => ({ ...b.to(m.h3, 0), spin: true }), 4); yield* b.go(m.h3 + 1, 1.6); yield* over(b, w3, quay(b, m), { end: R - 1, wait: 35 });
+  yield* nets(b, m, m.column); yield* weave(b, m, 3.5);
 }

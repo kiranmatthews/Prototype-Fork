@@ -36,7 +36,7 @@ export const HEAD = {
   v: 1, crateLayoutRevision: 1, name: 'Carlisle Coast (Grey Box)', startWarpPad: false, killY: -3, fallRecoveryDrop: 120, // (a fall ends in the sea, not in the air: at 26 nobody reached a low net under a chain that brings him back)
   sky: 'day', greyboxColours: true, jungleDepthFade: false, batchedBlocks: true, keepPlayFog: true, hugeDropBail: false,
   cameraAirLift: .4, cameraLookAhead: 10, cameraRig: { camDist: 8.5, camHeight: 7.5, camPitch: 24, camFov: 58 }, trampolineCamera: { weight: .85 },
-  atmosphere: { backdrop: 'fog', fallbackRidges: false, fogEnabled: true, fogNear: 160, fogFar: 1000, fogColor: '#c4e4f2', drawDistance: 1200, ambientSky: '#eef6ff', ambientGround: '#8fa9bd', ambientIntensity: 1.05, sunColor: '#ffeec4', sunIntensity: 2.4, sunDirection: [-.45, .8, .4], fillColor: '#bfe0f5', fillIntensity: .5, shadowStrength: .7 },
+  atmosphere: { backdrop: 'fog', fallbackRidges: false, fogEnabled: true, fogNear: 150, fogFar: 800, fogColor: '#c4e4f2', drawDistance: 820, ambientSky: '#eef6ff', ambientGround: '#8fa9bd', ambientIntensity: 1.05, sunColor: '#ffeec4', sunIntensity: 2.4, sunDirection: [-.45, .8, .4], fillColor: '#bfe0f5', fillIntensity: .5, shadowStrength: .7 },
   medalTimes: { gold: 330, silver: 390, bronze: 480 },
 };
 /** `only`: ids of the sections to build, for a quick look at a few of them; the rest is left out and a gate closes them. */

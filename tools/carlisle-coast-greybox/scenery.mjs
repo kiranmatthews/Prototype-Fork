@@ -32,11 +32,11 @@ export function rock(b, x, z, r, h, { seed = x * 7 + z, cap = r > 7, foot = -3, 
   return b.add(fv, fi, C.foam); // where it stands in the water
 }
 /** Sea stacks on both sides of the way, clear of every reach of it: they go by, and tell how fast and how high he is. */
-export function stacks(c, { every = 44, near = 36, far = 84, low = 5, high = 24, stretch = 176 } = {}) {
+export function stacks(c, { every = 44, near = 43, far = 96, low = 4, high = 20, stretch = 176 } = {}) {
   const lane = range(0, c.plan.length, 6).map(s => c.plan.world(s));
   for (let from = 0; from < c.plan.length; from += stretch) { const b = new Body('Sea stacks', { group: c.group });
     for (let s = from; s < Math.min(from + stretch, c.plan.length); s += every) for (const e of [-1, 1]) { if (hash(s, e, 'skip') < .3) continue;
-      const u = e * (near + hash(s, e, 'u') * (far - near)), [x, z] = c.plan.world(s + hash(s, e, 'd') * every * .6, u), r = 4 + hash(s, e, 'r') ** 2 * 13;
+      const u = e * (near + hash(s, e, 'u') * (far - near)), [x, z] = c.plan.world(s + hash(s, e, 'd') * every * .6, u), r = 3.6 + hash(s, e, 'r') ** 2 * 9.5;
       if (lane.some(([px, pz]) => Math.hypot(px - x, pz - z) < near - 4 + r * .6)) continue;
       rock(b, n2(x), n2(z), r, low + hash(s, e, 'h') * (high - low) + r * .4); }
     if (b.parts.length) show(c, b); }

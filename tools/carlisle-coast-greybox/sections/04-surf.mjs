@@ -1,77 +1,87 @@
-// 4 · SURF SOCKETS. He learns to steer in the air: five nets to the left and to the right of the way. The first step is a
-// small one, then it is eleven metres from side to side on every throw, and the last one brings him back to the middle.
-// The boxes ask for the same thing twice: steer a little further than necessary, then a little less. The deck at the top plays the air foe's
-// game again on the ground, and the ice below it goes round both sides of a rock.
-import { C, clamp, n2, range } from '../course.mjs';
+// 4 · SURF SOCKETS. He learns to steer in the air. Two rows of sockets stand in the water, one on each side of the way, and only every other one holds a net:
+// left, right, left. The first step is a small one, then it is ten metres from side to side on every throw. Where a socket is empty a dark net hangs near
+// the water: whoever does not steer comes down in it and is thrown on to the next, and has lost nothing but the boxes.
+// The terrace at the top ends in front of a rock, and there he chooses: left of it, where the boxes are, right of it, where the ice is clear, or over its head.
+import { C, Solid, clamp, n2, range } from '../course.mjs';
 import { level, next, slideAt, start } from '../path.mjs';
 import { hash } from '../../ripcord-river-greybox/kit.mjs';
 
 export const id = 'surf';
 export function build(c) {
   const a = start(id), top = level(id), high = 34, slide = slideAt(id), end = next(id), out = level('winch');
-  const m = c.section(id, 'Surf sockets', a, { lip: a + 14, land: a + 92, slide, end, nose: slide + 30, tail: slide + 63 });
+  const m = c.section(id, 'Surf sockets', a, { lip: a + 14, land: a + 78, slide, end, nose: slide + .3, tail: slide + 37 });
   c.deck('Surf quay', a, m.lip, 13, top, { color: C.rest }); c.check(a + 5, top, 'Surf sockets');
   c.lip(m.lip, 13, top);
   // (From the second on a step stronger than the way asks for: whoever goes out for the boxes comes round a longer way.)
-  m.nets = [[a + 19.5, top - 1.7, 0, { wide: 13 }], [a + 34.5, 16.5, -4.5, { bounce: 43 }], [a + 49.5, 21, 5.5, { bounce: 44 }], [a + 64.5, 25.5, -5.5, { bounce: 44 }], [a + 79.5, 30, 5.5, { bounce: 42.5, wide: 13 }]];
-  m.flights = c.nets('Surf sockets', m.nets, { last: [a + 96, high, 1] });
-  // Across from the third net the socket is empty. A long net hangs there near the water, in a darker frame, because it is not the way: whoever does not steer
-  // comes down in it and is thrown on to the fourth.
-  m.low = [a + 49.8, 5.5, -5.4]; c.net('Low net of the surf sockets', ...m.low.slice(0, 2), { u: m.low[2], wide: 11.5, long: 17, bounce: 45, low: true });
+  m.nets = [[a + 19.5, top - 1.7, 0, { wide: 13 }], [a + 34.5, 17, -4, { wide: 13, bounce: 43 }], [a + 49.5, 22.5, 5.5, { bounce: 44 }], [a + 64.5, 28, -5.5, { long: 12, bounce: 44.6 }]];
+  m.flights = c.nets('Surf sockets', m.nets, { last: [m.land + 4, high, 0] });
+  // The dark nets, one across from the third net and one across from the fourth. The first throws him on to the fourth net, the second straight up on to the terrace: it ends far enough
+  // before the terrace that nobody rises against the underside of it.
+  m.low = [[a + 49.8, 9, -5.4, 40], [a + 66, 14, 5.4, 44]];
+  for (const [i, [s, y, u, bounce]] of m.low.entries()) c.net(`Dark net of the surf sockets · ${i + 1}`, s, y, { u, wide: 11.5, long: 17, bounce, low: true });
   m.wide = c.column(m.flights[1], 1, { out: 3.1, up: 8, nm: 'Outside the third net' });
-  // (Higher over its net than the other and so further back: whoever leaves the gull alone must not meet it again on his way up. The net is two metres wider for whoever cuts the corner. No fruit
-  // leads there: it is a thing to be seen, and not where a line of fruit sends somebody who has not looked.)
-  m.short = { s: m.nets[4][0] - 3, u: .9, y: 43 }; c.stack(m.short.s, m.short.u, m.short.y, 3, 'Inside the fifth net');
-  c.foe('airlane', m.short.s, m.short.u, m.short.y + 3 * 1.152 + .5, 'Gull on the boxes', { range: 0, speed: 0, aloft: true });
 
-  c.deck('Surf terrace', m.land, slide, 16, high);
-  m.walkers = [[a + 103, .5], [a + 111.5, -4.6]];
-  c.foe('grunt', ...m.walkers[0], high, 'First walker', { range: 1.3, speed: 1.5 }); c.pile(a + 109, 0, high, 3, 'Skittles');
-  c.foe('grunt', ...m.walkers[1], high, 'Second walker', { range: 1.2, speed: 1.5 }); c.pile(a + 117, -4.6, high, 2, 'Left corner');
-  c.lip(slide, 12, high);
+  // The terrace: a walker with skittles behind him, two metres to the left, so that from where he lands the arrow up to the rock stands clear beside them.
+  c.deck('Surf terrace', m.land, slide, 19, high);
+  m.walker = [m.land + 10.5, -1.9]; m.arrow = slide - 3.4;
+  c.foe('grunt', ...m.walker, high, 'Walker before the skittles', { range: 1.3, speed: 1.5 }); c.pile(m.land + 16, -2.4, high, 3, 'Skittles');
+  for (const e of [-1, 1]) c.lip(slide, 6, high, { u: e * 6.4 });
+  c.row(m.arrow, 0, high, ['metalbounce', 'metalbounce'], { along: true, nm: 'Arrow up to the rock' });
+  c.fruit([[-2.6, 4.4], [-1, 5.6], [.8, 5.9], [2.6, 5.4]].map(([d, h]) => c.p(slide + d, 0, high + h)), 'Up on to the rock');
 
-  // The fork: the ice widens to nineteen metres and a rock stands in the middle of it.
-  m.half = s => { const t = s - slide, k = t < 14 ? 0 : t < 32 ? (t - 14) / 18 : t < 60 ? 1 : t < 78 ? (78 - t) / 18 : 0; return 6 + 3.5 * k * k * (3 - 2 * k); };
+  // The fork: the ice begins nineteen metres wide with the rock in the middle of it, and comes together again below.
+  m.half = s => { const k = clamp((m.tail + 20 - s) / 18, 0, 1); return 6 + 3.5 * k * k * (3 - 2 * k); };
   const y = m.y = c.slick('Round the rock', slide, end, { from: high, to: out, wide: s => 2 * m.half(s) });
-  m.rock = s => clamp(Math.min((s - m.nose) * .29, (m.tail - s) * .4), 0, 3.1);
-  seaStack(c, m, y);
-  for (const t of [35, 47, 59]) c.stack(slide + t, -6.3, y(slide + t), 2, 'Left of the rock');
-  c.fruitLine(range(20, 74, 6).map(t => { const s = slide + t; return [s, m.rock(s) ? (m.rock(s) + m.half(s)) / 2 : t < 40 ? clamp((t - 14) / 16, 0, 1) * 4.6 : 4.6 - (t - 62) * .28, y(s)]; }), 'Right of the rock');
-  c.row(slide + 82, 0, y(slide + 82), 2, { nm: 'Below the rock' });
+  m.rock = s => clamp(Math.min(1.6 + (s - m.nose) * 1.2, (m.tail - s) * .36), 0, 3.1);
+  seaStack(c, m, y, high);
+  // Left of the rock two stacks, far enough down that whoever drops off its head on that side has them too.
+  for (const t of [15.5, 27.5]) c.stack(slide + t, -6.3, y(slide + t), 2, 'Left of the rock');
+  c.fruitLine(range(3, 60, 6).map(t => { const s = slide + t; return [s, t < 38 ? 6.3 : 6.3 * clamp((56 - t) / 18, 0, 1), y(s)]; }), 'Right of the rock');
+  c.row(slide + 53, 0, y(slide + 53), 2, { nm: 'Below the rock' });
 }
-/** The rock itself, too high to jump, and round its foot the same low kerb the slide has: whoever comes at it to one side of its nose is turned to that side
- * and loses nothing. The nose stands a little left of the middle, so that a runner who does not steer at all goes to the right, where it is clear. */
-function seaStack(c, m, y) {
-  const S = [m.nose, ...range(m.nose + 1, m.tail - 1, 2), m.tail], [ox, , oz] = c.p((m.nose + m.tail) / 2), oy = Math.round(y((m.nose + m.tail) / 2)), mid = s => -.8 * clamp((m.nose + 4 - s) / 4, 0, 1);
-  const loft = (stations, ring) => { // both sides and the top of something long, drawn from [half width, height over the ice] at each station: no faces inside it
-    const v = [], idx = [], n = ring(stations[0], 0).length; stations.forEach((s, i) => { const R = ring(s, i); for (const e of [-1, 1]) for (const [u, h] of R) { const [x, z] = c.plan.world(s, mid(s) + e * u); v.push(n2(x - ox), n2(y(s) + h - oy), n2(z - oz)); } });
+/** The rock. Its head is a block with a flat top, four metres and a little over the terrace: too high for a hop and his hands (3.8 m), easy for the arrow. Behind it the back of the rock, too steep to stand on.
+ * Round its foot runs the same low kerb the slide has: whoever comes at it to one side is turned to that side and loses nothing. */
+function seaStack(c, m, y, high) {
+  const S = [m.nose, ...range(m.nose + 1.2, m.tail - 1, 2), m.tail], [ox, , oz] = c.p((m.nose + m.tail) / 2), oy = Math.round(y((m.nose + m.tail) / 2));
+  const loft = (stations, ring) => { // both sides and the top of something long, drawn from [half width, height over the sea] at each station: no faces inside it
+    const v = [], idx = [], n = ring(stations[0], 0).length; stations.forEach((s, i) => { const R = ring(s, i); for (const e of [-1, 1]) for (const [u, h] of R) { const [x, z] = c.plan.world(s, e * u); v.push(n2(x - ox), n2(h - oy), n2(z - oz)); } });
     for (let r = 0; r < stations.length - 1; r++) { const at = (k, e, j) => (r + k) * 2 * n + (e > 0 ? n : 0) + j; for (let j = 0; j < n - 1; j++) for (const e of [-1, 1]) { const [p, q, o, t] = [at(0, e, j), at(1, e, j), at(1, e, j + 1), at(0, e, j + 1)]; e > 0 ? idx.push(p, q, o, p, o, t) : idx.push(p, o, q, p, t, o); } const [p, q, o, t] = [at(0, -1, n - 1), at(0, 1, n - 1), at(1, 1, n - 1), at(1, -1, n - 1)]; idx.push(p, q, o, p, o, t); }
+    const f = (k, flip) => { const at = (e, j) => k * 2 * n + (e > 0 ? n : 0) + j; for (let j = 0; j < n - 1; j++) { const [p, q, o, t] = [at(-1, j), at(1, j), at(1, j + 1), at(-1, j + 1)]; flip ? idx.push(p, o, q, p, t, o) : idx.push(p, q, o, p, o, t); } }; f(0, false); f(stations.length - 1, true); // its two ends
     return { vertices: v, indices: idx };
   };
   const solid = { tex: 'solid', flatShading: true, solidSides: true, edgeGrinding: false };
-  c.put({ t: 'mesh', nm: 'Kerb round the rock', p: [ox, oy, oz], ...loft(S, s => [[m.rock(s), -.5], [m.rock(s), .45], [Math.max(0, m.rock(s) - .7), .45]]), color: C.kerb, ...solid });
-  const N = range(m.nose + 1.8, m.tail - 1.6, 3.6), tall = i => 5.5 + 3 * hash('surf', i) + (i > 1 && i < 6 ? 2 : 0), foot = s => s === N[0] || s === N.at(-1) ? 0 : m.rock(s) - .55; // (a sharp edge at either end closes it)
-  c.put({ t: 'mesh', nm: 'Sea stack', p: [ox, oy, oz], ...loft(N, (s, i) => [[foot(s), -.5], [foot(s) * (.86 + .1 * hash('w', i)), tall(i) * .5], [foot(s) * .6, tall(i)]]), color: C.rock, ...solid });
+  c.put({ t: 'mesh', nm: 'Kerb round the rock', p: [ox, oy, oz], ...loft(S, s => [[m.rock(s), y(s) - .5], [m.rock(s), y(s) + .45], [Math.max(0, m.rock(s) - .7), y(s) + .45]]), color: C.kerb, ...solid });
+  // The head, eight-cornered, from under the ice to its own floor.
+  m.head = { from: m.slide + .7, to: m.slide + 8.2, y: high + 4.3 }; const mid = (m.head.from + m.head.to) / 2, l = (m.head.to - m.head.from) / 2, w = 2.55, thick = 8.4;
+  const { vertices, indices, colors, grindTopTriangles } = new Solid(thick).plate([[-1.4, -l], [1.4, -l], [w, 1.3 - l], [w, l - .6], [1.9, l], [-1.9, l], [-w, l - .6], [-w, 1.3 - l]].map(([u, d]) => [u, -d]), C.deck, C.rock).data(), [x, , z] = c.p(mid);
+  c.put({ t: 'mesh', nm: 'Head of the rock', p: [x, n2(m.head.y - thick / 2), z], vertices, indices, colors, grindTopTriangles, yaw: c.yaw(mid), color: '#ffffff', ...solid });
+  c.row(m.head.to - 2.2, 0, m.head.y, 2, { nm: 'On the head of the rock' }); c.box(m.head.to - 2.2, 0, m.head.y + 1.152, 'wood', 'On the head of the rock');
+  // Its back: jagged, highest behind the head.
+  const N = range(m.head.to - .4, m.tail - 1.4, 3.8), tall = i => 6.6 - i * .35 + 1.8 * hash('surf', i);
+  c.put({ t: 'mesh', nm: 'Back of the rock', p: [ox, oy, oz], ...loft(N, (s, i) => { const w = Math.max(.1, m.rock(s) - .55), h = tall(i); return [[w, y(s) - .5], [w * (.86 + .1 * hash('w', i)), y(s) + h * .5], [w * .22, y(s) + h]]; }), color: C.rock, ...solid });
 }
-const over = (m, s, u) => s < m.nose - 12 ? 0 : s > m.tail + 2 ? 0 : u;
 /** At a walker from behind, with a Spin when he is an arm and a half away: it flies on the way he was running. */
 function* spun(b, [s, u]) {
   const [x, z] = b.plan.world(s, u), e = b.level.enemies.filter(q => q.alive).sort((p, q) => Math.hypot(p.group.position.x - x, p.group.position.z - z) - Math.hypot(q.group.position.x - x, q.group.position.z - z))[0], o = e.group.position, far = () => Math.hypot(o.x - b.p.pos.x, o.z - b.p.pos.z);
-  yield* b.until(() => far() < 2.9 || !e.alive || b.s > s, () => b.toward(o.x, o.z), 300, 'the walker'); yield* b.hold(() => ({ ...b.toward(o.x, o.z), spin: true }), 4);
+  yield* b.until(() => far() < 2.9 || !e.alive || b.s > s + 2, () => b.toward(o.x, o.z), 300, 'the walker'); yield* b.hold(() => ({ ...b.toward(o.x, o.z), spin: true }), 4);
 }
 /** Out to a column: aslant over to its line first, then along it. `to` is the middle of the net below, and he stays on that side of the boxes. */
 const out = (b, k, to, by = 1.1) => { const u = k.u - Math.sign(k.u - to) * by, off = u - b.u, far = Math.abs(off) + 3; return Math.abs(off) > 2 ? b.plan.world(b.s + far, b.u + Math.sign(off) * far) : b.plan.world(k.s + 1.5, u); };
+const left = m => s => s > m.tail - 1 ? 0 : -6.3;
 export function* ride(b, m) {
   yield* b.off(m.lip);
   for (const [s, , u = 0] of m.nets) yield* b.net(() => b.plan.world(s, u), { held: b.held });
-  yield* b.down(() => b.plan.world(m.land + 4, 1));
-  yield* spun(b, m.walkers[0]); yield* b.go(m.slide - 9, 0); yield* b.go(m.slide + 8, 0);
-  yield* b.go(m.tail + 1, s => over(m, s, -6.3)); yield* b.go(m.end + 3, 0);
+  yield* b.down(() => b.plan.world(m.land + 4, 0), { held: b.held });
+  yield* spun(b, m.walker); yield* b.go(m.land + 16.5, -2.4); yield* b.go(m.tail + 2, left(m)); yield* b.go(m.end + 3, 0);
 }
+/** Out to the column at the third net; then from the skittles over to the arrow, up on the rock, and off its left side to the stacks. */
 export function* boxes(b, m) {
   yield* b.off(m.lip);
-  for (const [i, [s, , u = 0]] of m.nets.entries()) { const k = i === 2 ? m.wide : i === 4 && m.short; yield* b.net(() => k ? out(b, k, u, i === 4 ? 1.4 : 1.1) : b.plan.world(s, u), { spinAt: k ? k.y + (i === 4 ? 8.5 : 11.5) : undefined }); }
-  yield* b.down(() => b.plan.world(m.land + 4, 1));
-  yield* spun(b, m.walkers[0]); yield* b.go(m.slide - 11.5, -.6); yield* spun(b, m.walkers[1]); yield* b.go(m.slide - 1.5, -4.6); yield* b.go(m.slide + 8, 0);
-  yield* b.go(m.tail + 1, s => over(m, s, -6.3)); yield* b.go(m.end + 3, 0);
+  for (const [i, [s, , u = 0]] of m.nets.entries()) { const k = i === 2 && m.wide; yield* b.net(() => k ? out(b, k, u) : b.plan.world(s, u), { spinAt: k ? k.y + 11.5 : undefined }); }
+  yield* b.down(() => b.plan.world(m.land + 4, 0));
+  yield* spun(b, m.walker); yield* b.go(m.land + 15.6, -1.8);
+  yield* b.hop(m.arrow - 3.7, () => b.to(m.arrow, 0)); yield* b.until(() => b.p.vVel > 15 || b.p.grounded && b.s > m.arrow - 1, () => b.to(m.arrow, 0), 120, 'the arrow');
+  yield* b.land(() => b.to(m.head.from + 2.5, 0)); yield* b.until(() => b.s > m.head.to - 3.6, () => b.to(m.head.to, 0), 120, 'the boxes on the rock'); yield* b.hold(() => ({ ...b.to(m.head.to, -.6), spin: true }), 4);
+  yield* b.until(() => !b.p.grounded, () => b.to(m.head.to - .6, -6), 120, 'the left edge of the rock'); yield* b.land(() => b.to(m.head.to + 4, -6.3));
+  yield* b.go(m.tail + 2, left(m)); yield* b.go(m.end + 3, 0);
 }
