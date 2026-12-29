@@ -247,12 +247,13 @@ let z = r(jetty.n - GAP - HALF.s), brink = jetty.n;
 z = r(brink - GAP); over([0, 0, brink], [0, 0, z]);
 const cliffIn = isleFrom('south', 'The cliff: the way in', LONG, z, 0, 0, 10, 19, 7), L1 = r(z - 15);
 const spit = shore('The cliff: the spit to the right', LONG, -4.2, LAP, L1, 23, 9.5);
-isle('The cliff', PLATEAU, -3.4, 5.5, L1 - 9.7, 25.6, 14, 26); isle('The cliff: a step at its foot', STONE, -5.9, 2.4, L1 - 1.8, 4.8, 4.8, 12);
+isle('The cliff', PLATEAU, -3.4, 5.5, L1 - 9.7, 25.6, 14, 26);
+isle('The cliff: a step at its foot', PLATEAU, -6.8, 2.4, L1 - 2.1, 6.6, 5.8, 12); isle('The cliff: a second step', PLATEAU, -6.8, 4, L1 - 3.8, 6.2, 5, 12); // (they go on under the face: one round step left a gap before it to drop into)
 foe('grunt', 0, 0, cliffIn.s - 6, 'The crab that is a ball', { ...TO_AND_FRO, yaw: 90, wake: 12 });
 for (const up of [0, 1]) for (const s of [-1, 0, 1]) crate('wood', s * G, up * G, cliffIn.s - 9.6, 'The wall of six where the road ends');
-// The road on the cliff: up by the step at the left, a box on it and one a beat along the edge, and down on to the spit where he would have been
-// anyway. (It ends where the funnel of the next leg begins: whoever jumped down behind that would stand in a corner without a way out.)
-crate('wood', -7, 2.4, L1 - 2.2, 'The road on the cliff'); for (const x of [-2.2, 2, 6.2]) crate('wood', x, 5.5, L1 - 4.8, 'The road on the cliff');
+// The road on the cliff: up by the steps at the left, a box on the first and one a beat along the edge, and down on to the spit where he would have been
+// anyway. (It ends a beat before the funnel of the next leg, which shuts the rest of the cliff's top: whoever jumped down behind that would stand in a corner without a way out.)
+crate('wood', -8.2, 2.4, L1 - .6, 'The road on the cliff'); for (const x of [-6.4, -2.2, 2]) crate('wood', x, 5.5, L1 - 4.8, 'The road on the cliff');
 checkpoint(5, LAP, L1, 'the cliff');
 torch(-3.4, 0, cliffIn.s - 4); torch(3.2, LAP, L1 - 2.2, 1.5); torch(12, LAP, L1 - 2, 1.5); brazier(9, LAP, L1 + 2);
 trail(LAP, [1, L1 + 3.2], [3, L1], [spit.e - 1, L1]);
@@ -338,7 +339,7 @@ z = r(court.n - GAP - HALF.s); brink = court.n;
 for (const k of [0, 1]) { stone(`Crossing ${k + 1}`, X5, gateY, z, 'x', 3, k, k ? { edgeGrinding: false } : {}); over([X5, gateY, brink], [X5, gateY, z + HALF.s]); brink = r(z - HALF.n); z = r(z - HOP); }
 crag(X5 + 6.2, gateY + .9, brink - 1.5); crag(X5 - 6.2, gateY + .9, brink - 8.5); z = bar('The bar that sways', brink - 1, 12.6, gateY + 1.6, X5, 'north', 3, 2);
 const footY = r(gateY + .2), foot = isleFrom('south', 'The foot', PLATEAU, z - 1.8, footY, X5, 18, 16.6, 8), FIVE = r(X5 - 2.6);
-for (const row of [2.6, 0]) for (const s of [-1, 0, 1]) crate('wood', X5 + 1.9 * s, footY, foot.n + 3.4 + HOP / 2 + row, 'For the board to burst'); // (the second row a beat before the checkpoint)
+for (const row of [2.6, 0]) for (const s of [-1, 0, 1]) crate('wood', X5 + 2.15 * s, footY, foot.n + 3.4 + HOP / 2 + row, 'For the board to burst'); // (the second row a beat before the checkpoint)
 checkpoint(X5, footY, foot.n + 3.4, 'the foot'); // (in the middle: left and right are equally near)
  torch(X5 + 5.4, footY, foot.s - 5); torch(X5 - 5.6, footY, foot.s - 7);
 
@@ -382,20 +383,19 @@ groove('Three ropes', L5, balcony.e, balcony.e + 5.6, balconyY, yardY + 3); // (
 foe('bounder', yardQuay.w + 9.4, yardY, L5, 'Run on, under it', { range: 3.2, speed: 4.6, wake: 6.5, phase: 3.3 });
 add({ t: 'bonusplatform', p: [r(X7 - 6), yardY + LAP, r(L5 - 10.6)], to: [r(X7 - 2.6), r(yardY + .13), r(L5 - 8.4)], grp: GR.ground, nm: 'The way into the Fuse Store' });
 checkpoint(X7, yardY + LAP, L5 - 6, 'the yard');
-torch(yardQuay.w + 5, yardY, L5 - 3.4); torch(X7 + 8.6, yardY + LAP, L5 - 7.6); torch(X7 - 7.8, yardY + LAP, L5 - 13); brazier(yardQuay.w + 13, yardY, L5 + 3.2);
+torch(yardQuay.w + 5, yardY, L5 - 3.4); torch(X7 + 8.4, yardY + LAP, L5 - .6); torch(X7 - 7.8, yardY + LAP, L5 - 13); brazier(yardQuay.w + 13, yardY, L5 + 3.2);
 trail(yardY, [yardQuay.w + 2.4, L5], [X7 - 3, L5], [X7, L5 - 2.6]);
 
 // THE NAVE (north): a quick rock, a stone, a quick rock, a stone, each a hop. Beside them, on the right, a row of green lamps to
 // the far end, and TNT at its head. Jumped on, it gives him three seconds; then the lamps go off one after the other, half a beat apart, a little
 // faster than he runs, 5.75 m from the middle of his way: a lamp reaches him at 3.25 m, and the rocks are two and a half wide on that side. The last one fires the !, and on the stone at the end a gate
-// of four stands ready for one Spin. (The TNT throws him six metres on, north, if he goes on holding the stick. So it stands in the yard, a stone lies where he comes down,
-// and the lamps swing out to the right round it before they run beside his way. In a straight row it threw him on to the second.)
+// of four stands ready for one Spin. (The TNT throws him six metres on, wherever he holds the stick. So it stands deep in the yard, and the lamps swing out to the right
+// before they run beside his way. In a straight row, with the TNT at the brink, it threw whoever just ran on straight on to the second.)
 phrase('nave', 'The nave');
-stack(X7 + 6.4, yardY + LAP, L5 - 4.4, ['tnt', 'wood', 'life'], 'Eat it from the top');
-const FUSE = switchFor('what the fuse fills in'), LAMP_STEP = 2.5, lampX = r(X7 + 5.75), head = r(yard.n + 4.4);
-isle('The nave: the stone of the fuse', STONE, lampX, yardY - LAP, r(yard.n - 2.6), 4.4, 6, 6);
-crate('tnt', lampX, yardY + LAP, head, 'The head of the fuse');
-const lamps = [[2.6, 2.6], [3.6, .2], [3.6, -2.3], [2.9, -4.7], [1.5, -6.8], [.2, -9], ...[1, 2, 3, 4, 5, 6, 7].map(i => [0, -9 - LAMP_STEP * i])]; // (from the row's line and the brink)
+stack(X7 - 5.6, yardY + LAP, L5 - 4.6, ['tnt', 'wood', 'life'], 'Eat it from the top');
+const FUSE = switchFor('what the fuse fills in'), LAMP_STEP = 2.5, lampX = r(X7 + 5.75);
+crate('tnt', lampX, yardY + LAP, yard.n + 10, 'The head of the fuse');
+const lamps = [[2.5, 8.2], [3.6, 5.3], [3.7, 2.2], [3.6, -.9], [2.9, -3.9], [1.5, -6.6], [0, -9.2], ...[1, 2, 3, 4, 5, 6, 7].map(i => [0, -9.2 - LAMP_STEP * i])]; // (from the row's line and the brink; a blast reaches 3.35 m)
 for (const [x, at] of lamps) crate('nitro', lampX + x, yardY + (at > 1 ? LAP : -.3), yard.n + at, 'A lamp of the fuse');
 crate('bang', lampX, yardY - .3, yard.n + lamps.at(-1)![1] - 2.8, 'The end of the fuse: the !', { grp: FUSE });
 z = r(yard.n - 3.4 - HALF.rock); brink = yard.n;
@@ -475,10 +475,10 @@ z = bar('The long note', z, 28.6, noteY, X9, 'north', 0, 0, .3);
 const plankIn = isleFrom('south', 'The plank: the court', PLATEAU, z - 1.8, lanternY, X9, 15, 18, 10), L9 = r(plankIn.s - 13.4);
 rowEast(X9 - 1.5 * BOX, lanternY, plankIn.s - 5.6, wood(3), 'Three abreast for the board to burst');
 const plank = isle('The plank', RIDGE, X9 + 14, lanternY + LAP, L9, 19, 4.4, 5);
-for (const [n, x, up, back, wide] of [['a boulder', -3.6, 2.8, .2, 6], ['a bigger one', 1.2, 3.8, .5, 5.6], ['a smaller one', 5.3, 2.3, .4, 5.6]] as const) isle(`The plank: ${n}`, STONE, X9 + x, lanternY + up, plankIn.n - back, wide, 5, 12 + up);
+for (const [n, x, up, back, wide, deep] of [['a boulder', -3.6, 2.8, .2, 6, 5], ['a bigger one', 1.2, 3.8, .5, 5.6, 5], ['a smaller one', 5.3, 2.3, -.1, 5.6, 5]] as const) isle(`The plank: ${n}`, STONE, X9 + x, lanternY + up, plankIn.n - back, wide, deep, 12 + up);
 isle('The plank: the floor goes on under them', PLATEAU, X9 + .3, lanternY - LAP, plankIn.n - .4, 13, 5.2, 5); // (between two round stones there is a notch, and whoever ran straight on slipped through it into the night)
 checkpoint(X9, lanternY, L9, 'the plank');
-torch(X9 - 5.4, lanternY, plankIn.s - 6); torch(X9 + 5.4, lanternY, L9 - 1.9, 1.5); brazier(X9 + 5, lanternY, L9 + 2.6); crag(plank.e - .6, lanternY - .2, L9 - 3.6);
+torch(X9 - 5.4, lanternY, plankIn.s - 6); torch(X9 + 5.4, lanternY, L9 - 1.5, 1.5); brazier(X9 + 5, lanternY, L9 + 2.6); crag(plank.e - .6, lanternY - .2, L9 - 3.6);
 
 // THE ENCORE (east): lift, lift, a quick rock, a stone, a bar, a rope. Everything once more, two beats each.
 phrase('encore', 'The encore');

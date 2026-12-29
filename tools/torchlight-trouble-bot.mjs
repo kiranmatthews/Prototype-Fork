@@ -818,7 +818,7 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
         for (const [n, side, name] of [[2, 1, 'How far the stones go: east'], [3, -1, 'How far the stones go: west']]) { const q = c.mover(`Snake ${n}`), box = c.box(name); if (n === 3) yield* b.cross(q); const place = () => [q.at().x + side * .9, q.at().z]; yield* b.until(() => Math.abs(box.at().x - b.p.pos.x) < 1.5, () => Math.hypot(place()[0] - b.p.pos.x, place()[1] - b.p.pos.z) < .3 ? {} : b.want(place()), 700, 'the end of its way'); yield* b.spin(); yield* b.hold(null, 10); }
         yield* b.cross(c.mover('Snake 4')); yield* b.cross(rock('The cliff: the way in')); yield* b.stand([0, P.cliffIn.s - 2.2]); yield* spinning(b, walk(b, 0, L1 + 2.6), met(b, 'The crab that is a ball'), near(b, 'The wall of six where the road ends'));
         if (standing('The wall of six where the road ends').length) { yield* walk(b, 0, P.cliffIn.s - 8, .5); yield* spin(b); }
-        yield* b.stand([-3, L1 - .6]); yield* b.cross(rock('The cliff: a step at its foot')); const road = boxes('The road on the cliff'); yield* b.stand([-5.6, L1 - 1.9]); yield* spin(b); yield* b.cross(rock('The cliff'), { ledge: true, spot: [0, 5.6] });
+        yield* b.stand([-3, L1 - .6]); yield* b.cross(rock('The cliff: a step at its foot')); const road = boxes('The road on the cliff'); yield* b.stand([-6.8, L1 - .5]); yield* spin(b); yield* b.cross(rock('The cliff: a second step')); yield* b.cross(rock('The cliff'), { ledge: true, spot: [-4.4, 5.6] });
         for (const box of road.slice(1)) { yield* spinning(b, b.until(() => !box.alive, () => [99, box.at().z - 1], 200, 'the next box'), () => flat(b, box.at()) < 2.1); }
         yield* b.until(() => b.p.grounded && b.p.pos.y < 1, 'S', 200, 'the spit'); yield* bank(b, 'the cliff');
       },
@@ -876,9 +876,9 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
     nave: {
       *run(b) { yield* b.to([X7, P.yard.n + 7], { within: .8 }); yield* nave(b); yield* bank(b, 'the great wall'); },
       *all(b) {
-        const tower = boxes('Eat it from the top'), at = tower[0].at(), fuse = c.box('The head of the fuse'); yield* b.stand([at.x, at.z + 4.6]); yield* b.jump({ hold: 24, still: true }); yield* b.double({});
-        for (const box of [...tower].reverse()) yield* thrown(b, box); yield* b.land({ aim: () => [at.x - 5.4, at.z] }); yield* b.stand([X7 - 3, P.yard.n + 9]); yield* b.wait(() => !tower[0].alive, { what: 'the end of the tower' });
-        yield* b.to([fuse.at().x - .6, fuse.at().z + 6.2], { within: .5 }); yield* onTo(b, fuse, { take: 4.4 }); yield* b.land({ aim: () => [X7 + 1, P.yard.n + 2] });
+        const tower = boxes('Eat it from the top'), at = tower[0].at(), fuse = c.box('The head of the fuse'); yield* b.stand([at.x + 4.6, at.z]); yield* b.jump({ hold: 24, still: true }); yield* b.double({});
+        for (const box of [...tower].reverse()) yield* thrown(b, box); yield* b.land({ aim: () => [at.x + 5.4, at.z] }); yield* b.stand([X7 + 2, P.yard.n + 12]); yield* b.wait(() => !tower[0].alive, { what: 'the end of the tower' });
+        yield* b.to([fuse.at().x - 5, fuse.at().z + 2.5], { within: .5 }); yield* onTo(b, fuse, { take: 4.4 }); yield* b.land({ aim: () => [X7 + 1, P.yard.n + 2] });
         yield* b.onTheBeat([...turning('Nave', 1, 2, 3, 4), rock('The nave: the stone that stays')], { back: 4.6 }); yield* b.stand([X7, P.naveRest.z]); yield* b.wait(() => boxes('What the fuse fills in: a gate of four').every(q => !q.crate.pending), { what: 'the gate' }); yield* spin(b);
         yield* b.path([...moving('Nave lift', 1, 2), rock('The great wall: the court')]); yield* bank(b, 'the great wall');
       },
