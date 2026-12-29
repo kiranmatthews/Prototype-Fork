@@ -45,7 +45,7 @@ export function facets(tris, extra = {}, at = tris[0][0].map(Math.round)) {
   return { t: 'mesh', p: at, vertices, ...(painted ? { colors } : {}), tex: 'solid', ...extra };
 }
 /** The same as several components where it is more than one may hold. */
-export const facetsIn = (nm, tris, extra, at) => range(0, Math.ceil(tris.length / 1300) - 1, 1).map(i => ({ nm: `${nm}${i ? ` ${i + 1}` : ''}`, ...facets(tris.slice(i * 1300, (i + 1) * 1300), extra, at) }));
+export const facetsIn = (nm, tris, extra, at) => Array.from({ length: Math.ceil(tris.length / 1300) }, (_, i) => ({ nm: `${nm}${i ? ` ${i + 1}` : ''}`, ...facets(tris.slice(i * 1300, (i + 1) * 1300), extra, at) }));
 /** A strip between two polylines of the same length, facing up when `right` is on the right of the way along them. */
 export function strip(left, right, extra = {}, colours) {
   const at = left[0].map(Math.round), vertices = [], indices = [], colors = [];
