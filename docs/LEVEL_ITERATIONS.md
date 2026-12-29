@@ -22348,3 +22348,42 @@ checkpoint 1. I eased off briefly to give the spin time to recover
 before the life crate. The last swim collected the pair below the
 trunk and reached the gate. No browser errors or failed requests.
 The level checks, production build and release size check passed.
+
+## 2026-12-29 — Cinder Sanctum (Grey Box), the casting floor
+
+**About six minutes from request to the first playable layout, 22 minutes
+to the first full clear with a checkpoint retry.** Two eastbound galleries
+join three runs into the screen. The route covers 1,115 m from the clock
+court to the gate. The campaign course and Cinder Vault are unchanged.
+
+Of the other 19 main greybox JSON files, only Jungle Ruins used retracting
+steps and only Guptus Eruptus used phase pads. Each used nine. I also
+checked the 21 other ordinary campaign courses, excluding bosses, secret
+levels, parks and bonus rooms. Only Guptus Eruptus and Torchlight Trouble
+used phase pads. None used retracting steps. Neither sample used conveyors
+or strapped boxes. The Ancient Gates, a secret course, used a three-turn
+clock for its phase stair.
+
+The first pad can disappear under the player. There's a stack of crates
+below and a short climb back out. In the first gallery a gold step starts
+to retract just as the next pad appears. For a moment both hold. Then
+the order reverses. Bars above each slot count the step's turn.
+
+The downhill grind and vault plaza give a break before two belts push
+the player towards opposite sides of successive crossings. Three pads
+teach the third turn. Two loads of crates travel against the player and
+then with them. A checkpoint saves both loads before the furnace stair.
+The upper stair leads to the crystal. A miss drops the player onto the
+mill floor with the strapped boxes and a ramp back to the main path.
+
+After a stretch of solid ground and an optional switch, either lane can
+lead to the last checkpoint. The final belt launches the player into
+four landings on a three-turn clock, crossing the centre twice.
+
+`node tools/test-cinder-sanctum-greybox.mjs --retry` drives the course
+with normal inputs. It collects the crystal, passes all 12 checkpoints,
+falls off the final belt and checks the respawn before clearing the gate.
+The upper route also cleared without a death in 2:35.48. A separate
+3:19.53 run took the lower mill and cleared all 98 main-course crates
+and 12 checkpoints without dying. That count excludes the 27 boxes
+in Cinder Vault.
