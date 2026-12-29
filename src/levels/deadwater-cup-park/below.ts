@@ -96,11 +96,11 @@ const laidBack = (lip: Curve, mouths: readonly (readonly [at: XZ, width: number,
 
 // ---- THE SEA WALL: a quarter-pipe six and a half metres high under the open slot between town and pier ----------------------------------------------
 /** Where the gangway to the midway lands on the wall. (hill.ts) */
-const STREET: XZ = [38.4, 50.4];
+const STREET: XZ = [38.15, 50.65];
 const STEPS = { tread: 'tread', riser: 'riser', side: 'concrete-dark' } as const;
 function seaWall(z: Zone): void {
   for (const [a, b] of QUARTERS) ridden(z, 'Sea wall', C.straight([a, 0, WALL], [b, 0, WALL], 11), 'left', { to: p => sandAt(p[0], WALL - 5.6), foot: () => 5.7, paint: 'poured', band: [.55, 'concrete-pale'], rows: 8, ends: 'concrete-dark' });
-  for (const [a, b] of [[-84, -57], [-24.6, 1], [17, STREET[0] - 3], [STREET[1] + 3, 82]] as const) z.coping(C.straight([a, 0, WALL], [b, 0, WALL], 11), 'left');
+  for (const [a, b] of [[-84, -57], [-24.6, 1], [17, STREET[0] - .3], [STREET[1] + .3, 82]] as const) z.coping(C.straight([a, 0, WALL], [b, 0, WALL], 11), 'left');
   // (where it is no quarter it is the plain old wall; between -57 and -41, and 1 and 17, the drain's mouths are in it)
   for (const [a, b] of [[-118, -84], [-41, -24.6], [93, 118]] as const) z.face('Sea wall', 'seawall', C.straight([a, 0, WALL], [b, 0, WALL], 17), beach(0, WALL) - .4, 'left');
   // two flights of steps down along it to the west, a long hubba on their outer side: whoever comes off it has the open beach before him
@@ -371,7 +371,7 @@ const STRING: Prop = z => {
 function lights(site: Site, z: Zone): void {
   const strings: Stand[] = [], hang = (...p: readonly V[]): void => { for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], l = Math.hypot(b[0] - a[0], b[2] - a[2]); strings.push([a[0], (a[1] + b[1]) / 2, a[2], Math.round(Math.atan2(b[0] - a[0], -(b[2] - a[2])) * 1800 / Math.PI) / 10, Math.round(l) / 10]); } };
   // along the road below, over the Gut, in the hall
-  hang([52, -1.9, 47], [45.6, -1.9, 41.4], [38.6, -1.9, 35.6]); hang([32.6, -1.9, 15.6], [27.4, -1.9, 6.6]); hang([14.6, -2, 46], [15.8, -2, 37]); hang([-13.4, -1.9, 3.4], [-22, -1.9, 8.6]); hang([-30.4, -1.9, 35], [-21, -1.9, 39.4], [-16.4, -1.9, 48]);
+  hang([52, -1.9, 47], [45.6, -1.9, 41.4], [38.6, -1.9, 35.6]); hang([32.6, -1.9, 15.6], [27.4, -1.9, 6.6]); hang([16.9, -2, 46], [16.4, -2, 37]); hang([-13.4, -4.2, 3.4], [-22, -4.2, 8.6]); hang([-30.4, -1.9, 35], [-21, -1.9, 39.4], [-16.4, -1.9, 48]);
   // through the drain
   const crown = (t: number): V => { const p = inDrain(t, 0, cut(t).top + 2.75); return [p[0], p[1], p[2]]; }; hang(...[.05, .2, .35, .5, .65, .8, .95].map(crown));
   z.repeat(strings, STRING, [0, 0, 0, 0]); void site;
@@ -442,7 +442,7 @@ function nameBoard(z: Zone): void {
 function waiting(site: Site, z: Zone): void {
   const low = STAGE;
   // THE BLOWHOLE: the swell comes up through the stage, and throws whoever stands there through the hole in the pier's deck
-  const [hx, , hz] = [25, 0, -34.6]; z.wreck('Blowhole', { does: 'blows', up: 28, high: 9, beat: { every: 5, on: 1.2 } }, w => w.put('Blowhole', 'night', plate(Array.from({ length: 10 }, (_, i): V => [hx + Math.cos(i / 10 * 6.2832) * 1.35, low + .03, hz + Math.sin(i / 10 * 6.2832) * 1.35]), [0, 1, 0]), { solid: false, shadow: false }));
+  const [hx, , hz] = [25, 0, -34.6]; z.wreck('Blowhole', { does: 'blows', up: 28, high: 9, aside: [1.5, -5.4], beat: { every: 5, on: 1.2 } }, w => w.put('Blowhole', 'night', plate(Array.from({ length: 10 }, (_, i): V => [hx + Math.cos(i / 10 * 6.2832) * 1.35, low + .03, hz + Math.sin(i / 10 * 6.2832) * 1.35]), [0, 1, 0]), { solid: false, shadow: false }));
   z.put('Blowhole rim', 'rail', moved(ring(1.5, .11, { sides: 12, round: 4 }), { at: [hx, low + .04, hz] }), SEEN); z.put('Blowhole rim', 'rust', all(...[-.7, 0, .7].map(a => beam([hx + a, low + .06, hz - Math.sqrt(2 - a * a)], [hx + a, low + .06, hz + Math.sqrt(2 - a * a)], .12, .08))), { solid: false, shadow: false });
   // (its beams along the water, ground on)
   for (const l of [C.curve([[45.55, low, .4], [45.55, low, -6]]), C.curve([[45.55, low, -12], [45.55, low, -24]]), C.curve([[4.5, low, 1.6], [4.62, low, -9.4]]), C.curve([[4.75, low, -16.6], [5.1, low, -25.6]]), C.curve([[5.6, low, -31.6], [6, low, -39]])]) { z.loft('Bull rail', ['timber', 'rail', 'timber', 'timber'], l, [[.2, -.1], [.2, .38], [-.2, .38], [-.2, -.1]], { capPaint: 'timber' }); z.rail(C.raise(l, .39), { bare: true, name: 'Bull rail' }); }

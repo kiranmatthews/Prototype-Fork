@@ -30,6 +30,7 @@ const paints: Record<string, ToonLook> = {
   /** Painted boards: the midway's stripes, a dance floor. */
   'deck-green': boards(SEA_GREEN, { under: BARE, flaked: .42 }), 'deck-cream': boards(CREAM, { under: BARE, flaked: .4 }), 'deck-red': boards('#b85a45', { under: BARE, flaked: .4 }), 'dance-dark': { colour: '#7a5742', slab: [1.4, 1.4], line: .02, worn: { grime: .4 } }, 'dance-pale': { colour: '#caa67c', slab: [1.4, 1.4], line: .02, worn: { grime: .4 } },
   // ---- boards that will not hold: each is a piece of its own, in one of these. (They were laid over the gaps since the fire: pale on black, they are seen from afar)
+  squid: since(plain('#7fb5a6', { under: '#cdb99a', flaked: .2, grime: .2, patch: 2.2 })), // (Mrs Squid's new coat: the skaters painted her)
   loose: since(plain('#cdb99a', { grime: .15 })), 'loose-pale': since(plain('#ddccb0', { grime: .12 })), 'loose-dark': since(plain('#ab967b', { grime: .2 })), 'loose-green': since(plain('#86b6a4', { under: '#cdb99a', flaked: .5, patch: 1.2 })),
   // ---- timber
   timber: plain('#77685d', { grime: .3 }), 'timber-pale': plain('#a39482', { grime: .25 }), 'timber-dark': plain('#54483f'), 'timber-green': plain('#6f9f98', { under: '#77685d', flaked: .4, patch: 1.4 }), 'timber-white': plain('#e2d9c6', { under: '#8a7d71', flaked: .42, grime: .2, patch: 1.4 }), pile: plain('#675a50', { grime: .55 }), barnacle: since({ colour: '#8f9a87', facets: true }), char: plain('#2f282b'), 'char-pale': plain('#453b3d'), ash: plain('#8b8580'),
@@ -64,7 +65,7 @@ const paints: Record<string, ToonLook> = {
 };
 
 const MADE = {
-  wood: 'deck deck-uv deck-pale deck-pale-uv deck-grey deck-grey-uv deck-wet deck-green deck-cream deck-red dance-dark dance-pale loose loose-pale loose-dark loose-green timber timber-pale timber-dark timber-green timber-white pile char char-pale ash green green-dark cream ply ply-dark new new-pale lath white-trim green-trim red mustard plum navy sky rose dark',
+  wood: 'deck deck-uv deck-pale deck-pale-uv deck-grey deck-grey-uv deck-wet deck-green deck-cream deck-red dance-dark dance-pale loose loose-pale loose-dark loose-green squid timber timber-pale timber-dark timber-green timber-white pile char char-pale ash green green-dark cream ply ply-dark new new-pale lath white-trim green-trim red mustard plum navy sky rose dark',
   stone: 'promenade kerb stone castle castle-dark castle-trim castle-blue tread riser cliff rock rock-dark barnacle bone bone-dark', metal: 'iron rust rust-dark steel steel-red chrome coping track brass wheel wheel-green wheel-red', asphalt: 'road', sand: 'sand wet-sand', grass: 'grass grass-dark hill hill-dark',
 } as const;
 

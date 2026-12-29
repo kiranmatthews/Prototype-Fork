@@ -302,8 +302,8 @@ function rottenWalk(site: Site, z: Zone): void {
 
 /** THE BELL that took people down to the sea bed, on its sheerlegs: it swings across the way in from the road below, green light in its eyes, and somebody has sprayed it a set of teeth. */
 function bell(site: Site, z: Zone): void {
-  const top: Point = [21.4, 12, -54.4], y = -6.95;
-  z.wreck('The bell', { does: 'swings', pivot: top, axis: [0, 0, 1], angle: 24, every: 5.6, knocks: true }, w => {
+  const top: Point = [26.5, 12, -54.4], y = -6.95; // (it stays east of the chute that comes down off the kraken's arm: x 18 and less)
+  z.wreck('The bell', { does: 'swings', pivot: top, axis: [0, 0, 1], angle: 17, every: 5.6, knocks: true }, w => {
     w.turned('Bell', 'rust', [top[0], top[2]], [[1.7, .02], [2.05, 0], [2.15, .5], [1.95, .62], [1.95, 2.5], [1.5, 3.4], [.5, 3.95], [0, 4]], { y, sides: 12 });
     w.turned('Bell', 'night', [top[0], top[2]], [[0, .5], [1.7, .02]], { y, sides: 12 });
     w.put('Bell, chain', 'iron', beam([top[0], y + 3.9, top[2]], top, .18, .18, false), SEEN);
@@ -316,12 +316,12 @@ function bell(site: Site, z: Zone): void {
   });
   // two spars that lean out over the water, their stay made fast to a winch in the yard
   const feet = [[25.4, -49.3], [31.6, -47.8]] as const, winch: V = [33.6, .5, -44.4];
-  z.put('Sheerlegs', 'timber', beams([...feet.map(([x, q], i): Bar => [[x, deckY(x, q) - .3, q], [top[0] + (i ? .5 : -.3), top[1] + .7, top[2] + .2], .62]), [[24.1, 3.6, -51.1], [28.1, 4, -50], .34, .4]], true));
+  z.put('Sheerlegs', 'timber', beams([...feet.map(([x, q], i): Bar => [[x, deckY(x, q) - .3, q], [top[0] + (i ? .5 : -.3), top[1] + .7, top[2] + .2], .62]), [[24.9, 3.6, -50.95], [30.9, 3.9, -49.6], .34, .4]], true));
   z.put('Sheerlegs, block', 'rust', moved(turned(0, 0, [[0, -.2], [.62, -.2], [.5, 0], [.62, .2], [0, .2]], { sides: 10 }), { turn: [90, 0, 0], at: [top[0], top[1] + .1, top[2]] }), SEEN);
   z.tube('Stay', 'timber', sagging([top[0], top[1] + .6, top[2] + .3], winch, .8, 7), .07, { sides: 3, ...FLAT });
   z.put('Winch', 'iron', moved(turned(0, 0, [[0, -.8], [.7, -.8], [.42, -.6], [.42, .6], [.7, .8], [0, .8]], { sides: 9 }), { turn: [0, 0, 90], at: winch }));
   z.put('Winch', 'timber', beams([[[32.6, -.05, -44.4], [32.6, .9, -44.4], .22, .5], [[34.6, -.05, -44.4], [34.6, .9, -44.4], .22, .5]], true));
-  site.props.stand(SHOES, [28.7, 4.55, -48.3, 40]);
+  site.props.stand(SHOES, [30.75, 4.55, -48.3, 40]);
 }
 
 // ---- MRS SQUID ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -329,7 +329,7 @@ function bell(site: Site, z: Zone): void {
 // The octopus ride. She stands on her toes, slim, with a large head, and still turns. Five of her eight arms are left; they lie on the deck about her as a star, each a ramp of ply, and one rides up any of
 // them, under her chin past her waist, and off wherever she points. The skaters are fond of her: she has been given a new coat of the pier's own green from head to toe, the only one in all the burnt end, and a
 // little make-up; and one of her stumps wears a ring.
-const SQUID = [47, -32.4] as const, LIMBS = [[0, 10.4], [45, 10], [135, 10.5], [180, 9.8], [270, 10.3]] as const, SKIRT = 4.5, HIGH = 1.5, COAT = 'loose-green';
+const SQUID = [47, -32.4] as const, LIMBS = [[0, 10.4], [45, 10], [135, 10.5], [180, 9.8], [270, 10.3]] as const, SKIRT = 4.5, HIGH = 1.5, COAT = 'squid';
 /** Her outline from her hem to her crown: [radius, height]. */
 const FIGURE: readonly (readonly [number, number])[] = [[2.4, HIGH], [1.7, 1.95], [1.25, 2.9], [1.02, 4.2], [1.2, 5.2], [2.2, 5.8], [3.1, 6.7], [3.5, 8.1], [3.2, 9.7], [2.2, 11], [.9, 11.7], [0, 11.8]];
 function squid(site: Site, z: Zone): void {
@@ -391,7 +391,7 @@ function squid(site: Site, z: Zone): void {
   z.put('Petals', 'sheet', all(([[36.4, -29.2, 20], [40.7, -21.2, 140], [42.6, -19.4, 250]] as const).map(([x, q, a]) => {
     const c = Math.cos(a * RAD), s = Math.sin(a * RAD); return shape([x, .025, q], [c, 0, s], [s, 0, -c], petal); })), FLAT);
   // the yard: the desk she was run from, tubs that came off her
-  site.props.stand(CONTROLS, [49.2, 0, -18.4, 350]); site.props.stand(KRAKEN_TUB, [53.8, -.05, -45, 320], [31, 0, -36.4, 95]); site.props.stand(LAMP_BURNT, [21.4, 0, -27.6, 200], [-13.6, -.4, -46.6, 40]);
+  site.props.stand(CONTROLS, [49.2, 0, -18.4, 350]); site.props.stand(KRAKEN_TUB, [53.8, -.05, -45, 320], [31, 0, -36.4, 95]); site.props.stand(LAMP_BURNT, [26.4, 0, -30.4, 200], [-13.6, -.4, -46.6, 40]);
 }
 
 export function bite(site: Site): void {

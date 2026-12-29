@@ -87,8 +87,8 @@ export interface TrestleOptions {
   deck?: string | ((s: number) => string); wood?: string;
   /** How far apart its bents stand (7.5 m). */
   every?: number;
-  /** How high its guard boards stand (.7): they glance him back onto it in the bends, at any speed, and their tops are ground on. Where they are lower than .3 there are none, only the old rails. For each
-   * side, or one that tells it for a place along it (metres) and a side. */
+  /** How high its guard boards stand (.7): they glance him back onto it in the bends, at any speed, and their tops are ground on. Where they are lower than .3 there are none, only the old rails (.13 high:
+   * where one is to ride on or off it needs a door). For each side, or one that tells it for a place along it (metres) and a side. */
   guard?: number | ((s: number, side: 'left' | 'right') => number);
   rail?: string;
   /** Where one leaves it to a side, or comes onto it: no guard boards there and no rail. */
@@ -109,6 +109,7 @@ export function trestle(site: Site, z: Zone, name: string, line: Curve, o: Trest
     const end = (): void => { if (run.length > 1) w.rail(C.curve(run), was ? { bare: true, name: `${name}, ${s} guard${tag} ${++n}` } : { paint: rail, radius: .085, posts: false, name: `${name}, ${s} rail${tag} ${++n}` }); };
     line.points.forEach((q, i) => { if (lift[i] > 0 !== was || door(from + own[i], s)) { end(); run = []; was = lift[i] > 0; } if (!door(from + own[i], s) && (was || old[i])) run.push([q[0], q[1] + (was ? lift[i] : .13), q[2]]); }); end();
   } };
+  // (Where there is no guard its sides lean outwards: on a slope a board feels an upright one as a wall as high as its highest corner, however far along that is.)
   // its deck in runs, cut exactly where a stretch begins or ends, and where its paint changes: sound boards, or rotten ones, laid one by one
   const cuts = [0, total, ...[...rotten, ...gone].flat(), ...doors.flatMap(d => [d.from, d.to])]; if (typeof deck === 'function') for (let s = 2; s < total; s += 2) if (deck(s - 2) !== deck(s)) cuts.push(s - 1);
   const marks = [...new Set(cuts.map(s => C.clamp(s, 0, total)))].sort((a, b) => a - b); let count = 0;
@@ -116,7 +117,7 @@ export function trestle(site: Site, z: Zone, name: string, line: Curve, o: Trest
     const a = marks[i - 1], b = marks[i], mid = (a + b) / 2; if (b - a < .3 || within(mid, gone)) continue; const part = C.part(line, a, b), tag = count++ ? ` ${count}` : '';
     if (within(mid, rotten)) z.wreck(`${name}, rotten${tag}`, { does: 'gives', hold, back }, w => { looseBoards(w, `${name}, rotten boards`, part, wide - .1, { beams: .45, seed: Math.round(a) + 1 }); edges(w, part, tag, a, true); });
     else { const paint = typeof deck === 'string' ? deck : deck(mid); const own = C.distances(part);
-      z.loft(name, [wood, wood, wood, paint, wood, wood, wood, wood], part, (_t, _p, k) => { const l = Math.max(.02, high(a + own[k], 'left')), r = Math.max(.02, high(a + own[k], 'right')); return [[half, -.4], [half, r], [half - RIM, r], [half - RIM, 0], [-half + RIM, 0], [-half + RIM, l], [-half, l], [-half, -.4]]; }, { crease: 12, capPaint: wood }); edges(z, part, tag, a, false); }
+      z.loft(name, [wood, wood, wood, paint, wood, wood, wood, wood], part, (_t, _p, k) => { const [l, r] = (['left', 'right'] as const).map(e => Math.max(.02, high(a + own[k], e))), [L, R] = [l, r].map(h => .12 * C.clamp((.12 - h) / .1, 0, 1)); return [[half + R, -.4], [half, r], [half - RIM + R, r], [half - RIM, 0], [-half + RIM, 0], [-half + RIM - L, l], [-half, l], [-half - L, -.4]]; }, { crease: 12, capPaint: wood }); edges(z, part, tag, a, false); }
   }
   // the two beams that go on where its boards do not
   for (const [a, b] of gone) { const part = C.part(line, Math.max(0, a - .5), Math.min(total, b + .5)); for (const s of ['left', 'right'] as const) { const q = C.thinned(C.raise(C.offset(part, half - .6, s), -.3), .08).points; for (let i = 1; i < q.length; i++) timber(z, `${name}, beams`, wood, q[i - 1], q[i], .3, .4); } }

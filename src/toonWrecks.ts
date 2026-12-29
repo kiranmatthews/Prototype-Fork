@@ -32,6 +32,8 @@ const GRAVITY = 27;
 const CLEARED = 4.6, RAISED = 1.15, STOOD_UP = 2.4;
 /** How far off he must be before anything is brought back beside him (metres from its box). */
 const AWAY = 11;
+/** How high his head is over his wheels; how long what has knocked him down lets him be (seconds). */
+const TALL = 2.4, SPARED = 3.2;
 /** A steady scatter: the same piece always falls the same way. */
 const scatter = (n: number): number => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const ease = (t: number): number => { const s = THREE.MathUtils.clamp(t, 0, 1); return s * s * (3 - 2 * s); };
@@ -109,6 +111,8 @@ function some({ vertices: v, normals: n, uvs }: ToonPart, triangles: readonly nu
 
 const FALLS: ReadonlySet<WreckKind> = new Set(['gives', 'smashes']), MOVES: ReadonlySet<WreckKind> = new Set(['turns', 'circles', 'swings', 'slams', 'floats']);
 const GHOST = '#8dffba';
+/** Two places nearer than this are one (metres). */
+const TOUCH = 2e-3;
 const push = new V(), spot = new V(), local = new V(), toward = new V(), turn = new THREE.Quaternion(), lean = new THREE.Quaternion(), about = new V(), box = new THREE.Box3(), face = new THREE.Triangle();
 
 export class ToonWrecks {
@@ -249,15 +253,17 @@ export class ToonWrecks {
     thing.state = 'creaking'; thing.t = 0; this.sound('bridgeStepLeft', at, .9, .62 + .3 * scatter(thing.index)); this.dust(at, 1, 3, 'wood');
   }
 
-  /** What he runs into on this step, from `before` to `at`: `body` is all of him. Asked before walls stop him, so that what he bursts through never does. */
+  /** What he runs into on this step, from `before` to `at`. `body` is what walls stop of him (it ends at his hips). He is `open` to being hurt unless he is down already, or has only just got up. Asked before walls stop him, so that what he bursts through never does. */
   meets(body: THREE.Box3, before: THREE.Vector3, at: THREE.Vector3, dt: number, open: boolean): WreckMeeting | null {
     const fast = Math.hypot(at.x - before.x, at.z - before.z) / Math.max(dt, 1e-4); let met: WreckMeeting | null = null;
     for (const thing of this.things) {
       const { rule } = thing;
+      // (what has knocked him down goes through him until he has had time to get away: it neither lifts one who lies in its way nor shoves one who gets up)
+      if (rule.does === 'swings' && rule.knocks) this.put(thing.solid, open && this.time - thing.met >= SPARED);
       if (rule.does === 'smashes') {
         if (thing.state !== 'whole' || fast < (rule.speed ?? 7) || fast > 90) continue;
         // (a step ahead of him as well: he never feels it)
-        box.copy(body).union(toward.subVectors(at, before).setY(0).multiplyScalar(1.4) && box.clone().translate(toward)).expandByScalar(.08);
+        box.copy(body); box.max.y = Math.max(box.max.y, at.y + TALL); box.union(toward.subVectors(at, before).setY(0).multiplyScalar(1.4) && box.clone().translate(toward)).expandByScalar(.08);
         if (box.intersectsBox(thing.box)) this.burst(thing, at, toward.subVectors(at, before).divideScalar(Math.max(dt, 1e-4)));
         continue;
       }
@@ -266,7 +272,7 @@ export class ToonWrecks {
         if (thing.amount < .5 || this.time - thing.met < rule.beat.on + .6 || !this.over(thing, at, rule.high ?? 5, .3)) continue;
         thing.met = this.time; met = { kind: 'thrown', up: rule.up, aside: rule.aside ? new V(rule.aside[0], 0, rule.aside[1]).applyQuaternion(thing.turn) : null }; this.sound('woosh3', at, 1, .7); puffs.burst('steam', at.x, at.y + .6, at.z, { count: 6, strength: 1.6 }); continue;
       }
-      const strikes = rule.does === 'topples' ? thing.state === 'falling' : rule.does === 'slams' ? thing.state === 'falling' : rule.does === 'swings' && rule.knocks === true; if (!strikes || this.time - thing.met < 3.2) continue;
+      const strikes = rule.does === 'topples' ? thing.state === 'falling' : rule.does === 'slams' ? thing.state === 'falling' : rule.does === 'swings' && rule.knocks === true; if (!strikes || this.time - thing.met < SPARED) continue;
       // does any of him touch it, as it is turned just now? (He may as well stand where it has a hole.)
       const frame = thing.mover?.mesh ?? thing.mesh; if (!frame) continue; turn.copy(frame.quaternion).invert();
       if (![.3, 1.2, 2.2].some(h => this.within3(thing, local.set(at.x, at.y + h, at.z).sub(frame.position).applyQuaternion(turn)))) continue;
@@ -280,8 +286,15 @@ export class ToonWrecks {
   private within3(thing: WreckThing, at: THREE.Vector3): boolean {
     if (thing.own.distanceToPoint(at) > .42) return false; const body = thing.solid?.mesh.geometry; if (!body?.boundsTree) return true;
     const p = thing.solid!.mesh.userData.solidDynamic ? at : spot.copy(at).add(thing.pivot), near = (body.boundsTree as MeshBVH).closestPointToPoint(p, this.closest, 0, 1e3); if (!near) return false; if (near.distance < .42) return true;
-    // (further from its skin than that he is in it only if the skin there shows him its back)
-    const v = body.getAttribute('position'), i = near.faceIndex * 3, id = (k: number): number => body.index ? body.index.getX(i + k) : i + k; face.setFromAttributeAndIndices(v, id(0), id(1), id(2)); return face.getNormal(push).dot(about.subVectors(p, near.point)) < 0;
+    // Further from its skin than that he is in it only if the skin there shows him its back. Where the nearest place is an edge or a corner no one face can say so:
+    // all that meet there do, each by the angle it fills (one that is turned away from him says nothing about a bar he passes a metre off).
+    const skin = near.point.clone(), looks = new V(), corner = [face.a, face.b, face.c], side = (k: number): THREE.Vector3 => toward.subVectors(corner[(k + 1) % 3], corner[k]);
+    (body.boundsTree as MeshBVH).shapecast({ intersectsBounds: b => b.distanceToPoint(skin) < TOUCH, intersectsTriangle: tri => {
+      face.copy(tri); if (face.closestPointToPoint(skin, about).distanceTo(skin) > TOUCH) return false;
+      const end = corner.findIndex(c => c.distanceTo(skin) < TOUCH), edge = corner.some((c, k) => side(k).cross(about.subVectors(skin, c)).length() < TOUCH * corner[(k + 1) % 3].distanceTo(c));
+      looks.addScaledVector(face.getNormal(push), end >= 0 ? side(end).angleTo(about.subVectors(corner[(end + 2) % 3], corner[end])) : edge ? Math.PI : 2 * Math.PI); return false;
+    } });
+    return looks.dot(about.subVectors(p, skin)) < 0;
   }
   private readonly closest = { point: new V(), distance: 0, faceIndex: 0 };
   /** Is he over one of its parts, no higher than `high`? */

@@ -140,10 +140,10 @@ export class ToonPaints {
   /** A surface id nothing else here has. */
   nextId(): SurfaceId { return surfaceId(this.surfaces++); }
   has(name: string): boolean { return this.paints.has(name) || /^#[0-9a-f]{6}$/i.test(name); }
-  /** What a corner in this paint carries. A name the look has not (its part was copied in from a park with another look) is shown as plain stone. */
+  /** What a corner in this paint carries. A name the look has not (its part was copied in from a park with another look) is shown as plain stone; a bare colour is as it is, also where it once burnt (1001: newer than the fire). */
   paint(name: string): Paint {
     let paint = this.paints.get(name);
-    if (!paint) this.paints.set(name, paint = { code: 1000, tint: linear(this.has(name) ? name : '#d9d0c2'), glow: null, facets: false });
+    if (!paint) this.paints.set(name, paint = { code: name.startsWith('#') ? 1001 : 1000, tint: linear(this.has(name) ? name : '#d9d0c2'), glow: null, facets: false });
     return paint;
   }
 

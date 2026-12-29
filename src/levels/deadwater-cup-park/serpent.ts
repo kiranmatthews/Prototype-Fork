@@ -6,7 +6,7 @@ import { ParkPlan, type PutOptions, type Stand, type Zone } from '../../parkKit/
 import { ball, beam, cutout, disc, moved, space, type Move } from '../../parkKit/shapes';
 import { faced, merge, some, surface, tube, turned, type Rib, type Surface } from '../../parkKit/surfaces';
 import { net } from '../../parkKit/wave';
-import { DOOR, HOME, POSTS, SEA, SERPENT, TRACK, WIRE, groundAt, head } from './lines';
+import { DOOR, HOME, HOME_DOORS, POSTS, SEA, SERPENT, TRACK, WIRE, groundAt, head } from './lines';
 import { FLAT, HOME as ORIGIN, SEEN, type Prop } from './props/props';
 import { GONDOLA, SERPENT_CAR, SERPENT_HEAD, SERPENT_TAIL } from './props/rides';
 import { GULL, GULL_CROSS, PILE_STUB, SHOES, SPLINTERS, WEEDS } from './props/ruin';
@@ -183,7 +183,7 @@ function gate(z: Zone, way: Way, s: number, y: number): void {
 }
 function serpentTrack(site: Site, z: Zone): void {
   const by = s1(-74.4, 53) - DOOR[0], total = C.lengthOf(OUT), line = road(z, 'Serpent', OUT, { doors: [{ side: 'right', from: DOOR[0] + by, to: DOOR[1] + by }], keep: [[DOOR[0] + by, DOOR[1] + by]], rotten: ROTTEN, lies: 'last', deep: s => s > ROTTEN[1] - 1 ? .42 : 1.25 * C.ramp(s, 0, 8), skin: n => n ? PLY : BEAST }), way = along(line);
-  legs(site, OUT, [[6, 15.4], [33.6, 41.6], [68.4, 168.4], [188, 196], [213.6, total - 13]]); crutch(z, way, 24); crutch(z, way, 50.4);
+  legs(site, OUT, [[6, 15.4], [33.6, 41.6], [68.4, 76.4], [91.2, 168.4], [188, 196], [213.6, total - 13]]); crutch(z, way, 24); crutch(z, way, 50.4);
   // (the fire ate the bents under the rotten part through: their heads hang from the track, their feet stand in the sea)
   const eaten = [174.6, 181.4, 202, 208]; z.repeat(eaten.map(s => stand(way(s, 0, -.5), way.bearing(s))), HANGING, ORIGIN); for (const s of eaten) for (const e of [-1, 1]) { const p = way(s, e * (3.4 + dice(s + e) * .6)); site.props.stand(PILE_STUB, [p[0], SEA, p[2], dice(s * 3 + e) * 360, .8 + dice(s * 7 + e) * .6]); }
   // the skaters' repairs
@@ -232,7 +232,7 @@ function oldTrack(site: Site, z: Zone): void {
   });
 }
 /** Where the red door's ramp runs into the way home, and where the walk on the castle's walls does (castle.ts lays both to its edge). At both ends of the second stands a leg of the castle's tower. */
-const RAMP = { side: 'right', from: s2(89.8, -46.6), to: s2(91.9, -35.8), open: true, bent: ['from'] } as const, WALLS = { side: 'right', from: s2(92.7, -7), to: s2(92.6, 2.6), bent: ['from', 'to'] } as const;
+const door = ([from, to]: readonly [readonly [number, number], readonly [number, number]]) => ({ side: 'right', from: s2(...from), to: s2(...to) } as const), RAMP = { ...door(HOME_DOORS.ramp), open: true, bent: ['from'] } as const, WALLS = { ...door(HOME_DOORS.walls), bent: ['from', 'to'] } as const;
 function homeTrack(site: Site, z: Zone): void {
   const line = road(z, 'Way home', IN, { doors: [RAMP, WALLS, { side: 'right', from: C.lengthOf(IN) - 9, to: C.lengthOf(IN) }], keep: [[WALLS.from, WALLS.to]], lies: 'first', deep: s => s > 100 && s < 126 ? .42 : 1.2 * C.ramp(s, 4, 14) * C.lerp(1, .5, C.ramp(s, 130, 256)), skin: () => BEAST }), way = along(line); legs(site, IN, [[13, 180.6], [205.8, 212.6], [239.5, 246.5]]); crutch(z, way, 257, 1);
   // (over the Exit it leans on the corner of the Exit's own landing)
@@ -271,7 +271,7 @@ function skyway(site: Site, z: Zone): void {
   const axis = mast(z, 1, 2.8); mast(z, 2, 2.2);
   // its bubbles. A small arm of the kraken has gone up the first mast after one of them, and got it
   site.props.stand(SHOES, stand(along(WIRE)(31, 0, -.05), 98));
-  const way = along(WIRE), BUBBLES = [18, 42, 66, 95, 122, 147]; site.props.stand(GONDOLA, ...BUBBLES.map(s => stand(way(s), way.bearing(s))));
+  const way = along(WIRE), BUBBLES = [18, 42, 66, 95, 122, 158]; site.props.stand(GONDOLA, ...BUBBLES.map(s => stand(way(s), way.bearing(s))));
   // (the last of them hangs by one wheel, and most of it has gone)
   const broken = tipped(z, { turn: [16, 180 - way.bearing(172), 24], at: way(172, 0, -.15) }); GONDOLA(Object.assign(Object.create(broken) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions): void => { if (!/glass|glints|bench/.test(name)) broken.put(name, paint, s, o); } }));
   const own = way(95, 0, -3.5), climb = Array.from({ length: 15 }, (_, i): V => { const t = i / 14, a = (140 + t * 689) * RAD, h = .1 + .44 * t, c = axis(h), r = C.lerp(1.42, .82, t); return [c[0] + Math.cos(a) * r, c[1], c[2] + Math.sin(a) * r]; });

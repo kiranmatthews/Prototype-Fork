@@ -84,6 +84,8 @@ export const DOOR = [C.reach(SERPENT, -74.4, 53).s, C.reach(SERPENT, -80.6, 43).
 export const DOORSILL: Curve = C.lift(C.offset(C.part(SERPENT, DOOR[0], DOOR[1]), TRACK / 2, 'right'), FINALS_TOP);
 /** ... and its way home: from the head up along the east side, past the castle's walls, to the start. */
 export const HOME = space([[37, -2.95, -86.2], [50, -1.4, -85.6], [68, 1.6, -78.6], [84, 4.6, -62], [91, 7, -42], [92.6, 9.2, -22], [92.6, 11.3, 0], [91.5, 13.5, 22], [87, 16, 44], [76, 18.6, 62], [60, 20.9, 75], [40, 22.7, 84], [22, 23.8, 90], [7.5, 24, 92]], 2);
+/** WHERE THE CASTLE MEETS THE WAY HOME, on its inner side: the ply ramp from the red door runs into it, and the walk on the walls meets it. Both files that build there cut their edges by these. */
+export const HOME_DOORS = { ramp: [[89.8, -46.6], [91.9, -35.8]], walls: [[92.7, -7], [92.6, 2.6]] } as const;
 export const LIFT: Curve = C.straight([-93, .05, 97.4], [-7.4, CREST, 97.4], 3);
 /** THE WHEEL THAT STILL TURNS, the one ride the kraken let go of: on the promenade behind the start, in a plane that runs east and west. Eight tubs hang on it, their floors `hang` under the rim; they come by just
  * over the promenade and, half a round later, level with the crest. One rolls into them from the north and out of them to the north: the shortest way back up. */
@@ -93,7 +95,7 @@ export const POSTS: readonly Point[] = [[8.7, 25, 88.2], [17, 22.5, -13], [30, 1
 export const WIRE: Curve = { closed: false, points: POSTS.slice(1).flatMap((b, i) => { const a = POSTS[i], n = 14, sag = [4.2, 2.6, 2.2][i]; return Array.from({ length: n + (i === 2 ? 1 : 0) }, (_, k) => { const t = k / n; return [C.lerp(a[0], b[0], t), C.lerp(a[1], b[1], t) - 4 * sag * t * (1 - t), C.lerp(a[2], b[2], t)] as Point; }); }) };
 
 /** THE ROAD BELOW: ply on the sand from the Well between the piles to the landing stage; and the banana train that fell through the deck beside it. */
-export const ROAD = C.spline([[69, 47], [56, 44.6], [45.5, 37], [38.4, 25], [33, 12], [27.6, 2], [24.6, -8]], { step: 1.6 }), TRAIN = C.spline([[56.5, 36], [51, 28.6], [47, 19.4], [43.4, 10.4], [41.4, 2.6]], { step: 1.2 });
+export const ROAD = C.spline([[69, 47], [56, 44.6], [45.5, 37], [38.4, 25], [33, 12], [27.6, 2], [24.6, -8]], { step: 1.6 }), TRAIN = C.spline([[53.4, 35.6], [49.4, 28.2], [46.4, 19.4], [43.4, 10.4], [41.4, 2.6]], { step: 1.2 });
 
 // ---- where it burnt, as the picture is told it (toonSurface.ts): rounds on the map, one every 24 metres, as badly burnt as `burn` says there ---------------------
 export const BURNS: Burn[] = Array.from({ length: 9 * 8 }, (_, i): Burn => { const x = -96 + (i % 9) * 24, z = 12 - Math.floor(i / 9) * 24; return [x, z, 27, Math.round(C.clamp(burn(x, z), 0, 1.15) * 100) / 100]; }).filter(b => b[3] > .02);

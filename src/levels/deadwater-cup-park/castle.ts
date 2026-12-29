@@ -5,7 +5,7 @@ import { ParkPlan, type PutOptions, type Stand, type Zone } from '../../parkKit/
 import { ball, beam, block, cutout, disc, flipped, moved, space } from '../../parkKit/shapes';
 import { ground, type Surface } from '../../parkKit/surfaces';
 import { net } from '../../parkKit/wave';
-import { HOME, TRACK, beach } from './lines';
+import { HOME, HOME_DOORS, TRACK, beach } from './lines';
 import { ARMOUR, ARMOUR_FALLEN, BATTLEMENT, CHANDELIER, FENCE, FLAT_GHOST, GATEPOST, JAW_TEETH, PORTRAIT, SHUTTERS, TURRET_ROOF, WEB, WINDOW, WINDOW_LIT, door, doorAjar, upsideDown,
     wreckable } from './props/castle';
 import { FELT, SEEN, type Prop } from './props/props';
@@ -60,7 +60,7 @@ const BACKDOOR = 2.95, BACK_Q = 180 - Math.asin(BACKDOOR / HALL) / RAD;
 
 // ---- the walk on its walls ---------------------------------------------------------------------------------------------------------------------------------
 /** Where the walls meet the way home, which runs through the East Tower: along this edge the track has no guard boards. */
-const SILL: Curve = C.offset(C.part(HOME, C.reach(HOME, 92.7, -7).s, C.reach(HOME, 92.6, 2.6).s), TRACK / 2, 'right');
+const SILL: Curve = C.offset(C.part(HOME, C.reach(HOME, ...HOME_DOORS.walls[0]).s, C.reach(HOME, ...HOME_DOORS.walls[1]).s), TRACK / 2, 'right');
 /** How high the walk is: level, but it climbs to the way home, and ends a board's thickness over it. (The track's side is an upright face that climbs as well: whoever came along it a little lower would run into it.) */
 const walk = (x: number, z: number): number => { const e = C.reach(SILL, x, z), t = C.clamp((e.distance - 1) / 15, 0, 1);
   return C.lerp(e.y, WALLS, C.lerp(t, C.smooth(t), .4)) + .07 * (1 - C.smooth((e.distance - .5) / 2)); };
@@ -482,9 +482,9 @@ function towers(site: Site, z: Zone): void {
   // east: the way home runs through it, in at one door and out at the other, over what was its third floor
   const e = EAST; tower(z, 'East tower', 'castle', e, [0, 0], [[-1.2, 4.6], [2, 3.8], [7, 3.35], [10.1, 3.15]]);
   z.turned('East tower', 'timber-dark', [e[0], e[2]], [[3.15, 10.1], [0, 10.12]], { sides: 14 });
-  for (const [x0, z0, x1, z1] of [[-3.95, -5.3, -2.6, -3.1], [-3.95, 5.3, -2.9, 2.7], [3.85, -2.3, 3.1, -2.4], [3.85, 2.3, 2.7, 3]] as const) z.put('East tower legs', 'castle-trim',
+  for (const [x0, z0, x1, z1] of [[-3.95, -5.3, -2.6, -3.1], [-3.95, 5.3, -2.9, 2.7], [4.45, -2.3, 3.4, -2.4], [4.45, 2.3, 3, 3]] as const) z.put('East tower legs', 'castle-trim',
       beam([e[0] + x0, x0 < 0 ? walk(e[0] + x0 - .5, e[2] + z0) - .5 : 8.4, e[2] + z0], [e[0] + x1, 18.2, e[2] + z1], 1, 1));
-  for (const k of [-1, 1]) z.put('East tower legs', 'castle-trim', beam([e[0] + 3.9, 8.8, e[2] + k * 2.3], [e[0] + 2.5, 4.6, e[2] + k * 1.7], .8, .8), SEEN);
+  for (const k of [-1, 1]) z.put('East tower legs', 'castle-trim', beam([e[0] + 4.5, 8.8, e[2] + k * 2.3], [e[0] + 2.5, 4.6, e[2] + k * 1.7], .8, .8), SEEN);
   z.turned('East tower', 'castle', [e[0], e[2]], [[3.9, 17.9], [5.3, 17.9], [5, 20.4], [5.5, 21.6]], { sides: 14, solid: false });
   z.turned('East tower', 'castle-dark', [e[0], e[2]], [[0, 18.4], [3.9, 17.9]], { sides: 14, solid: false }); site.props.stand(TURRET_ROOF, [e[0], 21.5, e[2], 60, 1.95]);
   // north: the fire had that one. A stump, open to the walk, and its ribs
@@ -601,7 +601,7 @@ function arm(z: Zone): void {
 /** What stands about it: the gate of its grounds, who may go in, its beard, and what fell out of its head. */
 function grounds(site: Site, z: Zone): void {
   const put = (p: Prop, a: number, c: number, y: number, faces: number, size = 1): void => { const q = at(a, c); site.props.stand(p, [q[0], y, q[2], faces, size]); };
-  put(GATEPOST, 6.3, 25.2, 0, 225); put(GATEPOST, -6.4, 25.4, 0, 205); for (const [a, c, turn] of [[9.2, 24.9, 4], [13.3, 24.5, 8], [-9.6, 24.6, -9]] as const) put(FENCE, a, c, 0, 225 + turn);
+  put(GATEPOST, 6.3, 25.2, 0, 225); put(GATEPOST, -6.4, 25.4, 0, 205); for (const [a, c, turn] of [[9.2, 24.9, 4], [-9.6, 24.6, -9]] as const) put(FENCE, a, c, 0, 225 + turn);
   // its lower teeth stand on its lip; its beard is kelp
   put(JAW_TEETH, 5.75, 18.9, FLOOR - .06, 225 + 36, 1.05); put(JAW_TEETH, -5.75, 18.9, FLOOR - .06, 225 - 36, 1.05);
   for (const [r, d, turn, size] of [[-6.7, 3, 52, 1.5], [-4.4, 4.3, 22, 1.8], [-1.6, 4.75, 4, 1.4], [1.5, 4.8, -5, 1.7], [4.6, 4.2, -24, 1.5], [6.8, 2.8, -55, 1.7]] as const) {

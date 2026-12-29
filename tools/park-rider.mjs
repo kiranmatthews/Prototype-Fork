@@ -15,6 +15,7 @@
 //   { at, do: 'brake', for: seconds }
 // `pump: true` holds X all the way but at his pops. `calm: true` lets the stick go while he is in the air. `on: 'Baths'` names
 // the zone he must have under him from where he first comes to it.
+// `stands: 14` says that he stands still on the way for so many seconds, and means to (in a tub of a big wheel).
 // `frames(ride)` are the chase camera's views along it, for pictures.
 import { makeInput, withSkateRuntime } from './jungle-cup-harness.mjs';
 
@@ -100,7 +101,7 @@ export function rideLine(park, line) {
   log.afoot = r.rows.find(q => q.foot);
   log.idle = cues.filter(c => c.fired && c.do === 'grind' && !r.rows.some(q => q.rail >= 0 && q.t > c.t && q.t < c.t + (c.for ?? 2.5) + .2)).length + (cross === true ? 1 : 0);
   log.other = !zones ? [] : came < 0 ? ['nowhere on it'] : [...new Set(under.slice(came).filter(name => !on(name)))];
-  return { ...r, name: line.name, log, clean: log.reached > .97 && !log.bails.length && !log.deaths.length && log.stood < .6 && !log.missed && !log.afoot && !log.idle && !log.other.length };
+  return { ...r, name: line.name, log, clean: log.reached > .97 && !log.bails.length && !log.deaths.length && log.stood < (line.stands ?? .6) && !log.missed && !log.afoot && !log.idle && !log.other.length };
 }
 /** A ride in words: how it went, and where he was every half second. */
 export function tell({ name, clean, log: l, rows }, every = 30) {

@@ -30,6 +30,10 @@ export default function yard() {
   z.wreck('Raft', { does: 'floats', heave: .15, tilt: 2, every: 5 }, w => w.box('Raft', { top: 'deck-pale', side: 'timber' }, [40, 30], [9, 9], .05, -.8));
   z.wreck('Blowhole aside', { does: 'blows', up: 18, high: 6, aside: [0, 5], beat: { every: 4, on: 1.2 } }, w => w.turned('Hole aside', 'night', [-10, 9], [[1.3, .02], [0, .021]], { sides: 14, solid: false, shadow: false }));
   z.wreck('Blowhole', { does: 'blows', up: 18, high: 6, beat: { every: 4, on: 1.2 } }, w => w.turned('Hole', 'night', [-10, 0], [[1.3, .02], [0, .021]], { sides: 14, solid: false, shadow: false }));
+  // a ring of three-sided bar, wide enough to ride through; a bell that hangs far too low; a notice nobody reaches but with his head
+  z.wreck('Ring', { does: 'swings', angle: 10, every: 4.2, pivot: [32, 14, 0], axis: [0, 0, 1], knocks: true }, w => w.put('Ring', 'red', tube(curve(Array.from({ length: 24 }, (_, i): [number, number, number] => [32 + 4.5 * Math.cos(i / 12 * Math.PI), 3.2 + 4.5 * Math.sin(i / 12 * Math.PI), 0]), { closed: true }), .3, 3)));
+  z.wreck('Bell', { does: 'swings', angle: 24, every: 5.6, pivot: [17, 9, 14], axis: [0, 0, 1], knocks: true }, w => w.turned('Bell', 'iron', [17, 14], [[0, 4.1], [.9, 3.9], [1.3, 2.7], [1.7, 1.1], [1.5, 1.1], [1.1, 2.6], [0, 3.6]], { sides: 14 }));
+  z.wreck('Notice', { does: 'smashes', speed: 7, back: 10 }, w => { for (const y of [1.7, 2.1]) board(w, 'Notice', { top: 'timber-white' }, [13, y, -30], [19, y, -30], .3, .06, { closed: true }); });
   // a loose floor as high as one can hang from
   z.wreck('Loft', { does: 'gives', hold: 1.2, back: 6 }, w => looseBoards(w, 'Loft', curve([[20, 3, 40], [20, 3, 50]]), 8, { beams: false, slab: .6 }));
   // two tubs of a big wheel: up from the deck and down again

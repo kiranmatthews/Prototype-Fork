@@ -61,8 +61,9 @@ const road = (q: number): number => told(RISE, q);
 /** The orchestra pit: a round hole where the arm's tip always comes down, the way up out of it beside the arm's bed. */
 const HOLE: Curve = C.lift(C.plot(...broken([-6.4, -90.9], [9.2, -90.9], { seed: 31, deep: .3, wide: 1.6 }), ...broken([9.4, -91.6], [9.4, -104.2], { seed: 32, deep: .16, wide: 2 }), [9.1, 0, -104.8], [5.5, 0, -104.8], ...broken([5.4, -104.2], [5.3, -98.6], { seed: 33, deep: .16, wide: 1.8 }), ...broken([5, -98.1], [-.8, -98.1], { seed: 34, deep: .3, wide: 1.4 }),
   ...broken([-1.1, -98.8], [-1.1, -103], { seed: 35, deep: .16, wide: 1.4 }), ...broken([-1.6, -103.4], [-6, -103.4], { seed: 36, deep: .3, wide: 1.4 }), [-7.6, 0, -101.6], [-8.3, 0, -99], [-8.4, 0, -96], [-7.9, 0, -93.2]), (_, p) => h(p[2]));
-/** The checks of the dance floor, two metres wide, from the middle of the road outwards; and the three stretches of it that give way: [from x, to x], all between the same two lines on the map. */
-const CHECK = 2, X0 = -14.6, Q0 = -80, TRAPS: readonly XY[] = [[-14.6, -8.6], [-8.6, -4.6], [9.4, 15.4]], TRAP = [-82, -88] as const;
+/** The checks of the dance floor, two metres wide, from the middle of the road outwards; and the three stretches of it that give way: [west, east, south, north]. One lies across the way from the wheel to
+ * the way home, one in either aisle. (None on the two ways up from the Bite, x -17.3 to -11.9 and x 12.6 to 17.8 as far as z -90: who has only just got up here is not to go down again.) */
+const CHECK = 2, X0 = -14.6, Q0 = -80, TRAPS = [[-10.6, -4.6, -82, -88], [-14.6, -10.6, -92, -98], [11.4, 15.4, -92, -98]] as const;
 const box = (x0: number, z0: number, x1: number, z1: number, y: (q: number) => number = h): Curve => ({ closed: true, points: ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(([x, q]): Point => [x, y(q), q]) });
 
 // ---- THE DECK --------------------------------------------------------------------------------------------------------------------------
@@ -72,9 +73,9 @@ const patch = (p: readonly V[], n: V = [0, 1, 0]): Surface => { const s = surfac
 const on = (x: number, q: number, up = .02): Point => [x, h(q) + up, q];
 /** One of the checks, crooked by so many degrees; `cut` leaves one of its corners out. */
 const check = (x: number, q: number, size = CHECK, turn = 0, up = .02, cut = -1): Surface => { const a = turn * RAD, c = Math.cos(a) * size / 2, s = Math.sin(a) * size / 2; return patch(([[-1, 1], [1, 1], [1, -1], [-1, -1]] as const).filter((_, i) => i !== cut).map(([i, k]) => on(x + i * c + k * s, q - i * s + k * c, up))); };
-const inTrap = (x: number, q: number): boolean => q < TRAP[0] && q > TRAP[1] && TRAPS.some(([a, b]) => x > a && x < b);
+const inTrap = (x: number, q: number): boolean => TRAPS.some(([a, b, c, d]) => x > a && x < b && q < c && q > d);
 function deck(z: Zone): void {
-  const holes = [HOLE, ...TRAPS.map(([a, b]) => box(a, TRAP[1], b, TRAP[0]))];
+  const holes = [HOLE, ...TRAPS.map(([a, b, c, d]) => box(a, d, b, c))];
   z.ground('Head', 'deck', HEAD, holes, { spacing: 7, relief: head }); z.put('Head, under', 'timber-dark', flipped(ground(HEAD, holes, { spacing: 14, relief: head }), 1), FLAT);
   z.put('Head, edge', 'timber-dark', all([fringe(HEAD, 1, 'out'), fringe(HOLE, 1, 'in')])); z.put('Head, edge', 'timber-dark', all(holes.slice(1).map(c => fringe(c, 1, 'in'))), SEEN); // (whoever rides along a trap must not feel its rim)
   // THE DANCE FLOOR. Every second square burnt black; the others are of maple under so much varnish that they only went pale. Some have gone, some were never found again whole
@@ -86,16 +87,16 @@ function deck(z: Zone): void {
   }
   z.put('Dance floor', 'loose-pale', all(pale), FLAT); z.put('Dance floor', 'loose', all(bare), FLAT);
   // three stretches of it hold nobody: its squares lie there loose, each by itself, over nothing
-  TRAPS.forEach(([a, b], t) => z.wreck(`Dance floor ${t + 1}`, { does: 'gives', hold: .32, back: 6.5 }, w => {
+  TRAPS.forEach(([a, b, south, north], t) => z.wreck(`Dance floor ${t + 1}`, { does: 'gives', hold: .32, back: 6.5 }, w => {
     for (let i = 0; i < Math.round((b - a) / CHECK); i++) for (let k = 0; k < 3; k++) {
-      const cx = a + (i + .5) * CHECK, q = TRAP[0] - (k + .5) * CHECK, n = t * 71 + i * 13 + k * 3.7, turn = (dice(n) - .5) * 9 * RAD, tip = (dice(n + 1) - .5) * .12, lie = (dice(n + 2) - .5) * .09, c = Math.cos(turn), s = Math.sin(turn), g = CHECK / 2 - .09, light = (Math.round((cx - X0) / CHECK - .5) + Math.round((Q0 - q) / CHECK - .5)) % 2 === 0;
+      const cx = a + (i + .5) * CHECK, q = south - (k + .5) * CHECK, n = t * 71 + i * 13 + k * 3.7, turn = (dice(n) - .5) * 9 * RAD, tip = (dice(n + 1) - .5) * .12, lie = (dice(n + 2) - .5) * .09, c = Math.cos(turn), s = Math.sin(turn), g = CHECK / 2 - .09, light = (Math.round((cx - X0) / CHECK - .5) + Math.round((Q0 - q) / CHECK - .5)) % 2 === 0;
       const top = ([[-1, 1], [1, 1], [1, -1], [-1, -1]] as const).map(([i2, k2]): V => [cx + (i2 * c + k2 * s) * g, h(q + (-i2 * s + k2 * c) * g) + .03 + tip * i2 + lie * k2, q + (-i2 * s + k2 * c) * g]), low = top.map(([x1, y1, z1]): V => [x1, y1 - .16, z1]);
       w.put('Loose squares', light ? 'loose-pale' : 'spray-black', patch(top), SEEN); w.put('Loose squares', light ? 'loose-dark' : 'spray-black', all([patch([...low].reverse(), [0, -1, 0]), ...row(4, e => { const f = (e + 1) % 4, m = unit(cross(minus(low[f], low[e]), minus(top[e], low[e]))); return patch([low[e], low[f], top[f], top[e]], m); })]), SEEN);
     }
-    w.put('Loose squares, felt', 'loose', patch(box(a - .06, TRAP[1] - .06, b + .06, TRAP[0] + .06).points), { visible: false, shadow: false });
+    w.put('Loose squares, felt', 'loose', patch(box(a - .06, north - .06, b + .06, south + .06).points), { visible: false, shadow: false });
   }));
   // the beams they lie on, burnt through
-  { const beams: Surface[] = []; for (const [a, b] of TRAPS) for (const q of [-85]) for (const [u, v] of [[a, a + (b - a) * (.2 + .2 * dice(a + q))], [b, b - (b - a) * (.16 + .22 * dice(b * 3 + q))]] as const) beams.push(beam([u, h(q) - .55, q], [v, h(q) - .75, q + (dice(u + q) - .5) * .3], .3, .42)); z.put('Burnt joists', 'timber', all(beams), SEEN); }
+  { const beams: Surface[] = []; for (const [a, b, c, d] of TRAPS) for (const q of [(c + d) / 2]) for (const [u, v] of [[a, a + (b - a) * (.2 + .2 * dice(a + q))], [b, b - (b - a) * (.16 + .22 * dice(b * 3 + q))]] as const) beams.push(beam([u, h(q) - .55, q], [v, h(q) - .75, q + (dice(u + q) - .5) * .3], .3, .42)); z.put('Burnt joists', 'timber', all(beams), SEEN); }
   // the ramp to the ninth arm: a hip that whoever crosses the hall rolls over
   const qs = [foot, ...row(12, i => foot + (lip - foot) * (i + 1) / 12)], side = (e: number): Point[][] => qs.map(q => { const y = road(q) + .02, up = y - h(q); return [[x + e * (half + .3 + up * 3.2), h(q) + .015, q], [x + e * half, y, q]]; });
   sheet(z, 'Ramp', 'ply', qs.map(q => [[x - half, road(q) + .02, q], [x + half, road(q) + .02, q]] as Point[]), -1, { rock: true });
@@ -127,7 +128,7 @@ function cellar(z: Zone): void {
   const up = section(h(-104.8) + .05 - LOW, 6, 5, 21), foot = -104.9 + up.run, line = C.curve([[7.4, LOW - .04, foot + .6], ...row(12, (i): Point => { const q = up.at(up.length * i / 11); return [7.4, LOW + .02 + q.y, foot - q.x]; }), [7.4, h(-106) + .05, -106], [7.4, h(-106.8) - .03, -106.8]]);
   sheeted(z, 'Hanging floor', line, 3.3);
   // (its sides are banked as far as one could run one's head against it: so one gets on to it from anywhere)
-  for (const k of [-1, 1]) { const edge = 7.4 + k * 1.64, ribs = row(5, i => up.at(up.length * i / 11)).map(q => [[edge + k * Math.min(q.y * 1.4, k < 0 ? 9 : 1.3), LOW + .01, foot - q.x], [edge, LOW + .02 + q.y, foot - q.x]] as Point[]); z.put('Hanging floor, banks', 'ply', skin([...ribs, [[edge, LOW + .01, foot - 9], ribs[4][1]]], [k, 1, 0]), { rock: true }); }
+  for (const k of [-1, 1]) { const edge = 7.4 + k * 1.64, ribs = row(5, i => up.at(up.length * i / 11)).map(q => [[edge + k * C.clamp(q.y * 1.4, .4, k < 0 ? 9 : 1.3), LOW + .01, foot - q.x], [edge, LOW + .02 + q.y, foot - q.x]] as Point[]); z.put('Hanging floor, banks', 'ply', skin([...ribs, [[edge, LOW + .01, foot - 9], ribs[4][1]]], [k, 1, 0]), { rock: true }); }
   // (over the floor it says: dance till you drop)
   { let x = -9.7; const out: Surface[] = [], H = 1.9; for (const c of 'TOLD YA') { if (c === ' ') { x += .8; continue; } const x0 = x, tip = (dice(x * 3) - .5) * .14; out.push(letter(c, H, (u, v) => { const l = .95 + v + u * tip, q = bank.at(l), o = bank.at(l + .1), d = Math.hypot(o.x - q.x, o.y - q.y); return [x0 + u, LOW + q.y + .06 * (o.x - q.x) / d, n - q.x + .06 * (o.y - q.y) / d]; }, [0, .8, .6], .19)); x += NAME[c][0] * H + .36; } z.put('Told', 'spray-red', all(out), FLAT); }
   for (const [i, [x, q]] of ([[-7.4, -86.6], [-2.6, -83.4], [.4, -88.8], [6.2, -84.6], [8.6, -88.4], [-8.4, -91.4], [-3.4, -92.2]] as const).entries()) { const a = dice(i * 5) * 1.5, c = Math.cos(a) * .94, d = Math.sin(a) * .94; z.put('Lost squares', i % 3 === 1 ? 'spray-black' : 'loose-pale', patch(([[-1, 1], [1, 1], [1, -1], [-1, -1]] as const).slice(0, dice(i) < .3 ? 3 : 4).map(([u, v]): V => [x + u * c + v * d, LOW + .025, q - u * d + v * c])), FLAT); }
@@ -153,20 +154,21 @@ function balcony(z: Zone): void {
   // what one grinds on: the banister of the western gallery, and the edge of the balcony's end
   const bar = C.curve([[WEST.x1 + .06, HIGH + .1, -91.9], [WEST.x1 + .06, HIGH + .62, -93.6], [WEST.x1 + .06, HIGH + .62, -103], [WEST.x1 + .06, HIGH + .1, -104.8]]); z.put('Banister', 'rail', all([tube(bar, .09, 5), ...row(4, i => { const q = -94 - i * 2.9; return brick([WEST.x1 + .06, HIGH - .1, q], [WEST.x1 + .06, HIGH + .6, q], .12); })]), FLAT); z.put('Banister, broken', 'timber', all([...row(5, i => { const q = -93.4 - i * 3.1; return brick([WEST.x0 + .1, HIGH - .1, q], [WEST.x0 + .1 + (dice(i) - .5) * .5, HIGH + 1.1 - .5 * dice(i + 4), q + (dice(i + 2) - .5) * .4], .22); }), beam([WEST.x0 + .1, HIGH + 1, -93.2], [WEST.x0 - .2, HIGH + .7, -100], .16, .2), beam([WEST.x0, HIGH + .9, -103], [WEST.x0 + .2, HIGH + .5, -107.4], .16, .2)]), SEEN); z.rail(bar, { bare: true, name: 'The banister' });
 }
-/** THE CIRCUIT. Out of the hall in the west, round the Twin, behind the clam, round the Skyway's mast and in again in the east: what the skaters race on. Where it bends a wall of ply takes one round; behind the
- * clam it crosses the arm's bed, and there a hump throws one over whatever lies in it. (The ends of these walls get lower and flatter: who runs into one rolls over it.) */
+/** THE CIRCUIT. Out of the hall in the west, round the Twin, behind the clam, round the Skyway's mast on the brake, and in again in the east: what the skaters race on. Behind the clam a wall of ply takes one round
+ * (its ends get lower and flatter: who runs into one rolls over it), and where the way crosses the arm's bed a hump throws one over whatever lies in it. */
 function circuit(z: Zone): void {
   const bend = (name: string, { x, q, r }: { x: number; q: number; r: number }, from: number, to: number, high: number, [up, down]: XY, flat = .95): void => {
     const n = Math.round((to - from) / 360 * 2 * Math.PI * r / 1.25), line = C.curve(row(n + 1, (i): Point => { const a = C.lerp(from, to, i / n) * RAD, px = x + Math.cos(a) * r, pz = q + Math.sin(a) * r; return [px, h(pz) + .03 + high * C.ramp(i, -.4, up) * C.ramp(i, n + .4, n - down), pz]; })), tall = line.points.map((p, i) => p[1] - h(p[2]) > 1.7 ? i : -1).filter(i => i >= 0);
     P.ramp(z, name, { paint: 'ply', bands: [[.3, 'new']] }, line, { down: 'right', to: (_, p) => h(p[2]) + .01, foot: (_, p) => Math.max(2.2, (p[1] - h(p[2])) * flat), side: 'new', coping: false }); for (const [a, b, o] of [[0, tall[0], SEEN], [tall[0], tall[tall.length - 1], { rock: true }], [tall[tall.length - 1], n, SEEN]] as const) z.face(`${name}, behind`, 'new', C.between(line, a, b), (_, p) => h(p[2]) - .4, 'left', o); z.coping(C.between(line, tall[0], tall[tall.length - 1]), 'right');
     z.put(`${name}, props`, 'new', all(tall.filter((_, i) => i % 3 === 1).map(i => { const p = line.points[i], u = unit([p[0] - x, 0, p[2] - q]), o = plus(p, u, 1.5); return beam([p[0] + u[0] * .1, p[1] - .3, p[2] + u[2] * .1], [o[0], h(o[2]) - .1, o[2]], .16, .16, false); })), SEEN);
   };
-  bend('Round the back', ROUND, 251, 292, 2.6, [4, 4]); bend('Hairpin', PIN, -44, 66, 3.6, [6, 4], 1.33);
-  // THE HUMP: steep to the bed, a little less so from it
-  const { from, lip, to, z0, z1, high } = HUMP, n = 6, R = ((lip - from) ** 2 + high ** 2) / 2 / high, rise = (x: number): number => x <= lip ? R - Math.sqrt(R * R - (x - from) ** 2) : high * (to - x) / (to - lip), xs = [...row(n + 1, i => C.lerp(from, lip, i / n)), to], at = (x: number, q: number, up = 0): Point => [x, h(q) + .015 + rise(x) - up, q];
-  z.put('Hump', 'ply', skin(xs.map(x => [at(x, z0), at(x, z1)]), [0, 1, 0]), { rock: true }); for (const [q, way] of [[z0, 1], [z1, -1]] as const) z.put('Hump, sides', 'new', skin(xs.map(x => [at(x, q), [x, h(q) - .05, q] as Point]), [0, 0, way]), SEEN); z.block('Hump, inside', { top: 'ply', side: 'ply' }, C.curve([at(-6.4, z0 - .5, .3), at(lip, z0 - .5, .25), at(-3.4, z0 - .5, .35), at(-3.4, z1 + .5, .35), at(lip, z1 + .5, .25), at(-6.4, z1 + .5, .3)], true), (_, p) => h(p[2]) - .1, FELT);
+  bend('Round the back', ROUND, 251, 306, 2.6, [4, 5]);
+  // THE HUMP: a kicker, open behind. (A hump with a back to it would not do: a board at speed keeps to that.) Who comes the other way has three metres beside it
+  const { from, lip, z0, z1, high } = HUMP, n = 7, R = ((lip - from) ** 2 + high ** 2) / 2 / high, rise = (x: number): number => R - Math.sqrt(R * R - (x - from) ** 2), xs = row(n + 1, i => C.lerp(from, lip, i / n)), at = (x: number, q: number, up = 0): Point => [x, h(q) + .015 + rise(x) - up, q];
+  z.put('Hump', 'ply', skin(xs.map(x => [at(x, z0), at(x, z1)]), [0, 1, 0]), { rock: true }); for (const [q, way] of [[z0, 1], [z1, -1]] as const) z.put('Hump, sides', 'new', skin(xs.map(x => [at(x, q), [x, h(q) - .05, q] as Point]), [0, 0, way]), SEEN); z.put('Hump, sides', 'new', skin([z0, z1].map(q => [at(lip, q), [lip, h(q) - .05, q] as Point]), [1, 0, 0]), SEEN);
+  z.block('Hump, inside', { top: 'ply', side: 'ply' }, C.curve([at(-5.6, z0 - .5, .35), at(lip - .2, z0 - .5, .4), at(lip - .2, z1 + .5, .4), at(-5.6, z1 + .5, .35)], true), (_, p) => h(p[2]) - .1, FELT);
 }
-const PIN = { x: 28, q: -101.6, r: 13.6 } as const, HUMP = { from: -9.4, lip: -5, to: -2, z0: -114.6, z1: -119.4, high: 1.4 } as const;
+const HUMP = { from: -9.4, lip: -3.5, z0: -114.9, z1: -118.7, high: 2.25 } as const;
 /** The wall behind the clam: round this place, so far out. */
 const ROUND = { x: 16.4, q: -102, r: 18.8 } as const;
 
@@ -394,7 +396,7 @@ function dutchman(site: Site, z: Zone): void {
 /** Where the mast lies: from her side to the pier. */
 const MAST = { ship: [-6.7, -138.4], pier: [-22.4, -118.4] } as const;
 function rigging(site: Site, z: Zone): void {
-  const { south, mid, top, poop, wash } = SHIP, spar = (name: string, a: V, b: V, r0: number, r1: number, bow = 0): void => z.put(name, 'timber', tube(C.curve([a as Point, plus(plus([0, 0, 0], a, .5), plus([0, bow, 0], b, .5)) as Point, b as Point]), t => C.lerp(r0, r1, t), 7), SEEN);
+  const { mid, top, poop, wash } = SHIP, spar = (name: string, a: V, b: V, r0: number, r1: number, bow = 0): void => z.put(name, 'timber', tube(C.curve([a as Point, plus(plus([0, 0, 0], a, .5), plus([0, bow, 0], b, .5)) as Point, b as Point]), t => C.lerp(r0, r1, t), 7), SEEN);
   /** A sail that is left in rags: strips between two places on its yard, each as long as it still is. */
   const rags = (a: V, b: V, longs: readonly number[], paint = 'cloth-sheet', lean: V = [0, 0, 0]): void => longs.forEach((l, i) => { if (!l) return; const n = longs.length, at = (t: number): V => [C.lerp(a[0], b[0], t), C.lerp(a[1], b[1], t), C.lerp(a[2], b[2], t)], p = at((i + .03) / n), q = at((i + .97) / n), f = dice(i * 3.3 + l), low = (s: V, k: number): Point => [s[0] + lean[0] * l, s[1] - l * k, s[2] + lean[2] * l]; z.quad('Rags', paint, [low([C.lerp(p[0], q[0], .12 + .2 * f), p[1], C.lerp(p[2], q[2], .12 + .2 * f)], .86 + .14 * f), low([C.lerp(q[0], p[0], .1 + .16 * f), q[1], C.lerp(q[2], p[2], .1 + .16 * f)], 1 - .2 * f), q as Point, p as Point]); });
   // the mizzen, with what is left of its gaff sail
@@ -443,8 +445,8 @@ function twin(site: Site, z: Zone): void {
   const lie = (deg: number, r: number): Point => { const p = onTwin(deg, r, .1), low = h(p[2]) + .02, t = p[1] - low; return [p[0], t > SOFT ? p[1] : t < -SOFT ? low : low + (t + SOFT) ** 2 / (4 * SOFT), p[2]]; }, angle = (i: number): number => C.lerp(ends[0], ends[1], i / n);
   z.put('Twin road', 'ply', skin(row(n + 1, i => [lie(angle(i), inn), lie(angle(i), (inn + out) / 2), lie(angle(i), out)]), [0, 1, 0]), { rock: true });
   z.put('Twin, behind', 'ply-dark', skin(row(13, i => { const a = -84 + 13.4 * i; return [onTwin(a, inn, -.02), onTwin(a, out + .1, -.02)]; }), [0, -1, 0]), SEEN);
-  // (it goes on over the deck in the south, where one comes in along the serpent's track)
-  const posts = [...row(5, i => -140 + i * 10), ...row(17, i => -90 + 9.2 * i)], foot = (a: number, r: number): Point => { const p = lie(a, r); return a < -96 ? [p[0], h(p[2]), p[2]] : p; }, tall = (i: number): number => FENCE * C.clamp(Math.min(i + .4, posts.length - 1 - i + .1) / 2.6, .02, 1);
+  // (it begins where the guard of the serpent's track ends)
+  const posts = [-109, -100, ...row(17, i => -90 + 9.2 * i)], foot = (a: number, r: number): Point => { const p = lie(a, r); return a < -96 ? [p[0], h(p[2]), p[2]] : p; }, tall = (i: number): number => FENCE * C.clamp(Math.min(i + .4, posts.length - 1 - i + .1) / 2.6, .02, 1);
   z.put('Twin fence', 'new', flipped(skin(posts.map((a, i) => { const p = foot(a, out); return [p, [p[0], p[1] + tall(i), p[2]]] as Point[]; }), [0, 0, 0], TWIN.at)), { rock: true }); z.put('Twin fence, back', 'new', skin(posts.map((a, i) => { const p = foot(a, out + .12); return [[p[0], p[1] - .3, p[2]], [p[0], p[1] + tall(i), p[2]]] as Point[]; }), [0, 0, 0], TWIN.at), SEEN);
   const top = C.curve(posts.map((a, i) => { const p = foot(a, out + .06); return [p[0], p[1] + tall(i) + .04, p[2]] as Point; }).slice(4, -2)); z.put('Twin rail', 'rail', pipe(top.points, .1), FLAT); z.rail(top, { bare: true, name: 'The Twin, fence' });
   // the wheel itself: two rims and what holds them apart, spokes from both ends of its hub
@@ -516,9 +518,9 @@ function dressing(site: Site, z: Zone): void {
   // an arrow on the ramp for whoever still asks
   { const { x, lip } = ROAD, on2 = (a: number, q: number): V => [x + a, road(q) + .042, q]; z.put('Arrow', 'spray-red', all([patch([on2(-.32, -83.4), on2(.3, -83.6), on2(.26, -87.2), on2(-.28, -87.2)]), patch([on2(-1.15, -86.9), on2(1.1, -87.1), on2(.04, -89.4)])]), FLAT); void lip; }
   // THE CIRCUIT'S LINE, by hand, once round
-  { const line = C.spline(([[24, -86.4], [15, -84.9], [6.4, -84.6]] as [number, number][]), { step: .7 }), way = (pts: [number, number][]): Curve => C.spline(pts, { step: .7 }), dash: Surface[] = []; for (const c of [line, way([[-16, -85.4], [-24, -87.2], [-31, -90.6], [-40, -90.9]]), way([[-34.6, -113.6], [-28, -115.4], [-20, -116.6], [-11, -117]]), way([[7, -116.8], [14, -117], [21, -117], [28, -114.6], [33.6, -109.6], [36.6, -103], [35.6, -97], [31.6, -91.6], [24.6, -87]])]) { const at = C.distances(c), long = at[at.length - 1]; for (let s = .6, i = 0; s < long - 1.6; s += 3.4 + dice(i) * .4, i++) { const l = 1.4 + .5 * dice(s), a = C.pointAt(c, s, at), b = C.pointAt(c, s + l, at), d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, n = [(b[2] - a[2]) / d * .1, -(b[0] - a[0]) / d * .1], o = (dice(s * 3) - .5) * .22; dash.push(patch([on(a[0] + n[0] + o, a[2] + n[1], .022), on(b[0] + n[0], b[2] + n[1] + o, .022), on(b[0] - n[0], b[2] - n[1] + o, .022), on(a[0] - n[0] + o, a[2] - n[1], .022)])); } } z.put('Race line', 'spray-white', all(dash), FLAT); }
+  { const line = C.spline(([[24, -86.4], [15, -84.9], [6.4, -84.6]] as [number, number][]), { step: .7 }), way = (pts: [number, number][]): Curve => C.spline(pts, { step: .7 }), dash: Surface[] = []; for (const c of [line, way([[-16, -85.4], [-24, -87.2], [-31, -90.6], [-40, -90.9]]), way([[-34.6, -113.6], [-28, -115.4], [-20, -116.6], [-11, -117]]), way([[7, -116.8], [14, -117.4], [21, -118], [28, -116.4], [33.6, -112], [36.8, -105.6], [36.8, -99.2], [33.2, -92.6], [26, -88]])]) { const at = C.distances(c), long = at[at.length - 1]; for (let s = .6, i = 0; s < long - 1.6; s += 3.4 + dice(i) * .4, i++) { const l = 1.4 + .5 * dice(s), a = C.pointAt(c, s, at), b = C.pointAt(c, s + l, at), d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, n = [(b[2] - a[2]) / d * .1, -(b[0] - a[0]) / d * .1], o = (dice(s * 3) - .5) * .22; dash.push(patch([on(a[0] + n[0] + o, a[2] + n[1], .022), on(b[0] + n[0], b[2] + n[1] + o, .022), on(b[0] - n[0], b[2] - n[1] + o, .022), on(a[0] - n[0] + o, a[2] - n[1], .022)])); } } z.put('Race line', 'spray-white', all(dash), FLAT); }
   // THE FINISH, round the Skyway's mast, where the hairpin goes round them: the prizes, and those who watch
-  const at = (x: number, q: number, b: number, size = 1): Stand => [x, h(q), q, b, size]; props.stand(SOFA, at(29, -102, 70)); props.stand(TABLE, at(27.2, -98.6, 120)); props.stand(BOOMBOX, at(31.4, -100.4, 100)); props.stand(SPEAKERS, at(25.8, -104.6, 60)); props.stand(MEGAPHONE, at(29.4, -105, 300)); props.stand(DECKS, at(31.2, -103.4, 20)); props.stand(DRUM, at(28.6, -96.2, 40)); props.stand(DRUM_RED, at(27.4, -95.7, 0));
+  const at = (x: number, q: number, b: number, size = 1): Stand => [x, h(q), q, b, size]; props.stand(SOFA, at(27.4, -102.2, 70)); props.stand(TABLE, at(25.6, -98.8, 120)); props.stand(BOOMBOX, at(29.4, -100.4, 100)); props.stand(SPEAKERS, at(24.4, -104.8, 60)); props.stand(MEGAPHONE, at(28, -105.4, 300)); props.stand(DECKS, at(29.4, -103.8, 20)); props.stand(DRUM, at(27.4, -96.2, 40)); props.stand(DRUM_RED, at(26.2, -95.7, 0));
   // the chandelier hangs from the rib across from the mirror ball
   { const p = onRib(1, -100.4, 57, -.5); props.stand(CHANDELIER, [p[0], p[1] + .3, p[2], 40]); }
   // in the west, inside the Twin, only gulls
@@ -526,7 +528,7 @@ function dressing(site: Site, z: Zone): void {
   const perch = (p: Point, b: number, up = 0): Stand => [p[0], p[1] + up, p[2], b]; props.stand(GULL, perch(onRib(-1, -105.4, 63, .4), 110), perch(onRib(1, -90.4, 61, .45), 230), perch(onArch(112, .985, .1), 200, .1), [SHIP.west + .1, SHIP.poop + 1.14, SHIP.mid - 4, 60], [73.6, FORE + 9.5, SHIP.mid - .5, 90], perch(onTwin(-8, 14.7, .1), 60, 1.96)); props.stand(GULL_CROSS, perch(onRib(1, -100.4, 64, .4), 160), perch(onTwin(14, 14.7, .1), 200, 1.96), [-9.2, 8.4, SHIP.mid + 12, 0]);
   props.stand(GULL_FLYING, [-14, 26, -112, 40], [-4, 31, -120, 70, 1.1], [20, 27, -132, 200], [38, 22, -150, 120, 1.1], [-40, 19, -126, 300], [9, 24, -92, 160, .9], [-26, 23, -76, 250]); props.stand(SHOES, [-13, 12.9, -80.9, 30], [44.6, 8.5, -140.6, 120]);
   // kelp over the edges, and what else stands in the sea
-  const hang = (x: number, q: number, b: number): Stand => [x, h(q) + .02, q, b]; props.stand(KELP, hang(-5.4, -66.6, 180), hang(3.6, -66.4, 180), hang(-40, -80, 180), hang(26, -78.4, 180), hang(12, -121.6, 0), hang(-14.6, -121.8, 0), hang(33, -117.2, 340), hang(50.6, -98, 90), hang(-57.4, -98.4, 265)); props.stand(PILE_STUB, [16.4, SEA, -128.6, 40], [27.6, SEA, -131.4, 200, 1.1], [-16.4, SEA, -129.4, 300], [49.4, SEA, -129, 90, .9], [-33, SEA, -127, 10]); props.stand(PILE_CLUSTER, [23.4, SEA, -126.6, 60], [-26.8, SEA, -133.4, 130]);
+  const hang = (x: number, q: number, b: number): Stand => [x, h(q) + .02, q, b]; props.stand(KELP, hang(-5.4, -66.6, 180), hang(3.6, -66.4, 180), hang(-40, -80, 180), hang(22.6, -78, 180), hang(12, -121.6, 0), hang(-14.6, -121.8, 0), hang(33, -117.2, 340), hang(50.6, -98, 90), hang(-57.4, -98.4, 265)); props.stand(PILE_STUB, [16.4, SEA, -128.6, 40], [27.6, SEA, -131.4, 200, 1.1], [-16.4, SEA, -129.4, 300], [49.4, SEA, -129, 90, .9], [-33, SEA, -127, 10]); props.stand(PILE_CLUSTER, [23.4, SEA, -126.6, 60], [-26.8, SEA, -133.4, 130]);
 }
 
 export function pierhead(site: Site): void {

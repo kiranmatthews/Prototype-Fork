@@ -11,6 +11,7 @@ import { BENCH, LAMP, LAMP_DEAD, RAILING_BROKEN, RAILING_PLAIN, RAILING_POST, TE
 import { CONTROLS } from './props/rides';
 import { BOOMBOX, DRUM, DRUM_RED, GULL, GULL_CROSS, MEGAPHONE, SCAFFOLD, SHOES, SOFA, SPEAKERS, TABLE, TYRES, WEEDS, bulbs, sheet } from './props/ruin';
 import { FLAT, SEEN } from './props/props';
+import { serpentsHead } from './serpents-head';
 import type { Site } from './site';
 import { RAD, dice, trestle, type XZ } from './works';
 
@@ -438,6 +439,6 @@ function slot(site: Site, z: Zone): void {
 
 export function hill(site: Site): void {
   promenade(site, site.plan.zone('Promenade'));
-  const z = site.plan.zone('Hill'); firstHill(z); tracks(z); exit(z); liftHill(site, z);
+  const z = site.plan.zone('Hill'); firstHill(z); tracks(z); exit(z); liftHill(site, z); serpentsHead(site.plan.zone('Serpent head'));
   const w = site.plan.zone('Big wheel'); wheel(site, w); engine(site, w); slot(site, site.plan.zone('Slot')); camp(site, site.plan.zone('Camp')); arrows(z);
 }

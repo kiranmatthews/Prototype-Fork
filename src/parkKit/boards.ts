@@ -52,11 +52,13 @@ export interface LooseOptions {
   beams?: number | false; beam?: string;
   /** The unseen slab one rides on, this thick (.3); false for boards that are only seen. */
   slab?: number | false;
+  /** Whether its boards have undersides (yes): they show from under a pier, through a gap, and as they tumble. */
+  closed?: boolean;
   seed?: number; shadow?: boolean;
 }
 /** A floor of loose boards laid across a line (the middle of a walk, a bridge, a track): `width` wide, its top at the line's own height, climbing with it. */
 export function looseBoards(z: Zone, name: string, line: Curve, width: number | ((t: number) => number), options: LooseOptions = {}): void {
-  const { paints = ['loose', 'loose-pale', 'loose-dark'], side = 'timber', wide = .62, thick = .13, gap = .07, crooked = 1, missing = 0, beams = .5, beam = 'timber-dark', slab = .3, seed = 1, shadow = true } = options;
+  const { paints = ['loose', 'loose-pale', 'loose-dark'], side = 'timber', wide = .62, thick = .13, gap = .07, crooked = 1, missing = 0, beams = .5, beam = 'timber-dark', slab = .3, closed = true, seed = 1, shadow = true } = options;
   const run = distances(line), total = run[run.length - 1], count = Math.max(1, Math.round(total / (wide + gap))), step = total / count, broad = typeof width === 'number' ? () => width : width, put = { solid: false, shadow };
   const place = (s: number): { p: Point; way: [number, number]; rise: number } => { const p = pointAt(line, s, run), a = pointAt(line, Math.max(0, s - .2), run), b = pointAt(line, Math.min(total, s + .2), run), l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return { p, way: [(b[0] - a[0]) / l, (b[2] - a[2]) / l], rise: (b[1] - a[1]) / l }; };
   for (let i = 0; i < count; i++) {
@@ -64,7 +66,7 @@ export function looseBoards(z: Zone, name: string, line: Curve, width: number | 
     const { p, way: [dx, dz], rise } = place((i + .5) * step), w = broad((i + .5) / count) / 2, off = (scatter(n + 1) - .5) * .3 * crooked, skew = (scatter(n + 2) - .5) * .11 * crooked, l = w + (scatter(n + 3) - .35) * .34 * crooked, r = w + (scatter(n + 4) - .35) * .34 * crooked, lift = (k: number): number => (scatter(n + k) - .45) * .05 * crooked;
     // (it lies across the way: from its left end to its right, a little askew. Its top is a hair over the slab's, so that the wheels never seem to sink in)
     const left: Point = [p[0] + dz * (l + off) - dx * skew * w, p[1] + .02 + lift(5), p[2] - dx * (l + off) - dz * skew * w], right: Point = [p[0] - dz * (r - off) + dx * skew * w, p[1] + .02 + lift(6), p[2] + dx * (r - off) + dz * skew * w], normal = unit([-dx * rise, 1, -dz * rise]);
-    board(z, name, { top: paints[Math.floor(scatter(n + 7) * paints.length) % paints.length], side }, left, right, wide * (.88 + .16 * scatter(n + 8)), thick, { up: normal, ...put });
+    board(z, name, { top: paints[Math.floor(scatter(n + 7) * paints.length) % paints.length], side }, left, right, wide * (.88 + .16 * scatter(n + 8)), thick, { up: normal, closed, ...put });
   }
   if (beams !== false) for (const s of [-1, 1]) for (let i = 0, n = Math.max(1, Math.round(total / 4)); i < n; i++) {
     const a = place(total * i / n + .04), b = place(total * (i + 1) / n - .04), end = ({ p, way: [dx, dz] }: typeof a, t: number): Point => { const w = (broad(t) / 2 - beams) * s; return [p[0] + dz * w, p[1] - thick - .03, p[2] - dx * w]; };

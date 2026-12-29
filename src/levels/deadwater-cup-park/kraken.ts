@@ -1,4 +1,4 @@
-import { looseBoards, plank } from '../../parkKit/boards';
+import { looseBoards } from '../../parkKit/boards';
 import * as C from '../../parkKit/curves';
 import type { Curve, Point } from '../../parkKit/curves';
 import { letters } from '../../parkKit/letters';
@@ -38,7 +38,7 @@ const hand = (h: typeof HANDS[keyof typeof HANDS]): Bank => ({ at: wayOut(h), wi
 const BANKS: readonly Bank[] = [
   // where the first hill comes in: it goes on at the same slope, and only then bends into the bed
   { at: [0, 61.6], width: 18, ease: 15, steep: 40, foot: 12, crown: 0, way: 0, aim: 60, ply: 6.9, edge: p => [p[0], Math.min(p[2], 58.5)] },
-  { at: [-62, 29], width: 12, ease: 7.5, steep: 40, foot: 8, crown: 0, way: 0, aim: 60, ply: 6.2 },                                           // the finals' roll-in
+  { at: [-62, 29], width: 12, ease: 7.5, steep: 34, foot: 5, crown: 0, way: 0, aim: 60, ply: 6.2 }, // the finals' roll-in (no steeper: whoever comes back up out of the tank rides on over it)
   { at: [-47.4, 17], width: 6, ease: 5, foot: 4, crown: 2.2, way: 264, aim: 22, ply: 4 },                                                            // out of the Circus to the east
   { at: [-14.4, 38.6], width: 7, ease: 5, foot: 3, crown: 2.4 },                                                                  // from the horses' island into the head, and out of it
   hand(HANDS.carousel), hand(HANDS.wheel), hand(HANDS.squid), hand(HANDS.castle), hand(HANDS.start),
@@ -398,15 +398,7 @@ function deck(z: Zone, site: Site, upright: readonly number[]): void {
 
 /** What gives way: boards laid crooked over a hole. */
 function loose(z: Zone, site: Site): void {
-  const lay = (of: string, line: readonly Point[], wide: number, hold: number, seed: number, more: Parameters<typeof looseBoards>[4] = {}): void => z.wreck(of, { does: 'gives', hold, back: 18 }, w => {
-    looseBoards(w, of, C.curve(line), wide, { beams: .7, seed, ...more });
-    // (and the same boards as one sees them from under the pier, or down through a gap)
-    const c = C.curve(line), long = C.lengthOf(c), n = Math.round(long / .69);
-    for (let i = 0; i < n; i++) {
-      const p = C.pointAt(c, (i + .5) / n * long), q = C.pointAt(c, (i + .6) / n * long), l = Math.hypot(q[0] - p[0], q[2] - p[2]), r: XZ = [-(q[2] - p[2]) / l, (q[0] - p[0]) / l], h = wide / 2 - .25;
-      const [a, b] = [-h, h].map((e): Point => [p[0] + r[0] * e, p[1] - .17, p[2] + r[1] * e]); w.put(`${of}, from below`, 'timber', [-1, 1].map(up => plank(a, b, .6, .02, { up: [0, up, 0] }).top), { solid: false });
-    }
-  });
+  const lay = (of: string, line: readonly Point[], wide: number, hold: number, seed: number, more: Parameters<typeof looseBoards>[4] = {}): void => z.wreck(of, { does: 'gives', hold, back: 18 }, w => looseBoards(w, of, C.curve(line), wide, { beams: .7, seed, ...more }));
   // Each holds for as long as twelve or thirteen metres a second take to get over it. In the street, before the bridge over the sag; in the yard; and across the last island
   lay('Boards over the street', [[41.7, .02, 6.5], [41.6, .02, .3]], 6.6, .5, 11);
   lay('Boards in the yard', [[20.4, .02, -19.8], [20.4, .02, -28.2]], 7.2, .64, 23, { crooked: 1.3 }); site.props.stand(BARRIER, [22.6, 0, -18.8, 350], [23, .02, -29.6, 171]);
@@ -539,7 +531,7 @@ function trifles(z: Zone, site: Site): void {
   lettered(z, 'Score letters', 'spray-black', 'BITE 41', .72, (u, v) => board(u, 2.06 + v, .13), [b[0], 0, b[1]]);
   lettered(z, 'Score letters', 'spray-red', 'US 9', .72, (u, v) => board(u - .62, 1.14 + v, .13), [b[0], 0, b[1]]);
   // who sits there
-  site.props.stand(BENCH, [-24.4, 0, 45.6, 340], [-36.6, 0, 20.6, 330], [19.2, 0, 56.4, 280], [24.6, 0, 11.2, 235]);
+  site.props.stand(BENCH, [-24.4, 0, 45.6, 340], [-36.6, 0, 20.6, 330], [24.6, 0, 11.2, 235]);
   const perch = from(BRIDGE.south, [.32, -.947], 6, -3.3);
   site.props.stand(GULL, [perch[0], 2.32, perch[1], 70], [16.6, .02, 47.2, 270], [-26.6, .02, 2.6, 130], [5.1, deckY(5.1, -39.4), -39.4, 215], [6.4, deckY(6.4, -42.2) + 1.93, -42.36, 160], [-44.2, .02, 24.6, 100]);
   site.props.stand(GULL_CROSS, [2.2, .02, -12.4, 160], [-16.9, .02, -13.4, 200]);
