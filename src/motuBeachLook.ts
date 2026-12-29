@@ -19,6 +19,8 @@ export interface ToonParkLook {
   cloths: Readonly<Record<string, ToonClothPaint>>;
   sky: SkyColours;
   sea: { shallow: string; deep: string; foam: string; depths: readonly [number, number] };
+  /** What a colour is multiplied by where the sun does not reach, and where it does. (A clear afternoon, unless it says.) */
+  light?: { shade?: string; sun?: string };
   palm: PalmShape;
   /** The town's wide shade tree (the level's `jungletree`) and its seafront pine (`pine`). */
   tree: TreeShape; pine: TreeShape;

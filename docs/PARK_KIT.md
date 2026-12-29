@@ -2,7 +2,8 @@
 
 `src/parkKit/` draws the ground a skatepark is made of: bowls, gullies, spines, terraces, stairs, ledges, waves. Its output is
 ordinary level components, so the level editor, the validators and the exporter read such a park like any other course.
-Its first user is the grey box of the Motu Beach Invitational (`src/levels/motu-beach-park/`).
+Its users are the grey boxes of the Motu Beach Invitational (`src/levels/motu-beach-park/`) and of the Deadwater Cup
+(`src/levels/deadwater-cup-park/`).
 
 A level built with it carries `toonPark` ([level file format](LEVEL_FILE_FORMAT.md)). Then it is ridden by the rules of the
 archived Shopify parks and drawn in their toon light and ink, with paints, sky, sea and plants of our own.
@@ -20,10 +21,18 @@ archived Shopify parks and drawn in their toon light and ink, with paints, sky, 
 | `parts.ts` | Bowl, trough, ramp, spine, mound, stairs, ledge, pad, kicker, handrail, hubba, strip |
 | `wave.ts`, `arcade.ts` | A shell that stands on a lip and curls over like a wave, a road on arches |
 | `letters.ts` | Letters as solid bodies, for signs |
+| `field.ts` | A lip drawn by a field: limbs that grow together into one smooth outline, for a pool in the shape of an animal |
+| `shapes.ts` | Small solids for props: block, ball, ring, disc, beam, flat cut-out; lines that hang or wind freely (`sagging`, `space`); and `moved` to size, turn and shift any surface |
+| `boards.ts` | Single planks, floors of loose boards, boards nailed over an opening |
+| `wreck.ts` | What gives way, moves or hurts: the rules, as a level writes them down |
 | `ride.ts` | Hands a level's painted meshes and rails to the park rules |
 
-The look: `src/toonPark.ts` builds the picture, `src/motuBeachLook.ts` names its paints, cloths, sky and sea. A paint is one colour,
-with joints or boards where it has any. There are no pictures: what is to be read is built from letters.
+The look: `src/toonPark.ts` builds the picture, `src/motuBeachLook.ts` and `src/deadwaterLook.ts` name the paints, cloths, sky and sea. A paint is
+one colour, with joints or boards where it has any. There are no pictures: what is to be read is built from letters. A paint may be
+`worn` (flaked, grimy, rusty), and a level may say where it once burnt (`toonPark.burns`): whatever stands there, in whatever paint, is singed, charred
+or coal, and washed silver in places since (`src/toonSurface.ts`). A paint marked `fresh` is newer than the fire and is never singed: new plywood, a sheet.
+Boards marked `pure` keep their very colour (otherwise the warm
+ground of timber lies under it); `glow` gives a paint light of its own. `src/toonWrecks.ts` plays what gives way and moves.
 
 ## Frame
 
@@ -56,6 +65,48 @@ z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
   `covered: { right: [[x, z], [x, z]] }` and lays no grind line there.
   Where its end stands free, `nose: [3, 0]` lets them climb out of the ground over three metres: a blunt end stops a board.
 
+## Lips that grow together
+
+```ts
+const FIELD = grown([limb([[0, 34], [0, 8]], 13), limb([[-6, 4], [-32, 14], [-50, -2]], t => C.lerp(6.4, 4.7, t))], 7);  // a body, an arm; rounded into each other over 7 m
+const LIP = edgeOf(FIELD, [-80, -90, 80, 60]);                                                                              // the one closed line round them
+```
+
+A limb is a line with half its width. `grown` rounds every inner corner where two of them meet, so a wall of any depth can hang under the lip.
+`without(whole, gone)` takes a piece out. The lip is an ordinary closed curve: give it to `shore` and to the deck round it.
+
+`piecesOf(field, box, { grid, thin, least, y })` gives every piece of ground a field encloses, each with the holes in it: a deck of which a fire left
+islands, with ragged edges. Lay each with `z.ground(name, paint, outer, holes)`.
+
+## What gives way, moves and hurts
+
+```ts
+z.wreck('Rotten span', { does: 'gives', hold: .5 }, w => {           // everything put down on `w` belongs to the thing
+  looseBoards(w, 'Span', C.curve([[0, 0, -12], [0, 0, -27]]), 6);     // crooked single boards over one unseen slab: it looks rough and rides smooth
+  w.rail(C.straight([2.6, .55, -13], [2.6, .55, -27]));
+});
+z.wreck('Boarded door', { does: 'smashes', speed: 7 }, w => nailedBoards(w, 'Boards', [24, 0, -20], [30, 0, -20], 4, { crossed: true }));
+z.wreck('Mast', { does: 'topples', pivot: [-44, 0, -34], from: { turn: 82 }, zone: [-44, 1.5, -20, 10, 4, 6] }, w => …);   // drawn where it comes to LIE
+```
+
+| Rule | What it does |
+|---|---|
+| `gives` | Creaks for `hold` seconds after he first stands on it or grinds it, then falls board by board. `back` seconds later, when he is 11 m away, it rises again in ghost green |
+| `smashes` | He bursts through at `speed` or more and loses none. To anyone slower it is a wall |
+| `topples` | Stands as `from` says until he is in its `zone`, trembles for `hold`, comes down in `seconds`, and is solid from then on; its rails can be ground only while it lies. It stands up again after `back` seconds, when he is away |
+| `turns`, `swings`, `floats` | Carry whoever is on them. A swing that `knocks` throws whoever it meets off his board |
+| `circles` | Goes round its `hub` once in `every` seconds and stays upright: a tub of a big wheel, which is a lift. Tubs that follow one another are things of their own with a `late` each |
+| `slams` | Hangs as `from` says, trembles for `warn` seconds, comes down in `fall` seconds just as its `beat` begins, lies there while the beat is on (then it is a floor), and is lifted in `lift` seconds. A large one takes 1 to 1.5 s to fall |
+| `blows` | A blowhole: on its beat the swell comes up through it as a spout and throws him up: 18 m/s lifts a board 4.8 m, 24 some 8.7, 30 some 13.6 |
+
+- Things are made of decks, slopes, boxes and rails: no transitions, no copings. Pivot and zone are given where they are in the level.
+- **What is loose must look loose**: boards of its own, crooked, pale. A sound deck is one flat surface with its boards painted on.
+- **Give it the time it needs.** At 12 m/s he crosses 6 m in half a second. `hold` says who gets over: a span of 15 m with .5 lets a rider at 28 across and drops one at 12.
+- Whatever falls into needs a way out, as every place does. Nobody is ever put back on what may be gone.
+- An upright edge of more than .25 m stops a board here too: a carousel's floor lies .2 m or less over the deck round it.
+- Everything runs on the level's fixed steps and by nothing else: the same ride breaks the same boards. A new start puts all of it back.
+- `tools/toon-wreck-yard.ts` has one of each, `npm run check:toon-wrecks` rides them.
+
 ## Round the ridden ground
 
 ```ts
@@ -68,7 +119,8 @@ z.palm([4, .6, 12], 14); z.round([9, .6, 12], 8); z.pine([20, .6, 30], 34); z.tr
   faces (south, if left out) and how many times its size it has. The level keeps the thing once and each other place in some 30
   characters for each paint the thing has. Its rails and plants are written out for every place. A repeat within a repeat keeps its
   copies too (posts of a fence that stands in six places are one post and its places); one part stands in at most 1,001 places. A copy
-  costs the graphics card what the first one does: count the triangles of all of them.
+  costs the graphics card what the first one does: count the triangles of all of them. With a third argument, its `home`, a thing is built there and stands only
+  at its places: a prop modelled about the origin, looking south, has its home at `[0, 0, 0]`. A thing that breaks (`wreck`) may be repeated: each stands and falls by itself.
 - **What several districts share is asked for, not built.** A class like `props/stock.ts` of the Motu Beach park collects the places of its
   houses, lamps and parked cars while the districts are laid, and builds each kind once at the end.
 - **`ward: true` is ground nobody skates on.** It looks like any ground, and whoever comes down on it is taken back to where he last
@@ -197,6 +249,8 @@ into a body, cracks, holes, gaps a rider falls through, faces seen from behind, 
 places one cannot walk out of. Name a level id or a file to check another park. Copies count wherever they stand, but only the first of
 them is examined; ground out of bounds is looked at for backs and flicker, not walked. `--only cracks,traps` runs a part of the checks (holes come with the traps), `--box`
 with four numbers (west, north, east, south) walks a part of the map.
+
+`npm run check:toon-wrecks` rides over, into and under one of everything that gives way or moves.
 
 `tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and
 what he does on the way (`pump`, `pop`, `grind`, `cross`). A ride is clean when he reaches the end on his board without a fall or a

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { PARK_FRAGMENT, PARK_SHADOW_FADE, PARK_VERTEX } from './shopifyParkShaders';
+import { PARK_SHADOW_FADE } from './shopifyParkShaders';
 import { PARK_SCALE } from './shopifySkate/riderScale';
 import { toonSheets } from './toonSheets';
+import { TOON_FRAGMENT, TOON_VERTEX, burnMap, type Burn } from './toonSurface';
 
 // PAINTS OF OUR OWN ON THE TOON PARKS' SURFACE SHADER.
 //
@@ -21,6 +22,8 @@ export interface ToonLook {
   /** Laid out by the surface's own uv, not over the map and up the walls. */
   uv?: true;
   wood?: 'planks' | 'plywood';
+  /** Boards in this very colour. (Otherwise the shader's warm ground, `MEAN`, lies under it too, and takes the light and the blue out of it.) */
+  pure?: true;
   /** One flat colour (with `glow`: light of its own, linear, above 1 to bloom). */
   flat?: string; glow?: string; power?: number;
   /** Cut rock: every face of it takes the light by itself. */
@@ -31,6 +34,11 @@ export interface ToonLook {
   steel?: string;
   /** Still water: drawn in the sea's moving colours. (In the editor it lies in its `flat` colour.) */
   water?: true;
+  /** Weather, on a colour of concrete or boards: what is `under` it and how much of that shows where the paint has flaked off, how grimy it is, how
+   * far rust has run down it (each 0 to 1), and how large its patches are (the look's metres; 2.4). */
+  worn?: { under?: string; flaked?: number; grime?: number; rust?: number; patch?: number };
+  /** It was put there after the fire (`burns` of the level): it is never singed, wherever it stands. */
+  fresh?: true;
 }
 export type SurfaceId = readonly [number, number, number];
 interface Paint { code: number; tint: THREE.Color; glow: THREE.Color | null; facets: boolean }
@@ -38,7 +46,7 @@ interface Paint { code: number; tint: THREE.Color; glow: THREE.Color | null; fac
 /** What the shader's concrete comes to on average: a look's colour is given over it. */
 const MEAN = [.701, .546, .402] as const, SLOT = 32, TILE = 8;
 /** ... and what its deck of boards does. */
-const PLANK = [.273, .127, .0525] as const;
+const PLANK = [.273, .127, .0525] as const, PLY = [.9403, .5831, .3008] as const;
 const linear = (c: string): THREE.Color => new THREE.Color(c);
 
 /** The nth surface id: every byte triple once, never the three that mean something else to the ink (the clear colour,
@@ -50,7 +58,7 @@ export function surfaceId(n: number): SurfaceId {
 }
 
 function slotRow(look: ToonLook): Float32Array {
-  const row = new Float32Array(SLOT), base = look.colour ? linear(look.colour).toArray() : [1, 1, 1], slab = look.slab ?? [3.2, 3.2], own = look.wood === 'planks' && look.colour ? PLANK : MEAN;
+  const row = new Float32Array(SLOT), base = look.colour ? linear(look.colour).toArray() : [1, 1, 1], slab = look.slab ?? [3.2, 3.2], own = !look.wood || !look.colour ? MEAN : (look.wood === 'planks' ? PLANK : PLY).map((v, i) => look.pure ? v * MEAN[i] : v);
   // 0: the colour over the material's own; laid over the map (0) or by the uv (2)
   row.set([base[0] / own[0], base[1] / own[1], base[2] / own[2], look.uv ? 2 : 0], 0);
   // 1: slab; picture (6 boards, 8 plywood); joints 1 + grain 2 (and 4 would be stains: none of ours is stained)
@@ -59,8 +67,10 @@ function slotRow(look: ToonLook): Float32Array {
   row.set([0, 0, 1, 1], 8);
   row.set(look.wood === 'planks' ? [5.04, 9.2] : look.wood === 'plywood' ? [2.44, -1.22] : [1, 1], 12);
   row.set([.07, 1], 14);
-  // 4: joint width and darkness, slabs' tone, what is painted over it (nothing: 5 to 7 would be that paint)
-  row.set([look.line ?? .018, look.dark ?? .42, look.tint ?? .035, 0], 16);
+  // 4: joint width and darkness, slabs' tone, what is over it (nothing, or 20: weather); 5 to 7: that
+  row.set([look.line ?? .018, look.dark ?? .42, look.tint ?? .035, look.worn ? 20 : 0], 16);
+  if (look.worn) { const { under = '#a39482', flaked = 0, grime = 0, rust = 0, patch = 2.4 } = look.worn; row.set([...linear(under).toArray(), flaked, grime, rust, patch, 0], 20); }
+  if (look.fresh) row[31] = 1; // (7: its last: newer than the fire)
   return row;
 }
 function table(rows: readonly Float32Array[], floats: number): THREE.DataTexture {
@@ -80,6 +90,8 @@ export interface MaterialOptions {
   decal?: boolean;
 }
 
+/** What a look, or a level in it, asks of the surface shader besides its paints (toonSurface.ts). */
+export interface ToonWeather { /** Where it once burnt. */ burns?: readonly Burn[]; /** What a colour is multiplied by out of the sun, and in it. */ shade?: string; sunlight?: string }
 export class ToonPaints {
   /** Seconds: moves everything that moves. */
   readonly time: THREE.IUniform<number> = { value: 0 };
@@ -89,14 +101,16 @@ export class ToonPaints {
   private readonly paints = new Map<string, Paint>();
   private readonly materials = new Map<string, THREE.ShaderMaterial>();
   private readonly owned = new Set<{ dispose(): void }>();
+  /** The switches of the surface shader that this look turns on. */
+  private readonly switches: Record<string, string> = {};
   private surfaces = 0;
 
-  constructor(looks: Readonly<Record<string, ToonLook>>, sun: THREE.Vector3) {
+  constructor(looks: Readonly<Record<string, ToonLook>>, sun: THREE.Vector3, { burns = [], shade = '#9ba8d8', sunlight }: ToonWeather = {}) {
     const slots: Float32Array[] = [], tiles: Float32Array[] = [], white = new THREE.Color(1, 1, 1);
     for (const [name, look] of Object.entries(looks)) {
       let code = 1000, tint = white;
       if (look.metal !== undefined) { code = 4000; tint = linear(look.metal); }
-      else if (look.flat !== undefined) tint = linear(look.flat);
+      else if (look.flat !== undefined) { tint = linear(look.flat); if (look.fresh) code = 1001; }
       else if (look.steel !== undefined) {
         const c = linear(look.steel); code = 3000 + tiles.length;
         tiles.push(Float32Array.from([c.r, c.g, c.b, 3, look.uv ? 1 : 0, 1, 0, 0]));
@@ -111,9 +125,15 @@ export class ToonPaints {
       uTime: this.time, uParkScale: { value: PARK_SCALE }, uParkInverse: { value: new THREE.Matrix4().makeScale(1 / PARK_SCALE, 1 / PARK_SCALE, 1 / PARK_SCALE) },
       uSlots: { value: slotTable }, uTiles: { value: tileTable }, uConcrete: { value: sheets.concrete }, uNoise: { value: sheets.noise }, uStains: { value: one },
       uPlywood: { value: sheets.plywood }, uAtlas: { value: one }, uLogos: { value: one },
-      uShade: { value: linear('#9ba8d8') }, uStain: { value: linear('#8a7a70') }, uSunFallback: { value: sun.clone().normalize() },
-      uInkFlags: { value: 0 }, uShadowFade: { value: PARK_SHADOW_FADE },
+      uShade: { value: linear(shade) }, uStain: { value: linear('#8a7a70') }, uSunFallback: { value: sun.clone().normalize() },
+      uInkFlags: { value: 0 }, uShadowFade: { value: PARK_SHADOW_FADE }, uSunlight: { value: linear(sunlight ?? '#ffffff') },
     };
+    if (sunlight) this.switches.TOON_LIT = '';
+    if (Object.values(looks).some(look => look.worn)) this.switches.TOON_WORN = '';
+    if (burns.length) {
+      const map = burnMap(burns), field = this.own(new THREE.DataTexture(map.data, map.size, map.size, THREE.RGBAFormat)); field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;
+      Object.assign(this.shared, { uBurn: { value: field }, uBurnBox: { value: new THREE.Vector4(...map.box) }, uBurnScale: { value: PARK_SCALE } }); this.switches.TOON_BURN = '';
+    }
   }
 
   own<T extends { dispose(): void }>(thing: T): T { this.owned.add(thing); return thing; }
@@ -132,8 +152,8 @@ export class ToonPaints {
     let material = this.materials.get(key);
     if (material) return material;
     material = new THREE.ShaderMaterial({
-      name: `Toon paint ${key}`, vertexShader: options.vertexShader ?? PARK_VERTEX, fragmentShader: options.fragmentShader ?? PARK_FRAGMENT, lights: true, fog: true,
-      defines: { ...options.defines }, side: options.double ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide,
+      name: `Toon paint ${key}`, vertexShader: options.vertexShader ?? TOON_VERTEX, fragmentShader: options.fragmentShader ?? TOON_FRAGMENT, lights: true, fog: true,
+      defines: { ...this.switches, ...options.defines }, side: options.double ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide,
       uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]), ...this.shared, ...options.uniforms },
     });
     if (options.decal) { material.transparent = true; material.depthWrite = false; material.polygonOffset = true; material.polygonOffsetFactor = -1; material.polygonOffsetUnits = -4; }
@@ -169,6 +189,7 @@ export class ToonBatch {
   private readonly tint: number[] = []; private readonly code: number[] = []; private readonly ink: number[] = []; private readonly index: number[] = [];
   constructor(private readonly paints: ToonPaints) {}
   get triangles(): number { return this.index.length / 3; }
+  get corners(): number { return this.position.length / 3; }
 
   add(part: ToonPart, look: string, id: SurfaceId): void {
     const { code, tint, glow, facets } = this.paints.paint(look), { at = [0, 0, 0], vertices: v, uvs, indices } = facets ? faceted(part) : part, first = this.position.length / 3, count = v.length / 3;

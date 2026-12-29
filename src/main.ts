@@ -4816,7 +4816,7 @@ function updateBaseCamera(dt: number): void {
   // roll would say nothing about it. Applied AFTER lookAt, which rewrites the
   // orientation from scratch each frame, so the roll is about the view axis and
   // never accumulates.
-  const knock = level.kiteSetPieces?.shake ?? 0;
+  const knock = level.kiteSetPieces?.shake ?? level.toonPark?.wrecks?.shake ?? 0;
   if (knock > 0) {
     const k = knock * knock * .16, t = player.runTime * 41;
     camera.position.x += Math.sin(t) * k; camera.position.y += Math.sin(t * 1.31 + 1) * k;

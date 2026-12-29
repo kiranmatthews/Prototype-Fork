@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CustomComponent, CustomLevelData, Level } from './level';
+import { DEADWATER_LOOK } from './deadwaterLook';
 import { MOTU_BEACH_LOOK, type ToonParkLook } from './motuBeachLook';
 import { standing } from './parkKit/copies';
 import { isParkGround, isParkLine, isParkWard, lineOf, packPark } from './parkKit/ride';
@@ -9,6 +10,8 @@ import { bodyNormals } from './toonNormals';
 import { ToonBatch, ToonPaints, type SurfaceId, type ToonLook, type ToonPart } from './toonPaint';
 import { toonClumps, toonCloths, toonPalms, toonPond, toonSea, toonSky, toonTrees, type PlantPlace, type ToonCloth } from './toonScenery';
 import { shoreOf } from './toonShore';
+import { validBurns, type Burn } from './toonSurface';
+import { ToonWrecks } from './toonWrecks';
 
 /**
  * A SKATEPARK OF OUR OWN, RIDDEN AND DRAWN AS THE ARCHIVED SHOPIFY PARKS ARE (a level's `toonPark`).
@@ -20,7 +23,8 @@ import { shoreOf } from './toonShore';
  * sky, sea and palms of our own: nothing of the archive's art is read. What shares a group, a name and a paint is one
  * shape to the ink. A paint may also be a cloth (a flat part of four corners then moves in the wind), and a `decor` palm,
  * tree, pine, fern, broadleaf or flowers is drawn as one of the look's own. A part may stand in many places (parkKit/copies.ts).
- * Everything else in the level is built as it always is.
+ * What gives way, moves or hurts (a part's `wreck`: parkKit/wreck.ts) is built and played by toonWrecks.ts. Everything else in the level
+ * is built as it always is.
  */
 export interface ToonParkData {
   /** Whose paints, sky and sea it wears. */
@@ -30,16 +34,21 @@ export interface ToonParkData {
   /** Boxes on the map in which the land is hollow over that water. It is not swum there, and whoever comes in under the land,
    * through a gap or from the open sea, is taken back to where he last stood safely. */
   land?: PackedBox[];
+  /** Where it once burnt: rounds on the map, [x, z, radius, how badly (1: coal in its middle)]. Whatever stands there, in whatever paint, is singed,
+   * charred, or coal: cold, and washed silver in places by the years since. */
+  burns?: Burn[];
 }
 /** (that deep under the water: a swimmer beside the land never touches it) */
 const UNDER_LAND = 3;
 
-const LOOKS: Readonly<Record<string, ToonParkLook>> = { 'motu-beach': MOTU_BEACH_LOOK };
+const LOOKS: Readonly<Record<string, ToonParkLook>> = { 'motu-beach': MOTU_BEACH_LOOK, deadwater: DEADWATER_LOOK };
 
 /** What a level asks of the park it wears. */
 export interface WornPark {
   readonly ready: Promise<void>;
   readonly diagnostics: { colliders: number; faces: number; rails: number; copings: number; triangles: number; draws: number } | null;
+  /** What of it gives way, moves or hurts. */
+  readonly wrecks?: ToonWrecks | null;
   update(dt: number): void;
   dispose(): void;
 }
@@ -60,8 +69,8 @@ export function validToonPark(value: unknown): value is ToonParkData {
   const park = value as Record<string, unknown>;
   const boxes = (list: unknown, keys: readonly string[]): boolean => list === undefined || Array.isArray(list) && list.length <= 16 && list.every(w => !!w && typeof w === 'object' &&
     Object.keys(w).length === keys.length && keys.every(key => finite((w as Record<string, unknown>)[key])));
-  return Object.keys(park).every(key => key === 'look' || key === 'water' || key === 'land') && typeof park.look === 'string' && [...Object.keys(LOOKS), ...KEPT_LOOKS].includes(park.look) &&
-    boxes(park.water, ['minX', 'maxX', 'minZ', 'maxZ', 'y']) && boxes(park.land, ['minX', 'maxX', 'minZ', 'maxZ']);
+  return Object.keys(park).every(key => key === 'look' || key === 'water' || key === 'land' || key === 'burns') && typeof park.look === 'string' && [...Object.keys(LOOKS), ...KEPT_LOOKS].includes(park.look) &&
+    boxes(park.water, ['minX', 'maxX', 'minZ', 'maxZ', 'y']) && boxes(park.land, ['minX', 'maxX', 'minZ', 'maxZ']) && (park.burns === undefined || validBurns(park.burns));
 }
 /** Whether a part of a toon park may wear this paint. */
 export const validToonPaint = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(value);
@@ -112,6 +121,7 @@ export class ToonPark implements WornPark {
   /** (nothing of it is loaded) */
   readonly ready: Promise<void> = Promise.resolve();
   private adopted: AdoptedPark | null = null;
+  wrecks: ToonWrecks | null = null;
   private readonly look: ToonParkLook;
   private readonly paints: ToonPaints;
   private readonly made: THREE.Object3D[] = [];
@@ -120,17 +130,20 @@ export class ToonPark implements WornPark {
 
   /** `loose`: the level editor's build. Every part is a mesh of its own there, to be picked and moved, and nobody rides it. */
   constructor(level: Level, private readonly root: THREE.Object3D, readonly data: CustomLevelData, park: ToonParkData, loose: boolean) {
-    const parts = data.components.flatMap(standing), look = this.look = lookOf(park.look), sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
+    // (what may give way or move is no part of the ground that stands still. In the editor it is a part like any other)
+    const wrecked = loose ? [] : data.components.filter(c => c.wreck), still = wrecked.length ? data.components.filter(c => !c.wreck) : data.components;
+    const parts = still.flatMap(standing), look = this.look = lookOf(park.look), sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
     if (!loose) {
       const adopted = this.adopted = adoptPackedPark(level, packPark(parts, park.water, park.land, paint => look.made[paint] ?? 'concrete'));
       level.parkRideSources = { copings: adopted.copings, sea: adopted.sea };
       level.parkRevision++;
       if (park.land?.length && park.water?.length) this.under(level, park.land, Math.min(...park.water.map(w => w.y)) - UNDER_LAND);
     }
-    this.paints = new ToonPaints(loose ? { ...look.paints, ...stiff(look.cloths) } : look.paints, sun);
+    this.paints = new ToonPaints(loose ? { ...look.paints, ...stiff(look.cloths) } : look.paints, sun, { burns: park.burns, shade: look.light?.shade, sunlight: look.light?.sun });
     this.sky = toonSky(sun, look.sky, () => { this.paints.time.value = performance.now() / 1000; });
     this.show(this.sky.root);
     this.draw(data, level, loose);
+    if (wrecked.length) this.wrecks = new ToonWrecks(level, root, this.paints, wrecked, placed, { made: paint => look.made[paint] ?? 'concrete', sea: park.water?.[0]?.y ?? null });
     const sea = park.water?.[0];
     if (sea) this.show(toonSea(this.paints, { ...look.sea, y: sea.y, ...shoreOf(parts.filter(c => isParkGround(c) || isParkWard(c) && c.paint !== undefined && !c.invisible).map(placed), sea), horizon: this.sky.horizon }));
   }
@@ -149,7 +162,7 @@ export class ToonPark implements WornPark {
   private draw(data: CustomLevelData, level: Level, loose: boolean): void {
     const { paints, look } = this, ids = new Map<string, SurfaceId>(), batches = new Map<string, ToonBatch>(), cloths: ToonCloth[] = [], plants = new Map<string, PlantPlace[]>();
     const drawn: { cell: string; part: ToonPart; paint: string; id: SurfaceId }[] = [], ponds: ToonPart[] = [], bodies = new Map<string, number[]>(); let ghost: THREE.Material | null = null;
-    data.components.forEach((own, index) => standing(own).forEach((c, copy) => {
+    data.components.forEach((own, index) => (own.wreck && !loose ? [] : standing(own)).forEach((c, copy) => {
       if (isPlant(c)) {
         const place: PlantPlace = { at: c.p, yaw: c.yaw ?? index * 137.5, scale: c.dkind === 'palm' ? (c.rise ?? 4.8) / 9.9 : c.dkind === 'jungletree' ? (c.rise ?? 9) / 7.7 : c.w ?? 1 }; // (their sizes as the level reads them, and the editor sets them)
         if (loose) { for (const plant of this.grown(c.dkind!, [place])) { plant.userData.visualOnly = false; plant.userData.editorIdx = index; this.show(plant); } return; } // (one by one, to be picked and moved)
@@ -164,7 +177,8 @@ export class ToonPark implements WornPark {
       if (c.t !== 'mesh' || c.paint === undefined || c.invisible && !loose) return;
       const part = placed(c), casts = c.castShadow !== false, cloth = look.cloths[c.paint], hangs = cloth && hung(part, cloth);
       if (!loose && hangs) { cloths.push(hangs); return; }
-      if (!loose && look.paints[c.paint]?.water) { ponds.push(part); return; }
+      const asked = look.paints[c.paint];
+      if (!loose && asked?.water) { ponds.push(part); return; }
       const key = `${c.grp ?? 0}|${c.nm ?? index}|${c.paint}|${copy}`, paint = cloth && !(loose && hangs) ? cloth.colour : c.paint; let id = ids.get(key);
       if (!id) ids.set(key, id = paints.nextId());
       if (loose) { // (picked, moved and measured one by one)
@@ -209,10 +223,12 @@ export class ToonPark implements WornPark {
     return this.adopted && { colliders: this.adopted.colliders, faces: this.adopted.faces, rails: this.adopted.rails, copings: this.adopted.copings.length, triangles: this.triangles, draws: this.made.length };
   }
 
-  update(_dt: number): void { /* (what moves of it moves with the picture, by the clock: the sky tells it when a frame is drawn) */ }
+  /** (what else moves of it, cloth, sea and clouds, moves with the picture, by the clock: the sky tells it when a frame is drawn) */
+  update(dt: number): void { this.wrecks?.update(dt); }
 
   dispose(): void {
     for (const object of this.made) object.removeFromParent();
+    this.wrecks?.dispose(); this.wrecks = null;
     for (const mesh of this.adopted?.solids ?? []) {
       mesh.removeFromParent(); mesh.geometry.dispose();
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material?.dispose();

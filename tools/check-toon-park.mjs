@@ -44,11 +44,12 @@ const pos = [], tris = [], parts = data.components.filter(c => c.t === 'mesh' &&
 for (const c of data.components) others[c.t] = (others[c.t] ?? 0) + 1;
 const add = (c, corners, faces, body, seen, solid, again) => { const first = pos.length / 3; for (const p of corners) pos.push(...p); for (let i = 0; i < faces.length; i += 3) tris.push({ a: first + faces[i], b: first + faces[i + 1], c: first + faces[i + 2], part: c, body, seen, solid, again }); };
 const names = new Map((data.groups ?? []).map((g, i) => [g.id ?? i, g.nm ?? '']));
-// (one that stands in many places is looked at in the first of them; in the others it is only there)
+// (one that stands in many places is looked at in the first of them; in the others it is only there. What gives way or moves, `wreck`, is seen but never counted on: nobody may need it to
+// get out of anywhere)
 for (const c of parts) for (const [again, [px, py, pz, turn, size = 1]] of [[0, 0, 0, 0], ...(c.copies ?? [])].entries()) {
   const v = c.vertices, a = ((c.yaw ?? 0) + turn) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), s = (c.s ?? [1, 1, 1]).map(k => k * size), corners = [];
   for (let i = 0; i < v.length; i += 3) { const x = v[i] * s[0], z = v[i + 2] * s[2]; corners.push([c.p[0] + px + x * cs + z * sn, c.p[1] + py + v[i + 1] * s[1], c.p[2] + pz - x * sn + z * cs]); }
-  add(c, corners, c.indices, `${names.get(c.grp) ?? c.grp ?? ''}/${c.nm ?? '?'}`, c.invisible !== true && c.paint !== undefined && c.visible !== false, c.solid !== false, again > 0);
+  add(c, corners, c.indices, `${names.get(c.grp) ?? c.grp ?? ''}/${c.nm ?? '?'}`, c.invisible !== true && c.paint !== undefined && c.visible !== false, c.solid !== false && !c.wreck, again > 0);
 }
 const T = tris.length, P = new Float64Array(pos), N = new Float64Array(T * 3), AREA = new Float64Array(T), p = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
 tris.forEach((t, i) => { const [ax, ay, az] = p(t.a), [bx, by, bz] = p(t.b), [cx, cy, cz] = p(t.c), x = (by - ay) * (cz - az) - (bz - az) * (cy - ay), y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), z = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), l = Math.hypot(x, y, z); AREA[i] = l / 2; N.set(l ? [x / l, y / l, z / l] : [0, 0, 0], i * 3); });
@@ -68,7 +69,7 @@ const near = (tr, q, r, skip) => { const found = []; sphere.set(at3.set(...q), r
 const ground = (x, z, y, up = .6) => { const h = first(solid, [x, y + up, z], [0, -1, 0]); return h && h.front ? h : null; };
 
 // ---- numbers
-const lines = data.components.filter(c => c.t === 'rail'), nodesOf = c => { const q = c.pts ? c.pts.map(([x, z, , y]) => [c.p[0] + x, c.p[1] + (y ?? 0), c.p[2] + z]) : (() => { const l = (c.len ?? 12) / 2, a = (c.yaw ?? 0) * Math.PI / 180; return [[c.p[0] - Math.sin(a) * l, c.p[1], c.p[2] - Math.cos(a) * l], [c.p[0] + Math.sin(a) * l, c.p[1], c.p[2] + Math.cos(a) * l]]; })(); return c.closed ? [...q, q[0]] : q; };
+const lines = data.components.filter(c => c.t === 'rail' && !c.wreck), nodesOf = c => { const q = c.pts ? c.pts.map(([x, z, , y]) => [c.p[0] + x, c.p[1] + (y ?? 0), c.p[2] + z]) : (() => { const l = (c.len ?? 12) / 2, a = (c.yaw ?? 0) * Math.PI / 180; return [[c.p[0] - Math.sin(a) * l, c.p[1], c.p[2] - Math.cos(a) * l], [c.p[0] + Math.sin(a) * l, c.p[1], c.p[2] + Math.cos(a) * l]]; })(); return c.closed ? [...q, q[0]] : q; };
 const long = q => { let l = 0; for (let i = 1; i < q.length; i++) l += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1], q[i][2] - q[i - 1][2]); return l; };
 /** Points every `step` along a line: {p, d (its direction on the plan), s} */
 const along = (q, step) => { const r = [], L = long(q); let s = 0, next = Math.min(step, L) / 2; for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), f = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; while (l && next <= s + l) { const k = (next - s) / l; r.push({ p: [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * k), d: [(b[0] - a[0]) / f, (b[2] - a[2]) / f], s: next }); next += step; } s += l; } return r; };
@@ -227,7 +228,7 @@ if (want('floating')) {
   const pieces = new Map(); tris.forEach((t, i) => { if (!t.seen) return; const r = find(W[t.a]); let q = pieces.get(r); if (!q) pieces.set(r, q = { r, corners: new Set(), t, area: 0 }); q.area += AREA[i]; q.corners.add(t.a); q.corners.add(t.b); q.corners.add(t.c); });
   const pieceOf = i => find(W[tris[i].a]), list = [];
   for (const q of pieces.values()) {
-    if (q.t.again || q.area < .25 || q.area > 2500 || q.t.part.solid === false && /flag|net|pennant|far-/.test(q.t.part.paint)) continue;
+    if (q.t.again || q.t.part.wreck || q.area < .25 || q.area > 2500 || q.t.part.solid === false && /flag|net|pennant|far-/.test(q.t.part.paint)) continue;
     const c = [...q.corners].map(p).sort((a, b) => a[1] - b[1]), some = c.filter((_, i) => i < 40 || i % Math.ceil(c.length / 60) === 0); if (!some.some(v => inBox(v[0], v[2])) || c[0][1] < sea - .1) continue; // (what dips into the sea swims, or stands in it)
     // (what stands far outside may keep a hand's breadth from what carries it: nobody sees that from the park)
     const reach = EYES.length && EYES.every(e => Math.hypot(e[0] - c[0][0], e[2] - c[0][2]) > 45) ? .35 : .1;

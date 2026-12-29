@@ -3,6 +3,7 @@ import type { PartCopy } from './copies';
 import { curve, distances, path, sideways, type Along, type Curve, type Point, type Side } from './curves';
 import type { FillOptions } from './fill';
 import { face, ground, loft, merge, standing, surface, tube, turned, wall, type LoftOptions, type Rib, type Surface, type Wall, type WallOptions } from './surfaces';
+import type { WreckRule } from './wreck';
 
 // PARK KIT: the plan.
 //
@@ -58,7 +59,8 @@ export class ParkPlan {
   private readonly pieces: Piece[] = [];
   private readonly lines: CustomComponent[] = [];
   private readonly others: CustomComponent[] = [];
-  private readonly repeated: { zone: number; places: readonly Stand[]; own: ParkPlan }[] = [];
+  private readonly repeated: { zone: number; places: readonly Stand[]; own: ParkPlan; home?: Stand }[] = [];
+  private readonly wrecks: { zone: number; of: string; rule: WreckRule; own: ParkPlan }[] = [];
 
   zone(name: string): Zone {
     this.groups.push({ id: this.groups.length + 1, nm: name, editorOnly: true });
@@ -79,8 +81,13 @@ export class ParkPlan {
     this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, rock, ward, surface: s, alone: true });
   }
   /** A thing that stands in many places (`Zone.repeat`): it is built once, on a plan of its own. */
-  repeat(zone: number, places: readonly Stand[], make: (z: Zone, place: Stand) => void): void {
-    const own = new ParkPlan(); make(own.zone('Thing'), places[0]); this.repeated.push({ zone, places, own });
+  repeat(zone: number, places: readonly Stand[], make: (z: Zone, place: Stand) => void, home?: Stand): void {
+    const own = new ParkPlan(); make(own.zone('Thing'), home ?? places[0]); this.repeated.push({ zone, places, own, home });
+  }
+  /** A thing that gives way, moves or hurts (`Zone.wreck`): it is built on a plan of its own too. */
+  wreck(zone: number, of: string, rule: WreckRule, make: (z: Zone) => void): void {
+    if (this.wrecks.some(w => w.zone === zone && w.of === of)) throw new Error(`Park kit: there are two things called '${of}' in one zone`);
+    const own = new ParkPlan(); make(own.zone('Thing')); this.wrecks.push({ zone, of, rule, own });
   }
   line(zone: number, component: CustomComponent): void { sound(component); this.lines.push({ ...component, grp: zone }); }
   add(zone: number, component: CustomComponent): void { sound(component); this.others.push({ ...component, grp: zone }); }
@@ -89,32 +96,52 @@ export class ParkPlan {
    * by a surface's own coordinates (all, unless it is given): the others go by the map, and theirs are left out. */
   components(laid: (paint: string) => Laid = () => true): CustomComponent[] {
     const body = (piece: Piece): string => `${piece.zone}|${piece.name}`, walls = new Set(this.pieces.filter(piece => piece.vert).map(body));
-    return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint), piece.ward ? dm : walls.has(body(piece)) || even(piece.surface) ? mm : cm)), ...this.repeated.flatMap(({ zone, places, own }) => stood(own.components(laid), places).map(c => ({ ...c, grp: zone }))), ...this.lines, ...this.others];
+    return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint), piece.ward ? dm : walls.has(body(piece)) || even(piece.surface) ? mm : cm)), ...this.wrecks.flatMap(({ zone, of, rule, own }) => wrecked(own.components(laid), of, rule).map(c => ({ ...c, grp: zone }))),
+      ...this.repeated.flatMap(({ zone, places, own, home }) => stood(own.components(laid), places, home).map(c => ({ ...c, grp: zone }))), ...this.lines, ...this.others];
   }
   /** (for checks) How much there is of it. */
   get size(): { pieces: number; triangles: number; lines: number } {
-    const own = this.repeated.map(({ own: { size }, places }) => ({ ...size, triangles: size.triangles * places.length, lines: size.lines * places.length })), all = (key: 'pieces' | 'triangles' | 'lines'): number => own.reduce((n, s) => n + s[key], 0);
+    const own = [...this.wrecks.map(w => w.own.size), ...this.repeated.map(({ own: { size }, places }) => ({ ...size, triangles: size.triangles * places.length, lines: size.lines * places.length }))], all = (key: 'pieces' | 'triangles' | 'lines'): number => own.reduce((n, s) => n + s[key], 0);
     return { pieces: this.pieces.length + all('pieces'), triangles: this.pieces.reduce((n, p) => n + p.surface.indices.length / 3, 0) + all('triangles'), lines: this.lines.length + all('lines') };
   }
 }
 
-/** The parts of a thing that was built at the first of these places, wherever it stands: its surfaces once with their copies, its lines and
- * all else again at each. */
-function stood(parts: readonly CustomComponent[], places: readonly Stand[]): CustomComponent[] {
-  const [x0, y0, z0, faces0 = 180] = places[0];
+/** The parts of a thing that gives way or moves: each says whose it is, and the first that is drawn carries the rule. What the rule tells of places (its pivot, the
+ * zone that sets it off, the hub it goes round) is given in the level's metres, and kept from that part's own place: so it goes wherever the part goes. */
+function wrecked(parts: readonly CustomComponent[], of: string, rule: WreckRule): CustomComponent[] {
+  const carrier = parts.findIndex(c => c.t === 'mesh' && !c.invisible); if (carrier < 0) throw new Error(`Park kit: nothing of '${of}' is drawn`);
+  for (const c of parts) if (c.t !== 'mesh' && c.t !== 'rail' || c.coping || c.vert || c.outOfBounds) throw new Error(`Park kit: '${of}' can only be made of decks, slopes, boxes and rails: '${c.nm ?? c.t}' is none`);
+  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]; for (const { p, vertices: v = [] } of parts) for (let i = 0; i < v.length; i++) { const at = p[i % 3] + v[i]; low[i % 3] = Math.min(low[i % 3], at); high[i % 3] = Math.max(high[i % 3], at); }
+  const from = parts[carrier].p, pivot: readonly number[] = rule.pivot ?? [0, 1, 2].map(k => (low[k] + high[k]) / 2), own = pivot.map((v, k) => mm(v - from[k])) as [number, number, number];
+  // (which way a turn goes is easily got wrong: whatever comes down comes from above)
+  if (rule.does === 'topples' || rule.does === 'slams') {
+    const { turn = 0, axis = [1, 0, 0], move = [0, 0, 0] } = rule.from, a = turn * Math.PI / 180, l = Math.hypot(...axis), [kx, ky, kz] = axis.map(v => v / l), [vx, vy, vz] = [0, 1, 2].map(k => (low[k] + high[k]) / 2 - pivot[k]);
+    const y = vy * Math.cos(a) + (kz * vx - kx * vz) * Math.sin(a) + ky * (kx * vx + ky * vy + kz * vz) * (1 - Math.cos(a)) + move[1];
+    if (y < vy + .3) throw new Error(`Park kit: '${of}' stands ${(vy - y).toFixed(1)} m lower than it comes to lie: turn it the other way (about +X what lies north of the pivot goes up, about +Z what lies east of it)`);
+  }
+  const kept: WreckRule = { ...rule, pivot: own, ...(rule.does === 'topples' ? { zone: (rule.zone as readonly number[]).map((v, k) => k < 3 ? mm(v - pivot[k]) : v) as unknown as typeof rule.zone } : {}), ...(rule.does === 'circles' ? { hub: rule.hub.map((v, k) => mm(v - pivot[k])) as [number, number, number] } : {}) } as WreckRule;
+  return parts.map((c, i) => ({ ...c, wreck: { of, ...(i === carrier ? { rule: kept } : {}) } }));
+}
+
+/** The parts of a thing that was built at the first of these places (or at its `home`, which is none of them), wherever it stands: its surfaces once with
+ * their copies, its lines and all else again at each. */
+function stood(parts: readonly CustomComponent[], places: readonly Stand[], home: Stand = places[0]): CustomComponent[] {
+  const times = new Map<string, number>(); for (const c of parts) if (c.wreck && c.t === 'mesh') times.set(c.wreck.of, (c.copies?.length ?? 0) + 1); // (how often each thing that moves stands in one of them)
+  const [x0, y0, z0, faces0 = 180] = home;
   // (a bearing goes round with the clock, a part's `yaw` against it; a tenth of a degree is as finely as a copy keeps it, so its parts are set by that too)
   const ways = places.map(([x, y, z, faces = 180, size = 1]) => { const turn = Math.round((faces0 - faces) * 10) / 10, a = turn * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a); return { turn, size, move: (p: readonly number[], from: readonly number[] = [x0, y0, z0], to: readonly number[] = [x, y, z]): [number, number, number] => {
     const [dx, dy, dz] = [0, 1, 2].map(k => (p[k] - from[k]) * size); return [mm(to[0] + dx * cos + dz * sin), mm(to[1] + dy), mm(to[2] - dx * sin + dz * cos)];
   } }; });
+  const tenth = (turn: number): number => Math.round((turn - 360 * Math.round(turn / 360)) * 10) / 10;
   return parts.flatMap(c => {
     if (c.t === 'mesh') {
       // (what is repeated within the thing stands so often in each of its places)
       const [first, ...rest] = ways.flatMap(({ turn, size, move }) => [[0, 0, 0, 0] as PartCopy, ...c.copies ?? []].map(([x, y, z, more, times = 1]) => ({ p: move([c.p[0] + x, c.p[1] + y, c.p[2] + z]), turn: turn + more, size: size * times })));
       if (rest.length > COPIES) throw new Error(`Park kit: '${c.nm}' would stand in ${rest.length + 1} places; ${COPIES + 1} is the most`);
-      const copies = rest.map(({ p, turn, size }): PartCopy => { const by = Math.round(size / first.size * 1e3) / 1e3, to: PartCopy = [mm(p[0] - first.p[0]), mm(p[1] - first.p[1]), mm(p[2] - first.p[2]), Math.round((turn - 360 * Math.round(turn / 360)) * 10) / 10]; if (by !== 1) to.push(by); return to; });
-      return [{ ...c, p: first.p, ...(first.size === 1 ? {} : { s: [0, 1, 2].map(k => (c.s?.[k] ?? 1) * first.size) as [number, number, number] }), ...(copies.length ? { copies } : {}) }]; // (the first may stand in another size than it was built in)
+      const copies = rest.map(({ p, turn, size }): PartCopy => { const by = Math.round(size / first.size * 1e3) / 1e3, to: PartCopy = [mm(p[0] - first.p[0]), mm(p[1] - first.p[1]), mm(p[2] - first.p[2]), tenth(turn - first.turn)]; if (by !== 1) to.push(by); return to; });
+      return [{ ...c, p: first.p, ...(tenth(first.turn) ? { yaw: tenth((c.yaw ?? 0) + first.turn) } : {}), ...(first.size === 1 ? {} : { s: [0, 1, 2].map(k => (c.s?.[k] ?? 1) * first.size) as [number, number, number] }), ...(copies.length ? { copies } : {}) }]; // (the first may stand in another size than it was built in)
     }
-    return ways.map(({ turn, size, move }, i): CustomComponent => ({ ...c, p: move(c.p), ...(c.nm && i ? { nm: `${c.nm} ${i + 1}` } : {}), ...(c.yaw === undefined ? {} : { yaw: c.yaw + turn }),
+    return ways.map(({ turn, size, move }, i): CustomComponent => ({ ...c, p: move(c.p), ...(c.nm && i ? { nm: `${c.nm} ${i + 1}` } : {}), ...(c.wreck && i ? { wreck: { ...c.wreck, copy: (c.wreck.copy ?? 0) + i * (times.get(c.wreck.of) ?? 1) } } : {}), ...(c.yaw === undefined ? {} : { yaw: c.yaw + turn }),
       ...(c.pts ? { pts: c.pts.map(([x, z, bevel, y = 0]) => { const q = move([x, y, z], [0, 0, 0], [0, 0, 0]); return [q[0], q[2], bevel, q[1]] as [number, number, number, number]; }) } : {}), ...(c.rise === undefined ? {} : { rise: c.rise * size }), ...(c.w === undefined ? {} : { w: c.w * size }) }));
   });
 }
@@ -188,8 +215,13 @@ export class Zone {
   add(component: CustomComponent): void { this.plan.add(this.id, component); }
 
   /** A thing that stands in many places: `make` builds it once, at the first of them, and the level keeps only where the others are (a few
-   * dozen characters each). A place is x, y, z, the bearing it faces, and how many times its size it is there. */
-  repeat(places: readonly Stand[], make: (z: Zone, place: Stand) => void): void { if (places.length) this.plan.repeat(this.id, places, make); }
+   * dozen characters each). A place is x, y, z, the bearing it faces, and how many times its size it is there. With a `home` it is built there instead, and
+   * stands only at the places: a prop that is modelled about the origin, looking south, has its home at [0, 0, 0]. */
+  repeat(places: readonly Stand[], make: (z: Zone, place: Stand) => void, home?: Stand): void { if (places.length) this.plan.repeat(this.id, places, make, home); }
+
+  /** Something that gives way, moves or hurts (wreck.ts): `make` builds it like any other part of the park, at the place where it was drawn, out of decks,
+   * slopes, boxes and rails; `rule` says what it does. The rule's `pivot`, `zone` and `hub` are given here where they are in the level. */
+  wreck(of: string, rule: WreckRule, make: (z: Zone) => void): void { this.plan.wreck(this.id, of, rule, make); }
 
   /** Ground between lines (fill.ts). */
   ground(name: string, paint: string, outer: Curve, holes: readonly Curve[] = [], options: FillOptions & PutOptions = {}): void {
