@@ -180,9 +180,11 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     bonusName: 'Bonus: Caldera Counterweights (Grey Box)',
     load: () => import('./levels/guptus-eruptus-greybox').then(module => (
       { level: module.GUPTUS_ERUPTUS_GREYBOX_LEVEL, bonus: module.GUPTUS_ERUPTUS_GREYBOX_BONUS })) },
-  // Rolling Bones's campaign entry is the secret slot 'secret-4'.
+  // Rolling Bones's campaign entry is the secret slot 'secret-4'. Its layout was drawn again in December 2026: only that
+  // one is a night whose light is written along the road.
   { id: 'rolling-bones-greybox', name: 'Rolling Bones (Grey Box)', parentKey: 'secret-4',
     bonusName: 'Bonus: Moonbone Vault (Grey Box)',
+    outdated: edit => !edit.boulderChase?.light?.length,
     load: () => import('./levels/rolling-bones-greybox').then(module => (
       { level: module.ROLLING_BONES_GREYBOX_LEVEL, bonus: module.ROLLING_BONES_GREYBOX_BONUS })) },
 ];

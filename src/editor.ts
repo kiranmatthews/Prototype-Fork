@@ -89,6 +89,7 @@ import { CITY_ASSETS, CITY_ASSET_KINDS, isCityAsset, type CityKind } from "./cit
 import { JUNGLE_ASSETS, JUNGLE_ASSET_KINDS, isJungleAsset, jungleSolidRole, type JungleAssetKind } from "./jungleAssets";
 import { isNightworksSurface } from "./nightworksRocks";
 import { moveSetPiece } from "./setPieces";
+import { share as lightOf } from "./storm";
 
 interface Hooks {
   preflight: (prepared?: LevelEntry) => boolean;
@@ -9901,7 +9902,7 @@ export class Editor {
     } else if (c.t === "bolt" && c.bolt) {
       const bolt = c.bolt;
       num("ring radius (0: none)", () => bolt.mark ?? 0, v => { if (v < .5) delete bolt.mark; else bolt.mark = Math.min(12, v); }, 0.1);
-      num("light 0–1", () => bolt.flash ?? 1, v => (bolt.flash = THREE.MathUtils.clamp(v, 0, 1)), 0.05);
+      num("light 0–1", () => lightOf(bolt), v => (bolt.flash = THREE.MathUtils.clamp(v, 0, 1)), 0.05);
       num("lit for (s)", () => bolt.seconds ?? .62, v => (bolt.seconds = THREE.MathUtils.clamp(v, .3, 2)), 0.05);
       if (bolt.every !== undefined) num("every (s)", () => bolt.every!, v => (bolt.every = THREE.MathUtils.clamp(v, 1.5, 60)), 0.1);
       else if (c.cue) num("delay (s)", () => c.cue!.delay ?? 0, v => (c.cue!.delay = THREE.MathUtils.clamp(v, 0, 30)), 0.05);
