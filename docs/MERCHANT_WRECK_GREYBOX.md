@@ -3,6 +3,7 @@
 [Play the greybox](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=merchant-wreck-greybox)
 or press **M**, open **MENU** and select **The Merchant Wreck (Grey Box)** under level 11.
 With the debug controls visible, **L** advances one checkpoint and **K** goes back one.
+See [Finding the lagoon](MERCHANT_WRECK_CAVES.md) for the cave study and the camera review.
 
 Start **on foot**. The fruit over the first two channels describes single jumps.
 The two crests over the blowhole call for a double. Keep the board in reserve
@@ -143,10 +144,15 @@ low to clear the timber, keep holding towards the far side to catch the
 web higher up. Try again from there.
 
 Above the falls, choose the two foot jumps from 421 and 434.5 or
-grind the sagging jib stay on the right from 409 to 446. Follow the
-fruit round the limestone bend. The wall and ceiling close in on the
-road. Look through the last arch for the bow, then follow the mast up
-to the torn black sail as the wind swings the yard into view.
+grind the sagging jib stay on the right from 409 to 446. At the landing,
+**Right** follows the direct line. **Up** takes the fruit around the far
+bank of the wishing spring. Look into the amber opening at the highest
+point. Follow the shelf down to the right, or wade back through the water.
+Both lines join before the next stack of boxes.
+
+Follow the limestone bend through the dark. Look under the last arch for
+the water and hull. Follow the mast up to the torn black sail as the wind
+swings the yard into view. The high white fall is on your right.
 
 ### Reef
 
@@ -491,7 +497,7 @@ particular line through the section. They don't assume that any input works.
 
 ```sh
 node tools/merchant-wreck-greybox/approaches.mjs --beach --sounding --hawser
-node tools/merchant-wreck-greybox/approaches.mjs --bore --carve --lookout --breach
+node tools/merchant-wreck-greybox/approaches.mjs --bore --carve --lookout --spring --breach
 node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crown --gaff
 ```
 
@@ -503,6 +509,7 @@ node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crow
 | `--hawser` | Land on the split rock. Vary when you turn, how long you hold the diagonal and how early you left the previous board. |
 | `--bore` | Check the visible cradle, cross the strip on foot, brake after launch, then escape from three starting lines on both stick and keys. |
 | `--lookout` | Jump up and over the net from three approaches on foot and on the board. Try Up, both diagonals, screen Right, a partial stick and a direction released just before or pressed just after Jump. |
+| `--spring` | Follow the high bank in both directions, wade through the water, climb out and press against the back of the spring. |
 | `--carve` | Follow the three gold bands on keys without correcting the heading. Shift all the inputs by up to three metres, then vary each press or release separately by four ticks. Catch the net on the way out. |
 | `--net` and `--fruit` | Cross the reef from the bell. Follow the fruit down both sides, land on the swinging deck after it settles and catch the boarding net. |
 | `--breach` | Land across the breadth of the bow at two points in the ladder's swing. |

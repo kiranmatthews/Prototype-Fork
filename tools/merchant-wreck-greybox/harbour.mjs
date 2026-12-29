@@ -7,7 +7,8 @@ import { Body, C, leg, beam, range, group, weights, components } from './dockyar
 import { hash, pick, lerp } from '../ripcord-river-greybox/kit.mjs';
 
 import { tide, wet, stone, chalk } from './shoal.mjs';
-import { strand, lagoon, islands } from './island.mjs';
+import { strand, islands } from './island.mjs';
+import { lagoon } from './limestone.mjs';
 
 const salt = '#ecddbd', tile = '#9f5949', wall = '#b58c6f';
 const pair = [-1, 1];
