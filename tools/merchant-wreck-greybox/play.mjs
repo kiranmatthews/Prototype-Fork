@@ -114,9 +114,9 @@ function miss(p, cp) {
     case 0: if (survey(port,p.pos).s > 81) return across; break;
     case 1: if (survey(port,p.pos).s > 185) return forward; break;
     case 2: if (survey(port,p.pos).s > 298 && p.state !== 'grind') return forward; break;
-    case 3: if (survey(grotto,p.pos).s > 107) return {}; break;
-    case 4: if (survey(grotto,p.pos).s > 247) return across; break;
-    case 5: if (-z > 453) return ride; break;
+    case 3: if (survey(grotto,p.pos).s > 144) return {grab:true, jump:true}; break;
+    case 4: if (survey(grotto,p.pos).s > 417) return across; break;
+    case 5: if (-z > 448) return {x:1, jump:true}; break;
     case 6: if (x > 40) return across; break;
     case 7: if (x > 149.25) return {}; break;
     case 8: if (x > 243) return across; break;
@@ -143,7 +143,7 @@ function missYards(options) {
     press(p, l) {
       const { x, y } = p.pos;
       if (next === drops.length) {
-        // On the return to town the last case can break one tick earlier on film.
+        // On the way to the vault the last case can break one tick earlier on film.
         // Leave a tenth of a second to step off before starting the last run on foot.
         if (!p.freeSkate && brakeTail > 0) {
           brakeTail--;
@@ -198,6 +198,11 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
     console.log('Run', JSON.stringify(options));
     // A hard restart banks the last run's crystal. Each timing case is a fresh visitor.
     p.setCampaignRelics({ crystal: false, gem: false, combo: false });
+    // The level clock keeps advancing across hard restarts. Start each
+    // run on the same stroke, then use the requested input offset so a
+    // timing case can also be replayed on its own.
+    l.time = 0;
+    l.update(0);
     p.respawn(l, true);
     l.setRunModesEnabled(true);
     recorder.start(id, p.endlessDeaths);
@@ -308,11 +313,13 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
       assert(gaff.every(net => sails.has(net)), 'missed the climb across the gaff');
     }
     if (options.crossover) {
-      assert.equal(grinds, 5, 'hawser, backstay, jib, stay and tow');
-      // At the bow, keyboard steering takes the tall starboard net in one climb.
-      assert.equal(sails.size, options.keys ? 6 : 7, 'crossover climbs');
+      assert.equal(grinds, 6, 'hawser, jib stay, backstay, jib, stay and tow');
+      // The sounding line may sail over the first net. At the bow
+      // we can climb the long net or transfer up either short pair.
+      assert(sails.size>=5 && sails.size<=7, 'crossover climbs');
+      assert(sails.has(l.ladders[1]) && l.ladders.slice(2,4).some(net=>sails.has(net)), 'the pool and bow');
     } else if (options.rails) {
-      assert(grinds >= (options.rideOut ? 5 : 6), 'missed a cable or the second catch');
+      assert(grinds >= (options.rideOut ? 6 : 7), 'missed a cable or the second catch');
     }
     if (!options.offset && !options.retries) {
       // Recovering from the nest collects the crystal, then drops to the deck

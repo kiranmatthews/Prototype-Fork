@@ -8987,7 +8987,7 @@ export class Editor {
       } else {
         num("boost speed", () => c.speed ?? 48, (v) => (c.speed = Math.max(0.1, v)), 1);
         num("hold seconds", () => c.cycle ?? 3.9, (v) => (c.cycle = Math.max(0.05, v)), 0.1);
-        boolRow("puts a runner on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
+        boolRow("turn riders back along the arrows", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
       }
     } else if (c.t === "checkpoint") {
       boolRow("he comes back on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });

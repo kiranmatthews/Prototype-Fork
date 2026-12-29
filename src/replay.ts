@@ -56,7 +56,7 @@ import { setTrampolineReplayPolicy, TRAMPOLINE_POLICY, type TrampolinePolicy } f
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantPose, setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { SPIN_GLIDE_POLICY, setSpinGlideReplayPolicy, type SpinGlidePolicy } from './spinGlidePolicy';
-import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyLipRollReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay, setLegacyContactReplay, setLegacyLadderReplay } from './boardRulesPolicy';
+import { setRecordedMountPolicy, setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyLipRollReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay, setLegacyContactReplay, setLegacyLadderReplay } from './boardRulesPolicy';
 import { BOARD_EJECT_POLICY, type BoardEjectPolicy, setBoardEjectReplayPolicy } from './boardEjectPolicy';
 import { GEOMETRY_POLICY, type GeometryPolicy, setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyRopeLeapReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
@@ -146,8 +146,10 @@ export interface ReplayFile {
    * 4 brakes opposite travel in every direction.
    * 5 climbs runnable hills and reverses along the board at a stall.
    * 6 leaves a vert lip in the air from a medium roll up, and carves along
-   * a crossed pipe seen from behind. */
-  boardRulesPolicy?: 1 | 2 | 3 | 4 | 5 | 6;
+   * a crossed pipe seen from behind. Marked floors block mounting in 5
+   * and 6. Only 6 auto-mounts a runner on a marked boost strip.
+   * 7 restores manual mounting on floors and boost strips. */
+  boardRulesPolicy?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** A mounted park start can pivot or push from the first input. */
   parkStartPolicy?: 1;
   /** Up/down rotate the board in a side-scrolling air. */
@@ -156,8 +158,9 @@ export interface ReplayFile {
   boardClimbPolicy?: 1;
   /** Crate outcomes, ladder and pit timing, slope recovery and fakie board ends. */
   contactMotionPolicy?: 1;
-  /** 1 adds rigging, 2 reserves Up during an ollie, 3 buffers a timed Up on a rung jump. */
-  ladderPolicy?: 1 | 2 | 3;
+  /** 1 adds rigging, 2 reserves Up during an ollie, 3 buffers a timed Up on a rung jump.
+   * 4 lets a jump clear the top of a cargo net. */
+  ladderPolicy?: 1 | 2 | 3 | 4;
   /** Board double jumps, vert release timing and exits over gaps. */
   boardEjectPolicy?: BoardEjectPolicy;
   /** On-foot jumps keep stick magnitude, and walks respect steps and corners. */
@@ -222,12 +225,12 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.skateOverdrivePolicy !== undefined && value.skateOverdrivePolicy !== 1) return false;
   if (value.wallPlantPolicy !== undefined && value.wallPlantPolicy !== 1 && value.wallPlantPolicy !== 2) return false;
   if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1 && value.spinGlidePolicy !== SPIN_GLIDE_POLICY) return false;
-  if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1 && value.boardRulesPolicy !== 2 && value.boardRulesPolicy !== 3 && value.boardRulesPolicy !== 4 && value.boardRulesPolicy !== 5 && value.boardRulesPolicy !== 6) return false;
+  if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1 && value.boardRulesPolicy !== 2 && value.boardRulesPolicy !== 3 && value.boardRulesPolicy !== 4 && value.boardRulesPolicy !== 5 && value.boardRulesPolicy !== 6 && value.boardRulesPolicy !== 7) return false;
   if (value.parkStartPolicy !== undefined && value.parkStartPolicy !== 1) return false;
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
   if (value.contactMotionPolicy !== undefined && value.contactMotionPolicy !== 1) return false;
-  if (value.ladderPolicy !== undefined && value.ladderPolicy !== 1 && value.ladderPolicy !== 2 && value.ladderPolicy !== 3) return false;
+  if (value.ladderPolicy !== undefined && value.ladderPolicy !== 1 && value.ladderPolicy !== 2 && value.ladderPolicy !== 3 && value.ladderPolicy !== 4) return false;
   if (value.trampolinePolicy !== undefined &&
       (typeof value.trampolinePolicy !== 'number' || !Number.isInteger(value.trampolinePolicy) ||
        value.trampolinePolicy < 1 || value.trampolinePolicy > TRAMPOLINE_POLICY)) return false;
@@ -457,12 +460,12 @@ export class Recorder {
       skateOverdrivePolicy: 1,
       wallPlantPolicy: 2,
       spinGlidePolicy: SPIN_GLIDE_POLICY,
-      boardRulesPolicy: 6,
+      boardRulesPolicy: 7,
       parkStartPolicy: 1,
       sideSpinPolicy: 1,
       boardClimbPolicy: 1,
       contactMotionPolicy: 1,
-      ladderPolicy: 3,
+      ladderPolicy: 4,
       boardEjectPolicy: BOARD_EJECT_POLICY,
       footMovementPolicy: 1,
       footStridePolicy: 1,
@@ -533,11 +536,13 @@ export class Replayer {
     setLegacySkateBrakeReplay((data.boardRulesPolicy ?? 0) < 4);
     setLegacyHillRideReplay((data.boardRulesPolicy ?? 0) < 5);
     setLegacyLipRollReplay((data.boardRulesPolicy ?? 0) < 6);
+    setRecordedMountPolicy(data.boardRulesPolicy);
     setLegacyParkStartReplay(data.parkStartPolicy !== 1);
     setLegacySideSpinReplay(data.sideSpinPolicy !== 1);
     setLegacyBoardClimbReplay(data.boardClimbPolicy !== 1);
     setLegacyContactReplay(data.contactMotionPolicy !== 1);
-    setLegacyLadderReplay(data.ladderPolicy === undefined, (data.ladderPolicy ?? 0) < 2, data.ladderPolicy !== 3);
+    const ladders = data.ladderPolicy ?? 0;
+    setLegacyLadderReplay(ladders === 0, ladders < 2, ladders < 3, ladders < 4);
     setBoardEjectReplayPolicy(data.boardEjectPolicy ?? 0);
     setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
     setLinearStrideReplay(data.footStridePolicy !== 1);
@@ -647,6 +652,7 @@ export class Replayer {
     setLegacySkateBrakeReplay(false);
     setLegacyHillRideReplay(false);
     setLegacyLipRollReplay(false);
+    setRecordedMountPolicy();
     setLegacyParkStartReplay(false);
     setLegacySideSpinReplay(false);
     setLegacyBoardClimbReplay(false);

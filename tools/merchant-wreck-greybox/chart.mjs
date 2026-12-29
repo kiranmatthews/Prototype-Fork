@@ -15,11 +15,16 @@ function moor(plan, x, z) {
   };
 }
 
-export const grotto = moor(new Plan().go(30,78).go(24,22).go(30,80)
-  .go(17,13).go(36,-26).go(22,13).go(18)
-  .go(36,-78).go(32,-24).go(36,-78).go(16), 0, -308);
+// A bend into the mountain, the long downhill S, then a 72 m turn
+// across the falls. The ball carries on while the skater arcs away.
+// At 30.5 m/s the wheels turn at most 60 degrees a second (R 29.1).
+// Plan.go eases over each outer quarter. The tightest of the four
+// skating bends therefore has R 39.7, including the exit from the bore.
+export const grotto = moor(new Plan().go(40,71).go(26,15).go(58,94)
+  .go(30).go(48,17).go(64,-34).go(48,17).go(72,-78)
+  .go(16,-12).go(54).go(16,-12).go(36,-78).go(16), 0, -308);
 
-export const port = moor(new Plan().go(12).go(54,-40).go(34).go(55,72)
+export const port = moor(new Plan().go(16).go(44,-34).go(40).go(55,66)
   .go(32).go(47,-32).go(32).go(29,18).go(28,-18), ...grotto.world(0));
 
 // The central straight includes the two head-on spines. Their common
@@ -83,13 +88,15 @@ export function sweep(plan, list) {
       for (let i=0; i<vs.length; i+=3) [vs[i],vs[i+2]] = map(vs[i],vs[i+2]);
     } else if (part.t === 'rail') {
       part.pts = part.pts.map(([du,dz,...rest]) => [...map(du,dz), ...rest]);
-    } else if (part.t === 'platform' && !part.pts) {
+    } else if (part.t === 'platform' && part.pts) {
+      part.pts = part.pts.map(([du,dz]) => map(du,dz));
+    } else if (part.t === 'platform') {
       const [w,,d] = part.s;
       const marks = range(-d/2,d/2,2.25);
       if (marks.some(t => Math.abs(plan.at(s-t).h - h) > .01)) {
         part.pts = [...marks.map(t => map(-w/2,t)), ...marks.reverse().map(t => map(w/2,t))];
       } else if (h) part.yaw = -h;
-    } else if (h && ['wall','crumble','mover','speedpad','checkpoint','gate','rigging','ropeswing','rope','ropeladder'].includes(part.t)) {
+    } else if (h && ['wall','crumble','mover','speedpad','checkpoint','gate','rigging','ropeswing','rope','ropeladder','decor'].includes(part.t)) {
       part.yaw = (part.yaw ?? 0) - h;
     }
   }

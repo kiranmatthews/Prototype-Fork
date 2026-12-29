@@ -31,6 +31,8 @@ const level = {
     blocks('wheel that breaks loose', [9, 3, -70], { solid: false, turning: { axis: [1, 0, 0], speed: 90 }, cue: { by: 'runner', zone: zone(-60), delay: 1, shake: 1, seconds: .5, to: { move: [0, 0, 5] } } }),
     blocks('sign that lands', [9, 0, -90], { solid: false, cue: { by: 'runner', zone: zone(-10), seconds: .3, from: { move: [0, 20, 0] } } }), blocks('sign that falls', [9, 0, -100], { solid: false, cue: { by: 'runner', zone: zone(-10), seconds: .3, to: { move: [0, 0, 5] } } }),
     { t: 'stone', p: [0, 2, -70], radius: 2, speed: 20, pts: [[-10, 0, -70], [10, 0, -70], [10, -30, -90]], cue: { by: 'runner', zone: zone(-10), delay: .2 }, nm: 'second boulder' },
+    { t: 'stone', p: [65, 14, -30], radius: 3, speed: 18, pts: [[65, 14, -30], [65, 0, -50], [65, -24, -70]],
+      cue: { by: 'runner', zone: zone(-10), delay: .55, hidden: false }, nm: 'perched' },
   ],
 };
 
@@ -50,7 +52,8 @@ await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   for (const cue of [{ ...runner, from: move }, { ...runner, to: { turn: 720 } }, { by: 'boulder', burst: 0 }, { ...runner, from: move, burst: 4 }]) assert.ok(validCue(cue), JSON.stringify(cue));
   for (const cue of [{ by: 'runner', from: move }, { by: 'boulder', from: move }, runner, { ...runner, from: move, to: move }, { ...runner, from: move, gone: true }, { ...runner, to: move, burst: 4 }, { ...runner, from: {} }, { ...runner, from: move, shake: 1 }, { ...runner, from: move, ease: 'bounce' }, { ...runner, from: move, run: '1' }, { by: 'boulder', burst: 90 }, { ...runner, zone: [0, 0, 0, 0, 1, 1], from: move }]) assert.ok(!validCue(cue), `refused: ${JSON.stringify(cue)}`);
   assert.ok(validCue(runner, true) && !validCue({ ...runner, from: move }, true) && !validCue({ by: 'boulder' }, true), 'the cue of a stone is only its trigger');
-  assert.ok(!validCue({ ...runner, hidden: true }, true) && !validCue({ ...runner, delay: 1, shake: 1 }, true), 'a stone is out of sight until it rolls, and does not tremble');
+  assert.ok(validCue({ ...runner, hidden: false }, true) && !validCue({ ...runner, hidden: 0 }, true) &&
+    !validCue({ ...runner, delay: 1, shake: 1 }, true), 'a stone can wait in sight, but cannot tremble');
   assert.ok(validTurning({ axis: [0, 1, 0], speed: -90 }) && !validTurning({ axis: [0, 0, 0], speed: 90 }) && !validTurning({ axis: [0, 1, 0], speed: 5000 }));
   const accepted = extra => normal({ ...level, components: [...level.components, extra] }) !== null; assert.ok(accepted(blocks('plain', [0, 0, -200])));
   for (const [why, extra] of Object.entries({ 'turning and solid': { turning: { axis: [1, 0, 0], speed: 9 } }, 'cue on glass that breaks': { breakable: 'glass', cue: { by: 'boulder', burst: 5 } }, 'cue on what cannot be seen': { invisible: true, cue: { by: 'boulder', burst: 5 } },
@@ -73,8 +76,14 @@ await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   assert.deepEqual([through(4, -20), through(-4, -20), through(9, -90), through(9, -100)], [false, true, false, true], 'what will arrive stops nothing yet, what has not left yet does');
   assert.deepEqual([drop.solid, leave.solid, wall.solid, slab.solid, thrown.solid, thrown.mesh.visible, second.stone.mesh.visible], [false, true, true, false, false, false, false], 'before anything: what will arrive is not there yet');
   assert.ok(drop.mesh.position.y > 25, 'it hangs where it will come from');
+  const perch = S.stones[1], warning = perch.stone.mesh;
+  const waiting = () => warning.visible && warning.position.x === 65 && warning.position.y === 17 && warning.position.z === -30 &&
+    perch.stone.box.isEmpty() && !perch.stone.speed;
+  assert.ok(waiting(), 'visible and harmless at the first floor point plus radius');
   const before = S.wheels[0].mesh.quaternion.clone(); tick(1); assert.ok(Math.abs(before.angleTo(S.wheels[0].mesh.quaternion) - Math.PI / 2) < .06, 'a quarter turn in a second at 90 degrees a second');
-  tick(.3, -10); assert.equal(drop.solid, false); assert.equal(leave.solid, false, 'what leaves stops being solid at once'); tick(.5); assert.equal(second.phase, 'rolling');
+  tick(.3, -10); assert.equal(drop.solid, false); assert.equal(leave.solid, false, 'what leaves stops being solid at once'); assert.ok(waiting() && perch.phase === 'waiting', 'still perched during the delay');
+  tick(.5); assert.equal(second.phase, 'rolling');
+  assert.ok(perch.phase === 'rolling' && warning.position.y < 17 && !perch.stone.box.isEmpty(), 'the warning stone itself is rolling');
   tick(2); assert.ok(drop.solid && Math.abs(drop.mesh.position.y) < .01, 'landed where it was authored, and solid'); assert.equal(leave.mesh.visible, false);
   assert.deepEqual([through(4, -20), through(-4, -20), through(9, -90), through(9, -100), through(9, -95)], [true, false, true, false, false], 'what has landed stops them, what has left stops them nowhere'); assert.ok(slab.solid); tick(3); assert.equal(second.phase, 'done'); assert.equal(second.stone.mesh.visible, false);
   const course = l.boulder.course; assert.equal(course.actors[0].phase, 'chasing', 'the rider passed `at`');
@@ -116,6 +125,7 @@ await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   // --- in the editor ---
   l.stageSetPieces(true); assert.ok(S.bodies.every(b => b.mesh.visible && b.mesh.position.distanceTo(b.home.position) < 1e-6) && S.stones[0].stone.mesh.visible, 'all in sight, where they are authored');
   l.stageSetPieces(false); assert.deepEqual([thrown.mesh.visible, drop.mesh.position.y > 25, S.stones[0].stone.mesh.visible], [false, true, false], 'back in play they wait');
+  assert.ok(waiting(), 'restore the perched warning after editor reset');
   const piece = { t: 'stone', pts: [[1, 2, 3], [4, 5, 6]], cue: { by: 'runner', zone: [1, 2, 3, 4, 5, 6, 90] } }; moveSetPiece(piece, ([x, y, z]) => [x + 10, y, z - 10]);
   assert.deepEqual([piece.pts, piece.cue.zone], [[[11, 2, -7], [14, 5, -4]], [11, 2, -7, 4, 5, 6, 90]], 'trigger and route move with it');
   const hinged = { t: 'mesh', cue: { by: 'boulder', zone: [1, 0, 0, 4, 5, 6], to: { turn: 90, move: [2, 1, 0], pivot: [1, 0, 0] } } }, quarter = ([x, y, z]) => [z, y, -x || 0];

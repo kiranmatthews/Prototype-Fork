@@ -169,12 +169,14 @@ try {
       assert.equal(one.data.components[0].foe, kind); assert.equal(one.data.components[0].carry, undefined); assert.ok(normalizeCustomLevelData(one.data), `${kind} is refused`);
     }
   });
-  check("a checkpoint says there whether he comes back on his board, and a speed pad whether it puts him on it", () => {
+  check("a checkpoint can restore the board and a speed pad can turn a rider around", () => {
     for (const c of [{ t: "checkpoint", p: [0, 0, 0] }, { t: "speedpad", p: [0, 0, 0], s: [3, .2, 4], speed: 20, cycle: .6 }]) {
       const editor = editorFor(c); editor.renderProps();
-      const row = elements(editor.propsEl).find(e => /board/.test(e.children[0]?.textContent ?? "")), tick = elements(row).find(e => e.type === "checkbox");
+      const label = c.t === "checkpoint" ? /comes back on his board/ : /turn riders back along the arrows/;
+      const flag = () => elements(elements(editor.propsEl).find(e => label.test(e.children[0]?.textContent ?? ""))).find(e => e.type === "checkbox");
+      const tick = flag();
       tick.checked = true; tick.dispatch("change"); assert.equal(editor.data.components[0].boards, true, c.t); assert.ok(normalizeCustomLevelData(editor.data));
-      editor.renderProps(); const again = elements(elements(editor.propsEl).find(e => /board/.test(e.children[0]?.textContent ?? ""))).find(e => e.type === "checkbox");
+      editor.renderProps(); const again = flag();
       assert.equal(again.checked, true); again.checked = false; again.dispatch("change"); assert.equal(editor.data.components[0].boards, undefined, c.t);
     }
   });

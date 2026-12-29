@@ -18,7 +18,7 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
   const { LadderGrip } = await load('ladder');
   const { hookRung } = await load('animation/ladderCatch');
   const { Replayer, Recorder, isReplayFile } = await load('replay');
-  const { legacyLadderReplay, ladderReachEnabled } = await load('boardRulesPolicy');
+  const { legacyLadderReplay, ladderReachEnabled, netVaultEnabled } = await load('boardRulesPolicy');
   const { GEOMETRY_POLICY, legacySupportReplay, legacyTeeterReplay } = await load('footMovementPolicy');
   const { LADDERS } = await load('levels/side-pipe-lab');
   const { fixedStep: dt } = CONST;
@@ -171,9 +171,9 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
   recorder.record(makeInput(up));
   const file = recorder.export();
   assert.ok(isReplayFile(file));
-  assert.equal(file.ladderPolicy, 3);
+  assert.equal(file.ladderPolicy, 4);
   assert.equal(file.geometryPolicy, GEOMETRY_POLICY);
-  assert.equal(isReplayFile({ ...file, ladderPolicy: 4 }), false);
+  assert.equal(isReplayFile({ ...file, ladderPolicy: 5 }), false);
   // The original rigging recordings predate the new edge saves.
   const original = { ...file, ladderPolicy: 1, geometryPolicy: 10 };
   assert.ok(isReplayFile(original));
@@ -212,10 +212,19 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
   assert.ok(isReplayFile(heldOnly));
   player.begin(heldOnly);
   try {
-    assert.ok(ladderReachEnabled());
+    assert.ok(ladderReachEnabled() && !netVaultEnabled());
     assert.equal(rungTap(18), 0, 'earlier recordings require held Up');
     assert.equal(rungTap(0), heldRow, 'holding Up keeps the same hold');
   } finally { player.end(); }
+
+  const timed = { ...file, ladderPolicy: 3 };
+  assert.ok(isReplayFile(timed));
+  player.begin(timed);
+  try {
+    assert.ok(!netVaultEnabled(), 'V3 keeps the old net jump');
+    assert.ok(rungTap(18) > heldRow, 'V3 catches the timed tap on a ladder');
+  } finally { player.end(); }
+  assert.ok(netVaultEnabled(), 'live play can go over the net again');
 
   // Enter the real forward practice bay down the centre and steer to
   // either rail. A digital stick all the way out must still find a hold.

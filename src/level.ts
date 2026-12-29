@@ -1043,7 +1043,7 @@ export interface CustomComponent {
   tide?: PoolTideSpec; // flat swimming water, authored at the low mark
   drift?: CrateDrift; // a wood, TNT or Nitro crate with successive landings in a tidal pool
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
-  feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump) or climbs up here with it; a rider who rolls here keeps his
+  feetOnly?: boolean; // exclude a board-assisted ledge climb onto this surface. A manual mount still works on top.
   crawlUnder?: boolean; // raised rectangular platform: check stand, crawl and slide clearance at the underside
   beachSand?: boolean;
   len?: number;
@@ -1110,7 +1110,7 @@ export interface CustomComponent {
   recovery?: number; // seconds exposed after the strike
   wake?: number; // enemy: its round begins when the player comes this near to its post (metres), and not before
   aloft?: boolean; // enemy: stays at its authored height instead of being seated on the nearest floor
-  boards?: boolean; // speedpad: whoever runs onto it is put on his board and sent off like a rider, and always the way its chevrons point (without it a pad does nothing for a runner, and sends a rider on the way he rolls); checkpoint: he comes back on his board
+  boards?: boolean; // speedpad: redirect a returning rider along the chevrons. Only riders get boosted. Checkpoint: respawn mounted.
   carry?: CarriedKind; // cargo bot only: the box in its arms (a real one: counted, broken, bounced on; default wood)
   kookRole?: 'lookout' | 'gunner'; // Legacy import only; retired pig actors are removed during migration.
   alertGroup?: number; // Legacy pig encounter field, accepted only to migrate old saves.

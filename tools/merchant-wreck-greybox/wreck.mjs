@@ -6,7 +6,7 @@ import { hash } from '../ripcord-river-greybox/kit.mjs';
 const night = '#141c32', sun = '#fff0bf', blood = '#cd3536';
 
 // The black sail carries the stolen Crown. This signal is repeated over
-// the broken gun port in the same gold as the tally-house seal.
+// the broken gun port in the same gold as the buried vault.
 function colours(b,x,y,z,r) {
   const at = (u,h,d=0) => [x+u*r,y+h*r,z+d*r];
   const bar = (u,h,w,l,col,roll=0,d=0) => b.box(at(u,h,d),[w*r,l*r,.012*r],0,col,{roll});
@@ -42,7 +42,8 @@ function sail(b,x,z,low,high,w,black=false) {
   b.box([x,high,z],[w*1.14,1.16,1.4],0,C.hull);
   for(let i=0;i<n;i++) {
     const edge = i===2 || i===13;
-    const notch = edge ? .48 : .06*hash(x,i);
+    if(!black && (i===4 || (x<0 && i===11) || (x>90 && (i===5 || i===9)))) continue;
+    const notch = edge ? .48 : (black?.06:.29)*hash(x,i);
     const rag = edge ? notch+.24 : -.14*hash(31,x,i);
     b.quad(pt(i,rag),pt(i+1,notch),pt(i+1,1),pt(i,1),paint(i));
   }
@@ -50,8 +51,8 @@ function sail(b,x,z,low,high,w,black=false) {
 }
 
 export function wreck(d,beam) {
-  for(const [i,[x,base,rise,w,lean]] of [[-32,18,64,46,21],[26,20,100,73,9],
-    [94,16,73,48,-16],[176,16,50,64,-44],[303,16,91,86,-12],[411,22,74,66,16]].entries()){
+  for(const [i,[x,base,rise,w,lean]] of [[-34,14,65,46,26],[26,17,104,73,9],
+    [94,10,73,48,-29],[176,16,50,64,-44],[303,16,91,86,-12],[411,22,74,66,16]].entries()){
     const z=-517,top=base+rise;
     const b=new Body('Crown · '+['Fore','Main','Mizzen','Broken','After','Stern'][i]+' mast');
     const full=i===1 || i===4;
@@ -84,10 +85,39 @@ export function wreck(d,beam) {
     const a=-65-y*.7;
     b.prism([[a,-515],[-53,-511],[-43,-542],[a-4,-528]],y,y+h,col,{dx:-.7*h});
   }
-  beam(b,[-54,14,-521],[-107,37,-516],2.35,C.oak);
+  // Let the eye follow the broken bowsprit up to the hanging clews.
+  // Bind the spars in the same brass used on the playable ratlines.
+  const sag=(a,z,drop,size,col=C.tar)=>{
+    let prev=a;
+    for(let j=1;j<=9;j++){
+      const t=j/9,q=a.map((k,i)=>lerp(k,z[i],t));
+      q[1]-=4*t*(1-t)*drop;
+      beam(b,prev,q,size,col);
+      prev=q;
+    }
+  };
+  for (const [a,z,depth] of [[[-61,73,-517],[8,117,-517],18],
+    [[52,81,-517],[128,72,-517],14],[[-40,66,-517],[-14,21,-509],6],
+    [[-80,44,-517],[-47,14,-505],19],[[56,78,-517],[35,13,-510],11],
+    [[-52,50,-517],[-20,5,-494],7],[[74,32,-517],[47,3,-493],5]]) {
+    sag(a,z,depth,.49);
+    if(depth>9) sag([a[0]+1,a[1]-.55,a[2]],z,depth+.98,.27,C.oak);
+  }
+  // Timbers dipping into the lagoon cast a second ragged silhouette
+  // below the gun ports. Keep the swim line into the hold wide open.
+  for(const [x,y,z,w] of [[-21,6,-482,37],[55,11,-479,51],[-31,4,-471,39],[31,1,-500,19]]){
+    const side=Math.sign(x),foot=[x+side*18,y-13,z-20];
+    const top=[x+side*2,y,z+5];
+    beam(b,foot,top,1.93,C.oak);
+    beam(b,[x+side*2.5,y-1,z+4],[x+side*2.25,y-.38,z+4.5],2.13,C.brass);
+    beam(b,[x+side*1.2,y-1.1,z+3],[x+side*w*.76,y-6,z+12],1.35,C.hull);
+    sag([x+side*4,y-.23,z+3],[x+side*1.91,17,z-33],7.83,.31);
+    b.drum([x+side*10,-4.12,z-8],12,12,.08,8,'#289b9e');
+  }
+  beam(b,[-57,22,-524],[-107,37,-516],2.35,C.oak);
   for (const [x,y] of [[-106,36],[-94,31],[-82,25]]) beam(b,[x,y,-516],[-54,76,-517],.42,night);
   beam(b,[-54,76,-517],[10,117,-517],.49,night);
-  beam(b,[10,117,-517],[114,85,-517],.48,night);
+  beam(b,[10,117,-517],[128,72,-517],.48,night);
   beam(b,[12,115,-518],[99,34,-523],.43,night);
   beam(b,[-48,76,-518],[20,34,-523],.38,C.iron);
   d.body(b,{doubleSided:true});

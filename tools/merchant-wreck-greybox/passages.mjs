@@ -2,36 +2,194 @@
 // Run by name through approaches.mjs. All contacts are made by the player.
 import assert from 'node:assert/strict';
 import { grotto, port, portPoint, stern, survey } from './chart.mjs';
-import { keyboardPilot, pilot } from './pilot.mjs';
+import { keyboardPilot, pilot, downhillKeys } from './pilot.mjs';
 
 function position(plan, s, u, y) {
   const [x,z] = plan.world(s,u);
   return [x,y,z];
 }
 
-// Give the pursuer an extra start while still in the first straight.
-// Finally stand in the way. A ball that cannot catch you is a prop.
-export function bore({ reset, tick, p, l }) {
-  const ball = l.setPieces.stones[0];
-  const at = () => survey(grotto,p.pos).s;
-  for (const keys of [false,true]) {
-    const results = [];
-    for (const wait of [0,18,36,600]) {
-      reset(position(grotto,75,0,10.09),0,false);
-      let last = 0, stopped = 0, closest = Infinity;
-      const press = keys ? keyboardPilot() : pilot();
-      for (let i=0; i<1280 && at()<211 && p.state!=='dead'; i++) {
-        const s = at();
-        tick(s>101 && stopped++<wait ? {} : press(p,l));
-        if (ball.phase === 'rolling') closest = Math.min(closest, p.pos.distanceTo(ball.stone.mesh.position));
-        last = i;
+// Hold only Up. The controller sees three presses from the painted
+// bands, a second tap over the blowhole and a spin at each encounter.
+// Test lateral tolerance without reading or correcting the heading.
+export function beach({ reset, tick, p, l, dt }) {
+  const bands = [21, 37.4, 62.6];
+  const targets = [6, 30.6, 48, 53, 75.5, 104];
+  const run = (u, early, hold, finish = 'bell') => {
+    const route = [u, early, hold, finish].join(' ');
+    const landings = [];
+    let release = -1, second = -1, spinEnd = -1, lip = 0, target = 0;
+    reset(portPoint(0, u, .12));
+    for (let n = 0; n < 5; n++) tick({});
+    for (let n = 0; n < 900; n++) {
+      const { s } = survey(port, p.pos);
+      if (p.state === 'dead' || p.pos.y < -1.4 || p.state === 'hang' || p.isBailing || s > 104.8) break;
+      if (lip < bands.length && s >= bands[lip] - early - hold * 9 * dt) {
+        release = n + hold;
+        lip++;
+        if (lip === 3 && finish === 'bell') second = release + 22;
       }
-      assert(closest<28,'a live shot must come down the same channel');
-      if (wait===600) assert(p.state==='dead' && at()<118,'the ball missed a stationary runner');
-      else assert(at()>=211 && p.grounded && !p.isBailing,'missed the turn after waiting '+wait);
-      results.push([wait,closest.toFixed(2),last,p.state]);
+      if (target < targets.length && s >= targets[target] - 2.25) {
+        spinEnd = n + 6;
+        target++;
+      }
+      const grounded = p.grounded;
+      tick({ y: 1, jump: n < release || (second >= 0 && n >= second && n < second + 3), spin: n < spinEnd });
+      assert(!p.freeSkate, 'unexpected mount ' + route);
+      if (!grounded && p.grounded) landings.push(survey(port, p.pos).s);
     }
-    console.log(keys?'Keys':'Stick','pause ticks, closest centre in metres, time in ticks and result',results);
+    const end = survey(port, p.pos).s;
+    console.log(route, 'touchdowns', landings.map(s => s.toFixed(2)).join(' '), 'end', end.toFixed(2));
+    if (finish === 'channel') {
+      assert(end > 21 && end < 26 && !landings.length, 'short tap cleared the first channel too early');
+      return;
+    }
+    assert(landings[0] >= 25.12 && landings[0] < 37.4 && landings[1] >= 41.28 && landings[1] < 62.6, route);
+    if (finish === 'blowhole') assert(end > 62.6 && end < 69.75 && landings.length === 2, 'single cleared the blowhole');
+    else assert(landings[2] >= 69.75 && end > 104.8 && l.activeCheckpoint && p.grounded, route);
+  };
+  for (const u of [-.78, 0, .78]) {
+    run(u, .32, 4);
+    run(u, .65, 8);
+    run(u, 1.05, 4);
+    run(u, 1.37, 4, 'channel'); // too early for a short tap
+    run(u, 1.37, 13); // a longer hold earns the earlier takeoff
+  }
+  run(0, .32, 13, 'blowhole'); // leave out the second jump
+}
+
+// The approach must show the threat before the trigger, at rest and
+// without a collider. Cross the pad on foot, brake in the straight,
+// then take the three shoulders at speed. Vary the line into the boost.
+export function bore({reset,tick,p,l}) {
+  const stone = l.setPieces.stones[0];
+  const at = () => survey(grotto,p.pos);
+  const perch=stone.stone.mesh.position.clone();
+  for (const keys of [false,true]) {
+    for (const choice of ['walk','brake',-1.6,0,1.6]) {
+      const riding=typeof choice === 'number';
+      reset(position(grotto,114,riding?choice:0,10.09));
+      const press=keys?keyboardPilot():pilot();
+      let closest=Infinity, released=0, full=0, min=Infinity, max=0, edge=0;
+      for (let n=0; n<1120 && at().s<378 && p.state!=='dead'; n++) {
+        const {s,u}=at();
+        if(s<137){
+          assert.equal(stone.phase,'ready');
+          assert(stone.stone.mesh.visible && stone.stone.mesh.position.distanceTo(perch)<.01,'a visible perch');
+        }
+        if(s>=144 && choice==='brake') tick({grab:true,jump:true});
+        else if(choice==='walk') tick({y:-1});
+        else tick(press(p,l));
+        if(choice==='walk') assert(!p.freeSkate,'pad mounted the runner');
+        if(stone.phase==='rolling'){
+          released ||= s;
+          closest=Math.min(closest,p.pos.distanceTo(stone.stone.mesh.position));
+        }
+        if(riding && s>=153 && s<364){
+          assert(p.freeSkate && p.grounded && !p.isBailing,'lost the line at '+s+' from '+choice);
+          min=Math.min(min,p.speed);
+          max=Math.max(max,p.speed);
+          edge=Math.max(edge,Math.abs(u));
+          full++;
+        }
+      }
+      const label=(keys?'Keys ':'Stick ')+choice;
+      console.log(label,'release',released.toFixed(2),'closest',closest.toFixed(2),'speed',(full?min:0).toFixed(1),max.toFixed(1),'offset',edge.toFixed(2),'exit',at().s.toFixed(1),p.state);
+      assert(released>137 && released<150 && closest<22,label);
+      if (!riding) {
+        assert(p.state==='dead' && at().s<192 && closest<7,'the stone missed '+label);
+      } else {
+        assert(at().s>=378 && full>460 && closest>7 && edge<7.7 && min>20 && stone.phase==='done',label);
+      }
+    }
+  }
+}
+
+// Try the chute without steering feedback. A turn started a few
+// frames early or late should still give a full-speed line to the sand.
+export function carve({reset,tick,p,l}) {
+  const at=()=>survey(grotto,p.pos);
+  let made = 0;
+  const passes = [0,-1,1,-2,2,-3,3].map(delay => ({delay, change:-1}));
+  // Moving the entire sequence leaves the duration of every hold intact.
+  // Also move each individual key down or up by four ticks at speed.
+  for (let change = 0; change < 6; change++)
+    for (const delay of [-1.55, 1.55]) passes.push({delay, change});
+  for (const {delay, change} of passes) {
+    const label = (change === -1 ? 'all' : 'input ' + (change+1)) + ' ' + delay + ' m';
+    reset(position(grotto,114,0,10.09));
+    const press=keyboardPilot();
+    let minimum=Infinity,edge=0;
+    const offsets=[];
+    for(let n=0; n<1080 && p.state!=='dead' && !p.isBailing; n++) {
+      const {s,u}=at();
+      if(s>=378)break;
+      if(s>=158 && s<364){
+        edge=Math.max(edge,Math.abs(u));
+        minimum=Math.min(minimum,p.speed);
+      }
+      if(s>=[182,249,299,360][offsets.length]) offsets.push(+u.toFixed(2));
+      if(s<158) tick(press(p,l));
+      else {
+        const [x,y]=downhillKeys(s, delay, change);
+        tick({x,y,jump:true});
+      }
+    }
+    const {s,u}=at();
+    console.log('Timed holds',label,offsets,'min',minimum.toFixed(1),'widest',edge.toFixed(2),'exit',s.toFixed(1),u.toFixed(1),p.state);
+    assert(s>=378 && minimum>21 && edge<7.7 && p.state==='ride','skating exit at '+label);
+    // Let go of Down at the end of the last band. Hold Right all
+    // the way to the red stripe. A late carve still has to meet the net.
+    for(let n=0; n<204 && !p.ladderGrip && p.state!=='dead' && !p.isBailing; n++)
+      tick({x:1,jump:at().s<390.1});
+    if (p.ladderGrip?.board && p.heldLadder.rigging) made++;
+    else console.log('Missed the fore shrouds',label,p.pos.toArray());
+  }
+  assert.equal(made, passes.length, 'carves at speed through the net catch');
+}
+
+// Run from the bell at the pool, jump the channel and climb the real
+// angled net. The first four releases use the heights and holds that a
+// player tried here. Keep that input through landing on both controllers.
+export function lookout({reset,tick,p,l}) {
+  const net = l.ladders.find(a => a.rigging);
+  const top = net.anchor.y;
+  for (const board of [false,true]) {
+    let landed = 0, nearest = Infinity;
+    for (const [depth,hold,side] of [[2.27,12,1],[1.83,13,1],[2.02,9,1],[1.21,9,1],[1.75,6,0],[1.83,13,-1]]) {
+      for (const u of [-1.3,0,1.3]) {
+        reset(position(grotto,379,u,3.28));
+        let caught = false, charge = 0, crossed = false;
+        const tag = JSON.stringify({board,depth,hold,side,u});
+        for (let i=0; i<480; i++) {
+          const s = survey(grotto,p.pos).s;
+          if (!caught && p.ladderGrip) {
+            assert.equal(p.heldLadder,net,tag);
+            assert.equal(p.ladderGrip.board,board,tag);
+            caught = true;
+          }
+          if (!caught) tick({x:1, jump:(board || s>=389.48) && s<390.33});
+          else if (!charge && (p.ladderGrip?.mount < 1 || p.pos.y < top-depth-.01)) tick({y:1});
+          else tick({x:side,y:1,jump:++charge<=hold});
+          assert(!p.isBailing && p.state!=='dead' && p.state!=='hang',tag);
+          if (charge<=hold) continue;
+          const along = p.pos.clone().sub(net.anchor).dot(net.out);
+          if (along < 0 && !crossed) {
+            assert(p.pos.y>top+.14,'clipped yard '+tag);
+            crossed = true;
+          }
+          if (p.grounded) {
+            assert(crossed && along<-.32 && Math.abs(top-p.pos.y)<.02 && p.freeSkate===board,'wrong landing '+tag);
+            nearest=Math.min(nearest,-along);
+            landed++;
+            break;
+          }
+        }
+        assert(crossed && p.grounded,'missed web or landing '+tag+' '+p.state+' '+p.pos.toArray());
+      }
+    }
+    console.log(board?'Mounted':'On foot',landed,'jumps over the yard, nearest landing',nearest.toFixed(2),'m');
+    assert.equal(landed,18);
   }
 }
 
@@ -116,7 +274,8 @@ export function gaff({ reset, tick, p, l }) {
   for (const rim of [false,true]) {
     for (let i=0; i<6; i++) {
       reset(position(stern,106,0,16.53),i*(2*Math.PI/1.63)/6,false);
-      const press=pilot({rails:true,crossover:true});
+      const cut = [136.55,137.73,138.93][i%3];
+      const press=pilot({rails:true,crossover:true,cut});
       let s=0, launch=0, landing=0, transfers=0;
       for (let n=0; n<940 && s<193; n++) {
         const q=press(p,l);
@@ -124,6 +283,7 @@ export function gaff({ reset, tick, p, l }) {
         const before=p.state, count=p.spineTransferDiagnostics.number;
         tick(q);
         const here=survey(stern,p.pos);
+        if (landing && !transfers) assert(here.s>=s-.05,'reversed into the near wall at '+s);
         s=here.s;
         if (before==='grind' && p.state==='air') {
           launch=s;
@@ -133,7 +293,7 @@ export function gaff({ reset, tick, p, l }) {
         if (p.spineTransferDiagnostics.number>count) transfers++;
         assert(!p.isBailing && p.state!=='dead','missed the powder barge');
       }
-      assert(launch>137 && launch<141 && landing>148 && landing<155,'late landing in the barge');
+      assert(launch>137 && launch<141 && landing>148 && landing<154.5,`barge from ${rim?'rim':'stay'} at ${launch} landed at ${landing}`);
       assert(transfers===2 && p.freeSkate && p.grounded && s>=193,'missed the two transfers');
     }
   }
@@ -211,6 +371,20 @@ export function jib({ reset, tick, p, l }) {
 // The rope oscillates at 1.65 rad/s while the pulley runs at 1.43.
 // Sample both sides of the stroke. A high jump can clear the net.
 export function sounding({ reset, tick, p, l }) {
+  // This relative phase of the pulley and swing brought a double jump
+  // down 4 cm short of the rock, already past the last catch on the web.
+  // Carry the run through the high timber and onto the path at full speed.
+  reset(undefined, 242.45);
+  const runUp = pilot({rigging:true, rails:true, crystal:true});
+  let timber = false;
+  for (let n = 0; n < 1500 && survey(port,p.pos).s < 172; n++) {
+    tick(n < 5 ? {} : runUp(p,l));
+    const s = survey(port,p.pos).s;
+    timber ||= s >= 166.67 && s < 167.25 && p.grounded && Math.abs(p.pos.y-6.05) < .01;
+    assert(p.state !== 'dead' && !p.isBailing, 'fell behind the weigh net');
+  }
+  assert(timber && p.grounded && survey(port,p.pos).s >= 172, 'run across the top timber');
+
   let nets = 0;
   for (let i=0; i<22; i++) {
     const press = pilot({rigging:true, rails:true});
@@ -233,9 +407,9 @@ export function sounding({ reset, tick, p, l }) {
   // landings, including room to charge a new jump before the rope.
   const lane = -2.62;
   for (const hold of [4, 7, 10]) {
-    for (const mark of [133.6, 134.3, 135.05, 135.8, 136.55]) {
+    for (const mark of [134.99, 135.29, 135.59, 135.89, 136.19]) {
       const press = pilot({rigging:true, rails:true});
-      reset(portPoint(132.75,lane,1.38));
+      reset(portPoint(134.61,lane,1.38));
       let start = Infinity, cap = 0, run = 0, swung = false;
       for (let i=0; i<500; i++) {
         const {s,u} = survey(port,p.pos);

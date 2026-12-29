@@ -48,6 +48,13 @@ export function legacyRampCatchReplay(): boolean { return legacyLipRoll; }
 // ...and a cargo net he had leapt off let him fly past all the rest of it.
 export function legacyNetCatchReplay(): boolean { return legacyLipRoll; }
 
+// Shore Thing's marked floors date to V5. Automatic mounts on some
+// speed pads came later, in V6. Neither overrides a live push-off.
+let recordedMountPolicy: number | undefined;
+export function setRecordedMountPolicy(version?: number): void { recordedMountPolicy = version; }
+export function legacyFeetOnlyReplay(): boolean { return recordedMountPolicy === 5 || recordedMountPolicy === 6; }
+export function legacyPadMountReplay(): boolean { return recordedMountPolicy === 6; }
+
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.
 let legacyParkStart = false;
@@ -76,13 +83,17 @@ export function legacyContactReplay(): boolean { return legacyContact || legacyS
 let legacyLadders = false;
 let spinIntoLadders = false;
 let requireHeldUp = false;
-export function setLegacyLadderReplay(value: boolean, spin = value, heldUp = spin): void {
+let oldNetJump = false;
+export function setLegacyLadderReplay(value: boolean, spin = value, heldUp = spin, netKick = heldUp): void {
   legacyLadders = value;
   spinIntoLadders = spin;
   requireHeldUp = heldUp;
+  oldNetJump = netKick;
 }
 export function legacyLadderReplay(): boolean { return legacyLadders || legacyContactReplay(); }
 // First-generation air catches still allowed Up to start a bare board
 // spin. That changes the landing if the rider steers away from the bar.
 export function ladderReachEnabled(): boolean { return !spinIntoLadders && !legacyLadderReplay(); }
 export function ladderHopEnabled(): boolean { return !requireHeldUp && ladderReachEnabled(); }
+// Through V3, Up held a foot jump against the web and kicked a rider away from it.
+export function netVaultEnabled(): boolean { return !oldNetJump && ladderReachEnabled(); }

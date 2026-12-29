@@ -72,7 +72,9 @@ export function leg(which, origin = [STERN, -BOW]) {
     stripe(.025, board ? .65 : .34, drop ? C.light : C.cue);
     if (drop) return body(b, { castShadow: false });
     if (long) stripe(board ? 1.18 : .76, board ? .45 : .24, C.cue);
-    if (board) for (const back of [4, 7, 10]) stripe(back, .25, C.cue);
+    // From the first thin stripe to the last: a full .4 s of charge
+    // at 23 m/s. Leave a short window to release before the thick bar.
+    if (board) for (const back of [3.5, 8, 13]) stripe(back, .25, C.cue);
     body(b, { castShadow: false });
   }
   function arrow(s, u, y, right = 0, scale = 1, color = C.light) {
@@ -97,15 +99,17 @@ export function leg(which, origin = [STERN, -BOW]) {
       return [[-x, dy, z], [x, dy, z], [x, dy, -z], [-x, dy, -z]];
     };
     const face = rim(h/2), band = rim(h/2 - .18), sill = rim(h/2 - .29), base = rim(-h/2, .09);
-    // The hoist has a different take-off on either side. Split the flat top at the
-    // paint lines so the marks travel with the lift without adding raised edges.
+    // Paint the top face itself, including the underside of the take-off
+    // stripe in the same collision plane. The mark travels with the lift.
+    if (!side && !bars.length) bars = [[b - .4, b - .06]];
     if (!bars.length) slab.quad(...face, color);
     else {
       const cuts = [a, ...bars.flat(), b].map(s => s - (a + b) / 2);
       for (let i = 1; i < cuts.length; i++) {
         const lo = cuts[i - 1], hi = cuts[i];
-        slab.quad([lo, h/2, deep/2], [hi, h/2, deep/2], [hi, h/2, -deep/2], [lo, h/2, -deep/2],
-          i % 2 ? color : C.cue);
+        const tint = i % 2 ? color : C.cue;
+        if (side) slab.quad([lo, h/2, deep/2], [hi, h/2, deep/2], [hi, h/2, -deep/2], [lo, h/2, -deep/2], tint);
+        else slab.quad([-wide/2,h/2,-lo],[wide/2,h/2,-lo],[wide/2,h/2,-hi],[-wide/2,h/2,-hi],tint);
       }
     }
     for (let i = 0; i < 4; i++) {
@@ -145,7 +149,7 @@ export function leg(which, origin = [STERN, -BOW]) {
   // Small inset boost strips sit entirely on another deck. Their painted
   // sides must not steal a catch from the rail they feed. The deck keeps its edges.
   const pad = (nm, s, y, w, speed, cycle = 1.2, u = 0) => put('speedpad', nm, point(s, u, y + .04),
-    { s: [w, .28, 5], yaw, boards: true, speed, cycle, ...(u ? { edgeGrinding: false } : {}) });
+    { s: [w, .28, 5], yaw, speed, cycle, ...(u ? { edgeGrinding: false } : {}) });
   const bridge = (nm, s, y, len, w, u = 0, extra = {}) => put('spinbridge', nm, point(s, u, y),
     { s: [len, .46, w], yaw: yaw + 90, cycle: .38, tex: 'solid', color: C.latch, ...deckEdge, ...extra });
   function shot(nm, a, b, { height = 2, distance = 13, above = 4, lead = 0, fov = 55, radius = 6, pan = 0, width = 46 } = {}) {

@@ -2,29 +2,29 @@ import { port, survey, grotto, stern } from './chart.mjs';
 // Repeatable routes through the published greybox using only control inputs.
 // The line is a list of targets on each axis, not a list of positions to set.
 const quay = [
-  [0, 0], [8, -.28], [20, -1.35], [26, -1.7], [32, -.75], [36, -.52], [41, 1.12],
+  [0, 0], [8, -.28], [20, -1.35], [26, -1.7], [32, -.65], [35, .03], [42, .38],
   [50, 1.34], [56, .4], [62, .26], [70, -.8], [78, -.5], [84, 0],
   [106, 0], [118, -1.55], [126, -1.53], [134, .63], [141, 1.05], [154, 1.7],
   [164, 1.7], [170, .52], [181, -.34], [188, -.35], [195, -.65], [211, 0], [255, 0],
   [264, -2], [272, -1.7], [278, -1.75], [282, -.91], [287, 1.05], [292, 1], [297, -.88],
-  [302, -.92], [308, -.26], [322, 0], [332, 0], [352, -4.7], [363, -4.24],
+  [304, -.92], [310, -.26], [322, 0], [332, 0], [352, -4.7], [363, -4.24],
   [376, 3.65], [383, 3.55], [401, 1.45], [416, 1.45], [437, 5], [448, 5],
   [461, 2.55], [475, 2.1], [493, 4.38], [498, 4.22], [519, 0], [560, 0],
 ];
 const freight = [
-  [0, -1.15], [8, -1.15], [20, -1.35], [27, -3.25], [31, -3.25], [36, -.52],
-  [41, 1.12], [50, 2.4], [55, 2.4], [62, .26], [70, -3.1], [77, -3.1], [84, 0],
+  [0, -1.15], [8, -1.15], [20, -1.35], [27, -3.25], [31, -3.25], [35.8, -.15],
+  [41, .49], [50, 2.4], [55, 2.4], [62, .26], [70, -3.1], [77, -3.1], [84, 0],
   [102, 0], [108, 3.3], [111.5, 3.3], [118, -1.55], [126, -1.53], [134, .63],
   [139, 2.38], [145, 2.38], [154, 1.7], [164, 1.7], [170, .52], [178, -2.7], [182, -2.7],
-  [190, .6], [198, -3], [205, -3], [210, 0], [250, -.5], [257, -5.6], [264.5, -5.45], [270.5, -1.7],
+  [190, .6], [198, -3], [205, -3], [210, 0], [250, -2.11], [255.4, -2.2], [259, -5.36], [264.5, -5.45], [270.5, -1.7],
   ...quay.filter(([s]) => s >= 272 && s <= 308), [312, -3.6], [317, -3.45], [323, 0],
   ...quay.filter(([s]) => s >= 332 && s <= 401),
   [413, -.5], [428, -5.3], [434, -5.2], [448, -4.6], [461, -.6], [475, 1.8],
   [493, 4.4], [498, 4.22], [519, 0], [535, 0], [545, -3.87], [548, -3.87], [557, 0],
 ];
-const hawser = [[246,0],[251,1.46],[256,3.12],[267,3.76],[270,4.42],[313,1.36],[322,0],[331,0]];
-const jumps = [21, 36.4, 63, 119, 128.6, 153.5, 164.1, 188.6, 229, 238.6, 247, 273, 282.6, 292.6, 301.8];
-const spins = [6, 29, 48, 53, 74, 104, 142, 176, 181, 212];
+const hawser = [[246,0],[251,1.17],[258.4,3.4],[267,3.76],[270,4.42],[313,1.36],[322,0],[331,0]];
+const jumps = [21, 37.4, [62.6, true], 119, 130.5, 153.5, 163.2, 188.6, 229, 239.95, 250.71, 273, 283.86, 294.18, 304.6];
+const spins = [6, 30.6, 48, 53, 75.5, 104, 142, 176, 181, 212];
 const clamp = (n, lim) => Math.max(-lim, Math.min(lim, n));
 export function line(path, s) {
   const i = path.findIndex(p => p[0] > s);
@@ -39,8 +39,8 @@ export function slipwayPosition(l, p) {
   return survey(stern,p);
 }
 
-export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = false, crystal = false, rails = false, rigging = false, crossover = false, trial = false, rideOut = false, crest = 10, catchTick = 25, launch = rideOut ? 228.5 : 219.68 } = {}) {
-  let step = 0, pop = -1, twice = -1, release = -1, lastSpin = -55;
+export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = false, crystal = false, rails = false, rigging = false, crossover = false, cut = 137.55, trial = false, rideOut = false, crest = 10, catchTick = 25, launch = rideOut ? 228.5 : 219.68 } = {}) {
+  let edgeRelease, step = 0, pop = -1, twice = -1, release = -1, lastSpin = -55;
   const done = new Set();
   function tap(s, at, key, when, fn) {
     if (s >= at && s < at + 2 && !done.has(key) && when) {
@@ -51,13 +51,29 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
   function walk(p, s, edges, loads, side) {
     for (const item of edges) {
       const [edge, two, before = early] = Array.isArray(item) ? item : [item];
-      tap(s, edge - before - hold * .15, 'jump' + side + edge, p.grounded && step > pop, () => {
-        pop = step + hold;
+      // On the strand the straight, single jumps use a later release
+      // than on the ship. Leave explicit takeoffs (e.g. the powder) alone.
+      let distance = side === 'q' && (!Array.isArray(item) || item[2] == null) ? before * .7 : before;
+      // We start from rest on the vertical sling. Load the jump on the
+      // moving deck and release near the red band after gaining speed.
+      if (side === 'q' && edge === 163.2) distance = Math.min(distance, .64);
+      // A flick is enough at the stripe. To leave a metre back on the
+      // moving loads, start charging a quarter second out and release by
+      // position. The cross sling can drift either way during that hold.
+      const earlyStep = side === 'q' && edge >= 119 && !Array.isArray(item) && distance > .9;
+      const load = earlyStep ? Math.max(hold,15) : hold;
+      tap(s, edge - distance - load * .15, 'jump' + side + edge, p.grounded && step > pop, () => {
+        edgeRelease = earlyStep ? edge - distance : undefined;
+        pop = step + load;
         twice = two ? pop + double : -1;
       });
     }
+    if (edgeRelease !== undefined && (s >= edgeRelease || !p.grounded || step > pop + 5)) {
+      pop = step;
+      edgeRelease = undefined;
+    }
     for (const at of loads) tap(s, at - 2.25, 'spin' + side + at, step > lastSpin + 17, () => { lastSpin = step; });
-    return { jump: step < pop || step >= twice && step < twice + 3 && twice >= 0, spin: step < lastSpin + 6 };
+    return { jump: edgeRelease !== undefined || step < pop || step >= twice && step < twice + 3 && twice >= 0, spin: step < lastSpin + 6 };
   }
   function ride(s, u, path, edges) {
     for (const at of edges) tap(s, at + ollie, 'ollie' + at, true, () => { release = step + 6; });
@@ -85,9 +101,9 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
       return;
     }
     const dir = returning ? -1 : 1;
-    const goal = port ? (returning ? 26.92 : 23.03) : (returning ? 183.4 : 180.6);
+    const goal = port ? (returning ? 26.92 : 23.03) : (returning ? 182.23 : 180.6);
     const ahead = clamp((goal - s) / 2.3, .58);
-    const before = returning ? (port ? 11.28 : 8.8) : (port ? 5.5 : 3.06);
+    const before = returning ? (port ? 11.28 : 9.68) : (port ? 5.5 : 3.66);
     if (dir * (cross - before) >= 0 && p.grounded && !done.has(name + dir)) {
       done.add(name + dir);
       pop = step + 5;
@@ -272,7 +288,7 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
     const { s, u } = slipwayPosition(l, p.pos);
     // Catch the rising stay. Lean left through the release, then push
     // forward to meet the inside curve of the powder barge on the board.
-    if (crossover && s >= 137.55 && s < 143) {
+    if (crossover && s >= cut && s < 143) {
       if (!cutLeft && p.state === 'grind') cutLeft = step;
       if (cutLeft) return step <= cutLeft+4 ? { x:-1, jump:step < cutLeft+4 } : { y:1 };
     }
@@ -287,7 +303,9 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
       return { x:clamp((.2-u)*.21, .62), y:1 };
     // Release Grind for the hop. The second catch needs a new press.
     if (rails && s>=157.8 && s<172.7) return { grind: s < 159.6 || s > 165.7, y: 1, jump: s < 160.4 + ollie };
-    if (rails && p.state === 'grind') return { ...grind(p), jump: s>310 || (s>=149 && s<157.8) };
+    // Keep the mount press through either catch. An early grind finds
+    // the rim before 135, so letting go here fires the ollie at the pad.
+    if (rails && p.state === 'grind') return { ...grind(p), jump: s>310 || (s>=129 && s<157.8) };
     if (rails && s > 346 && s < 472 && p.freeSkate)
       return { ...ride(s, u, tow, []), grind: s >= 370.8 && s < 469 };
     if (s > 198 && s < 588 && p.freeSkate) return ride(s, u, slip, [418, 560.45]);
@@ -321,10 +339,11 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
       }
       done.add('tally');
     }
+    if (s >= 196.2 && s < 214) return { y:1, jump:true };
     if (rails && s > 189 && s < 198 && p.freeSkate) return { y: 1 };
     if (rails && s >= 127 && s < 198) {
       const lateral = clamp((line(stay,s+2.2)-u)/2.43,.76);
-      return { x: lateral, y: Math.sqrt(1-lateral*lateral), grind: s >= 136 && s < 190.5, spin: s>193 && p.grounded && !p.freeSkate };
+      return { x: lateral, y: Math.sqrt(1-lateral*lateral), jump:s>=129 && s<137.6, grind: s >= 136 && s < 190.5, spin: s>193 && p.grounded && !p.freeSkate };
     }
     const path = s > 500 ? boxes ? settle : last : boxes ? cache : high;
     const xStick = clamp((line(path, s + 2.2) - u) / 3, .72);
@@ -345,7 +364,7 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
       if (p.grounded && p.pos.y > 3.14 && s < 144) done.add('on weight');
       if (s < 141.48) {
         const x = clamp((-2.43 - u) / 2.41, .8);
-        return { x, y: Math.sqrt(1 - x*x), jump: s > 134.11 && s < 134.95 };
+        return { x, y: Math.sqrt(1 - x*x), jump: s > 135.26 && s < 136.11 };
       }
       if (!done.has('on weight')) throw Error('Missed the timber cap');
       const y = clamp((143.22 - s) / 2.08, .65);
@@ -366,18 +385,34 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
     return { x, y: Math.sqrt(1 - x*x), jump };
   }
 
-  const boreLine = [[-5,0],[82,0],[94,0],[103,-2.12],[116,-2.12],[132,2.1],[142,2.1],[155,-2.25],[171,-1.48],[193,-.3],[209,0],[218,.13],[231,0],[257,-.54],[268,0],[295,0]];
-  let shrouds = 0;
+  // North stays up on screen throughout the folded part of the course.
+  const boreLine = [[0,0],[154,0],[171,-.4],[192,-2.73],[201,-2.83],
+    [247,2.76],[254,2.86],[297,-2.94],[314,-2.79],[337,-1.3],[365,0],[390,0],
+    [401,0],[419,0],[427,0],[436,.35],[450,0],[524,0]];
+  let shrouds=0;
   function cove(p,l,s) {
     if (p.ladderGrip) {
-      if ((rails || trial) && p.pos.x > -43.27) return { x:1, jump: ++shrouds <= 22 };
-      return { x:1, y:1 };
+      if (rigging) {
+        const ready = p.pos.y > 4.93 || shrouds;
+        return { x:.71, y:.71, jump:!!ready && ++shrouds < 14 };
+      }
+      return { y:1 };
     }
-    if (p.freeSkate && p.grounded) return { grab: true };
-    const [x,z] = grotto.world(s+4.7, line(boreLine,s+4.7));
-    const dx = x - p.pos.x, dz = z - p.pos.z;
-    const r = Math.hypot(dx,dz);
-    return { x: dx/r, y: -dz/r, ...walk(p,s,[218,251.4,263.72],[71,206,282],'t') };
+    if (rails && p.state==='grind') return grind(p);
+    if (p.freeSkate && !p.grounded && (s>442 || s>394 && p.pos.y > 5.6)) return {};
+    if (p.freeSkate && p.grounded && (s<91 || s>=392))
+      return {grab:true};
+    if (s>=394.6 && s<397.3 && p.grounded) return {x:1};
+    const aiming=s>110 && s<365 && p.freeSkate;
+    const look=aiming ? Math.max(9,p.speed*.67) : 4.12;
+    const u=rails && s>398 && s<446 ? line([[398,0],[410,4.73],[418,5],[437,5.78],[446,4.62]],s+look) : line(boreLine,s+look);
+    const [x,z] = grotto.world(s+look,u);
+    const dx=x-p.pos.x,dz=z-p.pos.z,r=Math.hypot(dx,dz);
+    const go={x:dx/r,y:-dz/r};
+    if (s>=117.75 && s<372) return {...go,jump:true};
+    if (s>=372 && s<396.1 && p.freeSkate) return {...go,jump:s<390.1};
+    if (rails && s>406 && s<445) return {...go,grind:true};
+    return {...go,...walk(p,s,[[391,false,.72],[421,false,.61],[434.5,false,.7]],[114,379,508],'t')};
   }
   return function press(p, l) {
     step++;
@@ -386,9 +421,9 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
       const q = survey(port,p.pos), t = survey(grotto,p.pos);
       if (t.distance < q.distance && t.s>=0) return cove(p,l,t.s);
       x = q.u; s = q.s;
-    } else if (s <= 327) {
-      // The spit and the pilot house are different shores with overlapping chainage.
-      return { y: 1, spin: s > 321.75 && !p.freeSkate };
+    } else if (s <= 327 || (s < 350 && !p.freeSkate)) {
+      // Only a player on the reef can be this far east at this station.
+      return { y: 1, spin: s > 315 && s < 319 && !p.freeSkate, jump:s>=319 };
     }
     if (trial && s < 14) {
       const aim = line([[0,0],[4,3.14],[6.3,3.14],[11,.1],[14,-1.12]],s+2.2);
@@ -399,9 +434,9 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
     if (x > 4 && s > 559.4) return broadside(p, l, x);
     if (s > 559.6 && x <= 4) return { x: 1 };
     if (rails && p.state === 'grind') return grind(p);
-    if (rails && s > 247.5 && s < 325) {
-      const lateral = clamp((line(hawser,s+2.3)-x)/2.51,.73);
-      return { x: lateral, y: Math.sqrt(1-lateral*lateral), grind: s >= 256.45 && s < 313, spin: s>321 && p.grounded && !p.freeSkate };
+    if (rails && s > 254.85 && s < 325) {
+      const lateral = clamp((line(hawser,s+2.5)-x)/1.87,.82);
+      return { x: lateral, y: Math.sqrt(1-lateral*lateral), jump:s>=255.85 && s<256.6, grind:s>=258.6 && s<313, spin: s>321 && p.grounded && !p.freeSkate };
     }
     if (s > 327 && s < 527 && p.freeSkate) return ride(s, x, boxes ? freight : quay, [398.8, 459.6]);
     if (s >= 527) {
@@ -413,7 +448,7 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
       }
       return { y: 1, ...walk(p, s, [], x < -1.8 ? [546.86] : [], 'q') };
     }
-    if (rigging && (boxes ? s > 128.4 : s >= 140) && s < 171) return counterweight(p, s, x);
+    if (rigging && (boxes ? s > 130.71 : s >= 140) && s < 171) return counterweight(p, s, x);
     // Wait on fixed ground for the descending sling. Jump off it on the way up.
     const lift = l.movers[1];
     if (s >= 148.7 && s < 151 && (lift.mesh.position.y > 3.36 || lift.lastDelta.y > 0) && !done.has('board')) return {};
@@ -424,21 +459,52 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
       const across = detour(p, s, x, false);
       if (across) return across;
     }
-    const steer = clamp((line(boxes ? freight : quay, s + 2.2) - x) / 3, .68);
-    return { x: steer, y: Math.sqrt(1 - steer*steer), ...walk(p, s, boxes ? [...jumps, [262, false, 4.45]] : jumps, boxes ? [...spins, 110, 202.8, 314] : spins, 'q') };
+    // Set up the weight on the cross sling. Waiting to turn entirely
+    // in midair leaves us hanging on the near edge of the weighbeam.
+    const target = rigging && boxes && s > 123 && s <= 130.71 ? -2.25 : line(boxes ? freight : quay, s + 2.2);
+    const steer = clamp((target - x) / 3, .68);
+    return { x: steer, y: Math.sqrt(1 - steer*steer), ...walk(p, s, boxes ? [...jumps, [262, false, 4.45]] : jumps, boxes ? [...spins, 110, 202.8, 316.2] : spins, 'q') };
   };
 }
 
+// Hold Down. Add Left, let go, add Right, let go, then hold Right
+// around the pool and release Down at the waterline. These use only
+// the visible marks on the three bends. No heading feedback.
+export function downhillKeys(s, delay = 0, change = -1) {
+  // The carve probe can move all six inputs, or just one press or release.
+  const before = (mark, i) => s < mark + (change === -1 || change === i ? delay : 0);
+  if (before(185.7, 0)) return [0,-1];
+  if (before(202.58, 1)) return [-1,-1];
+  if (before(252.56, 2)) return [0,-1];
+  if (before(272.12, 3)) return [1,-1];
+  if (before(332.5, 4)) return [0,-1];
+  if (before(365.6, 5)) return [1,-1];
+  return [1,0];
+}
+
 // Check direct and high routes with keyboard directions. Reconsider the
-// bearing every tenth of a second. The two turns on the mole are simple holds.
+// bearing every tenth of a second. The two turns on the reef are simple holds.
 export function keyboardPilot(options = {}) {
   const guide = pilot(options);
-  let next = 0, x = 0, y = 0, left = 0, right = 0;
+  let next = 0, x = 0, y = 0, onRail = false;
   const forward = side => side ? [side * Math.SQRT1_2, Math.SQRT1_2] : [0, 1];
   return (p, l) => {
     const q = guide(p, l);
+    // Release the approach direction on a fresh catch before balancing.
+    if (!onRail && p.state === 'grind') {
+      x = 0;
+      y = next = 1;
+    }
+    onRail = p.state === 'grind';
     const s = p.pos.x < -26 ? 0 : -p.pos.z;
-    if (options.crossover && p.state === 'grind' && q.x === -1 && !q.y) {
+    const chute = p.freeSkate && p.pos.x > -179 && p.pos.x < -95 && p.pos.z > -478 && p.pos.z < -248
+      ? survey(grotto,p.pos).s : 0;
+    if (chute > 158 && chute < 395) {
+      // The last band points along the pool. Keep Right from the sand
+      // through the takeoff instead of weaving into a diagonal ollie.
+      [x,y] = downhillKeys(chute);
+      next=0;
+    } else if (options.crossover && p.state === 'grind' && q.x === -1 && !q.y) {
       // Keep the ollie pointed left through release. Resume W in the air.
       x = -1;
       y = next = 0;
@@ -448,16 +514,22 @@ export function keyboardPilot(options = {}) {
         next = 5;
         [x, y] = forward(Math.abs(q.x ?? 0) < .16 ? 0 : Math.sign(q.x));
       }
+    } else if (p.freeSkate && !p.grounded && p.pos.x > -106 && p.pos.x < -89) {
+      // Stop carving down-screen once airborne. Down declines the net.
+      x = 1; y = next = 0;
+    } else if (p.freeSkate && p.pos.x < -81 && p.pos.x > -190 && (q.y < 0 || (q.x > .64 && p.pos.z > -337))) {
+      if(next-- <= 0){
+        next=5;
+        const step=Math.PI/4, h=Math.atan2(p.axisF.x,-p.axisF.z);
+        const a=Math.atan2(q.x ?? 0,q.y ?? 0);
+        const delta=Math.atan2(Math.sin(a-h),Math.cos(a-h));
+        const d=Math.abs(delta)<.104 ? Math.round(a/step) : delta>0 ? Math.ceil(a/step) : Math.floor(a/step);
+        x=Math.round(Math.sin(d*step)); y=Math.round(Math.cos(d*step));
+      }
     } else if (p.freeSkate && p.pos.x > 4 && p.pos.x < 445 && s > 551 && s < 569) {
       // In the cutaway D aims over a coping. W would put a spin on the hang.
       x = Math.sign(q.x ?? 0);
       y = next = 0;
-    } else if (p.freeSkate && s > 322 && s < 540) {
-      let side = 0;
-      if (s >= 329 && s < 355 && left++ < 18) side = -1;
-      if (s >= 355 && right++ < 35) side = 1;
-      [x, y] = forward(side);
-      next = 0;
     } else if (!q.x && !q.y) {
       x = y = next = 0;
     } else if (p.freeSkate && !p.grounded) {

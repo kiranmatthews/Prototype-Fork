@@ -22007,6 +22007,68 @@ the box gem, the crystal and zero deaths. In fresh browser sessions the
 three main-course input files reached the gate on frames 10,956
 (board), 12,519 (all tills) and 9,680 (low road).
 
+## 2026-12-29 — The Merchant Wreck (Grey Box), Castaway Cove
+
+**49 min 30 s from the replay brief to the first local finish.** Further
+passes covered the steering window, net releases, island silhouette,
+camera and retries. The layout is for the standalone greybox. The campaign
+and the Ledger keep their own files. The control fixes apply across levels.
+
+The recorded run exposed two separate rule changes. `0356a5600` stopped
+held Jump and a direction from working on marked floors. `09f902371`
+added a speed pad that called the board. The first greybox drawing in
+`897bc68de` used both. Live play again uses the regular push from rest
+or at speed. The green strip only boosts an existing rider. A returning
+rider keeps the loop recovery from `109329c3b`. A checkpoint can still
+give back the board. For playback, board rules 5 and 6 reproduce the marked
+floor. Only 6 reproduces the automatic mount. New takes use 7. The stock
+turn rate, jump charge, gravity and push-off settings are unchanged.
+
+At the top of a free cargo net, Up or an upward diagonal can now take the
+soles over the yard. A jump below that reach can gain a higher grip. The
+sideways jump to an adjacent net or ladder and the jump away still work.
+Ladder policies through 3 keep the old exits for playback. Repeating two
+mounted releases on the revised web from 2.27 and 1.83 m below the yard
+landed 1.56 and 2.69 m past it. The two on-foot releases landed 1.68 and
+3.10 m across. Both sideways handoffs at the gaff took 22 ticks as before.
+
+A 4.12 m running jump, a shorter step up and a 7.15 m double lead to
+the falling keel. Follow the palms to the cross sling. Jump onto the
+counterweight, swing from it to the net and take the hawser over the loose
+boards. The headland blocks the sight of the ship until the last bend by
+the falls. The abandoned hull, its torn sails and the light on the reef
+mark the way in.
+
+The road hooks back to face the camera. The rock is visible on its props
+before the third bell. Hold Down and Jump there, then add Left, Right and
+Right on the three gold bands. The tightest skating bend has a radius
+of 39.7 m. At 30.5 m/s the board can turn on a 29.1 m radius. Nineteen
+variations of the steering holds cleared the chute and caught the net.
+A walker and a rider braking after the boost both got caught by the boulder.
+
+We cleared the three beach jumps without lateral steering. Releasing a
+short tap 95 cm before the first lip cleared the channel. At about
+1.24 m it fell short and a longer charge cleared it. The view follows
+less of the jump now. Looking through the missing side of the hold from
+30.8 m out keeps the quarterdeck in view below the pennant, even on the
+way up. All three spines share that angle.
+
+[Route notes and course chart](MERCHANT_WRECK_GREYBOX.md) cover the
+2,246 m course and how to repeat the checks. Two full browser runs took
+all 14 bells, five swings, five transfers and the crystal. The keyboard
+line linked six grinds in 3:46.02. The stick line collected the 152 main
+boxes in 4:02.45. A separate run missed once before the first bell and
+after each checkpoint. It recovered the count and reached the gate.
+
+Jumping directly to the eighth bell in the packaged game exposed an
+overhang. The hatch opens during the normal crossing. On a skip, its
+near edge hid the runner's head until the chain pulled it away. The
+shorter hatch leaves 2.1 m clear at the bell and still drops a runner
+from the same spot. The chain check now follows the runner all the way
+to the bell and checks the clearance on a fresh skip. Of 204 starting
+times, 109 cleared the first weight without waiting. All 109 passed
+both remaining weights and banked the bell.
+
 ## 2026-12-28 — Monkey Luke slaps himself
 
 **18 minutes from request to the first playable MAX/native browser pass.**
