@@ -22567,3 +22567,138 @@ test. The last grind after a shutter restart now leaves the ridge at 15 m/s.
 The final browser recording ran for 6,507 fixed steps. Playback matched the
 rider's position, speed, state, checkpoints and pickups at all 226 samples
 and reached results with two broken panes, the crystal and no deaths.
+
+## 2026-12-29 — The Slipstream, the original line and bare shoulders
+
+**12 minutes from the request at 09:34 UTC to the first playable
+MAX/native browser ride at 09:46 UTC.**
+
+The first dirt road stretched the opening ribbon and added a spiral
+beyond the original finish. This revision uses the three original acts
+at their original offsets. It rounds the bends locally and softens the
+old launch lips into rolls. Across all 450 points of the continuous
+course the horizontal offset averages 16 cm and peaks at 1.22 m.
+The average height difference is 12 cm. The largest is 2.13 m on
+the roll after the slalom.
+
+The road drops 259 m in 3.05 km. The rock tunnel under the ribbon
+passes 26 m below the upper leg. The second tunnel follows the existing
+Chimeworks bend. The stone arch frames the old finish. The reservoir
+keeps its fork, with a fallen cedar over the rapids leading to the
+crystal at its original position.
+
+There are no cones, signs, posts, guardrails, road markings or tunnel
+lights. Bare rock above the cut and fruit in the open lane give the
+rider advance warning of the seven rockfalls. The moving carts remain
+in play. The downhill cart before the reservoir now clears the next
+rockfall even on the slower collection run. There are 38 boxes in
+12 short rows on the dirt, plus 14 checkpoints.
+
+The time trial took the left rows by the river crossing and after
+the lower tunnel, earning gold in 2:33.97. The collection run broke
+all 52 boxes, ground the cedar for the crystal and picked up the clear
+gem in 3:10.85. Both runs used ordinary inputs, triggered all seven
+rockfalls and finished without a collision or death.
+
+The upper bank used to hang low over the left grind just past the
+first tunnel. Extending its shelf raised the minimum clearance to
+8.4 m. Ground probes checked 1,081 positions, including both sides of
+each exit every half metre. All 20 exit grinds stayed on the edge
+at entry speeds from 16 to 30 m/s.
+
+The slalom's inside bank used to separate from the dirt by up to
+2.7 m. The ground columns and their blend into the hillside now
+narrow together on tight bends. The reservoir bend also keeps the
+coarse hill below the right shoulder. The 115 extra ground probes
+follow those two banks. All 2,012 Forest, Coast and Canyon components
+matched their previous data exactly.
+
+Eight approaches from the centre of the road before the checkpoint
+caught the cedar, took the crystal and landed in the left lane.
+Missing the entry and losing balance above the water each cost one
+reserve and returned the rider to the fork. In a separate Classic run
+the rider fell just after picking up the crystal, took the lower road
+from the checkpoint and reached the gate with the crystal in 3:24.82.
+
+In Chromium at MAX/native, I selected Slipstream from the menu, rode
+both levels of the crossing, tested the manuals and hit a rolling rock.
+The keyboard grind carried the rider 14.4 m left of the road centre.
+Going over the edge after landing cost one reserve and returned the
+rider to Spillway. The crystal stayed with the rider and was credited
+at the finish. The browser reported no console errors.
+
+The first rows of trees and brush now follow the same blend into the
+hillside as the road shoulders. A ground check under all 1,359 firs
+confirmed that every trunk meets the bank. The level checks, both
+Slipstream runs, production build and release size check passed.
+
+## 2026-12-29 — Dusty Road and The Skystream, downhill board controls
+
+The first locally playable production build was ready at 10:19 UTC,
+about 29 minutes after the request at 09:50 UTC.
+
+Dusty Road starts facing right on a high mesa. Six linked halfpipes lead
+through two spine transfers and a long wash with an optional high grind.
+The timber bend takes both routes into the original canyon descent.
+In Chromium at MAX, the high line crossed both trail jumps, banked all
+17 checkpoints and collected the crystal in 4:03.2 without a death.
+The low line reached the gate in 4:02.8 in the course test. Separate
+approaches reached all 180 supplies and the Cactus Cache entrance.
+A timed ride from the clock on the back of the start deck took 3:12.48
+with the numbered boxes, inside the unchanged 3:30 gold target.
+Starting 45 m before the stripe, I stepped off the board, walked around
+the west end of the line and used short hops on the last steep bank.
+The yellow gem registered without a finish, death or warp.
+
+The camera moves inside the paired supply stacks as the rider passes.
+No stack obscured the rider on any of the 13,197 downhill frames in
+the direct run. The jump camera also keeps the rider in shot where the
+first boardwalk crests above the landing.
+
+Both descents use the [Low Road controls](LOW_ROAD.md) for tucks, turns,
+powerslides and manuals. In Chromium, both rides held each manual for
+75 frames and slid under each brake input. The camera and edge checks
+follow the local road width. A shallow tumble can leave the rider on
+foot. A deep fall fades and restarts the board at the last downhill
+checkpoint at 14 m/s.
+A fall with one Classic reserve left a playable attempt at zero. The next
+fatal fall ended the game.
+
+The Skystream keeps its gravity dive and three rings. The course test
+and the MAX browser run each took 3:24.1, cleared four jumps and
+collected all 60 boxes and seven checkpoints without a death. The
+camera kept the rider in frame for all 12,246 steps, including the
+dive and the rings. Each of the four optional fruit trails follows a
+measured ollie to a lower ribbon. The camera and steering pick up
+the new road on landing. A separate time trial with all 60 numbered
+boxes finished in 2:40.58 against the unchanged 3:00 gold target.
+
+Both finish lines span the road. A chequered stripe follows the
+sandstone and a half-ring frames the last cloud court. The rider can
+slide to a stop without crossing through a raised warp pad.
+
+## 2026-12-29 — Rolling Bones (Grey Box): one stormy night, and a giant who wants his last pin down
+
+**Prompt to playable took just under two hours** (08:35 to 10:28 UTC): by then the new course could be ridden from the first pin to the gate. The finished scenes were all in at 12:01. Reviews by independent agents, what they found and the release build went on until 17:00 UTC.
+
+- **Brief:** the same for Rolling Bones as for Ripcord River the week before (more fun, more variety, a cinematic opening and ending, a side-scroll section in the middle, pipes with a reason to exist), and more: it is night, so more grandiose, more difficult, with thunder and lightning strikes, more intense set pieces and cinematics. The last and hardest boulder chase in the game.
+- **It replaces** the layout of the grey box only: 2.9 km in thirteen scenes. The published Rolling Bones, its bonus room and the grey box of that room are untouched. [The guide](ROLLING_BONES_GREYBOX.md) has the scenes, the colours and the rules it keeps.
+- **The idea:** a skeleton about 110 m tall is bowling, and the rider is the pin that will not fall over. Nobody ever sees the giant in the dark. About fifty flashes each show him for a second, somewhere else, doing the next thing. When he has no stones left he takes off his head and bowls that.
+- **Layout:** five chases, each with a verb of its own: read the lightning and dodge, leap, let go at the red edge, keep out of the rut, and all of it at once. Between them the rack where his stones lie, a hip bone, a house, a bell tower and the eye of the storm, where nothing rolls.
+- **Opening:** he stands between two of the giant's fingers with a lantern beside him. The lantern goes out, a flash shows the face over his own, the hand opens and lifts away, and then he sees who is taking a run-up. Whoever does not move is looked at.
+- **In the middle:** 300 m of house on foot, seen from the side, while the giant looks for him in it. He lifts the roof off, drums his fingers on the table the rider runs under, puts four fingers through a wall that are the only stair, holds a room to his ear, slaps at the ridge, and his fist on the end of a beam throws the rider onto the wall outside. That wall is a chase of its own, still from the side, with the giant striding along behind it in black.
+- **Set pieces in the chases:** rings of light that throw whoever stands in them, a strike that sends pins as tall as houses flying, one that comes down across the lane ahead of him, a foot that breaks the backbone he rides on, three holes blown into a viaduct, a hand slapped down in his way that the ball then rolls over, a second ball on fire that overtakes him, breaks a wall open for him, comes back and hits the first one, a sea wall that goes down behind him, and a leap over a white sea. What fell stays fallen after a death, and what the ball broke is whole again.
+- **Ending:** the head sticks in the last door, turns over and looks at him, and the ring that has hunted him all night runs in past his feet and closes round it. Behind the door lies a small walled garden with a fig tree, a pond, a little bowling lane with ten knee-high pins, and the gate. The storm moves off and the moon comes out.
+- **Pipes:** two, and both are there for their boxes, on the arc of a hang. An orange line on the ground says where to ride up. The clean road past them is quicker.
+- **How hard it is:** in a ride without a mistake the ball is 48, 53, 41, 39 and 52 m behind him at its closest in the five chases, about two seconds, and nearly every fall is the end. First-time riders by script, who know a thing only once it has been in the picture for as long as they need to react, get through at their first try in 17 of 30 starts on the lane, 15 of 20 on the backbone, 18 of 20 on the wall, 17 of 20 in the wood and 23 of 32 before his head. In Ripcord River all 100 did. A retry starts at most half a minute further back: 14 checkpoints. From the third death at one of them the ball is 4 % slower each time.
+- **New for levels** ([set pieces and directed chases](LEVEL_FILE_FORMAT.md#set-pieces-and-directed-chases)): lightning (`bolt`) that shows figures nobody sees in the dark (`shows`, `seen`), burns a ring onto the road and throws whoever is inside, with a wire that leads to it (`mark`, `wire`), or strikes only for whoever stands still (`still`); the light, haze, rain and moon of each scene as keys along the road (`light`); a boulder for each chase with a size of its own (`radius`), thrown out of a hand (`thrown`), drilled like a bowling ball or made a skull that turns to look at him (`look.face`, `turns`, `breaks`); pieces that come and go again (`lasts`, `back`), hold him (`holds`), or play once a visit (`visit`), with a bell, a knock or a groan; thunder that arrives later the farther away it is; and a rider who looks along the road when he is put back (`facing`). The level editor shows and moves all of it. A level with none of these fields runs as before.
+- **Mended for every level:** the unseen border of a boulder chase leads the rider on along it, where it used to take his speed until he stood. In a boulder chase the board turns under a rider whom a bump has turned round: held ahead with Jump down, he used to stand there until the boulder came. Recorded runs replay with the rules they were made with (geometry policy 19). In a side view filmed by the chase's own lens, ledges, wall kicks and ladders read the stick in the picture. They had read it along the road: he stood at a step he ran against, and a kick from wall to wall carried him out of the lane into the void. Ripcord River's mill had the same fault. Only the ride in the real page showed it, because the headless rider had been given the right direction. The far lightning of the published Rolling Bones has the storm's colour.
+- **Reviewed by agents:** six went over the course, as the owner, twice as an art director, with a ruler, as a first-time player and against the project's rules, and three more tested what they claimed: 60 findings, of which 59 held. The heaviest: the importer refused the file, the finish could be missed and led off the end of the world, the house could shut its door with him outside, a missed gap took five seconds to count, the ball looked a third smaller than in Ripcord River, and the giant's best poses went out after half a second. Three more read the code that other levels share, and one measured what they claimed: 32 findings, of which 31 held. The heaviest: a ring that struck a rider on a rail froze the game, a stroke or its light could be left standing after a restart, and the picture could pulse more than three times in a second. All are mended except the two under *Known*.
+- **Flashes:** never more than three pulses in a second, whatever a level asks for.
+- **Data:** 2,367 components, 121,133 vertices, 5.5 MB as JSON, 814 pieces with a cue, 102 bolts (29 of them rings), 109 pieces only a flash shows, 121 boxes, 274 fruit, 14 checkpoints, one crystal, one bonus pad, one gate. Medals at 3:15, 3:45 and 4:30; the ride without a mistake takes 2:44.
+- **Ridden by scripts** on the real `Player` and `Level`, by input alone: a ride without a mistake and one along every pipe line; one who dies at 42 places and starts again each time; one who walks from the boards of the house to its ridge at 57 moments of the lift; the first-time riders above; one who presses Jump and one who climbs in the shaft of the house, one who gets up to the crystal at four moments of the lift, and 23 lines through the garden, of which 22 end at the gate and one stands alive at the pond.
+- **Checks:** `check:levels`, the type check, `npm run build` and `check:release` pass (978,801,193 bytes in 3,813 files). So do the tests that came with this work (`test-storm`, and `test-chase-about-turn` with the side view) and those of its neighbours that its code touches (`test-set-pieces`, `test-set-piece-editing`, `test-editor-runtime-integration`, `test-greybox-edits`).
+- **Browser:** the production build in headless Chromium at MAX/native: the hand holds him and lets him go, he stands on the ground and walks with Down, L goes through the fourteen checkpoints and K back, a step into the first gap of the backbone costs a life and puts him back in the rack, and the scripted rider, steering in the page itself, gets from the first pin to the gate and the results without a death. At 23 places along the way a frame took at most 681 draw calls and 1.01 million triangles. The level can be picked in the menu. The editor opens all 2,367 parts unchanged, moves a lamp together with its cue, plays the edited course and still has it after a reload. No console errors, no failed requests. Ripcord River was ridden in the page once more as well, without a fall.
+- **Failing the same way on `main` without this work:** `test-corridor-camera`, `test-loop-camera`, `test-crate-camera-ground`, `test-level-camera-air-lift`, `test-boulder-chase`, `test-round-boulder`, `test-level-ledge-policy`, `test-course-edge-policy`, `validate-ledge-traversal`, and four checks of `test-editor-atmosphere`.
+- **Not judged:** no person has played it yet, so how it feels in the hands, whether it is hard in the right way, how it sounds and how fast it runs on a real graphics card are open.
+- **Known:** nine point lights reach every pixel of this course, which costs most on weak graphics cards. The ladder in the shaft takes 8.4 s of holding Up; kicking up between the walls takes three and a half.

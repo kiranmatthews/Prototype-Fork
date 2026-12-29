@@ -1,129 +1,111 @@
 import type { CustomComponent, CustomLevelData } from '../level';
+import { CRATE_SIZE } from '../crateDimensions';
 import { mix, smooth, type Point3 } from '../downhill/course';
 import type { RoadMeeting } from '../downhill/traffic';
 import { lazySourceField } from './lazy-source';
 import { ROAD_HALF, RoadKit, round, tint } from './low-road-kit';
-import { inStand, RoadScenery } from './low-road-scenery';
-import { SLIPSTREAM_FINISH as finish, SLIPSTREAM_ROAD as road } from './slipstream-route';
+import { RoadScenery } from './low-road-scenery';
+import { reservoirFork, SLIPSTREAM_FINISH as finish, SLIPSTREAM_ROAD as road } from './slipstream-route';
 import { buildMountain, land, sun } from './slipstream-mountain';
 
-// The encounter metre is where the rider meets the hazard, not a spawn point.
-// Keep the bends inside the two tunnels clear and bring the stones down the
-// high side of each cut. An open lane always leads out of the spill.
+// Keep the high cuts on the side that sheds rock. The loop, reservoir
+// fork and winding part of the slalom have a clear line through them.
 const traffic: RoadMeeting[] = [
-  { kind: 'stones', at: 166, from: 1 },
-  { kind: 'cart', at: 365, way: 'up', speed: 13 },
-  { kind: 'cones', at: 490, side: -1, length: 42 },
-  { kind: 'stones', at: 1066, from: -1 },
-  { kind: 'cart', at: 1264, way: 'up', speed: 14 },
-  { kind: 'cart', at: 1498, way: 'down', speed: 10 },
-  { kind: 'stones', at: 1608, from: -1 },
-  { kind: 'cart', at: 1826, way: 'up', speed: 14, lane: -2.2 },
-  { kind: 'cart', at: 1826, way: 'down', speed: 11, lane: 2.2 },
-  { kind: 'cones', at: 2016, side: 1, length: 44 },
-  { kind: 'stones', at: 2140, from: 1 },
-  { kind: 'cart', at: 2480, way: 'up', speed: 15 },
-  { kind: 'cart', at: 2606, way: 'down', speed: 9 },
-  { kind: 'stones', at: 2760, from: -1 },
-  { kind: 'cart', at: 2948, way: 'up', speed: 15, lane: -2.2 },
-  { kind: 'cart', at: 2948, way: 'down', speed: 12, lane: 2.2 },
-  { kind: 'stones', at: 3114, from: 1 },
-  { kind: 'cones', at: 3208, side: -1, length: 51 },
-  { kind: 'cart', at: 3516, way: 'up', speed: 12 },
-  { kind: 'stones', at: 3790, from: 1 },
-  { kind: 'cart', at: 3968, way: 'up', speed: 16 },
+  { kind: 'stones', at: 132, from: 1 },
+  { kind: 'cart', at: 263, way: 'up', speed: 13 },
+  { kind: 'stones', at: 709, from: -1 },
+  { kind: 'cart', at: 862, way: 'up', speed: 14 },
+  { kind: 'stones', at: 1060, from: -1 },
+  { kind: 'cart', at: 1224, way: 'up', speed: 14, lane: -2.2 },
+  { kind: 'cart', at: 1224, way: 'down', speed: 10, lane: 2.2 },
+  // Keep the cart clear of the next rockfall even on the slower box line.
+  { kind: 'cart', at: 1380, way: 'down', speed: 5.5 },
+  { kind: 'stones', at: 1502, from: 1 },
+  { kind: 'stones', at: 1822, from: 1 },
+  { kind: 'cart', at: 2196, way: 'up', speed: 15, lane: -2.2 },
+  { kind: 'cart', at: 2196, way: 'down', speed: 11, lane: 2.2 },
+  { kind: 'stones', at: 2368, from: 1 },
+  { kind: 'cart', at: 2440, way: 'up', speed: 13 },
+  { kind: 'cart', at: 2740, way: 'up', speed: 12 },
+  { kind: 'stones', at: 2864, from: 1 },
+  { kind: 'cart', at: 2990, way: 'up', speed: 14 },
 ];
 
 const checkpoints = [
-  [310, 'Into the switchbacks'], [538, 'Above the first tunnel'], [946, 'Out of the spiral'],
-  [1226, 'The long descent'], [1540, 'Upper rapids'], [1750, 'Reservoir approach'],
-  [1978, 'The spillway'], [2194, 'High route'], [2410, 'The sluice'], [2718, 'Gorge crossing'],
-  [3010, 'The last wood'], [3280, 'Second spiral'], [3554, 'The lower tunnel'], [3876, 'Home stretch'],
+  [215, 'Upper firs'], [350, 'Above the loop'], [645, 'Out of the mountain'],
+  [830, 'Cedar bend'], [987, 'Upper rapids'], [1165, 'Reservoir approach'],
+  [1310, 'The reservoir'], [1579, 'High route'], [1766, 'Spillway'],
+  [1908, 'Slalom'], [2126, 'Gorge crossing'], [2330, 'The last wood'],
+  [2495, 'Lower tunnel'], [2785, 'Home stretch'],
 ] as const;
 
-// A short log teaches the grind. The one over the reservoir is propped
-// up off the bank and feeds the rider back to the dirt after the crystal.
-function logRide(kit: RoadKit, scenery: RoadScenery, from: number, to: number, side: number, height: number) {
-  const steps = Math.ceil((to - from) / 2), line: Point3[] = [], pts: NonNullable<CustomComponent['pts']> = [];
+// Ride the top of the trunk. The short one stays on the right shoulder.
+// The second follows the original high fork, clearing the river and
+// returning to the road beyond the crystal.
+function logRide(kit: RoadKit, scenery: RoadScenery, from: number, line: Point3[]) {
   const wood = tint('#604434'), heart = tint('#d6a264');
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps, s = mix(from, to, t), u = side * (3.65 - .7 * smooth(.62, 1, t));
-    const rise = .42 + height * smooth(0, .62, t) * smooth(1, .7, t);
-    const p = kit.point(s, u, rise - .3);
-    line.push(p);
-    pts.push([round(p[0] - line[0][0]), round(p[2] - line[0][2]), 0, round(p[1] - line[0][1])]);
-    if (i % 6 === 3 && rise > .8) {
-      const foot = kit.point(s, side * 5.96, -.95), top = road.place(s, side * 5.96, rise - .47);
-      const brace = kit.point(s, u, rise - .48);
-      const pile = scenery.facets(s, 28, 48);
-      scenery.limb(pile, [foot, top], () => .21, 6, () => wood);
-      scenery.limb(pile, [top, brace], () => .17, 6, () => wood);
-    }
-  }
-  scenery.limb(scenery.facets(from, line.length * 8 + 2, line.length * 16), line,
-    t => .34 - .05 * t, 8, (_, up) => up > .65 ? heart : wood);
   const [x, y, z] = line[0];
+  const pts: NonNullable<CustomComponent['pts']> = line.map(p =>
+    [round(p[0] - x), round(p[2] - z), 0, round(p[1] - y)]);
+  scenery.limb(scenery.facets(from, line.length * 8 + 2, line.length * 16), line,
+    t => .39 - .1 * t, 8, (_, up) => up > .65 ? heart : wood);
+  // Short snapped branches below the worn strip on top of the trunk.
+  for (let i = 5; i < line.length - 4; i += i % 2 ? 7 : 5) {
+    const [a, b, c] = line[i], side = i % 2 ? -1 : 1;
+    const stub: Point3[] = [line[i], [a + side * .66, b - .21, c - .52], [a + side, b - .25, c - .88]];
+    scenery.limb(scenery.facets(from, 17, 30), stub, t => .17 - t * .085, 5, t => t === 1 ? heart : wood);
+  }
   kit.add({ t: 'rail', p: [x, round(y + .3), z], pts, invisible: true, grp: 7, nm: 'Fallen cedar' });
-  for (let i = 3; i < steps; i += 4) {
+  for (let i = 3; i < line.length - 1; i += 4) {
     const [x, y, z] = line[i];
     kit.add({ t: 'wumpa', p: [x, round(y + 1.25), z], grp: 8 });
   }
 }
 
-function finishLine(kit: RoadKit, scenery: RoadScenery) {
-  const dark = tint('#313236'), light = tint('#f5e5c6'), wood = tint('#795642');
-  kit.finish(finish);
-  scenery.chequers(finish, dark, light);
-  // Mark the whole width of the finish well before the line comes into
-  // view below the last crest. Keep both shoulders free for grinds.
-  const f = scenery.stand(finish, 0);
-  for (const side of [-1, 1]) {
-    scenery.box(scenery.facets(finish, 8, 10), f, [side * 6.7, 2.5, 0], [.42, 11, .42], wood);
-  }
-  for (let i = 0; i < 18; i++) for (let row = 0; row < 2; row++) {
-    const x = i * .75 - 6.75, y = 5.9 + row * .75;
-    scenery.face(scenery.sheet(finish, 4, 2), [inStand(f, x, y, 0), inStand(f, x + .75, y, 0),
-      inStand(f, x + .75, y + .75, 0), inStand(f, x, y + .75, 0)], (i + row) % 2 ? dark : light);
-  }
-  scenery.barrier(road.length - 4);
-}
-
 function stock(kit: RoadKit, scenery: RoadScenery) {
   kit.add({ t: 'clock', p: kit.point(24, 3.2), grp: 8 });
   for (const [s, name] of checkpoints) kit.checkpoint(s, 0, name);
-  finishLine(kit, scenery);
-  scenery.barrier(4);
+  kit.finish(finish);
 
-  logRide(kit, scenery, 1324, 1390, 1, .72);
-  logRide(kit, scenery, 2230, 2350, -1, 3.8);
-  kit.add({ t: 'crystal', p: kit.point(2309, -3.64, 5.25), grp: 8, nm: 'Reservoir high route' });
+  logRide(kit, scenery, 914, Array.from({ length: 31 }, (_, i) =>
+    kit.point(914 + 2 * i, mix(3.65, 2.9, smooth(18, 30, i)), .13 + .72 * Math.sin(Math.PI * i / 30))));
+  logRide(kit, scenery, 1608, Array.from({ length: 53 }, (_, i) => {
+    const s = 270 + 2 * i, p = reservoirFork(s, .35);
+    // Bed both ends in the dirt. After the crystal the tip stays in
+    // the left lane so it doesn't run under a rider taking the middle.
+    p[0] -= 2.6 * smooth(348, 374, s);
+    const at = road.locate(p[0], p[2], 1660, 70);
+    p[1] = mix(road.at(at.s).y + .1, p[1], smooth(270, 282, s) * smooth(374, 348, s));
+    return p;
+  }));
+  kit.add({ t: 'crystal', p: reservoirFork(348, 1.6), grp: 8, nm: 'Reservoir high route' });
 
-  // Short runs trace the escape lane ahead of a spill or lead into the
-  // inside of a corner. Leave room ahead of each checkpoint to straighten.
+  // Trace the way out of each spill and into the tight turns with fruit.
   for (const [from, to, u] of [
-    [43, 72, 1.25], [120, 176, -2.65], [244, 273, -1.8], [347, 375, 1.25],
-    [473, 521, 2], [590, 625, -1.7], [704, 732, -1.45], [842, 884, -.6],
-    [1026, 1075, 2.65], [1130, 1165, 1.9], [1300, 1321, 3.65],
-    [1460, 1502, -1.4], [1572, 1621, 2.7], [1686, 1728, 0], [1804, 1839, 0],
-    [1890, 1925, 1.4], [2014, 2063, -1.8], [2098, 2147, -2.55],
-    [2208, 2229, -3.65], [2442, 2477, 1.35], [2520, 2555, -1.65],
-    [2654, 2682, 1.65], [2732, 2774, 2.6], [2835, 2870, 0], [2927, 2962, 0],
-    [3079, 3121, -2.65], [3196, 3259, 1.9], [3334, 3376, 1.5],
-    [3478, 3520, 1.25], [3620, 3662, 0], [3755, 3804, -2.65],
-    [3926, 3975, 1.5], [4022, 4064, 0],
+    [45, 66, 1.2], [90, 139, -2.65], [158, 193, -1.8], [232, 267, 1.4],
+    [301, 336, 1.8], [383, 418, -1.5], [442, 477, -1.6], [512, 547, -1.3],
+    [575, 617, -.7], [667, 716, 2.65], [748, 783, 1.8], [841, 876, 1.55],
+    [892, 913, 3.65], [1018, 1067, 2.65], [1103, 1138, 0], [1203, 1238, 0],
+    [1290, 1325, 1.7], [1393, 1428, -1.5], [1460, 1509, -2.65], [1586, 1607, -2.55],
+    [1780, 1829, -2.65], [1870, 1898, 1.6], [1942, 1970, -1.7], [1987, 2008, 1.6],
+    [2026, 2061, -1.6], [2088, 2123, 1.55], [2175, 2210, 0], [2333, 2375, -2.65],
+    [2419, 2454, 1.6], [2521, 2556, 1.4], [2584, 2612, -.6], [2719, 2754, 1.6],
+    [2822, 2871, -2.65], [2911, 2946, 1.6], [2969, 3004, 1.4], [3018, 3060, 0],
   ]) kit.fruit(from, to, 7, () => u);
 
-  // The box line changes sides between straights. The last box in the
-  // two longest rows pays for riding right alongside the drop.
-  // After the high grind a perfect exit carries him closer to the middle.
+  // Short clusters let a rider take the whole row in one spin. The last
+  // box of each long row pays for holding the line alongside the drop.
   const outer = 4.05;
-  for (const [s, lane, count] of [[82, outer, 3], [392, -outer, 3], [988, outer, 3], [1430, -outer, 4],
-    [1762, -outer, 3], [2083, -outer, 3], [2378, -2.65, 3], [2564, -outer, 3], [2816, outer, 4],
-    [3030, -outer, 3], [3563, outer, 3], [4000, -outer, 3]]) {
+  for (const [s, lane, count] of [[76, outer, 3], [283, outer, 3], [665, outer, 3], [809, -outer, 4],
+    [1000, outer, 3], [1138, -outer, 3], [1352, -outer, 3], [1531, -outer, 3], [1781, -outer, 4],
+    [2292, outer, 3], [2664, -outer, 3], [2895, outer, 3]]) {
+    // The boxes stay aligned to world axes. Measure a metre along this
+    // lane so their faces stay about 8 cm apart even on a diagonal bend.
+    const a = road.place(s + 1, lane), b = road.place(s + 2, lane);
+    const spacing = (CRATE_SIZE + .08) / Math.max(Math.abs(b[0] - a[0]), Math.abs(b[2] - a[2]));
     for (let i = 0; i < count; i++) {
-      const at = s + i * 3.2;
-      kit.add({ t: 'crate', kind: i === 3 ? 'life' : 'wood', p: kit.point(at, lane, -.035),
-        yaw: kit.yaw(at), grp: 8, nm: 'Edge line' });
+      kit.add({ t: 'crate', kind: i === 3 ? 'life' : 'wood', p: kit.point(s + i * spacing, lane, -.035),
+        grp: 8, nm: 'Edge line' });
     }
   }
 }
@@ -131,18 +113,20 @@ function stock(kit: RoadKit, scenery: RoadScenery) {
 function buildComponents() {
   const kit = new RoadKit(land);
   kit.road();
-  const scenery = new RoadScenery(kit, { sun, grp: 6, stretch: 100, seed: 928 });
+  const scenery = new RoadScenery(kit, { sun, grp: 3, stretch: 100, seed: 928, facetsName: 'Boulders and brush' });
   buildMountain(kit, scenery, traffic);
-  stock(kit, scenery);
   scenery.flush();
+  const wood = new RoadScenery(kit, { sun, grp: 7, facetsName: 'Fallen timber' });
+  stock(kit, wood);
+  wood.flush();
   kit.spine();
   return kit.components;
 }
 
 const start = road.place(14, 0, .25);
 export const SLIPSTREAM_LEVEL: CustomLevelData = {
-  v: 1, name: 'The Slipstream', spawn: start, killY: -205, startWarpPad: false, alwaysSkate: true,
-  allBalanceCrates: true, perfectGrindBoost: true, jungleStyle: 'greybox', greyboxColours: true,
+  v: 1, name: 'The Slipstream', spawn: start, killY: -24, startWarpPad: false, alwaysSkate: true,
+  allBalanceCrates: true, crateLayoutRevision: 1, perfectGrindBoost: true, jungleStyle: 'greybox', greyboxColours: true,
   downhill: { halfWidth: ROAD_HALF, forgiving: [192, 430], manuals: true, fatalEdges: true, surface: 'dirt', traffic, earth: '#806851' },
   medalTimes: { gold: 160, silver: 210, bronze: 285 },
   sky: 'day', keepPlayFog: true,
@@ -151,8 +135,8 @@ export const SLIPSTREAM_LEVEL: CustomLevelData = {
     ambientSky: '#c6d6e4', ambientGround: '#94816c', ambientIntensity: 1.2,
     sunColor: '#ffe1b0', sunIntensity: 4.8, sunDirection: sun, fillColor: '#b0c3dc', fillIntensity: .4, shadowStrength: .95,
   },
-  groups: ['Dirt road', 'Course markers', 'Cut banks', 'Mountain ridges', 'Rapids', 'Forest',
-    'Rails and barriers', 'Checkpoints and pickups', 'Road centre', 'Tunnel bores'].map((nm, i) => ({ id: i + 1, nm, editorOnly: true })),
+  groups: ['Dirt road', 'Road edges', 'Cut banks', 'Mountain ridges', 'Rapids', 'Forest',
+    'Trunks and cedars', 'Checkpoints and pickups', 'Road centre', 'Stone tunnels'].map((nm, i) => ({ id: i + 1, nm, editorOnly: true })),
   components: [],
 };
 lazySourceField(SLIPSTREAM_LEVEL, 'components', buildComponents);
