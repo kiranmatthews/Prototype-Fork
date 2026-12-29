@@ -1220,7 +1220,11 @@ export class TitanRig {
     // Use the same approach either side of the health change. The
     // last few degrees of the swing continue into the first held frame.
     const wide = pose.hp - (t < 0 ? 1 : 0) >= 5 ? 2.41*load : 0;
-    const overhead = (flick ? 1.65 : carry ? 1.21 : 0)*roundSkater(t);
+    // The first grabs send the board almost level with the palm. Start
+    // lifting the elbow earlier and let the wrist follow one smooth arc
+    // over the rider before the little finger closes around the cheek.
+    const overhead = flick ? 1.98*smooth(t,-.137,-.048)*(1-smooth(t,-.048,.003))
+      : carry ? 1.21*roundSkater(t) : 0;
     const press = Math.abs(pose.recoil.tissue.x);
     const spring = this.amplitude.fore;
     const bank = flick ? underChin(t) : 0;

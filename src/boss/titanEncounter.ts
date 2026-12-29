@@ -755,7 +755,7 @@ export class TitanEncounter implements BossEncounter {
       const y = focus.y-(grab ? .835 : 1.77)-1.95*lower + cross*(grab ? .7 : 1.72);
       const slide = (carry ? 3.41+7.06*pan : 8.71-7.89*pan) +
         (carry ? 4.7 : grab ? 7.6 : toss ? 3.6 : 9.9)*cross;
-      const tilt = carry ? 26.35 : grab ? 21.4+4.8*cross :
+      const tilt = carry ? 26.35 : grab ? 21.4+10.6*cross :
         toss ? .83+11.46*cross : -6.84+16.32*cross;
       return push(k,focus.x+side*(4.5-5.35*pan),y,grab ? -5.39 : -2.21,
         carry ? 18.12 : 18.8,28.2-11.05*portrait,28.1-1.29*cross,side*slide,tilt);
