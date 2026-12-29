@@ -1,7 +1,7 @@
 // A tie, a roll and ONE: he hangs on the rope for one beat, kicks four times from wall to wall, a quarter-beat apart, and runs out under the kite. The first peak of the course.
 import { columns, keep, slab } from './page.mjs';
 import { clamp, shade } from '../kit.mjs';
-import { PAINT, arrows, dial, painted, rgb, shine } from '../look.mjs';
+import { PAINT, dial, painted, rgb, shine } from '../look.mjs';
 export const title = 'Rope, roll and up';
 export function lay(line) {
   line.go(13).step(13.6).mark('terrace').go(17);
@@ -64,7 +64,7 @@ export function draw(c) {
 
 /** The basket: a deck, and a low side on the two edges nobody crosses. */
 function basket(c) {
-  const b = painted([4, .6, 4], { side: c.C.moving, top: '#3cc8d0', lip: c.C.edge, marks: arrows(3.2, 3.2, 'z') }), [T, L] = [c.C.moving, '#3cc8d0'].map(rgb);
+  const b = painted([4, .6, 4], { side: c.C.moving, top: '#3cc8d0', lip: c.C.edge }), [T, L] = [c.C.moving, '#3cc8d0'].map(rgb);
   // (its own x runs across the course to the right, its own z back down it)
   for (const [x0, x1, z0, z1] of [[-2, -1.85, -2, 2], [-2, 2, 1.85, 2]]) { const y0 = .3, y1 = 1.2, P = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]], quad = (q, k) => { const n = b.vertices.length / 3; for (const v of q) { b.vertices.push(...v); b.colors.push(...k); } b.indices.push(n, n + 1, n + 2, n, n + 2, n + 3); };
     P.forEach(([x, z], i) => { const [u, w] = P[(i + 1) % 4]; quad([[x, y0, z], [u, y0, w], [u, y1, w], [x, y1, z]], T); }); quad(P.map(([x, z]) => [x, y1, z]), L); }

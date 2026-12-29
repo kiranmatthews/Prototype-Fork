@@ -49,9 +49,8 @@ function road(c) {
   c.floor('The high road', LAST, kick, { w: 10, thick: .9 }).plank('The kicker', kick, END, { w: 9, y: 0, to: LIP, thick: 1.2, color: c.C.step });
   c.floor('Beside the kicker', kick - 2, END, { u: 6.8, w: 4.6, y: 0, thick: .9 }); // (the slow way: from here he walks over the dam)
   c.course.group = c.id; c.course.ground('Rock inside the high road', c.from + LAST + 1, c.from + kick - 2, { edge: () => [4.9, 7.6], depth: 1, color: PAINT.rockHigh, y: s => c.line.h(s) - 1, extra: { edgeGrinding: false } });
-  // light: along the drop, at the lips he leaves in time, and the way up the kicker with the place where he lets go
+  // light: along the drop, at the lips he leaves in time, and on the kicker the place where he lets go
   c.put(lit(c, 'Edge over the night', 14, LEAPS[0], -4.8), lit(c, 'Edge over the night', LAST, kick, -4.8), lit(c, 'Lip of the brink', LEAPS[0] - .5, LEAPS[0] - .02, 0, { w: 10 }), lit(c, 'Lip of the kicker', END - .5, END - .02, 0, { w: 9, y: up }), lit(c, 'Let go here', END - 3.2, END - 2.5, 0, { w: 7.4, y: up, hex: PAINT.mark }));
-  c.put(faces('Up and over', [2.5, 5.7, 8.9].flatMap(d => [-1, 1].map(e => { const at = (s, u) => c.p(kick + d + s, e * u, { y: up(kick + d + s) }), q = [at(0, 2.6), at(.9, 2.6), at(2.5, 0), at(1.6, 0)]; return [PAINT.stripe, ...(e > 0 ? q : q.reverse())]; })), shine(PAINT.stripe)));
 
   c.checkpoint(7, { u: -1.4, nm: 'Checkpoint · Over the flue' }).lamp(7).checkpoint(75, { nm: 'Checkpoint · Before the brink' }).checkpoint(141, { u: -.5, nm: 'Checkpoint · On the first stone' }).checkpoint(343, { u: -.4, nm: 'Checkpoint · The highest ground' });
   c.add('platform', 'Unseen ground under the checkpoint', 143, 0, { y: TOPS[1] - .2, s: [3, .4, 8], yaw: c.yaw(141), invisible: true, edgeGrinding: false }); // (its stone is not there yet for whoever is set down here by a skip)

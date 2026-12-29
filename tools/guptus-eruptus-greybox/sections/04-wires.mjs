@@ -52,6 +52,8 @@ export function draw(c) {
 
   // --- the forecourt ---
   ground(c, 'Forecourt', YARD, END, { left: inside, right: 5.5, y: TOP, thick: 3, front: false });
+  // Soft ash takes the speed off whoever comes from the wire on his board, as sand does; it is a walk from there to the sill, and he leans on that instead of crashing into it.
+  c.floor('Ash before the tube', YARD + 4, 136, { w: 10.6, y: TOP + .03, thick: .5, color: '#6a6f8c', groundSpeedLimit: 6, edgeGrinding: false });
   rock(c, 'Forecourt, the wall under its lip', [[YARD, -5.45], [YARD, 5.45], [YARD + 1, 5.45], [YARD + 1, -5.45]], TOP - 2.98, TOP - .02);
   organ(c, 'Kerb of the forecourt', YARD + .4, END - 8, { u: 5.6, side: 1, foot: TOP - 18, head: TOP + .55, rough: .45, wide: 2.2 });
   fence(c, 'Kerb of the forecourt, unseen', YARD, END - 7, { u: 5.5, side: 1 });
