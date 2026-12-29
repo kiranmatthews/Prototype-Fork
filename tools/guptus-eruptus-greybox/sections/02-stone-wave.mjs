@@ -1,6 +1,7 @@
 // A wave runs up a causeway of basalt at exactly his running pace. He stays on its crest; from the trough the next column is a wall. Then the tune, as five missing columns.
 import { BEATS, KNOCKS, LEAPS } from './tune.mjs';
 import { range } from '../kit.mjs';
+import { river } from '../look.mjs';
 export const title = 'The stone wave';
 export function lay(line) { line.go(28.8, { rise: 6.1 }).mark('kerb').go(72, { rise: 14 }); }
 
@@ -13,8 +14,11 @@ export function draw(c) {
   // The first eight run over a dry trench: there he may stumble as often as he likes. The kerb is the conductor: only the crest carries him over it.
   c.floor('Trench under the dry keys', 0, kerb, { w: 10, y: low(0), thick: 1, color: DRY, edgeGrinding: false });
   c.block('Kerb', kerb - .15, { w: 6, deep: .3, y: -6, h: 6 + mid(kerb) + .4 * STROKE, edgeGrinding: false });
-  // Whoever misses one of the first two leaps stands on dry stone, where the next key fetches him once a bar. Under the last three it burns.
-  for (const [i, s] of missing.slice(0, 2).entries()) c.plank(`Dry floor in gap ${i + 1}`, s - 1.2, s + KEY + 1.2, { w: 7, y: low(s) - .24, to: low(s + KEY) + .24, thick: 1, color: DRY, edgeGrinding: false });
+  // Behind it the columns stand in the bed of a stream. Whoever misses one of the first two leaps stands on dry stone, where the next key fetches him once a bar. Under the last three it burns.
+  const bed = (nm, a, b, under, extra) => c.plank(nm, a, b, { y: low(a) - under, to: low(b) - under, ...extra }), scenery = { solid: false, solidSides: undefined };
+  bed('Dry bed', kerb, fire, .06, { w: 10, thick: 7, color: DRY, ...scenery }); bed('Bed of the lava', fire, end, .4, { w: 12, thick: 7, color: c.C.rock, ...scenery });
+  for (const [i, s] of missing.slice(0, 2).entries()) bed(`Dry floor in gap ${i + 1}`, s - 1.2, s + KEY + 1.2, 0, { w: 5.9, thick: 1, color: DRY, edgeGrinding: false });
+  c.put(...river('Lava under the wave', range(end, fire, -7).concat(fire).map(s => [...c.p(s, 0, { y: low(s) + .1 }), 10])));
   for (const s of range(fire + .9, end - .9, 1.8)) c.pit('Lava under the keys', s - .9, s + .9, { w: 12, y: mid(s) - .75 * STROKE - .25, seen: false });
   c.voice(62, KNOCKS(CREST + missing[0] / PACE)); // on the crest he leaps as he hears them
   c.boxes(-4.4, 'www', { u: -3.2, along: true, nm: 'While he watches the wave' });
