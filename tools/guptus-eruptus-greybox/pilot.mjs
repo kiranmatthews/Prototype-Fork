@@ -81,12 +81,17 @@ export class Rider {
     const { options } = this.run_, go = jump => still ? { jump } : this.forward(mark + 9, u, { jump }), shift = this.run_.slip();
     if (at !== undefined && options.slow && !this.leg.flow && !this.board && this.on === 'ground' && at - this.s > .5) { yield* this.run(Math.max(this.s, at - 4.5), { u }); yield* this.stand(.5); }
     this.say(`jump at ${at === undefined ? 'once' : round(at)} (hold ${hold}${double ? `, double after ${double}` : ''})`);
-    const mark = at ?? this.s, limit = Math.abs(mark - this.s) / 4 + 3; let n = 0;
-    while (at !== undefined && this.s < mark - (hold + .5 - shift) * this.speed * DT) { if (++n * DT > limit) this.fail(`never came to the mark, stood at ${round(this.s)}`); if (this.on !== 'ground') this.fail(`off the ground before the mark, at ${round(this.s)}`); yield* this.hold(this.forward(mark + 9, u, { jump: false })); }
+    const mark = at ?? this.s, limit = Math.abs(mark - this.s) / 4 + 3; let n = 0, over = 0;
+    while (at !== undefined && this.s < mark - (hold + .5 - shift) * this.speed * DT) {
+      if (++n * DT > limit) this.fail(`never came to the mark, stood at ${round(this.s)}`);
+      // An unsteady finger may be late: the game takes the press for another .28 s after he has run off the edge.
+      if (this.on !== 'ground' && (this.on !== 'air' || shift <= 0 || ++over * DT > .28)) this.fail(`off the ground before the mark, at ${round(this.s)}`);
+      yield* this.hold(this.forward(mark + 9, u, { jump: false }));
+    }
     for (n = 0; n < hold; n++) yield* this.hold(go(true));
     yield* this.hold(go(false));
     for (n = 0; this.on === 'ground'; n++) { if (n > 4) this.fail('Jump did not lift him'); yield* this.hold(go(false)); }
-    this.run_.mark('jump'); if (double) yield* this.second(double, { u, to: mark + 9 });
+    if (over && this.p.vVel <= 0) this.fail(`pressed too late, ${round(over * DT)} s after the edge`); this.run_.mark('jump'); if (double) yield* this.second(double, { u, to: mark + 9 });
     if (land) return yield* this.land({ u, to: mark + 30, spin, want, by });
   }
   /** The second jump of a flight, `after` frames from now. */
