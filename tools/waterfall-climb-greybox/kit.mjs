@@ -41,8 +41,15 @@ export function reach(level, origin, side = false) {
     };
     return { p, s, pts: [...stations.map(d => edge(d, -w / 2)), ...stations.reverse().map(d => edge(d, w / 2))] };
   }
-  const block = (nm, a, b, y, w, u = 0, h = 2, color = stone) =>
-    add('platform', nm, { ...slab(a, b, y - h / 2, w, u, h), tex: 'solid', color });
+  function block(nm, a, b, y, w, u = 0, h = 2, color = stone) {
+    const shape = slab(a, b, y - h / 2, w, u, h);
+    if (!shape.pts) return add('platform', nm, { ...shape, tex: 'solid', color });
+    // A drawn platform has only a ride surface. Use the same outline as
+    // a solid block so the entire curved face can stop a fall or take a
+    // wallplant. Match the quarter-metre lip of a rectangular platform.
+    shape.p[1] = y - h;
+    add('wall', nm, { ...shape, collisionHeight: h - .25, tex: 'solid', color });
+  }
   // A single collision volume down to the water. Paint the sides below the cap
   // without adding a second grindable rim or a lip to catch a hanging player.
   function rock(nm, a, b, y, w = 7, u = 0, bottom = y - 2.4, color = stone) {

@@ -22127,3 +22127,47 @@ into the offline skin fitter. The slap timing now lives with the
 visual effect. The focused fight test starts the fitter outside its
 browser shims and checks all 56 bind matrices against the joint list
 used in the game.
+
+## 2026-12-29 — Limewire Lakes, catching the edge
+
+**About 19 minutes from request to the first playable fixes** (06:29:47
+to 06:48:52 UTC). The replay showed a jump ending in the water at 37.8
+seconds. The next lily was 80 cm away. Its rim came within reach on the
+same step that crossed the pool surface, and the pool won.
+
+Limewire Lakes now checks that last reach before a fall. A catch still
+needs an open face, room for the body and a top to climb onto. On the
+cliffs the grip follows the play plane so a round leaf cannot turn the
+player into a lane boundary. The recorded approach now catches Its Wake.
+Four short tests cover the two kinds of leaf on foot and an approach on
+the board. Two falls out of reach still cost a life.
+
+The two moss channels produced 29 changes between running and sliding on
+the recorded pass. Holding the slide pose across short, shallow triangles
+reduced that to three. The paths agreed to within a millimetre. The 39
+curved blocks now have solid sides with their original footprints. Both
+the foot kick and board wallplant worked at Lock Landing, Falling Sky and
+the overlook.
+
+The view stays square to the cliff through the crystal climb. Moving
+the rope and its fruit 1.5 m left keeps the rider clear of the live stack
+for a full swing at the knot. At the old position a hanging rider now
+detonates the Nitro even at rest. A protected rider survives the blast.
+
+The browser exposed a difference between the test pilot and the playable
+character. The pilot hopped at the end of the pull-up. The character
+planted both feet on the flower and missed the spring. A climb onto a
+moving spring now takes the usual landing check. Both finishes are in
+the contact test.
+
+The keyboard line took all 12 downhill boxes on the board and finished
+with 128 main boxes and the crystal. The timed line earned gold in
+3:05.23. Deliberately missing the second rail in Chromium cost one
+reserve and returned the rider to Salmon Run. Six stone approaches
+ended on their intended ledges. Four approaches to the live Nitro
+frame cost a life each before pickup.
+
+The final MAX/native browser run linked three distinct bars, cleared
+all 27 Nitro with the TNT, took the rope and reached the gate with the
+crystal and no console errors. The focused movement checks, level
+checks, production build and release-size check passed.

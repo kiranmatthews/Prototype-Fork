@@ -16,9 +16,13 @@ By the time the player reaches the mill, the place to brake is another moving le
 | Green leaf | Ride it. Broken lines on the water show the ferry's path. Arrows round an island show the current. |
 | Pink leaf with a gold centre | It springs on contact. For extra height, press Jump again on the way down and hold through contact. |
 | Silver rail on orange floats | Grind it. Look for rings at Kingfisher and a low opening under the far bank at Salmon Run. Release Jump at the double orange band. |
-| Sandstone | Dry footing. Look for the next boat, line up a jump or brake the board here. |
+| Sandstone | Dry footing. Brake the board here. On the high faces, press Jump at contact to kick off or wallplant, including on the bends. |
 | Orange door | Spin by the hinge to drop a bridge. Jump and spin for a raised hinge. |
 | Blue pool | A fall costs a life in Classic. The pale vertical sheets behind the ledges mark the falls. |
+
+If you come up just short of a moving leaf, keep aiming at its rim. Release
+Grind so your hands are free. Once you're hanging, press Jump again to pull
+up. A pink leaf still springs you into the air on the way up.
 
 ## Linking the floating rails
 
@@ -94,15 +98,18 @@ of the eight, jump in and hit the `!` to fill the outlines on the upper island. 
 leaf out. Check the left side of the stone between the circles for another three boxes.
 The switch and its five targets share group 113. Falling before the next checkpoint resets them.
 
-**Eye of the falls.** Walk down the steps under the two gold balconies. Jump onto the
+**Eye of the falls.** The view stays side-on from Salmon Run through the climb.
+Walk right down the steps under the two gold balconies. Jump onto the
 pink leaf and hold Jump through contact. Steer back left to land on the sandstone end
 of the lower balcony. Jump onto the red TNT and use the rebound to get back onto
 the sandstone. Wait there through the three-second fuse and the blast.
 
 The blast trips the green switch inside the lower stack. That clears the 11 Nitro
 beside the rope and all 16 around the crystal, including its roof and floor.
-Jump left over the spent switch to grab the rope, or land on its metal lid and jump
-from there. Hold **Up** to climb. Jump right near the top, walk through the crystal
+Double jump left over the spent switch to grab the rope, or land on its metal
+lid and jump from there. The knot swings clear of the live stack. Touching
+Nitro still sets it off while hanging. Hold **Up** to climb.
+Jump right near the top, walk through the crystal
 and jump right again onto the same pink leaf.
 Ride the bounce to the far bank. Both routes feed into the narrow moss shelf beyond it.
 
@@ -131,7 +138,10 @@ lane nodes affects steering. The six named views change framing only.
 Keep a leaf's top 0.52 m above the pool. A mover takes its top height in `p.y`.
 The 0.68 m skirt sits 0.16 m below the waterline. The water sheet is level with the
 top of its pit, 0.25 m above the pit's `p.y`. Check both ends of the leaf's travel
-before raising the next pool.
+before raising the next pool. The level's `ledgeAssist` is 0.6. On the step
+that crosses the waterline, the game checks for a reachable lip and room
+to climb before charging a fall. Give curved rock the same outline on top
+and down the sides using a polygon wall with its base at the riverbed.
 
 On a rail, enable **float downstream** (`floating: true`). Set the travel axis to X
 or Z and use **reverse travel** for a negative current. Place the bar 1 m above the
@@ -169,6 +179,7 @@ From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with 
 | `--from=3 --to=3 --entry=-12` | Start the Kingfisher run-up 12 frames early and take both bars. |
 | `--from=15 --to=15 --entry=75` | Start the Salmon Run approach 1.25 seconds late and reach the overlook in three grinds. Use `--entry=-75` for an early start. |
 | `--sealed` | Start just outside each side of the crystal frame and check that contact with live Nitro prevents pickup. |
+| `--contacts` | Catch and climb four moving rims, miss two, kick and wallplant off stone, cross a moss bank and check the side view, rope clearance and Nitro contact. |
 | `--from=16 --to=16 --all --keys` | Light the fuse, clear the Nitro, climb the rope and rejoin the course with the crystal. |
 | `--from=11 --to=12 --board` | Board carve into the right lane, dismount and ferries. Add `--all` for the cargo lane. |
 | `--keys --high --clock=1.4` | Digital directions, a held fountain chain and a different starting phase |

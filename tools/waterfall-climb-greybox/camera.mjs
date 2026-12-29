@@ -93,9 +93,9 @@ export function cameras(level) {
   view('Kingfisher · crossing the current', 202, 266, 14, 18, 51, 16, 0, 5.6, 20);
   view('Petals and the lip', FALLS + 5, FALLS + 285, 9, 33, 41, 20, .29, 3.6, 9);
   view('Window · see the far rim', MILL + 353, UPPER + 21, 88, 25, 51, 28, .11, 6.65, 13);
-  // Look a little upstream. The turn reveals the source of the bars,
-  // then frames the spring, fuse and crystal together from the overlook.
-  view('Eye · keep the balcony', CROWN + 5, CROWN + 174, 31, 40, 46, 20, .25, 8, 10);
+  // Look square at the play plane through the bars, the jump back to the
+  // fuse and the climb. From the overlook the full cage fits above him.
+  view('Eye · keep the balcony', CROWN + 5, CROWN + 174, 0, 53, 42, 20, .21, 1.3, 2.4);
   view('Two doors · falling slide', LOCK + 171, LOCK + 269, -11, 20.5, 54, 23, 0, 5.2, 16);
   view('Fountain · three flights', FOUNTAIN + 255, FOUNTAIN + 433, 7, 37, 39, 19, .32, 4.2, 8);
 }

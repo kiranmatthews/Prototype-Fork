@@ -45,17 +45,20 @@ export function crown(level) {
   // Close the pickup itself on all four sides in the side-on play plane.
   // After the blast it floats one box above the gold floor, in walking reach.
   boxes('Eye · crystal cage', 102.4, 110.35, 0, ['NNNNN', 'N   N', 'N   N', 'N   N', 'NNNNN']);
+  // Leave the whole swing, including the rider at the knot, clear of
+  // the live stack. The jump from the shelf still goes left, then up.
+  const braid = 92.4;
   add('wallpath', 'Eye · rope beam', {
-    p: point(93.9, 113.38, -12.7), pts: [[0, 0], [0, 12.7]], w: .68, rise: .44,
+    p: point(braid, 113.38, -12.7), pts: [[0, 0], [0, 12.7]], w: .68, rise: .44,
     curve: 'corner', solid: false, tex: 'solid', color: '#896039',
   });
-  add('ropeswing', 'Eye · climb the braid', { p: point(93.9, 113.55), len: 9, amp: .1, speed: 1.2 });
+  add('ropeswing', 'Eye · climb the braid', { p: point(braid, 113.55), len: 9, amp: .1, speed: 1.2 });
   add('crystal', 'Inside the eye', { p: point(102.4, 110.35 + grid) });
   fruit([93.4, 95.8], [98, 94.4], [103, 93], [107, 94.5], [111, 93], [112.3, 96],
     [114.1, 98.5], [116.1, 100], [118.4, 100], [121, 97.85]);
   fruit([110, 97], [109, 100.5], [107.2, 103.5], [105.3, 104.25],
-    [95.6, 104.7], [93.9, 105.6], [93.9, 108], [93.9, 110.4],
-    [95, 112.65], [97.4, 112.9], [98.75, 111.25]);
+    [94.9, 104.7], [braid, 105.6], [braid, 108], [braid, 110.4],
+    [94.65, 112.65], [97.4, 112.9], [98.75, 111.25]);
   rock('The far side of the eye', 117.8, 131, 96.35, 6, 0, 84);
   boxes('Side of the eye', 123.4, 96.35, 0, ['ww', 'w']);
   pool('The hanging shelf', 123, 164, 95.15);
