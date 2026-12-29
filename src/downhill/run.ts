@@ -57,7 +57,7 @@ export class DownhillRun implements DownhillPlace {
     this.shaved = -9; this.heading = 1; this.stood = -1;
   }
 
-  locate(x: number, z: number): RoadSpot { return this.road.locate(x, z, this.spot.s, this.spot); }
+  locate(x: number, z: number, y?: number): RoadSpot { return this.road.locate(x, z, this.spot.s, this.spot, 45, y); }
 
   /** Thrown sideways or folded down: what keeps a line of tricks alive on a hill, as two wheels do on the flat. */
   get lineHeld(): boolean { return this.weight > 0 && (this.ride.sliding || this.ride.tuck > .45); }
@@ -81,6 +81,7 @@ export class DownhillRun implements DownhillPlace {
   /** He is over the line, on the road or on the twenty metres of ground on either side of it. */
   finished(x: number, z: number): boolean {
     const { s, u } = this.locate(x, z);
+    if (this.road.data.fatalEdges) return s >= this.road.finish && Math.abs(u) <= this.road.halfWidth + .4 && !this.fall.active;
     return s >= this.road.finish && Math.abs(u) < this.road.halfWidth + 20 && !this.fall.lost;
   }
 

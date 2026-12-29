@@ -424,9 +424,11 @@ export class DownhillEffects {
       this.broke = true;
       for (let n = Math.round(LOOK.breakaway * pace); n > 0; n--) this.wheelDust(wheels[n & 1 ? first : second], .5, 0, dt);
     } else if (ride.depth < .04) this.broke = false;
-    if (hard > .02) for (let n = 0; n < 2; n++) {
+    // Even a straight run lifts a thin trail of earth from an unpaved road.
+    const dust = road.data.surface === 'dirt' ? Math.max(hard, pace * .09) : hard;
+    if (dust > .02) for (let n = 0; n < 2; n++) {
       const wheel = wheels[n ? second : first];
-      if (wheel.down) for (let left = this.count(n, (LOOK.wheel[0] + LOOK.wheel[1] * v) * Math.min(1, hard * 2.2), dt); left > 0; left--) this.wheelDust(wheel, hard, Math.random(), dt);
+      if (wheel.down) for (let left = this.count(n, (LOOK.wheel[0] + LOOK.wheel[1] * v) * Math.min(1, dust * 2.2), dt); left > 0; left--) this.wheelDust(wheel, dust, Math.random(), dt, road.data.surface === 'dirt');
     }
 
     // The broken edge throws up what it is made of.
@@ -448,11 +450,11 @@ export class DownhillEffects {
     this.glove(dt, v, rider);
   }
 
-  private wheelDust(wheel: { at: THREE.Vector3; was: THREE.Vector3 }, hard: number, back: number, dt: number): void {
+  private wheelDust(wheel: { at: THREE.Vector3; was: THREE.Vector3 }, hard: number, back: number, dt: number, dirt = false): void {
     this.between(wheel.was, wheel.at, 1 - back);
     this.fly.copy(this.going).multiplyScalar(any(LOOK.carried)); this.scatter(1.25, .05, .6);
     const big = .5 + .5 * hard;
-    this.dust.raise(this.at, this.fly, this.normal, any(LOOK.wheelLife) * (.6 + .4 * hard), any(LOOK.wheelFrom), any(LOOK.wheelTo) * big, any(LOOK.wheelThick) * (.35 + .65 * hard), DUST + .22 * Math.random(), back * dt);
+    this.dust.raise(this.at, this.fly, this.normal, any(LOOK.wheelLife) * (.6 + .4 * hard), any(LOOK.wheelFrom), any(LOOK.wheelTo) * big, any(LOOK.wheelThick) * (.35 + .65 * hard), (dirt ? .55 : DUST) + .22 * Math.random(), back * dt);
   }
 
   /** The hand on the road: a thread of dust, and now and then a stone strikes fire from it. */

@@ -68,7 +68,7 @@ export class RoadFall {
 
   /** `drop` metres below the road and `out` metres past its edge, on a bank that is `steep` or not; `rising` once he
    * has begun to get up. Says when the picture should start to go, and when it has gone. */
-  step(dt: number, drop: number, out: number, steep: boolean, pressed: boolean, rising: boolean): 'falling' | 'losing' | 'gone' {
+  step(dt: number, drop: number, out: number, steep: boolean, pressed: boolean, rising: boolean, fatal = false): 'falling' | 'losing' | 'gone' {
     if (this.age < 0) return 'falling';
     this.age += dt;
     this.hurried ||= pressed && this.age > .25;
@@ -76,7 +76,7 @@ export class RoadFall {
       this.dark += dt;
       return this.dark >= ROAD_FALL.dark ? 'gone' : 'falling';
     }
-    const away = drop > ROAD_FALL.deep || out > ROAD_FALL.wide || steep && drop > ROAD_FALL.bank;
+    const away = fatal || drop > ROAD_FALL.deep || out > ROAD_FALL.wide || steep && drop > ROAD_FALL.bank;
     if (away && (rising || this.age >= (this.hurried ? ROAD_FALL.hurried : ROAD_FALL.watch)) || this.age >= ROAD_FALL.longest && !rising) {
       this.lost = true;
       return 'losing';
