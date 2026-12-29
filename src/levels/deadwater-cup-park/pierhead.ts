@@ -469,12 +469,12 @@ function ninth(z: Zone): void {
       w.put('Barrel', 'track', all([skin(arc.map(([q, up]) => [[x - 4.4, up, q], [x + 4.4, up, q]] as Point[]), [0, -1, 0]), ...[-1, 1].map(e => patch(arc.map(([q, up]): V => [x + e * 4.4, up, q]), [e, 0, 0])),
           patch([[x - 4.4, y, end + R], [x + 4.4, y, end + R], [x + 4.4, y, end - R], [x - 4.4, y, end - R]])]), SEEN); }
   });
-  // THE HINGE: two cheeks of rusty steel on legs in the sea, and the pins it turns on. (They stand beside the road, and lower than its rails)
+  // THE HINGE: two cheeks of rusty steel on legs in the sea, and the pins it turns on. (They stay under the road: everybody turns right as soon as he is off the arm, and that way goes over one of them)
   for (const e of [-1, 1]) {
-    const a = x + e * 5.1, y = road(end); z.put('Hinge', 'ninth', all([beam([a, y - 4.6, end + .2], [a, y + 1.5, end + .2], 1.1, 3.4), beam([a, y - 4.4, end - 1.6], [a + e * .9, SEA - 1.6, end - 2.2], .9, .9),
+    const a = x + e * 5.1, y = road(end); z.put('Hinge', 'ninth', all([beam([a, y - 4.6, end + .2], [a, y - .24, end + .2], 1.1, 3.4), beam([a, y - 4.4, end - 1.6], [a + e * .9, SEA - 1.6, end - 2.2], .9, .9),
           beam([a, y - 4.4, end + 1.6], [a + e * .9, SEA - 1.6, end + 2.2], .9, .9)]), { rock: true });
-    z.put('Hinge pins', 'rust-dark', all([disc([a + e * .55, y, end], [e, 0, 0], 1.5, .3, 9), disc([a - e * .55, y, end], [-e, 0, 0], 1.5, .24, 9)]), SEEN);
-    z.put('Hinge pins', 'brass', disc([a + e * .84, y, end], [e, 0, 0], .6, .2, 8), SEEN);
+    z.put('Hinge pins', 'rust-dark', all([disc([a + e * .55, y - 1.8, end], [e, 0, 0], 1.4, .3, 9), disc([a - e * .55, y - 1.8, end], [-e, 0, 0], 1.4, .24, 9)]), SEEN);
+    z.put('Hinge pins', 'brass', disc([a + e * .84, y - 1.8, end], [e, 0, 0], .6, .2, 8), SEEN);
   }
   z.put('Hinge', 'ninth', beam([x - 5, road(end) - 3.95, end + .2], [x + 5, road(end) - 3.95, end + .2], 4.4, 1.1), SEEN);
 }
@@ -513,7 +513,7 @@ const lipAt = (list: readonly (readonly [x: number, high: number, q: number])[])
 const WEATHER: Curve = lipAt([...row(12, (i): [number, number, number] => { const R = 20.6, a = C.lerp(38, 90, i / 11) * RAD; return [-9.36 + R * (Math.cos(38 * RAD) - Math.cos(a)), 3, -142.4 - R * (Math.sin(a) - Math.sin(38 * RAD))]; }),
     /* (both are highest where the deck falls away under them: who only leant on them there went over the top) */
     [9.2, 3, -150.31], [12, 3.1, -150.31], [14, 3.4, -150.31], [16, 4, -150.31], [18.4, 4.4, -150.31], [21, 4.3, -150.31], [24, 4, -150.28], [26.6, 3.7, -150.1], [29, 3.5, -149.8], [31.4, 3.3, -149.45], [33.5, 3.1, -149.1]]),
-  LEE: Curve = lipAt([[4.96, .1, -138.46], [5.9, 1, -138.46], [7, 1.9, -138.46], [8.4, 2.5, -138.46], [10.2, 2.9, -138.46], [12, 3.1, -138.46], [14, 3.4, -138.46], [16, 4, -138.46], [18.4, 4.4, -138.46], [21, 4.2, -138.46], [24, 3.8, -138.5], [26.6, 3.4, -138.6], [29, 3.1, -138.9], [31.4, 3, -139.2], [33.8, 3, -139.3], [36.3, 2.9, -139.3], [38.8, 2.9, -139.3], [41, 2.6, -139.2], [43, 2, -139.1], [45, 1, -139], [46.4, .1, -138.9]]);
+  LEE: Curve = lipAt([[5.1, .05, -136.5], [6.4, .75, -137.02], [7.8, 1.6, -137.62], [9.2, 2.3, -138.12], [10.6, 2.8, -138.4], [12.2, 3.1, -138.46], [14, 3.4, -138.46], [16, 4, -138.46], [18.4, 4.4, -138.46], [21, 4.2, -138.46], [24, 3.8, -138.5], [26.6, 3.4, -138.6], [29, 3.1, -138.9], [31.4, 3, -139.2], [33.8, 3, -139.3], [36.3, 2.9, -139.3], [38.8, 2.9, -139.3], [41, 2.6, -139.2], [43, 2, -139.1], [45, 1, -139], [46.4, .1, -138.9]]);
 /** A wall of ply to ride, upright at its lip, of few rows (a level pays by the corner). */
 function quarter(z: Zone, name: string, lip: Curve, down: 'left' | 'right', floor: (p: Point) => number, rows = 7, flat = .96, least = 1.5): void {
   const way = C.sideways(lip, down), cols = lip.points.map((p, i) => { const y = floor(p), high = Math.max(.02, p[1] - y), s = section(high, Math.max(least, high * flat), 0, 90), top = Math.max(s.length * .5, s.length - .3);
@@ -537,7 +537,7 @@ function dutchman(z: Zone): void {
       for (const [i, x] of xs.entries()) { run.push(x); if (!k && i + 1 < xs.length && without((x + xs[i + 1]) / 2)) end(); } end(); }
   };
   // (in the south two gaps in her bulwark: the ninth arm comes in by one, the mast that fell across leaves by the other)
-  const gaps = [[-8.8, 5.4]] as const, open = (x: number): boolean => gaps.some(([a, b]) => x > a && x < b), AFT = [-21.5, -18, -14, -9.4, -8.8, -3, 1, 5.4, 9, 12, 15, 18, 21, 24, 27, 30, 33.6],
+  const gaps = [[-8.8, 9]] as const, open = (x: number): boolean => gaps.some(([a, b]) => x > a && x < b), AFT = [-21.5, -18, -14, -9.4, -8.8, -3, 1, 5.4, 9, 12, 15, 18, 21, 24, 27, 30, 33.6],
     BOW = [39.4, 42, 45, LIP, 50.5, 53, 55.4, 57.6, 59.4, 60.6];
   for (const e of [-1, 1]) { strakes(AFT, e > 0 ? LEEWARD : RAIL, e, { last: 11 + e }, e > 0 ? open : undefined); strakes(BOW, BOWS, e, { first: 23 + e }); }
   // the bulwark inside, and its cap
@@ -547,7 +547,7 @@ function dutchman(z: Zone): void {
     { const a = xs.map((x): Point => [x, told(line, x) + .02, mid + e * half(x)]), b = xs.map((x): Point => [x, told(line, x) + .02, mid + e * (told(BEAM, x) + .12)]);
     z.put('Caps', paint, net(xs.map((_, i) => [plus(a[i], [0, -.14, -e * .06]) as Point, plus(a[i], [0, .06, -e * .06]) as Point, plus(b[i], [0, .06, 0]) as Point, plus(b[i], [0, -.14, 0]) as Point]), e < 0 ? 1 : -1,
         (c, r) => [xs[c], r]), SEEN); return C.curve(xs.map((x, i): Point => [x, a[i][1] + .06, (a[i][2] + b[i][2]) / 2])); };
-  const NORTH = AFT.filter(x => x > -9.5), EAST = AFT.filter(x => x > 5.3), forward = [39.4, 41, 43, 44.8, 46.2, 47.3, LIP], prow = [LIP, 51, 54, 57, 59.6],
+  const NORTH = AFT.filter(x => x > -9.5), EAST = AFT.filter(x => x > 8.9), forward = [39.4, 41, 43, 44.8, 46.2, 47.3, LIP], prow = [LIP, 51, 54, 57, 59.6],
     inward = (x: number): number => x < LIP + .1 ? 6 : Math.max(.1, told(BEAM, x) - .3);
   /** A place on her side, a hand's breadth within it, at some height: by the station it hangs from (her stem falls away forward). */
   const within = (x: number, e: number, y: number): Point => { let k = 1; while (k < 4 && side(x, e, k, BOWS)[1] > y) k++;
@@ -556,12 +556,12 @@ function dutchman(z: Zone): void {
   inside(NORTH.filter(x => x < 5), RAIL, -1); for (const e of [-1, 1]) inside([27, 30, 33.6], RAIL, e, undefined, SEEN); capped(NORTH, RAIL, -1, 'spray-black', x => x > 5 && x < 28 ? 5.92 : 6);
   for (const e of [-1, 1]) { inside(forward, BOWS, e); z.put('Bulwark', 'hull', skin(prow.map(x => [within(x, e, FORE - .3), [x, told(BOWS, x), mid + e * inward(x)] as Point]), [-.4, 0, -e]), { rock: true });
     capped([...forward, ...prow.slice(1)], BOWS, e, 'spray-black', x => x < LIP + .1 ? 6 : inward(x)); }
-  capped(EAST, LEEWARD, 1, 'rail', x => x < 28 ? 5.95 : 6);
+  capped(EAST, LEEWARD, 1, 'rail', x => x < 11 ? 6.36 : x < 28 ? 5.95 : 6); // (where the lee wall comes round to it, it is a mere edge)
   // (the ends of her two halves are closed with what broken planks there are; along the open side a plank covers the frames)
   for (const [x, line, way, seed] of [[33.6, RAIL, 1, 11], [39.4, BOWS, -1, 23]] as const) for (const e of [-1, 1]) {
     const o = [0, 1, 2, 3, 4].map(k => { const p = side(torn(x, seed + e, Math.min(3, k)), e, k, line); return p; }), i = o.map((p): Point => [x, Math.max(p[1], way > 0 ? wash - .2 : -99), inner(e)]);
     z.put('Hull ends', 'timber', skin([o, i], [way, 0, 0]), SEEN); }
-  z.put('Caps', 'spray-black', skin([-8.8, -3, 1, 5.4].map(x => [[x, top + .01, south - .06], [x, top + .01, side(x, 1, 1, RAIL)[2] + .06], [x, top - .34, side(x, 1, 1, RAIL)[2] + .06]] as Point[]), [0, 1, 1]), SEEN);
+  z.put('Caps', 'spray-black', skin([-8.8, -3, 1, 5.4, 9].map(x => [[x, top + .01, south - .06], [x, top + .01, side(x, 1, 1, RAIL)[2] + .06], [x, top - .34, side(x, 1, 1, RAIL)[2] + .06]] as Point[]), [0, 1, 1]), SEEN);
   // her gun ports: every one open, black lids up, and behind each a light that nobody lit
   const ports: Surface[] = [], lids: Stand[] = []; for (const [xs, line] of [[[-16.4, -12, -7.2, -2.6, 2, 6.6, 11, 15.2, 19.4, 23.4], RAIL], [[42.6, 46.2, 50], BOWS]] as const) for (const x of xs) for (const e of [-1,
         1]) {
@@ -581,6 +581,10 @@ function dutchman(z: Zone): void {
   z.ground('Quarterdeck', 'deck', C.lift(C.plot([west, 0, north], [brink, 0, north], [brink, 0, south], [west, 0, south]), top), [], { spacing: 9 });
   z.face('Quarterdeck, edge', 'hull', C.curve([[west, top, south], [brink, top, south]]), top - 1.4, 'right', { rock: true });
   sheeted(z, 'Gangway', C.curve([[ROAD.x, road(ROAD.end) + .02, ROAD.end], [ROAD.x, top + .05, south - .4], [ROAD.x, top - .03, south - 1]]), 5.6);
+  // (its corner to the right, laid out over the hinge: whoever turns before he is on her deck is on ply all the same. The lee wall begins at its rim, and brings him round)
+  { const lies = (q: number): number => told([[south - 1, top - .03], [south - .4, top + .05], [ROAD.end, road(ROAD.end) + .02]], q), rim: readonly XY[] = [[ROAD.end, 5.1], [-137, 6.6], [-137.6, 8], [-138.1, 9.4], [south - .4, 10.4], [south - 1, 10.4]],
+      laid = (down: number): Point[][] => rim.map(([q, x]) => [[4.94, lies(q) - down, q], [x, lies(q) - down, q]]);
+    sheet(z, 'Gangway, corner', 'ply', laid(0), -1, { rock: true }); sheet(z, 'Gangway, corner', 'ply-dark', laid(.14), 1, SEEN); z.face('Gangway, corner, edge', 'new', C.curve(rim.map(([q, x]): Point => [x, lies(q), q])), (_, p) => p[1] - .14, 'right', SEEN); }
   { const bend = C.curve(row(9, (i): Point => { const a = (180 + i * 11.25) * RAD; return [10.4 + Math.cos(a) * 8.2, top + .022, -138.6 + Math.sin(a) * 6]; }));
     z.loft('Way of ply', 'ply', C.curve([[ROAD.x, top + .022, -139.2], ...bend.points.slice(1), [brink, top + .022, -144.6]]), [[2.6, 0], [-2.6, 0]], { closed: false, ...FLAT }); }
   // HER WALLS. Whoever comes over the arm at speed has twelve metres and holds on, or steers this way or that: so her weather side is one wall of ply, from the cabin's corner round to the drop and
