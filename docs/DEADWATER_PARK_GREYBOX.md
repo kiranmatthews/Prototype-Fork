@@ -66,7 +66,7 @@ The gem sits on the approach to the exit pad. Like other grey boxes, the course 
 no campaign progress, relics or collectible totals.
 
 <details>
-<summary>Checkpoint times and box counts in the keyboard replay</summary>
+<summary>Checkpoint times and box counts in the browser's keyboard replay</summary>
 
 The clock starts on the first frame of the recording. Times are rounded to the
 nearest second. Count the checkpoint you just hit. If you cleared the Valve House,
@@ -76,20 +76,20 @@ you hit the green switch on the way to checkpoint 14.
 | Checkpoint | Landmark | Time | Main boxes so far |
 |---:|---|---:|---:|
 | 1 | At the diving board | 0:04 | 7 |
-| 2 | Lazy river intake | 0:28 | 10 |
-| 3 | At the filters | 0:39 | 24 |
-| 4 | The three crests | 0:44 | 29 |
-| 5 | Flying fish | 0:54 | 36 |
-| 6 | At the arcade door | 1:05 | 44 |
-| 7 | Prize desk | 1:16 | 49 |
-| 8 | Board hire | 1:33 | 56 |
-| 9 | The summit of the double | 1:40 | 61 |
-| 10 | The mouth of the Typhoon | 1:49 | 62 |
-| 11 | Typhoon drop | 1:54 | 71 |
-| 12 | Turbine house | 2:01 | 76 |
-| 13 | Tornado | 2:11 | 89 |
-| 14 | Triple Death Loop | 2:17 | 95 |
-| Gate | Exit pool | 2:37 | 106 |
+| 2 | Lazy river intake | 0:25 | 10 |
+| 3 | At the filters | 0:36 | 24 |
+| 4 | The three crests | 0:41 | 29 |
+| 5 | Flying fish | 0:51 | 36 |
+| 6 | At the arcade door | 1:02 | 44 |
+| 7 | Prize desk | 1:13 | 49 |
+| 8 | Board hire | 1:30 | 56 |
+| 9 | The summit of the double | 1:37 | 61 |
+| 10 | The mouth of the Typhoon | 1:46 | 62 |
+| 11 | Typhoon drop | 1:51 | 71 |
+| 12 | Turbine house | 1:58 | 76 |
+| 13 | Tornado | 2:08 | 89 |
+| 14 | Triple Death Loop | 2:14 | 95 |
+| Gate | Exit pool | 2:34 | 106 |
 
 </details>
 
@@ -168,11 +168,17 @@ the low road with three ticks of button delay. `keys` uses digital directions fo
 main boxes and crystal. `boxes` does that ride with a stick. `bonus` also plays the Valve
 House and checks the gem. `trial` takes the watch and races the gold time. `recovery`
 checks the uncharged vert, early ollie, left-side relaunch, both canopy routes, the falling
-awning, missed rail catches, switch clearance and checkpoint restores. `restarts` rides from
-each checkpoint at rest to the next one or the gate.
+awning, missed rail catches, switch clearance and checkpoint restores. It also takes early
+and late ollies through the Typhoon boxes, rolls off the same ramp and rides the three loops
+with just Up and Jump. `restarts` rides from each checkpoint at rest to the next one or the gate.
 
-To watch, load this grey box and drop the recorded JSON on the game window. Start
-from the ticket queue with the original layout loaded. The game replays the inputs
-with its own camera. Use a fresh output path for another recording. You can record
-`tour`, `keys`, `boxes` and `trial`. Entering the Valve House starts a new take, so
-use the `bonus` pilot to check both rooms together.
+For an in-game take, start at the ticket queue in playtest and press **F8** to save
+your run while playing. Drop the JSON on the game window with the same layout loaded.
+Entering the Valve House starts a new recording, so use the `bonus` pilot to check
+both rooms together.
+
+The Node pilot can save `tour`, `keys`, `boxes` and `trial` with `--record` and a
+fresh output path. Use these files for repeat tests in the same fixture. A small
+difference in the timing of a crate hit between the fixture and a browser can
+throw off a later grind. The splits above come from a take recorded and played
+back in Chromium.

@@ -14,6 +14,9 @@ export function rider(plan, p, level, options = {}) {
   const queue = [];
   let previousOffset = 0,
     opening = s < 170;
+  // The board is already turning right when it reaches the first pair.
+  // With digital steering, aim half a crate farther left to catch both.
+  const leftBank = all && keys ? -4.36 : -3.8;
   // Steering targets at successive metre marks along the ride.
   const way = [
     [0, 0],
@@ -52,8 +55,8 @@ export function rider(plan, p, level, options = {}) {
     [918, all ? -4.4 : 1.6],
     [940, 0],
     [1568, 0],
-    [1583, -3.8],
-    [1590, -3.8],
+    [1583, leftBank],
+    [1590, leftBank],
     [1602, 2.85],
     [1608, 2.85],
     [1620, 0],

@@ -21842,3 +21842,49 @@ ticks of the rail crossing under pursuit. Dropping that recording into
 active play reproduced the finish on tick 10,267 with no bails, deaths
 or console errors. Camera review also caught a slab hiding the sun on
 the far bank. The sun now faces the track above the shrine stairs.
+
+## 2026-12-28 — Deadwater Park (Grey Box), back to the shared vert
+
+**34 minutes 36 seconds from request to first playable gate run**
+(21:11:34 to 21:46:10 UTC). The [route map](DEADWATER_PARK_GREYBOX.svg)
+and [riding guide](DEADWATER_PARK_GREYBOX.md) cover the revised course.
+
+Restored the 60 m dive into the original 88 m wide, 32 m high quarter
+pipe. A flush pad angles across the apron and the chute divider starts
+17 m back from the wall. Replaying the opening attempt from the supplied
+recording took the left return, launched again and reached the chute
+without a bail. From checkpoint 1, Up alone cleared the lip by 4.9 m.
+Holding Jump gave 21.9 m and a release high on the wall gave 25.3 m.
+An early ollie on the lower curve made it through to checkpoint 2.
+
+The road now bends under a north-facing camera before the bell rope and
+after the two Boomerangs. Both a slide jump with a second tap and a fast
+ollie cleared the 13 m and 13.25 m canopy jumps. A running double jump
+fell short. The four Typhoon boxes sit in one layer ahead of the hoop.
+The metal switch sits on a yellow shelf beside the rail. A rider can pass
+without touching it or spin to light six prizes. Dying on the Nitro
+restored the switch and the crates.
+
+Each loop meets the road on a matching tangent. Recut the recovery decks
+and removed the duplicate floor at the exit. In the fixed-step test the
+largest camera rotation on the coaster dropped from 33.9° to 3.9° in
+one frame. The gate stays open independently of the loop count.
+
+The low road cleared with three frames of button delay. The time trial
+finished in 1:44.33. All fourteen restarts reached the next checkpoint
+or the gate. A MAX/native browser run cleared both rooms in 3:53.20
+with all 138 boxes, the crystal, the box gem and no deaths.
+
+Level validation, the production build and the release-size check passed.
+The bundled course and bonus match the editor files. At MAX/native, the
+production game loaded the park from MENU, handled L and K and took one
+life for a missed canopy. The rider came back to checkpoint 7 on foot.
+Starting from checkpoint 14, Up and Jump alone carried the board through
+all three loops and onto the pad. The browser console had no errors.
+
+The browser’s keyboard take ran for 2:33.87. Recorded with a wider
+approach to the first Typhoon stack, it collected the 106 main boxes
+and the crystal. Dropping it into a fresh game reproduced every checkpoint
+split and the finish on frame 9,232. The comparison matched all 1,007
+grind frames, including the catch at Flying Fish where a recording from
+the Node fixture had drifted off the rail in Chromium.
