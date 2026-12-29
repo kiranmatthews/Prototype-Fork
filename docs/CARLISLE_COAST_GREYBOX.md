@@ -6,9 +6,9 @@ Its boxes, crystal and times stay out of the campaign. The published Carlisle Co
 
 ![Plan and side view of the course: orange nets climb, blue slides come down again](CARLISLE_COAST_GREYBOX.svg)
 
-**One loop, eighteen ways: nets lift you, slides spend the height.** The sea lies at 0 m everywhere. Every section begins at its
-checkpoint, has one figure of nets or one machine, and leaves on a slide with a job of its own. The names and ideas are those of
-the old course; the layout is new.
+**One loop, eighteen ways: nets lift you, slides spend the height.** The sea lies at 0 m everywhere. Every section has one figure of
+nets or one machine, and one slide with a job of its own. Each but the first begins at a checkpoint; section 6 has a second one up
+on the gallery. The names and ideas are those of the old course; the layout is new.
 
 ## First ride
 
@@ -44,7 +44,7 @@ Metres count along the course from the start and give the first metre of each se
 | 1271 | 08 Pinwheel handoffs | Three wheels. Walk out on an arm of the first until its tip meets the second, send the crab into its boxes, hop across the teeth to the third and from it to the far quay. Two nets, then right and left through two gates of Nitro. | Stay on the arm a moment longer and it sets you down on an islet with a stack: left after the first wheel, right after the second. The box on the first hub can be bounced on while the arms come round. |
 | 1483 | 09 Dredger terraces | A net throws you 55 m up on to a bowling green, where one Spin from behind sends a walker through three pins. The next throw lands you before the powder store: jump at the red bars on to the TNT, and it blows up behind you as you take to the ice. | Run on along the fruit from the first walker to the second and Spin again: he flies through two boxes into a TNT. Hold Jump on the second net for the gangway. Step on the armoured walker with forward held to be bounced over two more. |
 | 1677 | 10 Cross-thread springs | Run off the lip on to a net that stands still. It throws you at four that shuttle from side to side, and they keep time with your throws: wherever you met the first, the others slide in under you. Then a narrow ridge of ice without kerbs. | Leave the quay so that the first moving net is well to the right when you land on it, and there will be a net under both columns. Two boxes stand on the very rims of the ridge. |
-| 1876 | 11 Counterweight stacks | Run along the crest of a wave of five lifts, each rising to meet your foot, the last two over open sea. Two big throws to a slide that has broken in three: run off the white lips where the way is open. | Behind the third lift jump off along the right-hand edge, lean out over the net with a Spin at four boxes and come back in on the fourth. A column of three hangs on the left of the second net. |
+| 1876 | 11 Counterweight stacks | Run along the crest of a wave of five lifts, each rising to meet your foot, the last one over open sea. Two big throws to a slide that has broken in three: run off the white lips where the way is open. | Behind the third lift jump off along the right-hand edge, lean out over the net with a Spin at four boxes and come back in on the fourth. A column of three hangs on the left of the second net. |
 | 2084 | 12 Harbour scissors | A net throws you high over a pair of giant scissors and you look down into them as they open and shut. Come down in the pale middle, bounce, and go when the blades have just crossed. The second pair you meet on foot: low red blade, high violet one. Then two sweepers. | Dance on the box in the middle, five bounces, while the blades close round you. Hop on to the steel arrow beside the mast with Jump held and it carries you up to the life on top. |
 | 2271 | 13 Storm fingers | Four throws of nearly three seconds each from needle to needle. From the second you see two at once, a broad low one ahead and a small one eight metres higher on the right, and choose on the way down. Then a fast S between green boxes and past two walkers. | The long finger has three boxes beside its net and a Nitro behind them: one Spin, and not too far. Three more hang left of the second needle. At the last one lean towards the gull and Spin. |
 | 2487 | 14 Helical turbine | Four violet wheels, one above the other, each carry a net round on the rim. Steer on to the first as it comes round, and from there every throw meets the next one in the same place of its circle. | The side you land on is the side you keep: a ladder of five boxes on the right, a gull with two on the left. Stay for one more throw on the same net and you are on the other side. |
@@ -68,11 +68,11 @@ Metres count along the course from the start and give the first metre of each se
 The numbers below were measured with the real player and level. Keep to them when something is moved.
 
 * **Forward is enough.** Every net is as strong as it has to be for a plain throw (a tap, 9 m/s, stick forward) to come down within a metre or two of the middle of the next one. Bounce 40 carries 17 m, 45 carries 19.5 m, 52 carries 23 m, 60 carries 28 m; four metres of climb cost 0.7 m. `flight.mjs` works it out.
-* **A net throws only who falls on it.** The first one of a chain lies 1.7 m under a white lip with its edge at the lip, after at least 10 m of dry floor: whoever touches a net faster than a run flies three times too far.
+* **A net throws only who falls on it.** The first one of a chain lies 1.7 m under a white lip with its edge at the lip, after at least 9 m of dry floor: whoever touches a net faster than a run flies three times too far.
 * **A chain keeps one heading**, because the launch camera keeps the one it had at the first throw. Nothing hangs within 2.5 m of the line of a flight. Boxes in the air stand in columns to the side, eight or nine metres over a net, where one Spin takes them all.
 * **Slides** have an `iceGrip` of .4 and a pull worked out from their slope, so that a runner settles at about 16.5 m/s and can be five metres over in under two seconds. Things to weave stand 24 m or more apart, bends are banked by 440 / radius degrees, kerbs are .45 m high (between .6 and 2 m he climbs over them). A stack of two breaks reliably on a slope; a single box may be run up on to.
-* **Machines keep time.** The nets of sections 10 and 14 go round in exactly twice the time of a throw, each half a turn behind the one before: straight on always meets the next one. Tips of wheels stay under 5.5 m/s, gaps between 1.4 and 2.5 m, and nobody waits longer than about two seconds. Speeds that belong together have to be exact multiples, or they drift apart.
-* **A mistake has a price before it has a life.** Dark nets lie under most of the machines and cables. A fall on to a net has to stay under 24 m, or he lies there and is not thrown.
+* **Machines keep time.** The nets of sections 10 and 14 go round in exactly twice the time of a throw, each half a turn behind the one before: straight on always meets the next one. The arms of the flat wheels reach about 5.5 m/s at the tip and the gondolas of section 7 go round at 6. Gaps lie between 1.4 and 2.5 m, in the wave of section 11, which is taken at a run, up to 3.6 m. Nobody waits longer than about two seconds. Speeds that belong together have to be exact multiples, or they drift apart.
+* **A mistake has a price before it has a life.** Dark nets lie under most of the machines and cables. A fall on to a net from a floor, a machine or a cable has to stay under 24 m, or he lies there and is not thrown. After a throw from another net it may be deeper, as long as he touches nothing on the way.
 * Moving nets must not have `vertices` of their own, and the level must not have a `jungleStyle`: either would turn the ropes into slabs.
 
 ## Tools
@@ -83,8 +83,8 @@ The JSON is the level. `tools/carlisle-coast-greybox/` drew it, and its builder 
 node tools/carlisle-coast-greybox/play.mjs --chain --rhythm
 ```
 
-rides the level file from start to gate with the real player and tells how often something happens to him. Add `--boxes --left` for
-everything off the way, `--crystal`, `--late=8` (every button an eighth of a second late), `--hold` (Jump held on every net), `--board`,
+rides the level file from start to gate with the real player and tells how often something happens to him. Without `--chain` every
+section is ridden by itself, from its own checkpoint. Add `--boxes --left` for everything off the way, `--crystal`, `--late=8` (every button an eighth of a second late), `--hold` (Jump held on every net), `--board`,
 `--clocks` (eight points of the machines' round), `--hands=12` (twelve ordinary, imperfect players) or `--clueless=6` (people with no
 idea, looking for places one cannot get out of). `--only=winch,beacon` picks sections, `--draft` rides the drawing instead of the file.
 
@@ -92,4 +92,8 @@ idea, looking for places one cannot get out of). `--only=winch,beacon` picks sec
 node tools/carlisle-coast-greybox/chart.mjs
 ```
 
-draws the chart above from the level file. After an edit run `npm run check:levels`.
+draws the chart above from the level file.
+
+Both know the way from the builder (`path.mjs` and `sections/*.mjs`), not from the JSON: the rider aims at the nets and decks where
+they were drawn, and the line, the section numbers and the length on the chart are the drawn ones. When something has been moved by
+hand by more than a metre or two, move its numbers there as well. After an edit run `npm run check:levels`.

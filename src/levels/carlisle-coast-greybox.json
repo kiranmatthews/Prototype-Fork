@@ -597,7 +597,7 @@
 {"t":"enemy","nm":"Iron cap","p":[273.06,46,-910.57],"foe":"stompOnly","range":0.7,"speed":0.9,"yaw":0,"wake":30,"grp":9},
 {"t":"crate","p":[273.06,46,-916.37],"kind":"wood","nm":"Bounced on from the iron cap","grp":9},
 {"t":"crate","p":[273.06,46,-922.17],"kind":"wood","nm":"Bounced on from the iron cap","grp":9},
-{"t":"platform","nm":"Dredger gangway","p":[291.06,56.6,-910.57],"s":[5,0.8,10],"yaw":0,"tex":"solid","color":"#35a79c","grp":9},
+{"t":"platform","nm":"Dredger gangway","p":[291.06,56.6,-910.57],"s":[5,0.8,10],"yaw":0,"tex":"solid","color":"#f6ecd2","grp":9},
 {"t":"crate","p":[291.06,57,-910.42],"kind":"wood","nm":"On the gangway","grp":9},
 {"t":"crate","p":[291.06,57,-911.57],"kind":"wood","nm":"On the gangway","grp":9},
 {"t":"crate","p":[291.06,57,-912.72],"kind":"wood","nm":"On the gangway","grp":9},

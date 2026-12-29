@@ -28,7 +28,7 @@ export function build(c) {
   // Stamp the armoured one with the stick held forward and he goes from him to the first box and from that to the second, 5.9 m each.
   m.iron = [a + 96, -4.8]; c.foe('stompOnly', ...m.iron, SECOND, 'Iron cap', { range: .7, speed: .9 }); for (const k of [1, 2]) c.box(m.iron[0] + 5.8 * k, m.iron[1], SECOND, 'wood', 'Bounced on from the iron cap');
   // The gangway. A plain throw does not carry that far to the side; Jump held on the second net does. Off its near end he is back at the beginning of the terrace, with everything still before him.
-  m.plank = [a + 91, a + 101, 13.2]; c.deck('Dredger gangway', m.plank[0], m.plank[1], 5, PLANK, { u: m.plank[2], thick: .8, color: C.machine }); c.lane.splice(-2); c.floors.pop(); c.row(m.plank[0] + 6, m.plank[2], PLANK, 3, { along: true, nm: 'On the gangway' });
+  m.plank = [a + 91, a + 101, 13.2]; c.deck('Dredger gangway', m.plank[0], m.plank[1], 5, PLANK, { u: m.plank[2], thick: .8, color: C.rest }); c.lane.splice(-2); c.floors.pop(); c.row(m.plank[0] + 6, m.plank[2], PLANK, 3, { along: true, nm: 'On the gangway' });
   c.arc(m.lip2 + 1.5, FIRST - 1.7, 0, m.plank[0] + 4, m.plank[2], c.flights.at(-1).bounce, { held: true, skip: 2 });
   // Round the bay: a stack to the right, one to the left, and in the middle, where he crosses over between them, somebody walking to and fro. Four metres of ice are left on either side of him.
   // (Stacks, not rows: the ice lies aslant here and boxes stay square to the world. And a single box on a slope this steep is run up on to: its lid is hardly over his feet a metre before it.)

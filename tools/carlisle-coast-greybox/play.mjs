@@ -1,7 +1,8 @@
 // Rides the course with the real Player and Level, through the pad alone.
-//   node tools/carlisle-coast-greybox/play.mjs                  the level file, from the start to the gate
+//   node tools/carlisle-coast-greybox/play.mjs                  the level file, every section from its own checkpoint
+//   ... --chain                 in one go, from the start to the gate
 //   ... --draft                 the drawing as it stands now, before it is written
-//   ... --only=foam,scissor     these sections, each from its own checkpoint (--chain rides them in one go)
+//   ... --only=foam,scissor     these sections (with --chain in one go)
 //   ... --boxes [--left]        with everything off the way; and what is still standing at the end
 //   ... --crystal            by the way that leads to the crystal, in the section that has it
 //   ... --late=8                every button eight steps late

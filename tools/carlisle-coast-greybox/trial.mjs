@@ -32,7 +32,7 @@ function thrifty(p, level) {
 export function trial({ player: p, level, CONST, makeInput }, course, options = {}) {
   const { plan, start, sections, marks, hands } = course, hand = options.seed !== undefined ? ordinary(options.seed) : null, { only, late = hand?.late ?? 0, clock = hand?.clock ?? 0, say = console.log } = options, log = [], list = sections.filter(q => !only || only.includes(q.id)), out = [];
   if (!options.full) thrifty(p, level);
-  const runs = only && !options.chain ? list.map(q => [q]) : [list];
+  const runs = options.chain ? [list] : list.map(q => [q]);
   for (const run of runs) {
     const first = run[0], place = start(first.id), [x, z] = plan.world(place + 4), near = level.checkpoints.map((k, i) => [i, Math.hypot(k.spawnPos.x - x, k.spawnPos.z - z)]).sort((a, b) => a[1] - b[1])[0];
     level.time = clock; p.respawn(level, true); level.time = clock; level.update(0);
