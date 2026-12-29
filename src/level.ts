@@ -2,6 +2,7 @@ import {COLOURED_GEMS,colouredGemCollection,isColouredGemColour,type ColouredGem
 import {createDesertMaterial} from './desertMaterials';
 import {attachFlameHeat} from './flameHeatSource';
 import {writeTorchHeat} from './torchHeat';
+import {TorchFire} from './torchFire';
 import './releaseImageUrls';
 import { createCloudRoad, type CloudRoadSection } from './cloudRoad';
 import { SKYSTREAM_SUN } from './skystreamSun';
@@ -612,8 +613,11 @@ const PUFF_TORCH_RATE: [number, number] = Array.isArray(PUFF_TORCH.rate)
 
 interface Torch {
   group: THREE.Group; // post + bowl + flame, parked at the torch's base
-  flames: THREE.Mesh[]; // the licking cones, scaled + spun on their own phase
+  flames: THREE.Mesh[]; // the licking cones, scaled + spun on their own phase (none where torchFire burns)
   lightAt: THREE.Vector3; // world point the pooled light sits at (the flame's heart)
+  rim: number; // height of the bowl's rim over the base
+  scale: number; // flame size
+  cool: boolean; // burns cold blue instead of orange
   seed: number; // per-torch offset so no two flicker in step
   burn: number; // 0..1 — eased; a phase pad's torch dies as the pad goes ghost
   wantBurn: number; // what it's easing TOWARD (1 lit, 0 out)
@@ -1488,6 +1492,8 @@ export interface CustomLevelData {
   kiteRoute?: KiteRouteData;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
   emberCourt?: boolean;
+  /** Torches and lit movers burn with the Fire Lab's gas flame (torchFire.ts) instead of three cones and puffs of smoke. */
+  gasTorches?: boolean;
   /** A first-steps course: no trial clock, a death costs nothing in either play mode, and a few rules are easier (docs/LEVEL_FILE_FORMAT.md). */
   gentle?: boolean;
   /** Where his board lies waiting: until he reaches it he has none to ride (src/lostBoard.ts). */
@@ -3088,7 +3094,7 @@ const LEVEL_DATA_KEYS = new Set([
   'encounter', 'kiteTow', 'kiteRoute', 'downhill',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "batchedBlocks", "atmosphere", "desertHeat",
-  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
+  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gasTorches", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "tide", "drift", "crawlUnder", "laneTurn",
@@ -3388,7 +3394,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   // (a park and a set are two ways to wear the same picture: a level has one or the other)
   if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gasTorches", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
       source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
@@ -5200,6 +5206,8 @@ export class Level {
   // a handful of lights, no recompiles.
   private torchLights: THREE.PointLight[] = [];
   private torchLightIntensity = 7.2;
+  /** The flames of a `gasTorches` level; null where torches keep their cones. */
+  private torchFire: TorchFire | null = null;
   killBoxes: THREE.Box3[] = []; // touch-kill hazard volumes, rebuilt each update
   pitBoxes: THREE.Box3[] = []; // static death-pit volumes (custom levels), re-fed into killBoxes
   private lethalWater: {mesh:THREE.Mesh;bounds:THREE.Box3}[]=[];
@@ -8526,6 +8534,7 @@ export class Level {
       hugeDropBail: this.hugeDropBail ? undefined : false,
       ...(this.skateReference ? {skatepark: true, skateReference: {...this.skateReference, stats: {...this.skateReference.stats}}} : {}),
       keepPlayFog: this.keepPlayFog || undefined,
+      gasTorches: this.torchFire ? true : undefined,
       minefields: this.minefields?.data,
       cameraAirLift: this.cameraAirLift,
       cameraLookAhead: this.cameraLookAhead,
@@ -8705,6 +8714,7 @@ export class Level {
     this.perfectGrindBoost = data.perfectGrindBoost === true;
     this.hugeDropBail = data.hugeDropBail !== false;
     this.keepPlayFog = data.keepPlayFog === true;
+    this.torchFire = data.gasTorches === true ? new TorchFire() : null; // before the first torch is built
     this.cameraAirLift = data.cameraAirLift;
     this.cameraLookAhead = data.cameraLookAhead;
     this.cameraRig = data.cameraRig ? {...data.cameraRig} : undefined;
@@ -10130,6 +10140,7 @@ export class Level {
     this.blockworksMattes?.dispose();this.blockworksMattes=null;
     this.lostBoard = null;
     this.emberCourt?.dispose();this.emberCourt=null;
+    this.torchFire?.dispose();this.torchFire=null;
     const preservedGeometry = new Set<THREE.BufferGeometry>();
     const preservedMaterials = new Set<THREE.Material>();
     const preservedTextures = new Set<THREE.Texture>();
@@ -11601,7 +11612,8 @@ export class Level {
         light.position.copy(t.lightAt);
         // flicker the pool too, or the fires dance over a dead-still pool of
         // light and the whole effect reads as a decal
-        const flick = 0.85 + 0.15 * Math.sin(this.time * 13 + t.seed * 2.3);
+        const flick = 0.85 + (this.torchFire ? 2 * (this.torchFire.light(best) - 1) // in step with the gas itself
+          : 0.15 * Math.sin(this.time * 13 + t.seed * 2.3));
         light.intensity = this.torchLightIntensity * t.burn * flick;
       }
     }
@@ -16642,7 +16654,7 @@ export class Level {
       ? [0xe4f4ff, 0x5cc8ff, 0x1a63d8] // cold-burning: the metronome's blue team
       : [0xfff0b0, 0xffa32c, 0xd8410e];
     const flames: THREE.Mesh[] = [];
-    for (let i = 0; i < 3; i++) {
+    if (!this.torchFire) for (let i = 0; i < 3; i++) {
       const r = (0.3 - i * 0.07) * scale;
       const fh = (0.55 + i * 0.42) * scale;
       const f = new THREE.Mesh(
@@ -16668,6 +16680,9 @@ export class Level {
       group,
       flames,
       lightAt: new THREE.Vector3(x, baseY + h + 0.55 * scale, z),
+      rim: h + 0.23 * scale,
+      scale,
+      cool,
       seed: this.torches.length * 1.7,
       burn: 1,
       wantBurn: 1,
@@ -16675,7 +16690,7 @@ export class Level {
       // not cough in unison the moment the level loads.
       smokeT: (this.torches.length % 7) * 0.31,
     };
-    attachFlameHeat(group,emit=>writeTorchHeat(emit,this.vfxT,h,scale,t.burn,t.seed),flames);
+    attachFlameHeat(group,emit=>writeTorchHeat(emit,this.vfxT,h,scale,t.burn,t.seed),this.torchFire?.sprites??flames);
     this.torches.push(t);
     return t;
   }
@@ -16685,6 +16700,7 @@ export class Level {
   // scene. Aimed each frame at whichever fires are nearest the skater.
   private buildTorchLights(): void {
     if (this.torches.length === 0) return;
+    this.torchFire?.build(this.root, this.torches);
     this.torchLightIntensity=this.atmosphere?.profile==='drowned-crown'?18:this.builtFromData?.components.some(c=>c.tex==='nightworks-caldera')?24:7.2;
     const n = Math.min(6, this.torches.length);
     for (let i = 0; i < n; i++) {
@@ -18009,6 +18025,7 @@ export class Level {
   }
   updateSceneryView(camera:THREE.Camera,clearInspectionView=false):void {
     this.emberCourt?.view(this.time,this.playerPos);
+    this.torchFire?.view(this.time,camera,this.playerPos);
     if(this.verticalLoop){
       this.verticalLoopView??=new VerticalLoopView(this.root,this.verticalLoop,index=>{
         const c=this.builtFromData?.components[index];
@@ -20564,6 +20581,7 @@ export class Level {
   // whole particle pool on scenery nobody is looking at, starving the effects
   // that are actually about play.
   private smokeTorches(dt: number): void {
+    if (this.torchFire) return; // the gas burns clean: glowing puffs over it read as pink blobs
     const px = this.playerPos.x, py = this.playerPos.y, pz = this.playerPos.z;
     for (const t of this.torches) {
       if (t.burn < 0.35) continue; // a dying or dead fire stops smoking
@@ -21581,6 +21599,7 @@ export class Level {
     if(c.t==="mover") {
       this.mover(c.p[0],top,c.p[2],s[0],s[2],c.axis??"x",c.amp??4,c.speed??.6,c.phase??0,!!c.lit,s[1],c.travelSign??1);
       const mover=this.movers[this.movers.length-1];mesh=mover.mesh;delta=mover.lastDelta;
+      mover.orbit=c.orbit; // (a rock may go round like any other deck)
       const previous=mesh.material as THREE.MeshLambertMaterial;previous.map?.dispose();previous.dispose();
       mesh.material=new THREE.MeshLambertMaterial({color:0xa98258,emissive:0x1e2638});
       if(mover.torch){const shift=new THREE.Vector3(-s[0]*.24+.55,0,-s[2]*.24+.55);mover.torch.group.position.add(shift);mover.torch.lightAt.add(shift);rotateTorch(mover.torch);}

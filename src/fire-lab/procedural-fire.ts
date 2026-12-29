@@ -26,7 +26,7 @@ interface Volume {
 // Fringe, body and core of the first procedural study, in sRGB. Three
 // converts the stops to linear light before the shader interpolates them.
 const gold:Burner['spectrum']=[0xfa2207,0xff8508,0xfff8a4];
-const burners:Record<FireArrangement,Burner>={
+export const burners:Record<FireArrangement,Burner>={
   torch:{height:3.7,rate:1,aspect:1,spectrum:gold},
   bonfire:{height:4.5,rate:.765,aspect:1,spectrum:gold,sparks:6},
   wall:{height:2.15,rate:.998,aspect:1.118,spectrum:[0xff5303,0xffb411,0xffffa4],grade:[1.15,1],heatOffset:1.26,sparks:8},
@@ -38,7 +38,7 @@ const burners:Record<FireArrangement,Burner>={
 };
 
 const nozzleX=-1.9,nozzleY=1.05;
-const screenBlend:THREE.ShaderMaterialParameters={
+export const screenBlend:THREE.ShaderMaterialParameters={
   transparent:true,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,
   blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcColorFactor,
   depthTest:true,depthWrite:false,toneMapped:false,

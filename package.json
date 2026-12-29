@@ -10,7 +10,7 @@
     }
   },
   "scripts": {
-    "check:flame-heat": "node tools/flame-heat/test.mjs",
+    "check:flame-heat": "node tools/flame-heat/test.mjs && node tools/test-torch-fire.mjs",
     "check:motion-assets": "node tools/test-motion-study-assets.mjs && node tools/test-skate-gameplay-motion.mjs && node tools/test-gameplay-animation-lifecycle.mjs",
     "check:animation-d": "node tools/check-d-animation.mjs",
     "check:golf-cart": "node tools/golf-cart/test.mjs",

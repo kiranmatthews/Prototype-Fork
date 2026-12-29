@@ -401,7 +401,8 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'bryce-canyon': {name:'Dusty Road',levelId:'bryce-canyon',previewKey:'bryce-canyon',bonus:true,relicTime:210,colouredGem:'yellow'},
   'jungle-minefield': {name:'Nightmare Grove',levelId:'jungle-minefield',previewKey:'jungle-minefield'},
   'nightworks-after-hours': {name:'Guptus Eruptus'},
-  nightworks: {name:'Torchlight Trouble'},
+  // (the clean way through takes the route bot 125 to 131 s; gold is that and a seventh)
+  nightworks: {name:'Torchlight Trouble',relicTime:148},
   'quagmire-race': {name:'Spaghetti Rails',levelId:'spaghetti-rails',placeholder:true,inactive:true,largeHub:true},
   'quagmire-boss': {name:'The Utu Boys',levelId:'utu-boys',previewKey:'utu-boys',boss:true,relicTime:240},
   'secret-1': {name:'Sky Bridge',levelId:'sky',previewKey:'sky-bridge',secretRequirement:'medals-5'},
