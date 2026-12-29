@@ -69,7 +69,8 @@ function facing(add: (c: CustomComponent) => void, name: string, profile: Profil
 
 /** Copings are specified by their west lip. A bare lip shares its exact
  * position with the next pipe, so a transfer always has a receiving wall. */
-export function dustyVert(ground: (x: number, z: number) => number): CustomComponent[] {
+export function dustyVert(ground: (x: number, z: number) => number,
+  box: (centre: Point, size: Point, color: string, name: string) => void): CustomComponent[] {
   const parts: CustomComponent[] = [];
   const add = (c: CustomComponent) => parts.push({ grp: 3, ...c });
   const fruit = (x: number, y: number, z = Z) => add({ t: 'wumpa', p: [x, y, z] });
@@ -131,6 +132,17 @@ export function dustyVert(ground: (x: number, z: number) => number): CustomCompo
   // as the roll-in, leaving room to swing up the far wall from either route.
   add({ t: 'rail', p: [-123, plunge.y + 2.4, Z], pts: [[0, 0, 0, 0], [6, 0, 0, -2.6], [20, 0, 0, -7.6]],
     color: '#e49728', wobble: .55, nm: 'Wash · high grind' });
+  // The rail's own posts stop 1.2 m below the bar. Bolt them to the
+  // back of the deck and trough so the inside of the pipe stays clear.
+  const iron = '#3c424e', brass = '#e6a64a', rear = Z - 1.5;
+  for (const [x, foot, base, height] of [[-123, -124.85, plunge.y, 1.2], [-103, -103, plunge.y - 7, .6]]) {
+    const y = base + height;
+    box([foot, base + .05, rear], [.58, .14, .54], brass, 'Wash · base plate');
+    box([foot, base + height / 2, rear], [.23, height, .23], iron, 'Wash · rear upright');
+    if (x !== foot) box([(foot + x) / 2, y, rear], [x - foot + .23, .2, .22], iron, 'Wash · rim bracket');
+    box([x, y, (rear + Z) / 2], [.21, .2, Z - rear + .21], iron, 'Wash · crosspiece');
+    box([x, y + .09, Z], [.26, .16, .26], brass, 'Wash · post collar');
+  }
   for (let i = 0; i <= 4; i++) fruit(-117 + i * 3, plunge.y + .65 - i * 15 / 14);
 
   deck(wash.x + 5, -82, wash.y, 'Last launch deck');

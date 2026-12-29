@@ -215,8 +215,10 @@ export const DESERT_SUPPLY_STATIONS: readonly (readonly [number,number,number])[
 function buildComponents():CustomComponent[]{
 let seed=71115;
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-const C:CustomComponent[]=dustyVert(desertGround);
+const C:CustomComponent[]=[];
 const add=(c:CustomComponent)=>{C.push(c);return c;};
+const dressingBatches=new Map<string,{vertices:number[];indices:number[]}>();
+C.push(...dustyVert(desertGround,box));
 const decorate=(kind:DecorKind,p:Point,size:Point,yaw:number,nm:string,grp=30,solid=false)=>add({t:'decor',dkind:kind,p:p.map(round) as Point,s:size,yaw,scenerySolid:isDesertCactus(kind)||solid,grp,nm});
 function groundedRock(kind:DecorKind,p:Point,size:Point,yaw:number,nm:string,grp:number,solid=true){
   const floor=desertRockFooting(desertGround,p[0],p[2],size[0],size[2],yaw);
@@ -421,7 +423,6 @@ for(let i=0;i<370;i++){
 
 // Timber observation platforms and the existing safety fencing. Course
 // flags and directional road signs were removed at the user’s request.
-const dressingBatches=new Map<string,{vertices:number[];indices:number[]}>();
 function flushDressing(color:string){
   const batch=dressingBatches.get(color);if(!batch?.vertices.length)return;
   add({t:'mesh',p:[0,0,0],...batch,color,tex:'solid',solid:false,grp:40,nm:'Batched course furniture'});
