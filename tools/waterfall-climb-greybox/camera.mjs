@@ -91,11 +91,13 @@ export function cameras(level) {
   // Look across the feeder from the left bank. Separate the two rows of
   // steel in depth without changing Up or steering an ollie sideways.
   view('Kingfisher · crossing the current', 202, 266, 14, 18, 51, 16, 0, 5.6, 20);
-  view('Petals and the lip', FALLS + 5, FALLS + 285, 9, 33, 41, 20, .29, 3.6, 9);
+  // Keep the eye on the approach side of the stone in all three
+  // side views. Too much lead hides the hanging body behind the lip.
+  view('Petals and the lip', FALLS + 5, FALLS + 285, 9, 33, 41, 20, .19, 3.6, 9);
   view('Window · see the far rim', MILL + 353, UPPER + 21, 88, 25, 51, 28, .11, 6.65, 13);
   // Look square at the play plane through the bars, the jump back to the
   // fuse and the climb. From the overlook the full cage fits above him.
-  view('Eye · keep the balcony', CROWN + 5, CROWN + 174, 0, 53, 42, 20, .21, 1.3, 2.4);
+  view('Eye · keep the balcony', CROWN + 5, CROWN + 174, 0, 53, 42, 20, 0, 1.3, 2.4);
   view('Two doors · falling slide', LOCK + 171, LOCK + 269, -11, 20.5, 54, 23, 0, 5.2, 16);
-  view('Fountain · three flights', FOUNTAIN + 255, FOUNTAIN + 433, 7, 37, 39, 19, .32, 4.2, 8);
+  view('Fountain · three flights', FOUNTAIN + 255, FOUNTAIN + 433, 7, 37, 39, 19, .16, 4.2, 8);
 }

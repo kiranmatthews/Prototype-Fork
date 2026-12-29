@@ -14,7 +14,7 @@ const data={v:1,name:'Dusty Road contact fixture',spawn:[0,.1,12],killY:-30,dese
   {t:'platform',p:[0,-.5,0],s:[100,1,80]},...plants,
   {t:'decor',dkind:'deserthoodoocap',p:[25,0,0],s:[10,24,8],yaw:37,scenerySolid:true},
   {t:'decor',dkind:'canyondrygrass',p:[-12,0,14],s:[3,2,3],scenerySolid:false},
-  {t:'mesh',p:[-25,0,0],vertices:[0,0,0,0,-1,-4,0,.25,-4,0,1.25,0],indices:[0,1,2,0,2,3],solidSides:true,invisible:true,edgeGrinding:false,nm:'Race fence contact'},
+  {t:'mesh',p:[-25,0,0],vertices:[0,0,0,0,-1,-4,0,.25,-4,0,1.25,0],indices:[0,1,2,0,2,3],solidSides:true,doubleSided:true,invisible:true,edgeGrinding:false,nm:'Race fence contact'},
   {t:'gate',p:[0,0,-30]},
 ]};
 await withSkateRuntime(async({level,player:p,THREE,server,step,CONST,Player})=>{
@@ -74,10 +74,11 @@ await withSkateRuntime(async({level,player:p,THREE,server,step,CONST,Player})=>{
   assert.ok(to.z>rock.bounds.min.z&&normal.z>0,'tower contact stays outside its front face');
   const ray=new THREE.Raycaster(new THREE.Vector3(25,40,0),new THREE.Vector3(0,-1,0),0,50);
   assert.ok(level.raycastGround(ray).some(h=>h.point.y>10),'large rock cap has actual top support');
-  for(const at of [-.1,-1.99,-3.9]){
-    const from=new THREE.Vector3(-27,.05,at),to=new THREE.Vector3(-23,.05,at);
+  assert.ok(mainComponents.filter(c=>c.nm==='Race fence contact').every(c=>c.solidSides&&c.doubleSided));
+  for(const at of [-.1,-1.99,-3.9])for(const direction of [-1,1]){
+    const from=new THREE.Vector3(-25-direction*2,.05,at),to=new THREE.Vector3(-25+direction*2,.05,at);
     assert.ok(level.meshSideCollisions.resolve(from,to,{x:.3,y:.75,z:.3},normal),'sloping fence panel has no post-to-post gaps');
-    assert.ok(to.x<-24.5,'swept fence crossing stopped');
+    assert.ok((to.x+25)*direction<0,'swept fence crossing stopped from either side');
   }
   for(const s of DESERT_CHECKPOINTS.slice(13)){
     const [x,y,z]=desertPoint(s,45);p.respawn(level,true,false,{position:new THREE.Vector3(x,y-8,z),heading:new THREE.Vector3(0,0,-1)});

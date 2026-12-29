@@ -1,4 +1,5 @@
 import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
+import { switchPedestal, SWITCH_OFFSET } from './rail-switch';
 import { createLoopMeshData } from '../loopRide';
 import type { ShopifySetData } from '../shopifySet';
 import { shopifyParkDaylight } from './shopify-park';
@@ -126,6 +127,13 @@ const stack = (x: number, y: number, kinds: readonly Box[], nm: string, extra: P
  * only groups of this level that mean anything in play. */
 const switches: CustomGroup[] = [];
 const switchFor = (nm: string): number => { const id = 20 + switches.length; switches.push({ id, nm: `Switch: ${nm}` }); return id; };
+// Seen from the side, the gold shelf stands clear above the rail. Put
+// it behind the riding plane, within reach of a single spin on the bar.
+const railSwitch = ([x, y, z]: [number, number, number], grp: number, nm: string): void => {
+  const p: [number, number, number] = [r(x), r(y + .54), r(z - SWITCH_OFFSET.straight)];
+  for (const part of switchPedestal(nm, p, BED)) add({ ...part, grp: GR.movers });
+  crate(x, y, 'bang', nm, { p, grp });
+};
 
 /** An enemy on the line, its feet at y, or what it hovers over. It goes to and fro along the line; `yaw: 90` turns it across. */
 const foe = (kind: NonNullable<CustomComponent['foe']>, x: number, y: number, nm: string, extra: Partial<CustomComponent> = {}): void =>
@@ -367,12 +375,12 @@ const BEND = { radius: 14, run: 17.4, end: 20.2, x: 0, y: 0, z: 0 };
   const back = -.75, down = pipe('Bend: down to the boardwalk', a.east, top, .5, [2.7, 0], [0, 0], MINT);
   const arcAt = quarter(3 + BEND.run, back, -2.4 - slope * BEND.run, 1, 0, 0, -1, BEND.radius, slope), last = arcAt[arcAt.length - 1];
   rail([x0, y0, 0], [[0, -.62, 0], [.8, -.74, -.64], [3, back, -2.4], [3 + BEND.run, back, -2.4 - slope * BEND.run], ...arcAt, [turn, BEND.z, last[2] - slope * (BEND.end + back)]], BEND.y, 'Bend: the rail into the screen', .2);
-  // Eight beats, two bars. The first is for looking: on its last beat a '!' stands on the rail, still in the side view, and beyond it, outlines yet, a bend full of boxes. It goes
-  // off by itself as he rides into it, they fill in before him, and the second bar is a box a beat, through the turn. (The first '!' on the way: the encore asks for one.)
+  // Spin on the last beat of the first bar. The reward line lights
+  // through the bend, one box per beat.
   const onRail = (along: number): [number, number, number] => { const angle = Math.min(Math.max(0, along - BEND.run) / BEND.radius, Math.PI / 2), past = Math.max(0, along - BEND.run - BEND.radius * Math.PI / 2);
     return [r(x0 + 3 + Math.min(along, BEND.run) + BEND.radius * Math.sin(angle)), r(y0 - 2.4 - slope * along), r(back - BEND.radius * (1 - Math.cos(angle)) - past)]; };
   const rest = switchFor('Bend: a box a beat');
-  crate(0, 0, 'bang', 'Bend: the ! on the rail', { p: onRail(16.7), grp: rest });
+  railSwitch(onRail(16.7), rest, 'Bend: the ! beside the rail');
   for (const along of [25.35, 33.7, 42.2, 51.2]) crate(0, 0, 'wood', 'Bend: a box a beat, on the rail', { p: onRail(along), grp: rest, outline: true });
   // The second way up to it, for whoever came over the lip without it: through the boxes, and with a jump and a Grind onto the rail before it turns away.
   const low = row(r(down.end + 2.7), BEND.y, ['wood', 'wood', 'wood'], 'Bend: boxes under the rail');
@@ -945,12 +953,11 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   swingRope(rope, perch + 9.8, 9.4, .28, late(-2.05, 3), 'Encore: the rope', 3);
   crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.25] });
   beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
-  // THE RAIL IS TOO SHORT, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held. The boxes it makes real
-  // stand on the deck of the last pipe, which reaches back to under the end of the rail: whoever jumps over the '!' comes down on that, among
-  // what he might have had, and rides on. So does whoever slips off its end; only who lets go in its first metres falls short of it.
+  // Spin from the short rail to extend it. Miss the switch and
+  // the last pipe's deck still catches the exit.
   const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 5.7, fall = .92, bang = 4.3, foot = r(y0 - fall - 4), g = switchFor('Encore: the rest of the rail');
   rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -fall]], BED, 'Encore: the rail', .3);
-  crate(s0 + bang, y0 - fall * bang / run, 'bang', "Encore: the '!' on the rail", { grp: g });
+  railSwitch([s0 + bang, y0 - fall * bang / run, LINE], g, 'Encore: the ! beside the rail');
   const end = row(s0 + run + 5, foot, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Encore: the rest of the rail', { grp: g, outline: true });
   const b = pipe('Encore: the last pipe', end + 4.6, foot, 2, [4.5, 5], [4.5, 0], MINT), quay = r(s0 + run + .9);
   deck(quay, b.west - 4.5, foot, 'Encore: the deck under the end of the rail', MINT, 1.4);

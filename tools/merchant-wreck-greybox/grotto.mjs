@@ -147,8 +147,22 @@ export function passage() {
   c.put({t:'wall',nm:'Channel the landing',p:[midX,5.52,lipZ+.04],
     s:[26,2.24,.94],color:wet,tex:'solid',containment:true});
   deck('Shard of the mast',425.08,434.5,8.52,C.plank,{depth:1.08,caps:true});
-  deck('Lookout above the lagoon',438.94,471,15,sand,{caps:true});
-  deck('Through the keyhole',471,grotto.length,15.4,chalk,{caps:true});
+  // The sun reaches the inside of the bend from above the pool, and
+  // washes back into the throat from the ragged opening at the far end.
+  // Paint that light into the same vertices the wheels are riding on.
+  const passage = [
+    ...deck('Last light from the pool',438.94,471,15,chalk,{caps:true}),
+    ...deck('Through the keyhole',471,grotto.length,15.4,chalk,{caps:true}),
+  ];
+  for (const {vertices:v,p,colors} of passage) for(let j=0;j<v.length;j+=3) {
+    const x=p[0]+v[j],z=p[2]+v[j+2];
+    const light=Math.min(1, Math.max(0,(-x-37)/22,(-z-288+x*.47+2.2*Math.sin(x))/19));
+    const sandEdge=Math.min(1,Math.max(0,(-z-289+x*.24)/18));
+    for (let k=0;k<3;k++) {
+      const tint=lerp([.107,.23,.39][k],lerp(1,[1.46,1,.63][k],sandEdge),light*light*(3-2*light));
+      colors[j+k]=Math.min(1,colors[j+k]*tint);
+    }
+  }
   for(const [s,w] of [[391,11.2],[421,12],[434.5,8.48]]) {
     const t=c.p(s-.29);
     c.put(new Body('Enter the bay').box([t[0],t[1]-.02,t[2]],[w,.105,.52],c.yaw(s),C.cue).emit());
@@ -167,11 +181,14 @@ export function passage() {
     [433.6,0,1.81],[436.4,0,3.3],[439.38,0,1.6],[444],[449],[456],[463],[469],[474],[482],[488],[494],[501],[507],[516],[521]]);
   for(const [u,h] of [[-.576,0],[.576,0],[.576,1.152]])
     c.put({t:'crate',nm:'Salvage in the wash',p:c.p(508,u,h),kind:'wood'});
+  // Stay down on the line for the whole crossing. As daylight reaches
+  // the wheels, lift the gaze from the floor to the top of the mainmast.
+  // Keep the full composition across the bell and feather back to the reef.
   c.put({
-    t:'camnode',nm:'Light off the sails',p:[-5,9,-297],s:[110,84,125],
-    cameraPresentationOnly:true,cameraView:true,radius:28,
-    cameraPosition:[-7.47,11.08,-279],cameraTarget:[-5,9,-297],
-    cameraFollowDistance:17.6,cameraKeepDistance:true,cameraFollowTargetHeight:3.8,cameraFov:60,
+    t:'camnode',nm:'Out of the dark',p:[0,9,-319],s:[94,84,88],
+    cameraPresentationOnly:true,cameraView:true,radius:35,
+    cameraPosition:[-1.65,9.57,-301],cameraTarget:[0,9,-319],
+    cameraFollowDistance:17.9,cameraKeepDistance:true,cameraFollowTargetHeight:5.16,cameraFov:60,
   });
   components.push(...c.out.map(slim));
 }

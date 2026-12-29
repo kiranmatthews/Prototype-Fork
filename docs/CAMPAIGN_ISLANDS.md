@@ -26,7 +26,7 @@ Inactive slots keep their grey pads, landmarks and place on each island’s rout
 | | Haunted Hassle | Haunted Hassle · `codex-lab` |
 | | Rusty Rails — boss | Rusty Rails · `rusty-rails` (a chase down a ruined sea viaduct, seen from behind the rider, after the gorgon Madame Petra Fye and her vanity wagon; only grinding hurts her, over three rounds with snake broods between them and a finale fought through her mirror; the slot keeps its saved progress key `ghost-train`) |
 | | Tunnelbore Tracks | Hollowwake Descent · `hollowwake-descent` |
-| | Slipstream | The Slipstream · `slipstream-descent` (a mountain dirt road with two tunnel loops, a high grind for the crystal, a clear gem and a time trial) |
+| | Slipstream | The Slipstream · `slipstream-descent` (a forest dirt road with a tunnel under the ribbon loop, a high grind over the river for the crystal, a clear gem and a time trial) |
 | | Deadwater Cup — boss competition | Deadwater Cup · `waterpark-cup` |
 | Maynard Quay | Carlisle Coast | `carlisle-coast` |
 | | Country Club Circuit | Inactive |

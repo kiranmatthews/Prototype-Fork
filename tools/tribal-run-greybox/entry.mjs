@@ -113,7 +113,9 @@ export function throat(c) {
   c.arrow(203, 0, -4.3);
   c.arrow(207, 0, -4.3);
   const grp = c.switchFor('Over the collar');
-  c.crate(220, u(220), { nm: 'The collar switch', y: high(220), kind: 'bang', grp });
+  // Keep the outside bank open for riders passing below the string.
+  // On the inside the post sits ahead of the clapper, clear of both approaches.
+  c.railSwitch(220, u(220), 1, high(220), -0.3, 'The collar switch', grp);
   for (let k = 0; k < 3; k++) {
     const s = 235 + k * BOX;
     c.crate(s, u(s), { nm: 'The golden teeth', y: high(s), grp, outline: true });

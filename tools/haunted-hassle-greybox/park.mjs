@@ -1,5 +1,6 @@
 import { dodgems, coldStore, flume, profile, terrace, bumpers } from './terraces.mjs';
 import { at, C, ease, yaw, range, Body, smooth } from './track.mjs';
+import { SWITCH_OFFSET, switchPedestal } from '../../src/levels/rail-switch.ts';
 
 // The edges follow the lighting stripe up the camber. Only the lit ribbon
 // and its coping are solid. The scaffold below them is out of play.
@@ -80,7 +81,12 @@ export function fair(c) {
   c.rail(1319, 1370, y, -2.6, 'Exchange · ride the ticket punch');
   c.line(1318, 1335, (s) => y(s) + 0.95, -2.6, 4.5);
   c.groups.push({ id: 101, nm: 'The ticket punch · reveal the punched strip' });
-  c.box(1343, y(1343), -2.6, 'Ticket punch', 'bang', { grp: 101 });
+  const punch = -2.6 - SWITCH_OFFSET.diagonal;
+  // Clear the high bank by a metre so road seating leaves the box on its shelf.
+  const bank = up.at(1343, punch);
+  const shelf = Math.max(y(1343), bank + 1);
+  c.put(switchPedestal('Ticket punch', at(1343, shelf, punch), bank - 0.1, yaw(1343), C.gold, C.ink));
+  c.box(1343, shelf, punch, 'Ticket punch', 'bang', { grp: 101 });
   c.row(1353, y, -2.6, 6, 'Punch six on the return curve', { grp: 101, outline: true });
   c.foe('grunt', 'Bowl along the lower path', 1354, up.at(1354, 1.9), 1.9, { range: 2, speed: 2, wake: 21 });
   c.line(1362, 1390, (s) => up(s) + 1.25, ease(1362, 1390, -2.5, 0), 5);

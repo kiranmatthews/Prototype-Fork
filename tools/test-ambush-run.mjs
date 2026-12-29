@@ -72,11 +72,11 @@ function* tour(r,fast,bonus=false){
   yield* go(820,{charges:[[558,835]],grinds:[[564,657]],spins:[666.6,675.6,733.6,784.6],
    path:[[710,0],[751,1.3],[767,0],[799,-1.3]]});
  }
- yield* runAmbushRail(r,{entry:832,end:924,turns:[[853,-1],[882,1]],charge:true});
+ yield* runAmbushRail(r,{entry:832,end:924,spinAt:838.5,turns:[[853,-1],[882,1]],charge:true});
  yield* go(fast?1018:1013.9,{path:[[937,0],[966,1.8],[987,-1.8],[1019,0]],spins:[934],charges:[[946,997.5]]});
  if(fast){
   yield* go(1143,{spins:[1027,1139],charges:[[1018,1036],[1081,1133]],path:[[1053,.6],[1090,.4],[1126,0],[1149,1]]});
-  yield* go(1236.8,{spins:[1174.2,1207.5],charges:[[1145,1157.7]],path:[[1156,1.1],[1186,-1.1],[1239,2.35]]});
+  yield* go(1236.8,{spins:[1174.2,1207.5],charges:[[1145,1157.7],[1228,1239]],path:[[1156,1.1],[1186,-1.1],[1239,2.35]]});
  }else{
   // Cut back for the first stall. Grind the bridge out from underfoot.
   yield* dismount();
@@ -92,9 +92,9 @@ function* tour(r,fast,bonus=false){
    yield* go(1182,{spins:[1174.2],jumps:[1157.5,1165.9],path:[[1156,1.1],[1187,-1.1]]});
    yield* go(1192,{path:[[1192,-3.95]],jumps:[1183.3]});
    assert.equal(p.bonusCrates,l.bonusCrateTotal,'return from Quayside');
-   yield* go(1236.8,{spins:[1207.5,1226.85],path:[[1218,2.35],[1227.2,.7],[1239,2.35]]});
+   yield* go(1236.8,{spins:[1207.5,1226.85],charges:[[1228,1239]],path:[[1218,2.35],[1227.2,.7],[1239,2.35]]});
   }else{
-   yield* go(1236.8,{spins:[1174.2,1207.5,1226.85],jumps:[1157.5,1165.9],
+   yield* go(1236.8,{spins:[1174.2,1207.5,1226.85],charges:[[1228,1239]],jumps:[1157.5,1165.9],
     path:[[1156,1.1],[1186,-1.1],[1218,2.35],[1227.2,.7],[1239,2.35]]});
   }
  }

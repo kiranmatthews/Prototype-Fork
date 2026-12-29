@@ -3,6 +3,7 @@
 // plan. On the coaster, s is distance along the valley floor.
 import { Plan, rad } from '../ripcord-river-greybox/kit.mjs';
 
+export const raceway = new Plan({ x: -18, z: 100, heading: 180 }).go(60).go(116, -180).go(62);
 export const plan = new Plan({ x: -18, z: 224 });
 export const tangents = [
   [0, 0],

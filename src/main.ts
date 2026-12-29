@@ -1096,10 +1096,8 @@ function renderPrimaryScene(
     !characterLab && !animationStudio && !stormCutscene && !(resultsPresentation && gameFlow.currentScreen === "results");
   cameraPortraitFraming.apply(camera, TOUCH_PRESENTATION && gameplay);
   try {
-    if (gameplay) level.ladderSightline?.apply(camera.position, player.renderPosition);
     drawPrimaryScene(dt, prepareOcean, preCrtOverlay);
   } finally {
-    level.ladderSightline?.restore();
     cameraPortraitFraming.restore(camera);
   }
 }
@@ -4399,6 +4397,7 @@ const cameraHandOver=new CameraHandOver();
 const cameraQuake=new CameraQuake();
 const CHASE_HAND_OVER_SECONDS=1.5;
 let chaseFilms=false;
+let roadFilms=false;
 let chaseFilmsLevel:Level|null=null;
 let cameraRigChanged=false;
 const periodicSightline=new CameraSightline();
@@ -4410,8 +4409,10 @@ function updateCamera(dt: number): void {
     cameraFallHold.shouldHold(player, level.killY, () => player.cameraLandingAhead(level), () => player.cameraCanRecoverFall(level))) return;
   const relocated = cameraRenderSnapVersion !== player.renderSnapVersion;
   const course = level.boulder?.course, films = !!course && !course.courseFilms(course.project(player.renderPosition));
-  cameraRigChanged = chaseFilmsLevel === level && films !== chaseFilms;
-  if (cameraRigChanged && !relocated) cameraHandOver.begin(CHASE_HAND_OVER_SECONDS);
+  const onRoad = !!player.downhill && player.downhill.road === level.downhillRoad && !player.downhill.cutting;
+  cameraRigChanged = chaseFilmsLevel === level && (films !== chaseFilms || onRoad !== roadFilms);
+  if (cameraRigChanged && !relocated) cameraHandOver.begin(course ? CHASE_HAND_OVER_SECONDS : .45);
+  roadFilms = onRoad;
   chaseFilms = films; chaseFilmsLevel = level;
   const framingSnap = relocated || cameraRigChanged;
   cameraQuake.restore(camera);
@@ -4468,7 +4469,7 @@ function updateCamera(dt: number): void {
     const forward = cameraViewDirection(level.cameraViews, subject.x, subject.y, subject.z, camControlDir);
     camControlDir.set(forward.x, 0, forward.z);
   }
-  loopCameraFraming.apply(camera, player.authoredSkateCamera || ringHold || level.downhillRoad ? null : player.loopPresentationFrame, subject, cameraRigFraming(level.cameraRig ?? TUNING), dt, framingSnap||player.authoredSkateCamera,ringHold ? null : player.loopFallPresentation);
+  loopCameraFraming.apply(camera, player.authoredSkateCamera || ringHold || roadFilms ? null : player.loopPresentationFrame, subject, cameraRigFraming(level.cameraRig ?? TUNING), dt, framingSnap||player.authoredSkateCamera,ringHold ? null : player.loopFallPresentation);
   if(!player.authoredSkateCamera&&level.cameraAirLift===1&&player.vertAir&&loopCameraFraming.active)cameraOverlayHeroFraming.apply(camera,player.cameraPoseBounds,dt,framingSnap);
   else cameraOverlayHeroFraming.reset();
   // The skate surfaces a course level marks for a skate camera (a bowl, a waterslide's vert, Carlisle's
@@ -4488,15 +4489,14 @@ function updateCamera(dt: number): void {
   const sideZone = zoneDirection==='E' || zoneDirection==='W';
   const sideShot = !!viewMatch && viewMatch.weight>.5 && cameraSideWeight(viewMatch.view,viewTravel)>.5;
   const sideLaunch = sideZone || (!!launch && sideShot);
-  if (level.ladderSightline) level.ladderSightline.enabled = !sideZone && !sideShot && level.hudMode !== 'bonus';
   launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch,level.trampolineCamera);
   // The chase already includes scenery in its pitch and distance solve.
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,
     subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);
-  if(course){
+  if(course || level.downhillRoad?.data.freeSkate){
     cameraHandOver.apply(camera,rider,dt,relocated);
-    cameraQuake.apply(camera,level.takeCameraQuake(),camera.position.distanceTo(rider),dt,relocated);
+    if (course) cameraQuake.apply(camera,level.takeCameraQuake(),camera.position.distanceTo(rider),dt,relocated);
   }else cameraHandOver.cancel();
 }
 
@@ -4535,11 +4535,17 @@ function updateBaseCamera(dt: number): void {
     boulderChaseCamera.update(camera,level.boulder.course,subject,player.cameraSkateSpeed,dt,snapped,player.cameraPoseBounds);
     camControlDir.copy(boulderChaseCamera.control);prevPlayerPos.copy(subject);return;
   }
-  if (level.downhillRoad) {
+  if (roadFilms && level.downhillRoad) {
     downhillCamera.update(camera, level.downhillRoad, player.downhill, { at: subject, speed: player.cameraSkateSpeed,
       grounded: player.grounded, rail: player.state === 'grind', down: player.bailTimeLeft > 0, bounds: player.cameraPoseBounds,
-      traffic: level.roadTraffic?.rules ?? null },
+      traffic: level.roadTraffic?.rules ?? null, crates: level.crates, shortcuts: level.fallRecoveryDrop !== undefined },
       dt, snapped, ray => level.raycastGround(ray));
+    // A launch over a crest can rise while the road ahead pitches down.
+    // Fit the pose without tilting the stick frame or moving the landing.
+    if (level.downhillRoad.data.freeSkate && player.bailTimeLeft <= 0) {
+      cameraHeroFraming.apply(camera, player.cameraPoseBounds, dt, snapped);
+      camera.getWorldDirection(downhillCamera.aim).multiplyScalar(10).add(camera.position);
+    }
     cameraLook.step(input.lookX, input.lookY, dt);
     cameraLook.apply(camera, downhillCamera.aim);
     camControlDir.copy(downhillCamera.control);
@@ -4942,7 +4948,7 @@ function currentHudState(): HudState {
   const comboPreview = player.comboHudPreview;
   return {
     competitionFinishing: competition?.phase === 'finishing',
-    scoreChallengeActive: !!level.skateCollectathon || !!level.downhillRoad, // (a slide or a close shave is worth seeing the name and the worth of)
+    scoreChallengeActive: !!level.skateCollectathon || !!player.downhill, // (a slide or a close shave is worth seeing the name and the worth of)
     parkGoal: level.skateCollectathon ? `${level.skateCollectathon.collected}/${level.skateCollectathon.tokens.length} ${level.skateCollectathon.exitReady ? 'EXIT OPEN' : level.skateCollectathon.noun}` : undefined,
     points: player.points,
     comboPoints: player.comboPoints,
