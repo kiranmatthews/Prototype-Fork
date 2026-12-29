@@ -151,8 +151,8 @@ export class DownhillCamera {
   update(camera: THREE.PerspectiveCamera, road: DownhillRoad, run: DownhillRun | null, rider: DownhillSubject, dt: number,
       snap: boolean, cast: (ray: THREE.Raycaster) => THREE.Intersection[]): void {
     const K = DOWNHILL_SHOT, { at } = rider, v = Math.abs(rider.speed);
-    if (snap) this.spot.s = -1;
-    const { s, u } = road.locate(at.x, at.z, this.spot.s, this.spot);
+    if (snap) this.spot.s = run?.spot.s ?? -1;
+    const { s, u } = road.locate(at.x, at.z, this.spot.s, this.spot, 45, at.y);
     const h = road.heading(s), tuck = run?.ride.tuck ?? 0, slide = run?.ride.depth ?? 0, side = run?.ride.side ?? 1;
     this.time += dt;
     this.control.set(Math.sin(h), 0, -Math.cos(h));

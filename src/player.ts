@@ -26,9 +26,9 @@ import { WallPlantBody, type WallAhead } from './wallPlantBody';
 import { legacyWallPlantPose, legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
-import { legacyFeetOnlyReplay, legacyPadMountReplay, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled } from './boardRulesPolicy';
+import { legacyFeetOnlyReplay, legacyPadMountReplay, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled, screenNetVaultEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -562,6 +562,7 @@ const MESH_DECK_TRAVEL = new THREE.Vector3();
 const ROPE_LEAP_ENTRY_FRAME = 3;
 /** ...and for this long it faces as it hung: the step it lets go in still carries the rope's own travel. */
 const ROPE_LEAP_FACING_HOLD = 0.12;
+const NET_AIM_GRACE = .08; // let direction and jump release arrive in either order
 const YARD_CLEARANCE = .165; // brass hoop radius (.144) above the top grip (+.02)
 const RIGGING_AGAIN = 1.2; // m along a cargo net from where he let go of it, and it takes him again
 /** A body in the air puts its arms out for a rope it will have hold of within this many seconds; they go out
@@ -2700,7 +2701,7 @@ export class Player {
   private readonly rungTakeup = new RungTakeup();
   private releasedLadder: Ladder | null = null;
   private ladderHop: { up: boolean; requested: boolean } | null = null;
-  private netLeap: 'rise' | 'over' | null = null;
+  private netLeap: 'neutral' | 'rise' | 'over' | null = null;
   private readonly releasedAt = new THREE.Vector3(); // where he let go of it
   private ladderReach: LadderLeap | null = null;
   private ladderLaunch: LadderPush | null = null;
@@ -7001,6 +7002,7 @@ export class Player {
     // (a hill road has him from the first step, on foot too: its bank, its carts and its finish are not only for riders)
     if (!level.downhillRoad) this.downhill = null;
     else if (this.downhill?.road === level.downhillRoad) this.downhill.reset(); else this.downhill = new DownhillRun(level.downhillRoad);
+    this.downhill?.locate(this.pos.x, this.pos.z, this.pos.y);
     this.breakApart?.reset();
     this.competitionFinishT = -1;
     this.competitionParkedBoard?.removeFromParent();
@@ -7493,7 +7495,7 @@ export class Player {
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;
       level.boulder.active=false;level.boulder.falling=false;
     }
-    if (this.downhill) { this.downhill.reset(); level.roadTraffic?.reset(this.downhill.locate(this.pos.x, this.pos.z).s); }
+    if (this.downhill) level.roadTraffic?.reset(this.downhill.spot.s);
     level.resetSetPieces(!stop.cp, true);
     return true;
   }
@@ -8507,14 +8509,16 @@ export class Player {
       level.syncLadders();
       const classic = legacyLadderReplay();
       this.updateLadderHop(input);
+      if (this.netLeap === 'neutral') this.checkNetAim(level);
       // A leap clears the old frame. It can reach a different ladder
       // immediately, or the same frame on the way down with a fresh Up.
       const above = this.releasedLadder && ladderReachEnabled() && this.releasedLadder.anchor.y - this.pos.y < .50;
       // (A cargo net is as wide as a room: whoever leaps along it from its near edge has it again as he comes down, with the stick alone.)
       const net = this.releasedLadder?.rigging && this.netLeap !== 'over' && !classic && !legacyNetCatchReplay() && this.vVel < 0 &&
         Math.abs((this.pos.x - this.releasedAt.x) * this.releasedLadder.right.x + (this.pos.z - this.releasedAt.z) * this.releasedLadder.right.z) > RIGGING_AGAIN;
+      const reaching = this.netLeap === 'rise' && this.releasedLadder && this.aimedOverNet(this.releasedLadder);
       if (this.grounded || net || (this.ropeCoolT <= 0 && !above &&
-          (classic ? Math.abs(input.moveY) < .25 : input.moveY > .35 && this.vVel < 0))) {
+          (classic ? Math.abs(input.moveY) < .25 : (input.moveY > .35 || reaching) && this.vVel < 0))) {
         this.releasedLadder = null;
         this.netLeap = null;
       }
@@ -9012,6 +9016,7 @@ export class Player {
       const canStartRecovery =
         this.bailRecoverT < 0 &&
         !this.downhill?.fall.lost &&
+        !(this.downhill?.fall.active && this.downhill.road.data.fatalEdges) &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
         !stillOnRail &&
         (articulated
@@ -14096,7 +14101,7 @@ export class Player {
       if (this.state === 'dead' || !this.isBailing && !fall.lost) { fall.end(); return; }
       const steep = (this.groundHit?.normal.y ?? 1) < ROAD_FALL.steep;
       const pressed = input.jumpPressed || input.spinPressed || input.grabPressed || input.grindPressed;
-      const now = fall.step(dt, below, out, steep, pressed, this.bailRecoverT >= 0);
+      const now = fall.step(dt, below, out, steep, pressed, this.bailRecoverT >= 0, road.data.fatalEdges);
       if (now === 'losing') this.onRoadLost();
       else if (now === 'gone') {
         this.die('pit');
@@ -14106,7 +14111,7 @@ export class Player {
     }
     if (this.isBailing) {
       // Any other wipeout that rolls on over the edge ends the same way.
-      if (out > 0 && below > 1) fall.begin(side);
+      if (out > 0 && (below > 1 || road.data.fatalEdges && out > ROAD_FALL.past)) fall.begin(side);
       return;
     }
     if (this.state !== 'dead' && (out > 0 && (below > ROAD_FALL.astray[0] || out > ROAD_FALL.astray[1]) || s < -ROAD_FALL.astray[2])) {
@@ -14123,6 +14128,11 @@ export class Player {
     }
     // (a jump over the edge is a jump until it comes down, and so is the air off a rail)
     const rolling = this.state === 'ride' && this.grounded || this.state === 'air' && !this.boardOllieAir && !this.grindExitAir && this.vVel <= 0 && this.airborneT < .2;
+    if (road.data.fatalEdges && !run.over && !this.invincible && this.state !== 'dead' && this.state !== 'grind' &&
+        out > ROAD_FALL.past && (rolling || this.grounded || below > 1)) {
+      this.fallOffRoad(side);
+      return;
+    }
     if (!rolling || !mounted || this.invincible || this.speed < ROAD_FALL.from) return;
     if (!run.onceOnRoad || s <= 0 || s >= road.length || out < ROAD_FALL.past || run.heading < 0) return;
     this.fallOffRoad(side);
@@ -14964,7 +14974,7 @@ export class Player {
     // Give the soles time to cover the stand-off from the web. On a
     // marginal jump the whole crossing window is only a few frames.
     // Use the same gravity-before-travel order as the vertical step.
-    const net = this.netLeap ? this.releasedLadder : null;
+    const net = this.netLeap === 'rise' || this.netLeap === 'over' ? this.releasedLadder : null;
     if (net && this.netLeap === 'rise' && this.pos.y >= net.anchor.y) {
       const gravity = this.airFromSkate ? TUNING.boardRiseGravity : TUNING.riseGravity;
       const speed = TUNING.walkSpeed * (this.airFromSkate ? .84 : 1);
@@ -16818,20 +16828,58 @@ export class Player {
     return view.x * ladder.right.z - view.z * ladder.right.x < -.1 ? -stick : stick;
   }
 
+  /** On an angled web, screen Right or Left can point almost straight
+   * through the net. Compare the stick with the normal of the far side
+   * in the recorded camera frame, before choosing a lateral transfer. */
+  private aimedOverNet(net: Ladder): boolean {
+    const { moveX, moveY } = this.rawInput;
+    if (moveY <= -.2 || !screenNetVaultEnabled()) return false;
+    const { x, z } = this.camDir;
+    const dx = x * moveY - z * moveX, dz = z * moveY + x * moveX;
+    const through = -dx * net.out.x - dz * net.out.z;
+    const along = dx * net.right.x + dz * net.right.z;
+    return through > .35 && through > Math.abs(along);
+  }
+
+  // A neutral jump starts immediately. The stick can arrive a few ticks
+  // after the button edge. Only a push through the web can redirect it.
+  private checkNetAim(level: Level): void {
+    const net = this.releasedLadder;
+    if (!net || this.state !== 'air' || this.airborneT >= NET_AIM_GRACE || this.doubleJumpAir ||
+        this.grabbing || this.spinning || this.isBailing) {
+      this.netLeap = null;
+      return;
+    }
+    const { moveX, moveY } = this.rawInput;
+    if (Math.hypot(moveX, moveY) < .35) return;
+    if (!this.aimedOverNet(net)) {
+      this.netLeap = null;
+      return;
+    }
+    this.netLeap = 'rise';
+    this.ropeReleaseDuration = 0;
+    if (this.airFromSkate) {
+      this.netJumpAxis(net, level, this.axisF);
+      this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+      this.sideOnSpinLatch = Math.sign(moveX);
+      this.speed = 0;
+    }
+  }
+
   /** Return the upward launch speed, or null to use the ordinary
-   * side/away leap. Only free, face-on cargo nets have a far bank. */
+   * side/away leap. A side-scrolling climb stays in its own plane. */
   private netJumpSpeed(grip: LadderGrip | null, vy: number): number | null {
     if (!grip?.ladder.rigging || grip.planar || !netVaultEnabled()) return null;
     const { moveX, moveY } = this.rawInput;
-    if (moveY <= .35) return null;
-    // Leave room either side of a gamepad diagonal. A primarily
-    // sideways input still means jump along the face.
-    if (moveY < .75 * Math.abs(moveX)) return null;
+    // Up and the familiar upward diagonals still work from every angle.
+    const up = moveY > .35 && moveY >= .75 * Math.abs(moveX);
+    const through = grip.vaultAim > 0 || this.aimedOverNet(grip.ladder);
+    if (!up && !through) return null;
     const gravity = grip.board ? TUNING.boardRiseGravity : TUNING.riseGravity;
     const rise = grip.ladder.anchor.y + YARD_CLEARANCE - this.pos.y;
-    // Below the last few rungs, Up can gain a higher hold. A diagonal
-    // is still a transfer to a neighbouring web.
-    if (vy * vy < 2 * gravity * rise) return Math.abs(moveX) < .3 ? vy : null;
+    // A short jump into the web can regain a higher hold. Leave a
+    // sideways diagonal available for transfers to a neighbouring web.
+    if (vy * vy < 2 * gravity * rise) return Math.abs(moveX) < .3 || through ? vy : null;
 
     // The integrator subtracts gravity before travel. Compensate its
     // half-step of lost rise (about 10 cm) only on a vault that the
@@ -16843,7 +16891,7 @@ export class Player {
    * already accounts for part (sometimes all) of the requested turn. */
   private netJumpAxis(net: Ladder, level: Level, axis: THREE.Vector3): THREE.Vector3 {
     const { moveX, moveY } = this.rawInput;
-    const view = this.boardInputBasis(level);
+    const view = this.aimedOverNet(net) ? this.camDir : this.boardInputBasis(level);
     const along = view.x * net.right.x + view.z * net.right.z;
     const across = view.x * net.right.z - view.z * net.right.x;
     const side = moveX * across;
@@ -16868,6 +16916,14 @@ export class Player {
       // Jump held through a catch belongs to the previous jump. A fresh
       // charge braces on the current holds, leaving the stick free to aim.
       const loading = this.ropeJumpArm && input.jumpHeld;
+      if (ladder.rigging && !grip.planar && screenNetVaultEnabled()) {
+        // Only buffer a direction during this charge. Pulling away or
+        // choosing a lateral transfer overrides it on the very next tick.
+        if (loading && this.aimedOverNet(ladder)) grip.vaultAim = NET_AIM_GRACE;
+        else if ((loading || input.jumpReleased) && Math.hypot(input.moveX, input.moveY) < .2)
+          grip.vaultAim = Math.max(0, grip.vaultAim - dt);
+        else grip.vaultAim = 0;
+      }
       const target = loading ? Math.min(1, (this.chargeTimer + dt) / TUNING.jumpChargeTime) : 0;
       grip.charge = loading ? target : Math.max(0, grip.charge - dt * 9);
     }
@@ -17155,6 +17211,8 @@ export class Player {
     this.walkVelocity.set(0, 0, 0);
     if (!legacyRopeLeapReplay()) this.restoreFootControlFrame(level);
     if (grip?.board) this.resumeLadderBoard(grip, true, level);
+    if (!this.netLeap && grip?.ladder.rigging && !grip.planar && screenNetVaultEnabled() &&
+        Math.hypot(this.rawInput.moveX, this.rawInput.moveY) < .2) this.netLeap = 'neutral';
     this.ladderLaunch = grip && !grip.legacy
       ? captureLadderPush(grip, this.ladderCrossing?.side ?? grip.aim, !!upFrame, this.bodyGroup,
         this.animationRig, this.playerAnimationBridge.currentDeformations)
@@ -17814,8 +17872,9 @@ export class Player {
     {
       const my = this.rawInput.moveY;
       const win = TUNING.manualFlickWindow;
-      // Down a road at speed the same two beats are out of the tuck and into the slide.
-      const tucking = !!this.downhill?.weight;
+      // On roads that allow both, a quick reversal is the manual. Holding
+      // forward still tucks, and holding a brake still slides.
+      const tucking = !!this.downhill?.weight && !this.downhill.road.data.manuals;
       if (my > 0.6 && this.prevMoveY <= 0.6) {
         if (this.flickDownT < win && !tucking) this.tryManual(-1); // down-then-up: nose manual
         this.flickUpT = 0;
@@ -17955,6 +18014,9 @@ export class Player {
   }
 
   private enterManual(type: 1 | -1): void {
+    // The first beat of a nose manual can have just started a tap slide.
+    // Do not carry its automatic follow-through into the balance meter.
+    if (this.downhill?.road.data.manuals) this.downhill.ride.reset();
     this.manualing = type;
     this.manualTickT = 0;
     this.beginBalance(0);
@@ -25764,11 +25826,15 @@ export class Player {
       if (-(hx * faceX + hz * faceZ) < catchEnvelope.airIntoThreshold * against) return false;
       hx = -faceX / against; hz = -faceZ / against;
     }
-    // Pits run before the lane guides resolve this tick's drift. Probe
-    // along the actual travel from the last depth that fit in the lane.
-    const depth = waterline === undefined ? null : this.sideLineDepthAxis(level);
-    const x = depth === 'x' ? this.prevPos.x : this.pos.x;
-    const z = depth === 'z' ? this.prevPos.z : this.pos.z;
+    // On the first step out of a vertical fall, last frame's velocity
+    // cannot tell us which way Right is. Follow this step along the line.
+    const assistedDescent = level.ledgeAssist > 0 && this.state === 'air' &&
+      this.vVel < 0 && !legacyBankReachReplay();
+    const depth = waterline !== undefined || assistedDescent ? this.sideLineDepthAxis(level) : null;
+    // Pits run before the guides resolve drift. Only that early pass
+    // needs to use the last depth that fit in the lane.
+    const x = waterline !== undefined && depth === 'x' ? this.prevPos.x : this.pos.x;
+    const z = waterline !== undefined && depth === 'z' ? this.prevPos.z : this.pos.z;
     if (depth === 'z') { hx = Math.sign(x - this.prevPos.x || hx); hz = 0; }
     if (depth === 'x') { hz = Math.sign(z - this.prevPos.z || hz); hx = 0; }
     // Standable ground ahead along the fall line, between grip and full reach.
@@ -25783,10 +25849,19 @@ export class Player {
     const probe = (t: number): number | null => surfaceAt(x + hx * t, z + hz * t)?.y ?? null;
     // The contact skin on a diagonal facade is wider than the original
     // straight-ahead probe. Reach past the measured wall to sample its top.
-    const forward = waterline !== undefined ? catchEnvelope.forwardProbe + catchEnvelope.nearMiss :
+    let forward = waterline !== undefined ? catchEnvelope.forwardProbe + catchEnvelope.nearMiss :
       level.parkSurfaces ? Math.max(catchEnvelope.forwardProbe,
       Math.abs(hx)*this.hitboxHalf.x + Math.abs(hz)*this.hitboxHalf.z + .24) : catchEnvelope.forwardProbe;
-    const aheadLip = probe(forward);
+    let aheadLip = probe(forward);
+    // After a high spring the hands pass the bank long before the feet
+    // reach the water. Give a fixed lip the same near-miss allowance on
+    // descent, without taking a closer grip or changing a moving pad's timing.
+    if (aheadLip === null && waterline === undefined && assistedDescent) {
+      forward += catchEnvelope.nearMiss;
+      const bank = surfaceAt(x + hx * forward, z + hz * forward);
+      if (bank && bank.moverId === undefined && bank.crumbleId === undefined && bank.slotStepId === undefined)
+        aheadLip = bank.y;
+    }
     if (aheadLip === null) return false;
     const rise = aheadLip - this.pos.y;
     if (rise < minimum || rise > catchEnvelope.reach)

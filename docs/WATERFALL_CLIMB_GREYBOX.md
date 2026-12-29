@@ -20,9 +20,10 @@ By the time the player reaches the mill, the place to brake is another moving le
 | Orange door | Spin by the hinge to drop a bridge. Jump and spin for a raised hinge. |
 | Blue pool | A fall costs a life in Classic. The pale vertical sheets behind the ledges mark the falls. |
 
-If you come up just short of a moving leaf, keep aiming at its rim. Release
-Grind so your hands are free. Once you're hanging, press Jump again to pull
-up. A pink leaf still springs you into the air on the way up.
+If you come up just short of a leaf or the bank beyond it, keep aiming
+at the rim as you fall. Release Grind so your hands are free. On the
+side-view climbs, hold Right towards shore. Once you're hanging, press
+Jump again to pull up. A pink leaf still springs you into the air on the way up.
 
 ## Linking the floating rails
 
@@ -138,10 +139,12 @@ lane nodes affects steering. The six named views change framing only.
 Keep a leaf's top 0.52 m above the pool. A mover takes its top height in `p.y`.
 The 0.68 m skirt sits 0.16 m below the waterline. The water sheet is level with the
 top of its pit, 0.25 m above the pit's `p.y`. Check both ends of the leaf's travel
-before raising the next pool. The level's `ledgeAssist` is 0.6. On the step
-that crosses the waterline, the game checks for a reachable lip and room
-to climb before charging a fall. Give curved rock the same outline on top
-and down the sides using a polygon wall with its base at the riverbed.
+before raising the next pool. The level's `ledgeAssist` is 0.6. A rider
+descending past a fixed bank can reach about 1.10 m ahead while the lip
+is within hand height. The step crossing the waterline also checks for a
+reachable rim on a moving leaf. Both catches need an open face and room
+to climb. Give curved rock the same outline on top and down the sides
+using a polygon wall with its base at the riverbed.
 
 On a rail, enable **float downstream** (`floating: true`). Set the travel axis to X
 or Z and use **reverse travel** for a negative current. Place the bar 1 m above the
@@ -179,7 +182,7 @@ From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with 
 | `--from=3 --to=3 --entry=-12` | Start the Kingfisher run-up 12 frames early and take both bars. |
 | `--from=15 --to=15 --entry=75` | Start the Salmon Run approach 1.25 seconds late and reach the overlook in three grinds. Use `--entry=-75` for an early start. |
 | `--sealed` | Start just outside each side of the crystal frame and check that contact with live Nitro prevents pickup. |
-| `--contacts` | Catch and climb four moving rims, miss two, kick and wallplant off stone, cross a moss bank and check the side view, rope clearance and Nitro contact. |
+| `--contacts` | Climb moving rims, spring to the banks, test clean landings and missed jumps, check Grind and wallplants, cross moss and check the side view, rope clearance and Nitro contact. |
 | `--from=16 --to=16 --all --keys` | Light the fuse, clear the Nitro, climb the rope and rejoin the course with the crystal. |
 | `--from=11 --to=12 --board` | Board carve into the right lane, dismount and ferries. Add `--all` for the cargo lane. |
 | `--keys --high --clock=1.4` | Digital directions, a held fountain chain and a different starting phase |

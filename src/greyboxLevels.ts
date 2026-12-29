@@ -161,6 +161,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Cinder Sanctum's campaign entry has the progress key of its Maynard Quay slot, 'maynard-course-5'.
   { id: 'cinder-sanctum-greybox', name: 'Cinder Sanctum (Grey Box)', parentKey: 'maynard-course-5',
     bonusName: 'Bonus: Cinder Vault (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/cinder-sanctum-greybox').then(module => (
       { level: module.CINDER_SANCTUM_GREYBOX_LEVEL, bonus: module.CINDER_SANCTUM_GREYBOX_BONUS })) },
   // Powderkeg Peak's campaign entry has the progress key of its Maynard Quay slot, 'maynard-boss'.

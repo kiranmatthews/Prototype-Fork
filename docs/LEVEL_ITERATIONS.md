@@ -22171,3 +22171,225 @@ The final MAX/native browser run linked three distinct bars, cleared
 all 27 Nitro with the TNT, took the rope and reached the gate with the
 crystal and no console errors. The focused movement checks, level
 checks, production build and release-size check passed.
+
+## 2026-12-29 — The Slipstream, a forest dirt road
+
+**23 minutes from the request at 07:37 UTC to the first playable MAX/native
+browser pass with the trees and both tunnels at 08:00 UTC.** The first
+input-only runs had already reached the finish at 07:50 UTC.
+
+The dirt road follows the original ribbon into a left spiral, keeps
+the long reservoir turns and winds right through a second spiral in
+the final act. The tunnels pass 27 m and 48 m below the upper roads.
+Ordered camera nodes and the rider's height distinguish the two legs at
+each crossing. The road drops 573 m in 4.07 km. Greybox firs enclose it
+and the river flows under two timber-sided crossings.
+
+The downhill controls bring tucks, powerslides, spins and close passes.
+Quick forward/back and back/forward flicks still start manuals and nose
+manuals at speed. Seven rockfalls spill from the side with the warning
+diamond. Fruit marks the open lane. Rolling off either edge, even slowly
+up the bank, causes a bail and a fade before it costs an attempt.
+
+The short right-hand log teaches the catch before the raised left-hand
+log in the reservoir. Balancing along it carries the rider to the crystal.
+The collection run broke all 52 boxes, including 14 checkpoints, took the
+crystal and clear gem and finished in 3:00.95. The direct time trial earned
+gold in 2:38.77. Both runs used ordinary inputs and unchanged board tuning
+and finished without a death.
+
+Ground probes checked 485 points at spawn, checkpoints, tunnels, crossings
+and the line. A second sweep checked fir clearance every half metre along
+seven lines including both grinds. Separate approaches verified a trip
+over a rock, a cone slowing the board and a spin batting away the same cart
+that caused a wipeout. Grinding across the finish counted on both edges.
+Tumbling past the line cost one attempt.
+
+An ollie across the inside of each spiral cleared the edge and landed
+back on the dirt without a bail. The takeoff angle determines whether
+the board will clear the bend.
+
+The MAX/native Chromium check selected Slipstream from MENU, used K and L,
+rode both heights at both crossings and tested the tuck, slide and both
+manuals. A rock hit caused a bail. A separate trip off the edge took one
+reserve and returned the rider to the checkpoint already rolling. The board
+stopped past the finish with no console errors. The Slipstream, Low Road
+and level checks, production build and release size check passed.
+
+## 2026-12-29 — The Merchant Wreck (Grey Box), through the sea tunnel
+
+**27 min 27 s from the new replay to a playable crossing on both lines.**
+The first run reached the finish 29 min 53 s after the brief. The
+drawing and the two routes belong to the independent greybox. The net
+control and opaque rendering changes apply throughout the game.
+
+The far side of the plunge pool net is almost due screen right. The old
+jump took Right along the yard instead. I ran each release from its
+own recorded approach. At 2:55.90, 3:05.57 and 3:18.50 the feet cleared
+the yard and the board landed on the far side 39, 39 and 33 ticks later.
+At 2:49.45 the rider was 2.95 m below the timber. Right came one tick
+late. He caught a higher hold, centred the stick three ticks before the
+second release and made the deck. The input window is 80 ms. A deliberate
+turn away cancels the stored aim. Old takes keep their recorded rules.
+New takes use ladder rules 5 and the same board rules 7.
+
+Removed the foreground window from `799978a90`, including its hooks into
+the renderer and block batches. An opaque deck can batch with the blocks
+around it again. The run over the pool and the climbs on the wreck keep
+the rider visible without a material change.
+
+The limestone now encloses the bend. The last arch frames the bow while
+the floor goes from cold rock to sand. Follow the yard up to the black
+sail, then look through the two headsails as they open. A spar hauls a deck across
+the water into the second landing. The red cloth and all four slings travel with
+the wood. The trigger is upstream of the first jump so there is time
+to see it settle and commit to the next one.
+
+The plunge pool test landed 39 releases on foot and 39 mounted, plus a
+two-jump recovery each way. At the reef, 27 lines through the three
+cases and 27 around them all reached the boarding net. The deck was
+solid at least 105 ticks before contact on the left and 84 on the right.
+The recovery run missed once from the start and once from each bell.
+It finished with the crystal and all 152 crates. After the reef restart,
+the landing was in place for 91 ticks before the board touched down.
+
+The keyboard route now holds Right through the pool jump. It reached
+the gate in 3:46.02 with five swings, six grinds and five transfers.
+The ship took all 34 approaches across 17 lanes and two phases of the
+moving shrouds. The first 10,167 and 10,554 physics steps of the two
+browser comparisons matched the recorded positions exactly before
+the new net rules took over at each release.
+
+From the pool to the boarding net, the tunnel walls, sails and slings
+left the rider's feet, chest and head in view at all 946 camera samples.
+On the high route the bow came into view 4.17 seconds before the black
+sail. The swinging deck settled 1.30 seconds before the board landed.
+
+## 2026-12-29 — Limewire Lakes, from the last leaf to shore
+
+**About 16 minutes from request to playable** (08:31:55 to 08:47:39 UTC).
+At Fountain III and Queen of the River, a late turn put the rider a
+metre from shore with the lip still in reach. The extra reach came
+only on water contact, several metres too low for either climb.
+
+On descent, a course with ledge assist now checks the extra distance
+for a fixed bank if the normal reach finds nothing. At Limewire Lakes
+that takes the forward reach from 80 cm to about 1.10 m. The side view
+uses the current step along the lane, so pressing Right for the first
+time in a vertical fall can still catch the edge. Earlier recordings
+keep their old contact rules.
+
+All 36 sampled approaches ended with both feet on the intended bank,
+including the ferry exits and the moss at Underflow. Holding Grind or
+starting the same step out of reach produced no automatic grabs. On
+the last flower, steering immediately landed cleanly, waiting 44 ticks
+gave a pull-up and waiting 46 ticks left the rider short.
+
+The bank used to hide the rider's body after a successful catch. The
+camera now looks less far ahead at Petals and the Fountain and stays
+centred at the Eye. At native 1920 × 1080, the rider remained visible
+from gloves to shoes at all three hangs. The course run took all 128
+main-route boxes and the crystal. The time trial earned gold in 3:05.23.
+
+## 2026-12-29 — Sunset Safari, carrying speed through the pools
+
+**About 20 minutes from the request to the first playable pass with
+eleven pools** (07:04:20 to 07:23:53 UTC). Removed all eleven painted
+board and shoe hints and all five speed pads from the grey box. The
+opening now splits under the rider. The left bank dips into a grind,
+then climbs back out. The high tongue on the right ends at a set of
+small landings. At the other end of the course, the climb out of the
+last big cut takes speed off before the tight turn onto the tail.
+
+Added the scour pool, mill pond and root spring. The broad reach also
+fills and drains now. Each of the nine floods moves boxes between three
+layouts. Two quiet swims bookend the course. Across the eleven pools,
+23 new wooden boxes sit in swimming depth at low water. The powder bar
+still works as a chain reaction, with two boxes upstream of the blast.
+
+On the first pass, the step down from the middle toe ran so far into the
+pool that the rider could hit a box headfirst while still on foot. The
+step ends earlier now, leaving clear water before the pair. In the lagoon,
+a board landing off the raft used to slow to 3 m/s on the swim ramp.
+A raised left side catches the jump. Both sides share a sloping surface
+so a swimmer can cross the bank without getting caught on the join.
+
+With the raft moving across the approach, a slightly short landing
+caught the steep face and launched the board as if it had reached the
+lip of a quarter pipe. I rounded the high side into the water earlier.
+At four points in the raft cycle the board now carries at least 16.5 m/s
+across the landing. The same run starts on the hippo rail at checkpoint
+11, stays dry and hits checkpoints 12, 13 and 14.
+
+A second problem showed up when I kept going past the first checkpoint.
+Coming off the opening rail at 20 m/s, a late brake sent the rider over
+the right edge before they could step off. The ground now curves uphill
+on that side. The elephant plants its foot beyond the turn. All nine
+braking timings I tried stayed on the bank, including four that went
+over the edge on the flat landing. On a shorter brake, the rider can
+carve back across the low side and jump through both stamping feet.
+
+In the MAX/native browser, the two runs shared the same grind and
+collected the same eight boxes. Taking the high bank to a stop and
+finishing on foot took 15.6 seconds to checkpoint 2. The board took
+10.9 seconds. Farther on, the board held 16.5 m/s on the shoal and
+carried 20.5 m/s into checkpoint 14. Doing nothing in the current
+instead swept the rider over the lip and back to checkpoint 13.
+
+The direct fixed-step run reached the gate in 244.08 seconds. The
+collection run took 279.87 seconds and got the crystal and all 229
+counted boxes, including 27 in Willowmill Cache. Both passed all 22
+checkpoints and the camera checks. The pool tests cover 27 layouts,
+ten low-water climbs, swimming away from each outlet, getting swept
+over each lip, the moving fuse, the Nitro lanes and checkpoint recovery.
+
+The browser also cleared the opening pools with all 13 boxes through
+checkpoint 1. I eased off briefly to give the spin time to recover
+before the life crate. The last swim collected the pair below the
+trunk and reached the gate. No browser errors or failed requests.
+The level checks, production build and release size check passed.
+
+## 2026-12-29 — Cinder Sanctum (Grey Box), the casting floor
+
+**About six minutes from request to the first playable layout, 22 minutes
+to the first full clear with a checkpoint retry.** Two eastbound galleries
+join three runs into the screen. The route covers 1,115 m from the clock
+court to the gate. The campaign course and Cinder Vault are unchanged.
+
+Of the other 19 main greybox JSON files, only Jungle Ruins used retracting
+steps and only Guptus Eruptus used phase pads. Each used nine. I also
+checked the 21 other ordinary campaign courses, excluding bosses, secret
+levels, parks and bonus rooms. Only Guptus Eruptus and Torchlight Trouble
+used phase pads. None used retracting steps. Neither sample used conveyors
+or strapped boxes. The Ancient Gates, a secret course, used a three-turn
+clock for its phase stair.
+
+The first pad can disappear under the player. There's a stack of crates
+below and a short climb back out. In the first gallery a gold step starts
+to retract just as the next pad appears. For a moment both hold. Then
+the order reverses. Bars above each slot count the step's turn.
+
+The downhill grind and vault plaza give a break before two belts push
+the player towards opposite sides of successive crossings. Three pads
+teach the third turn. Two loads of crates travel against the player and
+then with them. A checkpoint saves both loads before the furnace stair.
+The upper stair leads to the crystal. A miss drops the player onto the
+mill floor with the strapped boxes and a ramp back to the main path.
+
+After a stretch of solid ground and an optional switch, either lane can
+lead to the last checkpoint. The final belt launches the player into
+four landings on a three-turn clock, crossing the centre twice.
+
+`node tools/test-cinder-sanctum-greybox.mjs --retry` drives the course
+with normal inputs. It collects the crystal, passes all 12 checkpoints,
+falls off the final belt and checks the respawn before clearing the gate.
+The upper route also cleared without a death in 2:35.48. A separate
+3:19.53 run took the lower mill and cleared all 98 main-course crates
+and 12 checkpoints without dying. The placement report now counts the
+18 strapped crates among those 98. With the linked Cinder Vault's 17
+boxes the game counts 127 in all. The Vault was outside both runs.
+
+At native 1280 × 720, Chromium replayed the upper route through the
+deliberate pit fall and the gate with no console errors or failed
+requests. The previous browser save reopened as Old Cinder Sanctum.
+All 828 components of the new layout survived an editor save and reload.

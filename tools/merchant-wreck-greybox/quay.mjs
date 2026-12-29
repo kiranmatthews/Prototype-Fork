@@ -2,7 +2,7 @@ import { breach, soundingLine } from './halyards.mjs';
 import { sweep, port, portPoint } from './chart.mjs';
 import { passage } from './grotto.mjs';
 import { Body, C, leg, BOX, components, range } from './dockyard.mjs';
-import { reefBreak, wayRail } from './works.mjs';
+import { makeWay, flyingDeck, wayRail } from './works.mjs';
 import { shelf, spar, spur, chalk, sand } from './shoal.mjs';
 
 export function quay() {
@@ -166,8 +166,7 @@ export function quay() {
   checkpoint('The reef', 318, 6.6);
   pad('Haul out', 334, 6.6, 12.35, 20);
   shelf(d,'Inner reef',346,401,6.6,15.4,0,chalk);
-  // Leave the turn clear over the top of the first load. Its trailing corner
-  // used to come between the camera and the board as the stone fell.
+  // The two teeth set up the carve while the wind takes the headsails.
   spur(d, 'First tooth', 350.5, 354, 3.6, 8.2, 6.6, 2.9);
   spur(d, 'Second tooth', 377.5, 382, -3.91, 7.58, 6.6, 3.4);
   arrow(339, .15, 6.6, -22, 1.8);
@@ -181,8 +180,8 @@ export function quay() {
   // Both stretches are for the board. A 16 m ollie from the marks
   // leaves several metres to spare, even on the diagonal freight run.
   shelf(d,'The fracture',411.6,462,5.4,15.4);
-  reefBreak(d, 'Rockfall · split the reef', 349, 406.3, 6.6, 10.6);
-  // Two clean ways round the broken mast. The port lane takes the boxes but asks for a longer change back.
+  makeWay(d);
+  // Two clean ways round the keel. Port takes the boxes and asks for the longer change back.
   spur(d, 'The keel stone', 438, 446.5, 0, 4.54, 5.4, 3.74);
   // Centre the row on the port line. Each hit slows the board. Leave three
   // ticks between hits even when the rider leans into the middle case.
@@ -194,12 +193,8 @@ export function quay() {
   lip(462, 5.4, 15.4, 0, { board: true });
   arc(458, 475, 5.4, 3.9, -3.9, .65, 2);
   arc(458, 475, 5.4, 3.9, 4.05, 3.4, 2);
-  reefBreak(d, 'The falling topmast', 410, 467.95, 5.4, 11.9, true);
-  // A rider coming out of the three cases has to change sides in the
-  // air. Let the rock reach into that diagonal. The straight line on
-  // the outside still asks for the full 11.9 m.
-  shelf(d,'The shallows',473.9,516,3.9,16,0,chalk,
-    [[4.47,473.9],[3.12,472.56],[-.74,472.69],[-4.9,473.9]]);
+  flyingDeck(d);
+  shelf(d,'The shallows',487.4,516,3.9,16,0,chalk);
   spur(d, 'Fallen roof', 492, 498, -3.6, 8.8, 3.9, 3.55);
   arrow(479, 1, 3.9, 20, 1.55);
   for (const [s, u] of [[484, 3], [495, 4.5], [506, 3.3], [514, 1.25]]) fruit(s, u, 4.85);

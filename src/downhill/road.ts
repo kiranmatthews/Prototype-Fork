@@ -12,6 +12,12 @@ export interface DownhillData {
   traffic?: RoadMeeting[];
   /** The colour of the hill, `#rrggbb`: of the stones that come down it and the dust he raises from it. */
   earth?: string;
+  /** Unpaved roads throw dirt even under rolling wheels and have no expansion joints. */
+  surface?: 'dirt';
+  /** Keep quick up/down flicks for the board's manuals at downhill speeds. */
+  manuals?: boolean;
+  /** No recovery on the bank. Leaving a rideable edge costs an attempt. */
+  fatalEdges?: boolean;
 }
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -19,7 +25,10 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 export function validDownhill(value: unknown): value is DownhillData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const d = value as DownhillData;
-  if (!Object.keys(d).every(key => key === 'halfWidth' || key === 'forgiving' || key === 'traffic' || key === 'earth')) return false;
+  if (!Object.keys(d).every(key => ['halfWidth', 'forgiving', 'traffic', 'earth', 'surface', 'manuals', 'fatalEdges'].includes(key))) return false;
+  if (d.surface !== undefined && d.surface !== 'dirt') return false;
+  if (d.manuals !== undefined && typeof d.manuals !== 'boolean') return false;
+  if (d.fatalEdges !== undefined && typeof d.fatalEdges !== 'boolean') return false;
   if (d.earth !== undefined && !(typeof d.earth === 'string' && /^#[0-9a-f]{6}$/i.test(d.earth))) return false;
   if (d.traffic !== undefined && !validMeetings(d.traffic)) return false;
   if (!finite(d.halfWidth) || d.halfWidth < 1.5 || d.halfWidth > 20) return false;
@@ -117,8 +126,9 @@ export class DownhillRoad {
   }
 
   /** Where a point is on the road. `near` keeps it to the stretch it was last on, so a road that
-   * comes back beside itself never swaps legs under the rider. */
-  locate(x: number, z: number, near: number, out: RoadSpot, reach = 45): RoadSpot {
+   * comes back beside itself never swaps legs under the rider. On a fresh placement
+   * use height to distinguish the tunnel from the road directly above it. */
+  locate(x: number, z: number, near: number, out: RoadSpot, reach = 45, y?: number): RoadSpot {
     const known = near >= 0;
     const first = known ? this.segment(Math.max(0, near - reach)) : 0;
     const last = known ? this.segment(Math.min(this.length, near + reach)) : this.arc.length - 2;
@@ -129,7 +139,11 @@ export class DownhillRoad {
       // (the first and last pieces run on past their ends: a rider beyond the last node is still beside the road)
       const raw = dx * ux + dz * uz;
       const along = clamp(raw, i === 0 ? -Infinity : 0, i === this.arc.length - 2 ? Infinity : span);
-      const ex = dx - ux * along, ez = dz - uz * along, d = ex * ex + ez * ez;
+      const ex = dx - ux * along, ez = dz - uz * along;
+      // Ignore ordinary lifts (a spawn offset, rail or checkpoint) so
+      // they don't bias the nearest station uphill on the same road.
+      const ey = !known && y !== undefined ? Math.max(0, Math.abs(y - mix(a.y, b.y, clamp(along / span))) - 3) : 0;
+      const d = ex * ex + ez * ez + ey * ey;
       if (d >= best) continue;
       best = d;
       out.s = this.arc[i] + along;

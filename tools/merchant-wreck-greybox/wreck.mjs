@@ -37,7 +37,10 @@ function sail(b,x,z,low,high,w,black=false) {
   const paint=i=>black ? night : [1,13].includes(i) ? blood : i%3===0 ? '#e2c79d' : sun;
   const pt=(i,q) => {
     const f=i/n-.5;
-    return [x+w*f*(1.09-.17*q),low+q*y,z+1+w*.086*(1-q)*(1-2.1*f*f)];
+    // Leave the middle of the great sail taut where it carries the
+    // colours. Only the torn clews kick out beyond the painted field.
+    const curl=black ? 2.34*Math.max(0,Math.abs(f)-.29) : 2.1*f*f;
+    return [x+w*f*(1.09-.17*q),low+q*y,z+1+w*.086*(1-q)*(1-curl)];
   };
   b.box([x,high,z],[w*1.14,1.16,1.4],0,C.hull);
   for(let i=0;i<n;i++) {
@@ -47,7 +50,15 @@ function sail(b,x,z,low,high,w,black=false) {
     const rag = edge ? notch+.24 : -.14*hash(31,x,i);
     b.quad(pt(i,rag),pt(i+1,notch),pt(i+1,1),pt(i,1),paint(i));
   }
-  if (black) colours(b,x,low+y*.51,z+w*.094+1.65,Math.min(w*.24,y*.444));
+  if (black) {
+    // Lay the mark on the rake of the cloth. A crest hovering in front
+    // of the sail slides off the canvas as soon as the yard turns.
+    const start=b.parts.length;
+    colours(b,x,low+y*.51,z+1.32,Math.min(w*.24,y*.444));
+    for(const {v} of b.parts.slice(start))for(const p of v)p[2]+=w*.086*(high-p[1])/y;
+    for(const e of [-1,1]) for(const f of [.32,.35,.475,.492,.514])
+      b.box([x+e*w*f,high,z],[.8,1.58,1.75],0,C.brass);
+  }
 }
 
 export function wreck(d,beam) {
@@ -59,7 +70,10 @@ export function wreck(d,beam) {
     b.drum([x,base-3,z],1.85,.83,rise+3,8,C.oak);
     b.drum([x,base+rise*.66,z],2,4.44,3,8,C.hull);
     b.drum([x,base+rise*.66+3,z],4.6,4.6,.93,8,C.brass);
-    if (i!==3) sail(b,x,z,base+rise*.205,base+rise*.632,w,i===1);
+    // Run the lift ropes to the masthead. The yard and both lifts turn
+    // about the leaning mast as a unit. The shrouds stay fixed to the hull.
+    const yard=i===1 ? new Body('Crown · wind in the black sail') : b;
+    if (i!==3) sail(yard,x,z,base+rise*.205,base+rise*.632,w,i===1);
     else b.box([x,base+rise*.54,z],[w*.69,1.7,2],0,C.oak,{roll:-17});
     if (i!==3) sail(b,x,z,base+rise*.711,base+rise*.889,w*.53);
     b.add([[x,top,z],[x,top-7,z],[x+w*.49,top-7.5,z-.5],[x+w*.31,top-4,z],
@@ -69,15 +83,23 @@ export function wreck(d,beam) {
       // playable foreground always have the game's thick, braided profile.
       const cleat=(t,side)=>[x+e*w*(lerp(.43+.18*side,.025+.048*side,t)),
         base+rise*.91*t,z-(side*1.61+2)];
-      beam(b,[x+w*e*.57,base+rise*.63,z],[x,top,z],.34,night);
+      beam(yard,[x+w*e*.57,base+rise*.63,z],[x,top,z],i===1?.57:.34,night);
       for (let k=0;k<=3;k++)beam(b,cleat(0,k/3),cleat(1,k/3),.34,C.tar);
       for (let j=1;j<=(full?16:11);j++) {
         const t=j/(full?18:13);
         beam(b,cleat(t,0),cleat(t,1),.31,C.hull);
       }
     }
-    b.turn(lean,[0,0,1],[x,base,z]);
+    const pivot=[x,base,z];
+    b.turn(lean,[0,0,1],pivot);
     d.body(b,{doubleSided:true});
+    if(yard!==b){
+      const a=lean*Math.PI/180;
+      yard.turn(lean,[0,0,1],pivot);
+      d.body(yard,{doubleSided:true,cue:d.cue(299,{
+        seconds:2.85,ease:'slide',from:{pivot,axis:[-Math.sin(a),Math.cos(a),0],turn:-71},
+      })});
+    }
   }
   // Broken bowsprit, three unequal stays and the caved-in stem.
   const b=new Body('Crown · broken bow');

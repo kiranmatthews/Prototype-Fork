@@ -56,7 +56,7 @@ import { setTrampolineReplayPolicy, TRAMPOLINE_POLICY, type TrampolinePolicy } f
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantPose, setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { SPIN_GLIDE_POLICY, setSpinGlideReplayPolicy, type SpinGlidePolicy } from './spinGlidePolicy';
-import { setRecordedMountPolicy, setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyLipRollReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay, setLegacyContactReplay, setLegacyLadderReplay } from './boardRulesPolicy';
+import { setRecordedMountPolicy, setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyLipRollReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay, setLegacyContactReplay, LADDER_POLICY, type LadderPolicy, setLadderReplayPolicy } from './boardRulesPolicy';
 import { BOARD_EJECT_POLICY, type BoardEjectPolicy, setBoardEjectReplayPolicy } from './boardEjectPolicy';
 import { GEOMETRY_POLICY, type GeometryPolicy, setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyRopeLeapReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
@@ -159,8 +159,8 @@ export interface ReplayFile {
   /** Crate outcomes, ladder and pit timing, slope recovery and fakie board ends. */
   contactMotionPolicy?: 1;
   /** 1 adds rigging, 2 reserves Up during an ollie, 3 buffers a timed Up on a rung jump.
-   * 4 lets a jump clear the top of a cargo net. */
-  ladderPolicy?: 1 | 2 | 3 | 4;
+   * 4 lets a jump clear a cargo net. 5 reads the far side in screen space. */
+  ladderPolicy?: LadderPolicy;
   /** Board double jumps, vert release timing and exits over gaps. */
   boardEjectPolicy?: BoardEjectPolicy;
   /** On-foot jumps keep stick magnitude, and walks respect steps and corners. */
@@ -230,7 +230,9 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
   if (value.contactMotionPolicy !== undefined && value.contactMotionPolicy !== 1) return false;
-  if (value.ladderPolicy !== undefined && value.ladderPolicy !== 1 && value.ladderPolicy !== 2 && value.ladderPolicy !== 3 && value.ladderPolicy !== 4) return false;
+  if (value.ladderPolicy !== undefined &&
+      (typeof value.ladderPolicy !== 'number' || !Number.isInteger(value.ladderPolicy) ||
+       value.ladderPolicy < 1 || value.ladderPolicy > LADDER_POLICY)) return false;
   if (value.trampolinePolicy !== undefined &&
       (typeof value.trampolinePolicy !== 'number' || !Number.isInteger(value.trampolinePolicy) ||
        value.trampolinePolicy < 1 || value.trampolinePolicy > TRAMPOLINE_POLICY)) return false;
@@ -465,7 +467,7 @@ export class Recorder {
       sideSpinPolicy: 1,
       boardClimbPolicy: 1,
       contactMotionPolicy: 1,
-      ladderPolicy: 4,
+      ladderPolicy: LADDER_POLICY,
       boardEjectPolicy: BOARD_EJECT_POLICY,
       footMovementPolicy: 1,
       footStridePolicy: 1,
@@ -541,8 +543,7 @@ export class Replayer {
     setLegacySideSpinReplay(data.sideSpinPolicy !== 1);
     setLegacyBoardClimbReplay(data.boardClimbPolicy !== 1);
     setLegacyContactReplay(data.contactMotionPolicy !== 1);
-    const ladders = data.ladderPolicy ?? 0;
-    setLegacyLadderReplay(ladders === 0, ladders < 2, ladders < 3, ladders < 4);
+    setLadderReplayPolicy(data.ladderPolicy ?? 0);
     setBoardEjectReplayPolicy(data.boardEjectPolicy ?? 0);
     setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
     setLinearStrideReplay(data.footStridePolicy !== 1);
@@ -657,7 +658,7 @@ export class Replayer {
     setLegacySideSpinReplay(false);
     setLegacyBoardClimbReplay(false);
     setLegacyContactReplay(false);
-    setLegacyLadderReplay(false);
+    setLadderReplayPolicy(LADDER_POLICY);
     setBoardEjectReplayPolicy(BOARD_EJECT_POLICY);
     setLegacyFootMovementReplay(false);
     setLinearStrideReplay(false);

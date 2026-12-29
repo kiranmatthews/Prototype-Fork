@@ -1,117 +1,158 @@
-// The Slipstream: one continuous three-act descent. The sky ribbon runs into the
-// reservoir aqueduct, which runs into the Chimeworks. This is the ordinary course
-// as it stood on 14 October 2026, before the eight-rider race, the waterslide
-// models and the island scenery. It has its own level id (see builtinLevels.ts),
-// so no saved copy of a retired Slipstream can stand in for it.
-import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
-import { SLIPSTREAM_1_LEVEL } from './slipstream-1';
-import { SLIPSTREAM_2_LEVEL, slipstream2Point } from './slipstream-2';
-import { ASTRA_CHIMEWORKS_LEVEL } from './astra-chimeworks';
+import type { CustomComponent, CustomLevelData } from '../level';
+import { mix, smooth, type Point3 } from '../downhill/course';
+import type { RoadMeeting } from '../downhill/traffic';
+import { lazySourceField } from './lazy-source';
+import { ROAD_HALF, RoadKit, round, tint } from './low-road-kit';
+import { inStand, RoadScenery } from './low-road-scenery';
+import { SLIPSTREAM_FINISH as finish, SLIPSTREAM_ROAD as road } from './slipstream-route';
+import { buildMountain, land, sun } from './slipstream-mountain';
 
-type Point = [number, number, number];
-export const SLIPSTREAM_OFFSETS = {
-  ribbon: [0, 126, 0], reservoir: [16, 60, -898], chimeworks: [-2, 12, -1914],
-} satisfies Record<string, Point>;
-export const translateSlipstreamPoint = (p: readonly number[], offset: Point): Point =>
-  [p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]];
-const components: CustomComponent[] = [];
-const groups: CustomGroup[] = [
-  { id: 100, nm: 'I · Slipstream / sky ribbon', editorOnly: true },
-  { id: 190, nm: 'Reservoir causeway', editorOnly: true },
-  ...(SLIPSTREAM_2_LEVEL.groups ?? []).filter(g => g.id !== 1).map(g => ({ ...g, id: 200 + g.id })),
-  { id: 290, nm: 'Brass promenade', editorOnly: true },
-  ...(ASTRA_CHIMEWORKS_LEVEL.groups ?? []).map(g => ({ ...g, id: 300 + g.id })),
+// The encounter metre is where the rider meets the hazard, not a spawn point.
+// Keep the bends inside the two tunnels clear and bring the stones down the
+// high side of each cut. An open lane always leads out of the spill.
+const traffic: RoadMeeting[] = [
+  { kind: 'stones', at: 166, from: 1 },
+  { kind: 'cart', at: 365, way: 'up', speed: 13 },
+  { kind: 'cones', at: 490, side: -1, length: 42 },
+  { kind: 'stones', at: 1066, from: -1 },
+  { kind: 'cart', at: 1264, way: 'up', speed: 14 },
+  { kind: 'cart', at: 1498, way: 'down', speed: 10 },
+  { kind: 'stones', at: 1608, from: -1 },
+  { kind: 'cart', at: 1826, way: 'up', speed: 14, lane: -2.2 },
+  { kind: 'cart', at: 1826, way: 'down', speed: 11, lane: 2.2 },
+  { kind: 'cones', at: 2016, side: 1, length: 44 },
+  { kind: 'stones', at: 2140, from: 1 },
+  { kind: 'cart', at: 2480, way: 'up', speed: 15 },
+  { kind: 'cart', at: 2606, way: 'down', speed: 9 },
+  { kind: 'stones', at: 2760, from: -1 },
+  { kind: 'cart', at: 2948, way: 'up', speed: 15, lane: -2.2 },
+  { kind: 'cart', at: 2948, way: 'down', speed: 12, lane: 2.2 },
+  { kind: 'stones', at: 3114, from: 1 },
+  { kind: 'cones', at: 3208, side: -1, length: 51 },
+  { kind: 'cart', at: 3516, way: 'up', speed: 12 },
+  { kind: 'stones', at: 3790, from: 1 },
+  { kind: 'cart', at: 3968, way: 'up', speed: 16 },
 ];
-function translated(c: CustomComponent, offset: Point, group: number): CustomComponent {
-  const copy = JSON.parse(JSON.stringify(c)) as CustomComponent;
-  copy.p = translateSlipstreamPoint(c.p, offset);
-  copy.grp = group;
-  for (const key of ['to', 'cameraPosition', 'cameraTarget'] as const)
-    if (c[key]) copy[key] = translateSlipstreamPoint(c[key]!, offset);
-  return copy;
-}
-// A single broad, triangulated surface owns each join. Flat centre lanes and
-// feathered banks meet both adjacent decks without caps, stairs or hidden gaps.
-export const SLIPSTREAM_CONNECTIONS = [
-  { name: 'Reservoir causeway', a: [0, 126.2, -874] as Point, b: [0, 125.2, -930] as Point,
-    widthA: 22, widthB: 28, bankA: 0, bankB: 3.2, grp: 190, color: '#69b7bd' },
-  { name: 'Brass promenade', a: [-2, 60, -1830] as Point, b: [-2, 60, -1890] as Point,
-    widthA: 32, widthB: 18, bankA: .2, bankB: 0, grp: 290, color: '#a8bda3' },
-];
-function connection(c: typeof SLIPSTREAM_CONNECTIONS[number]) {
-  const vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
-  const rows = 40, cross = [-1, -.8, -.55, 0, .55, .8, 1];
-  for (let i = 0; i <= rows; i++) {
-    const t = i / rows, ease = t * t * (3 - 2 * t);
-    const width = c.widthA + (c.widthB - c.widthA) * ease;
-    for (const u of cross) {
-      const bank = (c.bankA + (c.bankB - c.bankA) * ease) * Math.max(0, (Math.abs(u) - .55) / .45) ** 2;
-      vertices.push((c.b[0] - c.a[0]) * t + u * width / 2,
-        (c.b[1] - c.a[1]) * ease + bank, (c.b[2] - c.a[2]) * t);
-      uvs.push(u * width / 8, t * 15);
-    }
-    if (i) for (let j = 0; j < cross.length - 1; j++) {
-      const a = (i - 1) * cross.length + j, b = a + cross.length;
-      indices.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-  }
-  components.push({ t: 'mesh', p: c.a, vertices, indices, uvs, solid: true,
-    gravityTrack: true, tex: 'stone', color: c.color, grp: c.grp, nm: c.name });
-  // Ordered cameras are interleaved with the acts, including each connection.
-  for (let i = 1; i < 12; i++) {
-    const t = i / 12;
-    const p: Point = [c.a[0] + (c.b[0] - c.a[0]) * t,
-      c.a[1] + (c.b[1] - c.a[1]) * t, c.a[2] + (c.b[2] - c.a[2]) * t];
-    components.push({ t: 'camnode', p, grp: c.grp });
-    if (i % 2 === 0) components.push({ t: 'wumpa', p: [p[0], p[1] + 1, p[2]], grp: c.grp });
-  }
-  for (const side of [-1, 1]) for (const t of [.25, .75]) {
-    const x = c.a[0] + side * (c.widthA + (c.widthB - c.widthA) * t) / 2;
-    const z = c.a[2] + (c.b[2] - c.a[2]) * t;
-    components.push({ t: 'decor', dkind: 'block', p: [x, c.b[1] - 9, z], s: [1.5, 8, 2],
-      tex: 'stone', color: c.grp === 290 ? '#daa857' : '#cbb993', grp: c.grp });
-  }
-}
-for (const c of SLIPSTREAM_1_LEVEL.components) {
-  if (c.t === 'gate') continue;
-  const copy = translated(c, SLIPSTREAM_OFFSETS.ribbon, 100);
-  if (c.t === 'platform' && c.p[2] === -842) copy.nm = 'finish run'; // Original apron under the landing ribbon.
-  // One optional crystal for the whole journey: the reservoir's high route.
-  if (copy.t === 'crystal') copy.t = 'wumpa';
-  components.push(copy);
-}
-components.push({ t: 'checkpoint', p: [0, 126.2, -846], grp: 190, nm: 'Reservoir approach' });
-connection(SLIPSTREAM_CONNECTIONS[0]);
-for (const c of SLIPSTREAM_2_LEVEL.components) {
-  if (c.grp === 1 || c.t === 'gate' || c.t === 'clock' || (c.t === 'camnode' && c.p[2] > -32)) continue;
-  components.push(translated(c, SLIPSTREAM_OFFSETS.reservoir, 200 + (c.grp ?? 2)));
-}
-components.push({ t: 'checkpoint', p: [-2, 60.36, -1818], grp: 290, nm: 'Chimeworks approach' });
-connection(SLIPSTREAM_CONNECTIONS[1]);
-components.push({ t: 'checkpoint', p: [-2, 60, -1902], grp: 301, nm: 'Overture balcony' });
-for (const c of ASTRA_CHIMEWORKS_LEVEL.components) {
-  if (c.t === 'clock') continue;
-  const copy = translated(c, SLIPSTREAM_OFFSETS.chimeworks, 300 + (c.grp ?? 6));
-  // After the long descent, allow time to land, line up and charge the next hop.
-  if (copy.t === 'crumble') copy.shake = 2;
-  // Bank the platforming refuge after riders have finished braking/alignment.
-  if (copy.t === 'checkpoint' && c.p[2] === -231) copy.p[2] -= 3;
-  if (copy.t === 'crystal') { copy.t = 'crate'; copy.kind = 'life'; copy.nm = 'Harp reunion reward'; }
-  components.push(copy);
-}
-// Catch void falls under their own act; a high-altitude miss should not fall
-// through the full 260-metre descent before returning to its checkpoint.
-for (const [p, s] of [
-  [[-20, 104, -425], [320, 1, 950]], [[10, 40, -1380], [220, 1, 920]],
-  [[0, -4, -2240], [220, 1, 690]],
-] as [Point, Point][]) components.push({ t: 'pit', p, s, invisible: true, grp: 100, nm: 'Section fall recovery' });
 
+const checkpoints = [
+  [310, 'Into the switchbacks'], [538, 'Above the first tunnel'], [946, 'Out of the spiral'],
+  [1226, 'The long descent'], [1540, 'Upper rapids'], [1750, 'Reservoir approach'],
+  [1978, 'The spillway'], [2194, 'High route'], [2410, 'The sluice'], [2718, 'Gorge crossing'],
+  [3010, 'The last wood'], [3280, 'Second spiral'], [3554, 'The lower tunnel'], [3876, 'Home stretch'],
+] as const;
+
+// A short log teaches the grind. The one over the reservoir is propped
+// up off the bank and feeds the rider back to the dirt after the crystal.
+function logRide(kit: RoadKit, scenery: RoadScenery, from: number, to: number, side: number, height: number) {
+  const steps = Math.ceil((to - from) / 2), line: Point3[] = [], pts: NonNullable<CustomComponent['pts']> = [];
+  const wood = tint('#604434'), heart = tint('#d6a264');
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, s = mix(from, to, t), u = side * (3.65 - .7 * smooth(.62, 1, t));
+    const rise = .42 + height * smooth(0, .62, t) * smooth(1, .7, t);
+    const p = kit.point(s, u, rise - .3);
+    line.push(p);
+    pts.push([round(p[0] - line[0][0]), round(p[2] - line[0][2]), 0, round(p[1] - line[0][1])]);
+    if (i % 6 === 3 && rise > .8) {
+      const foot = kit.point(s, side * 5.96, -.95), top = road.place(s, side * 5.96, rise - .47);
+      const brace = kit.point(s, u, rise - .48);
+      const pile = scenery.facets(s, 28, 48);
+      scenery.limb(pile, [foot, top], () => .21, 6, () => wood);
+      scenery.limb(pile, [top, brace], () => .17, 6, () => wood);
+    }
+  }
+  scenery.limb(scenery.facets(from, line.length * 8 + 2, line.length * 16), line,
+    t => .34 - .05 * t, 8, (_, up) => up > .65 ? heart : wood);
+  const [x, y, z] = line[0];
+  kit.add({ t: 'rail', p: [x, round(y + .3), z], pts, invisible: true, grp: 7, nm: 'Fallen cedar' });
+  for (let i = 3; i < steps; i += 4) {
+    const [x, y, z] = line[i];
+    kit.add({ t: 'wumpa', p: [x, round(y + 1.25), z], grp: 8 });
+  }
+}
+
+function finishLine(kit: RoadKit, scenery: RoadScenery) {
+  const dark = tint('#313236'), light = tint('#f5e5c6'), wood = tint('#795642');
+  kit.finish(finish);
+  scenery.chequers(finish, dark, light);
+  // Mark the whole width of the finish well before the line comes into
+  // view below the last crest. Keep both shoulders free for grinds.
+  const f = scenery.stand(finish, 0);
+  for (const side of [-1, 1]) {
+    scenery.box(scenery.facets(finish, 8, 10), f, [side * 6.7, 2.5, 0], [.42, 11, .42], wood);
+  }
+  for (let i = 0; i < 18; i++) for (let row = 0; row < 2; row++) {
+    const x = i * .75 - 6.75, y = 5.9 + row * .75;
+    scenery.face(scenery.sheet(finish, 4, 2), [inStand(f, x, y, 0), inStand(f, x + .75, y, 0),
+      inStand(f, x + .75, y + .75, 0), inStand(f, x, y + .75, 0)], (i + row) % 2 ? dark : light);
+  }
+  scenery.barrier(road.length - 4);
+}
+
+function stock(kit: RoadKit, scenery: RoadScenery) {
+  kit.add({ t: 'clock', p: kit.point(24, 3.2), grp: 8 });
+  for (const [s, name] of checkpoints) kit.checkpoint(s, 0, name);
+  finishLine(kit, scenery);
+  scenery.barrier(4);
+
+  logRide(kit, scenery, 1324, 1390, 1, .72);
+  logRide(kit, scenery, 2230, 2350, -1, 3.8);
+  kit.add({ t: 'crystal', p: kit.point(2309, -3.64, 5.25), grp: 8, nm: 'Reservoir high route' });
+
+  // Short runs trace the escape lane ahead of a spill or lead into the
+  // inside of a corner. Leave room ahead of each checkpoint to straighten.
+  for (const [from, to, u] of [
+    [43, 72, 1.25], [120, 176, -2.65], [244, 273, -1.8], [347, 375, 1.25],
+    [473, 521, 2], [590, 625, -1.7], [704, 732, -1.45], [842, 884, -.6],
+    [1026, 1075, 2.65], [1130, 1165, 1.9], [1300, 1321, 3.65],
+    [1460, 1502, -1.4], [1572, 1621, 2.7], [1686, 1728, 0], [1804, 1839, 0],
+    [1890, 1925, 1.4], [2014, 2063, -1.8], [2098, 2147, -2.55],
+    [2208, 2229, -3.65], [2442, 2477, 1.35], [2520, 2555, -1.65],
+    [2654, 2682, 1.65], [2732, 2774, 2.6], [2835, 2870, 0], [2927, 2962, 0],
+    [3079, 3121, -2.65], [3196, 3259, 1.9], [3334, 3376, 1.5],
+    [3478, 3520, 1.25], [3620, 3662, 0], [3755, 3804, -2.65],
+    [3926, 3975, 1.5], [4022, 4064, 0],
+  ]) kit.fruit(from, to, 7, () => u);
+
+  // The box line changes sides between straights. The last box in the
+  // two longest rows pays for riding right alongside the drop.
+  // After the high grind a perfect exit carries him closer to the middle.
+  const outer = 4.05;
+  for (const [s, lane, count] of [[82, outer, 3], [392, -outer, 3], [988, outer, 3], [1430, -outer, 4],
+    [1762, -outer, 3], [2083, -outer, 3], [2378, -2.65, 3], [2564, -outer, 3], [2816, outer, 4],
+    [3030, -outer, 3], [3563, outer, 3], [4000, -outer, 3]]) {
+    for (let i = 0; i < count; i++) {
+      const at = s + i * 3.2;
+      kit.add({ t: 'crate', kind: i === 3 ? 'life' : 'wood', p: kit.point(at, lane, -.035),
+        yaw: kit.yaw(at), grp: 8, nm: 'Edge line' });
+    }
+  }
+}
+
+function buildComponents() {
+  const kit = new RoadKit(land);
+  kit.road();
+  const scenery = new RoadScenery(kit, { sun, grp: 6, stretch: 100, seed: 928 });
+  buildMountain(kit, scenery, traffic);
+  stock(kit, scenery);
+  scenery.flush();
+  kit.spine();
+  return kit.components;
+}
+
+const start = road.place(14, 0, .25);
 export const SLIPSTREAM_LEVEL: CustomLevelData = {
-  v: 1, name: 'The Slipstream', spawn: [0, 276.1, 18], killY: -24,
-  sky: 'day', cameraLookAhead: 15, cameraAirLift: .6,
-  allBalanceCrates: true, perfectGrindBoost: true,
+  v: 1, name: 'The Slipstream', spawn: start, killY: -205, startWarpPad: false, alwaysSkate: true,
+  allBalanceCrates: true, perfectGrindBoost: true, jungleStyle: 'greybox', greyboxColours: true,
+  downhill: { halfWidth: ROAD_HALF, forgiving: [192, 430], manuals: true, fatalEdges: true, surface: 'dirt', traffic, earth: '#806851' },
   medalTimes: { gold: 160, silver: 210, bronze: 285 },
-  atmosphere: { ...SLIPSTREAM_2_LEVEL.atmosphere },
-  components, groups,
+  sky: 'day', keepPlayFog: true,
+  atmosphere: {
+    backdrop: 'sky', fogEnabled: true, fogNear: 40, fogFar: 390, fogColor: '#bacecf', drawDistance: 520,
+    ambientSky: '#c6d6e4', ambientGround: '#94816c', ambientIntensity: 1.2,
+    sunColor: '#ffe1b0', sunIntensity: 4.8, sunDirection: sun, fillColor: '#b0c3dc', fillIntensity: .4, shadowStrength: .95,
+  },
+  groups: ['Dirt road', 'Course markers', 'Cut banks', 'Mountain ridges', 'Rapids', 'Forest',
+    'Rails and barriers', 'Checkpoints and pickups', 'Road centre', 'Tunnel bores'].map((nm, i) => ({ id: i + 1, nm, editorOnly: true })),
+  components: [],
 };
-export const SLIPSTREAM_RESERVOIR_ENTRY = translateSlipstreamPoint(slipstream2Point(0), SLIPSTREAM_OFFSETS.reservoir);
+lazySourceField(SLIPSTREAM_LEVEL, 'components', buildComponents);
