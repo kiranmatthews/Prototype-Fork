@@ -4,7 +4,7 @@ import type {BoulderLook} from './boulderChase';
 import {createSkullEyes,createSkullGeometry} from './skullBoulder';
 import {createJungleAssetScope, GREYBOX_SCENERY_COLOUR, type JungleAssetKind, type Template} from './jungleAssets';
 
-type RoundTemplate={geometry:THREE.BufferGeometry;map:THREE.Texture|null;material:THREE.MeshStandardMaterial;eyes?:{geometry:THREE.BufferGeometry;material:THREE.Material}};
+type RoundTemplate={geometry:THREE.BufferGeometry;map:THREE.Texture|null;material:THREE.MeshStandardMaterial;eyes?:{geometry:THREE.BufferGeometry;material:THREE.Material};open?:THREE.BufferGeometry};
 
 /** Two above and one below, where a skull has its eyes and its nose. */
 const FINGER_HOLES=[[-.3,.2,.93],[.3,.2,.93],[0,-.3,.95]].map(([x,y,z])=>new THREE.Vector3(x,y,z).normalize());
@@ -107,7 +107,8 @@ export class HazardVisuals {
         let material=this.grey();
         if(look){material=this.materials.get('greybox-stone')??new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0});material.name='Painted greybox stone';this.materials.set('greybox-stone',material);}
         const eyes=look?.face==='skull'?createSkullEyes(look):undefined;if(eyes){this.ownedGeometries.add(eyes.geometry);this.ownedMaterials.add(eyes.material);}
-        return{geometry,map:null,material,eyes};
+        const open=look?.face==='skull'?createSkullGeometry(look,.17):undefined;if(open)this.ownedGeometries.add(open);
+        return{geometry,map:null,material,eyes,open};
       }
       const map=await new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL+'custard-creek/sandstone-albedo.webp');
       if(this.disposed){map.dispose();return null;}
@@ -122,6 +123,7 @@ export class HazardVisuals {
       const stone=await template;if(!stone||this.disposed)return;
       const visual=this.visual(stone,stone.material);
       if(stone.eyes){const eyes=new THREE.Mesh(stone.eyes.geometry,stone.eyes.material);eyes.name='Skull eyes';eyes.userData.visualOnly=true;visual.add(eyes);}
+      if(stone.open){let face:THREE.Mesh|undefined;visual.traverse(part=>{if((part as THREE.Mesh).geometry===stone.geometry)face=part as THREE.Mesh;});if(face)body.userData.skull={visual:face,shut:stone.geometry,open:stone.open};}
       visual.name='Round cracked mossy pursuit boulder';visual.scale.setScalar(radius);
       body.add(visual);this.roots.push(visual);
       this.hideBody(body);

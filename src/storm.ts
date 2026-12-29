@@ -89,6 +89,8 @@ export class Storm {
   readonly bolts: StormBolt[] = [];
   /** Light of the picture by lightning now, 0 to 1, and where it comes from. */
   flash = 0;
+  /** How near the rider is to a ring that burns, 0 to 1. */
+  burning = 0;
   readonly flashAt = new THREE.Vector3(0, 100, 0);
   private readonly hidden = new Map<string, THREE.Object3D[]>();
   private readonly views: BoltView[] = [];
@@ -125,7 +127,7 @@ export class Storm {
 
   update(dt: number, runner: THREE.Vector3, rolling: readonly RollingBody[], clock: number): void {
     if (dt <= 0 || !this.active || this.staged) return;
-    this.since += dt; this.sinceShown += dt;
+    this.since += dt; this.sinceShown += dt; this.burning = 0;
     for (const bolt of this.bolts) {
       const { cue, data } = bolt; if (bolt.phase !== 'ready') bolt.time += dt;
       if (bolt.cooled < 1) bolt.cooled = Math.min(1, bolt.cooled + dt / 3.5);
@@ -139,6 +141,7 @@ export class Storm {
         if (set) { bolt.phase = 'waiting'; bolt.time = 0; }
       }
       if (bolt.phase === 'waiting' && data.warn !== undefined) bolt.heat = THREE.MathUtils.clamp((bolt.time - (cue?.delay ?? 0) + data.warn) / Math.max(.01, data.warn), 0, 1);
+      if (bolt.mark && bolt.heat > 0) this.burning = Math.max(this.burning, bolt.heat * Math.max(0, 1 - bolt.at.distanceTo(runner) / 48));
       if (bolt.phase === 'waiting' && bolt.time >= (cue?.delay ?? 0)) this.strike(bolt, runner);
       else if (bolt.phase === 'lit' && bolt.time >= bolt.seconds) this.fade(bolt);
     }

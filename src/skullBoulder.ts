@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { BoulderLook } from './boulderChase';
+import type { BoulderChase, BoulderLook } from './boulderChase';
 
 // A SKULL THAT ROLLS. Still a ball, because it has to roll and its collider is one: the hollows are pressed into it and
 // nothing stands out of it. It looks along +Z, with +Y up.
@@ -9,8 +9,8 @@ const smooth = (from: number, to: number, x: number): number => THREE.MathUtils.
 const EYES = [-1, 1].map(side => new THREE.Vector3(side * .43, .1, .9).normalize());
 const eyeFloor = .76;
 
-/** How deep the surface lies in at a direction, and how dark it is there. */
-function hollow(p: THREE.Vector3): { depth: number; dark: number } {
+/** How deep the surface lies in at a direction, and how dark it is there. `open`: how far the lower teeth have gone down. */
+function hollow(p: THREE.Vector3, open = 0): { depth: number; dark: number } {
   let depth = 0, dark = 0;
   const press = (by: number, amount: number, shade: number): void => { depth = Math.max(depth, by * amount); dark = Math.max(dark, shade * amount); };
   const front = smooth(.12, .3, p.z);
@@ -27,8 +27,10 @@ function hollow(p: THREE.Vector3): { depth: number; dark: number } {
     press(.05, 1 - smooth(.12, .34, Math.hypot(p.x - side * .95, p.y - .16, p.z - .24)), .2);
   }
   // Two rows of teeth in a black mouth.
-  const mouth = (1 - smooth(.5, .56, Math.abs(p.x))) * smooth(-.8, -.76, p.y) * (1 - smooth(-.5, -.46, p.y)) * front;
-  const across = Math.atan2(p.x, p.z), gap = Math.abs(((across / .135) % 1 + 1) % 1 - .5) * 2, bite = 1 - smooth(.012, .03, Math.abs(p.y + .63)), root = 1 - smooth(.03, .06, Math.min(Math.abs(p.y + .48), Math.abs(p.y + .78)));
+  const between = -.63, y = p.y > between ? p.y : p.y < between - open ? p.y + open : between, wide = 1 - open * .5 * smooth(0, .3, between - p.y);
+  const mouth = (1 - smooth(.5 * wide, .56 * wide, Math.abs(p.x))) * smooth(-.8, -.76, y) * (1 - smooth(-.5, -.46, y)) * front;
+  const across = Math.atan2(p.x, p.z), gap = Math.abs(((across / .135) % 1 + 1) % 1 - .5) * 2, bite = 1 - smooth(.012, .03, Math.abs(y + .63)), root = 1 - smooth(.03, .06, Math.min(Math.abs(y + .48), Math.abs(y + .78)));
+  if (open && y === between) press(.2, mouth, 1);
   press(.05, mouth * Math.max(smooth(.76, .9, gap), bite, root), .95); press(.015, mouth, .06);
   return { depth, dark };
 }
@@ -38,14 +40,14 @@ const crack = (p: THREE.Vector3): number => {
   return along * (1 - smooth(.006, .022, Math.abs(line)));
 };
 
-export function createSkullGeometry(look: BoulderLook, detail = 34): THREE.BufferGeometry {
+export function createSkullGeometry(look: BoulderLook, open = 0, detail = 34): THREE.BufferGeometry {
   const source = new THREE.IcosahedronGeometry(1, detail); source.deleteAttribute('uv'); source.deleteAttribute('normal');
   const geometry = mergeVertices(source, 1e-6); source.dispose();
   const position = geometry.getAttribute('position'), colors = new Float32Array(position.count * 3), p = new THREE.Vector3(), colour = new THREE.Color();
   const bone = new THREE.Color(look.color), deep = new THREE.Color(look.band ?? '#15111a');
   for (let i = 0; i < position.count; i++) {
     p.fromBufferAttribute(position, i).normalize();
-    const { depth, dark } = hollow(p), split = crack(p), r = 1 - depth - split * .03;
+    const { depth, dark } = hollow(p, open), split = crack(p), r = 1 - depth - split * .03;
     position.setXYZ(i, p.x * r, p.y * r, p.z * r);
     const worn = .5 + .5 * Math.sin(p.x * 9.1 + p.y * 4.3) * Math.cos(p.z * 7.7 - p.y * 5.9);
     colour.copy(bone).multiplyScalar(.9 + .1 * worn).lerp(deep, Math.min(1, Math.max(dark, split * .8))).toArray(colors, i * 3);
@@ -70,4 +72,26 @@ export function createSkullEyes(look: BoulderLook): { geometry: THREE.BufferGeom
     fragmentShader: 'uniform vec3 uGlow; varying vec2 vAt; void main(){float r=length(vAt),coal=1.-smoothstep(.2,.34,r),halo=pow(max(0.,1.-r),2.2);gl_FragColor=vec4(mix(uGlow,vec3(1.,.93,.7),coal*.75)*(coal*2.4+halo*1.1),1.);}' });
   material.name = 'Skull boulder eyes';
   return { geometry, material };
+}
+
+/** What a skull does while it rolls: its eyes light the road before it whenever they come round, and it opens its mouth when it
+ * looks at the rider. Stuck in its shelter it lies still, drops its jaw, and shuts it again just before it breaks. */
+export class SkullShow {
+  /** One lamp for the level, made with it: it only ever changes its place and strength. */
+  private readonly lamp = new THREE.PointLight('#ff8a3a', 0, 90, 1.15);
+  private readonly look = new THREE.Vector3();
+  constructor(root: THREE.Object3D) { this.lamp.name = 'light of the skull'; root.add(this.lamp); }
+  update(chase: BoulderChase): void {
+    let light = 0;
+    for (const actor of chase.actors) {
+      if (!actor.faced || !actor.stone.mesh.visible) continue;
+      const mesh = actor.stone.mesh, face = mesh.userData.skull as { visual: THREE.Mesh; shut: THREE.BufferGeometry; open: THREE.BufferGeometry } | undefined; if (!face) continue;
+      const ahead = this.look.set(0, 0, 1).applyQuaternion(mesh.quaternion).dot(chase.tangentBoulder(actor.progress)), stuck = actor.phase === 'jammed', turned = actor.stuck - actor.turns;
+      const open = stuck ? turned > .55 && actor.stuck < actor.breaks - 1.1 : ahead > .3;
+      const geometry = open ? face.open : face.shut; if (face.visual.geometry !== geometry) face.visual.geometry = geometry;
+      if (actor.phase === 'waiting' || actor.phase === 'gone') continue;
+      light = 420 * (.12 + .88 * Math.max(0, ahead)); this.lamp.position.copy(mesh.position).addScaledVector(this.look, actor.stone.r * 1.3);
+    }
+    this.lamp.intensity = light;
+  }
 }

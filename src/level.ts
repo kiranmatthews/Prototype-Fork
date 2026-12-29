@@ -49,8 +49,9 @@ import { RoadTrafficView } from './downhill/trafficView';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
+import { SkullShow } from './skullBoulder';
 import { Storm, validBolt, validFlashName, type BoltData, type StormBolt } from './storm';
-import { thunder } from './thunder';
+import { crackle, thunder } from './thunder';
 import { SetPieces, Trigger, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
@@ -5353,6 +5354,7 @@ export class Level {
     impact: (at, size, dust, quake, kind) => this.setPieceImpact(at, size, dust, quake, kind),
   });
   /** Lightning placed by the level: strokes, the light they throw, rings on the road, bodies seen only by them. */
+  private skullShow:SkullShow|undefined;
   readonly storm = new Storm({
     struck: bolt => this.boltStruck(bolt),
     ground: point => {
@@ -10094,6 +10096,7 @@ export class Level {
         (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,radius,own?.look??spec.look);
       }
       const course=new BoulderChase(spec,stones,this.spawnPos);
+      if([spec.look,...(spec.releases??[]).map(release=>release?.look)].some(look=>look?.face==='skull'))this.skullShow=new SkullShow(this.root);
       this.chaseLightning=new BoulderLightning();this.root.add(this.chaseLightning.group);
       this.walls.push(...course.actors.map(a=>a.jamBox));
       const cradles=course.actors.map(a=>{
@@ -11423,6 +11426,7 @@ export class Level {
         const a=b.course.actors[b.course.stage];sfx.play('crunch',.9,.55);
         if(b.course.burstsOut(a))this.cameraQuake=Math.max(this.cameraQuake,a.quake);
       }
+      this.skullShow?.update(b.course);
       b.st=b.course.stone;
       for(const event of b.course.events){
         const a=event.actor,floor=b.course.sampleBoulder(a.progress);
@@ -11531,7 +11535,7 @@ export class Level {
       }
     }
 
-    { const rolling = this.rollingBodies(); this.setPieces.update(dt, this.playerPos, rolling, this.time); this.storm.update(dt, this.playerPos, rolling, this.time); }
+    { const rolling = this.rollingBodies(); this.setPieces.update(dt, this.playerPos, rolling, this.time); this.storm.update(dt, this.playerPos, rolling, this.time); if (this.storm.active) crackle(dt, this.storm.burning); }
 
     // Keep adjacent spines and their moving deck/rail catches on one clock.
     for (const lift of this.pipeLifts) lift.pipe.liftTo(cycleOffset(lift, this.time), dt > 0);

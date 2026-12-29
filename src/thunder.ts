@@ -42,3 +42,12 @@ function later(seconds: number, play: () => void): void {
 }
 /** A pause, a quit or a hidden tab: what has not been heard yet will not be. */
 export function hushThunder(): void { for (const id of waiting) window.clearTimeout(id); waiting.clear(); }
+
+let spark = 0, snaps = 0;
+/** A ring that burns near the rider: dry little snaps, closer together the nearer he is (`near` 0 to 1). */
+export function crackle(dt: number, near: number): void {
+  if (near < .05) { spark = 0; return; }
+  spark -= dt; if (spark > 0) return;
+  const n = ++snaps, odd = (n * 7919 % 101) / 101; spark = (.035 + .13 * odd) * (1.5 - near);
+  sfx.synth('ring crackle', (ctx, out, now) => { tear(ctx, out, now, 3600 + 3800 * odd, 1700 + 900 * odd, 0, .012 + .03 * odd, 1, 'bandpass'); return .06; }, .05 + .2 * near * near);
+}
