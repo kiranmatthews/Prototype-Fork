@@ -232,8 +232,8 @@ stand on a sandbar like stools round a fire, and a sea ogre over twice Bone Man'
 height comes down on them: be on the one next door, and it throws you over his
 head. The tide comes in under the fight, so the same logs stand planted, then
 float, then run past in rows, and his minions hop after you from log to log. It is
-a greybox, and every body and prop in it is a finished rig that a
-[skin](docs/KING_TIDE_SKINNING.md) can be hung on. Direct link:
+a greybox: every body and prop in it is ready to be given a
+[skin](docs/KING_TIDE_SKINNING.md). Direct link:
 `?playtest&level=king-tide`. See [docs/KING_TIDE.md](docs/KING_TIDE.md);
 `npm run check:king-tide` plays it from the first jump to the last with the real
 player.

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { greyBody } from './tideSkin';
 import { rigPlan, type RigSpec } from './tideProxy';
+import { handoff } from './tideRigNotes';
 
 // A SURFACE TO MEASURE AGAINST, for bringing a model without bones on to a rig (tideFit.ts). What is asked of it is always
 // the same: the nearest place on it that faces the same way. Without that condition the inside of an arm would find the
@@ -78,6 +79,9 @@ export class Surface {
     for (const hit of this.tree.raycast(ray, THREE.DoubleSide)) if (hit.distance > 1e-6 && hit.faceIndex !== at.face) round += Math.sign(hit.face!.normal.dot(way)); return round <= 0;
   }
 
+  /** How far it is from there to it, that way (of unit length); Infinity if it is not there. */
+  reach(from: THREE.Vector3, way: THREE.Vector3): number { return this.tree.raycastFirst(new THREE.Ray(from, way), THREE.DoubleSide)?.distance ?? Infinity; }
+
   /** What it shuts in (m³): below nothing, and it is inside out. */
   get volume(): number { const { P, F } = this; let sum = 0; for (let i = 0; i < F.length; i += 3) sum += solid(P, F[i] * 3, F[i + 1] * 3, F[i + 2] * 3); return sum; }
   dispose(): void { this.geometry.dispose(); }
@@ -96,7 +100,8 @@ export function facings(P: Float32Array, F: Uint32Array, same?: Uint32Array): Fl
   return N;
 }
 
-/** What of a grey body can be seen: its outside, with none of what is hidden in it (the root of an arm in the chest, the faces two pieces of a log turn to each other). */
+/** What of a grey body can be seen: its outside, with none of what is hidden in it (the root of an arm in the chest, the faces two pieces of a log turn to each other, the white inside
+ * of a coconut, what shuts a hat from below). No model has those, and one that was looked for on them would be called lost. */
 export interface Shell {
   readonly surface: Surface;
   /** All of it, what is hidden as well: for a model that is made of things as ours is. */
@@ -125,9 +130,9 @@ function makeShell(spec: RigSpec, without: readonly string[]): Shell {
     part = body.pieces.flatMap(p => Array<string>((p.to - p.from) / 3).fill(p.part)), own = new Int32Array(all.length / 3).fill(-1);
   solids.forEach((s, i) => { for (const [from, to] of s.runs) own.fill(i, from / 3, to / 3); });
   // A face is hidden if just before it is the inside of something else; or, in a thing of open pieces that only together are closed, of itself.
-  const keep: number[] = [], out = size * 7e-4;
+  const { apart, hollow } = handoff(spec.id), keep: number[] = [], out = size * 7e-4;
   for (let f = 0; f < own.length; f++) {
-    if (own[f] < 0) continue;
+    if (own[f] < 0 || apart?.includes(part[f]) || (part[f] === hollow && N[all[f * 3] * 3 + 1] < -.98)) continue;
     const [i, j, k] = [all[f * 3] * 3, all[f * 3 + 1] * 3, all[f * 3 + 2] * 3], at = (c: number): number => (P[i + c] + P[j + c] + P[k + c]) / 3 + (N[i + c] + N[j + c] + N[k + c]) / 3 * out, x = at(0),
       y = at(1), z = at(2);
     if (!solids.some((s, n) => (n !== own[f] || !s.whole) && s.holds(x, y, z))) keep.push(f);

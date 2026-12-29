@@ -16,7 +16,7 @@ type Json = Record<string, unknown>;
 /** What is said of a rig and its joints inside its file. */
 const notesOf = (spec: RigSpec): NonNullable<Parameters<typeof exportRig>[1]> => {
   const n = handoff(spec.id);
-  return { rig: { name: spec.name, budget: n.budget, limit: LIMIT, squash: n.squash, holds: n.holds, seen: n.seen }, joints: Object.fromEntries(spec.joints.map(j => [j.id, { kind: role(j) }])) };
+  return { rig: { name: spec.name, what: n.what, budget: n.budget, limit: LIMIT, squash: n.squash, holds: n.holds, seen: n.seen }, joints: Object.fromEntries(spec.joints.map(j => [j.id, { kind: role(j) }])) };
 };
 export const bindFile = (spec: RigSpec): Promise<ArrayBuffer> => exportRig(spec, notesOf(spec));
 export const bindName = (spec: RigSpec): string => `${spec.id}-bind.glb`;
@@ -31,7 +31,7 @@ const round = (v: number): number => Math.round(v * 1e4) / 1e4;
 /** One rig's line in rigs.json. */
 export function indexOf(spec: RigSpec): Json {
   const { size, triangles } = measured(spec), n = handoff(spec.id), k = spec.size ?? 1;
-  return { id: spec.id, name: spec.name, file: bindName(spec), size: size.toArray().map(round), greyTriangles: triangles, askFor: n.budget, atOnce: n.many, squash: n.squash, holds: n.holds, seen: n.seen,
+  return { id: spec.id, name: spec.name, file: bindName(spec), size: size.toArray().map(round), greyTriangles: triangles, askFor: n.budget, atOnce: n.many, what: n.what, squash: n.squash, holds: n.holds, seen: n.seen,
     ...(n.own.length ? { onlyIfSeparate: n.own } : {}), goesToPieces: !!n.apart,
     joints: spec.joints.map((j, index) => ({ index, name: j.id, parent: j.parent, kind: role(j), head: j.head.map(v => round(v * k)), tail: j.tail.map(v => round(v * k)) })) };
 }
@@ -41,8 +41,9 @@ const README = (count: number): string => [
   'Metres. +Y is up, +Z is forward, +X is the character\'s left.', '',
   'A model WITHOUT bones, as Tripo and Meshy make them: do not rig it. Drop it on the review page, which fits it to the rig and gives it back as a file for the game.',
   'A model you weight yourself in Blender: keep every joint\'s name and place. Their order, their roll, the units and the way up do not matter.',
-  'Paint trunk and head to the leaves (pelvis_vol, chest_vol, belly_vol, head_vol), not to the bones above them: only leaves squash.',
-  'Never key or scale a bone. Paint nothing to a socket. Four bones to a point at the most.', `No model over ${LIMIT.toLocaleString('en-US')} triangles. No orange and no cyan on anything: those two colours belong to the fight.`,
+  'Paint trunk and head to the leaves (pelvis_vol, chest_vol, belly_vol, head_vol), not to the bones above them: only leaves squash. In the hinges of arms and legs: shoulder, elbow, wrist, knee.',
+  'Eyes and lids are things of their own. Keep those of the grey body: they are weighted already.',
+  'Never key or scale a bone. Paint nothing to the root or to a socket. Every point belongs to a joint, and to four at the most.', `No model over ${LIMIT.toLocaleString('en-US')} triangles. No orange and no cyan on anything: those two colours belong to the fight.`,
   'Export as GLB, without Draco.', '', 'rigs.json lists size, triangles, squash, sockets and every joint. The guide is docs/KING_TIDE_SKINNING.md.', ''].join('\n');
 /** All of them, with an index and a word to go with it. `told`: how many are done. */
 export async function archive(rigs: readonly RigSpec[], told: (done: number) => void = () => { /* nobody asks */ }): Promise<Uint8Array> {
@@ -55,41 +56,89 @@ export async function archive(rigs: readonly RigSpec[], told: (done: number) => 
 }
 
 // ---- pictures of it, to make a model from
+//
+// They go through an image model first, and what comes back is what the generator gets. So the four sides of a thing are on ONE sheet: drawn anew one by one they would come back as four
+// different creatures. The sheet is cut up again here (`cut`), which is why it is written down where each of them stands on it.
 
-const ANGLES = { front: 0, left: 90, back: 180, right: 270, 'three-quarter': 35 } as const;
 /** How far up its arms are held in a picture for a generator (radians): there is to be daylight under them. An arm that lies on the belly in the picture grows on to it in the model, and
  * is drawn out into a wing whenever it is raised; the fitting brings it down again. */
 export const OPEN = .5;
-/** The grey body of a rig from all sides, at one scale, with nothing round it and no shadow under it; and four of them on one sheet. `open`: its arms well up; otherwise as it is bound. */
-export async function portraits(spec: RigSpec, open: boolean, size = 1536): Promise<{ name: string; picture: Blob }[]> {
-  const canvas = document.createElement('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }), set = new BoneSet(rigPlan(spec)),
-    material = new THREE.MeshLambertMaterial({ vertexColors: true }), mesh = new THREE.SkinnedMesh(greyBody(spec).geometry(), material), out: { name: string; picture: Blob }[] = [];
-  const world = new THREE.Scene(), key = new THREE.DirectionalLight('#ffffff', 1.9), rim = new THREE.DirectionalLight('#ffffff', .9), eye = new THREE.OrthographicCamera();
-  world.background = new THREE.Color('#c3c8cb'); mesh.frustumCulled = false;
-  const save = (from: HTMLCanvasElement, name: string): Promise<void> => new Promise((done, no) => from.toBlob(b => {
-    if (b) { out.push({ name: `${spec.id}-${name}.png`, picture: b }); done(); } else no(new Error('the picture could not be made'));
-  }, 'image/png'));
+/** Round about (degrees, 0 in front of it, a quarter turn: its own left side). */
+const SIDES = { front: 0, left: 90, back: 180, right: 270 } as const;
+type SideOf = keyof typeof SIDES;
+interface Shot { readonly name: string; readonly round: number; /** How far down it looks (degrees). */ readonly down: number; /** So many metres across. */ readonly wide: number }
+
+/** A grey body as it stands in its pictures. What is raw inside of it is left out: that is seen only once it has broken. For a generator (`open`) its arms are up, and it has no eyes: those of a
+ * generator are of one piece with the head and can neither look nor blink, so ours are put in, and any that are painted on would be seen beside them. */
+export function posed(spec: RigSpec, open: boolean): { readonly set: BoneSet; readonly mesh: THREE.SkinnedMesh; readonly box: THREE.Box3 } {
+  const set = new BoneSet(rigPlan(spec)), body = greyBody(spec), shape = body.geometry(), { eyes, apart } = handoff(spec.id), without = [...apart ?? [], ...open ? eyes : []], mesh = new THREE.SkinnedMesh(shape, new THREE.MeshLambertMaterial({ vertexColors: true })); mesh.frustumCulled = false;
+  if (without.length) { const all = shape.index!.array; shape.setIndex(body.pieces.filter(p => !without.includes(p.part)).flatMap(p => Array.from(all.subarray(p.from, p.to)))); }
+  set.object.add(mesh); mesh.bind(set.skeleton, new THREE.Matrix4()); set.begin(); if (open) for (const l of set.plan.limbs) if (l.fold < 0) set.turn(l.upper, 0, 0, l.upper.endsWith('_l') ? OPEN : -OPEN); set.commit(); set.snap(); set.object.updateMatrixWorld(true);
+  return { set, mesh, box: new THREE.Box3().setFromObject(mesh, true) };
+}
+const gone = ({ set, mesh }: ReturnType<typeof posed>): void => { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); set.dispose(); };
+
+/** Where on the sheet each side stands: its middle, and from where to where it is cut out (shares of the sheet, from its upper left corner); and how many metres the sheet is across. In two rows or
+ * all in one, whichever leaves them larger, with room between them: whoever draws them anew does not hit the same spot to the point. */
+export function layout(box: THREE.Box3): { readonly wide: number; readonly at: Readonly<Record<SideOf, { readonly x: number; readonly y: number; readonly from: readonly [number, number]; readonly to: readonly [number, number] }>> } {
+  const { x, y, z } = box.getSize(new THREE.Vector3()), GAP = .035, two = Math.max(x + z, 2 * y) / (1 - 3 * GAP), one = Math.max(2 * (x + z) / (1 - 5 * GAP), y / (1 - 2 * GAP)), rows = two <= one ? [['front', 'left'], ['back', 'right']] as const : [['front', 'left', 'back', 'right']] as const, wide = Math.min(two, one), at: Partial<Record<SideOf, unknown>> = {};
+  rows.forEach((row, r) => {
+    const widths = row.map(n => n === 'front' || n === 'back' ? x : z), gap = (wide - widths.reduce((s, w) => s + w, 0)) / (row.length + 1); let from = 0, left = gap;
+    row.forEach((n, i) => { const to = i === row.length - 1 ? wide : left + widths[i] + gap / 2; at[n] = { x: (left + widths[i] / 2) / wide, y: (r + .5) / rows.length + (rows.length === 2 ? (r ? -1 : 1) * (wide - 2 * y) / 12 / wide : 0), from: [from / wide, r / rows.length], to: [to / wide, (r + 1) / rows.length] }; from = to; left += widths[i] + gap; });
+  });
+  return { wide, at: at as ReturnType<typeof layout>['at'] };
+}
+
+export interface Picture { readonly name: string; readonly picture: Blob }
+const saved = (from: HTMLCanvasElement, name: string): Promise<Picture> => new Promise((done, no) => from.toBlob(b => { if (b) done({ name, picture: b }); else no(new Error('the picture could not be made')); }, 'image/png'));
+const canvasOf = (w: number, h = w): [HTMLCanvasElement, CanvasRenderingContext2D] => { const o = document.createElement('canvas'); o.width = w; o.height = h; const c = o.getContext('2d', { willReadFrequently: true })!; c.imageSmoothingQuality = 'high'; return [o, c]; };
+
+/** The grey body of a rig with nothing round it and no shadow under it: its four sides at one scale, one by one and on a sheet; at a slant, from a little above, or from well above what is looked
+ * down on; and that from straight above as well. `open`: as a generator is to have it; otherwise as it is bound. With them goes what to say to whoever draws them. */
+export async function portraits(spec: RigSpec, open: boolean, size = 2048): Promise<Picture[]> {
+  const canvas = document.createElement('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }), { above } = handoff(spec.id), body = posed(spec, open), { box } = body, out: Picture[] = [];
+  const world = new THREE.Scene(), key = new THREE.DirectionalLight('#ffffff', 1.35), rim = new THREE.DirectionalLight('#ffffff', .6), eye = new THREE.OrthographicCamera(); world.background = new THREE.Color('#c3c8cb');
   try {
-    renderer.setPixelRatio(1); renderer.setSize(size, size, false); set.object.add(mesh); mesh.bind(set.skeleton, new THREE.Matrix4()); set.begin();
-    if (open) for (const l of set.plan.limbs) if (l.fold < 0) set.turn(l.upper, 0, 0, l.upper.endsWith('_l') ? OPEN : -OPEN); set.commit(); set.snap();
-    world.add(set.object, new THREE.HemisphereLight('#ffffff', '#b9b9bd', 1.9), key, rim);
-    set.object.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(mesh, true), mid = box.getCenter(new THREE.Vector3()), far = box.getSize(new THREE.Vector3()).length(),
-      wide = Math.max(box.max.y - box.min.y, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z)) / 2 * 1.05, sheet = document.createElement('canvas'), c = sheet.getContext('2d')!, half = size / 2;
-    sheet.width = sheet.height = size;
-    Object.assign(eye, { left: -wide, right: wide, top: wide, bottom: -wide, near: far * .1, far: far * 4 }); eye.updateProjectionMatrix();
-    for (const [name, round] of Object.entries(ANGLES)) {
-      const a = THREE.MathUtils.degToRad(round), down = name === 'three-quarter' ? .22 : 0; eye.position.set(Math.sin(a) * Math.cos(down), Math.sin(down), Math.cos(a) * Math.cos(down)).multiplyScalar(far * 2).add(mid); eye.lookAt(mid);
+    renderer.setPixelRatio(1); renderer.setSize(size, size, false); world.add(body.set.object, new THREE.HemisphereLight('#ffffff', '#b9b9bd', 1.7), key, rim);
+    const mid = box.getCenter(new THREE.Vector3()), [x, y, z] = box.getSize(new THREE.Vector3()).toArray(), far = Math.hypot(x, y, z), flat = Math.max(x, y, z) * 1.06, round = Math.max(y, Math.hypot(x, z)) * 1.05, sheet = layout(box), [all, c] = canvasOf(size);
+    const shots: Shot[] = [...Object.entries(SIDES).map(([name, round]) => ({ name, round, down: 0, wide: flat })), { name: 'three-quarter', round: 35, down: above ? 38 : 13, wide: round }, ...(above ? [{ name: 'top', round: 0, down: 90, wide: flat }] : [])];
+    c.fillStyle = `#${(world.background as THREE.Color).getHexString()}`; c.fillRect(0, 0, size, size);
+    for (const { name, round: about, down, wide } of shots) {
+      const a = THREE.MathUtils.degToRad(about), d = THREE.MathUtils.degToRad(down), half = wide / 2; Object.assign(eye, { left: -half, right: half, top: half, bottom: -half, near: far * .1, far: far * 4 }); eye.updateProjectionMatrix();
+      eye.position.set(Math.sin(a) * Math.cos(d), Math.sin(d), Math.cos(a) * Math.cos(d)).multiplyScalar(far * 2).add(mid); eye.up.set(0, down === 90 ? 0 : 1, down === 90 ? -1 : 0); eye.lookAt(mid);
       // (the light goes round with the lens: every side is as plain as the front)
       key.position.set(Math.sin(a - .55), 1.1, Math.cos(a - .55)).multiplyScalar(far).add(mid); key.target.position.copy(mid); key.target.updateMatrixWorld();
       rim.position.set(Math.sin(a + 2.3), .8, Math.cos(a + 2.3)).multiplyScalar(far).add(mid); rim.target = key.target;
-      renderer.render(world, eye); await save(canvas, name); const at = ['front', 'left', 'back', 'three-quarter'].indexOf(name); if (at >= 0) c.drawImage(canvas, at % 2 * half, Math.floor(at / 2) * half, half, half);
+      renderer.render(world, eye); out.push(await saved(canvas, `${spec.id}-${name}.png`)); if (!(name in SIDES)) continue;
+      const to = sheet.at[name as SideOf], [w, h] = [about % 180 ? z : x, y].map(v => v * 1.03), px = size / wide, on = size / sheet.wide; c.drawImage(canvas, size / 2 - w * px / 2, size / 2 - h * px / 2, w * px, h * px, to.x * size - w * on / 2, to.y * size - h * on / 2, w * on, h * on);
     }
-    await save(sheet, 'sheet'); return out;
-  } finally { mesh.geometry.dispose(); material.dispose(); set.dispose(); renderer.dispose(); renderer.forceContextLoss(); }
+    if (!above) out.unshift(await saved(all, `${spec.id}-sheet.png`)); if (open) out.push({ name: `${spec.id}-words.txt`, picture: new Blob([words(spec)], { type: 'text/plain' }) }); return out;
+  } finally { gone(body); renderer.dispose(); renderer.forceContextLoss(); }
+}
+/** What to say to an image model along with the picture of a rig. */
+export function words(spec: RigSpec): string {
+  const { what, above, eyes } = handoff(spec.id), arms = rigPlan(spec).limbs.length > 0;
+  return [`Redraw this plain grey model as a finished piece of game art.`, '',
+    above ? 'The picture shows one thing, seen at a slant from above.' : 'The picture is a sheet with four views of the same thing at one scale: its front, its left side, its back and its right side.',
+    `What it is: ${what}`, '',
+    `Keep: ${above ? 'the angle' : 'the four views, each where it stands on the sheet and as large as it is there'}, the pose, the proportions, the outline and the plain grey background. ${above ? '' : 'All four have to show the very same thing. '}`.trim(),
+    ...(arms ? ['Keep the arms where they are, with the background showing between them and the body. Nothing may join the two.'] : []),
+    ...(eyes.length ? ['NO EYES. Smooth skin where they would be: nothing drawn, shut or hollow there. They are made apart and put in later.'] : []),
+    'The look: Crash Bandicoot 4. Large, clear, sculpted cartoon shapes, hand-painted colour, soft even light. No single hairs or threads, and nothing thinner than a finger.',
+    'Leave out: orange and cyan (in the game they have a meaning), writing, shadows on the ground, and everything that is not in the picture.', ''].join('\n');
+}
+/** A sheet that has been drawn anew, of whatever size, back into its four sides: each on a square of its own, all at one scale. */
+export async function cut(spec: RigSpec, open: boolean, sheet: Blob): Promise<Picture[]> {
+  const body = posed(spec, open), { wide, at } = layout(body.box), longest = Math.max(...body.box.getSize(new THREE.Vector3()).toArray()) * 1.12; gone(body);
+  const image = await createImageBitmap(sheet), { width: w, height: h } = image; if (Math.abs(w / h - 1) > .04) throw new Error(`it is ${w} × ${h}, and the sheet was square: have it drawn as a square again, or cut it by hand`);
+  const [all, a] = canvasOf(w, h); a.drawImage(image, 0, 0); image.close(); const size = Math.round(longest / wide * w), [r, g, b] = a.getImageData(3, 3, 1, 1).data;
+  return Promise.all(Object.entries(at).map(([name, { x, y, from, to }]) => {
+    const [one, c] = canvasOf(size); c.fillStyle = `rgb(${r}, ${g}, ${b})`; c.fillRect(0, 0, size, size); const [fx, fy, tx, ty] = [from[0] * w, from[1] * h, to[0] * w, to[1] * h];
+    c.drawImage(all, fx, fy, tx - fx, ty - fy, size / 2 - (x * w - fx), size / 2 - (y * h - fy), tx - fx, ty - fy); return saved(one, `${spec.id}-${name}.png`);
+  }));
 }
 /** Several files in one. */
-export async function together(files: readonly { readonly name: string; readonly picture: Blob }[]): Promise<Uint8Array> {
+export async function together(files: readonly Picture[]): Promise<Uint8Array> {
   const { zipSync } = await import('three/examples/jsm/libs/fflate.module.js'), all: Record<string, Uint8Array> = {}; for (const f of files) all[f.name] = new Uint8Array(await f.picture.arrayBuffer());
   return zipSync(all, { level: 0 });
 }

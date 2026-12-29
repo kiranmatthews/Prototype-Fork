@@ -23,6 +23,12 @@ function trunk(p: THREE.Vector3): Weights {
   for (const k in out) out[k] *= 1 - f; out.belly_vol = f * (1 - tip); out.belly_02 = f * tip; return out;
 }
 
+/** Where one bone hands over to another there is a leaf that turns half as far: the middle of it is that one's, and the two ends of it are theirs. */
+function handsOver(w: Weights, to: readonly string[], leaf: string): Weights {
+  const all = to.reduce((sum, n) => sum + (w[n] ?? 0), 0), left = (2 * all - 1) ** 2, out: Record<string, number> = { [leaf]: 1 - left }; if (left > .999) return w;
+  for (const n in w) if (to.includes(n) === all > .5) out[n] = w[n] * left / Math.max(all, 1 - all); return out;
+}
+
 function kingProxy(b: SkinBuilder): void {
   /** Round his mouth he is as pale as on his belly: from a stool away that is what tells his mouth from his nose. */
   const muzzle = (p: THREE.Vector3, out: THREE.Color): void => { out.copy(skin).lerp(pale, .9 * (1 - ease(.4, .72, Math.hypot(p.x, p.y - 4.62, p.z - .95)))); };
@@ -35,11 +41,13 @@ function kingProxy(b: SkinBuilder): void {
     b.blob('breast', m(.52, 3.56, .78), [.56, .36, .33], paint, share({ chest_vol: 1 }, { belly_vol: 1 }, .15), { segs: 12, rows: 6, turn: [.3, s * .4, 0] });
 
     // ---- arm and hand
-    b.limb('arm', armOf(S), { r: [[-.46, .28], [-.3, .42], [-.15, .485], [0, .5], [.2, .47], [.42, .42], [.68, .38], [.9, .35], [1.18, .345], [1.46, .375], [1.7, .36], [1.95, .3], [2.14, .255], [2.3, .25], [2.42, .25]],
-      root: { chest_vol: .45, [`clavicle_${S}`]: .55 }, blend: [.36, .3, .14], segs: 14 }, (p, out) => { out.copy(skin).lerp(dark, .55 * ease(2.15, 2.75, Math.abs(p.x))); });
+    const root: Weights = { chest_vol: .45, [`clavicle_${S}`]: .55 }, sleeve = Object.create(b) as SkinBuilder;
+    sleeve.limbShares = (...of) => { const shares = b.limbShares(...of); return p => handsOver(handsOver(shares(p), Object.keys(root), `shoulder_${S}`), [`hand_${S}`], `wrist_${S}`); };
+    sleeve.limb('arm', armOf(S), { r: [[-.46, .28], [-.3, .42], [-.15, .485], [0, .5], [.2, .47], [.42, .42], [.68, .38], [.9, .35], [1.18, .345], [1.46, .375], [1.7, .36], [1.95, .3], [2.14, .255], [2.3, .25], [2.42, .25]],
+      root, blend: [.36, .3, .2], segs: 14 }, (p, out) => { out.copy(skin).lerp(dark, .55 * ease(2.15, 2.75, Math.abs(p.x))); });
     const hand = b.frame(`hand_${S}`), hx = V(0, 0, 0), hy = V(0, 0, 0), hz = V(0, 0, 0); hand.extractBasis(hx, hy, hz);
     const ring = (y: number, rx: number, rz: number): Ring => ({ c: V(0, y, -.01).applyMatrix4(hand), x: hx, z: hz, rx, rz, k: 2.6 });
-    b.loft('hand', [ring(.02, .24, .17), ring(.12, .31, .2), ring(.26, .38, .22), ring(.4, .39, .21), ring(.52, .36, .185), ring(.62, .29, .13)], 12, DARK, (_p, i) => i < 1 ? { [`hand_${S}`]: .6, [`lowerarm_twist_01_${S}`]: .4 } : { [`hand_${S}`]: 1 });
+    b.loft('hand', [ring(.02, .24, .17), ring(.12, .31, .2), ring(.26, .38, .22), ring(.4, .39, .21), ring(.52, .36, .185), ring(.62, .29, .13)], 12, DARK, (_p, i) => { const k = Math.min(1, i / 2); return { [`hand_${S}`]: k, [`wrist_${S}`]: 1 - k }; });
     for (const [n, r] of [...FINGERS.map(n => [n, .135] as const), ['thumb', .145] as const]) {
       const k = b.at(`${n}_01_${S}`), j = b.at(`${n}_02_${S}`), on = j.clone().sub(k).normalize(), chain = b.along([`${n}_01_${S}`, `${n}_02_${S}`], .07), root = k.clone().addScaledVector(on, -.1), tip = j.clone().addScaledVector(on, .24);
       b.tube('finger', [root.toArray() as unknown as V3, tip.toArray() as unknown as V3], [[0, r * .94], [.2, r], [.55, r * 1.05], [.8, r * .95], [.93, r * .68], [1, r * .2]], DARK, p => share(chain(p), { [`hand_${S}`]: 1 }, 1 - ease(-.1, .06, on.dot(p.clone().sub(k)))), { segs: 8, steps: 7 });
@@ -94,7 +102,7 @@ function kingProxy(b: SkinBuilder): void {
   b.tube('belt', waist(2.07, .03), .1, ROPE, hips, { segs: 7, steps: 32, loop: true });
   // Eight cloths of it, each over the edge of the next; two of them have lost a corner.
   for (const [i, [n, a]] of LAPPETS.entries()) for (const S of SIDES) {
-    const s = S === 'l' ? 1 : -1, x = Math.sin(a) * s, z = Math.cos(a), top = b.at(`sail_${n}_${S}_01`), down = V(0, 1, 0).transformDirection(b.frame(`sail_${n}_${S}_01`)), chain = b.along([`sail_${n}_${S}_01`, `sail_${n}_${S}_02`], .16);
+    const s = S === 'l' ? 1 : -1, x = Math.sin(a) * s, z = Math.cos(a), top = b.at(`sail_${n}_01_${S}`), down = V(0, 1, 0).transformDirection(b.frame(`sail_${n}_01_${S}`)), chain = b.along([`sail_${n}_01_${S}`, `sail_${n}_02_${S}`], .16);
     const worn = [[.05, .2], [.24, .06], [.04, .16], [.2, .05]][i][s > 0 ? 0 : 1], out = i % 2 ? .03 : 0, from = V(x * out, .1, z * out).add(top), long = [.94, .98, .96, 1.04][i];
     const shares = (p: THREE.Vector3): Weights => share(chain(p), { pelvis_vol: 1 }, 1 - ease(-.1, .12, down.dot(p.clone().sub(top)))), at = (t: number): V3 => from.clone().addScaledVector(down, t).toArray() as unknown as V3;
     const cloth = { along: down.toArray() as unknown as V3, face: [x, .3, z] as V3 };

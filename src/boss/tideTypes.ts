@@ -8,9 +8,10 @@ import type * as THREE from 'three';
 // All of it is in level space, in metres and seconds: +Y up, -Z up the screen and away from the lens. A body at yaw 0
 // faces the lens (+Z), its left hand toward +X.
 
-/** What he is doing. Rule: A BLOW LANDS AS ITS ACT BEGINS. `slam`, `sweep`, `boom`, `pat`, `land`, `lob`, `thud`, `sitBoom`,
- * `floatBoom` and `bounced` have their contact (or their release) at t = 0; the swing that leads up to it is the last part of
- * the act before, whose `span` is the whole of the warning. */
+/** What he is doing; how long each of them takes and what is so of it is in tideTimes.ts. Rule: A BLOW LANDS AS ITS ACT BEGINS.
+ * `slam`, `sweep`, `boom`, `pat`, `land`, `lob`, `thud`, `sitBoom`, `floatBoom` and `bounced` have their contact (or their release) at
+ * t = 0; the swing that leads up to it is the last part of the act before, whose `span` is the whole of the warning. (But for the
+ * first pat of a chain: his hand has to get there, and the `pat` event says when it has.) */
 export type KingAct =
   /** Asleep under a heap of what the tide left. Then: sits up out of it, shakes, yawns. Then: on his feet, his staff pulled out of the sand. */
   | 'heap' | 'wake' | 'rise'
@@ -18,7 +19,8 @@ export type KingAct =
   | 'idle'
   /** Between two stools, `from` one hollow to the `target`: belly over the rims, then through with a pop. */
   | 'squeeze'
-  /** Staff up over his head for the stool whose middle is `target`; down; and its head wedged there, he leaning back on it and tugging. `freed`: it comes out, and he with it. */
+  /** Staff up over his head for the stool whose middle is `target`; down, and either up again at once for the next (it stays in his `hand`), or its head is wedged there, he leaning
+   * back on it and tugging. `freed`: it comes out, and he with it. */
   | 'slamUp' | 'slam' | 'wedged' | 'freed'
   /** Staff drawn back low; and once round, its head on the bearing `swing`. */
   | 'sweepUp' | 'sweep'
@@ -40,7 +42,8 @@ export type KingAct =
   | 'flounder'
   /** On his backside, belly up, drumming the tide in. */
   | 'sit' | 'sitUp' | 'sitBoom'
-  /** On his throne, his heels hanging over the ledge: at ease; a coconut in both hands over his head; let go; leaning out on his `side` to look for the rider under him. */
+  /** On his throne, his heels hanging over the ledge: at ease; a coconut over his head in both hands, or, with a `count` of 2, one in each; let go, the one on his `side` first
+   * (`count`: how many he still has up there then, 1 or 0); leaning out on his `side` to look for the rider under him. */
   | 'throne' | 'lobUp' | 'lob' | 'peek'
   /** The stool under him has gone and he has not noticed; then he has, and falls. `count`: which drop, 1 to 3. `thud`: on his feet, on his seat, on the bare rock. */
   | 'dropped' | 'thud'
@@ -48,7 +51,7 @@ export type KingAct =
   | 'topple'
   /** On his back in the race, stuck, all four limbs going, his navel over `at`. Arms up for a slap; slapped. */
   | 'afloat' | 'floatUp' | 'floatBoom'
-  /** The rider has come down on his belly. `count`: 1 to 3. */
+  /** The rider has come down on his belly. `count`: 1 to BOUNCES. After the first and the third he goes under; the second and the fourth send him off along the lane; the last is the end of it. */
   | 'bounced'
   /** The tide takes him with it. Then: far out on a sandbank, he sits up, slaps his belly, waits, looks at it. */
   | 'swept' | 'marooned'
@@ -77,11 +80,9 @@ export interface KingState {
   openFor: number;
   /** Pieces left on his crown: 9 to 0. One flies off as this goes down. */
   crown: number;
-  /** The staff: under the heap with him, in his hands, wedged with its head at `staffHead`, or left there for good (it goes with the tide). */
+  /** The staff: under the heap with him, in his hands, wedged with its head at `staffHead` (the top of that stool), or left there for good (it goes with the tide). */
   staff: 'heap' | 'hand' | 'wedged' | 'left' | 'gone';
   readonly staffHead: THREE.Vector3;
-  /** How deep the water stands over what he stands on (m). */
-  wade: number;
   shown: boolean;
 }
 
@@ -142,7 +143,8 @@ export interface StoolState {
   /** `away`: not in the picture. `broken`: in pieces since `t` seconds. `flying`: spun out from under him. */
   state: 'whole' | 'broken' | 'flying' | 'away';
   t: number;
-  /** 0 fresh .. 1 going down under whoever has stood on it for too long: bubbles come up round it from the first of it. */
+  /** 0 fresh .. 1 about to be gone: somebody has stood on it for too long, or it is nearly at the end of its row and goes under there whoever is on it. Bubbles come up
+   * round it from the first of it, and go along with it. */
   tired?: number;
 }
 
@@ -182,7 +184,9 @@ export interface WaterState {
 export interface TideMark {
   key: string;
   /** `danger`: a disc that closes in on its middle as `heat` goes to 1. `ripples`: jump on it. `arcs`: spin it. `edge`: the light that
-   * runs over the stools ahead of a sweep, on the bearing `turn`. `foam`: washed over: stay off. `aim`: where a coconut will come down. */
+   * runs over the stools ahead of a sweep, on the bearing `turn`; it says when, and hurts nobody, so it is white: what hurts is the staff, and that
+   * is what glows. `foam`: washed over: stay off; at `heat` 0 it is only surf, and it is orange by the time he can get there. `aim`: where a coconut will
+   * come down, as wide as it bursts. */
   kind: 'danger' | 'ripples' | 'arcs' | 'edge' | 'foam' | 'aim';
   readonly at: THREE.Vector3;
   r: number;

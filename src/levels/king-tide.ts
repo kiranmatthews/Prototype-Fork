@@ -23,20 +23,22 @@ const r = (v: number): number => Math.round(v * 1000) / 1000;
 export const KING = {
   /** A stool's radius, how long a log it is, and how much of it stands out of the sand, and later out of the water. */
   stool: { r: 2.4, tall: 3.6, out: 1.6 },
-  /** The stools' places: a ring squashed so that a diagonal on eight-way keys comes down on the next one. In the order of `NAMES`. */
+  /** The stools' places: a ring squashed so that a diagonal on eight-way keys comes down on the next one. In the order of `STOOL_NAMES`.
+   * (The fight reads them off the level, by name: a stool that is moved in the editor is moved in the fight.) */
   ring: [[0, 0], [-8.4, 0], [8.4, 0], [-4.2, -5.8], [4.2, -5.8], [-4.2, 5.8], [4.2, 5.8]] as readonly (readonly [number, number])[],
-  /** Where he stands in the sand: between three stools, this far from the middle of each. */
-  hollows: { N: [0, -4.42], S: [0, 4.42], NW: [-4.2, -1.38], NE: [4.2, -1.38], SW: [-4.2, 1.38], SE: [4.2, 1.38] } as Readonly<Record<'N' | 'S' | 'NW' | 'NE' | 'SW' | 'SE', readonly [number, number]>>,
+  /** Where he stands in the sand: as far from the one as from the other of these three stools (by their place in the ring). */
+  hollows: { N: [0, 3, 4], S: [0, 5, 6], NW: [0, 1, 3], NE: [0, 2, 4], SW: [0, 1, 5], SE: [0, 2, 6] } as Readonly<Record<'N' | 'S' | 'NW' | 'NE' | 'SW' | 'SE', readonly [number, number, number]>>,
   /** The sea: at its lowest, over the sand, and as high as it gets. The stools' tops are `stool.out` above it once they float. */
   sea: { low: -.8, flood: 1.8, race: 3 },
-  /** The rock at the far end: its middle, its radius, its top, and how deep a ledge it leaves in front of the throne. (Its edge is as far from the far
-   * row as that is from the near one: a tap from the middle of a stool, straight up the picture.) */
-  rock: { x: 0, z: -15, r: 4.6, top: 4.8, ledge: 2.4 },
+  /** The rock at the far end: its middle, its radius, its top, and how deep a ledge it leaves in front of the throne. (From the front of the moored log to
+   * its edge it is 17.2 m, and a jump, a second one and a glide come to 16.2: the race is crossed, and not flown over. From row to row, and on to the rock, a
+   * tap from the middle of a stool gets there or as good as; the long one, 3 m from rim to rim, is the first, off the only log that stands still.) */
+  rock: { x: 0, z: -16.4, r: 4.6, top: 4.8, ledge: 2.4 },
   /** The three logs he sits on. */
   throne: { r: 2.2, tall: 1.6, count: 3 },
   /** The race: two rows of logs, this far apart in each, that come round again after `wrap`; and the moored one he starts from. */
-  race: { near: 0, far: -6.4, gap: 7.2, wrap: 28.8, awash: 12, moored: [0, 6.2] as readonly [number, number] },
-  /** In the finale the near row is pushed down to here, and the king floats in the lane between them. */
+  race: { near: 0, far: -6.5, gap: 7.2, wrap: 28.8, awash: 12, moored: [0, 7.8] as readonly [number, number] },
+  /** For the finale the near row is pushed down to here, close to the moored one, and the king floats in the lane between the two rows. */
   lane: { near: 2.3, z: -2.1 },
   /** The sandbar: half its width and depth. And the one far out that the tide leaves him on: the middle of its top. */
   bar: { x: 18, z: 13 }, bank: [17, -.35, -46] as readonly [number, number, number],
@@ -66,27 +68,34 @@ function log(radius: number, tall: number, sides = 24): Pick<CustomComponent, 'v
   return { vertices, normals, uvs };
 }
 
+/** A place in the ring as far from each of three stools as from the others. */
+export function hollow(a: readonly number[], b: readonly number[], c: readonly number[]): [number, number] {
+  const [bx, bz, cx, cz] = [b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1]], d = 2 * (bx * cz - bz * cx), p = bx * bx + bz * bz, q = cx * cx + cz * cz;
+  return [a[0] + (cz * p - bz * q) / d, a[1] + (bx * q - cx * p) / d];
+}
+
 const stool = (nm: string, x: number, z: number, top: number): CustomComponent => ({ t: 'mover', p: [x, top, z], s: [K.stool.r * 2, K.stool.tall, K.stool.r * 2], axis: 'y', amp: 0, speed: 0,
   ...log(K.stool.r, K.stool.tall), tex: 'solid', color: '#a99a84', edgeGrinding: false, grp: GR.stools, nm: `Stool ${nm}` });
 
+// (`lk`: locked in the editor, and clicked through. The fight itself says where those stand: moving them would do nothing.)
 const components: CustomComponent[] = [
-  { t: 'mover', p: [0, 0, 0], s: [K.bar.x * 2, 2, K.bar.z * 2], axis: 'y', amp: 0, speed: 0, tex: 'solid', color: '#b9a57e', edgeGrinding: false, grp: GR.ground, nm: 'The sandbar' },
+  { t: 'mover', p: [0, 0, 0], s: [K.bar.x * 2, 2, K.bar.z * 2], axis: 'y', amp: 0, speed: 0, tex: 'solid', color: '#b9a57e', edgeGrinding: false, grp: GR.ground, lk: true, nm: 'The sandbar' },
   ...K.ring.map(([x, z], i) => stool(STOOL_NAMES[i], x, z, K.stool.out)),
   ...SPARES.map(([x, z], i) => stool(STOOL_NAMES[7 + i], x, z, K.sea.low + .25)),
   ...Array.from({ length: K.throne.count }, (_, i): CustomComponent => ({ t: 'mover', p: [K.rock.x, r(K.rock.top + K.throne.tall * (i + 1)), K.rock.z], s: [K.throne.r * 2, K.throne.tall, K.throne.r * 2],
-    axis: 'y', amp: 0, speed: 0, ...log(K.throne.r, K.throne.tall), tex: 'solid', color: '#a08f78', edgeGrinding: false, grp: GR.throne, nm: `Throne ${i + 1}` })),
+    axis: 'y', amp: 0, speed: 0, ...log(K.throne.r, K.throne.tall), tex: 'solid', color: '#a08f78', edgeGrinding: false, grp: GR.throne, lk: true, nm: `Throne ${i + 1}` })),
   // (its foot stands on the seabed: whatever the water does, he can see what holds it up)
-  { t: 'mesh', p: [K.rock.x, r(K.rock.top / 2 - 3), K.rock.z], ...log(K.rock.r, K.rock.top + 6, 16), solidSides: true, vert: false, tex: 'solid', color: '#77777f', edgeGrinding: false, grp: GR.ground, nm: 'The rock' },
+  { t: 'mesh', p: [K.rock.x, r(K.rock.top / 2 - 3), K.rock.z], ...log(K.rock.r, K.rock.top + 6, 16), solidSides: true, vert: false, tex: 'solid', color: '#77777f', edgeGrinding: false, grp: GR.ground, lk: true, nm: 'The rock' },
   { t: 'checkpoint', p: [0, r(K.sea.flood + K.stool.out), 0], grp: GR.rounds, nm: 'Round 2: the flood' },
   { t: 'checkpoint', p: [K.race.moored[0], r(K.sea.race + K.stool.out), K.race.moored[1]], grp: GR.rounds, nm: 'Round 3: the race' },
   { t: 'checkpoint', p: [K.rock.x, K.rock.top, r(K.rock.z + K.rock.r - K.rock.ledge / 2)], grp: GR.rounds, nm: 'Finale: belly up' },
   // Victory completes when the sea has taken him, not here: the gate only says where the results stand the rider.
   { t: 'gate', p: [0, 0, 3.2], yaw: 0, invisible: true, grp: GR.rounds, nm: 'Logical exit · the fight ends when the tide goes out' },
   // Nobody flies out of the picture. (Round the sandbar itself, in the first round, the encounter stands a fence of its own.)
-  { t: 'wall', p: [-20.5, -40, -4], s: [1, 100, 44], invisible: true, grp: GR.frame, nm: 'Edge of the picture (west)' },
-  { t: 'wall', p: [20.5, -40, -4], s: [1, 100, 44], invisible: true, grp: GR.frame, nm: 'Edge of the picture (east)' },
-  { t: 'wall', p: [0, -40, 15], s: [42, 100, 1], invisible: true, grp: GR.frame, nm: 'Edge of the picture (near)' },
-  { t: 'wall', p: [0, -40, -22], s: [42, 100, 1], invisible: true, grp: GR.frame, nm: 'Edge of the picture (far)' },
+  { t: 'wall', p: [-20.5, -40, -4], s: [1, 100, 44], invisible: true, grp: GR.frame, lk: true, nm: 'Edge of the picture (west)' },
+  { t: 'wall', p: [20.5, -40, -4], s: [1, 100, 44], invisible: true, grp: GR.frame, lk: true, nm: 'Edge of the picture (east)' },
+  { t: 'wall', p: [0, -40, 15], s: [42, 100, 1], invisible: true, grp: GR.frame, lk: true, nm: 'Edge of the picture (near)' },
+  { t: 'wall', p: [0, -40, -24], s: [42, 100, 1], invisible: true, grp: GR.frame, lk: true, nm: 'Edge of the picture (far)' },
 ];
 
 const groups: CustomGroup[] = [

@@ -5,15 +5,15 @@
 // A shot: part (king grom props sea marks fx, several with commas, or all), act, t, view (game front side back top close),
 // and whatever else src/boss/tideReviewScenes.ts and tideReviewStage.ts let one set: "then":["slam","wedged"] (acts that
 // follow), span count side yaw round crown lead only at from target rider, turn down far fov focus, "on":"staff" (the rig
-// that is looked at, wherever it goes), bind bones rig. A strip, one tile a moment: "ts":[0,.1,.2], or "strip":8 (that many
+// that is looked at, wherever it goes), "alone":true (nothing round it), bind bones rig. A strip, one tile a moment: "ts":[0,.1,.2], or "strip":8 (that many
 // over the act, or from "t0" to "t1"). "label" is written on the tile. "game" is the fight's own lens (tideShot.ts).
 //
-// Options: --size 480x360 (a tile), --cols 4, --url http://localhost:5291. It needs the dev server.
+// Options: --size 480x360 (a tile), --cols 4, --url http://localhost:5173. It needs the dev server (npm run dev, in another window).
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const args = process.argv.slice(2), options = { size: '480x360', cols: '4', url: 'http://localhost:5291' };
+const args = process.argv.slice(2), options = { size: '480x360', cols: '4', url: 'http://localhost:5173' };
 for (let i = args.length - 2; i >= 0; i--) if (args[i].startsWith('--')) { options[args[i].slice(2)] = args[i + 1]; args.splice(i, 2); }
 const [out, list] = args;
 if (!out || !list) { console.error('node tools/king-tide/shoot.mjs out.png \'[{"part":"king","act":"slamUp","t":0.8}]\' [--size 480x360] [--cols 4] [--url ...]'); process.exit(2); }
@@ -25,7 +25,7 @@ try {
   // (a file saved while the pictures are taken must not reload the page under them)
   await page.addInitScript(() => { window.WebSocket = class { addEventListener() {} removeEventListener() {} send() {} close() {} }; });
   page.on('pageerror', e => errors.add(e.message)); page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GPU stall')) errors.add(m.text()); });
-  await page.goto(`${options.url}/tools/king-tide/rig-review.html?part=${encodeURIComponent(shots[0].part)}&t=0`, { waitUntil: 'load', timeout: 60000 });
+  await page.goto(`${options.url}/tools/king-tide/rig-review.html?part=${encodeURIComponent(shots[0].part)}&t=0`, { waitUntil: 'load', timeout: 60000 }).catch(e => { throw /REFUSED/.test(e.message) ? nobody(options.url) : e; });
   await page.waitForFunction(() => window.__tide, null, { timeout: 60000 });
   await page.evaluate(([w, h]) => { window.__tide.size(w, h); window.__tiles = []; }, [w, h]);
   for (const shot of shots) {
@@ -51,3 +51,6 @@ try {
   writeFileSync(out, Buffer.from(sheet.split(',')[1], 'base64')); console.log(out);
 } finally { await browser.close(); }
 for (const e of errors) console.log(`page: ${e.slice(0, 400)}`);
+
+/** Said so that one knows what to do. */
+function nobody(url) { console.error(`Nothing answers at ${url}. Start the game with "npm run dev" and try again; if that says another address, add it: --url http://localhost:....`); process.exit(1); }

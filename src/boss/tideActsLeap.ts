@@ -43,10 +43,10 @@ const DOWN = { y: 1, z: -1.25 } as const;
  * chin on his chest, so that the top of his head is there for whoever is over him. 0..1. */
 function slumps(a: Stage, k: number): void {
   const { p, clock: c } = a, w = Math.sin(c * 2.1), v = Math.cos(c * 1.37), to = (x: number, y: number): number => lerp(x, y, k); p.low = to(p.low, .5);
-  p.hips.set(.06 * w * k, to(p.hips.y, DOWN.y), to(p.hips.z, DOWN.z)); p.pitch = to(p.pitch, .02); p.bend = to(p.bend, .16); p.sway = to(p.sway, .1 * v); p.roll = to(p.roll, .06 * w); p.nod = to(p.nod, .42 + .05 * v);
+  p.hips.set(.06 * w * k, to(p.hips.y, DOWN.y), to(p.hips.z, DOWN.z)); p.pitch = to(p.pitch, .02); p.bend = to(p.bend, .16); p.sway = to(p.sway, .05 * v); p.roll = to(p.roll, .05 * w); p.nod = to(p.nod, .42 + .05 * v);
   p.tilt = to(p.tilt, .16 * w); p.wilt = to(p.wilt, 1); p.look = to(p.look, .1); p.dizzy = to(p.dizzy, .85); p.lids = to(p.lids, .42); p.worry = to(p.worry, .9); p.brow = to(p.brow, .2); p.squint = to(p.squint, 0); p.wide = to(p.wide, 1.05);
   for (const S of SIDES) {
-    const s = S === 'l' ? 1 : -1, h = p.hand[S], f = p.foot[S]; put(h, 'free', to(h.at.x, (1.62 + .05 * w * s) * s), to(h.at.y, .36), to(h.at.z, .1 + .06 * v * s)); h.aim.lerp(_v.set(.5 * s, -.25, .8), k); h.back.lerp(_v.set(.35 * s, 1, 0), k); h.elbow.set(.9 * s, .1, -.5); h.fist = to(h.fist, .22);
+    const s = S === 'l' ? 1 : -1, h = p.hand[S], f = p.foot[S]; put(h, 'free', to(h.at.x, (1.95 + .05 * w * s) * s), to(h.at.y, .36), to(h.at.z, .1 + .06 * v * s)); h.aim.lerp(_v.set(.5 * s, -.25, .8), k); h.back.lerp(_v.set(.35 * s, 1, 0), k); h.elbow.set(.9 * s, .1, -.5); h.fist = to(h.fist, .22);
     if (k > .02) { f.on = 'air'; f.at.set(to(.95, .95) * s, to(0, -.05), to(.12, .75)); f.yaw = .42 * s; f.pitch = -1.05 * k; f.knee.set(.55 * s, to(.3, 1), .4); }
   }
 }
@@ -99,4 +99,4 @@ const flounder: Act = a => {
   }
 };
 
-export const LEAPING: Partial<Record<KingAct, Act>> = { crouch, leap, land, winded, crowned, flounder };
+export const LEAPING = { crouch, leap, land, winded, crowned, flounder } satisfies Partial<Record<KingAct, Act>>;

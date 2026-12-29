@@ -16,7 +16,7 @@ const UP: V3 = [0, 1, 0], FRONT: V3 = [0, 0, 1];
 export const SIDES: readonly Side[] = ['l', 'r'];
 export const FINGERS = ['index', 'middle', 'ring'] as const;
 /** The nine pieces of his crown stand so far round its band, the fifth over his nose (radians). */
-export const pieceAngle = (i: number): number => (i - 4) * Math.PI * 2 / 9;
+const pieceAngle = (i: number): number => (i - 4) * Math.PI * 2 / 9;
 /** The cloths of his wrap, from the front round to the back, and where they hang (radians from straight ahead). */
 export const LAPPETS = [['f', .42], ['s', 1.19], ['t', 1.95], ['b', 2.72]] as const;
 
@@ -44,12 +44,14 @@ function joints(): readonly JointSpec[] {
   for (const [n, x] of [['l', .62], ['c', 0], ['r', -.62]] as const) J.bone(`floats_${n}`, 'spine_03', [x * .9, 4.2, .5 - Math.abs(x) * .4], [x * 1.05, 3.78, 1.12 - Math.abs(x) * .55], FRONT);
   for (const [n, a] of LAPPETS) J.pair((S, _s, m) => {
     const x = Math.sin(a), z = Math.cos(a), top = m([x * 1.2, 2.06, z * 1.14 + .06]), mid = m([x * 1.36, 1.66, z * 1.28 + .06]), hem = m([x * 1.45, 1.24, z * 1.36 + .04]), front = m([x, .2, z]);
-    J.bone(`sail_${n}_${S}_01`, 'pelvis', top, mid, front).bone(`sail_${n}_${S}_02`, `sail_${n}_${S}_01`, mid, hem, front);
+    J.bone(`sail_${n}_01_${S}`, 'pelvis', top, mid, front).bone(`sail_${n}_02_${S}`, `sail_${n}_01_${S}`, mid, hem, front);
   });
   J.bone('knot', 'pelvis', [1.28, 2.04, .5], [1.42, 1.6, .58], [.8, 0, .6]);
   for (let i = 0; i < 9; i++) { const a = pieceAngle(i), x = Math.sin(a), z = Math.cos(a); J.socket(`socket_piece_0${i + 1}`, 'head_vol', [x * .7, 5.56 + z * .11, .15 + z * .68], [x * .34, .94, z * .34 - .1], [x, -.2, z]); }
   J.socket('socket_band', 'head_vol', [0, 5.55, .15], [0, 1, -.16]).socket('socket_crown', 'head_vol', [0, 5.9, .18]).socket('socket_nape', 'spine_03', [0, 4.3, -.62]).socket('socket_mouth', 'jaw', [0, 4.72, 1], FRONT, UP)
     .socket('socket_belly', 'belly_vol', [0, 2.68, .95], FRONT, UP).socket('socket_navel', 'belly_02', [0, 2.6, 1.92], FRONT, UP).socket('socket_seat', 'pelvis_vol', [0, 1.42, 0]);
+  // In the two hinges of an arm that have none yet: a leaf each, which lies as what turns in it does.
+  J.pair(S => { for (const [leaf, on] of [['shoulder', 'upperarm'], ['wrist', 'hand']] as const) { const { head, tail, front } = J.table.find(j => j.id === `${on}_${S}`)!; J.vol(`${leaf}_${S}`, `${on}_${S}`, head, .3, plus(tail, head, -1), front); } });
   return J.table;
 }
 export const KING_JOINTS = joints();
@@ -140,7 +142,7 @@ export function stand(p: KingPose): KingPose {
   }
   Object.assign(p.staff, { stuck: false, flies: false, along: 2.7, pitch: PI / 2, yaw: 0, bend: 0, hz: 2.3 }); p.staff.at.set(-1.8, 2.7, .62); return p;
 }
-export const kingPose = (): KingPose => stand({ hips: v3(), gaze: v3(0, 3, 20), foot: { l: foot(), r: foot() }, hand: { l: hand(), r: hand() }, staff: { at: v3() } } as unknown as KingPose);
+const kingPose = (): KingPose => stand({ hips: v3(), gaze: v3(0, 3, 20), foot: { l: foot(), r: foot() }, hand: { l: hand(), r: hand() }, staff: { at: v3() } } as unknown as KingPose);
 
 // ---- getting there
 
@@ -199,6 +201,14 @@ function runOut(off: THREE.Vector3, v: THREE.Vector3, dt: number, hz: number, mo
 /** Turn `now` about a line toward `want`, square to it as they both are: a share of the way, and no more than `most`. */
 function about(now: THREE.Vector3, line: THREE.Vector3, want: THREE.Vector3, share: number, most: number): void {
   now.addScaledVector(line, -now.dot(line)); if (now.lengthSq() < 1e-6) now.copy(want); now.normalize(); now.applyAxisAngle(line, clamp(Math.atan2(_b.crossVectors(now, want).dot(line), now.dot(want)) * share, -most, most));
+}
+/** How far a wrist or an ankle bends that is on nothing (radians): from the first of these on it gives, and it never gets past the second. */
+const GIVES = .9, BENDS = 1.3;
+/** A hand or a foot under the bone it hangs from, `rest` as it was made: rolled as far as it is asked to be, but no further bent than such a joint goes. */
+function loosely(q: THREE.Quaternion, rest: THREE.Quaternion): void {
+  _q3.copy(rest).invert().premultiply(q); const c = Math.hypot(_q3.y, _q3.w), bend = 2 * Math.acos(Math.min(1, c)); if (bend < GIVES || c < 1e-4) return;
+  _q4.set(0, _q3.y / c, 0, _q3.w / c); _q3.multiply(_q5.copy(_q4).invert()); if (_q3.w < 0) _q3.set(-_q3.x, -_q3.y, -_q3.z, -_q3.w);
+  q.copy(_q5.identity().slerp(_q3, (GIVES + (BENDS - GIVES) * Math.tanh((bend - GIVES) / (BENDS - GIVES))) / bend)).multiply(_q4).multiply(rest);
 }
 /** The turn from `b` to `a`, as an axis times an angle. */
 function between(a: THREE.Quaternion, b: THREE.Quaternion, out: THREE.Vector3): THREE.Vector3 {
@@ -259,6 +269,10 @@ const HELD: Readonly<Record<Hold, string>> = { crown: 'socket_crown', belly: 'so
 const REACH = 2.22, FAST = .165, FAST_LEG = .12, TURNS = .235;
 /** Within so much of its full length a leg begins to give out (m). */
 const EASY = .07;
+/** How near the middle of his belly the bones of a wrist may come (1: its skin), and the shaft of his staff where he has hold of it; and over how much of that it is felt. */
+const CLEAR = 1.08, CLEAR_SHAFT = 1.2, SOFT = .07;
+/** And how near the middle of it the middle of a lower arm is let. */
+const OVER = 1.14;
 /** The most his head goes in a step (m), and the places on it that is measured at: its top, its brow and the back of it. */
 const HEAD = .22, ROUND_HEAD = ['socket_crown', 'socket_piece_01', 'socket_piece_05', 'socket_piece_09'] as const;
 /** He may sway so far off it (m). */
@@ -330,7 +344,7 @@ export class KingRig {
   jolt(v: number): void { this.bob.kick(v); this.belly.v.y += v * .8; }
 
   /** As he is asked to be, with nothing behind him. */
-  cut(at: THREE.Vector3, yaw: number): void { this.first = true; this.step(1 / 60, at, yaw); this.first = true; this.step(1 / 60, at, yaw); this.set.snap(); }
+  cut(at: THREE.Vector3, yaw: number): void { this.set.snap(); this.first = true; this.step(1 / 60, at, yaw); this.first = true; this.step(1 / 60, at, yaw); this.set.snap(); }
 
   step(dt: number, at: THREE.Vector3, yaw: number): void {
     const { set, pose: p, s, first } = this; this.was.copy(first ? at : this.at); this.at.copy(at); set.begin();
@@ -464,7 +478,7 @@ export class KingRig {
       _b.subVectors(_a, anchor).divideScalar(dt); _c.subVectors(_b, anchorV); anchorV.copy(_b); _q.copy(set.way('spine_01')).multiply(set.plan.undone[set.id('spine_01')]).invert(); _c.applyQuaternion(_q); if (_c.length() > 5) _c.setLength(5);
       belly.v.addScaledVector(_c, -.62);
       // (upside down, or on its back, it lies another way)
-      _d.set(0, -1, 0).applyQuaternion(_q); _d.set(_d.x, _d.y + 1, _d.z).multiplyScalar(.13); belly.step(_d, 2.3, .2, dt); const far = belly.x.length(), most = this.hold && this.hold !== 'crown' ? .07 : .42;
+      _d.set(0, -1, 0).applyQuaternion(_q); _d.set(_d.x, _d.y + 1, _d.z).multiplyScalar(.13); belly.step(_d, 2.3, .2, dt); const far = belly.x.length(), most = this.hold && this.hold !== 'crown' ? Math.max(.07, .42 - 2.4 * this.heldFor) : .42; // (what is held is brought to rest, and not stopped)
       if (far > most) { belly.x.multiplyScalar(most * (1 + .4 * Math.tanh((far - most) / most / .4)) / far); belly.v.multiplyScalar(.8); }
       this.drum.step(0, 3.1, .13, dt); this.drum.x = clamp(this.drum.x, -.32, .32);
     }
@@ -476,6 +490,26 @@ export class KingRig {
     // (deep in where it is pushed in)
     const pit = Math.exp(-((round * a) ** 2 + (up * c + .1) ** 2) / .55) * this.s.dent.x * .8;
     set.point('belly_vol', x * a, y * b, z * c, at); out.set(x / (a * k.x), y / (b * k.y), z / (c * k.z)).normalize().applyQuaternion(set.way('belly_vol')); at.addScaledVector(out, gap - pit);
+  }
+
+  /** Out of his belly with it, by the nearest way, and rather before him than behind him. */
+  private clears(p: THREE.Vector3, near = CLEAR): THREE.Vector3 {
+    const { set } = this, [a, b, c] = M.belly, { x, y, z } = set.s[set.id('belly_vol')], way = set.way('belly_vol'), mid = set.at('belly_vol'), at = _d.copy(p).sub(mid).applyQuaternion(_q4.copy(way).invert());
+    at.set(at.x / (a * x), at.y / (b * y), at.z / (c * z)); const f = at.length(), over = f - near + SOFT; if (over > 2 * SOFT) return p;
+    at.y += .5 * Math.max(0, 1 - f); at.setLength(near + Math.max(0, over) ** 2 / (4 * SOFT)); return p.copy(at.set(at.x * a * x, at.y * b * y, at.z * c * z).applyQuaternion(way)).add(mid);
+  }
+
+  /** Which way the elbow points of an arm that is asked to have it at `elbow`: where the lower half of it would lie in his belly it goes over that, or round it. */
+  private over(arm: Limb, wrist: THREE.Vector3, elbow: THREE.Vector3): THREE.Vector3 {
+    const { set, back } = this, { rest } = set.plan, [a, b, c] = M.belly, { x, y, z } = set.s[set.id('belly_vol')], way = _q4.copy(set.way('belly_vol')).premultiply(back), undo = _q3.copy(way).invert(), mid = _o1.copy(set.at('belly_vol')).sub(this.at).applyQuaternion(back),
+      from = _o2.copy(set.at(arm.upper)).sub(this.at).applyQuaternion(back), to = _o3.copy(wrist).sub(this.at).applyQuaternion(back), on = _o4.subVectors(to, from), long = on.length(), upper = rest[set.id(arm.lower)].p.y, lower = rest[set.id(arm.end)].p.y,
+      near = clamp((upper ** 2 + long ** 2 - lower ** 2) / (2 * upper * Math.max(.1, long)), -upper, upper), wide = Math.sqrt(upper ** 2 - near ** 2), w = _o5.copy(elbow); on.normalize();
+    for (let n = 0; n < 3; n++) {
+      w.addScaledVector(on, -w.dot(on)); if (w.lengthSq() < 1e-6) return elbow; w.normalize();
+      const at = _o6.copy(from).addScaledVector(on, near).addScaledVector(w, wide).add(to).multiplyScalar(.5).sub(mid).applyQuaternion(undo); at.set(at.x / (a * x), at.y / (b * y), at.z / (c * z)); const less = OVER - at.length(); if (less <= 0) break;
+      w.addScaledVector(at.set(at.x / (a * x), at.y / (b * y), at.z / (c * z)).normalize().applyQuaternion(way), 2.4 * less);
+    }
+    return w;
   }
 
   // ---- limbs
@@ -502,8 +536,9 @@ export class KingRig {
       const leg = legOf(S), ankle = _w1.copy(_d); if (o.state === 'down') o.leg.copy(ankle).sub(set.at(leg.upper)).applyQuaternion(this.back);
       else { this.eased(leg, ankle, o.leg, this.stamp, FAST_LEG); o.there = ankle.distanceTo(_d) < .02 && o.square; } set.limb(leg, ankle, this.points(leg, ankle, _w2.copy(o.knee).applyAxisAngle(_Y, fly ? 0 : .5 * wrap(o.yaw - this.heading)), o.bend), 1.16);
       _q.setFromEuler(_e.set(o.pitch, 0, 0)).premultiply(_r.setFromAxisAngle(_Y, o.yaw)); if (!fly) _q.premultiply(_r.setFromEuler(_e.set(-this.slope.y, 0, this.slope.x)));
-      const calf = _r.copy(set.way(leg.lower)), on = _q.multiply(set.plan.turned[set.id(`foot_${S}`)]).premultiply(_q2.copy(calf).invert()), by = on.angleTo(o.bent); o.square = by < .24;
-      if (this.first || o.state === 'down' || this.stamp || o.square) o.bent.copy(on); else o.bent.slerp(on, .24 / by); set.face(`foot_${S}`, _q.copy(calf).multiply(o.bent));
+      const calf = _r.copy(set.way(leg.lower)), on = _q.multiply(set.plan.turned[set.id(`foot_${S}`)]).premultiply(_q2.copy(calf).invert()); if (fly) loosely(on, set.plan.rest[set.id(`foot_${S}`)].q);
+      const by = on.angleTo(o.bent), most = fly ? .15 : .24; o.square = by < most;
+      if (this.first || o.state === 'down' || this.stamp || o.square) o.bent.copy(on); else o.bent.slerp(on, most / by); set.face(`foot_${S}`, _q.copy(calf).multiply(o.bent));
       o.curl += clamp(Math.max(0, o.pitch) * (fly ? .4 : 1) + o.toes - o.curl, -.2, .2); set.hinge(`ball_${S}`, o.curl); if (S === 'r') { const k = 1 + Math.max(0, this.s.sore.x); set.swell('toe_r', k, k, k); }
     }
   }
@@ -520,7 +555,9 @@ export class KingRig {
     // (one that comes back to him from far away was never seen to: it is simply in his hand)
     if (this.first || (cut && shaft.now.distanceTo(at) > 14)) { shaft.forget(); shaftTurn.forget(); } else if (lands) { shaft.lands(at); shaftTurn.lands(_q2); }
     const free = strike || f.flies; this.along = along; shaftTurn.step(_q2, dt, f.hz, free ? 9 : f.stuck ? .05 : .13, cut, strike ? 0 : 1, f.stuck && !f.flies ? .055 : .12); shaft.step(at, dt, f.hz, free ? 9 : .24, cut, strike ? 0 : 1, free ? Infinity : .17);
-    staff.turn.copy(shaftTurn.now); const on = _a.set(0, 1, 0).applyQuaternion(staff.turn); staff.butt.copy(shaft.now).addScaledVector(on, -along);
+    staff.turn.copy(shaftTurn.now); const on = _a.set(0, 1, 0).applyQuaternion(staff.turn), held = _w1.copy(shaft.now);
+    // (where he has hold of it, it goes round his belly)
+    if (!f.stuck && !strike) { const grip = _w2.copy(held).addScaledVector(on, (hand.key === 4 ? hand.on : along) - along); held.sub(grip).add(this.clears(grip, CLEAR_SHAFT)); } staff.butt.copy(held).addScaledVector(on, -along);
     // It is stiff and long: swung, stopped or let go of, it bows, and hums until that is over. Its two ends stay where they are.
     const [bx, bz] = this.bow, mid = _c.copy(staff.butt).addScaledVector(on, STAFF_LONG / 2), k = _q.copy(staff.turn).invert();
     if (this.first) { bx.set(0); bz.set(0); this.midV.set(0, 0, 0); }
@@ -564,6 +601,7 @@ export class KingRig {
     const wrist = _w1.copy(a.wrist.now).applyQuaternion(r).add(this.at); if (h.on !== 'staff') {
       // (on its way from one thing to another it goes round his own shoulder, not through it)
       const by = wrist.distanceTo(set.at(armOf(S).upper)); if (by < 1.1) wrist.addScaledVector(_a.set(.62 * s, -.1, .78).applyQuaternion(r), 1.1 * (1 - (by / 1.1) ** 2) ** 2 * Math.min(1, a.wrist.left / .4));
+      this.clears(wrist);
     }
     // (once it has hold of his staff it does not let that get away from it)
     _w2.copy(wrist); this.eased(arm, wrist, a.reach, this.strike, a.fast ? .2 : FAST);
@@ -571,13 +609,15 @@ export class KingRig {
     const own = _a.copy(wrist).sub(this.at).applyQuaternion(back), went = own.distanceTo(a.own);
     if (!this.first && !this.strike && went > .213) { own.sub(a.own).multiplyScalar(.213 / went).add(a.own); wrist.copy(own).applyQuaternion(r).add(this.at); a.reach.copy(wrist).sub(set.at(arm.upper)).applyQuaternion(back); } a.own.copy(own);
     a.fast = h.on === 'staff' && a.wrist.left < .02 && (a.fast || (wrist.distanceTo(_w2) < .015 && a.turn.left < .04));
-    const pole = _w2.copy(this.points(arm, wrist, h.elbow, a.bend)); set.limb(arm, wrist, pole, 1.2);
+    const pole = _w2.copy(this.points(arm, wrist, this.over(arm, wrist, h.elbow), a.bend)); set.limb(arm, wrist, pole, 1.2);
     // (and whatever comes together in it, neither half of his arm turns faster than can be seen: what is over, the hand is short of)
-    const from = _r.copy(set.way(clavicle)), root = set.at(arm.upper), under = (p: THREE.Quaternion, q: THREE.Quaternion): THREE.Quaternion => _q.copy(p).invert().multiply(q), by = Math.max(under(from, set.way(arm.upper)).angleTo(a.up), under(set.way(arm.upper), set.way(arm.lower)).angleTo(a.low));
-    if (!this.first && !this.strike && by > TURNS) { wrist.lerp(_a.copy(a.arm).applyQuaternion(from).add(root), 1 - TURNS / by); pole.lerp(_a.copy(a.pole).applyQuaternion(from), 1 - TURNS / by); set.limb(arm, wrist, pole, 1.2); }
+    const from = _r.copy(set.way(clavicle)), root = set.at(arm.upper), under = (p: THREE.Quaternion, q: THREE.Quaternion): THREE.Quaternion => _q.copy(p).invert().multiply(q), turned = (): number => Math.max(under(from, set.way(arm.upper)).angleTo(a.up), under(set.way(arm.upper), set.way(arm.lower)).angleTo(a.low));
+    // (a hand that goes by close to its shoulder takes the elbow round with it: half the way it would have gone is not always half the turn)
+    if (!this.first && !this.strike) for (let n = 0, by = turned(); n < 3 && by > TURNS; n++, by = turned()) { wrist.lerp(_a.copy(a.arm).applyQuaternion(from).add(root), 1 - TURNS / by); pole.lerp(_a.copy(a.pole).applyQuaternion(from), 1 - TURNS / by); set.limb(arm, wrist, pole, 1.2); }
     a.low.copy(under(set.way(arm.upper), set.way(arm.lower))); a.up.copy(from).invert(); a.arm.copy(wrist).sub(root).applyQuaternion(a.up); a.pole.copy(pole).applyQuaternion(a.up); a.up.multiply(set.way(arm.upper));
     // (and a wrist bends no faster than the rest of it)
-    const fore = _r.copy(set.way(arm.lower)), to_ = _q.copy(r).multiply(a.turn.now).premultiply(_q2.copy(fore).invert()), off = to_.angleTo(a.bent), loose = a.fast ? .27 : .2; if (this.first || this.strike || off < loose) a.bent.copy(to_); else a.bent.slerp(to_, loose / off);
+    const fore = _r.copy(set.way(arm.lower)), to_ = _q.copy(r).multiply(a.turn.now).premultiply(_q2.copy(fore).invert()); if (h.on === 'free') loosely(to_, set.plan.rest[set.id(arm.end)].q);
+    const off = to_.angleTo(a.bent), loose = a.fast ? .27 : .2; if (this.first || this.strike || off < loose) a.bent.copy(to_); else a.bent.slerp(to_, loose / off);
     const face = _q2.copy(back).multiply(fore).multiply(a.bent), over = face.angleTo(a.face);
     if (!this.first && !this.strike && over > .22) { face.copy(_q1.copy(a.face).slerp(face, .22 / over)); a.bent.copy(fore).invert().multiply(_q1.copy(r).multiply(face)); } a.face.copy(face); set.face(arm.end, _q.copy(fore).multiply(a.bent));
     // (what he carries is where the hand is that has it, and not the other way about: the staff is late, and the hand never off it)
@@ -631,7 +671,7 @@ export class KingRig {
         under = Math.atan2(Math.max(0, leg.x * x + leg.z * z), Math.max(.05, -leg.y)) * (n === 'b' ? .5 : .92) * clamp(.3 - g.y * .9, .2, 1), hang = Math.atan2(g.x * x + g.z * z, Math.max(.02, -g.y)), to = clamp(Math.max(hang, under - .12), -.12, 1.75), c = this.cloths[i++];
       if (first) c.set(to); else { c.kick(-(a.x * x + a.z * z) * 1.1 - a.y * .5); const was = c.x; c.step(to, 2.6, .34, dt); const least = Math.max(-.14, under - .2); if (c.x < least) { c.x = least; c.v = Math.max(0, c.v); } c.x = clamp(Math.min(2, c.x), was - .22, was + .22); }
       // (outward is about the line across it; and over the knee it hangs down again)
-      this.swing(`sail_${n}_${S}_01`, 'pelvis', _b.set(z, 0, -x), -c.x); this.swing(`sail_${n}_${S}_02`, `sail_${n}_${S}_01`, _b, clamp(c.x * .45, -.1, .7));
+      this.swing(`sail_${n}_01_${S}`, 'pelvis', _b.set(z, 0, -x), -c.x); this.swing(`sail_${n}_02_${S}`, `sail_${n}_01_${S}`, _b, clamp(c.x * .45, -.1, .7));
     }
     const c = this.cloths[i]; if (first) c.set(0); else { c.kick(a.x * .8 - a.y * .4); c.step(clamp(Math.atan2(g.x, -g.y), -.2, 1), 2.4, .22, dt); c.x = clamp(c.x, -.3, 1.4); } set.turn('knot', 0, 0, c.x);
   }
@@ -640,5 +680,5 @@ export class KingRig {
 /** His staff: how long it is, and how far along it the middle of its head is: that is what comes down on a stool, and all beyond it sticks in there (m). */
 export const STAFF_LONG = 5.4, STAFF_HEAD = 5.02;
 
-const _Y = v3(0, 1, 0), _a = v3(), _b = v3(), _c = v3(), _d = v3(), _h = v3(), _w1 = v3(), _w2 = v3();
-const _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4();
+const _Y = v3(0, 1, 0), _a = v3(), _b = v3(), _c = v3(), _d = v3(), _h = v3(), _w1 = v3(), _w2 = v3(), _o1 = v3(), _o2 = v3(), _o3 = v3(), _o4 = v3(), _o5 = v3(), _o6 = v3();
+const _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4();

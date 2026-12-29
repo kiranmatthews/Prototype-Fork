@@ -17,6 +17,8 @@ export function dice(seed: number): () => number {
   return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
 }
 const roll = dice(0x51de71de), between = (a: number, b: number): number => a + (b - a) * roll();
+/** So much higher or lower than the last time, half a semitone at the most: nobody says a thing twice the same. Not for what is counted. */
+const off = (most = .5): number => semis(between(-most, most));
 
 /** Let go of everything once the last of it has been heard. */
 function tidy(last: AudioScheduledSourceNode, nodes: readonly AudioNode[]): void { last.onended = () => { for (const node of nodes) node.disconnect(); last.disconnect(); }; }
@@ -67,9 +69,9 @@ function cushion(ctx: Ctx, out: Out, now: number, seconds: number, top: number):
   into.gain.value = .25; lid.curve = curve; into.connect(lid); lid.connect(out); lend(ctx, out, now, seconds, [into, lid]);
   return into;
 }
-/** HIS BELLY. A wet slap; a skin that drops to its note; and then the wobble, quick at first and slower and slower. */
-function belly(ctx: AudioContext, room: Out, now: number, power: number, pitch: number, hands: 1 | 2): number {
-  const f = 55 * pitch, long = .42 + 1.35 * power, end = now + long, out = cushion(ctx, room, now, long + .5, 1.3);
+/** HIS BELLY. A wet slap; a skin that drops to its note; and then the wobble, quick at first and slower and slower. `lasts`: so many times as long as it would. */
+function belly(ctx: AudioContext, room: Out, now: number, power: number, pitch: number, hands: 1 | 2, lasts = 1): number {
+  const f = 55 * pitch, long = (.42 + 1.35 * power) * lasts, end = now + long, out = cushion(ctx, room, now, long + .5, 1.3);
   const jelly = ctx.createOscillator(), sway = ctx.createGain(), quake = ctx.createGain(), skin = ctx.createGain(), drive = ctx.createWaveShaper(), lid = ctx.createBiquadFilter(), level = ctx.createGain();
   glide(jelly.frequency, now, long, [9.5, 4.6, 2.5]);
   sway.gain.setValueAtTime(0, now); sway.gain.linearRampToValueAtTime(230, now + .1); sway.gain.exponentialRampToValueAtTime(24, end);
@@ -140,7 +142,9 @@ interface Cry {
   wobble?: number;
   attack?: number;
 }
-function cry(ctx: AudioContext, open: Out, now: number, who: Throat, gain: number, line: readonly Cry[]): number {
+/** `most`: how far off its note it may be this time (semitones). `timed`: it is over when something else is, so it is never longer or shorter; nor is an effort, which ends on a blow. */
+function cry(ctx: AudioContext, open: Out, now: number, who: Throat, gain: number, said: readonly Cry[], most = .5, timed = false): number {
+  const note = off(most), slow = timed || said.some(c => c.shape === 'swell') ? 1 : between(.96, 1.04), line = said.map((c): Cry => ({ ...c, at: (c.at ?? 0) * slow, for: c.for * slow, hz: c.hz.map(hz => hz * note) }));
   let length = 0; for (const c of line) length = Math.max(length, (c.at ?? 0) + c.for);
   const out = cushion(ctx, open, now, length + .1, .8);
   for (const c of line) {
@@ -198,11 +202,11 @@ function wood(ctx: AudioContext, out: Out, now: number, hz: number, strength: nu
 function creak(ctx: AudioContext, out: Out, now: number, seconds: number, from: number, to: number, gain: number, at = 0): void {
   air(ctx, flutter(ctx, out, now + at, seconds, 17, 31, .9, 'sawtooth'), now, { type: 'bandpass', from, to, q: 8, gain: gain * 1.4, attack: seconds * .35, hold: seconds * .35, decay: seconds * .3, at });
 }
-/** `n` of them, anywhere in `seconds`: a bubble is a note that goes up as it gets away. `big`: his; small: a stool's. */
+/** `n` of them, anywhere in `seconds`: a bubble is a note that goes up as it gets away. `big`: 1 is his, 0 a stool's; under 0 they are smaller still, and heard over other things. */
 function bubbles(ctx: AudioContext, out: Out, now: number, n: number, seconds: number, big: number, gain: number, at = 0): void {
   for (let i = 0; i < n; i++) {
     const hz = mix(520, 150, big) * between(.7, 1.6), t = at + seconds * ((i + roll() * .8) / n);
-    tone(ctx, out, now, { from: hz, to: hz * between(1.7, 2.4), gain: gain * between(.5, 1), attack: .008, decay: mix(.05, .12, big), at: t });
+    tone(ctx, out, now, { from: hz, to: hz * between(1.7, 2.4), gain: gain * between(.5, 1), attack: .008, decay: mix(.05, .12, Math.max(0, big)), at: t });
   }
 }
 /** Drops coming down again. */
@@ -267,15 +271,30 @@ type Build = (ctx: AudioContext, out: Out, now: number) => number;
 const make = (vol: number, gap: number, build: Build): Cue => ({ vol, gap, build });
 /** A blow: everything in it comes at once, and none of it over the ceiling. */
 const blow = (vol: number, gap: number, build: Build): Cue => make(vol, gap, (ctx, out, now) => build(ctx, cushion(ctx, out, now, 3.5, 1.25), now));
-/** Each of the nine a step higher than the last, and three more for the end. */
-const STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 28] as const, C5 = 523.25;
+/** Each of the nine a step higher than the last, and so on up for the bounces of the end. */
+const STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31] as const, C5 = 523.25;
 
 export const cue = {
   // His drum. ---------------------------------------------------------------------------------------------------------
-  /** Both hands. 1 shakes the room; the bounces of the end are bigger, and each is deeper than the last. */
+  /** Both hands. 1 shakes the room. */
   boom: (power = 1, pitch = 1): Cue => make(.8 + .24 * Math.min(1.4, power), .09, (ctx, out, now) => belly(ctx, out, now, clamp(power, .12, 1.4), pitch, 2)),
+  /** Both of the rider's feet, at the end. `n`, `of` so many: each is deeper than the last, and bigger; and the last of them wobbles on, slower and slower, until there is no more of it. */
+  bounce: (n: number, of: number): Cue => {
+    const k = (n - 1) / Math.max(1, of - 1); return make(.95 + .1 * k, .09, (ctx, room, now) => {
+      if (n < of) return belly(ctx, room, now, 1.05 + .35 * k, semis(-10 * k), 2);
+      const out = cushion(ctx, room, now, 4.5, 1.3), long = belly(ctx, out, now, 1.4, semis(-10), 2, 1.7);
+      tone(ctx, out, now, { from: 74, to: 24, gain: .42, attack: .4, decay: 3.2 }); return long;
+    });
+  },
   /** One hand. `left`: how many leaps are still to come: the last pat is always the same note, so the ear can count down to it. */
   pat: (left = 1): Cue => make(.66, .12, (ctx, out, now) => belly(ctx, out, now, .27, 2 / semis(2 * clamp(left - 1, 0, 4)), 1)),
+  /** His seat, on whatever it comes down on: the air goes out from under it, and the wood has something to say. There is no drum in it: a slap is a promise. */
+  seat: (): Cue => make(1, .2, (ctx, out, now) => {
+    air(ctx, out, now, { type: 'bandpass', from: 1500, to: 380, q: .8, gain: .7, attack: .05, decay: .4, at: .06 }); tone(ctx, out, now, { from: 92, to: 38, gain: .4, attack: .012, decay: .3 });
+    air(ctx, flutter(ctx, out, now + .2, .75, 13, 22, .95), now, { type: 'bandpass', from: 720, to: 400, q: 8, gain: 1.6, attack: .2, hold: .2, decay: .3, at: .2 }); return 1;
+  }),
+  /** The rider, off a part of him that counts for nothing: rubber, and no slap in that either. */
+  dull: (): Cue => make(.8, .12, (ctx, out, now) => { tone(ctx, out, now, { from: 215, to: 90, gain: .75, attack: .004, decay: .17, glide: .1 }); spring(ctx, out, now, 124 * off(), .1, .4); return .5; }),
   /** The one slap from the sandbank: a tiny boom, and all that water in between. */
   farBoom: (): Cue => make(.5, .3, (ctx, out, now) => belly(ctx, through(ctx, out, now, 1.4, 900, 420), now, .3, 1.7, 2) + .4),
   /** The new king's. The same drum, three octaves up. */
@@ -308,36 +327,41 @@ export const cue = {
     cry(ctx, out, now, KING, .24, [{ at: .03, for: seconds * .72, hz: [107, 123.5, 123.5], mouth: 'oh', into: 'ah', attack: .1, wobble: 10 }]);
     return seconds + .3;
   }),
-  /** Staff up over his head: a heave that climbs, and is at its top as the blow falls. */
-  heave: (seconds = 1.6): Cue => make(.74, .4, (ctx, out, now) => {
-    cry(ctx, out, now, KING, .62, [{ for: seconds, hz: [50, 56, 63, 78, 112], mouth: 'mm', into: 'ah', shape: 'swell', gargle: .42, rate: 16, attack: .05, loud: 1 }]);
-    air(ctx, out, now, { type: 'bandpass', from: 170, to: 620, q: 1, gain: .4, attack: seconds * .45, decay: seconds * .4 }); bell(ctx, out, now, .16, seconds * .3, .7); return seconds + .1;
+  /** Staff up over his head: the bell on it, as it leaves the ground, and a heave that climbs, and is at its top as the blow falls. `again`: straight up from the last blow, and harder work. */
+  heave: (seconds = 1.6, again = false): Cue => make(.74, .4, (ctx, out, now) => {
+    const k = again ? semis(3) : 1; bell(ctx, out, now, again ? .8 : .5, .02, .9, 587 * k);
+    cry(ctx, out, now, KING, .62, [{ for: seconds, hz: [50 * k, 56 * k, 63 * k, 78 * k, 112 * k], mouth: 'mm', into: 'ah', shape: 'swell', gargle: .42, rate: 16, attack: .05, loud: 1 }]);
+    air(ctx, out, now, { type: 'bandpass', from: 170, to: 620, q: 1, gain: .4, attack: seconds * .45, decay: seconds * .4 }); return seconds + .1;
   }),
   /** Staff drawn back low: through his nose, two notes, down and up. */
   wind: (seconds = 1.1): Cue => make(1.12, .4, (ctx, out, now) => {
     cry(ctx, out, now, KING, .55, [{ for: seconds * .42, hz: [96, 68], mouth: 'ng', gargle: .5, rate: 23 }, { at: seconds * .44, for: seconds * .55, hz: [66, 84, 132], mouth: 'ng', into: 'ah', shape: 'swell', gargle: .3, rate: 23 }]);
     air(ctx, out, now, { type: 'bandpass', from: 260, to: 1150, q: 1.4, gain: .42, attack: seconds * .85, decay: seconds * .13 }); bell(ctx, out, now, .12, seconds * .12, .6); return seconds + .1;
   }),
-  /** Both arms up: he fills, and fills, and his skin creaks like a balloon. */
+  /** Both arms up: a gasp, and he fills, and fills, and his skin creaks like a balloon. */
   fill: (seconds = 1.1): Cue => make(.78, .3, (ctx, out, now) => {
+    air(ctx, out, now, { type: 'bandpass', from: 1050, to: 2900, q: 1.4, gain: .62, attack: Math.min(.17, seconds * .28), decay: .09 });
     air(ctx, flutter(ctx, out, now, seconds, 12, 25, .4, 'sine'), now, { type: 'bandpass', from: 240, to: 1500, q: 1.5, gain: .62, attack: seconds * .9, decay: seconds * .08 });
     cry(ctx, out, now, KING, .46, [{ for: seconds * .97, hz: [46, 55, 74], mouth: 'oo', into: 'oh', shape: 'swell', gargle: .2 }]);
     for (const at of [.45, .72]) tone(ctx, out, now, { type: 'triangle', from: 290 + 200 * at, to: 470 + 260 * at, gain: .07, attack: .05, decay: .16, at: seconds * at }); return seconds + .1;
   }),
   /** Down on his haunches: a tuba going downstairs, and the log under him with something to say about it. */
   squat: (seconds = 1): Cue => make(1.15, .4, (ctx, out, now) => {
+    const k = off();
     cry(ctx, out, now, KING, .6, [{ for: seconds * .96, hz: [104, 88, 66, 49], mouth: 'ah', into: 'oo', shape: 'swell', gargle: .5, rate: 15, attack: .04, loud: .95 }]);
-    creak(ctx, out, now, seconds * .8, 430, 270, .5, seconds * .12); return seconds + .1;
+    creak(ctx, out, now, seconds * .8, 430 * k, 270 * k, .5, seconds * .12); return seconds + .1;
   }),
   /** Up he goes. */
   hup: (): Cue => make(.74, .3, (ctx, out, now) => {
-    cry(ctx, out, now, KING, .62, [{ for: .27, hz: [84, 168, 190], mouth: 'uh', into: 'ah', attack: .015 }]); tone(ctx, out, now, { from: 74, to: 190, gain: .5, attack: .01, decay: .3, glide: .22 });
+    cry(ctx, out, now, KING, .62, [{ for: .27, hz: [84, 168, 190], mouth: 'uh', into: 'ah', attack: .015 }]); const k = off(); tone(ctx, out, now, { from: 74 * k, to: 190 * k, gain: .5, attack: .01, decay: .3, glide: .22 });
     air(ctx, out, now, { type: 'bandpass', from: 280, to: 1900, q: .9, gain: .7, attack: .1, decay: .42 }); return .6;
   }),
   /** Something short, thrown with the whole of him. */
   hah: (): Cue => make(.8, .3, (ctx, out, now) => { cry(ctx, out, now, KING, .55, [{ for: .2, hz: [96, 150, 104], mouth: 'ah', attack: .012 }]); air(ctx, out, now, { type: 'bandpass', from: 420, to: 2100, q: 1.2, gain: .5, attack: .05, decay: .24 }); return .4; }),
-  /** A coconut held up over his head: a short one. */
-  hold: (seconds = .5): Cue => make(.98, .3, (ctx, out, now) => cry(ctx, out, now, KING, .52, [{ for: seconds, hz: [74, 80, 116], mouth: 'mm', into: 'uh', shape: 'swell', gargle: .35, rate: 21 }])),
+  /** A coconut held up over his head: a short one. `two`: one in each hand, and it is two of the same, the second higher: as many as he has. */
+  hold: (seconds = .5, two = false): Cue => make(two ? 1.2 : .98, .3, (ctx, out, now) => cry(ctx, out, now, KING, .52, two
+    ? [{ for: seconds * .42, hz: [74, 78, 96], mouth: 'mm', into: 'uh', gargle: .35, rate: 21 }, { at: seconds * .47, for: seconds * .53, hz: [99, 107, 155], mouth: 'mm', into: 'uh', shape: 'swell', gargle: .35, rate: 21 }]
+    : [{ for: seconds, hz: [74, 80, 116], mouth: 'mm', into: 'uh', shape: 'swell', gargle: .35, rate: 21 }])),
   /** The breath goes out of him as he lands on it. */
   oof: (n = 0): Cue => make(.8, .25, (ctx, out, now) => { cry(ctx, out, now, KING, .6, [{ for: .34 + .06 * n, hz: [150 - 14 * n, 84 - 8 * n, 52], mouth: 'uh', into: 'oo', attack: .012, gargle: .3, rate: 18 }]); air(ctx, out, now, { type: 'bandpass', from: 900, to: 320, q: .9, gain: .3, attack: .02, decay: .3 }); return .5; }),
   /** Leaning back on it. `n`: which pull; each a little higher, and more hurt. */
@@ -352,7 +376,7 @@ export const cue = {
   }),
   /** Nobody told him it would hurt. `n`: which hit it is: he takes each worse than the last. */
   ow: (n = 0): Cue => make(.76, .3, (ctx, out, now) => {
-    const k = semis(Math.min(n, 9) * .5); cry(ctx, out, now, KING, .62, [{ for: .24, hz: [130 * k, 262 * k, 250 * k], mouth: 'ah', into: 'ee', attack: .012, wobble: 0 }, { at: .22, for: .62, hz: [246 * k, 150 * k, 74], mouth: 'eh', into: 'oo', gargle: .5, rate: 14, wobble: 70 }]); return .95;
+    const k = semis(Math.min(n, 9) * .5); cry(ctx, out, now, KING, .62, [{ for: .24, hz: [130 * k, 262 * k, 250 * k], mouth: 'ah', into: 'ee', attack: .012, wobble: 0 }, { at: .22, for: .62, hz: [246 * k, 150 * k, 74], mouth: 'eh', into: 'oo', gargle: .5, rate: 14, wobble: 70 }], .15); return .95;
   }),
   /** Round and round with his own drum still going in him. */
   giddy: (): Cue => make(.66, .8, (ctx, out, now) => cry(ctx, out, now, KING, .5, [0, 1, 2, 3].map((i): Cry => ({ at: .1 + i * (.24 + .03 * i), for: .24 + .035 * i, hz: [150 - 17 * i, 104 - 14 * i, 138 - 18 * i], mouth: 'oo', into: i % 2 ? 'oh' : 'uh', loud: 1 - i * .17, wobble: 90 })))),
@@ -373,11 +397,11 @@ export const cue = {
   /** The log has gone from under him: hm? And then he has it. `seconds` from the one to the bottom. */
   dropped: (seconds = .8): Cue => make(.6, .5, (ctx, out, now) => {
     const wait = Math.min(.3, seconds * .4), fall = Math.max(.2, seconds - wait);
-    return cry(ctx, out, now, KING, .56, [{ for: wait * .75, hz: [70, 92], mouth: 'mm' }, { at: wait, for: fall, hz: [138, 236, 196, 120], mouth: 'oh', into: 'ah', attack: .02, wobble: 60 }]);
+    return cry(ctx, out, now, KING, .56, [{ for: wait * .75, hz: [70, 92], mouth: 'mm' }, { at: wait, for: fall, hz: [138, 236, 196, 120], mouth: 'oh', into: 'ah', attack: .02, wobble: 60 }], .5, true);
   }),
   /** Arms going like windmills: whoa, whoa, WHOA. */
   topple: (seconds = 1.4): Cue => make(.64, 1, (ctx, out, now) => {
-    const s = seconds; cry(ctx, out, now, KING, .58, [{ for: s * .2, hz: [104, 132], mouth: 'oo', into: 'oh', loud: .7 }, { at: s * .24, for: s * .2, hz: [118, 158], mouth: 'oo', into: 'oh', loud: .85 }, { at: s * .48, for: s * .5, hz: [140, 250, 214, 110], mouth: 'oh', into: 'ah', wobble: 80 }]);
+    const s = seconds; cry(ctx, out, now, KING, .58, [{ for: s * .2, hz: [104, 132], mouth: 'oo', into: 'oh', loud: .7 }, { at: s * .24, for: s * .2, hz: [118, 158], mouth: 'oo', into: 'oh', loud: .85 }, { at: s * .48, for: s * .5, hz: [140, 250, 214, 110], mouth: 'oh', into: 'ah', wobble: 80 }], .5, true);
     slide(ctx, out, now, 1250, 330, s * .5, .1, s * .5); return s + .1;
   }),
   /** Taken out to sea, going round, and saying so for as long as he can be heard. */
@@ -403,19 +427,20 @@ export const cue = {
   }),
   /** ...and there it stays: a crunch, and the bell with a hand over it. */
   wedge: (): Cue => make(1.3, .3, (ctx, out, now) => { for (let i = 0; i < 4; i++) air(ctx, out, now, { type: 'bandpass', from: 1500 - 200 * i, to: 620, q: 1.8, gain: .42 - .07 * i, attack: .002, decay: .06, at: i * .036 }); wood(ctx, out, now, 132, .55, .02); bell(ctx, out, now, .22, .05, .3, 440); return .5; }),
-  /** The staff all the way round, `seconds` of it: loudest as it goes by. */
-  sweep: (seconds = .8): Cue => make(.92, .4, (ctx, out, now) => {
-    air(ctx, out, now, { type: 'bandpass', from: 240, to: 1700, q: .9, gain: .9, attack: seconds * .5, decay: .01 }); air(ctx, out, now, { type: 'bandpass', from: 1700, to: 230, q: .9, gain: .9, attack: .01, decay: seconds * .6, at: seconds * .5 });
-    tone(ctx, out, now, { type: 'triangle', from: 66, to: 132, gain: .42, attack: seconds * .5, decay: .02, glide: seconds * .5 }); tone(ctx, out, now, { type: 'triangle', from: 132, to: 58, gain: .42, attack: .01, decay: seconds * .6, at: seconds * .5 });
-    for (let i = 0; i < 4; i++) bell(ctx, out, now, .1 + .05 * (i % 2), seconds * (.12 + .24 * i), .35, 587 * (i < 2 ? 1.05 : .95)); return seconds * 1.15 + .1;
+  /** The staff all the way round, `seconds` of it: loudest as it goes by, which it does after `pass` of them; higher until then, and lower from there on. */
+  sweep: (seconds: number, pass: number): Cue => make(.92, .4, (ctx, out, now) => {
+    const up = clamp(pass, .08, seconds * .92), down = Math.max(.24, (seconds - up) * 1.2);
+    air(ctx, out, now, { type: 'bandpass', from: 240, to: 1700, q: .9, gain: .9, attack: up, decay: .01 }); air(ctx, out, now, { type: 'bandpass', from: 1700, to: 230, q: .9, gain: .9, attack: .01, decay: down, at: up });
+    tone(ctx, out, now, { type: 'triangle', from: 66, to: 132, gain: .42, attack: up, decay: .02, glide: up }); tone(ctx, out, now, { type: 'triangle', from: 132, to: 58, gain: .42, attack: .01, decay: down, at: up });
+    for (let i = 0; i < 4; i++) { const at = seconds * (.12 + .24 * i); bell(ctx, out, now, .1 + .05 * (i % 2), at, .35, 587 * (at < up ? 1.05 : .95)); } return Math.max(up + down, seconds * .84 + .5) + .05;
   }),
   /** Air, shoved out of the way. */
   whoosh: (power = 1): Cue => make(1.3 * clamp(power, .3, 1.2), .22, (ctx, out, now) => { air(ctx, out, now, { type: 'bandpass', from: 260, to: 1900, q: 1, gain: .8, attack: .13, decay: .3 }); tone(ctx, out, now, { type: 'triangle', from: 70, to: 150, gain: .3, attack: .12, decay: .22 }); return .5; }),
   /** All the way down: the whistle ends as he lands. */
-  whistle: (seconds: number): Cue => make(.32, .3, (ctx, out, now) => { slide(ctx, out, now, 1680, 370, Math.max(.2, seconds), .26); return seconds + .03; }),
+  whistle: (seconds: number): Cue => make(.32, .3, (ctx, out, now) => { const k = off(); slide(ctx, out, now, 1680 * k, 370 * k, Math.max(.2, seconds), .26); return seconds + .03; }),
   /** Down on a log. `wet`: with the sea under it. */
   land: (power = 1, wet = true): Cue => blow(.7 + .16 * power, .15, (ctx, out, now) => {
-    tone(ctx, out, now, { from: 134, to: 27, gain: 1, attack: .003, decay: .7 + .2 * power, glide: .28 }); wood(ctx, out, now, 116, 1); wood(ctx, out, now, 187, .7, .016); wood(ctx, out, now, 141, .4, .11);
+    const k = off(); tone(ctx, out, now, { from: 134 * k, to: 27, gain: 1, attack: .003, decay: .7 + .2 * power, glide: .28 }); wood(ctx, out, now, 116 * k, 1); wood(ctx, out, now, 187 * k, .7, .016 * between(.7, 1.6)); wood(ctx, out, now, 141 * k, .4, .11 * between(.9, 1.15));
     air(ctx, out, now, { type: 'lowpass', from: 1900, to: 90, gain: .8, attack: .003, decay: .45 }); if (wet) splashOf(ctx, out, now, .55 + .3 * power, .02); else air(ctx, out, now, { type: 'bandpass', from: 2900, to: 1300, q: .7, gain: .3, attack: .03, decay: .6 }); return wet ? 2.1 : 1.1;
   }),
   /** The throne a storey shorter. Each of the three is harder than the last: his feet, his seat, bare rock. */
@@ -439,18 +464,22 @@ export const cue = {
 
   // Logs, nuts and water. ---------------------------------------------------------------------------------------------
   /** The neighbours of the log he has landed on: up, and whoever is on one with them. */
-  fling: (power = 1): Cue => make(.62 + .2 * Math.min(1.2, power), .12, (ctx, out, now) => { const k = clamp(power, .3, 1.2); wood(ctx, out, now, 187, .6); spring(ctx, out, now, 164, k, .5); air(ctx, out, now, { type: 'bandpass', from: 420, to: 2700, q: 1.1, gain: .55 * k, attack: .07, decay: .4 }); return .8; }),
+  fling: (power = 1): Cue => make(.62 + .2 * Math.min(1.2, power), .12, (ctx, out, now) => { const k = clamp(power, .3, 1.2), note = off(); wood(ctx, out, now, 187 * note, .6); spring(ctx, out, now, 164 * note, k * between(.94, 1.06), .5); air(ctx, out, now, { type: 'bandpass', from: 420, to: 2700, q: 1.1, gain: .55 * k, attack: .07, decay: .4 }); return .8; }),
   /** A log on its way under: it groans, and what was in it comes up. */
-  sink: (power = 1): Cue => make(.6 * clamp(power, .5, 1.1), .5, (ctx, out, now) => { creak(ctx, out, now, .75, 460, 290, 1.1); tone(ctx, out, now, { from: 190, to: 74, gain: .4, attack: .06, decay: .7 }); bubbles(ctx, out, now, 13, 1.15, .3, .42, .16); return 1.5; }),
+  sink: (power = 1): Cue => make(.6 * clamp(power, .5, 1.1), .5, (ctx, out, now) => {
+    creak(ctx, out, now, .75, 460, 290, 1.1); tone(ctx, out, now, { from: 190, to: 74, gain: .4, attack: .06, decay: .7 }); bubbles(ctx, out, now, 13, 1.15, .3, .42, .16);
+    // (he may be on his way down while this is all there is to say so: his whistle and his weight leave room over them, and this is what is there)
+    air(ctx, flutter(ctx, out, now, .85, 19, 32, .9), now, { type: 'bandpass', from: 2300, to: 1350, q: 8, gain: 2, attack: .28, hold: .28, decay: .26 }); bubbles(ctx, out, now, 12, 1.1, -.9, .34, .1); return 1.5;
+  }),
   /** Driven right under, in one go. */
   plunge: (power = 1): Cue => make(.44 + .2 * power, .2, (ctx, out, now) => {
-    tone(ctx, out, now, { from: 210, to: 46, gain: .75, attack: .008, decay: .42, glide: .3 }); air(ctx, out, now, { type: 'bandpass', from: 1500, to: 240, q: 1.6, gain: .7, attack: .02, decay: .5 }); splashOf(ctx, out, now, .4 * power, .02); bubbles(ctx, out, now, 13, 1.3, .7, .34, .24); return 1.9;
+    const k = off(); tone(ctx, out, now, { from: 210 * k, to: 46 * k, gain: .75, attack: .008, decay: .42, glide: .3 }); air(ctx, out, now, { type: 'bandpass', from: 1500 * k, to: 240, q: 1.6, gain: .7, attack: .02, decay: .5 * between(.92, 1.08) }); splashOf(ctx, out, now, .4 * power, .02); bubbles(ctx, out, now, 13, 1.3, .7, .34, .24); return 1.9;
   }),
   /** A log coming up again, faster than it meant to. */
   bob: (): Cue => make(.6, .28, (ctx, out, now) => { bubbles(ctx, out, now, 3, .12, .4, .24); pop(ctx, out, now, 104, .7, .1); wood(ctx, out, now, 172, .4, .13); splashOf(ctx, out, now, .12, .12); return 1; }),
   /** A log thrown up by one that has gone down next to it, or let go of itself: out of the sand, or out of the water. */
   up: (wet: boolean): Cue => make(1, .14, (ctx, out, now) => {
-    pop(ctx, out, now, 96, .6); wood(ctx, out, now, 158, .7, .02); wood(ctx, out, now, 211, .45, .09); if (wet) { splashOf(ctx, out, now, .14, .01); bubbles(ctx, out, now, 3, .2, .4, .2, .06); } else air(ctx, out, now, { type: 'bandpass', from: 2300, to: 1200, q: .7, gain: .3, attack: .01, decay: .4 }); return 1.1;
+    const k = off(); pop(ctx, out, now, 96 * k, .6); wood(ctx, out, now, 158 * k, .7, .02); wood(ctx, out, now, 211 * k, .45, .09 * between(.8, 1.2)); if (wet) { splashOf(ctx, out, now, .14, .01); bubbles(ctx, out, now, 3, .2, .4, .2, .06); } else air(ctx, out, now, { type: 'bandpass', from: 2300, to: 1200, q: .7, gain: .3, attack: .01, decay: .4 }); return 1.1;
   }),
   /** The rider, off his feet. */
   knock: (): Cue => make(.95, .2, (ctx, out, now) => { tone(ctx, out, now, { from: 220, to: 58, gain: .8, attack: .002, decay: .2, glide: .12 }); wood(ctx, out, now, 262, .6); air(ctx, out, now, { type: 'bandpass', from: 1700, to: 500, q: .9, gain: .7, attack: .001, decay: .12 }); return .4; }),
@@ -466,11 +495,11 @@ export const cue = {
   }),
   /** Off the water like a flat stone. `n`: which. */
   skip: (n = 0): Cue => make(.6 - .08 * Math.min(n, 3), .1, (ctx, out, now) => { air(ctx, out, now, { type: 'bandpass', from: 2300, to: 700, q: .9, gain: .8, attack: .001, decay: .09 }); wood(ctx, out, now, 190 + 26 * n, .5); splashOf(ctx, out, now, .16, .015); return 1; }),
-  /** A coconut on its way: smaller than he is, so higher. */
-  nut: (seconds: number): Cue => make(.24, .12, (ctx, out, now) => { slide(ctx, out, now, 2350, 980, Math.max(.2, seconds), .24); return seconds + .03; }),
+  /** A coconut on its way: smaller than he is, so higher. `second`: of a pair, and lower than the first, which is still in the air. */
+  nut: (seconds: number, second = false): Cue => make(.24, .12, (ctx, out, now) => { const k = second ? semis(-4) : 1; slide(ctx, out, now, 2350 * k, 980 * k, Math.max(.2, seconds), .24); return seconds + .03; }),
   /** ...and open. */
   crack: (): Cue => make(.68, .1, (ctx, out, now) => {
-    for (const [hz, at] of [[540, 0], [710, .013], [430, .034]] as const) wood(ctx, out, now, hz, .75, at); for (let i = 0; i < 5; i++) air(ctx, out, now, { type: 'highpass', from: between(1900, 3600), to: 1300, gain: .5 - .08 * i, attack: .001, decay: .035, at: .01 + i * .022 });
+    const k = off(1); for (const [hz, at] of [[540, 0], [710, .013], [430, .034]] as const) wood(ctx, out, now, hz * k, .75, at); for (let i = 0; i < 5; i++) air(ctx, out, now, { type: 'highpass', from: between(1900, 3600), to: 1300, gain: .5 - .08 * i, attack: .001, decay: .035, at: .01 + i * .022 });
     tone(ctx, out, now, { from: 230, to: 56, gain: .8, attack: .002, decay: .24 }); splashOf(ctx, out, now, .2, .03); return 1;
   }),
   splash: (power = 1): Cue => blow(.5 + .32 * Math.min(1.3, power), .14, (ctx, out, now) => { const k = clamp(power, .1, 1.3); splashOf(ctx, out, now, k); if (k > .6) bubbles(ctx, out, now, 7, .9, .8, .26, .4); return .9 + 1.7 * k; }),
@@ -489,9 +518,12 @@ export const cue = {
     const k = 1 + .22 * (n - 1); air(ctx, out, now, { type: 'lowpass', from: 170 * k, to: 640 * k, gain: .85, attack: .75, hold: .15, decay: 1.3 }); air(ctx, out, now, { type: 'bandpass', from: 420 * k, to: 1250 * k, q: .8, gain: .95, attack: .9, hold: .1, decay: 1.2 });
     air(ctx, out, now, { type: 'highpass', from: 2300, to: 4700, gain: .15, attack: .8, hold: .3, decay: 1.4, at: .25 }); tone(ctx, out, now, { from: 41 * k, to: 63 * k, gain: .4, attack: .7, decay: 1 }); bubbles(ctx, out, now, 6 + 2 * n, 1.5, .6, .2, .5); return 2.7;
   }),
-  /** A third of it gone at a slap. `n`: 1, 2; and 3: somebody has pulled the plug out. */
-  tideOut: (n = 1): Cue => make(n > 2 ? .74 : .92, .5, (ctx, out, now) => {
-    if (n < 3) { air(ctx, out, now, { type: 'lowpass', from: 1500 - 300 * n, to: 190, gain: .85, attack: .16, decay: 1.5 }); air(ctx, flutter(ctx, out, now, 1.45, 5, 9, .55, 'sine'), now, { type: 'bandpass', from: 760, to: 260, q: 2.4, gain: 1.1 + .15 * n, attack: .2, decay: 1.2 }); bubbles(ctx, out, now, 9, 1.2, .8, .28, .3); return 1.8; }
+  /** A step of it gone at a bounce. `n`, `of` so many: each lower than the last, as there is less of it; and at the last somebody has pulled the plug out. */
+  tideOut: (n: number, of: number): Cue => n < of ? make(.92, .3, (ctx, out, now) => {
+    const k = n / of; air(ctx, out, now, { type: 'lowpass', from: 1500 - 950 * k, to: 190, gain: .85, attack: .16, decay: 1.5 }); air(ctx, flutter(ctx, out, now, 1.45, 5, 9, .55, 'sine'), now, { type: 'bandpass', from: 860 - 330 * k, to: 280 - 60 * k, q: 2.4, gain: 1.1 + .3 * k, attack: .2, decay: 1.2 }); bubbles(ctx, out, now, 9, 1.2, .8, .28, .3);
+    // (and over the drum: how it runs off everything it has been standing on)
+    air(ctx, out, now, { type: 'bandpass', from: 4200 - 1300 * k, to: 1300 - 500 * k, q: 1.1, gain: .38, attack: .38, hold: .1, decay: 1.1 }); return 1.8;
+  }) : make(.66, .5, (ctx, out, now) => {
     // Round it goes, quicker and quicker as there is less of it; and then the hole has only air to swallow.
     air(ctx, flutter(ctx, out, now, 5.6, 2.2, 9.5, .6, 'sine'), now, { type: 'lowpass', from: 2300, to: 230, gain: .9, attack: .3, hold: 2.2, decay: 3.1 });
     air(ctx, flutter(ctx, out, now, 5.5, 3.3, 14, .9, 'sine'), now, { type: 'bandpass', from: 520, to: 165, q: 5, gain: 1.7, attack: .8, hold: 2.2, decay: 2.4 });
@@ -506,9 +538,13 @@ export const cue = {
   squeak: (who = 1): Cue => make(.26, .1, (ctx, out, now) => cry(ctx, out, now, GROM, .6, [{ for: .13, hz: [620 * who, 1120 * who], mouth: 'oo', into: 'ee', attack: .008 }])),
   /** Up over the rim. */
   climb: (who = 1): Cue => make(.28, .15, (ctx, out, now) => { bubbles(ctx, out, now, 3, .16, .1, .3); return cry(ctx, out, now, GROM, .5, [{ at: .08, for: .12, hz: [430 * who, 600 * who], mouth: 'uh', into: 'eh', attack: .01 }]); }),
-  hop: (who = 1): Cue => make(.5, .16, (ctx, out, now) => { tone(ctx, out, now, { type: 'triangle', from: 280 * who, to: 640 * who, gain: .5, attack: .004, decay: .11, glide: .08 }); return .2; }),
+  /** Off the ground. `far`: over to another log, and nearer to you; or only a step to one side. */
+  hop: (who = 1, far = true): Cue => make(far ? 1.15 : .8, .12, (ctx, out, now) => {
+    if (!far) { tone(ctx, out, now, { type: 'triangle', from: 280 * who, to: 640 * who, gain: .5, attack: .004, decay: .11, glide: .08 }); return .2; }
+    for (const [ratio, gain] of [[1, .5], [2.01, .2]] as const) tone(ctx, out, now, { type: 'triangle', from: 260 * who * ratio, to: 820 * who * ratio, gain, attack: .004, decay: .22, glide: .15 }); return .3;
+  }),
   /** Gathering for it: it climbs, and shivers, for as long as you have. `spiny`: an urchin's, through its spines. */
-  ready: (seconds: number, who = 1, spiny = false): Cue => make(.46, .1, (ctx, out, now) => {
+  ready: (seconds: number, who = 1, spiny = false): Cue => make(.6, .1, (ctx, out, now) => {
     const k = who * (spiny ? .72 : 1); if (spiny) for (let i = 0; i < 9; i++) air(ctx, out, now, { type: 'bandpass', from: 3600 + 260 * i, to: 3300, q: 5, gain: .12 + .03 * i, attack: .001, decay: .025, at: seconds * i / 9.4 });
     return cry(ctx, out, now, GROM, .55, [{ for: seconds * .97, hz: [380 * k, 440 * k, 560 * k, 900 * k], mouth: 'mm', into: 'ee', shape: 'swell', gargle: .6, rate: 17 }]);
   }),
@@ -529,11 +565,12 @@ export const cue = {
   /** On a spine: how everybody learns not to. */
   yelp: (who = 1): Cue => make(.37, .2, (ctx, out, now) => { air(ctx, out, now, { type: 'highpass', from: 4200, to: 6200, gain: .4, attack: .001, decay: .05 }); return cry(ctx, out, now, GROM, .65, [{ for: .24, hz: [700 * who, 1780 * who, 1500 * who], mouth: 'ah', into: 'ee', attack: .008 }, { at: .27, for: .5, hz: [1500 * who, 1180 * who, 620 * who], mouth: 'ee', into: 'oo', wobble: 110 }]); }),
   /** Left on the sand; and then not. */
-  gulp: (): Cue => make(.84, .3, (ctx, out, now) => {
-    splashOf(ctx, out, now, .26); wood(ctx, out, now, 260, .5, .05); tone(ctx, out, now, { from: 420, to: 88, gain: .8, attack: .012, decay: .17, glide: .14, at: .13 }); tone(ctx, out, now, { from: 96, to: 280, gain: .55, attack: .02, decay: .12, glide: .1, at: .3 });
-    bubbles(ctx, out, now, 4, .5, .25, .26, .6); return 1.4;
+  gulp: (): Cue => make(.75, .3, (ctx, out, now) => {
+    splashOf(ctx, out, now, .26); wood(ctx, out, now, 260, .5, .05); for (const [k, gain] of [[1, .8], [2.4, .6]] as const) { tone(ctx, out, now, { from: 420 * k, to: 88 * k, gain, attack: .012, decay: .17, glide: .14, at: .13 }); tone(ctx, out, now, { from: 96 * k, to: 280 * k, gain: gain * .7, attack: .02, decay: .12, glide: .1, at: .3 }); }
+    // (it goes under his drum: what is heard of it over that is a snap, and what comes up when it has been swallowed)
+    wood(ctx, out, now, 1180, 1, .02); pop(ctx, out, now, 410, 1.1, .52); bubbles(ctx, out, now, 5, .55, -.6, .3, .62); return 1.4;
   }),
-  giggle: (who = 1): Cue => make(.21, .4, (ctx, out, now) => cry(ctx, out, now, GROM, .55, [0, 1, 2, 3, 4].map((i): Cry => ({ at: i * .1 + (i > 2 ? .03 : 0), for: .075, hz: [(930 - 55 * i) * who, (760 - 50 * i) * who], mouth: 'eh', into: 'ee', attack: .008, loud: 1 - .1 * i })))),
+  giggle: (who = 1): Cue => make(.21, .15, (ctx, out, now) => cry(ctx, out, now, GROM, .55, [0, 1, 2, 3, 4].map((i): Cry => ({ at: i * .1 + (i > 2 ? .03 : 0), for: .075, hz: [(930 - 55 * i) * who, (760 - 50 * i) * who], mouth: 'eh', into: 'ee', attack: .008, loud: 1 - .1 * i })))),
   /** The band of his crown, coming down on its rim: once, and again, and again, quicker each time, for `seconds`. */
   rolling: (seconds = 1.6): Cue => make(.6, .6, (ctx, out, now) => { for (let i = 0, t = 0, step = .24; t < seconds && i < 24; i++, t += step, step = Math.max(.045, step * .87)) { const k = 1 - .6 * t / seconds; tone(ctx, out, now, { type: 'triangle', from: 640 + 13 * i, to: 610 + 13 * i, gain: .34 * k, attack: .002, decay: .13, at: t }); wood(ctx, out, now, 300 + 9 * i, .5 * k, t); } return seconds + .3; }),
   /** ...and down: on its rim, or `over` somebody. */
@@ -543,15 +580,20 @@ export const cue = {
   /** A hit: struck glass over struck wood. `n`: which of them it is, 0 to 11, each a step higher. */
   chime: (n: number): Cue => make(.86, .18, (ctx, out, now) => {
     const i = clamp(Math.round(n), 0, STEPS.length - 1), hz = C5 * semis(STEPS[i]), low = C5 * semis(STEPS[Math.max(0, i - 2)] - (i < 2 ? 5 - 2 * i : 0));
-    for (const [f, at, k] of [[low, 0, .7], [hz, .075, 1], [hz * 1.5, .15, .5]] as const) { tone(ctx, out, now, { type: 'triangle', from: f, to: f, gain: .36 * k, attack: .003, decay: .5, at }); tone(ctx, out, now, { from: f * 2, to: f * 2, gain: .16 * k, attack: .003, decay: .8, at }); tone(ctx, out, now, { from: f * 3.93, to: f * 3.93, gain: .07 * k, attack: .001, decay: .12, at }); }
-    return 1.2;
+    // (and all of it at once, two octaves of it, for the last there is)
+    const last = i === STEPS.length - 1 ? [[C5, .15, .8], [C5 * 1.5, .19, .7], [C5 * 2, .23, .7], [C5 * 2.52, .27, .7], [C5 * 3, .31, .6], [C5 * 4, .35, .8]] as const : [];
+    for (const [f, at, k] of [[low, 0, .7], [hz, .075, 1], [hz * 1.5, .15, .5], ...last] as const) { tone(ctx, out, now, { type: 'triangle', from: f, to: f, gain: .36 * k, attack: .003, decay: .5, at }); tone(ctx, out, now, { from: f * 2, to: f * 2, gain: .16 * k, attack: .003, decay: .8, at }); tone(ctx, out, now, { from: f * 3.93, to: f * 3.93, gain: .07 * k, attack: .001, decay: .12, at }); }
+    return last.length ? 1.4 : 1.2;
   }),
   /** Something of him is open. */
   open: (): Cue => make(.68, .5, (ctx, out, now) => { for (const [f, at] of [[784, 0], [1175, .07]] as const) { tone(ctx, out, now, { type: 'triangle', from: f * .97, to: f, gain: .24, attack: .02, glide: .05, decay: .34, at }); tone(ctx, out, now, { from: f * 2, to: f * 2, gain: .1, attack: .02, decay: .5, at }); } return .8; }),
   /** The ring under a rider has come over what he is after. */
   tick: (): Cue => make(.8, .09, (ctx, out, now) => { tone(ctx, out, now, { from: 2489, to: 2489, gain: .5, attack: .002, decay: .075 }); tone(ctx, out, now, { type: 'triangle', from: 4978, to: 4978, gain: .14, attack: .001, decay: .04 }); return .12; }),
-  /** A piece of his crown on its way: a board that hums as it turns. */
-  crownOff: (): Cue => make(.5, .1, (ctx, out, now) => { wood(ctx, out, now, 310, .8); air(ctx, flutter(ctx, out, now + .02, .85, 24, 12, .9, 'sine'), now, { type: 'bandpass', from: 1300, to: 560, q: 2.4, gain: .85, attack: .04, decay: .75, at: .02 }); return .9; }),
+  /** A piece of his crown on its way: a crack, and a board that hums as it turns, up there, once the blow is over: before that nobody hears it. */
+  crownOff: (): Cue => make(1.4, .1, (ctx, out, now) => {
+    wood(ctx, out, now, 310, .4); const hum = flutter(ctx, out, now + .4, 1.05, 23, 13, .92, 'sine');
+    air(ctx, hum, now, { type: 'bandpass', from: 2100, to: 900, q: 2.6, gain: 1, attack: .2, decay: .75, at: .42 }); air(ctx, hum, now, { type: 'bandpass', from: 5200, to: 2700, q: 2.2, gain: .5, attack: .2, decay: .7, at: .42 }); return 1.5;
+  }),
 
   // Under it all. -----------------------------------------------------------------------------------------------------
   /** One wave on the sand, `size` 0 to 1. */
@@ -561,6 +603,10 @@ export const cue = {
   }),
   /** `RUSH` seconds of the sea running, 0 to 1: laid half over the last one it has no beginning and no end. */
   rush: (k: number): Cue => make(.16 + .16 * k, 0, (ctx, out, now) => { lay(ctx, out, now, RUSH, .8, 'lowpass', 330 + 260 * k, 430 + 420 * k, .5); lay(ctx, out, now, RUSH, .34, 'bandpass', 900 + 500 * k, 1300 + 700 * k, .8); lay(ctx, out, now, RUSH, .05 + .05 * k, 'highpass', 3000, 3900, .6); bubbles(ctx, out, now, 3, RUSH * .8, .45, .06); return RUSH + .05; }),
+  /** `WASH` seconds of surf over the rock, `k` how near he is to it, 0 to 1: laid half over the last one, like the rush. It leaves out what a coconut whistles in. */
+  wash: (k: number): Cue => make(.05 + .1 * k, 0, (ctx, out, now) => { lay(ctx, out, now, WASH, .9, 'bandpass', 420, 760, .8); lay(ctx, out, now, WASH, .34, 'bandpass', 4300, 6200, 1.1); return WASH + .05; }),
+  /** ...and somebody thrown back by it: a wet slap in the face. */
+  slap: (): Cue => blow(.8, .2, (ctx, out, now) => { tone(ctx, out, now, { from: 170, to: 52, gain: .6, attack: .004, decay: .2 }); air(ctx, out, now, { type: 'bandpass', from: 2100, to: 620, q: .7, gain: 1.1, attack: .002, decay: .14 }); splashOf(ctx, out, now, .35, .03); return 1.4; }),
   /** A gull, some way off, about something else. */
   gull: (cries = 4): Cue => make(.05, 0, (ctx, out, now) => cry(ctx, out, now, GULL, .8, Array.from({ length: cries }, (_, i): Cry => ({ at: i * .42 + (i ? .16 : 0), for: i ? .3 - .015 * i : .5, hz: i ? [980, 1420, 1130, 860] : [860, 1330, 1370, 960], mouth: 'eh', into: 'ah', loud: 1 - .13 * i, gargle: .3, rate: 34, attack: .03 })))),
 
@@ -568,11 +614,11 @@ export const cue = {
   /** Somebody blowing across a bottle. */
   bottle: (hz: number): Cue => make(.2, 0, (ctx, out, now) => { tone(ctx, out, now, { from: hz * .96, to: hz, gain: .55, attack: .035, glide: .05, decay: .32 }); tone(ctx, out, now, { from: hz * 3, to: hz * 3, gain: .05, attack: .04, decay: .2 }); air(ctx, out, now, { type: 'bandpass', from: hz * 1.02, to: hz, q: 9, gain: .9, attack: .02, decay: .3 }); air(ctx, out, now, { type: 'bandpass', from: hz * 7, to: hz * 5, q: 1, gain: .06, attack: .008, decay: .12 }); return .5; }),
   /** Two bits of driftwood. */
-  clack: (hz = 740): Cue => make(.16, 0, (ctx, out, now) => { wood(ctx, out, now, hz, .8); return .2; }),
+  clack: (hz = 740): Cue => make(.24, 0, (ctx, out, now) => { wood(ctx, out, now, hz, .8); return .2; }),
   /** A halyard against a mast. */
-  halyard: (k = 1): Cue => make(.075 * k, 0, (ctx, out, now) => { for (const at of [0, .09]) { tone(ctx, out, now, { type: 'triangle', from: 2217, to: 2210, gain: .5, attack: .001, decay: .3, at }); tone(ctx, out, now, { from: 5370, to: 5350, gain: .2, attack: .001, decay: .12, at }); } return .5; }),
+  halyard: (k = 1): Cue => make(.05 * k, 0, (ctx, out, now) => { for (const at of [0, .09]) { tone(ctx, out, now, { type: 'triangle', from: 2217, to: 2210, gain: .5, attack: .001, decay: .3, at }); tone(ctx, out, now, { from: 5370, to: 5350, gain: .2, attack: .001, decay: .12, at }); } return .5; }),
   /** A bell buoy a long way out. */
   buoy: (): Cue => make(.07, 0, (ctx, out, now) => { bell(ctx, through(ctx, out, now, 2, 1500), now, 1, 0, 1.9, 392); return 2.2; }),
 } as const;
-/** How long one length of the race's rush is. */
-export const RUSH = 2.4;
+/** How long one length of the race's rush is, and one of the surf's over the rock. */
+export const RUSH = 2.4, WASH = 1.5;

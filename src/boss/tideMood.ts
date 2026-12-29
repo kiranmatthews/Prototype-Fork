@@ -60,7 +60,7 @@ export class TideMood {
   update(dt: number): void {
     this.t = Math.min(SPAN, this.t + dt);
     blend(this.now, this.t < SPAN ? this.from : this.looks[this.look], this.looks[this.look], smooth(this.t / SPAN));
-    // (the sea goes in three big steps; the light goes after it, without any)
+    // (the sea goes in big steps; the light goes after it, without any)
     const gap = this.ending - this.dawn; this.dawn += Math.sign(gap) * Math.min(Math.abs(gap), dt * .3);
     blend(this.mood, this.now, this.looks[MORNING], smooth(this.dawn));
   }

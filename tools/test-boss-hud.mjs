@@ -193,7 +193,7 @@ try {
   gang.update(10, .01);
   checkHit(9, 5, 5);
 
-  // King Tide: one face a round, and a last pip that goes in thirds.
+  // King Tide: one face a round, and a last pip that goes in fifths.
   const king = new BossMeter(new BossPlate({ id: 'tide' }), 10, 10);
   assert.equal(king.plate.name, 'King Tide');
   assert.equal(king.intro, true, 'his bar fills once he is on his feet');
@@ -211,13 +211,10 @@ try {
   };
   for (let hp = 9; hp >= 1; hp--) strike(hp, hp < 4 ? 6 : 2, hp === 1 ? 5 : hp <= 4 ? 4 : hp <= 7 ? 3 : 0);
   assert.equal(king.tired, true);
-  for (let bounce = 1; bounce <= 3; bounce++) {
-    const health = bounce === 3 ? 0 : 1 - bounce / 3;
-    strike(health, 6, bounce === 3 ? 7 : 5);
-  }
+  for (let bounce = 1; bounce <= 5; bounce++) strike(1 - bounce / 5, 6, bounce === 5 ? 7 : 5);
   king.update(1, .01);
-  king.update(2 / 3, .01);
-  assert.ok(Math.abs(king.impacts.at(-1).from - king.impacts.at(-1).to - 1 / 3) < 1e-6, 'a third of the pip flies');
+  king.update(.8, .01);
+  assert.ok(Math.abs(king.impacts.at(-1).from - king.impacts.at(-1).to - .2) < 1e-6, 'a fifth of the pip flies');
   king.plate.restart++;
   king.update(1, .01);
   assert.equal(king.impacts.length, 0, 'the finale again: the pip is whole, and nothing breaks');

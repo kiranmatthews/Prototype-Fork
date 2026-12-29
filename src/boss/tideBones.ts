@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RIG_SCHEMA, RIG_SCHEMA_VERSION, type HumanoidJointRole, type HumanoidSemanticMap, type RigDefinition } from '../animation/types';
 
 // KING TIDE'S BONES. A rig is a table of joints in the bind pose, and everything else about it follows from the table:
 // the bones, their inverse binds, the proxy that is lofted round them (tideProxy.ts) and the skin that may replace it
@@ -27,17 +26,18 @@ export interface JointSpec {
 }
 
 /** Raise it when a joint is moved, renamed or hung from another: skins made on the old table no longer fit. One added at the end of a table does not count. */
-export const TIDE_CONTRACT = 1;
+export const TIDE_CONTRACT = 2;
 
 const FRONT: V3 = [0, 0, 1], UP: V3 = [0, 1, 0];
 export const plus = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export const unit = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
 /** An arm or a leg. The leaves are there if the table has them: `twist` carries the skin of a segment (its volume, and half the roll between what is above it
- * and what is below); `half` sits in the hinge and turns half as far as it does, which is what keeps an elbow thick when it is shut. */
-export interface Limb { readonly upper: string; readonly lower: string; readonly end: string; readonly twist: readonly [string, string]; readonly half: string; /** 1 folds back (a knee), -1 folds forward (an elbow). */ readonly fold: 1 | -1 }
-export const armOf = (s: Side): Limb => ({ upper: `upperarm_${s}`, lower: `lowerarm_${s}`, end: `hand_${s}`, twist: [`upperarm_twist_01_${s}`, `lowerarm_twist_01_${s}`], half: `elbow_${s}`, fold: -1 });
-export const legOf = (s: Side): Limb => ({ upper: `thigh_${s}`, lower: `calf_${s}`, end: `foot_${s}`, twist: [`thigh_twist_01_${s}`, `calf_twist_01_${s}`], half: `knee_${s}`, fold: 1 });
+ * and what is below); `half` sits in the hinge and turns half as far as it does, which is what keeps an elbow thick when it is shut; and so do `ends`, in the
+ * shoulder and in the wrist. (A hip and an ankle have none: they are never bent so far that it would show.) */
+export interface Limb { readonly upper: string; readonly lower: string; readonly end: string; readonly twist: readonly [string, string]; readonly half: string; readonly ends?: readonly [string, string]; /** The middle of all the ways its upper half points, as he was made: right behind that is where it never does. */ readonly middle: V3; /** 1 folds back (a knee), -1 folds forward (an elbow). */ readonly fold: 1 | -1 }
+export const armOf = (s: Side): Limb => ({ upper: `upperarm_${s}`, lower: `lowerarm_${s}`, end: `hand_${s}`, twist: [`upperarm_twist_01_${s}`, `lowerarm_twist_01_${s}`], half: `elbow_${s}`, ends: [`shoulder_${s}`, `wrist_${s}`], middle: unit([s === 'l' ? .8 : -.8, .3, .5]), fold: -1 });
+export const legOf = (s: Side): Limb => ({ upper: `thigh_${s}`, lower: `calf_${s}`, end: `foot_${s}`, twist: [`thigh_twist_01_${s}`, `calf_twist_01_${s}`], half: `knee_${s}`, middle: unit([s === 'l' ? .15 : -.15, -.75, .65]), fold: 1 });
 
 /** Writes a table. The order they are written in is the order of the skeleton, parents first. */
 export class Joints {
@@ -120,6 +120,10 @@ export interface LimbFit { /** Its length, 1 at rest. */ stretch: number; /** Ho
 const clamp = THREE.MathUtils.clamp;
 /** The last share of a limb's length over which it is let out rather than straightened: without it a knee snaps shut and open as the leg passes its full length. */
 const SOFT = .045;
+/** Further round than this a turn may as well be one the other way about (radians). */
+const ROUND = 2.6;
+/** How far a turn that is about the Y axis goes round it, or nearly so (radians). */
+const about = (q: THREE.Quaternion): number => { const t = 2 * Math.atan2(q.y, q.w); return t > Math.PI ? t - Math.PI * 2 : t < -Math.PI ? t + Math.PI * 2 : t; };
 
 /** One rig, posed. Between `begin` and `commit`, set the joints that act; the rest are carried by their parents as the bind pose has them. Setting a joint again
  * forgets whatever was solved below it, so a trunk can be tried, measured and tried again. */
@@ -138,12 +142,14 @@ export class BoneSet {
   private readonly lqWas: THREE.Quaternion[]; private readonly lq: THREE.Quaternion[];
   private readonly lsWas: THREE.Vector3[]; private readonly ls: THREE.Vector3[];
   private readonly was: THREE.Vector3[]; private readonly last: THREE.Vector3[];
+  /** How far a leaf was rolled in the last step, or how what meets in a hinge was turned; and whether there was one. */
+  private readonly rolls: Float64Array; private readonly turns: THREE.Quaternion[]; private readonly known: Uint8Array;
   private readonly mounts: { object: THREE.Object3D; chain: number[] }[] = [];
 
   constructor(readonly plan: RigPlan) {
     const n = plan.table.length, vectors = (): THREE.Vector3[] => Array.from({ length: n }, () => new THREE.Vector3()), ones = (): THREE.Vector3[] => Array.from({ length: n }, () => new THREE.Vector3(1, 1, 1)), turns = (): THREE.Quaternion[] => Array.from({ length: n }, () => new THREE.Quaternion());
     this.p = vectors(); this.q = turns(); this.s = ones(); this.solved = new Uint8Array(n); this.limbs = [...plan.limbs];
-    this.lpWas = vectors(); this.lp = vectors(); this.lqWas = turns(); this.lq = turns(); this.lsWas = ones(); this.ls = ones(); this.was = vectors(); this.last = vectors();
+    this.lpWas = vectors(); this.lp = vectors(); this.lqWas = turns(); this.lq = turns(); this.lsWas = ones(); this.ls = ones(); this.was = vectors(); this.last = vectors(); this.rolls = new Float64Array(n); this.turns = turns(); this.known = new Uint8Array(n);
     this.bones = plan.table.map((spec, i) => {
       const bone = new THREE.Bone(); bone.name = spec.id;
       bone.position.copy(plan.rest[i].p); bone.quaternion.copy(plan.rest[i].q);
@@ -218,27 +224,36 @@ export class BoneSet {
     return fit;
   }
 
-  /** How far a joint is rolled about its own length, or about its parent's, against the bind pose (radians). */
-  roll(name: string, about: 'own' | 'parent' = 'own'): number {
-    const i = this.settle(this.id(name)), up = this.plan.parent[i]; _r.copy(this.plan.rest[i].q).invert();
-    _q.copy(this.q[up]).invert().multiply(this.q[i]); if (about === 'own') _q.premultiply(_r); else _q.multiply(_r);
-    // (swung nearly right round, nobody can say how far it is rolled: let go of it before that)
-    const size = Math.hypot(_q.y, _q.w); if (size < .15) return 0;
-    const t = 2 * Math.atan2(_q.y, _q.w); return (t > Math.PI ? t - Math.PI * 2 : t < -Math.PI ? t + Math.PI * 2 : t) * Math.min(1, (size - .15) / .2);
+  /** How far the upper half of a limb is rolled about its own length (radians): against how it would lie if it had only been swung to where it points, by way of the middle of its range. */
+  private swung(limb: Limb, i: number): number {
+    const { plan, q } = this, up = plan.parent[i], bind = plan.turned[i], now = _q.copy(q[up]).multiply(plan.undone[up]).invert().multiply(q[i]);
+    _r.setFromUnitVectors(_c.set(...limb.middle), _a.copy(_Y).applyQuaternion(now)).multiply(_s.setFromUnitVectors(_b.copy(_Y).applyQuaternion(bind), _c)).multiply(bind); now.premultiply(_r.invert()); return about(now);
+  }
+  /** How far a hand or a foot is rolled about the bone it hangs from. */
+  private rolled(i: number): number { return about(_q.copy(this.q[this.plan.parent[i]]).invert().multiply(this.q[i]).multiply(_r.copy(this.plan.rest[i].q).invert())); }
+  /** What is turned nearly half way round may be so either way about: it is as it was a step ago, and not suddenly the other way. */
+  private kept(i: number, roll: number): number {
+    if (this.known[i] && Math.abs(roll) > ROUND && Math.abs(roll - this.rolls[i]) > Math.PI) roll -= Math.sign(roll) * Math.PI * 2; this.known[i] = 1; return this.rolls[i] = roll;
   }
 
   /** What a limb does to the skin on it, however it was posed: thinner as it is drawn out, and rolled and bent by halves. */
   private flesh(limb: Limb): void {
     const { plan, p, q, s } = this, up = this.settle(this.id(limb.upper)), lo = this.settle(this.id(limb.lower)), end = this.settle(this.id(limb.end));
-    const leaf = (name: string, seg: number, far: number, roll: number): void => {
-      const i = plan.index.get(name); if (i === undefined) return;
-      const k = p[far].distanceTo(p[seg]) / plan.rest[far].p.length(), thin = 1 / Math.sqrt(k);
-      p[i].copy(plan.rest[i].p).multiplyScalar(k).applyQuaternion(q[seg]).add(p[seg]); q[i].copy(q[seg]).multiply(_r.setFromAxisAngle(_Y, roll)).multiply(plan.rest[i].q); s[i].set(thin, k, thin); this.mark(i);
+    const leaf = (name: string, seg: number, far: number, roll?: () => number): number => {
+      const i = plan.index.get(name); if (i === undefined) return seg;
+      const k = p[far].distanceTo(p[seg]) / plan.rest[far].p.length(), thin = 1 / Math.sqrt(k); p[i].copy(plan.rest[i].p).multiplyScalar(k).applyQuaternion(q[seg]).add(p[seg]); q[i].copy(q[seg]);
+      if (roll) { const half = .5 * this.kept(i, roll()); q[i].multiply(_r.setFromAxisAngle(_Y, half)); } q[i].multiply(plan.rest[i].q); s[i].set(thin, k, thin); this.mark(i); return i;
     };
     // The arm's own roll is taken up between the shoulder and the elbow, the hand's between the elbow and the wrist: half of it by the leaf.
-    leaf(limb.twist[0], up, lo, -.5 * this.roll(limb.upper)); leaf(limb.twist[1], lo, end, .5 * this.roll(limb.end, 'parent')); leaf(limb.half, lo, end, 0);
-    // In the hinge: half way between the forearm as it is and as it would lie if the elbow were as in the bind pose.
-    const h = plan.index.get(limb.half); if (h !== undefined) q[h].copy(q[up]).multiply(plan.rest[lo].q).slerp(q[lo], .5).multiply(plan.rest[h].q);
+    const over = leaf(limb.twist[0], up, lo, () => -this.swung(limb, up)), under = leaf(limb.twist[1], lo, end, () => this.rolled(end)); leaf(limb.half, lo, end);
+    this.halve(limb.half, up, lo); if (limb.ends) { this.halve(limb.ends[0], plan.parent[up], over); this.halve(limb.ends[1], under, end); }
+  }
+  /** In a hinge: half way between the two that meet there, each as it is turned from the bind pose. */
+  private halve(name: string, a: number, b: number): void {
+    const { plan, q, turns, known } = this, i = plan.index.get(name); if (i === undefined) return; this.settle(a); this.settle(i);
+    const by = _q.copy(q[a]).multiply(plan.undone[a]).invert().multiply(_r.copy(q[b]).multiply(plan.undone[b])); if (by.w < 0) by.set(-by.x, -by.y, -by.z, -by.w);
+    if (known[i] && by.w < Math.cos(ROUND / 2) && by.dot(turns[i]) < 0) by.set(-by.x, -by.y, -by.z, -by.w); known[i] = 1; turns[i].copy(by); by.w += 1;
+    q[i].copy(q[a]).multiply(plan.undone[a]).multiply(by.normalize()).multiply(plan.turned[i]);
   }
 
   /** Carried by its parent, which is solved first if it is not. */
@@ -269,7 +284,7 @@ export class BoneSet {
   /** As it stands, with no motion behind it: after a cut. */
   snap(): void {
     for (let i = 0; i < this.bones.length; i++) { this.lpWas[i].copy(this.lp[i]); this.lqWas[i].copy(this.lq[i]); this.lsWas[i].copy(this.ls[i]); this.last[i].copy(this.p[i]); this.was[i].copy(this.p[i]); }
-    this.present(1);
+    this.known.fill(0); this.present(1);
   }
 
   /** Draw it `alpha` of the way from the step before to the last one. */
@@ -348,52 +363,6 @@ export class Spring3 {
   set(to: THREE.Vector3): void { this.x.copy(to); this.v.set(0, 0, 0); }
 }
 
-/** A turn that follows a turn, the short way round. `v` is its rate, a vector (rad/s). */
-export class SpringTurn {
-  readonly x = new THREE.Quaternion();
-  readonly v = new THREE.Vector3();
-  step(to: THREE.Quaternion, hz: number, damping: number, dt: number): THREE.Quaternion {
-    if (dt <= 0) return this.x;
-    const { det, pull } = answer(hz, damping, dt), { x, v } = this;
-    // What is left to turn, as an axis times an angle; then the ordinary spring, from nothing to that.
-    _q.copy(x).invert().premultiply(to); if (_q.w < 0) _q.set(-_q.x, -_q.y, -_q.z, -_q.w);
-    const sin = Math.hypot(_q.x, _q.y, _q.z), left = 2 * Math.atan2(sin, _q.w); _a.set(_q.x, _q.y, _q.z).multiplyScalar(sin > 1e-9 ? left / sin : 2);
-    _b.copy(v).addScaledVector(_a, pull).multiplyScalar(dt * det); v.addScaledVector(_a, pull).multiplyScalar(det);
-    const by = _b.length(); if (by > 1e-12) x.premultiply(_q.setFromAxisAngle(_b.divideScalar(by), by)).normalize();
-    if (left < NEAR && v.lengthSq() < SLOW * SLOW) { x.copy(to); v.set(0, 0, 0); }
-    return x;
-  }
-  set(to: THREE.Quaternion): void { this.x.copy(to); this.v.set(0, 0, 0); }
-}
-
-// ---- for the animation system
-
-const ROLES: Readonly<Record<string, HumanoidJointRole>> = { root: 'root', pelvis: 'hips', spine_01: 'spine', spine_03: 'chest', neck_01: 'neck', head: 'head',
-  clavicle_l: 'clavicleLeft', upperarm_l: 'upperArmLeft', lowerarm_l: 'lowerArmLeft', hand_l: 'handLeft', thigh_l: 'upperLegLeft', calf_l: 'lowerLegLeft', foot_l: 'footLeft', ball_l: 'toesLeft',
-  clavicle_r: 'clavicleRight', upperarm_r: 'upperArmRight', lowerarm_r: 'lowerArmRight', hand_r: 'handRight', thigh_r: 'upperLegRight', calf_r: 'lowerLegRight', foot_r: 'footRight', ball_r: 'toesRight' };
-
-/** The same joints as the project's animation tools know a rig. */
-export function rigDefinition(id: string, name: string, plan: RigPlan): RigDefinition {
-  const other = (n: string): string | undefined => { const m = /_[lr](?=_|$)/.exec(n); if (!m) return undefined; const to = n.slice(0, m.index) + (m[0] === '_l' ? '_r' : '_l') + n.slice(m.index + 2); return plan.index.has(to) ? to : undefined; };
-  const joints = plan.table.filter(s => s.kind !== 'socket'), long = new Set(plan.limbs.flatMap(l => [l.upper, l.lower]));
-  const humanoid: Partial<Record<HumanoidJointRole, string>> = {}; for (const s of joints) if (ROLES[s.id]) humanoid[ROLES[s.id]] = s.id;
-  return {
-    schema: RIG_SCHEMA, version: RIG_SCHEMA_VERSION, id, name, rootJointId: plan.table[0].id,
-    coordinateSystem: { handedness: 'right', up: 'Y', localForward: '+Z', units: 'm', worldUnitApproximation: 'metres' },
-    joints: joints.map(s => {
-      const rest = plan.rest[plan.index.get(s.id)!];
-      return { id: s.id, nodeName: s.id, parentId: s.parent, type: s.kind === 'vol' ? 'deform' : 'bone', role: ROLES[s.id], mirrorId: other(s.id),
-        rest: { position: rest.p.toArray(), quaternion: rest.q.toArray() as [number, number, number, number], scale: [1, 1, 1] },
-        ...(long.has(s.id) ? { stretch: { mode: 'translate-children' as const, controlId: `deform.${s.id}.length`, lengthAxis: [0, 1, 0] as [number, number, number], min: .7, max: 1.35, preserveVolume: true, childIds: joints.filter(c => c.parent === s.id).map(c => c.id) } } : {}) };
-    }),
-    sockets: plan.table.filter(s => s.kind === 'socket').map(s => ({ id: s.id, nodeName: s.id, parentJointId: s.parent!, mirrorId: other(s.id) })),
-    controls: [...long].map(n => { const m = other(n); return { id: `deform.${n}.length`, defaultValue: 1, min: .7, max: 1.35, mirrorId: m && `deform.${m}.length` }; }),
-    ...(Object.keys(humanoid).length === Object.keys(ROLES).length ? { humanoid: humanoid as HumanoidSemanticMap } : {}),
-    mirror: { axis: 'x', jointPairs: joints.filter(s => /_l(_|$)/.test(s.id) && other(s.id)).map(s => [s.id, other(s.id)!]) },
-    metadata: { contract: TIDE_CONTRACT, size: plan.size },
-  };
-}
-
 const _X = new THREE.Vector3(1, 0, 0), _Y = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
-const _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _s = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4();

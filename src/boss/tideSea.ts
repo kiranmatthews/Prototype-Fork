@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { KING } from '../levels/king-tide';
+import { FLOATS } from './tideTimes';
 import type { StoolState, TidePart, TideScene, WaveState } from './tideTypes';
 
 // THE SEA. One sheet of water out to the haze, that knows every stool and the rock by their circles and lays its foam round
@@ -23,6 +24,10 @@ function barEdge(x: number, z: number): number {
 export function sandHeight(x: number, z: number): number {
   const d = barEdge(x, z);
   return d <= 0 ? 0 : Math.max(BAR.bed, -BAR.fall * d * d / (d + 1.5));
+}
+/** How deep the water stands at (x, z): none where it has not come to yet, while its front (`front`, z) is still on its way over the bar. (The shader's `depthAt`, but for its waves.) */
+function depthAt(x: number, z: number, level: number, front: number | null): number {
+  const deep = level - sandHeight(x, z); return front === null ? deep : Math.min(deep, Math.max(front - z - 1.2, barEdge(x, z)) * .34);
 }
 const f = (v: number): string => v.toFixed(3);
 /** The same in the shader; and `depthAt`: how deep the water stands there, a hair more round the edges of the bar than in the middle of it, so that it comes and goes over the flat as a line and not as a flash. */
@@ -84,6 +89,28 @@ function sheet(x0: number, x1: number, z0: number, z1: number, far = 0): THREE.B
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index);
   g.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
   return g;
+}
+
+/** So much under the surface (m) the water is not drawn yet, wherever it laps to just then (`seaColour`), and a hand's breadth to spare. */
+const LAPS = .17;
+/** As long as the sea is no higher than this (m), and there is sand it does not get to: in round one, and while he drums it in. */
+const LOWS = [-.7, -.1] as const;
+interface Reach { readonly level: number; readonly from: number; readonly count: number; }
+/** What of its triangles is to be drawn for each of those, and all of them above that. On the dry bar every dot of the sheet would be worked out and thrown away. (They follow the whole of it in the
+ * index, each lot in the same order: where one lies behind another, the picture depends on that.) */
+function tidal(g: THREE.BufferGeometry): readonly Reach[] {
+  const at = g.getAttribute('position'), whole = Array.from(g.getIndex()!.array), low: number[] = [], steps = 4;
+  for (let i = 0; i < whole.length; i += 3) { // (how high the sand of it lies where it lies lowest)
+    const [a, b, c] = whole.slice(i, i + 3); let least = Infinity;
+    for (let j = 0; j <= steps; j++) for (let k = 0; k <= steps - j; k++) {
+      const u = j / steps, v = k / steps, w = 1 - u - v, x = at.getX(a) * u + at.getX(b) * v + at.getX(c) * w, z = at.getZ(a) * u + at.getZ(b) * v + at.getZ(c) * w;
+      least = Math.min(least, sandHeight(x, z) + .24 * smooth(-barEdge(x, z) / 9));
+    }
+    low.push(least);
+  }
+  const lots = LOWS.map(level => whole.filter((_, i) => low[Math.floor(i / 3)] < level + LAPS)), out: Reach[] = []; let from = whole.length;
+  for (const [i, lot] of lots.entries()) { out.push({ level: LOWS[i], from, count: lot.length }); from += lot.length; }
+  g.setIndex([...whole, ...lots.flat()]); return [...out, { level: Infinity, from: 0, count: whole.length }];
 }
 
 export type Uniforms = Record<string, THREE.IUniform>;
@@ -158,6 +185,8 @@ const seaColour = /* glsl */`
     shade = max(shade, (1. - smoothstep(-.2, 1.1, d - s.z)) * (under > 0. ? .55 * (1. - smoothstep(.2, 2.6, under)) : .5));
     float go = fract(uTime * .33 + float(i) * .37), ringed = (1. - smoothstep(.02, .055, abs(far - .3 - 1.05 * go))) * (1. - go) * smoothstep(.38, .52, cell.a + .12);
     float hug = 1. - smoothstep(.13, .2 + .1 * cell.a, bare - rim - wob);
+    // (one that is about to go under boils all round, further and further out)
+    float tired = uTired[i]; if (tired > 0.) hug = max(hug, step(-.35, bare - rim) * smoothstep(.62 - .3 * tired, .70 - .3 * tired, cellB.a * .5 + .5 * textureLod(uMap, q * .19 + vec2(0., uTime * .22), 1.).a + .16 * (1. - (bare - rim) / (.25 + .75 * tired))) * (1. - smoothstep(.1 + .8 * tired, .25 + .95 * tired, bare - rim - wob)) * smoothstep(0., .15, tired));
     float lee = step(far, 0.) * smoothstep(rim + .1, rim + .5, bare) * smoothstep(.40, .5, cell.a - .13 * (bare - rim) + .1);
     foam = max(foam, there * max(max(hug * step(-.35, bare - rim), lee * .8), ringed * .8));
   }
@@ -200,7 +229,7 @@ const seaColour = /* glsl */`
 
 const TEXT = {
   head: /* glsl */`varying vec2 vAt; varying float vLift; varying vec3 vSeen; uniform float uTime, uDeep, uRun; ${SAND_GLSL}`,
-  fragment: /* glsl */`uniform sampler2D uMap; uniform vec3 uShallow, uMid, uAbyss; uniform float uDrift, uShear, uDrain, uGone; uniform vec4 uStool[${STOOLS}], uRing[${RINGS}]; uniform float uTail[${STOOLS}];`,
+  fragment: /* glsl */`uniform sampler2D uMap; uniform vec3 uShallow, uMid, uAbyss; uniform float uDrift, uShear, uDrain, uGone; uniform vec4 uStool[${STOOLS}], uRing[${RINGS}]; uniform float uTail[${STOOLS}], uTired[${STOOLS}];`,
   // Each facet lies its own way, a good deal steeper than it does: that is what shows there is a swell on.
   normal: /* glsl */`{ vec3 up = normalize(cross(dFdx(vSeen), dFdy(vSeen))); up *= sign(up.y); up = normalize(vec3(up.x * 1.6, up.y, up.z * 1.6)); up = normalize(mix(up, vec3(0., 1., 0.), foam)); normal = normalize((viewMatrix * vec4(up, 0.)).xyz); }`,
   last: /* glsl */`
@@ -261,9 +290,11 @@ export class TideSea implements TidePart {
   private readonly uniforms = {
     uMap: { value: this.map }, uTime: { value: 0 }, uLevel: { value: KING.sea.low as number }, uFront: { value: 1e3 }, uDeep: { value: 0 }, uRun: { value: 0 }, uDrift: { value: 0 }, uShear: { value: -3.2 }, uDrain: { value: 0 }, uGone: { value: 0 },
     uShallow: { value: new THREE.Color('#9fbfae') }, uMid: { value: new THREE.Color('#5f8e89') }, uAbyss: { value: new THREE.Color('#2b4657') }, uSand: { value: new THREE.Color('#bba883') },
-    uStool: { value: Array.from({ length: STOOLS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uTail: { value: new Float32Array(STOOLS) }, uFoot: { value: new Float32Array(STOOLS).fill(9) }, uRing: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+    uStool: { value: Array.from({ length: STOOLS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uTail: { value: new Float32Array(STOOLS) }, uTired: { value: new Float32Array(STOOLS) }, uFoot: { value: new Float32Array(STOOLS).fill(9) }, uRing: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, 0, 0)) },
   };
   private readonly surface: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+  /** What of it there is to draw, by how high it stands. */
+  private readonly reach: readonly Reach[];
   private readonly sand: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   private readonly waves: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>;
   private readonly aWave = new THREE.InstancedBufferAttribute(new Float32Array(WAVES * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -282,6 +313,7 @@ export class TideSea implements TidePart {
     this.root.name = 'King Tide sea';
     this.surface = new THREE.Mesh(sheet(-27, 27, -26, 19, 950), painted('tide-sea', u, { ...TEXT, vertex: seaVertex, colour: seaColour }, { transparent: true }));
     this.surface.name = 'Sea'; this.surface.renderOrder = -10; this.surface.receiveShadow = true; this.surface.material.userData.waterSurface = true;
+    this.reach = tidal(this.surface.geometry);
     const beach = sheet(-31, 31, -26, 24, 90), at = beach.getAttribute('position'); for (let i = 0; i < at.count; i++) at.setY(i, sandHeight(at.getX(i), at.getZ(i))); beach.computeVertexNormals();
     this.sand = new THREE.Mesh(beach, painted('tide-sand', u, { head: `varying vec2 vAt; ${SAND_GLSL}`, vertex: 'vAt = position.xz;', fragment: `uniform sampler2D uMap; uniform vec3 uSand; uniform vec4 uStool[${STOOLS}]; uniform float uFoot[${STOOLS}];`, colour: sandColour }));
     this.sand.name = 'Sand'; this.sand.receiveShadow = true;
@@ -339,11 +371,13 @@ export class TideSea implements TidePart {
       const s = scene.stools[i], v = u.uStool.value[i], k = i * 3;
       v.x = lerp(this.was[k], this.now[k], a); v.y = lerp(this.was[k + 1], this.now[k + 1], a); v.w = lerp(this.was[k + 2], this.now[k + 2], a);
       const foot = v.w - s.tall; u.uFoot.value[i] = foot; if (foot > u.uLevel.value + .3 && foot > .2) v.z = 0; // (clear out of the water: his throne)
+      u.uTired.value[i] = s.kind === 'log' && s.state === 'whole' ? s.tired ?? 0 : 0;
       const own = this.dt > 0 ? (this.now[k] - this.was[k]) / this.dt : 0, past = (v.y > this.shear ? w.race : -w.race) - own; u.uTail.value[i] = clamp(past / 2.4, -1, 1);
     }
     // (the last place is the rock's)
     u.uStool.value[STOOLS - 1].set(KING.rock.x, KING.rock.z, KING.rock.r, KING.rock.top); u.uFoot.value[STOOLS - 1] = -6; u.uTail.value[STOOLS - 1] = clamp(-w.race / 2.4, -1, 1);
     for (const [i, g] of this.rings.entries()) u.uRing.value[i].set(g.x, g.z, lerp(g.was, g.r, a), Math.max(0, g.left));
+    const { from, count } = this.reach.find(o => u.uLevel.value <= o.level)!; this.surface.geometry.setDrawRange(from, count);
     this.sand.visible = this.deep < .97 || u.uFront.value < 500 || u.uLevel.value < 1; // (nobody sees to the bottom of the deep)
     this.lay(scene.waves, a); this.fins.present(a, u.uLevel.value, u.uTime.value, this.deep);
   }
@@ -396,6 +430,8 @@ function finShape(): THREE.BufferGeometry {
 
 /** Evenly round their loops: three round the middle stool, the rest round all of them. (Those of a loop keep one pace, or they would end in a bunch.) */
 const start = (i: number): number => i % 3 ? (i - Math.floor(i / 3) - 1) / 6 * Math.PI * 2 + .4 : i / 9 * Math.PI * 2 + .8;
+/** They keep this far from one another (m): a heap of fins is a heap, and says nothing. */
+const APART = 2.2;
 interface Fin { x: number; z: number; y: number; vx: number; vz: number; yaw: number; roll: number; shown: number; loop: number; at: number; size: number; hop: number; beat: number; side: number; dry: boolean; bite: number;
   px: number; pz: number; py: number; pyaw: number; proll: number; pshown: number; }
 class Fins {
@@ -442,15 +478,16 @@ class Fins {
         if (o.bite === 0) { o.px = o.x; o.pz = o.z; o.py = o.y; o.pyaw = o.yaw; o.proll = 0; o.pshown = 1; }
         o.bite += dt; const k = Math.min(1, o.bite / .7); o.shown = o.bite < .7 ? 1 : 0; o.vx = Math.sin(o.yaw) * 7.4; o.vz = Math.cos(o.yaw) * 7.4; o.x += o.vx * dt; o.z += o.vz * dt; o.y = Math.max(w.level, sandHeight(o.x, o.z)) - 1.2 + 1.9 * Math.sin(Math.PI * k); continue;
       }
-      const bed = sandHeight(o.x, o.z), depth = w.level - bed;
+      const bed = sandHeight(o.x, o.z), depth = depthAt(o.x, o.z, w.level, w.front);
       if (o.dry ? depth < .45 : depth < .16 && o.shown > .4) { this.flop(o, dt, bed); continue; }
       if (o.dry) { o.dry = false; o.roll = 0; }
       const speed = (o.loop ? 3.1 : 2.4) * (1 + .3 * smooth(w.race / 2));
       this.track(o.loop, o.at, scene, _a); const gap = Math.hypot(_a.x - o.x, _a.y - o.z);
       if (gap < 2.4) o.at += speed * dt / Math.max(2.5, Math.hypot(_a.x, _a.y) * .8) * (w.race > .1 ? .8 : 1);
       let dx = (_a.x - o.x) / Math.max(.4, gap) * speed, dz = (_a.y - o.z) / Math.max(.4, gap) * speed;
-      for (const s of scene.stools) if (s.state === 'whole' && s.kind === 'log') { const ox = o.x - s.at.x, oz = o.z - s.at.z, d = Math.hypot(ox, oz), room = s.r + .75; if (d < room && d > .01) { const push = (room - d) * 9; dx += ox / d * push; dz += oz / d * push; } }
-      if (scene.king.act === 'afloat' || scene.king.act === 'floatUp' || scene.king.act === 'floatBoom') { const ox = o.x - scene.king.at.x, oz = o.z - scene.king.at.z, d = Math.hypot(ox, oz); if (d < 4 && d > .01) { dx += ox / d * (4 - d) * 6; dz += oz / d * (4 - d) * 6; } }
+      for (const s of scene.stools) if (s.state === 'whole' && s.kind === 'log') { const ox = o.x - s.at.x, oz = o.z - s.at.z, d = Math.hypot(ox, oz), room = s.r + .75; if (d < room && d > .01) { const push = (room - d) * 15; dx += ox / d * push; dz += oz / d * push; } }
+      for (const other of this.all) if (other !== o && other.shown > .2) { const ox = o.x - other.x, oz = o.z - other.z, d = Math.hypot(ox, oz); if (d < APART && d > .01) { const push = (APART - d) * 4; dx += ox / d * push; dz += oz / d * push; } }
+      if (FLOATS.has(scene.king.act)) { const ox = o.x - scene.king.at.x, oz = o.z - scene.king.at.z, d = Math.hypot(ox, oz); if (d < 4 && d > .01) { dx += ox / d * (4 - d) * 6; dz += oz / d * (4 - d) * 6; } }
       const k = 1 - Math.exp(-dt * 3); o.vx += (dx - o.vx) * k; o.vz += (dz - o.vz) * k; o.x += o.vx * dt; o.z += o.vz * dt;
       const want = Math.atan2(o.vx, o.vz), turn = Math.atan2(Math.sin(want - o.yaw), Math.cos(want - o.yaw)); o.yaw += turn * (1 - Math.exp(-dt * 7)); o.roll += (clamp(-turn * .6, -.35, .35) - o.roll) * (1 - Math.exp(-dt * 6));
       // Shown as far as they are asked for, and only where there is water to hide the rest of them in.

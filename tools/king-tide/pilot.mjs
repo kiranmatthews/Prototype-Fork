@@ -6,12 +6,12 @@
 //
 // `without` takes a verb away: a fight that can still be won without it does not need it.
 
-/** How fast he runs, and flies (m/s); a stool's radius; and half of him, for what comes along at his feet (m). */
-const RUN = 9, STOOL = 2.4, CORE = .4;
+/** How fast he runs, and flies (m/s); a stool's radius; half of him, for what comes along at his feet; and how far in front of the middle of a log he waits in the race (m). */
+const RUN = 9, STOOL = 2.4, CORE = .4, FRONT = 1.2;
 /** When a jump is best made, before the thing gets to him (s): the middle of what is survived, as tools/test-king-tide.mjs measures it. */
 const BEST = { sand: .3, swell: .3, staff: .3 };
 /** Once round with the staff (s), and the rock his throne stands on. */
-const ROUND = .8, ROCK = { z: -15, r: 4.6, top: 4.8 };
+export const ROUND = .8, ROCK = { z: -16.4, r: 4.6, top: 4.8 };
 
 /** A small seeded generator, so that a run can be had again. */
 function dice(seed) {
@@ -151,15 +151,15 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     // ---- in the air --------------------------------------------------------------------------------------------------------
     function flies() {
       let to = null, wide = STOOL - .4, h = b.deck; const goal = m.to === null ? null : b.stools[m.to];
-      // (the second time his belly goes along the lane under him, he does not lose sight of it; the first time there is nothing left of him but bubbles)
-      const open = b.round === 4 ? b.open === 'navel' || b.beat === 'belly 3' : made.open === 'crown' && b.open === 'crown';
-      if (open && (m.thrown || m.him) && y > b.openAt[1] - 2.6 && !wrong(`air${m.serial}.${b.thirds}`, .5)) { to = [b.openAt[0], b.openAt[2]]; h = b.openAt[1]; wide = b.round === 4 ? 1.5 : 1.3; }
+      // (when his belly goes off along the lane under him, he does not lose sight of it; when it goes under, there is nothing left of him but bubbles)
+      const open = b.round === 4 ? b.open === 'navel' || OFF.test(b.beat) : made.open === 'crown' && b.open === 'crown';
+      if (open && (m.thrown || m.him) && y > b.openAt[1] - 2.6 && !wrong(`air${m.serial}.${b.bounces}`, .5)) { to = [b.openAt[0], b.openAt[2]]; h = b.openAt[1]; wide = b.round === 4 ? 1.5 : 1.3; }
       else if (m.ledge && b.foam < .5) { to = [clamp(x, 2.4), ROCK.z + 2.4]; h = ROCK.top; wide = 1.7; } // (right up against the throne: that stops him)
       else if (goal?.up && !(threat?.stool === goal.id && threat.left < 1.2)) to = lead(goal, falls(goal.at[1]));
       else {
         // Nowhere in particular; or that is no place to be any more. (One that is marked will do if the others are too far, and there is time to be off it again.)
         // (After the bubbles, if there are any: to a stool that is near where they go.)
-        const t = falls(b.deck), after = b.beat === 'belly 2' ? .6 : 0, o = logs.filter(o => o.up && (!bad(o) || o.id !== his && threat.left > t + .6 + react + read)).map(o => { const [ox, oz] = lead(o, t); return { ox, oz, d: Math.hypot(ox - x, oz - z) + after * Math.abs(ox - b.king[0]) + (bad(o) ? 4 : threat && o.next.includes(threat.stool) ? -1 : 0) + (Math.abs(ox) > 11 ? 5 : 0) + (falling(o.id, t) ? 4 : 0) }; }).sort((a, c) => a.d - c.d)[0];
+        const t = falls(b.deck), after = UNDER.test(b.beat) ? .6 : 0, o = logs.filter(o => o.up && (!bad(o) || o.id !== his && threat.left > t + .6 + react + read)).map(o => { const [ox, oz] = lead(o, t); return { ox, oz, d: Math.hypot(ox - x, oz - z) + after * Math.abs(ox - b.king[0]) + (bad(o) ? 4 : threat && o.next.includes(threat.stool) ? -1 : 0) + (Math.abs(ox) > 11 ? 5 : 0) + (falling(o.id, t) ? 4 : 0) }; }).sort((a, c) => a.d - c.d)[0];
         if (o) to = [o.ox, o.oz];
       }
       if (to && !(m.thrown && m.clock < m.wakes)) {
@@ -208,16 +208,19 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
         if (ready && Math.abs(x) < 3.4 && left > .3 && can.hop) { m.ledge = true; m.far = z - ROCK.z - Math.sqrt(ROCK.r ** 2 - x * x) > 5; push(clamp(x, 2.2), ROCK.z + 3.6); jump(); return done(); }
         if (leaving || left < 1) return hop([...row('far'), ...row('near').map(o => ({ ...o, side: o.side + 4 }))].filter(o => o.d < 9.4).sort((a, c) => a.side - c.side)[0]?.o);
       } else {
-        const over = row(here.row === 'moored' ? 'near' : 'far').filter(o => o.d < (left < .8 || leaving ? 9 : 7.4))[0];
+        const over = row(here.row === 'moored' ? 'near' : 'far').filter(o => o.d < (left < .8 || leaving ? 9 : 7.6))[0];
         if (over && (ready || here.row === 'moored' || left < 1.1 || leaving)) return hop(over.o);
         if (here.row === 'near' && (leaving || left < .7)) return hop(row('near').filter(o => o.d < 9.4).sort((a, c) => a.side - c.side)[0]?.o);
       }
-      if (far(here) > .7) push(here.at[0], here.at[2], .5);
+      // (he waits at the front of it, where he means to go on from)
+      if (Math.hypot(here.at[0] - x, here.at[2] - FRONT - z) > .5) push(here.at[0], here.at[2] - FRONT, .5);
       return done();
     }
     function bounces() {
       const d = near(b.openAt, me);
-      if (b.open === 'navel' && made.open === 'navel' && d < 8.2 && !wrong(`navel${b.thirds}`, 1.5) && can.hop) { m.him = true; push(b.openAt[0], b.openAt[2]); jump(); return done(); }
+      // (he is still on his way down: anybody looks where that will be, and stays where he is)
+      if (b.beat === 'topple' && here && Math.abs(here.at[0]) < 9.4) { if (far(here) > .7) push(here.at[0], here.at[2], .5); return done(); }
+      if (b.open === 'navel' && made.open === 'navel' && d < 8.2 && !wrong(`navel${b.bounces}`, 1.5) && can.hop) { m.him = true; push(b.openAt[0], b.openAt[2]); jump(); return done(); }
       // (along the rows, to one that is nearer to him: as he has him in view, or the bubbles over him)
       if (b.rock || d > 7 || here && Math.abs(here.at[0]) > 9.4) { const to = [...row('far'), ...row('near')].filter(o => o.d < 9.4).map(o => ({ o: o.o, k: near(o.o.at, made.king) })).sort((a, c) => a.k - c.k)[0]; if (to && (b.rock || !here || to.k < d - .8 || Math.abs(here.at[0]) > 9.4)) return hop(to.o); }
       return done();
@@ -228,6 +231,8 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
   return decide;
 }
 const clamp = (v, most) => Math.max(-most, Math.min(most, v));
+/** Under water on his way along the lane, or on it, belly up. */
+const UNDER = /belly [24]/, OFF = /belly [35]/;
 /** One that is still to be reckoned with. */
 const live = g => !['spun', 'flat', 'gulped', 'yelp', 'off', 'heir', 'perch'].includes(g.act);
 /** The stool he is on himself, if he is on one. */

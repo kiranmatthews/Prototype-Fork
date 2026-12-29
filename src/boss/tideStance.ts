@@ -10,6 +10,9 @@ import { shellOf, type Place, type Shell, type Surface } from './tideSurface';
 // It is our own grey body that is moved about here till it lies in the model's skin: each arm and leg by where it grows out of him, which way its
 // two halves point, how long they are, and how its hand or foot is turned; the head by its place, its turn and its size; and all of it together.
 
+/** An arm or a leg, as one would say it. */
+export const limbName = (l: Limb): string => `${l.upper.endsWith('_l') ? 'left' : 'right'} ${l.fold > 0 ? 'leg' : 'arm'}`;
+
 /** What a grey body may do to fit into a model: joints that go as one, and by which numbers. */
 interface Block {
   readonly kind: 'limb' | 'head'; readonly name: string; readonly limb?: Limb;
@@ -52,9 +55,9 @@ export class Stance {
     };
     for (const limb of limbs) {
       const a = at(limb.upper), b = at(limb.lower), c = at(limb.end), up = b.clone().sub(a), low = c.clone().sub(b), long = [up.length(), low.length()] as const; up.normalize(); low.normalize();
-      blocks.push({ kind: 'limb', name: `${limb.upper.endsWith('_l') ? 'left' : 'right'} ${limb.fold > 0 ? 'leg' : 'arm'}`, limb, from, count: LIMB, part, at: a, mid: b, end: c, up, low, long, round: [...square(up), ...square(low)] });
+      blocks.push({ kind: 'limb', name: limbName(limb), limb, from, count: LIMB, part, at: a, mid: b, end: c, up, low, long, round: [...square(up), ...square(low)] });
       const all = (id: string, ...to: [number, number][]): void => { const i = index.get(id); if (i !== undefined) goes[i] = to; };
-      for (const id of [limb.upper, limb.twist[0]]) all(id, [part, 1]); for (const id of [limb.lower, limb.twist[1]]) all(id, [part + 1, 1]); all(limb.half, [part, .5], [part + 1, .5]);
+      for (const id of [limb.upper, limb.twist[0]]) all(id, [part, 1]); for (const id of [limb.lower, limb.twist[1]]) all(id, [part + 1, 1]); all(limb.half, [part, .5], [part + 1, .5]); if (limb.ends) { all(limb.ends[0], [0, .5], [part, .5]); all(limb.ends[1], [part + 1, .5], [part + 2, .5]); }
       const end = index.get(limb.end)!; for (const i of [end, ...below[end]]) goes[i] = [[part + 2, 1]]; from += LIMB; part += 3;
     }
     const head = index.get('head'); if (head !== undefined && limbs.length) {

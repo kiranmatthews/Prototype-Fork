@@ -20,8 +20,9 @@ const REACH = 5.4, HIGH = 1.35, CROWD = 3;
 const NEXT = 9.2;
 /** How near each other two may stand; how near him one comes down; and how near him it is pushed aside (m). */
 const ROOM = 1.15, CLEAR = 1.5, TOUCH = .86;
-/** A spin takes one whose edge is this near his middle; a lunge has him when its middle is this near his body. */
-const SPIN = 1.3, BITE = .3;
+/** A spin takes one whose edge is this near his middle: that is where they stop on his stool to gather for a lunge, and whoever spins at what stands glowing beside him means it. A lunge
+ * has him when its middle is this near his body. */
+const SPIN = 1.8, BITE = .3;
 /** What a sole has of one for a stomp, and how far below its top it still counts; and what the spines have of him. */
 const SOLE = .42, DEPTH = .17, SPINES = .15;
 /** How high a landing next door throws one, how long a stool still throws whoever comes down on it (s), and how long after that it is let be. */
@@ -379,9 +380,9 @@ export class TideGroms {
    * `before`: where his feet were a step ago. */
   contact(rider: EncounterRider, before: THREE.Vector3, world: GromWorld): void {
     if (!rider.alive) return; this.f.world = world;
-    const { pool, f } = this, p = rider.position; let under: Grom | null = null;
+    const { pool, f } = this, p = rider.position, strikes = rider.spinning || rider.sliding; let under: Grom | null = null;
     for (const g of pool) {
-      const spines = g.kind === 'urchin'; if (rider.holding || !this.open(g) || g.act === 'climb' && g.t < g.span * .7 || spines && rider.spinning) continue;
+      const spines = g.kind === 'urchin'; if (rider.holding || !this.open(g) || g.act === 'climb' && g.t < g.span * .7 || spines && strikes) continue;
       if (crossesMovingTop(g.box, g.was, before, p, spines ? SPINES : SOLE, spines ? .05 : DEPTH) && (!under || g.box.max.y > under.box.max.y)) under = g;
     }
     if (under?.kind === 'grom') { f.tell('gromFlat', under.at, 1); under.flatten(f); rider.stomped(); rider.takedown(true); return; }
@@ -390,7 +391,7 @@ export class TideGroms {
       if (under.act !== 'climb' && under.calm <= 0 && !rider.guarded) { rider.kill('contact', _a.copy(under.at).setY(under.at.y + .8)); return; }
       rider.bounce(14);
     }
-    if (rider.spinning) for (const g of pool) if (this.open(g) && flat(g.at, p) - GROM_HALF < SPIN && g.at.y < p.y + 1.9 && g.box.max.y > p.y - .3) this.spin(g, rider);
+    if (strikes) for (const g of pool) if (this.open(g) && flat(g.at, p) - GROM_HALF < SPIN && g.at.y < p.y + 1.9 && g.box.max.y > p.y - .3) this.spin(g, rider);
     if (rider.guarded) return;
     enemyHurtBox(_hurt, _hull.setFromCenterAndSize(_a.copy(p).setY(p.y + HULL.y / 2), HULL));
     for (const g of pool) {

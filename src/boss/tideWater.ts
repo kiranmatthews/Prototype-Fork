@@ -43,8 +43,9 @@ export class TideWater {
   private leaves = false;
 
   constructor(level: Level) {
-    // (the only mover that is not a log, and so has no name of its own)
-    this.bar = level.movers.find(m => m.mesh.name === 'moving platform') ?? null;
+    // (a plain box of a mover has no name of its own: it is the widest of them, whatever else is put on the beach in the editor)
+    const wide = ({ mesh: { geometry: g } }: Level['movers'][number]): number => { if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox!.max.x - g.boundingBox!.min.x; };
+    this.bar = level.movers.filter(m => m.mesh.name === 'moving platform').sort((a, b) => wide(b) - wide(a))[0] ?? null;
   }
 
   get sand(): THREE.Object3D | null { return this.bar?.mesh ?? null; }
@@ -74,7 +75,7 @@ export class TideWater {
 
   /** A ring from here, its front already `r` out, and no further than `reach`. */
   ring(kind: WaveState['kind'], x: number, z: number, r = 1, reach: number = WAVES[kind].reach): void { this.waves.push({ id: ++this.ids, kind, x, z, r, ...WAVES[kind], reach }); }
-  /** Has this one's front reached a body so wide, this far from where it began: once, and only once. */
+  /** Has this one's front reached a body so wide, this far from where it began, and has not been spent on him yet. (Whoever is met by it, or has let it by, spends it: `spend`.) */
   meets(w: WaveState, d: number, half: number): boolean {
     if (!w.hurts || this.met.has(w.id) || w.r < d - half || w.r - w.deep > d + half) return false;
     return true;

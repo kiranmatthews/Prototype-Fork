@@ -13,6 +13,9 @@ export const RIGS: readonly RigSpec[] = [KING_RIG, STAFF_RIG, BAND_RIG, ...PIECE
 
 /** How far over the water he is wet (m), and how long it takes him to dry (s); and how white a blow makes him, and how fast that goes (per second). */
 const SPLASH = .3, DRIES = 14, WHITE = .32, FADES = 8;
+/** His staff is hot for as long as it hurts, which is while it goes round: how long before that it begins to glow (s), how much of its own colour is gone then, and the two oranges it
+ * beats between, those of everything here that hurts. */
+const HOT = { warms: .55, all: .88, low: [1, .17, .006], high: [1, .3, .03] } as const;
 /** What of him is open lights up in the colour of a chance: how far round it (m), and how brightly. */
 const OPENS = { r: 2.1, light: .85 };
 
@@ -41,7 +44,7 @@ export class TideKing implements TidePart {
   private step(dt: number, scene: TideScene, first: boolean): void {
     const { king: k, water } = scene, { rig, staff, slot: { flash }, line } = this; this.root.visible = k.shown;
     const cut = this.actor.step(dt, scene, first);
-    staff.shown = k.staff !== 'gone' || this.actor.adrift; staff.step(dt, rig, cut); this.crown.step(dt, rig, scene, first, cut); this.heap.step(dt, scene, k.act === 'heap' ? snore(k.t) : 0, first);
+    staff.shown = k.staff !== 'gone' || this.actor.adrift; staff.step(dt, rig, cut); this.heats(scene); this.crown.step(dt, rig, scene, first, cut); this.heap.step(dt, scene, k.act === 'heap' ? snore(k.t) : 0, first);
     // (what is a line round his middle when he stands in it was one round his chest when he sat)
     const soles = rig.set.p[rig.set.id('pelvis')].y - KING_MEASURES.hips; if (first) this.soaked = line.z = 0;
     if (water.level > k.at.y - .05) { this.soaked = Math.max(this.soaked, water.level - soles + SPLASH); line.z = 1; } else if ((line.z = Math.max(0, line.z - dt / DRIES)) === 0) this.soaked = 0;
@@ -51,6 +54,12 @@ export class TideKing implements TidePart {
     const shows = k.open === 'no' ? 0 : OPENS.light * (k.openFor > 0 && k.openFor < .6 ? .55 + .45 * Math.sin(scene.time * 30) : .7 + .3 * Math.sin(scene.time * 9));
     this.open.w = first ? shows : this.open.w + THREE.MathUtils.clamp(shows - this.open.w, -dt * 9, dt * 9);
     flash.w = first ? 0 : scene.events.some(e => e.kind === 'hit') ? WHITE : Math.max(0, flash.w - FADES * WHITE * dt);
+  }
+
+  /** Orange from the one step to the other in which it can hurt; and by the end of his winding up it is nearly that already, so that nobody has to be hit to know. */
+  private heats({ king: { act, t, span }, time }: TideScene): void {
+    const heat = act === 'sweep' ? 1 : act === 'sweepUp' ? THREE.MathUtils.smoothstep(t, span - HOT.warms, span) * .85 : 0, beat = heat * (.5 + .5 * Math.sin(time * 34)), { low, high } = HOT;
+    this.staff.slot.flash.set(low[0], low[1] + (high[1] - low[1]) * beat, low[2] + (high[2] - low[2]) * beat, HOT.all * heat);
   }
 
   present(alpha: number): void {

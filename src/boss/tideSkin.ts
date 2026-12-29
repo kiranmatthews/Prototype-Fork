@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BoneSet, TIDE_CONTRACT, type JointSpec, type RigPlan } from './tideBones';
 import { SkinBuilder, rigPlan, tideGrey, tidePaint, type RigSpec } from './tideProxy';
@@ -24,26 +24,34 @@ export interface SkinReport {
   meshes: number; triangles: number;
   /** Bones the file has not; and bones it has that the rig has not. */
   readonly missing: string[]; readonly extra: string[];
+  /** It has no bones, or somebody else's: no skin of this rig, but a model that may be fitted to it. `unbound`: our joints are all in it, and its mesh does not hang on them. */
+  foreign: boolean; unbound: boolean;
+  /** Meshes of it that hang on no joint, and are left out. */ readonly stiff: string[];
 }
 /** A mesh of a skin, ready to be bound: whose points are numbered by OUR bones. */
 export interface FittedMesh { readonly name: string; readonly geometry: THREE.BufferGeometry; readonly material: THREE.Material | THREE.Material[]; readonly bind: THREE.Matrix4 }
 
 /** Hangs a skinned file on a rig by the names of its joints. Reads the file; changes nothing in it. */
-export function fitSkin(plan: RigPlan, gltf: Pick<GLTF, 'scene'> & { parser?: GLTF['parser'] }): { report: SkinReport; meshes: FittedMesh[] } {
-  const report: SkinReport = { ok: true, errors: [], warnings: [], meshes: 0, triangles: 0, missing: [], extra: [] }, meshes: FittedMesh[] = [], found: THREE.SkinnedMesh[] = [], seen = new Set<string>(), used = new Set<string>();
-  const wrong = (what: string): void => { report.ok = false; report.errors.push(what); };
-  gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) found.push(o as THREE.SkinnedMesh); });
-  if (!found.length) wrong('there is no skinned mesh in the file');
+export function fitSkin(plan: RigPlan, gltf: Pick<GLTF, 'scene'> & { parser?: GLTF['parser']; userData?: GLTF['userData'] }): { report: SkinReport; meshes: FittedMesh[] } {
+  const report: SkinReport = { ok: true, errors: [], warnings: [], meshes: 0, triangles: 0, missing: [], extra: [], foreign: false, unbound: false, stiff: [] }, { stiff } = report, meshes: FittedMesh[] = [], found: THREE.SkinnedMesh[] = [], seen = new Set<string>(), used = new Set<string>();
+  const wrong = (what: string): void => { report.ok = false; report.errors.push(what); }, many = (n: number, what: string): string => `${n.toLocaleString('en-US')} ${what}${n === 1 ? '' : 's'}`;
+  gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).skeleton) found.push(o as THREE.SkinnedMesh); else if ((o as THREE.Mesh).isMesh) stiff.push(o.name || 'a mesh'); });
   const contract = rootNote(gltf.scene); if (contract !== null && contract < TIDE_CONTRACT) report.warnings.push(`made for contract ${contract}, this is ${TIDE_CONTRACT}: export the bind pose again`);
   const placeOf = (id: string): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(plan.bind.get(id)!);
   const known = plan.table.filter(s => s.kind !== 'root').length;
+  if (!found.length) {
+    const names = new Set<string>(); gltf.scene.traverse(o => { names.add(written(o, gltf.parser)); }); report.foreign = true; report.unbound = plan.table.filter(s => names.has(s.id)).length >= Math.min(6, known);
+    wrong(report.unbound && stiff.length ? `our joints are in the file, but ${stiff.slice(0, 3).join(', ')} is not bound to them` : 'there is no skinned mesh in the file');
+  } else if (stiff.length) report.warnings.push(`${stiff.slice(0, 4).join(', ')} ${stiff.length === 1 ? 'is' : 'are'} in the file and not bound to any joint: ${stiff.length === 1 ? 'it is' : 'they are'} left out`);
+  // (as three reads a file it gives each point without weights to the first joint: `counting` has been there before it)
+  let bare = Number(gltf.userData?.bare ?? 0); const first = found[0]?.skeleton.bones[0], stuck = new Map<string, number>();
   for (const src of found) {
     const label = src.name || 'a mesh', { bones, boneInverses } = src.skeleton, names = bones.map(b => written(b, gltf.parser)), SI = src.geometry.getAttribute('skinIndex'), SW = src.geometry.getAttribute('skinWeight');
     if (!SI || !SW) { wrong(`${label}: its points have no weights`); continue; }
     for (const n of names) if (plan.index.has(n)) seen.add(n);
     // Where each joint stood when the mesh was bound, in the mesh's own space; and the one move, turn and scale that takes those places to ours.
     const stood = boneInverses.map(m => new THREE.Matrix4().copy(m).invert()), mine = names.map((_n, j) => j).filter(j => plan.index.has(names[j]));
-    if (mine.length < Math.min(6, known)) { wrong(`${label}: only ${mine.length} of its joints have names this rig knows (${names.slice(0, 4).join(', ')} ...)`); continue; }
+    if (mine.length < Math.min(6, known)) { report.foreign = true; wrong(`${label}: only ${mine.length} of its joints have names this rig knows (${names.slice(0, 4).join(', ')} ...)`); continue; }
     let bind = alike(mine.map(j => plan.bind.get(names[j])!.clone().multiply(boneInverses[j])));
     if (!bind) {
       const found = similarity(mine.map(j => new THREE.Vector3().setFromMatrixPosition(stood[j])), mine.map(j => placeOf(names[j])), 1 / stood[mine[0]].getMaxScaleOnAxis()); bind = found.matrix;
@@ -55,36 +63,51 @@ export function fitSkin(plan: RigPlan, gltf: Pick<GLTF, 'scene'> & { parser?: GL
     if (moved.length) wrong(`${label}: ${moved.length} joint${moved.length > 1 ? 's' : ''} moved from the bind pose: ${moved.slice(0, 4).map(m => `${m.n} by ${(m.d * 100).toFixed(1)} cm`).join(', ')}`);
     const near = (j: number, is: (id: string) => boolean): JointSpec | undefined => plan.table.find(s => (s.kind === 'bone' || s.kind === 'vol') && !names.includes(s.id) && is(s.id) && placeOf(s.id).distanceTo(at[j]) < MOVED);
     // Every joint of the file to one of ours. One of the artist's own rides on whatever of ours it hangs from.
-    const to = names.map((n, j) => {
+    const renamed: string[] = [], to = names.map((n, j) => {
       const own = plan.index.get(n); if (own !== undefined) { if (carries.has(j)) used.add(n); return own; }
-      if (!carries.has(j)) return 0;
+      if (!carries.has(j) || n === NOBODY) return 0;
       const like = near(j, s => plain(s) === plain(n)) ?? near(j, () => true);
-      if (like) { wrong(`${label}: ${n} looks like ${like.id}, renamed`); return plan.index.get(like.id)!; }
+      if (like) { renamed.push(`${n} looks like ${like.id}, renamed`); seen.add(like.id); used.add(like.id); return plan.index.get(like.id)!; }
       let up = bones[j].parent; while (up && !plan.index.has(written(up, gltf.parser))) up = up.parent;
-      if (!up) { wrong(`${label}: ${n} carries skin and hangs from nothing this rig has`); return 0; }
+      if (!up) { wrong(`${label}: ${n} carries skin and hangs from nothing this rig has`); return NOWHERE; }
       const host = written(up, gltf.parser); if (!report.extra.includes(n)) { report.extra.push(n); report.warnings.push(`${n} is not one of ours: it rides on ${host}`); }
       return plan.index.get(host)!;
     });
-    const J = new Uint16Array(SI.count * 4), W = new Float32Array(SI.count * 4); let loose = 0;
+    if (renamed.length) wrong(`${label}: ${renamed.slice(0, 4).join('; ')}${renamed.length > 4 ? `; and ${renamed.length - 4} more like that` : ''}`);
+    const J = new Uint16Array(SI.count * 4), W = new Float32Array(SI.count * 4), nobody = names.indexOf(NOBODY);
     for (let i = 0; i < SI.count; i++) {
       let sum = 0; for (let k = 0; k < 4; k++) sum += SW.getComponent(i, k);
-      if (sum < .5) { loose++; W[i * 4] = 1; continue; }
-      for (let k = 0; k < 4; k++) { J[i * 4 + k] = to[SI.getComponent(i, k)]; W[i * 4 + k] = SW.getComponent(i, k) / sum; }
+      if (sum < .5 || (nobody >= 0 && SI.getX(i) === nobody)) { bare++; W[i * 4] = 1; continue; }
+      let still = 0, on = 0; for (let k = 0; k < 4; k++) { const j = to[SI.getComponent(i, k)], w = SW.getComponent(i, k) / sum; if (j === NOWHERE) continue; J[i * 4 + k] = j; W[i * 4 + k] = w; if (w && /root|socket/.test(plan.table[j].kind)) { still += w; on = j; } }
+      if (still > .5) stuck.set(plan.table[on].id, (stuck.get(plan.table[on].id) ?? 0) + 1);
     }
-    if (loose) wrong(`${label}: ${loose} point${loose > 1 ? 's have' : ' has'} no weights`);
     if (src.geometry.getAttribute('skinWeight_1') ?? src.geometry.getAttribute('weights_1')) report.warnings.push(`${label}: more than four bones on a point; the rest are left out`);
     const geometry = src.geometry.clone(); geometry.setAttribute('skinIndex', new THREE.BufferAttribute(J, 4)); geometry.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
     report.meshes++; report.triangles += (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
     meshes.push({ name: label, geometry, material: src.material, bind });
   }
-  if (report.triangles > TRIANGLES) wrong(`${report.triangles} triangles: ${TRIANGLES} is the most a model may have`);
+  if (bare) { wrong(`${many(bare, 'point')} ${bare === 1 ? 'has' : 'have'} no weights: each has to belong to a joint`); if (first) stuck.delete(written(first, gltf.parser)); }
+  for (const [id, n] of stuck) wrong(`${many(n, 'point')} ${n === 1 ? 'hangs' : 'hang'} on ${id}: nothing may be painted to the root or to a socket`);
+  if (report.triangles > TRIANGLES) wrong(`${many(report.triangles, 'triangle')}: ${TRIANGLES.toLocaleString('en-US')} is the most a model may have`);
   if (found.length) for (const s of plan.table) if (s.kind === 'bone' || s.kind === 'vol') { if (!seen.has(s.id)) report.missing.push(s.id); }
   if (report.missing.length) report.warnings.push(`not in the file: ${report.missing.slice(0, 8).join(', ')}${report.missing.length > 8 ? ` and ${report.missing.length - 8} more` : ''}`);
   const idle = plan.table.filter(s => s.kind === 'vol' && seen.has(s.id) && !used.has(s.id)).map(s => s.id);
-  if (idle.length) report.warnings.push(`nothing is painted to ${idle.join(', ')}: it will not squash there`);
+  if (idle.length) report.warnings.push(`nothing is painted to ${idle.slice(0, 8).join(', ')}${idle.length > 8 ? ` and ${idle.length - 8} more` : ''}: it will not squash there`);
   if (!report.ok) { for (const m of meshes) m.geometry.dispose(); meshes.length = 0; }
   return { report, meshes };
 }
+/** What Blender hangs those points on that nobody has painted: a joint of its own, of this name. */
+const NOBODY = 'neutral_bone', NOWHERE = -1;
+/** Counts the points of a file that have no weights, before three makes them the first joint's and nobody can tell any more. */
+const counting = (parser: GLTFParser): GLTFLoaderPlugin => {
+  let bare = 0; return { name: 'TIDE_bare', beforeRoot: async () => {
+    const { meshes = [] } = parser.json as { meshes?: { primitives: { attributes: Record<string, number> }[] }[] };
+    for (const at of new Set(meshes.flatMap(m => m.primitives.map(p => p.attributes.WEIGHTS_0)))) if (at !== undefined) {
+      const w = await parser.getDependency('accessor', at) as THREE.BufferAttribute; for (let i = 0; i < w.count; i++) if (!(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) > 1e-4)) bare++;
+    }
+  }, afterRoot: async gltf => { gltf.userData.bare = bare; } };
+};
+const loader = (): GLTFLoader => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(counting);
 
 /** A joint's name as the file has it: three takes the dots out, and adds a number to one it has met before. */
 function written(o: THREE.Object3D, parser?: GLTF['parser']): string {
@@ -162,7 +185,7 @@ function suited(material: THREE.Material): THREE.Material {
 }
 
 /** Read a skin's bytes. */
-export async function readSkin(bytes: ArrayBuffer): Promise<GLTF> { return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, ''); }
+export async function readSkin(bytes: ArrayBuffer): Promise<GLTF> { return loader().parseAsync(bytes, ''); }
 
 const complained = new Set<string>();
 /** Said once, however many of a kind have the same thing wrong with them. */
@@ -196,7 +219,7 @@ export class SkinSlot {
   private async fetch(url: string): Promise<void> {
     try {
       const file = await files.take(url, async () => {
-        const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url.includes(':') ? url : `${import.meta.env.BASE_URL}${url}`); return { gltf, ...fitSkin(this.set.plan, gltf) };
+        const gltf = await loader().loadAsync(url.includes(':') ? url : `${import.meta.env.BASE_URL}${url}`); return { gltf, ...fitSkin(this.set.plan, gltf) };
       });
       if (this.gone) return;
       this.report = file.report; if (file.report.ok) this.put(file.meshes); else complain(`${url} does not fit ${this.spec.id}: ${file.report.errors.join('; ')}`);

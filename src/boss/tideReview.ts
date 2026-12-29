@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { CONST } from '../tuning';
-import { fit, LOST, nudged, place, readLoose, still, type Fitted, type Loose, type Nudge, type Placed } from './tideFit';
-import { archive, bindFile, bindName, measured, portraits, skinFile, together } from './tideHandoff';
+import { fit, nudged, PAINTED, place, readLoose, still, type Fitted, type Loose, type Nudge, type Placed, type Sheet } from './tideFit';
+import { archive, bindFile, bindName, cut, measured, portraits, skinFile, together } from './tideHandoff';
 import { rigPlan, tideGrey, type RigSpec } from './tideProxy';
 import { GROM_SHEETS, KING_SHEETS, ReviewFight, SAYS, THING_SHEETS } from './tideReviewScenes';
 import { PARTS, ReviewStage, VIEWS, whose, type Overlay, type PageShot, type PartName, type View } from './tideReviewStage';
-import { handoff, LIMIT, role } from './tideRigNotes';
+import { amount, handoff, LIMIT, role } from './tideRigNotes';
 import { fitSkin, greyBody, readSkin, TIDE_SKINS, type SkinReport } from './tideSkin';
-import { strain, type Moment } from './tideStrain';
+import { faults, lies, sheetOf, strain, type Moment } from './tideStrain';
 import { shellOf } from './tideSurface';
 
 // THE REVIEW PAGE (tools/king-tide/rig-review.html): every rig of King Tide's fight as it is bound and in all it does; its bind pose and its pictures to take out;
 // and a model to put on it, with bones or without, worn at once by the same road the game takes. It is worked from its panels, from its address, and from
-// tools/king-tide/shoot.mjs by way of `window.__tide`. What is seen is in tideReviewStage.ts.
+// tools/king-tide/shoot.mjs by way of `window.__tide`. What is seen is in tideReviewStage.ts. What can be reviewed is what `reviewed` lists.
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T, pick = (id: string): HTMLSelectElement => $<HTMLSelectElement>(id),
   tick = (id: string): HTMLInputElement => $<HTMLInputElement>(id), dt = CONST.fixedStep;
@@ -23,6 +23,11 @@ const stage = new ReviewStage($<HTMLCanvasElement>('view-canvas'), $('labels')),
 let driven = query.has('part');
 
 interface Rig { readonly spec: RigSpec; readonly part: PartName }
+/** Everything that takes a skin, as it is offered in the list at the top of the page: every rig, and the part of the fight it is seen in. Something without bones that a model may take the place of
+ * would be another kind of line in here, with its own way out (a grey GLB, pictures) and its own way in. */
+const reviewed = async (): Promise<Rig[]> => stage.rigs();
+/** Where one has been sent to look, till one goes elsewhere. */
+let aim: Pick<PageShot, 'turn' | 'down' | 'far' | 'focus'> | null = null;
 let rigs: Rig[] = [], mine: Rig | null = null, chain: string[] = [], playing = false, last = 0, left = 0, busy = false;
 /** The act a rig is best seen in, where it is not the first. */
 const SHOWN: Readonly<Record<string, string>> = { staff: 'slamUp', heap: 'wake', band: 'crowned', hat_urchin: 'crouch', stool: 'struck', throne_log: 'spunOut', coconut: 'coconut' };
@@ -37,7 +42,12 @@ const wrong = (error: unknown): string => {
 const breath = (): Promise<void> => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)));
 /** At work on a model: neither another one nor another rig is taken on till that is done. */
 const works = (on: boolean): void => { busy = on; $('model').setAttribute('aria-busy', String(on)); $('model').inert = pick('rig').disabled = on; };
+/** So many of something, in words. */
+const count = (n: number, one: string, more = `${one}s`): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`;
 const save = (name: string, data: Blob): void => { const a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(data); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
+const lower = (text: string): string => text.replace(/^./, c => c.toLowerCase());
+/** Its pictures are to be for a generator: with its arms up, if it has any, and without eyes. */
+const opened = (): boolean => pick('stance').hidden || pick('stance').value === 'open';
 const line = (id: string): string => `${id}: 'enemies/king-tide/${id}.glb',`;
 
 // ---- what is looked at
@@ -47,11 +57,11 @@ const sheets = (part: PartName): Readonly<Record<string, unknown>> => part === '
 const parts = (r: Rig): string => !tick('scenery').checked ? r.part : r.part === 'king' ? Object.keys(PARTS).join() : r.part === 'grom' ? 'grom,props,sea,marks,fx' : 'props,sea,marks,fx';
 const asked = (): PageShot => {
   const view = pick('view').value as View, r = mine!;
-  return { part: tick('bind').checked ? r.part : parts(r), act: pick('act').value, then: chain, view, bind: tick('bind').checked, rig: r.spec.id, on: view === 'game' ? undefined : r.spec.id,
+  return { part: tick('bind').checked ? r.part : parts(r), alone: !tick('scenery').checked, act: pick('act').value, then: chain, view, bind: tick('bind').checked, rig: r.spec.id, on: view === 'game' ? undefined : r.spec.id,
     only: r.spec.id === 'hat_urchin' ? 'urchin' : 'grom',
     span: num('span'), count: num('count'), yaw: num('yaw'), round: num('round'), crown: num('crown'), side: num('side') === -1 ? -1 : 1, far: num('far'), fov: num('fov'),
     // (a log among logs is seen from above, or not at all)
-    down: num('down') ?? (r.part === 'props' && view === 'close' ? 36 : undefined) };
+    down: num('down') ?? (r.part === 'props' && view === 'close' ? 36 : undefined), ...aim };
 };
 async function go(t = 0, run = playing): Promise<void> {
   if (!mine) return; driven = false; stage.free = true; let said = ''; try { said = await stage.set({ ...asked(), t }); } catch (error) { said = wrong(error); } if (said === 'overtaken') return;
@@ -68,12 +78,12 @@ function card(): void {
 }
 
 function about(): void {
-  const { spec } = mine!, n = handoff(spec.id), count = (k: string): number => spec.joints.filter(j => role(j) === k).length, list = $('about'),
-    many = (k: number, one: string, more = `${one}s`): string => k ? `${k} ${k === 1 ? one : more}` : '',
+  const { spec } = mine!, n = handoff(spec.id), of = (k: string): number => spec.joints.filter(j => role(j) === k).length, list = $('about'),
     rows: [string, string][] = [['Triangles', `${n.budget.toLocaleString('en-US')} is what to ask for; ${LIMIT.toLocaleString('en-US')} at the most`],
-      ['Joints', [many(count('bone') + 1, 'bone'), many(count('leaf'), 'leaf', 'leaves'), many(count('socket'), 'socket')].filter(Boolean).join(', ')], ['Squashes', n.squash], ['Holds', n.holds],
+      ['Pictures', n.above ? 'One is enough: three-quarter, which looks down on it.' : 'Four, from its sheet: front, left, back, right.'],
+      ['Joints', ([['bone', of('bone') + 1], ['leaf', of('leaf'), 'leaves'], ['socket', of('socket')]] as const).filter(([, k]) => k).map(([one, k, more]) => count(k, one, more)).join(', ')], ['Squashes', n.squash], ['Holds', n.holds],
       ['Seen', n.seen + (n.many > 1 ? ` Up to ${n.many} at once.` : '')]];
-  if (n.own.length) rows.push(['By themselves', `${[...new Set(n.own.map(j => said(j).replace(/^(left|right) /, '')))].join(', ')}: they move only if they are separate things.`]);
+  if (n.own.length) rows.push(['By themselves', `${[...new Set(n.own.map(j => said(j).replace(/^(left|right) /, '')))].join(', ')}: they move only if they are separate things.${n.eyes.length ? ' A face without eyes is given ours.' : ''}`]);
   if (n.apart) rows.push(['Goes to pieces', n.apart.length ? 'A model of one piece is cut up for it; the raw faces inside are ours.' : 'Every thing on it falls by itself: model them apart.']);
   list.replaceChildren(...rows.flatMap(([a, b]) => { const term = document.createElement('dt'), dd = document.createElement('dd'); term.textContent = a; dd.textContent = b; return [term, dd]; }));
 }
@@ -88,15 +98,16 @@ function links(): void {
   }));
 }
 async function choose(id: string, act?: string | null): Promise<void> {
-  mine = rigs.find(r => r.spec.id === id) ?? rigs[0]; pick('rig').value = mine.spec.id; about(); acts(act); guestShown(); await go(num('t') ?? 0, num('t') === undefined);
+  aim = null; mine = rigs.find(r => r.spec.id === id) ?? rigs[0]; pick('rig').value = mine.spec.id; about(); acts(act); guestShown(); await go(num('t') ?? 0, num('t') === undefined);
 }
 
 /** A joint's name as one would say it. */
 const said = (id: string): string => {
-  const side = /_l(_|$)/.test(id) ? 'left ' : /_r(_|$)/.test(id) ? 'right ' : '';
-  return side
-    + id.replace(/_(l|r)(?=_|$)|_vol|_twist|_\d+/g, '').replace(/squint/, 'lower lid').replace(/upperarm/, 'upper arm').replace(/lowerarm/, 'forearm').replace(/^chunk.*/, 'a wedge').replace(/^floats.*/, 'floats').replace(/_/g, ' ');
+  const side = /_l(_|$)/.test(id) ? 'left ' : /_r(_|$)/.test(id) ? 'right ' : '', name = id.replace(/_(l|r)(?=_|$)|_vol|_twist|_\d+/g, '');
+  return side + (NAMED[name] ?? name.replace(/_/g, ' '));
 };
+const NAMED: Readonly<Record<string, string>> = { squint: 'lower lid', upperarm: 'upper arm', lowerarm: 'forearm', index: 'first finger', middle: 'middle finger', ring: 'last finger', ball: 'front of the foot', spine: 'trunk', chest: 'chest', neck: 'neck', sail_f: 'front of the sail', sail_s: 'side of the sail',
+  sail_t: 'side of the sail', sail_b: 'back of the sail', floats_c: 'floats', brim_f: 'front of the brim', brim_b: 'back of the brim', brim: 'side of the brim', spines_b: 'spines', piece: 'middle of it', piece_root: 'foot of it', staff: 'pole', staff_root: 'foot of it', band_root: 'band', hat_root: 'middle of it', root: 'ground', tail: 'tail' };
 
 // ---- a model that is put on
 
@@ -104,7 +115,8 @@ const said = (id: string): string => {
 interface Guest {
   readonly name: string; readonly gltf: GLTF;
   /** Without bones: what it is, where it was found to lie, how it has been helped, and what was made of it. */
-  readonly loose: Loose | null; placed: Placed | null; nudge: Nudge; fitted: Fitted | null; bend: boolean; eyes: boolean;
+  readonly loose: Loose | null; placed: Placed | null; nudge: Nudge; fitted: Fitted | null; bend: boolean;
+  /** Our eyes are to be in it, or not; not said, the fitting sees whether it has any. */ eyes?: boolean;
   /** The file the game takes, and where the page keeps it. */ bytes: ArrayBuffer | null; url: string; worn: boolean;
   /** What is to be said of it. */ lines: Line[];
 }
@@ -112,24 +124,26 @@ interface Line { readonly kind: '' | 'odd' | 'bad'; readonly text: string; /** S
 const guests = new Map<string, Guest>(), moments = new Map<string, readonly Moment[]>();
 
 /** To where a model is spoken of, beside the picture; on a small screen that is under it, and nothing is moved about. */
-const look = (): void => { if (innerWidth > 820) $('drop').scrollIntoView({ block: 'start' }); };
+const look = (): void => { if (innerWidth <= 820) return; const drop = $('drop'), aside = drop.closest('aside')!; aside.scrollTop += drop.getBoundingClientRect().top - aside.getBoundingClientRect().top - 46; };
 /** The parts a rig is seen in. */
 const within = (r: Rig): PartName[] => r.spec.id === 'band' ? ['king', 'grom'] : [r.part];
 async function bring(name: string, bytes: ArrayBuffer, asLoose = false): Promise<void> {
-  if (!mine || busy) return; works(true); const { spec } = mine; ($('model').parentElement as HTMLDetailsElement).open = true; look(); if (guests.get(spec.id)?.worn) await stage.remake(within(mine));
+  if (!mine || busy) return; works(true); const { spec, part } = mine; ($('model').parentElement as HTMLDetailsElement).open = true; look(); if (guests.get(spec.id)?.worn) await stage.remake(within(mine));
   off(spec.id); report([{ kind: '', text: `Reading ${name} …` }]); await breath();
   try {
-    const gltf = await readSkin(bytes.slice(0)), tried = fitSkin(rigPlan(spec), gltf); for (const m of tried.meshes) m.geometry.dispose();
-    const { report: r } = tried, foreign = !r.ok && r.errors.every(e => /no skinned mesh|only \d+ of its joints/.test(e));
-    if (!foreign && !asLoose) {
-      const guest: Guest = { name, gltf, loose: null, placed: null, nudge: still(), fitted: null, bytes, url: '', worn: false, bend: false, eyes: false,
-        lines: [...size(gltf, r.triangles, spec), ...tries(name, bytes, gltf, r)] };
-      guests.set(spec.id, guest);
-      if (r.ok) { guest.lines.unshift({ kind: '', text: 'It is rigged to these joints, and fits: the game takes it as it is.' }); await wear(guest); }
+    const gltf = await readSkin(bytes.slice(0)), tried = fitSkin(rigPlan(spec), gltf), sheets = tried.meshes.map(sheetOf); for (const m of tried.meshes) m.geometry.dispose(); const { report: r } = tried;
+    if (!r.foreign && !asLoose) {
+      const guest: Guest = { name, gltf, loose: null, placed: null, nudge: still(), fitted: null, bytes, url: '', worn: false, bend: false, lines: size(gltf, r.triangles, spec) }; guests.set(spec.id, guest);
+      if (r.ok) {
+        const own = guest.lines, seen = await rehearsed(spec, part, text => { report([...own, { kind: '', text }]); }), lie = lies(spec, sheets), wrong = faults(spec, lie), whole = !r.stiff.length && !wrong.some(f => f.bad);
+        guest.lines = [...(whole ? [{ kind: '' as const, text: lie.grey === 'alone' ? 'This is our own grey body, as it went out: the game takes it as it is.' : 'It is rigged to these joints, and fits: the game takes it as it is.' }] : []), ...own,
+          ...wrong.map(({ bad, text }) => ({ kind: bad ? 'bad' as const : 'odd' as const, text })), ...tries(name, bytes, gltf, r),
+          ...(whole && lie.grey !== 'alone' ? tears(spec, sheets, seen, 'Under the arms that is because some points of the arm go with the body, or the other way about: Data Transfer takes the nearest face, and there that is often the wrong one. Paint the inner side of the arm to the arm alone.') : [])]; await wear(guest);
+      } else guest.lines.push(...tries(name, bytes, gltf, r));
     } else {
-      const loose = readLoose(gltf), triangles = loose.F.length / 3,
-        guest: Guest = { name, gltf, loose, placed: null, nudge: still(), fitted: null, bytes: null, url: '', worn: false, bend: true, eyes: false, lines: size(gltf, triangles, spec) };
-      guests.set(spec.id, guest);
+      const loose = readLoose(gltf), triangles = loose.F.length / 3, guest: Guest = { name, gltf, loose, placed: null, nudge: still(), fitted: null, bytes: null, url: '', worn: false, bend: true, lines: size(gltf, triangles, spec) }; guests.set(spec.id, guest);
+      // (whoever has weighted it means to have it worn with his weights)
+      if (r.unbound) guest.lines.push({ kind: 'bad', text: 'Our joints are in the file, but its mesh does not hang on them, and so the weights painted on it are lost: it has been fitted here as a model without bones. In Blender: select the mesh, then the armature, Ctrl+P, Armature Deform; and export again with Skinning on.' });
       if (triangles <= LIMIT) { report([...guest.lines, { kind: '', text: 'Finding its place …' }]); await breath(); guest.placed = place(spec, loose); await dress(guest); }
     }
   } catch (error) { off(spec.id); guestShown(); report([{ kind: 'bad', text: `${name}: ${wrong(error)}` }]); look(); await go(0, true); works(false); return; }
@@ -140,69 +154,75 @@ function tries(name: string, bytes: ArrayBuffer, gltf: GLTF, r: SkinReport): Lin
   const names = new Set<string>(), out: Line[] = []; gltf.scene.traverse(o => { if ((o as THREE.Bone).isBone) names.add(o.name); });
   const knows = (x: Rig): number => x.spec.joints.filter(j => names.has(j.id)).length, best = rigs.reduce((a, b) => knows(b) > knows(a) ? b : a, mine!);
   if (best !== mine) return [{ kind: 'bad', text: `Its joints are those of another rig: ${best.spec.name}. Choose that one, and give it this file again.`, go: { name: 'Go to it', run: () => { void choose(best.spec.id); } } }];
-  const strange = r.warnings.filter(w => /is not one of ours/.test(w)); for (const text of r.errors) if (!/triangles/.test(text)) out.push({ kind: 'bad', text });
-  for (const text of r.warnings) if (!strange.includes(text)) out.push({ kind: 'odd', text });
-  if (strange.length) out.push({ kind: 'odd',
-    text: `${r.extra.length} of its joints are not of this rig: each rides on whichever of ours it hangs from (${r.extra.slice(0, 4).join(', ')}${r.extra.length > 4 ? ' …' : ''}).` });
+  const strange = r.warnings.filter(w => /is not one of ours/.test(w)), first = (text: string): string => text.replace(/^./, c => c.toUpperCase()); for (const text of r.errors) if (!/triangles/.test(text)) out.push({ kind: 'bad', text: `${first(text)}.` });
+  for (const text of r.warnings) if (!strange.includes(text)) out.push({ kind: /left out$/.test(text) ? 'bad' : 'odd', text: `${first(text)}.` });
+  if (strange.length) out.push({ kind: 'odd', text: `${r.extra.length === 1 ? 'One of its joints is not of this rig: it rides on the one' : `${r.extra.length} of its joints are not of this rig: each rides on whichever`} of ours it hangs from (${r.extra.slice(0, 4).join(', ')}${r.extra.length > 4 ? ' …' : ''}).` });
   if (!r.ok && r.triangles <= LIMIT) out.push({ kind: 'odd', text: 'Put that right where it was made. Or leave its bones out of it, and have it fitted here:',
     go: { name: 'Fit it without them', run: () => { void bring(name, bytes, true); } } });
   return out;
 }
-/** How much of it there is. */
-function size(gltf: GLTF, triangles: number, spec: RigSpec): Line[] {
-  const { budget } = handoff(spec.id), n = triangles.toLocaleString('en-US'),
-    out: Line[] = [
-      triangles > LIMIT ? { kind: 'bad', text: `${n} triangles: ${LIMIT.toLocaleString('en-US')} is the most the game takes. Make it again and ask for ${budget.toLocaleString('en-US')}.` }
-        : triangles > budget * 1.25 ? { kind: 'odd', text: `${n} triangles: more than it is worth. ${budget.toLocaleString('en-US')} would do.` }
-        : { kind: '', text: `${n} triangles of at most ${LIMIT.toLocaleString('en-US')}.` }],
-    pictures = new Set<THREE.Texture>();
+/** How much of it there is; and how many triangles of it are our eyes. */
+function size(gltf: GLTF, triangles: number, spec: RigSpec, eyes = 0): Line[] {
+  const all = amount(spec.id, triangles, eyes), out: Line[] = [{ ...all, ...(all.text.endsWith('; or') ? { go: { name: 'leave our eyes out of it', run: () => { const g = guests.get(spec.id); if (g) void refit(g, () => { g.eyes = false; }); } } } : {}) }], pictures = new Set<THREE.Texture>();
   gltf.scene.traverse(o => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const t of Object.values(m)) if (t instanceof THREE.Texture) pictures.add(t); });
-  const sizes = [...pictures].map(t => t.image as { width: number; height: number }).filter(Boolean), most = Math.max(0, ...sizes.map(i => Math.max(i.width, i.height)));
+  const sizes = [...pictures].map(t => t.image as { width: number; height: number }).filter(Boolean), widest = Math.max(0, ...sizes.map(i => Math.max(i.width, i.height)));
   if (!sizes.length) out.push({ kind: 'odd', text: 'There is no picture on it: only what colour it has in its material or its points.' });
-  else out.push({ kind: most > 2048 ? 'odd' : '',
-    text: `${sizes.length === 1 ? 'One picture' : `${sizes.length} pictures`}, ${sizes[0].width} × ${sizes[0].height}${most > 2048 ? ': 2048 is as much as anybody will ever see of it' : ''}.` });
+  else out.push({ kind: widest > 2048 ? 'odd' : '',
+    text: `${sizes.length === 1 ? 'One picture' : `${sizes.length} pictures`}, ${sizes[0].width} × ${sizes[0].height}${widest > 2048 ? ': 2048 is as much as anybody will ever see of it' : ''}.` });
   return out;
 }
 
+/** What a rig does, gone through once: whoever puts something on it has to know what that will have to bear. (Only what has arms and legs draws a skin out.) */
+async function rehearsed(spec: RigSpec, part: PartName, told: (text: string) => void): Promise<readonly Moment[] | undefined> {
+  if (!rigPlan(spec).limbs.length) return undefined;
+  if (!moments.has(spec.id)) { told('Going through the acts once, to see what it will have to bear …'); await breath(); moments.set(spec.id, await rehearse(spec, part)); } return moments.get(spec.id);
+}
 /** Gives it its weights, and puts it on. */
 async function dress(guest: Guest): Promise<void> {
   const { spec, part } = mine!, { loose, placed } = guest; if (!loose || !placed) return;
-  const base = size(guest.gltf, loose.F.length / 3, spec), steps = (text: string): Promise<void> => { report([...base, { kind: '', text }]); return breath(); };
-  const limbs = rigPlan(spec).limbs.length > 0; if (limbs && !moments.has(spec.id)) { await steps('Going through the acts once, to see what it will have to bear …'); moments.set(spec.id, await rehearse(spec, part)); }
-  await steps('Giving it weights …'); const moved = Object.values(guest.nudge).some((v, i) => v !== (i ? 0 : 1)), seen = moments.get(spec.id), at = nudged(spec, placed.matrix, guest.nudge);
-  guest.fitted = fit(spec, loose, at, { bend: guest.bend, fixed: moved || placed.miss > LOST, eyes: guest.eyes, moments: seen, colour: guest.eyes ? await painted(guest.gltf) : undefined });
-  guest.bytes = skinFile(spec, guest.fitted, guest.gltf); guest.lines = [...base, ...findings(guest, spec, seen)]; await wear(guest);
+  const own = loose.F.length / 3, said = guest.lines.filter(l => /joints are in the file/.test(l.text)), base = [...size(guest.gltf, own, spec), ...said], tell = (text: string): void => { report([...base, { kind: '', text }]); }, seen = await rehearsed(spec, part, tell);
+  tell('Giving it weights …'); await breath(); const moved = Object.values(guest.nudge).some((v, i) => v !== (i ? 0 : 1)), at = nudged(spec, placed.matrix, guest.nudge);
+  const { sheets, report: r } = guest.fitted = fit(spec, loose, at, { bend: guest.bend, fixed: moved || placed.lost, eyes: guest.eyes, moments: seen, colour: handoff(spec.id).eyes.length ? await painted(guest.gltf) : undefined });
+  const eyes = r.eyes ? sheets.filter(s => s.ours).reduce((sum, s) => sum + s.F.length / 3, 0) : 0;
+  guest.bytes = skinFile(spec, guest.fitted, guest.gltf); guest.lines = [...size(guest.gltf, own + eyes, spec, eyes), ...said, ...findings(guest, spec, seen)]; await (amount(spec.id, own + eyes, eyes).kind === 'bad' ? bare(guest) : wear(guest));
 }
 function findings(guest: Guest, spec: RigSpec, seen?: readonly Moment[]): Line[] {
   const { report: r, sheets: [skin] } = guest.fitted!, { placed } = guest, cm = (m: number): string => m < .1 ? `${(m * 100).toFixed(1)} cm` : `${m.toFixed(2)} m`,
     percent = (k: number): string => `${(k * 100).toFixed(k < .1 ? 1 : 0)} %`, first = (text: string): string => text.replace(/^./, c => c.toUpperCase()), out: Line[] = r.warnings.map(text => ({ kind: 'odd', text }));
-  if (placed!.miss > LOST) out.push({ kind: 'bad', text: 'It lies on hardly any of the grey body. Is it a model of this rig? Turn it by hand, then let it settle.' });
+  if (placed!.lost) out.push({ kind: 'bad', text: 'It lies on hardly any of the grey body. Is it a model of this rig? Turn it by hand, then let it settle.' });
   else if (placed!.unsure) out.push({ kind: 'odd', text: 'It would lie nearly as well turned another way: look whether this is its front.' });
   const held = r.held.filter(h => h.off > 4 || Math.abs(h.longer) > .04), longer = (k: number): string => Math.abs(k) > .04 ? ` and ${percent(Math.abs(k))} ${k > 0 ? 'longer' : 'shorter'}` : '';
   if (held.length) out.push({ kind: held.some(h => h.off > 45) ? 'odd' : '',
     text: first(`${held.map(h => `${h.name} ${h.off.toFixed(0)}° off${longer(h.longer)}`).join(', ')}: ${guest.bend ? 'bent into place' : 'left as it is'}.`) });
-  const where = [...new Set(r.far.map(f => said(f.joint)))].slice(0, 2).join(' and the ');
+  // (which piece of a thing that is cut up lies off tells nobody anything)
+  const where = r.cut ? '' : [...new Set(r.far.map(f => said(f.joint)))].slice(0, 2).join(' and the ');
   out.push({ kind: r.astray > .04 ? 'odd' : '',
-    text: `Half of it lies within ${cm(r.middle)} of the grey body, and nearly all within ${cm(r.most)}.${r.astray > .01 ? ` ${percent(r.astray)} stands well off it, mostly at the ${where}.` : ''}` });
-  if (r.things > 1) out.push({ kind: '', text: `${r.things} things that do not touch${r.stiff ? `; ${r.stiff} small ones keep their shape` : ''}.` });
+    text: `Half of it lies within ${cm(r.middle)} of the grey body, and nearly all within ${cm(r.most)}.${r.astray > .01 ? ` ${percent(r.astray)} stands well off it${where ? `, mostly at the ${where}` : ''}.` : ''}` });
+  if (guest.loose!.crumbs) out.push({ kind: '', text: `${guest.loose!.crumbs === 1 ? 'A crumb that hung in the air beside it has' : `${guest.loose!.crumbs} crumbs that hung in the air beside it have`} been left out.` });
+  if (r.things > 1) out.push({ kind: '', text: `${r.things} things that do not touch${r.stiff ? `; ${r.stiff === 1 ? 'one of them is small and keeps its shape' : `${r.stiff} of them are small and keep their shape`}` : ''}.` });
   if (r.cut) out.push({ kind: '',
     text: handoff(spec.id).apart!.length ? `Cut into the pieces it breaks into, which makes ${r.triangles.toLocaleString('en-US')} triangles of it. The raw faces inside are ours.`
       : 'Each triangle goes with the thing that is nearest to it.' });
-  const face = r.still.filter(j => /^(eye|lid|squint)/.test(j)), rest = [...new Set(r.still.filter(j => !face.includes(j)).map(j => said(j).replace(/^(left|right) /, '')))];
-  if (!guest.eyes && face.some(j => /^eye/.test(j))) out.push({ kind: 'odd', text: 'Its eyes are of one piece with its head, and will neither look nor blink. Model eyes and lids as things of their own; or',
-    go: { name: 'put ours in', run: () => { void refit(guest, () => { guest.eyes = true; }); } } });
-  else if (!guest.eyes && face.some(j => /^lid/.test(j))) out.push({ kind: 'odd', text: 'It has eyes of its own, and no lids to shut over them.' });
-  if (rest.length) out.push({ kind: '', text: `Of one piece with what is behind it, and so it does not swing: ${rest.join(', ')}.` });
-  if (seen) {
-    const tears = strain(spec, skin, seen, shellOf(spec).size).tears.filter(t => t.edges > 2).slice(0, 3);
-    for (const tear of tears) out.push({ kind: 'odd', text: `Drawn out to ${tear.times.toFixed(0)} times its length between ${said(tear.between[0])} and ${said(tear.between[1])}, in ${tear.act}.`,
-      go: { name: 'Show me', run: () => {
-        tick('bind').checked = false; chain = []; pick('act').value = tear.act; links(); if (pick('view').value === 'game') pick('view').value = 'close'; void go(tear.t, false);
-      } } });
-    if (tears.some(t => t.between.some(j => /arm|elbow/.test(j)))) out.push({ kind: 'odd',
-      text: 'Under the arms that is because they lay on the body when it was made. From the pictures with the arms up it comes out better.' });
+  const face = r.still.filter(j => /^(eye|lid|squint)/.test(j)), rest = [...new Set(r.still.filter(j => !face.includes(j)).map(j => said(j).replace(/^(left|right) /, '')))], made = !face.some(j => /^eye/.test(j)), drawn = r.painted >= PAINTED, put = { name: 'put ours in', run: () => { void refit(guest, () => { guest.eyes = true; }); } };
+  if (handoff(spec.id).eyes.length) {
+    if (r.eyes) out.push(drawn || made ? { kind: 'odd', text: 'Ours are in the place of its own eyes. Look at its face from close by: what is still seen of its own can only be cured by a model made from pictures without eyes.' } : { kind: '', text: 'Our eyes are in it, and our lids have the colour of its skin.' });
+    else if (made) { if (face.some(j => /^lid/.test(j))) out.push({ kind: 'odd', text: 'It has eyes of its own, and no lids to shut over them. Or', go: put }); }
+    else out.push({ kind: 'odd', text: drawn ? 'Its eyes are painted on, and will neither look nor blink. The pictures from here have none: make it again from those, or' : 'It has no eyes:', go: put });
   }
-  return out;
+  if (rest.length) out.push({ kind: '', text: `Of one piece with what is behind it, and so it does not swing: ${rest.join(', ')}.` });
+  out.push(...tears(spec, [skin], seen, 'Under the arms that is because they lay on the body when it was made. From the pictures with the arms up it comes out better.')); return out;
+}
+/** Where it is drawn out, in what it has to do. `arms`: why that is, if it is under the arms. */
+function tears(spec: RigSpec, sheets: readonly Sheet[], seen: readonly Moment[] | undefined, arms: string): Line[] {
+  if (!seen) return []; const list = sheets.flatMap(s => strain(spec, s, seen, shellOf(spec).size).tears).sort((a, b) => b.edges * b.times - a.edges * a.times).slice(0, 3);
+  const out: Line[] = list.map(tear => ({ kind: 'odd', text: `Drawn out to ${tear.times.toFixed(0)} times its length between the ${said(tear.between[0])} and the ${said(tear.between[1])}, in ${tear.act}.`,
+    // (with nothing round it, for it may be under water then, or behind a log)
+    go: { name: 'Show me', run: () => {
+      // (from the side it looks to, but no further round than one can be in the fight)
+      const way = tear.looks.clone().add(new THREE.Vector3(0, .6, .8)), deg = THREE.MathUtils.radToDeg; aim = { focus: tear.at.toArray(), turn: deg(Math.atan2(way.x, way.z)), down: THREE.MathUtils.clamp(deg(Math.atan2(way.y, Math.hypot(way.x, way.z))), 5, 75), far: shellOf(spec).size * .42 };
+      tick('bind').checked = tick('scenery').checked = false; chain = []; pick('act').value = tear.act; links(); if (pick('view').value === 'game') pick('view').value = 'close'; void go(tear.t, false);
+    } } }));
+  if (list.some(t => t.between.some(j => /arm|elbow|shoulder/.test(j)))) out.push({ kind: 'odd', text: arms }); return out;
 }
 /** What a rig does in every act, a few moments of each. */
 async function rehearse(spec: RigSpec, name: PartName): Promise<Moment[]> {
@@ -240,6 +260,10 @@ async function wear(guest: Guest): Promise<void> {
   const { spec } = mine!; if (guest.url) URL.revokeObjectURL(guest.url); guest.url = URL.createObjectURL(new Blob([guest.bytes!], { type: 'model/gltf-binary' })); TIDE_SKINS[spec.id] = guest.url; guest.worn = true;
   await stage.remake(within(mine!)); trial(guest); await go(tick('bind').checked ? 0 : Math.max(0, stage.fight.t), playing || !tick('bind').checked);
 }
+/** Not on to it after all: it stands there in the grey. */
+async function bare(guest: Guest): Promise<void> {
+  if (guest.url) URL.revokeObjectURL(guest.url); guest.url = ''; guest.worn = false; delete TIDE_SKINS[mine!.spec.id]; await stage.remake(within(mine!)); trial(guest); await go(tick('bind').checked ? 0 : Math.max(0, stage.fight.t), playing);
+}
 function off(id: string): void { const g = guests.get(id); if (!g) return; guests.delete(id); if (g.url) URL.revokeObjectURL(g.url); delete TIDE_SKINS[id]; g.loose?.surface.dispose(); trial(undefined); }
 
 /** The model as it lies now, with our grey body to be seen through it: as it came while it is moved, as it was bent once it has been fitted. */
@@ -272,8 +296,9 @@ function trial(guest: Guest | undefined, raw = false): void {
 
 // ---- its panel
 
+/** What has to be put right comes first. */
 function report(lines: readonly Line[]): void {
-  $('report').replaceChildren(...lines.map(l => {
+  $('report').replaceChildren(...[...lines.filter(l => l.kind === 'bad'), ...lines.filter(l => l.kind !== 'bad')].map(l => {
     const li = document.createElement('li'); li.className = l.kind; li.textContent = l.text;
     if (l.go) { const b = document.createElement('button'); b.textContent = l.go.name; b.onclick = l.go.run; li.append(' ', b); } return li;
   }));
@@ -282,10 +307,10 @@ const STEER: readonly (readonly [keyof Nudge, string, number, number, number, (v
   ['turn', 'Turn', -180, 180, 1, v => `${v.toFixed(0)}°`], ['tilt', 'Tilt', -180, 180, 1, v => `${v.toFixed(0)}°`], ['roll', 'Roll', -180, 180, 1, v => `${v.toFixed(0)}°`],
   ['side', 'To its left', -1, 1, .005, v => `${v.toFixed(2)} m`], ['up', 'Up', -1, 1, .005, v => `${v.toFixed(2)} m`], ['front', 'Forward', -1, 1, .005, v => `${v.toFixed(2)} m`]];
 function guestShown(): void {
-  const spec = mine!.spec, g = guests.get(spec.id), n = handoff(spec.id); trial(g); $('fit').hidden = !g?.loose || !g.placed; $('done').hidden = !g?.worn; $('off').hidden = !g; $('save').hidden = !g?.loose; report(g?.lines ?? []);
-  $('hint').textContent = g ? `${g.name}. Another one takes its place.`
-    : `Or drop it anywhere on the page. With bones of these names it is tried on, without any it is fitted. It goes on the rig that is chosen: ${spec.name.replace(/^./, c => c.toLowerCase())}.`;
-  $('source').textContent = g ? g.name : ''; tick('bend').checked = g?.bend ?? true; tick('eyes').checked = g?.eyes ?? false; $('eyes-label').hidden = !n.eyes.length;
+  const spec = mine!.spec, g = guests.get(spec.id), n = handoff(spec.id); trial(g); $('fit').hidden = !g?.loose || !g.placed; $('done').hidden = !g?.worn; $('off').hidden = !g; $('save').hidden = !g?.loose || !g.worn; report(g?.lines ?? []);
+  $('cut').hidden = n.above; pick('stance').hidden = !rigPlan(spec).limbs.length && !n.eyes.length; $('hint').textContent = g ? `${g.name}. Another one takes its place.`
+    : `Or drop it anywhere on the page. With bones of these names it is tried on, without any it is fitted. It goes on the rig that is chosen: ${lower(spec.name)}.`;
+  $('source').textContent = g ? g.name : ''; tick('bend').checked = g?.bend ?? true; tick('eyes').checked = g?.eyes ?? g?.fitted?.report.eyes ?? false; $('eyes-label').hidden = !n.eyes.length;
   (tick('bend').parentElement as HTMLElement).hidden = !rigPlan(spec).limbs.length;
   if (g?.loose) { const long = shellOf(spec).size;
   $('steer').replaceChildren(...STEER.flatMap(([key, name, min, max, step, says]) => {
@@ -300,7 +325,8 @@ function guestShown(): void {
   if (g?.worn) {
     const file = `${spec.id}.glb`,
       steps = [g.loose ? ['Save it as ', file, ' in ', 'public/enemies/king-tide/'] : ['Copy your file to ', `public/enemies/king-tide/${file}`],
-        ['Write this line into ', 'TIDE_SKINS', ' in ', 'src/boss/tideSkin.ts', ': ', line(spec.id)], ['Run ', 'npm run check:tide-rigs', ', and play the fight.']];
+        ['Write this line into ', 'TIDE_SKINS', ' in ', 'src/boss/tideSkin.ts', ': ', line(spec.id)],
+        ...(spec.id === 'king' ? [['Take the faces in his health bar again, for they are pictures of him: with ', 'npm run dev', ' running, ', 'node tools/king-tide/portraits.mjs', '; and then ', 'node tools/test-boss-hud.mjs']] : []), ['Run ', 'npm run check:tide-rigs', ', and play the fight.']];
     $('where').replaceChildren(...steps.map(words => {
       const li = document.createElement('li'); words.forEach((w, i) => { if (i % 2) { const c = document.createElement('code'); c.textContent = w; li.append(c); } else li.append(w); }); return li;
     }));
@@ -332,7 +358,7 @@ declare global { interface Window { __tide?: typeof tide } }
 function wire(): void {
   for (const n of ['game', ...Object.keys(VIEWS)]) pick('view').add(new Option({ game: 'The game’s own lens', close: 'Close by', front: 'Front', side: 'Its left', back: 'Back', top: 'From above' }[n] ?? n, n));
   for (const id of ['act', 'view', 'bind', 'scenery']) $(id).addEventListener('change', () => {
-    if (id === 'act') { chain = []; links(); } void go(id === 'act' || id === 'bind' ? 0 : Math.max(0, stage.fight.t), playing || id === 'act' || (id === 'bind' && !tick('bind').checked));
+    aim = null; if (id === 'act') { chain = []; links(); } void go(id === 'act' || id === 'bind' ? 0 : Math.max(0, stage.fight.t), playing || id === 'act' || (id === 'bind' && !tick('bind').checked));
   });
   pick('rig').addEventListener('change', () => { void choose(pick('rig').value); });
   pick('overlay').addEventListener('change', () => { stage.mark(pick('overlay').value as Overlay); if (mine) trial(guests.get(mine.spec.id)); stage.draw(); });
@@ -352,12 +378,22 @@ function wire(): void {
     void out('export-all', 'king-tide-rigs.zip', () => archive(rigs.map(r => r.spec), n => { $('export-all').textContent = `${n} of ${rigs.length}`; }), 'application/zip');
   });
   $('pictures').addEventListener('click', () => {
-    const { spec } = mine!; void out('pictures', `${spec.id}-pictures.zip`, async () => together(await portraits(spec, pick('stance').value === 'open' && rigPlan(spec).limbs.length > 0)), 'application/zip');
+    const { spec } = mine!; void out('pictures', `${spec.id}-pictures.zip`, async () => together(await portraits(spec, opened())), 'application/zip');
   });
+  /** A sheet that somebody has drawn anew: its four sides, as a generator wants them. */
+  const views = async (sheet: File): Promise<void> => {
+    const { spec } = mine!; if (handoff(spec.id).above) { told(`There is no sheet of ${lower(spec.name)}: that one picture goes to the generator as it is.`); return; }
+    try {
+      const list = await cut(spec, opened(), sheet), { width } = await createImageBitmap(list[0].picture); save(`${spec.id}-views.zip`, new Blob([await together(list) as BlobPart], { type: 'application/zip' }));
+      told(`Cut into ${list.map(v => v.name.replace(/^.*-|\.png$/g, '')).join(', ')}, each ${width} × ${width}: ${spec.id}-views.zip.${width < 900 ? ' That is little to make a face from: have each of them drawn once more, larger and sharper, with the whole sheet beside it.' : ''}`);
+    } catch (error) { told(`It could not be cut: ${wrong(error)}.`); }
+  };
   const take = (files?: FileList | null): void => {
-    const file = files?.[0]; if (!file) return; if (!/\.glb$/i.test(file.name)) { report([{ kind: 'bad', text: `${file.name} is not a GLB: export it as one, with its pictures inside.` }]); return; }
+    const file = files?.[0]; if (!file) return; if (/^image\//.test(file.type)) { void views(file); return; }
+    if (!/\.glb$/i.test(file.name)) { report([{ kind: 'bad', text: `${file.name} is not a GLB: export it as one, with its pictures inside.` }]); return; }
     void file.arrayBuffer().then(bytes => bring(file.name, bytes));
   };
+  $('cut').addEventListener('click', () => tick('sheet').click()); tick('sheet').addEventListener('change', () => { take(tick('sheet').files); tick('sheet').value = ''; });
   $('pick').addEventListener('click', () => tick('file').click()); tick('file').addEventListener('change', () => { take(tick('file').files); tick('file').value = ''; });
   addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
   addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); take(e.dataTransfer?.files); });
@@ -388,7 +424,7 @@ async function start(): Promise<void> {
     } catch (error) { told(wrong(error)); }
     window.__tide = tide;
   }
-  rigs = await stage.rigs();
+  rigs = await reviewed();
   for (const part of ['king', 'grom', 'props'] as const) {
     const group = document.createElement('optgroup'); group.label = GROUPS[part]; for (const r of rigs) if (r.part === part) group.append(new Option(r.spec.name, r.spec.id)); pick('rig').append(group);
   }

@@ -67,7 +67,9 @@ footer{border-top:1px solid var(--rule);padding:12px 20px}#play{min-width:76px}
 </div></details>
 <details open><summary>Take it out</summary><div>
 <div class="grow"><button id="export">Bind pose · GLB</button><button id="export-all">All rigs · ZIP</button></div>
-<div class="grow"><button id="pictures">Pictures · ZIP</button><select id="stance" aria-label="How it stands in the pictures"><option value="open">arms up, for a generator</option><option value="bind">as it is bound</option></select></div>
+<div class="grow"><button id="pictures">Pictures · ZIP</button><select id="stance" aria-label="How it stands in the pictures"><option value="open">for a generator: arms up, no eyes</option><option value="bind">as it is bound</option></select></div>
+<div class="grow"><button id="cut">Cut a finished sheet into its views · ZIP</button><input id="sheet" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+<p>How a model is made from these, step by step: <code>docs/KING_TIDE_SKINNING.md</code></p>
 </div></details>
 <details open><summary>Put a model on it</summary><div id="model" aria-busy="false">
 <div id="drop"><input id="file" type="file" accept=".glb,model/gltf-binary"><button id="pick">Choose a GLB</button><p id="hint"></p></div>
@@ -78,8 +80,8 @@ footer{border-top:1px solid var(--rule);padding:12px 20px}#play{min-width:76px}
 <div class="row"><label><input type="checkbox" id="bend" checked>Bend it into the rig’s pose</label><label id="eyes-label"><input type="checkbox" id="eyes">Put our eyes in</label><label><input type="checkbox" id="ghost" checked>Our grey body through it, in the bind pose</label></div>
 </div>
 <ul id="report"></ul>
-<div id="done" hidden><div class="grow"><button id="save" class="main">Download the skin</button><button id="off">Take it off</button></div>
-<ol id="where"></ol><button id="copy">Copy the line</button></div>
+<div class="grow"><button id="save" class="main" hidden>Download the skin</button><button id="off" hidden>Take it off</button></div>
+<div id="done" hidden><ol id="where"></ol><button id="copy">Copy the line</button></div>
 <div id="worn"></div>
 </div></details>
 </aside>

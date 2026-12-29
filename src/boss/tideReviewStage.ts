@@ -33,6 +33,8 @@ export interface PageShot extends ReviewShot {
   bind?: boolean; bones?: boolean; rig?: string;
   /** From close by it is this rig that is looked at, wherever it goes. */
   on?: string;
+  /** With nothing round it, not even what it stands on: whatever is under water, or behind a log, is to be seen. */
+  alone?: boolean;
 }
 /** What is drawn over a rig, or in place of its colours. */
 export type Overlay = 'none' | 'bones' | 'leaves' | 'sockets' | 'weights';
@@ -210,7 +212,7 @@ export class ReviewStage {
   }
 
   draw(alpha = 1): void {
-    const { camera, fight, shot, lens } = this; this.ground.show(fight, this.drawn, !!shot.bind); for (const p of this.shown) p.present(alpha, fight.scene);
+    const { camera, fight, shot, lens } = this; this.ground.show(fight, this.drawn, !!shot.bind, !!shot.alone, !shot.on); for (const p of this.shown) p.present(alpha, fight.scene);
     if (this.byLens && lens && shot.turn === undefined && shot.down === undefined && shot.far === undefined && shot.focus === undefined) {
       lens.alpha = alpha; const { fov } = lens.solve(fight.scene, fight.scene.rider.at, this.eye, this.target, camera.aspect); camera.fov = shot.fov ?? fov ?? 38; camera.position.copy(this.eye);
       camera.lookAt(this.target); camera.updateProjectionMatrix();
@@ -238,7 +240,7 @@ export class ReviewStage {
     const { showing: overlay, dots, labels, shot, camera } = this, id = shot.rig ?? shot.on;
     if ((overlay !== 'leaves' && overlay !== 'sockets') || !id) { dots.visible = false; if (labels.childElementCount) labels.replaceChildren(); return; }
     const mesh = this.meshes(id)[0]; dots.visible = !!mesh; if (!mesh) { labels.replaceChildren(); return; } mesh.parent!.updateWorldMatrix(true, true); camera.updateMatrixWorld();
-    const want = overlay === 'leaves' ? /_vol$|_twist_|^elbow_|^knee_|^cheek_|^toe_|^chunk_|^shell_|^hump_|^lump_/ : /^socket_|^grip_|^palm_|^sole_/, list = mesh.skeleton.bones.filter(b => want.test(b.name)),
+    const want = overlay === 'leaves' ? /_vol$|_twist_|^elbow_|^knee_|^shoulder_|^wrist_|^cheek_|^toe_|^chunk_|^shell_|^hump_|^lump_/ : /^socket_|^grip_|^palm_|^sole_/, list = mesh.skeleton.bones.filter(b => want.test(b.name)),
       P = new Float32Array(list.length * 3);
     list.forEach((b, i) => {
       _v.setFromMatrixPosition(b.matrixWorld).toArray(P, i * 3); let tag = labels.children[i] as HTMLElement | undefined; if (!tag) labels.append(tag = document.createElement('span'));
@@ -280,12 +282,13 @@ class Ground {
   constructor() { this.root.add(this.sand, this.sea, this.rock, this.rider, this.grid); for (const m of [this.sand, this.rock, this.rider]) m.castShadow = m.receiveShadow = true; this.sea.receiveShadow = true; }
   /** How high it lies under what stands on it. */
   floor(y: number): void { this.grid.position.y = y - .004; }
-  show(fight: ReviewFight, has: ReadonlySet<string>, bare: boolean): void {
-    const s = fight.scene; this.sand.visible = this.sea.visible = !has.has('sea') && !bare; this.rock.visible = !bare && !has.has('props'); this.sea.position.y = s.water.level; this.grid.visible = bare;
-    this.rider.visible = !bare; this.rider.position.copy(s.rider.at);
+  /** `bare`: a rig by itself, on a grid; `alone`: not even that. `rider`: he stands there too. (Not where one rig is looked at from close by: he would be in front of it.) */
+  show(fight: ReviewFight, has: ReadonlySet<string>, bare: boolean, alone: boolean, rider: boolean): void {
+    const s = fight.scene, round = !bare && !alone; this.sand.visible = this.sea.visible = !has.has('sea') && round; this.rock.visible = round && !has.has('props'); this.sea.position.y = s.water.level; this.grid.visible = bare;
+    this.rider.visible = round && rider; this.rider.position.copy(s.rider.at);
     s.stools.forEach((o, i) => {
       const mesh = this.logs[i] ??= new THREE.Mesh(this.log, this.wood); if (!mesh.parent) { this.root.add(mesh); mesh.castShadow = mesh.receiveShadow = true; }
-      mesh.visible = !has.has('props') && !bare && o.state !== 'away' && o.state !== 'broken'; mesh.position.copy(o.at); mesh.scale.set(o.r, o.tall, o.r); mesh.rotation.set(o.tiltX, o.turn, o.tiltZ);
+      mesh.visible = !has.has('props') && round && o.state !== 'away' && o.state !== 'broken'; mesh.position.copy(o.at); mesh.scale.set(o.r, o.tall, o.r); mesh.rotation.set(o.tiltX, o.turn, o.tiltZ);
     });
   }
 }

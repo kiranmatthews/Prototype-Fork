@@ -38,8 +38,6 @@ export const STAFF_RIG: RigSpec = { id: 'staff', name: 'His staff', joints: staf
 
 // ---- the crown: its band
 
-/** How big it is, to its outside (m). */
-export const BAND_R = .82;
 const bandJoints = new Joints().root('band_root', .2).vol('band_vol', 'band_root', [0, 0, 0], .2).socket('socket_front', 'band_vol', [0, 0, .82]).table;
 /** A lifebelt: its middle at the origin, and the hole along +Y. */
 export const BAND_RIG: RigSpec = { id: 'band', name: 'The band of his crown', joints: bandJoints, proxy: b => {

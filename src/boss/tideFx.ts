@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { KING } from '../levels/king-tide';
 import { painted, sandHeight } from './tideSea';
-import type { KingAct, StoolState, TideEvent, TidePart, TideScene } from './tideTypes';
+import { acts } from './tideTimes';
+import type { StoolState, TideEvent, TidePart, TideScene } from './tideTypes';
 
 // WHAT FLIES when something lands: sand, water, dust, chips, stars. Everything is thrown by the events of the step and by what the
 // scene shows (a stool that sinks bubbles, a ring that runs throws spray), stepped with the fight, so that a hit-stop holds the
@@ -31,7 +32,7 @@ const BIT: Record<BitKind, { color: THREE.Color; shape: readonly [number, number
 };
 type GlintKind = 'star' | 'ring' | 'flat' | 'puffring';
 const BODILY: ReadonlySet<TideEvent['kind']> = new Set(['boom', 'pat', 'hit', 'crownOff', 'squeezePop'] as const);
-const LYING: ReadonlySet<KingAct> = new Set(['afloat', 'floatUp', 'floatBoom', 'bounced', 'swept'] as const), SITTING: ReadonlySet<KingAct> = new Set(['sit', 'sitUp', 'sitBoom', 'marooned'] as const);
+const LYING = acts(a => a.rests === 'back'), SITTING = acts(a => a.rests === 'seat' && !a.leaps);
 const GLINT: Record<GlintKind, number> = { star: 0, ring: 1, flat: 2, puffring: 3 };
 
 // (each is drawn as far nearer the lens as it is big, and no bigger for it: a card that stands in the ground is cut off by it in a straight line)
@@ -104,6 +105,8 @@ export class TideFx implements TidePart {
   /** Where the stools are, and were a step ago (x, top, z): what lies on one goes with it. */
   private stools: readonly StoolState[] = []; private readonly stood = new Float32Array(16 * 3).fill(NaN);
   private level = -1; private dry = true;
+  /** How far the sea has risen in this step (m). */
+  private rose = 0;
 
   constructor() {
     this.root.name = 'King Tide effects';
@@ -191,15 +194,16 @@ export class TideFx implements TidePart {
       case 'throw': this.glint('flat', x, y + .08, z, 2.6, .34); this.puff('dust', x, y + .1, z, { count: 7, speed: 2.6, up: 3.4, size: .34, life: .5, round: .8 }); if (wet) this.bit('drop', x, y, z, { count: 12, speed: 1.6, up: 7, size: .09, round: 2.3 }); break;
       case 'hit': this.stars(x, y, z, 9, .62, 5.4); this.glint('star', x, y + .1, z, 1.7, .26); this.glint('ring', x, y, z, 3.6, .36); this.puff('mist', x, y, z, { count: 5, speed: 3, up: 1.2, size: .45, life: .4 }); break;
       case 'crownOff': this.stars(x, y, z, 4, .4, 3.4); this.bit('chip', x, y, z, { count: 6, speed: 3, up: 4.6, size: .08, life: 2 }); break;
-      case 'sink': this.bubble(x, z, 2.4, 14); break;
+      case 'sink': { const s = scene.stools.find(o => Math.hypot(o.at.x - x, o.at.z - z) < 1); if (s) this.seethe(s, .8, .3); break; } // (all at once, what comes up round it for the next third of a second)
       case 'break':
         this.bit('chip', x, y - .1, z, { count: 34, speed: 5, up: 6.6, size: .19, life: 3.6, round: 1.3 }); this.puff('dust', x, y, z, { count: 9, speed: 3.4, up: 1.4, size: .52, life: .6, round: 1.4 }); if (dry) this.sand(x, bed, z, .8, 2.2); else if (wet) { this.splash(x, z, 1, 2.2); this.bubble(x, z, 2, 16); }
         break;
       case 'splash': this.splash(x, z, k); break;
       case 'plunge': this.splash(x, z, 1.3 * k, 2.6); this.bubble(x, z, 2.2, 14); break;
       case 'nutBurst':
-        this.bit('shell', x, y + .1, z, { count: 13, speed: 5, up: 5.4, size: .15, life: 1.7 }); this.bit('flesh', x, y + .1, z, { count: 9, speed: 4.4, up: 5, size: .12, life: 1.7 }); this.bit('drop', x, y + .15, z, { count: 14, speed: 3.6, up: 4.4, size: .075, life: 1 });
-        this.puff('mist', x, y + .2, z, { count: 6, speed: 3.4, up: .8, size: .4, life: .4 }); this.glint('flat', x, y + .08, z, 2.2, .3); if (wet && y < this.level + .3) this.splash(x, z, .4);
+        // (as wide as it hits: over the whole of the log's top)
+        this.bit('shell', x, y + .1, z, { count: 13, speed: 8.5, up: 5.4, size: .15, life: 1.7, round: .3 }); this.bit('flesh', x, y + .1, z, { count: 9, speed: 7.5, up: 5, size: .12, life: 1.7, round: .3 }); this.bit('drop', x, y + .15, z, { count: 14, speed: 6, up: 4.4, size: .075, life: 1, round: .3 });
+        this.puff('mist', x, y + .2, z, { count: 9, speed: 6, up: .8, size: .5, life: .4, round: .8 }); this.glint('flat', x, y + .08, z, 2.7, .3); if (wet && y < this.level + .3) this.splash(x, z, .4);
         break;
       case 'spunOut': this.bit('chip', x, y, z, { count: 12, speed: 5, up: 3.2, size: .11, life: 2, round: 1.8 }); this.puff('dust', x, y, z, { count: 10, speed: 5, up: .6, size: .5, life: .6, round: 1.8 }); this.glint('ring', x, y, z, 3.2, .34); this.stars(x, y, z, 5, .5, 5); break;
       case 'skip': this.splash(x, z, .6 * k, 1.5); break;
@@ -221,14 +225,22 @@ export class TideFx implements TidePart {
 
   /** Air coming up round something that goes under. */
   private bubble(x: number, z: number, r: number, count: number): void { const y = this.floor(x, z); for (let n = 0; n < count; n++) { const a = this.dice() * 6.2832, out = r + .1 + .5 * this.dice(); this.bit('bubble', x + Math.sin(a) * out, y - .16, z + Math.cos(a) * out, { count: 1, speed: .12, up: .5, size: .13, life: .75, spread: .05 }); } }
+  /** And round a log that is about to, from the first of it: it takes them along, bigger ones and more of them the nearer it is, and most of them on this side of it, where they are seen. */
+  private seethe(s: StoolState, tired: number, dt: number): void {
+    for (let due = dt * (18 + 42 * tired) + this.dice(); due >= 1; due--) {
+      const a = (this.dice() + this.dice() - 1) * Math.PI * 1.1, out = s.r + .12 + (.2 + .55 * tired) * this.dice(), i = this.bNext;
+      this.bit('bubble', s.at.x + Math.sin(a) * out, this.level - .12, s.at.z + Math.cos(a) * out, { count: 1, speed: .15, up: .7 + 1.3 * tired, size: .11 + .08 * tired, life: .7, spread: .05 }); this.bOn[i] = s.id;
+    }
+  }
 
   update(dt: number, scene: TideScene): void {
-    this.level = scene.water.level; this.dry = this.level < .1;
+    this.rose = scene.water.level - this.level; this.level = scene.water.level; this.dry = this.level < .1;
     for (const e of scene.events) this.happen(e, scene);
-    // A stool that is going down slowly says so before it is under: it bubbles all round.
+    // A stool that is going down slowly says so before it is under: it bubbles all round. (Into the water: not with it, as the tide goes out.)
     for (const s of scene.stools) {
       const was = this.stood[Math.min(15, s.id) * 3 + 1]; if (Number.isNaN(was) || dt <= 0 || s.kind !== 'log' || s.state !== 'whole' || this.dry) continue;
-      const down = (was - s.at.y) / dt; if (down > .22 && down < 2.6 && s.at.y > this.level - 1.6 && this.dice() < dt * 34) this.bubble(s.at.x, s.at.z, s.r, 2);
+      if (s.tired) { this.seethe(s, s.tired, dt); continue; }
+      const down = (was - s.at.y + this.rose) / dt; if (down > .22 && down < 2.6 && s.at.y > this.level - 1.6 && this.dice() < dt * 34) this.bubble(s.at.x, s.at.z, s.r, 2);
     }
     // What a running ring tears off its own top.
     for (const w of scene.waves) if (w.r > .8 && w.r < w.reach - .6 && w.kind !== 'splash') for (let n = 0; n < 3; n++) {
@@ -246,7 +258,8 @@ export class TideFx implements TidePart {
     for (let i = 0; i < PUFFS; i++) { if (!ageing(p, i, dt)) continue; const k = PUFF[this.pKind[i]]; fly(p, i, dt, -k.rise, k.drag); this.pTurn[i] += dt * (i % 2 ? .6 : -.6); }
     for (let i = 0; i < BITS; i++) {
       if (!ageing(b, i, dt)) continue; const k = BIT[this.bKind[i]], j = i * 3; if (this.bDown[i]) { if (this.bDown[i] === 2) b.at[j + 1] = this.level + .02; else if (this.bOn[i] >= 0) this.carry(i, j); continue; }
-      fly(b, i, dt, k.fall, k.drag); let floor = this.floor(b.at[j], b.at[j + 2]); if (b.v[j + 1] < 0) for (const s of this.stools) if (s.state === 'whole' && s.at.y > floor && b.was[j + 1] > s.at.y - .25 && (b.at[j] - s.at.x) ** 2 + (b.at[j + 2] - s.at.z) ** 2 < s.r * s.r) { floor = s.at.y; this.bOn[i] = s.id; }
+      fly(b, i, dt, k.fall, k.drag); if (this.bKind[i] === 'bubble') { b.at[j + 1] += this.rose; if (this.bOn[i] >= 0) this.drift(i, j); if (this.level < sandHeight(b.at[j], b.at[j + 2]) + .05) b.left[i] = 0; continue; }
+      let floor = this.floor(b.at[j], b.at[j + 2]); if (b.v[j + 1] < 0) for (const s of this.stools) if (s.state === 'whole' && s.at.y > floor && b.was[j + 1] > s.at.y - .25 && (b.at[j] - s.at.x) ** 2 + (b.at[j + 2] - s.at.z) ** 2 < s.r * s.r) { floor = s.at.y; this.bOn[i] = s.id; }
       if (b.v[j + 1] < 0 && b.at[j + 1] < floor) {
         const wet = this.level >= floor - .001, ends = k.ends === 'gone' || k.ends === 'lies' && wet ? 0 : wet ? 2 : 1;
         if (wet) this.bOn[i] = -1; if (!ends) { b.left[i] = 0; continue; } b.at[j + 1] = floor + .03; b.v[j] = b.v[j + 1] = b.v[j + 2] = 0; this.bDown[i] = ends;
@@ -256,6 +269,8 @@ export class TideFx implements TidePart {
     for (const c of this.c) { c.was = c.t; c.t = Math.min(1, c.t + dt / c.span); }
   }
 
+  /** A bubble goes along with the log it came up at. */
+  private drift(i: number, j: number): void { const s = this.stools.find(o => o.id === this.bOn[i]), k = this.bOn[i] * 3; if (!s || Math.abs(s.at.x - this.stood[k]) > 2) { this.bOn[i] = -1; return; } this.b.at[j] += s.at.x - this.stood[k]; this.b.at[j + 2] += s.at.z - this.stood[k + 2]; }
   /** What lies on a stool goes where that goes, and is gone when it is. */
   private carry(i: number, j: number): void {
     const s = this.stools.find(o => o.id === this.bOn[i]), b = this.b, k = this.bOn[i] * 3; if (!s || s.state !== 'whole' || s.at.y < this.level || Math.abs(s.at.x - this.stood[k]) > 2) { b.left[i] = 0; return; }

@@ -29,10 +29,12 @@ export interface Stage {
   rests: 'feet' | 'seat' | 'back';
   /** How fast he is turning (rad/s). */
   turning: number;
-  /** How much of the water he still has to shake off (1 .. 0). */
-  wetness: number;
+  /** How much of the water he still has to shake off (1 .. 0); and how much of the bouncing he has had (0 .. 1). */
+  wetness: number; beaten: number;
   /** Which way his staff points where it is stuck (level space), once that is settled; and how long it has been adrift (s). */
   stands: number | undefined; adrift: number;
+  /** How his staff lay as this act began (his own space): its butt, and which way it pointed. */
+  readonly lay: { readonly butt: THREE.Vector3; pitch: number; yaw: number };
   /** A place in the level, as he has it: his own space. And the other way about. */
   here(at: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
   there(own: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;

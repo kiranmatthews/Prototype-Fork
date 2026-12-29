@@ -62,7 +62,8 @@ function gromProxy(b: SkinBuilder): void {
     const s = S === 'l' ? 1 : -1, eye: V3 = [s * EYE[0], EYE[1], EYE[2]];
     b.ball('eye', eye, EYE_R, WHITE, `eye_${S}`, 13, 8);
     b.blob('pupil', plus(eye, [0, .012, EYE_R - .042]), [.095, .105, .055], INK, `eye_${S}`, { segs: 11, rows: 5 });
-    b.ball('glint', plus(eye, [s * -.03 + .012, .066, EYE_R + .002]), .03, WHITE, `eye_${S}`, 6, 4);
+    // (it lies on the pupil, and stays under the lid when that comes down)
+    b.ball('glint', plus(eye, [(s * -.03 + .012) * .89, .059, (EYE_R + .002) * .89]), .022, WHITE, `eye_${S}`, 6, 4);
     // Half a shell over the eye: it rolls forward over it to shut.
     b.solid('lid', new THREE.SphereGeometry(EYE_R + .028, 13, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(...eye), BACK, `lid_${S}`);
     const under = new THREE.SphereGeometry(EYE_R + .022, 13, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(-1, 1, 1).translate(...eye), n = under.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));

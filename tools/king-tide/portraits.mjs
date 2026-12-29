@@ -1,9 +1,10 @@
 // King Tide's portraits for the bar over the picture, taken of his own rig in whatever it wears.
 //
-//   node tools/king-tide/portraits.mjs [out.png] [--url http://localhost:5291]
+//   node tools/king-tide/portraits.mjs [out.png] [--url http://localhost:5173]
 //
 // Without a name it writes public/boss-hud/tide.png. What each face is: src/boss/tidePortraits.ts. When he has been given a
-// skin (TIDE_SKINS in src/boss/tideSkin.ts), run it again. It needs the dev server; tools/test-boss-hud.mjs checks the sheet.
+// skin (TIDE_SKINS in src/boss/tideSkin.ts), run it again. It needs the dev server (npm run dev, in another window), wherever
+// that says it is; tools/test-boss-hud.mjs checks the sheet.
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,7 @@ import { constants, crc32, deflateSync } from 'node:zlib';
 import { PNG } from 'pngjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const args = process.argv.slice(2), options = { url: 'http://localhost:5291' };
+const args = process.argv.slice(2), options = { url: 'http://localhost:5173' };
 for (let i = args.length - 2; i >= 0; i--) if (args[i].startsWith('--')) { options[args[i].slice(2)] = args[i + 1]; args.splice(i, 2); }
 const out = args[0] ?? fileURLToPath(new URL('../../public/boss-hud/tide.png', import.meta.url)), errors = new Set();
 
@@ -21,12 +22,15 @@ try {
   // (a file saved while the pictures are taken must not reload the page under them)
   await page.addInitScript(() => { window.WebSocket = class { addEventListener() {} removeEventListener() {} send() {} close() {} }; });
   page.on('pageerror', e => errors.add(e.message)); page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GPU stall')) errors.add(m.text()); });
-  await page.goto(`${options.url}/tools/king-tide/portraits.html`, { waitUntil: 'load', timeout: 60000 });
+  await page.goto(`${options.url}/tools/king-tide/portraits.html`, { waitUntil: 'load', timeout: 60000 }).catch(e => { throw /REFUSED/.test(e.message) ? nobody(options.url) : e; });
   await page.waitForFunction(() => window.__sheet, null, { timeout: 120000 }).catch(() => { throw new Error([...errors].join('\n') || 'no sheet came'); });
   const png = PNG.sync.read(Buffer.from((await page.evaluate(() => window.__sheet)).split(',')[1], 'base64')), bytes = painted(png);
   writeFileSync(out, bytes); console.log(`${out}: ${png.width} x ${png.height}, ${Math.round(bytes.length / 1024)} KB`);
 } finally { await browser.close(); }
 for (const e of errors) console.log(`page: ${e.slice(0, 600)}`);
+
+/** Said so that one knows what to do. */
+function nobody(url) { console.error(`Nothing answers at ${url}. Start the game with "npm run dev" and try again; if that says another address, add it: --url http://localhost:....`); process.exit(1); }
 
 /** The same picture out of 256 colours, as the other sheets are kept: a third of the size, and nobody sees it. */
 function painted({ width, height, data }) {

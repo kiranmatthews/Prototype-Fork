@@ -9,20 +9,22 @@ import { createServer } from 'vite';
 // out, every event, ring and mark there is, and more of them at a time than a fight ever has.
 //
 // `soak`: eleven minutes of it without a screen. Every number that goes to the picture is a number; no pool runs over; nothing is
-// made after the start; a step and a drawing of it take less than a millisecond; the light never jumps; the fish end up on the
-// sand; the same fight is the same picture; and all that was made is given back.
+// made after the start; the light never jumps; no fin stands in dry sand, and in the end the fish lie on it; of the sea only what is
+// over dry sand is left out; the same fight is the same picture; and all that was made is given back. What a step and a drawing of it
+// cost is said, and with `--cost`, on a machine that does nothing else, it has to be less than a millisecond.
 // `screen` (needs the dev server and Playwright): every program is there from the first picture on, no driver complains, every mark
-// stands out from sand, wood and water in the light of every round, and nothing but the marks has their two colours.
-//   node tools/king-tide/check-sea.mjs [soak,screen] [http://localhost:5291]
-const PARTS = ['soak', 'screen'], only = process.argv[2]?.split(',') ?? PARTS, url = process.argv[3] ?? 'http://localhost:5291';
+// stands out from sand, wood and water in the light of every round, foam that hurts nobody is only foam, and nothing but the marks has
+// their two colours.
+//   node tools/king-tide/check-sea.mjs [soak,screen] [http://localhost:5291] [--cost]
+const PARTS = ['soak', 'screen'], cost = process.argv.includes('--cost'), [parts, at] = process.argv.slice(2).filter(a => !a.startsWith('--')), only = parts?.split(',') ?? PARTS, url = at ?? 'http://localhost:5291';
 assert.ok(only.every(name => PARTS.includes(name)), `parts, with commas between them: ${PARTS.join(', ')}`);
 
 /** A fight that nobody fights: a TideScene, and what a step does to it. (Self-contained: the page runs the same one.) */
 function makeFight(KING, THREE, seed = 7) {
   let a = seed >>> 0; const dice = () => { a = a + 0x6d2b79f5 >>> 0; let t = Math.imul(a ^ a >>> 15, a | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), one = list => list[Math.floor(dice() * list.length)], spot = () => V((dice() - .5) * 26, scene.water.level + dice() * 5, (dice() - .5) * 22);
-  const log = (id, kind, x, y, z, r, tall) => ({ id, name: `${kind} ${id}`, kind, r, tall, at: V(x, y, z), tiltX: 0, tiltZ: 0, turn: 0, rim: 'plain', heat: 0, arcs: 0, cracked: 0, state: 'whole', t: 0 });
-  const king = { at: V(0, -.4, -4.42), yaw: 0, act: 'idle', t: 0, span: 1, serial: 0, from: V(), target: V(), side: 1, count: 0, swing: 0, look: V(), open: 'no', openAt: V(), openFor: 0, crown: 9, staff: 'hand', staffHead: V(), wade: 0, shown: true };
+  const log = (id, kind, x, y, z, r, tall) => ({ id, name: `${kind} ${id}`, kind, r, tall, at: V(x, y, z), tiltX: 0, tiltZ: 0, turn: 0, rim: 'plain', heat: 0, arcs: 0, cracked: 0, state: 'whole', t: 0, tired: 0 });
+  const king = { at: V(0, -.4, -4.42), yaw: 0, act: 'idle', t: 0, span: 1, serial: 0, from: V(), target: V(), side: 1, count: 0, swing: 0, look: V(), open: 'no', openAt: V(), openFor: 0, crown: 9, staff: 'hand', staffHead: V(), shown: true };
   const scene = { time: 0, round: 1, king, groms: [], nuts: [], waves: [], marks: [], events: [], stools: [...KING.ring, [-22, -8], [22, -9]].map(([x, z], i) => log(i, 'log', x, 1.6, z, KING.stool.r, KING.stool.tall)),
     water: { level: KING.sea.low, before: KING.sea.low, race: 0, deep: 0, fins: 0, front: null }, plumb: { on: false, at: V(), y: 0, over: false }, rider: { at: V(0, 1.6, .9), v: V(), alive: true, supported: true }, band: { state: 'off', at: V(), lean: 0, turn: 0 } };
   for (let i = 0; i < KING.throne.count; i++) scene.stools.push(log(9 + i, 'throne', KING.rock.x, KING.rock.top + KING.throne.tall * (i + 1), KING.rock.z, KING.throne.r, KING.throne.tall));
@@ -36,7 +38,7 @@ function makeFight(KING, THREE, seed = 7) {
     step(dt, { to = scene.water.level, rate = 1, busy = 1, front = null } = {}) {
       const s = scene, w = s.water; s.events.length = 0; s.time += dt; w.before = w.level; w.level += Math.max(-rate * dt, Math.min(rate * dt, to - w.level)); w.front = front;
       w.deep = Math.max(0, Math.min(1, w.deep + (w.level > .3 ? .6 : -.8) * dt)); if (to > 0) w.fins = Math.min(1, w.fins + dt * .7);
-      for (const o of s.stools) if (o.kind === 'log' && o.id < 7 || s.round > 2 && o.kind === 'log') { const own = w.race * (s.round > 2 && o.id < 8 ? o.id < 4 ? 1 : -1 : 0); o.at.x += own * dt; if (o.at.x > 14.4) o.at.x -= 28.8; if (o.at.x < -14.4) o.at.x += 28.8; const rest = Math.max(1.6, w.level + 1.6); o.at.y += (rest - o.at.y) * Math.min(1, dt * 3); if (dice() < .004 * busy) o.at.y -= 2.6 * dice(); o.tiltX = .1 * Math.sin(s.time * 2 + o.id); o.tiltZ = .1 * Math.cos(s.time * 1.7 + o.id); }
+      for (const o of s.stools) if (o.kind === 'log' && o.id < 7 || s.round > 2 && o.kind === 'log') { const own = w.race * (s.round > 2 && o.id < 8 ? o.id < 4 ? 1 : -1 : 0); o.at.x += own * dt; if (o.at.x > 14.4) o.at.x -= 28.8; if (o.at.x < -14.4) o.at.x += 28.8; const rest = Math.max(1.6, w.level + 1.6); o.at.y += (rest - o.at.y) * Math.min(1, dt * 3); if (dice() < .004 * busy) o.at.y -= 2.6 * dice(); o.tiltX = .1 * Math.sin(s.time * 2 + o.id); o.tiltZ = .1 * Math.cos(s.time * 1.7 + o.id); o.tired = w.level > .1 ? Math.max(0, Math.sin(s.time * .6 + o.id * 2.1)) : 0; }
       if (dice() < .05 * busy) for (let i = 0; i < 1 + dice() * 3; i++) s.events.push({ kind: one(EVENTS), at: dice() < .3 ? king.at.clone() : spot(), power: .1 + dice() * 1.2 });
       if (dice() < .012 * busy) { const kind = one(['sand', 'swell', 'splash']), p = spot(); s.waves.push({ id: ++ids, kind, x: p.x, z: p.z, r: 1, speed: kind === 'splash' ? 34 : kind === 'sand' ? 16 : 12, deep: .4, tall: .5, reach: kind === 'sand' ? 12 : kind === 'swell' ? 21 : 9.5, hurts: kind !== 'splash' }); }
       for (let i = s.waves.length - 1; i >= 0; i--) { s.waves[i].r += s.waves[i].speed * dt; if (s.waves[i].r > s.waves[i].reach) s.waves.splice(i, 1); }
@@ -61,11 +63,11 @@ if (only.includes('soak')) {
       if (o.instanceMatrix) for (const v of o.instanceMatrix.array) if (!Number.isFinite(v)) assert.fail(`${o.name}: a place that is none, ${when}`);
       for (const u of Object.values(o.material.uniforms ?? {})) if (typeof u.value === 'number') assert.ok(Number.isFinite(u.value), `${o.name}: a uniform, ${when}`);
     } for (const [name, u] of Object.entries(sea.uniforms)) for (const v of [u.value].flat()) for (const x of typeof v === 'number' ? [v] : ArrayBuffer.isView(v) ? v : v.isVector4 ? v.toArray() : v.isColor ? v.toArray() : []) assert.ok(Number.isFinite(x), `sea ${name}, ${when}`); };
-    let steps = 0, spent = 0, worst = 0, jump = 0, busiest = { puffs: 0, bits: 0 }; const before = mood.mood.key.clone(), haze = mood.mood.fog.clone();
+    let steps = 0, spent = 0, worst = 0, jump = 0, comes = 0, busiest = { puffs: 0, bits: 0 }; const before = mood.mood.key.clone(), haze = mood.mood.fog.clone();
     const run = (seconds, how, ending = 0) => { for (let i = 0; i < seconds * 60; i++) {
       fight.step(DT, typeof how === 'function' ? how(i * DT) : how); const t = performance.now(); for (const p of parts) p.update(DT, scene); mood.set(scene.round, ending); mood.update(DT); const alpha = fight.dice(); for (const p of parts) p.present(alpha, scene); const took = performance.now() - t;
       if (steps++ > 600) { spent += took; worst = Math.max(worst, took); } jump = Math.max(jump, Math.abs(mood.mood.key.r - before.r), Math.abs(mood.mood.fog.b - haze.b)); before.copy(mood.mood.key); haze.copy(mood.mood.fog);
-      if (steps % 7 === 0) sound(`${scene.time.toFixed(2)} s, round ${scene.round}`); busiest.puffs = Math.max(busiest.puffs, fx.puffs.geometry.instanceCount);
+      if (steps % 7 === 0) sound(`${scene.time.toFixed(2)} s, round ${scene.round}`); if (scene.water.front !== null) for (const o of sea.fins.all) if (o.shown > .1 && o.bite > .7 && sandHeight(o.x, o.z) === 0) { comes++; assert.ok(o.z < scene.water.front, `a fin in dry sand: ${o.z.toFixed(1)}, and the sea has got to ${scene.water.front.toFixed(1)}`); } busiest.puffs = Math.max(busiest.puffs, fx.puffs.geometry.instanceCount);
     } };
     const start = round => { fight.cut(round); for (const p of parts) p.cut(scene); mood.cut(round, 0); before.copy(mood.mood.key); haze.copy(mood.mood.fog); for (const p of parts) p.present(1, scene); sound(`round ${round} begins`); };
     for (let again = 0; again < 2; again++) {
@@ -76,10 +78,18 @@ if (only.includes('soak')) {
       const swim = sea.fins.all.filter(o => o.shown > .5), dry = swim.filter(o => o.dry); assert.ok(dry.length >= 6, `most of the fins lie on the sand in the end: ${dry.length} of ${swim.length}`);
       for (const o of dry) assert.ok(o.y > sandHeight(o.x, o.z) && o.y < sandHeight(o.x, o.z) + .7, `a fish on the sand, not in it: ${o.y}`);
     }
+    assert.ok(comes > 0, 'fins come in with the tide');
+    // Of the sea only that is left out which lies over sand it does not get to, wherever it laps to; and that is a good part of it as long as the bar is dry.
+    const water = sea.surface.geometry, corner = new THREE.Vector3(), whole = sea.reach.at(-1).count, sheet = Array.from(water.index.array.slice(0, whole)), name = i => sheet.slice(i, i + 3).join(); let least = whole;
+    for (let level = KING.sea.low; level <= KING.sea.race; level += .05) {
+      scene.water.level = scene.water.before = level; sea.present(1, scene); const { start, count } = water.drawRange, there = new Set(); for (let i = start; i < start + count; i += 3) there.add(water.index.array.slice(i, i + 3).join()); least = Math.min(least, count);
+      for (let i = 0; i < whole; i += 3) if (!there.has(name(i))) for (let k = 0; k < 3; k++) { corner.fromBufferAttribute(water.attributes.position, sheet[i + k]); assert.ok(sandHeight(corner.x, corner.z) > level + .115, `the sea is not drawn at ${corner.x.toFixed(1)}, ${corner.z.toFixed(1)} and stands at ${level.toFixed(2)}`); }
+    }
+    assert.ok(least < whole * .85, `over the dry bar it is left out: ${least / 3} of ${whole / 3} triangles are drawn`);
     // The light: no colour in it anywhere near what the marks say, and none of it ever jumps.
     const hsl = {}; for (const round of [1, 2, 3, 4]) { mood.cut(round, round > 3 ? 1 : 0); for (const c of ['sky', 'ground', 'key', 'fill', 'fog']) { mood.mood[c].getHSL(hsl, THREE.SRGBColorSpace); const colour = hsl.s * (1 - Math.abs(2 * hsl.l - 1)); assert.ok(colour < .2 || hsl.h > .58 && hsl.h < .85 && colour < .4, `the ${c} of round ${round} speaks: ${JSON.stringify(hsl)}`); } }
     assert.ok(jump < .02, `the light jumps by ${jump}`);
-    const mean = spent / (steps - 600); assert.ok(mean < 1, `a step and its drawing take ${mean.toFixed(3)} ms`);
+    const mean = spent / (steps - 600); assert.ok(!cost || mean < 1, `a step and its drawing take ${mean.toFixed(3)} ms`);
     for (const o of meshes) assert.ok(geometries.has(o.geometry) && materials.has(o.material), `${o.name} has been given another`); let now = 0; for (const p of parts) p.root.traverse(o => { if (o.isMesh) now++; }); assert.equal(now, meshes.length, 'nothing is added after the start');
     // The same fight twice over is the same picture twice over.
     const twin = () => { const f2 = makeFight(KING, THREE, 31), s2 = [new TideSea(), new TideFx()]; f2.cut(2); for (const p of s2) p.cut(f2.scene); for (let i = 0; i < 1200; i++) { f2.step(DT, { busy: 3 }); for (const p of s2) { p.update(DT, f2.scene); p.present(1, f2.scene); } } const said = JSON.stringify([s2[0].fins.all, [...s2[1].b.at], [...s2[1].p.at]]); for (const p of s2) p.dispose(); return said; };
@@ -116,24 +126,27 @@ if (only.includes('screen')) {
       const flat = document.createElement('canvas'); flat.width = W; flat.height = H; const c = flat.getContext('2d', { willReadFrequently: true }), read = () => { c.drawImage(canvas, 0, 0); return c.getImageData(0, 0, W, H).data; };
       const hue = (r, g, b) => { const hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo; if (!d) return [0, 0, hi]; const h = hi === r ? (g - b) / d % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(h * 60 + 360) % 360, d / hi, hi]; };
       const speaks = px => { let orange = 0, cyan = 0; for (let i = 0; i < px.length; i += 4) { const [h, s, v] = hue(px[i], px[i + 1], px[i + 2]); if (h > 12 && h < 32 && s > .72 && v > 150) orange++; if (h > 178 && h < 198 && s > .55 && v > 150) cyan++; } return { orange, cyan }; };
-      const found = [], quiet = [];
+      const found = [], quiet = [], surf = [];
       for (const round of [1, 2, 3, 4]) {
         start(round); scene.water.fins = 0; for (const p of parts) p.cut(scene); if (round === 4) mood.cut(4, 1); draw(); const bare = read(), said = speaks(bare); quiet.push({ round, ...said });
         const top = scene.stools[0].at, grounds = { wood: [top.x, top.y, top.z], [round === 1 ? 'sand' : 'water']: [6, (round === 1 ? .05 : scene.water.level + .05), round > 2 ? 3 : 1.4] };
-        for (const [ground, at] of Object.entries(grounds)) for (const kind of ['danger', 'aim', 'foam', 'ripples', 'arcs', 'plumb']) {
-          scene.marks.length = 0; scene.plumb.on = false; if (kind === 'plumb') { scene.plumb.on = true; scene.plumb.at.set(at[0], at[1] + 5, at[2]); scene.plumb.y = at[1]; scene.plumb.over = false; } else scene.marks.push({ key: 'one', kind, at: new THREE.Vector3(...at), r: 1.6, heat: .4, turn: 0 });
+        for (const [ground, at] of Object.entries(grounds)) for (const kind of ['danger', 'aim', 'foam', 'ripples', 'arcs', 'plumb', ...(round === 1 ? ['edge'] : [])]) {
+          scene.marks.length = 0; scene.plumb.on = false; if (kind === 'plumb') { scene.plumb.on = true; scene.plumb.at.set(at[0], at[1] + 5, at[2]); scene.plumb.y = at[1]; scene.plumb.over = false; } else scene.marks.push({ key: 'one', kind, at: new THREE.Vector3(...at), r: kind === 'edge' ? 7.3 : 1.6, heat: .4, turn: 1.2 });
           for (const p of [marks]) { p.cut(scene); for (let i = 0; i < 20; i++) p.update(1 / 60, scene); } draw(); const px = read(); let changed = 0, far = 0; for (let i = 0; i < px.length; i += 4) { const d = Math.hypot(px[i] - bare[i], px[i + 1] - bare[i + 1], px[i + 2] - bare[i + 2]); if (d > 12) changed++; if (d > 70) far++; }
           found.push({ round, ground, kind, far, share: far / Math.max(1, changed) });
         }
-        scene.marks.length = 0; scene.plumb.on = false; marks.cut(scene);
+        // (foam that lies there and hurts nobody: it is to be seen, and says nothing)
+        scene.marks.length = 0; scene.plumb.on = false; scene.marks.push({ key: 'surf', kind: 'foam', at: top.clone(), r: 1.6, heat: 0, turn: 0 }); marks.cut(scene); draw(); surf.push({ round, bare: said, with: speaks(read()) });
+        scene.marks.length = 0; marks.cut(scene);
       }
       const held = { ...renderer.info.memory }; for (const p of parts) p.dispose(); for (const o of logs) o.geometry.dispose(); wood.dispose(); const kept = { ...renderer.info.memory }, trouble = renderer.getContext().getError(); renderer.dispose();
-      return { first, last, most, found, quiet, held, kept, trouble };
+      return { first, last, most, found, quiet, surf, held, kept, trouble };
     }, [makeFight.toString()]);
     assert.deepEqual(errors, []); assert.equal(said.trouble, 0); assert.equal(said.last, said.first, `${said.last - said.first} programs were made after the start`);
     assert.equal(said.kept.geometries, 0, `${said.kept.geometries} geometries are left`);
     for (const f of said.found) assert.ok(f.far > (f.kind === 'plumb' ? 40 : f.kind === 'arcs' ? 60 : 90), `${f.kind} on ${f.ground} in the light of round ${f.round} is hard to see: ${JSON.stringify(f)}`);
     for (const q of said.quiet) assert.ok(q.orange < 60 && q.cyan < 60, `something else is orange or cyan: ${JSON.stringify(q)}`);
+    for (const f of said.surf) assert.ok(f.with.orange <= f.bare.orange && f.with.cyan <= f.bare.cyan, `surf is orange or cyan: ${JSON.stringify(f)}`);
     const weakest = said.found.reduce((a, b) => a.far < b.far ? a : b); console.log(`PASS screen: ${said.first} programs from the first picture to the last, at most ${said.most} draws with twelve logs and their shadows; the faintest mark is ${weakest.kind} on ${weakest.ground}, round ${weakest.round}: ${weakest.far} px`); console.log(JSON.stringify(said.quiet));
   } finally { await browser.close(); }
 }

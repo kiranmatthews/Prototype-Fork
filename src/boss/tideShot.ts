@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { KING } from '../levels/king-tide';
 import type { EncounterShot } from './encounter';
-import type { KingAct, TideScene } from './tideTypes';
+import { acts, BOUNCES, NEXT as DOOR } from './tideTimes';
+import type { TideScene } from './tideTypes';
 
 // THE LENS. It looks due north from the first frame to the last, so the stick never changes its meaning, and it never cuts
 // while the rider has control: each part of the fight only says how steeply to look down, how large the rider is to be and
@@ -24,8 +25,12 @@ const VIEWS = {
   flood: { pitch: 38, min: 15.5, max: 20, room: 5.4 },
   /** From his first pat until the rider is down again. Steep, for a metre of height then looks like less of a metre of depth. */
   leap: { pitch: 48, min: 15.5, max: 17.6, room: 6.6 },
+  /** On his way up to his throne, and drumming on it: every stool, and him. */
+  climb: { pitch: 26, min: 17.5, max: 22, room: 5.4 },
   /** Both rows, and him up on his throne. */
   race: { pitch: 26, min: 15, max: 22, room: 5.4 },
+  /** What he sits on has been spun out, and the rider is about to be thrown all the way back over both rows: from up there to where he will come down. */
+  back: { pitch: 26, min: 15, max: 34, room: 12 },
   /** On his back. After each bounce lower and wider, so that the sea is seen to have fallen; and there is room for the next one. */
   belly: { pitch: 34, min: 15, max: 23, room: 9 }, belly2: { pitch: 30, min: 16, max: 26, room: 12.5 }, belly3: { pitch: 26, min: 22.5, max: 30, room: 8 },
 } satisfies Record<string, View>;
@@ -34,10 +39,14 @@ export type TideView = keyof typeof VIEWS;
 const OPENING: View = { pitch: 12, min: 11.5, max: 19, room: 4 }, ENDING: View = { pitch: 13, min: 14, max: 24, room: 5.4 };
 /** Room for the throw off the last leap of a chain: while he is on his way, and from the moment he is down. */
 const THROW = { soon: 8, now: 13, next: 9 };
+/** How long after he has come down on the rock it throws whoever is on it (s). */
+const THROWS = .2;
+/** Where that throws him to; and how fast the lens makes for it. */
+const MOORED = new THREE.Vector3(KING.race.moored[0], 0, KING.race.moored[1]), QUICK = 6;
 /** The rider (m), and the least share of the picture's height he is to stand. */
 const MAN = 2.55, LEAST = .1;
 /** Stools this near the rider are the ones he may go to next (m, middle to middle). */
-const NEXT = 9.4;
+const NEXT = DOOR + .8;
 /** What takes his speed off a rider going up (m/s²). */
 const PULL = 33.9;
 /** Behind him in the sand, a rider is looked at over his shoulder. */
@@ -45,11 +54,11 @@ const OVER = 52;
 
 /** His crown over his soles, his crown over his seat, and what of him is over the water when he floats (m). */
 const TALL = 6.9, SEATED = 5.1, LYING = 2.3;
-const acts = (...list: KingAct[]): ReadonlySet<KingAct> => new Set(list);
-const LYING_ACTS = acts('afloat', 'floatUp', 'floatBoom', 'bounced', 'swept'), SITTING = acts('sit', 'sitUp', 'sitBoom', 'throne', 'lobUp', 'lob', 'peek', 'dropped', 'thud', 'marooned');
-const ON_THRONE = acts('throne', 'lobUp', 'lob', 'peek', 'dropped', 'thud'), LEAPING = acts('pat', 'crouch', 'leap', 'land', 'winded', 'crowned');
+const LYING_ACTS = acts(a => a.rests === 'back' && !a.goes), SITTING = acts(a => a.rests === 'seat' && !a.leaps), ON_THRONE = acts(a => a.throne), LEAPING = acts(a => a.leaps);
 /** On his way somewhere: it is where he is going that is filmed. */
-const GOING = acts('squeeze', 'pat', 'crouch', 'leap', 'flounder', 'topple');
+const GOING = acts(a => a.goes);
+/** How he gets on to his throne, once the third round has begun: in the water, through the air, on his backside. */
+const CLIMBS = acts(a => a.loose && a.goes || a.rests === 'seat' && !a.throne && !a.leaps);
 
 /** Critically damped, stepped with the fight and drawn between its steps. */
 class Eased {
@@ -109,10 +118,12 @@ export class TideShot {
   private choose(s: TideScene): TideView {
     const k = s.king, { act } = k;
     if (s.round >= 4 || act === 'topple' || LYING_ACTS.has(act)) {
-      const bounces = act === 'swept' || act === 'marooned' ? 3 : act === 'bounced' ? k.count : this.view === 'belly2' ? 2 : this.view === 'belly3' ? 3 : 1;
-      return bounces >= 3 ? 'belly3' : bounces === 2 ? 'belly2' : 'belly';
+      const bounces = act === 'swept' || act === 'marooned' ? BOUNCES : act === 'bounced' ? k.count : this.view === 'belly2' ? 2 : this.view === 'belly3' ? BOUNCES : 1;
+      return bounces >= BOUNCES ? 'belly3' : bounces > 1 ? 'belly2' : 'belly';
     }
+    if (act === 'dropped' || act === 'thud' && (k.t < THROWS || s.plumb.on && this.view === 'back')) return 'back';
     if (ON_THRONE.has(act)) return 'race';
+    if (s.round === 3 && CLIMBS.has(act)) return 'climb';
     if (act === 'sit' || act === 'sitUp' || act === 'sitBoom' || act === 'flounder') return 'tide';
     if (LEAPING.has(act) || (s.plumb.on && this.view === 'leap')) return 'leap';
     return s.round === 3 ? 'race' : s.round === 2 ? 'flood' : 'sand';
@@ -123,17 +134,16 @@ export class TideShot {
   /** Say what is wanted of the picture, and go `dt` seconds of the way there. */
   private aim(s: TideScene, rider: THREE.Vector3, dt: number): void {
     const k = s.king, { act } = k, view = this.view = this.choose(s), look = VIEWS[view];
-    const go = (e: Eased, to: number): void => { if (this.fresh) e.set(to); else e.step(to, dt); };
+    const go = (e: Eased, to: number, w?: number): void => { if (this.fresh) e.set(to); else e.step(to, dt, w); };
     // The stools' own height, never that of the one that is sinking under him: a lens that went down with it would hide it.
     const deck = Math.max(0, s.water.level) + KING.stool.out;
-    const going = GOING.has(act) ? k.target : k.at, floats = LYING_ACTS.has(act), stool = LEAPING.has(act) && act !== 'pat';
+    const going = view === 'climb' ? this.throne(s) : GOING.has(act) ? k.target : k.at, floats = LYING_ACTS.has(act), stool = LEAPING.has(act) && act !== 'pat' && view !== 'climb';
     const top = floats ? k.at.y + LYING : SITTING.has(act) && !(act === 'thud' && k.count < 2) ? k.at.y + SEATED : (stool ? deck : going.y) + TALL;
     go(this.deck, deck); go(this.spot[0], going.x); go(this.spot[1], top); go(this.spot[2], going.z);
     // (he is not to stand between the lens and the rider; when the rider has gone round him, it looks down over him)
     const dx = Math.abs(rider.x - k.at.x), behind = k.at.z - rider.z;
     const hid = view === 'sand' && s.rider.alive ? (1 - smoothstep(dx, 2.4, 4)) * smoothstep(behind, .5, 2.5) * (1 - smoothstep(behind, 9, 11.5)) : 0;
-    const high = view === 'tide' && going.y > 3; // (on his way to his throne, or drumming on it)
-    go(this.pitch, lerp(high ? VIEWS.race.pitch : look.pitch, OVER, hid)); go(this.min, look.min); go(this.max, look.max);
+    go(this.pitch, lerp(look.pitch, OVER, hid)); go(this.min, look.min); go(this.max, look.max, view === 'back' ? QUICK : undefined);
     go(this.dead, s.rider.alive ? 0 : 1);
     if (this.fresh) { this.begun.set(this.opening); this.done.set(this.ending); } else { this.begun.follow(this.opening); this.done.follow(this.ending); }
     const feet = Math.max(rider.y, s.water.level - .3), rise = s.rider.alive && !s.rider.supported ? Math.max(0, s.rider.v.y) : 0;
@@ -141,29 +151,33 @@ export class TideShot {
     // (the lens is up there with him, and in no hurry down)
     const peak = feet + rise * rise / 2 / PULL;
     if (this.fresh) this.peak.set(peak); else this.peak.step(peak, dt, peak > this.peak.x ? 9 : 5.5);
-    go(this.down, peak - deck < 2 ? 1 : 0);
+    go(this.down, view !== 'back' && peak - deck < 2 ? 1 : 0);
     // Room for a throw is made while the king is still in the air, and is there when it comes.
     const last = k.count < 2;
     go(this.room, view !== 'leap' ? look.room : act === 'land' ? last ? THROW.now : THROW.next : last || act === 'winded' ? THROW.soon : look.room);
     go(this.lane, view.startsWith('belly') ? KING.lane.near : KING.race.near);
 
     for (const held of this.all) held.want = 0;
-    const every = view === 'tide' || view === 'flood', some = view === 'sand' || view === 'leap';
+    const every = view === 'tide' || view === 'climb' || view === 'flood', some = view === 'sand' || view === 'leap';
     for (let i = 0; i < s.stools.length; i++) {
       const o = s.stools[i], held = this.stools[i] ??= this.slot(true);
       if (!every && !some || o.kind !== 'log' || o.state !== 'whole' || Math.abs(o.at.x) > 12) continue; // (one that is let go of may be anywhere by the next step)
       held.want = every || Math.hypot(o.at.x - rider.x, o.at.z - rider.z) < NEXT ? 1 : .6;
       held.at.set(o.at.x, deck, o.at.z); held.r = o.r;
     }
-    const run = view === 'race' || high || view.startsWith('belly'), gone = act === 'swept' || act === 'marooned';
-    this.want('king', gone ? 0 : 1, 1.3); this.want('feet', !gone && (view === 'sand' || floats) ? 1 : 0, floats ? 2.4 : 2); this.want('ball', act === 'leap' ? .8 : 0, 1.6);
+    const run = view === 'race' || view === 'climb' || view === 'back' || view.startsWith('belly'), gone = act === 'swept' || act === 'marooned';
+    this.want('king', gone ? 0 : 1, 1.3); this.want('feet', !gone && (view === 'sand' || floats) ? 1 : 0, floats ? 2.4 : 2); this.want('ball', act === 'leap' || view === 'climb' && act === 'flounder' ? .8 : 0, 1.6);
     this.want('far', run ? 1 : 0, 2.4); this.want('near', run ? 1 : 0, 2.4); this.want('ledge', run && !floats ? 1 : 0, 0);
     this.want('fall', view === 'belly2' ? .6 : view === 'belly3' ? 1 : 0, 0); this.want('band', s.band.state === 'off' ? 0 : 1, 1);
     // (what he is to come down on is seen from the moment he is thrown: over both rows, it is a long way behind him; and it may turn out to be another)
-    const to = s.plumb.on ? s.plumb.to ?? null : null, before = this.held.lands?.weight.x ?? 0; this.want('lands', to ? 1 : 0, 2.4);
+    // Back over both rows it is certain before that, and that is when the lens sets out.
+    const to = s.plumb.on ? s.plumb.to ?? null : view === 'back' ? MOORED : null, before = this.held.lands?.weight.x ?? 0; this.want('lands', to ? 1 : 0, 2.4);
     if (to) for (const [i, e] of this.lands.entries()) { const at = i ? to.z : to.x; if (before < .02) e.set(at); else go(e, at); }
-    for (const held of this.all) if (this.fresh) held.weight.set(held.want); else held.weight.step(held.want, dt);
+    for (const held of this.all) if (this.fresh) held.weight.set(held.want); else held.weight.step(held.want, dt, view === 'back' && held === this.held.lands ? QUICK : undefined);
   }
+
+  /** The top of what he is about to sit on. */
+  private throne(s: TideScene): THREE.Vector3 { _seat.set(KING.rock.x, KING.rock.top, KING.rock.z); for (const o of s.stools) if (o.kind === 'throne' && o.state === 'whole' && o.at.y > _seat.y) _seat.copy(o.at); return _seat; }
 
   private want(name: string, weight: number, r: number): void { const held = this.held[name] ??= this.slot(); held.want = weight; held.r = r; }
 
@@ -258,5 +272,5 @@ export class TideShot {
 
 const SETTLE = 3;
 const ease = (t: number): number => THREE.MathUtils.smootherstep(t, 0, 1);
-const RAD = Math.PI / 180, _eye = new THREE.Vector3(), _target = new THREE.Vector3();
+const RAD = Math.PI / 180, _eye = new THREE.Vector3(), _target = new THREE.Vector3(), _seat = new THREE.Vector3();
 const SHOT: EncounterShot = { fov: FOV, response: 8 };

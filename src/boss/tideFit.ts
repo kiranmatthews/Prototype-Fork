@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { rigPlan, type RigSpec } from './tideProxy';
+import { ease, rigPlan, type RigSpec } from './tideProxy';
 import { handoff } from './tideRigNotes';
 import { Stance, type Held } from './tideStance';
 import { strain, type Moment } from './tideStrain';
@@ -34,8 +34,8 @@ export interface Loose {
   /** The things it consists of that do not touch: for each point which, and how many. */
   readonly thing: Uint32Array; readonly things: number;
   readonly surface: Surface; readonly size: number;
-  /** What had to be put right. */
-  readonly notes: readonly string[];
+  /** What had to be put right; and how many crumbs that hung in the air beside it were left out. */
+  readonly notes: readonly string[]; readonly crumbs: number;
 }
 export interface Extra { readonly name: string; readonly size: number; readonly data: Float32Array }
 export interface Run { readonly from: number; readonly to: number; readonly material: number }
@@ -43,19 +43,22 @@ export interface Run { readonly from: number; readonly to: number; readonly mate
 /** A little further: bigger (1: as found), turned to its left, over forward and to its right (degrees), and moved to its left, up and forward (m). */
 export interface Nudge { size: number; turn: number; tilt: number; roll: number; side: number; up: number; front: number }
 export const still = (): Nudge => ({ size: 1, turn: 0, tilt: 0, roll: 0, side: 0, up: 0, front: 0 });
-/** A model that lies worse than this is not one of the rig: nothing can be told from where it lies. */
-export const LOST = .12;
+/** When it is no model of this rig, so that nothing can be told from where it lies: so much of our grey body has nothing of it anywhere near; or half as much, and half of the model is further off than this share of its
+ * size. (A hat with another brim than ours leaves some of ours bare as well, but it lies close by.) */
+const BARE = .2, FAR = .03;
 export interface Placed {
   /** From the file's space to the rig's. */ readonly matrix: THREE.Matrix4;
   /** 0 it lies on our grey body all over .. 1 nowhere. */ readonly miss: number;
   /** Turned another way it would do nearly as well: look whether it is the right one. */ readonly unsure: boolean;
+  /** It is probably no model of this rig. */ readonly lost: boolean;
 }
 
 export interface FitOptions {
   /** Bend it into the rig's pose. */ readonly bend: boolean;
   /** It lies exactly where it should: nothing but its limbs are looked for. */ readonly fixed: boolean;
-  /** Our own eyes are put in, for they act; and what colour the model has at a place on its pictures (false: that is not known), for the lids to have it too. */
-  readonly eyes?: boolean; readonly colour?: (material: number, u: number, v: number, out: THREE.Color) => boolean;
+  /** Our own eyes are put in, for they act. (Not said: unless the model has some that are things by themselves.) */
+  readonly eyes?: boolean;
+  /** What colour the model has at a place on its pictures (false: that is not known). */ readonly colour?: (material: number, u: number, v: number, out: THREE.Color) => boolean;
   /** What the rig does (tideStrain.ts): where a skin of one piece would be drawn out too far by it, its weights are let run into each other more. */
   readonly moments?: readonly Moment[];
 }
@@ -67,6 +70,7 @@ export interface FitReport {
   /** The share of its points that took their weights from their neighbours. */ flowed: number;
   /** What it consists of; and which of those are held stiff, being small. */ things: number; stiff: number;
   /** Joints that only a thing of its own may have, and there is none. */ readonly still: string[];
+  /** Ours are put in; and how much of what it has there is of another colour than its skin (0..1): eyes that are painted on, and neither look nor blink. */ eyes: boolean; painted: number;
   /** It was cut into the pieces the rig goes to. */ cut: boolean;
   readonly warnings: string[];
 }
@@ -102,15 +106,14 @@ export function readLoose(gltf: Pick<GLTF, 'scene'> & { parser?: GLTF['parser'] 
     for (let i = start; i + 2 < Math.min(n, start + count); i += 3) { const [a, b, c] = [0, 1, 2].map(k => from + (ix ? ix.getX(i + k) : i + k)); if (flip) F.push(a, c, b);
     else F.push(a, b, c); } runs.push({ from: begin, to: F.length, material: gltf.parser?.associations.get(all[materialIndex] ?? all[0])?.materials ?? -1 }); }
   }
-  const box = new THREE.Box3(); for (let i = 0; i < P.length; i += 3) box.expandByPoint(v.fromArray(P, i)); const size = box.getSize(V()).length(); if (!(size > 0) || !F.length) throw new Error('its mesh is empty');
-  // One point in one place, however many the file has there.
-  const count = P.length / 3, same = new Uint32Array(count), first = new Map<string, number>(), fine = 2e5 / size;
-  for (let i = 0; i < count; i++) {
-    const key = `${Math.round(P[i * 3] * fine)},${Math.round(P[i * 3 + 1] * fine)},${Math.round(P[i * 3 + 2] * fine)}`, at = first.get(key); if (at === undefined) first.set(key, i); same[i] = at ?? i;
+  if (!F.length) throw new Error('its mesh is empty'); let whole = thingsOf(P, F); const crumbs = crumbsOf(P, F, whole);
+  if (crumbs.size) {
+    const to = new Int32Array(P.length / 3).fill(-1), all = P.length / 3; let n = 0; for (let i = 0; i < all; i++) if (!crumbs.has(whole.thing[i])) to[i] = n++;
+    const sift = (list: number[], size: number): void => { for (let i = 0; i < all; i++) if (to[i] >= 0) for (let k = 0; k < size; k++) list[to[i] * size + k] = list[i * size + k]; list.length = n * size; }; let f = 0;
+    for (const [i, r] of runs.entries()) { const from = f; for (let k = r.from; k < r.to; k += 3) if (to[F[k]] >= 0) for (let c = 0; c < 3; c++) F[f++] = to[F[k + c]]; runs[i] = { ...r, from, to: f }; } F.length = f;
+    sift(P, 3); sift(L, 3); for (const e of more) sift(e.data, e.size); whole = thingsOf(P, F);
   }
-  const up = Uint32Array.from({ length: count }, (_, i) => i), root = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-  for (let i = 0; i < F.length; i += 3) { const a = root(same[F[i]]); up[root(same[F[i + 1]])] = a; up[root(same[F[i + 2]])] = root(a); }
-  const numbers = new Map<number, number>(), thing = Uint32Array.from({ length: count }, (_, i) => { const r = root(same[i]); let n = numbers.get(r); if (n === undefined) numbers.set(r, n = numbers.size); return n; });
+  const { same, thing, things, size } = whole;
   const points = Float32Array.from(P), faces = Uint32Array.from(F); let surface = new Surface(points, facings(points, faces, same), faces);
   if (surface.volume < 0) {
     for (let i = 0; i < faces.length; i += 3) { const k = faces[i + 1]; faces[i + 1] = faces[i + 2]; faces[i + 2] = k; } surface.dispose(); surface = new Surface(points, facings(points, faces, same), faces);
@@ -120,30 +123,60 @@ export function readLoose(gltf: Pick<GLTF, 'scene'> & { parser?: GLTF['parser'] 
   const { N } = surface, look = Float32Array.from(L), agree = (i: number): number => look[i] * N[i] + look[i + 1] * N[i + 1] + look[i + 2] * N[i + 2]; let sum = 0;
   for (let i = 0; i < look.length; i += 3) sum += agree(i); if (sum < 0) for (let i = 0; i < look.length; i++) look[i] = -look[i];
   for (let i = 0; i < look.length; i += 3) if (agree(i) < -.2 || !(look[i] || look[i + 1] || look[i + 2])) for (let k = 0; k < 3; k++) look[i + k] = N[i + k];
-  return { P: points, N, F: faces, look, more: more.map(e => ({ name: e.name, size: e.size, data: Float32Array.from(e.data) })), runs: runs.filter(r => r.to > r.from), same, thing, things: numbers.size, surface, size, notes };
+  return { P: points, N, F: faces, look, more: more.map(e => ({ name: e.name, size: e.size, data: Float32Array.from(e.data) })), runs: runs.filter(r => r.to > r.from), same, thing, things, surface, size, notes, crumbs: crumbs.size };
+}
+/** One point in one place, however many the file has there; and what hangs together by those. */
+function thingsOf(P: readonly number[], F: readonly number[]): Pick<Loose, 'same' | 'thing' | 'things' | 'size'> {
+  const box = new THREE.Box3(), v = V(); for (let i = 0; i < P.length; i += 3) box.expandByPoint(v.fromArray(P, i)); const size = box.getSize(v).length(); if (!(size > 0)) throw new Error('its mesh is empty');
+  const count = P.length / 3, same = new Uint32Array(count), first = new Map<string, number>(), fine = 2e5 / size;
+  for (let i = 0; i < count; i++) {
+    const key = `${Math.round(P[i * 3] * fine)},${Math.round(P[i * 3 + 1] * fine)},${Math.round(P[i * 3 + 2] * fine)}`, at = first.get(key); if (at === undefined) first.set(key, i); same[i] = at ?? i;
+  }
+  const up = Uint32Array.from({ length: count }, (_, i) => i), root = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < F.length; i += 3) { const a = root(same[F[i]]); up[root(same[F[i + 1]])] = a; up[root(same[F[i + 2]])] = root(a); }
+  const numbers = new Map<number, number>(), thing = Uint32Array.from({ length: count }, (_, i) => { const r = root(same[i]); let n = numbers.get(r); if (n === undefined) numbers.set(r, n = numbers.size); return n; });
+  return { same, thing, things: numbers.size, size };
+}
+/** What a generator drops beside a model: small things that touch nothing and hang in the air. (A buckle or a tooth is as small, but it is on something, or in it.) */
+function crumbsOf(P: readonly number[], F: readonly number[], { thing, things, size }: Pick<Loose, 'thing' | 'things' | 'size'>): Set<number> {
+  const out = new Set<number>(); if (things < 2) return out; const boxes = Array.from({ length: things }, () => new THREE.Box3()), at = V(), n = V(); thing.forEach((t, v) => boxes[t].expandByPoint(at.fromArray(P, v * 3)));
+  const small = boxes.map(b => b.getSize(at).length() < size * .03), least = small.map(() => Infinity); if (!small.includes(true) || !small.includes(false)) return out;
+  const points = Float32Array.from(P), rest = Uint32Array.from(F.filter((_, i) => !small[thing[F[i - i % 3]]])), body = new Surface(points, facings(points, rest), rest);
+  thing.forEach((t, v) => { if (!small[t] || least[t] < 0) return; at.fromArray(points, v * 3); const hit = body.near(at.x, at.y, at.z, 0, 1, 0, size, -2)!; least[t] = body.facing(hit, n).dot(at.sub(hit.at)) < 0 ? -1 : Math.min(least[t], hit.d); });
+  body.dispose(); least.forEach((d, t) => { if (small[t] && d > size * .0015) out.add(t); }); return out;
 }
 
 // ---- 1 its place
 
 /** Turned every way it might be, brought to our size, and laid over the grey body; the best of them drawn in closer; and the best of those. `from`: that is already nearly it. */
 export function place(spec: RigSpec, model: Loose, from?: THREE.Matrix4): Placed {
-  const shell = shellOf(spec), { size } = shell, uneven = !rigPlan(spec).limbs.length, near = (list: readonly Try[]): (Placed & { odd: number })[] => list.map(({ matrix, odd }) => {
-    const m = matrix.clone(), stance = new Stance(spec, uneven, 700); let miss = 1;
+  const shell = shellOf(spec), { size } = shell, uneven = !rigPlan(spec).limbs.length, near = (list: readonly Try[]): Found[] => list.map(({ matrix, odd }) => {
+    const m = matrix.clone(), stance = new Stance(spec, uneven, 700), how = (at: THREE.Matrix4): Found => {
+      const there = moved(model, at), miss = stance.miss(there, size * .06), far = distances(shell, there), found = { matrix: at, odd, miss, score: uneven ? miss + far.reduce((s, d) => s + Math.min(1, d / (size * .06)) ** 2, 0) / far.length : miss, unsure: false, lost: miss > BARE || (miss > BARE * .6 && far[far.length >> 1] > size * FAR) };
+      there.dispose(); return found;
+    };
+    const before = uneven ? how(matrix) : null;
     for (const [n, r] of [.12, .06, .035].entries()) {
-      const there = moved(model, m); if (n === 0) stance.guess(there, size * .09); stance.settle(there, size * r, n ? 10 : 14); m.premultiply(stance.placed().invert()); stance.settled();
-      if (n === 2) { const again = moved(model, m); miss = stance.miss(again, size * .06); again.dispose(); } there.dispose();
+      const there = moved(model, m); if (n === 0) stance.guess(there, size * .09); stance.settle(there, size * r, n ? 10 : 14); m.premultiply(stance.placed().invert()); stance.settled(); there.dispose();
     }
-    return { matrix: m, miss, odd, unsure: false };
+    // (a thing without limbs has nothing to be held by: a hat whose brim lies otherwise than ours is blown up till the two meet somewhere. Then it lay better as it was.)
+    const after = how(m); return before && before.score < after.score ? before : after;
   });
-  const first = from ? [{ matrix: from, odd: 1 }] : ways(shell, model, UPRIGHT); let done = near(first); const best = (): void => { done.sort((a, b) => (a.miss + .01) * a.odd - (b.miss + .01) * b.odd); };
+  const first = from ? [{ matrix: from, odd: 1 }] : ways(shell, model, UPRIGHT); let done = near(first); const best = (): void => { done.sort((a, b) => (a.score + .01) * a.odd - (b.score + .01) * b.odd); };
   // (nearly every file stands, lies or is upside down: only if none of that is anything it is tried leaning as well)
   best(); if (!from && done[0].miss > .05) { done = [...done, ...near(ways(shell, model, LEANING))]; best(); }
   // (one that is lost has been drawn to whatever it met first: better it stands there in its full height, for somebody to move)
-  if (!from && done[0].miss > LOST) return { matrix: first[0].matrix, miss: done[0].miss, unsure: false };
+  if (!from && done[0].lost) return { matrix: first[0].matrix, miss: done[0].miss, unsure: false, lost: true };
   // (several of them may have come to the same place)
-  const turned = (m: THREE.Matrix4): THREE.Quaternion => { const q = new THREE.Quaternion(); m.decompose(V(), q, V()); return q; }, [{ matrix, miss }] = done,
+  const turned = (m: THREE.Matrix4): THREE.Quaternion => { const q = new THREE.Quaternion(); m.decompose(V(), q, V()); return q; }, [{ matrix, miss, lost }] = done,
     other = done.find(d => turned(d.matrix).angleTo(turned(matrix)) > .35);
-  return { matrix, miss, unsure: !uneven && !!other && other.miss < miss * 1.25 + .004 };
+  return { matrix, miss, lost, unsure: !uneven && !!other && other.miss < miss * 1.25 + .004 };
+}
+/** Where it has come to: how well that is, our skin asked and its own; and how much better than the others it has to be, to be believed. */
+interface Found extends Placed { readonly score: number; readonly odd: number }
+/** How far places all over the model are from our skin (m), the nearest first. */
+function distances(shell: Shell, model: Surface): number[] {
+  const n = V(); return model.spread(400).map(p => { model.facing(p, n).normalize(); return shell.surface.near(p.at.x, p.at.y, p.at.z, n.x, n.y, n.z, shell.size * .3, .3)?.d ?? Infinity; }).sort((a, b) => a - b);
 }
 /** One way it may lie; and how much better than the others that has to be, to be believed. */
 interface Try { readonly matrix: THREE.Matrix4; readonly odd: number }
@@ -151,12 +184,18 @@ interface Try { readonly matrix: THREE.Matrix4; readonly odd: number }
 const UPS = [0, 1, -1].flatMap(x => [1, 0, -1].flatMap(y => [0, 1, -1].map(z => new THREE.Vector3(x, y, z)))).filter(v => v.lengthSq() > 0), UPRIGHT = UPS.filter(v => v.lengthSq() < 1.5), LEANING = UPS.filter(v => v.lengthSq() > 1.5);
 /** The best four of all the ways it may be turned with one of these up. */
 function ways(shell: Shell, model: Loose, ups: readonly THREE.Vector3[]): Try[] {
-  const { surface: grey, size } = shell, { surface: skin } = model, reach = size * .12, ours = grey.spread(240), all = skin.spread(240), open = all.filter(p => skin.seen(p)),
+  const { surface: grey, size, box } = shell, { surface: skin } = model, reach = size * .12, ours = grey.spread(240), all = skin.spread(240), open = all.filter(p => skin.seen(p)),
     theirs = open.length < 60 ? all : open, back = new THREE.Quaternion(), p = V(), q = V();
   const mid = (l: typeof ours): THREE.Vector3 => l.reduce((s, p) => s.add(p.at), V()).divideScalar(l.length), a = mid(theirs), b = mid(ours),
-    wide = (l: typeof ours, m: THREE.Vector3): number => Math.sqrt(l.reduce((s, p) => s + p.at.distanceToSquared(m), 0) / l.length), k = wide(ours, b) / wide(theirs, a),
-    facing = (s: Surface, l: typeof ours): THREE.Vector3[] => l.map(p => s.facing(p, V()).normalize()), n = facing(grey, ours), m = facing(skin, theirs);
-  const misses = (turn: THREE.Quaternion, every: number): number => {
+    wide = (l: typeof ours, m: THREE.Vector3): number => Math.sqrt(l.reduce((s, p) => s + p.at.distanceToSquared(m), 0) / l.length), facing = (s: Surface, l: typeof ours): THREE.Vector3[] => l.map(p => s.facing(p, V()).normalize()),
+    n = facing(grey, ours), m = facing(skin, theirs);
+  // Two guesses at how big it is and where its middle lies: by how its skin is spread about, and by the box round it. The one is out for a thing with a brim or a foot, the other for one with crumbs about it.
+  const spread: Seat = { a, b, k: wide(ours, b) / wide(theirs, a) }, boxed = (turn: THREE.Quaternion): Seat => {
+    const e = _m.makeRotationFromQuaternion(turn).elements, { P } = model, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < P.length; i += 3) for (let c = 0; c < 3; c++) { const v = e[c] * P[i] + e[c + 4] * P[i + 1] + e[c + 8] * P[i + 2]; if (v < lo[c]) lo[c] = v; if (v > hi[c]) hi[c] = v; }
+    const from = new THREE.Vector3(...lo), to = new THREE.Vector3(...hi); return { a: from.clone().add(to).multiplyScalar(.5).applyQuaternion(back.copy(turn).invert()), b: box.getCenter(V()), k: size / to.sub(from).length() };
+  };
+  const misses = (turn: THREE.Quaternion, { a, b, k }: Seat, every: number): number => {
     back.copy(turn).invert(); let sum = 0, of = 0;
     for (let j = 0; j < ours.length; j += every, of++) {
       p.copy(ours[j].at).sub(b).divideScalar(k).applyQuaternion(back).add(a); q.copy(n[j]).applyQuaternion(back); const hit = skin.near(p.x, p.y, p.z, q.x, q.y, q.z, reach / k, .3);
@@ -172,12 +211,14 @@ function ways(shell: Shell, model: Loose, ups: readonly THREE.Vector3[]): Try[] 
   const rough = ups.flatMap(up => Array.from({ length: 24 }, (_, y) => {
     const turn = new THREE.Quaternion().setFromAxisAngle(_Y, y / 24 * Math.PI * 2).multiply(back.setFromUnitVectors(p.copy(up).normalize(), _Y)),
       odd = (up.lengthSq() > 1.5 ? 2 : up.y === 1 ? 1 : 1.3) + .04 * Math.min(y, 24 - y) / 12;
-    return { turn, odd, miss: (misses(turn, 3) + .02) * odd };
-  })).sort((x, y) => x.miss - y.miss).slice(0, 20);
-  const fine = rough.map(({ turn, odd }) => ({ turn, odd, miss: (misses(turn, 1) + .02) * odd })).sort((x, y) => x.miss - y.miss), few: typeof fine = [];
+    return [spread, boxed(turn)].map(seat => ({ turn, seat, odd, miss: (misses(turn, seat, 3) + .02) * odd }));
+  }).flat()).sort((x, y) => x.miss - y.miss).slice(0, 24);
+  const fine = rough.map(o => ({ ...o, miss: (misses(o.turn, o.seat, 1) + .02) * o.odd })).sort((x, y) => x.miss - y.miss), few: typeof fine = [];
   for (const t of fine) if (few.length < 4 && t.miss < fine[0].miss * 1.6 + .02 && few.every(f => f.turn.angleTo(t.turn) > .45)) few.push(t);
-  return few.map(({ turn, odd }) => ({ odd, matrix: new THREE.Matrix4().compose(b.clone().sub(a.clone().multiplyScalar(k).applyQuaternion(turn)), turn, V().setScalar(k)) }));
+  return few.map(({ turn, odd, seat: { a, b, k } }) => ({ odd, matrix: new THREE.Matrix4().compose(b.clone().sub(a.clone().multiplyScalar(k).applyQuaternion(turn)), turn, V().setScalar(k)) }));
 }
+/** This place of the model comes to that of the rig, and it is made so many times as big. */
+interface Seat { readonly a: THREE.Vector3; readonly b: THREE.Vector3; readonly k: number }
 /** The model's skin, over there. */
 function moved(model: Loose, m: THREE.Matrix4): Surface {
   const P = new Float32Array(model.P.length), N = new Float32Array(P.length), n = new THREE.Matrix3().getNormalMatrix(m), v = V();
@@ -192,8 +233,8 @@ export function nudged(spec: RigSpec, placed: THREE.Matrix4, n: Nudge): THREE.Ma
 // ---- 2, 3, 4: a skin of it
 
 export function fit(spec: RigSpec, model: Loose, placed: THREE.Matrix4, options: FitOptions = { bend: true, fixed: false }): Fitted {
-  const plan = rigPlan(spec), shell = shellOf(spec), { size } = shell, { own, apart, eyes } = handoff(spec.id), { table } = plan, count = model.P.length / 3, joints = table.length;
-  const report: FitReport = { triangles: model.F.length / 3, points: new Set(model.same).size, held: [], middle: 0, most: 0, astray: 0, far: [], flowed: 0, things: model.things, stiff: 0, still: [], cut: false, warnings: [...model.notes] };
+  const plan = rigPlan(spec), shell = shellOf(spec), { size } = shell, { own, apart, eyes, round } = handoff(spec.id), { table } = plan, count = model.P.length / 3, joints = table.length;
+  const report: FitReport = { triangles: model.F.length / 3, points: new Set(model.same).size, held: [], middle: 0, most: 0, astray: 0, far: [], flowed: 0, things: model.things, stiff: 0, still: [], eyes: false, painted: 0, cut: false, warnings: [...model.notes] };
   // How it stands.
   let at = placed.clone(), here = moved(model, at); const stance = new Stance(spec, !plan.limbs.length); let moves: THREE.Matrix4[] | null = null;
   if (options.bend && plan.limbs.length) {
@@ -229,10 +270,10 @@ export function fit(spec: RigSpec, model: Loose, placed: THREE.Matrix4, options:
       }
       if (body !== all) body.dispose();
     };
-    ask(shell, [...ones.keys()]); if (model.things > 1) hides(model, ones, off, who => ask(shell, who, true), W, sure, joints); if (options.eyes) eyed.fill(-1);
-    if (options.eyes) for (const S of ['l', 'r'] as const) {
-      const eye = plan.index.get(`eye_${S}`)!, list = mine.filter(j => /^(eye|lid|squint)/.test(table[j].id) && table[j].id.endsWith(S));
-      ones.forEach((_, i) => { if (list.reduce((s, j) => s + W[i * joints + j], 0) > .4) eyed[i] = eye; });
+    ask(shell, [...ones.keys()]); if (model.things > 1) hides(model, ones, off, who => ask(shell, who, true), W, sure, joints); eyed.fill(-1);
+    for (const S of eyes.length ? ['l', 'r'] : []) {
+      // (the tip of a tusk may come up before an eye: of all that lies there the largest piece is the face)
+      const list = mine.filter(j => /^(eye|lid|squint)/.test(table[j].id) && table[j].id.endsWith(S)), there = ones.map((_, i) => list.reduce((s, j) => s + W[i * joints + j], 0) > .4); for (const i of largest(there, next)) eyed[i] = plan.index.get(`eye_${S}`)!;
     }
     if (mine.length) {
       if (!round) {
@@ -255,43 +296,59 @@ export function fit(spec: RigSpec, model: Loose, placed: THREE.Matrix4, options:
   }
   if (moves) plant(plan.limbs.filter(l => l.fold > 0).map(l => [plan.index.get(l.end)!, ...plan.below[plan.index.get(l.end)!]]), P, W, joints, model.same, number, shell.box.min.y);
 
-  const lids = options.eyes && options.colour ? tint(model, eyed, number, options.colour) : null; if (options.eyes) sink(spec, P, eyed, model.same, number);
+  // Our eyes go in unless it has some that can move: things by themselves. (Painted ones are covered. They look at nothing.)
+  const made = mine.some(j => /^eye/.test(table[j].id) && alone.includes(j)), about = eyes.length && options.colour ? along([...eyed.keys()].filter(i => eyed[i] >= 0), next, P, ones, eyeSize(spec)).far : null, N = about ? facings(P, model.F, model.same) : P,
+    plainly = (i: number): boolean => { const o = ones[i] * 3, hit = shell.surface.near(P[o], P[o + 1], P[o + 2], N[o], N[o + 1], N[o + 2], size * .05, .3); return !!hit && round.includes(shell.part[hit.face]); }, face = about ? complexion(model, eyed, number, about, plainly, options.colour!) : null;
+  report.painted = face?.painted ?? 0; report.eyes = options.eyes ?? (eyes.length > 0 && !made); if (report.eyes) sink(spec, P, eyed, model.same, number, next, ones);
 
   // How well it lies.
   const far = [...off].sort((a, b) => a - b), limit = size * .035, by = new Map<number, number>(); report.middle = far[far.length >> 1]; report.most = far[Math.floor(far.length * .95)]; let astray = 0;
   off.forEach((d, i) => { if (d <= limit) return; astray++; let best = 0; for (let j = 1; j < joints; j++) if (W[i * joints + j] > W[i * joints + best]) best = j; by.set(best, (by.get(best) ?? 0) + 1); });
   report.astray = astray / ones.length; report.flowed = 1 - sure.reduce((s, v) => s + v, 0) / ones.length;
   report.far.push(...[...by].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([j, k]) => ({ joint: table[j].id, share: k / ones.length })));
+  if (apart) { const sheets = [goesApart(spec, shell, model, P, look, report), ...ours(spec, apart).map(o => reaching(o, shell, here))]; here.dispose(); report.triangles = sheets.reduce((sum, o) => sum + o.F.length / 3, 0); return { sheets, report }; }
   here.dispose();
-  if (apart) { const sheets = [goesApart(spec, shell, model, P, look, report), ...ours(spec, apart)]; report.triangles = sheets.reduce((sum, o) => sum + o.F.length / 3, 0); return { sheets, report }; }
   const sheet = (): Sheet => {
     const [J4, W4] = four(W, joints, ones.length), J = new Uint16Array(count * 4), Wv = new Float32Array(count * 4);
     for (let v = 0; v < count; v++) { const i = number[model.same[v]]; for (let k = 0; k < 4; k++) { J[v * 4 + k] = J4[i * 4 + k]; Wv[v * 4 + k] = W4[i * 4 + k]; } }
     return { P, N: look, F: model.F, J, W: Wv, more: model.more, runs: model.runs, ours: false };
   };
   if (options.moments?.length) for (let pass = 0; pass < 3; pass++) { const { points } = strain(spec, sheet(), options.moments, size); if (!relax(W, joints, next, Float32Array.from(ones, v => points[v]))) break; }
-  const sheets = [sheet(), ...options.eyes ? ours(spec, eyes, lids) : []]; report.triangles = sheets.reduce((sum, o) => sum + o.F.length / 3, 0); return { sheets, report };
+  const sheets = [sheet(), ...report.eyes ? ours(spec, eyes, face?.skin) : []]; report.triangles = sheets.reduce((sum, o) => sum + o.F.length / 3, 0); return { sheets, report };
 }
-/** Where our eyes are to go, the model's own are pressed in behind them. */
-function sink(spec: RigSpec, P: Float32Array, eyed: Int32Array, same: Uint32Array, number: Int32Array): void {
-  const plan = rigPlan(spec), { surface, J, part } = shellOf(spec), at = V(), deep = new Map<number, { at: THREE.Vector3; r: number }>();
-  part.forEach((name, f) => { if (name !== 'eye') return;
-  const v = surface.F[f * 3], j = J[v * 4], c = _w.setFromMatrixPosition(plan.bind.get(plan.table[j].id)!), r = at.fromArray(surface.P, v * 3).distanceTo(c), d = deep.get(j);
-  if (!d) deep.set(j, { at: c.clone(), r });
-  else d.r = Math.max(d.r, r); });
-  for (let v = 0; v < same.length; v++) { const o = deep.get(eyed[number[same[v]]]); if (!o) continue; at.fromArray(P, v * 3).sub(o.at); const d = at.length(); if (d > o.r * .8) at.multiplyScalar(o.r * .8 / d).add(o.at).toArray(P, v * 3); }
+/** How big our eyes are (m, from the middle). */
+function eyeSize(spec: RigSpec): number {
+  const plan = rigPlan(spec), { surface: { P, F }, J, part } = shellOf(spec); let r = 0; part.forEach((name, f) => { if (name === 'eye') r = Math.max(r, _v.fromArray(P, F[f * 3] * 3).distanceTo(_w.setFromMatrixPosition(plan.bind.get(plan.table[J[F[f * 3] * 4]].id)!))); }); return r;
 }
-/** The colour of what the model has where our lids will be. */
-function tint(model: Loose, eyed: Int32Array, number: Int32Array, colour: NonNullable<FitOptions['colour']>): THREE.Color | null {
-  const uv = model.more.find(e => e.name === 'uv'), own = model.more.find(e => e.name === 'color'), sum = new THREE.Color(0, 0, 0), c = new THREE.Color(); let n = 0; if (!uv && !own) return null;
-  for (const r of model.runs) for (let i = r.from; i < r.to; i++) {
-    const v = model.F[i]; if (eyed[number[model.same[v]]] < 0) continue; if (!colour(r.material, uv?.data[v * 2] ?? 0, uv?.data[v * 2 + 1] ?? 0, c)) continue;
-    if (own) { c.r *= own.data[v * own.size]; c.g *= own.data[v * own.size + 1]; c.b *= own.data[v * own.size + 2]; } sum.add(c); n++;
+/** Where our eyes are to go, what the model has is pressed in behind them; and the skin round that goes along, less and less, so that it ends in a socket and not in rags. */
+function sink(spec: RigSpec, P: Float32Array, eyed: Int32Array, same: Uint32Array, number: Int32Array, next: readonly number[][], ones: readonly number[]): void {
+  const plan = rigPlan(spec), deep = eyeSize(spec) * .8, wide = deep * .6, by = new Float32Array(ones.length * 3), there = [...eyed.keys()].filter(i => eyed[i] >= 0), { far, from } = along(there, next, P, ones, wide);
+  for (const i of there) { _w.setFromMatrixPosition(plan.bind.get(plan.table[eyed[i]].id)!); const d = _v.fromArray(P, ones[i] * 3).sub(_w).length(); if (d > deep) _v.multiplyScalar(deep / d - 1).toArray(by, i * 3); }
+  for (let v = 0; v < same.length; v++) { const i = number[same[v]]; if (from[i] < 0) continue; const k = 1 - ease(0, wide, far[i]); for (let c = 0; c < 3; c++) P[v * 3 + c] += by[from[i] * 3 + c] * k; }
+}
+/** A face with so much of another colour than its skin where our eyes are to be has eyes painted on it. (Half of what lies there may be eyelid.) */
+export const PAINTED = .1;
+/** What colour the skin round our eyes has, for our lids to have it too; and how much of what lies where the eyes will be has another. `near`: how far each point is from there (m), if it is near; `plain`: there
+ * is nothing there but plain skin on our own body. If it has eyes painted on it they may be larger than ours, or a little lower: what hangs together with them in the same colours, on plain skin, is `eyed`
+ * then as well. (His snout is as pale as the white of an eye.) */
+function complexion(model: Loose, eyed: Int32Array, number: Int32Array, near: Float64Array, plain: (point: number) => boolean, colour: NonNullable<FitOptions['colour']>): { skin: THREE.Color; painted: number } | null {
+  const uv = model.more.find(e => e.name === 'uv'), own = model.more.find(e => e.name === 'color'), faces: { at: number[]; c: number[]; eye: boolean }[] = [], c = new THREE.Color(); if (!uv && !own) return null;
+  for (const r of model.runs) for (let i = r.from; i < r.to; i += 3) {
+    const t = [0, 1, 2].map(k => model.F[i + k]), at = t.map(v => number[model.same[v]]), mean = (e: Extra, k: number): number => t.reduce((s, v) => s + e.data[v * e.size + k], 0) / 3;
+    if (!at.every(v => Number.isFinite(near[v])) || !colour(r.material, uv ? mean(uv, 0) : 0, uv ? mean(uv, 1) : 0, c)) continue;
+    // (as the eye sees it: a step in the dark counts for as much as one in the light)
+    if (own) { c.r *= mean(own, 0); c.g *= mean(own, 1); c.b *= mean(own, 2); } faces.push({ at, c: c.convertLinearToSRGB().toArray(), eye: at.every(v => eyed[v] >= 0) });
   }
-  return n ? sum.multiplyScalar(1 / n) : null;
+  const there = faces.filter(f => f.eye), round = faces.filter(f => !f.eye && f.at.every(v => eyed[v] >= 0 || plain(v))), of = round.length > 8 ? round : there; if (!there.length) return null;
+  const skin = [0, 1, 2].map(k => of.map(f => f.c[k]).sort((x, y) => x - y)[of.length >> 1]), apart = (x: readonly number[], y: readonly number[]): number => Math.max(...x.map((v, k) => Math.abs(v - y[k])));
+  const paint = there.filter(f => apart(f.c, skin) > .17), painted = paint.length / there.length;
+  if (painted >= PAINTED) for (let more = true, left = round.filter(f => apart(f.c, skin) > .17 && paint.some(p => apart(p.c, f.c) < .07)); more;) {
+    more = false; left = left.filter(f => { const eye = f.at.map(v => eyed[v]).find(j => j >= 0); if (eye === undefined) return true; for (const v of f.at) eyed[v] = eye; more = true; return false; });
+  }
+  return { skin: new THREE.Color().fromArray(skin).convertSRGBToLinear(), painted };
 }
 /** Pieces of the grey body, as they are, to go with a model. `lids`: these in another colour. */
-function ours(spec: RigSpec, parts: readonly string[], lids: THREE.Color | null = null): Sheet[] {
+function ours(spec: RigSpec, parts: readonly string[], lids?: THREE.Color): Sheet[] {
   if (!parts.length) return []; const body = greyBody(spec), g = body.geometry(), index = g.index!.array, F: number[] = []; for (const p of body.pieces) if (parts.includes(p.part)) for (let i = p.from; i < p.to; i++) F.push(index[i]);
   const paint = g.getAttribute('color'); if (lids) for (const p of body.pieces) if (p.part === 'lid') for (let i = p.from; i < p.to; i++) paint.setXYZ(index[i], lids.r, lids.g, lids.b);
   const used = [...new Set(F)], to = new Map(used.map((v, i) => [v, i])),
@@ -331,22 +388,31 @@ function strays(limbs: readonly (readonly number[])[], W: Float32Array, joints: 
 
 /** Whoever has no weights takes them from the nearest along the skin who has; and then settles between his neighbours. */
 function flow(W: Float32Array, joints: number, sure: Uint8Array, next: readonly number[][], P: Float32Array, ones: readonly number[]): void {
-  const far = new Float64Array(sure.length).fill(Infinity), from = new Int32Array(sure.length).fill(-1), heap = new Heap(); sure.forEach((s, i) => { if (s) { far[i] = 0; from[i] = i; heap.push(0, i); } });
-  if (!heap.size) throw new Error('none of it lies anywhere near the grey body: turn it, bring it to size and try again');
-  for (;;) {
-    const top = heap.pop(); if (!top) break; const [d, i] = top; if (d > far[i]) continue;
-    for (const n of next[i]) {
-      const a = ones[i] * 3, b = ones[n] * 3, go = d + Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]); if (go < far[n]) { far[n] = go; from[n] = from[i]; heap.push(go, n); }
-    }
-  }
+  const starts = [...sure.keys()].filter(i => sure[i]); if (!starts.length) throw new Error('none of it lies anywhere near the grey body: turn it, bring it to size and try again');
+  const { from } = along(starts, next, P, ones);
   // (a thing no part of which is near us goes with whatever of ours is nearest to it)
   const lost = [...from.keys()].filter(i => from[i] < 0);
   if (lost.length) {
-    const some = [...sure.keys()].filter(i => sure[i]), at = V(), b = V(); let best = 0, least = Infinity; for (const i of lost) at.add(_v.fromArray(P, ones[i] * 3)); at.divideScalar(lost.length);
-    for (const i of some) { const d = b.fromArray(P, ones[i] * 3).distanceToSquared(at); if (d < least) { least = d; best = i; } } for (const i of lost) from[i] = best;
+    const at = V(), b = V(); let best = 0, least = Infinity; for (const i of lost) at.add(_v.fromArray(P, ones[i] * 3)); at.divideScalar(lost.length);
+    for (const i of starts) { const d = b.fromArray(P, ones[i] * 3).distanceToSquared(at); if (d < least) { least = d; best = i; } } for (const i of lost) from[i] = best;
   }
   const open = [...sure.keys()].filter(i => !sure[i]); for (const i of open) for (let j = 0; j < joints; j++) W[i * joints + j] = W[from[i] * joints + j];
   smooth(W, joints, next, 60, open);
+}
+/** How far it is to each point along the skin from the nearest of these (m), and which that is; no further than `most`. */
+function along(starts: readonly number[], next: readonly number[][], P: Float32Array, ones: readonly number[], most = Infinity): { far: Float64Array; from: Int32Array } {
+  const far = new Float64Array(ones.length).fill(Infinity), from = new Int32Array(ones.length).fill(-1), heap = new Heap(); for (const i of starts) { far[i] = 0; from[i] = i; heap.push(0, i); }
+  for (;;) {
+    const top = heap.pop(); if (!top) return { far, from }; const [d, i] = top; if (d > far[i]) continue;
+    for (const n of next[i]) {
+      const a = ones[i] * 3, b = ones[n] * 3, go = d + Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]); if (go < far[n] && go <= most) { far[n] = go; from[n] = from[i]; heap.push(go, n); }
+    }
+  }
+}
+/** Of all the points for which this is so, the most that hang together. */
+function largest(so: readonly boolean[], next: readonly number[][]): number[] {
+  const seen = new Uint8Array(so.length); let most: number[] = [];
+  for (let i = 0; i < so.length; i++) { if (!so[i] || seen[i]) continue; const list = [i]; seen[i] = 1; for (let k = 0; k < list.length; k++) for (const n of next[list[k]]) if (so[n] && !seen[n]) { seen[n] = 1; list.push(n); } if (list.length > most.length) most = list; } return most;
 }
 /** Each between itself and its neighbours, so many times over. */
 function smooth(W: Float32Array, joints: number, next: readonly number[][], times: number, only?: readonly number[]): void {
@@ -457,6 +523,19 @@ function goesApart(spec: RigSpec, shell: Shell, model: Loose, P: Float32Array, N
   const n = out.J.length, J = new Uint16Array(n * 4), W = new Float32Array(n * 4); for (let i = 0; i < n; i++) { J[i * 4] = out.J[i]; W[i * 4] = 1; }
   return { P: Float32Array.from(out.P), N: Float32Array.from(out.N), F: Uint32Array.from(out.F), J, W, more: model.more.map((e, i) => ({ name: e.name, size: e.size, data: Float32Array.from(out.more[i]) })), runs, ours: false };
 }
+/** Our raw faces reach to our own skin: over a slimmer model they would stand out of it, and under a thicker bark they would leave a gap. So each point of them goes as far out from the axis, and at the top and the
+ * foot as far up and down, as the model does there; and stays a hair inside. */
+function reaching(raw: Sheet, { surface: ours, box, size }: Shell, skin: Surface): Sheet {
+  const P = raw.P.slice(), hair = size * .002, { min, max } = box, tall = max.y - min.y, from = V(), way = V();
+  // (from outside in, and beside the seam: a ray along that would find its way between two pieces)
+  const out = (s: Surface, x: number, y: number, z: number, dx: number, dy: number, dz: number): number => Math.max(...[-.004, .003].map(e => size - s.reach(from.set(x + dx * size + dz * e, y + dy * size + e, z + dz * size - dx * e), way.set(-dx, -dy, -dz))));
+  for (let i = 0; i < P.length; i += 3) {
+    const [x, y, z] = raw.P.subarray(i, i + 3), d = Math.hypot(x, z), at = THREE.MathUtils.clamp(y, min.y + tall * .03, max.y - tall * .03), up = y > max.y - tall * .05 ? 1 : y < min.y + tall * .05 ? -1 : 0; let k = 1;
+    if (d > size * .01) { const a = out(ours, 0, at, 0, x / d, 0, z / d), b = out(skin, 0, at, 0, x / d, 0, z / d); if (a > 0 && b > 0) k = THREE.MathUtils.clamp((b - hair) / a, .5, 1.8); } P[i] *= k; P[i + 2] *= k;
+    if (up) { const a = out(ours, x * .99, 0, z * .99, 0, up, 0), b = out(skin, P[i] * .99, 0, P[i + 2] * .99, 0, up, 0); if (Number.isFinite(a) && Number.isFinite(b)) P[i + 1] += up * THREE.MathUtils.clamp(b - hair - a, -tall * .2, tall * .2); }
+  }
+  return { ...raw, P };
+}
 /** Where the pieces of a thing meet that is made in wedges round +Y: from which bearing to which each of them goes (0: +Z, a quarter turn: +X). Null if it is not. */
 export function borders(spec: RigSpec, shell: Shell): { joint: number; from: number; to: number }[] | null {
   const { P, F } = shell.surface, at = new Map<number, { lo: number; hi: number }>(), plan = rigPlan(spec), far = shell.box.max.x * .4;
@@ -486,4 +565,4 @@ class Heap {
   }
 }
 
-const _Y = new THREE.Vector3(0, 1, 0), _v = V(), _w = V();
+const _Y = new THREE.Vector3(0, 1, 0), _v = V(), _w = V(), _m = new THREE.Matrix4();

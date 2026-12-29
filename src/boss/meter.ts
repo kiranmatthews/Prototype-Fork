@@ -1,7 +1,7 @@
 import type { BossCast, BossPlate } from './plate';
 
 export interface Impact {
-  /** In units of one segment. Luke's last one and King Tide's also break in thirds. */
+  /** In units of one segment. Luke's last one breaks in thirds, and King Tide's in fifths. */
   pip: number;
   from: number;
   to: number;

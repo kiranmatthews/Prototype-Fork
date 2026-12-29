@@ -10180,6 +10180,7 @@ export class Player {
       get grip() { return player.state === 'hang' && player.ledgeMoverId !== undefined ? player.runLevel?.movers[player.ledgeMoverId]?.mesh ?? null : null; },
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
+      get sliding() { return player.sliding && player.state === 'ride' && player.grounded; },
       get height() { return player.encounterHeight; },
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get rail() { return player.state === 'grind' ? player.grindRail : null; },

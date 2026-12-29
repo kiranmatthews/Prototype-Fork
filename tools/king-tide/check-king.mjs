@@ -16,14 +16,13 @@ assert.ok(only.every(name => PARTS.includes(name)), `parts, with commas between 
 
 const DT = 1 / 60, JOINT = .3, PLACE = .35, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const server = await createServer({ appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
-const { TideKing, RIGS } = await server.ssrLoadModule('/src/boss/tideKing.ts'), { ReviewFight, KING_SHEETS } = await server.ssrLoadModule('/src/boss/tideReviewScenes.ts'), { rigPlan } = await server.ssrLoadModule('/src/boss/tideProxy.ts'), { exportRig, fitSkin, greyBody, readSkin } = await server.ssrLoadModule('/src/boss/tideSkin.ts');
+const { TideKing, RIGS } = await server.ssrLoadModule('/src/boss/tideKing.ts'), { ReviewFight, KING_SHEETS, staffOf } = await server.ssrLoadModule('/src/boss/tideReviewScenes.ts'), { KING_MEASURES } = await server.ssrLoadModule('/src/boss/tideKingRig.ts'), { ACT, AT, BOUNCES, LEAD, ROUND } = await server.ssrLoadModule('/src/boss/tideTimes.ts'), { rigPlan } = await server.ssrLoadModule('/src/boss/tideProxy.ts'), { exportRig, fitSkin, greyBody, readSkin } = await server.ssrLoadModule('/src/boss/tideSkin.ts');
 // (an exporter wants one)
 globalThis.FileReader ??= class { readAsArrayBuffer(blob) { void blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); }); } readAsDataURL(blob) { void blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString('base64')}`; this.onloadend?.(); }); } };
 const failures = [], fail = (what, how = '') => { failures.push(`${what} ${how}`); };
 const smooth = x => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
-/** His staff as the fight has it in each act. */
-const staffOf = (act, t, was, round) => act === 'heap' || act === 'wake' ? 'heap' : ['rise', 'slamUp', 'sweepUp', 'sweep'].includes(act) ? 'hand' : ['slam', 'wedged', 'spun'].includes(act) ? 'wedged' : act === 'freed' ? t < .3 ? 'wedged' : 'hand' : act === 'giveUp' || was === 'left' ? 'left' : was === 'heap' && act !== 'rise' ? 'heap' : round > 1 ? 'gone' : 'hand';
+const HELD = { crown: 'socket_crown', belly: 'socket_belly', navel: 'socket_navel' };
 
 /** What of him is watched: each joint's turn under its parent, and each socket's place in his own space. */
 class Watch {
@@ -66,55 +65,62 @@ if (only.includes('rigs')) {
   if (colours.size) fail('colours', [...colours].slice(0, 6).join(' | ')); console.log(`rigs: ${RIGS.length}, triangles ${JSON.stringify(hue)}`);
 }
 
-/** What is open of him, and where, as the fight has it (tideEncounter.ts): his belly a little before him, his navel high over the water, his crown as soon as he is down. */
-function opens(k, sea, scene) {
-  // (the stool under him goes down as a log does: at once, a little too far, and back)
-  if (k.act === 'land') { if (k.log?.serial !== k.serial) k.log = { y: 0, v: -15, serial: k.serial }; } else if (k.act !== 'winded' && k.act !== 'crowned') k.log = null; const { log } = k; if (log) { log.v += (90 * (-2.5 - log.y) - 13 * log.v) * DT; log.y += log.v * DT; k.at.y = sea + 1.6 + log.y; for (const s of scene.stools) if (Math.hypot(s.at.x - k.at.x, s.at.z - k.at.z) < .1) s.at.y = k.at.y; }
-  if (k.act === 'wedged' || (k.act === 'spun' && k.t < 0)) k.openAt.set(k.at.x + Math.sin(k.yaw) * .9, k.at.y + 2.7, k.at.z + Math.cos(k.yaw) * .9);
-  if (k.act === 'land' && k.count === 0) { k.open = 'crown'; k.openAt.set(k.at.x, sea + 3.6, k.at.z); } if (k.open === 'navel') k.openAt.set(k.at.x, k.at.y + 1.72, k.at.z); if (k.act === 'bounced' && k.t > .3) { k.open = 'navel'; k.openAt.set(k.at.x, k.at.y + 1.72, k.at.z); }
-}
-/** What leads up to some of them, with the times the fight gives it. */
-const DOWN = [['pat', .45], ['crouch', 1.05], ['leap', .9], ['land', .26]], STUCK = [['idle', .3], ['slamUp', 1.45], ['slam', .2], ['wedged', 1.3]];
-const BEFORE = { wedged: STUCK.slice(0, 3), spun: STUCK, giveUp: STUCK, freed: STUCK, land: DOWN.slice(0, 3), winded: DOWN, crowned: [...DOWN, ['winded', 1.1]], sweep: [['idle', .5], ['sweepUp', 1.1]] };
-/** One act of his after what leads up to it, as the review page makes it up; with the staff the fight would give him. */
-function* played(king, act, o = {}) {
-  const fight = new ReviewFight({ part: 'king', act, ...o }), k = fight.scene.king, before = BEFORE[act]; if (before) { fight.acts.length = 0; for (const [name, span] of [...before, [act, KING_SHEETS[act].span]]) fight.acts.push({ act: name, span }); fight.t = -before.reduce((s, [, span]) => s + span, 0); fight.phase = fight.inAct = 0; fight.begin(); fight.write(0); } let was = act === 'heap' || act === 'wake' || act === 'rise' ? 'heap' : 'hand';
-  Object.defineProperty(k, 'staff', { configurable: true, get: () => staffOf(k.act, k.t, was, fight.scene.round), set() { /* the fight's */ } }); king.cut(fight.scene);
-  if (act === 'winded' || act === 'crowned') k.count = 0; for (;;) { was = k.staff; fight.step(DT); opens(k, fight.scene.water.level, fight.scene);
-    king.update(DT, fight.scene); yield fight; }
+/** How far the middle of a shaft or a point is inside his belly, and his head (m; below 0 it is not). */
+const inBelly = (king, p) => { const { set } = king.rig, [a, b, c] = KING_MEASURES.belly, i = set.id('belly_vol'), k = set.s[i], q = p.clone().sub(set.p[i]).applyQuaternion(set.q[i].clone().invert()); return (1 - Math.hypot(q.x / (a * k.x), q.y / (b * k.y), q.z / (c * k.z))) * 1.3; };
+const inHead = (king, p) => .62 - p.distanceTo(king.rig.set.at('head_vol').clone().lerp(king.rig.set.at('socket_crown'), .5));
+/** What has to be so in the very step in which a blow lands. */
+const palms = (most, sides = ['l', 'r']) => (king, _k, bad) => { for (const S of sides) if (king.rig.offBelly(S) > most) bad(`a palm is ${king.rig.offBelly(S).toFixed(2)} m off his belly`); };
+const soles = (king, k, bad) => { for (const S of ['l', 'r']) { const y = king.rig.sole(S, V()).y - k.at.y; if (Math.abs(y) > .12) bad(`a sole is ${y.toFixed(2)} m off the stool`); } };
+const LANDS = { boom: palms(.1), sitBoom: palms(.1), floatBoom: palms(.1), pat: palms(.16, ['l']), land: soles, thud: (king, k, bad) => { if (k.count === 1) soles(king, k, bad); },
+  // (the stool has begun to go down under it by then)
+  slam: (king, k, bad, { stools }) => { const d = king.rig.head(V()).distanceTo(stools.find(s => Math.hypot(s.at.x - k.target.x, s.at.z - k.target.z) < .5)?.at ?? k.target); if (d > .15) bad(`its head is ${d.toFixed(2)} m from the stool as it lands`); },
+  // (whatever he throws is in the hand it goes from)
+  lob: (king, k, bad, { nuts }) => { const n = nuts[k.side < 0 ? 0 : 1], S = k.side < 0 ? 'r' : 'l', d = king.rig.set.at(`palm_${S}`).distanceTo(n.at); if (d > .75) bad(`the coconut is ${d.toFixed(2)} m from the palm it leaves`); } };
+/** Each act as the review page makes it up, once for each kind of it there is; and rows of them, as the fight has them one after the other. `lasts`: so much of each is seen (s). */
+const COUNTS = { dropped: [1, 2, 3], thud: [1, 2, 3], bounced: Array.from({ length: BOUNCES }, (_, i) => i + 1), land: [0, 1], pat: [1, 4], lobUp: [1, 2], lob: [1, 2] }, BOTH = new Set(['sweep', 'sweepUp', 'peek', 'spun']);
+const CASES = [...Object.keys(KING_SHEETS).flatMap(act => (COUNTS[act] ?? [undefined]).flatMap(count => (BOTH.has(act) ? [1, -1] : [1]).map(side => ({ name: `${act}${count === undefined ? '' : ` ${count}`}${side < 0 ? ' other side' : ''}`, act, count, side })))),
+  ...[1, -1].map(side => ({ name: `there and back${side < 0 ? ', other side' : ''}`, act: 'sweep', then: ['sweep'], side })),
+  { name: 'a blow on the heels of another', act: 'slam', then: ['slamUp', 'slam', 'wedged'] },
+  { name: 'a chain', act: 'pat', count: 2, then: ['pat', 'crouch', 'leap', 'land', 'crouch', 'leap', 'land', 'winded'], counts: [2, 1, 1, 1, 1, 0, 0, 0, 0], places: { crouch: 'C', leap: 'C' } },
+  { name: 'getting the hang of it', act: 'squeeze', span: ACT.squeeze.span * .62 },
+  ...[1, 2].map(count => ({ name: `nobody to throw ${count > 1 ? 'them' : 'it'} at`, act: 'lobUp', count, then: ['throne'], lasts: [ACT.lobUp.span - LEAD] })),
+  { name: 'two swells', act: 'boom', then: ['boomUp', 'boom'], lasts: [.1] },
+  { name: 'drumming', act: 'sitUp', then: ['sitBoom', 'sitUp', 'sitBoom'] }];
+/** A case, step by step: a king who is in it, and the fight he is in. */
+function* played(king, { act, count, side, span, then, lasts = [], counts = [] }) {
+  const fight = new ReviewFight({ part: 'king', act, count, side, span, then }), first = fight.turns.length - 1 - (then?.length ?? 0); lasts.forEach((s, i) => { fight.length += s - fight.turns[first + i].lasts; fight.turns[first + i].lasts = s; }); counts.forEach((n, i) => { fight.turns[first + i].count = n; });
+  king.cut(fight.scene); for (;;) { fight.step(DT); if (fight.cut) king.cut(fight.scene); else king.update(DT, fight.scene); yield fight; }
 }
 const ACTS = Object.keys(KING_SHEETS), THESE = one ? one.split(',') : ACTS;
 
 if (only.includes('acts')) {
   const king = new TideKing(), table = [];
-  for (const act of THESE) for (const count of act === 'dropped' || act === 'thud' || act === 'bounced' ? [1, 2, 3] : act === 'land' ? [0, 1] : [1]) for (const side of act === 'sweep' || act === 'peek' || act === 'spun' || act === 'sweepUp' ? [1, -1] : [1]) {
-    const watch = new Watch(king), name = `${act}${count > 1 || act === 'land' ? ` ${count}` : ''}${side < 0 ? ' other side' : ''}`, seen = { joint: 0, place: 0, feet: 0, sole: 0, grip: 0, open: 0 }; let which = '', where = '', stood = {}, began = null, n = 0;
-    for (const f of played(king, act, { count, side })) {
-      const { scene, t } = f, k = scene.king, { rig } = king, step = watch.step(k.at, `${k.act} ${k.t.toFixed(2)}`); if (++n === 1) continue;
-      if (step.joint > seen.joint) { seen.joint = step.joint; which = `${step.which} in ${k.act} ${k.t.toFixed(2)}`; } if (step.place > seen.place) { seen.place = step.place; where = `${step.where} in ${k.act} ${k.t.toFixed(2)}`; }
+  for (const c of CASES) {
+    if (one && !THESE.includes(c.act)) continue;
+    const watch = new Watch(king), seen = { joint: 0, place: 0, feet: 0, sole: 0, grip: 0, open: 0, late: 0, belly: 0, head: 0 }, at = {}, { rig } = king; let stood = {}, serial = null, n = 0, told = new Set();
+    const most = (what, how, where) => { if (how > seen[what]) { seen[what] = how; at[what] = where; } }, bad = what => { if (!told.has(what.slice(0, 20))) { told.add(what.slice(0, 20)); fail(c.name, what); } };
+    for (const f of played(king, c)) {
+      const { scene, t } = f, k = scene.king, now = `${k.act} ${k.t.toFixed(2)}`; if (f.cut) watch.fresh = true; const step = watch.step(k.at, now); if (++n === 1) { serial = k.serial; continue; }
+      most('joint', step.joint, `${step.which} in ${now}`); most('place', step.place, `${step.where} in ${now}`);
       for (const S of ['l', 'r']) {
         // A foot that is down is where it was put, and on what he stands on.
-        const down = rig.standing(S), at = rig.sole(S, V()); if (down) seen.sole = Math.max(seen.sole, rig.offPrint(S)); if (down && stood[S]) seen.feet = Math.max(seen.feet, Math.hypot(at.x - stood[S].x, at.z - stood[S].z)); stood[S] = down ? at.clone() : null;
-        const off = rig.offStaff(S); if (off !== null && off > seen.grip) { seen.grip = off; seen.held = `${S} in ${k.act} ${k.t.toFixed(2)}`; }
+        const down = rig.standing(S), sole = rig.sole(S, V()); if (down) most('sole', rig.offPrint(S), now); if (down && stood[S] && !f.cut) most('feet', Math.hypot(sole.x - stood[S].x, sole.z - stood[S].z), now); stood[S] = down ? sole : null; most('grip', rig.offStaff(S) ?? 0, `${S} in ${now}`);
       }
-      const held = k.open !== 'no' && act !== 'swept' && !(k.act === 'land' && k.t < .33) && !(k.act === 'bounced' && k.t < .3) && !(k.act === 'winded' && k.t < .08) && !(k.act === 'wedged' && k.t < .3); if (held) { const d = socket(king, { crown: 'socket_crown', belly: 'socket_belly', navel: 'socket_navel' }[k.open]).distanceTo(k.openAt); if (d > seen.open) { seen.open = d; seen.when = `${k.act} ${k.t.toFixed(2)}`; } }
-      if (t >= -1e-6 && began === null) {
-        // The blow: in the very step its act begins.
-        began = t; const palm = S => rig.offBelly(S), head = rig.head(V());
-        if (act === 'slam' && head.distanceTo(k.target) > .15) fail(name, `its head is ${head.distanceTo(k.target).toFixed(2)} m from the stool as it lands`);
-        if (['boom', 'sitBoom', 'floatBoom'].includes(act)) for (const S of ['l', 'r']) if (palm(S) > .1) fail(name, `a palm is ${palm(S).toFixed(2)} m off his belly`);
-        if (act === 'pat' && palm('l') > .16) fail(name, `the palm is ${palm('l').toFixed(2)} m off his belly`);
-        if (act === 'land' || (act === 'thud' && count === 1)) for (const S of ['l', 'r']) { const y = rig.sole(S, V()).y - k.at.y; if (Math.abs(y) > .12) fail(name, `a sole is ${y.toFixed(2)} m off the stool`); }
-      }
-      if (act === 'sweep' && t > 0 && t < .79) { const head = rig.head(V()).sub(k.at), bearing = Math.atan2(head.x, head.z), off = Math.abs(Math.atan2(Math.sin(bearing - k.swing), Math.cos(bearing - k.swing))); if (off > .05) fail(name, `the staff is ${off.toFixed(2)} rad behind`); if (Math.abs(head.y - 2.2) > .15) fail(name, `the staff is ${head.y.toFixed(2)} m up`); }
-      if (act === 'wedged' && t > .05 && rig.head(V()).distanceTo(k.staffHead) > .12) fail(name, `its head has come ${rig.head(V()).distanceTo(k.staffHead).toFixed(2)} m out`);
-      if (t > k.span + (act === 'idle' ? 6 : .3)) break;
+      // What is open of him is where the fight says it is. (He is a moment on his way there.)
+      const wait = { land: .33, bounced: .5, wedged: .3, winded: .08, spun: Infinity }[k.act] ?? 0; if (k.open !== 'no' && k.t >= wait) most('open', socket(king, HELD[k.open]).distanceTo(k.openAt), now);
+      if (k.serial !== serial) { serial = k.serial; LANDS[k.act]?.(king, k, what => bad(`${what} (${now})`), scene); }
+      if (k.act === 'sweep') { const head = rig.head(V()).sub(k.at), off = Math.atan2(head.x, head.z) - k.swing; most('late', Math.abs(Math.atan2(Math.sin(off), Math.cos(off))), now); if (Math.abs(head.y - 2.2) > .15) bad(`the staff is ${head.y.toFixed(2)} m up (${now})`); }
+      if (k.act === 'wedged' && k.t > .05) { const d = rig.head(V()).distanceTo(k.staffHead); if (d > .12) bad(`its head has come ${d.toFixed(2)} m out (${now})`); }
+      if (king.staff.shown && k.staff !== 'heap') for (let s = .1; s < 5; s += .2) { const p = rig.onStaff(s, V()); most('belly', inBelly(king, p), now); most('head', inHead(king, p), now); }
+      if (t > f.length + (c.act === 'idle' ? 6 : .3)) break;
     }
-    table.push([name, seen.joint.toFixed(2), seen.place.toFixed(2), (seen.sole * 100).toFixed(1), (seen.grip * 100).toFixed(1), seen.open.toFixed(2), which, where]);
-    if (seen.joint > JOINT) fail(name, `${which}: ${seen.joint.toFixed(2)} rad in a step`); if (seen.place > PLACE) fail(name, `${where}: ${seen.place.toFixed(2)} m in a step`); if (seen.feet > .001) fail(name, `a foot that stands slips ${(seen.feet * 1000).toFixed(1)} mm in a step`); if (seen.sole > .02) fail(name, `a foot that stands is ${(seen.sole * 100).toFixed(1)} cm off its print`); if (seen.grip > .02) fail(name, `a hand is ${(seen.grip * 100).toFixed(1)} cm off his staff: ${seen.held}`); if (seen.open > .15) fail(name, `what is open is ${seen.open.toFixed(2)} m from where it is said to be in ${seen.when}`);
+    table.push([c.name, seen, at]);
+    for (const [what, limit, how] of [['joint', JOINT, x => `${x.toFixed(2)} rad in a step: ${at.joint}`], ['place', PLACE, x => `${x.toFixed(2)} m in a step: ${at.place}`], ['feet', .001, x => `a foot that stands slips ${(x * 1000).toFixed(1)} mm in a step: ${at.feet}`], ['sole', .02, x => `a foot that stands is ${(x * 100).toFixed(1)} cm off its print: ${at.sole}`],
+      ['grip', .02, x => `a hand is ${(x * 100).toFixed(1)} cm off his staff: ${at.grip}`], ['open', .15, x => `what is open is ${x.toFixed(2)} m from where it is said to be in ${at.open}`], ['late', .07, x => `the staff that is seen is ${x.toFixed(2)} rad behind the one that hits, in ${at.late}`],
+      ['belly', .18, x => `his staff is ${x.toFixed(2)} m inside his belly in ${at.belly}`], ['head', .1, x => `his staff is ${x.toFixed(2)} m inside his head in ${at.head}`]]) if (seen[what] > limit) fail(c.name, how(seen[what]));
   }
-  if (loud) for (const row of table) console.log('  ', row[0].padEnd(20), ...row.slice(1, 6).map(v => v.padStart(6)), row[6], '|', row[7]);
-  console.log(`acts: ${table.length}; most a joint turns in a step ${Math.max(...table.map(r => +r[1]))} rad, most a place goes ${Math.max(...table.map(r => +r[2]))} m`); king.dispose();
+  if (loud) { console.log('  ', ''.padEnd(32), ...['joint', 'place', 'sole', 'grip', 'open', 'late', 'belly', 'head'].map(w => w.padStart(6))); for (const [name, o, at] of table) console.log('  ', name.padEnd(32), ...[o.joint, o.place, o.sole * 100, o.grip * 100, o.open, o.late, o.belly, o.head].map(v => v.toFixed(2).padStart(6)), at.joint, '|', at.place); }
+  const worst = what => Math.max(...table.map(([, o]) => o[what])).toFixed(2); console.log(`acts: ${table.length}; most a joint turns in a step ${worst('joint')} rad, most a place goes ${worst('place')} m; his staff is at the most ${worst('late')} rad behind its blow, and ${worst('belly')} m in his belly`); king.dispose();
 }
 
 /** A king who does whatever he is told where he stands: any act may follow any other. */
@@ -123,13 +129,13 @@ class Puppet {
     this.f = new ReviewFight({ part: 'king', act: 'idle' }); const { scene } = this.f; this.scene = scene; this.k = scene.king; this.was = 'hand'; const me = this; Object.defineProperty(this.k, 'staff', { configurable: true, get: () => me.staff, set() { /* ours */ } }); this.staff = 'hand'; this.home = V(0, 0, -4.42); this.k.at.copy(this.home); this.k.yaw = 0;
   }
   play(act) {
-    const { k } = this; k.act = act; k.t = 0; k.serial++; k.span = KING_SHEETS[act].span; k.from.copy(k.at); k.open = 'no'; k.count = act === 'thud' || act === 'dropped' ? 1 + k.serial % 3 : 1; k.side = k.serial % 2 ? 1 : -1;
+    const { k } = this; k.act = act; k.t = 0; k.serial++; k.span = ACT[act].span; k.from.copy(k.at); k.open = 'no'; k.count = act === 'thud' || act === 'dropped' ? 1 + k.serial % 3 : act === 'bounced' ? 1 + k.serial % BOUNCES : 1; k.side = k.serial % 2 ? 1 : -1;
     const round = KING_SHEETS[act].round; this.staff = staffOf(act, 0, this.staff, round); const to = act === 'squeeze' ? [3.5, 0, 3] : act === 'leap' ? [4.2, 0, 5.8] : act === 'flounder' ? [4.2, 0, 5.8] : act === 'topple' ? [0, -1.8, 13.6] : act === 'swept' ? [14, 0, -30] : ['slamUp', 'slam', 'wedged', 'freed', 'giveUp'].includes(act) ? [0, act === 'slamUp' || act === 'slam' ? 1.6 : .06, 4.42] : [0, 0, 0]; k.target.copy(k.at).add(V(...to)); k.staffHead.copy(k.target).setY(k.at.y + .1); if (act === 'sweepUp' || act === 'sweep') k.swing = k.yaw - k.side * 2.4;
   }
   step() {
     const { k } = this, u = Math.min(1, (k.t += DT) / k.span); this.staff = staffOf(k.act, k.t, this.staff, KING_SHEETS[k.act].round); this.scene.events.length = 0; this.scene.time += DT;
     if (k.act === 'squeeze' || k.act === 'flounder' || k.act === 'swept') k.at.lerpVectors(k.from, k.target, smooth(u)); else if (k.act === 'leap' || k.act === 'topple') { k.at.lerpVectors(k.from, k.target, u); k.at.y += 4 * (k.act === 'leap' ? 5.4 : 3.6) * u * (1 - u); }
-    if (k.act === 'sweep') k.swing = k.yaw - k.side * 2.4 + k.side * Math.PI * 2 / .8 * Math.min(.8, k.t);
+    if (k.act === 'sweep') k.swing = k.yaw - k.side * 2.4 + k.side * Math.PI * 2 / ROUND * Math.min(ROUND, k.t);
     // (what is open in it is where the fight has it, over what he stands on)
     k.open = k.act === 'wedged' ? 'belly' : k.act === 'winded' ? 'crown' : k.act === 'afloat' ? 'navel' : 'no'; if (k.open !== 'no') k.openAt.copy(k.at).add(V(Math.sin(k.yaw) * (k.open === 'belly' ? .9 : 0), k.open === 'belly' ? 2.7 : k.open === 'crown' ? 4.5 : 1.72, Math.cos(k.yaw) * (k.open === 'belly' ? .9 : 0)));
   }
@@ -149,9 +155,9 @@ if (only.includes('pairs')) {
         const down = rig.standing(S), sole = rig.sole(S, V()); if (down && stood[S]) note('slip', Math.hypot(sole.x - stood[S].x, sole.z - stood[S].z), .001, 'm', `${act}: a foot that stands slips`, at); if (down) note('sole', rig.offPrint(S), .03, 'm', `${act}: a foot that stands is off its print`, at); stood[S] = down ? sole : null;
         note('grip', rig.offStaff(S) ?? 0, .05, 'm', `${act}: a hand is off his staff`, at);
       }
-      if (k.open !== 'no' && k.t > .9) note('open', socket(king, { crown: 'socket_crown', belly: 'socket_belly', navel: 'socket_navel' }[k.open]).distanceTo(k.openAt), .15, 'm', `${act}: what is open is somewhere else`, at);
+      if (k.open !== 'no' && k.t > .9) note('open', socket(king, HELD[k.open]).distanceTo(k.openAt), .15, 'm', `${act}: what is open is somewhere else`, at);
     };
-    for (let t = 0; t < Math.min(1.4, KING_SHEETS[a].span) * cut; t += DT) { p.step(); step(a); } p.play(b); step(b); for (let t = 0; t < (OPEN.has(b) ? .95 : .6); t += DT) { p.step(); step(b); } runs++;
+    for (let t = 0; t < Math.min(1.4, ACT[a].span) * cut; t += DT) { p.step(); step(a); } p.play(b); step(b); for (let t = 0; t < (OPEN.has(b) ? .95 : .6); t += DT) { p.step(); step(b); } runs++;
   }
   const list = [...bad].sort((x, y) => y[1].how - x[1].how); if (loud) for (const [key, o] of list) console.log(`   ${key.padEnd(44)} ${o.how.toFixed(3)} ${o.unit}  ${String(o.n).padStart(5)} times, worst in ${o.at}`);
   for (const [key, o] of list.slice(0, 12)) fail(`pairs ${key}`, `${o.how.toFixed(3)} ${o.unit}, ${o.n} times (${o.at})`);

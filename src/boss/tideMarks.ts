@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { TideMark, TidePart, TideScene } from './tideTypes';
 
-// WHAT THE FIGHT SAYS TO THE RIDER, drawn flat where it is meant. Orange: get off, it hurts. Cyan: now. Rings that run outward: come
-// down on it. Arcs going round: spin it. Nothing else in the picture has either colour, and these are lit by nothing: they
+// WHAT THE FIGHT SAYS TO THE RIDER, drawn flat where it is meant. Orange: get off, it hurts. Cyan: now. White: when. Rings that run
+// outward: come down on it. Arcs going round: spin it. Nothing else in the picture has either colour, and these are lit by nothing: they
 // are the same at noon and by the moon. Three draws: everything flat, everything that circles, and the plumb line.
 
 const MARKS = 20, ARCS = 12;
@@ -10,6 +10,11 @@ const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const KINDS: Record<Exclude<TideMark['kind'], 'arcs'>, number> = { danger: 0, ripples: 1, edge: 2, foam: 3, aim: 4 };
 /** What goes round the king goes round all of him (m). */
 const GIRTH = 2.5;
+/** The ring under him is white for so long at first (s): he is thrown off a stool a moment before that is marked for the next blow, and it is not to say of that one that it is the place. And it turns
+ * white again at once: what is marked is not good for as long as that would take. */
+const SURE = .06;
+/** How fast foam becomes orange, and white again (per second). */
+const WARMS = 5;
 /** How far toward the lens a mark is drawn from where it lies (m): over the rope round a stool, and not over the feet of who stands there. */
 const NEARER = .36;
 
@@ -33,7 +38,7 @@ float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); r
 vec2 froth(vec2 p, float t) { vec2 i = floor(p), f = fract(p), best = vec2(9., 0.); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); float h = h1(i + g), wide = .62 + .5 * fract(h * 7.3), d = length(g + .5 + .3 * vec2(sin(t * 1.6 + h * 6.3), cos(t * 1.9 + h * 17.)) - f) / wide; if (d < best.x) best = vec2(d, h); } return best; }
 float line(float d, float w) { float s = fwidth(d) * .75; return 1. - smoothstep(w - s, w + s, abs(d)); }
 float inside(float d) { float s = fwidth(d) * .75; return 1. - smoothstep(-s, s, d); }
-const vec3 ORANGE = vec3(1., .17, .006), HOT = vec3(1., .84, .55), CYAN = vec3(.016, .62, .87), ICE = vec3(.72, 1., 1.);
+const vec3 ORANGE = vec3(1., .17, .006), HOT = vec3(1., .84, .55), CYAN = vec3(.016, .62, .87), ICE = vec3(.72, 1., 1.), INK = vec3(.018, .012, .035);
 void main() {
   float kind = vSay.x, heat = vSay.y, last = vSay.z, own = uTime + vSay.w;
   float r = length(vAt) * vR, R = vR, a = 0.; vec3 c = ORANGE;
@@ -54,26 +59,29 @@ void main() {
     float rim = line(r - R + .07, .065), eye = 1. - smoothstep(.0, .34, r);
     a = max(in_ * .30, max(k, rim)); c = mix(c, ICE, max(k * .75, eye * .5)); a = max(a, eye * .7);
   } else if (kind < 2.5) {
-    // A blade of light on a bearing, ahead of what comes round after it: bright over what stands up, faint over the gaps.
+    // A blade of white on a bearing, ahead of what comes round after it: plain over what stands up, less so over the gaps. (White on white sand is seen by the dark that is round it and
+    // that it draws after it.)
     float ang = atan(vAt.x, vAt.y) - vSay.y; ang = atan(sin(ang), cos(ang)) * (vSay.z < 0. ? -1. : 1.); // (over nought: where it is going)
     float on = 0.; for (int i = 0; i < 12; i++) on = max(on, 1. - smoothstep(uTops[i].z - .06, uTops[i].z + .02, length(vPlace - uTops[i].xy) + (uTops[i].z <= 0. ? 1e3 : 0.)));
     float edge = abs(ang) * r, reach = smoothstep(.9, 1.6, r) * inside(r - R);
-    float blade = 1. - smoothstep(.19, .25 + fwidth(edge), edge), core = 1. - smoothstep(.05, .10 + fwidth(edge), edge), tail = step(ang, 0.) * smoothstep(-.62, 0., ang);
-    a = reach * max(blade, tail * tail * .7) * mix(.34, 1., on); c = mix(c, HOT, core);
+    float core = 1. - smoothstep(.17, .19 + fwidth(edge), edge), ink = 1. - smoothstep(.27, .34 + fwidth(edge), edge), tail = step(ang, 0.) * smoothstep(-.7, 0., ang);
+    a = reach * max(max(core, ink * .62), tail * tail * .5) * mix(.62, 1., on); c = mix(INK, vec3(1.), core);
   } else if (kind < 3.5) {
-    // Water that has gone over it and is not done: a boiling mat of foam, white as foam is; and what hurts about it, its edge and what runs out to it, orange.
+    // Water that has gone over it and is not done: a boiling mat of foam, white as foam is; and what hurts about it, its edge and what runs out to it, orange. While nobody is near
+    // enough for it to hurt it is no more than surf: the colour that has in this light, and as quiet.
     vec2 p = vAt * vR; float n = n2(p * 1.1 + vec2(own * .6, -own * .45)), d = r - R + .5 * n, in_ = inside(d);
     vec2 big = froth(p * 1.25 + vec2(own * .5, own * .2), own), small = froth(p * 2.9 - vec2(own * .7, -own * .35), own * 1.4);
     float round_ = 1. - smoothstep(.50, .56, big.x), tiny = 1. - smoothstep(.44, .54, small.x);
     a = in_ * .94; c = mix(vec3(.05, .15, .22), vec3(.27, .40, .48), tiny * .8); c = mix(c, vec3(.50, .62, .70) + .16 * big.y, round_);
     c = mix(c, vec3(.86, .94, 1.), round_ * smoothstep(.36, .46, big.x) * .8);
+    vec3 surf = mix(vec3(.31, .29, .39), vec3(.39, .36, .48), tiny * .8); surf = mix(surf, vec3(.47, .43, .55) + .08 * big.y, round_); surf = mix(surf, vec3(.60, .55, .69), round_ * smoothstep(.36, .46, big.x) * .7);
     float go = fract(own * .85), runs = line(d + R * .8 * (1. - go), .13) * smoothstep(0., .25, go), rim = in_ * (1. - inside(d + .30)), edge_ = in_ * (1. - inside(d + .11));
-    a = max(a, rim); c = mix(c, ORANGE, max(rim, runs * .85)); c = mix(c, HOT, edge_ * .8);
+    c = mix(mix(surf, vec3(.60, .55, .69), max(rim * .8, runs * .3)), mix(mix(c, ORANGE, max(rim, runs * .85)), HOT, edge_ * .8), heat); a = max(a, rim) * last;
   } else {
-    // A ring that closes on the one that lies there.
-    float stay = line(r - R + .08, .085), at = R * mix(2.15, 1., heat), come = line(r - at, .06 + .05 * heat);
+    // A ring that closes on the one that lies there, and what is inside of that fills as it does. (Of two, the one that comes later is only edged, and has no ring yet.)
+    float stay = line(r - R + .08, .06 + .05 * heat), at = R * mix(2.15, 1., heat), come = line(r - at, .05 + .08 * heat);
     float cross_ = max(inside(abs(vAt.x * R) - .08) * inside(abs(vAt.y * R) - .42), inside(abs(vAt.y * R) - .08) * inside(abs(vAt.x * R) - .42));
-    a = max(max(stay, come * smoothstep(0., .1, heat)), max(inside(r - R) * (.26 + .3 * heat), cross_));
+    a = max(max(stay, come * smoothstep(0., .1, heat)), max(inside(r - R) * (.16 + .56 * heat), cross_));
     c = mix(c, HOT, last * max(stay, come) * (.75 + .25 * sin(own * 34.)));
   }
   if (a < .004) discard;
@@ -158,7 +166,7 @@ void main() {
 }`;
 
 interface Held { kind: TideMark['kind']; x: number; y: number; z: number; r: number; heat: number; turn: number; px: number; py: number; pz: number; pr: number; pheat: number; pturn: number;
-  /** How fast its time is running out (1/s), how white it is, which way it goes round, how far it has come up, and when it was first seen. */
+  /** How fast its time is running out (1/s), how white it is (or foam: how far it has come up), which way it goes round, how far it has come up, and when it was first seen. */
   rate: number; last: number; way: number; shown: number; since: number; tiltX: number; tiltZ: number; ptiltX: number; ptiltZ: number; seen: boolean; }
 
 export class TideMarks implements TidePart {
@@ -174,7 +182,7 @@ export class TideMarks implements TidePart {
   private clock = 0; private dt = 0;
   /** The plumb now and a step ago: where he is, and the height it lies at, which goes to a new one quickly but not at once. */
   private readonly foot = new THREE.Vector4(); private readonly footWas = new THREE.Vector4();
-  private hung = false; private over = 0; private overWas = 0; private show = 0; private showWas = 0;
+  private hung = false; private hangs = 0; private over = 0; private overWas = 0; private show = 0; private showWas = 0;
 
   constructor() {
     this.root.name = 'King Tide marks';
@@ -197,15 +205,16 @@ export class TideMarks implements TidePart {
     for (const m of scene.marks) this.take(m, scene, dt);
     for (const [key, h] of this.held) if (!h.seen) this.held.delete(key);
     const p = scene.plumb; this.footWas.copy(this.foot); this.overWas = this.over; this.showWas = this.show;
+    this.hangs = p.on ? this.hangs + dt : 0; const over = p.over && this.hangs > SURE;
     if (p.on) {
       this.foot.set(p.at.x, this.hung ? this.foot.y + (p.y - this.foot.y) * (1 - Math.exp(-dt * 26)) : p.y, p.at.z, p.at.y);
-      if (!this.hung) { this.footWas.copy(this.foot); this.over = this.overWas = p.over ? 1 : 0; }
+      if (!this.hung) { this.footWas.copy(this.foot); this.over = this.overWas = 0; }
     }
-    this.hung = p.on; this.over += clamp((p.over ? 1 : 0) - this.over, -dt * 12, dt * 14); this.show += clamp((p.on ? 1 : 0) - this.show, -dt * 9, dt * 20);
+    this.hung = p.on; this.over += clamp((over ? 1 : 0) - this.over, -dt * 40, dt * 14); this.show += clamp((p.on ? 1 : 0) - this.show, -dt * 9, dt * 20);
   }
 
   private take(m: TideMark, scene: TideScene, dt: number): void {
-    let h = this.held.get(m.key); const fresh = !h || h.kind !== m.kind || m.kind !== 'edge' && m.heat < h.heat - .25; // (the next blow, under the same name)
+    let h = this.held.get(m.key); const foam = m.kind === 'foam', fresh = !h || h.kind !== m.kind || m.kind !== 'edge' && !foam && m.heat < h.heat - .25; // (the next blow, under the same name)
     if (!h) { h = { since: this.clock, way: 1 } as Held; this.held.set(m.key, h); }
     if (fresh) { h.kind = m.kind; h.since = this.clock; h.shown = 0; h.rate = 0; h.last = 0; h.way = 1; }
     h.seen = true;
@@ -214,9 +223,11 @@ export class TideMarks implements TidePart {
     if (fresh || Math.hypot(m.at.x - h.x, m.at.z - h.z) > 4) { h.px = m.at.x; h.py = m.at.y; h.pz = m.at.z; h.pr = m.r; h.pheat = m.heat; h.pturn = m.turn; h.ptiltX = tiltX; h.ptiltZ = tiltZ; }
     else { h.px = h.x; h.py = h.y; h.pz = h.z; h.pr = h.r; h.pheat = h.heat; h.pturn = h.turn; h.ptiltX = h.tiltX; h.ptiltZ = h.tiltZ; const turned = Math.atan2(Math.sin(m.turn - h.turn), Math.cos(m.turn - h.turn)); if (Math.abs(turned) > 1e-4) h.way = Math.sign(turned); }
     if (!fresh && dt > 0 && m.heat > h.heat) h.rate += ((m.heat - h.heat) / dt - h.rate) * (h.rate ? .2 : 1);
-    h.x = m.at.x; h.y = m.at.y; h.z = m.at.z; h.r = m.r; h.heat = m.heat; h.turn = m.turn; h.tiltX = tiltX; h.tiltZ = tiltZ;
+    // (surf turns into what hurts, and back, and never at once; and it comes up as quietly as it lies there)
+    const heat = foam && !fresh ? h.heat + clamp(m.heat - h.heat, -dt * WARMS, dt * WARMS) : m.heat;
+    h.x = m.at.x; h.y = m.at.y; h.z = m.at.z; h.r = m.r; h.heat = heat; h.turn = m.turn; h.tiltX = tiltX; h.tiltZ = tiltZ;
     // White hot for the last three tenths of a second of it.
-    h.last = clamp((.3 - (h.rate > .01 ? (1 - m.heat) / h.rate : 9)) / .08, 0, 1); h.shown = Math.min(1, h.shown + dt * 12);
+    h.last = clamp((.3 - (h.rate > .01 ? (1 - m.heat) / h.rate : 9)) / .08, 0, 1); h.shown = Math.min(1, h.shown + dt * (foam ? lerp(1.2, 12, m.heat) : 12)); if (foam) h.last = h.shown;
   }
 
   present(alpha: number, scene: TideScene): void {
@@ -248,9 +259,9 @@ export class TideMarks implements TidePart {
   }
 
   cut(scene: TideScene): void {
-    this.held.clear(); this.hung = false; this.show = this.showWas = this.over = this.overWas = 0;
+    this.held.clear(); this.hung = false; this.hangs = 0; this.show = this.showWas = this.over = this.overWas = 0;
     for (const m of scene.marks) this.take(m, scene, 0);
-    for (const h of this.held.values()) h.shown = 1;
+    for (const h of this.held.values()) { h.shown = 1; if (h.kind === 'foam') h.last = 1; }
   }
   dispose(): void { this.flat.geometry.dispose(); this.flat.material.dispose(); this.arcs.dispose(); this.plumb.geometry.dispose(); this.plumb.material.dispose(); this.root.removeFromParent(); }
 }

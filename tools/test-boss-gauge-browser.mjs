@@ -28,11 +28,11 @@ try {
     const casts = [{ id: 'petra', glasses: () => true }, { id: 'luke' }, { id: 'hank' },
       { id: 'utu', hurt: { l: 0, r: 0, b: 0 }, struck: () => false }, { id: 'tide' }];
     for (const cast of casts) {
-      const luke = cast.id === 'luke', thirds = luke || cast.id === 'tide', max = luke ? 9 : 10;
+      const luke = cast.id === 'luke', parts = luke ? 3 : cast.id === 'tide' ? 5 : 1, max = luke ? 9 : 10;
       const meter = new BossMeter({ cast, gauge: gauge.cloneNode(), restart: 0 }, max, max);
       await meter.plate.gauge.decode();
       const hits = Array.from({ length: max }, (_, i) => max - i);
-      if (thirds) hits.push(2 / 3, 1 / 3);
+      for (let n = parts - 1; n > 0; n--) hits.push(n / parts);
       for (const hp of [...hits, 0, max]) {
         meter.update(hp, 1);
         c.clearRect(0, 0, canvas.width, canvas.height);
@@ -55,10 +55,11 @@ try {
             check(Math.abs(pixel(x - 90, y, k) - source((x - 90) % 900, y, k)) <= 2, 'original colour', x - 90);
           }
         }
-        if (thirds && end === 180) {
-          for (const x of [60, 120]) check(pixel(x, 8, 3) < 10 && pixel(x, 206, 3) < 10, 'small notches', x);
-          for (const x of [30, 59, 60, 90, 119, 120, 150]) {
-            check(x < hp * 180 ? pixel(x, 108) > 200 : pixel(x, 108) < 130, 'remaining rocks', x);
+        if (parts > 1 && end === 180) {
+          const wide = 180 / parts, cuts = Array.from({ length: parts - 1 }, (_, i) => (i + 1) * wide);
+          for (const x of cuts) check(pixel(x, 8, 3) < 10 && pixel(x, 206, 3) < 10, 'small notches', x);
+          for (const x of [wide / 2, ...cuts.flatMap(x => [x - 1, x, x + wide / 2])]) {
+            check(x < Math.round(hp * 180) ? pixel(x, 108) > 200 : pixel(x, 108) < 130, 'what is left of the last panel', x);
           }
         }
       }

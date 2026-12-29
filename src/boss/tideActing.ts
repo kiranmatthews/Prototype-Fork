@@ -6,6 +6,7 @@ import { SEATED, perched, seat } from './tideActsSeat';
 import { AWAY, WITH_STAFF, lies } from './tideActsStaff';
 import { STANDING, carries, laughs } from './tideActsStand';
 import { stand, wrap, type KingRig } from './tideKingRig';
+import { ACT } from './tideTimes';
 import type { KingAct, KingState, TideScene } from './tideTypes';
 
 // HOW THE KING ACTS. The fight says what he is doing and since when; what that looks like is said here, once a step, as a pose
@@ -29,8 +30,8 @@ const laugh: Act = a => {
   const { p, k, rests } = a; if (rests === 'feet') { carries(a); p.hips.y = 1.86; p.pitch = -.05; } else if (k.at.y > 6) perched(a); else seat(a);
   laughs(a);
 };
-const ACTS: Readonly<Record<KingAct, Act>> = { ...STANDING, ...WITH_STAFF, ...LEAPING, ...SEATED, ...AFLOAT, laugh } as Record<KingAct, Act>;
-const SITS: ReadonlySet<KingAct> = new Set<KingAct>(['winded', 'crowned', 'heap', 'wake', 'sit', 'sitUp', 'sitBoom', 'throne', 'lobUp', 'lob', 'peek', 'dropped', 'marooned']), LIES: ReadonlySet<KingAct> = new Set<KingAct>(['topple', 'afloat', 'floatUp', 'floatBoom', 'bounced', 'swept']);
+/** All of them. One that nobody has written does not compile. */
+const ACTS: Readonly<Record<KingAct, Act>> = { ...STANDING, ...WITH_STAFF, ...LEAPING, ...SEATED, ...AFLOAT, laugh };
 
 export class KingActor {
   private serial = -1; private yaw = 0; private last: KingAct = 'idle';
@@ -38,7 +39,7 @@ export class KingActor {
   private held: KingState['staff'] = 'hand'; private toss = TOSS.time; private readonly from = new THREE.Vector3(); private pitch = 0; private bearing = 0;
   private readonly stage: Stage;
   constructor(readonly rig: KingRig) {
-    this.stage = { rig, p: rig.pose, t: 0, left: 1, u: 0, dt: 1 / 60, began: false, prev: 'idle', clock: 0, armed: true, rests: 'feet', turning: 0, wetness: 0, blow: false, stands: undefined, adrift: 0, k: null!, scene: null!,
+    this.stage = { rig, p: rig.pose, t: 0, left: 1, u: 0, dt: 1 / 60, began: false, prev: 'idle', clock: 0, armed: true, rests: 'feet', turning: 0, wetness: 0, beaten: 0, blow: false, stands: undefined, adrift: 0, lay: { butt: new THREE.Vector3(), pitch: 0, yaw: 0 }, k: null!, scene: null!,
       here: (p, out) => out.copy(p).sub(this.stage.k.at).applyAxisAngle(_Y, -this.yaw), there: (p, out) => out.copy(p).applyAxisAngle(_Y, this.yaw).add(this.stage.k.at) };
   }
 
@@ -49,10 +50,10 @@ export class KingActor {
   step(dt: number, scene: TideScene, first: boolean): boolean {
     const { stage: a, rig } = this, k = scene.king, p = stand(rig.pose);
     a.k = k; a.scene = scene; a.dt = dt; a.began = first || k.serial !== this.serial; a.t = k.t; a.left = Math.max(0, k.span - k.t); a.u = clamp(k.t / Math.max(.05, k.span), 0, 1);
-    this.serial = k.serial; if (first) { this.yaw = k.yaw; a.clock = a.turning = a.wetness = 0; a.adrift = AWAY; a.stands = undefined; a.prev = this.last = k.act; } if (a.began) a.prev = this.last; a.clock += dt; a.turning += (wrap(k.yaw - this.yaw) / dt - a.turning) * .3; this.yaw = k.yaw;
-    if (first) this.toss = TOSS.time; else if (this.held === 'wedged' && k.staff === 'hand' && k.act !== 'freed') this.thrown(); this.held = k.staff;
+    this.serial = k.serial; if (first) { this.yaw = k.yaw; a.clock = a.turning = a.wetness = a.beaten = 0; a.adrift = AWAY; a.stands = undefined; a.prev = this.last = k.act; } if (a.began) a.prev = this.last; a.clock += dt; a.turning += (wrap(k.yaw - this.yaw) / dt - a.turning) * .3; this.yaw = k.yaw;
+    if (a.began) this.lay(); if (first) this.toss = TOSS.time; else if (this.held === 'wedged' && k.staff === 'hand' && k.act !== 'freed') this.thrown(); this.held = k.staff;
     a.armed = k.staff === 'hand' && this.toss >= TOSS.time; if (a.armed) a.stands = undefined; p.gaze.copy(k.look); rig.fresh = a.began; if (a.began) a.blow = !first && BLOWS[k.act] === a.prev; rig.lands = rig.strike = a.began && a.blow; rig.stamp = rig.strike && (k.act === 'land' || k.act === 'thud'); lies(a);
-    if (k.act !== 'laugh') a.rests = SITS.has(k.act) || (k.act === 'thud' && k.count > 1) ? 'seat' : LIES.has(k.act) ? 'back' : 'feet';
+    if (k.act !== 'laugh') a.rests = k.act === 'thud' && k.count < 2 ? 'feet' : ACT[k.act].rests; // (he laughs as he is)
     ACTS[k.act](a); if (this.toss < TOSS.time) this.comes(dt);
     rig.hold = k.open === 'no' ? null : k.open; rig.holdAt.copy(k.openAt);
     // (down there he turns over, and nobody sees how)
@@ -61,6 +62,10 @@ export class KingActor {
     this.last = k.act; return cut;
   }
 
+  /** His staff as an act finds it. */
+  private lay(): void {
+    const { rig: { staff }, stage: { lay, here } } = this; here(staff.butt, lay.butt); _on.set(0, 1, 0).applyQuaternion(staff.turn).applyAxisAngle(_Y, -this.yaw); lay.pitch = Math.asin(THREE.MathUtils.clamp(_on.y, -1, 1)); lay.yaw = Math.atan2(_on.x, _on.z);
+  }
   /** He has not pulled it out: he has been spun off it, and the log comes up like a cork and throws it. */
   private thrown(): void { const { rig } = this, on = rig.head(_on).sub(rig.staff.butt).normalize(); this.toss = 0; rig.onStaff(HOLD, this.from); this.pitch = Math.asin(on.y); this.bearing = Math.atan2(on.x, on.z); }
   /** Over it goes, its head up first, and down on its end beside him, where he would have it. */

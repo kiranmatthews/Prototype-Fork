@@ -89,6 +89,8 @@ export interface EncounterRider {
   /** A body slam is falling, or a spin attack is out. */
   readonly slamming: boolean;
   readonly spinning: boolean;
+  /** Sliding along the ground on his feet, which goes through any enemy that a spin does. */
+  readonly sliding: boolean;
   /** The top of the body over the feet (m), as it is drawn: what a bar hung across the stage has to clear. A crouch
    * counts from its press; the crawl's lower back comes down as it gets moving and rises again once it stops. */
   readonly height: number;

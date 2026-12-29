@@ -9,7 +9,7 @@ import type { GromAct, KingAct } from './tideTypes';
 /** His staff stands beside him, and he leans on it; when he turns he takes it up. Without it, that hand is on his hip. */
 export function carries(a: Stage): void {
   const { p, armed } = a, r = p.hand.r;
-  if (!armed) { put(r, 'free', -1.52, 2.2, .34); r.aim.set(.62, -.5, .55); r.back.set(-.55, .2, .8); r.elbow.set(-1, .1, -.3); r.fist = .55; return; }
+  if (!armed) { put(r, 'free', -1.84, 2.3, .06); r.aim.set(.5, -.5, .62); r.back.set(-.7, .2, .7); r.elbow.set(-1, .1, -.3); r.fist = .55; return; }
   const lift = Math.min(.32, Math.abs(a.turning) * .14); p.staff.at.set(-1.78, 2.7 + lift, .72); p.staff.along = 2.7; holds(a, 'r', 2.7, -1, 0, .3); p.hand.r.elbow.set(-.75, -.6, -.45);
 }
 /** A hand on the staff, so far from its butt; which way the back of it is. */
@@ -55,8 +55,10 @@ const idle: Act = a => {
 
 /** Between two stools. They stand closer together than he is wide. */
 const squeeze: Act = a => {
-  const { p, u, k, rig } = a, stuck = ease(.3, .36, u) * (1 - ease(.66, .69, u)), out = settle(.68, .82, u), over = ease(.84, 1, u), work = Math.sin(a.t * 24); rig.walks = true; carries(a);
-  const waddle = (1 - stuck) * (1 - over); p.roll = .09 * Math.sin(a.t * 13) * waddle; p.sway = -p.roll * 1.3; p.hips.y = 1.84 + .05 * Math.abs(Math.sin(a.t * 13)) * waddle; p.gaze.set(k.target.x * 2 - k.from.x, 3.4, k.target.z * 2 - k.from.z); p.brow = -.5;
+  const { p, u, k, rig } = a, stuck = ease(.3, .36, u) * (1 - ease(.66, .69, u)), out = settle(.68, .82, u), over = ease(.84, 1, u), work = Math.sin(a.t * 24), trot = a.t * 22 / Math.max(.6, k.span); rig.walks = true; carries(a);
+  const waddle = (1 - stuck) * (1 - over); p.roll = .09 * Math.sin(trot) * waddle; p.sway = -p.roll * 1.3; p.hips.y = 1.84 + .05 * Math.abs(Math.sin(trot)) * waddle; p.gaze.set(k.target.x * 2 - k.from.x, 3.4, k.target.z * 2 - k.from.z); p.brow = -.5;
+  // He goes at it with a run, as such a man runs: from one foot to the other, and no longer steps for it.
+  if (u < .27) for (const S of SIDES) { const s = S === 'l' ? 1 : -1, f = p.foot[S], step = Math.sin(trot) * s; f.on = 'air'; f.at.set(.66 * s, .2 * Math.max(0, step), .3 * Math.cos(trot) * s); f.pitch = .3 * Math.max(0, -step); }
   // Stuck: he takes a breath, pushes off from both of them, and works his hips to and fro.
   p.wide = 1 - .24 * stuck + .16 * hump(.68, .95, u); p.tall = 1 + .16 * stuck; p.deep = 1 + .05 * stuck; p.stretch = 1 + .09 * stuck; p.hips.x = .13 * work * stuck; p.yaw = .16 * work * stuck; p.hips.y += .1 * stuck; p.bend = .22 * stuck;
   p.puff = stuck; p.squint = stuck; p.lids = .3 + .5 * stuck; p.worry = .7 * stuck; p.nod = -.2 * stuck; p.jaw = -.05 * stuck;
@@ -107,7 +109,7 @@ const pat: Act = a => {
   // (nothing led up to the first of them: the hand is there as quick as it can be)
   const { p, t, k, rig, left } = a, again = k.count > 1, late = a.prev === 'pat' ? 0 : .09, comes = late > 0 && t < .12, off = settle(late + .05, late + .2, t, 2) * (1 - (again ? drive(-.13, 0, -left, 1.6) : 0)); if (late ? t >= late && t - a.dt < late : a.began) { rig.slap(.85); rig.jolt(-.5); }
   if (comes || (again && left < .15)) rig.strike = true; pats(a, 'l', .4 + .8 * off, .1 + .55 * off, .8 * off); p.hand.l.fist = .05; p.hand.l.hz = comes ? 12 : 4.5;
-  const r = put(p.hand.r, 'free', -1.62, 4.85, 1.05); r.aim.set(-.08, 1, .05); r.back.set(0, .05, -1); r.elbow.set(-.9, -.7, -.1); r.fist = 1; r.count = clamp(k.count, 1, 4); r.hz = 3.2;
+  const r = put(p.hand.r, 'free', -2.1, 4.95, .75); r.aim.set(-.12, 1, .05); r.back.set(0, .05, -1); r.elbow.set(-.9, -.7, -.1); r.fist = 1; r.count = clamp(k.count, 1, 4); r.hz = 3.2;
   p.hips.y = 1.84 - .06 * Math.exp(-t * 9); p.sway = -.07; p.bend = .06 * Math.exp(-t * 8); p.brow = -.7; p.lids = .2; p.squint = .4; p.jaw = .35 * Math.exp(-t * 7); p.wilt = -.1; p.haste = 1.3;
 };
 
@@ -121,7 +123,11 @@ export function laughs(a: Stage): void {
   if (t > .4 && t < .84) {
     // (the bell: he holds it up and shakes it; or, without one, he points at whom it was about)
     if (armed) { const jog = hump(.52, .6, t) - hump(.6, .7, t); p.staff.at.y += .5 * ring; p.staff.at.x -= .34 * jog; p.staff.pitch += .12 * jog; if (at(.56)) rig.jolt(.4); p.gaze.copy(a.there(_up.set(-1.8, 5.2, .7), _up)); pats(a, 'l', .55, .15, .35); }
-    else { const l = put(p.hand.l, 'free', 1.25, 3.7, 1.9); l.aim.set(.1, -.05, 1); l.back.set(.2, 1, 0); l.elbow.set(1, -.3, -.2); l.fist = .95; l.count = 1; l.hz = 3.6; }
+    else {
+      // (from his shoulder, wherever that is as he sits)
+      _up.set(1.05, p.hips.y + 1.9, p.hips.z + .1); a.here(a.k.look, _on).sub(_up); _on.z = Math.max(_on.z, 2 * Math.abs(_on.x), 1); _on.normalize();
+      const l = put(p.hand.l, 'free', _up.x + _on.x * 1.8, _up.y + _on.y * 1.8, _up.z + _on.z * 1.8); l.aim.copy(_on); l.back.set(.2, 1, 0); l.elbow.set(1, -.3, -.2); l.fist = .95; l.count = 1; l.hz = 3.6;
+    }
   }
   if (t < .84) return;
   // (his head goes back, his shoulders go, and his belly goes the other way)
@@ -163,4 +169,4 @@ export function pivots(a: Stage, way: number, on: number): void {
   const f = p.foot[S], g = p.foot[O]; f.on = g.on = 'air'; f.at.set(lerp(.72, .16, on) * s, 0, 0); f.pitch = 0; g.at.set(lerp(-.72, -.98, on) * s, .3 * on, -.28 * on); g.pitch = .45 * on; g.yaw = -.5 * s; p.hips.x += .1 * s * on;
 }
 
-export const STANDING: Partial<Record<KingAct, Act>> = { idle, squeeze, boomUp, boom, pat, spun, rise };
+export const STANDING = { idle, squeeze, boomUp, boom, pat, spun, rise } satisfies Partial<Record<KingAct, Act>>;

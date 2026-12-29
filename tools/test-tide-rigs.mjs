@@ -13,9 +13,12 @@ import { createServer } from 'vite';
 //          those. One that is moved or renamed breaks every skin there is, so that it may only be done together with a new TIDE_CONTRACT (src/boss/tideBones.ts):
 //            node tools/test-tide-rigs.mjs --pin
 //   files  a bind pose taken out and put on again as every modelling program may have mangled it on the way; and what does not fit is refused, by name
-//   fit    a model without bones, all of one piece, turned, of another size and in a pose of its own, its arms beside its belly: brought on to the king and a grom; and a log that is cut up
+//   judge  what the joints of a rigged file do not tell: points that hang on nothing, a mesh that is not bound, that is too big, elsewhere or inside out, left for right, our own grey body still in it
+//   fit    a model without bones, all of one piece, turned, of another size and in a pose of its own, its arms beside its belly: brought on to the king and a grom; eyes in the place of its own; a log
+//          that is cut up; and small things that are not to be called lost
+//   out    the pictures: four sides on a sheet, no eyes, room for ours in what is asked for
 //   skins  whatever TIDE_SKINS (src/boss/tideSkin.ts) names is there, and fits
-const PARTS = ['rigs', 'files', 'fit', 'skins'], pin = process.argv.includes('--pin'), only = process.argv.slice(2).filter(a => !a.startsWith('--')).flatMap(a => a.split(',')),
+const PARTS = ['rigs', 'files', 'judge', 'fit', 'out', 'skins'], pin = process.argv.includes('--pin'), only = process.argv.slice(2).filter(a => !a.startsWith('--')).flatMap(a => a.split(',')),
   part = name => pin ? name === 'rigs' : !only.length || only.includes(name);
 assert.ok(only.every(name => PARTS.includes(name)), `parts, with commas between them: ${PARTS.join(', ')}`);
 
@@ -32,7 +35,7 @@ let failed = 0; const bad = (what, how = '') => { failed++; console.log(`  NOT R
 try {
   const load = file => server.ssrLoadModule(`/src/boss/${file}.ts`), RIGS = [];
   for (const file of ['tideKing', 'tideGromView', 'tideProps']) RIGS.push(...(await load(file)).RIGS);
-  const { BoneSet, TIDE_CONTRACT } = await load('tideBones'), { rigPlan } = await load('tideProxy'), { TIDE_SKINS, SkinSlot, exportRig, fitSkin, greyBody, readSkin } = await load('tideSkin'), { handoff, LIMIT } = await load('tideRigNotes');
+  const { BoneSet, TIDE_CONTRACT } = await load('tideBones'), { rigPlan } = await load('tideProxy'), { TIDE_SKINS, SkinSlot, exportRig, fitSkin, greyBody, readSkin } = await load('tideSkin'), { handoff, LIMIT, amount } = await load('tideRigNotes'), { faults, lies, sheetOf } = await load('tideStrain');
   const rig = id => RIGS.find(r => r.id === id);
   /** Every point of a skin as its bones stand now. */
   const skinned = (mesh, set) => {
@@ -204,6 +207,49 @@ try {
     console.log(`files: ${tried} times out and in again, at the most ${worst.toExponential(1)} m off; what does not fit is refused by name, and the grey stays on`);
   }
 
+  // ---- what its joints do not tell -----------------------------------------------------------------------------------------------------------
+  if (part('judge')) {
+    /** A file as it was written, with something in it changed: what it says of itself, and the numbers of its first mesh. */
+    const changed = (bytes, change) => {
+      const all = new Uint8Array(bytes), n = new DataView(bytes).getUint32(12, true), json = JSON.parse(new TextDecoder().decode(all.subarray(20, 20 + n))), bin = all.slice(28 + n), p = json.meshes[0].primitives[0];
+      const of = i => { const a = json.accessors[i], T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[a.componentType]; return new T(bin.buffer, (json.bufferViews[a.bufferView].byteOffset ?? 0) + (a.byteOffset ?? 0), a.count * { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type]); };
+      change({ json, P: of(p.attributes.POSITION), N: of(p.attributes.NORMAL), J: of(p.attributes.JOINTS_0), W: of(p.attributes.WEIGHTS_0), F: of(p.indices) }); const text = new TextEncoder().encode(JSON.stringify(json)), long = text.length + (4 - text.length % 4) % 4,
+        out = new Uint8Array(28 + long + bin.length), head = new DataView(out.buffer); [0x46546c67, 2, out.length, long, 0x4e4f534a].forEach((v, i) => head.setUint32(i * 4, v, true)); out.fill(32, 20, 20 + long); out.set(text, 20); head.setUint32(20 + long, bin.length, true); head.setUint32(24 + long, 0x004e4942, true); out.set(bin, 28 + long);
+      return out.buffer;
+    };
+    const told = [];
+    for (const id of ['king', 'grom']) {
+      const spec = rig(id), plan = rigPlan(spec), grey = await exportRig(spec), at = name => plan.index.get(name), swap = plan.table.map(s => plan.index.get(s.id.replace(/_(l|r)(?=_|$)/, (_, S) => S === 'l' ? '_r' : '_l')) ?? plan.index.get(s.id));
+      // A skin of somebody's own: a finger thicker than the grey body all over.
+      const skin = changed(grey, ({ P, N }) => { for (let i = 0; i < P.length; i++) P[i] += N[i] * (id === 'king' ? .015 : .005); }), tried = async bytes => fitSkin(plan, await readSkin(bytes)), on = joint => ({ J, W }) => { for (let v = 0; v < 25; v++) { J.set([at(joint), 0, 0, 0], v * 4); W.set([1, 0, 0, 0], v * 4); } };
+      // What is refused outright, and in what words.
+      for (const [name, change, ...words] of [
+        ['points without weights', ({ J, W }) => { W.fill(0, 0, 100); J.fill(0, 0, 100); }, '25 points', 'no weights'],
+        // (three hands each of those to whichever joint is written first in it, and that may be a hand)
+        ['points without weights, in a file that begins with another joint', ({ J, W }) => { W.fill(0, 0, 100); for (let v = 0; v < 25; v++) J.set([at('hand_l'), 0, 0, 0], v * 4); }, '25 points', 'no weights'],
+        ['points on a socket', on(id === 'king' ? 'socket_crown' : 'socket_headgear'), '25 points', 'socket_'], ['points on the root', on('root'), '25 points', 'root'],
+        ['a mesh that is not bound', ({ json }) => { for (const o of json.nodes) delete o.skin; }, 'not bound'],
+        ['twenty joints with other names', ({ json }) => { for (const o of json.nodes) o.name = o.name.replace(/^(upper|lower)arm_(.*)$|^(thigh|calf)_(.*)$/, '$1$3.$2$4').replace(/^(\w+)\.(l|r)$/, (_, n, S) => `${n}.${S.toUpperCase()}`); }, 'renamed']]) {
+        const { report } = await tried(changed(skin, change)), said = report.errors.join('; '); if (report.ok || !words.every(w => said.includes(w)) || report.errors.length > 1) bad(id, `${name}: ${report.ok ? 'taken all the same' : `refused with "${said}"`}`);
+        if (name.includes('not bound') && !(report.foreign && report.unbound)) bad(id, 'our joints are in the file, and nobody says so');
+      }
+      { const { report } = await tried(changed(skin, ({ json }) => { json.meshes.push({ primitives: [{ attributes: { POSITION: json.meshes[0].primitives[0].attributes.POSITION }, indices: json.meshes[0].primitives[0].indices }] }); json.nodes.push({ name: 'Eyeballs', mesh: 1 }); json.scenes[0].nodes.push(json.nodes.length - 1); }));
+        if (!report.ok || !report.stiff.includes('Eyeballs') || !report.warnings.some(w => w.includes('Eyeballs'))) bad(id, `a part of it that hangs on nothing is left out, and it says "${[...report.errors, ...report.warnings].join('; ')}"`); }
+      // What fits by its joints, and is wrong all the same.
+      const own = (await tried(grey)).meshes.map(sheetOf), says = async (change, more = []) => { const { report, meshes } = await tried(changed(skin, change)); assert.ok(report.ok, `${id}: ${report.errors}`); return faults(spec, lies(spec, [...meshes.map(sheetOf), ...more])).filter(f => f.bad).map(f => f.text); };
+      for (const [name, word, change, more] of [
+        ['as it is', null, () => { /* nothing */ }], ['15 % bigger than its bones', /1[4-6] % bigger/, ({ P }) => { for (let i = 0; i < P.length; i++) P[i] *= 1.15; }], ['a fifth smaller', /(19|2[01]) % smaller/, ({ P }) => { for (let i = 0; i < P.length; i++) P[i] *= .8; }],
+        ['in front of its bones', /in front of its bones/, ({ P }) => { for (let i = 2; i < P.length; i += 3) P[i] += id === 'king' ? .4 : .1; }], ['inside out', /inside out/, ({ F }) => { for (let i = 0; i < F.length; i += 3) [F[i + 1], F[i + 2]] = [F[i + 2], F[i + 1]]; }],
+        ['left for right', /limb it does not lie on/, ({ J }) => { for (let i = 0; i < J.length; i++) J[i] = swap[J[i]]; }], ['with our grey body beside it', /grey body is still in it/, () => { /* nothing */ }, own]]) {
+        const said = await says(change, more); if (word ? said.length !== 1 || !word.test(said[0]) : said.length) bad(id, `${name}: "${said.join(' | ') || 'nothing is wrong with it'}"`);
+      }
+      const alone = lies(spec, own); if (alone.grey !== 'alone' || faults(spec, alone).length) bad(id, 'our own grey body, just as it went out, is found fault with');
+      told.push(id);
+    }
+    for (const spec of RIGS) { const { meshes } = fitSkin(rigPlan(spec), await readSkin(await exportRig(spec))), said = faults(spec, lies(spec, meshes.map(sheetOf))); if (said.length) bad(spec.id, `its own bind pose is found fault with: ${said.map(f => f.text).join(' ')}`); }
+    console.log(`judge: ${told.join(' and ')}: what hangs on nothing is refused; and a mesh that is too big, elsewhere, inside out, left for right, or has our grey body beside it is told by its cause`);
+  }
+
   // ---- a model without bones ------------------------------------------------------------------------------------------------------------
   if (part('fit')) {
     const { readLoose, place, fit } = await load('tideFit'), { skinFile } = await load('tideHandoff'), { Surface, facings, closedParts } = await load('tideSurface');
@@ -230,7 +276,7 @@ try {
       told = [];
     for (const [id, down, m, fine] of [['king', .42, askew(.17, Math.PI / 2 + .05, 0, 2.1), 105], ['grom', .4, askew(100, .04, -2.6, .03), 80]]) {
       const spec = rig(id), plan = rigPlan(spec), { skin, from, F, size, bind, J, W } = melted(spec, slack(down), fine), gltf = file(skin, m), model = readLoose(gltf), put = place(spec, model),
-        out = fit(spec, model, put.matrix), [sheet] = out.sheets, own = new Surface(from, facings(from, F), F), N = facings(skin.P, skin.F), q = new THREE.Quaternion(), p = V(), k = V();
+        out = fit(spec, model, put.matrix, { bend: true, fixed: false, eyes: false }), [sheet] = out.sheets, own = new Surface(from, facings(from, F), F), N = facings(skin.P, skin.F), q = new THREE.Quaternion(), p = V(), k = V();
       put.matrix.clone().multiply(m).decompose(p, q, k);
       const off = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI; if (off > 5) bad(id, `it is ${off.toFixed(0)}° from upright and to the front`);
       // For each of its points: where on the grey body it is, and so which limb it is of, and where that lies in the bind pose.
@@ -268,10 +314,30 @@ try {
         assert.ok(ours?.ours, 'our own eyes go with it');
         const R = Math.max(...greyBody(spec).pieces.filter(o => o.part === 'eye').flatMap(o => Array.from({ length: o.to - o.from },
           (_, i) => p.fromArray(bind, F[o.from + i] * 3).setX(Math.abs(p.x)).distanceTo(eye))));
+        assert.equal(eyes.report.triangles, skin.F.length / 3 + ours.F.length / 3, 'and they are counted');
         let out_ = 0; for (let i = 0; i < count; i++) { p.fromArray(skinOnly.P, i * 3); if (p.x > .1 && p.z > eye.z + R * .6 && p.distanceTo(eye) > R * .97 && p.distanceTo(eye) < R * 1.02) out_++; }
         if (out_ > 6) bad(id, `${out_} points of its own eyes are before ours`); assert.ok(fitSkin(plan, await readSkin(skinFile(spec, eyes, gltf))).report.ok, 'with our eyes in it is taken too');
       }
+      { // Nobody has to ask for them. And if it has some painted on, bigger than ours and a little lower, ours are before those, and our lids have the colour of its skin and not of an eye.
+        const skinned_ = [.2, .5, .35], own_ = greyBody(spec), named = i => own_.pieces.find(o => i * 3 >= o.from && i * 3 < o.to).part, C = new Float32Array(count * 3), eye = V().setFromMatrixPosition(plan.bind.get('eye_l')), big = Math.max(...own_.pieces.filter(o => o.part === 'eye').flatMap(o => Array.from({ length: o.to - o.from }, (_, i) => p.fromArray(bind, F[o.from + i] * 3).setX(Math.abs(p.x)).distanceTo(eye))));
+        const white = new Uint8Array(count); for (let i = 0; i < count; i++) { let least = Infinity; for (const [v, k] of near[i] ?? []) { p.fromArray(bind, v * 3); if (k > .3) least = Math.min(least, p.setX(Math.abs(p.x)).distanceTo(eye)); } const hit = own.near(skin.P[i * 3], skin.P[i * 3 + 1], skin.P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], size, .3); white[i] = hit && (/^(eye|pupil|glint|lid)$/.test(named(hit.face)) || (/^(body|skull|cheek)$/.test(named(hit.face)) && least < big * 1.12)) ? 1 : 0; C.set(white[i] ? [.9, .9, .88] : skinned_, i * 3); }
+        const painted = file(skin, m); painted.scene.children[0].geometry.setAttribute('color', new THREE.BufferAttribute(C, 3)); const seen = readLoose(painted), colour = (_m, _u, _v, to) => { to.setRGB(1, 1, 1); return true; }, by = fit(spec, seen, place(spec, seen).matrix, { bend: true, fixed: false, colour }), [face, ours] = by.sheets;
+        if (!by.report.eyes || !ours?.ours) bad(id, 'it has no eyes that could move, and ours are not put in'); if (by.report.painted < .1) bad(id, `eyes are painted on it, and ${(by.report.painted * 100).toFixed(0)} % is all that is seen of them`);
+        const paint = ours?.more.find(e => e.name === 'color').data ?? [], g = own_.geometry(), index = g.index.array, lid = new Set(own_.pieces.filter(o => o.part === 'lid').flatMap(o => Array.from(index.subarray(o.from, o.to)))), used = [...new Set(own_.pieces.filter(o => handoff(id).eyes.includes(o.part)).flatMap(o => Array.from(index.subarray(o.from, o.to))))]; g.dispose();
+        const off_ = used.reduce((d, v, i) => lid.has(v) ? Math.max(d, ...skinned_.map((c, k) => Math.abs(c - paint[i * 3 + k]))) : d, 0); if (off_ > .02) bad(id, `our lids are of another colour than its skin (${off_.toFixed(2)})`);
+        let shows = 0, all = 0; for (let i = 0; i < count; i++) if (white[i]) { all++; if (p.fromArray(face.P, i * 3).setX(Math.abs(p.x)).distanceTo(eye) > big * 1.02) shows++; } if (shows > all * .1) bad(id, `${shows} of ${all} points of its painted eyes are seen beside ours`);
+        const plain = fit(spec, model, put.matrix); if (!plain.report.eyes) bad(id, 'a face without eyes is left without');
+      }
     }
+    // Small things: a coconut without white in it, a hat that is open below. They are what they are, and are not to be called lost; and what is something else is.
+    { const thing = (g, m) => { const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial()), scene = new THREE.Group(); mesh.applyMatrix4(m); scene.add(mesh); return readLoose({ scene }); };
+      const ball = () => new THREE.SphereGeometry(.5, 24, 16).scale(1, 1.06, 1), hat = () => { const body = greyBody(rig('hat_bucket')), g = body.geometry(), F = Array.from(g.index.array), N = g.getAttribute('normal'); return g.setIndex(body.pieces.flatMap(o => { const out = []; for (let i = o.from; i < o.to; i += 3) if (o.part !== 'crown' || N.getY(F[i]) > -.98) out.push(F[i], F[i + 1], F[i + 2]); return out; })); };
+      for (const [id, name, g] of [['coconut', 'a plain ball', ball()], ['hat_bucket', 'a hat that is open below', hat()]]) { const spec = rig(id), model = thing(g, askew(2.3, .02, 1, .01)), put = place(spec, model), { report } = fit(spec, model, put.matrix, { bend: true, fixed: put.lost }); if (put.lost !== false || report.middle > .02) bad(id, `${name} is ${put.lost ? 'called lost' : 'found'} (${put.miss.toFixed(2)}), and half of it lies within ${cm(report.middle)}`); }
+      for (const [id, name, g] of [['king', 'a ball', ball()], ['coconut', 'a hat', hat()], ['hat_bucket', 'a ball', ball()]]) if (place(rig(id), thing(g, askew(1, 0, 0, 0))).lost !== true) bad(id, `${name} is taken for it`);
+      // The raw faces inside go as far as the model does: under the thick foot of a stump as well.
+      const stump = new THREE.CylinderGeometry(2.4, 3.3, 3.6, 40, 8).translate(0, -1.8, 0), spec = rig('stool'), model = thing(stump, new THREE.Matrix4()), out = fit(spec, model, place(spec, model).matrix), [wood, raw] = out.sheets; let gap = 0, past = 0;
+      const skin = new Surface(wood.P, facings(wood.P, wood.F), wood.F); for (let i = 0; i < raw.P.length; i += 3) { const [x, y, z] = raw.P.subarray(i, i + 3), d = Math.hypot(x, z), a = Math.atan2(x, z) + .004, r = 20 - skin.reach(V(Math.sin(a) * 20, Math.max(-3.4, Math.min(-.2, y)), Math.cos(a) * 20), V(-Math.sin(a), 0, -Math.cos(a))); if (d > r * .7) gap = Math.max(gap, r - d); past = Math.max(past, d - r); }
+      if (gap > .2 || past > .05) bad('stool', `its raw faces end ${cm(gap)} under the bark, or stand ${cm(past)} out of it`); }
     // A board is no cushion: what has an edge in its file has it here.
     {
     const spec = rig('crown_03'), g = greyBody(spec).geometry(), [P, N, F] = [g.getAttribute('position').array, g.getAttribute('normal').array, Uint32Array.from(g.index.array)],
@@ -298,6 +364,24 @@ try {
     console.log(`fit: ${told.join('\n     ')}`);
   }
 
+  // ---- what goes out ------------------------------------------------------------------------------------------------------------------------
+  if (part('out')) {
+    const { layout, posed: standing, words } = await load('tideHandoff'), told = [];
+    for (const spec of RIGS) {
+      const { id } = spec, note = handoff(id), body = greyBody(spec), of = parts => body.pieces.filter(p => parts.includes(p.part)).reduce((n, p) => n + (p.to - p.from) / 3, 0), eyes = of(note.eyes), raw = of(note.apart ?? []);
+      // A generator gives up to a tenth more than it is asked for; and with our eyes in it still has to be let in.
+      if (note.budget * 1.1 + eyes > LIMIT) bad(id, `${note.budget} triangles are asked for: with a tenth more, and our ${eyes}, that is over ${LIMIT}`);
+      if (!note.what) bad(id, 'nobody says what it is'); const { mesh, box, set } = standing(spec, true), shown = mesh.geometry.index.count / 3; if (shown !== body.triangles - eyes - raw) bad(id, `in its pictures it has ${shown} triangles, and without eyes and raw faces they are ${body.triangles - eyes - raw}`);
+      const { wide, at } = layout(box), [x, y, z] = box.getSize(V()).toArray(), cells = Object.entries(at).map(([name, c]) => ({ name, c, w: (/front|back/.test(name) ? x : z) / wide, h: y / wide }));
+      for (const { name, c, w, h } of cells) if (c.x - w / 2 < c.from[0] + .012 || c.x + w / 2 > c.to[0] - .012 || c.y - h / 2 < c.from[1] + .012 || c.y + h / 2 > c.to[1] - .012) bad(id, `on its sheet the ${name} does not stand clear in its own part`);
+      const area = cells.reduce((sum, { c }) => sum + (c.to[0] - c.from[0]) * (c.to[1] - c.from[1]), 0); if (Math.abs(area - 1) > 1e-9) bad(id, `the sheet is cut into ${area.toFixed(3)} of it`); if (id === 'king') told.push(`he is ${Math.round(y / wide * 2048)} pixels high on a sheet of 2048`);
+      if (/NO EYES/.test(words(spec)) !== note.eyes.length > 0) bad(id, 'what is said of its eyes is not so'); mesh.geometry.dispose(); set.dispose();
+    }
+    const king = rig('king'), eyes = greyBody(king).pieces.filter(p => handoff('king').eyes.includes(p.part)).reduce((n, p) => n + (p.to - p.from) / 3, 0), over = amount('king', 29300 + eyes, eyes), all = (29300 + eyes).toLocaleString('en-US');
+    assert.equal(amount('king', 29300).kind === 'bad', false, 'a king of 29,300 is let in'); assert.ok(over.kind === 'bad' && over.text.includes(all) && over.text.includes(eyes.toLocaleString('en-US')), `with our eyes in it is not, and that is said: ${over.text}`); assert.equal(amount('king', handoff('king').budget + eyes, eyes).kind, '', 'and one as it was asked for is');
+    console.log(`out: ${RIGS.length} rigs, without eyes and raw faces, ${told.join(', ')}; and with our ${eyes.toLocaleString('en-US')} triangles of eyes what is asked for is still let in`);
+  }
+
   // ---- what is worn ------------------------------------------------------------------------------------------------------------------------
   if (part('skins')) {
     const names = Object.entries(TIDE_SKINS), told = [];
@@ -306,7 +390,8 @@ try {
     const bytes = readFileSync(path);
       // (nothing is drawn here: its pictures are left where they are)
       globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() { /* nothing */ } });
-      const { report } = fitSkin(rigPlan(spec), await readSkin(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))); if (!report.ok) bad(id, `${url}: ${report.errors.join('; ')}`);
+      const { report, meshes } = fitSkin(rigPlan(spec), await readSkin(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))); if (!report.ok) bad(id, `${url}: ${report.errors.join('; ')}`);
+      if (report.stiff.length) bad(id, `${url}: ${report.stiff.join(', ')} hangs on no joint, and is left out`); if (report.ok) for (const f of faults(spec, lies(spec, meshes.map(sheetOf)))) if (f.bad) bad(id, `${url}: ${f.text}`);
       told.push(`${id} ${report.triangles.toLocaleString('en-US')} triangles, ${(bytes.length / 1048576).toFixed(1)} MB${report.warnings.length ? ` (${report.warnings.join('; ')})` : ''}`); }
     console.log(`skins: ${told.length ? told.join('; ') : 'none in the table yet, all of it is grey'}`);
   }

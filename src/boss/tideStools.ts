@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Level } from '../level';
-import { KING, STOOL_NAMES } from '../levels/king-tide';
+import { hollow, KING, STOOL_NAMES } from '../levels/king-tide';
+import { NEXT } from './tideTimes';
 import type { Rim, StoolState, TideEventKind } from './tideTypes';
 
 // THE STOOLS: nine logs, and the three his throne is made of. Each is a mover of the level's that goes only where it is put
@@ -12,16 +13,12 @@ import type { Rim, StoolState, TideEventKind } from './tideTypes';
 // one height and one lean, worked out here once a step, and the rider, the groms and the picture are all given the same.
 
 const { stool: LOG, throne: THRONE, race: RACE, rock: ROCK } = KING;
-/** Stools whose middles are no further apart than this are next door to each other. */
-const NEXT = 8.6;
 /** What brings a log back to where it floats, and what stills it; and the same for its lean. */
 const STIFF = 90, STILL = 13, RIGHT = 70, STEADY = 9;
 /** Whoever stands on one for longer than this (s) goes down with it at this pace, and it comes back at that one (m/s). */
 export const PATIENCE = .9, SINKS = .65, RISES = 1.3;
-/** How far under it goes at the end of its row (m), and over how much of the row. */
-const AWASH = 3.4, SHORE = 2.2;
-/** Where the moored one lies once the near row has been shoved toward it (z). */
-export const MOVED = 7.6;
+/** How far under it goes at the end of its row (m), and over how much of the row; and how long before it begins to it says so (s). */
+const AWASH = 3.4, SHORE = 2.2, WARNS = 1.4;
 /** How long the ring takes to turn into the two rows (s). */
 const REGROUP = 2.8;
 /** One that is on its way under in less than this (s) is no place to be sent to; and how far past where it begins to go it can still be stood on (m). */
@@ -61,6 +58,8 @@ export class Stool implements StoolState {
   dive = 0;
   /** It has been put somewhere else in this step, and takes nobody along. */
   jumped = false;
+  /** Whoever is on it has been told that it is going down. */
+  told = false;
   private held = true;
 
   constructor(readonly id: number, readonly name: string, readonly kind: StoolState['kind'], readonly r: number, readonly tall: number, private readonly mover: Mover | null) {
@@ -84,10 +83,12 @@ export class Stool implements StoolState {
   /** As it stands, with no motion behind it. */
   settle(x: number, z: number): void {
     this.home.set(x, z); this.y = this.v = this.to = this.load = this.dive = this.tired = this.cracked = this.arcs = this.heat = this.t = this.skips = 0;
-    this.lean.set(0, 0); this.leaning.set(0, 0); this.tiltX = this.tiltZ = 0; this.rim = 'plain'; this.state = 'whole'; this.low = false; this.row = null; this.share = 1;
+    this.lean.set(0, 0); this.leaning.set(0, 0); this.tiltX = this.tiltZ = 0; this.rim = 'plain'; this.state = 'whole'; this.low = false; this.row = null; this.share = 1; this.told = false;
   }
   /** To a place in a row, over a while or at once. */
   join(row: Row, slot: number, now: boolean): void { this.row = row; this.slot = slot; this.share = now ? 1 : 0; this.from.copy(this.home); }
+  /** It has got to its place in its row. */
+  get settled(): boolean { return this.share >= 1; }
   /** Whole again; `deep`: so far under the water that nobody has seen it come. */
   renew(deep = 0): void { this.state = 'whole'; this.y = this.v = this.to = this.load = this.cracked = 0; this.dive = deep; this.jumped = true; }
 
@@ -140,8 +141,8 @@ export class Stool implements StoolState {
 export class TideStools {
   /** In the order of `STOOL_NAMES`, and then those of the throne, the lowest first. */
   readonly all: readonly Stool[]; readonly logs: readonly Stool[]; readonly throne: readonly Stool[];
-  /** How far the race has run (m), and where its near row and the moored one lie (z). */
-  run = 0; near: number = RACE.near; moored: number = RACE.moored[1];
+  /** How far the race has run (m), and where its near row lies (z), and is on its way to. */
+  run = 0; near: number = RACE.near; nearTo: number = RACE.near;
   /** How far what is left of the throne has come down (m). */
   dropped = 0;
   /** Whoever stands on one for too long goes down with it. */
@@ -149,13 +150,19 @@ export class TideStools {
   private racing = false;
   /** The one that goes under where it lies, to come up in a row. */
   private ducks: Stool | null = null;
+  /** Where the level has them (x, z), in the order of `STOOL_NAMES`. */
+  private readonly places: readonly (readonly [number, number])[];
 
   constructor(level: Level, private readonly tell: Tell) {
     const mover = (name: string): Mover | null => level.movers.find(m => m.mesh.name === name) ?? null;
     this.logs = STOOL_NAMES.map((name, i) => new Stool(i, name, 'log', LOG.r, LOG.tall, mover(`Stool ${name}`)));
     this.throne = Array.from({ length: THRONE.count }, (_, i) => new Stool(this.logs.length + i, `throne ${i + 1}`, 'throne', THRONE.r, THRONE.tall, mover(`Throne ${i + 1}`)));
     this.all = [...this.logs, ...this.throne];
+    this.places = STOOL_NAMES.map((name, i) => { const at = mover(`Stool ${name}`)?.base; return at ? [at.x, at.z] : KING.ring[i] ?? [0, AWAY]; });
   }
+
+  /** Where the king stands in the sand (x, z): as far from the one as from the other of the three stools round that place. */
+  hollow(name: keyof typeof KING.hollows): [number, number] { const [a, b, c] = KING.hollows[name]; return hollow(this.places[a], this.places[b], this.places[c]); }
 
   // ---- which is which ------------------------------------------------------------------------------------------------
 
@@ -169,6 +176,10 @@ export class TideStools {
     if (!s.solid || s.dive > 1.6) return null;
     const v = s.row === 'far' ? -flow : flow, at = x + v * seconds; return Math.max(Math.abs(at), Math.abs(at + v * STAYS)) < RACE.awash + WADES ? at : null;
   }
+  /** How far down the picture one will lie by then (z). */
+  depth(s: Stool): number { return s.row === 'near' && s.settled ? this.nearTo : s.home.y; }
+  /** How long it is until one of a row begins to go under at the end of it (s); Infinity for one that does not. */
+  private leaves(s: Stool, flow: number): number { const x = s.row === 'far' ? -s.home.x : s.home.x; return !s.row || s.row === 'moored' || flow < .01 ? Infinity : Math.max(0, RACE.awash - x) / flow; }
   /** The one a mesh of the level's belongs to. */
   of(mesh: THREE.Object3D | null): Stool | null { return mesh ? this.all.find(s => s.mesh === mesh) ?? null : null; }
   /** The one under a point, or the nearest whose rim is no further from it than `past` (m). */
@@ -185,10 +196,9 @@ export class TideStools {
 
   /** As a round begins: in their ring, or running in two rows (with room between them for him); and so many of his throne left. */
   cut(rows: boolean, sea: number, seats: number, room = false): void {
-    this.run = 0; this.near = room ? KING.lane.near : RACE.near; this.moored = room ? MOVED : RACE.moored[1]; this.racing = rows; this.tires = false; this.ducks = null;
+    this.run = 0; this.near = this.nearTo = room ? KING.lane.near : RACE.near; this.racing = rows; this.tires = false; this.ducks = null;
     for (const s of this.logs) {
-      const at = KING.ring[s.id] ?? (s.id === KING.ring.length ? [-22, -8] : [22, -9]);
-      s.settle(at[0], at[1]); s.low = !rows && s.id >= KING.ring.length;
+      s.settle(...this.places[s.id]); s.low = !rows && s.id >= KING.ring.length;
       // (one of the near row is on its way to where he can get on it)
       if (rows) s.join(s.id === 0 ? 'moored' : s.id < 5 ? 'near' : 'far', (s.id + 3) % 4 * RACE.gap - 11.2, true);
     }
@@ -212,13 +222,13 @@ export class TideStools {
 
   // ---- the fixed step ------------------------------------------------------------------------------------------------
 
-  /** `on`: the one with the rider's weight on it, whether he stands on it or hangs from it, and where he is. */
-  update(dt: number, sea: number, flow: number, on: Stool | null, rider: THREE.Vector3): void {
+  /** `on`: the one with the rider's weight on it, whether he stands on it or hangs from it, and where he is. `alive`: when he is not, what he died of stays as it is. */
+  update(dt: number, sea: number, flow: number, on: Stool | null, rider: THREE.Vector3, alive = true): void {
     for (const s of this.logs) {
-      const weight = s === on, fresh = s.load < PATIENCE;
-      s.load = weight && this.tires ? s.load + dt : Math.max(0, s.load - dt * RISES / SINKS);
-      if (fresh && s.load >= PATIENCE && weight) this.tell('sink', s.at, .5);
-      s.tired = clamp((s.load - .5) / 2.8, 0, 1);
+      const weight = s === on, left = this.leaves(s, flow);
+      if (weight && this.tires) s.load += dt; else if (alive) s.load = Math.max(0, s.load - dt * RISES / SINKS);
+      s.tired = s.solid ? clamp(Math.max((s.load - .5) / 2.8, 1 - left / WARNS), 0, 1) : 0;
+      const tells = weight && (s.load >= PATIENCE || left < WARNS); if (tells && !s.told) this.tell('sink', s.at, 1); s.told = tells;
       // (afloat, it gives under him)
       const give = weight && sea > .1 ? .042 / s.r : 0; s.lean.set((rider.z - s.at.z) * give, -(rider.x - s.at.x) * give);
     }
@@ -238,7 +248,7 @@ export class TideStools {
     for (const s of this.logs) {
       if (!s.row || s === this.ducks) continue;
       if (s.dive > 0) s.dive = Math.max(0, s.dive - dt * (.5 + 1.5 * s.dive));
-      if (s.row === 'moored') { s.ride(dt, RACE.moored[0], this.moored); continue; }
+      if (s.row === 'moored') { s.ride(dt, ...RACE.moored); continue; }
       const far = s.row === 'far', x = THREE.MathUtils.euclideanModulo(s.slot + (far ? -this.run : this.run) + half, RACE.wrap) - half;
       s.ride(dt, x, far ? RACE.far : this.near);
       if (!s.solid && Math.abs(x) > RACE.awash + SHORE * .8) s.renew();

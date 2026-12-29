@@ -42,6 +42,8 @@ export const WAYS: Readonly<Record<GromKind, Ways>> = {
 };
 /** Half its width, for a sole or a spin; and how long it is dizzy (s). */
 export const GROM_HALF = .5, DIZZY = 1;
+/** How long it lies there flat, how long a fin has it, and for how long one that has been flung away is meant to be seen (s). */
+export const TAKES = { flat: .55, gulped: .9, flung: 1.4 } as const;
 /** How far in from the rim it stands at the most, how far outside it climbs, and how far under the surface it is out of sight (m). */
 export const RIM = .35, UNDER = 1.55;
 const BARK = .42;
@@ -195,15 +197,15 @@ export class Grom implements GromState {
   /** Up in the air by no will of its own, and down again by its own weight: on its stool, if that is still there. */
   toss(up: number, x = 0, z = 0): void { this.v.set(x, up, z); this.heat = 0; this.flying = false; this.goal = -1; this.set('tossed', 2 * Math.max(0, up) / TOSS_PULL); }
   /** For good. */
-  fling(act: 'spun' | 'yelp', x: number, y: number, z: number): void { this.v.set(x, y, z); this.stool = -1; this.heat = 0; this.set(act, 1.4); }
+  fling(act: 'spun' | 'yelp', x: number, y: number, z: number): void { this.v.set(x, y, z); this.stool = -1; this.heat = 0; this.set(act, TAKES.flung); }
   /** Stamped flat where it is; one that is caught in the air goes down first, on what is under it. */
   flatten(f: Footing): void {
     const { stools } = f.world, up = this.airborne || this.act === 'tossed' || this.act === 'lunge';
     if (up) this.settle(f, stools.findIndex((s, i) => f.holds(i) && Math.hypot(s.at.x - this.at.x, s.at.z - this.at.z) < s.r + .2));
     else if (this.act === 'climb') this.settle(f, this.stool);
-    this.v.set(0, -7, 0); this.heat = 0; this.goal = -1; this.flying = up; this.set('flat', .55);
+    this.v.set(0, -7, 0); this.heat = 0; this.goal = -1; this.flying = up; this.set('flat', TAKES.flat);
   }
-  gulp(): void { this.low = this.at.y; this.stool = -1; this.set('gulped', .9); }
+  gulp(): void { this.low = this.at.y; this.stool = -1; this.set('gulped', TAKES.gulped); }
 
   // ---- the step ------------------------------------------------------------------------------
 
