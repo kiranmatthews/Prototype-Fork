@@ -25,6 +25,8 @@ export interface SetPieceCue {
   zone?: number[];
   /** `first`: plays once a visit to the level; on every later try it has already happened. `again`: only on those later tries. */
   visit?: 'first' | 'again';
+  /** It has hold of the rider: he can jump and turn, but he goes nowhere until it leaves, breaks or is over. */
+  holds?: boolean;
   /** Seconds between the trigger and the first movement. */
   delay?: number;
   /** Seconds of that delay spent trembling. */
@@ -84,9 +86,10 @@ export const validTurning = (value: unknown): value is Turning =>
 /** `rolling` cues belong to stones: the route is the motion. */
 export function validCue(value: unknown, rolling = false): value is SetPieceCue {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
-    !only(value, ['by', 'zone', 'visit', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'back', 'leaves', 'burst', 'lasts', 'hidden', 'gone', 'quake', 'dust'])) return false;
+    !only(value, ['by', 'zone', 'visit', 'holds', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'back', 'leaves', 'burst', 'lasts', 'hidden', 'gone', 'quake', 'dust'])) return false;
   const cue = value as SetPieceCue;
-  if (cue.by !== 'runner' && cue.by !== 'boulder' || cue.visit !== undefined && cue.visit !== 'first' && cue.visit !== 'again') return false;
+  if (cue.by !== 'runner' && cue.by !== 'boulder' || cue.visit !== undefined && cue.visit !== 'first' && cue.visit !== 'again' ||
+    cue.holds !== undefined && (cue.holds !== true || cue.by !== 'runner')) return false;
   if (cue.zone === undefined ? cue.by === 'runner' || cue.from !== undefined || rolling
     : !Array.isArray(cue.zone) || cue.zone.length < 6 || cue.zone.length > 7 || !cue.zone.every(n => finite(n, -10000, 10000)) ||
       cue.zone.slice(3, 6).some(size => size < 1)) return false;
@@ -198,6 +201,7 @@ export class SetPieces {
   readonly root = new THREE.Group();
   readonly bodies: SetPieceBody[] = [];
   readonly stones: CueStone[] = [];
+  private readonly holders: SetPieceBody[] = [];
   private readonly wheels: { mesh: THREE.Mesh; home: THREE.Quaternion; axis: THREE.Vector3; speed: number; body?: SetPieceBody; amount: number }[] = [];
   private readonly turn = new THREE.Quaternion();
   private readonly axis = new THREE.Vector3();
@@ -236,7 +240,7 @@ export class SetPieces {
       phase: 'ready', time: 0, solid: physical, away: false, idle: cue.visit === 'again', blocks: null, pieces: null };
     // Debris and a fallen rider's limbs meet it only `inPlace`, where it is authored (worldSurfaceBinding.ts).
     mesh.userData.solidDynamic = mesh.userData.cued = mesh.userData.inPlace = true;
-    this.bodies.push(body);
+    this.bodies.push(body); if (cue.holds) this.holders.push(body);
     return body;
   }
 
@@ -390,8 +394,10 @@ export class SetPieces {
     body.mesh.updateWorldMatrix(true, false);
   }
 
-  /** Something that plays once a visit has begun. */
-  get begun(): boolean { return this.bodies.some(body => body.cue.visit === 'first' && body.phase !== 'ready'); }
+  /** Something has hold of the rider. It has to have been set off: what waits further on holds nobody. */
+  get holding(): boolean { return this.holders.some(body => body.phase === 'waiting' && body.mesh.visible); }
+  /** Something that plays once a visit has played. */
+  get begun(): boolean { return this.bodies.some(body => body.cue.visit === 'first' && body.phase !== 'ready' && body.phase !== 'waiting'); }
 
   /** What a checkpoint remembers: which bodies have had their moment by now. */
   happened(): boolean[] { return this.bodies.map(body => body.phase !== 'ready'); }

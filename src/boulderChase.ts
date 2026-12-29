@@ -530,7 +530,9 @@ export class BoulderChase {
         this.place(a);
         if(a.index===this.stage&&this.playerProgress>a.trigger){
           a.release-=dt;
-          if(a.release<=0){a.phase=a.drop>0||this.flies(a)?'dropping':'chasing';a.verticalSpeed=0;if(this.burstsOut(a))a.speed=a.pace;began=true;if(a.phase==='dropping')this.events.push({kind:'release',actor:a});else this.collision(a);}
+          if(a.release<=0){a.phase=a.drop>0||this.flies(a)?'dropping':'chasing';a.verticalSpeed=0;if(this.burstsOut(a))a.speed=a.pace;began=true;if(a.phase==='dropping')this.events.push({kind:'release',actor:a});else this.collision(a);
+            // (it is in the hand now, and nothing breaks yet where it will come down)
+            if(this.flies(a))mesh.position.copy(a.hand!);}
         }continue;
       }
       if(a.phase==='dropping'&&this.flies(a)){

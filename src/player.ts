@@ -7603,6 +7603,8 @@ export class Player {
       input = { ...input, grabHeld: true, grabPressed: false, jumpHeld: false,
         jumpPressed: false, jumpReleased: false } as Input;
     }
+    // Somebody has hold of him (setPieces.ts).
+    if (level.setPieces?.holding) input = { ...input, moveX: 0, moveY: 0 } as Input;
     // Deform the rideable grid before contact so feet and pixels use the same facets.
     level.vortex?.update(dt, this.pos.z, this.renderPosition);
     // (the wall plant's picture is on him only between steps: the game reads and moves the pose under it)

@@ -117,8 +117,8 @@ export class Storm {
   /** Lays the rings on the ground, once the ground is there. */
   settle(): void { for (const bolt of this.bolts) bolt.mark?.drape(this.host); }
 
-  /** Something that plays once a visit has begun. */
-  get begun(): boolean { return this.bolts.some(bolt => bolt.cue?.visit === 'first' && bolt.phase !== 'ready'); }
+  /** Something that plays once a visit has played. */
+  get begun(): boolean { return this.bolts.some(bolt => bolt.cue?.visit === 'first' && bolt.strikes > 0); }
 
   /** The rider was inside a ring when it struck. Asked for once. */
   takeHit(): StormBolt | null { const hit = this.hit; this.hit = null; return hit; }
