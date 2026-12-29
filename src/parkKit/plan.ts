@@ -94,9 +94,10 @@ export class ParkPlan {
 
   /** The plan as level components: its surfaces, its grind lines, then everything else. `laid` says which paints are laid out
    * by a surface's own coordinates (all, unless it is given): the others go by the map, and theirs are left out. */
-  components(laid: (paint: string) => Laid = () => true): CustomComponent[] {
+  /** (`alike`: whatever is felt of it is kept to the millimetre. A thing that moves is asked whether he is in it or in a hole of it: its faces have to meet) */
+  components(laid: (paint: string) => Laid = () => true, alike = false): CustomComponent[] {
     const body = (piece: Piece): string => `${piece.zone}|${piece.name}`, walls = new Set(this.pieces.filter(piece => piece.vert).map(body));
-    return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint), piece.ward ? dm : walls.has(body(piece)) || even(piece.surface) ? mm : cm)), ...this.wrecks.flatMap(({ zone, of, rule, own }) => wrecked(own.components(laid), of, rule).map(c => ({ ...c, grp: zone }))),
+    return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint), piece.ward ? dm : alike && piece.solid || walls.has(body(piece)) || even(piece.surface) ? mm : cm)), ...this.wrecks.flatMap(({ zone, of, rule, own }) => wrecked(own.components(laid, true), of, rule).map(c => ({ ...c, grp: zone }))),
       ...this.repeated.flatMap(({ zone, places, own, home }) => stood(own.components(laid), places, home).map(c => ({ ...c, grp: zone }))), ...this.lines, ...this.others];
   }
   /** (for checks) How much there is of it. */

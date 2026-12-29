@@ -28,6 +28,7 @@ export default function yard() {
   z.wreck('Ship', { does: 'swings', angle: 40, every: 5, pivot: [0, 11, 30], axis: [0, 0, 1], knocks: true }, w => { w.box('Hull', { top: 'deck', side: 'navy' }, [0, 30], [7, 3], 1.8, .5); board(w, 'Arm', { top: 'iron' }, [0, 11, 30], [0, 1.8, 30], .4, .4, { up: [0, 0, 1], closed: true, solid: false }); });
   z.wreck('Jaw', { does: 'slams', from: { turn: -62, axis: [1, 0, 0] }, beat: { every: 5, on: 2 }, pivot: [0, .1, 52] }, w => w.box('Jaw', { top: 'bone', side: 'bone-dark' }, [0, 56.5], [6, 9], .22, 0));
   z.wreck('Raft', { does: 'floats', heave: .15, tilt: 2, every: 5 }, w => w.box('Raft', { top: 'deck-pale', side: 'timber' }, [40, 30], [9, 9], .05, -.8));
+  z.wreck('Blowhole aside', { does: 'blows', up: 18, high: 6, aside: [0, 5], beat: { every: 4, on: 1.2 } }, w => w.turned('Hole aside', 'night', [-10, 9], [[1.3, .02], [0, .021]], { sides: 14, solid: false, shadow: false }));
   z.wreck('Blowhole', { does: 'blows', up: 18, high: 6, beat: { every: 4, on: 1.2 } }, w => w.turned('Hole', 'night', [-10, 0], [[1.3, .02], [0, .021]], { sides: 14, solid: false, shadow: false }));
   // a loose floor as high as one can hang from
   z.wreck('Loft', { does: 'gives', hold: 1.2, back: 6 }, w => looseBoards(w, 'Loft', curve([[20, 3, 40], [20, 3, 50]]), 8, { beams: false, slab: .6 }));

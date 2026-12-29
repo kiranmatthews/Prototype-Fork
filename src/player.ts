@@ -6585,8 +6585,8 @@ export class Player {
     return true;
   }
 
-  /** Thrown up by what comes out of a blowhole (toonWrecks.ts), board and all. What way he had on he keeps. */
-  private blownUp(up: number, level: Level): void {
+  /** Thrown up by what comes out of a blowhole (toonWrecks.ts), board and all. What way he had on he keeps; if he only stood there on his board it throws him `aside` (on foot he steers himself). */
+  private blownUp(up: number, level: Level, aside: THREE.Vector3 | null): void {
     if (this.state === 'grind') this.exitGrind(0, level);
     if (this.state !== 'ride' && this.state !== 'air' || this.vVel >= up) return;
     if (this.manualing !== 0) this.endManual();
@@ -6596,6 +6596,10 @@ export class Player {
     if (this.grounded) this.airFromSkate = this.freeSkate;
     this.vVel = up; this.state = 'air'; this.grounded = false; this.vertAir = false;
     this.airGrav = this.freeSkate ? 'board' : 'foot'; this.airMomentum = this.freeSkate; this.floatAir = false;
+    if (aside && this.freeSkate && Math.abs(this.speed) < 3) {
+      const pace = aside.length(); this.axisF.copy(aside).divideScalar(Math.max(pace, 1e-6)); this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+      this.speed = pace;
+    }
     this.bounceRefresh();
     this.score(CONST.ptsBouncy, 'Boing');
   }
@@ -22627,7 +22631,7 @@ export class Player {
     const wrecks = level.toonPark?.wrecks;
     if (wrecks && this.state !== 'finished') {
       const met = wrecks.meets(this.playerBox, this.prevPos, this.pos, dt, !this.isBailing && this.invulnTimer <= 0 && !this.invincible);
-      if (met?.kind === 'thrown') this.blownUp(met.up, level); else if (met) { this.struck(met.push); return; }
+      if (met?.kind === 'thrown') this.blownUp(met.up, level, met.aside); else if (met) { this.struck(met.push); return; }
     }
 
     // Crushers: the block is a solid wall while resting or rising, and a

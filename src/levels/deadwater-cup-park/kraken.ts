@@ -56,10 +56,10 @@ const tank = (x: number, z: number): boolean => OVAL(x, z) < 1.2 && x < -46.4;
 const ROOTS = [[-43.6, -29.8, 3.4], [26.4, -24.8, 2.4]] as const;
 /** THE HIGH LINE over the decks: up the Dolphins' Bridge, off a ramp, over the wheel's arm, down on the burnt boards beyond it. */
 const BRIDGE = { south: [-42.9, 15.6] as XZ, north: [-37.1, -1.6] as XZ, wide: 6.4, high: 1.55 }, LEAP = { foot: [-33.6, -7.3] as XZ, way: 43, long: 4.6, high: 1.3 };
-/** Does the bridge lie over this place? (No coping runs on there: it would go in under it.) */
+/** Does a bridge lie over this place? (No coping runs on there: it would go in under it.) */
 const underBridge = (x: number, z: number): boolean => {
   const { south: a, north: b, wide } = BRIDGE, l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], along = (x - a[0]) * d[0] + (z - a[1]) * d[1];
-  return along > -.4 && along < l + .4 && Math.abs((x - a[0]) * d[1] - (z - a[1]) * d[0]) < wide / 2 + 1;
+  return along > -.4 && along < l + .4 && Math.abs((x - a[0]) * d[1] - (z - a[1]) * d[0]) < wide / 2 + 1 || x > 32.4 && x < 44 && z > 15.2 && z < 30.8; // (the other is the midway's stair bridge: midway.ts)
 };
 
 /** THE WALL under the lip, one body all the way: a true quarter whose upper edge stands upright for as long as its tiles go, laid back at the banks. Gives its foot (on the bed), where it stands upright, and itself. */
@@ -187,6 +187,12 @@ const slate = (w: number, l: number, y: number, x = 0, q = 0): Surface => {
   const s = surface(); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [u, v] = [x + i * w / 2, q + j * l / 2]; s.positions.push(u, y, v); s.normals.push(0, 1, 0); s.uvs.push(u, v); }
   s.indices.push(0, 2, 1, 0, 3, 2); return s;
 };
+/** The same, laid on a surface: the middle of it at a place on the plan, its length along a bearing. */
+const plate = ([x, q]: XZ, way: number, w: number, l: number, up: number, on: (x: number, z: number) => number): Surface => {
+  const s = slate(w, l, 0), [dx, dz] = bearing(way);
+  for (let i = 0; i < 12; i += 3) { const [u, , v] = s.positions.slice(i), px = x - dz * u - dx * v, pz = q + dx * u - dz * v; s.positions.splice(i, 3, px, on(px, pz) + up, pz); }
+  return faced(s);
+};
 /** Letters painted on a surface, whatever its shape: `place` says where a place u metres to the right of their middle and v over their foot lies, `way` where they look. */
 function lettered(z: Zone, name: string, paint: string, text: string, high: number, place: (u: number, v: number) => Point, way: Point): void {
   let s = surface(); letters({ put: (_: string, __: string, made: Surface) => { s = made; } } as unknown as Zone, name, text, [0, 0, 0], 180, { high, deep: .01, paint, flush: true });
@@ -246,6 +252,8 @@ function face(z: Zone): void {
 }
 
 // ---- THE POOL ---------------------------------------------------------------------------------------------------------------------------------
+/** Where it has the tattoo. */
+const TATTOO: XZ = [21.6, 25.4];
 function pool(z: Zone, site: Site): { foot: Curve; upright: number[] } {
   const { foot, upright, made } = wall(z), floor = ground(foot, EYES.map(rimOf), { spacing: 4.6, relief: bed }), lies = over(floor, skin), on = over(made, lies), wet: number[] = [], dry: number[] = [];
   for (let t = 0; t < floor.indices.length; t += 3) {
@@ -261,16 +269,27 @@ function pool(z: Zone, site: Site): { foot: Curve; upright: number[] } {
     [[-15.4, -7.6, .3], [-13.2, -5.2, .24], [-13.7, -2.6, .3], [-11, -.4, .2], [-11.6, 2.2, .26], [-9, 4, .2], [-9.4, 7, .24], [-6.6, 8.6, .16], [-6.9, 11.8, .2], [-4.4, 13.4, .13], [-4.6, 16.2, .12], [-2.6, 18, .03]],
     [[-11.6, 2.2, .2], [-13.8, 4.3, .14], [-13.2, 6.6, .12], [-15.4, 8.6, .02]], [[-9.4, 7, .18], [-11.4, 9.4, .12], [-11, 11.6, .1], [-12.4, 13.8, .02]], [[-6.6, 8.6, .15], [-3.8, 8.9, .1], [-2, 10.8, .02]],
     [[17.8, -3, .26], [15.4, -1.2, .2], [15.9, 1.4, .24], [12.8, 3.4, .16], [13.3, 6.2, .18], [10.6, 8, .12], [11, 11, .1], [9.2, 13, .02]], [[15.9, 1.4, .16], [18, 3.6, .1], [17.6, 5.8, .02]],
-  ] as const) z.put('Cracks', 'night', laidOn(stroke(crack), .035, lies), FLAT);
-  z.repeat(([[-11.3, .9, 24], [-9.2, 5.6, 171], [-6.75, 10.2, 12], [13, 5, 160], [15.7, .2, 200]] as const).map(([x, q, way]): Stand => [x, lies(x, q), q, way]), p => {
-    p.put('Plate', 'ply', faced(slate(1.3, 2.5, .06)), FLAT); p.put('Plate screws', 'rust', [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, q]) => slate(.09, .09, .08, x * .53, q * 1.13)), FLAT);
-  }, [0, 0, 0]);
+  ] as const) {
+    // (with corners enough to follow every bend of the bed)
+    const fine = crack.flatMap((a, i) => {
+      const b = crack[i + 1] ?? a, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.4) || 1;
+      return Array.from({ length: n }, (_, k) => [C.lerp(a[0], b[0], k / n), C.lerp(a[1], b[1], k / n), C.lerp(a[2], b[2], k / n)] as const);
+    });
+    z.put('Cracks', 'night', laidOn(stroke(fine), .035, lies), FLAT);
+  }
+  const screwed = (x: number, q: number, way: number, w: number, l: number, up: number): void => {
+    const [dx, dz] = bearing(way), corner = (i: number, k: number): XZ => { const u = i * (w / 2 - .13), v = k * (l / 2 - .13); return [x - dz * u - dx * v, q + dx * u - dz * v]; };
+    z.put('Plate', 'ply', plate([x, q], way, w, l, up, lies), FLAT); z.put('Plate screws', 'rust', [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, k]) => plate(corner(i, k), way, .1, .1, up + .02, lies)), FLAT);
+  };
+  for (const [x, q, way] of [[-11.3, .9, 24], [-9.2, 5.6, 171], [-6.75, 10.2, 12], [13, 5, 160], [15.7, .2, 200]] as const) screwed(x, q, way, 1.3, 2.5, .06);
+  // (and where the longest of them comes to its eye, a plaster)
+  screwed(-4.4, 15.6, 52, .95, 3.5, .06); screwed(-4.4, 15.6, 318, .95, 3.5, .09);
   painting(z, 'No diving', 'spray-red', 'NO DIVING', [0, 57.3], 0, 1.65, on, .77); painting(z, 'Jump', 'spray-black', 'JUMP', [1.7, 4.6], 0, 1.25, on, .84);
   // (its arrow: this way to the Bite)
   const shaft = [[-.7, 5, .13], [-1.3, 4.95, .15], [-1.9, 4.8, .15], [-2.5, 4.5, .15], [-3, 4.15, .14], [-3.5, 3.7, .14], [-3.9, 3.2, .13], [-4.2, 2.6, .12]] as const;
   const barbs = [[-5, 3.4, .1], [-4.75, 2.9, .13], [-4.5, 2.4, .14], [-4.35, 1.95, .15], [-3.9, 2.15, .13], [-3.35, 2.45, .1]] as const;
   z.put('Jump', 'spray-black', [shaft, barbs].map(q => laidOn(stroke(q), .06, on)), FLAT);
-  // THE PLUG. Somebody pulled it, one night, and the pedal boat went down with the water. The last of it stands round the hole
+  // THE PLUG. Somebody pulled it, one night, and the pedal boat went down with the water. What is left of it stands round the hole
   z.put('Puddle', 'water', laidOn(round(8.3, 43.4, 2.7, 2.3, 13).map(([x, q], i): XZ => [x + Math.sin(i * 2.3) * .35, q + Math.cos(i * 1.7) * .4]), .035), FLAT);
   z.put('Drain', 'night', laidOn(round(7.5, 42.6, .74, .74, 12), .055), FLAT);
   z.put('Drain', 'rust', [-.36, 0, .36].map(o => laidOn(stroke([[7.5 + o, 41.95 + Math.abs(o) * .5, .07], [7.5 + o, 43.25 - Math.abs(o) * .5, .07]]), .075)), FLAT);
@@ -288,10 +307,20 @@ function pool(z: Zone, site: Site): { foot: Curve; upright: number[] } {
     const line = C.spline(arm, { step: .5 }), n = C.sideways(line, 'left'), at = C.distances(line), end = at[at.length - 1];
     for (let d = 9; d < end - 1.5; d += 3.1) {
       let k = 0; while (at[k] < d) k++;
-      const p = line.points[k], r = C.lerp(1.15, .72, d / end); if (name === 'circus' && p[0] < -44 || name === 'long' && p[2] < CUT.long + 1 || name === 'burst' && p[2] < CUT.burst + 1) continue;
+      // (none in the dolphins' tank, none past where an arm broke off, and none on its tattoo)
+      const p = line.points[k], r = C.lerp(1.15, .72, d / end), past = name === 'circus' && p[0] < -44 || name === 'long' && p[2] < CUT.long + 1 || name === 'burst' && p[2] < CUT.burst + 1;
+      if (past || Math.hypot(p[0] - TATTOO[0], p[2] - TATTOO[1]) < 3.6) continue;
       for (const e of [-r, r]) { const x = p[0] + n[k][0] * e * 1.22, q = p[2] + n[k][1] * e * 1.22; if (C.inside(foot, x, q)) z.put(`Suckers ${name}`, 'sucker', laidOn(round(x, q, r, r, 11), .045, lies), FLAT); }
     }
   }
+  // It has been a sailor: a tattoo on the arm that has hold of the start
+  const [tx, tz] = TATTOO, heart = (size: number): XZ[] => Array.from({ length: 24 }, (_, i): XZ => {
+    const a = i / 24 * Math.PI * 2, up = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+    return [tx + size * 2.2 * Math.sin(a) ** 3, tz - .15 * (size * (up + 2.5) - 2.5)];
+  });
+  const banner = (wide: number): XZ[] => stroke([[-3, .5], [-2.1, .1], [-1, -.12], [0, -.2], [1, -.12], [2.1, .1], [3, .5]].map(([x, q]) => [tx + x * (wide > .6 ? 1.04 : 1), tz + q, wide] as const));
+  z.put('Tattoo', 'navy', laidOn(heart(1.1), .03, lies), FLAT); z.put('Tattoo', 'door-red', laidOn(heart(.97), .05, lies), FLAT); z.put('Tattoo', 'navy', laidOn(banner(.66), .07, lies), FLAT);
+  z.put('Tattoo', 'white', laidOn(banner(.55), .09, lies), FLAT); painting(z, 'Tattoo', 'navy', 'MOM', [tx, tz + .22], 0, .82, (x, q) => lies(x, q) + .08);
   return { foot, upright };
 }
 
@@ -408,7 +437,7 @@ function bridge(z: Zone): void {
     const smile = [[.99, .42], [.93, .4], [.895, .38], [.87, .46], [.86, .56]].map(([t, h]) => out(t, C.lerp(under(t), back(t), h), thick(t) * .95 + .02));
     z.tube(`${name}, smile`, 'night', C.curve(smile), .04, { sides: 4, ...SEEN });
     // (each of these is cut out of a board and set against its side: `t` along it, `w` out from its spine)
-    const plate = (part: string, t: number, w: number, shape: readonly XZ[]): void => {
+    const fitted = (part: string, t: number, w: number, shape: readonly XZ[]): void => {
       const { front, edge, back: rear } = cutout(shape, .16), set = ({ positions: P, normals: N, uvs, indices }: Surface): Surface => {
         const f = surface(); f.uvs = [...uvs]; f.indices = [...indices];
         for (let i = 0; i < P.length; i += 3) {
@@ -418,10 +447,10 @@ function bridge(z: Zone): void {
       };
       z.put(`${name}, ${part}`, 'plaster-green', [set(front), set(edge), set(rear)], SEEN);
     };
-    plate('flukes', 0, .06, [[.5, .05], [-.1, .2], [-.95, 1.5], [-.5, 1.62], [.05, 1.05], [.5, 1.3], [1.05, 1.95], [1.3, 1.75], [.95, .8], [1.3, .3]]);
-    plate('flipper', .7, .5, [[0, -.35], [.75, -.4], [.35, -1.1], [-.55, -1.75], [-.7, -1.6], [-.35, -.9]]);
-    if (e > 0) plate('fin', .47, .3, [[-1, .8], [1.05, .85], [.45, 1.35], [0, 2], [-.75, 2.5], [-.9, 2.4], [-.62, 1.7]]);
-    else plate('stump of a fin', .47, .3, [[-1, .8], [1.05, .85], [.6, 1.2], [.2, 1.12], [-.2, 1.4], [-.55, 1.2]]);
+    fitted('flukes', 0, .06, [[.5, .05], [-.1, .2], [-.95, 1.5], [-.5, 1.62], [.05, 1.05], [.5, 1.3], [1.05, 1.95], [1.3, 1.75], [.95, .8], [1.3, .3]]);
+    fitted('flipper', .7, .5, [[0, -.35], [.75, -.4], [.35, -1.1], [-.55, -1.75], [-.7, -1.6], [-.35, -.9]]);
+    if (e > 0) fitted('fin', .47, .3, [[-1, .8], [1.05, .85], [.45, 1.35], [0, 2], [-.75, 2.5], [-.9, 2.4], [-.62, 1.7]]);
+    else fitted('stump of a fin', .47, .3, [[-1, .8], [1.05, .85], [.6, 1.2], [.2, 1.12], [-.2, 1.4], [-.55, 1.2]]);
   }
 }
 

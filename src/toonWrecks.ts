@@ -23,7 +23,7 @@ import { ToonBatch, type SurfaceId, type ToonPaints, type ToonPart } from './too
 // The player tells or asks it three things as he goes: what he stands on (`stood`), what he grinds (`ground`), what he runs into (`meets`).
 
 /** What meets him: he is knocked off his board and pushed (metres a second), or thrown up. */
-export type WreckMeeting = { kind: 'hurt'; push: THREE.Vector3 } | { kind: 'thrown'; up: number };
+export type WreckMeeting = { kind: 'hurt'; push: THREE.Vector3 } | { kind: 'thrown'; up: number; aside: THREE.Vector3 | null };
 export type WreckState = 'whole' | 'creaking' | 'falling' | 'gone' | 'rising' | 'lying';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), RAD = Math.PI / 180;
@@ -264,7 +264,7 @@ export class ToonWrecks {
       if (met || !open) continue;
       if (rule.does === 'blows') {
         if (thing.amount < .5 || this.time - thing.met < rule.beat.on + .6 || !this.over(thing, at, rule.high ?? 5, .3)) continue;
-        thing.met = this.time; met = { kind: 'thrown', up: rule.up }; this.sound('woosh3', at, 1, .7); puffs.burst('steam', at.x, at.y + .6, at.z, { count: 6, strength: 1.6 }); continue;
+        thing.met = this.time; met = { kind: 'thrown', up: rule.up, aside: rule.aside ? new V(rule.aside[0], 0, rule.aside[1]).applyQuaternion(thing.turn) : null }; this.sound('woosh3', at, 1, .7); puffs.burst('steam', at.x, at.y + .6, at.z, { count: 6, strength: 1.6 }); continue;
       }
       const strikes = rule.does === 'topples' ? thing.state === 'falling' : rule.does === 'slams' ? thing.state === 'falling' : rule.does === 'swings' && rule.knocks === true; if (!strikes || this.time - thing.met < 3.2) continue;
       // does any of him touch it, as it is turned just now? (He may as well stand where it has a hole.)

@@ -398,7 +398,7 @@ function arrows(z: Zone): void {
   z.put('Arrows', 'spray-red', faced(s), FLAT);
 }
 function camp(site: Site, z: Zone): void {
-  site.props.stand(SCAFFOLD, [-64, 0, 86.4, 100]); sheet([-66.2, 6.5, 84.2], [-66.2, 6.5, 88.8], 1.7, 'SIGN HERE')(z);
+  site.props.stand(SCAFFOLD, [-64, 0, 86.4, 100]); sheet([-66.2, 6.5, 84.2], [-66.2, 6.5, 88.8], 1.7, 'SIGN  HERE')(z);
   site.props.stand(TABLE, [-58, 0, 92.4, 20]); site.props.stand(SPEAKERS, [-70.4, 0, 92.6, 330], [-52.6, 0, 93.4, 10]);
   site.props.stand(MEGAPHONE, [-60.8, 0, 80.6, 250]); site.props.stand(SOFA, [-47.4, 0, 93.8, 350]); site.props.stand(TYRES, [-44.6, 0, 92.6, 30]);
   site.props.stand(BOOMBOX, [31.4, 0, 102.6, 340]); site.props.stand(DRUM_RED, [33.4, 0, 103.8, 0]);
@@ -414,12 +414,12 @@ function camp(site: Site, z: Zone): void {
 function slot(site: Site, z: Zone): void {
   slab(z, 'Street gangway', 'deck-pale-uv', 'timber-white', STREET.x - STREET.wide / 2, SOUTH - .5, STREET.x + STREET.wide / 2, WALL + .5, .03, .03, .6);
   slab(z, 'West gangway', 'deck-pale-uv', 'timber-white', -51.6, SOUTH - .5, -42.6, WALL + .5, .03, .03, .6);
-  // THE HOARDING: boards nailed up where no gangway leads over. It says what it is
+  // THE HOARDING: boards nailed up where no gangway leads over. It says what it is. (They reach up to .6 m past their ends: whoever grinds a gangway's railing must not touch them)
   const Q = SOUTH - .16, some = (...list: readonly number[]): Stand[] => list.map(x => [x, 0, Q, 180]);
-  for (const [name, paint, seed, places] of [['Hoarding', 'loose-green', 7, some(-76.5, -62.4, -38.8, -24.8, -10.8, 26.2)], ['Hoarding too', 'loose', 13, some(-69.4, -55.4, -31.8, 10.8, 34)]] as const)
+  for (const [name, paint, seed, places] of [['Hoarding', 'loose-green', 7, some(-76.5, -62.7, -38, -24.5, -10.8, 26.2)], ['Hoarding too', 'loose', 13, some(-69.4, -56.1, -31.2, 10.8, 33.6)]] as const)
     z.repeat(places, (w, [x]) => w.wreck(name, { does: 'smashes', speed: 6 },
       v => nailedBoards(v, name, [x - 3.3, 0, Q], [x + 3.3, 0, Q], 3, { paints: ['loose', 'loose-pale', paint, 'loose-dark'], wide: .62, gap: .13, seed })));
-  z.repeat([-79.9, -73, -65.9, -58.9, -52, -42.2, -35.3, -28.3, -21.3, -14.3, -7.3, 7.3, 14.8, 22, 30.1, 37.6].map((x, i): Stand => [x, 0, Q - .3, 180 + (i % 3 - 1) * 5]),
+  z.repeat([-79.9, -73, -66, -59.4, -52.7, -41.4, -34.6, -27.8, -21.3, -14.3, -7.3, 7.3, 14.8, 22, 29.9, 37.1].map((x, i): Stand => [x, 0, Q - .3, 180 + (i % 3 - 1) * 5]),
     (w, [x, y, q]) => beams(w, 'Hoarding posts', 'timber-pale', [[[x, y - .3, q], [x + .06, 3.35, q - .05], .26, .22], [[x, 2.3, q - .1], [x, .05, q - 1.5], .16, .18]], true));
   z.wreck('No really', { does: 'smashes', speed: 6 }, v => {
     nailedBoards(v, 'No really', [-21.1, 0, Q], [-14.5, 0, Q], 3, { paints: ['loose', 'loose-pale'], wide: .66, gap: .1, crooked: .7, seed: 21 });

@@ -131,7 +131,8 @@ const HOUSE = { at: [52.9, 53.2] as XZ, looks: 250, thick: .18, half: 5.8, heart
 const HU: XZ = [Math.cos(YAW * RAD), -Math.sin(YAW * RAD)], HN: XZ = [Math.sin(YAW * RAD), Math.cos(YAW * RAD)];
 /** A place on the ground: so far to the right of its door as one looks at it, so far out in the street. */
 const before = (right: number, out: number): XZ => [HOUSE.at[0] + HU[0] * right + HN[0] * out, HOUSE.at[1] + HU[1] * right + HN[1] * out];
-const CROSS = before(0, HOUSE.heart),
+/** The cross is painted where the heart is widest all round: whoever stands within a metre of its middle is spared. */
+const CROSS = before(0, HOUSE.heart - .5),
   heart = (size: number, n = 28): XY[] => many(n, i => {
     const t = -(i + .5) / n * Math.PI * 2, s = HOUSE.scale * size;
     return [16 * Math.sin(t) ** 3 * s, HOUSE.heart + (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 1.4) * s - 1.4 * HOUSE.scale] as const; });
@@ -281,32 +282,33 @@ function flight(z: Zone, name: string, o: P.StairOptions & { rise: number; run: 
 }
 
 // ---- THE STAIR BRIDGE -------------------------------------------------------------------------------------------------------------------
-/** Over the castle's arm, where it runs across the street. A bank and a flight of steps at either end, and along its open side one ledge that goes up, over and down again. */
-const BRIDGE = { west: 33, east: 43.4, steps: 38.9, north: 15.8, south: 30.2, high: 1.6 } as const;
+/** Over the castle's arm, where it runs across the street. A bank and a flight of steps at either end, and along its open side one ledge that goes up, over and down again. (Two metres high, and not less: the copings
+ * of the pool run on under it, and whoever wants to grind up here would be pulled down to them through its boards.) */
+const BRIDGE = { west: 33, east: 43.4, steps: 38.9, north: 15.8, south: 30.2, high: 2 } as const;
 function bridge(site: Site, z: Zone): void {
   const { west, east, steps, north, south, high } = BRIDGE, paint = { tread: 'deck-pale', riser: 'white', side: 'white' }, low = high - .34, mid = (north + south) / 2,
     top = C.plot([west, high, north], [east, high, north], [east, high, south], [west, high, south]);
   z.block('Stair bridge', { top: 'deck-pale', side: 'white' }, top, low); z.put('Stair bridge, under', 'timber-dark', flat([west, low, north], [east, low, north], [east, low, south], [west, low, south]), SEEN);
   for (const [a, b] of [[north, north + .5], [south - .5, south]] as const) z.block('Stair bridge, foot', { top: 'white', side: 'white' }, C.plot([west, low, a], [east, low, a], [east, low, b], [west, low, b]), 0);
   for (const [q, way] of [[south, 180], [north, 0]] as const) {
-    const land = way > 0, e = land ? 1 : -1, bank = { steepest: 22, foot: 4, crown: 3 }, beside = slope(high, bank.foot, bank.crown, bank.steepest),
+    const land = way > 0, e = land ? 1 : -1, bank = { steepest: 28, foot: 3.6, crown: 2.2 }, beside = slope(high, bank.foot, bank.crown, bank.steepest),
       edge = many(12, (i): Point => [steps, high + beside(i * .55), q + e * i * .55]);
     P.ramp(z, 'Bridge bank', 'ply', land ? C.curve([[steps, high, q], [west, high, q]]) : C.curve([[west, high, q], [steps, high, q]]),
       { down: 'left', to: 0, ...bank, side: 'new', coping: false, open: [land ? 'first' : 'last'] });
     z.face('Bridge bank', 'new', C.curve(edge), 0, land ? 'left' : 'right', SEEN);
-    const s = flight(z, 'Bridge stairs', { at: [(steps + east) / 2, q], top: high, way, width: east - steps, steps: 8, rise: .2, run: .42, paint }, beside, land ? -1 : 1);
+    const s = flight(z, 'Bridge stairs', { at: [(steps + east) / 2, q], top: high, way, width: east - steps, steps: 10, rise: .2, run: .42, paint }, beside, land ? -1 : 1);
     P.handrail(z, s, land ? 1.5 : -1.5, { paint: 'rail' });
   }
-  // the ledge: twenty-six metres with a hump, grown out of the boards at either end and ground from either end; and a low one on the other side, which only keeps one on the bridge
+  // the ledge: twenty-eight metres with a hump, grown out of the boards at either end and ground from either end; and a low one on the other side, which only keeps one on the bridge
   const x = east + .42, end = (q: number, way: number, aside: number): Point[] => many(7, i => [x - aside * i / 6, C.lerp(.5, .05, i / 6), q + way * .45 * i]),
-    hump = C.curve([...end(south + 3.2, 1, 0).reverse(), [x, high + .46, south + .02], [x, high + .46, south - .02], [x, high + .5, mid], [x, high + .46, north + .02],
-      [x, high + .46, north - .02], ...end(north - 3.2, -1, .6)]); // (its northern end turns away from the castle's fence, out into the street)
+    hump = C.curve([...end(south + 4.1, 1, 0).reverse(), [x, high + .46, south + .02], [x, high + .46, south - .02], [x, high + .5, mid], [x, high + .46, north + .02],
+      [x, high + .46, north - .02], ...end(north - 4.1, -1, .9)]); // (its northern end turns away from the castle's fence, out into the street)
   P.ledge(z, 'Bridge hump', { top: 'white-trim', side: 'green-trim' }, hump, { width: .84, base: (_, p) => p[2] < south && p[2] > north ? low : 0 });
   P.ledge(z, 'Bridge kerb', { top: 'white-trim', side: 'green-trim' },
     C.curve([[west + .26, high + .02, south - .05], [west + .26, high + .4, south - 1.8], [west + .26, high + .4, north + 1.8], [west + .26, high + .02, north + .05]]), { width: .4, base: high - .02 });
   // an arch of boards under either side of it; its lamp
   const span = (south - north) / 2,
-    arch = cutout([[-span, low], [-span, .02], ...many(13, (i): XY => { const t = i / 6 - 1; return [t * (span - .5), .02 + 1.06 * Math.sqrt(Math.max(0, 1 - t * t * .985))]; }), [span, .02], [span, low]], .12);
+    arch = cutout([[-span, low], [-span, .02], ...many(13, (i): XY => { const t = i / 6 - 1; return [t * (span - .5), .02 + 1.44 * Math.sqrt(Math.max(0, 1 - t * t * .985))]; }), [span, .02], [span, low]], .12);
   for (const [at, bearing] of [[east + .86, 90], [west - .02, 270]] as const) { const put = stood(z, looks(at, 0, mid, bearing)); put('Bridge arch', 'white', [arch.front, arch.edge, arch.back]); }
   site.props.stand(LAMP_DEAD, [32, 0, 13.4, 20]);
 }
@@ -341,10 +343,10 @@ function beyond(site: Site, z: Zone): void {
     z.put('Strength', 'spray-white', moved(words(text.replace('!', ''), .8, .8), down(x + .2, .06, q, 2)), FLAT);
     z.put('Strength', 'spray-white', moved(plate([[-2.1, -.3], [2.3, -.34], [2.3, -.22], [-2.1, -.16]]), down(x, .06, q, 2)), FLAT); }
   // where the banana train went through, somebody has nailed a ramp: over it, not into it
-  z.loft('Hop', ['new', ...Array(7).fill('ply'), 'new'], C.straight([39.3, 0, 10.4], [41.7, 0, 10.4]),
-    [[0, .01], [-.8, .12], [-1.5, .3], [-2.2, .52], [-2.5, .53], [-3.2, .35], [-3.8, .15], [-4.4, .04], [-4.4, -.02], [0, -.02]], { capPaint: 'new' });
-  props.stand(STALL, [29.3, 0, 7.8, 96]); props.stand(STALL_SHUT, [28.9, 0, 1.6, 78]); props.stand(KIOSK, [29.6, 0, 14.2, 60]); props.stand(CONE, [27.4, 0, 12, 140]); props.stand(STUD_WALL, [31, 0, -4.9, 64]);
-  props.stand(GULL, [45.16, 4.76, -1.8, 200], [29.6, 3.62, 9.4, 60], [28.2, 3.62, .6, 130, 1.1], [43.8, 2.1, 20.6, 250]);
+  z.loft('Hop', ['new', ...Array(7).fill('ply'), 'new'], C.straight([39.3, 0, 10.1], [41.7, 0, 10.1]),
+    [[0, .01], [-.7, .12], [-1.3, .3], [-1.9, .52], [-2.2, .53], [-2.9, .35], [-3.6, .14], [-4.2, .04], [-4.2, -.02], [0, -.02]], { capPaint: 'new' });
+  props.stand(STALL, [29.3, 0, 7.8, 96]); props.stand(STALL_SHUT, [30.7, 0, 1.3, 78]); props.stand(KIOSK, [29.6, 0, 14.2, 60]); props.stand(CONE, [27.4, 0, 12, 140]); props.stand(STUD_WALL, [32.8, 0, -4.2, 64]);
+  props.stand(GULL, [45.16, 4.76, -1.8, 200], [29.6, 3.62, 9.4, 60], [30, 3.62, .3, 130, 1.1], [43.8, 2.5, 20.6, 250]);
   props.stand(WEEDS, [44.8, 0, 6.4, 60, .8], [31, 0, -.8, 10], [46.4, 0, -4.4, 90, .9]);
   sag(z);
 }

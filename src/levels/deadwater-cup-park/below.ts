@@ -7,7 +7,7 @@ import type { PutOptions, Stand, Zone } from '../../parkKit/plan';
 import { ball, beam, block, cutout, disc, moved, ring, space, type Move } from '../../parkKit/shapes';
 import { faced, ground, merge, mitred, pane, section, some, surface, tube, turned, type Rib, type Surface } from '../../parkKit/surfaces';
 import { net } from '../../parkKit/wave';
-import { CAROUSEL, DECK, FIELD, HEAD, HOLES, PIT, ROAD, SEA, SERPENT, STAGE, TRAIN, TRAPS, WALL, beach, bed, deckY, head } from './lines';
+import { CAROUSEL, DECK, FIELD, HEAD, HOLES, PIT, ROAD, SEA, STAGE, TRAIN, TRAPS, WALL, beach, bed, deckY, head } from './lines';
 import { FELT, SEEN, type Prop } from './props/props';
 import { ANCHOR, BENCH } from './props/pier';
 import { SWAN } from './props/rides';
@@ -54,19 +54,21 @@ export const sandAt = (x: number, z: number): number => {
   return x < -46 && z > 28 ? C.lerp(shore, DIG.lip - .02, C.ramp(DIG.field(x, z), 7, 2.6)) : shore;
 };
 /** How far the sand is wet: a line across the beach, with a tongue up the Gut. */
-const TIDE = C.spline([[-118, 8], [-100, 11], [-84, 5], [-68, 21], [-52, 25], [-38, 14], [-22, 12], [-6, 17], [7, 20], [14, 30], [16.6, 42], [19, 51], [22, 42], [24.6, 30], [27, 19], [36, 12], [50, 9], [66, 3], [82, 9], [100, 5], [118, 8]], { step: 4.4 });
+const TIDE = ((): Curve => { const [west, east] = ([[[-118, 8], [-100, 11], [-84, 5], [-68, 21], [-52, 25], [-38, 14], [-22, 12], [-6, 17], [7, 20], [14, 30], [16.8, 42], [18.7, 53.6]], [[18.7, 53.6], [21.6, 42], [24.6, 30], [27, 19], [36, 12], [50, 9], [66, 3], [82, 9], [100, 5], [118, 8]]] as XZ[][]).map(k => C.spline(k, { step: 4.4 }).points); return C.curve([...west, ...east.slice(1)]); })();
 
 function sands(z: Zone): (x: number, z: number) => number {
   const last = (c: Curve): Point => c.points[c.points.length - 1], top = beach(0, WALL), south = C.curve([-118, -101, ...QUARTERS.flatMap(([a, b]) => [a - .2, a + .2, (a + b) / 2, b - .2, b + .2]), -48, -40, -32, 9, 93, 105, 118].sort((a, b) => a - b).map((x): Point => [x, x > -84 && x < 82 && QUARTERS.some(([a, b]) => x > a && x < b) ? sandAt(x, WALL) : top, WALL])), north = C.resample(C.curve([last(SEAM.west), last(SEAM.east)]), 14);
   const fine = (x: number, q: number): number => { const b = brow(x, q); return q < -10 || Math.abs(x + 12) > 76 || offDock(x, q) < -4 ? 12 : b > .97 ? 9 : b > .03 || q > 55 && Math.abs(x) < 80 || C.reach(GUT, x, q).distance < 6.4 || Math.abs(DIG.field(x, q) - 5) < 3.4 || q < 9 && offDock(x, q) < 8 ? 4 : 8; }, wet: Curve = { closed: true, points: [...TIDE.points, [118, 0, -60], [-118, 0, -60]] };
   // (along the landing stage the sand has corners of its own: it lies up against its boards)
   const quay = C.resample(C.curve([[DOCK.west - .15, STAGE - .02, -7], [DOCK.west - .15, STAGE - .02, DOCK.south + .15], [DOCK.east + .15, STAGE - .02, DOCK.south + .15], [DOCK.east + .15, STAGE - .02, -7]]), 5);
-  const s = ground(C.plot(SEAM.west, south, SEAM.east, north), [C.offset(digLip, 2.2, 'out')], { spacing: fine, finest: 4, relief: (x, q) => sandAt(x, q), lines: [C.lift(TIDE, (_, p) => sandAt(p[0], p[2])), quay] }), dry: number[] = [], damp: number[] = [];
+  // (and along the foot of each quarter, corner for corner: only behind that does it dip)
+  const feet = QUARTERS.map(([a, b]) => C.lift(C.straight([a, 0, WALL - 5.6], [b, 0, WALL - 5.6], 11), (_, p) => sandAt(p[0], WALL - 5.6)));
+  const s = ground(C.plot(SEAM.west, south, SEAM.east, north), [C.offset(digLip, 2.2, 'out')], { spacing: fine, finest: 4, relief: (x, q) => sandAt(x, q), lines: [C.lift(TIDE, (_, p) => sandAt(p[0], p[2])), quay, ...feet] }), dry: number[] = [], damp: number[] = [];
   for (let k = 0; k < s.indices.length; k += 3) { const t = s.indices.slice(k, k + 3), mid = (a: number): number => t.reduce((v, i) => v + s.positions[i * 3 + a], 0) / 3; (C.inside(wet, mid(0), mid(2)) ? damp : dry).push(...t); }
   z.put('Beach', 'sand', some(s, dry)); z.put('Beach', 'wet-sand', some(s, damp));
   // (standing water that nobody minds: in the Gut, and where the dolphins' tank has leaked for years)
   // (each is a sheet at the height of its water, larger than the pool: where the sand is higher it lies in under it)
-  const bed = C.part(GUT, 22, 51); z.ground('Standing water', 'water', C.lift(C.plot(C.offset(bed, 5, 'left'), C.offset(bed, 5, 'right')), () => -9.76), [], { spacing: 12, solid: false, shadow: false });
+  const bed = C.part(GUT, 22, 51); z.ground('Standing water', 'water', C.lift(C.plot(C.offset(bed, 5, 'left'), C.offset(bed, 5, 'right')), () => -9.82), [], { spacing: 12, solid: false, shadow: false });
   const P3 = s.positions, cells = new Map<string, number[]>(); for (let k = 0; k < s.indices.length; k += 3) { const xs = [0, 1, 2].map(i => P3[s.indices[k + i] * 3]), zs = [0, 1, 2].map(i => P3[s.indices[k + i] * 3 + 2]); for (let a = Math.floor(Math.min(...xs) / 6); a <= Math.floor(Math.max(...xs) / 6); a++) for (let b = Math.floor(Math.min(...zs) / 6); b <= Math.floor(Math.max(...zs) / 6); b++) { const key = `${a},${b}`, list = cells.get(key); if (list) list.push(k); else cells.set(key, [k]); } }
   z.ground('Standing water', 'water', edgeOf((x, q) => sandAt(x, q) + 9.8, [-82, 0, -32, 34], { y: () => -9.93, knot: 2.4, most: 5, turn: 18 }), [], { spacing: 12, solid: false, shadow: false });
   return (x, q) => { for (const k of cells.get(`${Math.floor(x / 6)},${Math.floor(q / 6)}`) ?? []) { const [a, b, c] = [0, 1, 2].map(i => s.indices[k + i] * 3), d = (P3[b + 2] - P3[c + 2]) * (P3[a] - P3[c]) + (P3[c] - P3[b]) * (P3[a + 2] - P3[c + 2]), u = ((P3[b + 2] - P3[c + 2]) * (x - P3[c]) + (P3[c] - P3[b]) * (q - P3[c + 2])) / d, v = ((P3[c + 2] - P3[a + 2]) * (x - P3[c]) + (P3[a] - P3[c]) * (q - P3[c + 2])) / d; if (u > -1e-6 && v > -1e-6 && u + v < 1 + 1e-6) return u * P3[a + 1] + v * P3[b + 1] + (1 - u - v) * P3[c + 1]; } return sandAt(x, q); };
@@ -98,7 +100,7 @@ const STREET: XZ = [38.4, 50.4];
 const STEPS = { tread: 'tread', riser: 'riser', side: 'concrete-dark' } as const;
 function seaWall(z: Zone): void {
   for (const [a, b] of QUARTERS) ridden(z, 'Sea wall', C.straight([a, 0, WALL], [b, 0, WALL], 11), 'left', { to: p => sandAt(p[0], WALL - 5.6), foot: () => 5.7, paint: 'poured', band: [.55, 'concrete-pale'], rows: 8, ends: 'concrete-dark' });
-  for (const [a, b] of [[-84, -57], [-24.6, 1], [17, STREET[0] - .3], [STREET[1] + .3, 82]] as const) z.coping(C.straight([a, 0, WALL], [b, 0, WALL], 11), 'left');
+  for (const [a, b] of [[-84, -57], [-24.6, 1], [17, STREET[0] - 3], [STREET[1] + 3, 82]] as const) z.coping(C.straight([a, 0, WALL], [b, 0, WALL], 11), 'left');
   // (where it is no quarter it is the plain old wall; between -57 and -41, and 1 and 17, the drain's mouths are in it)
   for (const [a, b] of [[-118, -84], [-41, -24.6], [93, 118]] as const) z.face('Sea wall', 'seawall', C.straight([a, 0, WALL], [b, 0, WALL], 17), beach(0, WALL) - .4, 'left');
   // two flights of steps down along it to the west, a long hubba on their outer side: whoever comes off it has the open beach before him
@@ -188,10 +190,10 @@ function lowWalk(z: Zone): void {
   // (its spans fall behind whoever comes over them; the water under them is knee-deep)
   z.repeat(heads.slice(0, -1).map(({ at: [x, y, q], way }): Stand => { const [dx, dz] = P.bearing(way); return [x + dx * STEP / 2, y, q + dz * STEP / 2, way]; }), w => w.wreck('Low walk, loose', { does: 'gives', hold: .55, back: 20 }, v => looseBoards(v, 'Low walk, loose', C.straight([0, 0, SPAN / 2], [0, 0, -SPAN / 2], SPAN), 4.2, { seed: 11, wide: .86, gap: .1, crooked: 1.4, beams: .7 })), [0, 0, 0, 0]);
   z.repeat(heads.map(({ at: [x, y, q], way }, i): Stand => [x, y, q, way + 11 * i]), w => { w.block('Low walk', { top: 'deck', side: 'timber-dark' }, C.circle(0, 0, 2.5, { pieces: 9 }), -.55); w.put('Low walk, piles', 'pile', all(...[[-1.5, .4], [1.4, -.6]].map(([x, q]) => tube(C.curve([[x, -.5, q], [x * 1.08, -4.6, q]]), .3, 6))), SEEN); }, [0, 0, 0, 0]);
-  // (its two ends are sound: up from the stage, down to the sand)
+  // (its two ends are sound: up from the stage, down to the sand; each is level until it is clear of the round head it lies on)
   const from = WALK_AT[0], first = heads[0].at, d0 = P.bearing(from.way), end = heads[heads.length - 1].at, d1 = P.bearing(226), foot = sandAt(last[0], last[2]);
-  P.strip(z, 'Low walk', 'deck', C.curve([[from.at[0] - d0[0] * 2.4, STAGE + .02, from.at[2] - d0[1] * 2.4], [from.at[0] + d0[0] * .4, STAGE + .06, from.at[2] + d0[1] * .4], [first[0] - d0[0] * 1.6, HIGH + .02, first[2] - d0[1] * 1.6]]), 4.2, { thick: .34, side: 'timber-dark' });
-  P.strip(z, 'Low walk', 'deck', C.curve([[end[0] + d1[0] * 1.6, HIGH + .02, end[2] + d1[1] * 1.6], [last[0], foot + .02, last[2]], [last[0] + d1[0] * 1.4, foot - .16, last[2] + d1[1] * 1.4]]), 4.2, { thick: .34, side: 'timber-dark' });
+  P.strip(z, 'Low walk', 'deck', C.curve([[from.at[0] - d0[0] * 2.4, STAGE + .02, from.at[2] - d0[1] * 2.4], [from.at[0] + d0[0] * .4, STAGE + .06, from.at[2] + d0[1] * .4], [first[0] - d0[0] * 2.6, HIGH + .02, first[2] - d0[1] * 2.6], [first[0] - d0[0] * 1.3, HIGH + .02, first[2] - d0[1] * 1.3]]), 4.2, { thick: .34, side: 'timber-dark' });
+  P.strip(z, 'Low walk', 'deck', C.curve([[end[0] + d1[0] * 1.3, HIGH + .02, end[2] + d1[1] * 1.3], [end[0] + d1[0] * 2.6, HIGH + .02, end[2] + d1[1] * 2.6], [last[0], foot + .02, last[2]], [last[0] + d1[0] * 1.4, foot - .16, last[2] + d1[1] * 1.4]]), 4.2, { thick: .34, side: 'timber-dark' });
 }
 
 // ---- THE FOREST OF PILES ---------------------------------------------------------------------------------------------------------
@@ -262,6 +264,8 @@ function hoardings(z: Zone): void {
   z.repeat(places.map(([x]): Stand => [x, y, q, 180]), w => w.wreck('Hoarding', { does: 'smashes', speed: 6, back: 18 }, v => nailedBoards(v, 'Hoarding', [3.95, .1, 0], [-3.95, .1, 0], 4.5, { seed: 3, crossed: true, wide: .66, gap: .24 })), [0, 0, 0, 180]);
   for (const [i, [x, lines]] of places.entries()) z.wreck(`Notice ${i + 1}`, { does: 'smashes', speed: 6, back: 18 }, w => {
     const m = x + .2, h = .95 * lines.length + .5, long = Math.max(...lines.map(l => wide(l, .74))) / 2 + .35, a = y + 3.9, c = (k: number): V[] => [[m + long, a, k], [m - long, a - .16, k], [m - long + .1, a - h - .1, k], [m + long - .06, a - h, k]];
+    // (the lowest plank goes with it: who runs into the boards anywhere meets that, and both burst at once. What hangs over his board alone he never meets)
+    w.put('Notice', 'timber-pale', beam([x - 3.95, y + .3, q - .16], [x + 3.95, y + .22, q - .16], .1, .52), SEEN);
     w.put('Notice', 'sheet', all(plate(c(q - .5), [0, 0, -1]), plate(c(q - .49), [0, 0, 1])), SEEN); lines.forEach((l, k) => scrawl(w, 'Notice', 'spray-black', l, [m + wide(l, .74) / 2, a - .98 - k * .95, q - .53], [-1, 0, 0], .74));
   });
 }
@@ -434,12 +438,6 @@ function parlour(site: Site, z: Zone): void {
 function nameBoard(z: Zone): void {
   const o: V = [-97.4, beach(0, 62) - .12, 62.4], r = unit([-.86, .05, -.5]), up = unit([-.2, 1, .34]), w = unit(cross(r, up)), at = (a: number, b: number, k = 0): V => add(add(add(o, r, a), up, b), w, k); z.put('Name board', 'navy', skin([[at(-3.1, 0), at(3.1, 0), at(3.3, .6), at(3, 1.16), at(-3, 1.16), at(-3.3, .6)], [at(-3.1, 0, -.16), at(3.1, 0, -.16), at(3.3, .6, -.16), at(3, 1.16, -.16), at(-3, 1.16, -.16), at(-3.3, .6, -.16)]])); scrawl(z, 'Name board', 'door-white', 'UNSINKABLE', at(-2.72, .24, .03), r, .7, up, .15);
 }
-/** Where the Serpent goes over the Slot its track stands on the edges of both sides, clear of whoever comes out of the drain. (serpent.ts leaves its own legs away there: metres along its track.) */
-export const NO_LEGS: readonly (readonly [from: number, to: number])[] = [[50, 70.4], [86, 93]];
-function portals(z: Zone): void {
-  z.repeat([[-54.6, C.reach(SERPENT, -54.6, 70.9).y - .5, 70.9], [-65.6, C.reach(SERPENT, -65.6, 62.3).y - .5, 62.3]], w => { const s = surface(); for (const e of [-1, 1]) { merge(s, beam([e * 4.6, -9, 0], [e * 3.4, 0, 0], .44, .44, false)); merge(s, beam([e * 4.3, -5.4, 0], [-e * 3.5, -.5, 0], .2, .24, false)); } merge(s, beam([-4, -.1, 0], [4, -.1, 0], .36, .4)); w.put('Portals', 'timber-white', s, SEEN); }, [0, 0, 0, 180]);
-}
-
 /** What stands about on the landing stage, and who waits there. */
 function waiting(site: Site, z: Zone): void {
   const low = STAGE;
@@ -462,6 +460,17 @@ function waiting(site: Site, z: Zone): void {
   const o = add(add(n, r, -1.55), [0, 1.9, 0]), b = (u: number, h: number, k: number): V => add(add(add(o, r, u), [0, h, 0]), f, k); z.put('Sign', 'door-white', all(plate([b(0, .06, .14), b(3.1, -.04, .14), b(3.1, 1.74, .14), b(0, 1.84, .14)], f), plate([b(0, .06, .02), b(3.1, -.04, .02), b(3.1, 1.74, .02), b(0, 1.84, .02)], [-dx, 0, -dz])), SEEN); scrawl(z, 'Sign', 'dark', 'NEXT BOAT', b(.2, 1.1, .17), r, 2.7 / wide('NEXT BOAT', 1)); scrawl(z, 'Sign', 'dark', 'SOON', b(.72, .24, .17), r, 1.7 / wide('SOON', 1));
 }
 
+/** What the last tide left where it stopped: strands of weed, a few shells, somebody's bottle. It lies along the wet line, 3 m of it, from the south to the north. One rides through it. */
+const WRACK: Prop = z => {
+  const strand = (x: number, from: number, to: number, seed: number, thick: number): Surface => limbOf(Array.from({ length: 6 }, (_, i): V => [x + (dice(seed + i * 2.7) - .5) * .9, .04, C.lerp(from, to, i / 5)]), [.05, thick, thick * .8, thick, thick * .7, .03], 3);
+  z.put('Wrack', 'weed-dark', all(strand(0, 1.6, -1.3, 1, .13), strand(.24, .7, -1.6, 9, .1)), SEEN); z.put('Wrack', 'weed', strand(-.22, 1.3, -.6, 23, .11), SEEN);
+  z.put('Shells', 'bone', all(...[[.62, .5, .13], [-.5, -.9, .1], [.3, -1.1, .08]].map(([x, q, r]) => lathe([x, -.02, q], [[r, 0], [r * .8, r * .7], [0, r]], 5, x * 90))), { solid: false, shadow: false }); z.put('Bottle', 'basin-tile', limbOf([[-.8, .08, .5], [-.62, .08, .2], [-.52, .08, .02]], [.09, .09, .035], 6), { solid: false, shadow: false });
+};
+function wrack(site: Site, on: (x: number, z: number) => number): void {
+  const stands: Stand[] = [], long = C.lengthOf(TIDE); for (let s = 3, i = 0; s < long - 3; s += 5.4 + 5 * dice(i * 1.9 + 3), i++) { const [x, , q] = C.pointAt(TIDE, s), [a, , b] = C.pointAt(TIDE, s + 1), y = on(x, q); if (y < -9.68 || offDock(x, q) < 1.6 || C.reach(road, x, q).distance < 6 || C.reach(TRAIN, x, q).distance < 2) continue; stands.push([Math.round(x * 10) / 10, Math.round(y * 100) / 100, Math.round(q * 10) / 10, Math.round(Math.atan2(a - x, q - b) * 57.3), .9 + Math.round(dice(i * 7.7) * 5) / 10]); }
+  site.props.stand(WRACK, ...stands);
+}
+
 /** Who else is about on the beaches: boats for hire on the tide line, that nobody hires; a crab that has found the bucket; and those who fish, or have given it up. */
 function beachlife(site: Site, z: Zone, on: (x: number, z: number) => number): void {
   const at = (x: number, q: number, way: number, size = 1, low = 0): Stand => [x, Math.round((on(x, q) - low) * 100) / 100, q, way, size], stand = (prop: Prop, ...p: readonly Stand[]): void => site.props.stand(prop, ...p);
@@ -478,5 +487,5 @@ export function below(site: Site): void {
   notices(plan.zone('Sea wall')); hoardings(plan.zone('Nothing in here')); sandcastle(plan.zone('Sandcastle'), [20.6, sandAt(20.6, 9), 9]);
   { const at = 54.8, p = C.pointAt(road, at), q = C.pointAt(road, at + 3), l = Math.hypot(q[0] - p[0], q[2] - p[2]), way = Math.atan2(q[0] - p[0], -(q[2] - p[2])) * 180 / Math.PI; piano(plan.zone('Piano'), [p[0] + (q[2] - p[2]) / l * 2.2, p[1], p[2] - (q[0] - p[0]) / l * 2.2, Math.round(way * 10) / 10], -1.1 - p[1]); }
   bananas(plan.zone('Banana train')); waiting(site, plan.zone('Landing stage')); lights(site, plan.zone('Light'));
-  const [cx, cz] = CAROUSEL.at; horse(plan.zone('Under the carousel'), [cx, on(cx, cz), cz], -1.1); tracks(plan.zone('Beach'), on); paintings(plan.zone('Drain')); parlour(site, plan.zone('The Dig')); nameBoard(plan.zone('Wreck')); portals(plan.zone('Sea wall')); beachlife(site, plan.zone('Beach'), on);
+  const [cx, cz] = CAROUSEL.at; horse(plan.zone('Under the carousel'), [cx, on(cx, cz), cz], -1.1); tracks(plan.zone('Beach'), on); paintings(plan.zone('Drain')); parlour(site, plan.zone('The Dig')); nameBoard(plan.zone('Wreck')); beachlife(site, plan.zone('Beach'), on); wrack(site, on);
 }

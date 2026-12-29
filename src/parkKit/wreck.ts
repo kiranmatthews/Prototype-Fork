@@ -38,8 +38,9 @@ export type WreckRule = {
    * lies there while the beat is on, and is lifted again in `lift` seconds. */
   | { does: 'slams'; from: WreckPose; beat: WreckBeat; warn?: number; fall?: number; lift?: number }
   /** Its parts are blowholes: on its beat the swell under a pier comes up through them as a spout `high` metres tall, and whoever is over one is
-   * thrown up at so many metres a second (18 lifts a board 4.8 m, 24 some 8.7, 30 some 13.6). */
-  | { does: 'blows'; up: number; high?: number; beat: WreckBeat }
+   * thrown up at so many metres a second (18 lifts a board 4.8 m, 24 some 8.7, 30 some 13.6). `aside`: how fast it throws him east and south as well, if he only stands
+   * there on his board, so that he does not fall back down a hole he came up through. */
+  | { does: 'blows'; up: number; high?: number; aside?: readonly [east: number, south: number]; beat: WreckBeat }
   /** It lies on water: it heaves so many metres and rocks so many degrees, and goes down a little where he stands. */
   | { does: 'floats'; heave?: number; tilt?: number; every?: number; late?: number }
 );
@@ -74,7 +75,7 @@ const RULES: Readonly<Record<WreckKind, readonly [must: Record<string, Check>, m
   circles: [{ hub: v => vector(v, 200), every: v => finite(v, -600, 600) && Math.abs(v as number) >= 2 }, { axis, late: v => finite(v, -600, 600) }],
   swings: [{ angle: v => finite(v, 0, 170), every: v => finite(v, .5, 120) }, { axis, late: v => finite(v, -120, 120), knocks: v => typeof v === 'boolean' }],
   slams: [{ from: pose, beat }, { warn: seconds, fall: v => finite(v, .05, 10), lift: v => finite(v, .1, 30) }],
-  blows: [{ up: v => finite(v, 1, 60), beat }, { high: v => finite(v, .2, 30) }],
+  blows: [{ up: v => finite(v, 1, 60), beat }, { high: v => finite(v, .2, 30), aside: v => Array.isArray(v) && v.length === 2 && v.every(n => finite(n, -20, 20)) }],
   floats: [{}, { heave: v => finite(v, 0, 5), tilt: v => finite(v, 0, 30), every: v => finite(v, .5, 120), late: v => finite(v, -120, 120) }],
 };
 export const validWreckRule = (value: unknown): value is WreckRule => {

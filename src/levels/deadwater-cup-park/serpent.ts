@@ -53,7 +53,8 @@ const lean = (line: Curve, marks: readonly number[], keep: readonly Stretch[] = 
 type Skin = readonly [deck: string, guard: string, outer: string, inner: string, flank: string, belly: string];
 const BEAST: Skin = ['deck-pale-uv', 'timber-white', 'rail', 'timber-white', 'green-trim', 'plaster'], PLY: Skin = ['ply', 'new', 'rail', 'new-pale', 'new', 'ply-dark'];
 interface Road {
-  /** Where one leaves it to a side, or comes onto it: no guard boards there. */ doors?: readonly { side: Edge; from: number; to: number }[];
+  /** Where one leaves it to a side, or comes onto it: no guard boards there. (`open`: those before it stand wide open, for whoever comes onto it there and goes that way. `bent`: at which of its
+   * ends something stands so close beside the guard that the line on its top goes on as a pipe, bent in, round that thing.) */ doors?: readonly { side: Edge; from: number; to: number; open?: boolean; bent?: readonly ('from' | 'to')[] }[];
   /** Where its boards are not sound: nothing is laid there but its two beams and the rails on them. */ rotten?: Stretch;
   /** Which of its ends lies on the pier's head, whose deck leans to the shore: there it leans with it. */ lies: 'first' | 'last';
   /** How deep its belly hangs. */ deep: (s: number) => number;
@@ -64,25 +65,27 @@ interface Road {
  * yellow rail: it stands on the beams, and is still there when the boards are not. */
 function road(z: Zone, name: string, whole: Curve, { doors = [], rotten, lies, deep, skin, keep = [] }: Road): Curve {
   const long = C.lengthOf(whole), ends = (e: Edge): Stretch[] => [...doors.filter(d => d.side === e).map((d): Stretch => [d.from, d.to]), ...(rotten ? [rotten] : [])];
-  const marks = [3, 1.3, long - 3, long - 1.3, lies === 'first' ? 9 : long - 9, ...(['left', 'right'] as const).flatMap(e => ends(e).flatMap(([a, b]) => [a - 3, a - 1.3, a, b, b + 1.3, b + 3])), ...(rotten ? [rotten[1] - 3, rotten[1] - 1.5, rotten[1] + 4.5] : [])].map(s => C.clamp(s, 0, long)), line = lean(whole, marks, keep);
-  const at = C.distances(line), total = at[at.length - 1], right = C.sideways(line, 'right');
+  const marks = [3, 1.3, long - 3, long - 1.3, lies === 'first' ? 9 : long - 9, ...(['left', 'right'] as const).flatMap(e => ends(e).flatMap(([a, b]) => [a - 3, a - 1.3, a, b, b + 1.3, b + 3])), ...(rotten ? [rotten[1] - 3, rotten[1] - 1.5, rotten[1] + 4.5] : []), ...doors.filter(d => d.open).flatMap(d => [d.from - 4.5, d.from + .6])].map(s => C.clamp(s, 0, long)), line = lean(whole, marks, keep);
+  const at = C.distances(line), total = at[at.length - 1], right = C.sideways(line, 'right'), way = along(line);
   // (a guard's free end climbs out of the deck over three metres: a blunt one would stop a board)
   const guard = (s: number, e: Edge): number => GUARD * C.clamp(Math.min(s, total - s, ...ends(e).map(([a, b]) => s < a ? a - s : s > b ? s - b : 0)) / 3, 0, 1);
-  // (whoever comes off the rotten boards at their very edge finds the guards standing wide open)
-  const flare = (s: number): number => rotten ? .42 * C.ramp(Math.abs(s - rotten[1]), 4.5, 0) : 0;
+  // (whoever comes off the rotten boards at their very edge, or in by an open door, finds the guards standing wide: their free ends are out of his way)
+  const flare = (s: number, e: Edge): number => Math.max(rotten ? .42 * C.ramp(Math.abs(s - rotten[1]), 4.5, 0) : 0, ...doors.filter(d => d.open && d.side === e).map(d => .45 * (s < d.from ? C.ramp(d.from - s, 4.5, 0) : C.ramp(s - d.from, .6, 0))));
   const tilt = (i: number): number => { const s = lies === 'first' ? at[i] : total - at[i], p = line.points[i]; return (head(p[0], p[2] + right[i][1]) - head(p[0], p[2])) * C.ramp(s, 9, 2.4); };
-  // (where there is no guard its rim leans: upright, on a slope, even two centimetres of it are a wall to whoever meets their lower end)
+  // (where there is no guard its rim leans, inside and out, by more than 12 degrees: any steeper, on a slope, even two centimetres of it are a wall to whoever meets their lower end)
   const low = (h: number): number => 1 - C.clamp((h - .02) / .08, 0, 1);
   const runs: Stretch[] = rotten ? [[0, rotten[0]], [rotten[1], total]] : [[0, total]], near = (s: number): number => at.reduce((k, v, i) => Math.abs(v - s) < Math.abs(at[k] - s) ? i : k, 0);
   runs.forEach(([a, b], n) => { const from = near(a), [deck, side, outer, inner, flank, belly] = skin(n); z.loft(n ? `${name} ${n + 1}` : name, [inner, side, deck, side, outer, flank, belly, belly, flank], C.between(line, from, near(b)), (_t, _p, k) => {
-    const s = at[from + k], q = tilt(from + k), l = Math.max(.02, guard(s, 'left')), r = Math.max(.02, guard(s, 'right')), d = Math.max(.42, deep(s)), H = HALF + flare(s), w = (h: number): number => H + BULGE * h / GUARD * C.clamp(d - .4, 0, 1) + .06 * low(h), rim = (h: number): number => H - RIM + .12 * low(h);
-    return ([[H, r], [rim(r), r], [H - RIM, 0], [-H + RIM, 0], [-rim(l), l], [-H, l], [-w(l), -.38], [0, -d], [w(r), -.38]] as const).map(([x, y]): Rib => [x, y + x * q]);
+    const s = at[from + k], q = tilt(from + k), l = Math.max(.02, guard(s, 'left')), r = Math.max(.02, guard(s, 'right')), d = Math.max(.42, deep(s)), R = HALF + flare(s, 'right'), L = HALF + flare(s, 'left'), w = (H: number, h: number): number => H + BULGE * h / GUARD * C.clamp(d - .4, 0, 1) + .12 * low(h), rim = (H: number, h: number): number => H - RIM + .12 * low(h);
+    return ([[R, r], [rim(R, r), r], [R - RIM, 0], [-L + RIM, 0], [-rim(L, l), l], [-L, l], [-w(L, l), -.38], [0, -d], [w(R, r), -.38]] as const).map(([x, y]): Rib => [x, y + x * q]);
   }, { crease: 12, capPaint: flank }); });
   for (const e of ['left', 'right'] as const) {
-    const side = e === 'right' ? 1 : -1; let run: Point[] = [], n = 0; const end = (): void => { if (run.length > 1) z.rail(C.curve(run), { bare: true, name: `${name}, ${e} edge${n++ ? ` ${n}` : ''}` }); run = []; };
-    line.points.forEach((p, i) => { const s = at[i], h = Math.max(guard(s, e), rotten && s > rotten[0] - 1.4 && s < rotten[1] + 1.4 ? RAIL : 0), x = side * (GRIND + flare(s)); if (h < RAIL - .012) end(); else run.push([p[0] + right[i][0] * x, p[1] + h + x * tilt(i), p[2] + right[i][1] * x]); }); end();
+    const side = e === 'right' ? 1 : -1, pipes = doors.filter(d => d.side === e).flatMap(d => (d.bent ?? []).map(k => { const [s, w] = k === 'from' ? [d.from, -1] : [d.to, 1]; return { s, w, laid: false, line: [5.6, 4.6, 3.6, 2.6, 1.6, .7].map(l => { const t = C.ramp(l, 5.6, 1.6); return way(s + l * w, side * (GRIND - .8 * t), C.lerp(GUARD, .46, t)); }) }; }));
+    for (const { line: [, ...pipe] } of pipes) { z.tube('Bent pipes', 'rail', C.raise(C.curve(pipe), -.085), .085, { sides: 4, solid: false }); const [x, y, q] = pipe[3]; bar(z, 'Bent pipes', 'rail', [x, y - .1, q], [x, y - .56, q], .06, 3); }
+    let run: Point[] = [], n = 0; const end = (): void => { if (run.length > 1) z.rail(C.curve(run), { bare: true, name: `${name}, ${e} edge${n++ ? ` ${n}` : ''}` }); run = []; };
+    line.points.forEach((p, i) => { const s = at[i], pipe = pipes.find(b => (s - b.s) * b.w > 0 && (s - b.s) * b.w < 5.6); if (pipe) { if (!pipe.laid) { if (pipe.w < 0) { run.push(...pipe.line); end(); } else { end(); run.push(...[...pipe.line].reverse()); } pipe.laid = true; } return; } const h = Math.max(guard(s, e), rotten && s > rotten[0] - 1.4 && s < rotten[1] + 1.4 ? RAIL : 0), x = side * (GRIND + flare(s, e)); if (h < RAIL - .012) end(); else run.push([p[0] + right[i][0] * x, p[1] + h + x * tilt(i), p[2] + right[i][1] * x]); }); end();
     if (rotten) {
-      const part = C.part(line, rotten[0] - 1.3, rotten[1] + 1.3), from = rotten[0] - 1.3, long = C.lengthOf(part), edge = C.offset(part, t => GRIND + flare(from + t * long), e), own = C.distances(edge); z.tube('Rails', 'rail', C.thinned(C.raise(edge, RAIL - .085), .035), .085, { sides: 4, solid: false });
+      const part = C.part(line, rotten[0] - 1.3, rotten[1] + 1.3), from = rotten[0] - 1.3, long = C.lengthOf(part), edge = C.offset(part, t => GRIND + flare(from + t * long, e), e), own = C.distances(edge); z.tube('Rails', 'rail', C.thinned(C.raise(edge, RAIL - .085), .035), .085, { sides: 4, solid: false });
       z.loft('Beams', 'timber-white', C.thinned(C.offset(C.part(line, rotten[0] - .1, rotten[1] + .1), GRIND - .2, e), .07), [[.16, -.58], [.16, -.16], [-.16, -.16], [-.16, -.58]], { solid: false });
       z.repeat(Array.from({ length: Math.floor((own[own.length - 1] - 2) / 3.8) }, (_, i): Stand => { const p = C.pointAt(edge, 2.4 + i * 3.8, own); return [p[0], p[1], p[2]]; }), w => bar(w, 'Chairs', 'iron', [0, -.4, 0], [0, RAIL - .1, 0], .06, 4), ORIGIN);
     }
@@ -228,10 +231,10 @@ function oldTrack(site: Site, z: Zone): void {
     for (const [make, back] of [[SERPENT_HEAD, -1.9 * BIG], [SERPENT_CAR, 2.25 * BIG]] as const) { const t = tipped(w, seat(back), AFRESH); make(t); for (const at of SEATS) PASSENGER(tipped(t, { at })); }
   });
 }
-/** Where the red door's ramp runs into the way home, and where the walk on the castle's walls does (castle.ts lays both to its edge). */
-const RAMP = { side: 'right', from: s2(89.8, -46.6), to: s2(91.9, -35.8) } as const, WALLS = { side: 'right', from: s2(92.7, -7), to: s2(92.6, 2.6) } as const;
+/** Where the red door's ramp runs into the way home, and where the walk on the castle's walls does (castle.ts lays both to its edge). At both ends of the second stands a leg of the castle's tower. */
+const RAMP = { side: 'right', from: s2(89.8, -46.6), to: s2(91.9, -35.8), open: true, bent: ['from'] } as const, WALLS = { side: 'right', from: s2(92.7, -7), to: s2(92.6, 2.6), bent: ['from', 'to'] } as const;
 function homeTrack(site: Site, z: Zone): void {
-  const line = road(z, 'Way home', IN, { doors: [RAMP, WALLS, { side: 'right', from: C.lengthOf(IN) - 9, to: C.lengthOf(IN) }], keep: [[RAMP.from - 7, RAMP.to + 2], [WALLS.from, WALLS.to]], lies: 'first', deep: s => s > 100 && s < 126 ? .42 : 1.2 * C.ramp(s, 4, 14) * C.lerp(1, .5, C.ramp(s, 130, 256)), skin: () => BEAST }), way = along(line); legs(site, IN, [[13, 180.6], [205.8, 212.6], [239.5, 246.5]]); crutch(z, way, 257, 1);
+  const line = road(z, 'Way home', IN, { doors: [RAMP, WALLS, { side: 'right', from: C.lengthOf(IN) - 9, to: C.lengthOf(IN) }], keep: [[WALLS.from, WALLS.to]], lies: 'first', deep: s => s > 100 && s < 126 ? .42 : 1.2 * C.ramp(s, 4, 14) * C.lerp(1, .5, C.ramp(s, 130, 256)), skin: () => BEAST }), way = along(line); legs(site, IN, [[13, 180.6], [205.8, 212.6], [239.5, 246.5]]); crutch(z, way, 257, 1);
   // (over the Exit it leans on the corner of the Exit's own landing)
   for (const [a, b, w] of [[way(232, 2.7, -.6), [35, 0, 81.8], .44], [way(232, -2.6, -.6), [36.7, 13.8, 91], .4], [way(232, 2.8, -9), way(232, -3.4, -4.4), .26], [way(232, -2.9, -.7), way(232, 2.9, -.7), .36]] as [Point, Point, number][]) strut(z, 'Crutches', 'timber-white', a, b, w);
   patches(z, line, [.2, 4, -2.6, 2.2], [17, 23, -2.7, .4], [31, 36.4, -.6, 2.7], [49, 55.6, -2.2, 1], [88, 94.6, -.8, 2.4], [109, 114, -2.6, .4], [129, 134.6, -2.7, -.2], [146, 153, -1, 2.7], [166, 170, -2.4, .4], [181, 188, -1.8, 2], [203, 207.6, -2.7, 0], [219, 226, -.6, 2.7], [240, 246, -2, 1.6], [254, 260.8, -1.7, 1.7]);
@@ -273,7 +276,7 @@ function skyway(site: Site, z: Zone): void {
   const broken = tipped(z, { turn: [16, 180 - way.bearing(172), 24], at: way(172, 0, -.15) }); GONDOLA(Object.assign(Object.create(broken) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions): void => { if (!/glass|glints|bench/.test(name)) broken.put(name, paint, s, o); } }));
   const own = way(95, 0, -3.5), climb = Array.from({ length: 15 }, (_, i): V => { const t = i / 14, a = (140 + t * 689) * RAD, h = .1 + .44 * t, c = axis(h), r = C.lerp(1.42, .82, t); return [c[0] + Math.cos(a) * r, c[1], c[2] + Math.sin(a) * r]; });
   const coil = Array.from({ length: 11 }, (_, i): V => { const t = i / 10, a = (-80 - t * 440) * RAD, r = 1.5 + C.lerp(.42, .2, t); return [own[0] + Math.cos(a) * r, own[1] - .9 + 1.9 * t, own[2] + Math.sin(a) * r]; });
-  limb(z, 'Small arm', ['kraken', 'kraken-pale', 'sucker-ring'], [[16.2, -1, -9.6], [16.8, .7, -10.6], ...climb, mix(climb[14], coil[0], .5), ...coil], t => C.lerp(.95, .15, t ** .8), (p, t) => t < .62 ? axis(C.clamp(p[1] / 21, 0, 1)) : own, { cups: 2.1, sides: 7 });
+  limb(z, 'Small arm', ['kraken', 'kraken-pale', 'sucker-ring'], [[16.2, -1, -9.6], [16.8, .7, -10.6], ...climb, mix(climb[14], coil[0], .5), ...coil], t => C.lerp(.95, .15, t ** .8), (p, t) => t < .62 ? axis(C.clamp(p[1] / 21, 0, 1)) : own, { cups: 2.4, sides: 7 });
 }
 
 export function serpent(site: Site): void {
