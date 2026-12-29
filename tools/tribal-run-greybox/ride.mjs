@@ -98,7 +98,7 @@ export function ride(plan, p, level, options = {}) {
     const hurdle = over(1235, 1286) ? 1261.5 : over(1299, 1350) ? 1324 : 0;
     const pop = hurdle && s > hurdle - 16 && s < hurdle - Math.max(4, p.speed * 0.32);
     if (pop) go.jump = true;
-    go.spin = [186, 614, 1441, 1974, 2070, 2487].some(q => over(q - Math.max(3.7, 0.26 * p.speed), q - 0.5));
+    go.spin = [186, 220, 614, 1441, 1545, 1974, 2070, 2487, 2690].some(q => over(q - Math.max(3.7, 0.26 * p.speed), q - 0.5));
     go.grind =
       (all && (over(86, 121.5) || over(206, 256.2) || over(268, 305.2) || over(403, 446.5) || over(625, 679.5))) ||
       (options.vault && over(486, 516)) ||

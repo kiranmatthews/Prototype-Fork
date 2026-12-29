@@ -52,7 +52,7 @@ function fork(c, line) {
   for (const s of [1524, 1535]) c.arrow(s, -17, high(s));
   c.fruitAt('Drop to the skin', 1526, 1576, 5, line, 1, h);
   c.fruitAt('Up to the switch', 1527, 1576, 6, high, 1, top);
-  c.crate(1545, high(1545), { nm: 'Open the seed pods', y: top(1545), kind: 'bang', grp });
+  c.railSwitch(1545, high(1545), 1, top(1545), -17.1, 'Open the seed pods', grp);
   c.row(1557, high, 5, 'Seed pods', top, { grp, outline: true });
   c.object('wall', 'Fork of the river', 1552, 0, -28, { s: [4.2, 16, 5.9], yaw: c.yaw(1552), color: plum, tex: 'solid' });
   c.drum('Crosscurrent', 1586, -18.93, 7, 21.8, { axis: 'x', amp: 2.2 });

@@ -69,10 +69,11 @@ export function recoveries(level, player, tick, everyStart = false) {
     return;
   }
 
+  const [timing, striker, tunnel] = level.crates.filter(k => k.bang);
   start(54);
   let peak = 0,
     returned = false;
-  const lip = level.checkpoints[0].spawnPos.y - 28;
+  const lip = level.checkpoints[0].box.min.y - 28;
   ride(211, (q, s) => {
     if (s < 170) {
       q.moveX = 0;
@@ -80,49 +81,74 @@ export function recoveries(level, player, tick, everyStart = false) {
       assert(!player.isBailing, 'Bail on the uncharged giant vert');
     }
     if (player.vertAir) peak = Math.max(peak, player.pos.y);
-    if (player.grounded && player.groundHit?.name === 'Giant vert right exit chute') returned = true;
+    if (player.grounded && player.groundHit?.name === 'Splashdown · raceway') returned = true;
   });
   assert(peak > lip + 3 && returned && checkpoint(205).active, 'Hold Up to clear the giant vert');
   // An early release low on the transition is a regular board ollie.
-  // Check for a heavy landing, then keep riding past the divider. A
-  // single frame on the first piece of the chute isn't a safe exit.
+  // It still has to reach the lip and come down the riding side.
   start(54);
   let release = 0,
     early = false;
+  peak = 0;
   ride(211, q => {
-    if (!release && player.groundHit?.vert && player.pos.y >= lip - 26) release = 1;
+    if (!release && player.groundHit?.name === 'Foot of the vert' && player.pos.y >= lip - 26) release = 1;
     if (release) {
       if (release++ <= 24) q.jumpHeld = false;
-      if (player.vertAir && player.pos.y < lip - 18) early = true;
+      if (!player.grounded && player.pos.y < lip - 18) early = true;
+      if (player.vertAir) peak = Math.max(peak, player.pos.y);
     }
     assert(!player.isBailing, 'Bail after the early ollie');
   });
-  assert(early && checkpoint(205).active, 'Lost the early return at the divider');
+  assert(early && peak > lip && checkpoint(205).active, 'Lost the early return in the pool');
 
-  // Land a grab back on the entry side. Without the angled runout the
-  // board can keep returning to the same strip of orange indefinitely.
-  start(54);
-  let left = 0,
-    launches = 0,
-    hanging = false,
-    retry = false;
-  returned = false;
-  for (let i = 0; i < 1200 && !returned; i++) {
-    const steer = left < 25 && (left > 0 || (player.groundHit?.vert && player.pos.y >= lip - 20));
-    tick(level, {
-      moveY: 1,
-      moveX: steer ? -1 : 0,
-      jumpHeld: left === 0 || !steer,
-      grabHeld: left >= 5 && left < 22,
-    });
-    if (steer) left++;
-    assert(!player.isBailing && player.state !== 'dead', 'Lost the board on the return to the entry');
-    if (player.vertAir && !hanging) launches++;
-    hanging = player.vertAir;
-    if (launches && player.groundHit?.name === 'Giant vert left runout') retry = true;
-    returned = player.grounded && player.groundHit?.name === 'Giant vert right exit chute';
+  // The entry slide should lift clear of either landing. Grab and
+  // steer on the way up, then hold Up through the full-width catch.
+  for (const side of [-1, 1]) {
+    start(54);
+    let steerTicks = 0, launches = 0, hanging = false;
+    returned = false;
+    for (let i = 0; i < 950 && !returned; i++) {
+      const steer = steerTicks < 25 && (steerTicks > 0 || (player.groundHit?.vert && player.pos.y >= lip - 20));
+      tick(level, {
+        moveY: 1,
+        moveX: steer ? side : 0,
+        jumpHeld: steerTicks === 0 || !steer,
+        grabHeld: steerTicks >= 5 && steerTicks < 22,
+      });
+      if (steer) steerTicks++;
+      assert(!player.isBailing && player.state !== 'dead', 'Lost the board on the return');
+      if (player.vertAir && !hanging) launches++;
+      hanging = player.vertAir;
+      returned = player.grounded && player.groundHit?.name === 'Splashdown · the wave pool';
+    }
+    assert(returned && launches === 1, 'Caught the entry slide or repeated the launch');
   }
-  assert(retry && launches >= 2 && returned, 'Missed the second launch or the right chute');
+
+  // Reproduce a long lateral press followed by the opposite input
+  // without Up. The board must carve back before reaching the flags.
+  for (const side of [-1, 1]) {
+    start(54);
+    let airborne = false, turned = false, caught = 0;
+    for (let i = 0; i < 800 && caught < 125; i++) {
+      if (player.vertAir) airborne = true;
+      if (airborne && player.grounded) caught++;
+      const steer = caught >= 17 && caught < 59 ? side : caught >= 68 ? -side : 0;
+      tick(level, { moveX: steer, moveY: caught > 0 ? 0 : 1, jumpHeld: true });
+      if (caught === 59) turned = side * player.axisF.x < -0.45;
+      if (caught > 0) assert(!player.isBailing && player.speed > 16, 'A correction became a brake');
+    }
+    assert(turned && side * player.axisF.x > 0.05, 'The board ignored the opposing turn');
+  }
+
+  // A respawn at the top restores the moving drop and its switch.
+  // Ride past without spinning, then take all eight in the same pool.
+  start(54);
+  ride(148, q => { q.spinHeld = false; });
+  assert(player.state === 'grind' && !timing.bangUsed, 'Rail overlaps the timing switch');
+  player.die('contact');
+  checkBank(54);
+  ride(169, () => assert(!player.isBailing, 'Bail on the second descent'));
+  assert(timing.bangUsed && player.cratesBroken === 8, 'Missed the timing prizes on a retry');
 
   // Start from rest, without the extra speed from the previous bend.
   // Both ends of the takeoff window should sweep all four low boxes.
@@ -152,15 +178,18 @@ export function recoveries(level, player, tick, everyStart = false) {
 
   start(1358);
   let bailed = false;
+  let remounted = false;
   ride(1496, (q, s) => {
     if (s < 1431) return;
-    // Drop the second Grind press, recover the board on the lower
-    // deck and clear the Nitro by releasing on the same marks.
+    // Miss the second catch, hold Right and Jump after standing
+    // back up, then release at the first red stripe.
     q.grindHeld = false;
     if (player.isBailing) bailed = true;
     q.jumpHeld = s > 1442 && s < 1450;
+    if (bailed && s < 1450 && player.freeSkate && player.speed > 22) remounted = true;
   });
-  assert(bailed && !player.hasCrystal && checkpoint(1494).active, 'No low road after a missed catch');
+  assert(bailed && remounted, 'The boost ended before the board came back under the rider');
+  assert(!player.hasCrystal && checkpoint(1494).active, 'No low road after a missed catch');
   start(1121);
   // A regular running jump and a second jump near the apex should
   // still come up short. Check the slide and board alternatives below.
@@ -178,7 +207,7 @@ export function recoveries(level, player, tick, everyStart = false) {
     }
   });
   assert.equal(ridden, 3, 'Missed a board crossing');
-  assert(level.crates.find(k => k.bang).bangUsed, 'Missed the prize switch on the board');
+  assert(striker.bangUsed, 'Missed the prize switch on the board');
   player.die('contact');
   checkBank(1121);
   // Stay on the torn awning until it falls, then try a late jump
@@ -203,7 +232,7 @@ export function recoveries(level, player, tick, everyStart = false) {
     }
   });
   assert.equal(wait, 0);
-  assert(level.crates.find(k => k.bang).bangUsed, 'Missed the prize switch');
+  assert(striker.bangUsed, 'Missed the prize switch');
   // Force a death just before banking the striker, then clear it again.
   player.die('contact');
   checkBank(1121);
@@ -221,7 +250,7 @@ export function recoveries(level, player, tick, everyStart = false) {
     if (s > 2004) q.spinHeld = false;
     if (Math.abs(s - 2022) < 1 && player.state === 'grind') grinding = true;
   });
-  assert(grinding && !level.crates.filter(k => k.bang).at(-1).bangUsed, 'Rail overlaps the switch');
+  assert(grinding && !tunnel.bangUsed, 'Rail overlaps the switch');
   player.die('contact');
   checkBank(1836);
   // Stay on the rail through the live fuse. Death restores the upper
@@ -232,7 +261,7 @@ export function recoveries(level, player, tick, everyStart = false) {
       q.grindHeld = true;
     }
   });
-  assert(level.crates.filter(k => k.bang).at(-1).bangUsed, 'Missed the live rail switch');
+  assert(tunnel.bangUsed, 'Missed the live rail switch');
   checkBank(1836);
   ride(2294);
   assert(level.crates.find(k => k.nitroBang).bangUsed, 'Did not hit the green switch');
@@ -244,6 +273,6 @@ export function recoveries(level, player, tick, everyStart = false) {
   assert.equal(player.loopStatus.completed, 3);
   assert(player.hasCrystal);
   console.log(
-    'PASS uncharged vert, early ollie, left-side retry, Typhoon releases, straight coaster, missed regrind, both canopy routes, falling awning, switch clearance and rollbacks, crystal and gate'
+    'PASS uncharged vert, early ollie, both landings, countersteering, timing switch retry, Typhoon releases, straight coaster, missed regrind, both canopy routes, falling awning, switch clearance and rollbacks, crystal and gate'
   );
 }

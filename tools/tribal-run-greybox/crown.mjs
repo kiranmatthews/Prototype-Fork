@@ -112,7 +112,7 @@ function homeTurn(c, line, rim) {
     }
   }
   piece(c, 2670, b);
-  c.crate(2692, 3.1, { kind: 'nitrobang', nm: 'Final stroke', y: 32.86 });
+  c.railSwitch(2690, 3.15, -1, 32.86, 31.9, 'Final stroke');
   brow(c, line, rim, y);
   c.object('gate', 'The open drum', 2706, 0, 31.6, { yaw: c.yaw(2706) });
 }

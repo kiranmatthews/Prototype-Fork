@@ -122,7 +122,7 @@ const renderedDress=sculpted.flatMap(c=>{
  for(const k of selected){let id=map.get(k);if(id===undefined){id=map.size;map.set(k,id);vertices.push(...c.vertices.slice(k*3,k*3+3));normals.push(...c.normals!.slice(k*3,k*3+3));uvs.push(...c.uvs!.slice(k*2,k*2+2));colors.push(...c.colors!.slice(k*3,k*3+3));}ids.push(id);}
  return [{...c,vertices,normals,uvs,colors,indices:ids,nm:`Carlisle torn turf lip ${i}`}];
 });
-C.push(...crossing,...extra,...boxLayout.components,...renderedDress,...art);
+C.push(...crossing,...extra,...boxLayout.components,...boxLayout.pedestal,...renderedDress,...art);
 
 export const CARLISLE_COAST_LEVEL:CustomLevelData={
  ...JSON.parse(JSON.stringify(original)),name:'Carlisle Coast',crateLayoutRevision:1,

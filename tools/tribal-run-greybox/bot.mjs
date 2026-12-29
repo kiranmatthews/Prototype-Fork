@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
+import { prepareCrateModels } from '../headless-crate-models.mjs';
 import { INLET, OUTLET, plan, SIDE } from './path.mjs';
 import { BOX } from './course.mjs';
 import { ride } from './ride.mjs';
@@ -87,12 +88,19 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
   }
   // Inspect the actual steering lane from rim to rim. Both keys must
   // work before changing axes, including two metres off centre.
-  for (const [a, b] of bends) {
-    const y = a === INLET[0] ? -19 : -13;
+  for (const bend of bends) {
+    const [a, b] = bend;
+    const [entry, exit, y] = bend === INLET ? [0, 90, -19] : [90, 0, -13];
     for (let s = a; s <= b; ++s) {
       const { x, z, h } = plan.at(s);
       const v = roadOnScreen(x, y, z);
       const theta = Math.atan2(v.x, v.y) * 180 / Math.PI;
+      // Check the two tangents independently of the path table. Moving
+      // the lane and the road together must still produce a quarter turn.
+      if (s === a || s === b) {
+        const want = s === a ? entry : exit;
+        assert.ok(Math.abs(theta - want) < 2, `expected ${want}° at ${s} m, got ${theta}°`);
+      }
       assert.ok(Math.abs(theta - (h - 360)) < 2, `lane points ${theta}° at ${s} m`);
       for (const u of [-2, 0, 2]) {
         const [x, z] = plan.world(s, u);
@@ -133,7 +141,8 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
       if (mark.done) continue;
       const heading = (plan.at(s).h * Math.PI) / 180;
       const along = p.axisF.x * Math.sin(heading) - p.axisF.z * Math.cos(heading);
-      assert.ok(p.freeSkate && along > Math.cos(Math.PI / 9), `board off course at ${s} m`);
+      assert.ok(p.freeSkate && p.grounded, `lost contact with the bank at ${s} m`);
+      assert.ok(along > Math.cos(Math.PI / 9), `board off course at ${s} m`);
       if (s < b) continue;
       assert.ok(p.pos.x - mark.x > 19 && mark.z - p.pos.z > 19, `board cut across the turn at ${a} m`);
       mark.done = true;
@@ -489,21 +498,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   if (!args.includes('--draft')) args.push('--source');
   const data = load(args);
-  // The headless DOM answers asset requests with an empty URL and 404.
-  // Summarise just those repeated notices, keeping real loader errors visible.
-  const warn = console.warn;
-  let standIns = 0;
-  console.warn = (...values) => {
-    const response = values[1]?.response;
-    if (response?.status === 404 && response.url === '' && /^(Crate|Metal|Explosive) sculpt could not load/.test(values[0]))
-      standIns++;
-    else warn(...values);
-  };
-  try {
-    await withSkateRuntime(env => run(env, data, args), { levelEntry: { id, name: data.name, data } });
-    await new Promise(resolve => setImmediate(resolve));
-  } finally {
-    console.warn = warn;
-    if (standIns) console.log('Headless mock assets:', standIns, 'crate visuals used their built-in fallback.');
-  }
+  await withSkateRuntime(env => run(env, data, args), {
+    levelEntry: { id, name: data.name, data },
+    prepareRuntime: prepareCrateModels,
+  });
 }

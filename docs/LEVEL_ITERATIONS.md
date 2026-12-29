@@ -22348,3 +22348,110 @@ checkpoint 1. I eased off briefly to give the spin time to recover
 before the life crate. The last swim collected the pair below the
 trunk and reached the gate. No browser errors or failed requests.
 The level checks, production build and release size check passed.
+
+## 2026-12-29 — Cinder Sanctum (Grey Box), the casting floor
+
+**About six minutes from request to the first playable layout, 22 minutes
+to the first full clear with a checkpoint retry.** Two eastbound galleries
+join three runs into the screen. The route covers 1,115 m from the clock
+court to the gate. The campaign course and Cinder Vault are unchanged.
+
+Of the other 19 main greybox JSON files, only Jungle Ruins used retracting
+steps and only Guptus Eruptus used phase pads. Each used nine. I also
+checked the 21 other ordinary campaign courses, excluding bosses, secret
+levels, parks and bonus rooms. Only Guptus Eruptus and Torchlight Trouble
+used phase pads. None used retracting steps. Neither sample used conveyors
+or strapped boxes. The Ancient Gates, a secret course, used a three-turn
+clock for its phase stair.
+
+The first pad can disappear under the player. There's a stack of crates
+below and a short climb back out. In the first gallery a gold step starts
+to retract just as the next pad appears. For a moment both hold. Then
+the order reverses. Bars above each slot count the step's turn.
+
+The downhill grind and vault plaza give a break before two belts push
+the player towards opposite sides of successive crossings. Three pads
+teach the third turn. Two loads of crates travel against the player and
+then with them. A checkpoint saves both loads before the furnace stair.
+The upper stair leads to the crystal. A miss drops the player onto the
+mill floor with the strapped boxes and a ramp back to the main path.
+
+After a stretch of solid ground and an optional switch, either lane can
+lead to the last checkpoint. The final belt launches the player into
+four landings on a three-turn clock, crossing the centre twice.
+
+`node tools/test-cinder-sanctum-greybox.mjs --retry` drives the course
+with normal inputs. It collects the crystal, passes all 12 checkpoints,
+falls off the final belt and checks the respawn before clearing the gate.
+The upper route also cleared without a death in 2:35.48. A separate
+3:19.53 run took the lower mill and cleared all 98 main-course crates
+and 12 checkpoints without dying. The placement report now counts the
+18 strapped crates among those 98. With the linked Cinder Vault's 17
+boxes the game counts 127 in all. The Vault was outside both runs.
+
+At native 1280 × 720, Chromium replayed the upper route through the
+deliberate pit fall and the gate with no console errors or failed
+requests. The previous browser save reopened as Old Cinder Sanctum.
+All 828 components of the new layout survived an editor save and reload.
+
+## 2026-12-29 — Deadwater Park (Grey Box), Splashdown and the rail switches
+
+**60 minutes 54 seconds from request to the first full keyboard gate run**
+(06:57:49 to 07:58:43 UTC). The [riding guide](DEADWATER_PARK_GREYBOX.md)
+and [map](DEADWATER_PARK_GREYBOX.svg) show the new pool.
+
+The angled boost and the left return used to send a rider back up the
+wall. In the supplied recording a long left carve made the right correction
+brake to a stop. The boost now sits straight at the top of the slide, which
+hinges up as the board reaches the quarter pipe. Both sides of the 88 m
+wall feed one return. The ordinary board turn works across the whole face.
+An early ollie on the lower arc can carry up into the steep part.
+At frame 1024 of the same recording the board was still carving at
+30.2 m/s. The replay reached checkpoint 2 without a bail. The comparison
+ends there because the new route changes the timing of the rest of the ride.
+
+Cut the runout from 346 to 238 m. The first pair of boxes comes about
+1.3 seconds after touchdown on a charged run. The low fruit leads round
+a spiker. The high line follows a pool divider, with a switch on the
+left to light the three boxes over the wave. Both lines let you spin
+the lifeguard into the skittles before the photo bridge.
+
+Moved the steel switches beside the grind in Pier Pressure (2), Tribal Run
+(Grey Box, 3), Haunted Hassle (Grey Box, 1) and Uga Ambush (1). These
+and the two in Deadwater use the same yellow shelf. The green switch at
+the end of Tribal Run still clears the Nitro. Each site passed at 12 and
+24 m/s with either foot forward. Coasting past left the switch alone.
+Spinning from the rail operated it without hitting the steel.
+
+On the bank at the ticket exchange, the road pulled the switch 57 cm
+down through its shelf when the level loaded. The shelf now sits one
+metre above the bank. The rail test loads each whole course and
+compares the bottom of the live switch with the top of its shelf.
+In Chromium the ticket punch stayed flush with its stand on both passes.
+
+All 15 early releases on the quarter pipe cleared the lip in one pass.
+Starting from rest at checkpoint 1, holding Up on the board without a
+charge cleared it by just over 3 m. The two orange arcs share both their
+positions and their normals. The raised slide clears the track by 16 m.
+The low route with three ticks of button delay reached the gate in
+148.62 seconds. The watch run clocked 93.05 seconds with time boxes.
+On the lower route under the Broken Crown, a rider mounting after a
+missed catch could finish the push-off beyond the green strip. Extended
+the boost to just short of the red take-off marks.
+
+In Chromium at MAX, an input recording reached the pad in 2:27.98 with
+114 main boxes, the crystal, all three loops and no deaths. Dropping the
+file into a fresh game reproduced the finish on tick 8879 and matched
+all 1,480 position samples. A separate trip through the Valve House
+added the remaining 32 boxes for the gem. Each of the 14 restarts reached
+the next checkpoint or the gate from rest. A missed canopy on the release
+build took one life and restored the awning at checkpoint 7.
+From checkpoint 14, Up and Jump carried the board through the three
+inversions to the gate. The MAX release test logged no console errors.
+
+The all-box runs collected 174 in Pier Pressure in both stances, 151 on
+Tribal Run's main line, 142 plus 29 in Haunted Hassle and 180 on the
+main course in Uga Ambush. Replaying the tribal collar and canopy sections
+after a death restored their switches. Both the ordinary and delayed
+rides in Pier Pressure took all 288 fruit. The level checks, production
+build and release size check passed.
