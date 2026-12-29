@@ -4,6 +4,7 @@
 //   node tools/torchlight-trouble-bot.mjs                      the clean way, spawn to gate, as beats between its accents
 //   node tools/torchlight-trouble-bot.mjs --all                the same with every box and the crystal, and what it has left standing
 //   node tools/torchlight-trouble-bot.mjs zipper+nave --rounds those phrases, each from its own checkpoint and from eight points of the level's clock
+//   node tools/torchlight-trouble-bot.mjs --clocks             eight whole rides: at which beat of the round they come to each checkpoint, and where they wait (for LATE in the level)
 //   ... --clock=3.1      the level's clock at the start          ... --late=6   every button that many steps late (he does not know of it)
 //   ... --keys           the stick as arrow keys give it         ... --events   everything that happens, with its place
 //
@@ -747,6 +748,11 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
       yield* b.go(pick, { hold: plan.hold, plan, still: !run, aim: run ? { dx: run.x, dz: run.z, pace: Math.min(1, run.v / 9) } : null });
     }
   };
+  /** Straight on along the middle of the pairs, a tap at each brink: it is there under his feet whatever the two do. `brinks`: where each floor ends. */
+  const straightOn = function* (b, brinks) {
+    const p = b.p, north = () => [X3, p.pos.z - 4];
+    for (const z of brinks) { yield* b.until(() => p.grounded && p.pos.z - z < .4 + 3 * RUN, north, 200, 'the next brink'); yield* b.jump({ hold: 2, aim: north }); yield* b.land({ aim: north }); }
+  };
   /** The robot: one Spin for the box in its arms. It staggers back three metres, and when he gets there one for itself. */
   const robot = function* (b, name, line, way) {
     const bot = c.enemy(name), on = way === 'east' ? () => [9999, line] : () => [line, b.p.pos.z - 4], there = met(b, name); // (going north he lines up with it on the way: it flies just as he hits it)
@@ -840,15 +846,15 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
       },
     },
     crossing: {
-      *run(b) { yield* crossing(b); const left = boxes('For the board to burst').sort((a, e) => a.at().x - e.at().x)[0]; yield* walk(b, left.at().x, P.foot.s - 4.2, .6); yield* through(b, left, () => [left.at().x, -99999]); yield* walk(b, FIVE, P.foot.n + 6.4, .8); yield* bank(b, 'the foot'); },
+      *run(b) { yield* crossing(b); const left = boxes('For the board to burst').sort((a, e) => flat(b, a.at()) - flat(b, e.at()))[0]; yield* walk(b, left.at().x, P.foot.s - 4.2, .6); yield* through(b, left, () => [left.at().x, -99999]); yield* bank(b, 'the foot'); },
       *all(b) {
         yield* crossing(b); for (let i = 0; i < 3 && standing('For the board to burst').length; i++) { const q = standing('For the board to burst')[0].at(); yield* b.stand([q.x + .1, q.z + 1.35], { within: .25 }); yield* spin(b); }
-        yield* walk(b, FIVE, P.foot.n + 6.4, .8); yield* bank(b, 'the foot');
+        yield* bank(b, 'the foot');
       },
     },
     five: {
       *run(b) {
-        yield* walk(b, X5 + 3.8, P.foot.n + 3, .8); yield* b.stride([...moving('Slow lift', 1, 2), rock('The balcony: the way in')]); yield* walk(b, X5, L5); yield* bank(b, 'the balcony');
+        yield* b.stride([...moving('Slow lift', 1, 2), rock('The balcony: the way in')]); yield* walk(b, X5, L5); yield* bank(b, 'the balcony');
       },
       *all(b) {
         const p = b.p, match = c.box('The match'), five = c.box('Count five'); yield* b.stand([FIVE, P.foot.n + 2]); yield* b.until(() => p.pos.z - P.foot.n < .75, 'N', 100, 'the brink'); yield* b.jump({ hold: 2, aim: 'N' }); yield* thrown(b, match);
@@ -918,7 +924,7 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
   // (what a clean run and a full one do alike)
   function* startingGun(b, every = false) { if (every) { yield* b.to([X3 - 1.4, L1 - 1.6], { within: .4 }); yield* onTo(b, c.box('The first TNT'), { take: 4.4 }); yield* b.land({ aim: () => [X3, L1 - 13] }); } yield* bank(b, 'the runway'); }
   function* zipper(b, every = false) {
-    yield* b.to([X3, P.runway.n + 3.2], { within: .5 }); yield* zip(b, [...[1, 2, 3].map(n => [c.pad(`Zipper ${n} left`), c.pad(`Zipper ${n} right`)]), [rock('The zipper: the stone that stays')]]); if (every) { yield* b.stand([X3, P.zipRest.z + .6]); for (let i = 0; i < 5 && standing('Five hits to watch the rocks by').length; i++) yield* spin(b); } else yield* b.spin([X3 + .3, P.zipRest.z]);
+    yield* straightOn(b, [P.runway.n, ...[1, 2, 3].map(n => c.pad(`Zipper ${n} left`)).map(q => q.at().z - q.d / 2)]); if (every) { yield* b.stand([X3, P.zipRest.z + .6]); for (let i = 0; i < 5 && standing('Five hits to watch the rocks by').length; i++) yield* spin(b); } else yield* b.spin([X3 + .3, P.zipRest.z]);
     yield* zip(b, [[c.pad('Zipper 4')], [rock('Zipper 5')], [rock('The crescent: the way in')]]); yield* walk(b, X3, L3);
   }
   function* drawbridge(b) { yield* b.to([P.horn.e - 7, L3], { within: .6 }); yield* onTo(b, c.box('Light it as you leave')); yield* bars(b, 'Bridge 1', 'Bridge 2', 'Bridge 3'); yield* grindOn(b); yield* b.stepOff(); }
@@ -947,7 +953,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let failed = 0;
   await withTorchlightBot(async ({ course, list, source }) => {
     const every = flag('all'), show = flag('events') ? ['events'] : ['beats', ...(every ? ['left'] : [])], options = { late: value('late', 0), keys: flag('keys') }, hand = q => ({ ...q, run: every ? q.all : q.run });
-    if (!only && !flag('rounds')) { const ride = course.play(list.map(hand), { ...options, clock: value('clock', 0) }); console.log(tell(ride, show)); failed = +!ride.ok; return; }
+    if (!only && !flag('rounds') && !flag('clocks')) { const ride = course.play(list.map(hand), { ...options, clock: value('clock', 0) }); console.log(tell(ride, show)); failed = +!ride.ok; return; }
+    if (flag('clocks')) {
+      const at = new Map(), waits = new Map(), note = (map, key, value) => map.set(key, [...map.get(key) ?? [], value.toFixed(1)]), seconds = [];
+      for (let k = 0; k < 8; k++) { const clock = k * 2.125 * source.BEAT, ride = course.play(list.map(hand), { ...options, clock }); failed += +!ride.ok; if (!ride.ok) console.log(ride.fail); seconds.push(ride.seconds.toFixed(1));
+        for (const e of ride.log) if (e.what === 'checkpoint') note(at, e.name, (clock + e.t) / source.BEAT % 8); for (const s of ride.stands) if (s.seconds > .5) note(waits, s.what, s.seconds); }
+      console.log('the beat of the eight at which each ride comes to'); for (const [name, beats] of at) console.log(`  ${name.padEnd(34)} ${beats.join('  ')}`);
+      console.log('seconds it stands or hangs still'); for (const [what, list] of waits) console.log(`  ${what.padEnd(50)} ${list.join('  ')}`); console.log(`whole rides: ${seconds.join('  ')} s`); return;
+    }
     for (const q of list) {
       if (only && !only.includes(q.id)) continue; const N = flag('rounds') ? 8 : 1, rides = [];
       for (let k = 0; k < N; k++) rides.push(course.play([hand(q)], { ...options, from: q.from, clock: value('clock', 20) + k * 2.125 * source.BEAT, seconds: 90 })); // (two beats and an eighth on, so that each falls on another part of the beat)

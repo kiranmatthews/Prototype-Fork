@@ -3,11 +3,11 @@ import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
 // TORCHLIGHT TROUBLE (docs/TORCHLIGHT_TROUBLE.md says it at length). Rocks that float in a night without a floor, and two rules.
 //
 // THE STONES FOLLOW HIM. Everything that moves goes round in the same eight beats, and in a row each stone runs one jump behind the
-// one before it. When he comes down, the next one is where the last one was when he left it. Whoever keeps running never waits,
-// whenever he sets out; whoever stops loses his place in nothing.
+// one before it. When he comes down, the next one is where the last one was when he left it. Whoever keeps running goes through a row
+// without waiting, whenever he sets out; whoever stops loses his place in nothing.
 //
 // THE FIRE FOLLOWS HIM. TNT is lit with the feet, burns for three seconds and opens what lies ahead: a line of boxes behind the
-// bars, a bridge that five bounces count in, a row of green lamps that goes off lamp by lamp beside him as he runs.
+// bars, a bridge that five bounces count in, a row of green lamps that goes off lamp by lamp ahead of him and beside him.
 //
 // The course goes north (into the picture) and east (across it) by turns and never any other way, so the camera looks the same way
 // from the start to the gate. It is the ground that turns: where the way ahead is shut and a spit points right he runs right, and
@@ -28,8 +28,8 @@ const BEHIND = Math.PI / 3;
 const ROPE_BEHIND = 5 * Math.PI / 4;
 /**
  * How many beats behind the level's clock each passage runs, so that a clean ride meets it at the right moment: the rope in reach as he comes to the brink, the quick rock just there.
- * (The single rock of the zipper brings every ride into step with the clock, so from there on they all come to a passage at the same beat. For whoever has stopped nothing is lost, he waits a little.
- * To be found again when the way there gets longer or shorter: `tools/torchlight-trouble-bot.mjs --clocks`.)
+ * (A ride falls into step with the clock where it has to wait, at the first rope at the latest. From there on they all come to a passage at the same beat. For whoever has stopped nothing is
+ * lost, he waits a little. To be found again when the way there gets longer or shorter: `tools/torchlight-trouble-bot.mjs --clocks` says when each ride comes to where.)
  */
 const LATE: Readonly<Record<string, number>> = { crossing: 6.5, ropes: 1, nave: 1.5, scales: 6.5, wheel: 2, encore: 4.5 };
 let late = 0;
@@ -92,7 +92,7 @@ const HALF = { e: RIM[STONE].E * SIZE, w: RIM[STONE].W * SIZE, n: RIM[STONE].N *
 /** One stone of a row, `k` jumps behind the first. It carries a flame, whose lean shows which way it goes. */
 const stone = (nm: string, x: number, y: number, z: number, axis: 'x' | 'y', amp: number, k: number, extra: Extra = {}): void =>
   add({ t: 'mover', dkind: STONE, p: [r(x), r(y), r(z)], s: [SIZE, r(SIZE * .82), SIZE], axis, amp, speed: SWING, phase: swing(-k * BEHIND), lit: true, grp: GR.moving, nm, ...extra });
-/** On a leg seen from the side the flame stands at the far left corner, out of the way of his feet. */
+/** On a leg seen from the side the flame stands at the far left corner of a stone, out of the way of his feet. (The scales have it at the near right one: there he stands at the far rim.) */
 const SEEN_FROM_THE_SIDE: Extra = { yaw: 180 };
 /** The part of its round of so many beats that a rock is behind, for the lateness of the passage. */
 const turn = (beats: number): number => r((((-late / beats) % 1) + 1) % 1);
@@ -185,7 +185,7 @@ const TILT = 18, BACK = 15;
 const guides: CustomComponent[] = [];
 const guide = (c: CustomComponent): void => { guides.push({ ...c, grp: GR.guides }); };
 /**
- * From the side nobody can see how deep a rock lies, so over a gap his feet are kept on the line: an unseen wall on either side, `free` metres from him. Before the brink
+ * From the side nobody can see how deep a rock lies, so over a gap his feet are kept on the line: an unseen boundary on either side, `free` metres from him. Before the brink
  * the two are a funnel, that begins outside the island (so that nobody comes to stand behind it) and gets shallower as it gets narrower: 45, 18 and 5
  * degrees. A slanted wall takes from a runner what he runs against it, and where two of them had hold of him at once he stood still. From a rider these take
  * nothing (`glide`). Each side is ONE path from its beginning to its end: at a seam between two walls the game pushed whoever stood there over the brink.
@@ -228,7 +228,7 @@ const swing = (phase: number): number => r(phase - late * BEAT * SWING);
 phrase('snake', 'The snake');
 const jetty = isle('The jetty', LONG, 0, 0, -2.5, 10, 24, 7);
 add({ t: 'clock', p: [2.2, 0, 7], grp: GR.ground, nm: 'Time-trial stopwatch, behind the start' });
-// THE DRUM: beside the start two rocks take turns, a knock every four beats. A box on one, a life on the other, and nothing to lose: here he can try out
+// THE DRUM: beside the start two rocks take turns, a knock every four beats. A box over one, a life over the other, and nothing to lose: here he can try out
 // that one has to jump at a rock while it is still a ghost. (The boxes hang free over them: a box that stands on a ghost says that it carries.)
 [[-1.2, 0], [-8.6, 1]].forEach(([z, beat], i) => { const x = jetty.w - 3.4 - HALF.rock; turnRock(`Drum ${i + 1}`, x, 0, z, beat, 4); crate(i ? 'life' : 'wood', x - 1.1, 1.3, z, i ? 'The drum: a life' : 'The drum: a box'); });
 [1, 2, 3].forEach((n, i) => { const s = i % 2 ? 1 : -1, z = -1 - i * HOP / 2; stack(BESIDE * s, 0, z, wood(n), `Count-in: a stack of ${n}`); torch(-3.3 * s, 0, z - .4); });
@@ -336,10 +336,11 @@ for (const k of [0, 1]) { stone(`Crossing ${k + 1}`, X5, gateY, z, 'x', 3, k, k 
 crag(X5 + 6.2, gateY + .9, brink - 1.5); crag(X5 - 6.2, gateY + .9, brink - 8.5); z = bar('The bar that sways', brink - 1, 12.6, gateY + 1.6, X5, 'north', 3, 2);
 const footY = r(gateY + .2), foot = isleFrom('south', 'The foot', PLATEAU, z - 1.8, footY, X5, 18, 14, 8), FIVE = r(X5 - 2.6);
 for (const s of [-1, 0, 1]) crate('wood', X5 + 1.9 * s, footY, foot.n + 3.4 + HOP / 2, 'For the board to burst'); // (a beat before the checkpoint)
-checkpoint(FIVE, footY, foot.n + 3.4, 'the foot'); torch(X5 + 5.4, footY, foot.s - 5); torch(X5 - 5.6, footY, foot.s - 7);
+checkpoint(X5, footY, foot.n + 3.4, 'the foot'); // (in the middle: left and right are equally near)
+ torch(X5 + 5.4, footY, foot.s - 5); torch(X5 - 5.6, footY, foot.s - 7);
 
 // COUNT FIVE (north), or go round. Left: a match to jump on, and a striped box where it throws him. A fuse burns for 180 steps and five
-// bounces take 195: on the fifth the bridge is there. Right: two slow lifts, and no hurry. The lifts are the quicker way, the match pays.
+// bounces take 195: on the fifth the bridge is there. Right: two broad, slow lifts, and no hurry. The lifts are the quicker way, the match pays.
 phrase('five', 'Count five');
 const COUNT = switchFor('count five'), match = r(foot.n - 4.8), striped = r(match - BOUNCE);
 crate('tnt', FIVE, footY + LEVEL_LID, match, 'The match'); crate('multihit', FIVE, footY + LEVEL_LID, striped, 'Count five'); crate('bang', FIVE - 1.9, footY + .1, match, 'The match: the !', { grp: COUNT });
@@ -348,7 +349,7 @@ over([FIVE, footY, match], [FIVE, footY, striped], 3, 2.6); for (const up of [1.
 crag(FIVE - 4.6, footY - .4, foot.n - 6); crag(FIVE - 4.2, footY - .4, foot.n - 14);
 const BROAD = 6.1, broad = { n: RIM[STONE].N * BROAD, s: RIM[STONE].S * BROAD }, balconyFront = r(bridgeEnd - .35), between = r((foot.n - balconyFront - 2 * (broad.n + broad.s)) / 3); // (broader stones than anywhere, and three gaps of the usual width)
 z = r(foot.n - between - broad.s); let ledge: Spot = [X5 + 3.8, footY, foot.n];
-[.8, 1.2].forEach((up, k) => { stone(`Slow lift ${k + 1}`, X5 + 3.8, footY + up, z, 'y', 1.5, k, { s: [BROAD, 4.6, BROAD] }); over(ledge, [X5 + 3.8, footY + up, z + broad.s]); ledge = [X5 + 3.8, footY + up, z - broad.n]; z = r(z - broad.n - between - broad.s); });
+[.6, .9].forEach((up, k) => { stone(`Slow lift ${k + 1}`, X5 + 3.8, footY + up, z, 'y', 1.2, k, { s: [BROAD, 4.6, BROAD] }); over(ledge, [X5 + 3.8, footY + up, z + broad.s]); ledge = [X5 + 3.8, footY + up, z - broad.n]; z = r(z - broad.n - between - broad.s); });
 // THE BALCONY: a parapet across the way, and to the right a shelf with a robot on it. Goods outwards: one Spin for the box it holds out,
 // and a beat later one for the robot, which goes through the five that hang behind the brink.
 const balconyY = r(footY + .3), balconyIn = isleFrom('south', 'The balcony: the way in', PLATEAU, balconyFront, balconyY, X5, 15, 15, 8), L5 = r(balconyIn.s - 13);
@@ -413,8 +414,8 @@ trail(wallY, [X7 + 1, wallIn.s - 2], [X7 + 3, wallIn.s - 4.6]); trail(wallY, [X7
 
 // ============================================================ THREE · THE WHEEL ==
 // THE SCALES (east): three stones, each half a round and a jump behind the one before it. From the top of one he hops, and the next is just as
-// low as it gets when he comes down on it. So here he stands and rides, five metres on each, four beats long, and has his hands free: one box
-// behind the way up of the first, two behind the second, three behind the third, a beat apart.
+// low as it gets when he comes down on it. So here he stands and rides, five metres on each, three to four beats long, and has his hands free: one box
+// behind the way up of the first, two behind the second, three behind the third, about a beat apart.
 // (The stones lie a step and a half nearer to the lens than his line. So he rides on their far side, with the boxes right behind his back: a Spin from the line takes them. Where they hung
 // for whoever steps back, a side view could not show him how far.)
 const NEARER = 1.5, ON_THE_LINE = 2.35; // metres; and from a stone's middle to its rim on that line
@@ -441,7 +442,7 @@ for (const k of [0, 1, 2, 3]) add({ t: 'mover', dkind: STONE, p: [WHEEL.x, WHEEL
 const eyeY = r(WHEEL.y - 1.2); add({ t: 'phasepad', dkind: 'nightphaserock', p: [WHEEL.x, eyeY, L7], s: [3.7, 2.2, 3.7], cycle: 8 * BEAT, beat: 0, phase: turn(8), grp: GR.moving, nm: 'The eye of the wheel' });
 add({ t: 'crystal', p: [WHEEL.x, eyeY, L7], nm: 'The crystal in the eye of the wheel' }); for (const s of [-1, 1]) crate('wood', WHEEL.x + .95 * s, eyeY + 1.2, L7 - 1.05, 'Two in the eye');
 for (const a of [170, 145, 120, 95, 70]) fruit(WHEEL.x + R * Math.cos(a * Math.PI / 180), WHEEL.y + R * Math.sin(a * Math.PI / 180) + .9, L7);
-// THE LANTERN: the ground ends at the right under a flame that can be seen from the hearth, and goes on into the picture. Two whirlers, a beat
+// THE LANTERN: the ground ends at the right under the tallest flame so far, and goes on into the picture. Two whirlers, a beat
 // apart and shut as he gets to them, each with a box beside it.
 const lanternY = r(WHEEL.y + 4), lanternQuay = isleFrom('west', 'The lantern: the quay', LONG, WHEEL.x + 8.6, lanternY, L7, 19.5, 10, 7), X9 = r(lanternQuay.e - 4.8);
 const lantern = isleFrom('south', 'The lantern', PLATEAU, L7 + 4, lanternY + LAP, X9, 13, 23, 9);
@@ -472,7 +473,7 @@ isle('The plank: a boulder', STONE, X9 - 3.4, lanternY + 2.4, plankIn.n - .8, 5,
 checkpoint(X9, lanternY, L9, 'the plank');
 torch(X9 - 5.4, lanternY, plankIn.s - 6); torch(X9 + 5.4, lanternY, L9 - 1.9, 1.5); brazier(X9 + 5, lanternY, L9 + 2.6); crag(plank.e - .6, lanternY - .2, L9 - 3.6);
 
-// THE ENCORE (east): lift, lift, a quick rock, a stone, a bar. Everything once more, two beats each.
+// THE ENCORE (east): lift, lift, a quick rock, a stone, a bar, a rope. Everything once more, two beats each.
 phrase('encore', 'The encore');
 foe('grunt', X9 + 7.6, lanternY + LAP, L9, 'The crab on the plank', { ...TO_AND_FRO, wake: 10 }); rowEast(X9 + 11.4, lanternY + LAP, L9, wood(3), 'Pins on the plank');
 x = r(plank.e + GAP + HALF.w); from = [plank.e, lanternY, L9];

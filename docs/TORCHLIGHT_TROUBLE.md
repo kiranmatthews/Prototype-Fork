@@ -9,15 +9,15 @@ Two rules hold it together:
 
 1. **The stones follow the runner.** Everything that moves goes round in the same eight beats, and in a row each stone runs one
    jump behind the one before it. On landing, the next stone is where the last one was at take-off. Whoever keeps running
-   never waits, whenever they set out.
+   goes through a row without waiting, whenever they set out.
 2. **The fire follows the runner.** TNT is lit with the feet, burns for three seconds and opens what lies ahead: a line of
    boxes behind the bars, a bridge that five bounces count in, a row of green lamps that goes off alongside.
 
 The last part puts both together in a wheel that can be ridden, with the crystal in its eye.
 
-The course goes about 900 m. A clean run takes the route bot 126 s, one with all 120 boxes and the crystal 194 s, and the
-stopwatch reads 98 s for the clean one (gold is 115 s). There are 12 checkpoints and 12 enemies; the bonus room (the Fuse Store,
-unchanged) holds 20 more boxes.
+The course goes about 880 m. A clean run takes the route bot @CLEAN@ s, one with all 120 boxes and the crystal @ALL@ s, and the
+stopwatch reads @WATCH@ s for the clean one (gold is 115 s). There are 12 checkpoints and 12 enemies; the bonus room (the Fuse
+Store, unchanged) holds 20 more boxes.
 
 ## One camera
 
@@ -50,35 +50,51 @@ How it is done, for whoever changes it:
   "lean over". It begins four metres before the brink, because the place where a bar is caught decides for the whole ride.
 - From the side nobody can see how deep a rock lies, so an unseen **groove** keeps the feet on the line (`groove`): one
   `wallpath` on either side, whose wide mouth on the first island narrows to the line before the brink. It has `glide`, so it
-  turns nobody back and takes no pace from a rider. The first island of such a leg is set back (`shore`), with rock behind the
-  line, so the brink is reached on a strip hardly wider than the groove. A trace of `ledgeAssist` keeps the hands on that line
-  too in a hang.
+  turns nobody back and takes no pace from a rider, and it ends a step before the far brink, so that nobody who turns back
+  there runs into it. The first island of such a leg is set back (`shore`), with rock behind the line, so the brink is reached
+  on a strip hardly wider than the groove. A trace of `ledgeAssist` keeps the hands on that line too in a hang.
 - Every distance comes from the rims of the real rocks (`RIM`), not from their boxes. In front of a bar stands a plateau: the
-  pointed end of a long island is a rail itself, and Grind takes hold of it first.
+  pointed end of a long island is a rail itself, and Grind takes hold of it first. Where his line still meets a rim at a
+  slant (the horn, the quay behind the bars, the stone before the swaying one) the rock has `edgeGrinding: false`.
+- The faces of the big rocks lean back under their tops. Where the floor would end before such a face does, another rock
+  goes on under it, or whoever runs against the face would drop behind the floor.
 
 `tools/test-torchlight-trouble.mjs` asserts all of this.
 
 ## The score
 
 A **beat** is 28 steps of the simulation (0.467 s), as at [the pier](PIER_PRESSURE.md): 4.2 m at a run. A jump and the run to
-the next one take two (8.4 m). Everything that moves has a round of eight; the wheel has sixteen. A rock that takes turns is
-there for four beats and gone for four, or two and two.
+the next one take two (8.4 m). Everything that moves has a round of eight; the wheel has sixteen.
 
 | # | Phrase | What is strung together | Beats |
 |---|---|---|---|
-| 1 | The snake (N) | the drum: two rocks beside the start take turns, a box on one, a life on the other, nothing to lose; stacks of one, two, three, a fire across from each; four stones that slide across the way, a box over the places where two of them turn back; the crab that is a ball, a wall of six, and four more boxes on the cliff | a Spin every 1, a landing every 2 |
+| 1 | The snake (N) | the drum: two rocks beside the start take turns, a box over one, a life over the other, nothing to lose; stacks of one, two, three, a fire across from each; four stones that slide across the way, all alike, so that running straight on is enough, a box over the places where two of them turn back; the crab that is a ball, a wall of six, and four more boxes on the cliff | a Spin every 1, a landing every 2 |
 | 2 | The swell (E) | five lifts, the third the highest, and the wave runs up them at a runner's pace; a life over the crest; a thorn on the quay, and the first TNT in a heap left of the way | a landing every 2 |
-| 3 | The zipper (N) | rocks side by side, one of them always there; a stone that stays, with a box of five hits to watch them by; then two single ones, which is the question: jump at the ghost | a landing every 2 |
-| 4 | The drawbridge (E) | TNT on the brink is the step up to three bars; it goes off during the ride, and the outlines behind the last bar become a line of five boxes: Grind, held on, takes them all. Over the doorway hangs a lintel of five more, whose `!` stands on the right post | 4 a bar |
-| 5 | The crossing (N) | out between the gate stones over two sliding stones and a bar that sways with them; three boxes for the board to burst | 2, 2, 5 |
-| 6 | Count five (N) | left: a match to jump on and a striped box where it throws the jumper; five bounces last as long as the fuse, and on the fifth the bridge is there. Right: two slow lifts | 3 a bounce, or 2 a stone |
-| 7 | Three ropes (E) | a robot, one Spin for the box in its arms and a beat later one for itself: it goes through the five behind the brink; then three ropes, and behind the far end of each swing something says when to let go: a box, a box, a hoverer. In the yard a tower to be eaten from the top | 1, then 5 a rope |
-| 8 | The nave (N) | rocks that take turns twice as fast, beside a row of ten green lamps with TNT at its head; the fuse runs alongside, out of reach, and on the stone that stays a gate of four stands ready; two lifts; a ring of fire with four boxes inside | a landing every 2 |
-| 9 | The scales (E) | three stones half a round and a jump apart: the next is just at its lowest on landing. Stand and ride, five metres on each, and take one, two, three boxes on the way up | 4 up, 1½ across |
-| 10 | The wheel (E) | four stones on a ring, on at the left, over the top, off at the right; in its eye two boxes and **the crystal**. Then two whirlers under the tallest flame | 4 to a stone |
+| 3 | The zipper (N) | three pairs of rocks that take turns and share the two metres in the middle: straight on is right whatever they do; a stone that stays, with a box of five hits to watch them by; then a single one, there for six beats and gone for two | a landing every 2 |
+| 4 | The drawbridge (E) | TNT on the brink is the step up to three bars; it goes off during the ride, and the outlines behind the last bar become a line of five boxes: Grind, held on, takes them all. Over the doorway hangs a lintel of five more, whose `!` stands on the right post | 3 a bar |
+| 5 | The crossing (N) | out between the gate stones over two sliding stones and a bar that sways with them; three boxes right across the way for the board to burst, and a beat after them the checkpoint | 2, 2, 3½ on the bar |
+| 6 | Count five (N) | left: a match to jump on and a striped box where it throws the jumper; five bounces last as long as the fuse, and on the fifth the bridge is there. Right: two broad, slow lifts | 1½ a bounce, or 2 a stone |
+| 7 | Three ropes (E) | a robot, one Spin for the box in its arms and a beat later one for itself: it goes through the five behind the brink; then three ropes, and behind the far end of each swing something says when to let go: a box, a box, a hoverer. In the yard a tower to be eaten from the top | 1 from Spin to Spin, 2½ to 4 a rope |
+| 8 | The nave (N) | a quick rock, a stone, a quick rock, a stone, beside a row of ten green lamps with TNT at its head; the fuse runs ahead and alongside, out of reach, and on the stone at the end a gate of four stands ready; two lifts | a landing every 2 |
+| 9 | The scales (E) | beside the way a ring of fire with four boxes inside; then three stones half a round and a jump apart: the next is just at its lowest on landing. Stand and ride, five metres on each, and Spin at one, two, three boxes behind the back on the way up | 3 to 4 up, 1½ across |
+| 10 | The wheel (E) | four stones on a ring, on at the left, over the top, off at the right; in its eye a rock that takes turns, two boxes and **the crystal**. Then two whirlers under the tallest flame | 4 to a stone, 8 to the next one that finds the eye there |
 | 11 | The long note (N) | one bar of 28 m that does not move, and a Spin on every beat: the `!`, then one, two, three boxes, the stacks of the beginning, and the buffer at the end | a Spin every 1 |
-| 12 | The encore (E) | the crab on a beam, where there is hardly a way round it; then lift, lift, rock, rock, bar, and one box to spin in flight | a landing every 2 |
-| 13 | The last fuse (N) | the last rope; a robot with a life in its arms. The second Spin sends it over the gap into the avenue: it lights the TNT there, and ten lamps go off, pair after pair, all the way to the stairs. The green `!`, the gate | 1 from Spin to Spin |
+| 12 | The encore (E) | the crab on a beam, where there is hardly a way round it; then lift, lift, quick rock, stone, bar, a box to stop the board, and the last rope, without a checkpoint in between | a landing every 2 |
+| 13 | The last fuse (N) | a robot with a life in its arms, in one line with the avenue behind it. The second Spin sends it over the gap: it lights the TNT there, and ten lamps go off, pair after pair, all the way to the stairs. The green `!`, the gate | 1 from Spin to Spin |
+
+**A question at a time.** The zipper's single rock, the nave's two and the encore's one ask the same: when do I go? Each stands
+alone between stones that stay, because from a rock that goes nobody has the time to look at the next one. They are there for
+three quarters of their round, and whoever goes when the ghost fills in is right every time. What changes is the speed: a round
+of eight beats, of four, and of four seen from a lift.
+
+**The clocks are set for whoever comes.** From the ropes on, every clean ride reaches a passage at the same beat, because the
+ropes bring it into step. `LATE` in the level holds one number per passage, the beats it runs behind the level's clock, so that
+the rope is in reach, the quick rock there and the wheel's stone on its way up when a clean ride arrives. Change the length of
+the way before one of them and its number has to be found again: `node tools/torchlight-trouble-bot.mjs --clocks` prints the beat
+at which rides reach each checkpoint and where they wait.
+
+**The fruit is the metronome**, as at the pier: over a gap between stones hang two, one touched at the take-off and one half a
+beat later. No stretch in a clean ride is without a take-off, a landing, a Spin or a grip for longer than five beats.
 
 ## The crate puzzles
 
@@ -88,17 +104,25 @@ there for four beats and gone for four, or two and two.
 - **Outlines are always in the picture before their `!` is**, and the `!` stands beside the way, never on it: it turns to steel
   and stays.
 - **Nothing is owed.** Every phrase can be passed without its puzzle: the bars without the TNT, the lifts beside the bridge that
-  counts, the nave without its fuse, the avenue on foot.
+  counts, the nave without its fuse, the scales without a Spin, the avenue on foot.
 - **Five hits last as long as a fuse** (195 steps against 180, and an outline is solid 15 after that). In a time trial a five-hit
   box breaks at the first hit; there the lifts beside it are the way, and the quicker one anyway.
 - **The crab is a ball twice**: before a wall of six, where there is room to go round it and half a metre off still takes most
   of them, and on the beam, where there is not.
 - **The lintel is taken from below**, with two jumps and a Spin in each. Its `!` is a jump and a double jump away, or one
   bounce off the turtle.
+- **A thrown enemy flies from the runner through the enemy**, at 42 m/s and up to a man's height, and breaks what lies within a
+  metre and a half of its path. So the robots stand where there is room for a second Spin before the brink, the last one in line
+  with its checkpoint, and the avenue lies 90 cm higher than the terrace, just where the robot flies by then.
 - **Lamps.** A Nitro takes the next one with it if that stands within 3.25 m, and a runner at the same distance. In the nave
   they stand 2.5 m apart and 5.6 m from the middle of the way: the rocks beside them are 2.5 m wide to either side, so nobody
-  on a rock is in reach. The avenue is wide in front and close behind, so that a robot thrown half a metre off still lights it.
-  Whoever does not want the fire goes over the TNT and two boxes, lid to lid, and is down 1.9 s after lighting it.
+  on a rock is in reach. The row begins beyond the yard's brink, or it would go off behind the runner's back. In the avenue
+  whoever does not want the fire goes over the TNT and two boxes, lid to lid, and is down 1.9 s after lighting it.
+- **The crystal** stands in the eye of the wheel, on a rock that is there for four beats and gone for four. The wheel brings a
+  stone every four, so every second one is the right one. Eye and stones are in the picture from the hearth: the choice is made
+  before getting on, not on the way.
+- **Within reach of the line.** What is to be spun on a leg seen from the side hangs at most a metre and a half behind the line,
+  for nobody can see there how far to step back. The scales lie nearer to the lens than the line for that.
 - **On a rope** the stick slides down and climbs. The boxes hang where a Spin finds them from its lower half.
 
 ## The fire
