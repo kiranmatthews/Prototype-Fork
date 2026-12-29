@@ -60,15 +60,25 @@ export function hands(p, level, plan, options = {}) {
     *jump(aim = { y: 1 }, steps = 3) { const w = typeof aim === 'function' ? aim : () => aim; for (let i = 0; i < steps; i++) yield { ...w(), jump: true }; for (let i = 0; i <= M.late; i++) yield w(); }, // (late hands: the press has to have come before he goes on)
     /** Until his feet are on something. */
     *land(aim = { y: 1 }, most = 300) { yield* M.until(i => i > 2 && p.grounded, aim, most, 'a landing'); },
+    /** The stick in the air. On his feet it is simply the way; on the board the speed he has is the speed he keeps, so he looks how long he will still be
+     * in the air, brakes to the pace that takes him there, and has that pace for the next throw as well. `floor`: how high the place lies that he wants to come down on. */
+    fly(x, z, floor) {
+      if (!p.freeSkate || p.grounded || floor === undefined) return M.toward(x, z, { full: .9 });
+      const f = p.axisF, dx = x - p.pos.x, dz = z - p.pos.z, along = dx * f.x + dz * f.z, side = -dx * f.z + dz * f.x, pace = Math.max(0, (p.lastVelX ?? 0) * f.x + (p.lastVelZ ?? 0) * f.z); let v = p.vVel, y = p.pos.y - floor, t = 0;
+      while ((y > 0 || v > 0) && t < 6) { v = Math.max(-52, v - (v > 0 ? 33 : 119) / 60); y += v / 60; t += 1 / 60; }
+      const want = Math.max(0, along) / Math.max(t, .05); return { x: clamp1(side / 1.2), y: pace > want * 1.05 + .3 ? -1 : pace < want - .3 ? 1 : 0 };
+    },
+    /** How high the floor or net is at a place, seen from up here. */
+    floorAt: (x, z) => p.queryGround(level, x - p.pos.x, z - p.pos.z, p.pos.y + 90)?.y,
     /** Come down on a net, wherever it is by then, and be thrown. `target()` is a world place [x, z]. */
     *net(target, { held = false, most = 420, plain = false, spin, spinAt } = {}) {
-      const last = p.trampolineLaunchId, ox = M.miss(.8), oz = M.miss(.8); let begun = -1; yield* M.until(() => p.trampolineLaunchId !== last, i => { const q = target(), x = q[0] + ox, z = q[1] + oz;
+      const last = p.trampolineLaunchId, ox = M.miss(.8), oz = M.miss(.8); let begun = -1, floor; yield* M.until(() => p.trampolineLaunchId !== last, i => { const q = target(), x = q[0] + ox, z = q[1] + oz; if (p.freeSkate && i % 12 === 0) floor = M.floorAt(x, z);
         // (`spinAt`: a Spin on the way down, begun as his feet pass that height: for a column of boxes)
-        if (spinAt !== undefined && begun < 0 && p.vVel < 0 && p.pos.y < spinAt) begun = i; if (begun >= 0) spin = begun / 60; return M.also({ ...(plain ? { x: M.toward(x, z).x, y: 1 } : M.toward(x, z, { full: .9 })), jump: held }, i, spin); }, most, 'the net');
+        if (spinAt !== undefined && begun < 0 && p.vVel < 0 && p.pos.y < spinAt) begun = i; if (begun >= 0) spin = begun / 60; return M.also({ ...(plain ? { x: M.toward(x, z).x, y: 1 } : M.fly(x, z, floor)), jump: held }, i, spin); }, most, 'the net');
       M.record?.(target());
     },
     /** Steer for a floor and stand on it. */
-    *down(target, { held = false, most = 420, spin } = {}) { yield* M.until(i => i > 2 && p.grounded, i => { const [x, z] = target(); return M.also({ ...M.toward(x, z, { full: .9 }), jump: held && p.vVel > 0 }, i, spin); }, most, 'the floor'); },
+    *down(target, { held = false, most = 420, spin } = {}) { const ox = M.miss(.8), oz = M.miss(.8); let floor; yield* M.until(i => i > 2 && p.grounded, i => { const [x, z] = target(); if (p.freeSkate && i % 12 === 0) floor = M.floorAt(x + ox, z + oz); return M.also({ ...M.fly(x + ox, z + oz, floor), jump: held && p.vVel > 0 }, i, spin); }, most, 'the floor'); },
     /** The same stick with a Spin in it, begun `at` seconds (one or several) into the move. */
     also: (want, i, at) => at === undefined ? want : [at].flat().some(t => i >= t * 60 && i < t * 60 + 4) ? { ...want, spin: true } : { ...want, spin: false },
     /** A Spin while he goes on with something else. */
