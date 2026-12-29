@@ -41,8 +41,9 @@ export function hands(p, level, plan, options = {}) {
     /** Run, fly or slide along a line `u(s)` until station `end`. On ice the stick is held over until his drift points at the line; anywhere else he simply goes there. */
     *go(end, u = 0, { spin, y = 1, ahead = 9, most = 900 } = {}) {
       const out = M.miss(.45), line = typeof u === 'function' ? q => u(q) + out : () => u + out;
-      yield* M.until(() => M.s >= end, () => {
+      let stood = 0; yield* M.until(() => M.s >= end, () => {
         const v = Math.hypot(p.lastVelX ?? 0, p.lastVelZ ?? 0); let w;
+        if (p.freeSkate && p.grounded && v < .3) { if (++stood > 15) { if (stood > 24) stood = 0; return { x: 0, y: 0 }; } } else stood = 0; // (a board that has come to rest moves again when the stick has been let go and pushed once more)
         if (p.grounded && p.groundHit?.slippy || p.freeSkate) {
           const look = Math.max(4, Math.min(ahead * 1.6, v * .7)), f = level.laneDirAt(p.pos.x, p.pos.y, p.pos.z) ?? { x: 0, z: -1 }, drift = v > .5 ? -p.lastVelX * f.z + p.lastVelZ * f.x : 0, off = line(M.s + look) - M.u - drift * (look / Math.max(v, 6));
           const x = Math.abs(off) < .25 ? 0 : clamp1(off / (v > 11 ? 1.5 : 3)); w = { x, y: Math.min(y, Math.sqrt(Math.max(.05, 1 - x * x))) };

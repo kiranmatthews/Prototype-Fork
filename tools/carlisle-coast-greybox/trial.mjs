@@ -37,6 +37,7 @@ export function trial({ player: p, level, CONST, makeInput }, course, options = 
     const first = run[0], place = start(first.id), [x, z] = plan.world(place + 4), near = level.checkpoints.map((k, i) => [i, Math.hypot(k.spawnPos.x - x, k.spawnPos.z - z)]).sort((a, b) => a[1] - b[1])[0];
     level.time = clock; p.respawn(level, true); level.time = clock; level.update(0);
     if (first.id !== 'foam' && near && near[1] < 16) { level.activateCheckpoint(level.checkpoints[near[0]], 0, 0, 0, 'silent'); p.respawn(level, false); }
+    if (options.watch) { level.setTimeTrial(true); p.ttActive = true; p.ttTime = p.ttFreeze = 0; } // (as if he had picked up the stopwatch)
     const b = hands(p, level, plan, { late, hand, held: !!options.hold, board: !!options.board, all: !!options.boxes, s: place }), deaths = p.totalDeaths, landings = [], row = [], broken = () => level.crates.filter(k => !k.alive && !k.metal && !k.metalBounce && !k.bang && !k.nitroBang).length + level.checkpoints.filter(k => k.active).length;
     const felt = []; let still0 = false, leapt = false, state = p.state; let frame = 0, prev = {}, queue = [], air = 0, still = 0, was = false, boxes = broken(), throws = p.trampolineLaunchId, foes = level.enemies.filter(e => e.alive).length; const before = boxes, start0 = log.length;
     b.record = target => { b.look(); landings.push(+Math.hypot(p.pos.x - target[0], p.pos.z - target[1]).toFixed(1)); };
@@ -66,11 +67,17 @@ export function trial({ player: p, level, CONST, makeInput }, course, options = 
         for (const want of clueless(options.clueless, options.seconds ?? 60)) { step(want); far = Math.max(far, b.s); if (p.totalDeaths !== dead || Math.hypot(b.s - anchor[0], b.u - anchor[1]) > 9) { dead = p.totalDeaths; anchor = [b.s, b.u, p.pos.y, frame]; } else if (frame - anchor[3] > worst[0]) worst = [frame - anchor[3], b.at()]; }
         row.push(`clueless ${options.clueless}: got ${(far - start(first.id)).toFixed(0)} m on, died ${p.totalDeaths - deaths} times, longest in one place ${(worst[0] / 60).toFixed(0)} s: ${worst[1]}`); out.push({ ok: true, id: first.id, far, worst: worst[0] / 60 }); say(row.at(-1)); continue;
       }
+      if (options.pattern !== undefined) { // the stick only ever forward, Jump held on this throw and not on that one: `pattern` is one bit a throw
+        const n = p.trampolineLaunchId, goal = plan.length > 0 ? course.slideAt(first.id) - 2 : 0; let k = 0;
+        for (let i = 0; i < 3600 && b.s < goal; i++) { k = p.trampolineLaunchId - n; step({ y: 1, jump: !p.grounded && !!(options.pattern >> k & 1) }); }
+        ok = b.s >= goal; row.push(`${first.id} ${options.pattern.toString(2).padStart(5, '0')} (the first throw is the last figure): ${ok ? `through after ${k} throws` : `stuck: ${b.at()}`}`); out.push({ ok, id: first.id }); if (!ok) say('FAIL ' + row.at(-1)); continue;
+      }
       for (const q of run) { const f = frame, a = air, r = still; for (const want of (options.crystal && q.crystal ? q.crystal : options.boxes && q.boxes ? q.boxes : q.ride)(b, marks[q.id])) step(want); row.push(`${q.id} ${((frame - f) / 60).toFixed(1)}s (air ${((air - a) / 60).toFixed(1)}, still ${((still - r) / 60).toFixed(1)})`);
         if (options.rhythm) { const l = [[f], ...felt.filter(k => k[0] > f), [frame]], gaps = l.slice(1).map((k, i) => [(k[0] - l[i][0]) / 60, l[i], k]).sort((x, y) => y[0] - x[0]); say(`   ${q.id.padEnd(9)} ${((l.length - 2) / ((frame - f) / 60)).toFixed(1)} accents a second, longest pauses: ${gaps.slice(0, 3).map(([t, x, y]) => `${t.toFixed(1)} s ${x[1] ? `after a ${x[1]} at ${x[2].toFixed(0)}` : 'at the start'}`).join(', ')}`); } }
-    } catch (e) { ok = false; row.push(e.message); if (!/came|died/.test(e.message)) row.push(e.stack); }
+    } catch (e) { ok = false; if (options.pattern !== undefined) { out.push({ ok, id: first.id }); say(`FAIL ${first.id} with ${options.pattern.toString(2).padStart(5, '0')}: ${e.message}`); continue; } row.push(e.message); if (!/came|died/.test(e.message)) row.push(e.stack); }
+    if (options.watch) row.push(` the watch shows ${Math.floor(p.ttTime / 60)}:${(p.ttTime % 60).toFixed(2).padStart(5, '0')}`);
     say(`${ok ? 'OK  ' : 'FAIL'} ${hand ? `hand ${options.seed}${hand.keys ? ' (keys)' : ''} ` : ''}clock ${clock.toFixed(2)}${late ? ` late ${late}` : ''}  ${row.join('  ')}  boxes ${broken() - before}/${level.totalCrates}${level.crystalPickup?.collected ? '  · the crystal' : ''}  landings ${landings.join(' ')}`);
-    out.push({ ok, id: run.map(q => q.id).join('+'), seconds: frame / 60, boxes: broken() - before, landings, log: log.slice(start0), left: options.left ? level.crates.filter(k => k.alive && !k.metal && !k.metalBounce && !k.bang && !k.nitroBang).map(k => { const v = k.mesh.position; return `${k.pending ? 'outline ' : ''}${v.x.toFixed(1)} ${v.y.toFixed(1)} ${v.z.toFixed(1)}`; }) : undefined });
+    out.push({ ok, id: run.map(q => q.id).join('+'), seconds: frame / 60, boxes: broken() - before, landings, log: log.slice(start0), passed: options.left ? level.checkpoints.filter(k => !k.active).map(k => k.spawnPos.toArray().map(v => v.toFixed(0)).join(' ')) : undefined, left: options.left ? level.crates.filter(k => k.alive && !k.metal && !k.metalBounce && !k.bang && !k.nitroBang).map(k => { const v = k.mesh.position; return `${k.pending ? 'outline ' : ''}${v.x.toFixed(1)} ${v.y.toFixed(1)} ${v.z.toFixed(1)}`; }) : undefined });
   }
   return out;
 }

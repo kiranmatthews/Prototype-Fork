@@ -21,7 +21,7 @@ export function build(c) {
   for (const [k, [s, y, u]] of Object.entries(m.nets)) needle(c, `Needle: ${k}`, s, u, y, k === 'long' ? .8 : 1);
 
   m.left = c.column(up[0], -1, { out: 3.6, nm: 'Left of the second needle' });
-  m.right = c.column(up[1], 1, { out: 3.2, kinds: ['wood', 'life', 'wood'], nm: 'Right of the long finger' }); c.box(m.right.s, m.right.u + 2.4, m.right.y + BOX, 'nitro', 'Behind the column');
+  m.right = c.column(up[1], 1, { out: 3.2, nm: 'Right of the long finger' }); c.box(m.right.s, m.right.u + 2.4, m.right.y + BOX, 'nitro', 'Behind the column');
   // What hovers is more than two metres out of the way of anybody who keeps to a line, whichever finger he comes from; whoever leans over to it a little and Spins throws it at the boxes behind. It hangs high and
   // well short of the needle: lower down, whoever left it alone would meet it again on his way up out of the net.
   const g = falling(c, fromLow, 26); m.gull = { s: g.s - .7, y: g.y, u: last[2] + 2.2, stand: last[2] + .5 };

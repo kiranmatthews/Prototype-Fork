@@ -89,7 +89,7 @@ export function* thrown(b, s, u = 0, { spinAt } = {}) { const n = b.p.trampoline
 export function* landed(b, s, u = 0, { spinAt } = {}) { const o = b.miss(.8), q = b.miss(.8); let k = -1;
   yield* b.until(i => i > 2 && b.p.grounded, i => { if (k < 0 && b.p.vVel < 0 && b.p.pos.y < spinAt) k = i; return { ...ahead(b, s + o, u + q), jump: b.held && b.p.vVel > 0, ...(k >= 0 ? { spin: i < k + 4 } : {}) }; }, 420, 'the floor'); b.record(b.plan.world(s, u)); }
 
-export function* ride(b, m) { yield* figure(b, m); yield* b.go(m.slide + 12, -.6); yield* b.go(m.end + 3, 2.4); }
+export function* ride(b, m) { yield* figure(b, m); yield* b.go(m.slide + 12, -.6); yield* b.go(m.rail[1] + 7, 2.4); yield* b.go(m.end + 3, 0); }
 function* figure(b, m, all) {
   const sling = () => b.spot(b.mover(NET, b.plan.world(m.sling, 0))), low = () => under(b, m.low, sling, 20, true, { from: m.sling - 1, then: () => under(b, m.third, () => b.plan.world(m.nest + 6, 0), 30, true) });
   yield* b.off(m.lip); yield* thrown(b, m.first);
@@ -110,5 +110,5 @@ export function* boxes(b, m) {
   yield* figure(b, m, true);
   yield* b.go(m.slide + 12, -.6);
   yield* b.until(() => b.p.state === 'grind' || b.s > m.rail[0] + 12, () => ({ ...b.to(b.s + 8, m.rail[2]), grind: true }), 200); yield* b.balance(() => b.s < m.slide + 41); yield* b.jump({ x: 1, grind: true });
-  yield* b.go(m.end + 3, 2.4);
+  yield* b.go(m.rail[1] + 7, 2.4); yield* b.go(m.end + 3, 0);
 }

@@ -1,6 +1,6 @@
 // 6 · BEACON CHIMNEY. Straight up to the lighthouse on five throws, ten metres higher on every one, and once and a quarter round it on the ice: the finale of act I.
 // The higher the net, the smaller: twelve metres the first, nine the last. Beside the third hovers a gull with boxes behind it. Off the last one he can lean left:
-// with a plain throw he comes down on the bell stand; with Jump held, as the skip in section 3 has taught him, on the crow's nest over it, where the crystal and a life are.
+// with a plain throw he comes down on the bell stand; with Jump held, as the skip in section 3 has taught him, on the crow's nest over it, where the crystal and one more box are.
 // From there it is one step down to the bell stand and another to the gallery, so that whoever wants everything takes it in one go.
 import { Body, C, Solid, n2, rad } from '../course.mjs';
 import { level, next, slideAt, start } from '../path.mjs';
@@ -32,7 +32,7 @@ export function build(c) {
   { const [x, z] = at(a + 109.7, -13.6), b = new Body('Bell stand · post', { group: c.group }); b.drum([x, -6, z], 1.6, .9, CROW + 9, 8, C.rock2); for (const [y, u] of [[BELL - 1.4, m.bell[1]], [CROW - 1.4, m.crow[1]]]) { const [p, q] = at(a + 106.5, u); b.box([(p + x) / 2, y, (q + z) / 2], [1, .8, Math.hypot(p - x, q - z) + 1], Math.atan2(p - x, q - z) * 180 / Math.PI, C.rock2); } c.put(b.emit({ castShadow: false })); }
   for (const e of [-.6, .6]) { const [x, z] = at(m.bell[0] + 1.5 + e, m.bell[1]); c.put({ t: 'crate', kind: 'wood', nm: 'On the bell stand', p: [n2(x), BELL, n2(z)] }); }
   { const [x, z] = at(...(m.crystal = [m.crow[0] - 3.4, m.crow[1]])); c.put({ t: 'crystal', nm: 'Crystal: over the lighthouse', p: [n2(x), CROW + .8, n2(z)] }); } // (at the near edge, or the platform would hide it from the steps, 80 m below)
-  { const [x, z] = at(...(m.life = [m.crow[0] + 2.4, m.crow[1]])); c.put({ t: 'crate', kind: 'life', nm: 'In the crow\'s nest', p: [n2(x), CROW, n2(z)] }); }
+  { const [x, z] = at(...(m.last = [m.crow[0] + 2.4, m.crow[1]])); c.put({ t: 'crate', kind: 'wood', nm: 'In the crow\'s nest', p: [n2(x), CROW, n2(z)] }); }
   { const [s, y, u] = m.nets[4], f = m.flights[4]; c.arc(s, y, u, m.crow[0], m.crow[1], f.bounce, { held: true, step: 20, skip: 2 }); }
 
   // The gallery: a deck with its corners cut off, a bridge, and the round deck about the lamp room inside the curl of the slide.
@@ -98,8 +98,8 @@ export function* crystal(b, m) {
   for (const [i, [s, , u = 0]] of m.nets.entries()) yield* b.net(() => b.plan.world(s, u), { held: i === 4 });
   yield* up(b, m); yield* back(b, m); yield* walk(b, m.at(m.slide - 5, 0)); yield* down(b, m);
 }
-/** On to the crow's nest, to the crystal and the life, and one step down to the bell stand. */
+/** On to the crow's nest, to the crystal and the box there, and one step down to the bell stand. */
 function* up(b, m) {
-  yield* b.down(() => m.at(m.crow[0] - 1, m.crow[1]), { held: true }); yield* walk(b, m.at(...m.crystal), .6); yield* walk(b, m.at(...m.life), 1.8);
+  yield* b.down(() => m.at(m.crow[0] - 1, m.crow[1]), { held: true }); yield* walk(b, m.at(...m.crystal), .6); yield* walk(b, m.at(...m.last), 1.8);
   yield* b.until(() => !b.p.grounded, () => b.toward(...m.at(m.bell[0], m.bell[1])), 200, 'the edge of the crow\'s nest'); yield* b.land(() => b.toward(...m.at(...m.bell)));
 }

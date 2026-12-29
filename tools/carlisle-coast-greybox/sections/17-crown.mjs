@@ -8,10 +8,10 @@ import { hash } from '../../ripcord-river-greybox/kit.mjs';
 import { ahead, thrown, under } from './16-rigging.mjs';
 
 export const id = 'crown';
-export function build(c) {
+export function build(c) { // (its checkpoint stands to the right of the middle: that is where the bend before it carries whoever comes from the rail at thirty metres a second)
   const a = start(id), top = level(id), slide = slideAt(id), end = next(id), out = level('home');
   const m = c.section(id, 'Broken crown', a, { lip: a + 15, one: a + 21, two: a + 43.5, first: [a + 55.5, a + 93], steel: a + 84.5, hang: a + 102, second: [a + 116, a + 156], nitro: a + 140, land: a + 158, slide, end });
-  c.deck('Crown quay', a, m.lip, 14, top, { color: C.rest }); c.check(a + 5, top, 'Broken crown'); c.lip(m.lip, 14, top);
+  c.deck('Crown quay', a, m.lip, 14, top, { color: C.rest }); c.check(a + 9, top, 'Broken crown', { p: c.p(a + 9, 1.7, top) }); c.lip(m.lip, 14, top);
 
   // All of it hangs over his head: until he is half way down the deck the camera looks up into the ring of towers, at the second net and at the cables.
   c.part('camnode', 'Look up into the crown', a + 4.5, 0, top + 1, { cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true, cameraFollowCourse: true, s: [34, 30, 19], yaw: c.yaw(a + 5), radius: 6, cameraPosition: c.p(a - 6, 0, top + 2), cameraTarget: c.p(a + 6, 0, top + 5), cameraFollowDistance: 13, cameraFollowTargetHeight: 6.2 });
@@ -64,7 +64,7 @@ export function scenery(c) {
     b.drum([x, -6, z], .85, .4, h + 8, 8, C.rock2); b.box([p, h, q], [Math.abs(mast - u(s)), .35, .35], yaw, C.rock); b.drum([e, h - .1, f], .5, .5, .55, 8, C.gold); });
   c.put(b.emit({ castShadow: false, scenerySolid: false, edgeGrinding: false }));
 }
-export function* ride(b, m) { yield* figure(b, m); yield* b.go(m.end + 3, -1); }
+export function* ride(b, m) { yield* figure(b, m); yield* b.go(m.end + 3, 0); }
 /** Along a cable: up on to it, over what stands on it, and off its end; or on along the nets under it, if he is not on it any more. */
 function* cable(b, m, k, u, low, goal, at, high) {
   if (yield* b.rail(() => b.plan.world(Math.max(m[k][0] + 5, b.s + 5), u(Math.max(m[k][0] + 5, b.s + 5))), { after: .5 })) {
@@ -88,4 +88,4 @@ function* over(b, at, high) {
   for (let i = 0; i < press + b.late; i++) { const lean = b.p.balance + b.p.balanceVel * .12; yield { x: i > press - 12 || Math.abs(lean) < .05 ? 0 : -Math.sign(lean), grind: i < 2, jump: i < press, spin: false }; }
   yield* b.until(i => i > 6 && b.p.state === 'grind' || b.p.grounded || b.p.isBailing, i => ({ grind: i > 5, spin: false }), 90);
 }
-export function* boxes(b, m) { yield* figure(b, m, true); yield* b.go(m.slide - 2, 1); yield* b.go(m.inside[0] + 1, 3.2); yield* b.go(m.end + 3, -1); }
+export function* boxes(b, m) { yield* figure(b, m, true); yield* b.go(m.slide - 2, 1); yield* b.go(m.inside[0] + 1, 3.2); yield* b.go(m.end + 3, 0); }

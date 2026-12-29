@@ -49,7 +49,8 @@ export function land(c) {
   for (const [x, z, r, h] of [[x1 + 430, z0 * .24, 62, 40], [x1 + 520, z0 * .3, 44, 26], [x1 + 470, z0 * .66, 80, 54]]) at.push([x, z, r, h]); // (three islands out at sea)
   for (let i = 0; i < at.length; i += 6) { const b = new Body('Far coast', { group: c.group }); for (const [x, z, r, h] of at.slice(i, i + 6)) rock(b, x, z, r, h, { cap: true, colour: C.rock2, foot: -4 }); show(c, b); }
 }
-/** Legs under every still deck and every slide, down into the sea, so that nothing floats and the eye has something to measure the height by.
+/** Legs under every still deck and every slide, down into the sea, so that nothing floats and the eye has something to measure the height by. A
+ * small deck stands on one: four would fill the picture before it.
  * None where another floor lies below. */
 export function trestles(c, { colour = C.rock2, every = 15 } = {}) {
   const laneAt = [...c.lane].sort((p, q) => p[0] - q[0]), height = s => { const i = laneAt.findIndex(q => q[0] >= s); if (i < 1) return laneAt.at(i < 0 ? -1 : 0)[1]; const [a, h] = laneAt[i - 1], [b, k] = laneAt[i]; return b - a < .01 ? k : h + (k - h) * (s - a) / (b - a); };
@@ -57,7 +58,7 @@ export function trestles(c, { colour = C.rock2, every = 15 } = {}) {
   const free = (x, z, y) => !way.some(([px, pz, h]) => h < y - 4 && Math.hypot(px - x, pz - z) < 8) && !nets.some(q => q.p[1] < y - 3 && Math.abs(q.p[0] - x) < q.s[0] / 2 + 2 && Math.abs(q.p[2] - z) < q.s[2] / 2 + 2);
   const legs = new Map(), body = s => { const i = Math.max(0, c.sections.filter(q => q.s <= s + .01).length - 1), id = c.sections[i]?.name ?? 'part'; if (!legs.has(id)) legs.set(id, new Body(`${id} · legs`, { group: c.group })); return legs.get(id); };
   const leg = (s, u, y, r) => { const [x, z] = c.plan.world(s, u); if (y < 3 || !free(x, z, y)) return; body(s).drum([x, -5, z], r * 1.5, r, y + 5, 6, colour); };
-  for (const { a, b, u, wide, under } of c.floors) { if (wide < 4 || b - a < 4) continue; const w = wide / 2 - .9, n = Math.max(1, Math.round((b - a - 1.8) / every)); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) leg(a + .9 + (b - a - 1.8) * i / n, u + e * w, under - .02, .42); }
+  for (const { a, b, u, wide, under } of c.floors) { if (wide < 4 || b - a < 4) continue; if (wide <= 10 && b - a <= 10) { leg((a + b) / 2, u, under - .02, .5); continue; } const w = wide / 2 - .9, n = Math.max(1, Math.round((b - a - 1.8) / every)); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) leg(a + .9 + (b - a - 1.8) * i / n, u + e * w, under - .02, .42); }
   for (const { a, b, y, wide, u } of c.slides) for (const s of range(a + every / 2, b - every / 2, every)) { const half = (typeof wide === 'function' ? wide(s) : wide) / 2 - .8, mid = typeof u === 'function' ? u(s) : u ?? 0; for (const e of [-1, 1]) leg(s, mid + e * half, y(s) - 2.4, .5); }
   for (const b of legs.values()) if (b.parts.length) show(c, b);
 }

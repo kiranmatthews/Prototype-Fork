@@ -17,8 +17,8 @@ export function build(c) {
   m.flights = c.nets('Surf sockets', m.nets, { last: [m.land + 4, high, 0] });
   // The dark nets, one across from the third net and one across from the fourth. The first throws him on to the fourth net, the second straight up on to the terrace: it ends far enough
   // before the terrace that nobody rises against the underside of it.
-  m.low = [[a + 49.8, 9, -5.4, 40], [a + 66, 14, 5.4, 44]];
-  for (const [i, [s, y, u, bounce]] of m.low.entries()) c.net(`Dark net of the surf sockets · ${i + 1}`, s, y, { u, wide: 11.5, long: 17, bounce, low: true });
+  m.low = [[a + 48.9, 9, -5.4, 40, 18.8], [a + 66, 14, 5.4, 44, 17]]; // (the first reaches back under the net before it: whoever comes from the rail of the slide on his board flies four metres further)
+  for (const [i, [s, y, u, bounce, long]] of m.low.entries()) c.net(`Dark net of the surf sockets · ${i + 1}`, s, y, { u, wide: 11.5, long, bounce, low: true });
   m.wide = c.column(m.flights[1], 1, { out: 3.1, up: 8, nm: 'Outside the third net' });
 
   // The terrace: a walker with skittles behind him, two metres to the left, so that from where he lands the arrow up to the rock stands clear beside them.

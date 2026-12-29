@@ -37,7 +37,7 @@ export function build(c) {
   // On from the left pair a rail with three boxes. It lies a hand's breadth over the ice, so whoever only slides across it notices nothing; and it puts everybody who catches it on his board, at a board's pace: so
   // whoever has lost that on the way down from the mast gets it back here.
   m.rail = [at + 88, at + 111, -2.8]; c.goldCable('Harbour rail', range(m.rail[0], m.rail[1], 3.5).map(s => [s, m.rail[2], y1(s) + .25])); for (const d of [9, 14, 19]) c.box(m.rail[0] + d, m.rail[2], y1(m.rail[0] + d) + .25, 'wood', 'On the harbour rail');
-  m.gate = at + 152; for (const e of [-1, 1]) c.row(m.gate, e * 2.8, y1(m.gate), ['nitro', 'nitro'], { nm: 'Last green gate' }); // (three metres and a half between them: narrower than any before, with a line of fruit down the middle to aim by)
+  m.gate = at + 152; for (const e of [-1, 1]) c.row(m.gate, e * 3.1, y1(m.gate), ['nitro', 'nitro'], { nm: 'Last green gate' }); // (just under four metres between them, at thirty metres a second: narrower than any before, with a line of fruit down the middle to aim by)
   c.fruitLine([[26, 0], [34, .5], [42, 1], [56, .9], [64, .1], [72, -.6], [79, -1], [91, -1], [99, -.6], [107, -.2], [115, 0], [124, 0], [132, 0], [142, 0], [152, 0], [162, 0]].map(([s, u]) => [at + s, u, y1(at + s)]), 'Down the home run');
   // Dry floor, somebody in front of a full rack, and the last net.
   c.deck('Fish pier', m.pier, m.lip3, 16, HARBOUR); c.lip(m.lip3, 16, HARBOUR);
