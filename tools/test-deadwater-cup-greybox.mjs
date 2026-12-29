@@ -65,7 +65,8 @@ if (!args.includes('--data')) await withPark(data, async park => {
     // ---- where he starts: on the ground, on his board, at rest
     check(player.grounded && player.freeSkate, 'he starts on the ground and on his board');
     check(!!level.parkSurfaces && !!level.parkRideSources && !!level.meshCopings, 'the board has the park\'s rules: its ground, its copings and its water');
-    const walls = new Set(parts.filter(c => c.vert).map(c => `${c.grp ?? 0}:${c.nm}`)), taken = new Set(level.groundMeshes.filter(mesh => mesh.userData.authoredVertMesh && !walls.has(mesh.name)).map(mesh => mesh.name));
+    // (the storm drain's rounded banks are ridden: a wall is what they are to the board, up to where they stand upright)
+    const walls = new Set(parts.filter(c => c.vert).map(c => `${c.grp ?? 0}:${c.nm}`)), taken = new Set(level.groundMeshes.filter(mesh => mesh.userData.authoredVertMesh && !walls.has(mesh.name) && !/:Drain$/.test(mesh.name)).map(mesh => mesh.name));
     check(!taken.size, `bodies the board takes for a ride wall that are none (put them down with \`rock: true\`): ${[...taken].slice(0, 12).join(', ')}`);
   }
   for (const part of only ?? []) check(ridden.some(line => line.name.toLowerCase().includes(part)), `no line is called "${part}"`); if (district && !ridden.length) check(false, `no district is called "${district}"`);
@@ -107,9 +108,10 @@ if (!args.includes('--data')) await withPark(data, async park => {
     console.log(`BREAKS ${wrecks.things.length} things: ${[...kinds].map(([k, n]) => `${n} ${k}`).join(', ')}. Tried: ${tried}. Nobody can be put on, or sent into: ${left.join(', ')}`); level.reset(true);
   }
 
-  // ---- whoever falls into the sea gets out of it, at the beach and at the ruin
-  if (whole) for (const [where, from, to, least] of [['the beach', [-70, sea - .1, -14], [-70, 40], sea + 1.2], ['the Slab', [34, sea - .1, -70], [20, -84], sea + 1.5]]) {
-    const { end } = ride(park, { pos: from, onFoot: true, seconds: 14, stop: ({ row }) => row.grounded && row.y > least, control: ({ t, p }) => ({ world: [to[0] - p.pos.x, to[1] - p.pos.z], jump: t % 1.2 < .12 }) });
+  // ---- whoever falls into the sea gets out of it
+  // (he swims, and does not hop: to the place under water where a way out begins, and on up it)
+  if (whole) for (const [where, from, way, least] of [['the beach', [-70, sea - .1, -14], [[-70, 40]], sea + 1.2], ['the plank beside the ship', [44, sea - .1, -128], [[37.4, -136.6], [36.8, -130], [36.8, -108]], sea + 8.5], ['the western plank', [-34, sea - .1, -152], [[-34, -143], [-34, -136], [-34, -128], [-34, -108]], sea + 8.5]]) {
+    level.reset(true); let k = 0; const { end } = ride(park, { pos: from, onFoot: true, seconds: 16, stop: ({ row }) => row.grounded && row.y > least, control: ({ p }) => { if (k + 1 < way.length && Math.hypot(way[k][0] - p.pos.x, way[k][1] - p.pos.z) < 1) k++; return { world: [way[k][0] - p.pos.x, way[k][1] - p.pos.z] }; } });
     check(end.grounded && end.y > least, `he does not get out of the sea at ${where}: he is at (${[end.x, end.y, end.z].map(v => v.toFixed(1)).join(', ')})`);
   }
 }, ID);

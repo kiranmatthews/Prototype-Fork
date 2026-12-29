@@ -672,9 +672,9 @@ function rigging(z: Zone): void {
   sheeted(z, 'Mast road', C.curve([way(-.13, top - .04), way(-.07, top + .05), way(.02, top + .1), way(.8, h(bq) + .34), way(.94, h(bq) + .12), way(1.03, h(bq + .5) - .03)]), 3.7);
   // ... AND THE PLANKS, up out of the water, one on either side of her: nobody goes this way of his own will
   // (the sea leaves itself out under whatever comes up out of it: so a plank's foot is a part of its own)
-  for (const [name, x, out, q0] of [['The plank', 36.8, -138.1, -135.4], ['The other plank', -34, -141, -138.6]] as const) { const q1 = -116, y = (q: number): number => C.lerp(wash + .02, h(q1) + .07, (q - q0) / (q1 - q0));
-    // (the western one goes down into the sea: whoever swims at it comes up on it)
-    sheeted(z, `${name}, foot`, C.curve(x < 0 ? [[x, SEA - 2.3, -143.4], [x, y(q0 + 4.6), q0 + 4.6]] : [[x, wash + .02, out], [x, wash + .02, q0], [x, y(q0 + 4.6), q0 + 4.6]]), 3.6); sheeted(z, name, C.curve([[x, y(q0 + 4.6), q0 + 4.6], [x, h(q1) + .07, q1], [x, h(-114.6) - .03, -114.6]]), 3.6); }
+  for (const [name, x, out, q0] of [['The plank', 36.8, -137.2, -135.4], ['The other plank', -34, -143.4, -138.6]] as const) { const q1 = -116, y = (q: number): number => C.lerp(wash + .02, h(q1) + .07, (q - q0) / (q1 - q0));
+    // (its foot lies two metres down: whoever swims at it from the sea's side comes up on it)
+    sheeted(z, `${name}, foot`, C.curve([[x, SEA - 2.3, out], [x, y(q0 + 4.6), q0 + 4.6]]), 3.6); sheeted(z, name, C.curve([[x, y(q0 + 4.6), q0 + 4.6], [x, h(q1) + .07, q1], [x, h(-114.6) - .03, -114.6]]), 3.6); }
   // THE HAWSER. The wire ends at the yard. But whoever holds on flies six metres and is caught again by a yellow pipe, which the skaters have bent by hand and set up on poles in the sea: it takes him
   // round her bow, along her weather side, over her deck behind the Turn, and throws him off on to the mast. So it is one ride from the top of the hill to the ship, and home
   { const round = (x: number, q: number, r: number, from: number, to: number, n: number): Point[] => row(n + 1, i => { const a = C.lerp(from, to, i / n) * RAD; return [x + Math.cos(a) * r, 0, q + Math.sin(a) * r]; }),
