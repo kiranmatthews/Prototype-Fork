@@ -71,7 +71,8 @@ export const HEAD: Curve = C.plot(...broken([-60, -80], [-10, -78], { ...HY, see
 export const oval = (x: number, z: number, a: number, b: number, y: (x: number, z: number) => number, n = 16, seed = 1): Curve => { const roll = rolls(seed * 13 + 5); return { closed: true, points: Array.from({ length: n }, (_, i) => { const q = i / n * Math.PI * 2, r = .86 + roll() * .28, px = x + Math.cos(q) * a * r, pz = z + Math.sin(q) * b * r; return [px, y(px, pz), pz] as Point; }) }; };
 export const square = (x0: number, z0: number, x1: number, z1: number, y: (x: number, z: number) => number): Curve => ({ closed: true, points: ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(([x, z]) => [x, y(x, z), z] as Point) });
 export const HOLES = [oval(25, -36, 3.4, 3.2, deckY, 13, 2), oval(-20, -40, 4.6, 3, deckY, 14, 3), oval(-68, -31, 4.2, 3, deckY, 13, 4), oval(41.6, 3.4, 2.8, 2.4, deckY, 12, 6)], TRAPS = [square(34.4, -11.5, 44.4, -3, deckY)];
-export const PIT = oval(0, -97, 6.2, 7.2, head, 22, 9), PANELS = [-8.6, 0, 8.6].map(x => square(x - 4, -89, x + 4, -80.8, head)), PITFLOOR = -7.6;
+/** What lies open under the ballroom, the bowl and the way out of it: no pile stands there. */
+export const PIT = square(-14.4, -106.4, 15, -78.4, head);
 export const groundAt = (x: number, z: number): number => z > WALL ? 0 : C.inside(DECK, x, z) ? (FIELD(x, z) < 0 ? bed(x, z) : deckY(x, z)) : C.inside(HEAD, x, z) ? head(x, z) : z > -14 && Math.abs(x) < 118 ? beach(x, z) : SEA - 1.6;
 
 // ---- THE LONG LINES ----------------------------------------------------------------------------------------------------------------

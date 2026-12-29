@@ -92,12 +92,13 @@ z.wreck('Mast', { does: 'topples', pivot: [-44, 0, -34], from: { turn: 82 }, zon
 | Rule | What it does |
 |---|---|
 | `gives` | Creaks for `hold` seconds after he first stands on it or grinds it, then falls board by board. `back` seconds later, when he is 11 m away, it rises again in ghost green |
-| `smashes` | He bursts through at `speed` or more and loses none. To anyone slower it is a wall |
+| `smashes` | He bursts through at `speed` or more and loses none, also through what only his head would meet. To anyone slower it is a wall |
 | `topples` | Stands as `from` says until he is in its `zone`, trembles for `hold`, comes down in `seconds`, and is solid from then on; its rails can be ground only while it lies. It stands up again after `back` seconds, when he is away |
-| `turns`, `swings`, `floats` | Carry whoever is on them. A swing that `knocks` throws whoever it meets off his board |
+| `turns`, `swings`, `floats` | Carry whoever is on them. A swing that `knocks` throws whoever it meets off his board, and then goes through him for three seconds, so that he can get away |
 | `circles` | Goes round its `hub` once in `every` seconds and stays upright: a tub of a big wheel, which is a lift. Tubs that follow one another are things of their own with a `late` each |
 | `slams` | Hangs as `from` says, trembles for `warn` seconds, comes down in `fall` seconds just as its `beat` begins, lies there while the beat is on (then it is a floor), and is lifted in `lift` seconds. A large one takes 1 to 1.5 s to fall |
-| `blows` | A blowhole: on its beat the swell comes up through it as a spout and throws him up: 18 m/s lifts a board 4.8 m, 24 some 8.7, 30 some 13.6 |
+| `blows` | A blowhole: on its beat the swell comes up through it as a spout and throws him up: 18 m/s lifts a board 4.8 m, 24 some 8.7, 30 some 13.6. `aside` pushes whoever only stands on it, so that he does not fall back down the hole he came up through: that hole's rim has to be more than half a second and less than one of that push away |
+| `watches` | Eyes that follow him: a pupil that turns about the middle of its ball, or slides over a flat one. It is only seen |
 
 - Things are made of decks, slopes, boxes and rails: no transitions, no copings. Pivot and zone are given where they are in the level.
 - **What is loose must look loose**: boards of its own, crooked, pale. A sound deck is one flat surface with its boards painted on.
@@ -197,7 +198,8 @@ Measured on the real `Player` and `Level`.
 | Coping where a wall runs out | Ends where the wall is lower than 1 m |
 | Kerb, step | 0.25 m is rolled over. More is a wall |
 | Stairs | Down at any speed. Up on the board only with treads of 0.8 m or more |
-| Kicker | Lip of 35° or less |
+| Kicker | Lip of 35° or less. Leave the top 0.7 m of its end panel unfelt where people take off at 30 and more: now and then its back stops them |
+| Side of a slope | Seen only (`solid: false`), leaned out by 12° or more, or cut every 3 m: see below |
 | Landing zones | No grind line within 2 m of where people land without grinding |
 | Rail or ledge | Caught from up to 1.7 m to the side. 12 to 15 m of clear ground behind its end |
 | Pad to land on | 3 m wide or more |
@@ -222,6 +224,10 @@ Measured on the real `Player` and `Level`.
 | Foot of a roll-in | 3 m drop: 20; 6 m: 25; 9 m: 29; 12 m: 30 |
 | Lost on the flat | With the stick held forward 0.5 every 10 m up to 23, 2 every 10 m above that. With the stick let go 2 to 2.5 in the first 10 m from 19 to 23, 4 from 30 |
 
+**A face steeper than about 78° is a wall as high as its highest corner**, all along each of its triangles. So the upright side of a ramp, a strip
+of ply or a plate that lies on a slope stops whoever rides close to its edge wherever that triangle's far corner is more than 0.25 m over his
+wheels, even if the side is hidden under the surface he is on. What lies on a slope has a felt top and a felt underside; its sides are for the eye.
+
 A full ollie is 1.78 m high and reaches 7.5 m at 12, 9.9 at 16, 11.8 at 19. Rolling off an edge gives no height. A drop of up
 to 22 m is landed. Turning right round takes 7 m of width at 12, 11 at 16, 17 at 19 and 32 at 23.
 
@@ -229,8 +235,8 @@ to 22 m is landed. Turning right round takes 7 m of width at 12, 11 at 16, 17 at
 
 One mesh holds 4,096 corners and 4,096 triangles; the plan cuts larger ones by itself. A triangle costs about 30 characters of
 level data; `tools/check-toon-park.mjs` complains from 6 million characters and 4,000 parts. The browser keeps the owner's edited
-levels packed when they do not fit (a park to about a seventh of its size), but every edit writes all of it out. Floors need few triangles: `spacing` 5 to 8 on the flat, 2 to 3 in
-bowls.
+levels packed when they do not fit (a park to about a seventh of its size), but every edit writes all of it out. Floors need few
+triangles: `spacing` 5 to 8 on the flat, 2 to 3 in bowls.
 
 Keep every ridden floor above the sea. The sea is drawn at its height under the whole park, bowls included.
 A park's ground is a skin, hollow underneath. List where it is hollow over the water as `toonPark.land`, a few metres inside

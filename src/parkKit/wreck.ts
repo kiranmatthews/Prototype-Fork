@@ -43,6 +43,9 @@ export type WreckRule = {
   | { does: 'blows'; up: number; high?: number; aside?: readonly [east: number, south: number]; beat: WreckBeat }
   /** It lies on water: it heaves so many metres and rocks so many degrees, and goes down a little where he stands. */
   | { does: 'floats'; heave?: number; tilt?: number; every?: number; late?: number }
+  /** Eyes that follow him. By itself it looks to `looks`, as it was drawn; it turns about its pivot after him, no more than so many degrees to its sides and so many up and down
+   * (a pupil on a ball: the pivot is the middle of the ball), or slides so many metres (one that is flat). It is only seen: what is felt of it stays where it is. */
+  | { does: 'watches'; looks: Vec; turn: readonly [aside: number, over: number]; slide?: undefined } | { does: 'watches'; looks: Vec; slide: readonly [aside: number, over: number]; turn?: undefined }
 );
 export type WreckKind = WreckRule['does'];
 
@@ -66,6 +69,7 @@ const shaped = (v: unknown, must: Record<string, Check>, may: Record<string, Che
 };
 const seconds: Check = v => finite(v, 0, 600), pose: Check = v => shaped(v, {}, { turn: t => finite(t, -360, 360), axis, move: m => vector(m, 400) }) && Object.keys(v as object).length > 0;
 const beat: Check = v => shaped(v, { every: s => finite(s, .5, 120), on: s => finite(s, .05, 120) }, { late: s => finite(s, -120, 120) }) && (v as WreckBeat).on < (v as WreckBeat).every;
+const pair = (v: unknown, most: number): boolean => Array.isArray(v) && v.length === 2 && v.every(n => finite(n, 0, most));
 const zone: Check = v => Array.isArray(v) && (v.length === 6 || v.length === 7) && v.every(n => finite(n, -400, 400)) && v.slice(3, 6).every(n => n >= .5);
 const RULES: Readonly<Record<WreckKind, readonly [must: Record<string, Check>, may?: Record<string, Check>]>> = {
   gives: [{}, { hold: seconds, back: seconds }],
@@ -76,11 +80,13 @@ const RULES: Readonly<Record<WreckKind, readonly [must: Record<string, Check>, m
   swings: [{ angle: v => finite(v, 0, 170), every: v => finite(v, .5, 120) }, { axis, late: v => finite(v, -120, 120), knocks: v => typeof v === 'boolean' }],
   slams: [{ from: pose, beat }, { warn: seconds, fall: v => finite(v, .05, 10), lift: v => finite(v, .1, 30) }],
   blows: [{ up: v => finite(v, 1, 60), beat }, { high: v => finite(v, .2, 30), aside: v => Array.isArray(v) && v.length === 2 && v.every(n => finite(n, -20, 20)) }],
+  watches: [{ looks: axis }, { turn: v => pair(v, 80), slide: v => pair(v, 5) }],
   floats: [{}, { heave: v => finite(v, 0, 5), tilt: v => finite(v, 0, 30), every: v => finite(v, .5, 120), late: v => finite(v, -120, 120) }],
 };
 export const validWreckRule = (value: unknown): value is WreckRule => {
   const does = (value as { does?: unknown } | null)?.does, rule = typeof does === 'string' && Object.prototype.hasOwnProperty.call(RULES, does) ? RULES[does as WreckKind] : null;
-  return rule !== null && shaped(value, { does: () => true, ...rule[0] }, { pivot: v => vector(v, 1e4), ...rule[1] });
+  return rule !== null && shaped(value, { does: () => true, ...rule[0] }, { pivot: v => vector(v, 1e4), ...rule[1] }) &&
+    (does !== 'watches' || ('turn' in (value as object)) !== ('slide' in (value as object))); // (it does the one or the other)
 };
 export const validWreckPart = (value: unknown): value is WreckPart =>
   shaped(value, { of: v => typeof v === 'string' && v.length > 0 && v.length <= 80 }, { rule: validWreckRule, copy: v => Number.isSafeInteger(v) && finite(v, 0, 1000) });

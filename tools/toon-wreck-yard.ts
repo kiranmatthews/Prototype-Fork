@@ -2,7 +2,7 @@
 import { looseBoards, nailedBoards, board } from '../src/parkKit/boards';
 import { circle, curve, plot, straight } from '../src/parkKit/curves';
 import { ParkPlan, rectangle } from '../src/parkKit/plan';
-import { cutout, moved } from '../src/parkKit/shapes';
+import { cutout, disc, moved } from '../src/parkKit/shapes';
 import { tube } from '../src/parkKit/surfaces';
 
 export const YARD_SEA = -8;
@@ -34,6 +34,9 @@ export default function yard() {
   z.wreck('Ring', { does: 'swings', angle: 10, every: 4.2, pivot: [32, 14, 0], axis: [0, 0, 1], knocks: true }, w => w.put('Ring', 'red', tube(curve(Array.from({ length: 24 }, (_, i): [number, number, number] => [32 + 4.5 * Math.cos(i / 12 * Math.PI), 3.2 + 4.5 * Math.sin(i / 12 * Math.PI), 0]), { closed: true }), .3, 3)));
   z.wreck('Bell', { does: 'swings', angle: 24, every: 5.6, pivot: [17, 9, 14], axis: [0, 0, 1], knocks: true }, w => w.turned('Bell', 'iron', [17, 14], [[0, 4.1], [.9, 3.9], [1.3, 2.7], [1.7, 1.1], [1.5, 1.1], [1.1, 2.6], [0, 3.6]], { sides: 14 }));
   z.wreck('Notice', { does: 'smashes', speed: 7, back: 10 }, w => { for (const y of [1.7, 2.1]) board(w, 'Notice', { top: 'timber-white' }, [13, y, -30], [19, y, -30], .3, .06, { closed: true }); });
+  // two eyes: one flat on a wall, that slides, and one on a ball in the deck, that turns
+  z.wreck('Flat eye', { does: 'watches', pivot: [-20, 2, -60], looks: [0, 0, 1], slide: [.3, .1] }, w => w.put('Pupil', 'night', disc([-20, 2, -59.9], [0, 0, 1], .3, .05, 8), { solid: false }));
+  z.wreck('Ball eye', { does: 'watches', pivot: [-10, -2, -50], looks: [0, 1, 0], turn: [12, 4] }, w => w.put('Pupil', 'night', disc([-10, 1, -50], [0, 1, 0], .5, .05, 8), { solid: false }));
   // a loose floor as high as one can hang from
   z.wreck('Loft', { does: 'gives', hold: 1.2, back: 6 }, w => looseBoards(w, 'Loft', curve([[20, 3, 40], [20, 3, 50]]), 8, { beams: false, slab: .6 }));
   // two tubs of a big wheel: up from the deck and down again

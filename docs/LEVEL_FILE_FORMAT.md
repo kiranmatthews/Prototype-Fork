@@ -133,7 +133,7 @@ picked, moved, saved and exported like any others:
   else shows).
 - **What gives way, moves or hurts.** A painted mesh or a rail may carry `wreck: { "of": "name" }`: all parts of a group that name the same
   thing are one thing, and one of its meshes adds `"rule": { "does": …, "pivot": [x, y, z], … }`, which says what it does (`gives`, `smashes`,
-  `topples`, `turns`, `circles`, `swings`, `slams`, `blows` or `floats`; the fields of each are in [`src/parkKit/wreck.ts`](../src/parkKit/wreck.ts), and
+  `topples`, `turns`, `circles`, `swings`, `slams`, `blows`, `floats` or `watches`; the fields of each are in [`src/parkKit/wreck.ts`](../src/parkKit/wreck.ts), and
   [the park kit](PARK_KIT.md) tells how to use them). The pivot is counted from that mesh's own `p`; a `zone` or a `hub` from the pivot. A thing whose
   meshes have `copies` is a thing of its own in each place; a rail then says which with `copy` (0 is the first). It is drawn where it comes to lie or
   to land, and a part of it is ground, wall or line only while it is there. Not on a coping, a `vert: true` wall, or anything `outOfBounds` or `lethal`, and

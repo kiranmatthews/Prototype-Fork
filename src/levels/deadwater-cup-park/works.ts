@@ -5,6 +5,7 @@ import type { FillOptions } from '../../parkKit/fill';
 import type { PutOptions, Zone } from '../../parkKit/plan';
 import { ball, beam, disc, flipped, space } from '../../parkKit/shapes';
 import { ground, section, surface, merge, tube, type Rib } from '../../parkKit/surfaces';
+import { net } from '../../parkKit/wave';
 import { FELT, SEEN, type Prop } from './props/props';
 import type { Site } from './site';
 
@@ -48,7 +49,8 @@ export function tentacle(z: Zone, name: string, along: Curve | readonly XYZ[], o
   const total = at[at.length - 1], R = (t: number): number => C.lerp(thick, tip, t ** taper), way = (i: number): [number, number, number] => unit(minus(p[Math.min(p.length - 1, i + 1)], p[Math.max(0, i - 1)]));
   const inner = (q: Point, t: number, d: XYZ): [number, number, number] => { const h = minus(typeof holds === 'function' ? holds(q, t) : holds, q); return unit(plus(h, d, -dot(h, d))); };
   z.put(name, skin, tube(line, (_t, _q, i) => R(at[i] / total), sides), SEEN);
-  z.put(`${name}, belly`, belly, tube(C.curve(p.map((q, i) => plus(q, inner(q, at[i] / total, way(i)), R(at[i] / total) * .34))), (_t, _q, i) => R(at[i] / total) * .78, Math.max(6, sides - 2)), SEEN);
+  // (its belly is a band laid over it that dives in under the skin at both edges: two rounds of nearly one size would lie in one plane here and there, and flicker)
+  z.put(`${name}, belly`, belly, net(([[-49, .86], [-43, 1.02], [-27, 1.03], [0, 1.08], [27, 1.03], [43, 1.02], [49, .86]] as const).map(([a, k]) => p.map((q, i): Point => { const d = way(i), t = at[i] / total, n = inner(q, t, d), r = R(t) * k; return plus(plus(q, n, r * Math.cos(a * RAD)), cross(d, n), r * Math.sin(a * RAD)); })), 1, (c, r) => [c, at[r]]), SEEN);
   if (suckers !== false) {
     const cups = surface(), rims = surface();
     for (let s = R(0) * .9; s < total - R(1) * 2;) {

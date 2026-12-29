@@ -548,7 +548,7 @@ function witch(z: Zone): void {
     drum('Witch', 'castle', FIGURE.slice(0, 6)); drum('Witch', 'castle-dark', FIGURE.slice(5));
     drum('Witch hat', 'castle-roof', [[28.3, 4.55], [28.9, 4.5], [30, 2.75], [33, 1.95], [36.4, 1.02], [TIP - .3, .1]]);
     w.put('Witch hat', 'timber-dark', sheet([[28.6, 2.9], [28.3, 4.55]].map(([h, r]) => Array.from({ length: n + 1 }, (_, i) => round(h, i / n * 360, r))), ALONG.map(v => -v) as unknown as XYZ),
-        SEEN); drum('Witch hat', 'door-orange', [[29.96, 2.86], [31.3, 2.5]]);
+        SEEN); drum('Witch hat', 'door-orange', [[29.9, 3.0], [31.3, 2.56]]);
     // her face: two windows with a light on, a nose, one tooth
     const on = (h: number, q: number, out: number): Point => round(h, q, girth(h), out),
       patch = (name: string, paint: string, l: readonly XY[], out: number, o: PutOptions = SEEN): void =>

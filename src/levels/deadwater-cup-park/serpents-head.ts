@@ -55,15 +55,16 @@ export function serpentsHead(z: Zone): void {
     const a = side(high, 0), b = side(tip, .07), c = back(b), d = back(a), mid = [0, 1, 2].map(k => (a[0][k] + a[1][k] + d[0][k] + d[1][k] + b[0][k] + c[1][k]) / 6) as unknown as V;
     z.put(`Serpent tooth ${i}`, i % 2 ? 'white-trim' : 'cream-trim', skin([[a[0], a[1], d[1], d[0], a[0]], [b[0], b[1], c[1], c[0], b[0]], [c[0], c[1], c[1], c[0], c[0]]], mid), FLAT);
   }
-  // ---- its eyes: heavy lids, half shut. It looks down at whoever comes back up its tongue
+  // ---- its eyes: heavy lids, half shut. It looks down at whoever comes back up its tongue, and after everybody else
   for (const e of [-1, 1]) {
     const p: V = [e * 5.1, M + 20.7, 92], r = 4.3, shut = e < 0 ? 16 : 3;
     z.put(`Serpent eye ${e}`, 'white-trim', moved(ball(r, { sides: 18, rings: 7, from: -.85, to: .85 }), { at: p }), FLAT);
-    z.put(`Serpent pupil ${e}`, 'night', moved(ball(r * 1.03, { sides: 14, rings: 1, from: .9 }), { turn: [-104, 0, e * 9], at: p }), FLAT); z.put(`Serpent lid ${e}`, 'green-trim', moved(ball(r * 1.14, { sides: 16, rings: 5, from: 0 }), { turn: [-shut, 0, e * -8], at: p }), SEEN);
+    z.wreck(e < 0 ? 'Serpent, left eye' : 'Serpent, right eye', { does: 'watches', pivot: p, looks: [e * -.15, -.24, -.96], turn: [26, 20] }, w => w.put(`Serpent pupil ${e}`, 'night', moved(ball(r * 1.03, { sides: 14, rings: 1, from: .9 }), { turn: [-104, 0, e * 9], at: p }), FLAT));
+    z.put(`Serpent lid ${e}`, 'green-trim', moved(ball(r * 1.14, { sides: 16, rings: 5, from: 0 }), { turn: [-shut, 0, e * -8], at: p }), SEEN);
     z.put('Serpent nostril', 'green-trim', moved(ball([1.6, 1.4, 1.9], { sides: 10, rings: 3, from: -.2 }), { at: [e * 2.9, M + 12.7, 85.4] }), SEEN); z.put('Serpent nostril hole', 'night', moved(ball([.8, .3, .7], { sides: 9, rings: 1, from: 0 }), { turn: [-70, e * 10, 0], at: [e * 3, M + 13, 83.75] }), FLAT);
     // the corner of its mouth, where its jaws hang together: behind the tracks that come in at its gills. Red inside, like its palate
-    const lips = [[7.4, 104.2], [10.9, 104.4], [11.6, 103], [10.6, 101.5], [7.9, 101.3]] as const, ring = (y: number, w: number): V[] => lips.map(([x, q]): V => [e * (9.3 + (x - 9.3) * w), y, 102.8 + (q - 102.8) * w]), mouth = [ring(CREST - 5, .7), ring(CREST - .6, 1), ring(CREST + 5, .74), ring(M + 9, .9), ring(lip(BACK) + 1.6, 1.25), ring(lip(BACK) + 1.7, .02)];
-    z.put(`Serpent cheek ${e}`, 'green-trim', skin(mouth.map(r => r.slice(0, 4)), [e * 9.2, M + 5, 102.8]), SEEN); z.put(`Serpent gullet ${e}`, 'red', skin(mouth.map(r => [r[3], r[4], r[0]]), [e * 9.2, M + 5, 102.8]), SEEN); z.box(`Serpent cheek ${e}, felt`, { top: 'green-trim', side: 'green-trim' }, [e * 9.3, 102.8], [2.8, 2.6], CREST + 6, CREST - .5, FELT);
+    const lips = [[7.4, 104.2], [10.5, 104.4], [11.1, 103], [10.2, 101.5], [7.9, 101.3]] as const, ring = (y: number, w: number): V[] => lips.map(([x, q]): V => [e * (9.3 + (x - 9.3) * w), y, 102.8 + (q - 102.8) * w]), mouth = [ring(CREST - 5, .7), ring(CREST - .6, 1), ring(CREST + 5, .74), ring(M + 9, .9), ring(lip(BACK) + 1.6, 1.25), ring(lip(BACK) + 1.7, .02)];
+    z.put(`Serpent cheek ${e}`, 'green-trim', skin(mouth.map(r => r.slice(0, 4)), [e * 9.2, M + 5, 102.8]), SEEN); z.put(`Serpent gullet ${e}`, 'red', skin(mouth.map(r => [r[3], r[4], r[0]]), [e * 9.2, M + 5, 102.8]), SEEN); z.box(`Serpent cheek ${e}, felt`, { top: 'green-trim', side: 'green-trim' }, [e * 9.2, 102.8], [2.6, 2.6], CREST + 6, CREST - .5, FELT);
     const root: V = [e * 10.3, M + 14.4, 99.4], tips: V[] = [[e * 13.2, M + 24, 104.5], [e * 17.4, M + 20.4, 105.6], [e * 18.6, M + 15.2, 105.8], [e * 16.4, M + 10.6, 105]]; for (let i = 0; i < 3; i++) { const [a, b] = [tips[i], tips[i + 1]], dip = a.map((v, k) => C.lerp((v + b[k]) / 2, root[k], .16)) as unknown as V; for (const w of [1, -1]) z.put(`Serpent fin ${i % 2}`, i % 2 ? 'red' : 'mustard', skin([[a, dip, b], [root, root, root]], [root[0], root[1], root[2] + w * 30]), SEEN); }
     for (const q of tips) z.put('Serpent fin ribs', 'mustard', beam(root as unknown as Point, q as unknown as Point, .3), SEEN);
     // scales on its cheeks

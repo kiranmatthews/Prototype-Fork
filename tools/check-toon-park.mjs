@@ -208,8 +208,8 @@ if (want('backs') || want('coplanar')) {
         if (near(seen, q, .014, j => j === i).some(h => N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2] < -.9)) continue; // (another face covers it)
         const thin = hits(seen, q.map((w, j) => w - n[j] * .003), n.map(v => -v), .32); if (thin.length && (thin[0].d < .15 || thin.some(h => !h.front))) continue; // (a thin body: its other side is there, if behind the face that lies hidden in a roof; or a plate laid on a wall)
         // what lies behind it is a place to look from if it sees the sky: a hollow under a deck or inside a roof does not
-        // (what stands far outside is seen from the park alone: from over its rails and copings)
-        const o = q.map((w, j) => w - n[j] * .3), out = EYES.every(e => Math.hypot(e[0] - q[0], e[2] - q[2]) > 45), sky = out ? 0 : SKY.filter(way => !first(seen, o, way)).length;
+        // (what stands far outside, or on ground that takes him back, is seen from the park alone: from over its rails and copings)
+        const o = q.map((w, j) => w - n[j] * .3), under = first(solid, [q[0], q[1] + .05, q[2]], [0, -1, 0]), out = tris[under?.i]?.part.outOfBounds === true || EYES.every(e => Math.hypot(e[0] - q[0], e[2] - q[2]) > 45), sky = out ? 0 : SKY.filter(way => !first(seen, o, way)).length;
         const watched = out && EYES.some(e => { const way = e.map((v, j) => v - q[j]), l = Math.hypot(...way); return way.reduce((sum, v, j) => sum + v * n[j], 0) < -.03 * l && !first(seen, o, way.map(v => v / l), l); }); if (o[1] > sea && (sky > 2 || watched)) backs.push({ key: `${t.body} [${t.part.paint}]`, size, at: q, open: sideOf(n) }); }
       if (want('coplanar')) for (const h of near(seen, q, .011, j => j === i)) { const o = tris[h.i], dot = N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2]; if (dot < .9995 || o.body === t.body && o.part.paint === t.part.paint) continue; // (only two that look the same way flicker, for no back is drawn; and two that cross, be it by two degrees, share a line and no more)
         // (inside the other one, not on its border)

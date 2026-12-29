@@ -32,8 +32,8 @@ const GRAVITY = 27;
 const CLEARED = 4.6, RAISED = 1.15, STOOD_UP = 2.4;
 /** How far off he must be before anything is brought back beside him (metres from its box). */
 const AWAY = 11;
-/** How high his head is over his wheels; how long what has knocked him down lets him be (seconds). */
-const TALL = 2.4, SPARED = 3.2;
+/** How high his head is over his wheels; how long what has knocked him down lets him be (seconds); from how far off the eyes follow him (metres). */
+const TALL = 2.4, SPARED = 3.2, WATCHED = 90;
 /** A steady scatter: the same piece always falls the same way. */
 const scatter = (n: number): number => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const ease = (t: number): number => { const s = THREE.MathUtils.clamp(t, 0, 1); return s * s * (3 - 2 * s); };
@@ -66,6 +66,8 @@ export interface WreckThing {
   met: number;
   /** (a raft gives under his weight: how far it has tipped, and how fast it is tipping) */
   tip: [number, number, number, number]; pressed: THREE.Vector3 | null;
+  /** (eyes that watch him: how far they look aside and up just now, of all they can: -1 to 1) */
+  gaze: [number, number];
 }
 
 interface Gathered { name: string; rule: WreckRule; pivot: THREE.Vector3; turn: THREE.Quaternion; drawn: { c: CustomComponent; part: ToonPart }[]; solid: CustomComponent[]; lines: CustomComponent[] }
@@ -146,7 +148,7 @@ export class ToonWrecks {
     const pivot = Number.isNaN(from.pivot.x) ? all.getCenter(new V()) : from.pivot;
     if (rule.does === 'blows') for (const { part } of from.drawn) for (let t = 0; t + 2 < part.indices.length; t += 3) for (let k = 0; k < 3; k++) { const i = part.indices[t + k] * 3; bed.push(part.vertices[i], part.vertices[i + 1], part.vertices[i + 2]); }
     const seen = from.drawn, thing: WreckThing = { index, name: from.name, rule, pivot, turn: yaw, mesh: null, solid: null, upright: null, lines: [], pieces: [], mover: null,
-      box: all, own: new THREE.Box3(), amount: 0, before: 0, ghost: 0, state: 'whole', t: 0, bed: Float32Array.from(bed), spout: null, met: -Infinity, tip: [0, 0, 0, 0], pressed: null };
+      box: all, own: new THREE.Box3(), amount: 0, before: 0, ghost: 0, state: 'whole', t: 0, bed: Float32Array.from(bed), spout: null, met: -Infinity, tip: [0, 0, 0, 0], pressed: null, gaze: [0, 0] };
     if (rule.does === 'blows') this.fountain(thing, rule.high ?? 5);
     if (seen.length) this.picture(thing, seen);
     if (from.solid.length) {
@@ -190,8 +192,8 @@ export class ToonWrecks {
     const { paints } = this, size = thing.box.getSize(new V()), r = Math.max(.35, Math.min(size.x, size.z) / 2), column = turned(0, 0, [[r * .74, 0], [r * .6, high * .24], [r * .58, high * .5], [r * .72, high * .72], [r * 1.06, high * .84]], { sides: 12 }), batch = new ToonBatch(paints);
     const head = turned(0, 0, [[r * .7, high * .74], [r * 1.24, high * .8], [r * 1.36, high * .88], [r * 1.12, high * .96], [r * .62, high * 1.02], [0, high * 1.04]], { sides: 12 }), foot = turned(0, 0, [[r * 1.18, 0], [r * 1.02, high * .06], [r * .6, high * .1]], { sides: 12 });
     const part = ({ positions, normals, uvs, indices }: Surface): ToonPart => ({ vertices: positions, normals, uvs, indices });
-    batch.add(part(column), '#8fc4bb', paints.nextId()); const foam = paints.nextId(); batch.add(part(head), '#eef5ea', foam); batch.add(part(foot), '#eef5ea', foam);
-    for (let i = 0; i < 7; i++) { const a = i * 2.4, out = r * (1.2 + .5 * scatter(i)), drop = turned(Math.cos(a) * out, Math.sin(a) * out, [[0, -.5], [.7, -.25], [1, .1], [.6, .5], [0, .62]].map(([w, y]): [number, number] => [w * r * (.16 + .12 * scatter(i + 5)), high * (.62 + .4 * scatter(i + 9)) + y * r * .4]), { sides: 6 }); batch.add(part(drop), '#eef5ea', foam); }
+    const white = paints.fresh('#eef5ea'), foam = paints.nextId(); batch.add(part(column), paints.fresh('#8fc4bb'), paints.nextId()); batch.add(part(head), white, foam); batch.add(part(foot), white, foam);
+    for (let i = 0; i < 7; i++) { const a = i * 2.4, out = r * (1.2 + .5 * scatter(i)), drop = turned(Math.cos(a) * out, Math.sin(a) * out, [[0, -.5], [.7, -.25], [1, .1], [.6, .5], [0, .62]].map(([w, y]): [number, number] => [w * r * (.16 + .12 * scatter(i + 5)), high * (.62 + .4 * scatter(i + 9)) + y * r * .4]), { sides: 6 }); batch.add(part(drop), white, foam); }
     const mesh = batch.mesh(`Spout ${thing.name}`, true); if (!mesh) return; mesh.position.copy(thing.pivot).y = thing.box.max.y; mesh.visible = false; thing.spout = mesh; this.root.add(mesh);
   }
 
@@ -337,6 +339,7 @@ export class ToonWrecks {
       case 'circles': { about.set(...rule.hub as [number, number, number]).applyQuaternion(thing.turn); spot.copy(thing.pivot).add(about); turn.setFromAxisAngle(toward.set(...(rule.axis ?? [0, 0, 1]) as [number, number, number]).normalize().applyQuaternion(thing.turn), (this.time - (rule.late ?? 0)) / rule.every * Math.PI * 2); spot.sub(about.applyQuaternion(turn)); return this.set(thing, spot, turn.identity()); }
       case 'swings': { this.swing(thing, spot, turn); return this.set(thing, spot, turn); }
       case 'floats': return this.stepRaft(thing, dt);
+      case 'watches': return this.stepEye(thing, dt, rider);
       case 'blows': {
         // (`amount` is how strong it is: it bubbles a little before it comes, comes at once, and sinks back slowly)
         const { beat, high = 5 } = rule, p = this.round(beat), left = beat.every - p, was = thing.amount; let strong = p < beat.on ? Math.min(1, p / .14) : Math.max(0, 1 - (p - beat.on) / .55);
@@ -448,6 +451,17 @@ export class ToonWrecks {
     thing.state = state; thing.amount = amount; this.poseOf(thing, spot, turn); this.set(thing, spot.clone(), turn.clone());
   }
 
+  // what looks at him
+  private stepEye(thing: WreckThing, dt: number, rider: THREE.Vector3): void {
+    const { rule, gaze, mesh } = thing; if (rule.does !== 'watches' || !mesh) return;
+    // (what is ahead of it, to its side and over it; for one that looks straight up these are the east and the south)
+    const ahead = spot.set(...rule.looks as [number, number, number]).normalize().applyQuaternion(thing.turn), side = local.set(1, 0, 0).applyQuaternion(thing.turn); if (Math.abs(ahead.y) < .9) side.crossVectors(ahead, UP).normalize();
+    const over = about.crossVectors(side, ahead), to = toward.copy(rider).sub(thing.pivot); to.y += 1.4; const far = to.length(), k = 1 - Math.exp(-dt * 7), near = far < WATCHED && far > .01 ? 1 / far : 0;
+    gaze[0] += (to.dot(side) * near - gaze[0]) * k; gaze[1] += (to.dot(over) * near - gaze[1]) * k; mesh.position.copy(thing.pivot); mesh.quaternion.identity();
+    if (rule.slide) { mesh.position.addScaledVector(side, gaze[0] * rule.slide[0]).addScaledVector(over, gaze[1] * rule.slide[1]); return; }
+    const a = gaze[0] * rule.turn[0] * RAD, b = gaze[1] * rule.turn[1] * RAD, much = Math.hypot(a, b); if (much > 1e-5) mesh.quaternion.setFromAxisAngle(push.copy(side).multiplyScalar(a).addScaledVector(over, b).crossVectors(ahead, push).divideScalar(much), much);
+  }
+
   // what lies on water
   private stepRaft(thing: WreckThing, dt: number): void {
     const { rule, tip, pressed } = thing; if (rule.does !== 'floats') return; const { heave = .16, tilt = 1.6, every = 5.2, late = 0 } = rule, s = (this.time - late) / every * Math.PI * 2, size = thing.own.getSize(about), reach = Math.max(2, Math.max(size.x, size.z) / 2);
@@ -468,10 +482,10 @@ export class ToonWrecks {
   reset(hard: boolean): void {
     if (hard) this.time = 0; this.shake = 0;
     for (const thing of this.things) {
-      thing.t = 0; thing.ghost = 0; thing.met = -Infinity; thing.before = thing.amount; thing.pressed = null; thing.tip = [0, 0, 0, 0];
+      thing.t = 0; thing.ghost = 0; thing.met = -Infinity; thing.before = thing.amount; thing.pressed = null; thing.tip = [0, 0, 0, 0]; thing.gaze = [0, 0];
       if (FALLS.has(thing.rule.does)) this.whole(thing);
       else if (thing.rule.does === 'topples') this.stand(thing);
-      else if (thing.rule.does === 'blows') this.step(thing, 0, this.level.playerPos);
+      else if (thing.rule.does === 'blows' || thing.rule.does === 'watches') this.step(thing, 0, this.level.playerPos);
       else if (MOVES.has(thing.rule.does)) { this.step(thing, 0, this.level.playerPos); if (thing.mover) { thing.mover.mesh.position.copy(thing.mover.base); thing.mover.mesh.quaternion.copy(thing.mover.turned); thing.mover.mesh.updateMatrixWorld(true); } }
     }
   }

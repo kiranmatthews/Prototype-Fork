@@ -17,8 +17,8 @@ import { RAD, dice, plus, underside, type XZ } from './works';
 
 // THE KRAKEN: one pool in the shape of the beast, its belly under the pier, and the deck round it.
 //
-// What the park built: a tank of plaster, tiled under its lip, for people to splash about in between the arms of a monster that looks up at them out of the corners of its eyes. (It still does: they run on
-// clockwork.) What the fire took: two arms, and the boards round the others. What the skaters built: a bank of ply wherever one wants to get out of it.
+// What the park built: a tank of plaster, tiled under its lip, for people to splash about in between the arms of a monster that looks up at them out of the corners of its eyes. (It still does: they
+// follow whoever rides by.) What the fire took: two arms, and the boards round the others. What the skaters built: a bank of ply wherever one wants to get out of it.
 
 // ---- THE WALL --------------------------------------------------------------------------------------------------------------------------------
 /** A stretch of the pool's wall that lies back into a bank: there one rolls in and out. */
@@ -237,9 +237,9 @@ function face(z: Zone): void {
     for (let i = 0; i <= U; i++) { const [x, y, q] = lid.positions.slice(i * (V + 1) * 3); brim.positions.push(x, y, q, x, y - .11, q - .02); brim.normals.push(0, .1, 1, 0, .1, 1); brim.uvs.push(x, 0, x, 1); }
     for (let i = 0; i < U; i++) { const a = i * 2; brim.indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     z.put('Lids', 'kraken-dark', faced(brim), FLAT);
-    // THE GAZE. Its clockwork still runs: the pupils slide from side to side, and never quite leave whoever stands at the start.
+    // THE GAZE. Its clockwork still runs: the pupils follow whoever rides by.
     const pivot: Point = [ex, bed(ex, ez) + EYE.high - EYE.ball, ez], south = 1.3, onBall = (x: number, q: number): number => pivot[1] + Math.sqrt(EYE.ball ** 2 - (x - ex) ** 2 - (q - ez) ** 2);
-    z.wreck(side < 0 ? 'Left eye' : 'Right eye', { does: 'swings', pivot, axis: [0, 0, 1], angle: 9.5, every: 7.4 }, w => {
+    z.wreck(side < 0 ? 'Left eye' : 'Right eye', { does: 'watches', pivot, looks: [0, 1, 0], turn: [10.5, 2] }, w => {
       const ring = surface(), n = 16;
       for (let i = 0; i <= n; i++) for (const k of [1, .72, .42]) {
         const a = i / n * Math.PI * 2, x = ex + Math.cos(a) * 1.75 * k, q = ez + south + Math.sin(a) * 2.05 * k; ring.positions.push(x, onBall(x, q) + .03, q); ring.normals.push(0, 1, 0); ring.uvs.push(x, q);

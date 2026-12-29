@@ -442,7 +442,7 @@ function nameBoard(z: Zone): void {
 function waiting(site: Site, z: Zone): void {
   const low = STAGE;
   // THE BLOWHOLE: the swell comes up through the stage, and throws whoever stands there through the hole in the pier's deck
-  const [hx, , hz] = [25, 0, -34.6]; z.wreck('Blowhole', { does: 'blows', up: 28, high: 9, aside: [1.5, -5.4], beat: { every: 5, on: 1.2 } }, w => w.put('Blowhole', 'night', plate(Array.from({ length: 10 }, (_, i): V => [hx + Math.cos(i / 10 * 6.2832) * 1.35, low + .03, hz + Math.sin(i / 10 * 6.2832) * 1.35]), [0, 1, 0]), { solid: false, shadow: false }));
+  const [hx, , hz] = [25, 0, -34.6]; z.wreck('Blowhole', { does: 'blows', up: 28, high: 9, aside: [-3.2, -3.8], beat: { every: 5, on: 1.2 } }, w => w.put('Blowhole', 'night', plate(Array.from({ length: 10 }, (_, i): V => [hx + Math.cos(i / 10 * 6.2832) * 1.35, low + .03, hz + Math.sin(i / 10 * 6.2832) * 1.35]), [0, 1, 0]), { solid: false, shadow: false }));
   z.put('Blowhole rim', 'rail', moved(ring(1.5, .11, { sides: 12, round: 4 }), { at: [hx, low + .04, hz] }), SEEN); z.put('Blowhole rim', 'rust', all(...[-.7, 0, .7].map(a => beam([hx + a, low + .06, hz - Math.sqrt(2 - a * a)], [hx + a, low + .06, hz + Math.sqrt(2 - a * a)], .12, .08))), { solid: false, shadow: false });
   // (its beams along the water, ground on)
   for (const l of [C.curve([[45.55, low, .4], [45.55, low, -6]]), C.curve([[45.55, low, -12], [45.55, low, -24]]), C.curve([[4.5, low, 1.6], [4.62, low, -9.4]]), C.curve([[4.75, low, -16.6], [5.1, low, -25.6]]), C.curve([[5.6, low, -31.6], [6, low, -39]])]) { z.loft('Bull rail', ['timber', 'rail', 'timber', 'timber'], l, [[.2, -.1], [.2, .38], [-.2, .38], [-.2, -.1]], { capPaint: 'timber' }); z.rail(C.raise(l, .39), { bare: true, name: 'Bull rail' }); }
