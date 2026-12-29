@@ -5,10 +5,10 @@ import { shine } from '../look.mjs';
 /** What a number, or a function of the station, gives at s. */
 const at = (v, s) => typeof v === 'function' ? v(s) : v;
 
-/** Ground from a to b whose edges and height may change on the way: `left` and `right` in metres from the line, `y` over the start of the section. */
-export function ground(c, nm, a, b, { left, right, y = s => c.h(s), thick = 1.2, color = c.C.floor, side = c.C.rock, ds = 2, ...extra }) {
+/** Ground from a to b whose edges and height may change on the way: `left` and `right` in metres from the line, `y` over the start of the section. `front: false` where it goes on from other ground: a face there would show as a dark seam. */
+export function ground(c, nm, a, b, { left, right, y = s => c.h(s), thick = 1.2, color = c.C.floor, side = c.C.rock, ds = 2, front = true, ...extra }) {
   c.course.group = c.id;
-  c.course.ground(nm, c.from + a, c.from + b, { edge: S => [at(left, S - c.from), at(right, S - c.from)], y: S => at(y, S - c.from) + c.y0, depth: thick, color, sideColor: side, ds: Math.min(ds, (b - a) / 2), extra });
+  c.course.ground(nm, c.from + a, c.from + b, { edge: S => [at(left, S - c.from), at(right, S - c.from)], y: S => at(y, S - c.from) + c.y0, depth: thick, color, sideColor: side, ds: Math.min(ds, (b - a) / 2), front, extra });
 }
 
 /** A block of rock over an outline of [s, u] corners, from height y0 to y1. It stops him and carries him. */
@@ -32,6 +32,13 @@ export function organ(c, nm, a, b, { u, side = -1, foot, head, rough = 2.5, wide
 export function fence(c, nm, a, b, { u, side, low = 3, high = 9 }) {
   const P = range(a, b, 3).map(s => c.p(s, at(u, s) + side * .5, { lift: -low })), o = P[0];
   c.put({ t: 'wallpath', nm, p: o, pts: P.map(q => [n2(q[0] - o[0]), n2(q[2] - o[2]), 0, n2(q[1] - o[1])]), w: 1, rise: low + high, invisible: true, containment: true });
+}
+
+/** A square timber from point p to point q, w metres thick. */
+export function beam(body, p, q, w, hex) {
+  const d = q.map((v, k) => v - p[k]), long = Math.hypot(...d), flat = Math.hypot(d[0], d[2]), a = flat ? [d[2] / flat, 0, -d[0] / flat] : [1, 0, 0];
+  const b = [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]].map(v => v / long), at = (o, i, j) => o.map((v, k) => v + (i * a[k] + j * b[k]) * w / 2);
+  for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) body.quad(at(p, i + j, j - i), at(p, i - j, j + i), at(q, i - j, j + i), at(q, i + j, j - i), hex);
 }
 
 /** Lines of light on the ground, one mesh for all of them: [s, from u, to u, y, metres deep] across the way. */

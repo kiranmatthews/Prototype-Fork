@@ -154,11 +154,11 @@ function crater(c, rows) {
 
 /** Pipes under and behind the pillar of the crystal: [x, z, foot, head]. */
 const PILLAR = [[88.8, -39.2, 64.5, 73], [92.3, -36.4, 67, 73], [90.4, -32.2, 65.4, 73], [85.8, -32.6, 63.2, 73], [85, -37.2, 66, 73], [82.2, -33.8, 69, 133], [79.6, -29.4, 73, 126], [79.2, -37.6, 71, 138], [76.6, -33, 66, 141]];
-/** The north wall: pipes of basalt in two rows, in groups that rise to the middle and fall again. Over the road round the ravine and over the forecourt their feet have broken off. */
+/** The north wall: pipes of basalt in two rows, in groups that rise to the middle and fall again. Over the road round the ravine and over the forecourt their feet have broken off; over the tube they end in its ridge. */
 function organ(c, rim) {
   const rock = new Rock('organ', stone), wide = 5.4, group = 7;
   for (const [row, r, lift] of [[0, 78.4, 0], [1, 75.4, 15]]) range(-60, 62, 4).forEach((b0, i) => {
-    const b = b0 + row * 2, k = Math.abs((i + 3 * row) % group - 3) / 3, q = hash('pipe', row, i), high = Math.min(rim(b)[1] - 2.5, 104 + lift + 27 * (1 - k) + 7 * hash('group', row, Math.floor((i + 3 * row) / group)) + 3 * q), low = b < -22 ? 60 : 76 + 7 * hash('foot', row, i), p = spot(c, b, r + .7 * q, 0), out = spot(c, b, 1, 0), [mx, mz] = middle(c);
+    const b = b0 + row * 2, k = Math.abs((i + 3 * row) % group - 3) / 3, q = hash('pipe', row, i), high = Math.min(rim(b)[1] - 2.5, 104 + lift + 27 * (1 - k) + 7 * hash('group', row, Math.floor((i + 3 * row) / group)) + 3 * q), low = b < -22 ? 66 : 76 + 7 * hash('foot', row, i), p = spot(c, b, r + .7 * q, 0), out = spot(c, b, 1, 0), [mx, mz] = middle(c);
     rock.column([p[0], p[2]], wide, low, high, shade(row ? PAINT.rockHigh : '#585e92', (q - .5) * .16), { out: [out[0] - mx, out[2] - mz], turn: b + 30, foot: b >= -22, tilt: (hash('head', row, i) - .5) * 1.2 });
   });
   // The crystal's pillar (16-brim draws it, from a height of 70 metres up) stands out over the road round the ravine: here its foot is broken off as well, and a few pipes tie it to the wall.
