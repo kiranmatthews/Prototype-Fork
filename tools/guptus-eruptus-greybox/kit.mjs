@@ -28,14 +28,16 @@ export class Pulse {
   slam(at = 0, cycle = this.bar) { return { cycle: n4(cycle), phase: n4(wrap(.46 * cycle - at, cycle)) }; }
 }
 
-/** The middle of the course. Lengths are rounded to half metres. */
+/** The middle of the course. Lengths are rounded to `step` metres: half a metre, or less where the distances have to keep time. */
 export class Line {
-  constructor({ x = 0, y = 0, z = 0, heading = 0 } = {}) { this.plan = new Plan({ x, z, heading }); this.relief = new Relief(y).start(0); this.marks = {}; this.origin = 0; this.scope = ''; }
+  constructor({ x = 0, y = 0, z = 0, heading = 0, step } = {}) { this.plan = new Plan({ x, z, heading, step }); this.relief = new Relief(y).start(0); this.marks = {}; this.origin = 0; this.scope = ''; }
   get length() { return this.plan.length; }
   /** Metres since this section began. */
   get here() { return this.length - this.origin; }
   /** On by `length` metres, turning `turn` degrees (right is +; it eases in and out over a quarter of it) and climbing `rise`. */
   go(length, { turn = 0, rise = 0, ease = false } = {}) { this.plan.go(length, turn); this.relief.to(this.length, rise, null, ease); return this; }
+  /** On by `length` metres in one even bend of `turn` degrees. */
+  bend(length, turn, { rise = 0, ease = false } = {}) { return turn ? this.arc(length / rad(Math.abs(turn)), turn, { rise, ease }) : this.go(length, { rise, ease }); }
   /** An arc of constant radius: `turn` degrees at `radius` metres, or from `radius` to `to` for a spiral up a cone. */
   arc(radius, turn, { rise = 0, to = radius, ease = false } = {}) {
     const p = this.plan, n = Math.round((radius + to) / 2 * rad(Math.abs(turn)) / p.step), h0 = p.h.at(-1), k = 1 / to - 1 / radius, total = 1 / radius + k / 2;
@@ -61,6 +63,11 @@ export class Line {
   }
   get heading() { return this.plan.h.at(-1); }
   get height() { return this.relief.y; }
+  /** A stretch whose plan `lay` draws and whose height follows `profile`, a list of [metres from its start, metres over it], straight between them. */
+  profile(profile, lay) {
+    const s = this.length, { y, parts } = this.relief, n = parts.length; lay(this); parts.length = n; this.relief.y = y;
+    for (const [d, up] of profile) this.relief.to(s + d, y + up - this.relief.y); if (this.relief.end < this.length - 1e-6) this.relief.to(this.length); return this;
+  }
   /** The ground goes on `h` metres higher (- lower): a riser, a ledge, a shaft. */
   step(h) { this.relief.drop(-h); return this; }
   mark(name) { this.marks[this.scope + name] = this.length; return this; }
@@ -73,8 +80,9 @@ export class Line {
    */
   locate({ x, y, z }, near) {
     const P = this.plan, N = P.x.length - 1, a = near === undefined ? 0 : clamp(Math.floor((near - 30) / P.step), 0, N), b = near === undefined ? N : clamp(Math.ceil((near + 45) / P.step), 0, N);
-    let best = Infinity, k = a;
-    for (let i = a; i <= b; i++) { const s = i * P.step, up = y - this.h(s), v = up > 8 ? up - 8 : up < -4 ? up + 4 : 0, d = (P.x[i] - x) ** 2 + (P.z[i] - z) ** 2 + v * v + (near === undefined ? 0 : .0004 * (s - near) ** 2); if (d < best - 1e-9) { best = d; k = i; } }
+    let best = Infinity, k = a; const stride = Math.max(1, Math.round(.5 / P.step)); // (looked for in half metres, then closer)
+    const look = (from, to, by) => { for (let i = from; i <= to; i += by) { const s = i * P.step, up = y - this.h(s), v = up > 8 ? up - 8 : up < -4 ? up + 4 : 0, d = (P.x[i] - x) ** 2 + (P.z[i] - z) ** 2 + v * v + (near === undefined ? 0 : .0004 * (s - near) ** 2); if (d < best - 1e-9) { best = d; k = i; } } };
+    look(a, b, stride); if (stride > 1) look(Math.max(a, k - stride), Math.min(b, k + stride), 1);
     const q = rad(P.h[k]), dx = x - P.x[k], dz = z - P.z[k], s = clamp(k * P.step + clamp(dx * Math.sin(q) - dz * Math.cos(q), -P.step, P.step), 0, this.length);
     return { s, u: dx * Math.cos(q) + dz * Math.sin(q), up: y - this.h(s) };
   }
@@ -216,6 +224,20 @@ export class Site {
   /** A grind rail through [s, u, y] points, y in metres above the section's start. */
   rail(nm, points, { color = this.C.grind, ...extra } = {}) { this.course.group = this.id; this.course.rail(nm, points.map(([s, u, y]) => this.p(s, u, { y })), { color, ...extra }); return this; }
 
+  /**
+   * A lamp in the road: a dark ring he runs over, which lights as he passes and throws up a thin pale beam that can be seen from the kite. One lit before a
+   * checkpoint stays lit through his deaths. `beam` is its height, 0 for none, and it stands `aside` metres to the right of the line, clear of the picture of
+   * him; `at` moves the trigger from the ring's own middle.
+   */
+  lamp(s, { u = 0, r = 2.1, wide = .7, beam = 24, aside = 6, at = s, nm = 'Lamp' } = {}) {
+    const o = this.p(s, u), n = 28, ring = (y, hex, extra) => { const v = [], i = []; for (let k = 0; k < n; k++) { const a = k / n * TAU; for (const q of [r, r - wide]) v.push(n2(Math.sin(a) * q), 0, n2(Math.cos(a) * q)); const m = 2 * k, w = (m + 2) % (2 * n); i.push(m, w, m + 1, m + 1, w, w + 1); }
+      return { t: 'mesh', nm, p: [o[0], n2(o[1] + y), o[2]], vertices: v, indices: i, tex: 'solid', ...shine(hex), ...extra }; };
+    const cue = extra => this.cue(at, { zone: { u, w: 14, l: 2 }, ...extra }), B = beam, w = .7;
+    this.put(ring(.05, '#2b5f7d', {}), ring(.08, this.C.safe, { nm: `${nm}, lit`, cue: cue({ hidden: true, from: { move: [0, -.5, 0] }, seconds: .15, ease: 'launch' }) }));
+    if (B) for (const yaw of [0, 90]) this.put({ t: 'mesh', nm: `${nm}, its beam`, p: this.p(s, aside, { lift: -3 }), yaw, vertices: [-w, 0, 0, w, 0, 0, w * .3, B, 0, -w * .3, B, 0], indices: [0, 1, 2, 0, 2, 3], tex: 'solid', ...shine(this.C.mark), opacity: .32, fog: false, doubleSided: true, cue: cue({ hidden: true, from: { move: [0, -B, 0] }, seconds: .6, ease: 'launch' }) });
+    return this;
+  }
+
   // --- what keeps time ------------------------------------------------------------------------------------------------
   /**
    * A deck that travels `way` ('along', 'across' or 'up') by `amp` metres each side of (s, u, y), at its far, right or top end `at` seconds into the clock.
@@ -302,6 +324,20 @@ export class Site {
     if (guide) for (const e of [-1, 1]) { const P = [[a, 3.4], [a + 5, .91], [b - 3, .91], [b, 3]].map(([s, u]) => this.p(s, e * u, { y: low })), o = P[0]; this.put({ t: 'wallpath', nm: `${nm} · guide`, p: o, pts: P.map(v => [n2(v[0] - o[0]), n2(v[2] - o[2])]), w: .6, rise: n2(high - low), invisible: true, containment: true }); }
     return this;
   }
+  /** The box round the course between two stations in world axes, `side` metres to each side, from `low` under its lowest to `high` over its highest point: [[x, x], [y, y], [z, z]]. */
+  around(a, b, { side = 10, low = 20, high = 40 } = {}) { const P = range(a, b, 2).flatMap(s => [-1, 1].map(k => this.p(s, k * side))); return [0, 1, 2].map(i => [Math.min(...P.map(q => q[i])) - (i === 1 ? low : 0), Math.max(...P.map(q => q[i])) + (i === 1 ? high : 0)].map(n2)); }
+  /**
+   * A lens for a stretch: inside the box (from `around`, or by hand) the eye stands `back` metres from him in the direction `from` (degrees: 180 is due south
+   * of him, so it looks north), `tilt` degrees down, looking `aim` metres over his feet. `feather`: metres inside every face of the box over which it comes in.
+   * `course`: `from` counts from the way he is going instead (180 behind him). Two lenses meet face to face and never overlap. It moves the picture only.
+   */
+  lens(nm, [X, Y, Z], feather, { from = 180, tilt = 12, back = 28, aim = 2.4, fov = 46, lead, course = false } = {}) {
+    const o = [X, Y, Z].map(([a, b]) => n2((a + b) / 2)), q = rad(tilt), a = rad(from);
+    return this.put({ t: 'camnode', nm, p: o, s: [X, Y, Z].map(([a, b]) => n2(b - a)), yaw: 0, radius: feather, cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true, ...(back > 18 ? { cameraTelephoto: true } : {}), ...(course ? { cameraFollowCourse: true } : {}),
+      cameraTarget: o, cameraPosition: [n2(o[0] + back * Math.cos(q) * Math.sin(a)), n2(o[1] + back * Math.sin(q)), n2(o[2] - back * Math.cos(q) * Math.cos(a))], cameraFollowDistance: back, cameraFollowTargetHeight: aim, ...(lead ? { cameraFollowLead: lead } : {}), cameraFov: fov });
+  }
+  /** A steering zone over a rectangle of the plan: `dir` N, E, S or W is the way he goes; `how`: 'side' for a side-on line, 'lane' for a bend into or out of one. */
+  steer(nm, [X, , Z], dir, how) { return this.put({ t: 'zone', nm, p: [n2((X[0] + X[1]) / 2), 0, n2((Z[0] + Z[1]) / 2)], s: [n2(X[1] - X[0]), 1, n2(Z[1] - Z[0])], dir, ...(how === 'side' ? { sideOn: true } : how === 'lane' ? { laneTurn: true } : {}) }); }
   /** A framing that holds from a to b and follows him: the eye stands `back` metres off, turned `turn` degrees from looking up the course (90 looks to the right), `pitch` degrees down. It changes the picture only. */
   view(nm, a, b, { back = 15, turn = 0, pitch = 18, fov = 50, feather = 6, w = 30, high = 40, lead, aim = 1.4, tele = back > 18, y } = {}) {
     const mid = (a + b) / 2, o = this.p(mid, 0, { y: y ?? (this.h(a) + this.h(b)) / 2 }), look = rad(this.heading(mid) + turn), c = Math.cos(rad(pitch));

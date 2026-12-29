@@ -8,8 +8,16 @@
 import { Course } from '../ripcord-river-greybox/kit.mjs';
 import { Line, Site, Pulse, COLOURS, clamp, n2, range, slim } from './kit.mjs';
 
-/** The line of the whole course, and where each section begins on it. */
+/**
+ * The line of the whole course, and where each section begins on it. With `anchor: { section: '04', x, z }` in the settings the start gives way: the
+ * course is moved so that this section begins at that world point, and whatever is changed before it leaves everything after it where it stands.
+ */
 export function survey(modules, settings = {}) {
+  const { anchor, start } = settings; if (!anchor) return lay(modules, settings);
+  const first = lay(modules, settings), { from } = first.sections.find(s => s.key.startsWith(anchor.section)), p = first.line.plan.at(from);
+  return lay(modules, { ...settings, start: { ...start, x: (start?.x ?? 0) + anchor.x - p.x, z: (start?.z ?? 0) + anchor.z - p.z } });
+}
+function lay(modules, settings) {
   const line = new Line(settings.start), sections = [];
   modules.forEach(({ key, module }, i) => {
     const from = line.origin = line.length; line.scope = `${key}/`; module.lay?.(line);
@@ -29,12 +37,12 @@ export function assemble(modules, settings = {}, { only } = {}) {
   }
   course.finish();
   const parts = course.out.map(slim), end = drawn.at(-1), put = (s, u, up) => { const [x, y, z] = line.world(clamp(s, 0, line.length), u); return [n2(x), n2(y + up), n2(z)]; };
-  // The lane that the camera and the stick follow: a point every 8 m, every 3 on a bend, on both lips of a riser.
-  const node = settings.lane ?? {}, lane = [];
+  // The lane that the camera and the stick follow: a point every 8 m, every 3 on a bend, on both lips of a riser. None where a kite leads him (`lane.skip`).
+  const node = settings.lane ?? {}, lane = [], free = s => (node.skip ?? []).some(k => { const q = sections.find(t => t.key.startsWith(k)); return q && s > q.from + .01 && s < q.to - .01; });
   for (let s = 0; s <= line.length;) { lane.push(s); const h = line.plan.at(s).h, turning = Math.abs(line.plan.at(Math.min(line.length, s + 4)).h - h) > .5; s += turning ? node.bend ?? 3 : node.straight ?? 8; }
   if (line.length - lane.at(-1) > 1) lane.push(line.length); else lane[lane.length - 1] = line.length;
   const at = s => sections.findLast(k => s >= k.from)?.id ?? 1;
-  parts.push(...lane.map(s => ({ t: 'camnode', nm: 'Travel line', p: put(s, 0, 0), radius: 0, grp: at(s) })));
+  parts.push(...lane.filter(s => !free(s)).map(s => ({ t: 'camnode', nm: 'Travel line', p: put(s, 0, node.lift ?? 0), radius: 0, grp: at(s) })));
   if (!parts.some(k => k.t === 'gate')) parts.push({ t: 'gate', nm: 'Stand-in gate', p: put(end.to - 4, 0, 0), yaw: n2(-line.plan.at(end.to - 4).h), grp: end.id });
   const low = Math.min(...range(0, line.length, 2).map(s => line.h(s)), ...parts.filter(k => ['platform', 'mesh', 'mover', 'phasepad'].includes(k.t) && k.solid !== false).map(k => k.p[1]));
   const level = { v: 1, crateLayoutRevision: 1, name: 'Trial course', spawn: put(settings.spawn ?? 3, 0, .15), startWarpPad: false, killY: Math.floor(low - 30), ...settings.head, ...extra,
