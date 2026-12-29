@@ -35,10 +35,16 @@ collection route, both tunnels, manuals and edge deaths.
 
 ## Dusty Road and The Skystream
 
-[Dusty Road](../src/levels/desert-canyon.ts) starts on the board facing right.
-Hold Right down the first wall, then tap Jump as the board clears the far lip to transfer.
-The high fruit over the wash leads onto the grind. The low fruit leads through the trough.
-Follow the timber bend into the canyon and press forward to tuck. The steeper shoulders
+[Dusty Road](../src/levels/desert-canyon.ts) opens with seven climbing halfpipes.
+Hold Right down the first wall. The double chevrons mark a shared lip. Tap Jump
+as the board rises above it to transfer into the next pipe. At the dry wash,
+hold Grind after the transfer to take the five boxes on the rail, or follow the
+fruit through the trough. In the final three pipes, ride the returning swing
+for height if the first pass falls short of the next lip.
+
+Bank the summit checkpoint, hold Grind and balance through both turns of the
+spiral. Ride off the end holding Right or Up. Roll the stick to Up as the
+camera swings behind the board to tuck into the descent. The steeper shoulders
 throw the rider, while a shallow bank can leave him free to get up and walk back.
 Brake to a stop to visit the supply stacks or Cactus Cache. The west shoulder still
 leads around the finish to the yellow gem.
@@ -235,5 +241,12 @@ cart struck, a cart batted away, one walked into, rolled up to, leaned on and ju
 fall and a fall in front of one. And it guards what testing turned up: a checkpoint passed on the far side of the road
 counts, the dirt is no short cut, riding back up the hill neither throws him nor steers the wrong way, the stick held
 back at a stand does not carry him off, and Circle or the stick pressed just before he lands is the brake or the
-steering and no failed trick. Two more parts measure the tuck and the slide on the drawn rider, and what the smoke, the
-marks and the sounds do.
+steering and no failed trick.
+
+The [pose test](../tools/test-low-road-pose.mjs) checks the rider with either
+foot forward. It checks the animated arms and gloves against each other and
+the body, including the thumbs during a half tuck. It checks clearance
+between the knees and shirt, shoes and shorts, and shorts and deck. It also
+checks how far the palms turn in a frame, where the soles meet the board
+and when the glove touches the road. The effects test covers smoke, skid
+marks and sound.

@@ -23062,3 +23062,56 @@ it on the board. No console errors or failed requests in either run.
 
 `npm run check:levels`, `npm run build` and
 `npm run check:release -- dist` passed.
+
+## 2026-12-29 — Dusty Road, the climb and spiral, and Low Road poses
+
+The first locally playable production build was ready at 20:46 UTC,
+about 58 minutes after the brief at 19:48 UTC.
+
+Pier Pressure's use of the same move for different choices informed
+the three runs of pipes. The first pair teaches a transfer over shared
+coping. The next pair lets a single takeoff reach either five wooden
+boxes on a high rail or a line of fruit in the wash. The final three
+reward the return swing with high fruit and a second transfer in
+succession. The outgoing walls rise through 4.5, 5.5, 6.5, 7.5, 8.5,
+10 and 12 metres. Double chevrons mark the four spines.
+
+A summit checkpoint saves the climb before a two-turn grind around
+the sandstone needle. The rail drops 26.6 metres and feeds the timber
+bend. Holding Right through the small hop off the end used to start
+a spin and bail on landing. The bend now takes Right or Up from the
+rail end, leaving deliberate ollies free to spin. The road still
+forgives a tuck through the first landing. The grip and fall checks
+use distances from the boardwalk to keep their original locations.
+
+The opening camera and lower lap exposed a gap at the west rim.
+The shelf now meets both native terrain cells at their common edge.
+The biggest height difference measured along the join was 0.15 mm.
+
+The shared downhill pose follows the shoulders through a tuck and
+sweeps the hands past the ribs. The hips rise as the load changes
+feet, the wrists roll through a reversal, and the slide trail follows
+the visible glove. The rider still uses the shared elasticity profiles.
+A separate check sampled the deformed surfaces in 2,692 active frames
+with either foot forward, including half tucks, braking, lean, wheel
+shake, slide reversals, recovery and jumps. The arms and gloves cleared
+each other, the head, the shirt and the shorts. The closest shorts
+clearance over the deck in those sequences was about 7 cm.
+
+The high line earned all five rail boxes. The low line left them
+overhead and reached the gate through all 18 checkpoints. Deliberately
+losing balance over the canyon returned the rider to the summit facing
+the spiral. From the clock behind the start, a timed run on the high
+line with numbered boxes took 3:28.53 against the existing 3:30 gold
+target. These runs used simulated controls at 60 steps per second.
+The high route held Right off the spiral and through the bend in
+the course test. The full ride on the low route switched to Up.
+
+In Chromium at MAX/native (1280 × 800), the high line carried Right
+through the turn to the boardwalk. Missing the grind returned the
+rider to the summit. Dusty Road, Skystream, Slipstream and all three
+Low Roads passed the same body and glove checks in both directions
+at full tuck, slide entry, glove plant, recovery and return to tuck.
+The Skystream course test cleared four jumps and three loops through
+all seven checkpoints. The level checks, production build and release
+size check passed.
