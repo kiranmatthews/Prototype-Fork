@@ -80,28 +80,33 @@ for (const [name, t] of [['Start', 'spawn'], ['Gate', 'gate']]) {
 
 label(225, 149, 'Giraffe gate', 'High jump or low chute');
 line([[335, 182], [351, 215]], '#a27b68', 1.5);
+label(431, 117, 'Mill pond', 'Dive for the jetty', 'middle');
+line([[423, 145], [416, 164]], '#a27b68', 1.5);
 label(541, 263, 'Willowmill', 'Two opposing 110° arcs', 'middle');
 line([[541, 238], [541, 199]], '#a27b68', 1.5);
 label(666, 119, 'Powder sluice', 'Moving TNT', 'middle');
 label(820, 128, 'The migration', 'Vault the herd');
 label(973, 303, 'Hippo pools', 'Drifting Nitro');
-label(973, 376, 'Paddleboard', 'Cut past the island');
+label(973, 376, 'Broad reach', 'Skim the long side');
 label(994, 479, 'Tidal bend', 'Swim right at high tide');
 label(925, 588, 'Ribs of the gorge', 'The stone overtakes');
 label(870, 726, 'Acacia crowns', 'Cross between boughs');
+label(794, 818, 'Root spring', 'Carve out of the bowl');
+line([[777, 810], [746, 788]], '#a27b68', 1.5);
 label(632, 834, 'Baobab', 'Climb one full turn', 'middle');
 label(455, 677, 'Last board run', 'Bank, rail or undercut', 'middle');
 label(339, 875, 'Sunback', 'Out under the feet, home over the back');
-label(202, 813, 'Footprints', 'Follow the drifting boxes', 'end');
+label(202, 813, 'Twin pools', 'Follow the drifting boxes', 'end');
 line([[213, 818], [255, 816]], '#a27b68', 1.5);
 label(315, 608, 'Split trunk', 'The branches cross');
 label(239, 539, 'The oxbow', 'Ride the lifts or the rail');
 label(259, 417, 'Dam crown', 'Try the high bounce');
 label(260, 320, 'The high bank', 'Grind across the bend');
+label(153, 352, 'Scour pool', 'Drop off the lip', 'end');
 
 line([[466, 397], [514, 397]], ink, 3, 'stroke-dasharray="5 3"');
 label(530, 403, 'Camera lane');
-for (const [y, color, name] of [[438, '#eabe85', 'Ground'], [477, '#e79b28', 'Motion, springs and crumbles'], [516, water, 'Swim and recover']]) {
+for (const [y, color, name] of [[438, '#eabe85', 'Ground'], [477, '#e79b28', 'Motion, springs and crumbles'], [516, water, 'Swim for boxes']]) {
   dot(490, y, 8, color);
   label(530, y + 6, name);
 }

@@ -22291,6 +22291,103 @@ centred at the Eye. At native 1920 × 1080, the rider remained visible
 from gloves to shoes at all three hangs. The course run took all 128
 main-route boxes and the crystal. The time trial earned gold in 3:05.23.
 
+## 2026-12-29 — Sunset Safari, carrying speed through the pools
+
+**About 20 minutes from the request to the first playable pass with
+eleven pools** (07:04:20 to 07:23:53 UTC). Removed all eleven painted
+board and shoe hints and all five speed pads from the grey box. The
+opening now splits under the rider. The left bank dips into a grind,
+then climbs back out. The high tongue on the right ends at a set of
+small landings. At the other end of the course, the climb out of the
+last big cut takes speed off before the tight turn onto the tail.
+
+Added the scour pool, mill pond and root spring. The broad reach also
+fills and drains now. Each of the nine floods moves boxes between three
+layouts. Two quiet swims bookend the course. Across the eleven pools,
+23 new wooden boxes sit in swimming depth at low water. The powder bar
+still works as a chain reaction, with two boxes upstream of the blast.
+
+On the first pass, the step down from the middle toe ran so far into the
+pool that the rider could hit a box headfirst while still on foot. The
+step ends earlier now, leaving clear water before the pair. In the lagoon,
+a board landing off the raft used to slow to 3 m/s on the swim ramp.
+A raised left side catches the jump. Both sides share a sloping surface
+so a swimmer can cross the bank without getting caught on the join.
+
+With the raft moving across the approach, a slightly short landing
+caught the steep face and launched the board as if it had reached the
+lip of a quarter pipe. I rounded the high side into the water earlier.
+At four points in the raft cycle the board now carries at least 16.5 m/s
+across the landing. The same run starts on the hippo rail at checkpoint
+11, stays dry and hits checkpoints 12, 13 and 14.
+
+A second problem showed up when I kept going past the first checkpoint.
+Coming off the opening rail at 20 m/s, a late brake sent the rider over
+the right edge before they could step off. The ground now curves uphill
+on that side. The elephant plants its foot beyond the turn. All nine
+braking timings I tried stayed on the bank, including four that went
+over the edge on the flat landing. On a shorter brake, the rider can
+carve back across the low side and jump through both stamping feet.
+
+In the MAX/native browser, the two runs shared the same grind and
+collected the same eight boxes. Taking the high bank to a stop and
+finishing on foot took 15.6 seconds to checkpoint 2. The board took
+10.9 seconds. Farther on, the board held 16.5 m/s on the shoal and
+carried 20.5 m/s into checkpoint 14. Doing nothing in the current
+instead swept the rider over the lip and back to checkpoint 13.
+
+The direct fixed-step run reached the gate in 244.08 seconds. The
+collection run took 279.87 seconds and got the crystal and all 229
+counted boxes, including 27 in Willowmill Cache. Both passed all 22
+checkpoints and the camera checks. The pool tests cover 27 layouts,
+ten low-water climbs, swimming away from each outlet, getting swept
+over each lip, the moving fuse, the Nitro lanes and checkpoint recovery.
+
+The browser also cleared the opening pools with all 13 boxes through
+checkpoint 1. I eased off briefly to give the spin time to recover
+before the life crate. The last swim collected the pair below the
+trunk and reached the gate. No browser errors or failed requests.
+The level checks, production build and release size check passed.
+
+## 2026-12-29 — Cinder Sanctum (Grey Box), the casting floor
+
+**About six minutes from request to the first playable layout, 22 minutes
+to the first full clear with a checkpoint retry.** Two eastbound galleries
+join three runs into the screen. The route covers 1,115 m from the clock
+court to the gate. The campaign course and Cinder Vault are unchanged.
+
+Of the other 19 main greybox JSON files, only Jungle Ruins used retracting
+steps and only Guptus Eruptus used phase pads. Each used nine. I also
+checked the 21 other ordinary campaign courses, excluding bosses, secret
+levels, parks and bonus rooms. Only Guptus Eruptus and Torchlight Trouble
+used phase pads. None used retracting steps. Neither sample used conveyors
+or strapped boxes. The Ancient Gates, a secret course, used a three-turn
+clock for its phase stair.
+
+The first pad can disappear under the player. There's a stack of crates
+below and a short climb back out. In the first gallery a gold step starts
+to retract just as the next pad appears. For a moment both hold. Then
+the order reverses. Bars above each slot count the step's turn.
+
+The downhill grind and vault plaza give a break before two belts push
+the player towards opposite sides of successive crossings. Three pads
+teach the third turn. Two loads of crates travel against the player and
+then with them. A checkpoint saves both loads before the furnace stair.
+The upper stair leads to the crystal. A miss drops the player onto the
+mill floor with the strapped boxes and a ramp back to the main path.
+
+After a stretch of solid ground and an optional switch, either lane can
+lead to the last checkpoint. The final belt launches the player into
+four landings on a three-turn clock, crossing the centre twice.
+
+`node tools/test-cinder-sanctum-greybox.mjs --retry` drives the course
+with normal inputs. It collects the crystal, passes all 12 checkpoints,
+falls off the final belt and checks the respawn before clearing the gate.
+The upper route also cleared without a death in 2:35.48. A separate
+3:19.53 run took the lower mill and cleared all 98 main-course crates
+and 12 checkpoints without dying. That count excludes the 27 boxes
+in Cinder Vault.
+
 ## 2026-12-29 — Deadwater Park (Grey Box), Splashdown and the rail switches
 
 **60 minutes 54 seconds from request to the first full keyboard gate run**
