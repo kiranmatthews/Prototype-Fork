@@ -1,3 +1,4 @@
+import { liftMarks, switchback, waltzer } from './pipes.mjs';
 import { C, BOX, Body, at, ease } from './track.mjs';
 
 // The upper face is the road. The three prizes sit more than a standing spin
@@ -5,9 +6,11 @@ import { C, BOX, Body, at, ease } from './track.mjs';
 // player travelling on the upper deck.
 function stall(c, end, top, nm, reward = 'life') {
   const low = top - 4.55;
-  c.deck(end - 10, end, top, nm + ' · counter', C.pink, { thick: 2.81, crawlUnder: true });
+  // Give the slide room behind the near lip in the profile shot.
+  const clearance = 2.2; // 1.78 slide, 1.35 crawl, 2.55 standing
+  c.deck(end - 10, end, top, nm + ' · counter', C.pink, { thick: top - low - clearance, crawlUnder: true });
   c.deck(end - 10, end, low, nm + ' · crawl in', C.mint, { feetOnly: true });
-  c.item('wall', nm + ' · till', end - 9.5, low, 0, { s: [1, 1.74, 5], tex: 'solid', color: C.wall });
+  c.item('wall', nm + ' · till', end - 8.25, low, 0, { s: [3.5, clearance, 5], tex: 'solid', color: C.wall });
   c.box(end - 5.85, low, 0, nm + ' · back of the till', reward);
   for (const i of [1, 2]) c.box(end - 5.85 + BOX * i, low, 0, nm + ' · lost tickets');
   c.line(end - 2.35, end - 0.55, low + 0.66, 0, 1.5, 'Under the counter');
@@ -38,7 +41,7 @@ export function midway(c) {
   c.stack(7.5, 0, 0, 2, 'Admit two');
   c.foe('grunt', 'Bowl the usher into three pins', 19, 0, 0, { range: 1.3, speed: 1.2, wake: 14 });
   c.stack(26, 0, 0, 3, 'Knockdown booth');
-  well(c, 46, 0, 'Prize window', 'multihit');
+  well(c, 46, 0, 'Prize window', 'wood');
   c.deck(56, 83, 0, 'The pay desk');
   c.stack(66, 0, 0, 2, 'Two on the till');
   c.jump(83, 91, 0, { nm: 'First open water' });
@@ -47,7 +50,13 @@ export function midway(c) {
   c.check(103, 0, 'Test your strength');
   c.tower(139, 0, 4.3, 'Bell one');
   c.shelf(139, 176, 4.3, 'Bell one · prize shelf');
-  c.stack(151, 4.3, 0, 3, 'Cash the first bell');
+  // The second kick comes down on the plunger. It throws the board
+  // over the live cable and makes the three prize boxes real.
+  c.groups.push({ id: 102, nm: 'High striker · win the pins' });
+  c.box(140.58, 4.3, 0, 'Ring the bell', 'bang', { grp: 102 });
+  c.box(144, 4.3, 0, 'Keep the rebound', 'nitro');
+  c.fruit(144, 8.15, 0, 'Over the cable');
+  c.stack(153, 4.3, 0, 3, 'Cash the first bell', 'wood', { outline: true, grp: 102 });
   c.jump(176, 184, 4.3, { nm: 'From the balcony' });
   c.deck(184, 215, 4.3, 'Over the shooting gallery', C.road);
   c.row(196, 4.3, 0, 4, 'Tin ducks');
@@ -56,10 +65,30 @@ export function midway(c) {
   c.scene(239, 'Double or nothing');
   c.check(239, 4.3, 'Two more strikes');
   c.tower(276, 4.3, 8.1, 'Bell two');
-  c.shelf(276, 309, 12.4, 'Upper grandstand');
-  c.foe('spiker', 'Spin the thorny usher', 294, 12.4, 0, { range: 1.2, speed: 1.65, wake: 15 });
-  c.stack(300, 12.4, 0, 2, 'Pins on the roof');
-  c.deck(309, 321, 12.4, 'Look for the acrobat');
+  // This bell has no balcony. Catch the rising wire straight out
+  // of the last plant. The lower net gives a second shot at the bar.
+  c.rail(276.7, 303, (s) => ease(279, 302, 13.65, 11.9)(s), 0, 'High wire · catch after four strikes', {
+    axis: 'y',
+    amp: 1.85,
+    speed: 1.15,
+    phase: 0.6,
+  });
+  liftMarks(c, 278, 11.8, 15.5, 'High wire · travel');
+  liftMarks(c, 302, 10.05, 13.75, 'High wire · travel');
+  c.line(280, 300, ease(279, 302, 15.15, 13.4), 0, 4, 'Ride the rising wire');
+  c.item('trampoline', 'High wire · second chance', 288.55, 4.45, 0, {
+    s: [23.8, 0.36, 5],
+    bounce: 24,
+    amp: 1.18,
+    color: C.orange,
+    tex: 'solid',
+    edgeGrinding: false,
+  });
+  c.deck(300.5, 305, 9.9, 'High wire · run out');
+  c.road(305, 315, ease(305, 315, 9.9, 12.4), 5, 'Up the grandstand', { rims: [0, 0], color: C.road });
+  c.deck(315, 321, 12.4, 'Upper grandstand');
+  c.foe('spiker', 'Spin the thorny usher', 316, 12.4, 0, { range: 1, speed: 1.65, wake: 14 });
+  c.stack(319.7, 12.4, 0, 2, 'Pins on the roof');
   c.item('trampoline', 'High wire · first catch', 327.75, 9.35, 0, {
     s: [11.5, 0.36, 5],
     bounce: 20,
@@ -86,14 +115,7 @@ export function midway(c) {
   c.jump(368, 380, 9.9, { to: 5.4, nm: 'Down to the gondolas' });
   c.deck(380, 413, 5.4, 'Pendulum dock');
   c.row(393, 5.4, 0, 3, 'Gondola seats');
-  c.scene(404, 'The serpent');
-  c.check(404, 5.4, 'The serpent · first car');
-  c.deck(413, 486, 5.4, 'The loop bed', C.road, { w: 7.2 });
-  c.hoop(432, 5.4, 'The serpent · loop');
-  c.stack(454, 5.4, 0, 3, 'Punch through the banner');
-  c.jump(486, 498, 5.4, { to: 3.4, nm: 'Out through the tail' });
-  c.road(498, 540, 3.4, ease(498, 538, 5, 13), 'Back on the midway');
-  c.pad(520, 3.4, 22, 'Follow the track into the park', 7);
+  switchback(c);
 }
 
 export function heights(c) {
@@ -103,9 +125,9 @@ export function heights(c) {
   c.foe('grunt', 'Last chance at the prize counter', 1531, 3.4, 0, { range: 1.4, speed: 2 });
   c.stack(1538, 3.4, 0, 2, 'Knockdown encore');
   well(c, 1564, 3.4, 'Fortune teller', 'life');
-  c.deck(1574, 1609, 3.4, 'Steps up to the galleon');
+  c.deck(1574, 1593, 3.4, 'Steps up to the galleon');
   c.row(1586, 3.4, 0, 4, 'The gangplank');
-  c.tower(1630, 3.4, 8.1, 'The mizzen');
+  c.tower(1630, 3.4, 8.1, 'The mizzen', { spring: true });
   c.shelf(1630, 1673, 11.5, 'Boarding platform');
   c.check(1649, 11.5, 'The swinging ship');
   c.scene(1649, 'The swinging ship');
@@ -133,9 +155,15 @@ export function heights(c) {
   c.foe('spiker', 'Spring-loaded turnstile', 1786, 8, 0, { range: 1.35, speed: 2 });
   c.scene(1802, 'The hour wheel');
   c.check(1802, 8, 'The wheel · lower hub');
-  c.tower(1835, 8, 12.2, 'The hour wheel');
+  c.tower(1835, 8, 12.2, 'The hour wheel', { offset: 1.35 });
   c.shelf(1835, 1868, 20.2, 'Observation balcony');
-  c.stack(1850, 20.2, 0, 2, 'Two high at the hub');
+  // The switch rebound from bell one, now a live fuse. Ride the
+  // bounce over the Nitros and be well away by the third tick.
+  c.box(1836.55, 20.2, 0, 'Hit the crown from above', 'tnt');
+  c.box(1839, 20.2, 0, 'Fuse clears the leading cable', 'nitro');
+  c.box(1840.152, 20.2, 0, 'Fuse clears the trailing cable', 'nitro');
+  c.fruit(1840, 24.3, 0, 'Let the fuse throw you');
+  c.stack(1852, 20.2, 0, 2, 'Two high at the hub');
   c.item('trampoline', 'The wheel · spring below the top car', 1874.75, 17.15, 0, {
     s: [11.5, 0.36, 5],
     bounce: 20,
@@ -156,16 +184,5 @@ export function heights(c) {
   ])
     c.fruit(s, y, 0, 'Hold through the net');
   c.item('crystal', 'The wheel · top car', 1887.25, 26.15);
-  c.check(1910, 20.2, 'One more turn');
-  c.scene(1910, 'The escape wheel');
-  c.hoop(1930, 20.2, 'The escape wheel · loop');
-  c.deck(1934, 1963, 20.2, 'Roll through the ring');
-  c.stack(1951, 20.2, 0, 3, 'Out through the teeth');
-  c.road(1963, 2013, ease(1963, 2013, 20.2, 9), 5, 'The helter skelter', { rims: [0, 0], color: C.road });
-  c.deck(2013, 2034, 9, 'First domino');
-  c.jump(2034, 2046, 9, { to: 7, nm: 'Skip a domino' });
-  c.deck(2046, 2076, 7, 'Middle domino');
-  c.jump(2076, 2084.5, 7, { nm: 'Off the last domino' });
-  c.road(2084.5, 2160, 7, ease(2084.5, 2145, 5, 13), 'Race the train');
-  c.pad(2130, 7, 23, 'Out of the arcade', 7);
+  waltzer(c);
 }

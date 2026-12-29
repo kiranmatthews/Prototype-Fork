@@ -60,7 +60,12 @@ export interface HalfpipeShape {
 export class Halfpipe {
   readonly l0: number; // entry end (length axis)
   readonly l1: number; // far end (length axis)
-  readonly yBottom: number;
+  private readonly floorY: number;
+  private readonly highY: number;
+  private readonly footingY: number;
+  private offsetY = 0;
+  liftDelta = 0;
+  get yBottom(): number { return this.floorY + this.offsetY; }
   readonly flatHalf: number; // F
   // The five scalars below describe the TALLER wall. They are exact for the
   // classic symmetric pipe and remain the coarse bounds of a shaped one; any
@@ -69,11 +74,11 @@ export class Halfpipe {
   readonly cross: number; // cross-axis centre
   readonly axis: 'z' | 'x';
   readonly lipX: number; // F + R (cross half-extent to the coping)
-  readonly lipY: number; // yBottom + R (coping height)
+  get lipY(): number { return this.highY + this.offsetY; } // yBottom + R (coping height)
   readonly uWall: number; // R·π/2 (arc length of one transition)
   readonly uLip: number; // F + uWall (centre → coping)
   readonly sideOn: boolean;
-  readonly baseY: number;
+  get baseY(): number { return this.footingY + this.offsetY; }
   readonly object: THREE.Group;
   readonly walls: THREE.Mesh[] = []; // transitions and flat floor; registered as one analytic surface
   readonly decks: THREE.Mesh[] = []; // walk surfaces behind the copings (ordinary ground, not transition)
@@ -96,7 +101,7 @@ export class Halfpipe {
   ) {
     this.l0 = l0;
     this.l1 = l1;
-    this.yBottom = yBottom;
+    this.floorY = yBottom;
     this.flatHalf = flatHalf;
     this.wallR = [
       Math.max(0, shape.wallRadius?.[0] ?? radius),
@@ -114,13 +119,27 @@ export class Halfpipe {
     this.cross = cross;
     this.axis = axis;
     this.lipX = flatHalf + this.radius;
-    this.lipY = yBottom + Math.max(this.radius, this.wallR[0] + this.wallLift[0], this.wallR[1] + this.wallLift[1]);
+    this.highY = yBottom + Math.max(this.radius, this.wallR[0] + this.wallLift[0], this.wallR[1] + this.wallLift[1]);
     this.uWall = (this.radius * Math.PI) / 2;
     this.uLip = flatHalf + Math.max(this.uWall,
       (this.wallR[0] * Math.PI) / 2 + this.wallLift[0], (this.wallR[1] * Math.PI) / 2 + this.wallLift[1]);
     this.sideOn = shape.sideOn === true;
-    this.baseY = Math.min(yBottom, shape.baseY ?? yBottom);
+    this.footingY = Math.min(yBottom, shape.baseY ?? yBottom);
     this.object = this.build(mat);
+  }
+
+  /** One rigid lift for the analytic section, its contact meshes and the
+   * exterior slabs. The local triangles (and their BVHs) never change. */
+  liftTo(offset: number, carry: boolean): void {
+    const dy = offset - this.offsetY;
+    this.liftDelta = carry ? dy : 0;
+    if (dy === 0) return;
+    this.offsetY = this.object.position.y = offset;
+    for (const box of this.backWalls) if (box) {
+      box.min.y += dy;
+      box.max.y += dy;
+    }
+    this.object.updateWorldMatrix(true, true);
   }
 
   // ---- per-wall measures. `side` is any number whose SIGN names the wall

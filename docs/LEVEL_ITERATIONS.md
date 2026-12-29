@@ -21937,3 +21937,72 @@ the powder bar and covered the switch. Removed that support. The new
 scenery check catches the hidden switch, wood and TNT on the previous
 mesh and checks the drifting boxes against the scenery through the cycle.
 The first fall off the dry bank returned to checkpoint 1.
+
+## 2026-12-28 — Haunted Hassle (Grey Box), turns and transfers
+
+About **33 minutes** from the feedback to the first complete mounted
+ride (21:31 to 22:04 UTC). This is an edit of the independent park.
+The campaign, bonus room and shared skateboard tuning stay unchanged.
+See the [park map](HAUNTED_HASSLE_GREYBOX.svg) and
+[ride guide](HAUNTED_HASSLE_GREYBOX.md).
+
+A slide now fits all three counters. With the recorded input at 29.10 s,
+the old counter held the player at the entrance until the crawl began.
+On the new floor the same slide broke two boxes in 0.4 s. A low spin gets
+the last prize. The player stays down until clear even on a tapped slide.
+All nine till prizes can be collected without jumping.
+
+The three 44 m bends turn the track through 90 degrees under a steady
+view. Hold Right, Up or a diagonal through the bend. The
+forward roads split vertically at the dodgems, carousel, signal box and
+roof relay. Their ramps feed back together. The ticket exchange boost
+follows the rail, and a second run-up works from rest in the switch yard.
+
+Two fixed bowls teach the transfer. Three more rise and fall as a unit
+at the Waltzer. A delayed pop catches the moving trapeze. A blind pop
+at the wrong point in its cycle misses even with Grind held. The four
+climbs now end in a switch rebound, a rising wire, a ship crossing and
+a TNT bounce over twin Nitros. The mast starts from a spring and the
+last climb shifts the upper pair of plates sideways. There are no loops.
+
+The first charged trial took 1:57.95 on the clock. Waiting for the
+next rail pass took another run to 2:01.45. The greybox gold target
+allows 2:05 for that timing difference.
+
+The recorded run also showed repeated falls at the ticket exchange.
+The outside banks now return to the road and the fence curves behind
+the bonus pad. A test caught the underside of each bank sticking up
+above the riding surface. All 69 swept roads now pass that check.
+Replaying six separate restart sequences from the new exchange spawn
+kept all six on the course. Fresh steering, charge and grind inputs
+then reached the arcade checkpoint on the board from each end position.
+
+In the native browser the keyboard ride stayed mounted after takeoff
+and reached the ghost train with **133** crates, the crystal, all 14
+checkpoints and zero deaths. Its input file played back to the same
+finish. The controller also reached **142** with the three till slides.
+Both rides used 14 wall kicks, three spine transfers and eight grinds.
+The separate bonus adds 29 crates for 171 overall.
+
+In 129 samples on the last turn, camera yaw and pitch stayed fixed
+while the road turned. Moved the pavilion behind the arcade after a
+post obstructed the return view. The turn tests now check the view
+through the actual scenery as well as the direction of travel.
+
+All 14 independent keyboard restarts reached the next checkpoint or
+the gate. Both bonus exits supported an immediate remount. The prize
+route now crosses the switch yard checkpoint in the middle before
+drifting right on the kicker. All eight passes with keyboard or stick
+at four different starting times collected the fender stack, cleared
+the live insulator and banked the next checkpoint.
+
+The front trim hid the rider's head during the slide at native
+resolution. Raising the three awnings from 1.87 m to 2.2 m kept the
+slide in view. Running, standing spins and mounted approaches still
+stop outside. A crawl, a held slide and a tapped slide all worked.
+
+The full controller ride banked 74 crates before the booth, took all
+29 in the bonus room, remounted and reached the train with **171/171**,
+the box gem, the crystal and zero deaths. In fresh browser sessions the
+three main-course input files reached the gate on frames 10,956
+(board), 12,519 (all tills) and 9,680 (low road).

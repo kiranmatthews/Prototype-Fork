@@ -596,7 +596,7 @@ interface Cycle {
   speed: number;
   phase: number;
 }
-function cycleOffset(c: Cycle, time: number): number {
+function cycleOffset(c: Pick<Cycle, "amp" | "speed" | "phase">, time: number): number {
   return Math.sin(time * c.speed + c.phase) * c.amp;
 }
 
@@ -1044,7 +1044,7 @@ export interface CustomComponent {
   drift?: CrateDrift; // a wood, TNT or Nitro crate with successive landings in a tidal pool
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
   feetOnly?: boolean; // exclude a board-assisted ledge climb onto this surface. A manual mount still works on top.
-  crawlUnder?: boolean; // raised rectangular platform: use standing/crawling height at the underside
+  crawlUnder?: boolean; // raised rectangular platform: check stand, crawl and slide clearance at the underside
   beachSand?: boolean;
   len?: number;
   rise?: number;
@@ -1125,6 +1125,8 @@ export interface CustomComponent {
   slide?: number; // slotstep: seconds to travel all the way into its slot, or back out (default half a turn)
   hold?: number; // spinbridge only: deployed seconds before it folds closed; absent keeps a permanent latch
   phase?: number;
+  // Axis y + amp on a side-on vert lifts the whole section with the
+  // travelling rail clock (speed in radians/s, phase in radians).
   amp?: number;
   seed?: number; // rock: shapes the jitter deterministically
   // VECTOR SHAPE: node outline in XZ relative to p. 3+ points turns
@@ -1192,6 +1194,7 @@ export interface CustomComponent {
   tex?: string; // surface texture kind (see TEX_KINDS) for paintable surfaces — tinted by color
   paint?: string; // in a level with a `shopifySet`: what a platform, ramp, wall, vertramp or loop mesh is clad in, `ride|face|deck|edge` by the names in shopifySet.ts. Picture only: sound, grip and collision stay `tex`'s. In a level with a `toonPark`: the paint of one of its meshes, by the names in its look
   copies?: PartCopy[]; // a painted mesh of a level with a `toonPark`: where the same part stands again, seen and ridden like the first (parkKit/copies.ts)
+  laneTurn?: boolean; // E/W zone: accept both travel inputs on a single-lane bend without overriding the lane
   dir?: "E" | "W" | "N" | "S"; // zone: travel direction — E/W turn the course sideways (side-scroll), N runs it INTO the camera, S = the normal corridor (still overrides a camera lane)
   layer?: number; // LEGACY editor layer id (folded into lk by migration)
   grp?: number; // innermost editor group id — groups wire '!' crates to their outlines
@@ -3089,7 +3092,7 @@ const LEVEL_DATA_KEYS = new Set([
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
-  "tide", "drift", "crawlUnder",
+  "tide", "drift", "crawlUnder", "laneTurn",
   "orbit", "spin", "bounce", "legacyBounce",
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
@@ -3551,7 +3554,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     ...(migrate ? [...RETIRED_SURFACES.keys(), ...RETIRED_ROOM_PICTURES] : []),
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
-    "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
+    "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
     "slip", "closed", "vert", "lit", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
@@ -3788,6 +3791,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         component.pts.some(p=>!finiteTuple(p,2,5)))return null;
     }
     if(component.hangLock!==undefined&&(component.t!=='vertramp'||component.vert===false))return null;
+    if (component.laneTurn !== undefined &&
+        (component.t !== 'zone' || component.sideOn || !component.s ||
+         (component.dir !== 'E' && component.dir !== 'W'))) return null;
     // A side-on vert is the analytic profile only: one straight axis-aligned
     // run with vertical lips. Its per-wall shape means nothing on any other part.
     if(component.sideOn!==undefined&&component.t==='zone'){
@@ -3806,6 +3812,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       if(pair===undefined)continue;
       if(component.sideOn!==true||!finiteTuple(pair,2)||pair.some(value=>value<0||value>60))return null;
     }
+    if (component.t === 'vertramp' && component.axis === 'y' && component.amp !== undefined &&
+        (!component.sideOn || component.rails || component.amp < 0 || component.amp > 60 ||
+          (component.speed ?? .6) <= 0)) return null;
     if(component.wallRise&&(component.wallRise.some(value=>value>0&&value<.5)||Math.max(...component.wallRise)<=0))return null;
     if (component.loopKind !== undefined && (!['vertical','wall'].includes(component.loopKind) || component.loopRadius===undefined)) return null;
     if (component.loopSide !== undefined && (component.loopRadius === undefined ||
@@ -4999,6 +5008,9 @@ export class Level {
     /** Side-on stretch played on ONE line: the board neither carves nor U-turns in depth here. */
     line?: boolean;
   }[] = [];
+  // An input handover follows the camera lane. Keep these rectangles
+  // separate from the cardinal zones, which suspend the lane completely.
+  readonly laneTurns: Level["zones"] = [];
   /** The side-on stretches of the level being built, known before any of its parts is. */
   private sideViewZones: { xMin: number; xMax: number; zMin: number; zMax: number }[] = [];
   finishBox = new THREE.Box3();
@@ -5172,6 +5184,7 @@ export class Level {
   phasePads: PhasePad[] = [];
   slotSteps: SlotStep[] = [];
   movingRails: MovingRail[] = [];
+  readonly pipeLifts: { pipe: Halfpipe; amp: number; speed: number; phase: number }[] = [];
   trickGates: TrickGate[] = [];
   trickRails: TrickRail[] = [];
   private trickPrimitiveSources = new Map<
@@ -6359,6 +6372,7 @@ export class Level {
     if(!EDITOR_BUILD&&this.builtFromData)this.ropeBridges.bind(this.builtFromData,this.root,this.groundMeshes);
     for(const bearer of this.ropeBridges.bearerRopes)this.rails.push(bearer.rail);
     this.sealVertBacks(); // every pipe is placed by now, so shared ridges are known
+    for (const lift of this.pipeLifts) lift.pipe.liftTo(cycleOffset(lift, this.time), false);
     // Legacy native slabs add inset curbs before the whole course is known.
     // Apply the same travel test here once all zones and camera nodes exist.
     // Terrain berm lips carry the automaticCurb tag too, but only so nobody
@@ -8444,13 +8458,14 @@ export class Level {
       });
     }
     // travel zones: side-scroll stretches / run-at-camera regions
-    for (const zn of this.zones) {
+    for (const zn of [...this.zones, ...this.laneTurns]) {
       C.push({
         t: "zone",
         p: [r2((zn.xMin + zn.xMax) / 2), 0.5, r2((zn.zMin + zn.zMax) / 2)],
         s: [r2(zn.xMax - zn.xMin), 1, r2(zn.zMax - zn.zMin)],
         dir: zn.dir,
         ...(zn.line ? { sideOn: true } : {}),
+        ...(this.laneTurns.includes(zn) ? { laneTurn: true } : {}),
       });
     }
     if (this.crystalPickup) {
@@ -9593,7 +9608,7 @@ export class Level {
             // runs it straight AT the camera (N). Invisible in play; the
             // editor reveals a tinted slab ghost with a direction arrow.
             const s = c.s ?? [14, 1, 10];
-            this.zones.push({
+            (c.laneTurn ? this.laneTurns : this.zones).push({
               xMin: c.p[0] - s[0] / 2,
               xMax: c.p[0] + s[0] / 2,
               zMin: c.p[2] - s[2] / 2,
@@ -11470,6 +11485,9 @@ export class Level {
     }
 
     this.setPieces.update(dt, this.playerPos, this.rollingBodies(), this.time);
+
+    // Keep adjacent spines and their moving deck/rail catches on one clock.
+    for (const lift of this.pipeLifts) lift.pipe.liftTo(cycleOffset(lift, this.time), dt > 0);
 
     // Moving platforms: sine slide along one axis; the player reads lastDelta
     // at the top of their step so they ride along.
@@ -17255,6 +17273,10 @@ export class Level {
       hp.object.userData.gravityTrack = c.gravityTrack === true;
       hp.object.userData.skateCamera = c.skateCamera === true;
       if(c.invisible){hp.object.visible=false;hp.object.userData.editorGhost=true;}
+      if (sideOn && c.axis === "y" && c.amp) {
+        this.pipeLifts.push({ pipe: hp, amp: c.amp, speed: c.speed ?? .6, phase: c.phase ?? 0 });
+        hp.object.traverse(part => { part.userData.solidDynamic = true; });
+      }
       this.halfpipes.push(hp);
       this.root.add(hp.object);
       for (const wm of hp.walls) {

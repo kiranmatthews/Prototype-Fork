@@ -36,7 +36,7 @@ function handrails(c) {
 
 function lanes(c) {
   for (const { a, b, w, y, bank, road, grp, u, ice } of c.decks) {
-    if (!road || bank || a < 540 || (a >= 1470 && a < 2160) || a >= 2860 || u) continue;
+    if (!road || bank || a < 561 || (a >= 1439 && a < 2171) || a >= 2860 || u) continue;
     c.group = grp;
     for (const e of [-1, 1]) {
       const line = range(a, b, 2).map((s) => [s, e * (sample(w, s) / 2 - 0.24)]);
@@ -95,8 +95,8 @@ function arch(c, s, y, turn, width) {
 }
 
 function ticket(c) {
-  // Leave the line of sight to the player clear as the view rotates.
-  const pivot = at(1473.5, 3.4, 20.5),
+  // Leave the line of sight to the player clear through the bend.
+  const pivot = at(1423.5, 3.4, 20.5),
     [x, y, z] = pivot;
   const b = new Body('Second show · private ticket booth');
   b.box([x, y - 0.8, z], [8.7, 2, 5], 0, night);
@@ -118,7 +118,7 @@ function ticket(c) {
   for (const u of [-0.73, 0.73])
     for (const e of [-1, 1])
       b.box([x + u + e * 0.43, y + 1.2, z + 2.48], [1.17, 0.28, 0.22], 0, flame, { roll: -e * 36 });
-  c.put(b.turn(-109, [0, 1, 0], pivot).emit(unlit));
+  c.put(b.turn(-19, [0, 1, 0], pivot).emit(unlit));
 }
 
 // A shooting-gallery flat springs up behind the pins. Keep its base
@@ -199,10 +199,10 @@ export function fixtures(c) {
   for (const p of [
     [26, 0, 16],
     [198, 4.3, 183],
-    [300, 12.4, 288],
+    [319, 12.4, 306],
     [1539, 3.4, 1526],
     [1739, 10, 1729],
-    [2057, 7, 2044],
+    [2037, 9, 2024],
   ])
     jack(c, ...p);
   for (const p of [
@@ -224,8 +224,8 @@ export function fixtures(c) {
     [1003, 11.2, 1],
     [1160, 10.1, -1],
     [1222, 8.4, -1],
-    [1351, 5.2, 1],
-    [1392, 6.6, 1],
+    [1351, 7.5, 1],
+    [1453, 6.2, 1],
     [2211, 7.7, -1],
     [2390, 6.1, 1],
     [2603, 9.5, -1],

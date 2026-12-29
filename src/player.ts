@@ -7592,7 +7592,12 @@ export class Player {
   step(dt: number, input: Input, level: Level): void {
     // Letting go in a tunnel must never stand the player inside its ceiling.
     // Leave movement, reversal, crouched spins and restart available.
-    if (this.crawling && this.grounded && level.crawlRoofs?.some(roof => this.underLowRoof(roof, ENCOUNTER_HEIGHT.stand))) {
+    // sliding includes the last partial step. A tapped slide may have lost
+    // its held-button chain before reaching the opening. Finish the full
+    // slide, then take the normal crawl exit instead of getting up inside.
+    if ((this.crawling || this.sliding) && this.grounded &&
+        level.crawlRoofs?.some(roof => this.underLowRoof(roof, ENCOUNTER_HEIGHT.stand))) {
+      if (this.sliding) this.slideCrawlChain = true;
       input = { ...input, grabHeld: true, grabPressed: false, jumpHeld: false,
         jumpPressed: false, jumpReleased: false } as Input;
     }
@@ -8188,6 +8193,16 @@ export class Player {
     this.conveyorCarry.set(0, 0, 0);
     this.activeBeltVel.set(0, 0, 0);
     let onConveyorBelt = false;
+    // A moving pipe carries the wheels, its decks and a rider perched
+    // on the lip. A jump is free of the lift from its first airborne tick.
+    if (this.grounded && level.pipeLifts?.length) {
+      const pipe: Halfpipe | undefined = this.lipPipe ?? this.groundHit?.halfpipe ??
+        this.groundHit?.mesh?.userData.pipeDeck?.pipe;
+      if (pipe?.liftDelta) {
+        this.pos.y += pipe.liftDelta;
+        if (this.dropInDeck?.pipe === pipe) this.dropInDeck.center.y += pipe.liftDelta;
+      }
+    }
     if (this.grounded && this.groundHit) {
       level.ropeBridges.carry(this,this.groundHit.mesh,this.pos);
       if (this.groundHit.moverId !== undefined) {
@@ -8582,6 +8597,26 @@ export class Player {
       this.axisL.set(-this.axisF.z, 0, this.axisF.x);
     }
     const zone = level.zoneAt(this.pos.x, this.pos.z);
+    // On a single-lane, fixed-view corner the road itself turns in the
+    // picture. Let the stick roll from Right (or Left) to Up at any point
+    // on the curve. Keep analogue magnitude, roll-back and braking. The
+    // ordinary lane still steers the wheels and the feet, with no yaw snap.
+    if (level.laneTurns?.length && level.laneActive && !zone && !chaseMode &&
+        input.moveX && this.grounded && this.state === 'ride' && !this.isBailing &&
+        !this.manualing && !tightropeOwnsAxes && !this.swimming && !this.carryingPaddleboard) {
+      for (const turn of level.laneTurns) {
+        const { x, z } = this.pos;
+        if (x < turn.xMin || x > turn.xMax || z < turn.zMin || z > turn.zMax) continue;
+        const along = turn.dir === 'E' ? input.moveX : -input.moveX;
+        if (along * input.moveY >= 0) {
+          const drive = Math.sign(along) * Math.min(1, Math.hypot(along, input.moveY));
+          // Both the mount and the carve sample rawInput. Trick commands
+          // above have already seen the original screen directions.
+          this.rawInput = input = { ...input, moveX: 0, moveY: drive } as Input;
+        }
+        break;
+      }
+    }
     const wantDir = zone ? zone.dir : 'S';
     // Splashdown keeps the board's world velocity and yaw, but a backward
     // entry must not reverse the controls for paddling or the next jump.
@@ -22797,7 +22832,8 @@ export class Player {
       if (level.crawlRoofs?.length) {
         // Leave contact with the actual hull to the wall pass below. Only
         // the extra headroom needed for this stance can hit the lintel here.
-        const height = this.crawling ? ENCOUNTER_HEIGHT.crawl : ENCOUNTER_HEIGHT.stand;
+        const height = this.sliding ? ENCOUNTER_HEIGHT.slide :
+          this.crawling ? ENCOUNTER_HEIGHT.crawl : ENCOUNTER_HEIGHT.stand;
         for (const roof of level.crawlRoofs) {
           if (roof.min.y > this.playerBox.max.y && this.underLowRoof(roof, height)) this.pushOutOf(roof);
         }
