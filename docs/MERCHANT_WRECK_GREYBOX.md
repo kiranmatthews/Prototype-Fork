@@ -23,7 +23,7 @@ strip.
 ### Controls
 
 - Move with WASD, arrows or a stick. Hold **X** on the controller or **Space** on the keyboard and release to jump. Press again in flight for a double.
-- Hold **X and a direction** on the ground to start skating. Get moving before the green chevrons. A strip gives a rider speed. A runner crosses on foot.
+- Hold **X and a direction** on the ground to start skating. With the default tuning the hold takes 0.55 s. On the move you need 5 m/s. You can also push off from a standstill. A green strip gives a rider speed. A runner crosses on foot.
 - On a net, centre the stick to rest. Release Jump with **Up** or an upward diagonal near the yard to jump up and over. A low diagonal reaches sideways for the next web. Pull back to jump away.
 - On a swinging rope, climb with **W**, charge the jump and release as you swing towards the next catch. Release Jump between catches to charge again.
 - **E** catches a line. Release the approach direction, then lean left or right to balance. **F** spins. **Q** slides under a shield on foot. On a rolling board hold **Q** to brake and step off.
@@ -33,6 +33,15 @@ crest of a vertical air, press Jump **once** towards the next hull. A missed pre
 another swing. Two quick presses can abandon the board. If you jumped into the
 bottom of a hull on foot, push off on the board before trying to clear the ridge.
 The same moves work [in the pipe labs](SIDE_ON_PIPES.md).
+
+### Replaying an older run
+
+A recording stores inputs and settings. It loads the current geometry
+for the level named in the file. During playback, board rules 5 and 6
+still block a push-off on marked floors. Only 6 puts a runner on the board
+at a marked speed pad. Ladder rules through 3 use the earlier exits. New
+runs record 7 and 4 respectively. The beach, tunnel and climbing net have moved, so use a fresh
+take to compare routes through this version.
 
 ## Survey for the editor
 
@@ -56,13 +65,20 @@ and the bonus room add distance. The survey continues 31 m beyond the arch.
 
 ### Beach
 
-**0–104 · Cross the channels.** Spin through the first drift of cases. Aim
-a little left for the low shelf at 25.12 and turn back to the right on the
-second jump. The first crossing is 4.12 m with a 25 cm step up. The second
+**0–104 · Cross the channels.** Spin through the first drift of cases. Hold
+Up for the straight line. The shallow curve puts you a little right of
+centre at the blowhole. To follow the fruit, aim left on the first jump and
+turn back to the right on the second. The first crossing is 4.12 m with a
+25 cm step up to the low shelf at 25.12. The second
 is shorter at 3.88 m, but rises 65 cm and leads straight into a patrol.
 Spin it away. Leave the palm spit at 62.6, double over 7.15 m of water and
 come down on the chalk. The last lashings on the piece of keel ahead give
 way during the double. Run across it to the first bell.
+
+At running speed a four-tick tap released about 95 cm before the first
+lip still clears it. Release the same tap 1.24 m early and you hit the
+face. If you jump early, spend a little longer on Jump. Start the second
+press over the blowhole about a third of a second into the flight.
 
 **104–212 · Ride a weight or swing off it.** The deck beyond 119 slides
 from side to side. Keep moving through the fruit even when the deck is at
@@ -79,11 +95,13 @@ weighbeam.
   cases to collect them and follow the fruit back left. The knot on the
   sounding line rises as the load on the right descends. Double for a high
   catch. Climb on the swing and jump towards the net at 166.94. A high
-  release can clear the web entirely.
+  release can clear the web entirely. The exposed timber at the top
+  takes a landing or a pull-up if you just miss the last squares.
 
 The guard on the walk covers the short line. Jump out to the rock on the
 right for a life or spin through the cases on the left. From 188.6 jump
-4.36 m across the water. The sea arch is 95 cm lower. Stay clear of the three green crates on the right.
+4.36 m across the water. The sea arch is 95 cm lower. Stay clear of the three green
+crates on the right.
 
 **212–323 · Two straight, three across.** Two red planks break away after
 you touch down. Stay straight over the second lip at 250.71 and make your
@@ -113,14 +131,15 @@ Keep Down held between the gold markings. Add Left along the first band
 exit (333–366). Ease out of Down and continue right along the sand.
 The road winds through headings 17° either side of straight. At the end
 the road bends 78° over 72 m while the boulder takes the spit into the pool.
-The tightest radius on the escape is 39.7 m. At 30.5 m/s the board needs
-29.1 m for a full turn at maximum steering rate.
+The tightest radius on the escape is 39.7 m. At 30.5 m/s a full steering
+input gives the board a turning radius of 29.1 m.
 
 **379–524 · Find the ship.** The sand slows the approach to the first
 exposed yard. Keep Right pressed and release Jump at the stripe before
 391. The net sits two cells inside the turn to meet the line of an early
-carve. Climb towards the right and jump up and over near the top. On the lookout, choose the two foot jumps from 421 and
-434.5 or the lower, sagging jib stay on the right from 409 to 446.
+carve. Climb towards the right and jump up and over near the top. On the
+lookout, choose the two foot jumps from 421 and 434.5 or the lower,
+sagging jib stay on the right from 409 to 446.
 Follow the light round the rock. The torn sail appears before the bow.
 The floor leads to the next bell on the sand.
 
@@ -298,25 +317,27 @@ elsewhere on the route. The doors open onto the gate at 697.
 
 ## Where the time goes
 
-These are splits in seconds from three uninterrupted controller runs. Each row
-starts at one bell and ends as the next one breaks. Lift and swing phases
-change with the approach. See the chart for the different paths between the same bells.
+Each row measures seconds between two bells in three continuous controller
+runs. The first two use eight directions. The third uses a stick. All three
+take five spine transfers. Only the last two go back for the crystal. See
+the chart for the different paths between the same bells.
 
-| Between bells | Direct | Rigging and crystal | All main boxes and crystal |
+| Between bells | Direct | High line | All 152 boxes |
 | --- | ---: | ---: | ---: |
-| 1–2 · Counterweight or sling | 14.92 | 14.22 | 17.70 |
-| 2–3 · Hawser or loose loads | 20.20 | 17.83 | 20.62 |
-| 3–4 · Chase and escape | 14.95 | 14.93 | 14.93 |
-| 4–5 · Net to lookout | 17.37 | 13.87 | 17.35 |
-| 8–9 · Four hulls to hoist | 17.65 | 13.37 | 17.67 |
-| 9–10 · Hoist to quarterdeck | 7.30 | 21.67 | 19.07 |
-| 12–13 · Stay or barges | 12.33 | 10.22 | 12.67 |
-| **Whole course** | **3:31.35** | **3:32.40** | **3:51.55** |
+| 1–2 · Counterweight or sling | 14.90 | 13.97 | 20.50 |
+| 2–3 · Hawser or loose loads | 26.72 | 25.33 | 25.32 |
+| 3–4 · Chase and escape | 13.70 | 13.67 | 13.12 |
+| 4–5 · Net to lookout | 19.33 | 20.80 | 18.85 |
+| 8–9 · Four hulls to hoist | 17.65 | 13.40 | 17.67 |
+| 9–10 · Hoist to quarterdeck | 7.28 | 19.55 | 19.56 |
+| 12–13 · Stay or barges | 12.32 | 12.03 | 12.66 |
+| **Whole course** | **3:42.00** | **3:46.02** | **4:02.45** |
 
-The two vertical lifts teach opposite choices. Move left to keep going when the
-up sling leaves. At the royal hoist, wait and look back over your shoulder.
-The climb cost the high route 14.37 seconds on that split. The time saved
-elsewhere covered all but 1.05 seconds by the finish.
+The two vertical lifts teach opposite choices. At the first, move left
+when the rising sling leaves. At the royal hoist, wait and look back over
+your shoulder. The climb cost the high route 12.27 seconds on that split.
+The backstay and jib saved 4.25 seconds on the way in. The lookout rope
+traded time for a continuous grind over two jumps.
 
 Aiming for a better time in the hulls is mostly a choice of exit. Pressing
 Jump at 4, 10, 20, 30 or 38 ticks into each hang gave the same crossing
@@ -325,35 +346,39 @@ time to a tenth of a second. Missing one crest and riding back added
 
 ### Takeoffs on the collection run
 
-Each row follows one sequence in the recording. Distances measure horizontal
-travel through the air, including any steering. The second column of numbers
-measures the time between landing and leaving again. At a rope it includes
-time spent swinging.
+The last column measures time between landing and leaving again. At a rope
+it includes the time spent swinging. Flight distances include steering in
+the horizontal plane. A double jump counts as one flight.
 
 | Sequence | Flights in metres | Contact between flights in seconds |
 | --- | --- | --- |
-| First lighter and return | 5.25, 4.95 | 1.12 |
-| Two loose loads out of packing | 5.25, 5.25, 5.10 | 0.48, 0.35 |
-| Two steps off the lookout | 4.94, 5.69 | 0.77 |
-| Both gun-road launches | 16.40, 16.98 | 1.87 |
-| Floor to tackle, tackle to tackle, out to deck | 2.10, 3.93, 6.48 | 1.12, 1.10 |
+| Two channels, then the blowhole | 5.24, 5.09, 9.14 | 1.25, 2.35 |
+| Rock to knot, then to the hanging net | 2.10, 8.91 | 2.83 |
+| Three loose planks and out to rock | 5.10, 5.09, 5.09, 5.24 | 0.68, 0.60, 0.60 |
+| Plunge pool to net, then over the yard | 4.08, 3.40 | 0.53 |
+| Two steps above the falls | 5.10, 5.55 | 0.92 |
+| Both reef launches | 16.34, 16.97 | 1.87 |
+| Deck to tackle, tackle to tackle, out to deck | 4.50, 3.93, 6.48 | 2.62, 1.10 |
 | Four jumps on the splinters | 5.25, 5.10, 5.10, 5.10 | 0.40, 0.45, 0.40 |
-| Up the two yards to the bell rope | 7.39, 7.12, 7.59 | 0.72, 0.73 |
-| Return by the nest and pennant | 6.32, 6.45, 8.56 | 1.03, 0.35 |
-| Bank and beach | 23.70, 16.21 | 5.08 |
-| Last crane, load and lighter | 5.09, 5.10, 9.00 | 0.53, 1.08 |
+| Up the two yards to the bell rope | 7.39, 7.12, 7.44 | 0.72, 0.73 |
+| Return by the nest and pennant | 6.31, 6.25, 8.73 | 1.00, 2.33 |
+| Bank and beach | 23.12, 16.21 | 5.13 |
+| Last crane, load and lighter | 5.09, 5.10, 9.00 | 0.55, 1.08 |
 
-The longest break between jumps comes on the way to the lookout. There are
-25.92 seconds without leaving the ground after the last loose plank. The
-runner changes from jumping to steering on the bridge, through the tunnel
-and around the spillway. The first jump afterwards catches the diagonal net.
+The longest break between jumps comes after the loose boards. For 28.53
+seconds the player changes from jumping to steering. Cross the hanging
+bridge, turn back under the falls, mount, carve through the chute and
+run out over the sand. The first jump afterwards catches the diagonal net.
 
 ## Playing the edits back
 
 Follow the bend off the beach and watch the sounding line swing back. As you
 climb the first web, the camera tracks a little to starboard to see past
 the loose rope. The bearing, pitch and lens stay the same. The move eases
-in and out over 8.5 m.
+in and out over 8.5 m. A jump carries the view through 46% of the rise.
+The height eases back to the new floor after landing. Check this at the
+double jump over the blowhole. Both red stripes and the far lip should
+stay in view as the keel falls.
 
 Four stretches change the viewing angle.
 
@@ -361,7 +386,7 @@ Four stretches change the viewing angle.
 | --- | --- | --- |
 | The sluice | The skater, the boulder coming through the timber and the gold on the inside of the next turn. | The boulder takes the spit as the player turns. |
 | The lookout | The last stretch of rope, the landing on the right and the sail through the rock. | Before the first board descent. |
-| The cutaway | The near edge of the floor, the next catch and the trough beyond each crest. Look for the crystal above the descending yards on the way up the hoist. | The sloping yard leads down to the chart room. The side of the hull ends here. |
+| The cutaway | One view across four hulls. The camera stays 30.8 m out and 9.2 m above the point it follows. Look for the crystal on the way up the hoist and the cream lip under the pennant on the way down. | The sloping yard leads down to the chart room. The side of the hull ends here. |
 | The gaff | Look down the length of the stay far enough to see the green collar. The barges below share this view. | The stay and the second pipe both lead to the same bell. |
 
 Scrub back through a jump before moving its landing. The striped edge, the first
@@ -388,36 +413,35 @@ node tools/merchant-wreck-greybox/play.mjs --recover
 node tools/merchant-wreck-greybox/play.mjs --trial
 ```
 
-The direct run uses the walking and board routes, including all five transfers.
-`--keys` steers with eight directions, including taps to balance on the long
-wires. It reached the gate in 3:35.07 on the direct route and 3:29.17 via all
-five swings and the crystal. The collector takes the skiffs, the
-gunwale cache and the upper yards. It checks **152** boxes on the main course,
-including the checkpoint boxes. The optional room adds **35** for **187**.
-Collect the clear gem beside the gate after the last green cases go.
+The direct route uses both walking and skating, the two swinging tackles
+and all five transfers. `--keys` steers with eight directions, including taps
+to balance on the long wires. It took **3:42.00**. The collector takes the
+skiffs, the gunwale cache and the upper yards. It checks **152** boxes
+on the main course, including the checkpoint boxes. The optional room adds
+**35** for **187**. Collect the clear gem beside the gate after the last green cases go.
 
 `--rails` takes the high lines, with the ordinary lift exits. `--rigging`
-adds the sounding line on the quay and both swings above the hoist. It
+adds the sounding line at the sling and both swings above the hoist. It
 checks five different swinging ropes and the crystal. `--ride-out` skips
 the backstay, jumps to the jib from below and finishes on the board.
 
-**Five swings, five grinds, five transfers.** `--crossover` follows the high route until the
-red bindings, then cuts left into the powder barge. It uses five swings,
-seven different nets or ladders and five grinds. The hawser, backstay and
-jib come first. The windward stay feeds the last two of the five transfers.
-The tow carries you around the bank after the spar. At **3:34.20**, this took
-1.80 seconds longer than clearing the collar on the high line.
+**Five swings, six grinds, five transfers.** `--crossover` grinds the
+hawser in the sea arch and the stay above the plunge pool. The backstay
+and flying jib take the third and fourth grinds. After the two webs and
+moving ladder at bell 12, jump left off the windward stay into both
+barge transfers. The tow carries you around the bank after the spar.
 
-Try `--crossover --keys` to combine the five swings, grinds and transfers
-in **3:31.00** using WASD. At the bow this run takes the long starboard
-shroud in one climb. Both runs catch the moving ladder between the shrouds
-at bell 12.
+Try `--crossover --keys` to see all of this in **3:46.02** on WASD.
+The first swing just catches the timber and the route uses six different
+nets and ladders. Compare `--rigging --keys` at **3:44.60**. The two
+recordings match through bell 12. Crossing the green collar saves 1.42
+seconds and gives up the last two transfers.
 
 **Five and five.** Combine `--collect --rigging` to jump onto the weight,
 spin through the cases and swing to the high walk. Ride the four hulls and
-both barges. The take reached the gate in **3:55.28** with all five swings,
+both barges. The take reached the gate in **4:02.45** with all five swings,
 five transfers, the crystal and 152 boxes. The first landing on the spar
-came 13 ticks after it settled enough to carry a rider.
+came 14 ticks after it settled enough to carry a rider.
 
 `--measure` prints time on support, flight, horizontal travel, rise and type
 of contact. `--trace` prints positions. `--retries` misses once before the
@@ -427,19 +451,25 @@ three routes. The greybox never banks times or collectibles in the campaign.
 
 | Time trial route | To the gate | On the watch |
 | --- | ---: | ---: |
-| Direct | 3:27.92 | 2:59.75 |
-| High wires | 3:18.53 | 2:53.38 |
-| Freight | 3:37.90 | 2:07.58 |
+| Direct | 3:38.30 | 3:10.12 |
+| High wires | 3:33.18 | 3:07.02 |
+| Freight | 3:46.95 | 2:16.60 |
 
-The high wires got to the bank first. Taking all the detours brought the
-watch in 45.80 seconds earlier thanks to the time crates. There is room to
-leave a few behind and still beat 2:40 for gold.
+The high wires reached the vault first. Taking the time crates on the
+freight route added 13.77 seconds of travel and cut 50.42 seconds off the
+watch. That leaves 23.40 seconds to spare against the 2:40 gold time.
 
 For changes to more than one stretch, `--timing` runs seven variations and
-`--sweep` runs 27. The latter mixes nine takeoff positions between 0.33 and
-1.65 m before an edge, holds Jump for three to eight ticks, doubles 18 to 26
-ticks later and shifts the start relative to the moving decks. A tick is
-1/60 of a second. Each route goes all the way to the gate.
+`--sweep` runs 27. The latter rotates three routes through nine takeoff settings
+from 0.33 to 1.65 m before an edge. It varies short holds from three
+to eight ticks, delays the double by 18 to 26 ticks and changes the start
+relative to the moving decks. A tick is 1/60 of a second.
+
+On the beach the pilot aims 30% closer to the lip and leaves the rising
+sling at most 64 cm early. From the cross sling onwards a single jump
+over 90 cm early on the beach gets a quarter-second charge. The red lid
+and jumps with their own marks keep their own approach. Each run must
+still reach the gate.
 
 ### Checking a passage
 
@@ -448,19 +478,20 @@ the full runs. Most load just the area under review. The tests measure a
 particular line through the section. They don't assume that any input works.
 
 ```sh
-node tools/merchant-wreck-greybox/approaches.mjs --sounding --hawser
+node tools/merchant-wreck-greybox/approaches.mjs --beach --sounding --hawser
 node tools/merchant-wreck-greybox/approaches.mjs --bore --carve --lookout --breach
 node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crown --gaff
 ```
 
 | Option | What to look for |
 | --- | --- |
+| `--beach` | Hold Up from three starting lines, spin and jump at the bands. Try an early release with a short and a long charge. Check the three landings and the bell, then try a single jump at the double. |
 | `--lifts` | One continuous interval for a clean landing on each of the up sling and royal hoist. |
 | `--sounding` | Jump to the swinging counterweight from the deck and via the weight. Check both landings, the catch and the exit over the net. |
 | `--hawser` | Land on the split rock. Vary when you turn, how long you hold the diagonal and how early you left the previous board. |
 | `--bore` | Check the visible cradle, cross the strip on foot, brake after launch, then escape from three starting lines on both stick and keys. |
 | `--lookout` | Jump up and over the net from three approaches on foot and on the board. Try Up and both diagonals, including the recorded release heights and holds. |
-| `--carve` | Follow the three gold bands on keys without correcting the heading. Shift the steering by up to three metres early or late and jump to the net. |
+| `--carve` | Follow the three gold bands on keys without correcting the heading. Shift all the inputs by up to three metres, then vary each press or release separately by four ticks. Catch the net on the way out. |
 | `--net` and `--fruit` | Cross the reef from the bell. Follow the fruit on both sides to the breach. |
 | `--breach` | Land across the breadth of the bow at two points in the ladder's swing. |
 | `--tackles` | Take both swings. Miss them deliberately and climb back from the torn sail. |

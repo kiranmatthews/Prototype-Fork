@@ -9,6 +9,55 @@ function position(plan, s, u, y) {
   return [x,y,z];
 }
 
+// Hold only Up. The controller sees three presses from the painted
+// bands, a second tap over the blowhole and a spin at each encounter.
+// Test lateral tolerance without reading or correcting the heading.
+export function beach({ reset, tick, p, l, dt }) {
+  const bands = [21, 37.4, 62.6];
+  const targets = [6, 30.6, 48, 53, 75.5, 104];
+  const run = (u, early, hold, finish = 'bell') => {
+    const route = [u, early, hold, finish].join(' ');
+    const landings = [];
+    let release = -1, second = -1, spinEnd = -1, lip = 0, target = 0;
+    reset(portPoint(0, u, .12));
+    for (let n = 0; n < 5; n++) tick({});
+    for (let n = 0; n < 900; n++) {
+      const { s } = survey(port, p.pos);
+      if (p.state === 'dead' || p.pos.y < -1.4 || p.state === 'hang' || p.isBailing || s > 104.8) break;
+      if (lip < bands.length && s >= bands[lip] - early - hold * 9 * dt) {
+        release = n + hold;
+        lip++;
+        if (lip === 3 && finish === 'bell') second = release + 22;
+      }
+      if (target < targets.length && s >= targets[target] - 2.25) {
+        spinEnd = n + 6;
+        target++;
+      }
+      const grounded = p.grounded;
+      tick({ y: 1, jump: n < release || (second >= 0 && n >= second && n < second + 3), spin: n < spinEnd });
+      assert(!p.freeSkate, 'unexpected mount ' + route);
+      if (!grounded && p.grounded) landings.push(survey(port, p.pos).s);
+    }
+    const end = survey(port, p.pos).s;
+    console.log(route, 'touchdowns', landings.map(s => s.toFixed(2)).join(' '), 'end', end.toFixed(2));
+    if (finish === 'channel') {
+      assert(end > 21 && end < 26 && !landings.length, 'short tap cleared the first channel too early');
+      return;
+    }
+    assert(landings[0] >= 25.12 && landings[0] < 37.4 && landings[1] >= 41.28 && landings[1] < 62.6, route);
+    if (finish === 'blowhole') assert(end > 62.6 && end < 69.75 && landings.length === 2, 'single cleared the blowhole');
+    else assert(landings[2] >= 69.75 && end > 104.8 && l.activeCheckpoint && p.grounded, route);
+  };
+  for (const u of [-.78, 0, .78]) {
+    run(u, .32, 4);
+    run(u, .65, 8);
+    run(u, 1.05, 4);
+    run(u, 1.37, 4, 'channel'); // too early for a short tap
+    run(u, 1.37, 13); // a longer hold earns the earlier takeoff
+  }
+  run(0, .32, 13, 'blowhole'); // leave out the second jump
+}
+
 // The approach must show the threat before the trigger, at rest and
 // without a collider. Cross the pad on foot, brake in the straight,
 // then take the three shoulders at speed. Vary the line into the boost.

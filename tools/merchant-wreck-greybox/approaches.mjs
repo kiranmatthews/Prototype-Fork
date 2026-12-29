@@ -1,5 +1,6 @@
 // Run one or several named passages from several slightly different approaches. See the route
 // guide for what each one exercises. Use play.mjs for continuous gate checks.
+//   node tools/merchant-wreck-greybox/approaches.mjs --beach
 //   node tools/merchant-wreck-greybox/approaches.mjs --hawser
 //   node tools/merchant-wreck-greybox/approaches.mjs --net
 //   node tools/merchant-wreck-greybox/approaches.mjs --fruit
@@ -28,7 +29,7 @@ import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
 import { grotto, port, portPoint, stern, survey } from './chart.mjs';
 import { line as interpolate, pilot, slipwayPosition } from './pilot.mjs';
-import { bore, carve, lookout, breach, tackles, gaff, spines, jib, sounding, crown } from './passages.mjs';
+import { beach, bore, carve, lookout, breach, tackles, gaff, spines, jib, sounding, crown } from './passages.mjs';
 
 const id = 'merchant-wreck-greybox';
 const source = JSON.parse(readFileSync(new URL('../../src/levels/' + id + '.json', import.meta.url)));
@@ -38,7 +39,7 @@ const atStern = (s, u, y) => {
 };
 const station = p => survey(stern, p.pos).s;
 const tasks = {
-  '--sounding': sounding, '--crown': crown,
+  '--beach': beach, '--sounding': sounding, '--crown': crown,
   '--carve': carve, '--bore': bore, '--lookout': lookout, '--breach': breach, '--tackles': tackles, '--gaff': gaff, '--spines': spines, '--jib': jib,
   '--hawser': hawser, '--net': gunRun, '--fruit': followFruit, '--chain': chainLocker,
   '--lifts': boardLifts, '--splinters': splinters, '--yard': lastYard, '--shields': shields,
@@ -52,7 +53,7 @@ assert(modes.length && modes.every(m => Object.hasOwn(tasks,m)), 'Choose from ' 
 function passage(mode) {
   const data = { ...source };
   const section = {
-    '--sounding':[1,2], '--crown':[9],
+    '--beach':[1,2], '--sounding':[1,2], '--crown':[9],
     '--carve':[15,16,17], '--bore':[15,16,17], '--lookout':[17], '--breach':[5], '--tackles':[6], '--gaff':[12,13],
     '--spines':[8,12], '--jib':[8,9],
   }[mode];
