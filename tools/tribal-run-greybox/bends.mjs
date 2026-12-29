@@ -103,23 +103,37 @@ export function westTurn(c) {
   c.row(651, u, 5, 'Copper seam', high);
   c.fruitAt('Find the brass seam', 623, 647, 4, u, 1, high);
   c.fruitAt('Follow the rim', 655, 697, 4.8, 0.45, 1, h);
-  c.slab('East gallery', 713, 754, 13, -19);
+  // Reverse the camber as the conch unwinds. The damp trough returns
+  // the board from the outer wall and runs flat under the checkpoint.
+  const runout = (s, u) =>
+    -19 + smooth((s - 713) / 8) * smooth((732 - s) / 8) * (0.132 * u + 0.06 * u * u);
+  c.road('East gallery', 713, 732, 13, {
+    y: runout,
+    cols: 14,
+    ds: 1,
+    color: C.ice,
+    sideColor: C.deep,
+    extra: { slip: true, slipGravity: 1.5, iceGrip: 0.85 },
+  });
+  for (const sign of [-1, 1])
+    c.paint('Return seam', range(713, 732, 1).map(s => [s, sign * 6.18]), 0.34, C.red, { y: runout, lift: 0.08 });
+  c.slab('East gallery', 732, 754, 13, -19);
   c.check(732, 'The broken keys', -19);
 }
 
 // Take the short wet flume for time, or swing high onto the canopy side
 // for the boxes. Both exit at the same height on the quay.
 export const outside = [
-  [1270, 0], [1296, 2.6], [1316, 5], [1330, 6.5], [1358, 7.3], [1372, 6.1], [1394, 1.2], [1409, 0],
+  [1370, 0], [1396, 2.6], [1416, 5], [1430, 6.5], [1458, 7.3], [1472, 6.1], [1494, 1.2], [1509, 0],
 ];
 export const inside = [
-  [1270, 0], [1291, -1.1], [1309, -4.1], [1345, -5.5], [1363, -5.2], [1377, -2.5], [1400, 0],
+  [1370, 0], [1391, -1.1], [1409, -4.1], [1445, -5.5], [1463, -5.2], [1477, -2.5], [1500, 0],
 ];
 
 export function eastTurn(c) {
-  c.scene(1270, 'The conch · daylight');
-  const distance = s => smooth((s - 1307) / 26) * smooth((1385 - s) / 26);
-  const centre = s => -13 - 4 * smooth((s - 1321) / 59);
+  c.scene(1370, 'The conch · daylight');
+  const distance = s => smooth((s - 1407) / 26) * smooth((1485 - s) / 26);
+  const centre = s => -13 - 4 * smooth((s - 1421) / 59);
   const outer = s => sample(outside, s),
     inner = s => sample(inside, s);
   const edges = (s, e) =>
@@ -151,20 +165,17 @@ export function eastTurn(c) {
       );
     }
   };
-  c.slab('Foot of the shell', 1290, 1307, 16, -13);
-  road(-1, 1307, 1320);
-  road(-1, 1320, 1367, true);
-  road(-1, 1367, 1385);
-  road(1, 1307, 1385);
-  c.fruitAt('Under the lip', 1280, 1380, 5.3, inner, 1, s => surface(s, inner(s), -1));
-  c.fruitAt('On the ear', 1291, 1384, 5.3, outer, 1, s => surface(s, outer(s), 1));
-  c.foe('spiker', 'Edge of the shell', 1341, outer(1341), { range: 0.6, terrainSupports: true });
-  for (const [i, n] of [2, 3, 2].entries()) {
-    const s = 1356 + i * 0.935;
-    c.stack(s, outer(s), n, 'Out on the ear', surface(s, outer(s), 1));
-  }
+  c.slab('Foot of the shell', 1390, 1407, 16, -13);
+  road(-1, 1407, 1420);
+  road(-1, 1420, 1467, true);
+  road(-1, 1467, 1485);
+  road(1, 1407, 1485);
+  c.fruitAt('Under the lip', 1380, 1480, 5.3, inner, 1, s => surface(s, inner(s), -1));
+  c.fruitAt('On the ear', 1391, 1484, 5.3, outer, 1, s => surface(s, outer(s), 1));
+  c.foe('spiker', 'Edge of the shell', 1441, outer(1441), { range: 0.6, terrainSupports: true });
+  c.row(1456, outer, [2, 3, 2], 'Out on the ear', s => surface(s, outer(s), 1));
   const body = new Body('The conch · split ribs');
-  for (const s of range(1311, 1383, 5.1)) {
+  for (const s of range(1411, 1483, 5.1)) {
     const h = surface(s, outer(s), 1);
     body.box(c.p(s, outer(s), -2.23, h), [8 + distance(s) * 1.85, 1.24, 0.98], c.yaw(s), C.dark);
     const u = edges(s, 1)[1];
@@ -172,6 +183,6 @@ export function eastTurn(c) {
     body.box(c.p(s, u, -0.26, surface(s, u, 1)), [1.06, 0.56, 1.43], c.yaw(s), C.gold);
   }
   c.put(body.emit({ castShadow: false }));
-  c.slab('Lower quay', 1385, 1437, 16, -17);
-  c.check(1414, 'The water stair', -17);
+  c.slab('Lower quay', 1485, 1537, 16, -17);
+  c.check(1514, 'The water stair', -17);
 }

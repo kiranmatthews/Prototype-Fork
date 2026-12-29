@@ -40,14 +40,14 @@ function sky(c) {
   // Keep the spaces under the tongues open. Each jaw has a root
   // at its far end and a crossbar between the hinge feet.
   for (const [s, u, h] of [
-    [2337, -2.1, 11], [2384, 1.18, 20.2], [2427, 0.5, 30.4], [2447, 0, 30.4], [2480, 0, 30.4],
+    [2437, -2.1, 11], [2484, 1.18, 20.2], [2527, 0.5, 30.4], [2547, 0, 30.4], [2580, 0, 30.4],
   ]) {
     pier(c, b, s, u, h - 2.7, 4.2);
     const f = frame(c, s, u, h);
     for (const k of [-1, 1]) beam(b, f.at(0, -8), f.at(6 * k, -2.4), 1.19, 0.81, bark);
   }
   for (const [s, u, h] of [
-    [2365, -2.35, 20.2], [2417, 2.35, 30.4],
+    [2465, -2.35, 20.2], [2517, 2.35, 30.4],
   ]) {
     const f = frame(c, s, u, h);
     f.box(b, 0, -3.1, 0, 21.56, 1.65, 2.65, cedar);
@@ -58,39 +58,39 @@ function sky(c) {
   // end stops over the drum. No second lip for the rider to aim at.
   const P = (s, h) => c.p(s, 0, h, 31.25);
   for (let i = 0; i < 5; i++) {
-    const s = 2484 + 3 * i;
+    const s = 2584 + 3 * i;
     beam(b, P(s, -0.83), P(s + 3, -0.83), 0.6, 0.45, plum);
     beam(b, P(s, -4.6 + 0.755 * i), P(s + 3, -4.6 + 0.755 * (i + 1)), 0.46, 0.59, cedar);
     beam(b, P(s, -4.6 + 0.755 * i), P(s, -0.75), 0.45, 0.36, cedar);
     b.box(P(s, -0.55), [0.49, 0.54, 0.49], c.yaw(s), flax);
   }
-  piece(c, 2438, b);
+  piece(c, 2538, b);
 }
 
 function shoulder(c, line, rim) {
   const b = new Body('Canopy of the great fan');
   // The lower sill disappears behind the rotating ear. The upper sill
   // sits entirely above it. Leave room under the hanging keys at rest.
-  pier(c, b, 2519, 0, 18.36, 5.6);
-  const f = frame(c, 2519, 0, 0);
+  pier(c, b, 2619, 0, 18.36, 5.6);
+  const f = frame(c, 2619, 0, 0);
   f.box(b, 0, 18.39, 0, 19.48, 1.64, 6.67, enamel);
   f.box(b, 0, 18.07, 0, 19.79, 0.34, 6.81, flax);
   for (const sign of [-1, 1]) {
     beam(b, f.at(sign * 2, 10), f.at(sign * 8.72, 18.13), 1.6, 1.84, cedar);
     const p = (s, y) => c.p(s, line(s) + sign * 7.55, 0, y);
-    const stops = range(2515, sign === 1 ? 2544 : 2533.5, 3);
+    const stops = range(2615, sign === 1 ? 2644 : 2633.5, 3);
     for (let j = 1; j < stops.length; j++) {
       const a = stops[j - 1],
         z = stops[j];
       beam(b, p(a, 18.86), p(z, 18.86), 2.1, 1.33, jade);
       beam(b, p(a, 18.17), p(z, 18.17), 2.22, 0.35, plum);
     }
-    beam(b, p(2525, 18.4), c.p(2519, sign * 3, 0, 11), 1.2, 1.4, plum);
+    beam(b, p(2625, 18.4), c.p(2619, sign * 3, 0, 11), 1.2, 1.4, plum);
   }
   // Suspend the rail from the outside. Clear the full width of the
   // unfolding fan so either line stays legible from the spring.
   for (const [s, base] of [
-    [2519, 18.7], [2538, 27.6], [2557, 29.9],
+    [2619, 18.7], [2638, 27.6], [2657, 29.9],
   ]) {
     const [x, h, z] = rim(s),
       top = h - 0.78;
@@ -106,17 +106,17 @@ function shoulder(c, line, rim) {
     b.box(mid, [0.76, 0.96, 0.68], c.yaw(s), cedar);
     b.box([x, h - 0.46, z], [0.88, 0.22, 0.78], c.yaw(s), flax);
   }
-  piece(c, 2530, b);
+  piece(c, 2630, b);
 }
 
 // A rising half sun behind the warp pad answers the one that woke up
 // below. Its lower rim stays hidden by the far end of the bridge.
 function sunrise(c, bank) {
   const b = new Body('Home · festival dais');
-  for (const s of [2599, 2615]) pier(c, b, s, 0, 30.19, 5.45);
+  for (const s of [2699, 2715]) pier(c, b, s, 0, 30.19, 5.45);
   for (const side of [-1, 1]) {
     for (const [s, h] of [
-      [2607, 5.8], [2615, 11.2],
+      [2707, 5.8], [2715, 11.2],
     ]) {
       const u = side * 9.56;
       const f = frame(c, s, u, 32);
@@ -125,12 +125,12 @@ function sunrise(c, bank) {
       shell(c, b, s, u, 33.62, 2.02, 6.57, h > 6 ? clay : jade);
       banner(c, b, s, u, 33.62, h, h > 6 ? jade : clay, side, h > 6 ? 3.2 : 2.16);
     }
-    const line = range(2587, 2605, 1.25).map(s => [s, side * (6.3 - Math.max(0, s - 2595) * 0.19)]);
+    const line = range(2687, 2705, 1.25).map(s => [s, side * (6.3 - Math.max(0, s - 2695) * 0.19)]);
     c.paint('The last bend', line, 0.47, jade, { y: bank, lift: 0.074 });
   }
-  pennants(b, c.p(2615, -9.56, 0, 44.8), c.p(2615, 9.56, 0, 44.8), 2.35, 16, 1);
-  piece(c, 2605, b);
-  const point = (a, r) => [2606 + r * Math.cos(a), r * Math.sin(a)];
+  pennants(b, c.p(2715, -9.56, 0, 44.8), c.p(2715, 9.56, 0, 44.8), 2.35, 16, 1);
+  piece(c, 2705, b);
+  const point = (a, r) => [2706 + r * Math.cos(a), r * Math.sin(a)];
   const rings = [],
     light = [],
     rays = [];
@@ -145,7 +145,7 @@ function sunrise(c, bank) {
   c.decal('Home · inlay', light, cream, { y: bank, lift: 0.057 });
   c.decal('Home · rays', rays, clay, { y: bank });
   const sunface = new Body('Sunrise');
-  const f = frame(c, 2624, 0, 30.89);
+  const f = frame(c, 2724, 0, 30.89);
   roundel(
     sunface,
     f,
@@ -171,8 +171,8 @@ function sunrise(c, bank) {
       taper: 0.54,
     });
   }
-  piece(c, 2619, sunface, {
-    cue: { ...trigger(c, 2574, { y: 35, h: 20, len: 7 }), from: { move: [0, -10.43, 0] }, seconds: 1.31, ease: 'slide' },
+  piece(c, 2719, sunface, {
+    cue: { ...trigger(c, 2674, { y: 35, h: 20, len: 7 }), from: { move: [0, -10.43, 0] }, seconds: 1.31, ease: 'slide' },
   });
 }
 

@@ -50,13 +50,13 @@ export function instrument(c, line) {
   const b = new Body('Sounding bridge · frame');
   for (const k of [-1, 1]) {
     const at = (s, y) => c.p(s, line(s) + k * 7.76, y, -6);
-    for (let a = 1986; a < 2034; a += 3) {
+    for (let a = 2086; a < 2134; a += 3) {
       beam(b, at(a, -2.43), at(a + 3, -2.43), 1.53, 1.33, plum);
       beam(b, at(a, -3), at(a + 3, -3), 1.69, 0.26, flax);
     }
   }
   for (let j = 0; j < 8; ++j) {
-    const a = 1986 + 6 * j,
+    const a = 2086 + 6 * j,
       s = a + 3,
       sign = j % 2 ? -1 : 1;
     key(c, a, a + 6, -6, line, 13, j, false);
@@ -72,13 +72,13 @@ export function instrument(c, line) {
       [0.37, 0.37, clay],
     ]);
   }
-  piece(c, 1989, b);
+  piece(c, 2089, b);
 }
 
 export function fan(c, line) {
   const b = new Body('The great fan · braces');
   for (let j = 0; j < 6; ++j) {
-    const a = 2514 + 6.5 * j,
+    const a = 2614 + 6.5 * j,
       s = a + 3.25,
       sign = j % 2 ? -1 : 1;
     key(c, a, a + 6.5, 32, line, 13, j, true);
@@ -91,5 +91,5 @@ export function fan(c, line) {
     f.box(b, 0, -9, 0, 1.21, 8, 1.88, plum);
     beam(b, f.at(0, -4.3), f.at(-sign * 6.3, -12), 0.88, 0.89, cedar);
   }
-  piece(c, 2530, b);
+  piece(c, 2630, b);
 }

@@ -3,25 +3,29 @@
 //   --all --vault --keys          reach the vault from spawn with both shoulders cleared
 //   --from=316 --vault --keys      take the right fork onto the bonus stone
 //   --from-vault --all --to=540    return for the life crate and bank it
-//   --from=732 --enter=873 --to=910 change from Up to Right during flight
-//   --from=732 --follow-pan --to=912 roll a stick toward Right as the shot turns
-//   --from=898 --early-grind       stall on the lip, then use Transfer
-//   --from=898 --pop-to-rail       pop out twice and catch the gold rail near the apex
-//   --from=898 --to=1061 --low     start on the actual checkpoint and pop out twice
-//   --from=1129 --to=1195 --hammer=hit  take the hit and use the lower deck
-//   --from=1051 --to=1195 --hammer=spin bat the first carriage at loop speed
-//   --from=1663 --to=1758 --keys   grind under the three boxes, add --all to pop through them
-//   --from=2041 --to=2312 --hammer=hit  miss the rail transfer
-//   --from=2041 --pit              roll off the long gap and watch the restart
-//   --from=2444 --miss-finish      miss the final catch
-//   --from=2444 --all --skip-pop   ride the high rail without taking its reward
-//   --from=2444 --all --retry=2550 inject one death after collection, take the low way home
+//   --from=732 --enter=913 --to=950 change from Up to Right during flight
+//   --from=732 --follow-road --to=952 follow the road on screen from Up to Right
+//   --from=1091 --follow-road --to=1236 do the same on the way back into depth
+//   --from=732 --coast --to=952     release the stick over the wet lever
+//   --from=732 --keys --backtrack=879  brake into the drum and ride it back to the wet lever
+//   --from=938 --early-grind       stall on the lip, then use Transfer
+//   --from=938 --pop-to-rail       pop out twice and catch the gold rail near the apex
+//   --from=938 --to=1101 --low     start on the actual checkpoint and pop out twice
+//   --from=1229 --to=1295 --hammer=hit  take the hit and use the lower deck
+//   --from=1091 --to=1295 --hammer=spin bat the first carriage at loop speed
+//   --from=1763 --to=1858 --keys   grind under the three boxes, add --all to pop through them
+//   --from=2141 --to=2412 --hammer=hit  miss the rail transfer
+//   --from=2141 --pit              roll off the long gap and watch the restart
+//   --from=2544 --miss-finish      miss the final catch
+//   --from=2544 --all --skip-pop   ride the high rail without taking its reward
+//   --from=2544 --all --retry=2650 inject one death after collection, take the low way home
 //   --events --trace=30            log changes and sample every 30 frames
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
-import { plan, SIDE } from './course.mjs';
+import { INLET, OUTLET, plan, SIDE } from './path.mjs';
+import { BOX } from './course.mjs';
 import { ride } from './ride.mjs';
 import { build } from './layout.mjs';
 
@@ -42,15 +46,99 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
   p.competitionMode = false;
   p.endlessDeaths = true;
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
-  const { cameraViewAt, cameraSideWeight } = await server.ssrLoadModule('/src/cameraViews.ts');
+  const { cameraViewAt } = await server.ssrLoadModule('/src/cameraViews.ts');
   if (!normalizeCustomLevelData(structuredClone(data))) throw Error('Invalid level data');
+  // Crates stay axis-aligned on a diagonal. A step of one box along
+  // the rail can put the next box inside it. Allow for cm rounding.
+  const crates = data.components.filter(q => q.t === 'crate' || q.t === 'checkpoint');
+  for (let i = 0; i < crates.length; ++i) {
+    const a = crates[i];
+    for (let j = 0; j < i; ++j) {
+      const b = crates[j];
+      if (a.p.every((v, k) => Math.abs(v - b.p[k]) < BOX - 0.01))
+        assert.fail(`overlapping boxes: ${a.nm} at ${a.p} and ${b.nm} at ${b.p}`);
+    }
+  }
   const point = has('from-vault') ? level.bonusReturnPoint() : null;
   const from = point ? plan.station(point.x, point.z, 500) : opt('from'),
     end = opt('to', plan.length),
     trace = opt('trace'),
     deathAt = opt('retry');
   const fall = has('pit');
-  const followPan = has('follow-pan');
+  const followRoad = has('follow-road') || has('follow-pan');
+  const coast = has('coast');
+  const backtrack = opt('backtrack');
+  const bends = [INLET, OUTLET];
+  // Use the live game's lane, control zones and presentation volumes.
+  // A lens swinging across a straight road can reach 100% profile and
+  // still fail every part of this test except the very last sample.
+  function roadOnScreen(x, y, z) {
+    const shot = cameraViewAt(level.cameraPresentationViews, x, y, z);
+    assert.equal(shot?.weight, 1, 'keep the shot throughout both bends');
+    const { cameraPosition: eye, cameraTarget: aim, cameraFollowCourse } = shot.view;
+    assert.ok(!cameraFollowCourse && eye[0] === aim[0] && eye[2] > aim[2], 'fixed north bearing');
+    const dir = level.laneDirAt(x, y, z);
+    if (!dir) {
+      const zone = level.zoneAt(x, z);
+      assert.ok(zone?.line && zone.dir === 'E', 'side controls on the eastbound deck');
+      return { x: 1, y: 0 };
+    }
+    return { x: dir.x, y: -dir.z };
+  }
+  // Inspect the actual steering lane from rim to rim. Both keys must
+  // work before changing axes, including two metres off centre.
+  for (const [a, b] of bends) {
+    const y = a === INLET[0] ? -19 : -13;
+    for (let s = a; s <= b; ++s) {
+      const { x, z, h } = plan.at(s);
+      const v = roadOnScreen(x, y, z);
+      const theta = Math.atan2(v.x, v.y) * 180 / Math.PI;
+      assert.ok(Math.abs(theta - (h - 360)) < 2, `lane points ${theta}° at ${s} m`);
+      for (const u of [-2, 0, 2]) {
+        const [x, z] = plan.world(s, u);
+        assert.ok(!level.zoneAt(x, z), `premature axis change at ${s} m`);
+        assert.ok(level.laneTurns.some(q => q.dir === 'E' && x >= q.xMin && x <= q.xMax && z >= q.zMin && z <= q.zMax),
+          `turn does not accept both directions at ${s} m`);
+      }
+    }
+    const p = plan.at(a), q = plan.at(b);
+    assert.ok(q.x - p.x > 22 && p.z - q.z > 22, 'ride at least 22 m both right and into depth');
+  }
+  // Cross each control boundary on both edges of the riding line.
+  // Screen right has to stay world east on both sides of the seam.
+  for (const [index, seam] of SIDE.entries()) {
+    for (const u of [-2, 0, 2]) {
+      for (const offset of [-1, 1]) {
+        const s = seam + offset;
+        const [x, z] = plan.world(s, u);
+        const across = (index === 0) === (offset > 0);
+        assert.equal(level.zoneAt(x, z)?.line === true, across, `side controls at ${s} m, offset ${u}`);
+        const dir = roadOnScreen(x, index === 0 ? -19 : -13, z);
+        assert.ok(dir.x > 0.999 && Math.abs(dir.y) < 0.035, `keep rolling east across ${seam} m`);
+      }
+    }
+  }
+  // Also measure the ride. A shortcut straight across a bank could
+  // satisfy the camera and lane checks but leave the wheels sideways.
+  const measured = new Map();
+  function checkWheels(s) {
+    for (const [a, b] of bends) {
+      if (from > a || end < b || s < a || s > b + 1) continue;
+      let mark = measured.get(a);
+      if (!mark) {
+        assert.ok(s <= a + 1, `missed the start of the bank at ${a} m`);
+        mark = { x: p.pos.x, z: p.pos.z, done: false };
+        measured.set(a, mark);
+      }
+      if (mark.done) continue;
+      const heading = (plan.at(s).h * Math.PI) / 180;
+      const along = p.axisF.x * Math.sin(heading) - p.axisF.z * Math.cos(heading);
+      assert.ok(p.freeSkate && along > Math.cos(Math.PI / 9), `board off course at ${s} m`);
+      if (s < b) continue;
+      assert.ok(p.pos.x - mark.x > 19 && mark.z - p.pos.z > 19, `board cut across the turn at ${a} m`);
+      mark.done = true;
+    }
+  }
   // Across the well several stations share a bearing. Pick the actual box
   // at this station, even when a different restart lies on the same radial.
   const at = plan.at(from);
@@ -83,6 +171,7 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
       missFinish: has('miss-finish'),
       windup: opt('windup', 12),
       lead: opt('lead', 2),
+      vineShift: opt('vine-shift'),
       vault: has('vault'),
       dropIn: has('drop-in'),
       enter: opt('enter'),
@@ -118,7 +207,7 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
     rest = hips?.position.clone();
   let far = from,
     stopped = 0;
-  let side;
+  let side, braking = 0;
   let held = {},
     frame = -20,
     idle = 0,
@@ -147,15 +236,20 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
     );
   while (frame < 18000) {
     const want = frame < 0 || (fall && deaths) || (injected && !retry) ? {} : bot.next();
-    if (followPan && frame >= 0 && bot.s >= 732 && bot.s < 898) {
-      // A rider following the picture holds Up over the keys, then turns
-      // the stick with the lens. Approximate the pan from the live view
-      // weight and lane tangent, without giving the rider any reaction lag.
-      const { x, y, z } = p.pos;
-      const shot = cameraViewAt(level.cameraPresentationViews, x, y, z);
-      const angle = bot.s < 820 ? 0 : ((plan.at(bot.s).h % 360) * Math.PI / 180) * (shot?.weight ?? 0);
-      want.x = Math.round(Math.sin(angle) * 100) / 100;
-      want.y = Math.round(Math.cos(angle) * 100) / 100;
+    if (followRoad && frame >= 0 && bot.s >= 732 && bot.s < 938) {
+      if (bot.s < INLET[0]) Object.assign(want, { x: 0, y: 1 });
+      else Object.assign(want, roadOnScreen(p.pos.x, p.pos.y, p.pos.z));
+    }
+    if (followRoad && bot.s >= 1159 && bot.s <= OUTLET[1])
+      Object.assign(want, roadOnScreen(p.pos.x, p.pos.y, p.pos.z));
+    if (coast && ((bot.s >= 820 && bot.s < 885) || (bot.s >= 1159 && bot.s < 1210)))
+      Object.assign(want, { x: 0, y: 0 });
+    // Brake as the board enters profile. On the slope the board rolls
+    // back on its own. On the flat, release before pushing off again.
+    if (backtrack && far >= backtrack) {
+      if (braking || (p.grounded && Math.abs(p.speed) < 0.22)) braking++;
+      const push = !braking || braking > 16;
+      Object.assign(want, { x: push && bot.s >= 855 ? -1 : 0, y: push && bot.s < 855 ? -1 : 0 });
     }
     const input = makeInput({ moveX: want.x ?? 0, moveY: want.y ?? 0 });
     for (const k of ['jump', 'spin', 'grind', 'grab', 'transfer']) {
@@ -193,12 +287,13 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
       side = undefined;
       continue;
     }
-    if (s >= 810 && s < 1140) {
-      if (followPan && s >= 820 && s < SIDE[0])
+    if (s >= 810 && s < 1240) {
+      if (followRoad || coast) checkWheels(s);
+      if (followRoad && s >= 820 && s < SIDE[0])
         assert.ok(p.sketchyT <= 0 && !p.isBailing, `camera invited an early spin at ${s} m`);
       // A boost can hide a bad turn. Check the coast on the runway
       // before the pad has a chance to repair a wide rider's speed.
-      if (followPan && p.grounded && p.surfaceName === 'Release' && !visits.has('Into the cup'))
+      if (followRoad && p.grounded && p.surfaceName === 'Release' && !visits.has('Into the cup'))
         assert.ok(p.speed >= TUNING.cruiseSpeed, `guide braked the board to ${p.speed.toFixed(1)} m/s at ${s} m`);
       // Up becomes a spin input in profile. Even a rider still holding
       // it should be able to roll off the white lip onto the drum.
@@ -206,20 +301,18 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
         assert.ok(p.sketchyT <= 0, `off-balance landing on the pedal at ${s} m`);
       const { x, y, z } = p.pos;
       const across = level.zoneAt(x, z)?.line === true;
-      // At half weight the old shot let a sudden change of chase heading
-      // through on the first side frame. Keep at least 90% of the profile
-      // composition at each handoff, including the return over the drum.
+      // The entire ride from the wet key through the exit is one
+      // continuous composition, including both changes of axis.
       const change = side !== undefined && side !== across;
-      if (followPan && change && across) {
+      if (followRoad && change && across) {
         assert.ok(visits.has('Last lever'), 'land on the wet key');
         assert.ok(p.grounded && p.surfaceName === 'Release', 'change controls on the dry runway');
       }
-      const inPipes = s >= 898 && s <= 1095;
+      const inPipes = s >= 938 && s <= 1135;
       if (inPipes) assert.ok(across, `side controls lost at ${s} m`);
-      if (change || inPipes) {
-        const shot = cameraViewAt(level.cameraPresentationViews, x, y, z);
-        const profile = shot && shot.weight * cameraSideWeight(shot.view, { x: 1, z: 0 });
-        assert.ok(profile >= 0.9, `profile lost at ${s} m (weight ${profile})`);
+      if (s >= INLET[0] && s <= OUTLET[1]) roadOnScreen(x, y, z);
+      if (change) {
+        assert.ok(SIDE.some(seam => Math.abs(s - seam) <= 1), `axis changed away from the tangent at ${s} m`);
       }
       side = across;
     }
@@ -243,13 +336,13 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
       held = {};
     }
     if (p.state === 'grind') grinds++;
-    if (s > 971 && s < 1005 && p.state === 'grind') rimCatch ??= { s, verticalSpeed };
+    if (s > 1011 && s < 1045 && p.state === 'grind') rimCatch ??= { s, verticalSpeed };
     const count =
       level.crates.filter(c => !c.alive && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang).length +
       level.checkpoints.filter(c => c.active).length;
-    if (from === 1663 && s > 1700 && s < 1740) {
+    if (from === 1763 && s > 1800 && s < 1840) {
       if (count > boxes) assert.equal(p.state, 'air', 'only a pop should reach the three above the vine');
-      if (s >= 1724 && p.state === 'grind') vineCatch = true;
+      if (s >= 1824 && p.state === 'grind') vineCatch = true;
     }
     const kills = level.enemies.filter(e => !e.alive).length;
     const state = p.state + p.grounded + p.vertAir + p.loopStatus.active;
@@ -274,6 +367,7 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
       stopped = 0;
     } else stopped++;
     if (
+      (backtrack && far >= backtrack && s <= 835) ||
       stopped > 540 ||
       (!fall && (p.isBailing || idle > 150 || deaths > Number(injected))) ||
       s >= end ||
@@ -323,6 +417,12 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
     log('VAULT');
     return;
   }
+  if (backtrack) {
+    assert.ok(visits.has('Scoop the landing') && drums === 2, 'rebound from both sides of the pedal');
+    assert.ok(!feet && !deaths && p.grounded && p.surfaceName === 'Last lever' && bot.s <= 835,
+      'stay on the board all the way back around the bank');
+    return;
+  }
   if (end === plan.length) assert.equal(p.state, 'finished', 'must actually take the gate, stopped at ' + bot.s);
   else assert.ok(p.state === 'finished' || bot.s >= end, 'route stopped at ' + bot.s);
   assert.equal(feet, 0, 'every playable step on the board');
@@ -330,11 +430,11 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
   if (deathAt) assert.ok(retry, 'went back to the starting checkpoint');
   if (retry && has('all') && from === 165 && end === 318)
     assert.equal(boxes, 13, 'restore the collar switch, both rows, and the life after a death');
-  if (retry && has('all') && from === 1414 && end === 1522)
+  if (retry && has('all') && from === 1514 && end === 1622)
     assert.equal(boxes, 7, 'restore the five outlines between the quay and the branch landing');
   if (hammer || (!from && end === plan.length && has('all') && !trial)) {
-    const first = from <= 1129 && end >= 1192;
-    const last = from <= 2041 && end >= 2290;
+    const first = from <= 1229 && end >= 1292;
+    const last = from <= 2141 && end >= 2390;
     assert.ok(first || last, 'ride at least one complete hammer approach');
     assert.equal(warned.size, Number(first) + Number(last), 'carriage reads the grind and winds up');
     for (const e of warned) {
@@ -344,24 +444,28 @@ export async function run({ player: p, level, CONST, TUNING, server, scene }, da
     if (hammer === 'hit') {
       if (first) assert.ok(visits.has('Catch under the anvil'), 'land on the first deck');
       if (last) assert.ok(visits.has('Catch lane under the switch'), 'land under the transfer');
-      if (from === 1129 && end <= 1210) assert.equal(boxes, 1, 'no rail boxes through the deck');
+      if (from === 1229 && end <= 1310) assert.equal(boxes, 1, 'no rail boxes through the deck');
     }
   }
   if (has('trial')) assert.ok(trial && (p.state !== 'finished' || time > 0), 'take the clock and run');
   if (point && has('all') && end >= 540 && end < 556) assert.equal(boxes, 7, 'six at the pocket, then the checkpoint');
-  if (from === 732 && end >= 896 && end <= 979) {
-    if (followPan) assert.ok(visits.has('Into the cup'), 'reach the pad on the outside of the bend');
+  if (followRoad || coast) {
+    for (const [a, b] of bends)
+      if (from <= a && end >= b) assert.ok(measured.get(a)?.done, `complete the bank at ${a} m`);
+  }
+  if (from === 732 && end >= 936 && end <= 1019) {
+    if (followRoad) assert.ok(visits.has('Into the cup'), 'reach the pad after the bend');
     assert.equal(drums, 1, 'take the first pedal once while changing to profile');
-    if (end >= 901) assert.equal(checkpoints, 2, 'reach the restart beyond the pedal');
+    if (end >= 941) assert.equal(checkpoints, 2, 'reach the restart beyond the pedal');
   }
   // Both high lines collect the same boxes. Check where the rail
   // received the board so a snap straight up the wall cannot pass.
-  if (from <= 898 && end >= 1006 && !has('early-grind')) {
+  if (from <= 938 && end >= 1046 && !has('early-grind')) {
     if (has('low')) assert.ok(!rimCatch && visits.has('Sounding board'), 'land on the deck below the rail');
-    else if (has('pop-to-rail')) assert.ok(rimCatch?.s >= 975, 'clear the lip before catching the rail');
+    else if (has('pop-to-rail')) assert.ok(rimCatch?.s >= 1015, 'clear the lip before catching the rail');
     else assert.ok(rimCatch && rimCatch.verticalSpeed <= 0, 'land on the rail on the way down');
   }
-  if (from === 1663 && end >= 1757 && end < 1784) {
+  if (from === 1763 && end >= 1857 && end < 1884) {
     assert.equal(boxes - checkpoints, has('all') ? 3 : 0, 'pop through the row or pass beneath it');
     assert.ok(vineCatch && visits.has('Stepping off'), 'ride the vine out to the landing');
     assert.equal(checkpoints, 2, 'reach the water stair');
