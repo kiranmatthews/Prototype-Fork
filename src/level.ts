@@ -1535,7 +1535,8 @@ export interface CustomLevelData {
   /** Scoped scenery materials; native Jungle rendering remains the default. 'greybox' draws every
    * scenery model in one flat untextured grey, for a development copy of a course. */
   jungleStyle?: 'painterly' | 'greybox';
-  /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. */
+  /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. One that does not also ask
+   * for `jungleStyle: 'greybox'` keeps its rope trampolines: orange nets in a frame of the pad's own colour, a pale ring in the middle. */
   greyboxColours?: boolean;
   /** Draw the plain blocks (`platform` and `wall` with `tex: "solid"`) by the cell instead of one by one: the same picture for far
    * fewer draw calls. Only the order of drawing changes, and that decides wherever depth cannot. So it asks for a level without two
