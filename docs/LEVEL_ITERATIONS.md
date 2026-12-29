@@ -22894,3 +22894,69 @@ The level test, the charge rules, the level checks, the browser test at
 MAX/native and the type check pass. The course has not been played by a
 person yet, and frame rate was not measured on a real graphics card:
 the browser here draws in software, about 700,000 triangles in a frame.
+
+## 2026-12-29 — Powderkeg Peak (Grey Box), the stamp mill
+
+**33 min 34 s from the brief to the first complete run through the gate.**
+This pass edits the independent Grey Box. It leaves the campaign mountain,
+Cold Storage and the movement settings alone. Earlier saved edits remain
+available as separate levels.
+
+The porter meets the player where the gully widens. Slide left onto ice
+or climb onto the powder magazine for a life and light the TNT on the
+way out. Beyond the roller, a single box hangs over the open half of the
+cut. Bounce across to the arrow and its suspended pair, or stay on the
+right-hand snow tongue.
+
+The first bridge opens onto a broad unloading bay. The fuse guards
+the stacked boxes on the right, leaving a clear path to the ice chute
+on the left. Dry snow at the end of the chute lets the player brake.
+Farther up, a 5.2 m shoulder leads to a 6.35 m bench with a lookout
+and an inside turn onto a 3.75 m ledge. The lookout patrols along the
+outer edge so the near corner stays open.
+
+| Crossing | Crates | Stomp contacts on the test run | Route |
+| --- | ---: | ---: | --- |
+| Kindling | 14 | 3 | A shallow descent over the first shaft with a clear runout and a fuse guarding a side stack. |
+| Log chute | 16 | 4 | The long side of the cut on First Tracks. A snow lane stays open on the right. |
+| High wire | 16 | 4 | A steel arrow launches the player above the frozen tarn. The high route leads to the crystal. The ice below leads to the hoist. |
+| Firing line | 17 | 4 | Spin the switch or light the TNT to build the crossing between the presses. |
+| Long fuse | 18 | 4 | A downhill grind over the long side of a stepped crevasse. The short side takes a board jump. |
+
+The lids form both grind edges on every line. The switch now refreshes
+those edges as soon as the outlines turn solid. An explosion used to
+hide the missing update by breaking a neighbouring box. An early grind
+on the loading plate could also catch the two crates behind the rider.
+Moving the TNT 60 cm towards the switch separated the lids. The revised
+plate passed six TNT takeoffs and 13 approaches beside the switch,
+including the two early catches that had pulled the rider backwards.
+A fall after grinding Kindling restores all 14 boxes at C1. At C6 the
+same test restores the unpressed switch and all 17 outlines.
+
+In Chromium, the animated rider clipped the Nitro on the approach to
+the upper life crate. Moving the stack 1.63 m farther along the shelf
+gave a diagonal jump room to rise. Twelve takeoffs cleared the charge,
+took the life and rebounded into the open lane.
+
+Run `node tools/powderkeg-greybox/play.mjs` with `tour`, `boxes` or
+`bridges`. The first two drive the player from spawn to the gate in
+one attempt, using the same movement and collision code as the game.
+
+| Test route | Time | Main boxes including checkpoints | Deaths or bails |
+| --- | ---: | ---: | ---: |
+| Direct, across the ice and down the short side of the final cut | 2:53.78 | 67/208 | 0 |
+| High wire, crystal, Old Adit and blue gem | 4:13.53 | 208/208 | 0 |
+
+Both runs banked all 12 checkpoints. In separate restart tests, both
+routes cleared the section after each checkpoint. Cold Storage still
+accounts for 17 more boxes, bringing the combined count to 225.
+
+The bridge test tries each crossing on foot and on the board. Twenty
+more stomp approaches varied the jump charge, distance and side. Twenty
+more grinds took each edge from a short and a long run-up. All reached
+solid ground. A full grind along each bridge cleared all 81 crates.
+
+The browser checks used Chromium at MAX/native, 1440 × 900, with
+software rendering. The route times come from simulated inputs at
+60 updates per second. A human playtest is still useful for judging
+how easily a player spots the high route from the shore.
