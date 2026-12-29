@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 
 // The portrait sampler uses equal square cells. Don't silently
 // ship a flattened preview, missing row or lower-resolution replacement.
-for (const [id, cols, rows, size] of [['luke', 3, 3, 448], ['petra', 4, 2, 448], ['utu', 4, 3, 448], ['gauge']]) {
+for (const [id, cols, rows, size] of [['luke', 3, 3, 448], ['petra', 4, 2, 448], ['hank', 4, 3, 448], ['utu', 4, 3, 448], ['gauge']]) {
   const png = await readFile(new URL('../public/boss-hud/' + id + '.png', import.meta.url));
   assert.equal(png.toString('ascii', 1, 4), 'PNG', id);
   assert.ok(png[25] === 6 || (png[25] === 3 && png.includes('tRNS')), id + ' needs transparency');
@@ -101,6 +101,59 @@ try {
     petra.update(hp, .75);
     assert.equal(petra.portrait(true), cel);
   }
+
+  // Three hits to a round. His hat goes with the sixth, and he is on the wire himself with the last.
+  let laughing = false, fate = 'aloft';
+  const hank = new BossMeter(new BossPlate({ id: 'hank', gloat: () => laughing, fate: () => fate }), 10, 10);
+  assert.equal(hank.plate.name, 'Hank Haywire');
+  hank.update(10, 2.25);
+  assert.equal(hank.portrait(true), 1, 'a button blinks');
+  assert.equal(hank.portrait(false), 0);
+  for (const [hp, reaction, standing] of [[9, 3, 0], [8, 3, 0], [7, 3, 5], [6, 3, 5], [5, 3, 5], [4, 3, 4], [3, 9, 4], [2, 9, 6], [1, 9, 7]]) {
+    hank.update(hp, .01);
+    assert.equal(hank.portrait(true), reaction, 'impact at ' + hp);
+    assert.equal(hank.portrait(false), standing, 'reduced motion at ' + hp);
+    assert.equal(hank.impacts.length, 1);
+    assert.equal(hank.impacts[0].pip, hp);
+    hank.update(hp, .8);
+    assert.equal(hank.portrait(true), standing, 'held at ' + hp);
+    assert.equal(hank.tired, hp <= 4 && hp > 1, 'out of straw at ' + hp);
+    laughing = true;
+    hank.update(hp, .01);
+    assert.equal(hank.portrait(true), hp === 1 ? 7 : hp <= 4 ? 8 : 2, 'gloats in the hat he has, at ' + hp);
+    assert.equal(hank.antic, hp === 1 ? 'flutter' : 'laugh');
+    assert.equal(hank.impacts.length, 0, 'a dead rider costs him nothing');
+    laughing = false;
+    hank.plate.restart++;
+    hank.update(hp, .8);
+    assert.equal(hank.portrait(true), standing, 'as he was, on a retry at ' + hp);
+  }
+  // Thrown, on his pole, and with company.
+  hank.update(0, .01);
+  assert.equal(hank.portrait(true), 7);
+  hank.update(0, 1.9);
+  assert.equal(hank.portrait(true), 7, 'he flies the whole way');
+  assert.equal(hank.down, false, 'no stars before he lands');
+  fate = 'landed';
+  hank.update(0, 1);
+  assert.equal(hank.portrait(true), 6);
+  assert.equal(hank.down, false);
+  fate = 'perched';
+  hank.update(0, 1);
+  assert.equal(hank.portrait(true), 11);
+  assert.equal(hank.down, true);
+  assert.equal(hank.impacts.length, 0);
+  hank.plate.restart++;
+  hank.update(4, .01);
+  assert.equal(hank.impacts.length, 0, 'the third round is not a hit');
+  assert.equal(hank.portrait(true), 4);
+  hank.update(4, 100 * 6.7 + 2.25 - hank.time % 6.7);
+  assert.equal(hank.portrait(true), 10, 'a worried blink has no hat on');
+  // A fight that says nothing of all this has him laugh at nobody, and be out when he is out.
+  const plain = new BossMeter(new BossPlate({ id: 'hank' }), 10, 1);
+  assert.equal(plain.portrait(true), 7);
+  plain.update(0, .4);
+  assert.equal(plain.portrait(false), 11);
 
   const hurt = { b: 0, l: 0, r: 0 };
   let volley = ['l'];

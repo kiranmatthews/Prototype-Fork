@@ -1,12 +1,12 @@
 # Boss portraits and health meter
 
 ImageGen drew the portraits and the complete Monkey Luke HUD on transparent
-backgrounds. The characters follow views of their game rigs, with
-[Bone Head](../bone-head-hud/README.md) as a guide to shape and expression.
-The health bar borrows the facets and three bands of colour from the
-[Boneman lettering](../../docs/ROO_HUD_TREATMENT.md). A second painting pass
-softened the highlights on the faces and the bar. The accessible meter
-retains the localised name and health value.
+backgrounds. [Hank](#hank-haywire) is the exception. The characters follow
+views of their game rigs, with [Bone Head](../bone-head-hud/README.md) as a
+guide to shape and expression. The health bar borrows the facets and three
+bands of colour from the [Boneman lettering](../../docs/ROO_HUD_TREATMENT.md).
+A second painting pass softened the highlights on the faces and the bar. The
+accessible meter retains the localised name and health value.
 
 The images in [public/boss-hud](../../public/boss-hud) are ready to ship.
 The game loads one portrait sheet and the shared gauge for a fight.
@@ -21,6 +21,9 @@ Each row has four square cells, numbered from zero across and then down.
 | Utu | 448 | 0 | Grin, blink, group hit, Brute hit |
 | Utu | 448 | 4 | Lash hit, Torch hit, both bruised, both exhausted |
 | Utu | 448 | 8 | Brute furious, battered, panicked, all three knocked out |
+| Hank | 448 | 0 | Sly, blink, gloating, struck |
+| Hank | 448 | 4 | Worried, furious, nearly empty, flying |
+| Hank | 448 | 8 | Without his hat: gloating, struck, worried blink; back on his pole |
 
 When repacking a row, centre each face at its original aspect ratio.
 Leave a five-pixel transparent gutter on every side to avoid sampling
@@ -28,6 +31,29 @@ the next drawing. Check the outline across both sides of a blink at play
 size. Each Utu pose is a single drawing of the three brothers. Keep the
 overlapping faces, shared shadow and their eyelines together. Their
 collision changes the pose a beat after launch without spending more health.
+
+## Hank Haywire
+
+Nobody painted Hank. [draw-portraits.mjs](../../tools/hank/draw-portraits.mjs)
+draws his sheet in a browser's canvas and packs it into 256 colours:
+
+```
+node tools/hank/draw-portraits.mjs                # public/boss-hud/hank.png
+node tools/hank/draw-portraits.mjs try.png 0,7    # two of the cels, somewhere else
+```
+
+Each cel is a list of numbers at the foot of the file: the outline of his
+sack, its folds, two buttons, two brows and a mouth. Shapes are blown up
+like cushions and lit from the upper left. It needs Playwright and stops
+if a cel comes within five pixels of the next one. The likeness follows
+[his rig](../../src/boss/hankRig.ts): the big black button is his left eye
+and the small blue one his right.
+
+The hat goes with the sixth hit, so his laugh and his flinch are drawn
+with it and without. He holds the flying face from the last hit until he
+lands on his pole. The crow in the last cel waits for the crows in the
+fight. The level tells the meter about both, and about a dead rider,
+through `BossCast` in [plate.ts](../../src/boss/plate.ts).
 
 ## Gauge
 
@@ -56,4 +82,5 @@ Its head adapts **Crowned Inferno Skull**, created with Meshy and provided
 by the owner of Prototype Fork under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The illustration caricatures the reshaped muzzle, crown, hair and eyes.
 Petra and the brothers follow the game's [Gorgon](../../src/boss/gorgonRig.ts)
-and [Utu](../../src/boss/utuSkins.ts) designs.
+and [Utu](../../src/boss/utuSkins.ts) designs. Hank follows
+[his](../../src/boss/hankRig.ts).
