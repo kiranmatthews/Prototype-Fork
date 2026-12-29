@@ -22,7 +22,7 @@ export function draw(c) {
   for (const s of range(fire + .9, end - .9, 1.8)) c.pit('Lava under the keys', s - .9, s + .9, { w: 12, y: mid(s) - .75 * STROKE - .25, seen: false });
   c.voice(62, KNOCKS(CREST + missing[0] / PACE)); // on the crest he leaps as he hears them
   c.boxes(-4.4, 'www', { u: -3.2, along: true, nm: 'While he watches the wave' });
-  c.side(-1.9, 118, { w: 14, low: -4, high: 34, nm: 'The page, lower line' });
+  c.side(-1.9, 103, { w: 14, low: -4, high: 34, nm: 'The page, lower line' }); // (its guides open where the next scene's ledge begins)
   c.lens('The page, lower line', c.around(-46, 158, { side: 44, low: 26, high: 57 }), 16, { tilt: 12, back: 28, fov: 46, lead: .2 });
 }
 export const legs = [
