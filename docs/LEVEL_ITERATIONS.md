@@ -22455,3 +22455,77 @@ main course in Uga Ambush. Replaying the tribal collar and canopy sections
 after a death restored their switches. Both the ordinary and delayed
 rides in Pier Pressure took all 288 fruit. The level checks, production
 build and release size check passed.
+
+## 2026-12-29 — Tribal Run, a right turn into the drum house
+
+The revised course was playable in the level file 40 min 20 s after the
+replay arrived. The first finish took about three more minutes.
+
+When we played the recording on the previous course, the camera turned
+71° between the wet landing and the pad. The board turned less than 2°.
+The pad still looked straight ahead on landing.
+
+The last three keys now aim across the river at 74°, then 35°, then due
+north. After the wet landing the road carries the rider 24.7 m away and
+24.7 m right to meet the eastbound straight. Beyond the hoop the road
+travels another 29 m right and 29 m away to bring the rider back into the
+gorge. Side controls start and end on the straight, two metres clear of
+the bends. The same shot looks north from the landing to the overlook.
+
+Coasting after a jump from the stripe took the board 20° off the line.
+The pad hid the lost speed. Moving the low point of the bank beyond the
+inside edge brought the error down to 8° on the same run. A raised
+outer shoulder catches a hard carve. The fruit follows the board just
+inside the centre line. A slow ride back from the far landing could
+stick under the white lip. The drum now throws that ride over the lip
+and the pad boosts either way.
+
+The river runs around two diagonal anvils, doubles back around the
+conch and weaves through the canopy into the water stair. Moving one
+tree island put open water behind the glider and the hanging drum in
+the same shot. The brow still crosses the road 32 m above the morning
+drum landing.
+
+Three rows of square boxes overlapped on the new diagonals. We spaced
+the stacks so that the nearest faces touch. On the rising vine a late pop
+caught the underside of the first box and stopped the climb.
+Moving the row 1.4 m uphill left room to approach it from the side.
+Straight grinds passed underneath. We tested pops on the band, two
+and three metres to either side of it, and with 100 ms of input delay.
+Each one took all three boxes and caught the vine.
+
+In Chromium the rider in the recording came to rest on the wet key.
+The camera stayed within 0.01° of north from touchdown to the last
+frame. In a separate run we kept the first 5,411 frames, including the
+extra jump on the bank, and held Right where the recording turned back.
+The board reached the side controls at 23.6 m/s and took one rebound
+to the checkpoint. We also kept all 6,061 frames and continued from
+rest with Up and Jump, then Right. The board made the same crossing.
+
+We tested 204 approaches to the first turn and 74 to the second from
+the nearby checkpoints. These included coasting, steering with the
+road, switching early and late, and varying the drum phase. All 278
+crossings stayed on the board. In one run a late takeoff followed by
+pressing Right before landing caused a 0.6 s wobble. With the wheels
+down the rider can change direction anywhere on the bank.
+
+We kept the three new rail switches on their stands. The post beside
+the collar string originally came within 47 cm of the line in the
+recording. Moving it to the inside of the rail gave that line 2.75 m
+to the centre of the post. At 12 and 24 m/s a spin with either foot
+forward hit the switch. A plain grind passed all three without
+triggering them.
+
+In the MAX build, live keyboard runs from the broken keys and the
+bass drum took one bounce each and stayed grounded through both banks.
+The board turned from 1° to 89.5° on entry and from 89.9° to 0.4° on
+the return. The camera held north. The pit restored the board at the
+checkpoint and took one life.
+
+Digital and analogue runs each collected the crystal and all 151
+main-course boxes, including 17 checkpoints, in one ride. The lower
+line also reached the gate on the board. The vault fork still accepted
+a rider with 39 boxes before the split.
+
+The [ride guide](TRIBAL_RUN_GREYBOX.md) includes checkpoint numbers
+and tests for turning early or late, coasting and doubling back.
