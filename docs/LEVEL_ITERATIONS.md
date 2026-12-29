@@ -22783,6 +22783,64 @@ rider so far was a script. The sound of a whole fight was written out
 and measured. It is as loud as the biker boss, never clips, and has no
 hole in it before the crickets at the end. Nobody has heard it.
 
+## 2026-12-29 — Carlisle Coast (Grey Box), nets up, ice down
+
+**4 hours 7 minutes from request to the first full ride from start to
+gate** (08:38 to 12:45 UTC). The rest of the day went into a second pair
+of eyes on every section. See the [riding guide](CARLISLE_COAST_GREYBOX.md)
+and the [chart](CARLISLE_COAST_GREYBOX.svg).
+
+The brief: keep the launch camera and the way the course is made of slippery
+slides and trampolines, put nets and boxes where they give the right amount of
+challenge, make everything that moves or turns much better, in a coloured grey
+box. Later: keep the rope nets and the way they give.
+
+A scripted rider went over the old grey copy first. It took about nine minutes,
+half of them in the air. Its nets were spaced for a held Jump: with a tap and
+the stick forward he missed one in seven of the eighteen sections. The first
+slide reached 34 m/s without any steering and ran straight across the first net,
+which does not throw whoever only runs on to it. The pinwheels cost 16 to 43
+seconds, the pendulum pier up to 47. About half of the boxes hung 45 m and more
+over a net, where the bounce off a lid ends in a wipeout on the next one.
+
+The new layout keeps the eighteen names and their ideas. Nets lift the rider and
+slides spend the height, over one sea at 0 m. Every net is as strong as it has to
+be for a plain throw to land in the middle of the next one, so forward is enough;
+Jump held is for ledges, perches and the crystal over the lighthouse. Slides have
+grip enough to change lanes. The machines keep time: ferries that meet in the
+middle of the water, a wheel of gondolas over the top, three pinwheels in mesh, a
+wave of lifts that runs at his pace, scissors he falls into while they are open,
+nets that shuttle or circle in exactly twice the time of a throw, so that straight
+on always meets them. Dark nets under most of it give a fallen rider a second
+chance. The bell at the end clears every green box on the coast.
+
+The course is 3.64 km long and the plain ride takes 5:32 (3:53 on the stopwatch),
+1 % of it standing still. It passes with every button 8 steps late, with Jump held
+on every net and from eight points of the machines' round. A greedy ride from start
+to gate took the crystal and left eight boxes standing; every section gives up all of
+its boxes from its own checkpoint. Of 216 attempts by simulated ordinary players (80 to 180 ms
+late, unsteady, half of them on a keyboard) 210 got through their section at the
+first try, the crown being the hardest with 9 of 12. Eleven sections can also be ridden
+on the board from their checkpoint; on the others one has to stand on something that
+turns or travels.
+
+In Chromium at MAX/native the scripted rider steered the running game itself from
+the start deck through the gate, plain and for the boxes, without a death or a
+console error. There are 348 boxes with 18 checkpoints, 13 enemies and 77 nets, nine
+of which travel or circle.
+
+Rope nets now work in coloured grey boxes that do not ask for the plain grey look.
+They hang in orange rope in a frame of the pad's own colour, with a pale ring woven
+into the middle to aim at, and have plain knots, a third of the triangles: the view
+from the start deck draws 4.9 million of them, against 5.2 on the published course.
+A new test covers them; other courses keep theirs.
+
+The campaign course, the bonus room, the movement settings and the frozen level
+pack are unchanged. Earlier local edits of the grey copy keep their own slot.
+Level checks, saved edits, trampoline checks, build and release size passed.
+No person has played it yet: whether the green box of the crown, the hop off the
+wheel and the small nets of the storm fingers feel right is for hands to say.
+
 ## 2026-12-29 — Nightmare Grove, ten minefields that can be read
 
 **About 80 minutes from the request at 09:00 UTC to the first run from
