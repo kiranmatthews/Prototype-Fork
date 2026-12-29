@@ -1220,7 +1220,7 @@ export class TitanRig {
     // Use the same approach either side of the health change. The
     // last few degrees of the swing continue into the first held frame.
     const wide = pose.hp - (t < 0 ? 1 : 0) >= 5 ? 2.41*load : 0;
-    const overhead = (flick ? 1.65 : carry ? .39 : 0)*roundSkater(t);
+    const overhead = (flick ? 1.65 : carry ? 1.21 : 0)*roundSkater(t);
     const press = Math.abs(pose.recoil.tissue.x);
     const spring = this.amplitude.fore;
     const bank = flick ? underChin(t) : 0;

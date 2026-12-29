@@ -621,7 +621,7 @@ export class TitanEncounter implements BossEncounter {
     this.gust.present(sneeze-(1-alpha)*this.stepDt, this.rig.nostrils, volley);
     this.arena.present(dt, rider, this.pipePose.head, this.brood.feet);
     this.bomb.present(alpha,performancePose.time,this.rig.nostrils[this.volleyHits%2],this.rig.lips,
-      m.extra,this.stepDt,performancePose.impactLead);
+      m.extra,this.stepDt,performancePose.impactLead,performancePose.recoil.catchTime);
     if (this.bomb.state === 'held' || this.bomb.state === 'fly' || this.bomb.state === 'back')
       this.rig.trackLob(this.bomb.group.position,smooth(this.shown/.38));
     this.embers.present(alpha,this.rig.lips,performancePose.impactLead);

@@ -177,7 +177,7 @@ await withBlockworksRuntime(async r => {
     const solid = rig.colliders.hands[actor.hand].wrist;
     const fixed = solid.clone(), board = actor.slap < 0, slap = actor.slap < .1;
     const start = board && p.freeSkate && !p.isBailing ? stance() : null;
-    let depth = 0;
+    let depth = 0, tight = 1;
     const elbow = rig.bone('lowerarm_'+actor.hand), bent = elbow.getWorldPosition(point).clone();
     const prior = eye.clone();
     const delta = 1/120;
@@ -188,6 +188,9 @@ await withBlockworksRuntime(async r => {
       assert.ok(prior.angleTo(head) < .1, 'no pose jump inside the hold');
       prior.copy(head);
       if (slap && !board) checkRecoil(actor.hand,false);
+      if (boss.bomb.state === 'fly' && actor.recoil.catchTime >= 0) {
+        tight = Math.min(tight,boss.bomb.bite.scale.y);
+      }
       if (start) {
         const compressed = stance();
         depth = Math.max(depth,start.height-compressed.height);
@@ -213,6 +216,9 @@ await withBlockworksRuntime(async r => {
       assert.ok(elbow.getWorldPosition(point).distanceTo(bent) > .3, 'take the blast through the elbow');
       assert.ok(actor.impactLead > .03 && boss.bomb.flash.material.opacity < .9,
         'the blast leaves the mouth while the jaw recoils');
+    } else {
+      assert.ok(tight < .65 && boss.bomb.bite.scale.y > tight,
+        'the last shot flattens between the teeth and springs back as he spits it out');
     }
   }
 

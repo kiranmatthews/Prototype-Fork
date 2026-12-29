@@ -82,6 +82,8 @@ export class LukeRecoil {
   /** The blast runs through the arms a few frames after the muzzle. */
   blast = 0;
   blastAge = 0;
+  /** Seconds from the bite that returns the last shot to the rider. */
+  catchTime = -10;
 
   sample(pose: LukePose, age: number, reply: number, catchShot: boolean): void {
     const t = pose.slap;
@@ -92,6 +94,7 @@ export class LukeRecoil {
     this.neck.set(0,0,0);
     this.focus = this.pursuit = this.shoulder = this.bite = this.jawWeight = this.chin = 0;
     this.blast = this.blastAge = 0;
+    this.catchTime = catchShot ? reply : -10;
     pose.dizzy.set(0,0,0);
     if (t >= -.5 && t < 1.464) this.cheek(pose,t);
     else if (reply > -.41) {

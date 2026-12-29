@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { ProceduralFire } from '../fire-lab/procedural-fire';
+import { stroke } from './lukeRecoil';
 import { slimeDroplets } from './lukeSlime';
 
 // The temple sparks and green cinders share one pool. All gameplay
@@ -11,6 +12,10 @@ const DRAG = 1.4;
 const SPIT = 3, WAKE = 4;
 const intoBite = (u: number) => THREE.MathUtils.smoothstep(u,.34,.982);
 const BITE_DEPTH = 1.28;
+// The last return is caught between his teeth, then spat out again.
+// Compression runs across the bite even as the crust keeps turning.
+const crunch = stroke([-.083,0],[-.044,.123],[-.013,.548],[.018,1],[.047,.61],
+  [.089,-.16],[.12,-.071],[.156,.036],[.19,0]);
 const HOT = new THREE.Color(1, .9, .45), WARM = new THREE.Color(1, .42, .08), COLD = new THREE.Color(.38, .06, .02);
 const CORE = new THREE.Color(0xf6ff99), LIME = new THREE.Color(0x90fe24), JADE = new THREE.Color(0x158c4b);
 const FOAM = new THREE.Color(0xf2fff1), SPRAY = new THREE.Color(0x8cffe0), MIST = new THREE.Color(0x194b64);
@@ -266,6 +271,8 @@ export class MagmaBomb {
   private lift = 0;
   private grow = 0;
   private spin = 0;
+  private prevSpin = 0;
+  private readonly bite = new THREE.Group();
   private spinRate = 0;
   private boomT = 0;
   private readonly rock: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -303,13 +310,17 @@ export class MagmaBomb {
     this.flash.visible = false;
     this.drops.count = 4;
     for (let i=0; i<4; ++i) this.drops.setColorAt(i,_c.setScalar(0));
-    this.group.add(this.rock, this.halo, this.flash, this.drops);
+    this.bite.add(this.rock);
+    this.group.add(this.bite, this.halo, this.flash, this.drops);
     this.group.visible = false;
   }
 
   /** Stage anchor for the lob. The drawn lump clings to a nostril. */
   hold(at: THREE.Vector3, grow: number): void {
-    if (this.state !== 'held') { this.state = 'held'; this.t = 0; this.prev.copy(at); this.spin = 0; this.spinRate = 2; }
+    if (this.state !== 'held') {
+      if (this.state !== 'back') this.spin = this.prevSpin = 0;
+      this.state = 'held'; this.t = 0; this.prev.copy(at); this.spinRate = 2;
+    }
     this.pos.copy(at); this.grow = THREE.MathUtils.clamp(grow, 0, 1);
   }
 
@@ -349,6 +360,7 @@ export class MagmaBomb {
   step(dt: number): 'landed' | 'arrived' | null {
     this.prev.copy(this.pos);
     this.t += dt;
+    this.prevSpin = this.spin;
     this.spin += this.spinRate * dt;
     if (this.state === 'fly' || this.state === 'back') {
       const u = Math.min(1, this.t / this.flight);
@@ -371,7 +383,7 @@ export class MagmaBomb {
   }
 
   present(alpha: number, time: number, nostril: THREE.Vector3, lips: THREE.Vector3,
-    extra: boolean, dt: number, impactLead = 0): void {
+    extra: boolean, dt: number, impactLead = 0, catchTime = -10): void {
     const on = this.state !== 'off';
     this.group.visible = on;
     if (!on) return;
@@ -406,16 +418,22 @@ export class MagmaBomb {
       this.socket.z += .394+size*1.014;
     }
     centre.lerp(this.socket,contact);
-    const give = extra && !back ? .408*Math.exp(-age*12)*Math.cos(26*age) : held ? .084*load*Math.cos(age*14) : .206*Math.exp(-age*8)*Math.cos(27*age);
+    const pinch = crunch(catchTime);
+    const give = extra && !back ? 0 : held ? .084*load*Math.cos(age*14) : .206*Math.exp(-age*8)*Math.cos(27*age);
+    centre.y += .326*pinch;
+    centre.z -= .486*pinch;
+    this.bite.rotation.z = -.183*pinch;
+    this.bite.scale.set(1+.216*pinch,1-.48*pinch,1+.106*pinch);
     this.rock.scale.set(size*(1-give*.5),size*(1+give),size*(1-give*.5));
-    this.spinQ.setFromAxisAngle(this.axis,this.spin-(1-alpha)*this.spinRate*dt);
-    this.rock.quaternion.copy(this.spinQ);
-    const pulse = .936+.064*Math.sin(time*(back ? 21 : 14));
-    this.rock.material.uniforms.returned.value = back ? 1 : 0;
-    this.rock.material.uniforms.mucus.value = held ? 1 : back ? 0 : contact;
-    this.halo.material.color.setHex(back ? 0xc5ff83 : 0x79ff18);
-    this.halo.material.opacity = (back ? .633 : .478)*pulse;
-    this.halo.scale.setScalar(size*(back ? 6.2 : 5.2)*pulse);
+    this.spinQ.setFromAxisAngle(this.axis,THREE.MathUtils.lerp(this.prevSpin,this.spin,alpha));
+    this.rock.quaternion.copy(this.bite.quaternion).invert().multiply(this.spinQ);
+    const warmth = back ? 1 : extra ? 1-THREE.MathUtils.smoothstep(catchTime,0,.086) : 0;
+    const pulse = .936+.064*THREE.MathUtils.lerp(Math.sin(time*14),Math.sin(time*21),warmth);
+    this.rock.material.uniforms.returned.value = warmth;
+    this.rock.material.uniforms.mucus.value = held ? 1 : contact*(1-warmth);
+    this.halo.material.color.setHex(0x79ff18).lerp(_c.setHex(0xc5ff83),warmth);
+    this.halo.material.opacity = (.478+.155*warmth)*pulse;
+    this.halo.scale.setScalar(size*(5.2+warmth)*pulse);
     if (this.flame) {
       // Orient the original Fire Lab wisp along the tangent to the lob.
       const fire = this.flame;
@@ -424,7 +442,9 @@ export class MagmaBomb {
       velocity.z *= .43;
       velocity.normalize().lerp(_axis,held ? 1 : .113).normalize();
       const wake = held ? 0 : THREE.MathUtils.smoothstep(age,0,.135);
-      fire.scale.set(size*1.63,size*(.41+(back ? 1.48 : 1.167)*wake),size*1.63);
+      const wick = size*(1-.99*THREE.MathUtils.smoothstep(catchTime,-.102,0)
+        *(1-THREE.MathUtils.smoothstep(catchTime,.037,.128)));
+      fire.scale.set(wick*1.63,wick*(.41+(back ? 1.48 : 1.167)*wake),wick*1.63);
       fire.position.copy(velocity).multiplyScalar(.44*size);
       fire.quaternion.setFromUnitVectors(_axis,velocity);
       fire.update(time);
@@ -433,7 +453,7 @@ export class MagmaBomb {
       // wake with the lob so a parry reverses it with the rock.
       const liquid = this.drops;
       liquid.quaternion.copy(fire.quaternion);
-      liquid.scale.setScalar(size);
+      liquid.scale.setScalar(wick);
       for (let i=0; i<4; ++i) {
         const side = i%2 ? 1 : -1;
         const phase = time*(i%2 ? 2.18 : 3.17) + .571*i;
