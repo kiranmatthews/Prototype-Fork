@@ -4141,6 +4141,19 @@ export class Editor {
       if (c.tide) {
         c.tide.rise *= sy;
         if (c.tide.spill !== undefined) c.tide.spill *= sy;
+        const channels = c.tide.channels;
+        if (channels) {
+          const [dx, dz] = c.tide.current;
+          const speed = Math.hypot(dx, dz);
+          const width = Math.hypot(dz * sx, dx * sz) / speed;
+          const rate = speed / Math.hypot(dx * sx, dz * sz);
+          c.tide.current = [dx * sx * rate, dz * sz * rate];
+          for (const lip of channels.falls) {
+            lip[0] *= sx; lip[1] *= sz; lip[2] *= sy; lip[3] *= width; lip[4] /= rate;
+          }
+          const [x, z, nx, nz] = channels.outlet;
+          channels.outlet = [x * sx, z * sz, nx * sz, nz * sx];
+        }
       }
       if(c.bridgeSpan)c.bridgeSpan=c.bridgeSpan.map(a=>[
         anchor.x+(a[0]-anchor.x)*sx,anchor.y+(a[1]-anchor.y)*sy,anchor.z+(a[2]-anchor.z)*sz,
@@ -7415,7 +7428,15 @@ export class Editor {
       moveSetPiece(c, ([x, y, z]) => { const [tx, tz] = rot(x - cx, z - cz); return [Math.round((cx + tx) * 100) / 100, y, Math.round((cz + tz) * 100) / 100]; },
         ([x, y, z]) => { const [tx, tz] = rot(x, z); return [tx, y, tz]; }, deg);
       const [rx, rz] = rot(c.p[0] - cx, c.p[2] - cz);
-      if (c.tide) c.tide.current = rot(...c.tide.current);
+      if (c.tide) {
+        c.tide.current = rot(...c.tide.current);
+        const channels = c.tide.channels;
+        if (channels) {
+          for (const lip of channels.falls) [lip[0], lip[1]] = rot(lip[0], lip[1]);
+          const [x, z, nx, nz] = channels.outlet;
+          channels.outlet = [...rot(x, z), ...rot(nx, nz)];
+        }
+      }
       if (c.drift) c.drift.stops = c.drift.stops.map(([x, z]) => rot(x, z));
       c.p = [
         Math.round((cx + rx) * 100) / 100,
@@ -8117,18 +8138,44 @@ export class Editor {
       if(c.swimDepth!==undefined)num('water depth',()=>c.swimDepth!,value=>{c.swimDepth=Math.min(100,Math.max(2,value));},.25);
       const t = c.tide;
       if (t) {
-        num("tide rise m", () => t.rise, v => t.rise = THREE.MathUtils.clamp(v, .01, 20), .1);
+        const feeds = t.channels;
+        num("tide rise m", () => t.rise, v => {
+          const cap = feeds ? Math.min(20, ...feeds.falls.map(f => f[2] - .01)) : 20;
+          t.rise = THREE.MathUtils.clamp(v, feeds ? t.spill! + .01 : .01, cap);
+        }, .1);
         if (t.spill !== undefined)
-          num("spillway above low m", () => t.spill!, v => t.spill = THREE.MathUtils.clamp(v, 0, 20), .05);
+          num("spillway above low m", () => t.spill!, v => t.spill = THREE.MathUtils.clamp(v, 0, feeds ? t.rise - .01 : 20), .05);
         num("wake range m", () => t.wake, v => t.wake = THREE.MathUtils.clamp(v, 0, 200));
         for (const key of ["low", "travel", "high"] as const)
           num(key === "travel" ? "rise / fall s" : key + " hold s", () => t[key],
             v => t[key] = THREE.MathUtils.clamp(v, .5, 120), .05);
         for (const i of [0, 1] as const)
           num("flow " + "xz"[i] + " m/s", () => t.current[i], v => {
-            const max = Math.sqrt(36 - t.current[1 - i] ** 2);
+            if (feeds && !v && !t.current[1 - i]) return;
+            const max = Math.sqrt(Math.max(0, 36 - t.current[1 - i] ** 2));
             t.current[i] = THREE.MathUtils.clamp(v, -max, max);
           }, .1);
+        if (feeds) {
+          feeds.waves.forEach((_, i) => num(`flow to stop ${(i+1) % feeds.waves.length + 1} ±`,
+            () => feeds.waves[i], v => {
+              if (v) feeds.waves[i] = THREE.MathUtils.clamp(v, -1, 1);
+            }, .05));
+          feeds.falls.forEach((lip, i) => {
+            const label = i ? "reverse fall " : "forward fall ";
+            for (const [j, field] of ["Δx", "Δz", "height", "width", "throw"].entries()) {
+              num(label + field, () => lip[j], v => {
+                const min = [-500, -500, t.rise + .01, .25, .01][j];
+                lip[j] = THREE.MathUtils.clamp(v, min, [500, 500, 500, 40, 60][j]);
+              }, .1);
+            }
+          });
+          const notch = feeds.outlet;
+          for (const [i, field] of ["Δx", "Δz", "normal x", "normal z"].entries())
+            num("outlet " + field, () => notch[i], v => {
+              if (i >= 2 && Math.hypot(v, notch[5-i]) < .5) return;
+              notch[i] = THREE.MathUtils.clamp(v, -500, 500);
+            }, .1);
+        }
       }
     }
     // Figma-style node editing: with a shape in resize mode, grabbing a node
@@ -9176,7 +9223,7 @@ export class Editor {
       }
       sel.addEventListener("change", () => {
         c.kind = sel.value as CustomComponent["kind"];
-        if (c.kind !== "wood" && c.kind !== "nitro") delete c.drift;
+        if (c.kind !== "wood" && c.kind !== "nitro" && c.kind !== "tnt") delete c.drift;
         this.commit();
         this.renderProps();
       });

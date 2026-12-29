@@ -9,7 +9,7 @@ const server = await createServer({
 });
 
 try {
-  const { CameraFallHold, cameraRigFraming, setCameraRigAim, legacyCameraRigTuning, migrateLegacySavedCameraRig } =
+  const { CameraFallHold, CameraJumpAnchor, cameraRigFraming, setCameraRigAim, legacyCameraRigTuning, migrateLegacySavedCameraRig } =
     await server.ssrLoadModule('/src/cameraRig.ts');
   const { TUNING, TUNING_VERSION } = await server.ssrLoadModule('/src/tuning.ts');
   const { Replayer } = await server.ssrLoadModule('/src/replay.ts');
@@ -20,6 +20,22 @@ try {
   const fall = new CameraFallHold();
   const rider = { renderPosition: { y: 12 }, renderSnapVersion: 0,
     groundBelowY: 12, grounded: true, state: 'ride', vVel: 0 };
+  // A jump over a river must frame identically to one over flat clay,
+  // even if the shadow briefly picks up a higher branch or a lower bed.
+  const hop = new CameraJumpAnchor(), flat = new CameraJumpAnchor();
+  for (const anchor of [hop, flat]) near(anchor.step(rider, .35, 1/60, true), 12, 'takeoff');
+  for (let frame=1;frame<40;frame++) {
+    const flight={...rider, grounded:false, state:'air',renderPosition:{y:12+2.2*Math.sin(Math.PI*frame/40)}};
+    const y=hop.step({...flight,groundBelowY:[-8,14,null][frame%3]},.35,1/60,false);
+    near(y,flat.step(flight,.35,1/60,false),'receiver changed the jump camera');
+    assert(y>=12 && y<12.8);
+  }
+  const catchUp = { ...rider, renderPosition: {y:13.5} };
+  const beforeLanding=hop.height;
+  assert(Math.abs(hop.step(catchUp,.35,1/60,false)-beforeLanding)<.1, 'touchdown snapped the camera');
+  for(let i=0;i<60;i++) hop.step(catchUp,.35,1/60,false);
+  near(hop.height,13.5,'missed the new landing',.0001);
+  near(hop.step(rider,.35,1/60,true),12,'retry retained the previous height');
   assert.equal(fall.shouldHold(rider, -30), false);
   Object.assign(rider, { grounded: false, state: 'air', groundBelowY: null, vVel: 8 });
   rider.renderPosition.y = 16;
@@ -165,6 +181,17 @@ try {
   const { CameraViewFraming, cameraViewAt, cameraViewDirection } = await server.ssrLoadModule('/src/cameraViews.ts');
   const view={p:[0,0,0],s:[40,60,30],yaw:0,feather:10,
     cameraPosition:[0,9,39],cameraTarget:[0,6,-7],cameraFov:43};
+  const bend=new THREE.PerspectiveCamera(), tilt=new CameraViewFraming();
+  const pool={...view,cameraFollowCourse:true,cameraFollowTargetHeight:2,cameraFollowDistance:15};
+  for(const angle of [-3.1,-1,.5,3.1]){
+    bend.rotation.set(0,angle,0);
+    const forward=bend.getWorldDirection(new THREE.Vector3());
+    tilt.apply(bend,{view:pool,weight:1},new THREE.Vector3(0,-2,0));
+    near(bend.position.length(),15,'pool follow distance');
+    near(bend.position.y,15*3/Math.hypot(3,46),'pool pitch');
+    near(bend.position.setY(0).normalize().dot(forward),-1,'pool stopped turning');
+    tilt.restore(bend);
+  }
   const layer=new CameraViewFraming();
   const baseline=shot(saved,[]),baseFov=camera.fov;
   near(cameraViewAt([view],0,0,0).weight,1,'interior shot did not fully settle');

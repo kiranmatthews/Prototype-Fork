@@ -189,8 +189,8 @@ import { rooReady, rooLoaded } from "./roofont"; // crate stencils are set in Ro
 import { puffs, PUFF_PRESETS } from "./puffs";
 import { swirls, SWIRL_PRESETS, type Swirl } from "./swirls";
 import { CoastWater, type ShoreSample } from "./water";
-import { createStandingWaterMaterial, createTideSides, isStandingWater, refineStandingWater } from './standingWater';
-import { PoolTide, validPoolTide, validCrateDrift, type PoolTideSpec, type CrateDrift } from './poolTide';
+import { createPoolFalls, createStandingWaterMaterial, createTideSides, isStandingWater, refineStandingWater } from './standingWater';
+import { PoolFlow, PoolTide, validPoolTide, validCrateDrift, type PoolTideSpec, type CrateDrift } from './poolTide';
 import { createJungleStreamMaterial, JungleStreamReflectionOwner, JungleStreamSkyReflection } from './jungleStream';
 import { addTreehouseTrialsMaterialLook } from './treehouseTrialsPresentation';
 import {addCarlisleTerrainLook,applyCarlisleChannelUV} from './carlislePresentation';
@@ -1041,7 +1041,7 @@ export interface CustomComponent {
   lethal?: boolean; // solid surface or authored water: contact causes a death instead of a safe landing
   swimDepth?: number; // non-solid authored water: bounded swimming volume below the surface
   tide?: PoolTideSpec; // flat swimming water, authored at the low mark
-  drift?: CrateDrift; // a wood or Nitro crate with successive landings in a tidal pool
+  drift?: CrateDrift; // a wood, TNT or Nitro crate with successive landings in a tidal pool
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
   feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump) or climbs up here with it; a rider who rolls here keeps his
   crawlUnder?: boolean; // raised rectangular platform: use standing/crawling height at the underside
@@ -1176,6 +1176,7 @@ export interface CustomComponent {
   cameraFollowTargetHeight?: number; // cameraView: follow look-target height above the subject, 0..8m
   cameraFollowLead?: number; // cameraView: look-ahead. The subject stands this share of half the picture's width left of centre, 0..0.7
   cameraFollowDistance?: number; // cameraView: follow subject at this distance, preserving authored direction
+  cameraFollowCourse?: boolean; // presentation only: tilt while keeping the smoothed gameplay heading
   cameraKeepDistance?: boolean; // cameraView: retain the authored distance through side-scrolling turns
   cameraTelephoto?: boolean; // cameraView: a long lens. The kept follow distance may pass the close rig's 18 m limit (up to 100 m), so a narrow cameraFov holds its framing from far back and the picture flattens. Needs cameraKeepDistance.
   cameraIntroDistance?: number; // legacy authoring value; gameplay starts in close follow
@@ -1509,7 +1510,7 @@ export interface CustomLevelData {
   /** Presentation-only distance along the camera lane to keep the next bend visible. */
   cameraLookAhead?: number;
   /** One persistent native follow rig; avoids composing a course from fixed shots. */
-  cameraRig?: { camDist:number; camHeight:number; camPitch:number; camFov:number };
+  cameraRig?: { camDist:number; camHeight:number; camPitch:number; camFov:number; holdJumpHeight?:boolean };
   /** The trampoline camera on this course's own terms: how much of it at the least (0..1), and how far a side view is lifted (degrees). */
   trampolineCamera?: AuthoredLaunchCamera;
   /** 0..1 level-authored widening of ledge reach/timing; absent keeps global feel. */
@@ -3091,7 +3092,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "tide", "drift", "crawlUnder",
   "orbit", "spin", "bounce", "legacyBounce",
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
-  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
+  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
   "lit", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
@@ -3405,7 +3406,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if(source.boulderChase!==undefined&&!validBoulderChase(source.boulderChase))return null;
   if(source.cameraRig!==undefined){
     const rig=source.cameraRig;
-    if(!rig||!hasOnlyKeys(rig,new Set(['camDist','camHeight','camPitch','camFov']))||
+    if(!rig||!hasOnlyKeys(rig,new Set(['camDist','camHeight','camPitch','camFov','holdJumpHeight']))||
+      (rig.holdJumpHeight!==undefined&&typeof rig.holdJumpHeight!=='boolean')||
       ![rig.camDist,rig.camHeight,rig.camPitch,rig.camFov].every(n=>typeof n==='number'&&Number.isFinite(n))||
       rig.camDist<2||rig.camDist>18||rig.camHeight<.5||rig.camHeight>12||
       rig.camPitch<-10||rig.camPitch>45||rig.camFov<35||rig.camFov>75)return null;
@@ -3552,7 +3554,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
     "slip", "closed", "vert", "lit", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
-    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
+    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
   let aggregateSamples = source.ocean
@@ -3771,7 +3773,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       tideIds.add(component.tide.id);
     }
     if (component.drift !== undefined) {
-      if (component.t !== 'crate' || !['wood', 'nitro'].includes(component.kind ?? 'wood') ||
+      if (component.t !== 'crate' || !['wood', 'nitro', 'tnt'].includes(component.kind ?? 'wood') ||
           component.strapped || component.outline || component.invisible || component.bridgeSpan ||
           !validCrateDrift(component.drift)) return null;
       driftPools.add(component.drift.pool);
@@ -4046,11 +4048,12 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         component.dkind || component.cloudRoad || (component.yaw ?? 0) % 90 !== 0 || (component.s?.[1] ?? 1) <= .25)) return null;
     if (component.arcSteps !== undefined && (component.t !== "vertramp" ||
         !Number.isInteger(component.arcSteps) || component.arcSteps < 8 || component.arcSteps > 48)) return null;
-    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined) {
+    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraFollowCourse !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined) {
       if (component.t !== "camnode" || !component.cameraView || !component.s) return null;
       if (!!component.cameraPosition !== !!component.cameraTarget) return null;
       if (component.cameraFollowDistance !== undefined && (!component.cameraPosition || component.cameraFollowDistance < 2 || component.cameraFollowDistance > 100)) return null;
       if (component.cameraKeepDistance && component.cameraFollowDistance === undefined) return null;
+      if (component.cameraFollowCourse && (!component.cameraPresentationOnly || !component.cameraPosition)) return null;
       if (component.cameraTelephoto && !component.cameraKeepDistance) return null;
       if (component.cameraFollowTargetHeight !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowTargetHeight < 0 || component.cameraFollowTargetHeight > 8)) return null;
       if (component.cameraFollowLead !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowLead < 0 || component.cameraFollowLead > .7)) return null;
@@ -7452,6 +7455,7 @@ export class Level {
     const standingWater=isStandingWater(c);
     const tideFoam = c.tide && !EDITOR_BUILD ? new THREE.Vector4() : undefined;
     const overflow = tideFoam && c.tide?.spill !== undefined ? new THREE.Vector4() : undefined;
+    const flow = tideFoam && c.tide?.channels ? new PoolFlow(c.tide.channels, c.p, c.tide.current) : undefined;
     const tideSides = tideFoam && c.swimDepth ?
       createTideSides(geometry, c.color ?? '#476c63', c.swimDepth / (c.s?.[1] ?? 1), overflow) : undefined;
     const jungleStream=c.materialStyle==='jungle-stream';
@@ -7476,7 +7480,7 @@ export class Level {
         let reflection=this.surfTexCache.get(key);
         if(!reflection){reflection=this.surfaceImage(file);this.surfTexCache.set(key,reflection);}
         material=createCrownWater(this.standingWaterClock,c,reflection);
-      }else material=createStandingWaterMaterial(this.standingWaterClock,c.color??'#476c63',c.emissive,geometry,flowingWater,tideFoam);
+      }else material=createStandingWaterMaterial(this.standingWaterClock,c.color??'#476c63',c.emissive,geometry,flowingWater,tideFoam,flow);
       material.vertexColors=!!c.colors;material.fog=c.fog!==false;material.opacity=c.opacity??1;material.transparent=material.opacity<1;
       material.side=c.doubleSided===false?THREE.FrontSide:THREE.DoubleSide;
     } else if (c.materialStyle === "unity-sand") {
@@ -7702,7 +7706,8 @@ export class Level {
     if(c.swimDepth!==undefined&&(standingWater||jungleStream)){
       mesh.userData.swimDepth=c.swimDepth;mesh.updateMatrixWorld(true);
       const bounds = geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
-      const tide = c.tide && tideFoam ? new PoolTide(c.tide, mesh, bounds, tideFoam, overflow) : undefined;
+      if (flow) this.root.add(createPoolFalls(flow, bounds.max.y, this.standingWaterClock, this.playerPos));
+      const tide = c.tide && tideFoam ? new PoolTide(c.tide, mesh, bounds, tideFoam, overflow, flow) : undefined;
       if (tide) this.tides.push(tide);
       this.swimmingPools.push({mesh, bounds, depth:c.swimDepth, tide});
     }
@@ -8468,6 +8473,7 @@ export class Level {
       ...(view.cameraAspect !== undefined ? { cameraAspect: view.cameraAspect } : {}),
       ...(view.cameraFollowDistance !== undefined ? { cameraFollowDistance: view.cameraFollowDistance } : {}),
       ...(view.cameraKeepDistance !== undefined ? { cameraKeepDistance: view.cameraKeepDistance } : {}),
+      ...(view.cameraFollowCourse ? { cameraFollowCourse: true } : {}),
       ...(view.cameraTelephoto ? { cameraTelephoto: true } : {}),
       ...(view.cameraFollowTargetHeight !== undefined ? { cameraFollowTargetHeight: view.cameraFollowTargetHeight } : {}),
       ...(view.cameraFollowLead !== undefined ? { cameraFollowLead: view.cameraFollowLead } : {}),
@@ -9887,6 +9893,7 @@ export class Level {
               ...(c.cameraFov !== undefined ? {cameraFov:c.cameraFov} : {}),
               ...(c.cameraAspect !== undefined ? {cameraAspect:c.cameraAspect} : {}),
               ...(c.cameraFollowDistance !== undefined ? {cameraFollowDistance:c.cameraFollowDistance} : {}),
+              ...(c.cameraFollowCourse ? { cameraFollowCourse: true } : {}),
               ...(c.cameraKeepDistance !== undefined ? {cameraKeepDistance:c.cameraKeepDistance} : {}),
               ...(c.cameraTelephoto ? {cameraTelephoto:true} : {}),
               ...(c.cameraFollowTargetHeight !== undefined ? {cameraFollowTargetHeight:c.cameraFollowTargetHeight} : {}),
@@ -11045,7 +11052,7 @@ export class Level {
       const hit=this.poolHits[0];
       if(hit&&feetY>=hit.point.y-depth-.5&&(surface===null||hit.point.y>surface)){
         surface=hit.point.y;
-        if (volume) { volume.bottom = surface - depth; volume.current = tide?.current; }
+        if (volume) { volume.bottom = surface - depth; volume.current = tide?.currentAt(x, z); }
       }
     }
     const b = this.capturedOceanSpec?.swimBounds;

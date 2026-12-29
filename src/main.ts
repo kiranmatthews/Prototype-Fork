@@ -150,7 +150,7 @@ import {
 } from "./cameraSpeedEffect";
 import { CameraLookOffset } from "./cameraLook";
 import { cameraViewAt, cameraViewDirection, cameraSideWeight, CameraViewFraming, BONUS_PRESENTATION_VIEW } from "./cameraViews";
-import { cameraRigFraming, setCameraRigAim, CourseCameraHeading, fitCameraRigHorizontal, CameraFallHold } from "./cameraRig";
+import { cameraRigFraming, setCameraRigAim, CourseCameraHeading, fitCameraRigHorizontal, CameraFallHold, CameraJumpAnchor } from "./cameraRig";
 import {CameraSightline} from './cameraSightline';
 import {verticalLoopTransform,verticalLoopYaw} from './verticalLoop';
 import { LoopCameraFraming } from "./loopCamera";
@@ -4384,6 +4384,9 @@ const parkChaseCamera = new ParkChaseCamera();
 const cameraViewFraming = new CameraViewFraming();
 const launchCamera = new LaunchCamera();
 const cameraFallHold = new CameraFallHold();
+const cameraJumpAnchor = new CameraJumpAnchor();
+const anchoredViewSubject = new THREE.Vector3();
+let usingJumpAnchor = false;
 const carlisleSceneryCamera = new CarlisleSceneryCamera();
 const bossCamera = new ColossusCamera();
 const cameraHeroFraming = new CameraHeroFraming();
@@ -4436,6 +4439,7 @@ function updateCamera(dt: number): void {
     }
     camAnchorY+=wrapY;
   }
+  usingJumpAnchor = false;
   updateBaseCamera(dt);
   const rider = player.renderPosition;
   const viewMatch = level.hudMode === 'bonus' ? BONUS_PRESENTATION_VIEW :
@@ -4450,7 +4454,8 @@ function updateCamera(dt: number): void {
   const viewTravel = !viewMatch ? null : zoneDirection === 'E' || zoneDirection === 'W'
     ? {x:1,z:0} : level.laneDirAt(subject.x, subject.y, subject.z) ??
       (level.hudMode === 'bonus' ? {x:1,z:0} : null);
-  cameraViewFraming.apply(camera, viewMatch, subject, framingSnap,
+  const viewSubject = usingJumpAnchor && !ringHold ? anchoredViewSubject.copy(subject).setY(cameraJumpAnchor.height) : subject;
+  cameraViewFraming.apply(camera, viewMatch, viewSubject, framingSnap,
     level.hudMode === 'bonus' ? {
       groundY: player.waterDeathSurface ?? (cameraFallHold.followingDrop ? subject.y :
         player.groundBelowY !== null && player.groundBelowY > level.killY ? player.groundBelowY : null),
@@ -4720,7 +4725,9 @@ function updateBaseCamera(dt: number): void {
   // collision. The readonly pose offset is zero on ordinary upright support.
   const poseYOffset = level.cameraAirLift === 1 ? (player.cameraPoseYOffset ?? 0) : 0;
   const followY = waterDeath??(inTurn && floorY === null ? Math.max(camAnchorY, subject.y) : subject.y);
-  const effY = THREE.MathUtils.lerp(camAnchorY, followY, airLift) + poseYOffset;
+  usingJumpAnchor = !!level.cameraRig?.holdJumpHeight;
+  const effY = usingJumpAnchor ? cameraJumpAnchor.step(player, airLift, dt, snapped) :
+    THREE.MathUtils.lerp(camAnchorY, followY, airLift) + poseYOffset;
   // Course controls keep the local tangent. The authored look-ahead affects
   // only the shot, bringing the upcoming bend into narrow screens as well.
   const laneTarget = !twistingAir && level.cameraLookAhead && lf && !znHere
@@ -4764,7 +4771,7 @@ function updateBaseCamera(dt: number): void {
     // side-scrolls use this too so the close shot cannot lag behind a jump.
     // Other default and partial-follow courses retain their existing damping.
     // Follow interpolated launch/rail support and recoverable deep drops without a second vertical spring.
-    if (level.cameraAirLift === 1 || inTurn || springFollow || railFollow || cameraFallHold.followingDrop) camera.position.y = camTarget.y;
+    if (usingJumpAnchor || level.cameraAirLift === 1 || inTurn || springFollow || railFollow || cameraFallHold.followingDrop) camera.position.y = camTarget.y;
     else camera.position.y += (camTarget.y - camera.position.y) * kY;
   }
 

@@ -413,11 +413,28 @@ A flat `water` mesh with a solid colour can also have a `tide`. Draw it at low w
 - Give each pool a unique integer `id` from 1 to 1,000,000. The trigger distance `wake` is 0–200 m from the initial bounds. The surface travels up by `rise` metres (greater than zero, at most 20). Set `swimDepth` deep enough to cover the rise and the intended dive below the low mark.
 - The `low` and `high` holds and each one-way `travel` take 0.5–120 seconds each. Omit `start` to begin at low water. Use `"crest"` to start carrying crates immediately, or `"drain"` to lower the water onto the original layout first.
 - `current` gives world X and Z velocities in m/s, with a combined speed of up to 6. Foam shows the downstream direction. The current only moves swimmers and fades with the water height.
-- If the bank has a low notch, set `spill` to its height above low water in metres (0–20). When the water clears the notch, the visible sheet falls 10 cm downstream of the edge. Keep the other edges buried in the banks and point the current out through the notch. The falling water is visual only.
-- For a visible wood or Nitro crate, `"drift": {"pool": 1, "stops": [[3, 5], [2, -1]]}` gives three landings. The first is the authored position. Each of the 1–7 additional stops gives an XZ offset from that same position, up to 96 m away. The last layout leads back to the first. Use the same number of stops on all crates that move together. Keep dry landings level with the original one, and leave the crossing clear at high water.
-- A wave moves only surviving crates. A retry keeps banked crates broken, restores switches to their checkpoint state and restarts each pool in its authored phase.
+- If the bank has a low notch, set `spill` to its height above low water in metres (0–20). When the water clears the notch, the visible sheet falls just outside the edge. Bury the other edges in the banks. For an unchanging stream, point the current out through the notch.
+- For alternating feeds, add `channels` to the tide and keep `spill` below `rise`. The outlet always drains in its own direction. The approach to the outlet pulls swimmers towards it over the last 5.8 m. Put the actual drop and lower lethal water or pit in the course geometry.
+
+```json
+{
+  "channels": {
+    "falls": [[-13, 0, 14, 5, 6], [13, 0, 12, 4, 5]],
+    "outlet": [13, -8, 3, 0],
+    "waves": [1, -0.9, -0.82]
+  }
+}
+```
+
+- Each waterfall entry gives world X and Z offsets from the mesh origin, the height of the lip above low water, the width of the lip and the horizontal distance the jet travels to low water. Author two lips above the crest, each 0.25–40 m wide, with a positive throw of up to 60 m. The first fall follows `current`, the second goes the other way. Check the full arc for obstructions. The sheet and its foam meet at the actual water height.
+- `outlet` gives the centre of the opening as world X and Z offsets from the same origin, then the outward X and Z normal scaled to half the opening width (at least 0.5 m). Mark the two ends visibly.
+- `waves` gives 2–8 nonzero multipliers from −1 to 1. Positive values run the first fall, negative values run the second. The first wave carries boxes from the first layout to the second. Match every crossing, including the return to the original positions, to its wave. Use a nonzero current.
+- For a visible wood, Nitro or TNT crate, `"drift": {"pool": 1, "stops": [[3, 5], [2, -1]]}` gives three landings. The first is the authored position. Each of the 1–7 additional stops gives an XZ offset from that same position, up to 96 m away. The last layout leads back to the first. Use the same number of stops on all crates that move together. Keep dry landings level with the original one, and leave the crossing clear at high water.
+- A lit TNT keeps its fuse and detonates at its current position. A wave moves only surviving crates. A retry keeps banked crates broken, restores switches to their checkpoint state and restarts each pool in its authored phase.
 
 An `ocean` may opt into swimming with `swimBounds: [minX, minZ, maxX, maxZ]` in world Three XZ coordinates. The four finite values must be ordered and within the existing coordinate limits. The bounds describe playable water, independently of the longer visual horizon. Actual surface height uses the ocean wave sample. Omit this property to retain a presentation-only ocean. See [SWIMMING.md](SWIMMING.md).
+
+`cameraRig.holdJumpHeight` optionally anchors a jump to the takeoff, easing the rig into the next landing. Set `cameraAirLift` to choose how much of the jump the camera follows. A value of 0.35 works on Sunset Safari. The same height drives authored follow views, including over moving water. A presentation-only camera node with an authored eye and target can set `cameraFollowCourse: true` to follow the live rig’s smoothed heading while keeping the authored pitch and distance.
 
 `cameraLookAhead` is an optional level-wide presentation distance in metres (0–30). A positive value keeps that point ahead on the ordered camera lane in view, using the same branch cursor through crossings. It changes the shot’s yaw and trailing position without changing local course input, replay heading, pitch, lens, or physics. Omitting it keeps the existing camera. Native capture, copies, imports and saved-level migrations retain it.
 

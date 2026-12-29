@@ -213,6 +213,19 @@ const detours = {
 
 // Each named grind is a standalone run from the nearest checkpoint.
 export function railRoute(id) {
+  if (id === 'instep') return {
+    stretch: 1, grind: [[6.4,39]],
+    line: [[0,0], [5,-8.65], [9.4,-9.65], [13,-10.15], [29,-7], [40,-4.35], [45,-5.65], [53,-11.5],
+      [61,-13.4], [67,-13.4], [73,-11.8], [78,-8.9], [85,-.6], [88,0]],
+  };
+  if (id === 'spray') return {
+    stretch: 4, grind: [[290,344]], jump: [[360,362.3]],
+    line: [[279,0], [292,-3.45], [302,-7], [320,-7.5], [345,-5.75], [355,-6.25], [363,-5.7], [372,0]],
+  };
+  if (id === 'herd') return {
+    stretch: 12, grind: [[1158,1229]], jump: [[1155,1238]],
+    line: [[1155,0], [1161,6.3], [1172,8.6], [1205,11], [1227,4.6], [1235,0]],
+  };
   if (id === 'horn') return {
     stretch: 6, grind: [[532,619]], jump: [[480,487.9]],
     line: [[445,0], [476,0], [491,-1], [508,0], [526,3.35], [537,4.3], [545,5.45], [553,7.3], [564,9.2], [575,10.6], [586,10.8], [597,9.5], [607,8.15], [617,6.75], [625,5.1], [632,0.2], [642,0]],
@@ -221,7 +234,7 @@ export function railRoute(id) {
     stretch: 20, grind: [[2044,2126]], brake: [[2130,2156]],
     line: [[1989,0], [2011,0], [2030,-3.5], [2046,-7.8], [2050,-8.25], [2058,-9.3], [2067,-10.75], [2076,-12.75], [2088,-14.3], [2101,-12.4], [2115,-4.4], [2126,-1.3], [2147,0]],
   };
-  if (id !== 'left' && id !== 'right') throw Error('Choose horn, whisker, left or right');
+  if (id !== 'left' && id !== 'right') throw Error('Choose instep, spray, herd, horn, whisker, left or right');
   const d = id === 'left' ? -1 : 1;
   return {
     stretch: 23, grind: [[2281,2309]],
@@ -229,6 +242,23 @@ export function railRoute(id) {
       [2308.45,7.6*d], [2319,5*d], [2335,0], [2345,0]],
   };
 }
+
+// Dry lines beside the two floods without a rail. Hold the button to
+// call the board. Set up each turn on the ground before releasing.
+export const floodSkates = [
+  {
+    start: 9,
+    line: [[963.8,3.85], [971,4.3], [975,3.3], [982,1.1], [993,0], [1000,-1],
+      [1009,.4], [1016,2.3], [1026,1.5], [1046,.75]],
+    jump: [[965.7,981.3], [987,993.65], [998,1002.15], [1007,1010.6], [1015,1018.8]],
+  },
+  {
+    start: 13,
+    line: [[1389,0], [1400,-2.55], [1408,-5.65], [1416,-8.5], [1425,-11.5], [1436,-11],
+      [1445,-9.8], [1458,-7.4], [1469,-4.1], [1478,4.4], [1486,3.3]],
+    jump: [[1388,1436.7], [1449,1457.85]],
+  },
+];
 
 export function route(from, to, all, margin) {
   const config = {};

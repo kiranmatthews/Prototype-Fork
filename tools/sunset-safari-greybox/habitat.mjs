@@ -141,10 +141,8 @@ function valleyWalls(k) {
 
   const spring = new Body('The waterfall cleft');
   spring.box(p(348.3, 42, -16.5), [27.2, 5, 9.85], yaw(348.3), C.clay, { taper: 1.06 });
-  for (const [s, u] of [[313, 6.9], [337.5, 6.5]]) {
-    spring.drum(p(s, 8.7, u), 3.35, 2.4, s < 320 ? 7.6 : 10.65, 8, C.falls);
-    spring.drum(p(s, 9.04, u), 5.35, 5.1, .18, 9, C.foam);
-  }
+  spring.drum(p(337.5, 8.7, 6.5), 3.35, 2.4, 10.65, 8, C.falls);
+  spring.drum(p(337.5, 9.04, 6.5), 5.35, 5.1, .18, 9, C.foam);
   for (const [s, d, y] of [[560, 8.4, 34.9], [576, 10.6, 35.7], [597, 9.5, 32.28], [608, 8.15, 29.8]])
     spring.drum(p(s, 15, d), 2.25, .67, y - 15, 6, C.ledge);
   emit(spring);
