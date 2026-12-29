@@ -7,6 +7,9 @@ export interface GangHurt { l: Hurt; r: Hurt; b: Hurt; }
 export type BossCast =
   | { id: 'luke' }
   | { id: 'petra'; glasses: () => boolean }
+  // Is he laughing at a dead rider? And once he is beaten: still in the air, on his pole again, or on it with a crow on his head?
+  // (Without the two of them he never laughs, and is on it at once.)
+  | { id: 'hank'; gloat?: () => boolean; fate?: () => 'aloft' | 'landed' | 'perched' }
   | { id: 'utu'; hurt: Readonly<GangHurt>; struck: (side: 'l' | 'r') => boolean };
 
 /** Load only this encounter's sheet. The level owns the decoded images, including on a retry. */
@@ -20,7 +23,7 @@ export class BossPlate {
 
   constructor(readonly cast: BossCast) {
     this.name = cast.id === 'luke' ? campaignLevelById('caldera-vert')?.name ?? 'Monkey Luke'
-      : cast.id === 'petra' ? 'Madame Petra Fye' : 'The Utu Boys';
+      : cast.id === 'petra' ? 'Madame Petra Fye' : cast.id === 'hank' ? 'Hank Haywire' : 'The Utu Boys';
     const decoding: Promise<void>[] = [];
     const load = (file: string) => {
       if (typeof WebGL2RenderingContext === 'undefined') return null;
