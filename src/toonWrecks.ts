@@ -31,8 +31,8 @@ const V = THREE.Vector3, UP = new V(0, 1, 0), RAD = Math.PI / 180;
 const GRAVITY = 27;
 /** How long boards lie or fall before they are cleared away, and how long the dead take to bring a thing back (seconds). */
 const CLEARED = 4.6, RAISED = 1.15, STOOD_UP = 2.4;
-/** How far off he must be before anything is brought back beside him (metres from its box). */
-const AWAY = 11;
+/** How far off he must be before anything is brought back beside him (metres from its box); and before anything large that has fallen stands up again: so far that he is not there before it stands. */
+const AWAY = 11, WELL_AWAY = STOOD_UP * 20;
 /** How high his head is over his wheels; how long what has knocked him down lets him be (seconds); from how far off the eyes follow him (metres). */
 const TALL = 2.4, SPARED = 3.2, WATCHED = 90;
 /** For how long what slams stirs before it is lifted again (seconds; less if it lies there only briefly). */
@@ -404,11 +404,11 @@ export class ToonWrecks {
   private shed(thing: WreckThing, dt: number, rider: THREE.Vector3): void {
     const { pieces, box: all } = thing, far = all.distanceToPoint(rider), out = pieces.length > 1 && pieces[1].shed;
     if (!out) {
-      if (far > SHEDS || pieces.length < 6 || rider.y < all.min.y - 1 || rider.y > all.max.y + 3) return; thing.t = 0; if (thing.mesh) thing.mesh.frustumCulled = false;
+      if (far > SHEDS || pieces.length < 6 || rider.y < all.min.y - 1 - far * .15 || rider.y > all.max.y + 3) return; /* (he may come from below, uphill) */ thing.t = 0; if (thing.mesh) thing.mesh.frustumCulled = false;
       for (let i = 1; i < pieces.length; i += 3) { const p = pieces[i]; p.shed = true; this.drop(p, i, .3 * scatter(i + thing.index), 7); }
       this.sound('crateBreak2', all.clampPoint(rider, spot), .6, .8); return;
     }
-    if (thing.t > FORGOTTEN && far > AWAY) { this.raise(thing, false); return; }
+    if (thing.t > FORGOTTEN && far > SHEDS + 2) { this.raise(thing, false); return; } // (farther off than they dropped, or they would do both in turn)
     if (thing.t < CLEARED) { this.fly(thing, dt, false); this.write(thing); }
   }
   private fall(thing: WreckThing, rider: THREE.Vector3, blast: THREE.Vector3 | null): void {
@@ -466,7 +466,7 @@ export class ToonWrecks {
     }
     if (thing.state === 'lying') {
       if (thing.t < .4) thing.amount = .012 * Math.sin(Math.PI * thing.t / .4) * (1 - thing.t / .4); else thing.amount = 0; this.pose(thing);
-      if (thing.t < back || !this.away(thing, rider, AWAY + 5) || /* (he is on his way to it) */ this.within(thing, rider)) return; thing.state = 'rising'; thing.t = 0; this.put(thing.solid, false); this.hold(thing, false); this.sound('woosh', near(), .5 * big, .5);
+      if (thing.t < back || !this.away(thing, rider, thing.solid ? WELL_AWAY : AWAY + 5) || /* (he is on his way to it) */ this.within(thing, rider)) return; thing.state = 'rising'; thing.t = 0; this.put(thing.solid, false); this.hold(thing, false); this.sound('woosh', near(), .5 * big, .5);
     }
     if (thing.state === 'rising') {
       // (he comes while it is on its way up: it comes down again, from where it is)
@@ -534,7 +534,7 @@ export class ToonWrecks {
       if (FALLS.has(thing.rule.does)) this.whole(thing);
       else if (thing.rule.does === 'topples') this.stand(thing);
       else if (thing.rule.does === 'blows' || thing.rule.does === 'watches') this.step(thing, 0, this.level.playerPos);
-      else if (MOVES.has(thing.rule.does)) { thing.state = 'whole'; this.step(thing, 0, this.level.playerPos); if (thing.mover) { thing.mover.mesh.position.copy(thing.mover.base); thing.mover.mesh.quaternion.copy(thing.mover.turned); thing.mover.mesh.updateMatrixWorld(true); } }
+      else if (MOVES.has(thing.rule.does)) { thing.state = 'whole'; this.step(thing, 0, this.level.playerPos); if (thing.mover) { thing.mover.mesh.position.copy(thing.mover.base); thing.mover.mesh.quaternion.copy(thing.mover.turned); thing.mover.mesh.updateMatrixWorld(true); thing.mover.carry?.identity(); /* (or the first step moves him by the last ride's last one) */ } }
     }
   }
   get diagnostics(): { name: string; does: WreckKind; state: WreckState; amount: number }[] { return this.things.map(({ name, rule, state, amount }) => ({ name, does: rule.does, state, amount })); }
