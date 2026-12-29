@@ -89,7 +89,7 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
     const step = l.crates.find(c => c.nitroBang);
     if (!step?.bangUsed) throw Error('TNT did not trip the switch under the Nitro');
     yield* until(() => s() <= 99.1, () => stick(-1));
-    yield* until(() => p.state === 'rope', i => ({ ...stick(-1), jump: i < 7 }), 80);
+    yield* until(() => p.state === 'rope', i => ({ ...stick(-1), jump: i < 7 || (i >= 24 && i < 27) }), 80);
     yield* until(() => p.pos.y > 110.42, () => ({ y: 1 }));
     for (let i = 0; i < 7; i++) yield { ...stick(1), jump: true };
     yield* until(() => p.hasCrystal, () => aim(102.4, 0), 140);

@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyFeetOnlyReplay, legacyPadMountReplay, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled, screenNetVaultEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -3489,6 +3489,7 @@ export class Player {
   private ponyA: THREE.Group | null = null; // empty saved-track compatibility nodes
   private ponyB: THREE.Group | null = null;
   private walkPhase = 0; // procedural run cycle
+  private slopePoseHold = 0;
   private authoredCrawlContactPhase: number | null = null;
   private authoredCrawlContactWeight = 0;
   private authoredCrawlPalmWeight = 0;
@@ -4163,7 +4164,7 @@ export class Player {
     if (this.state !== 'ride' || !this.grounded || this.freeSkate || this.crawling ||
         this.sliding || this.isBailing || this.slipping || this.teetering ||
         this.worldMapBaseScale !== null || !ground?.slippy || !ground.slipGravity ||
-        ground.normal.y > .995) return null;
+        (ground.normal.y > .995 && this.slopePoseHold <= 0)) return null;
     const n = ground.normal, length = Math.hypot(n.x, n.z) * this.walkTarget.length();
     return length > 1e-6 && this.walkTarget.dot(n) / length < -.2 ? 'uphill' : 'slide';
   }
@@ -7088,6 +7089,7 @@ export class Player {
     this.slideSpd = 0;
     this.slideBaseDeceleration = 0;
     this.iceSlideCarry = false;
+    this.slopePoseHold = 0;
     this.slideCd = 0;
     this.slideGraceT = 0;
     this.slideEndPending = false;
@@ -7709,6 +7711,14 @@ export class Player {
     // and right are the way along the line, and its up and down ask for nothing)
     if (this.sideLane && input.moveY !== 0) input = { ...input, moveY: 0 } as Input;
     this.stepSimulation(dt, input, level);
+    // Both the catch and later rope ticks bypass collide(). The drawn rider
+    // can swing into a box even while the grip and stick are stationary.
+    if (this.state === 'rope' && this.ropeObj && !legacyGripReplay()) {
+      this.refreshCrateBounds();
+      for (const c of level.crates) {
+        if (c.nitro && crateTouchable(c) && this.crateBodyBox.intersectsBox(c.box) && this.touchNitro(level, c)) break;
+      }
+    }
     level.enemyTargetLive=this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished';
     level.enemyTargetGrounded=this.grounded;
     level.enemyTargetBoard=level.enemyTargetLive&&this.boardCombat&&!this.isBailing;
@@ -11841,7 +11851,7 @@ export class Player {
     const speed = this.walkVelocity.length();
     if (Math.hypot(input.moveX, input.moveY) > .08 || speed >= CONST.teeterSpeed ||
         this.walkTurnaround || this.charging || this.slipping || this.spinning ||
-        hit.slippy && (speed > .005 || this.slipperySlopeFootMotion) ||
+        hit.slippy && (speed > .005 || hit.normal.y <= .995 && this.slipperySlopeFootMotion) ||
         hit.sticky && speed > RUN_ANIMATION_THRESHOLD) return;
     const distance = TUNING.teeterEdgeDistance + (atBrink ? .04 : 0);
     const edge = this.footEdge(level, hit, distance);
@@ -15030,7 +15040,7 @@ export class Player {
             .addScaledVector(this.axisL, input.moveX * lateralSpeed * diag * doubleScale);
         }
         if (this.releasedLadder && !this.doubleJumpAir && !this.airSpinGlideActive && ladderReachEnabled()) {
-          const planar = !!this.ropeLineAxis(level);
+          const planar = !!this.sideLineDepthAxis(level);
           if (net && this.rawInput.moveY > -.2 && ROPE_P.subVectors(this.pos, net.anchor).dot(net.out) > -1) {
             // Steer across a turned yard in its own frame, with no
             // through-motion until the soles can pass over the timber.
@@ -15116,7 +15126,7 @@ export class Player {
         this.trampolineSomersaultAxis.set(incomingPlanarZ,0,-incomingPlanarX).normalize();
     }else if(this.trampolineAir)this.trampolineSomersaultStart=Infinity;
     const sideLaunch = !this.doubleJumpAir && this.ladderPush && !this.ladderPush.vertical && !this.ladderCrossing &&
-      ladderReachEnabled() && this.ropeLineAxis(level);
+      ladderReachEnabled() && this.sideLineDepthAxis(level);
     if ((this.doubleJumpAir || sideLaunch) && this.directScheme && !this.airFromSkate && !this.airLedge && this.vVel > 0) {
       // Include the sway at the foot of a rope ladder before committing to the turn.
       const lead = sideLaunch ? .2 : .12;
@@ -16585,7 +16595,7 @@ export class Player {
   }
 
   /** On a side-scrolling line: which way is across it (so, depth as the camera sees it). Null anywhere else. */
-  private ropeLineAxis(level: Level): 'x' | 'z' | null {
+  private sideLineDepthAxis(level: Level): 'x' | 'z' | null {
     const zone = level.zoneAt(this.pos.x, this.pos.z);
     return zone?.line ? (zone.dir === 'E' || zone.dir === 'W' ? 'z' : 'x') : null;
   }
@@ -16616,7 +16626,7 @@ export class Player {
   private tryRopeGrab(level: Level): boolean {
     if (level.ropeSwings.length === 0 && level.chainGrabs.length === 0) return false;
     const chestY = this.pos.y + 1.0;
-    const across = this.ropeLineAxis(level);
+    const across = this.sideLineDepthAxis(level);
     for (const rs of this.grabLines(level)) {
       // (the rope a leap has just left does not take him straight back; the next one along does)
       if (this.ropeCoolT > 0 && this.ropeCoolRopes.includes(rs)) continue;
@@ -17209,6 +17219,20 @@ export class Player {
     const drop = Math.max(0, hit.distance - 0.25), rise = Math.max(1e-6, TUNING.riseGravity), fall = Math.max(1e-6, TUNING.fallGravity);
     if (this.vVel > 0) return this.vVel / rise + Math.sqrt(2 * (drop + this.vVel * this.vVel / (2 * rise)) / fall);
     return (this.vVel + Math.sqrt(this.vVel * this.vVel + 2 * fall * drop)) / fall;
+  }
+
+  // A body hit has the same protection rules on a rope as on the ground.
+  private touchNitro(level: Level, c: Crate): boolean {
+    const safe = this.invincible || this.invulnTimer > 0;
+    level.detonate(c, safe);
+    if (safe) return false;
+    if (this.state === 'rope') {
+      this.ropeBody.release(0);
+      this.ropeObj = null;
+      this.ropeClimbDirection = 0;
+    }
+    this.die('blast', c.mesh.position);
+    return true;
   }
 
   // One spin = one wrecking pass: crates and enemies within arm's reach of
@@ -22068,16 +22092,7 @@ export class Player {
         break;
       }
       if (c.nitro) {
-        // Protected riders can detonate Nitro safely on contact.
-        if (crateTouch) {
-          if (this.invincible || this.invulnTimer > 0) {
-            level.detonate(c, true); // plow straight through it
-          } else {
-            level.detonate(c);
-            this.die('blast', c.mesh.position);
-            return;
-          }
-        }
+        if (crateTouch && this.touchNitro(level, c)) return;
         continue;
       }
       if (c.tnt) {
@@ -22609,6 +22624,12 @@ export class Player {
         const railBailPit = isPit && this.isBailing && this.railBailRef !== null;
         const fellIn = isPit && this.isBailing && !this.grounded && this.vVel < -12 && !legacyBailReplay();
         if (!railBailPit && (this.invincible || (this.invulnTimer > 0 && !fellIn))) continue;
+        // A low moving lip can first come within reach on the very step the
+        // feet cross the water. Give that contact the usual hang and mantle
+        // checks once, before the pit ends the jump. No grabs from below.
+        if (isPit && level.ledgeAssist > 0 && !legacyGripReplay() &&
+            this.state === 'air' && !this.grounded && !this.boardLedge && this.vVel < 0 &&
+            this.prevPos.y >= hz.max.y && this.tryLedgeGrabMesh(level, 0, 0, hz.max.y)) return;
         this.die(isPit ? 'pit' : 'contact');
         return;
       }
@@ -25382,6 +25403,14 @@ export class Player {
     basis: LedgeBasis,
     expectedLip: number,
   ): void {
+    // An axial grip in a single lane stays on that line, including when
+    // the mantle checks the grip again. Fitting a round rim in 3D would
+    // swing the hanging body sideways into the lane guide.
+    if (level.ledgeAssist > 0 && !legacyGripReplay()) {
+      const depth = this.sideLineDepthAxis(level);
+      if ((depth === 'z' && Math.abs(basis.nz) < .001) ||
+          (depth === 'x' && Math.abs(basis.nx) < .001)) return;
+    }
     ledgeEdgePoint(LEDGE_EDGE, anchor, basis);
     const edgeX = LEDGE_EDGE.x;
     const edgeZ = LEDGE_EDGE.z;
@@ -25695,14 +25724,14 @@ export class Player {
   // (faceX, faceZ): the outward normal of a wall he is pressed against. Met at a slant the wall turns
   // his travel along itself, and a probe along that travel runs beside the lip and never over it: the
   // nearest misses slid past the edge a clumsier jump caught. His hands go up the face he is against.
-  private tryLedgeGrabMesh(level: Level, faceX = 0, faceZ = 0): boolean {
+  private tryLedgeGrabMesh(level: Level, faceX = 0, faceZ = 0, waterline?: number): boolean {
     // A vert's lip is a ledge like any other to a body that JUMPED or FELL to it on foot: it is
     // caught and hung from exactly as a platform's is, anywhere. (Never from the board: a rider
     // over a coping is in the pipe's own air. And running up the transition to it on foot is the
     // vert run-up, which reaches the same hang its own way.)
     this.ledgeOnVert = !this.freeSkate && !this.airFromSkate;
     this.ledgeCaughtVert = false;
-    const caught = this.catchLedgeMesh(level, undefined, faceX, faceZ);
+    const caught = this.catchLedgeMesh(level, undefined, faceX, faceZ, waterline);
     this.ledgeOnVert = caught && this.ledgeCaughtVert;
     return caught;
   }
@@ -25724,7 +25753,7 @@ export class Player {
   private ledgeOffRate = 1;
   private ledgeDropPushT = 9;
 
-  private catchLedgeMesh(level: Level, face?: ParkWallFace, faceX = 0, faceZ = 0): boolean {
+  private catchLedgeMesh(level: Level, face?: ParkWallFace, faceX = 0, faceZ = 0, waterline?: number): boolean {
     if (this.kiteHolds(level) || level.ledgeGrabs === false) return false;
     if (this.alwaysSkate) return false; // always-mounted parks never enter an on-foot ledge hang
     if (
@@ -25778,56 +25807,43 @@ export class Player {
       if (-(hx * faceX + hz * faceZ) < catchEnvelope.airIntoThreshold * against) return false;
       hx = -faceX / against; hz = -faceZ / against;
     }
-    // standable ground at horizontal offset t along the fall line, between
-    // grip height and full reach? (verts and pipes are never "ledges")
+    // Pits run before the lane guides resolve this tick's drift. Probe
+    // along the actual travel from the last depth that fit in the lane.
+    const depth = waterline === undefined ? null : this.sideLineDepthAxis(level);
+    const x = depth === 'x' ? this.prevPos.x : this.pos.x;
+    const z = depth === 'z' ? this.prevPos.z : this.pos.z;
+    if (depth === 'z') { hx = Math.sign(x - this.prevPos.x || hx); hz = 0; }
+    if (depth === 'x') { hz = Math.sign(z - this.prevPos.z || hz); hx = 0; }
+    // Standable ground ahead along the fall line, between grip and full reach.
     const top = this.pos.y + catchEnvelope.reach + 0.9;
-    const probe = (t: number): number | null => {
-      return this.probeWalkableLedgeTop(
-        level,
-        this.pos.x + hx * t,
-        this.pos.z + hz * t,
-        top,
-        this.pos.y + 0.55,
-        this.pos.y + 0.55,
-        this.pos.y + catchEnvelope.reach,
-      )?.y ?? null;
-    };
+    // On entry into a pit, a rim just above the water has no second
+    // frame at hand height. Allow the same near miss as a boxed wall.
+    const minimum = this.grounded ? Math.max(LEDGE_HANG_DEPTH + .2, this.standingLedgeReach(level)) :
+      waterline === undefined ? catchEnvelope.minimumAirRise : Math.min(.45, catchEnvelope.minimumAirRise);
+    const bottom = waterline === undefined ? this.pos.y + .55 : Math.max(waterline + .05, this.pos.y + minimum);
+    const surfaceAt = (px: number, pz: number) => this.probeWalkableLedgeTop(
+      level, px, pz, top, bottom, bottom, this.pos.y + catchEnvelope.reach);
+    const probe = (t: number): number | null => surfaceAt(x + hx * t, z + hz * t)?.y ?? null;
     // The contact skin on a diagonal facade is wider than the original
     // straight-ahead probe. Reach past the measured wall to sample its top.
-    const forward = level.parkSurfaces ? Math.max(catchEnvelope.forwardProbe,
+    const forward = waterline !== undefined ? catchEnvelope.forwardProbe + catchEnvelope.nearMiss :
+      level.parkSurfaces ? Math.max(catchEnvelope.forwardProbe,
       Math.abs(hx)*this.hitboxHalf.x + Math.abs(hz)*this.hitboxHalf.z + .24) : catchEnvelope.forwardProbe;
     const aheadLip = probe(forward);
     if (aheadLip === null) return false;
     const rise = aheadLip - this.pos.y;
-    const minimum=this.grounded?Math.max(LEDGE_HANG_DEPTH+.2,this.standingLedgeReach(level)):catchEnvelope.minimumAirRise;
     if (rise < minimum || rise > catchEnvelope.reach)
       return false;
     // an edge needs OPEN AIR on our side: ground at our own column near that
     // same height means we're simply landing on top, not falling past a lip.
     // Moving & falling platforms carry no side walls, so if we just crossed
     // horizontally inside one below its lip from open air, locate its outer rim.
-    const ownHit = this.probeWalkableLedgeTop(
-      level,
-      this.pos.x + hx * 0.06,
-      this.pos.z + hz * 0.06,
-      top,
-      this.pos.y + 0.55,
-      this.pos.y + 0.55,
-      this.pos.y + catchEnvelope.reach,
-    );
+    const ownHit = surfaceAt(x + hx * .06, z + hz * .06);
     let edgeT = forward;
     if (ownHit !== null && ownHit.y > aheadLip - 0.45) {
       const dynamicDeck = ownHit.moverId !== undefined || ownHit.crumbleId !== undefined;
       if (!dynamicDeck) return false;
-      const prevHit = this.probeWalkableLedgeTop(
-        level,
-        this.prevPos.x,
-        this.prevPos.z,
-        top,
-        this.pos.y + 0.55,
-        this.pos.y + 0.55,
-        this.pos.y + catchEnvelope.reach,
-      );
+      const prevHit = surfaceAt(this.prevPos.x, this.prevPos.z);
       if (prevHit !== null && prevHit.y > ownHit.y - 0.45) return false;
       // Step back toward prevPos to locate the outer face of the dynamic slab.
       edgeT = -0.06;
@@ -25848,8 +25864,9 @@ export class Player {
         }
       }
     }
-    const fx = face?.point.x ?? this.pos.x + hx * (edgeT < 0.14 ? edgeT - 0.04 : Math.max(0.1, edgeT - 0.06));
-    const fz = face?.point.z ?? this.pos.z + hz * (edgeT < 0.14 ? edgeT - 0.04 : Math.max(0.1, edgeT - 0.06));
+    const rimT = edgeT < .14 ? edgeT - .04 : Math.max(.1, edgeT - .06);
+    const fx = face?.point.x ?? x + hx * rimT;
+    const fz = face?.point.z ?? z + hz * rimT;
     this.ledgeNormal.set(-hx, 0, -hz);
     this.ledgeLip = aheadLip;
     const basis = ledgeBasis(
@@ -27882,7 +27899,12 @@ export class Player {
         // normal walk controller resumes. Other variants retain their pop.
         // If a crumble pad began falling mid-climb, step cleanly into air
         // inheriting its downward velocity rather than standing on thin air.
-        const airborneFinish = crumbleFalling || !this.directFootStudy;
+        // A planted finish skips airborne landing checks. On a moving
+        // spring, let the next step make the contact and take the normal
+        // bounce, including any Jump the player held through the climb.
+        const spring = level.ledgeAssist > 0 && !legacyGripReplay() && this.ledgeMoverId !== undefined &&
+          level.movers[this.ledgeMoverId]?.mesh.userData.trampolineBounce !== undefined;
+        const airborneFinish = crumbleFalling || spring || !this.directFootStudy;
         this.state = airborneFinish ? 'air' : 'ride';
         this.grounded = !airborneFinish;
         this.vVel = crumbleFalling ? Math.min(0, this.ledgeCrumbleVy) : this.directFootStudy ? 0 : TUNING.ledgeClimbPop;
@@ -34930,6 +34952,14 @@ export class Player {
    * of any presentation transforms the animation editor may replace.
    */
   private finishVisualStep(input: Input, dt: number): void {
+    // Neighbouring triangles of a bank can straddle the slide threshold.
+    // Hold the pose through short shallow facets. Flat ground, a jump or
+    // leaving the slick clears it immediately. Physics uses the real normal.
+    const slick = this.groundHit;
+    if (this.state !== 'ride' || !this.grounded || this.freeSkate || !slick?.slippy ||
+        !slick.slipGravity || slick.normal.y >= .9999 || legacyGripReplay()) this.slopePoseHold = 0;
+    else if (slick.normal.y <= .995) this.slopePoseHold = .14;
+    else this.slopePoseHold = Math.max(0, this.slopePoseHold - dt);
     if (this.state === 'dead' && this.deathPoseFrozen && this.grounded && this.measuredInteractionVersion === this.interactionVersion) {
       // Hold the completed authored pose; only carry its outer root with a mover.
       this.interactionShift.copy(this.pos).sub(this.group.position);
