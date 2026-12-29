@@ -43,6 +43,21 @@ export class Line {
     for (let i = 1; i <= n; i++) { const a = rad(h0 + turn * turned((i - .5) / n)), j = p.x.length - 1; p.x.push(p.x[j] + Math.sin(a) * p.step); p.z.push(p.z[j] - Math.cos(a) * p.step); p.h.push(h0 + turn * turned(i / n)); }
     this.relief.to(this.length, rise, null, ease); return this;
   }
+  /**
+   * On to the world point [x, z], arriving at `heading`: straight, round one bend of radius `r`, straight again. `y` is the height there (default:
+   * level), climbed evenly over the whole of it. The point is met to within half a metre; the next `to` starts from where the line really is.
+   */
+  to([x, z], heading = this.heading, { r = 30, y } = {}) {
+    const p = this.plan, h0 = p.h.at(-1), turn = ((heading - h0 + 540) % 360 + 360) % 360 - 180, a0 = rad(h0), a1 = rad(h0 + turn), side = Math.sign(turn), D = [x - p.x.at(-1), z - p.z.at(-1)];
+    const d0 = [Math.sin(a0), -Math.cos(a0)], d1 = [Math.sin(a1), -Math.cos(a1)], r0 = [Math.cos(a0), Math.sin(a0)], r1 = [Math.cos(a1), Math.sin(a1)], rest = D.map((v, i) => v - side * r * (r0[i] - r1[i])), det = d0[0] * d1[1] - d0[1] * d1[0];
+    const [a, b] = Math.abs(det) < 1e-6 ? [rest[0] * d0[0] + rest[1] * d0[1], 0] : [(rest[0] * d1[1] - rest[1] * d1[0]) / det, (d0[0] * rest[1] - d0[1] * rest[0]) / det], off = Math.hypot(rest[0] - a * d0[0] - b * d1[0], rest[1] - a * d0[1] - b * d1[1]);
+    if (a < -.3 || b < -.3 || off > .5) throw Error(`No way to ${x}, ${z} at ${heading} degrees round one bend of ${r} m from ${p.x.at(-1).toFixed(1)}, ${p.z.at(-1).toFixed(1)} at ${h0.toFixed(1)}: ${off > .5 ? `it runs past ${off.toFixed(1)} m to the side` : `${a.toFixed(1)} m before the bend and ${b.toFixed(1)} m after it`}`);
+    const bend = r * rad(Math.abs(turn)), whole = Math.max(0, a) + bend + Math.max(0, b), up = (y ?? this.height) - this.height;
+    if (a >= .25) this.go(a, { rise: up * a / whole }); if (turn) this.arc(r, turn, { rise: up * bend / whole }); if (b >= .25) this.go(b, { rise: up * b / whole });
+    return this;
+  }
+  get heading() { return this.plan.h.at(-1); }
+  get height() { return this.relief.y; }
   /** The ground goes on `h` metres higher (- lower): a riser, a ledge, a shaft. */
   step(h) { this.relief.drop(-h); return this; }
   mark(name) { this.marks[this.scope + name] = this.length; return this; }
@@ -131,6 +146,25 @@ export class Site {
   cone(nm, s, u, rings, { sides = 28, color = this.C.mountain, tint = .1, ...extra } = {}) {
     const [x, , z] = this.p(s, u), at = (r, k, y) => { const a = k * TAU / sides; return [x + Math.cos(a) * r, y + this.y0, z + Math.sin(a) * r]; };
     return this.draw(nm, b => { for (let i = 1; i < rings.length; i++) for (let k = 0; k < sides; k++) { const [y0, r0] = rings[i - 1], [y1, r1] = rings[i]; b.quad(at(r0, k, y0), at(r1, k, y1), at(r1, k + 1, y1), at(r0, k + 1, y0), shade(color, (hash(nm, i, k) - .5) * tint)); } }, { doubleSided: true, ...extra });
+  }
+  /**
+   * Rock turned round an upright axis through the world point [x, z]: `rings` of [height over the start of the section, radius], from the first to the
+   * last. `faces: 'in'` is the wall of a crater or a shaft (seen from within, open to a lens that stands outside of it), 'out' a cone, 'both' a rim.
+   * `from` and `to` are bearings in degrees (0 north, 90 east) when it does not go all the way round. `paint(t, height)` may name a colour for each ring.
+   */
+  turned(nm, [x, z], rings, { faces = 'out', from = 0, to = 360, sides = 36, color = this.C.rock, paint = () => color, tint = .1, rough = 0, ...extra } = {}) {
+    const n = Math.max(2, Math.round(sides * (to - from) / 360)), at = (i, k) => { const [y, r] = rings[i], a = rad(from + (to - from) * k / n), q = r + (rough ? (hash(nm, i, k === n && to - from >= 360 ? 0 : k) - .5) * 2 * rough : 0); return [x + Math.sin(a) * q, y + this.y0, z - Math.cos(a) * q]; };
+    return this.draw(nm, b => { for (let i = 1; i < rings.length; i++) for (let k = 0; k < n; k++) { const q = [at(i - 1, k), at(i - 1, k + 1), at(i, k + 1), at(i, k)], c = shade(paint((i - .5) / (rings.length - 1), (rings[i - 1][0] + rings[i][0]) / 2), (hash(nm, i, k) - .5) * tint); if (faces !== 'in') q.reverse(); b.quad(...q, c); } }, { castShadow: false, ...(faces === 'both' ? { doubleSided: true } : {}), ...extra });
+  }
+  /**
+   * A tunnel from a to b over a floor drawn elsewhere: an arch `w` wide and `h` high whose faces look inward only, so that the lens sees into it from
+   * outside, and an unseen wall on each side to hold him. `open` is a list of [from, to, side] stretches left without rock and wall (-1 left, 1 right).
+   */
+  tunnel(nm, a, b, { w = 10, h = 7, u = 0, sides = 9, ds = 3, color = this.C.rock, tint = .1, open = [], walls = true, ...extra } = {}) {
+    const S = range(a, b, ds), P = (s, k) => { const t = Math.PI * k / sides, c = Math.cos(t), q = Math.sin(t); return this.p(s, u - Math.sign(c) * Math.abs(c) ** .6 * w / 2, { lift: q ** .75 * h - (k === 0 || k === sides ? .6 : 0) }); }, gone = (s, side) => open.some(([p, q, d]) => s > p && s < q && d === side);
+    this.draw(nm, B => { for (let i = 1; i < S.length; i++) for (let k = 0; k < sides; k++) { const side = k < sides / 3 ? -1 : k >= sides * 2 / 3 ? 1 : 0; if (side && gone((S[i - 1] + S[i]) / 2, side)) continue; B.quad(P(S[i], k), P(S[i], k + 1), P(S[i - 1], k + 1), P(S[i - 1], k), shade(color, (hash(nm, i, k) - .5) * tint)); } }, { castShadow: false, ...extra });
+    if (walls) for (const side of [-1, 1]) { const cuts = [a, ...open.filter(o => o[2] === side).flatMap(o => [o[0], o[1]]), b]; for (let i = 0; i + 1 < cuts.length; i += 2) if (cuts[i + 1] - cuts[i] > .5) this.wall(`${nm} · side`, cuts[i], cuts[i + 1], { u: u + side * w / 2, side, h: Math.min(h, 5), thick: .6, invisible: true }); }
+    return this;
   }
   /** A square well round station s: `half` metres from the middle to each inner face, from `low` to `high`. `open` lists the sides left out; the near one starts `door` metres up, so that he can walk in under it. */
   shaft(nm, s, { half = 3.4, door = 0, low = this.h(s, true), high = this.h(s), thick = 1.2, u = 0, open = [], color = this.C.rock, ...extra } = {}) {
@@ -239,10 +273,9 @@ export class Site {
    */
   rises(nm, outline, { top, from, seconds = 10, delay = 0, trigger, zone, steps = 0, beat = this.pulse.beat, ease = 'linear', color = this.C.lava, ...extra } = {}) {
     const n = outline.length, cx = outline.reduce((a, p) => a + p[0], 0) / n, cz = outline.reduce((a, p) => a + p[1], 0) / n, area = outline.reduce((a, [x, z], i) => { const [q, r] = outline[(i + 1) % n]; return a + x * r - q * z; }, 0), ring = area < 0 ? outline : [...outline].reverse();
-    const sheet = (label, lift, move, cue) => { const at = [Math.round(cx), n2(top + lift + this.y0), Math.round(cz)], v = [cx - at[0], 0, cz - at[2], ...ring.flatMap(([x, z]) => [x - at[0], 0, z - at[2]])], k = v.length / 3, low = -(move + 1), [x, z] = ring[0];
-      // (the game measures the sheet once, where it is drawn: a splinter hanging under it makes it look for him all the way down)
-      this.put({ t: 'mesh', nm: label, p: at, vertices: [...v, x - at[0], low, z - at[2], x - at[0] + .01, low, z - at[2], x - at[0], low, z - at[2] + .01].map(n2), indices: [...ring.flatMap((_, i) => [0, i + 1, (i + 1) % n + 1]), k, k + 1, k + 2],
-        solid: false, lethal: true, materialStyle: 'water', tex: 'solid', color: '#000000', emissive: color, castShadow: false, cue: this.cue(trigger, { zone, ...cue, from: { move: [0, -move, 0] } }), ...extra }); };
+    const sheet = (label, lift, move, cue) => { const at = [Math.round(cx), n2(top + lift + this.y0), Math.round(cz)], v = [cx - at[0], 0, cz - at[2], ...ring.flatMap(([x, z]) => [x - at[0], 0, z - at[2]])];
+      this.put({ t: 'mesh', nm: label, p: at, vertices: v.map(n2), indices: ring.flatMap((_, i) => [0, i + 1, (i + 1) % n + 1]), solid: false, lethal: true, burns: true, tex: 'solid', color: '#000000', emissive: color, castShadow: false, doubleSided: true,
+        cue: this.cue(trigger, { zone, ...cue, from: { move: [0, -move, 0] } }), ...extra }); };
     if (!steps) { sheet(nm, 0, from, { delay, seconds, ease }); return this; }
     for (let i = 1; i <= steps; i++) sheet(`${nm} ${i}`, -from * (1 - i / steps), n2(from * i / steps), { delay: n2(delay + (i - 1) * beat), seconds: .4, ease: 'launch' });
     return this;

@@ -8,6 +8,8 @@
 //     --late=3 / --early=3   every take-off and release that many frames late or early        --slow   stops before every jump
 //     --keys                 eight directions only, as on a keyboard                          --clock=1.6   the level's clock when he starts
 //     --sweep=8              the same run at 8 clock times spread over one bar (or --sweep=8,6.4 over 6.4 s)
+//     --shaky=5              unsteady hands: every press a different number of frames wrong, up to 5 either way and mostly less
+//     --tries=12             the same run 12 times, each with its own shaky hands and its own moment of the bar, and where it went wrong
 //     --all                  the legs' way to every box and the crystal, which are then counted      --trial   with the stopwatch
 //     --miss=02:19           stops trying at that station, and tells where that leaves him and what it costs
 //     --trace / --trace=10   every move and catch, or also where he is every 10 frames        --record=take.json   a take the game can replay
@@ -23,8 +25,8 @@ const { file, has, text, num } = flags(), began = performance.now(), stand = has
 const course = stand ? { modules: [], settings: {} } : await openCourse(text('course')), plan = stand ? null : survey(course.modules, course.settings), legs = stand ? [] : legsOf(plan, course.modules);
 const data = file ? JSON.parse(readFileSync(file, 'utf8')) : assemble(course.modules, course.settings).level;
 const blank = () => ({ moveX: 0, moveY: 0, consumeEdges() { for (const key of Object.keys(this)) if (/Pressed|Released/.test(key)) this[key] = false; } });
-const [turns, over] = (text('sweep', '1')).split(',').map(Number), options = { late: num('late', 0), early: num('early', 0), keys: has('keys'), slow: has('slow'), all: has('all'), trial: has('trial'), miss: station(plan, text('miss')), trace: has('trace') ? 1 : num('trace', 0) };
-let failed = 0;
+const tries = num('tries', 0), [turns, over] = (text('sweep', tries ? String(tries) : '1')).split(',').map(Number), options = { shaky: num('shaky', tries ? 5 : 0),  late: num('late', 0), early: num('early', 0), keys: has('keys'), slow: has('slow'), all: has('all'), trial: has('trial'), miss: station(plan, text('miss')), trace: has('trace') ? 1 : num('trace', 0) };
+let failed = 0; const lost = new Map(), done = new Map();
 
 await withGame(data, async env => {
   const { player: p, level: l, scene, CONST, game } = env, main = l.totalCrates - l.bonusCrateTotal, stations = plan ? l.checkpoints.map(c => plan.line.locate(c.spawnPos).s) : [];
@@ -41,9 +43,9 @@ await withGame(data, async env => {
   const begin = start => { p.onTTFinish = v => { elapsed = v; }; elapsed = undefined; enter(plan, env, start); eye.cursor.s = -1; look(true); recorder.start(LEVEL_ID, true); };
   let elapsed;
   const go = ({ name, legs: list, start, until, stop, whole, hint }, clock) => {
-    begin({ ...start, clock }); const run = new Run(plan, env, { legs: list, options: { ...options, until, stop }, log: t => console.log(t) }), cpu = performance.now(), track = [];
+    begin({ ...start, clock }); const run = new Run(plan, env, { legs: list, options: { ...options, seed: Math.round(clock * 1000) + 1, until, stop }, log: t => console.log(t) }), cpu = performance.now(), track = [];
     for (let input; (input = run.input()) && run.frame < 54000;) { step(input); run.after(); if (text('track')) track.push([run.frame, ...p.pos.toArray().map(v => Math.round(v * 1e4) / 1e4), p.state]); if (run.done) break; }
-    const short = run.failed || run.missedAt ? '' : until && !whole && run.checkpoint() !== until ? `the legs ran out before checkpoint ${until}` : whole && p.state !== 'finished' ? 'the legs ran out before the gate' : '', ok = !run.failed && !short; if (!ok) failed++;
+    const short = run.failed || run.missedAt ? '' : until && !whole && run.checkpoint() !== until ? `the legs ran out before checkpoint ${until}` : whole && p.state !== 'finished' ? 'the legs ran out before the gate' : '', ok = !run.failed && !short; if (!ok) failed++; if (tries) { const { leg } = run.failed ?? {}, at = run.failed ? `${leg?.section.key} · ${leg?.name}: ${run.failed.move}: ${run.failed.why}` : short; if (!ok) lost.set(at, (lost.get(at) ?? 0) + 1); done.set(name.replace(/ \(clock.*/, ''), (done.get(name.replace(/ \(clock.*/, '')) ?? 0) + (ok ? 1 : 0)); if (!has('trace')) return; }
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${run.time().toFixed(2)} s, ended at ${run.S.toFixed(1)} of ${plan.line.length.toFixed(0)} m, ${p.state === 'finished' ? 'through the gate, ' : ''}${run.boxes()} boxes${p.hasCrystal ? ', crystal' : ''}${elapsed ? `, stopwatch ${elapsed.toFixed(2)} s` : ''}  (${((performance.now() - cpu) / 1000).toFixed(1)} s to play)`);
     if (turns === 1 || !ok) console.log(run.report().replace(/^/gm, '  ')); if (short) console.log(`  ${short}`); if (hint && !ok) console.log(`  ${hint}`); for (const n of run.notes) console.log(`  ${n}`);
     if (run.splits.length && turns === 1) console.log(`  checkpoints ${run.splits.map(k => `${k.cp} at ${k.time.toFixed(1)} s${k.jumped && start.at === undefined ? ' (out of turn)' : ''}`).join(', ')}`);
@@ -56,4 +58,5 @@ await withGame(data, async env => {
   }
   for (let k = 0; k < turns; k++) { const clock = num('clock', 0) + k * (over || plan.pulse.bar) / turns; for (const test of choose(plan, legs, l, { text, has })) go({ ...test, name: `${test.name}${turns > 1 ? ` (clock ${clock.toFixed(2)})` : ''}` }, clock); }
 }, { bonus: bonusRoom() });
+if (tries) { for (const [name, n] of done) console.log(`${String(n).padStart(3)} of ${tries}  ${name}`); for (const [where, n] of [...lost].sort((a, b) => b[1] - a[1])) console.log(`     ${n} x  ${where}`); }
 console.log(`${failed ? `${failed} FAILED` : 'All passed'} in ${((performance.now() - began) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

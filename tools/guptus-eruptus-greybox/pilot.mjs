@@ -69,7 +69,7 @@ export class Rider {
   /** Stands still until `test(r)` says so. */
   *until(test, { by = 8, what = 'its moment', go = {} } = {}) { this.say(`wait for ${what}`); let n = 0; while (!test(this)) { this.afoot(); if (++n * DT > by) this.fail(`${what} did not come in ${by} s`); yield* this.hold(typeof go === 'function' ? go(this) : go); } }
   /** Stands still until the clock is `at` seconds into its period. */
-  *wait(at = 0, period = this.bar) { let last = this.since(at, period); yield* this.until(() => { const now = this.since(at, period), hit = now < last || now < DT; last = now; return hit; }, { by: period + .2, what: `${round(at)} s in the ${round(period)} s bar` }); }
+  *wait(at = 0, period = this.bar) { let last = this.since(at, period); yield* this.until(() => { const now = this.since(at, period), hit = now < last || now < DT; last = now; return hit; }, { by: period + .2, what: `${round(at)} s in the ${round(period)} s bar` }); if (this.run_.options.shaky) for (let n = this.run_.slip(); n > 0; n--) yield* this.hold(); }
   /**
    * Leaves the ground at station `at`: Jump goes down `hold` frames before and up at the mark. The jump goes with the
    * release, and a longer hold (up to 24 frames) goes higher. `double`: frames after take-off to the second press.
@@ -78,7 +78,7 @@ export class Rider {
    * catches the edge.
    */
   *jump(at, { hold = 4, double, u = 0, land = true, spin, still = false, want, by = 3 } = {}) {
-    const { options } = this.run_, go = jump => still ? { jump } : this.forward(mark + 9, u, { jump }), shift = (options.late ?? 0) - (options.early ?? 0);
+    const { options } = this.run_, go = jump => still ? { jump } : this.forward(mark + 9, u, { jump }), shift = this.run_.slip();
     if (at !== undefined && options.slow && !this.leg.flow && !this.board && this.on === 'ground' && at - this.s > .5) { yield* this.run(Math.max(this.s, at - 4.5), { u }); yield* this.stand(.5); }
     this.say(`jump at ${at === undefined ? 'once' : round(at)} (hold ${hold}${double ? `, double after ${double}` : ''})`);
     const mark = at ?? this.s, limit = Math.abs(mark - this.s) / 4 + 3; let n = 0;
@@ -111,7 +111,7 @@ export class Rider {
   }
   /** Rides the swing rope he holds, and lets go on the way out once it stands past `far` of its swing (1 is the end of it). */
   *swing({ far = .7, hold = 4, u = 0, climb = 0, ...rest } = {}) {
-    if (this.on !== 'rope') this.fail(`holds no rope (${this.on})`); const { options } = this.run_, rope = this.p.ropeObj, shift = (options.late ?? 0) - (options.early ?? 0); this.say(`swing to ${far} of the way`);
+    if (this.on !== 'rope') this.fail(`holds no rope (${this.on})`); const { options } = this.run_, rope = this.p.ropeObj, shift = this.run_.slip(); this.say(`swing to ${far} of the way`);
     const [ax, az] = [Math.cos(rope.yaw), -Math.sin(rope.yaw)], [fx, fz] = this.toward(this.s + 9, u), sign = Math.sign(ax * fx + az * fz) || 1; let n = 0;
     const lead = t => sign * rope.amp * Math.sin(rope.speed * (this.clock + t) + rope.phase), t = (hold - shift) * DT;
     while (n < 14 || !(lead(t) > rope.amp * far && lead(t) > lead(t - DT))) { if (++n * DT > 9) this.fail('the rope never came round'); yield* this.hold({ y: climb }); }
@@ -121,7 +121,7 @@ export class Rider {
   *pull({ by = 2.5 } = {}) { this.say('pull up'); if (this.on !== 'hang') this.fail(`hangs from nothing (${this.on})`); for (let n = 0; this.on !== 'ground'; n++) { if (n * DT > by) this.fail(`still ${this.on} after ${by} s`); yield* this.hold({ ...this.forward(this.s + 9, 0), jump: n % 20 > 7 && n % 20 < 11 }); } }
   /** Kicks from wall to wall, `times` over: he flies at a face, and Jump goes down as he meets it. `side`: where the first face is, 1 right, -1 left, 0 ahead. */
   *kick(times = 1, { side = 0, by = 1.6 } = {}) {
-    const { line, options } = this.run_, late = Math.max(0, options.late ?? 0);
+    const { line } = this.run_, late = Math.max(0, this.run_.slip());
     for (let k = 0; k < times; k++) {
       const h = line.plan.at(this.run_.S).h * Math.PI / 180 + side * Math.PI / 2, way = k % 2 ? -1 : 1, aim = [Math.sin(h) * way, -Math.cos(h) * way], chain = this.p.wallPlantChain; this.say(`wall kick ${k + 1} of ${times}`);
       for (let n = 0; this.p.wallPlantContactT <= 0; n++) { if (n * DT > by) this.fail(`met no wall in ${by} s, ${this.on} at ${round(this.s)}, ${round(this.y)} m up`); yield* this.hold({ aim }); }
@@ -134,7 +134,7 @@ export class Rider {
   *dismount({ u = 0, by = 1.6 } = {}) { this.say('step off'); for (let n = 0; this.board; n++) { if (n * DT > by) this.fail(`on the board after ${by} s`); yield* this.hold(this.forward(this.s + 9, u, { jump: true, grab: n > 1 })); } }
   /** On the board: lets go of Jump at `at`, the way it has been held for speed. `grind` holds the button for a rail he comes down on. */
   *ollie(at, { u = 0, land = true, grind = false, by = 3 } = {}) {
-    const { options } = this.run_, shift = (options.late ?? 0) - (options.early ?? 0); this.say(`ollie at ${round(at)}`); if (!this.board) this.fail('has no board under him');
+    const { options } = this.run_, shift = this.run_.slip(); this.say(`ollie at ${round(at)}`); if (!this.board) this.fail('has no board under him');
     for (let n = 0; this.s < at + (shift - .5) * this.speed * DT; n++) { if (n * DT > 8) this.fail(`never came to the mark, stood at ${round(this.s)}`); yield* this.hold(this.forward(at + 9, u, { jump: true })); }
     for (let n = 0; this.on === 'ground' && n < 5; n++) yield* this.hold(this.forward(at + 9, u, { jump: false, grind })); if (this.on === 'ground') this.fail('the ollie did not lift him'); this.run_.mark('ollie');
     if (land) { for (let n = 0; this.on === 'air'; n++) { if (n * DT > by) this.fail(`still in the air after ${by} s`); yield* this.hold({ ...this.forward(at + 30, u, { jump: false }), grind }); } this.run_.mark(this.on === 'rail' ? 'catch rail' : 'land'); return this.on; }
@@ -178,6 +178,9 @@ export class Run {
     Object.assign(this, this.line.locate(player.pos)); this.S = this.s; this.cp = this.checkpoint(); this.was = { x: player.pos.x, y: player.pos.y, z: player.pos.z }; this.began = this.boxes(); this.moved = '';
   }
   boxes() { return this.p.cratesBroken; }
+  /** By how many frames this press comes too late (or too early, below 0): the same for all of them, or with `shaky` a new throw of the dice for each. */
+  slip() { const { late = 0, early = 0, shaky = 0 } = this.options; return late - early + Math.round((this.dice() + this.dice() - 1) * shaky); }
+  dice() { let t = this.seed = (this.seed ?? Math.imul(this.options.seed ?? 1, 0x9E3779B1)) + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   checkpoint() { return this.l.checkpoints.indexOf(this.l.activeCheckpoint) + 1; }
   time() { return this.frame * DT; }
   where() { const { p } = this, leg = this.r.leg, s = leg ? this.S - leg.section.from : this.S; return `${this.time().toFixed(2).padStart(6)} s  ${s.toFixed(1).padStart(6)} m  u ${this.u.toFixed(1).padStart(5)}  up ${this.up.toFixed(1).padStart(5)}  ${Math.abs(p.speed).toFixed(1).padStart(4)} m/s  ${this.r.on}${p.freeSkate ? ' on the board' : ''}${p.isBailing ? ', thrown' : ''}`; }
