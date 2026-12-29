@@ -7,6 +7,7 @@
 //   y   metres above the height the section starts at     (or `lift`: metres above the line at s)
 // so a change of length, turn or height in an earlier section carries the later ones along with it.
 import { Plan, Relief, Course, Body, n2, rad, deg, clamp, lerp, smooth, range, shade, mix, hash, slim } from '../ripcord-river-greybox/kit.mjs';
+import { PAINT, SITE_COLOURS, arrows, cracks, painted, shine } from './look.mjs';
 export { Body, n2, rad, deg, clamp, lerp, smooth, range, shade, mix, hash, slim };
 
 export const BOX = 1.152;
@@ -123,7 +124,7 @@ export class Site {
     const turns = S.map(s => rad(this.heading(s + 1) - this.heading(s - 1)) / 2), left = Math.max(u - w / 2, .85 / Math.min(-1e-9, ...turns)), right = Math.min(u + w / 2, .85 / Math.max(1e-9, ...turns));
     const pts = [...S.map(s => this.p(s, left)), ...[...S].reverse().map(s => this.p(s, right))];
     this.put({ t: 'pit', nm, p: o, s: [n2(w), 1, n2(b - a)], invisible: true, ...(bend ? { pts: pts.map(q => [n2(q[0] - o[0]), n2(q[2] - o[2])]) } : { yaw: this.yaw(mid) }) });
-    if (seen) this.draw(`${nm} · surface`, d => { for (let i = 1; i < S.length; i++) { const q = (s, side) => this.p(s, side < 0 ? left : right, { y }); d.quad(q(S[i - 1], -1), q(S[i - 1], 1), q(S[i], 1), q(S[i], -1), color); } }, { castShadow: false, doubleSided: true });
+    if (seen) this.draw(`${nm} · surface`, d => { for (let i = 1; i < S.length; i++) { const q = (s, side) => this.p(s, side < 0 ? left : right, { y }); d.quad(q(S[i - 1], -1), q(S[i - 1], 1), q(S[i], 1), q(S[i], -1), color); } }, { ...shine(color), doubleSided: true });
     return this;
   }
   /** The mountain itself, drawn only: rings of [height, radius] round a world point, given by a station and its offset. */
@@ -179,13 +180,16 @@ export class Site {
   rail(nm, points, { color = this.C.grind, ...extra } = {}) { this.course.group = this.id; this.course.rail(nm, points.map(([s, u, y]) => this.p(s, u, { y })), { color, ...extra }); return this; }
 
   // --- what keeps time ------------------------------------------------------------------------------------------------
-  /** A deck that travels `way` ('along', 'across' or 'up') by `amp` metres each side of (s, u, y), at its far, right or top end `at` seconds into the clock. */
-  mover(nm, s, { u = 0, y = this.h(s), w = 4, l = 4, thick = .8, way = 'up', amp = 3, at = 0, period = this.pulse.bar, color = this.C.moving, ...extra } = {}) {
+  /**
+   * A deck that travels `way` ('along', 'across' or 'up') by `amp` metres each side of (s, u, y), at its far, right or top end `at` seconds into the clock.
+   * `y` is its top at mid-stroke. It is painted `color`, its upper face `top`, with a line `lip` round the edge of it; one that travels level shows arrows.
+   */
+  mover(nm, s, { u = 0, y = this.h(s), w = 4, l = 4, thick = .8, way = 'up', amp = 3, at = 0, period = this.pulse.bar, color = this.C.moving, top = color, lip, line, marks = way === 'up' ? [] : arrows(w, l, way === 'across' ? 'x' : 'z'), ...extra } = {}) {
     const a = rad(this.heading(s) + (way === 'across' ? 90 : 0)), dx = n4(Math.sin(a) * amp), dz = n4(-Math.cos(a) * amp), beat = this.pulse.swing(at, period);
     const flip = v => ({ ...beat, phase: n4(wrap(beat.phase + (v < 0 ? Math.PI : 0), TAU)) });
     const run = way === 'up' ? { axis: 'y', amp, ...beat } : Math.abs(dz) < .01 ? { axis: 'x', amp, ...flip(dx) } : Math.abs(dx) < .01 ? { axis: 'z', amp, ...flip(dz) }
       : { axis: 'x', amp: Math.abs(dx), travelSign: Math.sign(dx * dz), orbit: [0, Math.abs(dz)], ...flip(dz) };
-    return this.add('mover', nm, s, u, { y, s: [w, thick, l], yaw: this.yaw(s), tex: 'solid', color, ...run, ...extra });
+    return this.add('mover', nm, s, u, { y, yaw: this.yaw(s), ...painted([w, thick, l], { side: color, top, lip, line, marks }), ...run, ...extra });
   }
   /** A pad that is there for its turn and gone for the others. */
   pad(nm, s, { u = 0, y = this.h(s), w = 4, l = 4, thick = .6, at = 0, period, beats, ...extra } = {}) { return this.add('phasepad', nm, s, u, { y, s: this.boxed(s, w, thick, l), ...this.pulse.turn(at, period, beats), ...extra }); }
@@ -197,6 +201,54 @@ export class Site {
   pendulum(nm, s, { u = 0, foot = 1.2, len = 7, amp = .9, at = 0, period, along = false, ...extra } = {}) { return this.add('pendulum', nm, s, u, { lift: foot + len, len, amp, yaw: n2((along ? 90 : 0) - this.heading(s)), ...this.pulse.swing(at, period), ...extra }); }
   /** Parts that cannot be turned swap their sides where the course runs east or west. */
   boxed(s, w, h, l) { return Math.abs(Math.sin(rad(this.heading(s)))) > .72 ? [l, h, w] : [w, h, l]; }
+
+  // --- what waits for him -----------------------------------------------------------------------------------------------
+  /** A trigger across the course at s and turned with it: [x, y, z, across, high, along, yaw]. It feels him from 1.5 m under the line to `h` over that. */
+  zone(s, { u = 0, w = 16, h = 10, l = 1, lift = h / 2 - 1.5 } = {}) { const [x, y, z] = this.p(s, u, { lift }); return [x, y, z, w, h, l, this.yaw(s)]; }
+  /** A cue set off as he passes station s. It happens once a life; whatever has a `cue` stands ready again after a restart before its trigger. */
+  cue(s, { zone, delay, ...rest } = {}) { return { by: 'runner', zone: this.zone(s, zone), ...(delay ? { delay } : {}), ...rest }; }
+  /** A slab from a to b as one body, its top running from height y to `to`: what falls, topples or crumbles away. */
+  plank(nm, a, b, { w = 8, u = 0, y = this.h(a), to = y, thick = 1.2, color = this.C.crumble, ...extra } = {}) {
+    this.course.group = this.id; const top = s => lerp(y, to, clamp((s - a) / (b - a), 0, 1)) + this.y0;
+    this.course.ground(nm, this.from + a, this.from + b, { edge: () => [u - w / 2, u + w / 2], depth: thick, color, ds: this.straight(a, b) ? b - a : Math.min(2, (b - a) / 2), y: s => top(s - this.from), extra }); return this;
+  }
+  /** Ground from a to b that gives way `delay` seconds after he has set foot on it (or passed `trigger`), and is gone for this life. */
+  gives(nm, a, b, { trigger, delay = .75, drop = 40, seconds = 1.4, quake = .2, w = 8, u = 0, y = this.h(a), ...extra } = {}) {
+    const mid = (a + b) / 2, zone = trigger === undefined ? [...this.p(mid, u, { y: y + .3 }), w, 3, n2(b - a), this.yaw(mid)] : this.zone(trigger);
+    return this.plank(nm, a, b, { w, u, y, cue: { by: 'runner', zone, delay, shake: Math.min(.5, delay), to: { move: [0, -drop, 0] }, seconds, gone: true, quake }, ...extra });
+  }
+  /**
+   * A column that stands upright at a, its foot on the road, and falls away from him as he passes `trigger`: lying it is his ramp from a to b, `rise`
+   * metres up. It carries him .36 s after it has landed. `foot: 'far'` stands it at b instead and lets it fall toward him.
+   */
+  topples(nm, a, b, { rise = 4.2, trigger = a - 37, delay = 0, seconds = 1, quake = .35, foot = 'near', lean = 0, w = 8, u = 0, y = this.h(a), thick = 1.5, color = this.C.step, ...extra } = {}) {
+    const h = rad(this.heading((a + b) / 2)), near = foot === 'near', slope = deg(Math.atan2(rise, b - a)), turn = near ? 90 - slope - lean : -(90 + slope - lean);
+    return this.plank(nm, a, b, { w, u, y, to: y + rise, thick, color, edgeGrinding: false, cue: this.cue(trigger, { delay, from: { turn: n2(turn), axis: [n4(Math.cos(h)), 0, n4(Math.sin(h))], pivot: this.p(near ? a : b, u, { y: near ? y : y + rise }) }, seconds, ease: 'fall', quake }), ...extra });
+  }
+  /** A bomb out of the sky: it comes down at (s, u) from `high` metres up as he passes `trigger`, then rolls `roll` metres down the road at him. */
+  bomb(nm, s, { u = 0, trigger = s - 28, delay = 0, high = 26, roll = 45, speed = 8, radius = 1.5, quake = .35, color = this.C.hurt, ...extra } = {}) {
+    const road = range(s, s - Math.max(1, roll), 3).map(k => this.p(k, u)), top = this.p(s + .4, u, { lift: high });
+    return this.put({ t: 'stone', nm, p: top, radius, speed, pts: [top, ...road], tex: 'solid', color, cue: this.cue(trigger, { delay, quake }), ...extra });
+  }
+  /**
+   * Lava that comes up under him and stays: a sheet drawn at its last and highest place, `top` metres over the start of the section, that starts `from`
+   * metres lower as he passes `trigger`. `outline` is a list of world [x, z] points round a middle it can be cut into a fan from.
+   * It kills whoever is more than .12 m under it, whatever floor lies between: so nothing he can still be on may lie inside the outline below `top`, no
+   * other lap, no flight, and no checkpoint between the trigger and the top (it would come back to life drowned). `steps` cuts the rise into that many
+   * beats: .4 s up, then still.
+   */
+  rises(nm, outline, { top, from, seconds = 10, delay = 0, trigger, zone, steps = 0, beat = this.pulse.beat, ease = 'linear', color = this.C.lava, ...extra } = {}) {
+    const n = outline.length, cx = outline.reduce((a, p) => a + p[0], 0) / n, cz = outline.reduce((a, p) => a + p[1], 0) / n, area = outline.reduce((a, [x, z], i) => { const [q, r] = outline[(i + 1) % n]; return a + x * r - q * z; }, 0), ring = area < 0 ? outline : [...outline].reverse();
+    const sheet = (label, lift, move, cue) => { const at = [Math.round(cx), n2(top + lift + this.y0), Math.round(cz)], v = [cx - at[0], 0, cz - at[2], ...ring.flatMap(([x, z]) => [x - at[0], 0, z - at[2]])], k = v.length / 3, low = -(move + 1), [x, z] = ring[0];
+      // (the game measures the sheet once, where it is drawn: a splinter hanging under it makes it look for him all the way down)
+      this.put({ t: 'mesh', nm: label, p: at, vertices: [...v, x - at[0], low, z - at[2], x - at[0] + .01, low, z - at[2], x - at[0], low, z - at[2] + .01].map(n2), indices: [...ring.flatMap((_, i) => [0, i + 1, (i + 1) % n + 1]), k, k + 1, k + 2],
+        solid: false, lethal: true, materialStyle: 'water', tex: 'solid', color: '#000000', emissive: color, castShadow: false, cue: this.cue(trigger, { zone, ...cue, from: { move: [0, -move, 0] } }), ...extra }); };
+    if (!steps) { sheet(nm, 0, from, { delay, seconds, ease }); return this; }
+    for (let i = 1; i <= steps; i++) sheet(`${nm} ${i}`, -from * (1 - i / steps), n2(from * i / steps), { delay: n2(delay + (i - 1) * beat), seconds: .4, ease: 'launch' });
+    return this;
+  }
+  /** A tread that shakes under his foot, falls and comes back ten seconds later. */
+  crumble(nm, s, { u = 0, y = this.h(s), w = 4, l = 4, thick = .5, shake = .8, ...extra } = {}) { return this.add('crumble', nm, s, u, { y, yaw: this.yaw(s), shake, ...painted([w, thick, l], { side: this.C.crumble, marks: cracks(w, l) }), ...extra }); }
 
   // --- paint, travel and picture --------------------------------------------------------------------------------------
   /** A stripe across the floor at the lip he jumps from. */
@@ -225,18 +277,18 @@ export class Site {
    * The kite's course, from a to b, one to a level: its path lies on the line, and every station in `pickup`, `release`, `flights`, `shots`
    * and `speeds` is one of this section's, turned here into metres along the path. `flights`: [{ at: [from, to], rope, swing }]; `speeds`: [[station, m/s]].
    * With `pickup` the kite waits there and has him from there to the release (engine work of this round: without it he is on the kite from
-   * the first step of the level). `y(s)`, metres over the start of the section, lifts the path off the line.
+   * the first step of the level). `y(s)`, metres over the start of the section, lifts the path off the line; `cuts` are stations it must have a
+   * point at, such as both ends of a jump in height. `pulse: [period, at]` makes the kite pull on the beat (with it every rider passes a metre
+   * at the same moment of the bar when `wind` is 0); `canopy: [ahead, up]` in a flight keeps the sail clear of the rock and in the picture.
    */
-  kite(a, b, { pickup, release = b - 10, flights = [], shots = [], speeds, y, step = 3, ...rest } = {}) {
-    const S = range(a, b, step), P = S.map(s => this.p(s, 0, y ? { y: y(s) } : {})), run = [0]; P.forEach((q, i) => { if (i) run.push(run[i - 1] + Math.hypot(q[0] - P[i - 1][0], q[2] - P[i - 1][2])); });
-    const d = s => { const f = clamp((s - a) / (S[1] - a), 0, S.length - 1), i = Math.min(S.length - 2, Math.floor(f)); return n2(lerp(run[i], run[i + 1], f - i)); }, span = list => list.map(k => ({ ...k, at: k.at.map(d) }));
+  kite(a, b, { pickup, release = b - 10, flights = [], shots = [], speeds, y, step = 3, cuts = [], ...rest } = {}) {
+    const S = [...new Set([...range(a, b, step), ...cuts])].sort((m, n) => m - n), P = S.map(s => this.p(s, 0, y ? { y: y(s) } : {})), run = [0]; P.forEach((q, i) => { if (i) run.push(run[i - 1] + Math.hypot(q[0] - P[i - 1][0], q[2] - P[i - 1][2])); });
+    const d = s => { const i = clamp(S.findLastIndex(k => k <= s), 0, S.length - 2); return n2(lerp(run[i], run[i + 1], clamp((s - S[i]) / (S[i + 1] - S[i]), 0, 1))); }, span = list => list.map(k => ({ ...k, at: k.at.map(d) }));
     this.extra.kiteTow = true;
     this.extra.kiteRoute = { path: P, ...(pickup === undefined ? {} : { pickup: d(pickup) }), release: d(release), ...(speeds ? { speeds: speeds.map(([s, v]) => [d(s), v]) } : {}), ...(flights.length ? { flights: span(flights) } : {}), ...(shots.length ? { shots: span(shots) } : {}), ...rest };
     return this;
   }
 }
 
-/** Placeholder colours, one job each. A course's settings may name its own. */
-export const COLOURS = {
-  floor: '#7d7488', rock: '#4a4459', mountain: '#2f2b3d', lava: '#ff6a1f', cue: '#ffd24a', grind: '#f2c12e', moving: '#3fa7a0', hurt: '#ff5a4e', safe: '#9fd8c8',
-};
+/** One job to a colour: see look.mjs. A course's settings may name its own. */
+export const COLOURS = { ...PAINT, ...SITE_COLOURS };

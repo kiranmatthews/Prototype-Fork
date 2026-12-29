@@ -64,7 +64,7 @@ try {
   const seen = await page.evaluate(async ([id, json, crt]) => { // (the same modules the game runs on: the page's server hands out one copy of each)
     const g = window.__game, [grey, levels, rooms] = await Promise.all(['greyboxLevels', 'level', 'levels/themed-bonuses'].map(m => import(`/src/${m}.ts`))), { entry, bonus } = await grey.loadGreyboxLevel(id), data = JSON.parse(json);
     if (!levels.normalizeCustomLevelData(structuredClone(data))) return { refused: true }; levels.registerLevelSource(entry); if (bonus) rooms.registerBonusLevel(id, bonus); entry.data = data;
-    window.__frames.free(); g.gameFlow.hide(); if (!g.switchLevel(id) || g.getCurrentLevel().id !== id) return { refused: true }; const l = g.getLevel(); await Promise.all([l.prepareJungleAssets(), l.prepareSurfaceImages()]);
+    window.__frames.free(); g.gameFlow.hide(); if (!g.switchLevel(id) || g.getCurrentLevel().id !== id) return { refused: true }; const l = g.getLevel(); await Promise.all([l.prepareJungleAssets(), l.prepareSurfaceImages(), g.player.preparePresentationAssets()]);
     g.renderQualitySettings.setRegularResolution(null); g.crtGuestSettings.setEnabled(crt); g.campaign.startEphemeral?.(); return { parts: g.getCurrentLevel().data.components.length, name: g.getCurrentLevel().data.name };
   }, [LEVEL_ID, level, has('crt')]);
   if (seen.refused) throw Error('The game refuses this file. survey.mjs names the parts at fault.');
