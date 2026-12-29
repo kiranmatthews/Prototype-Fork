@@ -22205,3 +22205,13 @@ The plunge pool test landed 39 releases on foot and 39 mounted, plus a
 two-jump recovery each way. At the reef, 27 lines through the three
 cases and 27 around them all reached the boarding net. The deck was
 solid at least 105 ticks before contact on the left and 84 on the right.
+The recovery run missed once from the start and once from each bell.
+It finished with the crystal and all 152 crates. After the reef restart,
+the landing was in place for 91 ticks before the board touched down.
+
+The keyboard route now holds Right through the pool jump. It reached
+the gate in 3:46.02 with five swings, six grinds and five transfers.
+The ship took all 34 approaches across 17 lanes and two phases of the
+moving shrouds. The first 10,167 and 10,554 physics steps of the two
+browser comparisons matched the recorded positions exactly before
+the new net rules took over at each release.

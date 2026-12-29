@@ -436,10 +436,12 @@ checks five different swinging ropes and the crystal. `--ride-out` skips
 the backstay, jumps to the jib from below and finishes on the board.
 
 **Five swings, six grinds, five transfers.** `--crossover` grinds the
-hawser in the sea arch and the stay above the plunge pool. The backstay
-and flying jib take the third and fourth grinds. After the two webs and
-moving ladder at bell 12, jump left off the windward stay into both
-barge transfers. The tow carries you around the bank after the spar.
+hawser in the sea arch. At the pool, keep **Right** held on the catch,
+through the charge and over the net. Take the stay above the falls for
+the second grind. The backstay and flying jib take the next two.
+After the two webs and moving ladder at bell 12, jump left off the
+windward stay into both barge transfers. The tow carries you around
+the bank after the spar.
 
 Try `--crossover --keys` to see all of this in **3:46.02** on WASD.
 The first swing just catches the timber and the route uses six different
@@ -502,7 +504,7 @@ node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crow
 | `--bore` | Check the visible cradle, cross the strip on foot, brake after launch, then escape from three starting lines on both stick and keys. |
 | `--lookout` | Jump up and over the net from three approaches on foot and on the board. Try Up, both diagonals, screen Right, a partial stick and a direction released just before or pressed just after Jump. |
 | `--carve` | Follow the three gold bands on keys without correcting the heading. Shift all the inputs by up to three metres, then vary each press or release separately by four ticks. Catch the net on the way out. |
-| `--net` and `--fruit` | Cross the reef from the bell. Follow the fruit on both sides to the breach. |
+| `--net` and `--fruit` | Cross the reef from the bell. Follow the fruit down both sides, land on the swinging deck after it settles and catch the boarding net. |
 | `--breach` | Land across the breadth of the bow at two points in the ladder's swing. |
 | `--tackles` | Take both swings. Miss them deliberately and climb back from the torn sail. |
 | `--chain` and `--yard` | Vary the start under the three weights, check the drop to the bell and vary the crossing of the last moving yard. |
