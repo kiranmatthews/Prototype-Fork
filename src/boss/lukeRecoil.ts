@@ -3,6 +3,10 @@ import { sampleScalarKeys } from '../animation/sampling';
 import type { ScalarKeyframe } from '../animation/types';
 import type { LukePose } from './lukeActing';
 
+/** Time to the first slip and between hands on the knockout, in seconds.
+ * The finger pads leave each corner as the stage loses its support. */
+export const DROP_SLIP = .55, DROP_LETGO = .1;
+
 // Times are seconds either side of contact. Preserve velocity through a
 // passing pose, but arrive at a hold or a reversal with zero velocity.
 // In particular, a hold on the skin must never overshoot into the skull.

@@ -34,7 +34,8 @@ await withBlockworksRuntime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
   const registry = await r.server.ssrLoadModule('/src/level.ts');
   const campaign = await r.server.ssrLoadModule('/src/campaign.ts');
-  const { TITAN_LIP_X: LIP, TITAN_DECK_Y: DECK, TITAN_STAGE } = r.sourceModule;
+  const { TITAN_LIP_X: LIP, TITAN_DECK_Y: DECK, TITAN_END_X: END, TITAN_STAGE } = r.sourceModule;
+  const { DROP_SLIP, DROP_LETGO } = await r.server.ssrLoadModule('/src/boss/lukeRecoil.ts');
 
   // The slot keeps its durable progress key; the level in it has an id of its own.
   assert.ok(registry.normalizeCustomLevelData(r.source), 'the source must survive the import rules');
@@ -336,6 +337,16 @@ await withBlockworksRuntime(async r => {
     })));
   function checkEnding(t) {
     boss.present(.5);
+    // Check the fitted pads. A wrist alone can clear the kerb while the
+    // curled fingers still come up through the stone under the rider.
+    const pads = boss.rig.palmShadows.fingers;
+    assert.equal(pads.length,30);
+    for (const [i, pad] of pads.entries()) {
+      const age = t - DROP_SLIP - (i < 15 ? 0 : DROP_LETGO);
+      if (age < .035 || age > .24) continue;
+      assert.ok(Math.abs(pad.x) > END || Math.abs(pad.z) > 3 || pad.y < -TITAN_STAGE.keel || pad.y > DECK+1,
+        `pad ${i} clips the pipe at ${round(t)} s`);
+    }
     for (const { subject, lens, camera } of endings) {
       lens.restore(camera);
       lens.apply(camera, boss, subject, dt);

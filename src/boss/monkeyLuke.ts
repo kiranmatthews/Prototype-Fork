@@ -5,6 +5,7 @@ import { TITAN_DECK_Y, TITAN_END_X, TITAN_STAGE } from '../levels/caldera-vert';
 import { SEA, SPLASH_AT } from './lukeLagoon';
 import { biteShader, enamelShader, LukeTeeth } from './lukeTeeth';
 import type { LukePose } from './lukeActing';
+import { DROP_LETGO, DROP_SLIP, stroke } from './lukeRecoil';
 import type { Side, TitanRig } from './titanRig';
 
 // These pieces were fitted to the rig in tools/monkey-luke. All share one live palette.
@@ -37,6 +38,14 @@ const GRIP = [
   { digit: 'ring',   seat: [-.10, .12,-.53], root: [ -2.1, 8.7], curl: [21.2,60.4], tip: .83, roll: 27, give: .21 },
   { digit: 'pinky',  seat: [-.36,1.26,-.12], root: [-10.9, 5.2], curl: [17.5,49.5], tip: .72, roll: 31, give: .09 },
 ] as const;
+
+// Seconds from the loss of each grip. Roll the pads out over the bevel
+// before lifting the hand. The wrist sinks briefly under the last load.
+const slipOut = stroke([-.097,0],[-.066,.037],[-.031,.283],[0,1.17],[.04,3.435],
+  [.078,5.21],[.108,5.59],[.165,3.882],[.232,1.31],[.312,.134],[.39,0]);
+const rollFree = stroke([-.101,0],[-.04,.026],[-.004,.125],[.015,.274],[.049,.441],
+  [.083,.54],[.121,.43],[.175,.16],[.28,0]);
+const dipWrist = stroke([-.022,0],[.045,-.51],[.091,-.79],[.159,-.25],[.203,.21],[.276,0]);
 
 export class MonkeyLuke {
   readonly ready: Promise<void>;
@@ -106,13 +115,7 @@ export class MonkeyLuke {
     this.jawRest = bones[this.jaw].quaternion.clone();
     this.chinRest.set(0, -.64, 3.26).multiplyScalar(rig.size)
       .applyMatrix4(rig.bone('head').matrixWorld).applyMatrix4(boneInverses[this.jaw]);
-    if (typeof WebGL2RenderingContext === 'undefined') {
-      // Simulation, input replay and the offline rest-pose exporter have no renderer.
-      this.ready = Promise.resolve();
-      return;
-    }
     for (const side of ['l', 'r'] as const) {
-      this.makeEye(side);
       // Three centres along each curl, from the large knuckle to the nail.
       // Evaluate them with the skin palette used for drawing, including the
       // way the thumb folds behind the stone. The hit capsules stay untouched.
@@ -125,6 +128,12 @@ export class MonkeyLuke {
         }
       }
     }
+    if (typeof WebGL2RenderingContext === 'undefined') {
+      // Simulation, input replay and the offline rest-pose exporter have no renderer.
+      this.ready = Promise.resolve();
+      return;
+    }
+    for (const side of ['l','r'] as const) this.makeEye(side);
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     this.ready = Promise.all(PIECES.map(async piece => {
       // Keep a cached pre-fight face (without detachable teeth) or the
@@ -264,8 +273,10 @@ export class MonkeyLuke {
     this.splash.value.set(age, smooth(age,.012,.204)*(1-smooth(age,.207,.578)),
       smooth(age,.284,1.163), this.rig.root.position.z);
     const slump = THREE.MathUtils.smoothstep(defeat, 1.46, 2.62);
-    if (defeat > 0) this.shieldEyes();
-    else this.clearFace();
+    if (defeat > 0) {
+      this.shieldEyes();
+      if (deckFromWorld) this.letGo(defeat);
+    } else this.clearFace();
     // Follow the fitted surface, including the palm's stretch and the pressure
     // against his brow. The deck and the pelt see the same shadow caster.
     this.joint.copy(this.rig.object.matrixWorld).invert();
@@ -333,6 +344,25 @@ export class MonkeyLuke {
     }
     if (deckFromWorld && this.pose)
       this.loose?.present(this.pose,this.toDeck);
+  }
+
+  /** On the way to his temples the fists have to clear the stops at
+   * both ends of the pipe. Slide around the corner in the deck's moving
+   * frame, sharing the new wrist path with the elbow and sleeve. */
+  private letGo(defeat: number): void {
+    const { correction, wrist, original } = handFit;
+    for (const side of ['l','r'] as const) {
+      const sign = side === 'l' ? 1 : -1;
+      const t = defeat - DROP_SLIP - (side === 'l' ? 0 : DROP_LETGO);
+      if (t <= -.101 || t >= .39) continue;
+      const hand = this.rig.bone(`hand_${side}`);
+      const x = (TITAN_END_X+1)*sign, z = -1.67, roll = rollFree(t);
+      correction.makeRotationY(sign*roll).setPosition(x+sign*slipOut(t),dipWrist(t),z+.74*roll)
+        .multiply(scaled.makeTranslation(-x,0,-z));
+      correction.premultiply(original.copy(this.toDeck).invert()).multiply(this.toDeck);
+      wrist.setFromMatrixPosition(hand.matrixWorld).applyMatrix4(correction);
+      this.fitArm(side,correction,wrist,.486);
+    }
   }
 
   /** The original fists close around the small brow of the bare skeleton.

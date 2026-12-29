@@ -6,6 +6,7 @@ import { LukeActing, LUKE_LAUGH_TIME } from './lukeActing';
 import { SPLASH_AT } from './lukeLagoon';
 import { LukeGust } from './lukeGust';
 import { LukeSlap, SLAP_DELAY } from './lukeSlap';
+import { DROP_LETGO, DROP_SLIP } from './lukeRecoil';
 import { colossusVoice as voice } from './calderaVoice';
 import { sfx } from '../audio';
 import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
@@ -184,7 +185,7 @@ const FLOAT_CEILING = DECK + 7, FLOAT_PULL = 20, FLOAT_STIFF = 12;
 const CATCH_TUMBLE_WAIT = 2.5, CATCH_TUMBLE_SPIN = 7.5;
 // After the finale, THE DROP: his grip slips, one hand and then the other go to his face, and the stage falls onto
 // the rock shelf below (titanArena), lands on a corner, rocks and settles. A beat, then the results.
-const DROP_SLIP = .55, DROP_LETGO = .1, DROP_GRAVITY = 31;
+const DROP_GRAVITY = 31;
 /** The dropped stage as a body: its middle (level), its turn's inertia over its mass (m²), how much of a landing's
  * speed it bounces back with, the rock's grip on it, and the slab's bottom corners (level). */
 const DROP_COM: Vec2 = { x: 0, y: -.5 }, DROP_INERTIA = 80, DROP_BOUNCE = .22, DROP_FRICTION = .6;
