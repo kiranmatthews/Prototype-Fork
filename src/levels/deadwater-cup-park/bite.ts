@@ -168,7 +168,8 @@ function wheel(site: Site, z: Zone): void {
   // breadth in under it, two centimetres lower than its road; and where its rim comes to lie higher than a wheel climbs they stay low, and leave the rest a step)
   for (const [name, from, to, wide, floor] of [['Cradle, shore', 141, 219, 1.6, deckY], ['Cradle, head', 4.5, 37, 2.2, head]] as const) {
     const n = Math.round((to - from) / 6), rib = row(n + 1, i => { const deg = C.lerp(from, to, i / n), on = (r: number, high: number): Point => {
-      const [x, , q] = lying(...onWheel(deg, r), face), low = floor(x, q); return [x, high < 0 ? low - .03 : high ? Math.min(lying(...onWheel(deg, r), face)[1] - .02, low + .27) : low + .014, q]; };
+      const [x, , q] = lying(...onWheel(deg, r), face), low = floor(x, q), k = C.ramp(Math.min(deg - from, to - deg), 0, 5); // (its ends run out: whoever crosses it from the side while the wheel stands rolls over it)
+      return [x, high < 0 ? low - .03 : high ? Math.min(lying(...onWheel(deg, r), face)[1] - .02, low + .02 + .25 * k) : low + .014, q]; };
       return [on(out - .4, -1), on(out - .4, 1), on(out, 1), on(out + wide, 0), on(out + wide, -1)]; });
     z.put(name, 'ply', net(rib.map(r => r.slice(1, 4)), 1, (c, k) => [c * 2, k * wide])); z.put(name, 'new', net(rib.map(r => r.slice(3)), 1, (c, k) => [c, k]));
     z.put(name, 'new', net(rib.map(r => r.slice(0, 2)), 1, (c, k) => [c, k]));

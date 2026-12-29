@@ -30,7 +30,8 @@ export type WreckRule = {
   /** It turns for ever, so many degrees a second (below nothing: the other way), and carries whoever is on it. */
   | { does: 'turns'; speed: number; axis?: Vec }
   /** It goes round in a circle and never turns itself, as a tub of a big wheel does: its pivot is where it hangs, `hub` the middle of the circle (from the pivot), `every` how many
-   * seconds one round takes (below nothing: the other way round `axis`, which is +Z unless it says), `late` how far behind its own place it is, in seconds. */
+   * seconds one round takes (below nothing: the other way round `axis`, which is +Z unless it says), `late` how far behind its own place it is, in seconds. Its walls stop whoever
+   * comes up against their faces and nobody who comes from behind: one plate that looks inwards takes in whoever stands in its way, and keeps him in. */
   | { does: 'circles'; hub: Vec; every: number; axis?: Vec; late?: number }
   /** It swings `angle` degrees to either side, there and back in `every` seconds. `knocks`: whoever it meets is knocked off his board. */
   | { does: 'swings'; angle: number; every: number; axis?: Vec; late?: number; knocks?: boolean }

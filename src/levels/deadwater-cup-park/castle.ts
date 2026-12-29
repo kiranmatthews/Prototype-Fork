@@ -239,7 +239,7 @@ function redRamp(site: Site, z: Zone): void {
         ...(s[i] > over ? [[-W + RIM, 0], [-W, 0], [-W - .08, -.04], [-W - .16, -.08]] : [[-W + RIM, 0], [-W + RIM, l], [-W, l], [-W, -.4]])].map(([x, y]): XY => [x, y + lie(p, i, x)]); },
       { crease: 12, capPaint: 'timber-white' });
   for (const [e, end] of [[-1, over], [1, met]] as const) z.rail(C.curve(line.points.flatMap((p, i): Point[] => { const h = guard(s[i], end), x = e * ((e < 0 ? wide(i) : roomy(i)) - RIM / 2 - .02);
-        return h > .45 ? [[p[0] + side[i][0] * x, p[1] + h + lie(p, i, x), p[2] + side[i][1] * x]] : []; })), { bare: true, name: `Red door ramp, ${e < 0 ? 'left' : 'right'} guard` });
+        return h > .45 && (e < 0 || s[i] < end - 3.4) ? [[p[0] + side[i][0] * x, p[1] + h + lie(p, i, x), p[2] + side[i][1] * x]] : []; })), { bare: true, name: `Red door ramp, ${e < 0 ? 'left' : 'right'} guard` });
   trestle(site, new ParkPlan().zone('nowhere'), 'Legs', C.part(line, 4, over - 6), { wide: 2 * B, foot: () => -12 }); // (its legs alone)
   // which way: one sees it as soon as the door is gone. (A board of the skaters', newer than the fire like all that says where to go)
   { const m = [89.2, -20.3] as const, tilt = 5 * RAD, lie = (l: readonly XY[]): XY[] => l.map(([x, y]) => [x * Math.cos(tilt) - y * Math.sin(tilt), 5.5 + x * Math.sin(tilt) + y * Math.cos(tilt)]);
@@ -544,7 +544,7 @@ function towers(site: Site, z: Zone): void {
   // east: the way home runs through it, in at one door and out at the other, over what was its third floor
   const e = EAST; tower(z, 'East tower', 'castle', e, [0, 0], [[-1.2, 4.6], [2, 3.8], [7, 3.35], [10.1, 3.15]]);
   z.turned('East tower', 'timber-dark', [e[0], e[2]], [[3.15, 10.1], [0, 10.12]], { sides: 14 });
-  for (const [x0, z0, x1, z1] of [[-3.95, -5.3, -2.6, -3.1], [-3.95, 5.3, -2.9, 2.7], [4.45, -2.3, 3.4, -2.4], [4.45, 2.3, 3, 3]] as const) z.put('East tower legs', 'castle-trim',
+  for (const [x0, z0, x1, z1] of [[-4.6, -5.3, -2.9, -3.1], [-4.6, 5.3, -3.1, 2.7], [4.45, -2.3, 3.4, -2.4], [4.45, 2.3, 3, 3]] as const) z.put('East tower legs', 'castle-trim',
       beam([e[0] + x0, x0 < 0 ? walk(e[0] + x0 - .5, e[2] + z0) - .5 : 8.4, e[2] + z0], [e[0] + x1, 18.2, e[2] + z1], 1, 1));
   for (const k of [-1, 1]) z.put('East tower legs', 'castle-trim', beam([e[0] + 4.5, 8.8, e[2] + k * 2.3], [e[0] + 2.5, 4.6, e[2] + k * 1.7], .8, .8), SEEN);
   z.turned('East tower', 'castle', [e[0], e[2]], [[3.9, 17.9], [5.3, 17.9], [5, 20.4], [5.5, 21.6]], { sides: 14, solid: false });
@@ -674,7 +674,7 @@ function grounds(site: Site, z: Zone): void {
   { const pad = C.plot(at(-4.1, 23.2, .03), at(-9, 23.2, .03), at(-8.6, 18.6, .03), at(-4.1, 20.2, .03)); z.block('Boarded over', { top: 'ply', side: 'new' }, pad, -.3);
     underside(z, 'Boarded over', 'ply-dark', pad, [], .33); for (const a of [-4.7, -8.3]) z.put('Boarded over', 'new', beam(at(a, 22.7, -1), at(a, 20.4, -.3), .22, .22), SEEN); }
   // you must be this dead
-  { const m = at(10.6, 27.4), b = 238, to = (x: number, y: number, d = 0): Point => { const s = Math.sin((b - 90) * RAD), c = -Math.cos((b - 90) * RAD), f = [Math.sin(b * RAD), -Math.cos(b * RAD)];
+  { const g = at(10.6, 27.4), m = [g[0] + 1, g[1], g[2]], b = 238, to = (x: number, y: number, d = 0): Point => { const s = Math.sin((b - 90) * RAD), c = -Math.cos((b - 90) * RAD), f = [Math.sin(b * RAD), -Math.cos(b * RAD)];
       return [m[0] + s * x + f[0] * d, y, m[2] + c * x + f[1] * d]; };
     for (const x of [-1.9, 1.9]) z.put('Measure', 'new', beam(to(x, -.05), to(x * .97, 4.7), .24, .24));
     [['YOU MUST', 4.55], ['BE THIS', 3.5], ['DEAD', 2.4]].forEach(([t, y], i) => cloth(to(-1.95, y as number, .16), to(1.95, (y as number) + .06 * (i - 1), .16), i === 2 ? 1.3 : .98, t as string,

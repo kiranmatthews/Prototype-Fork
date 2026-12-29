@@ -38,6 +38,8 @@ export class CameraClearance {
   private peak = 0;
   private room = Infinity;
   private anticipating = 0;
+  /** (what he bursts through does not count when it looks ahead: he only gets behind it once it is gone) */
+  private ahead = false;
 
   constructor() { this.ray.firstHitOnly = true; }
 
@@ -52,7 +54,7 @@ export class CameraClearance {
     const near = level.parkSurfaces?.nearby((origin.x + this.eye.x) * .5, (origin.z + this.eye.z) * .5, .5 * length + .5);
     this.hits.length = 0;
     const hits = near ? ray.intersectObjects(near, false, this.hits) : level.raycastGround(ray);
-    let distance = hits[0]?.distance ?? Infinity;
+    let distance = (this.ahead ? hits.find(hit => hit.object.userData.bursts !== true) : hits[0])?.distance ?? Infinity;
     const scenery = level.carlisleScenery;
     if (scenery?.meshes.length) {
       const fraction = scenery.cameraFraction(origin, this.eye, .025);
@@ -120,6 +122,7 @@ export class CameraClearance {
       this.travel.y = Math.max(0, this.travel.y);
       const rate = clamp(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) / dt, -3.5, 3.5);
       if (this.travel.lengthSq() > .25 || Math.abs(rate) > .12) {
+        this.ahead = true;
         for (const time of [.16, .34]) {
           this.from.copy(pivot).addScaledVector(this.travel, time);
           const ahead = yaw + rate * time;
@@ -132,6 +135,7 @@ export class CameraClearance {
           const lift = this.solve(level, ahead, pitch, radius);
           if (this.room === radius) target = Math.max(target, lift);
         }
+        this.ahead = false;
       }
     }
     this.yaw = yaw;

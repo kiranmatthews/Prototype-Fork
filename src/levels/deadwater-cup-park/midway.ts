@@ -66,7 +66,7 @@ function courses(s: Surface, high: number): [Surface, Surface] {
 
 /** A THING TO GRIND ALONG: [x, height, z] of the middle of its top. Its ends come up out of the ground, in ply, and wherever its top climbs its sides are to lean, on either side from the height of its foot there: to
  * a board an upright side is a wall as high as the highest corner of its triangle, for whoever rides up on top of it as well. `sawn`: an end that was cut along this way on the plan, and not straight across. */
-function bench(z: Zone, name: string, paint: { top: string; side: string }, line: Curve, half: number, foot: (p: Point, side: number) => number, leans: (p: Point, side: number) => boolean, ply: (p: Point) => boolean, sawn: { first?: XZ; last?: XZ } = {}): void {
+function bench(z: Zone, name: string, paint: { top: string; side: string }, line: Curve, half: number, foot: (p: Point, side: number) => number, leans: (p: Point, side: number) => boolean, ply: (p: Point) => boolean, sawn: { first?: XZ; last?: XZ } = {}, meets?: { side: number; from: (p: Point) => boolean; over: Point[] }): void {
   const p = line.points, n = p.length - 1, left = C.sideways(line, 'left'), edge = (i: number, e: number, low = false): Point => {
     const q = p[i], b = foot(q, e), way = i === 0 ? sawn.first : i === n ? sawn.last : undefined, k = way ? 1 / (way[0] * left[i][0] + way[1] * left[i][1]) : 1, [u, v] = way ? [way[0] * k, way[1] * k] : left[i],
       r = e * (half + (low && leans(q, e) ? .3 * (q[1] - b) : 0)); return [q[0] + u * r, low ? b : q[1], q[2] + v * r]; };
@@ -74,8 +74,13 @@ function bench(z: Zone, name: string, paint: { top: string; side: string }, line
     const up = ply(p[i]) && ply(p[i + 1]), top = flat(edge(i, -1), edge(i + 1, -1), edge(i + 1, 1), edge(i, 1)); top.uvs = top.positions.flatMap((v, k) => k % 3 ? [] : [v, top.positions[k + 2]]);
     z.put(name, up ? 'ply' : paint.top, top); z.put(name, up ? 'new' : paint.side, [flat(edge(i, -1, true), edge(i + 1, -1, true), edge(i + 1, -1), edge(i, -1)), flat(edge(i + 1, 1, true), edge(i, 1, true), edge(i, 1), edge(i + 1, 1))]);
   }
-  for (const [i, a, end] of [[0, 1, sawn.first], [n, -1, sawn.last]] as const) z.put(name, end ? 'timber-pale' : 'new', flat(edge(i, a, true), edge(i, -a, true), edge(i, -a), edge(i, a)));
-  for (const e of [-1, 1]) z.rail(C.curve(p.map((_, i) => edge(i, e))), { bare: true, name: `${name}, ${e < 0 ? 'right' : 'left'} ${p[0][2].toFixed(0)}` });
+  for (const [i, a, end] of [[0, 1, sawn.first], [n, -1, sawn.last]] as const) {
+    const face = flat(edge(i, a, true), edge(i, -a, true), edge(i, -a), edge(i, a)); if (!end) { z.put(name, 'new', face); continue; }
+    // (a sawn end is a kicker: what is felt of its face ends well under its lip, or it turns whoever flies off it to the side)
+    const low = (q: Point): Point => [q[0], foot(p[i], 1) + .55, q[2]]; z.put(name, 'timber-pale', face, SEEN); z.put(`${name}, end`, 'timber-pale', flat(edge(i, a, true), edge(i, -a, true), low(edge(i, -a)), low(edge(i, a))), { visible: false, shadow: false });
+  }
+  // (`meets`: one of the two lines does not run out along the edge of its nose, but over the nose to where another rail begins)
+  for (const e of [-1, 1]) z.rail(C.curve([...(meets?.side === e ? meets.over : []), ...p.flatMap((q, i): Point[] => meets?.side === e && meets.from(q) ? [] : [edge(i, e)])]), { bare: true, name: `${name}, ${e < 0 ? 'right' : 'left'} ${p[0][2].toFixed(0)}` });
 }
 
 // ---- THE DUCKS ----------------------------------------------------------------------------------------------------------------------
@@ -92,9 +97,10 @@ const duck: Prop = z => {
 
 // ---- THE STREET ---------------------------------------------------------------------------------------------------------------------
 /** The counter of the shooting gallery, northwards, as straight as seventy years by the sea have left it. When the witch falls across the street her back points at it, and so does whoever comes down her: there the
- * skaters have sawn it through, along the way he comes, and its ends have sprung up. Whoever grinds the ducks hops the gap. */
+ * skaters have sawn it through, along the way he comes, and its ends have sprung up. Whoever grinds the ducks hops the gap. (Its southern nose begins where the gangway's railing comes down: one line leads into the other, both
+ * ways) */
 const FROM_HER: XZ = [-.718, .696], climb = (from: XYZ, to: XYZ): Point[] => many(6, i => { const t = i / 5; return [C.lerp(from[0], to[0], t), C.lerp(from[1], to[1], C.smooth(t)), C.lerp(from[2], to[2], t)]; }),
-  COUNTER = [C.curve([...climb([39.52, .05, 61.7], [38.86, .84, 58.6]), [38.8, .86, 58.3], [38.34, .93, 56.2], [38.28, .93, 55.9], [38.08, 1.08, 54.9], [37.95, 1.32, 54.2]]), C.curve([[37.5, 1.28, 48.4], [37.4, 1.04, 47.7], [37.26, .88, 46.7], [37.22, .87, 46.4], [36.97, .84, 43.5], ...climb([36.68, .05, 40.1], [36.95, .84, 43.2]).reverse()])] as const;
+  COUNTER = [C.curve([...climb([38.36, .05, 61.4], [38.36, .84, 58.5]), [38.35, .88, 57.4], [38.34, .93, 56.2], [38.28, .93, 55.9], [38.08, 1.08, 54.9], [37.95, 1.32, 54.2]]), C.curve([[37.5, 1.28, 48.4], [37.4, 1.04, 47.7], [37.26, .88, 46.7], [37.22, .87, 46.4], [36.97, .84, 43.5], ...climb([36.68, .05, 40.1], [36.95, .84, 43.2]).reverse()])] as const;
 /** ... and the measure its awning is built in: metres off the counter's middle, up, and along it from its northern end. */
 const GALLERY = { back: -1.5, bend: -.55, front: .42, south: 5, north: .2 } as const, ALONG: Move = { turn: [0, 5.6, 0], at: [36.92, 0, 43] };
 function street(site: Site, z: Zone): void {
@@ -107,7 +113,7 @@ function street(site: Site, z: Zone): void {
     C.plot([33.4 + k * 1.72, .02, from], [35 + k * 1.72, .02, from - .3], [34.8 + k * 1.7, .02, to], [33.2 + k * 1.7, .02, to + .5]), [], FLAT);
   // THE DUCK SHOOT: two counters to grind along, and whoever does takes the ducks with him
   const ply = ([, , q]: Point): boolean => q > 58.5 || q < 43.3 || q > 46.6 && q < 56; // (its noses, and the kickers on its sawn ends)
-  bench(z, 'Long counter', { top: 'white-trim', side: 'green-trim' }, COUNTER[0], .6, () => 0, ply, ply, { last: FROM_HER }); bench(z, 'Long counter', { top: 'white-trim', side: 'green-trim' }, COUNTER[1], .6, () => 0, ply, ply, { first: FROM_HER });
+  bench(z, 'Long counter', { top: 'white-trim', side: 'green-trim' }, COUNTER[0], .6, () => 0, ply, ply, { last: FROM_HER }, { side: 1, from: q => q[2] > 58.8, over: [[38.35, .2, 61.3], [38.3, .34, 60.8], [38.14, .56, 60.1], [37.92, .76, 59.3]] }); bench(z, 'Long counter', { top: 'white-trim', side: 'green-trim' }, COUNTER[1], .6, () => 0, ply, ply, { first: FROM_HER });
   const on = (q: number): Point => { const p = COUNTER[q > 51 ? 0 : 1].points; let k = 1; while (k < p.length - 1 && p[k][2] > q) k++; const t = (q - p[k - 1][2]) / (p[k][2] - p[k - 1][2]); return [0, 1, 2].map(i => C.lerp(p[k - 1][i], p[k][i], t)) as unknown as Point; };
   z.repeat([57.75, 56.75, 45.8, 44.3].map((q): Stand => { const p = on(q); return [p[0] + .62, .4, p[2], q > 51 ? 100 : 96]; }), b => {
       const put = stood(b, {}); put('Target', 'white-trim', disc([0, 0, 0], [0, 0, 1], .33, .05, 12)); put('Target, ring', 'door-red', disc([0, 0, .05], [0, 0, 1], .21, .02, 10, false));

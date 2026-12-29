@@ -90,7 +90,7 @@ export const HOME_DOORS = { ramp: [[89.8, -46.6], [91.9, -35.8]], walls: [[92.7,
 export const LIFT: Curve = C.straight([-93, .05, 97.4], [-7.4, CREST, 97.4], 3);
 /** THE WHEEL THAT STILL TURNS, the one ride the kraken let go of: on the promenade behind the start, in a plane that runs east and west. Eight tubs hang on it, their floors `hang` under the rim; they come by just
  * over the promenade and, half a round later, level with the crest. One rolls into them from the north and out of them to the north: the shortest way back up. */
-export const BIGWHEEL = { hub: [19, 15.55, 109.6] as Point, r: 11.85, hang: 3.4, tubs: 8, every: 28, tub: [4.2, 4.4] as XZ } as const;
+export const BIGWHEEL = { hub: [19, 15.75, 109.6] as Point, r: 11.85, hang: 3.4, tubs: 8, every: 28, tub: [4.2, 4.4] as XZ } as const;
 /** THE WIRE: the Skyway's cable, one grind from the start to the ship. */
 export const POSTS: readonly Point[] = [[8.7, 25, 88.2], [17, 22.5, -13], [30, 15.4, -97], [43.4, 8.6, -140]];
 export const WIRE: Curve = { closed: false, points: POSTS.slice(1).flatMap((b, i) => { const a = POSTS[i], n = 14, sag = [4.2, 2.6, 2.2][i]; return Array.from({ length: n + (i === 2 ? 1 : 0) }, (_, k) => { const t = k / n; return [C.lerp(a[0], b[0], t), C.lerp(a[1], b[1], t) - 4 * sag * t * (1 - t), C.lerp(a[2], b[2], t)] as Point; }); }) };

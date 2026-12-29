@@ -15,7 +15,7 @@ const TABLE = [at(3.15, 4.4), at(3.1, -.4), at(3, -5)], RAMP = [at(0, -12), at(0
 const HOMEWARD = [[87, -36], [87.8, -40.5], [88.9, -45], [89, -49.4], [87.9, -53.6], [86.4, -57.4]];
 export const LINES = [
   { name: 'Down the throat, round the Winding, round the walls, onto the way home', path: [...UP, ...WALLS, [89, -1.4], [91.6, 3], [92.4, 9], [91.6, 20], [89, 35]], y: -4.6, speed: 24, seconds: 26,
-      cues: [{ do: 'pump', at: at(8.4, 3), for: 3.7 }] },
+      cues: [{ do: 'pump', at: at(8.4, 3), until: [77.2, 5.2] }] },
   { name: 'Round the crown and out at the eye', path: [at(-6.4, 9.4), at(-2, 12.6), at(4, 12.6), ...round(11.5, 38, 292, 9), at(-9.9, 6.6), at(-8.2, 11), at(-6.4, 16), at(-5, 22), at(-3, 30)],
       y: 8.5, speed: 13, seconds: 14, calm: true, cues: [{ do: 'pop', at: at(6.4, 10.2), r: 1 }, { do: 'grind', at: at(7.4, 9), for: 9, r: 1.4 }] },
   { name: 'All along the battlements', path: [at(-4, 11.8), at(1, 12.2), at(5.4, 11.2), at(8.6, 9.6), ...bend(9, 3, 6, 64, 0), ...bend(6, -6, 9, 0, -90), ...bend(-3, -7, 8, -90, -124),

@@ -200,7 +200,7 @@ if (want('backs') || want('coplanar')) {
   let s = 7; const rand = () => { s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6D2B79F5 | 0; return ((s ^ s >>> 14) >>> 0) / 4294967296; }, backs = [], flat = [];
   tris.forEach((t, i) => {
     if (!t.seen || t.again || AREA[i] < .002) return; const n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]], count = Math.min(40, Math.max(1, Math.round(AREA[i] / .8))), a = p(t.a), b = p(t.b), c = p(t.c);
-    if (t.part.solid === false && /flag|net|pennant|far-/.test(t.part.paint)) return; // (cloths are drawn from both sides, and nobody gets behind an island on the horizon)
+    if (t.part.solid === false && /^cloth-|flag|net|pennant|far-/.test(t.part.paint)) return; // (cloths are drawn from both sides, and nobody gets behind an island on the horizon)
     for (let k = 0; k < count; k++) {
       let u = count === 1 ? 1 / 3 : rand(), v = count === 1 ? 1 / 3 : rand(); if (u + v > 1) { u = 1 - u; v = 1 - v; } u = .04 + u * .88; v = .04 + v * .88; if (u + v > .96) continue;
       const q = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u + (c[j] - a[j]) * v), size = AREA[i] / count; if (!inBox(q[0], q[2])) continue;

@@ -6,6 +6,7 @@ import type { Stand, Zone } from '../../parkKit/plan';
 import { ball, beam, cutout, disc, moved } from '../../parkKit/shapes';
 import { stripe } from '../../parkKit/shore';
 import { faced, merge, section, surface, tube, type Rib, type Surface } from '../../parkKit/surfaces';
+import { net } from '../../parkKit/wave';
 import { BIGWHEEL, CREST, HILL, LIFT, SOUTH, TOWN, WALL, groundAt } from './lines';
 import { BENCH, LAMP, LAMP_DEAD, RAILING_BROKEN, RAILING_PLAIN, RAILING_POST, TELESCOPE, TICKET_BOOTH } from './props/pier';
 import { CONTROLS, DODGEM } from './props/rides';
@@ -15,17 +16,13 @@ import { M, NOSE, serpentsHead, serpentsLegs, serpentsTail } from './serpents-he
 import type { Site } from './site';
 import { RAD, dice, trestle, type XZ } from './works';
 
-// NOTE OF 15:35 FROM THE ONE WHO PUTS THE PARK TOGETHER, for whoever works on this file now (take it out when it is done). High up on your list: THE WHEEL IS THE WAY BACK UP, and whoever arrives between two tubs never gets on it.
-// Five arrivals (t = 9.5 to 11.5 s after the start, at (19 to 21, .2, 108 to 110)) failed, every one: he rolls off the ramp into the pit between two tubs, the next tub's side pushes him along to (27, .2, 110), and there he stands while tub after tub goes by; on foot the same. The line
-// 'It still works: up in the wheel' works only because it arrives in the right half second. A player arrives at any moment: he has to get on from any of them, on his board, on foot, and standing still in the pit. For instance: each tub scoops him up (a sloping lip about a metre long along
-// the leading edge of its floor, from .05 over the pit up to the floor, felt and seen: at 2.7 m/s that lifts him on), nothing upright under the floor that can push him, and the pit ends in the east where the tub can still take him, or in a ramp that leads back to the queue.
-// Prove it with twelve arrivals spread over the 3.5 s between two tubs, on the board, on foot and standing: all of them on the crest within 25 s.
-
 // THE HILL. Where everybody starts, and where everybody comes back to: the crest and the first hill, the ways up (the lift hill, and the one ride that still turns), the way down for whoever does not dare
 // (the Exit), and the promenade under all of it, where the skaters have their camp. South of the Slot nothing ever burnt: here it is only old.
 
 /** The crest: half as wide, and where it ends in the south, a hand's breadth before the wheel's tubs. */
 const HALF = 7.5, BRINK = HILL.brink, [HX, HY, HZ] = BIGWHEEL.hub, [TW, TD] = BIGWHEEL.tub, STEP = .12, BOARD = HZ - TD / 2 - STEP;
+/** How much the wheel's tubs, and the pit under them, fall towards their back (metres a metre). */
+const TIPPED = .035;
 /** The Exit's flights: between these two lines on the map, so many steps of this rise and run; their landings; and where the last of them ends in a roll-in. */
 const FLIGHT = { north: 95.3, south: 101.2, steps: 22, rise: .25, run: .5 } as const, DROP = FLIGHT.steps * FLIGHT.rise, OUT = (FLIGHT.steps - 1) * FLIGHT.run;
 const X1 = HALF + OUT, X2 = X1 + 8, X3 = X2 + OUT, X4 = 53.4, Y1 = CREST - DROP, Y2 = Y1 - DROP;
@@ -58,6 +55,9 @@ const patch = (corners: readonly Point[]): Surface => {
   for (const p of corners) { s.positions.push(...p); s.normals.push(n[0] / l, n[1] / l, n[2] / l); s.uvs.push(p[0], p[2]); }
   for (let i = 1; i + 1 < corners.length; i++) s.indices.push(0, i, i + 1); return s;
 };
+
+/** The same, whichever way round its corners go: it looks where `out` points. */
+const facing = (corners: readonly Point[], out: Point): Surface => { const s = patch(corners), [a, b, c] = s.normals; return a * out[0] + b * out[1] + c * out[2] > 0 ? s : patch([...corners].reverse()); };
 
 /** Block letters as somebody paints them with a wide brush: how wide, and each stroke by its corners, in a cell one high. */
 const GLYPHS: Readonly<Record<string, readonly [number, ...(readonly XZ[])[]]>> = (() => {
@@ -230,11 +230,20 @@ const onWheel = (deg: number, r: number, q: number): Point => [HX + Math.cos(deg
 function tub(w: Zone, i: number, x: number, y: number): void {
   // (the sixth was missing: this one the skaters made)
   const made = i === 5, coat = made ? 'ply' : (['wheel-green', 'red', 'mustard', 'navy'] as const)[i % 4], trim = made ? 'new' : 'white-trim', awning = made ? 'tarp' : coat;
-  const low = y - BIGWHEEL.hang, N = HZ - TD / 2, S = HZ + TD / 2, eave = low + 3.5, tip = low + 4.9;
-  w.box('Floor', { top: made ? 'ply' : 'deck-pale', side: trim }, [x, HZ], [TW, TD], low, low - .1);
-  w.put('Floor', trim, patch([[x - TW / 2, low - .1, N], [x + TW / 2, low - .1, N], [x + TW / 2, low - .1, S], [x - TW / 2, low - .1, S]]));
-  w.box('Back', { top: trim, side: coat }, [x, S - .07], [TW, .14], low + 1.25, low - .1);
-  for (const e of [-1, 1]) w.box('Side', { top: trim, side: coat }, [x + e * (TW / 2 - .07), HZ - .07], [.14, TD - .14], low + 1.05, low - .1);
+  const low = y - BIGWHEEL.hang, N = HZ - TD / 2, S = HZ + TD / 2, eave = low + 3.5, tip = low + 4.9, W = x - TW / 2, E = x + TW / 2;
+  // (its floor falls two degrees towards its back: a board that rolls in comes to rest there, and does not roll out again in front)
+  const f = (q: number, up = 0): number => low - TIPPED * (q - N) + up;
+  w.put('Floor', made ? 'ply' : 'deck-pale', facing([[W, f(N), N], [W, f(S), S], [E, f(S), S], [E, f(N), N]], [0, 1, 0]));
+  w.put('Floor', trim, [facing([[W, f(N, -.1), N], [W, f(S, -.1), S], [E, f(S, -.1), S], [E, f(N, -.1), N]], [0, -1, 0]), facing([[W, f(N, -.1), N], [E, f(N, -.1), N], [E, f(N), N], [W, f(N), N]], [0, 0, -1]),
+    facing([[E, f(N, -.1), N], [E, f(S, -.1), S], [E, f(S), S], [E, f(N), N]], [1, 0, 0])]);
+  w.box('Back', { top: trim, side: coat }, [x, S - .07], [TW, .14], low + 1.25, f(S, -.1), { solid: false });
+  // (the side that goes ahead has only a chain, and nobody has hooked it in)
+  { const a = W + .14, h = low + 1.05, b = S - .14, side = (u: number, way: number): Surface => facing([[u, f(N, -.1), N], [u, f(b, -.1), b], [u, h, b], [u, h, N]], [way, 0, 0]);
+    w.put('Side', coat, [side(a, 1), side(W, -1), facing([[W, f(N, -.1), N], [a, f(N, -.1), N], [a, h, N], [W, h, N]], [0, 0, -1])], SEEN); w.put('Side', trim, facing([[W, h, N], [a, h, N], [a, h, b], [W, h, b]], [0, 1, 0]), SEEN);
+    // what is felt of its three sides looks inwards: whoever stands in the pit between two tubs is not shoved along by them, the floor slides in under him and takes him up; and once he is in he does not roll out again
+    const felt = (p: Point, q: Point, way: Point): Surface => facing([p, q, [q[0], h + .2, q[2]], [p[0], h + .2, p[2]]], way);
+    w.put('Sides, felt', coat, [felt([a, f(N), N], [a, f(S), S], [1, 0, 0]), felt([a, f(b), b], [E, f(b), b], [0, 0, -1]), felt([E - .02, f(N), N], [E - .02, f(S), S], [-1, 0, 0])], { visible: false, shadow: false }); }
+  w.put('Chain', 'iron', tube(C.curve([[x + TW / 2 - .08, low + 1, N + .11], [x + TW / 2 + .02, low + .62, N + .3], [x + TW / 2 + .06, low + .16, N + .42]]), .05, 3, false), SEEN);
   const posts = [-1, 1].flatMap(e => [-1, 1].map(f => tube(C.curve([[x + e * (TW / 2 - .08), low + 1, HZ + f * (TD / 2 - .11)], [x + e * 1.6, eave + .12, HZ + f * 1.68]]), .055, 3, false)));
   w.put('Posts', 'iron', [...posts, tube(C.curve([[x, y, N - .02], [x, y, S + .02]]), .09, 4, false)], SEEN);
   // its canopy: a tent of eight strips with a scallop to each; one sees up into it
@@ -287,8 +296,19 @@ function wheel(site: Site, z: Zone): void {
   z.put('Axle', 'iron', tube(C.curve([[HX, HY, F2 - .5], [HX, HY, B2 + .5]]), .36, 8), SEEN);
   for (const e of [-1, 1]) for (const q of [F2, B2]) z.box('Wheel feet', { top: 'concrete', side: 'concrete-dark' }, [HX + e * foot, q], [1.5, 1.3], .5, -.1);
   const top = low + .1, wide = 5, near = BOARD - 5, foot0: Point = [HX - wide - 1.6, .01, BOARD], foot1: Point = [HX + wide + 1.6, .01, BOARD], edge0: Point = [HX - wide, top, BOARD], edge1: Point = [HX + wide, top, BOARD];
-  z.box('Wheel stage', { top: 'concrete', side: 'concrete-dark' }, [HX, HZ + .1], [23, TD + .44], .16, -.2);
+  // the pit they go through: its floor falls as theirs do, a hand's breadth lower, and runs out at both ends
+  const back = S + .26, pit = (q: number, up = 0): number => low - .135 - TIPPED * (q - N) + up, [w0, w1] = [HX - 11.5, HX + 11.5];
+  z.put('Wheel stage', 'concrete', facing([[w0, pit(BOARD), BOARD], [w0, pit(back), back], [w1, pit(back), back], [w1, pit(BOARD), BOARD]], [0, 1, 0]));
+  for (const [u, e] of [[w0, -1], [w1, 1]] as const) z.put('Wheel stage', 'new', facing([[u, pit(BOARD), BOARD], [u, pit(back), back], [u + e * 2, -.02, back], [u + e * 2, -.02, BOARD]], [0, 1, 0]));
+  z.put('Wheel stage, edges', 'concrete-dark', [facing([[w0, -.1, BOARD], [w1, -.1, BOARD], [w1, pit(BOARD), BOARD], [w0, pit(BOARD), BOARD]], [0, 0, -1]), facing([[w0, -.1, back], [w1, -.1, back], [w1, pit(back), back], [w0, pit(back), back]], [0, 0, 1])], SEEN);
   z.ground('Boarding ramp', 'ply', C.plot(foot0, [foot0[0], .01, near], [foot1[0], .01, near], foot1, edge1, edge0), [], { spacing: 1e3 }); z.face('Boarding ramp', 'new', C.curve([foot0, edge0, edge1, foot1]), 0, 'right');
+  // The pit: whoever is in it is taken up by the next tub, wherever he stands. In the east the floor rises as the tubs do, a hand's breadth under the edge that comes first, so nobody gets out of their reach there; behind them a
+  // fence keeps him from rolling through
+  const lee = Array.from({ length: 7 }, (_, i): XZ => { const u = 21.2 + i * .85; return [u, .015 + r - Math.sqrt(r * r - Math.max(0, u - HX - TW / 2) ** 2)]; }), n0 = BOARD + .02;
+  z.put('Pit, east', 'ply', net(lee.map(([u, h]) => [[u, pit(n0, h), n0], [u, pit(back, h), back]]), -1, (c, k) => [c * 2.4, k * .85]));
+  z.put('Pit, east side', 'new', net([lee.map(([u, h]): Point => [u, pit(n0, h), n0]), lee.map(([u]): Point => [u, .1, n0])], -1, (c, k) => [c, k]), SEEN);
+  { const [u, h] = lee[lee.length - 1]; z.put('Pit, east side', 'new', facing([[u, .1, back], [u, .1, n0], [u, pit(n0, h), n0], [u, pit(back, h), back]], [1, 0, 0]), SEEN); }
+  nailedBoards(z, 'Pit fence', [26.6, .1, back], [12.4, .1, back], 1.9, { seed: 4, wide: .5, gap: .12 });
   written(z, 'Mind the gap', 'spray-red', 'MIND THE GAP', .86, (u, v) => { const q = BOARD - .6 - (.86 - v) * 1.3; return [HX - u, C.lerp(top, .01, (BOARD - q) / 5) + .022, q]; });
   // (from the tub at its highest one rolls on to the crest)
   slab(z, 'Gangway', 'ply', 'new', HALF, FLIGHT.south, 12.4, BOARD, CREST, CREST - .05); guard(z, 'Gangway guard west', 'new', [[HALF, CREST + .8, BOARD - .14], [15.3, CREST + .74, BOARD - .14]]);
@@ -296,6 +316,12 @@ function wheel(site: Site, z: Zone): void {
   slab(z, 'Gangway, end', 'ply', 'new', 12.4, FLIGHT.south, HX + 5.5, BOARD, CREST - .05, CREST - .34);
   sheet([15, 28.5, FLIGHT.south + .3], [22.6, 28.3, FLIGHT.south + .3], 1.45, 'GET OFF')(z); beams(z, 'Sheet rope', 'timber-pale', [[[11, 28.75, FLIGHT.south + .3], [HX + 5.4, 28.2, FLIGHT.south + .3], .06]]);
   guard(z, 'Gangway guard', 'new', [[HX + 5.37, CREST + .8, FLIGHT.south + .2], [HX + 5.37, CREST + .8, BOARD - .14], [22.7, CREST + .74, BOARD - .14]]);
+  // Before that the tubs are open in front, and there is nothing there but air. So ropes hang all along their way up, from a mast to the gangway's corner: whoever pushes towards the crest too early leans on them until he is at the door
+  { const q = BOARD - .5, mast = HX + 14.6, corner = HX + 5.4; beams(z, 'Rope mast', 'timber-white', [[[mast, -.1, q], [mast - .1, CREST + 2.6, q], .3], [[mast + 2.6, -.1, q - .3], [mast, 9, q - .1], .22]], true);
+    for (const [a, b, end] of [[CREST + 2.2, CREST + 1.1, corner], [21.4, CREST + .5, corner], [16.8, CREST - .6, corner], [10.6, 13.2, HX + 1.5], [5.2, 6.6, HX + 4.6]] as const) beams(z, 'Ropes', 'timber-pale', [[[mast, a, q], [(mast + end) / 2, (a + b) / 2 - .35, q], .07], [[(mast + end) / 2, (a + b) / 2 - .35, q], [end, b, q], .07]]);
+    for (const [x, y, tip] of [[HX + 12, 17.2, -5], [HX + 9.7, 21.3, 4]] as const) { const at = (u: number, v: number, out: number): Point => [x + u * Math.cos(tip * RAD) - v * Math.sin(tip * RAD), y + u * Math.sin(tip * RAD) + v * Math.cos(tip * RAD), q + out];
+      beams(z, 'Not yet', 'ply', [[at(-1.9, .5, .1), at(1.9, .5, .1), .08, 1.15]], true); written(z, 'Not yet, letters', 'spray-red', 'NOT YET', .8, (u, v) => at(u, .1 + v, .17)); }
+    z.put('Ropes, felt', 'timber-pale', [facing([[HX + 3.9, 15, BOARD - .02], [HX + 14.4, 15, BOARD - .02], [HX + 14.4, CREST + 3, BOARD - .02], [HX + 3.9, CREST + 3, BOARD - .02]], [0, 0, 1]), facing([[HX + 5.3, 1, BOARD - .02], [HX + 14.4, 1, BOARD - .02], [HX + 14.4, 15, BOARD - .02], [HX + 5.3, 15, BOARD - .02]], [0, 0, 1])], { visible: false, shadow: false }); }
   site.props.stand(RAILING_PLAIN, ...[7, 15, 23, 31].map((x): Stand => [x, 0, 113.8, 180]), ...[6.9, 10.4, 27.8, 31.2].map((x): Stand => [x, 0, N - .3, 0]),
     ...[-5.4, -1.4, 2.6, 5.5].map((x): Stand => [x, CREST, BOARD - .45, 0]));
   // the bars that kept the queue in line are what one comes to it by
@@ -448,11 +474,12 @@ function slot(site: Site, z: Zone): void {
     written(v, 'No really, letters', 'spray-red', 'NO REALLY', .95, (u, w) => [-17.8 + u, 1.2 + w - u * .02, Q + .24]);
   });
   // the gangways' railings, one line along the top of each. One end of three of them hangs down to the boards: there one gets on to it without a jump, or is set down gently. (On the street that is the town's end,
-  // well before the wall: along its coping one grinds past them. From the one to the carousel whoever comes at speed used to come down on the pool's coping)
-  for (const [x, q, name, bent] of [[STREET.x - STREET.wide / 2 + .2, SOUTH + .3, 'Street', 1], [STREET.x + STREET.wide / 2 - .2, SOUTH + .3, 'Street, east', 1], [-51.4, SOUTH + 2.8, 'West', 0], [-42.8, SOUTH + 2.8, 'West, east', -1]] as const) {
-    const south = bent > 0, whole: readonly number[] = bent ? [south ? q : q + 3.9] : [q, q + 3.9]; site.props.stand(RAILING_PLAIN, ...whole.map((d): Stand => [x, .03, d, 90]));
-    z.rail(C.curve(!bent ? [[x, 1.8, q - 2], [x, 1.8, q + 5.9]] : south ? [[x, 1.8, q - 2], [x, 1.8, q + 1.3], [x, .34, q + 6]] : [[x, .34, q - 2], [x, 1.8, q + 2.6], [x, 1.8, q + 5.9]]), { bare: true, name: `${name} railing` });
-    if (bent) { const [a, b] = south ? [q + 1.4, q + 6.2] : [q + 2.5, q - 2.2], m = C.lerp(a, b, .55); z.put('Bent railing', 'white', [tube(C.curve([[x, 1.71, a], [x, .2, b]]), .095, 5), tube(C.curve([[x - .05, .62, a], [x - .1, .08, C.lerp(a, b, .72)]]), .06, 4)], SEEN); beams(z, 'Bent railing, post', 'wheel-green', [[[x, -.1, m], [x + .1, .98, m + (a - b) * .05], .2, .28]]); }
+  // well before the wall: along its coping one grinds past them. From the one to the carousel whoever comes at speed used to come down on the pool's coping.) The street's western one hangs down at both ends: it is one
+  // line with the counter of the duck shoot (midway.ts), whose nose begins where it ends
+  for (const [x, q, name, bent] of [[STREET.x - STREET.wide / 2 + .2, SOUTH + .3, 'Street', 2], [STREET.x + STREET.wide / 2 - .2, SOUTH + .3, 'Street, east', 1], [-51.4, SOUTH + 2.8, 'West', 0], [-42.8, SOUTH + 2.8, 'West, east', -1]] as const) {
+    const south = bent > 0, whole: readonly number[] = bent === 2 ? [] : bent ? [south ? q : q + 3.9] : [q, q + 3.9]; if (whole.length) site.props.stand(RAILING_PLAIN, ...whole.map((d): Stand => [x, .03, d, 90]));
+    z.rail(C.curve(!bent ? [[x, 1.8, q - 2], [x, 1.8, q + 5.9]] : bent === 2 ? [[x, .34, q - 2], [x, 1.8, q + 1.7], [x, 1.8, q + 2.2], [x, .34, q + 6]] : south ? [[x, 1.8, q - 2], [x, 1.8, q + 1.3], [x, .34, q + 6]] : [[x, .34, q - 2], [x, 1.8, q + 2.6], [x, 1.8, q + 5.9]]), { bare: true, name: `${name} railing` });
+    for (const [a, b] of bent === 2 ? [[q + 1.9, q + 6.2], [q + 2, q - 2.2]] : bent ? [south ? [q + 1.4, q + 6.2] : [q + 2.5, q - 2.2]] : []) { const m = C.lerp(a, b, .55); z.put('Bent railing', 'white', [tube(C.curve([[x, 1.71, a], [x, .2, b]]), .095, 5), tube(C.curve([[x - .05, .62, a], [x - .1, .08, C.lerp(a, b, .72)]]), .06, 4)], SEEN); beams(z, 'Bent railing, post', 'wheel-green', [[[x, -.1, m], [x + .1, .98, m + (a - b) * .05], .2, .28]]); }
   }
   z.wreck('Keep out', { does: 'smashes', speed: 6 }, v => {
     nailedBoards(v, 'Keep out', [15.1, 0, Q], [21.7, 0, Q], 3, { paints: ['loose-pale', 'loose'], wide: .7, gap: .06, crooked: .6, seed: 3 });

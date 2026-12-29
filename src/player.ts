@@ -12271,13 +12271,14 @@ export class Player {
     if (this.boardRules(level) && this.stepParkBoardStop(dt, input, level)) {
       // A stopped board keeps its static support, but a pickup lift can
       // arrive under the wheels without the board moving at all.
-      // (nor can it trust ground that may give way: toonWrecks.ts)
+      // (nor can it trust ground that may give way, and a tub of a wheel may slide in under it: toonWrecks.ts)
       const loose = this.groundHit?.mesh?.userData.wreck !== undefined, carried = this.conveyorCarry.lengthSq() > 0 || this.groundHit?.moverId !== undefined || loose;
-      if (carried || (!legacySupportReplay() && level.pickupLifts.some(lift => lift.ready(this.pos, STAIR_RISE)))) {
+      const lifted = !carried && level.toonPark?.wrecks?.comesUnder(this.pos, STAIR_RISE) === true;
+      if (carried || lifted || (!legacySupportReplay() && level.pickupLifts.some(lift => lift.ready(this.pos, STAIR_RISE)))) {
         const hit = this.queryGround(level);
         if (hit && hit.y >= this.pos.y - (loose ? .3 : 1.4) && hit.y <= this.pos.y + STAIR_RISE) {
           if (!carried) {
-            if (!isPickupLift(hit) || hit.y <= this.pos.y) return;
+            if (!lifted && !isPickupLift(hit) || hit.y <= this.pos.y) return;
             this.stepRenderOffsetY = this.pos.y - hit.y;
           }
           this.pos.y = hit.y;

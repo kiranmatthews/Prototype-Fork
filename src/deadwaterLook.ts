@@ -60,7 +60,7 @@ const paints: Record<string, ToonLook> = {
   bulb: { flat: '#ffe7ab', glow: '#ffbe52', power: 1.5 }, 'bulb-red': { flat: '#ff9a78', glow: '#ff4a26', power: 1.2 }, 'bulb-green': { flat: '#b6ffcf', glow: '#46ff97', power: 1.1 }, 'bulb-dead': smooth('#8f8a80'), lamp: { flat: '#ffe3a6', glow: '#ffb94a', power: 1.3 }, ghost: { flat: '#8dffba', glow: '#37f58c', power: 1.4 }, glass: smooth('#3f5a66'), 'glass-dark': smooth('#2f3f4b'), 'glass-warm': { flat: '#ffcf86', glow: '#ff9d3a', power: .55 },
   water: { flat: '#3f8583', water: true },
   // ---- the shore, and what is only seen from afar
-  sand: plain('#d9bb8f'), 'wet-sand': plain('#a8896a'), rock: { colour: '#7f7478', facets: true }, 'rock-dark': { colour: '#5f565e', facets: true }, cliff: { colour: '#6e6472', facets: true }, grass: plain('#8a8a52'), 'grass-dark': plain('#67683f'), hill: { colour: '#7a7650', facets: true }, 'hill-dark': { colour: '#5a5850', facets: true },
+  sand: since(plain('#d9bb8f')), 'wet-sand': since(plain('#a8896a')), /* (sand does not char, and the tide has washed it since) */ rock: { colour: '#7f7478', facets: true }, 'rock-dark': { colour: '#5f565e', facets: true }, cliff: { colour: '#6e6472', facets: true }, grass: plain('#8a8a52'), 'grass-dark': plain('#67683f'), hill: { colour: '#7a7650', facets: true }, 'hill-dark': { colour: '#5a5850', facets: true },
   'far-near': smooth('#8a6f86'), 'far-blue': smooth('#a5839a'), 'far-haze': smooth('#c59b9d'), 'far-window': { flat: '#ffd08a', glow: '#ff9a3c', power: .7 }, house: plain('#b7a08e', { grime: .3 }), 'house-pale': plain('#cbb7a0', { grime: .3 }), 'house-rose': plain('#b98577', { grime: .3 }), 'house-roof': { colour: '#6d5057', slab: [.45, 9], line: .05, dark: .22 }, shutter: since(smooth('#5b6f72')),
 };
 

@@ -684,7 +684,7 @@ function trifles(z: Zone, site: Site): void {
   site.props.stand(GULL, [perch[0], 2.32, perch[1], 70], [BOARD.x - 1.62, 1.8, 37.6, 70], [-26.6, .02, 2.6, 130], [5.1, deckY(5.1, -39.4), -39.4, 215], [6.4, deckY(6.4, -42.2) + 1.93, -42.36, 160], [-44.2, .02, 24.6, 100]);
   site.props.stand(GULL_CROSS, [2.2, .02, -12.4, 160], [-22.6, .02, -27.6, 200]);
   // THE LIFEGUARD, on the point between the wheel's arm and the long one. He is on duty
-  site.props.stand(GUARD_CHAIR, [-17.3, 0, -15.6, 168]); site.props.stand(GULL, [-17.25, 2.98, -15.35, 160, 1.25]);
+  site.props.stand(GUARD_CHAIR, [-12.1, 0, -14.6, 168]); site.props.stand(GULL, [-12.05, 2.98, -14.35, 160, 1.25]);
   // what grows in the cracks
   const low = [[-14.9, -7.1, 0, 1], [-11.3, .3, 80, .8], [17.5, -2.6, 200, .9], [-30.6, 57.8, 30, .9], [31.6, 57.4, 120, 1.1], [50.8, 27.2, 60, 1], [-42.4, -30.6, 90, .8]];
   const high = [

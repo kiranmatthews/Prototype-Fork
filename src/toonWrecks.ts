@@ -34,6 +34,8 @@ const CLEARED = 4.6, RAISED = 1.15, STOOD_UP = 2.4;
 const AWAY = 11;
 /** How high his head is over his wheels; how long what has knocked him down lets him be (seconds); from how far off the eyes follow him (metres). */
 const TALL = 2.4, SPARED = 3.2, WATCHED = 90;
+/** For how long what slams stirs before it is lifted again (seconds; less if it lies there only briefly). */
+const STIRS = .8;
 /** A steady scatter: the same piece always falls the same way. */
 const scatter = (n: number): number => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const ease = (t: number): number => { const s = THREE.MathUtils.clamp(t, 0, 1); return s * s * (3 - 2 * s); };
@@ -211,10 +213,11 @@ export class ToonWrecks {
     const corners = new THREE.BufferGeometry(); corners.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); corners.setIndex(index);
     // (smooth along a slope, sharp round an edge: the board lies by these)
     const geometry = toCreasedNormals(corners, 30 * RAD); corners.dispose(); geometry.computeBoundingBox(); geometry.computeBoundingSphere(); computeBoundsTree.call(geometry);
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, visible: false })); mesh.raycast = acceleratedRaycast; mesh.name = `${thing.name}${at ? ' (standing)' : ''}`;
+    // (the walls of a tub stop nobody from behind: so whoever stands in the way of one comes in through its side, and stays in)
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: thing.rule.does === 'circles' ? THREE.FrontSide : THREE.DoubleSide, visible: false })); mesh.raycast = acceleratedRaycast; mesh.name = `${thing.name}${at ? ' (standing)' : ''}`;
     if (moves) { mesh.position.copy(thing.pivot); mesh.updateMatrixWorld(true); }
-    // (`unsafe`: nobody is ever put back on it. Whoever fell with it would fall again)
-    mesh.userData = { authoredGround: true, solidSides: true, smoothCollision: true, vert: false, edgeGrinding: false, solidDynamic: moves, wreck: thing.index, unsafe: true, sweptLanding: !moves, surfaceName: [...areas].reduce((a, b) => b[1] > a[1] ? b : a, ['', 0])[0] || undefined };
+    // (`unsafe`: nobody is ever put back on it. Whoever fell with it would fall again. `bursts`: the camera does not count on it when it looks ahead)
+    mesh.userData = { authoredGround: true, bursts: thing.rule.does === 'smashes', solidSides: true, smoothCollision: true, vert: false, edgeGrinding: false, solidDynamic: moves, wreck: thing.index, unsafe: true, sweptLanding: !moves, surfaceName: [...areas].reduce((a, b) => b[1] > a[1] ? b : a, ['', 0])[0] || undefined };
     this.owned.push(geometry, mesh.material as THREE.Material); return { mesh, on: true };
   }
 
@@ -247,6 +250,10 @@ export class ToonWrecks {
   // ---- what the player tells it, and asks ---------------------------------------------------------------------------
   /** He stands or rolls on this body (every step he does). */
   stood(mesh: THREE.Object3D, at: THREE.Vector3): void { const thing = this.things[mesh.userData.wreck as number]; if (thing) this.touched(thing, at); }
+  /** Does the floor of something that moves come in under one who stands still here, no higher than `step`? (A board at rest does not look what is under it by itself: player.ts.) */
+  comesUnder(at: THREE.Vector3, step: number): boolean {
+    return this.things.some(({ mover, own }) => mover && own.distanceToPoint(spot.copy(at).sub(mover.mesh.position).applyQuaternion(turn.copy(mover.mesh.quaternion).invert())) < step);
+  }
   /** He grinds this line. */
   ground(rail: Rail, at: THREE.Vector3): void { const thing = this.rails.get(rail); if (thing) this.touched(thing, at); }
   private touched(thing: WreckThing, at: THREE.Vector3): void {
@@ -334,7 +341,7 @@ export class ToonWrecks {
     switch (rule.does) {
       case 'gives': case 'smashes': return this.stepLoose(thing, dt, rider);
       case 'topples': return this.stepTower(thing, dt, rider);
-      case 'slams': return this.stepSlam(thing);
+      case 'slams': return this.stepSlam(thing, dt);
       case 'turns': { spot.copy(thing.pivot); turn.setFromAxisAngle(about.set(...(rule.axis ?? [0, 1, 0]) as [number, number, number]).normalize().applyQuaternion(thing.turn), rule.speed * RAD * this.time % (Math.PI * 2)); return this.set(thing, spot, turn); }
       case 'circles': { about.set(...rule.hub as [number, number, number]).applyQuaternion(thing.turn); spot.copy(thing.pivot).add(about); turn.setFromAxisAngle(toward.set(...(rule.axis ?? [0, 0, 1]) as [number, number, number]).normalize().applyQuaternion(thing.turn), (this.time - (rule.late ?? 0)) / rule.every * Math.PI * 2); spot.sub(about.applyQuaternion(turn)); return this.set(thing, spot, turn.identity()); }
       case 'swings': { this.swing(thing, spot, turn); return this.set(thing, spot, turn); }
@@ -417,16 +424,18 @@ export class ToonWrecks {
   // what comes down and stays down
   private stepTower(thing: WreckThing, dt: number, rider: THREE.Vector3): void {
     const { rule } = thing; if (rule.does !== 'topples') return; const { hold = .6, seconds = 1.1, back = 40 } = rule;
-    if (thing.state === 'whole') { if (!this.within(thing, rider)) return; thing.state = 'creaking'; thing.t = 0; this.sound('crunch', thing.pivot, .7, .5); this.dust(thing.pivot, 2, 5, 'wood'); return; }
-    if (thing.state === 'creaking') { this.pose(thing, .04 + .07 * Math.min(1, thing.t / Math.max(.01, hold))); if (thing.t < hold) return; thing.state = 'falling'; thing.t = 0; this.put(thing.upright, false); this.sound('woosh', thing.pivot, .9, .5); }
+    // (a sheet of wood claps, a wall thunders; and it is heard from where it will lie, not from its hinge, which may be far off)
+    const big = THREE.MathUtils.clamp((thing.box.min.distanceTo(thing.box.max) - 2) / 8, 0, 1), near = (): THREE.Vector3 => thing.box.clampPoint(rider, spot);
+    if (thing.state === 'whole') { if (!this.within(thing, rider)) return; thing.state = 'creaking'; thing.t = 0; this.sound('crunch', near(), .3 + .4 * big, .8 - .3 * big); this.dust(thing.pivot, 2, 5, 'wood'); return; }
+    if (thing.state === 'creaking') { this.pose(thing, .04 + .07 * Math.min(1, thing.t / Math.max(.01, hold))); if (thing.t < hold) return; thing.state = 'falling'; thing.t = 0; this.put(thing.upright, false); this.sound('woosh', near(), .4 + .5 * big, .8 - .3 * big); }
     if (thing.state === 'falling') {
       const k = Math.min(1, thing.t / seconds); thing.amount = 1 - k ** 2.3; this.pose(thing); if (k < 1) return;
-      thing.state = 'lying'; thing.t = 0; thing.amount = 0; this.pose(thing); this.put(thing.solid, true); this.hold(thing, true); this.quake(1, thing.pivot); this.sound('tntBoom', thing.pivot, .5, .6); this.sound('crunch', thing.pivot, 1, .45);
-      thing.box.getCenter(spot); const size = thing.box.getSize(new V()); for (let i = 0; i < 9; i++) this.dust(about.set(spot.x + (scatter(i) - .5) * size.x, thing.box.min.y + .3, spot.z + (scatter(i + 20) - .5) * size.z), 5, 6, 'wood'); return;
+      thing.state = 'lying'; thing.t = 0; thing.amount = 0; this.pose(thing); this.put(thing.solid, true); this.hold(thing, true); this.quake(big, near()); this.sound('tntBoom', near(), .5 * big, .6); this.sound('crunch', near(), .4 + .6 * big, .8 - .35 * big);
+      const size = thing.box.getSize(new V()); thing.box.getCenter(spot); for (let i = 0; i < 3 + 6 * big; i++) this.dust(about.set(spot.x + (scatter(i) - .5) * size.x, thing.box.min.y + .3, spot.z + (scatter(i + 20) - .5) * size.z), 5, 6, 'wood'); return;
     }
     if (thing.state === 'lying') {
       if (thing.t < .4) thing.amount = .012 * Math.sin(Math.PI * thing.t / .4) * (1 - thing.t / .4); else thing.amount = 0; this.pose(thing);
-      if (thing.t < back || !this.away(thing, rider, AWAY + 5)) return; thing.state = 'rising'; thing.t = 0; this.put(thing.solid, false); this.hold(thing, false); this.sound('woosh', thing.pivot, .5, .5);
+      if (thing.t < back || !this.away(thing, rider, AWAY + 5)) return; thing.state = 'rising'; thing.t = 0; this.put(thing.solid, false); this.hold(thing, false); this.sound('woosh', near(), .5 * big, .5);
     }
     if (thing.state === 'rising') { const k = thing.t / STOOD_UP; thing.ghost = k < .85 ? .82 : .82 * Math.max(0, (1 - k) / .15); thing.amount = ease(k); this.pose(thing); if (k >= 1) this.stand(thing); }
     void dt;
@@ -439,7 +448,7 @@ export class ToonWrecks {
   }
 
   // what comes down on a beat, and is drawn up again
-  private stepSlam(thing: WreckThing): void {
+  private stepSlam(thing: WreckThing, dt: number): void {
     const { rule } = thing; if (rule.does !== 'slams') return; const { beat, warn: WIND = .75, fall: DROP = .2 } = rule, p = this.round(beat), left = beat.every - p, UPWARD = Math.min(rule.lift ?? 1.5, (beat.every - beat.on) * .45);
     let amount = 1, state: WreckState = 'whole';
     if (p < beat.on) { amount = 0; state = 'lying'; if (p < .3) amount = .02 * Math.sin(Math.PI * p / .3); }
@@ -449,6 +458,10 @@ export class ToonWrecks {
     if (state === 'lying' && thing.state === 'falling') { const size = thing.box.getSize(new V()), big = Math.min(1, Math.max(size.x, size.z) / 24); this.quake(.55 + .45 * big, thing.box.clampPoint(this.level.playerPos, spot)); this.sound('crunch', spot, .9, .5 - .1 * big); if (big > .8) this.sound('tntBoom', spot, .4, .6); thing.box.getCenter(spot); for (let i = 0; i < 5 + 6 * big; i++) this.dust(about.set(spot.x + (scatter(i) - .5) * size.x * .8, thing.box.min.y + .2, spot.z + (scatter(i + 20) - .5) * size.z * .8), 4, 5, 'wood'); }
     if (state === 'creaking' && thing.state !== 'creaking') this.sound('bridgeStepRight', thing.pivot, .8, .5);
     thing.state = state; thing.amount = amount; this.poseOf(thing, spot, turn); this.set(thing, spot.clone(), turn.clone());
+    // (it stirs before it is lifted: whoever is on it feels that it is about to go. Only the picture does: nobody is shaken off)
+    const rest = beat.on - p, stirs = Math.min(STIRS, beat.on * .3); if (state !== 'lying' || rest > stirs || !thing.mesh) return;
+    if (rest + dt > stirs) this.sound('bridgeStepLeft', thing.box.clampPoint(this.level.playerPos, spot), .8, .45);
+    thing.mesh.position.y += Math.abs(Math.sin(this.time * 41)) * .05 * (1 - rest / stirs);
   }
 
   // what looks at him
