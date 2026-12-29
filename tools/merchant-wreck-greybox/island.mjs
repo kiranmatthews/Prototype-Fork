@@ -139,6 +139,17 @@ export function strand(d) {
   }
 }
 
+// Two broken pieces of the island catch the daylight at the base of
+// the shafts. Keep the lane between their palms open to the black sail.
+export function lagoon(d) {
+  cay(d,[-28,-352],7.8,2.36,371,{beach:true});
+  cay(d,[-36,-356],5.3,6.2,372,{growth:false});
+  cay(d,[29,-379],9.62,5.58,373);
+  cay(d,[22,-368],4.56,.76,374,{beach:true,growth:false});
+  cay(d,[-36,-442],11.25,1.5,375,{beach:true});
+  cay(d,[48,-454],10.8,7.26,376,{growth:false});
+}
+
 export function islands(d) {
   d.scene(24,'Last light on the reef');
   for(const [i,[s,u,w,h]] of [[51,48,21,54],[85,-45,21,48],[127,54,25,68],[203,-49,22,70],[226,55,29,66],

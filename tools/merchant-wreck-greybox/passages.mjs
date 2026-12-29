@@ -149,18 +149,23 @@ export function carve({reset,tick,p,l}) {
 }
 
 // Run from the bell at the pool, jump the channel and climb the real
-// angled net. The first four releases use the heights and holds that a
-// player tried here. Keep that input through landing on both controllers.
+// angled net. Test Up, diagonals, screen Right, a part-deflected stick
+// and a direction that arrives just after letting go of the jump.
 export function lookout({reset,tick,p,l}) {
   const net = l.ladders.find(a => a.rigging);
   const top = net.anchor.y;
+  const releases = [
+    [2.27,12,1],[1.83,13,1],[2.02,9,1],[1.21,9,1],[1.75,6,0],[1.83,13,-1],
+    [1.77,32,1,0],[1.71,27,1,0],[1.97,8,1,0],[1.83,13,.74,.12],
+    [1.77,24,1,0,1],[1.77,24,1,0,4],[1.42,10,1,0,-3],
+  ];
   for (const board of [false,true]) {
     let landed = 0, nearest = Infinity;
-    for (const [depth,hold,side] of [[2.27,12,1],[1.83,13,1],[2.02,9,1],[1.21,9,1],[1.75,6,0],[1.83,13,-1]]) {
+    for (const [depth,hold,x,y=1,late=0] of releases) {
       for (const u of [-1.3,0,1.3]) {
         reset(position(grotto,379,u,3.28));
         let caught = false, charge = 0, crossed = false;
-        const tag = JSON.stringify({board,depth,hold,side,u});
+        const tag = JSON.stringify({board,depth,hold,x,y,late,u});
         for (let i=0; i<480; i++) {
           const s = survey(grotto,p.pos).s;
           if (!caught && p.ladderGrip) {
@@ -170,7 +175,11 @@ export function lookout({reset,tick,p,l}) {
           }
           if (!caught) tick({x:1, jump:(board || s>=389.48) && s<390.33});
           else if (!charge && (p.ladderGrip?.mount < 1 || p.pos.y < top-depth-.01)) tick({y:1});
-          else tick({x:side,y:1,jump:++charge<=hold});
+          else {
+            const jump = ++charge<=hold;
+            const neutral = late>0 ? charge<=hold+late : late<0 && charge>hold+late;
+            tick(neutral ? {jump} : {x,y,jump});
+          }
           assert(!p.isBailing && p.state!=='dead' && p.state!=='hang',tag);
           if (charge<=hold) continue;
           const along = p.pos.clone().sub(net.anchor).dot(net.out);
@@ -189,7 +198,33 @@ export function lookout({reset,tick,p,l}) {
       }
     }
     console.log(board?'Mounted':'On foot',landed,'jumps over the yard, nearest landing',nearest.toFixed(2),'m');
-    assert.equal(landed,18);
+    assert.equal(landed,releases.length*3);
+
+    // The low hold is deliberately beyond the reach of a full jump.
+    // Right arrives a tick after the first release, then centres three
+    // ticks before the second. Regrip higher and take the same board over.
+    reset(position(grotto,379,0,3.28));
+    for(let i=0;i<230 && !p.ladderGrip;i++){
+      const s=survey(grotto,p.pos).s;
+      tick({x:1,jump:(board || s>=389.48) && s<390.33});
+    }
+    assert.equal(p.heldLadder,net);
+    for(let i=0;i<20;i++)tick({});
+    for(let i=0;i<100 && Math.abs(top-p.pos.y-2.95)>.04;i++)tick({y:Math.sign(top-p.pos.y-2.95)});
+    const low=p.pos.y;
+    assert(Math.abs(top-low-2.95)<.05);
+    for(let i=0;i<34;i++)tick({jump:true});
+    tick({});
+    for(let i=0;i<60 && !p.ladderGrip;i++){
+      tick({x:1});
+      assert(p.pos.clone().sub(net.anchor).dot(net.out)>0 && p.pos.y<top,'went through the web');
+    }
+    assert(p.heldLadder===net && p.ladderGrip.board===board && p.pos.y>low+net.pitch,'higher hold');
+    for(let i=0;i<8;i++)tick({x:1});
+    for(let i=0;i<10;i++)tick({x:i<7?1:0,jump:true});
+    tick({});
+    for(let i=0;i<55 && !p.grounded;i++)tick({});
+    assert(p.grounded && p.freeSkate===board && p.pos.clone().sub(net.anchor).dot(net.out)<-.32,'second release');
   }
 }
 

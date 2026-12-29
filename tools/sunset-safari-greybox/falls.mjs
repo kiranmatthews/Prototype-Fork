@@ -1,21 +1,23 @@
 import { C } from './kit.mjs';
 
 function rideHome(k) {
-  const { scene, water, ribbon, stripe, trail, add, yaw, row, rail, stack, cp } = k;
+  const { scene, water, ribbon, stripe, trail, row, rail, stack, cp } = k;
   scene(18, 'The last run of the sun');
   const skate = { color: C.ground, side: C.ledge, line: C.rim, sweptLanding: true, depth: 6.2, ds: 2 };
   // This high channel ends well before the first ford. The next
   // stretch shares XZ with the start, so use shallow reset volumes there.
   water(2002, 2163, 28, 57);
-  ribbon('Backlit limb', [[1996, 62.3, -10.4, 10.7], [2009, 62.3, -10.75, 11.2], [2020, 60.6, -11, 11.85, -.12],
+  // Pick up speed as soon as the crown widens, then roll flat across
+  // the fallen bark. Lean the long left wall up out of that first dip.
+  ribbon('Backlit limb', [[1996, 62.3, -10.4, 10.7], [2000, 61.94, -10.35, 10.15],
+    [2006.8, 59.65, -9.35, 9.8], [2014, 59.65, -9.8, 10.25], [2020, 59.2, -11, 11.85, -.12],
     [2034, 56.5, -12.2, 13.1, -.26], [2047, 54.2, -12.8, 11.2, -.19],
     [2051.5, 54.15, -12.65, 15.6, -.13]], skate);
   // Split a single bank across its width. Match the height and cross
   // slope on both halves so a fast deck cannot hit a vertical seam.
   ribbon('Top of the cut', [[2051.5, 54.644, -12.65, 8, -.13],
     [2058, 54.2, -12.5, 9.4, -.045], [2068, 55.95, -10.2, 9.2]], { ...skate, openFront: true });
-  add('speedpad', 'Ride the last light', 2002, 62.34, 0, { yaw: yaw(2002), s: [21, .2, 4], boards: true, speed: 23, cycle: 1.33 });
-  row('On the ridge', 2010.2, 62.2, 0, 4);
+  row('On the ridge', 2010.2, 59.65, 0, 4);
   stripe(2068, 55.95, -.5, 19.2, C.orange, .94);
   // The low bank peels away first. It dives beneath the raised landing
   // and meets the far end of the opposite bank after the turn.
@@ -36,15 +38,18 @@ function rideHome(k) {
   rail('Whisker', hair);
   for (const [s, y, u] of hair) k.fruit(s, y + 1, u);
   stack('The lower cut', 2073.3, 47.2, 12.25, 3, 'life');
-  trail([1995.3, 63.2], [2007, 63.2], [2018, 61.65], [2027, 59.8, 2.35], [2037, 56.7, 3.4],
+  trail([1995.3, 63.2], [2005.55, 61], [2018, 60.12], [2027, 59.8, 2.35], [2037, 56.7, 3.4],
     [2047, 55.1, .15], [2057, 55.1, -1.25], [2064.5, 56.3, -1.75], [2069, 58.3, -1.9],
     [2074.3, 59.1, -1.95], [2080, 56.9, .25], [2088, 52.6, 3.2],
     [2100, 49.15, 2.55], [2111, 46.93, .4], [2121, 46.3], [2131, 46.3]);
   trail([2044, 54.3, 7.35], [2052, 53.75, 10.6], [2061.4, 51.7, 12.5], [2082, 46.8, 15.45],
     [2093, 45.4, 15.95], [2105, 44.6, 15.15], [2117, 46, 10.2]);
-  ribbon('Tail brush', [[2135, 45.4, -10.6, 10.3], [2147, 45.4, -9.5, 9.7],
-    [2156, 45.4, -7.7, 8.8]], { ...skate, edges: false });
-  cp(2147, 45.4);
+  // A counter-slope spends the speed from the cut. At the top a
+  // twist to the left reveals the first little foothold on the tail.
+  ribbon('Tail brush', [[2135, 45.4, -10.6, 10.3], [2139, 45.94, -10, 10.35],
+    [2145, 48.1, -9.45, 9.85], [2150, 48.1, -8.55, 8.6],
+    [2156, 47.15, -7.7, 5.6, .14]], { ...skate, edges: false });
+  cp(2147, 48.1);
 }
 
 function sunback(k) {
@@ -53,7 +58,7 @@ function sunback(k) {
   for (let s = 2159; s <= 2279; s += 24)
     add('pit', 'Below the back', s, 27.3, 0, { s: [64, 1, 31], yaw: yaw(s), invisible: true });
   const rock = { color: C.ground, side: C.ledge, depth: 5.4 };
-  ribbon('Tail', [[2156, 45.4, -7.7, 8.8], [2163, 44.25, -6.5, 2.7],
+  ribbon('Tail', [[2156, 47.15, -7.7, 5.6, .14], [2163, 44.85, -7.45, 1.2, .09],
     [2171, 42.65, -9.1, -3.5], [2179, 42.65, -9.15, -2.75]], { ...rock, color: C.rim, depth: 2.35 });
   stripe(2179, 42.65, -5.95, 6);
   crumble('Loose scales', 2184.4, 43.15, -3.1, 6.6, 5.7, .74);
@@ -62,7 +67,7 @@ function sunback(k) {
   ribbon('Spine', [[2200.35, 43.95, -.73, 7.85], [2206, 44.85, -3, 9.4], [2214, 44.85, -8.7, 10.65],
     [2225, 44.85, -10, 8.8]], rock);
   foe('Sunbird', 'airlane', 2209.4, 46.4, 2.85, 2.6, 2.7, { aloft: true, yaw: yaw(2209.4), wake: 14 });
-  trail([2153, 46.3, -.2], [2161, 45.55, -1.2], [2168.5, 44, -5.35], [2176, 43.55, -6],
+  trail([2153, 48.53, -.2], [2161, 46.47, -1.2], [2168.5, 44, -5.35], [2176, 43.55, -6],
     [2180.3, 45.95, -5.3], [2184.4, 44.05, -3.1], [2189, 46.3, -.45],
     [2198.65, 47, 2.75], [2204.8, 45.55, 3.65], [2213, 45.75, .55]);
   cp(2216, 44.85, -.85);
@@ -124,8 +129,12 @@ function tusks(k) {
   water(2278, 2356, -9.5, 56);
   // Leave deep water under both landings. Roll out almost flush with
   // the surface so a paddleboard can keep moving towards the gate.
-  pool('The sun pool', [[2282, -11, 12], [2296, -17, 16.4], [2307, -19, 19],
+  const sunPool = pool('The sun pool', [[2282, -11, 12], [2296, -17, 16.4], [2307, -19, 19],
     [2319, -17.6, 17.55], [2322, -17.6, 17.1], [2328.25, -13.75, 13.9, -1.18], [2333, -10.6, 11]], -.75, 2322, -.48);
+  // A swimmer following the dive through the rings passes the last
+  // two boxes before the shallows. The tusk lines land on either side.
+  sunPool.afloat('In the sun pool', [2321.25, 1.55]);
+  sunPool.afloat('In the sun pool', [2323.15, .45]);
   ribbon('Sunset Safari', [[2333, -.48, -10.6, 11], [2340, -.48, -9.6, 10.5], [2350, -.48, -10, 10]],
     { base: -11, color: C.ground, side: C.stone });
   trail([2319, -2.15], [2324, -1.06], [2328, -.84], [2332, .14], [2336, .42]);

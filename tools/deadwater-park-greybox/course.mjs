@@ -1,6 +1,7 @@
 // The water park is laid out in metres down the centre of the flume (s), right
 // of it (u) and height above datum (y). The editor gets ordinary components.
 import { Course, Relief, n2, rad, range, slim } from '../ripcord-river-greybox/kit.mjs';
+import { SWITCH_OFFSET, switchPedestal } from '../../src/levels/rail-switch.ts';
 import { loopPoint } from './track.mjs';
 import { plan, elevation, side, summit, hoops, gate } from './path.mjs';
 
@@ -141,12 +142,12 @@ export class Park extends Course {
   pack(nm, s, u, columns, { base = s => this.y(s), ...opts } = {}) {
     for (const h of columns) {
       this.stack(nm, s, u, h, { y: base(s), ...opts });
-      const [x, z] = plan.world(s, u);
+      const [x, z] = this.plan.world(s, u);
       let a = s,
         b = s + 2;
       for (let i = 0; i < 12; i++) {
         const m = (a + b) / 2,
-          [X, Z] = plan.world(m, u);
+          [X, Z] = this.plan.world(m, u);
         if (Math.max(Math.abs(x - X), Math.abs(z - Z)) < BOX) a = m;
         else b = m;
       }
@@ -165,6 +166,11 @@ export class Park extends Course {
       range(a, b, 2).map(s => this.p(s, value(u, s), 0, value(y, s))),
       { color: P.gold, wobble: 0.32, ...opts }
     );
+  }
+  railSwitch(nm, s, bar, y, grp, floor = s => this.y(s)) {
+    const u = bar - SWITCH_OFFSET.diagonal;
+    this.put(switchPedestal(nm, this.p(s, u, 0, y), floor(s, u) - 0.1, this.yaw(s), P.gold, P.rust));
+    this.thing('crate', nm, s, u, y, { grp, kind: 'bang' });
   }
   cue(s, { y = this.y(s), u = 0, w = 32, h = 35, d = 6 } = {}) {
     return { by: 'runner', zone: [...this.p(s, u, 0, y), w, h, d, this.yaw(s)] };

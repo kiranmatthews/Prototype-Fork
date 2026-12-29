@@ -227,10 +227,11 @@ export class DownhillSound {
     const rolls = wheels * (1 - .88 * smooth(.1, .8, depth));
     m.roll = .16 * rolls * smooth(5, 24, v);
     m.rollPitch = 170 + v * 13;
-    m.hum = .5 * rolls * smooth(8, 26, v);
+    const surface = run.road.data.surface, dirt = surface === 'dirt';
+    m.hum = (surface ? .16 : .5) * rolls * smooth(8, 26, v);
     m.humPitch = 52 + v * 9.4;
     // The joints of the road go by under them, and closer together the faster he is: that is how the ear counts speed.
-    const laid = wheels ? Math.floor(run.spot.s / JOINT) : -1;
+    const laid = wheels && !surface ? Math.floor(run.spot.s / JOINT) : -1;
     if (laid !== this.laid && laid >= 0 && this.laid >= 0 && v > 3) {
       const loud = 1.9 * smooth(3, 24, v) * (1 - .4 * depth);
       this.voices!.knock(now, loud);
@@ -253,7 +254,7 @@ export class DownhillSound {
     m.rattle = .5 * nerves;
     m.rattlePitch = 10.5 + 9 * nerves;
     const off = smooth(-.42, .05, Math.abs(run.spot.u) - run.halfWidth) * wheels * smooth(3, 14, v);
-    m.gravel = .34 * off;
+    m.gravel = surface === 'cloud' ? 0 : Math.max(.34 * off, dirt ? (.12 + .12 * depth) * wheels * smooth(3, 18, v) : 0);
     m.gravelPace = .75 + v / 45;
   }
 

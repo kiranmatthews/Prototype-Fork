@@ -54,6 +54,8 @@ export function reflex(p, level, want, mind) {
   const place = c => c.mesh?.position ?? c.pos ?? c.group?.position;
   if (level.crates.some(c => c.alive && !c.pending && (c.tnt || c.nitro) && met(c.box, [0, 0, 0], 22))) return want;
   let now = level.enemies.some(e => { if (!e.alive || !e.spinKill) return false; const to = mind.foes.get(e), from = went.get(e) ?? to; return met(e.box, [to.x - from.x, to.y - from.y, to.z - from.z], SPIN.soon); });
+  if (!now && p.state === 'grind')
+    now = level.crates.some(c => c.bang && !c.bangUsed && met(c.box, [0, 0, 0], SPIN.soon));
   if (!now && p.grounded && !p.freeSkate && p.state === 'ride' && !want.jump && (want.x || want.y)) {
     const wx = want.x ?? 0, wz = -(want.y ?? 0), l = Math.hypot(wx, wz), far = 1.8 + Math.hypot(v[0], v[2]) * 7;
     const ahead = c => { const q = place(c); if (!q || Math.abs(q.y - p.pos.y) > 1.4) return false; const dx = q.x - p.pos.x, dz = q.z - p.pos.z, on = (dx * wx + dz * wz) / l; return on > .3 && on < far && Math.abs(dx * wz - dz * wx) / l < 1; };

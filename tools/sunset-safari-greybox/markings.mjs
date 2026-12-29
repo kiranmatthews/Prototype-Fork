@@ -40,53 +40,6 @@ export function markings(k) {
   function flash(body, s, y, u, w, color, slope = 0, lean = 0) {
     chevron(body, (ds, du) => p(s + ds, y + .044 + ds * slope, u + du + ds * lean), w, color);
   }
-  // Print the choice directly under the two lines of fruit. Paired
-  // soles lead to precision landings, gold decks to the fast banks.
-  // Keep the last few metres around a lip clear for the jump marks.
-  function tracks(s, name, board, feet) {
-    const b = paint('Tracks on the clay'), at = surface(name);
-    // Small convex stencils, pitched to sit on the approach.
-    function print(u, ds, side, outline, color, layer = 0, lean = 0) {
-      const vertices = outline.map(([x, z]) => {
-        const d = ds + z;
-        return at(s + d, u + side + x + z * lean, .047 + layer * .014);
-      });
-      const indices = [];
-      for (let j = 2; j < vertices.length; j++) indices.push(0, j - 1, j);
-      b.add(vertices, indices, color);
-    }
-    if (board !== null) {
-      const deck = [[-.61,-1.28],[-.37,-1.59],[.37,-1.59],[.61,-1.28],
-        [.61,1.28],[.36,1.59],[-.36,1.59],[-.61,1.28]];
-      for (const i of [-1, 1]) for (const j of [-1, 1])
-        print(board, .91 * i, .76 * j, [[-.19,-.3],[.19,-.3],[.19,.3],[-.19,.3]], C.deep);
-      print(board, 0, 0, deck, C.deep, 1);
-      print(board, 0, 0, deck.map(([a, z]) => [a * .74, z * .892]), C.gold, 2);
-      for (const j of [-1, 1]) for (const z of [-.42,.22])
-        print(board, z, 0, [[0,.36],[j*.46,0],[j*.46,-.3],[0,.04]], C.deep, 3);
-    }
-    if (feet !== null) for (const d of [-1, 1]) {
-      const sole = (points, color, layer) => print(feet, d * .66, d * .52,
-        points.map(([x, z]) => [x * d, z]), color, layer, d * .15);
-      sole([[-.3,-.22],[.37,-.22],[.5,.35],[.36,.79],[-.04,1],[-.4,.8],[-.48,.4]], C.deep);
-      sole([[-.31,-.37],[.36,-.37],[.34,-.81],[.1,-.99],[-.25,-.87]], C.deep);
-      for (const z of [.04,.39]) sole([[-.28,z],[.29,z],[.32,z+.14],[-.29,z+.14]], C.nest, 1);
-    }
-    show(b);
-  }
-  tracks(2.7, 'Broken rim', -5.95, null);
-  tracks(4.45, 'Broken rim', null, -.75);
-  tracks(286.55, 'Overhang', -1.8, 1.6);
-  tracks(449, 'Ridge', 0, null);
-  tracks(767, 'Willowmill jetty', null, 0);
-  // Just beyond the checkpoint so both hints survive a restart.
-  tracks(964.8, 'Tailrace', 3.55, -1.85);
-  tracks(1157.8, 'The straggler', 5.85, 1.15);
-  tracks(1239.25, 'Reedbank', 0, null);
-  tracks(1392.5, 'Last mud', -3.9, 2.65);
-  tracks(1997.95, 'Backlit limb', 0, null);
-  tracks(2150.6, 'Tail brush', null, -1.1);
-
   // The two paths around the ribs meet well before the spring.
   // Pull both tracks in towards the checkpoint on the crown.
   const merge = paint('Up the ivory');
@@ -117,7 +70,7 @@ export function markings(k) {
     // At speed the skater has to set up the turn before leaving
     // the outer rim. Point into the landing while there's still grip.
     [1438, 'Heel · outside', -11.6, 2.48, .18],
-    [1459, 'Rim crest', -8.95, 2.12, .49],
+    [1459, 'Slumped rim', -8.95, 2.12, .49],
     [2068, 'Top of the cut', -1.6, 4.7],
   ]) {
     const b = paint('Charge on approach'), at = surface(name);

@@ -61,9 +61,9 @@ The right rail stays high round the flume. Spin the other rider and grind
 through four crates. A spiked turnstile patrols the trough below. At the
 carousel, ride the raised organ keys **right, left, right** for three stacks.
 
-Take the left rail after the **ticket exchange** checkpoint. Hit **!** to
-make six crates appear on the return curve. The boost comes after the
-rail. Follow the fruit out to the right and jump from the ticket queue
+Take the left rail after the **ticket exchange** checkpoint. Spin **!**
+on the gold pedestal to your left to light six crates on the return curve.
+The boost comes after the rail. Follow the fruit out to the right and jump from the ticket queue
 onto the bonus pad. The room returns you on foot to the broad deck.
 The main road turns right into the arcade.
 

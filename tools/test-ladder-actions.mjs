@@ -18,7 +18,7 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
   const { LadderGrip } = await load('ladder');
   const { hookRung } = await load('animation/ladderCatch');
   const { Replayer, Recorder, isReplayFile } = await load('replay');
-  const { legacyLadderReplay, ladderReachEnabled, netVaultEnabled } = await load('boardRulesPolicy');
+  const { legacyLadderReplay, ladderReachEnabled, netVaultEnabled, screenNetVaultEnabled } = await load('boardRulesPolicy');
   const { GEOMETRY_POLICY, legacySupportReplay, legacyTeeterReplay } = await load('footMovementPolicy');
   const { LADDERS } = await load('levels/side-pipe-lab');
   const { fixedStep: dt } = CONST;
@@ -171,9 +171,9 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
   recorder.record(makeInput(up));
   const file = recorder.export();
   assert.ok(isReplayFile(file));
-  assert.equal(file.ladderPolicy, 4);
+  assert.equal(file.ladderPolicy, 5);
   assert.equal(file.geometryPolicy, GEOMETRY_POLICY);
-  assert.equal(isReplayFile({ ...file, ladderPolicy: 5 }), false);
+  for (const invalid of [0, 4.5, 6, '5']) assert.equal(isReplayFile({ ...file, ladderPolicy: invalid }), false);
   // The original rigging recordings predate the new edge saves.
   const original = { ...file, ladderPolicy: 1, geometryPolicy: 10 };
   assert.ok(isReplayFile(original));
@@ -224,7 +224,13 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
     assert.ok(!netVaultEnabled(), 'V3 keeps the old net jump');
     assert.ok(rungTap(18) > heldRow, 'V3 catches the timed tap on a ladder');
   } finally { player.end(); }
-  assert.ok(netVaultEnabled(), 'live play can go over the net again');
+  const vertical = { ...file, ladderPolicy: 4 };
+  assert.ok(isReplayFile(vertical));
+  player.begin(vertical);
+  try {
+    assert.ok(netVaultEnabled() && !screenNetVaultEnabled(), 'V4 only recognises upward releases');
+  } finally { player.end(); }
+  assert.ok(screenNetVaultEnabled(), 'live play can aim over an angled yard again');
 
   // Enter the real forward practice bay down the centre and steer to
   // either rail. A digital stick all the way out must still find a hold.
@@ -430,6 +436,34 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
     tick(down);
     assert.ok(p.heldLadder === net && p.ladderGrip.entry === 'deck');
     climbOff(down, LADDERS.floor);
+
+    // Walk into the same web, then view the release from either side
+    // and head-on. The course and the yaw of the net never change.
+    for (const [view, aim, vault, old] of [
+      [[0,-1],right,true], [[0,1],left,true], [[.27,-.96],right,true],
+      [[0,-1],left,false], [[1,0],right,false], [[0,-1],right,false,true],
+    ]) {
+      if (old) player.begin(vertical);
+      try {
+        start();
+        until(() => p.pos.x < net.anchor.x - 2.3, down);
+        run(30);
+        jump(23, up);
+        until(() => p.heldLadder, up, 36);
+        run(108, up);
+        assert.equal(p.heldLadder, net);
+        p.camDir.set(view[0],0,view[1]).normalize();
+        jump(24, aim);
+        assert.equal(p.netLeap, vault ? 'rise' : null, JSON.stringify({view,aim,old}));
+        if (vault) {
+          until(() => p.pos.x > net.anchor.x, aim, 34);
+          assert.ok(p.pos.y > net.anchor.y + .14, 'clear the same yard from either camera');
+        }
+      } finally {
+        p.camDir.set(0,0,-1);
+        if (old) player.end();
+      }
+    }
   } finally { level.dispose(); }
 
   level = new Level(scene, findLevel('side-pipe-lab'));

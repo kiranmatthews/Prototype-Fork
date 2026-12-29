@@ -394,7 +394,10 @@ export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = f
     if (p.ladderGrip) {
       if (rigging) {
         const ready = p.pos.y > 4.93 || shrouds;
-        return { x:.71, y:.71, jump:!!ready && ++shrouds < 14 };
+        // Continue holding screen Right through the charge and release
+        // on the high line. The freight run still takes the diagonal.
+        const jump = !!ready && ++shrouds < 14;
+        return rails && ready ? { x:1, jump } : { x:.71, y:.71, jump };
       }
       return { y:1 };
     }

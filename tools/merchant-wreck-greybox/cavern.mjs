@@ -1,6 +1,6 @@
 // Sea caves. Broad colour planes and daylight openings, all off the riding
 // surfaces. The ceiling rises from the head of the sluice to the broken masts.
-import { Body, C, shade } from './dockyard.mjs';
+import { Body, C, lerp, shade } from './dockyard.mjs';
 import { wet } from './shoal.mjs';
 import { hash, pick } from '../ripcord-river-greybox/kit.mjs';
 
@@ -85,13 +85,89 @@ function throat(d) {
   d.body(b,{doubleSided:true,castShadow:false});
   const water=new Body('Behind the curtain');
   for (const q of [[-218,-489,6.3,37],[-235,-552,14.8,49],[-177,-562,19,56],
-    [-101,-283,9.3,26],[-76,-282,8.1,33],[-57,-281,7,39]])
+    [-101,-283,9.3,26],[-76,-282,8.1,33],[-56.5,-276.8,6.85,24]])
     fall(water,...q);
   d.body(water,{doubleSided:true,castShadow:false});
   for (const [x,y,z,r] of [[-241,31,-486,18],[-219,33,-485,18],[-214,35,-487,16],[-208,37,-479,14],
     [-226,32,-542,18],[-200,35,-548,22],[-161,39,-551,15],[-166,36,-552,14],
     [-112,28,-278,13],[-87,27,-280,12],[-63,32,-275,21],[-42,28,-280,18]])
     d.put('decor','Thirsty roots',[x,y,z],{dkind:'vines',rise:r,n:4});
+}
+
+// An elbow of solid limestone between the plunge pool and the sea.
+// Each survey gives the inside bank, outside bank, and the soffit height.
+// The south side bows out round the actual following camera at the turn.
+// As the lens follows the rider under the last rib the horizon opens
+// from waterline, to hull, to yards, to pennant. Nothing fades or cuts.
+function keyhole(d) {
+  const b=new Body('The sea tunnel');
+  const rings=[
+    [-72,-282,-73,-226,26], [-62,-279,-63,-225,22.4],
+    [-53,-280,-52,-229,21.5], [-45,-277,-41,-228,20.1],
+    [-38,-278,-28,-231,21.4], [-32,-276.8,-14,-229,20.6],
+    [-25,-278,1,-232,19.9], [-20,-280,14,-242,21.3],
+    [-16.6,-284,15,-258,20.8], [-14,-288,13,-272,20],
+    [-12.8,-292,12.3,-281,19.3], [-12.6,-296,11.7,-290,19.8],
+    [-12.3,-300,12.6,-296.6,18.9], [-12.8,-304,11.6,-302,18.7],
+    [-12.25,-308.5,12.6,-307.6,18.1], [-17,-312,17.4,-311,23.8],
+  ];
+  const tints=['#215a66','#183e51','#113046','#19364c','#0e233a','#0b182b',
+    '#101f32','#0c1c30','#15283e','#183449','#21495e','#153b51','#24606a'];
+  let previous;
+  for(const [i,[x,z,u,v,h]] of rings.entries()) {
+    const distance=Math.hypot(u-x,v-z);
+    const arch=[[0,-7],[.044,1.6],[0,4.6],[.042,10.5],[.018,14.2],[.136,h-2],
+      [.35,h+.35],[.52,h-.3],[.71,h+1.1],[.85,h-1.2],[.96,14],[1,9],[.956,2],[1,-7]];
+    const ring=arch.map(([f,y],k)=>{
+      const q=f+1.4*(hash(i,k,66)-.5)/distance;
+      return [lerp(x,u,q),y+1.85*(hash(k,i,38)-.5),lerp(z,v,q)];
+    });
+    if (previous) for(let k=0;k<tints.length;k++){
+      const col=shade(tints[k],(i===rings.length-1?.27:0)+.22*(hash(i,k)-.5));
+      b.quad(previous[k],previous[k+1],ring[k+1],ring[k],col);
+    }
+    previous=ring;
+  }
+  // Sloped facets below the inner lip throw the close wall into relief.
+  // Only the thin edge catches light reflected up off the water.
+  for(const [i,[x,z]] of rings.entries()) {
+    if(i<2||i>=12)continue;
+    const r=1.25+hash(2,i)*1.66;
+    b.drum([x,-7,z],r*1.49,r*.79,14,6,cold,{turn:i,dx:-.4});
+    b.drum([x-.4,7,z],r*.84,r*1.24,14,6,'#10283b',{turn:i,dx:-.74});
+    b.drum([x,-4.1,z],r*1.96,r*2.12,.1,8,'#237685',{turn:i});
+    for (let j=0;j<3;j++){
+      const a=hash(j,i,72), top=12.3+4.5*a, w=.68+.94*hash(i,j,32);
+      b.drum([x-2+j*1.8,top,z+2.1],.065,w,22-top,5,
+        pick(['#16344a','#22445a','#1c4055'],i,j),{turn:a*2,dx:-w*.4,dz:-.8});
+    }
+  }
+  // The final rock lip is a broken arch, high in the centre over the
+  // jump line. Keep both springings clear of a grind on either rim.
+  for (const [i,[x,y,r]] of [[-14,9,3.6],[-11.6,14,2.2],[-9.4,16.9,2],
+    [-7,18.1,2.9],[-4.3,19,1.3],[.8,18.4,4.1],[5.1,17,2.3],[6.7,17.8,2.4],
+    [9.1,14.3,1.42],[11.8,11,3.12],[14,6,2.9]].entries()){
+    const z=-308.5+1.3*hash(x,i);
+    b.drum([x,y,z],.17*r,r,25-y,5,i%3===0?'#18394a':'#10273a',{dx:x*.07,turn:i});
+  }
+  // Broken ledges just outside the riding surface. The rim faces the
+  // water, so that the inside of the bend reads in the deep shade.
+  for(const [i,[x,z,w,h]] of [[-46,-277,4.4,9.2],[-34,-277.2,2.71,7.9],
+    [-24,-278.9,3.4,8.2],[-17.9,-282.6,2.81,10.5],[-12.4,-293,1.93,11.4],
+    [12,-277,3.4,8.8],[12,-288,2.11,11.6],[11.6,-297,2.3,8.2],[-12.9,-304,2.2,8.6]].entries()){
+    b.drum([x,-6,z],w*1.21,w,h+6,6,'#1a4a56',{turn:i});
+    b.drum([x,h-.06,z],w*1.04,w*.94,.38,6,'#38737a',{turn:i});
+    b.drum([x,h+.3,z],w*.93,w*.39,.84,6,'#255467',{turn:i});
+    b.drum([x,h+1.1,z],w*.4,w*.77,.6,6,'#10344b',{turn:i});
+  }
+  for (const [x,y,z,r] of [[-48,20,-274,6],[-27,19,-277,5],[-16,19,-281,6],
+    [10,17,-283,6],[-10.6,18,-303,6],[9.9,18,-307,7]])
+    d.put('decor','Roots over the tide',[x,y,z],{dkind:'vines',rise:r,n:5});
+  d.body(b,{castShadow:false,doubleSided:true});
+  const water=new Body('Sunlight on the tidal pools');
+  fall(water,-16.8,-314,5.9,29);
+  fall(water,17.4,-315,7.7,31);
+  d.body(water,{castShadow:false,doubleSided:true});
 }
 
 function easternBay(d) {
@@ -124,6 +200,25 @@ function easternBay(d) {
   // behind the perch, with open water in the direction of the fallen mast.
   for (const [x,z,w,h] of [[328,-615,18,92], [307,-611,13,36], [339,-624,13,57],
     [323,-602,8,51], [277,-606,16,85], [263,-607,12,41]]) stack(b,x,z,w,-10,h);
+  // A split behind the fore shrouds lets a strip of direct sun down the
+  // far wall. The stone on either side stays cold behind the pale sails.
+  const sun=new Body('The sunlit face of the cleft');
+  const cracks=[[-55,-26],[-39,-8],[-30,2],[-17,11],[8,35],[29,56],[45,69],[63,83]];
+  const rim=['#396177','#649597','#ccc499','#fff4c7','#f7e5ad','#a6c6b5','#6b9091'];
+  for (let j=0;j<rim.length;j++){
+    const corner=(i,t)=>{
+      const [a,q]=cracks[i];
+      return [lerp(a,q,t)+4*hash(i,t),14+t*123,-611+8*hash(t,i)];
+    };
+    sun.quad(corner(j,0),corner(j+1,0),corner(j+1,1),corner(j,1),rim[j]);
+  }
+  // Shadow teeth of the nearer roof overlap the upper edge of the split.
+  for(let j=0;j<15;j++){
+    const x=-51+9.73*j,r=hash(j,21);
+    sun.drum([x,108+r*26,-591+4*r],.28,6.87+5*r,51,6,
+      pick([cold,blue,dark],j,1),{dx:5*r,turn:r});
+  }
+  d.body(sun,{castShadow:false,doubleSided:true});
   fall(spray,331,-597,6,72);
   fall(spray,89,-587,31,115);
   fall(spray,72,-586,9,93);
@@ -155,5 +250,6 @@ function easternBay(d) {
 export function caves(d) {
   d.scene(31, 'The hidden lagoon');
   throat(d);
+  keyhole(d);
   easternBay(d);
 }

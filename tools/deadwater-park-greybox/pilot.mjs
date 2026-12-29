@@ -1,3 +1,5 @@
+import { raceway } from './path.mjs';
+
 // Control samples only. The same controller can run against a browser or the
 // Node fixture. Progress is measured at the nearest point on the drawn curve.
 export function rider(plan, p, level, options = {}) {
@@ -13,7 +15,13 @@ export function rider(plan, p, level, options = {}) {
     slideTicks = 0;
   const queue = [];
   let previousOffset = 0,
-    opening = s < 170;
+    opening = s < 170,
+    runout = -1;
+  const intake = level.checkpoints[0].mesh.position;
+  const racingLine = [
+    [0, 0], [38, 0], [66, all ? -3.6 : 2.9], [73, all ? -3.6 : 2.9],
+    [102, all ? -3.6 : -0.8], [173, all ? -3.6 : 0], [199, 2.45], [210, 2.45], [233, 0],
+  ];
   // The board is already turning right when it reaches the first pair.
   // With digital steering, aim half a crate farther left to catch both.
   const leftBank = all && keys ? -4.36 : -3.8;
@@ -28,7 +36,8 @@ export function rider(plan, p, level, options = {}) {
       ? [[382, -3.2]]
       : [
           [291, 0],
-          [316, 2.4],
+          // Stay on the fruit line until a spin will clear the Nitro.
+          [316, 3.3],
           [333, -2.1],
           [377, -2.6],
         ]),
@@ -86,17 +95,31 @@ export function rider(plan, p, level, options = {}) {
   }
   function next() {
     if (opening) {
-      const u = p.pos.x - level.checkpoints[0].mesh.position.x;
-      const aim = trial && s < 7 ? -4.2 : 0;
-      let steer = 0;
-      if (trial && s < 48) steer = Math.max(-0.86, Math.min(0.86, (aim - u) * 0.26));
-      if (s > 119) {
-        const offset = p.pos.x + 18;
-        const error = -offset - 14 * (offset - previousOffset);
-        previousOffset = offset;
-        steer = keys ? (Math.abs(error) < 0.45 ? 0 : Math.sign(error)) : Math.max(-0.86, Math.min(0.86, error * 0.26));
+      if (runout < 0) {
+        const u = p.pos.x - intake.x;
+        const aim = trial && s < 7 ? -4.2 : 0;
+        const steer = trial && s < 48 ? Math.max(-0.86, Math.min(0.86, (aim - u) * 0.26)) : 0;
+        return { moveX: steer, moveY: 1, jumpHeld: true, spinHeld: s >= 29 && s <= 34 };
       }
-      return { moveX: steer, moveY: 1, jumpHeld: true, spinHeld: s >= 29 && s <= 34 };
+      const line = raceway.at(runout), angle = (line.h * Math.PI) / 180;
+      const u = (p.pos.x - intake.x - 18 - line.x) * Math.cos(angle) +
+        (p.pos.z - intake.z + 170 - line.z) * Math.sin(angle);
+      const error = target(racingLine, runout + 6) - u - 11 * (u - previousOffset);
+      previousOffset = u;
+      const steer = keys ? (Math.abs(error) < 0.48 ? 0 : Math.sign(error)) : Math.max(-0.86, Math.min(0.86, error * 0.27));
+      const q = {
+        moveX: p.grounded ? steer : 0,
+        moveY: 1,
+        jumpHeld: true,
+        grindHeld: all && runout >= 62 && runout < 178,
+        spinHeld: (all && runout >= 98 && runout <= 104) || (runout >= 198 && runout <= 204),
+      };
+      if (p.state === 'grind') {
+        const lean = p.balance + 0.12 * p.balanceVel;
+        q.moveX = ++riding < 4 || Math.abs(lean) < 0.04 ? 0 : -Math.sign(lean);
+        q.moveY = 0;
+      }
+      return q;
     }
     const line = plan.at(s),
       theta = (line.h * Math.PI) / 180;
@@ -228,8 +251,13 @@ export function rider(plan, p, level, options = {}) {
     },
     update() {
       if (opening) {
-        if (s < 110) s = level.checkpoints[0].mesh.position.z + 54 - p.pos.z;
-        else s = Math.max(112, 224 - p.pos.z);
+        // The two tracks cross in plan. Pass the mouth in both
+        // directions before measuring distance along the lower road.
+        const approach = intake.z + 54 - p.pos.z;
+        if (s < 112) return (s = Math.min(112, approach));
+        if (runout < 0 && (approach >= 123 || p.axisF.z <= 0)) return s;
+        runout = raceway.station(p.pos.x - intake.x - 18, p.pos.z - intake.z + 170, Math.max(0, runout));
+        s = 116 + 54 * runout / raceway.length;
         if (s < 170) return s;
         opening = false;
       }
