@@ -475,8 +475,10 @@ has its own [contact test](../src/enemies/combat.ts).
 - `boulderChase` — a pursuit boulder on one camera/floor `path` with optional `forks`, `shelters`
   (entry/exit pairs that end one run and start the next), `speed`, per-run `paces`, `headStart`,
   `openingDrop` and a `tunnel` camera mode. This is the engine's version of Crash Dash and Boulders.
-- `minefields` — pressure fields (`p`, `s`, `spots`, `rectangles`); a rail with `minefieldTrap` set
-  detonates one on contact.
+- `minefields` — mined ground of two kinds. A pressure field (`p`, `s`, `spots`, `rectangles`) is one trap, and a
+  rail with `minefieldTrap` set detonates it on contact. A field with `charges` holds explosives buried one by
+  one, each with its own click, fuse and blast; wrong ground that hangs together lights up red before it goes.
+  See Mined ground in `LEVEL_FILE_FORMAT.md`; Nightmare Grove uses all of it.
 
 **Units differ between primitives.** `phase` is seconds on a `crusher` and a `firetiki`, radians on a
 `mover`, `pendulum` and `ropeswing`, and a *fraction of the cycle* on a `phasepad` and a `slotstep`.

@@ -1,5 +1,7 @@
 import type * as THREE from 'three';
 import type { WipeoutCause } from '../character/wipeoutPolicy';
+import type { KiteFlightSpan } from '../kiteRoute';
+import type { KiteSail } from '../kiteTowVisual';
 import type { Checkpoint } from '../level';
 import type { Rail } from '../rails';
 import type { BossPlate } from './plate';
@@ -13,8 +15,61 @@ import type { TitanPipePose } from './titanPipePose';
 // have given him (`EncounterRider.frame`). The rider therefore always runs the ordinary walk, ride,
 // pipe and air code on static ground.
 
+/**
+ * What a fight under the kite asks of it (a level with `kiteTow` and a `kiteRoute`): read by the tow at every step, so the
+ * fight may change any of it whenever it likes. It takes the place of the route's own flights, pace and gusts.
+ */
+export interface EncounterKite {
+  /** The swing he is to be in, or null for the ground. Taken up, and let go of, without a step in where he is or how fast. */
+  readonly flight: KiteFlightSpan | null;
+  /** The pace it makes for (m/s), and his share of its gusts (0..1). */
+  readonly cruise: number;
+  readonly wind: number;
+  /** Its gusts begin from this after every start, so that a fight is the same fight again. */
+  readonly seed: number;
+  /** Where the canopy is flown for the picture, or what is on the lines instead of one; null: far ahead, as on any course. */
+  readonly sail: KiteSail | null;
+  /** It has let go of him: from here on he is on his own feet, as at the end of any course. (No canopy is seen to leave if none was on the lines.) */
+  readonly gone: boolean;
+  /** ...or on his board, with the way he had, and it is the fight that rides him out: what the player holds is put aside till the results. */
+  readonly rides?: boolean;
+}
+
+/** What a fight under the kite ends him with, by what did it: lightning, a blast, or something that goes over him. No course does any of this to anybody. (`KiteFates` plays it.) */
+export type KiteFate = 'shock' | 'smashed' | 'bale';
+/** When (s): the current has had enough of him, and he is down; he comes down on his seat, and the last of the pumpkins on his head; the bale has been over him, he is up off
+ * the road like a mat, and is flat on it again. Whoever draws what goes with him goes by it as well. */
+export const KITE_FATE = { held: .45, dropped: .88, seated: .62, hatted: .94, rolled: .24, peeled: .42, flopped: 1.18 } as const;
+
+/** The rider on the lines, as the encounter may see and move him. */
+export interface EncounterTow {
+  /** The kite has taken him. (After a start he stands and waits for a button, or for `start`.) */
+  readonly started: boolean;
+  /** In the swing; how far round he is from hanging (rad, + to the right; it counts on over the top), how fast (rad/s), and how far he has
+   * pulled himself up the lines (0..1). */
+  readonly flying: boolean;
+  readonly angle: number;
+  readonly spin: number;
+  readonly lift: number;
+  /** He has held Jump for longer than his gloves will, and is sliding down the lines. */
+  readonly slipping: boolean;
+  /** The stick across the route, -1..1. */
+  readonly stick: number;
+  /** The kite takes him now, button or no button. */
+  start(): void;
+  /** Add to the swing (rad/s). */
+  push(spin: number): void;
+  /** His feet have found something hard at the end of a swing: he is thrown back off it, the way `side` says, at `spin` rad/s at the least. */
+  kick(side: number, spin: number): void;
+  /** Struck, and not killed: knocked `side`ways, some of his way taken off him, and nothing touches him again for `grace` seconds. False if he
+   * could not be (it is not over since the last). */
+  stagger(side: number, grace: number): boolean;
+}
+
 /** The rider as the encounter may see and move it. Implemented by Player. */
 export interface EncounterRider {
+  /** The kite he is under; null on any level but a kite's, and once it has been let go of. */
+  readonly kite: EncounterTow | null;
   /** Live position in the level's (the stage's) own space. Read only. */
   readonly position: THREE.Vector3;
   /** On the ground (walking, standing or rolling). */
@@ -56,6 +111,10 @@ export interface EncounterRider {
    * air's, a walk jump's; none on a step that applied none, such as a jump's own), so a stage that falls can give
    * back exactly that; on the ground, the ground's. */
   readonly airGravity: number;
+  /** Under a kite, him as he is drawn once all that befalls him has been drawn on him: the middle of his skull, and his joints, in the order of `KITE_JOINTS`.
+   * To hang something on or run something along, and never to be moved. Null, and none, on any other level and before he has first been drawn. */
+  readonly head: THREE.Object3D | null;
+  readonly joints: readonly THREE.Object3D[];
   /** Accelerate the rider for one step by (ax, ay), in level space. Grounded, the part along the
    * ground acts (it rolls the board, and slides a walker on slick ground); in the air all of it; in a
    * vert air only its part along the face. */
@@ -121,6 +180,8 @@ export interface EncounterMood {
 
 /** What main, level and player call on an encounter. */
 export interface BossEncounter {
+  /** The fight is had under the kite, and it flies it. */
+  readonly kite?: EncounterKite;
   /** Include the cast and scenery in the level reveal. */
   readonly ready?: Promise<void>;
   /** Draw-only support on the moving halfpipe. */

@@ -25,7 +25,7 @@ try {
       return (x, y, channel = 0) => data[(y * canvas.width + x) * 4 + channel];
     };
     const source = sample();
-    const casts = [{ id: 'petra', glasses: () => true }, { id: 'luke' },
+    const casts = [{ id: 'petra', glasses: () => true }, { id: 'luke' }, { id: 'hank' },
       { id: 'utu', hurt: { l: 0, r: 0, b: 0 }, struck: () => false }];
     for (const cast of casts) {
       const luke = cast.id === 'luke', max = luke ? 9 : 10;

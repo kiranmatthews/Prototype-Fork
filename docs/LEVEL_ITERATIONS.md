@@ -22702,3 +22702,311 @@ slide to a stop without crossing through a raised warp pad.
 - **Failing the same way on `main` without this work:** `test-corridor-camera`, `test-loop-camera`, `test-crate-camera-ground`, `test-level-camera-air-lift`, `test-boulder-chase`, `test-round-boulder`, `test-level-ledge-policy`, `test-course-edge-policy`, `validate-ledge-traversal`, and four checks of `test-editor-atmosphere`.
 - **Not judged:** no person has played it yet, so how it feels in the hands, whether it is hard in the right way, how it sounds and how fast it runs on a real graphics card are open.
 - **Known:** nine point lights reach every pixel of this course, which costs most on weak graphics cards. The ladder in the shaft takes 8.4 s of holding Up; kicking up between the walls takes three and a half.
+
+## 2026-12-29 — The Last Straw, Hank Haywire under a kite of his own
+
+**About 1 hour 26 minutes from request to the first whole fight in the
+real game** (08:24 to 09:50 UTC), and about 8 hours 15 minutes to this
+version. The brief asked for a boss that is all about kite surfing,
+above all the airborne swing, in grey box, with rigs that can be
+skinned. A note at 09:33 ruled out the sea, a kitten and a giant, and
+the first design, a golfing albatross over a drowned course, was dropped
+for this one.
+
+Hank Haywire is a scarecrow a head taller than Bone Man. He has hung
+himself from a kite by his own baling wire, and the air over the wheat
+at Mayfield is his. All ten of his points are taken by swinging into
+him. In round one he comes through one half of the air with a scythe,
+and it takes him round until he hangs wound up in his own wire. In round
+two he slings strings of pumpkins at the side the rider is on, and the
+last pumpkin, a green one, is sent back at him. In round three his crows
+bring a wire, first a cold one and then a live one. Jump at the bottom
+of the swing is the way over it, and the same move carries the rider
+over the edge of the tractor tyre Hank is sitting in. Every hit knocks a
+handful of straw out of him. With none left he cuts the rider's lines,
+and his own with the same sweep, and the wind gets under his coat. The
+rider hangs from Hank then, goes over the top five times, faster each
+time, and Hank ends on the pole he came from.
+
+Until now the stick chose a place in the swing. Here it is a push. Held,
+it carries the rider out to 40 degrees and leaves him leaning at 23.
+Turned at the end of a swing it gives 60, 78 and 100. Only an encounter
+can ask for it. Scripted rides on Beach Street and three older bosses
+came out the same to the last digit before and after.
+
+Two rounds of reviewers tried to break it, and most of what makes it
+good came from them. The rider used to be set down after every hit. He
+now stays up for a whole round, which puts three quarters of the fight
+in the air. A key held forward left 71 per cent of the push, and with
+that nobody could win. The live wire killed whoever gave the natural
+answer, because its mark looked like two walls with a gap between them.
+The first one only trips now, the mark climbs from the road and arrows
+run up over it. Hank's best jokes were played at a sixth of the height
+of the picture. Each blow now sends him out past the lens to count what
+is left of him.
+
+Red is lit on the side the rider is on, at the top of his swing, so
+leaving it is the push. From 113 states of the swing, at four reaction
+times up to 0.55 seconds, nobody who left the red and held was struck by
+any attack or run of attacks. Scripted riders with human hands won in
+about two and a quarter minutes. A good one never died, a novice died in
+every other fight, and a poor one three times in three and a half
+minutes. A thumb that answers after 0.7 seconds is done with the last
+act in half a minute. One who does nothing, holds one side or mashes
+never takes a point.
+
+Hank, his things, his kite and the crows are rigs on one foundation: a
+table of joints, named sockets, a grey box and one list that says which
+finished model goes on which rig. The straw is in bones of its own, so a
+sleeve goes flat in any skin. One of the reviewers modelled a crude skin
+with smooth weights and played every act in it.
+`docs/THE_LAST_STRAW_GREYBOX.md` says how to dress them, and
+`npm run export:hank-rigs` writes the files a modeller starts from, with
+every act of the fight as a clip.
+
+The fight takes Mayfield's slot on Maynard Quay, the one main island
+that had no boss. A save that had stopped after Hogsworth Harbour finds
+Cinder Sanctum locked again until Hank is beaten, and the Secret Island
+closes on a save that had it open until he is. Nothing recorded is lost,
+and one win opens both. The whole campaign goes from 31 clears to 32.
+
+The fight's own checks (`check:hank-haywire`), the level, level-select,
+campaign, save-slot, boss HUD, wipeout and kite tests, the production
+build and the release-size check passed. The release files were played
+from the overture to the results in Chromium, stopped for pictures at
+MAX/native 1920 by 1080 and straight through at 1280 by 720, with no
+console errors. No shader was compiled after the start. Level Select and
+an upright phone were looked at in the real page as well.
+
+Not judged: how it feels in a person's hands, and how it sounds. Every
+rider so far was a script. The sound of a whole fight was written out
+and measured. It is as loud as the biker boss, never clips, and has no
+hole in it before the crickets at the end. Nobody has heard it.
+
+## 2026-12-29 — Carlisle Coast (Grey Box), nets up, ice down
+
+**4 hours 7 minutes from request to the first full ride from start to
+gate** (08:38 to 12:45 UTC). The rest of the day went into a second pair
+of eyes on every section. See the [riding guide](CARLISLE_COAST_GREYBOX.md)
+and the [chart](CARLISLE_COAST_GREYBOX.svg).
+
+The brief: keep the launch camera and the way the course is made of slippery
+slides and trampolines, put nets and boxes where they give the right amount of
+challenge, make everything that moves or turns much better, in a coloured grey
+box. Later: keep the rope nets and the way they give.
+
+A scripted rider went over the old grey copy first. It took about nine minutes,
+half of them in the air. Its nets were spaced for a held Jump: with a tap and
+the stick forward he missed one in seven of the eighteen sections. The first
+slide reached 34 m/s without any steering and ran straight across the first net,
+which does not throw whoever only runs on to it. The pinwheels cost 16 to 43
+seconds, the pendulum pier up to 47. About half of the boxes hung 45 m and more
+over a net, where the bounce off a lid ends in a wipeout on the next one.
+
+The new layout keeps the eighteen names and their ideas. Nets lift the rider and
+slides spend the height, over one sea at 0 m. Every net is as strong as it has to
+be for a plain throw to land in the middle of the next one, so forward is enough;
+Jump held is for ledges, perches and the crystal over the lighthouse. Slides have
+grip enough to change lanes. The machines keep time: ferries that meet in the
+middle of the water, a wheel of gondolas over the top, three pinwheels in mesh, a
+wave of lifts that runs at his pace, scissors he falls into while they are open,
+nets that shuttle or circle in exactly twice the time of a throw, so that straight
+on always meets them. Dark nets under most of it give a fallen rider a second
+chance. The bell at the end clears every green box on the coast.
+
+The course is 3.64 km long and the plain ride takes 5:32 (3:53 on the stopwatch),
+1 % of it standing still. It passes with every button 8 steps late, with Jump held
+on every net and from eight points of the machines' round. A greedy ride from start
+to gate took the crystal and left eight boxes standing; every section gives up all of
+its boxes from its own checkpoint. Of 216 attempts by simulated ordinary players (80 to 180 ms
+late, unsteady, half of them on a keyboard) 210 got through their section at the
+first try, the crown being the hardest with 9 of 12. Eleven sections can also be ridden
+on the board from their checkpoint; on the others one has to stand on something that
+turns or travels.
+
+In Chromium at MAX/native the scripted rider steered the running game itself from
+the start deck through the gate, plain and for the boxes, without a death or a
+console error. There are 348 boxes with 18 checkpoints, 13 enemies and 77 nets, nine
+of which travel or circle.
+
+Rope nets now work in coloured grey boxes that do not ask for the plain grey look.
+They hang in orange rope in a frame of the pad's own colour, with a pale ring woven
+into the middle to aim at, and have plain knots, a third of the triangles: the view
+from the start deck draws 4.9 million of them, against 5.2 on the published course.
+A new test covers them; other courses keep theirs.
+
+The campaign course, the bonus room, the movement settings and the frozen level
+pack are unchanged. Earlier local edits of the grey copy keep their own slot.
+Level checks, saved edits, trampoline checks, build and release size passed.
+No person has played it yet: whether the green box of the crown, the hop off the
+wheel and the small nets of the storm fingers feel right is for hands to say.
+
+## 2026-12-29 — Nightmare Grove, ten minefields that can be read
+
+**About 80 minutes from the request at 09:00 UTC to the first run from
+spawn to gate on the rebuilt course. Two rounds of review, the repairs
+and the checks took five hours in all.**
+
+The owner liked the idea, minefields with printed clues on how to cross
+them, and not the level: hard to read, and too easy to die in. The brief
+asked for a rebuild with assets made in code instead of pictures and
+Meshy models, the Fire Lab's fire, and TNT everywhere, half buried early
+on. That replaces the usual Tripo and Meshy rule for this level.
+
+The old course was measured first. The ground ahead averaged 22 of 255
+from the play camera. Safe ground was 8% of the footstep fields and
+looked like the rest. One wrong step set off the whole field. The clues
+of the last three fields were torn, so crossing them was a guess.
+
+Now one table makes both what is buried and what is printed. Each field
+shows its sheet at the lip and again on the far bank, with the camera
+high enough to hold the sheet and the ground in one picture. Pale ground
+is safe and dug earth is mined. A click lights exactly the ground that
+is about to go up, and there are 1.8 seconds to step off it. The ground
+ahead measures 70 to 131 of 255.
+
+The course is 910 m with 15 checkpoints and 137 boxes. TNT and Nitro
+stand, sink and vanish into the ground from the first metres. There are
+ten fields, a belt of Nitro that one red box clears, a run across
+trunks, a bundle twelve metres across with the crystal on top, and a
+ride down into the mouth of the great tree. Ground, trees, plants,
+camps, sheets, giants and sky are built in code. The level loads no
+picture or model of its own. The greyboxes keep the old art and the old
+kind of field.
+
+Players who read the sheets were simulated at four levels of skill.
+They cross each clue field in 11 or 12 of 12 tries and the trunks in 10
+to 12. Running straight on and hugging the kerb fail on every line of
+every clue field, and so does hopping from the lip without the sheet.
+Whoever runs onto the first wrong bed and leaps off it at once gets
+across in 23 of 160 tries. One wrong step at a full run is survived with
+half a second to notice it, 40 times in 40. A run without a fault takes
+126 seconds.
+
+Two rounds of review by separate agents played, broke and looked at the
+level, and a second one checked each finding. They found a checkpoint
+that could leave a belt of Nitro with nothing to light it, a way past
+seven fields along the kerb, a clearing where the board could be mounted
+and ridden through the last fields, and trunks whose shoulders killed.
+All of it is fixed and in the tests.
+
+The level test, the charge rules, the level checks, the browser test at
+MAX/native and the type check pass. The course has not been played by a
+person yet, and frame rate was not measured on a real graphics card:
+the browser here draws in software, about 700,000 triangles in a frame.
+
+## 2026-12-29 — Powderkeg Peak (Grey Box), the stamp mill
+
+**33 min 34 s from the brief to the first complete run through the gate.**
+This pass edits the independent Grey Box. It leaves the campaign mountain,
+Cold Storage and the movement settings alone. Earlier saved edits remain
+available as separate levels.
+
+The porter meets the player where the gully widens. Slide left onto ice
+or climb onto the powder magazine for a life and light the TNT on the
+way out. Beyond the roller, a single box hangs over the open half of the
+cut. Bounce across to the arrow and its suspended pair, or stay on the
+right-hand snow tongue.
+
+The first bridge opens onto a broad unloading bay. The fuse guards
+the stacked boxes on the right, leaving a clear path to the ice chute
+on the left. Dry snow at the end of the chute lets the player brake.
+Farther up, a 5.2 m shoulder leads to a 6.35 m bench with a lookout
+and an inside turn onto a 3.75 m ledge. The lookout patrols along the
+outer edge so the near corner stays open.
+
+| Crossing | Crates | Stomp contacts on the test run | Route |
+| --- | ---: | ---: | --- |
+| Kindling | 14 | 3 | A shallow descent over the first shaft with a clear runout and a fuse guarding a side stack. |
+| Log chute | 16 | 4 | The long side of the cut on First Tracks. A snow lane stays open on the right. |
+| High wire | 16 | 4 | A steel arrow launches the player above the frozen tarn. The high route leads to the crystal. The ice below leads to the hoist. |
+| Firing line | 17 | 4 | Spin the switch or light the TNT to build the crossing between the presses. |
+| Long fuse | 18 | 4 | A downhill grind over the long side of a stepped crevasse. The short side takes a board jump. |
+
+The lids form both grind edges on every line. The switch now refreshes
+those edges as soon as the outlines turn solid. An explosion used to
+hide the missing update by breaking a neighbouring box. An early grind
+on the loading plate could also catch the two crates behind the rider.
+Moving the TNT 60 cm towards the switch separated the lids. The revised
+plate passed six TNT takeoffs and 13 approaches beside the switch,
+including the two early catches that had pulled the rider backwards.
+A fall after grinding Kindling restores all 14 boxes at C1. At C6 the
+same test restores the unpressed switch and all 17 outlines.
+
+In Chromium, the animated rider clipped the Nitro on the approach to
+the upper life crate. Moving the stack 1.63 m farther along the shelf
+gave a diagonal jump room to rise. Twelve takeoffs cleared the charge,
+took the life and rebounded into the open lane.
+
+Run `node tools/powderkeg-greybox/play.mjs` with `tour`, `boxes` or
+`bridges`. The first two drive the player from spawn to the gate in
+one attempt, using the same movement and collision code as the game.
+
+| Test route | Time | Main boxes including checkpoints | Deaths or bails |
+| --- | ---: | ---: | ---: |
+| Direct, across the ice and down the short side of the final cut | 2:53.78 | 67/208 | 0 |
+| High wire, crystal, Old Adit and blue gem | 4:13.53 | 208/208 | 0 |
+
+Both runs banked all 12 checkpoints. In separate restart tests, both
+routes cleared the section after each checkpoint. Cold Storage still
+accounts for 17 more boxes, bringing the combined count to 225.
+
+The bridge test tries each crossing on foot and on the board. Twenty
+more stomp approaches varied the jump charge, distance and side. Twenty
+more grinds took each edge from a short and a long run-up. All reached
+solid ground. A full grind along each bridge cleared all 81 crates.
+
+The browser checks used Chromium at MAX/native, 1440 × 900, with
+software rendering. The route times come from simulated inputs at
+60 updates per second. A human playtest is still useful for judging
+how easily a player spots the high route from the shore.
+
+## 2026-12-29 — The Slipstream, the second spiral and the seven jumps
+
+**26 minutes from the request at 19:56 UTC to the first continuous
+gold run at 20:22 UTC.**
+
+The descent keeps the original three acts in plan and puts the extra
+spiral back between the landing turn and the crescendo. It crosses its
+return tunnel with 53 m of clearance. The first loop has 29 m. The
+finish sits 28 m farther along the same straight so the board has room
+to touch down, line up with the box gem and cross the gate.
+
+The dirt road drops 489 m in 3.51 km. The steepest pitch is 70% down
+and the steepest takeoff is 55% up. The outer edges of the turns curl
+up to form banks. All seven chasms cut through both the road and its
+shoulders. The first jump is 19 m, followed by 31, 25, 29, 45, 32 and
+24 m. The fruit follows the flight. Speed comes from the rider and the
+slope, with the same board physics and manual controls as before.
+
+Falling cedars leave an open line around the broken ends. A rock seam
+drops from the tunnel roof in three beats. A boulder races the rider
+down the rapids and sails off the lip. Five sections of the sluice
+collapse in sequence. At Great Falls a rockfall follows the waterfall
+and breaks a spur below the rider. The second spiral sends a boulder
+through a slab on the way out. The course keeps the Low Road rock
+spills and carts, the two cedar grinds and the crystal above the river.
+The shoulders are bare of road furniture.
+
+Slipstream opts into the existing camera pitch correction for launches.
+On the steepest crests the camera looked at the far bank while the
+rider was still rising. The correction holds the head and board inside
+the frame without changing the eye, field of view or steering direction.
+
+The input-only time trial clocked 157.43 s against 160 s for gold.
+The collection run took 176.48 s with 18 checkpoints, all 62 boxes,
+the high cedar crystal and the box gem. Both cleared all seven jumps
+without a death or traffic hit. Each deliberately short landing cost
+one life and returned the board to its preceding checkpoint. Riding
+from each of those restarts cleared the gap with the whole pose in frame.
+The checks also cover 443 points along the old route and restored loop,
+2,005 road and shoulder probes, both kinds of manual, powerslides,
+both finish grinds, collisions, spins and fatal edges.
+
+A separate scan at half-metre intervals along the centre, both lanes
+and both grind lines found no scenery in the way or ground spanning
+a jump. All 1,377 fir trunks reach the hillside. The level checks,
+Slipstream tests, production build and release size check passed.
+Chromium at MAX/native (1280 × 720, software WebGL) was used for
+the menu, keyboard and visual checks. The times above are simulated
+runs at 60 physics updates a second.
