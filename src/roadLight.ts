@@ -11,17 +11,19 @@ export interface LightKey {
   fogNear?: number; fogFar?: number; fogColor?: AtmosphereColor;
   ambientSky?: AtmosphereColor; ambientGround?: AtmosphereColor; ambientIntensity?: number;
   sunColor?: AtmosphereColor; sunIntensity?: number; fillColor?: AtmosphereColor; fillIntensity?: number;
-  /** Brightness of the sky behind everything, 0 to 3 (default 1). */
+  /** Brightness of the sky behind everything, 0 to 3 (default 1), and what colour lightning gives it (default a middle
+   * lilac: pale bone still stands out before it, and so does a black shape). */
   sky?: number;
+  flashColor?: AtmosphereColor;
   /** Share of the level's rain, 0 to 1 (default 1). */
   rain?: number;
   /** How often it lightens by itself, far off and without a stroke: 0 never (default), 1 about every five seconds. */
   distant?: number;
 }
-const COLORS = ['fogColor', 'ambientSky', 'ambientGround', 'sunColor', 'fillColor'] as const;
+const COLORS = ['fogColor', 'ambientSky', 'ambientGround', 'sunColor', 'fillColor', 'flashColor'] as const;
 const NUMBERS = ['fogNear', 'fogFar', 'ambientIntensity', 'sunIntensity', 'fillIntensity', 'sky', 'rain', 'distant'] as const;
 const OWN = { sky: { min: 0, max: 3 }, rain: { min: 0, max: 1 }, distant: { min: 0, max: 1 } };
-const OWN_DEFAULTS = { sky: 1, rain: 1, distant: 0 };
+const OWN_DEFAULTS = { sky: 1, rain: 1, distant: 0 }, FLASH_COLOR = '#6c70c6';
 
 /** Its place on the road is checked by the chase. */
 export function validLightKey(value: unknown): value is LightKey {
@@ -41,12 +43,12 @@ type Look = Record<typeof COLORS[number], THREE.Color> & Record<typeof NUMBERS[n
 export interface RoadLightRig {
   hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight; fill: THREE.DirectionalLight; fog: THREE.Fog | null;
   background?: THREE.Color; haze?: THREE.Color;
-  /** Brightness of the sky, and a glow in its clouds towards an azimuth. */
-  sky(brightness: number, glow: number, azimuth: number): void;
+  /** Brightness of the sky, the colour lightning adds to it, and a glow in its clouds towards an azimuth. */
+  sky(brightness: number, flash: THREE.Color, amount: number, glow: number, azimuth: number): void;
   /** A far roll of thunder. */
   thunder(gain: number, rate: number): void;
 }
-const STROKE = new THREE.Color('#dfe9ff'), AIR = new THREE.Color('#8fa6d8'), ABOVE = new THREE.Color('#c9d8ff'), BELOW = new THREE.Color('#6f7fa6');
+const STROKE = new THREE.Color('#dfe9ff'), ABOVE = new THREE.Color('#c9d8ff'), BELOW = new THREE.Color('#6f7fa6');
 const chance = (n: number): number => { const v = Math.sin(n * 91.73 + 28.61) * 14375.42; return v - Math.floor(v); };
 
 export class RoadLight {
@@ -59,7 +61,7 @@ export class RoadLight {
   }
   private look(key: Partial<LightKey>): Look {
     const look = {} as Look;
-    for (const name of COLORS) look[name] = atmosphereColor(key[name] ?? this.base[name]);
+    for (const name of COLORS) look[name] = atmosphereColor(key[name] ?? (name === 'flashColor' ? FLASH_COLOR : this.base[name]));
     for (const name of NUMBERS) look[name] = key[name] ?? (name in OWN_DEFAULTS ? OWN_DEFAULTS[name as keyof typeof OWN_DEFAULTS] : this.base[name as 'fogNear']);
     return look;
   }
@@ -80,11 +82,11 @@ export class RoadLight {
     hemi.color.copy(look.ambientSky).lerp(ABOVE, f * .7); hemi.groundColor.copy(look.ambientGround).lerp(BELOW, f * .5); hemi.intensity = look.ambientIntensity + f * .55;
     sun.color.copy(look.sunColor).lerp(STROKE, f * .85); sun.intensity = look.sunIntensity + f * .95;
     fill.color.copy(look.fillColor); fill.intensity = look.fillIntensity * (1 + f);
-    for (const colour of [fog?.color, background, haze]) colour?.copy(look.fogColor).lerp(AIR, f * .8);
+    for (const colour of [fog?.color, background, haze]) colour?.copy(look.fogColor).lerp(look.flashColor, f * .85);
     if (fog) { fog.near = look.fogNear; fog.far = look.fogFar; }
     const glow = this.distance(look.distant, lens, dt);
-    // The air and the clouds take most of it: what stands before them turns black, and the road does not burn out.
-    this.rig.sky(look.sky * (1 + 5.5 * f), glow, this.azimuth);
+    // The air and the clouds take most of it, and never turn white: that is kept for the stroke itself.
+    this.rig.sky(look.sky, look.flashColor, f * .92, glow, this.azimuth);
   }
 
   /** Lightning beyond the horizon: a slow glow in the clouds behind the picture, and its thunder some seconds later. */

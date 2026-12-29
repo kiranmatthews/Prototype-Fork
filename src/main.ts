@@ -344,6 +344,7 @@ let drownedCrownLighting:DrownedCrownLighting|undefined;
 /** The light of a chase course along its road, and what lightning does to it. */
 let roadLight:RoadLight|undefined;
 let roadLightAt=0;
+const stormMist=new THREE.Color();
 function updateRoadLight():void{
   if(!roadLight)return;
   const now=performance.now(),dt=paused||gameFlow.blocksGameplay?0:Math.min(.1,Math.max(0,(now-roadLightAt)/1000));roadLightAt=now;
@@ -860,14 +861,14 @@ function applyTheme(): void {
   const chase=level.boulder?.course;level.rainShare=1;
   roadLight=(chase?.data.light||level.storm.active)&&!editorViewActive?new RoadLight({hemi,sun,fill,fog:scene.fog instanceof THREE.Fog?scene.fog:null,
     background:scene.background instanceof THREE.Color?scene.background:undefined,haze:skyHazeColor.value,
-    sky(brightness,glow,azimuth){
+    sky(brightness,flash,amount,glow,azimuth){
       (sky.material as THREE.MeshBasicMaterial).color.set(SKY_PRESETS[activeSky].tint??'#ffffff').multiplyScalar(brightness);
-      (skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff').multiplyScalar(brightness);
-      skyProjection.setStormGlow(glow,azimuth);
+      (skyMist.material as THREE.MeshBasicMaterial).color.setScalar(brightness).lerp(stormMist.copy(flash).multiplyScalar(3.2),amount);
+      skyProjection.setStormFlash(flash,amount);skyProjection.setStormGlow(glow,azimuth);
     },
     thunder(gain,rate){sfx.play('rooftopThunder',gain,rate,.03);},
   },atmosphere,(chase?.data.light??[]).map(key=>({at:chase!.project({x:key.at[0],z:key.at[2]}),key}))):undefined;
-  if(!roadLight)(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');
+  if(!roadLight){(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');skyProjection.setStormFlash(stormMist,0);}
   mapIslandLighting=level.isCampaignMap&&!editorViewActive?new MapIslandLighting({hemi,sun,fill,
     fog:scene.fog instanceof THREE.Fog?scene.fog:null,background:scene.background as THREE.Color,haze:skyHazeColor.value},atmosphere,level.atmosphere):undefined;
   if(mapIslandLighting){skyHazeStrength.value=atmosphere.fogEnabled?1:0;mapIslandLighting.update(campaign.recommendedMapLevelKey(),0);}

@@ -51,7 +51,7 @@ import { validSkateReference, type SkateReferenceData } from './skateReferenceDa
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
 import { Storm, validBolt, validFlashName, type BoltData, type StormBolt } from './storm';
 import { thunder } from './thunder';
-import { SetPieces, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
+import { SetPieces, Trigger, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
 import { conveyorTravel, fitConveyorChutes, type ConveyorChutes, type ConveyorLoad } from './conveyorChutes';
@@ -621,6 +621,7 @@ interface Torch {
   burn: number; // 0..1 — eased; a phase pad's torch dies as the pad goes ghost
   wantBurn: number; // what it's easing TOWARD (1 lit, 0 out)
   smokeT: number; // countdown to this torch's next puff (its own irregular clock)
+  cue?: { data: SetPieceCue; trigger: Trigger; cold: boolean; time: number }; // goes out at its cue, or stands dark until then
 }
 
 // A TIMED STEP that flips between real and not. Active: solid. Inactive: a
@@ -1099,6 +1100,7 @@ export interface CustomComponent {
   tn?: number; // decor: which tint within the family
 
   lit?: boolean; // mover: carries a burning brazier (warm-iron deck, a moving light in the dark)
+  cold?: boolean; // torch with a cue: stands dark until the cue lights it (otherwise the cue blows it out)
   chutes?: boolean; // conveyor only. False leaves crates stationary at their authored heights.
   pickupLift?: boolean; // vertical box lift over a recessed floor. The two leaves open to collect a waiting rider.
   berms?: boolean; // terrain: kerbs + grindable lips down both edges
@@ -3102,7 +3104,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "lit", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
@@ -3560,7 +3562,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
-    "slip", "closed", "vert", "lit", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
+    "slip", "closed", "vert", "lit", "cold", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
@@ -3763,12 +3765,13 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (component.seen !== undefined && (component.t !== 'mesh' || component.solid !== false || !validFlashName(component.seen) ||
       component.cue || component.turning || component.breakable || component.outline || component.invisible || component.swimDepth !== undefined)) return null;
     if (component.cue !== undefined) {
-      if (component.t === 'bolt') {
+      if (component.t === 'bolt' || component.t === 'torch') {
         if (!validCue(component.cue, true) || component.cue.hidden !== undefined) return null;
       } else if (component.t === 'stone') {
         if (!validCue(component.cue, true) || component.pts!.some((point, i) => point.length !== 3 ||
             i > 0 && Math.hypot(...point.map((value, k) => value - component.pts![i - 1][k])) < .01) || (component.speed ?? 20) <= 0) return null;
-      } else if (component.t !== 'mesh' || !validCue(component.cue) || component.breakable || component.outline || component.invisible ||
+      // (an unseen wall may hold him for a moment, if it goes)
+      } else if (component.t !== 'mesh' || !validCue(component.cue) || component.breakable || component.outline || component.invisible && !(component.cue.to && component.cue.gone) ||
         component.loopRadius !== undefined || component.cloudRoad || component.swimDepth !== undefined || component.bridgeSpan ||
         source.toonPark !== undefined && component.paint !== undefined ||
         component.cue.hidden && component.solid !== false && !component.cue.from) return null; // (a wall that nobody can see)
@@ -4236,7 +4239,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
             (component.w ?? 1) < .4 || (component.w ?? 1) > 3) return null;
         break;
       case "torch":
-        if ((component.rise ?? 2.2) < 0 || (component.w ?? 1) < 0.2)
+        if ((component.rise ?? 2.2) < 0 || (component.w ?? 1) < 0.2 || component.cold !== undefined && (typeof component.cold !== 'boolean' || !component.cue))
           return null;
         break;
       case "terrain":
@@ -6539,14 +6542,21 @@ export class Level {
   }
   /** In the editor every piece stands where it is authored; back in play each waits for its cue again. */
   stageSetPieces(editing: boolean): void {
+    for (const t of this.torches) if (t.cue) { t.cue.time = -1; t.wantBurn = editing || !t.cue.cold ? 1 : 0; }
     if (!this.setPieces.active && !this.storm.active) return;
-    if (editing) this.setPieces.display(); else this.resetSetPieces(true);
-    this.storm.stage(editing);
+    if (editing) this.setPieces.display(); else { this.setPieces.visited = false; this.resetSetPieces(true); }
+    if (editing) this.storm.stage(true); else { this.storm.stage(false); this.storm.reset(null); }
   }
   resetSetPieces(hard: boolean, passed = false): void {
     this.cameraQuake = 0;
     const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
-    this.storm.reset(course && start !== null ? point => course.project(point) < start - 1 : null);
+    this.setPieces.visited ||= this.setPieces.begun || this.storm.begun;
+    this.storm.reset(course && start !== null ? point => course.project(point) < start - 1 : null, this.setPieces.visited);
+    // A fire that was blown out, or lit, behind the restart stays so.
+    for (const t of this.torches) if (t.cue) {
+      const past = this.setPieces.visited && t.cue.data.visit === 'first' || course && start !== null && t.cue.time >= 0 && course.project(t.cue.trigger.centre) < start - 1;
+      if (!past) t.cue.time = -1; t.wantBurn = !!past === t.cue.cold ? 1 : 0; t.burn = t.wantBurn;
+    }
     if (!this.setPieces.active) return;
     // The boulder waiting behind the rider rolls that stretch again, so what it smashes there is whole again too.
     const next = course?.actors[course.stage], rolls = next?.phase === 'waiting' ? next.progress : Infinity;
@@ -8369,6 +8379,7 @@ export class Level {
         p: [r2(t.group.position.x), r2(t.group.position.y), r2(t.group.position.z)],
         rise: spec ? r2(spec.h) : undefined,
         w: spec ? r2(spec.scale) : undefined,
+        ...(t.cue ? { cue: JSON.parse(JSON.stringify(t.cue.data)), ...(t.cue.cold ? { cold: true } : {}) } : {}),
       });
     }
     for (const pad of this.phasePads) {
@@ -9819,7 +9830,8 @@ export class Level {
             // A greybox tiki keeps its fire breath but has no burning crown.
             if(this.jungleStyle!=='greybox')this.torch(c.p[0], c.p[1]+2.85*(c.w??1), c.p[2], 0, 1.4*(c.w??1)).group.userData.tikiCrown=true;
           } else if (c.t === "torch") {
-            this.torch(c.p[0], c.p[1], c.p[2], c.rise ?? 2.2, c.w ?? 1);
+            const torch = this.torch(c.p[0], c.p[1], c.p[2], c.rise ?? 2.2, c.w ?? 1);
+            if (c.cue) { torch.cue = { data: c.cue, trigger: new Trigger(c.cue.zone), cold: c.cold === true, time: -1 }; torch.group.userData.torchCue = c.cue; if (c.cold) torch.burn = torch.wantBurn = 0; }
           } else if (c.t === "phasepad") {
             const s = c.s ?? [5, 0.6, 5];
             this.phasePad(c.p[0], c.p[1], c.p[2], s[0], s[2],
@@ -11607,6 +11619,7 @@ export class Level {
     // TORCHES: flicker every fire, then aim the small pool of real lights at
     // whichever ones are nearest the skater.
     for (const t of this.torches) {
+      if (t.cue) this.torchCue(t, dt);
       t.burn += (t.wantBurn - t.burn) * Math.min(1, 9 * dt);
       const lick = 0.82 + 0.18 * Math.sin(this.time * 11 + t.seed * 3.1);
       const sway = Math.sin(this.time * 7 + t.seed) * 0.12;
@@ -16729,6 +16742,15 @@ export class Level {
     return t;
   }
 
+  /** Something blows a fire out, or lights it: the rider or a boulder coming by. */
+  private torchCue(t: Torch, dt: number): void {
+    const cue = t.cue!, idle = cue.data.visit !== undefined && (cue.data.visit === 'first') === this.setPieces.visited;
+    if (cue.time < 0 && !idle) {
+      if ((cue.data.by === 'runner' ? cue.trigger.touches(this.playerPos, .5) : this.rollingBodies().some(ball => cue.trigger.touches(ball.position, ball.radius)))) cue.time = 0;
+    }
+    if (cue.time < 0) return;
+    cue.time += dt; if (cue.time >= (cue.data.delay ?? 0)) t.wantBurn = cue.cold ? 1 : 0;
+  }
   // The light pool. Built once, at a fixed size, AFTER the builder has placed
   // every torch — adding a light later would recompile every material in the
   // scene. Aimed each frame at whichever fires are nearest the skater.

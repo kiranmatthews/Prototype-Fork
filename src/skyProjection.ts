@@ -14,7 +14,7 @@ export function installSkyProjection(
   hazeStrength: Scalar,
   opaque: Scalar,
   sea: Scalar,
-): { setDesertSun:(direction:readonly number[]|null)=>void;setCloudRoadSky:(enabled:boolean)=>void; setSeaLevel: (height: number | null) => void;setHazeElevation:(elevation:number)=>void;setStormGlow:(strength:number,azimuth:number)=>void } {
+): { setDesertSun:(direction:readonly number[]|null)=>void;setCloudRoadSky:(enabled:boolean)=>void; setSeaLevel: (height: number | null) => void;setHazeElevation:(elevation:number)=>void;setStormFlash:(color:THREE.Color,amount:number)=>void;setStormGlow:(strength:number,azimuth:number)=>void } {
   const flatGeometry = sky.geometry;
   const seaGeometry = createSeaSkyGeometry();
   let seaLevel: number | null = null;
@@ -26,7 +26,7 @@ export function installSkyProjection(
   const hazeElevation = { value: .26 };
   const cloudRoadSky={value:0},cloudSun={value:SKYSTREAM_SUN};
   const desertSun={value:new THREE.Vector4(0,1,0,0)};
-  const stormGlow = { value: new THREE.Vector4(0,.27,-1,0) };
+  const stormGlow = { value: new THREE.Vector4(0,.27,-1,0) }, stormFlash = { value: new THREE.Vector4(0,0,0,0) };
   let lastMap: THREE.Texture | null = null;
   sky.name = 'Distant sky backdrop';
   // Transparent water must draw after the background, including the far fill.
@@ -68,7 +68,7 @@ export function installSkyProjection(
       uSkyHazeColor: hazeColor, uSkyHazeStrength: hazeStrength,
       uSkyOpaqueBackdrop: opaque, uSkySea: sea, uSkyPoleColor: poleColor,
       uSkyHazeElevation:hazeElevation,
-      uSkyStorm:stormGlow,uCloudRoadSky:cloudRoadSky,uCloudSun:cloudSun,
+      uSkyStorm:stormGlow,uSkyFlash:stormFlash,uCloudRoadSky:cloudRoadSky,uCloudSun:cloudSun,
       uDesertSun:desertSun,
     });
     shader.vertexShader = 'uniform mat4 uSkyCameraWorld; uniform float uSkySea; varying vec3 vSkyRay;\n' + shader.vertexShader;
@@ -99,7 +99,7 @@ export function installSkyProjection(
       uniform float uSkyHazeStrength, uSkyOpaqueBackdrop, uSkySea,uSkyHazeElevation;
       uniform float uCloudRoadSky;uniform vec3 uCloudSun;
       uniform vec4 uDesertSun;
-      uniform vec4 uSkyStorm;
+      uniform vec4 uSkyStorm,uSkyFlash;
     ` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
       vec3 skyRay = normalize(vSkyRay);
@@ -137,6 +137,8 @@ export function installSkyProjection(
         diffuseColor.rgb = mix(diffuseColor.rgb, uSkyPoleColor,
           smoothstep(0.6, 0.96, skyRay.y));
       #endif
+      // Lightning: the whole sky takes its colour, deeper overhead, and the painted clouds and hills stay in it.
+      diffuseColor.rgb=mix(diffuseColor.rgb,uSkyFlash.rgb*mix(1.12,.6,smoothstep(-.02,.75,skyRay.y))*(.72+min(.6,3.5*dot(diffuseColor.rgb,vec3(.3,.55,.15)))),uSkyFlash.a);
       float stormCone=pow(max(0.0,dot(skyRay,normalize(uSkyStorm.xyz))),10.0);
       float stormCloud=smoothstep(.035,.18,skyRay.y)*(1.0-smoothstep(.55,.9,skyRay.y));
       diffuseColor.rgb+=vec3(.22,.28,.36)*uSkyStorm.w*stormCone*stormCloud*(1.0-uSkySea);
@@ -167,8 +169,8 @@ export function installSkyProjection(
 
     `);
   };
-  material.customProgramCacheKey = () => 'sea-level-hemisphere-v10-matched-desert-sun';
-  return {setDesertSun(direction){if(direction)desertSun.value.set(direction[0],direction[1],direction[2],1);else desertSun.value.w=0;},setCloudRoadSky(enabled){cloudRoadSky.value=enabled?1:0;},setStormGlow(strength,azimuth){stormGlow.value.set(Math.sin(azimuth),.27,Math.cos(azimuth),THREE.MathUtils.clamp(strength,0,1));},setHazeElevation(elevation){hazeElevation.value=THREE.MathUtils.clamp(elevation,.02,1);},setSeaLevel(height) {
+  material.customProgramCacheKey = () => 'sea-level-hemisphere-v11-storm-flash';
+  return {setDesertSun(direction){if(direction)desertSun.value.set(direction[0],direction[1],direction[2],1);else desertSun.value.w=0;},setCloudRoadSky(enabled){cloudRoadSky.value=enabled?1:0;},setStormFlash(color,amount){stormFlash.value.set(color.r,color.g,color.b,THREE.MathUtils.clamp(amount,0,1));},setStormGlow(strength,azimuth){stormGlow.value.set(Math.sin(azimuth),.27,Math.cos(azimuth),THREE.MathUtils.clamp(strength,0,1));},setHazeElevation(elevation){hazeElevation.value=THREE.MathUtils.clamp(elevation,.02,1);},setSeaLevel(height) {
     const enabled = height !== null;
     seaLevel = height; sea.value = enabled ? 1 : 0;
     sky.name = enabled ? 'Sea-level sky backdrop' : 'Distant sky backdrop';

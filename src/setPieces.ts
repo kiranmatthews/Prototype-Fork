@@ -23,6 +23,8 @@ export interface SetPieceCue {
   by: 'runner' | 'boulder';
   /** Trigger box in world space: centre x y z, size x y z, then an optional yaw in degrees. */
   zone?: number[];
+  /** `first`: plays once a visit to the level; on every later try it has already happened. `again`: only on those later tries. */
+  visit?: 'first' | 'again';
   /** Seconds between the trigger and the first movement. */
   delay?: number;
   /** Seconds of that delay spent trembling. */
@@ -82,9 +84,9 @@ export const validTurning = (value: unknown): value is Turning =>
 /** `rolling` cues belong to stones: the route is the motion. */
 export function validCue(value: unknown, rolling = false): value is SetPieceCue {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
-    !only(value, ['by', 'zone', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'back', 'leaves', 'burst', 'lasts', 'hidden', 'gone', 'quake', 'dust'])) return false;
+    !only(value, ['by', 'zone', 'visit', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'back', 'leaves', 'burst', 'lasts', 'hidden', 'gone', 'quake', 'dust'])) return false;
   const cue = value as SetPieceCue;
-  if (cue.by !== 'runner' && cue.by !== 'boulder') return false;
+  if (cue.by !== 'runner' && cue.by !== 'boulder' || cue.visit !== undefined && cue.visit !== 'first' && cue.visit !== 'again') return false;
   if (cue.zone === undefined ? cue.by === 'runner' || cue.from !== undefined || rolling
     : !Array.isArray(cue.zone) || cue.zone.length < 6 || cue.zone.length > 7 || !cue.zone.every(n => finite(n, -10000, 10000)) ||
       cue.zone.slice(3, 6).some(size => size < 1)) return false;
@@ -165,6 +167,8 @@ export interface SetPieceBody {
   phase: SetPiecePhase; time: number; solid: boolean;
   /** On its way `to` somewhere, after it had come `from` somewhere. */
   away: boolean;
+  /** Not on this try: see `visit`. */
+  idle: boolean;
   blocks: Block[] | null; pieces: THREE.Mesh | null;
 }
 export interface CueStone {
@@ -200,6 +204,8 @@ export class SetPieces {
   private readonly offset = new THREE.Vector3();
   private readonly point = new THREE.Vector3();
   private readonly tangent = new THREE.Vector3();
+  /** He has been here before: what plays once a visit has played. */
+  visited = false;
   constructor(private readonly host: SetPieceHost) { this.root.name = 'set piece fragments'; }
 
   get active(): boolean { return this.bodies.length > 0 || this.stones.length > 0; }
@@ -227,7 +233,7 @@ export class SetPieces {
     const body: SetPieceBody = { mesh, cue, trigger: new Trigger(cue.zone), physical,
       bounds: mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld),
       home: { position: mesh.position.clone(), quaternion: mesh.quaternion.clone() },
-      phase: 'ready', time: 0, solid: physical, away: false, blocks: null, pieces: null };
+      phase: 'ready', time: 0, solid: physical, away: false, idle: cue.visit === 'again', blocks: null, pieces: null };
     // Debris and a fallen rider's limbs meet it only `inPlace`, where it is authored (worldSurfaceBinding.ts).
     mesh.userData.solidDynamic = mesh.userData.cued = mesh.userData.inPlace = true;
     this.bodies.push(body);
@@ -270,6 +276,7 @@ export class SetPieces {
       }
       if (body.phase === 'left') continue;
       if (body.phase === 'ready') {
+        if (body.idle) continue;
         const hit = body.cue.by === 'runner' ? (body.trigger.touches(runner, .5) ? null : undefined)
           : body.trigger.placed ? rolling.find(ball => body.trigger.touches(ball.position, ball.radius)) : this.met(body, rolling);
         if (hit === undefined) continue;
@@ -383,6 +390,9 @@ export class SetPieces {
     body.mesh.updateWorldMatrix(true, false);
   }
 
+  /** Something that plays once a visit has begun. */
+  get begun(): boolean { return this.bodies.some(body => body.cue.visit === 'first' && body.phase !== 'ready'); }
+
   /** What a checkpoint remembers: which bodies have had their moment by now. */
   happened(): boolean[] { return this.bodies.map(body => body.phase !== 'ready'); }
 
@@ -397,8 +407,9 @@ export class SetPieces {
       const happened = body.phase !== 'ready' || passed && body.cue.by === 'runner' || banked?.[index] === true, broken = body.phase === 'broken', left = body.phase === 'leaving' || body.phase === 'left';
       const under = parked.some(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
       const pressed = body.cue.by === 'boulder' && (body.trigger.placed ? parked.some(ball => body.trigger.touches(ball.position, ball.radius)) : under);
-      if (pressed || happened && behind?.(at, body.cue.by, index)) {
-        this.clear(body); body.away = false; const over = (under || body.cue.lasts !== undefined) && body.cue.from !== undefined;
+      const seen = this.visited && body.cue.visit === 'first'; body.idle = !this.visited && body.cue.visit === 'again';
+      if (pressed || seen || happened && behind?.(at, body.cue.by, index)) {
+        this.clear(body); body.away = false; const over = (under || seen || body.cue.lasts !== undefined) && body.cue.from !== undefined;
         if (left || over && body.cue.to) this.left(body); else if (broken || over && body.cue.burst !== undefined) this.gone(body); else this.finish(body);
       }
       else this.rest(body);
