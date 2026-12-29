@@ -1,9 +1,8 @@
 import * as C from '../../parkKit/curves';
 import type { Point } from '../../parkKit/curves';
-import { letters } from '../../parkKit/letters';
 import type { Zone } from '../../parkKit/plan';
-import { ball, beam, cutout, moved, space } from '../../parkKit/shapes';
-import { surface, turned, type Surface } from '../../parkKit/surfaces';
+import { ball, beam, cutout, disc, moved, space } from '../../parkKit/shapes';
+import { surface, tube, turned, type Surface } from '../../parkKit/surfaces';
 import { CREST } from './lines';
 import { FELT, FLAT, SEEN } from './props/props';
 import { RAD, tentacle } from './works';
@@ -12,7 +11,8 @@ import { RAD, tentacle } from './works';
 // its tongue. It is the creature of the train (props/rides.ts, SERPENT_HEAD), ten times as large: sleepy, grinning, one tooth gone. The kraken has it by the nose, and that arm is all that holds it up. All of
 // it is over the rider or beside him: from the brink he sees the park between the points of its teeth; from everywhere else in the park it looks down at whoever comes back.
 //
-// It is plaster on a timber frame, like everything here: whoever looks into it from behind sees the frame. The skaters hung their sheet in its teeth.
+// It is plaster on a timber frame, like everything here: whoever looks into it from behind sees the frame. The skaters hung their sheet in its teeth (hill.ts). It stands on the promenade on legs as thick as
+// huts, like the monsters along the old road, and the crest with it: from down there it is one beast one rides through under, not a wood of posts. One leg broke off years ago.
 
 type V = readonly [number, number, number];
 /** A skin over rows of corners, all listed the same way; each of its faces looks away from `core` (a place inside it, or one for each row). */
@@ -34,10 +34,11 @@ const power = (x: number, p: number): number => Math.sign(x) * Math.abs(x) ** p;
 const round = (steps: readonly number[], half: number, nose: number, back: number, y: (t: number, q: number) => number): V[] => steps.map((t): V => { const a = t * 90 * RAD, q = back + (nose - back) * power(Math.max(0, Math.cos(a)), .7); return [power(Math.sin(a), .72) * half, y(t, q), q]; });
 const ROUND = [-1, -.84, -.68, -.52, -.37, -.22, -.075, .075, .22, .37, .52, .68, .84, 1] as const;
 
-/** Where its nose and its back are, what its upper head is measured from, and how high its upper lip is over a place: it hangs its head, and grins. (High enough that from the brink the ninth arm and the
- * burnt wheel stand free under its teeth and under the sheet.) */
-const M = CREST + 2, NOSE = 83, BACK = 103, lip = (q: number): number => M + 9 + 3.6 * C.clamp((q - NOSE) / (BACK - NOSE), 0, 1) ** 1.6;
-/** One tooth is gone: the third to the right of the middle, as he looks out. */
+/** Where its nose and its back are, what its upper head is measured from, and how high its upper lip is over a place: it hangs its head, and grins. (So low that whoever starts sees the points of its teeth along the
+ * upper edge of his picture, and so high that the ninth arm and the burnt wheel stand free under them.) */
+export const M = CREST - .1, NOSE = 83;
+const BACK = 103, lip = (q: number): number => M + 9 + 3.6 * C.clamp((q - NOSE) / (BACK - NOSE), 0, 1) ** 1.6;
+/** One tooth is gone: the second to the right of the middle, as he looks out. The one in the middle is of gold. */
 const GONE = 8;
 
 export function serpentsHead(z: Zone): void {
@@ -49,11 +50,11 @@ export function serpentsHead(z: Zone): void {
   // (its palate: the ribbed roof one looks up into)
   z.put('Serpent palate', 'red', skin([inner, inner.map(([x, y, q]): V => [x * .55, y + 1.7, C.lerp(q, 96, .3)]), inner.map(([, y, q]): V => [0, y + 2.3, C.lerp(q, 97, .5)])], [0, M + 34, 96]), FLAT);
   // ---- its teeth: large square ones side by side
-  const high = round(ROUND, 9.2, NOSE + 1.6, BACK, (_, q) => lip(q) + .35), tip = round(ROUND, 9, NOSE + 1.5, BACK, (t, q) => lip(q) - 2.5 + .5 * Math.abs(t));
+  const high = round(ROUND, 9.2, NOSE + 1.6, BACK, (_, q) => lip(q) + .35), tip = round(ROUND, 9, NOSE + 1.5, BACK, (t, q) => lip(q) - 2.8 + .8 * Math.abs(t));
   for (let i = 1; i < ROUND.length - 2; i++) {
-    if (i === GONE) continue; const side = (row: readonly V[], k: number): V[] => [.04 + k, .96 - k].map((t): V => [C.lerp(row[i][0], row[i + 1][0], t), C.lerp(row[i][1], row[i + 1][1], .5), C.lerp(row[i][2], row[i + 1][2], t)]), back = (row: readonly V[]): V[] => row.map(([x, y, q]): V => { const l = Math.hypot(x, q - 97) || 1; return [x - x / l * .75, y, q - (q - 97) / l * .75]; });
+    if (i === GONE) continue; const side = (row: readonly V[], k: number): V[] => [.07 + k, .93 - k].map((t): V => [C.lerp(row[i][0], row[i + 1][0], t), C.lerp(row[i][1], row[i + 1][1], .5), C.lerp(row[i][2], row[i + 1][2], t)]), back = (row: readonly V[]): V[] => row.map(([x, y, q]): V => { const l = Math.hypot(x, q - 97) || 1; return [x - x / l * .75, y, q - (q - 97) / l * .75]; });
     const a = side(high, 0), b = side(tip, .07), c = back(b), d = back(a), mid = [0, 1, 2].map(k => (a[0][k] + a[1][k] + d[0][k] + d[1][k] + b[0][k] + c[1][k]) / 6) as unknown as V;
-    z.put(`Serpent tooth ${i}`, i % 2 ? 'white-trim' : 'cream-trim', skin([[a[0], a[1], d[1], d[0], a[0]], [b[0], b[1], c[1], c[0], b[0]], [c[0], c[1], c[1], c[0], c[0]]], mid), FLAT);
+    z.put(`Serpent tooth ${i}`, i === 6 ? 'rail' : i % 2 ? 'white-trim' : 'cream-trim', skin([[a[0], a[1], d[1], d[0], a[0]], [b[0], b[1], c[1], c[0], b[0]], [c[0], c[1], c[1], c[0], c[0]]], mid), FLAT);
   }
   // ---- its eyes: heavy lids, half shut. It looks down at whoever comes back up its tongue, and after everybody else
   for (const e of [-1, 1]) {
@@ -85,9 +86,60 @@ export function serpentsHead(z: Zone): void {
   const bar = (a: Point, b: Point, w: number): void => z.put('Serpent frame', 'timber', beam(a, b, w), SEEN), top = lip(BACK);
   bar([-9.6, top + 1.4, BACK + .16], [9.6, top + 1.4, BACK + .16], .46); bar([-7.6, M + 17.2, BACK + .14], [7.6, M + 17.2, BACK + .14], .4); for (const x of [-6.8, -2.3, 2.3, 6.8]) bar([x, top - .2, BACK + .36], [x * .86, M + 19.6 - Math.abs(x) * .34, BACK + .36], .34); for (const e of [-1, 1]) bar([e * 6.4, top + 1.6, BACK + .6], [e * 2.6, M + 17, BACK + .6], .26);
   // ---- THE ARM: up out of its gully beside the hill, over the serpent's nose behind the nostrils, down the other side, and its tip curls up in front
-  const fine = space([[31.9, -2.4, 53.8], [32.6, 5, 60.5], [32.4, 16, 70], [27.6, 28, 79], [17.6, 36.4, 85.4], [6.4, M + 16.5, 88.2], [-4, M + 16.3, 88.1], [-10.6, M + 12.8, 86.2], [-13.6, M + 8.2, 83], [-13.8, M + 4.2, 80.4], [-11.2, M + 2.6, 79], [-8.9, M + 4.4, 79], [-9.5, M + 6.3, 79.2], [-11, M + 6.3, 79.4]], .8), arm = C.curve(fine.points.filter((_, i, all) => i > all.length * .74 || i % 3 === 0)); // (its tip curls tightly, the rest of it is one long bend)
-  tentacle(z, 'Start arm', arm, { thick: 2.9, tip: .36, taper: .95, sides: 9, suckers: 1.5, holds: (_, t) => t < .5 ? [0, 8, 92] : t < .8 ? [0, M + 12, 96] : [-11, M + 4.6, 79.6] });
-  // ---- THE SHEET in its teeth
-  const sheet: Point[] = [[-5.5, M + 4.75, NOSE + .5], [5.6, M + 5.05, NOSE + .5], [5.7, M + 7.5, NOSE + .35], [-5.4, M + 7.3, NOSE + .35]];
-  const [a, b, c, d] = sheet, back = ([x, y, q]: Point): Point => [x, y, q - .04]; z.quad('Sheet', 'sheet', [a, b, c, d], SEEN); z.quad('Sheet', 'sheet', [back(b), back(a), back(d), back(c)], SEEN); for (const way of [180, 0]) letters(z, 'Sheet letters', 'DEADWATER', [.1, M + 5.18, NOSE + (way ? .56 : .38)], way, { high: 1.26, deep: .03, paint: 'spray-black', gap: .15, flush: true });
+  const fine = space([[31.9, -2.4, 53.8], [32.6, 5, 60.5], [32.4, 16, 70], [27.6, 28, 79], [17.6, 36.4, 85.4], [6.4, M + 16.5, 88.2], [-4, M + 16.3, 88.1], [-10.6, M + 12.8, 86.2], [-13.6, M + 8.2, 83], [-13.8, M + 4.2, 80.4], [-11.2, M + 2.6, 79], [-8.9, M + 4.4, 79], [-9.5, M + 6.3, 79.2], [-11, M + 6.3, 79.4]], .8), arm = C.curve(fine.points.filter((_, i, all) => i > all.length * .84 || i % (i > all.length * .72 ? 2 : 5) === 0)); // (its tip curls tightly, the rest of it is one long bend)
+  tentacle(z, 'Start arm', arm, { thick: 2.9, tip: .36, taper: .95, sides: 9, suckers: 1.75, holds: (_, t) => t < .5 ? [0, 8, 92] : t < .8 ? [0, M + 12, 96] : [-11, M + 4.6, 79.6] });
+}
+
+/** ITS LEGS: three of them as tall as the crest, its belly between them, and where the fourth broke off the skaters stood a crutch into the old foot. (Its first and its third: north, where its chin is; the others
+ * under its cheeks. Between them everything is open, from one end of the promenade to the other.) */
+export function serpentsLegs(z: Zone): void {
+  // (radius, height, how far it bends forwards)
+  const LEG = [[1.4, 23.35, 0], [1.75, 19.4, .1], [1.5, 14.4, -.6], [1.32, 11, -1.2], [1.02, 8.6, -.7], [.95, 3.8, .1], [1.3, .3, .2]] as const, places = [[-9.3, 0, 90, 352], [9.3, 0, 90, 8], [9.5, 0, 103.4, 14], [-9.5, 0, 103.4, 346]] as const;
+  const bone = (from: number, to: number = LEG.length): Surface => { const part = LEG.slice(from, to); return tube(C.curve(part.map(([, y, q]): Point => [0, y, q])), (_t, _p, i) => part[i][0], 8, false); };
+  z.repeat(places.slice(0, 3), w => {
+    w.put('Serpent leg', 'green-trim', bone(0), SEEN);
+    w.box('Serpent leg, felt', { top: 'green-trim', side: 'green-trim' }, [0, 0], [2, 2], 8, -.2, { ...FELT, rock: true });
+  }, [0, 0, 0, 0]);
+  z.repeat(places, w => {
+    w.put('Serpent foot', 'green-trim', moved(ball([1.95, 1.25, 2.5], { sides: 9, rings: 3, from: 0 }), { at: [0, -.05, -.5] }), SEEN);
+    for (const [x, q, turn] of [[-1.1, -2.2, 24], [0, -2.75, 0], [1.1, -2.2, -24]] as const) w.put('Serpent claws', 'cream-trim', moved(turned(0, 0, [[.46, -.5], [.36, .35], [.02, 1.15]], { sides: 5 }), { turn: [-98, turn, 0], at: [x, .32, q] }), SEEN);
+    w.box('Serpent foot, felt', { top: 'green-trim', side: 'green-trim' }, [0, -.7], [3.2, 3.8], .95, -.2, { ...FELT, rock: true });
+  }, [0, 0, 0, 0]);
+  // the one that broke: its stump, a mattress under it, and THE CRUTCH
+  const [x, , q] = places[3];
+  z.put('Serpent stump', 'green-trim', moved(bone(0, 3), { at: [x, 0, q] }), SEEN); z.put('Serpent stump, end', 'plaster', moved(turned(0, 0, [[.02, -1.5], [.5, -1.1], [.9, -.35], [1.5, 0]], { sides: 7 }), { at: [x, 14.42, q - .6] }), SEEN);
+  z.put('Crutch, mattress', 'red', beam([x - 2.3, 12.75, q - .6], [x + 2.3, 12.68, q - .6], 1.7, .62, true), SEEN);
+  // (it was never nailed to anything. Whoever comes by sees it shake, and it comes down beside him along the way to the camp: two planks to grind out by, flat enough to roll over. The beast does not even blink)
+  const c = q - .4, y = .14; z.wreck('Crutch', { does: 'topples', pivot: [x, y, c], from: { turn: -90, axis: [0, 0, 1] }, zone: [x - 6.5, 1.5, 101, 19, 4, 13.5], hold: .55, seconds: 1.25, back: 30 }, w => {
+    const at = (l: number, off: number, up = 0): Point => [x - l, y + up, c + off]; for (const e of [-1, 1]) { w.put('Crutch', 'new', beam(at(-.02, e * .24), at(12.1, e * 1.75), .5, .24, true)); w.rail(C.curve([at(2.8, e * .57, .13), at(12, e * 1.74, .13)]), { bare: true, name: `Crutch, ${e < 0 ? 'north' : 'south'}` }); }
+    for (const [l, half] of [[7.2, 1.05], [12.2, 2.2]] as const) w.put('Crutch', 'new', beam(at(l, -half, -.01), at(l, half, -.01), .42, .22, true));
+  });
+  // its belly, which the crest lies in: broad plates, one pale and one paler
+  const hull = ([[88.4, .35], [91.6, .94], [95.4, 1.05], [99.3, 1.06], [103.3, .95], [106.9, .5]] as const).map(([d, k]): V[] =>
+    ([[-7.42, 23.47], [-5.6, 22.1], [-2, 21.1], [2, 21.1], [5.6, 22.1], [7.42, 23.47]] as const).map(([a, y]): V => [a, 23.47 - (23.47 - y) * k, d]));
+  for (let k = 0; k < 5; k++) z.put(`Serpent belly plate ${k % 2}`, k % 2 ? 'white-trim' : 'plaster', skin([hull[k], hull[k + 1]], [0, 40, 98]), SEEN);
+  for (const [end, d] of [[hull[0], 200], [hull[5], 0]] as const) z.put('Serpent belly plate 0', 'plaster', skin([end, end.map(([a, , q]): V => [a, 23.47, q])], [0, 23, d]), SEEN);
+}
+
+/** ... AND ITS OTHER END, at the end of the promenade that says so: it comes up out of the paving, goes over the wave in one arch that everybody rides through under, dives, and its tip stands up by the sea wall. */
+export function serpentsTail(z: Zone): void {
+  const spine = 'mustard', part = (name: string, places: readonly V[], step: number, r0: number, r1: number, inside: V, spikes: readonly number[], sides: number): void => {
+    const p = space(places, step).points, n = p.length - 1, r = (i: number): number => C.lerp(r0, r1, i / n);
+    const away = (i: number): V => { const d = p[i].map((v, k) => v - inside[k]), a = p[Math.max(0, i - 1)], b = p[Math.min(n, i + 1)], w = [0, 1, 2].map(k => b[k] - a[k]), l = Math.hypot(...w), f = d.reduce((h, v, k) => h + v * w[k] / l, 0), o = d.map((v, k) => v - w[k] / l * f), m = Math.hypot(...o) || 1; return [o[0] / m, o[1] / m, o[2] / m]; };
+    z.put(name, 'green-trim', tube(C.curve(p), (_t, _q, i) => r(i), sides), SEEN);
+    // (its belly, on the inside of the bend, is a band laid over it; its spikes stand on the outside)
+    const across = (i: number): V => { const o = away(i), a = p[Math.max(0, i - 1)], b = p[Math.min(n, i + 1)], w = [0, 1, 2].map(k => b[k] - a[k]), l = Math.hypot(...w); return [(w[1] * o[2] - w[2] * o[1]) / l, (w[2] * o[0] - w[0] * o[2]) / l, (w[0] * o[1] - w[1] * o[0]) / l]; };
+    z.put(`${name}, belly`, 'plaster', skin(p.map((q, i): V[] => [-44, 0, 44].map(a => { const o = away(i), c = across(i), k = r(i) * (a ? 1.02 : 1.1); return [0, 1, 2].map(j => q[j] - o[j] * k * Math.cos(a * RAD) + c[j] * k * Math.sin(a * RAD)) as unknown as V; })), p.map((q): V => q)), SEEN);
+    for (const t of spikes) { const i = Math.round(t * n), o = away(i), foot = p[i], big = r(i), out = (k: number): Point => [foot[0] + o[0] * big * k, foot[1] + o[1] * big * k, foot[2] + o[2] * big * k]; z.put(`${name}, spikes`, spine, tube(C.curve([out(.8), out(2.15)]), (_t, _q, k) => k ? .04 : big * .52, 5, false), SEEN); }
+  };
+  part('Serpent tail', [[-97, -1.6, 92.6], [-97, 1.6, 92.3], [-97.2, 5, 90.2], [-97.6, 6.5, 86.4], [-98.2, 5, 82.5], [-98.7, 1.6, 80.4], [-99, -1.6, 80]], 1.9, 1.32, 1.1, [-97.9, 0, 86.3], [.22, .36, .5, .64, .78], 8);
+  part('Serpent tail, tip', [[-103, -1.4, 78.2], [-104.2, 1.2, 77.4], [-106.6, 4, 76.4], [-109.2, 6.6, 76], [-110.6, 9.4, 76.2], [-109.8, 12, 76.6]], 1.7, .98, .3, [-114, 9.5, 77], [.3, .5, .7], 7);
+  // its fin
+  const fin = cutout([[-.3, -.4], [-1.9, 1.1], [-1.5, 1.9], [-2.3, 3.1], [-.6, 2.7], [.2, 3.9], [.8, 2.5], [2.4, 2.4], [1.5, 1.4], [1.7, .5], [.3, -.3]], .22); for (const [paint, face] of [['red', fin.front], ['mustard', fin.edge], ['red', fin.back]] as const) z.put('Serpent tail, fin', paint, moved(face, { turn: [0, 24, 14], at: [-109.9, 11.6, 76.6] }), SEEN);
+  // where it breaks out of the paving, and what stops whoever runs into it
+  for (const [x, q, r] of [[-97, 92.4, 1.9], [-98.9, 80.2, 1.7], [-103.4, 77.9, 1.5]] as const) {
+    z.put('Broken paving', 'concrete-dark', disc([x, .02, q], [0, 1, 0], r * 1.25, .01, 9, false), FLAT);
+    for (const a of [20, 95, 160, 250, 320]) z.put('Broken paving', 'concrete-pale', beam([x + Math.cos(a * RAD) * r * .72, .5, q + Math.sin(a * RAD) * r * .72], [x + Math.cos(a * RAD) * r * 1.5, -.02, q + Math.sin(a * RAD) * r * 1.5], .8 + .4 * Math.sin(a), .16), SEEN);
+    z.box('Serpent tail, felt', { top: 'green-trim', side: 'green-trim' }, [x, q], [r * 1.2, r * 1.2], 3.4, -.2, { ...FELT, rock: true });
+  }
 }

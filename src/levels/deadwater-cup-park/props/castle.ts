@@ -3,7 +3,7 @@ import { fill } from '../../../parkKit/fill';
 import type { PutOptions, Stand, Zone } from '../../../parkKit/plan';
 import { moved, type Move } from '../../../parkKit/shapes';
 import { merge, surface, type Surface } from '../../../parkKit/surfaces';
-import { FELT, HOME, SEEN, type Prop } from './props';
+import { FELT, FLAT, HOME, SEEN, type Prop, type Props } from './props';
 
 // THE CASTLE OF FEAR: what stands on it, in it and round it.
 //
@@ -587,16 +587,23 @@ export const TRUNK: Prop = prop(z => {
   felt(z, 'Chest', [1.8, .9, 1]); felt(z, 'Chest', [1.8, 1, .3], { at: [0, .88, -.78] });
 }, z => z.rail(curve([[-.9, .9, .5], [.9, .9, .5]]), { bare: true, name: 'Chest edge' }));
 
-/** The founder, in his ruff and his moustache, hung crooked: 2.3 wide, 3.4 high, .2 deep, its foot on y 0. It hangs on a wall. */
-export const PORTRAIT: Prop = prop(z => {
-  const m: Move = { turn: [0, 0, -6], at: [-.1, .12, 0] }, put = pieces(z, 'Portrait', m), frame = (x: number, low: number, high: number): Outline => [[-x, low], [x, low], [x, high], [-x, high], [-x, low]];
+const CROOKED: Move = { turn: [0, 0, -6], at: [-.1, .12, 0] };
+/** The founder, in his ruff, hung crooked: 2.3 wide, 3.4 high, .2 deep, its foot on y 0. It hangs on a wall. He has one eye, and it is empty: `founder` hangs him up and gives it its pupil. */
+const PORTRAIT: Prop = prop(z => {
+  const m = CROOKED, put = pieces(z, 'Portrait', m), frame = (x: number, low: number, high: number): Outline => [[-x, low], [x, low], [x, high], [-x, high], [-x, low]];
   stones(z, 'Portrait', frame(.7, .3, 2.5), frame(1, 0, 2.8), .14, 'mustard', m); put('a', 'mustard', plate([[-.4, 2.74], [.4, 2.74], [.46, 3], [.24, 3.2], [0, 3.26], [-.24, 3.2], [-.46, 3]], 0, .2, { less: .06, worn: true }));
   put('canvas', 'navy', face(frame(.75, .25, 2.55).slice(1), .02)); put('coat', 'door-red', face([[-.72, .28], [.72, .28], [.64, .7], [.3, .96], [-.3, .96], [-.62, .68]], .06));
-  put('white', 'door-white', face(count(16, i => { const a = i * 22.5 * RAD, r = i % 2 ? .74 : 1; return [.02 + cos(a) * .68 * r, 1 + sin(a) * .34 * r]; }), .1), face(disc(-.14, 1.84, .24, 7), .18)); // (his ruff, and his eye)
+  put('white', 'door-white', face(count(16, i => { const a = i * 22.5 * RAD, r = i % 2 ? .74 : 1; return [.02 + cos(a) * .68 * r, 1 + sin(a) * .34 * r]; }), .1)); put('eye', 'ghost', face(disc(-.1, 1.92, .34, 9), .18)); // (his ruff; and his eye is a hole somebody looks through)
   put('fin', 'door-orange', face([[.36, 1.3], [.68, 1.62], [.48, 1.78], [.6, 2.16], [.3, 2.1], [.16, 2.42], [-.08, 2.1]], .12));
-  put('fish', 'door-teal', face([[-.12, 1], [.32, 1.04], [.5, 1.42], [.42, 1.9], [.14, 2.2], [-.22, 2.18], [-.46, 1.92], [-.7, 1.64], [-.54, 1.5], [-.66, 1.32], [-.42, 1.08]], .14), face([[-.42, 1.88], [.1, 1.94], [.06, 2.12], [-.3, 2.12]], .24)); // (one lid is low: he looks down on whoever comes by)
-  put('dark', 'night', face(disc(-.18, 1.79, .09), .22), face([[-.62, 1.52], [-.36, 1.54], [-.08, 1.44], [.06, 1.5], [.02, 1.62], [.14, 1.58], [.12, 1.42], [-.06, 1.34], [-.36, 1.44]], .18), face([[.24, 1.3], [.36, 1.46], [.36, 1.7], [.28, 1.46]], .18));
+  put('fish', 'door-teal', face([[-.12, 1], [.32, 1.04], [.5, 1.42], [.42, 1.9], [.14, 2.2], [-.22, 2.18], [-.46, 1.92], [-.7, 1.64], [-.54, 1.5], [-.66, 1.32], [-.42, 1.08]], .14), face([[-.48, 2.02], [.27, 2.08], [.22, 2.28], [-.06, 2.36], [-.36, 2.28]], .25)); // (his lid is low: he looks down on whoever comes by)
+  put('dark', 'night', face([[-.62, 1.52], [-.36, 1.54], [-.08, 1.44], [.06, 1.5], [.02, 1.62], [.14, 1.58], [.12, 1.42], [-.06, 1.34], [-.36, 1.44]], .18), face([[.24, 1.3], [.36, 1.46], [.36, 1.7], [.28, 1.46]], .18));
 });
+
+/** THE FOUNDER ON A WALL, who looks after whoever comes by. Only his pupil is a thing of its own (seven corners, one more draw for each of him), all the rest of him is the prop. */
+export const founder = (props: Props, z: Zone, name: string, [x, y, q, faces = 180, size = 1]: Stand): void => {
+  const to = (s: Surface): Surface => moved(moved(s, CROOKED), { size, turn: [0, 180 - faces, 0], at: [x, y, q] }), eye = to(solid([[-.1, 1.88, .2]], [])).positions as unknown as V; props.stand(PORTRAIT, [x, y, q, faces, size]);
+  z.wreck(name, { does: 'watches', pivot: eye, looks: [sin(faces * RAD), 0, -cos(faces * RAD)], slide: [.17 * size, .13 * size] }, w => w.put('Pupil', 'night', to(face(disc(-.1, 1.88, .145, 7), .215)), FLAT));
+};
 
 // ---- flats of the dark ride ----------------------------------------------------------------------------------------------------------------------------------
 

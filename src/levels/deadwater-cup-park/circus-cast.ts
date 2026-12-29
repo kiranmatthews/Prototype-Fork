@@ -2,9 +2,10 @@ import * as C from '../../parkKit/curves';
 import type { Curve, Point } from '../../parkKit/curves';
 import { letters } from '../../parkKit/letters';
 import { bearing } from '../../parkKit/parts';
-import type { PutOptions, Zone } from '../../parkKit/plan';
+import type { PutOptions, Stand, Zone } from '../../parkKit/plan';
+import type { WreckZone } from '../../parkKit/wreck';
 import { ball, beam, block, cutout, disc, moved, ring as hoopRing, space, type Move } from '../../parkKit/shapes';
-import { lattice, merge, surface, tube, turned, type Surface } from '../../parkKit/surfaces';
+import { faced, lattice, merge, surface, tube, turned, type Surface } from '../../parkKit/surfaces';
 import { FELT, SEEN, type Prop } from './props/props';
 import { RAD, dice, type XYZ } from './works';
 
@@ -62,6 +63,21 @@ function blade(outline: readonly XYZ[], thick: number): Surface {
     if (m[0] * s.normals[i * 3] + m[1] * s.normals[i * 3 + 1] + m[2] * s.normals[i * 3 + 2] < 0) { s.indices[t + 1] = k; s.indices[t + 2] = j; } }
   return s;
 }
+/** A thorn: three corners and a tip. */
+function spike(base: readonly XYZ[], tip: XYZ): Surface {
+  const s = surface(), mid = [0, 1, 2].map(k => base.reduce((v, p) => v + p[k], 0) / base.length);
+  base.forEach((a, i) => { const b = base[(i + 1) % base.length], u = b.map((v, k) => v - a[k]), v = tip.map((w, k) => w - a[k]),
+    n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1,
+    out = n.reduce((w, q, k) => w + q * ((a[k] + b[k]) / 2 - mid[k]), 0) < 0 ? -1 : 1, f = s.positions.length / 3;
+    for (const p of [a, b, tip]) { s.positions.push(...p); s.normals.push(...n.map(q => q / l * out)); s.uvs.push(0, 0); } s.indices.push(f, ...(out > 0 ? [f + 1, f + 2] : [f + 2, f + 1])); });
+  return s;
+}
+/** A tooth from its root to its tip, `r` thick at the root. */
+const tooth = (a: XYZ, b: XYZ, r: number): Surface => {
+  const d = b.map((v, k) => v - a[k]), side = Math.abs(d[1]) < .9 * Math.hypot(...d) ? [d[2], 0, -d[0]] : [0, d[2], -d[1]], l = Math.hypot(...side) || 1, u = side.map(v => v / l),
+    w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], m = Math.hypot(...w) || 1;
+  return spike([90, 210, 330].map(g => a.map((v, k) => v + r * (Math.cos(g * RAD) * u[k] + Math.sin(g * RAD) * w[k] / m)) as unknown as XYZ), b);
+};
 const bar = (points: readonly XYZ[], radius: Parameters<typeof tube>[1], sides = 4, caps = true): Surface => tube(C.curve(points as readonly Point[]), radius, sides, caps);
 const all = (...list: readonly Surface[]): Surface => list.reduce((into, s) => merge(into, s), surface());
 const put = (z: Zone, name: string, paint: string, s: Surface | readonly Surface[], options: PutOptions = SEEN): void => z.put(name, paint, Array.isArray(s) ? all(...s as Surface[]) : s as Surface, options);
@@ -124,17 +140,17 @@ export function bones(z: Zone, foot: XYZ, way: number, size = 1): void {
   // its backbone, knuckle by knuckle, each with its spur
   const spine = space(DOLPHIN.slice(STUB).map((h, i) => { const q = b[STUB + i], up = h[3] * .5; return [h[0] + q[0] * up, h[1] + q[1] * up, 0] as const; }), .98).points, knuckles: Surface[] = [];
   { const beads = spine.flatMap(([a, y], i) => i < spine.length - 1 ? [[a, y, .27], [(a + spine[i + 1][0]) / 2, (y + spine[i + 1][1]) / 2, .47 - .012 * i]] : [[a, y, .27]]);
-    knuckles.push(tube(C.curve(beads.map(([a, y]) => at(a, y))), (_t, _p, i) => beads[i][2] * size, 5)); } // (one string of beads)
+    knuckles.push(tube(C.curve(beads.map(([a, y]) => at(a, y))), (_t, _p, i) => beads[i][2] * size, 4)); } // (one string of beads)
   spine.slice(0, -3).forEach(([a, y], i) => { // (a thorn on every one of them)
     const [a2, y2] = spine[i + 1], l = Math.hypot(a2 - a, y2 - y), u = [(a2 - a) / l, (y2 - y) / l], m = [(a + a2) / 2, (y + y2) / 2],
       on = (t: number, out: number, x = 0): XYZ => at(m[0] + u[0] * t * l - u[1] * out, m[1] + u[1] * t * l + u[0] * out, x), tip = on(-.12, 1.2 + .55 * Math.sin(i / spine.length * Math.PI));
-    knuckles.push(skin([[on(.3, .2), on(-.1, .2, .13), on(-.36, .2), on(-.1, .2, -.13), on(.3, .2)], [tip, tip, tip, tip, tip]], [on(0, 0), on(0, 0)]));
+    knuckles.push(spike([on(.3, .2), on(-.24, .2, .15), on(-.24, .2, -.15)], tip));
   });
   putLarge(z, name, 'bone', knuckles);
   // its ribs
   const ribs: Surface[] = []; for (const t of [4.15, 4.6, 5.05, 5.5, 5.95, 6.4, 6.85, 7.3]) { const i = Math.floor(t), h = between(DOLPHIN[i], DOLPHIN[i + 1], t - i), q = turnedTo(b[i], b[i + 1], t - i),
     long = t > 7 ? -25 : t < 4.3 ? -30 : -62; for (const s of [1,
-    -1]) if (!(s === 1 && t === 5.95)) ribs.push(bar([84, 48, 12, -24, long].filter((d, k, l) => k < 4 || d < l[3]).map(d => { const p = onHoop(at, h, q, s > 0 ? d : 180 - d, d > 60 ? .62 : .96); return p; }),
+    -1]) if (!(s === 1 && t === 5.95)) ribs.push(bar([84, 38, -12, long].filter((d, k, l) => k < 3 || d < l[2]).map(d => { const p = onHoop(at, h, q, s > 0 ? d : 180 - d, d > 60 ? .62 : .96); return p; }),
     u => (.17 - .15 * u ** 3) * size, 3, false)); }
   putLarge(z, name, 'bone', ribs);
   // its skull: a dome, a hollow for an eye with something in it, a beak full of pegs
@@ -145,7 +161,7 @@ export function bones(z: Zone, foot: XYZ, way: number, size = 1): void {
     put(z, `${name}, spark`, 'ghost', disc(at(10.42, 14.7, s * 1.17), at(.35, .12, s).map((v, k) => v - at(0, 0)[k]) as unknown as XYZ, .13, .03, 6, false), { ...SEEN, shadow: false }); }
   const pegs = (y: number, down: number, from: number, to: number,
     n: number): Surface => all(...[1, -1].flatMap(s => Array.from({ length: n },
-    (_, k) => { const a = C.lerp(from, to, k / (n - 1)), w = C.lerp(.46, .2, k / (n - 1)) * s; return bar([at(a, y, w), at(a + .03, y + down, w * .96)], u => .075 * (1 - u) + .01, 3, false); })));
+    (_, k) => { const a = C.lerp(from, to, k / (n - 1)), w = C.lerp(.46, .2, k / (n - 1)) * s; return tooth(at(a, y, w), at(a + .03, y + down, w * .96), .085); })));
   put(z, `${name}, teeth`, 'white-trim', pegs(14.56, -.32, 12, 14.6, 5));
   const jaw: readonly Hoop[] = [[10.6, 14.05, .72, .12, .3], [11.8, 13.98, .5, .1, .2], [13.4, 13.98, .32, .08, .16], [14.8, 14.06, .14, .05, .1], [14.88, 14.07, .02, .02, .02]], hinge = at(10.6, 14.2);
   z.wreck('Bone dolphin, jaw', { does: 'swings', angle: 5, every: 1.7, axis: at(0, 0, 1).map((v, k) => v - at(0, 0)[k]) as unknown as XYZ, pivot: hinge },
@@ -161,26 +177,42 @@ export function shark(z: Zone, foot: XYZ, way: number): void {
   put(z, `${name}, throat`, 'night', lid([at(-.7, .1, 1.1), at(-.7, .1, -1.1), at(1.3, .1, -1), at(1.3, .1, 1)], [0, 1, 0]));
   const teeth: Surface[] = []; for (const [hoops, down] of [[upper, 1], [lower, -1]] as const) { const b = backs(hoops);
     for (const s of [1, -1]) for (let k = 0; k < 5; k++) { const t = .9 + k * .55, i = Math.min(hoops.length - 2, Math.floor(t)), f = t - i, h = between(hoops[i], hoops[i + 1], f), q = turnedTo(b[i], b[i + 1], f),
-    [a, y, w] = h, long = .5 - .04 * k; teeth.push(bar([at(a - q[0] * down * .02, y - q[1] * down * .02, w * .93 * s), at(a - q[0] * down * long, y - q[1] * down * long, w * .84 * s)], u => .15 * (1 - u) + .01, 3,
-    false)); } }
+    [a, y, w] = h, long = .5 - .04 * k; teeth.push(tooth(at(a - q[0] * down * .02, y - q[1] * down * .02, w * .93 * s), at(a - q[0] * down * long, y - q[1] * down * long, w * .84 * s), .17)); } }
   put(z, `${name}, teeth`, 'white-trim', teeth);
   for (const s of [1, -1]) { const look = at(.25, .15, s).map((v, k) => v - at(0, 0)[k]) as unknown as XYZ; put(z, `${name}, eye`, 'white-trim', disc(at(-.52, 1.32, s * 1.12), look, .24, .05, 7, false));
     put(z, `${name}, pupil`, 'night', disc(at(-.44, 1.34, s * 1.15), look, .11, .07, 6, false)); put(z, name, 'navy', bar([at(-.95, 1.62, s * .95), at(-.18, 1.5, s * 1.16)], .1, 4)); }
-  // its fin cuts the floor behind it, and the floor is cracked where it came through
-  put(z, name, 'navy', blade([[-3, -.1], [-3.5, .9], [-4.3, 1.55], [-4.4, 1], [-4.3, .4], [-4.4, -.1]].map(([a, y]) => at(a, y)), .34));
-  const chips: Surface[] = []; for (let k = 0; k < 5; k++) { const d = k * 72 + 22, r = 1.7 + .3 * dice(k + 40), s = .5 + .35 * dice(k + 60), p = at(Math.cos(d * RAD) * r * 1.15 + .25, 0, Math.sin(d * RAD) * r);
-    chips.push(moved(block([s * 1.7, .2, s * 1.1]), { turn: [18, 90 - way - d - 90, 0], at: [p[0], p[1] - .05, p[2]] })); } put(z, `${name}, chips`, 'basin', chips);
-  // (what is felt of it is one round hump over both its jaws: nobody shall fall into its mouth and never come out)
-  const hump = ([[-.1, 1.95, 1.45], [1.25, 1.5, 1.1], [2.05, .5, .3], [2.2, .02, .02]] as const).map(([y, long, wide]) => Array.from({ length: 11 },
-    (_, k): XYZ => at(.64 + Math.cos(k * 36 * RAD) * long, y, Math.sin(k * 36 * RAD) * wide)));
-  z.put(`${name}, felt`, 'navy', skin(hump, hump.map(() => at(.64, 0))), { ...FELT, rock: true });
+  // the fin on its back: from behind one would take it for a boulder
+  put(z, name, 'navy', blade([[-.72, 1.05], [-1.2, 1.95], [-1.95, 2.45], [-1.75, 1.6], [-1.7, .5], [-.95, .1]].map(([a, y]) => at(a, y)), .42));
+  // the corners of its mouth
+  for (const s of [1, -1]) { const cheek = ([[.42, .2, 1.16], [-.74, .66, 1.23], [-.97, -.4, 1.3], [1.14, -.4, 1.12], [1.5, .46, 1]] as const).map(([a, y, r]) => at(a, y, r * s)),
+    out = at(0, 0, s).map((v, k) => v - at(0, 0)[k]) as unknown as XYZ;
+    put(z, name, 'navy', lid(cheek, out)); put(z, `${name}, mouth`, 'door-red', lid(cheek, out.map(v => -v) as unknown as XYZ)); }
 }
 
 // ---- THE JUDGES ------------------------------------------------------------------------------------------------------------------------------------
-/** A board with a mark on it, held up. */
-const mark = (z: Zone, name: string, [x, y, q]: XYZ, what: string): void => { put(z, `${name}, board`, 'ply-dark', moved(block([1.05, .85, .06], { closed: true }), { at: [x, y, q] }));
-  put(z, `${name}, stick`, 'new-pale', bar([[x, y - .75, q - .02], [x, y + .4, q - .02]], .05, 4));
-  letters(z, `${name}, mark`, what, [x, y + .14, q + .03], 180, { high: .58, deep: .03, paint: 'spray-black', flush: true, gap: .12 }); };
+/** Letters painted on something: the faces of the kit's letters alone. `place` says where a place lies that is u metres to the right of their middle and v over their foot, `way` where they look. */
+export function lettered(z: Zone, name: string, paint: string, text: string, high: number, place: (u: number, v: number) => Point, way: Point): void {
+  let s = surface(); letters({ put: (_: string, __: string, made: Surface) => { s = made; } } as unknown as Zone, name, text, [0, 0, 0], 180, { high, deep: .01, paint, flush: true, gap: .14 });
+  // (a stroke comes in pieces of four corners, one after the other: two that go on in nearly the same way are drawn as one)
+  type Flat = [number, number]; const out = surface(), pieces: Flat[][] = [], meet = (a: Flat, b: Flat): boolean => Math.hypot(a[0] - b[0], a[1] - b[1]) < .01 * high,
+    along = ([a, b]: Flat[]): Flat => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }; let once = false;
+  for (let k = 0; k < s.indices.length; k += 6) { if (s.normals[s.indices[k] * 3 + 2] < .9) continue;
+    const q = [0, 1, 2, 5].map((j): Flat => { const i = s.indices[k + j] * 3; return [s.positions[i], s.positions[i + 1]]; }), last = pieces[pieces.length - 1];
+    once = !!last && !once && meet(last[1], q[0]) && meet(last[2], q[3]) && along(last)[0] * along(q)[0] + along(last)[1] * along(q)[1] > .7; if (once) { last[1] = q[1]; last[2] = q[2]; } else pieces.push(q); }
+  for (const q of pieces) { const f = out.positions.length / 3;
+    for (const [u, v] of q) { const p = place(u, v); out.positions.push(...p); out.normals.push(...way); out.uvs.push(0, 0); } out.indices.push(f, f + 1, f + 2, f, f + 2, f + 3); }
+  z.put(name, paint, faced(out), { ...SEEN, shadow: false });
+}
+/** A board on a stick in the hand of a judge who sits at `seat` (it begins so much `up` from his hand): `boo` stands on it till somebody flies through its `zone`; then he turns it round, and there is his mark. */
+export function mark(z: Zone, of: string, [x, y, q, faces = 180]: Stand, hand: XYZ, up: number, boo: string, what: string, zone: WreckZone): void {
+  const a = (180 - faces) * RAD, at = (u: number, v: number, w: number): Point => [x + (hand[0] + u) * Math.cos(a) + (hand[2] + w) * Math.sin(a), y + hand[1] + v,
+    q - (hand[0] + u) * Math.sin(a) + (hand[2] + w) * Math.cos(a)];
+  z.wreck(of, { does: 'topples', pivot: at(0, 0, 0), from: { turn: 180, axis: [0, 1, 0], move: [0, .34, 0] }, zone, hold: .04, seconds: .3, back: 5 }, w => {
+    put(w, `${of}, board`, 'ply-dark', moved(block([1.5, 1.15, .06], { closed: true }), { turn: [0, 180 - faces, 0], at: at(0, up, 0) }));
+    put(w, `${of}, stick`, 'new-pale', bar([at(0, up - 1.15, 0), at(0, up + .1, 0)], .05, 4));
+    lettered(w, `${of}, mark`, 'spray-black', what, .82, (u, v) => at(u, v + up + .17, .05), [Math.sin(a), 0, Math.cos(a)]);
+    lettered(w, `${of}, boo`, 'spray-red', boo, .86, (u, v) => at(-u, v + up + .15, -.05), [-Math.sin(a), 0, -Math.cos(a)]); });
+}
 /** Each sits on y 0 and looks south: two metres of him over it, his legs down in front. */
 export const MISS_DEADWATER: Prop = z => { // the beauty queen of 1958: she has waited for her crown to be taken back
   const n = 'Miss Deadwater', limb = (...p: XYZ[]): Surface => bar(p, .07, 4);
@@ -189,27 +221,28 @@ export const MISS_DEADWATER: Prop = z => { // the beauty queen of 1958: she has 
   put(z, `${n}, sash`, 'spray-white', bar([[-.36, 1.24, .1], [-.1, .95, .36], [.2, .55, .36], [.42, .2, .28]], .1, 3));
   put(z, `${n}, bones`, 'sheet', [limb([0, 1.25, 0], [0, 1.55, 0]), limb([-.34, 1.18, 0], [-.72, .9, .2], [-.6, .5, .62]), limb([.34, 1.18, 0], [.8, 1.3, .15], [.98, 1.85, .3]),
     ...[-.24, .24].map(x => limb([x, .05, .9], [x * 1.1, -.85, 1], [x * 1.1, -.92, 1.05]))]);
-  put(z, `${n}, skull`, 'sheet', [moved(ball([.36, .4, .38], { sides: 9, rings: 5 }), { at: [0, 1.92, 0] }), moved(block([.4, .26, .36], { taper: [1.15, 1] }), { at: [0, 1.5, .08] })]);
-  put(z, `${n}, face`, 'spray-black', [...[-.15, .15].map(x => disc([x, 1.9, .34], [x, 0, 1], .11, .04, 7, false)), disc([0, 1.74, .37], [0, 0, 1], .05, .03, 3, false),
-    moved(block([.26, .035, .02]), { at: [0, 1.62, .27] })]);
-  put(z, `${n}, hair`, 'rail', [moved(ball([.46, .46, .46], { sides: 8, rings: 4, from: -.75 }), { turn: [-28, 0, 0], at: [0, 1.98, -.12] })]);
+  z.wreck(`${n}, head`, { does: 'watches', pivot: [0, 1.5, 0], looks: [0, 0, 1], turn: [76, 40] }, w => { // (it turns after whoever rides; that is what a jury is for)
+    put(w, `${n}, skull`, 'sheet', [moved(ball([.36, .4, .38], { sides: 9, rings: 5 }), { at: [0, 1.92, 0] }), moved(block([.4, .26, .36], { taper: [1.15, 1] }), { at: [0, 1.5, .08] })]);
+    put(w, `${n}, face`, 'spray-black', [...[-.15, .15].map(x => disc([x, 1.9, .34], [x, 0, 1], .12, .04, 7, false)), disc([0, 1.74, .37], [0, 0, 1], .05, .03, 3, false),
+      moved(block([.26, .035, .02]), { at: [0, 1.62, .27] })]);
+    put(w, `${n}, gaze`, 'ghost', [-.15, .15].map(x => disc([x * 1.02, 1.9, .36], [x, 0, 1], .05, .04, 5, false)), { ...SEEN, shadow: false });
+    put(w, `${n}, hair`, 'rail', moved(ball([.46, .46, .46], { sides: 8, rings: 4, from: -.75 }), { turn: [-28, 0, 0], at: [0, 1.98, -.12] }));
+    const crown = surface(); for (let k = 0; k < 6; k++) { const a = k * 60 + 30, p = (d: number, r: number, y: number): XYZ => [Math.cos(d * RAD) * r, y, Math.sin(d * RAD) * r - .08];
+      for (const e of [1, -1]) merge(crown, lid([p(a - 30, .27, 2.36), p(a + 30, .27, 2.36), p(a, .36, 2.72)], [e * Math.cos(a * RAD), e * .2, e * Math.sin(a * RAD)])); } put(w, `${n}, crown`, 'spray-white', crown); });
   put(z, `${n}, shoes`, 'spray-black', [-.26, .26].map(x => moved(block([.2, .16, .42], { taper: [.8, .6] }), { turn: [24, 0, 0], at: [x, -1.06, 1.14] })));
-  const crown = surface(); for (let k = 0; k < 6; k++) { const a = k * 60 + 30, p = (d: number, r: number, y: number): XYZ => [Math.cos(d * RAD) * r, y, Math.sin(d * RAD) * r - .08];
-    merge(crown, lid([p(a - 30, .27, 2.36), p(a + 30, .27, 2.36), p(a, .36, 2.72)], [Math.cos(a * RAD), .2, Math.sin(a * RAD)]));
-    merge(crown, lid([p(a - 30, .27, 2.36), p(a + 30, .27, 2.36), p(a, .36, 2.72)], [-Math.cos(a * RAD), -.2, -Math.sin(a * RAD)])); } put(z, `${n}, crown`, 'spray-white', crown);
-  mark(z, n, [1.02, 2.2, .34], '9');
 };
 export const THE_DIVER: Prop = z => { // nobody has looked whether there is anybody in it
   const n = 'Old diver', sleeve = (...p: XYZ[]): Surface => bar(p, .19, 6);
   put(z, n, 'new', [turned(0, 0, [[.52, -.12], [.62, .3], [.6, .8], [.42, 1.15], [0, 1.2]], { sides: 9 }), sleeve([-.46, .98, 0], [-.86, .6, .3], [-.5, .28, .78]),
     sleeve([.46, .98, 0], [.88, .72, .4], [.74, 1.12, .78]), ...[-.3, .3].map(x => sleeve([x, .1, .2], [x * 1.1, .12, .95], [x * 1.2, -.95, 1]))]);
   put(z, `${n}, boots`, 'spray-black', [-.36, .36].map(x => moved(block([.42, .3, .66], { taper: [.8, .7] }), { at: [x, -1.24, 1.08] })));
-  put(z, `${n}, helmet`, 'rail', [turned(0, 0, [[.66, 1.1], [.6, 1.24], [.44, 1.3]], { sides: 10 }), moved(ball([.56, .58, .56], { sides: 10, rings: 6 }), { at: [0, 1.8, 0] }),
-    moved(hoopRing(.3, .07, { sides: 10, round: 4 }), { turn: [90, 0, 0], at: [0, 1.82, .52] }),
-    ...[-1, 1].map(s => moved(hoopRing(.17, .05, { sides: 7, round: 3 }), { turn: [0, 0, 90], at: [s * .54, 1.84, .05] })), bar([[-.2, 2.3, -.2], [-.3, 2.6, -.4], [-.1, 2.7, -.8]], .06, 4)]);
-  put(z, `${n}, glass`, 'spray-black', [disc([0, 1.82, .5], [0, 0, 1], .28, .05, 8, false), ...[-1, 1].map(s => disc([s * .53, 1.84, .05], [s, 0, 0], .15, .04, 6, false))]);
+  put(z, `${n}, helmet`, 'rail', turned(0, 0, [[.66, 1.1], [.6, 1.24], [.44, 1.3]], { sides: 10 }));
+  z.wreck(`${n}, head`, { does: 'watches', pivot: [0, 1.3, 0], looks: [0, 0, 1], turn: [80, 26] }, w => { // (now one knows: there is)
+    put(w, `${n}, helmet`, 'rail', [moved(ball([.56, .58, .56], { sides: 10, rings: 6 }), { at: [0, 1.8, 0] }), moved(hoopRing(.3, .07, { sides: 10, round: 4 }), { turn: [90, 0, 0], at: [0, 1.82, .52] }),
+      ...[-1, 1].map(s => moved(hoopRing(.17, .05, { sides: 7, round: 3 }), { turn: [0, 0, 90], at: [s * .54, 1.84, .05] })), bar([[-.2, 2.3, -.2], [-.3, 2.6, -.4], [-.1, 2.7, -.8]], .06, 4)]);
+    put(w, `${n}, glass`, 'spray-black', [disc([0, 1.82, .5], [0, 0, 1], .28, .05, 8, false), ...[-1, 1].map(s => disc([s * .53, 1.84, .05], [s, 0, 0], .15, .04, 6, false))]);
+    put(w, `${n}, gaze`, 'ghost', [-.1, .1].map(x => disc([x, 1.84, .54], [0, 0, 1], .055, .03, 5, false)), { ...SEEN, shadow: false }); });
   put(z, `${n}, belt`, 'tarp', moved(block([1.12, .16, 1.04]), { at: [0, .1, 0] }));
-  mark(z, n, [.78, 1.55, .84], '2');
 };
 export const SEA_LION: Prop = z => { // the last artist of the house, in plaster. The ball never fell
   const n = 'Sea lion', at = plane([0, 0, 0], 180), hoops: readonly Hoop[] = [[-.75, .1, .16, .12], [-.45, .16, .42, .24], [0, .34, .6, .42], [.12, .8, .56, .48], [.02, 1.3, .42, .38], [.04, 1.7, .32, .3],
@@ -222,7 +255,7 @@ export const SEA_LION: Prop = z => { // the last artist of the house, in plaster
   for (const k of [0, 1, 2, 3, 4, 5]) put(z, `${n}, ball ${k % 2}`, k % 2 ? 'spray-red' : 'spray-white',
     moved(turned(0, 0, [[0, -.52], [.32, -.41], [.5, -.14], [.5, .14], [.32, .41], [0, .52]], { sides: 2, from: k * 60, to: k * 60 + 60 }), { turn: [20, 0, 14], at: at(.72, 2.8) }));
   put(z, `${n}, collar`, 'rail', moved(hoopRing(.38, .07, { sides: 9, round: 4 }), { turn: [-8, 0, 0], at: at(.02, 1.5) }));
-  mark(z, n, [-1.02, 1.1, .5], '10'); put(z, `${n}, tape`, 'new-pale', bar([[-1.02, .35, .48], [-.7, .15, .7]], .05, 4));
+  put(z, `${n}, tape`, 'new-pale', bar([[-1.12, .4, .5], [-.7, .15, .7]], .05, 4));
 };
 
 // ---- THE HOUSE: it was never full, so they painted one ----------------------------------------------------------------------------------------------
@@ -230,8 +263,8 @@ export const SEA_LION: Prop = z => { // the last artist of the house, in plaster
 interface Guest { x: number; y: number; coat: string; hat?: 'bowler' | 'sailor' | 'bow' | 'hair' | 'fez'; hatPaint?: string; arms?: 'up' | 'wave'; pale?: string; mouth?: 'grin' | 'oh' }
 /** Three or four people sawn out of one board and propped up from behind: `at` 0 is its middle, it stands on y 0 and looks south. */
 export const guests = (name: string, list: readonly Guest[]): Prop => z => {
-  const cut = (outline: readonly (readonly [number, number])[], paint: string, off: number, thick = .07): void => { put(z, name, paint, moved(cutout(outline, thick).front, { at: [0, 0, off] }));
-    put(z, `${name}, wood`, 'timber-pale', moved(sheetBack(outline, thick), { at: [0, 0, off] })); };
+  const cut = (outline: readonly (readonly [number, number])[], paint: string, off: number): void => { const { front, back } = cutout(outline, 0); put(z, name, paint, moved(front, { at: [0, 0, off] }));
+    put(z, `${name}, wood`, 'timber-pale', moved(back, { at: [0, 0, off] })); }; // (paper-thin: at the breadth of a board nobody sees that it has no edge, and there are forty of them)
   const face = (outline: readonly (readonly [number, number])[], paint: string, off: number): void => put(z, `${name} ${paint}`, paint, moved(cutout(outline, .02).front, { at: [0, 0, off] }),
     { ...SEEN, shadow: false }), round = (x: number, y: number, a: number, b = a, n = 8, from = 0): [number, number][] => Array.from({ length: n },
     (_, i) => { const d = (i / n * 360 + from) * RAD; return [x + Math.cos(d) * a, y + Math.sin(d) * b]; });
@@ -302,7 +335,7 @@ export function greatDiver(z: Zone, foot: XYZ, high: number, barrel: XYZ, stays:
   // what is to be seen of him
   for (const [s, bend] of [[-1, .25], [1, .7]] as const) { const hip: XYZ = [bx + s * .2, by + 1.5, bq], knee: XYZ = [bx + s * .34, by + 2.45, bq + .1 - bend * .3],
     heel: XYZ = [bx + s * .3, by + 3.35, bq + bend * .45]; put(z, `${b}, bones`, 'bone',
-    [bar([hip, knee], u => .085 - .03 * Math.sin(u * Math.PI), 5), bar([knee, heel], u => .085 - .03 * Math.sin(u * Math.PI), 5), moved(ball(.13, { sides: 6, rings: 4 }), { at: knee })]);
+    [bar([hip, knee], .07, 4, false), bar([knee, heel], .07, 4, false), moved(ball(.13, { sides: 5, rings: 3 }), { at: knee })]);
     put(z, `${b}, shoes`, 'door-red', moved(block([.24, .7, .2], { taper: [1, .5], closed: true }), { turn: [bend * 30 + 40, 0, s * 8], at: heel })); }
   z.turned(`${b}, felt`, 'timber', [bx, bq], [[.95, 0], [.9, 2.4], [0, 2.4]], { y: by, sides: 8, ...FELT, rock: true });
 }

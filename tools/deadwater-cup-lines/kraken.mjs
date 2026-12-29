@@ -15,6 +15,8 @@ export const LINES = [
   { name: "The castle's arm to the tongue", path: smooth([[2, 30], [9, 19], [22, 19.5], [34, 22.6], [44, 22.6], [49, 20], [54, 16], [57, 13]]), y: -4.8, speed: 20, seconds: 10, pump: true },
   { name: "The squid's arm", path: smooth([[4, 26], [10, 12], [19, 4], [26, -8], [31.6, -18.6], [36, -24.5], [42, -30]]), y: -4.8, speed: 20, seconds: 10, pump: true },
   { name: "The wheel's arm", path: smooth([[0, 26], [-7, 11], [-17, 2], [-23, -11], [-31, -21], [-36, -29], [-35, -36], [-35, -42]]), y: -4.8, speed: 20, seconds: 10, pump: true },
+  { name: "NO RUNNING, NO DIVING: along the shuffleboard, off the diving board, and out by the squid's arm", path: smooth([[17.4, 60], [16.7, 52], [16.9, 42], [16.9, 35], [16.9, 27], [16, 19], [15.2, 11.6], [17.6, 5], [21.8, -1.6], [26, -8.6], [31.4, -18.4], [36, -24.5], [42, -30]]), y: 0, speed: 13, seconds: 9, pump: true },
+  { name: "The shallow end, only pushing: from the head up the wheel's arm and out on to its road", path: smooth([[0, 26], [-7, 11], [-17, 2], [-23, -11], [-31, -21], [-34.6, -27], [-36, -33], [-36.6, -40]]), y: -4.8, speed: 13, seconds: 14 },
   { name: 'The arm of the start, over the edge', path: smooth([[2, 34], [7, 25], [18, 25], [27, 32], [30, 43], [28, 53], [26, 60], [25.4, 66]]), y: -4.8, speed: 20, seconds: 10, pump: true },
   { name: 'The long arm', path: smooth([[0, 36], [0, 24], [-4, 9], [-8.8, -6], [-7.6, -22], [-1.6, -38], [0, -50], [0, -54]]), y: -4.8, speed: 26, seconds: 8, pump: true },
   { name: 'Over the beak and the last island, down into the long arm', path: smooth([[0, 36], [0, 24], [.4, 12], [.4, 0], [1, -8], [.6, -15], [-3, -21], [-6, -27], [-2, -37], [0, -50], [0, -54]]), y: -4.8, speed: 24, seconds: 10 },

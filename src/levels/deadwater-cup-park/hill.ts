@@ -8,12 +8,18 @@ import { stripe } from '../../parkKit/shore';
 import { faced, merge, section, surface, tube, type Rib, type Surface } from '../../parkKit/surfaces';
 import { BIGWHEEL, CREST, HILL, LIFT, SOUTH, TOWN, WALL, groundAt } from './lines';
 import { BENCH, LAMP, LAMP_DEAD, RAILING_BROKEN, RAILING_PLAIN, RAILING_POST, TELESCOPE, TICKET_BOOTH } from './props/pier';
-import { CONTROLS } from './props/rides';
+import { CONTROLS, DODGEM } from './props/rides';
 import { BOOMBOX, DRUM, DRUM_RED, GULL, GULL_CROSS, MEGAPHONE, SCAFFOLD, SHOES, SOFA, SPEAKERS, TABLE, TYRES, WEEDS, bulbs, sheet } from './props/ruin';
 import { FLAT, SEEN } from './props/props';
-import { serpentsHead } from './serpents-head';
+import { M, NOSE, serpentsHead, serpentsLegs, serpentsTail } from './serpents-head';
 import type { Site } from './site';
 import { RAD, dice, trestle, type XZ } from './works';
+
+// NOTE OF 15:35 FROM THE ONE WHO PUTS THE PARK TOGETHER, for whoever works on this file now (take it out when it is done). High up on your list: THE WHEEL IS THE WAY BACK UP, and whoever arrives between two tubs never gets on it.
+// Five arrivals (t = 9.5 to 11.5 s after the start, at (19 to 21, .2, 108 to 110)) failed, every one: he rolls off the ramp into the pit between two tubs, the next tub's side pushes him along to (27, .2, 110), and there he stands while tub after tub goes by; on foot the same. The line
+// 'It still works: up in the wheel' works only because it arrives in the right half second. A player arrives at any moment: he has to get on from any of them, on his board, on foot, and standing still in the pit. For instance: each tub scoops him up (a sloping lip about a metre long along
+// the leading edge of its floor, from .05 over the pit up to the floor, felt and seen: at 2.7 m/s that lifts him on), nothing upright under the floor that can push him, and the pit ends in the east where the tub can still take him, or in a ramp that leads back to the queue.
+// Prove it with twelve arrivals spread over the 3.5 s between two tubs, on the board, on foot and standing: all of them on the crest within 25 s.
 
 // THE HILL. Where everybody starts, and where everybody comes back to: the crest and the first hill, the ways up (the lift hill, and the one ride that still turns), the way down for whoever does not dare
 // (the Exit), and the promenade under all of it, where the skaters have their camp. South of the Slot nothing ever burnt: here it is only old.
@@ -105,46 +111,38 @@ function written(z: Zone, name: string, paint: string, text: string, high: numbe
 
 // ---- the way down ------------------------------------------------------------------------------------------------------------------
 /** A slope of ply along a line, so wide, with the old rails along its edges. It gets thin towards its foot, and has no end there: an upright one, however low, is a wall to whoever goes on down past it. */
-function slope(z: Zone, name: string, line: Curve, wide: number): void {
-  const at = C.distances(line), end = at[at.length - 1], half = wide / 2;
-  z.loft(name, ['new', 'ply', 'new', 'timber'], line, (_t, _p, i): Rib[] => { const d = Math.min(.45, .02 + (end - at[i]) * .2); return [[half, -d], [half, 0], [-half, 0], [-half, -d]]; }, { crease: 12, caps: false });
-  for (const side of ['left', 'right'] as const) rail(z, `${name}, ${side} rail`, C.raise(C.offset(line, half - .14, side), .13), .085);
+/** (`cut`: over the last so many metres its left side runs in by so much, and has no rail: there one cuts the corner) */
+function slope(z: Zone, name: string, line: Curve, wide: number, cut?: readonly [last: number, by: number]): void {
+  const at = C.distances(line), end = at[at.length - 1], half = wide / 2, left = (s: number): number => cut ? half - cut[1] * C.clamp(1 - (end - s) / cut[0], 0, 1) : half;
+  z.loft(name, ['new', 'ply', 'new', 'timber'], line, (_t, _p, i): Rib[] => { const d = Math.min(.45, .02 + (end - at[i]) * .2); const l = left(at[i]); return [[half, -d], [half, 0], [-l, 0], [-l, -d]]; }, { crease: 12, caps: false });
+  for (const side of ['left', 'right'] as const) rail(z, `${name}, ${side} rail`, C.raise(C.offset(cut && side === 'left' ? C.part(line, 0, end - cut[0] - .4) : line, half - .14, side), .13), .085);
 }
-/** A BENT of the crest and the first hill, so wide at its top and so tall, at each of these places (the middle of its top): two raking posts and a plumb one, a bar and braces in each storey but the lowest. That is open: one
- * rides through under all of it. */
-function bent(z: Zone, half: number, tall: number, places: readonly Stand[]): void {
+/** A BENT: two heavy posts that rake outwards and go on into the ground, a beam across their heads, and a cross between them, all of it higher than anybody jumps. Whatever stands on the promenade stands on few of
+ * these, far apart, so that one sees through under all of it from end to end. */
+function bent(z: Zone, name: string, paint: string, half: number, tall: number, places: readonly Stand[], thick = .62): void {
   z.repeat(places, (w, [x, y, q]) => {
-    const at = (e: number, down: number): Point => [x + e * (half + down * .095), y - down, q], n = Math.max(1, Math.round((tall - 6.4) / 5.8)), step = (tall - 6.4) / n;
-    const list: Bar[] = [-1, 0, 1].map(e => [at(e, 0), at(e, tall + .4), .5]);
-    for (let k = 0; k <= n; k++) list.push([at(-1, k * step + .22), at(1, k * step + .22), .34, .44]);
-    for (let k = 0; k < n; k++) for (const e of [-1, 1]) list.push([at(e * (k % 2), k * step + .5), at(e * ((k + 1) % 2), (k + 1) * step), .24, .28]);
-    for (const e of [-1, 1]) list.push([at(e, tall - 4.2), at(e * .66, tall - 6.2), .24, .28], [at(0, tall - 4.2), at(e * .34, tall - 6.2), .24, .28]);
-    beams(w, 'Bents', 'timber-green', list);
+    const at = (e: number, down: number): Point => [x + e * (half + down * .095), y - down, q];
+    beams(w, name, paint, [...[-1, 1].map((e): Bar => [at(e, -.1), at(e, tall + .4), thick]), [at(-1, .35), at(1, .35), .4, .7], [at(-1, .8), at(1, 5.6), .26, .34], [at(1, .8), at(-1, 5.6), .26, .34]]);
   });
 }
 function firstHill(z: Zone): void {
   slope(z, 'First hill', C.thinned(HILL.line, .012), 13); slab(z, 'Crest', 'ply', 'new', -HALF, BRINK, HALF, BOARD - .3, CREST);
   const foot = HILL.line.points[24][2], under = (q: number): number => (q - foot) * Math.tan(40 * RAD) - .5;
-  bent(z, 6.4, 23.5, [[0, CREST - .5, BRINK - .35, 180], ...[95.2, 101, 106.6].map((q): Stand => [0, CREST - .5, q, 180])]);
-  bent(z, 6.2, 18.9, [[0, under(81.6), 81.6, 180]]); bent(z, 6.2, 13, [[0, under(74), 74, 180], [0, under(66.6), 66.6, 180]]);
-  // (from bent to bent, along both flanks)
-  const flank = (e: number, down: number, q: number): Point => [e * (6.4 + down * .095), CREST - .5 - down, q], step = 17.1 / 3;
-  beams(z, 'Crest, bars', 'timber-green', [-1, 1].flatMap(e => [1, 2, 3].flatMap((k): Bar[] => [
-    [flank(e, k * step + .22, BRINK - .35), flank(e, k * step + .22, 106.6), .3, .4], [flank(e, (k - 1) * step + .6, k % 2 ? BRINK : 106.4), flank(e, k * step, k % 2 ? 106.4 : BRINK), .22, .28],
-  ])));
+  // (the crest lies on the beast's back: serpents-head.ts. The hill has one bent on the promenade and one on the sand)
+  bent(z, 'Bents', 'timber-green', 6.2, 14, [[0, under(75.6), 75.6, 180], [0, under(66.4), 66.4, 180]]);
   // what one reads when it is too late: painted on the ply, just beyond the brink
   const q0 = 79.4, y0 = (q0 - foot) * Math.tan(40 * RAD) + .02, c = Math.cos(40 * RAD), s = Math.sin(40 * RAD);
   written(z, 'Too late', 'spray-red', 'TOO LATE', 1.6, (u, v) => [u, y0 - (v - .8) * 2.2 * s + .025 * c, q0 - (v - .8) * 2.2 * c - .025 * s]);
 }
 /** What the start is worn by: the tracks of everybody who has dropped in here, all of them to one place. */
 function tracks(z: Zone): void {
-  const s = surface(), all = [[-6.2, 99.6, -.7, 1.4, .055], [-4.6, 101.4, -.2, 1.1, .045], [-1.9, 103.4, -1, -.7, .06], [4.9, 100.6, .9, -1.2, .055], [6.6, 97.8, .5, -1.7, .045], [5.9, 104.6, 1.5, -.4, .04]] as const;
+  const s = surface(), all = [[-6.2, 99.6, -.7, 1.4, .034], [-4.6, 101.4, -.2, 1.1, .028], [-1.9, 103.4, -1, -.7, .036], [4.9, 100.6, .9, -1.2, .034], [6.6, 97.8, .5, -1.7, .028], [5.9, 104.6, 1.5, -.4, .026]] as const;
   for (const [x0, q0, x1, bow, wide] of all) {
     const p = Array.from({ length: 9 }, (_, i): Point => { const t = i / 8; return [C.lerp(x0, x1, t ** .8) + Math.sin(t * Math.PI) * bow, CREST + .022, C.lerp(q0, BRINK + .06, t)]; });
-    const w = (k: number): number => wide * Math.min(1, .25 + k * .3);
+    const w = (k: number): number => wide * Math.min(1.25, .7 + k * .15);
     for (let i = 0; i < 8; i++) { const [a, b] = [p[i], p[i + 1]]; merge(s, patch([[a[0] - w(i), a[1], a[2]], [a[0] + w(i), a[1], a[2]], [b[0] + w(i + 1), b[1], b[2]], [b[0] - w(i + 1), b[1], b[2]]])); }
   }
-  z.put('Tracks', 'new', faced(s), FLAT);
+  z.put('Tracks', 'spray-black', faced(s), FLAT);
 }
 /** One flight of the Exit, going east from its top edge: steps above, and under them a slope of boards. */
 function flight(z: Zone, name: string, x: number, y: number): void {
@@ -167,7 +165,7 @@ function exit(z: Zone): void {
   const mid = (north + south) / 2, R = 7, turn = X3 + 3, down = (q: number, step = .05): number => { let k = 0; for (let l = 0; l < ROLL.length; l += step) if (ROLL.at(l).x <= q - FOOT) k = ROLL.at(l).y; return k; };
   const bend = C.circle(turn, mid - R, R, { y: Y2 + .85, from: 90, to: 0, step: 1.2 }).points, last = [90.4, 88.6, 86, 82, 78, 75.4, 73.4].map((q): Point => [turn + R, down(q) + .85, q]);
   rail(z, 'The Bannister', C.curve([[HALF - 1.4, CREST + .85, mid], [HALF, CREST + .85, mid], [X1, Y1 + .85, mid], [X2, Y1 + .85, mid], [X3, Y2 + .85, mid], ...bend, ...last, [turn + R, .62, 70.6]]), .075, 3.6, .85);
-  slope(z, 'Exit roll-in', C.curve(Array.from({ length: 15 }, (_, i): Point => { const q = ROLL.at(ROLL.length * (1 - i / 14)); return [STREET.x, q.y + .02, FOOT + q.x]; })), STREET.roll);
+  slope(z, 'Exit roll-in', C.curve(Array.from({ length: 15 }, (_, i): Point => { const q = ROLL.at(ROLL.length * (1 - i / 14)); return [STREET.x, q.y + .02, FOOT + q.x]; })), STREET.roll, [6.4, 4.2]);
   // (to whoever comes back from the pier the roll-in is a wall with writing on it)
   const face = (u: number, v: number): Point => { const { x, y, slope } = ROLL.at(4.6 + v); return [42.95 - u, y + .02 + .03 * Math.cos(slope), FOOT + x - .03 * Math.sin(slope)]; };
   written(z, 'Way up', 'spray-red', 'WAY UP', 1.16, (u, v) => face(u, 1.5 + v * 1.25));
@@ -179,22 +177,14 @@ function exit(z: Zone): void {
     for (const [text, y] of [['COME', 2.62], ['AGAIN', .72]] as const) written(w, text, 'red', text, 1.35, (u, v) => [X4 - .24, Y2 + y + v, (a + b) / 2 + u]);
   });
   beams(z, 'Sign posts', 'timber-white', [[[X4 + .2, Y2 - .9, LIP2 + 3.2], [X4 + .25, Y2 + 5.1, LIP2 + 3.2], .26], [[X4 + .2, Y2 - .9, south + .98], [X4 + .3, Y2 + 4.9, south + .98], .26]], true);
-  // what carries it: plumb posts, all of one length (they go on into the ground), and bars from one to the next
-  const N = north + .25, S = south - .32, B = BOARD - .7, T = south + .4, L = LIP2 + .3, M = down(83.6, .1) - .5;
-  const posts: readonly (readonly [number, number, number])[] = [
-    [12.7, 20.4, N], [12.7, CREST - .6, B], [25.5, Y1 - .5, N], [25.5, CREST - .6, B], [36.2, Y2 - .5, N], [36.2, Y2 - .5, T], [44.6, Y2 - .5, T], [53, Y2 - .5, T],
-    [53, Y2 - .5, N], [39.8, Y2 - .5, L], [49, Y2 - .5, L], [39.8, M, 83.6], [49, M, 83.6],
-  ];
-  z.repeat(posts.map(([x, y, q]): Stand => [x, y, q, 180]), (w, [x, y, q]) => beams(w, 'Exit posts', 'timber-green', [[[x, y, q], [x, y - 24.4, q], .46]]));
+  // what carries it: plumb posts, heavy and few, all of one length (they go on into the ground), beams from one to the next and struts out of them, higher than anybody jumps. Two of them are the gate to the wheel.
+  // (The way home rests on the last landing's two front ones, by a long strut from each)
+  const N = north + .32, B = BOARD - .75, T = south + .5, L = LIP2 + .5, E = 25.5, [W2, E2] = [37, 52.7], [W3, E3] = [38.6, 50.2];
+  z.repeat([[E, Y1 - .4, N], [E, CREST - .5, B], [W2, Y2 - .4, T], [E2, Y2 - .4, T], [W3, Y2 - .4, L], [E3, Y2 - .4, L]].map(([x, y, q]): Stand => [x, y, q, 180]), (w, [x, y, q]) => beams(w, 'Exit posts', 'timber-green', [[[x, y, q], [x, y - 24.4, q], .66]]));
+  const struts = (x0: number, x1: number, q: number, y: number): Bar[] => [[[x0, y, q], [x1, y, q], .42, .7], [[x0, y - 4.6, q], [x0 + 4.4, y - .2, q], .32, .36], [[x1, y - 4.6, q], [x1 - 4.4, y - .2, q], .32, .36]];
   beams(z, 'Exit bars', 'timber-green', [
-    // (either side of the way to the wheel they stand wide apart, under a deep beam: there one turns in)
-    [[12.7, 20.1, N], [12.7, 20.1, S]], [[12.7, 12.6, N], [12.7, 12.6, B], .4, .7], [[12.7, 12.8, S], [12.7, CREST - .6, S], .4], [[25.5, Y1 - .7, N], [25.5, Y1 - .7, S]],
-    [[25.5, 12.6, N], [25.5, 12.6, B], .4, .7], [[25.5, 12.8, S], [25.5, CREST - .6, S], .4], [[12.7, 8.6, N], [12.7, 12.4, N + 3.6], .26], [[12.7, 8.6, B], [12.7, 12.4, B - 3.6], .26],
-    [[25.5, 8.6, N], [25.5, 12.4, N + 3.6], .26], [[25.5, 8.6, B], [25.5, 12.4, B - 3.6], .26], [[12.7, CREST - .85, B], [25.5, CREST - .85, B], .4, .6], [[36.2, Y2 - .75, T], [53, Y2 - .75, T], .34, .5],
-    [[39.8, Y2 - .7, L], [49, Y2 - .7, L], .34, .5], [[39.8, M - .2, 83.6], [49, M - .2, 83.6]], [[36.2, 6.4, N], [36.2, 6.4, T]], [[53, 6.4, N], [53, 6.4, T]], [[39.8, 6.4, L], [49, 6.4, L], .3],
-    [[12.7, 19.8, N], [12.7, 13.2, S], .22], [[12.7, 13.2, S], [12.7, CREST - 1, B], .22], [[25.5, 13.2, N], [25.5, Y1 - .9, S], .22], [[25.5, CREST - 1, S], [25.5, 13.2, B], .22],
-    [[25.5, 12.6, S], [36.2, 6.4, T], .24], [[25.5, 12.6, N], [36.2, 6.4, N], .24], [[36.2, 6.4, T], [44.6, Y2 - .8, T], .24], [[44.6, Y2 - .8, T], [53, 6.4, T], .24], [[36.2, Y2 - .9, N], [36.2, 6.6, T], .22],
-    [[53, 6.6, N], [53, Y2 - .9, T], .22], [[39.8, 6.6, 83.6], [39.8, Y2 - .9, L], .22], [[49, 6.6, 83.6], [49, Y2 - .9, L], .22],
+    ...struts(W2, E2, T, Y2 - .85), ...struts(W3, E3, L, Y2 - .85), [[W3, Y2 - 1.4, LIP2 - .3], [37.8, 22.2, 86.2], .4, .44], [[E3, Y2 - 1.4, LIP2 - .3], [49.8, 21.4, 82], .4, .44], [[E, Y1 - .85, N], [E, Y1 - .85, B], .42, .7], [[HALF, CREST - .85, B], [E, CREST - .85, B], .42, .7],
+    [[E, 12.2, N], [E - 6, Y1 - .7, N], .32, .36], [[E, 12.2, B], [E, Y1 - 1, B - 5], .32, .36], [[E, 12.2, N], [E, Y1 - 1, N + 5], .32, .36], [[E, 17.6, B], [E - 5.6, CREST - 1, B], .32, .36],
   ]);
 }
 
@@ -203,19 +193,15 @@ function exit(z: Zone): void {
 function liftHill(site: Site, z: Zone): void {
   const [a, b] = [LIFT.points[0], LIFT.points[LIFT.points.length - 1]], at = (t: number): Point => [C.lerp(a[0], b[0], t), C.lerp(a[1], b[1], t), a[2]], rise = Math.atan2(b[1] - a[1], b[0] - a[0]);
   trestle(site, z, 'Lift hill', C.curve([0, .036, .2, .4, .6, .8, .964, 1].map(at)), { wide: 5.4, foot: groundAt, deck: 'deck-pale-uv', legless: [[0, 99]] });
-  // (its bents are braced from the top down, and open below: under the higher half of it one rides from the sea side of the promenade to the road)
-  const S = 5.4, leg = (x: number, y: number, q: number, e: number, down: number, over = 0): Point => [x + over, y - down, q + e * (2.4 + down * .09)];
-  const storeys = ([, y]: Stand): number => Math.max(0, Math.floor((y - 3.6) / S)), high = (x: number): number => C.lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0]));
-  const places = [-79, -71.2, -63.4, -55.6, -47.8, -40, -32.2, -24.4, -16.6].map((x): Stand => [x, high(x) - .42, a[2], 180]);
-  z.repeat(places, (w, [x, y, q]) => beams(w, 'Lift posts', 'timber-white', [-1, 1].map((e): Bar => [leg(x, y, q, e, 0), leg(x, y, q, e, 23), .42])));
-  for (const n of [0, 1, 2, 3]) z.repeat(places.filter(p => storeys(p) === n), (w, [x, y, q]) => {
-    const list: Bar[] = n ? [] : [[leg(x, y, q, -1, .3), leg(x, y, q, 1, 3.2), .2, .24], [leg(x, y, q, 1, .3), leg(x, y, q, -1, 3.2), .2, .24]];
-    for (let k = 0; k < n; k++) {
-      const e = k % 2 ? 1 : -1, low = (k + 1) * S; list.push([leg(x, y, q, e, k * S + .3), leg(x, y, q, -e, low), .2, .24], [leg(x, y, q, -1, low), leg(x, y, q, 1, low), .28, .34]);
-      for (const f of [-1, 1]) list.push([leg(x, y, q, f, low, -3.9), leg(x, y, q, f, low, 3.9), .2, .26]);
-    }
-    beams(w, `Lift braces ${n}`, 'timber-white', list);
-  });
+  // (it stands on four pairs of heavy posts, sixteen metres apart, with struts from them to two beams under its deck: under it one rides, and looks, from end to end. Where it is too low for anybody it is boarded up)
+  const Q0 = a[2], high = (x: number): number => C.lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])), leg = (x: number, e: number, y: number): Point => [x, y, Q0 + e * (2.35 + (high(x) - .5 - y) * .08)], bays = [-71, -55.4, -39.8, -24.2];
+  z.repeat(bays.map((x): Stand => [x, high(x) - .5, Q0, 180]), (w, [x, y]) => beams(w, 'Lift posts', 'timber-white', [-1, 1].map((e): Bar => [leg(x, e, y), leg(x, e, y - 20.4), .6])));
+  beams(z, 'Lift bars', 'timber-white', [
+    ...[-1, 1].map((e): Bar => [[-80, high(-80) - .72, Q0 + e * 2.35], [-8, high(-8) - .72, Q0 + e * 2.35], .34, .62]),
+    ...bays.slice(1).flatMap((x, i): Bar[] => [[leg(x, -1, 7), leg(x, 1, 7), .36, .5], [leg(x, i % 2 ? 1 : -1, 7.3), leg(x, i % 2 ? -1 : 1, high(x) - .9), .28, .34], ...[-1, 1].flatMap((e): Bar[] => [...[-5, 5].map((d): Bar => [leg(x, e, high(x) - 5.2), [x + d, high(x + d) - .9, Q0 + e * 2.35], .28, .34])])]),
+  ]);
+  for (const [e, side] of [[-1, 'left'], [1, 'right']] as const) z.face('Lift foot', 'timber-white', C.curve([[-92, high(-92) - .3, Q0 + e * 2.62], [-80, high(-80) - .3, Q0 + e * 2.62]]), -.05, side);
+  z.face('Lift foot', 'timber-white', C.curve([[-80, high(-80) - .3, Q0 + 2.62], [-80, high(-80) - .3, Q0 - 2.62]]), -.05, 'right');
   // it has not lifted anybody since. (Whoever has a run at the boards comes through, and so does whoever comes down)
   const gx = -85.4, gy = high(gx); z.wreck('Out of order', { does: 'smashes', speed: 5 }, w => {
     nailedBoards(w, 'Out of order', [gx, gy, a[2] - 2.6], [gx, gy, a[2] + 2.6], 3, { paints: ['loose-pale', 'loose', 'loose-dark'], wide: .74, gap: .1, crooked: .8, seed: 9 });
@@ -277,7 +263,7 @@ function wheel(site: Site, z: Zone): void {
     beams(w, 'Spokes', 'wheel', Array.from({ length: 8 }, (_, i): Bar => [onWheel(22.5 + i * 45, .9, NORTH), onWheel(22.5 + i * 45, r - .1, NORTH), .15, .055]));
     beams(w, 'Spokes behind', 'wheel-green', Array.from({ length: 8 }, (_, i): Bar => [onWheel(i * 45, .9, REAR + .02), onWheel(i * 45, r - .1, REAR + .02), .26, .12]));
     w.put('Drum', 'wheel-red', tube(C.curve([[HX, HY, N - .12], [HX, HY, S + .16]]), 1.15, 10), SEEN);
-    const lit = surface(), dead = surface(); for (let i = 0; i < 16; i++) merge(i % 7 === 3 ? dead : lit, moved(ball(.25, { sides: 5, rings: 3 }), { at: onWheel(i * 22.5 + 11.25, r + .32, NORTH) }));
+    const lit = surface(), dead = surface(); for (let i = 0; i < 16; i++) merge(i % 7 === 3 ? dead : lit, moved(ball(.29, { sides: 4, rings: 2 }), { at: onWheel(i * 22.5 + 11.25, r + .32, NORTH) }));
     w.put('Bulbs', 'bulb', lit, FLAT); w.put('Dead bulbs', 'bulb-dead', dead, FLAT);
     // THE SUN: it has been going round since 1958 and is sick of it. (It looks north: `a` runs to its own left.)
     const F = N - 1.42, star = (n: number, r0: number, r1: number): XZ[] => Array.from({ length: n }, (_, i) => { const q = i * 360 / n * RAD, o = i % 2 ? r0 : r1; return [Math.cos(q) * o, Math.sin(q) * o]; });
@@ -305,13 +291,17 @@ function wheel(site: Site, z: Zone): void {
   z.ground('Boarding ramp', 'ply', C.plot(foot0, [foot0[0], .01, near], [foot1[0], .01, near], foot1, edge1, edge0), [], { spacing: 1e3 }); z.face('Boarding ramp', 'new', C.curve([foot0, edge0, edge1, foot1]), 0, 'right');
   written(z, 'Mind the gap', 'spray-red', 'MIND THE GAP', .86, (u, v) => { const q = BOARD - .6 - (.86 - v) * 1.3; return [HX - u, C.lerp(top, .01, (BOARD - q) / 5) + .022, q]; });
   // (from the tub at its highest one rolls on to the crest)
-  slab(z, 'Gangway', 'ply', 'new', HALF, FLIGHT.south, 12.4, BOARD, CREST, CREST - .05); guard(z, 'Gangway guard west', 'new', [[HALF, CREST + .8, BOARD - .14], [12.8, CREST + .75, BOARD - .14]]);
-  slab(z, 'Gangway, end', 'ply', 'new', 12.4, FLIGHT.south, HX + 5.5, BOARD, CREST - .05, CREST - .1);
-  guard(z, 'Gangway guard', 'new', [[HX + 5.37, CREST + .8, FLIGHT.south + .2], [HX + 5.37, CREST + .8, BOARD - .1]]);
-  site.props.stand(RAILING_PLAIN, ...[7, 11, 15, 19, 23, 27, 31].map((x): Stand => [x, 0, 113.8, 180]), ...[6.9, 10.4, 27.8, 31.2].map((x): Stand => [x, 0, N - .3, 0]),
+  slab(z, 'Gangway', 'ply', 'new', HALF, FLIGHT.south, 12.4, BOARD, CREST, CREST - .05); guard(z, 'Gangway guard west', 'new', [[HALF, CREST + .8, BOARD - .14], [15.3, CREST + .74, BOARD - .14]]);
+  // (it hangs a little towards its end: so one gets off for as long as the tub's floor is within a hand of either)
+  slab(z, 'Gangway, end', 'ply', 'new', 12.4, FLIGHT.south, HX + 5.5, BOARD, CREST - .05, CREST - .34);
+  sheet([15, 28.5, FLIGHT.south + .3], [22.6, 28.3, FLIGHT.south + .3], 1.45, 'GET OFF')(z); beams(z, 'Sheet rope', 'timber-pale', [[[11, 28.75, FLIGHT.south + .3], [HX + 5.4, 28.2, FLIGHT.south + .3], .06]]);
+  guard(z, 'Gangway guard', 'new', [[HX + 5.37, CREST + .8, FLIGHT.south + .2], [HX + 5.37, CREST + .8, BOARD - .14], [22.7, CREST + .74, BOARD - .14]]);
+  site.props.stand(RAILING_PLAIN, ...[7, 15, 23, 31].map((x): Stand => [x, 0, 113.8, 180]), ...[6.9, 10.4, 27.8, 31.2].map((x): Stand => [x, 0, N - .3, 0]),
     ...[-5.4, -1.4, 2.6, 5.5].map((x): Stand => [x, CREST, BOARD - .45, 0]));
   // the bars that kept the queue in line are what one comes to it by
   rail(z, 'Queue rail', C.curve([[-3.4, .7, 96.7], [9.6, .7, 96.7]]), .07, 3.2, .7); rail(z, 'Queue rail, second', C.curve([[.8, .7, 99.9], [11.6, .7, 99.9]]), .07, 3.4, .7);
+  // (and the queue is still there)
+  site.props.stand(GULL, ...[-2.6, -.8, 1.2, 2.8, 4.9, 6.6].map((x, i): Stand => [x, 0, 98.35 + .22 * Math.sin(i * 2.4), 90 + 13 * Math.sin(i * 5.1), 1.45 + .3 * dice(i + 3)])); site.props.stand(GULL_CROSS, [-4.8, 0, 98.3, 60, 1.6]);
   // the old board that hangs in its trestle says one thing, and the skaters another
   const plate: Point[] = [[HX - 3.5, 8.05, F2 - .4], [HX + 3.5, 7.75, F2 - .4], [HX + 3.6, 9.75, F2 - .4], [HX - 3.4, 9.95, F2 - .4]];
   z.put('Closed', 'wheel-red', patch([...plate].reverse()), SEEN); z.put('Closed, back', 'timber', patch(plate.map(([a, b, q]): Point => [a, b, q + .06])), SEEN);
@@ -319,6 +309,22 @@ function wheel(site: Site, z: Zone): void {
   const nailed: Point[] = [[HX - .1, 9.3, F2 - .5], [HX + 3.3, 9.62, F2 - .5], [HX + 3.15, 11.05, F2 - .5], [HX - .2, 10.7, F2 - .5]];
   z.put('Not', 'ply-dark', patch([...nailed].reverse()), SEEN); z.put('Not, back', 'new', patch(nailed.map(([a, b, q]): Point => [a, b, q + .05])), SEEN);
   written(z, 'Not, letters', 'spray-black', 'NOT', 1.05, (u, v) => [HX - u + 1.55, 9.66 + v - u * .1, F2 - .53], { stroke: .21 });
+}
+/** THE ARROW: the wheel's sign from the road, a ton of tin and bulbs, bolted to the Exit's second flight, where the pier, the street and the lip of the sea wall see it. It says UP, and points at the wheel. (No part of
+ * it stands higher than the flight's guard: whoever comes down the steps looks over it.) */
+function arrow(z: Zone): void {
+  const [cx, cy, q] = [31.4, 13.3, FLIGHT.north - .72], [c, s] = [Math.cos(18 * RAD), Math.sin(18 * RAD)], tipped = ([u, v]: XZ): XZ => [u * c - v * s, u * s + v * c];
+  // (u runs to the reader's right, which is west)
+  const at = (u: number, v: number, out = 0): Point => { const [a, b] = tipped([u, v]); return [cx - a, cy + b, q - out]; };
+  const plate = cutout(([[-5.7, 1.75], [2, 1.75], [2, 3], [6.2, 0], [2, -3], [2, -1.75], [-5.7, -1.75], [-4.7, 0]] as const).map(tipped), .34);
+  for (const [paint, face] of [['red', plate.front], ['white-trim', plate.edge], ['timber', plate.back]] as const) z.put('Arrow', paint, moved(face, { turn: [0, 180, 0], at: [cx, cy, q] }), SEEN);
+  written(z, 'Arrow, letters', 'white-trim', 'UP', 2.15, (u, v) => at(u - 1.75, v - 1.07, .03), { stroke: .21 });
+  const lit = surface(), dead = surface(), rim = [[-5.1, 1.36], [-3.4, 1.38], [-1.7, 1.38], [0, 1.38], [1.7, 1.38], [2.55, 2.1], [3.8, 1.2], [5.15, .2], [3.8, -1.2], [2.55, -2.1], [1.7, -1.38], [0, -1.38], [-1.7, -1.38], [-3.4, -1.38], [-5.1, -1.36]] as const;
+  rim.forEach(([u, v], i) => merge(i % 8 === 6 ? dead : lit, patch(Array.from({ length: 6 }, (_, k) => at(u + Math.cos(k * 60 * RAD) * .26, v + Math.sin(k * 60 * RAD) * .26, .05)))));
+  z.put('Arrow, bulbs', 'bulb', lit, FLAT); z.put('Arrow, dead bulbs', 'bulb-dead', dead, FLAT);
+  const board = ([[-5.9, -3.55], [.3, -3.3], [.2, -2.1], [-5.8, -2.2]] as const).map(([u, v]) => at(u, v, .08)); z.put('Arrow, board', 'ply-dark', patch(board), SEEN); z.put('Arrow, board', 'new', patch([...board].reverse().map(([x, y, d]): Point => [x, y, d + .05])), SEEN);
+  written(z, 'Arrow, time', 'spray-black', 'IN 14 SEC', .82, (u, v) => at(u - 2.85, v - 3.22 + u * .03, .12));
+  beams(z, 'Arrow, irons', 'iron', [[at(-4.6, -1.5, -.5), at(-4.7, 1.5, -.5), .3], [at(1.2, -1.5, -.5), at(1.1, 1.5, -.5), .3], [at(-4.6, -1.7, .02), at(-4.7, -2.4, .02), .1], [at(-.6, -1.7, .02), at(-.7, -2.3, .02), .1]]);
 }
 /** THE VAN on its tyres: its back wheel turns the big one, by a rope that goes once round it. */
 function engine(site: Site, z: Zone): void {
@@ -381,9 +387,16 @@ function promenade(site: Site, z: Zone): void {
   const along = (from: number, n: number, skip: readonly number[] = []): Stand[] => Array.from({ length: n }, (_, i): Stand => [from + 2 + i * 4, 0, WALL + .4, 180]).filter((_, i) => !skip.includes(i));
   site.props.stand(RAILING_PLAIN, ...along(-118, 3), ...along(94.4, 5, [2]));
   site.props.stand(RAILING_BROKEN, [104.4, 0, WALL + .4, 180]); site.props.stand(RAILING_POST, [94.4, 0, WALL + .4, 180], [-106, 0, WALL + .4, 180]);
-  site.props.stand(BENCH, [-110, 0, 75.6, 0], [108.6, 0, 75.4, 8], [99.6, 0, 76, 352]); site.props.stand(TELESCOPE, [-104.6, 0, 73.2, 12], [104, 0, 73.4, 340]);
+  site.props.stand(BENCH, [108.6, 0, 75.4, 8], [99.6, 0, 76, 352]); site.props.stand(TELESCOPE, [-113.4, 0, 73.2, 60], [104, 0, 73.4, 340]);
   const weeds = [[-96.4, 111.2], [-61, 110.6], [-34.6, 104.8], [-12.4, 106], [-116.2, 79], [58.4, 112], [76, 113.6], [79.8, 78], [96.4, 86], [101.6, 113.2], [115.8, 84], [-70.6, 101.8], [9.4, 87.4], [-9.4, 80]];
   site.props.stand(WEEDS, ...weeds.map(([x, q], i): Stand => [x, 0, q, i * 77 % 360, .9 + .35 * (i % 3)]));
+}
+/** SOMEBODY DID NOT READ IT: two black lines go straight at DEAD END, up over it, and there he sits. */
+function crash(site: Site, z: Zone): void {
+  const arc = section(3.4, 3.1, 0, 90), s = surface(), q = 106.4, up = (l: number): readonly [number, number] => { const a = arc.at(l); return [113.6 - arc.run + a.x + .03 * -Math.sin(a.slope), a.y + .03 * Math.cos(a.slope)]; };
+  const way: (readonly [number, number, number])[] = [...([[95.6, 109.9], [99.4, 108.3], [103.4, 106.9], [107, 106.4]] as const).map(([x, d]) => [x, .03, d] as const), ...Array.from({ length: 7 }, (_, i) => { const [x, y] = up(arc.length * i / 6 * .985); return [x, y, q] as const; })];
+  for (const e of [-.66, .66]) for (let i = 0; i + 1 < way.length; i++) { const [a, b] = [way[i], way[i + 1]], w = i ? .15 : .06; merge(s, patch([[a[0], a[1], a[2] + e + w], [b[0], b[1], b[2] + e + .15], [b[0], b[1], b[2] + e - .15], [a[0], a[1], a[2] + e - w]])); }
+  z.put('Skid marks', 'spray-black', s, FLAT); site.props.stand(DODGEM, [115.25, 3.4, q, 84]); site.props.stand(GULL, [115.02, 4.32, q + .02, 262, 1.25]);
 }
 /** A pole with a pennant on it, or what the wind has left of one. */
 const flag = (z: Zone, name: string, cloth: string, [x, y, q]: Point, tall: number, long = 1.9): void => {
@@ -392,8 +405,8 @@ const flag = (z: Zone, name: string, cloth: string, [x, y, q]: Point, tall: numb
 };
 /** Arrows from a spray can, each at its place and pointing to its bearing: this way back up. */
 function arrows(z: Zone): void {
-  const s = surface(); for (const [x, q, way] of [[46.6, 74, 214], [37.4, 86.6, 232], [29.6, 95.4, 222], [22.6, 101.2, 214], [-47, 80, 140], [-14, 91.6, 118], [2, 97.2, 98], [75.6, 104.4, 262]] as const) {
-    const [ax, az] = P.bearing(way), at = (u: number, v: number): Point => [x + ax * v - az * u, .024, q + az * v + ax * u];
+  const s = surface(); for (const [x, q, way] of [[42.6, 65.4, 206], [37, 75.4, 213], [32, 83.4, 213], [26.8, 91.6, 213], [21.6, 99.8, 200], [-47, 80, 140], [-17.6, 85.6, 128], [2, 95, 102], [75.6, 104.4, 262]] as const) {
+    const [ax, az] = P.bearing(way), at = (u: number, v: number): Point => [x + ax * v - az * u, q < WALL ? .055 : .024, q + az * v + ax * u];
     for (const p of [[at(-.16, -1.5), at(.16, -1.5), at(.13, .5), at(-.19, .5)], [at(-.95, .1), at(-.62, -.1), at(.12, 1.25), at(-.1, 1.5)], [at(.62, -.16), at(.92, .06), at(.06, 1.5), at(-.12, 1.2)]]) merge(s, patch(p));
   }
   z.put('Arrows', 'spray-red', faced(s), FLAT);
@@ -410,7 +423,15 @@ function camp(site: Site, z: Zone): void {
   pennants.forEach(([cloth, at, tall], i) => flag(z, `Pennant ${i + 1}`, cloth, at, tall));
   // the starter's corner, on the crest: a sofa with the whole park before it
   site.props.stand(SOFA, [-4.6, CREST, 105.2, 8]); site.props.stand(SPEAKERS, [-1.2, CREST, 105.6, 350]); site.props.stand(SHOES, [25.5, 12.8, 98.4, 90]);
-  for (const [a, b] of [[[12.7, 12, 95.6], [25.5, 12, 95.6]], [[25.5, 12, 95.6], [36.2, 7.4, 96]], [[36.2, 7.4, 96], [53, 7.4, 96]]] as const) bulbs(a, b, 1.2)(z);
+  for (const [a, b] of [[[10.4, 10.6, 90], [25.5, 12.4, 95.3]], [[25.5, 12.4, 95.3], [38.6, 8.4, 91]], [[38.6, 8.4, 91], [50.2, 8.4, 91]]] as const) bulbs(a, b, 1.2)(z);
+  // THE SHEET in the serpent's teeth. Whoever starts reads it under their points, whoever comes back from the pier sees the back of it, and that says the same
+  const low = M + 5.35, q = NOSE + .5, lean = (y: number): number => q - (y - low) * .07, cloth = ([[-5.05, low + .02], [-2.6, low + .12], [.1, low], [2.7, low + .14], [5.1, low + .1], [5.2, low + 2], [-5.1, low + 1.95]] as const).map(([x, y]): Point => [x, y, lean(y)]);
+  z.put('Sheet', 'sheet', patch(cloth), SEEN); z.put('Sheet', 'sheet', patch(cloth.map(([x, y, d]): Point => [x, y, d - .04]).reverse()), SEEN);
+  written(z, 'Sheet, letters', 'spray-black', 'DEADWATER', .96, (u, v) => [u + .05, low + .2 + v + u * .008, lean(low + .2 + v) + .03]);
+  written(z, 'Sheet, letters', 'spray-black', 'DEADWATER', 1.2, (u, v) => [.05 - u * .86, low + .36 + v, lean(low + .36 + v) - .07]);
+  // (in the corner of its mouth, as one comes up the lift hill)
+  const wall = (s: number, y: number): Point => { const k = C.lerp(1, .74, (y - CREST + .6) / 5.6), end = ([x, d]: XZ): XZ => [9.3 + (x - 9.3) * k, 102.8 + (d - 102.8) * k], [a, b] = [end([7.9, 101.3]), end([7.4, 104.2])]; return [C.lerp(a[0], b[0], s) - .04, y, C.lerp(a[1], b[1], s)]; };
+  for (const [text, y] of [['SAY', 27], ['AH', 25.85]] as const) written(z, 'Say ah', 'spray-white', text, .82, (u, v) => wall(.5 + u / 2.7, y + v + u * .05));
 }
 function slot(site: Site, z: Zone): void {
   slab(z, 'Street gangway', 'deck-pale-uv', 'timber-white', STREET.x - STREET.wide / 2, SOUTH - .5, STREET.x + STREET.wide / 2, WALL + .5, .03, .03, .6);
@@ -426,10 +447,12 @@ function slot(site: Site, z: Zone): void {
     nailedBoards(v, 'No really', [-21.1, 0, Q], [-14.5, 0, Q], 3, { paints: ['loose', 'loose-pale'], wide: .66, gap: .1, crooked: .7, seed: 21 });
     written(v, 'No really, letters', 'spray-red', 'NO REALLY', .95, (u, w) => [-17.8 + u, 1.2 + w - u * .02, Q + .24]);
   });
-  // the gangways' railings, one line along the top of each. (The street's end well before the town: along the wall's coping one grinds past them, over
-  // the gangway and on to the coping behind it. The west ones end well before the pier, where the pool's coping is near)
-  for (const [x, q, name] of [[STREET.x - STREET.wide / 2 + .2, SOUTH + .3, 'Street'], [STREET.x + STREET.wide / 2 - .2, SOUTH + .3, 'Street, east'], [-51.4, SOUTH + 2.8, 'West'], [-42.8, SOUTH + 2.8, 'West, east']] as const) {
-    site.props.stand(RAILING_PLAIN, [x, .03, q, 90], [x, .03, q + 3.9, 90]); z.rail(C.curve([[x, 1.8, q - 2], [x, 1.8, q + 5.9]]), { bare: true, name: `${name} railing` });
+  // the gangways' railings, one line along the top of each. One end of three of them hangs down to the boards: there one gets on to it without a jump, or is set down gently. (On the street that is the town's end,
+  // well before the wall: along its coping one grinds past them. From the one to the carousel whoever comes at speed used to come down on the pool's coping)
+  for (const [x, q, name, bent] of [[STREET.x - STREET.wide / 2 + .2, SOUTH + .3, 'Street', 1], [STREET.x + STREET.wide / 2 - .2, SOUTH + .3, 'Street, east', 1], [-51.4, SOUTH + 2.8, 'West', 0], [-42.8, SOUTH + 2.8, 'West, east', -1]] as const) {
+    const south = bent > 0, whole: readonly number[] = bent ? [south ? q : q + 3.9] : [q, q + 3.9]; site.props.stand(RAILING_PLAIN, ...whole.map((d): Stand => [x, .03, d, 90]));
+    z.rail(C.curve(!bent ? [[x, 1.8, q - 2], [x, 1.8, q + 5.9]] : south ? [[x, 1.8, q - 2], [x, 1.8, q + 1.3], [x, .34, q + 6]] : [[x, .34, q - 2], [x, 1.8, q + 2.6], [x, 1.8, q + 5.9]]), { bare: true, name: `${name} railing` });
+    if (bent) { const [a, b] = south ? [q + 1.4, q + 6.2] : [q + 2.5, q - 2.2], m = C.lerp(a, b, .55); z.put('Bent railing', 'white', [tube(C.curve([[x, 1.71, a], [x, .2, b]]), .095, 5), tube(C.curve([[x - .05, .62, a], [x - .1, .08, C.lerp(a, b, .72)]]), .06, 4)], SEEN); beams(z, 'Bent railing, post', 'wheel-green', [[[x, -.1, m], [x + .1, .98, m + (a - b) * .05], .2, .28]]); }
   }
   z.wreck('Keep out', { does: 'smashes', speed: 6 }, v => {
     nailedBoards(v, 'Keep out', [15.1, 0, Q], [21.7, 0, Q], 3, { paints: ['loose-pale', 'loose'], wide: .7, gap: .06, crooked: .6, seed: 3 });
@@ -438,7 +461,7 @@ function slot(site: Site, z: Zone): void {
 }
 
 export function hill(site: Site): void {
-  promenade(site, site.plan.zone('Promenade'));
-  const z = site.plan.zone('Hill'); firstHill(z); tracks(z); exit(z); liftHill(site, z); serpentsHead(site.plan.zone('Serpent head'));
-  const w = site.plan.zone('Big wheel'); wheel(site, w); engine(site, w); slot(site, site.plan.zone('Slot')); camp(site, site.plan.zone('Camp')); arrows(z);
+  const p = site.plan.zone('Promenade'); promenade(site, p); crash(site, p);
+  const z = site.plan.zone('Hill'); firstHill(z); tracks(z); exit(z); liftHill(site, z); { const s = site.plan.zone('Serpent head'); serpentsHead(s); serpentsLegs(s); serpentsTail(s); }
+  const w = site.plan.zone('Big wheel'); wheel(site, w); arrow(w); engine(site, w); slot(site, site.plan.zone('Slot')); camp(site, site.plan.zone('Camp')); arrows(z);
 }

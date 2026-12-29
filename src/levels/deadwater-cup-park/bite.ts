@@ -57,7 +57,7 @@ function arm(put: Put, name: string, line: Curve, o: { from: number; to: number;
   for (let s = from * .9; s < total - to * 2;) {
     let k = 1; while (k < at.length - 1 && at[k] < s) k++; const f = (s - at[k - 1]) / (at[k] - at[k - 1] || 1), q = plus(p[k - 1], minus(p[k], p[k - 1]), f), d = unit(minus(p[k], p[k - 1])), h = minus(holds, q),
       n = unit(plus(h, d, -(h[0] * d[0] + h[1] * d[1] + h[2] * d[2]))), side = cross(d, n), r = R(s / total);
-    for (const e of [-1, 1]) { const m = unit(plus(n, side, e * .58)); merge(cups, disc(plus(q, m, r * .93), m, r * .44, .1 + r * .11, 6)); }
+    for (const e of [-1, 1]) { const m = unit(plus(n, side, e * .58)), big = r > .85; merge(cups, disc(plus(q, m, r * .93), m, r * .44, big ? .1 + r * .11 : .1, 6, big)); } // (the small ones are only faces: nobody sees more)
     s += Math.max(.6, r * every);
   }
   put(`${name}, suckers`, 'ninth-pale', cups, SEEN);
@@ -78,7 +78,9 @@ function bones(put: Put, name: string, at: V, way: V, r: number, long: number, h
 // it lies one knows that it was a road map: a ring road, a road straight over the hub, and two that join it from the sides.
 //
 // It is drawn as it stands and as one looks at it from the shore: x to the right, y up from its foot, z towards the shore. LAID puts it down over the water: that is how the level keeps it.
-const WHEEL = { at: [-38, .12, -41.5] as Point, hub: 23, out: 19, inn: 14, turn: 91, lies: -94.54, face: .15 } as const, LAID = { turn: [WHEEL.lies, 0, 0], at: WHEEL.at } as const;
+// It has started to fall long ago: it leans out over the water by a third of a right angle, its legs through the boards, and hangs in the kraken's arm. (That is also what lets one SEE it fall. The camera looks down over his
+// head: of a wheel that stands upright it shows him the feet, until the last half second; of one that leans it shows more than half all the way, for two seconds.)
+const WHEEL = { at: [-38, .12, -41.5] as Point, hub: 23, out: 19, inn: 14, turn: 59, lies: -94.54, face: .15 } as const, LAID = { turn: [WHEEL.lies, 0, 0], at: WHEEL.at } as const;
 /** A place on the wheel in the level, as it lies and as it stands. */
 const posed = (deg: number) => (x: number, y: number, z = 0): Point => { const a = deg * RAD; return [WHEEL.at[0] + x, WHEEL.at[1] + y * Math.cos(a) - z * Math.sin(a), WHEEL.at[2] + y * Math.sin(a) + z * Math.cos(a)]; };
 const lying = posed(WHEEL.lies), upright = posed(WHEEL.lies + WHEEL.turn);
@@ -105,10 +107,10 @@ function sign(): { front: Surface; edge: Surface; back: Surface } {
 }
 
 function wheel(site: Site, z: Zone): void {
-  const { hub, out, inn, face } = WHEEL, on3 = ([x, y]: readonly [number, number], q: number): Point => [x, y, q], shoulder: V = [-18.4, 8.5, 2.5], elbow: V = [-53.2, 8, -37.8];
-  // the box that sets it off lies along the arm that leads up to it, from the kraken's head to ten metres before the brink. (It leans at once and is down two seconds later: at 23 metres a second he comes up on to
-  // the deck while it is on its way, and it lies a quarter of a second before he needs it; at 29 it lies just in time)
-  z.wreck('The wheel', { does: 'topples', pivot: WHEEL.at, from: { turn: WHEEL.turn }, zone: [-27, 0, -17.75, 19, 7, 50, 27.3], hold: .25, seconds: 1.85, back: 40 }, w => {
+  const { hub, out, inn, face } = WHEEL, on3 = ([x, y]: readonly [number, number], q: number): Point => [x, y, q], shoulder: V = [-18.4, 8.5, 2.5], elbow: V = [-54.8, 8.8, -41];
+  // the box that sets it off begins in the kraken's head, where he turns into the arm that leads up to it, and goes as far as the brink; whoever goes straight on, down the long arm, passes beside it. (From there it is
+  // 70 metres: at 23 metres a second, which is what is left of any speed by then, he needs it three seconds later. It takes most of that, and lies nearly half a second before he is there)
+  z.wreck('The wheel', { does: 'topples', pivot: WHEEL.at, from: { turn: WHEEL.turn }, zone: [-23.2, -1.2, -9.1, 12.7, 8.6, 62, 26.1], hold: .1, seconds: 2.5, back: 40 }, w => {
     const on: Put = (name, paint, s, o) => w.put(name, paint, moved(s, LAID), o), { front, edge, back } = sign(), lift = { at: [0, 0, face] } as const;
     on('Wheel road', 'ply', moved(front, lift)); on('Wheel road', 'new', moved(edge, lift)); on('Wheel road', 'ply-dark', moved(back, lift));
     // a bank of ply along its outer edge on either side: at 24 metres a second the ring is tighter than a board turns, and beyond it is the sea. (It goes down into the road where one comes on and where one goes off)
@@ -136,8 +138,14 @@ function wheel(site: Site, z: Zone): void {
       for (let i = 0; i <= n; i++) { const q = onWheel(C.lerp(from + way * 9, to - way, i / n), inn + .14); posts.push([on3(q, face - .1), on3(q, face + .4), .12]); }
     }
     on('Wheel rails', 'rail', beams(posts), FLAT);
-    // (somebody has sprayed a warning on the road before the gap)
-    for (const deg of [86, 82, 78]) { const p = onWheel(deg, 16.5), a = deg * RAD, r: V = [Math.sin(a), Math.cos(a), 0], t: V = [-Math.cos(a), Math.sin(a), 0];
+    // who comes too slowly for the missing piece (below eighteen) needs a hop. So on the inner half of the road, out of the way of those who are fast, somebody has nailed down a wedge that gives him one
+    const hop = row(5, i => { const t = i / 4, deg = C.lerp(82, GAP[1] + 1.3, t); return [14.75, 17.05].map(r => on3(onWheel(deg, r), face + (i ? .025 : -.01) + .4 * t ** 1.6)); }), lip = hop[4],
+      under = (q: Point): Point => [q[0], q[1], face - .02], side = (k: number): Surface => net([hop.map(r => r[k]), hop.map(r => under(r[k]))], k ? 1 : -1, (c, r) => [c, r]);
+    on('Wheel hop', 'new-pale', net(hop, -1, (c, k) => [c, k]), { rock: true }); on('Wheel hop, sides', 'new', all([net([lip, lip.map(under)], -1, (c, k) => [c, k]), side(0), side(1)]), SEEN);
+    { const p = onWheel(77.6, 15.9), a = 77.6 * RAD, r: V = [Math.sin(a), Math.cos(a), 0], t: V = unit([-Math.cos(a), Math.sin(a), .18]);
+      on('Wheel hop, arrow', 'spray-red', shape([p[0], p[1], face + .215], r, t, [[-.16, -.75], [.16, -.75], [.16, .05], [.5, .05], [0, .75], [-.5, .05], [-.16, .05]]), FLAT); }
+    // (and a warning on the road before it)
+    for (const deg of [94, 90, 86]) { const p = onWheel(deg, 16.5), a = deg * RAD, r: V = [Math.sin(a), Math.cos(a), 0], t: V = [-Math.cos(a), Math.sin(a), 0];
       on('Chevrons', 'spray-red', shape([p[0], p[1], face + .022], r, t, [[-1.7, -.35], [0, .35], [1.7, -.35], [1.7, .05], [0, .75], [-1.7, .05]]), FLAT); }
     // (and a line along the middle of the ring road, by hand: as long as it stands it looks like minutes on a clock)
     on('Road line', 'spray-white', all(row(26, i => i * 13.85 + 95).filter(deg => { const d = (deg % 360 + 360) % 360; return d < 58 || d > 91; }).map((deg, i) => {
@@ -168,10 +176,17 @@ function wheel(site: Site, z: Zone): void {
   }
   // ... and what stays of it when the wheel goes: it comes up out of the pool where the wheel's own arm ends
   const still: Put = (name, paint, s, o) => z.put(name, paint, s, o);
-  arm(still, 'Stump of the wheel arm', space([[-41.4, -3.4, -28.6], [-43.4, .8, -30.2], [-46.4, 4.9, -32.6], [-49.8, 7.2, -35.2], elbow], 1.4), { from: 2.6, to: 1.85, holds: [-40, 14, -44] });
-  bones(still, 'Stump of the wheel arm, bones', elbow, minus(upright(...shoulder), elbow), 1.76, 2.7, 3, 7);
+  arm(still, 'Stump of the wheel arm', space([[-41.4, -3.4, -28.6], [-43.4, .8, -30.2], [-46.6, 5.1, -32.8], [-50.8, 7.9, -36.4], elbow], 1.4), { from: 2.6, to: 1.85, holds: [-40, 14, -44] });
+  bones(still, 'Stump of the wheel arm, bones', elbow, minus(upright(...shoulder), elbow), 1.76, 3, 3, 7);
   // (it is not the first time that an arm has let go of a wheel: a piece of the twin's lies in the water)
   arm(still, 'Piece of an arm', space([[-66.5, -12.2, -57], [-64.6, -9.6, -60.4], [-61.6, -8.7, -64], [-59.8, -9.6, -68], [-60.8, -11.6, -71.4]], 1.6), { from: 1.75, to: 1.15, holds: [-56, -4, -60], sides: 8 });
+  // the holes its back legs have made in the deck, and what is left of the boards there
+  for (const e of [-1, 1]) {
+    const x = WHEEL.at[0] + e * 8.7, q = WHEEL.at[2] - 1.9, y = deckY(x, q), torn = row(7, (i): [number, number] => { const a = i / 7 * 6.2832, r = .85 + .35 * dice(i + e * 5); return [Math.cos(a) * r, Math.sin(a) * r * 1.15]; });
+    z.put('Leg holes', 'night', shape([x, y + .025, q], [1, 0, 0], [0, 0, -1], torn), FLAT);
+    z.put('Leg holes', 'char-pale', beams(row(6, (i): Bar => { const a = (i + dice(i + e) * .6) / 6 * 6.2832, c = Math.cos(a), d = Math.sin(a);
+      return [[x + c * 1.7, y + .02, q + d * 1.7], [x + c * .75, y + .3 + .75 * dice(i * 3 + e), q + d * .75], .34, .07]; }), true), SEEN);
+  }
   // the feet of its front legs, burnt off a little over the deck
   for (const x of [-47.4, -28.6]) { z.turned('Front legs', 'timber', [x, -36.9], [[.62, 0], [.5, 1.1], [.34, 1.7], [.06, 2.2]], { sides: 5 });
     z.turned('Front legs', 'rust', [x, -36.9], [[1, 0], [.95, .16], [.5, .16]], { sides: 8 }); }
@@ -179,9 +194,9 @@ function wheel(site: Site, z: Zone): void {
   // the runway: ply from the arm's mouth to the cradle at the brink. It leads nowhere, until it does
   const way = C.spline([[-36.1, -37], [-36.7, -40], [-37.2, -42], [-37.6, -43.7]], { step: 1 }); sheeted(z, 'Runway', C.lift(way, (t, p) => deckY(p[0], p[2]) + (t < .01 ? -.03 : t > .99 ? .04 : .07)), 5.2);
   z.put('Runway, arrow', 'spray-red', shape([-37, .095, -40.6], [.98, 0, .2], [-.2, 0, -.98], [[-.3, -1.7], [.3, -1.7], [.3, .1], [.95, .1], [0, 1.6], [-.95, .1], [-.3, .1]]), FLAT);
-  // somebody who knows has hung up a bed sheet for whoever does not; and those who came to see it have brought a sofa
-  z.put('Sheet poles', 'new', beams([[[-32, 0, -39.4], [-31.7, 5.9, -39.5], .16], [[-25.8, 0, -37.7], [-26.1, 5.6, -37.7], .16]]), SEEN);
-  site.props.stand(sheet([-31.7, 5.7, -39.45], [-26.1, 5.4, -37.7], 2.2, 'WAIT FOR IT'), [0, 0, 0, 180]);
+  // somebody who knows has hung up a bed sheet for whoever does not (well to the right of the way up, so that it hides nothing of what it speaks of); and those who came to see it have brought a sofa
+  z.put('Sheet poles', 'new', beams([[[-28.3, 0, -39], [-28, 5.9, -39.1], .16], [[-22.4, 0, -36.4], [-22.7, 5.6, -36.4], .16]]), SEEN);
+  site.props.stand(sheet([-28, 5.7, -39.05], [-22.7, 5.4, -36.4], 2.2, 'WAIT FOR IT'), [0, 0, 0, 180]);
   site.props.stand(SOFA, [-23.2, 0, -33.4, 318]); site.props.stand(BOOMBOX, [-20.4, 0, -31.9, 300]);
 }
 
@@ -207,26 +222,31 @@ function water(site: Site, z: Zone): void {
   z.put('Chute legs', 'new', beams([-46.4, -49.4, -52.4].flatMap((q): Bar[] => {
     const y = C.reach(chute, 14.7, q).y - .3; return [[[11.7, y, q], [11.4, STAGE, q + .5], .3], [[17.7, y, q], [18, STAGE, q + .5], .3], [[11.5, y - .15, q], [17.9, y - .15, q], .24, .3],
       ...(y > -7.6 ? [[[11.7, y - .3, q], [18, STAGE + .1, q + .5], .2] as const] : [])]; })), SEEN);
-  // THE SLAB: a piece of the head that has come down with one end on the landing stage: the way up. Its upper end sags; from it a sheet of ply leads over the crack, more than a metre wide, up on to the
-  // head. (A board that climbs feels every upright edge that stands a hand higher than its wheels, be it under the slope it is on: so the torn end lies well under the sheet, and the sheet comes level a good
+  // THE SLAB: a piece of the head that has come down with one end on the landing stage: the way up. Its upper end sags; from it a sheet of ply as broad as that end leads over the crack, more than a metre wide, up
+  // on to the head. (A board that climbs feels every upright edge that stands a hand higher than its wheels, be it under the slope it is on: so the torn end lies well under the sheet, and the sheet comes level a good
   // metre before the head's own edge)
-  const sill = head(0, -76) + .08, pitch = (sill - STAGE) / 13.4, plane = (x: number, q: number): number => sill - pitch * (q + 74.8) - .02 * (15 - x) * C.ramp(q, -62, -72),
+  const sill = head(0, -76) + .08, pitch = (sill - STAGE) / 13.4, plane = (x: number, q: number): number => sill - pitch * (q + 74.8) - .006 * (14 - x) * C.ramp(q, -62, -72),
     top = (x: number, q: number): number => Math.max(STAGE + .02, Math.min(plane(x, q), plane(x, -72) - .1 * (-72 - q)));
-  const torn = broken([10.7, -74.1], [19.4, -74.3], { wide: 1.4, deep: .35, seed: 4 }), low = broken([20.6, -59.6], [9.4, -59.4], { seed: 6, deep: .35, wide: 1.6 }),
+  const torn = broken([10.7, -74.1], [18.2, -74.3], { wide: 1.4, deep: .35, seed: 4 }), low = broken([19.8, -59.6], [9.4, -59.4], { seed: 6, deep: .35, wide: 1.6 }),
     side = (a: Point, b: Point): Point[] => row(7, i => { const t = [.12, .2, .32, .46, .6, .74, .88][i]; return [C.lerp(a[0], b[0], t) + (dice(i * 3 + a[0]) - .5) * .5, 0, C.lerp(a[2], b[2], t)]; });
   const outline = C.lift({ closed: true, points: [...torn, ...side(torn[torn.length - 1], low[0]), ...low, ...[...side(torn[0], low[low.length - 1])].reverse()] }, (_, p) => top(p[0], p[2])),
     fill = { spacing: 2.6, relief: top }, lower = (p: Point): number => p[2] < -62.6 ? p[1] - .45 : Math.max(p[1] - .45, STAGE - .01);
-  // (its flanks: beside its foot they are only seen, so that whoever comes on to it from the side is not thrown back by an edge a hand high; and in the east, where the stage goes on beside it, a sheet of ply
-  // leans against it: a hip for whoever comes in from under the bell)
-  const rim = outline.points, first = rim.findIndex(p => p[2] > -63.6), last = rim.length - 1 - [...rim].reverse().findIndex(p => p[2] > -63.6), [hx, hy, hz] = rim[first], corner: V = [hx + 2.9, STAGE + .015, hz + .5];
+  // (its flanks are only seen: whoever rides close to its edge would be stopped by them, a pace further up. What stops people who come at it from beside it stands a pace inside, and lower than its top. In the east,
+  // where the stage goes on beside it, a sheet of ply leans against it: a hip for whoever comes in from under the bell)
+  z.block('Slab, inside', { top: 'ply', side: 'ply' }, C.lift(C.plot([11.5, 0, -73], [17.4, 0, -73], [18.6, 0, -62.4], [10.6, 0, -62.4]), (_, p) => top(p[0], p[2]) - .34), STAGE - 1, FELT);
+  const rim = outline.points, first = rim.findIndex(p => p[2] > -63.6), [hx, hy, hz] = rim[first], corner: V = [hx + 2.9, STAGE + .015, hz + .5];
   z.put('Hip', 'ply', panel([0, 1, 0], [[hx - .07, STAGE + .03, -61.5], corner, [hx, hy + .03, hz], [hx - .07, hy + .035, hz]]), { rock: true });
   z.put('Hip', 'new', panel([0, 0, -1], [corner, [hx, hy + .03, hz], [hx, STAGE, hz]]), SEEN);
-  z.ground('The slab', 'deck', outline, [], { ...fill, rock: true }); z.face('The slab', 'timber-dark', C.curve([...rim.slice(last), ...rim.slice(0, first + 1)]), (_, p) => lower(p), 'left', { rock: true });
-  z.face('The slab, foot', 'timber-dark', C.curve(rim.slice(first, last + 1)), (_, p) => lower(p), 'left', SEEN); z.put('The slab, underside', 'timber-dark', flipped(ground(outline, [], fill), .45), FLAT);
-  const px = 15.2, plate = C.curve([[px, plane(px, -69.6) - .05, -69.6], [px, plane(px, -71) + .05, -71], [px, plane(px, -73.2) + .05, -73.2], [px, sill - .2, -74.4], [px, sill - .05, -75], [px, sill, -75.6],
-    [px, head(0, -78.8) + .07, -78.8], [px, head(0, -80.4) + .06, -80.4], [px, head(0, -81) - .04, -81]]); sheeted(z, 'Bridge plate', plate, 5.2);
-  // (offcuts over the narrow notches beside this sheet and beside the gangway's: a slot less than a metre wide holds whoever slips into it)
-  for (const [x0, x1, q0, q1] of [[11.3, 12.9, -75.5, -79.2], [-18.3, -16.7, -77.5, -80.2]]) z.block('Offcuts', { top: 'new-pale', side: 'new' },
+  z.ground('The slab', 'deck', outline, [], { ...fill, rock: true }); z.face('The slab, sides', 'timber-dark', outline, (_, p) => lower(p), 'left', SEEN);
+  z.put('The slab, underside', 'timber-dark', flipped(ground(outline, [], fill), .45), FLAT);
+  const px = 14.2, plate = C.curve([[px, plane(px, -69.6) - .05, -69.6], [px, plane(px, -71) + .05, -71], [px, plane(px, -73.2) + .05, -73.2], [px, sill - .2, -74.4], [px, sill - .05, -75], [px, sill, -75.6],
+    [px, head(0, -78.8) + .07, -78.8], [px, head(0, -80.4) + .06, -80.4], [px, head(0, -81) - .04, -81]]); sheeted(z, 'Bridge plate', plate, 7.3);
+  // (in the east the foot of the arch stands in the way. So a beam lies along the slab's upper edge there, up to the arch: whoever comes up beside the sheet is turned on to it. It begins where nobody crosses the slab from
+  // the side any more: on a slope a board feels even the low end of a beam as a wall)
+  const kerb = C.curve([...row(5, (i): Point => { const q = -70.2 - i * 1.1; return [C.lerp(18.75, 18.1, i / 4), plane(18.4, q) - .03, q]; }), [18.08, sill, -75.8], [18.08, sill, -77.7]]);
+  z.loft('Kerb', 'new', kerb, t => { const h = Math.max(.03, .5 * C.clamp(t / .3, 0, 1)); return [[.16, -.35], [.16, h], [-.16, h], [-.16, -.35]]; });
+  // (an offcut over the narrow notch beside the gangway's sheet: a slot less than a metre wide holds whoever slips into it)
+  for (const [x0, x1, q0, q1] of [[-18.3, -16.7, -77.5, -80.2]]) z.block('Offcuts', { top: 'new-pale', side: 'new' },
     C.lift(C.plot([x0, 0, q1], [x1, 0, q1], [x1, 0, q0], [x0, 0, q0]), (_, p) => head(0, p[2]) + .035), (_, p) => p[1] - .1, { rock: true });
   // (what it hung by: joists of the head's, bent down where they broke)
   z.put('Slab, joists', 'timber', beams(row(6, (i): Bar => { const x = 10.8 + i * 1.6;
@@ -262,9 +282,9 @@ function water(site: Site, z: Zone): void {
 }
 
 /** THE RAFTS: ply on drums. The low way over: from the landing stage under the jump to the float. */
-const RAFTS: readonly (readonly [x: number, z: number, wide: number, deep: number, yaw: number])[] = [[2.9, -59.8, 4.9, 5, -8], [-4.5, -59.2, 4.8, 4.8, 9]];
+const RAFTS: readonly (readonly [x: number, z: number, wide: number, deep: number, yaw: number])[] = [[3.05, -59.5, 5.7, 5, -5], [-4.7, -58.5, 5.7, 5, 7]];
 function rafts(z: Zone): void {
-  RAFTS.forEach(([x, q, w, d, yaw], i) => z.wreck(`Raft ${i + 1}`, { does: 'floats', heave: .2, tilt: 2.4, every: 5 + i * .7, late: i * 1.3 }, r => {
+  RAFTS.forEach(([x, q, w, d, yaw], i) => z.wreck(`Raft ${i + 1}`, { does: 'floats', heave: .16, tilt: 1.2, every: 5 + i * .7, late: i * 1.3 }, r => {
     r.box('Raft', { top: 'ply', side: 'new' }, [x, q], [w, d], SEA + .62, SEA + .34, { yaw });
     const c = Math.cos(yaw * RAD), s = Math.sin(yaw * RAD), at = (a: number, b: number): Point => [x + a * c + b * s, SEA + .02, q - a * s + b * c];
     r.box('Raft, below', { top: 'ply', side: 'ply' }, [x, q], [w - .1, d - .1], SEA + .6, SEA - 2.4, { yaw, ...FELT });
@@ -272,9 +292,8 @@ function rafts(z: Zone): void {
   }));
 }
 
-/** THE ROTTEN WALK: a rope bridge from Mrs Squid's yard to the pier's head. Everybody knows what rope bridges do: its four spans fall behind whoever crosses it, and with whoever stops on it. Over its entrance
- * they hung the bed sheet that says how it went with Mrs Squid (a bridge that breaks behind the two of them: she said yes). Beside it hangs a yellow mooring rope that comes up off the deck at one end and goes
- * down to it at the other: that one holds. */
+/** THE ROTTEN WALK: a rope bridge from Mrs Squid's yard to the pier's head. Everybody knows what rope bridges do: its four spans fall behind whoever crosses it, and with whoever stops on it. Beside its
+ * entrance they hung up the one thing one has to know about it. On its other side hangs a yellow mooring rope that comes up off the deck at one end and goes down to it at the other: that one holds. */
 function rottenWalk(site: Site, z: Zone): void {
   // its middle line: `s` metres north of the deck's edge, so far aside to the east, on the map. (It ends well to the west of where the way home begins on the head)
   const D = unit([-8.4, 0, -29.1]), on = (s: number, aside = 0): [number, number] => [43.6 + D[0] * s - D[2] * aside, -49.3 + D[2] * s + D[0] * aside],
@@ -292,8 +311,9 @@ function rottenWalk(site: Site, z: Zone): void {
     return [...[.05, 1.35].map(up => tube(C.curve([[g[0], y0 + up + .1, g[2]], ...hang.map(p => over(p, e, up - .07)), [f[0], f[1] + up, f[2]]]), .06, 3)),
       ...hang.map(p => beam(over(p, e, -.02), over(p, e, 1.28), .06, .06, false))]; })), FLAT);
   z.put('Rope posts', 'timber', beams(FAR.map(([x, y, q]): Bar => [[x, y - .3, q], [x + .05, y + 1.95, q], .42]), true));
-  z.put('Gate posts', 'new', beams(GATE.map(([x, , q], i): Bar => [[x, deckY(43.6, q) - .3, q], [x + (i ? -.1 : .15), 6.2 - i * .3, q], .32]), true));
-  site.props.stand(sheet([41.1, 5.95, -48.85], [47.2, 5.65, -46.45], 2.5, 'SHE SAID YES'), [0, 0, 0, 180]); site.props.stand(GULL, [FAR[0][0] + .05, FAR[0][1] + 1.95, FAR[0][2], 150]);
+  z.put('Gate posts', 'new', beams(GATE.map(([x, , q], i): Bar => [[x, deckY(43.6, q) - .3, q], [x + (i ? .1 : -.15), i ? 4.3 : 2.4, q], .32]), true));
+  z.put('Gate posts', 'new', beam([52.6, -.3, -44.4], [52.5, 4.1, -44.4], .26, .26, true)); site.props.stand(sheet([47.6, 4.1, -46.3], [52.4, 3.9, -44.45], 1.7, "DON'T STOP"), [0, 0, 0, 180]);
+  site.props.stand(GULL, [FAR[0][0] + .05, FAR[0][1] + 1.95, FAR[0][2], 150]);
   const near = at3(.5, deckY, 1.25, -5), far = at3(30.2, head, 1.2, -4.8),
     rope = C.curve([at3(-3.6, deckY, .1, -5), at3(-1.4, deckY, .6, -5), ...sagging(near, far, 1, 12).points, at3(32.8, head, .55, -4.8), at3(35.2, head, .1, -4.8)]);
   z.tube('Mooring rope', 'rail', rope, .09, { sides: 5, ...FLAT }); z.rail(rope, { bare: true, name: 'The mooring rope' });
@@ -302,7 +322,8 @@ function rottenWalk(site: Site, z: Zone): void {
 
 /** THE BELL that took people down to the sea bed, on its sheerlegs: it swings across the way in from the road below, green light in its eyes, and somebody has sprayed it a set of teeth. */
 function bell(site: Site, z: Zone): void {
-  const top: Point = [26.5, 12, -54.4], y = -6.95; // (it stays east of the chute that comes down off the kraken's arm: x 18 and less)
+  // (it stays east of the chute that comes down off the kraken's arm, x 18 and less. Its rim comes by at the height of his chest: of those who come straight on from the road it meets every fourth)
+  const top: Point = [26.5, 12, -54.4], y = -7.3;
   z.wreck('The bell', { does: 'swings', pivot: top, axis: [0, 0, 1], angle: 17, every: 5.6, knocks: true }, w => {
     w.turned('Bell', 'rust', [top[0], top[2]], [[1.7, .02], [2.05, 0], [2.15, .5], [1.95, .62], [1.95, 2.5], [1.5, 3.4], [.5, 3.95], [0, 4]], { y, sides: 12 });
     w.turned('Bell', 'night', [top[0], top[2]], [[0, .5], [1.7, .02]], { y, sides: 12 });
@@ -328,10 +349,12 @@ function bell(site: Site, z: Zone): void {
 //
 // The octopus ride. She stands on her toes, slim, with a large head, and still turns. Five of her eight arms are left; they lie on the deck about her as a star, each a ramp of ply, and one rides up any of
 // them, under her chin past her waist, and off wherever she points. The skaters are fond of her: she has been given a new coat of the pier's own green from head to toe, the only one in all the burnt end, and a
-// little make-up; and one of her stumps wears a ring.
-const SQUID = [47, -32.4] as const, LIMBS = [[0, 10.4], [45, 10], [135, 10.5], [180, 9.8], [270, 10.3]] as const, SKIRT = 4.5, HIGH = 1.5, COAT = 'squid';
-/** Her outline from her hem to her crown: [radius, height]. */
-const FIGURE: readonly (readonly [number, number])[] = [[2.4, HIGH], [1.7, 1.95], [1.25, 2.9], [1.02, 4.2], [1.2, 5.2], [2.2, 5.8], [3.1, 6.7], [3.5, 8.1], [3.2, 9.7], [2.2, 11], [.9, 11.7], [0, 11.8]];
+// little make-up; and one of her stumps wears a ring. All of her turns but her head: that turns after whoever is in the yard, as far as a neck goes. (Her chin is high and her waist narrow so that the camera sees
+// him while he goes round behind her: it follows him from five metres up.)
+const SQUID = [47, -32.4] as const, LIMBS = [[0, 10.4], [45, 10], [135, 10.5], [180, 9.8], [270, 10.3]] as const, SKIRT = 4.5, HIGH = 1.5, COAT = 'squid', NECK = 6.7;
+/** Her outline from her hem up into her head, and that of her head up to her crown: [radius, height]. */
+const WAIST: readonly (readonly [number, number])[] = [[2.2, HIGH], [1.3, 1.95], [.86, 3], [.72, 4.6], [.8, 6.2], [1, 7.4]],
+  FIGURE: readonly (readonly [number, number])[] = [[.7, 6.4], [1.1, NECK], [2.2, 7.3], [3.1, 8.2], [3.5, 9.6], [3.2, 11.2], [2.2, 12.5], [.9, 13.2], [0, 13.3]];
 function squid(site: Site, z: Zone): void {
   const [x0, z0] = SQUID, at = (deg: number, r: number, y: number, aside = 0): Point => { const s = Math.sin(deg * RAD), c = Math.cos(deg * RAD); return [x0 + s * r + c * aside, y, z0 - c * r + s * aside]; };
   z.wreck('Mrs Squid', { does: 'turns', speed: -14, pivot: [x0, 0, z0] }, w => {
@@ -348,42 +371,48 @@ function squid(site: Site, z: Zone): void {
     }
     w.put('Suckers', 'sheet', all(cups), FLAT);
     // she herself; five arms run down her waist into the star, three are burnt off under her chin
-    w.turned('Squid', COAT, [x0, z0], FIGURE, { sides: 16 });
-    for (const [deg] of LIMBS) w.put('Squid, arms', COAT, tube(space([at(deg, 2.1, 6), at(deg, 1.5, 4.9), at(deg, 1.3, 3.6), at(deg, 1.65, 2.4), at(deg, 2.7, 1.66), at(deg, 3.7, HIGH + .02)], 1),
-      t => .5 - .2 * t, 5), SEEN);
-    for (const [deg, long] of [[90, 4.4], [315, 4], [200, 5.3]]) w.put('Squid, stumps', 'iron', tube(C.curve([at(deg, 2.3, 6.1), at(deg, long - .9, 5.3), at(deg, long, 5.25)]), t => .46 - .2 * t, 6), SEEN);
+    w.turned('Squid', COAT, [x0, z0], WAIST, { sides: 10 });
+    for (const [deg] of LIMBS) w.put('Squid, arms', COAT, tube(space([at(deg, 1.9, 7.4), at(deg, 1.1, 6.3), at(deg, .84, 4.6), at(deg, 1.1, 2.8), at(deg, 2.2, 1.72), at(deg, 3.6, HIGH + .02)], 1.2),
+      t => .42 - .16 * t, 5), SEEN);
+    for (const [deg, long] of [[90, 4.4], [315, 4], [200, 5.3]]) w.put('Squid, stumps', 'iron', tube(C.curve([at(deg, 2.1, 7.6), at(deg, long - .9, 6.8), at(deg, long, 6.75)]), t => .46 - .2 * t, 6), SEEN);
     // the ring: brass, and for a stone a bulb that still lights
-    const m = unit(minus(at(200, 4.4, 5.3), at(200, 2.3, 6.1))), mid = at(200, 3.9, 5.5), u = unit(cross(m, [0, 1, 0])), v = cross(u, m);
+    const m = unit(minus(at(200, 4.4, 6.8), at(200, 2.1, 7.6))), mid = at(200, 3.9, 7), u = unit(cross(m, [0, 1, 0])), v = cross(u, m);
     w.put('The ring', 'rail', tube({ closed: true, points: row(12, k => { const a = k / 12 * 6.2832; return plus(plus(mid, u, Math.cos(a) * .6), v, Math.sin(a) * .6); }) }, .12, 5), FLAT);
     w.put('The ring, stone', 'bulb', moved(ball(.3, { sides: 6, rings: 3 }), { at: plus(mid, v, .84) }), FLAT);
+  });
+  // her head, by itself: it looks to where people come from (the pool's arm and the street) and after whoever comes
+  const FACE = 222;
+  z.wreck('Mrs Squid, her head', { does: 'watches', pivot: [x0, NECK, z0], looks: [Math.sin(FACE * RAD), 0, -Math.cos(FACE * RAD)], turn: [72, 10] }, w => {
+    w.turned('Head', COAT, [x0, z0], FIGURE, { sides: 16 });
     // her face. `on` gives a place on her head so many degrees round from its middle, at a height, `off` her skin; the way her skin looks there; and right and up, for whoever looks at her
-    const FACE = 232, on = (by: number, y: number, off: number): { at: Point; out: V; right: V; up: V } => {
+    const on = (by: number, y: number, off: number): { at: Point; out: V; right: V; up: V } => {
       const k = FIGURE.findIndex(p => p[1] > y), [r0, y0] = FIGURE[k - 1], [r1, y1] = FIGURE[k], r = C.lerp(r0, r1, (y - y0) / (y1 - y0)) * .985, a = (FACE + by) * RAD,
         out = unit([Math.sin(a) * (y1 - y0), r0 - r1, -Math.cos(a) * (y1 - y0)]), right: V = [-Math.cos(a), 0, -Math.sin(a)];
       return { at: plus(at(FACE + by, r, y), out, off), out, right, up: cross(out, right) };
     };
     for (const e of [-1, 1]) {
-      const eye = on(e * 23, 8.75, .02), lid = on(e * 23, 8.75, .26), arc = row(8, (i): [number, number] => { const a = (-6 + 192 * i / 7) * RAD; return [Math.cos(a) * 1.06, Math.sin(a) * 1.18]; }),
+      const eye = on(e * 23, 10.25, .02), lid = on(e * 23, 10.25, .26), arc = row(8, (i): [number, number] => { const a = (-6 + 192 * i / 7) * RAD; return [Math.cos(a) * 1.06, Math.sin(a) * 1.18]; }),
         d = (deg: number, r: number): [number, number] => [Math.cos(deg * RAD) * r, Math.sin(deg * RAD) * r * 1.12];
       w.put('Eyes', 'sheet', disc(eye.at, eye.out, 1, .12, 12), FLAT); w.put('Pupils', 'spray-black', disc(plus(plus(plus(eye.at, eye.out, .13), eye.right, e * .16), eye.up, -.2), eye.out, .42, .04, 8, false), FLAT);
       w.put('Eye shadow', 'tarp', shape(lid.at, lid.right, lid.up, arc), FLAT);
       w.put('Lashes', 'sheet', all([25, 55, 85].map(a => { const b = e > 0 ? 180 - a : a; return shape(plus(lid.at, lid.out, -.06), lid.right, lid.up, [d(b - 5, 1.04), d(b + 5, 1.04), d(b + e * 9, 1.62)]); })), FLAT);
-      const cheek = on(e * 47, 7.35, .04); w.put('Rouge', 'rail-red', disc(cheek.at, cheek.out, .42, .03, 8, false), FLAT);
+      const cheek = on(e * 47, 8.85, .04); w.put('Rouge', 'rail-red', disc(cheek.at, cheek.out, .42, .03, 8, false), FLAT);
     }
     // (a small smile, and a dab of colour in its middle)
-    const mouth = on(0, 7.2, .1), curve = (w: number, y: number, deep: number): [number, number][] => row(7, i => { const x = i / 3 - 1; return [x * w, y + deep * x * x]; });
+    const mouth = on(0, 8.7, .1), curve = (w: number, y: number, deep: number): [number, number][] => row(7, i => { const x = i / 3 - 1; return [x * w, y + deep * x * x]; });
     w.put('Smile', 'spray-black', shape(mouth.at, mouth.right, mouth.up, [...curve(.82, -.2, .3), ...curve(.82, -.08, .24).reverse()]), FLAT);
     w.put('Lips', 'rail-red', shape(plus(mouth.at, mouth.out, .03), mouth.right, mouth.up, [[-.27, -.12], [-.13, .02], [0, -.05], [.13, .02], [.27, -.12], [.12, -.3], [-.12, -.3]]), FLAT);
     // (a bow of bed sheet)
-    const bow = on(-62, 10.6, .3); for (const e of [-1, 1]) w.put('Bow', 'sheet', shape(bow.at, bow.right, [0, 1, 0], [[0, .1], [e * .8, .85], [e * 1.35, .5], [e * 1.3, -.3], [e * .7, -.5], [0, -.1]], true), SEEN);
+    const bow = on(-62, 12.1, .3); for (const e of [-1, 1]) w.put('Bow', 'sheet', shape(bow.at, bow.right, [0, 1, 0], [[0, .1], [e * .8, .85], [e * 1.35, .5], [e * 1.3, -.3], [e * .7, -.5], [0, -.1]], true), SEEN);
     w.put('Bow', 'spray-red', moved(ball(.34, { sides: 6, rings: 3 }), { at: bow.at }), SEEN);
   });
-  // the arm that comes up out of the pool beside her holds a daisy out to her; she looks at it once in every round. Some petals are gone already: she loves me, she loves me not
+  // the arm that comes up out of the pool beside her holds a daisy out to her. Some petals are gone already: she loves me, she loves me not. From its bow hangs the bed sheet that says how it went
   const still: Put = (name, paint, s, o) => z.put(name, paint, s, o); arm(still, 'Suitor',
-    space([[28.6, -3.4, -22.6], [27.6, 2.4, -24.4], [28.4, 7.8, -27.4], [32, 11, -30], [36.6, 11.2, -30.8], [39.6, 9.4, -30], [40.3, 7.4, -28.8], [39.4, 6.2, -28.2], [38.5, 6.8, -28.2], [38.8, 7.7, -28.6]], 1.3),
-      { from: 1.95, to: .3, taper: .85, holds: [35.6, 3, -26] });
-  const flower: V = [41.9, 9.5, -29.7], look = unit(minus([x0, 8.6, z0], flower)), aside = unit(cross([0, 1, 0], look)), above = cross(look, aside);
-  z.tube('Daisy, stem', COAT, space([[38.4, 4.4, -27.6], [39.5, 6.6, -28.4], [41, 8.4, -29.2], flower], 1.1), .1, { sides: 4, ...FLAT });
+    space([[28.6, -3.4, -22.6], [27.4, 2.4, -24.6], [27.6, 8, -27.8], [30.6, 11.8, -30.8], [35, 12.6, -32], [38, 11.2, -31.6], [39, 9.4, -30.6], [38.3, 8.2, -29.8], [37.4, 8.6, -29.8], [37.6, 9.6, -30.2]], 1.3),
+      { from: 1.95, to: .3, taper: .85, holds: [34, 4, -27] });
+  site.props.stand(sheet([29.7, 10.3, -30.2], [35.9, 10.9, -32.2], 2.5, 'SHE SAID YES'), [0, 0, 0, 180]);
+  const flower: V = [40.6, 11, -31.4], look = unit(minus([x0 - 2, 10, z0 + 5], flower)), aside = unit(cross([0, 1, 0], look)), above = cross(look, aside);
+  z.tube('Daisy, stem', COAT, space([[37.3, 6.4, -29.4], [38.4, 8.4, -30], [39.8, 10, -30.8], flower], 1.1), .1, { sides: 4, ...FLAT });
   const petal: readonly (readonly [number, number])[] = [[-.12, .34], [-.3, .85], [-.2, 1.3], [0, 1.42], [.2, 1.3], [.3, .85], [.12, .34]];
   z.put('Daisy', 'sheet', all(row(11, i => i).filter(i => i !== 3 && i !== 4 && i !== 8).map(i => {
     const a = i / 11 * 6.2832, up = unit(plus(plus([0, 0, 0], aside, Math.sin(a)), above, Math.cos(a))); return shape(plus(flower, look, .03 * (i % 2)), cross(up, look), up, petal, true); })), SEEN);
@@ -391,7 +420,7 @@ function squid(site: Site, z: Zone): void {
   z.put('Petals', 'sheet', all(([[36.4, -29.2, 20], [40.7, -21.2, 140], [42.6, -19.4, 250]] as const).map(([x, q, a]) => {
     const c = Math.cos(a * RAD), s = Math.sin(a * RAD); return shape([x, .025, q], [c, 0, s], [s, 0, -c], petal); })), FLAT);
   // the yard: the desk she was run from, tubs that came off her
-  site.props.stand(CONTROLS, [49.2, 0, -18.4, 350]); site.props.stand(KRAKEN_TUB, [53.8, -.05, -45, 320], [31, 0, -36.4, 95]); site.props.stand(LAMP_BURNT, [26.4, 0, -30.4, 200], [-13.6, -.4, -46.6, 40]);
+  site.props.stand(CONTROLS, [49.2, 0, -18.4, 350]); site.props.stand(KRAKEN_TUB, [56, -.05, -43.4, 320], [31, 0, -36.4, 95]); site.props.stand(LAMP_BURNT, [26.4, 0, -30.4, 200], [-13.6, -.4, -46.6, 40]);
 }
 
 export function bite(site: Site): void {

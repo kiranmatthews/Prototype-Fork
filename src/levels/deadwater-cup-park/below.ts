@@ -45,45 +45,59 @@ const digLip = edgeOf(DIG.field, [-88, 37, -52, 65], { y: () => DIG.lip, knot: 1
 const SPAN = 8.4, STEP = SPAN + 2.9, HIGH = -8.45, WALK_AT = ((): { at: Point; way: number }[] => { const ways = [283, 276, 262, 247, 233], out: { at: Point; way: number }[] = [{ at: [4.4, STAGE, -13], way: 283 }]; let [x, z] = [4.4, -13]; ways.forEach((way, i) => { const [dx, dz] = P.bearing(way), l = i ? STEP : 8.6; x += dx * l; z += dz * l; out.push({ at: [x, HIGH, z], way: ways[i + 1] ?? 226 }); }); const [dx, dz] = P.bearing(226); out.push({ at: [x + dx * 10.4, 0, z + dz * 10.4], way: 226 }); return out; })(), WALK = C.curve(WALK_AT.map(h => h.at));
 /** Where the sea wall is a quarter-pipe: from so far west to so far east. */
 const QUARTERS: readonly XZ[] = [[-84, -57], [-24.6, 1], [17, 82]];
+/** WHAT THE TIDE LEFT STANDING: pools with a soft edge, that nobody minds riding through: how high the water stands in each, and where its edge runs. In the Gut, where the dolphins' tank has leaked for years, and in the runnels
+ * that every ebb leaves along a beach. */
+const POOLS: readonly { level: number; edge: Curve }[] = ([
+  [-9.84, [[20.4, 34], [22.6, 30.6], [24, 25.6], [24.3, 19.8], [22.8, 15.6], [20, 14.4], [17.8, 16.4], [17, 21], [17.9, 26.4], [18.4, 31]]], [-9.93, [[-64.6, 7.4], [-60.4, 7], [-56.6, 4.6], [-51, 5], [-49, 8.6], [-45.2, 10.6], [-45, 15.4], [-48.6, 18], [-50.6, 22], [-56.4, 23.4], [-60, 20.8], [-64.8, 19.8], [-67.6, 14.6], [-65.6, 10.8]]],
+  [-9.6, [[-36.4, 7.6], [-29, 5.2], [-20, 5.6], [-14.2, 8.4], [-19, 10.4], [-27.6, 9.4], [-34, 10.2]]], [-9.55, [[-109, 3], [-101, .8], [-92, 1], [-86.4, 3], [-91.6, 5], [-100, 4.4], [-107, 5.4]]], [-9.55, [[92, 1], [101, -.8], [110, .6], [114, 3.4], [107, 4], [98, 3.2]]],
+] as [number, XZ[]][]).map(([level, knots]) => ({ level, edge: C.flow(knots, { closed: true, most: 3, turn: 14, y: level }) }));
 /** The beach under the pier as it really lies. (`beach`, which the others' legs stand on, is what it is like out in the open.) */
 export const sandAt = (x: number, z: number): number => {
   // (under a quarter it lies deeper than its foot: nothing of it shows through)
   if (z > WALL - 5.5 && QUARTERS.some(([a, b]) => x > a + .1 && x < b - .1)) return sandAt(x, WALL - 5.6) - .14 * (z - WALL + 5.6);
-  const low = C.lerp(beach(x, z) + scour(x, z) + gut(x, z), -5.1, brow(x, z)), d = offDock(x, z);
+  // (along the water the swash has set it in low cusps: so the sea's own edge comes in lobes)
+  const d = offDock(x, z), cusps = .2 * Math.sin(x * .43 + .8) * Math.sin(x * .13 + 2) * C.ramp(z, 3, -4) * C.ramp(z, -14, -9) * C.ramp(d, 2, 8), low = C.lerp(beach(x, z) + scour(x, z) + gut(x, z), -5.1, brow(x, z)) + cusps;
   const shore = C.lerp(low, STAGE - .02, (d > 0 ? C.ramp(d, 8, .3) : C.ramp(d, -3, -.2)) * C.ramp(z, -9, -2));
-  return x < -46 && z > 28 ? C.lerp(shore, DIG.lip - .02, C.ramp(DIG.field(x, z), 7, 2.6)) : shore;
+  if (x < -46 && z > 28) return C.lerp(shore, DIG.lip - .02, C.ramp(DIG.field(x, z), 7, 2.6));
+  if (z < 38) for (const { level, edge } of POOLS) { const m = edge.points[0]; if (Math.hypot(x - m[0], z - m[2]) > 34) continue; const near = C.reach(edge, x, z).distance; if (C.inside(edge, x, z)) return level - .22 * C.ramp(near, 0, 1.9); if (near < 3.4) return C.lerp(shore, level, C.ramp(near, 3.4, 0)); }
+  return shore;
+};
+/** A line as the swash draws it: lobe after lobe that ran up the beach, no two as broad or as long, and between them the cusps that point back to the sea. */
+const swash = (route: Curve, reachOf: (p: Point) => number, seed: number, broad = 9.5): Curve => {
+  const line = C.resample(route, 1.3), total = C.lengthOf(line), lobes: [number, number, number][] = []; for (let s = 0, i = 0; s < total; i++) { const l = broad * (.55 + .95 * dice(seed + i * 3.7)); lobes.push([s, l, .45 + .75 * dice(seed + i * 5.3)]); s += l; }
+  return C.thinned(C.offset(line, (t, p) => { const s = t * total, [from, l, k] = lobes.filter(b => b[0] <= s + .01).pop()!; return reachOf(p) * k * Math.sin(Math.PI * C.clamp((s - from) / l, 0, 1)) ** .62; }, 'right'), .1);
 };
 /** How far the sand is wet: a line across the beach, with a tongue up the Gut. */
-const TIDE = ((): Curve => { const [west, east] = ([[[-118, 8], [-100, 11], [-84, 5], [-68, 21], [-52, 25], [-38, 14], [-22, 12], [-6, 17], [7, 20], [14, 30], [16.8, 42], [18.7, 53.6]], [[18.7, 53.6], [21.6, 42], [24.6, 30], [27, 19], [36, 12], [50, 9], [66, 3], [82, 9], [100, 5], [118, 8]]] as XZ[][]).map(k => C.spline(k, { step: 4.4 }).points); return C.curve([...west, ...east.slice(1)]); })();
+const TIDE = swash(C.spline([[-118, 8], [-101, 10], [-85, 7.4], [-75, 17], [-66, 25.6], [-54, 27], [-44, 22.6], [-37, 13.6], [-22, 12.4], [-6, 16.4], [6, 19.6], [12.4, 24], [14.8, 31], [15.6, 39], [16.4, 46.6], [18, 52], [20.4, 53.4], [22.6, 51], [23.8, 44.6], [25, 37], [26.6, 29], [29, 20], [37, 12.6], [50, 8.4], [66, 3], [82, 8], [100, 5.6], [118, 8]], { step: 1.3 }), ([x]) => x > 12 && x < 31 ? 1 : 1.8 * C.ramp(Math.abs(x), 118, 106), 5);
 
 function sands(z: Zone): (x: number, z: number) => number {
   const last = (c: Curve): Point => c.points[c.points.length - 1], top = beach(0, WALL), south = C.curve([-118, -101, ...QUARTERS.flatMap(([a, b]) => [a - .2, a + .2, (a + b) / 2, b - .2, b + .2]), -48, -40, -32, 9, 93, 105, 118].sort((a, b) => a - b).map((x): Point => [x, x > -84 && x < 82 && QUARTERS.some(([a, b]) => x > a && x < b) ? sandAt(x, WALL) : top, WALL])), north = C.resample(C.curve([last(SEAM.west), last(SEAM.east)]), 14);
-  const fine = (x: number, q: number): number => { const b = brow(x, q); return q < -10 || Math.abs(x + 12) > 76 || offDock(x, q) < -4 ? 12 : b > .97 ? 9 : b > .03 || q > 55 && Math.abs(x) < 80 || C.reach(GUT, x, q).distance < 6.4 || Math.abs(DIG.field(x, q) - 5) < 3.4 || q < 9 && offDock(x, q) < 8 ? 4 : 8; }, wet: Curve = { closed: true, points: [...TIDE.points, [118, 0, -60], [-118, 0, -60]] };
+  const fine = (x: number, q: number): number => { const b = brow(x, q), d = offDock(x, q); return d < -4 || q < -11 ? 12 : q < -3 && x > -62 && x < 8 ? 6 : Math.abs(x + 12) > 76 ? 12 : b > .97 ? 9 : b > .03 || q > 55 && Math.abs(x) < 80 || C.reach(GUT, x, q).distance < 6.4 || Math.abs(DIG.field(x, q) - 5) < 3.4 || q < 9 && d < 8 ? 4 : 8; }, wet: Curve = { closed: true, points: [...TIDE.points, [118, 0, -60], [-118, 0, -60]] };
   // (along the landing stage the sand has corners of its own: it lies up against its boards)
   const quay = C.resample(C.curve([[DOCK.west - .15, STAGE - .02, -7], [DOCK.west - .15, STAGE - .02, DOCK.south + .15], [DOCK.east + .15, STAGE - .02, DOCK.south + .15], [DOCK.east + .15, STAGE - .02, -7]]), 5);
   // (and along the foot of each quarter, corner for corner: only behind that does it dip)
   const feet = QUARTERS.map(([a, b]) => C.lift(C.straight([a, 0, WALL - 5.6], [b, 0, WALL - 5.6], 11), (_, p) => sandAt(p[0], WALL - 5.6)));
-  const s = ground(C.plot(SEAM.west, south, SEAM.east, north), [C.offset(digLip, 2.2, 'out')], { spacing: fine, finest: 4, relief: (x, q) => sandAt(x, q), lines: [C.lift(TIDE, (_, p) => sandAt(p[0], p[2])), quay, ...feet] }), dry: number[] = [], damp: number[] = [];
+  const s = ground(C.plot(SEAM.west, south, SEAM.east, north), [C.offset(digLip, 2.2, 'out')], { spacing: fine, finest: 4, relief: (x, q) => sandAt(x, q), lines: [C.lift(TIDE, (_, p) => sandAt(p[0], p[2])), quay, ...feet, ...POOLS.map(p => p.edge)] }), dry: number[] = [], damp: number[] = [];
   for (let k = 0; k < s.indices.length; k += 3) { const t = s.indices.slice(k, k + 3), mid = (a: number): number => t.reduce((v, i) => v + s.positions[i * 3 + a], 0) / 3; (C.inside(wet, mid(0), mid(2)) ? damp : dry).push(...t); }
   z.put('Beach', 'sand', some(s, dry)); z.put('Beach', 'wet-sand', some(s, damp));
-  // (standing water that nobody minds: in the Gut, and where the dolphins' tank has leaked for years)
-  // (each is a sheet at the height of its water, larger than the pool: where the sand is higher it lies in under it)
-  const bed = C.part(GUT, 22, 51); z.ground('Standing water', 'water', C.lift(C.plot(C.offset(bed, 5, 'left'), C.offset(bed, 5, 'right')), () => -9.82), [], { spacing: 12, solid: false, shadow: false });
+  for (const { edge } of POOLS) z.ground('Standing water', 'water', C.raise(edge, .02), [], { spacing: 40, solid: false, shadow: false });
   const P3 = s.positions, cells = new Map<string, number[]>(); for (let k = 0; k < s.indices.length; k += 3) { const xs = [0, 1, 2].map(i => P3[s.indices[k + i] * 3]), zs = [0, 1, 2].map(i => P3[s.indices[k + i] * 3 + 2]); for (let a = Math.floor(Math.min(...xs) / 6); a <= Math.floor(Math.max(...xs) / 6); a++) for (let b = Math.floor(Math.min(...zs) / 6); b <= Math.floor(Math.max(...zs) / 6); b++) { const key = `${a},${b}`, list = cells.get(key); if (list) list.push(k); else cells.set(key, [k]); } }
-  z.ground('Standing water', 'water', edgeOf((x, q) => sandAt(x, q) + 9.8, [-82, 0, -32, 34], { y: () => -9.93, knot: 2.4, most: 5, turn: 18 }), [], { spacing: 12, solid: false, shadow: false });
   return (x, q) => { for (const k of cells.get(`${Math.floor(x / 6)},${Math.floor(q / 6)}`) ?? []) { const [a, b, c] = [0, 1, 2].map(i => s.indices[k + i] * 3), d = (P3[b + 2] - P3[c + 2]) * (P3[a] - P3[c]) + (P3[c] - P3[b]) * (P3[a + 2] - P3[c + 2]), u = ((P3[b + 2] - P3[c + 2]) * (x - P3[c]) + (P3[c] - P3[b]) * (q - P3[c + 2])) / d, v = ((P3[c + 2] - P3[a + 2]) * (x - P3[c]) + (P3[a] - P3[c]) * (q - P3[c + 2])) / d; if (u > -1e-6 && v > -1e-6 && u + v < 1 + 1e-6) return u * P3[a + 1] + v * P3[b + 1] + (1 - u - v) * P3[c + 1]; } return sandAt(x, q); };
 }
 
 // ---- WALLS TO RIDE, in few rows: half the corners of the kit's own, and a board does not feel it --------------------------------------------------------------
-interface WallOf { to: (p: Point) => number; foot: (p: Point, i: number) => number; steep?: (p: Point, i: number) => number; paint: string; /** Its strip under the lip: how deep, and its paint. */ band: readonly [number, string]; rows?: number; /** The paint of its two ends, down to `base`. */ ends?: string; base?: number }
+interface WallOf { to: (p: Point) => number; foot: (p: Point, i: number) => number; steep?: (p: Point, i: number) => number; paint: string; /** Its strip under the lip: how deep, and its paint. */ band: readonly [number, string]; rows?: number; /** The paint of its two ends, down to `base`. */ ends?: string; base?: number; /** Another paint from this height down, and in how many of its rows. */ low?: readonly [y: number, paint: string, rows: number] }
 /** Puts it down under a lip, on that side of it, and gives the line it meets its floor on. */
-function ridden(z: Zone, name: string, lip: Curve, side: 'left' | 'right' | 'in', { to, foot, steep = () => 90, paint, band, rows = 7, ends, base = -8 }: WallOf): Curve {
+function ridden(z: Zone, name: string, lip: Curve, side: 'left' | 'right' | 'in', { to, foot, steep = () => 90, paint, band, rows = 7, ends, base = -8, low: under }: WallOf): Curve {
   const dirs = mitred(lip, side), at = C.distances(lip), n = lip.points.length, cuts = lip.points.map((p, i) => section(p[1] - to(p), foot(p, i), 0, steep(p, i))), low = lip.points.map(p => to(p) + .015);
   const place = (i: number, l: number): Point => { const p = lip.points[i], s = cuts[i]; if (l >= s.length - 1e-6) return p; const q = s.at(Math.max(0, l)), off = s.run - q.x; return [p[0] + dirs[i][0] * off, low[i] + q.y * (p[1] - low[i]) / (p[1] - low[i] + .015), p[2] + dirs[i][1] * off]; };
-  const columns = lip.closed ? n + 1 : n, sheet = (from: (l: number) => number, down: (l: number) => number, count: number): Point[][] => Array.from({ length: columns }, (_, c) => { const i = c % n, l = cuts[i].length; return Array.from({ length: count + 1 }, (_, r) => place(i, C.lerp(from(l), down(l), r / count))); });
+  const columns = lip.closed ? n + 1 : n, sheet = (from: (l: number, i: number) => number, down: (l: number, i: number) => number, count: number): Point[][] => Array.from({ length: columns }, (_, c) => { const i = c % n, l = cuts[i].length; return Array.from({ length: count + 1 }, (_, r) => place(i, C.lerp(from(l, i), down(l, i), r / count))); });
+  // (how far up its curve a height is)
+  const mark = lip.points.map((_, i) => { let a = 0, b = under ? cuts[i].length : 0; for (let k = 0; under && k < 20; k++) { const m = (a + b) / 2; if (place(i, m)[1] < under[0]) a = m; else b = m; } return a; }), wet = under?.[2] ?? 0;
   // (which way a sheet looks: into the bowl, away from the lip's own side)
-  const upper = sheet(l => l, l => Math.max(0, l - band[0]), 1), lower = sheet(l => Math.max(0, l - band[0]), () => 0, rows), a = lower[0][2], b = lower[1][2], c = lower[0][3], out = ((): 1 | -1 => { const m = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]); return m[0] * dirs[0][0] + m[2] * dirs[0][1] + m[1] >= 0 ? 1 : -1; })();
+  const upper = sheet(l => l, l => Math.max(0, l - band[0]), 1), lower = sheet(l => Math.max(0, l - band[0]), (_, i) => mark[i], rows - wet), a = lower[0][2], b = lower[1][2], c = lower[0][3], out = ((): 1 | -1 => { const m = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]); return m[0] * dirs[0][0] + m[2] * dirs[0][1] + m[1] >= 0 ? 1 : -1; })();
   const uv = (off: number) => (k: number, r: number): readonly [number, number] => [at[k] ?? at[at.length - 1], off - r * .9]; z.put(name, band[1], net(upper, out, uv(.5)), { vert: true }); z.put(name, paint, net(lower, out, uv(rows * .9)), { vert: true });
+  if (under) { const foul = sheet((_, i) => mark[i], () => 0, wet); z.put(name, under[1], net(foul, out, uv(wet * .9)), { vert: true }); foul.forEach((col, i) => lower[i].push(...col.slice(1))); }
   if (ends) for (const i of [0, n - 1]) { const col = [...upper[i], ...lower[i].slice(1)], p = lip.points[i], q = lip.points[i ? n - 2 : 1], f = col[col.length - 1]; z.put(`${name}, ends`, ends, pane([...[...col].reverse(), [p[0], base, p[2]], [f[0], base, f[2]]], [p[0] - q[0], p[2] - q[2]])); }
   return { closed: lip.closed, points: lower.map(col => col[rows]).slice(0, n) };
 }
@@ -98,11 +112,13 @@ const laidBack = (lip: Curve, mouths: readonly (readonly [at: XZ, width: number,
 /** Where the gangway to the midway lands on the wall. (hill.ts) */
 const STREET: XZ = [38.15, 50.65];
 const STEPS = { tread: 'tread', riser: 'riser', side: 'concrete-dark' } as const;
+/** So high the sea has stood against it twice a day for sixty years: below that it is dark. */
+const TIDEMARK = -5.1;
 function seaWall(z: Zone): void {
-  for (const [a, b] of QUARTERS) ridden(z, 'Sea wall', C.straight([a, 0, WALL], [b, 0, WALL], 11), 'left', { to: p => sandAt(p[0], WALL - 5.6), foot: () => 5.7, paint: 'poured', band: [.55, 'concrete-pale'], rows: 8, ends: 'concrete-dark' });
+  for (const [a, b] of QUARTERS) ridden(z, 'Sea wall', C.straight([a, 0, WALL], [b, 0, WALL], 11), 'left', { to: p => sandAt(p[0], WALL - 5.6), foot: () => 5.7, paint: 'poured', band: [.55, 'concrete-pale'], rows: 8, ends: 'concrete-dark', low: [TIDEMARK, 'concrete-dark', 4] });
   for (const [a, b] of [[-84, -57], [-24.6, 1], [17, STREET[0] - .3], [STREET[1] + .3, 82]] as const) z.coping(C.straight([a, 0, WALL], [b, 0, WALL], 11), 'left');
   // (where it is no quarter it is the plain old wall; between -57 and -41, and 1 and 17, the drain's mouths are in it)
-  for (const [a, b] of [[-118, -84], [-41, -24.6], [93, 118]] as const) z.face('Sea wall', 'seawall', C.straight([a, 0, WALL], [b, 0, WALL], 17), beach(0, WALL) - .4, 'left');
+  for (const [a, b] of [[-118, -84], [-41, -24.6], [93, 118]] as const) { z.face('Sea wall', 'seawall', C.straight([a, 0, WALL], [b, 0, WALL], 17), TIDEMARK, 'left'); z.face('Sea wall', 'concrete-dark', C.straight([a, TIDEMARK, WALL], [b, TIDEMARK, WALL], 17), beach(0, WALL) - .4, 'left'); }
   // two flights of steps down along it to the west, a long hubba on their outer side: whoever comes off it has the open beach before him
   z.repeat([[-27, 0, WALL - 1.5, 270], [-86.4, 0, WALL - 1.5, 270]], w => {
     const x = -27, s = P.stairs(w, 'Harbour steps', { at: [x, WALL - 1.5], top: 0, way: 270, width: 2.9, steps: 33, base: -7.2, paint: STEPS });
@@ -136,7 +152,9 @@ function drain(z: Zone): void {
   // its two mouths in the sea wall, a ring of dressed stones round each
   for (const [t, a, b] of [[0, 1, 17], [1, -57, -41]] as const) {
     const h = cut(t), at = (off: number, y: number, more = 0): Point => { const p = inDrain(t, off, y); return [p[0], p[1], p[2] - more]; }, mouth = [...h.bank.map(([x, y]) => at(x, y)), ...[...h.roof].reverse().map(([x, y]) => at(x, y)), ...[...h.bank].reverse().map(([x, y]) => at(-x, y))], [first, second] = t ? [b, a] : [b, a], low = beach(0, WALL) - .5;
-    z.put('Sea wall', 'seawall', pane([[first, 0, WALL], [first, low, WALL], ...(t ? [...mouth].reverse() : mouth), [second, low, WALL], [second, 0, WALL]], [0, -1]));
+    const round = t ? [...mouth].reverse() : mouth, above = round.filter(p => p[1] > TIDEMARK), k0 = round.indexOf(above[0]), k1 = round.indexOf(above[above.length - 1]), jamb = (p: Point): Point => [p[0], TIDEMARK, p[2]];
+    z.put('Sea wall', 'seawall', pane([[first, 0, WALL], [first, TIDEMARK, WALL], jamb(above[0]), ...above, jamb(above[above.length - 1]), [second, TIDEMARK, WALL], [second, 0, WALL]], [0, -1]));
+    z.put('Sea wall', 'concrete-dark', all(pane([[first, TIDEMARK, WALL], [first, low, WALL], ...round.slice(0, k0), jamb(above[0])], [0, -1]), pane([[second, TIDEMARK, WALL], jamb(above[above.length - 1]), ...round.slice(k1 + 1), [second, low, WALL]], [0, -1])));
     const ring = (out: number, more: number): Point[] => [at(-h.lip, h.top - 1.4), ...h.roof.map(([x, y]) => at(x, y)), at(h.lip, h.top - 1.4)].map((p, i, all) => { const m = at(0, h.top), dx = p[0] - m[0], dy = i === 0 || i === all.length - 1 ? 0 : (p[1] - m[1]) * 1.5, l = Math.hypot(dx, dy); return [p[0] + dx / l * out, p[1] + dy / l * out, WALL - more]; });
     const [i0, i1, o1, o0] = [ring(0, 0), ring(0, .14), ring(.8, .14), ring(.8, 0)], rows = i0.map((_, i) => [i0[i], i1[i], o1[i], o0[i]]); for (let r = 0; r < 3; r++) z.put('Drain mouth', 'kerb', net(rows.map(q => [q[r], q[r + 1]]), t ? 1 : -1, uv), { solid: false });
   }
@@ -163,10 +181,10 @@ function wreck(z: Zone): void {
   z.repeat(ribs, w => { const s = surface(), knots: readonly (readonly [number, number, number])[] = [[-.35, 0, .5], [-.75, 1.9, .46], [-.85, 3.7, .4], [-.45, 5.3, .32], [.25, 6.4, .1]]; for (let k = 1; k < knots.length; k++) { const [a, b] = [knots[k - 1], knots[k]]; merge(s, tapered([0, a[1], a[0]], [0, b[1], b[0]], a[2], b[2])); } w.put('Ribs', 'timber-dark', s, SEEN); }, [0, 0, 0, 180]);
   // her stem, and what is left of the planks between her ribs
   const s = surface(), stem = space([[-102, -9, 26], [-100.4, -5.8, 23], [-98.4, -2, 20.8], [-97, 1.6, 19.6]], 2.2).points; for (let i = 1; i < stem.length; i++) merge(s, tapered(stem[i - 1], stem[i], .95 - .1 * i, .85 - .1 * i)); z.put('Ribs', 'timber-dark', s, SEEN);
-  for (const [from, to, up, k] of [[1.6, 9.4, 1.15, 0], [6.8, 16, 2.05, 1], [14.6, 26.6, 1.2, 2], [21, 29.6, 2.2, 3], [27.4, 34.6, 1.3, 4]] as const) { if (to > long) continue; const strake = surface(), pts: Point[] = []; for (let q = from; q <= to + .01; q += (to - from) / 2) { const p = C.pointAt(line, q), o = out(q); pts.push([p[0] + o[0] * (.98 + .12 * up), p[1] + up + .1 * dice(q + k), p[2] + o[1] * (.98 + .12 * up)]); } for (let i = 1; i < pts.length; i++) merge(strake, tapered(pts[i - 1], pts[i], .12, .12, i === 1 ? .5 : .62, i === 2 ? .22 : .62)); z.put('Strakes', k % 2 ? 'timber' : 'red', strake, SEEN); }
+  for (const [from, to, up, k] of [[1.6, 9.4, 1.15, 0], [6.8, 16, 2.05, 1], [14.6, 26.6, 1.2, 2], [21, 29.6, 2.2, 3], [27.4, 34.6, 1.3, 4]] as const) { if (to > long) continue; const strake = surface(), pts: Point[] = []; for (let q = from; q <= to + .01; q += (to - from) / 2) { const p = C.pointAt(line, q), o = out(q); pts.push([p[0] + o[0] * (.98 + .12 * up), p[1] + up + .1 * dice(q + k), p[2] + o[1] * (.98 + .12 * up)]); } for (let i = 1; i < pts.length; i++) merge(strake, tapered(pts[i - 1], pts[i], .12, .12, i === 1 ? .5 : .62, i === 2 ? .22 : .62, true)); z.put('Strakes', k % 2 ? 'timber' : 'red', strake, SEEN); }
 }
 /** A squared timber from place to place that gets thinner (or broken off) on its way: its breadth at either end, and its height where that is another. */
-function tapered(a: Point, b: Point, w0: number, w1: number, h0 = w0, h1 = w1): Surface { const s = beam(a, b, 1, 1), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, upright = Math.abs(d[1]) / Math.sqrt(l2) > .985, u = upright ? [1, 0, 0] : ((q: number): number[] => [-d[2] / q, 0, d[0] / q])(Math.hypot(d[0], d[2]));
+function tapered(a: Point, b: Point, w0: number, w1: number, h0 = w0, h1 = w1, ends = false): Surface { const s = beam(a, b, 1, 1, ends), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, upright = Math.abs(d[1]) / Math.sqrt(l2) > .985, u = upright ? [1, 0, 0] : ((q: number): number[] => [-d[2] / q, 0, d[0] / q])(Math.hypot(d[0], d[2]));
   for (let i = 0; i < s.positions.length; i += 3) { const p = [0, 1, 2].map(k => s.positions[i + k]), t = [0, 1, 2].reduce((v, k) => v + (p[k] - a[k]) * d[k], 0) / l2, c = [0, 1, 2].map(k => a[k] + d[k] * t), o = p.map((v, k) => v - c[k]), across = o.reduce((v, n, k) => v + n * u[k], 0), w = C.lerp(w0, w1, t), h = C.lerp(h0, h1, t); for (let k = 0; k < 3; k++) s.positions[i + k] = c[k] + u[k] * across * w + (o[k] - u[k] * across) * h; } return s; }
 
 // ---- THE ROAD BELOW ------------------------------------------------------------------------------------------------------------
@@ -203,13 +221,15 @@ const WAYS: readonly (readonly [Curve, number])[] = [
   [C.spline([[-46.5, .4], [-49, 9], [-51, 20], [-55, 32], [-60, 41], [-62, 47]], { step: 2 }), 4], [C.spline([[-49, 70], [-54.6, 64.4], [-58.4, 56]], { step: 2 }), 5],
   [C.curve([[21, 0, 2], [22.4, 0, -10], [24.4, 0, -22], [25, 0, -30], [25, 0, -37], [27, 0, -46]]), 3.6], [C.spline([[-19, 66], [-19, 50], [-22.6, 40], [-25.6, 28], [-24, 14], [-14, 4], [4, 0]], { step: 2 }), 3.8], [C.straight([-84, 0, 64.6], [80, 0, 64.6]), 3], [C.curve([[14.7, 0, -40], [15, 0, -64]]), 5], [C.curve([[CAROUSEL.at[0], 0, CAROUSEL.at[1]], [CAROUSEL.at[0] + 1, 0, CAROUSEL.at[1]]]), 8.4], [C.curve([[39.4, 0, -2], [39, 0, -20], [30, 0, -40], [28, 0, -62]]), 4],
 ];
+/** A pile as it stands under the pier's head, where one only sees it against the light: its shaft, thin at the waist, and the crust the tides have left on it. */
+const PILE_BEYOND: Prop = z => { z.put('Pile', 'pile', turned(0, 0, [[.46, -8.4], [.38, -6.4], [.43, 0]], { sides: 6 }), SEEN); z.put('Pile', 'barnacle', turned(0, 0, [[.66, -11.2], [.68, -8.6], [.44, -7.7]], { sides: 6 }), SEEN); z.put('Pile, felt', 'timber', moved(block([.7, 11.1, .7]), { at: [0, -11.2, 0] }), FELT); };
 function piles(site: Site): void {
   const clear = (x: number, z: number): boolean => WAYS.every(([way, room]) => C.reach(way, x, z).distance > room) && [...HOLES, ...TRAPS].every(h => !C.inside(h, x, z) && C.reach(h, x, z).distance > 1.2) && DIG.field(x, z) > 2.8, stands: [number, number][] = [], up: Stand[] = [], bent: Stand[] = [];
   const put = (x: number, z: number, top: number): void => { if (stands.some(([a, b]) => Math.hypot(a - x, b - z) < 5.4)) return; stands.push([x, z]); const n = x * 3.1 + z * 7.7; (dice(n + 5) < .07 ? bent : up).push([Math.round(x * 10) / 10, top, Math.round(z * 10) / 10, Math.round(dice(n) * 360), Math.round((.94 + .16 * dice(n + 1)) * 100) / 100]); };
   for (let q = 59; q >= -52; q -= 8.8) for (let x = -77; x <= 56; x += 8.6) { const f = FIELD(x, q); if (!C.inside(DECK, x, q) || !C.inside(DECK, x, q - 1.4) || f > -4.1 && f < 1.5 || brow(x, q) > .05 || !clear(x, q)) continue; put(x, q, (f < 0 ? bed(x, q) - .4 : deckY(x, q) - 1.02)); }
   site.props.stand(PILE, ...up); site.props.stand(PILE_BENT, ...bent);
   // (under the pier's head, and what is left of the pier in the Bite)
-  const far: Stand[] = []; for (let x = -56; x <= 48; x += 9.4) for (let q = -80; q >= -118; q -= 9) if (C.inside(HEAD, x, q) && C.inside(HEAD, x, q + 2) && C.reach(PIT, x, q).distance > 1.4 && !C.inside(PIT, x, q)) far.push([x, head(x, q) - .7, q, Math.round(dice(x * 2 + q) * 360)]); site.props.stand(PILE, ...far);
+  const far: Stand[] = []; for (let x = -56; x <= 48; x += 9.4) for (let q = -80; q >= -118; q -= 9) if (C.inside(HEAD, x, q) && C.inside(HEAD, x, q + 2) && C.reach(PIT, x, q).distance > 1.4 && !C.inside(PIT, x, q)) far.push([x, head(x, q) - .7, q, Math.round(dice(x * 2 + q) * 360)]); site.props.stand(PILE_BEYOND, ...far);
   const stubs: Stand[] = [], clusters: Stand[] = []; for (let x = -74; x <= 58; x += 9.5) for (const q of [-58, -67]) { const n = x * 1.7 + q; if (C.inside(HEAD, x, q) || Math.abs(x - 17) < 15 || Math.abs(x) < 9 || dice(n) < .35) continue; (dice(n + 3) < .25 ? clusters : stubs).push([x + dice(n + 1) * 2, SEA, q + dice(n + 2) * 3, Math.round(dice(n + 4) * 360), Math.round((.7 + dice(n + 5) * .4) * 100) / 100]); }
   site.props.stand(PILE_STUB, ...stubs); site.props.stand(PILE_CLUSTER, ...clusters);
 }
@@ -234,15 +254,15 @@ const HAND: Readonly<Record<string, readonly (readonly XZ[])[]>> = {
   A: [[[0, 0], [.32, 1], [.64, 0]], [[.14, .36], [.5, .36]]], B: [[[0, 0], [0, 1], [.42, .92], [.46, .62], [.06, .52], [.56, .4], [.5, .06], [0, 0]]], C: [[[.6, .84], [.3, 1], [.02, .6], [.1, .14], [.36, 0], [.62, .16]]], D: [[[0, 0], [0, 1], [.4, .88], [.6, .5], [.4, .08], [0, 0]]],
   E: [[[.52, 1], [0, .96], [0, 0], [.54, .02]], [[0, .5], [.42, .52]]], F: [[[.52, 1], [0, .96], [0, 0]], [[0, .52], [.42, .54]]], G: [[[.6, .86], [.3, 1], [.02, .6], [.1, .12], [.4, 0], [.62, .2], [.6, .46], [.34, .44]]], H: [[[0, 0], [0, 1]], [[.56, 1], [.56, 0]], [[0, .48], [.56, .54]]], I: [[[.04, 0], [.06, 1]]],
   K: [[[0, 0], [0, 1]], [[.54, 1], [.04, .46], [.58, 0]]], L: [[[0, 1], [0, .02], [.5, 0]]], N: [[[0, 0], [.02, 1], [.54, .04], [.56, 1]]], O: [[[.32, 1], [.02, .68], [.06, .2], [.34, 0], [.62, .26], [.6, .74], [.32, 1]]], P: [[[0, 0], [0, 1], [.46, .9], [.5, .6], [.02, .48]]], R: [[[0, 0], [0, 1], [.46, .9], [.48, .62], [.04, .5], [.56, 0]]],
-  S: [[[.54, .88], [.26, 1], [.02, .78], [.5, .3], [.3, 0], [.02, .12]]], T: [[[0, .96], [.6, 1]], [[.3, .98], [.3, 0]]], U: [[[0, 1], [.04, .2], [.3, 0], [.54, .2], [.56, 1]]], V: [[[0, 1], [.28, 0], [.58, 1]]], X: [[[0, 0], [.56, 1]], [[0, 1], [.58, 0]]], Y: [[[0, 1], [.28, .5], [.58, 1]], [[.28, .5], [.26, 0]]], 1: [[[.02, .76], [.24, 1], [.24, 0]]], 5: [[[.5, 1], [.08, .98], [.04, .56], [.46, .56], [.52, .2], [.26, 0], [0, .1]]],
+  S: [[[.54, .88], [.26, 1], [.02, .78], [.5, .3], [.3, 0], [.02, .12]]], T: [[[0, .96], [.6, 1]], [[.3, .98], [.3, 0]]], U: [[[0, 1], [.04, .2], [.3, 0], [.54, .2], [.56, 1]]], V: [[[0, 1], [.28, 0], [.58, 1]]], X: [[[0, 0], [.56, 1]], [[0, 1], [.58, 0]]], Y: [[[0, 1], [.28, .5], [.58, 1]], [[.28, .5], [.26, 0]]], M: [[[0, 0], [.06, 1], [.34, .4], [.62, 1], [.68, 0]]], 1: [[[.02, .76], [.24, 1], [.24, 0]]], 2: [[[.04, .8], [.28, 1], [.5, .76], [.02, 0], [.54, .02]]], 3: [[[.06, .9], [.32, 1], [.46, .78], [.2, .54], [.5, .3], [.3, 0], [.02, .12]]], 4: [[[.4, 0], [.42, 1], [.02, .34], [.58, .34]]], 5: [[[.5, 1], [.08, .98], [.04, .56], [.46, .56], [.52, .2], [.26, 0], [0, .1]]],
   8: [[[.28, .54], [.04, .78], [.28, 1], [.5, .78], [.28, .54], [.02, .24], [.28, 0], [.54, .24], [.28, .54]]], 9: [[[.5, .7], [.26, .5], [.02, .74], [.24, 1], [.5, .76], [.44, 0]]], '.': [[[.02, .02], [.12, .02]]], "'": [[[.06, 1], [.04, .72]]],
 };
 /** One line of it: from its lower left corner along `across`, `up` high; `size` is how tall a letter is. It looks the way across x up does. */
-function scrawl(z: Zone, name: string, paint: string, text: string, from: V, across: V, size: number, up: V = [0, 1, 0], thick = .14, bend?: (along: number, high: number) => { at: V; way: V }): void {
+function scrawl(z: Zone, name: string, paint: string, text: string, from: V, across: V, size: number, up: V = [0, 1, 0], thick = .14, bend?: (along: number, high: number) => { at: V; way: V }, piece = size < 1.5 ? 9 : 1.1 / size): void {
   const s = surface(), flat = unit(cross(across, up)); let x = 0; // (`bend`: on a wall that is not flat: where a place of the writing lies on it, and which way it looks there)
   [...text].forEach((c, n) => {
     const own = HAND[c]; if (!own) { x += .36; return; } const lean = (dice(n * 3.3 + x) - .5) * .16, drop = (dice(n * 5.1 + 2) - .5) * .12, wide = Math.max(...own.flat().map(p => p[0]));
-    for (const line of own) { const put = (size < 1.5 ? line : line.flatMap((p, i): XZ[] => { if (!i) return [p]; const o = line[i - 1], n = Math.ceil(Math.hypot(p[0] - o[0], p[1] - o[1]) * size / 1.1); return Array.from({ length: n }, (_, k): XZ => [C.lerp(o[0], p[0], (k + 1) / n), C.lerp(o[1], p[1], (k + 1) / n)]); })).map(([a, b]) => [(x + a + b * lean) * size, (b + drop + a * lean * .6) * size] as const), p = put.map(([u, v]): V => bend ? bend(u, v).at : add(add(from, across, u), up, v)), first = s.positions.length / 3;
+    for (const line of own) { const put = (piece > 8 ? line : line.flatMap((p, i): XZ[] => { if (!i) return [p]; const o = line[i - 1], n = Math.ceil(Math.hypot(p[0] - o[0], p[1] - o[1]) / piece); return Array.from({ length: n }, (_, k): XZ => [C.lerp(o[0], p[0], (k + 1) / n), C.lerp(o[1], p[1], (k + 1) / n)]); })).map(([a, b]) => [(x + a + b * lean) * size, (b + drop + a * lean * .6) * size] as const), p = put.map(([u, v]): V => bend ? bend(u, v).at : add(add(from, across, u), up, v)), first = s.positions.length / 3;
       p.forEach((q, i) => { const way = bend ? bend(...put[i]).way : flat, d = unit(add(p[Math.min(p.length - 1, i + 1)], p[Math.max(0, i - 1)], -1)), m = cross(way, d); for (const e of [-1, 1]) { s.positions.push(...add(q, m, e * thick * size / 2)); s.normals.push(...way); s.uvs.push(0, 0); } if (i) s.indices.push(first + i * 2 - 2, first + i * 2 - 1, first + i * 2, first + i * 2 - 1, first + i * 2 + 1, first + i * 2); }); }
     x += wide + .24;
   });
@@ -252,11 +272,34 @@ function scrawl(z: Zone, name: string, paint: string, text: string, from: V, acr
 const wide = (text: string, size: number): number => [...text].reduce((x, c) => x + (HAND[c] ? Math.max(...HAND[c].flat().map(p => p[0])) + .24 : .36), -.24) * size;
 
 // ---- WHAT BREAKS AND WHAT IS FUNNY -------------------------------------------------------------------------------------------------
-/** THE WRITING ON THE SEA WALL, as the council had it painted in letters two metres high, right under the edge that everybody drops in from; and what the skaters say to it. */
+/** A place on a quarter of the sea wall: `along` metres west of `from`, and `high` metres up its curve from `foot` metres over its foot; and which way the wall looks there. (The wall is laid in few rows: between two of them it
+ * stands three centimetres before its curve, so what is painted on it lies `over` that.) */
+type OnWall = (along: number, high: number) => { at: V; way: V };
+const onWall = (from: number, foot: number, over = .065): OnWall => (along, high) => { const x = from - along, low = sandAt(x, WALL - 5.6), s = section(-low, 5.7, 0, 90), q = s.at(foot + high), e = s.at(foot + high + .1), way = unit([0, e.x - q.x, q.y - e.y]); return { at: add([x, low + q.y, WALL - s.run + q.x], way, over), way }; };
+/** A band painted on it from place to place, so broad to either side. */
+function streak(into: Surface, on: OnWall, path: readonly XZ[], half: (i: number) => number): void {
+  path.forEach(([u, h], i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = half(i), f = into.positions.length / 3; for (const e of [-1, 1]) { const { at, way } = on(u - (b[1] - a[1]) / l * w * e, h + (b[0] - a[0]) / l * w * e); into.positions.push(...at); into.normals.push(...way); into.uvs.push(0, 0); } if (i) into.indices.push(f - 2, f - 1, f, f - 1, f + 1, f); });
+}
+/** THE WRITING ON THE SEA WALL: what the council had painted there in letters two metres high, right under the edge that everybody drops in from, and what the skaters say to it; a gauge for the tide, and what else they
+ * measure by it; the marks of their wheels; and the weed that hangs from the line the sea comes up to. */
 function notices(z: Zone): void {
-  // (a place on the quarter: metres west of `from`, and up its curve from its foot; which way the wall looks there)
-  const wall = (from: number, foot: number) => (along: number, high: number): { at: V; way: V } => { const x = from - along, low = sandAt(x, WALL - 5.6), s = section(-low, 5.7, 0, 90), q = s.at(foot + high), e = s.at(foot + high + .1), way = unit([0, e.x - q.x, q.y - e.y]); return { at: add([x, low + q.y, WALL - s.run + q.x], way, .05), way }; };
-  scrawl(z, 'No diving', 'door-white', 'NO DIVING', [0, 0, 0], [-1, 0, 0], 2.1, [0, 1, 0], .16, wall(66.4, 5.5)); scrawl(z, 'No diving', 'spray-red', 'OK', [0, 0, 0], [-1, 0, 0], 1.45, [0, 1, 0], .13, wall(57.4, 3.3));
+  const flat = { solid: false, shadow: false } as const;
+  scrawl(z, 'No diving', 'door-white', 'NO DIVING', [0, 0, 0], [-1, 0, 0], 2.1, [0, 1, 0], .16, onWall(66.4, 5.5)); scrawl(z, 'No diving', 'spray-red', 'OK', [0, 0, 0], [-1, 0, 0], 1.45, [0, 1, 0], .13, onWall(57.4, 3.3));
+  scrawl(z, 'No dogs', 'door-white', 'NO DOGS', [0, 0, 0], [-1, 0, 0], 2.1, [0, 1, 0], .16, onWall(35.8, 5.7)); scrawl(z, 'No dogs', 'spray-red', 'THANKS', [0, 0, 0], [-1, 0, 0], 1.3, [0, 1, 0], .13, onWall(30.4, 3.9));
+  // the gauge: a white staff with black teeth, a number at every other metre
+  const G = -3.4, staff = surface(), teeth = surface(), ups = [.9, 2, 3, 4, 5, 6, 7, 8, 9.1]; streak(staff, onWall(G, 0, .06), ups.map(h => [0, h]), () => .5); for (let h = 1; h < 9; h++) streak(teeth, onWall(G, 0, .085), [[h % 2 ? -.25 : .25, h], [h % 2 ? -.25 : .25, h + .5]], () => .25);
+  z.put('Tide gauge', 'door-white', faced(staff), flat); z.put('Tide gauge', 'dark', faced(teeth), flat); [2, 4, 6].forEach((h, i) => scrawl(z, 'Tide gauge', 'door-white', String(h / 2 + i), [0, 0, 0], [-1, 0, 0], .9, [0, 1, 0], .17, onWall(G - .8, h), .5));
+  const line = (paint: string, h: number, who: string, long: number): void => { const s = surface(); streak(s, onWall(G, 0), [[.7, h], [long * .5, h + .08], [long, h - .05]], i => .09 - .03 * i); z.put('Who was how high', paint, faced(s), flat); scrawl(z, 'Who was how high', paint, who, [0, 0, 0], [-1, 0, 0], .95, [0, 1, 0], .16, onWall(G - 1.9, h + .22), .5); }; line('spray-black', 4.9, 'ME', 3.6); line('spray-red', 7.3, 'GRAN', 5.4);
+  // what their wheels have left where they turn: black, under the coping, a few over each other, and here and there a long one that goes along
+  const marks = surface(); for (const [x, n] of [[21.4, 4], [-9, 5], [-19, 2], [56, 3], [73, 3], [-68, 3]] as const) for (let i = 0; i < n; i++) { const k = x * 3 + i * 7.3, long = (i ? 1.7 : 3.4) + 1.6 * dice(k), rise = (dice(k + 1) - .35) * (i ? 1.6 : .5), u = (dice(k + 2) - .5) * 5, h = 7 + 1.7 * dice(k + 3); for (const e of i ? [0] : [-.12, .12]) streak(marks, onWall(x, 0, .07), [0, .5, 1].map((t): XZ => [u + long * t, h + rise * t * (1.15 - .15 * t) + e]), j => [.012, .065, .012][j]); } z.put('Wheel marks', 'timber-dark', faced(marks), flat);
+  // (the weed is one ragged curtain wherever it hangs: strand beside strand, a few of them long)
+  const rags = surface(), hang = (x0: number, x1: number, on: (x: number, down: number) => { at: V; way: V }): void => { const put = (x: number, down: number): number => { const { at, way } = on(x, down); rags.positions.push(...at); rags.normals.push(...way); rags.uvs.push(0, 0); return rags.positions.length / 3 - 1; }; let top = put(x0, 0); for (let x = x0, i = 0; x < x1; i++) { const w = .17 + .3 * dice(i * 3 + x0), next = put(x + w, -.05 * dice(i + x0)), low = put(x + w * (.2 + .6 * dice(i * 5 + x0)) + .12, .12 + 1.9 * dice(i * 7.7 + x0) ** 3.2 * Math.sin(Math.PI * C.clamp((x - x0) / (x1 - x0), .1, .9))); rags.indices.push(top, next, low); top = next; x += w; } };
+  const curved = (x: number, down: number): { at: V; way: V } => { const low = sandAt(x, WALL - 5.6), up = 5.7 * Math.acos(1 - (TIDEMARK - low) / 5.7); return onWall(x, 0, .08)(0, up - down); }, plain = (x: number, down: number): { at: V; way: V } => ({ at: [x, TIDEMARK - down, WALL - .05], way: [0, 0, -1] });
+  for (const [a, b] of [[-82, -78.6], [-62.4, -58], [-23.6, -19], [-1.8, .7], [17.4, 22], [36.6, 40.4], [69, 73], [78, 81]] as const) hang(a, b, curved); hang(-40.6, -37.6, plain); hang(13.4, 16.8, plain); z.put('Weed on the wall', 'weed-dark', faced(rags), flat);
+}
+/** LOCALS ONLY, as the real ones wrote it under theirs: right across the road, for whoever comes in from the Well. */
+function localsOnly(z: Zone): void {
+  const at = C.distances(road); for (const [text, size, from, long] of [['ONLY', 1.6, 27.6, 6.4], ['LOCALS', 1.2, 35.6, 7.6]] as const) { const half = wide(text, size) / 2; scrawl(z, 'Locals only', 'spray-black', text, [0, 0, 0], [1, 0, 0], size, [0, 1, 0], .2, (u, v) => { const s = from + v / size * long, p = C.pointAt(road, s, at), a = C.pointAt(road, s - .6, at), b = C.pointAt(road, s + .6, at), l = Math.hypot(b[0] - a[0], b[2] - a[2]), o = u - half; return { at: [p[0] - (b[2] - a[2]) / l * o, p[1] + .05, p[2] + (b[0] - a[0]) / l * o], way: [0, 1, 0] }; }, .4); }
 }
 /** THE HOARDINGS before the drain: whoever is slower than a run finds a wall, and the gap beside it. Each has a notice of its own. */
 function hoardings(z: Zone): void {
@@ -359,14 +402,16 @@ function bananas(z: Zone): void {
   banana(z, stands); oneBanana(z, { turn: [70, 24, -8], at: [42.6, -3.5, 3.2] }, false); z.rail(C.curve(ridge), { bare: true, name: 'Banana train' });
   // the driver's face: he saw it coming
   const [x, y, q, way] = stands[0], [dx, dz] = P.bearing(way!), at = (a: number, h: number, b: number): V => [x - dz * a - dx * b, y + h, q + dx * a - dz * b], side: V = [dz, 0, -dx];
-  for (const e of [-1, 1]) { z.put('Banana face', 'white', disc(at(-.62, .92 + .12 * e, .5 + e * .42), side, .3, .1, 8), SEEN); z.put('Banana face', 'night', disc(at(-.74, .92 + .12 * e, .56 + e * .42), side, .12, .03, 6, false), { solid: false, shadow: false }); }
+  for (const e of [-1, 1]) z.put('Banana face', 'white', disc(at(-.62, .92 + .12 * e, .5 + e * .42), side, .3, .1, 8), SEEN);
+  // (and he has not taken his eyes off the road since: they follow whoever comes along it)
+  z.wreck('The driver, his eyes', { does: 'watches', pivot: at(-.74, .92, .56), looks: side, slide: [.15, .12] }, w => w.put('Banana pupils', 'night', all(...[-1, 1].map(e => disc(at(-.74, .92 + .12 * e, .52 + e * .42), side, .13, .03, 6, false))), { solid: false, shadow: false }));
 }
 
 // ---- LIGHT ------------------------------------------------------------------------------------------------------------------------
 /** A string of the skaters' bulbs from place to place, hung on what is there: ten metres of it, one bulb in six dead. */
 const STRING: Prop = z => {
-  const line = Array.from({ length: 9 }, (_, i): V => [0, -1.05 * 4 * (i / 8) * (1 - i / 8), -i * 1.25]); z.put('Bulbs, wire', 'timber-dark', limbOf(line, .035, 3, false), { solid: false, shadow: false });
-  const bulb = ([x, y, q]: V): Surface => lathe([x, y - .42, q], [[0, 0], [.18, .17], [.06, .42]], 5); z.put('Bulbs', 'bulb', all(...[1, 2, 3, 5, 6, 7].map(i => bulb(line[i]))), { solid: false, shadow: false }); z.put('Bulbs, dead', 'bulb-dead', bulb(line[4]), { solid: false, shadow: false });
+  const line = Array.from({ length: 9 }, (_, i): V => [0, -1.05 * 4 * (i / 8) * (1 - i / 8), -i * 1.25]); z.put('Bulbs, wire', 'timber-dark', limbOf(line.filter((_, i) => i % 2 === 0), .035, 3, false), { solid: false, shadow: false });
+  const bulb = ([x, y, q]: V): Surface => lathe([x, y - .4, q], [[0, 0], [.19, .17], [.05, .4]], 4); z.put('Bulbs', 'bulb', all(...[1, 2, 3, 5, 6, 7].map(i => bulb(line[i]))), { solid: false, shadow: false }); z.put('Bulbs, dead', 'bulb-dead', bulb(line[4]), { solid: false, shadow: false });
 };
 function lights(site: Site, z: Zone): void {
   const strings: Stand[] = [], hang = (...p: readonly V[]): void => { for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], l = Math.hypot(b[0] - a[0], b[2] - a[2]); strings.push([a[0], (a[1] + b[1]) / 2, a[2], Math.round(Math.atan2(b[0] - a[0], -(b[2] - a[2])) * 1800 / Math.PI) / 10, Math.round(l) / 10]); } };
@@ -404,14 +449,54 @@ export function horse(z: Zone, [x, y, q]: V, roof: number): void {
 }
 
 // ---- what is drawn on the sand, and on the walls ------------------------------------------------------------------------------------
-/** THE TRACKS. Many boards have been here before: thin dark lines in the sand, that all go to a wall behind which there is nothing, and on from the other end of it. `on` gives the sand as it is laid, corner for corner. */
-function tracks(z: Zone, on: (x: number, z: number) => number): void {
-  const s = surface(), rut = (knots: readonly XZ[], off: number): void => {
-    const line = C.offset(C.spline(knots, { step: .8 }), t => off * (.4 + 1.1 * Math.sin(t * 5 + off * 3) ** 2), 'right'), keep = C.thinned(C.lift(line, (_, p) => on(p[0], p[2])), .03), m = C.sideways(keep, 'right');
-    keep.points.forEach((p, i) => { const w = i === 0 || i === keep.points.length - 1 ? .012 : .035 + .04 * dice(i * 3.1 + off), f = s.positions.length / 3; for (const e of [-1, 1]) { s.positions.push(p[0] + m[i][0] * e * w, p[1] + .04, p[2] + m[i][1] * e * w); s.normals.push(0, 1, 0); s.uvs.push(0, 0); } if (i) s.indices.push(f - 2, f - 1, f, f - 1, f + 1, f); });
-  };
-  for (const [knots, ...offs] of [[[[46, 63], [34, 65], [24, 63.8], [16.6, 65.2], [11.4, 68.2], [9.4, 69.9]], -.8, 1.1], [[[-49.4, 69.9], [-53.6, 65.6], [-57.6, 60.4], [-59.4, 58.2]], .7], [[[-19, 63.6], [-19.4, 54], [-21, 44], [-25, 34], [-26.6, 24], [-22, 13], [-14, 8]], .8], [[[-86.4, 52.6], [-93, 52.4], [-100, 51.6], [-104, 51.2]], -.9, .7]] as const) for (const o of offs) rut(knots, o);
+type On = (x: number, z: number) => number;
+/** A ribbon laid on the sand along a line, so broad to either side of it at each of its corners (nothing at its ends). `on` gives the sand as it is laid, corner for corner. */
+function onSand(s: Surface, line: Curve, on: On, half: (i: number) => number, over = .06): void {
+  const keep = C.thinned(C.lift(line, (_, p) => on(p[0], p[2])), .03), m = C.sideways(keep, 'right'), last = keep.points.length - 1;
+  keep.points.forEach(([x, , q], i) => { const w = i && i < last ? half(i) : .012, f = s.positions.length / 3; for (const e of [-1, 1]) { const px = x + m[i][0] * e * w, pq = q + m[i][1] * e * w; s.positions.push(px, on(px, pq) + over, pq); s.normals.push(0, 1, 0); s.uvs.push(0, 0); } if (i) s.indices.push(f - 2, f - 1, f, f - 1, f + 1, f); });
+}
+/** THE TRACKS. Many boards have been here before: the ruts of their wheels, two and two, that all go to a wall behind which there is nothing, and on from the other end of it. */
+function tracks(z: Zone, on: On): void {
+  const s = surface();
+  for (const [knots, ...offs] of [[[[37, 63.4], [30, 65], [23.4, 63.6], [16.6, 65.2], [11.4, 68.2], [9.6, 69.9]], .9], [[[20.6, 38.6], [19.4, 47], [21.4, 54.6], [18, 60.6], [12.4, 65.2], [7.8, 69.9]], 0], [[[-48.4, 69.9], [-53.2, 65.2], [-57.6, 60.4], [-59.4, 58.2]], 0], [[[-46.4, 69.9], [-42, 64.4], [-33, 62.6], [-24, 58], [-20.4, 50], [-22.6, 40], [-26, 31], [-25, 23]], 0], [[[-86.4, 52.6], [-93, 52.4], [-100, 51.6], [-104, 51.2]], .5]] as readonly (readonly [readonly XZ[], ...number[]])[]) for (const off of offs) for (const wheel of [-.19, .19]) {
+    onSand(s, C.offset(C.spline(knots, { step: .5 }), t => wheel + off * (.4 + 1.1 * Math.sin(t * 5 + off * 3) ** 2), 'right'), on, i => .055 + .035 * dice(i * 3.1 + off));
+  }
   z.put('Tracks', 'wet-sand', faced(s), { solid: false, shadow: false });
+}
+/** THE LINES THE TIDES HAVE LEFT, each a little further up the beach than the last: across the streets between the piles they come up in tongues. [where, how far a lobe runs up, whether weed lies along it] */
+const MARKS: readonly (readonly [knots: readonly XZ[], lobe: number, weed: 0 | 1])[] = [
+  [[[-117, 13.6], [-104, 17], [-91, 14.6], [-79, 23]], 1.6, 0], [[[-117, 21], [-107, 23.4], [-92, 20.6], [-81, 30]], 1.4, 1], [[[-48, 34], [-40, 23], [-26, 19.4], [-12, 22.4]], 1.5, 1], [[[-50, 41], [-44, 33.6], [-30, 29], [-15.6, 31]], 1.3, 0],
+  [[[-27.4, 53], [-23.4, 47.6], [-18.6, 50.4]], 1.1, 0], [[[-31, 60.4], [-24, 54.6], [-16, 58.4]], 1.3, 1], [[[13.6, 45], [14.2, 53], [20.4, 57], [25, 52], [26.4, 43]], .7, 0], [[[11, 59.4], [16, 60.6], [21, 61.6], [27, 58.6], [30, 53]], .8, 1], [[[31, 29], [30, 38], [35, 46], [44, 52], [54, 53]], 1, 1],
+  [[[84, 15], [97, 12.4], [109, 15], [117, 13.6]], 1.7, 0], [[[85, 22.6], [99, 19], [111, 22.4], [117, 21]], 1.5, 1],
+];
+const marks = MARKS.map(([knots, lobe, weed], i) => ({ line: swash(C.spline(knots, { step: 1.3 }), () => lobe, 40 + i * 9, 7), weed }));
+/** One of them: a thin arc of damp sand 8 m from the west to the east that bulges up the beach, to the south, thick in its middle. (It lies on a slope of three in a hundred, as the beach does.) */
+const LEAN = .035, SWASH: Prop = z => { const s = surface(), n = 9; for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, x = 4 * t, q = 1.5 * (1 - t * t) ** .8, w = i && i < n ? .05 + .09 * (1 - t * t) : .008; for (const e of [-1, 1]) { s.positions.push(x, (q + e * w) * LEAN, q + e * w); s.normals.push(0, 1, 0); s.uvs.push(0, 0); } if (i) s.indices.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); } z.put('Tide marks', 'wet-sand', faced(s), { solid: false, shadow: false }); };
+/** Where something flat that is so long lies on the sand, so near to level from end to end that it neither sinks in nor hangs in the air: its height and its bearing; null where the sand is too uneven. */
+function lies(on: On, x: number, q: number, way: number, places: readonly (readonly [number, number, number])[], most: number): readonly [number, number, number, number] | null {
+  const c = Math.cos(way), s = Math.sin(way), gaps = places.map(([u, h, v]) => on(x + u * c + v * s, q - u * s + v * c) - h), top = Math.max(...gaps);
+  return top - Math.min(...gaps) > most ? null : [Math.round(x * 10) / 10, Math.round((top + .025) * 100) / 100, Math.round(q * 10) / 10, 180 - Math.round(way * 57.3)];
+}
+function tideMarks(site: Site, on: On): void {
+  const stands: Stand[] = []; for (const [k, { line }] of marks.entries()) { const long = C.lengthOf(line); for (let s = 3.2, i = 0; s < long - 2; i++) {
+    const size = .62 + .5 * dice(k * 13 + i * 3.1), [x, , q] = C.pointAt(line, s), a = C.pointAt(line, Math.max(0, s - 3)), b = C.pointAt(line, Math.min(long, s + 3)), way = Math.atan2(-(b[2] - a[2]), b[0] - a[0]), at = lies(on, x, q, way, [[-3.6, 0, 0], [-2, .04, 1.1], [0, .05, 1.5], [2, .04, 1.1], [3.6, 0, 0]].map(([u, h, v]) => [u * size, h * size, v * size] as const), .12);
+    if (at && [-3.6, 0, 3.6].every(u => bare(x + u * size, q, .7) && Math.hypot(x + u * size + 26.4, q - 50.4) > 4)) stands.push([...at, Math.round(size * 100) / 100]); s += 7 * size; } }
+  site.props.stand(SWASH, ...stands);
+}
+/** One ripple of the many that the ebb leaves: 4.4 m of it, from the west to the east. */
+const ripple = (paint: string): Prop => z => { const s = surface(), n = 7; for (let i = 0; i <= n; i++) { const x = -2.2 + 4.4 * i / n, w = i && i < n ? .05 + .04 * Math.sin(i * 1.4) ** 2 : .006, q = .13 * Math.sin(x * 2.25 + .6); for (const e of [-1, 1]) { s.positions.push(x, 0, q + e * w); s.normals.push(0, 1, 0); s.uvs.push(0, 0); } if (i) s.indices.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); } z.put('Ripples', paint, faced(s), { solid: false, shadow: false }); };
+const RIPPLE_WET = ripple('lath'), RIPPLE_DRY = ripple('wet-sand');
+/** Whether a place is bare sand, with so much room about it. */
+const bare = (x: number, z: number, room: number): boolean => z > -7 && offDock(x, z) > room && C.reach(road, x, z).distance > 4.6 + room && C.reach(TRAIN, x, z).distance > 1 + room && brow(x, z) < .5 && DIG.field(x, z) > 2.4 + room && POOLS.every(({ edge }) => !C.inside(edge, x, z) && C.reach(edge, x, z).distance > room);
+function ripples(site: Site, on: On): void {
+  const wet: Stand[] = [], dry: Stand[] = [], shore: Curve = { closed: true, points: [...TIDE.points, [118, 0, -60], [-118, 0, -60]] };
+  // (fields of them: their middle, how many rows, how many in a row)
+  for (const [k, [cx, cz, rows, many]] of ([[20.6, 45.6, 3, 1], [20.4, 38.4, 3, 1], [-24, 1.4, 3, 2], [-40, 3, 4, 2], [-12, 13, 3, 2], [-30, 14.8, 3, 1], [-27, 36, 4, 1], [-21, 24.6, 3, 2], [-39, 51.4, 3, 1], [-55, 29.4, 3, 2], [-98, 8, 3, 2], [-101, 30, 4, 2], [-90, 41, 3, 1], [33, 52.6, 4, 1], [50, 24, 3, 1], [58, 30, 4, 1], [100, 8, 3, 2], [104, 27, 3, 2], [95, 49, 4, 2]] as const).entries()) for (let r = 0; r < rows; r++) for (let i = 0; i < many; i++) {
+    const n = k * 17 + r * 3.3 + i * 7.1, x = cx + (i - (many - 1) / 2) * 5.3 + (r % 2 ? 2.3 : 0) + (dice(n) - .5) * 1.4, q = cz + (r - (rows - 1) / 2) * 1.05 + (dice(n + 1) - .5) * .25; if (!bare(x, q, 1) || !bare(x - 2, q, .8) || !bare(x + 2, q, .8)) continue;
+    const gx = on(x + 1.4, q) - on(x - 1.4, q), gq = on(x, q + 1.4) - on(x, q - 1.4), way = Math.abs(gx) < .9 * Math.abs(gq) ? Math.atan2(gx, gq) : 0, at = lies(on, x, q, way, [-2, -1, 0, 1, 2].map(u => [u, 0, 0] as const), .075); // (along the slope, level from end to end)
+    if (at) (C.inside(shore, x, q) ? wet : dry).push([...at, Math.round((.75 + .4 * dice(n + 2)) * 100) / 100]);
+  }
+  site.props.stand(RIPPLE_WET, ...wet); site.props.stand(RIPPLE_DRY, ...dry);
 }
 /** THE CAVE PAINTINGS along the cistern's wall: the kraken, those who rode in it, and how it ended. Whoever was here before had a stick of tar and time. */
 function paintings(z: Zone): void {
@@ -444,6 +529,9 @@ function waiting(site: Site, z: Zone): void {
   // THE BLOWHOLE: the swell comes up through the stage, and throws whoever stands there through the hole in the pier's deck
   const [hx, , hz] = [25, 0, -34.6]; z.wreck('Blowhole', { does: 'blows', up: 28, high: 9, aside: [-3.2, -3.8], beat: { every: 5, on: 1.2 } }, w => w.put('Blowhole', 'night', plate(Array.from({ length: 10 }, (_, i): V => [hx + Math.cos(i / 10 * 6.2832) * 1.35, low + .03, hz + Math.sin(i / 10 * 6.2832) * 1.35]), [0, 1, 0]), { solid: false, shadow: false }));
   z.put('Blowhole rim', 'rail', moved(ring(1.5, .11, { sides: 12, round: 4 }), { at: [hx, low + .04, hz] }), SEEN); z.put('Blowhole rim', 'rust', all(...[-.7, 0, .7].map(a => beam([hx + a, low + .06, hz - Math.sqrt(2 - a * a)], [hx + a, low + .06, hz + Math.sqrt(2 - a * a)], .12, .08))), { solid: false, shadow: false });
+  // (and whoever has been thrown up by it once has written it down for the others, in letters as long as he is)
+  const boards = (u: number, v: number): { at: V; way: V } => ({ at: [22.6 + u + v * .1, low + .04, -12.4 - v], way: [0, 1, 0] }), arrow = surface(); streak(arrow, boards, [[1.5, 6.2], [1.5, 13.4]], () => .24); streak(arrow, boards, [[-.3, 11.4], [1.5, 13.6], [3.3, 11.4]], () => .24); z.put('This way up', 'spray-white', faced(arrow), { solid: false, shadow: false });
+  scrawl(z, 'This way up', 'spray-white', 'UP', [0, 0, 0], [1, 0, 0], 2.3, [0, 1, 0], .2, (u, v) => boards(u, v * 2.1), 9);
   // (its beams along the water, ground on)
   for (const l of [C.curve([[45.55, low, .4], [45.55, low, -6]]), C.curve([[45.55, low, -12], [45.55, low, -24]]), C.curve([[4.5, low, 1.6], [4.62, low, -9.4]]), C.curve([[4.75, low, -16.6], [5.1, low, -25.6]]), C.curve([[5.6, low, -31.6], [6, low, -39]])]) { z.loft('Bull rail', ['timber', 'rail', 'timber', 'timber'], l, [[.2, -.1], [.2, .38], [-.2, .38], [-.2, -.1]], { capPaint: 'timber' }); z.rail(C.raise(l, .39), { bare: true, name: 'Bull rail' }); }
   z.repeat([[44.6, low, -26], [44.8, low, -32.4], [6, low, -23], [6.9, low, -34.4]], w => { w.put('Bollard', 'iron', lathe([44.6, low, -26], [[.44, 0], [.34, .1], [.28, .62], [.46, .7], [.44, .88], [0, .96]], 8)); });
@@ -456,36 +544,71 @@ function waiting(site: Site, z: Zone): void {
   z.put('Passengers, hats', 'night', all(lathe(seat(-1.12, .1, 2.66), [[.52, 0], [.5, .06], [.3, .08], [.33, .52], [0, .56]], 9)), SEEN); z.put('Passengers, hats', 'door-red', lathe(seat(-1.12, .1, 2.74), [[.32, 0], [.325, .1]], 9), SEEN);
   z.put('Passengers, hats', 'mustard', lathe(seat(.02, .06, 2.62), [[.72, 0], [.66, .07], [.34, .12], [.3, .34], [0, .4]], 10), SEEN); z.put('Passengers, hats', 'door-pink', all(...[0, 72, 144, 216, 288].map(a => disc(add(seat(.02, .3, 2.86), [Math.cos(a / 57.3) * .13 * -dz, Math.sin(a / 57.3) * .13, Math.cos(a / 57.3) * .13 * dx]), [dx, .1, dz], .1, .06, 5, false))), SEEN);
   for (const [a, b, w, h, d, turn, paint] of [[3.3, .5, 1.3, .86, .5, 12, 'rust'], [3.22, .5, .9, .6, .44, -14, 'plum'], [-3.2, .9, 1.1, .74, .46, 30, 'mustard']] as const) { const y = a === 3.22 ? .87 : 0, p = seat(a, b, y); z.put('Luggage', paint, moved(block([w, h, d], { taper: [.98, .94] }), { turn: [0, turn - way, 0], at: p })); z.put('Luggage', 'timber-dark', moved(all(ribbon([[-.18, h, 0], [-.14, h + .16, 0], [.14, h + .16, 0], [.18, h, 0]], .08, [0, 0, 1]), ...[-.3, .3].map(k => plate([[k * w - .05, 0, d / 2 + .012], [k * w + .05, 0, d / 2 + .012], [k * w + .05, h, d / 2 * .94 + .012], [k * w - .05, h, d / 2 * .94 + .012]], [0, 0, 1]))), { turn: [0, turn - way, 0], at: p }), SEEN); }
-  const n = seat(-4.6, -.4), f: V = [dx, 0, dz], r: V = [dz, 0, -dx]; for (const e of [-1, 1]) z.put('Sign', 'timber', limbOf([add(n, r, e * 1.1), add(add(n, r, e * 1.14), [0, 3.7, 0])], .11, 4), SEEN);
+  const n = seat(5.6, .6), f: V = [dx, 0, dz], r: V = [dz, 0, -dx]; for (const e of [-1, 1]) z.put('Sign', 'timber', limbOf([add(n, r, e * 1.1), add(add(n, r, e * 1.14), [0, 3.7, 0])], .11, 4), SEEN);
   const o = add(add(n, r, -1.55), [0, 1.9, 0]), b = (u: number, h: number, k: number): V => add(add(add(o, r, u), [0, h, 0]), f, k); z.put('Sign', 'door-white', all(plate([b(0, .06, .14), b(3.1, -.04, .14), b(3.1, 1.74, .14), b(0, 1.84, .14)], f), plate([b(0, .06, .02), b(3.1, -.04, .02), b(3.1, 1.74, .02), b(0, 1.84, .02)], [-dx, 0, -dz])), SEEN); scrawl(z, 'Sign', 'dark', 'NEXT BOAT', b(.2, 1.1, .17), r, 2.7 / wide('NEXT BOAT', 1)); scrawl(z, 'Sign', 'dark', 'SOON', b(.72, .24, .17), r, 1.7 / wide('SOON', 1));
 }
 
-/** What the last tide left where it stopped: strands of weed, a few shells, somebody's bottle. It lies along the wet line, 3 m of it, from the south to the north. One rides through it. */
-const WRACK: Prop = z => {
-  const strand = (x: number, from: number, to: number, seed: number, thick: number): Surface => limbOf(Array.from({ length: 6 }, (_, i): V => [x + (dice(seed + i * 2.7) - .5) * .9, .04, C.lerp(from, to, i / 5)]), [.05, thick, thick * .8, thick, thick * .7, .03], 3);
-  z.put('Wrack', 'weed-dark', all(strand(0, 1.6, -1.3, 1, .13), strand(.24, .7, -1.6, 9, .1)), SEEN); z.put('Wrack', 'weed', strand(-.22, 1.3, -.6, 23, .11), SEEN);
-  z.put('Shells', 'bone', all(...[[.62, .5, .13], [-.5, -.9, .1], [.3, -1.1, .08]].map(([x, q, r]) => lathe([x, -.02, q], [[r, 0], [r * .8, r * .7], [0, r]], 5, x * 90))), { solid: false, shadow: false }); z.put('Bottle', 'basin-tile', limbOf([[-.8, .08, .5], [-.62, .08, .2], [-.52, .08, .02]], [.09, .09, .035], 6), { solid: false, shadow: false });
+/** WEED, as the tide has laid it down: torn off with its root, all its straps trailing away from that to one side, wavy, broad in their middle, one over the other, with the bladders on them that children step on. 3.6 x 2.4 m,
+ * its root to the south; one rides through it. */
+const WEED: Prop = z => {
+  const strap = (way: number, long: number, broad: number, k: number, high = 0): Surface => {
+    const s = surface(), n = 5; let x = (k % 3 - 1) * .16, q = 1.5, a = way;
+    for (let i = 0; i <= n; i++) { const b = [.4, .9, 1, .85, .8, 0][i], w = broad * b / 2, h = .05 + high * Math.sin(Math.PI * Math.min(1, i / 3.8)) + .035 * (k % 3); for (const e of b ? [-1, 1] : [0]) { s.positions.push(x - Math.sin(a) * e * w, h + e * .05 * (i % 2 ? 1 : -1), q + Math.cos(a) * e * w); s.normals.push(0, 1, 0); s.uvs.push(0, 0); } const m = s.positions.length / 3; if (i && b) s.indices.push(m - 4, m - 3, m - 2, m - 3, m - 1, m - 2); else if (i) s.indices.push(m - 3, m - 2, m - 1); a = way + .62 * Math.sin(i * 1.8 + k * 1.3); x += Math.cos(a) * long / n; q += Math.sin(a) * long / n; } return faced(s);
+  };
+  // (their bearings: north is -1.57 here)
+  z.put('Weed, under', 'weed-dark', all(strap(-2.35, 2.9, .5, 1, .1), strap(-1.6, 3.4, .56, 2, .14), strap(-1, 2.9, .52, 4, .12)), SEEN); z.put('Weed', 'kelp', all(strap(-2, 3.2, .44, 6, .22), strap(-1.3, 3.1, .46, 7, .26)), SEEN); z.put('Weed, over', 'weed', all(strap(-1.75, 2.6, .36, 8, .34), strap(-.75, 2.1, .36, 3, .2)), SEEN);
+  z.put('Weed, under', 'weed-dark', moved(lathe([0, 0, 0], [[.36, 0], [0, .36]], 5), { at: [0, -.03, 1.6] }), SEEN);
+  z.put('Weed, bladders', 'weed-pale', all(...[[.5, .7, .36, .14], [-.42, .3, .34, .13], [.16, -.4, .42, .15], [-.75, -.6, .22, .12]].map(([x, q, h, r]) => disc([x, h, q], [0, 1, .5], r, 0, 6, false))), { solid: false, shadow: false });
 };
-function wrack(site: Site, on: (x: number, z: number) => number): void {
-  const stands: Stand[] = [], long = C.lengthOf(TIDE); for (let s = 3, i = 0; s < long - 3; s += 5.4 + 5 * dice(i * 1.9 + 3), i++) { const [x, , q] = C.pointAt(TIDE, s), [a, , b] = C.pointAt(TIDE, s + 1), y = on(x, q); if (y < -9.68 || offDock(x, q) < 1.6 || C.reach(road, x, q).distance < 6 || C.reach(TRAIN, x, q).distance < 2) continue; stands.push([Math.round(x * 10) / 10, Math.round(y * 100) / 100, Math.round(q * 10) / 10, Math.round(Math.atan2(a - x, q - b) * 57.3), .9 + Math.round(dice(i * 7.7) * 5) / 10]); }
-  site.props.stand(WRACK, ...stands);
+function weed(site: Site, on: On): void {
+  const stands: Stand[] = [], lay = (line: Curve, every: number, seed: number): void => { const long = C.lengthOf(line); for (let s = every * (.3 + .5 * dice(seed)), i = 0; s < long - 1; s += every * (.6 + .9 * dice(seed + i * 1.9)), i++) { const [x, , q] = C.pointAt(line, s); if (bare(x, q, 1.2)) stands.push([Math.round(x * 10) / 10, Math.round(on(x, q) * 100) / 100, Math.round(q * 10) / 10, 180 + Math.round(110 * (dice(seed + i) - .5)), Math.round((.7 + .6 * dice(i * 7.7 + seed)) * 100) / 100]); } };
+  lay(TIDE, 22, 3); marks.forEach(({ line, weed: w }, i) => { if (w) lay(line, 12, 20 + i * 7); });
+  site.props.stand(WEED, ...stands);
 }
+
+/** THE BATHER. Somebody's children have buried him up to the neck, and made him a mermaid's tail of sand while they were about it; then it was time for tea. He is still in a good mood. 5.6 x 1.7 x 1.5 m: his head lies in the
+ * west, his feet stick out in the east; he looks south. (One rides through him; it is only sand.) */
+const BATHER: Prop = z => {
+  const put = (name: string, paint: string, ...s: readonly Surface[]): void => z.put(name, paint, all(...s), SEEN), body: readonly (readonly [x: number, half: number, high: number])[] = [[-1.75, .5, .2], [-1.4, .86, .5], [-.6, .6, .44], [.2, .82, .6], [1, .62, .5], [1.8, .3, .3], [2.1, .24, .22]];
+  const hoop = ([x, w, h]: typeof body[number], more = 0): V[] => [-90, -48, 0, 48, 90].map((a): V => [x, Math.cos(a / 57.3) * (h + more) - .04, Math.sin(a / 57.3) * (w + more)]), at = (x: number): typeof body[number] => { let k = 1; while (k < body.length - 1 && body[k][0] < x) k++; const [p, q] = [body[k - 1], body[k]], t = (x - p[0]) / (q[0] - p[0]); return [x, C.lerp(p[1], q[1], t), C.lerp(p[2], q[2], t)]; };
+  put('Bather, sand', 'wet-sand', net(body.map(b => hoop(b)), -1, (c, r) => [c, r]), ...[-1, 1].map(e => moved(lathe([0, 0, 0], [[.62, -.05], [.4, .2], [0, .27]], 6), { size: [1.35, 1, .62], turn: [0, e * 38, 0], at: [2.75, 0, -e * .52] })), moved(lathe([0, 0, 0], [[.8, -.05], [.5, .2], [0, .3]], 7), { at: [-2.3, 0, -.1] }));
+  put('Bather, scales', 'sand', ...[.55, .95, 1.35, 1.75].map(x => { const a = hoop(at(x), .03), b = hoop(at(x + .15), .03); return net([a, b], -1, (c, r) => [c, r]); })); put('Bather, shells', 'bone', ...[-.36, .36].map(q => moved(lathe([0, 0, 0], [[.27, 0], [0, .17]], 7), { turn: [q > 0 ? 38 : -38, 0, 0], at: [-1.12, .44, q] })));
+  // (his skull, propped up to see; sun-glasses, a straw hat with a red band)
+  put('Bather', 'bone', moved(ball([.46, .44, .46], { sides: 8, rings: 4 }), { at: [-2.3, .84, 0] }), moved(block([.5, .3, .4], { taper: [1.12, 1] }), { at: [-2.3, .3, .12] }), ...[-1, 1].flatMap(e => [limbOf([[3, .05, e * .2], [3.4, .3, e * .24]], .09, 4), moved(block([.26, .52, .2], { taper: [.7, 1.1] }), { turn: [0, 0, -14], at: [3.42, .22, e * .24] })]));
+  put('Bather, glasses', 'night', ...[-1, 1].map(e => disc([-2.3 + e * .2, .88, .4], [e * .25, 0, 1], .19, .06, 7, false)), plate([[-2.42, .9, .5], [-2.18, .9, .5], [-2.18, .96, .5], [-2.42, .96, .5]], [0, 0, 1]), plate([[-2.5, .5, .36], [-2.1, .5, .36], [-2.06, .56, .36], [-2.54, .56, .36]], [0, 0, 1]));
+  put('Bather, hat', 'mustard', moved(lathe([0, 0, 0], [[.82, 0], [.4, .1], [.34, .4], [0, .46]], 8), { turn: [-12, 0, 9], at: [-2.32, 1.12, -.06] })); put('Bather, band', 'door-red', moved(lathe([0, 0, 0], [[.42, .09], [.39, .2]], 8), { turn: [-12, 0, 9], at: [-2.32, 1.12, -.06] }));
+};
+/** THE SIGN. In letters four metres high the pier's name once stood over its head, and they fell off it with the roof: DEAD has come ashore. WATER has not. Each letter stands on y 0 and looks south. */
+const letter = (outline: readonly XZ[], hole?: readonly XZ[]): Prop => z => { const HIGH = 4.3, size = (l: readonly XZ[]): XZ[] => l.map(([x, y]): XZ => [(x - .38) * HIGH, y * HIGH]), c = cutout(size(outline), .62, hole ? [size(hole)] : []); z.put('Sign letter', 'white-trim', c.front, SEEN); z.put('Sign letter', 'green-trim', c.edge, SEEN); z.put('Sign letter', 'timber-pale', c.back, SEEN); };
+const SIGN = {
+  D: letter([[0, 0], [0, 1], [.48, 1], [.74, .8], [.74, .2], [.48, 0]], [[.25, .23], [.25, .77], [.4, .77], [.49, .68], [.49, .32], [.4, .23]]), E: letter([[0, 0], [0, 1], [.68, 1], [.68, .77], [.25, .77], [.25, .62], [.56, .62], [.56, .4], [.25, .4], [.25, .23], [.7, .23], [.7, 0]]),
+  A: letter([[-.04, 0], [.24, 1], [.54, 1], [.82, 0], [.56, 0], [.52, .18], [.26, .18], [.22, 0]], [[.32, .4], [.46, .4], [.39, .72]]), W: letter([[-.12, 1], [.06, 0], [.29, 0], [.39, .42], [.49, 0], [.72, 0], [.9, 1], [.66, 1], [.58, .44], [.5, .78], [.28, .78], [.2, .44], [.12, 1]]),
+  T: letter([[.26, 0], [.26, .77], [0, .77], [0, 1], [.76, 1], [.76, .77], [.51, .77], [.51, 0]]), R: letter([[0, 0], [0, 1], [.5, 1], [.72, .84], [.72, .56], [.57, .43], [.76, 0], [.5, 0], [.35, .37], [.25, .37], [.25, 0]], [[.25, .57], [.25, .78], [.42, .78], [.48, .72], [.48, .63], [.42, .57]]),
+} as const;
+function sign(site: Site, z: Zone, on: On): void {
+  // (a letter that has sunk in crooked: a prop stands upright, so each is modelled once more as it leans)
+  const stand = (key: keyof typeof SIGN, x: number, y: number, q: number, way: number, lean: number, back: number): void => { site.props.stand(leaning(key, lean, back), [x, y, q, way]); };
+  stand('D', 95.6, on(95.6, 34) - .5, 34, 188, 7, -8); stand('E', 99.6, on(99.6, 33.4) - .9, 33.4, 178, -13, 5); stand('A', 108.2, on(108.2, 33) - .3, 33, 172, 5, -12); stand('D', 112.4, on(112.4, 32) - .45, 32, 184, -12, -6);
+  stand('W', 98.4, SEA - .9, -13, 186, 9, -7); stand('A', 102.8, SEA - 1.5, -15, 176, -14, 4); stand('T', 107, SEA - .5, -13.2, 182, 17, -5); stand('E', 111, SEA - 1.3, -15, 171, -8, 9); stand('R', 115.4, SEA - .8, -13.4, 190, 12, -10);
+  for (const [x, q, w] of [[95.6, 34, 3.2], [99.7, 33.4, 2.8], [108.2, 33, 3.2], [112.4, 32, 3.2]] as const) z.put('Sign, felt', 'timber', moved(block([w, 4.4, .7]), { at: [x, on(x, q) - .6, q - .3] }), FELT);
+}
+const leaning = (key: keyof typeof SIGN, lean: number, back: number): Prop => z => { const p: Parameters<Zone['put']>[] = []; SIGN[key]({ put: (...a: Parameters<Zone['put']>) => { p.push(a); } } as unknown as Zone); for (const [name, paint, s, o] of p) z.put(name, paint, moved(s as Surface, { turn: [back, 0, lean] }), o); };
 
 /** Who else is about on the beaches: boats for hire on the tide line, that nobody hires; a crab that has found the bucket; and those who fish, or have given it up. */
 function beachlife(site: Site, z: Zone, on: (x: number, z: number) => number): void {
   const at = (x: number, q: number, way: number, size = 1, low = 0): Stand => [x, Math.round((on(x, q) - low) * 100) / 100, q, way, size], stand = (prop: Prop, ...p: readonly Stand[]): void => site.props.stand(prop, ...p);
-  stand(SWAN, at(-2.4, -5.6, 352, 1, .1), at(-6.9, -5.2, 8, 1, .1), at(-11.6, -5.9, 338, 1, .1)); stand(GULL, [-6.9, on(-6.9, -5.2) + 3.1, -5.9, 60], at(-15.6, -3.2, 120), at(26.6, 14.4, 210), at(-93.4, 31.6, 250), at(100, 44, 300)); stand(GULL_CROSS, at(-14.2, -2.2, 300));
+  stand(SWAN, at(-2.4, -5.6, 352, 1, .1), at(-6.9, -5.2, 8, 1, .1), at(-11.6, -5.9, 338, 1, .1)); stand(GULL, [-6.9, on(-6.9, -5.2) + 3.1, -5.9, 60], at(-15.6, -3.2, 120), at(26.6, 14.4, 210), at(-93.4, 31.6, 250)); stand(GULL_CROSS, at(-14.2, -2.2, 300));
   // the board they hang out for them
   const o: V = [-15.8, on(-15.8, -7) - .3, -7], r: V = unit([.94, 0, .3]), f: V = unit(cross(r, [0, 1, 0])), p = (a: number, h: number, k: number): V => add(add(add(o, r, a), [0, h, 0]), f, k); z.put('Boats', 'timber', limbOf([o, add(o, [.05, 2.9, 0])], .1, 4), SEEN); z.put('Boats', 'mustard', all(plate([p(-1.5, 1.7, .12), p(1.5, 1.6, .12), p(1.5, 2.8, .12), p(-1.5, 2.86, .12)], f), plate([p(-1.5, 1.7, .1), p(1.5, 1.6, .1), p(1.5, 2.8, .1), p(-1.5, 2.86, .1)], [-f[0], 0, -f[2]])), SEEN); scrawl(z, 'Boats', 'dark', 'PELICANS', p(-1.3, 1.96, .14), r, 2.6 / wide('PELICANS', 1));
-  stand(CRAB, at(23.4, 11.4, 230, .8), at(-90.4, 24.6, 100), at(-58, 22, 40, .7)); stand(ROWBOAT, at(-107.6, 13.4, 252)); stand(CRAB_POTS, at(-111.6, 18.6, 60), at(112.4, 46, 330)); stand(ANCHOR, at(113.4, 36, 262, 1, .1)); stand(DRIFTWOOD, at(-78, 5.6, 14, 1, .1), at(103, 10.4, 160, 1, .1)); stand(WEEDS, at(-83, 65.2, 20), at(83.4, 66.6, 140), at(-113.4, 66.4, 80), at(46.6, 14.2, 10, .8)); stand(BUOY, at(110.6, 3.4, 40, 1, .3));
+  stand(CRAB, at(23.4, 11.4, 230, .8), at(-90.4, 24.6, 100), at(-58, 22, 40, .7)); stand(ROWBOAT, at(-107.6, 13.4, 252)); stand(CRAB_POTS, at(-111.6, 18.6, 60), at(112.4, 46, 330)); stand(ANCHOR, at(97.6, 13.4, 262, 1, .1)); stand(DRIFTWOOD, at(-78, 5.6, 14, 1, .1), at(103, 10.4, 160, 1, .1)); stand(WEEDS, at(-83, 65.2, 20), at(83.4, 66.6, 140), at(-113.4, 66.4, 80), at(46.6, 14.2, 10, .8)); stand(BUOY, at(110.6, 3.4, 40, 1, .3));
 }
 
 export function below(site: Site): void {
   const { plan } = site;
   const on = sands(plan.zone('Beach')); seaWall(plan.zone('Sea wall')); drain(plan.zone('Drain')); dig(plan.zone('The Dig')); wreck(plan.zone('Wreck')); roadBelow(plan.zone('Road below')); landingStage(plan.zone('Landing stage')); lowWalk(plan.zone('Low walk')); slipway(plan.zone('Slipway'));
   piles(site);
-  notices(plan.zone('Sea wall')); hoardings(plan.zone('Nothing in here')); sandcastle(plan.zone('Sandcastle'), [20.6, sandAt(20.6, 9), 9]);
+  notices(plan.zone('Sea wall')); localsOnly(plan.zone('Road below')); hoardings(plan.zone('Nothing in here')); sandcastle(plan.zone('Sandcastle'), [20.6, sandAt(20.6, 9), 9]);
   { const at = 54.8, p = C.pointAt(road, at), q = C.pointAt(road, at + 3), l = Math.hypot(q[0] - p[0], q[2] - p[2]), way = Math.atan2(q[0] - p[0], -(q[2] - p[2])) * 180 / Math.PI; piano(plan.zone('Piano'), [p[0] + (q[2] - p[2]) / l * 2.2, p[1], p[2] - (q[0] - p[0]) / l * 2.2, Math.round(way * 10) / 10], -1.1 - p[1]); }
   bananas(plan.zone('Banana train')); waiting(site, plan.zone('Landing stage')); lights(site, plan.zone('Light'));
-  const [cx, cz] = CAROUSEL.at; horse(plan.zone('Under the carousel'), [cx, on(cx, cz), cz], -1.1); tracks(plan.zone('Beach'), on); paintings(plan.zone('Drain')); parlour(site, plan.zone('The Dig')); nameBoard(plan.zone('Wreck')); beachlife(site, plan.zone('Beach'), on); wrack(site, on);
+  const [cx, cz] = CAROUSEL.at; horse(plan.zone('Under the carousel'), [cx, on(cx, cz), cz], -1.1); tracks(plan.zone('Beach'), on); paintings(plan.zone('Drain')); parlour(site, plan.zone('The Dig')); nameBoard(plan.zone('Wreck')); beachlife(site, plan.zone('Beach'), on); tideMarks(site, on); ripples(site, on); weed(site, on); site.props.stand(BATHER, [-26.4, on(-26.4, 50.4) - .03, 50.4, 176, 1.1]); sign(site, plan.zone('Beach'), on);
 }
