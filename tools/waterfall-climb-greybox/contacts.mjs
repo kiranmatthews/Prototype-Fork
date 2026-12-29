@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CROWN, UPPER, frame, place, project } from './course.mjs';
+import { CROWN, FOUNTAIN, UPPER, frame, place, project } from './course.mjs';
 
 // Start a few ticks before each contact on the actual course. There is no
 // input adjustment or placement between a catch and its landing or launch.
@@ -54,15 +54,64 @@ export async function checkContacts({ p, l, THREE, tick, stepFor, dt, server }) 
     assert.equal(p.state, 'dead', 'Saved a fall out of reach at ' + s);
   }
 
+  function pullUp(stick, bank, top) {
+    assert.equal(p.state, 'hang', 'Missed the lip at ' + bank);
+    assert.ok(!p.trampolineAir && Math.abs(p.ledgeLip - top) < .01, 'Wrong grip at ' + bank);
+    for (let i = 0; i < 90 && !p.grounded; i++) tick({ ...stick, jumpHeld: i >= 5 && i < 12 });
+    assert.ok(p.grounded && Math.abs(p.pos.y - top) < .01 && project(p.pos.x, p.pos.z, bank).d > bank,
+      'Could not climb onto the bank at ' + bank);
+  }
+
+  // A tap jump off the first green leaf should catch the curved stone
+  // while the feet are still above the pool.
+  flight(41.95, .05, 0, 0, 0, -5, false);
+  tick({ moveY: 1 });
+  assert.equal(p.groundHit?.name, 'Lily · First drift');
+  tick({ moveY: 1, jumpHeld: true });
+  for (let i = 0; i < 60 && p.state !== 'hang' && p.state !== 'dead'; i++) tick({ moveY: 1 });
+  assert.ok(p.pos.y > -.52, 'Missed the bank before water contact');
+  pullUp({ moveY: 1 }, 48, .7);
+
+  // Land on the flower, let it throw the rider, then steer towards shore.
+  // Delaying Right puts the hands at the stone well above the waterline.
+  // Check the whole flight and pull-up, including both final ascents.
+  for (const [flower, s, y, bank, top, attempts] of [
+    ['The eye', CROWN + 111, 91.42, CROWN + 117.8, 96.35, [[30, 'hang']]],
+    ['Off the needle', CROWN + 151.5, 95.67, CROWN + 158.25, 106.15, [[40, 'hang']]],
+    ['Fountain III', FOUNTAIN + 303.1, 134.27, FOUNTAIN + 310.25, 145.85, [[50, 'hang']]],
+    ['Queen of the river', FOUNTAIN + 343.3, 145.02, FOUNTAIN + 351.5, 163.45,
+      [[0, 'ride'], [44, 'hang'], [46, 'dead']]],
+  ]) for (const [delay, expected] of attempts) {
+    flight(s, y + .05, 0, 0, 0, -5, false);
+    p.invulnTimer = 0;
+    const launch = p.trampolineLaunchId;
+    for (let i = 0; i < 140 && p.state === 'air'; i++) {
+      tick({ moveX: i >= delay ? 1 : 0 });
+      if (!i) {
+        assert.equal(p.groundHit?.name, 'Bloom · ' + flower);
+        assert.equal(p.trampolineLaunchId, launch + 1);
+      }
+    }
+    assert.equal(p.state, expected, flower + ' after ' + delay + ' ticks');
+    if (expected === 'hang') pullUp({ moveX: 1 }, bank, top);
+    if (expected === 'ride') assert.ok(p.grounded && Math.abs(p.pos.y - top) < .01);
+  }
+
+  // First input after falling vertically. This is the last tick in
+  // reach, so waiting for a second step to learn the direction is fatal.
+  for (const grindHeld of [false, true]) {
+    flight(FOUNTAIN + 351.5 - 1.04, 163.45 - 2.45, 0, 0, 0, -32, false);
+    tick({ moveX: 1, grindHeld });
+    assert.equal(p.state, grindHeld ? 'air' : 'hang', 'Last-step grip or Grind priority');
+  }
+
   // The same stone must offer a climb at the lip and take a late kick
   // farther down, both on the curved banks and at the straight overlook.
   for (const [s, y, u, top] of [[299.1, 7.25, -1.5, 11.8], [UPPER + 392.5, 76, 2.8, 82.4], [CROWN + 80, 87, 0, 96.35]]) {
     const stick = s > CROWN ? { moveX: 1 } : { moveY: 1 };
     flight(s - 1.7, top - .6, u, 0, 9, -1, false);
     for (let i = 0; i < 16 && p.state === 'air'; i++) tick(stick);
-    assert.equal(p.state, 'hang', 'Missed stone lip at ' + s);
-    for (let i = 0; i < 90 && !p.grounded; i++) tick({ ...stick, jumpHeld: i >= 5 && i < 12 });
-    assert.ok(p.grounded && Math.abs(p.pos.y - top) < .01, 'Could not climb onto stone at ' + s);
+    pullUp(stick, s, top);
     for (const board of [false, true]) {
       flight(s - 1.7, y, u, 0, board ? 12 : 9, 0, board);
       for (let i = 0; i < 16 && p.wallPlantContactT <= 0; i++) tick(stick);

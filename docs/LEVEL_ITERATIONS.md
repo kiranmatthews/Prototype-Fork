@@ -22264,3 +22264,23 @@ From the pool to the boarding net, the tunnel walls, sails and slings
 left the rider's feet, chest and head in view at all 946 camera samples.
 On the high route the bow came into view 4.17 seconds before the black
 sail. The swinging deck settled 1.30 seconds before the board landed.
+
+## 2026-12-29 — Limewire Lakes, from the last leaf to shore
+
+**About 16 minutes from request to playable** (08:31:55 to 08:47:39 UTC).
+At Fountain III and Queen of the River, a late turn put the rider a
+metre from shore with the lip still in reach. The extra reach came
+only on water contact, several metres too low for either climb.
+
+On descent, a course with ledge assist now checks the extra distance
+for a fixed bank if the normal reach finds nothing. At Limewire Lakes
+that takes the forward reach from 80 cm to about 1.10 m. The side view
+uses the current step along the lane, so pressing Right for the first
+time in a vertical fall can still catch the edge. Earlier recordings
+keep their old contact rules.
+
+All 36 sampled approaches ended with both feet on the intended bank,
+including the ferry exits and the moss at Underflow. Holding Grind or
+starting the same step out of reach produced no automatic grabs. On
+the last flower, steering immediately landed cleanly, waiting 44 ticks
+gave a pull-up and waiting 46 ticks left the rider short.

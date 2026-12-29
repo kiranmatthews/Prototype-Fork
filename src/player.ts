@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyFeetOnlyReplay, legacyPadMountReplay, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled, screenNetVaultEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -25818,11 +25818,15 @@ export class Player {
       if (-(hx * faceX + hz * faceZ) < catchEnvelope.airIntoThreshold * against) return false;
       hx = -faceX / against; hz = -faceZ / against;
     }
-    // Pits run before the lane guides resolve this tick's drift. Probe
-    // along the actual travel from the last depth that fit in the lane.
-    const depth = waterline === undefined ? null : this.sideLineDepthAxis(level);
-    const x = depth === 'x' ? this.prevPos.x : this.pos.x;
-    const z = depth === 'z' ? this.prevPos.z : this.pos.z;
+    // On the first step out of a vertical fall, last frame's velocity
+    // cannot tell us which way Right is. Follow this step along the line.
+    const assistedDescent = level.ledgeAssist > 0 && this.state === 'air' &&
+      this.vVel < 0 && !legacyBankReachReplay();
+    const depth = waterline !== undefined || assistedDescent ? this.sideLineDepthAxis(level) : null;
+    // Pits run before the guides resolve drift. Only that early pass
+    // needs to use the last depth that fit in the lane.
+    const x = waterline !== undefined && depth === 'x' ? this.prevPos.x : this.pos.x;
+    const z = waterline !== undefined && depth === 'z' ? this.prevPos.z : this.pos.z;
     if (depth === 'z') { hx = Math.sign(x - this.prevPos.x || hx); hz = 0; }
     if (depth === 'x') { hz = Math.sign(z - this.prevPos.z || hz); hx = 0; }
     // Standable ground ahead along the fall line, between grip and full reach.
@@ -25837,10 +25841,19 @@ export class Player {
     const probe = (t: number): number | null => surfaceAt(x + hx * t, z + hz * t)?.y ?? null;
     // The contact skin on a diagonal facade is wider than the original
     // straight-ahead probe. Reach past the measured wall to sample its top.
-    const forward = waterline !== undefined ? catchEnvelope.forwardProbe + catchEnvelope.nearMiss :
+    let forward = waterline !== undefined ? catchEnvelope.forwardProbe + catchEnvelope.nearMiss :
       level.parkSurfaces ? Math.max(catchEnvelope.forwardProbe,
       Math.abs(hx)*this.hitboxHalf.x + Math.abs(hz)*this.hitboxHalf.z + .24) : catchEnvelope.forwardProbe;
-    const aheadLip = probe(forward);
+    let aheadLip = probe(forward);
+    // After a high spring the hands pass the bank long before the feet
+    // reach the water. Give a fixed lip the same near-miss allowance on
+    // descent, without taking a closer grip or changing a moving pad's timing.
+    if (aheadLip === null && waterline === undefined && assistedDescent) {
+      forward += catchEnvelope.nearMiss;
+      const bank = surfaceAt(x + hx * forward, z + hz * forward);
+      if (bank && bank.moverId === undefined && bank.crumbleId === undefined && bank.slotStepId === undefined)
+        aheadLip = bank.y;
+    }
     if (aheadLip === null) return false;
     const rise = aheadLip - this.pos.y;
     if (rise < minimum || rise > catchEnvelope.reach)
