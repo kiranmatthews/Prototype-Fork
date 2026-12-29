@@ -17,7 +17,13 @@ export function soundingLine(d, stroke) {
   // Hang both guides on the port cheek. The other side is the sightline
   // through the block to the landing when the knot comes back down.
   for (const u of [-3.44, -3.2]) block(derrick, 157.42, 157.65, u, .11, 10.13, 15.21, C.iron);
-  block(derrick, 166.85, 167.29, -2.76, 4.62, 5.48, 5.91, C.oak);
+  // A high release can be behind the ratlines while the feet are still
+  // above the rock. Let the projecting head timber carry that last stride.
+  // The rock stays recessed so it cannot hide the face of the net.
+  block(derrick, 166.85, 167.29, -2.76, 4.62, 5.48, 5.81, C.oak);
+  put('platform', 'Weigh net · top timber', point(166.98,-2.76,5.93), {
+    s:[4.62,.24,.62], color:C.oak, tex:'solid',
+  });
   for (const u of [-4.86, -.63]) block(derrick, 166.74, 167.35, u, .34, 5.32, 6, C.brass);
   body(derrick);
   d.lip(153.5, 1.32, 2.46, -3.02);
@@ -43,7 +49,7 @@ export function tackles(d) {
   body(purchase);
   for (const [x,h] of [[61,10.25],[63,11.25],[65,11.35],[67.5,11.75],[70,12.65],
     [72.36,12.04],[75,12.05],[77.4,12.72],[79.7,11.57]]) fruit(x,0,h);
-  d.floor('Torn sail · lower catch',62,80,4.9,5.4,0,{ color:C.cargo, h:.44, piers:false, feetOnly:true });
+  d.floor('Torn sail · lower catch',62,80,4.9,5.4,0,{ color:C.cargo, h:.44, piers:false });
   put('rigging','Torn sail · rescue',point(77.58,-.5,10.4),{yaw:0,w:4.8,len:5.5,amp:0});
   for (const x of [70,74,78]) fruit(x,0,5.82);
   const ties = new Body('Clewlines · lower catch');
@@ -62,16 +68,16 @@ export function breach(d) {
   const { put, point, floor, body, block, fruit, arrow } = d;
   const net=(nm,s,x,y,w,len,amp,phase=0) => put('rigging',nm,point(s,x,y),
     { w,len,amp,...(amp?{speed:1.43,phase}:{}) });
-  net('Fore chains · board from the mole',538.24,-2.54,9.38,7.4,3.03,0);
+  net('Fore chains · board from the reef',538.24,-2.54,9.38,7.4,3.03,0);
   net('Stay cable · high side',538.24,3.74,12.5,5,6.15,.079,1.72);
-  const top = { color:C.cargo,base:-7,feetOnly:true };
+  const top = { color:C.cargo,base:-7 };
   floor('Lower spreader',538.52,543.1,9.38,7.65,-2.67,top);
   floor('From the long shrouds',538.52,543.1,12.5,5.35,3.83,top);
-  put('ropeladder','Pilot ladder · weather rail',point(542.78,.02,12.5),
+  put('ropeladder','Pilot ladder · weather rail',point(542.78,.22,12.5),
     {len:3.12,amp:.16,speed:1.64,phase:2.38});
-  net('Fore chains · port yard',542.78,-3.51,12.5,5.5,3.12,.117,4.8);
+  net('Fore chains · port yard',542.78,-3.41,12.5,5.7,3.12,.117,4.8);
   floor('Bowsprit',543.1,548.25,12.5,13,0,top);
-  for(const x of [-4.1,.02]) {
+  for(const x of [-4.1,.22]) {
     for(const y of [7.37,8.78])fruit(537.7,x,y);
     for(const y of [10.26,11.73])fruit(542.26,x,y);
     arrow(540.5,x,9.38,0,.61,C.brass);

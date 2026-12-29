@@ -75,7 +75,7 @@ export function ribs(d) {
   d.floor('Pump room · smash through', x, 217.4, lip, 5.4, 0, { piers:false });
   d.load('Under the winch', 215.1, 0, lip, ['ww','w']);
   d.floor('Pump room · wet sand', 217.4, 237, lip, 5.4, 0,
-    { color:C.sole, piers:false, groundSpeedLimit:9, feetOnly:true });
+    { color:C.sole, piers:false, groundSpeedLimit:9 });
   // At the top of the LAST transfer only, a fresh grind trades height for
   // speed. The red ferrule and the arc lead into a second, much longer
   // catch. Leave the whole pump room below it for a late take-off or a miss.

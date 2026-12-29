@@ -22,11 +22,11 @@ export function hold() {
   shot('Gun ports · through the cutaway', -.5, 450, { height: 1.3, above: 3.28, distance: 27.2,
     lead: .046, fov: 56, width: 32, radius: 14.4 });
   const deck = (nm, a, b, y, options = {}) => floor(nm, a, b, y, 5.4, 0,
-    { color: C.pier, piers: false, feetOnly: true, ...options });
+    { color: C.pier, piers: false, ...options });
 
   // Carry the full hatch width under the taper. A runner taking the corner
   // tight needs support until the two sides have brought him onto the line.
-  floor('Hatch throat', 7.2, 14, 9, 10.1, -.025, { color: C.pier, piers: false, feetOnly: true });
+  floor('Hatch throat', 7.2, 14, 9, 10.1, -.025, { color: C.pier, piers: false });
   deck('Powder walk', 14, 31.2, 9);
   checkpoint('Boarded', 14.8, 9);
   // Spin the last pair into the upright gangplank. The second one later has no crates to remind him.
@@ -171,9 +171,9 @@ export function hold() {
   // Bring the feet down before the view turns out of the ship. A free
   // fall at the turn put the landing at the bottom of the screen.
   put('ramp', 'Down to the logbook', point(437, 0, 16), {
-    w: 5.4, len: 13, rise: 3.35, yaw: 90, color: C.cargo, tex: 'solid', feetOnly: true,
+    w: 5.4, len: 13, rise: 3.35, yaw: 90, color: C.cargo, tex: 'solid',
   });
-  floor('Turn aft', 443.5, 456.5, 16, 11.6, 0, { color: C.sole, feetOnly: true, base: -7 });
+  floor('Turn aft', 443.5, 456.5, 16, 11.6, 0, { color: C.sole, base: -7 });
   wall('Transom · end stop', 456.5, 458.5, -7, 36, 12.8, 0);
   arrow(450.5, -.3, 16, -90, 1.6, C.brass);
   fruit(450, -3.65, 17);

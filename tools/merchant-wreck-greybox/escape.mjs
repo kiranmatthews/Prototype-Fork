@@ -1,10 +1,10 @@
 import { Body, C, BOX, group, leg, range, components, slim } from './dockyard.mjs';
-import { slipway, countingHouse } from './harbour.mjs';
+import { slipway, treasury } from './harbour.mjs';
 import { stern, sweep } from './chart.mjs';
 import { ratlines } from './halyards.mjs';
 import { drydock } from './ribs.mjs';
 import { Course, Relief, smooth } from '../ripcord-river-greybox/kit.mjs';
-import { lintel, stack, wayRail, launch, battery, crownDoor } from './works.mjs';
+import { lintel, stack, wayRail, launch, breakwater, crownDoor } from './works.mjs';
 
 export function escape() {
   const start = components.length;
@@ -65,14 +65,19 @@ export function escape() {
   floor('Ratline', 128.55, 142.8, 22, 10);
   load('Port rations', 136, -2.57, 22, ['wmw', ' w']);
   drydock(d);
-  d.pad('Fill the sail', 135.5, 22, 2.65, 20.45, 1.1, 2.74);
+  // A faster strip lands the cutback on the rising wall, sending
+  // the rider backwards. Both grinds should feed the flat on one arc.
+  d.pad('Fill the sail', 135.5, 22, 2.65, 14.6, 1.1, 2.74);
   // Leave the stay nearly parallel to the trough for one short ollie.
   // A rider who catches the outboard edge early can make the same cut.
   // After the red bindings the line bends out over the collar.
   const throat = [[136.75, 2.64, 22.57], [143.2, 3.23, 22.905]];
+  // Crest above the bow of the first barge. Use the dip to recover
+  // the speed for the jump over the powder, then rejoin the stern.
+  const cable = 23.06;
   const outside = [[145.4, 3.93, 23.145],
-    [149.35, 6.16, 23.65], [156.4, 7.84, 24.62], [175.2, 7.84, 24.62],
-    [183, 4.81, 22.66], [189.3, 2.19, 21.38]];
+    [149.35, 6.16, 23.86], [156.4, 7.84, cable], [175.2, 7.84, cable],
+    [183, 4.81, 22.24], [189.3, 2.19, 21.38]];
   wayRail(d, 'Windward stay', [...throat, [144.3, 3.445, 23.025], ...outside], [throat[0], ...outside]);
   const bindings = new Body('Windward stay · jump left into the powder barge');
   for (const s of [137.9, 139.1, 140.3]) {
@@ -83,16 +88,16 @@ export function escape() {
     d.block(bindings,s-.17,s+.17,4.76,.52,21.94,22.035,C.cue);
   }
   d.body(bindings, {castShadow:false});
-  for (const [s,u,y] of [[143.4,2.42,24.85],[146.6,2.18,24.94],[149.8,1.96,23.81],[152.9,1.77,21.53]])
+  for (const [s,u,y] of [[142.2,2.19,25.48],[145.3,1.6,25.78],[148.3,.94,24.62],[151.56,.49,21.62]])
     fruit(s,u,y);
-  floor('Windward stay · collar', 164.78, 166.42, 24.44, 2.88, 7.84,
+  floor('Windward stay · collar', 164.78, 166.42, cable-.18, 2.88, 7.84,
     { h: .47, piers: false, color: C.iron, edgeGrinding: false });
   const band = new Body('Windward stay · fouled');
   for (const s of [164.81, 166.39])
-    d.block(band, s - .065, s + .065, 7.84, 2.96, 24.02, 24.45, C.cue);
+    d.block(band, s - .065, s + .065, 7.84, 2.96, cable-.6, cable-.17, C.cue);
   d.body(band, { castShadow: false });
-  load('Fouled cable', 165.6, 7.84, 24.44, ['nn']);
-  arc(160.6, 170.6, 24.62, 24.62, 7.84, 7.84, 2.17, 5);
+  load('Fouled cable', 165.6, 7.84, cable-.18, ['nn']);
+  arc(160.6, 170.6, cable, cable, 7.84, 7.84, 2.17, 5);
   floor('Poop deck', 179.02, 206, 21, 14);
   // The open hull feeds directly through the five cases on its left.
   load('Keep the launch clear', 185.26, -3.46, 21, ['wwwww'], { along: true });
@@ -142,12 +147,16 @@ function runout() {
   };
   c.group = 13;
   // The missing 45 metres are a spar brought down from the ship itself.
-  c.ground('Launch ways', 206, 251, { ...wood, edge: width(232, 251, 14, 9) });
-  stump('Windlass', 230, -2.96, 8.08, 4, 5.6);
-  way(210, 245, s => 3.9 * Math.sin((s - 206) / 41 * Math.PI));
+  // Release the mount press on the strip and the first ollie lands
+  // around 221. Give that rider room to steer right on the ground.
+  c.ground('Launch ways', 206, 251, { ...wood, edge: width(236, 251, 14, 11.6) });
+  stump('Windlass', 237, -3.18, 8.08, 4, 5.6);
+  way(210, 249, s => 4.1 * Math.sin((s - 208) / 45 * Math.PI));
   way(251, 296, () => 0);
-  c.ground('Foot of the spar', 296, 324, { ...wood, edge: width(296, 310, 9, 18) });
-  stump('Broken bowsprit', 319, 4.3, 9.4, 4.2, 6.8);
+  c.ground('Foot of the spar', 296, 324, { ...wood, edge: width(296, 310, 11.6, 18) });
+  // The tightest return from the right-hand band crosses just left
+  // of centre. Keep the broken foot on its own side of the centreline.
+  stump('Broken bowsprit', 319, 4.6, 9.2, 4.2, 6.8);
   way(301, 322, s => -4.6 * smooth((s - 295) / 24));
   c.ground('Heave to port', 324, 397, { ...wood, w: 18, y: bank, cols: 4, extra: { sweptLanding: true } });
   // On the inside of a bend the chase camera looks over the load. Keep the
@@ -172,7 +181,7 @@ function runout() {
   };
   c.rail('Tow line', range(372, 472, 5).map(cable), { wobble: .26, color: C.rail });
   c.fruit(range(373,467,8.6).map(s => { const [x,y,z]=cable(s); return [x,y+1,z]; }));
-  battery(c);
+  breakwater(c);
   slipway(c, bank, reverse, cable);
   const start = components.length;
   const end = leg('quay');
@@ -187,9 +196,9 @@ function runout() {
   floor('Sea stairs', 572.65, 588, 3.9, 16.8);
   floor('Last sand', 588, 615, 3.9, 14, 0, { color: C.sole, groundSpeedLimit: 8.8 });
   lintel(end, 604, 3.9, 14.2, 9, 'Landfall');
-  scene(14, 'The counting house');
-  checkpoint('Last consignment', 610, 3.9);
-  floor('Last crane', 615, 628.55, 3.9, 11.6);
+  scene(14, 'Buried hoard');
+  checkpoint('Above the surf', 610, 3.9);
+  floor('Washed-up yardarm', 615, 628.55, 3.9, 11.6);
   load('Banked before the jump', 618.25, -3.62, 3.9, ['ww', 'ww']);
   // A last short echo of the lighter, then one long reach for the bank.
   lip(628.55, 3.9, 9);
@@ -213,12 +222,12 @@ function runout() {
   load('Settle the powder account', 674.625, -3.99, 5.2, ['g']);
   floor('Vault threshold', 683, 710, 5.2, 11.8, 0, { base: -8 });
   crownDoor(end);
-  countingHouse(end);
+  treasury(end);
   end.join(14);
   for (const s of [683, 686, 689, 692]) fruit(s, 0, 6.12);
   put('gate', 'The Crown', point(697, 0, 4.72));
   sweep(stern, components.slice(start));
-  // Carry the survey from the chart room to the counting house.
+  // Carry the survey from the chart room to the treasury.
   for (const s of range(0, 720, 6)) put('camnode', 'Slipway axis', c.p(s, 0, 0, s < 195 ? 16 : grade.at(s)), { radius: 0, grp: 13 });
   components.push(...c.out.map(slim));
 }

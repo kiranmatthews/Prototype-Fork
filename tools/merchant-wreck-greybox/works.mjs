@@ -23,58 +23,39 @@ export function lintel(d, s, y, w, h, name) {
   d.body(frame);
 }
 
-export function derrick(d, name, s, y, w) {
-  const top = y + 13.5;
-  lintel(d, s, y, w, 13.5, name);
-  const frame = new Body(name + ' · outriggers');
-  for (const e of [-1, 1]) {
-    const u = e * (w / 2 + .76);
-    for (const j of [-1, 1]) {
-      d.block(frame, s + j * 3 - .45, s + j * 3 + .45, u, 1, y - 6, top - 3, C.oak, 0, { tilt: j * 22 });
-      d.block(frame, s + j * 3 - .17, s + j * 3 + .17, e * 4.2, .34, top - 5, top, C.iron);
+// A survivor of the rockfall is wedged high in a seam. Later a
+// rotted spar folds into the reef. Both breaks are physical, both are
+// open before the rider reaches takeoff, even on the quicker line.
+export function reefBreak(d, name, start, impact, y, length, mast = false) {
+  if (mast) {
+    const stump=new Body(name+' · sheared heel');
+    const pole=new Body(name+' · broken topmast');
+    const pivot=d.point(impact,22,y);
+    stump.drum(d.point(impact,22,-8),3.6,1.61,y+8,8,C.oak);
+    pole.drum(pivot,1.66,1.1,32.4,8,C.plank);
+    pole.drum(d.point(impact,22,y+25.81),1.4,1.38,5.64,8,C.oak);
+    for(const h of [1,5,18,23,26.9,30.86])
+      pole.drum(d.point(impact,22,y+h),1.83-h*.012,1.84-h*.012,.78,8,C.brass);
+    for (const e of [-1,1]) {
+      d.block(pole,impact-2.82,impact+2.82,22+e*2.12,4.38,y+23.4,y+24.27,C.hull);
+      d.block(stump,impact-3,impact+3,22+e*2.5,1.48,-8,y+1.61,C.hull,0,{roll:e*11});
     }
-    d.block(frame, s - 4.6, s + 4.6, e * 4.2, .65, top - .5, top + .3, C.plank);
-    const pivot = d.point(s, u, top + .8);
-    const drum = new Body(name + ' · winch');
-    for (let i = 0; i < 4; i++) drum.box(pivot, [.27, 3.65, .54], d.yaw, C.oak, { roll: i * 45 });
-    drum.box(pivot, [1, 1, 1.14], d.yaw, C.lift);
-    d.body(drum, { origin: pivot, turning: { axis: d.yaw ? [-1, 0, 0] : [0, 0, 1], speed: e * 42 } });
+    d.body(stump);
+    d.body(pole,{cue:d.cue(start,{delay:.08,shake:.08,seconds:1.28,gone:true,dust:.7,
+      to:{turn:119,pivot,axis:[0,0,1],move:[0,-21.35,0]}})});
+  } else {
+    const vault=new Body(name+' · hanging seam');
+    vault.drum(d.point(impact,-9,y+32.74),4.93,16.88,72,7,'#224158',{dx:-13});
+    for(const [u,h] of [[-15,25],[-19,31],[-24,39],[-6,41],[-1,57]])
+      vault.drum(d.point(impact,u,y+h),.52,8.8,108-h,5,'#2e5365',{dx:-7,dz:u*.26});
+    const rock=new Body(name+' · falling stone');
+    rock.drum(d.point(impact,-6,y+18.5),.41,5.24,14.47,7,'#6c9498',{dx:-3.1});
+    rock.drum(d.point(impact,-8.82,y+29.64),4.06,5.57,2.43,7,'#adc8b6');
+    rock.drum(d.point(impact,-11,y+22.2),.8,3.7,10.8,6,'#47787e',{dx:1.22});
+    d.body(vault);
+    d.body(rock,{cue:d.cue(start,{delay:.12,shake:.12,seconds:1.385,gone:true,dust:1,
+      to:{move:[17.73,-54.8,0]}})});
   }
-  d.body(frame);
-}
-
-// A broadside in three beats. The gun on the skiff recoils. Its shot hits the
-// mole. The broken boards and the two plumes fall away on either side of the jump.
-// Only the actual road owns collision.
-export function wreckingShot(d, name, start, impact, y, side, length) {
-  const gun = new Body(name + ' · deck gun');
-  const [x, h, s] = side < 0 ? [-38, 4.34, 419.6] : [41.8, 4.89, 487.7];
-  const span = Math.hypot(x, s - impact), dx = -x / span, dz = (s - impact) / span;
-  const yaw = Math.atan2(-dz, dx) * 180 / Math.PI;
-  const at = (r, dh) => [x + dx * r, h + dh, -s + dz * r];
-  const stock = new Body(name + ' · gun carriage');
-  stock.box(at(0, 1.6), [8.5, 4, 5.5], yaw, C.oak);
-  stock.box(at(0, 2.4), [8.6, .55, 5.6], yaw, C.brass);
-  d.body(stock);
-  gun.box(at(2, 4.3), [10.6, 2.9, 2.9], yaw, C.iron, { roll: 26 });
-  gun.box(at(6, 6.25), [1.4, 3.6, 3.6], yaw, C.tar, { roll: 26 });
-  d.body(gun, { cue: d.cue(start, { delay: .09, seconds: .24, ease: 'launch',
-    to: { move: [-dx*2.5, -1.25, -dz*2.5] }, dust: 1 }) });
-
-  const muzzle = at(7, 6.74);
-  const flash = new Body(name + ' · flash');
-  for (const a of [-45, 0, 45]) flash.box(muzzle, [4.5, 8, 2], yaw, C.lift, { roll: a });
-  flash.box(at(8.1, 6.71), [6, 6, 6], yaw, C.light, { roll: 45 });
-  d.body(flash, { cue: d.cue(start, { delay: .08, seconds: .16, hidden: true, gone: true,
-    to: { move: [dx*2, 0, dz*2] }, dust: 3 }) });
-
-  // A circular arc through muzzle and impact, with a linear height correction.
-  // The last quarter of the arc follows the ball through the deck into the sea.
-  const ball = new Body(name + ' · round shot');
-  ball.blob(muzzle, [2.34, 2.34, 2.34], C.tar, 73, .02);
-  const pivot = [muzzle[0]/2, muzzle[1] - (span-7)/2/Math.tan(38*Math.PI/180), (muzzle[2]-impact)/2];
-  d.body(ball, { cue: d.cue(start, { delay: .09, seconds: 1.1, ease: 'linear', hidden: true, gone: true,
-    to: { turn: 95, pivot, axis: [dz, 0, -dx], move: [0, (y-muzzle[1])*1.25, 0] }, dust: 0 }) });
   const boards = new Body(name + ' · break');
   for (let j = -3; j <= 3; j++) d.block(boards, impact - length / 2 + .03, impact + length / 2 - .03,
     2.2 * j, 2.15, y - .8, y, j % 2 ? C.plank : C.oak);
@@ -179,11 +160,11 @@ export function launch(d) {
   const pivot = d.point(251, 0, 21);
   const cue = d.cue(201, { from: { turn: 88, axis: [1, 0, 0], pivot }, delay: .29, shake: .25, seconds: 1.31, dust: 7 });
   const spar = new Body('Falling bowsprit · load bearing');
-  d.block(spar, 251, 296, 0, 9, 16.6, 21, C.lift);
+  d.block(spar, 251, 296, 0, 11.6, 16.6, 21, C.lift);
   d.body(spar, { solid: true, edges: true, cue });
   const bindings = new Body('Bowsprit · banded length');
-  for (const s of [252, 261, 271, 281, 294]) d.block(bindings, s, s + .9, 0, 9.07, 16.52, 21.03, C.oak);
-  for (const e of [-1, 1]) d.block(bindings, 251, 296, e * 4.02, .26, 19.1, 21.05, C.light);
+  for (const s of [252, 261, 271, 281, 294]) d.block(bindings, s, s + .9, 0, 11.67, 16.52, 21.03, C.oak);
+  for (const e of [-1, 1]) d.block(bindings, 251, 296, e * 5.32, .26, 19.1, 21.05, C.light);
   d.body(bindings, { cue: { ...cue, dust: 0 } });
   // The stays part at the same instant as the mast starts forward.
   for (const e of [-1, 1]) {
@@ -194,13 +175,13 @@ export function launch(d) {
   }
 }
 
-export function battery(c) {
-  // A salvo strikes the high side of the bank, travelling just ahead of the rider, then crosses to the other side.
+export function breakwater(c) {
+  // The overloaded piles let go one after another, first on one side of the bank and then the other.
   for (let i = 0; i < 12; i++) {
     const s = i < 6 ? 334 + i * 11 : 451 + (i - 6) * 12;
     const e = i < 6 ? 1 : -1;
     const zone = [...c.p(s - 29), 14, 42, 49, c.yaw(s - 29) - 90];
-    const pier = new Body('Piles · broadside ' + (i + 1));
+    const pier = new Body('Piles · collapse ' + (i + 1));
     for (let r = 0; r < 3; r++) {
       const bottom = r === 0 ? -7 : c.y(s) + (r - 1) * 3.3;
       c.block(pier, s, 12.7 * e, [3.6, c.y(s) + 3.3 * r - bottom, 4.48],
@@ -208,7 +189,7 @@ export function battery(c) {
     }
     c.put(pier.emit({ cue: { by: 'runner', zone, delay: .64, shake: .5, seconds: 1.3, gone: true,
       to: { move: [e * 8, -19, -8], turn: -e * 127, axis: [.35,0,1], pivot: c.p(s, 12.7 * e) }, dust: 2 } }));
-    const spout = new Body('Spray · broadside ' + (i + 1));
+    const spout = new Body('Spray · collapse ' + (i + 1));
     for (let j = 0; j < 6; j++) {
       const v = (j * 5 + i * 3) % 7, u = e * (12 + j * .9), t = s + j * 1.1;
       const top = c.y(s) + 2.6 + v;

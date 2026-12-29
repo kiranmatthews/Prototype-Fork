@@ -14,7 +14,9 @@
 //   node tools/merchant-wreck-greybox/approaches.mjs --tally
 //   node tools/merchant-wreck-greybox/approaches.mjs --sounding
 //   node tools/merchant-wreck-greybox/approaches.mjs --crown
+//   node tools/merchant-wreck-greybox/approaches.mjs --carve
 //   node tools/merchant-wreck-greybox/approaches.mjs --bore
+//   node tools/merchant-wreck-greybox/approaches.mjs --lookout
 //   node tools/merchant-wreck-greybox/approaches.mjs --breach
 //   node tools/merchant-wreck-greybox/approaches.mjs --tackles
 //   node tools/merchant-wreck-greybox/approaches.mjs --gaff
@@ -24,9 +26,9 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
-import { port, portPoint, stern, survey } from './chart.mjs';
+import { grotto, port, portPoint, stern, survey } from './chart.mjs';
 import { line as interpolate, pilot, slipwayPosition } from './pilot.mjs';
-import { bore, breach, tackles, gaff, spines, jib, sounding, crown } from './passages.mjs';
+import { bore, carve, lookout, breach, tackles, gaff, spines, jib, sounding, crown } from './passages.mjs';
 
 const id = 'merchant-wreck-greybox';
 const source = JSON.parse(readFileSync(new URL('../../src/levels/' + id + '.json', import.meta.url)));
@@ -37,7 +39,7 @@ const atStern = (s, u, y) => {
 const station = p => survey(stern, p.pos).s;
 const tasks = {
   '--sounding': sounding, '--crown': crown,
-  '--bore': bore, '--breach': breach, '--tackles': tackles, '--gaff': gaff, '--spines': spines, '--jib': jib,
+  '--carve': carve, '--bore': bore, '--lookout': lookout, '--breach': breach, '--tackles': tackles, '--gaff': gaff, '--spines': spines, '--jib': jib,
   '--hawser': hawser, '--net': gunRun, '--fruit': followFruit, '--chain': chainLocker,
   '--lifts': boardLifts, '--splinters': splinters, '--yard': lastYard, '--shields': shields,
   '--spar': bowsprit, '--kicker': kicker, '--lighter': lighter, '--tally': treasury,
@@ -50,8 +52,8 @@ assert(modes.length && modes.every(m => Object.hasOwn(tasks,m)), 'Choose from ' 
 function passage(mode) {
   const data = { ...source };
   const section = {
-    '--sounding':[2], '--crown':[9],
-    '--bore':[15,16,17], '--breach':[5], '--tackles':[6], '--gaff':[12,13],
+    '--sounding':[1,2], '--crown':[9],
+    '--carve':[15,16,17], '--bore':[15,16,17], '--lookout':[17], '--breach':[5], '--tackles':[6], '--gaff':[12,13],
     '--spines':[8,12], '--jib':[8,9],
   }[mode];
   if (section) {
@@ -61,7 +63,7 @@ function passage(mode) {
       || c.nm === 'Width of the gun deck' || ['camnode','zone','gate','crusher'].includes(c.t));
   } else if (mode === '--hawser') {
     data.components = data.components.filter(c => c.grp === 3 || ['camnode', 'zone', 'gate'].includes(c.t));
-  } else if (mode === '--fruit') {
+  } else if (mode === '--fruit' || mode === '--net') {
     data.components = data.components.filter(c => c.grp === 4 || c.grp === 5 || c.nm === 'Pilot house' || ['camnode', 'zone', 'gate'].includes(c.t));
   } else if (mode === '--kicker' || mode === '--spar') {
     data.components = data.components.filter(c => c.grp === 13 || c.nm === 'Poop deck'
@@ -80,7 +82,7 @@ function passage(mode) {
     const group = mode === '--splinters' ? 8 : 14;
     data.components = data.components.filter(c => ['camnode', 'zone', 'gate'].includes(c.t)
       || (c.grp === group && (c.t === 'platform' || c.t === 'crumble')));
-  } else if (mode !== '--net') {
+  } else {
     const local = mode === '--chain'
       ? c => c.t === 'gate' || c.t === 'crusher' || (c.t === 'platform' && [6, 7].includes(c.grp))
       : c => ['platform', 'crate', 'enemy', 'gate'].includes(c.t) && c.grp === 14
@@ -182,10 +184,12 @@ function lighter({ data, reset, tick, p }) {
 // edge can look like a successful catch at first. Ride far enough to tell.
 function hawser({ reset, tick, p, l }) {
   let runs = 0, caught = 0, clean = 0;
-  for (const turn of [247.5, 249, 250.35]) {
+  // Try the early diagonal across the last channel as well as two
+  // turns taken on the landing. The angled shelf serves both approaches.
+  for (const turn of [252.8, 254.2, 255.18]) {
     let grabs = 0;
-    for (let held = 21; held <= 39; held += 3) {
-      for (const early of [.75, 1.05, 1.5, 1.8]) {
+    for (let held = 27; held <= 39; held += 2) {
+      for (const early of [.49, .84, 1.18, 1.48]) {
         reset(portPoint(220.04,0,5.26), 32);
         const entry = pilot({ rails: true });
         const last = pilot({ rails: true, early, hold: 6 });
@@ -193,11 +197,11 @@ function hawser({ reset, tick, p, l }) {
         for (let i = 0; i < 760 && !p.isBailing && p.state !== 'dead' && survey(port,p.pos).s < 319; i++) {
           const s = survey(port,p.pos).s;
           if (p.state === 'grind') {
-            if (s >= 270 && p.pos.y > 6.2 && p.freeSkate) riding = true;
+            if (s >= 290 && p.pos.y > 7) riding = true;
             const lean = p.balance + .06 * p.balanceVel;
             tick({ x: Math.abs(lean) < .11 ? 0 : -Math.sign(lean), y: 1, grind: true });
-          } else if (s > 247.5) {
-            tick({ x: s > turn && right++ < held ? 1 : 0, y: 1, grind: s > 251 && s < 313 });
+          } else if (s > 251.15) {
+            tick({ x: s > turn && right++ < held ? 1 : 0, y: 1, jump:s>=255.85 && s<256.6, grind:s>=258.6 && s<313 });
           } else tick((s < 241.2 ? entry : last)(p, l));
           if (p.state === 'hang') pulled = true;
         }
@@ -216,15 +220,17 @@ function hawser({ reset, tick, p, l }) {
   assert(clean >= 77);
 }
 
-// Vary the lengths of the two steering inputs by up to three ticks each.
-// Travel straight from there, including on the way down to the boarding net.
+// Clear the first tooth with one left tap. After the tip, hold right
+// for the same tap plus another 0.4 seconds to cross the whole causeway.
+// Vary both beats independently by three ticks. No steering in either
+// jump or all the way down to the net.
 function gunRun({ reset, tick, p, l }) {
   let atRamp = 0, onNet = 0;
-  for (let left = 15; left <= 21; left++) {
-    for (let right = 32; right <= 38; right++) {
+  for (let left = 12; left <= 18; left++) {
+    for (let right = left+21; right <= left+27; right++) {
       reset();
-      for (let i = 0; i < 5; i++) assert(p.warpCheckpoint(l, 1));
-      assert.equal(l.activeCheckpoint, l.checkpoints[4]);
+      assert(p.warpCheckpoint(l, 1));
+      assert.equal(l.activeCheckpoint, l.checkpoints[0]);
       const steer = pilot();
       let a = 0, d = 0, ramp = false, landed = false;
       for (let i = 0; i < 950 && !p.isBailing && p.state !== 'dead'; i++) {
@@ -241,7 +247,7 @@ function gunRun({ reset, tick, p, l }) {
       if (landed) onNet++;
       if (!landed) console.log('A', left, 'D', right, ramp ? 'missed net' : 'before net', p.pos.toArray());
     }
-    console.log('Left for up to', left, 'ticks. Net catches so far', onNet, '/', (left - 14) * 7);
+    console.log('Left for up to', left, 'ticks. Net catches so far', onNet, '/', (left - 11) * 7);
   }
   console.log('Made the ramp', atRamp, '/ 49. Aboard', onNet, '/', atRamp);
   assert(atRamp >= 48 && onNet === atRamp);
@@ -281,7 +287,9 @@ function followFruit({ data, reset, tick, p, l }) {
           next = ticks;
           x = Math.max(-.83, Math.min(.83, (target(s + ahead) - p.pos.x) * .105));
         }
-        const jump = [401, 462].some(edge => s >= edge - 10.25 && s < edge - release);
+        // Hold through the first turn, release to ollie and load the
+        // second jump from the first thin stripe on the far rock.
+        const jump = (s >= 319 && s < 401-release) || (s >= 462-13.25 && s < 462-release);
         tick({ x, y: Math.sqrt(1 - x*x), jump });
       }
       runs++;
@@ -511,11 +519,17 @@ function treasury({ reset, tick, p, l }) {
 // the fourth hoop. Check the fast and coasting lines with just two key presses.
 // The player has to ride the spar itself and pass the stump at the other end.
 function bowsprit({ data, reset, tick, p, l }) {
+  // Start the board on the run-in. Release on the far side of the strip
+  // to test a coasting rider as well as one who keeps pumping.
+  const mount = (s, charge) => s >= 196.2 && (s < 205 || charge);
   const spar = l.setPieces.bodies.find(body => body.physical && body.mesh.name === 'Falling bowsprit · load bearing');
   assert(spar);
   for (const charge of [false, true]) {
     const margins = [];
-    for (const turn of [200, 208, 216]) for (const right of [18, 21]) {
+    // Let the mount ollie finish before asking for a late turn.
+    // A hard steer in mid-air is a trick input, not a change of lane.
+    const turns = charge ? [200, 208, 216] : [200, 221, 224];
+    for (const turn of turns) for (const right of [18, 21]) {
       reset();
       assert(p.warpCheckpoint(l, 1));
       let solid, contact, rightUntil = 0, leftUntil = 0;
@@ -524,10 +538,10 @@ function bowsprit({ data, reset, tick, p, l }) {
         if (spar.solid) solid ??= i;
         if (p.grounded && p.groundHit?.mesh === spar.mesh) contact ??= i;
         if (s >= 326 && p.grounded) break;
-        if (!rightUntil && p.freeSkate && s >= turn) rightUntil = i + right;
+        if (!rightUntil && p.freeSkate && p.grounded && s >= turn) rightUntil = i + right;
         if (!leftUntil && s >= 281) leftUntil = i + right + 8;
         const side = i < rightUntil ? 1 : i < leftUntil ? -1 : 0;
-        tick({ x: side * Math.SQRT1_2, y: side ? Math.SQRT1_2 : 1, jump: charge && p.freeSkate });
+        tick({ x: side * Math.SQRT1_2, y: side ? Math.SQRT1_2 : 1, jump: mount(s, charge) });
         assert(!p.isBailing && p.state !== 'dead' && p.pos.y > 18, 'lost the launch at ' + s);
       }
       assert(contact > solid, 'the spar must settle before the first contact');
@@ -560,7 +574,7 @@ function bowsprit({ data, reset, tick, p, l }) {
           next = ticks;
           x = Math.max(-.83, Math.min(.83, (interpolate(trail, s + ahead) - u) * .105));
         }
-        tick({ x, y: Math.sqrt(1 - x*x), jump: charge && p.freeSkate });
+        tick({ x, y: Math.sqrt(1 - x*x), jump: mount(s, charge) });
       }
       assert(rode && p.grounded && p.freeSkate && slipwayPosition(l, p.pos).s > 389, 'missed the bank');
       speeds.push(p.speed);
@@ -595,7 +609,8 @@ function kicker({ data, reset, tick, p, l }) {
       const { s } = slipwayPosition(l, p.pos);
       if (s >= release && !Number.isFinite(pop)) pop = i + delay;
       if (i === pop && !p.grounded) airborne++;
-      tick({ ...steer(p, l), jump: s >= begin && i < pop });
+      const input = steer(p, l);
+      tick(s < begin ? input : { ...input, jump: i < pop });
       if (s < 400) continue;
       if (p.state === 'hang' || p.pos.y < 10) break;
       if (s > 430 && p.grounded) {
@@ -630,7 +645,7 @@ function run({ THREE, player: p, scene, CONST }, mode, data, l) {
     l.update(0);
     const heading = side ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, -1);
     if (at && !side) {
-      const {h} = survey(at[0]>300 ? stern : port,{x:at[0],z:at[2]});
+      const {h} = survey(['--bore','--carve','--lookout'].includes(mode) ? grotto : at[0]>300 ? stern : port,{x:at[0],z:at[2]});
       heading.set(Math.sin(h*Math.PI/180),0,-Math.cos(h*Math.PI/180));
     }
     p.respawn(l, true, false, at ? { position: new THREE.Vector3(...at), heading } : undefined);

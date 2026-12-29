@@ -4,24 +4,29 @@
 or press **M**, open **MENU** and select **The Merchant Wreck (Grey Box)** under level 11.
 With the debug controls visible, **L** advances one checkpoint and **K** goes back one.
 
-There is a pirate ship on the far side of the rock. You first see the sail from a net
-over the water. The yellow timbers behind the ship mark the way out.
+Start **on foot**. The fruit over the first two channels describes single jumps.
+The two crests over the blowhole call for a double. Keep the board in reserve
+until you can see the boulder above the tunnel floor. You can still mount
+anywhere you have a board and a normal push-off. The first three bells mark
+a running line. There is room after the third bell to get skating before the
+strip.
 
-## Three places to try first
+## Four places to try first
 
-| Start | What to do | What changes on the second run |
+| Start | First pass | Another line |
 | --- | --- | --- |
-| **3 · The powder fuse** | Hold **S+D** around the bend, then **S** to run towards the camera. Steer right, left, right on screen. Leave the shot behind at the waterfall. | Jump the broken roof timbers instead. At the next bell, climb diagonally across the shrouds or leap off the net to the right. |
-| **8 · Bilge** | Hold **D**. Tap Jump on the lip to drop in. Tap again in each of the three hangs. Step off on the sand and jump the loose boards in time. | On the third air, press **E** after the transfer starts. Ollie off the red bands, let go of **E**, then catch the long rope with a fresh **E**. |
-| **12 · High water** | Jump for the net and climb straight over it. Jump from the little platform, then drop into the barges. Hold **W** through the airs and steer left to take the row of cases. | While still on the first web, aim right and jump to the moving ladder. Jump right again to the high net. On the stay, ollie left at the red bindings to ride both barges. To stay high, ride on and jump the green collar. |
+| **1 · Landfall** | Run across the moving sling and catch the next load near the bottom of its stroke. | Jump onto the stone weight. Cut left past the boxes, double towards the sounding line and swing to the net. |
+| **3 · The hanging rock** | Hold **Down + X** (**S + Space**). Follow the gold along the bends. Add **Left**, then **Right**, then **Right** again to escape. | Climb out of the plunge pool and catch the sloping rope to skip both jumps above the falls. |
+| **8 · Bilge** | Hold **Right**, tap Jump on the lip, then tap again at each of the three crests. Step off on sand and jump the loose boards in time. | Catch the backstay **after** the third transfer starts. Ollie off the red bands, release Grind and catch the long rope with a fresh press. |
+| **12 · High water** | Go over the first net. Jump to the ratline and drop into the barges. Steer left through the last trough for the cases. | Leap right to the moving ladder, then right again to the high shroud. Mount on the sail. Grind the stay and ollie left from the red bindings into two transfers, or keep going and jump the green collar. |
 
-**Controls.** Move with WASD, arrows or a stick. Hold **Space** and release it to jump.
-Press again in the air for a double. **F** spins through a stack or drops a gangplank.
-**Q** slides under a shield on foot. On a rolling board, hold it to brake and step off.
-**E** catches a wire. Release a held direction after the catch, then lean left or right
-to balance. On a ladder, centre the stick to rest. Release Jump between catches to
-charge the next leap. On a swinging rope, climb with **W**, load the jump and release
-it as the rope swings towards the next catch.
+### Controls
+
+- Move with WASD, arrows or a stick. Hold **X** on the controller or **Space** on the keyboard and release to jump. Press again in flight for a double.
+- Hold **X and a direction** on the ground to start skating. Get moving before the green chevrons. A strip gives a rider speed. A runner crosses on foot.
+- On a net, centre the stick to rest. Release Jump with **Up** or an upward diagonal near the yard to jump up and over. A low diagonal reaches sideways for the next web. Pull back to jump away.
+- On a swinging rope, climb with **W**, charge the jump and release as you swing towards the next catch. Release Jump between catches to charge again.
+- **E** catches a line. Release the approach direction, then lean left or right to balance. **F** spins. **Q** slides under a shield on foot. On a rolling board hold **Q** to brake and step off.
 
 The drop-in has no timer. A rider who arrives on foot can wait at the lip. At the
 crest of a vertical air, press Jump **once** towards the next hull. A missed press gives you
@@ -34,115 +39,109 @@ The same moves work [in the pipe labs](SIDE_ON_PIPES.md).
 The five measurements below run in travel order. Distances are metres along a centre
 line. On the bends a station is a section across the road. Positive cross-track
 offsets are on the right as you travel. In the hold X is the station and Z stays
-at about −560. The gold arrows show the line through each turn.
+at about −560. The gold bands on the chase mark the inside of each turn.
 
 | Stretch | Stations | Orientation |
 | --- | --- | --- |
-| Port | 0–323 | Straight out of customs, 40° to port around the market, 72° back through the slings and an S past the tally island. |
-| Grotto | 0–297 | A hairpin runs across a suspended bridge, through the rock towards the lens, across the sump and back round to the gun road. |
-| Guns | 308–560 | Read the station as −Z. The ship blocks the bay. The road runs straight at the breach below the sail. |
+| Beach | 0–323 | A 34° left around the palms, 66° back through the slings and two smaller arcs past the hawser. |
+| Grotto | 0–524 | Cross the hanging bridge, run towards the camera, carve through the tunnel and escape right under the falls. |
+| Reef | 308–560 | Read the station as −Z. Run down the broken reef straight at the breach under the sail. |
 | Hold | 0–450 | Look across the cut side of the wreck. Two swinging tackles, three weights, four hulls, the hoist and a split mast all share this view. |
-| Stern | 0–697 | Turn out of the hatch. A right-left curve joins the two gunwales. The barges and spar run straight. The long slipway bends 34° left, 56° right, then through a shallow S to face 15° right of north at the counting house. |
+| Stern | 0–697 | A right-left curve joins two gunwales. The barges and spar run straight. The last slipway turns 34° left, 56° right and through a shallow S towards the vault. |
 
-![Course chart showing four stretches of special framing, the fourteen checkpoints and three height profiles](MERCHANT_WRECK_GREYBOX.svg)
+![Course chart with fourteen checkpoints, the tunnel, the wreck and three jump profiles](MERCHANT_WRECK_GREYBOX.svg)
 
-The main line measures about **2.02 km** to the gate. This adds the five runs above.
-It excludes the extra travel out to the skiffs, up the rigging, around the pipes and
-through the optional room. The survey extends beyond the finish line to carry the eye
-out past the arch.
+The centre line measures **2,246 m** to the gate. Climbs, halfpipes, side trips
+and the bonus room add distance. The survey continues 31 m beyond the arch.
 
-### Port
+### Beach
 
-**0–104 · Get your sea legs.** Straight ahead is an untimed run. Turn right of the
-desk to take the watch. The first spin and the opening tide door give the player time
-to read the bend. Leave the dock at 21, turn left on the first lighter to spin the
-three cases at 29, then aim back across the street at 36.4. Take the stevedore into
-the second stack. Move left of the blocked cartway and jump at 63.
+**0–104 · Cross the channels.** Spin through the first drift of cases. Aim
+a little left for the low shelf at 25.12 and turn back to the right on the
+second jump. The first crossing is 4.12 m with a 25 cm step up. The second
+is shorter at 3.88 m, but rises 65 cm and leads straight into a patrol.
+Spin it away. Leave the palm spit at 62.6, double over 7.15 m of water and
+come down on the chalk. The last lashings on the piece of keel ahead give
+way during the double. Run across it to the first bell.
 
-At station 68 the crane lets go. Keep running. The load drops into the missing stretch
-of the quay and becomes the landing. The first crossing asks the player to trust
-something they just saw moving. The split mast asks for a jump in the middle of
-the same idea. At the bowsprit it happens at board speed.
+**104–212 · Ride a weight or swing off it.** The deck beyond 119 slides
+from side to side. Keep moving through the fruit even when the deck is at
+full extension. The near edge of this sling is at 122.74. A short tap
+at the stripe gets you there. If you want to leave a metre early, charge
+for about a quarter of a second. The next jump, from 130.5, lands on the
+weighbeam.
 
-**104–212 · Move a little, then commit.** Cross the first sling from the left at
-119. Take its far edge at 128.6. Skirt the weight on the right to spin through
-four cases and check the ascending sling. Jump from the stripe at 153.5 as the
-sling nears bottom. Get off at 164.1 on the way up.
+- On the right, spin through the stack and check the rising sling. If it's
+  too high, wait on the rock. Jump from 153.5 as it comes down. Stand near
+  the centre of the deck, then start running before the top of the stroke.
+  Release Jump at the red stripe to reach the high walk.
+- On the left, climb onto the weight or run round it. Cut across to the
+  cases to collect them and follow the fruit back left. The knot on the
+  sounding line rises as the load on the right descends. Double for a high
+  catch. Climb on the swing and jump towards the net at 166.94. A high
+  release can clear the web entirely.
 
-On the left you can jump up onto the weight. Its timber cap starts at
-137.81, stands 1.87 m above the deck and ends 11.11 m before the launch.
-Walk off the far edge. There is time to land and charge for the rope. Both
-ways past the weight give a clear view of the fork.
+The guard on the walk covers the short line. Jump out to the rock on the
+right for a life or spin through the cases on the left. From 188.6 jump
+4.36 m across the water. The sea arch is 95 cm lower. Stay clear of the three green crates on the right.
 
-To take both lines in one pass, turn right just before stepping off the cap.
-Land one pace beyond the stack. Spin as you cross its near corner and cut
-back left along the fruit. The knot can be above your head by the time you
-reach it. Save the double for that catch.
+**212–323 · Two straight, three across.** Two red planks break away after
+you touch down. Stay straight over the second lip at 250.71 and make your
+choice on the split rock.
 
-A second trail of fruit peels left behind the weight. Follow it when the sling is
-too high. The sounding line swings between the two moving loads. Its top block
-travels on the return stroke. Jump towards the knot. If it's moving up, double
-towards it. Climb as the rope swings, jump off and double for the net at 166.94.
-A high release can take you over the net. Both approaches put you back on the
-high walk before the stevedore.
-
-Carry the angle left of the patrol, or double back for the life on the little customs boat off the
-right of the high walk. Jump at 188.6. The first green load leaves the left open.
-
-**212–323 · Choose a side.** Leave the packing floor at 229. Two loose loads put
-the next releases at 238.6 and 247. At the island you can do three different things.
-
-- A little left of centre takes you around the tie-down. The edges at 273, 282.6,
-  292.6 and 301.8 weave left, right, left, then back to the pilot house.
-- Far left, jump earlier onto the protruding red lid. The explosion takes out the
-  two ranks of boxes behind it. Keep moving through the zigzag.
-- A short right diagonal off the second red board leads to the narrow green strip.
-  Catch the standing hawser. Balance through the outside of the bend until you see
-  the pilot house beneath you. The five cases on the other side cost you this line.
+- Pass left of the anchor stone. The edges at 273, 283.86, 294.18 and 304.6
+  send you left, right, left, then back to centre.
+- Farther left, jump onto the red lid at 262. Its blast takes the two ranks
+  behind it. Keep moving into the same three planks.
+- Cut diagonally right **as you land**. Jump towards the cleat at 259.83
+  and press Grind. The taut rope over the breakers drops from 7.93 to 6.87 m.
+  Let it carry you through the throat. You can jump to it on foot.
 
 ### Grotto
 
-**0–71 · Turn into the mountain.** The port survey ends at the harbour bell. The
-first 30 m round the salt stack climb 3.4 m. At the bridge the route is almost
-horizontal on screen. The planks and two ropes share their end supports and move
-under the rider. There is fixed ground to line up the turn into the tunnel. Break
-the checkpoint before going in.
+**0–114 · Under the waterfall.** Turn right across the hanging bridge.
+The entrance doubles back until you're running down the screen. Look across
+the turn for the round stone in a wooden cradle. Small rocks come loose
+as you approach. There is time to stop at the bell and read the descent.
 
-**71–206 · Outrun the shot.** A gate goes behind you. The cannonball starts on the
-runner's track and tears four trusses free at 96, 122, 148 and 171. There are three
-waist-high remnants at 111, 137 and 159. The first two give you about three seconds
-between them at running speed. The third comes a little sooner. Each has stripes
-before it and fruit on its open side. Holding straight down the centre cuts it
-close. One short diagonal at a time leaves room to change your mind.
+**114–379 · Roll away.** From the bell, hold Down and Jump before the
+green strip at 134. The props give way at 138. The boulder you saw on
+the bend drops onto the road and tears out the shoring behind you.
 
-Stay in the turn beyond the last truss. The shot keeps going down a separate apron
-of boards, breaks them and falls into the sump. You have room to look across the
-pool before the next commitment. The bell at 206 banks the chase.
+Keep Down held between the gold markings. Add Left along the first band
+(186–203), Right along the second (253–272) and Right again on the long
+exit (333–366). Ease out of Down and continue right along the sand.
+The road winds through headings 17° either side of straight. At the end
+the road bends 78° over 72 m while the boulder takes the spit into the pool.
+The tightest radius on the escape is 39.7 m. At 30.5 m/s the board needs
+29.1 m for a full turn at maximum steering rate.
 
-**206–297 · A first sight of the Crown.** The gap in the wall and the oblique net
-line up as you approach. Jump near 218, then hold up and right to climb across the
-40° face. Higher up, aim right for a charged leap to the lookout. A walk off the
-edge can still catch the lower part of the net. There are almost 25 m of open
-landing to see the ship and the road to its hull. Take the broken yardarm at
-251.4 and 263.72, then spin the three at 282 on the way to the guns.
+**379–524 · Find the ship.** The sand slows the approach to the first
+exposed yard. Keep Right pressed and release Jump at the stripe before
+391. The net sits two cells inside the turn to meet the line of an early
+carve. Climb towards the right and jump up and over near the top. On the lookout, choose the two foot jumps from 421 and
+434.5 or the lower, sagging jib stay on the right from 409 to 446.
+Follow the light round the rock. The torn sail appears before the bow.
+The floor leads to the next bell on the sand.
 
-### Guns
+### Reef
 
-**308–516 · Pick a lane while grounded.** The board comes out after the bell at 324.
-Carve left of the first mooring and right of the next. At the first cannon strike,
-the fruit divides before takeoff. Pick a branch here. Turning hard in the air can
-start a spin. Charge across the thin bars and release before the wide bands at 401
-and 462. The two landings start at 408.4 and 470.8. On the left, three cases at 432
-trade speed for freight. On the right the rider has a shorter change back before
-the second shot. Keep right of the last mooring. Brake on the pale approach.
+**308–516 · Pick a lane on the ground.** Mount after the bell at 318,
+before the strip at 334. Turn left of the first tooth and right of the next.
+A stalactite punches through the reef and a broken mast follows on the
+second crossing. Choose either branch of fruit **before** you take off.
+Steering hard in flight can start a spin. Charge through the thin bars and
+release before the wide bands at 401 and 462. The first jump crosses
+10.6 m of water to 411.6. The outside of the second jump spans 11.9 m
+to 473.9. Collect the three cases on the left at 432 and aim diagonally
+back towards the tongue of rock at 472.56. Head right for a straighter run.
 
-**516–560 · Board wherever you land.** The sand, ramp and brass cheeks take the
-width of the approach into three climbs. The long starboard shrouds rise straight
-to the top. In the middle, a short web feeds a moving pilot ladder. The port web
-reaches a second web and the cases on the left of the hatch. The casing drops out
-of sight as you climb. On the far side, follow the curve and the white edge into
-the cutaway. The whole landing stays wide until the two sides converge.
-
+**516–560 · Board the wreck.** The sand, ramp and brass cheeks take the
+full width of the approach into three climbs. The long starboard shroud
+rises straight to the top. In the middle a short web feeds a moving pilot
+ladder. The port web reaches a second web and the cases on the left of
+the hatch. The casing falls away as you climb. On the far side follow
+the white edge round into the cutaway.
 
 ### Hold
 
@@ -240,7 +239,7 @@ the other side, cross behind the guard and jump onto the red lid in the first
 row. You can also slide or stomp the guard. A spin into his shield shoves you
 back. The court widens here to give you room to try again.
 
-**104–195 · Rigging over the dry dock.** The first catch at 118.54 serves both
+**104–195 · Rigging over the broken stern.** The first catch at 118.54 serves both
 routes. As the fruit divides you can see a third net on the right, higher than
 the timber straight ahead. The little ladder between the webs moves. There's
 no floor under it. The two static beams hang from the outside posts, keeping
@@ -252,8 +251,9 @@ the view down each deck open as the camera passes between them.
   ridges at 157.3 and 172.29. The second trough has 8.44 m of flat to the first
   one's 5.86. Carve left through it to hit five cases on the way out.
 - From the first net, take two sideways leaps across the ladder to the high
-  shroud. Follow the sloping sail to the green strip at 135.5. Take the windward
-  stay out over the gunwale. The two green cases on its collar sit level with
+  shroud. Hold Jump and a direction on the sail before the strip at 135.5.
+  The windward stay rises over the bow of the first barge. Ride down
+  the far side to set up the jump. The two green cases on its collar sit level with
   the middle of the line. Ollie at 160, clear the collar, catch the same stay
   with a fresh grind and ride back to the centre. The bell is on the common deck.
 - **Cut back into the barges.** Catch the stay with **E** as the board reaches
@@ -264,24 +264,25 @@ the view down each deck open as the camera passes between them.
   to set this up. Grind a little early and you'll get the outer deck edge.
   It has the same three marks. You can make the same jump from there.
 
-Aim for the first or second binding if you want to keep moving. Of 42
-releases from the two lines, all 16 over the marks led to both transfers.
-Late landings sometimes needed an extra trip up the wall. At the extremes,
-three early jumps off the rim fell short. Two releases beyond 143.8 on the
-stay carried over the first ridge into the next trough.
+The red bindings at 137.9, 139.1 and 140.3 mark the cutback from both
+grinds. The green strip supplies 14.6 m/s. From the stay, a jump over
+the bindings reaches the flat between 148.6 and 154.46 with enough
+speed to carry into the first transfer. Releasing late can send the
+rider into the rising wall and back through the trough.
 
-**195–324 · The last mast.** Cutting the cradle at 201 lets the stays part.
-Carve right of the windlass while the spar falls away from you. All 45 m settle
-onto the line between 251 and 296. Hold straight until the fourth band and begin
+**195–324 · The last mast.** Mount coming out of the bell if you are on foot.
+At 201 the stays part. If you release Jump as you cross the strip, land the
+ollie before steering right of the windlass at 237. Hold Jump for a longer
+carve. The spar tips away from you and settles between 251 and 296. Hold straight until the fourth band and begin
 the turn left of the broken bowsprit. Going over the spar at speed solves the
-same problem as walking over the first fallen load on the quay.
+same problem as walking over the first fallen load on the beach.
 
-**324–523 · Steer on the banks.** The first six shots march along the high side
+**324–523 · Steer on the banks.** The first six cases march along the high side
 of the turn. Pass the low stump on its right. Above it you can see the tow line
 at 372. The tow takes you across the wash, then curls down to the inside of the
 opposite bank at 472. To stay on the road, hit the six in a row, load the jump
 between the thin bars and release before the stripe at 420. The far bank starts
-at 433. The next six shots follow the opposite edge. Steer left of the last post.
+at 433. The next six cases follow the opposite edge. Steer left of the last post.
 
 **523–697 · Come ashore.** Keep left through the four cases. The next jump
 has no kicker. Use the same shortening intervals on the ground to release
@@ -294,8 +295,6 @@ Pass left of the treasury guard. The green switch on the left is just in reach
 of a spin from the clear lane. A collector will want the five cases to the
 right first. Spin back through the switch to destroy the green crates left
 elsewhere on the route. The doors open onto the gate at 697.
-
-
 
 ## Where the time goes
 
@@ -351,7 +350,7 @@ and around the spillway. The first jump afterwards catches the diagonal net.
 
 ## Playing the edits back
 
-Follow the bend on the quay and watch the sounding line swing back. As you
+Follow the bend off the beach and watch the sounding line swing back. As you
 climb the first web, the camera tracks a little to starboard to see past
 the loose rope. The bearing, pitch and lens stay the same. The move eases
 in and out over 8.5 m.
@@ -360,8 +359,8 @@ Four stretches change the viewing angle.
 
 | Where | What should stay in shot | When it gives the view back |
 | --- | --- | --- |
-| The sluice | The runner, the shot closing behind and the open side of each broken truss. | The shot runs straight on into the sump as the player turns. |
-| The lookout | The top of the net, the landing on the right and the sail beyond it. | Before the first board descent. |
+| The sluice | The skater, the boulder coming through the timber and the gold on the inside of the next turn. | The boulder takes the spit as the player turns. |
+| The lookout | The last stretch of rope, the landing on the right and the sail through the rock. | Before the first board descent. |
 | The cutaway | The near edge of the floor, the next catch and the trough beyond each crest. Look for the crystal above the descending yards on the way up the hoist. | The sloping yard leads down to the chart room. The side of the hull ends here. |
 | The gaff | Look down the length of the stay far enough to see the green collar. The barges below share this view. | The stay and the second pipe both lead to the same bell. |
 
@@ -374,14 +373,15 @@ the only landing away.
 ### Continuous runs
 
 Run the following from the root. Use a fresh filename for each recording. To
-watch it, open the greybox and drop the JSON on the game once the quay loads.
+watch it, open the greybox and drop the JSON on the game once the beach loads.
 
 ```sh
 node tools/merchant-wreck-greybox/play.mjs --keys
 node tools/merchant-wreck-greybox/play.mjs --rigging --keys
 node tools/merchant-wreck-greybox/play.mjs --collect --measure --record=/tmp/wreck-cargo.json
 node tools/merchant-wreck-greybox/play.mjs --rigging --record=/tmp/wreck-high.json
-node tools/merchant-wreck-greybox/play.mjs --crossover --record=/tmp/wreck-weave.json
+node tools/merchant-wreck-greybox/play.mjs --crossover --keys --record=/tmp/wreck-weave.json
+node tools/merchant-wreck-greybox/play.mjs --ride-out
 node tools/merchant-wreck-greybox/play.mjs --collect --rigging --record=/tmp/wreck-five.json
 node tools/merchant-wreck-greybox/play.mjs --collect --retries
 node tools/merchant-wreck-greybox/play.mjs --recover
@@ -448,7 +448,8 @@ the full runs. Most load just the area under review. The tests measure a
 particular line through the section. They don't assume that any input works.
 
 ```sh
-node tools/merchant-wreck-greybox/approaches.mjs --sounding --bore --breach
+node tools/merchant-wreck-greybox/approaches.mjs --sounding --hawser
+node tools/merchant-wreck-greybox/approaches.mjs --bore --carve --lookout --breach
 node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crown --gaff
 ```
 
@@ -456,9 +457,11 @@ node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crow
 | --- | --- |
 | `--lifts` | One continuous interval for a clean landing on each of the up sling and royal hoist. |
 | `--sounding` | Jump to the swinging counterweight from the deck and via the weight. Check both landings, the catch and the exit over the net. |
-| `--hawser` | A keyboard approach to the first grind from either side. |
-| `--bore` | Hesitate for up to 36 ticks and get away with a keyboard or stick. Then stand still and let the shot catch you. |
-| `--net` and `--fruit` | Cross the gun road from the bell. Follow the fruit on both sides to the breach. |
+| `--hawser` | Land on the split rock. Vary when you turn, how long you hold the diagonal and how early you left the previous board. |
+| `--bore` | Check the visible cradle, cross the strip on foot, brake after launch, then escape from three starting lines on both stick and keys. |
+| `--lookout` | Jump up and over the net from three approaches on foot and on the board. Try Up and both diagonals, including the recorded release heights and holds. |
+| `--carve` | Follow the three gold bands on keys without correcting the heading. Shift the steering by up to three metres early or late and jump to the net. |
+| `--net` and `--fruit` | Cross the reef from the bell. Follow the fruit on both sides to the breach. |
 | `--breach` | Land across the breadth of the bow at two points in the ladder's swing. |
 | `--tackles` | Take both swings. Miss them deliberately and climb back from the torn sail. |
 | `--chain` and `--yard` | Vary the start under the three weights and the crossing of the last moving yard. |
@@ -468,14 +471,14 @@ node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crow
 | `--crown` | Reverse direction twice above the hoist. Take the bell rope, crystal and pennant on successive lift cycles. |
 | `--shields` | Hit the face and both flanks of each shield. Look for space to recover after a shove. |
 | `--gaff` | Reach the high shroud, then clear the collar. Try both transfers from the stay and the rim at six ladder phases each. |
-| `--spar` and `--kicker` | Walk or charge past the windlass and stump. Follow the fruit to the bank and vary the launch after the six cases. |
+| `--spar` and `--kicker` | Mount at the bell. Coast or charge past the windlass and stump. Follow the fruit to the bank and vary the launch after the six cases. |
 | `--lighter` and `--tally` | Steer onto the last lighter and into the cargo turn. Run right past the switch or clip it with a spin. |
 
 ## Keeping an edit
 
 Edit `src/levels/merchant-wreck-greybox.json` directly or save from the level
-editor. Groups 1–14 follow the old route and its bells. Groups 15–17 cover
-the detour from the packing floor to the bar. The harbour and the ship have
+editor. Groups 1–14 follow the beach, reef, ship and escape. Groups 15–17 cover
+the tunnel between the strand and the reef. The island and the ship have
 their own groups. The campaign level and both versions of the Ledger are
 separate files. An older uncoloured copy in storage has its own entry under
 **Old The Merchant Wreck**.
