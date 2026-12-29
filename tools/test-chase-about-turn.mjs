@@ -1,6 +1,7 @@
 // In a boulder chase a slow bump can stop the rider and turn him round. With the stick still pointing ahead and Jump held
 // his board has to pivot under him and go: standing there, he would only wait for the boulder. Old recordings keep the old rule.
 import assert from 'node:assert/strict';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   const { Level } = await server.ssrLoadModule('/src/level.ts'), { setGeometryReplayPolicy, GEOMETRY_POLICY } = await server.ssrLoadModule('/src/footMovementPolicy.ts'); stock.dispose(); player.endlessDeaths = true;
@@ -22,5 +23,12 @@ await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   const fenced = { ...open, components: [...open.components, { t: 'wallpath', p: [0, 0, 0], pts: [[5, 12], [5, -400]], w: .6, rise: 60, invisible: true, containment: true }] };
   const brush = policy => { setGeometryReplayPolicy(policy); const level = new Level(scene, { id: 'border', name: 'Border', data: fenced }); player.respawn(level, true, false); let low = Infinity, met = false; for (let i = 0; i < 260; i++) { const f = player.inputBasis(level), q = Math.hypot(f.x, f.z) || 1; player.camDir.set(f.x / q, 0, f.z / q); player.step(1 / 60, makeInput({ moveX: i > 60 ? -.3 : 0, moveY: -.95, jumpHeld: true, jumpPressed: i === 0 }), level); level.update(1 / 60); met ||= player.pos.x > 4; if (met) low = Math.min(low, player.speed); } const end = player.speed; level.dispose(); setGeometryReplayPolicy(GEOMETRY_POLICY); return { met, low, end }; };
   const before = brush(GEOMETRY_POLICY - 1), after = brush(GEOMETRY_POLICY); assert.ok(before.met && after.met && before.end < 12 && after.low > 16 && after.end > 22, `along the border: ${JSON.stringify([before, after])}`);
-  console.log('about turn: a rider whom a bump had turned round goes on ahead; one who brakes stands still; the border of a chase leads him on');
+  // In a side view the chase's own lens hands the stick on as it stands in the picture: a step he runs against takes him up. Read along the road he would only stand there.
+  const { BoulderChaseCamera } = await server.ssrLoadModule('/src/boulderChase.ts'), lens = new PerspectiveCamera(50, 16 / 9, .1, 900);
+  const stepped = { ...side, boulderChase: { ...side.boulderChase, shots: [{ at: x(0), distance: 40, orbit: -90 }, { at: x(300), distance: 40, orbit: -90 }] }, components: [...side.components, { t: 'platform', p: [40, .8, 0], s: [40, 1.6, 14] }] };
+  const climb = picture => { const level = new Level(scene, { id: 'step', name: 'Step', data: stepped }), rig = new BoulderChaseCamera(), course = level.boulder.course; player.respawn(level, true, false, { position: new Vector3(12, .1, 0), heading: new Vector3(1, 0, 0) });
+    for (let i = 0; i < 240; i++) { rig.update(lens, course, player.pos, player.speed, 1 / 60, i === 0, null, picture && level.zoneAt(player.pos.x, player.pos.z)?.line === true); player.camDir.copy(rig.control); player.step(1 / 60, makeInput({ moveX: 1 }), level); level.update(1 / 60); } const end = player.pos.toArray().map(v => +v.toFixed(2)); level.dispose(); return { end, control: rig.control.toArray().map(v => +v.toFixed(3)) }; };
+  const picture = climb(true), road = climb(false); assert.deepEqual(picture.control.map(v => v + 0), [0, 0, -1], 'the picture of a side view looks along -Z'); assert.ok(Math.abs(road.control[0] + 1) < .001, 'elsewhere the stick keeps the axis of the road');
+  assert.ok(picture.end[0] > 24 && picture.end[1] > 1.5, `running to the right takes him up the step (${picture.end})`); assert.ok(road.end[0] < 20, `the axis of the road left him standing (${road.end})`);
+  console.log('about turn: a rider whom a bump had turned round goes on ahead; one who brakes stands still; the border of a chase leads him on; in a side view he pulls himself up to where the picture says');
 });

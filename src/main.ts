@@ -4565,7 +4565,8 @@ function updateBaseCamera(dt: number): void {
     cameraLook.reset();
   }
   if(level.boulder?.course&&chaseFilms){
-    boulderChaseCamera.update(camera,level.boulder.course,subject,player.cameraSkateSpeed,dt,snapped,player.cameraPoseBounds);
+    boulderChaseCamera.update(camera,level.boulder.course,subject,player.cameraSkateSpeed,dt,snapped,player.cameraPoseBounds,
+      level.zoneAt(subject.x,subject.z)?.line===true);
     camControlDir.copy(boulderChaseCamera.control);prevPlayerPos.copy(subject);return;
   }
   if (roadFilms && level.downhillRoad) {

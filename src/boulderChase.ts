@@ -594,7 +594,10 @@ export class BoulderChase {
 }
 
 /** Ahead-of-runner camera. Its horizontal frame comes from the route, so
- * lateral route selection never flips the shot or changes the input basis. */
+ * lateral route selection never flips the shot or changes the input basis.
+ * In a side view (`sideView`) the stick is read in the picture instead, as
+ * under the ordinary side camera: a grip, a wall kick or a ladder is pushed
+ * to where it stands on the screen. */
 export class BoulderChaseCamera {
   private readonly forward=new THREE.Vector3(0,0,-1);
   private readonly origin=new THREE.Vector3();
@@ -605,7 +608,7 @@ export class BoulderChaseCamera {
   readonly control=new THREE.Vector3();
 
   update(camera:THREE.PerspectiveCamera,chase:BoulderChase,subject:THREE.Vector3,speed:number,
-    dt:number,snap:boolean,bounds?:THREE.Box3|null):void {
+    dt:number,snap:boolean,bounds?:THREE.Box3|null,sideView=false):void {
     const tunnel=chase.data.cameraMode==='tunnel',s=chase.project(subject);
     // An authored camera floor also carries a shot over ledges and rollers that the stone bounds across.
     const floorPath=tunnel||!!chase.data.shots&&!!chase.data.cameraPath;
@@ -614,7 +617,7 @@ export class BoulderChaseCamera {
     sample(s+(tunnel?10:18),this.ahead);sample(s-(tunnel?4:8),this.look);
     this.ahead.sub(this.look).setY(0).normalize();
     this.forward.lerp(this.ahead,snap?1:1-Math.exp(-5*dt)).normalize();
-    this.control.copy(this.forward).negate();
+    if(sideView)this.control.set(0,0,-1);else this.control.copy(this.forward).negate();
     const narrow=Math.max(0,1.35-camera.aspect),shot=chase.shotAt(s);
     if(shot){this.film(camera,shot,subject,floor,narrow,dt,snap,bounds);return;}
     const refuge=chase.shelterCameraWeight(s),release=chase.releaseCameraWeight;
