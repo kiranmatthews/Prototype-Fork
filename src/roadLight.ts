@@ -19,11 +19,13 @@ export interface LightKey {
   rain?: number;
   /** How often it lightens by itself, far off and without a stroke: 0 never (default), 1 about every five seconds. */
   distant?: number;
+  /** A soft light that goes with the rider, 0 to 1 (default 0): for places that are as dark behind him as he is. */
+  rider?: number;
 }
 const COLORS = ['fogColor', 'ambientSky', 'ambientGround', 'sunColor', 'fillColor', 'flashColor'] as const;
-const NUMBERS = ['fogNear', 'fogFar', 'ambientIntensity', 'sunIntensity', 'fillIntensity', 'sky', 'rain', 'distant'] as const;
-const OWN = { sky: { min: 0, max: 3 }, rain: { min: 0, max: 1 }, distant: { min: 0, max: 1 } };
-const OWN_DEFAULTS = { sky: 1, rain: 1, distant: 0 }, FLASH_COLOR = '#6c70c6';
+const NUMBERS = ['fogNear', 'fogFar', 'ambientIntensity', 'sunIntensity', 'fillIntensity', 'sky', 'rain', 'distant', 'rider'] as const;
+const OWN = { sky: { min: 0, max: 3 }, rain: { min: 0, max: 1 }, distant: { min: 0, max: 1 }, rider: { min: 0, max: 1 } };
+const OWN_DEFAULTS = { sky: 1, rain: 1, distant: 0, rider: 0 }, FLASH_COLOR = '#6c70c6';
 
 /** Its place on the road is checked by the chase. */
 export function validLightKey(value: unknown): value is LightKey {
@@ -43,6 +45,8 @@ type Look = Record<typeof COLORS[number], THREE.Color> & Record<typeof NUMBERS[n
 export interface RoadLightRig {
   hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight; fill: THREE.DirectionalLight; fog: THREE.Fog | null;
   background?: THREE.Color; haze?: THREE.Color;
+  /** The light that goes with the rider. It is in the scene only where a key asks for it (`lightsRider`). */
+  rider?: THREE.PointLight;
   /** Brightness of the sky, the colour lightning adds to it, and a glow in its clouds towards an azimuth. */
   sky(brightness: number, flash: THREE.Color, amount: number, glow: number, azimuth: number): void;
   /** A far roll of thunder. */
@@ -65,6 +69,7 @@ export class RoadLight {
     for (const name of NUMBERS) look[name] = key[name] ?? (name in OWN_DEFAULTS ? OWN_DEFAULTS[name as keyof typeof OWN_DEFAULTS] : this.base[name as 'fogNear']);
     return look;
   }
+  get lightsRider(): boolean { return this.keys.some(key => key.look.rider > 0); }
   /** The look at a station of the road, before any lightning. */
   at(station: number): Look {
     const { keys, now } = this; if (!keys.length) return now;
@@ -77,13 +82,15 @@ export class RoadLight {
   /** Share of the level's rain here. */
   get rain(): number { return this.now.rain; }
 
-  update(station: number, flash: number, lens: THREE.Camera, dt: number): void {
+  update(station: number, flash: number, lens: THREE.Camera, dt: number, at?: THREE.Vector3): void {
     const look = this.at(station), { hemi, sun, fill, fog, background, haze } = this.rig, f = THREE.MathUtils.clamp(flash, 0, 1);
     hemi.color.copy(look.ambientSky).lerp(ABOVE, f * .7); hemi.groundColor.copy(look.ambientGround).lerp(BELOW, f * .5); hemi.intensity = look.ambientIntensity + f * .55;
     sun.color.copy(look.sunColor).lerp(STROKE, f * .85); sun.intensity = look.sunIntensity + f * .95;
     fill.color.copy(look.fillColor); fill.intensity = look.fillIntensity * (1 + f);
     for (const colour of [fog?.color, background, haze]) colour?.copy(look.fogColor).lerp(look.flashColor, f * .85);
     if (fog) { fog.near = look.fogNear; fog.far = look.fogFar; }
+    // (between him and the lens, and over his head: it falls on the side of him that is seen)
+    if (this.rig.rider && at) { this.rig.rider.intensity = 34 * look.rider; this.rig.rider.position.copy(lens.position).sub(at).setY(0).setLength(2.8).add(at).y += 3; }
     if (f > 0) { this.glowAge = 9; this.next = Math.max(this.next, this.clock + 1.2); } // one light at a time
     const glow = this.distance(look.distant, lens, dt);
     // The air and the clouds take most of it, and never turn white: that is kept for the stroke itself.

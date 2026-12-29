@@ -25032,9 +25032,9 @@ export class Player {
       const heading=this.axisF.x*contact.nx+this.axisF.z*contact.nz;
       if (heading<0 && this.speed>0) {
         this.speed*=Math.sqrt(Math.max(0,1-heading*heading));
-        // On a first-steps course it turns the board along itself as well. Whoever steers into it goes on
-        // beside it: elsewhere a thumb held a little to one side grinds him to a halt against it.
-        if (level.gentle && this.freeSkate && !this.isBailing && heading>-.999) {
+        // On a first-steps course, and with a boulder behind him, it turns the board along itself as well. Whoever steers
+        // or flies into it goes on beside it: elsewhere a thumb held a little to one side grinds him to a halt against it.
+        if ((level.gentle || level.boulder?.course && !legacyStoodBoardReplay()) && this.freeSkate && !this.isBailing && heading>-.999) {
           this.axisF.set(this.axisF.x-contact.nx*heading,0,this.axisF.z-contact.nz*heading).normalize();
           this.axisL.set(this.axisF.z,0,-this.axisF.x);
         }
