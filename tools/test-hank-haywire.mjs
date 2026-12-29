@@ -186,8 +186,13 @@ if (part('stops')) await runtime(g => {
     go(3); const fly = pilot('good', 9), at = { t: 0 }; while (!is() && at.t < 60) flown(g, fly, at); assert.ok(is(), when); warp(-1); stands(2, when);
   }
   console.log('stops: K and L from the swing, from the ground, as he is thrown and from the pole');
-  // The last act from its own start, to the results.
-  go(3); const fly = pilot('good', 9), at = { t: 0 }; while (p.state !== 'finished' && at.t < 60) flown(g, fly, at); assert.equal(p.state, 'finished', JSON.stringify(boss.diagnostics)); console.log(`stops: the last act alone in ${at.t.toFixed(1)} s`);
+  // The last act from its own start, to the results. Whatever he still holds as Hank lets go of him, he comes down on his board and rolls up to the pole.
+  let quick = 99; for (const [hand, seed, held] of [['good', 9, {}], ['good', 1, { moveX: 1, jumpHeld: true }], ['novice', 1, { moveX: -1, spinHeld: true, grabHeld: true }], ['learned', 4, { moveX: 1, moveY: -1, grindHeld: true }]]) {
+    go(3); const fly = pilot(hand, seed), at = { t: 0 }; while (!fight.gone && at.t < 90) flown(g, fly, at); assert.ok(fight.gone, JSON.stringify(boss.diagnostics));
+    while (p.state !== 'finished' && at.t < 100) { assert.ok(!p.isBailing && p.freeSkate, `${hand} ${seed}: off his board ${fight.thrown.toFixed(1)} s after the throw`); g.step(held); at.t += STEP; }
+    assert.equal(p.state, 'finished', JSON.stringify(boss.diagnostics)); const { pole } = boss.stage, z = p.pos.z - pole.z, x = pole.x - p.pos.x; assert.ok(z > .5 && z < 2.5 && x > 3 && x < 5, `${hand} ${seed}: he stands ${z.toFixed(1)} m short of the pole and ${x.toFixed(1)} beside it`); quick = Math.min(quick, at.t);
+  }
+  console.log(`stops: the last act alone in ${quick.toFixed(1)} s, and he rolls up to the pole on his board whatever he holds`);
 });
 
 if (part('deaths')) await runtime(g => {

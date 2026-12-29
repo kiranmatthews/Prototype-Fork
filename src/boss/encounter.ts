@@ -31,7 +31,7 @@ export interface EncounterKite {
   readonly sail: KiteSail | null;
   /** It has let go of him: from here on he is on his own feet, as at the end of any course. (No canopy is seen to leave if none was on the lines.) */
   readonly gone: boolean;
-  /** ...or on his board, with the way he had, to ride the end of it out. */
+  /** ...or on his board, with the way he had, and it is the fight that rides him out: what the player holds is put aside till the results. */
   readonly rides?: boolean;
 }
 

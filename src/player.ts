@@ -1435,6 +1435,9 @@ const SIDE_WORST = new THREE.Vector3();
 const SIDE_DRAWN = { reach: 2, release: 4 } as const;
 const BAIL_TARGET = new THREE.Vector3();
 const NO_JOINTS: readonly THREE.Object3D[] = [];
+/** Nothing held and nothing pressed. */
+const THUMBS_OFF = { moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false, jumpReleased: false, grindHeld: false, grindPressed: false, spinHeld: false, spinPressed: false, spinDirection: undefined,
+  grabHeld: false, grabPressed: false, grabDirection: undefined, transferHeld: false, transferPressed: false, brakeHeld: false } as const;
 /** What a fight under the kite ends him with, by what did it (`KiteFates`). */
 const FATES: Partial<Record<WipeoutCause, KiteFate>> = { lightning: 'shock', blast: 'smashed', crush: 'bale' };
 const BAIL_DELTA = new THREE.Vector3();
@@ -7611,6 +7614,8 @@ export class Player {
       input = { ...input, grabHeld: true, grabPressed: false, jumpHeld: false,
         jumpPressed: false, jumpReleased: false } as Input;
     }
+    // A fight that has let go of him on his board rides him in itself: what he still has pressed was meant for the swing, and would turn him over in the air.
+    if (level.boss?.kite?.gone && level.boss.kite.rides) input = { ...input, ...THUMBS_OFF } as Input;
     // Deform the rideable grid before contact so feet and pixels use the same facets.
     level.vortex?.update(dt, this.pos.z, this.renderPosition);
     // (the wall plant's picture is on him only between steps: the game reads and moves the pose under it)

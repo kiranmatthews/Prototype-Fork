@@ -1,6 +1,6 @@
 # The Last Straw: Hank Haywire (Grey Box)
 
-Open it with `?playtest&level=the-last-straw`, or from Maynard Quay on the Island Map. `K` and `L` step through its four starts. Check: `npm run check:hank-haywire` (or one part at a time: `rules`, `hands`, `fight`, `stops`, `verbs`, `look`), and `node tools/test-hank-rig.mjs` for the rigs.
+Open it with `?playtest&level=the-last-straw`, or from Maynard Quay on the Island Map. `K` and `L` step through its four starts. Check: `npm run check:hank-haywire` (or one part at a time: `rules`, `hands`, `fight`, `stops`, `deaths`, `verbs`, `look`), and `node tools/test-hank-rig.mjs` for the rigs.
 
 Two kites over the wheat at Mayfield, and somebody hanging from each. Hank is a scarecrow, a head taller than the rider. Every one of his ten points is taken by swinging into him.
 
@@ -50,6 +50,7 @@ Keep red and green off everything else, grass and shirts included.
 | `src/boss/hankKite.ts`, `hankCrows.ts`, `hankThrows.ts` | His kite and all that is wire, the crows, what is thrown and rolled |
 | `src/boss/mayfield.ts` | The land, the sky and the light |
 | `src/boss/hankFx.ts`, `kiteFx.ts` | The marks, the green sight, straw and dust |
+| `src/boss/hankRelics.ts` | What each end leaves on the rider: a pumpkin over his head, current, soot and smoke |
 | `src/boss/hankVoice.ts` | What is heard |
 | `src/kiteRoute.ts` (`KitePendulum`) | The swing itself. Nothing but an encounter can ask for it, and the kite's own courses fly as they did |
 
