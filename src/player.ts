@@ -8657,20 +8657,15 @@ export class Player {
     // picture. Let the stick roll from Right (or Left) to Up at any point
     // on the curve. Keep analogue magnitude, roll-back and braking. The
     // ordinary lane still steers the wheels and the feet, with no yaw snap.
-    if (level.laneTurns?.length && level.laneActive && !zone && !chaseMode &&
+    if (level.laneTurns?.length && !zone &&
         input.moveX && this.grounded && this.state === 'ride' && !this.isBailing &&
         !this.manualing && !tightropeOwnsAxes && !this.swimming && !this.carryingPaddleboard) {
-      for (const turn of level.laneTurns) {
-        const { x, z } = this.pos;
-        if (x < turn.xMin || x > turn.xMax || z < turn.zMin || z > turn.zMax) continue;
-        const along = turn.dir === 'E' ? input.moveX : -input.moveX;
-        if (along * input.moveY >= 0) {
-          const drive = Math.sign(along) * Math.min(1, Math.hypot(along, input.moveY));
-          // Both the mount and the carve sample rawInput. Trick commands
-          // above have already seen the original screen directions.
-          this.rawInput = input = { ...input, moveX: 0, moveY: drive } as Input;
-        }
-        break;
+      const along = input.moveX * this.laneTurnSign(level);
+      if (along && along * input.moveY >= 0) {
+        const drive = Math.sign(along) * Math.min(1, Math.hypot(along, input.moveY));
+        // Both the mount and the carve sample rawInput. Trick commands
+        // above have already seen the original screen directions.
+        this.rawInput = input = { ...input, moveX: 0, moveY: drive } as Input;
       }
     }
     const wantDir = zone ? zone.dir : 'S';
@@ -20080,6 +20075,10 @@ export class Player {
       this.completeGrindosaurusRun(rail, level);
       const perfect = this.perfectGrindRun(rail, level);
       this.exitGrind(2.5, level);
+      // Carry the bend's forward input through the small run-off pop.
+      // An ollie off the rail still turns freely.
+      const turn = this.laneTurnSign(level);
+      if (turn * this.axisF.x > .3 && !level.zoneAt(this.pos.x, this.pos.z)) this.grindExitLine = turn;
       if (rail.hopsTo) this.lineOverT = LINE_OVER;
       if (perfect) this.applyPerfectGrind();
       return;
@@ -20788,6 +20787,17 @@ export class Player {
     const wz = (camera.z * y + camera.x * x) * scale;
     const side = (wx * t.z - wz * t.x) / length;
     return Math.abs(side) > 0.3 ? side : 0;
+  }
+
+  private laneTurnSign(level: Level): number {
+    if (!level.laneTurns?.length || !level.laneActive) return 0;
+    if ((level.skatepark || TUNING.chaseCam > .5) && !level.boulder) return 0;
+    const { x, z } = this.pos;
+    for (const turn of level.laneTurns) {
+      if (x >= turn.xMin && x <= turn.xMax && z >= turn.zMin && z <= turn.zMax)
+        return turn.dir === 'E' ? 1 : -1;
+    }
+    return 0;
   }
 
   private exitGrind(vVel: number, level?: Level, lateral = 0, ollie = false): void {
