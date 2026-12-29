@@ -72,7 +72,8 @@ const FIELD = grown([limb([[0, 34], [0, 8]], 13), limb([[-6, 4], [-32, 14], [-50
 const LIP = edgeOf(FIELD, [-80, -90, 80, 60]);                                                                              // the one closed line round them
 ```
 
-A limb is a line with half its width. `grown` rounds every inner corner where two of them meet, so a wall of any depth can hang under the lip.
+A limb is a line with half its width. `grown` rounds every inner corner where two of them meet, so no inner corner of the wall under it folds over itself. Round the tip of
+an arm the wall may be no deeper than half the arm's width less 2 m.
 `without(whole, gone)` takes a piece out. The lip is an ordinary closed curve: give it to `shore` and to the deck round it.
 
 `piecesOf(field, box, { grid, thin, least, y })` gives every piece of ground a field encloses, each with the holes in it: a deck of which a fire left
@@ -104,7 +105,7 @@ z.wreck('Mast', { does: 'topples', pivot: [-44, 0, -34], from: { turn: 82 }, zon
 - What of a thing is only seen (`solid: false`) meets nobody and hurts nobody. A thing that swings, slams or topples hurts with what is felt of it.
 - **What is loose must look loose**: boards of its own, crooked, pale. A sound deck is one flat surface with its boards painted on.
 - **Give it the time it needs.** At 12 m/s he crosses 6 m in half a second. `hold` says who gets over: a span of 15 m with .5 lets a rider at 28 across and drops one at 12.
-- Whatever falls into needs a way out, as every place does. Nobody is ever put back on what may be gone.
+- Whatever one falls into needs a way out, as every place does. Nobody is ever put back on what may be gone.
 - An upright edge of more than .25 m stops a board here too: a carousel's floor lies .2 m or less over the deck round it.
 - Everything runs on the level's fixed steps and by nothing else: the same ride breaks the same boards. A new start puts all of it back.
 - `tools/toon-wreck-yard.ts` has one of each, `npm run check:toon-wrecks` rides them.
@@ -206,7 +207,7 @@ Measured on the real `Player` and `Level`.
 | Side of a slope | Seen only (`solid: false`), or leaned out by 12° or more: see below |
 | Landing zones | No grind line within 2 m of where people land without grinding |
 | Rail or ledge | Caught from up to 1.7 m to the side. 12 to 15 m of clear ground behind its end |
-| Ledge under a metre wide that climbs | Lean its sides out wherever its top rises by more than 6°: upright they stop whoever rides on top of it |
+| Ledge under a metre wide that climbs | Lean its sides out wherever its top rises: upright they stop whoever rides on top of it, from 4° on |
 | Pad to land on | 3 m wide or more |
 | Upright wall ahead | Met at more than 50° he falls from about 22 m/s |
 | Deck across a lip | Less than 0.6 m over the coping it takes a slow rider through: stand an unseen plank before the lip, or lay it 1 m over it |
@@ -241,7 +242,7 @@ to 22 m is landed. Turning right round takes 7 m of width at 12, 11 at 16, 17 at
 ## Limits
 
 One mesh holds 4,096 corners and 4,096 triangles; the plan cuts larger ones by itself. A triangle costs about 30 characters of
-level data; `tools/check-toon-park.mjs` complains from 6 million characters, 4,000 parts and 275,000 triangles (copies counted), which is what Motu Beach has.  The browser keeps the owner's edited
+level data; `tools/check-toon-park.mjs` complains from 6 million characters, 4,000 parts and 275,000 triangles (copies counted). Both parks come close to the last.  The browser keeps the owner's edited
 levels packed when they do not fit (a park to about a seventh of its size), but every edit writes all of it out. Floors need few
 triangles: `spacing` 5 to 8 on the flat, 2 to 3 in bowls.
 

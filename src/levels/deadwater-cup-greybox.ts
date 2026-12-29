@@ -2,7 +2,8 @@
 //
 // A pleasure pier that was shut in the fifties, burnt from its sea end one night years ago, and has belonged to the gulls and
 // the skaters since. A plaster kraken lies in its deck with an arm round every ride. Nothing burns there now: the fire is long
-// cold. What it left gives way under a board, comes down, swings and bites, and whatever has fallen is a line from then on.
+// cold. What it left gives way under a board, comes down, swings and bites, and almost whatever has fallen is a line
+// from then on.
 //
 // It is the development slot of that park, as Motu Beach's is (src/levels/motu-beach-invitational-greybox.ts): nothing connects
 // it to the published park (src/levels/waterpark-cup.ts), and neither is ever brought in step with the other.

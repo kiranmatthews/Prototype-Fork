@@ -4,7 +4,7 @@ import { ball, block, cutout, moved, space, type Move } from '../../../parkKit/s
 import { merge, surface, tube, turned, type Surface } from '../../../parkKit/surfaces';
 import { FELT, SEEN, type Prop } from './props';
 
-// DEADWATER'S RIDES, IN PIECES: cars, tubs and beasts that came off them, whole and wrecked, and the iron they ran on.
+// DEADWATER'S RIDES, IN PIECES: cars, tubs and beasts that came off them, whole and wrecked.
 //
 // The beasts are sculpted from rows of corners: `body` lays hoops along a spine, `sewn` joins any rows. A prop is first a list of parts, so that one that fell can be the
 // same one, turned over. Lines within a shape (teeth, belly plates, the staves of a tub) are not drawn: neighbours go by two names in turn, and the ink runs between them.

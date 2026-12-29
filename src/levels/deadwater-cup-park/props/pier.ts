@@ -4,7 +4,7 @@ import { ball, beam, block, cutout, disc, moved, movedLine, ring, type Move } fr
 import { surface, tube, turned, type Surface } from '../../../parkKit/surfaces';
 import { FELT, HOME, SEEN, type Prop } from './props';
 
-// WHAT THE PARK BUILT, and what still stands about on the pier: lamps, railings, benches, booths, stalls, huts, and the things people had their picture taken with.
+// WHAT THE PARK BUILT, and what still stands about on the pier: lamps, railings, benches, booths and stalls.
 //
 // It is all of 1958 and of the sea: sea-green and white, round at its corners, a wave, a fish, a star or a shell wherever one could be had. None of it is quite upright
 // any more, and most of it has lost something. A part that comes again within a prop (a globe, a scale, a stripe) is told once with its places (`again`): that costs the

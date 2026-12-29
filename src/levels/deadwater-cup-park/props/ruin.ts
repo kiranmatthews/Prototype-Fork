@@ -193,7 +193,7 @@ export const PILE_CLUSTER: Prop = z => {
   rough(z, 'Rope end', 'loose', pipe([[.95, 1.4, .1], [1.2, .8, .3], [1.1, -.3, .4]], .08, 3)); felt(z, 'Stumps', [1.7, 5, 1.7], [0, -3, 0]);
 };
 
-// ---- THE RUIN: timber, plaster, iron --------------------------------------------------------------------------------------
+// ---- THE RUIN: timber --------------------------------------------------------------------------------------
 
 /** Charred timbers: black, silver on top. */
 const charred = (z: Zone, name: string, ...list: readonly Surface[]): void => { const [top, rest] = washed(all(...list)); rough(z, name, 'ash', top); rough(z, name, 'char', rest); };

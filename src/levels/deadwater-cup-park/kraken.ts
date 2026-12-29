@@ -701,7 +701,7 @@ function trifles(z: Zone, site: Site): void {
   site.props.stand(WEEDS, ...low.map(([x, q, way, size]): Stand => [x, bed(x, q), q, way, size]), ...high.map(([x, q, way, size]): Stand => [x, 0, q, way, size]));
 }
 
-/** WHAT BREAKS FIRST. Straight on from the start one comes over the beak and down into the long arm, and there somebody has nailed up the way to the jump: it bursts in full view, five seconds after the start. */
+/** WHAT BREAKS FIRST. Straight on from the start one comes over the beak and down into the long arm, and there somebody has nailed up the way to the jump: it bursts in full view, some six seconds after the start. */
 function shortcut(z: Zone): void {
   z.wreck('Shortcut', { does: 'smashes', speed: 6, back: 14 }, w => { nailedBoards(w, 'Shortcut', [-4.4, -3, -40], [1.8, -3, -40], 3.2, { seed: 7 }); lettered(w, 'Shortcut, letters', 'spray-red', 'CLOSED', .98, (u, v) => [-1.3 + u, -1.95 + v, -39.76], [0, 0, 1]); });
 }

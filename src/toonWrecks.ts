@@ -20,7 +20,8 @@ import { ToonBatch, type SurfaceId, type ToonPaints, type ToonPart } from './too
 // picture is drawn in the park's own paints, and what is painted by where it lies keeps its boards and its soot when it moves.
 //
 // All of it runs on the level's fixed steps and by nothing else: no chance, no clock of the screen's. A replay breaks the same boards.
-// The player tells or asks it three things as he goes: what he stands on (`stood`), what he grinds (`ground`), what he runs into (`meets`).
+// The player tells or asks it four things as he goes: what he stands on (`stood`), what he grinds (`ground`), what he runs into (`meets`), and, at rest,
+// whether something slides in under him (`comesUnder`).
 
 /** What meets him: he is knocked off his board and pushed (metres a second), or thrown up. */
 export type WreckMeeting = { kind: 'hurt'; push: THREE.Vector3 } | { kind: 'thrown'; up: number; aside: THREE.Vector3 | null };

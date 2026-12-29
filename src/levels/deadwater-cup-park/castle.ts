@@ -94,11 +94,11 @@ function walls(site: Site, z: Zone): void {
   // the hall's inside, blue; over the ways out it goes on
   const inner = (from: number, to: number, low: number): void => wallOf(z, 'Castle hall', 'castle-blue', arc(HALL, from, to, 0).map(up), low, inwards);
   inner(27.04, BACK_Q, FLOOR); inner(BACK_Q, 360 - BACK_Q, 5.9); inner(360 - BACK_Q, SOUTHWARD - GREEN_HALF, FLOOR); inner(SOUTHWARD - GREEN_HALF, SOUTHWARD + GREEN_HALF, 5.4); inner(SOUTHWARD + GREEN_HALF, 332.96, FLOOR);
-  // round the hole of the hall runs a rail, three quarters of the way
+  // round the hole of the hall runs a rail, well over half the way
   // (it ends well before the top of the Winding: whoever hops off there on to the walk must not come down on it)
   { const line = C.curve(arc(HALL + .16, 46, 272, 0).map(up).map(([x, y, q]): Point => [x, y + .5, q])); z.rail(line, { bare: true, name: 'Round the crown' });
     z.tube('Crown rail', 'rail', C.curve(line.points.filter((_, i) => i % 2 === 0 || i === line.points.length - 1)), .095, { sides: 4, solid: false });
-    for (let q = 48; q < 292; q += 40) { if (Math.abs(q - 180) < 16) continue; const p = up(spin(HALL + .16, q, 0));
+    for (const q of [48, 88, 128, 208, 248, 270]) { const p = up(spin(HALL + .16, q, 0));
       z.put('Crown rail', 'rail', beam([p[0], p[1] - .05, p[2]], [p[0], p[1] + .46, p[2]], .12, .12, false), SEEN); } }
   // on the wall runs a parapet, a ledge to grind. It ends where one has room to land, turned towards the walk; and by the north tower, where the fire had the corner, somebody has laid it on across
   // the walk: from behind
@@ -607,7 +607,7 @@ const round = (h: number, q: number, r = girth(h), out = 0): Point => her(h, (r 
 function witch(z: Zone): void {
   const LEAN = 4, foot = her(0, 0, -2.5), stand = at(-13.6, 13.5, WALLS), n = 12, away = (p: Point): XYZ => { const h = tall(p), m = her(h, 0, -2); return [p[0] - m[0], p[1] - m[1], p[2] - m[2]]; };
   z.wreck('Witch', { does: 'topples', pivot: foot, from: { turn: 90 - LEAN + PITCH, axis: [-S, 0, -S], move: [stand[0] - foot[0], stand[1] - foot[1], stand[2] - foot[2]] },
-        zone: [43.8, 11, 87, 13, 9, 9], hold: .4, seconds: 1.6, back: 40 }, w => {
+        /* (from the Exit's last landing: he sees her go, and she lies before he is in the street) */ zone: [43.8, 11, 96, 13, 9, 9], hold: .4, seconds: 1.6, back: 40 }, w => {
     const drum = (name: string, paint: string, l: readonly XY[], out = 0): void => w.put(name, paint, sheet(l.map(([h, r]) => Array.from({ length: n + 1 }, (_, i) => round(h, i / n * 360, r, out))), away));
     drum('Witch', 'castle', FIGURE.slice(0, 6)); drum('Witch', 'castle-dark', FIGURE.slice(5));
     drum('Witch hat', 'castle-roof', [[28.3, 4.55], [28.9, 4.5], [30, 2.75], [33, 1.95], [36.4, 1.02], [TIP - .3, .1]]);

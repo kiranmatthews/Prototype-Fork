@@ -14,7 +14,7 @@ import { RAD, broken, dice, plus } from './works';
 
 // THE PIER'S HEAD, the end of the world: the ballroom that burnt and is still danced in, the wheel that fell years ago, the ninth arm, and what the arm leads to, the Flying Dutchman.
 //
-// Who drops in at the start and does nothing but hold on comes over the Bite into the hall just as the arm comes down in front of him: he rides up its back, over the pit and the sea, on to the ship,
+// Who drops in at the start and does nothing but hold X comes over the Bite into the hall just as the arm comes down in front of him: he rides up its back, over the pit and the sea, on to the ship,
 // down her deck through the water and up her bow into the sky. Home he comes over her mast. Whoever crosses the hall instead goes through its floor if he is slow (he comes up again by the piece of it
 // that hangs down, or the sea throws him up), and whoever wants to race goes once round: hall, Twin, behind the clam, over the arm if it lies there, round the Skyway's mast, hall. The Skyway's wire
 // ends at the ship, and goes on.
@@ -588,7 +588,7 @@ function dutchman(z: Zone): void {
   { const bend = C.curve(row(9, (i): Point => { const a = (180 + i * 11.25) * RAD; return [10.4 + Math.cos(a) * 8.2, top + .022, -138.6 + Math.sin(a) * 6]; }));
     z.loft('Way of ply', 'ply', C.curve([[ROAD.x, top + .022, -139.2], ...bend.points.slice(1), [brink, top + .022, -144.6]]), [[2.6, 0], [-2.6, 0]], { closed: false, ...FLAT }); }
   // HER WALLS. Whoever comes over the arm at speed has twelve metres and holds on, or steers this way or that: so her weather side is one wall of ply, from the cabin's corner round to the drop and
-  // down along it, and a lower one stands on her lee side. A hull is half a pipe anyway: nobody leaves her but by her bow, or by the mast
+  // down along it, and one as high at the drop stands on her lee side. A hull is half a pipe anyway: nobody leaves her but by her bow, or by the mast
   // (no coping on them: whoever came down on one where it goes down with the drop, or flew off its end, fell)
   for (const [name, line, side2] of [['Weather wall', WEATHER, 'right'], ['Lee wall', LEE, 'left']] as const) { quarter(z, name, line, side2, p => deckAt(p[0]));
     z.face(`${name}, back`, 'new', line, (_, p) => Math.min(p[1] - .05, deckAt(p[0])), side2 === 'left' ? 'right' : 'left', SEEN); }

@@ -178,7 +178,7 @@ function rows(z: Zone, props: Props): void {
   props.stand(T.WARM, ...lit.map(([x, q, y, size]) => along(x, q - .02, 0, y, size)));
 }
 
-/** What stands on the hills and the headlands: houses, lights in houses nobody sees, scrub. */
+/** What stands on the hills and the headlands: houses, one of them lit, and scrub. */
 function hillside(props: Props): void {
   const tenth = (v: number): number => Math.round(v * 10) / 10, at = (s: number, up: number, y: number, faces: number, size: number): Stand => {
     const p = slope(s, up); return [Math.round(p[0]), tenth(p[1] + y), Math.round(p[2]), Math.round(faces), tenth(size)];

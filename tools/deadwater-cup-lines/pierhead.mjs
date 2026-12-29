@@ -1,6 +1,6 @@
 // The named lines of the pier's head (src/levels/deadwater-cup-park/pierhead.ts), as a scripted rider rides them (tools/park-rider.mjs, `rideLine`): up the ninth arm and through the sea in the Dutchman, across the
 // dance floor that falls, down into the cellar and out of it, over the balcony, round the Twin. A path is the way over the ground, [x, z] or [x, height, z]; a cue is what he does on the way.
-// (The ninth arm lies from 7.2 to 13.2 seconds after a new start, and every fifteen seconds after that: who drops in at once has it before him.)
+// (The ninth arm lies from 7.2 to 16.2 seconds after a new start, and every fifteen seconds after that: who drops in at once has it before him.)
 const START = [[0, 90], [0, 58], [0, 40], [0, 24], [-5, 8], [-9, -6], [-7.5, -15], [-6, -24], [-3, -32], [0, -40], [0, -56], [0, -67], [1.6, -75]];
 const LEAP = [[0, -49], [0, -56], [0, -67]], ARM = [[2.2, -80], [2.2, -91], [2.2, -105], [2.2, -120], [2.2, -137.6]], DROP = [[3.4, -139.4], [7, -142], [12, -143.6], [18, -144], [26, -144.2], [36, -144.4], [44, -144.6], [47.4, -144.6]];
 const HOME = [[40, -144.4], [30, -144.4], [20, -144.3], [12, -143.8], [6, -142.9], [1, -141.8], [-3, -140.4], [-6.8, -138.2], [-13.6, -129.6], [-19, -122.8], [-23.6, -116.8], [-26.6, -110]];
