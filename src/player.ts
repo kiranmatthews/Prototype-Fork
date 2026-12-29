@@ -11490,6 +11490,11 @@ export class Player {
     return this.cameraRenderBounds.translate(this.cameraRenderShift.copy(this.renderPosition).sub(this.pos));
   }
 
+  /** Wheel contact for the downhill spray on ordinary decks and banks. */
+  get roadContactNormal(): THREE.Vector3 | null {
+    return this.grounded && this.downhill?.weight && this.groundHit ? this.groundHit.normal : null;
+  }
+
   /** Surface frame at the interpolated render pose; never consumed by gameplay. */
   get loopPresentationFrame(): LoopCameraFrame | null {
     const ride = this.loopRide;

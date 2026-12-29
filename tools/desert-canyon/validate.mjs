@@ -106,7 +106,7 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
       rig.step(1/60);rig.camera.updateMatrixWorld(true);p.camDir.copy(rig.heading);
       rider.copy(p.pos);rider.y+=1.3;rider.project(rig.camera);
       assert.ok(Math.abs(rider.x)<.82&&Math.abs(rider.y)<.88&&Math.abs(rider.z)<=1,
-        'Rider lost from the shot at '+p.pos.toArray());
+        'Rider lost from the shot at '+p.pos.toArray()+', projected '+rider.toArray());
       assert.ok(!level.crates.some(c=>c.alive&&c.box.containsPoint(rig.camera.position)),
         'Camera passed through a supply stack at '+p.pos.toArray());
       if(openingOnly&&p.downhill&&level.checkpoints[0].active)break;

@@ -311,7 +311,7 @@ export interface RoadRider {
   readonly renderPosition: THREE.Vector3;
   readonly downhill: DownhillRun | null;
   readonly grounded: boolean;
-  readonly groundHit?: { readonly normal: THREE.Vector3 } | null;
+  readonly roadContactNormal?: THREE.Vector3 | null;
   /** The road under him, while he stands on one. */
   readonly loopPresentationFrame: { readonly normal: THREE.Vector3 } | null;
   /** The glove he slides on: how firmly it is down, which one, and the road under its wrist at the last step. */
@@ -370,8 +370,8 @@ export class DownhillEffects {
     if (step > 1e-5) {
       this.dust.begin(step);
       if (this.had) this.going.copy(rider.renderPosition).sub(this.was).divideScalar(dt); else this.going.set(0, 0, 0);
-      const under = rider.loopPresentationFrame ?? (rider.grounded && run.weight ? rider.groundHit : null);
-      if (under) this.normal.copy(under.normal);
+      const under = rider.loopPresentationFrame?.normal ?? rider.roadContactNormal;
+      if (under) this.normal.copy(under);
       if (run.blow.count !== this.blows) { this.blows = run.blow.count; if (this.blows) this.blow(run); }
       if (run.fall.active) this.falling(step, rider, run);
       else {

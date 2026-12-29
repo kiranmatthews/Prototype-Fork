@@ -53,6 +53,12 @@ Both descents use the width of the road at the rider's wheels. Checkpoints on
 the road restart him on the board at 14 m/s. A deep tumble fades once and costs
 one attempt, with the last Classic attempt still playable at zero reserves.
 
+Run `node tools/desert-canyon/validate.mjs` for both entries to the canyon,
+the full descent and the shoulder falls. For the cloud road, run
+`node tools/test-skystream.mjs` for the full route, `node tools/test-skystream-falls.mjs`
+for deaths and restarts, and `node tools/test-skystream-shortcuts.mjs` and
+`node tools/test-skystream-drop-camera.mjs` for the optional landings.
+
 ## Riding it
 
 Every control keeps the meaning it has in the rest of the game. Only what it does at speed is new.

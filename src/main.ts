@@ -4538,6 +4538,12 @@ function updateBaseCamera(dt: number): void {
       grounded: player.grounded, rail: player.state === 'grind', down: player.bailTimeLeft > 0, bounds: player.cameraPoseBounds,
       traffic: level.roadTraffic?.rules ?? null, crates: level.crates, shortcuts: level.fallRecoveryDrop !== undefined },
       dt, snapped, ray => level.raycastGround(ray));
+    // A launch over a crest can rise while the road ahead pitches down.
+    // Fit the pose without tilting the stick frame or moving the landing.
+    if (level.downhillRoad.data.freeSkate && !player.isBailing) {
+      cameraHeroFraming.apply(camera, player.cameraPoseBounds, dt, snapped);
+      camera.getWorldDirection(downhillCamera.aim).multiplyScalar(10).add(camera.position);
+    }
     cameraLook.step(input.lookX, input.lookY, dt);
     cameraLook.apply(camera, downhillCamera.aim);
     camControlDir.copy(downhillCamera.control);
