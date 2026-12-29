@@ -12412,7 +12412,11 @@ export class Level {
   // Flip a crate between ghost (outline) and real — both faces are kept so
   // level resets and checkpoint restores can flip it back.
   private setCratePending(c: Crate, pending: boolean): void {
-    if (c.pending !== pending) this.cartonStacksDirty = true;
+    if (c.pending !== pending) {
+      this.cartonStacksDirty = true;
+      // A switch can expose a whole grindable row without breaking a box.
+      this.crateRailsDirty = true;
+    }
     c.pending = pending;
     this.syncCrateArt(c);
     if (!c.wasOutline) return;

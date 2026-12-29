@@ -171,6 +171,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Powderkeg Peak's campaign entry has the progress key of its Maynard Quay slot, 'maynard-boss'.
   { id: 'powderkeg-peak-greybox', name: 'Powderkeg Peak (Grey Box)', parentKey: 'maynard-boss',
     bonusName: 'Bonus: Cold Storage (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/powderkeg-peak-greybox').then(module => (
       { level: module.POWDERKEG_PEAK_GREYBOX_LEVEL, bonus: module.POWDERKEG_PEAK_GREYBOX_BONUS })) },
   // Nightmare Grove's campaign entry keeps the progress key of its data name, Jungle Minefield. The
