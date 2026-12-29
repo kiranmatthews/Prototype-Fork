@@ -29,26 +29,26 @@ function pawl(b, x, y, z, w, side, color) {
   for (const e of [-1, 1]) brace(b, [x, y, z], [x - side * w, y + e * w * 0.76, z], w * 0.46, color, w * 0.15);
 }
 
-function counter(c, end, y) {
+function counter(c, end, y, thick) {
   const [x, , z] = at(end - 5, y, 2.54);
   const b = new Body('Striped valance · under the counter');
-  b.box([x, y - 3.64, z - 5.01], [9.9, 1.79, 0.12], 0, tar);
-  b.box([x, y - 1.38, z], [9.96, 2.48, 0.11], 0, post);
+  b.box([x, y - (4.55 + thick) / 2, z - 5.01], [9.9, 4.55 - thick, 0.12], 0, tar);
+  b.box([x, y - thick / 2, z], [9.96, thick - 0.18, 0.11], 0, post);
   for (let i = 0; i < 13; i++) {
     const u = x + (i - 6) * 0.76;
     const color = i % 2 ? C.ivory : C.pink;
-    b.box([u, y - 0.65, z + 0.08], [0.756, 0.85, 0.14], 0, color);
-    b.box([u, y - 1.22, z + 0.11], [0.75, 0.35, 0.16], 0, color, { taper: 0.99 });
-    b.box([u, y - 1.42, z + 0.11], [0.5, 0.24, 0.16], 0, color, { roll: 45 });
+    b.box([u, y - 0.56, z + 0.08], [0.756, 0.74, 0.14], 0, color);
+    b.box([u, y - 1.06, z + 0.11], [0.75, 0.31, 0.16], 0, color, { taper: 0.99 });
+    b.box([u, y - 1.21, z + 0.11], [0.47, 0.2, 0.16], 0, color, { roll: 45 });
   }
-  b.box([x, y - 2.62, z + 0.1], [10, 0.21, 0.24], 0, C.gold);
+  b.box([x, y - thick + 0.1, z + 0.1], [10, 0.2, 0.24], 0, C.gold);
   for (const e of [-1, 1]) {
-    b.box([x + 3.9 * e, y - 2.11, z + 0.09], [1.42, 0.38, 0.14], 0, C.violet);
+    b.box([x + 3.9 * e, y - 1.84, z + 0.09], [1.42, 0.38, 0.14], 0, C.violet);
     for (const k of [-1, 0, 1])
-      b.box([x + 3.9 * e + k * 0.49, y - 2.12, z + 0.22], [0.26, 0.26, 0.09], 0, C.gold, { roll: 45 });
+      b.box([x + 3.9 * e + k * 0.49, y - 1.84, z + 0.22], [0.26, 0.26, 0.09], 0, C.gold, { roll: 45 });
   }
   // Point back from the open well. The same mint is used on its floor.
-  for (let i = -2; i <= 2; i++) pawl(b, x + i * 0.92 - 0.26, y - 2.12, z + 0.14, 0.4, -1, C.foam);
+  for (let i = -2; i <= 2; i++) pawl(b, x + i * 0.92 - 0.26, y - 1.84, z + 0.14, 0.36, -1, C.foam);
   c.put(b.emit(unlit));
 }
 
@@ -58,7 +58,7 @@ function piers(c) {
     const profile = inProfile((a + b) / 2);
     const body = new Body(profile ? 'Pier legs and diamond fascia' : 'Boardwalk stilts');
     if (!road && thick > 2) {
-      counter(c, b, y);
+      counter(c, b, y, thick);
       continue;
     }
     const full = profile && !road;

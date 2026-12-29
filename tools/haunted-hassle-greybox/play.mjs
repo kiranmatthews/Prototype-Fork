@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
+import { runHauntedBonus } from '../haunted-bonus-pilot.mjs';
 import { locate, plan } from './route.mjs';
 import { pilot } from './pilot.mjs';
 const id = 'haunted-hassle-greybox';
@@ -162,7 +163,91 @@ function underpass(p, l, step) {
     console.log(mode, near.toFixed(2), p.cratesBroken + ' collected');
   }
 }
-export async function play({ p, l, scene, CONST }, data, args, driver = pilot) {
+// Register the linked room BEFORE the level counts its crates, just as
+// downloadGreyboxLevel does. A bare main JSON gets Willowmill's 27 instead.
+async function withMidway(data, run) {
+  const room = JSON.parse(readFileSync(new URL('../../src/levels/' + id + '-bonus.json', import.meta.url), 'utf8'));
+  await withSkateRuntime(
+    async (env) => {
+      const { registerBonusLevel } = await env.server.ssrLoadModule('/src/levels/themed-bonuses.ts');
+      registerBonusLevel(id, room);
+      const bonus = env.level;
+      bonus.setActive(false);
+      const level = new env.Level(env.scene, { id, name: data.name, data });
+      try {
+        assert.equal(level.bonusCrateTotal, bonus.totalCrates);
+        assert.equal(level.totalCrates, 171, '142 on the midway and 29 behind the booth');
+        await run({ ...env, level, bonus, room });
+      } finally {
+        level.dispose(bonus);
+      }
+    },
+    { levelEntry: { id: 'bonus:' + id, name: room.name, data: room }, prepareRuntime },
+  );
+}
+
+// Keep the same rider and suspend the parent. Use the puzzle pilot for
+// the actual room, including the return arrow, switch and finite stack.
+async function clearBonus({ p, l, scene, server, bonus, room }, step) {
+  const { mergeCompletedBonusInventory } = await server.ssrLoadModule('/src/campaign.ts');
+  p.bankFlyingFruit();
+  const parent = p.captureRunState(),
+    fruit = p.captureIdleFruit(),
+    home = l.bonusReturnPoint();
+  l.setActive(false);
+  bonus.setActive(true);
+  p.respawn(bonus, true, true);
+  p.bonusMode = true;
+  p.uberTimer = parent.uberTimer ?? 0;
+  p.endlessDeaths = false;
+  p.bonusCrates = p.fruit = p.lives = 0;
+  bonus.setRunModesEnabled(true);
+  await bonus.prepareJungleAssets();
+  bonus.update(0);
+  scene.updateMatrixWorld(true);
+  const r = {
+    p,
+    l: bonus,
+    source: room,
+    frame: 0,
+    report: { evidence: [], actions: [] },
+    course: { rooms: [{ launchX: 7, switchX: 23, shelf: { a: 10, y: 8.4 } }] },
+  };
+  let prior = {};
+  for (const sample of runHauntedBonus(r)) {
+    const input = normalizeGameInput(sample, prior);
+    step(input, bonus);
+    prior = input;
+    input.consumeEdges();
+    r.frame++;
+  }
+  assert.equal(p.state, 'finished');
+  assert.equal(p.cratesBroken, bonus.totalCrates);
+  assert.equal(p.totalDeaths, 0);
+  p.bankFlyingFruit();
+  if (bonus.clockLocked) l.lockTrialClock();
+  const inventory = mergeCompletedBonusInventory(parent, p);
+  const state = {
+    ...parent,
+    fruit: inventory.fruit,
+    totalDeaths: Math.max(0, parent.totalDeaths - (inventory.lives - parent.lives)),
+    bonusCrates: p.cratesBroken,
+  };
+  bonus.setActive(false);
+  l.setActive(true);
+  p.resumeSuspendedLevel(l, home, state);
+  p.bonusMode = false;
+  p.endlessDeaths = true;
+  p.restoreIdleFruit(fruit);
+  l.activateBonusCheckpoint(home, state.cratesBroken, state.fruit, state.points);
+  l.setRunModesEnabled(true);
+  l.update(0);
+  scene.updateMatrixWorld(true);
+  return r.frame;
+}
+
+export async function play(env, data, args, driver = pilot) {
+  const { p, l, scene, CONST } = env;
   const opt = (name, d = 0) => Number(args.find((a) => a.startsWith('--' + name + '='))?.split('=')[1] ?? d);
   const flag = (name) => args.includes('--' + name);
   const trial = flag('trial');
@@ -216,6 +301,7 @@ export async function play({ p, l, scene, CONST }, data, args, driver = pilot) {
     mark = locate(p.pos, from),
     old = '',
     n = 0,
+    bonusFrames = 0,
     far = from,
     still = 0,
     plants = 0,
@@ -227,19 +313,19 @@ export async function play({ p, l, scene, CONST }, data, args, driver = pilot) {
     pulls = 0,
     board = false;
   const dt = CONST.fixedStep;
-  function step(input) {
+  function step(input, stage = l) {
     p.beginFixedStep();
     p.rawInput = input;
-    p.step(dt, input, l);
-    l.update(dt);
-    p.flushLevelCrateRewards(l);
-    p.commitRenderStep(l);
+    p.step(dt, input, stage);
+    stage.update(dt);
+    p.flushLevelCrateRewards(stage);
+    p.commitRenderStep(stage);
   }
   if (flag('counter')) return underpass(p, l, step);
   const count = l.totalCrates - l.bonusCrateTotal;
   const log = (...a) =>
     console.log(
-      (dt * n).toFixed(2),
+      (dt * (n + bonusFrames)).toFixed(2),
       mark.s.toFixed(2),
       'u',
       mark.u.toFixed(2),
@@ -341,7 +427,7 @@ export async function play({ p, l, scene, CONST }, data, args, driver = pilot) {
     if (!p.freeSkate && board && p.state !== 'finished') feet++;
     board ||= p.freeSkate;
     if (
-      options.bonus &&
+      options.bonus && !bonusFrames &&
       l.consumeBonusLanding(p.pos, {
         enabled: true,
         grounded: p.grounded,
@@ -350,7 +436,15 @@ export async function play({ p, l, scene, CONST }, data, args, driver = pilot) {
       })
     ) {
       log('bonus entry');
-      return;
+      if (!options.all) return;
+      bonusFrames = await clearBonus(env, step);
+      for (let i = 0; i < 10; i++) step(makeInput());
+      bonusFrames += 10;
+      assert(p.grounded && !p.freeSkate, 'supported return to the queue');
+      mark = locate(p.pos, mark.s);
+      prev = {};
+      log('back from the booth', p.bonusCrates);
+      continue;
     }
     if (options.clock && !trial && p.ttActive) {
       log('trial started');
@@ -405,7 +499,7 @@ export async function play({ p, l, scene, CONST }, data, args, driver = pilot) {
         if (s >= after && s <= mark.s + 1)
           console.log('miss', s.toFixed(1), u.toFixed(1), k.mesh.position.y.toFixed(1));
       }
-  assert(!options.bonus && (!options.clock || trial), 'side target missed');
+  assert((!options.bonus || bonusFrames > 0) && (!options.clock || trial), 'side target missed');
   assert(
     !p.isBailing && p.state !== 'dead' && (p.state === 'finished' || mark.s >= end),
     'stopped at ' + mark.s.toFixed(1),
@@ -436,12 +530,19 @@ export async function play({ p, l, scene, CONST }, data, args, driver = pilot) {
     if (options.crawl) assert.equal(crawled.size, 3, 'three tills');
     if (options.slide) assert.equal(slid.size, 3, 'slide through each opening');
     if (options.all || options.prizes) assert.equal(p.cratesBroken, count - (options.crawl ? 0 : 9), 'crate route');
+    if (flag('bonus')) {
+      assert.equal(p.cratesBroken + p.bonusCrates, l.totalCrates, 'whole park');
+      assert.equal(p.totalDeaths, 0);
+      assert(p.gemEarned, 'pick up the gem beside the train');
+      console.log('Whole park', p.cratesBroken, '+', p.bonusCrates, '=', l.totalCrates, 'and the gem');
+    }
   }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const data = JSON.parse(readFileSync(new URL('../../src/levels/' + id + '.json', import.meta.url), 'utf8'));
-  await withSkateRuntime(
+  await withMidway(
+    data,
     async (env) => {
       await env.level.prepareJungleAssets();
       const { normalizeCustomLevelData } = await env.server.ssrLoadModule('/src/level.ts');
@@ -505,6 +606,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
           ['--charged'],
           ['--keys', '--prizes'],
           ['--all', '--slide'],
+          ['--all', '--slide', '--bonus'],
           ['--trial', '--charged'],
         ])
           await run(sample);
@@ -514,6 +616,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
           await run([...args, '--restart', '--from=' + s, '--to=' + ((stations[i + 1] ?? 2996) + 4)]);
       } else await run(args);
     },
-    { levelEntry: { id, name: data.name, data }, prepareRuntime },
   );
 }

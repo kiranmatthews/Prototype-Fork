@@ -21995,3 +21995,14 @@ route now crosses the switch yard checkpoint in the middle before
 drifting right on the kicker. All eight passes with keyboard or stick
 at four different starting times collected the fender stack, cleared
 the live insulator and banked the next checkpoint.
+
+The front trim hid the rider's head during the slide at native
+resolution. Raising the three awnings from 1.87 m to 2.2 m kept the
+slide in view. Running, standing spins and mounted approaches still
+stop outside. A crawl, a held slide and a tapped slide all worked.
+
+The full controller ride banked 74 crates before the booth, took all
+29 in the bonus room, remounted and reached the train with **171/171**,
+the box gem, the crystal and zero deaths. In fresh browser sessions the
+three main-course input files reached the gate on frames 10,956
+(board), 12,519 (all tills) and 9,680 (low road).

@@ -6,7 +6,8 @@ import { C, BOX, Body, at, ease } from './track.mjs';
 // player travelling on the upper deck.
 function stall(c, end, top, nm, reward = 'life') {
   const low = top - 4.55;
-  const clearance = 1.87; // 1.78 slide, 1.35 crawl, 2.55 standing
+  // Give the slide room behind the near lip in the profile shot.
+  const clearance = 2.2; // 1.78 slide, 1.35 crawl, 2.55 standing
   c.deck(end - 10, end, top, nm + ' · counter', C.pink, { thick: top - low - clearance, crawlUnder: true });
   c.deck(end - 10, end, low, nm + ' · crawl in', C.mint, { feetOnly: true });
   c.item('wall', nm + ' · till', end - 8.25, low, 0, { s: [3.5, clearance, 5], tex: 'solid', color: C.wall });

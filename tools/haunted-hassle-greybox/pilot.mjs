@@ -245,6 +245,12 @@ export function pilot({
     if (prizes && s >= 305 && s < 332) go.jump = true;
     if (prizes && s >= 1852 && s < 1879) go.jump = true;
     if (bonus && s > 1395 && s < 1427) go.jump = s < hop;
+    if (bonus && p.bonusCrates) {
+      // Returning from the room drops the board. Remount on the queue,
+      // then approach the gem on the right edge of the finish pad.
+      if (s < 1517) go.jump = s < 1495;
+      if (s > 2967) go.x = clamp(((s > 2983 ? 0.5 : 1.3) - u - 0.2 * drift) * 0.28, 0.8);
+    }
     return go;
   };
 }

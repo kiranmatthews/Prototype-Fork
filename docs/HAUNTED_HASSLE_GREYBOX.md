@@ -103,7 +103,8 @@ and a jump. The three gables carry stacks on the **left, right, left**.
 Spin the conductor into the last three pins. Jump over the last car or
 take the right rail through four fare dodgers. Cross back to the green
 switch on the left and spin it to clear the remaining Nitros. The jaws
-open as you approach the ghost train entrance.
+open as you approach the ghost train entrance. With all 171 crates,
+steer just right of centre to pick up the box gem beside the exit pad.
 
 ## Editing and testing
 
@@ -118,8 +119,8 @@ and towards the viewer in profile. Three physical 44 m bends connect the
 two promenades to the roads. A fixed view spans each bend. The camera
 blends to the chase distance and pitch on straight track.
 
-The [component notes](LEVEL_FILE_FORMAT.md) describe the 1.87 m
-`crawlUnder` clearances and the `laneTurn` zones. The [side-on pipe
+The counters have 2.2 m of clearance. The [component notes](LEVEL_FILE_FORMAT.md)
+describe the `crawlUnder` height checks and the `laneTurn` zones. The [side-on pipe
 notes](SIDE_ON_PIPES.md) describe how to keep lifting spines joined.
 The bowls, decks and carriages share a vertical cycle. The rail has
 its own horizontal cycle.
@@ -135,6 +136,7 @@ node tools/haunted-hassle-greybox/play.mjs --verify
 node tools/haunted-hassle-greybox/play.mjs --restarts --keys
 node tools/haunted-hassle-greybox/play.mjs --keys --prizes
 node tools/haunted-hassle-greybox/play.mjs --all --slide
+node tools/haunted-hassle-greybox/play.mjs --all --slide --bonus
 node tools/haunted-hassle-greybox/play.mjs --trial --charged
 ```
 
@@ -156,4 +158,6 @@ motion clock in seconds. It keeps running through a death.
 These are sample rides. Crates hit by an usher can vary with timing.
 The rail hop counts as two grinds. The first three rides stay mounted
 after getting on the board. All four runs exclude the bonus room.
+Adding `--bonus` to `--all --slide` plays the linked room on the same
+rider, checks the remount and requires the box gem and all 171 crates.
 Gold, silver and bronze on the trial clock are 2:05, 2:36 and 3:30.
