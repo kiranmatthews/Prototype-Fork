@@ -212,7 +212,7 @@ export function layout() {
     }
     emit(body, { castShadow: false });
   }
-  function poolSurface(nm, rows, y, tide) {
+  function poolSurface(nm, rows, y, tide, depth = 5) {
     const sheet = new Body(nm), foam = new Body(nm + ' · waterline');
     for (let j = 1; j < rows.length; j++) {
       const a = rows[j - 1], b = rows[j];
@@ -221,17 +221,59 @@ export function layout() {
       for (const u of [.045, .93])
         foam.quad(at(a, u, .055), at(a, u + .012, .055), at(b, u + .018, .055), at(b, u, .055), C.foam);
     }
-    emit(sheet, { materialStyle: 'water', swimDepth: 5 + (tide?.rise ?? 0), tide,
+    emit(sheet, { materialStyle: 'water', swimDepth: depth + (tide?.rise ?? 0), tide,
       doubleSided: true, castShadow: false, opacity: tide ? .89 : .79 });
     if (!tide) emit(foam, { castShadow: false, doubleSided: true });
   }
   // The two shores and the bed share every cross section with the water.
   // Stations give left and right water limits, bed height, and the heights
   // of the enclosing ground. A low shoulder is a spillway at the crest.
-  function basin(nm, rows, low, tide) {
+  function basin(nm, rows, low, tide, { feeds, speed, river, waves = [1, -.9, -.82] }) {
     const high = low + tide.rise;
-    const sill = Math.min(...rows.map(row => Math.min(row[4], row[5])));
-    poolSurface(nm, rows, low, sill < high ? { ...tide, spill: round(sill - low) } : tide);
+    // Cut one notch down to the resting waterline. Derive the funnel
+    // from the two ends of the cut, including on the outside of a turn.
+    const side = rows.some(r => r[4] === low) ? -1 : 1;
+    const opening = rows.filter(r => r[side < 0 ? 4 : 5] === low);
+    if (opening.length < 2) throw Error('No outlet at ' + nm);
+    const lip = r => p(r[0], low, r[side < 0 ? 1 : 2]);
+    const [ax,,az] = lip(opening[0]), [bx,,bz] = lip(opening.at(-1));
+    const nx = (az - bz) * side / 2, nz = (bx - ax) * side / 2;
+    const sources = feeds.map(([s, y, u, w, reach]) => [...p(s, y, u), w, reach]);
+    const dx = sources[1][0] - sources[0][0], dz = sources[1][2] - sources[0][2];
+    const length = Math.hypot(dx, dz), fx = dx / length, fz = dz / length;
+    poolSurface(nm, rows, low, { ...tide, spill: 0, current: [speed * fx, speed * fz] }, Math.max(5, low - river + .35));
+    const surface = components.at(-1), [ox,,oz] = surface.p;
+    surface.tide.channels = {
+      falls: sources.map(([x, y, z, w, reach]) => [x - ox, z - oz, y - low, w, reach]),
+      outlet: [(ax + bx) / 2 - ox, (az + bz) / 2 - oz, nx, nz], waves,
+    };
+    // The two rock channels stay above the flood even when the jets
+    // contract to a trickle. Leave the playing surface clear below.
+    const cut = new Body(nm + ' · headwaters');
+    for (const [i, [x, y, z, w]] of sources.entries()) {
+      const d = i ? -1 : 1;
+      const at = (a, h, b) => [x + d * (fx * a - fz * b), y + h, z + d * (fz * a + fx * b)];
+      const heading = Math.atan2(-fz, fx) * 180 / Math.PI;
+      const base = y - river + 1;
+      cut.box(at(-6.2, -base / 2 - 1, 0), [10.8, base, w + 5], heading, C.clay, { taper: .92 })
+        .box(at(-4.4, -1.08, 0), [8.6, 1.82, w + 3], heading, C.stone)
+        .box(at(-4.4, -.12, 0), [8.86, .24, w], heading, C.falls)
+        .box(at(-.12, -.04, 0), [.42, .17, w], heading, C.foam);
+      for (const edge of [-1, 1]) {
+        cut.drum(at(-5.9, -base, edge * (w / 2 + 2.4)), 4.4, 3, base + 2.7 + i + edge, 7, C.ledge)
+          .box(at(-3.7, .32, edge * (w / 2 + .65)), [6.35, 1.2, 1.4], heading, C.clay, { taper: .88 });
+      }
+    }
+    emit(cut);
+    const brink = new Body(nm + ' · spillway');
+    // Striped danger posts flank the drop. White gauges elsewhere
+    // only indicate depth. The river below is the actual lethal water.
+    for (const row of [opening[0], opening.at(-1)]) {
+      const [x,,z] = lip(row);
+      brink.drum([x, river - .5, z], .52, .31, high - river + 2, 8, C.dark);
+      for (let j = 0; j < 5; j++) brink.drum([x, high - .18 + .36 * j, z], .38, .38, .36, 8, j % 2 ? C.rim : C.red);
+    }
+    emit(brink, { castShadow: false });
     const bed = rows.map(([s, a, b, y]) => [s, y, a - .25, b + .25]);
     // Extend the dry end past the waterline, including on the inside of
     // the turn where separate rounded vertices could show a thin seam.
@@ -329,10 +371,10 @@ export function layout() {
   }
   function lane(s, y, u = 0, radius = 0) { add('camnode', 'Travel', s, y, u, { radius }); }
   // Presentation only. Keep the input axes on the course tangent.
-  function shot(nm, a, b, y, height, distance, pitch, fov = 59, feather = 10, vertical = 44, width = 46, lookLeft = 0) {
+  function shot(nm, a, b, y, height, distance, pitch, fov = 59, feather = 10, vertical = 44, width = 46, lookLeft = 0, u = 0) {
     const s = (a + b) / 2, t = rad(pitch), h = rad(-yaw(s) - lookLeft);
-    const target = p(s, y + height);
-    add('camnode', nm, s, y, 0, {
+    const target = p(s, y + height, u);
+    return add('camnode', nm, s, y, u, {
       cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true,
       cameraFollowDistance: distance, cameraFollowTargetHeight: height, cameraFov: fov, cameraAspect: 16 / 9,
       cameraPosition: [target[0] - Math.sin(h) * distance * Math.cos(t), target[1] + distance * Math.sin(t),
@@ -353,7 +395,8 @@ export function layout() {
       v: 1, name: 'Sunset Safari (Grey Box)', spawn: [0, .12, 0], killY: -26, startWarpPad: false,
       hugeDropBail: false, sky: 'sunset', jungleStyle: 'greybox', jungleDepthFade: false,
       greyboxColours: true, batchedBlocks: true, keepPlayFog: true,
-      cameraRig: { camDist: 10.4, camHeight: 6.7, camPitch: 21, camFov: 61 }, cameraAirLift: 1, cameraLookAhead: 8,
+      cameraRig: { camDist: 11.3, camHeight: 7.65, camPitch: 24, camFov: 61, holdJumpHeight: true },
+      cameraAirLift: .35, cameraLookAhead: 8,
       // Keep the base turn visible during a bounce. A stronger lift loses
       // the high landing on ascent and unwinds the bend on touchdown.
       trampolineCamera: { weight: .32, sideTilt: 14 },

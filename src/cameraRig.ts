@@ -80,6 +80,30 @@ export class CameraFallHold {
   }
 }
 
+/** Optional course follow for short jumps over water and stacked paths.
+ * Remember the actual takeoff. A shadow on a riverbed or another branch
+ * says nothing about where this jump will land. Ease both touchdown and
+ * rail catches through the same height used by authored views. */
+export class CameraJumpAnchor {
+  private takeoff = 0;
+  private approach = 0;
+  height = 0;
+
+  step(rider: FallCameraSubject, lift: number, dt: number, snap: boolean): number {
+    const y = rider.waterDeathSurface ?? rider.renderPosition.y;
+    if (snap || rider.grounded || rider.state !== 'air') this.takeoff = y;
+    const goal = y - THREE.MathUtils.clamp(y - this.takeoff, 0, 4) * (1 - lift);
+    // Two short easing stages filter the change in speed as well as
+    // the step itself when a higher platform catches a descending jump.
+    const blend = snap ? 1 : 1 - Math.exp(-16 * dt);
+    this.approach = THREE.MathUtils.lerp(this.approach, goal, blend);
+    const next = THREE.MathUtils.lerp(this.height, this.approach, blend);
+    // Leave enough headroom on big spring flights and follow deep swims
+    // before the swimmer can disappear below the foot of the picture.
+    return this.height = THREE.MathUtils.clamp(next, y - 3.6, y + 4.2);
+  }
+}
+
 export interface CameraRigTuning {
   camDist: number;
   camHeight: number;

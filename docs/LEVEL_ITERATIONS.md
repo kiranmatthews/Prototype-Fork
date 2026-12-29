@@ -21888,3 +21888,52 @@ and the crystal. Dropping it into a fresh game reproduced every checkpoint
 split and the finish on frame 9,232. The comparison matched all 1,007
 grind frames, including the catch at Flying Fish where a recording from
 the Node fixture had drifted off the rail in Chromium.
+
+## 2026-12-28 — Sunset Safari, following the flood
+
+**About 46 minutes from the request to the first playable pass**
+(22:17:54 to 23:03:48 UTC). The supplied replay showed the opening
+switching views over the toes. After the first flood, the camera was
+also reacting to the animated pose and the ground far below each jump.
+The opening now rises through two adjoining views and follows the bend.
+The forward jumps use the takeoff height and ease into the next landing.
+On the same 7.5 seconds of recorded movement after the ford, the largest
+vertical step of the camera fell from 74 cm to 15 cm at 60 Hz.
+
+The oxbow and the powder sluice join the footprint, hippos and outside
+bend. Each basin has two feeder falls and a cut through one bank. The
+active fall signals which way the surviving crates will travel. During
+drawdown the fall subsides while foam keeps collecting at the outlet.
+The current in the three existing pools is about 12 percent stronger.
+At the red posts the pull reaches 7.8 m/s and leads over the edge into
+the lethal river below.
+
+The skating line starts under a gold board and the box line under a
+pair of prints. Added grinds at the heel, oxbow and hippos and left
+the board available on the foot paths. The fast lines over the dry
+sluice wall and around the outer rim both reach their checkpoints.
+Turn in at the last pair of painted arrows before releasing the jump.
+
+The first pass let a swimmer slip under the steep ramp on the left
+rim. A longer climb meets the high landing downstream. The opposite
+ramp and the oxbow have gentler exits too. Fixed-step tests cover
+both sides of the bend, all 15 crate layouts, the moving TNT blast,
+the Nitro lanes, the switch, checkpoint persistence and a swimmer
+getting pulled through each of the five outlets.
+
+At the sluice, waiting three seconds before setting off let the lit
+TNT drift two metres and still catch the switch. After one flood, the
+powder landed too far away. Bouncing off it and turning back to spin
+the switch worked. After two floods the blast reached it again. All
+three routes picked up the 11 counted boxes through checkpoint 10.
+
+The ordinary run took 3:59.78. The collection run took 4:15.88 with
+179 course boxes, all 27 in Willowmill Cache and the crystal. Both
+finished through the gate. These are fixed-step runs with fresh inputs.
+The recorded inputs part ways with the new course on the first swim.
+
+In the native view from the skate line, an old tree root showed through
+the powder bar and covered the switch. Removed that support. The new
+scenery check catches the hidden switch, wood and TNT on the previous
+mesh and checks the drifting boxes against the scenery through the cycle.
+The first fall off the dry bank returned to checkpoint 1.

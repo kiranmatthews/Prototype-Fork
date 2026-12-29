@@ -20,17 +20,23 @@ export function sightlines(THREE, rig, shots, LaunchCamera, data, level, aspect 
   const tree = new MeshBVH(geo, { indirect: true });
   const camera = new THREE.PerspectiveCamera(data.cameraRig.camFov, aspect, .1, data.atmosphere.drawDistance);
   const heading = new rig.CourseCameraHeading(), follow = new shots.CameraViewFraming();
+  const fall = new rig.CameraFallHold(), jump = new rig.CameraJumpAnchor();
   const launch = new LaunchCamera();
   const vec = () => new THREE.Vector3(), cursor = { s: -1 }, smoothed = vec();
   const origin = vec(), look = vec(), direction = vec(), aim = vec(), target = vec(), focus = vec(), ray = new THREE.Ray();
+  const held = data.cameraRig.holdJumpHeight;
   const { camDist, camHeight, camPitch, camFov } = data.cameraRig;
   const blocked = [], frame = [], gaps = [];
   let snap = true, degrees = 0, turn = 0, prev = null, lastPitch = 0;
-  let peakYaw = 0, peakPitch = 0;
-  const sample = (subject, s, dt, flight = null) => {
+  let peakYaw = 0, peakPitch = 0, anchor = 0;
+  const sample = (subject, s, dt, rider) => {
+    const flight = rider.launchCameraPresentation;
+    if (fall.shouldHold(rider, data.killY, () => rider.cameraLandingAhead(level),
+      () => rider.cameraCanRecoverFall(level))) return camera;
     launch.restore(camera);
     follow.restore(camera);
     const { x, y, z } = subject;
+    if (fall.landedFromDrop) cursor.s = -1;
     const lane = level.cameraDirAt(x, y, z, cursor);
     if (!lane) throw Error('Camera left the path at ' + s);
     const a = level.cameraLanePointAhead(cursor, 0, origin);
@@ -39,19 +45,31 @@ export function sightlines(THREE, rig, shots, LaunchCamera, data, level, aspect 
     smoothed.lerp(local, snap ? 1 : Math.min(1, 3.5 * dt)).normalize();
     const forward = heading.step(a, b, smoothed, dt, snap);
     target.copy(subject).addScaledVector(forward, -camDist);
-    target.y += camHeight;
+    // Match the course rig's ground anchor. A fixed distance above the
+    // feet misses both the airborne framing and the view under the limbs.
+    const rail = rider.state === 'grind', water = rider.waterDeathSurface;
+    const swim = rider.swimming || rider.waterJumping;
+    const spring = flight !== null || launch.diagnostics.weight > 0;
+    const lift = swim || water !== null || spring ? 1 : Math.max(data.cameraAirLift, rider.wallPlantCameraLift ?? 0);
+    const floor = rail ? y : rider.groundBelowY;
+    const maxRise = THREE.MathUtils.clamp(Math.tan(camFov * Math.PI / 360) * camDist * 1.5, 1.5, 7);
+    const goal = water ?? (swim || fall.followingDrop ? y : Math.max(floor ?? anchor, y - maxRise));
+    anchor = THREE.MathUtils.lerp(anchor, goal, snap || rail || fall.followingDrop ? 1 : Math.min(1, 4.5 * dt));
+    target.y = camHeight + (held ? jump.step(rider, lift, dt, snap) :
+      THREE.MathUtils.lerp(anchor, water ?? y, lift) + (data.cameraAirLift === 1 ? rider.cameraPoseYOffset : 0));
     const eye = camera.position;
     if (snap) eye.copy(target);
     else {
-      const delta = target.sub(eye), along = smoothed.dot(delta);
+      const height = target.y, delta = target.sub(eye).setY(0), along = smoothed.dot(delta);
       eye.addScaledVector(delta, 1 - Math.exp(-3.2 * dt));
       eye.addScaledVector(smoothed, along * (Math.exp(-3.2 * dt) - Math.exp(-9 * dt)));
-      eye.y = y + camHeight;
+      eye.y = held || data.cameraAirLift === 1 || spring || rail || fall.followingDrop ? height :
+        THREE.MathUtils.lerp(eye.y, height, 1 - Math.exp(-(6 + 3 * lift) * dt));
     }
     rig.fitCameraRigHorizontal(eye, forward, camPitch, camFov, aspect, subject);
     camera.lookAt(rig.setCameraRigAim(aim, eye, forward, camPitch));
     const match = shots.cameraViewAt(level.cameraPresentationViews, x, y, z);
-    follow.apply(camera, match, subject, snap, undefined, { travel: lane, distance: 13.4, dt });
+    follow.apply(camera, match, held ? focus.copy(subject).setY(jump.height) : subject, snap, undefined, { travel: lane, distance: 13.4, dt });
     const side = flight && match && match.weight > .5 && shots.cameraSideWeight(match.view, lane) > .5;
     launch.apply(camera, subject, flight, dt, snap, 0, !!side, data.trampolineCamera);
     camera.updateMatrixWorld();

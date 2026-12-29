@@ -14,6 +14,8 @@ export interface CameraView {
   cameraFollowDistance?: number;
   /** Opt in to the authored scale in side views instead of the live close rig. */
   cameraKeepDistance?: boolean;
+  /** Use the course rig's smoothed heading with this shot's pitch and scale. */
+  cameraFollowCourse?: boolean;
   /** A long lens: the kept distance may pass the close limit, so a narrow
    * field of view holds its framing from far back and flattens the picture. */
   cameraTelephoto?: boolean;
@@ -56,7 +58,7 @@ export interface CameraSideFollow {
  * Compare view and route directions, so rotated bonus courses and climbing
  * galleries follow the same rule without level names or world-axis guesses. */
 export function cameraSideWeight(view: CameraView, travel: CameraSideFollow['travel']): number {
-  if (!travel || !view.cameraPosition || !view.cameraTarget) return 0;
+  if (!travel || !view.cameraPosition || !view.cameraTarget || view.cameraFollowCourse) return 0;
   const x = view.cameraTarget[0] - view.cameraPosition[0];
   const z = view.cameraTarget[2] - view.cameraPosition[2];
   const length = Math.hypot(x, z) * Math.hypot(travel.x, travel.z);
@@ -97,6 +99,7 @@ export class CameraViewFraming {
   private readonly worldUp=new THREE.Vector3(0,1,0);
   private readonly followEye=new THREE.Vector3();
   private readonly followTarget=new THREE.Vector3();
+  private readonly courseBack=new THREE.Vector3();
   private groundView:CameraView|null=null;
   private sideView:CameraView|null=null;
   private sideWeight=0;
@@ -177,6 +180,15 @@ export class CameraViewFraming {
         }else this.groundView=null;
         this.followTarget.y+=targetHeight;
         this.followEye.copy(this.shotEye).sub(this.shotTarget);
+        if(view.cameraFollowCourse){
+          // Keep the heading of the live rig through the bend. A fixed
+          // heading would catch up all at once on leaving the pool.
+          const back=this.courseBack.set(0,0,1).applyQuaternion(this.orientation).setY(0);
+          if(back.lengthSq()>1e-8){
+            back.setLength(Math.hypot(this.followEye.x,this.followEye.z));
+            this.followEye.set(back.x,this.followEye.y,back.z);
+          }
+        }
         if(view.cameraFollowLead){
           // In picture widths, not metres: a narrow window keeps him in view.
           const lead=view.cameraFollowLead*Math.tan(THREE.MathUtils.degToRad(shotFov)/2)*distance*camera.aspect;

@@ -45,24 +45,19 @@ export function course() {
   // Tuck under the crossing limb with a low runner. The upper fork
   // is outside this volume. Both paths keep the same input direction.
   k.shot('In the hollow', 177, 201.5, 2.7, 1.72, 6.8, 16, 61, 8.5, 17.6);
-  // Let the camera rise over the first wheel to show where to get
-  // off. A feather longer than the half-width keeps the underlying
-  // turn moving through the shot, even in the middle of the wheel.
-  k.shot('The eye of the mill', 820, 870, 14, 2.25, 17.7, 54, 61, 34, 49, 57);
+  // Aim the steady part of the shot at the spindle. At the very
+  // centre every spoke is equally close to the steering path.
+  // Leave the outside paddles in the feather so the turn still reads.
+  k.shot('The eye of the mill', 806, 884, 15, 2.5, 17.7, 61, 61, 26, 76, 72, 0, 25);
+  k.shot('The second spindle', 880, 958, 17, 2.5, 17.7, 61, 61, 26, 76, 72, 0, -25);
   // Let the player see the two destinations before dropping onto a
   // spring. Return to the running pitch as the lift takes over.
   k.shot('Look up to the fig', 367, 398.5, 29.5, 5.65, 15.8, 10.75, 61, 11.5, 44);
   k.shot('Round the upper trunk', 1873, 1900, 40, 3.55, 13.7, 17.75, 61, 13.45, 40);
-  // Lift past the ledge, drop to face the first drifting charge,
-  // then turn with the river to see the swim lane behind the switch.
-  k.shot('Over the herd', 1148, 1189, 16, 3.75, 16, 49, 61, 13, 46, 58);
-  k.shot('The green switch', 1192, 1226, 16, 3.75, 16, 60, 61, 12, 46, 58, 7);
-  // Rise as the river goes down so the toes emerge on the inside
-  // of the turn before the runner commits to either bank.
-  k.shot('As the river falls', 1380, 1423.3, 12, 2.2, 17.85, 40, 61, 20, 49);
-  // Swing over the channel between the second and third toes. The
-  // water, the shallow ramp and the high landing share the frame.
-  k.shot('Into the eddy', 1424, 1461, 8, 2, 16.85, 59, 61, 13.5, 45, 54);
+  // One smooth climb above each pool. Ride the bend throughout,
+  // including the turn out of the sluice when the rim is submerged.
+  k.shot('Over the herd', 1139, 1243, 17, 3.65, 16.65, 50, 61, 26, 78, 96).cameraFollowCourse = true;
+  k.shot('Into the eddy', 1375, 1474, 11, 3, 17.5, 51, 61, 28, 80, 112).cameraFollowCourse = true;
   // The stone overtakes from behind. Look over its top at the refuges
   // on the two sides of the curve, then duck back under the rib cage.
   k.shot('Over the stone', 1496, 1550, 6, 1.9, 17.55, 40, 61, 18, 48);

@@ -1,5 +1,5 @@
 // Run the published data through the real Level and Player. See docs/SUNSET_SAFARI_GREYBOX.md.
-// node tools/sunset-safari-greybox/play.mjs [--all] [--tides] [--rail=horn|whisker|left|right] [--early=0.52] [--from=1] [--to=23] [--delay=0]
+// node tools/sunset-safari-greybox/play.mjs [--all] [--tides] [--rail=instep|spray|herd|horn|whisker|left|right] [--early=0.52] [--from=1] [--to=23] [--delay=0]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -76,7 +76,7 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
       }
       if (track.s > best + .25) { best = track.s; moved = frame; }
       assert(frame - moved < 360, 'Stuck at ' + track.s.toFixed(1));
-      if (frame % 4 === 0) camera.sample(p.pos, track.s, 4 * dt, p.launchCameraPresentation);
+      if (frame % 4 === 0) camera.sample(p.pos, track.s, 4 * dt, p);
       if (next <= checkpoints.length && track.s >= checkpoints[next - 1] + 1.1) {
         mark(next, labels[next - 1]);
         if (next === 17) roots = camera.turn;
@@ -180,7 +180,7 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
     play(course, run());
     assert.equal(bonusDone, bonus);
     if (rail) {
-      assert(grinding > (rail.stretch === 23 ? 75 : 135), 'Missed the grind');
+      assert(grinding > (rail.stretch === 23 ? 75 : rail.stretch === 1 ? 105 : 135), 'Missed the grind');
       if (rail.stretch === 23) assert(paddle > 10, 'Missed the pool');
     }
     if (from <= 14 && to >= 14) {

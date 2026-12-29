@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TUNING } from './tuning';
-import { CameraFallHold, cameraRigFraming, setCameraRigAim } from './cameraRig';
+import { CameraFallHold, CameraJumpAnchor, cameraRigFraming, setCameraRigAim } from './cameraRig';
 import { CameraHeroFraming } from './cameraHeroFraming';
 import { CameraLookOffset } from './cameraLook';
 import { speedSkateFovTarget, stepSpeedSkateFov } from './cameraSpeedEffect';
@@ -37,6 +37,7 @@ export class CorridorCamera {
   private readonly look = new CameraLookOffset();
   private readonly hero = new CameraHeroFraming();
   private fallHold = new CameraFallHold();
+  private readonly jumpAnchor = new CameraJumpAnchor();
   private snapVersion = -1;
   private anchorY = 0;
   private back = 0;
@@ -106,7 +107,8 @@ export class CorridorCamera {
     const airLift = swimmingView || waterDeath !== null || springFollow ? 1
       : Math.max(level.cameraAirLift ?? TUNING.camAirLift, player.wallPlantCameraLift ?? 0);
     const poseYOffset = level.cameraAirLift === 1 ? (player.cameraPoseYOffset ?? 0) : 0;
-    const effY = THREE.MathUtils.lerp(this.anchorY, waterDeath ?? subject.y, airLift) + poseYOffset;
+    const effY = level.cameraRig?.holdJumpHeight ? this.jumpAnchor.step(player, airLift, dt, snapped) :
+      THREE.MathUtils.lerp(this.anchorY, waterDeath ?? subject.y, airLift) + poseYOffset;
     this.target.set(subject.x - f.x * framing.distance, effY + framing.height, subject.z - f.z * framing.distance);
 
     if (snapped || camera.position.distanceTo(this.target) > 30) {
@@ -121,7 +123,7 @@ export class CorridorCamera {
       const kY = 1 - Math.exp(-THREE.MathUtils.lerp(6, 9, airLift) * dt);
       camera.position.x += f.x * ahead * kAlong + perpX * across * kAcross;
       camera.position.z += f.z * ahead * kAlong + perpZ * across * kAcross;
-      if (level.cameraAirLift === 1 || springFollow || railFollow || followingDrop) camera.position.y = this.target.y;
+      if (level.cameraRig?.holdJumpHeight || level.cameraAirLift === 1 || springFollow || railFollow || followingDrop) camera.position.y = this.target.y;
       else camera.position.y += (this.target.y - camera.position.y) * kY;
     }
 

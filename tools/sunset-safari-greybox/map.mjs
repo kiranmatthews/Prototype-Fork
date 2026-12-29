@@ -25,6 +25,10 @@ const label = (x, y, title, desc, align = 'start') => {
 };
 const dot = (x, y, r, fill) => svg.push(`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`);
 const arrow = (x, y, angle) => svg.push(`<path d="M-7-6L6 0-7 6-4 0Z" transform="translate(${x} ${y}) rotate(${angle})" fill="${red}" stroke="${cream}"/>`);
+const falls = (x, y) => {
+  dot(x, y, 6, cream);
+  dot(x, y, 5, '#146c86');
+};
 
 // The cap precedes the skirt. Project the top triangles in height order.
 const floors = components.filter(c => c.t === 'mesh' && (c.swimDepth || c.grindTopTriangles && !c.lethal));
@@ -43,6 +47,12 @@ for (const c of components.filter(c => ['mover', 'crumble', 'trampoline'].includ
 }
 for (const c of components.filter(c => c.t === 'rail'))
   line(c.pts.map(([x, z]) => map([c.p[0] + x, 0, c.p[2] + z])), '#995306', 3);
+for (const {p, tide} of components.filter(c => c.tide?.channels)) {
+  const here = ([x, z]) => map([p[0] + x, 0, p[2] + z]);
+  for (const source of tide.channels.falls) falls(...here(source));
+  const [x, z, dx, dz] = tide.channels.outlet;
+  line([here([x - dz, z + dx]), here([x + dz, z - dx])], red, 5, 'stroke-linecap="round"');
+}
 
 const lane = components.filter(c => c.t === 'camnode' && !c.cameraView);
 const trace = lane.map(c => map(c.p));
@@ -72,6 +82,7 @@ label(225, 149, 'Giraffe gate', 'High jump or low chute');
 line([[335, 182], [351, 215]], '#a27b68', 1.5);
 label(541, 263, 'Willowmill', 'Two opposing 110° arcs', 'middle');
 line([[541, 238], [541, 199]], '#a27b68', 1.5);
+label(666, 119, 'Powder sluice', 'Moving TNT', 'middle');
 label(820, 128, 'The migration', 'Vault the herd');
 label(973, 303, 'Hippo pools', 'Drifting Nitro');
 label(973, 376, 'Paddleboard', 'Cut past the island');
@@ -84,7 +95,7 @@ label(339, 875, 'Sunback', 'Out under the feet, home over the back');
 label(202, 813, 'Footprints', 'Follow the drifting boxes', 'end');
 line([[213, 818], [255, 816]], '#a27b68', 1.5);
 label(315, 608, 'Split trunk', 'The branches cross');
-label(239, 539, 'The oxbow', 'Circle behind the falls');
+label(239, 539, 'The oxbow', 'Ride the lifts or the rail');
 label(259, 417, 'Dam crown', 'Try the high bounce');
 label(260, 320, 'The high bank', 'Grind across the bend');
 
@@ -94,8 +105,14 @@ for (const [y, color, name] of [[438, '#eabe85', 'Ground'], [477, '#e79b28', 'Mo
   dot(490, y, 8, color);
   label(530, y + 6, name);
 }
-line([[466, 561], [592, 561]], ink, 2);
-label(609, 567, '100 m');
+falls(490, 555);
+label(530, 561, 'Waterfall');
+line([[660, 555], [677, 555]], red, 5, 'stroke-linecap="round"');
+label(694, 561, 'Outlet');
+line([[726, 514], [748, 514]], '#995306', 3);
+label(761, 520, 'Rail');
+line([[466, 597], [592, 597]], ink, 2);
+label(609, 603, '100 m');
 
 const distance = [0];
 for (let j = 1; j < lane.length; j++) {
