@@ -25,6 +25,8 @@ interface Slot {
   turn:[cos:number,sin:number];
   /** Where the burner stood at the last view, and the smoothed speed of its deck. */
   at:THREE.Vector3;drift:THREE.Vector3;
+  /** Its length and how far into the picture it stands, while it is in there. */
+  length:number;depth:number;
 }
 interface Batch {
   mesh:THREE.Mesh<THREE.InstancedBufferGeometry,THREE.ShaderMaterial>;
@@ -37,6 +39,7 @@ export const TORCH_PLUMES=5;
 /** Lab burner scale for a torch of scale 1: its foot fills the 0.3 m bowl and the tips lick about 1.1 m over it. */
 export const TORCH_FIT=.4;
 const STRIDE=13; // three rows of a burner's placement, then its burn
+const ORDER=7; // after the horizon mist, which would cover the flames where a scene is drawn in one go (in play they have a pass of their own)
 const LIGHT_REACH=22; // a torch this near the player may be lighting him from behind the camera
 const point=new THREE.Vector3(),sphere=new THREE.Sphere(),frustum=new THREE.Frustum(),projection=new THREE.Matrix4();
 
@@ -46,6 +49,7 @@ export class TorchFire {
   readonly sprites:THREE.Object3D[]=[];
   private readonly plumes:Plume[]=[];
   private readonly slots:Slot[]=[];
+  private readonly shown:Slot[]=[];
   private readonly batches:Batch[]=[];
   private readonly live:boolean[]=[];
   private readonly box=new THREE.BoxGeometry(1,1,1);
@@ -77,7 +81,7 @@ export class TorchFire {
       const plume=choices[i],cool=!!burner.cool,yaw=i*2.39996;
       const batch=this.batches.find(b=>b.plume===plume&&b.cool===cool)
         ??this.batch(plume,cool,uses[plume].filter(b=>!!b.cool===cool).length);
-      this.slots.push({burner,plume,batch,turn:[Math.cos(yaw),Math.sin(yaw)],at:burner.group.position.clone(),drift:new THREE.Vector3()});
+      this.slots.push({burner,plume,batch,turn:[Math.cos(yaw),Math.sin(yaw)],at:burner.group.position.clone(),drift:new THREE.Vector3(),length:0,depth:0});
     });
     root.add(this.group);
   }
@@ -103,8 +107,7 @@ export class TorchFire {
         phases:{value:phases},folds:{value:folds},packets:{value:packed},bounds:{value:bounds},lower:{value:lower},upper:{value:upper},
       },
     }));
-    // (Order 7: after the horizon mist, which would cover them where a scene is drawn in one go. In play they have a pass of their own.)
-    mesh.name='Torch fire';mesh.frustumCulled=false;mesh.renderOrder=7;mesh.raycast=()=>{};
+    mesh.name='Torch fire';mesh.frustumCulled=false;mesh.renderOrder=ORDER;mesh.raycast=()=>{};
     mesh.userData.visualOnly=true;
     this.group.add(mesh);this.sprites.push(mesh);
     const batch={mesh,data,plume,cool,count:0,phases,folds};
@@ -115,7 +118,7 @@ export class TorchFire {
   /** Once per drawn frame, on the level clock, with the shot settled. */
   view(time:number,camera:THREE.Camera,player:THREE.Vector3){
     const dt=time-this.last,running=dt>0&&dt<.25;
-    this.last=time;this.seen=0;this.live.fill(false);
+    this.last=time;this.shown.length=0;this.live.fill(false);
     for(const batch of this.batches)batch.count=0;
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -129,9 +132,13 @@ export class TorchFire {
       const length=burners.torch.height*TORCH_FIT*burner.scale;
       sphere.center.copy(position).y+=burner.rim+.42*length;sphere.radius=.9*length;
       if(!frustum.intersectsSphere(sphere))continue;
-      this.live[slot.plume]=true;this.seen++;
-      this.place(slot,time,length);
+      this.live[slot.plume]=true;slot.length=length;
+      slot.depth=-point.copy(position).applyMatrix4(camera.matrixWorldInverse).z;
+      this.shown.push(slot);
     }
+    // From the far ones to the near ones, and the plumes in the order of their nearest: gas writes no depth, and a far torch must not burn inside a near one.
+    this.seen=this.shown.sort((a,b)=>b.depth-a.depth).length;
+    this.shown.forEach((slot,i)=>{this.place(slot,time,slot.length);slot.batch.mesh.renderOrder=ORDER+i/1024;});
     for(let k=0;k<this.plumes.length;k++)if(this.live[k])this.plumes[k].update(time);
     for(const {mesh,data,plume,count,phases,folds} of this.batches){
       mesh.visible=count>0;mesh.geometry.instanceCount=2*count;

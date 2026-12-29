@@ -1,29 +1,31 @@
 // Torchlight Trouble: what the course promises is checked on its data, and then the REAL Player and Level ride it.
 //
-//   node tools/test-torchlight-trouble.mjs        (npm run check:torchlight; about two minutes, four parts side by side)
-//   node tools/test-torchlight-trouble.mjs data   one part alone: data, ride, clock or late
+//   node tools/test-torchlight-trouble.mjs        (npm run check:torchlight; about three minutes, five parts side by side)
+//   node tools/test-torchlight-trouble.mjs data   one part alone: data, ride, boxes, clock or late
 //
 // What is asserted:
 //   · ONE CAMERA: nothing steers the picture or the stick. Every leg across the picture has one view with the tilt and lens of the camera behind him,
 //     a zone in which a held stick means "on" from four metres before the brink to the far end of whatever he rides there, and an unseen groove
 //     whose funnel leaves no corner to stand in. No post stands between the lens and his way;
 //   · ONE CLOCK: whatever moves has a round of eight beats (the wheel sixteen), and in a row each stone runs one jump behind the one before it;
-//   · WHAT STANDS ON IT: 120 boxes, none moved or pressed into another by the game; every '!' has outlines of its own; the lamps of the fuse light one another and stand out of
-//     reach of his line; whoever stands in the way waits for him and never comes near a checkpoint;
+//   · WHAT STANDS ON IT: 127 boxes, none moved or pressed into another by the game; every '!' has outlines of its own; the lamps of the fuse light one another and stand out of
+//     reach of his line; no box hangs at the height of his head where he runs; whoever stands in the way waits for him and never comes near a checkpoint;
 //   · THE RIDE: from the spawn to the gate in one go, from two moments of the clock, without a fall and hardly ever standing still, on the line wherever the view is from the side.
 //     No empty run in it is longer than five beats, and over a gap the fruit is touched at the take-off and half a beat after it;
-//   · EVERY BOX and the crystal can be had in one such ride, and the clean way wins the gold against the stopwatch;
+//   · EVERY BOX and the crystal can be had in one such ride, with the exact bodies of the drawn figure (a box met with the head knocks him over), and the clean way wins the gold against the stopwatch;
 //   · WHATEVER THE CLOCK SAYS: every phrase from eight points of it, two beats and an eighth apart, so that each falls on another part of the beat;
 //   · A HELD STICK: whoever never lets go of it, from the run-up to the far side, is not thrown from the bars, with the TNT before them and without it;
 //   · THE GROOVE brings him to the line from wherever he comes, on foot and on the board, without ever stopping him, and at the brink he can stand and turn back, on the far side as well;
-//   · THE FACES of the cliff, the great wall and the crown: whoever runs on against one is stopped by it and does not drop behind the floor;
+//   · THE FACES of the cliff, the great wall, the boulders and the crown, and the corner beside the right gate post: whoever runs on against one is stopped by it and does not drop behind the floor;
+//   · A BOARD nobody steers: whoever lets go of everything behind a bar stops on the island there, and does not roll on over its far brink;
+//   · THE BOUNCE: the TNT at the head of the fuse throws whoever goes on holding the stick on to a stone and not among the lamps;
 //   · LATE HANDS: every phrase with every button a fifteenth of a second late, which he does not know of.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tell, withTorchlightBot } from './torchlight-trouble-bot.mjs';
 
-const started = Date.now(), part = process.argv[2], PARTS = ['data', 'ride', 'clock', 'late'];
+const started = Date.now(), part = process.argv[2], PARTS = ['data', 'ride', 'boxes', 'clock', 'late'];
 if (!part) {
   const run = name => new Promise(done => spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'inherit' }).on('exit', code => done(code ?? 1)));
   process.exit(Math.max(...await Promise.all(PARTS.map(run))));
@@ -67,6 +69,12 @@ await withTorchlightBot(async ({ course, list, source }) => {
     for (const [row, axis] of [[['Snake 1', 'Snake 2', 'Snake 3', 'Snake 4'], 2], [['Swell 1', 'Swell 2', 'Swell 3', 'Swell 4', 'Swell 5'], 0], [['Zipper 1 left', 'Zipper 2 left', 'Zipper 3 left', 'The zipper: the stone that stays', 'Zipper 4', 'Zipper 5'], 2], [['Crossing 1', 'Crossing 2'], 2],
       [['Nave 1', 'Nave 2', 'Nave 3', 'Nave 4', 'The nave: the stone that stays'], 2], [['Scale 1', 'Scale 2', 'Scale 3'], 0], [['Encore 1', 'Encore 2', 'Encore 3', 'Encore 4'], 0]])
       row.slice(1).forEach((name, i) => near(Math.abs(C.find(c => c.nm === name).p[axis] - C.find(c => c.nm === row[i]).p[axis]), HOP, .45, `${name} lies a hop from ${row[i]}`));
+    // Whoever aims at the middle of either rock of a pair stands on both of them, so it does not matter which one is there when he comes down.
+    for (const n of [1, 2, 3]) { const [a, b] = ['left', 'right'].map(s => course.pad(`Zipper ${n} ${s}`)); for (const [q, other] of [[a, b], [b, a]]) for (const deep of [-1.6, 0, 1.6]) { const { x, z } = q.at(); assert.ok(other.under(x, z + deep, 0, 0), `${other.name} carries whoever aims at ${q.name}`); } }
+    // A box whose underside is at the height of his head knocks over whoever meets it without a Spin. So over a rock one hangs lower, or higher, or an arm's length beside the line.
+    for (const box of course.boxes) { const { x, y, z } = box.at(), under = y - .576, tops = [...course.platforms, ...course.movers, ...course.pads].filter(q => q.under(x, z, 0, .3)).map(q => q.at().y).filter(top => top <= under + .05);
+      const gap = under - Math.max(-Infinity, ...tops), held = course.boxes.some(q => q !== box && Math.abs(q.at().x - x) < .3 && Math.abs(q.at().z - z) < .3 && Math.abs(under - q.at().y - .576) < .3);
+      if (!held && gap > .85 && gap < 1.85) assert.ok(legs.some(([, line]) => Math.abs(z - line) > 1.3 && Math.abs(z - line) < 1.7), `${box.name} hangs ${gap.toFixed(2)} m over the rock at x ${x.toFixed(1)}, z ${z.toFixed(1)}: he runs into it with his head`); }
     // A rock on the way that takes turns stands beside its partner (the zipper's pairs) or ALONE between two that stay: from a rock that goes nobody has the time to look at the next one.
     const pads = of('phasepad').filter(c => /^(Zipper|Nave|Encore)/.test(c.nm)), twin = c => c.nm.replace(/left|right/, w => w === 'left' ? 'right' : 'left');
     for (const a of pads) for (const b of pads) if (a !== b && Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < 1.3 * HOP) assert.ok(/left|right/.test(a.nm) && /left|right/.test(b.nm), `${a.nm} and ${b.nm} are neighbours that both go`);
@@ -76,7 +84,7 @@ await withTorchlightBot(async ({ course, list, source }) => {
     // ------------------------------------------------------------------------------------------------------- what stands on it
     assert.equal(OWNERS.length + of('zone', 'camnode', 'wallpath', 'wall', 'pit').length, C.length, 'everything else belongs to a phrase');
     const counted = course.boxes.filter(q => q.counts), n = kind => of('crate').filter(c => c.kind === kind).length;
-    assert.equal(counted.length, 120); assert.equal(level.checkpoints.length, 12); assert.equal(level.enemies.length, 12); assert.equal(level.totalCrates, 120 + 12 + 20); assert.equal(n('life'), 3);
+    assert.equal(counted.length, 127); assert.equal(level.checkpoints.length, 12); assert.equal(level.enemies.length, 12); assert.equal(level.totalCrates, 127 + 12 + 20); assert.equal(n('life'), 3);
     assert.equal(of('gate').length, 1); assert.equal(of('crystal').length, 1); assert.equal(of('bonusplatform').length, 1); assert.ok(of('clock')[0].p[2] > LEVEL.spawn[2], 'the stopwatch lies behind the start');
     const inner = level.crates.filter(c => c.alive || c.pending).map(c => c.box.clone().expandByScalar(-.02));
     inner.forEach((a, i) => inner.forEach((b, k) => { if (k > i) assert.ok(!a.intersectsBox(b), `${course.boxes[i].name} stands in ${course.boxes[k].name}`); }));
@@ -87,7 +95,7 @@ await withTorchlightBot(async ({ course, list, source }) => {
     assert.ok(of('crate').every(c => !c.outline || groups.has(c.grp)), 'and no outline waits in vain');
     // (a Nitro takes the next one with it within 3.35 m, and him within 3.25 m; the rocks beside the fuse are two and a half metres wide on either side of the middle)
     const lamps = of('crate').filter(c => c.nm === 'A lamp of the fuse'), fuse = [C.find(c => c.nm === 'The head of the fuse'), ...lamps, C.find(c => c.nm === 'The end of the fuse: the !')];
-    fuse.slice(1).forEach((c, i) => assert.ok(Math.hypot(...c.p.map((v, k) => v - fuse[i].p[k])) < 3, 'each lamp lights the next')); for (const c of lamps) assert.ok(Math.abs(c.p[0] - P.X7) > 2.48 + 3.25, 'and none reaches the rocks he runs on');
+    fuse.slice(1).forEach((c, i) => assert.ok(Math.hypot(...c.p.map((v, k) => v - fuse[i].p[k])) < 3.3, 'each lamp lights the next')); for (const c of lamps) assert.ok(c.p[0] - P.X7 > 2.48 + 3.25, 'and none reaches the rocks he runs on');
     for (const e of level.enemies) { assert.ok(e.wake !== undefined || e.kind === 'turtle', `${e.kind} waits for him`);
       for (const c of level.checkpoints) if (Math.abs(e.baseY - c.spawnPos.y) < 2) { const x = Math.max(e.x0 ?? e.group.position.x, Math.min(e.x1 ?? e.group.position.x, c.spawnPos.x)); assert.ok(Math.hypot(e.axis === 'z' ? e.group.position.x - c.spawnPos.x : x - c.spawnPos.x, e.group.position.z - c.spawnPos.z) >= 4.75, `${e.kind} comes near a checkpoint`); } }
     // Every island's rock is wider than the groove that leads off it, and the groove's walls begin outside it.
@@ -122,12 +130,16 @@ await withTorchlightBot(async ({ course, list, source }) => {
     }
     for (const [name, most] of drift) assert.ok(most < .5, `${name}: ${most.toFixed(2)} m off the line`);
     assert.equal(drift.size, legs.length);
-    const all = course.play(list.map(q => ({ ...q, run: q.all })), { clock: 0 }); assert.ok(all.finished, tell(all, []));
-    assert.deepEqual(all.boxes.left, [], 'every box'); assert.ok(all.crystal, 'and the crystal');
     // Against the stopwatch there are no checkpoints, and the numbered boxes hold the clock. The clean way takes the gold with a tenth of it to spare and no more than a fifth.
     let read = 0; const gold = level.medalTimes.gold, raced = course.play([{ id: 'the stopwatch', *run(b) { level.runModesOn = true; level.setTimeTrial(true); Object.assign(b.p, { ttActive: true, ttTime: 0, ttFreeze: 0 }); yield {}; } }, ...list], { clock: 0, watch: b => { read = Math.max(read, b.p.ttTime); } });
     assert.ok(raced.finished, tell(raced, [])); assert.ok(read < gold * .9 && read > gold * .8, `the clean way reads ${read.toFixed(1)} s and gold is ${gold} s`);
-    console.log(`PASS ride: ${times.map(t => t.toFixed(0)).join(' and ')} s clean, all ${all.boxes.broken.length} boxes and the crystal in ${all.seconds.toFixed(0)} s, ${read.toFixed(0)} s on the stopwatch, no fall (${((Date.now() - started) / 1000).toFixed(0)} s)`);
+    console.log(`PASS ride: ${times.map(t => t.toFixed(0)).join(' and ')} s clean, ${read.toFixed(0)} s on the stopwatch, no fall (${((Date.now() - started) / 1000).toFixed(0)} s)`);
+    return;
+  }
+  if (part === 'boxes') {
+    const all = course.play(list.map(q => ({ ...q, run: q.all })), { clock: 0 }); assert.ok(all.finished, tell(all, []));
+    assert.deepEqual(all.boxes.left, [], 'every box'); assert.ok(all.crystal, 'and the crystal');
+    console.log(`PASS boxes: all ${all.boxes.broken.length} and the crystal in ${all.seconds.toFixed(0)} s, no fall and no knock on the head (${((Date.now() - started) / 1000).toFixed(0)} s)`);
     return;
   }
   if (part === 'clock') {
@@ -149,12 +161,22 @@ await withTorchlightBot(async ({ course, list, source }) => {
       let back = 99; const ride = course.play(function* (b) { for (let i = 0; i < 100 && b.p.pos.x > rim + .7; i++) { yield { x: -1, y: 0 }; back = b.p.pos.x - rim; } }, { from: [rim + 5, y + .15, line + off], clock: 20, seconds: 4 });
       assert.ok(ride.ok && back < 1, `${name}: whoever turns back gets to the brink, ${off} m beside the line: ${back.toFixed(1)} m before it`);
     }
-    const faces = [['the cliff', -3, 7, P.L1 + .6, .2], ['the great wall', P.X7 - 7.4, P.X7 + 13, P.L7 - .6, P.wallY + .2], ['the crown', P.XC - 6, P.XC + 6, P.avenue.n + 4, P.avenue.y + .2]];
+    const faces = [['the cliff', -3, 7, P.L1 + .6, .2], ['the great wall', P.X7 - 7.4, P.X7 + 13, P.L7 - .6, P.wallY + .2], ['the crown', P.XC - 6, P.XC + 6, P.avenue.n + 4, P.avenue.y + .2],
+      ['the boulders at the plank', P.X9 - 5, P.X9 + 6, P.plankIn.n + 2.8, P.lanternY + .2], ['the right gate post', P.X5 + 4.6, P.X5 + 6.1, P.L3 - 5, P.gateY + .2]];
     for (const [name, a, z, from, y] of faces) for (let i = 0; i <= 8; i++) { const x = a + (z - a) * i / 8;
       const ride = course.play(function* (b) { yield* b.hold('N', 60); yield* b.hold(null, 40); }, { from: [x, y, name === 'the cliff' && Math.abs(x - 5) < 1.6 ? from - 2 : from], clock: 21, seconds: 4 });
       assert.ok(ride.ok, `${name}: he runs on against it at x ${x.toFixed(1)} and drops behind the floor: ${tell(ride, [])}`); }
   }
   const from = part === 'clock' ? [...Array(8).keys()].map(k => 20 + k * 2.125 * BEAT) : [20.4, 23.3], lines = [];
+  if (part === 'clock') {
+    // He rides a bar as always, and lets go of everything where it ends.
+    for (const [id, isle] of [['crossing', 'The foot'], ['encore', 'The last stone']]) for (const clock of from) { const q = list.find(q => q.id === id);
+      const ride = course.play(function* (b) { let rode = false; for (const hand = q.run(b); ;) { const { value, done } = hand.next(); if (done || rode && b.p.state !== 'grind') break; rode ||= b.p.state === 'grind'; yield value; } yield* b.hold(null, 240); }, { from: q.from, clock, seconds: 60 });
+      assert.ok(ride.ok && ride.end.on === isle, `${isle}, the board left to itself from ${clock.toFixed(1)} s: ${ride.ok ? `he is on ${ride.end.on}` : tell(ride, [])}`); }
+    for (const clock of from) { const fuse = course.box('The head of the fuse'), { x, z } = fuse.at(); let lit = false, on = null;
+      const ride = course.play(function* (b) { yield* b.to([x - .4, z + 6], { within: .5 }); yield* b.until(() => b.p.pos.z - z < 4.6, 'N', 100, 'the TNT'); yield* b.jump({ hold: 2, aim: 'N' }); yield* b.until(() => { lit ||= fuse.crate.fuse !== undefined; return lit && b.p.grounded; }, 'N', 200, 'the ground'); on = course.surfaceUnder()?.name; }, { from: 6, clock, seconds: 20 });
+      assert.ok(ride.ok && on === 'The nave: the stone of the fuse', `the TNT of the fuse, the stick held north, from ${clock.toFixed(1)} s: ${ride.ok ? `he comes down on ${on}` : tell(ride, [])}`); }
+  }
   if (part === 'clock') for (const clock of from) for (const [name, start, way, brink, bars, far] of [['the drawbridge, past its TNT', 2, 'E', () => P.horn.e - course.p.pos.x < 5.6, 3, P.gateQuay], ['the long note', 9, 'N', () => course.p.pos.z - P.lantern.n < 1.4, 1, P.plankIn]]) {
     const ride = course.play(function* (b) {
       const p = b.p, on = b.want(way); yield* b.until(brink, () => on, 300, 'the brink'); for (let i = 0; i < 12; i++) yield { ...on, jump: true };
@@ -173,5 +195,5 @@ await withTorchlightBot(async ({ course, list, source }) => {
     lines.push(`${q.id} ${median(rides.map(ride => ride.seconds)).toFixed(0)}`);
   }
   console.log(`PASS ${part === 'clock' ? 'clock: every phrase from eight points of it, the bars with a stick that is never let go, and the groove from everywhere' : 'late: every phrase with every button a fifteenth of a second late'} (${lines.join(', ')} s; ${((Date.now() - started) / 1000).toFixed(0)} s)`);
-});
+}, { exact: part === 'boxes' });
 process.exit(0);

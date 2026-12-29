@@ -31,7 +31,7 @@ const ROPE_BEHIND = 5 * Math.PI / 4;
  * (A ride falls into step with the clock where it has to wait, at the first rope at the latest. From there on they all come to a passage at the same beat. For whoever has stopped nothing is
  * lost, he waits a little. To be found again when the way there gets longer or shorter: `tools/torchlight-trouble-bot.mjs --clocks` says when each ride comes to where.)
  */
-const LATE: Readonly<Record<string, number>> = { crossing: 7, ropes: 5, nave: 5.5, scales: 2, wheel: 2, encore: 0 };
+const LATE: Readonly<Record<string, number>> = { crossing: 7, ropes: 7.5, nave: 0, scales: 4.5, wheel: 0.5, encore: 2.5 };
 let late = 0;
 
 type Kind = NonNullable<CustomComponent['kind']>;
@@ -97,8 +97,8 @@ const SEEN_FROM_THE_SIDE: Extra = { yaw: 180 };
 /** The part of its round of so many beats that a rock is behind, for the lateness of the passage. */
 const turn = (beats: number): number => r((((-late / beats) % 1) + 1) % 1);
 /** A rock that takes turns with others: there for `beats` beats, gone for as many. (Its round is not rounded: a third of a millisecond a round would have it a tenth of a second behind the lifts after ten minutes.) */
-const turnRock = (nm: string, x: number, y: number, z: number, beat: number, beats: number): void =>
-  add({ t: 'phasepad', dkind: 'nightphaserock', p: [r(x), r(y), r(z)], s: [SIZE, 3.8, SIZE], cycle: 2 * beats * BEAT, beat, phase: turn(2 * beats), grp: GR.moving, nm });
+const turnRock = (nm: string, x: number, y: number, z: number, beat: number, beats: number, wide = SIZE): void =>
+  add({ t: 'phasepad', dkind: 'nightphaserock', p: [r(x), r(y), r(z)], s: [wide, 3.8, SIZE], cycle: 2 * beats * BEAT, beat, phase: turn(2 * beats), grp: GR.moving, nm });
 /**
  * A quick one: there for three beats and gone for one. It stands ALONE BETWEEN TWO STONES THAT STAY. In a row of such rocks nobody can look at the next one, because the one
  * he looks from is gone before he has made up his mind; so each is a question of its own, and whoever goes when the ghost fills in is right every time.
@@ -125,8 +125,8 @@ const rope = (nm: string, x: number, deck: number, z: number, k: number): void =
 const torch = (x: number, y: number, z: number, rise = 2.2, w = 1): void => add({ t: 'torch', p: [r(x), r(y), r(z)], rise, w, grp: GR.fire, nm: 'Torch' });
 const brazier = (x: number, y: number, z: number): void => torch(x, y, z, .32, .8);
 /** A crag that is only there to carry a fire where there is no floor. */
-const crag = (x: number, y: number, z: number): void => {
-  add({ t: 'decor', dkind: 'nightanchorrock', p: [r(x), r(y - 2), r(z)], s: [2, 2, 2], scenerySolid: false, grp: GR.fire, nm: 'Beacon crag' }); torch(x, y, z, 1, .9); };
+const crag = (x: number, y: number, z: number, rise = 1, w = .9, wide = 2): void => {
+  add({ t: 'decor', dkind: 'nightanchorrock', p: [r(x), r(y - wide), r(z)], s: [wide, wide, wide], scenerySolid: false, grp: GR.fire, nm: 'Beacon crag' }); torch(x, y, z, rise, w); };
 const arch = (x: number, foot: number, z: number, wide: number, high: number, yaw: number): void =>
   add({ t: 'decor', dkind: 'nightdistantarch', p: [r(x), r(foot), r(z)], s: [wide, high, 13], yaw, color: '#7588ac', scenerySolid: false, grp: GR.backdrop, nm: 'An arch far off' });
 
@@ -228,9 +228,10 @@ const swing = (phase: number): number => r(phase - late * BEAT * SWING);
 phrase('snake', 'The snake');
 const jetty = isle('The jetty', LONG, 0, 0, -2.5, 10, 24, 7);
 add({ t: 'clock', p: [2.2, 0, 7], grp: GR.ground, nm: 'Time-trial stopwatch, behind the start' });
-// THE DRUM: beside the start two rocks take turns, a knock every four beats. A box over one, a life over the other, and nothing to lose: here he can try out
-// that one has to jump at a rock while it is still a ghost. (The boxes hang free over them: a box that stands on a ghost says that it carries.)
-[[-1.2, 0], [-8.6, 1]].forEach(([z, beat], i) => { const x = jetty.w - 3.4 - HALF.rock; turnRock(`Drum ${i + 1}`, x, 0, z, beat, 4); crate(i ? 'life' : 'wood', x - 1.1, 1.3, z, i ? 'The drum: a life' : 'The drum: a box'); });
+// THE DRUM: left and right of the start two rocks take turns, a knock every four beats. A box over one, a life over the other: here he can try out how long such a rock stays, and that one
+// may jump at it while it is still a ghost. (One on either side: side by side they asked for the hop from the one to the other, and the one goes as the other comes.
+// The boxes hang a hand's breadth over them: a box that stands on a ghost says that it carries, and one at the height of his head knocks him over.)
+[-1, 1].forEach((s, i) => { const x = (i ? jetty.e : jetty.w) + (3.4 + HALF.rock) * s, z = -3.3; turnRock(`Drum ${i + 1}`, x, 0, z, i, 4); crate(i ? 'life' : 'wood', x + .2 * s, .3, z, i ? 'The drum: a life' : 'The drum: a box'); }); // (within a Spin of where he comes down)
 [1, 2, 3].forEach((n, i) => { const s = i % 2 ? 1 : -1, z = -1 - i * HOP / 2; stack(BESIDE * s, 0, z, wood(n), `Count-in: a stack of ${n}`); torch(-3.3 * s, 0, z - .4); });
 trail(0, [0, .6], [0, -11.6]);
 let z = r(jetty.n - GAP - HALF.s), brink = jetty.n;
@@ -280,14 +281,14 @@ for (const [side, on] of [[3.6, 4.6], [3.6, 9.4], [-3.4, 11.4], [3.2, 13.6]]) br
 over([X3 - 2.3, runwayY + BOX, L1 - 6.4], [X3, runwayY, L1 - 12.4], 3, 2.6);
 checkpoint(X3, runwayY + LAP, L1 - 13.6, 'the runway');
 
-// THE ZIPPER (north): two rocks side by side, and one of them is always there. They share the two metres in the middle, so whoever runs straight on comes through whatever
-// they do. On the stone that stays a striped box: five hits on it are long enough to see how the rocks do it. And then the question: a single
+// THE ZIPPER (north): two rocks side by side, and one of them is always there. They share nearly four metres in the middle, so whoever runs straight on comes through whatever
+// they do, and so does whoever looks and aims at the one that is there. (With two metres to share it was the one who looked that fell.) On the stone that stays a striped box: five hits on it are long enough to see how the rocks do it. And then the question: a single
 // one, there for six beats and gone for two, with a stone behind it that stays. (The nave asks the same twice as fast, the encore from a lift.)
 phrase('zipper', 'The zipper');
-const APART = 1.4;
+const APART = 1.1, PAIR = 6.2; // metres: from the middle to the middle of each, and how wide they are
 z = r(runway.n - 3.4 - HALF.rock);
 for (const n of [1, 2, 3]) {
-  turnRock(`Zipper ${n} left`, X3 - APART, runwayY, z, (n + 1) % 2, 4); turnRock(`Zipper ${n} right`, X3 + APART, runwayY - LAP, z, n % 2, 4); // (they overlap: a slit between them would be just where he runs)
+  turnRock(`Zipper ${n} left`, X3 - APART, runwayY, z, (n + 1) % 2, 4, PAIR); turnRock(`Zipper ${n} right`, X3 + APART, runwayY, z, n % 2, 4, PAIR); // (never both at once, so their tops may share one plane)
   crag(X3 + (n % 2 ? 6.4 : -6.4), runwayY + .5, z + 1.5); over([X3, runwayY, z + HOP - HALF.rock], [X3, runwayY, z + HALF.rock]); z = r(z - HOP); // (the fires are for the rock that is there: beside its shining ghost it was the darkest thing in the picture)
 }
 const zipRest = isle('The zipper: the stone that stays', PLATEAU, X3, runwayY, z, 6.4, 6.4, 5); crate('multihit', X3 + BESIDE, runwayY, z, 'Five hits to watch the rocks by');
@@ -311,31 +312,33 @@ crate('tnt', horn.e - 1.6, runwayY + LAP, L3, 'Light it as you leave'); crate('b
 over([horn.e - 1.6, runwayY + BOX, L3], [horn.e + 3.8, barY, L3], 3, 2.2);
 x = bar('Bridge 1', horn.e + 1, 9, barY, L3, 'east', 1, 0);
 isleFrom('west', 'A low stone under the first bar', PLATEAU, horn.e - 3, runwayY - 2.4, L3, 13.8, 5, 5); // (it goes on under the brink as far as the rock there: whoever steps off lands on it, and gets back up with a small jump)
-for (const [n, amp] of [[2, 1.5], [3, 0]]) { crag(x + 1.8, runwayY - .8, L3 - 3.4); over([x, barY, L3], [x + 3.6, barY, L3], 1, .9); x = bar(`Bridge ${n}`, x + 3.6, 9, barY, L3, 'east', amp, n - 1); } // (three beats a bar, and room for a late thumb)
+for (const [n, amp] of [[2, 1.5], [3, 0]]) { crag(x + 1.8, runwayY + 1.6, L3 - 3.9); over([x, barY, L3], [x + 3.6, barY, L3], 1, .9); x = bar(`Bridge ${n}`, x + 3.6, 9, barY, L3, 'east', amp, n - 1); } // (three beats a bar, and room for a late thumb)
 rowEast(x + 1.7, gateY, L3, wood(5), 'The bar goes on in wood', { outline: true, grp: LEAVE });
 // THE GATE STONES: a doorway that faces him, with a fire on each post. (A wall of rock stands along the right side of the court, for
-// whoever is still on the board.) Across the doorway, high enough to walk under, hang the outlines of a lintel. The ! that fills it in stands on the right
-// post: a jump and a second one beside it, or the spring by the left one. Two jumps with a Spin in them take the lintel from below.
+// whoever is still on the board.) Across the doorway hang the outlines of a lintel. The ! that fills it in stands on the right
+// post: a jump and a second one beside it, or the spring by the left one. Whoever is up there then walks out over the lintel, from lid to lid; from below a jump takes it that begins with a Spin.
+// (Its lids lie level with the posts. Any lower and it hides him and the first stone of the crossing from the lens.)
 // (The quay begins close enough behind the bar for whoever has left the TNT alone, and its rim is no rail: Grind, still held, would ride along it into the night.)
 const gateQuay = isleFrom('west', 'The gate stones: the quay', PLATEAU, x + 2.4, gateY, L3, 21, 9.5, 6.6, { edgeGrinding: false }), X5 = r(gateQuay.w + 15);
 const court = isle('The gate stones: the court', PLATEAU, X5, gateY + LAP, L3 - 4.9, 17, 20, 9), GATE = 5.3, POST = 5.6;
 acrossThePicture('The drawbridge', L3, [horn.w, horn.e], [gateQuay.w, court.e], gateY, runwayY + 2, true, 5.6);
-isle('The gate stones: a wall along the right', RIDGE, court.e - .9, gateY + 1.8, L3 - 1.4, 2, 11, 7);
+isle('The gate stones: a wall along the right', RIDGE, court.e - .9, gateY + 1.8, L3 - 3.3, 2, 14.8, 7); // (as far as the post: between the two one slid round it into the night)
 for (const s of [-1, 1]) { isle(`The gate stone on the ${s < 0 ? 'left' : 'right'}`, STONE, X5 + s * GATE, gateY + POST, L3 - 9.6, 5, 5, 26); torch(X5 + s * (GATE + 1), gateY + POST, L3 - 10.9, 1.5, 1.6); }
-const LINTEL = switchFor('the lintel'); rowEast(X5 - 2.88, gateY + 2.7, L3 - 9.6, wood(5), 'The lintel', { outline: true, grp: LINTEL }); crate('bang', X5 + GATE + 1.2, gateY + POST, L3 - 9.4, 'The lintel: the !', { grp: LINTEL });
+const LINTEL = switchFor('the lintel'); rowEast(X5 - 2.88, gateY + POST - 1.3, L3 - 9.6, wood(5), 'The lintel', { outline: true, grp: LINTEL }); crate('bang', X5 + GATE + 1.2, gateY + POST, L3 - 9.4, 'The lintel: the !', { grp: LINTEL });
 foe('turtle', X5 - 5.8, gateY + LAP, L3 - 4.4, 'The spring by the left post', { range: 0, speed: 0 });
 checkpoint(X5, gateY + LAP, L3 - 6, 'the gate stones');
 torch(gateQuay.w + 6.6, gateY, L3 - 3); brazier(gateQuay.w + 11, gateY, L3 + 2.9);
 trail(gateY, [X5 - 5, L3], [X5 - 1.6, L3 - .8], [X5, L3 - 3.2]);
 
 // THE CROSSING (north): two stones of the snake and a bar that sways with them. (The second stone's rim is no rail: it would take Grind before the bar does, and carry him
-// round the stone.) The three boxes on the foot stand right across the way for the board to burst: it stops at them, where it would roll on over the far brink if he let go.
+// round the stone.) The boxes on the foot stand right across the way for the board to burst. TWO ROWS: the first costs a board that rolls by itself so much pace that it stops
+// at the second. With one row it rolled on over the far brink when he let go.
 phrase('crossing', 'The crossing');
 z = r(court.n - GAP - HALF.s); brink = court.n;
 for (const k of [0, 1]) { stone(`Crossing ${k + 1}`, X5, gateY, z, 'x', 3, k, k ? { edgeGrinding: false } : {}); over([X5, gateY, brink], [X5, gateY, z + HALF.s]); brink = r(z - HALF.n); z = r(z - HOP); }
 crag(X5 + 6.2, gateY + .9, brink - 1.5); crag(X5 - 6.2, gateY + .9, brink - 8.5); z = bar('The bar that sways', brink - 1, 12.6, gateY + 1.6, X5, 'north', 3, 2);
-const footY = r(gateY + .2), foot = isleFrom('south', 'The foot', PLATEAU, z - 1.8, footY, X5, 18, 14, 8), FIVE = r(X5 - 2.6);
-for (const s of [-1, 0, 1]) crate('wood', X5 + 1.9 * s, footY, foot.n + 3.4 + HOP / 2, 'For the board to burst'); // (a beat before the checkpoint)
+const footY = r(gateY + .2), foot = isleFrom('south', 'The foot', PLATEAU, z - 1.8, footY, X5, 18, 16.6, 8), FIVE = r(X5 - 2.6);
+for (const row of [2.6, 0]) for (const s of [-1, 0, 1]) crate('wood', X5 + 1.9 * s, footY, foot.n + 3.4 + HOP / 2 + row, 'For the board to burst'); // (the second row a beat before the checkpoint)
 checkpoint(X5, footY, foot.n + 3.4, 'the foot'); // (in the middle: left and right are equally near)
  torch(X5 + 5.4, footY, foot.s - 5); torch(X5 - 5.6, footY, foot.s - 7);
 
@@ -379,20 +382,22 @@ groove('Three ropes', L5, balcony.e, balcony.e + 5.6, balconyY, yardY + 3); // (
 foe('bounder', yardQuay.w + 9.4, yardY, L5, 'Run on, under it', { range: 3.2, speed: 4.6, wake: 6.5, phase: 3.3 });
 add({ t: 'bonusplatform', p: [r(X7 - 6), yardY + LAP, r(L5 - 10.6)], to: [r(X7 - 2.6), r(yardY + .13), r(L5 - 8.4)], grp: GR.ground, nm: 'The way into the Fuse Store' });
 checkpoint(X7, yardY + LAP, L5 - 6, 'the yard');
-torch(yardQuay.w + 5, yardY, L5 - 3.4); torch(X7 + 7.8, yardY + LAP, L5 - 5); torch(X7 - 7.8, yardY + LAP, L5 - 13); brazier(yardQuay.w + 13, yardY, L5 + 3.2);
+torch(yardQuay.w + 5, yardY, L5 - 3.4); torch(X7 + 8.6, yardY + LAP, L5 - 7.6); torch(X7 - 7.8, yardY + LAP, L5 - 13); brazier(yardQuay.w + 13, yardY, L5 + 3.2);
 trail(yardY, [yardQuay.w + 2.4, L5], [X7 - 3, L5], [X7, L5 - 2.6]);
 
 // THE NAVE (north): a quick rock, a stone, a quick rock, a stone, each a hop. Beside them, on the right, a row of green lamps to
-// the far end, and TNT at its head on a stone of its own. Jumped on, it gives him three seconds; then the lamps go off one after the other, half a beat apart, a little
+// the far end, and TNT at its head. Jumped on, it gives him three seconds; then the lamps go off one after the other, half a beat apart, a little
 // faster than he runs, 5.75 m from the middle of his way: a lamp reaches him at 3.25 m, and the rocks are two and a half wide on that side. The last one fires the !, and on the stone at the end a gate
-// of four stands ready for one Spin.
+// of four stands ready for one Spin. (The TNT throws him six metres on, north, if he goes on holding the stick. So it stands in the yard, a stone lies where he comes down,
+// and the lamps swing out to the right round it before they run beside his way. In a straight row it threw him on to the second.)
 phrase('nave', 'The nave');
-stack(X7 + 5.4, yardY + LAP, L5 - 9.4, ['tnt', 'wood', 'life'], 'Eat it from the top');
-const FUSE = switchFor('what the fuse fills in'), LAMPS = 10, LAMP_STEP = 2.5, lampX = r(X7 + 5.75), head = r(yard.n - 1.9);
-isle('The nave: the stone of the fuse', STONE, lampX, yardY - LAP, r(head - .3), 4.2, 5.2, 6); // (out over the brink, or every lamp would go off behind his back)
+stack(X7 + 6.4, yardY + LAP, L5 - 4.4, ['tnt', 'wood', 'life'], 'Eat it from the top');
+const FUSE = switchFor('what the fuse fills in'), LAMP_STEP = 2.5, lampX = r(X7 + 5.75), head = r(yard.n + 4.4);
+isle('The nave: the stone of the fuse', STONE, lampX, yardY - LAP, r(yard.n - 2.6), 4.4, 6, 6);
 crate('tnt', lampX, yardY + LAP, head, 'The head of the fuse');
-for (let i = 1; i <= LAMPS; i++) { const at = head - LAMP_STEP * i; crate('nitro', lampX, yardY + (at > yard.n - .3 ? LAP : -.3), at, 'A lamp of the fuse'); }
-crate('bang', lampX, yardY - .3, head - LAMP_STEP * LAMPS - 2.8, 'The end of the fuse: the !', { grp: FUSE });
+const lamps = [[2.6, 2.6], [3.6, .2], [3.6, -2.3], [2.9, -4.7], [1.5, -6.8], [.2, -9], ...[1, 2, 3, 4, 5, 6, 7].map(i => [0, -9 - LAMP_STEP * i])]; // (from the row's line and the brink)
+for (const [x, at] of lamps) crate('nitro', lampX + x, yardY + (at > 1 ? LAP : -.3), yard.n + at, 'A lamp of the fuse');
+crate('bang', lampX, yardY - .3, yard.n + lamps.at(-1)![1] - 2.8, 'The end of the fuse: the !', { grp: FUSE });
 z = r(yard.n - 3.4 - HALF.rock); brink = yard.n;
 [0, 1, 2, 3].forEach(k => { if (k % 2) isle(`Nave ${k + 1}`, STONE, X7, yardY, z, SIZE, SIZE, 3.8); else quickRock(`Nave ${k + 1}`, X7, yardY, z); over([X7, yardY, brink], [X7, yardY, z + HALF.rock], 2); if (k % 2 === 0) crag(X7 - 4.9, yardY - .2, z - 4.2); brink = r(z - HALF.rock); z = r(z - HOP); });
 const naveRest = isle('The nave: the stone that stays', PLATEAU, X7, yardY, z, 6.4, 6.4, 5); torch(X7 - 2.3, yardY, z - 1.4, 1.5, .9);
@@ -440,7 +445,7 @@ const R = 5.5, SPOKE = 4;
 export const WHEEL = { x: r(hearth.e + GAP + RIM[STONE].W * SPOKE + R), y: r(hearthY + 1.4), z: L7, radius: R, speed: -SWING / 2 };
 for (const k of [0, 1, 2, 3]) add({ t: 'mover', dkind: STONE, p: [WHEEL.x, WHEEL.y, L7], s: [SPOKE, 2.2, SPOKE], axis: 'z', amp: 0, orbit: [R, R], speed: WHEEL.speed, phase: r(k * Math.PI / 2 + late * BEAT * SWING / 2), lit: true, ...SEEN_FROM_THE_SIDE, grp: GR.moving, nm: `Wheel ${k + 1}` });
 const eyeY = r(WHEEL.y - 1.2); add({ t: 'phasepad', dkind: 'nightphaserock', p: [WHEEL.x, eyeY, L7], s: [3.7, 2.2, 3.7], cycle: 8 * BEAT, beat: 0, phase: turn(8), grp: GR.moving, nm: 'The eye of the wheel' });
-add({ t: 'crystal', p: [WHEEL.x, eyeY, L7], nm: 'The crystal in the eye of the wheel' }); for (const s of [-1, 1]) crate('wood', WHEEL.x + .95 * s, eyeY + 1.2, L7 - 1.05, 'Two in the eye');
+add({ t: 'crystal', p: [WHEEL.x, eyeY, L7], nm: 'The crystal in the eye of the wheel' }); for (const s of [-1, 1]) crate('wood', WHEEL.x + .95 * s, eyeY + 1.2, L7 - 1.45, 'Two in the eye'); // (as far behind the line as those of the scales: nobody comes down with his head against them)
 for (const a of [170, 145, 120, 95, 70]) fruit(WHEEL.x + R * Math.cos(a * Math.PI / 180), WHEEL.y + R * Math.sin(a * Math.PI / 180) + .9, L7);
 // THE LANTERN: the ground ends at the right under the tallest flame so far, and goes on into the picture. Two whirlers, a beat
 // apart and shut as he gets to them, each with a box beside it.
@@ -449,7 +454,8 @@ const lantern = isleFrom('south', 'The lantern', PLATEAU, L7 + 4, lanternY + LAP
 acrossThePicture('The scales and the wheel', L7, [wallSpit.w, wallSpit.e], [lanternQuay.w, lanternQuay.e], wallY, lanternY + 2, false, -.5, .34); // (he stands farther left in the picture here, so that the crystal is in it from the brink in a 4:3 window too)
 groove('The scales', L7, wallSpit.e, hearth.w, wallY, hearthY + 4);
 groove('The wheel', L7, hearth.e, lanternQuay.w, hearthY - 6, lanternY + 4);
-torch(lanternQuay.e - 1.4, lanternY, L7 - 1.6, 3.2, 2.8); torch(lanternQuay.w + 5, lanternY, L7 - 3); torch(X9 - 4.6, lanternY + LAP, L7 - 14.5, 1.5, .9);
+crag(X9 + 8.4, lanternY, L7 - 1.6, 3.2, 2.8, 3.4); // (beyond the rim: on the quay it stood for a second and a half between the lens and the way north)
+torch(lanternQuay.w + 5, lanternY, L7 - 3); torch(X9 - 4.6, lanternY + LAP, L7 - 14.5, 1.5, .9);
 for (const i of [0, 1]) { const at = L7 - 6 - 4.2 * i; foe('spinner', X9, lanternY + LAP, at, `Whirler ${i + 1}`, { cycle: 2.8, phase: r(.81 * 2.8 - 1), wake: 9 }); crate('wood', X9 + (i ? -1.45 : 1.45), lanternY + LAP, at, 'Beside a whirler'); }
 checkpoint(X9, lanternY + LAP, L7 - 15.4, 'the lantern');
 trail(lanternY, [lanternQuay.w + 2.4, L7], [X9 - 3, L7], [X9, L7 - 2.6]);
@@ -469,7 +475,8 @@ z = bar('The long note', z, 28.6, noteY, X9, 'north', 0, 0, .3);
 const plankIn = isleFrom('south', 'The plank: the court', PLATEAU, z - 1.8, lanternY, X9, 15, 18, 10), L9 = r(plankIn.s - 13.4);
 rowEast(X9 - 1.5 * BOX, lanternY, plankIn.s - 5.6, wood(3), 'Three abreast for the board to burst');
 const plank = isle('The plank', RIDGE, X9 + 14, lanternY + LAP, L9, 19, 4.4, 5);
-isle('The plank: a boulder', STONE, X9 - 3.4, lanternY + 2.4, plankIn.n - .8, 5, 5, 12); isle('The plank: a bigger one', STONE, X9 + 1.6, lanternY + 3.6, plankIn.n - 1.6, 5, 5, 16);
+for (const [n, x, up, back, wide] of [['a boulder', -3.6, 2.8, .2, 6], ['a bigger one', 1.2, 3.8, .5, 5.6], ['a smaller one', 5.3, 2.3, .4, 5.6]] as const) isle(`The plank: ${n}`, STONE, X9 + x, lanternY + up, plankIn.n - back, wide, 5, 12 + up);
+isle('The plank: the floor goes on under them', PLATEAU, X9 + .3, lanternY - LAP, plankIn.n - .4, 13, 5.2, 5); // (between two round stones there is a notch, and whoever ran straight on slipped through it into the night)
 checkpoint(X9, lanternY, L9, 'the plank');
 torch(X9 - 5.4, lanternY, plankIn.s - 6); torch(X9 + 5.4, lanternY, L9 - 1.9, 1.5); brazier(X9 + 5, lanternY, L9 + 2.6); crag(plank.e - .6, lanternY - .2, L9 - 3.6);
 
@@ -482,9 +489,10 @@ const lastY = r(lanternY + 2.6); x = r(x - HOP + HALF.e + 3.4 + HALF.rock);
 [2, 3].forEach(k => { if (k % 2) isle(`Encore ${k + 1}`, STONE, x, lastY, L9, SIZE, SIZE, 3.8); else quickRock(`Encore ${k + 1}`, x, lastY, L9); over(from, [x - HALF.rock, lastY, L9]); from = [x + HALF.rock, lastY, L9]; x = r(x + HOP); });
 crag(x - 1.5 * HOP, lastY - .4, L9 - 4.4); crate('wood', x - 2 * HOP - HALF.rock - 1.7, lastY + 2.9, L9 - 1.36, 'A Spin in the flight');
 x = bar('Encore 5', from[0] + 1, 8.4, lastY + 1.65, L9, 'east', 1, 0);
-// THE LAST STONE and the last rope, with a box where to let go. (No checkpoint here: the encore is one breath from the plank to the terrace.)
-const last = isleFrom('west', 'The last stone', PLATEAU, x + 1.8, lastY, L9, 11, 10, 14); torch(last.x - 3, lastY, L9 - 3.6, 1.5); torch(last.x + 3.4, lastY, L9 - 3.4, 1.5); brazier(last.x + .2, lastY, L9 + 3.2);
-crate('wood', last.e - 2.6, lastY, L9, 'What stops the board'); // (untouched it would roll from the bar right over this stone)
+// THE LAST STONE and the last rope, with a box where to let go. (No checkpoint here: the encore is one breath from the plank to the terrace.) Two boxes stop a board that rolls by itself, as on
+// the foot, and the stone is long enough to notice that it does.
+const last = isleFrom('west', 'The last stone', PLATEAU, x + 1.8, lastY, L9, 13.6, 10, 14); torch(last.x - 4, lastY, L9 - 3.5, 1.5); torch(last.x + 4, lastY, L9 - 3.4, 1.5); brazier(last.x + .2, lastY, L9 + 3.2);
+for (const on of [2.6 + HOP / 2, 2.6]) crate('wood', last.e - on, lastY, L9, 'What stops the board');
 rope('The last rope', last.e + 5, lastY, L9, 0); crag(last.e + 7.4, lastY + 2.6, L9 - 3.4); crate('wood', last.e + 5 + 2.2, lastY + 1.9, L9 - 1.12, 'The last place to let go');
 const crownY = r(lastY + .4), terrace = isleFrom('west', 'The terrace', PLATEAU, last.e + 5 + 6.4, crownY, L9 - 4.8, 21, 21, 18), XC = r(terrace.w + 10.5);
 acrossThePicture('The encore', L9, [plankIn.w, plank.e], [terrace.w, terrace.e], lanternY, crownY + 2, false);

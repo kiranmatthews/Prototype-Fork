@@ -15,8 +15,8 @@ Two rules hold it together:
 
 The last part puts both together in a wheel that can be ridden, with the crystal in its eye.
 
-The course goes about 880 m. A clean run takes the route bot 113 s, one with all 120 boxes and the crystal 201 s, and the
-stopwatch reads 90 s for the clean one (gold is 105 s). There are 12 checkpoints and 12 enemies; the bonus room (the Fuse
+The course goes about 880 m. A clean run takes the route bot 116 s, one with all 127 boxes and the crystal 209 s, and the
+stopwatch reads 89 s for the clean one (gold is 105 s). There are 12 checkpoints and 12 enemies; the bonus room (the Fuse
 Store, unchanged) holds 20 more boxes.
 
 ## One camera
@@ -37,8 +37,8 @@ from 15 m. At a corner nothing changes but the way the runner goes in the pictur
 | The balcony, north to east | a parapet across the way, a shelf to the right with a robot on it |
 | The yard, east to north | the quay opens to a wide yard, and rocks blink at its far side |
 | The great wall, north to east | nine metres of rock, a spit to the right |
-| The lantern, east to north | the ground ends at the right under the tallest flame so far |
-| The plank, north to east | two boulders ahead, a beam to the right |
+| The lantern, east to north | the ground ends at the right, and beyond its rim burns the tallest flame so far |
+| The plank, north to east | three boulders ahead, a beam to the right |
 | The terrace, east to north | a round field, and the avenue of lamps beyond it |
 
 How it is done, for whoever changes it:
@@ -69,18 +69,18 @@ turns is there for four beats and gone for four, a quick one there for three and
 
 | # | Phrase | What is strung together | Beats |
 |---|---|---|---|
-| 1 | The snake (N) | the drum: two rocks beside the start take turns, a box over one, a life over the other, nothing to lose; stacks of one, two, three, a fire across from each; four stones that slide across the way, all alike, so that running straight on is enough, a box over the places where two of them turn back; the crab that is a ball, a wall of six, and four more boxes on the cliff | a Spin every 1, a landing every 2 |
+| 1 | The snake (N) | the drum: left and right of the start two rocks take turns, a box over one, a life over the other; stacks of one, two, three, a fire across from each; four stones that slide across the way, all alike, so that running straight on is enough, a box over the places where two of them turn back; the crab that is a ball, a wall of six, and four more boxes on the cliff | a Spin every 1, a landing every 2 |
 | 2 | The swell (E) | five lifts, each higher than the last, and a wave runs through them at a runner's pace; a life over the third, which swings the farthest; a thorn on the quay, and the first TNT in a heap left of the way | a landing every 2 |
-| 3 | The zipper (N) | three pairs of rocks that take turns and share the two metres in the middle: straight on is right whatever they do; a stone that stays, with a box of five hits to watch them by; then a single one, there for six beats and gone for two | a landing every 2 |
-| 4 | The drawbridge (E) | TNT on the brink is the step up to three bars; it goes off during the ride, and the outlines behind the last bar become a line of five boxes: Grind, held on, takes them all. Over the doorway hangs a lintel of five more, whose `!` stands on the right post | 3 a bar |
-| 5 | The crossing (N) | out between the gate stones over two sliding stones and a bar that sways with them; three boxes right across the way for the board to burst, and a beat after them the checkpoint | 2, 2, 3½ on the bar |
+| 3 | The zipper (N) | three pairs of rocks that take turns and share nearly four metres in the middle: straight on is right whatever they do, and so is aiming at the one that is there; a stone that stays, with a box of five hits to watch them by; then a single one, there for six beats and gone for two | a landing every 2 |
+| 4 | The drawbridge (E) | TNT on the brink is the step up to three bars; it goes off during the ride, and the outlines behind the last bar become a line of five boxes: Grind, held on, takes them all. Between the posts of the doorway hangs a lintel of five more, whose `!` stands on the right one | 3 a bar |
+| 5 | The crossing (N) | out between the gate stones over two sliding stones and a bar that sways with them; two rows of three boxes right across the way for the board to burst, and a beat after them the checkpoint | 2, 2, 3½ on the bar |
 | 6 | Count five (N) | left: a match to jump on and a striped box where it throws the jumper; five bounces last as long as the fuse, and on the fifth the bridge is there. Right: two broad, slow lifts | 1½ a bounce, or 2 a stone |
 | 7 | Three ropes (E) | a robot, one Spin for the box in its arms and a beat later one for itself: it goes through the five behind the brink; then three ropes, and behind the far end of each swing something says when to let go: a box, a box, a hoverer. In the yard a tower to be eaten from the top | 1 from Spin to Spin, 2½ to 4 a rope |
-| 8 | The nave (N) | a quick rock, a stone, a quick rock, a stone, beside a row of ten green lamps with TNT at its head; the fuse runs ahead and alongside, out of reach, and on the stone at the end a gate of four stands ready; two lifts | a landing every 2 |
+| 8 | The nave (N) | a quick rock, a stone, a quick rock, a stone, beside a row of thirteen green lamps that curves in from the TNT at its head; the fuse runs ahead and alongside, out of reach, and on the stone at the end a gate of four stands ready; two lifts | a landing every 2 |
 | 9 | The scales (E) | beside the way a ring of fire with four boxes inside; then three stones half a round and a jump apart: the next is just at its lowest on landing. Stand and ride, five metres on each, and Spin at one, two, three boxes behind the back on the way up | 3 to 4 up, 1½ across |
-| 10 | The wheel (E) | four stones on a ring, on at the left, over the top, off at the right; in its eye a rock that takes turns, two boxes and **the crystal**. Then two whirlers under the tallest flame | 4 to a stone, 8 to the next one that finds the eye there |
+| 10 | The wheel (E) | four stones on a ring, on at the left, over the top, off at the right; in its eye a rock that takes turns, two boxes and **the crystal**. Then two whirlers beside the tallest flame | 4 to a stone, 8 to the next one that finds the eye there |
 | 11 | The long note (N) | one bar of 28 m that does not move, and a Spin on every beat: the `!`, then one, two, three boxes, the stacks of the beginning, and the buffer at the end | a Spin every 1 |
-| 12 | The encore (E) | the crab on a beam, where there is hardly a way round it; then lift, lift, quick rock, stone, bar, a box to stop the board, and the last rope, without a checkpoint in between | a landing every 2 |
+| 12 | The encore (E) | the crab on a beam, where there is hardly a way round it; then lift, lift, quick rock, stone, bar, two boxes to stop the board, and the last rope, without a checkpoint in between | a landing every 2 |
 | 13 | The last fuse (N) | a robot with a life in its arms, in one line with the avenue behind it. The second Spin sends it over the gap: it lights the TNT there, and ten lamps go off, pair after pair, all the way to the stairs. The green `!`, the gate | 1 from Spin to Spin |
 
 **A question at a time.** The zipper's single rock, the nave's two and the encore's one ask the same: when do I go? Each stands
@@ -110,14 +110,20 @@ beat later. No stretch in a clean ride is without a take-off, a landing, a Spin 
   box breaks at the first hit; there the lifts beside it are the way, and the quicker one anyway.
 - **The crab is a ball twice**: before a wall of six, where there is room to go round it and half a metre off still takes most
   of them, and on the beam, where there is not.
-- **The lintel is taken from below**, with two jumps and a Spin in each. Its `!` is a jump and a double jump away, or one
-  bounce off the turtle.
+- **The lintel is a bridge.** Its `!` stands on the right post, a jump and a second one from the ground or one bounce off the
+  turtle at the left one. Whoever is up there walks out over the five boxes, from lid to lid; from below a jump takes them
+  that begins with a Spin. It hangs level with the posts. Lower down it hid the runner and the first stone of the crossing.
+- **No box hangs at the height of a head.** One whose underside is about one to one and three quarter metres above the ground
+  knocks over whoever meets it without a Spin. So what hangs free hangs lower, higher, or an arm's length beside the line.
+- **A board stops at two boxes.** Left to itself behind a bar it would roll on over the far brink. The first box costs it so
+  much pace that it stops at the second: two rows on the foot, two in a line on the last stone.
 - **A thrown enemy flies from the runner through the enemy**, at 42 m/s and up to a man's height, and breaks what lies within a
   metre and a half of its path. So the robots stand where there is room for a second Spin before the brink, the last one in line
   with its checkpoint, and the avenue lies 90 cm higher than the terrace, just where the robot flies by then.
 - **Lamps.** A Nitro takes the next one with it within 3.35 m, and a runner within 3.25 m. In the nave
   they stand 2.5 m apart and 5.75 m from the middle of the way: the rocks beside them are 2.5 m wide to either side, so nobody
-  on a rock is in reach. The row begins beyond the yard's brink, or it would go off behind the runner's back. In the avenue
+  on a rock is in reach. The TNT stands in the yard, because it throws whoever goes on holding the stick six metres on: there
+  lies a stone, and the first six lamps curve round it. In the avenue
   whoever does not want the fire goes over the TNT and two boxes, lid to lid, and is down 1.9 s after lighting it.
 - **The crystal** stands in the eye of the wheel, on a rock that is there for four beats and gone for four. The wheel brings a
   stone every four, so every second one is the right one. Eye and stones are in the picture from the hearth: the choice is made
@@ -130,8 +136,9 @@ beat later. No stretch in a clean ride is without a take-off, a landing, a Spin 
 
 The torches burn the gas flame of the [Fire Lab](fire-sprite-lab/README.md) (`gasTorches` in the level data,
 [`src/torchFire.ts`](../src/torchFire.ts)): five simulated plumes for the whole course, drawn instanced, with no smoke. A flame
-leans back from the way its stone moves, so it says where a stone is going before it gets there. This is the first level to use
-them; a level without the flag keeps its torches as they were.
+leans back from the way its stone moves, so it says where a stone is going before it gets there. The colours are the lab's. Only
+the blend is another: here a flame covers what lies behind it, far ones first, where the lab adds the two up, which turned it
+pink before a bright blue ghost. This is the first level to use them; a level without the flag keeps its torches as they were.
 
 On a leg seen from the side every post stands behind the line, with one low brazier in front of it. Over the gaps the fires
 stand on crags beside the way. A rock that takes turns has its fire beside it and not on it, so that the rock that is there is
@@ -142,6 +149,7 @@ never the darkest thing next to its shining ghost.
 - `node tools/torchlight-trouble-bot.mjs` rides the course with the real player and prints the beats between its accents;
   `--all` takes every box. `node tools/torchlight-trouble-bot.mjs zipper --rounds` plays a phrase from eight points of the
   clock, and `--late=4` presses every button a fifteenth of a second late.
-- `npm run check:torchlight` asserts the camera, the data, the clean ride, the one with every box, the stopwatch, late hands, a
-  stick that is never let go, and every phrase from eight points of the clock.
+- `npm run check:torchlight` asserts the camera, the data, the clean ride and the stopwatch, the ride with every box (with the
+  body of the drawn figure, as the game has it), late hands, a stick that is never let go, a board left to itself, the faces of
+  the rocks, and every phrase from eight points of the clock.
 - `npm run check:nightworks` probes the rocks: every rim is one to hang from or to step over, and what is seen is what is stood on.

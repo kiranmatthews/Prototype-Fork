@@ -7,6 +7,7 @@
 //   node tools/torchlight-trouble-bot.mjs --clocks             eight whole rides: at which beat of the round they come to each checkpoint, and where they wait (for LATE in the level)
 //   ... --clock=3.1      the level's clock at the start          ... --late=6   every button that many steps late (he does not know of it)
 //   ... --keys           the stick as arrow keys give it         ... --events   everything that happens, with its place
+//   ... --exact          with the body of the drawn figure, as the game has it (slower): a box that hangs at the height of his head knocks him over
 //
 // A move is a generator that yields what the hands do for ONE step of 1/60 s: { x, y, jump, spin, grab, grind }, x and y being the STICK. Everything
 // that moves is a function of the level's clock, so before he jumps he works out whether he will land: the rock's real outline, where it will be
@@ -25,29 +26,30 @@ let game = null;
 
 /**
  * Loads the game and the course and hands over { course, list, source, game }: `list` is the phrases [{ id, from, run, all }], and
- * course.play(list, options) plays them.
+ * course.play(list, options) plays them. `exact` poses and skins him every step, as the game does: the body that meets boxes comes from it, and so does
+ * the head that a hanging box knocks over. Without it a body measured for each state stands in, and a ride is about six times as fast.
  */
-export async function withTorchlightBot(run) {
+export async function withTorchlightBot(run, { exact = false } = {}) {
   const quiet = { id: 'torchlight-bot', name: 'Quiet', data: { v: 1, name: 'Quiet', spawn: [0, .1, 0], killY: -20, components: [{ t: 'platform', p: [0, -.5, 0], s: [4, 1, 4] }, { t: 'gate', p: [0, 0, -1] }] } };
   await withSkateRuntime(async ({ THREE, server, Level, Player, CONST, TUNING }) => {
     game = { THREE, Level, Player, CONST, TUNING };
     // (every model, texture and sound is a 404 here, and says so; nothing of the course's floor or walls comes from one)
     for (const k of ['warn', 'error']) { const say = console[k]; console[k] = (...a) => { if (!/could not load|failed|procedural|texture/i.test(String(a[0]))) say(...a); }; }
-    const source = await server.ssrLoadModule('/src/levels/nightworks.ts'), course = load(source.NIGHTWORKS_LEVEL);
+    const source = await server.ssrLoadModule('/src/levels/nightworks.ts'), course = load(source.NIGHTWORKS_LEVEL, exact);
     try { await run({ course, list: route(course, source), source, game }); } finally { course.level.dispose(); }
   }, { levelEntry: quiet });
 }
 
 /** Builds the course. (The id stays 'dark', so that it gets what the campaign adds to that level: the arrival pad and the bonus stone.) */
-function load(data) {
+function load(data, exact) {
   const { THREE, Level, Player } = game, scene = new THREE.Scene(), level = new Level(scene, { id: 'dark', name: data.name, data });
   level.update(0); scene.updateMatrixWorld(true);
   const p = new Player(scene);
   p.enterLevel('dark'); p.endlessDeaths = true; p.rawInput = makeInput();
   // (the half of the game's default animation scheme that is not a picture: how a ledge climb ends, how a stride drops off a step)
   p.onFootJumpStudy = { nativePhysics: true, direct: true, nativeLocomotion: true, flip: true };
-  lighten(level, p);
-  return makeCourse({ level, p, data });
+  if (!exact) lighten(level, p);
+  return makeCourse({ level, p, data, exact });
 }
 
 /** Takes out of a step what only the eye needs. */
@@ -110,7 +112,7 @@ function arc({ hold = 2, double = null, v0 = null, to = null, most = 240 } = {})
 
 // ------------------------------------------------------------------------------------------------------------- the course
 const BREAKS = c => !c.metal && !c.metalBounce && !c.bang && !c.nitroBang;
-function makeCourse({ level, p, data }) {
+function makeCourse({ level, p, data, exact }) {
   const { THREE } = game, V = () => new THREE.Vector3(), scratch = V(), ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
   const parts = level.builtFromData?.components ?? data.components;
   const indexOf = o => { for (let at = o; at; at = at.parent) if (Number.isInteger(at.userData?.editorIdx)) return at.userData.editorIdx; return -1; };
@@ -207,7 +209,7 @@ function makeCourse({ level, p, data }) {
   };
   const supportName = () => { const g = p.groundHit; if (!g) return null; if (g.crate) return labels.get(g.crate.mesh) ?? 'box'; if (g.mesh) return labels.get(g.mesh) ?? part(g.mesh)?.nm ?? g.mesh.name ?? '?'; return g.name ?? '?'; };
   const surfaceOf = new Map([...everyMover, ...pads, ...platforms].map(q => [q.mesh, q]));
-  const course = { surfaceUnder: () => surfaceOf.get(p.groundHit?.mesh) ?? null, level, p, data, everyMover, movers, pads, rails, ropes, boxes, foes, checkpoints: points, platforms,
+  const course = { surfaceUnder: () => surfaceOf.get(p.groundHit?.mesh) ?? null, level, p, data, exact, everyMover, movers, pads, rails, ropes, boxes, foes, checkpoints: points, platforms,
     mover: find('mover'), pad: find('pad'), rail: find('rail'), rope: find('rope'), box: find('box'), enemy: find('enemy'), checkpoint: find('checkpoint'), platform: find('platform'),
     supportName, part, indexOf, labels, now };
   course.play = (route, options) => play(course, route, options);
@@ -602,12 +604,14 @@ function play(course, route, { from = 'spawn', clock = 0, late = 0, keys = false
   let step = 0, section = null, still = null, support = null, lastFoot = null, airSteps = 0, airTop = -Infinity, let_go = false, nameless = null; // (nameless: a landing off a climbed lip, whose rock is known a step later)
   const event = (what, name, more) => { if (what === 'section') section = name; log.push({ what, ...(name ? { name } : {}), step, t: r2(step * DT), x: r2(p.pos.x), y: r2(p.pos.y), z: r2(p.pos.z), section, ...more }); };
   const b = hands(course, { late: 0, keys }); b._event = event;
+  const hips = course.exact ? p.animationRig?.jointsById.get('hips')?.node : null, belt = hips?.position.clone(); // (the clips add to where it lies)
   const live = { boxes: level.crates.map(c => c.alive), foes: level.enemies.map(() => true), fruit: level.pickups.map(() => true), cps: level.checkpoints.map(c => c.active) };
   const tick = w => {
     let x = w.x ?? 0, y = w.y ?? 0; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     if (keys) { const q = l < .3 ? [0, 0] : [Math.abs(x) > .38 * l ? Math.sign(x) : 0, Math.abs(y) > .38 * l ? Math.sign(y) : 0], n = Math.hypot(...q) || 1; x = q[0] / n; y = q[1] / n; }
     const input = makeInput(); input.moveX = Math.round(x * 100) / 100; input.moveY = Math.round(y * 100) / 100;
     for (const k of ['jump', 'spin', 'grab', 'grind']) { const held = !!w[k]; input[`${k}Held`] = held; input[`${k}Pressed`] = held && !was[k]; if (k === 'jump') let_go = input.jumpReleased = !held && !!was.jump; was[k] = held; }
+    if (hips) hips.position.copy(belt);
     if (level.cameraViews.length) { const c = level.cameraDirAt(p.pos.x, p.pos.y, p.pos.z); if (c) p.camDir.set(c.x, 0, c.z); } // (the picture's own turning is left out: it stands where the view has it)
     p.beginFixedStep(); p.step(DT, input, level); level.update(DT); p.flushLevelCrateRewards(level); p.commitRenderStep(level); input.consumeEdges();
   };
@@ -808,9 +812,8 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
         yield* walk(b, 0, P.cliffIn.s - 2.6, .5); yield* spinning(b, walk(b, 0, L1 + 1), met(b, 'The crab that is a ball'), near(b, 'The wall of six where the road ends')); yield* bank(b, 'the cliff');
       },
       *all(b) {
-        const [first, second] = [c.pad('Drum 1'), c.pad('Drum 2')]; yield* b.stand([P.jetty.w + .4, first.at().z]);
-        for (const q of [first, second]) { const hop = () => b.forecast(q, { hold: 2, margin: .4 }) ?? b.forecast(q, { hold: 12, margin: .4 }); if (q === second) yield* b.stand([q.at().x, first.at().z - 2.1]); yield* b.until(() => { const f = hop(); return f && q.on((f.after + f.n) * DT) && q.left((f.after + f.n) * DT) > 1.4; }, null, 600, q.name); const f = hop(); yield* b.go(q, { hold: f.after > 6 ? 12 : 2, plan: f }); yield* b.spin(); }
-        yield* b.cross(rock('The jetty'), { edge: [second.at().x + 2.1, second.at().z] }); yield* b.stand([0, 1]);
+        for (const [q, s, rim] of [[c.pad('Drum 1'), -1, P.jetty.w], [c.pad('Drum 2'), 1, P.jetty.e]]) { yield* b.stand([rim - .4 * s, q.at().z]); const hop = () => b.forecast(q, { hold: 2, margin: .4 }) ?? b.forecast(q, { hold: 12, margin: .4 }); yield* b.until(() => { const f = hop(); return f && q.on((f.after + f.n) * DT) && q.left((f.after + f.n) * DT) > 1.4; }, null, 600, q.name); const f = hop(); yield* b.go(q, { hold: f.after > 6 ? 12 : 2, plan: f }); yield* b.spin(); yield* b.cross(rock('The jetty'), { edge: [q.at().x - 2.1 * s, q.at().z] }); }
+        yield* b.stand([0, 1]);
         yield* spinning(b, walk(b, 0, -11.5), past('north', 0), past('north', -3.6), past('north', -7.8)); yield* b.stride(moving('Snake', 1, 2));
         for (const [n, side, name] of [[2, 1, 'How far the stones go: east'], [3, -1, 'How far the stones go: west']]) { const q = c.mover(`Snake ${n}`), box = c.box(name); if (n === 3) yield* b.cross(q); const place = () => [q.at().x + side * .9, q.at().z]; yield* b.until(() => Math.abs(box.at().x - b.p.pos.x) < 1.5, () => Math.hypot(place()[0] - b.p.pos.x, place()[1] - b.p.pos.z) < .3 ? {} : b.want(place()), 700, 'the end of its way'); yield* b.spin(); yield* b.hold(null, 10); }
         yield* b.cross(c.mover('Snake 4')); yield* b.cross(rock('The cliff: the way in')); yield* b.stand([0, P.cliffIn.s - 2.2]); yield* spinning(b, walk(b, 0, L1 + 2.6), met(b, 'The crab that is a ball'), near(b, 'The wall of six where the road ends'));
@@ -840,15 +843,15 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
       *all(b) {
         yield* drawbridge(b); const right = rock('The gate stone on the right'), bang = c.box('The lintel: the !'); yield* b.stand([X5 + 5.2, L3 - 4.4]); yield* b.jump({ hold: 24, still: true }); yield* b.double({}); yield* b.land({ aim: () => [X5 + 4.6, L3 - 9.6] }); yield {}; if (b.p.pos.y < right.top() - .2) b.fail('is not on the right post');
         yield* b.stand([X5 + 5, L3 - 9.5]); yield* spin(b); if (!bang.crate.bangUsed && standing('The lintel').some(q => q.crate.pending)) b.fail('the lintel is still an outline'); yield* b.stand([X5 + 4.8, L3 - 9.6]);
-        yield* b.until(() => b.p.grounded && b.p.pos.y < P.gateY + 1, 'S', 300, 'the court');
-        for (const s of [1, -1]) { yield* b.stand([X5 + 1.2 * s, L3 - 8.4]); yield* b.jump({ hold: 12, still: true }); yield* b.until(() => b.p.vVel < 4, [X5 + 1.2 * s, L3 - 9.4], 40, 'the top of the jump'); yield* b.spin([X5 + 1.2 * s, L3 - 9.4]); yield* b.land({}); yield* b.hold(null, 12); }
+        for (const box of standing('The lintel').sort((a, e) => e.at().x - a.at().x)) if (box.alive) yield* onTo(b, box);
+        yield* b.land({ aim: () => [X5 - 5.3, L3 - 9.6] }); yield* b.until(() => b.p.grounded && b.p.pos.y < P.gateY + 1, 'S', 300, 'the court');
         yield* b.stand([X5, L3 - 8.4]); yield* bank(b, 'the gate stones');
       },
     },
     crossing: {
-      *run(b) { yield* crossing(b); const left = boxes('For the board to burst').sort((a, e) => flat(b, a.at()) - flat(b, e.at()))[0]; yield* walk(b, left.at().x, P.foot.s - 4.2, .6); yield* through(b, left, () => [left.at().x, -99999]); yield* bank(b, 'the foot'); },
+      *run(b) { yield* crossing(b); const all = boxes('For the board to burst').sort((a, e) => flat(b, a.at()) - flat(b, e.at())), line = all[0].at().x; yield* walk(b, line, all[0].at().z + 3, .8); for (const q of all) if (Math.abs(q.at().x - line) < .5) yield* through(b, q, () => [line, -99999]); yield* bank(b, 'the foot'); },
       *all(b) {
-        yield* crossing(b); for (let i = 0; i < 3 && standing('For the board to burst').length; i++) { const q = standing('For the board to burst')[0].at(); yield* b.stand([q.x + .1, q.z + 1.35], { within: .25 }); yield* spin(b); }
+        yield* crossing(b); for (let i = 0; i < 6 && standing('For the board to burst').length; i++) { const q = standing('For the board to burst')[0].at(); yield* b.stand([q.x + .1, q.z + 1.35], { within: .25 }); yield* spin(b); }
         yield* bank(b, 'the foot');
       },
     },
@@ -875,7 +878,7 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
       *all(b) {
         const tower = boxes('Eat it from the top'), at = tower[0].at(), fuse = c.box('The head of the fuse'); yield* b.stand([at.x, at.z + 4.6]); yield* b.jump({ hold: 24, still: true }); yield* b.double({});
         for (const box of [...tower].reverse()) yield* thrown(b, box); yield* b.land({ aim: () => [at.x - 5.4, at.z] }); yield* b.stand([X7 - 3, P.yard.n + 9]); yield* b.wait(() => !tower[0].alive, { what: 'the end of the tower' });
-        yield* b.to([fuse.at().x - .6, P.yard.n + 5], { within: .5 }); yield* onTo(b, fuse, { take: 4.4 }); yield* b.land({ aim: () => [X7 + 1, P.yard.n + 2] });
+        yield* b.to([fuse.at().x - .6, fuse.at().z + 6.2], { within: .5 }); yield* onTo(b, fuse, { take: 4.4 }); yield* b.land({ aim: () => [X7 + 1, P.yard.n + 2] });
         yield* b.onTheBeat([...turning('Nave', 1, 2, 3, 4), rock('The nave: the stone that stays')], { back: 4.6 }); yield* b.stand([X7, P.naveRest.z]); yield* b.wait(() => boxes('What the fuse fills in: a gate of four').every(q => !q.crate.pending), { what: 'the gate' }); yield* spin(b);
         yield* b.path([...moving('Nave lift', 1, 2), rock('The great wall: the court')]); yield* bank(b, 'the great wall');
       },
@@ -927,7 +930,7 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
     yield* straightOn(b, [P.runway.n, ...[1, 2, 3].map(n => c.pad(`Zipper ${n} left`)).map(q => q.at().z - q.d / 2)]); if (every) { yield* b.stand([X3, P.zipRest.z + .6]); for (let i = 0; i < 5 && standing('Five hits to watch the rocks by').length; i++) yield* spin(b); } else yield* b.spin([X3 + .3, P.zipRest.z]);
     yield* zip(b, [[c.pad('Zipper 4')], [rock('Zipper 5')], [rock('The crescent: the way in')]]); yield* walk(b, X3, L3);
   }
-  function* drawbridge(b) { yield* b.to([P.horn.e - 7, L3], { within: .6 }); yield* onTo(b, c.box('Light it as you leave')); yield* bars(b, 'Bridge 1', 'Bridge 2', 'Bridge 3'); yield* grindOn(b); yield* b.stepOff(); }
+  function* drawbridge(b) { yield* b.to([P.horn.e - 7, L3], { within: .6 }); const tnt = c.box('Light it as you leave').at().x; yield* onTo(b, c.box('Light it as you leave')); yield* b.until(() => b.p.pos.x > tnt + 1.1, 'E', 30, 'the air behind the TNT'); yield* bars(b, 'Bridge 1', 'Bridge 2', 'Bridge 3'); yield* grindOn(b); yield* b.stepOff(); }
   function* whirlers(b) { yield* walk(b, X9, L7); yield* spinning(b, walk(b, X9, L7 - 13), met(b, 'Whirler 1'), met(b, 'Whirler 2')); yield* bank(b, 'the lantern'); }
   /** A box in his way: a Spin at it, going on toward `aim`, and one more if that came too early or too late. */
   function* through(b, q, aim) {
@@ -936,7 +939,7 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
   function* encore(b, every = false) {
     yield* walk(b, X9 + 2, L9, .8); yield* spinning(b, walk(b, P.plank.w + 3, L9, .6), met(b, 'The crab on the plank')); if (every) for (let i = 0; i < 3 && standing('Pins on the plank').length; i++) { yield* b.to([standing('Pins on the plank')[0].at().x - 1.6, L9], { within: .5 }); yield* spin(b); }
     yield* walk(b, P.plank.e - 7, L9, .5); const flight = () => near(b, 'A Spin in the flight', 2.1, -2, 4); yield* b.stride(moving('Encore', 1, 2)); yield* spinning(b, b.path(turning('Encore', 3, 4)), flight()); // (from the lift he sees when the quick rock comes)
-    yield* b.catchRail(c.rail('Encore 5'), { way: 'E', run: 'E' }); yield* b.grind(); yield* b.land({ on: rock('The last stone') }); yield* b.stepOff(); yield* through(b, c.box('What stops the board'), () => [99999, L9]); yield* b.catchRope(c.rope('The last rope'));
+    yield* b.catchRail(c.rail('Encore 5'), { way: 'E', run: 'E' }); yield* b.grind(); yield* b.land({ on: rock('The last stone') }); yield* b.stepOff(); for (const box of boxes('What stops the board')) yield* through(b, box, () => [99999, L9]); yield* b.catchRope(c.rope('The last rope'));
     if (every) yield* atTheFarEnd(b, 'The last rope', () => boxes('The last place to let go')); yield* b.swingTo(rock('The terrace')); yield* bank(b, 'the terrace');
   }
   /** Between two rings: in when the disc has gone out, once round the post with a Spin at each box, and the last Spin is for the post. */
@@ -969,6 +972,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(`${q.id.padEnd(11)} ${good.length} of ${N}  ${times.length ? `${times[0]} to ${times.at(-1)} s, stands still at most ${Math.max(...good.map(ride => ride.stands.filter(s => s.what.startsWith('stands')).reduce((n, s) => n + s.seconds, 0))).toFixed(1)} s` : ''}`);
       for (const ride of rides) if (!ride.ok) console.log(`            ${ride.fail}`);
     }
-  });
+  }, { exact: flag('exact') });
   process.exit(failed ? 1 : 0);
 }

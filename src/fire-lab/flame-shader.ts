@@ -318,10 +318,15 @@ export const flameFragment=/* glsl */`
     #endif
     #ifdef SHARED
     gl_FragColor*=strength;
-    #endif
+    // Drawn over what lies behind it (torchFire.ts). Two depths that each cover
+    // c let (1-c)^2 through, and their colours p+p*(1-c) make up the whole.
+    float cover=1.-sqrt(max(0.,1.-gl_FragColor.a));
+    gl_FragColor=vec4(gl_FragColor.rgb/(2.-cover),cover);
+    #else
     // Screen blending multiplies the remaining headroom, so split it
     // geometrically between the two depths, after colour conversion.
     gl_FragColor=1.-sqrt(max(vec4(0.),1.-gl_FragColor));
+    #endif
   }
 `;
 

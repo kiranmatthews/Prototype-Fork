@@ -16842,6 +16842,8 @@ export class Level {
       // depth-read passes after it would otherwise paint straight over a ghost
       // that left the depth buffer empty, and it would vanish against open sky.
       depthWrite: true,
+      // Where two pads share ground, the one that is there covers the ghost of the other.
+      polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
       // fogs like everything else: the ghost reads where you judge the next stand
     });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), litMat);
