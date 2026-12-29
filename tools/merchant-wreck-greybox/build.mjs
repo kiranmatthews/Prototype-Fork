@@ -19,7 +19,8 @@ harbour();
 const level = {
   v: 1, crateLayoutRevision: 1, name: 'The Merchant Wreck (Grey Box)',
   spawn: portPoint(0, 0, .12), startWarpPad: false, killY: -10, keepPlayFog: true, jungleDepthFade: false,
-  cameraAirLift: .68, cameraLookAhead: 8, cameraRig: { camDist: 13.5, camHeight: 7.65, camPitch: 20.8, camFov: 60 },
+  cameraAirLift: .46, cameraLookAhead: 8,
+  cameraRig: { camDist: 13.5, camHeight: 7.65, camPitch: 20.8, camFov: 60, holdJumpHeight: true },
   // Freeze crates on the freight route can earn more time than a cable saves.
   medalTimes: { gold: 160, silver: 210, bronze: 280 },
   sky: 'day', jungleStyle: 'greybox', greyboxColours: true, batchedBlocks: true,

@@ -124,13 +124,15 @@ export function crownHoist(d) {
     d.block(frame, s - .29, s + .29, -4.3, .52, y - 1.35, 35.6, C.iron);
     d.block(frame, s - .43, s + .43, -2.1, 4.9, y - 1.45, y - .7, C.brass);
   }
-  // The lift runs up against two vertical stays. Keep them behind the play line in the cutaway.
+  // Hang the purchases on the beam, clear of the jump to the pennant.
+  // The bright edge below marks where the long return lands.
+  d.block(frame, 322.32, 329.92, 0, 5.41, 18.28, 18.427, C.sole);
   for (const s of [313.32,321.1]) {
-    d.block(frame, s - .14, s + .14, -2.98, .25, -6, 32, C.iron);
-    d.block(frame, s - .52, s + .52, -4.22, 4.2, 30.55, 32.2, C.oak);
-    const pivot = d.point(s, -2.14, 31);
+    d.block(frame, s - .14, s + .14, -2.98, .25, -6, 36, C.iron);
+    d.block(frame, s - .52, s + .52, -4.22, 4.2, 35.55, 37.16, C.oak);
+    const pivot = d.point(s, -2.14, 36.36);
     const drum = new Body('Crown · purchase');
-    for (let i = 0; i < 5; i++) drum.box(pivot, [.3, 3.55, .61], 0, C.brass, { roll: i * 36 });
+    for (let i = 0; i < 5; i++) drum.box(pivot, [.3, 2.55, .61], 0, C.brass, { roll: i * 36 });
     drum.box(pivot, [.8, .8, 1], 0, C.iron);
     d.body(drum, { origin: pivot, turning: { axis: [0,0,1], speed: s < 317 ? -42 : 42 } });
   }

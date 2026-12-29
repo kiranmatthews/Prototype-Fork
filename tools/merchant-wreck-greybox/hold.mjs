@@ -17,9 +17,9 @@ export function hold() {
     });
     wall('Width of the gun deck', 14, 435, -13, 66, .6, sign * 1.18, C.oak, hidden);
   }
-  // One view along the cut face. Keep the lip, the flight and the next
-  // wall the same size. No cut as the hoist changes direction.
-  shot('Gun ports · through the cutaway', -.5, 450, { height: 1.3, above: 3.28, distance: 27.2,
+  // Use the same angle for the entire cutaway. Look far enough down
+  // to see the quarterdeck 12 m below the pennant before letting go.
+  shot('Gun ports · through the cutaway', -.5, 450, { height: 1.3, above: 9.2, distance: 30.8,
     lead: .046, fov: 56, width: 32, radius: 14.4 });
   const deck = (nm, a, b, y, options = {}) => floor(nm, a, b, y, 5.4, 0,
     { color: C.pier, piers: false, ...options });
