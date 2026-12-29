@@ -22284,3 +22284,9 @@ including the ferry exits and the moss at Underflow. Holding Grind or
 starting the same step out of reach produced no automatic grabs. On
 the last flower, steering immediately landed cleanly, waiting 44 ticks
 gave a pull-up and waiting 46 ticks left the rider short.
+
+The bank used to hide the rider's body after a successful catch. The
+camera now looks less far ahead at Petals and the Fountain and stays
+centred at the Eye. At native 1920 × 1080, the rider remained visible
+from gloves to shoes at all three hangs. The course run took all 128
+main-route boxes and the crystal. The time trial earned gold in 3:05.23.

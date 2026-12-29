@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CROWN, FOUNTAIN, UPPER, frame, place, project } from './course.mjs';
+import { CROWN, FALLS, FOUNTAIN, UPPER, frame, place, project } from './course.mjs';
 
 // Start a few ticks before each contact on the actual course. There is no
 // input adjustment or placement between a catch and its landing or launch.
@@ -54,9 +54,18 @@ export async function checkContacts({ p, l, THREE, tick, stepFor, dt, server }) 
     assert.equal(p.state, 'dead', 'Saved a fall out of reach at ' + s);
   }
 
+  const { cameraViewAt, CameraViewFraming } = await server.ssrLoadModule('/src/cameraViews.ts');
   function pullUp(stick, bank, top) {
     assert.equal(p.state, 'hang', 'Missed the lip at ' + bank);
     assert.ok(!p.trampolineAir && Math.abs(p.ledgeLip - top) < .01, 'Wrong grip at ' + bank);
+    if (l.zoneAt(p.pos.x, p.pos.z)?.line) {
+      // A camera looking back over the corner shows only the rider's head.
+      const camera = new THREE.PerspectiveCamera(60, 16 / 9, .1, 300);
+      const shot = cameraViewAt(l.cameraPresentationViews, ...p.ledgeAnchor.toArray());
+      assert.ok(shot, 'No view at ' + bank);
+      new CameraViewFraming().apply(camera, shot, p.ledgeAnchor, true, undefined, { travel: { x: 1, z: 0 }, distance: 12 });
+      assert.ok(camera.position.x < place(bank, top)[0], 'Bank hides the hang at ' + bank);
+    }
     for (let i = 0; i < 90 && !p.grounded; i++) tick({ ...stick, jumpHeld: i >= 5 && i < 12 });
     assert.ok(p.grounded && Math.abs(p.pos.y - top) < .01 && project(p.pos.x, p.pos.z, bank).d > bank,
       'Could not climb onto the bank at ' + bank);
@@ -76,6 +85,7 @@ export async function checkContacts({ p, l, THREE, tick, stepFor, dt, server }) 
   // Delaying Right puts the hands at the stone well above the waterline.
   // Check the whole flight and pull-up, including both final ascents.
   for (const [flower, s, y, bank, top, attempts] of [
+    ['Long drop', FALLS + 181.4, 37.04, FALLS + 188.3, 47.5, [[36, 'hang']]],
     ['The eye', CROWN + 111, 91.42, CROWN + 117.8, 96.35, [[30, 'hang']]],
     ['Off the needle', CROWN + 151.5, 95.67, CROWN + 158.25, 106.15, [[40, 'hang']]],
     ['Fountain III', FOUNTAIN + 303.1, 134.27, FOUNTAIN + 310.25, 145.85, [[50, 'hang']]],
@@ -133,7 +143,6 @@ export async function checkContacts({ p, l, THREE, tick, stepFor, dt, server }) 
   assert.deepEqual(clips, ['player.run', 'player.slope-slide', 'player.run']);
   assert.ok(project(p.pos.x, p.pos.z, UPPER + 61).d > UPPER + 61);
 
-  const { cameraViewAt, CameraViewFraming } = await server.ssrLoadModule('/src/cameraViews.ts');
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, .1, 300);
   const subject = new THREE.Vector3(...place(CROWN + 88, 96.35));
   const shot = cameraViewAt(l.cameraPresentationViews, ...subject.toArray());
