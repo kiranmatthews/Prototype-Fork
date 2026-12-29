@@ -287,7 +287,7 @@ export function stampMill(r, collect = false) {
   passPress(14.65, 0.98);
   if (collect) {
     go(17.45, z);
-    lightTnt(19.25, -607.3, 24.3, z);
+    lightTnt(19.849, -607.3, 24.3, z);
     go(24, z);
     until(() => l.crates.some((c) => c.bangUsed), {}, { label: 'Fuse reaches switch', maxFrames: 190 });
     grind(54, z, true);

@@ -781,7 +781,7 @@
     {"t":"crate","p":[9.552,6,-607],"kind":"wood","grp":6,"nm":"Dispatch · loose crate"},
     {"t":"crusher","p":[14.65,6,-606],"s":[3,3,4],"cycle":3.45,"phase":0,"tex":"solid","color":"#cc6248","grp":7,"nm":"Stamp mill · first press"},
     {"t":"crate","p":[21.6,6,-607.3],"kind":"bang","grp":12,"nm":"Firing line · build the crossing"},
-    {"t":"crate","p":[19.25,6,-607.3],"kind":"tnt","grp":6,"nm":"Firing line · a delayed way to press the switch"},
+    {"t":"crate","p":[19.849,6,-607.3],"kind":"tnt","grp":6,"nm":"Firing line · a delayed way to press the switch"},
     {"t":"crate","p":[18.098,6,-607.3],"kind":"wood","grp":6,"nm":"Firing line · blow the stopper"},
     {"t":"wumpa","p":[18.2,7,-605],"grp":10},
     {"t":"wumpa","p":[21,7,-605],"grp":10},

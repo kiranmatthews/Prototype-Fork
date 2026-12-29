@@ -81,6 +81,30 @@ export function crossings(r) {
       assert.equal(p.totalDeaths, 0);
     }
     console.log(name, 'landed all four off-centre approaches');
+
+    // A catch from the centre could conceal a blocked or missing edge.
+    // Approach each side at two speeds and check the board at the last lid.
+    for (const [runUp, side] of [
+      [4.9, -0.65],
+      [3.15, 0.4],
+      [3.15, -0.4],
+      [4.9, 0.65],
+    ]) {
+      const x = dx ? dx * (lip - runUp) : from[0] - dz * side;
+      const z = dz ? dz * (lip - runUp) : tz + dx * side;
+      if (name === 'Firing line') {
+        start(from, [dx, dz]);
+        spin();
+        // The switch remains solid. Aim past it from the open strip.
+        go(x, x < 22 && z < -606 ? -606.05 : z);
+      } else start([x, from[1], z], [dx, dz]);
+      grind(x + dx * runUp, z + dz * runUp, true);
+      const [lastX, , lastZ] = r.trace.findLast((step) => step.state === 'grind').position;
+      const offset = dx * (lastZ - tz) - dz * (lastX - from[0]);
+      assert(offset * side > 0, name + ' caught the opposite edge');
+      assert(across() && p.grounded && p.cratesBroken === count, name + ' missed a lid or landing');
+    }
+    console.log(name, 'cleared both grind edges from short and long run-ups');
   }
 
   function fallBack(input, checkpoint) {
