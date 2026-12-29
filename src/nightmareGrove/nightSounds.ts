@@ -193,11 +193,14 @@ export class NightSounds {
   private readonly calls = CALLS.map(({ every }, i) => every[0] * (.25 + .16 * i));
   private beat = 0; private due = 0;
   private awake = false;
+  private last = 0;
   private sounding: { ctx: BaseAudioContext; out: GainNode; until: number }[] = [];
 
   update(dt: number, s: number, playing: boolean): void {
     if (!playing || !Number.isFinite(s)) { if (this.awake) this.stop(); return; }
     this.awake = true;
+    // (a pause cuts off what is sounding, and for him no time goes by: when he goes on, all of it breathes in at once)
+    const clock = performance.now(); if (clock - this.last > 900) this.beds.fill(0); this.last = clock;
     const { dice } = this;
     BEDS.forEach((bed, i) => {
       if ((this.beds[i] -= dt) > 0) return;

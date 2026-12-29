@@ -44,12 +44,13 @@ function bedGeometry(seed: number): THREE.BufferGeometry {
 /** What is left: a black bowl in a collar of thrown earth. Two metres across. (Its floor lies just over the light of a charge
  * that glows beside it: a hole that is spent must stay black.) */
 export function craterGeometry(seed: number): THREE.BufferGeometry {
-  const rings = [[0, .064], [.36, .064], [.6, .068], [.8, .17], [.97, .15], [1.2, .016]], sides = 26, position: number[] = [], colors: number[] = [], index: number[] = [], c = new THREE.Color();
+  // (its rim runs out into earth of the same colour: a hole in the ground, not a thing laid on it)
+  const rings = [[0, .064], [.36, .064], [.6, .068], [.8, .17], [.97, .14], [1.2, .045], [1.5, .008]], sides = 26, position: number[] = [], colors: number[] = [], index: number[] = [], c = new THREE.Color();
   rings.forEach(([r, y], i) => {
     for (let j = 0; j < sides; j++) {
       const w = j / sides * Math.PI * 2, n = fbm(Math.cos(w) * 2.1 + seed, Math.sin(w) * 2.1, r * 3), ray = i > 3 ? .13 * Math.max(0, Math.sin(w * 7 + seed)) : 0;
-      position.push(Math.cos(w) * r * (1 + .1 * n + ray), Math.max(i < 3 ? .062 : .016, y * (1 + (i < 3 ? .1 : .8) * n)), Math.sin(w) * r * (1 + .1 * n + ray));
-      c.set(INK.scorch).lerp(_ink.set(INK.lateriteDark), smooth((r - .55) / .4)).lerp(_ink.set(INK.scorch), i === rings.length - 1 ? .55 : 0).multiplyScalar(1 + .3 * n).toArray(colors, colors.length);
+      position.push(Math.cos(w) * r * (1 + .1 * n + ray), Math.max(i < 3 ? .062 : .008, y * (1 + (i < 3 ? .1 : .8) * n)), Math.sin(w) * r * (1 + .1 * n + ray));
+      c.set(INK.scorch).lerp(_ink.set(INK.lateriteDark), smooth((r - .55) / .4)).lerp(_ink.set(INK.scorch), i === rings.length - 2 ? .3 : 0).multiplyScalar(1 + (i === rings.length - 1 ? .06 : .3) * n).toArray(colors, colors.length);
       if (i < rings.length - 1) { const a = i * sides + j, b = i * sides + (j + 1) % sides; index.push(a, b, a + sides, b, b + sides, a + sides); }
     }
   });
@@ -70,10 +71,11 @@ function spillGeometry(w: number, l: number, round: boolean): THREE.BufferGeomet
   } });
   return flatGlow(position, colors, index);
 }
-/** A pool of light on open ground or under water, a metre in radius. */
+/** A pool of light on open ground or under water, a metre in radius. (The numbers are light, not what the eye makes of it: that is why
+ * they fall so fast.) */
 function poolGeometry(): THREE.BufferGeometry {
   const position = [0, 0, 0], colors = [1, 1, 1], index: number[] = [], sides = 20;
-  [[.3, .8], [.62, .32], [1, 0]].forEach(([r, much], i) => { for (let j = 0; j < sides; j++) {
+  [[.2, .62], [.4, .27], [.6, .1], [.8, .026], [1, 0]].forEach(([r, much], i) => { for (let j = 0; j < sides; j++) {
     const w = j / sides * Math.PI * 2, at = 1 + i * sides + j, next = 1 + i * sides + (j + 1) % sides;
     position.push(Math.cos(w) * r, 0, Math.sin(w) * r); colors.push(much, much, much);
     if (!i) index.push(0, next, at); else index.push(at - sides, next - sides, at, next - sides, next, at);

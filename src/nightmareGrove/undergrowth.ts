@@ -400,7 +400,7 @@ function grovelotus(variant: number): GroveModel {
  * go in again; thin ones hang from the edge. */
 function grovesnarl(variant: number): GroveModel {
   const which = wrap(variant, 4), dice = new Dice(0x59a3 + which * 4271), parts: THREE.BufferGeometry[] = [];
-  const root = (points: readonly V[], thick: number, thin: number, n: number, sides: number): void => { const seed = dice.range(0, 60); parts.push((sides > 4 ? sweep : stub)(run(points, n, t => lerp(thick, thin, t ** .8) * (1 + .2 * noise3(t * 5, seed))), sides, INK.root, (t, w) => 1 + .18 * Math.cos(w * 2 + t * 5 + seed), (p, t, w, c) => {
+  const root = (points: readonly V[], thick: number, thin: number, n: number, sides: number): void => { const seed = dice.range(0, 60); parts.push((sides > 4 ? sweep : stub)(run(points, n, t => Math.max(.012, lerp(thick, thin, t ** .8) * (1 + .2 * noise3(t * 5, seed)) * smooth((t + .02) / .16) * smooth((1.02 - t) / .12))), sides, INK.root, (t, w) => 1 + .18 * Math.cos(w * 2 + t * 5 + seed), (p, t, w, c) => {
     c.copy(mix(mix(INK.root, INK.barkPale, .5 + .6 * noise3(w * 1.5, t * 8, seed)), INK.barkDark, .75 * smooth(.7 - p.z / .16))).multiplyScalar(1 + .16 * Math.sin(w * 4 + t * 5 + seed)); if (p.y > .5) c.lerp(_d.set(INK.moss), .7 * smooth(noise3(p.x * 2.4, p.z * 4, seed) + .4)); contact(c, p.y, .45, .4); })); };
   // Each: where it comes over, how far it runs, how thick, how low it runs along the face.
   const plan: readonly (readonly [number, number, number, number])[] = [

@@ -135,7 +135,7 @@ field('The right cover', 'covers', 29, 32, 3 * CLIMB, at => {
   return { ...made, rules: BEDS };
 });
 // ---- 5. TRUST THE MAP: a yard of cast slabs, one like the other, and four things standing on it. The clue has the way through.
-const TILE: readonly [number, number] = [2.1, 2];
+export const TILE: readonly [number, number] = [2.1, 2];
 /** The way, by row of tiles: the first and the last of the columns (of five) that are safe. It turns on rows that are safe
  * right across. The two long legs are longer than a double jump, or the next turn could be reached over them, and there is a
  * wrong column between the one side and the other, or their edge would be a line all the way through. */

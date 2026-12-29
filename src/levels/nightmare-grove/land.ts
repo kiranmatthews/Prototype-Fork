@@ -59,7 +59,7 @@ export function edgeAt(x: number, s: number): number {
 }
 
 /** The river under the bridge; the level of the paddies beside the dyke. */
-export const RIVER = 6, RIVER_FROM = SUMMIT - 12, RIVER_TO = DESCENT + 22;
+export const PADDIES = .3, RIVER = 6, RIVER_FROM = SUMMIT - 12, RIVER_TO = DESCENT + 22;
 const rises = remembered(s => ({ floor: floorAt(s), high: [0, 40].map(side => 2.7 + .9 * noise(s * .045 + side, 3) + .5 * noise(s * .13 + side, 9)) }));
 /** 1 where the ground lies between the lens and a clue: there the bank to his left is low, or it would hide the foot of the paper. */
 const CLUES_AT = FIELDS.flatMap((f, i) => HANGS[i].map(([, v]) => f.from + v)), before = remembered(s => Math.max(0, ...CLUES_AT.map(at => smooth((s - at + 21) / 5) * smooth((at + 5 - s) / 4))));
@@ -88,7 +88,7 @@ export function landAt(x: number, s: number): number {
   // The river. (What is seen of it is its own water: this is its bed.)
   const over = smooth((s - RIVER_FROM) / 10) * smooth((RIVER_TO - s) / 14); to(RIVER - 2, over * smooth((out - .3) / .12));
   // The far embankment falls away in grass on both sides; at its foot lies the open ground.
-  const far = smooth((s - RIVER_TO + 10) / 12); if (far > 0) { const low = .3 + .5 * noise(x * .07, s * .07); to(s > FOOT + 2 ? low + .7 * smooth(out / 3) : Math.max(low, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over)); }
+  const far = smooth((s - RIVER_TO + 10) / 12); if (far > 0) { const low = PADDIES + .5 * noise(x * .07, s * .07) * smooth((s - FOOT + 6) / 8); to(s > FOOT + 2 ? low + .7 * smooth(out / 3) : Math.max(low, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over)); }
   return y;
 }
 /** How the ground lies at a place, for what is set into it: degrees about X and about Z. */
@@ -103,6 +103,8 @@ function groundAt(x: number, s: number): [number, number] {
     const out = a - half;
     if (place === 'paddy' && out > 1.7 || place === 'dyke' && out > 2.4) return [0, UNDERFOOT.water];
     if (town || place === 'houses' && out < 6) return [much((out - 5) / 4 + .3 * n), UNDERFOOT.street];
+    // (from the embankment he looks down on flooded fields)
+    if (place === 'bank' && out > 3 && landAt(x, s) < PADDIES + .03) return [0, UNDERFOOT.water];
     if (place === 'bank' || place === 'field') return [much(.3 + .25 * n), UNDERFOOT.soil];
     // A bank is bare at its foot, all along; green over that, and further off the floor of the jungle.
     return [much((out / 2.6 - .62 + .2 * n) * 1.5) * (1 - .6 * smooth((out - 4) / 5)), UNDERFOOT.soil + smooth((out - 3) / 5)];
@@ -114,7 +116,8 @@ function groundAt(x: number, s: number): [number, number] {
   if (town || place === 'field') return [0, UNDERFOOT.street];
   if (field && s > field.to && place !== 'dyke') return [0, UNDERFOOT.soil];
   // The old road runs down the middle, mud over it at the sides, and the green comes in as far as it dares.
-  const road = 3.1 + .7 * m + .35 * n, green = (a - road - 2.4) / 2.6 + .75 * m;
+  // (after a field it begins again in shreds, not on a line)
+  const since = FIELDS.reduce((least, f) => s >= f.top ? Math.min(least, s - f.top) : least, 99), road = (3.1 + .7 * m + .35 * n) * Math.min(1, smooth((since + .5 + 1.6 * n) / 6) * 1.02), green = (a - 3.1 - 2.4 - .7 * m - .35 * n) / 2.6 + .75 * m;
   return [much(green) * campAt(s) * (place === 'bank' ? 1 : .96), a < road ? UNDERFOOT.street : UNDERFOOT.path];
 }
 
@@ -125,8 +128,9 @@ export function layLand(add: (c: CustomComponent) => unknown, group: { earth: nu
   for (const f of FIELDS) for (const edge of [f.from, f.to, f.to + STRIP, f.top, f.hall]) rows.push(edge - .02, edge + .02);
   rows.sort((p, q) => p - q);
   const s = rows.filter((v, i) => i === 0 || v - rows[i - 1] > .015), inner = LANE / 2;
-  const outward = (edge: number): number[] => [.9, 1.8, 2.6, 3.4, 4.2, inner - .02, inner + .02, ...[.25, .5, .75].map(k => inner + .02 + (edge - inner - .02) * k), ...[0, .06, .32, .44, .9, 1.7, 2.8, 5, 9, 15, 24].map(v => edge + v)];
-  const across = (at: number): number[] => [...outward(edgeAt(-1, at)).map(v => -v).reverse(), 0, ...outward(edgeAt(1, at))];
+  // (below the embankment one looks far out over flooded fields; everywhere else the jungle ends the picture)
+  const outward = (edge: number, at: number): number[] => [.9, 1.8, 2.6, 3.4, 4.2, inner - .02, inner + .02, ...[.25, .5, .75].map(k => inner + .02 + (edge - inner - .02) * k), ...[0, .06, .32, .44, .9, 1.7, 2.8, 5, 9, ...(at > DESCENT + 6 && at < FOOT - 4 ? [20, 90] : [15, 24])].map(v => edge + v)];
+  const across = (at: number): number[] => [...outward(edgeAt(-1, at), at).map(v => -v).reverse(), 0, ...outward(edgeAt(1, at), at)];
   const columns = across(0).length, most = Math.floor(4096 / (2 * (columns - 1))) + 1;
   for (let from = 0; from < s.length - 1; from += most - 1) {
     const part = s.slice(from, from + most), vertices: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [], origin = part[0];

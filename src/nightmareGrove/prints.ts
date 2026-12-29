@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ChargeCover } from '../buriedCharges';
-import { CORD_CRATES, FIELDS, LANE, ROW_ORDER, type GroveField, type Landmark } from '../levels/nightmare-grove/fields';
+import { CORD_CRATES, FIELDS, LANE, ROW_ORDER, TILE, type GroveField, type Landmark } from '../levels/nightmare-grove/fields';
 import { Dice, INK, Kit, clamp, fbm, join, lerp, noise3, smooth, sweep, type GroveModel, type SweepRing } from './model';
 
 // THE CLUES. A clue is one kind of object and nothing else in the course looks like it: a torn sheet of pale paper, hung from
@@ -22,7 +22,8 @@ import { Dice, INK, Kit, clamp, fbm, join, lerp, noise3, smooth, sweep, type Gro
 export interface SheetSpec {
   /** 1..10, or 0: a notice that belongs to no field. */
   field: number;
-  /** The metres of the field that it shows. */
+  /** The metres of the field that it shows. It begins where he is when it is lit (HANGS in fields.ts, clueAt in kit.ts): the foot
+   * of a sheet is where he stands. */
   part: readonly [number, number];
   /** Metres wide and high. */
   size: readonly [number, number];
@@ -32,21 +33,20 @@ const long = (field: number): number => FIELDS[field - 1].to - FIELDS[field - 1]
 export const SHEETS: readonly SheetSpec[] = [
   { field: 1, kind: 'weave', part: [0, 26], size: [5.2, 3.6] },
   { field: 2, kind: 'plan', part: [0, 28], size: [5.6, 4] },
-  { field: 2, kind: 'plan', part: [11.2, 28], size: [5.6, 3.6] },
+  { field: 2, kind: 'plan', part: [5.6, 28], size: [5.6, 4] },
   { field: 3, kind: 'belt', part: [0, long(3)], size: [5.6, 3.6] },
   { field: 4, kind: 'key', part: [0, long(4)], size: [5.4, 3.8] },
   { field: 4, kind: 'key', part: [0, long(4)], size: [5.4, 3.8] },
   { field: 5, kind: 'way', part: [0, 18], size: [5, 5] },
-  // (each begins before the turn that he comes to when the one before it is out of the picture)
-  { field: 5, kind: 'way', part: [12, 32], size: [5, 5] },
+  { field: 5, kind: 'way', part: [6, 26], size: [5, 5] },
   { field: 6, kind: 'rafts', part: [0, 48], size: [5, 4] },
   { field: 7, kind: 'run', part: [0, long(7)], size: [5.2, 3.6] },
   { field: 8, kind: 'list', part: [0, 28], size: [4.6, 5] },
-  { field: 8, kind: 'list', part: [11.2, 28], size: [4.6, 3.8] },
+  { field: 8, kind: 'list', part: [5.6, 28], size: [4.6, 4.4] },
   { field: 9, kind: 'cords', part: [0, long(9)], size: [5.6, 3.8] },
   { field: 10, kind: 'run', part: [0, long(10)], size: [5.2, 3.6] },
   { field: 0, kind: 'notice', part: [0, 0], size: [5.2, 3.6] },
-  { field: 5, kind: 'way', part: [24, 36], size: [5, 3.6] },
+  { field: 5, kind: 'way', part: [18, 36], size: [5, 5] },
 ];
 /** What the drawing is multiplied by when its lamp is on: paper at about 135 of 255 on the screen, ink under 35. The lamp's
  * own light, brighter under the hood than at the foot, is in the drawing already: the sheet wants an unlit material. */
@@ -65,7 +65,7 @@ export function sheetPixels(index: number): [number, number] { const { size: [w,
 // All drawing is in metres of the sheet, from its upper left corner.
 type Pen = CanvasRenderingContext2D;
 type P = readonly [number, number];
-const BLACK = '#17120f', RED = '#c92a1b';
+const BLACK = '#17120f', RED = '#c92a1b', SLAB = 'rgba(23,18,15,.24)';
 
 /** Points close together along a line: straight from corner to corner, or bending through them. */
 function thread(points: readonly P[], bend: boolean): P[] {
@@ -165,6 +165,12 @@ function burst(c: Pen, x: number, y: number, r: number, seed = 1, from = 0, to =
   brush(c, line, w, RED, { straight: true, dry: .12, foot: 1, tip: .9, seed });
   for (let i = 0; i < n; i++) { const a = from + (i + .5) / n * (to - from) + .06; brush(c, [at(a, r * .14), at(a, r * .52)], w * .95, RED, { straight: true, dry: .1, foot: .8, tip: .5, seed: i }); }
 }
+/** A cord on paper: a thick one, one of dashes, and a double one, so that the eye does not change over where they cross. */
+function lead(c: Pen, line: readonly P[], look: number): void {
+  if (look === 0) { brush(c, line, .1, BLACK, { straight: true, dry: 0, foot: 1, tip: 1 }); return; }
+  if (look === 1) { for (let i = 0; i + 3 < line.length; i += 6) brush(c, line.slice(i, i + 4), .085, BLACK, { straight: true, dry: 0, foot: 1, tip: 1, seed: i }); return; }
+  for (const s of [-1, 1]) brush(c, line.map((p, i): P => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], r = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / r * .06 * s, p[1] + (b[0] - a[0]) / r * .06 * s]; }), .045, BLACK, { straight: true, dry: 0, foot: 1, tip: 1, seed: s });
+}
 /** An arrow of one stroke, and two for its head. */
 function arrow(c: Pen, points: readonly P[], wide: number, ink = BLACK, head = wide * 3.1, seed = 1): void {
   const line = thread(points, true), tip = line[line.length - 1], back = line[Math.max(0, line.length - 1 - Math.max(2, Math.round(head * .9 / .035)))], a = Math.atan2(tip[1] - back[1], tip[0] - back[0]);
@@ -231,7 +237,7 @@ function landmark(c: Pen, kind: Landmark, x: number, y: number, s: number): void
 interface Pose { half?: boolean; lean: number; hands: readonly [P, P]; elbows: readonly [P, P]; knees: readonly [P, P]; feet: readonly [P, P] }
 const RUNS: Pose = { lean: .1, hands: [[.33, -.17], [-.17, -.05]], elbows: [[.22, -.07], [-.08, -.17]], knees: [[.2, .02], [-.03, .19]], feet: [[.24, .26], [-.27, .16]] };
 const STAMPS: Pose = { lean: 0, hands: [[.3, -.42], [-.3, -.42]], elbows: [[.22, -.23], [-.22, -.23]], knees: [[.14, .11], [-.14, .11]], feet: [[.06, .27], [-.06, .27]] };
-const HIDES: Pose = { half: true, lean: .06, hands: [[.23, -.5], [-.13, -.5]], elbows: [[.29, -.27], [-.18, -.25]], knees: [[.2, -.04], [.1, -.02]], feet: [[.14, .16], [-.06, .16]] };
+const HIDES: Pose = { lean: .1, hands: [[.23, -.5], [-.13, -.5]], elbows: [[.29, -.27], [-.18, -.25]], knees: [[.2, -.04], [.1, -.02]], feet: [[.14, .16], [-.06, .16]] };
 function hero(c: Pen, x: number, y: number, s: number, pose: Pose, face: 1 | -1 = 1): void {
   const at = ([a, b]: P): P => [x + a * s * face, y + b * s], neck: P = [pose.lean, -.3], w = s * .072;
   for (const i of [1, 0] as const) {
@@ -246,8 +252,8 @@ function hero(c: Pen, x: number, y: number, s: number, pose: Pose, face: 1 | -1 
   blot(c, [crown.map(([a, b]) => at([hx + a, hy + b])), ...[-.045, .095].map(d => round(...at([hx + d, hy + .02]), s * .045, s * .056, 12))]);
 }
 /** Sandbags, seen from the side: `w` across. */
-function sandbags(c: Pen, x: number, foot: number, w: number): void {
-  const h = w * .2; for (const [row, n] of [[0, 3], [1, 2]] as const) for (let i = 0; i < n; i++) { const px = x + (i - (n - 1) / 2) * w * .335, py = foot - (row + .5) * h; brush(c, Array.from({ length: 15 }, (_, k): P => { const a = -2.4 + k / 14 * 6.35; return [px + Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** .6 * w * .155, py + Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** .7 * h * .43]; }), w * .042, BLACK, { dry: .1, foot: .9, tip: .8, seed: i + row * 3 }); }
+function sandbag(c: Pen, x: number, y: number, w: number, h: number): void {
+  brush(c, Array.from({ length: 15 }, (_, k): P => { const a = -2.4 + k / 14 * 6.35; return [x + Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** .6 * w / 2, y + Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** .7 * h / 2]; }), .055, BLACK, { dry: .1, foot: 1, tip: .9, seed: Math.round(y * 30) });
 }
 
 // ------------------------------------------------------------------------------------------------------- the paper
@@ -307,12 +313,12 @@ function listRows({ size: [w, h], part: [from, to] }: SheetSpec): { rows: number
   return { rows: Array.from({ length: last - first }, (_, i) => first + i), y: row => h - EDGE * .7 - (row - first + .5) * pitch, pitch, at: { here: w * .13, sign: w * .355, boots: w * .605, arrow: w * .835 } };
 }
 /** Where on the sheet (0..1 from its left, 0..1 from its top) the place `x` to the right of the lane's middle and `v` into the
- * field is drawn: a firefly sits there. Before the field it waits at the foot of the sheet. Null where the sheet is no plan,
- * or does not show the place. */
+ * field is drawn: a firefly sits there. Before the ground that is on the sheet it waits at its foot: the lowest row is his next.
+ * Null where the sheet is no plan, or does not show the place. */
 export function sheetPlace(index: number, x: number, v: number): [number, number] | null {
-  const sheet = SHEETS[index], { size: [w, h], part: [from, to], kind } = sheet, near = from > .01 ? .5 : 30;
+  const sheet = SHEETS[index], { size: [w, h], part: [from, to], kind } = sheet, near = from > .01 ? 9 : 30;
   if (v < from - near || v > to + 1.5) return null;
-  if (kind === 'list') { const { rows, y, at } = listRows(sheet), row = Math.floor(v / BED_DEEP); return [at.here / w, (v < 0 ? h - .16 : y(clamp(row, rows[0], rows[rows.length - 1]))) / h]; }
+  if (kind === 'list') { const { rows, y, at } = listRows(sheet), row = Math.floor(v / BED_DEEP); return [at.here / w, (v < from ? h - .16 : y(clamp(row, rows[0], rows[rows.length - 1]))) / h]; }
   if (!MAPS.includes(kind)) return null;
   const { X, Y } = chart(sheet);
   return [clamp(X(x) / w, .03, .97), clamp(Y(v) / h, .03, 1 - .17 / h)];
@@ -405,13 +411,13 @@ export function paintSheet(c: CanvasRenderingContext2D, index: number): void {
     case 'belt': {
       const [a, b, d] = PICTURES.map(k => k * w), foot = h - .52, big = 1.42;
       // On it: down, both feet.
-      box(c, a - .1, foot - .36, .72, true); hero(c, a - .1, foot - .74 - big * .29, big, STAMPS); arrow(c, [[a + .62, foot - 2.2], [a + .62, foot - 1.05]], .12);
-      // Behind the bags, while it goes.
-      burst(c, b, foot - 1.95, .56, 4); hero(c, b - .05, foot - .42, 1.12, HIDES); sandbags(c, b, foot, 1.5);
+      box(c, a - .22, foot - .36, .72, true); hero(c, a - .22, foot - .74 - big * .29, big, STAMPS); arrow(c, [[a + .5, foot - 2.2], [a + .5, foot - 1.12]], .12);
+      // It goes, and he sits behind the bags.
+      burst(c, b - .74, foot - .5, .5, 4); hero(c, b + .44, foot - .22, 1.16, HIDES);
+      for (const [i, y] of [.12, .35, .58].entries()) sandbag(c, b - .1 + (i % 2 ? .04 : -.02), foot - y, .46, .2);
       // And over it, when it has burnt: ash and smoke, and he runs.
       hero(c, d + .06, foot - .22 - big * .29, big, RUNS); arrow(c, [[d - .62, foot - 2.2], [d + .62, foot - 2.2]], .12);
       for (const [x, k] of [[-.62, 1], [.06, .55], [.62, .8]] as const) { brush(c, [[d + x - .19, foot - .01], [d + x, foot - .04], [d + x + .19, foot]], .1, BLACK, { dry: .5, foot: .5, tip: .3, seed: x * 9 }); if (k > .6) brush(c, [[d + x, foot - .1], [d + x - .06, foot - .1 - .17 * k], [d + x + .05, foot - .1 - .34 * k], [d + x - .02, foot - .1 - .5 * k]], .036, BLACK, { dry: .4, tip: .3 }); }
-      for (const x of [(a + b) / 2 + .08, (b + d) / 2 - .02]) for (const s of [-1, 1]) brush(c, [[x - .09, foot - 1.05 + s * .2], [x + .09, foot - 1.05]], .075, BLACK, { straight: true, dry: 0, foot: .7, tip: .9, seed: s });
       break;
     }
     case 'key': {
@@ -426,6 +432,9 @@ export function paintSheet(c: CanvasRenderingContext2D, index: number): void {
       for (const q of boxes) { if (q.v + q.h <= from + .01 || q.v >= to - .01) continue; const a = Math.max(from, q.v), b = Math.min(to, q.v + q.h); for (const [line, x] of [[left, q.x], [right, q.x + q.w]] as const) { const last = line[line.length - 1]; if (last && Math.abs(last[0] - X(x)) < .01) line[line.length - 1] = [X(x), Y(b)]; else line.push([X(x), Y(a)], [X(x), Y(b)]); } }
       const marks = f!.plan.marks!.filter(m => m.v > from && m.v < to).map(m => ({ kind: m.kind, x: clamp(X(m.x), .62, w - .62), y: Y(m.v), s: .82 })), open = (x: number, y: number): boolean => { const v = from + (Y(from) - y) / (Y(from) - Y(to)) * (to - from), at = (x - w / 2) / across; return boxes.some(q => at > q.x - .22 && at < q.x + q.w + .22 && v > q.v - .3 && v < q.v + q.h + .3); };
       for (const m of marks) for (let k = 0; k < 4; k++) m.x += (open(m.x - .44, m.y) ? .06 : 0) - (open(m.x + .44, m.y) ? .06 : 0);
+      // (the slabs, very thin: he can count them)
+      for (let i = -2.5; i <= 2.5; i++) brush(c, [[X(i * TILE[0]), Y(from)], [X(i * TILE[0]), Y(to)]], .026, SLAB, { straight: true, dry: .1, foot: 1, tip: 1, seed: i });
+      for (let v = Math.ceil(from / TILE[1]) * TILE[1]; v <= to + .01; v += TILE[1]) brush(c, [[X(-LANE / 2), Y(v)], [X(LANE / 2), Y(v)]], .026, SLAB, { straight: true, dry: .1, foot: 1, tip: 1, seed: v });
       hatch(c, (x, y) => !open(x, y), [X(-LANE / 2), Y(to), X(LANE / 2), Y(from)], .2, index, marks.map(m => [m.x, m.y, m.s * .62] as const));
       // (one cross on it, where there is most room)
       let best: readonly [number, number, number] = [0, 0, 0];
@@ -452,12 +461,13 @@ export function paintSheet(c: CanvasRenderingContext2D, index: number): void {
       break;
     }
     case 'run': {
-      // One way, never still: past the green on its open side, and everything goes up behind him.
-      const { way, first } = runWay(f!), x0 = X(first * 1.1), y0 = h - .6;
+      // One way, never still: round the green, right over the red, and what he has run over goes up behind him.
+      const { way, rows, first } = runWay(f!), x0 = X(first * .7), y0 = h - .72, open = (v: number): number => way.find(q => q[1] === v)![0];
       for (const q of f!.plan.charges!) nitro(c, X(q.x), Y(q.v), .56);
-      const line = way.map(([x, v]): P => [X(x), Y(v)]); arrow(c, [[x0 + first * .5, y0 - .16], ...line.slice(1)], .15, BLACK, .42);
-      for (const [x, y, r] of [[-first * 3.9, .3, .4], [-first * 2.1, .24, .36], [-first * 3, .52, .3], [first * 4, .3, .38]] as const) burst(c, X(x), h - y, r, Math.round(x * 9), Math.PI, Math.PI * 2);
-      hero(c, x0, y0, .92, RUNS, first);
+      for (const v of rows) for (const k of rows.length > 2 ? [.55, 1, 1.5] : [.6, 1, 1.5]) bundle(c, X(open(v) * k), Y(v) + .02, .4);
+      const line = way.map(([x, v]): P => [X(x), Y(v)]); arrow(c, [[x0 + first * .4, y0 - .06], ...line.slice(1)], .13, BLACK, .4);
+      for (const [x, y, r] of [[-4.2, .2, .34], [-2.2, .16, .38], [-.1, .2, .34], [2.1, .16, .38], [4.2, .2, .34]] as const) burst(c, X(x), h - y, r, Math.round(x * 9) + 40, Math.PI, Math.PI * 2);
+      hero(c, x0, y0, .8, RUNS, first);
       break;
     }
     case 'list': {
@@ -467,15 +477,16 @@ export function paintSheet(c: CanvasRenderingContext2D, index: number): void {
       break;
     }
     case 'cords': {
-      const { lines, ends, foot } = cords(w, h, X), drawn = lines.map(line => thread(line, true)), gap = .115;
+      const { lines, ends, foot } = cords(w, h, X), drawn = lines.map(line => thread(line, true)), gap = .15;
       // (over and under by turns: what goes under stops short on either side)
       const cuts: P[][] = [[], [], []]; let turn = 0;
       for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) for (let p = 1; p < drawn[i].length; p++) for (let q = 1; q < drawn[j].length; q++) { const hit = meet(drawn[i][p - 1], drawn[i][p], drawn[j][q - 1], drawn[j][q]); if (hit && !cuts[i].concat(cuts[j]).some(k => Math.hypot(k[0] - hit[0], k[1] - hit[1]) < .05)) cuts[turn++ % 2 ? i : j].push(hit); }
-      drawn.forEach((line, i) => { let part: P[] = []; const lay = (): void => { if (part.length > 2) brush(c, part, .085, BLACK, { straight: true, dry: 0, foot: 1, tip: 1, seed: i }); part = []; }; for (const p of line) if (cuts[i].some(k => Math.hypot(k[0] - p[0], k[1] - p[1]) < gap)) lay(); else part.push(p); lay(); });
+      drawn.forEach((line, i) => { let part: P[] = []; const lay = (): void => { if (part.length > 2) lead(c, part, i); part = []; }; for (const p of line) if (cuts[i].some(k => Math.hypot(k[0] - p[0], k[1] - p[1]) < gap)) lay(); else part.push(p); lay(); });
       for (const { x } of CORD_CRATES) box(c, X(x), foot, .68, true);
-      // One to the boxes, one is cut, one to the green.
+      // One to the boxes, one is cut, one to the green: that goes up, and there he gets through.
       for (const [dx, dy] of [[-.24, .2], [.24, .2], [0, -.26]]) box(c, ends[0][0] + dx, ends[0][1] + dy, .4, false);
-      cross(c, ends[1][0], ends[1][1] - .06, .5, 2); nitro(c, ends[2][0], ends[2][1], .92);
+      cross(c, ends[0][0], ends[0][1] + .02, .74, 5); cross(c, ends[1][0], ends[1][1] - .06, .5, 2);
+      burst(c, ends[2][0], ends[2][1], .66, 4); nitro(c, ends[2][0], ends[2][1], .8); boots(c, ends[2][0] + 1.12, ends[2][1] - .02, .84);
       break;
     }
     default: notice(c, w, h);
@@ -488,13 +499,15 @@ function meet(a: P, b: P, c: P, d: P): P | null {
   const s = ((c[0] - a[0]) * v - (c[1] - a[1]) * u) / k, t = ((c[0] - a[0]) * y - (c[1] - a[1]) * x) / k;
   return s >= 0 && s <= 1 && t >= 0 && t <= 1 ? [a[0] + s * x, a[1] + s * y] : null;
 }
-/** Off what glows; and no jumping about on it. */
+/** What glows is about to go: off it, on to what does not; and whoever is still on it goes with it. */
 function notice(c: Pen, w: number, h: number): void {
-  const foot = h - .72, a = w * .275, b = w * .755;
+  const foot = h - .72, a = w * .3, b = w * .8;
   const plate = (x: number, half: number): void => { brush(c, [[x - half, foot], [x + half, foot - .02]], .1, BLACK, { straight: true, dry: .1, foot: 1, tip: .9 }); brush(c, [[x - half * .94, foot + .12], [x + half * .95, foot + .11]], .05, BLACK, { straight: true, dry: .3, foot: 1, tip: .8, seed: 3 }); };
-  plate(a - .18, .6); for (let i = 0; i < 9; i++) { const t = (i / 8 * 1.24 - .12) * Math.PI, x = Math.cos(t), y = Math.sin(t); brush(c, [[a - .18 + x * .74, foot + .1 + y * .16], [a - .18 + x * (.98 + .05 * (i % 2)), foot + .1 + y * (.42 + .05 * (i % 2))]], .085, RED, { straight: true, dry: .15, foot: .9, tip: .5, seed: i }); }
-  hero(c, a + .3, foot - .5, 1.3, RUNS); arrow(c, [[a - .35, foot - 2.02], [a + .85, foot - 2.02]], .12);
-  cross(c, b, foot - 1.02, 1.7, 7); burst(c, b, foot + .08, .56, 6, 0, Math.PI); plate(b, .66); hero(c, b, foot - .46, 1.36, STAMPS); arrow(c, [[b + .86, foot - 2.05], [b + .86, foot - 1.1]], .12);
+// He runs off the one that glows, and his foot is on the next, where the boots are.
+  plate(a - .72, .5); for (let i = 0; i < 9; i++) { const t = (i / 8 * 1.24 - .12) * Math.PI, x = Math.cos(t), y = Math.sin(t); brush(c, [[a - .72 + x * .62, foot + .1 + y * .16], [a - .72 + x * (.85 + .05 * (i % 2)), foot + .1 + y * (.42 + .05 * (i % 2))]], .085, RED, { straight: true, dry: .15, foot: .9, tip: .5, seed: i }); }
+  plate(a + .62, .5); boots(c, a + .62, foot + .39, .42);
+  hero(c, a + .02, foot - .5, 1.3, RUNS); arrow(c, [[a - .62, foot - 2.02], [a + .72, foot - 2.02]], .12);
+  cross(c, b, foot - 1.02, 1.7, 7); burst(c, b, foot + .08, .56, 6, 0, Math.PI); plate(b, .62); hero(c, b, foot - .46, 1.36, STAMPS);
 }
 
 // ------------------------------------------------------------------------------------------------- the paper, hung up

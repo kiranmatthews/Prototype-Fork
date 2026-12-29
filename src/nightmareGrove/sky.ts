@@ -159,7 +159,7 @@ class Town {
   private readonly pieces: { s: number; draw: () => void }[] = [];
   private readonly place: number[] = []; private readonly ink: number[] = []; private readonly shape: number[] = []; private readonly road: number[] = []; private readonly index: number[] = [];
   readonly lamps: { x: number; s: number; tint: THREE.Color }[] = [];
-  readonly dice = new Dice(19680131);
+  readonly dice = new Dice(748211);
   points = 0;
 
   private corner(x: number, y: number, s: number, c: THREE.Color, a: number, b: number, size: number, kind: number, road?: readonly number[]): void {

@@ -24,6 +24,11 @@ await withBlockworksRuntime(async r => {
   // ---- the level as data
   assert.ok(normalizeCustomLevelData(structuredClone(data))); assert.equal(FIELDS.length, 10); assert.equal(data.name, 'Nightmare Grove');
   assert.equal(data.components.filter(c => c.t === 'gate').length, 1); assert.equal(data.components.filter(c => c.t === 'crystal').length, 1); assert.equal(data.components.filter(c => c.t === 'bonusplatform').length, 1);
+  // Its light is written along the course, every key at a place, and one after the other.
+  for (const light of [[{}], [{ at: [0, 0, 'x'] }], [{ at: [0, 0, -9] }, { at: [0, 0, 5] }]]) assert.equal(normalizeCustomLevelData({ ...structuredClone(data), light }), null);
+  // A copy of the course of that morning still opens, without its trees and its printed signs.
+  { const old = normalizeCustomLevelData({ v: 1, name: 'Old', spawn: [0, 1, 0], killY: -20, components: [{ t: 'platform', p: [0, -1, 0], s: [40, 2, 40] }, { t: 'decor', dkind: 'grovebigone', p: [0, 0, -9], minefieldTrap: 3 }, { t: 'decor', dkind: 'grovetree', p: [0, 0, -9] }, { t: 'mesh', p: [0, 0, 0], vertices: [0, 0, 0, 1, 0, 0, 0, 0, 1], uvs: [0, 1, 0, 1, 0, 1], tex: 'grove-earth' }, { t: 'gate', p: [0, 0, -15] }],
+    minefields: [{ id: 3, p: [0, 0, -9], s: [8, 8], charges: [{ p: [0, 0, -9], plate: [2, 2], sign: 'moon' }] }] }); assert.ok(old); assert.deepEqual(old.components.map(c => c.t).filter(t => t !== 'clock'), ['platform', 'mesh', 'gate']); assert.equal(old.components[1].uvs[1], 2); }
   // Made in code: no picture and no model file is asked for by any of its own scenery, and every flame is one of the Fire Lab's.
   assert.ok(data.components.every(c => c.t !== 'decor' || c.dkind.startsWith('grove') && !c.dkind.startsWith('groveclue') && c.dkind !== 'grovecamp')); assert.ok(data.components.filter(c => c.t === 'torch').every(c => c.fire));
   // Clues hang, ground is things. Every field has a sheet of paper of its own: upright, beside the lane and not over it, higher than
@@ -47,8 +52,10 @@ await withBlockworksRuntime(async r => {
   for (let i = 1; i < m.VIEWS.length; i++) assert.ok(m.VIEWS[i].from - 10 >= m.VIEWS[i - 1].to + 10, `views ${i} and ${i + 1} overlap`);
   // They are skipped through in the order of the course.
   for (let i = 1; i < l.checkpoints.length; i++) assert.ok(l.checkpoints[i].spawnPos.z < l.checkpoints[i - 1].spawnPos.z, `checkpoint ${i + 1} comes after the one before it`);
-  // From the first step to the last there is something in the ground that has not gone off. (Before the pagoda and on the bridge there is not.)
-  { const lies = data.minefields.flatMap(f => f.charges ?? []).filter(c => c.wake === undefined && !c.deep && c.drawn !== false && (c.show ?? 0) > .2).map(c => -c.p[2]); for (let s = 20; s < m.END - 34; s += 5) if (s < m.DESCENT - 36 || s > m.DESCENT) assert.ok(lies.some(at => at > s && at < s + 46), `nothing in the ground ahead of ${s}`); }
+  // From the first step to the last there is something in the ground that has not gone off. (Not before the pagoda, not at anybody's door
+  // in the street, where it lies under the covers of the field, and not on the bridge.)
+  { const lies = data.minefields.flatMap(f => f.charges ?? []).filter(c => c.wake === undefined && !c.deep && c.drawn !== false && (c.show ?? 0) > .2).map(c => -c.p[2]); for (let s = 20; s < m.END - 34; s += 5) if (s < FIELDS[7].hall - 34 || s > FIELDS[7].to - 6 && s < m.DESCENT - 36 || s > m.DESCENT) assert.ok(lies.some(at => at > s && at < s + 46), `nothing in the ground ahead of ${s}`);
+    const doors = data.components.filter(c => ['grovefront', 'grovepagoda', 'grovealtar', 'grovehut'].includes(c.dkind)), open = data.minefields.flatMap(f => f.charges ?? []).filter(c => !c.deep && c.drawn !== false && (c.show ?? 0) > 0); for (const c of open) for (const d of doors) assert.ok(Math.hypot(c.p[0] - d.p[0], c.p[2] - d.p[2]) > (d.dkind === 'grovefront' ? 5.6 : 9), `what lies at ${c.p[0]}, ${-c.p[2]} is at the door of the ${d.dkind} at ${d.p[0]}, ${-d.p[2]}`); }
   // Nobody comes back to life in reach of anything.
   for (const cp of l.checkpoints) { const at = cp.spawnPos; for (const c of buried.list) if (!c.dud && !c.data.deep) assert.ok(Math.hypot(c.pos.x - at.x, c.pos.z - at.z) > (c.data.plate ? Math.hypot(...c.data.plate) / 2 : 0) + c.rules.blast + .5, `checkpoint at ${-at.z} and charge ${c.index}`); for (const c of l.crates) if (c.tnt || c.nitro) assert.ok(c.mesh.position.distanceTo(at) > 3.4, `checkpoint at ${-at.z} and a TNT box`); }
 
@@ -147,10 +154,10 @@ await withBlockworksRuntime(async r => {
 
   // ---- what the lens sees of the clues: the game's own camera, and the real shape of everything that stands about
   if (asked(12)) {
-    const { cameraViewAt, CameraViewFraming } = await r.server.ssrLoadModule('/src/cameraViews.ts'), { clueAt, GROVE_MODELS } = await r.server.ssrLoadModule('/src/nightmareGrove/kit.ts'), framing = new CameraViewFraming(), D = Math.PI / 180, V = (...a) => new THREE.Vector3(...a);
+    const { cameraViewAt, CameraViewFraming } = await r.server.ssrLoadModule('/src/cameraViews.ts'), { clueAt, GROVE_MODELS } = await r.server.ssrLoadModule('/src/nightmareGrove/kit.ts'), { sheetPlace } = await r.server.ssrLoadModule('/src/nightmareGrove/prints.ts'), framing = new CameraViewFraming(), D = Math.PI / 180, V = (...a) => new THREE.Vector3(...a);
     const lens = (x, s) => { const at = V(x, m.floorAt(s), -s), view = cameraViewAt(l.cameraPresentationViews, x, at.y, at.z), camera = new THREE.PerspectiveCamera(60, 16 / 9, .1, 1400); camera.position.set(x, at.y + 6, at.z + 9); framing.apply(camera, view, at, true); camera.updateMatrixWorld(true); return camera; };
     const turned = c => new THREE.Matrix4().compose(V(...c.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(-(c.amp ?? 0) * D, (c.yaw ?? 0) * D, 0, 'YXZ')), V(1, 1, 1));
-    const sheets = data.components.filter(c => c.dkind === 'grovesheet').map(c => ({ ...SHEETS[c.vr], s: -c.p[2], face: turned(c) }));
+    const sheets = data.components.filter(c => c.dkind === 'grovesheet').map(c => ({ ...SHEETS[c.vr], index: c.vr, s: -c.p[2], face: turned(c) }));
     const whole = (sheet, camera) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, j]) => { const q = V(i * sheet.size[0] / 2, j * sheet.size[1] / 2, 0).applyMatrix4(sheet.face).project(camera); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && q.z < 1; });
     // Whichever side of the lane he is on, the clue he needs is whole in the picture: from the first log, and wherever the next
     // step is another one than straight on, with the ground of that step on it.
@@ -161,6 +168,8 @@ await withBlockworksRuntime(async r => {
       for (let i = 1; i < route.length; i++) if (Math.abs(route[i][0] - route[i - 1][0]) > .1) { turns++; const [x, v] = route[i - 1]; for (const before of [4, 2.6]) see(x, v - before, v + 1); }
       if (route.length) assert.ok(turns, `${f.name}: he has to turn somewhere`);
     }
+    // The foot of a lit map is where he stands: it does not begin ahead of him, and a firefly on it says where he is.
+    for (const f of FIELDS) for (let v = -6; v < f.to - f.from; v += .25) { const [sheet, much] = clueAt(sheets, f.from + v) ?? []; if (much !== 1 || !['weave', 'plan', 'way', 'rafts', 'run', 'list'].includes(sheet.kind)) continue; assert.ok(sheet.part[0] <= Math.max(0, v) + 1e-6 && sheet.part[1] >= v, `${f.name}: at ${v} he is on the lit map (${sheet.part})`); assert.ok(sheetPlace(sheet.index, 0, v), `${f.name}: at ${v} a firefly is on it`); }
     // And nothing comes between: rays to all parts of the paper, for as long as it is lit for him.
     const made = new Map(), shape = (kind, vr) => { const key = kind + vr; if (!made.has(key)) { const g = GROVE_MODELS[kind].build(vr), list = [g.geometry, g.leaf, g.glow].filter(Boolean); for (const q of list) q.computeBoundingSphere(); made.set(key, list); } return made.get(key); };
     const pieces = data.components.filter(c => c.t === 'decor' && GROVE_MODELS[c.dkind]).map(c => { const at = new THREE.Matrix4().compose(V(...c.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (c.yaw ?? 0) * D, (c.amp ?? 0) * D, 'YXZ')), V(1, 1, 1).multiplyScalar(c.w ?? 1)); return { c, at, back: at.clone().invert(), k: c.w ?? 1 }; });

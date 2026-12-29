@@ -1433,6 +1433,13 @@ const RETIRED_WAREHOUSE_KINDS = new Set<string>([
   'warehousepuddle', 'warehousetoken', 'warehouseplaster', 'warehousestain', 'warehousependant', 'warehouseivy',
   'warehousewalllower', 'warehousewallupper',
 ]);
+// The first rebuild of Nightmare Grove (29 December 2026): its trees with faces, its camps and its printed sheets went the same
+// evening. A copy of it that somebody edited keeps its ground, its boxes and its charges.
+const RETIRED_GROVE_KINDS = new Set<string>([
+  'grovetree', 'grovesnag', 'grovestump', 'grovefarwood', 'grovegrass', 'grovecaps', 'grovebramble', 'groveroot', 'grovestone',
+  'groveleaves', 'grovechips', 'grovetracks', 'groveboard', 'grovebrazier', 'grovefence', 'groveopenbox', 'grovekeg', 'grovespade',
+  'grovelamp', 'grovetent', 'grovesign', 'groveshack', 'grovebigone', 'grovenightmare', 'groveprint',
+]);
 const RETIRED_ROOM_PICTURES = new Set<string>([
   'room-poster-coast', 'room-poster-canopy', 'room-poster-orbit',
   'room-shore', 'room-jungle', 'room-balustrade',
@@ -3379,6 +3386,12 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     // The retired lava-lake boss (18 December 2026): a saved copy of its level keeps its geometry as a plain
     // course. (Retired here, before the encounter is validated, or the copy would be rejected whole.)
     if ((legacy as { encounter?: unknown }).encounter === 'caldera-colossus') delete (legacy as { encounter?: unknown }).encounter;
+    // (here as well: a retired piece may name a field, and the signs are no longer a field of a charge)
+    if (migrate && Array.isArray(legacy.components) && legacy.components.some(c => RETIRED_GROVE_KINDS.has(c?.dkind as string))) {
+      legacy.components = legacy.components.filter(c => !RETIRED_GROVE_KINDS.has(c?.dkind as string));
+      for (const c of legacy.components) if (c?.tex === GROVE_EARTH && Array.isArray(c.uvs)) c.uvs = c.uvs.map((n, i) => i % 2 ? n + 1 : n); // (what lies there is counted from one more)
+      for (const f of legacy.minefields ?? []) for (const charge of f?.charges ?? []) delete (charge as { sign?: unknown }).sign;
+    }
   }
   if (
     !source ||
@@ -3425,7 +3438,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
   for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
-  if (source.light !== undefined && (!Array.isArray(source.light) || source.light.length > 64 || !source.light.every(validLightKey) || source.boulderChase !== undefined)) return null;
+  // (the course runs toward -Z, and so do its keys)
+  if (source.light !== undefined && (!Array.isArray(source.light) || source.light.length > 64 || source.boulderChase !== undefined || !source.light.every((key, i, all) => validLightKey(key) && Array.isArray(key.at) && key.at.length === 3 &&
+      key.at.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= MAX_ABS) && (i === 0 || key.at[2] < all[i - 1].at[2])))) return null;
   if (source.landingMark !== undefined && source.landingMark !== 'pool') return null;
   if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
       source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
@@ -5136,7 +5151,8 @@ export class Level {
   /** Its light, written along it (CustomLevelData.light). */
   get light(): readonly LightKey[] | undefined { return this.builtFromData?.light; }
   /** It draws its own night (a 'grovesky'): the painted dome is never seen in play, and its picture need not be fetched. */
-  get ownSky(): boolean { return this.builtFromData?.components.some(c => c.dkind === 'grovesky') === true; }
+  get ownSky(): boolean { return this.nightOverIt ??= this.builtFromData?.components.some(c => c.dkind === 'grovesky') === true; }
+  private nightOverIt?: boolean;
   /** A first-steps course (CustomLevelData.gentle): no trial clock, and deaths are free. */
   get gentle(): boolean { return this.builtFromData?.gentle === true; }
   /** A park of our own, laid with parkKit/. Its many cut ledges, and its stairs with rails, showed where the board's
@@ -11696,7 +11712,7 @@ export class Level {
         f.visible = t.burn > 0.03;
       }
     }
-    if (this.groveLight && this.torchLights.length > 0) {
+    if (this.groveLight?.lamps.length && this.torchLights.length > 0) {
       // Where the grove's own light is, these stand in for the lamps that are strongest a few paces before him: they serve the
       // rider, the boxes and whatever else is not the grove's.
       this.groveLight.strongest(MR_DELTA.copy(this.playerPos).setZ(this.playerPos.z - 5), this.torchLights.length, this.lampsAbout);
@@ -12714,7 +12730,7 @@ export class Level {
   // everything and relights every checkpoint box.
   reset(hard: boolean): void {
     this.vortex?.reset();
-    this.minefields?.reset(hard, hard ? undefined : this.activeCheckpoint?.savedCharges); this.afterfires.length = this.greatBlast.length = 0;
+    this.minefields?.reset(hard, hard ? undefined : this.activeCheckpoint?.savedCharges, hard ? undefined : this.playerPos); this.afterfires.length = this.greatBlast.length = 0;
     if (this.roadTraffic) {
       const from = hard ? this.spawnPos : this.currentSpawn;
       this.roadTraffic.reset(this.downhillRoad!.locate(from.x, from.z, -1, { s: 0, u: 0 }).s);
@@ -16818,7 +16834,7 @@ export class Level {
       const t: Torch = { group, flames: [], lightAt: new THREE.Vector3(x, baseY + h + .8 * scale, z), seed: this.torches.length * 1.7,
         burn: 1, wantBurn: 1, smokeT: Infinity, lab };
       this.torches.push(t);
-      if (this.builtFromData?.minefields) this.lamplight.add(t.lightAt, lab.tint, 7.2 * Math.min(1.6, scale), undefined, true);
+      this.enterTorch(t);
       return t;
     }
     // Three nested cones, hot core outward to a smoky tip. Basic material: a
@@ -16862,6 +16878,7 @@ export class Level {
     };
     attachFlameHeat(group,emit=>writeTorchHeat(emit,this.vfxT,h,scale,t.burn,t.seed),flames);
     this.torches.push(t);
+    this.enterTorch(t);
     return t;
   }
 
@@ -18211,7 +18228,7 @@ export class Level {
       for(const ex of this.explosions)if(!this.flashed.has(ex)){this.flashed.add(ex);this.groveLight.flash(ex.center,38*Math.min(3,ex.radius/1.7),.8);}
       // (what lights him stands behind him; what lights his way is a few paces ahead, where he looks)
       this.groveLight.moving(0,MR_DELTA.set(this.playerPos.x,this.playerPos.y+4.6,this.playerPos.z-3.6),clearInspectionView?0:this.riderLamp.power*.62,'#ffeedd',12);
-      this.grove?.view(this.time,camera,reach,this.playerPos,this.minefields?.buried??null,clearInspectionView);
+      this.grove?.view(this.time,camera,reach,this.playerPos,this.minefields?.buried??null,this.crates,clearInspectionView);
       this.groveLight.view(this.time,camera,clearInspectionView?undefined:this.playerPos,clearInspectionView);
     }
     this.chargeArt?.view(camera,reach);
@@ -18277,7 +18294,12 @@ export class Level {
   /** The light of all that burns in the grove (nightmareGrove/lamplight.ts); absent where nothing of the grove is. */
   private groveLight:GroveLight|null=null;
   private nightSounds:NightSounds|null=null;
-  private get lamplight():GroveLight{return this.groveLight??=new GroveLight();}
+  private get lamplight():GroveLight{
+    if(!this.groveLight){this.groveLight=new GroveLight();for(const torch of this.torches)this.enterTorch(torch);}
+    return this.groveLight;
+  }
+  /** Every torch is one of the lamps of the grove's own light, once there is anything of the grove. */
+  private enterTorch(t:Torch):void{this.groveLight?.add(t.lightAt,t.lab?.tint??TORCHLIGHT,7.2*Math.min(1.6,(t.group.userData.torchSpec as {scale:number}).scale),undefined,true);}
   private readonly lampsAbout:GroveLamp[]=[];
   private readonly flashed=new WeakSet<object>();
   /** The light that goes with the rider, as the picture has it (main.ts), and how far one can see where he is. */

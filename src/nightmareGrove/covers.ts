@@ -54,8 +54,6 @@ function hatch(w: number, l: number, seed: number, broken = false): THREE.Buffer
       (p, k) => { k.multiplyScalar(1 + .16 * noise3(p.x * 1.1 + i * 9, p.z * 11, seed) - (Math.abs(p.x) > long * .47 ? .22 : 0)); });
     for (const x of [-.36, .36]) for (const s of [-.2, .2]) kit.tube(.022, .022, .02, 5, INK.ironDark, { x: x * w, y: .148, z: z + s * deep });
   }
-  // A loop of rope to lift it by.
-  if (!broken) kit.ring(.17, .034, INK.rope, { y: .165, rx: Math.PI / 2 - .25, z: .04 }, [5, 12]);
   return kit.build();
 }
 function plank(w: number, h: number, l: number, seed: number): THREE.BufferGeometry {

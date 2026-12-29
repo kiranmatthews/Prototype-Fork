@@ -86,7 +86,10 @@ export function groveEarthMaterial(marks: THREE.Texture, light: GroveLight): THR
       vec2 place = vGroveWorld.xz;
       vec3 close = texture2D(uMarks, place / ${TILE.toFixed(1)}).rgb * 2. - 1.;
       vec3 wide = texture2D(uMarks, place.yx / ${(TILE * 4.7).toFixed(1)} + .31).rgb * 2. - 1.;
-      float under = clamp(vGroveGround.y, 0., 6.), green = vGroveGround.x + close.g * .2 + close.b * .24;
+      float under = clamp(vGroveGround.y, 0., 6.);
+      // (where one gives way to the other on a line, nothing lies between them: no thread of red earth along the edge of a lane)
+      if (under > 1. && under < 3. && fwidth(vGroveGround.y) > 7. * (fwidth(vGroveWorld.x) + fwidth(vGroveWorld.z))) under = under < 2. ? 1. : 3.;
+      float green = vGroveGround.x + close.g * .2 + close.b * .24;
       float water = smoothstep(5.05, 5.35, under), ragged = .5 + .62 * wide.b + .3 * close.b + .16 * close.r, street = under > 1.02 ? 0. : 1. - smoothstep(ragged - .05, ragged + .05, under), mud = 1. - smoothstep(1.3, 1.7, under);
       // Mud, trodden hard, with water standing where it dips; earth just dug, red; the soil of a bank; the floor of the jungle.
       vec3 path = mix(${glsl('#5c4a33')}, ${glsl('#2d2218')}, clamp(.42 + .5 * wide.b - .62 * close.r, 0., 1.));
@@ -115,6 +118,6 @@ export function groveEarthMaterial(marks: THREE.Texture, light: GroveLight): THR
       }
       #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => 'grove-earth-v4';
+  material.customProgramCacheKey = () => 'grove-earth-v5';
   return material;
 }

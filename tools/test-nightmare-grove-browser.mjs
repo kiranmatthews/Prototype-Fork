@@ -24,7 +24,8 @@ try {
     p.step = (dt, input, level) => { for (const k of Object.keys(input)) if (/Held|Pressed|Released/.test(k)) input[k] = false; input.moveX = input.moveY = 0; step(dt, input, level); };
     window.groveFloor = m.floorAt; const right = q => (q.plan.route?.[0]?.[0] ?? 0) * .8;
     // (the lip of every field, the middle of those that are crossed by the clue, and the places between)
-    return [['spawn', 0, 0], ['dig', 0, 15], ...f.FIELDS.map(q => [`field-${q.id}`, right(q), q.from - 1.4, q.id]), ['camp-1', 0, f.FIELDS[0].top + 1], ['pagoda', 0, f.FIELDS[3].top + 5], ['lost-load', 8, m.LOST.s - 6], ['bridge', 0, f.SUMMIT + 6], ['way-down', 0, m.DESCENT + 20], ['landing-ground', 0, m.END - 26]];
+    const within = [[2, 3.5, 14], [4, 0, 14], [5, 3.15, 6], [5, -3.15, 24], [8, 3.5, 8.4]].map(([id, x, v]) => [`field-${id}-at-${v}`, x, f.FIELDS[id - 1].from + v, id]);
+    return [['spawn', 0, 0], ['dig', 0, 15], ...f.FIELDS.map(q => [`field-${q.id}`, right(q), q.from - 1.4, q.id]), ...within, ['camp-1', 0, f.FIELDS[0].top + 1], ['pagoda', 0, f.FIELDS[3].top + 5], ['lost-load', 8, m.LOST.s - 6], ['bridge', 0, f.SUMMIT + 6], ['way-down', 0, m.DESCENT + 20], ['landing-ground', 0, m.END - 26]];
   });
   for (const [name, x, s, field] of views) {
     if (only && !only.includes(name)) continue;
@@ -32,7 +33,7 @@ try {
       const g = window.__game, p = g.player, l = g.getLevel(), V = p.pos.constructor, frames = n => new Promise(done => { let i = 0; const f = () => ++i >= n ? done() : requestAnimationFrame(f); requestAnimationFrame(f); });
       p.respawn(l, true, false, { position: new V(x, window.groveFloor(s) + .1, -s), heading: new V(0, 0, -1) }); await frames(7);
       const lit = l.grove.sheets.filter(q => q.on > .5), size = g.renderer.getSize(new (p.pos.constructor)()), corners = lit.map(q => { // (where the middle of its paper is in the picture)
-        const v = q.group.position.clone().project(g.camera); return { field: q.field, x: (v.x + 1) / 2, y: (1 - v.y) / 2, blank: !q.cloth.material.map }; });
+        const v = q.group.position.clone().project(g.camera); return { field: q.field, x: (v.x + 1) / 2, y: (1 - v.y) / 2, blank: !q.painted }; });
       return { state: p.state, lit: corners, fires: l.labFires.list.filter(({ fire }) => fire.visible).length, tris: g.renderer.info.render.triangles };
     }, { x, s });
     const shot = await page.screenshot({ path: join(out, `${name}.png`) });
@@ -47,7 +48,7 @@ try {
     }, { bytes: [...shot], papers: seen.lit });
     report.push({ name, ...seen, ...look }); console.log(name.padEnd(15), JSON.stringify({ mean: look.mean, black: look.black, thirds: look.thirds, lit: seen.lit.map(q => q.field), paper: look.paper, fires: seen.fires, tris: seen.tris }));
     assert.notEqual(seen.state, 'dead', `${name}: he stands safe`); assert.ok(seen.lit.length <= 1, `${name}: never two clues at once`);
-    assert.ok(look.mean < 34, `${name}: it is dark (${look.mean} of 255)`); assert.ok(look.black >= (name === 'field-8' || name === 'field-9' ? 28 : 38), `${name}: much of it is black (${look.black} %)`);
+    assert.ok(look.mean < 31, `${name}: it is dark (${look.mean} of 255)`); assert.ok(look.black >= 36, `${name}: much of it is black (${look.black} %)`); assert.ok(look.thirds[2] < 24, `${name}: its foot is dark (${look.thirds[2]})`);
     if (field) {
       assert.deepEqual(seen.lit.map(q => q.field), [field], `${name}: its own clue is lit, and no other`); assert.equal(seen.lit[0].blank, false);
       assert.ok(seen.lit[0].x > .04 && seen.lit[0].x < .6 && seen.lit[0].y > .05 && seen.lit[0].y < .6, `${name}: the clue is in the picture, to his left (${JSON.stringify(seen.lit[0])})`);

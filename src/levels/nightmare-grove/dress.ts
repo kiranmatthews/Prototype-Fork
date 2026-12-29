@@ -2,7 +2,7 @@ import type { CustomComponent } from '../../level';
 import type { MinefieldData } from '../../minefields';
 import { GROVE_PAINTED } from '../../nightmareGrove/ground';
 import { FIELDS, SUMMIT } from './fields';
-import { after, campAt, DESCENT, edgeAt, END, floorAt, FOOT, halfAt, LAND_END, landAt, lieOf, LOST, PLACE, placeAt } from './land';
+import { after, campAt, DESCENT, edgeAt, END, floorAt, FOOT, halfAt, LAND_END, landAt, lieOf, LOST, PADDIES, PLACE, placeAt } from './land';
 
 // WHAT STANDS ALONG THE ROAD TO SAIGON. The jungle closes over it from the first metre to the bridge; what sticks out of the
 // jungle belongs to the road: its last houses, its poles and wires, its kilometre stones, what was left standing on it. Then
@@ -59,8 +59,8 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
       add({ t: 'mesh', p: [o.x, o.y, r3(-o.s)], vertices, indices, colors, tex: GROVE_PAINTED, solid: false, doubleSided: true, castShadow: false, grp: G.camp, nm: 'Wires along the road' });
     }
   }
-  // Kilometre stones, each with a lantern on the ground by it: SÀI GÒN 18, 14, 11, 8, 5, 3, 1.
-  for (const [i, s, x] of [[0, 6.5, 6.9], [1, after(1, 6.4), 6.7], [2, after(2, 5.2), 6.6], [3, after(3, 5.4), 6.7], [4, after(5, 14.2), -6.4], [5, after(7, 3.4), -7], [6, SUMMIT + 3.5, -6.9]] as const) { put('grovekm', x, s, .8, { vr: i, y: floorAt(s) - .04, yaw: x > 0 ? -16 : 16, ...camp }); stop(x, s, .7, .5, 1.4); set('grovelantern', x + (x > 0 ? -.85 : .85), s - .75, { vr: 1, y: floorAt(s), yaw: any(), ...camp }); }
+  // Kilometre stones, white with a red head as on any road of the country, each with a lantern on a stake beside it: SÀI GÒN 18, 14, 11, 8, 5, 3, 1.
+  for (const [i, s, x] of [[0, 6.5, 6.9], [1, after(1, 6.4), 6.7], [2, after(2, 5.2), 6.6], [3, after(3, 5.4), 6.7], [4, after(5, 14.2), -6.4], [5, after(7, 3.4), -7], [6, SUMMIT + 3.5, -6.9]] as const) { put('grovekm', x, s, .8, { vr: i, y: floorAt(s) - .04, yaw: x > 0 ? -16 : 16, ...camp }); stop(x, s, .7, .5, 1.4); set('grovelantern', x + (x > 0 ? 1.15 : -1.15), s + .7, { vr: 0, y: r2(landAt(x + (x > 0 ? 1.15 : -1.15), s + .7) - .05), yaw: x > 0 ? 200 : -20, ...camp }); }
 
   // ------------------------------------------------------------------------------------------------ 0. the last houses, swallowed
   for (const [vr, x, s] of [[3, -11.6, 9.5], [0, -11.6, 22.5], [2, -11.8, 32.6], [1, 11.8, -2], [2, 12, 27], [3, 12, 40]] as const) { put('grovefront', x, s, 4.6, { vr, y: -.04, yaw: toLane(x), ...camp }); for (const by of [-2, 2.1]) set('grovekerb', (x > 0 ? 1 : -1) * (halfAt(s + by) + .3), s + by, { y: .02, yaw: toLane(x), ...camp }); }
@@ -68,7 +68,7 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   put('grovebanyan', -15.5, 1.5, 3, { vr: 0, w: .86, y: .2, yaw: 40 }); put('grovebanyan', 15.5, 14.5, 3, { vr: 1, w: .9, y: .2, yaw: 200 }); put('grovebanyan', -16, 27.6, 3, { vr: 2, w: .8, yaw: 80 });
   // The taxi, nose out of the ditch: its one lamp lies across the lane, over what is half in the ground.
   put('grovetaxi', 8.5, 16.6, 2.6, { vr: 1, y: -.12, yaw: -118, amp: -5, ...camp }); stop(8.5, 16.6, 4.4, 2, 2, 28);
-  put('grovecyclo', -7.3, 15.2, 1.4, { y: .42, yaw: 30, amp: 82, ...camp }); stop(-7.2, 15.2, 2.2, 1.6, 1.3, 20);
+  put('grovecyclo', -7.6, 16.2, 1.4, { y: 0, yaw: 152, ...camp }); stop(-7.6, 16.2, 1.4, 2.5, 1.7, -28); put('grovealtar', -8.5, 12, .8, { y: 0, yaw: 76, ...camp }); stop(-8.5, 12, .8, .8, 1.6);
   fire('drum', -6.6, 6.2); set('groveword', -10.4, 14.6, { vr: 3, y: 3.6, yaw: 4, ...camp }); set('grovetube', -11.35, 18.2, { vr: 2, y: 4.3, yaw: 90, ...camp }); set('grovewashing', -9, 27.6, { y: 4.7, yaw: 96, ...camp });
   set('grovelantern', -9.7, 13.2, { vr: 3, y: 3.5, yaw: 20, ...camp }); // (on the balcony of the first house: it is by this that he sees where he is)
   set('grovestools', -6.9, 9.4, { y: 0, yaw: 30, ...camp }); stop(-6.9, 9.4, 1.3, 1.2, .8); set('groveawning', -11.4, 23, { vr: 0, y: 0, yaw: 90, ...camp }); set('grovelantern', 6.1, 30.2, { vr: 1, y: 0, yaw: 20, ...camp }); set('grovelantern', -6.2, 33.8, { vr: 0, y: 0, yaw: 60, ...camp });
@@ -83,6 +83,9 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   put('grovemoped', 6.4, after(3, 9.2), 1, { vr: 1, y: floorAt(after(3, 9)), yaw: -132, ...camp }); stop(6.4, after(3, 9.2), 1.2, 1.9, 1.3, 40); fire('camp', 5, after(3, 13.4), .8); set('groveponcho', 7.2, after(3, 17), { y: floorAt(after(3, 17)), yaw: -70, ...camp }); stop(7.3, after(3, 17), 2, 3, 1.4);
   // 4: the pagoda. It is whole, its lamps are lit, and nothing here is mined.
   put('grovepagoda', -20.5, after(4, 23), 9, { y: r2(landAt(-19, after(4, 23)) - .05), yaw: 74, ...camp }); put('grovegate', -14.2, after(4, 7.4), 4, { y: r2(landAt(-14, after(4, 7.4)) - .05), yaw: 52, ...camp });
+  // (lamps under its eaves and one in the gate: it is the one place on the road that is as it always was)
+  for (const [x, s] of [[-14.6, 24.9], [-16.4, 18.4]]) set('grovelantern', x, after(4, s), { vr: 3, y: r2(landAt(-15, after(4, s)) + 3.1), yaw: 74, ...camp }); set('grovelantern', -14, after(4, 7.6), { vr: 3, y: r2(landAt(-14, after(4, 7.6)) + 2.7), yaw: 52, ...camp });
+  for (const [x, up, s, w, rise] of [[-13.4, 2.6, 21.2, 5.5, 13], [-12.6, 4.6, 26, 3, 12], [-12.4, 2.4, 9.6, 3.4, 9]]) set('groveshine', x, after(4, s), { y: r2(landAt(x, after(4, s)) + up), w, rise, color: '#ffb060', ...camp });
   put('groveincense', -8.2, after(4, 21.2), .9, { y: floorAt(after(4, 21)), yaw: 70, ...camp }); stop(-8.2, after(4, 21.2), 1.2, 1.2, 1.6); for (const s of [15.4, 27.4]) { put('grovelotusjar', -8.6, after(4, s), .9, { y: floorAt(after(4, s)), yaw: any(), ...camp }); stop(-8.6, after(4, s), 1, 1, 1.4); }
   put('grovebanyan', -22, after(4, 37), 3.4, { vr: 1, yaw: 120 }); put('grovebanyan', 15.5, after(4, 13), 3.2, { vr: 2, yaw: 210 }); set('grovelantern', 5, after(4, 16.2), { vr: 1, y: floorAt(after(4, 16)), ...camp }); set('grovelantern', -5.6, after(4, 11), { vr: 1, y: floorAt(after(4, 11)), ...camp });
   // 5: before the water.
@@ -100,16 +103,16 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   for (const [x, v] of [[-7.6, 13], [7.7, 30], [-7.6, 45]]) set('grovelantern', x, wet.from + v, { vr: 2, y: wet.floor - .1, yaw: x < 0 ? 0 : 180, ...camp });
   for (let s = wet.hall - 4; s < wet.top + 4; s += 1.6) for (const side of [-1, 1]) for (let row = 0; row < 5; row++) { const x = side * (halfAt(s) + 2.6 + row * 1.5 + roll(-.2, .2)); if (roll() < .84 && room(x, s, .8)) set('groverice', x, s + roll(-.3, .3), { vr: pick(3), y: r2(floorAt(Math.min(wet.to, Math.max(wet.hall, s))) - .12), yaw: 90 + Math.round(roll(-8, 8)) }); }
   for (const [x, s, yaw] of [[-20, dyke.from + 14, 62], [20.5, dyke.from + 36, -66], [-21, dyke.from + 53, 70]]) put('grovehut', x, s, 6.4, { vr: 0, y: r2(dyke.floor - 1.5), yaw, ...camp });
-  put('grovesampan', 9.4, dyke.from + 20, 2.6, { y: r2(dyke.floor - 1.62), yaw: 96, ...camp }); put('grovealtar', -8, dyke.from + 46, .8, { y: r2(landAt(-7.4, dyke.from + 46) - .2), yaw: 60, ...camp });
+  put('grovesampan', 9.4, dyke.from + 20, 2.6, { y: r2(dyke.floor - 1.62), yaw: 96, ...camp });
   for (let i = 0; i < 26; i++) { const s = roll(PLACE.dyke[0], PLACE.dyke[1]), side = i % 2 ? 1 : -1, x = side * (halfAt(s) + roll(3.6, 7)); if (room(x, s, 1)) set('grovelotus', x, s, { vr: pick(2), y: r2(floorAt(s) - 1.72), yaw: any() }); }
 
   // ------------------------------------------------------------------------------------------------ the street, and the ramp of the bridge
   const street = FIELDS[7], ground = street.floor - .04;
   for (let s = 606; s < 668; s += 4.06) for (const side of [-1, 1]) set('grovekerb', side * (halfAt(s) + .3), s, { y: r2(street.floor + .02), yaw: toLane(side), ...camp });
-  for (const [vr, x, s] of [[2, -12.4, 611], [1, 12.4, 609.5], [0, -12.2, 620], [3, 12.2, 618.6], [1, -12.4, 630], [0, 11.6, 629], [0, -12.4, 639.4], [2, 11.6, 638.2], [2, -12.4, 648.6], [1, 11.6, 647.6], [3, -12, 658], [0, 11.6, 657], [1, -11, 667.4], [2, 11.2, 666.4], [0, -12.3, 677], [3, 10.6, 676], [2, -10.6, 686.6], [0, 10.6, 685.6], [1, -10.6, 696.4], [2, 10.6, 695.4], [3, -10.6, 706], [1, 10.6, 705], [0, -10.6, 716], [0, 10.6, 715], [2, -10.8, 726], [3, 10.8, 725]] as const) put('grovefront', x, s, 4.4, { vr, y: r2(ground), yaw: toLane(x), ...camp });
+  for (const [vr, x, s] of [[2, -12.4, 611], [1, 12.4, 609.5], [0, -12.2, 620], [3, 12.2, 618.6], [1, -12.4, 630], [0, 11.6, 629], [0, -12.4, 639.4], [2, 11.6, 638.2], [2, -12.4, 648.6], [1, 11.6, 647.6], [3, -12, 658], [0, 11.6, 657], [1, -11, 667.4], [2, 11.2, 666.4], [0, -12.3, 677], [3, 10.6, 676], [2, -10.6, 686.6], [0, 10.6, 685.6], [1, -10.6, 696.4], [2, 10.6, 695.4], [3, -12, 706], [1, 10.6, 705], [0, -13.6, 716.6], [0, 10.6, 715], [2, -10.8, 726], [3, 10.8, 725]] as const) put('grovefront', x, s, 4.4, { vr, y: r2(ground), yaw: toLane(x), ...camp });
   for (const [vr, x, s, up] of [[0, 10.5, 634, 4.6], [4, -10.8, 624.6, 4.4], [2, 10, 643.2, 4.1], [1, -10.3, 662.6, 4.4], [3, 10.8, 614, 4]] as const) set('groveword', x, s, { vr, y: r2(ground + up), yaw: x > 0 ? -8 : 8, ...camp });
   for (const [x, s] of [[9.2, 615.4], [7.5, 646], [-7.4, 661.4], [7.4, 688.6], [-7.4, 704.6], [7.4, 733]]) put('grovestreetlamp', x, s, .8, { y: r2(landAt(x, s)), yaw: x > 0 ? 0 : 180, ...camp });
-  for (const [x, s, vr] of [[-8.7, 627.4, 0], [8, 624, 1], [8.1, 650.2, 0]]) put('grovestall', x, s, 1.7, { vr, y: r2(ground + .16), yaw: toLane(x), ...camp }); set('grovewashing', 0, 611.5, { y: r2(street.floor + 7.9), ...camp }); set('grovewashing', 2, 657, { y: r2(street.floor + 8), yaw: 8, ...camp }); set('grovetube', 11.45, 651.6, { vr: 0, y: r2(ground + 3), yaw: -90, ...camp }); set('grovetube', -11.2, 655.4, { vr: 1, y: r2(ground + 3), yaw: 90, ...camp });
+  for (const [x, s, vr] of [[-8.7, 627.4, 0], [8, 624, 1], [8.1, 650.2, 0]]) put('grovestall', x, s, 1.7, { vr, y: r2(ground + .16), yaw: toLane(x), ...camp }); set('grovewashing', 10.2, 639, { y: r2(ground + 5.1), yaw: 90, ...camp }); set('grovetube', 11.45, 651.6, { vr: 0, y: r2(ground + 3), yaw: -90, ...camp }); set('grovetube', -11.2, 655.4, { vr: 1, y: r2(ground + 3), yaw: 90, ...camp });
   for (let s = 672; s < SUMMIT - 2; s += 4) for (const side of [-1, 1]) set('groverail', side * 6.05, s, { y: r2(floorAt(s) - .02), yaw: 90, ...camp });
 
   // ------------------------------------------------------------------------------------------------ the bridge, the far bank, the landing ground
@@ -118,6 +121,9 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   set('grovelantern', -7.6, SUMMIT + 9, { vr: 0, y: deck, ...end }); set('grovelantern', 7.7, SUMMIT + 17.4, { vr: 0, y: deck, yaw: 180, ...end }); put('grovemoped', 7, SUMMIT + 22, 1, { vr: 0, y: deck, yaw: 200, ...end }); stop(7, SUMMIT + 22, 1, 2, 1.2);
   for (let s = DESCENT + 5, i = 0; s < FOOT - 2; s += 11, i++) for (const side of [-1, 1]) put('grovelimed', side * (halfAt(s) + 1.9), s + (side > 0 ? 4 : 0), 1, { vr: (i + (side > 0 ? 1 : 0)) % 2, y: r2(landAt(side * (halfAt(s) + 1.9), s + (side > 0 ? 4 : 0)) - .3), yaw: any(), ...end });
   for (let s = DESCENT + 15, i = 0; s < FOOT; s += 13.4, i++) fire('drum', i % 2 ? 6.35 : -6.35, s); for (let s = DESCENT + 1; s < DESCENT + 24; s += 4) for (const side of [-1, 1]) set('groverail', side * (halfAt(s) + .45), s, { y: r2(floorAt(s) - .05), yaw: 90, ...end });
+  // Flooded fields below the embankment, with their rice, and here and there the lamp of somebody who looks after his nets.
+  for (let s = DESCENT + 24; s < FOOT - 8; s += 1.8) for (const side of [-1, 1]) for (let row = 0; row < 4; row++) { const x = side * (edgeAt(side, s) + 2.6 + (floorAt(s) - PADDIES) / .62 + row * 1.7 + roll(-.2, .2)); if (Math.abs(x) < 27 && roll() < .8) set('groverice', x, s + roll(-.3, .3), { vr: pick(3), y: r2(PADDIES - .08), yaw: 90 + Math.round(roll(-8, 8)), ...end }); }
+  for (const [x, s] of [[-21, DESCENT + 36], [20.5, DESCENT + 48], [-19.5, DESCENT + 66], [20, DESCENT + 80], [-19, DESCENT + 92]]) { set('grovelantern', x, s, { vr: 2, y: PADDIES - .1, yaw: any(), ...end }); set('groveshine', x * .82, s + 3, { y: PADDIES + 3.4, w: 2.6, rise: 13, color: '#c9b48c', ...end }); }
   put('grovejeep', -10.4, END - 22, 2.4, { y: r2(landAt(-10, END - 22)), yaw: 62, ...end }); stop(-10.4, END - 22, 2.2, 4, 2, -28); for (const [x, s, vr] of [[10.6, END - 15, 3], [-11.2, END - 12, 1], [11.4, END - 9, 0]]) { set('grovedrum', x, s, { vr, yaw: any(), ...end }); stop(x, s, 1.4, 1, 1.2); } set('groveammo', -11, END - 7.4, { vr: 3, yaw: 40, ...end });
   for (let s = END - 25; s < END + 26; s += 1.22) for (const x of [-6.2, -3.1, 0, 3.1, 6.2]) if (roll() < .94) set('groveplanking', x + roll(-.05, .05), s, { vr: pick(2), y: .015, yaw: Math.round(roll(-1, 1)), ...end });
   for (const side of [-1, 1]) for (const s of [END - 26, END - 14, END - 2, END + 11]) fire('pot', side * 12.2, s);
@@ -129,23 +135,26 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   const lamps = components.filter(c => c.t === 'torch' || ['grovelantern', 'grovestreetlamp', 'grovecart'].includes(c.dkind as string)).map(c => [c.p[0], -c.p[2]] as const);
   const charges: NonNullable<MinefieldData['charges']> = [], bury = (side: number, s: number, out: number, show: number, nitro = false): void => {
     let best: [number, number] | null = null, most = 9e9;
-    for (const more of [0, .6, 1.2]) for (const by of [0, .8, -.8, 1.6, -1.6, 2.6, -2.6]) { const x = side * (edgeAt(side, s + by) + out + more); if (!room(x, s + by, .9)) continue; const far = Math.min(...lamps.map(([lx, ls]) => Math.hypot(lx - x, ls - s - by))) + Math.abs(by) * .3; if (far > 1.5 && far < most) { most = far; best = [x, s + by]; } }
+    for (const more of [0, .6, 1.2]) for (const by of [0, .8, -.8, 1.6, -1.6, 2.6, -2.6]) { const x = side * (edgeAt(side, s + by) + out + more); if (!room(x, s + by, .9) || !free(x, s + by, .8, 1.1)) continue; // (none at the corner of a clue: what shines there would be read with it)
+      const far = Math.min(...lamps.map(([lx, ls]) => Math.hypot(lx - x, ls - s - by))) + Math.abs(by) * .3; if (far > 1.5 && far < most) { most = far; best = [x, s + by]; } }
     if (!best || most > 9.5) return;
     const [x, at] = best; hold(x, at, .9);
     charges.push({ p: [r2(x), r2(landAt(x, at) + .07), r2(-at)], show: r2(show), tilt: lieOf(x, at), ...(nitro ? { kind: 'nitro' as const } : {}) });
   };
   // (none so near to the lane that what goes up there could set it off, or it him; and none before the pagoda)
-  for (let s = 68, i = 0; s < SUMMIT - 6; s += roll(5, 8.4), i++) { const place = placeAt(s); if (place !== 'pagoda' && place !== 'ramp') bury(i % 2 ? 1 : -1, s, roll(2.4, 3.2), roll(.38, .64), i % 5 === 3); }
+  for (let s = 68, i = 0; s < SUMMIT - 6; s += roll(5, 8.4), i++) { const place = placeAt(s); if (place !== 'pagoda' && place !== 'street' && place !== 'ramp') bury(i % 2 ? 1 : -1, s, roll(2.4, 3.2), roll(.38, .64), i % 5 === 3); }
   bury(1, PLACE.yard[0] + 1.5, 2.6, .55); bury(-1, PLACE.yard[0] + 2, 2.6, .5); // (and as soon as he has left the pagoda, on both hands)
   // Close beside the way down, all along it: these do not go off.
   for (let s = DESCENT + 24, i = 0; s < END - 26; s += 8.6, i++) { const x = (i % 2 ? 1 : -1) * (halfAt(s) + 1.7); charges.push({ p: [r2(x), r2(landAt(x, s) + .07), r2(-s)], show: r2(.56 + .1 * (i % 3)), tilt: lieOf(x, s), ...(i % 5 === 3 ? { kind: 'nitro' as const } : {}) }); }
   extra.push({ id: 25, p: [0, 0, -(70 + END) / 2], s: [36, 500], charges, fuse: 1, ripple: .25, blast: 1.6, shove: 0 });
 
   // ------------------------------------------------------------------------------------------------ what grows
-  const plant = (dkind: string, of: number, side: number, s: number, out: number, r: number, high: number, more: Extra = {}): void => {
-    const x = side * (edgeAt(side, s) + out); if (!free(x, s, r * .5, high) || !room(x, s, r)) return;
-    set(dkind, x, s, { vr: pick(of), w: r2(roll(.85, 1.15)), yaw: any(), y: r2(landAt(x, s) - .15), ...more });
+  const plant = (dkind: string, of: number, side: number, s: number, out: number, r: number, high: number, more: Extra = {}, sunk = .15): void => {
+    const x = side * (edgeAt(side, s) + out); if (!free(x, s, r * .5, high) || !room(x, s, r) || swept(side, s)) return;
+    set(dkind, x, s, { vr: pick(of), w: r2(roll(.85, 1.15)), yaw: any(), y: r2(landAt(x, s) - sunk), ...more });
   };
+  /** The yard of the pagoda, from its gate to the far end of its steps: somebody sweeps it. */
+  const swept = (side: number, s: number): boolean => side < 0 && s > after(4, 3) && s < after(4, 28);
   for (const side of [-1, 1]) {
     // The roof of leaves, over the lane and to both sides of it, as far as the bridge; thinner over the street.
     for (let s = -26; s < SUMMIT - 8; s += 7) {
@@ -158,8 +167,8 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
       const at = s + roll(-2, 2), high = side < 0 && clues.some(([, cs]) => at > cs - 22 && at < cs + 6); set('groveroof', side * roll(9.4, 11.4), at, { vr: pick(4), y: r2(up + (high ? 1.9 : roll(-1.1, .6))), yaw: any() });
     }
     // Limbs that hang into the upper corners of the picture.
-    for (let s = -8; s < PLACE.dyke[1]; s += roll(8, 12)) { const x = side * roll(8.4, 9.4); if (free(x, s, 4)) set('grovecorner', x, s, { vr: pick(2), y: r2(floorAt(s) + roll(6.6, 7.8)), yaw: side < 0 ? Math.round(roll(-20, 20)) : Math.round(180 + roll(-20, 20)) }); }
-    for (let s = -20; s < PLACE.yard[1]; s += roll(6, 11)) { const x = side * roll(7.6, 11); if (placeAt(s) !== 'plantation' && free(x, s, 3)) set('groveliana', x, s, { vr: pick(3), y: r2(floorAt(s) + roll(8.6, 9.6)), yaw: toHim(side, Math.round(roll(-30, 30))) }); }
+    for (let s = -8; s < PLACE.dyke[1]; s += roll(8, 12)) { const x = side * roll(8.4, 9.4); if (free(x, s, 4) && !swept(side, s)) set('grovecorner', x, s, { vr: pick(2), y: r2(floorAt(s) + roll(6.6, 7.8)), yaw: side < 0 ? Math.round(roll(-20, 20)) : Math.round(180 + roll(-20, 20)) }); }
+    for (let s = -20; s < PLACE.yard[1]; s += roll(6, 11)) { const x = side * roll(7.6, 11); if (placeAt(s) !== 'plantation' && free(x, s, 3) && !swept(side, s)) set('groveliana', x, s, { vr: pick(3), y: r2(floorAt(s) + roll(8.6, 9.6)), yaw: toHim(side, Math.round(roll(-30, 30))) }); }
     for (let s = -28; s < LAND_END; s += roll(6, 9)) {
       const place = placeAt(s), deep = place === 'plantation' || place === 'street' || place === 'ramp' || place === 'bridge' || place === 'bank' ? 0 : place === 'paddy' || place === 'dyke' ? roll(12.5, 15) : place === 'field' ? roll(9, 12) : place === 'pagoda' && side < 0 ? 19 : roll(7.4, 10);
       if (deep) { const x = side * (edgeAt(side, s) + deep); if (room(x, s, 2.5)) set('grovewall', x, s, { vr: pick(3), w: r2(roll(.9, 1.15)), y: r2(landAt(x, s) - .4), yaw: toHim(side, Math.round(roll(-22, 14))) }); }
@@ -185,7 +194,7 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
     for (let s = -20; s < PLACE.dyke[1]; s += roll(1.5, 2.9)) { const place = placeAt(s); if (place === 'paddy' || place === 'dyke' && roll() < .6) continue; plant('grovetaro', 4, side, s, place === 'houses' ? roll(.6, 6) : roll(.7, 3.2), .5, 1.6); if (roll() < .6) plant('grovefern', 4, side, s + .7, roll(.5, 3.6), .4, 1); }
     for (let s = -20; s < LAND_END; s += roll(1.1, 2.3)) { const place = placeAt(s); if (place === 'street' || place === 'ramp' || place === 'bridge') continue; const kind = roll(); if (kind < .5) plant('grovereed', 4, side, s, place === 'field' ? roll(.6, 8) : place === 'bank' ? roll(3, 12) : place === 'paddy' ? roll(.5, 1.7) : roll(1, 8), .3, 2.2); else if (kind < .8) plant('groveshoot', 4, side, s, roll(.15, 1.6), .2, .4); else plant('grovelitter', 4, side, s, roll(.2, 3), .3, .1); }
     // The face of the bank: roots, stones, creepers down it and out over the road.
-    for (let s = 46; s < PLACE.yard[1]; s += roll(3, 5.6)) { if (placeAt(s) === 'plantation') continue; const kind = roll(); if (kind < .45) { const x = side * (edgeAt(side, s) + 1.1); if (room(x, s, .8)) set('grovesnarl', x, s, { vr: pick(4), y: r2(landAt(x, s) - .55), yaw: toLane(side) + Math.round(roll(-12, 12)) }); } else if (kind < .7) plant('groverock', 3, side, s, roll(.9, 3), .9, 1.2, { w: r2(roll(.5, 1)) }); else plant('grovecreeper', 3, side, s, roll(.2, 1.4), .6, .3); }
+    for (let s = 46; s < PLACE.yard[1]; s += roll(3, 5.6)) { if (placeAt(s) === 'plantation') continue; const kind = roll(); if (kind < .3) { const x = side * (edgeAt(side, s) + 1.1); if (room(x, s, .8) && landAt(x, s) - floorAt(s) > .7) set('grovesnarl', x, s, { vr: pick(4), y: r2(landAt(x, s) - .55), yaw: toLane(side) + Math.round(roll(-12, 12)) }); } else if (kind < .7) plant('groverock', 3, side, s, roll(.9, 3), .9, 1.2, { w: r2(roll(.5, 1)) }, .42); else plant('grovecreeper', 3, side, s, roll(.2, 1.4), .6, .3); }
     for (let s = -16; s < SUMMIT; s += roll(2.2, 4.4)) { if (campAt(s) < .95 || placeAt(s) === 'street') continue; const half = halfAt(s), x = side * roll(Math.min(4.6, half - .8), half - .1), kind = roll(); if (!room(x, s, .6)) continue; if (kind < .4) set('groveshoot', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) - .02) }); else if (kind < .7) set('grovelitter', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) + .01) }); else set('grovecreeper', x, s, { vr: pick(3), yaw: any(), w: .8, y: r2(floorAt(s) - .02) }); }
     // Palms, straight and thin, against the last of the light over the water.
     for (const [a, b] of [PLACE.paddy, PLACE.dyke]) for (let s = a + 4; s < b - 2; s += roll(8, 14)) { plant(roll() < .55 ? 'groveareca' : 'grovecoconut', 2, side, s, roll(9, 15), 1, 11, { y: r2(floorAt(s) - (a === PLACE.dyke[0] ? 1.9 : .3)) }); }

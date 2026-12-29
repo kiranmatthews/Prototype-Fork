@@ -57,6 +57,9 @@ export class GroveLight {
   private readonly flashes: { age: number; long: number; power: number }[] = Array.from({ length: FLASHES }, () => ({ age: 9, long: 1, power: 0 }));
   private then = 0;
   private baked = 0;
+  /** The last field that was worked out, and for what: the editor builds the level anew at every change, and few of them move a lamp. */
+  static keep = false;
+  private static last: { of: string; light: THREE.DataTexture; way: THREE.DataTexture; plan: THREE.Vector4 } | null = null;
   private readonly best: Lamp[] = []; private readonly much = new Float64Array(GLINTS);
 
   add(at: THREE.Vector3, colour: THREE.ColorRepresentation, power: number, reach = LAMP_REACH, seen = true): Lamp {
@@ -89,6 +92,8 @@ export class GroveLight {
     let from = Infinity, to = -Infinity; for (const { at, reach } of this.lamps) { from = Math.min(from, -at.z - reach); to = Math.max(to, -at.z + reach); }
     const start = Math.floor(from), rows = Math.min(4096, Math.ceil(to - start) + 1), wide = COLUMNS * LAYERS, light = new Float32Array(wide * rows * 4), way = new Float32Array(wide * rows * 4);
     const floors = Float32Array.from({ length: rows }, (_, row) => this.floorAt(start + row));
+    const of = `${start} ${rows} ${this.lamps.map(({ at, colour, power, reach }) => [at.x, at.y, at.z, colour.r, colour.g, colour.b, power, reach].map(v => v.toFixed(3)).join()).join(' ')} ${floors.join()}`, last = GroveLight.last;
+    if (last?.of === of) { this.free(); this.uniforms.uGroveLight.value = last.light.clone(); this.uniforms.uGroveWay.value = last.way.clone(); this.uniforms.uGrovePlan.value.copy(last.plan); return; }
     for (const { at, colour, power, reach } of this.lamps) {
       const s0 = Math.max(0, Math.ceil(-at.z - reach - start)), s1 = Math.min(rows - 1, Math.floor(-at.z + reach - start)), x0 = Math.max(0, Math.ceil(at.x - reach - LEFT)), x1 = Math.min(COLUMNS - 1, Math.floor(at.x + reach - LEFT)), bright = brightness(colour);
       for (let row = s0; row <= s1; row++) for (let layer = 0; layer < LAYERS; layer++) {
@@ -108,6 +113,7 @@ export class GroveLight {
     this.free();
     this.uniforms.uGroveLight.value = half(light, wide, rows, 'Light over the course'); this.uniforms.uGroveWay.value = half(way, wide, rows, 'Where it comes from');
     this.uniforms.uGrovePlan.value.set(LEFT, start, COLUMNS, rows);
+    if (GroveLight.keep) GroveLight.last = { of, light: (this.uniforms.uGroveLight.value as THREE.DataTexture).clone(), way: (this.uniforms.uGroveWay.value as THREE.DataTexture).clone(), plan: this.uniforms.uGrovePlan.value.clone() };
   }
 
   /** Something went off here: for `long` seconds it lights what is about it. */
@@ -192,6 +198,8 @@ vec3 groveLight(vec3 p, vec3 n) {
     vec3 d = uGroveMoving[i].xyz - p; float r = length(d), left = clamp(1. - pow(r / uGroveMovingTint[i].w, 4.), 0., 1.);
     light += uGroveMovingTint[i].rgb * uGroveMoving[i].w * left * left / pow(max(r, ${NEAREST}), ${LAMP_DECAY.toFixed(1)}) * groveTurned(dot(n, d / max(r, .01)));
   }
+  // The night closes behind him: what lies nearest to the lens is nothing he needs, and the foot of the picture stays black.
+  light *= 1. - .66 * smoothstep(1.8, 8., p.z - uGroveFeet.z) * uGroveFeet.w;
   // The dark under him, on whatever is there to come down on.
   float under = smoothstep(.66, .2, length(p.xz - uGroveFeet.xz)) * step(p.y, uGroveFeet.y + .35) * step(uGroveFeet.y - 14., p.y) * smoothstep(.35, .75, n.y) * uGroveFeet.w;
   return light * (1. - .72 * under) + uGroveDay * vec3(1.5, 1.6, 1.7) * (.62 + .38 * n.y);

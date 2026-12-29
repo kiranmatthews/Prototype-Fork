@@ -5,7 +5,7 @@ import type { LabFire, LabFires } from '../labFires';
 import type { CustomComponent } from '../level';
 import { FIELDS } from '../levels/nightmare-grove/fields';
 import { groveMaterial, noise3, smooth, type GroveModel, type GroveModelSpec } from './model';
-import type { GroveLight } from './lamplight';
+import { GroveLight } from './lamplight';
 import { GROVE_AIR } from './air';
 import { craterGeometry, haloMaterial } from './chargeArt';
 import { GROVE_GEAR } from './gear';
@@ -48,8 +48,11 @@ const STRETCH = 32;
 /** A clue's lamp comes on when he is so near to it, and hands over to the next as he passes. The last of a field is turned low when
  * he has left it behind, for by then it stands large beside the lens; it can still be read until it is out of the picture. */
 const LIT_FROM = 30, HANDS_OVER = -.5, LEFT_BEHIND = 1, OUT_OF_SIGHT = 9, LOW = .3;
-/** The ink goes on before the paper can be seen at all: from here on it hangs in the dark as paper, not as a blank. */
-const INKED_FROM = 64;
+/** The ink goes on before the paper can be seen at all: from here on it hangs in the dark as paper, not as a blank. But a sheet
+ * takes as long as a picture to draw, so all that hang in the next field are inked before he is on mined ground, one at a time. */
+const INKED_FROM = 64, INKED_AHEAD = 150, INKED_EVERY = .16;
+/** What stands on flat ground by itself, and gives no light. There is no sun to throw a shadow, and without the dark under it a thing hangs in the air. */
+const STANDS: ReadonlySet<string> = new Set(['grovejar', 'groveroller', 'grovelamppost', 'grovefrangipani', 'grovedrum', 'groveammo', 'grovejerry', 'grovetrestle', 'grovebarrier', 'groveplunger', 'grovereel', 'grovebags', 'grovekm', 'grovepole', 'grovestreetlamp', 'grovecart', 'grovestall', 'grovestools', 'grovetaxi', 'grovecyclo', 'grovemoped', 'grovelambro', 'grovejeep', 'grovebicycle', 'groveincense', 'grovealtar', 'grovelotusjar', 'grovebaskets']);
 /** Plaster and pavement are pale, and stand where the lamps are: at night they must not be what one sees first. */
 const DULL: Readonly<Record<string, number>> = { grovefront: .66, grovekerb: .5, grovevilla: .8, grovepagoda: .85, grovegate: .7, groveplanking: .7, grovepole: .8 };
 /** So many falls in a field, and the paper shows the way step by step. */
@@ -73,6 +76,21 @@ function model(kind: string, variant: number): GroveModel {
   return made;
 }
 
+/** The dark under each shape; in the editor the drawings too: they come back at every change. */
+const feet = new Map<string, THREE.Matrix4>(), drawings = new Map<number, HTMLCanvasElement>();
+/** Paper without ink: every sheet has a picture from the start, or its shader would be made anew when the ink goes on. */
+let plain: THREE.DataTexture | null = null;
+function bare(): THREE.DataTexture { if (!plain) { plain = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); plain.colorSpace = THREE.SRGBColorSpace; plain.needsUpdate = true; } return plain; }
+
+/** Dark in the middle and gone at the edge, with no edge to be seen: a hard one would look like a hole. */
+function softSpot(own: { dispose(): void }[]): THREE.DataTexture {
+  const n = 48, data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.min(1, Math.hypot(x + .5 - n / 2, y + .5 - n / 2) / (n / 2)); data.fill(Math.round(255 * smooth(1 - r) ** 1.35), (y * n + x) * 4, (y * n + x) * 4 + 4); }
+  const spot = new THREE.DataTexture(data, n, n); spot.name = 'Dark under a thing'; spot.magFilter = spot.minFilter = THREE.LinearFilter; spot.needsUpdate = true; own.push(spot);
+  return spot;
+}
+/** A box of the game: where it is, and whether it is there. */
+interface Box { alive: boolean; pending?: boolean; box: THREE.Box3 }
 interface Batch { model: GroveModel; places: THREE.Matrix4[]; shades: number[]; name: string }
 interface Sheet { index: number; field: number; s: number; group: THREE.Group; cloth: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lampAt: THREE.Vector3; on: number; painted: boolean }
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color(), _m = new THREE.Matrix4();
@@ -94,14 +112,19 @@ export class GroveKit {
   /** The damp air round each lamp; and on the paper the firefly that sits where he is, and the marks that help him. */
   private air: THREE.InstancedMesh | null = null; private flies: THREE.InstancedMesh | null = null;
   private readonly soft: THREE.ShaderMaterial;
+  private readonly dark = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2600 });
+  private readonly standing: THREE.Matrix4[] = [];
+  private under: THREE.InstancedMesh | null = null;
   private then = 0;
+  private inked = 0;
 
   /** `batched`: one mesh for all the pieces of a shape. Otherwise `add` gives back an object for each. */
   constructor(parent: THREE.Object3D, private readonly batched: boolean, private readonly clock: { value: number }, private readonly light: GroveLight) {
     this.root.name = 'Nightmare Grove'; this.root.userData.assetBatchRoot = this.root.userData.shared = this.root.userData.noShadow = true; this.root.userData.solidSurface = 'none';
     parent.add(this.root);
     this.solid = groveMaterial(clock, light); this.leafy = groveMaterial(clock, light, true); this.soft = haloMaterial();
-    this.own.push(this.solid, this.leafy, this.glow, this.soft);
+    this.own.push(this.solid, this.leafy, this.glow, this.soft, this.dark);
+    if (!batched) GroveLight.keep = true;
   }
   private parts(shape: GroveModel): [THREE.BufferGeometry, THREE.Material][] {
     return ([[shape.geometry, this.solid], [shape.leaf, this.leafy], [shape.glow, this.glow]] as const).filter((part): part is [THREE.BufferGeometry, THREE.MeshLambertMaterial] => part[0] !== undefined);
@@ -113,14 +136,15 @@ export class GroveKit {
     if (kind === 'grovesky') { this.sky ??= new GroveSky(this.root); return null; }
     if (kind === 'grovesheet') return this.keep(this.sheet(c), c);
     if (kind === 'groveshine') {
-      this.light.add(_p.set(...c.p), c.color ?? '#ffb45a', c.w ?? 3, c.rise ?? undefined, false);
+      this.light.add(_p.set(...c.p), c.color ?? '#ffb45a', c.w ?? 3, c.rise ?? 14, false);
       if (this.batched) return null;
-      const sign = new THREE.Mesh(new THREE.OctahedronGeometry(.3), this.glow); sign.position.set(...c.p); sign.name = GROVE_LABELS.groveshine; this.own.push(sign.geometry); mark(sign);
+      const lit = new THREE.MeshBasicMaterial({ color: c.color ?? '#ffb45a', toneMapped: false }), sign = new THREE.Mesh(new THREE.OctahedronGeometry(.3), lit); sign.position.set(...c.p); sign.name = GROVE_LABELS.groveshine; this.own.push(sign.geometry, lit); mark(sign);
       return sign;
     }
     const spec = GROVE_MODELS[kind], variant = wrap(c.vr, spec.variants), shape = model(kind, variant);
     const place = new THREE.Matrix4().compose(_p.set(...c.p), _q.setFromEuler(_e.set(0, THREE.MathUtils.degToRad(c.yaw ?? 0), THREE.MathUtils.degToRad(c.amp ?? 0), 'YXZ')), _s.setScalar(c.w ?? 1));
     for (const lamp of shape.lamps ?? []) this.light.add(_p.set(...lamp.at).applyMatrix4(place), lamp.colour, lamp.power * Math.min(1.4, c.w ?? 1), lamp.reach);
+    if (this.batched && STANDS.has(kind)) this.standing.push(this.foot(kind, variant, shape).premultiply(place));
     if (this.batched && kind !== 'groverotor' && c.minefieldTrap === undefined) {
       const key = `${kind}:${variant}:${Math.floor(c.p[2] / STRETCH)}`;
       let batch = this.wanted.get(key);
@@ -133,6 +157,33 @@ export class GroveKit {
     piece.applyMatrix4(place); piece.name = GROVE_LABELS[kind];
     if (kind === 'groverotor') this.turning.push(piece);
     return this.keep(piece, c);
+  }
+  /** The dark under a thing: a flat square with soft edges, as large as what of it is near the ground. */
+  private foot(kind: string, variant: number, shape: GroveModel): THREE.Matrix4 {
+    const key = `${kind}:${variant}`; let foot = feet.get(key);
+    if (!foot) {
+      const at = shape.geometry?.getAttribute('position'), low = new THREE.Box3();
+      if (at) for (let i = 0; i < at.count; i++) if (at.getY(i) < .34) low.expandByPoint(_p.fromBufferAttribute(at, i));
+      if (low.isEmpty()) low.setFromCenterAndSize(_p.set(0, 0, 0), _s.setScalar(.6));
+      low.getCenter(_p); low.getSize(_s); foot = new THREE.Matrix4().compose(_p.setY(.03), _q.identity(), _s.set(_s.x * .72 + .26, 1, _s.z * .72 + .26)); feet.set(key, foot);
+    }
+    return foot.clone();
+  }
+  /** The same under the boxes, wherever they are just now. */
+  private boxes(boxes: readonly Box[], camera: THREE.Camera): void {
+    const flat = this.under ??= this.darks(this.standing.length + boxes.length, 'Dark under what stands'); let n = this.standing.length;
+    for (const { alive, pending, box: { min, max } } of boxes) {
+      if (!alive || pending || Math.abs(min.z - camera.position.z) > 70) continue;
+      flat.setMatrixAt(n++, _m.makeScale((max.x - min.x) * .74, 1, (max.z - min.z) * .74).setPosition((min.x + max.x) / 2, min.y + .03, (min.z + max.z) / 2));
+    }
+    if (n === flat.count && n === this.standing.length) return;
+    flat.count = n; flat.instanceMatrix.needsUpdate = true;
+  }
+  private darks(count: number, name: string): THREE.InstancedMesh {
+    this.dark.alphaMap ??= softSpot(this.own); const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mesh = new THREE.InstancedMesh(flat, this.dark, Math.max(1, count)); this.own.push(flat);
+    this.standing.forEach((place, i) => mesh.setMatrixAt(i, place)); mesh.count = this.standing.length;
+    mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.name = name; mark(mesh); mesh.raycast = () => {}; this.root.add(mesh); this.drawn.push(mesh);
+    return mesh;
   }
   private keep(piece: THREE.Object3D, c: CustomComponent): THREE.Object3D | null {
     if (c.minefieldTrap !== undefined && this.batched) {
@@ -163,32 +214,44 @@ export class GroveKit {
   private sheet(c: CustomComponent): THREE.Object3D {
     const index = wrap(c.vr, SHEETS.length), group = new THREE.Group(), { model: frame, lamp: glass, lampAt } = sheetFrame(index), cloth = sheetCloth(index);
     // (paper is seen by its own lamp only: whatever burns near it, it is as light as it was meant to be, and the air takes nothing from it)
-    const paper = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, alphaTest: .4, side: THREE.DoubleSide, fog: false, toneMapped: false }), shine = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide, fog: false });
+    const paper = new THREE.MeshBasicMaterial({ color: 0x000000, map: bare(), transparent: true, alphaTest: .4, side: THREE.DoubleSide, fog: false, toneMapped: false }), shine = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide, fog: false });
     paper.onBeforeCompile = shader => { shader.uniforms.groveClock = this.clock; shader.vertexShader = `uniform float groveClock; attribute float aSway;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.z += aSway * (sin(groveClock * 1.7 + position.x * .9) * .7 + sin(groveClock * 2.9 + position.y * 1.6) * .3);'); };
     paper.customProgramCacheKey = () => 'grove-paper-v1';
     for (const [geometry, material] of this.parts(frame)) { const mesh = new THREE.Mesh(geometry, material); mark(mesh); group.add(mesh); this.own.push(geometry); }
     const face = new THREE.Mesh(cloth, paper), lamp = new THREE.Mesh(glass, shine); mark(face); mark(lamp); group.add(face, lamp); this.own.push(cloth, glass, paper, shine);
     group.position.set(...c.p); group.rotation.set(-THREE.MathUtils.degToRad(c.amp ?? 0), THREE.MathUtils.degToRad(c.yaw ?? 0), 0, 'YXZ'); group.updateMatrixWorld(true); group.name = `${GROVE_LABELS.grovesheet} ${index}`;
-    this.sheets.push({ index, field: SHEETS[index].field, s: -c.p[2], group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, painted: false });
+    // (one that hangs by another field than its own, or in another course, is lit for whoever comes near)
+    const own = FIELDS[SHEETS[index].field - 1], s = -c.p[2], field = own && s > own.from - 12 && s < own.to + 2 ? own.id : 0;
+    this.sheets.push({ index, field, s, group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, painted: false });
     return group;
   }
   /** The ink goes on when he comes near: a run without a picture needs no canvas. */
   private paint(sheet: Sheet): void {
     sheet.painted = true;
-    const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = sheetPixels(sheet.index);
-    const pen = canvas.getContext('2d'); if (!pen) return;
-    paintSheet(pen, sheet.index);
+    let canvas = drawings.get(sheet.index);
+    if (!canvas) {
+      canvas = document.createElement('canvas'); [canvas.width, canvas.height] = sheetPixels(sheet.index);
+      const pen = canvas.getContext('2d'); if (!pen) return;
+      paintSheet(pen, sheet.index); if (!this.batched) drawings.set(sheet.index, canvas);
+    }
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8; texture.name = `Clue ${sheet.index}`;
-    sheet.cloth.material.map = texture; sheet.cloth.material.needsUpdate = true; this.own.push(texture);
+    sheet.cloth.material.map = texture; this.own.push(texture);
   }
-  private readSheets(time: number, at: THREE.Vector3, falls: number, inspect: boolean): void {
+  private readSheets(time: number, camera: THREE.Camera, at: THREE.Vector3, falls: number, inspect: boolean): void {
     const s = -at.z, [now, much] = clueAt(this.sheets, s) ?? [null, 0], dt = THREE.MathUtils.clamp(time - this.then, 0, .1); this.then = time;
     let shown: Sheet | null = null;
+    if (time > this.inked + INKED_EVERY || time < this.inked) {
+      const next = FIELDS.some(f => s > f.from - 2 && s < f.to) ? undefined : this.sheets.find(sheet => !sheet.painted && sheet.s > s - OUT_OF_SIGHT && sheet.s < s + INKED_AHEAD);
+      if (next) { this.paint(next); this.inked = time; }
+    }
     for (const sheet of this.sheets) {
       const want = inspect ? 1 : sheet === now ? much : 0;
       sheet.on = inspect ? 1 : want > sheet.on ? Math.min(want, sheet.on + dt * 2.6) : Math.max(want, sheet.on - dt * 3.5);
       if (!sheet.painted && (sheet.on > 0 || sheet.s - s < INKED_FROM && s - sheet.s < OUT_OF_SIGHT)) this.paint(sheet);
-      sheet.cloth.material.color.set(PAPER).multiplyScalar(.012 + .988 * smooth(sheet.on)); sheet.lamp.material.color.setScalar(.03 + .97 * smooth(sheet.on));
+      // (one that he has passed is out of his way; and one that stands large in the picture is not as bright as from afar)
+      const close = 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(sheet.group.position), 10, 19);
+      sheet.cloth.material.color.set(PAPER).multiplyScalar((s > sheet.s ? .005 : .012) + .988 * smooth(sheet.on) * (1 - .42 * close));
+      sheet.lamp.material.color.setScalar(.03 + .97 * smooth(sheet.on));
       if (sheet === now) shown = sheet;
     }
     const lamp = shown ?? this.sheets.find(sheet => sheet.on > 0);
@@ -208,21 +271,22 @@ export class GroveKit {
   }
   private halos(count: number): THREE.InstancedMesh {
     this.soft.uniforms.map.value ??= glowTexture(64, .1);
-    const plane = new THREE.PlaneGeometry(2, 2), mesh = new THREE.InstancedMesh(plane, this.soft, count); this.own.push(plane);
-    for (let i = 0; i < count; i++) { mesh.setMatrixAt(i, GONE); mesh.setColorAt(i, _c.setScalar(0)); }
+    const plane = new THREE.PlaneGeometry(2, 2), mesh = new THREE.InstancedMesh(plane, this.soft, Math.max(1, count)); this.own.push(plane); // (one at least: without a colour there is no shader)
+    for (let i = 0; i < mesh.count; i++) { mesh.setMatrixAt(i, GONE); mesh.setColorAt(i, _c.setScalar(0)); }
     mesh.frustumCulled = false; mesh.renderOrder = 7; mesh.name = 'Soft lights'; mark(mesh); mesh.raycast = () => {}; this.root.add(mesh); this.drawn.push(mesh);
     return mesh;
   }
 
   // ---------------------------------------------------------------------------------------------------- every picture
   /** `at`: where the player is. `inspect`: the course is being looked over in the editor. */
-  view(time: number, camera: THREE.Camera, reach: number, at: THREE.Vector3, charges: BuriedCharges | null, inspect = false): void {
+  view(time: number, camera: THREE.Camera, reach: number, at: THREE.Vector3, charges: BuriedCharges | null, boxes: readonly Box[] = [], inspect = false): void {
     for (const mesh of this.drawn) if (mesh.boundingSphere) mesh.visible = camera.position.distanceTo(mesh.boundingSphere.center) - mesh.boundingSphere.radius < reach; // (what the air has swallowed is not drawn)
     if (!this.air) {
       const seen = this.light.lamps.filter(lamp => lamp.seen); this.air = this.halos(seen.length);
       seen.forEach((lamp, i) => { const size = .45 + .38 * Math.sqrt(lamp.power); this.air!.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(lamp.at)); this.air!.setColorAt(i, _c.copy(lamp.colour).multiplyScalar(.1 + .012 * lamp.power)); });
     }
-    this.readSheets(time, at, charges?.falls.get(FIELDS.find(f => -at.z < f.to + .5)?.id ?? 0) ?? 0, inspect);
+    this.boxes(boxes, camera);
+    this.readSheets(time, camera, at, charges?.falls.get(FIELDS.find(f => -at.z < f.to + .5)?.id ?? 0) ?? 0, inspect);
     this.sky?.view(time, camera, inspect ? 0 : -at.z);
     for (const piece of this.turning) piece.rotation.y = time * (piece.position.z > (this.turning[0]?.position.z ?? 0) - .01 ? 7.5 : -7.5);
     for (const { object, field, left } of this.mined) { object.visible = !charges?.gone(field); if (left) left.visible = !object.visible; }

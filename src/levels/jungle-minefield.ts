@@ -25,7 +25,7 @@ const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): n
 /** Group ids, for the editor's outliner. */
 const G = { earth: 1, wall: 2, camera: 3, wood: 4, camp: 5, box: 6, dig: 7, lost: 8, end: 9, light: 10 } as const;
 
-let dice = 19680131;
+let dice = 748211;
 const roll = (a = 0, b = 1): number => { dice = Math.imul(dice ^ dice >>> 15, 2246822519) + 0x9e3779b9 | 0; return a + (b - a) * ((dice ^ dice >>> 13) >>> 0) / 4294967296; };
 type Tint = readonly [number, number, number];
 const tint = (hex: string): Tint => [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }) as unknown as Tint;
@@ -222,7 +222,9 @@ add({ t: 'checkpoint', p: [-2.4, 0, -43.6], grp: G.dig, nm: 'Before the first cl
 for (const x of [-1, 1]) { for (const [i, s] of [48.4, 51.3].entries()) { set('grovebags', x * 3.3, s, { vr: i, yaw: 90 + x * 4, y: 0, grp: G.dig }); stop(x * 3.35, s, 1, 3.1, 1.3, 0, G.dig); }
   set('grovebags', x * 4.7, 46.9, { vr: 0, y: 0, grp: G.dig }); stop(x * 4.7, 46.9, 3, 1, 1.3, 0, G.dig); set('grovebags', x * 7.2, 46.7, { vr: 0, y: 0, yaw: x * 8, grp: G.dig }); stop(x * 7.2, 46.7, 3, 1, 1.3, 0, G.dig); }
 side(PINCH_FIELD, [46.5, 53.5], 0, [48.5, 51.7].map((s, i) => ({ p: [0, 0, -s], plate: [6.2, 2.8], cover: 'hatch', lid: [0, 5.6, 2.5], show: .22, patch: i + 1 })), { fuse: 2.5, blast: 1.5, shove: 0 });
-clue(14, 43.4, -(halfAt(43) + 1.5), G.dig); clue(14, after(1, 16.5), -(halfAt(after(1, 16.5)) + 1.4));
+// (what it says is true of both hatches here and of every cover after them: off what glows, on to what does not. It hangs where he sees
+// it from the checkpoint, before the hatches and after a death on them)
+clue(14, 55.6, -(halfAt(55) + 1.5), G.dig); clue(14, after(1, 16.5), -(halfAt(after(1, 16.5)) + 1.4));
 boxes(4.9, 57.8, WALL(2, 2), 'Before the first field');
 
 // ---------------------------------------------------------------------------------------------------- the camps
@@ -233,10 +235,10 @@ boxes(4.4, after(1, 9.9), [[-1, 0, 2.2], [0, 0, 2.2], [1, 0, 2.2], [2.2, 0, -1],
 boxes(-5, after(2, 7.4), PYRAMID, 'At the edge of the plantation'); boxes(4.8, after(2, 0.6), ROW(2), 'Off the lambro'); box('tnt', -5, after(2, 4.7), 'Before the pile');
 // Camp 3: the far side of the blast.
 boxes(-5.2, after(3, 7.6), WALL(3, 2), 'Behind the blast'); box('tnt', -4.9, after(3, 19), 'A step up'); box('life', -4.9, after(3, 19), 'Over the red box: a stomp and a second jump', 5.4); boxes(-5.6, after(3, 2.8), ROW(2), 'Off to one side');
-// Camp 4: the pagoda. Nothing here is mined. The way to the bonus round is a stone before it.
+// Camp 4: the pagoda. Nothing here is mined, and nothing red stands across from it. The way to the bonus round is a stone before it.
 const BONUS = after(4, 18.5);
 add({ t: 'bonusplatform', p: [6.2, r2(floorAt(BONUS)), -BONUS], to: [2.2, r2(floorAt(BONUS) + .1), -(BONUS + 1)], grp: G.camp, nm: 'Bonus round' });
-boxes(-3.4, after(4, 8.9), WALL(3, 2), 'The clearing, near'); boxes(3.2, after(4, 27.1), PYRAMID, 'The clearing, far'); box('tnt', 3.2, after(4, 24.4), 'Before the far pile');
+boxes(-3.4, after(4, 8.9), WALL(3, 2), 'The clearing, near'); boxes(3.2, after(4, 27.1), PYRAMID, 'The clearing, far'); box('wood', 3.2, after(4, 24.4), 'Before the far pile');
 // Camp 5: the water's edge.
 boxes(4.3, after(5, 6), [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [.5, 2, 0]], 'At the water'); boxes(-4.8, after(5, 2.1), ROW(3), 'By the nets'); box('tnt', 4.9, after(5, 3.2), 'Before the pile');
 
@@ -247,14 +249,24 @@ boxes(4.3, after(5, 6), [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [.5, 2, 0]]
   const floor = floorAt(LOST.s), top = r3(floor + LOAD.top), z = r2(-LOST.s);
   set('groveload', LOST.x, LOST.s, { y: floor, yaw: -24, minefieldTrap: LOST_FIELD, grp: G.lost, nm: 'The lost load' });
   set('groveparachute', LOST.x, LOST.s, { y: floor, yaw: -24, grp: G.lost, nm: 'What it came down under' });
-  // What flies when it goes: planks and sticks, none of them longer than his arm. (Nobody sees them before.)
-  const vertices: number[] = [], colors: number[] = [], indices: number[] = [], wood = tint('#a98459'), dark = tint('#6b4f35'), paper = tint('#c8371f'), half = LOAD.half, layers = 4;
-  for (let layer = 0; layer < layers; layer++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    const c = layer === 0 ? wood : (i * 3 + j + layer) % 3 ? paper : dark, x0 = -half + i * half / 2 + .02, x1 = x0 + half / 2 - .04, z0 = -half + j * half / 2 + .02, z1 = z0 + half / 2 - .04, y0 = LOAD.top * layer / layers, y1 = LOAD.top * (layer + 1) / layers - (layer === layers - 1 ? 0 : .02), at = vertices.length / 3;
-    for (const [n, q] of [[[0, 1, 0], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]], [[0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]], [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]], [[0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]], [[1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]], [[-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]]] as [number[], number[][]][]) {
-      const o = vertices.length / 3; for (const p of q) { vertices.push(...p.map(r3)); colors.push(...c.map(v => r3(v * (n[1] > 0 ? 1 : .7)))); } indices.push(o, o + 1, o + 2, o, o + 2, o + 3); if (o > at) indices.push(at, o, o);
-    }
-  }
+  // What flies when it goes: sticks, splinters of the pallet, shreds of the net, none of them longer than his arm. (Nobody sees them
+  // before.) A piece is what hangs together by its corners (setPieces.ts), so faces of one piece are tied by triangles of no size.
+  const vertices: number[] = [], colors: number[] = [], indices: number[] = [], half = LOAD.half;
+  const piece = (faces: readonly { corners: readonly (readonly number[])[]; ink: readonly number[] }[]): void => {
+    const first = vertices.length / 3;
+    for (const { corners, ink } of faces) { const o = vertices.length / 3; for (const c of corners) { vertices.push(...c.map(r3)); colors.push(...ink.map(r3)); } for (let k = 1; k < corners.length - 1; k++) indices.push(o, o + k, o + k + 1); if (o > first) indices.push(first, o, o); }
+  };
+  /** A bar about `at`, turned any way: `sides` 4 a splinter, 7 a stick with its two pale ends. */
+  const bar = (at: readonly [number, number, number], long: number, wide: number, high: number, sides: number, ink: readonly number[], end: readonly number[]): void => {
+    const turn = roll(0, 6.28), tip = roll(-1.1, 1.1), d = [Math.cos(turn) * Math.cos(tip), Math.sin(tip), Math.sin(turn) * Math.cos(tip)], u = [-Math.sin(turn), 0, Math.cos(turn)], w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+    const ring = (e: number, k: number): number[][] => Array.from({ length: sides }, (_, i) => { const a = (i + .5) / sides * Math.PI * 2, x = Math.cos(a) * wide * k, y = Math.sin(a) * high * k; return [0, 1, 2].map(q => at[q] + d[q] * e * long / 2 + u[q] * x + w[q] * y); });
+    const a = ring(-1, 1), b = ring(1, sides === 4 ? .35 : 1), shade = (i: number): number[] => ink.map(v => v * (.72 + .4 * Math.abs(Math.cos((i + .5) / sides * Math.PI))));
+    piece([...a.map((_, i) => ({ corners: [a[i], b[i], b[(i + 1) % sides], a[(i + 1) % sides]], ink: shade(i) })), { corners: a, ink: end }, { corners: [...b].reverse(), ink: end }]);
+  };
+  const red = tint('#b8321c'), burnt = tint('#2c211c'), pale = tint('#d8c7a2'), wood = tint('#a98459'), net = tint('#6a6644'), spot = (): [number, number, number] => [roll(-half, half), roll(.1, LOAD.top), roll(-half, half)];
+  for (let i = 0; i < 40; i++) bar(spot(), roll(.38, .5), .075, .075, 7, i % 4 ? red : burnt, pale);
+  for (let i = 0; i < 18; i++) bar(spot(), roll(.45, .75), roll(.05, .09), .018, 4, i % 3 ? wood : burnt, wood);
+  for (let i = 0; i < 12; i++) { const [x, y, q] = spot(), a = roll(0, 6.28), k = roll(.12, .2), c = Math.cos(a) * k, n = Math.sin(a) * k, corners = [[x - c, y, q - n], [x + n, y + .05, q - c], [x + c, y - .03, q + n], [x - n, y + .04, q + c]]; piece([{ corners, ink: net }, { corners: [...corners].reverse(), ink: net }]); }
   add({ t: 'mesh', p: [LOST.x, floor, z], yaw: -24, vertices, colors, indices, tex: GROVE_PAINTED, solid: false, edgeGrinding: false, grp: G.lost, nm: 'What is left of it', cue: { by: 'blast', hidden: true, burst: 11, quake: .7, dust: 3 } });
   // And what bears him, until then.
   const h = r3(half), t = LOAD.top, corners = [[-h, 0, h], [h, 0, h], [h, 0, -h], [-h, 0, -h], [-h, t, h], [h, t, h], [h, t, -h], [-h, t, -h]].flat();

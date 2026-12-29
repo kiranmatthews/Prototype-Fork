@@ -9545,7 +9545,7 @@ export class Editor {
       if (isGroveKind(dk) && dk !== 'grovesky') {
         const clue = dk === 'grovesheet', light = dk === 'groveshine', shapes = groveVariants(dk);
         if (shapes > 1) this.propsEl.appendChild(this.pickRow(clue ? 'clue' : 'shape', Array.from({ length: shapes }, (_, i) => [String(i), String(i + 1)]), () => c.vr === undefined ? '' : String(c.vr), v => { if (v === '') delete c.vr; else c.vr = Number(v); }, 'the first'));
-        if (light) { num('power', () => c.w ?? 3, v => { c.w = THREE.MathUtils.clamp(v, .1, 12); }, .5); num('reach', () => c.rise ?? 14, v => { c.rise = THREE.MathUtils.clamp(v, 2, 40); }, 1); }
+        if (light) { num('power', () => c.w ?? 3, v => { c.w = THREE.MathUtils.clamp(v, .1, 12); }, .5); num('reach', () => c.rise ?? 14, v => { c.rise = THREE.MathUtils.clamp(v, 2, 40); }, 1); this.propsEl.appendChild(this.pickRow('colour', [['#ffb45a', 'flame'], ['#ffd9a8', 'lamp'], ['#9fc4ff', 'tube'], ['#a8c0d8', 'night'], ['#8dff6a', 'Nitro']], () => c.color ?? '#ffb45a', v => { c.color = v; }, c.color ?? 'flame')); }
         else {
           if (!clue) num('scale', () => c.w ?? 1, v => { c.w = THREE.MathUtils.clamp(v, .1, 12); }, .1);
           num('yaw °', () => c.yaw ?? 0, v => { c.yaw = v; }, 15);

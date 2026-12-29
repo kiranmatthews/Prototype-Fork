@@ -326,10 +326,13 @@ export class BuriedCharges {
     return gone;
   }
   /** Back to life at a checkpoint: what was a crater when it was banked still is. What he found with his feet is marked. */
-  reset(hard: boolean, banked?: readonly boolean[]): void {
+  reset(hard: boolean, banked?: readonly boolean[], fell?: number): void {
     if (hard) this.falls.clear();
-    else for (const field of new Set(this.list.filter(charge => charge.stepped && !charge.dud && charge.state !== 'set' && !banked?.[charge.index]).map(charge => charge.field)))
-      this.falls.set(field, (this.falls.get(field) ?? 0) + 1);
+    else {
+      const fields = new Set(this.list.filter(charge => charge.stepped && !charge.dud && charge.state !== 'set' && !banked?.[charge.index]).map(charge => charge.field));
+      if (fell !== undefined) fields.add(fell); // (he lit a box and stood too near it, or fell)
+      for (const field of fields) this.falls.set(field, (this.falls.get(field) ?? 0) + 1);
+    }
     this.list.forEach((charge, i) => {
       charge.found = !hard && !charge.dud && (charge.found || charge.stepped);
       charge.stepped = false;

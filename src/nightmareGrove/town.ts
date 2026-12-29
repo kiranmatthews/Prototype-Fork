@@ -799,11 +799,11 @@ function word(v: number): GroveModel {
     w.skin = iron(2); for (const y of [-.85, .85]) w.slab(-.05, .05, y - .05, y + .05, -.0, .02, INK.iron, { skip: 'b' }); w.bar([.3, 1.18, .07], [.3, 1.34, .03], .02, INK.ironDark, 3);
     h.lamp([0, -.1, .75], blue, 2.5);
   } else if (v === 1) {
-    const plate = '#2b2226', pink = '#e58aa0', { lines, wide } = setWord(['C', 'A.grave', ' ', 'P', 'H', 'E.circumflex']), s = .4, stretch = 2.3 / (wide * s); w.skin = weather; panel(w, 2.6, .7, .13, plate, INK.iron, .04);
+    const plate = '#2b2226', pink = '#e58aa0', { lines, wide } = setWord(['C', 'A.grave', ' ', 'P', 'H', 'E.circumflex']), s = .4, stretch = 2.3 / (wide * s); w.skin = weather; w.at(0, .07, 0); panel(w, 2.6, .86, .13, plate, INK.iron, .04); w.home();
     tubes(h, fit(lines, s, stretch, -1.15, -.26), .0175, .15, .1, pink, .06, plate); h.lamp([0, 0, .7], pink, 2.5);
   } else {
-    const [letters, wide, high, plate, ink, frame] = v === 2 ? [['H', 'O.horn.acute', 'T', ' ', 'T', 'O.acute', 'C'], 2.7, .8, mix(INK.cream, '#f0e6cc', .4), '#26405a', INK.timberDark] as const
-      : v === 3 ? [['S', 'U.horn.hook', 'A', ' ', 'X', 'E'], 2.7, .8, mix('#33454f', INK.shutterBlue, .3), mix(INK.cream, INK.straw, .25), INK.timber] as const
+    const [letters, wide, high, plate, ink, frame] = v === 2 ? [['H', 'O.horn.acute', 'T', ' ', 'T', 'O.acute', 'C'], 2.7, .86, mix('#2c3a3c', INK.shutterBlue, .2), mix(INK.cream, INK.straw, .3), INK.timberDark] as const // (dark: nothing pale with writing on it hangs near a clue)
+      : v === 3 ? [['S', 'U.horn.hook', 'A', ' ', 'X', 'E'], 2.7, .94, mix('#33454f', INK.shutterBlue, .3), mix(INK.cream, INK.straw, .25), INK.timber] as const
         : [['T', 'H', 'U', 'O.circumflex.acuteBeside', 'C', ' ', 'T', 'A.circumflex', 'Y'], 3.3, .9, mix('#cfd8cf', INK.cream, .35), '#1f3f4a', INK.ironPale] as const;
     const set = setWord(letters, v === 4 ? .22 : .26), s = v === 4 ? .43 : .42, left = v === 3 ? .62 : 0, stretch = Math.min(1.35, (wide - .34 - left) / (set.wide * s)), long = set.wide * s * stretch;
     w.skin = weather; panel(w, wide, high, .09, plate, frame, .05); w.skin = (p, c) => { c.multiplyScalar(1 + .12 * noise3(p.x * 4, p.y * 4, v)); };
@@ -813,7 +813,7 @@ function word(v: number): GroveModel {
       // A bulb under a tin shade, on a bent pipe over the board.
       w.skin = iron(3, .4); const pipe: P3[] = [[0, .33, .06], [0, .6, .1], [0, .74, .26], [0, .7, .44]]; for (let i = 0; i < 3; i++) w.bar(pipe[i], pipe[i + 1], .02, INK.ironDark, 4);
       const shade: P2[] = [[.21, -.11], [.13, .0], [.05, .06], [0, .07]]; w.turned(shade, 9, INK.ironPale, 0, .64, .46); w.turned([[.045, .05], [.12, 0], [.205, -.108]].reverse() as unknown as P2[], 9, INK.cream, 0, .635, .46);
-      glow.add(new THREE.SphereGeometry(.055, 7, 5), INK.bulb, 0, .57, .46); h.lamp([0, .5, .6], '#ffc27a', 3.5);
+      glow.add(new THREE.SphereGeometry(.055, 7, 5), INK.bulb, 0, .57, .46); h.lamp([0, .5, .6], '#ffc27a', 2.4);
     } else if (v === 3) {
       // A wheel, for those who cannot read.
       const c: P2 = [-wide / 2 + .44, 0], ring = arc(c[0], c[1], .235, .235, 0, 360, 14); raised(w, [ring], .026, .06, .083, ink); raised(w, [0, 60, 120].map(a => arc(c[0], c[1], .23, .23, a, a + 180, 1)), .011, .06, .076, ink); raised(w, [arc(c[0], c[1], .045, .045, 0, 360, 6)], .02, .06, .086, ink);
@@ -950,11 +950,11 @@ function awning(v: number): GroveModel {
 function washing(): GroveModel {
   const h = new Piece(new Dice(600)), { solid: w, leaf } = h, on = (x: number): number => -.17 * (1 - (x / 2.5) ** 2);
   for (let i = 0; i < 6; i++) { const a = -2.5 + i * 5 / 6, b = a + 5 / 6; w.bar([a, on(a), 0], [b, on(b), 0], .014, INK.rope, 3); }
-  const pale = INK.cloth, cloth = (x0: number, x1: number, long: number, ink: Ink, nx: number, ny: number, seed: number, wide: (k: number, u: number) => number = () => 1): void => {
+  const pale = mix('#34465a', INK.clothShade, .22), cloth = (x0: number, x1: number, long: number, ink: Ink, nx: number, ny: number, seed: number, wide: (k: number, u: number) => number = () => 1): void => {
     const c = (x0 + x1) / 2; leaf.surface(nx, ny, (u, v) => { const k = 1 - v, x = c + (lerp(x0, x1, u) - c) * wide(k, u); return [x, on(x) + .015 - long * k - .03 * Math.sin(u * Math.PI) * (1 - k), .07 * Math.sin(u * 9 + seed) * k + .14 * k * k + .03 * Math.sin(k * 7 + seed)]; }, ink, { tone: (u, v) => 1 + .14 * Math.sin(u * 9 + seed + .8) - .12 * (1 - v), stir: (_u, v) => .1 * (1 - v) });
     for (const x of [x0 + .06, x1 - .06]) w.slab(x - .014, x + .014, on(x) - .05, on(x) + .05, -.02, .02, INK.timberPale, { skip: 'blrud' });
   };
-  cloth(-2.2, -1.16, 1.25, pale, 6, 3, 1); cloth(1.35, 2.15, .95, mix(INK.clothShade, INK.plasterBlue, .5), 4, 2, 5);
+  cloth(-2.2, -1.5, 1.05, mix('#4a3a34', pale, .3), 4, 3, 1); cloth(1.45, 2.1, .8, mix('#26323e', INK.plasterBlue, .2), 4, 2, 5);
   const shirt = (c: number, s: number, ink: Ink, seed: number): void => { cloth(c - .27 * s, c + .27 * s, .78 * s, ink, 4, 3, seed, k => 1 + .12 * k); for (const q of [-1, 1]) { const y = on(c), at = (dx: number, dy: number, z: number): P3 => [c + q * dx * s, y - dy * s, z]; const arm = [at(.26, .0, 0), at(.27, .2, .02), at(.44, .5, .07), at(.56, .42, .08)]; leaf.face(q > 0 ? arm : [...arm].reverse(), ink, q > 0 ? [1, .8, 1, 1.1] : [1.1, 1, .8, 1], q > 0 ? [0, .02, .08, .08] : [.08, .08, .02, 0]); } };
   shirt(-.72, 1, mix(pale, INK.plasterGreen, .45), 2); shirt(.98, .72, mix(INK.straw, pale, .5), 4);
   for (const q of [-1, 1]) cloth(.18 + q * .13 - .125, .18 + q * .13 + .125, 1.02, '#34383c', 2, 3, 3 + q, k => 1.05 - .15 * k); cloth(.04, .32, .3, '#34383c', 2, 1, 3);

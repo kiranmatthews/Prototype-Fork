@@ -3,8 +3,8 @@ import { Dice, INK, blockGeometry, clamp, contact, join, lerp, noise3, put, smoo
 
 // WHAT STANDS ALONG THE ROAD AND IN THE CAMPS: poles and their wires, kilometre stones, sandbags, drums, crates, torches and
 // lanterns, wire, and the four things a player steers by in the villa's yard. Rough, heavy, a little crooked, and each with
-// an outline of its own: at night that is most of what is seen of it. Nothing here is red but the sticks in the open crate,
-// and no letter stands on anything but the stones.
+// an outline of its own: at night that is most of what is seen of it. Nothing here is red but the sticks in the open crate
+// and, dull as old brick, the heads of the stones; and no letter stands on anything but those.
 
 /** The wires of one span end this far on (toward -Z), at the next pole. */
 export const WIRE_SPAN = 26;
@@ -239,7 +239,7 @@ function letters(text: string, y: number, high: number, wide: number, gap: numbe
 }
 const KILOMETRES = [18, 14, 11, 8, 5, 3, 1] as const;
 function kilometre(variant: number): GroveModel {
-  const dice = new Dice(311 + variant * 7), W = .3, D = .165, top = 1.2, round = 1.2 - W * .92, lime = new THREE.Color('#e9e4d4'), band = new THREE.Color('#4a4e50'), green = new THREE.Color(INK.moss), mould = new THREE.Color(INK.damp);
+  const dice = new Dice(311 + variant * 7), W = .3, D = .165, top = 1.2, round = 1.2 - W * .92, lime = new THREE.Color('#e9e4d4'), band = new THREE.Color('#7c3b2f'), green = new THREE.Color(INK.moss), mould = new THREE.Color(INK.damp);
   // Its outline, from the ground up over the round top; four rings of it from the back to the front, the edges cut.
   const half = (y: number): number => y <= round ? W : W * Math.sqrt(Math.max(0, 1 - ((y - round) / (top - round)) ** 2));
   const rows = [-.3, 0, .12, .3, .5, .72, .9, .998, .998, 1.06, 1.12, 1.165, 1.2], position: number[] = [], colour: number[] = [], c = new THREE.Color();
