@@ -25,12 +25,12 @@ export class KiteFlight {
   private heading=0;
   /** A course that turns: the canopy leads high over the rooftops and swings round after the rider's
    * heading. The position is in the tow's own frame (-Z ahead); lines may cross scenery. */
-  stepRoute(yaw:number,time:number,steer:number,wind:number,aloft:number,aspect:number,dt:number):void{
+  stepRoute(yaw:number,time:number,steer:number,wind:number,aloft:number,aspect:number,dt:number,canopy?:readonly [number,number]):void{
     const delta=THREE.MathUtils.clamp(dt,0,.1);
     if(!this.initialized){this.heading=yaw;this.height=NaN;this.initialized=true;}
     const turn=Math.atan2(Math.sin(yaw-this.heading),Math.cos(yaw-this.heading));
     this.heading+=turn*(1-Math.exp(-2.4*delta));
-    const height=THREE.MathUtils.lerp(25,34,aloft),lead=THREE.MathUtils.lerp(KITE_FLIGHT.lead,88,aloft)*Math.max(1,1.6/Math.max(.35,aspect));
+    const height=(canopy?.[1]??34)-9*(1-aloft),lead=(canopy?.[0]??THREE.MathUtils.lerp(KITE_FLIGHT.lead,88,aloft))*Math.max(1,1.6/Math.max(.35,aspect));
     const k=Number.isFinite(this.height)?1-Math.exp(-1.6*delta):1;
     this.height=THREE.MathUtils.lerp(Number.isFinite(this.height)?this.height:height,height,k);
     this.lead=THREE.MathUtils.lerp(Number.isFinite(this.lead)?this.lead:lead,lead,k);

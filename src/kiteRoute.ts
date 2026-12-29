@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { KITE_TOW } from './kiteTow';
 
 /**
  * KITE ROUTE. Level data that lets a kite-tow course turn, climb, fly and end on foot.
@@ -14,6 +15,7 @@ import * as THREE from 'three';
  * - `pickup`: where a moored kite waits to be taken. The course before it, and after the release, is then played as
  *   any other: board, ladders, rails and all. The path need only cover the stretch between. Absent, he is under tow
  *   from the start.
+ * - `pulse`: a moored kite pulls off only on a beat of the level's clock, the one its movers and presses keep.
  *
  * Only presentation and the tow read this. Ground, walls, crates and enemies stay ordinary components.
  */
@@ -24,6 +26,8 @@ export interface KiteFlightSpan {
   rope?: number;
   /** Greatest swing to either side, in degrees (default 56). */
   swing?: number;
+  /** Metres ahead of him and above him at which the sail flies (default 88 and 34): nearer in where rock stands ahead. */
+  canopy?: [number, number];
 }
 export interface KiteShot {
   at: [number, number];
@@ -59,6 +63,9 @@ export interface KiteRouteData {
   path: P3[];
   /** Where the kite waits, its bar in reach (KITE_PICKUP), on a course that hands it to him partway. */
   pickup?: number;
+  /** With a pickup: [period, at] in seconds. The kite pulls off only when the level's clock is `at` into a period; he
+   * hangs from its bar till then, free to swing. A restart on the stretch is let go so that he is in step again. */
+  pulse?: [number, number];
   release: number;
   /** Cruise speed in m/s by distance; linear between entries. */
   speeds?: [number, number][];
@@ -83,7 +90,7 @@ const list = (v: unknown, max: number, ok: (item: never) => boolean): boolean =>
 export function validKiteRoute(value: unknown): value is KiteRouteData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const d = value as KiteRouteData;
-  if (!only(d, ['path', 'pickup', 'release', 'speeds', 'wind', 'fall', 'flights', 'shots', 'setPieces'])) return false;
+  if (!only(d, ['path', 'pickup', 'pulse', 'release', 'speeds', 'wind', 'fall', 'flights', 'shots', 'setPieces'])) return false;
   if (!Array.isArray(d.path) || d.path.length < 2 || d.path.length > 4096 || !d.path.every(p => p3(p))) return false;
   let length = 0;
   for (let i = 1; i < d.path.length; i++) {
@@ -93,11 +100,14 @@ export function validKiteRoute(value: unknown): value is KiteRouteData {
   }
   if (length > 20_000 || !num(d.release, 0, length)) return false;
   if (d.pickup !== undefined && (!num(d.pickup, 0, length) || d.pickup >= d.release)) return false;
+  if (d.pulse !== undefined && (d.pickup === undefined || !Array.isArray(d.pulse) || d.pulse.length !== 2 ||
+      !num(d.pulse[0], .4, 20) || !num(d.pulse[1], 0, d.pulse[0]))) return false;
   if (d.wind !== undefined && !num(d.wind, 0, 1) || d.fall !== undefined && !num(d.fall, 2, 60)) return false;
   if (d.speeds !== undefined && (!Array.isArray(d.speeds) || !d.speeds.length || d.speeds.length > 64 ||
       !d.speeds.every((s, i) => Array.isArray(s) && s.length === 2 && num(s[0], 0, 20_000) && num(s[1], 6, 30) &&
         (i === 0 || s[0] > d.speeds![i - 1][0])))) return false;
-  return list(d.flights, 16, (f: KiteFlightSpan) => only(f, ['at', 'rope', 'swing']) && span(f.at, length) &&
+  return list(d.flights, 16, (f: KiteFlightSpan) => only(f, ['at', 'rope', 'swing', 'canopy']) && span(f.at, length) &&
+      (f.canopy === undefined || Array.isArray(f.canopy) && f.canopy.length === 2 && num(f.canopy[0], 12, 200) && num(f.canopy[1], 8, 80)) &&
       (f.rope === undefined || num(f.rope, 3, 20)) && (f.swing === undefined || num(f.swing, 10, 75))) &&
     list(d.shots, 64, (s: KiteShot) => only(s, ['at', 'ease', 'camDist', 'camHeight', 'camPitch', 'camFov', 'look', 'follow']) &&
       span(s.at, length) && (s.ease === undefined || num(s.ease, 1, 200)) && (s.camDist === undefined || num(s.camDist, 2, 30)) &&
@@ -167,6 +177,26 @@ export class KiteRoute {
     return d;
   }
 
+  /** Seconds from a standing start at `from` until the tow has him at `to`, in still air with nothing held. */
+  private ride(from: number, to: number, pickUp: number): number {
+    let d = from, v = 0, t = 0;
+    for (const dt = 1 / 120; d < to && t < 300; t += dt) {
+      const goal = this.cruise(d);
+      v = v < goal ? Math.min(goal, v + pickUp * dt) : Math.max(goal, v - KITE_TOW.easeOff * dt);
+      d += v * dt;
+    }
+    return t;
+  }
+
+  /** Seconds from `clock` to the moment the kite pulls off with a rider standing at `d`: the next beat at its mooring, and
+   * past it the moment that puts him where one who set off on that beat would be. */
+  wait(d: number, clock: number, pickUp: number): number {
+    if (!this.data.pulse) return 0;
+    const [period, at] = this.data.pulse, from = this.data.pickup!, meet = Math.min(this.data.release, d + 90);
+    const late = d <= from + KITE_PICKUP.past ? 0 : this.ride(from, meet, pickUp) - this.ride(d, meet, pickUp);
+    return (((at + late - clock) % period) + period) % period;
+  }
+
   private index(d: number): number {
     let lo = 0, hi = this.arc.length - 2;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (this.arc[mid] <= d) lo = mid; else hi = mid - 1; }
@@ -224,6 +254,9 @@ export class KiteRoute {
 
   flightAt(d: number): KiteFlightSpan | null { return this.data.flights?.find(f => d >= f.at[0] && d < f.at[1]) ?? null; }
 
+  /** Where the sail flies at `d`: as in the flight there, or in the last one before it. */
+  canopyAt(d: number): readonly [number, number] | undefined { return this.data.flights?.filter(f => f.at[0] <= d).pop()?.canopy; }
+
   /** The shot of him at `d`; null where the course's own is (`d` < 0). A kite that is handed to him takes the shot over
    * from the course's in a second, and gives it back in another. */
   shot(d: number, rig: KiteRig, airLift: number, dt: number, snap: boolean): KiteFraming | null {
@@ -259,16 +292,18 @@ export class KiteSwing {
   active = false; angle = 0; spin = 0; lift = 0; age = 0;
   /** A knock off a wall, 1 falling to 0. */
   knock = 0; knockSide = 0;
-  private ex = 0; private ey = 0; private evx = 0; private evy = 0;
+  private ex = 0; private ey = 0; private evx = 0; private evy = 0; private evz = 0;
   x = 0; rise = 0; vx = 0; vy = 0;
-  reset(): void { this.active = false; this.angle = this.spin = this.lift = this.age = this.knock = this.knockSide = 0; this.x = this.rise = this.vx = this.vy = 0; }
+  /** Metres he is ahead of his place on the path: what is left of a run at a bar that holds still. */
+  along = 0;
+  reset(): void { this.active = false; this.angle = this.spin = this.lift = this.age = this.knock = this.knockSide = 0; this.x = this.rise = this.vx = this.vy = this.along = this.evz = 0; }
   /** Takes over a rider at (lateral, height above the path) without a step in position or speed. */
-  begin(lateral: number, height: number, lateralSpeed: number, climb: number, rope: number = KITE_SWING.rope): void {
+  begin(lateral: number, height: number, lateralSpeed: number, climb: number, rope: number = KITE_SWING.rope, along = 0, alongSpeed = 0): void {
     this.reset(); this.active = true;
     this.angle = THREE.MathUtils.clamp(lateral / rope, -.4, .4);
     const x = rope * Math.sin(this.angle), y = rope * (1 - Math.cos(this.angle));
     this.ex = lateral - x; this.ey = height - y; this.evx = lateralSpeed; this.evy = climb;
-    this.x = lateral; this.rise = height; this.vx = lateralSpeed; this.vy = climb;
+    this.x = lateral; this.rise = height; this.vx = lateralSpeed; this.vy = climb; this.along = along; this.evz = alongSpeed;
   }
   step(dt: number, steer: number, lift: boolean, span: KiteFlightSpan, remaining: number, wind: number): void {
     this.age += dt; this.knock = Math.max(0, this.knock - dt * 1.6);
@@ -283,6 +318,7 @@ export class KiteSwing {
     const c = KITE_SWING.catchRate;
     this.evx += (-c * c * this.ex - 2 * c * this.evx) * dt; this.ex += this.evx * dt;
     this.evy += (-c * c * this.ey - 2 * c * this.evy) * dt; this.ey += this.evy * dt;
+    this.evz += (-c * c * this.along - 2 * c * this.evz) * dt; this.along += this.evz * dt;
     const x = rope * Math.sin(this.angle) + this.ex;
     const y = rope * (1 - Math.cos(this.angle)) + this.lift * KITE_SWING.liftHeight + this.ey;
     if (dt > 0) { this.vx = (x - this.x) / dt; this.vy = (y - this.rise) / dt; }

@@ -91,6 +91,8 @@ Beach Street tows him from the start. A course can also hand him the kite on the
 - **Set pieces** wait until he has the kite, run with him, and have all happened once he has let go.
 - **The camera** looks down the path while he has the kite. Lanes and travel zones of the course below him do not turn it. `shots` take over in a second and give the view back in another.
 - **Gusts** are the same on every try from the same place.
+- **A start on the beat:** `"pulse": [3.2, 0]` lets the kite pull off only when the level's clock is 0 s into a period of 3.2 s. Until then he hangs from the bar over the mooring, free to swing and to lift. With `"wind": 0` he then passes every metre of the stretch at the same moment of that clock, to about 0.03 s, however he took the bar, so pendulums, presses and movers beside the path can be phased to him. A restart waits in the same way and is let go at the moment that puts him back in step. The pickup has to lie in the first flight. The brake, and Jump held on a deck between flights, still put him out of step.
+- **`canopy`** on a flight, `[36, 44]`: metres ahead and up at which the sail flies in it, instead of 88 and 34. For a flight inside a crater, where rock stands ahead.
 - **In a flight** nothing can hold him in mid-air. Steel and switch crates, movers, slot steps and meshes with `solidSides` end the run head-on; he kicks off the side of all but the crates. A bend needs a point no more often than every 4 to 8 m.
 
 Check: `node tools/test-kite-pickup.mjs`.

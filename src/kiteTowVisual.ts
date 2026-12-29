@@ -176,12 +176,12 @@ export class KiteTowVisual {
     this.root.updateMatrixWorld(true);
   }
 
-  pose(pos: THREE.Vector3, time: number, steer: number, lift: number, wind: number, left: Arm | null, right: Arm | null, aspect = 1.6, hang = 0, barHand = 0, head?: THREE.Object3D, dt = 1/60, solids?: WorldSolids, route?: {yaw: number; aloft: number}): void {
+  pose(pos: THREE.Vector3, time: number, steer: number, lift: number, wind: number, left: Arm | null, right: Arm | null, aspect = 1.6, hang = 0, barHand = 0, head?: THREE.Object3D, dt = 1/60, solids?: WorldSolids, route?: {yaw: number; aloft: number; canopy?: readonly [number, number]}): void {
     this.root.position.copy(pos);
     this.yaw = route?.yaw ?? 0;
     this.root.rotation.set(0, this.yaw, 0);
     this.ahead.set(0, 0, -1).applyAxisAngle(UP, this.yaw);
-    if (route) this.flight.stepRoute(route.yaw,time+this.waited,steer,wind,route.aloft,aspect,dt);
+    if (route) this.flight.stepRoute(route.yaw,time+this.waited,steer,wind,route.aloft,aspect,dt,route.canopy);
     else this.flight.step(pos,time,steer,lift,wind,aspect,dt,solids);
     this.sail.position.copy(this.flight.position);
     this.sail.rotation.copy(this.flight.rotation);

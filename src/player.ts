@@ -1694,6 +1694,10 @@ export class Player {
   private kiteAway = false;
   /** Seconds since he took a moored kite's bar. */
   private kiteTakeT = Infinity;
+  /** Seconds till a kite that keeps the level's beat (kiteRoute.pulse) pulls off with him; below 0 it is pulling. */
+  private kiteHoldT = -1;
+  /** The pace he came to such a kite's bar with: the bar holds still, and he swings out past it. */
+  private kiteReachV: number | null = null;
   get kiteCatching(): boolean { return this.kiteTowing && this.kiteTakeT < .3; }
   /** What a handed kite carries him over: the camera's floor while he swings, whatever the ground does down there. */
   get kiteFloorY(): number | null { return this.kiteFlying && this.runLevel!.kiteRoute!.handed ? this.kiteFrame.y : null; }
@@ -1722,7 +1726,7 @@ export class Player {
   get kiteBonusDocked(): boolean { return this.kiteDock !== null; }
   get kiteSwingDiagnostics() { return { d: this.kiteD, active: this.kiteSwing.active, angle: this.kiteSwing.angle, lift: this.kiteSwing.lift, knock: this.kiteSwing.knock, sand: this.kiteSandT }; }
   get kiteScraping(): boolean { return this.kiteTowing && !this.kiteDock && this.kiteScrape.active; }
-  get kiteDiagnostics() { return {started:this.kiteMotion.started,away:this.kiteAway,released:this.kiteReleased,releaseAge:this.kiteReleaseT,wind:this.kiteMotion.wind,
+  get kiteDiagnostics() { return {started:this.kiteMotion.started,away:this.kiteAway,hold:this.kiteHoldT,released:this.kiteReleased,releaseAge:this.kiteReleaseT,wind:this.kiteMotion.wind,
     windTarget:this.kiteMotion.windTarget,reserve:this.kiteMotion.reserve,charge:this.kiteMotion.charge,
     scraping:this.kiteScraping,scrapeSeconds:this.kiteScrape.seconds,
     brakeSeconds:this.kiteMotion.brakeSeconds,bursting:this.kiteMotion.bursting,autoReleases:this.kiteMotion.autoReleases,poseMotion:this.kitePoseMotion,
@@ -7010,7 +7014,7 @@ export class Player {
     this.kiteD = level.syncKiteRoute(this.pos);
     // A restart past the dismount is already on foot; the kite is not flown away a second time.
     this.kiteReleaseT = level.kiteRoute && this.kiteD >= level.kiteRoute.data.release ? 5 : -1;
-    this.kiteAway = level.kiteRoute?.handed === true && this.kiteD < 0; this.kiteTakeT = Infinity;
+    this.kiteAway = level.kiteRoute?.handed === true && this.kiteD < 0; this.kiteTakeT = Infinity; this.kiteHoldT = -1; this.kiteReachV = null;
     if (level.kiteRoute?.handed) this.seedKiteGusts(level.kiteRoute);
     // (a hill road has him from the first step, on foot too: its bank, its carts and its finish are not only for riders)
     if (!level.downhillRoad) this.downhill = null;
@@ -7803,12 +7807,13 @@ export class Player {
     this.updateManualInput(dt);
     const grinding = this.state === 'grind';
     const route = level.kiteRoute;
+    this.stepKiteHold(dt, towInput, level);
     const flight = route && this.kiteMotion.started && !grinding ? route.flightAt(this.kiteD) : null;
     if (!flight && this.kiteSwing.active) this.leaveKiteFlight();
     const releases = this.kiteMotion.autoReleases;
     const motion = this.kiteMotion.step(dt, -this.pos.z, this.grounded || grinding,
       this.manualing ? {...towInput,moveY:0} : towInput, TUNING, this.kiteGrabBoost,
-      route ? { cruise: route.cruise(this.kiteD), wind: route.data.wind ?? .5 } : undefined);
+      route ? { cruise: route.cruise(this.kiteD), wind: route.data.wind ?? .5, hold: this.kiteHoldT >= 0 } : undefined);
     if(this.kiteMotion.autoReleases!==releases)sfx.play('woosh2',.7,1.3);
     this.speed = this.kiteMotion.speed;
     if (!grinding) {
@@ -7923,10 +7928,13 @@ export class Player {
   private stepKiteFlight(dt: number, input: Input, route: KiteRoute, span: KiteFlightSpan): void {
     const swing = this.kiteSwing;
     if (!swing.active) {
-      const height = this.pos.y - this.kiteFrame.y, climb = this.grounded ? this.lastTy * this.speed : this.vVel;
+      const height = this.pos.y - this.kiteFrame.y, climb = this.grounded ? this.lastTy * this.speed : this.vVel, reach = this.kiteReachV;
+      let along = 0;
+      if (reach !== null) { along = this.kiteD - route.data.pickup!; this.kiteD = route.data.pickup!; this.kiteReachV = null; }
       // (a handed kite stops a fall before he is lower than its path: he may have jumped for the bar over the ledge it hangs at)
       swing.begin(this.kiteFrame.lateral, height, this.kiteMotion.lateral,
-        route.handed ? Math.max(climb, -KITE_SWING.catchRate * Math.max(0, height)) : climb, span.rope);
+        route.handed ? Math.max(climb, -KITE_SWING.catchRate * Math.max(0, height)) : climb, span.rope, along, reach ?? 0);
+      if (reach !== null) route.sample(this.kiteD, this.kiteFrame);
       this.grounded = false; this.state = 'air'; this.airFromSkate = true; this.airborneT = 0;
       sfx.play('woosh2', .8, .8);
     }
@@ -7934,7 +7942,8 @@ export class Player {
     const next = route.sample(d);
     const climb = (next.y - this.kiteFrame.y) / Math.max(dt, 1e-4);
     swing.step(dt, input.moveX, input.jumpHeld, span, span.at[1] - d, this.kiteMotion.wind * (route.data.wind ?? .5));
-    this.pos.set(next.x - next.fz * swing.x, next.y + swing.rise, next.z + next.fx * swing.x);
+    const at = Math.abs(swing.along) > .001 ? route.sample(d + swing.along) : next;
+    this.pos.set(at.x - at.fz * swing.x, at.y + swing.rise, at.z + at.fx * swing.x);
     if (route.handed) this.kiteD = d;
     this.kiteMotion.lateral = swing.vx; this.vVel = climb + swing.vy;
     this.kiteMotion.charge = this.kiteMotion.jumpBuffer = 0; this.kiteMotion.charging = this.charging = false; this.chargeTimer = 0;
@@ -8024,6 +8033,21 @@ export class Player {
         !this.kiteVisual?.flyingAway && route.reaches(this.pos)) this.takeKite(route);
   }
 
+  /** A kite that keeps the level's beat: from the bar, and from a press after a restart, it holds him till its moment. */
+  private stepKiteHold(dt: number, input: Input, level: Level): void {
+    const route = level.kiteRoute;
+    if (!route?.data.pulse || this.kiteAway) return;
+    if (!this.kiteMotion.started) {
+      if (input.jumpPressed || input.spinPressed || input.grindPressed || input.grabPressed) this.kiteHoldT = this.kiteWait(route, this.kiteD, level);
+    } else if (this.kiteHoldT >= 0 && (this.kiteHoldT -= dt) < dt / 2) {
+      this.kiteHoldT = -1;
+      this.kiteDrama.close('lip', this.stance, 1); sfx.play('woosh2', .9, .75);
+    }
+  }
+  private kiteWait(route: KiteRoute, d: number, level: Level): number {
+    return route.wait(d, level.enemyTime, TUNING.chargeDecay * KITE_TOW.accelerationScale);
+  }
+
   /** He has the bar. He keeps his place, his pace and his climb, whatever he came in the middle of is over, and he is
    * under tow from this step on: straight up into the swing where the route lifts off here. */
   private takeKite(route: KiteRoute): void {
@@ -8042,7 +8066,10 @@ export class Player {
     this.rearmAirSpinGlide();
     if (!this.freeSkate) this.mountBoardFromFoot();
     this.kiteAway = false; this.kiteTakeT = 0; this.kiteD = f.d;
-    this.kiteMotion.take(along, across, this.grounded); this.kiteMotion.charge = charge;
+    const held = route.data.pulse !== undefined, hung = held && route.flightAt(route.data.pickup!) !== null;
+    if (held) this.kiteHoldT = this.kiteWait(route, route.data.pickup!, this.runLevel!);
+    if (hung) this.kiteReachV = along;
+    this.kiteMotion.take(hung ? 0 : along, across, this.grounded); this.kiteMotion.charge = held ? 0 : charge;
     this.kiteDrama.close('catch', this.stance, 1);
     sfx.play('railLand', .5, 1.25); sfx.play('woosh2', .5, .9);
   }
@@ -38674,7 +38701,7 @@ export class Player {
         this.armL && this.elbowL && this.wristL ? {root: this.armL, mid: this.elbowL, end: this.wristL, grip: this.gloveRight?.gripSocket} : null,
         this.armR && this.elbowR && this.wristR ? {root: this.armR, mid: this.elbowR, end: this.wristR, grip: this.gloveLeft?.gripSocket} : null,
         this.cam?.aspect ?? 1.6, this.kiteGrab.hang, this.stance>0?0:1, this.headM??undefined, dt, this.runLevel?.worldSolids,
-        this.runLevel?.kiteRoute ? {yaw:Math.atan2(-this.axisF.x,-this.axisF.z),aloft:this.kiteSwing.active?1:0} : undefined);
+        this.runLevel?.kiteRoute ? {yaw:Math.atan2(-this.axisF.x,-this.axisF.z),aloft:this.kiteSwing.active?1:0,canopy:this.runLevel.kiteRoute.canopyAt(this.kiteD)} : undefined);
       if (this.kiteGrab.hang < .01) this.aimGaze(this.axisF);
     } else if (this.kiteVisual) this.kiteVisual.root.visible = this.kiteInSight;
     if (this.wallridePose > .001 && !this.isBailing && (this.state === 'air' || this.state === 'ride')) {

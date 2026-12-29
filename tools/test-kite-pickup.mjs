@@ -166,6 +166,28 @@ await withSkateRuntime(async({THREE,server,scene,Level,Player,level:l,player:p,C
     const met=k=>runs[0].some((s,i)=>i&&s.split(',')[3]===k&&runs[0][i-1].split(',')[3]!==k);assert.ok(met('true')&&met('false'),'taken and let go of on the way');
     console.log('replay ok');
   }
+  if(wants('pulse')){
+    // One that keeps the level's beat holds him at the bar till its moment, free to swing. However and whenever he came,
+    // and from a restart too, he then passes every place at the same moment of the clock.
+    const own=new THREE.Scene(),w=new Level(own,{id:'kite-pulse',name:'Pulse',data:{v:1,name:'Pulse',spawn:[0,TOP+.1,14],killY:-14,kiteTow:true,startWarpPad:false,
+      kiteRoute:{path:[[0,TOP,-60],[0,TOP,-460]],pickup:4,release:390,wind:0,pulse:[3.2,.8],speeds:[[0,18]],flights:[{at:[2,150]},{at:[166,380],canopy:[36,44]}]},
+      components:[deck(0,-22,5,88),deck(0,-218,12,20),deck(0,-310,8,14),deck(0,-450,20,40),{t:'checkpoint',p:[3,TOP,-214]},{t:'checkpoint',p:[2,TOP,-310]},
+        {t:'camnode',p:[0,12,20],radius:0},{t:'camnode',p:[0,12,-470],radius:0},{t:'gate',p:[0,TOP,-465]}]}}),q=new Player(own),met=[];
+    try{own.updateMatrixWorld(true);q.lives=9;const step=o=>tick(o,q,w),held=()=>q.kiteDiagnostics.hold;
+      const passes=()=>{let last=q.kiteRouteDistance;for(let i=0;i<1600&&last<360;i++){step();const d=q.kiteRouteDistance;assert.notEqual(q.state,'dead');if(last<360&&d>=360)met.push(w.enemyTime%3.2);last=d;}assert.ok(last>=360);};
+      for(const [idle,z,board,jump] of [[0,-50],[70,-50],[150,-50,false,75],[40,-38,true]]){
+        q.respawn(w,true);for(let i=0;i<idle;i++)step();q.resetPosition(w,new V(0,TOP+.05,z),new V(0,0,-1),!board);if(board)q.speed=14;
+        let i=0,out=0;for(;i<300&&!q.kiteTowing;i++)step({moveY:1,...(jump?tap(i,jump):{})});assert.ok(q.kiteTowing&&held()<=3.21);
+        for(i=0;held()>=0;i++){assert.ok(i<200);step({moveX:1});out=Math.max(out,q.pos.x);assert.ok(Math.abs(q.pos.z+64)<2&&q.pos.y>TOP-.05,'he hangs at the mooring');}
+        if(i>60)assert.ok(out>5,`free to swing: ${out}`);const beat=(w.enemyTime-.8+3.2)%3.2;assert.ok(Math.min(beat,3.2-beat)<.03,`it pulls on the beat: ${beat}`);passes();}
+      for(const [k,idle] of [[0,5],[0,90],[1,5],[1,120]]){q.respawn(w,true);w.activateCheckpoint(w.checkpoints[k],0);q.respawn(w,false);for(let i=0;i<idle;i++)step();
+        const at=q.pos.clone();step({jumpPressed:true,jumpHeld:true});assert.ok(held()<=3.21);for(let i=0;held()>=0;i++){assert.ok(i<200);step();assert.ok(Math.abs(q.pos.z-at.z)<.3,'he stays where he stood');}passes();}
+      const spread=Math.max(...met)-Math.min(...met);assert.ok(met.length===8&&spread<.06,`${met}`);assert.deepEqual(w.kiteRoute.canopyAt(200),[36,44]);assert.equal(w.kiteRoute.canopyAt(90),undefined);
+      console.log('pulse ok',`${spread.toFixed(3)} s apart after 300 m`);
+    }finally{w.dispose();}
+    const {validKiteRoute}=await server.ssrLoadModule('/src/kiteRoute.ts'),bad=o=>validKiteRoute({...course.kiteRoute,...o});
+    assert.ok(bad({pulse:[3.2,0]}));for(const pulse of [[3.2],[0,0],[3.2,4],[3.2,-1],'x'])assert.equal(bad({pulse}),false);assert.equal(validKiteRoute({path:course.kiteRoute.path,release:134,pulse:[3.2,0]}),false);
+  }
   if(wants('whole')){
     // With no pickup nothing has changed: under tow from the start, waiting for a press, and no board after the release.
     const {pickup:_,...route}=course.kiteRoute,own=new THREE.Scene(),w=new Level(own,{id:'kite-whole',name:'Whole',data:{...course,spawn:[0,TOP+.1,-61],kiteRoute:route}}),q=new Player(own);

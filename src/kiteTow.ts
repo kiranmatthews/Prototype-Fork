@@ -7,7 +7,7 @@ export const KITE_TOW = Object.freeze({
   brakeFloor: 7.5, brakeDeceleration: 30, brakeLimit: 1,
   unwindRate: 2, burstSeconds: .16, tensionPower: 80, burstSpeedScale: 1.2,
   windDrift: 4.2, windResponse: 1.8, windHoldMin: 3.5, windHoldRange: 3,
-  releaseDistance: 20,
+  releaseDistance: 20, easeOff: .65,
 });
 export type KiteTuning = {cruiseSpeed:number;maxSpeed:number;chargeBoost:number;chargeDecay:number;jumpChargeTime:number};
 export type KiteInput = {moveX:number;moveY?:number;jumpHeld:boolean;jumpPressed:boolean;jumpReleased?:boolean;jumpCancelled?:boolean;
@@ -40,7 +40,7 @@ export class KiteTowMotion {
   private random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/0x100000000;}
   step(dt:number,distance:number,grounded:boolean,input:KiteInput,tuning:KiteTuning,speedBonus=0,
     /** A kite route sets its own pace and gust strength; without one the course is Beach Street's straight. */
-    route?:{cruise:number;wind:number}){
+    route?:{cruise:number;wind:number;hold?:boolean}){
     this.age+=dt;this.windAge+=dt;this.windTime-=dt;
     if(this.windTime<=0){
       const sign=(Math.sign(this.windTarget)||1)*(this.random()<.8?-1:1);
@@ -50,6 +50,12 @@ export class KiteTowMotion {
     // Held controls carried through death are not a new launch command.
     if(input.jumpPressed||input.spinPressed||input.grindPressed||input.grabPressed)this.started=true;
     if(!this.started)return {jumpCharge:null as number|null,dx:0,dz:0};
+    // The kite is not pulling yet: what is left of his roll runs out, and no press of his is a jump.
+    if(route?.hold){
+      this.speed=Math.max(0,this.speed-KITE_TOW.brakeDeceleration*dt);this.lateral=0;
+      this.charge=this.jumpBuffer=0;this.charging=false;
+      return {jumpCharge:null as number|null,dx:0,dz:-this.speed*dt};
+    }
     this.coyote=grounded?KITE_TOW.coyoteSeconds:Math.max(0,this.coyote-dt);
     this.jumpBuffer=Math.max(0,this.jumpBuffer-dt);
     if(input.jumpHeld){this.charging=true;this.charge=Math.min(tuning.jumpChargeTime,this.charge+dt);}
@@ -91,7 +97,7 @@ export class KiteTowMotion {
       const target=(this.charging&&grounded?charged:cruise+this.wind*1.6*(route?.wind??1))+speedBonus;
       const accel=(this.charging&&grounded?tuning.chargeBoost:tuning.chargeDecay)*KITE_TOW.accelerationScale;
       if(this.speed<target)this.speed=Math.min(target,this.speed+accel*dt);
-      else if(!this.charging)this.speed=Math.max(target,this.speed-.65*dt);
+      else if(!this.charging)this.speed=Math.max(target,this.speed-KITE_TOW.easeOff*dt);
     }
     // Halve all sideways travel in flight, including wind drift. Rescale the
     // carried velocity once at takeoff/landing so the response stays identical.
