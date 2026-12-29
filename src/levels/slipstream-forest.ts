@@ -2,7 +2,7 @@ import { type Point3 } from '../downhill/course';
 import { Wood } from './low-road-forest-trees';
 import { blend, dice, noise, shade, tint, type RoadKit } from './low-road-kit';
 import { RoadScenery } from './low-road-scenery';
-import { SLIPSTREAM_ROAD as road, SLIPSTREAM_TUNNELS as tunnels } from './slipstream-route';
+import { SLIPSTREAM_ROAD as road, SLIPSTREAM_TUNNELS as tunnels, SLIPSTREAM_JUMPS } from './slipstream-route';
 
 // The firs are the blockout itself. Their facets, trunks and spreading lower
 // branches keep the same silhouette on the skyline and alongside the rider.
@@ -13,6 +13,7 @@ export function plantMountain(kit: RoadKit, sun: Point3, river: (s: number) => n
   for (const side of [-1, 1]) for (const [inner, outer, spacing] of [[8.5, 12, 9], [17, 27, 12], [34, 59, 15], [62, 120, 23]]) {
     for (let s = random() * spacing; s < road.length; s += spacing * (.6 + random() * .8)) {
       if (tunnels.some(({ from, to }) => s >= from - 2 && s <= to + 2)) continue;
+      if (inner < 34 && SLIPSTREAM_JUMPS.some(j => s >= j.lip - 6 && s <= j.bank + 5)) continue;
       // Open the left bank for the cedar crossing and its sightline.
       let u = side * (inner + random() * (outer - inner));
       if (side < 0 && s > 1586 && s < 1724 && u > -21) continue;
@@ -25,9 +26,9 @@ export function plantMountain(kit: RoadKit, sun: Point3, river: (s: number) => n
       if (Math.abs(u) < 8 || (inner < 14 && slides.some(at => Math.abs(s - at) < 11))) continue;
       const [x, , z] = road.place(s, u), near = kit.nearest(x, z);
       if (near.distance < Math.abs(u) - 1) continue;
-      // On the inside of the slalom even the first row can stand beyond
-      // the swept shoulder. Plant the trunk and its collider on the hill.
-      const y = Math.abs(u) < 21 ? kit.bankHeight(s, u) : kit.groundAt(x, z);
+      // Follow the finished bank all the way to its join with the hill.
+      // At the tunnel mouths the underlying grid can be a storey higher.
+      const y = kit.bankHeight(s, u);
       const height = (17 + random() * 14) * (1 + .23 * noise(s * .017, side * 6));
       const radius = height * (.018 + random() * .014), spread = height * (.17 + random() * .1);
       const lean: [number, number] = [random() * 2 - 1, random() * 2 - 1];

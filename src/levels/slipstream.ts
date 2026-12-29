@@ -5,38 +5,37 @@ import type { RoadMeeting } from '../downhill/traffic';
 import { lazySourceField } from './lazy-source';
 import { ROAD_HALF, RoadKit, round, tint } from './low-road-kit';
 import { RoadScenery } from './low-road-scenery';
-import { reservoirFork, SLIPSTREAM_FINISH as finish, SLIPSTREAM_ROAD as road } from './slipstream-route';
-import { buildMountain, land, sun } from './slipstream-mountain';
+import { reservoirFork, SLIPSTREAM_FINISH as finish, SLIPSTREAM_ROAD as road, SLIPSTREAM_SPANS, SLIPSTREAM_JUMPS } from './slipstream-route';
+import { buildMountain, MountainRoad, sun } from './slipstream-mountain';
+import { breakaways } from './slipstream-breakaways';
 
 // Keep the high cuts on the side that sheds rock. The loop, reservoir
 // fork and winding part of the slalom have a clear line through them.
 const traffic: RoadMeeting[] = [
   { kind: 'stones', at: 132, from: 1 },
-  { kind: 'cart', at: 263, way: 'up', speed: 13 },
+  { kind: 'cart', at: 366, way: 'up', speed: 11, lane: -2.95 },
   { kind: 'stones', at: 709, from: -1 },
   { kind: 'cart', at: 862, way: 'up', speed: 14 },
-  { kind: 'stones', at: 1060, from: -1 },
-  { kind: 'cart', at: 1224, way: 'up', speed: 14, lane: -2.2 },
-  { kind: 'cart', at: 1224, way: 'down', speed: 10, lane: 2.2 },
-  // Keep the cart clear of the next rockfall even on the slower box line.
-  { kind: 'cart', at: 1380, way: 'down', speed: 5.5 },
-  { kind: 'stones', at: 1502, from: 1 },
-  { kind: 'stones', at: 1822, from: 1 },
-  { kind: 'cart', at: 2196, way: 'up', speed: 15, lane: -2.2 },
-  { kind: 'cart', at: 2196, way: 'down', speed: 11, lane: 2.2 },
-  { kind: 'stones', at: 2368, from: 1 },
-  { kind: 'cart', at: 2440, way: 'up', speed: 13 },
-  { kind: 'cart', at: 2740, way: 'up', speed: 12 },
-  { kind: 'stones', at: 2864, from: 1 },
-  { kind: 'cart', at: 2990, way: 'up', speed: 14 },
+  { kind: 'stones', at: 1016, from: -1 },
+  { kind: 'cart', at: 1288, way: 'up', speed: 14, lane: -2.2 },
+  { kind: 'cart', at: 1288, way: 'down', speed: 9, lane: 2.2 },
+  { kind: 'stones', at: 1394, from: 1 },
+  { kind: 'stones', at: 1884, from: 1 },
+  { kind: 'cart', at: 2000, way: 'up', speed: 13 },
+  { kind: 'cart', at: 2532, way: 'up', speed: 13 },
+  { kind: 'stones', at: 2694, from: 1 },
+  { kind: 'cart', at: 2860, way: 'up', speed: 12 },
+  { kind: 'cart', at: 3078, way: 'up', speed: 14 },
+  { kind: 'stones', at: 3304, from: 1 },
 ];
 
 const checkpoints = [
-  [215, 'Upper firs'], [350, 'Above the loop'], [645, 'Out of the mountain'],
-  [830, 'Cedar bend'], [987, 'Upper rapids'], [1165, 'Reservoir approach'],
-  [1310, 'The reservoir'], [1579, 'High route'], [1766, 'Spillway'],
-  [1908, 'Slalom'], [2126, 'Gorge crossing'], [2330, 'The last wood'],
-  [2495, 'Lower tunnel'], [2785, 'Home stretch'],
+  [178, 'Upper firs'], [350, 'Above the loop'], [645, 'Out of the mountain'],
+  [830, 'Cedar bend'], [982, 'Upper rapids'], [1192, 'Reservoir approach'],
+  [1410, 'The reservoir'], [1579, 'High route'], [1722, 'Spillway'],
+  [1908, 'Slalom'], [2115, 'Great falls'], [2266, 'The rift'],
+  [2456, 'The last wood'], [2650, 'Above the spiral'], [2844, 'The hollow'],
+  [3032, 'Lower tunnel'], [3220, 'Crescendo'], [3377, 'Home stretch'],
 ] as const;
 
 // Ride the top of the trunk. The short one stays on the right shoulder.
@@ -82,23 +81,35 @@ function stock(kit: RoadKit, scenery: RoadScenery) {
 
   // Trace the way out of each spill and into the tight turns with fruit.
   for (const [from, to, u] of [
-    [45, 66, 1.2], [90, 139, -2.65], [158, 193, -1.8], [232, 267, 1.4],
-    [301, 336, 1.8], [383, 418, -1.5], [442, 477, -1.6], [512, 547, -1.3],
+    [45, 66, 1.2], [90, 139, -2.65], [158, 193, -1.8], [279, 307, 1.8],
+    [325, 346, 1.8], [362, 404, 1.6], [442, 477, -1.6], [512, 547, -1.3],
     [575, 617, -.7], [667, 716, 2.65], [748, 783, 1.8], [841, 876, 1.55],
-    [892, 913, 3.65], [1018, 1067, 2.65], [1103, 1138, 0], [1203, 1238, 0],
-    [1290, 1325, 1.7], [1393, 1428, -1.5], [1460, 1509, -2.65], [1586, 1607, -2.55],
-    [1780, 1829, -2.65], [1870, 1898, 1.6], [1942, 1970, -1.7], [1987, 2008, 1.6],
-    [2026, 2061, -1.6], [2088, 2123, 1.55], [2175, 2210, 0], [2333, 2375, -2.65],
-    [2419, 2454, 1.6], [2521, 2556, 1.4], [2584, 2612, -.6], [2719, 2754, 1.6],
-    [2822, 2871, -2.65], [2911, 2946, 1.6], [2969, 3004, 1.4], [3018, 3060, 0],
+    [892, 913, 3.65], [981, 1023, 2.65], [1032, 1046, 0], [1199, 1234, 0],
+    [1260, 1302, 0], [1351, 1400, -2.65], [1430, 1451, .5], [1586, 1607, -2.55],
+    [1850, 1892, -2.65], [1942, 1970, -1.7], [1987, 2008, 1.6],
+    [2026, 2061, -1.6], [2088, 2123, 1.55], [2254, 2289, 1.2], [2398, 2447, -2.5],
+    [2500, 2542, 1.6], [2584, 2612, -.6], [2666, 2701, -2.65], [2731, 2780, -2.6],
+    [2835, 2870, 1.6], [2911, 2946, 1.6], [2983, 3018, 1.4], [3044, 3086, 1.6],
+    [3120, 3155, 1.6], [3190, 3225, 0], [3268, 3310, -2.65], [3358, 3393, 1.4],
   ]) kit.fruit(from, to, 7, () => u);
+
+  // Keep the fruit on the projected flight, above the empty crossing.
+  for (const { lip, bank, pitch } of SLIPSTREAM_JUMPS) {
+    const run = bank + 6 - lip, p = road.at(lip), q = road.at(lip + run);
+    kit.fruit(lip - 21, lip, 7, () => 0);
+    for (let d = 7; d < run; d += 7) {
+      const t = d / run;
+      const y = mix(p.y, q.y, t) + t * (1 - t) * (pitch * run + p.y - q.y);
+      kit.add({ t: 'wumpa', p: [mix(p.x, q.x, t), y + .92, mix(p.z, q.z, t)], grp: 8 });
+    }
+  }
 
   // Short clusters let a rider take the whole row in one spin. The last
   // box of each long row pays for holding the line alongside the drop.
   const outer = 4.05;
   for (const [s, lane, count] of [[76, outer, 3], [283, outer, 3], [665, outer, 3], [809, -outer, 4],
-    [1000, outer, 3], [1138, -outer, 3], [1352, -outer, 3], [1531, -outer, 3], [1781, -outer, 4],
-    [2292, outer, 3], [2664, -outer, 3], [2895, outer, 3]]) {
+    [1000, outer, 3], [1208, -outer, 3], [1352, -outer, 3], [1541, -outer, 3], [1845, -outer, 4],
+    [2275, outer, 3], [2612, -outer, 3], [2827, outer, 3], [3150, -outer, 3], [3382, outer, 3]]) {
     // The boxes stay aligned to world axes. Measure a metre along this
     // lane so their faces stay about 8 cm apart even on a diagonal bend.
     const a = road.place(s + 1, lane), b = road.place(s + 2, lane);
@@ -111,11 +122,12 @@ function stock(kit: RoadKit, scenery: RoadScenery) {
 }
 
 function buildComponents() {
-  const kit = new RoadKit(land);
-  kit.road();
+  const kit = new MountainRoad();
+  for (const [from, to] of SLIPSTREAM_SPANS) kit.road(from, to);
   const scenery = new RoadScenery(kit, { sun, grp: 3, stretch: 100, seed: 928, facetsName: 'Boulders and brush' });
   buildMountain(kit, scenery, traffic);
   scenery.flush();
+  breakaways(kit, sun);
   const wood = new RoadScenery(kit, { sun, grp: 7, facetsName: 'Fallen timber' });
   stock(kit, wood);
   wood.flush();
@@ -127,7 +139,8 @@ const start = road.place(14, 0, .25);
 export const SLIPSTREAM_LEVEL: CustomLevelData = {
   v: 1, name: 'The Slipstream', spawn: start, killY: -24, startWarpPad: false, alwaysSkate: true,
   allBalanceCrates: true, crateLayoutRevision: 1, perfectGrindBoost: true, jungleStyle: 'greybox', greyboxColours: true,
-  downhill: { halfWidth: ROAD_HALF, forgiving: [192, 430], manuals: true, fatalEdges: true, surface: 'dirt', traffic, earth: '#806851' },
+  downhill: { halfWidth: ROAD_HALF, forgiving: [192, 430], manuals: true, fatalEdges: true, frameLaunches: true,
+    surface: 'dirt', traffic, earth: '#806851' },
   medalTimes: { gold: 160, silver: 210, bronze: 285 },
   sky: 'day', keepPlayFog: true,
   atmosphere: {
@@ -136,7 +149,7 @@ export const SLIPSTREAM_LEVEL: CustomLevelData = {
     sunColor: '#ffe1b0', sunIntensity: 4.8, sunDirection: sun, fillColor: '#b0c3dc', fillIntensity: .4, shadowStrength: .95,
   },
   groups: ['Dirt road', 'Road edges', 'Cut banks', 'Mountain ridges', 'Rapids', 'Forest',
-    'Trunks and cedars', 'Checkpoints and pickups', 'Road centre', 'Stone tunnels'].map((nm, i) => ({ id: i + 1, nm, editorOnly: true })),
+    'Trunks and cedars', 'Checkpoints and pickups', 'Road centre', 'Stone tunnels', 'Breakaways'].map((nm, i) => ({ id: i + 1, nm, editorOnly: true })),
   components: [],
 };
 lazySourceField(SLIPSTREAM_LEVEL, 'components', buildComponents);

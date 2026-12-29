@@ -73,6 +73,7 @@ import {
   setEditorBuild,
   worldMapComponentPoints,
 } from "./level";
+import { LAB_FIRES, type FireArrangement } from "./labFires";
 import { toonPaintNames, toonPaintsFor } from "./toonPark";
 import { isArchivedLevel } from "./greyboxLevels";
 import { standing } from "./parkKit/copies";
@@ -85,6 +86,7 @@ import {
   propSize,
 } from "./props";
 import { TROPICAL_PLANT_KINDS } from "./tropicalPlants";
+import { GROVE_KINDS, PRINT_DEFAULT, groveVariants, isGroveKind, type GroveKind } from './nightmareGrove/kit';
 import { CITY_ASSETS, CITY_ASSET_KINDS, isCityAsset, type CityKind } from "./cityAssets";
 import { JUNGLE_ASSETS, JUNGLE_ASSET_KINDS, isJungleAsset, jungleSolidRole, type JungleAssetKind } from "./jungleAssets";
 import { isNightworksSurface } from "./nightworksRocks";
@@ -215,6 +217,13 @@ const DECOR_ICONS: Record<DecorKind, (x: CanvasRenderingContext2D) => void> = {
     if (kind.startsWith("jungle")) leafSpray(x, "#a1ce45", 3, 14, 3.4);
     else { x.fillStyle = "#d3a653"; x.fillRect(2, 5, 14, 12); x.fillStyle = "#387b70"; x.fillRect(5, 8, 8, 7); }
   }])) as Record<JungleAssetKind, Draw>,
+  ...Object.fromEntries(GROVE_KINDS.map(kind => [kind, (x: CanvasRenderingContext2D) => {
+    if (kind === 'groveprint' || kind === 'groveboard') { x.fillStyle = '#efe5cb'; x.fillRect(2, 4, 14, 10); x.strokeStyle = '#54392a'; x.strokeRect(2, 4, 14, 10); x.strokeStyle = '#d8321c'; x.beginPath(); x.moveTo(10, 7); x.lineTo(14, 11); x.moveTo(14, 7); x.lineTo(10, 11); x.stroke(); }
+    else if (kind === 'grovesky') { x.fillStyle = '#1b2a47'; x.fillRect(1, 2, 16, 14); x.fillStyle = '#eef1e4'; x.beginPath(); x.arc(7, 8, 4, 0, 7); x.fill(); }
+    else if (['grovebigone', 'grovecart', 'groveopenbox', 'groveplunger', 'grovekeg', 'groveshack'].includes(kind)) { x.fillStyle = '#cf3a22'; for (const at of [3, 7, 11]) x.fillRect(at, 5, 3, 11); x.fillStyle = '#b18b52'; x.fillRect(2, 9, 13, 2); }
+    else if (['grovebrazier', 'grovecampfire', 'grovelamp'].includes(kind)) { x.fillStyle = '#4a525e'; x.fillRect(5, 11, 8, 6); x.fillStyle = '#ffa542'; x.beginPath(); x.moveTo(9, 1); x.lineTo(13, 11); x.lineTo(5, 11); x.fill(); }
+    else { x.fillStyle = '#54475a'; x.fillRect(6, 7, 6, 10); x.beginPath(); x.moveTo(2, 1); x.lineTo(9, 8); x.lineTo(16, 1); x.lineTo(12, 11); x.lineTo(6, 11); x.fill(); x.fillStyle = '#cfe4ff'; x.fillRect(7, 9, 2, 2); x.fillRect(10, 9, 2, 2); }
+  }])) as Record<GroveKind, Draw>,
   fanpalm: (x) => {
     x.fillStyle="#9b7d52"; x.fillRect(8,8,2,10);
     x.fillStyle="#94c970"; x.beginPath(); x.moveTo(9,11); x.arc(9,6,7,Math.PI,0); x.closePath(); x.fill();
@@ -511,6 +520,8 @@ const DECOR_DEFAULTS: Record<DecorKind, Partial<CustomComponent>> = {
   pine: { w: 1, yaw: 0 },
   ...Object.fromEntries(JUNGLE_ASSET_KINDS.map(kind => [kind, { s: [...JUNGLE_ASSETS[kind].size], w: 1, yaw: 0,
     ...(kind === "carvedlog" ? {} : { solid: false }) }])) as Record<JungleAssetKind, Partial<CustomComponent>>,
+  ...Object.fromEntries(GROVE_KINDS.map(kind => [kind, kind === 'groveprint' ? { s: [...PRINT_DEFAULT], vr: 0, amp: 0, yaw: 0, scenerySolid: false }
+    : kind === 'grovesky' ? { scenerySolid: false } : { w: 1, vr: 0, yaw: 0, scenerySolid: false }])) as Record<GroveKind, Partial<CustomComponent>>,
   fanpalm: {w:1},
   bananatree: {w:1},
   seagrape: {w:1},
@@ -4791,6 +4802,7 @@ export class Editor {
         ].includes(kind)
       )
         c.w = c.w ?? 1;
+      else if (isGroveKind(kind)) { if (kind === 'groveprint') c.s ??= [...PRINT_DEFAULT]; else c.w ??= 1; }
       else if (kind === "mossrock") c.w = c.w ?? 1.6;
       else if (kind === "jungletree") c.rise = c.rise ?? 9;
       else if (kind === "palm") c.rise = c.rise ?? 4.8;
@@ -9531,6 +9543,14 @@ export class Editor {
         num(stone ? "roll °" : "lean °", () => c.amp ?? 0,
           (v) => (c.amp = THREE.MathUtils.clamp(v,stone?-180:-40,stone?180:40)), 2);
       }
+      if (isGroveKind(dk) && dk !== 'grovesky') {
+        const print = dk === 'groveprint', shapes = groveVariants(dk);
+        if (shapes > 1) this.propsEl.appendChild(this.pickRow(print ? 'sheet' : 'shape', Array.from({ length: shapes }, (_, i) => [String(i), String(i + 1)]), () => c.vr === undefined ? '' : String(c.vr), v => { if (v === '') delete c.vr; else c.vr = Number(v); }, 'the first'));
+        if (print) { sizeRow(0, 'width'); sizeRow(2, 'length'); }
+        else num('scale', () => c.w ?? 1, v => { c.w = THREE.MathUtils.clamp(v, .1, 12); }, .1);
+        num('yaw °', () => c.yaw ?? 0, v => { c.yaw = v; }, 15);
+        num(print ? 'slope °' : 'lean °', () => c.amp ?? 0, v => { c.amp = THREE.MathUtils.clamp(v, print ? -90 : -60, print ? 90 : 60); }, 2);
+      }
       if (["pine", "fern", "broadleaf", "flowers", "toadstool", "toadstools", "mossrock", "jungletree", "palm", "vines", "planter", "log", "coastalhouse"].includes(dk))
         num("yaw °", () => c.yaw ?? 0, v => { c.yaw = v; }, 15);
       if (isJungleAsset(dk)) {
@@ -9541,7 +9561,7 @@ export class Editor {
         if (dk === "carvedlog" || dk === "thornroots")
           boolRow(dk === "thornroots" ? "hazard collision" : "solid collision", () => c.solid ?? dk === "carvedlog", value => { c.solid = value;c.scenerySolid=value; });
       }
-      if(!isCityAsset(dk)&&!isJungleAsset(dk)&&dk!=="waterparkportal"&&dk!=="trashcan")boolRow("solid scenery",()=>c.scenerySolid??decorScenerySolid(dk),value=>{c.scenerySolid=value;});
+      if(!isCityAsset(dk)&&!isJungleAsset(dk)&&!isGroveKind(dk)&&dk!=="waterparkportal"&&dk!=="trashcan")boolRow("solid scenery",()=>c.scenerySolid??decorScenerySolid(dk),value=>{c.scenerySolid=value;});
       if(isCityAsset(dk)){if(CITY_ASSETS[dk].ground||dk==="cityfence")num("rise along tile (m)",()=>c.amp??0,v=>{c.amp=v;},.1);num("yaw °",()=>c.yaw??0,v=>{c.yaw=v;},15);sizeRow(0,"width");sizeRow(1,"height");sizeRow(2,"depth");boolRow("solid collision",()=>c.scenerySolid??true,v=>{c.solid=v;c.scenerySolid=v;});}
       if (dk === "coastalhouse") {
         sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
@@ -9840,6 +9860,17 @@ export class Editor {
         (v) => (c.w = Math.max(0.2, v)),
         0.1,
       );
+      const flame = document.createElement("select");
+      flame.className = "ed-select";
+      for (const kind of ["", ...LAB_FIRES]) {
+        const o = document.createElement("option");
+        o.value = kind;
+        o.textContent = kind ? `fire lab: ${kind}` : "plain cones";
+        o.selected = (c.fire ?? "") === kind;
+        flame.appendChild(o);
+      }
+      flame.addEventListener("change", () => { if (flame.value) c.fire = flame.value as FireArrangement; else delete c.fire; this.commit(); });
+      this.propsEl.appendChild(flame);
     } else if (c.t === "phasepad" || c.t === "slotstep") {
       sizeRow(0, "width");
       sizeRow(1, "thickness");

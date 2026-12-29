@@ -126,13 +126,16 @@ try {
  input.armMenuReleaseGuard();input.update();assert.equal(input.mapLevelSelectPressed,false);
  pad.buttons[17].pressed=false;input.update();pad.buttons[17].pressed=true;input.update();assert.equal(input.mapLevelSelectPressed,true);
  input.consumeEdges();pad.buttons[17].pressed=false;input.update();document.body.classList.remove('world-map-active');pad.buttons[17].pressed=true;input.update();assert.equal(input.mapLevelSelectPressed,false,'map shortcut leaks into gameplay');
- // Touch an unlocked planned row to inspect it, then launch each built Uga course and the final boss.
+ // Touch an unlocked planned row to inspect it, then launch each built Uga course, the Maynard Quay boss and the final one.
  inputPrompts.update(null,true);calls.length=0;ui.showMapSection('level-select');
- for(let i=0;i<3;i++)ui.changeLevelSelectIsland(1);
- const planned=ui.navButtons.find(b=>b.dataset.levelKey==='maynard-course-4');planned.click();
- assert.equal(ui.levelSelectKey,'maynard-course-4');assert.match(ui.levelSelectDetail.textContent,/COMING SOON/);assert.deepEqual(calls,[]);
- ui.changeLevelSelectIsland(1);
- ui.navButtons.find(b=>b.dataset.levelKey==='quagmire-boss').click();assert.deepEqual(calls,['utu-boys']);
+ for(let i=0;i<5;i++)ui.changeLevelSelectIsland(1);
+ const planned=ui.navButtons.find(b=>b.dataset.levelKey==='secret-7');planned.click();
+ assert.equal(ui.levelSelectKey,'secret-7');assert.match(ui.levelSelectDetail.textContent,/COMING SOON/);assert.deepEqual(calls,[]);
+ for(const [island,key,id] of [[3,'maynard-course-4','the-last-straw'],[4,'quagmire-boss','utu-boys']]){
+  calls.length=0;ui.showMapSection('level-select');for(let i=0;i<island;i++)ui.changeLevelSelectIsland(1);
+  ui.updateLevelSelectChoice(key,true);assert.match(ui.levelSelectDetail.textContent,/BOSS DEFEATED/);assert.doesNotMatch(ui.levelSelectDetail.textContent,/COMING SOON|BEST TIMES/);assert.ok(ui.levelSelectPreview.src.endsWith(`/level-previews/${id}.jpg`),ui.levelSelectPreview.src);
+  ui.navButtons.find(b=>b.dataset.levelKey===key).click();assert.deepEqual(calls,[id]);
+ }
  for(const [key,id] of [['tribal-run','tribal-run'],['waterfall-climb','waterfall-climb'],['test-course','test']]){
   calls.length=0;ui.showMapSection('level-select');ui.changeLevelSelectIsland(1);
   ui.navButtons.find(b=>b.dataset.levelKey===key).click();assert.deepEqual(calls,[id]);

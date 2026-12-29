@@ -149,8 +149,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/tunnelbore-tracks-greybox').then(module => (
       { level: module.TUNNELBORE_TRACKS_GREYBOX_LEVEL, bonus: module.TUNNELBORE_TRACKS_GREYBOX_BONUS })) },
+  // Its layout was drawn again in December 2026, and only that one is a coloured grey box.
   { id: 'carlisle-coast-greybox', name: 'Carlisle Coast (Grey Box)', parentKey: 'carlisle-coast',
     bonusName: 'Bonus: Springtide Skippers (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/carlisle-coast-greybox').then(module => (
       { level: module.CARLISLE_COAST_GREYBOX_LEVEL, bonus: module.CARLISLE_COAST_GREYBOX_BONUS })) },
   // Hogsworth Harbour's campaign entry keeps the progress key of its data name, Rooftop Relay.
@@ -169,6 +171,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Powderkeg Peak's campaign entry has the progress key of its Maynard Quay slot, 'maynard-boss'.
   { id: 'powderkeg-peak-greybox', name: 'Powderkeg Peak (Grey Box)', parentKey: 'maynard-boss',
     bonusName: 'Bonus: Cold Storage (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/powderkeg-peak-greybox').then(module => (
       { level: module.POWDERKEG_PEAK_GREYBOX_LEVEL, bonus: module.POWDERKEG_PEAK_GREYBOX_BONUS })) },
   // Nightmare Grove's campaign entry keeps the progress key of its data name, Jungle Minefield. The

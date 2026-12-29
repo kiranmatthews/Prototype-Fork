@@ -137,7 +137,7 @@ try {
   assert.deepEqual(streamedViews.at(-1), [scenery.camera, false]);
   assert.equal(proxyViews.length, 1, "gameplay updated an inactive editor proxy"); checks++;
 
-  const assetViews = [], streamed = { keepPlayFog: true, storm: { face() {} }, theme: { fogFar: 180 },
+  const assetViews = [], streamed = { keepPlayFog: true, storm: { face() {} }, groveClock: { value: 0 }, theme: { fogFar: 180 },
     jungleAssets: { setView: (...args) => assetViews.push(args), setWeatherWind() {} } };
   scenery.camera.far = 12000;
   api.Level.prototype.updateSceneryView.call(streamed, scenery.camera);

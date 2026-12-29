@@ -104,7 +104,7 @@ The `wake` distance (above 0 m), `phase` (0–60 s) and `cycle` (above 0 s) cont
 
 Only a `speedpad` or `checkpoint` accepts `boards: true`. A speed pad boosts only a mounted rider. This flag turns a rider back around when crossing in reverse. A runner mounts with the usual Jump and direction hold. The checkpoint respawns the player on a board.
 
-Optional level metadata includes atmosphere/sky, ocean, sand blocks and shoreline foam, medal targets, ledge assist, and HUD mode. Shoreline foam direction vectors must be approximately orthonormal. An ocean may retain its authored `shore` as 2–4,096 local `[x,z,normalX,normalZ]` samples with bounded nonzero normals; `extendTails` preserves source shoreline tails. The full shoreline, including 400 m tails at each end when enabled, shares the 20,000 m path limit. Runtime-authored `allBalanceCrates`, `perfectGrindBoost`, and `keepPlayFog` flags survive editing. `gasTorches: true` burns every `torch` and every lit mover of the level with the simulated flame of the [Fire Lab](fire-sprite-lab/README.md#torches-in-a-level) and without smoke; a level that omits it keeps the older torches. `batchedBlocks: true` draws the plain blocks (`platform` and `wall` with `tex: "solid"`) by the cell instead of one by one, for far fewer draw calls. It changes the order of drawing, which decides wherever depth cannot. So a level that sets it must not have two colours in one plane, nor anything less than 15 cm in front of a block that is seen from 300 m or more: there the other colour may show. `bonusplatform` describes a movable bonus-stage entrance with an optional `to` return point. `worldmap` owns a movable campaign map and its ocean; it cannot coexist with a separate level ocean. Its optional points correspond to the fixed campaign hub order, so files cannot introduce arbitrary navigation targets. Hub local X/Z coordinates are limited to ±256 and height to ±128, and hubs must remain at least 0.05 m apart. At most one bonus platform and one world map are accepted. `tumblezone` retains a movable roadside death/recovery volume; `coastwall` retains an editable coastal boundary using bounded swept-path data. Cars are retired: validated legacy `enemy` components with `foe: "car"` and legacy `trafficRoad` flags are removed during migration; their road geometry and other components remain. A bounded `mesh` stores native ground that cannot be represented exactly by other primitives: local XYZ `vertices`, optional triangle `indices`, and optional matching `normals`, `uvs`, and RGB `colors`. It uses existing materials and collision behavior; it cannot carry external asset references. `doubleSided` and `beachSand` preserve the corresponding surface flags. `solid: false` makes a mesh visual-only; it stays pickable in the editor but does not add support, wall or grind collision. `emissive` uses `#rrggbb` on implemented surface types: mesh, platform, ramp, wall, wallpath, rock, terrain, vertramp and crumble. Mesh-only `opacity` is finite 0–1, and `fog` is a boolean. Procedural `pine` scenery retains its native geometry through position/yaw/scale edits.
+Optional level metadata includes atmosphere/sky, ocean, sand blocks and shoreline foam, medal targets, ledge assist, and HUD mode. Shoreline foam direction vectors must be approximately orthonormal. An ocean may retain its authored `shore` as 2–4,096 local `[x,z,normalX,normalZ]` samples with bounded nonzero normals; `extendTails` preserves source shoreline tails. The full shoreline, including 400 m tails at each end when enabled, shares the 20,000 m path limit. Runtime-authored `allBalanceCrates`, `perfectGrindBoost`, and `keepPlayFog` flags survive editing. `gasTorches: true` burns every `torch` and every lit mover of the level with the simulated flame of the [Fire Lab](fire-sprite-lab/README.md#torches-in-a-level) and without smoke. A torch with a `fire` of its own keeps that one. A level that omits it keeps the older torches. `batchedBlocks: true` draws the plain blocks (`platform` and `wall` with `tex: "solid"`) by the cell instead of one by one, for far fewer draw calls. It changes the order of drawing, which decides wherever depth cannot. So a level that sets it must not have two colours in one plane, nor anything less than 15 cm in front of a block that is seen from 300 m or more: there the other colour may show. `bonusplatform` describes a movable bonus-stage entrance with an optional `to` return point. `worldmap` owns a movable campaign map and its ocean; it cannot coexist with a separate level ocean. Its optional points correspond to the fixed campaign hub order, so files cannot introduce arbitrary navigation targets. Hub local X/Z coordinates are limited to ±256 and height to ±128, and hubs must remain at least 0.05 m apart. At most one bonus platform and one world map are accepted. `tumblezone` retains a movable roadside death/recovery volume; `coastwall` retains an editable coastal boundary using bounded swept-path data. Cars are retired: validated legacy `enemy` components with `foe: "car"` and legacy `trafficRoad` flags are removed during migration; their road geometry and other components remain. A bounded `mesh` stores native ground that cannot be represented exactly by other primitives: local XYZ `vertices`, optional triangle `indices`, and optional matching `normals`, `uvs`, and RGB `colors`. It uses existing materials and collision behavior; it cannot carry external asset references. `doubleSided` and `beachSand` preserve the corresponding surface flags. `solid: false` makes a mesh visual-only; it stays pickable in the editor but does not add support, wall or grind collision. `emissive` uses `#rrggbb` on implemented surface types: mesh, platform, ramp, wall, wallpath, rock, terrain, vertramp and crumble. Mesh-only `opacity` is finite 0–1, and `fog` is a boolean. Procedural `pine` scenery retains its native geometry through position/yaw/scale edits.
 
 `shopifyPark` builds a `skatepark` level from a park of the archived Shopify skate build. Its value is one
 of the built-in park names (`"beach"` or `"atlantis"`), never a path or URL, and a level without `skatepark: true` that
@@ -159,6 +159,12 @@ within the Level, while tint, glow and transparency remain
 editable. Captured metric UVs and normals survive transforms. `tex: "solid"`
 explicitly requests an untextured surface; leaving `tex` absent retains each
 primitive's existing default.
+
+`tex: "grove-earth"` on a mesh is ground painted by the shader, with no picture
+([`ground.ts`](../src/nightmareGrove/ground.ts)). Its `uvs` are not places on a
+texture: they say what lies at each corner. The first is how much turf there is
+(0–1), the second what is under it: 0 trodden path, 1 dug earth, 2 the soil of a
+bank, 3 the dark floor of a wood. Half and half is where the edge is drawn.
 
 `outOfBounds: true` on a solid mesh turns it into a surface that returns the
 player: touching it ends the combo and puts him back on the last safe ground,
@@ -349,21 +355,21 @@ A view volume may also author the shot: `cameraPosition` and `cameraTarget` give
 Ripcord River (Grey Box) is the worked example by day, Rolling Bones (Grey Box) the one by night: between them they use all of this
 except `courseCamera` and the `delay` of a release. Points are
 `[x, y, z]` in world metres. A point that names a place on the road is projected onto `boulderChase.path`. Set pieces work in a level
-without a chase too, but there `quake` does nothing and only a loose `stone` counts as a boulder.
+without a chase too, but there `quake` is only felt where there is mined ground, and only a loose `stone` counts as a boulder.
 
 **`cue`** makes a `mesh` move or break once. It is authored where it matters: where it lands (`from`) or where it
 stands until it goes (`to`, `burst`).
 
 | Field | Meaning |
 | --- | --- |
-| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone` |
+| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone`. `"blast"`: the fire of an explosion reaches the piece, or `zone` (not for a stone, a bolt or a lamp) |
 | `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for `from`, for a stone, and for a boulder that is to set off a bolt or a lamp |
 | `visit` | `"first"`: plays once a visit to the level; on every later try it has already happened. `"again"`: only on those later tries. A long opening and a short one can so share a place |
 | `holds` | `true`, with `by: "runner"` and `to` or `burst`, for a piece in sight: from its trigger until it leaves or breaks it has hold of the rider. He stands still, and can jump |
 | `delay`, `shake` | Seconds before it starts (0–30), and how many of them it trembles (never more than `delay`) |
 | `from` / `to` | `{move?, turn?, axis?, pivot?}`: a shift in metres (±400) and a turn in degrees (±3600) about an `axis` (three numbers from −1 to 1) through a world point |
 | `seconds`, `ease` | Length of the move (0.05–30, default 1.2); `"fall"` (default), `"slide"`, `"launch"` or `"linear"` |
-| `burst` | Breaks into the mesh's separate blocks, thrown at this speed (0–60 m/s). With `from`: whole once it has landed, until a boulder reaches it |
+| `burst` | Breaks into the mesh's separate blocks, thrown at this speed (0–60 m/s). With `from`: whole once it has landed, until a boulder or an explosion reaches it |
 | `lasts` | With `from` and `burst` or `to`: seconds it stays after it has arrived (0–60). Then it breaks, or leaves, by itself |
 | `back`, `leaves` | With `from` and `to`: seconds (0.05–30) and ease of the way out (default: as it came) |
 | `hidden`, `gone` | Out of sight before the cue (a solid piece only if it arrives, with `from`); out of sight after the move (`gone` needs a `to`) |
@@ -458,6 +464,47 @@ a chase all bolts and lamps wait again.
 
 `npm run check:levels` puts every grey box through the same check as the in-game editor (`tools/validate-greyboxes.mjs`) and names the
 parts it would refuse.
+
+### Mined ground
+
+`minefields` on the level is a list of fields: `{id, p, s, …}`, `p` the middle of the ground and `s` its width and depth. A field is of one of
+two kinds. At most 32 fields, ids 1–1000, sides up to 500 m, 50,000 m² in all.
+
+**A pressure field** (no `charges`) is one trap: a step anywhere outside its `spots` (`[x, z, radius]`) and `rectangles` (`[x, z, width, depth]`)
+sets the whole of it off at once, and so does a rail whose `minefieldTrap` is its id.
+
+**A field with `charges`** holds explosives buried one by one, 1,200 at most in a level. Only the one stepped on goes off, after a click and a
+fuse, and takes along what its blast reaches.
+
+| Field | Meaning (default) |
+| --- | --- |
+| `fuse` | Seconds from the click to the blast, 0.2–8 (0.9) |
+| `stride` | So many metres on from the click over the same lit ground and it goes off at once, 0–40 (0: only time counts) |
+| `land` | Seconds left to whoever comes down on it from a jump, 0–8 (as for a step) |
+| `ripple` | Seconds a charge takes to answer a blast that reaches it, 0–2 (0.1): the pace of a chain |
+| `blast`, `shove` | Radius of one blast, 0.5–7 (1.7), and how far beyond it a body is thrown over unhurt, 0–4 (1.6). TNT under a plate kills whoever is on the plate and nobody beside it; there `blast` is only what it takes along |
+| `soft` | `true`: nobody gets on his board in the field, or on top of what stands in it |
+
+A charge is `{p, …}`, `p` the point of the ground over it:
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | Absent: TNT. `"nitro"`: kills at a touch, and always glows. `"dud"`: nothing is under its plate; it lights up gold under a foot, and takes neither `patch` nor `wake` |
+| `show` | How much of the bundle stands out of the ground, 0–1. 0: only the heap of earth over it |
+| `plate` | `[width, depth]`, 1.2–14 m: a bed of dug earth it lies under. A foot well inside sets it off. The edge forgives 0.4 m where there is good ground beside it, and nothing where another wrong bed lies against it |
+| `patch` | Charges of a field with the same number are wired together: one click lights them all, and they go as one |
+| `sign` | `"moon"`, `"ring"` or `"peak"` in white stones on the bed. Picture only |
+| `wake` | Goes off by itself, once, when the player first comes this near (metres) |
+| `bare` | No bed is drawn for its plate: the level's own ground lies over it |
+| `deep` | Too deep for a foot and never drawn: it goes with a blast that reaches it, and then its whole patch goes too. A cord under the ground |
+| `drawn` | `false`: nothing is drawn for it at all; the level shows by its own means what lies there |
+| `tilt` | `[about X, about Z]` in degrees: how the ground lies there. Picture only |
+
+What had gone off when a checkpoint was taken stays spent on a retry, and so does all that was bound to go in the same chain. A piece of grove scenery (`decor`, `dkind` `grove…`) with `minefieldTrap`
+stands until every charge of that field has gone. Nightmare Grove is the worked example: [its own page](jungle-minefield/README.md).
+
+**`torch`** with `fire` (`"torch"`, `"bonfire"` or another arrangement of the Fire Lab) burns one of the lab's living flames in place of the three
+cones. `w` 1 is a torch 1.4 m tall. Put about a dozen in one view at most.
 
 ### Roads ridden downhill
 

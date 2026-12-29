@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { kiteDramaElasticity } from './animation/elasticity';
 import type { KiteDrama, KiteFatal } from './kiteDrama';
-import { KitePicture, KitePuppet, KiteSpring, TRACK, WHEELS, kiteStance, type KiteStance } from './kitePuppet';
+import { KITE_JOINTS, KitePicture, KitePuppet, KiteSpring, TRACK, WHEELS, kiteStance, type KiteStance } from './kitePuppet';
 import type { KiteSwing } from './kiteRoute';
 import type { KiteTowVisual } from './kiteTowVisual';
 import { KiteWreck } from './kiteWreck';
 import type { BreakApartStyle } from './character/breakApart';
+import { KITE_FATE, type KiteFate } from './boss/encounter';
 import type { SurfaceKind } from './puffs';
 import type { WorldSolids } from './worldSolids';
 
@@ -100,6 +101,7 @@ export class KiteStage {
   on = true;
   puppet: KitePuppet | null = null;
   readonly wreck: KiteWreck;
+  readonly fate: KiteFates;
   private readonly picture = new KitePicture();
   private readonly s = Object.fromEntries(CHANNELS.map(c => [c, new KiteSpring(SPRINGS[c][0], SPRINGS[c][1])])) as Record<Channel, KiteSpring>;
   private readonly want = Object.fromEntries(CHANNELS.map(c => [c, 0])) as Record<Channel, number>;
@@ -129,24 +131,28 @@ export class KiteStage {
   private readonly away = [new THREE.Vector3(), new THREE.Vector3()] as const;
   private readonly palm = [0, 0];
 
-  constructor(private readonly host: KiteStageHost) { this.wreck = new KiteWreck(host, this.picture); }
+  constructor(private readonly host: KiteStageHost) { this.wreck = new KiteWreck(host, this.picture); this.fate = new KiteFates(host, this.picture); }
 
   reset(): void {
     this.restore();
     for (const c of CHANNELS) this.s[c].stop();
-    this.wreck.reset(); this.picture.ready = false;
+    this.wreck.reset(); this.fate.reset(); this.picture.ready = false;
     this.wasGrounded = true; this.fell = this.landForce = this.scrapeAge = this.edgeHeld = this.edgeOff = this.sandAge = this.sandWas = this.give[0] = this.give[1] = 0;
     this.landAge = this.shockAge = 9; this.flipAge = -1; this.boardDropAge = 0; this.flightAge = 0;
     this.press = null; this.pressOver = false; this.pressFall = 0;
   }
-  restore(): void { this.wreck.restore(); this.puppet?.restore(); }
+  restore(): void { this.wreck.restore(); this.fate.restore(); this.puppet?.restore(); }
   /** The run is over. False if there is nothing of his to play it with. */
   end(kind: KiteFatal, side: number, velocity: THREE.Vector3, origin?: THREE.Vector3): boolean {
     return this.on && !!this.puppet && this.wreck.begin(this.puppet, kind, side, velocity, origin ?? null);
   }
+  /** A fight has done for him, and has an end of its own for that. `middle` is the middle of the road he comes down on. */
+  finish(kind: KiteFate, side: number, velocity: THREE.Vector3, middle: THREE.Vector3): boolean {
+    return this.on && !!this.puppet && this.fate.begin(this.puppet, kind, side, velocity, middle);
+  }
   /** Nothing left of any beat: he is drawn exactly as the game posed him. */
-  get still(): boolean { return this.flipAge < 0 && !this.wreck.active && CHANNELS.every(c => this.s[c].x === 0 && this.s[c].v === 0); }
-  get diagnostics() { return { still: this.still, wreck: this.wreck.diagnostics, ...Object.fromEntries(CHANNELS.map(c => [c, this.s[c].x])) }; }
+  get still(): boolean { return this.flipAge < 0 && !this.wreck.active && !this.fate.active && CHANNELS.every(c => this.s[c].x === 0 && this.s[c].v === 0); }
+  get diagnostics() { return { still: this.still, wreck: this.wreck.diagnostics, fate: this.fate.active ? this.fate.kind : null, ...Object.fromEntries(CHANNELS.map(c => [c, this.s[c].x])) }; }
 
   present(f: KiteStageFrame): void {
     if (!this.on) return;
@@ -154,7 +160,7 @@ export class KiteStage {
     if (!root) return;
     if (this.puppet?.body !== root) this.puppet = new KitePuppet(root);
     const p = this.puppet;
-    if (f.mode === 'dead') { if (this.wreck.active) this.wreck.present(f, p); return; }
+    if (f.mode === 'dead') { if (this.fate.active) this.fate.present(f, p); else if (this.wreck.active) this.wreck.present(f, p); return; }
     this.feel(f);
     const moving = this.settle(f);
     if (f.mode === 'foot') this.dismount(f, p);
@@ -214,6 +220,9 @@ export class KiteStage {
   private settle(f: KiteStageFrame): boolean {
     const w = this.want, d = this.host.drama;
     for (const c of CHANNELS) w[c] = 0;
+    // (once round the kite is no turn at all: his body, his legs and the deck after them come out of it as they went in)
+    const round = Math.round(this.s.swing.x / TAU) * TAU;
+    if (round) for (const c of ['swing', 'legSwing', 'deckSwing'] as const) this.s[c].x -= round;
     if (f.mode === 'tow') {
       if (this.host.swing.active) this.swinging(f);
       else {
@@ -388,12 +397,14 @@ export class KiteStage {
    * after them, come round late. */
   private swinging(f: KiteStageFrame): void {
     const w = this.want, g = this.host.swing, brace = smooth((17 - f.flight) / 12) * (f.flight > 0 ? 1 : 0);
-    const end = smooth((Math.abs(g.angle) - .45) / .4) * (1 - smooth((Math.abs(g.spin) - .25) / .9));
+    // (under a free swing he may be anywhere round it, and hangs along the line wherever that is)
+    const at = g.free ? g.angle - Math.round(g.angle / TAU) * TAU : g.angle;
+    const end = smooth((Math.abs(at) - .45) / .4) * (1 - smooth((Math.abs(g.spin) - .25) / .9));
     w.fly = 1; w.tuck = Math.max(g.lift * .92, brace * .34) * (1 - end * .4); w.reach = end * (1 - g.lift) * (1 - brace);
-    w.swing = -g.angle * .82; w.legSwing = this.s.swing.x - g.spin * .16; w.deckSwing = this.s.legSwing.x;
+    w.swing = g.free ? -at + Math.round((this.s.swing.x + at) / TAU) * TAU : -g.angle * .82; w.legSwing = this.s.swing.x - g.spin * .16; w.deckSwing = this.s.legSwing.x;
     w.trail = .16 + .010 * f.speed - .30 * brace - .16 * g.lift; w.legTrail = this.s.trail.x + .16 + .006 * f.speed - .42 * brace - .20 * g.lift;
     const breath = Math.sin(this.flightAge * TAU * .55);
-    w.slew += .16 * breath; w.nose += -.05 + .06 * breath - .10 * brace; w.twist += -.18 * THREE.MathUtils.clamp(g.spin, -1.4, 1.4); w.look += .30 * THREE.MathUtils.clamp(g.angle * 1.2, -1, 1);
+    w.slew += .16 * breath; w.nose += -.05 + .06 * breath - .10 * brace; w.twist += -.18 * THREE.MathUtils.clamp(g.spin, -1.4, 1.4); w.look += .30 * THREE.MathUtils.clamp(at * 1.2, -1, 1);
     w.nod += .20 * brace; w.torso += .9 * w.reach - .8 * g.lift + .1 * breath; w.arm0 += .75 * w.reach + .25 - .3 * g.lift; w.arm1 += .75 * w.reach + .25 - .3 * g.lift; w.legs += .8 * w.reach;
     // A wall coming at him: his feet go to it first.
     const side = Math.sign(f.lateral), pace = Math.abs(f.lateral);
@@ -551,7 +562,7 @@ export class KiteStage {
     if (fly > 0) {
       const above = new THREE.Vector3(0, 1, 0).applyQuaternion(this.turned(f, over + s.lean.x * .3, ahead * .5, 0, this.t1));
       barAt.lerp(this.c.copy(now).addScaledVector(above, .67 + .08 * s.reach.x - .12 * Math.max(0, tuck)).addScaledVector(F, .43), fly);
-      barTurn.slerp(this.t2.copy(this.barTurn).premultiply(this.t1.setFromAxisAngle(F, over * .9)), fly);
+      barTurn.slerp(this.t2.copy(this.barTurn).premultiply(this.t1.setFromAxisAngle(F, this.host.swing.free ? over : over * .9)), fly);
     }
     const open: [number, number] = [THREE.MathUtils.clamp(s.open0.x, 0, 1), THREE.MathUtils.clamp(s.open1.x, 0, 1)];
     this.reachBar(p, kite, barAt, barTurn, open);
@@ -560,7 +571,9 @@ export class KiteStage {
 
     // His head keeps its own level while the rest of him is thrown about under it.
     p.body.updateMatrixWorld(true);
-    const carried = p.turnOf(p.head), level = this.headTurn.clone().slerp(carried, .22 + .25 * fly);
+    // (upside down over the kite there is no level to keep)
+    const tipped = fly > 0 && this.host.swing.free ? .53 * fly * smooth((Math.abs(over) - 1.1) / .9) : 0;
+    const carried = p.turnOf(p.head), level = this.headTurn.clone().slerp(carried, .22 + .25 * fly + tipped);
     p.setTurn(p.head, level.premultiply(this.turned(f, 0, s.nod.x, s.look.x, this.t1)));
     p.body.updateMatrixWorld(true);
     this.pressSkull(f, p);
@@ -656,4 +669,295 @@ export class KiteStage {
   private landedFor = 0;
   private readonly mixed = Array.from({ length: 20 }, () => new THREE.Quaternion());
   private blend(a: KiteStance, b: KiteStance, u: number): KiteStance { a.forEach((q, i) => this.mixed[i].slerpQuaternions(q, b[i], u)); return this.mixed; }
+}
+
+// Whole figures again, his front to +Z and his crown up.
+const FATE_POSES = {
+  /** On the bar with a few thousand volts through him, and the other half of the same. */
+  stiff: kiteStance({ spine: [-.20, 0, 0], chest: [-.12, 0, 0], arms: [-2.70, 0, .42], elbows: [0, 0, 0], legs: [-.02, 0, .62], knees: [0, 0, 0], feet: [.85, 0, 0], neck: [-.25, 0, 0], head: [-.30, 0, .10] }),
+  stiffer: kiteStance({ spine: [.10, 0, 0], chest: [.06, 0, 0], arms: [-2.95, 0, .22], elbows: [0, 0, 0], legs: [-.34, 0, .40], knees: [.16, 0, 0], feet: [.30, 0, 0], neck: [.05, 0, 0], head: [.05, 0, -.14] }),
+  /** Nobody at home. */
+  limp: kiteStance({ spine: [.34, 0, 0], chest: [.16, 0, 0], arms: [-2.55, 0, .55], elbows: [-.45, 0, 0], legs: [-.80, 0, .24], knees: [.85, 0, 0], feet: [.7, 0, 0], neck: [.35, 0, 0], head: [.30, 0, .12] }),
+  heap: kiteStance({ spine: [.70, 0, 0], chest: [.42, 0, 0], arms: [-.75, 0, .62], elbows: [-.35, 0, 0], legs: [-1.75, 0, .52], knees: [2.05, 0, 0], feet: [.1, 0, 0], neck: [.45, 0, 0], head: [.30, 0, .15] }),
+  sack: kiteStance({ spine: [-.05, 0, .06], chest: [-.04, 0, .05], rArm: [.05, 0, -2.10], rElbow: [-.55, 0, 0], lArm: [.10, 0, 1.15], lElbow: [-.30, 0, 0], rLeg: [-.85, 0, -.30], rKnee: [1.45, 0, 0], rFoot: [.2, 0, 0], lLeg: [-.06, 0, .26], lKnee: [.12, 0, 0], lFoot: [.6, 0, 0], neck: [-.1, .25, 0], head: [-.05, .55, 0] }),
+  /** Bent round what hit him; then head over heels. */
+  fold: kiteStance({ spine: [.70, 0, 0], chest: [.45, 0, 0], arms: [-1.45, 0, .30], elbows: [-.15, 0, 0], legs: [-1.25, 0, .22], knees: [.35, 0, 0], neck: [.3, 0, 0], head: [.2, 0, 0] }),
+  flail: kiteStance({ spine: [-.12, 0, 0], arms: [-.2, 0, 1.85], elbows: [-.35, 0, 0], legs: [-.55, 0, .78], knees: [.55, 0, 0], feet: [.4, 0, 0], neck: [-.2, 0, 0], head: [-.2, 0, 0] }),
+  /** Set down in the road like a bear on a shelf. */
+  sat: kiteStance({ spine: [.18, 0, 0], chest: [.14, 0, 0], arms: [.30, 0, .52], elbows: [-.20, 0, 0], legs: [-1.46, 0, .46], knees: [.12, 0, 0], feet: [.10, 0, 0], neck: [.12, 0, 0], head: [.10, 0, 0] }),
+  jarred: kiteStance({ spine: [.34, 0, 0], chest: [.25, 0, 0], arms: [-.35, 0, 1.55], elbows: [-.95, 0, 0], legs: [-1.66, 0, .56], knees: [.10, 0, 0], feet: [-.25, 0, 0], neck: [.05, 0, 0] }),
+  /** Both hands to it: what is this? */
+  feels: kiteStance({ spine: [.12, 0, 0], chest: [.10, 0, 0], arms: [-1.62, 0, .72], elbows: [-1.62, 0, 0], legs: [-1.46, 0, .46], knees: [.14, 0, 0], feet: [.12, 0, 0], neck: [.05, 0, 0] }),
+  /** Cut out of card. */
+  flat: kiteStance({ arms: [0, 0, 1.62], elbows: [0, 0, -.10], wrists: [0, 0, .1], legs: [0, .35, .40], knees: [0, 0, 0], feet: [.75, .3, 0] }),
+  says: kiteStance({ rArm: [-1.45, 0, -.55], rElbow: [-.35, 0, 0], lArm: [0, 0, 1.62], legs: [0, .35, .40], feet: [.75, .3, 0], neck: [.25, 0, 0], head: [.25, 0, 0] }),
+} satisfies Record<string, KiteStance>;
+/** Whoever has asked for less to move is shown his bones, and they do not flicker. */
+const CALM = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+/** How much nearer the lens than the middle of the stage he comes to rest (m). */
+const NEAR = 1.3;
+/** All of him white; his bones, and the rest of him a shadow round them; what is left when it has gone out. */
+type Look = 'white' | 'bones' | 'soot';
+
+/**
+ * WHAT A FIGHT ENDS HIM WITH. Three ways to go, and each is told from start to finish: he does not lie where some physics has left him, for
+ * there is a lens down there that waits for him, and somebody who comes to dance over him. So he comes down in the middle of the road and in
+ * front of it, whatever he was hanging over, always in the same time.
+ *
+ * It starts from the last picture of him alive, as `KiteWreck` does, and like that it is only a picture. But it says where he is as well
+ * (`carry`): the lens and the stage go by that, and they are to run out along the road and not to stop dead with him.
+ */
+export class KiteFates {
+  active = false; kind: KiteFate = 'shock';
+  private t = 0; private side = 1;
+  private readonly F = new THREE.Vector3(0, 0, -1); private readonly R = new THREE.Vector3(1, 0, 0); private readonly B = new THREE.Vector3(0, 0, 1);
+  // Where the run ended, the middle of the road there, and how fast it was; how far it has come since, and how far off the middle he was.
+  private readonly from = new THREE.Vector3(); private readonly middle = new THREE.Vector3(); private carried = 0; private pace = 0; private run = 0; private runFor = 0; private off = 0; private road = 0;
+  // His hips, how he is turned, and both as they were when it had him.
+  private readonly at = new THREE.Vector3(); private readonly turn = new THREE.Quaternion(); private readonly rel = new THREE.Vector3(); private high = 0;
+  private readonly crown = new THREE.Vector3(); private readonly front = new THREE.Vector3(); private readonly turn0 = new THREE.Quaternion(); private readonly bar0 = new THREE.Quaternion();
+  private readonly turns = KITE_JOINTS.map(() => new THREE.Quaternion()); private readonly rates = KITE_JOINTS.map(() => new THREE.Vector3());
+  private readonly own = KITE_JOINTS.map(() => new THREE.Vector3()); private readonly homes = KITE_JOINTS.map(() => new THREE.Vector3());
+  private goal: KiteStance = FATE_POSES.stiff; private rate = 20; private damping = .6;
+  private readonly torso = new KiteSpring(30, .34); private readonly arms = [new KiteSpring(26, .4), new KiteSpring(26, .4)] as const; private readonly legs = [new KiteSpring(26, .4), new KiteSpring(26, .4)] as const; private readonly skull = new KiteSpring(30, .30);
+  private long = { torso: 0, arms: 0, legs: 0, skull: 0 };
+  private held = false; private dangles = false; private length = 0; private readonly barV = new THREE.Vector3(); private readonly bar = new THREE.Vector3(); private readonly barTurn = new THREE.Quaternion(); private readonly kiteFrom = new THREE.Vector3(); private readonly hipsFrom = new THREE.Vector3();
+  private readonly palms = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  /** What he is painted with, and which of it is bone. */
+  private readonly paint = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; glow: THREE.Color; bone: boolean }>(); private painted = false;
+  private readonly a = new THREE.Vector3(); private readonly b = new THREE.Vector3(); private readonly c = new THREE.Vector3(); private readonly q = new THREE.Quaternion(); private readonly q2 = new THREE.Quaternion();
+
+  constructor(private readonly host: KiteStageHost, private readonly picture: KitePicture) {}
+
+  reset(): void { this.restore(); this.active = false; }
+  /** Before he is put back himself. */
+  restore(): void {
+    if (!this.painted) return;
+    this.painted = false; for (const [m, was] of this.paint) { m.color.copy(was.color); m.emissive.copy(was.glow); }
+  }
+
+  /** (called between two pictures: the rider is as the game has him) */
+  begin(rider: KitePuppet, kind: KiteFate, side: number, velocity: THREE.Vector3, middle: THREE.Vector3): boolean {
+    const p = this.picture, kite = this.host.kite(), own = this.host.homes();
+    if (!p.ready || !kite) return false;
+    rider.joints.forEach((node, i) => this.own[i].copy(own.get(node) ?? node.position));
+    this.active = true; this.kind = kind; this.side = side || 1; this.t = this.carried = 0;
+    this.F.copy(p.forward); this.R.copy(p.right); this.B.copy(this.F).negate();
+    this.at.copy(p.hipsAt); this.hipsFrom.copy(p.hipsAt); this.high = p.hipsAt.y; this.turn.copy(p.bodyTurn); this.turn0.copy(p.bodyTurn); this.bar0.copy(p.barTurn);
+    p.turns.forEach((q, i) => { this.turns[i].copy(q); this.rates[i].set(0, 0, 0); this.homes[i].copy(p.places[i]); });
+    for (const s of [this.torso, ...this.arms, ...this.legs, this.skull]) s.stop();
+    this.long = { torso: 0, arms: 0, legs: 0, skull: 0 };
+    this.held = true; this.dangles = !kite.sail.visible; this.bar.copy(p.barAt); this.barTurn.copy(p.barTurn); this.kiteFrom.copy(kite.root.position);
+    // (a bale stops him where he is. What gets him in the air has his way on it still to run out)
+    this.pace = Math.max(0, velocity.dot(this.F)); this.runFor = kind === 'bale' ? .16 : kind === 'shock' ? KITE_FATE.dropped : KITE_FATE.seated; this.road = middle.y; this.middle.copy(middle); this.run = 0;
+    this.paint.clear();
+    rider.body.traverse(o => {
+      const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
+      for (const one of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const m = one as THREE.MeshStandardMaterial; if (!m.emissive || !m.color || rider.board && this.within(o, rider.board)) continue;
+        this.paint.set(m, { color: m.color.clone(), glow: m.emissive.clone(), bone: /bone|head|hand-surface/.test(o.name) });
+      }
+    });
+    return true;
+  }
+  private within(o: THREE.Object3D, root: THREE.Object3D): boolean { for (let n: THREE.Object3D | null = o; n; n = n.parent) if (n === root) return true; return false; }
+
+  /** Where the run is a step further on: out along the road and in to the middle of it, and down on it. Says how fast that still goes. */
+  carry(dt: number, pos: THREE.Vector3): number {
+    if (!this.run) { this.from.copy(pos); this.off = this.a.copy(pos).sub(this.middle).dot(this.R); }
+    this.run += dt; const left = Math.max(0, 1 - this.run / this.runFor), k = smooth(this.run / (this.kind === 'bale' ? .3 : this.runFor));
+    this.carried += this.pace * left * dt;
+    pos.copy(this.from).addScaledVector(this.F, this.carried).addScaledVector(this.R, -this.off * k); pos.y = THREE.MathUtils.lerp(this.from.y, this.road, k);
+    return this.pace * left;
+  }
+
+  present(f: KiteStageFrame, p: KitePuppet): void {
+    if (this.t === 0) this.rel.copy(this.at).sub(f.pos);
+    this.t += f.dt; p.save();
+    this[this.kind](f, p);
+    p.body.updateMatrixWorld(true); this.host.gloves();
+    const kite = this.host.kite();
+    if (kite) { if (!this.held && this.dangles) kite.dangle(this.bar, this.barTurn, this.barV, this.length, f.dt); kite.root.visible = this.held || this.dangles || kite.flyingAway; }
+  }
+  /** Is this the step on which it is that late? */
+  private now(at: number, dt: number): boolean { return this.t >= at && this.t - dt < at; }
+
+  // ------------------------------------------------------------------------------------------------ his body
+
+  private go(pose: KiteStance, rate: number, damping = .6): void { this.goal = pose; this.rate = rate; this.damping = damping; }
+  /** Every joint a step nearer the pose, and every segment to its length; and he is put where he has got to. */
+  private figure(dt: number, p: KitePuppet): void {
+    const h = dt / 2, w = this.c;
+    for (let i = 0; i < this.turns.length; i++) {
+      const cur = this.turns[i], rate = this.rates[i], k = this.rate * (i > 7 && (i - 8) % 3 > 0 ? .86 : 1);
+      for (let n = 0; n < 2; n++) {
+        const e = this.q.copy(this.goal[i]).multiply(this.q2.copy(cur).invert()); if (e.w < 0) e.set(-e.x, -e.y, -e.z, -e.w);
+        const sine = Math.hypot(e.x, e.y, e.z), angle = 2 * Math.atan2(sine, e.w);
+        rate.addScaledVector(w.set(e.x, e.y, e.z).multiplyScalar(sine > 1e-6 ? angle / sine : 2), k * k * h).multiplyScalar(Math.max(0, 1 - 2 * this.damping * k * h)).clampLength(0, 34);
+        const speed = rate.length(); if (speed > 1e-5) cur.premultiply(this.q.setFromAxisAngle(w.copy(rate).divideScalar(speed), speed * h)).normalize();
+      }
+    }
+    // (what the ride had made of his proportions is let go of in the first moments)
+    const l = this.long, ease = Math.exp(-14 * this.t); this.homes.forEach((home, i) => home.lerpVectors(this.own[i], this.picture.places[i], ease));
+    this.torso.to(l.torso, dt); this.skull.to(l.skull, dt); for (const i of [0, 1]) { this.arms[i].to(l.arms, dt); this.legs[i].to(l.legs, dt); }
+    const part = (s: KiteSpring): number => THREE.MathUtils.clamp(s.x, -1.3, 1.4);
+    p.pose(this.turns, this.homes, kiteDramaElasticity('kite-wreck', part(this.torso), [part(this.arms[0]), part(this.arms[1])], [part(this.legs[0]), part(this.legs[1])]));
+    p.rider.position.lerpVectors(p.riderHome, this.picture.riderAt, ease); p.rider.quaternion.identity().slerp(this.picture.riderTurn, ease);
+    const k = this.skull.x; if (k !== 0) p.squashHead(1 + .22 * k, 1 + .14 * k, 1 - .42 * k);
+    p.setTurn(p.body, this.turn); p.standHips(this.at);
+  }
+  private bear(front: THREE.Vector3, crown: THREE.Vector3, rate: number, dt: number): void { this.turn.slerp(KitePuppet.facing(front, crown, this.q), 1 - Math.exp(-rate * dt)).normalize(); }
+  /** Hands and feet out of the road, and his head if he is lying on it. */
+  private clear(p: KitePuppet, head: boolean): void {
+    for (const limb of [...p.arms, ...p.legs]) { const at = limb.tip.getWorldPosition(new THREE.Vector3()); if (at.y < this.road + .45) p.keepOut(limb, UP, at.setY(this.road)); }
+    if (head) p.headOut(UP, p.skull.getWorldPosition(new THREE.Vector3()).setY(this.road), 1);
+  }
+  /** The bar goes where he takes it, no further than his arms are long, and his hands are on it. */
+  private hang(p: KitePuppet, toward: THREE.Vector3, turn: THREE.Quaternion, dt: number, rate: number): void {
+    const kite = this.host.kite(); if (!kite) return;
+    if (!this.dangles) { kite.root.position.copy(this.kiteFrom).add(this.a.copy(this.at).sub(this.hipsFrom)); kite.root.updateMatrixWorld(true); }
+    const ease = 1 - Math.exp(-rate * dt); this.bar.lerp(toward, ease); this.barTurn.slerp(turn, ease);
+    for (let pass = 0; pass < 3; pass++) for (const i of [0, 1]) {
+      kite.placeBar(this.bar, this.barTurn);
+      const from = this.a.setFromMatrixPosition(p.arms[i].root.matrixWorld), to = kite.gripPoint(i, this.b).sub(from), far = to.length() - p.length(p.arms[i], p.arms[i].tip) * .99;
+      if (far > 0) this.bar.addScaledVector(to.normalize(), -far);
+    }
+    const arms = p.arms.map(a => ({ root: a.root, mid: a.mid, end: a.end, grip: a.tip })) as unknown as Parameters<KiteTowVisual['hold']>[2];
+    kite.hold(this.bar, this.barTurn, arms, [0, 0], this.palms);
+    for (const i of [0, 1]) this.host.grip(i);
+    // (he lets go of it from just how he had it)
+    for (let i = 8; i < 14; i++) this.turns[i].copy(p.joints[i].quaternion);
+  }
+  private letGo(volume: number): void {
+    if (!this.held) return;
+    this.held = false; if (!this.dangles) this.host.kite()?.beginFlyaway(); else { this.length = this.host.kite()!.reach(this.bar); this.barV.set(0, 0, 0); }
+    this.host.sound('woosh', volume, 1.2);
+  }
+  private thump(volume: number, count: number, strength: number, pitch = 1): void { this.host.puff('dustLandHeavy', this.a.copy(this.at).setY(this.road + .05), count, strength); this.host.sound('bodySlam', volume, pitch); }
+  /** What he is seen by. (It is his own paint, turned up or down: nothing is put on him, and nothing is made for it.) */
+  private look(as: Look, k = 1): void {
+    this.painted = true;
+    for (const [m, { color, glow, bone }] of this.paint) {
+      if (as === 'soot') { m.color.copy(color).multiplyScalar(THREE.MathUtils.lerp(1, bone ? .30 : .22, k)); m.emissive.copy(glow); }
+      else if (as === 'white' || bone) { m.color.copy(color); m.emissive.setRGB(.80 * k, .92 * k, 1.1 * k); }
+      else { m.color.copy(color).multiplyScalar(.03); m.emissive.setRGB(.030, .022, .11); }
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------- how it happens
+
+  /** Across from where it had him to where he is to lie, `k` of the way (0..1); `x` and `z` are how far that is from the middle of the lens, to the right and ahead. */
+  private across(f: KiteStageFrame, k: number, x: number, z: number): void {
+    const y = this.at.y; this.at.copy(f.pos).addScaledVector(this.R, THREE.MathUtils.lerp(this.rel.dot(this.R), x, k)).addScaledVector(this.F, THREE.MathUtils.lerp(this.rel.dot(this.F), z, k)); this.at.y = y;
+  }
+
+  /** SHOCK. Stiff as a board on the bar, turned about to face us, there and not there; and then somebody drops a sack. */
+  private shock(f: KiteStageFrame, p: KitePuppet): void {
+    const dt = f.dt, t = this.t, s = this.side, { held, dropped } = KITE_FATE, LOW = this.road + 3.7;
+    if (t <= dt * 1.5) {
+      this.host.throwBoard(this.a.copy(this.F).multiplyScalar(this.pace * .35).addScaledVector(this.R, s * 3.4).addScaledVector(UP, 3.5), this.b.copy(this.F).multiplyScalar(s * 9).addScaledVector(this.R, -5));
+      for (const l of [this.torso, ...this.arms, ...this.legs]) l.v = 26; this.host.sparks(22, 0xdff2ff, 1.6, this.at);
+    }
+    if (t < held) {
+      const beat = Math.floor(t * 60 / 2) % 2, wild = 1 - .35 * t / held, u = smooth(t / held);
+      this.go(beat ? FATE_POSES.stiff : FATE_POSES.stiffer, 62, .55); this.long = { torso: beat ? 1 : .2, arms: beat ? .9 : .4, legs: beat ? 1 : .3, skull: beat ? -.5 : .2 };
+      this.across(f, smooth(t / dropped), -s * .5, -NEAR); this.at.y = THREE.MathUtils.lerp(this.high, LOW, u);
+      // (it is in all of him at once, and every way)
+      this.at.addScaledVector(this.R, Math.sin(t * 167) * .055 * wild).addScaledVector(UP, Math.sin(t * 211 + 1) * .045 * wild);
+      const about = Math.PI * .94 * smooth(t / .13), upright = smooth(t / held);
+      this.crown.set(0, 1, 0).applyQuaternion(this.turn0).lerp(UP, upright).addScaledVector(this.R, Math.sin(t * 143) * .07 * wild).normalize();
+      this.front.set(0, 0, 1).applyQuaternion(this.turn0).setY(0).applyAxisAngle(UP, s * about); if (this.front.lengthSq() < .05) this.front.copy(this.B);
+      this.bear(this.front, this.crown, 60, dt); this.figure(dt, p);
+      this.hang(p, this.a.copy(this.at).addScaledVector(this.crown, 2.1).clone(), this.q.setFromAxisAngle(UP, s * about).multiply(this.bar0).clone(), dt, 60);
+      // Himself, his bones, himself, a flash.
+      const show = CALM?.matches ? 1 : Math.floor(t * 60 / 3) % 4; if (show === 1 || show === 3) this.look(show === 1 || t < .1 ? 'bones' : 'white'); else if (t < .06) this.look('white');
+      if (Math.floor(t * 60) % 4 === 0) this.host.sparks(3, 0xdff2ff, 1.8, this.a.setFromMatrixPosition(p.joints[[5, 10, 13, 16, 19][Math.floor(t * 15) % 5]].matrixWorld));
+      return;
+    }
+    if (this.now(held, dt)) { this.letGo(.6); for (const l of [this.torso, ...this.arms, ...this.legs]) l.v = -16; }
+    this.look('soot', smooth((t - held) / .12)); if (t < held + .10) this.look('white', .55 * (1 - (t - held) / .10));
+    if (t < dropped) {
+      const u = (t - held) / (dropped - held);
+      this.go(FATE_POSES.limp, 12, .5); this.long = { torso: .35, arms: .45, legs: .3, skull: 0 };
+      this.across(f, smooth(t / dropped), -s * .5, -NEAR); this.at.y = THREE.MathUtils.lerp(LOW, this.road + .62, u * u);
+      this.bear(this.front.copy(this.B).addScaledVector(this.R, s * .35), this.crown.copy(UP).addScaledVector(this.R, -s * .16 * u), 8, dt); this.figure(dt, p);
+      return;
+    }
+    // Down on his feet, which are of no use to him; so on his seat, and over on his back, across the picture.
+    if (this.now(dropped, dt)) { this.thump(.9, 9, 1.5, .85); this.torso.v = -30; for (const l of this.legs) l.v = -24; this.skull.v = 10; }
+    const since = t - dropped, sink = smooth(since / .09), over = smooth((since - .05) / .20) ** 1.4, a = over * Math.PI / 2;
+    this.go(over < .35 ? FATE_POSES.heap : FATE_POSES.sack, over < .35 ? 24 : 12, .52); this.long = { torso: over < .5 ? -.7 : 0, arms: 0, legs: over < .5 ? -.5 : 0, skull: 0 };
+    this.across(f, 1, -s * (.5 + .15 * over), -NEAR); this.at.y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(this.road + .62, this.road + .34, sink), this.road + .20, over) + .10 * Math.sin(Math.PI * THREE.MathUtils.clamp((since - .27) / .16, 0, 1));
+    this.bear(this.front.copy(this.B).addScaledVector(this.R, s * .35 * (1 - over)).multiplyScalar(Math.cos(a) + .30 * over).addScaledVector(UP, Math.sin(a)), this.crown.copy(UP).multiplyScalar(Math.cos(a)).addScaledVector(this.R, -s * (Math.sin(a) + .16 * (1 - over))), 40, dt);
+    if (this.now(dropped + .27, dt)) { this.thump(.55, 5, 1, 1.1); this.torso.v = -14; for (const i of [8, 11, 14, 17]) this.rates[i].x -= 9; }
+    // There is still some of it in him, and it goes out by the one leg.
+    for (const [at, hard] of [[dropped + .52, 17], [dropped + .60, 9], [dropped + 1.05, 10]]) if (this.now(at, dt)) { this.rates[14].x -= hard; this.rates[15].x -= hard * .8; this.rates[8].z -= hard * .4; this.host.sparks(7, 0xdff2ff, 1.4, this.a.setFromMatrixPosition(p.joints[16].matrixWorld)); }
+    this.figure(dt, p); this.clear(p, over > .6);
+  }
+
+  /** SMASHED. Clean off his lines and head over heels, down on his seat, and there he sits. And then the rest of it comes down. */
+  private smashed(f: KiteStageFrame, p: KitePuppet): void {
+    const dt = f.dt, t = this.t, s = this.side, { seated, hatted } = KITE_FATE, SEAT = this.road + .24;
+    if (t <= dt * 1.5) {
+      this.letGo(.7); this.torso.v = -30; this.skull.v = 26; this.host.sound('bodySlam', .9, 1); this.host.sound('crunch', .5, 1.2);
+      this.host.throwBoard(this.a.copy(this.F).multiplyScalar(this.pace * .4).addScaledVector(this.R, -s * 3).addScaledVector(UP, 3), this.b.copy(this.F).multiplyScalar(s * 11).addScaledVector(this.R, -7));
+    }
+    if (t < seated) {
+      const u = t / seated, fall = this.high - SEAT;
+      this.go(t < .09 ? FATE_POSES.fold : u < .82 ? FATE_POSES.flail : FATE_POSES.sat, t < .09 ? 34 : 17, .45); this.long = t < .09 ? { torso: -.6, arms: .4, legs: .4, skull: .5 } : { torso: .45, arms: .8, legs: .6, skull: 0 };
+      this.across(f, u, -s * .25, -NEAR); this.at.y = this.high - fall * u + (fall / 4 + .55) * 4 * u * (1 - u);
+      // (over and over the way he was hit, and about to face us on the way)
+      const goes = 1 - (1 - u) ** 1.35, facing = this.q.slerpQuaternions(this.turn0, KitePuppet.facing(this.front.copy(this.B).addScaledVector(this.R, s * .22), UP, this.q2), smooth(u * 1.1));
+      this.turn.copy(facing).premultiply(this.q2.setFromAxisAngle(this.a.copy(this.F).addScaledVector(this.R, .35 * s).normalize(), s * goes * TAU * (fall > 2.5 ? 2 : 1)));
+      this.figure(dt, p); if (u > .8) this.clear(p, false);
+      return;
+    }
+    const since = t - seated;
+    if (this.now(seated, dt)) { this.thump(.95, 9, 1.5, .9); this.torso.v = -34; this.skull.v = 12; for (const i of [14, 17]) this.rates[i].x -= 9; for (const i of [8, 11]) this.rates[i].x += 8; }
+    if (this.now(hatted, dt)) {
+      // It is a heavy thing, and all of him gives under it.
+      this.torso.v = -44; this.skull.v = 0; for (const i of [14, 17]) this.rates[i].x -= 13; for (const i of [15, 18]) this.rates[i].x += 6;
+      this.host.sound('crateBounce', .8, .62); this.host.sound('bouncyBounce', .5, .7); this.host.puff('dustLand', this.a.copy(this.at).setY(this.road + .05), 6, 1.1);
+    }
+    const hat = t - hatted, on = hat >= 0, feels = on && hat > .34 && hat < 1.02;
+    this.go(!on ? FATE_POSES.sat : hat < .13 ? FATE_POSES.jarred : feels ? FATE_POSES.feels : FATE_POSES.sat, !on ? 15 : hat < .13 ? 30 : 11, .46);
+    this.long = { torso: on ? hat < .1 ? -1 : -.12 : 0, arms: 0, legs: 0, skull: 0 };
+    // A hop on his seat, and then there is no more hop in him. Under the weight of it his head goes round after what is outside.
+    this.across(f, 1, -s * .25, -NEAR); this.at.y = SEAT + .20 * Math.sin(Math.PI * THREE.MathUtils.clamp(since / .20, 0, 1)) - .05 * beat(hat, .04, .06, .22);
+    const daze = on ? .16 * Math.sin(hat * 8.5) * Math.exp(-1.6 * hat) : .22 * Math.sin(since * 17) * Math.exp(-3 * since), slump = smooth((hat - 1.05) / .3);
+    this.bear(this.front.copy(this.B).addScaledVector(this.R, s * .22), this.crown.copy(UP).addScaledVector(this.R, daze).addScaledVector(this.B, -.10 + .10 * slump), 26, dt);
+    this.figure(dt, p);
+    if (on) {
+      const about = .62 * s * (beat(hat - .30, .14, .30, .46) - beat(hat - .64, .16, .36, .56)), tip = .10 * Math.sin(hat * 13) * Math.exp(-2.6 * hat) + .34 * slump;
+      p.turn(p.head, this.q.setFromAxisAngle(UP, about)); p.turn(p.joint('neck'), this.q.setFromAxisAngle(this.a.crossVectors(UP, this.front).normalize(), tip)); p.joint('neck').updateMatrixWorld(true);
+    }
+    this.clear(p, false);
+  }
+
+  /** BALE. It does not stop for him. He is under it and as flat as the road; he comes up off that all in one piece, like a rake that has been trodden on, stands there and
+   * hums, and goes over again. */
+  private bale(f: KiteStageFrame, p: KitePuppet): void {
+    const dt = f.dt, t = this.t, s = this.side, { rolled, peeled, flopped } = KITE_FATE;
+    if (t <= dt * 1.5) {
+      this.letGo(.7); this.host.sound('bodySlam', 1, .75); this.host.sound('crunch', .7, .85); this.host.puff('dustRing', this.a.copy(this.at).setY(this.road + .05), 3, 1.5);
+      this.host.throwBoard(this.a.copy(this.B).multiplyScalar(2).addScaledVector(this.R, -s * 6.5).addScaledVector(UP, 8.5), this.b.copy(this.R).multiplyScalar(-14).addScaledVector(UP, 5 * s));
+      this.torso.v = 20; for (const l of [...this.arms, ...this.legs]) l.v = 28; this.skull.v = 34;
+    }
+    // He lies with his heels to us, and it is his heels that he comes up on.
+    const HEEL = -2.35, LEG = 1.18, THIN = .12, down = smooth(t / .09), up = smooth((t - rolled) / (peeled - rolled)), back = THREE.MathUtils.clamp((t - (flopped - .24)) / .24, 0, 1) ** 2.2;
+    const hums = t > rolled ? Math.sin((t - rolled) * TAU * 5.2) * Math.exp(-1.7 * (t - rolled)) * (1 - back) : 0, lean = Math.PI / 2 * (1 - up + back) - .20 * Math.sin(Math.PI * THREE.MathUtils.clamp((t - peeled + .05) / .3, 0, 1)) + .22 * hums;
+    // (one hand is still for saying something, and then it is not)
+    const says = t > flopped + .34 && t < flopped + .74; this.go(says ? FATE_POSES.says : FATE_POSES.flat, says || t > flopped + .74 ? 13 : 34, .6); const flat = 1 - smooth((t - flopped - .16) / .2);
+    this.long = { torso: .55 * flat, arms: 1.1 * flat, legs: 1.0 * flat, skull: 1.35 * flat };
+    if (this.now(flopped, dt)) { this.thump(.8, 8, 1.3, 1.15); this.host.sound('crateBounce', .5, .7); for (const i of [8, 11, 14, 17]) this.rates[i].x -= 7; }
+    if (this.now(rolled, dt)) this.host.sound('bouncyBounce', .55, .8);
+    if (this.now(flopped + .18, dt)) { this.torso.v = -22; this.skull.v = -30; this.host.sound('bouncyBounce', .4, 1.25); }
+    this.crown.copy(UP).multiplyScalar(Math.cos(lean)).addScaledVector(this.F, Math.sin(lean)); this.front.copy(this.B).multiplyScalar(Math.cos(lean)).addScaledVector(UP, Math.sin(lean));
+    const heel = this.b.copy(f.pos).addScaledVector(this.F, HEEL).addScaledVector(this.R, -s * .3).setY(this.road + THIN), to = heel.addScaledVector(this.crown, LEG);
+    this.at.copy(f.pos).add(this.rel).lerp(to, down);
+    // (what is as thin as that hums from end to end)
+    this.front.addScaledVector(this.R, .85 * hums).normalize(); this.bear(this.front, this.crown, t < .09 ? 40 : 90, dt); this.figure(dt, p);
+    if (Math.abs(hums) > .02) { p.turn(p.chest, this.q.setFromAxisAngle(this.crown, -1.3 * hums)); p.turn(p.joint('neck'), this.q.setFromAxisAngle(this.R, .35 * hums)); p.chest.updateMatrixWorld(true); }
+    this.clear(p, lean > 1.2);
+  }
 }

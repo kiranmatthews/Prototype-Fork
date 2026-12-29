@@ -49,6 +49,7 @@ export class TorchFire {
   readonly sprites:THREE.Object3D[]=[];
   private readonly plumes:Plume[]=[];
   private readonly slots:Slot[]=[];
+  private readonly plumeOf=new Map<TorchBurner,number>();
   private readonly shown:Slot[]=[];
   private readonly batches:Batch[]=[];
   private readonly live:boolean[]=[];
@@ -74,7 +75,7 @@ export class TorchFire {
         const near=Math.min(Infinity,...uses[k].map(b=>b.group.position.distanceToSquared(burner.group.position)));
         if(near>best){best=near;plume=k;}
       }
-      uses[plume].push(burner);
+      uses[plume].push(burner);this.plumeOf.set(burner,plume);
       return plume;
     });
     burning.forEach((burner,i)=>{
@@ -166,7 +167,7 @@ export class TorchFire {
   }
 
   /** The light a torch casts now: 1 on average, within a tenth of it. */
-  light(index:number){return this.plumes[this.slots[index].plume].light;}
+  light(burner:TorchBurner){return this.plumes[this.plumeOf.get(burner)!].light;}
   get diagnostics(){return {torches:this.slots.length,seen:this.seen,plumes:this.live.filter(Boolean).length,draws:this.batches.filter(b=>b.mesh.visible).length};}
 
   dispose(){
