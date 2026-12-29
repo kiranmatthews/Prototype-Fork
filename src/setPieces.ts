@@ -37,7 +37,7 @@ export interface SetPieceCue {
   /** Breaks into the mesh's separate blocks, thrown at this speed in metres a second.
    * Together with `from`: once it has arrived, the next boulder to reach it breaks it. */
   burst?: number;
-  /** Out of sight until its cue. */
+  /** Out of sight until its cue. Defaults to true for a routed stone, false for a mesh. */
   hidden?: boolean;
   /** Out of sight once the move is over. */
   gone?: boolean;
@@ -87,7 +87,7 @@ export function validCue(value: unknown, rolling = false): value is SetPieceCue 
     cue.quake !== undefined && !finite(cue.quake, 0, 1) || cue.dust !== undefined && !finite(cue.dust, 0, 12) ||
     cue.hidden !== undefined && typeof cue.hidden !== 'boolean' || cue.gone !== undefined && typeof cue.gone !== 'boolean') return false;
   const motions = [cue.from, cue.to, cue.from ? undefined : cue.burst].filter(motion => motion !== undefined).length;
-  if (rolling) return motions === 0 && [cue.burst, cue.seconds, cue.ease, cue.gone, cue.shake, cue.hidden].every(field => field === undefined);
+  if (rolling) return motions === 0 && [cue.burst, cue.seconds, cue.ease, cue.gone, cue.shake].every(field => field === undefined);
   // A body that arrives stays: gone as well would leave a wall that nobody can see.
   if (cue.from && cue.gone) return false;
   return motions === 1 && (cue.from === undefined || validPose(cue.from)) && (cue.to === undefined || validPose(cue.to)) &&
@@ -379,7 +379,10 @@ export class SetPieces {
     }
     for (const stone of this.stones) {
       stone.phase = 'ready'; stone.time = stone.travelled = stone.speed = 0;
-      stone.stone.mesh.visible = false; stone.stone.box.makeEmpty(); stone.stone.speed = 0;
+      // A visible perch is a warning only. Keep its hitbox empty and
+      // exclude it from boulder triggers until the same mesh starts to roll.
+      stone.stone.mesh.visible = stone.cue.hidden === false;
+      stone.stone.box.makeEmpty(); stone.stone.speed = 0;
       this.place(stone);
     }
   }

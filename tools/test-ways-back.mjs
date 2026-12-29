@@ -2,8 +2,8 @@
 //
 //   node tools/test-ways-back.mjs        (part of npm run check:pier-pressure)
 //
-//   · A SPEED PAD with `boards` puts a runner on his board, and sends everybody the way its chevrons point. Without it a
-//     runner feels nothing of it and a rider is sped up the way he crosses it;
+//   · A SPEED PAD boosts a rider. With `boards` it redirects a returning rider along its chevrons.
+//     A runner crosses either strip on foot and can still mount by holding Jump with a direction.
 //   · A CHECKPOINT with `boards` brings him back on his board, standing. Without it he comes back on foot;
 //   · A RAMP that rises faster than a jumping rider still does is landed on, from wherever he jumps: never gone into;
 //   · A CARGO NET takes him again when he leaps along it from its near edge with the stick alone;
@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
-await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST }) => {
+await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST, TUNING, server }) => {
   const DT = CONST.fixedStep, made = []; stock.dispose(); p.competitionMode = false; p.endlessDeaths = true;
   const FLOOR = { t: 'platform', p: [0, -.5, -60], s: [40, 1, 200] };
   const build = (parts, floor = FLOOR) => {
@@ -32,16 +32,53 @@ await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST }) 
   const flat = () => (p.axisF.z * p.speed).toFixed(1);
 
   // ---- the pad --------------------------------------------------------------
+  const { Recorder, Replayer } = await server.ssrLoadModule('/src/replay.ts');
+  const recorder = new Recorder(), replay = new Replayer();
+  recorder.start('__lab');
+  recorder.record(makeInput());
+  const recorded = { ...recorder.export(), boardRulesPolicy: 6 };
   for (const boards of [true, false]) {
     const level = build([{ t: 'speedpad', p: [0, .06, -20], s: [6, .12, 5], yaw: 0, speed: 30, cycle: .6, ...(boards ? { boards } : {}) }]), said = boards ? 'a pad with `boards`' : 'a pad without it';
     start(level, -8, { speed: 9 }); for (let i = 0; i < 160 && p.pos.z > -21; i++) step(level, { y: 1 });
-    if (boards) assert.ok(p.freeSkate && p.axisF.z * p.speed < -25, `${said} puts a runner on his board and sends him off (${p.freeSkate ? 'on it' : 'on foot'}, ${flat()} m/s)`);
-    else assert.ok(!p.freeSkate && Math.abs(p.speed) < 12, `${said} is nothing to a runner (${flat()} m/s)`);
+    assert.ok(p.groundHit?.speedPadId && !p.freeSkate && !p.grindBoostT && Math.abs(p.speed) < 12, `${said} leaves a runner alone (${flat()} m/s)`);
+    start(level, -20, { y: .07 });
+    for (let i = 0; i < 10; i++) step(level);
+    for (let i = 0; i < 20; i++) step(level, { jump: true });
+    assert.ok(!p.freeSkate && !p.skateChargeT, 'holding Jump without direction on a strip cannot call the board');
+    for (let i = 0; i < 50 && !p.freeSkate; i++) step(level, { jump: true, y: 1 });
+    assert.ok(p.freeSkate && p.skateChargeT >= TUNING.skateHoldTime, 'the usual hold puts the board down first');
+    step(level, { jump: true, y: 1 });
+    assert.ok(p.speed > 29 && p.grindBoostT > 0, `${said} boosts a deliberate mount (speed ${p.speed}, charge ${p.skateChargeT}, z ${p.pos.z}, board ${p.freeSkate})`);
+    if (boards) {
+      replay.begin(recorded);
+      try {
+        start(level, -8, { speed: 9 });
+        for (let i = 0; i < 160 && p.pos.z > -21; i++) step(level, { y: 1 });
+        assert.ok(p.freeSkate && p.axisF.z * p.speed < -25, 'the old recording keeps its automatic mount');
+      } finally { replay.end(); }
+    }
     start(level, -8, { board: true, speed: 12 }); for (let i = 0; i < 90 && p.pos.z > -21; i++) step(level);
     assert.ok(p.axisF.z * p.speed < -25, `${said} speeds a rider up (${flat()} m/s)`);
     start(level, -32, { board: true, speed: 8, way: 1 }); let turned = false; for (let i = 0; i < 120; i++) { step(level); turned ||= p.axisF.z * p.speed < -25; }
     assert.equal(turned, boards, `${said}, rolled over from its far side, ${boards ? 'turns him round' : 'speeds him up the way he goes'} (${flat()} m/s, z ${p.pos.z.toFixed(1)})`);
     assert.ok(p.freeSkate && !p.isBailing, '...and he is still on his board');
+  }
+
+  // A mark on the landing can govern ledge climbs, never the mount button.
+  {
+    const level = build([], { ...FLOOR, feetOnly: true });
+    for (const [x, y] of [[0, 1], [1, 0], [-.6, -.8]]) {
+      start(level, -8);
+      for (let i = 0; i < 25; i++) step(level, { x, y });
+      for (let i = 0; i < 90 && !p.freeSkate; i++) step(level, { x, y, jump: true });
+      assert.ok(p.freeSkate && p.skateChargeT >= TUNING.skateHoldTime && p.speed > 0, 'hold + direction mounts on marked ground');
+    }
+    replay.begin(recorded);
+    try {
+      start(level, -8);
+      for (let i = 0; i < 60; i++) step(level, { jump: true, y: 1 });
+      assert.ok(!p.freeSkate, 'on marked ground the V6 take stays on foot');
+    } finally { replay.end(); }
   }
 
   // ---- the checkpoint -------------------------------------------------------
@@ -83,6 +120,60 @@ await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST }) 
     }
     console.log(`PASS the net: it took him again ${caught} of ${caught} times`);
   }
+
+  // ---- over a cargo net ------------------------------------------------------
+  // Release while hanging. Check the actual crossing of the spar, not just
+  // the landing: a board clamber on the hidden lip can mask a bad jump.
+  let vaults = 0;
+  for (const yaw of [0, -40, -66, 54]) {
+    const a = yaw * Math.PI / 180, top = 6.4, out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+    const level = build([
+      { t: 'rigging', p: [0, top, 0], w: 8, len: top, yaw, amp: yaw && yaw !== -66 ? .074 : 0, speed: 1.4 },
+      { t: 'platform', p: out.clone().multiplyScalar(-5.21).setY(top - .25).toArray(), s: [14, .5, 10], yaw },
+    ], null);
+    const net = level.ladders[0];
+    function spring(board, depth, held, x, y) {
+      const from = net.feet(top - Math.max(1.55, depth), new THREE.Vector3());
+      start(level, from.z, { board, x: from.x, y: from.y });
+      level.syncLadders();
+      net.feet(top - Math.max(1.55, depth), p.pos);
+      p.prevPos.copy(p.pos);
+      p.state = 'air'; p.grounded = false; p.airFromSkate = board; p.vVel = -2;
+      for (let i = 0; i < 22; i++) step(level);
+      assert.equal(p.ladderGrip?.board, board, 'caught the web in the incoming mode');
+      for (let i = 0; i < 90 && p.pos.y < top - depth - .01; i++) step(level, { y: 1 });
+      for (let i = 0; i < held; i++) step(level, { jump: true, y: 1 });
+      step(level, { x, y });
+      assert.equal(p.state, 'air');
+      assert.equal(p.freeSkate, board);
+    }
+    for (const board of [false, true]) {
+      for (const [depth, held, x] of [[1.48, 3, 0], [1.88, 4, 0], [2.26, 24, -.29], [.57, 12, .23], [1.83, 13, .71], [1.83, 13, -.71], [2.27, 12, .71], [2.37, 12, .71], [1.74, 7, .78]]) {
+        const tag = JSON.stringify({ yaw, board, depth, held, x });
+        const diagonal = Math.abs(x) >= .71;
+        const y = Math.abs(x) === .71 ? .71 : Math.sqrt(1 - x * x);
+        spring(board, depth, held, x, y);
+        let crossing;
+        for (let i = 0; i < 60 && p.state === 'air'; i++) {
+          // Let the stick centre immediately on one of the taps.
+          step(level, diagonal ? { x, y } : { y: depth === 1.48 ? 0 : 1 });
+          if (p.pos.dot(out) < 0) crossing ??= p.pos.y - top;
+          assert.ok(!p.boardLedge, 'no clamber through the web ' + tag);
+        }
+        assert.ok(crossing > .14, 'feet clear the yard ' + tag + ' ' + crossing);
+        assert.ok(p.grounded && p.freeSkate === board && p.pos.dot(out) < -.45 && Math.abs(p.pos.y - top) < .02,
+          'land beyond the lip in the incoming mode ' + tag + ' ' + p.state + ' ' + p.pos.toArray());
+        vaults++;
+      }
+      spring(board, 3.4, 5, 0, 1);
+      for (let i = 0; i < 60 && p.state === 'air'; i++) step(level, { y: 1 });
+      assert.ok(p.heldLadder === net && p.ladderGrip.board === board && p.pos.y > top - 3.4, 'a low jump regains a higher hold');
+      spring(board, 1.48, 9, 0, -1);
+      for (let i = 0; i < 15; i++) step(level, { y: -1 });
+      assert.ok(p.state === 'air' && p.pos.dot(out) > 1, 'pulling back still jumps away');
+    }
+  }
+  console.log('PASS cargo nets: ' + vaults + ' jumps over flat and moving yards, higher catches and jumps away.');
 
   // ---- the lens -------------------------------------------------------------
   {

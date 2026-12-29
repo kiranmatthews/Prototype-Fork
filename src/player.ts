@@ -26,7 +26,7 @@ import { WallPlantBody, type WallAhead } from './wallPlantBody';
 import { legacyWallPlantPose, legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
-import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled } from './boardRulesPolicy';
+import { replayMountOverrides, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -562,6 +562,7 @@ const MESH_DECK_TRAVEL = new THREE.Vector3();
 const ROPE_LEAP_ENTRY_FRAME = 3;
 /** ...and for this long it faces as it hung: the step it lets go in still carries the rope's own travel. */
 const ROPE_LEAP_FACING_HOLD = 0.12;
+const YARD_CLEARANCE = .165; // brass hoop radius (.144) above the top grip (+.02)
 const RIGGING_AGAIN = 1.2; // m along a cargo net from where he let go of it, and it takes him again
 /** A body in the air puts its arms out for a rope it will have hold of within this many seconds; they go out
  * over `ROPE_REACH_OUT` seconds, and come back over `ROPE_REACH_BACK` if it is missed. */
@@ -1312,7 +1313,7 @@ interface GroundHit {
   speedPadSpeed?: number;
   speedPadHold?: number;
   speedPadId?: number;
-  speedPadBoards?: boolean; // it puts a runner on his board, and sends everybody the way it points
+  speedPadBoards?: boolean; // a directional boost for riders returning backwards from a loop
   speedPadYaw?: number;
   undersideThickness?: number;
 }
@@ -1332,7 +1333,7 @@ interface LedgeTop {
   receiverDrop?: number;
   /** The top belongs to a vert: its deck, behind its coping. */
   vert?: boolean;
-  /** Ground that no board is brought to (level.ts, feetOnly). */
+  /** A lip excluded from mounted clambers. This has no effect on push-off. */
   feetOnly?: boolean;
   /** A piece of the scenery with a cue (setPieces.ts): when it goes, so does the hold on it. */
   piece?: THREE.Object3D;
@@ -2699,6 +2700,7 @@ export class Player {
   private readonly rungTakeup = new RungTakeup();
   private releasedLadder: Ladder | null = null;
   private ladderHop: { up: boolean; requested: boolean } | null = null;
+  private netLeap: 'rise' | 'over' | null = null;
   private readonly releasedAt = new THREE.Vector3(); // where he let go of it
   private ladderReach: LadderLeap | null = null;
   private ladderLaunch: LadderPush | null = null;
@@ -3594,7 +3596,7 @@ export class Player {
   private treehouseBoardBlocked = false;
   private get boardMountBlocked(): boolean {
     return this.kiteReleased || this.treehouseBoardBlocked || this.runLevel?.lostBoard?.waiting === true ||
-      (!this.freeSkate && this.groundHit?.mesh?.userData.feetOnly === true);
+      (replayMountOverrides() && !this.freeSkate && this.groundHit?.mesh?.userData.feetOnly === true);
   }
   // Travel axes, latched across zone boundaries: the course usually runs
   // along -Z ('S'), but turned stretches run along +X ('E') / -X ('W').
@@ -6442,8 +6444,8 @@ export class Player {
 
   private applySpeedPad(): void {
     const hit = this.groundHit;
-    if (hit?.speedPadBoards && !this.freeSkate && this.state === 'ride' && this.grounded && !this.isBailing) {
-      // The way he runs is the way he rides.
+    // Only recorded V6 inputs rely on a strip placing the board under a runner.
+    if (replayMountOverrides() && hit?.speedPadBoards && !this.freeSkate && this.state === 'ride' && this.grounded && !this.isBailing) {
       const pace = Math.hypot(this.walkVelocity.x, this.walkVelocity.z);
       if (pace > 1) {
         this.axisF.set(this.walkVelocity.x / pace, 0, this.walkVelocity.z / pace);
@@ -7192,6 +7194,7 @@ export class Player {
     this.heldLine.drop();
     this.ladderGrip = this.releasedLadder = null;
     this.ladderHop = null;
+    this.netLeap = null;
     this.fitRungGrips(0);
     this.ladderReach = null;
     this.ladderLaunch = null;
@@ -8475,10 +8478,13 @@ export class Player {
       // immediately, or the same frame on the way down with a fresh Up.
       const above = this.releasedLadder && ladderReachEnabled() && this.releasedLadder.anchor.y - this.pos.y < .50;
       // (A cargo net is as wide as a room: whoever leaps along it from its near edge has it again as he comes down, with the stick alone.)
-      const net = this.releasedLadder?.rigging && !classic && !legacyNetCatchReplay() && this.vVel < 0 &&
+      const net = this.releasedLadder?.rigging && this.netLeap !== 'over' && !classic && !legacyNetCatchReplay() && this.vVel < 0 &&
         Math.abs((this.pos.x - this.releasedAt.x) * this.releasedLadder.right.x + (this.pos.z - this.releasedAt.z) * this.releasedLadder.right.z) > RIGGING_AGAIN;
       if (this.grounded || net || (this.ropeCoolT <= 0 && !above &&
-          (classic ? Math.abs(input.moveY) < .25 : input.moveY > .35 && this.vVel < 0))) this.releasedLadder = null;
+          (classic ? Math.abs(input.moveY) < .25 : input.moveY > .35 && this.vVel < 0))) {
+        this.releasedLadder = null;
+        this.netLeap = null;
+      }
       const active = classic ? !this.freeSkate && Math.abs(input.moveY) > .35 :
         (Math.abs(input.moveY) > .35 || this.state === 'air' && !this.grabbing && this.flipT <= 0) &&
         !(this.grounded && (input.jumpHeld || input.jumpPressed || input.jumpReleased)) &&
@@ -14902,6 +14908,23 @@ export class Player {
     // (there the wall glue + vertDrift own all motion, so vertDrift is the sole
     // coping-drift control and nothing zeroes the parked speed).
     let steering = false;
+    // Give the soles time to cover the stand-off from the web. On a
+    // marginal jump the whole crossing window is only a few frames.
+    // Use the same gravity-before-travel order as the vertical step.
+    const net = this.netLeap ? this.releasedLadder : null;
+    if (net && this.netLeap === 'rise' && this.pos.y >= net.anchor.y) {
+      const gravity = this.airFromSkate ? TUNING.boardRiseGravity : TUNING.riseGravity;
+      const speed = TUNING.walkSpeed * (this.airFromSkate ? .84 : 1);
+      // vVel already includes this tick's gravity. Project the remaining
+      // rising steps up to the first one able to span the stand-off.
+      const steps = Math.min(Math.ceil(LADDER.clearance / (speed * travelDt)),
+        Math.max(0, Math.ceil(this.vVel / (gravity * verticalDt))));
+      const soles = this.pos.y + steps * verticalDt * (this.vVel - .5 * gravity * verticalDt * (steps - 1));
+      if (soles >= net.anchor.y + YARD_CLEARANCE) {
+        this.netLeap = 'over';
+        if (this.airFromSkate) this.speed = speed;
+      }
+    }
     if (
       !this.ledgeDropLatch &&
       !rescueAirControl &&
@@ -14970,7 +14993,13 @@ export class Player {
         }
         if (this.releasedLadder && !this.doubleJumpAir && !this.airSpinGlideActive && ladderReachEnabled()) {
           const planar = !!this.ropeLineAxis(level);
-          if (planar || input.moveY > .35) {
+          if (net && this.rawInput.moveY > -.2 && ROPE_P.subVectors(this.pos, net.anchor).dot(net.out) > -1) {
+            // Steer across a turned yard in its own frame, with no
+            // through-motion until the soles can pass over the timber.
+            this.netJumpAxis(net, level, this.walkVelocity).multiplyScalar(forwardSpeed);
+            if (this.netLeap === 'rise') net.guideJump(this.pos, this.walkVelocity, travelDt, true);
+            this.speed = this.walkVelocity.dot(this.axisF);
+          } else if (!net && (planar || input.moveY > .35)) {
             this.releasedLadder.guideJump(this.pos, this.walkVelocity, travelDt, planar);
             this.speed = this.walkVelocity.dot(this.axisF);
           }
@@ -16588,6 +16617,7 @@ export class Player {
   private beginRopeHold(level: Level, rs: GrabLine | null, d: number, carryOnLadder = false): void {
     // Release skate control before attachment zeros the velocity. A swing
     // throws the deck on its own flight. A ladder carries it on the rider.
+    this.netLeap = null;
     this.detachBoardForTraversal(level, carryOnLadder);
     this.state = 'rope';
     this.activeBeltVel.set(0, 0, 0);
@@ -16735,6 +16765,40 @@ export class Player {
     return view.x * ladder.right.z - view.z * ladder.right.x < -.1 ? -stick : stick;
   }
 
+  /** Return the upward launch speed, or null to use the ordinary
+   * side/away leap. Only free, face-on cargo nets have a far bank. */
+  private netJumpSpeed(grip: LadderGrip | null, vy: number): number | null {
+    if (!grip?.ladder.rigging || grip.planar || !netVaultEnabled()) return null;
+    const { moveX, moveY } = this.rawInput;
+    if (moveY <= .35) return null;
+    // Leave room either side of a gamepad diagonal. A primarily
+    // sideways input still means jump along the face.
+    if (moveY < .75 * Math.abs(moveX)) return null;
+    const gravity = grip.board ? TUNING.boardRiseGravity : TUNING.riseGravity;
+    const rise = grip.ladder.anchor.y + YARD_CLEARANCE - this.pos.y;
+    // Below the last few rungs, Up can gain a higher hold. A diagonal
+    // is still a transfer to a neighbouring web.
+    if (vy * vy < 2 * gravity * rise) return Math.abs(moveX) < .3 ? vy : null;
+
+    // The integrator subtracts gravity before travel. Compensate its
+    // half-step of lost rise (about 10 cm) only on a vault that the
+    // charged arc already reaches. Keep the full-charge ceiling.
+    return Math.min(TUNING.jumpVelocity, vy + .5 * gravity * CONST.fixedStep);
+  }
+
+  /** Up climbs through the yard. On a diagonal the yaw of the web
+   * already accounts for part (sometimes all) of the requested turn. */
+  private netJumpAxis(net: Ladder, level: Level, axis: THREE.Vector3): THREE.Vector3 {
+    const { moveX, moveY } = this.rawInput;
+    const view = this.boardInputBasis(level);
+    const along = view.x * net.right.x + view.z * net.right.z;
+    const across = view.x * net.right.z - view.z * net.right.x;
+    const side = moveX * across;
+    const aimed = side + moveY * along;
+    const bias = THREE.MathUtils.clamp(aimed, Math.min(0, side), Math.max(0, side));
+    return axis.copy(net.out).negate().addScaledVector(net.right, bias).normalize();
+  }
+
   private stepLadder(grip: LadderGrip, dt: number, input: Input, level: Level): void {
     const from = Math.floor(grip.stride);
     const { ladder } = grip;
@@ -16825,7 +16889,9 @@ export class Player {
       : 0;
     const top = !jump && grip.pull >= 1;
     const along = top ? exitSide : side || (planar ? Math.sign(grip.approach) || -grip.leadingSide : 0);
-    if (along) {
+    if (jump && this.netLeap) {
+      this.netJumpAxis(ladder, level, this.axisF);
+    } else if (along) {
       this.axisF.copy(ladder.right).multiplyScalar(along);
       if (!planar && jump) {
         // A sideways leap follows the face to a neighbouring ladder.
@@ -16844,12 +16910,12 @@ export class Player {
     this.airFromSkate = this.airMomentum = !this.grounded;
     this.airGrav = 'board';
     this.rideNormal.set(0, 1, 0);
-    this.speed = jump ? (planar && !side ? 0 : TUNING.walkSpeed * (side ? .84 : .47)) : 0;
+    this.speed = jump && !this.netLeap && (!planar || side) ? TUNING.walkSpeed * (side ? .84 : .47) : 0;
     // As on a rail hop, holding the direction used to pick a neighbouring
     // ladder is travel. Releasing or reversing it enables a fresh spin.
     this.sideOnSpinLatch = jump && side && !planar ? Math.sign(this.rawInput.moveX) : 0;
     if (jump) {
-      if (side && !grip.legacy && this.rawInput.moveY > -.35 && this.axisF.dot(ladder.out) * this.speed <= 1.2)
+      if (side && !this.netLeap && !grip.legacy && this.rawInput.moveY > -.35 && this.axisF.dot(ladder.out) * this.speed <= 1.2)
         this.ladderBoard.crossing = ladderLeap(ladder, level.ladders, this.pos, side, this.vVel, this.speed);
       this.boardOllieAir = true;
       this.footJumpStudyLaunch = null;
@@ -16959,15 +17025,16 @@ export class Player {
   private ropeLeap(level: Level, rs: GrabLine | null): void {
     const grip = this.ladderGrip;
     const t = Math.min(1, this.chargeTimer / TUNING.jumpChargeTime);
-    const jumpV = TUNING.jumpMinVelocity + (TUNING.jumpVelocity - TUNING.jumpMinVelocity) * t;
-    // Keep the charged backflip into open air. When aiming across to
-    // another ladder, stay upright and lead the leap with a glove.
-    this.ladderReach = grip && !grip.board && !grip.legacy && this.rawInput.moveY > -.35
+    const charged = TUNING.jumpMinVelocity + (TUNING.jumpVelocity - TUNING.jumpMinVelocity) * t;
+    const upward = this.netJumpSpeed(grip, charged);
+    const jumpV = upward ?? charged;
+    this.netLeap = upward === null ? null : 'rise';
+    this.ladderReach = grip && !this.netLeap && !grip.board && !grip.legacy && this.rawInput.moveY > -.35
       ? ladderLeap(grip.ladder, level.ladders, this.pos, this.ladderAim(grip.ladder, level, this.rawInput.moveX), jumpV)
       : null;
     // A jump straight up the frame is a reach for a higher hold. Open
     // jumps can still loop all the way around before the landing.
-    const upFrame = grip && ladderReachEnabled() && this.rawInput.moveY > .35 && Math.abs(this.rawInput.moveX) < .3;
+    const upFrame = this.netLeap !== null || (grip && ladderReachEnabled() && this.rawInput.moveY > .35 && Math.abs(this.rawInput.moveX) < .3);
     const flips = !upFrame && !this.ladderReach && !grip?.board && unityRopeLeapFlips(t);
     if (rs) {
       level.ropeVelAt(rs, this.ropeD, ROPE_V);
@@ -19137,6 +19204,7 @@ export class Player {
     this.ropeObj = null;
     this.ladderGrip = this.releasedLadder = null;
     this.ladderHop = null;
+    this.netLeap = null;
     this.ledgeT = 0;
     this.ledgePiece = this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.ledgeClimbQueued = false;
@@ -29475,6 +29543,8 @@ export class Player {
   /** May a ledge be gone up with the board at all this step? (What the ledge itself must be is planBoardLedge's.) */
   private boardLedgeOpen(level: Level): boolean {
     if (this.boardLedge || this.boardLedgeCoolT > 0 || this.ledgeCoolT > 0) return false;
+    // The lip behind the web belongs to the net until the jump clears it.
+    if (this.releasedLadder && this.netLeap === 'rise') return false;
     if (this.kiteHolds(level) || level.ledgeGrabs === false || this.alwaysSkate || this.hubMode) return false;
     if (!this.freeSkate || this.isBailing || this.wallriding || this.vertAir || this.pipeHang || this.slamActive ||
         this.sliding || this.crawling || this.grabbing || this.grabPhase !== 'none' || this.manualing !== 0 ||

@@ -40,7 +40,7 @@ this one otherwise. An edit of this layout stays where it is.
 | 667 m | The Veil | A green gorge of falling water: a cargo net, a spring net and a ladder, and leaps through the falls between them. |
 | 762 m | The Gull Road | Boards pinned to a white cliff, 17 m over black rocks: a ladder at a gull's nest, two ropes, loose boards, a hole in the stone to run through. |
 | 1000 m | Banana Meadow | A breather. Planks or path, and the two change sides at a log. The bonus pad is here. |
-| 1122 m | The Flume | A pad puts him on the board at a run, and an old log flume takes him through a cleft, along the cliff's edge, over a broken stretch and through the hill. |
+| 1122 m | The Flume | Hold Jump and a direction to mount before the green pad. The old log flume takes him through a cleft, along the cliff's edge, over a broken stretch and through the hill. |
 | 1300 m | The Strand | Still on the board, down the beach: a wave that throws him, ollies, a rail. A rope over the channel takes him off it. |
 | 1434 m | The Boneyard | Up a whale's backbone, through her ribs, over the first jump of two presses, and out by her skull between her teeth. |
 | 1590 m | The Broken Galleon | Up her stern by a net, down through her decks, by rope over the open hold, out along the fallen mast. |
@@ -72,7 +72,7 @@ Measured while the level was built. All of it is how the game works today, not a
 - **Two ropes in a row** need 6 m between them, or half a swing between their phases: for half a second after he lets go,
   no rope within 1.7 m takes him.
 - **A pipe's lip works along the world's axes only,** so the way must run at a multiple of 90° there.
-- **A `speedpad` with `boards: true`** puts a runner on the board without stopping him.
+- **A `speedpad` with `boards: true`** turns a returning rider towards the chevrons. A runner stays on foot.
 - **Railings:** begin the wall he leans on a metre after the brink. Otherwise whoever hangs there cannot climb up.
 
 ## Tools
