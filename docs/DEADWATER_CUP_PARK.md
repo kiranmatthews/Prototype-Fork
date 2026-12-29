@@ -5,7 +5,8 @@ A pleasure pier that burnt years ago, and what its skaters have made of it. It h
 Map, in the MENU's level picker, or at `/?playtest&level=deadwater-cup-greybox`.
 
 It is a free-skate development park: no competition event, no campaign progress, no bonus room. The published park
-([Deadwater Cup](DEADWATER_CUP.md)) is untouched.
+([Deadwater Cup](DEADWATER_CUP.md)) is untouched. *Deadwater Park (Grey Box)*, which stands near it in the picker, is another level: the
+[downhill run](DEADWATER_PARK_GREYBOX.md).
 
 The park is code, not a JSON file: [`src/levels/deadwater-cup-park/`](../src/levels/deadwater-cup-park/park.ts), one file for each
 district, drawn with the [park kit](PARK_KIT.md). Its output is ordinary level data, so the level editor opens it.
@@ -42,28 +43,28 @@ has eight arms. From the start one counts nine. The ninth stands out of the sea 
 | Castle walls | 8.4 m | The walk round the castle |
 | Pier, promenade | 0 m | |
 | Bed of the kraken | −3 to −4.8 m | |
-| The pier's head | −2.8 to −7.6 m | It has gone down on its piles and leans towards the shore, like a stage |
+| The pier's head | −4.3 to −0.5 m | It has gone down on its piles and leans towards the shore, like a stage. The bowl under its dance floor: −7.6 m |
 | Landing stage, road below | −9.1 m | |
 | Sea | −10.4 m | |
 
 X is east and north is −Z. The origin lies at the root of the kraken's two longest arms.
 
-**It gets worse towards the sea.** South of z = 0 things only turn, swing and bite. From there to the Bite boards sag and the big things
-come down. Beyond it nothing is sound but the ply.
+**It gets worse towards the sea.** South of z = 0 it is only old, but for a singed carousel. North of it things are singed, then charred, and beyond the gap
+where the pier broke in two nothing is sound but the ply. (Loose boards and things that fall there are everywhere: the first barricade to burst stands five seconds after the start.)
 
 ## The districts
 
 | District | File | What stands there |
 |---|---|---|
-| **The hill** | `hill.ts`, `serpents-head.ts` | The crest with the start in the serpent's mouth, its tongue the first hill (13 m wide, 40°, TOO LATE painted on it). The lift hill on the serpent's back behind a barricade that says OUT OF ORDER. The Exit, two flights of stairs with one 90 m handrail, and COME AGAIN for whoever is too fast for its bend. The promenade with the skaters' camp. And the one ride that still turns: a wheel of eight tubs that lifts a rider from the promenade back up to the crest in 14 seconds |
+| **The hill** | `hill.ts`, `serpents-head.ts` | The crest with the start in the serpent's mouth, its tongue the first hill (13 m wide, 40°, TOO LATE painted on it). The lift hill on the serpent's back behind a barricade that says OUT OF ORDER. The Exit, two flights of stairs with one handrail of 72 m, and COME AGAIN for whoever is too fast for its bend. The promenade with the skaters' camp. And one of the three rides that still turn (the others are the carousel and Mrs Squid): a wheel of eight tubs that lifts a rider from the promenade back up to the crest in 14 seconds |
 | **The kraken** | `kraken.ts` | The pool: 912 m of lip, walls of 3 to 4.8 m, eyes that follow whoever rides by, a smirk with a gold tooth. Between the arms islands of deck: a giant's chess, a graveyard of boards, a scoreboard (BITE 41, US 9), a jump over the Bite |
-| **Low tide** | `below.ts` | The beach under the pier, the kraken's red belly overhead like a ship's hull. The sea wall as a quarter 6.6 m high, the road below, a banana train ground from its driver to its last car, a storm drain with cave paintings (NOTHING IN HERE), a bowl dug into the sand, half a ship, the landing stage with its blowhole |
+| **Low tide** | `below.ts` | The beach under the pier, the kraken's red belly overhead like a ship's hull. The sea wall as a quarter 6.6 m high, the road below, a banana train ground from its driver to its last car, a storm drain with cave paintings (NOTHING IN HERE), a bowl dug into the sand, half a ship, the landing stage with its blowhole. The Low Walk along the tide, whose four spans fall behind the rider. A grand piano on a rope over the road, which comes down in front of him and is a ramp. UP is sprayed on the sea wall where the stairs are |
 | **The Sea Circus** | `circus.ts`, `circus-cast.ts` | The finals: platform, roll-in, kicker, through a swinging hoop between two plaster dolphins, over a shark, on to a wall of 9.2 m under the judges' chairs. Stands with a painted audience, a gallery whose burnt half falls away behind the rider, the carousel |
-| **The Sea Serpent** | `serpent.ts` | The old coaster, 6 m wide with guard boards to grind: out over the sea across six rotten spans, through KEEP OUT into the ballroom, and home past the castle. The last train, still hanging on a burnt hill. The Skyway, one wire of 233 m from the start to the ship |
-| **The midway** | `midway.ts` | A leaning street of games in which the rider is the ball. A duck shoot to grind, a bridge over the kraken's arm, a street that sags, a house front that comes down over whoever stands before it, except on the painted cross. Behind it the Well, seven metres down, with a target to ride |
+| **The Sea Serpent** | `serpent.ts` | The old coaster, 6 m wide with guard boards to grind: out over the sea across six rotten spans, through KEEP OUT into the ballroom, and home past the castle. Under the rotten spans the low road, ply on oil drums, for whoever went through them. The last train, still hanging on a burnt hill. The Skyway, one wire of 233 m from the start to the ship |
+| **The midway** | `midway.ts` | A leaning street of games in which the rider is the ball. A duck shoot to grind, a bridge over the kraken's arm, a street that sags, a house front that comes down across it when somebody rides down the Exit, over whoever stands before it, except on the painted cross. Behind it the Well, seven metres down, with a target to ride |
 | **The Castle of Fear** | `castle.ts` | In over the tongue, past teeth that bite, into a round blue hall: up the Winding to the walls, through the red door, down a trapdoor marked SAFE, or down stairs that turn into a slide. The witch's tower that comes down across the street and is a way up from then on |
 | **The Bite** | `bite.ts` | Where the fire broke the pier in two: 28 m of water and five ways over it. The burnt wheel that falls across it and is a ring road from then on, the leap, the chute and the slab, rafts, a rope bridge that does not hold. Mrs Squid, who still turns |
-| **The pier's head** | `pierhead.ts` | The burnt ballroom: black ribs, half a plaster clam, a dance floor that gives way over a bowl of ply. The ninth arm comes down every fifteen seconds and is a road to the Flying Dutchman while it lies |
+| **The pier's head** | `pierhead.ts` | The burnt ballroom: black ribs, half a plaster clam, a dance floor that gives way over a bowl of ply. The ninth arm comes down every fifteen seconds and is a road to the Flying Dutchman while it lies: half a pipe down her deck, through the sea, and up her bow. The Twin, a wheel that fell years ago and is a ring road. The Circuit, which the skaters race on: out of the hall, round the Twin, behind the clam, round the mast and in again |
 | **The town** | `town.ts`, `props/town.ts` | The road behind the promenade, the coast on both sides, the horizon. It is only looked at; its ground takes whoever steps on it back |
 
 `props/` holds what stands in many places; each kind is built once at the end with all its places (`site.props.stand(LAMP, [x, y, z, faces, size])`).
@@ -73,10 +74,10 @@ which two districts meet.** Whoever moves one moves both sides.
 ## What gives way, moves and hurts
 
 The rules are in [PARK_KIT.md](PARK_KIT.md#what-gives-way-moves-and-hurts). In this park they follow one law: **read it before, be thrilled during, use
-it after.** Whatever falls is a line from then on. Whatever drops him drops him on to one.
+it after.** Almost everything that falls is a line from then on. Whatever drops him drops him on to one.
 
-- **Pale, crooked single boards will not hold.** At speed one is over them; slowly one goes through.
-- **What is going to come down leans, creaks or trembles first.** Four large things do: the house front, the witch's tower, the wheel over the Bite, and the last train.
+- **Pale, crooked single boards will not hold.** Every third of them drops out ahead of him. With X, or a hop at their edge, he is over the rest; slowly he goes through.
+- **What is going to come down leans, creaks or trembles first.** Five large things do: the house front, the witch's tower, the wheel over the Bite, the piano, and the last train.
 - **Hazards have a rhythm one can learn**: the castle's jaw (4.5 s), the ninth arm (15 s), the chandelier, the hoop, the diving bell, the blowholes.
 - Nobody dies of any of it. He is knocked off his board, thrown or dropped, and gets up where he can ride again.
 - All of it comes back by itself, in ghost green, when he is some way off. A new start puts everything back at once.
@@ -126,15 +127,16 @@ node tools/test-deadwater-cup-greybox.mjs --district bite
 node tools/test-deadwater-cup-greybox.mjs --breaks
 ```
 
-`--district all` rides every one of them. `--breaks` puts a rider on everything that gives way or moves and sees that he gets away from it. `--film out.json 1`
-writes the chase camera's view of the ridden lines, one every second.
+`--district all` rides every one of them. `--breaks` puts a rider on everything he can stand on that gives way or moves, sends him into everything that
+bursts, sees that he gets away from it, and names what it could not try (eyes, mostly). `--film out.json 1` writes the chase camera's view of the ridden lines,
+one every second.
 
-The check also measures the ground (cracks, holes, traps, trip wires, surfaces that flicker or are seen from behind), swims out of the sea at the beach and
-at the ruin, and fails when anything in the look is named after fire.
+The check also measures the ground (holes, traps, trip wires, surfaces that flicker or are seen from behind), swims out of the sea at the beach and
+at the ruin, and fails when anything in the look is named after fire. What it finds and is meant stands in its lists `MEANT`, `HANGS` and `TURNED`, with the reason.
 
 ## Good to know
 
-- The way back up is the wheel on the promenade, behind the start. The lift hill works too, for whoever is fast enough.
-- Whoever falls into the sea swims. The beach, slips of ply on both sides of the landing stage, the float, the ship's break and the bowl under the ballroom lead out of it.
+- The way back up is the wheel on the promenade, behind the start: ride or walk in under a tub, and it takes him up. The lift hill works too, by pushing alone.
+- Whoever falls into the sea swims. The beach, slips of ply on both sides of the landing stage, two planks up to the pier's head, the float and the ship's break lead out of it.
 - An edited copy is kept packed in the browser: this park's data is five million characters, and takes about a seventh of that.
 - The ninth arm, the jaw and the blowholes run by the level's clock, which begins at the start. A rider who drops in at once finds the arm lying when he gets there.

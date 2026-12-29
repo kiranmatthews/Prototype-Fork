@@ -1,4 +1,4 @@
-import { curve, flow, thinned, type Curve, type Point } from '../../../parkKit/curves';
+import { curve, type Curve, type Point } from '../../../parkKit/curves';
 import type { PutOptions, Stand, Zone } from '../../../parkKit/plan';
 import { ball, beam, block, cutout, disc, moved, movedLine, ring, type Move } from '../../../parkKit/shapes';
 import { surface, tube, turned, type Surface } from '../../../parkKit/surfaces';
@@ -193,33 +193,6 @@ export const TELESCOPE: Prop = z => {
   felt(z, 'Telescope', 'iron', block([.6, 2.2, .6]));
 };
 
-/** A litter bin (2.6 x 2 x 2.7 m): a cross-eyed fish that stands on its tail, its fins on its hips, and gapes at whoever comes by. It stops a rider. */
-export const BIN: Prop = z => {
-  const put = parts(z, 'Fish bin'), belly = (j: number, k: number): boolean => j < 4 && k < 3, mouth: Move = { turn: [66, 0, 0], at: [0, 1.5, .52] };
-  const body = [[.4, .2, .17, 0], [.72, .35, .32, .02], [1.12, .61, .56, .03], [1.55, .73, .63, .01], [1.95, .57, .52, -.06], [2.24, .2, .2, -.14]].map(([y, rx, rz, q]) => oval([0, y, q], rx, rz, 8, .5));
-  put('', 'wheel-green', [skin(body, (j, k) => !belly(j, k)), turned(0, -.14, [[.21, 2.23], [0, 2.3]], { sides: 7 })]); put('', 'white-trim', skin(body, (j, k) => belly(j, k) && (j < 2 || k !== 1))); // (it is open behind the mouth)
-  put(' lips', 'red', round([[.42, -.28], [.64, .06], [.5, .24], [.37, .08]], 9), mouth); put(' gullet', 'night', round([[.39, .12], [.33, .09], [0, .09]], 9), mouth);
-  again(z, [[-.36, 0, 0, 22], [.36, 0, 0, -22]], z => { const put = parts(z, 'Fish bin'); put(' eye', 'door-white', ball(.27, { sides: 7, rings: 4 }), { at: [0, 2.14, .2] }); put(' pupil', 'night', ball(.13, { sides: 6, rings: 4 }), { at: [0, 2.18, .38] }); });
-  flat(put, ' tail', 'green-trim', [[-.17, .7], [-.5, .46], [-1.02, .2], [-1.1, 0], [-.46, 0], [0, .28], [.46, 0], [1.1, 0], [1.02, .2], [.5, .46], [.17, .7]], .26, { at: [0, 0, .14] });
-  for (const w of [-1, 1]) flat(put, ' fin', 'green-trim', ([[0, .24], [.44, .5], [.74, .42], [.57, .2], [.72, -.06], [.46, -.12], [.4, -.38], [0, -.14]] as const).map(([x, y]) => [x * w, y] as const), .12, { turn: [0, 24 * w, 9 - 4 * w], at: [.6 * w, 1.2, .1] });
-  flat(put, ' back fin', 'mustard', [[0, .8], [.42, 1], [.32, 1.16], [.6, 1.4], [.42, 1.54], [.62, 1.9], [.36, 1.96], [.42, 2.4], [.12, 2.26], [-.04, 2.68], [-.32, 2.3], [-.2, 2.1]], .15, { turn: [0, 90, 0], at: [-.075, 0, -.4] });
-  felt(z, 'Fish bin', 'iron', block([1.1, 2, 1.1]));
-};
-
-// ---- to be looked at
-
-/** A fish for a sign (.3 x 2.7 x 2.6 m), nose to the south, and the bracket it hangs from. Its place is where the bracket is bolted on, to a wall or a post: y is the height of
- * the bolts, and it looks away from the wall. One of its two hangers is gone: it hangs by its tail, 1.9 m deep. Nobody runs into it, so keep the bolts over 5 m. */
-export const FISH_SIGN: Prop = z => {
-  const put = parts(z, 'Fish sign'), side = (name: string, paint: string, outline: readonly XY[], thick: number): void => { // (seen from both sides: whatever is on it goes through it and stands out on either)
-    const c = cutout(outline, thick); put(name, paint, [c.front, welded(c.edge), c.back].map(s => moved(s, { turn: [0, -90, 0] })), { turn: [24, 0, 0], at: [-thick / 2, -1.1, 1.5] });
-  };
-  put(' plate', 'iron', block([.34, 1.3, .1]), { at: [0, -.85, .05] });
-  put(' bracket', 'iron', [tube(line([0, .2, .05], [0, .24, 1.9], [0, .3, 2.45], [0, .52, 2.62], [0, .66, 2.42]), .065, 5), tube(line([0, -.7, .05], [0, -.55, .55], [0, .2, 1.3]), .05, 4, false), tube(line([0, .24, .75], [0, -.5, .72]), .045, 4, false)]);
-  side('', 'mustard', FISH.map(([x, y]) => [-x * 2.3, y * 2.3] as const), .16); for (const x of [-.15, .32]) side(' stripe', 'red', [[x - .1, .56], [x + .16, .56], [x + .1, -.56], [x - .16, -.56]], .22);
-  side(' eye', 'door-white', arc(.78, .16, .18, .18, 0, 309, 6), .26); side(' pupil', 'night', arc(.82, .14, .09, .09, 0, 288, 4), .32);
-};
-
 /** A big rusty anchor (4.5 x 1.1 x 4.6 m) for a monument: it leans, and an old pile under one end of its wooden stock holds it up. It stops a rider. */
 export const ANCHOR: Prop = z => {
   const put = parts(z, 'Anchor', { turn: [-4, 0, -26], at: [-1.1, .2, 0] });
@@ -233,62 +206,6 @@ export const ANCHOR: Prop = z => {
   put(' band', 'rust-dark', [-.52, .72].map(x => moved(block([.52, .2, .52], { closed: true }), { turn: [0, 0, 90], at: [x, 3.2, 0] })));
   parts(z, 'Anchor')(' pile', 'pile', turned(1.93, -.2, [[.34, 0], [.28, 2.1], [0, 2.18]], { sides: 7 }));
   felt(z, 'Anchor', 'rust', moved(block([2.9, 1.7, .5]), { at: [-.5, 0, 0] }), moved(block([1.7, 3, .6]), { at: [1.4, 0, -.1] }));
-};
-
-/** One valve of the clam: ribs that fan out from its hinge to a rim of teeth, hollow on one side, bulging on the other; the two meet at the rim. Two names by turns give every
- * rib an ink line. `rows`: how finely either side bends; `rim`: how high it stands, by how far round from the front one is (0 to 1); `back`: how high its other side lies; `flip`: hollow above (1), or below (-1). */
-const valve = (put: Put, rows: readonly [number, number], hollow: number, rim: (round: number) => number, back: (t: number, y: number) => number, at: Move, flip: 1 | -1): void => {
-  const RIBS = 8, spot = (i: number, t: number, outer: boolean): Point => {
-    const u = i / RIBS - 1, a = u * 142 * RAD, tooth = i % 2 ? .17 : -.13, y = rim(Math.abs(u)) - hollow * 4 * t * (1 - t) * (1 - .25 * t) + tooth * t * t, r = 1 + (i % 2 ? .05 : 0) * t;
-    return [(2.1 * Math.sin(a) * t + .5 * u * (1 - t)) * r, (outer ? back(t, y) : y) * flip, (1.5 + 1.55 * Math.cos(a)) * t * r];
-  };
-  for (let k = 0; k < RIBS * 2; k++) for (const outer of [false, true]) {
-    const s = surface(), n = rows[outer ? 1 : 0], from = outer && flip > 0 ? .74 : 0, way = outer === flip > 0; // (of the lower one's back only what stands over the ground)
-    for (let j = 0; j <= n; j++) for (const i of [k, k + 1]) { s.positions.push(...spot(i, from + (1 - from) * j / n, outer)); s.normals.push(0, 0, 0); s.uvs.push(0, 0); }
-    for (let j = 0; j < n; j++) { const a = j * 2; s.indices.push(...(way ? [a, a + 1, a + 3, a, a + 3, a + 2] : [a, a + 3, a + 1, a, a + 2, a + 3])); }
-    put(`${outer ? ' back' : ' rib'} ${(k + 1 >> 1) % 2}`, outer ? 'white' : 'rose', s, at);
-  }
-};
-/** A giant clam (4.4 x 4.1 x 3.4 m), half open, to have one's picture taken in: its lower shell is a dish one can roll into from the front, where its lip is .3 m high (at the sides it is higher, and stops a
- * board); the other stands up behind it like a wall, and stops a rider. The pearl is still there. */
-export const CLAM: Prop = z => {
-  const put = parts(z, 'Clam');
-  valve(put, [2, 1], .26, u => .3 + .46 * Math.min(1, u * 1.7) ** 2, (t, y) => t > .99 ? y : -.02, { at: [0, 0, -1.6] }, 1); valve(put, [2, 2], .62, () => 0, (t, y) => y - .5 * 4 * t * (1 - t), { turn: [-66, 0, 0], at: [0, .56, -1.62] }, -1);
-  put(' hinge', 'white', ball([.78, .3, .34], { sides: 8, rings: 3 }), { at: [0, .5, -1.66] }); put(' pearl', 'door-white', ball(.6, { sides: 9, rings: 5 }), { at: [.55, .66, -.4] });
-  felt(z, 'Clam', 'concrete', block([3.4, .16, 2.6]), moved(block([3.4, 3, .5]), { at: [0, 0, -2] }), moved(block([.8, 1, .8]), { at: [.55, 0, -.4] }), ...[-1.85, 1.85].map(x => moved(block([.4, .7, 2]), { at: [x, 0, -.7] })));
-};
-
-/** The line down the middle of a seahorse that looks to the left, from its neck to the tip of its curled tail: [x, y, half its width there], in metres over the bottom of the curl. */
-const SPINE: readonly (readonly [number, number, number])[] = [[.5, 5.35, .44], [.36, 4.6, .74], [.02, 3.7, 1.02], [.02, 2.8, .88], [.3, 1.9, .54], [.26, 1.05, .37], [-.2, .42, .3], [-.86, .3, .25], [-1.3, .78, .2], [-1.1, 1.3, .16], [-.68, 1.22, .13], [-.66, .92, .06]];
-/** A place on it: so far along that line (0 to 1), and so much of its width to one side (-1 is its belly, 1 its back). */
-const seahorse = (() => {
-  const fine = flow(SPINE.map(([x, y]): [number, number] => [x * 10, y * 10]), { turn: 1, most: 1.4 }).points.map(p => [p[0] / 10, p[2] / 10] as const);
-  const wide = (p: XY): number => { let a = 0, v = 0; for (const [x, y, w] of SPINE) { const k = 1 / (Math.hypot(p[0] - x, p[1] - y) ** 3 + 1e-6); a += k; v += k * w; } return v / a; };
-  return (t: number, k: number): XY => {
-    const i = Math.round(t * (fine.length - 1)), a = fine[Math.max(0, i - 1)], b = fine[Math.min(fine.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), w = wide(fine[i]) * k;
-    return [fine[i][0] - (b[1] - a[1]) / l * w, fine[i][1] + (b[0] - a[0]) / l * w];
-  };
-})();
-/** Its outline: a head drawn by hand, down its back, round the curl and up its belly. */
-const SEAHORSE_SHAPE: readonly XY[] = (() => {
-  const head: readonly XY[] = [[-.02, 5.5], [-.5, 5.62], [-1.25, 5.5], [-1.95, 5.18], [-2.16, 5.02], [-2.42, 5.34], [-2.36, 5.62], [-2.05, 5.7], [-1.35, 6.05], [-.82, 6.5], [-.55, 6.9], [-.2, 7.06], [-.32, 7.5], [.06, 7.28], [.22, 7.72], [.46, 7.24], [.86, 7.42], [.8, 6.95], [1.04, 6.5], [1.06, 5.9]];
-  const all: Point[] = [...head, ...many(81, i => seahorse(i / 80, 1)), ...many(81, i => seahorse(1 - i / 80, -1))].map(([x, y]) => [x, 0, y]);
-  return thinned({ points: all, closed: true }, .09).points.map(p => [p[0], p[2]] as const);
-})();
-/** The pier's gatepost (4.6 x 4.3 x 10 m): a seahorse sawn out of ply on a white post, looking to the west and not impressed, its fin on a board of its own behind it, and bare
- * timber that props it up from the back. Its post stops a rider; he may pass under the timber. */
-export const SEAHORSE: Prop = z => {
-  const put = parts(z, 'Seahorse'), on = parts(z, 'Seahorse', { turn: [0, 0, -2], at: [.1, 2.2, .46] });
-  put(' foot', 'concrete', round([[.95, 0], [.9, .3], [.29, .86]], 8)); put(' post', 'white', round([[.3, .7], [.2, 6.4]], 7));
-  flat(on, '', ['green-trim', 'timber-pale', 'timber'], SEAHORSE_SHAPE, .16);
-  flat(on, ' fin', ['mustard', 'timber-pale', 'timber'], [[.8, 5], [1.5, 5.3], [1.36, 4.76], [1.98, 4.72], [1.68, 4.2], [2.24, 3.9], [1.74, 3.5], [2.06, 2.96], [1.5, 2.86], [1.5, 2.3], [.7, 2.2]], .12, { at: [0, 0, -.2] });
-  // (its belly in plates: two names by turns, for the lines between them)
-  const plate = (i: number, k: number): Point => { const [x, y] = seahorse(.045 + i * .07, k); return [x, y, .03]; };
-  for (const k of [0, 1]) on(` plate ${k}`, 'white-trim', [0, 2, 4, 6].map(i => sheet([plate(i + k, -.86), plate(i + k + 1, -.86), plate(i + k + 1, .02), plate(i + k, .02)])));
-  on(' eye', 'door-white', disc([.3, 6.3, 0], [0, 0, 1], .32, .06, 9)); on(' pupil', 'night', disc([.2, 6.24, .05], [0, 0, 1], .16, .05, 6));
-  on(' lid', 'green-trim', sheet(arc(.3, 6.3, .37, .37, 10, 190, 5).map(([x, y]): Point => [x, y, .13])));
-  put(' prop', 'timber-pale', [beam([-.45, 6.3, .26], [-1.4, 0, -3.2], .22, .22, false), beam([.8, 7.3, .26], [1.6, 0, -3], .22, .22, false), beam([-1.25, 2.6, -1.98], [1.4, 3.3, -1.6], .16, .22), beam([-.7, 5.9, .1], [1.05, 5.84, .1], .1, .3)]);
-  felt(z, 'Seahorse', 'concrete', block([1.2, 6, .9]));
 };
 
 // ---- where things were sold and won
@@ -350,45 +267,6 @@ export const KIOSK: Prop = z => {
   felt(z, 'Kiosk', 'timber', round([[1.6, 0], [1.75, 3], [0, 4.6]], 7), moved(block([2.1, 1.24, .9]), { at: [0, 0, 1.75] }));
 };
 
-/** A popcorn cart (4.1 x 3.6 x 4 m) that has lost the wheels of one end: it has come down on it, and one of them lies before it. It stops a rider. */
-export const CART: Prop = z => {
-  const lean: Move = { turn: [0, 0, -11], at: [.12, .1, 0] }, put = parts(z, 'Cart', lean);
-  const wheel = (put: Put, at: Move): void => {
-    put(' wheel', 'mustard', ring(.72, .1, { sides: 11, round: 3 }), at); put(' hub', 'red', round([[.17, -.1], [.14, .12], [0, .16]], 6), at);
-    put(' spokes', 'white-trim', [0, 60, 120].map(a => { const x = .68 * Math.cos(a * RAD), q = .68 * Math.sin(a * RAD); return beam([-x, 0, -q], [x, 0, q], .1, .07, false); }), at);
-  };
-  put(' box', 'red', block([2.3, .95, 1.25], { taper: [1.06, 1.06], closed: true }), { at: [0, .75, 0] }); put(' trim', 'white-trim', block([2.6, .12, 1.5], { closed: true }), { at: [0, 1.7, 0] });
-  again(z, [[-1.13, 0, .56], [1.13, 0, .56], [-1.13, 0, -.56], [1.13, 0, -.56]], z => parts(z, 'Cart', lean)(' post', 'white-trim', beam([0, 1.8, 0], [0, 2.95, 0], .11, .11, false)), lean);
-  // (a heap, and some of the corn on it one by one, each with a line of its own; more of it on the ground)
-  put(' corn', 'bone', skin([oval([0, 1.78, 0], 1.08, .54, 8), oval([-.1, 2.14, 0], .8, .4, 8), oval([-.25, 2.44, 0], .3, .16, 8)], OPEN));
-  const popped = (name: string) => (z: Zone): void => z.put(name, 'bone', ball(.2, { sides: 5, rings: 3 }), SEEN);
-  again(z, [[-.82, 1.98, .36, 0, 1.1], [-.42, 2.12, .4], [0, 1.96, .46, 0, 1.15], [.42, 2.02, .38], [.78, 1.92, .36, 0, .9], [-.18, 2.36, .22, 0, 1.1], [-.5, 2.42, .06], [.26, 2.24, .2], [.62, 2.04, -.2], [-.2, 2.3, -.26, 0, 1.1], [-.66, 2.02, -.36, 0, 1.1]], popped('Cart popcorn'), lean);
-  again(z, [[.72, .12, 1.7, 0, .8], [2.5, .12, 1.1], [2.05, .1, .7, 0, .7], [1.75, .12, -.9, 0, .9]], popped('Cart popcorn 2'));
-  const eave = (y: number, k: number): Point[] => ([[-1, 1], [-.33, 1], [.33, 1], [1, 1], [1, 0], [1, -1], [.33, -1], [-.33, -1], [-1, -1], [-1, 0]] as const).map(([u, v]): Point => [u * 1.42 * k, y, v * .86 * k]);
-  for (const k of [0, 1]) put(` top ${k}`, k ? 'white-trim' : 'red', skin([eave(2.78, 1.02), eave(3.02, 1), eave(3.62, .12)], (_, i) => i % 2 === k)); put(' knob', 'mustard', ball(.2, { sides: 6, rings: 4 }), { at: [0, 3.68, 0] });
-  put(' handle', 'iron', tube(line([-1.15, 1.45, .5], [-1.85, 1.62, .5], [-1.85, 1.62, -.5], [-1.15, 1.45, -.5]), .06, 4));
-  again(z, [[0, 0, .8], [0, 0, -.8]], z => wheel(parts(z, 'Cart', lean), { turn: [90, 0, 0], at: [-.62, .74, 0] }), lean); wheel(parts(z, 'Cart lost'), { turn: [6, 20, 5], at: [1.5, .17, 1.75] });
-  felt(z, 'Cart', 'timber', block([2.6, 2.9, 1.5]));
-};
-
-// ---- the big ones
-
-/** A strength tester (3.6 x 4.1 x 8.5 m), as crooked as its game was: a striped tower with a bell on a star, the striker's pad before it, the mallet left leaning on it. It stops a rider. */
-export const HIGH_STRIKER: Prop = z => {
-  const put = parts(z, 'Striker'), top: Move = { turn: [0, 0, -8], at: [.32, 7.1, .12] }, mallet: Move = { turn: [-13, 0, -21], at: [-1.62, .36, .96] };
-  // (the tower: how high, how far off the upright, half its width; each length in a paint of its own)
-  const tower: readonly (readonly [number, number, number])[] = [[.35, 0, .72], [1.7, .1, .66], [2.9, -.02, .62], [4.1, -.2, .57], [5.2, -.2, .52], [6.2, 0, .47], [7, .28, .42]], paints = ['red', 'white-trim', 'green-trim', 'white-trim', 'red', 'white-trim'];
-  const rings = tower.map(([y, x, w]) => [[-w, .16], [w, .16], [w, -.16], [-w, -.16]].map(([u, q]): Point => [x + u, y, q]));
-  rings.slice(1).forEach((up, i) => { const low = rings[i]; put(` tower ${i % 2}`, paints[i], [0, 1, 2, 3].map(k => sheet([low[k], low[(k + 1) % 4], up[(k + 1) % 4], up[k]]))); });
-  put(' groove', 'night', tower.slice(1).map(([y, x], i) => { const [y0, x0] = tower[i]; return sheet([[x0 - .1, y0, .19], [x0 + .1, y0, .19], [x + .1, y, .19], [x - .1, y, .19]]); }));
-  put(' puck', 'iron', block([.5, .26, .2], { closed: true }), { turn: [0, 0, 9], at: [-.19, 4.3, .24] });
-  flat(put, ' star', ['mustard', 'timber-pale', 'timber'], star(1.36, .76, 7), .14, top); put(' bell', 'red', round([[.7, -.5], [.52, -.3], [.4, .2], [0, .5]], 8), { ...top, at: [.32, 7.14, .36] }); put(' clapper', 'iron', ball(.18, { sides: 6, rings: 4 }), { at: [.24, 6.54, .36] });
-  put(' foot', 'green-trim', round([[1.4, 0], [1.4, .3], [1.2, .4], [0, .4]], 8), { at: [0, 0, .4] }); put(' pad', 'mustard', round([[.46, .36], [.42, .66], [0, .74]], 7), { at: [.3, 0, 1.15] });
-  put(' prop', 'timber-pale', beam([-.05, 4.6, -.14], [-.3, 0, -2.2], .24, .16));
-  put(' handle', 'timber-pale', tube(line([0, .1, 0], [0, 2.9, 0]), .07, 5), mallet); put(' mallet', 'timber', moved(round([[0, -.55], [.33, -.5], [.36, .5], [0, .55]], 7), { turn: [90, 0, 0] }), mallet);
-  felt(z, 'Striker', 'timber', moved(block([2.2, .38, 2.2]), { at: [0, 0, .4] }), block([1.4, 6, .5]));
-};
-
 /** A giant ice cream cone (2.4 x 2.1 x 4.5 m), a sign for whoever sold them, stuck in a bucket of sand and not quite upright. It stops a rider. */
 export const CONE: Prop = z => {
   const put = parts(z, 'Cone'), up = parts(z, 'Cone', { turn: [4, 0, -13], at: [-.12, .55, 0] });
@@ -398,27 +276,6 @@ export const CONE: Prop = z => {
   up(' upper', 'bone', ball(.82, { sides: 8, rings: 5 }), { at: [.04, 3, 0] }); up(' cherry', 'red', ball(.2, { sides: 6, rings: 4 }), { at: [.02, 3.84, 0] });
   felt(z, 'Cone', 'timber', block([1.6, 3, 1.6]));
 };
-
-/** A bathing hut: white walls that lean out a little towards the top, painted boards on them, a gable with a porthole, a door with a star in it. `ajar`: where its door is, if it does not hang in its frame. */
-const hut = (z: Zone, n: string, [stripe, roof, door]: readonly [string, string, string], lean: Move, ajar?: Move): void => {
-  const put = parts(z, n, lean), H = 2.9, R = 4.2, top = (u: number, side: number): number => side % 2 ? H : R - (R - H) * Math.abs(u);
-  // (a place on a wall: so far across it from -1 to 1, so high, on the side 0 south, 1 east, 2 north or 3 west, and so far out of it)
-  const at = (u: number, y: number, side: number, off = 0): Point => { const w = 1.14 + .1 * y / H, o = w + off, [x, q] = ([[u * w, o], [o, -u * w], [-u * w, -o], [-o, u * w]] as const)[side]; return [x, y, q]; };
-  for (const side of [0, 1, 2, 3]) {
-    put(' wall', 'white-trim', sheet([at(-1, .1, side), at(1, .1, side), at(1, H, side), ...(side % 2 ? [] : [at(0, R, side)]), at(-1, H, side)]));
-    put(' board', stripe, [-6, -2, 2, 6].map(i => { const a = i / 7 - 1 / 7, b = i / 7 + 1 / 7; return sheet([at(a, .1, side, .03), at(b, .1, side, .03), at(b, top(b, side), side, .03), at(a, top(a, side), side, .03)]); }));
-  }
-  put(' sill', 'timber', block([2.6, .24, 2.6])); put(' roof', roof, [-1, 1].map(w => moved(block([2.2, .15, 3], { closed: true }), { turn: [0, 0, -46 * w], at: [.86 * w, 3.46, .05] })));
-  put(' trim', 'white-trim', [moved(block([.36, .2, 3.1]), { at: [0, 4.22, .05] }), ...[-1, 1].map(w => moved(block([2.16, .3, .08], { closed: true }), { turn: [0, 0, -46 * w], at: [.84 * w, 3.32, 1.56] }))]);
-  put(' porthole', 'white-trim', round([[.44, -.05], [.42, .1], [.29, .12]], 8), { turn: [90, 0, 0], at: [0, 3.1, 1.28] }); put(' glass', 'glass-dark', disc([0, 3.1, 1.28], [0, 0, 1], .34, .06, 8, false));
-  put(' door', door, block([1.06, 2.36, .1], { closed: true }), ajar ?? { at: [0, .24, 1.32] });
-  if (ajar) put(' dark', 'night', sheet([[-.5, .24, 1.29], [.5, .24, 1.29], [.5, 2.56, 1.31], [-.5, 2.56, 1.31]])); else put(' star', 'night', cutout(star(.24, .11), .04).front, { at: [0, 1.7, 1.4] });
-  felt(z, n, 'timber', block([2.5, 2.7, 2.5]), skin([-1.5, 1.5].map((q): Point[] => [[-1.6, 2.7, q], [1.6, 2.7, q], [0, 4.3, q]])));
-};
-/** A bathing hut (3.6 x 3.1 x 4.5 m), shut. It stops a rider. */
-export const HUT: Prop = z => hut(z, 'Hut', ['red', 'green-trim', 'mustard'], { turn: [0, 0, 1.6] });
-/** Another (3.6 x 3.7 x 4.3 m) that has sunk into the deck on one corner: its door hangs open on the dark. It stops a rider. */
-export const HUT_TILTED: Prop = z => hut(z, 'Tilted hut', ['navy', 'mustard', 'red'], { turn: [4, 0, -9], at: [0, -.16, 0] }, { turn: [0, -62, -7], at: [-.78, .16, 1.76] });
 
 // ---- the ticket booth
 

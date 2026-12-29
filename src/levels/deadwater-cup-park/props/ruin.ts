@@ -192,25 +192,11 @@ export const PILE_CLUSTER: Prop = z => {
     moved(lathe([[1, -.09], [1.1, 0], [1, .09]], 9, { loop: true, turn: 90, rough: (_, k) => [k % 3 ? -.03 : .14, 0] }), [3, 0, 4])));
   rough(z, 'Rope end', 'loose', pipe([[.95, 1.4, .1], [1.2, .8, .3], [1.1, -.3, .4]], .08, 3)); felt(z, 'Stumps', [1.7, 5, 1.7], [0, -3, 0]);
 };
-/** A cross of two beams between two piles that stand 6 m apart (at x -3 and 3), from y -.8 to y -8.3. Nothing of it is felt. */
-export const BRACE: Prop = z => {
-  rough(z, 'Brace', 'timber-dark', beam([-3.6, -.8, .5], [3.45, -7.9, .52], .18, .42)); rough(z, 'Brace behind', 'timber', beam([3.5, -1.1, -.5], [-3.7, -8.3, -.52], .18, .4));
-  rough(z, 'Bolts', 'rust', ...([[-3, -1.42, 1], [3, -7.45, 1], [3, -1.6, -1], [-3, -7.6, -1]] as const).map(([x, y, s]) => spike([x, y, s * .58], [x, y, s * .8], .18)));
-};
 
 // ---- THE RUIN: timber, plaster, iron --------------------------------------------------------------------------------------
 
 /** Charred timbers: black, silver on top. */
 const charred = (z: Zone, name: string, ...list: readonly Surface[]): void => { const [top, rest] = washed(all(...list)); rough(z, name, 'ash', top); rough(z, name, 'char', rest); };
-/** A burnt roof truss, 13.4 x .4 x 3.9 m (its purlins stick out to 1.4 m), upon a wall whose top is at y 0: whole to the west, burnt through to the east. Only its foot is felt. */
-export const TRUSS: Prop = z => {
-  rough(z, 'Truss', 'char-pale', beam([-6.4, .18, 0], [2, .15, 0], .36, .36, { tip: 1.3, gnawed: true }), beam([6.4, .18, 0], [3.6, .2, 0], .36, .36, { tip: 1 }));
-  charred(z, 'Truss, rafters', beam([-6.65, .16, 0], [.5, 3.68, 0], .3, .42), beam([-.5, 3.66, 0], [2.1, 2.3, 0], .4, .36, { tip: 1, gnawed: true }), beam([6.6, .18, 0], [2.8, 2.2, 0], .3, .4, { tip: 1.2 }));
-  rough(z, 'Truss, posts', 'timber-pale', beam([.05, .3, 0], [0, 3.3, 0], .3, .26, { ends: 'none' }), beam([-.1, .45, 0], [-3.05, 1.85, 0], .22, .28, { ends: 'none' }),
-    beam([.15, .4, 0], [1.75, 1.5, 0], .22, .28, { tip: .7, ends: 'none' }));
-  again(z, [.17, .47, .78].map((t, i) => [lerp(-6.81, .34, t), lerp(.48, 4, t), [0, .12, -.05][i], 180]), one => rough(one, 'Purlins', 'ash', beam([0, 0, .62], [0, 0, -.62], .3, .3, { roll: 26 })));
-  rough(z, 'Truss, plates', 'rust', ...[0, 180].map(a => moved(patch([[-.62, -.36], [.62, -.36], [.5, -.02], [.12, .26], [-.12, .26], [-.5, -.02]], .26), [0, a, 0], [0, 3.24, 0]))); felt(z, 'Truss', [12.6, .36, .36]);
-};
 /** What is left of a wall, 5.7 x .6 x 4.6 m: its sill, six charred studs, a brace, a few of its green boards. It stops a board all along, but no higher than it still stands: over its burnt end one can fly.
  * It has no edge to grind. */
 export const STUD_WALL: Prop = z => {
@@ -233,46 +219,6 @@ export const BEAMS: Prop = z => {
   });
   felt(z, 'Beams', [3, .9, 2.2]);
 };
-/** A board so long and so wide, .13 m thick, along x from the origin, its broad face up: its far end is broken off in splinters. (`lies`: nobody looks at it from below.) */
-const broken = (long: number, wide: number, lies = false): Surface => {
-  const w = wide / 2, outline: Flat[] = [[0, -w], [long - .5, -w], [long - .1, -w * .5], [long - .45, 0], [long, w * .55], [long - .35, w], [0, w]], flat = moved(slab(outline, .13), [-90, 0, 0]);
-  return lies ? some(flat, flat.indices.filter((_, i) => looks(flat, i - i % 3)[1] > -.001)) : flat;
-};
-/** A heap of old broken boards that lean on each other, 4 x 3.3 x 1.6 m. It stops a board. */
-export const BOARDS: Prop = z => {
-  again(z, [[0, .13, .5, 170], [.2, .26, -.5, 12, .92], [-.4, .39, 0, 105, .8]], one => rough(one, 'Boards, lower', 'loose-dark', moved(broken(3.6, .6, true), [0, 0, 0], [-1.8, 0, 0])));
-  const leans = (tilt: number, long: number, wide: number, foot: V): Surface => moved(broken(long, wide), [0, 0, tilt], foot);
-  again(z, [[0, 0, 0, 200], [0, 0, 0, 322, .9], [.1, 0, 0, 80, .8]], one => rough(one, 'Boards', 'loose', leans(24, 3.7, .56, [-2.05, .12, .2])));
-  again(z, [[0, 0, 0, 250], [0, 0, .1, 20, .9]], one => rough(one, 'Boards, green', 'loose-green', leans(31, 2.7, .5, [-1.6, .12, -.3]))); felt(z, 'Boards', [2.6, .6, 2.2]);
-};
-/** A heap of broken plaster and lath with a starfish off some canopy in it, 3.6 x 3.4 x 1.5 m. It stops a board. */
-export const PLASTER: Prop = z => {
-  rough(z, 'Rubble', 'concrete-dark', lathe([[1.7, 0], [1.05, .42], [0, .64]], 8, { rough: (j, k) => [odd(k * 3 + j) * .24, j ? odd(k + j * 7) * .08 : 0] }));
-  const five = [[-.5, -.3], [.35, -.38], [.6, .1], [.1, .42], [-.45, .3]] as const,
-    chunk = (times: number, turn: V, at: V, back = false): Surface => moved(all(patch(five), skin([0, -.15].map(q => five.map(([x, y]) => [x, y, q] as V)), { hard: true, ends: 'none' }),
-    ...(back ? [moved(patch(five.map(([x, y]) => [-x, y] as const)), [0, 180, 0], [0, 0, -.15])] : [])), turn, at, times);
-  rough(z, 'Plaster', 'plaster', chunk(1.35, [-62, 14, 8], [-1, .52, .85], true), chunk(1.1, [-72, -40, 0], [1.25, .4, .7], true));
-  rough(z, 'Plaster, painted', 'plaster-green', chunk(1.3, [-24, -30, 40], [-.85, .85, -.3], true), chunk(.85, [-70, 50, 0], [.55, .28, 1.4]));
-  rough(z, 'Starfish', 'rose', moved(skin([[-.02, 0], [-.02, 1], [.13, 1], [.36, 0]].map(([h, k]) => count(10,
-    i => { const a = (i * 36 + 54) * RAD, r = .98 * k * (i === 1 ? .58 : i % 2 ? 1 : .42); return [Math.cos(a) * r, Math.sin(a) * r, h - (i % 2 ? 0 : .06)] as V; })), { ends: 'none' }), [-34, 12, 14], [.35, .8, .5]));
-  rough(z, 'Lath', 'lath', ...([[[-.2, .3, .2], [-1.5, 1.35, -.6]], [[.2, .3, -.3], [1.35, 1.3, -.9]], [[-.5, .3, -.5], [-.1, 1.5, -1]]] as const).map(([a, b]) => pole(a, b, .065, .05, 3)));
-  felt(z, 'Plaster', [2.4, .6, 2]);
-};
-/** A heap of bent iron, 3.6 x 2.5 x 2.3 m, with a wheel and a chair in it. It stops a board. */
-export const IRON: Prop = z => {
-  rough(z, 'Iron', 'rust-dark', pipe([[-1.8, .1, .9], [-.6, .16, .5], [.3, .7, .2], [1.5, .3, .3]], .12, 4, { ends: 'both' }),
-    pipe([[1.7, .1, 1.1], [.9, .15, .1], [-.2, .35, -.7], [-1.3, 1.25, -.8]], .12, 4, { ends: 'both' }));
-  rough(z, 'Iron, red', 'rust', pipe([[-1.6, .09, -.9], [0, .12, -.7], [.5, .5, -.5], [.35, 1.6, -.7]], .1, 4, { ends: 'both' }), beam([-1.7, .13, .1], [1.6, .24, -.9], .28, .22, { lies: true }),
-    beam([.1, .12, 1.35], [1.7, .5, .3], .22, .2));
-  // (the wheel leans; the chair came to rest on top, as if for somebody)
-  const round = (r: number, a: number, y = 0): V => [Math.cos(a * RAD) * r, y, Math.sin(a * RAD) * r];
-  const rim = skin(count(10, k => ([[.74, .08], [.93, 0], [.74, -.08]] as const).map(([r, y]) => round(r, k * 36, y))), { loop: true });
-  rough(z, 'Wheel', 'wheel-red', moved(all(rim, ...[10, 70, 130].map(a => pole(round(-.74, a), round(.74, a), .055, .055, 3)), lathe([[.17, -.12], [.15, .12]], 6, { ends: 'last' })), [66, -24, 0], [-.6, .8, .3]));
-  const legs = LEGS.map(([a, b]) => pole([a * .26, -.05, b * .26], [a * .36, -.8, b * .36], .055, .045, 3));
-  const back = pipe([[-.36, -.02, -.24], [-.43, .6, -.38], [-.2, .9, -.44], [.2, .9, -.44], [.43, .6, -.38], [.36, -.02, -.24]], .055, 3);
-  rough(z, 'Iron chair', 'wheel-green', moved(all(lathe([[.4, -.1], [.42, 0]], 6, { ends: 'both' }), ...legs, back), [10, 24, -13], [1, 1.24, .1]));
-  felt(z, 'Iron', [2.6, .8, 1.8]);
-};
 /** The broken end of a deck: boards that stick out .4 to 2 m to the south from z 0 over nothing, 4 m along, their tops at y 0. Only seen. */
 const splinters = (name: string, [one, two, tips, under]: readonly [string, string, string, string]): Prop => z => {
   const boards = [[-1.98, -1.36, .7, 1.2, .95, 0], [-1.3, -1, .62, .4, .5, 0], [-.93, -.3, 1.95, 1.4, 1.55, 5], [-.24, .06, .6, .95, .75, 0], [.12, .74, 1.05, 1.5, 1.1, -2], [.8, 1.42, .5, .36, .6, 0],
@@ -287,8 +233,6 @@ const splinters = (name: string, [one, two, tips, under]: readonly [string, stri
 };
 /** ... burnt, 4 x 2 m: charred ends. Nothing of it is felt. */
 export const SPLINTERS: Prop = splinters('Splinters', ['char-pale', 'ash', 'char', 'char']);
-/** ... and only broken, 4 x 2 m: pale wood where they snapped. Nothing of it is felt. */
-export const SPLINTERS_PALE: Prop = splinters('Pale splinters', ['timber', 'timber-pale', 'loose-pale', 'timber-dark']);
 
 // ---- THE RUIN: what grows, what was washed up, and the gulls ----------------------------------------------------------------
 
@@ -314,15 +258,6 @@ export const KELP: Prop = z => {
   const rag = (x: number, w: number, long: number, sway: number, out: number, swells = line.map(l => l[2]) as readonly number[]): Surface =>
     panel(line.map(([q, y, , s], i) => [-1, 1].map((e): V => [x + s * sway + e * w * swells[i] / 2, y < -.1 ? y * long : y, q + (i ? out : 0)])), [0, .3, 1], true);
   small(z, 'Kelp', 'kelp', rag(-.45, .42, 1.9, .16, 0), rag(.5, .34, 1.2, -.2, .03, other)); small(z, 'Kelp, pale', 'weed', rag(.06, .36, 1.5, -.14, .06, other), rag(.74, .22, .8, .1, 0));
-};
-/** Three sea rocks, 3.8 x 3.1 x 1.9 m, the big one with a wig of weed. They stop whoever comes against them. */
-export const ROCKS: Prop = z => {
-  const rock = (x: number, q: number, w: number, d: number, h: number, seed: number): Surface =>
-    moved(lathe([[1, -.3], [.96, .36 * h], [.66, .86 * h], [.34, h]], 6, { ends: 'last', cut: true, turn: seed * 31, rough: (j, k) => [odd(seed + k * 2.3 + j * 5) * .17, j ? odd(seed * 3 + k + j) * .1 * h : 0] }),
-    [0, 0, 0], [x, 0, q], [w, 1, d]);
-  seen(z, 'Rock', 'rock', rock(-.65, -.2, 1.25, 1.05, 1.65, 1), rock(-.75, 1.25, .6, .5, .5, 9)); seen(z, 'Rock, low', 'rock-dark', rock(1.05, .35, .95, .85, .95, 4));
-  seen(z, 'Rock', 'kelp', lathe([[1.12, 1.3, -.66, -.2], [.82, 1.72, -.68, -.2], [0, 1.94, -.66, -.2]], 7, { rough: (j, k) => [odd(k * 3 + j) * .1, j ? 0 : k % 2 ? -.42 : .1] }));
-  felt(z, 'Rock', [2, 1.4, 1.6], [-.65, 0, -.2]); felt(z, 'Rock', [1.5, .8, 1.3], [1.05, 0, .35]);
 };
 const TRUNK: readonly V[] = [[-2.45, .5, .1], [-1.8, .42, .05], [-.8, .46, -.05], [.3, .38, 0], [1.4, .3, .06], [2.75, .5, -.1]], GIRTH = [.45, .4, .33, .29, .22, .07];
 /** A bleached trunk that the sea brought, 5.8 m long and .95 m high at its root, its two arms flung out (2.4 m deep, 2 m high): its back is ground on from end to end. It stops a board. */
@@ -419,20 +354,6 @@ export const CRAB_POTS: Prop = z => {
   seen(z, 'Float', 'sheet', set(lathe([[.21, .02], [.16, .22], [.05, .38], [0, .4]], 6)));
   seen(z, 'Pot rope', 'loose', pipe([[-.4, 1.4, .3], [-.5, 1.12, .52], [-.35, .55, 1.04], [-.1, .05, 1.3], [.55, .04, 1.5], [.1, .04, 1.75], [-.6, .04, 1.4]], .055, 3)); felt(z, 'Pots', [1.4, 1.1, 1.7]);
 };
-/** A fishing net hung out on two crooked poles, 4.4 x 1.1 x 3 m, one of its corners slipped down, corks along its top and a rubber boot in it. One rides through it. */
-export const NET: Prop = z => {
-  const top = (u: number): number => 2.7 - .85 * u - 1.7 * u * (1 - u), low = (u: number): number => .75 - .7 * u - 1.1 * u * (1 - u),
-    at = (u: number, v: number): V => [lerp(-2, 2, u), Math.max(.03, lerp(top(u), low(u), v)), Math.sin(Math.PI * u) * (.15 + .75 * v)];
-  seen(z, 'Net poles', 'timber-pale', pipe([[-1.9, 0, 0], [-2.05, 3, -.1]], [.11, .08], 5, { ends: 'last' }), pipe([[1.85, 0, 0], [2.2, 2.25, .1]], [.11, .08], 5, { ends: 'last' }));
-  const strand = (from: number, way: number): Surface => {
-    const [v0, v1] = way > 0 ? [Math.max(0, -from * 2), Math.min(1, (1 - from) * 2)] : [Math.max(0, (from - 1) * 2), Math.min(1, from * 2)];
-    return pole(at(from + way * v0 / 2, v0), at(from + way * v1 / 2, v1), .03, .03, 3);
-  };
-  small(z, 'Net', 'net', ...count(8, i => strand(-.4 + i * .185, 1)), ...count(8, i => strand(.105 + i * .185, -1))); seen(z, 'Net ropes', 'loose', ...[0, 1].map(v => pipe(count(5, i => at(i / 4, v)), .05, 3)));
-  again(z, count(5, i => [...at((i + .5) / 5, 0), 180] as const), one => seen(one, 'Corks', 'mustard', moved(lathe([[0, -.15], [.13, -.03], [.13, .05], [0, .15]], 5), [0, 0, 90])));
-  const leg = [[.13, .56, 0], [.12, .2, 0], [.14, .1, .06], [.12, 0, .07]] as const, boot = (b: Surface): Surface => moved(b, [0, 60, -18], [.35, .5, .62]);
-  seen(z, 'Boot', 'spray-red', boot(skin(leg.map(([r, y, q], i) => ngon(1, 5, 90).map(([x, k]) => [x * r, y, q + k * r * (i > 1 ? 2 : 1)] as V)), { ends: 'last' }))); seen(z, 'Boot', 'night', boot(lid(.13, 5, .57, 90)));
-};
 /** A channel buoy that broke its chain, 2 x 2 x 3.6 m, leaning, a bell in its cage. It stops whoever runs into it. */
 export const BUOY: Prop = z => {
   const set = (...list: readonly Surface[]): Surface => moved(all(...list), [7, 0, -13], [.1, .16, 0]);
@@ -476,19 +397,6 @@ export const ROWBOAT: Prop = z => {
     ...LEGS.map(([a, b]) => pole([a * .34, 0, b * .85], [a * .04, .58, b * .72], .08, .07, 3))));
   edge(z, 'Keel', ...keel.slice(0, 4).map(([x, y]): Point => [x, y + .13, 0])); felt(z, 'Rowboat', [4, 1.4, 1], [-.2, 0, 0]);
 };
-/** One that broke in two on the sand, 6 x 2.2 x 2.4 m: its stern lies there as it came, its bow stands on end out of the ground (it goes .6 m into it). Both stop a board. */
-export const ROWBOAT_WRECK: Prop = z => {
-  const rib = (x: number, b: number, d: number): Surface =>
-    panel(([...SECTION, [-.86, .56], [-1, 0]] as readonly Flat[]).map(([w, h]) => [-.09, .09].map((p): V => [x + p, .08 - (d - .06) * h, (b - .04) * w])), [0, 1, 0]);
-  const seat = (x: number, y: number, half: number): Surface => beam([x, y, half], [x, y, -half], .35, .07, { ends: 'none' });
-  const half = (from: number, to: number, turn: V, at: V, wood: readonly Surface[], bench: Surface): void => {
-    const set = (...list: readonly Surface[]): Surface => moved(all(...list), turn, at), [sides, bottom, band] = hull(from, to, -1, 2);
-    seen(z, 'Wreck', 'white-trim', set(sides)); seen(z, 'Wreck, bottom', 'red', set(bottom)); seen(z, 'Wreck, inside', 'loose-dark', set(over(sides), over(bottom)));
-    seen(z, 'Wreck', 'timber', set(band, ...wood)); seen(z, 'Wreck, seats', 'loose', set(bench));
-  };
-  half(0, 2, [14, 8, -6], [-.9, .72, .1], [rib(-.35, .98, .96), transom(-1), over(transom(-1))], seat(-1.2, -.2, .86)); half(2, 5, [-24, 10, 46], [.7, .1, 0], [rib(1, .85, 1)], seat(1.75, -.14, .54));
-  felt(z, 'Wreck', [4.1, .7, 1.4], [-1.25, 0, .2]); felt(z, 'Wreck', [1.7, 1.6, 1.3], [1.65, 0, -.1]);
-};
 
 // ---- THE SKATERS: what they rolled in -----------------------------------------------------------------------------------------
 
@@ -502,15 +410,6 @@ function drum(z: Zone, name: string, paint: string, dent: number, set: (s: Surfa
 export const DRUM: Prop = z => { drum(z, 'Drum', 'tarp', 1); felt(z, 'Drum', [.86, 1.4, .86]); };
 /** Another, red, with a white band, as large. It stops a board. */
 export const DRUM_RED: Prop = z => { drum(z, 'Red drum', 'spray-red', 3); seen(z, 'Red drum', 'sheet', lathe([[.5, .58], [.5, .86]], 8)); felt(z, 'Red drum', [.86, 1.4, .86]); };
-/** One on its side, 1.4 x 1.4 x 1 m, lying east and west between two wedges, empty, its mouth to the east: ground on along its top. It stops a board. */
-export const DRUM_LYING: Prop = z => {
-  const n = 8, lay = (...list: readonly Surface[]): Surface => moved(all(...list), [0, 22.5, 90], [.7, .5, 0]), hoop = (y: number): Surface => lathe([[.54, y], [.54, y + .1]], n);
-  seen(z, 'Lying drum', 'loose-green', lay(lathe([[.5, 0], [.5, 1.4]], n), lid(.5, n, 1.4)));
-  seen(z, 'Lying drum', 'rust', lay(hoop(.42), hoop(.88), lathe([[.53, 0], [.53, .1]], n), skin([.53, .42].map(r => ngon(r, n).map(([x, q]) => [x, 0, q] as V)), { ends: 'none', way: [0, -1, 0] })));
-  seen(z, 'Lying drum, mouth', 'night', lay(over(lid(.49, n, .03))));
-  seen(z, 'Wedges', 'new', ...([[1, .05], [-1, -.1]] as const).map(([s, x]) => skin([-.17, .17].map(d => [[x + d, 0, s * .16], [x + d, 0, s * .7], [x + d, .3, s * .7]] as V[]), { hard: true, without: 0 })));
-  edge(z, 'Lying drum', [-.7, 1.02, 0], [.7, 1.02, 0]); felt(z, 'Lying drum', [1.4, 1, .5]);
-};
 /** Four tyres, 1.8 x 2 x 1.4 m: three on a heap, grass in the top one (to 1.6 m), and one with a white wall that leans on them. They stop a board. */
 export const TYRES: Prop = z => {
   const n = 10, tyre = lathe([[.38, 0], [.7, .06], [.7, .3], [.38, .36]], n, { rough: (j, k) => [j % 3 && k % 2 ? -.07 : 0, 0] }), leans = (s: Surface): Surface => moved(s, [66, 24, 0], [.33, .63, .69]);
@@ -519,17 +418,6 @@ export const TYRES: Prop = z => {
   seen(z, 'Tyre, white wall', 'sheet', leans(skin([.58, .44].map(r => ngon(r, n).map(([x, q]) => [x, .335 + (.7 - r) * .19, q] as V)), { ends: 'none', way: [0, 1, 0] })));
   seen(z, 'Tyre, weeds', 'new', ...([[20, .3, 1.5], [150, .25, 1.6], [265, .3, 1.45]] as const).map(([a, r, y]) => spike([-.07, .98, .04], [-.07 + Math.cos(a * RAD) * r, y, .04 + Math.sin(a * RAD) * r], .08, 3)));
   felt(z, 'Tyres', [1.1, 1.06, 1.1]); felt(z, 'Tyres', [1, 1, .5], [.37, 0, .74], 24);
-};
-/** Three pallets, crooked, 2.2 x 2.2 x .71 m: ground on along all four edges. */
-export const PALLETS: Prop = z => {
-  again(z, [[0, 0, 0, 180], [.04, .24, -.03, 175], [-.03, .48, .02, 183]], one => {
-    const face4 = (w: number, h: number, d: number, x: number, y: number, q: number): Surface =>
-      skin([-1, 1].map(s => [[x + s * w / 2, y, q - d / 2], [x + s * w / 2, y + h, q - d / 2], [x + s * w / 2, y + h, q + d / 2], [x + s * w / 2, y, q + d / 2]] as V[]), { hard: true, without: 3 });
-    seen(one, 'Pallet', 'loose', ...[-.78, -.26, .26, .78].map(q => face4(2, .05, .42, 0, .18, q)));
-    seen(one, 'Pallet, under', 'loose-dark', ...[-.9, 0, .9].map(x => box([.18, .14, 1.94], [x, .05, 0])), ...[-.82, .82].map(q => face4(1.96, .05, .3, 0, 0, q)));
-  });
-  for (const [name, a, b] of [['south', [-1, 1], [1, 1]], ['north', [-1, -1], [1, -1]], ['east', [1, -1], [1, 1]], ['west', [-1, -1], [-1, 1]]] as const) edge(z, `Pallets, ${name}`, [a[0], .71, a[1]], [b[0], .71, b[1]]);
-  felt(z, 'Pallets', [2, .71, 2]);
 };
 /** A slat round the four sides of a crate so wide and so deep, from a height on so high. */
 const slats = (w: number, d: number, y: number, high: number): Surface => all(...[1, -1].flatMap(s => {
@@ -580,21 +468,6 @@ export const BOOMBOX: Prop = z => {
   on('Radio, dark', 'night', ...[-.55, .55].map(x => round(x, .25, 9, .27)), rect(0, .32, .4, .34, .25), rect(-.2, .83, .9, .07, .255));
   on('Radio, tape', 'sheet', rect(0, .32, .28, .12, .27), rect(.05, .83, .04, .1, .275), ...[-.17, 0, .17].map(x => spike([x, .93, .08], [x, 1.02, .08], .09)));
   on('Radio, handle', 'chrome', pipe([[-.72, .9, 0], [-.66, 1.2, 0], [.66, 1.2, 0], [.72, .9, 0]], .055, 4), pole([.76, .9, -.16], [1.08, 1.8, -.2], .03, .03, 3)); felt(z, 'Radio', [1.5, 1.8, .8]);
-};
-/** A shopping trolley on its side, 2.3 x 2.6 x 1.45 m. It stops a board. */
-export const TROLLEY: Prop = z => {
-  const LIES: V = [0, 0, -82], LIFT: V = [-.95, .58, 0], YAW: V = [0, 62, 0], down = (...list: readonly Surface[]): Surface => moved(moved(all(...list), LIES, LIFT), YAW),
-    low = (s: number, t: number): V => [s * lerp(.46, .36, t), lerp(.9, 1, t), lerp(-.6, .8, t)], high = (s: number, t: number): V => [s * lerp(.58, .46, t), lerp(1.62, 1.5, t), lerp(-.85, .98, t)],
-    wire = (a: V, b: V): Surface => pole(a, b, .03, .03, 3);
-  const round = (k: number): V[] => ([[1, 0], [1, 1], [-1, 1], [-1, 0]] as const).map(([s, t]) => mix(low(s, t), high(s, t), k)); // (a hoop of its basket, so far up)
-  small(z, 'Trolley', 'chrome', down(pipe(round(1), .055, 4, { loop: true }), pipe(round(0), .035, 3, { loop: true }), pipe(round(.52), .028, 3, { loop: true }),
-    ...[1, -1].flatMap(s => [0, .33, .67, 1].map(t => wire(low(s, t), high(s, t)))), wire(mix(low(1, 1), low(-1, 1), .5), mix(high(1, 1), high(-1, 1), .5)), ...[-.15, .15].map(x => wire([x, .9, -.6], [x, 1, .8]))));
-  seen(z, 'Trolley, frame', 'iron', down(...[1, -1].map(s => pipe([[s * .56, 1.78, -1.08], [s * .5, .92, -.66], [s * .5, .32, -.6], [s * .4, .3, .85]], .05, 3)), wire([-.5, .32, -.5], [.5, .32, -.5]),
-    wire([-.4, .3, .8], [.4, .3, .8])));
-  seen(z, 'Trolley, handle', 'spray-red', down(pole([-.62, 1.78, -1.08], [.62, 1.78, -1.08], .07)));
-  again(z, ([[1, -.6], [-1, -.6], [1, .8], [-1, .8]] as const).map(([s, q]) => [...turned(turned([s * (q > 0 ? .4 : .5), .15, q], LIES, LIFT), YAW), 180] as const),
-    one => seen(one, 'Trolley, wheels', 'dark', moved(moved(lathe([[0, -.09], [.15, -.05], [.15, .05], [0, .09]], 6), [0, 0, 8]), YAW)));
-  felt(z, 'Trolley', [1.5, .9, 1.1], [.1, 0, -.1], 62);
 };
 
 // ---- THE SKATERS: what they built for the contest -----------------------------------------------------------------------------
@@ -697,25 +570,6 @@ export const MEGAPHONE: Prop = z => {
   const foot = all(skin([oblong(.9, .9, 1.43), oblong(.9, .9, 1.5)], { hard: true, ends: 'first' }), into(eight(.45, 1.5, Math.SQRT2), eight(.37, 1.5)));
   small(z, 'Megaphone', 'spray-red', set(band([.09, 0], [.19, .52]), band([.28, .96], [.37, 1.43]), foot)); seen(z, 'Megaphone', 'sheet', set(band([.19, .52], [.28, .96])));
   seen(z, 'Megaphone, mouth', 'sheet', set(into(eight(.37, 1.5), eight(.16, .7)))); seen(z, 'Megaphone, mouth', 'night', set(lid(.21, 6, .75))); felt(z, 'Megaphone', [.5, 3, .5]);
-};
-/** Four long boards stuck upright in a row, 5.2 x .7 x 4.85 m, one of them bitten. They stop a skateboard. */
-export const SURFBOARDS: Prop = z => {
-  const one = (name: string, paint: string, stripe: string, times: number, turn: V, at: V, bitten = false): void => {
-    // (each: how high, how far to the left and to the right)
-    const whole = [[0, .22, .22], [.8, .42, .42], [2.3, .53, .53], [3.8, .43, .43], [4.65, .19, .19], [5, 0, 0]], set = (s: Surface): Surface => moved(s, turn, at, times);
-    const bite = [[0, .22, .22], [.8, .42, .42], [2, .52, .52], [2.25, .52, .22], [2.8, .52, .05], [3.3, .49, .2], [3.5, .47, .47], [4.6, .2, .2], [5, 0, 0]];
-    const skinOf = (q: number, way: number): Surface => panel((bitten ? bite : whole).map(([y, l, r]) => [[-l, y, 0], [l ? Math.min(0, r - .1) : 0, y, l ? q : 0], [r, y, 0]] as V[]), [0, 0, way]);
-    seen(z, name, paint, set(skinOf(.05, 1)), set(skinOf(-.07, -1)));
-    seen(z, name, stripe, set(panel([[0, .03], [.9, .1], [3.8, .1], [4.8, .02]].map(([y, w]) => [[-w - (bitten ? .2 : 0), y, .075], [w - (bitten ? .2 : 0), y, .075]] as V[]), [0, 0, 1])));
-  };
-  one('Longboard', 'rail-red', 'sheet', 1, [-6, 4, 5], [-1.75, -.1, .1]); one('Longboard, bitten', 'tarp', 'sheet', .94, [-5, -3, -4], [-.62, -.1, -.05], true);
-  one('Longboard, white', 'sheet', 'spray-red', .98, [-6, 3, 2], [.7, -.1, .1]); one('Longboard, green', 'loose-green', 'sheet', .88, [-5, -4, -7], [1.85, -.1, 0]); felt(z, 'Longboards', [4.2, 3, .5], [0, 0, -.1]);
-};
-/** A ladder 6 m long that leans to the north (its foot at z 0, its head at y 5.9, z -1.65), 1 m wide, a rung broken. Nothing of it is felt. */
-export const LADDER: Prop = z => {
-  const at = (s: number, y: number): V => [s * .43, y, -y * .276];
-  seen(z, 'Ladder', 'new-pale', ...[1, -1].map(s => beam(at(s, 0), at(s, 5.9), .1, .17, { ends: 'last' })), pole(at(-1, 3.25), add(at(-1, 3.1), [.36, 0, 0]), .06, .03, 3));
-  again(z, [.5, 1.07, 1.6, 2.18, 2.72, 3.85, 4.4, 4.96, 5.5].map((y, i) => [0, y, -y * .276, 180 + odd(i) * 1.5]), one => seen(one, 'Rungs', 'new', pole([-.43, 0, 0], [.43, 0, 0], .06, .06, 3)));
 };
 /** A bay of scaffold out of ride parts and new timber, 4.8 x 3 x 7 m: two decks of ply, 4.3 and 6.1 m up; 4 m clear under it between posts 4 m apart, to ride through to the north or the south. The upper one holds
  * a rider, who grinds its north edge; its posts stop a board. */

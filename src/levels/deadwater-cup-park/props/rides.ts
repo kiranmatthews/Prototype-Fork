@@ -1,6 +1,6 @@
 import { curve, type Point } from '../../../parkKit/curves';
 import type { Zone } from '../../../parkKit/plan';
-import { ball, beam, block, cutout, moved, space, type Move } from '../../../parkKit/shapes';
+import { ball, block, cutout, moved, space, type Move } from '../../../parkKit/shapes';
 import { merge, surface, tube, turned, type Surface } from '../../../parkKit/surfaces';
 import { FELT, SEEN, type Prop } from './props';
 
@@ -352,22 +352,6 @@ export const GONDOLA: Prop = z => {
   put(z, 'Gondola', [...bubble([2, 3, 4, 5, 6, 7], [3, 4, 5, 6, 7], [0, 2]), glint(7), glint(2)], { at: [0, -3.42, 0] });
   put(z, 'Gondola', [['White 1', 'white-trim', bar([[0, -1.85, 0], [.05, -1.58, 0], [.42, -1.32, 0], [.62, -.9, 0], [.58, -.3, 0], [.2, .22, 0]], .1)], ...CARRIAGE]);
 };
-/** GONDOLA_WRECK: one that fell: on its side, its belly stove in, half its glass gone, its arm run out over the ground: 7.5 wide, 3.1 deep, 2.8 high.
- * The ball stops a board; the skaters painted the arm yellow, and grind down it from 2 m to the ground, over 4 m, to the east. */
-export const GONDOLA_WRECK: Prop = z => {
-  const hole = ([[64, -13], [74, -24], [64, -35], [84, -41], [93, -53], [103, -40], [121, -40], [112, -27], [124, -14], [98, -17]] as const).map(([round, up]) => spot(.05, round - 14, up));
-  const shard = (from: number, to: number, round: number, up: number): Surface => {
-    const tip = spot(-.02, round, up), rows = [[spot(-.02, from, 4), spot(-.02, to, 4)], [tip, tip]]; return add(...[false, true].map(inside => sewn(rows, { inside, core: NONE })));
-  };
-  const arm: readonly V[] = [[-.26, 1.84, .56], [.1, 2.02, .66], [.7, 1.86, .84], [1.5, 1.4, 1.06], [2.4, .78, 1.2], [3.2, .32, 1.22], [3.9, .16, 1.16]];
-  const fallen: Part[] = [ // (it lies as it hung, tipped over to the arm's side, and the arm comes out of its crown)
-    ...bubble([3, 4, 5, 6], [4, 5, 6], [2, 3, 7]), glint(3), ['Shards', 'glass-dark', add(shard(138, 156, 143, 46), shard(158, 177, 172, 30), shard(8, 24, 20, 34))],
-    ['Hole', 'night', fan(hole, spot(.06, 80, -30), NONE)], ['Inside', 'dark', flat(loop(.5, 1.41, 6), [0, 9, 0])], // (what one sees of its crown from inside)
-  ];
-  put(z, 'Bubble', crushed(fallen, { turn: [20, 0, -66], at: [-1.6, 1.22, 0] }));
-  put(z, 'Bubble', [['Arm', 'rail', bar(arm, .1, 5, true)], ...turnedBy(CARRIAGE, { turn: [-12, 0, -90], at: [3.88, .29, 1.1] })]);
-  z.rail(curve(arm.slice(1).map(([x, y, q]): Point => [x, y + .1, q])), { bare: true, name: 'Gondola arm' }); felt(z, 'Bubble', 'wheel-green', [2.4, 2.2, 2.4], { at: [-1.6, 0, 0], top: .8 });
-};
 
 // ---- THE BIG WHEEL -----------------------------------------------------------------------------------------------
 
@@ -396,8 +380,6 @@ const CANOPY: readonly Part[] = [
   ...count(10).map((i): Part => [`Canopy ${i % 2}`, i % 2 ? 'wheel' : 'wheel-red', sewn([[EAVES[i], EAVES[(i + 1) % 10]], scallops(-1.7, i)], { core: [0, -1.5, 0] })]),
   ['Inside', 'dark', fan(loop(1.6, -1.32, 10).flatMap((a, i) => [a, ...scallops(-1.68, i)]), [0, -.7, 0], [0, 9, 0])], ['Finial', 'mustard', moved(ball(.2, { sides: 6, rings: 3 }), { at: [0, -.4, 0] })],
 ];
-/** WHEEL_TUB: a tub of the big wheel for six, under a striped canopy with scallops, 3.2 across. It hangs on its bar (along X) from y 0 down to 4.5 below. Nothing of it is felt. */
-export const WHEEL_TUB: Prop = z => put(z, 'Tub', [...wheelTub(false), ...CANOPY, ['Pole', 'iron', add(bar([[0, .02, 0], [0, -4.2, 0]], .085, 5), bar([[-.8, 0, 0], [.8, 0, 0]], .1, 5, true))]]);
 /** WHEEL_TUB_WRECK: one that came off: the tub on its side, on its rim and its foot, so that one looks into it, its pole bent over, the canopy crushed where it struck: 5.2 wide, 4 deep, 2.9 high.
  * It stops a board, all along: one does not get through under the pole. */
 export const WHEEL_TUB_WRECK: Prop = z => {
@@ -519,28 +501,6 @@ export const RIDE_SNAIL: Prop = z => {
   ]);
   felt(z, 'Snail', 'green-trim', [.9, 2.8, 2.2], { at: [0, 0, -.1] });
 };
-/** RIDE_LOBSTER: the lobster of the carousel, its claws up as if to box: 2.6 wide, 3.3 long, from .2 to 3.4 over the floor (the pole is 4.6). It stops a board. */
-export const RIDE_LOBSTER: Prop = z => {
-  const tail: readonly Hoop[] = [[-1.3, .86, .24, .14], [-1.42, 1.18, .31, .23], [-1.22, 1.58, .39, .3], [-.8, 1.82, .46, .36], [-.3, 1.88, .5, .4]];
-  const palm: readonly Hoop[] = [[.1, -.1, .1, .1], [-.02, .24, .22, .28], [-.12, .64, .24, .34], [-.08, 1.06, .16, .2], [.26, 1.36, 0, 0]];
-  const thumb: readonly Hoop[] = [[.14, .3, .1, .09], [.42, .5, .13, .13], [.52, .82, .1, .11], [.36, 1.12, 0, 0]];
-  const claw = add(body(palm, { sides: 4 }), body(thumb, { sides: 4 }));
-  put(z, 'Lobster', [
-    ...pole(1.46, 2.3), ...plated('Tail', ['red', 'red'], tail, { sides: 4, from: -20, to: 200 }),
-    ...turnedBy(sail('Tail', 'red', [[.14, .16], [-.14, .16]], [[.74, .02], [.5, -.46], [0, -.66], [-.5, -.46], [-.74, .02]], [0, .02], .26, .12), { turn: [22, 90, 0], at: [0, .86, -1.3] }),
-    ['Lobster', 'red', body([[-.4, 1.86, .47, .39], [0, 1.9, .55, .47], [.44, 1.92, .51, .45], [.86, 1.98, .34, .32], [1.14, 2.1, .03, .03]], { sides: 6, from: -20, to: 200 })],
-    ['Belly', 'white', body([[-1.28, .86, .22, .12], [-1.38, 1.18, .28, .2], [-1.18, 1.56, .36, .27], [-.4, 1.84, .46, .37], [.5, 1.9, .5, .43], [1.1, 2.09, .03, .03]], { sides: 2, from: 185, to: 355 })],
-    ...saddle([0, 2.27, -.44], .5, .46, 9, 'mustard'),
-    ...BOTH.flatMap((w): Part[] => [
-      ['Lobster', 'red', bar([[w * .36, 1.86, .6], [w * .86, 1.68, .9], [w * .96, 1.98, 1.16]], .14)],
-      ['Claws', 'red', moved(claw, { size: w < 0 ? .94 : 1.08, turn: [w < 0 ? -6 : 8, w * -42, 0], at: [w * .98, 1.94, 1.06] })],
-      ...eye(w, [w * .26, 2.48, .84], .21, 'red', { yaw: 16, slant: 10, shut: w < 0 ? .5 : .4, aside: 10, up: -6, back: true }),
-      ['Claws', 'red', bar([[w * .2, 2.4, .6], [w * .34, 3.1, .74], [w * .56, 3.42, .1], [w * .7, 3.2, -.8]], .05, 3)], // (its feelers, up behind its eyes)
-      ['Tail 0', 'red', add(...[-.2, .3].map(q => bar([[w * .42, 1.72, q], [w * .9, 1.5, q - .06], [w * .82, 1, q - .14]], t => .08 - .045 * t, 3)))], // (its legs)
-    ]),
-  ]);
-  felt(z, 'Lobster', 'red', [1, 2.4, 2.4], { at: [0, 0, -.1] });
-};
 
 // ---- THE DODGEMS -------------------------------------------------------------------------------------------------
 
@@ -565,42 +525,6 @@ const CAR: readonly Part[] = (() => {
 export const DODGEM: Prop = z => {
   const spark = BOTH.map(w => drawn([[-1.6, 3.665], [-1.28, 3.785], [-.96, 3.785], [-.66, 3.625]].map(([q, y]): XY => [q, y + w * .015]), .17, [-1.1, w > 0 ? 0 : 9]));
   put(z, 'Dodgem', [...CAR, ['Mast', 'iron', bar([[0, 1.1, -.92], [.02, 2.5, -1], [-.04, 3.7, -1.12]], .06)], ['Plate', 'rust', add(...spark)]]); felt(z, 'Dodgem', 'red', [1.8, 1.15, 2.5]);
-};
-/** DODGEM_FLIPPED: one that was turned over: it lies on one eye and the back of its seat, three fat wheels in the air, and leans on its own bent pole: 3.4 wide, 2.9 long, 1.9 high. It stops a board. */
-export const DODGEM_FLIPPED: Prop = z => {
-  const floor = [-180, -135, -90, -60, -36, -12, 12, 36, 60, 90, 135].map((a): V => [power(Math.sin(a * RAD), .8) * .84, .05, power(Math.cos(a * RAD), .8) * 1.15]); // (on the very corners of the ring round it)
-  const wheel = turned(0, 0, [[0, -.12], [.29, -.12], [.29, .12], [0, .12]], { sides: 7 });
-  const wheels = add(...([[-.5, -.62, 10], [.5, -.62, -6], [.02, .72, 34]] as const).map(([x, q, yaw]) => moved(wheel, { turn: [0, yaw, 90], at: [x, -.02, q] })));
-  const lid = [-180, -135, -90, -45, 0, 45, 90, 135].map((a): V => [power(Math.sin(a * RAD), .8) * .57, 1.15 + .27 * Math.max(0, -Math.cos(a * RAD)), power(Math.cos(a * RAD), .8) * .63 - .22]); // (as high as its rim)
-  const upset: Part[] = [...CAR.filter(([name]) => !['Seat', 'Steering', 'Inside'].includes(name)), ['Inside', 'dark', flat(lid, [0, .5, -.2])], ['Under', 'rust', flat(floor, [0, 1, 0])], ['Wheels', 'iron', wheels]];
-  put(z, 'Upset', [...crushed(upset, { turn: [6, 0, -140], at: [-.1, 1.26, 0] }), ['Wheels', 'iron', bar([[.68, .3, -.8], [1.3, .1, -1.1], [2, .1, -.9], [2.6, .34, -.6]], .07, 4, true)]]);
-  felt(z, 'Upset', 'red', [1.8, 1.4, 2.5], { top: .9 });
-};
-
-// ---- OTHER RIDES -------------------------------------------------------------------------------------------------
-
-/** DIVING_BELL: the bell in which people were let down into the sea: riveted, a great round window like an eye and one on either side, one of its three legs gone from under it, its cable
- * parted: 3.7 wide, 3.6 deep, 5 high. It stops a board. */
-export const DIVING_BELL: Prop = z => {
-  const wall: readonly XY[] = [[1.62, .5], [1.47, 2.4], [1.24, 3.2], [.42, 3.88]], face = (y: number): number => 1.5 - .079 * (y - .5);
-  const rivet = (turn: number): Surface => {
-    const c = Math.cos(turn), s = Math.sin(turn), at = (b: number, h: number, r: number): V => [c * r - s * b, 2.39 + h, s * r + c * b];
-    return fan([at(.12, 0, 1.51), at(0, .11, 1.51), at(-.12, 0, 1.51), at(0, -.11, 1.51)], at(0, 0, 1.61), [0, 2.39, 0]);
-  };
-  const out = (y: number, turn: number): Move => ({ turn: [90, turn, 0], at: [Math.sin(turn * RAD) * face(y), y, Math.cos(turn * RAD) * face(y)] });
-  const leg = moved(turned(0, 0, [[.2, -.2], [.26, .36]], { sides: 4 }), { at: [0, 0, 1.35] });
-  const port = (r: number, y: number, turn: number, sides: number): Part[] =>
-    turnedBy([['Bands', 'rust', turned(0, 0, [[r + .17, -.32], [r + .13, .24], [r, .16]], { sides })], ['Glass', 'glass', flat(loop(r + .04, .17, sides), NONE)]], out(y, turn));
-  put(z, 'Diver', [
-    ['Bell', 'mustard', turned(0, 0, wall, { sides: 11 })], ['Bands', 'rust', turned(0, 0, [[1.57, 2.26], [1.57, 2.52], [1.38, 2.62]], { sides: 11 })],
-    ['Skirt', 'rust-dark', turned(0, 0, [[1.74, .3], [1.78, .62], [1.58, .72]], { sides: 11 })],
-    ['Skirt', 'rust-dark', add(...count(7).map(i => rivet((i + .75) / 7 * 2 * Math.PI)), ...[60, 180].map(a => moved(leg, { turn: [0, a, 0] })))], // (its rivets, and the legs that are left)
-    ...port(.64, 1.42, 0, 10), ...port(.42, 1.5, 80, 7), ...port(.42, 1.5, -80, 7),
-    ['Shine', 'sky', moved(add(flat([[-.44, .19, .12], [-.3, .19, .26], [.16, .19, -.32], [.02, .19, -.46]], NONE), flat([[-.14, .19, .34], [-.06, .19, .42], [.3, .19, -.04], [.22, .19, -.12]], NONE)), out(1.42, 0))],
-    ['Bands', 'rust', add(turned(0, 0, [[.5, 3.72], [.46, 4], [0, 4.04]], { sides: 7 }), bar([[-.26, 3.95, 0], [-.22, 4.3, 0], [.22, 4.3, 0], [.26, 3.95, 0]], .09))],
-    ['Cable', 'iron', add(bar([[0, 4.18, .02], [.02, 4.66, 0], [.36, 4.9, .05], [.66, 4.7, .1]], .08), bar([[.64, 4.74, .1], [.92, 4.62, .2]], .04, 3), bar([[.64, 4.74, .1], [.84, 4.42, .02]], .04, 3))],
-  ], { turn: [5, 0, 8] });
-  felt(z, 'Diver', 'mustard', [2.8, 3.9, 2.8], { top: .7 });
 };
 
 /** SWAN: a pedal boat for two in the shape of a pelican with a sailor's cap: 1.8 wide, 4.1 long, 2.9 high. It lies on the sand on its flat belly, or floats .35 deep. It stops a board. */
@@ -653,93 +577,6 @@ export const CONTROLS: Prop = z => {
     ['Lever', 'iron', bar([[.66, 1.2, .02], [.84, 2.36, .62]], .075)], ['Grip', 'door-red', moved(ball(.2, { sides: 7, rings: 3 }), { at: [.85, 2.44, .66] })],
   ], { turn: [0, 0, 3] });
   felt(z, 'Desk', 'green-trim', [1.8, 1.4, .9]);
-};
-
-/** A cog wheel lying flat: how many teeth, how far they reach, the root between them, how thick it is. One tooth is broken off. */
-function cog(paint: string, teeth: number, reach: number, root: number, high: number, holes: readonly (readonly XY[])[] = []): Part[] {
-  const step = 360 / teeth, at = (r: number, a: number): XY => [Math.cos(a * RAD) * r, Math.sin(a * RAD) * r];
-  const whole = (a: number): XY[] => [at(root, a - step * .32), at(reach, a - step * .2), at(reach, a + step * .2), at(root, a + step * .32)];
-  const stump = (a: number): XY[] => [at(root, a - step * .3), at(root + (reach - root) * .4, a - step * .06), at(root, a + step * .3)];
-  const { front, edge } = cutout(count(teeth).flatMap(i => i === 1 ? stump(step) : whole(i * step)), high, holes), up: Move = { turn: [-90, 0, 0], at: [0, high, 0] };
-  return [['Cog', paint, moved(front, up)], ['Edge', 'rust', only(moved(edge, up), ([x, , q]) => Math.hypot(x, q) > root * .9)]]; // (nobody sees how deep its holes are: there is a dark plate in them)
-}
-/** GEAR_SMALL: a cog wheel of 1.7 across that leans on its edge and on its hub, one tooth gone: .7 high at its back, .4 in front. It stops a board. */
-export const GEAR_SMALL: Prop = z => {
-  put(z, 'Cog', [
-    ...cog('mustard', 7, .86, .6, .4), ['Edge', 'rust', turned(0, 0, [[.36, .4], [.3, .54], [0, .54]], { sides: 6 }), EDGED], ['Dark', 'night', add(flat(loop(.14, .56, 4), NONE), flat(loop(.62, .02, 7), [0, 1, 0]))],
-  ], { turn: [10, 0, -4], at: [0, .12, 0] });
-  felt(z, 'Cog', 'rust', [1.4, .5, 1.3]);
-};
-/** GEAR_BIG: the main wheel of a drive, 4.6 across and .4 high, lying flat with its painted side up, four holes in it. A pad to hop onto from the north, the south and the west; along its east rim the skaters
- * bolted a yellow bar, bent like the rim, to grind on. (One that one does not see would be a trap: whoever comes down within .7 of a line without grinding it falls.) */
-export const GEAR_BIG: Prop = z => {
-  const at = (r: number, a: number): XY => [Math.cos(a * RAD) * r, Math.sin(a * RAD) * r], holes = [0, 90, 180, 270].map(b => [at(.92, b - 30), at(1.46, b - 30), at(1.56, b), at(1.46, b + 30), at(.92, b + 30)]);
-  const bent = [-60, -36, -12, 12, 36, 60].map((a): Point => { const [x, q] = at(1.9, a); return [x, Math.abs(a) > 50 ? .64 : .74, q]; });
-  put(z, 'Gear', [
-    ...cog('wheel-green', 11, 2.3, 1.86, .4, holes), ['Edge', 'rust', turned(0, 0, [[.66, .4], [.56, .62], [0, .62]], { sides: 8 }), EDGED], ['Dark', 'night', flat(loop(1.86, .36, 11), NONE)],
-    ['Rail', 'rail', add(bar(bent, .075, 4, true), ...[-44, 0, 44].map(a => { const [x, q] = at(1.88, a); return bar([[x, .38, q], [x, .72, q]], .06, 3); }))],
-  ]);
-  feltBlock(z, 'Gear', 'wheel-green', loop(2, 0, 10).map(([x, , q]) => [x, q]), .4); z.rail(curve(bent.map(([x, y, q]): Point => [x, y + .07, q])), { bare: true, name: 'Big gear rim' });
-};
-
-/** SPRING: the last scare of the dark ride: a boxing glove on a great coil that shot out of its box and never went back, a monster's four claws through its leather: 1.6 wide, 2.7 deep, 2.6 high. It stops a board. */
-export const SPRING: Prop = z => {
-  const coil = count(16).map((i): V => { const t = i / 15, a = (t * 2.7 + .2) * 2 * Math.PI, r = .46 - .1 * t; return [Math.cos(a) * r, .5 + t * .98, Math.sin(a) * r - .1 + .42 * t * t]; });
-  const LID: Move = { turn: [-24, 4, 3], at: [0, .42, -.8] }, fist: readonly Hoop[] = [[0, .2, .34, .32], [0, .5, .54, .45], [.06, .86, .62, .54], [.16, 1.2, .5, .44], [.26, 1.4, .02, .02]];
-  put(z, 'Punch', [
-    ['Box', 'timber-green', add(moved(block([1.5, .5, 1.4], { taper: .92 }), { at: [0, 0, -.1] }), moved(block([1.36, 1.2, .1], { taper: [.9, 1] }), LID)), EDGED],
-    ['Dark', 'night', add(flat([[-.56, .52, -.62], [.56, .52, -.62], [.56, .52, .42], [-.56, .52, .42]], NONE), moved(flat([[-.56, .14, .075], [.56, .14, .075], [.5, 1.1, .075], [-.5, 1.1, .075]], NONE), LID))],
-    ['Coil', 'chrome', limb(framed(coil, one(.095)), { sides: 3 })],
-  ]);
-  put(z, 'Punch', [
-    ['Cuff', 'white-trim', turned(0, 0, [[0, 0], [.4, .02], [.44, .32], [.3, .34]], { sides: 7 }), EDGED], ['Glove', 'door-red', body(fist, { sides: 8 })],
-    ['Thumb', 'door-red', moved(ball([.22, .46, .25], { sides: 6, rings: 3 }), { turn: [-6, 0, -30], at: [.56, .74, .14] })],
-    ['Claws', 'bone', add(...[-.42, -.14, .14, .42].map((x, i) => moved(turned(0, 0, [[.12, 0], [0, .5 - .06 * (i % 3)]], { sides: 4 }), { turn: [46, 0, -x * 70], at: [x, 1.12 - x * x * .8, .42 - x * x * .5] })))],
-  ], { size: .88, turn: [16, -16, 7], at: [.04, 1.42, .34] });
-  felt(z, 'Punch', 'timber-green', [1.3, 2.2, 1.4]);
-};
-
-/** TRACK_PILE: a stretch of the coaster's track where it came down: a ladder of ties, broken off in the air on what is left of its white lattice, that sweeps down to the ground over split and burnt timber.
- * One rail is torn loose and curls up; the other, which the skaters painted, is whole: 7.7 wide, 4.1 deep, 3.3 high. One grinds down the yellow rail, 7 m from 1.8 to the ground, to the east; the heap (1.3) and
- * the ties at its foot (.45) stop a board. */
-export const TRACK_PILE: Prop = z => {
-  const line = space([[-2.6, 1.66, -.5], [-1.5, 1.74, -.4], [0, 1.4, .1], [1.6, .76, .86], [3, .28, 1.36], [4.2, .1, 1.4]], 1.05), P = line.points; // (the yellow rail; the other one ran 1.1 to the north of it)
-  const beside = (i: number, off: number, y: number): V => {
-    const [ax, , az] = P[Math.max(0, i - 1)], [bx, , bz] = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az), [x, h, q] = P[i]; return [x + (bz - az) / l * off, h + y, q - (bx - ax) / l * off];
-  };
-  const curl = space([[-1.9, 2.1, -1.5], [-2.6, 2.5, -1.6], [-2.7, 3, -1.6], [-2.25, 3.24, -1.6], [-1.86, 3, -1.6], [-1.96, 2.7, -1.6]], .42);
-  const torn = [...[6, 5, 4].map(i => beside(i, 1.1, 0)), [-.9, 1.8, -1.35], ...curl.points] as Point[];
-  const timber = (from: V, to: V, wide: number, high = wide): Surface => only(beam(from, to, wide, high), (_, [, up]) => up > -.96); // (nobody sees from below what lies level)
-  // (each tie a little askew; where the other rail has gone one has dropped)
-  const ties = [[.2, 0, 0], [-.1, .1, 0], [.15, -.1, -.5], [0, .1, 0], [.1, -.1, 0], [-.1, .1, 0], [.1, 0, 0]].map(([a, b, drop], i) => timber(beside(i, -.45 + a, -.18), beside(i, 1.5 + b, drop - .18), .36, .16));
-  put(z, 'Track', [
-    ['Ties', 'timber-white', add(...ties), EDGED], ['Torn rail', 'rust', bar(torn, .1, 4, true)], ['Rail', 'rail', tube(line, .1, 4)],
-    ['Lattice 0', 'timber-white', add(timber([-2.75, 0, -1.3], [-2.2, 1.52, -1], .32), timber([-.7, 0, -1], [-.3, 1.3, -.7], .32))],
-    ['Lattice 1', 'timber-green', timber([-2.6, .3, -.86], [-.3, 1.16, -.46], .2, .26)], ['Lattice 0', 'timber-white', timber([-2.3, 1.36, -.66], [-.55, .12, -.2], .2, .26)],
-    ['Burnt', 'char', add(timber([-3.5, .13, 1.1], [.1, .13, .5], .28), timber([-.2, .14, -2.2], [-1.7, 1.3, -1.36], .28))],
-  ]);
-  z.rail(curve(P.map(([x, y, q]): Point => [x, y + .1, q])), { bare: true, name: 'Broken track' });
-  felt(z, 'Track', 'timber', [3.4, 1.3, 2.6], { at: [-1.2, 0, -.4], top: .7 }); felt(z, 'Track', 'timber', [1.9, .45, 1.5], { at: [1.5, 0, .35], yaw: -22 });
-};
-
-/** HORN: a loudspeaker of the park, a great flower of tin, striped inside like a sweet, on a swan's neck and a crooked post: 2.1 wide, 2.5 deep, 5.1 high. One slaloms round its post. */
-export const HORN: Prop = z => {
-  // (six petals: a notch and a broad round tip to each. Further in the two corners of a tip are one)
-  const petals = (r: number, y: number, k: number): V[] => count(18).map(i => {
-    const tip = i % 3, a = ((i - tip) / 3 + (k ? [0, .27, .73] : [0, .5, .5])[tip]) * 60 * RAD, out = r * (tip ? 1 + k * .4 : 1 - k); return [Math.cos(a) * out, y - (tip ? 0 : k * .5), Math.sin(a) * out];
-  });
-  const rows = [petals(.17, -1.5, 0), petals(.26, -.95, 0), petals(.5, -.56, 0), petals(1.12, 0, .09)], cores = [-1.5, -.9, -.6, -.2].map((y): V => [0, y, 0]);
-  const inner = [rows[2].map(([x, y, q]): V => [x * .84, y + .06, q * .84]), rows[3]];
-  put(z, 'Horn', [
-    ['Horn', 'green-trim', sewn(rows, { closed: true, cores })], ['Throat', 'night', flat(inner[0].filter((_, i) => i % 3 < 2), [0, -9, 0])],
-    ...count(6).map((k): Part => [`Petals ${k % 2}`, k % 2 ? 'mustard' : 'red', sewn(inner.map(r => count(4).map(i => r[(k * 3 + i) % 18])), { inside: true, cores: cores.slice(2) })]),
-  ], { size: .96, turn: [100, -16, 0], at: [-.04, 3.98, .7] });
-  put(z, 'Horn', [
-    ['Neck', 'green-trim', bar([[.34, 4.22, -.6], [.36, 4.1, -1.12], [.16, 3.5, -1.24], [0, 2.9, -.74], [0, 2.66, -.1]], t => .15 + .05 * t)],
-    ['Box', 'mustard', moved(block([.56, .64, .54], { taper: .84 }), { turn: [0, 6, 4], at: [.02, 2.26, -.08] }), EDGED],
-    ['Post', 'timber-white', add(bar([[-.24, -.1, .06], [.1, 1.5, .02], [-.04, 3.4, -.1]], .17, 4, true), moved(block([1.1, .22, .9], { taper: .8 }), { turn: [0, 20, 0], at: [-.16, 0, .04] })), EDGED],
-  ]);
-  felt(z, 'Horn', 'timber-white', [.4, 4, .4]);
 };
 
 /** PIANO: the organ that played for the carousel, all by itself: a scallop shell over a case of green and white, a keyboard with a gap like a grin, a drum on either side; half its pipes have fallen out, and two of

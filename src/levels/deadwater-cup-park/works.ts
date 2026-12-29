@@ -3,14 +3,14 @@ import * as C from '../../parkKit/curves';
 import type { Along, Curve, Point } from '../../parkKit/curves';
 import type { FillOptions } from '../../parkKit/fill';
 import type { PutOptions, Zone } from '../../parkKit/plan';
-import { ball, beam, disc, flipped, space } from '../../parkKit/shapes';
-import { ground, section, surface, merge, tube, type Rib } from '../../parkKit/surfaces';
+import { beam, disc, flipped, space } from '../../parkKit/shapes';
+import { ground, surface, merge, tube } from '../../parkKit/surfaces';
 import { net } from '../../parkKit/wave';
 import { FELT, SEEN, type Prop } from './props/props';
 import type { Site } from './site';
 
-// DEADWATER'S WORKS: what several districts are made of. The plaster arms of the kraken, the wooden coaster's track on its trestle, gullies that stand free
-// on legs, the broken edges of decks and what is seen of them from below.
+// DEADWATER'S WORKS: what several districts are made of. The plaster arms of the kraken, the wooden coaster's track on its trestle, the broken edges of
+// decks and what is seen of them from below.
 
 export type XZ = readonly [number, number];
 export type XYZ = readonly [number, number, number];
@@ -22,8 +22,6 @@ export const rolls = (seed: number): (() => number) => { let s = seed >>> 0; ret
 export const plus = (a: XYZ, b: XYZ, k = 1): [number, number, number] => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const minus = (a: XYZ, b: XYZ): [number, number, number] => plus(a, b, -1), dot = (a: XYZ, b: XYZ): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: XYZ, b: XYZ): [number, number, number] => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: XYZ): [number, number, number] => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-/** A place on a round: `deg` 0 is east, 90 south. */
-export const onRing = (c: XZ, r: number, deg: number): [number, number] => [c[0] + r * Math.cos(deg * RAD), c[1] + r * Math.sin(deg * RAD)];
 /** A bar from place to place. */
 export const bar = (z: Zone, name: string, paint: string, from: Point, to: Point, radius: number, sides = 5, options: PutOptions = SEEN): void => z.put(name, paint, tube(C.curve([from, to]), radius, sides), options);
 /** A four-sided beam from place to place. */
@@ -131,20 +129,6 @@ export function trestle(site: Site, z: Zone, name: string, line: Curve, o: Trest
   }
 }
 
-// ---- gullies that stand free ----------------------------------------------------------------------------------------
-/** A gully that is no hole in anything: the middle line of its floor (with its heights), half its width, and how high its left and its right lip stand over its floor. */
-export interface Gully { line: Curve; half: (t: number) => number; left: (t: number) => number; right: (t: number) => number }
-export interface GullyOptions { inside?: string; floor?: string; skin?: string; rim?: string; /** How broad its rim is, and how far its belly hangs under its floor. */ lip?: number; belly?: number; /** Which lips have a coping (both). */ copings?: readonly ('left' | 'right')[] }
-/** One shell, ridden inside and round outside: an arm of the kraken where there is no deck about it any more. */
-export function gully(z: Zone, name: string, g: Gully, o: GullyOptions = {}): void {
-  const { inside = 'pool-wall', floor = 'pool-floor', skin = 'kraken', rim = 'kraken-pale', lip = .8, belly = 1.5, copings = ['left', 'right'] } = o, N = 6;
-  const wall = (h: number): Rib[] => { const s = section(Math.max(.05, h), Math.max(.06, h * .88), 0, 90); return Array.from({ length: N + 1 }, (_, k): Rib => { const q = s.at(s.length * k / N); return [s.run - q.x, q.y]; }); };
-  const ribs = (t: number): Rib[] => { const h = g.half(t), l = g.left(t), r = g.right(t), w = h + lip; return [...wall(r).reverse().map(([x, y]): Rib => [h - x, y]), ...wall(l).map(([x, y]): Rib => [-h + x, y]), [-w, l + .02], [-w, l - .7], [-w * .82, -belly * .35], [-w * .42, -belly], [w * .42, -belly], [w * .82, -belly * .35], [w, r - .7], [w, r + .02]]; };
-  z.loft(name, [...Array(N).fill(inside), floor, ...Array(N).fill(inside), rim, ...Array(7).fill(skin), rim], g.line, ribs, { vert: true, crease: 40, capPaint: rim });
-  const at = C.distances(g.line), total = at[at.length - 1];
-  for (const side of copings) { const plan = C.offset(g.line, (t: number) => g.half(t), side); let run: Point[] = []; const end = (): void => { if (run.length > 2) z.coping(C.curve(run), side === 'left' ? 'right' : 'left'); run = []; }; plan.points.forEach((q, i) => { const h = g[side](at[i] / total); if (h > 1.05) run.push([q[0], g.line.points[i][1] + h, q[2]]); else end(); }); end(); }
-}
-
 // ---- decks: their undersides, their broken edges ---------------------------------------------------------------------
 /** What is seen of a deck from under it: its boards' backs, `lower` metres under its top. */
 export const underside = (z: Zone, name: string, paint: string, outer: Curve, holes: readonly Curve[] = [], lower = 1, options: FillOptions = {}): void => z.put(name, paint, flipped(ground(outer, holes, { spacing: 12, ...options }), lower), { ...SEEN, shadow: false });
@@ -154,15 +138,4 @@ export function broken(from: XZ, to: XZ, o: { wide?: number; deep?: number; seed
   for (let i = 0; i < n; i++) { const r = (dice(seed * 31 + i * 7.7) - .5) * 2 * deep; for (const k of [i + .03, i + .97]) { const x = from[0] + u[0] * d * k / n - u[1] * r, q = from[1] + u[1] * d * k / n + u[0] * r; out.push([x, h(x, q), q]); } }
   return out;
 }
-
-// ---- towers, globes ---------------------------------------------------------------------------------------------------
-/** A crooked round tower: it leans, more the higher it goes; its roof is a witch's hat, bent at the tip. Gives the middle of its top. */
-export function crookedTower(z: Zone, name: string, foot: Point, radius: number, high: number, lean: XZ, o: { wall?: string; trim?: string; roof?: string; hat?: number; solid?: boolean; sides?: number } = {}): Point {
-  const { wall = 'castle', trim = 'castle-trim', roof = 'castle-roof', hat = high * .55, solid = true, sides = 12 } = o, path = Array.from({ length: 6 }, (_, i): Point => { const t = i / 5; return [foot[0] + lean[0] * t * t, foot[1] + high * t, foot[2] + lean[1] * t * t]; }), top = path[5];
-  z.put(name, wall, tube(C.curve(path), t => radius * (1.08 - .12 * t), sides), { solid, rock: true }); z.put(`${name}, eave`, trim, tube(C.curve([plus(top, [0, -.9, 0]), plus(top, [0, .25, 0])]), radius * 1.18, sides), SEEN);
-  if (hat > 0) { const bend = space([plus(top, [0, .1, 0]), plus(top, [lean[0] * .15, hat * .45, lean[1] * .15]), plus(top, [lean[0] * .5 + hat * .06, hat * .8, lean[1] * .5]), plus(top, [lean[0] * .8 + hat * .22, hat, lean[1] * .8])], hat / 7); z.put(`${name}, roof`, roof, tube(bend, t => radius * 1.42 * (1 - t) ** 1.05 + .06, sides), SEEN); }
-  return top;
-}
-/** A ball standing in space. */
-export const globe = (z: Zone, name: string, paint: string, at: Point, radius: number | XYZ, sides = 12, options: PutOptions = SEEN): void => { const s = ball(radius, { sides, rings: Math.max(5, Math.round(sides * .55)) }); s.positions = s.positions.map((v, i) => v + at[i % 3]); z.put(name, paint, s, options); };
 export type { Along };

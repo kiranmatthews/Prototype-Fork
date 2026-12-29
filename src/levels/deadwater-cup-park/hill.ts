@@ -16,7 +16,7 @@ import { M, NOSE, serpentsHead, serpentsLegs, serpentsTail } from './serpents-he
 import type { Site } from './site';
 import { RAD, dice, trestle, type XZ } from './works';
 
-// THE HILL. Where everybody starts, and where everybody comes back to: the crest and the first hill, the ways up (the lift hill, and the one ride that still turns), the way down for whoever does not dare
+// THE HILL. Where everybody starts, and where everybody comes back to: the crest and the first hill, the ways up (the lift hill, and a wheel that still turns), the way down for whoever does not dare
 // (the Exit), and the promenade under all of it, where the skaters have their camp. South of the Slot nothing ever burnt: here it is only old.
 
 /** The crest: half as wide, and where it ends in the south, a hand's breadth before the wheel's tubs. */
@@ -161,7 +161,7 @@ function exit(z: Zone): void {
   guard(z, 'Landing guard west', 'new', [[X3 + .13, Y2 + .9, north - .3], [X3 + .13, Y2 + .9, LIP2 + .13], [STREET.x - STREET.roll / 2, Y2 + .9, LIP2 + .13]]);
   // (the outer corner is cut off by a guard that turns whoever comes round too wide)
   guard(z, 'Landing guard east', 'new', [[STREET.x + STREET.roll / 2 + .1, Y2 + .9, LIP2 + .1], [X4 - 1.6, Y2 + .9, LIP2 + 1.2], [X4 - .2, Y2 + .9, LIP2 + 3.2]]);
-  // THE BANNISTER: what was the handrail of the Exit is one grind of ninety metres now, down both flights, round the bend and out on to the street
+  // THE BANNISTER: what was the handrail of the Exit is one grind of seventy metres now, down both flights, round the bend and out on to the street
   const mid = (north + south) / 2, R = 7, turn = X3 + 3, down = (q: number, step = .05): number => { let k = 0; for (let l = 0; l < ROLL.length; l += step) if (ROLL.at(l).x <= q - FOOT) k = ROLL.at(l).y; return k; };
   const bend = C.circle(turn, mid - R, R, { y: Y2 + .85, from: 90, to: 0, step: 1.2 }).points, last = [90.4, 88.6, 86, 82, 78, 75.4, 73.4].map((q): Point => [turn + R, down(q) + .85, q]);
   rail(z, 'The Bannister', C.curve([[HALF - 1.4, CREST + .85, mid], [HALF, CREST + .85, mid], [X1, Y1 + .85, mid], [X2, Y1 + .85, mid], [X3, Y2 + .85, mid], ...bend, ...last, [turn + R, .62, 70.6]]), .075, 3.6, .85);

@@ -137,7 +137,8 @@ picked, moved, saved and exported like any others:
   [the park kit](PARK_KIT.md) tells how to use them). The pivot is counted from that mesh's own `p`; a `zone` or a `hub` from the pivot. A thing whose
   meshes have `copies` is a thing of its own in each place; a rail then says which with `copy` (0 is the first). It is drawn where it comes to lie or
   to land, and a part of it is ground, wall or line only while it is there. Not on a coping, a `vert: true` wall, or anything `outOfBounds` or `lethal`, and
-  only in a level with a `toonPark`. In the editor its parts stand still and are edited like any others.
+  only in a level with a `toonPark`. A copy `s` times as large has a zone, a hub and a pose `s` times as large. A part whose thing has lost its `rule`
+  is an ordinary part, and stands where it is. In the editor its parts stand still and are edited like any others.
 - A paint may be a **cloth** of the look's: a mesh of four corners in it moves in the wind, in the shape its corners give it (lying
   flat, with one corner given twice, it is a three-cornered sail). Or it may be **water**: a level sheet of it is drawn like the sea,
   moving, for a pond above the sea's own height. (It is only seen: put an unseen sheet with `outOfBounds` under one nobody may enter.)

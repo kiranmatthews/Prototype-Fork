@@ -91,16 +91,17 @@ z.wreck('Mast', { does: 'topples', pivot: [-44, 0, -34], from: { turn: 82 }, zon
 
 | Rule | What it does |
 |---|---|
-| `gives` | Creaks for `hold` seconds after he first stands on it or grinds it, then falls board by board. `back` seconds later, when he is 11 m away, it rises again in ghost green |
-| `smashes` | He bursts through at `speed` or more and loses none, also through what only his head would meet. To anyone slower it is a wall |
-| `topples` | Stands as `from` says until he is in its `zone`, trembles for `hold`, comes down in `seconds`, and is solid from then on; its rails can be ground only while it lies. It stands up again after `back` seconds, when he is away |
+| `gives` | Creaks for `hold` seconds after he first stands on it or grinds it, then falls board by board. Every third of its boards drops out ahead of him before he is on it, so that he sees what it is; it holds him all the same, and they come back if he turns away. `sheds: false` keeps that a secret (a trapdoor). `back` seconds later, when he is 11 m away, it rises again in ghost green, and holds whoever comes while it rises |
+| `smashes` | He bursts through at `speed` or more and loses none, also through what only his head would meet. To anyone slower it is a wall. The camera looks ahead through it, so it does not climb over boards that will be gone |
+| `topples` | Stands as `from` says until he is in its `zone`, trembles for `hold`, comes down in `seconds`, and is solid from then on; its rails can be ground only while it lies. It stands up again after `back` seconds, when he is away, and comes down again if he rides in under it. How loud and how hard it lands goes by its size |
 | `turns`, `swings`, `floats` | Carry whoever is on them. A swing that `knocks` throws whoever it meets off his board, and then goes through him for three seconds, so that he can get away |
-| `circles` | Goes round its `hub` once in `every` seconds and stays upright: a tub of a big wheel, which is a lift. Tubs that follow one another are things of their own with a `late` each |
-| `slams` | Hangs as `from` says, trembles for `warn` seconds, comes down in `fall` seconds just as its `beat` begins, lies there while the beat is on (then it is a floor), and is lifted in `lift` seconds. A large one takes 1 to 1.5 s to fall |
+| `circles` | Goes round its `hub` once in `every` seconds and stays upright: a tub of a big wheel, which is a lift. Tubs that follow one another are things of their own with a `late` each. Its walls stop whoever comes up against their faces and nobody who comes from behind: put down one plate for each side, looking inwards, and whoever stands in its way gets in and does not roll out. Keep its floor a kerb's height or less over the ground it sweeps, and let it fall two degrees towards its back |
+| `slams` | Hangs as `from` says, trembles for `warn` seconds, comes down in `fall` seconds just as its `beat` begins, lies there while the beat is on (then it is a floor), stirs for the last .8 seconds, and is lifted in `lift` seconds. A large one takes 1 to 1.5 s to fall |
 | `blows` | A blowhole: on its beat the swell comes up through it as a spout and throws him up: 18 m/s lifts a board 4.8 m, 24 some 8.7, 30 some 13.6. `aside` pushes whoever only stands on it, so that he does not fall back down the hole he came up through: that hole's rim has to be more than half a second and less than one of that push away |
 | `watches` | Eyes that follow him: a pupil that turns about the middle of its ball, or slides over a flat one. It is only seen |
 
 - Things are made of decks, slopes, boxes and rails: no transitions, no copings. Pivot and zone are given where they are in the level.
+- What of a thing is only seen (`solid: false`) meets nobody and hurts nobody. A thing that swings, slams or topples hurts with what is felt of it.
 - **What is loose must look loose**: boards of its own, crooked, pale. A sound deck is one flat surface with its boards painted on.
 - **Give it the time it needs.** At 12 m/s he crosses 6 m in half a second. `hold` says who gets over: a span of 15 m with .5 lets a rider at 28 across and drops one at 12.
 - Whatever falls into needs a way out, as every place does. Nobody is ever put back on what may be gone.
@@ -121,7 +122,7 @@ z.palm([4, .6, 12], 14); z.round([9, .6, 12], 8); z.pine([20, .6, 30], 34); z.tr
   characters for each paint the thing has. Its rails and plants are written out for every place. A repeat within a repeat keeps its
   copies too (posts of a fence that stands in six places are one post and its places); one part stands in at most 1,001 places. A copy
   costs the graphics card what the first one does: count the triangles of all of them. With a third argument, its `home`, a thing is built there and stands only
-  at its places: a prop modelled about the origin, looking south, has its home at `[0, 0, 0]`. A thing that breaks (`wreck`) may be repeated: each stands and falls by itself.
+  at its places: a prop modelled about the origin, looking south, has its home at `[0, 0, 0]`. A thing that breaks (`wreck`) may be repeated: each stands and falls by itself, and its zone, hub and pose are as many times larger as it is.
 - **What several districts share is asked for, not built.** A class like `props/stock.ts` of the Motu Beach park collects the places of its
   houses, lamps and parked cars while the districts are laid, and builds each kind once at the end.
 - **`ward: true` is ground nobody skates on.** It looks like any ground, and whoever comes down on it is taken back to where he last
@@ -167,7 +168,8 @@ painted(z, 'Baths', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => 
   he flew during the step, so that nobody drops through a thin bank at speed. Walls to ride keep the engine's own rule.
 - **Upright sides come in strips.** The engine takes a wall to be as high along each of its triangles as that triangle's highest
   corner. The side of a bank or of a flight of steps runs down to nothing, so a flat upright face whose top climbs is cut into
-  strips of 0.2 m of height. Then it stops a board only where it is as high as it looks.
+  strips of 0.2 m of height. Then it stops a board only where it is as high as it looks. That helps whoever rolls off over it. Who rides up close to its edge is still
+  stopped: see [What rides](#what-rides).
 - **Walls to ride are told, not guessed.** The engine measures which faces climb like a quarter, and misses single triangles where
   a lip rises or falls: there a wall was ground, and stopped a board. A body's ridden faces now come first in its collider, with
   their number (`walls`).
@@ -198,13 +200,18 @@ Measured on the real `Player` and `Level`.
 | Coping where a wall runs out | Ends where the wall is lower than 1 m |
 | Kerb, step | 0.25 m is rolled over. More is a wall |
 | Stairs | Down at any speed. Up on the board only with treads of 0.8 m or more |
-| Kicker | Lip of 35° or less. Leave the top 0.7 m of its end panel unfelt where people take off at 30 and more: now and then its back stops them |
-| Side of a slope | Seen only (`solid: false`), leaned out by 12° or more, or cut every 3 m: see below |
+| Kicker | Lip of 35° or less. Leave the top 0.7 m of its end panel unfelt where people take off at 30 and more: now and then its back stops them. An end cut off aslant turns them to the side at any speed |
+| Kicker without an end panel | Let it fall away behind its lip at 40°, in strips of 0.3 m that are bodies of their own. From about 18 m/s he flies, slower he rolls down it. On one body he always rolls |
+| Sheet that bends upwards (a springboard, a long kicker) | Put it down with `rock: true`, or the board takes it for a wall to hang from |
+| Side of a slope | Seen only (`solid: false`), or leaned out by 12° or more: see below |
 | Landing zones | No grind line within 2 m of where people land without grinding |
 | Rail or ledge | Caught from up to 1.7 m to the side. 12 to 15 m of clear ground behind its end |
+| Ledge under a metre wide that climbs | Lean its sides out wherever its top rises by more than 6°: upright they stop whoever rides on top of it |
 | Pad to land on | 3 m wide or more |
 | Upright wall ahead | Met at more than 50° he falls from about 22 m/s |
-| Deck across a lip | Less than 0.6 m over the coping it takes a slow rider through: stand an unseen plank before the lip |
+| Deck across a lip | Less than 0.6 m over the coping it takes a slow rider through: stand an unseen plank before the lip, or lay it 1 m over it |
+| Lip under a floor of loose boards | A metre or more below it. A lip that ends level with the floor stops whoever rides over the boards |
+| Unseen slope that goes down into water | `rock: true`, or a rider perches on its upper edge |
 | Roof over a line | The height of his jump and 2.5 m more |
 | Gap between two bodies | A metre or more, or none. Narrower ones hold whoever falls in |
 | Hollow body one can get into | An unseen floor in it with `ward: true`: it takes him back |
@@ -234,7 +241,7 @@ to 22 m is landed. Turning right round takes 7 m of width at 12, 11 at 16, 17 at
 ## Limits
 
 One mesh holds 4,096 corners and 4,096 triangles; the plan cuts larger ones by itself. A triangle costs about 30 characters of
-level data; `tools/check-toon-park.mjs` complains from 6 million characters and 4,000 parts. The browser keeps the owner's edited
+level data; `tools/check-toon-park.mjs` complains from 6 million characters, 4,000 parts and 275,000 triangles (copies counted), which is what Motu Beach has.  The browser keeps the owner's edited
 levels packed when they do not fit (a park to about a seventh of its size), but every edit writes all of it out. Floors need few
 triangles: `spacing` 5 to 8 on the flat, 2 to 3 in bowls.
 
@@ -265,4 +272,6 @@ may say what he must have under him (`on: 'Baths'`). With `park.film = true` bef
 camera's views along it, so that a line can be judged by what the player sees.
 
 A park's named lines are kept in a file and ridden by its test. For the Motu Beach grey box: `tools/motu-beach-lines.mjs` for the
-whole park, `tools/motu-beach-district-lines.mjs` for each district, and `npm run check:motu-greybox`.
+whole park, `tools/motu-beach-district-lines.mjs` for each district, and `npm run check:motu-greybox`. For Deadwater's: a file for each
+district in `tools/deadwater-cup-lines/`, `main.mjs` for the whole park, and `npm run check:deadwater-cup-greybox`, which also sends a rider
+into everything that breaks.
