@@ -72,10 +72,11 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
           } else {
             // The outside of the stroke accelerates first. The heel
             // of the brush catches up and erases it from the inside.
-            float t = clamp((age-cue.w)/.194,0.,1.);
+            float flare = .034*smoothstep(0.,.032,age)*(1.-smoothstep(.04,.17,age));
+            float t = clamp((age+flare-cue.w)/.194,0.,1.);
             float end = cue.y*(.965+.241*t*(2.-t));
             float start = mix(1.24,end,smoothstep(.063,1.,t));
-            float width = cue.z*(1.-smoothstep(.18,.96,t));
+            float width = cue.z*(1.-smoothstep(.095,.926,t));
             offset = aim*mix(start,end,.5+.5*p.x)+vec2(-aim.y,aim.x)*p.y*width;
           }
           vec4 at = modelViewMatrix[3];

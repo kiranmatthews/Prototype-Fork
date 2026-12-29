@@ -1,8 +1,72 @@
 import * as THREE from 'three';
 import { launchRiseProgress, type LaunchPresentation } from '../animation/launchJump';
 import type { EncounterRider } from './encounter';
+import { solveTwoBoneIk } from '../animation/ik';
+import { stroke } from './lukeRecoil';
+import { SLAP_DELAY } from './lukeSlap';
 import { CharacterInteractionBounds } from '../character/interactionBounds';
 import { TITAN_DECK_Y as DECK, TITAN_LIP_X as LIP, TITAN_STAGE as STAGE } from '../levels/caldera-vert';
+
+// Seconds since landing. Follow the back of the hand during the hit
+// hold. The knees bottom out after the wheels, then push off into the
+// existing launch. Give the whole displacement back before the apex.
+const drop = stroke([0,0],[.016,.312],[.034,.586],[.046,.634],[.064,.467],[.103,0]);
+const across = stroke([0,0],[.02,.119],[.05,.535],[.07,.698],[.129,.203],[.178,0]);
+const knees = stroke([0,0],[.019,.475],[.04,1],[.056,.791],[.073,.378],[.103,0]);
+
+/** The board and both shoes are already posed. Lower the pelvis and
+ * fold the legs in its own space, before the rider's nonuniform scale. */
+function braceForLanding(root: THREE.Object3D) {
+  const hips = root.getObjectByName('hips'), waist = hips?.getObjectByName('torso-root');
+  const neck = waist?.getObjectByName('neck');
+  if (!hips || !waist || !neck) return;
+  const legs: {
+    root: THREE.Object3D; mid: THREE.Object3D; end: THREE.Object3D;
+    target: THREE.Vector3; pole: THREE.Vector3; shoe: THREE.Quaternion;
+  }[] = [];
+  for (const side of ['right','left']) {
+    const hip = hips.getObjectByName('hip-'+side), knee = hip?.getObjectByName('knee-'+side);
+    const ankle = knee?.getObjectByName('ankle-'+side);
+    if (!hip || !knee || !ankle) return;
+    legs.push({ root: hip, mid: knee, end: ankle,
+      target: new THREE.Vector3(), pole: new THREE.Vector3(), shoe: new THREE.Quaternion() });
+  }
+  const joints = [waist,neck,...legs.flatMap(leg => [leg.root,leg.mid,leg.end])]
+    .map(bone => ({ bone, rotation: new THREE.Quaternion() }));
+  const pivot = new THREE.Vector3(), chain = new THREE.Quaternion();
+  let applied = false;
+  return {
+    root,
+    bend(amount: number, side: number) {
+      applied = true;
+      pivot.copy(hips.position);
+      for (const joint of joints) joint.rotation.copy(joint.bone.quaternion);
+      for (const leg of legs) {
+        leg.end.getWorldPosition(leg.target);
+        leg.mid.getWorldPosition(leg.pole);
+        leg.shoe.copy(leg.root.quaternion).multiply(leg.mid.quaternion).multiply(leg.end.quaternion);
+      }
+      hips.position.y -= .22*amount;
+      hips.position.z -= .063*amount;
+      waist.rotateX(.34*amount);
+      waist.rotateZ(-side*.137*amount);
+      neck.rotateX(-.192*amount);
+      // Refresh the common parent before either chain-only solve.
+      hips.updateWorldMatrix(true,false);
+      for (const leg of legs) {
+        solveTwoBoneIk({ ...leg, solveSpace: hips, chainOnly: true });
+        chain.copy(leg.root.quaternion).multiply(leg.mid.quaternion).invert();
+        leg.end.quaternion.copy(chain.multiply(leg.shoe));
+      }
+    },
+    restore() {
+      if (!applied) return;
+      hips.position.copy(pivot);
+      for (const joint of joints) joint.bone.quaternion.copy(joint.rotation);
+      applied = false;
+    },
+  };
+}
 
 /**
  * A low hop can leave the pipe following its last slope while the board is
@@ -31,6 +95,18 @@ export class TitanPipePose {
   private readonly skin = new CharacterInteractionBounds();
   gust: LaunchPresentation | null = null;
   private gustSpeed = 0;
+  private load?: ReturnType<typeof braceForLanding>;
+  readonly wheelOffset = new THREE.Vector3();
+  onBoard = false;
+
+  constructor(private readonly slapTime: (alpha: number) => number) {}
+
+  /** The fixed-step interpolator only restores moving tracks. A planted
+   * pelvis can be entirely still in both samples, so restore it here. */
+  restore(): void {
+    this.load?.restore();
+    this.wheelOffset.set(0,0,0);
+  }
 
   /** Reuse the keyed kick, pedal and gather from a spring launch. Sample
    * them from the actual flight. The mounted take keeps both feet on deck. */
@@ -114,6 +190,16 @@ export class TitanPipePose {
       // The loose board and the simulation continue on their own trajectories.
       this.offset(root, body, this.delta);
       root.position.addScaledVector(this.before, 1-t).addScaledVector(this.after, t).sub(this.delta);
+    }
+    const age = this.slapTime(t)+SLAP_DELAY;
+    if (!body && age > 0 && age < .178) {
+      const side = root.position.x < 0 ? -1 : 1;
+      this.wheelOffset.set(side*across(age),-drop(age),0);
+      root.position.add(this.wheelOffset);
+      if (this.onBoard && age < .103) {
+        if (this.load?.root !== root) this.load = braceForLanding(root);
+        this.load?.bend(knees(age),side);
+      }
     }
     if (head) head.getWorldPosition(this.head);
     else this.head.set(0,1.65,0).add(root.position);

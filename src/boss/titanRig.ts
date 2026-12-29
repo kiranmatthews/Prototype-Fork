@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { LukePose } from './lukeActing';
+import { stroke } from './lukeRecoil';
 import { LukeBeacon } from './lukeBeacon';
 import { LukeSlap } from './lukeSlap';
 import { MonkeyLuke } from './monkeyLuke';
@@ -397,6 +398,37 @@ const _q4 = new THREE.Quaternion(), _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _ta = new THREE.Vector3(), _td = new THREE.Vector3(), _hm = new THREE.Matrix4();
 const _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _dv = new THREE.Vector3();
 const _mouthA = new THREE.Vector3(), _mouthB = new THREE.Vector3();
+// Hand poses in seconds relative to the slap. Gain height before turning
+// the palm, so the last part is a cut across the cheek, not a slow reach.
+// The fingers wrap the rounded muzzle. A flat hand here would leave
+// daylight beneath the knuckles and push his thumb through the ear.
+const CUPPED_CHEEK = shape(.065,.186,.179,.54,-.194,.068,{
+  thumb: [-.039,.107,.18], index: [.03,.174,.21],
+  ring: [.105,.186,.218], pinky: [.123,.197,.252],
+});
+// Brace the pipe as he catches the shot. Uncurl from the little
+// finger inwards, the thumbs keeping their purchase until last.
+const braceGrip = stroke([-.158,0],[-.026,-.23],[.003,-.18],[.052,.549],[.117,1],
+  [.245,.702],[.369,-.216],[.508,.049],[.581,0]);
+const elbowKick = stroke([-.133,0],[.012,-.19],[.071,.456],[.158,1],[.27,.666],[.409,-.164],[.58,0]);
+const loosen = stroke([-.122,0],[.015,-.35],[.058,.181],[.127,1],[.213,.712],[.344,-.329],
+  [.429,-.242],[.544,.079],[.616,0]);
+const buckle = stroke([-.5,0],[-.472,.812],[-.45,1],[-.39,0],[-.336,-.169],[-.248,0]);
+const scoop = stroke([-.446,0],[-.321,.371],[-.194,1],[-.113,.833],[-.062,.594],[-.032,.374],[-.011,.149],[.006,0]);
+const swing = stroke([-.419,0],[-.284,.237],[-.153,.588],[-.065,.787],[-.029,.895],[-.009,.963],[.007,1]);
+const turnPalm = stroke([-.411,0],[-.292,.186],[-.161,.59],[-.055,.836],[-.018,.93],[.016,1]);
+const roundSkater = stroke([-.138,0],[-.091,.46],[-.061,1],[-.042,.94],[-.013,0]);
+const heel = stroke([-.007,0],[.014,.441],[.042,1],[.064,.711],[.103,0]);
+const skim = stroke([-.144,0],[-.059,.679],[-.028,1],[.023,0]);
+const liftOff = stroke([.044,0],[.114,.341],[.217,1],[.297,.91],[.485,0]);
+const peel = stroke([.069,0],[.139,.61],[.192,1],[.236,.77],[.319,0]);
+const clearEar = stroke([.076,0],[.142,.59],[.196,1],[.255,.87],[.346,.232],[.43,0]);
+const flyClear = stroke([.113,0],[.203,.89],[.246,1],[.331,.317],[.406,0]);
+const retract = stroke([.306,0],[.622,.6],[.79,1],[.922,.839],[1.174,0]);
+const settlePads = stroke([-.063,0],[-.014,.94],[.019,1],[.075,0]);
+const underChin = stroke([.433,0],[.544,.73],[.606,1],[.67,.71],[.744,0]);
+const unroll = stroke([-.248,0],[-.157,.331],[-.058,.748],[.015,1],[.088,1],[.212,.351],[.326,0]);
+
 /** The turn whose +Y is `aim` and +Z is `dorsal` (made square to it); false when the two are parallel. */
 function handBasis(aim: THREE.Vector3, dorsal: THREE.Vector3, out: THREE.Quaternion): boolean {
   _hx.crossVectors(aim, dorsal);
@@ -697,8 +729,7 @@ export class TitanRig {
    * drawn (StageFrame.present). Drawn at the step's own pose, a hand gripping a stage that moves 16 m/s
    * shook against it by up to a step's travel on any screen faster than the step. Only the drawing moves:
    * each step starts again from the rest pose, and the colliders are the step's own. */
-  present(alpha: number, deckFromWorld?: THREE.Matrix4, defeat = 0, rider?: THREE.Vector3, head?: THREE.Vector3,
-    acting?: LukePose): void {
+  present(alpha: number, deckFromWorld?: THREE.Matrix4, defeat = 0, rider?: THREE.Vector3, acting?: LukePose): void {
     const k = THREE.MathUtils.clamp(alpha, 0, 1);
     for (const kept of this.kept) {
       kept.bone.position.lerpVectors(kept.p0, kept.p1, k);
@@ -707,19 +738,41 @@ export class TitanRig {
     for (const segment of this.elastic) segment.shown = segment.s0 + (segment.s1 - segment.s0) * k;
     this.stars.present(acting);
     this.skin.act(acting);
-    if (acting?.shoulders) {
-      // A breath into the roar, a bounce on every laugh. Move the shoulder
-      // joint up the spine, taking the same offset out above the elbow so
-      // that neither planted hand slips off the stone.
+    if (acting) {
+      const { chest, neck, shoulder } = acting.recoil;
+      // The shock travels down the neck to the ribcage. Counter-rotate
+      // the clavicles in chest space to keep both arm solves in place.
+      _q.setFromEuler(_euler.set(chest.x,chest.y,chest.z));
+      this.bone('spine_03').quaternion.multiply(_q);
+      _q.invert();
+      this.bone('neck_01').quaternion.multiply(_q2.setFromEuler(_euler.set(neck.x,neck.y,neck.z)));
       for (const side of SIDES) {
         const { clavicle, upper, lower } = this.handRigs[side];
-        const lift = acting.shoulders*this.size*this.amplitude.torso*3.61;
-        _v.set(0,lift,0).applyQuaternion(_q.copy(clavicle.quaternion).invert());
+        clavicle.position.applyQuaternion(_q);
+        clavicle.quaternion.premultiply(_q);
+        // Roll one shoulder forward and up, with a smaller opposing
+        // motion on the far side. Take the displacement out at the elbow.
+        const shrug = (side === 'l' ? 1 : -1)*shoulder;
+        _v.set(0,acting.shoulders*3.61+shrug*2.43,shrug*3.7)
+          .multiplyScalar(this.size*this.amplitude.torso).applyQuaternion(_q2.copy(clavicle.quaternion).invert());
         upper.position.add(_v);
-        lower.position.sub(_v.applyQuaternion(_q.copy(upper.quaternion).invert()));
+        lower.position.sub(_v.applyQuaternion(_q2.copy(upper.quaternion).invert()));
       }
     }
     this.object.updateMatrixWorld(true);
+    if (acting?.recoil.pursuit && deckFromWorld && rider) {
+      // Look from between the eyes in the moving pipe's frame. Leave
+      // the arms, aim and hit volumes on the fixed simulation pose.
+      const head = this.bone('head');
+      _inv.copy(this.object.parent?.matrixWorld ?? IDENTITY).invert()
+        .premultiply(deckFromWorld).multiply(head.matrixWorld).invert();
+      _v.set(rider.x,rider.y+1.38,rider.z).applyMatrix4(_inv).divideScalar(this.size);
+      _v.y -= 2.18; _v.z -= 2.48;
+      const turn = acting.recoil.pursuit;
+      head.rotateY(turn*THREE.MathUtils.clamp(.588*Math.atan2(_v.x,Math.max(.71,_v.z)),-.418,.418));
+      head.rotateX(turn*THREE.MathUtils.clamp(-.39*Math.atan2(_v.y,Math.hypot(_v.z,_v.x)),-.096,.096));
+      head.updateMatrixWorld(true);
+    }
     if (acting?.drawBack) {
       // Make room for his last laugh as the skater slides down the glass.
       const { hand, upper, lower } = this.handRigs.l;
@@ -736,15 +789,17 @@ export class TitanRig {
       acting?.hand === side ? acting : undefined);
     if (acting && deckFromWorld && acting.wipe > -1.459 && acting.wipe < acting.lastDrop+.862) {
       this.wipeNose(acting, deckFromWorld);
-    } else if (acting && acting.slap > -.494 && acting.slap < .744) {
+    } else if (acting && acting.slap > -.5 && acting.slap < 1.174) {
       this.slapCheek(acting);
+    } else if (acting?.recoil.blast) {
+      for (const side of SIDES) this.catchBlast(this.handRigs[side],acting);
     }
-    this.skin.present(this.elasticById, deckFromWorld, defeat, rider, head);
+    this.skin.present(this.elasticById, deckFromWorld, defeat, rider);
     if (deckFromWorld) {
       // Cancel the previous rendered parent transform, then follow the
       // acting pass on the actual head and jaw in this frame's stage space.
       const stage = _inv.copy(this.object.parent?.matrixWorld ?? IDENTITY).invert().premultiply(deckFromWorld);
-      this.faceSockets(stage,this);
+      this.faceSockets(stage,this,acting);
       // Sample the animated nostrils at the same compression, flare and
       // snarl as the muzzle shader. These are visual launch points only.
       const pinch = acting?.face.z ?? 0, flare = acting?.flare ?? 0;
@@ -759,10 +814,14 @@ export class TitanRig {
 
   /** Measure the same sockets on the simulation skeleton for debris and
    * again on the interpolated performance for the film of slime. */
-  private faceSockets(space: THREE.Matrix4, face: { nose: THREE.Vector3; lips: THREE.Vector3 }): void {
+  private faceSockets(space: THREE.Matrix4, face: { nose: THREE.Vector3; lips: THREE.Vector3 }, acting?: LukePose): void {
     const skull = this.bone('head').matrixWorld;
     face.nose.set(0,1.246,3.63).multiplyScalar(this.size).applyMatrix4(skull).applyMatrix4(space);
-    _mouthA.set(0,.042,2.99).multiplyScalar(this.size).applyMatrix4(skull);
+    // The upper lip lifts over the teeth on a snarl. For the drawn
+    // shot, move the opening up and in with the compressed muzzle.
+    const lift = acting ? .436*acting.face.x+.178*acting.face.z : 0;
+    const pinch = acting ? .42*acting.recoil.tissue.w : 0;
+    _mouthA.set(0,.042+lift,2.99-pinch).multiplyScalar(this.size).applyMatrix4(skull);
     _mouthB.set(0,3.078,-.289).multiplyScalar(this.size).applyMatrix4(this.bone('jaw').matrixWorld);
     face.lips.lerpVectors(_mouthA,_mouthB,.5).applyMatrix4(space);
   }
@@ -771,7 +830,7 @@ export class TitanRig {
   get palmShadows() { return this.skin.palms; }
 
   trackLob(point: THREE.Vector3, strength: number): void {
-    this.skin.trackLob(point,strength);
+    this.skin.track(point,strength);
   }
 
   /** Keep this step's pose to draw from; a step that is not blended from the last (a cut) starts afresh. */
@@ -1093,6 +1152,46 @@ export class TitanRig {
     }
   }
 
+  /** Take the force of the projectile in the shoulders. The pipe is
+   * still in his hands, so solve back to the same wrists as the elbows
+   * kick out. Roll the knuckles about the grip and let each finger give. */
+  private catchBlast(grip: HandRig, pose: LukePose): void {
+    const { hand, lower, upper, clavicle, digits } = grip;
+    const s = grip.side === 'l' ? 1 : -1;
+    const { blast, blastAge } = pose.recoil;
+    const t = blastAge - (s < 0 ? .019 : 0);
+    if (t < -.158 || t > .704) return;
+    const force = blast*(s > 0 ? 1 : .82);
+    const flex = force*braceGrip(t), lift = force*elbowKick(t);
+    const roll = force*loosen(t-.014);
+    hand.getWorldPosition(_target);
+    hand.getWorldQuaternion(_q4);
+    this.object.getWorldQuaternion(_q);
+    lower.getWorldPosition(_pole);
+    _pole.add(_v.set(s*1.31,1.63,-.669).multiplyScalar(lift*this.size).applyQuaternion(_q));
+    _v.set(s*.276,.688,-.538).multiplyScalar(this.size*flex*(.61+6*this.amplitude.torso))
+      .applyQuaternion(_q).applyQuaternion(clavicle.getWorldQuaternion(_q2).invert());
+    upper.position.add(_v);
+    // Stretch above the elbow instead of pulling the wrist off the
+    // ledge at full reach. The pole can now drive the elbow in an arc.
+    lower.position.sub(_v.applyQuaternion(_q2.copy(upper.quaternion).invert()));
+    solveTwoBoneIk({root: upper, mid: lower, end: hand, target: _target, pole: _pole, chainOnly: true});
+    hand.quaternion.copy(lower.getWorldQuaternion(_q2).invert().multiply(_q4));
+    hand.rotateY(.067*s*roll);
+    hand.rotateX(.036*roll);
+    for (let i=0; i<digits.length; ++i) {
+      const { bones, fan } = digits[i];
+      const release = t-(4-i)*.013;
+      const pull = force*(.631+.151*i);
+      bones[0].rotateZ(.077*grip.thumbSign*fan*loosen(release)*pull);
+      for (let j=0; j<3; ++j) {
+        const slack = loosen(release-.009*j);
+        bones[j].rotateX((.027+.073*j)*slack*pull);
+      }
+    }
+    upper.updateMatrixWorld(true);
+  }
+
   /** The board has cleared the fingers. Whip the same hand round,
    * palm first, and catch the cheek on the interpolated head. The other
    * hand can keep carrying the moving stage throughout. */
@@ -1102,75 +1201,131 @@ export class TitanRig {
     const head = this.bone('head').matrixWorld;
     const smooth = THREE.MathUtils.smoothstep;
     const flick = pose.recovery === 'flick', carry = pose.recovery === 'carry';
-    const end = carry ? .607 : .51;
-    if (!flick && t >= end) return;
-    const drive = smooth(t,-.331,-.004), release = smooth(t,.074,end);
-    // Kick the wrist outward as soon as the board hits. The pads
-    // trail the wrist, then spring up after the board has cleared.
+    const end = carry ? .607 : .556;
+    // In the first round, guide the thumb past his mouth on the way
+    // into the next overhead wind-up. Clear before the new strike.
+    const draw = pose.recovery === 'free' && pose.hp > 6 ? retract(t) : 0;
+    if (t >= (flick ? .744 : end) && !draw) return;
+    const drive = swing(t), release = smooth(t,.067,end);
     const kick = smooth(t,-.494,-.393)*(1-smooth(t,-.393,-.266));
-    // During a grab-to-flick transition the underlying wrist passes
-    // through its shoulder. Keep the visible arm outside that line,
-    // then catch the cocked finger at the end of the windup.
-    const cock = flick ? smooth(t,.17,.414) : 0;
+    // On the grab, route the hand outside the shoulder until the
+    // underlying wrist has passed it on the way into the next flick.
+    const cock = flick ? smooth(t,.149,.419) : 0;
     const back = flick ? smooth(t,.444,.744) : release;
     const weight = drive*(1-back);
-    const load = 4*drive*(1-drive), away = 4*release*(1-release);
-    const press = smooth(t,-.028,.035)*(1-smooth(t,.066,.148));
+    const load = scoop(t), away = liftOff(t);
+    // The rider crosses the silhouette of the hand at different
+    // heights on a rocking deck and when Luke is holding up the pipe.
+    const impact = buckle(t), high = carry ? 0 : flyClear(t);
+    // Use the same approach either side of the health change. The
+    // last few degrees of the swing continue into the first held frame.
+    const wide = pose.hp - (t < 0 ? 1 : 0) >= 5 ? 2.41*load : 0;
+    const overhead = (flick ? 1.65 : carry ? .39 : 0)*roundSkater(t);
+    const press = Math.abs(pose.recoil.tissue.x);
     const spring = this.amplitude.fore;
-    this.cheekContact[pose.hand] = smooth(weight,.1,.8);
+    const bank = flick ? underChin(t) : 0;
+    const tip = peel(t), seat = heel(t);
+    const slide = smooth(t,.011,.088)*(1-smooth(t,.113,.281));
+    this.cheekContact[pose.hand] = Math.max(smooth(weight,.1,.78),bank);
 
-    // The wrist stays clear of the board on the upswing. Flatten the
-    // pads against the jaw, then peel down and out around the muzzle.
-    _target.set(s*(4.92-3.9*spring*press),-1.11+.23*drive-.37*release,2.926-2.6*spring*press)
+    // Hit with the pad under the fingers. Yield into the cheek, retain
+    // contact for the first part of the turn, then let the heel lift off
+    // while the pads are still brushing the muzzle.
+    _target.set(s*(3.444+.215*slide-4.3*spring*press-.566*seat),-1.853+.397*slide-.047*press+.076*seat,
+      1.201+.164*slide-3.91*spring*press+.072*seat)
       .multiplyScalar(this.size).applyMatrix4(head);
     if (cock) _target.lerp(_v.set(s*6.814,7.51,2.43).multiplyScalar(this.size)
       .applyMatrix4(this.object.matrixWorld),cock);
     _target.lerp(hand.getWorldPosition(_v),1-weight);
-    // On the last grab, keep the arc high and behind the rider as
-    // the underlying hand changes from a lifted palm to a carrying grip.
-    // Leave a lane under the little finger for the loose tooth.
     const lift = carry ? smooth(t,.074,.238)*(1-smooth(t,.253,.457)) : 0;
-    _target.add(_v.set(s*(1.432*kick+3.68*load+3.26*away+1.52*lift),
-      -.303*kick+4.535*load+(carry ? 5.62 : 2.42)*away+1.618*lift,
-      -.64*kick+.91*load-(carry ? 4.28 : 2.13)*away)
+    // The board drives the wrist down and back first. The elbow
+    // catches up on the way up, after the wrist changes direction.
+    _target.add(_v.set(s*(1.432*kick+4.93*load+wide+4.967*away+1.52*lift+.283*tip+3.65*draw),
+      -.485*impact-.303*kick+4.69*load+(carry ? 5.791 : 2.655)*away+1.618*lift-2.45*bank+(flick ? 2.78 : 1.46)*high+.67*draw+overhead,
+      -.615*impact-.64*kick+2.159*load-(carry ? 4.164 : 2.49)*away+2.28*bank+.26*tip-.94*draw)
       .applyQuaternion(this.object.getWorldQuaternion(_q)));
-    _pole.set(s*8.47,-6.21,-3.68).multiplyScalar(this.size).applyQuaternion(_q)
-      .add(upper.getWorldPosition(_u));
+    // Clear the ear before curling the fingers. On a flick the arm
+    // has to travel further out to the side to round the skater.
+    const out = clearEar(t);
+    if (!carry && out) _target.add(_v.set(s*(flick ? 1.357 : .384),-.064,flick ? .415 : .171)
+      .applyQuaternion(this.bone('head').getWorldQuaternion(_q2)).multiplyScalar(this.size*out));
+    // Draw the shoulder back as the elbow leads up. This also leaves
+    // room for his cuff at the tightest bend, where the wrist would
+    // otherwise pass almost exactly through the shoulder pivot.
+    const tuck = smooth(t,-.231,-.023)*(1-smooth(t,.064,.367));
+    if (tuck) {
+      _v.set(-s*.135,.274,-2.58).multiplyScalar(this.size*(.82+6*this.amplitude.upper)*tuck)
+        .applyQuaternion(_q).applyQuaternion(grip.clavicle.getWorldQuaternion(_q2).invert());
+      upper.position.add(_v);
+      upper.updateMatrixWorld(true);
+    }
+    _pole.set(s*(8.47-1.82*tuck),-6.21-1.05*tuck,-3.68+3.13*tuck)
+      .multiplyScalar(this.size).applyQuaternion(_q).add(upper.getWorldPosition(_u));
     _pole.lerp(lower.getWorldPosition(_u),1-weight);
+    if (t < -.218) _pole.add(_v.set(s*.88,-.576,-.846).applyQuaternion(_q).multiplyScalar(buckle(t-.027)));
     hand.getWorldQuaternion(_q4);
     solveTwoBoneIk({root:upper,mid:lower,end:hand,target:_target,pole:_pole,chainOnly:true});
 
-    // The back of the hand rolls towards us. The thumb trails the turn,
-    // then the fingers flick straight a few frames after palm contact.
-    const unwind = flick ? smooth(t,.492,.699) : carry ? smooth(t,.161,.581) : smooth(t,.094,.481);
-    const roll = smooth(t,-.305,-.037)*(1-unwind);
-    handBasis(_v.set(-s*.793,.674-.36*release,.309).transformDirection(head),
-      _w.set(s*.587,-.09,.851).transformDirection(head),_qa);
+    const unwind = flick ? smooth(t,.492,.699) : carry ? smooth(t,.161,.581) : smooth(t,.089,.513);
+    const roll = turnPalm(t)*(1-unwind);
+    // Keep the nails on the outside of the brow as the wrist rolls
+    // over, even on the steeper reach back down into a grip.
+    const arc = .548-.038*slide+.36*load+.056*away+(flick ? .528 : carry ? .371 : .184)*tip;
+    handBasis(_v.set(-s*(.24+.08*slide+.181*load+.28*away-.135*seat),.827-.125*load-.424*away,arc)
+      .transformDirection(head),_w.set(s*(.78-.103*slide),-.184+.229*away-.035*load,
+        .65+.061*slide).transformDirection(head),_qa);
     if (cock) {
       handBasis(_v.set(-s*.163,.17,1).transformDirection(this.object.matrixWorld),
         _w.set(0,1,0).transformDirection(this.object.matrixWorld),_qb);
       _qa.slerp(_qb,cock);
     }
     _q4.slerp(_qa,roll);
+    if (impact) _q4.multiply(_q2.setFromAxisAngle(X,-.079*impact));
     const local = lower.getWorldQuaternion(_q2).invert().multiply(_q4);
     _q.identity().slerp(_qa.set(0,local.y,0,local.w).normalize(),roll);
     lower.quaternion.multiply(_q);
     hand.quaternion.copy(local.premultiply(_q.invert()));
     const shape = this.slapShape;
-    blendHandShape(shape,HAND_SHAPES.relaxed,HAND_SHAPES.open,.51+.43*press);
-    shape.thumb += .37+.36*load;
-    shape.curl.thumb[0] += .18;
+    const wrap = unroll(t);
+    blendHandShape(shape,HAND_SHAPES.relaxed,CUPPED_CHEEK,wrap);
+    shape.thumb += (.37+.189*load+.074*away)*(1-wrap);
+    // Turn the thumb clear of the ear until the wrist rolls over.
+    shape.thumb -= .373*skim(t);
+    shape.curl.thumb[0] += .129*(1-wrap);
+    shape.curl.thumb[1] += .136*away;
+    shape.spread -= .135*settlePads(t);
+    shape.spread += .103*heel(t-.019);
+    // The large knuckles open before the distal pads. Drag the tips
+    // around the turning cheek, then curl the little finger in first.
     for (let i=1;i<DIGITS.length;i++) {
-      const curl = shape.curl[DIGITS[i]];
-      const age = t-.008*(i-1);
-      const snap = smooth(age,-.079,.021);
-      const peel = smooth(age,.064,.227);
-      curl[0] += .173-.151*snap+.109*peel;
-      curl[1] += .337-.271*snap+.24*peel;
-      curl[2] += .292-.158*snap+.32*peel;
+      const digit = DIGITS[i], curl = shape.curl[digit];
+      const close = smooth(t+.012*i,.077,.238);
+      for (let j=0;j<3;j++) {
+        const age = t-.006*(i-1)-.011*j;
+        const flex = j === 0 ? .094 : j === 1 ? .21 : .17;
+        const free = HAND_SHAPES.relaxed.curl[digit][j] + flex*(1+.32*close);
+        const catchUp = (j === 1 ? .046 : .027)*settlePads(age);
+        const fold = (j === 1 ? .142 : .073)*high*(i-1)/3;
+        curl[j] = THREE.MathUtils.lerp(free,CUPPED_CHEEK.curl[digit][j],unroll(age))+catchUp+fold;
+      }
     }
     if (cock) blendHandShape(shape,shape,HAND_SHAPES.fist,cock);
     this.poseDigits(grip,shape,roll);
+    if (t < -.186) {
+      for (let i=1;i<grip.digits.length;i++) {
+        const { bones } = grip.digits[i];
+        const age = t-.005*(i-1);
+        bones[0].rotateX(.105*buckle(age));
+        bones[1].rotateX(-.289*buckle(age-.015));
+        bones[2].rotateX(-.175*buckle(age-.027));
+      }
+    }
+    if (draw) {
+      const thumb = grip.digits[0].bones;
+      thumb[0].rotateZ(.238*grip.thumbSign*draw);
+      thumb[1].rotateX(-.363*draw);
+      thumb[2].rotateX(-.26*draw);
+    }
     upper.updateMatrixWorld(true);
   }
 

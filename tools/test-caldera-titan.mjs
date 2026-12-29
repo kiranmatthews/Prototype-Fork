@@ -124,7 +124,8 @@ await withBlockworksRuntime(async r => {
   function checkRecoil(side, firstFrame) {
     const { rig } = boss;
     rig.bone('hand_'+side).getWorldQuaternion(wrist);
-    if (!firstFrame) assert.ok(previous.angleTo(wrist) < .5, 'the wrist must not turn over in a single step');
+    if (!firstFrame) assert.ok(previous.angleTo(wrist) < .5,
+      `the wrist turned ${previous.angleTo(wrist)} radians in one frame at ${time()} s`);
     previous.copy(wrist);
     intoPipe.copy(rig.object.parent.matrixWorld).invert().premultiply(boss.frameInverse);
     body.start.copy(p.pos);
@@ -139,6 +140,109 @@ await withBlockworksRuntime(async r => {
       }
     }
   }
+  // Compare the end of one rendered step to the beginning of the next,
+  // including the instant the health meter changes and hit-stop begins.
+  function performanceAt(alpha) {
+    boss.present(alpha);
+    const { pitch, yaw, roll, face, recoil } = boss.acting.reaction;
+    const hands = ['hand_l','hand_r'].flatMap(name => boss.rig.bone(name).getWorldPosition(point).toArray());
+    return [pitch,yaw,roll,...face,...recoil.lids,...recoil.brows,...recoil.tissue,...recoil.neck,...recoil.chest,
+      recoil.jawWeight,recoil.bite,recoil.chin,...hands];
+  }
+
+  function stance() {
+    const hip = p.group.getObjectByName('hips');
+    const rest = hip.position.clone();
+    p.applyRenderInterpolation(.5);
+    const feet = ['left','right'].map(side =>
+      p.group.getObjectByName('socket-foot-'+side).getWorldPosition(point.clone()).sub(p.group.position));
+    const height = hip.position.y;
+    p.restoreRenderPose();
+    assert.ok(hip.position.equals(rest), 'drawing the landing must restore the pelvis');
+    return { feet, height };
+  }
+
+  // There are several displayed frames between fixed steps during a hit.
+  // The hand, face and spray should still give under the blow, without
+  // moving a collider or committing a second hit.
+  function checkHeldFrames() {
+    if (boss.impactHold <= 0) return;
+    const { rig } = boss, hp = boss.meterHealth;
+    const actor = boss.acting.reaction;
+    boss.present(.5);
+    const hand = 'hand_'+actor.hand;
+    const wrist = rig.bone(hand), digit = rig.bone('index_02_'+actor.hand);
+    const eye = rig.bone('head').quaternion.clone();
+    const at = wrist.getWorldPosition(point).clone(), curl = digit.quaternion.clone();
+    const solid = rig.colliders.hands[actor.hand].wrist;
+    const fixed = solid.clone(), board = actor.slap < 0, slap = actor.slap < .1;
+    const start = board && p.freeSkate && !p.isBailing ? stance() : null;
+    let depth = 0;
+    const elbow = rig.bone('lowerarm_'+actor.hand), bent = elbow.getWorldPosition(point).clone();
+    const prior = eye.clone();
+    const delta = 1/120;
+    for (let j=0; j<48 && boss.impactHold > 0; ++j) {
+      assert.ok(boss.scaleTime(delta) < delta, 'physics pauses during contact');
+      boss.present(.5);
+      const head = rig.bone('head').quaternion;
+      assert.ok(prior.angleTo(head) < .1, 'no pose jump inside the hold');
+      prior.copy(head);
+      if (slap && !board) checkRecoil(actor.hand,false);
+      if (start) {
+        const compressed = stance();
+        depth = Math.max(depth,start.height-compressed.height);
+        for (const [i,foot] of start.feet.entries()) {
+          const slip = foot.distanceTo(compressed.feet[i]);
+          assert.ok(slip < .002, `foot ${i} slid ${slip} relative to the deck at ${time()} s`);
+        }
+      }
+      assert.equal(boss.meterHealth,hp);
+      assert.ok(fixed.equals(solid));
+    }
+    assert.equal(boss.impactHold,0);
+    if (board) {
+      assert.ok(wrist.getWorldPosition(point).distanceTo(at) > .3 && digit.quaternion.angleTo(curl) > .12,
+        'the wrist and fingers buckle under the board');
+      assert.ok(actor.face.x > .6, 'break the grin before the hand starts its swing');
+      if (start) assert.ok(depth > .14, `knee bend only lowered hips by ${depth} at ${time()} s`);
+    } else if (slap) {
+      assert.ok(prior.angleTo(eye) > .12 && rig.cheekContact[actor.hand] > .98,
+        'the palm stays against the cheek as the head turns');
+    } else if (boss.bomb.state === 'boom') {
+      assert.ok(wrist.getWorldPosition(point).distanceTo(at) < .002, 'keep the pipe in his grip');
+      assert.ok(elbow.getWorldPosition(point).distanceTo(bent) > .3, 'take the blast through the elbow');
+      assert.ok(actor.impactLead > .03 && boss.bomb.flash.material.opacity < .9,
+        'the blast leaves the mouth while the jaw recoils');
+    }
+  }
+
+  function checkFollowThrough(pose, age) {
+    const { rig } = boss, { recoil, hand } = pose;
+    const sign = hand === 'l' ? 1 : -1;
+    const lead = sign*(recoil.lids.x-recoil.lids.y);
+    if (age === 25 || age === 38) assert.ok(lead > .1, 'the struck eye closes first and opens last');
+    if (age === 31) {
+      assert.ok(Math.min(recoil.lids.x,recoil.lids.y) > .93, 'eyes clenched on contact');
+      assert.ok(recoil.chin*sign < 0 && recoil.bite < .16, 'clench before the chin follows the skull');
+    }
+    if (age !== 43) return;
+    assert.ok(sign*(recoil.brows.y-recoil.brows.x) > .25, 'raise the far eyebrow as he reels');
+    assert.ok(recoil.bite > .33 && sign*recoil.chin > .32, 'let the jaw swing on the rebound');
+    assert.ok(sign*recoil.chest.z > .06 && pose.dizzy.x > .82, 'the weight reaches his shoulders after the palm');
+    const support = rig.bone(hand === 'l' ? 'hand_r' : 'hand_l');
+    // Flush the interpolated stage transform that the renderer would apply.
+    rig.object.updateWorldMatrix(true,true);
+    const planted = support.matrixWorld.clone();
+    const face = rig.bone('head').matrixWorld.clone();
+    rig.present(.5);
+    const delta = (a,b) => Math.max(...a.elements.map((v,i) => Math.abs(v-b.elements[i])));
+    const movement = delta(planted,support.matrixWorld);
+    assert.ok(movement < 1e-5, `the other hand moved ${movement} during the body turn`);
+    boss.present(.5);
+    rig.object.updateWorldMatrix(true,true);
+    assert.ok(delta(face,rig.bone('head').matrixWorld) < 1e-5, 'a held pose does not accumulate recoil');
+  }
+
   function checkActing(before, d) {
     const m = boss.move;
     if (m.kind === 'hammer' && m.stung && m.t - m.since > .17) checkFingers();
@@ -151,6 +255,7 @@ await withBlockworksRuntime(async r => {
       if (popped) {
         assert.equal(hp, before.health, 'the hand is struck before the face');
         assert.equal(hand, popped, 'use the hand that took the hit');
+        if (hp <= 3) assert.equal(boss.acting.reaction.damage.y, 1, 'do not heal the bruise during a new swing');
         const target = boss.rig.targets[hand];
         assert.ok(target.visible && target.material.uniforms.pop.value >= 0, 'the sight bursts on contact');
         assert.ok(Math.abs(target.material.uniforms.contact.value.x-p.pos.x) < .15, 'burst beneath the board');
@@ -168,7 +273,10 @@ await withBlockworksRuntime(async r => {
     if (!reaction && !recoil && !release && !launch && p.state !== 'dead') return;
     boss.present(.5);
     const pose = boss.acting.reaction;
-    if (recoil) checkRecoil(popped,age === 12);
+    if (recoil) {
+      checkRecoil(popped,age === 12);
+      checkFollowThrough(pose,age);
+    }
     assert.ok([...pose.face, ...pose.dizzy, pose.pitch, pose.yaw, pose.roll, pose.gape, pose.snort, pose.shoulders, pose.drawBack].every(Number.isFinite));
     if (launch) {
       const { rig } = boss, jaw = rig.bone('jaw');
@@ -240,10 +348,19 @@ await withBlockworksRuntime(async r => {
   /** One fixed step, with everything the fight did in it written down and its standing rules checked. */
   const step = sample => {
     const before = boss.diagnostics;
+    const toSlap = boss.acting.slapAt-boss.acting.now;
+    const approach = (toSlap > 1e-6 && toSlap <= dt+1e-6) || (before.move === 'volley' && before.beat === 2);
+    const incoming = approach && performanceAt(1);
     p.beginFixedStep();
     r.tick(sample);
     const d = boss.diagnostics, pos = p.pos.toArray().map(round);
+    if (incoming && (before.move !== 'volley' || d.beat !== 2)) {
+      const outgoing = performanceAt(0);
+      assert.ok(incoming.every((v,i) => Math.abs(v-outgoing[i]) < .002),
+        `no pose jump across the hit during ${before.move} at ${time()} s`);
+    }
     checkActing(before,d);
+    checkHeldFrames();
     if (d.move === 'defeat') checkEnding(d.moveT);
     // A quick hop across the flat can arrive at the other wall before
     // the drawn pipe tilt has settled. The belly of the curve also catches
