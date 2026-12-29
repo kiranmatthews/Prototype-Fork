@@ -23010,3 +23010,55 @@ Slipstream tests, production build and release size check passed.
 Chromium at MAX/native (1280 × 720, software WebGL) was used for
 the menu, keyboard and visual checks. The times above are simulated
 runs at 60 physics updates a second.
+
+## 2026-12-29 — The Merchant Wreck (Grey Box), finding the lagoon
+
+About 29 minutes from the start of the study at 20:21 UTC to the first
+playable revision at 20:51. The last camera adjustment was playable around
+21:19. Browser review, route checks, recording and release followed.
+
+The brief was to keep the ship and change the shape of the cave and the
+journey into it. The [study](MERCHANT_WRECK_CAVES.md) follows the
+thirteen supplied images, the production accounts and six measured
+sections of the new room. The [route guide](MERCHANT_WRECK_GREYBOX.md)
+describes both ways through.
+
+* Overhangs, mineral points and a warm recess give the bridge a drop.
+  Light picks out successive bends of the chute. The cradle, warning
+  timbers, steering bands, escape and net keep their old positions.
+* At the far side of the falls, a shelf rises 1.46 m around the wishing
+  spring. Thirteen new fruit invite a detour. You can turn round, cut
+  across the shallow water or stay on the old line.
+* Two offset lips of rock mask the mast. One high fall and a low
+  bank on the opposite side replace the palm islands and paired falls.
+  The roof rises from 9.5 m above the direct line at the lip to 134.2 m on
+  the boarding approach. The reveal uses the existing camera move, held
+  six metres further. The level has 2,151 components and 95,574 indexed
+  mesh triangles, down from 2,164 and 100,143.
+
+No changes to the hull, rigging, transfers, cargo, checkpoint positions,
+movement code or campaign. With identical direct inputs the two versions
+matched position and movement state through all 6,464 ticks to the sixth
+bell. Nine rays from the camera to the player cleared the cave meshes in
+each of 1,767 views. The masthead came into view after the reef bell and
+stayed in frame for 1.70 seconds on this line.
+
+The focused tests covered the high bank in both directions, wading,
+climbing out, the back wall on foot and on board, the boulder from
+three starts on stick and keys, and 39 releases over the net in each
+movement mode. The keyboard rigging run finished in 3:44.60. A separate
+collection run deliberately missed once from the start and once from
+each checkpoint, returned 15 times and finished with 152/152 main boxes.
+The spring detour finished in 4:02.67 with 152/152 and five transfers.
+Times are from simulated inputs at 60 updates per second.
+
+Chromium at MAX/native (1280 × 720, software WebGL) reached the finish
+on the direct replay in 3:46.02 with five transfers. The packaged game
+passed menu selection, supported spawn, a fall and respawn, forward and
+backward checkpoint skips and the gamepad test. Stick alone crossed the
+strip on foot. Holding X with a direction mounted before the strip.
+Releasing Jump with screen Right cleared the net and landed 3.34 m past
+it on the board. No console errors or failed requests in either run.
+
+`npm run check:levels`, `npm run build` and
+`npm run check:release -- dist` passed.

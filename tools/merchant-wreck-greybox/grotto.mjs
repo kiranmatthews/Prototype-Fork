@@ -4,6 +4,7 @@
 import { Body, C, components, group, range, slim, n2, lerp, shade } from './dockyard.mjs';
 import { Course, Relief, hash } from '../ripcord-river-greybox/kit.mjs';
 import { grotto } from './chart.mjs';
+import { bounce } from './limestone.mjs';
 import { chalk, sand, stone, wet } from './shoal.mjs';
 
 export function passage() {
@@ -46,12 +47,16 @@ export function passage() {
       color:wet,tex:'solid',containment:true});
     c.paint('Waterline',range(a,b,1.45).map(s=>[s,u-Math.sign(u)*.7]),.23,C.foam,{lift:.044});
   };
-  deck('Behind the curtain',0,40,12,chalk);
+  bounce(deck('Behind the curtain',0,40,12,chalk),[
+    [way(2),14,[.22,.25,.16]],[way(38,-4),17,[.61,.23,.04]],
+  ],[.35,.49,.63]);
   for (const s of [4,15,26,36.5]) arrow(s);
   line([[7],[10],[19],[22],[30],[33],[39]]);
   curb(0,39.7,-5.92);
   suspension(c,40,66,6.6,'The high crossing');
-  deck('Dust bowl',66,113,14,stone);
+  bounce(deck('Dust bowl',66,113,14,stone),[
+    [way(67,-4),18,[.12,.36,.45]],[way(94,-4),21,[.42,.25,.08]],
+  ],[.64,.72,.79]);
   curb(66,112.9,-6.93);
   for (const s of [70,81,91,101]) arrow(s);
   line([[69],[74],[78],[84],[88],[94],[99],[106]]);
@@ -65,7 +70,7 @@ export function passage() {
   line([[118],[124],[130],[135],[140],[145],[150]]);
 
   c.group=group(16,'03c · The runaway');
-  deck('Water-worn chute',154,314,17,'#97bcae');
+  const chute=deck('Water-worn chute',154,314,17,'#97bcae');
   for(const e of [-1,1]) curb(154,314,e*8.57,.56);
   // Each shoulder is passed before aiming at the next curve. The
   // open side of one cut sets up the carve through the next.
@@ -104,7 +109,7 @@ export function passage() {
   arrow(158);
   arrow(311,-3);
   avalanche(c);
-  bore(c);
+  bore(c,chute);
 
   // Carry the board round the bend while the loose rock punches
   // straight through the spit. Then the sand shortens the roll-out.
@@ -156,13 +161,16 @@ export function passage() {
   ];
   for (const {vertices:v,p,colors} of passage) for(let j=0;j<v.length;j+=3) {
     const x=p[0]+v[j],z=p[2]+v[j+2];
-    const light=Math.min(1, Math.max(0,(-x-37)/22,(-z-288+x*.47+2.2*Math.sin(x))/19));
-    const sandEdge=Math.min(1,Math.max(0,(-z-289+x*.24)/18));
+    const light=Math.min(1,Math.max(0,(-x-41)/18));
+    const exit=Math.min(1,Math.max(0,(-z-291+x*.59)/17));
+    const pool=Math.max(0,1-Math.hypot((x+38)*.75,z+277)/16);
     for (let k=0;k<3;k++) {
-      const tint=lerp([.107,.23,.39][k],lerp(1,[1.46,1,.63][k],sandEdge),light*light*(3-2*light));
+      const rock=lerp([.057,.122,.213][k],[.106,.179,.287][k],exit);
+      const tint=lerp(rock,.84,light*light*(3-2*light))+pool*pool*[.22,.61,.48][k];
       colors[j+k]=Math.min(1,colors[j+k]*tint);
     }
   }
+  spring(c);
   for(const [s,w] of [[391,11.2],[421,12],[434.5,8.48]]) {
     const t=c.p(s-.29);
     c.put(new Body('Enter the bay').box([t[0],t[1]-.02,t[2]],[w,.105,.52],c.yaw(s),C.cue).emit());
@@ -176,21 +184,65 @@ export function passage() {
     pts:rail.map(([x,y,z])=>[n2(x-origin[0]),n2(z-origin[2]),0,n2(y-origin[1])]),
     tex:'solid',wobble:.44,color:C.rail});
   c.fruit(rail.map(([x,y,z])=>[x,y+1,z]));
-  for(const s of [407,416,430,441,453,466,480,492,503,512]) arrow(s,0,1.1);
+  for(const s of [416,430,480]) arrow(s,0,1.1);
   line([[404],[409],[414],[420,0,1.6],[422.86,0,3.36],[425.52,0,1.74],[428],[431],
     [433.6,0,1.81],[436.4,0,3.3],[439.38,0,1.6],[444],[449],[456],[463],[469],[474],[482],[488],[494],[501],[507],[516],[521]]);
   for(const [u,h] of [[-.576,0],[.576,0],[.576,1.152]])
     c.put({t:'crate',nm:'Salvage in the wash',p:c.p(508,u,h),kind:'wood'});
   // Stay down on the line for the whole crossing. As daylight reaches
   // the wheels, lift the gaze from the floor to the top of the mainmast.
-  // Keep the full composition across the bell and feather back to the reef.
+  // Hold the view to the centre of the green strip. As the rider
+  // accelerates, ease back out to see both steering lines on the reef.
   c.put({
-    t:'camnode',nm:'Out of the dark',p:[0,9,-319],s:[94,84,88],
+    t:'camnode',nm:'Out of the dark',p:[0,9,-322],s:[94,84,94],
     cameraPresentationOnly:true,cameraView:true,radius:35,
-    cameraPosition:[-1.65,9.57,-301],cameraTarget:[0,9,-319],
-    cameraFollowDistance:17.9,cameraKeepDistance:true,cameraFollowTargetHeight:5.16,cameraFov:60,
+    cameraPosition:[-1.65,8.78,-304],cameraTarget:[0,9,-322],
+    cameraFollowDistance:17.9,cameraKeepDistance:true,cameraFollowTargetHeight:4.8,cameraFov:60,
   });
   components.push(...c.out.map(slim));
+}
+
+// The spring is optional. Both mouths meet the old floor flush. The
+// little rise takes you round the back of the water to look into the cleft.
+// Cutting across the shallows, even halfway round, is safe.
+function spring(c) {
+  const bend = [ // outer x,z / inner x,z / height above the main way
+    [-51,-272.8,-44,-272.8,0],
+    [-50.6,-276.1,-43.5,-274.6,.08],
+    [-48.3,-280,-42,-276.2,.48],
+    [-44,-282.7,-40,-277.3,1.08],
+    [-39.2,-284.3,-38.2,-277.8,1.46],
+    [-34.8,-283.8,-35,-278,1.46],
+    [-30,-282,-32,-276.7,1.01],
+    [-25.8,-279.9,-30.1,-275.5,.41],
+    [-23.6,-277.2,-29,-274.6,.1],
+    [-21.2,-274,-28.5,-273,0],
+  ];
+  const rock=new Body('The wishing spring · far bank'), reward=[];
+  let last;
+  for(const [i,[x,z,u,v,h]] of bend.entries()) {
+    const y=6.6+h, outer=[x,y,z], inner=[u,y,v];
+    const floor=p=>[p[0],-6.5,p[2]];
+    if(last) {
+      const [a,b]=last;
+      rock.quad(a,b,inner,outer,['#526973','#547777','#759d94','#abbf9b','#e9d69a',
+        '#ccae7c','#908775','#626e6d','#445e65'][i-1]);
+      rock.quad(a,outer,floor(outer),floor(a),wet);
+      rock.quad(inner,b,floor(b),floor(inner),'#236978');
+    }
+    reward.push([lerp(x,u,.48),y+.97,lerp(z,v,.48)]);
+    last=[outer,inner];
+  }
+  c.put(rock.emit({solid:true,edges:true}));
+  // Let the player push right up to the spray. The dark sill is the
+  // foot of the cliff and the collision continues up the rock behind it.
+  c.put({t:'wallpath',nm:'The wishing spring · lip of the cleft',p:[-37,5.25,-280],
+    pts:bend.map(([x,z,,,h])=>[n2(x+37),n2(z+280),0,h]),
+    w:.72,rise:2.46,collisionHeight:12.6,containment:true,tex:'solid',color:'#37505a'});
+  c.fruit(reward,'Round the spring');
+  c.fruit([[-37.2,9,-282.9],[-37,9.91,-280.9],[-36.7,9,-278.9]],'Coins in the well');
+  c.put({t:'platform',nm:'Wading pool',p:[-37,6,-275.5],s:[18.4,.84,6.8],tex:'solid',
+    pts:[[-9.2,3.4],[-8.3,-1.7],[-3,-3.4],[4,-3.4],[9,-1.5],[9.2,3.4]],color:'#229fa6'});
 }
 
 // Each board pivots where it lies on the loaded span. A hand line on
@@ -282,7 +334,7 @@ function avalanche(c) {
   c.put(foam.emit({cue:{by:'boulder',zone:[x-14,-6.1,z+49,6,1,8],hidden:true,burst:13,dust:3.18,quake:.09}}));
 }
 
-function bore(c) {
+function bore(c,chute) {
   // The eye runs ahead, in world +Z. Broaden the rock at its height
   // over the outside of the bends. Leave the last chamber open to the pool.
   const shell=new Body('Salt cave · vault');
@@ -302,12 +354,27 @@ function bore(c) {
       shell.quad(prev[j],prev[j+1],q[j+1],q[j],shade(tint[j],(hash(i,j)-.51)*.21));
     prev=q;
   }
-  c.put(shell.emit({doubleSided:true,castShadow:false}));
-  const teeth=new Body('Salt cave · broken ribs');
-  for(const s of range(151,311,8.4)) for(const e of [-1,1]) {
-    const u=e*(10.68+hash(s,e)*1.22);
-    c.block(teeth,s,u,[2.84,3.64+2.05*hash(e,s),3.45],{color:'#2f606a',roll:-e*8,taper:.52});
-    c.block(teeth,s,e*13,[2.4,6.2,3.1],{y:c.y(s)+17.8,taper:1.9,color:'#182c41'});
+  // Alternating deep cuts and warm seams rush past the player, well
+  // outside the gold bands. Each returns light to that side of the road.
+  const wells=[[175,-1,7],[212,1,11],[241,1,5],[268,-1,10],[303,1,9]];
+  const lights=wells.map(([s,e,r])=>[c.p(s,e*11,3),r+10,
+    e>0?[.053,.205,.23]:[.26,.1,.036]]);
+  const cuts=new Body('Salt cave · tide cuts');
+  for(const [s,e,r] of wells) {
+    const rim=e>0?'#7fd8cb':'#c68962',lower=e>0?'#397c83':'#87593e';
+    const lines=[[-1,.68,1.8],[-.72,.3,2.3],[-.53,1,3.1],[-.4,1.3,4],
+      [.08,.9,3.3],[.25,.52,2.2],[.53,.42,2.12],[.78,.34,1.45],[1,.65,1]];
+    let last;
+    for(const [along,lip,y] of lines) {
+      const at=(u,h,ds=0)=>c.p(s+along*r+ds,e*(u+lip),h);
+      const row=[at(9.54,-1),at(9.14,y*.7),at(9.31,y),at(9.47,y+.14),
+        at(10.2,y+.52,.7),at(14.4,y+3.2,1),at(17.5,y+6,1.8)];
+      if(last)['#18394a',lower,rim,lower,'#102837','#274156'].forEach((color,j)=>
+        cuts.quad(last[j],last[j+1],row[j+1],row[j],color));
+      last=row;
+    }
   }
-  c.put(teeth.emit({castShadow:false}));
+  bounce(chute,lights,[.56,.72,.8]);
+  c.put(bounce(shell.emit({doubleSided:true,castShadow:false}),lights,[.47,.64,.75]));
+  c.put(bounce(cuts.emit({doubleSided:true,castShadow:false}),lights));
 }

@@ -1,6 +1,7 @@
 import { breach, soundingLine } from './halyards.mjs';
 import { sweep, port, portPoint } from './chart.mjs';
 import { passage } from './grotto.mjs';
+import { spillLight } from './limestone.mjs';
 import { Body, C, leg, BOX, components, range } from './dockyard.mjs';
 import { makeWay, flyingDeck, wayRail } from './works.mjs';
 import { shelf, spar, spur, chalk, sand } from './shoal.mjs';
@@ -161,11 +162,11 @@ export function quay() {
 
   // The green launch is clear of freight. Stagger two tall blocks at a time, then a single open cut.
   scene(4, 'The broken reef');
-  shelf(d,'The strand under stone',308,346,6.6,15.4);
+  spillLight(d,shelf(d,'The strand under stone',308,346,6.6,15.4,0,'#719897'));
   for (const s of [311,315,319]) fruit(s,0,7.55);
   checkpoint('The reef', 318, 6.6);
   pad('Haul out', 334, 6.6, 12.35, 20);
-  shelf(d,'Inner reef',346,401,6.6,15.4,0,chalk);
+  spillLight(d,shelf(d,'Inner reef',346,401,6.6,15.4,0,'#a7bca7'));
   // The two teeth set up the carve while the wind takes the headsails.
   spur(d, 'First tooth', 350.5, 354, 3.6, 8.2, 6.6, 2.9);
   spur(d, 'Second tooth', 377.5, 382, -3.91, 7.58, 6.6, 3.4);
@@ -179,7 +180,7 @@ export function quay() {
   arc(398, 414.4, 6.6, 5.4, 3.75, 4.35, 1.97);
   // Both stretches are for the board. A 16 m ollie from the marks
   // leaves several metres to spare, even on the diagonal freight run.
-  shelf(d,'The fracture',411.6,462,5.4,15.4);
+  shelf(d,'The fracture',411.6,462,5.4,15.4,0,'#ccb98e');
   makeWay(d);
   // Two clean ways round the keel. Port takes the boxes and asks for the longer change back.
   spur(d, 'The keel stone', 438, 446.5, 0, 4.54, 5.4, 3.74);
