@@ -37,8 +37,8 @@ export const SHEETS: readonly SheetSpec[] = [
   { field: 4, kind: 'key', part: [0, long(4)], size: [5.4, 3.8] },
   { field: 4, kind: 'key', part: [0, long(4)], size: [5.4, 3.8] },
   { field: 5, kind: 'way', part: [0, 18], size: [5, 5] },
-  // (it begins before the first turn: that is where the one before it is out of the picture)
-  { field: 5, kind: 'way', part: [12, 36], size: [5, 5] },
+  // (each begins before the turn that he comes to when the one before it is out of the picture)
+  { field: 5, kind: 'way', part: [12, 32], size: [5, 5] },
   { field: 6, kind: 'rafts', part: [0, 48], size: [5, 4] },
   { field: 7, kind: 'run', part: [0, long(7)], size: [5.2, 3.6] },
   { field: 8, kind: 'list', part: [0, 28], size: [4.6, 5] },
@@ -46,6 +46,7 @@ export const SHEETS: readonly SheetSpec[] = [
   { field: 9, kind: 'cords', part: [0, long(9)], size: [5.6, 3.8] },
   { field: 10, kind: 'run', part: [0, long(10)], size: [5.2, 3.6] },
   { field: 0, kind: 'notice', part: [0, 0], size: [5.2, 3.6] },
+  { field: 5, kind: 'way', part: [24, 36], size: [5, 3.6] },
 ];
 /** What the drawing is multiplied by when its lamp is on: paper at about 135 of 255 on the screen, ink under 35. The lamp's
  * own light, brighter under the hood than at the foot, is in the drawing already: the sheet wants an unlit material. */

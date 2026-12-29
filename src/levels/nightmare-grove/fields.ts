@@ -198,8 +198,9 @@ field('Which cord', 'cord', 5, 19, 8 * CLIMB, at => ({
   rules: { ripple: .05, blast: 2, shove: 0 }, plan: { crates: CORD_CRATES } }));
 field('Last dash', 'dash', 5, 31.5, 9 * CLIMB, at => ({ ...run(at, 31.5, [...posts(1, 12, 0), ...posts(-1, 22.5, 0)]), rules: RUNNING }));
 
-/** Where the clues of each field hang: which sheet (nightmareGrove/prints.ts), and how many metres past the first log. The next
- * hangs in the picture before the one before it has left it. */
-export const HANGS: readonly (readonly (readonly [sheet: number, v: number])[])[] = [[[0, 4.5]], [[1, 4.5], [2, 18]], [[3, 4.5]], [[4, 4.5], [5, 19]], [[6, 5], [7, 21]], [[8, 4.5]], [[9, 4.5]], [[10, 4.5], [11, 18.5]], [[12, 3]], [[13, 4.5]]];
+/** Where the clues of each field hang: which sheet (nightmareGrove/prints.ts), and how many metres past the first log. A sheet is
+ * whole in the picture until he is a step or two from it, so it stands where the ground it explains ends for him; the next one
+ * takes over there. */
+export const HANGS: readonly (readonly (readonly [sheet: number, v: number])[])[] = [[[0, 5.5]], [[1, 7], [2, 20]], [[3, 4.5]], [[4, 7], [5, 20]], [[6, 7], [7, 19.5], [15, 31.5]], [[8, 5]], [[9, 5.5]], [[10, 7], [11, 20]], [[12, 3.5]], [[13, 5.5]]];
 export const SUMMIT = FIELDS[FIELDS.length - 1].top, SUMMIT_FLOOR = 10 * CLIMB;
 

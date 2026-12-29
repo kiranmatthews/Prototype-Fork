@@ -57,6 +57,7 @@ export class GroveLight {
   private readonly flashes: { age: number; long: number; power: number }[] = Array.from({ length: FLASHES }, () => ({ age: 9, long: 1, power: 0 }));
   private then = 0;
   private baked = 0;
+  private readonly best: Lamp[] = []; private readonly much = new Float64Array(GLINTS);
 
   add(at: THREE.Vector3, colour: THREE.ColorRepresentation, power: number, reach = LAMP_REACH, seen = true): Lamp {
     const lamp = { at: at.clone(), colour: new THREE.Color(colour), power, reach, seen };
@@ -133,8 +134,14 @@ export class GroveLight {
     if (feet) uGroveFeet.value.set(feet.x, feet.y, feet.z, 1);
     // The lamps that wet ground gives back: the strongest of those that are near, and in the picture.
     camera.getWorldPosition(_eye); camera.getWorldDirection(_way);
-    const near = this.lamps.map(lamp => { const r = lamp.at.distanceTo(_eye), ahead = _p.subVectors(lamp.at, _eye).dot(_way); return { lamp, much: ahead < -2 || r > 70 || !lamp.seen ? 0 : brightness(lamp.colour) * lamp.power / (1 + (r / 14) ** 2) }; }).filter(q => q.much > 0).sort((a, b) => b.much - a.much);
-    for (let i = 0; i < GLINTS; i++) { const q = near[i]; if (q) { uGroveGlint.value[i].set(q.lamp.at.x, q.lamp.at.y, q.lamp.at.z, q.lamp.power); uGroveGlintTint.value[i].copy(q.lamp.colour); } else uGroveGlint.value[i].w = 0; }
+    const best = this.best, much = this.much; let n = 0;
+    for (const lamp of this.lamps) {
+      const r = lamp.at.distanceTo(_eye); if (!lamp.seen || r > 70 || _p.subVectors(lamp.at, _eye).dot(_way) < -2) continue;
+      const m = brightness(lamp.colour) * lamp.power / (1 + (r / 14) ** 2); if (n === GLINTS && m <= much[n - 1]) continue;
+      let i = n < GLINTS ? n++ : n - 1; while (i > 0 && much[i - 1] < m) { much[i] = much[i - 1]; best[i] = best[i - 1]; i--; }
+      much[i] = m; best[i] = lamp;
+    }
+    for (let i = 0; i < GLINTS; i++) { const lamp = best[i]; if (i < n) { uGroveGlint.value[i].set(lamp.at.x, lamp.at.y, lamp.at.z, lamp.power); uGroveGlintTint.value[i].copy(lamp.colour); } else uGroveGlint.value[i].w = 0; }
   }
   /** The lamps that light a place most: those the engine's own lights should stand in for. */
   strongest(p: THREE.Vector3, count: number, out: Lamp[]): Lamp[] {

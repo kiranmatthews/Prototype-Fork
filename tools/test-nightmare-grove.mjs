@@ -1,7 +1,7 @@
 // Nightmare Grove, played: the clues tell the truth, who reads them gets across, who does not is blown up, and one wrong step is
 // forgiven. Real Level and Player, stick and jump only. (The rule of the charges by itself: test-minefields.mjs.)
 //   node tools/test-nightmare-grove.mjs            everything (about a minute and a half)
-//   node tools/test-nightmare-grove.mjs 4 5        only these fields (11: the lost load, the dig and the way out)
+//   node tools/test-nightmare-grove.mjs 4 5        only these fields (11: the lost load, the dig and the way out; 12: what the lens sees of the clues)
 import assert from 'node:assert/strict';
 import { normalizeGameInput, withBlockworksRuntime } from './blockworks-runner.mjs';
 
@@ -29,7 +29,7 @@ await withBlockworksRuntime(async r => {
   // Clues hang, ground is things. Every field has a sheet of paper of its own: upright, beside the lane and not over it, higher than
   // his head, within a few metres of its first log. And nothing else in the level is drawn on, least of all what he walks on.
   const papers = data.components.filter(c => c.dkind === 'grovesheet').map(c => ({ ...SHEETS[c.vr], x: c.p[0], s: -c.p[2], low: c.p[1] - SHEETS[c.vr].size[1] / 2 - m.floorAt(-c.p[2]), lean: c.amp ?? 0 }));
-  for (const f of FIELDS) assert.ok(papers.some(q => q.field === f.id && q.s > f.from && q.s < f.from + 7), `${f.name}: its clue hangs by the first log`);
+  for (const f of FIELDS) assert.ok(papers.some(q => q.field === f.id && q.s > f.from && q.s < f.from + 7.5), `${f.name}: its clue hangs by the first log`);
   for (const q of papers) assert.ok(q.x + q.size[0] / 2 < -5 && q.low > 2.9 && q.lean <= 20, `a clue hangs beside the lane, not on it (field ${q.field})`);
   const things = new Set(['grovecorduroy', 'grovejar', 'groveroller', 'grovelamppost', 'grovefrangipani', 'groveraft']);
   for (const f of FIELDS) for (const c of data.components) {
@@ -143,6 +143,36 @@ await withBlockworksRuntime(async r => {
     start(0, 0); assert.ok(go(0, 60)); assert.ok(buried.list.some(c => c.field === m.PINCH_FIELD && c.stepped), 'everybody hears the click once'); for (let i = 0; i < 90; i++) step(idle); assert.ok(!dead());
     // What lies beside the way down stays where it is while the last of what was buried goes up behind it.
     start(0, m.DESCENT - 4); assert.ok(go(0, m.FOOT)); { const beside = buried.list.filter(c => c.field === 25 && -c.pos.z > m.DESCENT - 4); assert.ok(beside.length > 10 && beside.every(c => c.state === 'set')); assert.ok(buried.list.filter(c => c.field === m.END_FIELD && c.state === 'spent').length > 12); } for (let i = 0; i < 700 && p.state !== 'finished' && !dead(); i++) step(toward(0, m.GATE)); assert.equal(p.state, 'finished', 'up the ramp and out by air');
+  }
+
+  // ---- what the lens sees of the clues: the game's own camera, and the real shape of everything that stands about
+  if (asked(12)) {
+    const { cameraViewAt, CameraViewFraming } = await r.server.ssrLoadModule('/src/cameraViews.ts'), { clueAt, GROVE_MODELS } = await r.server.ssrLoadModule('/src/nightmareGrove/kit.ts'), framing = new CameraViewFraming(), D = Math.PI / 180, V = (...a) => new THREE.Vector3(...a);
+    const lens = (x, s) => { const at = V(x, m.floorAt(s), -s), view = cameraViewAt(l.cameraPresentationViews, x, at.y, at.z), camera = new THREE.PerspectiveCamera(60, 16 / 9, .1, 1400); camera.position.set(x, at.y + 6, at.z + 9); framing.apply(camera, view, at, true); camera.updateMatrixWorld(true); return camera; };
+    const turned = c => new THREE.Matrix4().compose(V(...c.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(-(c.amp ?? 0) * D, (c.yaw ?? 0) * D, 0, 'YXZ')), V(1, 1, 1));
+    const sheets = data.components.filter(c => c.dkind === 'grovesheet').map(c => ({ ...SHEETS[c.vr], s: -c.p[2], face: turned(c) }));
+    const whole = (sheet, camera) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, j]) => { const q = V(i * sheet.size[0] / 2, j * sheet.size[1] / 2, 0).applyMatrix4(sheet.face).project(camera); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && q.z < 1; });
+    // Whichever side of the lane he is on, the clue he needs is whole in the picture: from the first log, and wherever the next
+    // step is another one than straight on, with the ground of that step on it.
+    for (const f of FIELDS) {
+      const see = (x, v, on) => { const s = f.from + v, [sheet, much] = clueAt(sheets, s) ?? []; assert.ok(cameraViewAt(l.cameraPresentationViews, x, m.floorAt(s), -s)?.weight > .999, `${f.name}: the lens of the field holds it at ${v}`); assert.ok(sheet?.field === f.id && much === 1, `${f.name}: a clue is lit for him at ${v}`); assert.ok(whole(sheet, lens(x, s)), `${f.name}: from ${x}, ${v} his clue is whole in the picture`); if (on !== undefined) assert.ok(sheet.part[0] <= on && sheet.part[1] >= on, `${f.name}: at ${v} the lit clue shows him the ground at ${on}`); };
+      for (const x of [-4, 0, 4]) for (const v of [-8, -4, -1.4]) see(x, v);
+      const route = ['rows', 'covers', 'map', 'list'].includes(f.glyph) ? f.plan.route : []; let turns = 0;
+      for (let i = 1; i < route.length; i++) if (Math.abs(route[i][0] - route[i - 1][0]) > .1) { turns++; const [x, v] = route[i - 1]; for (const before of [4, 2.6]) see(x, v - before, v + 1); }
+      if (route.length) assert.ok(turns, `${f.name}: he has to turn somewhere`);
+    }
+    // And nothing comes between: rays to all parts of the paper, for as long as it is lit for him.
+    const made = new Map(), shape = (kind, vr) => { const key = kind + vr; if (!made.has(key)) { const g = GROVE_MODELS[kind].build(vr), list = [g.geometry, g.leaf, g.glow].filter(Boolean); for (const q of list) q.computeBoundingSphere(); made.set(key, list); } return made.get(key); };
+    const pieces = data.components.filter(c => c.t === 'decor' && GROVE_MODELS[c.dkind]).map(c => { const at = new THREE.Matrix4().compose(V(...c.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (c.yaw ?? 0) * D, (c.amp ?? 0) * D, 'YXZ')), V(1, 1, 1).multiplyScalar(c.w ?? 1)); return { c, at, back: at.clone().invert(), k: c.w ?? 1 }; });
+    const ray = new THREE.Ray(), own = new THREE.Ray(), ball = new THREE.Sphere(), hit = V(), corner = [V(), V(), V()];
+    const stopped = (p, far) => shape(p.c.dkind, p.c.vr ?? 0).some(g => { if (!ray.intersectsSphere(ball.copy(g.boundingSphere).applyMatrix4(p.at))) return false; own.copy(ray).applyMatrix4(p.back); const at = g.attributes.position, ix = g.index, n = ix ? ix.count : at.count; for (let t = 0; t < n; t += 3) { for (let e = 0; e < 3; e++) corner[e].fromBufferAttribute(at, ix ? ix.getX(t + e) : t + e); if (own.intersectTriangle(...corner, false, hit) && hit.distanceTo(own.origin) < far / p.k - .15) return true; } return false; });
+    for (const sheet of sheets) {
+      const near = pieces.filter(p => p.c.dkind !== 'grovesheet' && Math.abs(-p.c.p[2] - sheet.s + 9) < 34), [w, h] = sheet.size, spots = [], in_the_way = new Map(); let looks = 0, hidden = 0;
+      for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) spots.push(V((i + .5) / 7 * w - w / 2, (j + .5) / 5 * h - h / 2, .06).applyMatrix4(sheet.face));
+      for (let s = sheet.s - 18; s < sheet.s; s += 2.8) for (const x of [-3.4, 3.4]) { const [now] = clueAt(sheets, s) ?? []; if (now !== sheet) continue; const eye = lens(x, s).position; for (const spot of spots) { looks++; ray.origin.copy(eye); ray.direction.subVectors(spot, eye); const far = ray.direction.length(); ray.direction.normalize(); const p = near.find(q => stopped(q, far)); if (p) { hidden++; const key = `${p.c.dkind} at ${p.c.p[0]}, ${-p.c.p[2]}`; in_the_way.set(key, (in_the_way.get(key) ?? 0) + 1); } } }
+      assert.ok(looks > 100 && hidden < looks * .01, `a clue of field ${sheet.field} at ${sheet.s}: ${hidden} of ${looks} looks end on ${[...in_the_way].map(([k, n]) => `${k} (${n})`).join(', ')}`);
+    }
+    console.log(`12 ${sheets.length} clues are whole in the picture, and nothing hangs before them`);
   }
   console.log(`PASS Nightmare Grove${wanted.length ? ` fields ${wanted.join(', ')}` : ''}: ${buried.list.length} charges, ${l.checkpoints.length} checkpoints.`);
 }, { modulePath: '/src/levels/jungle-minefield.ts', source: m => m.JUNGLE_MINEFIELD_LEVEL, levelId: 'jungle-minefield', maxFrames: 1e6 });

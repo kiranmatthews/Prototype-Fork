@@ -38,11 +38,14 @@ add({ t: 'wall', p: [0, -4, r2(-(LAND_END - 4))], s: [60, 40, 1], invisible: tru
 // ---------------------------------------------------------------------------------------------------- the camera
 for (let s = -20; s <= LAND_END; s += 20) add({ t: 'camnode', p: [0, r2(floorAt(s)), -s], radius: 6, grp: G.camera, nm: 'Down the course' });
 const FEATHER = 10;
+/** The lens over a field keeps to a line a little left of the middle and goes along with him only this much: a clue hangs on the
+ * left, and stays whole in the picture whichever side of the lane he is on. */
+const LINE = -.9, ALONG = .2;
 /** A view of its own over a stretch: whole from `from` to `to`, let in and out over FEATHER metres outside of it. */
-function shot(from: number, to: number, [back, up, pitch]: readonly [number, number, number], nm: string): void {
+function shot(from: number, to: number, [back, up, pitch]: readonly [number, number, number], nm: string, held = false): void {
   const rise = back * Math.tan(pitch * Math.PI / 180), low = floorAt(from), a = from - FEATHER, b = to + FEATHER, z = r2(-(a + b) / 2), y = r2((low + floorAt(to)) / 2 + 12);
-  add({ t: 'camnode', cameraView: true, cameraPresentationOnly: true, cameraFollowCourse: true, cameraKeepDistance: true, p: [0, y, z], s: [70, 120, r2(b - a)], yaw: 0, radius: FEATHER,
-    cameraPosition: [0, r2(y + rise), r2(z + back)], cameraTarget: [0, y, z], cameraFollowDistance: r3(Math.hypot(back, rise)), cameraFollowTargetHeight: r3(up - rise), cameraFov: 60, grp: G.camera, nm });
+  add({ t: 'camnode', cameraView: true, cameraPresentationOnly: true, cameraFollowCourse: true, cameraKeepDistance: true, p: [held ? LINE : 0, y, z], s: [70, 120, r2(b - a)], yaw: 0, radius: FEATHER,
+    cameraPosition: [0, r2(y + rise), r2(z + back)], cameraTarget: [0, y, z], ...(held ? { cameraFollowAcross: ALONG } : {}), cameraFollowDistance: r3(Math.hypot(back, rise)), cameraFollowTargetHeight: r3(up - rise), cameraFov: 60, grp: G.camera, nm });
 }
 // Under the leaves, not over them: high enough to see the next rows of a field, low enough that the roof closes the picture.
 const OVER = [10.5, 7.4, 23] as const;
@@ -51,7 +54,7 @@ for (const f of FIELDS) {
   if (f.glyph === 'cord' || f.glyph === 'dash') continue; // (one long view holds the street and the ramp)
   const to = f.glyph === 'list' ? FIELDS[FIELDS.length - 1].top : f.top;
   VIEWS.push({ from: f.hall - 4, to });
-  shot(f.hall - 4, to, OVER, `${f.name} · from under the leaves`);
+  shot(f.hall - 4, to, OVER, `${f.name} · from under the leaves`, true);
 }
 // From the bridge he sees where he is going: down the embankment to the landing ground. At the end he looks up at what waits.
 shot(DESCENT - 14, FOOT - 9, [12, 7.4, 12], 'The way down · over the river');
@@ -101,7 +104,7 @@ FIELDS.forEach((f, i) => {
   const grp = 100 + f.id, island = f.glyph === 'cord' || f.glyph === 'dash', long = f.to - f.from;
   // Round logs across the lane where the mines begin, and again where they end; a pair of torches beside each.
   for (const s of [f.from - .55, f.to + STRIP / 2]) set('grovecorduroy', 0, s, { y: f.floor, grp, yaw: s > f.from ? 180 : 0 });
-  for (const side of [-1, 1]) for (const s of [f.from - .5, f.to + .6]) fire('torch', side * (placeAt(s) === 'ramp' ? 5.74 : 6.3), s);
+  for (const side of [-1, 1]) for (const s of [f.from - .5, f.to + .6]) fire('torch', side * (placeAt(s) === 'ramp' ? 5.74 : 6.3), s, placeAt(s) === 'ramp' || placeAt(s) === 'street' ? .74 : 1);
   // Steps of round timber up the bank at the far end.
   for (let k = 0; k < 4; k++) { const s = f.to + STRIP + .35 + k * (BANK - .5) / 3; set('grovecorduroy', 0, s, { y: r2(floorAt(s) - .1), w: .62, grp, yaw: k % 2 ? 180 : 0 }); }
   for (const [sheet, v] of HANGS[i]) clue(sheet, f.from + v, -8.4, grp);
@@ -318,10 +321,10 @@ export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
     fallbackStars: false, fallbackRidges: false, fallbackSunColor: null },
   // Black all the way; at the bridge the air opens, and he sees as far as the city and the landing ground.
   light: [
-    { at: [0, 0, 20], rider: .22, far: 92 },
-    { at: [0, 0, -(FIELDS[7].hall - 12)], rider: .22, far: 92 },
-    { at: [0, 0, -(FIELDS[7].hall)], rider: .22, far: 100, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(SUMMIT - 30)], rider: .22, far: 100, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
+    { at: [0, 0, 20], rider: .22, far: 80 },
+    { at: [0, 0, -(FIELDS[7].hall - 12)], rider: .22, far: 80 },
+    { at: [0, 0, -(FIELDS[7].hall)], rider: .22, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(SUMMIT - 30)], rider: .22, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
     { at: [0, 0, -(SUMMIT - 26)], rider: .22, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
     { at: [0, 0, -(SUMMIT + 2)], rider: .22, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
     { at: [0, 0, -FOOT], rider: .24, fogNear: 24, fogFar: 200, fogColor: '#050708', ambientSky: '#7f94a0' },

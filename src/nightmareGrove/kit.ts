@@ -45,11 +45,25 @@ export const groveVariants = (kind: GroveKind): number => kind === 'grovesheet' 
 
 /** Metres of the course drawn as one: a stretch out of the picture costs nothing. */
 const STRETCH = 32;
-/** A clue's lamp comes on when he is so near to it, and hands over to the next as he passes; the last of a field goes out when
- * he has left it behind, before it stands large and bright beside the lens. */
-const LIT_FROM = 30, HANDS_OVER = .8, LEFT_BEHIND = 3;
+/** A clue's lamp comes on when he is so near to it, and hands over to the next as he passes. The last of a field is turned low when
+ * he has left it behind, for by then it stands large beside the lens; it can still be read until it is out of the picture. */
+const LIT_FROM = 30, HANDS_OVER = -.5, LEFT_BEHIND = 1, OUT_OF_SIGHT = 9, LOW = .3;
+/** The ink goes on before the paper can be seen at all: from here on it hangs in the dark as paper, not as a blank. */
+const INKED_FROM = 64;
+/** Plaster and pavement are pale, and stand where the lamps are: at night they must not be what one sees first. */
+const DULL: Readonly<Record<string, number>> = { grovefront: .66, grovekerb: .5, grovevilla: .8, grovepagoda: .85, grovegate: .7, groveplanking: .7, grovepole: .8 };
 /** So many falls in a field, and the paper shows the way step by step. */
 const HELP_AFTER = 2;
+
+/** The one clue he needs where he is, `s` metres down the course, of all that hang there, and how brightly it is lit; there is
+ * never a second one. */
+export function clueAt<T extends { field: number; s: number }>(sheets: readonly T[], s: number): readonly [T, number] | null {
+  const notice = sheets.find(sheet => sheet.field === 0 && s < sheet.s + HANDS_OVER && s > sheet.s - LIT_FROM); if (notice) return [notice, 1];
+  const field = FIELDS.find(f => s < f.to + .5), own = field ? sheets.filter(sheet => sheet.field === field.id).sort((a, b) => a.s - b.s) : [], one = own.find(sheet => s < sheet.s + HANDS_OVER) ?? own[own.length - 1];
+  if (one && s > one.s - LIT_FROM && s < one.s + LEFT_BEHIND) return [one, 1];
+  const past = sheets.find(sheet => s >= sheet.s + HANDS_OVER && s < sheet.s + OUT_OF_SIGHT); // (nothing new to read yet: the one beside him, turned low)
+  return past ? [past, LOW] : null;
+}
 
 // A shape is worked out once and kept: the editor builds the level anew at every change.
 const built = new Map<string, GroveModel>();
@@ -111,7 +125,7 @@ export class GroveKit {
       const key = `${kind}:${variant}:${Math.floor(c.p[2] / STRETCH)}`;
       let batch = this.wanted.get(key);
       if (!batch) this.wanted.set(key, batch = { model: shape, places: [], shades: [], name: `${GROVE_LABELS[kind]} ${variant}` });
-      batch.places.push(place); batch.shades.push(shape.leaf ? .9 + .2 * (.5 + .5 * noise3(c.p[0] * .9 + 31, c.p[2] * .7)) : 1);
+      batch.places.push(place); batch.shades.push(DULL[kind] ?? (shape.leaf ? .9 + .2 * (.5 + .5 * noise3(c.p[0] * .9 + 31, c.p[2] * .7)) : 1));
       return null;
     }
     const piece = new THREE.Group();
@@ -135,7 +149,7 @@ export class GroveKit {
   flush(): void {
     for (const { model: shape, places, shades, name } of this.wanted.values()) for (const [geometry, material] of this.parts(shape)) {
       const mesh = new THREE.InstancedMesh(geometry, material, places.length);
-      places.forEach((place, i) => { mesh.setMatrixAt(i, place); mesh.setColorAt(i, _c.setScalar(shades[i])); });
+      places.forEach((place, i) => { mesh.setMatrixAt(i, place); mesh.setColorAt(i, _c.setScalar(geometry === shape.glow ? 1 : shades[i])); });
       mesh.name = name; mark(mesh); mesh.raycast = () => {};
       mesh.computeBoundingSphere(); mesh.updateMatrixWorld(true);
       this.root.add(mesh); this.drawn.push(mesh);
@@ -158,7 +172,7 @@ export class GroveKit {
     this.sheets.push({ index, field: SHEETS[index].field, s: -c.p[2], group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, painted: false });
     return group;
   }
-  /** The ink goes on when a sheet is first lit: a run without a picture needs no canvas. */
+  /** The ink goes on when he comes near: a run without a picture needs no canvas. */
   private paint(sheet: Sheet): void {
     sheet.painted = true;
     const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = sheetPixels(sheet.index);
@@ -167,20 +181,13 @@ export class GroveKit {
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8; texture.name = `Clue ${sheet.index}`;
     sheet.cloth.material.map = texture; sheet.cloth.material.needsUpdate = true; this.own.push(texture);
   }
-  /** The one clue he needs where he is; there is never a second one lit. */
-  private wantedSheet(s: number): Sheet | null {
-    const notice = this.sheets.find(sheet => sheet.field === 0 && s < sheet.s + HANDS_OVER && s > sheet.s - LIT_FROM); if (notice) return notice;
-    const field = FIELDS.find(f => s < f.to + .5); if (!field) return null;
-    const own = this.sheets.filter(sheet => sheet.field === field.id), one = own.find(sheet => s < sheet.s + HANDS_OVER) ?? own[own.length - 1];
-    return one && s > one.s - LIT_FROM && s < one.s + LEFT_BEHIND ? one : null;
-  }
   private readSheets(time: number, at: THREE.Vector3, falls: number, inspect: boolean): void {
-    const s = -at.z, now = this.wantedSheet(s), dt = THREE.MathUtils.clamp(time - this.then, 0, .1); this.then = time;
+    const s = -at.z, [now, much] = clueAt(this.sheets, s) ?? [null, 0], dt = THREE.MathUtils.clamp(time - this.then, 0, .1); this.then = time;
     let shown: Sheet | null = null;
     for (const sheet of this.sheets) {
-      const want = inspect || sheet === now ? 1 : 0;
-      sheet.on = inspect ? 1 : want > sheet.on ? Math.min(1, sheet.on + dt * 2.6) : Math.max(0, sheet.on - dt * 3.5);
-      if (sheet.on > 0 && !sheet.painted) this.paint(sheet);
+      const want = inspect ? 1 : sheet === now ? much : 0;
+      sheet.on = inspect ? 1 : want > sheet.on ? Math.min(want, sheet.on + dt * 2.6) : Math.max(want, sheet.on - dt * 3.5);
+      if (!sheet.painted && (sheet.on > 0 || sheet.s - s < INKED_FROM && s - sheet.s < OUT_OF_SIGHT)) this.paint(sheet);
       sheet.cloth.material.color.set(PAPER).multiplyScalar(.012 + .988 * smooth(sheet.on)); sheet.lamp.material.color.setScalar(.03 + .97 * smooth(sheet.on));
       if (sheet === now) shown = sheet;
     }
@@ -192,7 +199,7 @@ export class GroveKit {
       const [w, h] = SHEETS[shown.index].size; _p.set((spot[0] - .5) * w, (.5 - spot[1]) * h, .1).applyMatrix4(shown.group.matrixWorld);
       flies.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(_p)); flies.setColorAt(i, colour);
     };
-    const field = shown && shown.field ? FIELDS[shown.field - 1] : null, lit = shown ? smooth(shown.on) : 0, here = shown && field && lit > .5 && s > field.from - 14 ? sheetPlace(shown.index, at.x, s - field.from) : null;
+    const field = shown && shown.field ? FIELDS[shown.field - 1] : null, lit = shown ? Math.min(1, smooth(shown.on) * 3) : 0, here = shown && field && lit > .5 && s > field.from - 14 ? sheetPlace(shown.index, at.x, s - field.from) : null;
     put(0, here && [here[0] + .006 * Math.sin(time * 2.3), here[1] + .006 * Math.cos(time * 1.7)], .3, _c.setRGB(1, .78, .3).multiplyScalar(1.5 * lit));
     const help = shown && falls >= HELP_AFTER ? sheetHelp(shown.index) : [], step = time * 2.2 % (help.length + 3);
     for (let i = 0; i < MARKS; i++) put(i + 1, help[i] ?? null, .42, _c.setRGB(1, .7, .25).multiplyScalar(lit * (.12 + .9 * Math.max(0, 1 - Math.abs(step - i - .5) / 1.2))));

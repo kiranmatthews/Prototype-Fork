@@ -61,10 +61,12 @@ const chance = (n: number): number => { const v = Math.sin(n * 91.73 + 28.61) * 
 export class RoadLight {
   private readonly keys: { at: number; look: Look }[];
   private readonly now: Look;
+  /** Some key says how far is drawn: only then is the lens touched. */
+  private readonly reaches: boolean;
   private clock = 0; private next = 3; private glowAge = 9; private azimuth = 0; private count = 0; private roll = Infinity;
   constructor(private readonly rig: RoadLightRig, private readonly base: ResolvedAtmosphere, keys: readonly { at: number; key: LightKey }[]) {
     this.keys = keys.map(({ at, key }) => ({ at, look: this.look(key) }));
-    this.now = this.look({});
+    this.now = this.look({}); this.reaches = keys.some(({ key }) => key.far !== undefined);
   }
   private look(key: Partial<LightKey>): Look {
     const look = {} as Look;
@@ -94,7 +96,7 @@ export class RoadLight {
     fill.color.copy(look.fillColor); fill.intensity = look.fillIntensity * (1 + f);
     for (const colour of [fog?.color, background, haze]) colour?.copy(look.fogColor).lerp(look.flashColor, f * .85);
     if (fog) { fog.near = look.fogNear; fog.far = look.fogFar; }
-    if (lens instanceof THREE.PerspectiveCamera && Math.abs(lens.far - look.far) > .5) { lens.far = look.far; lens.updateProjectionMatrix(); }
+    if (this.reaches && lens instanceof THREE.PerspectiveCamera && Math.abs(lens.far - look.far) > .5) { lens.far = look.far; lens.updateProjectionMatrix(); }
     // (between him and the lens, and over his head: it falls on the side of him that is seen)
     if (this.rig.rider && at) { this.rig.rider.intensity = 34 * look.rider; this.rig.rider.position.copy(lens.position).sub(at).setY(0).setLength(2.8).add(at).y += 3; }
     if (f > 0) { this.glowAge = 9; this.next = Math.max(this.next, this.clock + 1.2); } // one light at a time
