@@ -23062,3 +23062,65 @@ it on the board. No console errors or failed requests in either run.
 
 `npm run check:levels`, `npm run build` and
 `npm run check:release -- dist` passed.
+
+## 2026-12-29 — Hogsworth Harbour (Grey Box), a second pass over the six districts
+
+**36 minutes from the follow-up brief to the first complete ride from spawn.**
+This pass edits the independent rooftop course. The two-sided roof pitches,
+copper spines and banks of storm fog still follow the city downhill.
+
+- **Coral Cove** starts with a choice between a parcel stack and the watch.
+  The chimney spring reaches a life. The first switch fills the outlines
+  on the sorting roof, with a lower path round each side.
+- **Hydrangea Heights** has three pairs of opening fanlights. Break through
+  the glass or take the canopy. A red valley lets a late jump from the
+  canopy reach the iron lids below. Five boxes screen the orchard sentry.
+- **Regatta Row** puts a rider on the gutter rail and cargo under a hoist.
+  The yellow switch makes an outside sail solid. The long inner ridge and
+  the catwalk on the left both lead towards the Storm Parlour.
+- **Pelican Point** puts moving freight across the cold store. Above it, a
+  carrier guards the lighthouse approach. Bouncing off TNT reaches a row
+  of boxes and lifts the toll arm. Back at the quay, spin the pusher into
+  the stacked load to blow out a side window.
+- **Sailmaker Terrace** splits at the torn roof. The middle line is a
+  suspended grind, the port eave drops onto a curved sail and the other
+  pitch sets up the second spring. Six shutters fall away from the truss.
+  On the far side a new sail lifts beside a trough of cargo.
+- **The Kook Club** winds between swinging weights. Grind the double gable,
+  use the lower channels or bank round the backs of the posts. Take the
+  left shelf behind the dial or break through the clock. The last green
+  switch destroys the Nitro and sets off both racks beside the gate.
+
+The 21 opponents include three parcel carriers. The 191 harbour boxes and
+43 Storm Parlour boxes can all be collected on the same run. Earlier saved
+edits of the first coloured course move to their own level. The campaign,
+bonus room layout and movement settings are unchanged. The greybox shows
+local trial targets of 48, 75 and 110 seconds after time-box deductions.
+
+The focused rides in `tools/hogsworth-harbour-greybox/play.mjs` used normal
+inputs at 60 physics steps per second. Every full ride reached the gate
+without a death. The 43 bonus boxes and 1:13.48 in the room are separate
+from the collector's harbour time.
+
+| Ride | Harbour time | Grinds | Harbour boxes |
+| --- | ---: | ---: | ---: |
+| Lower market | 1:42.98 | 0 | 85 |
+| Canopy and lighthouse | 1:48.43 | 18 | 102 |
+| Outside sail and clock bypass | 1:46.58 | 9 | 78 |
+| Eight-way keys | 1:44.22 | 13 | 111 |
+| Collector with the crystal and box gem | 1:46.30 | 13 | 191 |
+| Time trial, watch reading 42.23 s | 1:42.72 | 0 | 76 |
+
+All nine restarts from rest and five falls passed, including falls on
+either side of the crystal. Eight jump timings from the greenhouse ridge
+reached the kiln via the red valley. In four sight-line checks the
+sentry held fire behind the orchard load and shot when the load was
+removed. The crate report found 51 collectible groups and no unwired
+outlines.
+
+The level checks, saved-edit tests, build and release size check passed.
+Chromium at 1600 × 900 MAX selected the greybox through the menu, fell
+off the first checkpoint roof and returned to it. The high ride reached
+the results screen with 102 boxes and the crystal. All 222 samples from
+its 6,506 recorded input frames matched on replay, including the board
+state, crate count, checkpoints and breakable glass.
