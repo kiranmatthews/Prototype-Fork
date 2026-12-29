@@ -22385,8 +22385,14 @@ with normal inputs. It collects the crystal, passes all 12 checkpoints,
 falls off the final belt and checks the respawn before clearing the gate.
 The upper route also cleared without a death in 2:35.48. A separate
 3:19.53 run took the lower mill and cleared all 98 main-course crates
-and 12 checkpoints without dying. That count excludes the 27 boxes
-in Cinder Vault.
+and 12 checkpoints without dying. The placement report now counts the
+18 strapped crates among those 98. With the linked Cinder Vault's 17
+boxes the game counts 127 in all. The Vault was outside both runs.
+
+At native 1280 × 720, Chromium replayed the upper route through the
+deliberate pit fall and the gate with no console errors or failed
+requests. The previous browser save reopened as Old Cinder Sanctum.
+All 828 components of the new layout survived an editor save and reload.
 
 ## 2026-12-29 — Deadwater Park (Grey Box), Splashdown and the rail switches
 
