@@ -1,5 +1,5 @@
 // The tune, plain: long, long, short, short, long. Five stones stand in a lagoon and beat; five just like them stand on the crown, 160 m up, and beat with them.
-import { BEATS, TOPS, TUNE } from './tune.mjs';
+import { BEATS, KNOCKS, TOPS, TUNE } from './tune.mjs';
 import { range } from '../kit.mjs';
 import { dial, strip } from '../look.mjs';
 export const title = 'Five stones';
@@ -20,6 +20,7 @@ export function draw(c) {
   for (let i = 0; i < 5; i++) c.boxes(82 + 4 * i, 'w', { u: 2, nm: 'Round the bend of the beach' });
   c.add('clock', 'Stopwatch', 5.5, 3.6);
   c.checkpoint(111, { u: 2.8 }).lamp(111);
+  c.voice(edge + 36, KNOCKS(SEA));
   c.put(...dial('Dial in the sea', c.p(60, -16, { y: 7.6 }), 5, 3.2, 10));
   c.lens('First look at the mountain', c.around(-7, 13, { side: 16, low: 14, high: 40 }), 8, { from: 192, tilt: -14, back: 12.5, aim: 5.4, fov: 60 });
   c.steer('Shore bend', c.around(76, 118, { side: 6 }), 'E', 'lane');

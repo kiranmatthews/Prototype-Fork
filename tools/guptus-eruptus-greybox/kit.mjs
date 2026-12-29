@@ -256,6 +256,8 @@ export class Site {
   slot(nm, s, { u = 0, y = this.h(s), w = 3, l = 3, thick = .6, hill = -1, at = 0, period, beats, slide = .3, ...extra } = {}) { return this.add('slotstep', nm, s, u, { y, s: [l, thick, w], yaw: n2(this.yaw(s) - 90 * hill), ...this.pulse.turn(at, period, beats), slide, ...extra }); }
   /** A block that hangs, falls and lies on the course; its foot lands `at`. */
   crusher(nm, s, { u = 0, y = this.h(s), w = 4, h = 3, l = 3, at = 0, cycle, ...extra } = {}) { return this.add('crusher', nm, s, u, { y, s: this.boxed(s, w, h, l), ...this.pulse.slam(at, cycle), ...extra }); }
+  /** A knock nobody sees: small hammers deep in the rock under the road, heard for 45 m around, one for each moment of the bar in `at`. Lifts, stones and columns make no sound of their own. */
+  voice(s, at, { u = 0, deep = 10, nm = 'Knock in the rock', ...extra } = {}) { [at].flat().forEach((t, i) => this.crusher(nm, s, { u: u + 1.5 * i, y: this.h(s) - deep, w: 1, l: 1, h: 1, at: t, tex: 'solid', color: this.C.rock, ...extra })); return this; }
   /** A ball on a chain that crosses the course. `foot`: how high its middle passes over the line. */
   pendulum(nm, s, { u = 0, foot = 1.2, len = 7, amp = .9, at = 0, period, along = false, ...extra } = {}) { return this.add('pendulum', nm, s, u, { lift: foot + len, len, amp, yaw: n2((along ? 90 : 0) - this.heading(s)), ...this.pulse.swing(at, period), ...extra }); }
   /** Parts that cannot be turned swap their sides where the course runs east or west. */

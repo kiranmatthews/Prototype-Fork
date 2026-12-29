@@ -1,5 +1,5 @@
 // A wave runs up a causeway of basalt at exactly his running pace. He stays on its crest; from the trough the next column is a wall. Then the tune, as five missing columns.
-import { BEATS, LEAPS } from './tune.mjs';
+import { BEATS, KNOCKS, LEAPS } from './tune.mjs';
 import { range } from '../kit.mjs';
 export const title = 'The stone wave';
 export function lay(line) { line.go(28.8, { rise: 6.1 }).mark('kerb').go(72, { rise: 14 }); }
@@ -14,6 +14,7 @@ export function draw(c) {
   c.floor('Trench under the dry keys', 0, kerb, { w: 10, y: mid(0) - STROKE - .1, thick: 1, color: '#6a6f8c', edgeGrinding: false });
   c.block('Kerb', kerb - .15, { w: 6, deep: .3, y: -6, h: 6 + mid(kerb) + .4 * STROKE, edgeGrinding: false });
   for (const s of range(kerb + 1.2, end - .9, 1.8)) c.pit('Lava under the keys', s - .9, s + .9, { w: 12, y: mid(s) - .75 * STROKE - .25, seen: false });
+  c.voice(62, KNOCKS(CREST + missing[0] / PACE)); // on the crest he leaps as he hears them
   c.boxes(-4.4, 'www', { u: -3.2, along: true, nm: 'While he watches the wave' });
   c.side(-1.9, 118, { w: 14, low: -4, high: 34, nm: 'The page, lower line' });
   c.lens('The page, lower line', c.around(-46, 158, { side: 44, low: 26, high: 57 }), 16, { tilt: 12, back: 28, fov: 46, lead: .2 });
