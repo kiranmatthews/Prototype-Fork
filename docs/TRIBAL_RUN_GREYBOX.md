@@ -54,7 +54,7 @@ controls visible, use **K** and **L** during play to move between restarts.
 | Metres | Group | Ride to the gate | A second line |
 | ---: | --- | --- | --- |
 | 0 | 01 Dawn · the balcony | Follow the S down the tiled roof. Ollie the cut or let the spare skin catch you. | Cross from the left stack to the right, grind under the left ear and take the five on the far cheek. |
-| 165 | 02 Under the tongue | Spin the guard into the stack. Take the low opening to the right of the clapper. | Catch the left string. The switch makes the boxes on both sides of the collar drum solid. Grind again on the way down. |
+| 165 | 02 Under the tongue | Spin the guard into the stack. Take the low opening to the right of the clapper. | Catch the left string. Spin the switch on its left to fill in the boxes on both sides of the collar drum. Grind again on the way down. |
 | 316 | 03 Rainwash | Dive round the inside of the well. Cut right, left and right past the three teeth. Pass under your own approach. | Grind past the middle tooth. Cut back through the last stack and take the right rail into the vault. Return to the fork and carve left around the green pair for the life. |
 | 538 | 04 Fire mouths | Pass the first flame on its left and the second on its right. Spin on the way out. | Take both cool-side stacks and knock the last guard into the barricade. |
 | 625 | 05 The long brass turn | Drop into the bank and follow the gold arrows round. | Ride high on the outside. The lens opens up to show the row and where the bar meets the bank again. |
@@ -63,14 +63,14 @@ controls visible, use **K** and **L** during play to move between restarts.
 | 1051 | 08 The bass drum | Stay low through the boost and ride the hoop. The far drum turns you back into the gorge. | Break the three beyond the loop. The turn out gives time to line up the next bar. |
 | 1107 | 09 The anvils | Hop the hammer on the first bar and the Nitro on the second. Both have a deck below. | Spin the hammer away to keep grinding. Each recatch pays three boxes. Leave the Nitro for the switch at the crown. |
 | 1270 | 10 The conch · daylight | Cut down the slick inside chute where the shell opens. | Climb the outside rim. Spin on the bend and ride through the seven before dropping to the quay. |
-| 1414 | 11 Crosscurrent | Thread the left branch to a drum travelling across the line. | Take the right boost and rising grind. The switch opens a row of five ahead of you. |
+| 1414 | 11 Crosscurrent | Thread the left branch to a drum travelling across the line. | Take the right boost and rising grind. Spin the switch on the right pedestal for five boxes. |
 | 1519 | 12 Canopy weave | Turn left then right on the roots. Line up the uphill grind at the next checkpoint. | Collect the inside stacks. Pop over the red band through three boxes and catch the same rail again. |
 | 1742 | 13 The water stair | Cross two rising drums. Their hoops swing up in front of you. | Catch both rails. Spin the glider into the hanging target on the turn. |
 | 1945 | 14 The sounding bridge | Pass the spiked guard and ride the eight keys as they fold out of the banks. Charge on the long run-up beyond the checkpoint. | Break the opening stacks. Watch the hinges alternate as the path shifts left and back. |
 | 2087 | 15 The twin falls | Climb through two jets of fire, this time right then left. | Take the dry stacks. Leave the green pairs for the final switch. |
 | 2199 | 16 Echo switch | Spin through the hammer and roll off the end onto the lower deck. | The hammer can only strike along its own bar. Charge straight, then flick Right and release at the band to transfer for four boxes. |
 | 2310 | 17 Last chorus | Aim left for the first skin and right for the second. Watch the next jaw open above you. | Cut through the low pair, spin at the second tongue and take three on arrival. |
-| 2444 | 18 Crown of the great drum | Grind the lead-in and drop onto the last skin. Cross six folding keys and take the green switch on the brow. | Use the strong rebound for the high crescent and the crystal. Both routes meet at the gate above the first drum. |
+| 2444 | 18 Crown of the great drum | Grind the lead-in and drop onto the last skin. Cross six folding keys. Spin the green switch beside the crest rail to clear the Nitro. | Use the strong rebound for the high crescent and the crystal. Both routes meet at the gate above the first drum. |
 
 ## Reviewing the turns
 
@@ -126,7 +126,7 @@ in the air to ride the arc home.
 This combines the strong rebound from the resonators with the pop above the rising vine.
 
 An ordinary bounce, a high bounce without a catch, and a high grind without a pop all have a way
-to the finish. The lower fan unfolds below the rail. The final switch and gate work on either line.
+to the finish. The lower fan unfolds below the rail. The green switch sits to the left of the last rail. Either line can still reach the gate.
 A death after collection keeps the crystal for the retry.
 
 ## Playtest routes

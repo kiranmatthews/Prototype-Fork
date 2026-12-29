@@ -17,6 +17,19 @@ const dist = (p, q) => Math.hypot(...p.map((v, i) => v - q[i]));
 const nearest = p => lane.reduce((best, q, i) => (dist(q, p) < dist(lane[best], p) ? i : best), 0);
 lane.splice(nearest(gate), Infinity, gate);
 lane.splice(0, nearest(spawn) + 1, spawn);
+// Above the turn under the slide, the wall camera follows the skater
+// to the coping and back. Use the two actual contact sheets in the
+// elevation profile instead of the short input spine under them.
+const wall = components.find(k => k.nm.startsWith('Giant shared vert wall'));
+const vert = wall.p, mouth = nearest(vert);
+const firstBelow = lane.findIndex((q, i) => i > mouth && q[2] > vert[2] + 8);
+const curve = [components.find(k => k.nm === 'Foot of the vert'), wall].flatMap(k => {
+  const points = [];
+  for (let i = 6; i < k.vertices.length; i += 6)
+    points.push([vert[0], vert[1] + k.vertices[i + 1], vert[2] + k.vertices[i + 2]]);
+  return points;
+});
+lane.splice(mouth + 1, firstBelow - mouth - 1, ...curve, ...curve.slice(0, -1).reverse(), vert);
 const end = lane.length - 1;
 let length = 0;
 const metres = lane.map((q, i) => (i === 0 ? 0 : (length += dist(q, lane[i - 1]))));
@@ -29,7 +42,6 @@ const run = lane.map(([x, , z], i) => (i === 0 ? 0 : (station += Math.hypot(x - 
 const bridge = nearest([-18, 108, 54]);
 const at = s => run.findIndex(m => m >= run[bridge] + s - 170);
 const dive = components.find(k => k.nm === 'Giant vert left entry drop').p;
-const vert = components.find(k => k.nm.startsWith('Giant shared vert wall')).p;
 const n = x => Math.round(x * 10) / 10;
 const angle = (64 * Math.PI) / 180;
 const plan = ([x, , z]) => [
@@ -66,7 +78,7 @@ text{font-size:21px;font-family:'DejaVu Sans',sans-serif;fill:${ink}}.title{font
 label(62, 47, 'GREY BOX   /   ROUTE GUIDE', 'cap');
 label(60, 109, 'Deadwater Park', 'title');
 label(1578, 64, '14 checkpoints   /   3 loops   /   379 m descent', 'bold', 'end');
-label(1578, 103, '106 boxes on the main course     +     32 in the Valve House', '', 'end');
+label(1578, 103, '114 boxes on the main course     +     32 in the Valve House', '', 'end');
 line('M64 135H1576 M64 690H1576', faint, 2);
 const path = lane.map(plan);
 const knots = lane.map(profile);
@@ -90,7 +102,7 @@ for (const [a, b] of [
 }
 for (const idx of rings) poly(path.slice(idx - 1, idx + 32), amber, 7);
 const arrows = [285, 429, 540, 718, 829, 1088, 1144, 1324, 1536, 1649, 1793, 1930, 2093, 2230].map(at);
-for (const i of [nearest(dive), bridge - 62, bridge - 23, ...arrows]) {
+for (const i of [nearest(dive), bridge - 45, bridge - 16, ...arrows]) {
   const [x, y] = path[i],
     [a, b] = path[i + 1];
   line(
@@ -112,8 +124,9 @@ function call([x, y], tx, ty, words, anchor = 'start', style = 'bold') {
   label(tx, ty, words, style, anchor);
 }
 dot(plan(spawn), 10, amber, ink, 3);
-label(48, 468, 'Start', 'bold');
-call(plan([vert[0], vert[1] + 32, vert[2] - 32]), 164, 354, 'High dive', 'end');
+label(70, 371, 'Start', 'bold');
+call(plan(components.find(k => k.nm === 'Timing switch' && k.t === 'crate').p), 92, 435, 'Splashdown');
+call(plan(curve.at(-1)), 180, 285, 'High dive', 'end');
 call(path[at(361)], 228, 173, 'Lazy river');
 call(path[at(654)], 367, 225, 'Wave Court');
 call(path[at(873)], 546, 219, 'Flying Fish');
@@ -133,7 +146,7 @@ dot(plan(gate), 10, amber, ink, 3);
 label(1575, 438, 'Exit', 'bold', 'end');
 label(65, 535, 'RIDING THE PARK', 'cap');
 for (const [i, [colour, name]] of [
-  [water, 'Hold Up into the vert and out the right side.'],
+  [water, 'Ride out either side. Spin from the left rail.'],
   [rust, 'Use Right across the arcade and both bowls.'],
   [ink, 'Keep the board straight for the loops.'],
 ].entries()) {

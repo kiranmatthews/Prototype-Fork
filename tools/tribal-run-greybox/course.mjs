@@ -3,6 +3,7 @@
 import { Relief, Course, Body, slim, range, smooth, lerp, n2 } from '../ripcord-river-greybox/kit.mjs';
 
 import { plan, SIDE, straight } from './path.mjs';
+import { switchPedestal, SWITCH_OFFSET } from '../../src/levels/rail-switch.ts';
 export { plan, SIDE };
 export const BOX = 1.152;
 export const C = {
@@ -54,6 +55,11 @@ export class River extends Course {
     const id = 100 + this.wires.length;
     this.wires.push({ id, nm });
     return id;
+  }
+  railSwitch(s, u, side, y, foot, nm, grp) {
+    const offset = u + side * SWITCH_OFFSET.diagonal;
+    this.put(switchPedestal(nm, this.p(s, offset, 0, y), foot, this.yaw(s), C.gold, C.ink));
+    this.crate(s, offset, { nm, y, kind: grp ? 'bang' : 'nitrobang', grp });
   }
   // A floor can span several grades. Sloped ribbons own both the collision and its shading.
   road(nm, a, b, width, options = {}) {

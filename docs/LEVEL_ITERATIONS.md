@@ -22171,3 +22171,59 @@ The final MAX/native browser run linked three distinct bars, cleared
 all 27 Nitro with the TNT, took the rope and reached the gate with the
 crystal and no console errors. The focused movement checks, level
 checks, production build and release-size check passed.
+
+## 2026-12-29 — Deadwater Park (Grey Box), Splashdown and the rail switches
+
+**60 minutes 54 seconds from request to the first full keyboard gate run**
+(06:57:49 to 07:58:43 UTC). The [riding guide](DEADWATER_PARK_GREYBOX.md)
+and [map](DEADWATER_PARK_GREYBOX.svg) show the new pool.
+
+The angled boost and the left return used to send a rider back up the
+wall. In the supplied recording a long left carve made the right correction
+brake to a stop. The boost now sits straight at the top of the slide, which
+hinges up as the board reaches the quarter pipe. Both sides of the 88 m
+wall feed one return. The ordinary board turn works across the whole face.
+An early ollie on the lower arc can carry up into the steep part.
+At frame 1024 of the same recording the board was still carving at
+30.2 m/s. The replay reached checkpoint 2 without a bail. The comparison
+ends there because the new route changes the timing of the rest of the ride.
+
+Cut the runout from 346 to 238 m. The first pair of boxes comes about
+1.3 seconds after touchdown on a charged run. The low fruit leads round
+a spiker. The high line follows a pool divider, with a switch on the
+left to light the three boxes over the wave. Both lines let you spin
+the lifeguard into the skittles before the photo bridge.
+
+Moved the steel switches beside the grind in Pier Pressure (2), Tribal Run
+(Grey Box, 3), Haunted Hassle (Grey Box, 1) and Uga Ambush (1). These
+and the two in Deadwater use the same yellow shelf. The green switch at
+the end of Tribal Run still clears the Nitro. Each site passed at 12 and
+24 m/s with either foot forward. Coasting past left the switch alone.
+Spinning from the rail operated it without hitting the steel.
+
+All 15 early releases on the quarter pipe cleared the lip in one pass.
+Starting from rest at checkpoint 1, holding Up on the board without a
+charge cleared it by just over 3 m. The two orange arcs share both their
+positions and their normals. The raised slide clears the track by 16 m.
+The low route with three ticks of button delay reached the gate in
+148.62 seconds. The watch run clocked 93.05 seconds with time boxes.
+On the lower route under the Broken Crown, a rider mounting after a
+missed catch could finish the push-off beyond the green strip. Extended
+the boost to just short of the red take-off marks.
+
+In Chromium at MAX, an input recording reached the pad in 2:27.98 with
+114 main boxes, the crystal, all three loops and no deaths. Dropping the
+file into a fresh game reproduced the finish on tick 8879 and matched
+all 1,480 position samples. A separate trip through the Valve House
+added the remaining 32 boxes for the gem. Each of the 14 restarts reached
+the next checkpoint or the gate from rest. A missed canopy on the release
+build took one life and restored the awning at checkpoint 7.
+From checkpoint 14, Up and Jump carried the board through the three
+inversions to the gate. The MAX release test logged no console errors.
+
+The all-box runs collected 174 in Pier Pressure in both stances, 151 on
+Tribal Run's main line, 142 plus 29 in Haunted Hassle and 180 on the
+main course in Uga Ambush. Replaying the tribal collar and canopy sections
+after a death restored their switches. Both the ordinary and delayed
+rides in Pier Pressure took all 288 fruit. The level checks, production
+build and release size check passed.
