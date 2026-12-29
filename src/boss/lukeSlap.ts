@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import type { LukePose } from './lukeActing';
 
+/** Time from the board leaving the hand to the palm reaching his face.
+ * Shared with the rig's beacon, which also loads in the offline skin fitter. */
+export const SLAP_DELAY = .5;
+
 // A few pairs of brush strokes at the contact point. Negative offsets
 // mark the three stars that tumble out of the spray a little later.
 // Angle, reach, half width (in model units), offset in seconds.

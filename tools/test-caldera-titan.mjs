@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +25,10 @@ const ID = 'caldera-vert', SLOT = 'crab-chief';
 const MOVES = { 1: ['hammer', 'punch'], 2: ['brood', 'flick', 'grab'], 3: ['brood', 'toss', 'sneeze', 'heave', 'fury', 'volley', 'defeat'] };
 /** Moves that belong to more than one round. */
 const SHARED = new Set(['brood']);
+
+// Run the real fitter entry point outside the browser shims. Cached skins
+// otherwise hide accidental window/audio dependencies until a fresh build.
+const rest = JSON.parse(execFileSync(process.execPath, ['tools/monkey-luke/bind.mjs'], { encoding: 'utf8' }));
 
 await withBlockworksRuntime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
@@ -51,6 +56,8 @@ await withBlockworksRuntime(async r => {
   // One side-on pipe with its decks, one gate, a checkpoint for each later round, and nothing he moves:
   // the encounter draws him and moves the world round the stage.
   assert.equal(r.source.encounter, 'titan'); assert.ok(boss, 'the level owns its encounter');
+  assert.deepEqual(rest.map(j => j.id), boss.rig.specs.map(j => j.id), 'fit the same joints that play the fight');
+  assert.ok(rest.every(j => j.frame.length === 16 && j.frame.every(Number.isFinite)), 'finite bind matrices');
   const kinds = r.source.components.map(c => c.t);
   assert.equal(kinds.filter(k => k === 'gate').length, 1, 'one gate');
   assert.equal(kinds.filter(k => k === 'checkpoint').length, 3, 'a checkpoint for rounds two and three, and the finale');

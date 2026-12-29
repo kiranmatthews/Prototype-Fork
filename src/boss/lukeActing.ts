@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { sfx } from '../audio';
 import { colossusVoice } from './calderaVoice';
+import { SLAP_DELAY } from './lukeSlap';
 import type { Side } from './titanRig';
 
-/** Time from the board leaving the hand to the palm reaching his face. */
-export const SLAP_DELAY = .5;
 /** Keep the death shot through both laughs and the breath at the end. */
 export const LUKE_LAUGH_TIME = 5.35;
 

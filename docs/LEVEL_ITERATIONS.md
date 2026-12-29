@@ -22121,3 +22121,9 @@ directions. The three death checks covered a slam, an unanswered volley
 and a flick into the lens. With one reserve the flick put Bone Man
 back in round two at zero. The full run reached Course Clear without
 a console or WebGL error. The boss HUD disappeared on the results screen.
+
+The first clean Pages build caught the beacon pulling browser audio
+into the offline skin fitter. The slap timing now lives with the
+visual effect. The focused fight test starts the fitter outside its
+browser shims and checks all 56 bind matrices against the joint list
+used in the game.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SLAP_DELAY, type LukePose } from './lukeActing';
+import type { LukePose } from './lukeActing';
+import { SLAP_DELAY } from './lukeSlap';
 
 // The sight floats a finger's width above the hand, with an air gap
 // even at the bottom of its bounce. Keep normal depth testing for a
