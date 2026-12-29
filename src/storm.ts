@@ -1,0 +1,331 @@
+import * as THREE from 'three';
+import { Trigger, type RollingBody, type SetPieceCue } from './setPieces';
+
+// LIGHTNING THAT A LEVEL PLACES. A `bolt` component strikes one place: when the rider or a boulder sets it off, or on a
+// beat. It lights the whole picture for a moment, it may show bodies that nobody sees in the dark (`seen`), and with a
+// `mark` it burns a ring into the road first and throws whoever stands in it. Everything that decides anything runs on
+// the fixed step, so that a replay and a retry see the same storm.
+
+type Vec = [number, number, number];
+
+/** A bolt's own settings, beside `p` (where it strikes) and `cue` (what sets it off). */
+export interface BoltData {
+  /** Strikes again and again, every so many seconds of the level's clock. Instead of a `cue`. */
+  every?: number;
+  /** Seconds by which that beat starts later. */
+  phase?: number;
+  /** Metres up to the cloud it comes from (default 130), and how far aside of the place that is, along X and Z. */
+  high?: number;
+  lean?: [number, number];
+  /** How much of the picture it lights, 0 to 1 (default 1). */
+  flash?: number;
+  /** Seconds until it is dark again (default .62). */
+  seconds?: number;
+  /** Bodies whose `seen` is this name show only in its light. */
+  shows?: string;
+  /** Radius of a burning ring on the road. Whoever is inside when it strikes is thrown. */
+  mark?: number;
+  /** Seconds before a strike on a beat in which the ring burns up (default 1). */
+  warn?: number;
+  /** How loud, 0 to 1 (default 1). */
+  thunder?: number;
+}
+
+const finite = (value: unknown, low: number, high: number): boolean =>
+  typeof value === 'number' && Number.isFinite(value) && value >= low && value <= high;
+const KEYS = ['every', 'phase', 'high', 'lean', 'flash', 'seconds', 'shows', 'mark', 'warn', 'thunder'];
+export const validFlashName = (value: unknown): value is string => typeof value === 'string' && /^[\w -]{1,40}$/.test(value);
+/** `cued`: it has a cue. A bolt has either that or a beat. */
+export function validBolt(value: unknown, cued: boolean): value is BoltData {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !KEYS.includes(key))) return false;
+  const bolt = value as BoltData;
+  return cued === (bolt.every === undefined) && (bolt.every !== undefined || bolt.phase === undefined && bolt.warn === undefined) &&
+    (bolt.every === undefined || finite(bolt.every, 1.5, 60)) && (bolt.phase === undefined || finite(bolt.phase, 0, 60)) &&
+    (bolt.high === undefined || finite(bolt.high, 10, 600)) &&
+    (bolt.lean === undefined || Array.isArray(bolt.lean) && bolt.lean.length === 2 && bolt.lean.every(n => finite(n, -400, 400))) &&
+    (bolt.flash === undefined || finite(bolt.flash, 0, 1)) && (bolt.seconds === undefined || finite(bolt.seconds, .3, 2)) &&
+    (bolt.shows === undefined || validFlashName(bolt.shows)) && (bolt.mark === undefined || finite(bolt.mark, .5, 12)) &&
+    (bolt.warn === undefined || finite(bolt.warn, 0, 5)) && (bolt.thunder === undefined || finite(bolt.thunder, 0, 1));
+}
+
+/** The light of one bolt after `age` seconds: a hard stroke, a softer second one, dark. Two pulses, never a flicker. */
+export function flashCurve(age: number, seconds: number): number {
+  const t = age / seconds; if (t < 0 || t >= 1) return 0;
+  const first = t < .09 ? 1 : Math.exp(-(t - .09) * 9), second = t < .42 ? 0 : t < .5 ? (t - .42) / .08 : Math.exp(-(t - .5) * 7);
+  return Math.min(1, Math.max(first, .62 * second)) * Math.min(1, (1 - t) * 5);
+}
+/** No two flashes of the whole picture begin closer together than this. A bolt that comes sooner is drawn, heard and
+ * felt, but does not light the picture again: with the second pulse that keeps it under three flashes a second. */
+export const FLASH_SPACING = 1;
+
+export type BoltPhase = 'ready' | 'waiting' | 'lit' | 'done';
+export interface StormBolt {
+  readonly at: THREE.Vector3; readonly top: THREE.Vector3; readonly data: BoltData; readonly cue: SetPieceCue | undefined; readonly trigger: Trigger;
+  readonly seconds: number; phase: BoltPhase; time: number;
+  /** How often it has struck since the start, and whether this stroke lights the picture. */
+  strikes: number; lights: boolean;
+  /** How far its ring has burnt up, 0 to 1, and how far the scorch it left has cooled (1: none yet, or cold). */
+  heat: number; cooled: number;
+  readonly mark: MarkView | null; view: BoltView | null;
+}
+
+export interface StormHost {
+  /** Dust, rumble and thunder of a stroke. */
+  struck(bolt: StormBolt): void;
+  /** Height and slope of the ground a ring lies on. */
+  ground(point: THREE.Vector3): { y: number; normal: THREE.Vector3 } | null;
+}
+
+export class Storm {
+  readonly root = new THREE.Group();
+  readonly bolts: StormBolt[] = [];
+  /** Light of the picture by lightning now, 0 to 1, and where it comes from. */
+  flash = 0;
+  readonly flashAt = new THREE.Vector3(0, 100, 0);
+  private readonly hidden = new Map<string, THREE.Object3D[]>();
+  private readonly views: BoltView[] = [];
+  private since = FLASH_SPACING;
+  private hit: StormBolt | null = null;
+  private staged = false;
+  constructor(private readonly host: StormHost) { this.root.name = 'storm'; }
+
+  get active(): boolean { return this.bolts.length > 0; }
+
+  add(p: Vec, data: BoltData, cue: SetPieceCue | undefined): StormBolt {
+    const at = new THREE.Vector3(...p), seed = this.bolts.length + 1, lean = data.lean ?? [Math.sin(seed * 12.3) * 34, Math.cos(seed * 7.7) * 34];
+    const bolt: StormBolt = { at, top: at.clone().add(new THREE.Vector3(lean[0], data.high ?? 130, lean[1])), data, cue, trigger: new Trigger(cue?.zone),
+      seconds: data.seconds ?? .62, phase: 'ready', time: 0, strikes: 0, lights: false, heat: 0, cooled: 1, mark: data.mark ? new MarkView(at, data.mark) : null, view: null };
+    if (bolt.mark) this.root.add(bolt.mark.mesh);
+    this.bolts.push(bolt);
+    return bolt;
+  }
+  /** A body that only the light of the bolts naming it shows. */
+  hide(name: string, body: THREE.Object3D): void {
+    const list = this.hidden.get(name); if (list) list.push(body); else this.hidden.set(name, [body]);
+    body.visible = false;
+  }
+  /** Lays the rings on the ground, once the ground is there. */
+  settle(): void { for (const bolt of this.bolts) bolt.mark?.drape(this.host); }
+
+  /** The rider was inside a ring when it struck. Asked for once. */
+  takeHit(): StormBolt | null { const hit = this.hit; this.hit = null; return hit; }
+
+  update(dt: number, runner: THREE.Vector3, rolling: readonly RollingBody[], clock: number): void {
+    if (dt <= 0 || !this.active || this.staged) return;
+    this.since += dt;
+    for (const bolt of this.bolts) {
+      const { cue, data } = bolt; if (bolt.phase !== 'ready') bolt.time += dt;
+      if (bolt.cooled < 1) bolt.cooled = Math.min(1, bolt.cooled + dt / 3.5);
+      if (data.every !== undefined) {
+        const beat = (clock - (data.phase ?? 0)) / data.every, left = (Math.ceil(beat) - beat) * data.every, warn = data.warn ?? 1;
+        bolt.heat = beat < -1 ? 0 : THREE.MathUtils.clamp(1 - left / Math.max(.01, warn), 0, 1);
+        if (beat >= 0 && Math.floor(beat) !== Math.floor(beat - dt / data.every)) { this.strike(bolt, runner); continue; }
+      } else if (bolt.phase === 'ready') {
+        if (bolt.mark) bolt.heat = THREE.MathUtils.clamp(1.25 - bolt.at.distanceTo(runner) / 60, 0, 1);
+        const set = cue!.by === 'runner' ? bolt.trigger.touches(runner, .5) : rolling.some(ball => bolt.trigger.touches(ball.position, ball.radius));
+        if (set) { bolt.phase = 'waiting'; bolt.time = 0; }
+      }
+      if (bolt.phase === 'waiting' && bolt.time >= (cue?.delay ?? 0)) this.strike(bolt, runner);
+      else if (bolt.phase === 'lit' && bolt.time >= bolt.seconds) this.fade(bolt);
+    }
+    this.light();
+  }
+
+  private strike(bolt: StormBolt, runner: THREE.Vector3): void {
+    bolt.phase = 'lit'; bolt.time = 0; bolt.strikes++; bolt.heat = 0;
+    bolt.lights = (bolt.data.flash ?? 1) > 0 && this.since >= FLASH_SPACING;
+    if (bolt.lights) this.since = 0;
+    if (bolt.mark) {
+      bolt.cooled = 0;
+      const dx = runner.x - bolt.at.x, dz = runner.z - bolt.at.z;
+      if (Math.hypot(dx, dz) <= bolt.data.mark! + .3 && runner.y > bolt.at.y - 4) this.hit = bolt;
+    }
+    const view = this.views.find(v => !v.owner) ?? this.grow(); view.owner = bolt; bolt.view = view; view.strike(bolt);
+    this.host.struck(bolt);
+  }
+  private grow(): BoltView { const view = new BoltView(); this.views.push(view); this.root.add(view.mesh); return view; }
+  private fade(bolt: StormBolt): void {
+    bolt.phase = bolt.cue ? 'done' : 'ready'; if (bolt.view) { bolt.view.rest(); bolt.view = null; }
+  }
+
+  /** What is lit now: the picture, and the bodies that live in a flash. */
+  private light(): void {
+    let flash = 0; const shown = new Set<string>();
+    for (const bolt of this.bolts) {
+      bolt.mark?.show(bolt.heat, bolt.cooled, bolt.phase);
+      if (bolt.phase !== 'lit') continue;
+      const light = flashCurve(bolt.time, bolt.seconds);
+      bolt.view?.show(bolt.time, light);
+      if (bolt.data.shows && light > .03) shown.add(bolt.data.shows);
+      if (bolt.lights && light * (bolt.data.flash ?? 1) > flash) { flash = light * (bolt.data.flash ?? 1); this.flashAt.copy(bolt.top); }
+    }
+    this.flash = flash;
+    for (const [name, bodies] of this.hidden) for (const body of bodies) body.visible = shown.has(name);
+  }
+
+  /** `behind`: whether a trigger lies before the restart. What struck there has struck; all the rest waits again. */
+  reset(behind: ((point: THREE.Vector3) => boolean) | null): void {
+    for (const bolt of this.bolts) {
+      const over = bolt.cue !== undefined && behind?.(bolt.trigger.centre) === true;
+      bolt.phase = over ? 'done' : 'ready'; bolt.time = 0; bolt.heat = 0; bolt.cooled = 1; bolt.lights = false; if (bolt.view) { bolt.view.rest(); bolt.view = null; }
+    }
+    this.hit = null; this.since = FLASH_SPACING; this.light();
+  }
+  /** For the editor: every hidden body in sight, every ring lit, nothing striking. */
+  stage(editing: boolean): void {
+    this.staged = editing; this.reset(null); if (!editing) return;
+    for (const bodies of this.hidden.values()) for (const body of bodies) body.visible = true;
+    for (const bolt of this.bolts) bolt.mark?.show(1, 1, 'ready');
+  }
+  /** Before a frame is drawn: strokes keep a width that can be seen from wherever the lens stands. */
+  face(camera: THREE.Camera, seconds: number): void {
+    for (const view of this.views) if (view.owner) view.face(camera);
+    MARK_CLOCK.value = seconds;
+  }
+  dispose(): void {
+    for (const view of this.views) view.dispose();
+    for (const bolt of this.bolts) bolt.mark?.dispose();
+    this.root.removeFromParent();
+  }
+}
+
+// --- the stroke ------------------------------------------------------------------------------------------------------
+const SEGMENTS = 44, BRANCHES = 7, BRANCH_SEGMENTS = 8, LINES = SEGMENTS + BRANCHES * BRANCH_SEGMENTS;
+const chance = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+
+/** One stroke, as ribbons that always face the lens. */
+class BoltView {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  owner: StormBolt | null = null;
+  constructor() {
+    const geometry = new THREE.BufferGeometry(), vertices = LINES * 4, index: number[] = [];
+    for (const [name, size] of [['position', 3], ['aNext', 3], ['aEdge', 3]] as const)
+      geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(vertices * size), size).setUsage(THREE.DynamicDrawUsage));
+    for (let i = 0; i < LINES; i++) index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
+    geometry.setIndex(index);
+    const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+      uniforms: { uEye: { value: new THREE.Vector3() }, uLight: { value: 0 } },
+      vertexShader: /* glsl */`
+        attribute vec3 aNext; attribute vec3 aEdge; uniform vec3 uEye; varying float vAcross; varying float vWeight;
+        void main(){
+          float away=distance(position,uEye),width=aEdge.y*max(.9,away*.011);
+          vec3 side=normalize(cross(aNext,uEye-position)+vec3(1e-5));
+          vAcross=aEdge.x;vWeight=aEdge.z;
+          gl_Position=projectionMatrix*viewMatrix*vec4(position+side*aEdge.x*width,1.);
+        }`,
+      fragmentShader: /* glsl */`
+        uniform float uLight; varying float vAcross; varying float vWeight;
+        void main(){
+          float x=abs(vAcross),core=1.-smoothstep(.06,.2,x),glow=pow(max(0.,1.-x),2.6);
+          gl_FragColor=vec4((vec3(.95,.99,1.)*core*2.2+vec3(.32,.66,1.)*glow*.85)*uLight*vWeight,1.);
+        }` });
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.name = 'lightning'; this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 6;
+    this.mesh.userData.visualOnly = true; this.mesh.raycast = () => {};
+  }
+  strike(bolt: StormBolt): void {
+    const seed = bolt.strikes * 17.3 + bolt.at.x * .13 + bolt.at.z * .07, span = bolt.top.distanceTo(bolt.at), points: THREE.Vector3[] = [];
+    const down = bolt.at.clone().sub(bolt.top), a = new THREE.Vector3(1, 0, 0).cross(down).normalize(), b = down.clone().normalize().cross(a);
+    for (let i = 0; i <= SEGMENTS; i++) {
+      // A slow wander with short, hard kinks on it; both die out towards the place it strikes.
+      const t = i / SEGMENTS, end = i === 0 || i === SEGMENTS ? 0 : 1, slow = Math.sin(Math.PI * t) * span * .055, kink = end * Math.min(1, (1 - t) * 6 + .25) * span * .022;
+      const wander = (k: number): number => Math.sin(t * 9 + seed * k) * .6 + Math.sin(t * 21 + seed * k * 1.7) * .4;
+      points.push(bolt.top.clone().addScaledVector(down, t).addScaledVector(a, wander(1.3) * slow + (chance(seed + i * 3.1) - .5) * kink * 2).addScaledVector(b, wander(2.1) * slow + (chance(seed + i * 5.7) - .5) * kink * 2));
+    }
+    let line = 0;
+    const put = (from: THREE.Vector3, to: THREE.Vector3, w0: number, w1: number, weight: number): void => {
+      const { position, aNext, aEdge } = this.mesh.geometry.attributes as Record<string, THREE.BufferAttribute>, dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+      for (let k = 0; k < 4; k++) {
+        const end = k >= 2 ? to : from, i = line * 4 + k;
+        position.setXYZ(i, end.x, end.y, end.z); aNext.setXYZ(i, dx, dy, dz); aEdge.setXYZ(i, k % 2 ? 1 : -1, k >= 2 ? w1 : w0, weight);
+      }
+      line++;
+    };
+    for (let i = 0; i < SEGMENTS; i++) put(points[i], points[i + 1], 1, 1, 1);
+    for (let j = 0; j < BRANCHES; j++) {
+      const start = 4 + Math.floor(chance(seed + j * 11.9) * (SEGMENTS - 9)), from = points[start].clone(), way = down.clone().normalize();
+      way.addScaledVector(a, (chance(seed + j * 2.3) - .5) * 2.4).addScaledVector(b, (chance(seed + j * 4.9) - .5) * 2.4).normalize();
+      const reach = span * (.12 + .16 * chance(seed + j)) / BRANCH_SEGMENTS;
+      for (let i = 0; i < BRANCH_SEGMENTS; i++) {
+        const to = from.clone().addScaledVector(way, reach).addScaledVector(a, (chance(seed + j * 7 + i * 1.7) - .5) * reach).addScaledVector(b, (chance(seed + j * 9 + i * 2.9) - .5) * reach);
+        const thin = .6 * (1 - i / BRANCH_SEGMENTS); put(from, to, thin, thin * .8, .7 * (1 - i / BRANCH_SEGMENTS)); from.copy(to);
+      }
+    }
+    for (const name of ['position', 'aNext', 'aEdge']) (this.mesh.geometry.attributes[name] as THREE.BufferAttribute).needsUpdate = true;
+    this.mesh.visible = true;
+  }
+  show(_age: number, light: number): void { this.mesh.visible = light > .05; this.mesh.material.uniforms.uLight.value = light; }
+  face(camera: THREE.Camera): void { (this.mesh.material.uniforms.uEye.value as THREE.Vector3).setFromMatrixPosition(camera.matrixWorld); }
+  rest(): void { this.owner = null; this.mesh.visible = false; }
+  dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}
+
+// --- the mark --------------------------------------------------------------------------------------------------------
+const MARK_CLOCK = { value: 0 };
+const AROUND = 48, RINGS = [0, .55, .8, .92, 1, 1.12], WALL = [0, .35, 1];
+
+/** The ring a bolt burns into the road before it strikes, with a low curtain of light over it, and the scorch it leaves. */
+class MarkView {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  constructor(private readonly at: THREE.Vector3, private readonly radius: number) {
+    const geometry = new THREE.BufferGeometry(), rows = RINGS.length + WALL.length, count = rows * (AROUND + 1), index: number[] = [];
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    const uv = new Float32Array(count * 3); // turn 0..1, distance from the middle (in radii), height of the curtain 0..1 (-1: the floor)
+    for (let r = 0; r < rows; r++) for (let i = 0; i <= AROUND; i++) uv.set([i / AROUND, r < RINGS.length ? RINGS[r] : 1, r < RINGS.length ? -1 : WALL[r - RINGS.length]], (r * (AROUND + 1) + i) * 3);
+    geometry.setAttribute('aRing', new THREE.BufferAttribute(uv, 3));
+    for (let r = 0; r < rows - 1; r++) if (r !== RINGS.length - 1) for (let i = 0; i < AROUND; i++) { const a = r * (AROUND + 1) + i, b = a + AROUND + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
+    geometry.setIndex(index);
+    const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, premultipliedAlpha: true,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+      uniforms: { uClock: MARK_CLOCK, uHeat: { value: 0 }, uCooled: { value: 1 }, uSeed: { value: at.x * .37 + at.z * .11 } },
+      vertexShader: 'attribute vec3 aRing; varying vec3 vRing; void main(){vRing=aRing;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: /* glsl */`
+        uniform float uClock,uHeat,uCooled,uSeed; varying vec3 vRing;
+        float hash(float n){return fract(sin(n*91.7+uSeed)*4373.3);}
+        // Little arcs that jump round the ring: eight new ones a second, each soft at its ends.
+        float arcs(float turn,float beat){float s=0.;for(int i=0;i<4;i++){float k=beat*7.+float(i)*13.;float at=hash(k),len=.05+.09*hash(k+1.);float d=abs(fract(turn-at+.5)-.5);s=max(s,1.-smoothstep(len*.4,len,d));}return s;}
+        void main(){
+          float turn=vRing.x,far=vRing.y,up=vRing.z,beat=floor(uClock*8.),arc=arcs(turn,beat);
+          vec3 cyan=vec3(.45,.93,1.);float heat=uHeat,glow,burnt=0.;vec3 light;
+          if(up<0.){
+            float ring=smoothstep(.76,.9,far)*(1.-smoothstep(.98,1.12,far));
+            float inner=(1.-smoothstep(.0,.95,far))*.16+.10*step(far,.98);
+            glow=ring*(.75+.75*arc)+inner;light=cyan*glow*(.35+1.15*heat);
+            // Afterwards: a black scorch whose rim glows orange and cools.
+            float hot=1.-uCooled;burnt=(1.-smoothstep(.7,1.1,far))*.72*smoothstep(0.,.05,hot)*min(1.,hot*2.);
+            light+=vec3(1.,.42,.08)*hot*hot*(ring*1.3+.25*step(far,.8));
+          }else{
+            float fall=pow(1.-up,1.8);glow=fall*(.34+.8*arc);light=cyan*glow*(.25+heat*.95);
+          }
+          float lit=step(.001,heat);light=mix(vec3(0.),light,max(lit,step(up,-.5)*step(uCooled,.999)));
+          float alpha=clamp(max(burnt,max(light.r,max(light.g,light.b))*.35),0.,1.);
+          gl_FragColor=vec4(light,alpha);
+        }` });
+    this.mesh = new THREE.Mesh(geometry, material); this.mesh.name = 'lightning mark'; this.mesh.visible = false; this.mesh.renderOrder = 5;
+    this.mesh.userData.visualOnly = true; this.mesh.raycast = () => {};
+    this.lay(() => at.y + .06);
+  }
+  private lay(height: (x: number, z: number) => number): void {
+    const position = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const rows = RINGS.length + WALL.length;
+    for (let r = 0; r < rows; r++) for (let i = 0; i <= AROUND; i++) {
+      const floor = r < RINGS.length, reach = (floor ? RINGS[r] : 1) * this.radius, turn = i % AROUND / AROUND * Math.PI * 2, x = this.at.x + Math.cos(turn) * reach, z = this.at.z + Math.sin(turn) * reach;
+      position.setXYZ(r * (AROUND + 1) + i, x, height(x, z) + (floor ? 0 : WALL[r - RINGS.length] * Math.min(2.6, 1.2 + this.radius * .4)), z);
+    }
+    position.needsUpdate = true; this.mesh.geometry.computeBoundingSphere();
+  }
+  /** Over bumps and banks alike it lies close on the road. */
+  drape(host: StormHost): void {
+    const point = new THREE.Vector3(), here = host.ground(this.at), plane = here ?? { y: this.at.y, normal: new THREE.Vector3(0, 1, 0) };
+    this.lay((x, z) => {
+      const slope = plane.y - (plane.normal.x * (x - this.at.x) + plane.normal.z * (z - this.at.z)) / Math.max(.2, plane.normal.y);
+      const found = host.ground(point.set(x, slope + 1.2, z));
+      return (found && Math.abs(found.y - slope) < 1.2 ? found.y : slope) + .07;
+    });
+  }
+  show(heat: number, cooled: number, phase: BoltPhase): void {
+    const { uniforms } = this.mesh.material; uniforms.uHeat.value = phase === 'done' || phase === 'lit' ? 0 : heat; uniforms.uCooled.value = cooled;
+    this.mesh.visible = uniforms.uHeat.value > .001 || cooled < 1;
+  }
+  dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}

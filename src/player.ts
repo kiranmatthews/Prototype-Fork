@@ -8295,6 +8295,12 @@ export class Player {
     if(this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished'&&level.boulder?.course?.consumeLightning()){
       level.strikeChaseLightning(this.pos);this.die('lightning');
     }
+    // He stood in a ring that a bolt had burnt into the road (storm.ts): thrown, as by anything that stands in his way.
+    if (level.storm.takeHit() && this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished' &&
+      !this.isBailing && !this.invincible && this.invulnTimer <= 0) {
+      this.emitSparks(14, 0x9fe8ff, 3);
+      this.bail(Math.abs(this.speed), 'trip');
+    }
     if (level.kiteRoute && this.state !== 'dead' && this.state !== 'gameover') {
       this.kiteD = level.kiteRoute.project(this.pos.x, this.pos.z, this.kiteD, this.kiteFrame).d;
       level.kiteDistance = this.kiteD;

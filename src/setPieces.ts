@@ -117,7 +117,8 @@ const eased = (ease: CueEase, t: number): number =>
 /** Repeatable scatter: the same block always flies the same way. */
 const scatter = (seed: number): number => { const n = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
 
-class Trigger {
+/** A box in the world that a rider or a boulder sets off. */
+export class Trigger {
   private readonly inverse: THREE.Matrix4 | null = null;
   private readonly half = new THREE.Vector3();
   readonly centre = new THREE.Vector3();

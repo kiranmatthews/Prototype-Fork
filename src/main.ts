@@ -63,6 +63,8 @@ import {StormSquall} from './stormSquall';
 import { SEA_SKY_ART, SEA_SKY_CONTENT_FRACTION } from "./seaBackdrop";
 import { SKY_PRESETS, resolveLevelAtmosphere, atmosphereColor, atmosphereColorHex } from "./levelAtmosphere";
 import { DrownedCrownLighting } from "./drownedCrownLighting";
+import { RoadLight } from "./roadLight";
+import { hushThunder } from "./thunder";
 import { MapIslandLighting } from "./mapIslandLighting";
 import {motuHeatLook} from "./motuLighting";
 import {configureBlockworksAssetRenderer} from './blockworksModelLoader';
@@ -339,9 +341,18 @@ const bossGlowDirection = new THREE.Vector3(.15,-1,.4).normalize();
 let bossLighting = false;
 const desertShadowFocus = new THREE.Vector3();
 let drownedCrownLighting:DrownedCrownLighting|undefined;
+/** The light of a chase course along its road, and what lightning does to it. */
+let roadLight:RoadLight|undefined;
+let roadLightAt=0;
+function updateRoadLight():void{
+  if(!roadLight)return;
+  const now=performance.now(),dt=paused||gameFlow.blocksGameplay?0:Math.min(.1,Math.max(0,(now-roadLightAt)/1000));roadLightAt=now;
+  roadLight.update(level.boulder?.course?.playerProgress??0,level.storm.flash,camera,dt);level.rainShare=roadLight.rain;
+}
 let mapIslandLighting:MapIslandLighting|undefined;
 function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
   drownedCrownLighting?.update(focusX,focusY+1,focusZ);
+  updateRoadLight();
   const desert=isDesertCanyonLevel(current.id);
   const park=!desert&&level.shopifyLook;
   const shadowHalf = desert ? DESERT_SHADOW_HALF : document.body.classList.contains("game-world-map")
@@ -440,7 +451,7 @@ const sky = new THREE.Mesh(
 );
 const skyProjection = installSkyProjection(sky, skyHazeColor, skyHazeStrength, skyOpaqueBackdrop, skySeaBackdrop);
 const stormSquall=new StormSquall((gain,rate)=>sfx.playManaged('rooftop-thunder','rooftopThunder',gain,rate));
-function suspendStormSquall(){stormSquall.stop();skyProjection.setStormGlow(0,Math.PI);}
+function suspendStormSquall(){stormSquall.stop();hushThunder();skyProjection.setStormGlow(0,Math.PI);}
 sky.frustumCulled = false;
 sky.visible = !LITE;
 // Unity's Camera Opaque Texture includes the skybox. Keep this backdrop in the
@@ -846,6 +857,17 @@ function applyTheme(): void {
   fill.color.copy(atmosphereColor(atmosphere.fillColor));
   fill.intensity = atmosphere.fillIntensity;
   drownedCrownLighting=atmosphere.profile==='drowned-crown'&&!editorViewActive?new DrownedCrownLighting({hemi,sun,fill,fog:scene.fog instanceof THREE.Fog?scene.fog:null,sky,mist:skyMist,background:scene.background instanceof THREE.Color?scene.background:undefined},atmosphere):undefined;
+  const chase=level.boulder?.course;level.rainShare=1;
+  roadLight=(chase?.data.light||level.storm.active)&&!editorViewActive?new RoadLight({hemi,sun,fill,fog:scene.fog instanceof THREE.Fog?scene.fog:null,
+    background:scene.background instanceof THREE.Color?scene.background:undefined,haze:skyHazeColor.value,
+    sky(brightness,glow,azimuth){
+      (sky.material as THREE.MeshBasicMaterial).color.set(SKY_PRESETS[activeSky].tint??'#ffffff').multiplyScalar(brightness);
+      (skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff').multiplyScalar(brightness);
+      skyProjection.setStormGlow(glow,azimuth);
+    },
+    thunder(gain,rate){sfx.play('rooftopThunder',gain,rate,.03);},
+  },atmosphere,(chase?.data.light??[]).map(key=>({at:chase!.project({x:key.at[0],z:key.at[2]}),key}))):undefined;
+  if(!roadLight)(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');
   mapIslandLighting=level.isCampaignMap&&!editorViewActive?new MapIslandLighting({hemi,sun,fill,
     fog:scene.fog instanceof THREE.Fog?scene.fog:null,background:scene.background as THREE.Color,haze:skyHazeColor.value},atmosphere,level.atmosphere):undefined;
   if(mapIslandLighting){skyHazeStrength.value=atmosphere.fogEnabled?1:0;mapIslandLighting.update(campaign.recommendedMapLevelKey(),0);}
@@ -1125,7 +1147,7 @@ function drawPrimaryScene(
   coastPost?.setRain(editorViewActive||gameFlow.blocksGameplay?0:rain.amount,rain.time);
   const storm=stormSquall.update(level,rain.time,
     !editorViewActive&&!gameFlow.blocksGameplay&&!paused&&!characterLab&&!animationStudio&&level.skyPreset==='coastal-storm'?(level.atmosphere?.rain?.intensity??0):0);
-  skyProjection.setStormGlow(storm.glow,storm.azimuth);
+  if(!roadLight)skyProjection.setStormGlow(storm.glow,storm.azimuth);
   const automaticWorldMatrices = prepareWorldFrame(scene);
   const originalTone=renderer.toneMapping,originalExposure=renderer.toneMappingExposure;
   try {
@@ -4913,8 +4935,8 @@ function allowRenderFrame(nowMs: number): boolean {
 
 // Continuous audio follows movement; foot attacks follow the rendered soles.
 function updateAudio(): void {
-  const rain=level.atmosphere?.rain;
-  sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0));
+  const rain=(level.atmosphere?.rain?.intensity??0)*level.rainShare;
+  sfx.setLoop('rooftop-rain','rooftopRain',rain>.01,.3*rain);
   // (a slide across the road has its own voice: the tail's scrape stays out of it)
   const roadSlide = downhillSound.update(player, level.downhillRoad);
   player.updateMovementAudio(parkRiderPose?.brakeScraping === true && !roadSlide);

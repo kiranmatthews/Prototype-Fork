@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import {createRoundBoulderGeometry,createRoundBoulderMaterial,roundBoulderSurface} from './roundBoulder';
 import type {BoulderLook} from './boulderChase';
+import {createSkullEyes,createSkullGeometry} from './skullBoulder';
 import {createJungleAssetScope, GREYBOX_SCENERY_COLOUR, type JungleAssetKind, type Template} from './jungleAssets';
+
+type RoundTemplate={geometry:THREE.BufferGeometry;map:THREE.Texture|null;material:THREE.MeshStandardMaterial;eyes?:{geometry:THREE.BufferGeometry;material:THREE.Material}};
 
 /** Cosmetic attachments only: the Level owns every motion curve and collider. */
 export class HazardVisuals {
@@ -12,10 +15,12 @@ export class HazardVisuals {
   private ownedGeometries=new Set<THREE.BufferGeometry>();
   private ownedTextures=new Set<THREE.Texture>();
   private hiddenMaterials=new Set<THREE.Material>();
+  private ownedMaterials=new Set<THREE.Material>();
   private disposed=false;
   private errors:string[]=[];
   private loaded=0;
-  private roundTemplate?:Promise<{geometry:THREE.BufferGeometry;map:THREE.Texture|null;material:THREE.MeshStandardMaterial}|null>;
+  /** One for every look a stone may have; the ordinary one goes by no name. */
+  private readonly roundTemplates=new Map<string,Promise<RoundTemplate|null>>();
   /** A greybox level keeps every hazard's shape but draws it in the scenery's one flat grey, with no texture. */
   constructor(private readonly greybox=false){}
 
@@ -89,12 +94,14 @@ export class HazardVisuals {
   rollingBoulder(body:THREE.Mesh,radius:number,look?:BoulderLook):void {
     body.userData.hazardAsset='round-custard-boulder';
     // Separate physical stones share one texture/material and the complete sphere geometry.
-    this.roundTemplate??=(async()=>{
+    const key=this.greybox&&look?JSON.stringify([look.color,look.band,look.face,look.glow]):'';
+    const template=this.roundTemplates.get(key)??(async():Promise<RoundTemplate|null>=>{
       if(this.greybox){
-        const geometry=look?this.paintedStone(look):createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
+        const geometry=look?.face?createSkullGeometry(look):look?this.paintedStone(look):createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
         let material=this.grey();
-        if(look){material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0});material.name='Painted greybox stone';this.materials.set('greybox-stone',material);}
-        return{geometry,map:null,material};
+        if(look){material=this.materials.get('greybox-stone')??new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0});material.name='Painted greybox stone';this.materials.set('greybox-stone',material);}
+        const eyes=look?.face?createSkullEyes(look):undefined;if(eyes){this.ownedGeometries.add(eyes.geometry);this.ownedMaterials.add(eyes.material);}
+        return{geometry,map:null,material,eyes};
       }
       const map=await new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL+'custard-creek/sandstone-albedo.webp');
       if(this.disposed){map.dispose();return null;}
@@ -104,9 +111,11 @@ export class HazardVisuals {
       const material=createRoundBoulderMaterial(map);this.materials.set('round-custard-boulder',material);
       return{geometry,map,material};
     })();
+    this.roundTemplates.set(key,template);
     this.queue(body,async()=>{
-      const template=await this.roundTemplate;if(!template||this.disposed)return;
-      const visual=this.visual(template,template.material);
+      const stone=await template;if(!stone||this.disposed)return;
+      const visual=this.visual(stone,stone.material);
+      if(stone.eyes){const eyes=new THREE.Mesh(stone.eyes.geometry,stone.eyes.material);eyes.name='Skull eyes';eyes.userData.visualOnly=true;visual.add(eyes);}
       visual.name='Round cracked mossy pursuit boulder';visual.scale.setScalar(radius);
       body.add(visual);this.roots.push(visual);
       this.hideBody(body);
@@ -146,7 +155,7 @@ export class HazardVisuals {
     }
     this.roots.length=0;this.jobs.length=0;
     for(const material of this.materials.values())material.dispose();this.materials.clear();
-    for(const material of this.hiddenMaterials)material.dispose();this.hiddenMaterials.clear();
+    for(const material of [...this.hiddenMaterials,...this.ownedMaterials])material.dispose();this.hiddenMaterials.clear();this.ownedMaterials.clear();
     for(const geometry of this.ownedGeometries)geometry.dispose();this.ownedGeometries.clear();
     for(const texture of this.ownedTextures)texture.dispose();this.ownedTextures.clear();
     this.assets.dispose();

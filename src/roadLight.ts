@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+import { ATMOSPHERE_NUMBERS, atmosphereColor, type AtmosphereColor, type ResolvedAtmosphere } from './levelAtmosphere';
+
+// THE LIGHT OF A LEVEL, WRITTEN ALONG ITS ROAD, and what lightning does to it. A chase course gives keyframes
+// (`boulderChase.light`): each scene its own haze, moon and sky, eased from one to the next as the rider goes. A bolt
+// (storm.ts) then lights all of it at once for a moment. The scene's own lights are reused: nothing is made in a frame.
+
+/** One keyframe. What it leaves out is the level's own `atmosphere`. */
+export interface LightKey {
+  at: [number, number, number];
+  fogNear?: number; fogFar?: number; fogColor?: AtmosphereColor;
+  ambientSky?: AtmosphereColor; ambientGround?: AtmosphereColor; ambientIntensity?: number;
+  sunColor?: AtmosphereColor; sunIntensity?: number; fillColor?: AtmosphereColor; fillIntensity?: number;
+  /** Brightness of the sky behind everything, 0 to 3 (default 1). */
+  sky?: number;
+  /** Share of the level's rain, 0 to 1 (default 1). */
+  rain?: number;
+  /** How often it lightens by itself, far off and without a stroke: 0 never (default), 1 about every five seconds. */
+  distant?: number;
+}
+const COLORS = ['fogColor', 'ambientSky', 'ambientGround', 'sunColor', 'fillColor'] as const;
+const NUMBERS = ['fogNear', 'fogFar', 'ambientIntensity', 'sunIntensity', 'fillIntensity', 'sky', 'rain', 'distant'] as const;
+const OWN = { sky: { min: 0, max: 3 }, rain: { min: 0, max: 1 }, distant: { min: 0, max: 1 } };
+const OWN_DEFAULTS = { sky: 1, rain: 1, distant: 0 };
+
+/** Its place on the road is checked by the chase. */
+export function validLightKey(value: unknown): value is LightKey {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const key = value as Record<string, unknown>, known = new Set<string>(['at', ...COLORS, ...NUMBERS]);
+  if (Object.keys(key).some(name => !known.has(name))) return false;
+  for (const name of COLORS) if (key[name] !== undefined && !(typeof key[name] === 'string' && /^#[0-9a-f]{6}$/i.test(key[name] as string) ||
+    Array.isArray(key[name]) && (key[name] as unknown[]).length === 3 && (key[name] as unknown[]).every(n => typeof n === 'number' && n >= 0 && n <= 1))) return false;
+  for (const name of NUMBERS) {
+    const { min, max } = name in OWN ? OWN[name as keyof typeof OWN] : ATMOSPHERE_NUMBERS[name as 'fogNear'];
+    if (key[name] !== undefined && !(typeof key[name] === 'number' && Number.isFinite(key[name]) && (key[name] as number) >= min && (key[name] as number) <= max)) return false;
+  }
+  return key.fogNear === undefined || key.fogFar === undefined || (key.fogNear as number) < (key.fogFar as number);
+}
+
+type Look = Record<typeof COLORS[number], THREE.Color> & Record<typeof NUMBERS[number], number>;
+export interface RoadLightRig {
+  hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight; fill: THREE.DirectionalLight; fog: THREE.Fog | null;
+  background?: THREE.Color; haze?: THREE.Color;
+  /** Brightness of the sky, and a glow in its clouds towards an azimuth. */
+  sky(brightness: number, glow: number, azimuth: number): void;
+  /** A far roll of thunder. */
+  thunder(gain: number, rate: number): void;
+}
+const STROKE = new THREE.Color('#dfe9ff'), AIR = new THREE.Color('#8fa6d8'), ABOVE = new THREE.Color('#c9d8ff'), BELOW = new THREE.Color('#6f7fa6');
+const chance = (n: number): number => { const v = Math.sin(n * 91.73 + 28.61) * 14375.42; return v - Math.floor(v); };
+
+export class RoadLight {
+  private readonly keys: { at: number; look: Look }[];
+  private readonly now: Look;
+  private clock = 0; private next = 3; private glowAge = 9; private azimuth = 0; private count = 0; private roll = Infinity;
+  constructor(private readonly rig: RoadLightRig, private readonly base: ResolvedAtmosphere, keys: readonly { at: number; key: LightKey }[]) {
+    this.keys = keys.map(({ at, key }) => ({ at, look: this.look(key) }));
+    this.now = this.look({});
+  }
+  private look(key: Partial<LightKey>): Look {
+    const look = {} as Look;
+    for (const name of COLORS) look[name] = atmosphereColor(key[name] ?? this.base[name]);
+    for (const name of NUMBERS) look[name] = key[name] ?? (name in OWN_DEFAULTS ? OWN_DEFAULTS[name as keyof typeof OWN_DEFAULTS] : this.base[name as 'fogNear']);
+    return look;
+  }
+  /** The look at a station of the road, before any lightning. */
+  at(station: number): Look {
+    const { keys, now } = this; if (!keys.length) return now;
+    let i = 0; while (i < keys.length - 1 && keys[i + 1].at <= station) i++;
+    const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)], span = b.at - a.at, t = span > 0 ? THREE.MathUtils.smoothstep(station, a.at, b.at) : 0;
+    for (const name of COLORS) now[name].lerpColors(a.look[name], b.look[name], t);
+    for (const name of NUMBERS) now[name] = THREE.MathUtils.lerp(a.look[name], b.look[name], t);
+    return now;
+  }
+  /** Share of the level's rain here. */
+  get rain(): number { return this.now.rain; }
+
+  update(station: number, flash: number, lens: THREE.Camera, dt: number): void {
+    const look = this.at(station), { hemi, sun, fill, fog, background, haze } = this.rig, f = THREE.MathUtils.clamp(flash, 0, 1);
+    hemi.color.copy(look.ambientSky).lerp(ABOVE, f * .7); hemi.groundColor.copy(look.ambientGround).lerp(BELOW, f * .5); hemi.intensity = look.ambientIntensity + f * .55;
+    sun.color.copy(look.sunColor).lerp(STROKE, f * .85); sun.intensity = look.sunIntensity + f * .95;
+    fill.color.copy(look.fillColor); fill.intensity = look.fillIntensity * (1 + f);
+    for (const colour of [fog?.color, background, haze]) colour?.copy(look.fogColor).lerp(AIR, f * .8);
+    if (fog) { fog.near = look.fogNear; fog.far = look.fogFar; }
+    const glow = this.distance(look.distant, lens, dt);
+    // The air and the clouds take most of it: what stands before them turns black, and the road does not burn out.
+    this.rig.sky(look.sky * (1 + 5.5 * f), glow, this.azimuth);
+  }
+
+  /** Lightning beyond the horizon: a slow glow in the clouds behind the picture, and its thunder some seconds later. */
+  private distance(often: number, lens: THREE.Camera, dt: number): number {
+    this.clock += dt; this.glowAge += dt;
+    if (often > 0 && this.clock >= this.next) {
+      const n = ++this.count, way = lens.getWorldDirection(new THREE.Vector3());
+      this.next = this.clock + (3.2 + 4.4 * chance(n)) / Math.max(.15, often);
+      this.glowAge = 0; this.azimuth = Math.atan2(way.x, way.z) + (chance(n + 40) - .5) * 1.3; this.roll = this.clock + 1.6 + 2.2 * chance(n + 80);
+    }
+    if (this.clock >= this.roll) { this.roll = Infinity; if (often > 0) this.rig.thunder(.16 + .16 * chance(this.count + 7), .8 + .25 * chance(this.count + 17)); }
+    return this.glowAge < 1.1 ? Math.sin(Math.PI * this.glowAge / 1.1) ** 2 * Math.min(1, .4 + often) : 0;
+  }
+}
