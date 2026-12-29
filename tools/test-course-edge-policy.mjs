@@ -53,6 +53,8 @@ function reason(c,id){
     return 'buried joint support; the sampled Meshy deck surfaces retain their exposed grindable rims';
   if(id==='drowned-crown'&&c.nm==='Bilge bowl · continuous buried foundation')
     return 'buried support below the native transition; the exposed bowl lip uses its continuous coping';
+  if(id==='dark'&&['Crossing 2','The gate stones: the quay'].includes(c.nm))
+    return 'the round stone before a bar and the landing after a row: Grind, held for the bar, would take hold of their rim and carry him round it or along it into the night';
   if(id.startsWith('low-road-')){
     if(/^(The land|Ground (left|right) of the road)$/.test(c.nm))return 'hillside: earth and grass have no hard coping';
     if(/, what stops him$/.test(c.nm))return 'not drawn: it only stops a body';

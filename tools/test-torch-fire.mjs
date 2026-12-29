@@ -28,7 +28,7 @@ try {
     assert.notEqual(slot.plume, other.plume, 'torches close enough to be seen together burn from different plumes');
   for (const { material } of fire.sprites) {
     assert.equal(material.defines.SHARED, 1); assert.equal(material.fog, true);
-    assert.ok(material.transparent && material.depthTest && !material.depthWrite && material.blendDst === THREE.OneMinusSrcColorFactor);
+    assert.ok(material.transparent && material.depthTest && !material.depthWrite && material.blendDst === THREE.OneMinusSrcAlphaFactor);
     // packets, bounds, inks, grade, folds, phases, the lower/upper box, fog and the projection against WebGL2's minimum of 224
     assert.ok(PARCELS + PARCELS / GROUP + 3 + 1 + 5 + 4 + 2 + 3 + 4 <= 224, 'fits the smallest legal uniform budget');
   }

@@ -32,7 +32,7 @@ interface Batch {
   phases:Float32Array;folds:Float32Array;
 }
 
-/** Plumes in the pool: enough that no two torches in one picture burn alike. */
+/** Plumes in the pool: enough that two torches on one plume stand well over ten metres apart, turned two different ways. */
 export const TORCH_PLUMES=5;
 /** Lab burner scale for a torch of scale 1: its foot fills the 0.3 m bowl and the tips lick about 1.1 m over it. */
 export const TORCH_FIT=.4;
@@ -93,7 +93,9 @@ export class TorchFire {
     geometry.instanceCount=0;
     const phases=new Float32Array(12),folds=new Float32Array(15);
     const mesh=new THREE.Mesh(geometry,new THREE.ShaderMaterial({
-      ...screenBlend,name:'Torch fire',defines:{SHARED:1},side:THREE.BackSide,fog:true,
+      // (The lab's screen blend adds what lies behind the gas to it, which is right before a wall by firelight and turns the flame pink before
+      // a phase rock's bright blue ghost. Here it covers as far as it is there.)
+      ...screenBlend,blendDst:THREE.OneMinusSrcAlphaFactor,name:'Torch fire',defines:{SHARED:1},side:THREE.BackSide,fog:true,
       vertexShader:flameVertex,fragmentShader:flameFragment,
       uniforms:{
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
@@ -101,7 +103,8 @@ export class TorchFire {
         phases:{value:phases},folds:{value:folds},packets:{value:packed},bounds:{value:bounds},lower:{value:lower},upper:{value:upper},
       },
     }));
-    mesh.name='Torch fire';mesh.frustumCulled=false;mesh.renderOrder=4;mesh.raycast=()=>{};
+    // (Order 7: after the horizon mist, which would cover them where a scene is drawn in one go. In play they have a pass of their own.)
+    mesh.name='Torch fire';mesh.frustumCulled=false;mesh.renderOrder=7;mesh.raycast=()=>{};
     mesh.userData.visualOnly=true;
     this.group.add(mesh);this.sprites.push(mesh);
     const batch={mesh,data,plume,cool,count:0,phases,folds};

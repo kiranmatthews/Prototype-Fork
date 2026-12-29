@@ -19,6 +19,9 @@ export interface CameraView {
   /** A long lens: the kept distance may pass the close limit, so a narrow
    * field of view holds its framing from far back and flattens the picture. */
   cameraTelephoto?: boolean;
+  /** A sudden step of his (hands closing on a rope or a bar) reaches the
+   * picture over a quarter of a second instead of jolting all of it. */
+  cameraEaseSteps?: boolean;
   /** Relative target height keeps tall crate goals visible at a close lens. */
   cameraFollowTargetHeight?: number;
   /** Look-ahead: the subject stands this share of half the picture's width to
@@ -86,6 +89,9 @@ export function cameraViewAt(views: readonly CameraView[], x:number,y:number,z:n
 /** A presentation layer over the live rig, including chase and split cameras.
  * Restore the underlying pose before its next step so a fixed shot never
  * feeds back into follow-camera damping or changes movement physics. */
+/** Metres a second: a rider at full pace on a side leg, and a little more. */
+const EASE_ABOVE=13.2;
+
 export class CameraViewFraming {
   private applied=false;
   private readonly position=new THREE.Vector3();
@@ -103,6 +109,9 @@ export class CameraViewFraming {
   private groundView:CameraView|null=null;
   private sideView:CameraView|null=null;
   private sideWeight=0;
+  private easeView:CameraView|null=null;
+  private readonly easeFrom=new THREE.Vector3();
+  private readonly ease=new THREE.Vector3();
   private supportY=0;
   private anchorY=0;
   private leadX=0;
@@ -117,7 +126,7 @@ export class CameraViewFraming {
   }
 
   apply(camera:THREE.PerspectiveCamera,match:CameraViewMatch|null,subject?:THREE.Vector3,snap=false,groundFollow?:CameraViewGroundFollow,sideFollow?:CameraSideFollow):void {
-    if(!match){this.groundView=null;this.sideView=null;this.sideWeight=0;return;}
+    if(!match){this.groundView=null;this.sideView=null;this.easeView=null;this.sideWeight=0;return;}
     const {view,weight}=match;
     if(!view.cameraPosition&&!view.cameraTarget&&view.cameraFov===undefined)return;
     this.position.copy(camera.position);this.orientation.copy(camera.quaternion);this.up.copy(camera.up);this.fov=camera.fov;
@@ -142,6 +151,19 @@ export class CameraViewFraming {
       if(subject){
         const targetHeight=THREE.MathUtils.lerp(groundFollow && !composed && !bonus ? 2.7 : view.cameraFollowTargetHeight??1.3,1.3,side);
         this.followTarget.copy(subject);
+        if(view.cameraEaseSteps&&!bonus){
+          // A catch sets him over by up to a metre in one step. He takes it at
+          // once. What is faster than anybody runs or rides comes into the shot
+          // as an offset that dies away.
+          const dt=Math.max(0,sideFollow?.dt??0);
+          if(snap||this.easeView!==view)this.ease.set(0,0,0);
+          else{
+            const dx=subject.x-this.easeFrom.x,dz=subject.z-this.easeFrom.z,step=Math.hypot(dx,dz),over=step>0?Math.max(0,1-EASE_ABOVE*dt/step):0;
+            this.ease.x-=dx*over;this.ease.z-=dz*over;
+          }
+          this.ease.multiplyScalar(Math.exp(-8*dt));
+          this.easeView=view;this.easeFrom.copy(subject);this.followTarget.add(this.ease);
+        }else this.easeView=null;
         if(groundFollow){
           const floor=groundFollow.groundY;
           const supported=floor!==null&&Number.isFinite(floor);

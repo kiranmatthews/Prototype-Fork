@@ -19,135 +19,62 @@ try {
  const inspection=createJungleAssetScope(),loadJungleAssetTemplate=inspection.load;
  assert.ok(normalizeCustomLevelData(JSON.parse(JSON.stringify(NIGHTWORKS_LEVEL))));
  const scene=new THREE.Scene(),level=new Level(scene,{id:'dark',name:'The Nightworks'});
- await level.nightworksRocks.ready();await level.prepareJungleAssets();level.root.updateMatrixWorld(true);
- assert.deepEqual(level.nightworksRocks.errors,[]);assert.equal(level.nightworksRocks.solids.length,62);
- assert.equal(level.movers.length,34);assert.equal(level.phasePads.length,14);assert.equal(level.ropeSwings.length,4);
+ await level.nightworksRocks.ready();await level.prepareJungleAssets();level.update(0);level.update(0);level.root.updateMatrixWorld(true); // (what moves stands at the middle of its way until the first step)
+ // (counted from the course itself: this test is about the rocks and how they are stood on, whatever the layout is; that is tools/test-torchlight-trouble.mjs)
+ const of=(...types)=>NIGHTWORKS_LEVEL.components.filter(c=>types.includes(c.t)),night=of('platform','mover','phasepad','rail').filter(c=>c.dkind?.startsWith('night'));
+ assert.deepEqual(level.nightworksRocks.errors,[]);assert.equal(level.nightworksRocks.solids.length,night.length);assert.ok(night.length>60);
+ // (a rail on a ridge of rock is a mover too, so that the rock goes with it)
+ assert.equal(level.movers.length,of('mover').length+of('rail').filter(c=>c.dkind).length);assert.equal(level.phasePads.length,of('phasepad').length);assert.equal(level.ropeSwings.length,of('ropeswing').length);
  const ray=new THREE.Raycaster();const down=new THREE.Vector3(0,-1,0);
  const floor=(x,z,y=120)=>{ray.set(new THREE.Vector3(x,y,z),down);ray.near=0;ray.far=200;return ray.intersectObjects(level.groundMeshes,false)[0];};
  // Arrival includes the existing raised warp pad, so probe the actual spawn.
  assert.ok(Math.abs(floor(level.spawnPos.x,level.spawnPos.z).point.y-level.spawnPos.y)<.2,'supported spawn');
- // Checkpoints are reading/run-up positions: rail manoeuvres must already be
- // ahead of the player before acceleration. The rope ferry remains side-on.
- assert.equal(level.zones.length,0,'no competing side-scroll input remaps');
- const approaches=[
-   [[0,0,-44],[-1,0]],[[-47,12,-48],[0,-1]],[[-47,12,-112],[1,0]],
-   [[10,12,-112],[0,-1]],[[10,12,-170],[0,-1]],[[10,26,-202],[0,-1]],
-   [[-48,26,-202],[0,-1]],[[-48,34,-278],[1,0]],[[9,56,-278],[0,-1]],
-   [[9,56,-324],[-1,0]],[[-43,64,-324],[0,-1]],
- ];
- for(const [point,[fx,fz]] of approaches)for(const dy of [0,4,12]){
-   const view=level.cameraDirAt(point[0],point[1]+dy,point[2]);
-   assert.ok(view&&Math.abs(view.x-fx)<1e-8&&Math.abs(view.z-fz)<1e-8,`read the next obstacle from ${point}`);
+ // ONE CAMERA HEADING. No view steers, and what frames a leg from the side looks the same way at the same tilt as the
+ // camera behind him: up on the stick is north and right is east from the spawn to the gate.
+ assert.equal(level.cameraViews.length,0,'no view turns the stick');assert.ok(level.cameraPresentationViews.length>=5,'every leg across the picture has its framing');
+ for(const view of of('camnode').filter(c=>c.cameraView)){
+   const look=new THREE.Vector3(...view.cameraTarget).sub(new THREE.Vector3(...view.cameraPosition));
+   assert.ok(Math.abs(look.x)<1e-6&&look.z<0,`${view.nm} looks north`);
+   assert.ok(Math.abs(Math.atan2(-look.y,-look.z)*180/Math.PI-NIGHTWORKS_LEVEL.cameraRig.camPitch)<.05,`${view.nm} has the tilt of the camera behind him`);
  }
- // The spine itself follows each lateral leg, retaining the correct height so
- // a reset/airborne query cannot choose another level of the stacked route.
- for(const [point,[fx,fz]] of [
-   [[-24,6,-48],[-1,0]],[[-18,12,-112],[1,0]],[[-20,26,-202],[-1,0]],
-   [[-20,45,-278],[1,0]],[[-18,60,-324],[-1,0]],
- ]){
-   const view=level.laneDirAt(...point);
-   assert.ok(view.x*fx+view.z*fz>.999,'route spine follows the authored crossing');
- }
- // The two travelling rails retain exactly the same front view throughout
- // their full antiphase sideways sweep, including grind/hang heights.
- assert.ok(level.cameraViews.length>1);
  const invalidView=JSON.parse(JSON.stringify(NIGHTWORKS_LEVEL));
  delete invalidView.components.find(c=>c.cameraView).s;
  assert.equal(normalizeCustomLevelData(invalidView),null,'view volumes require dimensions');
  const invalidFlag=JSON.parse(JSON.stringify(NIGHTWORKS_LEVEL));
  invalidFlag.components.find(c=>c.cameraView).cameraView='true';
  assert.equal(normalizeCustomLevelData(invalidFlag),null,'view flag is a boolean');
-
- for(let x=-40;x<=4;x+=2)for(const z of [-118.5,-112,-105.5])for(const y of [8,13.7,24,34]){
-   const view=level.cameraDirAt(x,y,z);assert.ok(Math.abs(view.x-1)<1e-8&&Math.abs(view.z)<1e-8,'steady forward rail view');
- }
- // The phase-rock exit and paired-rail sweep share a supported turn island.
- // Conflicting overlapping views used to exchange priority here, jumping 45°
- // in 2cm. Both approach and rail feathers must remain continuous across it.
- for(const z of [-103,-105.5,-106.5])for(const y of [12,16]){
-   let previous=null;
-   for(let x=-47;x<=-38;x+=.02){
-     const view=level.cameraDirAt(x,y,z);
-     if(previous){
-       const change=Math.abs(Math.atan2(previous.x*view.z-previous.z*view.x,previous.x*view.x+previous.z*view.z))*180/Math.PI;
-       assert.ok(change<3,`continuous phase/rail approach at ${[x,y,z]}: ${change}°`);
-     }
-     previous=view;
-   }
- }
- for(const p of [[0,0,4],[-47,12,-72],[10,26,-202],[-22,29,-202],[-36,29,-202]]){
-   const view=level.cameraDirAt(...p);assert.ok(Math.abs(view.x)<1e-8&&Math.abs(view.z+1)<1e-8,'corridors and rope ferry retain their forward/side view');
- }
- const {CameraInputFrame,cameraViewAt,CameraViewFraming}=await server.ssrLoadModule('/src/cameraViews.ts');
- const {cameraRigFraming,setCameraRigAim}=await server.ssrLoadModule('/src/cameraRig.ts');
- const {TUNING}=await server.ssrLoadModule('/src/tuning.ts');
- const railsAt=z=>level.movingRails.filter(r=>Math.abs((r.rail.points[0].z+r.rail.points.at(-1).z)/2-r.object.position.z-z)<.01);
- // Actual rail endpoints at both extremes of their motion must fit in the
- // resting run-up shot. Checking only headings misses an unreadable obstacle.
- for(const [point,rails] of [
-   [[-47,12,-112],railsAt(-112)],
-   [[10,12,-118],railsAt(-147)],
-   [[9,56,-278],railsAt(-296)],
-   [[9,56,-324],railsAt(-324)],
- ]){
-   assert.ok(rails.length,'rail visibility fixture found its moving obstacle');
-   const forward=level.cameraDirAt(...point),framing=cameraRigFraming(TUNING),camera=new THREE.PerspectiveCamera(TUNING.camFov,16/9,.1,500);
-   camera.position.set(point[0]-forward.x*framing.distance,point[1]+framing.height,point[2]-forward.z*framing.distance);
-   camera.lookAt(setCameraRigAim(new THREE.Vector3(),camera.position,forward,framing.pitch));
-   new CameraViewFraming().apply(camera,cameraViewAt(level.cameraViews,...point),new THREE.Vector3(...point),true);
-   camera.updateMatrixWorld(true);
-   for(const moving of rails)for(const phase of [-1,1])for(const distance of [0,moving.rail.totalLength]){
-     const endpoint=moving.rail.pointAt(distance).clone().sub(moving.object.position).addScaledVector(moving.axisV,phase*moving.amp);
-     const projected=endpoint.project(camera);
-     assert.ok(Math.abs(projected.x)<.92&&Math.abs(projected.y)<.92&&projected.z>-1&&projected.z<1,`moving rail is readable at rest from ${point}: ${projected.toArray()}`);
-   }
- }
- const held=new CameraInputFrame();held.sample(1,0,{x:0,z:-1});
- for(let i=0;i<=90;i++){
-   const a=i*Math.PI/180,frame=held.sample(1,0,{x:Math.sin(a),z:-Math.cos(a)});
-   assert.ok(Math.abs(frame.x)<1e-8&&Math.abs(frame.z+1)<1e-8,'held direction survives camera blend');
- }
- held.sample(0,0,{x:1,z:0});assert.deepEqual(held.sample(0,1,{x:1,z:0}),{x:1,z:0});
-
-
- // Actual held-input traversal across the former camera handoffs.
- const cs=new THREE.Scene(),cl=new Level(cs,{id:'night-camera',name:'Night camera',data:{v:1,name:'Night camera',spawn:[0,101,0],killY:-30,components:[
+ // The real Player runs where the stick points, in the open, on every leg and at every corner, with the stick held or pushed anew.
+ const cs=new THREE.Scene(),cl=new Level(cs,{id:'night-camera',name:'Night camera',data:{...NIGHTWORKS_LEVEL,name:'Night camera',spawn:[0,101,0],components:[
    ...NIGHTWORKS_LEVEL.components.filter(c=>c.t==='camnode'||c.t==='zone'),
-   {t:'platform',p:[-20,100,-190],s:[160,1,500]},{t:'gate',p:[0,100,-430]}]}});
+   {t:'platform',p:[200,100,-230],s:[600,1,700]},{t:'gate',p:[0,100,-560]}]}});
  const cp=new Player(cs),ci={moveX:0,moveY:0,consumeEdges(){}};
- for(const [[x,,z],[fx,fz]] of approaches)for(const sideways of [false,true]){
+ const stops=[NIGHTWORKS_LEVEL.spawn,...of('checkpoint').map(c=>c.p),...of('camnode').flatMap(c=>[c.cameraTarget,[c.p[0]-c.s[0]/2+12,0,c.cameraTarget[2]],[c.p[0]+c.s[0]/2-14,0,c.cameraTarget[2]-3]])];
+ for(const [x,,z] of stops)for(const [ix,iy] of [[1,0],[0,1]]){
    cp.pos.set(x-2,100.5,z+2);cp.prevPos.copy(cp.pos);cp.state='ride';cp.freeSkate=false;cp.speed=0;cp.walkVelocity.set(0,0,0);cp.laneCursor.s=-1;cp.settle(cl);
-   cp.camDir.set(fx,0,fz);cp.viewInput.reset();cp.viewInput.sample(0,0,{x:fx,z:fz});
-   ci.moveX=sideways?1:0;ci.moveY=sideways?0:1;cp.rawInput=ci;const start=cp.pos.clone();
-   for(let frame=0;frame<90;frame++){const angle=frame/89*Math.PI/2;cp.camDir.set(fx*Math.cos(angle)-fz*Math.sin(angle),0,fx*Math.sin(angle)+fz*Math.cos(angle));cl.update(CONST.fixedStep);cp.step(CONST.fixedStep,ci,cl);}
-   const dx=cp.pos.x-start.x,dz=cp.pos.z-start.z,ux=sideways?-fz:fx,uz=sideways?fx:fz;
-   assert.ok(dx*ux+dz*uz>3,'held input crosses the camera transition');
-   assert.ok(Math.abs(dx*uz-dz*ux)<.001,'camera cannot hijack held run direction');
+   cp.camDir.set(0,0,-1);cp.viewInput.reset();ci.moveX=ix;ci.moveY=iy;cp.rawInput=ci;const start=cp.pos.clone();
+   for(let frame=0;frame<60;frame++){cl.update(CONST.fixedStep);cp.step(CONST.fixedStep,ci,cl);}
+   const dx=cp.pos.x-start.x,dz=cp.pos.z-start.z;
+   assert.ok(dx*ix-dz*iy>3&&Math.abs(ix?dz:dx)<.001,`the stick means what the picture shows at ${[x,z]}: ${[dx,dz]}`);
  }
- // Drive the real Player with a turning camera while right remains held.
- cp.pos.set(-40,100.5,-112);cp.prevPos.copy(cp.pos);cp.state='ride';cp.freeSkate=false;cp.speed=0;cp.walkVelocity.set(0,0,0);cp.viewInput.reset();cp.camDir.set(0,0,-1);cp.settle(cl);
- cp.viewInput.sample(0,0,{x:0,z:-1});
- ci.moveX=1;ci.moveY=0;const heldStart=cp.pos.clone();
- for(let i=0;i<90;i++){const a=i/89*Math.PI/2;cp.camDir.set(Math.sin(a),0,-Math.cos(a));cl.update(CONST.fixedStep);cp.step(CONST.fixedStep,ci,cl);}
- assert.ok(cp.pos.x>heldStart.x+3&&Math.abs(cp.pos.z-heldStart.z)<.001,'camera blend cannot steer held running input');
- ci.moveX=0;cp.step(CONST.fixedStep,ci,cl);ci.moveY=1;cp.step(CONST.fixedStep,ci,cl);
- assert.ok(cp.axisF.x>.999&&Math.abs(cp.axisF.z)<.001,'fresh forward input uses the front-looking view');
  cl.dispose();
- const normal=new THREE.Vector3();let ledges=0,sideProbes=0,groundProbes=0,joinedEdges=0;
+ const normal=new THREE.Vector3();const slots=[];let ledges=0,sideProbes=0,groundProbes=0,joinedEdges=0,guarded=0;
  const player=new Player(scene),input={moveX:0,moveY:0,consumeEdges(){}};
  for(const k of ['jumpHeld','grindHeld','spinHeld','grabHeld','transferHeld','jumpPressed','jumpReleased','grindPressed','spinPressed','grabPressed','restartPressed','transferPressed'])input[k]=false;
  player.rawInput=input;player.lives=500;
  // Exercise actual irregular boundaries in eight directions, including corners.
  // Phase rocks take turns, so the team that is a ghost now is probed half a round later (only it: the
  // rest keep the clock they were probed at). A second update settles the movers' step delta after the jump.
+ // (Where another rock stands in his way before he is over the edge, nobody falls there. A face that leans back under its top does not: where the floor ends before it, he drops behind the floor.)
+ const shut=(mesh,top,dx,dz,edge)=>{const at=far=>new THREE.Vector3(mesh.position.x+dx*far,top+.05,mesh.position.z+dz*far),to=at(edge+.45),got=to.clone();level.nightworksRocks.resolve(at(edge-.8),got,CONST.playerHalf,normal);return got.distanceTo(to)>.3;};
  const probed=new Set(),probeTime=level.time,padMeshes=new Set(level.phasePads.map(q=>q.mesh));
  for(const teamTime of [probeTime,probeTime+(level.phasePads[0]?.cycle??0)/2]){if(teamTime!==probeTime){level.time=teamTime;level.update(0);level.update(0);}
  for(const solid of level.nightworksRocks.solids.filter(s=>s.mesh.userData.nightworksRock!=="nightrockridge"&&s.active()&&!probed.has(s)&&(teamTime===probeTime||padMeshes.has(s.mesh)))){probed.add(solid);
    const mesh=solid.mesh,top=mesh.position.y+mesh.geometry.boundingBox.max.y;
    for(let i=0;i<8;i++){
      const dx=Math.cos(i*Math.PI/4),dz=Math.sin(i*Math.PI/4);let edge=0;
-     for(let r=0;r<20;r+=.035){const hit=floor(mesh.position.x+dx*r,mesh.position.z+dz*r,top+.3);if(!hit||hit.object!==mesh||Math.abs(hit.point.y-top)>.05)break;edge=r;}
-     assert.ok(edge>1,'broad walkable top');groundProbes++;
+     // (Two rocks that overlap lie three centimetres apart, or twice that where a third lies between: the floor goes on. And a single ray can slip through the seam of two triangles: two in a row have to miss.)
+     for(let r=0,missed=0;r<60&&missed<2;r+=.035){const hit=floor(mesh.position.x+dx*r,mesh.position.z+dz*r,top+.3);if(!hit||Math.abs(hit.point.y-top)>.07)missed++;else{edge=r;missed=0;}}
+     assert.ok(edge>1,`broad walkable top: ${mesh.position.toArray()} ${i} ${edge}`);groundProbes++;
      const outside=new THREE.Vector3(mesh.position.x+dx*(edge+.6),top-1.1,mesh.position.z+dz*(edge+.6));
      const inside=new THREE.Vector3(mesh.position.x+dx*(edge-1),top-1.1,mesh.position.z+dz*(edge-1));
      // Test the visible side face, not empty air beneath a natural overhang.
@@ -160,11 +87,15 @@ try {
      }
      player.pos.copy(outside);player.prevPos.copy(outside);player.state='air';player.grounded=false;player.vVel=-1;player.speed=0;player.freeSkate=false;
      player.lastVelX=-dx*4;player.lastVelZ=-dz*4;player.axisF.set(-dx,0,-dz);player.axisL.set(dz,0,-dx);player.ledgeCoolT=0;player.comboRun=false;
+     // (on a leg seen from the side unseen boundaries lead him to the line: he never comes to an edge that lies behind one, nor to one his shoulders do not fit before)
+     if(level.boundaryBetween({x:mesh.position.x,y:top-.6,z:mesh.position.z},{x:outside.x+dx*.5,y:top-.6,z:outside.z+dz*.5})||level.containmentWalls.some(box=>box.distanceToPoint(outside.clone().setY(top-.6))<.5)){guarded++;continue;}
      if(player.tryLedgeGrabMesh(level)){
-       assert.ok(Math.abs(player.ledgeLip-top)<.05);assert.ok(floor(player.ledgeLanding.x,player.ledgeLanding.z,top+.3));ledges++;
+       // (his hands may find the rim of a rock that stands on this one or beside it: he is held as well)
+       assert.ok(player.ledgeLip>top-.07&&player.ledgeLip<top+1.3,`${mesh.position.toArray()} ${i}: ${player.ledgeLip-top}`);assert.ok(floor(player.ledgeLanding.x,player.ledgeLanding.z,Math.max(top,player.ledgeLip)+.3));ledges++;
      } else {
        const neighbour=floor(outside.x,outside.z,top+1.5);
-       assert.ok(neighbour&&neighbour.object!==mesh&&Math.abs(neighbour.point.y-top)<1,"a rejected edge must join another walkable island");joinedEdges++;
+       // (a deck close below is a step down and no ledge: his feet would stand on it before his hands found the lip; one a step higher is up to a jump; and a notch in its own rim is floor again)
+       if(neighbour&&top-neighbour.point.y<2.6||shut(mesh,top,dx,dz,edge))joinedEdges++;else slots.push(`${mesh.userData.nightworksRock} at ${mesh.position.toArray().map(v=>v.toFixed(1))} towards ${i*45} degrees: ${neighbour?(neighbour.point.y-top).toFixed(2):'nothing'} beyond it (${outside.toArray().map(v=>v.toFixed(2))})`);
      }
    }
  }
@@ -172,7 +103,7 @@ try {
  level.time=probeTime;level.update(0);level.update(0);
  // (each team is probed while the other is a ghost: two rock edges that bordered the other team's rock when
  // every rock was solid at once now join the ground beyond instead of being hung from)
- assert.equal(ledges+joinedEdges,groundProbes);assert.ok(ledges>445);
+ assert.deepEqual(slots,[],'an edge he can neither hang from nor step over is a slot he falls into');assert.equal(ledges+joinedEdges+guarded,groundProbes);assert.ok(ledges>groundProbes*.6,`${ledges} of ${groundProbes} edges can be hung from`);
  // Every fixed-tick moving top, collision proxy and Meshy visual share a transform.
  const mover=level.movers[0];for(let i=0;i<180;i++){level.update(1/60);const top=mover.mesh.position.y+mover.mesh.geometry.boundingBox.max.y;assert.ok(Math.abs(floor(mover.mesh.position.x,mover.mesh.position.z,top+.3).point.y-top)<.001);}
  const pad=level.phasePads[0];level.time=pad.cycle*.75;level.update(0);assert.equal(pad.on,false);assert.ok(!level.groundMeshes.includes(pad.mesh));assert.ok(pad.mesh.children.every(c=>c===pad.outline?c.visible:!c.visible),'an off rock hides its model and shows its ghost outline');
@@ -192,10 +123,10 @@ try {
    const source=level.nightworksRocks.solids.find(s=>s.mesh.userData.nightworksRock===kind).mesh;
    const template=await loadJungleAssetTemplate(kind),visual=new THREE.Mesh(template.geometry,new THREE.MeshBasicMaterial());
    const data=level.captureData().components.find(c=>c.dkind===kind&&['platform','mover','phasepad'].includes(c.t));
-   visual.scale.fromArray(data.s);visual.position.copy(source.position).add(new THREE.Vector3(0,-data.s[1]/2,0));visual.updateMatrixWorld(true);
+   const turn=(data.yaw??0)*Math.PI/180;visual.scale.fromArray(data.s);visual.rotation.y=turn;visual.position.copy(source.position).add(new THREE.Vector3(0,-data.s[1]/2,0));visual.updateMatrixWorld(true);
    const top=source.position.y+source.geometry.boundingBox.max.y;
    for(let x=-.55;x<=.55;x+=.055)for(let z=-.55;z<=.55;z+=.055){
-     ray.set(new THREE.Vector3(source.position.x+x*data.s[0],top+.5,source.position.z+z*data.s[2]),down);ray.far=30;
+     ray.set(new THREE.Vector3(x*data.s[0],top+.5-source.position.y,z*data.s[2]).applyAxisAngle(new THREE.Vector3(0,1,0),turn).add(source.position),down);ray.far=30;
      const a=ray.intersectObject(source,false)[0],b=ray.intersectObject(visual,false)[0];
      assert.equal(!!a,!!b,'render/collision footprint agreement');if(a)assert.ok(Math.abs(a.point.y-b.point.y)<.0002,'render/collision height agreement');matchingRays++;
    }
@@ -226,9 +157,11 @@ try {
  bridge.dispose();
  // Falling below the authored void kills; the summit gate still completes the level.
  player.state='air';player.pos.set(100,-27,0);player.prevPos.copy(player.pos);player.vVel=-5;player.grounded=false;player.step(CONST.fixedStep,input,level);assert.ok(['dead','gameover'].includes(player.state),'void death');
- player.respawn?.(level);player.state='ride';player.pos.set(-43,70.1,-353);player.prevPos.copy(player.pos);player.settle(level);player.step(CONST.fixedStep,input,level);assert.equal(player.state,'finished','summit finish');
+ const gate=of('gate')[0].p;player.respawn?.(level);player.state='ride';player.pos.set(gate[0],gate[1]+.1,gate[2]);player.prevPos.copy(player.pos);player.settle(level);player.step(CONST.fixedStep,input,level);assert.equal(player.state,'finished','summit finish');
  const copy=new Level(new THREE.Scene(),{id:'dark-copy',name:'Copy',data:JSON.parse(JSON.stringify(level.captureData()))});
- assert.deepEqual(copy.captureData(),level.captureData());assert.equal(copy.ropeSwings[2].travel.phase,Math.PI/2);copy.dispose();
- console.log(`PASS Nightworks: ${groundProbes} surface probes, ${sideProbes} swept side/corner collisions, ${ledges} real Player ledge catches, ${joinedEdges} supported joins, ${matchingRays} visual/collision comparisons; moving mantle and death/finish; moving support, phase collision and visibility, rope endpoints/velocity, editor round trip.`);
+ assert.deepEqual(copy.captureData(),level.captureData());
+ // (rocks that go round one another are movers with an `orbit`: it has to come back out of the editor)
+ assert.equal(copy.movers.filter(m=>m.orbit).length,of('mover').filter(c=>c.orbit).length);copy.dispose();
+ console.log(`PASS Nightworks: ${groundProbes} surface probes, ${sideProbes} swept side/corner collisions, ${ledges} real Player ledge catches, ${joinedEdges} supported joins, ${guarded} edges behind the unseen boundaries of the side legs, ${matchingRays} visual/collision comparisons; moving mantle and death/finish; moving support, phase collision and visibility, rope endpoints/velocity, editor round trip.`);
  level.dispose();inspection.dispose();
 } finally {await server.close();}

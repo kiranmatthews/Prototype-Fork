@@ -525,6 +525,8 @@ export interface WallPathRuntime {
   closed: boolean;
   /** A collider only (`invisible`): no mesh of it is drawn, so `worldSolids` holds no surface of it either. */
   colliderOnly?: boolean;
+  /** A boundary that only leads (CustomComponent.glide): it takes no pace from a rider who meets it at a slant. */
+  glide?: boolean;
 }
 
 export interface WallPathSample {
@@ -1007,6 +1009,7 @@ export interface CustomComponent {
   minefieldTrap?: number; // rail: detonate this pressure field on contact
   checkpointTrip?: boolean; // tumblezone: mandatory forward board-ejecting threshold
   openFloor?: boolean; // roofedtemple: retain authored floor; hollowcavebore: physical floor break
+  cameraEaseSteps?: boolean; // presentation view: when hands close on a rope or a bar and set him over in one step, the picture follows within a quarter of a second
   cameraCutaway?: boolean; // scenery-only: hide foreground obstruction during an E/W camera view
   p: [number, number, number];
   bridgeSpan?: BridgeAnchors; // shared pinned ends for rope, suspended deck and attached scenery; preserves each component's unloaded geometry
@@ -1120,6 +1123,7 @@ export interface CustomComponent {
   artProxy?: boolean; // keep native collision/camera geometry while Meshy modules own its rendering
   invisible?: boolean; // wall/pit/ramp: collider only; nitro crate: concealed at its exact authored burial height
   containment?: boolean; // wallpath: course boundary resolved after ordinary contacts; cannot be ridden or grabbed. wall: an ordinary box, but no wallride takes hold of it
+  glide?: boolean; // wallpath with containment: it only leads him to a line. A rider who meets it at a slant slides along it and keeps his pace
   scenerySolid?: boolean; // explicit hard/soft override for rendered scenery; native gameplay support remains authored
   solid?: boolean; // wallpath: false makes a visual-only scenery sweep (earth banks/backdrops)
   cycle?: number;
@@ -3099,8 +3103,8 @@ const LEVEL_DATA_KEYS = new Set([
 const COMPONENT_DATA_KEYS = new Set([
   "tide", "drift", "crawlUnder", "laneTurn",
   "orbit", "spin", "bounce", "legacyBounce",
-  "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
-  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
+  "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
+  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
   "lit", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
@@ -3560,9 +3564,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
-    "slip", "closed", "vert", "lit", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
+    "slip", "closed", "vert", "lit", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment", "glide",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
-    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
+    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
   let aggregateSamples = source.ocean
@@ -3697,6 +3701,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.carry !== undefined && (component.foe !== "carrier" || !CARRIED_KINDS.includes(component.carry))) ||
       ((component.wake !== undefined || component.aloft !== undefined || component.windup !== undefined || component.recovery !== undefined) && component.t !== "enemy") ||
       (component.boards !== undefined && component.t !== "speedpad" && component.t !== "checkpoint") ||
+      (component.glide !== undefined && (component.t !== "wallpath" || component.containment !== true)) ||
       (component.trick !== undefined && !tricks.has(component.trick)) ||
       (component.dir !== undefined && !directions.has(component.dir)) ||
       (component.structureStyle !== undefined &&
@@ -4062,13 +4067,14 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         component.dkind || component.cloudRoad || (component.yaw ?? 0) % 90 !== 0 || (component.s?.[1] ?? 1) <= .25)) return null;
     if (component.arcSteps !== undefined && (component.t !== "vertramp" ||
         !Number.isInteger(component.arcSteps) || component.arcSteps < 8 || component.arcSteps > 48)) return null;
-    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraFollowCourse !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined) {
+    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraFollowCourse !== undefined || component.cameraTelephoto !== undefined || component.cameraEaseSteps !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined) {
       if (component.t !== "camnode" || !component.cameraView || !component.s) return null;
       if (!!component.cameraPosition !== !!component.cameraTarget) return null;
       if (component.cameraFollowDistance !== undefined && (!component.cameraPosition || component.cameraFollowDistance < 2 || component.cameraFollowDistance > 100)) return null;
       if (component.cameraKeepDistance && component.cameraFollowDistance === undefined) return null;
       if (component.cameraFollowCourse && (!component.cameraPresentationOnly || !component.cameraPosition)) return null;
       if (component.cameraTelephoto && !component.cameraKeepDistance) return null;
+      if (component.cameraEaseSteps && component.cameraFollowDistance === undefined) return null;
       if (component.cameraFollowTargetHeight !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowTargetHeight < 0 || component.cameraFollowTargetHeight > 8)) return null;
       if (component.cameraFollowLead !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowLead < 0 || component.cameraFollowLead > .7)) return null;
       if (component.cameraIntroDistance !== undefined && (component.cameraFollowDistance === undefined || component.cameraIntroDistance < 0 || component.cameraIntroDistance > 100)) return null;
@@ -8492,6 +8498,7 @@ export class Level {
       ...(view.cameraKeepDistance !== undefined ? { cameraKeepDistance: view.cameraKeepDistance } : {}),
       ...(view.cameraFollowCourse ? { cameraFollowCourse: true } : {}),
       ...(view.cameraTelephoto ? { cameraTelephoto: true } : {}),
+      ...(view.cameraEaseSteps ? { cameraEaseSteps: true } : {}),
       ...(view.cameraFollowTargetHeight !== undefined ? { cameraFollowTargetHeight: view.cameraFollowTargetHeight } : {}),
       ...(view.cameraFollowLead !== undefined ? { cameraFollowLead: view.cameraFollowLead } : {}),
       ...(view.cameraIntroDistance !== undefined ? { cameraIntroDistance: view.cameraIntroDistance } : {}),
@@ -9915,6 +9922,7 @@ export class Level {
               ...(c.cameraFollowCourse ? { cameraFollowCourse: true } : {}),
               ...(c.cameraKeepDistance !== undefined ? {cameraKeepDistance:c.cameraKeepDistance} : {}),
               ...(c.cameraTelephoto ? {cameraTelephoto:true} : {}),
+              ...(c.cameraEaseSteps ? {cameraEaseSteps:true} : {}),
               ...(c.cameraFollowTargetHeight !== undefined ? {cameraFollowTargetHeight:c.cameraFollowTargetHeight} : {}),
               ...(c.cameraFollowLead !== undefined ? {cameraFollowLead:c.cameraFollowLead} : {}),
               ...(c.cameraIntroDistance !== undefined ? {cameraIntroDistance:c.cameraIntroDistance} : {})});
@@ -11615,6 +11623,17 @@ export class Level {
         const flick = 0.85 + (this.torchFire ? 2 * (this.torchFire.light(best) - 1) // in step with the gas itself
           : 0.15 * Math.sin(this.time * 13 + t.seed * 2.3));
         light.intensity = this.torchLightIntensity * t.burn * flick;
+        light.userData.reach = Math.sqrt(bestD);
+      }
+      if (this.torchFire) {
+        // A light that goes from one fire to another does it in the dark: each
+        // is dimmed as its fire comes level with the nearest one that has none.
+        let next = Infinity;
+        for (let i = 0; i < this.torches.length; i++) {
+          const t = this.torches[i];
+          if (!taken.has(i) && t.burn > 0.03) next = Math.min(next, Math.hypot(t.lightAt.x - px, t.lightAt.y - py, t.lightAt.z - pz));
+        }
+        for (const light of this.torchLights) if (light.intensity > 0) light.intensity *= THREE.MathUtils.smoothstep(next - light.userData.reach, 0, 3);
       }
     }
 
@@ -14888,6 +14907,7 @@ export class Level {
       built.heights,
     );
     if (invisible) runtime.colliderOnly = true;
+    if (c.glide) runtime.glide = true;
     for (const [index, box] of built.collision.entries()) {
       (c.containment === true ? this.containmentWalls : this.walls).push(box);
       this.wallPathByBox.set(box, runtime);
@@ -16635,8 +16655,9 @@ export class Level {
     const group = new THREE.Group();
     group.position.set(x, baseY, z);
     if (h > 0.05) {
+      const girth = this.torchFire ? Math.max(1, 0.75 * scale) : 1; // (a bowl two metres wide does not stand on a broomstick)
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.13, h, 6),
+        new THREE.CylinderGeometry(0.08 * girth, 0.13 * girth, h, 6),
         new THREE.MeshLambertMaterial({ color: 0x2e2a26, emissive: 0x140d08 }),
       );
       post.position.y = h / 2;
@@ -21552,39 +21573,11 @@ export class Level {
     this.buildCustom(JSON.parse(JSON.stringify(levelSources().SKY_BRIDGE_LEVEL)) as CustomLevelData);
   }
 
-  // ---- THE NIGHTWORKS: platforming in the dark ---------------------------
+  // ---- THE NIGHTWORKS' ROCKS ----------------------------------------------
   //
-  // No skating course, no lines to carve — a machine hall at night where the
-  // only ground is machinery on a cycle and the only light is fire. Every
-  // hazard is a TIMING hazard, so the level is really one long lesson in
-  // reading a rhythm, taught the classic way: one idea per section, on its
-  // own, then two at once, then everything.
-  //
-  // The course is a CLIMBING ZIGZAG — ten hard turns, y0 at the dock to y70
-  // at the summit gate. The -z stretches ride a camera lane (the frame and
-  // the controls swing round the bend, radius 14 so the swing leads you in);
-  // the CROSS-stretches are travel ZONES — classic side-scroll platforming
-  // where the camera never yaws at all — and every corner isle runs long in
-  // the outgoing direction so the frame has settled before the first
-  // obstacle asks for a jump. Every ferry and lift carries a burning brazier
-  // (a mover in the dark IS a moving light), and the phase pads run ONE
-  // metronome in two teams — AMBER lit while BLUE is dark, then they trade.
-  //
-  //   A  fire-ferries out                                       (-z)
-  //   B  the lift bank                SIDE-SCROLL LEFT   (-x)  y0->12
-  //   C  the pad metronome                  turn RIGHT   (-z)
-  //   D  GRAND RAILS over pure void          SWITCHBACK  (+x)
-  //   E  the ferry line + the lift stair     turn RIGHT  (-z)  y12->26
-  //   F  rope ferries over pure void   SIDE-SCROLL LEFT   (-x)
-  //   G  metronome II, a ferry, up again     turn RIGHT  (-z)  y26->34
-  //   H  the lift tower               SIDE-SCROLL RIGHT  (+x)  y34->56
-  //   I  the long rail, moving landing       turn RIGHT  (-z)
-  //   J  everything on the beat       SIDE-SCROLL LEFT   (-x)  y56->64
-  //   K  last lift, last swing, summit       turn RIGHT  (-z)  y64->70
-  //
-  // No safety floor under the rails or the ropes: they ARE the route, with a
-  // checkpoint right before each crossing so the void costs seconds, not
-  // progress.
+  // Islands, moving stones, rocks that take turns and ridges under a rail, each
+  // with its own outline as its collision. The courses built of them are level
+  // data: Torchlight Trouble (docs/TORCHLIGHT_TROUBLE.md) and Guptus Eruptus.
   private buildNightworksRock(c: CustomComponent): void {
     if (!isNightworksSurface(c.dkind)) return;
     this.nightworksRocks ??= new NightworksRocks();
