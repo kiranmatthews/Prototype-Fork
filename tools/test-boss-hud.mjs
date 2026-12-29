@@ -1,50 +1,56 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
-
-// The portrait sampler uses equal square cells. Don't silently
-// ship a flattened preview, missing row or lower-resolution replacement.
-for (const [id, cols, rows, size] of [['luke', 3, 3, 448], ['petra', 4, 2, 448], ['utu', 4, 3, 448], ['gauge']]) {
-  const png = await readFile(new URL('../public/boss-hud/' + id + '.png', import.meta.url));
-  assert.equal(png.toString('ascii', 1, 4), 'PNG', id);
-  assert.ok(png[25] === 6 || (png[25] === 3 && png.includes('tRNS')), id + ' needs transparency');
-  if (!rows) {
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [900, 216], 'gauge slice coordinates');
-    const { data, width } = PNG.sync.read(png);
-    const channel = (x, y, c) => data[(y * width + x) * 4 + c];
-    for (let y = 16; y <= 199; y++) for (let x = 0; x < width; x++) {
-      assert.ok(channel(x, y, 3) >= 245, 'the enamel must run through every join');
-    }
-    for (const x of [0, 179, 180, 359, 360, 539, 540, 719, 720, 899]) {
-      for (const y of [8, 206]) assert.ok(channel(x, y, 3) < 10, 'open corner notches');
-      for (let y = 25; y < 190; y++) assert.ok(channel(x, y, 0) < 80, 'inked source edges for exposed ends and chips');
-    }
-    for (const x of [90, 270, 450, 630, 810]) {
-      for (const y of [8, 206]) assert.ok(channel(x, y, 3) >= 245, 'solid top and bottom bevels');
-    }
-  } else {
-    const cell = png.readUInt32BE(16) / cols;
-    assert.ok(cell >= size, id);
-    assert.equal(png.readUInt32BE(20), rows * cell, id);
-    const { data, width } = PNG.sync.read(png);
-    for (let i = 0; i < cols * rows; i++) {
-      const x = cell * (i % cols), y = cell * Math.floor(i / cols);
-      const alpha = (u, v) => data[((y + v) * width + x + u) * 4 + 3];
-      assert.ok(alpha(cell / 2, cell / 2) > 235, id + ' missing portrait ' + i);
-      for (let j = 0; j < cell; j++) {
-        assert.equal(alpha(j, 0) + alpha(0, j) + alpha(j, cell - 1) + alpha(cell - 1, j),
-          0, id + ' needs transparent gutters around ' + i);
-      }
-    }
-  }
-}
 
 const server = await createServer({ configFile: false, appType: 'custom', logLevel: 'silent',
   server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const { BossMeter } = await server.ssrLoadModule('/src/boss/meter.ts');
-  const { BossPlate } = await server.ssrLoadModule('/src/boss/plate.ts');
+  const { BossPlate, UNPAINTED } = await server.ssrLoadModule('/src/boss/plate.ts');
+
+  // The portrait sampler uses equal square cells. Don't silently
+  // ship a flattened preview, missing row or lower-resolution replacement.
+  for (const [id, cols, rows, size] of [['luke', 3, 3, 448], ['petra', 4, 2, 448], ['utu', 4, 3, 448], ['tide', 4, 2, 448], ['gauge']]) {
+    const sheet = new URL('../public/boss-hud/' + id + '.png', import.meta.url);
+    // (take a cast out of UNPAINTED in plate.ts once its sheet is there: that alone loads it, and checks it here)
+    assert.equal(existsSync(sheet), !UNPAINTED.has(id), id + ': plate.ts and public/boss-hud disagree about whether it is painted');
+    if (UNPAINTED.has(id)) continue;
+    const png = await readFile(sheet);
+    assert.equal(png.toString('ascii', 1, 4), 'PNG', id);
+    assert.ok(png[25] === 6 || (png[25] === 3 && png.includes('tRNS')), id + ' needs transparency');
+    if (!rows) {
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [900, 216], 'gauge slice coordinates');
+      const { data, width } = PNG.sync.read(png);
+      const channel = (x, y, c) => data[(y * width + x) * 4 + c];
+      for (let y = 16; y <= 199; y++) for (let x = 0; x < width; x++) {
+        assert.ok(channel(x, y, 3) >= 245, 'the enamel must run through every join');
+      }
+      for (const x of [0, 179, 180, 359, 360, 539, 540, 719, 720, 899]) {
+        for (const y of [8, 206]) assert.ok(channel(x, y, 3) < 10, 'open corner notches');
+        for (let y = 25; y < 190; y++) assert.ok(channel(x, y, 0) < 80, 'inked source edges for exposed ends and chips');
+      }
+      for (const x of [90, 270, 450, 630, 810]) {
+        for (const y of [8, 206]) assert.ok(channel(x, y, 3) >= 245, 'solid top and bottom bevels');
+      }
+    } else {
+      const cell = png.readUInt32BE(16) / cols;
+      assert.ok(cell >= size, id);
+      assert.equal(png.readUInt32BE(20), rows * cell, id);
+      const { data, width } = PNG.sync.read(png);
+      for (let i = 0; i < cols * rows; i++) {
+        const x = cell * (i % cols), y = cell * Math.floor(i / cols);
+        const alpha = (u, v) => data[((y + v) * width + x + u) * 4 + 3];
+        assert.ok(alpha(cell / 2, cell / 2) > 235, id + ' missing portrait ' + i);
+        for (let j = 0; j < cell; j++) {
+          assert.equal(alpha(j, 0) + alpha(0, j) + alpha(j, cell - 1) + alpha(cell - 1, j),
+            0, id + ' needs transparent gutters around ' + i);
+        }
+      }
+    }
+  }
+
   const luke = new BossMeter(new BossPlate({ id: 'luke' }), 9, 9);
   luke.update(9, 2.25);
   assert.equal(luke.portrait(true), 4, 'idle blink');
@@ -139,6 +145,35 @@ try {
   volley = ['r']; hurt.r = 1; hurt.b = hurt.l = 0;
   gang.update(10, .01);
   checkHit(9, 5, 5);
+
+  // King Tide: one face a round, and a last pip that goes in thirds.
+  const king = new BossMeter(new BossPlate({ id: 'tide' }), 10, 10);
+  assert.equal(king.plate.name, 'King Tide');
+  assert.equal(king.intro, true, 'his bar fills once he is on his feet');
+  king.update(10, 2.25);
+  assert.equal(king.portrait(true), 1, 'idle blink');
+  assert.equal(king.portrait(false), 0, 'reduced motion holds the expression');
+  king.update(10, .5);
+  const strike = (health, reaction, standing) => {
+    king.update(health, .01);
+    assert.equal(king.portrait(true), reaction, 'flinch at ' + health);
+    assert.equal(king.portrait(false), standing, 'reduced motion at ' + health);
+    assert.equal(king.impacts.length, 1);
+    king.update(health, .8);
+    assert.equal(king.portrait(true), standing, 'held at ' + health);
+  };
+  for (let hp = 9; hp >= 1; hp--) strike(hp, hp < 4 ? 6 : 2, hp === 1 ? 5 : hp <= 4 ? 4 : hp <= 7 ? 3 : 0);
+  assert.equal(king.tired, true);
+  for (let bounce = 1; bounce <= 3; bounce++) {
+    const health = bounce === 3 ? 0 : 1 - bounce / 3;
+    strike(health, 6, bounce === 3 ? 7 : 5);
+  }
+  king.update(1, .01);
+  king.update(2 / 3, .01);
+  assert.ok(Math.abs(king.impacts.at(-1).from - king.impacts.at(-1).to - 1 / 3) < 1e-6, 'a third of the pip flies');
+  king.plate.restart++;
+  king.update(1, .01);
+  assert.equal(king.impacts.length, 0, 'the finale again: the pip is whole, and nothing breaks');
   console.log('PASS boss portraits, round boundaries, volleys, fractional breaks, restores and reduced motion');
 } finally {
   await server.close();

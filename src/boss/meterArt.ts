@@ -1,5 +1,6 @@
 import { getRooAppearance } from '../roo-type/settings';
 import type { BossMeter, Impact } from './meter';
+import type { BossCast } from './plate';
 
 type Pen = CanvasRenderingContext2D;
 const ink = '#200f1d';
@@ -8,9 +9,20 @@ const ease = (t: number) => unit(t) ** 2 * (3 - 2 * unit(t));
 const pulse = (t: number, start: number, end: number) => t <= start || t >= end ? 0 : Math.sin(Math.PI * (t - start) / (end - start));
 const TAU = Math.PI * 2;
 
-/** Start the first bevel just behind the cheek. */
-const portraitSpans = { luke: 109, petra: 107, utu: 120 };
-export const portraitWidth = (meter: BossMeter) => portraitSpans[meter.plate.cast.id];
+/** How a portrait stands before the bar. `span`: the first bevel starts here, just behind the cheek. `lean`: how far it moves
+ * for the last pip. `glint`: what shines on the first cel of its sheet, from the middle. */
+interface Stand { span: number; size: number; x: number; lean: number; glint?: readonly [number, number]; }
+// Keep all three cuts on a last panel that breaks in thirds visible. Petra loses width as
+// the locks disappear, so her final pose leans back into the bevel.
+const stands: Record<BossCast['id'], Stand> = {
+  luke: { span: 109, size: 130, x: 61, lean: -7, glint: [13, -26] },
+  petra: { span: 107, size: 124, x: 61, lean: 3, glint: [-12, -1] },
+  utu: { span: 120, size: 133, x: 64, lean: 0 },
+  tide: { span: 111, size: 130, x: 61, lean: -7 },
+};
+export const portraitWidth = (meter: BossMeter) => stands[meter.plate.cast.id].span;
+/** Luke's last pip is a volley of three rocks, and King Tide's three bounces on his belly. */
+const thirds = ({ id }: BossCast) => id === 'luke' || id === 'tide';
 
 function surface(w: number, h: number): Pen {
   const canvas = document.createElement('canvas');
@@ -59,7 +71,7 @@ function stars(c: Pen, x: number, y: number, size: number, age: number): void {
 function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
   const { plate, time, tired, changed, lastHit } = meter, art = plate.portraits;
   if (!art?.naturalWidth) return;
-  const { id } = plate.cast, cel = meter.portrait(motion);
+  const stand = stands[plate.cast.id], { size } = stand, cel = meter.portrait(motion);
   const out = meter.health <= 0, age = motion ? time - lastHit : Infinity;
   const t = motion ? meter.breath : 0;
   const settle = ease((age - .28) / .34);
@@ -71,11 +83,8 @@ function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
   const idle = .035 * Math.sin(t * .51) - (tired || out ? .055 : 0);
   const tilt = out ? idle + (.16 - idle) * settle : idle;
   const jab = -.15 * pulse(age, -.01, .19) + .08 * pulse(age, .19, .42);
-  const size = id === 'utu' ? 133 : id === 'luke' ? 130 : 124;
-  // Keep all three cuts on Luke's last panel visible. Petra loses width
-  // as the locks disappear, so her final pose leans back into the bevel.
   const finale = out ? 1 - settle : meter.health <= 1 ? (motion ? ease((time - changed) / .26) : 1) : 0;
-  const x = id === 'utu' ? 64 : id === 'luke' ? 61 - 7 * finale : 61 + 3 * finale;
+  const x = stand.x + stand.lean * finale;
   const y = 65;
   const change = motion && changed > lastHit ? pulse(time - changed, 0, .38) : 0;
   const swell = 1 + .065 * pop + .075 * change;
@@ -93,9 +102,9 @@ function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
   const frame = Math.min(cel, cols * art.naturalHeight / src - 1);
   c.drawImage(art, frame % cols * src, Math.floor(frame / cols) * src, src, src, -size / 2, -size / 2, size, size);
   c.restore();
-  if (id !== 'utu' && cel === 0 && shine && age > .8) {
+  if (stand.glint && cel === 0 && shine && age > .8) {
     const p = (time + .42) % 6.7;
-    glint(c, id === 'luke' ? 13 : -12, id === 'luke' ? -26 : -1, 6 * shine * pulse(p, 1.64, 2.04), p * 2.1);
+    glint(c, ...stand.glint, 6 * shine * pulse(p, 1.64, 2.04), p * 2.1);
   }
   c.restore();
   if (out) stars(c, x, y, size, age);
@@ -142,8 +151,8 @@ function band(meter: BossMeter, end: number): HTMLCanvasElement | null {
   layer.clearRect(0, 0, layer.canvas.width, height);
   for (let x = 0; x < layer.canvas.width; x += art.naturalWidth) layer.drawImage(art, x, 0);
   for (let i = 1; i < end; i++) layer.drawImage(join, i * pitch - join.width / 2, 0);
-  if (end === 1 && cast.id === 'luke') {
-    // Luke's last three rocks share one panel. Borrow just the two tips of
+  if (end === 1 && thirds(cast)) {
+    // The last three blows share one panel. Borrow just the two tips of
     // a join, three quarters as wide, so the centre still reads as one face.
     const depth = 63;
     for (const x of [pitch / 3, 2 * pitch / 3]) {
@@ -262,7 +271,7 @@ function track(c: Pen, meter: BossMeter, width: number, motion: boolean, shine: 
   const displayed = hit && age <= .075 ? hit.pip + hit.from : health;
   const painted = band(meter, Math.ceil(displayed));
   const fill = displayed * (motion && meter.intro ? ease(time / .47) : 1);
-  const volleying = plate.cast.id === 'luke' && displayed > 0 && displayed <= 1;
+  const volleying = thirds(plate.cast) && displayed > 0 && displayed <= 1;
   const panels = volleying ? 1 : fill;
   const end = fill * pip;
 

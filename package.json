@@ -49,6 +49,7 @@
     "check:caldera": "node tools/test-caldera-titan.mjs",
     "check:utu-boys": "node tools/test-utu-boys.mjs",
     "check:rusty-rails": "node tools/test-rusty-rails.mjs",
+    "check:king-tide": "node tools/test-king-tide.mjs",
     "check:unity-ports": "node tools/test-unity-level-ports.mjs && node tools/test-beachside-merge.mjs && node tools/test-beachfront-cliff.mjs && node tools/test-wood-path-kit.mjs && node tools/test-island-shelf.mjs && node tools/test-island-shore-foam.mjs && node tools/test-crate-rest-surface.mjs && node tools/test-coastal-street-kit.mjs && node tools/test-unity-sand-material.mjs",
     "check:surface-edges": "node tools/test-surface-edge-dedup.mjs && node tools/test-rail-query.mjs && node tools/test-platform-edge-grinding.mjs && node tools/test-dynamic-platform-edges.mjs && node tools/test-moving-platform-collision.mjs && node tools/test-edge-cap-topology.mjs",
     "check:ground": "node tools/validate-ground-acceleration.mjs && node tools/test-ground-raycast-bounds.mjs",

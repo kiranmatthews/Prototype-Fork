@@ -28,6 +28,9 @@ export interface EncounterRider {
   /** The surface underfoot and its normal (level space), while supported. */
   readonly groundMesh: THREE.Object3D | null;
   readonly groundNormal: THREE.Vector3;
+  /** The ground mesh whose lip he hangs from by his hands, or null: his weight is on it as much as a stander's. (Null too
+   * where the ledge is level geometry that no encounter could move.) */
+  readonly grip: THREE.Object3D | null;
   /** A body slam is falling, or a spin attack is out. */
   readonly slamming: boolean;
   readonly spinning: boolean;
@@ -63,6 +66,9 @@ export interface EncounterRider {
   /** Throw a grounded rider (on foot or on the board) into the air at this upward speed. One already
    * flying is lifted to at least that speed. */
   launch(speed: number): void;
+  /** Thrown up at exactly `up` m/s off something that gives: from the ground, out of the air, or out of a body slam, which
+   * ends there. A fresh air every time: the double jump is his again. Nothing for one who hangs, grinds or is down. */
+  bounce(up: number): void;
   /** Off the rail he is grinding, into the air at `up` m/s and on along it at `forward` m/s: the ordinary
    * grind exit. Launches a rider who is not on one. */
   throwOff(up: number, forward: number): void;
@@ -83,13 +89,15 @@ export interface EncounterRider {
   turn(x: number, z: number, most: number): void;
   /** Take the way off a rider who is on the ground: the share of his speed he keeps this step, 0 to stand him still. */
   slow(keep: number): void;
-  /** Turn an air round against something hard: it leaves with this velocity (level space). */
-  rebound(vx: number, vy: number): void;
+  /** Turn an air round against something hard: it leaves with this velocity (level space; `vz` on foot only). A man on
+   * his feet keeps his own steering on top of it, and what is left of it when he lands is his to run off: call `frame`
+   * every step, or it waits for his next jump. */
+  rebound(vx: number, vy: number, vz?: number): void;
   /** Knocked down where he is, not killed: a grind or a lip stall he is on is let go of, the board is thrown and he
-   * tumbles, turning about the play plane's normal at `spin` rad/s (its sign picks the way), the ordinary wipeout's
-   * get-up and grace after it; true if he went down. Nothing while he is already down, dead or immune, or held by a
+   * tumbles, turning about the play plane's normal at `spin` rad/s (its sign picks the way; about level X instead for one
+   * who is knocked toward the lens or away from it), the ordinary wipeout's get-up and grace after it; true if he went down. Nothing while he is already down, dead or immune, or held by a
    * hang, a rope or a wall ride (try again once he is off it). */
-  tumble(spin: number): boolean;
+  tumble(spin: number, axis?: 'x' | 'z'): boolean;
   /** Turn a rider who is standing still on his feet to look this way (level space), by no more than `most` radians in
    * this step. */
   face(x: number, z: number, most?: number): void;
@@ -101,6 +109,7 @@ export interface EncounterRider {
   stomped(): void;
   /** An enemy of the encounter beaten: the ordinary points for it (a stomp's or a spin's). */
   takedown(stomp: boolean): void;
+  /** `'water'` drowns him, splash and all, when there is a sea under him (`BossEncounter.seaAt`). */
   kill(cause: WipeoutCause, origin?: THREE.Vector3): void;
   /** Make this checkpoint (or, with null, the level's spawn) where a death returns the rider, with the
    * rider's own counters banked as reaching it would bank them. Silent: no box is broken. */
@@ -152,6 +161,10 @@ export interface BossEncounter {
   readonly frameQuaternion: THREE.Quaternion;
   /** Index of the checkpoint stop (0 = the spawn) the fight is at: K and L step from here. */
   readonly checkpointStop: number;
+  /** Its own sea: the surface at (x, z), level space, or null where there is none (yet). Deadly to the feet: whoever is a hand
+   * under it drowns, no landing mark is drawn on what lies below it, and a slow walker stops at the brink of it. One who
+   * hangs from a ledge is the encounter's to drown. */
+  seaAt?(x: number, z: number): number | null;
   update(dt: number): void;
   interact(dt: number, rider: EncounterRider): void;
   /** Hit-stop: how much of this frame's time the simulation gets. */

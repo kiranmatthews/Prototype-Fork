@@ -217,6 +217,7 @@ import type { BossEncounter } from './boss/encounter';
 import { TitanEncounter } from './boss/titanEncounter';
 import { UtuEncounter } from './boss/utuEncounter';
 import { GorgonEncounter } from './boss/gorgonEncounter';
+import { TideEncounter } from './boss/tideEncounter';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
 import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix, GREYBOX_SCENERY_COLOUR } from "./jungleAssets";
@@ -1463,9 +1464,10 @@ export interface CustomLevelData {
   /** Source-authored boss, retained by editor copy/export/import. 'titan': the side-on fight on a stage
    * that the titan tilts, lifts and throws (src/boss/titanEncounter.ts). 'gorgon': the chase down a railway
    * after a gorgon's wagon, all of it ground (src/boss/gorgonEncounter.ts). 'utu-boys': the side-on fight on a slab
-   * three bikers drag down a highway (src/boss/utuEncounter.ts). A boss's rounds start at the level's checkpoints,
+   * three bikers drag down a highway (src/boss/utuEncounter.ts). 'king-tide': on foot, from stool to stool, on a sandbar
+   * the tide comes in over (src/boss/tideEncounter.ts). A boss's rounds start at the level's checkpoints,
    * in order. */
-  encounter?: 'titan' | 'gorgon' | 'utu-boys';
+  encounter?: 'titan' | 'gorgon' | 'utu-boys' | 'king-tide';
   /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
@@ -3373,7 +3375,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
   if (source.crateLayoutRevision !== undefined && source.crateLayoutRevision !== 1) return null;
-  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys') return null;
+  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys' && source.encounter !== 'king-tide') return null;
   if (source.atmosphere !== undefined && !validAtmosphere(source.atmosphere)) return null;
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
@@ -5215,9 +5217,9 @@ export class Level {
   private poolWater={heightAt:(x:number,z:number)=>this.swimmingSurfaceAt(x,z)??0};
   private lethalWaterRay=new THREE.Raycaster();
   private lethalWaterHits:THREE.Intersection[]=[];
-  /** Query the actual sloping/curved water triangles, not a world-wide sea plane. */
+  /** Query the actual sloping/curved water triangles, not a world-wide sea plane. (A boss's tide is a plane, and its own.) */
   lethalWaterSurfaceAt(x:number,z:number):number|null {
-    let y:number|null=null;
+    let y:number|null=this.boss?.seaAt?.(x,z)??null;
     for(const {mesh,bounds} of this.lethalWater){
       if(x<bounds.min.x||x>bounds.max.x||z<bounds.min.z||z>bounds.max.z)continue;
       this.lethalWaterRay.ray.origin.set(x,bounds.max.y+1,z);
@@ -6348,6 +6350,7 @@ export class Level {
     if (this.builtFromData?.encounter === 'titan') this.boss = new TitanEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'gorgon') this.boss = new GorgonEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'utu-boys') this.boss = new UtuEncounter(this, this.root);
+    else if (this.builtFromData?.encounter === 'king-tide') this.boss = new TideEncounter(this, this.root, this.builtFromData);
     // Older published Sky Bridge data inherits the native sightline defaults.
     // Explicit atmosphere/material-fog fields can override them; copy/export
     // materializes the effective defaults before assigning a different ID.
@@ -11035,6 +11038,8 @@ export class Level {
   wetsFeet(x: number, y: number, z: number): boolean {
     const pool = this.swimmingSurfaceAt(x,z,y);
     if (pool !== null && pool >= y-.015 && pool < y+1.45) return true;
+    const sea = this.boss?.seaAt?.(x,z) ?? null;
+    if (sea !== null && sea >= y-.015 && sea < y+1.45) return true;
     for (const {mesh,bounds} of this.foleyWater) {
       if (x<bounds.min.x || x>bounds.max.x || z<bounds.min.z || z>bounds.max.z ||
           y>bounds.max.y+.015 || y<bounds.min.y-1.45) continue;

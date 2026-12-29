@@ -1,7 +1,7 @@
 import type { BossCast, BossPlate } from './plate';
 
 export interface Impact {
-  /** In units of one segment. Luke's last one also breaks in thirds. */
+  /** In units of one segment. Luke's last one and King Tide's also break in thirds. */
   pip: number;
   from: number;
   to: number;
@@ -13,6 +13,10 @@ const luke = { grin: 0, wince: 1, weak: 2, out: 3, blink: 4, rage: 5, weakBlink:
 const petra = { shades: 0, rage: 1, weak: 2, stone: 3, shadesHit: 4, hit: 5, tears: 6, panic: 7 };
 const utu = { grin: 0, blink: 1, impact: 2, bruteHit: 3, lash: 4, torch: 5, bruised: 6, exhausted: 7,
   furious: 8, battered: 9, panic: 10, out: 11 };
+// Cells of 448 px, four across and two down. Calm holds for the first round, angry for the second, sore for the third and fury for the last pip.
+// Wince and dazed are put in front of more than one of those, so his crown is cut off by the top of every cell, or drawn
+// as the bare band: a piece that has been knocked off must not be back for a third of a second.
+const tide = { calm: 0, blink: 1, wince: 2, angry: 3, sore: 4, fury: 5, dazed: 6, out: 7 };
 
 function pose(cast: BossCast, hp: number): number {
   if (cast.id === 'utu') {
@@ -30,6 +34,11 @@ function pose(cast: BossCast, hp: number): number {
     if (hp <= 1) return petra.panic;
     return cast.glasses() ? petra.shades : hp <= 4 ? petra.weak : petra.rage;
   }
+  if (cast.id === 'tide') {
+    if (hp <= 0) return tide.out;
+    if (hp <= 1) return tide.fury;
+    return hp <= 4 ? tide.sore : hp <= 7 ? tide.angry : tide.calm;
+  }
   if (hp <= 0) return luke.out;
   if (hp <= 1) return luke.fury;
   return hp <= 3 ? luke.weak : hp <= 6 ? luke.rage : luke.grin;
@@ -46,6 +55,8 @@ function recoil(cast: BossCast, hp: number, cel: number): number {
     if (hp <= 0) return petra.panic; // The last lock is already gone.
     return cel === petra.shades ? petra.shadesHit : cel === petra.rage ? petra.hit : petra.tears;
   }
+  // (from his throne on he comes down on hard things, on his own weight)
+  if (cast.id === 'tide') return hp < 4 ? tide.dazed : tide.wince;
   // Keep his bruises and tooth gaps during the flinch. The last few
   // hits roll his eyes back before he can yell again.
   return hp <= 1 ? luke.dazed : hp <= 3 ? luke.weakBlink : luke.wince;
@@ -67,7 +78,7 @@ export class BossMeter {
   constructor(readonly plate: BossPlate, readonly maxHealth: number, health: number) {
     this.health = health;
     this.restart = plate.restart;
-    this.intro = plate.cast.id === 'utu' && health === maxHealth;
+    this.intro = (plate.cast.id === 'utu' || plate.cast.id === 'tide') && health === maxHealth;
     this.cel = pose(plate.cast, health);
   }
 
@@ -102,6 +113,7 @@ export class BossMeter {
     const { id } = this.plate.cast;
     if (id === 'utu') return this.cel === utu.exhausted || this.cel === utu.battered || this.cel === utu.panic;
     if (id === 'petra') return this.cel === petra.weak || this.cel === petra.panic;
+    if (id === 'tide') return this.cel === tide.sore || this.cel === tide.fury;
     return this.cel === luke.weak || this.cel === luke.fury;
   }
 
@@ -119,6 +131,7 @@ export class BossMeter {
     if (age > .7 && ((phase > 2.21 && phase < 2.34) || (phase > 5 && phase < 5.11))) {
       const { id } = this.plate.cast;
       if (id === 'utu' && this.cel === utu.grin) return utu.blink;
+      if (id === 'tide' && this.cel === tide.calm) return tide.blink;
       if (id === 'luke' && this.cel === luke.grin) return luke.blink;
       if (id === 'luke' && this.cel === luke.weak) return luke.weakBlink;
     }

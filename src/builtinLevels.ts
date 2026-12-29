@@ -40,6 +40,7 @@ import { PUZZLE_LEVELS } from './levels/puzzle-trilogy';
 import { CALDERA_VERT_LEVEL } from './levels/caldera-vert';
 import { UTU_BOYS_LEVEL } from './levels/utu-boys';
 import { RUSTY_RAILS_LEVEL } from './levels/rusty-rails';
+import { KING_TIDE_LEVEL } from './levels/king-tide';
 import { WATERPARK_LEVEL, WATERPARK_ISLAND_OCEAN_LOOK } from "./levels/waterpark";
 import { WATERPARK_CUP_LEVEL } from './levels/waterpark-cup';
 import { BONE_YARD_LEVEL } from "./levels/bone-yard";
@@ -96,6 +97,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'caldera-vert', name: CALDERA_VERT_LEVEL.name, data: CALDERA_VERT_LEVEL },
   { id: 'utu-boys', name: UTU_BOYS_LEVEL.name, data: UTU_BOYS_LEVEL },
   { id: 'rusty-rails', name: RUSTY_RAILS_LEVEL.name, data: RUSTY_RAILS_LEVEL },
+  { id: 'king-tide', name: KING_TIDE_LEVEL.name, data: KING_TIDE_LEVEL },
   {
     id: "codex-lab",
     name: CODEX_LAB_LEVEL.name,

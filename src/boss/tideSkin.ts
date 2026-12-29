@@ -1,0 +1,230 @@
+import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { BoneSet, TIDE_CONTRACT, type JointSpec, type RigPlan } from './tideBones';
+import { SkinBuilder, rigPlan, tideGrey, tidePaint, type RigSpec } from './tideProxy';
+
+// WHAT KING TIDE'S BONES WEAR. Every rig comes in its grey proxy; a modelled skin takes its place by one line in the table
+// below. A skin is hung on the bones BY NAME, with our own inverse binds: whatever a modelling program did to the joints'
+// order, their axes, the units or the way up does not matter, only where the joints are. One that does not fit is refused,
+// says why, and the proxy stays on.
+
+/** The whole switch: a rig's id, and its file under public/. Empty: all of it grey. */
+export const TIDE_SKINS: Readonly<Partial<Record<string, string>>> = {
+  // king: 'enemies/king-tide/king.glb',
+};
+
+const MOVED = .02, TRIANGLES = 30000;
+
+/** What came of trying a file on. */
+export interface SkinReport {
+  ok: boolean;
+  /** Why it cannot be worn; and what is odd about it, but will do. */
+  readonly errors: string[]; readonly warnings: string[];
+  meshes: number; triangles: number;
+  /** Bones the file has not; and bones it has that the rig has not. */
+  readonly missing: string[]; readonly extra: string[];
+}
+/** A mesh of a skin, ready to be bound: whose points are numbered by OUR bones. */
+export interface FittedMesh { readonly name: string; readonly geometry: THREE.BufferGeometry; readonly material: THREE.Material | THREE.Material[]; readonly bind: THREE.Matrix4 }
+
+/** Hangs a skinned file on a rig by the names of its joints. Reads the file; changes nothing in it. */
+export function fitSkin(plan: RigPlan, gltf: Pick<GLTF, 'scene'> & { parser?: GLTF['parser'] }): { report: SkinReport; meshes: FittedMesh[] } {
+  const report: SkinReport = { ok: true, errors: [], warnings: [], meshes: 0, triangles: 0, missing: [], extra: [] }, meshes: FittedMesh[] = [], found: THREE.SkinnedMesh[] = [], seen = new Set<string>(), used = new Set<string>();
+  const wrong = (what: string): void => { report.ok = false; report.errors.push(what); };
+  gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) found.push(o as THREE.SkinnedMesh); });
+  if (!found.length) wrong('there is no skinned mesh in the file');
+  const contract = rootNote(gltf.scene); if (contract !== null && contract < TIDE_CONTRACT) report.warnings.push(`made for contract ${contract}, this is ${TIDE_CONTRACT}: export the bind pose again`);
+  const placeOf = (id: string): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(plan.bind.get(id)!);
+  const known = plan.table.filter(s => s.kind !== 'root').length;
+  for (const src of found) {
+    const label = src.name || 'a mesh', { bones, boneInverses } = src.skeleton, names = bones.map(b => written(b, gltf.parser)), SI = src.geometry.getAttribute('skinIndex'), SW = src.geometry.getAttribute('skinWeight');
+    if (!SI || !SW) { wrong(`${label}: its points have no weights`); continue; }
+    for (const n of names) if (plan.index.has(n)) seen.add(n);
+    // Where each joint stood when the mesh was bound, in the mesh's own space; and the one move, turn and scale that takes those places to ours.
+    const stood = boneInverses.map(m => new THREE.Matrix4().copy(m).invert()), mine = names.map((_n, j) => j).filter(j => plan.index.has(names[j]));
+    if (mine.length < Math.min(6, known)) { wrong(`${label}: only ${mine.length} of its joints have names this rig knows (${names.slice(0, 4).join(', ')} ...)`); continue; }
+    let bind = alike(mine.map(j => plan.bind.get(names[j])!.clone().multiply(boneInverses[j])));
+    if (!bind) {
+      const found = similarity(mine.map(j => new THREE.Vector3().setFromMatrixPosition(stood[j])), mine.map(j => placeOf(names[j])), 1 / stood[mine[0]].getMaxScaleOnAxis()); bind = found.matrix;
+      if (!found.sure) report.warnings.push(`${label}: its joints lie in a line, and their axes were changed: look whether it is the right way round`);
+    }
+    const at = stood.map(m => new THREE.Vector3().setFromMatrixPosition(m).applyMatrix4(bind)), carries = new Set<number>();
+    for (let i = 0; i < SI.count; i++) for (let k = 0; k < 4; k++) if (SW.getComponent(i, k) > 1e-4) carries.add(SI.getComponent(i, k));
+    const moved = mine.map(j => ({ n: names[j], d: at[j].distanceTo(placeOf(names[j])), j })).filter(m => m.d > MOVED && carries.has(m.j)).sort((a, b) => b.d - a.d);
+    if (moved.length) wrong(`${label}: ${moved.length} joint${moved.length > 1 ? 's' : ''} moved from the bind pose: ${moved.slice(0, 4).map(m => `${m.n} by ${(m.d * 100).toFixed(1)} cm`).join(', ')}`);
+    const near = (j: number, is: (id: string) => boolean): JointSpec | undefined => plan.table.find(s => (s.kind === 'bone' || s.kind === 'vol') && !names.includes(s.id) && is(s.id) && placeOf(s.id).distanceTo(at[j]) < MOVED);
+    // Every joint of the file to one of ours. One of the artist's own rides on whatever of ours it hangs from.
+    const to = names.map((n, j) => {
+      const own = plan.index.get(n); if (own !== undefined) { if (carries.has(j)) used.add(n); return own; }
+      if (!carries.has(j)) return 0;
+      const like = near(j, s => plain(s) === plain(n)) ?? near(j, () => true);
+      if (like) { wrong(`${label}: ${n} looks like ${like.id}, renamed`); return plan.index.get(like.id)!; }
+      let up = bones[j].parent; while (up && !plan.index.has(written(up, gltf.parser))) up = up.parent;
+      if (!up) { wrong(`${label}: ${n} carries skin and hangs from nothing this rig has`); return 0; }
+      const host = written(up, gltf.parser); if (!report.extra.includes(n)) { report.extra.push(n); report.warnings.push(`${n} is not one of ours: it rides on ${host}`); }
+      return plan.index.get(host)!;
+    });
+    const J = new Uint16Array(SI.count * 4), W = new Float32Array(SI.count * 4); let loose = 0;
+    for (let i = 0; i < SI.count; i++) {
+      let sum = 0; for (let k = 0; k < 4; k++) sum += SW.getComponent(i, k);
+      if (sum < .5) { loose++; W[i * 4] = 1; continue; }
+      for (let k = 0; k < 4; k++) { J[i * 4 + k] = to[SI.getComponent(i, k)]; W[i * 4 + k] = SW.getComponent(i, k) / sum; }
+    }
+    if (loose) wrong(`${label}: ${loose} point${loose > 1 ? 's have' : ' has'} no weights`);
+    if (src.geometry.getAttribute('skinWeight_1') ?? src.geometry.getAttribute('weights_1')) report.warnings.push(`${label}: more than four bones on a point; the rest are left out`);
+    const geometry = src.geometry.clone(); geometry.setAttribute('skinIndex', new THREE.BufferAttribute(J, 4)); geometry.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
+    report.meshes++; report.triangles += (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
+    meshes.push({ name: label, geometry, material: src.material, bind });
+  }
+  if (report.triangles > TRIANGLES) wrong(`${report.triangles} triangles: ${TRIANGLES} is the most a model may have`);
+  if (found.length) for (const s of plan.table) if (s.kind === 'bone' || s.kind === 'vol') { if (!seen.has(s.id)) report.missing.push(s.id); }
+  if (report.missing.length) report.warnings.push(`not in the file: ${report.missing.join(', ')}`);
+  const idle = plan.table.filter(s => s.kind === 'vol' && seen.has(s.id) && !used.has(s.id)).map(s => s.id);
+  if (idle.length) report.warnings.push(`nothing is painted to ${idle.join(', ')}: it will not squash there`);
+  if (!report.ok) { for (const m of meshes) m.geometry.dispose(); meshes.length = 0; }
+  return { report, meshes };
+}
+
+/** A joint's name as the file has it: three takes the dots out, and adds a number to one it has met before. */
+function written(o: THREE.Object3D, parser?: GLTF['parser']): string {
+  const node = parser?.associations.get(o)?.nodes, name = (node === undefined ? undefined : (parser!.json as { nodes?: { name?: string }[] }).nodes?.[node]?.name) ?? o.name;
+  return name.replace(/^.*[:|]/, '');
+}
+/** `Jaw.001` and `jaw` are the same word. */
+const plain = (n: string): string => n.toLowerCase().replace(/[._-]?\d{3}$/, '').replace(/\W|_/g, '');
+function rootNote(scene: THREE.Object3D): number | null { let n: number | null = null; scene.traverse(o => { if (typeof o.userData.contract === 'number') n = o.userData.contract; }); return n; }
+
+/** The one matrix all of these are, or null if they are not the same: a file whose joints still have our axes says outright where its mesh stood. */
+function alike(all: readonly THREE.Matrix4[]): THREE.Matrix4 | null {
+  const a = all[0].elements; for (const m of all) for (let i = 0; i < 16; i++) if (Math.abs(m.elements[i] - a[i]) > 2e-4 * Math.max(1, Math.abs(a[i]))) return null;
+  return all[0].clone();
+}
+
+/** The turn, the one scale and the move that take the points `a` nearest to `b` (Horn's quaternions). Points in a line leave the turn about it open, and are not `sure`: the least one is
+ * taken. Points all in one place say nothing of the scale either: that is `scale`. */
+export function similarity(a: readonly THREE.Vector3[], b: readonly THREE.Vector3[], scale = 1): { matrix: THREE.Matrix4; sure: boolean } {
+  const n = a.length, middle = (l: readonly THREE.Vector3[]): THREE.Vector3 => l.reduce((s, v) => s.add(v), new THREE.Vector3()).divideScalar(n), ma = middle(a), mb = middle(b), p = a.map(v => v.clone().sub(ma)), q = b.map(v => v.clone().sub(mb));
+  const S = Array.from({ length: 3 }, () => [0, 0, 0]); let va = 0, vb = 0;
+  p.forEach((u, i) => { const w = q[i].toArray(), t = u.toArray(); va += u.lengthSq(); vb += w[0] ** 2 + w[1] ** 2 + w[2] ** 2; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) S[r][c] += t[r] * w[c]; });
+  const turn = new THREE.Quaternion(), one = va < 1e-12 || vb < 1e-12; if (!one) scale = Math.sqrt(vb / va);
+  const far = p.reduce((m, v, i) => v.lengthSq() > p[m].lengthSq() ? i : m, 0), line = p[far].clone().normalize();
+  const spread = p.reduce((m, v) => Math.max(m, new THREE.Vector3().crossVectors(v, line).length()), 0), sure = !one && spread > .01 * p[far].length();
+  if (one) turn.identity();
+  else if (!sure) turn.setFromUnitVectors(line, q[far].clone().normalize());
+  else {
+    const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = S, best = mostOf([[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, yy - xx - zz, yz + zy], [xy - yx, zx + xz, yz + zy, zz - xx - yy]]);
+    turn.set(best[1], best[2], best[3], best[0]).normalize();
+  }
+  return { matrix: new THREE.Matrix4().compose(mb.sub(ma.applyQuaternion(turn).multiplyScalar(scale)), turn, new THREE.Vector3(scale, scale, scale)), sure };
+}
+/** The eigenvector of a symmetric 4 x 4 with the greatest value (Jacobi's rotations). */
+function mostOf(m: number[][]): number[] {
+  const e = m.map((_r, i) => m.map((_c, j) => Number(i === j)));
+  for (let sweep = 0; sweep < 24; sweep++) for (let p = 0; p < 3; p++) for (let q = p + 1; q < 4; q++) {
+    if (Math.abs(m[p][q]) < 1e-15) continue;
+    const th = (m[q][q] - m[p][p]) / (2 * m[p][q]), t = (th < 0 ? -1 : 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+    for (let k = 0; k < 4; k++) { const a = m[k][p], b = m[k][q]; m[k][p] = c * a - s * b; m[k][q] = s * a + c * b; }
+    for (let k = 0; k < 4; k++) { const a = m[p][k], b = m[q][k]; m[p][k] = c * a - s * b; m[q][k] = s * a + c * b; const u = e[k][p], v = e[k][q]; e[k][p] = c * u - s * v; e[k][q] = s * u + c * v; }
+  }
+  const top = m.reduce((a, r, i) => r[i] > m[a][a] ? i : a, 0); return e.map(r => r[top]);
+}
+
+// ---- what is shared between two of a kind, and freed with the last of them
+
+class Shared<T> {
+  private readonly held = new Map<unknown, { what: T; users: number }>();
+  constructor(private readonly free: (what: T) => void) {}
+  take(key: unknown, make: () => T): T { let h = this.held.get(key); if (!h) this.held.set(key, h = { what: make(), users: 0 }); h.users++; return h.what; }
+  drop(key: unknown): void { const h = this.held.get(key); if (h && --h.users <= 0) { this.held.delete(key); this.free(h.what); } }
+}
+const proxies = new Shared<THREE.BufferGeometry>(g => g.dispose());
+const files = new Shared<Promise<{ gltf: GLTF; report: SkinReport; meshes: FittedMesh[] }>>(load => void load.then(strip, () => { /* nothing came of it */ }));
+function strip({ gltf, meshes }: { gltf: Pick<GLTF, 'scene'>; meshes: FittedMesh[] }): void {
+  for (const m of meshes) m.geometry.dispose();
+  gltf.scene.traverse(o => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; mesh.geometry.dispose(); for (const m of [mesh.material].flat()) { for (const t of Object.values(m)) if (t instanceof THREE.Texture) t.dispose(); m.dispose(); } });
+}
+
+/** Read a skin's bytes. */
+export async function readSkin(bytes: ArrayBuffer): Promise<GLTF> { return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, ''); }
+
+/** What one rig wears: the proxy from the first moment, a skin once it has loaded and fits. Nobody who poses the bones has to know which. */
+export class SkinSlot {
+  /** Settles when it wears what it is going to. It never fails: a bad skin is a warning and the proxy. */
+  readonly ready: Promise<void>;
+  /** Lights up whatever is worn: rgb, and how much of it (w). */
+  readonly flash = new THREE.Vector4(1, 1, 1, 0);
+  report: SkinReport | null = null;
+  private readonly grey: THREE.MeshLambertMaterial;
+  private readonly proxy: THREE.SkinnedMesh;
+  private readonly painted: THREE.Material[] = [];
+  private worn: THREE.SkinnedMesh[] = [];
+  private own: { gltf: Pick<GLTF, 'scene'>; meshes: FittedMesh[] } | null = null;
+  private gone = false;
+
+  constructor(readonly spec: RigSpec, readonly set: BoneSet, private readonly url = TIDE_SKINS[spec.id]) {
+    this.grey = tideGrey(this.flash); this.grey.name = `${spec.id}_grey`;
+    this.proxy = this.hang(`${spec.id}_proxy`, proxies.take(spec, () => greyBody(spec).geometry()), this.grey, new THREE.Matrix4());
+    this.ready = url ? this.fetch(url) : Promise.resolve();
+  }
+
+  /** Is it a modelled skin it has on? */
+  get dressed(): boolean { return this.worn.length > 0; }
+  /** Everything that is drawn of it now. */
+  get meshes(): readonly THREE.SkinnedMesh[] { return this.dressed ? this.worn : [this.proxy]; }
+
+  private async fetch(url: string): Promise<void> {
+    try {
+      const file = await files.take(url, async () => { const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${import.meta.env.BASE_URL}${url}`); return { gltf, ...fitSkin(this.set.plan, gltf) }; });
+      if (this.gone) return;
+      this.report = file.report; if (file.report.ok) this.put(file.meshes); else console.warn(`King Tide: ${url} does not fit ${this.spec.id}: ${file.report.errors.join('; ')}`);
+    } catch (error) {
+      const said = String(error instanceof Error ? error.message : error);
+      if (!this.gone) console.warn(`King Tide: ${url}: ${/draco/i.test(said) ? 'export it without Draco compression' : said}`);
+    }
+  }
+
+  /** Try a skin on that somebody has at hand. The proxy stays if it does not fit. */
+  wear(gltf: GLTF): SkinReport {
+    const { report, meshes } = fitSkin(this.set.plan, gltf); this.report = report;
+    if (report.ok) { this.bare(); this.own = { gltf, meshes }; this.put(meshes); }
+    return report;
+  }
+  private put(meshes: readonly FittedMesh[]): void {
+    this.undress();
+    this.worn = meshes.map(m => {
+      const paint = [m.material].flat().map(material => { const own = tidePaint(material.clone(), this.flash); this.painted.push(own); return own; });
+      return this.hang(`${this.spec.id}_skin`, m.geometry, Array.isArray(m.material) ? paint : paint[0], m.bind);
+    });
+    this.proxy.visible = false;
+  }
+  /** Back into the grey. */
+  bare(): void { this.undress(); if (this.own) strip(this.own); this.own = null; this.proxy.visible = true; }
+  private undress(): void { for (const m of this.worn) m.removeFromParent(); this.worn = []; for (const m of this.painted) m.dispose(); this.painted.length = 0; }
+
+  private hang(name: string, geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], bind: THREE.Matrix4): THREE.SkinnedMesh {
+    const mesh = new THREE.SkinnedMesh(geometry, material); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.visualOnly = true;
+    // (three measures a skinned mesh once, in whatever pose it happens to be)
+    mesh.frustumCulled = false; this.set.object.add(mesh); mesh.bind(this.set.skeleton, bind); return mesh;
+  }
+
+  dispose(): void {
+    this.gone = true; this.bare(); this.proxy.removeFromParent(); this.grey.dispose(); proxies.drop(this.spec);
+    if (this.url) files.drop(this.url);
+  }
+}
+
+/** A rig's grey body, for whoever wants to count it. */
+export function greyBody(spec: RigSpec): SkinBuilder { const build = new SkinBuilder(spec.joints, spec.size); spec.proxy(build); return build; }
+
+/** A rig's bind pose as a GLB to model a skin on: its bones and sockets, and the proxy hung on them. */
+export async function exportRig(spec: RigSpec): Promise<ArrayBuffer> {
+  const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+  const set = new BoneSet(rigPlan(spec)), material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0 }), mesh = new THREE.SkinnedMesh(greyBody(spec).geometry(), material);
+  // (nothing here may share its name with a bone: a loader would rename the bone)
+  set.object.name = `${spec.id}_rig`; mesh.name = `${spec.id}_proxy`; material.name = `${spec.id}_grey`; set.object.userData = { rig: spec.id, contract: TIDE_CONTRACT, units: 'metres' };
+  try {
+    set.object.add(mesh); set.object.updateMatrixWorld(true); mesh.bind(set.skeleton, new THREE.Matrix4());
+    return await new GLTFExporter().parseAsync(set.object, { binary: true, onlyVisible: false }) as ArrayBuffer;
+  } finally { mesh.geometry.dispose(); material.dispose(); set.dispose(); }
+}
