@@ -22529,3 +22529,41 @@ a rider with 39 boxes before the split.
 
 The [ride guide](TRIBAL_RUN_GREYBOX.md) includes checkpoint numbers
 and tests for turning early or late, coasting and doubling back.
+
+## 2026-12-29 — Hogsworth Harbour (Grey Box), over the roof ridges
+
+**About 32 minutes from the brief to the first uninterrupted ride to the gate.**
+The six districts keep their turning camera lane. The fog follows the descent,
+leaving the chimneys and the tops of neighbouring houses above it. Copper marks
+the actual convex creases in the pitched roofs. Red marks the takeoffs.
+
+The first dormer teaches the grind between two chimney pots. At the market,
+the left ridge curls over the gardens. The middle route breaks through the
+skylight and drops into the basin. Regatta Row bends three roofs into a single
+143 m spine. Jump left near its end to reach the Storm Parlour. The next
+choice is between carving the folded fish market and climbing the right roof
+to the crystal inside the lighthouse. Six shutters fold away in pairs at the
+sail loft. The last cross pitch carries speed into the clock face. A final
+dormer lines up the Nitro switch with the box gem at the gate.
+
+The harbour and its tests use the independent greybox. The campaign course,
+the Storm Parlour layout and the shared movement settings are unchanged.
+Earlier monochrome browser edits move to a separate level on load.
+
+The focused rides in `tools/hogsworth-harbour-greybox/play.mjs` finished the
+lower route without grinding in 1:41.83 and the high route with 16 grinds and
+the crystal in 1:48.45. The keyboard ride banked all nine checkpoints in
+1:43.42. The watch read 1:23.95. The collection run broke all three panes,
+banked 86 harbour boxes and 43 bonus boxes and picked up both the crystal and
+the gem. All nine restarts reached the next checkpoint or finish from rest.
+Five falls included misses before and after the lighthouse pickup.
+
+The high route reached the results screen in Chromium at 1600 × 900, MAX,
+with all nine checkpoints, the crystal and no console errors. That ride
+exposed a climb at walking speed. Easing the final pair of roof profiles
+raised the speed through the dial from 5 to about 22 m/s in the fixed-step
+test. The last grind after a shutter restart now leaves the ridge at 15 m/s.
+
+The final browser recording ran for 6,507 fixed steps. Playback matched the
+rider's position, speed, state, checkpoints and pickups at all 226 samples
+and reached results with two broken panes, the crystal and no deaths.
