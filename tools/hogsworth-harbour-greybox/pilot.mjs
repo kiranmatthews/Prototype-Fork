@@ -560,6 +560,7 @@ export function harbourRider(
     ...(arcade ? [509.8, 973] : [617]),
     ...(lantern ? [1292.5] : [1362.42, 1454.7]),
     ...(boxes ? [315, 775.2, 975, 1930.5, 2048.9] : []),
+    ...(boxes && !bonus ? [1191.5] : []),
   ];
   nodes.sort(([a], [b]) => a - b);
   function target(s) {
@@ -614,6 +615,12 @@ export function harbourRider(
       if (alt && s >= 1051 && s < 1056) moveX = 1;
       if (bonus && s >= 1141 && s < 1146) moveX = -1;
       if (arcade && s >= 1896 && s < 1901) moveX = 1;
+    }
+    // The bonus return lines up the keeper’s parcels. On a continuous ride,
+    // brush checkpoint five on the right and carve up the bank to reach them.
+    if (boxes && !bonus && s >= 1182 && s < 1192) {
+      moveX = 1;
+      moveY = 0.32;
     }
     // Test eight-way steering with four-tick key holds. On a grind only
     // the two balance directions and neutral are available.

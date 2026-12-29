@@ -23161,8 +23161,14 @@ from the collector's harbour time.
 | Canopy and lighthouse | 1:48.43 | 18 | 102 |
 | Outside sail and clock bypass | 1:46.58 | 9 | 78 |
 | Eight-way keys | 1:44.22 | 13 | 111 |
+| Cargo, skipping the bonus room | 1:45.00 | 13 | 191 |
 | Collector with the crystal and box gem | 1:46.30 | 13 | 191 |
 | Time trial, watch reading 42.23 s | 1:42.72 | 0 | 76 |
+
+The continuous cargo ride clips the right edge of checkpoint five, turns
+up the bank and spins through the five lighthouse parcels. This clears
+all the harbour boxes and takes the crystal. The gem still needs the
+Storm Parlour as well.
 
 All nine restarts from rest and five falls passed, including falls on
 either side of the crystal. Eight jump timings from the greenhouse ridge
@@ -23173,7 +23179,10 @@ outlines.
 
 The level checks, saved-edit tests, build and release size check passed.
 Chromium at 1600 × 900 MAX selected the greybox through the menu, fell
-off the first checkpoint roof and returned to it. The high ride reached
-the results screen with 102 boxes and the crystal. All 222 samples from
-its 6,506 recorded input frames matched on replay, including the board
-state, crate count, checkpoints and breakable glass.
+off the first checkpoint roof and returned to it. The high ride finished
+with 102 boxes and the crystal. The outside ride took 80 boxes and
+passed behind the clock. The continuous cargo ride took all 191 harbour
+boxes, broke all three panes and collected the crystal. All three reached
+the results screen without a death or console error. All 655 samples from
+19,204 recorded input frames matched on replay, including the board state,
+crate count, checkpoints and breakable glass.

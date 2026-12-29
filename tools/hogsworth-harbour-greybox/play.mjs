@@ -1,4 +1,5 @@
-// node tools/hogsworth-harbour-greybox/play.mjs low|high|outer|keys|boxes|trial|recovery|restarts
+// node tools/hogsworth-harbour-greybox/play.mjs low|high|outer|keys|boxes|cargo|trial|recovery|restarts
+// "boxes" includes the Storm Parlour. "cargo" collects the harbour in a single continuous ride.
 // The full rides use ordinary inputs from the playable spawn. Only the recovery
 // checks set up checkpoint starts. Read the editable level through its picker.
 import assert from 'node:assert/strict';
@@ -9,11 +10,12 @@ import { harbourRider } from './pilot.mjs';
 
 const mode = process.argv[2] ?? 'low';
 assert(
-  ['low', 'high', 'outer', 'keys', 'boxes', 'trial', 'recovery', 'restarts'].includes(mode),
+  ['low', 'high', 'outer', 'keys', 'boxes', 'cargo', 'trial', 'recovery', 'restarts'].includes(mode),
   'Unknown route ' + mode,
 );
 const id = 'hogsworth-harbour-greybox';
-const boxes = mode === 'boxes',
+const withBonus = mode === 'boxes',
+  boxes = withBonus || mode === 'cargo',
   trial = mode === 'trial',
   high = mode === 'high',
   outer = mode === 'outer';
@@ -47,7 +49,7 @@ await withSkateRuntime(
       arcade: high,
       lantern: high || boxes,
       boxes,
-      bonus: boxes,
+      bonus: withBonus,
       trial,
       grind: high || boxes || outer || mode === 'keys',
       keys: mode === 'keys',
@@ -79,7 +81,7 @@ await withSkateRuntime(
     // Mirror the room transition in main.ts. Bank only the boxes actually
     // cleared by the Storm Parlour input route.
     function parlour() {
-      assert(boxes && !bonusFrames && course.allowsBonus && !course.bonusRoundCompleted, where());
+      assert(withBonus && !bonusFrames && course.allowsBonus && !course.bonusRoundCompleted, where());
       p.bankFlyingFruit();
       const bank = p.captureRunState(),
         fruit = p.captureIdleFruit(),
@@ -278,9 +280,9 @@ await withSkateRuntime(
           .map(c => Math.round(drive.locate(c.mesh.position.toArray()).s));
         assert.deepEqual(missed, [], 'Switches or boxes left at ' + missed.join(', ') + ' m');
         assert.equal(p.cratesBroken, course.totalCrates - course.bonusCrateTotal);
-        assert.equal(p.bonusCrates, course.bonusCrateTotal);
+        assert.equal(p.bonusCrates, withBonus ? course.bonusCrateTotal : 0);
       }
-      assert.equal(p.gemEarned, boxes, 'Box gem at the finish pad');
+      assert.equal(p.gemEarned, withBonus, 'Box gem at the finish pad');
       console.log(
         'PASS',
         mode,
