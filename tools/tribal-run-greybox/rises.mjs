@@ -7,16 +7,16 @@ import { trigger, frame, roundel, piece, ink, plum, bark, cedar, clay, flax, jad
 export function falls(c, line) {
   const high = (s, u) =>
     c.y(s) +
-    smooth((s - 2091) / 20) * smooth((2192 - s) / 15) * (0.07 * Math.max(0, u - 4.5) ** 2 + 0.03 * Math.max(0, -u - 4) ** 2);
+    smooth((s - 2191) / 20) * smooth((2292 - s) / 15) * (0.07 * Math.max(0, u - 4.5) ** 2 + 0.03 * Math.max(0, -u - 4) ** 2);
   const width = s =>
     sample(
       [
-        [2087, 9], [2110, 9.75], [2125, 8.5], [2141, 10.5], [2159, 9], [2180, 8],
+        [2187, 9], [2210, 9.75], [2225, 8.5], [2241, 10.5], [2259, 9], [2280, 8],
       ],
       s,
     );
-  c.road('Wind up the falls', 2087, 2192, 18, { y: high, cols: 9, edge: s => [-width(s), width(s)], sideColor: enamel });
-  for (const [i, s] of [2100, 2143].entries()) {
+  c.road('Wind up the falls', 2187, 2292, 18, { y: high, cols: 9, edge: s => [-width(s), width(s)], sideColor: enamel });
+  for (const [i, s] of [2200, 2243].entries()) {
     c.object('speedpad', i ? 'Second jet' : 'First jet', s, 0, c.y(s) + 0.07, {
       s: [14, 0.14, 4.6],
       yaw: c.yaw(s),
@@ -24,7 +24,7 @@ export function falls(c, line) {
       cycle: 0.52,
       boards: true,
     });
-    const altar = i ? 2164 : 2123,
+    const altar = i ? 2264 : 2223,
       sign = i ? 1 : -1;
     const f = frame(c, altar, sign * 10.55);
     c.slab('Fire altar', altar - 2.4, altar + 2.4, 4, c.y(altar), sign * 10.55, C.dark, 5);
@@ -48,19 +48,19 @@ export function falls(c, line) {
     }
     piece(c, altar, b);
   }
-  c.fruitAt('Thread the jets', 2103, 2187, 5, line);
+  c.fruitAt('Thread the jets', 2203, 2287, 5, line);
   for (const e of [-1, 1]) {
     const edge = s => e * (width(s) - 0.42);
     c.paint(
       'Up the spillway',
-      range(2087, 2192, 1.32).map(s => [s, edge(s)]),
+      range(2187, 2292, 1.32).map(s => [s, edge(s)]),
       0.46,
       C.red,
       { y: high, lift: 0.08 },
     );
   }
-  c.slab('Twin bars', 2192, 2228, 16, 11);
-  c.check(2199, 'Change trains');
+  c.slab('Twin bars', 2292, 2328, 16, 11);
+  c.check(2299, 'Change trains');
 }
 
 // Lit teeth frame the far lip. From above they part and the wet lower
@@ -104,12 +104,12 @@ export function throats(c, line) {
     });
   shore(
     'First tongue',
-    2324,
-    2344,
+    2424,
+    2444,
     () => 11,
-    s => 8 - 1.5 * smooth((s - 2324) / 20),
+    s => 8 - 1.5 * smooth((s - 2424) / 20),
   );
-  for (const [i, s] of [2351, 2403].entries()) {
+  for (const [i, s] of [2451, 2503].entries()) {
     const y0 = i ? 20.2 : 11,
       y = i ? 18.6 : 9.45,
       y1 = i ? 30.4 : 20.2;
@@ -118,7 +118,7 @@ export function throats(c, line) {
     c.drum(i ? 'The answer' : 'The call', s, y, 7.15, i ? 31.5 : 30, { u, amp: 0.2 });
     c.fruitAt('Step into the sky', s - 18, s - 5, 3.7, line, 1, y0);
     c.fruitAt('Find the next jaw', s + 2, s + 14, 3.6, u, q => 1.18 + (y1 - y + 1.5) * (1 - ((q - s - 11) / 11) ** 2), y);
-    const end = i ? 2432 : 2396;
+    const end = i ? 2532 : 2496;
     shore(
       i ? 'The upper jaw' : 'The lower jaw',
       s + 7.15,
@@ -128,7 +128,7 @@ export function throats(c, line) {
     );
     mouth(c, s + 14, u, y1);
   }
-  c.stack(2383, line(2383), 2, 'Cut across');
-  c.foe('spiker', 'Guard the second tongue', 2387, line(2387), { range: 0.55, terrainSupports: true });
-  c.stack(2429, line(2429), 3, 'Arrive over the mouth');
+  c.stack(2483, line(2483), 2, 'Cut across');
+  c.foe('spiker', 'Guard the second tongue', 2487, line(2487), { range: 0.55, terrainSupports: true });
+  c.stack(2529, line(2529), 3, 'Arrive over the mouth');
 }

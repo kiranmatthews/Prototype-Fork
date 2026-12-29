@@ -113,15 +113,29 @@ export function grounds(c) {
   diving(c, -106, -124, 19, 73, 1);
   diving(c, 68, -197, 19, 52, -1);
   const tank = new Body('Gallery under the drop');
-  tank.box([-18, 44, 155], [58, 14, 177], 0, old);
-  tank.box([-18, 52, 97], [30, 26, 122], 0, P.deep);
+  tank.box([-18, 20, 155], [58, 62, 177], 0, old);
+  tank.box([-18, 47, 97], [30, 20, 122], 0, P.deep);
   tank.box([-18, 112, 201], [42, 28, 27], 0, P.deep);
   tank.box([-18, 95, 201], [42, 6, 27], 0, P.rust);
-  tank.box([-18, 74, 201], [42, 42, 27], 0, P.metal);
-  for (const e of [-1, 1])
-    for (let i = 0; i < 6; i++) {
-      tank.box([-18 + e * 20.7, 62 + i * 11, 201], [1.1, 2, 28], 0, P.blue);
+  // Span the drained pool. The two outer bents stand beyond the
+  // coping, clear of a rider carving back under the high dive.
+  for (const z of [159, 224]) {
+    tank.box([-18, 91, z], [65, 2.2, 4], 0, P.rust);
+    for (const e of [-1, 1]) {
+      tank.box([-18 + e * 31, 40, z], [2.6, 102, 3.6], 0, P.metal);
+      tank.box([-18 + e * 31, -6, z], [4, 10, 5], 0, old);
     }
+  }
+  for (const e of [-1, 1]) {
+    tank.box([-18 + e * 18, 93, 191], [3, 2.3, 69], 0, P.deep);
+    tank.box([-18 + e * 7, 126, 196], [2, 3.6, 85], 0, P.metal);
+    for (const z of [160, 224]) {
+      tank.box([-18 + e * 18, 109, z], [2, 32, 2], 0, P.metal);
+      tank.box([-18 + e * 12, 124, z], [16, 2, 3], 0, P.blue);
+    }
+    for (let i = 0; i < 3; i++)
+      tank.box([-18 + e * 20.7, 95 + i * 11, 201], [1.1, 2, 28], 0, P.blue);
+  }
   const housing = tank.emit({ scenerySolid: false });
   for (const part of housing) part.p = part.p.map((v, i) => n2(v + c.openingOffset[i]));
   c.put(housing);

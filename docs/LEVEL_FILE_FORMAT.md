@@ -418,7 +418,24 @@ parts it would refuse.
 
 `downhill` makes a level's course a road that is ridden at speed ([LOW_ROAD.md](LOW_ROAD.md)). The road is read from the level's own ordered `camnode`s, which must run along its middle on its surface. At least three are required, not counting nodes that carry a camera view. `halfWidth` (1.5–20 m) is the distance from the middle to where the riding surface ends. Optional `forgiving: [until, gone]` names two metres along the road: a tuck held through a bend is forgiven up to the first, less and less after it, and not at all from the second. Optional `traffic` is a list of at most 64 meetings, each placed by `at`, the metre where the rider meets it: `{kind: "cart", at, way: "up" | "down", speed, lane?}` with a `speed` of at most 25 m/s, `{kind: "stones", at, from: 1 | -1}` and `{kind: "cones", at, side: 1 | -1, length}` with a `length` of 10–200 m. Sides are 1 for the right of a rider going down and -1 for the left. Carts keep to the right as they drive. They steer round roadworks, stones that have come down, every `crate` or `checkpoint` on the road and any `rail` that comes in over it, so leave 2.6 m of asphalt free beside each. Where a thing leaves room for only one cart at a time (roadworks, stones, a `crate` less than 2.3 m from the middle that a cart cannot pass in its own lane), one waits for the other: keep 80 m of free road between two such places, and 130 m where `halfWidth` is over 5, or both may wait for good. Where carts drive both ways, do not set crates on both sides within 30 m of each other, unless they stand 3.1 m or more from the middle. Optional `earth` (`#rrggbb`) is the colour of the stones that come down and of the dust; the ground itself is not painted by it, so give it the colour the ground has there. The level is filmed by [the road's own camera](../src/downhill/camera.ts), and its other camera fields have no effect, except a camera view (`cameraView`), which still takes the shot inside its volume. The clock stops at the `gate`'s distance down the road, across the asphalt and 20 m of the ground on either side. Then he slides to a stand, up to 30 m farther on, or some 70 m after the longest jump over the line, and the run is over: leave 80 m of clear road behind the gate. A level without the field is ridden exactly as before.
 
+A downhill lane node can set `w` to the **full** riding width in metres (3–40).
+The width interpolates between nodes. An omitted width uses twice `halfWidth`.
+Keep each node at the height of its road so landings on stacked roads pick the correct leg.
+
+The following `downhill` settings also apply to campaign courses.
+
+| Field | Effect |
+| --- | --- |
+| `surface` | Pavement by default. Use `"dirt"` for gravel and dust or `"cloud"` for mist without tyre marks or grit. |
+| `manuals` | Set to `true` to allow up/down flicks for manuals at speed. |
+| `fatalEdges` | Set to `true` for roads with no shoulder. Rolling off costs an attempt. The finish spans only the road and excludes active falls. |
+| `freeSkate` | Up to 32 rectangles in the form `[minX, minZ, maxX, maxZ]`. Inside one, the regular board and course camera take over at the rider's current speed. Place the boundaries on straight, supported ground. A fall or finish in progress runs to completion. |
+
 ### Playable water
+
+### Lava that rises
+
+A mesh with `lethal: true`, `solid: false` and `burns: true` is a sheet of lava. It burns a player whose feet are more than 12 cm under its surface, whatever floor lies between, and needs no water style. A `cue` with `from` may bring it up, along or round a bend: draw it where it ends. The highest sheet over a player counts, so keep its outline clear of anything he may still stand on, ride or fly over below its last height. Leave no checkpoint between the trigger and that height, because a restart there finds the sheet at its end. The game checks the sheet on every step of play. Run `node tools/test-rising-lava.mjs` after a change to it.
 
 For a swimming pool, give a non-solid, non-lethal mesh the material style `water` or `jungle-stream` and a `swimDepth` of 2–100 metres. The water triangles define the shoreline.
 

@@ -80,20 +80,16 @@ export function legacyContactReplay(): boolean { return legacyContact || legacyS
 
 // A missed ladder in an old take must stay a miss. Air catches, carrying
 // a board and moving sideways all change where the next input is read.
-let legacyLadders = false;
-let spinIntoLadders = false;
-let requireHeldUp = false;
-let oldNetJump = false;
-export function setLegacyLadderReplay(value: boolean, spin = value, heldUp = spin, netKick = heldUp): void {
-  legacyLadders = value;
-  spinIntoLadders = spin;
-  requireHeldUp = heldUp;
-  oldNetJump = netKick;
-}
-export function legacyLadderReplay(): boolean { return legacyLadders || legacyContactReplay(); }
+export const LADDER_POLICY = 5;
+export type LadderPolicy = 1 | 2 | 3 | 4 | 5;
+let ladders: 0 | LadderPolicy = LADDER_POLICY;
+export function setLadderReplayPolicy(version: 0 | LadderPolicy): void { ladders = version; }
+export function setLegacyLadderReplay(value: boolean): void { ladders = value ? 0 : LADDER_POLICY; }
+export function legacyLadderReplay(): boolean { return ladders === 0 || legacyContactReplay(); }
 // First-generation air catches still allowed Up to start a bare board
 // spin. That changes the landing if the rider steers away from the bar.
-export function ladderReachEnabled(): boolean { return !spinIntoLadders && !legacyLadderReplay(); }
-export function ladderHopEnabled(): boolean { return !requireHeldUp && ladderReachEnabled(); }
+export function ladderReachEnabled(): boolean { return ladders >= 2 && !legacyLadderReplay(); }
+export function ladderHopEnabled(): boolean { return ladders >= 3 && ladderReachEnabled(); }
 // Through V3, Up held a foot jump against the web and kicked a rider away from it.
-export function netVaultEnabled(): boolean { return !oldNetJump && ladderReachEnabled(); }
+export function netVaultEnabled(): boolean { return ladders >= 4 && ladderReachEnabled(); }
+export function screenNetVaultEnabled(): boolean { return ladders >= 5 && netVaultEnabled(); }

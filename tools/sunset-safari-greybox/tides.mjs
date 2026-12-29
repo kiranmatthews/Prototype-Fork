@@ -1,10 +1,10 @@
-// Dedicated fixed-step checks for the five pools. Run with play.mjs --tides.
+// Dedicated fixed-step checks for the pools. Run with play.mjs --tides.
 import assert from 'node:assert/strict';
 import { BufferGeometry, EdgesGeometry, Float32BufferAttribute, Matrix4, Raycaster, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { driver } from './driver.mjs';
 import { bearing } from './kit.mjs';
-import { checkpoints, floodSkates, route } from './ride.mjs';
+import { checkpoints, floodSkates, route, stepOff } from './ride.mjs';
 
 // Trace the perimeter of each flat water mesh against the collision
 // geometry. Every pool has one low notch leading into the river.
@@ -88,6 +88,30 @@ function sceneryProbe(components) {
     'Scenery through crate at ' + c.mesh.position.toArray().join(', '));
 }
 
+// Only count exposed wood in swimming depth. Check each stop at
+// low tide and the two quiet pools, which don't have moving crates.
+function checkPoolBoxes(level, components) {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  const pools = components.filter(c => c.swimDepth);
+  assert.equal(pools.length, 11);
+  for (const pool of pools) {
+    const low = pool.p[1] + pool.vertices[1];
+    const wood = components.filter(c => c.t === 'crate' && c.kind === 'wood' && !c.outline &&
+      c.drift?.pool === pool.tide?.id && Math.abs(c.p[1] + .29 - low) < .01);
+    assert(wood.length, 'No wooden crate afloat at low water in ' + pool.nm);
+    for (const c of wood) {
+      const [x, , z] = c.p;
+      for (const [dx, dz] of [[0, 0], ...(c.drift?.stops ?? [])]) {
+        const height = level.swimmingSurfaceAt(x + dx, z + dz);
+        ray.ray.origin.set(x + dx, low + 14, z + dz);
+        const floor = level.raycastGround(ray)[0]?.point.y;
+        assert(height !== null && height >= low - .01 && floor < low - 1.75,
+          'Wood out of swimming depth in ' + pool.nm);
+      }
+    }
+  }
+}
+
 function cycle(level, tide, dt, point, checkScenery) {
   level.reset(true);
   const { low, high, travel, rise, current, start } = tide.spec;
@@ -129,7 +153,7 @@ function cycle(level, tide, dt, point, checkScenery) {
         assert(c.mesh.position.distanceTo(sample) < 1e-5, 'Wrong stop in layout ' + layout);
         ground.ray.origin.set(sample.x, bottom + rise + 4, sample.z);
         const bank = level.raycastGround(ground)[0]?.point.y;
-        assert(c.nitro ? bank < bottom - .28 : Math.abs(c.box.min.y - bank) < .05,
+        assert(c.box.min.y < bottom ? bank < bottom - .28 : Math.abs(c.box.min.y - bank) < .05,
           'Bad landing in pool ' + tide.spec.id + ', layout ' + layout);
       }
     }
@@ -162,9 +186,10 @@ export function testTides(level, p, dt, play, normalize, camera) {
   const plan = bearing(), data = level.captureData(), { components } = data;
   const water = components.filter(c => c.tide), crates = components.filter(c => c.drift);
   const pool = id => level.tides.find(t => t.spec.id === id);
-  assert.equal(water.length, 5);
-  assert.equal(crates.length, 18);
-  assert.equal(level.tides.length, 5);
+  assert.equal(water.length, 9);
+  assert.equal(crates.length, 37);
+  assert.equal(level.tides.length, water.length);
+  checkPoolBoxes(level, components);
   checkBanks(level, water);
   checkClearance(level.tides, components.filter(c => c.t === 'mover'));
   // Test the same strict importer used for edits, on a small subset.
@@ -182,7 +207,7 @@ export function testTides(level, p, dt, play, normalize, camera) {
     test.components[0].tide.channels[key] = bad;
     assert.equal(normalize(test), null, 'Accepted invalid ' + key);
   }
-  const stations = {1:55, 2:1192, 3:1432, 4:310, 5:972};
+  const stations = {1:55, 2:1192, 3:1432, 4:310, 5:972, 6:501, 7:747, 8:1717, 9:1300};
   const checkScenery = sceneryProbe(components);
   for (const c of level.crates) if (c.bang || c.nitroBang) checkScenery(c);
   for (const t of level.tides) cycle(level, t, dt, plan.world(stations[t.spec.id], 0), checkScenery);
@@ -208,8 +233,15 @@ export function testTides(level, p, dt, play, normalize, camera) {
   // A steep face can look like a ramp but leave the swimmer underneath.
   for (const [n, id, s, u, end, aim] of [
     [3, 4, 313.8, -1.4, 325, 1.4],
+    [5, 6, 507.5, -9.4, 520.75, -9.1],
+    [6, 7, 751.25, -7.45, 762.35, -6.3],
+    [9, 5, 963.2, -3.2, 969.45, -3.9],
+    [9, 5, 963.2, -9.25, 969.45, -9.5],
+    [12, 9, 1299, 2.6, 1312, 2.15],
+    [12, 9, 1335, 1.9, 1348, 1.5],
     [13, 3, 1438.4, -8.5, 1446.1, -8.7],
     [13, 3, 1440, 1.9, 1452, 2.65],
+    [16, 8, 1720, -.35, 1734.1, -.2],
   ]) {
     restart(n);
     const tide = pool(id), [x, z] = plan.world(s, u);
@@ -222,7 +254,7 @@ export function testTides(level, p, dt, play, normalize, camera) {
     const pilot = driver(p, level, {line: [[s, u], [end, aim]]}, s);
     let wet = false;
     function* climb() {
-      for (let i = 0; i < 210; i++) {
+      for (let i = 0; i < Math.floor(tide.spec.low / dt); i++) {
         wet ||= p.swimming;
         const t = pilot.record();
         if (t.s >= end) return;
@@ -233,20 +265,38 @@ export function testTides(level, p, dt, play, normalize, camera) {
     assert(wet && p.grounded && pilot.record().s >= end && tide.bounds.max.y === tide.lowY,
       'No way out at low water from ' + s);
   }
+  // Prove both exits from the opening grind with the same steering.
+  // The later brake should come to rest on the bank, outside the old
+  // edge. Finish on foot and still collect both checkpoints.
+  p.respawn(level, true);
+  const ankle = driver(p, level, stepOff);
+  let stopped = false;
+  function* dismount() {
+    for (let i = 0; i < 1050 && !level.checkpoints[1].active; i++) {
+      const track = ankle.record();
+      if (p.grounded && !p.freeSkate && track.s > 90 && track.u > 8 && p.speed < 1) stopped = true;
+      yield ankle.next(track);
+    }
+  }
+  play(level, dismount());
+  assert(stopped && !p.freeSkate && level.checkpoints[0].active && level.checkpoints[1].active,
+    'Could not brake on the bank and cross the stamping feet on foot');
   for (const line of floodSkates) {
     restart(line.start);
-    const pilot = driver(p, level, line, checkpoints[line.start - 1]);
-    const cp = level.checkpoints[line.start];
+    const pilot = driver(p, level, line, checkpoints[line.start - 1] ?? 0);
+    const targets = level.checkpoints.slice(line.start, line.end ?? line.start + 1);
     let board = false;
     function* skate() {
-      for (let i = 0; i < 450 && !cp.active; i++) {
+      for (let i = 0; i < 450 * targets.length && !targets.at(-1).active; i++) {
+        const track = pilot.record();
         board ||= p.freeSkate;
-        assert(!p.swimming && (!board || p.freeSkate), 'Lost the dry board line');
-        yield pilot.next(pilot.record());
+        assert(!p.swimming && (!board || p.freeSkate), 'Lost the dry board line at ' + track.s);
+        if (track.s >= 1338 && track.s < 1356) assert(p.speed > 10, 'Lost speed coming off the raft');
+        yield pilot.next(track);
       }
     }
     play(level, skate());
-    assert(board && cp.active, 'Missed the board exit at ' + line.start);
+    assert(board && targets.every(cp => cp.active), 'Missed a board checkpoint after ' + line.start);
   }
   // Light the fuse on the bar and check both the explosion centre and
   // the neighbouring crates after the flood has moved the lit box.
@@ -260,7 +310,8 @@ export function testTides(level, p, dt, play, normalize, camera) {
   assert(fuse.afloat && !fuse.alive && fuse.mesh.position.distanceTo(start) > 4);
   assert(level.explosions.some(e => e.center.distanceTo(fuse.mesh.position) < .001), 'Blast left the moving TNT');
   for (let i = 0; i < .5 / dt; i++) level.update(dt);
-  assert(lock.crates.every(c => !c.alive), 'The powder train broke up');
+  assert(lock.crates.filter(c => c.homeY > lock.lowY + 1).every(c => !c.alive), 'The powder train broke up');
+  assert.equal(lock.crates.filter(c => c.alive).length, 2, 'The fuse cleared the upstream swim');
 
   // Reach the jet and all its boxes from each landing. Three seconds
   // late on the first bar, the blast can still trip the switch in motion.
@@ -271,12 +322,13 @@ export function testTides(level, p, dt, play, normalize, camera) {
     restart(9);
     const path = route(10, 10, true, .52);
     if (layout === 1) {
-      path.line.splice(0, 4, [963.8,-5.9], [967,-6.5], [971.4,-9.6], [973.4,-9.4], [975.2,-1.7], [978,-.8]);
-      path.jumps[0] = [968.1,8];
+      path.line.splice(1, 6, [960,-6.3], [963,-8.25], [966.8,-9.7], [971.4,-9.3],
+        [973.4,-9.4], [975.2,-1.7], [978,-.8]);
+      path.jumps[0] = [968.9,7];
       path.mute = path.pause = [];
-      path.spin.unshift([973,976]);
+      path.spin.splice(2, 0, [973,976]);
     } else if (layout === 2) {
-      path.line.splice(1, 2, [969,-3.4], [973,-3.4]);
+      path.line.splice(1, 5, [960,-5.65], [963,-5.55], [966,-4.25], [969,-3.4], [973,-3.4]);
     }
     const pilot = driver(p, level, path, checkpoints[8]);
     let lit = false, drifting = false;
@@ -294,13 +346,13 @@ export function testTides(level, p, dt, play, normalize, camera) {
       }
     }
     play(level, powder());
-    assert(lit && (layout !== 0 || drifting) && level.checkpoints[9].active && p.cratesBroken === 11,
+    assert(lit && (layout !== 0 || drifting) && level.checkpoints[9].active && p.cratesBroken === 13,
       'Missed the powder cache in layout ' + layout);
   }
 
   // Probe the same two distances from each lip at the crest. A swimmer
   // who starts fighting outside the funnel must be able to gain ground.
-  for (const [n, id] of [[0,1], [3,4], [9,5], [11,2], [13,3]]) for (const escape of [false, true]) {
+  for (const [n, id] of [[0,1], [3,4], [5,6], [6,7], [9,5], [11,2], [12,9], [13,3], [16,8]]) for (const escape of [false, true]) {
     restart(n);
     const tide = pool(id), { outlet, normal } = tide.flow;
     const edge = new Vector3(outlet.x, tide.lowY + tide.spec.rise, outlet.y);
@@ -368,7 +420,8 @@ export function testTides(level, p, dt, play, normalize, camera) {
     }
   }
   play(level, afterFlood());
-  const driftwood = pool(3).crates.filter(c => !c.nitro);
+  const driftwood = pool(3).crates.filter(c => !c.nitro && c.homeY > pool(3).lowY + 1);
+  assert.equal(pool(3).crates.filter(c => !c.nitro && c.alive).length, 2, 'Eddy boxes left the water');
   assert(level.checkpoints[13].active && driftwood.length === 3 && driftwood.every(c => !c.alive),
     'The second layout cannot be collected along the rim');
 
@@ -380,7 +433,7 @@ export function testTides(level, p, dt, play, normalize, camera) {
   play(level, toSwitch());
   const clear = () => level.crates.every(c => !c.nitro || !c.alive);
   assert(level.checkpoints[11].active && clear(), 'Missed the green switch');
-  assert.equal(p.cratesBroken, 14);
+  assert.equal(p.cratesBroken, 16);
   p.respawn(level);
   assert(clear(), 'Checkpoint restored the floating charges');
 
@@ -399,10 +452,12 @@ export function testTides(level, p, dt, play, normalize, camera) {
     restart(11);
     const moves = lane === 'left' ? { jumps: [1197.05, 1199.2], spin: [[1198.6, 1201]] } :
       { jumps: lane === 'right' ? [1164] : [] };
-    const pilot = driver(p, level, { line, ...moves }, checkpoints[10]);
+    // The switchback into the pool starts the clock just beyond
+    // the checkpoint. Wait on the dry snout with the flood in view.
+    const pause = [[1160, lane === 'near' ? 168 : 105]];
+    const pilot = driver(p, level, { line, ...moves, pause }, checkpoints[10]);
     let swimming = false;
     function* channel() {
-      for (let i = 0; i < (lane === 'near' ? 174 : 105); i++) yield {};
       for (let i = 0; i < 1250 && !level.checkpoints[11].active; i++) {
         swimming = p.swimming;
         yield pilot.next(pilot.record());
@@ -414,5 +469,5 @@ export function testTides(level, p, dt, play, normalize, camera) {
     if (lane === 'left') assert(level.checkpoints[11].active && clear(), 'Swim to the switch blocked');
     if (lane === 'right') assert(level.checkpoints[11].active && !hit, 'Outside swim lane blocked');
   }
-  console.log('PASS five spillways, three layouts per pool, swimming, washout, drifting TNT, Nitro hit and escape, switch, collision and checkpoint state');
+  console.log('PASS opening brake and skate routes, wood in all eleven pools, nine spillways, three layouts per pool, swimming, washout, drifting TNT, Nitro hit and escape, switch, collision and checkpoint state');
 }

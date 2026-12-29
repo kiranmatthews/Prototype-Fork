@@ -46,6 +46,9 @@ export function islet(c, s, u, bottom, top, w, d, kind = 'leaves', turn = 0) {
     bush(b, f.at(dx, -0.18, dz), (0.07 + 0.1 * hash(u, i, s)) * r, 'b' + s + '-' + i, pick(leaf, i, s));
   }
   if (kind === 'house') {
+    // The buttress falls away on one shoulder. Seat the flat porch on
+    // a plinth so the far corner has support in a low, side-on view.
+    f.box(b, 0, -1.9, 0, w * 0.57, 3.02, d * 0.59, pick(base, s, u), { taper: 1.21 });
     const size = Math.min(1.6, Math.min(w / 13, d / 13)),
       color = pick([flax, '#df9257', '#edad74'], s, u);
     prop(

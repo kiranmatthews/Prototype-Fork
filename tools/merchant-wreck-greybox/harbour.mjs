@@ -3,20 +3,14 @@ import { wreck } from './wreck.mjs';
 // Each is a drawing in the editor. None of these shapes can carry a rider.
 import { caves } from './cavern.mjs';
 import { stern, sweep, portPoint } from './chart.mjs';
-import { Body, C, leg, range, group, weights, components } from './dockyard.mjs';
+import { Body, C, leg, beam, range, group, weights, components } from './dockyard.mjs';
 import { hash, pick, lerp } from '../ripcord-river-greybox/kit.mjs';
 
 import { tide, wet, stone, chalk } from './shoal.mjs';
-import { strand, islands } from './island.mjs';
+import { strand, lagoon, islands } from './island.mjs';
 
 const salt = '#ecddbd', tile = '#9f5949', wall = '#b58c6f';
 const pair = [-1, 1];
-
-function beam(b, a, z, w, color) {
-  const [x, y, h] = z.map((v, i) => v - a[i]);
-  b.box(a.map((v, i) => (v + z[i]) / 2), [Math.hypot(x, y, h), w, w],
-    Math.atan2(-h, x) * 180 / Math.PI, color, { roll: Math.atan2(y, Math.hypot(x, h)) * 180 / Math.PI });
-}
 
 // Pale ripples sit on top of a continuous blue sea. Give the edges of piers
 // a shallower band so a change of height still reads against the same water.
@@ -83,6 +77,7 @@ export function harbour() {
   water(d);
   strand(d);
   caves(d);
+  lagoon(d);
   broadside(d);
   interior(leg('hold'));
   const transom=components.length;

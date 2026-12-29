@@ -48,6 +48,7 @@ function centerX(s: number) {
   return a[1] + (b[1] - a[1]) * smooth((s - a[0]) / (b[0] - a[0]));
 }
 const fork = (s: number) => s > 258 && s < 374 ? 8 * Math.sin(Math.PI * (s - 258) / 116) ** 2 : 0;
+export { fork as slipstream2Fork };
 export function slipstream2Height(s: number) {
   let y = summit - 27.2 * s / SLIPSTREAM_2_END;
   for (const g of SLIPSTREAM_2_GAPS) {

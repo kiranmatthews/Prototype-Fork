@@ -47,9 +47,9 @@ export function boomerang(c) {
   bulbs(c, 1418, 1430, top, upper, true);
   bulbs(c, 1434, 1480, back);
   pop(c, 1414);
-  // Missing the second catch can knock the board away. Get back up
-  // to the speed of the low line before the red release marks.
-  c.pad('Spare board under the crown', 1445, 6, 23, { len: 3 });
+  // A missed catch can knock the board away. Keep the boost under
+  // the rider until the push-off finishes, just short of the red marks.
+  c.pad('Board boost under the crown', 1446.5, 6, 23, { len: 6 });
   for (const s of [1449.8, 1451, 1452.2]) c.stripe(s, 6, P.red, { thick: 0.67 });
   c.row('Battery leak · ollie or take the high wire', 1458, 0, 2, 66, { top: 'nitro' });
   c.trail('Drive under the crown', 1426, 1450, 0, { ds: 4 });

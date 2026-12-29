@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import type { CustomComponent, CustomLevelData } from '../level';
 import { SAVED_SLIPSTREAM_LEVEL } from './skystream-source';
 import { SKY_BRIDGE_LEVEL } from './sky-bridge';
+import { finishChequers } from './finish-chequers';
 import { createLoopMeshData, sampleLoop, type LoopShape } from '../loopRide';
 
 type P = [number, number, number];
 const C: CustomComponent[] = [];
 const lane: P[] = [];
+const widths = new Map<P, number>();
 const IVORY = '#fff9e9';
 const add = (c: CustomComponent) => C.push(c);
 const round = (n: number) => Math.round(n * 1e5) / 1e5;
@@ -46,6 +48,9 @@ for (const original of SAVED_SLIPSTREAM_LEVEL.components) {
 // The old lane extended beyond its gate. Keep it up to the new connection.
 lane.pop();
 lane.push([0, .2, -866]);
+// Match the wide courts. Between them the inherited ribbon has 5.6 m of
+// flat on either side and a 3 m radius bank swept through 53° (8 m total).
+for (const p of lane) if (p[2] >= -4 || p[2] <= -816) widths.set(p, 22);
 
 interface RoutePart { name: string; points: P[]; width: number; group: number; }
 export const SKYSTREAM_PARTS: RoutePart[] = [];
@@ -65,7 +70,11 @@ function route(name: string, points: P[], group: number, width = 6.2, roll = 0) 
   roadCurves.set(name, curve);
   const n = Math.ceil(curve.getLength() / 5);
   const samples = Array.from({ length: n + 1 }, (_, i) => tuple(curve.getPointAt(i / n)));
-  for (const p of samples) if (!lane.length || new THREE.Vector3(...p).distanceTo(new THREE.Vector3(...lane[lane.length - 1])) > .1) lane.push(p);
+  const fullWidth = 2 * (width + 2.4 * Math.sin(48 * Math.PI / 180));
+  for (const p of samples) if (!lane.length || new THREE.Vector3(...p).distanceTo(new THREE.Vector3(...lane[lane.length - 1])) > .1) {
+    lane.push(p);
+    widths.set(p, fullWidth);
+  }
   SKYSTREAM_PARTS.push({ name, points: samples, width, group });
   return points[points.length - 1];
 }
@@ -159,9 +168,20 @@ route('Aureole runout', [[164,-414,-1952],[164,-414,-1990],[164,-414,-2012],[164
 SKYSTREAM_GAPS.push({name:'Last flight',takeoff:[164,-412,-2030],landing:[164,-422,-2050]});
 route('Last flight catch',[[164,-422,-2050],[164,-425,-2080],[148,-430,-2110],[132,-432,-2128]],7,8);
 export const SKYSTREAM_FINISH: P = [132,-432,-2160];
-add({t:'platform',p:[132,-433,-2146],s:[26,2,66],grp:7,nm:'Cloud sanctuary finish court'});
-lane.push([132,-432,-2146],[132,-432,-2176]);
-add({t:'gate',p:SKYSTREAM_FINISH,grp:7});
+// Room behind the line for the downhill finish slide.
+add({t:'platform',p:[132,-433,-2178],s:[26,2,130],grp:7,nm:'Cloud sanctuary finish court'});
+for (const z of [-2146, -2160, -2240]) {
+  const p: P = [132, -432, z];
+  lane.push(p);
+  widths.set(p, 26);
+}
+add({t:'gate',p:SKYSTREAM_FINISH,w:26,invisible:true,grp:7});
+// A final half-ring frames the entire court without painting the cloud or
+// putting a raised pad in the middle of the finish slide.
+add(finishChequers(SKYSTREAM_FINISH,7,40,(across,row)=>{
+  const a=across*Math.PI/2;
+  return [(15.5+.84*row)*Math.sin(a),(7.6+.84*row)*Math.cos(a)-.6,0];
+}));
 
 const partPoint = (name: string, t: number): P => { const p = SKYSTREAM_PARTS.find(part => part.name === name)!.points; return [...p[Math.round((p.length - 1) * t)]]; };
 export const SKYSTREAM_CHECKPOINTS: P[] = [[0, .2, -854], partPoint('Broken constellation launch', .3), partPoint('Falling feather switchbacks', .13), [80, -225, -1640], [164, -414, -1994]];
@@ -217,11 +237,20 @@ for (const part of SKYSTREAM_PARTS) {
 }
 // Fruit marks actual input-only edge-jump flights, including the final cut
 // across Sanctuary Leap. The lower exits are ordinary grindable road.
-const shortcutLines: {entry:P;exit:P;aim:P;trail:P[]}[] = [{"entry":[-11.3,-15.16,-976.03],"exit":[25.04,-49.78,-1001.52],"aim":[0,-49,-984],"trail":[[-4.28,-10.99,-980.96],[3.05,-11.51,-986.1],[10.38,-17.96,-991.24],[17.71,-30.81,-996.38]]},{"entry":[78.76,-65.75,-1160.73],"exit":[41.29,-107.34,-1189.61],"aim":[72,-104,-1166],"trail":[[71.27,-61.86,-1166.5],[63.77,-63.39,-1172.28],[56.28,-71.6,-1178.06],[48.79,-86.75,-1183.83]]},{"entry":[-113.3,-126.99,-1385.62],"exit":[-112.1,-167.51,-1430.28],"aim":[-116,-162,-1380],"trail":[[-113.06,-121.68,-1394.42],[-112.83,-122.26,-1403.21],[-112.58,-130.27,-1412.35],[-112.34,-145.64,-1421.15]]},{"entry":[61.0,-191.12,-1598.51],"exit":[85.75,-225,-1634.98],"aim":[68,-221,-1609],"trail":[[65.95,-186.72,-1605.81],[70.9,-187.29,-1613.1],[75.85,-193.8,-1620.39],[80.8,-206.71,-1627.68]]}];
+const shortcutLines: {entry:P;exit:P;aim:P;trail:P[]}[] = [
+  { entry:[-20.07,-14.14,-976.46], exit:[17.55,-50.13,-1003.31], aim:[25.04,-49.78,-1001.52],
+    trail:[[-12.55,-10.24,-981.83],[-5.03,-11.15,-987.2],[2.5,-18.09,-992.57],[10.03,-31.43,-997.94]] },
+  { entry:[89.81,-64.53,-1159.71], exit:[50.92,-108.2,-1187.4], aim:[41.29,-107.34,-1189.61],
+    trail:[[81.97,-61.28,-1165.29],[74.13,-63.3,-1170.87],[66.6,-71.6,-1176.23],[58.76,-87.04,-1181.82]] },
+  { entry:[-126.24,-125.66,-1374.95], exit:[-121.66,-165.73,-1423.1], aim:[-112.1,-167.51,-1430.28],
+    trail:[[-125.31,-121.22,-1384.8],[-124.4,-122.3,-1394.28],[-123.5,-129.95,-1403.76],[-122.6,-144.55,-1413.24]] },
+  { entry:[51.7,-190.24,-1595.46], exit:[75.68,-225,-1634.96], aim:[85.75,-225,-1634.98],
+    trail:[[56.49,-186.07,-1603.35],[61.29,-186.71,-1611.25],[66.08,-193.32,-1619.15],[70.88,-206.33,-1627.05]] },
+];
 shortcutLines.forEach((line,i)=>Object.assign(SKYSTREAM_SHORTCUTS[i],line,{drop:line.entry[1]-line.exit[1]}));
 for (const cut of SKYSTREAM_SHORTCUTS) for(const p of cut.trail)
   add({t:'wumpa',p:[p[0],p[1]+.9,p[2]],grp:8});
-for(const p of lane)add({t:'camnode',p});
+for(const p of lane)add({t:'camnode',p,w:widths.get(p)});
 
 for (let i=0;i<C.length;i++) {
   let c=C[i];
@@ -238,6 +267,11 @@ for (let i=0;i<C.length;i++) {
 
 export const SKYSTREAM_LEVEL: CustomLevelData = {
   v:1,name:'The Skystream',spawn:[-SAVED_SLIPSTREAM_LEVEL.spawn[0],SAVED_SLIPSTREAM_LEVEL.spawn[1],SAVED_SLIPSTREAM_LEVEL.spawn[2]],
+  alwaysSkate:true,startWarpPad:false,
+  // Hand off just past the summit checkpoint. The gravity dive and all three
+  // rings keep their pressure and camera until the straight runout.
+  downhill:{halfWidth:8,surface:'cloud',earth:'#daf5ff',manuals:true,fatalEdges:true,forgiving:[190,430],
+    freeSkate:[[-20,-1980,240,-1643]]},
   killY:-530,fallRecoveryDrop:24,sky:'clouds',keepPlayFog:true,jungleDepthFade:false,hugeDropBail:false,ledgeGrabs:false,
   cameraAirLift:.65,cameraLookAhead:13,
   atmosphere:{...SKY_BRIDGE_LEVEL.atmosphere!,fogNear:90,fogFar:440,fogColor:'#eef4f6',drawDistance:680,sunDirection:[-.34,.38,-.86],ambientIntensity:.85,sunIntensity:2.1},relicTime:180,medalTimes:{gold:180,silver:210,bronze:250},

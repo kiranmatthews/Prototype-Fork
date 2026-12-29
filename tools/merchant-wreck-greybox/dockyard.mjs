@@ -25,6 +25,12 @@ export function group(id, nm, parent) {
   return id;
 }
 
+export function beam(b, a, z, w, color) {
+  const [x, y, h] = z.map((v, i) => v - a[i]);
+  b.box(a.map((v, i) => (v + z[i]) / 2), [Math.hypot(x, y, h), w, w],
+    Math.atan2(-h, x) * 180 / Math.PI, color, { roll: Math.atan2(y, Math.hypot(x, h)) * 180 / Math.PI });
+}
+
 export function leg(which, origin = [STERN, -BOW]) {
   const side = which === 'hold', out = which === 'escape';
   const point = (s, u = 0, y = 0) => side ? [s, y, -BOW + u] : [(out ? origin[0] : 0) + u, y, (out ? origin[1] : 0) - s];

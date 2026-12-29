@@ -167,12 +167,7 @@ function drains(c) {
   const grp = c.circuit('Last rail · light the tunnel');
   // Keep the metal box off the centre of the grind. An intentional
   // spin from the rail can hit it, then the first prizes light up.
-  const bracket = new Body('Live rail · switch pedestal');
-  const f = frame(c, 2022, -5.25, height(2022));
-  f.box(bracket, 0, -0.15, 0, 1.74, 0.3, 1.74, P.gold);
-  f.box(bracket, 0, -2.1, 0, 0.38, 3.8, 0.38, P.rust);
-  dress(c, bracket);
-  c.thing('crate', 'Light the tunnel', 2022, -5.25, height(2022), { grp, kind: 'bang' });
+  c.railSwitch('Light the tunnel', 2022, -3.6, height(2022), grp);
   c.foe('railRider', 'Spin above the spillway', 2047, -3.6, {
     y: height(2047),
     range: 0,
