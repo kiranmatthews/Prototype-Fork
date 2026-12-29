@@ -78,9 +78,7 @@ export class PlainBlockBatch {
   private readonly size = new THREE.Vector3();
   private disposed = false;
 
-  /** `skip` names blocks that something else redraws, such as the see-through ledges over a ladder. */
-  constructor(private readonly owner: THREE.Object3D, components: readonly CustomComponent[],
-      skip: (block: THREE.Mesh) => boolean = () => false) {
+  constructor(private readonly owner: THREE.Object3D, components: readonly CustomComponent[]) {
     this.root.name = 'Batched plain blocks';
     this.root.userData.assetBatchRoot = true;
     this.root.userData.editorGhost = true;
@@ -95,7 +93,7 @@ export class PlainBlockBatch {
       if (!component || (component.t !== 'platform' && component.t !== 'wall') || component.tex !== 'solid' ||
         Object.keys(component).some(key => !PLAIN.has(key))) continue;
       if (!block.visible || !block.matrixAutoUpdate || block.boundingSphere || block.customDepthMaterial ||
-        block.customDistanceMaterial || has(block, 'onBeforeRender') || skip(block)) continue;
+        block.customDistanceMaterial || has(block, 'onBeforeRender')) continue;
       const look = lookOf(block.material), size = look && sizeOf(block.geometry, this.cube);
       if (!look || !size || uses.get(block.material as THREE.Material) !== 1) continue;
       const { noShadow, castShadow, receiveShadow } = block.userData;

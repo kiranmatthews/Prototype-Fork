@@ -1,4 +1,4 @@
-import { Body, C, shade } from './dockyard.mjs';
+import { Body, C, beam, shade } from './dockyard.mjs';
 
 // Simple timber sections. None of the binding, ironwork or paint adds another contact.
 export function stack(d, name, a, b, u, w, y, h) {
@@ -23,57 +23,97 @@ export function lintel(d, s, y, w, h, name) {
   d.body(frame);
 }
 
-// A survivor of the rockfall is wedged high in a seam. Later a
-// rotted spar folds into the reef. Both breaks are physical, both are
-// open before the rider reaches takeoff, even on the quicker line.
-export function reefBreak(d, name, start, impact, y, length, mast = false) {
-  if (mast) {
-    const stump=new Body(name+' · sheared heel');
-    const pole=new Body(name+' · broken topmast');
-    const pivot=d.point(impact,22,y);
-    stump.drum(d.point(impact,22,-8),3.6,1.61,y+8,8,C.oak);
-    pole.drum(pivot,1.66,1.1,32.4,8,C.plank);
-    pole.drum(d.point(impact,22,y+25.81),1.4,1.38,5.64,8,C.oak);
-    for(const h of [1,5,18,23,26.9,30.86])
-      pole.drum(d.point(impact,22,y+h),1.83-h*.012,1.84-h*.012,.78,8,C.brass);
-    for (const e of [-1,1]) {
-      d.block(pole,impact-2.82,impact+2.82,22+e*2.12,4.38,y+23.4,y+24.27,C.hull);
-      d.block(stump,impact-3,impact+3,22+e*2.5,1.48,-8,y+1.61,C.hull,0,{roll:e*11});
-    }
-    d.body(stump);
-    d.body(pole,{cue:d.cue(start,{delay:.08,shake:.08,seconds:1.28,gone:true,dust:.7,
-      to:{turn:119,pivot,axis:[0,0,1],move:[0,-21.35,0]}})});
-  } else {
-    const vault=new Body(name+' · hanging seam');
-    vault.drum(d.point(impact,-9,y+32.74),4.93,16.88,72,7,'#224158',{dx:-13});
-    for(const [u,h] of [[-15,25],[-19,31],[-24,39],[-6,41],[-1,57]])
-      vault.drum(d.point(impact,u,y+h),.52,8.8,108-h,5,'#2e5365',{dx:-7,dz:u*.26});
-    const rock=new Body(name+' · falling stone');
-    rock.drum(d.point(impact,-6,y+18.5),.41,5.24,14.47,7,'#6c9498',{dx:-3.1});
-    rock.drum(d.point(impact,-8.82,y+29.64),4.06,5.57,2.43,7,'#adc8b6');
-    rock.drum(d.point(impact,-11,y+22.2),.8,3.7,10.8,6,'#47787e',{dx:1.22});
-    d.body(vault);
-    d.body(rock,{cue:d.cue(start,{delay:.12,shake:.12,seconds:1.385,gone:true,dust:1,
-      to:{move:[17.73,-54.8,0]}})});
-  }
-  const boards = new Body(name + ' · break');
-  for (let j = -3; j <= 3; j++) d.block(boards, impact - length / 2 + .03, impact + length / 2 - .03,
-    2.2 * j, 2.15, y - .8, y, j % 2 ? C.plank : C.oak);
-  d.body(boards, { solid: true, edges: true, cue: d.cue(start, { burst: 14, delay: .97, dust: 5, quake: .22 }) });
+// The gust that squares the mainyard reaches a pair of torn headsails.
+// They pivot into the wind on the surviving stumps, exposing open water
+// and the two fruit arcs. Both stay out in the lagoon after the passage.
+export function makeWay(d) {
+  for(const e of [-1,1]) {
+    const left=e<0, x=e*(left?15:13), z=left?-405:-410;
+    const h=left?20.6:16.7, w=left?15.8:11.6;
+    const pivot=[x,h,z], top=[x,h+9,z];
+    const root=new Body('Headsail · foot of the mast');
+    root.drum([x,-9,z],1.72,.64,h+20,8,C.oak);
+    for(const y of [1,2.5,h-1,h+1,h+8]) root.drum([x,y,z],1.24,1.23,.56,7,C.brass);
+    root.drum([x,-4.12,z],4.6,4.3,.13,8,'#48b8b8');
+    for(const j of [0,1,2])beam(root,top,[x+e*(10+j*2),-6,z+7-j*9],.21,C.tar);
+    d.body(root);
 
-  for (const sign of [-1, 1]) {
-    const spray = new Body(name + ' · wake');
-    for (let i = 0; i < 9; i++) {
-      const t = impact + ((i * 5) % 9 - 4) * length / 9;
-      const u = sign * (8.6 + .78 * i), top = y + 3 + (7 * i) % 6 - i * .17;
-      d.block(spray, t - .72, t + .72, u, 1.66, -9, top, i % 2 ? C.water : '#48bdd4');
-      d.block(spray, t - .76, t + .76, u, 1.73, top, top + 1.25, C.foam);
-      d.block(spray, t - .37, t + .37, u, .79, top + 2, top + 2.86, C.light, 0, { roll: i * 32 });
+    const cloth=new Body('Headsail · '+(left?'port':'starboard'));
+    const point=(f,q=0)=>[x-e*w*f, h-f*(left?7:3.6)-q, z+q*.14];
+    beam(cloth,pivot,point(1),.62,C.hull);
+    beam(cloth,top,point(.95),.22,C.tar);
+    beam(cloth,top,point(.52),.16,C.tar);
+    for (const t of [.18,.75,.86])beam(cloth,point(t),point(t+.04),.76,C.brass);
+    // Leave an irregular V of open air between the remnants. Small
+    // gaps in the hem let the rider read the empty channel from afar.
+    const lengths=left?[13,14,11,13,9,4,7,5,2,3]:[12,10,8,4,7,3,5,2,3,1];
+    for(const [i,len] of lengths.entries()){
+      const f=i/10, g=f+.098;
+      cloth.quad(point(f),point(g),point(g,len*.69),point(f,len),
+        i===1||i===6?'#b73338':i%2?C.pier:C.light);
     }
-    d.body(spray, { cue: d.cue(start, { delay: 1.09, to: { move: [sign * 7, -25, 2],
-      turn: -sign*38, axis: [0,0,1], pivot: d.point(impact, sign*10, -3) },
-      hidden: true, gone: true, seconds: 1.55, dust: 0 }) });
+    for(const i of [3,5,8])beam(cloth,point((i+1)/10),point((i+1)/10,lengths[i]+1.6),.16,C.tar);
+    d.body(cloth,{doubleSided:true,cue:d.cue(left?342:349,{
+      seconds:left?1.84:1.51,ease:'slide',to:{turn:-e*86,pivot,axis:[0,1,0]},
+    })});
   }
+}
+
+// One broken section of deck is still carried by its yard and four
+// slings. The last sweep is a landing, not another obstruction. A player
+// can watch the deck swing into the bite in the reef during the first air.
+export function flyingDeck(d) {
+  const pivot=[12.2,23,-487.4];
+  const motion=d.cue(399,{seconds:1.91,ease:'slide',
+    from:{turn:88,pivot,axis:[0,1,0]}});
+  const mast=new Body('Flying deck · heel');
+  mast.drum([12.2,-9,-487.4],2.45,.82,46.6,9,C.oak);
+  mast.drum([12.2,-4.07,-487.4],5.8,5.55,.1,9,'#48b8b8');
+  for(const y of [1.1,4,5.2,19.5,21,24,32,34])
+    mast.drum([12.2,y,-487.4],1.8-y*.013,1.8-y*.013,.68,9,C.brass);
+  for (const s of [469,475,501,512])beam(mast,[12.2,34,-487.4],[30,-5,-s],.28,C.tar);
+  d.body(mast);
+
+  // Keep the tongue on the port-to-starboard diagonal. A single plank
+  // collider carries both routes, with no catches between the painted boards.
+  const floor=new Body('Flying deck · landing');
+  floor.prism([[-8.16,-487.42],[-8.16,-473.9],[-4.9,-473.9],[-.74,-472.69],
+    [3.12,-472.56],[4.47,-473.9],[8.16,-473.9],[8.16,-487.42]],
+    2.8,3.9,C.plank,{capBottom:true});
+  d.body(floor,{solid:true,edges:true,cue:{...motion,dust:.22}});
+
+  const girder=new Body('Flying deck · four slings');
+  const peak=[12.2,35,-487.4], head=[-10.02,22,-480.3];
+  beam(girder,pivot,head,1.42,C.hull);
+  for(const s of [475,486]) {
+    const cap=[-9.1,22,-s];
+    beam(girder,cap,[9.1,22,-s],.72,C.oak);
+    beam(girder,cap,peak,.27,C.tar);
+    d.block(girder,s-.61,s+.6,0,18.4,2.04,2.8,C.hull);
+    for(const e of [-1,1]){
+      const up=[e*8.86,22,-s], foot=[e*8.58,2.5,-s];
+      beam(girder,up,foot,.28,C.hull);
+      for(const y of [2.25,3.2,19.84,21.45])girder.drum([e*8.7,y,-s],.54,.54,.75,7,C.brass);
+    }
+  }
+  for(const e of [-1,1]){
+    const u=e*8.86;
+    beam(girder,[u,22,-474],[u,22,-487],.82,C.hull);
+    d.block(girder,473.9,487.42,7.72*e,.86,3.81,3.925,C.brass);
+  }
+  for(let j=0;j<8;j++)d.block(girder,474.16+j*1.68,475.66+j*1.68,0,14.64,3.8,3.922,j%2?C.pier:'#dbab7a');
+  d.block(girder,473.87,474.42,0,16.31,2.83,3.93,C.light);
+  // The high red stripe travels with the empty landing. Keep the centre
+  // of the hem well above the player's view through to the broken bow.
+  const hem=[8.4,6.7,7.1,5.2,4.2,3.3,5.4,4,5.6,3.6,6.7,7.7,6.5];
+  const corner=(k,f)=>[-8.46+k*1.41,21.94-hem[k]*f,-475+1.8*f*(2-f)];
+  for(let k=0;k<hem.length-1;k++){
+    const q=(f,g,col)=>girder.quad(corner(k,f),corner(k+1,f),corner(k+1,g),corner(k,g),col);
+    q(0,.15,C.pier);
+    q(.15,.69,C.flag);
+    q(.69,1,k%2 ? C.sole:C.light);
+  }
+  d.body(girder,{doubleSided:true,cue:motion});
 }
 
 export function wayRail(d, name, path, trail = path) {

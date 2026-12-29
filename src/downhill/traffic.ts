@@ -158,10 +158,10 @@ export interface RoadObstacle { s: number; u: number; half: number; along?: numb
 /** What a level has standing on this road: its crates and checkpoints, and any rail for as far as it comes in over the asphalt,
  * low enough for a cart to run into. */
 export function obstaclesOn(road: Pick<DownhillRoad, 'locate' | 'heading' | 'height' | 'length' | 'halfWidth'>, components: readonly CustomComponent[]): RoadObstacle[] {
-  const found: RoadObstacle[] = [], at = (x: number, z: number) => road.locate(x, z, -1, { s: 0, u: 0 });
+  const found: RoadObstacle[] = [], at = (x: number, y: number, z: number) => road.locate(x, z, -1, { s: 0, u: 0 }, 45, y);
   for (const c of components) {
     if (c.t === 'crate' || c.t === 'checkpoint') {
-      const { s, u } = at(c.p[0], c.p[2]), turned = road.heading(s) + (c.yaw ?? 0) * Math.PI / 180;
+      const { s, u } = at(...c.p), turned = road.heading(s) + (c.yaw ?? 0) * Math.PI / 180;
       if (Math.abs(u) < road.halfWidth + 1) found.push({ s, u, half: CRATE_SIZE / 2 * (Math.abs(Math.cos(turned)) + Math.abs(Math.sin(turned))) });
     } else if (c.t === 'rail') {
       const turned = (c.yaw ?? 0) * Math.PI / 180, half = (c.len ?? 12) / 2, line: readonly (readonly number[])[] = c.pts ?? [-half, half].map(d => [Math.sin(turned) * d, Math.cos(turned) * d]);
@@ -169,7 +169,8 @@ export function obstaclesOn(road: Pick<DownhillRoad, 'locate' | 'heading' | 'hei
       for (let i = 1; i < line.length; i++) {
         const a = line[i - 1], b = line[i], steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1;
         for (let k = 0; k <= steps; k++) {
-          const f = k / steps, { s, u } = at(c.p[0] + mix(a[0], b[0], f), c.p[2] + mix(a[1], b[1], f)), up = c.p[1] + mix(a[3] ?? 0, b[3] ?? 0, f) - road.height(s);
+          const f = k / steps, y = c.p[1] + mix(a[3] ?? 0, b[3] ?? 0, f);
+          const { s, u } = at(c.p[0] + mix(a[0], b[0], f), y, c.p[2] + mix(a[1], b[1], f)), up = y - road.height(s);
           if (s > 0 && s < road.length && Math.abs(u) < road.halfWidth && up > 0 && up < ROAD_TRAFFIC.cart.high) { along.push(s); across.push(u); }
         }
       }

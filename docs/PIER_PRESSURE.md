@@ -44,7 +44,7 @@ it, a rail caught and left. The numbers are the beats between them on the bot's 
 | 5 | Pipe, ladder, pipe | a swinging rope ladder and two low boxes, with the board still underfoot | caught at 1¼, left ½ later, down in 2 |
 | 6 | Pipe, rail, pipe | out of the hang onto a falling rail over a low deck, and on along two lines of boxes | 1½ to the rail, 2 on it, then a line every 1½ |
 | 7 | The long chain | pipe, net, ladder, net, pipe, each link higher; an aerial crossing over the second net | 2, 1½, ½, 2, 3 |
-| 8 | The bend | a rail from the last lip out across the view and round into the screen, a `!` on it that fills in the rest | 8 on the rail: the `!` after 3, then a box every 1 |
+| 8 | The bend | a rail from the last lip out across the view and round into the screen, a `!` on a gold shelf beside it | 8 on the rail, spin after 3, then a box every beat |
 | 9 | Slalom | four rails that change sides, the third of them a line of boxes; under the first two a lower deck with a patrol | a hop every 2: 1 on, 1 off |
 | 10 | Thrown at a rope | a pipe throws him at two ropes, a net under each; a box hangs low beside the one, beside the other an aerial crossing with a box behind it | 2 in the air, 2½ on a rope, 1 across, 2 on the next |
 | 11 | Zig-zag | an alley with a crab in it and six boxes at its end; then four nets, left and right, each 1.5 m up; at the top of the throws a box, a box and a TNT | the crab on 2½, the first net on 5¾, then a throw every 3 |
@@ -57,7 +57,7 @@ it, a rail caught and left. The numbers are the beats between them on the bot's 
 | 18 | Ride the balls | along a row of boxes that reaches out over the edge, up the chain of one ball and across to the next, off the last on to a steel arrow that throws him up a step six metres high; to the left of the way a balcony, where a robot's arrow throws him at three boxes | 2 a ball, 1½ from the arrow to the top; on the robot's arrow ¾ up, ¾ down |
 | 19 | The tower | a box of TNT, carried to meet him, throws him at the first of four nets, right and left up a chimney | a throw every 2½ |
 | 20 | The shaft | over a wall that walks, past a gunner, through a door with a canopy, then two bare walls | a kick every 1 |
-| 21 | Encore | pipe, ladder, net, an aerial crossing over it, ball; then two steel arrows that throw him up at a cargo net, rope, a rail that is too short, five boxes where it should have gone on, pipe | all of the above |
+| 21 | Encore | pipe, ladder, net, aerial crossing, ball, two steel arrows up to a cargo net, rope, short rail, spin to reveal five boxes, pipe | all of the above |
 | 22 | The last bounce | the last pipe throws him onto the biggest net, and that up to the lighthouse, past three boxes and a bell | 2¼ down, 3 up |
 
 **The fruit is the metronome.** The game has no level music, so the course's own sounds are its music. A
@@ -101,9 +101,9 @@ them without a Spin; the exceptions are named below.
   one hits whoever does nothing. From the ladder, the one place where he can look before he leaps, there is
   another answer: the `!` behind it fills in a line over the crossing, and a leap with Grind held rides
   across.
-- **The bend teaches the `!`.** Its rail is two bars long. The first is for looking: near its end a `!` stands on the
-  rail, still in the side view, and beyond it the outlines of four boxes. It goes off by itself as he rides into it,
-  and the second bar is a box a beat, round into the screen. The encore asks for it again, where it matters.
+- **The bend teaches the `!`.** Spin on the last beat of the first bar. The metal box stands on a gold shelf
+  behind the rail, still in the side view. A hit fills in the four outlines, one box per beat round the bend.
+  Skip the spin and you can still grind all the way round.
 
 ### The pier
 
@@ -186,7 +186,7 @@ leading with the right. Swing timing changes the exact cost of a detour.
 | Pipe, ladder, pipe | drop to the last rung and jump through both boxes | 4.9 s |
 | Pipe, rail, pipe | leave the rail out, and Grind held through the robot's box onto its end | 1.8 s |
 | The long chain | Spin the `!` from the ladder, and leap with Grind held along the line it makes | - |
-| The bend | under the rail, and with a jump and Grind back up to it | - |
+| The bend | take the boardwalk below, jump and Grind back up, then Spin at the gold shelf | - |
 | Slalom | take the low route to the patrol | 1.7 s |
 | Thrown at a rope | climb down the first rope to the box at the far end of its swing; at the end of the second one Spin for the crossing and the box behind it | 7.9 s |
 | Zig-zag | at the top of the third throw come down on the TNT | 0.7 s |
@@ -199,7 +199,7 @@ leading with the right. Swing timing changes the exact cost of a detour.
 | Ride the balls | back along the balcony, and ride the robot's arrow | 9.0 s |
 | The tower | stay on the first net until the robot's TNT has set off the `!` | 2.5 s |
 | The shaft | a Spin between two kicks, three times; and from the terrace back for a seventh kick | 2.1 s |
-| Encore | the box over the ladder's leap and the one at the end of the rope; through the `!` on the rail, and Grind held across the five it makes | 0.4 s |
+| Encore | take the boxes over the ladder and at the rope, then Spin from the short rail to light the five boxes ahead | 0.4 s |
 | The last bounce | a Spin at the top for the bell: the only green `!`, which sets off every Nitro there is; and Jump held on the net for the life at the end of the pole | 0.8 s |
 
 **The last bounce is a high striker, and he is the puck.** On the way up his body
@@ -222,9 +222,8 @@ before it: any box or fruit taken first puts it out for that run.
 - The bends and the slalom have a slow way round under their rails, and the harbour wall drops him back on
   its quay. Whoever comes over the bend's lip without the rail has the boardwalk: three boxes, a jump back up to the
   rail, and a parapet that leads him round the corner, however late he turns.
-- Whoever hops over the `!` on the encore's rail loses its five boxes and nothing else: the deck of the last pipe
-  reaches back to under the rail's end, he comes down on it where they would have stood, and is on the gallery at
-  most a beat and a half later.
+- If the encore's `!` stays dark, the deck of the last pipe catches the rider below the end of the rail.
+  The five outlines stay empty and the gallery is at most a beat and a half away.
 - **Late hands get through.** Every button can come 8 steps late, an eighth of a second, from the spawn to
   the gate, and he still has all of the fruit (`--late=8`). A ladder or a rope is in reach then at any point
   of its swing, and the rails of the slalom run on past the place to hop off them. (In a time trial there is no checkpoint

@@ -8,20 +8,24 @@ export const bearings = [
   [0, 0], [8, 0], [25, 17], [55, -14, 0.25], [83, -14], [115, 0], [165, 0], [210, -49], [249, 10, 0.2], [304, 10],
   // Look into the well, descend round the inside, pass below the rider's own
   // approach and break away. The middle of this bend is a constant-radius bank.
-  [545, 405, 0.048], [607, 348, 0.22], [708, 476, 0.15], [736, 507],
+  [545, 405, 0.048], [607, 348, 0.22], [708, 476, 0.15], [735, 434, 0.22],
   // The three keys have their own departure headings. Flatten the tangent
   // through each flight, with the reverse sweeps on the receiving platforms.
-  [757, 507], [773, 501], [792, 468], [805, 464], [822, 432], [837, 433],
-  // Only the pair of pipes and the loop play in profile.
-  [850, 450], [1120, 450], [1154, 485, 0.25], [1169, 485], [1213, 547, 0.16], [1232, 547], [1270, 613, 0.2],
-  [1304, 621],
-  // A long reverse bank reveals a fork behind the waterfall, then two root turns.
-  [1414, 460, 0.2], [1471, 514], [1514, 514], [1560, 582], [1624, 480], [1673, 505], [1700, 536], [1718, 536],
-  [1758, 608], [1806, 608], [1826, 635], [1856, 635], [1955, 724.2966, 0.15], [1970, 724.2966],
-  // Tangent over the cut. The last two sweeps close on the brow of the sun,
-  // 32 m above the mouth. Station 2570 is directly over station 139.
-  [2034, 695, 0.18], [2102, 695], [2198, 576.715], [2278, 576.715], [2351, 693], [2429, 672], [2495, 630], [2572, 630],
-  [2610, 562, 0.2], [2620, 562],
+  [757, 434], [773, 428], [792, 395], [805, 391], [822, 360], [837, 360],
+  // The last key points north, directly into the picture. The first bank
+  // takes the rider all the way round to the right. The long way out of
+  // the bass drum turns them back into depth on the very same shot.
+  [877, 450, 0.16], [1163, 450], [1210, 360, 0.16], [1224, 360],
+  // Hold a different diagonal over each of the two hammers. The second
+  // recatch curls into a horseshoe with a fork down the outside wall.
+  [1254, 416, 0.27], [1269, 416], [1313, 482, 0.16], [1332, 482], [1374, 566, 0.2], [1404, 598],
+  [1514, 437, 0.2], [1571, 535.4731, 0.22], [1614, 535.4731], [1660, 598, 0.21], [1724, 499, 0.2],
+  [1773, 529, 0.22], [1800, 560], [1818, 560], [1858, 593, 0.23], [1906, 593], [1926, 620, 0.22], [1956, 620],
+  // The angular flights give way to a long S up the spillway. Bring the
+  // brow back over the mouth exactly 32 m above the first drum.
+  [2055, 706, 0.15], [2070, 706], [2134, 606.722, 0.18], [2202, 606.722], [2247, 545, 0.17],
+  [2298, 576.715, 0.18], [2378, 576.715], [2451, 693], [2529, 672], [2595, 630], [2672, 630],
+  [2710, 562, 0.2], [2720, 562],
 ];
 
 function trace() {
@@ -44,9 +48,10 @@ function trace() {
 }
 
 export const plan = trace();
-// The rider lands on the wet key, then slides into profile. Lock to
-// the line on the dry runout, just before the green pad.
-export const SIDE = [842.5, 1110];
+// Put the two changes of control on the flat, eastbound tangent.
+export const INLET = [837, 877];
+export const OUTLET = [1163, 1210];
+export const SIDE = [INLET[1] + 2, OUTLET[0] - 2];
 
 export function straight(a, b) {
   return (

@@ -5,7 +5,9 @@ import {createHash} from 'node:crypto';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
 import {createCourseCameraHarness} from './course-camera-harness.mjs';
 
-const output=process.env.SKYSTREAM_DROP_OUTPUT||'/private/tmp/skystream-drop-camera';
+import {rideShortcut} from './skystream-shortcut-pilot.mjs';
+
+const output=process.env.SKYSTREAM_DROP_OUTPUT||'/tmp/skystream-drop-camera';
 const capture=process.env.SKYSTREAM_DROP_CAPTURE==='1';
 const replay=JSON.parse(gunzipSync(await readFile(new URL('./fixtures/skystream-drop-replay.json.gz',import.meta.url))));
 await mkdir(output,{recursive:true});
@@ -20,7 +22,7 @@ await withBlockworksRuntime(async r=>{
     const nearest={s:-1};l.laneDirAt(p.pos.x,p.pos.y,p.pos.z,nearest);
     const row={f,position:p.pos.toArray(),state:p.state,grounded:p.grounded,vy:p.vVel,
       eye,ndc:center.toArray(),held:previousEye?.every((v,i)=>v===eye[i])??false,
-      lane:rig.cursor.s,nearest:nearest.s,playerLane:p.laneCursor.s};
+      lane:rig.cursor.s,nearest:nearest.s,playerLane:p.laneCursor.s,road:rig.road.spot.s,playerRoad:p.downhill?.spot.s};
     previousEye=eye;return row;
   };
   replayer.begin(replay);
@@ -36,41 +38,18 @@ await withBlockworksRuntime(async r=>{
   }finally{replayer.end();}
   const cuts=[];
   for(const cut of r.sourceModule.SKYSTREAM_SHORTCUTS){
-    const part=r.sourceModule.SKYSTREAM_PARTS.find(part=>part.name===cut.name),points=part.points;
-    p.respawn(l,true,false,{position:new THREE.Vector3(...points[0]).add(new THREE.Vector3(0,.1,0)),
-      heading:new THREE.Vector3(...points[2]).sub(new THREE.Vector3(...points[0])).setY(0).normalize()});
-    let index=0,launched=false,aired=false,takeoff=null,landing=null,jumped=false;
     const rows=[],inputs=[];
-    for(let f=0;f<750;f++){
-      const cam=l.cameraDirAt(p.pos.x,p.pos.y,p.pos.z,{s:p.laneCursor.s});if(cam)p.camDir.set(cam.x,0,cam.z);
-      const yaw=Math.atan2(p.camDir.x,p.camDir.z);
-      if(!launched){
-        let best=Infinity,near=index;
-        for(let j=index;j<Math.min(index+6,points.length);j++){
-          const q=points[j],d=Math.hypot(q[0]-p.pos.x,q[1]-p.pos.y,q[2]-p.pos.z);
-          if(d<best){best=d;near=j;}
-        }
-        index=near;
-        const release=index>=Math.round((points.length-1)*.11)&&p.grounded;
-        if(release){launched=true;takeoff=p.pos.clone();}
-        r.tick({...r.steerToward(release?cut.aim:points[Math.min(points.length-1,index+3)]),jumpHeld:true});
-      }else{
-        const edgeDistance=Math.min(...points.map(q=>Math.hypot(q[0]-p.pos.x,q[2]-p.pos.z)));
-        const release=!jumped&&p.grounded&&edgeDistance>6.5;if(release)jumped=true;
-        r.tick({...(jumped&&!release?{}:r.steerToward(cut.aim)),jumpHeld:!release});
-        if(!p.grounded)aired=true;
-      }
-      inputs.push({yaw,...r.trace.at(-1).input});
+    const {start,heading}=rideShortcut(r,cut,(f,input)=>{
+      inputs.push(input);
       rows.push(sample(f));
-      if(aired&&p.grounded&&p.pos.y<takeoff.y-12){landing=rows.at(-1);break;}
-      assert.ok(!p.isBailing&&!['dead','gameover'].includes(p.state),cut.name+': shortcut failed');
-    }
-    assert.ok(landing&&jumped,cut.name+': lower road was not reached');
+      p.camDir.copy(rig.heading);
+    });
+    const landing=rows.at(-1);
     const air=rows.filter(row=>!row.grounded),held=air.filter(row=>row.held).length;
-    const outside=air.filter(row=>Math.abs(row.ndc[0])>1||Math.abs(row.ndc[1])>1||row.ndc[2]>1).length;
+    const outside=air.filter(row=>Math.abs(row.ndc[0])>.8||Math.abs(row.ndc[1])>.85||row.ndc[2]>1).length;
     const control=p.courseInputDirection(l),expected=l.laneDirAt(p.pos.x,p.pos.y,p.pos.z);
     const controlError=Math.acos(THREE.MathUtils.clamp(control.x*expected.x+control.z*expected.z,-1,1))*180/Math.PI;
-    cuts.push({name:cut.name,start:points[0],heading:new THREE.Vector3(...points[2]).sub(new THREE.Vector3(...points[0])).setY(0).normalize().toArray(),held,outside,landing,controlError,rows,inputs});
+    cuts.push({name:cut.name,start,heading,held,outside,landing,controlError,rows,inputs});
   }
   const report={frames:replay.frames,trajectory:trajectory.digest('hex'),samples,cuts};
   await writeFile(`${output}/native.json`,JSON.stringify(report));
@@ -80,7 +59,7 @@ await withBlockworksRuntime(async r=>{
     for(const cut of cuts){
       assert.equal(cut.held,0,cut.name+': froze during a valid drop');
       assert.equal(cut.outside,0,cut.name+': lost the rider');
-      assert.ok(Math.abs(cut.landing.lane-cut.landing.nearest)<.001,cut.name+': camera kept the upper road');
+      assert.ok(Math.abs(cut.landing.road-cut.landing.playerRoad)<.001,cut.name+': camera kept the upper road');
       assert.ok(cut.controlError<.01,cut.name+': steering kept the upper road');
     }
   }

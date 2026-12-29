@@ -39,27 +39,51 @@ export function joinCoping(parts) {
   }
 }
 
-export function dropSurface(k) {
-  const depth = -k.vertices.at(-1),
-    rise = k.vertices.at(-2),
-    half = k.vertices[3];
-  const count = Math.ceil(depth * 2);
-  const vertices = [],
-    normals = [],
-    indices = [];
+// A straight plunge tangent to two equal arcs. This spreads the
+// pitch change over both turns, especially the fast one at the foot.
+// Paint, fruit, contact normals and the moving rims use the same section.
+export function diveProfile(z, depth = 47, fall = 60) {
+  const r = 15, dy = fall - 2 * r;
+  // Let the wheels settle flat before the wall camera takes over.
+  const run = depth - 1.75;
+  if (z >= run) return { y: -fall, pitch: 0 };
+  const angle = Math.atan2(dy, run) + Math.asin(2 * r / Math.hypot(run, dy));
+  const d = Math.min(z, run - z), join = r * Math.sin(angle);
+  const pitch = d < join ? Math.asin(d / r) : angle;
+  const y = r * (1 - Math.cos(pitch)) + Math.max(0, d - join) * Math.tan(pitch);
+  return { y: z > run / 2 ? y - fall : -y, pitch };
+}
+
+function surface(half, count, section) {
+  const vertices = [], normals = [], indices = [];
   for (let i = 0; i <= count; i++) {
-    const t = i / count,
-      a = Math.PI * t;
-    const m = (Math.sin(a) * Math.PI * rise) / (2 * depth);
-    const scale = 1 / Math.hypot(1, m);
+    const [y, z, pitch] = section(i / count);
     for (const x of [-half, half]) {
-      vertices.push(x, round((rise * (1 - Math.cos(a))) / 2), round(-depth * t));
-      normals.push(0, round(scale), round(m * scale));
+      vertices.push(x, round(y), round(z));
+      normals.push(0, round(Math.cos(pitch)), round(Math.sin(pitch)));
     }
     const j = i * 2;
     if (i) indices.push(j - 2, j - 1, j, j - 1, j + 1, j);
   }
-  return { ...k, vertices, normals, indices, smoothCollision: true, sweptLanding: true };
+  return { vertices, normals, indices, doubleSided: true, smoothCollision: true, sweptLanding: true };
+}
+
+export function dropSurface(k) {
+  const depth = -k.vertices.at(-1), fall = -k.vertices.at(-2), half = k.vertices[3];
+  const mesh = surface(half, Math.ceil(depth * 3), t => {
+    const { y, pitch } = diveProfile(depth * t, depth, fall);
+    return [y, -depth * t, -pitch];
+  });
+  return { ...k, ...mesh };
+}
+
+// A course surface keeps ordinary carving through the catch. A separate
+// halfpipe would change the turn rate just as the player countersteers.
+export function quarterWall(half, radius, start, end) {
+  return surface(half, Math.ceil(radius * rad(end - start) / 0.625), t => {
+    const a = rad(start + t * (end - start));
+    return [radius * (1 - Math.cos(a)), -radius * Math.sin(a), a];
+  });
 }
 
 // A helix has a lateral component even at its foot. Turn the entire ride

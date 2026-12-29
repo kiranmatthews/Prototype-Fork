@@ -247,13 +247,23 @@ export class RoadKit {
     return Math.min(wide, .74 / Math.max(1e-6, tightest));
   }
 
+  // A tight inside bend can leave only a few metres for the bank. Fit
+  // the columns and their blend into that width together, keeping the
+  // inner quarter against the dirt instead of pulling it down to the grid.
+  private verge(s: number, side: -1 | 1) {
+    const far = this.reach(s, side);
+    const scale = clamp((far - this.land.half - BROKEN) / 12);
+    return { far, scale, start: far - 9 * scale, end: far - 1.5 * scale };
+  }
+
   /** The ground right beside the road, both sides. */
   verges(from = 0, to = this.land.course.length): void {
     const edge = this.land.half + BROKEN;
     for (const side of [-1, 1] as const) {
       const columns = (s: number): number[] => {
-        const far = this.reach(s, side), us = [0, .35, .8, 1.4, 2.2, 3.3, 4.8, 6.8].map(d => edge + d);
-        for (let i = 1; i <= 5; i++) us.push(mix(edge + 6.8, far, (i / 5) ** 1.25));
+        const { far, scale } = this.verge(s, side);
+        const us = [0, .35, .8, 1.4, 2.2, 3.3, 4.8, 6.8].map(d => edge + d * scale);
+        for (let i = 1; i <= 5; i++) us.push(mix(edge + 6.8 * scale, far, (i / 5) ** 1.25));
         us.push(far + .5);
         const signed = us.map(u => u * side);
         return side < 0 ? signed.reverse() : signed;
@@ -351,7 +361,8 @@ export class RoadKit {
   private sew(tints: readonly Tint[], normals: readonly Point3[]): void {
     const net = this.net!;
     for (const strip of this.strips) for (let i = 0; i < strip.vertices!.length / 3; i++) {
-      const u = strip.uvs![i * 2], s = strip.uvs![i * 2 + 1], side = u < 0 ? -1 : 1, far = this.reach(s, side), t = smooth(far - 9, far - 1.5, Math.abs(u));
+      const u = strip.uvs![i * 2], s = strip.uvs![i * 2 + 1];
+      const { far, start, end } = this.verge(s, u < 0 ? -1 : 1), t = smooth(start, end, Math.abs(u));
       const at = t > 0 && this.corners(strip.p[0] + strip.vertices![i * 3], strip.p[2] + strip.vertices![i * 3 + 2]);
       if (!at) continue;
       const read = (of: (i: number) => number) => at.reduce((sum, [c, w]) => sum + of(c) * w, 0);
@@ -364,10 +375,21 @@ export class RoadKit {
     }
     this.strips.length = 0;
   }
+  /** Place scenery on the finished bank. Use the same blend as sew, and
+   * keep the supplied stretch of road even where another passes below. */
+  bankHeight(s: number, u: number): number {
+    const { start, end, far } = this.verge(s, u < 0 ? -1 : 1);
+    const y = this.height(s, u), t = smooth(start, end, Math.abs(u));
+    if (!t) return y;
+    const [x, , z] = this.land.course.place(s, u), at = this.corners(x, z);
+    if (!at) return y;
+    const grid = at.reduce((sum, [c, w]) => sum + this.net!.ys[c] * w, 0);
+    return Math.abs(u) > far ? grid : mix(y, grid + .03, t);
+  }
   /** The height of the ground anywhere, as it is drawn: the swept strip near the road, the grid beyond it. */
   groundAt(x: number, z: number): number {
     const near = this.nearest(x, z);
-    if (Math.abs(near.distance - Math.abs(near.u)) < 1 && near.distance < this.reach(near.s, near.u < 0 ? -1 : 1) - 9) return this.height(near.s, near.u);
+    if (Math.abs(near.distance - Math.abs(near.u)) < 1 && near.distance < this.verge(near.s, near.u < 0 ? -1 : 1).start) return this.height(near.s, near.u);
     const at = this.corners(x, z);
     return at ? at.reduce((sum, [c, w]) => sum + this.net!.ys[c] * w, 0) : this.landHeight(x, z).y;
   }

@@ -45,13 +45,13 @@ export function wear(made: RoadScenery, { finish, dirt, marks, slow, mended, cra
 
 /** A dark strip under each edge of the road, a hand's breadth below it. The road and the ground beside it are laid in
  * steps of their own, which leaves cracks a hair wide between them, and at speed the bright sky twinkles through. */
-export function hem(kit: RoadKit, colour: Tint): void {
-  const { half, course } = kit.land, edge = half + .35, n = Math.ceil(course.length / 3);
+export function hem(kit: RoadKit, colour: Tint, from = 0, to = kit.land.course.length): void {
+  const { half } = kit.land, edge = half + .35, n = Math.ceil((to - from) / 3);
   for (const side of [-1, 1]) {
     const across = [-.3, .02, .36].map(d => side * (edge + d)), vertices: number[] = [], colors: number[] = [], indices: number[] = [];
     if (side < 0) across.reverse();
     for (let i = 0; i <= n; i++) {
-      const s = mix(0, course.length, i / n);
+      const s = mix(from, to, i / n);
       for (const u of across) {
         const p = kit.point(s, u); vertices.push(round(p[0]), round(Math.min(p[1], kit.height(s, side * edge)) - .05), round(p[2])); colors.push(...colour);
       }

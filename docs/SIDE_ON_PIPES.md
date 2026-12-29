@@ -226,6 +226,7 @@ back toward the camera to reach the net. The landing is over the far left of the
 | Left / Right on rigging | Traverse the rope grid. Combine with Up or Down to move diagonally. |
 | Spin | Wind up, strike nearby targets, then take the holds again. |
 | Jump with Up on foot | Push off, reach high and catch the same frame on the way down. Keep holding Up to climb. Steer away during the jump to leave the ladder. |
+| Jump over a cargo net | In free movement, hold Up, an upward diagonal or aim through the net towards the far side on screen. The feet must clear the yard. If the jump is short, keep reaching for a higher hold. |
 | Hold Jump, aim and release | Load against the rungs, then leap. A held Jump from the approach must come up before charging again. Add Down to push a sideways board jump away from the face. |
 
 Try each approach on foot and with the skateboard. On a mounted catch the same board

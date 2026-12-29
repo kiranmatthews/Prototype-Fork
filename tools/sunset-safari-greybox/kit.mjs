@@ -146,6 +146,26 @@ export function layout() {
       emit(paint, { castShadow: false, doubleSided: true, depthBias: -1 });
     }
   }
+  // Four points per cross-section keep the flat and the rising bank on
+  // one surface. Only the outer edges should ever catch a grind.
+  function bank(nm, rows, bottom, capEnds = false) {
+    const body = new Body(nm), top = rows.flat(), triangles = [];
+    for (let i = 4; i < top.length; i += 4) {
+      for (let j = i; j < i + 3; j++) triangles.push(j-4, j-3, j+1, j-4, j+1, j);
+    }
+    body.add(top, triangles, C.ground);
+    const base = ([x, , z]) => [x, bottom, z];
+    const wall = (a, b) => body.quad(a, base(a), base(b), b, C.stone);
+    for (let i = 4; i < top.length; i += 4) {
+      wall(top[i - 4], top[i]);
+      wall(top[i + 3], top[i - 1]);
+    }
+    if (capEnds) for (let i = 0; i < 3; i++) {
+      wall(top[i], top[i + 1]);
+      wall(top.at(-1 - i), top.at(-2 - i));
+    }
+    emit(body, { solid: true, smoothCollision: true, sweptLanding: true, edges: true, grindTopTriangles: triangles.length / 3 });
+  }
   function ledge(nm, a, b, y, u = 0, w = 6, opts = {}) {
     ribbon(nm, [[a, y, u - w / 2, u + w / 2], [b, y, u - w / 2, u + w / 2]], opts);
   }
@@ -198,6 +218,18 @@ export function layout() {
       return [tx - x, tz - z];
     });
     box(nm, s, y, u, kind, { drift: { pool, stops } });
+  }
+  // Seat the bottom of a wooden crate just below the surface, including
+  // at low tide. The boxes that beach on higher ledges still use drift.
+  function poolCargo(low, tide) {
+    const bottom = low - .29;
+    return {
+      afloat(nm, ...places) {
+        if (places.length !== (tide ? 3 : 1)) throw Error('Check the water stops for ' + nm);
+        if (tide) drift(tide.id, nm, bottom, 'wood', ...places);
+        else box(nm, places[0][0], bottom, places[0][1]);
+      },
+    };
   }
   // White bands on the measuring sticks are the low and high marks.
   // Keep the tips visible at high tide even from the water.
@@ -330,6 +362,7 @@ export function layout() {
       }
       emit(bank, { solid: true, doubleSided: true });
     }
+    return poolCargo(low, tide);
   }
   // Give shallow water a bed rising continuously through the exit.
   function pool(nm, rows, y, exit, top) {
@@ -338,6 +371,7 @@ export function layout() {
     ribbon(nm + ' · ford', rows.map(([s, l, r, bed]) => [
       s, bed ?? lerp(low, top, Math.max(0, (s - exit) / (end - exit))), l - .18, r + .18
     ]), { color: '#409d9d', side: C.water, depth: 1.3, edges: false });
+    return poolCargo(y);
   }
   function water(a, b, y, span = 64) {
     // A pit backs up the sheet for momentarily invulnerable players.
@@ -392,7 +426,7 @@ export function layout() {
   }
   function finish() {
     const data = {
-      v: 1, name: 'Sunset Safari (Grey Box)', spawn: [0, .12, 0], killY: -26, startWarpPad: false,
+      v: 1, name: 'Sunset Safari (Grey Box)', spawn: [0, 2.67, 0], killY: -26, startWarpPad: false,
       hugeDropBail: false, sky: 'sunset', jungleStyle: 'greybox', jungleDepthFade: false,
       greyboxColours: true, batchedBlocks: true, keepPlayFog: true,
       cameraRig: { camDist: 11.3, camHeight: 7.65, camPitch: 24, camFov: 61, holdJumpHeight: true },
@@ -414,6 +448,6 @@ export function layout() {
   return {
     plan, parts: components, scene, wire, p, yaw, add, emit, ledge, spring, crumble,
     box, stack, row, cache, fruit, trail, cp, foe, water, stripe, shot, spine,
-    ribbon, step, rail, pool, basin, gauges, drift, glide, finish,
+    ribbon, bank, step, rail, pool, basin, gauges, drift, glide, finish,
   };
 }

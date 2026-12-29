@@ -203,7 +203,6 @@ import {
   beachfrontPointAtDistance,
 } from "./beachfrontCourse";
 import { Ladder, LADDER, RIGGING } from "./ladder";
-import { LadderSightline } from "./ladderSightline";
 import { PickupLift } from "./pickupLift";
 import { BraidedRope, ropeLocalPoint, drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity, closestRopeDistance, type FlexibleRopeState } from "./ropeGeometry";
 import {RopeBridges,type RopeBridgeSpan,type BridgeAnchors} from './ropeBridges';
@@ -959,7 +958,7 @@ export interface CustomComponent {
     | "crate" // p = [x, deckY, z], kind picks the crate; outline = ghost until a '!' in its group is hit
     | "metal" // unbreakable steel crate: solid terrain, spin/slam-proof
     | "rock" // low-poly boulder: p = center, s = [w,h,d] bounds, seed shapes it; solid + walkable
-    | "camnode" // camera-lane node: nodes chain in order into the lane the camera + controls steer along
+    | "camnode" // camera-lane node: nodes chain in order into the lane the camera + controls steer along. On downhill roads w is the full riding width here.
     | "outline" // LEGACY ghost crate (old saves) — loads as a wood crate with outline: true
     | "checkpoint"
     | "bonusplatform" // bonus-stage entrance: p = ground/base point, enter on the raised deck, to = return feet point
@@ -3591,6 +3590,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     // Keep ordinary meshes in older editor copies of the loose box stacks.
     if (component?.t === 'mesh' && 'sourceBox' in component) delete component.sourceBox;
     if (migrate && component) migrateRetiredCrate(component);
+    if (source.downhill && component?.t === 'camnode' && !component.cameraView && component.w !== undefined &&
+        (!Number.isFinite(component.w) || component.w < 3 || component.w > 40)) return null;
     // Older editor saves may carry the retired loop-unlocks-exit flag. Keep
     // their riding geometry, but never retain that rule in normalized data.
     if (component && typeof component === 'object' && 'loopRequired' in component) {
@@ -5175,7 +5176,6 @@ export class Level {
   private blockworksAssets: BlockworksAssetKit | null = null;
   private blockworksMattes: BlockworksMattes | null = null;
   readonly ladders: Ladder[] = [];
-  ladderSightline?: LadderSightline;
   ropeSwings: RopeSwing[] = [];
   /** The chains of the swinging balls, as lines to catch and hold (see ChainGrab). */
   chainGrabs: ChainGrab[] = [];
@@ -6479,9 +6479,6 @@ export class Level {
     // per pickup; pickups spawned later stay native.
     if (!EDITOR_BUILD)
       this.pickupVisualBatch = new PickupVisualBatch(this.root, this.pickups);
-    if (this.ladders.length && this.builtFromData)
-      this.ladderSightline = new LadderSightline(this.ladders, this.root.children,
-        this.builtFromData.components, this.pickupVisualBatch?.root);
     // Only the original plate should be registered for ground or side hits.
     if (!EDITOR_BUILD) for (const { mesh } of this.movers) {
       if (mesh.userData.pickupLift) this.pickupLifts.push(new PickupLift(mesh));
@@ -6500,8 +6497,7 @@ export class Level {
     // A large grey box is a thousand flat-coloured blocks. One that asks for it has
     // them drawn by the cell; they stay in place for everything that reads them.
     if (!EDITOR_BUILD && this.builtFromData?.batchedBlocks)
-      this.plainBlockBatch = new PlainBlockBatch(this.root, this.builtFromData.components,
-        (block) => this.ladderSightline?.covers(block) === true);
+      this.plainBlockBatch = new PlainBlockBatch(this.root, this.builtFromData.components);
     // Every collider and grind edge was built in its authored place. Only now
     // may the bodies that arrive later step out to where they wait.
     this.resetSetPieces(true);
@@ -8903,6 +8899,7 @@ export class Level {
     geomPass.add('spinbridge');
     const laneVis: THREE.Vector3[] = []; // camnode positions, in chain order
     const laneRaw: [number, number, number, number][] = []; // [x, z, corner radius, y] per node
+    const laneWidths: (number | undefined)[] = [];
     // '!' WIRING IS THE GROUPING: every group that holds (or contains, via
     // nesting) a '!' switch. Breakable crates in these groups start as
     // outline ghosts automatically — no per-crate flag to remember.
@@ -9923,6 +9920,7 @@ export class Level {
             // built AFTER the loop so per-node corner radii can round the
             // whole path at once.
             laneRaw.push([c.p[0], c.p[2], c.radius ?? 0, c.p[1]]);
+            if (data.downhill) laneWidths.push(c.w);
             laneVis.push(new THREE.Vector3(c.p[0], c.p[1], c.p[2]));
             const marker = new THREE.Mesh(
               new THREE.OctahedronGeometry(0.5, 0),
@@ -9990,7 +9988,7 @@ export class Level {
       // through the bend instead of pivoting at the node.
       if (laneVis.length >= 2) {
         const laneRound = roundCorners(laneRaw, false);
-        this.lanePts = laneRound.map((q) => ({ x: q.x, y: q.y, z: q.z }));
+        this.lanePts = laneRound.map(q => ({ x: q.x, y: q.y, z: q.z, w: laneWidths[q.i] }));
         this.measureLane();
         const line = new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(
@@ -10221,7 +10219,6 @@ export class Level {
     };
     this.replacedSurfaceMaterials.forEach(disposeMat);
     this.replacedSurfaceMaterials.length = 0;
-    this.ladderSightline?.dispose();
     for (const ladder of this.ladders) ladder.dispose();
     // Both states own programs once prepared or used, even when only one is
     // attached to the scene. The shared disposal set prevents double release.
@@ -11018,7 +11015,7 @@ export class Level {
   // direction the camera and the controls steer along.
   readonly cameraViews: CameraView[] = [];
   readonly cameraPresentationViews: CameraView[] = [];
-  private lanePts: { x: number; y: number; z: number }[] = [];
+  private lanePts: { x: number; y: number; z: number; w?: number }[] = [];
   get hasAuthoredOcean(): boolean { return this.capturedOceanSpec !== null; }
   get hasSwimmableWater(): boolean { return !!this.capturedOceanSpec?.swimBounds||this.swimmingPools.length>0; }
   /** Water swum like an authored pool, added after the level is built (a Shopify park's sea). Its surface is the

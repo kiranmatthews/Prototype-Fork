@@ -49,18 +49,19 @@ const T = {
   floatLink: 4,      // floating crates within this distance chain into a floating group
   groupLink: 4,      // clusters whose crates come within this distance form a loose group
 };
-const KINDS = ['wood', 'empty', 'life', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'bang', 'nitrobang'];
+const KINDS = ['wood', 'empty', 'life', 'multihit', 'bouncy', 'metalbounce', 'metal', 'strapped', 'tnt', 'nitro', 'bang', 'nitrobang'];
 const REWARD = new Set(['wood', 'empty', 'life', 'multihit']);
 const EXPLOSIVE = new Set(['tnt', 'nitro']);
 const ARROW = new Set(['bouncy', 'metalbounce']);
 const UNCOUNTED = new Set(['bang', 'nitrobang', 'metalbounce', 'metal']); // Level.totalCrates rule
-const TARGET = new Set([...REWARD, 'bouncy', 'metalbounce', 'bang', 'nitrobang']); // crates a player sets out to reach
+const TARGET = new Set([...REWARD, 'strapped', 'bouncy', 'metalbounce', 'bang', 'nitrobang']); // crates a player sets out to reach
 // Composition keys used by the Crash maps in docs/crate-bible/data (multihit ~ striped bounce crate).
 const CRASH_KEY = { wood: 'wood', empty: 'wood', multihit: 'multiHit', bouncy: 'arrowWood',
-  metalbounce: 'arrowSteel', metal: 'steel', life: 'life', tnt: 'tnt', nitro: 'nitro',
+  metalbounce: 'arrowSteel', metal: 'steel', strapped: 'reinforced', life: 'life', tnt: 'tnt', nitro: 'nitro',
   bang: 'switch', nitrobang: 'switchGreen', checkpoint: 'checkpoint' };
 const kindOf = c => c.nitroBang ? 'nitrobang' : c.bang ? 'bang' : c.nitro ? 'nitro' : c.tnt ? 'tnt'
-  : c.metalBounce ? 'metalbounce' : c.bouncy ? 'bouncy' : c.metal ? 'metal' : c.multiHit ? 'multihit'
+  : c.metalBounce ? 'metalbounce' : c.bouncy ? 'bouncy' : c.strapped ? 'strapped'
+  : c.metal ? 'metal' : c.multiHit ? 'multihit'
   : c.life ? 'life' : c.empty ? 'empty' : 'wood';
 
 const r2 = v => v === null || v === undefined || !Number.isFinite(v) ? null : Math.round(v * 100) / 100;
@@ -814,7 +815,7 @@ function compactJson(value, indent = '') {
 }
 // ---- report -----------------------------------------------------------------
 const LABEL = { wood: 'wood', empty: 'empty', life: 'life', multihit: 'multi-hit', bouncy: 'arrow',
-  metalbounce: 'steel arrow', metal: 'steel', tnt: 'TNT', nitro: 'Nitro', bang: '!', nitrobang: 'green !', checkpoint: 'checkpoint' };
+  metalbounce: 'steel arrow', metal: 'steel', strapped: 'strapped', tnt: 'TNT', nitro: 'Nitro', bang: '!', nitrobang: 'green !', checkpoint: 'checkpoint' };
 const kindText = (m, outline) => [...KINDS.filter(k => m?.[k]).map(k => `${LABEL[k]} ${m[k]}`),
   ...KINDS.filter(k => outline?.[k]).map(k => `outline ${LABEL[k]} ${outline[k]}`)].join(', ') || '—';
 const mdTable = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`,
@@ -982,7 +983,7 @@ function renderReport(out) {
   if (!focused) lines.push('## Headline numbers', '',
     `- ${A.levels} campaign courses (${A.routeKm} km of route between spawn and gate) and ${P.levels} puzzle-trilogy levels (${P.routeKm} km) were built through the real \`Level\` class.${failed.length ? ` ${failed.length} failed to build: ${failed.map(f => `\`${f.id}\``).join(', ')}.` : ''}`,
     `- Campaign: ${A.physical} crates, of which ${A.counted} count toward the gem tally, plus ${A.checkpoints} checkpoint crates. ${A.levels - A.withCrates} courses contain no crates except checkpoints.`,
-    `- Solid crate kinds: ${kindShare(A, ['wood', 'life', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'bang', 'nitrobang'])}. Outline (switch-activated) crates: ${kindText({}, A.outlineByKind)}.`,
+    `- Solid crate kinds: ${kindShare(A, ['wood', 'life', 'multihit', 'bouncy', 'metalbounce', 'metal', 'strapped', 'tnt', 'nitro', 'bang', 'nitrobang'])}. Outline (switch-activated) crates: ${kindText({}, A.outlineByKind)}.`,
     `- Density: median ${A.per100m.median} counted crates per 100 m of route (range ${A.per100m.min}–${A.per100m.max}; ${A.per100m.overall} overall). The puzzle levels average ${P.per100m.overall} per 100 m.`,
     `- Checkpoint spacing along the route: median ${A.checkpointGap.median} m (range ${A.checkpointGap.min}–${A.checkpointGap.max} m). Puzzle levels: median ${P.checkpointGap.median} m.`,
     `- Clusters: ${frac(A.singles, A.clusters)} of ${A.clusters} collectible clusters are single crates, with mean size ${A.meanClusterSize} and the tallest collectible stack ${A.maxStack} high. ` +
@@ -1006,7 +1007,7 @@ function renderReport(out) {
   lines.push('## Method', '',
     '- **Loading.** Each level is constructed with `new Level(scene, entry)` inside the headless `withSkateRuntime` harness (the `tools/audit-crate-layout.mjs` pattern). The published pack is restored into the in-memory store first, as a fresh browser does, so `findLevel()` returns what a new player gets. A failed build is recorded and the run continues; nothing asserts.',
     '- **Crates.** Measured from `level.crates` (after the ×1.2 cluster enlargement, so every crate is a 1.152 m cube) and `level.checkpoints`. The derived end-of-course green ! is included and flagged `systemic`. ' +
-      '"Counted" follows `Level.totalCrates`: every crate except !, green !, steel and steel-arrow crates. Checkpoint crates, which the gem tally also includes, are reported separately. Outline crates are reported under their underlying kind. Component indices (`cid`) index the level\'s built data (`builtFromData.components`). Native builders (`beachfront`, `jungle`, `dark`) have none, so those crates are named `c<n>` in `level.crates` order.',
+      '"Counted" follows `Level.totalCrates`: every crate except !, green !, solid steel and steel-arrow crates. Strapped wooden crates count because a slam breaks them. Checkpoint crates, which the gem tally also includes, are reported separately. Outline crates are reported under their underlying kind. Component indices (`cid`) index the level\'s built data (`builtFromData.components`). Native builders (`beachfront`, `jungle`, `dark`) have none, so those crates are named `c<n>` in `level.crates` order.',
     '- **Route and sections.** The route line is the level\'s camnode lane (`lanePts`), used when spawn and gate lie within 40 m of it and it spans at least half its length. Otherwise it is spawn → checkpoints → gate, as in `Level.bonusCourseRoute`. ' +
       'Each crate is projected in 3D onto the line, like `Level.laneDirAt`: *progress* is arc length from the spawn\'s projection toward the gate\'s, and *lateral* is the signed horizontal offset. Checkpoint progress values split the route into sections. Density is counted crates per 100 m of spawn→gate route.',
     `- **Clusters.** Crates (checkpoints included) are linked when their centres are within ${T.link} crate widths on every axis. That covers touching, stacked and diagonal neighbours. Arrangement is classified on the crate grid: single, pair, row, stack (one column), pyramid (each layer smaller and resting on the one below; includes staircases), wall (one crate thick, ≥ 2 layers), grid (one layer, full rectangle), block (full box) or irregular. ` +

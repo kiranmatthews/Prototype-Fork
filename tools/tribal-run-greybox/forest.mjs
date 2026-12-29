@@ -12,30 +12,30 @@ function reach(c) {
   // A bare channel down the middle and the darker fern bank on the
   // outside. Hold back the tallest trees until the fork comes into view.
   for (const [s, u, h, w, d, kind, angle] of [
-    [1132, 25, -18, 16, 19, 'palm', 13],
-    [1148, -27, -10, 22, 18, 'house', 24],
-    [1161, 34, -10, 24, 18, 'tree', 12],
-    [1179, -20, -15, 14, 16, 'leaves', 7],
-    [1194, 21, -21, 14, 14, 'palm', -4],
-    [1208, -31, -10, 21, 20, 'house', 24],
-    [1222, -21, -17, 15, 13, 'leaves', 12],
-    [1237, 29, -10, 24, 20, 'tree', 4],
-    [1258, -19, -16, 14, 13, 'palm', -27],
-    [1285, -29, -16, 21, 23, 'leaves', 32],
-    [1302, 29, -10, 22, 26, 'tree', 4],
-    [1322, 24, -13, 17, 18, 'leaves', 14],
-    [1339, -23, -22, 20, 16, 'palm', 22],
-    [1353, 27, -10, 22, 21, 'house', 19],
-    [1368, -32, -11, 17, 22, 'tree', -18],
-    [1387, 22, -15, 17, 24, 'palm', -13],
-    [1403, -19, -20, 14, 16, 'leaves', 8],
-    [1417, 31, -11, 24, 24, 'tree', 19],
+    [1232, 25, -18, 16, 19, 'palm', 13],
+    [1248, -27, -10, 22, 18, 'house', 24],
+    [1261, 34, -10, 24, 18, 'tree', 12],
+    [1279, -20, -15, 14, 16, 'leaves', 7],
+    [1294, 21, -21, 14, 14, 'palm', -4],
+    [1308, -31, -10, 21, 20, 'house', 24],
+    [1322, -21, -17, 15, 13, 'leaves', 12],
+    [1337, 29, -10, 24, 20, 'tree', 4],
+    [1358, -19, -16, 14, 13, 'palm', -27],
+    [1385, -29, -16, 21, 23, 'leaves', 32],
+    [1402, 29, -10, 22, 26, 'tree', 4],
+    [1422, 24, -13, 17, 18, 'leaves', 14],
+    [1439, -23, -22, 20, 16, 'palm', 22],
+    [1453, 27, -10, 22, 21, 'house', 19],
+    [1468, -32, -11, 17, 22, 'tree', -18],
+    [1487, 22, -15, 17, 24, 'palm', -13],
+    [1503, -19, -20, 14, 16, 'leaves', 8],
+    [1517, 31, -11, 24, 24, 'tree', 19],
   ])
     islet(c, s, u, -31, h, w, d, kind, angle);
-  for (const s of [1160, 1224]) {
+  for (const s of [1260, 1324]) {
     const b = new Body('Foundry · anvil and slots');
     const cross = frame(c, s, 0, -13);
-    const side = s === 1160 ? -1 : 1, nearPost = 15.9, farPost = 9.7;
+    const side = s === 1260 ? -1 : 1, nearPost = 15.9, farPost = 9.7;
     for (const k of [-1, 1]) {
       // Step down the near pier on each diagonal. Keep the camera free
       // to follow a fall onto either side of the green deck.
@@ -65,7 +65,7 @@ function reach(c) {
   }
   const b = new Body('Shell · inside supports');
   for (const [s, u, h] of [
-    [1305, 0, -16], [1340, -6, -21.5], [1354, 7, -17.6], [1383, 0, -20],
+    [1405, 0, -16], [1440, -6, -21.5], [1454, 7, -17.6], [1483, 0, -20],
   ]) {
     const f = frame(c, s, u, h);
     f.box(b, 0, -8, 0, 5.26, 16, 4.4, enamel, { taper: 0.78 });
@@ -74,51 +74,51 @@ function reach(c) {
     for (const k of [-1, 1]) beam(b, f.at(0, -5.1), f.at(k * 3.31, -0.26), 1.72, 2.46, plum);
   }
   for (const [s, u, y, side] of [
-    [1312, -9, -14, -1], [1316, 10, -13, 1], [1341, -11, -17, -1], [1371, 12.61, -16, 1],
+    [1412, -9, -14, -1], [1416, 10, -13, 1], [1441, -11, -17, -1], [1471, 12.61, -16, 1],
   ]) {
     const f = frame(c, s, u, y);
     f.box(b, 0, -7.54, 0, 1.91, 16.12, 2.22, plum);
     banner(c, b, s, u, y, 6.4, side > 0 ? clay : jade, side);
   }
-  piece(c, 1342, b);
+  piece(c, 1442, b);
 }
 
 // The fork lives in one great tree. Subsequent boughs reach alternately
 // across the road. Clear air opens up again at the pop on the high vine.
 function grove(c) {
   for (const [s, u, top, w, d, kind, t] of [
-    [1437, -28, -14, 23, 21, 'tree', -12],
-    [1443, 20, -19, 18, 17, 'house', 11],
-    [1462, 33, -11, 26, 22, 'tree', 13],
-    [1474, -23, -17, 18, 15, 'leaves', -21],
-    [1497, 21, -19, 16, 13, 'leaves', 18],
-    [1506, -33, -10, 25, 21, 'tree', -24],
-    [1521, 25, -13, 20, 23, 'house', 8],
-    [1536, -21, -13, 16, 19, 'leaves', 9],
-    [1552, 27, -17, 22, 21, 'tree', 15],
-    [1567, -28, -9, 22, 23, 'tree', -16],
-    [1581, 18, -11, 13, 17, 'leaves', 14],
-    [1598, 28, -12, 25, 19, 'tree', 19],
-    [1599, -25, -8, 19, 18, 'house', -24],
-    [1624, 21, -10, 16, 21, 'leaves', 19],
-    [1639, -28, -8, 23, 24, 'tree', 6],
-    [1656, 24, -6, 18, 17, 'house', -10],
-    [1677, -21, -7, 16, 19, 'palm', 28],
+    [1537, -28, -14, 23, 21, 'tree', -12],
+    [1543, 20, -19, 18, 17, 'house', 11],
+    [1562, 33, -11, 26, 22, 'tree', 13],
+    [1574, -23, -17, 18, 15, 'leaves', -21],
+    [1597, 21, -19, 16, 13, 'leaves', 18],
+    [1606, -33, -10, 25, 21, 'tree', -24],
+    [1621, 25, -13, 20, 23, 'house', 8],
+    [1636, -21, -13, 16, 19, 'leaves', 9],
+    [1652, 27, -17, 22, 21, 'tree', 15],
+    [1667, -28, -9, 22, 23, 'tree', -16],
+    [1681, 18, -11, 13, 17, 'leaves', 14],
+    [1698, 28, -12, 25, 19, 'tree', 19],
+    [1699, -25, -8, 19, 18, 'house', -24],
+    [1724, 21, -10, 16, 21, 'leaves', 19],
+    [1739, -28, -8, 23, 24, 'tree', 6],
+    [1756, 24, -6, 18, 17, 'house', -10],
+    [1777, -21, -7, 16, 19, 'palm', 28],
   ])
     islet(c, s, u, -31, top, w, d, kind, t);
   const b = new Body('Great tree · buttress roots');
-  const f = frame(c, 1452);
+  const f = frame(c, 1552);
   f.box(b, 0, 4.6, 0, 4.47, 18.63, 6.1, bark, { taper: 0.74 });
   for (const k of [-1, 1]) {
     beam(b, f.at(0, 9.2, 0), f.at(k * 8.48, 16.21, 1.36), 2.3, 2.89, cedar);
     beam(b, f.at(0, -4, 0), f.at(k * 5, -3.41, 0), 3.76, 3.12, bark);
     f.box(b, k * 1.46, 1.31, -3, 0.79, 5.5, 1.16, plum, { taper: 0.42, roll: k * 5 });
-    prop(c, 1452, k * 9, -2, 'trialsv2crowna', [25, 11, 19], k > 0 ? green : fern, 'Branch over the fork', k * 31);
+    prop(c, 1552, k * 9, -2, 'trialsv2crowna', [25, 11, 19], k > 0 ? green : fern, 'Branch over the fork', k * 31);
   }
   f.box(b, 0, 8.24, 0, 4.2, 1.12, 6, plum);
   f.box(b, 0, 8.81, 0, 4.25, 0.37, 6.05, flax);
   f.box(b, 0, -9, 0, 4.34, 13, 5.21, bark);
-  for (const s of [1554, 1613]) {
+  for (const s of [1654, 1713]) {
     const f = frame(c, s);
     f.box(b, 0, -10.12, 0, 5.97, 18, 8.7, bark);
     f.box(b, 0, -4.84, 0, 6.5, 1.29, 9.2, plum);
@@ -139,9 +139,9 @@ function grove(c) {
       beam(b, f.at(0, -9, -1), f.at(k * 5.8, -5.31, 6), 2.15, 1.52, bark);
     }
   }
-  piece(c, 1554, b);
+  piece(c, 1654, b);
   for (const [s, k, y] of [
-    [1498, 1, -14], [1548, -1, -7], [1620, 1, -2], [1648, -1, -1],
+    [1598, 1, -14], [1648, -1, -7], [1720, 1, -2], [1748, -1, -1],
   ]) {
     const u = k * 18.6;
     // Wooden lookouts, lashed to the live trunks.
@@ -155,8 +155,8 @@ function suspension(c) {
   // underneath so the lens can swing out over it at the pop.
   const b = new Body('The crossing · suspender');
   for (const k of [-1, 1]) {
-    for (const s of [1692, 1723]) {
-      const u = (s === 1692 ? 10.1 : 9.24) * k;
+    for (const s of [1792, 1823]) {
+      const u = (s === 1792 ? 10.1 : 9.24) * k;
       const f = frame(c, s, u);
       if (k > 0) {
         f.box(b, 0, -7, 0, 1.68, 9.2, 1.65, bark, { taper: 0.8 });
@@ -172,11 +172,11 @@ function suspension(c) {
     const p = s =>
       c.p(
         s,
-        k * (10.1 - (0.86 * (s - 1692)) / 31),
-        k > 0 ? -2.97 - 3.52 * (1 - ((s - 1707.5) / 15.5) ** 2) : 9.64 - 6.5 * (1 - ((s - 1707.5) / 15.5) ** 2),
+        k * (10.1 - (0.86 * (s - 1792)) / 31),
+        k > 0 ? -2.97 - 3.52 * (1 - ((s - 1807.5) / 15.5) ** 2) : 9.64 - 6.5 * (1 - ((s - 1807.5) / 15.5) ** 2),
       );
     for (let j = 0; j < 8; j++) {
-      const a = 1692 + (31 * j) / 8,
+      const a = 1792 + (31 * j) / 8,
         z = a + 31 / 8;
       beam(b, p(a), p(z), 0.37, 0.37, plum);
       if (j > 0) {
@@ -187,54 +187,55 @@ function suspension(c) {
     }
     if (k > 0) continue;
     const sign = new Body('Over the crown · handhold');
-    banner(c, sign, 1731, k * 8.36, -5.41, 7.64, k > 0 ? jade : clay, k);
-    piece(c, 1731, sign);
+    banner(c, sign, 1831, k * 8.36, -5.41, 7.64, k > 0 ? jade : clay, k);
+    piece(c, 1831, sign);
   }
-  piece(c, 1710, b);
+  piece(c, 1810, b);
 }
 
 function stair(c) {
-  const stone = s => (s < 1815 ? green : lime);
+  const stone = s => (s < 1915 ? green : lime);
   for (const [s, u, top, w, d, kind, t] of [
-    [1734, -24, -8, 17, 24, 'leaves', 14],
-    [1757, 24, -9, 18, 24, 'palm', -21],
-    [1774, -23, -7, 18, 15, 'house', 12],
-    [1794, 21, -10, 17, 15, 'leaves', -9],
-    [1809, -31, -6, 21, 24, 'tree', 21],
-    [1827, 30, -9, 24, 20, 'house', -18],
-    [1833, -21, -12, 14, 15, 'palm', 17],
-    [1856, -33, -10, 26, 21, 'leaves', -4],
-    [1871, 26, -11, 19, 20, 'palm', -7],
-    [1896, -37, -7, 22, 23, 'tree', 12],
-    [1915, 25, -11, 22, 17, 'leaves', 21],
-    [1931, -23, -8, 18, 21, 'palm', -8],
+    [1834, -24, -8, 17, 24, 'leaves', 14],
+    [1857, 24, -9, 18, 24, 'palm', -21],
+    [1874, -23, -7, 18, 15, 'house', 12],
+    [1894, 21, -10, 17, 15, 'leaves', -9],
+    [1909, -31, -6, 21, 24, 'tree', 21],
+    [1927, 30, -9, 24, 20, 'house', -18],
+    [1933, -21, -12, 14, 15, 'palm', 17],
+    [1956, -33, -10, 26, 21, 'leaves', -4],
+    [1971, 26, -11, 19, 20, 'palm', -7],
+    // Keep open water behind the glider as the rail curls towards the target.
+    [1981, -46, -7, 22, 23, 'tree', 12],
+    [2015, 25, -11, 22, 17, 'leaves', 21],
+    [2031, -23, -8, 18, 21, 'palm', -8],
   ])
     islet(c, s, u, -17, top, w, d, kind, t);
   bridge(
     c,
     'Saddle · sling',
-    1802,
-    1831,
+    1902,
+    1931,
     () => 11,
-    s => -5.2 + 1.55 * smooth((s - 1807) / 22),
+    s => -5.2 + 1.55 * smooth((s - 1907) / 22),
   );
   const b = new Body('The water stair · near bank');
   for (const [s, k] of [
-    [1768, 1], [1784, -1], [1815, 1], [1826, -1], [1858, 1], [1899, 1], [1926, -1],
+    [1868, 1], [1884, -1], [1915, 1], [1926, -1], [1958, 1], [1999, 1], [2026, -1],
   ]) {
-    const h = s < 1840 ? -5 : s < 1876 ? -1 : -6,
-      u = k * (s < 1840 ? 8.65 : 10.51);
+    const h = s < 1940 ? -5 : s < 1976 ? -1 : -6,
+      u = k * (s < 1940 ? 8.65 : 10.51);
     const f = frame(c, s, u, h);
     f.box(b, 0, -8, 0, 1.66, 16.31, 1.62, plum, { taper: 0.8 });
     f.box(b, 0, -0.62, 0, 2.16, 1.25, 2.03, cedar);
     f.box(b, 0, 0.1, 0, 2.06, 0.41, 1.93, flax);
     prop(c, s, u, h + 0.15, 'mapbanana', [4.32, 3.87, 4.1], stone(s), 'Fresh shoots', k * 78);
   }
-  for (const s of [1795, 1838])
+  for (const s of [1895, 1938])
     for (const k of [-1, 1]) {
       spray(c, s, k * 7.48, -16.91, 2.64, 12, 1.05);
     }
-  piece(c, 1832, b);
+  piece(c, 1932, b);
 }
 
 export function forest(c) {

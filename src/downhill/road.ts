@@ -12,6 +12,14 @@ export interface DownhillData {
   traffic?: RoadMeeting[];
   /** The colour of the hill, `#rrggbb`: of the stones that come down it and the dust he raises from it. */
   earth?: string;
+  /** Unpaved roads have no expansion joints. Only dirt throws gravel. */
+  surface?: 'dirt' | 'cloud';
+  /** [minX, minZ, maxX, maxZ] stretches that keep ordinary skating and their own camera, e.g. a vert park. */
+  freeSkate?: [number, number, number, number][];
+  /** Keep quick up/down flicks for the board's manuals at downhill speeds. */
+  manuals?: boolean;
+  /** No recovery on the bank. Leaving a rideable edge costs an attempt. */
+  fatalEdges?: boolean;
 }
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -19,7 +27,12 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 export function validDownhill(value: unknown): value is DownhillData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const d = value as DownhillData;
-  if (!Object.keys(d).every(key => key === 'halfWidth' || key === 'forgiving' || key === 'traffic' || key === 'earth')) return false;
+  if (!Object.keys(d).every(key => ['halfWidth', 'forgiving', 'traffic', 'earth', 'surface', 'manuals', 'fatalEdges', 'freeSkate'].includes(key))) return false;
+  if (d.surface !== undefined && d.surface !== 'dirt' && d.surface !== 'cloud') return false;
+  if (d.freeSkate !== undefined && (!Array.isArray(d.freeSkate) || d.freeSkate.length > 32 ||
+      !d.freeSkate.every(r => Array.isArray(r) && r.length === 4 && r.every(finite) && r[0] < r[2] && r[1] < r[3]))) return false;
+  if (d.manuals !== undefined && typeof d.manuals !== 'boolean') return false;
+  if (d.fatalEdges !== undefined && typeof d.fatalEdges !== 'boolean') return false;
   if (d.earth !== undefined && !(typeof d.earth === 'string' && /^#[0-9a-f]{6}$/i.test(d.earth))) return false;
   if (d.traffic !== undefined && !validMeetings(d.traffic)) return false;
   if (!finite(d.halfWidth) || d.halfWidth < 1.5 || d.halfWidth > 20) return false;
@@ -44,8 +57,10 @@ export class DownhillRoad {
   private readonly headings: number[] = [];
   private readonly bends: number[] = [];
   private readonly falls: number[] = [];
+  private readonly widths: number[];
 
-  constructor(private readonly nodes: readonly { x: number; y: number; z: number }[], readonly data: DownhillData) {
+  constructor(private readonly nodes: readonly { x: number; y: number; z: number; w?: number }[], readonly data: DownhillData) {
+    this.widths = nodes.map(node => node.w === undefined ? data.halfWidth : node.w / 2);
     const last = nodes.length - 1, chord: number[] = [];
     for (let i = 0; i < last; i++) {
       const dx = nodes[i + 1].x - nodes[i].x, dz = nodes[i + 1].z - nodes[i].z;
@@ -74,6 +89,12 @@ export class DownhillRoad {
 
   get halfWidth(): number { return this.data.halfWidth; }
   get earth(): string { return this.data.earth ?? '#a07c5c'; }
+  halfWidthAt(s: number): number { return this.read(this.widths, s); }
+
+  /** A detour or a different kind of ride can share the same ordered camera lane. */
+  ridesAt(x: number, z: number): boolean {
+    return !this.data.freeSkate?.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+  }
 
   private segment(s: number): number {
     let lo = 0, hi = this.arc.length - 1;
@@ -117,8 +138,9 @@ export class DownhillRoad {
   }
 
   /** Where a point is on the road. `near` keeps it to the stretch it was last on, so a road that
-   * comes back beside itself never swaps legs under the rider. */
-  locate(x: number, z: number, near: number, out: RoadSpot, reach = 45): RoadSpot {
+   * comes back beside itself never swaps legs under the rider. On a fresh placement
+   * use height to distinguish the tunnel from the road directly above it. */
+  locate(x: number, z: number, near: number, out: RoadSpot, reach = 45, y?: number): RoadSpot {
     const known = near >= 0;
     const first = known ? this.segment(Math.max(0, near - reach)) : 0;
     const last = known ? this.segment(Math.min(this.length, near + reach)) : this.arc.length - 2;
@@ -129,7 +151,11 @@ export class DownhillRoad {
       // (the first and last pieces run on past their ends: a rider beyond the last node is still beside the road)
       const raw = dx * ux + dz * uz;
       const along = clamp(raw, i === 0 ? -Infinity : 0, i === this.arc.length - 2 ? Infinity : span);
-      const ex = dx - ux * along, ez = dz - uz * along, d = ex * ex + ez * ez;
+      const ex = dx - ux * along, ez = dz - uz * along;
+      // Ignore ordinary lifts (a spawn offset, rail or checkpoint) so
+      // they don't bias the nearest station uphill on the same road.
+      const ey = !known && y !== undefined ? Math.max(0, Math.abs(y - mix(a.y, b.y, clamp(along / span))) - 3) : 0;
+      const d = ex * ex + ez * ez + ey * ey;
       if (d >= best) continue;
       best = d;
       out.s = this.arc[i] + along;
