@@ -69,6 +69,18 @@ const validPose = (value: unknown): value is CuePose => {
     (pose.pivot === undefined || vector(pose.pivot, 10000));
 };
 
+/** The box a body sweeps on its way between its authored place, whose box this is, and that pose. */
+export function cueReach(bounds: THREE.Box3, pose: CuePose, home: THREE.Vector3): THREE.Box3 {
+  const reach = bounds.clone(), step = new THREE.Matrix4(), part = new THREE.Matrix4(), [x, y, z] = pose.pivot ?? home.toArray(), [mx, my, mz] = pose.move ?? [0, 0, 0];
+  const axis = new THREE.Vector3(...(pose.axis ?? [1, 0, 0])).normalize(), turn = THREE.MathUtils.degToRad(pose.turn ?? 0), steps = Math.max(1, Math.ceil(Math.abs(pose.turn ?? 0) / 10));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    step.makeTranslation(x + mx * t, y + my * t, z + mz * t).multiply(part.makeRotationAxis(axis, turn * t)).multiply(part.makeTranslation(-x, -y, -z));
+    reach.union(bounds.clone().applyMatrix4(step));
+  }
+  return reach;
+}
+
 export const validTurning = (value: unknown): value is Turning =>
   !!value && typeof value === 'object' && !Array.isArray(value) && only(value, ['axis', 'speed']) &&
   vector((value as Turning).axis, 1) && Math.hypot(...(value as Turning).axis) > .1 && finite((value as Turning).speed, -1080, 1080);

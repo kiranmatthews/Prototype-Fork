@@ -49,7 +49,7 @@ import { RoadTrafficView } from './downhill/trafficView';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
-import { SetPieces, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
+import { SetPieces, cueReach, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
 import { conveyorTravel, fitConveyorChutes, type ConveyorChutes, type ConveyorLoad } from './conveyorChutes';
@@ -1039,6 +1039,7 @@ export interface CustomComponent {
   skateCamera?: boolean; // authored mesh/vert surface: use the existing competition vert camera, including its outgoing air
   outOfBounds?: boolean; // solid mesh: break the combo and return to safe ground without a score/death penalty
   lethal?: boolean; // solid surface or authored water: contact causes a death instead of a safe landing
+  burns?: boolean; // lethal mesh with solid: false, any look: lava. Under its surface he burns where deadly water would drown him; a cue may bring it
   swimDepth?: number; // non-solid authored water: bounded swimming volume below the surface
   tide?: PoolTideSpec; // flat swimming water, authored at the low mark
   drift?: CrateDrift; // a wood, TNT or Nitro crate with successive landings in a tidal pool
@@ -3103,7 +3104,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
   "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "dir", "gemColour",
-  "cue", "turning", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
+  "cue", "turning", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => keys.has(key));
@@ -3558,7 +3559,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
     "slip", "closed", "vert", "lit", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
-    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
+    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
   let aggregateSamples = source.ocean
@@ -3766,7 +3767,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         component.cue.hidden && component.solid !== false && !component.cue.from) return null; // (a wall that nobody can see)
     }
     if (component.outOfBounds !== undefined && (component.t !== 'mesh' || component.solid === false || component.lethal === true)) return null;
-    if (component.lethal !== undefined && (component.t !== 'mesh' || (component.solid === false&&
+    if (component.burns !== undefined && (component.t !== 'mesh' || component.lethal !== true || component.solid !== false)) return null;
+    if (component.lethal !== undefined && (component.t !== 'mesh' || (component.solid === false&&!component.burns&&
       component.materialStyle!=='water'&&component.materialStyle!=='jungle-stream'))) return null;
     if(component.swimDepth!==undefined&&(component.t!=='mesh'||component.solid!==false||component.lethal===true||
       !['water','jungle-stream'].includes(component.materialStyle??'')||!Number.isFinite(component.swimDepth)||component.swimDepth<2||component.swimDepth>100))return null;
@@ -5209,7 +5211,7 @@ export class Level {
   private torchLightIntensity = 7.2;
   killBoxes: THREE.Box3[] = []; // touch-kill hazard volumes, rebuilt each update
   pitBoxes: THREE.Box3[] = []; // static death-pit volumes (custom levels), re-fed into killBoxes
-  private lethalWater: {mesh:THREE.Mesh;bounds:THREE.Box3}[]=[];
+  private lethalWater: {mesh:THREE.Mesh;bounds:THREE.Box3;burns:boolean}[]=[];
   // Visual shallows can cover a solid floor without ever putting the player
   // into swim mode. Keep these out of ground and camera collision queries.
   private readonly foleyWater: {mesh: THREE.Mesh; bounds: THREE.Box3}[] = [];
@@ -5220,15 +5222,18 @@ export class Level {
   private poolWater={heightAt:(x:number,z:number)=>this.swimmingSurfaceAt(x,z)??0};
   private lethalWaterRay=new THREE.Raycaster();
   private lethalWaterHits:THREE.Intersection[]=[];
+  /** The surface found last by `lethalWaterSurfaceAt` is lava (`burns`), not water. */
+  lethalWaterBurns=false;
   /** Query the actual sloping/curved water triangles, not a world-wide sea plane. */
   lethalWaterSurfaceAt(x:number,z:number):number|null {
-    let y:number|null=null;
-    for(const {mesh,bounds} of this.lethalWater){
+    let y:number|null=null;this.lethalWaterBurns=false;
+    for(const {mesh,bounds,burns} of this.lethalWater){
       if(x<bounds.min.x||x>bounds.max.x||z<bounds.min.z||z>bounds.max.z)continue;
+      if(burns)mesh.updateWorldMatrix(true,false); // (a cue moves it on the fixed step, however seldom the picture is drawn)
       this.lethalWaterRay.ray.origin.set(x,bounds.max.y+1,z);
       this.lethalWaterRay.ray.direction.set(0,-1,0);this.lethalWaterRay.far=bounds.max.y-bounds.min.y+2;
       this.lethalWaterHits.length=0;this.lethalWaterRay.intersectObject(mesh,false,this.lethalWaterHits);
-      const hit=this.lethalWaterHits[0];if(hit&&(y===null||hit.point.y>y))y=hit.point.y;
+      const hit=this.lethalWaterHits[0];if(hit&&(y===null||hit.point.y>y)){y=hit.point.y;this.lethalWaterBurns=burns;}
     }
     return y;
   }
@@ -7611,7 +7616,7 @@ export class Level {
     // Keep Carlisle's cone placeholders individually replaceable after their
     // animated skin loads; their separate contact volumes are unchanged.
     const coneRow=this.builtFromData?.name==='Carlisle Coast'&&isCarlisleConeRow(c);
-    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.turning&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
+    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.turning&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.burns&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
       !c.colors&&!c.depthBias&&!c.cameraCutaway&&!c.slip&&c.iceGrip===undefined&&c.castShadow===undefined&&(c.s??[1,1,1]).every(scale=>scale>0)&&
       c.vert===undefined&&(c.opacity??1)===1){
       const key=JSON.stringify([c.color??'#ffffff',c.emissive??'#000000',c.tex??'checker',!!c.doubleSided,!!c.flatShading,c.fog??null]);
@@ -7726,9 +7731,13 @@ export class Level {
       if (tide) this.tides.push(tide);
       this.swimmingPools.push({mesh, bounds, depth:c.swimDepth, tide});
     }
-    if(c.lethal&&(standingWater||jungleStream)){
+    if(c.lethal&&(standingWater||jungleStream||c.burns)){
       mesh.updateMatrixWorld(true);
-      this.lethalWater.push({mesh,bounds:geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld)});
+      if(!geometry.boundingBox)geometry.computeBoundingBox();
+      const bounds=geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
+      // A sheet that is brought by a cue is looked for all the way it comes and goes.
+      if(c.burns)for(const pose of [c.cue?.from,c.cue?.to])if(pose)bounds.union(cueReach(bounds,pose,mesh.position));
+      this.lethalWater.push({mesh,bounds,burns:!!c.burns});
     }
     if(c.breakable)this.breakableScenery.add(mesh,c.breakable,c.breakGroup);
     if(c.outline&&c.solid!==false){

@@ -7915,7 +7915,7 @@ export class Player {
       }
       if (this.pos.y < level.killY) this.die('pit');
       const water = level.lethalWaterSurfaceAt(this.pos.x, this.pos.z);
-      if (water !== null && this.pos.y < water - LETHAL_WATER_DEPTH) this.enterWaterDeath(water);
+      if (water !== null && this.pos.y < water - LETHAL_WATER_DEPTH) this.enterDeadlySurface(level, water);
     }
     this.blastCheck(level); this.updateFruit(dt, level);
     if (this.kiteVisual) this.kiteVisual.root.visible = this.kiteInSight;
@@ -9610,7 +9610,7 @@ export class Player {
     this.updateFlyBoard(dt, level);
     if(this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished'&&this.state!=='swim'){
       const water=level.lethalWaterSurfaceAt(this.pos.x,this.pos.z);
-      if(water!==null&&this.pos.y<water-LETHAL_WATER_DEPTH)this.enterWaterDeath(water);
+      if(water!==null&&this.pos.y<water-LETHAL_WATER_DEPTH)this.enterDeadlySurface(level,water);
     }
     this.finishVisualStep(input, dt);
     const interactionPose=this.interactionPoseKey();
@@ -31638,7 +31638,7 @@ export class Player {
     }
     if(this.drowningY===null){
       const water=level.lethalWaterSurfaceAt(this.pos.x,this.pos.z);
-      if(water!==null&&this.pos.y<=water-LETHAL_WATER_DEPTH)this.enterWaterDeath(water);
+      if(water!==null&&!level.lethalWaterBurns&&this.pos.y<=water-LETHAL_WATER_DEPTH)this.enterWaterDeath(water);
     }
     if(this.drowningY!==null){
       this.deathElapsed+=dt;this.drowningTime+=dt;
@@ -31697,6 +31697,10 @@ export class Player {
     this.deathSupport = hit;
   }
 
+  /** Water takes him down with it. Lava burns him where he stands, like lava he steps on. */
+  private enterDeadlySurface(level:Level,surface:number):void {
+    if(level.lethalWaterBurns)this.die();else this.enterWaterDeath(surface);
+  }
   private enterWaterDeath(surface:number):void {
     if(this.drowningY!==null)return;
     this.die('water');

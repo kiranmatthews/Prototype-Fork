@@ -433,6 +433,10 @@ The following `downhill` settings also apply to campaign courses.
 
 ### Playable water
 
+### Lava that rises
+
+A mesh with `lethal: true`, `solid: false` and `burns: true` is a sheet of lava. It burns a player whose feet are more than 12 cm under its surface, whatever floor lies between, and needs no water style. A `cue` with `from` may bring it up, along or round a bend: draw it where it ends. The highest sheet over a player counts, so keep its outline clear of anything he may still stand on, ride or fly over below its last height. Leave no checkpoint between the trigger and that height, because a restart there finds the sheet at its end. The game checks the sheet on every step of play. Run `node tools/test-rising-lava.mjs` after a change to it.
+
 For a swimming pool, give a non-solid, non-lethal mesh the material style `water` or `jungle-stream` and a `swimDepth` of 2–100 metres. The water triangles define the shoreline.
 
 A flat `water` mesh with a solid colour can also have a `tide`. Draw it at low water. A nearby player starts the clock, which the renderer, swimming surface, current and moving crates share. The [second footprint in Sunset Safari](SUNSET_SAFARI_GREYBOX.md#riding-the-flood) starts at high water.
