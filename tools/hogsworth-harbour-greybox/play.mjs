@@ -1,4 +1,4 @@
-// node tools/hogsworth-harbour-greybox/play.mjs low|high|keys|boxes|trial|recovery|restarts
+// node tools/hogsworth-harbour-greybox/play.mjs low|high|outer|keys|boxes|trial|recovery|restarts
 // The full rides use ordinary inputs from the playable spawn. Only the recovery
 // checks set up checkpoint starts. Read the editable level through its picker.
 import assert from 'node:assert/strict';
@@ -8,11 +8,15 @@ import { runStormPorch } from '../rooftop-porch-pilot.mjs';
 import { harbourRider } from './pilot.mjs';
 
 const mode = process.argv[2] ?? 'low';
-assert(['low', 'high', 'keys', 'boxes', 'trial', 'recovery', 'restarts'].includes(mode), 'Unknown route ' + mode);
+assert(
+  ['low', 'high', 'outer', 'keys', 'boxes', 'trial', 'recovery', 'restarts'].includes(mode),
+  'Unknown route ' + mode,
+);
 const id = 'hogsworth-harbour-greybox';
 const boxes = mode === 'boxes',
   trial = mode === 'trial',
-  high = mode === 'high';
+  high = mode === 'high',
+  outer = mode === 'outer';
 // Install the headless runtime before loading the greybox and registering its room.
 const start = {
   v: 1,
@@ -45,8 +49,9 @@ await withSkateRuntime(
       boxes,
       bonus: boxes,
       trial,
-      grind: high || boxes || mode === 'keys',
+      grind: high || boxes || outer || mode === 'keys',
       keys: mode === 'keys',
+      alt: outer,
     };
     let drive = harbourRider(entry.data, options);
     const distance = () => drive.locate(p.pos.toArray()).s;
@@ -115,6 +120,8 @@ await withSkateRuntime(
       previous = {};
     }
 
+    const visits = new Map();
+    const landmarks = [117, 495, 618, 975, 1082, 1345, 1367, 1717, 1747, 1800, 1930, 2116, 2227];
     function runTo(goal = Infinity) {
       let grinds = 0,
         hookStart = 0,
@@ -125,9 +132,12 @@ await withSkateRuntime(
         frames++;
         if (frames === 20) assert(p.grounded, 'Unsupported spawn');
         if (frames > 16000 || p.isBailing || ['dead', 'gameover'].includes(p.state)) assert.fail(where());
+        const here = drive.locate(p.pos.toArray());
+        for (const s of landmarks)
+          if (!visits.has(s) && here.s >= s) visits.set(s, { ...here, height: p.pos.y, state: p.state });
         if (p.state === 'grind') {
           if (before !== 'grind') grinds++;
-          const s = distance();
+          const { s } = here;
           if (s > 1003 && s < 1146) {
             if (before !== 'grind') hookStart = s;
             hookEnd = s;
@@ -160,11 +170,17 @@ await withSkateRuntime(
       if (mode === 'restarts') {
         for (let i = 1; i <= course.checkpoints.length; i++) {
           startAt(i);
-          // From the shutter checkpoint catch both ridges at low entry speed.
+          // From the shutter checkpoint catch the winding truss at low entry speed.
           drive = harbourRider(entry.data, { grind: i === 8 });
           const next = course.checkpoints[i];
           runTo(next ? drive.locate(next.spawnPos.toArray()).s + 4 : Infinity);
           assert(next ? next.active : p.state === 'finished', 'Failed to leave checkpoint ' + i);
+          if (i === 8)
+            assert.equal(
+              course.setPieces.bodies.filter(b => b.cue.by === 'runner' && b.cue.gone && b.phase === 'done')
+                .length,
+              6,
+            );
         }
         return console.log('PASS all nine starts from rest');
       }
@@ -203,8 +219,42 @@ await withSkateRuntime(
       const grinds = runTo();
       assert.equal(p.totalDeaths, 0);
       assert.equal(p.hasCrystal, options.lantern);
-      assert.equal(course.breakableScenery.brokenCount, boxes ? 3 : 2);
-      assert.equal(course.setPieces.bodies.filter(body => body.phase === 'done').length, 6);
+      // The upper garden goes over the skylight. The minute channel runs
+      // behind the clock. The collector breaks both, as well as the lantern.
+      assert.equal(course.breakableScenery.brokenCount, boxes ? 3 : outer ? 1 : 2);
+      const bodies = course.setPieces.bodies;
+      assert(
+        bodies.filter(b => b.cue.by === 'runner').every(b => b.phase === 'done'),
+        'Missed a runner cue',
+      );
+      const racks = bodies.filter(b => b.cue.by === 'blast' && drive.locate(b.cue.zone).s > 2300);
+      assert.equal(racks.length, 2);
+      assert.equal(racks.filter(b => b.phase === 'broken').length, boxes ? 2 : 0, 'Finish magazines');
+      const onSpine = s => visits.get(s).state === 'grind';
+      const loft = visits.get(1717);
+      if (high || mode === 'keys') assert(onSpine(1717) && Math.abs(loft.offset) < 1, 'Lost the tension line');
+      else if (outer) assert(loft.offset < -4, 'Missed the port eave');
+      else assert(loft.offset > 2 && loft.state === 'ride', 'Missed the slip to the spring');
+      if (high || boxes) assert(onSpine(2116), 'Lost the winding ridge');
+      if (high) {
+        assert(visits.get(495).offset < -25, 'Missed the garden canopy');
+        assert(visits.get(1930).offset > 5 && onSpine(1930), 'Missed the folding sail');
+        assert(visits.get(975).offset < -9 && visits.get(975).state === 'grind', 'Missed the gutter rail');
+        assert(
+          course.enemies.some(e => e.kind === 'railRider' && !e.alive),
+          'Missed the rail opponent',
+        );
+      }
+      if (outer) {
+        assert(visits.get(618).offset < -7 && onSpine(618), 'Missed the steel lids');
+        assert(visits.get(2116).offset < -9 && visits.get(2227).offset < -13, 'Missed the clock bypass');
+        assert(
+          visits.get(1082).offset > 8 && visits.get(1082).state === 'ride',
+          'Missed the switch-operated sail',
+        );
+        assert(visits.get(1345).offset < -12, 'Missed the cold chute');
+        assert(visits.get(1800).offset < -12, 'Missed the sail outside the long gable');
+      }
       if (!options.grind) assert.equal(grinds, 0);
       if (trial) assert(time > 0 && time <= entry.data.medalTimes.gold, 'Missed the clock or gold time');
       else
@@ -213,12 +263,22 @@ await withSkateRuntime(
           'Missed checkpoint ' + course.checkpoints.flatMap((cp, i) => (cp.active ? [] : [i + 1])).join(', '),
         );
       if (boxes) {
+        assert(visits.get(117).height > 97, 'Missed the chimney spring');
+        assert(visits.get(495).height < 77, 'Missed the winter garden');
+        assert(visits.get(1367).offset > 30 && visits.get(1747).height > 54, 'Missed the lantern or spring');
+        assert(
+          bodies.every(b => b.phase === 'done' || b.phase === 'broken'),
+          'Toll bar still in place',
+        );
+        assert.equal(course.enemies.filter(e => e.kind === 'carrier').length, 3);
+        const missed = course.crates
+          .filter(c =>
+            c.bang || c.nitroBang ? !c.bangUsed : c.alive && (!c.metal || c.strapped) && !c.metalBounce,
+          )
+          .map(c => Math.round(drive.locate(c.mesh.position.toArray()).s));
+        assert.deepEqual(missed, [], 'Switches or boxes left at ' + missed.join(', ') + ' m');
         assert.equal(p.cratesBroken, course.totalCrates - course.bonusCrateTotal);
         assert.equal(p.bonusCrates, course.bonusCrateTotal);
-        assert(
-          course.crates.every(c => (c.bang || c.nitroBang ? c.bangUsed : !c.alive)),
-          'Unused switch or unbroken box',
-        );
       }
       assert.equal(p.gemEarned, boxes, 'Box gem at the finish pad');
       console.log(

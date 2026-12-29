@@ -2,10 +2,11 @@
 // are maintained in the JSON files below, one component per line. Never regenerate them
 // from the campaign course or its bonus.
 //
-// The six harbour districts follow the ordered camera lane. The copper caps mark convex
-// folds in the solid roof meshes. Only the folds provide those grinds. The blue panes
-// break on contact and the red marks show the departures. The off-course silhouettes
-// fade into height fog as the roofline descends toward the clock.
+// Follow the six districts along the ordered camera lane. The copper caps mark
+// grindable folds in the solid roof meshes. The first two yellow switches have
+// their own groups for the sorting chute and the Hook's crates and outer sail.
+// The lighthouse fuse lifts the toll arm. The final dormer switch clears the
+// Nitro loads on both routes and bursts the two racks beside the finish.
 //
 // The Storm Parlour remains a separate side-on level. The harbour places its own crystal
 // and bonus pad. Both entries are registered in src/greyboxLevels.ts outside the campaign.
