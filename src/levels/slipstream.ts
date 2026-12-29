@@ -1,117 +1,142 @@
-// The Slipstream: one continuous three-act descent. The sky ribbon runs into the
-// reservoir aqueduct, which runs into the Chimeworks. This is the ordinary course
-// as it stood on 14 October 2026, before the eight-rider race, the waterslide
-// models and the island scenery. It has its own level id (see builtinLevels.ts),
-// so no saved copy of a retired Slipstream can stand in for it.
-import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
-import { SLIPSTREAM_1_LEVEL } from './slipstream-1';
-import { SLIPSTREAM_2_LEVEL, slipstream2Point } from './slipstream-2';
-import { ASTRA_CHIMEWORKS_LEVEL } from './astra-chimeworks';
+import type { CustomComponent, CustomLevelData } from '../level';
+import { CRATE_SIZE } from '../crateDimensions';
+import { mix, smooth, type Point3 } from '../downhill/course';
+import type { RoadMeeting } from '../downhill/traffic';
+import { lazySourceField } from './lazy-source';
+import { ROAD_HALF, RoadKit, round, tint } from './low-road-kit';
+import { RoadScenery } from './low-road-scenery';
+import { reservoirFork, SLIPSTREAM_FINISH as finish, SLIPSTREAM_ROAD as road } from './slipstream-route';
+import { buildMountain, land, sun } from './slipstream-mountain';
 
-type Point = [number, number, number];
-export const SLIPSTREAM_OFFSETS = {
-  ribbon: [0, 126, 0], reservoir: [16, 60, -898], chimeworks: [-2, 12, -1914],
-} satisfies Record<string, Point>;
-export const translateSlipstreamPoint = (p: readonly number[], offset: Point): Point =>
-  [p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]];
-const components: CustomComponent[] = [];
-const groups: CustomGroup[] = [
-  { id: 100, nm: 'I · Slipstream / sky ribbon', editorOnly: true },
-  { id: 190, nm: 'Reservoir causeway', editorOnly: true },
-  ...(SLIPSTREAM_2_LEVEL.groups ?? []).filter(g => g.id !== 1).map(g => ({ ...g, id: 200 + g.id })),
-  { id: 290, nm: 'Brass promenade', editorOnly: true },
-  ...(ASTRA_CHIMEWORKS_LEVEL.groups ?? []).map(g => ({ ...g, id: 300 + g.id })),
+// Keep the high cuts on the side that sheds rock. The loop, reservoir
+// fork and winding part of the slalom have a clear line through them.
+const traffic: RoadMeeting[] = [
+  { kind: 'stones', at: 132, from: 1 },
+  { kind: 'cart', at: 263, way: 'up', speed: 13 },
+  { kind: 'stones', at: 709, from: -1 },
+  { kind: 'cart', at: 862, way: 'up', speed: 14 },
+  { kind: 'stones', at: 1060, from: -1 },
+  { kind: 'cart', at: 1224, way: 'up', speed: 14, lane: -2.2 },
+  { kind: 'cart', at: 1224, way: 'down', speed: 10, lane: 2.2 },
+  // Keep the cart clear of the next rockfall even on the slower box line.
+  { kind: 'cart', at: 1380, way: 'down', speed: 5.5 },
+  { kind: 'stones', at: 1502, from: 1 },
+  { kind: 'stones', at: 1822, from: 1 },
+  { kind: 'cart', at: 2196, way: 'up', speed: 15, lane: -2.2 },
+  { kind: 'cart', at: 2196, way: 'down', speed: 11, lane: 2.2 },
+  { kind: 'stones', at: 2368, from: 1 },
+  { kind: 'cart', at: 2440, way: 'up', speed: 13 },
+  { kind: 'cart', at: 2740, way: 'up', speed: 12 },
+  { kind: 'stones', at: 2864, from: 1 },
+  { kind: 'cart', at: 2990, way: 'up', speed: 14 },
 ];
-function translated(c: CustomComponent, offset: Point, group: number): CustomComponent {
-  const copy = JSON.parse(JSON.stringify(c)) as CustomComponent;
-  copy.p = translateSlipstreamPoint(c.p, offset);
-  copy.grp = group;
-  for (const key of ['to', 'cameraPosition', 'cameraTarget'] as const)
-    if (c[key]) copy[key] = translateSlipstreamPoint(c[key]!, offset);
-  return copy;
-}
-// A single broad, triangulated surface owns each join. Flat centre lanes and
-// feathered banks meet both adjacent decks without caps, stairs or hidden gaps.
-export const SLIPSTREAM_CONNECTIONS = [
-  { name: 'Reservoir causeway', a: [0, 126.2, -874] as Point, b: [0, 125.2, -930] as Point,
-    widthA: 22, widthB: 28, bankA: 0, bankB: 3.2, grp: 190, color: '#69b7bd' },
-  { name: 'Brass promenade', a: [-2, 60, -1830] as Point, b: [-2, 60, -1890] as Point,
-    widthA: 32, widthB: 18, bankA: .2, bankB: 0, grp: 290, color: '#a8bda3' },
-];
-function connection(c: typeof SLIPSTREAM_CONNECTIONS[number]) {
-  const vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
-  const rows = 40, cross = [-1, -.8, -.55, 0, .55, .8, 1];
-  for (let i = 0; i <= rows; i++) {
-    const t = i / rows, ease = t * t * (3 - 2 * t);
-    const width = c.widthA + (c.widthB - c.widthA) * ease;
-    for (const u of cross) {
-      const bank = (c.bankA + (c.bankB - c.bankA) * ease) * Math.max(0, (Math.abs(u) - .55) / .45) ** 2;
-      vertices.push((c.b[0] - c.a[0]) * t + u * width / 2,
-        (c.b[1] - c.a[1]) * ease + bank, (c.b[2] - c.a[2]) * t);
-      uvs.push(u * width / 8, t * 15);
-    }
-    if (i) for (let j = 0; j < cross.length - 1; j++) {
-      const a = (i - 1) * cross.length + j, b = a + cross.length;
-      indices.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-  }
-  components.push({ t: 'mesh', p: c.a, vertices, indices, uvs, solid: true,
-    gravityTrack: true, tex: 'stone', color: c.color, grp: c.grp, nm: c.name });
-  // Ordered cameras are interleaved with the acts, including each connection.
-  for (let i = 1; i < 12; i++) {
-    const t = i / 12;
-    const p: Point = [c.a[0] + (c.b[0] - c.a[0]) * t,
-      c.a[1] + (c.b[1] - c.a[1]) * t, c.a[2] + (c.b[2] - c.a[2]) * t];
-    components.push({ t: 'camnode', p, grp: c.grp });
-    if (i % 2 === 0) components.push({ t: 'wumpa', p: [p[0], p[1] + 1, p[2]], grp: c.grp });
-  }
-  for (const side of [-1, 1]) for (const t of [.25, .75]) {
-    const x = c.a[0] + side * (c.widthA + (c.widthB - c.widthA) * t) / 2;
-    const z = c.a[2] + (c.b[2] - c.a[2]) * t;
-    components.push({ t: 'decor', dkind: 'block', p: [x, c.b[1] - 9, z], s: [1.5, 8, 2],
-      tex: 'stone', color: c.grp === 290 ? '#daa857' : '#cbb993', grp: c.grp });
-  }
-}
-for (const c of SLIPSTREAM_1_LEVEL.components) {
-  if (c.t === 'gate') continue;
-  const copy = translated(c, SLIPSTREAM_OFFSETS.ribbon, 100);
-  if (c.t === 'platform' && c.p[2] === -842) copy.nm = 'finish run'; // Original apron under the landing ribbon.
-  // One optional crystal for the whole journey: the reservoir's high route.
-  if (copy.t === 'crystal') copy.t = 'wumpa';
-  components.push(copy);
-}
-components.push({ t: 'checkpoint', p: [0, 126.2, -846], grp: 190, nm: 'Reservoir approach' });
-connection(SLIPSTREAM_CONNECTIONS[0]);
-for (const c of SLIPSTREAM_2_LEVEL.components) {
-  if (c.grp === 1 || c.t === 'gate' || c.t === 'clock' || (c.t === 'camnode' && c.p[2] > -32)) continue;
-  components.push(translated(c, SLIPSTREAM_OFFSETS.reservoir, 200 + (c.grp ?? 2)));
-}
-components.push({ t: 'checkpoint', p: [-2, 60.36, -1818], grp: 290, nm: 'Chimeworks approach' });
-connection(SLIPSTREAM_CONNECTIONS[1]);
-components.push({ t: 'checkpoint', p: [-2, 60, -1902], grp: 301, nm: 'Overture balcony' });
-for (const c of ASTRA_CHIMEWORKS_LEVEL.components) {
-  if (c.t === 'clock') continue;
-  const copy = translated(c, SLIPSTREAM_OFFSETS.chimeworks, 300 + (c.grp ?? 6));
-  // After the long descent, allow time to land, line up and charge the next hop.
-  if (copy.t === 'crumble') copy.shake = 2;
-  // Bank the platforming refuge after riders have finished braking/alignment.
-  if (copy.t === 'checkpoint' && c.p[2] === -231) copy.p[2] -= 3;
-  if (copy.t === 'crystal') { copy.t = 'crate'; copy.kind = 'life'; copy.nm = 'Harp reunion reward'; }
-  components.push(copy);
-}
-// Catch void falls under their own act; a high-altitude miss should not fall
-// through the full 260-metre descent before returning to its checkpoint.
-for (const [p, s] of [
-  [[-20, 104, -425], [320, 1, 950]], [[10, 40, -1380], [220, 1, 920]],
-  [[0, -4, -2240], [220, 1, 690]],
-] as [Point, Point][]) components.push({ t: 'pit', p, s, invisible: true, grp: 100, nm: 'Section fall recovery' });
 
+const checkpoints = [
+  [215, 'Upper firs'], [350, 'Above the loop'], [645, 'Out of the mountain'],
+  [830, 'Cedar bend'], [987, 'Upper rapids'], [1165, 'Reservoir approach'],
+  [1310, 'The reservoir'], [1579, 'High route'], [1766, 'Spillway'],
+  [1908, 'Slalom'], [2126, 'Gorge crossing'], [2330, 'The last wood'],
+  [2495, 'Lower tunnel'], [2785, 'Home stretch'],
+] as const;
+
+// Ride the top of the trunk. The short one stays on the right shoulder.
+// The second follows the original high fork, clearing the river and
+// returning to the road beyond the crystal.
+function logRide(kit: RoadKit, scenery: RoadScenery, from: number, line: Point3[]) {
+  const wood = tint('#604434'), heart = tint('#d6a264');
+  const [x, y, z] = line[0];
+  const pts: NonNullable<CustomComponent['pts']> = line.map(p =>
+    [round(p[0] - x), round(p[2] - z), 0, round(p[1] - y)]);
+  scenery.limb(scenery.facets(from, line.length * 8 + 2, line.length * 16), line,
+    t => .39 - .1 * t, 8, (_, up) => up > .65 ? heart : wood);
+  // Short snapped branches below the worn strip on top of the trunk.
+  for (let i = 5; i < line.length - 4; i += i % 2 ? 7 : 5) {
+    const [a, b, c] = line[i], side = i % 2 ? -1 : 1;
+    const stub: Point3[] = [line[i], [a + side * .66, b - .21, c - .52], [a + side, b - .25, c - .88]];
+    scenery.limb(scenery.facets(from, 17, 30), stub, t => .17 - t * .085, 5, t => t === 1 ? heart : wood);
+  }
+  kit.add({ t: 'rail', p: [x, round(y + .3), z], pts, invisible: true, grp: 7, nm: 'Fallen cedar' });
+  for (let i = 3; i < line.length - 1; i += 4) {
+    const [x, y, z] = line[i];
+    kit.add({ t: 'wumpa', p: [x, round(y + 1.25), z], grp: 8 });
+  }
+}
+
+function stock(kit: RoadKit, scenery: RoadScenery) {
+  kit.add({ t: 'clock', p: kit.point(24, 3.2), grp: 8 });
+  for (const [s, name] of checkpoints) kit.checkpoint(s, 0, name);
+  kit.finish(finish);
+
+  logRide(kit, scenery, 914, Array.from({ length: 31 }, (_, i) =>
+    kit.point(914 + 2 * i, mix(3.65, 2.9, smooth(18, 30, i)), .13 + .72 * Math.sin(Math.PI * i / 30))));
+  logRide(kit, scenery, 1608, Array.from({ length: 53 }, (_, i) => {
+    const s = 270 + 2 * i, p = reservoirFork(s, .35);
+    // Bed both ends in the dirt. After the crystal the tip stays in
+    // the left lane so it doesn't run under a rider taking the middle.
+    p[0] -= 2.6 * smooth(348, 374, s);
+    const at = road.locate(p[0], p[2], 1660, 70);
+    p[1] = mix(road.at(at.s).y + .1, p[1], smooth(270, 282, s) * smooth(374, 348, s));
+    return p;
+  }));
+  kit.add({ t: 'crystal', p: reservoirFork(348, 1.6), grp: 8, nm: 'Reservoir high route' });
+
+  // Trace the way out of each spill and into the tight turns with fruit.
+  for (const [from, to, u] of [
+    [45, 66, 1.2], [90, 139, -2.65], [158, 193, -1.8], [232, 267, 1.4],
+    [301, 336, 1.8], [383, 418, -1.5], [442, 477, -1.6], [512, 547, -1.3],
+    [575, 617, -.7], [667, 716, 2.65], [748, 783, 1.8], [841, 876, 1.55],
+    [892, 913, 3.65], [1018, 1067, 2.65], [1103, 1138, 0], [1203, 1238, 0],
+    [1290, 1325, 1.7], [1393, 1428, -1.5], [1460, 1509, -2.65], [1586, 1607, -2.55],
+    [1780, 1829, -2.65], [1870, 1898, 1.6], [1942, 1970, -1.7], [1987, 2008, 1.6],
+    [2026, 2061, -1.6], [2088, 2123, 1.55], [2175, 2210, 0], [2333, 2375, -2.65],
+    [2419, 2454, 1.6], [2521, 2556, 1.4], [2584, 2612, -.6], [2719, 2754, 1.6],
+    [2822, 2871, -2.65], [2911, 2946, 1.6], [2969, 3004, 1.4], [3018, 3060, 0],
+  ]) kit.fruit(from, to, 7, () => u);
+
+  // Short clusters let a rider take the whole row in one spin. The last
+  // box of each long row pays for holding the line alongside the drop.
+  const outer = 4.05;
+  for (const [s, lane, count] of [[76, outer, 3], [283, outer, 3], [665, outer, 3], [809, -outer, 4],
+    [1000, outer, 3], [1138, -outer, 3], [1352, -outer, 3], [1531, -outer, 3], [1781, -outer, 4],
+    [2292, outer, 3], [2664, -outer, 3], [2895, outer, 3]]) {
+    // The boxes stay aligned to world axes. Measure a metre along this
+    // lane so their faces stay about 8 cm apart even on a diagonal bend.
+    const a = road.place(s + 1, lane), b = road.place(s + 2, lane);
+    const spacing = (CRATE_SIZE + .08) / Math.max(Math.abs(b[0] - a[0]), Math.abs(b[2] - a[2]));
+    for (let i = 0; i < count; i++) {
+      kit.add({ t: 'crate', kind: i === 3 ? 'life' : 'wood', p: kit.point(s + i * spacing, lane, -.035),
+        grp: 8, nm: 'Edge line' });
+    }
+  }
+}
+
+function buildComponents() {
+  const kit = new RoadKit(land);
+  kit.road();
+  const scenery = new RoadScenery(kit, { sun, grp: 3, stretch: 100, seed: 928, facetsName: 'Boulders and brush' });
+  buildMountain(kit, scenery, traffic);
+  scenery.flush();
+  const wood = new RoadScenery(kit, { sun, grp: 7, facetsName: 'Fallen timber' });
+  stock(kit, wood);
+  wood.flush();
+  kit.spine();
+  return kit.components;
+}
+
+const start = road.place(14, 0, .25);
 export const SLIPSTREAM_LEVEL: CustomLevelData = {
-  v: 1, name: 'The Slipstream', spawn: [0, 276.1, 18], killY: -24,
-  sky: 'day', cameraLookAhead: 15, cameraAirLift: .6,
-  allBalanceCrates: true, perfectGrindBoost: true,
+  v: 1, name: 'The Slipstream', spawn: start, killY: -24, startWarpPad: false, alwaysSkate: true,
+  allBalanceCrates: true, crateLayoutRevision: 1, perfectGrindBoost: true, jungleStyle: 'greybox', greyboxColours: true,
+  downhill: { halfWidth: ROAD_HALF, forgiving: [192, 430], manuals: true, fatalEdges: true, surface: 'dirt', traffic, earth: '#806851' },
   medalTimes: { gold: 160, silver: 210, bronze: 285 },
-  atmosphere: { ...SLIPSTREAM_2_LEVEL.atmosphere },
-  components, groups,
+  sky: 'day', keepPlayFog: true,
+  atmosphere: {
+    backdrop: 'sky', fogEnabled: true, fogNear: 40, fogFar: 390, fogColor: '#bacecf', drawDistance: 520,
+    ambientSky: '#c6d6e4', ambientGround: '#94816c', ambientIntensity: 1.2,
+    sunColor: '#ffe1b0', sunIntensity: 4.8, sunDirection: sun, fillColor: '#b0c3dc', fillIntensity: .4, shadowStrength: .95,
+  },
+  groups: ['Dirt road', 'Road edges', 'Cut banks', 'Mountain ridges', 'Rapids', 'Forest',
+    'Trunks and cedars', 'Checkpoints and pickups', 'Road centre', 'Stone tunnels'].map((nm, i) => ({ id: i + 1, nm, editorOnly: true })),
+  components: [],
 };
-export const SLIPSTREAM_RESERVOIR_ENTRY = translateSlipstreamPoint(slipstream2Point(0), SLIPSTREAM_OFFSETS.reservoir);
+lazySourceField(SLIPSTREAM_LEVEL, 'components', buildComponents);

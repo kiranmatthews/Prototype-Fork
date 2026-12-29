@@ -2,7 +2,8 @@
 // s is metres down the river, u to the rider's right. The road passes under its own finish.
 import { Relief, Course, Body, slim, range, smooth, lerp, n2 } from '../ripcord-river-greybox/kit.mjs';
 
-import { plan, SIDE, straight } from './path.mjs';
+import { INLET, OUTLET, plan, SIDE, straight } from './path.mjs';
+import { switchPedestal, SWITCH_OFFSET } from '../../src/levels/rail-switch.ts';
 export { plan, SIDE };
 export const BOX = 1.152;
 export const C = {
@@ -55,6 +56,11 @@ export class River extends Course {
     this.wires.push({ id, nm });
     return id;
   }
+  railSwitch(s, u, side, y, foot, nm, grp) {
+    const offset = u + side * SWITCH_OFFSET.diagonal;
+    this.put(switchPedestal(nm, this.p(s, offset, 0, y), foot, this.yaw(s), C.gold, C.ink));
+    this.crate(s, offset, { nm, y, kind: grp ? 'bang' : 'nitrobang', grp });
+  }
   // A floor can span several grades. Sloped ribbons own both the collision and its shading.
   road(nm, a, b, width, options = {}) {
     this.ground(nm, a, b, {
@@ -104,12 +110,14 @@ export class River extends Course {
   }
   // Crates stay square to the world. Space them by their actual touching
   // faces, even when the rail runs on a diagonal or bends sharply.
-  row(s, u, n, nm, y, extra = {}) {
+  // An array gives the stack height at each position along the row.
+  row(s, u, count, nm, y, extra = {}) {
+    const columns = Array.isArray(count) ? count : Array(count).fill(1);
     const across = d => (typeof u === 'function' ? u(d) : u);
     const height = d => (typeof y === 'function' ? y(d) : y);
-    for (let i = 0; i < n; ++i) {
-      this.crate(s, across(s), { nm, y: height(s), ...extra });
-      if (i + 1 === n) break;
+    for (const [i, heightInBoxes] of columns.entries()) {
+      this.stack(s, across(s), heightInBoxes, nm, height(s), extra);
+      if (i + 1 === columns.length) break;
       const [x, z] = plan.world(s, across(s));
       let lo = s,
         hi = s + 3;
@@ -228,7 +236,8 @@ export class River extends Course {
     );
   }
   lens() {
-    for (const s of range(-12, plan.length, 3.5)) {
+    // Keep the same 3.5 m phase on the approach even when a later turn grows.
+    for (let s = -12; s < plan.length + 3.5; s += 3.5) {
       const grp = this.groupAt(s);
       this.object('camnode', 'River axis', s, 0, this.y(s) + 1, { radius: 0, grp });
     }
@@ -238,32 +247,47 @@ export class River extends Course {
       [x, , z] = this.p(middle);
     this.group = this.groupAt(middle);
     this.put({ t: 'zone', p: [x, 0, z], s: [span, 1, 18], dir: 'E', sideOn: true, nm: 'Across the gorge' });
-    // Follow the last ollie past its apex before asking for Right.
-    // The shallow start of the pan keeps a stick following the shot in
-    // the safe range until touchdown. Reach profile by the green pad.
-    // The faster exit has its own longer sweep over the answering drum.
-    const profile = (nm, from, to, radius) => this.put({
+    // The two bends are still 3D. Accept Up, Right and their diagonal
+    // on either arc, with ordinary lane steering and no change of axis.
+    // The profile zone takes over only after the wheels face east.
+    const corner = (nm, a, b) => {
+      const { x: l, z: bottom } = plan.at(a);
+      const { x: r, z: top } = plan.at(b);
+      this.put({
+        t: 'zone', nm, dir: 'E', laneTurn: true,
+        p: [n2((l + r) / 2), 0, n2((top + bottom) / 2)],
+        s: [n2(r - l + 16), 1, n2(bottom - top + 16)],
+        grp: this.groupAt(a),
+      });
+    };
+    corner('Round the pedal', ...INLET);
+    corner('Round the answering drum', ...OUTLET);
+    // One bearing from the wet landing until the rider has turned back
+    // into depth. Fade only over the two approaches facing into the lens.
+    // In this shot +X is always screen right, even on the way back.
+    const { x: left, z: landing } = plan.at(INLET[0]);
+    const { x: right, z: runway } = plan.at(OUTLET[1]);
+    // End this volume before the anvils, even on the outside line.
+    // Overlapping feathers can swap the winning view mid-carve.
+    const south = landing + 31, north = runway - 23;
+    this.put({
       t: 'camnode',
-      p: [n2(x + (from + to) / 2 - middle), 0, z],
-      s: [to - from, 165, 84],
-      grp: this.groupAt((from + to) / 2),
+      nm: 'Around the drumworks',
+      p: [n2((left + right) / 2), 0, n2((north + south) / 2)],
+      s: [n2(right - left + 70), 154, n2(south - north)],
       cameraView: true,
       cameraPresentationOnly: true,
       cameraKeepDistance: true,
       cameraTelephoto: true,
-      cameraPosition: [x, 8.7, z + 26.4],
+      cameraPosition: [x, 11.6, z + 26.4],
       cameraTarget: [x, 3, z],
-      cameraFollowDistance: 17.9,
+      cameraFollowDistance: 18.8,
+      cameraFollowTargetHeight: 1.58,
       cameraFollowLead: 0.18,
       cameraFov: 49,
       cameraAspect: 1.778,
-      radius,
-      nm,
+      radius: 22,
     });
-    profile('Across the last key', 828, 967, 17);
-    // Start the return over the answering drum as before. Give the
-    // chase camera the full shot as the board snaps to the first rail.
-    profile('Drumworks in profile', 877, 1138, 33);
     // The first shot holds the brow and the two closed eyes above the
     // rider. The normal chase tilt returns before the bottom of the roof.
     this.put({
@@ -328,26 +352,24 @@ export class River extends Course {
     shot('The curl of the shell', 652, -14, 60, 50, 61, 74, 27, 16.4, 1.7, 0.16, 52, 24);
     // Look across both anvils from the bisector of the bend. Approach
     // the hammer on one diagonal and the Nitro on the opposite one.
-    // Trim a metre off each fade. The camera settles at the same
-    // point on the approach but no longer fights the end of profile.
-    shot('Across the anvils', 1192, -13, 84, 62, 93, 158, 23.5, 14.8, 1.9, 0, 53, 10.5);
+    shot('Across the anvils', 1292, -13, 56, 62, 87, 89, 23.5, 14.8, 1.9, 0, 53, 17);
     // Sweep out to the side of the suspended vine so the red mark and
     // the three lids float free of one another before the pop.
-    shot('Across the vine', 1705, -4, 64, 74, 52, 128, 14, 16.25, 3.05, 0.22, 49, 21);
+    shot('Across the vine', 1805, -4, 64, 74, 52, 152, 14, 16.25, 3.05, 0.22, 49, 21);
     // See past the balance needle to the target as the board banks
     // right and the batted glider leaves the line on a tangent.
-    shot('A shot across the bend', 1872, -1, 76, 72, 60, 246, 13, 14.9, 1.85, 0.14, 49, 24);
+    shot('A shot across the bend', 1972, -1, 76, 72, 60, 231, 13, 14.9, 1.85, 0.14, 49, 24);
     // Separate the two bars under the balance meter. Ease back behind
     // the rider once the wheels have reached the right string.
-    shot('Across the switch', 2249, 11, 64, 50, 77, 181, 24, 15.1, 1.74, 0.05, 51, 24);
+    shot('Across the switch', 2349, 11, 64, 50, 77, 181, 24, 15.1, 1.74, 0.05, 51, 24);
     // The next skin sits ten metres up. See the next pair of tusks lift
     // from the flat tongue, before taking the throw.
-    shot('The staircase', 2379, 18, 65, 68, 91, 310, 10, 15.6, 3.34, 0.16, 55, 24);
+    shot('The staircase', 2479, 18, 65, 68, 91, 310, 10, 15.6, 3.34, 0.16, 55, 24);
     // At the crown look a little across the line. The fan and rim part in
     // the picture and the balance meter leaves the crystal in view. Stop the
     // volume above the first drum, which is on a different path below.
-    const [cx, , cz] = this.p(2500);
-    this.group = this.groupAt(2500);
+    const [cx, , cz] = this.p(2600);
+    this.group = this.groupAt(2600);
     this.put({
       t: 'camnode',
       p: [cx, 39, cz],

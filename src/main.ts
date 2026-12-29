@@ -63,6 +63,8 @@ import {StormSquall} from './stormSquall';
 import { SEA_SKY_ART, SEA_SKY_CONTENT_FRACTION } from "./seaBackdrop";
 import { SKY_PRESETS, resolveLevelAtmosphere, atmosphereColor, atmosphereColorHex } from "./levelAtmosphere";
 import { DrownedCrownLighting } from "./drownedCrownLighting";
+import { RoadLight } from "./roadLight";
+import { hushThunder } from "./thunder";
 import { MapIslandLighting } from "./mapIslandLighting";
 import {motuHeatLook} from "./motuLighting";
 import {configureBlockworksAssetRenderer} from './blockworksModelLoader';
@@ -339,8 +341,19 @@ const bossGlowDirection = new THREE.Vector3(.15,-1,.4).normalize();
 let bossLighting = false;
 const desertShadowFocus = new THREE.Vector3();
 let drownedCrownLighting:DrownedCrownLighting|undefined;
+/** The light of a chase course along its road, and what lightning does to it. */
+let roadLight:RoadLight|undefined;
+let roadLightAt=0;
+const riderLight=new THREE.PointLight('#ffeedd',0,14,1.6);riderLight.name='light that goes with the rider';
+const stormMist=new THREE.Color();
+function updateRoadLight():void{
+  if(!roadLight)return;
+  const still=gameFlow.blocksGameplay,now=performance.now(),dt=paused||still?0:Math.min(.1,Math.max(0,(now-roadLightAt)/1000));roadLightAt=now;
+  roadLight.update(level.boulder?.course?.playerProgress??0,still?0:level.storm.flash,camera,dt,player.renderPosition);level.rainShare=roadLight.rain;
+}
 let mapIslandLighting:MapIslandLighting|undefined;
 function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
+  updateRoadLight();
   drownedCrownLighting?.update(focusX,focusY+1,focusZ);
   const desert=isDesertCanyonLevel(current.id);
   const park=!desert&&level.shopifyLook;
@@ -440,7 +453,7 @@ const sky = new THREE.Mesh(
 );
 const skyProjection = installSkyProjection(sky, skyHazeColor, skyHazeStrength, skyOpaqueBackdrop, skySeaBackdrop);
 const stormSquall=new StormSquall((gain,rate)=>sfx.playManaged('rooftop-thunder','rooftopThunder',gain,rate));
-function suspendStormSquall(){stormSquall.stop();skyProjection.setStormGlow(0,Math.PI);}
+function suspendStormSquall(){stormSquall.stop();hushThunder();skyProjection.setStormGlow(0,Math.PI);}
 sky.frustumCulled = false;
 sky.visible = !LITE;
 // Unity's Camera Opaque Texture includes the skybox. Keep this backdrop in the
@@ -744,6 +757,8 @@ function setEditorView(editing: boolean, changed = false): void {
   editorViewActive = editing;
   syncSkyBackdropVisibility();
   if (editing) {
+    // Light written along a road, and any lightning in it, belong to the ride.
+    if (roadLight) applyTheme();
     // Keep the live atmosphere object intact. The editor only borrows a
     // fog-free, long-distance lens; Editor restores the exact play camera.
     editorPlayFog = scene.fog;
@@ -752,7 +767,7 @@ function setEditorView(editing: boolean, changed = false): void {
     camera.updateProjectionMatrix();
     return;
   }
-  if (changed) applyTheme();
+  if (changed || themedForEditor) applyTheme();
   else {
     scene.fog = editorPlayFog;
     syncSkyBackdropVisibility();
@@ -771,7 +786,10 @@ const setBananaBaySkySun=installBananaBaySkySun(sky.material,bananaBaySunDirecti
 let proceduralSkyKey = "";
 let levelPostEnabled = false;
 
+/** The theme was last applied for the editor's view, which has no light of its own: play needs it again. */
+let themedForEditor = false;
 function applyTheme(): void {
+  themedForEditor = editorViewActive;
   const t = level.theme;
   // Motu's three coastal looks keep the sun/moon, actual light and venue lamps
   // synchronized with the heat. Other competitions retain their existing looks.
@@ -846,6 +864,19 @@ function applyTheme(): void {
   fill.color.copy(atmosphereColor(atmosphere.fillColor));
   fill.intensity = atmosphere.fillIntensity;
   drownedCrownLighting=atmosphere.profile==='drowned-crown'&&!editorViewActive?new DrownedCrownLighting({hemi,sun,fill,fog:scene.fog instanceof THREE.Fog?scene.fog:null,sky,mist:skyMist,background:scene.background instanceof THREE.Color?scene.background:undefined},atmosphere):undefined;
+  const chase=level.boulder?.course;level.rainShare=1;
+  roadLight=(chase?.data.light||level.storm.active)&&!editorViewActive?new RoadLight({hemi,sun,fill,fog:scene.fog instanceof THREE.Fog?scene.fog:null,
+    background:scene.background instanceof THREE.Color?scene.background:undefined,haze:skyHazeColor.value,rider:riderLight,
+    sky(brightness,flash,amount,glow,azimuth){
+      (sky.material as THREE.MeshBasicMaterial).color.set(SKY_PRESETS[activeSky].tint??'#ffffff').multiplyScalar(brightness);
+      // (the painted mist is as dark as the night: it thins out in a flash, or it would stand before the lit sky as a black band)
+      const mist=skyMist.material as THREE.MeshBasicMaterial;mist.color.setScalar(brightness).lerp(stormMist.copy(flash).multiplyScalar(3.2),amount);mist.opacity=1-.92*amount;
+      skyProjection.setStormFlash(flash,amount);skyProjection.setStormGlow(glow,azimuth);
+    },
+    thunder(gain,rate){sfx.playManaged('storm-distance','rooftopThunder',gain,rate);},
+  },atmosphere,(chase?.data.light??[]).map(key=>({at:chase!.project({x:key.at[0],z:key.at[2]}),key}))):undefined;
+  if(roadLight?.lightsRider)scene.add(riderLight);else riderLight.removeFromParent();
+  if(!roadLight){(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');(skyMist.material as THREE.MeshBasicMaterial).opacity=1;skyProjection.setStormFlash(stormMist.setRGB(0,0,0),0);}
   mapIslandLighting=level.isCampaignMap&&!editorViewActive?new MapIslandLighting({hemi,sun,fill,
     fog:scene.fog instanceof THREE.Fog?scene.fog:null,background:scene.background as THREE.Color,haze:skyHazeColor.value},atmosphere,level.atmosphere):undefined;
   if(mapIslandLighting){skyHazeStrength.value=atmosphere.fogEnabled?1:0;mapIslandLighting.update(campaign.recommendedMapLevelKey(),0);}
@@ -1096,10 +1127,8 @@ function renderPrimaryScene(
     !characterLab && !animationStudio && !stormCutscene && !(resultsPresentation && gameFlow.currentScreen === "results");
   cameraPortraitFraming.apply(camera, TOUCH_PRESENTATION && gameplay);
   try {
-    if (gameplay) level.ladderSightline?.apply(camera.position, player.renderPosition);
     drawPrimaryScene(dt, prepareOcean, preCrtOverlay);
   } finally {
-    level.ladderSightline?.restore();
     cameraPortraitFraming.restore(camera);
   }
 }
@@ -1125,7 +1154,7 @@ function drawPrimaryScene(
   coastPost?.setRain(editorViewActive||gameFlow.blocksGameplay?0:rain.amount,rain.time);
   const storm=stormSquall.update(level,rain.time,
     !editorViewActive&&!gameFlow.blocksGameplay&&!paused&&!characterLab&&!animationStudio&&level.skyPreset==='coastal-storm'?(level.atmosphere?.rain?.intensity??0):0);
-  skyProjection.setStormGlow(storm.glow,storm.azimuth);
+  if(!roadLight||storm.glow>0)skyProjection.setStormGlow(storm.glow,storm.azimuth);
   const automaticWorldMatrices = prepareWorldFrame(scene);
   const originalTone=renderer.toneMapping,originalExposure=renderer.toneMappingExposure;
   try {
@@ -1424,6 +1453,7 @@ async function prepareLoadingVortexPresentation(): Promise<void> {
 
 /** What a fight hides until it wants it, and what he has not used yet, shown while the curtain is down; and put away again. */
 function showHidden(on: boolean): void {
+  level.storm.warm(on);
   if(!level.boss?.warm)return;
   level.boss.warm(on);player.warmSpin(on);
   if(level.boss.straight){player.warmBoard(on);grindSparks.mesh.visible=on;}
@@ -1464,8 +1494,10 @@ async function warmDestinationPresentation(): Promise<void> {
         [...level.phasePads.map(pad=>({mesh:pad.mesh,material:pad.ghostMat})),
           // every ghost outline shares one line program: warming one is enough
           ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat})),
-          ...level.plainBlockSamples.map(mesh=>({mesh,material:mesh.material as THREE.Material}))],
-        !LITE_RENDER&&coastPost?.active?[]:level.boss?.straight?'all':puffPreparation);
+          ...level.plainBlockSamples.map(mesh=>({mesh,material:mesh.material as THREE.Material})),
+          // what the first stroke of lightning needs, wherever it stands
+          ...(level.storm.active?level.storm.unseen:[]).map(mesh=>({mesh,material:mesh.material}))],
+        !LITE_RENDER&&coastPost?.active?[]:level.boss?.straight?'all':[...puffPreparation,...(level.storm.active?level.storm.unseen:[])]);
     } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); showHidden(false); }
   }
 }
@@ -1939,7 +1971,7 @@ applyRunModes(); // the saved MENU switch decides whether the pickups are there
 applyTheme();
 applyShadowFlags();
 syncCampaignPortalProgress();
-recorder.start(current.id, endlessDeathsOn); // the take always runs: level load -> now
+recorder.start(current.id, endlessDeathsOn, level.setPieces.visited); // the take always runs: level load -> now
 
 gameFlow = new GameFlowUI(
   campaign,
@@ -2519,7 +2551,7 @@ function restartCurrentRun(): void {
         input.inventoryHeld,
       );
       ui.setHUD(currentHudState(), 0);
-      recorder.start(current.id, endlessDeathsOn);
+      recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
       gameFlow.setWarpRoom(false);
     } else {
       restoreCommittedRunRewards();
@@ -2977,7 +3009,7 @@ function enterBonusRound(fromLanding = false): void {
       input.inventoryHeld,
     );
     ui.setHUD(currentHudState(), 0);
-    recorder.start(current.id, endlessDeathsOn);
+    recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
     gameFlow.setWarpRoom(false);
     beginBonusArrival();
     gameFlow.hide();
@@ -3050,7 +3082,7 @@ function returnFromBonus(completed: boolean): void {
       input.inventoryHeld,
     );
     ui.setHUD(currentHudState(), 0);
-    recorder.start(current.id, endlessDeathsOn);
+    recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
     beginBonusArrival();
     gameFlow.hide();
   }, { vortex: false, ...(completed ? {beforeCover:()=>startBonusDeparture('exit',{
@@ -3360,7 +3392,7 @@ function rebuildLevel(): void {
     input.inventoryHeld,
   );
   ui.setHUD(currentHudState(), 0);
-  recorder.start(current.id, endlessDeathsOn);
+  recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
   (window as unknown as Record<string, unknown>).__game &&
     ((
       (window as unknown as Record<string, unknown>).__game as Record<
@@ -3531,7 +3563,7 @@ async function openStormDialogue(
         ui.setHUD(currentHudState(), 0);
         input.armMenuReleaseGuard();
         acc = 0;
-        recorder.start(current.id, endlessDeathsOn);
+        recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
         updateCamera(1);
       },
     });
@@ -3995,6 +4027,7 @@ function loadReplay(data: unknown): void {
     endlessDeathsOn = data.endlessDeaths === true;
     applyEndlessDeaths();
   })) return; // clean slate: replay assumes a fresh level load
+  if (data.visited) { level.setPieces.visited = true; level.resetSetPieces(true); }
   replayer.begin(data);
   // The live run's course reveal posed him before its first step (Recorder.notePose).
   pendingStartPoses = data.startPoses ?? null;
@@ -4161,7 +4194,7 @@ ui.onToggleEndlessDeaths = () => {
   else {
     player.respawn(level, true);
     ui.setHUD(currentHudState(), 0);
-    recorder.start(current.id, endlessDeathsOn);
+    recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
   }
   ui.showDebugMessage("debug-control",
     endlessDeathsOn ? "ENDLESS DEATHS" : "CLASSIC LIVES",
@@ -4399,6 +4432,7 @@ const cameraHandOver=new CameraHandOver();
 const cameraQuake=new CameraQuake();
 const CHASE_HAND_OVER_SECONDS=1.5;
 let chaseFilms=false;
+let roadFilms=false;
 let chaseFilmsLevel:Level|null=null;
 let cameraRigChanged=false;
 const periodicSightline=new CameraSightline();
@@ -4410,8 +4444,10 @@ function updateCamera(dt: number): void {
     cameraFallHold.shouldHold(player, level.killY, () => player.cameraLandingAhead(level), () => player.cameraCanRecoverFall(level))) return;
   const relocated = cameraRenderSnapVersion !== player.renderSnapVersion;
   const course = level.boulder?.course, films = !!course && !course.courseFilms(course.project(player.renderPosition));
-  cameraRigChanged = chaseFilmsLevel === level && films !== chaseFilms;
-  if (cameraRigChanged && !relocated) cameraHandOver.begin(CHASE_HAND_OVER_SECONDS);
+  const onRoad = !!player.downhill && player.downhill.road === level.downhillRoad && !player.downhill.cutting;
+  cameraRigChanged = chaseFilmsLevel === level && (films !== chaseFilms || onRoad !== roadFilms);
+  if (cameraRigChanged && !relocated) cameraHandOver.begin(course ? CHASE_HAND_OVER_SECONDS : .45);
+  roadFilms = onRoad;
   chaseFilms = films; chaseFilmsLevel = level;
   const framingSnap = relocated || cameraRigChanged;
   cameraQuake.restore(camera);
@@ -4468,7 +4504,7 @@ function updateCamera(dt: number): void {
     const forward = cameraViewDirection(level.cameraViews, subject.x, subject.y, subject.z, camControlDir);
     camControlDir.set(forward.x, 0, forward.z);
   }
-  loopCameraFraming.apply(camera, player.authoredSkateCamera || ringHold || level.downhillRoad ? null : player.loopPresentationFrame, subject, cameraRigFraming(level.cameraRig ?? TUNING), dt, framingSnap||player.authoredSkateCamera,ringHold ? null : player.loopFallPresentation);
+  loopCameraFraming.apply(camera, player.authoredSkateCamera || ringHold || roadFilms ? null : player.loopPresentationFrame, subject, cameraRigFraming(level.cameraRig ?? TUNING), dt, framingSnap||player.authoredSkateCamera,ringHold ? null : player.loopFallPresentation);
   if(!player.authoredSkateCamera&&level.cameraAirLift===1&&player.vertAir&&loopCameraFraming.active)cameraOverlayHeroFraming.apply(camera,player.cameraPoseBounds,dt,framingSnap);
   else cameraOverlayHeroFraming.reset();
   // The skate surfaces a course level marks for a skate camera (a bowl, a waterslide's vert, Carlisle's
@@ -4488,15 +4524,14 @@ function updateCamera(dt: number): void {
   const sideZone = zoneDirection==='E' || zoneDirection==='W';
   const sideShot = !!viewMatch && viewMatch.weight>.5 && cameraSideWeight(viewMatch.view,viewTravel)>.5;
   const sideLaunch = sideZone || (!!launch && sideShot);
-  if (level.ladderSightline) level.ladderSightline.enabled = !sideZone && !sideShot && level.hudMode !== 'bonus';
   launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch,level.trampolineCamera);
   // The chase already includes scenery in its pitch and distance solve.
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,
     subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);
-  if(course){
+  if(course || level.downhillRoad?.data.freeSkate){
     cameraHandOver.apply(camera,rider,dt,relocated);
-    cameraQuake.apply(camera,level.takeCameraQuake(),camera.position.distanceTo(rider),dt,relocated);
+    if (course) cameraQuake.apply(camera,level.takeCameraQuake(),camera.position.distanceTo(rider),dt,relocated);
   }else cameraHandOver.cancel();
 }
 
@@ -4530,14 +4565,21 @@ function updateBaseCamera(dt: number): void {
     cameraLook.reset();
   }
   if(level.boulder?.course&&chaseFilms){
-    boulderChaseCamera.update(camera,level.boulder.course,subject,player.cameraSkateSpeed,dt,snapped,player.cameraPoseBounds);
+    boulderChaseCamera.update(camera,level.boulder.course,subject,player.cameraSkateSpeed,dt,snapped,player.cameraPoseBounds,
+      level.zoneAt(subject.x,subject.z)?.line===true);
     camControlDir.copy(boulderChaseCamera.control);prevPlayerPos.copy(subject);return;
   }
-  if (level.downhillRoad) {
+  if (roadFilms && level.downhillRoad) {
     downhillCamera.update(camera, level.downhillRoad, player.downhill, { at: subject, speed: player.cameraSkateSpeed,
       grounded: player.grounded, rail: player.state === 'grind', down: player.bailTimeLeft > 0, bounds: player.cameraPoseBounds,
-      traffic: level.roadTraffic?.rules ?? null },
+      traffic: level.roadTraffic?.rules ?? null, crates: level.crates, shortcuts: level.fallRecoveryDrop !== undefined },
       dt, snapped, ray => level.raycastGround(ray));
+    // A launch over a crest can rise while the road ahead pitches down.
+    // Fit the pose without tilting the stick frame or moving the landing.
+    if (level.downhillRoad.data.freeSkate && player.bailTimeLeft <= 0) {
+      cameraHeroFraming.apply(camera, player.cameraPoseBounds, dt, snapped);
+      camera.getWorldDirection(downhillCamera.aim).multiplyScalar(10).add(camera.position);
+    }
     cameraLook.step(input.lookX, input.lookY, dt);
     cameraLook.apply(camera, downhillCamera.aim);
     camControlDir.copy(downhillCamera.control);
@@ -4913,8 +4955,8 @@ function allowRenderFrame(nowMs: number): boolean {
 
 // Continuous audio follows movement; foot attacks follow the rendered soles.
 function updateAudio(): void {
-  const rain=level.atmosphere?.rain;
-  sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0));
+  const rain=(level.atmosphere?.rain?.intensity??0)*level.rainShare;
+  sfx.setLoop('rooftop-rain','rooftopRain',rain>.01,.3*rain);
   // (a slide across the road has its own voice: the tail's scrape stays out of it)
   const roadSlide = downhillSound.update(player, level.downhillRoad);
   player.updateMovementAudio(parkRiderPose?.brakeScraping === true && !roadSlide);
@@ -4937,7 +4979,7 @@ function currentHudState(): HudState {
   const comboPreview = player.comboHudPreview;
   return {
     competitionFinishing: competition?.phase === 'finishing',
-    scoreChallengeActive: !!level.skateCollectathon || !!level.downhillRoad, // (a slide or a close shave is worth seeing the name and the worth of)
+    scoreChallengeActive: !!level.skateCollectathon || !!player.downhill, // (a slide or a close shave is worth seeing the name and the worth of)
     parkGoal: level.skateCollectathon ? `${level.skateCollectathon.collected}/${level.skateCollectathon.tokens.length} ${level.skateCollectathon.exitReady ? 'EXIT OPEN' : level.skateCollectathon.noun}` : undefined,
     points: player.points,
     comboPoints: player.comboPoints,

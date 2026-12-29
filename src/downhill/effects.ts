@@ -311,6 +311,7 @@ export interface RoadRider {
   readonly renderPosition: THREE.Vector3;
   readonly downhill: DownhillRun | null;
   readonly grounded: boolean;
+  readonly roadContactNormal?: THREE.Vector3 | null;
   /** The road under him, while he stands on one. */
   readonly loopPresentationFrame: { readonly normal: THREE.Vector3 } | null;
   /** The glove he slides on: how firmly it is down, which one, and the road under its wrist at the last step. */
@@ -369,8 +370,8 @@ export class DownhillEffects {
     if (step > 1e-5) {
       this.dust.begin(step);
       if (this.had) this.going.copy(rider.renderPosition).sub(this.was).divideScalar(dt); else this.going.set(0, 0, 0);
-      const under = rider.loopPresentationFrame;
-      if (under) this.normal.copy(under.normal);
+      const under = rider.loopPresentationFrame?.normal ?? rider.roadContactNormal;
+      if (under) this.normal.copy(under);
       if (run.blow.count !== this.blows) { this.blows = run.blow.count; if (this.blows) this.blow(run); }
       if (run.fall.active) this.falling(step, rider, run);
       else {
@@ -393,6 +394,7 @@ export class DownhillEffects {
 
   private riding(dt: number, rider: RoadRider, run: DownhillRun, drawn: DrawnRider): void {
     const { ride, road, spot } = run, { going, normal, wheels } = this, v = going.length(), { board } = drawn;
+    const cloud = road.data.surface === 'cloud';
     this.heat += ((ride.sliding ? smooth(.1, .7, ride.slideTime) : 0) - this.heat) * (1 - Math.exp(-7 * dt));
     const pace = smooth(6, 22, v), hard = smooth(.1, .66, ride.depth) * pace * (.56 + .44 * this.heat);
     // His wheels as they are drawn, set down on the road under them. (The board's own matrix is still the last
@@ -413,7 +415,7 @@ export class DownhillEffects {
       wheel.behind = (wheel.at.x - here.x) * going.x + (wheel.at.y - here.y) * going.y + (wheel.at.z - here.z) * going.z;
       wheel.off = Math.abs(spot.u + (wheel.at.x - here.x) * rx + (wheel.at.z - here.z) * rz) - edge;
       if (!rolled) wheel.was.copy(wheel.at);
-      if (wheel.down && wheel.off < .3) this.marks.drag(i, wheel.at, normal, hard * wheel.press); else this.marks.lift(i);
+      if (!cloud && wheel.down && wheel.off < .3) this.marks.drag(i, wheel.at, normal, hard * wheel.press); else this.marks.lift(i);
       if (i > 0 && wheel.behind < wheels[first].behind) { second = first; first = i; }
       else if (i > 1 && wheel.behind < wheels[second].behind) second = i;
     }
@@ -424,11 +426,15 @@ export class DownhillEffects {
       this.broke = true;
       for (let n = Math.round(LOOK.breakaway * pace); n > 0; n--) this.wheelDust(wheels[n & 1 ? first : second], .5, 0, dt);
     } else if (ride.depth < .04) this.broke = false;
-    if (hard > .02) for (let n = 0; n < 2; n++) {
+    // Even a straight run lifts a thin trail of earth from an unpaved road.
+    const dust = road.data.surface === 'dirt' ? Math.max(hard, pace * .09) : hard;
+    if (dust > .02) for (let n = 0; n < 2; n++) {
       const wheel = wheels[n ? second : first];
-      if (wheel.down) for (let left = this.count(n, (LOOK.wheel[0] + LOOK.wheel[1] * v) * Math.min(1, hard * 2.2), dt); left > 0; left--) this.wheelDust(wheel, hard, Math.random(), dt);
+      if (wheel.down) for (let left = this.count(n, (LOOK.wheel[0] + LOOK.wheel[1] * v) * Math.min(1, dust * 2.2), dt); left > 0; left--) this.wheelDust(wheel, dust, Math.random(), dt, road.data.surface === 'dirt');
     }
 
+    // A cloud stirs a fine spray on a slide, with no grit, sparks or tyre marks.
+    if (cloud) return;
     // The broken edge throws up what it is made of.
     for (let i = 0; i < 4; i++) {
       const wheel = wheels[i];
@@ -448,11 +454,11 @@ export class DownhillEffects {
     this.glove(dt, v, rider);
   }
 
-  private wheelDust(wheel: { at: THREE.Vector3; was: THREE.Vector3 }, hard: number, back: number, dt: number): void {
+  private wheelDust(wheel: { at: THREE.Vector3; was: THREE.Vector3 }, hard: number, back: number, dt: number, dirt = false): void {
     this.between(wheel.was, wheel.at, 1 - back);
     this.fly.copy(this.going).multiplyScalar(any(LOOK.carried)); this.scatter(1.25, .05, .6);
     const big = .5 + .5 * hard;
-    this.dust.raise(this.at, this.fly, this.normal, any(LOOK.wheelLife) * (.6 + .4 * hard), any(LOOK.wheelFrom), any(LOOK.wheelTo) * big, any(LOOK.wheelThick) * (.35 + .65 * hard), DUST + .22 * Math.random(), back * dt);
+    this.dust.raise(this.at, this.fly, this.normal, any(LOOK.wheelLife) * (.6 + .4 * hard), any(LOOK.wheelFrom), any(LOOK.wheelTo) * big, any(LOOK.wheelThick) * (.35 + .65 * hard), (dirt ? .55 : DUST) + .22 * Math.random(), back * dt);
   }
 
   /** The hand on the road: a thread of dust, and now and then a stone strikes fire from it. */
@@ -486,7 +492,7 @@ export class DownhillEffects {
     if (!this.fell) {
       this.fell = true; this.sinking = 0;
       const held = this.wheels[0].down || this.wheels[1].down || this.wheels[2].down || this.wheels[3].down;
-      this.blast(held ? null : this.was, LOOK.caught[0], LOOK.caught[1], clamp(run.speed / 24, .5, 1.2), 1);
+      this.blast(held ? null : this.was, LOOK.caught[0], road.data.surface === 'cloud' ? 0 : LOOK.caught[1], clamp(run.speed / 24, .5, 1.2), 1);
       for (const wheel of this.wheels) wheel.down = false;
       return;
     }
@@ -494,7 +500,7 @@ export class DownhillEffects {
     const stopped = going.y - this.sinking;
     this.sinking = going.y;
     normal.set(0, 1, 0);
-    if (stopped > 2.4) this.blast(rider.renderPosition, LOOK.struck[0], LOOK.struck[1], clamp(stopped / 8, .35, 1.1), .35);
+    if (stopped > 2.4) this.blast(rider.renderPosition, LOOK.struck[0], road.data.surface === 'cloud' ? 0 : LOOK.struck[1], clamp(stopped / 8, .35, 1.1), .35);
     else if (rider.grounded && going.lengthSq() > 9) for (let left = this.count(8, 5 + going.length() * 1.3, dt); left > 0; left--) {
       this.between(this.was, rider.renderPosition, Math.random());
       this.fly.copy(going).multiplyScalar(mix(.05, .35, Math.random())); this.scatter(.7, .1, .9);

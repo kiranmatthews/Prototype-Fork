@@ -22171,3 +22171,534 @@ The final MAX/native browser run linked three distinct bars, cleared
 all 27 Nitro with the TNT, took the rope and reached the gate with the
 crystal and no console errors. The focused movement checks, level
 checks, production build and release-size check passed.
+
+## 2026-12-29 — The Slipstream, a forest dirt road
+
+**23 minutes from the request at 07:37 UTC to the first playable MAX/native
+browser pass with the trees and both tunnels at 08:00 UTC.** The first
+input-only runs had already reached the finish at 07:50 UTC.
+
+The dirt road follows the original ribbon into a left spiral, keeps
+the long reservoir turns and winds right through a second spiral in
+the final act. The tunnels pass 27 m and 48 m below the upper roads.
+Ordered camera nodes and the rider's height distinguish the two legs at
+each crossing. The road drops 573 m in 4.07 km. Greybox firs enclose it
+and the river flows under two timber-sided crossings.
+
+The downhill controls bring tucks, powerslides, spins and close passes.
+Quick forward/back and back/forward flicks still start manuals and nose
+manuals at speed. Seven rockfalls spill from the side with the warning
+diamond. Fruit marks the open lane. Rolling off either edge, even slowly
+up the bank, causes a bail and a fade before it costs an attempt.
+
+The short right-hand log teaches the catch before the raised left-hand
+log in the reservoir. Balancing along it carries the rider to the crystal.
+The collection run broke all 52 boxes, including 14 checkpoints, took the
+crystal and clear gem and finished in 3:00.95. The direct time trial earned
+gold in 2:38.77. Both runs used ordinary inputs and unchanged board tuning
+and finished without a death.
+
+Ground probes checked 485 points at spawn, checkpoints, tunnels, crossings
+and the line. A second sweep checked fir clearance every half metre along
+seven lines including both grinds. Separate approaches verified a trip
+over a rock, a cone slowing the board and a spin batting away the same cart
+that caused a wipeout. Grinding across the finish counted on both edges.
+Tumbling past the line cost one attempt.
+
+An ollie across the inside of each spiral cleared the edge and landed
+back on the dirt without a bail. The takeoff angle determines whether
+the board will clear the bend.
+
+The MAX/native Chromium check selected Slipstream from MENU, used K and L,
+rode both heights at both crossings and tested the tuck, slide and both
+manuals. A rock hit caused a bail. A separate trip off the edge took one
+reserve and returned the rider to the checkpoint already rolling. The board
+stopped past the finish with no console errors. The Slipstream, Low Road
+and level checks, production build and release size check passed.
+
+## 2026-12-29 — The Merchant Wreck (Grey Box), through the sea tunnel
+
+**27 min 27 s from the new replay to a playable crossing on both lines.**
+The first run reached the finish 29 min 53 s after the brief. The
+drawing and the two routes belong to the independent greybox. The net
+control and opaque rendering changes apply throughout the game.
+
+The far side of the plunge pool net is almost due screen right. The old
+jump took Right along the yard instead. I ran each release from its
+own recorded approach. At 2:55.90, 3:05.57 and 3:18.50 the feet cleared
+the yard and the board landed on the far side 39, 39 and 33 ticks later.
+At 2:49.45 the rider was 2.95 m below the timber. Right came one tick
+late. He caught a higher hold, centred the stick three ticks before the
+second release and made the deck. The input window is 80 ms. A deliberate
+turn away cancels the stored aim. Old takes keep their recorded rules.
+New takes use ladder rules 5 and the same board rules 7.
+
+Removed the foreground window from `799978a90`, including its hooks into
+the renderer and block batches. An opaque deck can batch with the blocks
+around it again. The run over the pool and the climbs on the wreck keep
+the rider visible without a material change.
+
+The limestone now encloses the bend. The last arch frames the bow while
+the floor goes from cold rock to sand. Follow the yard up to the black
+sail, then look through the two headsails as they open. A spar hauls a deck across
+the water into the second landing. The red cloth and all four slings travel with
+the wood. The trigger is upstream of the first jump so there is time
+to see it settle and commit to the next one.
+
+The plunge pool test landed 39 releases on foot and 39 mounted, plus a
+two-jump recovery each way. At the reef, 27 lines through the three
+cases and 27 around them all reached the boarding net. The deck was
+solid at least 105 ticks before contact on the left and 84 on the right.
+The recovery run missed once from the start and once from each bell.
+It finished with the crystal and all 152 crates. After the reef restart,
+the landing was in place for 91 ticks before the board touched down.
+
+The keyboard route now holds Right through the pool jump. It reached
+the gate in 3:46.02 with five swings, six grinds and five transfers.
+The ship took all 34 approaches across 17 lanes and two phases of the
+moving shrouds. The first 10,167 and 10,554 physics steps of the two
+browser comparisons matched the recorded positions exactly before
+the new net rules took over at each release.
+
+From the pool to the boarding net, the tunnel walls, sails and slings
+left the rider's feet, chest and head in view at all 946 camera samples.
+On the high route the bow came into view 4.17 seconds before the black
+sail. The swinging deck settled 1.30 seconds before the board landed.
+
+## 2026-12-29 — Limewire Lakes, from the last leaf to shore
+
+**About 16 minutes from request to playable** (08:31:55 to 08:47:39 UTC).
+At Fountain III and Queen of the River, a late turn put the rider a
+metre from shore with the lip still in reach. The extra reach came
+only on water contact, several metres too low for either climb.
+
+On descent, a course with ledge assist now checks the extra distance
+for a fixed bank if the normal reach finds nothing. At Limewire Lakes
+that takes the forward reach from 80 cm to about 1.10 m. The side view
+uses the current step along the lane, so pressing Right for the first
+time in a vertical fall can still catch the edge. Earlier recordings
+keep their old contact rules.
+
+All 36 sampled approaches ended with both feet on the intended bank,
+including the ferry exits and the moss at Underflow. Holding Grind or
+starting the same step out of reach produced no automatic grabs. On
+the last flower, steering immediately landed cleanly, waiting 44 ticks
+gave a pull-up and waiting 46 ticks left the rider short.
+
+The bank used to hide the rider's body after a successful catch. The
+camera now looks less far ahead at Petals and the Fountain and stays
+centred at the Eye. At native 1920 × 1080, the rider remained visible
+from gloves to shoes at all three hangs. The course run took all 128
+main-route boxes and the crystal. The time trial earned gold in 3:05.23.
+
+## 2026-12-29 — Sunset Safari, carrying speed through the pools
+
+**About 20 minutes from the request to the first playable pass with
+eleven pools** (07:04:20 to 07:23:53 UTC). Removed all eleven painted
+board and shoe hints and all five speed pads from the grey box. The
+opening now splits under the rider. The left bank dips into a grind,
+then climbs back out. The high tongue on the right ends at a set of
+small landings. At the other end of the course, the climb out of the
+last big cut takes speed off before the tight turn onto the tail.
+
+Added the scour pool, mill pond and root spring. The broad reach also
+fills and drains now. Each of the nine floods moves boxes between three
+layouts. Two quiet swims bookend the course. Across the eleven pools,
+23 new wooden boxes sit in swimming depth at low water. The powder bar
+still works as a chain reaction, with two boxes upstream of the blast.
+
+On the first pass, the step down from the middle toe ran so far into the
+pool that the rider could hit a box headfirst while still on foot. The
+step ends earlier now, leaving clear water before the pair. In the lagoon,
+a board landing off the raft used to slow to 3 m/s on the swim ramp.
+A raised left side catches the jump. Both sides share a sloping surface
+so a swimmer can cross the bank without getting caught on the join.
+
+With the raft moving across the approach, a slightly short landing
+caught the steep face and launched the board as if it had reached the
+lip of a quarter pipe. I rounded the high side into the water earlier.
+At four points in the raft cycle the board now carries at least 16.5 m/s
+across the landing. The same run starts on the hippo rail at checkpoint
+11, stays dry and hits checkpoints 12, 13 and 14.
+
+A second problem showed up when I kept going past the first checkpoint.
+Coming off the opening rail at 20 m/s, a late brake sent the rider over
+the right edge before they could step off. The ground now curves uphill
+on that side. The elephant plants its foot beyond the turn. All nine
+braking timings I tried stayed on the bank, including four that went
+over the edge on the flat landing. On a shorter brake, the rider can
+carve back across the low side and jump through both stamping feet.
+
+In the MAX/native browser, the two runs shared the same grind and
+collected the same eight boxes. Taking the high bank to a stop and
+finishing on foot took 15.6 seconds to checkpoint 2. The board took
+10.9 seconds. Farther on, the board held 16.5 m/s on the shoal and
+carried 20.5 m/s into checkpoint 14. Doing nothing in the current
+instead swept the rider over the lip and back to checkpoint 13.
+
+The direct fixed-step run reached the gate in 244.08 seconds. The
+collection run took 279.87 seconds and got the crystal and all 229
+counted boxes, including 27 in Willowmill Cache. Both passed all 22
+checkpoints and the camera checks. The pool tests cover 27 layouts,
+ten low-water climbs, swimming away from each outlet, getting swept
+over each lip, the moving fuse, the Nitro lanes and checkpoint recovery.
+
+The browser also cleared the opening pools with all 13 boxes through
+checkpoint 1. I eased off briefly to give the spin time to recover
+before the life crate. The last swim collected the pair below the
+trunk and reached the gate. No browser errors or failed requests.
+The level checks, production build and release size check passed.
+
+## 2026-12-29 — Cinder Sanctum (Grey Box), the casting floor
+
+**About six minutes from request to the first playable layout, 22 minutes
+to the first full clear with a checkpoint retry.** Two eastbound galleries
+join three runs into the screen. The route covers 1,115 m from the clock
+court to the gate. The campaign course and Cinder Vault are unchanged.
+
+Of the other 19 main greybox JSON files, only Jungle Ruins used retracting
+steps and only Guptus Eruptus used phase pads. Each used nine. I also
+checked the 21 other ordinary campaign courses, excluding bosses, secret
+levels, parks and bonus rooms. Only Guptus Eruptus and Torchlight Trouble
+used phase pads. None used retracting steps. Neither sample used conveyors
+or strapped boxes. The Ancient Gates, a secret course, used a three-turn
+clock for its phase stair.
+
+The first pad can disappear under the player. There's a stack of crates
+below and a short climb back out. In the first gallery a gold step starts
+to retract just as the next pad appears. For a moment both hold. Then
+the order reverses. Bars above each slot count the step's turn.
+
+The downhill grind and vault plaza give a break before two belts push
+the player towards opposite sides of successive crossings. Three pads
+teach the third turn. Two loads of crates travel against the player and
+then with them. A checkpoint saves both loads before the furnace stair.
+The upper stair leads to the crystal. A miss drops the player onto the
+mill floor with the strapped boxes and a ramp back to the main path.
+
+After a stretch of solid ground and an optional switch, either lane can
+lead to the last checkpoint. The final belt launches the player into
+four landings on a three-turn clock, crossing the centre twice.
+
+`node tools/test-cinder-sanctum-greybox.mjs --retry` drives the course
+with normal inputs. It collects the crystal, passes all 12 checkpoints,
+falls off the final belt and checks the respawn before clearing the gate.
+The upper route also cleared without a death in 2:35.48. A separate
+3:19.53 run took the lower mill and cleared all 98 main-course crates
+and 12 checkpoints without dying. The placement report now counts the
+18 strapped crates among those 98. With the linked Cinder Vault's 17
+boxes the game counts 127 in all. The Vault was outside both runs.
+
+At native 1280 × 720, Chromium replayed the upper route through the
+deliberate pit fall and the gate with no console errors or failed
+requests. The previous browser save reopened as Old Cinder Sanctum.
+All 828 components of the new layout survived an editor save and reload.
+
+## 2026-12-29 — Deadwater Park (Grey Box), Splashdown and the rail switches
+
+**60 minutes 54 seconds from request to the first full keyboard gate run**
+(06:57:49 to 07:58:43 UTC). The [riding guide](DEADWATER_PARK_GREYBOX.md)
+and [map](DEADWATER_PARK_GREYBOX.svg) show the new pool.
+
+The angled boost and the left return used to send a rider back up the
+wall. In the supplied recording a long left carve made the right correction
+brake to a stop. The boost now sits straight at the top of the slide, which
+hinges up as the board reaches the quarter pipe. Both sides of the 88 m
+wall feed one return. The ordinary board turn works across the whole face.
+An early ollie on the lower arc can carry up into the steep part.
+At frame 1024 of the same recording the board was still carving at
+30.2 m/s. The replay reached checkpoint 2 without a bail. The comparison
+ends there because the new route changes the timing of the rest of the ride.
+
+Cut the runout from 346 to 238 m. The first pair of boxes comes about
+1.3 seconds after touchdown on a charged run. The low fruit leads round
+a spiker. The high line follows a pool divider, with a switch on the
+left to light the three boxes over the wave. Both lines let you spin
+the lifeguard into the skittles before the photo bridge.
+
+Moved the steel switches beside the grind in Pier Pressure (2), Tribal Run
+(Grey Box, 3), Haunted Hassle (Grey Box, 1) and Uga Ambush (1). These
+and the two in Deadwater use the same yellow shelf. The green switch at
+the end of Tribal Run still clears the Nitro. Each site passed at 12 and
+24 m/s with either foot forward. Coasting past left the switch alone.
+Spinning from the rail operated it without hitting the steel.
+
+On the bank at the ticket exchange, the road pulled the switch 57 cm
+down through its shelf when the level loaded. The shelf now sits one
+metre above the bank. The rail test loads each whole course and
+compares the bottom of the live switch with the top of its shelf.
+In Chromium the ticket punch stayed flush with its stand on both passes.
+
+All 15 early releases on the quarter pipe cleared the lip in one pass.
+Starting from rest at checkpoint 1, holding Up on the board without a
+charge cleared it by just over 3 m. The two orange arcs share both their
+positions and their normals. The raised slide clears the track by 16 m.
+The low route with three ticks of button delay reached the gate in
+148.62 seconds. The watch run clocked 93.05 seconds with time boxes.
+On the lower route under the Broken Crown, a rider mounting after a
+missed catch could finish the push-off beyond the green strip. Extended
+the boost to just short of the red take-off marks.
+
+In Chromium at MAX, an input recording reached the pad in 2:27.98 with
+114 main boxes, the crystal, all three loops and no deaths. Dropping the
+file into a fresh game reproduced the finish on tick 8879 and matched
+all 1,480 position samples. A separate trip through the Valve House
+added the remaining 32 boxes for the gem. Each of the 14 restarts reached
+the next checkpoint or the gate from rest. A missed canopy on the release
+build took one life and restored the awning at checkpoint 7.
+From checkpoint 14, Up and Jump carried the board through the three
+inversions to the gate. The MAX release test logged no console errors.
+
+The all-box runs collected 174 in Pier Pressure in both stances, 151 on
+Tribal Run's main line, 142 plus 29 in Haunted Hassle and 180 on the
+main course in Uga Ambush. Replaying the tribal collar and canopy sections
+after a death restored their switches. Both the ordinary and delayed
+rides in Pier Pressure took all 288 fruit. The level checks, production
+build and release size check passed.
+
+## 2026-12-29 — Tribal Run, a right turn into the drum house
+
+The revised course was playable in the level file 40 min 20 s after the
+replay arrived. The first finish took about three more minutes.
+
+When we played the recording on the previous course, the camera turned
+71° between the wet landing and the pad. The board turned less than 2°.
+The pad still looked straight ahead on landing.
+
+The last three keys now aim across the river at 74°, then 35°, then due
+north. After the wet landing the road carries the rider 24.7 m away and
+24.7 m right to meet the eastbound straight. Beyond the hoop the road
+travels another 29 m right and 29 m away to bring the rider back into the
+gorge. Side controls start and end on the straight, two metres clear of
+the bends. The same shot looks north from the landing to the overlook.
+
+Coasting after a jump from the stripe took the board 20° off the line.
+The pad hid the lost speed. Moving the low point of the bank beyond the
+inside edge brought the error down to 8° on the same run. A raised
+outer shoulder catches a hard carve. The fruit follows the board just
+inside the centre line. A slow ride back from the far landing could
+stick under the white lip. The drum now throws that ride over the lip
+and the pad boosts either way.
+
+The river runs around two diagonal anvils, doubles back around the
+conch and weaves through the canopy into the water stair. Moving one
+tree island put open water behind the glider and the hanging drum in
+the same shot. The brow still crosses the road 32 m above the morning
+drum landing.
+
+Three rows of square boxes overlapped on the new diagonals. We spaced
+the stacks so that the nearest faces touch. On the rising vine a late pop
+caught the underside of the first box and stopped the climb.
+Moving the row 1.4 m uphill left room to approach it from the side.
+Straight grinds passed underneath. We tested pops on the band, two
+and three metres to either side of it, and with 100 ms of input delay.
+Each one took all three boxes and caught the vine.
+
+In Chromium the rider in the recording came to rest on the wet key.
+The camera stayed within 0.01° of north from touchdown to the last
+frame. In a separate run we kept the first 5,411 frames, including the
+extra jump on the bank, and held Right where the recording turned back.
+The board reached the side controls at 23.6 m/s and took one rebound
+to the checkpoint. We also kept all 6,061 frames and continued from
+rest with Up and Jump, then Right. The board made the same crossing.
+
+We tested 204 approaches to the first turn and 74 to the second from
+the nearby checkpoints. These included coasting, steering with the
+road, switching early and late, and varying the drum phase. All 278
+crossings stayed on the board. In one run a late takeoff followed by
+pressing Right before landing caused a 0.6 s wobble. With the wheels
+down the rider can change direction anywhere on the bank.
+
+We kept the three new rail switches on their stands. The post beside
+the collar string originally came within 47 cm of the line in the
+recording. Moving it to the inside of the rail gave that line 2.75 m
+to the centre of the post. At 12 and 24 m/s a spin with either foot
+forward hit the switch. A plain grind passed all three without
+triggering them.
+
+In the MAX build, live keyboard runs from the broken keys and the
+bass drum took one bounce each and stayed grounded through both banks.
+The board turned from 1° to 89.5° on entry and from 89.9° to 0.4° on
+the return. The camera held north. The pit restored the board at the
+checkpoint and took one life.
+
+Digital and analogue runs each collected the crystal and all 151
+main-course boxes, including 17 checkpoints, in one ride. The lower
+line also reached the gate on the board. The vault fork still accepted
+a rider with 39 boxes before the split.
+
+The [ride guide](TRIBAL_RUN_GREYBOX.md) includes checkpoint numbers
+and tests for turning early or late, coasting and doubling back.
+
+## 2026-12-29 — Hogsworth Harbour (Grey Box), over the roof ridges
+
+**About 32 minutes from the brief to the first uninterrupted ride to the gate.**
+The six districts keep their turning camera lane. The fog follows the descent,
+leaving the chimneys and the tops of neighbouring houses above it. Copper marks
+the actual convex creases in the pitched roofs. Red marks the takeoffs.
+
+The first dormer teaches the grind between two chimney pots. At the market,
+the left ridge curls over the gardens. The middle route breaks through the
+skylight and drops into the basin. Regatta Row bends three roofs into a single
+143 m spine. Jump left near its end to reach the Storm Parlour. The next
+choice is between carving the folded fish market and climbing the right roof
+to the crystal inside the lighthouse. Six shutters fold away in pairs at the
+sail loft. The last cross pitch carries speed into the clock face. A final
+dormer lines up the Nitro switch with the box gem at the gate.
+
+The harbour and its tests use the independent greybox. The campaign course,
+the Storm Parlour layout and the shared movement settings are unchanged.
+Earlier monochrome browser edits move to a separate level on load.
+
+The focused rides in `tools/hogsworth-harbour-greybox/play.mjs` finished the
+lower route without grinding in 1:41.83 and the high route with 16 grinds and
+the crystal in 1:48.45. The keyboard ride banked all nine checkpoints in
+1:43.42. The watch read 1:23.95. The collection run broke all three panes,
+banked 86 harbour boxes and 43 bonus boxes and picked up both the crystal and
+the gem. All nine restarts reached the next checkpoint or finish from rest.
+Five falls included misses before and after the lighthouse pickup.
+
+The high route reached the results screen in Chromium at 1600 × 900, MAX,
+with all nine checkpoints, the crystal and no console errors. That ride
+exposed a climb at walking speed. Easing the final pair of roof profiles
+raised the speed through the dial from 5 to about 22 m/s in the fixed-step
+test. The last grind after a shutter restart now leaves the ridge at 15 m/s.
+
+The final browser recording ran for 6,507 fixed steps. Playback matched the
+rider's position, speed, state, checkpoints and pickups at all 226 samples
+and reached results with two broken panes, the crystal and no deaths.
+
+## 2026-12-29 — The Slipstream, the original line and bare shoulders
+
+**12 minutes from the request at 09:34 UTC to the first playable
+MAX/native browser ride at 09:46 UTC.**
+
+The first dirt road stretched the opening ribbon and added a spiral
+beyond the original finish. This revision uses the three original acts
+at their original offsets. It rounds the bends locally and softens the
+old launch lips into rolls. Across all 450 points of the continuous
+course the horizontal offset averages 16 cm and peaks at 1.22 m.
+The average height difference is 12 cm. The largest is 2.13 m on
+the roll after the slalom.
+
+The road drops 259 m in 3.05 km. The rock tunnel under the ribbon
+passes 26 m below the upper leg. The second tunnel follows the existing
+Chimeworks bend. The stone arch frames the old finish. The reservoir
+keeps its fork, with a fallen cedar over the rapids leading to the
+crystal at its original position.
+
+There are no cones, signs, posts, guardrails, road markings or tunnel
+lights. Bare rock above the cut and fruit in the open lane give the
+rider advance warning of the seven rockfalls. The moving carts remain
+in play. The downhill cart before the reservoir now clears the next
+rockfall even on the slower collection run. There are 38 boxes in
+12 short rows on the dirt, plus 14 checkpoints.
+
+The time trial took the left rows by the river crossing and after
+the lower tunnel, earning gold in 2:33.97. The collection run broke
+all 52 boxes, ground the cedar for the crystal and picked up the clear
+gem in 3:10.85. Both runs used ordinary inputs, triggered all seven
+rockfalls and finished without a collision or death.
+
+The upper bank used to hang low over the left grind just past the
+first tunnel. Extending its shelf raised the minimum clearance to
+8.4 m. Ground probes checked 1,081 positions, including both sides of
+each exit every half metre. All 20 exit grinds stayed on the edge
+at entry speeds from 16 to 30 m/s.
+
+The slalom's inside bank used to separate from the dirt by up to
+2.7 m. The ground columns and their blend into the hillside now
+narrow together on tight bends. The reservoir bend also keeps the
+coarse hill below the right shoulder. The 115 extra ground probes
+follow those two banks. All 2,012 Forest, Coast and Canyon components
+matched their previous data exactly.
+
+Eight approaches from the centre of the road before the checkpoint
+caught the cedar, took the crystal and landed in the left lane.
+Missing the entry and losing balance above the water each cost one
+reserve and returned the rider to the fork. In a separate Classic run
+the rider fell just after picking up the crystal, took the lower road
+from the checkpoint and reached the gate with the crystal in 3:24.82.
+
+In Chromium at MAX/native, I selected Slipstream from the menu, rode
+both levels of the crossing, tested the manuals and hit a rolling rock.
+The keyboard grind carried the rider 14.4 m left of the road centre.
+Going over the edge after landing cost one reserve and returned the
+rider to Spillway. The crystal stayed with the rider and was credited
+at the finish. The browser reported no console errors.
+
+The first rows of trees and brush now follow the same blend into the
+hillside as the road shoulders. A ground check under all 1,359 firs
+confirmed that every trunk meets the bank. The level checks, both
+Slipstream runs, production build and release size check passed.
+
+## 2026-12-29 — Dusty Road and The Skystream, downhill board controls
+
+The first locally playable production build was ready at 10:19 UTC,
+about 29 minutes after the request at 09:50 UTC.
+
+Dusty Road starts facing right on a high mesa. Six linked halfpipes lead
+through two spine transfers and a long wash with an optional high grind.
+The timber bend takes both routes into the original canyon descent.
+In Chromium at MAX, the high line crossed both trail jumps, banked all
+17 checkpoints and collected the crystal in 4:03.2 without a death.
+The low line reached the gate in 4:02.8 in the course test. Separate
+approaches reached all 180 supplies and the Cactus Cache entrance.
+A timed ride from the clock on the back of the start deck took 3:12.48
+with the numbered boxes, inside the unchanged 3:30 gold target.
+Starting 45 m before the stripe, I stepped off the board, walked around
+the west end of the line and used short hops on the last steep bank.
+The yellow gem registered without a finish, death or warp.
+
+The camera moves inside the paired supply stacks as the rider passes.
+No stack obscured the rider on any of the 13,197 downhill frames in
+the direct run. The jump camera also keeps the rider in shot where the
+first boardwalk crests above the landing.
+
+Both descents use the [Low Road controls](LOW_ROAD.md) for tucks, turns,
+powerslides and manuals. In Chromium, both rides held each manual for
+75 frames and slid under each brake input. The camera and edge checks
+follow the local road width. A shallow tumble can leave the rider on
+foot. A deep fall fades and restarts the board at the last downhill
+checkpoint at 14 m/s.
+A fall with one Classic reserve left a playable attempt at zero. The next
+fatal fall ended the game.
+
+The Skystream keeps its gravity dive and three rings. The course test
+and the MAX browser run each took 3:24.1, cleared four jumps and
+collected all 60 boxes and seven checkpoints without a death. The
+camera kept the rider in frame for all 12,246 steps, including the
+dive and the rings. Each of the four optional fruit trails follows a
+measured ollie to a lower ribbon. The camera and steering pick up
+the new road on landing. A separate time trial with all 60 numbered
+boxes finished in 2:40.58 against the unchanged 3:00 gold target.
+
+Both finish lines span the road. A chequered stripe follows the
+sandstone and a half-ring frames the last cloud court. The rider can
+slide to a stop without crossing through a raised warp pad.
+
+## 2026-12-29 — Rolling Bones (Grey Box): one stormy night, and a giant who wants his last pin down
+
+**Prompt to playable took just under two hours** (08:35 to 10:28 UTC): by then the new course could be ridden from the first pin to the gate. The finished scenes were all in at 12:01. Reviews by independent agents, what they found and the release build went on until 17:00 UTC.
+
+- **Brief:** the same for Rolling Bones as for Ripcord River the week before (more fun, more variety, a cinematic opening and ending, a side-scroll section in the middle, pipes with a reason to exist), and more: it is night, so more grandiose, more difficult, with thunder and lightning strikes, more intense set pieces and cinematics. The last and hardest boulder chase in the game.
+- **It replaces** the layout of the grey box only: 2.9 km in thirteen scenes. The published Rolling Bones, its bonus room and the grey box of that room are untouched. [The guide](ROLLING_BONES_GREYBOX.md) has the scenes, the colours and the rules it keeps.
+- **The idea:** a skeleton about 110 m tall is bowling, and the rider is the pin that will not fall over. Nobody ever sees the giant in the dark. About fifty flashes each show him for a second, somewhere else, doing the next thing. When he has no stones left he takes off his head and bowls that.
+- **Layout:** five chases, each with a verb of its own: read the lightning and dodge, leap, let go at the red edge, keep out of the rut, and all of it at once. Between them the rack where his stones lie, a hip bone, a house, a bell tower and the eye of the storm, where nothing rolls.
+- **Opening:** he stands between two of the giant's fingers with a lantern beside him. The lantern goes out, a flash shows the face over his own, the hand opens and lifts away, and then he sees who is taking a run-up. Whoever does not move is looked at.
+- **In the middle:** 300 m of house on foot, seen from the side, while the giant looks for him in it. He lifts the roof off, drums his fingers on the table the rider runs under, puts four fingers through a wall that are the only stair, holds a room to his ear, slaps at the ridge, and his fist on the end of a beam throws the rider onto the wall outside. That wall is a chase of its own, still from the side, with the giant striding along behind it in black.
+- **Set pieces in the chases:** rings of light that throw whoever stands in them, a strike that sends pins as tall as houses flying, one that comes down across the lane ahead of him, a foot that breaks the backbone he rides on, three holes blown into a viaduct, a hand slapped down in his way that the ball then rolls over, a second ball on fire that overtakes him, breaks a wall open for him, comes back and hits the first one, a sea wall that goes down behind him, and a leap over a white sea. What fell stays fallen after a death, and what the ball broke is whole again.
+- **Ending:** the head sticks in the last door, turns over and looks at him, and the ring that has hunted him all night runs in past his feet and closes round it. Behind the door lies a small walled garden with a fig tree, a pond, a little bowling lane with ten knee-high pins, and the gate. The storm moves off and the moon comes out.
+- **Pipes:** two, and both are there for their boxes, on the arc of a hang. An orange line on the ground says where to ride up. The clean road past them is quicker.
+- **How hard it is:** in a ride without a mistake the ball is 48, 53, 41, 39 and 52 m behind him at its closest in the five chases, about two seconds, and nearly every fall is the end. First-time riders by script, who know a thing only once it has been in the picture for as long as they need to react, get through at their first try in 17 of 30 starts on the lane, 15 of 20 on the backbone, 18 of 20 on the wall, 17 of 20 in the wood and 23 of 32 before his head. In Ripcord River all 100 did. A retry starts at most half a minute further back: 14 checkpoints. From the third death at one of them the ball is 4 % slower each time.
+- **New for levels** ([set pieces and directed chases](LEVEL_FILE_FORMAT.md#set-pieces-and-directed-chases)): lightning (`bolt`) that shows figures nobody sees in the dark (`shows`, `seen`), burns a ring onto the road and throws whoever is inside, with a wire that leads to it (`mark`, `wire`), or strikes only for whoever stands still (`still`); the light, haze, rain and moon of each scene as keys along the road (`light`); a boulder for each chase with a size of its own (`radius`), thrown out of a hand (`thrown`), drilled like a bowling ball or made a skull that turns to look at him (`look.face`, `turns`, `breaks`); pieces that come and go again (`lasts`, `back`), hold him (`holds`), or play once a visit (`visit`), with a bell, a knock or a groan; thunder that arrives later the farther away it is; and a rider who looks along the road when he is put back (`facing`). The level editor shows and moves all of it. A level with none of these fields runs as before.
+- **Mended for every level:** the unseen border of a boulder chase leads the rider on along it, where it used to take his speed until he stood. In a boulder chase the board turns under a rider whom a bump has turned round: held ahead with Jump down, he used to stand there until the boulder came. Recorded runs replay with the rules they were made with (geometry policy 19). In a side view filmed by the chase's own lens, ledges, wall kicks and ladders read the stick in the picture. They had read it along the road: he stood at a step he ran against, and a kick from wall to wall carried him out of the lane into the void. Ripcord River's mill had the same fault. Only the ride in the real page showed it, because the headless rider had been given the right direction. The far lightning of the published Rolling Bones has the storm's colour.
+- **Reviewed by agents:** six went over the course, as the owner, twice as an art director, with a ruler, as a first-time player and against the project's rules, and three more tested what they claimed: 60 findings, of which 59 held. The heaviest: the importer refused the file, the finish could be missed and led off the end of the world, the house could shut its door with him outside, a missed gap took five seconds to count, the ball looked a third smaller than in Ripcord River, and the giant's best poses went out after half a second. Three more read the code that other levels share, and one measured what they claimed: 32 findings, of which 31 held. The heaviest: a ring that struck a rider on a rail froze the game, a stroke or its light could be left standing after a restart, and the picture could pulse more than three times in a second. All are mended except the two under *Known*.
+- **Flashes:** never more than three pulses in a second, whatever a level asks for.
+- **Data:** 2,367 components, 121,133 vertices, 5.5 MB as JSON, 814 pieces with a cue, 102 bolts (29 of them rings), 109 pieces only a flash shows, 121 boxes, 274 fruit, 14 checkpoints, one crystal, one bonus pad, one gate. Medals at 3:15, 3:45 and 4:30; the ride without a mistake takes 2:44.
+- **Ridden by scripts** on the real `Player` and `Level`, by input alone: a ride without a mistake and one along every pipe line; one who dies at 42 places and starts again each time; one who walks from the boards of the house to its ridge at 57 moments of the lift; the first-time riders above; one who presses Jump and one who climbs in the shaft of the house, one who gets up to the crystal at four moments of the lift, and 23 lines through the garden, of which 22 end at the gate and one stands alive at the pond.
+- **Checks:** `check:levels`, the type check, `npm run build` and `check:release` pass (978,801,193 bytes in 3,813 files). So do the tests that came with this work (`test-storm`, and `test-chase-about-turn` with the side view) and those of its neighbours that its code touches (`test-set-pieces`, `test-set-piece-editing`, `test-editor-runtime-integration`, `test-greybox-edits`).
+- **Browser:** the production build in headless Chromium at MAX/native: the hand holds him and lets him go, he stands on the ground and walks with Down, L goes through the fourteen checkpoints and K back, a step into the first gap of the backbone costs a life and puts him back in the rack, and the scripted rider, steering in the page itself, gets from the first pin to the gate and the results without a death. At 23 places along the way a frame took at most 681 draw calls and 1.01 million triangles. The level can be picked in the menu. The editor opens all 2,367 parts unchanged, moves a lamp together with its cue, plays the edited course and still has it after a reload. No console errors, no failed requests. Ripcord River was ridden in the page once more as well, without a fall.
+- **Failing the same way on `main` without this work:** `test-corridor-camera`, `test-loop-camera`, `test-crate-camera-ground`, `test-level-camera-air-lift`, `test-boulder-chase`, `test-round-boulder`, `test-level-ledge-policy`, `test-course-edge-policy`, `validate-ledge-traversal`, and four checks of `test-editor-atmosphere`.
+- **Not judged:** no person has played it yet, so how it feels in the hands, whether it is hard in the right way, how it sounds and how fast it runs on a real graphics card are open.
+- **Known:** nine point lights reach every pixel of this course, which costs most on weak graphics cards. The ladder in the shaft takes 8.4 s of holding Up; kicking up between the walls takes three and a half.

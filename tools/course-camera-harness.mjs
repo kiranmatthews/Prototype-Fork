@@ -8,7 +8,7 @@ export async function createCourseCameraHarness(runtime, aspect=16/10) {
   const deps={THREE:runtime.THREE,level:runtime.l,player:runtime.p};
   for(const name of ['tuning','level','cameraRig','cameraViews','cameraLook','cameraSpeedEffect',
     'skateChaseCamera','loopCamera','cameraHeroFraming','launchCamera','boss/colossusCamera',
-    'carlisleSceneryCollision','boulderChase'])
+    'carlisleSceneryCollision','boulderChase','cameraHandOver','cameraSightline','parkChaseCamera','downhill/camera'])
     Object.assign(deps,await runtime.server.ssrLoadModule(`/src/${name}.ts`));
   const baseline=process.env.SKYSTREAM_DROP_BASELINE;
   const main=baseline?execFileSync('git',['show',`${baseline}:src/main.ts`],{encoding:'utf8'}):
@@ -28,10 +28,11 @@ export async function createCourseCameraHarness(runtime, aspect=16/10) {
   deps.camera=new runtime.THREE.PerspectiveCamera(deps.TUNING.camFov,aspect,.1,1800);
   const factory=new Function('deps',`
     const {${Object.keys(deps).join(',')}}=deps;
-    const current={id:'skystream'},worldMapController=null,oceanOverview=false,oceanReview=false;
+    const current={id:level.id},worldMapController=null,oceanOverview=false,oceanReview=false;
+    const downhillCamera=new DownhillCamera(),frameStats={alpha:1};
     const BOULDER_FOV=27,input={lookX:0,lookY:0},window={matchMedia:()=>({matches:false})};
     ${source}
-    return {step:updateCamera,camera,heading:camControlDir,cursor:cameraLaneCursor};
+    return {step:updateCamera,camera,heading:camControlDir,cursor:cameraLaneCursor,road:downhillCamera};
   `);
   return factory(deps);
 }

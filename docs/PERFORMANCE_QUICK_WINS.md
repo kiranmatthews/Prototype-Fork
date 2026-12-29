@@ -29,10 +29,10 @@ native, pickable mesh per fruit and crate.
    With `batchedBlocks: true` in the level data, `src/plainBlockBatch.ts` draws
    the flat-coloured blocks of a grey box (`platform` and `wall` with
    `tex: "solid"`) as instances of one cube per 64 m cell. Each block keeps its
-   mesh and material, visible and in place, because support, side contact, grind
-   edges, rays, the shoreline and the shadow flags read them; it is only culled
-   from every view. A block with any further setting and one that a ladder's
-   see-through window redraws draw themselves; a change in play is followed.
+   mesh and material in place for support, side contact, grind edges, rays,
+   the shoreline and shadow flags. The renderer culls the original draw.
+   Plain landings above ladders join the same batch. Changes to visibility,
+   transform or material take effect at the next view update.
    It is not on by itself because it changes the order of drawing. Where two
    colours lie in one plane, the later one in the list used to win and now the
    batch may. From far away the same goes for things laid just in front of a

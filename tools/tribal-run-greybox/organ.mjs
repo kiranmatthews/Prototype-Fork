@@ -2,25 +2,30 @@ import { Body, n2, rad, range, smooth } from '../ripcord-river-greybox/kit.mjs';
 import { frame, trigger, piece, beam, roundel, jade, cedar, clay, flax, ink, plum, enamel, cream } from './workshop.mjs';
 import { C, sample } from './course.mjs';
 
-// On the last key, catch a wide landing while the rider can still
-// steer. Open out to the full pad through the change to side view.
-// Spread the return to centre across the flight and the rising bank.
-// Pick up the original curve just before the flat, so both lines
-// arrive at the first pipe on the same heading as before.
-const cup = s => sample([[865, 4.4], [896, 0.72]], s);
+// The two banks share the straight track through the cups. Gather the
+// skater before the first pedal. Give the depth back on the answering
+// curve, after the fast landing. The painted seam follows the guide.
 export function guideWidth(s) {
-  if (s <= 845) return sample([[825, 7.25], [836, 5.5], [845, 6]], s);
-  // Put both approaches on the same line before the second wall.
-  // Open out again as the rail curves away from the low jump.
-  if (s > 937) return sample([[937, 0.72], [954, 0.53], [960, 0.53], [974, 0.72]], s);
-  if (s >= 880) return cup(s);
-  const t = (s - 845) / 35;
-  return 6 + (cup(880) - 6) * t * (0.75 + 0.25 * t);
+  if (s > 1100)
+    return sample([[1120, 4.8], [1129, 0.76], [1158, 0.84], [1175, 3.6], [1206, 5.55], [1224, 6.95]], s);
+  if (s > 977) return sample([[977, 0.72], [994, 0.53], [1000, 0.53], [1014, 0.72]], s);
+  return sample([[825, 8.75], [836, 7.15], [850, 5.9], [877, 3.42], [891, 3.71], [906, 3.45], [936, 0.72]], s);
 }
 
-export const release = s => -19.6 + 0.6 * smooth((s - 837) / 9);
-export const scoop = s => -18.5 + 2.5 * smooth((s - 863) / 19);
-export const overlook = s => -15.26 + 2.26 * smooth((s - 1107) / 13);
+// Keep the low point beyond the inside edge so a wide ollie still
+// has a downslope to carry the board round. Give the outside an
+// extra rise to turn a hard left carve back before it hits the guide.
+const entryBank = u => 0.02 * u * u - 0.31 * u + 1.2 * smooth((-u - 0.5) / 3.5);
+export const release = (s, u = 0) =>
+  -18.8 - 0.2 * smooth((s - 837) / 9) +
+  smooth((s - 837) / 7) * smooth((877 - s) / 7) * entryBank(u);
+export const scoop = s => -18.5 + 2.5 * smooth((s - 903) / 19);
+// The outer edge of the return is between the lens and the wheels.
+// Keep the fall into the corner but ease it off towards that near rim.
+const returnBank = u => u * (u < 0 ? 0.25 + 0.057 * u : 0.3 - 0.013 * u);
+export const overlook = (s, u = 0) =>
+  -15.26 + 2.26 * smooth((s - 1147) / 13) +
+  smooth((s - 1163) / 8) * smooth((1210 - s) / 9) * returnBank(u);
 
 // Lift a key onto its rest. The transverse seams follow the curve so a
 // fast landing never meets a standing triangle at the bend.
@@ -73,7 +78,7 @@ export function gallery(c) {
   // The paired hammers give the cups opposing silhouettes. Each stroke
   // starts on the approach and finishes on the pump.
   for (const [s, sign] of [
-    [926, 1], [968, -1],
+    [966, 1], [1008, -1],
   ]) {
     const f = frame(c, s, -11.92, -16, 0);
     const mount = new Body('Bass house · bracket');
@@ -112,7 +117,7 @@ export function gallery(c) {
   }
   const bed = new Body('Bass house · footings');
   for (const [s, w, y] of [
-    [901, 24, -16], [947, 20, -16], [990, 26, -18.5], [1038, 17, -13], [1074, 31, -13],
+    [941, 24, -16], [987, 20, -16], [1030, 26, -18.5], [1078, 17, -13], [1114, 31, -13],
   ]) {
     const f = frame(c, s, -4, y, 0);
     for (const k of [-1, 1]) {
@@ -125,5 +130,5 @@ export function gallery(c) {
     f.box(bed, 0, -3.24, 0, w, 0.99, 5.66, plum);
     f.box(bed, 0, -2.38, 0, w + 0.63, 0.8, 6, jade);
   }
-  piece(c, 947, bed, { castShadow: false });
+  piece(c, 987, bed, { castShadow: false });
 }

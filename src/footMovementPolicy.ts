@@ -22,8 +22,8 @@ export function legacyRopeLeapReplay(): boolean { return legacyRopeLeap; }
 // Preserve the contact decisions of recordings made before rounded wall
 // slides, stair following, passive roll-off steering and the crack step.
 // Version 1 also treated the hedge guide meshes as solid park geometry.
-export const GEOMETRY_POLICY = 17;
-export type GeometryPolicy = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof GEOMETRY_POLICY;
+export const GEOMETRY_POLICY = 19;
+export type GeometryPolicy = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | typeof GEOMETRY_POLICY;
 let geometry: GeometryPolicy | undefined = GEOMETRY_POLICY;
 export function setGeometryReplayPolicy(value: GeometryPolicy | undefined): void { geometry = value; }
 export function legacyGeometryReplay(): boolean { return geometry === undefined; }
@@ -62,3 +62,7 @@ export function legacyDropWallReplay(): boolean { return (geometry ?? 0) < 15; }
 export function legacyRisingLiftReplay(): boolean { return (geometry ?? 0) < 16; }
 // A grip on a rope bypassed Nitro, and a pit could win the same tick as a reachable lip.
 export function legacyGripReplay(): boolean { return (geometry ?? 0) < 17; }
+// Earlier assisted jumps checked the extra reach only when the feet hit the pit.
+export function legacyBankReachReplay(): boolean { return (geometry ?? 0) < 18; }
+// In a boulder chase a rider whom a bump had stopped and turned round stood there for as long as the stick pointed ahead.
+export function legacyStoodBoardReplay(): boolean { return (geometry ?? 0) < 19; }

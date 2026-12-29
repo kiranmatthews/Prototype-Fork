@@ -160,11 +160,14 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Hogsworth Harbour's campaign entry keeps the progress key of its data name, Rooftop Relay.
   { id: 'hogsworth-harbour-greybox', name: 'Hogsworth Harbour (Grey Box)', parentKey: 'rooftop-relay',
     bonusName: 'Bonus: The Storm Parlour (Grey Box)',
+    // Keep edits of the monochrome skyline available as separate levels.
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/hogsworth-harbour-greybox').then(module => (
       { level: module.HOGSWORTH_HARBOUR_GREYBOX_LEVEL, bonus: module.HOGSWORTH_HARBOUR_GREYBOX_BONUS })) },
   // Cinder Sanctum's campaign entry has the progress key of its Maynard Quay slot, 'maynard-course-5'.
   { id: 'cinder-sanctum-greybox', name: 'Cinder Sanctum (Grey Box)', parentKey: 'maynard-course-5',
     bonusName: 'Bonus: Cinder Vault (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/cinder-sanctum-greybox').then(module => (
       { level: module.CINDER_SANCTUM_GREYBOX_LEVEL, bonus: module.CINDER_SANCTUM_GREYBOX_BONUS })) },
   // Powderkeg Peak's campaign entry has the progress key of its Maynard Quay slot, 'maynard-boss'.
@@ -183,9 +186,11 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     bonusName: 'Bonus: Caldera Counterweights (Grey Box)',
     load: () => import('./levels/guptus-eruptus-greybox').then(module => (
       { level: module.GUPTUS_ERUPTUS_GREYBOX_LEVEL, bonus: module.GUPTUS_ERUPTUS_GREYBOX_BONUS })) },
-  // Rolling Bones's campaign entry is the secret slot 'secret-4'.
+  // Rolling Bones's campaign entry is the secret slot 'secret-4'. Its layout was drawn again in December 2026: only that
+  // one is a night whose light is written along the road.
   { id: 'rolling-bones-greybox', name: 'Rolling Bones (Grey Box)', parentKey: 'secret-4',
     bonusName: 'Bonus: Moonbone Vault (Grey Box)',
+    outdated: edit => !edit.boulderChase?.light?.length,
     load: () => import('./levels/rolling-bones-greybox').then(module => (
       { level: module.ROLLING_BONES_GREYBOX_LEVEL, bonus: module.ROLLING_BONES_GREYBOX_BONUS })) },
 ];

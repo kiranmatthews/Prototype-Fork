@@ -45,11 +45,15 @@ function elephant(k) {
     [-7, 23.85, 39.7, -108, 16.05], [5, 24.2, 39.65, -107.3, 16.75],
     [14, 22, 38.1, -107.5, 16.25], [26, 17.3, 39.5, -107, 13], [33, 25, 38.9, -106, 8.2]], plum);
   for (const d of [-1, 1]) for (const e of [-1, 1]) {
-    const z = e > 0 ? -93.8 : -123.2, x = (e > 0 ? 1.9 : -.9) + d * 16.3;
+    // Plant the near foot outside the bank. Bring the knee back under
+    // the same shoulder above the turn.
+    const step = d > 0 && e > 0 ? 8 : 0;
+    const z = e > 0 ? -93.8 : -123.2, x = (e > 0 ? 1.9 : -.9) + d * 16.3 + step;
+    const knee = d * .68 + step * .54;
     cut.drum([x, -9, z], 9.05, 6, 16, 8, basalt);
     cut.drum([x, 7, z], 6, 5.5, 3, 8, sand);
-    cut.drum([x, 10, z], 5.67, 7.1, 11.5, 8, plum, { dx: -d * .68, dz: -e * 1.8 });
-    cut.drum([x - d * .68, 21.5, z - e * 1.8], 7.3, 9, 9.5, 8, basalt, { dx: -d, dz: -e * 2.5 });
+    cut.drum([x, 10, z], 5.67, 7.1, 11.5, 8, plum, { dx: -knee, dz: -e * 1.8 });
+    cut.drum([x - knee, 21.5, z - e * 1.8], 7.3, 9, 9.5, 8, basalt, { dx: -d - step * .46, dz: -e * 2.5 });
     for (let i = -1; i <= 1; i++)
       cut.box([x - d * 5.85, 3.72, z + 2.45 * i], [2.35, 2.5, 2.1], 0, C.rim, { taper: .7 });
     if (d === -e) cut.box([e > 0 ? -1.75 : 2.75, 23.35, e > 0 ? -93.25 : -122.55],

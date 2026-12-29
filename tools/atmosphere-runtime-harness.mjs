@@ -26,7 +26,7 @@ export function atmosphereRenderer(mainSource, atmosphereModule, lightingClass, 
     const sky=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial());
     const skyMist=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial());
     const skyHazeColor={value:new THREE.Color()},skyHazeStrength={value:0},skyOpaqueBackdrop={value:0};
-    const skyProjection={setHazeElevation(height){settings.onHazeElevation?.(height);},setStormGlow(){},setDustHaze(){},setCloudRoadSky(){},
+    const skyProjection={setHazeElevation(height){settings.onHazeElevation?.(height);},setStormGlow(){},setStormFlash(){},setDustHaze(){},setCloudRoadSky(){},
       setDesertSun(direction){settings.onDesertSun?.(direction);}};
     const setBananaBaySkySun=()=>{},bananaBaySun={visible:false};
     const stormSquall={stop(){}};
@@ -36,7 +36,7 @@ export function atmosphereRenderer(mainSource, atmosphereModule, lightingClass, 
     const visualTreatmentActivity=()=>({any:false}),visualTreatmentSettings={value:{}};
     const ensureBonusParallax=()=>({visible:true,setVisible(){},reset(){}}),player={pos:new THREE.Vector3()},loadedLevelId=current.id;
     const {resolveLevelAtmosphere,atmosphereColor,atmosphereColorHex}=atmosphereModule;
-    let drownedCrownLighting,mapIslandLighting;
+    let drownedCrownLighting,mapIslandLighting,roadLight,themedForEditor;const stormMist=new THREE.Color(),riderLight=new THREE.PointLight();
     const campaign={recommendedMapLevelKey:()=>settings.mapLevelKey??'treehouse-trail'};
     let activeSky='sunset',levelPostEnabled=false,proceduralSky=null,proceduralSkyKey='',fallback=null;
     const makeSkyTexture=theme=>{fallback={skyTop:theme.skyTop,skyBottom:theme.skyBottom,fog:theme.fog,

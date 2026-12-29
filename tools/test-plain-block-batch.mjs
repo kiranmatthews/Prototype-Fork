@@ -7,6 +7,7 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 
 const course = {
   v: 1, name: 'Plain blocks', spawn: [0, .1, 0], killY: -20, keepPlayFog: true, batchedBlocks: true, components: [
+    { t: 'rigging', p: [0, 0, 15], w: 4, len: 5.6, yaw: 0, amp: 0 },
     { t: 'platform', p: [0, -.5, 0], s: [10, 1, 30], tex: 'solid', color: '#c8b07a' }, { t: 'wall', p: [8, 0, 0], s: [2, 6, 30], tex: 'solid', color: '#6e8068' },
     { t: 'platform', p: [0, -.5, -40], s: [10, 1, 20], tex: 'solid', color: '#c8b07a', slip: true }, { t: 'gate', p: [0, 0, -10] }],
 };
@@ -32,9 +33,8 @@ await withBlockworksRuntime(async ({ l, p, tick, server, THREE }) => {
     block([14, 2, -30], [3, 2, 1], { material: new THREE.MeshPhongMaterial({ color: 0xaa5555, emissive: 0x101010 }) }),
   ];
   const wedge = new THREE.BoxGeometry(2, 2, 2); wedge.attributes.position.setY(0, .5);
-  const shared = new THREE.MeshPhongMaterial({ color: 0x777777 }), over = block([20, 6, -8], [3, 1, 3]);
+  const shared = new THREE.MeshPhongMaterial({ color: 0x777777 });
   const native = [
-    over, // named by `skip`
     block([-500, 0, 900], [4, 4, 4]), // alone in its cell
     block([4, 1, -9], [2, 2, 2], { slip: true }), block([4, 1, -12], [2, 2, 2], { tex: 'plank' }), block([5, 1, -12], [2, 2, 2], { t: 'crate' }),
     block([6, 1, -9], [2, 2, 2], { geometry: wedge }), block([6, 1, -14], [2, 2, 2], { geometry: new THREE.BoxGeometry(2, 2, 2, 2) }),
@@ -44,7 +44,7 @@ await withBlockworksRuntime(async ({ l, p, tick, server, THREE }) => {
     block([8, 1, -23], [2, 2, 2], { material: shared }), block([8, 1, -26], [2, 2, 2], { material: shared }),
   ];
   scene.updateMatrixWorld(true);
-  const batch = new PlainBlockBatch(owner, components, mesh => mesh === over);
+  const batch = new PlainBlockBatch(owner, components);
   assert.deepEqual(batch.diagnostics, { cells: 3, capacity: 7, visible: 7 }, 'two looks near the start and the far pair');
 
   const camera = new THREE.OrthographicCamera(-4000, 4000, 4000, -4000, -4000, 4000);
@@ -111,7 +111,8 @@ await withBlockworksRuntime(async ({ l, p, tick, server, THREE }) => {
   assert.ok([...plain, ...native].every(mesh => view.intersectsObject(mesh)), 'every block draws itself again');
 
   // In a real level, which has to ask for it.
-  assert.deepEqual(l.plainBlockBatch?.diagnostics, { cells: 1, capacity: 2, visible: 2 }, 'the floor and the wall, but not the slippery deck');
+  assert.equal(l.ladders.length, 1);
+  assert.deepEqual(l.plainBlockBatch?.diagnostics, { cells: 1, capacity: 2, visible: 2 }, 'the landing above the net and the wall share a cell');
   for (let i = 0; i < 60; i++) tick({});
   assert.ok(p.grounded && Math.abs(p.pos.y) < .1, 'he stands on a floor that the batch draws');
   const { Level, normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');

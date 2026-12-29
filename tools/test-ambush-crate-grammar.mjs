@@ -8,12 +8,12 @@ import {runAmbushOpening,runAmbushRail,runAmbushCrossing} from './ambush-pilot.m
 const railRuns=[
  {start:[.95,-13,-333],entry:343,end:429,count:8},
  {start:[0,-13,-556],entry:568,end:666,count:7},
- {start:[0,-13.5,-805],entry:832,end:924,charge:true,turns:[[853,-1],[882,1]],count:8},
+ {start:[0,-13.5,-805],entry:832,end:924,spinAt:838.5,charge:true,turns:[[853,-1],[882,1]],count:8},
  {start:[2.1,-22,-1227],entry:1237,end:1409,charge:true,turns:[[1297,-1],[1338,1]],count:9},
  {start:[-2.3,-13,-1478],entry:1486,end:1523,count:3},
  {start:[156,-18.56,-1750],entry:1754,end:1816,count:2},
  {start:[150.2,-26,-1857],entry:1863,end:1979,spinAt:1969,count:0},
- {start:[154.5,-26,-1857],entry:1863,end:1979,turns:[[1905,0]],spinAt:1969,count:6},
+ {start:[154.5,-26,-1857],charge:true,entry:1863,end:1979,turns:[[1905,0]],spinAt:1969,count:6},
  {start:[149.5,-25.22,-2178],entry:2186.5,end:2243.7,count:5},
 ];
 const report={harvests:[],patrolProbes:0};
