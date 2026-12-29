@@ -260,6 +260,8 @@ function gunRun({ reset, tick, p, l }) {
 // the player turn hard there, the board starts a spin instead of steering.
 function followFruit({ data, reset, tick, p, l }) {
   const forks = new Map();
+  const deck = l.setPieces.bodies.find(b => b.physical && b.cue.from);
+  assert(deck, 'missing landing on the reef');
   for (const c of data.components) {
     if (c.grp !== 4 || c.t !== 'wumpa') continue;
     const s = -c.p[2];
@@ -276,12 +278,13 @@ function followFruit({ data, reset, tick, p, l }) {
       const [a, x] = line[i - 1], [b, y] = line[i];
       return x + (y - x) * (s - a) / (b - a);
     };
-    let runs = 0, aboard = 0, freight = 0;
+    let runs = 0, aboard = 0, freight = 0, minLead = Infinity;
     for (const ahead of [12, 16, 20]) for (const ticks of [6, 12, 18]) for (const release of [1.5, 2.5, 3.5]) {
       reset();
       // In this slice the bell is the only checkpoint.
       assert(p.warpCheckpoint(l, 1));
-      let next = 0, x = 0;
+      assert(!deck.solid, 'reset the swing before a run from the bell');
+      let next = 0, x = 0, solidAt, hit;
       for (let i = 0; i < 1200 && !p.isBailing && p.state !== 'dead' && p.state !== 'rope'; i++) {
         const s = -p.pos.z;
         if (!p.freeSkate || s >= 517) x = 0;
@@ -293,14 +296,19 @@ function followFruit({ data, reset, tick, p, l }) {
         // second jump from the first thin stripe on the far rock.
         const jump = (s >= 319 && s < 401-release) || (s >= 462-13.25 && s < 462-release);
         tick({ x, y: Math.sqrt(1 - x*x), jump });
+        if (deck.solid) solidAt ??= i;
+        if (s>=462-release) assert(deck.solid, 'the deck must be in place before release');
+        if (p.grounded && p.groundHit?.mesh===deck.mesh) hit ??= i;
       }
+      assert(hit>solidAt, 'land on the slung timber');
+      minLead = Math.min(minLead,hit-solidAt);
       runs++;
       if (p.state === 'rope') {
         aboard++;
         if (p.cratesBroken === 3) freight++;
       } else console.log('Missed', port, ahead, ticks, release, p.pos.toArray());
     }
-    console.log(port ? 'Port' : 'Starboard', aboard, '/', runs, 'all three boxes', freight);
+    console.log(port ? 'Port' : 'Starboard', aboard, '/', runs, 'all three boxes', freight, 'minimum deck lead', minLead, 'ticks');
     assert.equal(aboard, runs);
     assert.equal(freight, port ? runs : 0);
   }

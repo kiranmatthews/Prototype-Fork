@@ -1,6 +1,7 @@
 import { CRATE_SIZE as G } from '../crateDimensions';
 import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
 import type { CarlisleBoxSection } from './carlisle-boxes';
+import { SWITCH_OFFSET, switchPedestal } from './rail-switch';
 import { AMBUSH_LINE, AMBUSH_STRIDE } from './ambush-crossing';
 
 type Kind = NonNullable<CustomComponent['kind']>;
@@ -95,10 +96,12 @@ export function buildAmbushCargo(course: CustomComponent[]) {
   wedge('Channel · entrance', 0, -13.5, 679);
   wedge('Channel · steer right', 1.3, -13.5, 737);
   wedge('Channel · steer left', -1.3, -13.5, 788);
-  // On the centre bar the switch shows both landings. A charged jump
-  // over the green box works too. The straight right bar has no cargo.
-  // Lead with the switch so the approach sees its face above the rail.
-  switchFor(9200, 'Grind · changeover', onBar(119,840.8));
+  // The centre line can reach the switch with a spin. Leave the
+  // straight right bar clear and show both landings before the Nitro.
+  const changeover = onBar(119, 840.8);
+  changeover[0] -= SWITCH_OFFSET.straight;
+  switchFor(9200, 'Grind · changeover', changeover);
+  const pedestal = switchPedestal('Grind · changeover', changeover, -21.5);
   bar(119, 844.6, [1,1]);
   box('Grind · centre hurdle', onBar(119,875), 'nitro');
   bar(118, 876, [2,1], 9200);
@@ -177,7 +180,7 @@ export function buildAmbushCargo(course: CustomComponent[]) {
   bar('Sanctuary · last dive', 2226, [1,2]);
   rack('Sanctuary · last strike', 152, -26, 2251.6);
   box('Finish / warehouse Nitro credit', [155.5,-26,-2289], 'nitrobang');
-  return { components, sections, groups };
+  return { components, sections, groups, pedestal };
 }
 
 /** Keep the sculpted shores and switch-owned native bridge unchanged. */

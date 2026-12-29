@@ -78,8 +78,37 @@ function treetops(k) {
     [1689.8, 15, -5.3], [1695.1, 17.3, -2.9], [1699.7, 15.6]);
   trail([1672, 18, 1.7], [1676.7, 17, 2.9], [1682.35, 19.5, 4.6], [1687.75, 18.25, 6.2], [1693.6, 20.2, 4.55]);
   cp(1702.5, 14.7);
-  ribbon('Down to the roots', [[1705.1, 14.6, -4.3, 4.15], [1714, 14.6, -4.4, 6.3], [1729, 18, -7.15, 7.45]], twigs);
-  trail([1716, 15.9, .9], [1722, 17.25, 1.4], [1729, 18.9, 1.2]);
+  // Between the last crown and the buttress the ground cups around
+  // a spring. Root knees climb on the right, with a single unbroken
+  // roll down the outside and back up to the base of the tree.
+  ribbon('Root crown', [[1702.5, 14.69, -5.5, 5.65], [1707.25, 14.68, -6.15, 6.05]],
+    { base: -6, color: C.leaf });
+  const springPool = k.basin('Root spring', [
+    [1707.17, -6.1, 6, 5.5, 17.1, 16.7], [1711.5, -11.8, 12.55, 5.5, 17.55, 17.2],
+    [1716.8, -15.4, 15, 5.5, 16.35, 17.25, 1, .14],
+    [1719.25, -15.25, 15.6, 5.5, 17.7, 9.45], [1723.55, -14.5, 15.35, 8.55, 17.2, 9.45],
+    [1726.5, -13.85, 13.45, 11.05, 18.5, 18.25, 1, .12], [1730, -11.3, 10.45, 14.15, 20.25, 20.7],
+    [1734, -7.15, 7.45, 17.75, 21.75, 20.9],
+  ], 9.45, { id: 8, rise: 3.8, low: 3.55, high: 3.55, travel: 1.55, wake: 9.25, start: 'drain' },
+  { feeds: [[1714, 25.5, 14.45, 4.5, 11.5], [1714, 24.6, -15.1, 3.6, 12.7]], speed: 4.1, river: -6 });
+  k.gauges([[1711.95, 10.85], [1716.3, -13.75], [1725.7, 10.2]], 9.45, 13.25);
+  ribbon('Down to the roots', [[1707.25, 14.68, -6.15, -.55], [1711.5, 12.9, -10.1, -3.8, -.28],
+    [1716.5, 11.1, -12.8, -6.45, -.36], [1720.5, 11.15, -12.2, -6.2, -.32],
+    [1725.5, 12.6, -11.1, -4.6, -.21], [1730, 15.42, -9.45, -2.95, -.16],
+    [1734, 17.82, -7.15, .8]], { base: 3, color: C.rim, side: C.clay, ds: 1.35,
+      sweptLanding: true, openFront: true });
+  step('High knee', 1711.8, 13.68, 6.15, 7, 6.35, { vertical: true, depth: 10, color: C.nest });
+  step('Low knee', 1719.8, 11.74, 7.35, 6.85, 6.2, { vertical: true, depth: 9, color: C.rim });
+  step('Buttress knee', 1728.1, 14.25, 4.55, 7.45, 8.25, { vertical: true, depth: 10, color: C.nest });
+  // At the crest this diagonal swings away from the outlet and into
+  // the path of a late rider. The high knee remains a dry way out.
+  springPool.afloat('Root tangle', [1715.85, 3.85], [1716.1, -3.85], [1715.95, -.7]);
+  springPool.afloat('Root tangle', [1717.55, 2.85], [1717.8, -4.65], [1717.6, -1.55]);
+  springPool.afloat('Root tangle', [1719.2, 1.35], [1719.65, -5.15], [1719.45, -2.7]);
+  trail([1706.2, 15.6, -2.1], [1711, 13.88, -6.1], [1716, 12.1, -9.8], [1721, 12, -8.85],
+    [1727.6, 14.83, -7.1], [1734, 18.65, -3.4]);
+  trail([1706.6, 15.6, 2.9], [1712, 14.58, 6.15], [1716.6, 15.85, 7.35], [1719.8, 12.64, 7.35],
+    [1724, 15.1, 5.7], [1728, 15.15, 4.5], [1731.4, 17.25, 1.4]);
 }
 
 function baobab(k) {
@@ -88,9 +117,9 @@ function baobab(k) {
   const moss = { color: C.nest, side: C.leaf, depth: 2.3 };
   scene(16, 'Through the roots');
   water(1746, 2002, 3.4, 42);
-  ribbon('Buttress root', [[1729, 18, -7.15, 7.45], [1737.4, 18, -6.2, 5.7],
-    [1745, 20.4, -7.9, 1.6]], { ...wood, base: -7 });
-  row('At the root', 1735.8, 18, 0, 3);
+  ribbon('Buttress root', [[1734, 17.75, -7.15, 7.45], [1735, 18, -7.05, 7.15], [1739.25, 18, -6.2, 5.7],
+    [1745, 20.4, -7.9, 1.6]], { ...wood, base: -7, openFront: true, sweptLanding: true });
+  row('At the root', 1737.3, 18, 0, 3);
   step('First bracket', 1752.3, 21.45, -4.15, 7.4, 8.55, { ...moss, depth: 4.6 });
   step('Second bracket', 1762.5, 22.35, .8, 8.1, 8.75, { ...moss, depth: 5.1 });
   ribbon('Entrance under the crown', [[1769.55, 22.8, -3.55, 7.65], [1782, 22.8, -6.35, 7.4],

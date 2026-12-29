@@ -3,36 +3,12 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
+import { prepareCrateModels } from '../headless-crate-models.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
 import { runHauntedBonus } from '../haunted-bonus-pilot.mjs';
 import { locate, plan } from './route.mjs';
 import { pilot } from './pilot.mjs';
 const id = 'haunted-hassle-greybox';
-
-const nativeFetch = globalThis.fetch;
-// The shared headless DOM has no asset server. Give the crate loader its
-// local models, including the pieces used when a hit knocks out a stack.
-function prepareRuntime() {
-  window.location.search = '';
-  window.location.href = 'http://headless.invalid/';
-  globalThis.self = globalThis;
-  navigator.userAgent = 'Headless board test';
-  globalThis.ProgressEvent ??= class {
-    constructor(type, data) {
-      this.type = type;
-      Object.assign(this, data);
-    }
-  };
-  globalThis.createImageBitmap = async () => ({ width: 1024, height: 1024, close() {} });
-  const fallback = globalThis.fetch;
-  globalThis.fetch = async (request) => {
-    const url = new URL(typeof request === 'string' ? request : request.url, window.location.href);
-    if (url.protocol === 'blob:') return nativeFetch(request);
-    const model = url.pathname.match(/props\/crate-family\/[\w-]+\.glb$/);
-    if (!model) return fallback(request);
-    return new Response(readFileSync(new URL('../../public/' + model[0], import.meta.url)));
-  };
-}
 
 // The longitudinal skirts of the swept roads must end below their
 // tread. An inverted one is a wall when carving back off a bank.
@@ -182,7 +158,7 @@ async function withMidway(data, run) {
         level.dispose(bonus);
       }
     },
-    { levelEntry: { id: 'bonus:' + id, name: room.name, data: room }, prepareRuntime },
+    { levelEntry: { id: 'bonus:' + id, name: room.name, data: room }, prepareRuntime: prepareCrateModels },
   );
 }
 

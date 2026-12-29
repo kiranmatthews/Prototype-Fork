@@ -229,6 +229,7 @@ export class LadderGrip {
   crossIntent = 0;
   aim = 0;
   charge = 0;
+  vaultAim = 0; // seconds left to use a through-net direction while releasing jump
   spin = 0;
   spinSide: -1 | 1 = 1;
   exitSide: -1 | 0 | 1 = 0;

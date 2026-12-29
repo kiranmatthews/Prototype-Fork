@@ -305,7 +305,7 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
     console.log('Transfers', transfers, 'swing ropes', purchases.size, 'nets and ladders', sails.size);
     console.log('Checkpoint splits in seconds', splits.join(' '));
     assert.equal(p.state, 'finished', status());
-    assert.equal(crossings.length, 4, 'the cargo, both halves of the mast and the spar');
+    assert.equal(crossings.length, 5, 'the cargo, flying deck, both halves of the mast and the spar');
     const expected = options.rails && !options.crossover ? 3 : 5;
     assert(options.retries ? transfers >= expected : transfers === expected,'missed transfer '+status());
     if (options.rails) {
@@ -331,7 +331,7 @@ await withSkateRuntime(async ({ level: l, player: p, scene, server, CONST }) => 
       assert(leads.length && Math.min(...leads) > 0, 'missing crossing ' + body.mesh.name);
       return leads.join('/');
     });
-    console.log('Ticks solid before first contact (cargo, mast, far half, spar)', ...leads);
+    console.log('Ticks solid before first contact (cargo, flying deck, mast, far half, spar)', ...leads);
     if (options.trial) {
       assert(elapsed > 0 && cp === 0 && !l.crystalPickup.collected, 'missed the watch or left trial mode');
       console.log('Trial clock', elapsed.toFixed(2), 's');
