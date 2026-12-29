@@ -221,6 +221,7 @@ import type { BossEncounter } from './boss/encounter';
 import { TitanEncounter } from './boss/titanEncounter';
 import { UtuEncounter } from './boss/utuEncounter';
 import { GorgonEncounter } from './boss/gorgonEncounter';
+import { HankEncounter } from './boss/hankEncounter';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { LabFires, LAB_FIRES, type FireArrangement, type LabFire } from './labFires';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
@@ -1483,9 +1484,10 @@ export interface CustomLevelData {
   /** Source-authored boss, retained by editor copy/export/import. 'titan': the side-on fight on a stage
    * that the titan tilts, lifts and throws (src/boss/titanEncounter.ts). 'gorgon': the chase down a railway
    * after a gorgon's wagon, all of it ground (src/boss/gorgonEncounter.ts). 'utu-boys': the side-on fight on a slab
-   * three bikers drag down a highway (src/boss/utuEncounter.ts). A boss's rounds start at the level's checkpoints,
-   * in order. */
-  encounter?: 'titan' | 'gorgon' | 'utu-boys';
+   * three bikers drag down a highway (src/boss/utuEncounter.ts). 'hank': the chase after a scarecrow under his own
+   * kite, by road and on the swing of the rider's (src/boss/hankEncounter.ts). A boss's rounds start at the level's
+   * checkpoints, in order. */
+  encounter?: 'titan' | 'gorgon' | 'utu-boys' | 'hank';
   /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
@@ -3393,7 +3395,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
   if (source.crateLayoutRevision !== undefined && source.crateLayoutRevision !== 1) return null;
-  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys') return null;
+  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys' && source.encounter !== 'hank') return null;
   if (source.atmosphere !== undefined && !validAtmosphere(source.atmosphere)) return null;
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
@@ -6398,6 +6400,7 @@ export class Level {
     else this.buildJungle(); // "jungle": the enclosed corridor course
     if (this.builtFromData?.encounter === 'titan') this.boss = new TitanEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'gorgon') this.boss = new GorgonEncounter(this, this.root, this.builtFromData);
+    else if (this.builtFromData?.encounter === 'hank') this.boss = new HankEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'utu-boys') this.boss = new UtuEncounter(this, this.root);
     // Older published Sky Bridge data inherits the native sightline defaults.
     // Explicit atmosphere/material-fog fields can override them; copy/export

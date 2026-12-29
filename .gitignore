@@ -43,3 +43,6 @@ __pycache__/
 # Rendered from tools/monkey-luke on the first game build.
 /public/enemies/monkey-luke/*.glb
 /public/enemies/monkey-luke/*.webp
+
+# Hank Haywire's rigs as files for a modeller: made again in seconds by `npm run export:hank-rigs`.
+/art/hank-haywire/rigs/
