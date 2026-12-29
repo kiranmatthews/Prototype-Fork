@@ -863,12 +863,13 @@ function applyTheme(): void {
     background:scene.background instanceof THREE.Color?scene.background:undefined,haze:skyHazeColor.value,
     sky(brightness,flash,amount,glow,azimuth){
       (sky.material as THREE.MeshBasicMaterial).color.set(SKY_PRESETS[activeSky].tint??'#ffffff').multiplyScalar(brightness);
-      (skyMist.material as THREE.MeshBasicMaterial).color.setScalar(brightness).lerp(stormMist.copy(flash).multiplyScalar(3.2),amount);
+      // (the painted mist is as dark as the night: it thins out in a flash, or it would stand before the lit sky as a black band)
+      const mist=skyMist.material as THREE.MeshBasicMaterial;mist.color.setScalar(brightness).lerp(stormMist.copy(flash).multiplyScalar(3.2),amount);mist.opacity=1-.92*amount;
       skyProjection.setStormFlash(flash,amount);skyProjection.setStormGlow(glow,azimuth);
     },
     thunder(gain,rate){sfx.play('rooftopThunder',gain,rate,.03);},
   },atmosphere,(chase?.data.light??[]).map(key=>({at:chase!.project({x:key.at[0],z:key.at[2]}),key}))):undefined;
-  if(!roadLight){(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');skyProjection.setStormFlash(stormMist.setRGB(0,0,0),0);}
+  if(!roadLight){(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');(skyMist.material as THREE.MeshBasicMaterial).opacity=1;skyProjection.setStormFlash(stormMist.setRGB(0,0,0),0);}
   mapIslandLighting=level.isCampaignMap&&!editorViewActive?new MapIslandLighting({hemi,sun,fill,
     fog:scene.fog instanceof THREE.Fog?scene.fog:null,background:scene.background as THREE.Color,haze:skyHazeColor.value},atmosphere,level.atmosphere):undefined;
   if(mapIslandLighting){skyHazeStrength.value=atmosphere.fogEnabled?1:0;mapIslandLighting.update(campaign.recommendedMapLevelKey(),0);}
