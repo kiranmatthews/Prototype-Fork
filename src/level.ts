@@ -11575,6 +11575,8 @@ export class Level {
       // by this tick; a local-space BVH itself needs no refit for rigid motion.
       m.mesh.updateWorldMatrix(true, false);
       m.carry?.premultiply(m.mesh.matrixWorld);
+      // (one that is turned as a whole: rotation.y only runs from a quarter turn to a quarter turn, and then back)
+      if (m.turned && m.carry) m.lastSpinYaw = Math.atan2(m.carry.elements[8], m.carry.elements[0]);
       if (m.torch) {
         // the brazier rides the deck: flame AND its pooled light follow
         if (m.carry) { m.torch.group.position.applyMatrix4(m.carry); m.torch.lightAt.applyMatrix4(m.carry); }

@@ -107,7 +107,7 @@ const lamp = (put: Put, wings: readonly Wing[], head: Move, beak: Move): void =>
   put(' gull', 'door-white', [ball([.38, .36, .74], { sides: 7, rings: 4 }), sheet([[-.1, .1, -.5], [-.36, .16, -1.3], [0, .12, -1.42], [.36, .16, -1.3], [.1, .1, -.5]], true)], { turn: [-16, 0, 0], at: [0, 6.66, 0] });
   put(' head', 'door-white', ball([.33, .32, .36], { sides: 7, rings: 4 }), head); put(' beak', 'mustard', round([[.18, 0], [0, .72]], 4), beak); put(' wings', 'door-white', wings.map(plumage));
 };
-const globe = (put: Put, paint: string, at: Point): void => { put(' globe', paint, ball(.48, { sides: 8, rings: 5 }), { at }); put(' cap', 'green-trim', round([[.53, .17], [.2, .52], [.06, .78]], 7), { at }); };
+const globe = (put: Put, paint: string, at: Point): void => { put(' globe', paint, ball(.48, { sides: 8, rings: 4 }), { at }); put(' cap', 'green-trim', round([[.53, .17], [.2, .52], [.06, .78]], 7), { at }); };
 
 /** A lamp of the pier (4.9 x 2.9 x 7.5 m): a gull on a post, a globe under each wing tip. Its post stops a rider. */
 export const LAMP: Prop = z => {
@@ -134,7 +134,7 @@ export const LAMP_BURNT: Prop = z => {
 // ---- the railing: lengths of four metres, end to end
 
 const railPost = (put: Put, at?: Move): void => { put(' foot', 'green-trim', block([.4, .14, .56], { taper: [.8, .8] }), at); put(' post', 'wheel-green', block([.24, 1.66, .34], { taper: [.7, .5] }), at); };
-const PORTHOLE = ring(.61, .1, { sides: 13, round: 3 });
+const PORTHOLE = ring(.61, .1, { sides: 10, round: 3 });
 const railing = (n: string, ground: boolean): Prop => z => {
   const put = parts(z, n);
   put(' handrail', 'white', tube(line([-2, 1.68, 0], [2, 1.68, 0]), .095, 6)); put(' foot rail', 'white', tube(line([-1.85, .3, 0], [1.85, .3, 0]), .07, 5, false));
@@ -458,7 +458,7 @@ export const TICKET_BOOTH: Prop = z => {
   arm(LEGS, STANDS, z => felt(z, 'Booth leg', 'concrete', moved(block([1.9, 2, 1.5]), { at: [0, 0, 7.15] }), moved(block([2.2, 1.9, 1.5]), { at: [0, 1.95, 6.5] }), moved(block([1.3, .85, 1]), { at: [0, 0, 8.15] }), OVER));
   arm([WAVING], WAVES); arm([BROKEN], STANDS.slice(0, 6));
   const knobs = (a: number, rings: readonly (readonly Point[])[], n: number): Again[] => many(n, i => on(a, rings[i + 3][2], 1 - .12 * i));
-  again(z, [...LEGS.flatMap(a => knobs(a, STANDS, 5)), ...knobs(BROKEN, STANDS, 2), ...knobs(WAVING, WAVES, 5), ...[1, 2, 3].map((i): Again => { const [x, y, q] = movedLine(line(LOST[i][3]), lies).points[0]; return [x, y, q, 0, .8 - .14 * i]; })], z => z.put('Booth knob', 'white-trim', ball(.5, { sides: 7, rings: 4 }), SEEN));
+  again(z, [...LEGS.flatMap(a => knobs(a, STANDS, 5)), ...knobs(BROKEN, STANDS, 2), ...knobs(WAVING, WAVES, 5), ...[1, 2, 3].map((i): Again => { const [x, y, q] = movedLine(line(LOST[i][3]), lies).points[0]; return [x, y, q, 0, .8 - .14 * i]; })], z => z.put('Booth knob', 'white-trim', ball(.5, { sides: 6, rings: 3 }), SEEN));
   // the arm that broke: raw concrete and its rods, two props with a sill on them, its tip on the deck
   put(' break', 'concrete', skin([STANDS[5], STANDS[5].map(([x, y, q], i): Point => [x * .9, y - [.5, .2, .55, .15, .4][i], q + [.2, .1, .22, .06, .16][i]])]), stump);
   again(z, [[0, 0, 0, 27], [.1, .16, 0, 32.5]], z => z.put('Booth rod', 'rust', tube(line([-.2, 3.4, 6.4], [-.22, 2.6, 6.75], [-.5, 2.2, 7.1]), .06, 4), SEEN));

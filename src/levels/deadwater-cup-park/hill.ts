@@ -321,7 +321,9 @@ function wheel(site: Site, z: Zone): void {
     for (const [a, b, end] of [[CREST + 2.2, CREST + 1.1, corner], [21.4, CREST + .5, corner], [16.8, CREST - .6, corner], [10.6, 13.2, HX + 1.5], [5.2, 6.6, HX + 4.6]] as const) beams(z, 'Ropes', 'timber-pale', [[[mast, a, q], [(mast + end) / 2, (a + b) / 2 - .35, q], .07], [[(mast + end) / 2, (a + b) / 2 - .35, q], [end, b, q], .07]]);
     for (const [x, y, tip] of [[HX + 12, 17.2, -5], [HX + 9.7, 21.3, 4]] as const) { const at = (u: number, v: number, out: number): Point => [x + u * Math.cos(tip * RAD) - v * Math.sin(tip * RAD), y + u * Math.sin(tip * RAD) + v * Math.cos(tip * RAD), q + out];
       beams(z, 'Not yet', 'ply', [[at(-1.9, .5, .1), at(1.9, .5, .1), .08, 1.15]], true); written(z, 'Not yet, letters', 'spray-red', 'NOT YET', .8, (u, v) => at(u, .1 + v, .17)); }
-    z.put('Ropes, felt', 'timber-pale', [facing([[HX + 3.9, 15, BOARD - .02], [HX + 14.4, 15, BOARD - .02], [HX + 14.4, CREST + 3, BOARD - .02], [HX + 3.9, CREST + 3, BOARD - .02]], [0, 0, 1]), facing([[HX + 5.3, 1, BOARD - .02], [HX + 14.4, 1, BOARD - .02], [HX + 14.4, 15, BOARD - .02], [HX + 5.3, 15, BOARD - .02]], [0, 0, 1])], { visible: false, shadow: false }); }
+    // (what is felt of them are bars as far apart as he is broad: they hold him, and the camera looks between them)
+    const bar = (y: number): Surface => { const x0 = HX + (y < 15 ? 5.3 : 3.9), x1 = HX + 14.4, d = BOARD - .02; return facing([[x0, y, d], [x1, y, d], [x1, y + .1, d], [x0, y + .1, d]], [0, 0, 1]); };
+    z.put('Ropes, felt', 'timber-pale', Array.from({ length: 37 }, (_, i) => bar(1 + i * .7)), { visible: false, shadow: false }); }
   site.props.stand(RAILING_PLAIN, ...[7, 15, 23, 31].map((x): Stand => [x, 0, 113.8, 180]), ...[6.9, 10.4, 27.8, 31.2].map((x): Stand => [x, 0, N - .3, 0]),
     ...[-5.4, -1.4, 2.6, 5.5].map((x): Stand => [x, CREST, BOARD - .45, 0]));
   // the bars that kept the queue in line are what one comes to it by
@@ -431,14 +433,14 @@ const flag = (z: Zone, name: string, cloth: string, [x, y, q]: Point, tall: numb
 };
 /** Arrows from a spray can, each at its place and pointing to its bearing: this way back up. */
 function arrows(z: Zone): void {
-  const s = surface(); for (const [x, q, way] of [[42.6, 65.4, 206], [37, 75.4, 213], [32, 83.4, 213], [26.8, 91.6, 213], [21.6, 99.8, 200], [-47, 80, 140], [-17.6, 85.6, 128], [2, 95, 102], [75.6, 104.4, 262]] as const) {
+  const s = surface(); for (const [x, q, way] of [[42.6, 65.4, 206], [37, 75.4, 213], [32, 83.4, 213], [26.8, 91.6, 213], [21.6, 99.8, 200], [-47, 80, 140], [-17.6, 85.6, 128], [2, 95, 102], [75.6, 104.4, 262], [27.9, 60.3, 93], [34, 60.9, 91]] as const) {
     const [ax, az] = P.bearing(way), at = (u: number, v: number): Point => [x + ax * v - az * u, q < WALL ? .055 : .024, q + az * v + ax * u];
     for (const p of [[at(-.16, -1.5), at(.16, -1.5), at(.13, .5), at(-.19, .5)], [at(-.95, .1), at(-.62, -.1), at(.12, 1.25), at(-.1, 1.5)], [at(.62, -.16), at(.92, .06), at(.06, 1.5), at(-.12, 1.2)]]) merge(s, patch(p));
   }
   z.put('Arrows', 'spray-red', faced(s), FLAT);
 }
 function camp(site: Site, z: Zone): void {
-  site.props.stand(SCAFFOLD, [-64, 0, 86.4, 100]); sheet([-66.2, 6.5, 84.2], [-66.2, 6.5, 88.8], 1.7, 'SIGN  HERE')(z);
+  site.props.stand(SCAFFOLD, [-64, 0, 86.4, 100]); sheet([-66.2, 6.5, 84.2], [-66.2, 6.5, 88.8], 1.7, 'SIGN HERE')(z);
   site.props.stand(TABLE, [-58, 0, 92.4, 20]); site.props.stand(SPEAKERS, [-70.4, 0, 92.6, 330], [-52.6, 0, 93.4, 10]);
   site.props.stand(MEGAPHONE, [-60.8, 0, 80.6, 250]); site.props.stand(SOFA, [-47.4, 0, 93.8, 350]); site.props.stand(TYRES, [-44.6, 0, 92.6, 30]);
   site.props.stand(BOOMBOX, [31.4, 0, 102.6, 340]); site.props.stand(DRUM_RED, [33.4, 0, 103.8, 0]);
@@ -465,7 +467,8 @@ function slot(site: Site, z: Zone): void {
   // THE HOARDING: boards nailed up where no gangway leads over. It says what it is. (They reach up to .6 m past their ends: whoever grinds a gangway's railing must not touch them)
   const Q = SOUTH - .16, some = (...list: readonly number[]): Stand[] => list.map(x => [x, 0, Q, 180]);
   for (const [name, paint, seed, places] of [['Hoarding', 'loose-green', 7, some(-76.5, -62.7, -38, -24.5, -10.8, 26.2)], ['Hoarding too', 'loose', 13, some(-69.4, -56.1, -31.2, 10.8, 33.6)]] as const)
-    z.repeat(places, (w, [x]) => w.wreck(name, { does: 'smashes', speed: 6 },
+    // (whoever only pushes up out of the pool's arm at them, because he sees UP behind them, is stopped here: it goes down into the Slot behind)
+    z.repeat(places, (w, [x]) => w.wreck(name, { does: 'smashes', speed: 10 },
       v => nailedBoards(v, name, [x - 3.3, 0, Q], [x + 3.3, 0, Q], 3, { paints: ['loose', 'loose-pale', paint, 'loose-dark'], wide: .62, gap: .13, seed })));
   z.repeat([-79.9, -73, -66, -59.4, -52.7, -41.4, -34.6, -27.8, -21.3, -14.3, -7.3, 7.3, 14.8, 22, 29.9, 37.1].map((x, i): Stand => [x, 0, Q - .3, 180 + (i % 3 - 1) * 5]),
     (w, [x, y, q]) => beams(w, 'Hoarding posts', 'timber-pale', [[[x, y - .3, q], [x + .06, 3.35, q - .05], .26, .22], [[x, 2.3, q - .1], [x, .05, q - 1.5], .16, .18]], true));

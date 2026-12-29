@@ -95,7 +95,8 @@ function walls(site: Site, z: Zone): void {
   const inner = (from: number, to: number, low: number): void => wallOf(z, 'Castle hall', 'castle-blue', arc(HALL, from, to, 0).map(up), low, inwards);
   inner(27.04, BACK_Q, FLOOR); inner(BACK_Q, 360 - BACK_Q, 5.9); inner(360 - BACK_Q, SOUTHWARD - GREEN_HALF, FLOOR); inner(SOUTHWARD - GREEN_HALF, SOUTHWARD + GREEN_HALF, 5.4); inner(SOUTHWARD + GREEN_HALF, 332.96, FLOOR);
   // round the hole of the hall runs a rail, three quarters of the way
-  { const line = C.curve(arc(HALL + .16, 46, 292, 0).map(up).map(([x, y, q]): Point => [x, y + .5, q])); z.rail(line, { bare: true, name: 'Round the crown' });
+  // (it ends well before the top of the Winding: whoever hops off there on to the walk must not come down on it)
+  { const line = C.curve(arc(HALL + .16, 46, 272, 0).map(up).map(([x, y, q]): Point => [x, y + .5, q])); z.rail(line, { bare: true, name: 'Round the crown' });
     z.tube('Crown rail', 'rail', C.curve(line.points.filter((_, i) => i % 2 === 0 || i === line.points.length - 1)), .095, { sides: 4, solid: false });
     for (let q = 48; q < 292; q += 40) { if (Math.abs(q - 180) < 16) continue; const p = up(spin(HALL + .16, q, 0));
       z.put('Crown rail', 'rail', beam([p[0], p[1] - .05, p[2]], [p[0], p[1] + .46, p[2]], .12, .12, false), SEEN); } }
@@ -139,7 +140,7 @@ const TRAP: Curve = { closed: true, points: [at(PIT.a0, PIT.c1, FLOOR), at(PIT.a
 function hall(z: Zone): void {
   const floor = C.plot(at(5, FRONT, FLOOR), ...arc(HALL, 27.04, BACK_Q), at(BACKDOOR, -15.9, FLOOR), at(-BACKDOOR, -15.9, FLOOR), ...arc(HALL, 360 - BACK_Q, 332.96), at(-5, FRONT, FLOOR));
   z.ground('Hall floor', 'deck', floor, [TRAP], { spacing: 5 });
-  z.wreck('Trapdoor', { does: 'gives', hold: .42, back: 12 }, w => { looseBoards(w, 'Trapdoor', C.straight(at(MID, PIT.c1 - .05, FLOOR), at(MID, PIT.c0 + .05, FLOOR), 20), PIT.a1 - PIT.a0 + .2,
+  z.wreck('Trapdoor', { does: 'gives', hold: .42, back: 12, sheds: false }, w => { looseBoards(w, 'Trapdoor', C.straight(at(MID, PIT.c1 - .05, FLOOR), at(MID, PIT.c0 + .05, FLOOR), 20), PIT.a1 - PIT.a0 + .2,
         { paints: ['white', 'sky'], seed: 3 }); under(w, 'Trapdoor', TRAP, 5); word(w, 'Safe', 'spray-red', 'SAFE', at(MID + 2.95, 2.9, FLOOR + .13), [S, 0, S], [S, 0, -S], 1.9, 4); });
   z.wreck('Rotten walk', { does: 'gives', hold: .5, back: 14 }, w => { looseBoards(w, 'Rotten walk', C.straight(up(at(2.72, -13)), up(at(-2.72, -13)), 20), 3.6, { seed: 8, crooked: 1.3 });
       under(w, 'Rotten walk', ROTTEN, 3); });
@@ -259,7 +260,7 @@ function inside(site: Site, z: Zone): void {
   site.props.stand(ARMOUR, [...spin(10.1, 296), inwardsAt(296)]); { const p = at(3.8, 13.8, 4.7); site.props.stand(WEB, [p[0], p[1], p[2], 90]); } // (in the corner of its mouth)
   // THE CHANDELIER hangs from the ring over the hall and swings out over the last of the Winding: one sees it all the way up
   const HANG = CROWN - .2, HOOK = 10.5;
-  z.wreck('Chandelier', { does: 'swings', pivot: at(0, 0, HANG), angle: 31, every: 5.2, late: 0, axis: [-S, 0, S], knocks: true }, w => {
+  z.wreck('Chandelier', { does: 'swings', pivot: at(0, 0, HANG), angle: 37, every: 5.2, late: 2.6, axis: [-S, 0, S], knocks: true }, w => {
     w.repeat([at(0, 0, HOOK)], wreckable(CHANDELIER), [0, 0, 0, 180]); w.tube('Chain', 'iron', C.curve([at(0, 0, HOOK - .1), at(0, 0, HANG)]), .07, { sides: 4, solid: false });
     w.put('Wheel, felt', 'timber', moved(block([4.2, .5, 4.2], { closed: true }), { at: at(0, 0, HOOK - 3.8) }), FELT);
   });
@@ -364,7 +365,7 @@ function doors(site: Site, z: Zone): void {
         ([[0, .06], [1.8, .1], [1.8, 2.8], [.9, 3.9], [0, 4.2]] as const).map(([x, h]): XY => [e * x, h]), .16, SEEN); }
   plate(z, 'Stairs, a board', { front: 'timber-pale', back: 'timber' }, [72, FLOOR + 5.02, 8.62], 0, [[-2.1, 0], [2.05, .14], [2.1, 1.1], [-2.06, .98]], .4, SEEN);
   word(z, 'Stairs', 'spray-black', 'STAIRS', [73.75, FLOOR + 5.16, 8.58], [-.999, .03, 0], [0, 1, 0], .76, 6);
-  z.wreck('Green stair', { does: 'gives', hold: .22, back: 10 }, w => { for (let k = 0; k < 9; k++) { const q = 9.7 + k * .92, h = FLOOR - .42 - (q - 9.4) * .53 + .06;
+  z.wreck('Green stair', { does: 'gives', hold: .22, back: 10, sheds: false }, w => { for (let k = 0; k < 9; k++) { const q = 9.7 + k * .92, h = FLOOR - .42 - (q - 9.4) * .53 + .06;
         board(w, 'Green stair', { top: k % 2 ? 'loose' : 'loose-pale', side: 'timber' }, [72 - 1.72, h, q + .46], [72 + 1.72, h, q + .46], .92, .14,
         { solid: true, closed: true, tilt: (dice(k + 4) - .5) * 5 }); } });
 }

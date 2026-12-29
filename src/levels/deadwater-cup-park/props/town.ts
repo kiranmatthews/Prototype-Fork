@@ -741,7 +741,7 @@ export const HILL_HOUSE: Prop = z => {
     .face('roof', 'rust', [-4.6, 3.3, -6], [-4.6, 3.3, .4], [0, 6.1, .4], [0, 6.1, -6]).put(z);
 };
 /** SCRUB on a dry hill, 8 wide, 3 high. */
-export const SCRUB: Prop = z => new Works('Scrub').add('', 'weed-dark', turned(0, 0, [[3, 0], [2.4, 1.8], [0, 3]], { sides: 5, from: -30, to: 210 }))
+export const SCRUB: Prop = z => new Works('Scrub').add('', 'weed-dark', turned(0, 0, [[3, 0], [2.4, 1.8], [0, 3]], { sides: 4, from: -30, to: 210 }))
   .add('', 'weed-dark', turned(3.4, .6, [[2, 0], [0, 2]], { sides: 4, from: -30, to: 210 })).put(z);
 export const LIGHT: Prop = z => new Works('Light').pane('', 'far-window', [-.9, .9], [0, 1.7], 0).put(z);
 export const WARM: Prop = z => new Works('Warm window', undefined, false, true).pane('', 'glass-warm', [-.9, .9], [0, 2.7], .27).bar('', 'timber-dark', [-.9, 1.36], [.9, 1.36], .33, .16).put(z);

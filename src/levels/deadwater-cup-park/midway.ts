@@ -175,9 +175,9 @@ const CROSS = before(0, HOUSE.heart - .5),
 /** The house from the street, door and chimney and all: no line of it is quite upright. */
 const DOOR = { half: 1.55, high: 3.6 } as const, WALLS: readonly XY[] = [[-5.8, 0], [-DOOR.half, 0], [-DOOR.half, DOOR.high], [DOOR.half, DOOR.high], [DOOR.half, 0], [5.8, 0], [5.72, 8.5], [6.4, 7.98], [6.62, 8.42],
   [4.02, 10.5], [4.14, 13.1], [2.94, 13.2], [2.84, 11.44], [-.4, 14.02], [-6.72, 9.5], [-6.5, 9.06], [-5.88, 9.44]];
-/** HOW IT FALLS. It leans over the street already. Whoever comes into the street sets it off well before he is under it, and it takes its time: so he sees it tremble and come, and is past it, or on the cross. At
- * twelve metres a second and more he is through, unless he hugs its very wall; slower, or on foot, he has to do something about it. */
-const FALL = { stands: 84, zone: [46, 1.4, 54.8, 11.4, 3, 29.6] as [number, number, number, number, number, number], hold: .35, seconds: 1.8 } as const;
+/** HOW IT FALLS. It leans over the street already. Whoever comes down the Exit sets it off from the landing up there: so he sees it tremble and come down, all of it, before he is there, and rides over it. (Set off in the
+ * street it fell behind him.) Whoever comes from the bridge has it over his head: at a push he is through; on foot or slower the cross is for him. */
+const FALL = { stands: 84, zone: [32.75, 10.5, 73, 37.5, 23, 52] as [number, number, number, number, number, number], hold: .3, seconds: 1.4 } as const;
 function house(z: Zone): void {
   const { thick, at } = HOUSE, lying: Move = { turn: [90, YAW, 0], at: [at[0], .02, at[1]] };
   z.wreck('The house', { does: 'topples', pivot: [at[0], .02 + thick, at[1]], from: { turn: -FALL.stands, axis: [HU[0], 0, HU[1]], move: [0, -thick, 0] }, zone: FALL.zone, hold: FALL.hold, seconds: FALL.seconds,
@@ -390,18 +390,19 @@ function beyond(site: Site, z: Zone): void {
     z.put('Strength', 'spray-white', moved(words(text.replace('!', ''), .8, .8), down(x + .2, .06, q, 2)), FLAT);
     z.put('Strength', 'spray-white', moved(plate([[-2.1, -.3], [2.3, -.34], [2.3, -.22], [-2.1, -.16]]), down(x, .06, q, 2)), FLAT); }
   // where the banana train went through, somebody has nailed a ramp: over it, not into it
-  z.loft('Hop', ['new', ...Array(7).fill('ply'), 'new'], C.straight([39.3, 0, 10.1], [41.7, 0, 10.1]),
-    [[0, .01], [-.7, .12], [-1.3, .3], [-1.9, .52], [-2.2, .53], [-2.9, .35], [-3.6, .14], [-4.2, .04], [-4.2, -.02], [0, -.02]], { capPaint: 'new' });
+  // (its sides slope as well: whoever comes close by it is not stopped)
+  z.loft('Hop', ['new', ...Array(7).fill('ply'), 'new'], C.curve([[38.4, 0, 10.1], [39.3, 0, 10.1], [41.7, 0, 10.1], [42.6, 0, 10.1]]),
+    (t: number) => ([[0, .01], [-.7, .12], [-1.3, .3], [-1.9, .52], [-2.2, .53], [-2.9, .35], [-3.6, .14], [-4.2, .04], [-4.2, -.02], [0, -.02]] as const).map(([x, y]): XY => [x, y > 0 && (t < .01 || t > .99) ? .012 : y]), { capPaint: 'new', crease: 12 });
   props.stand(STALL, [29.3, 0, 7.8, 96]); props.stand(STALL_SHUT, [30.7, 0, 1.3, 78]); props.stand(KIOSK, [29.6, 0, 14.2, 60]); props.stand(CONE, [27.4, 0, 12, 140]); props.stand(STUD_WALL, [32.8, 0, -4.2, 64]);
   props.stand(GULL, [45.16, 4.76, -1.8, 200], [29.6, 3.62, 9.4, 60], [30, 3.62, .3, 130, 1.1], [43.8, 2.5, 20.6, 250]);
   props.stand(WEEDS, [44.8, 0, 6.4, 60, .8], [31, 0, -.8, 10], [46.4, 0, -4.4, 90, .9]);
   sag(z);
 }
-/** THE STREET THAT SAGS: eight metres of loose boards over the landing stage. Whoever keeps pushing is over them before they go; whoever rolls or stands on them finds out what he weighs. */
+/** THE STREET THAT SAGS: eight metres of loose boards over the landing stage. With X, or with a hop at its edge, he is over them before they go; whoever only pushes finds out what he weighs. */
 function sag(z: Zone): void {
   const dip = (q: number): number => -.34 * (1 - ((q + 7.25) / 4.25) ** 2),
     line = (x: number, a: number): Curve => C.curve(many(9, (i): Point => { const q = -3.02 - 8.46 * i / 8; return [x + a * (i / 8 - .5), dip(q), q]; }));
-  z.wreck('Loose street', { does: 'gives', hold: .66, back: 15 }, w => {
+  z.wreck('Loose street', { does: 'gives', hold: .5, back: 15 }, w => {
     looseBoards(w, 'Loose street', line(39.4, 0), 9.92, { missing: 1, beams: false }); // (what one feels is one floor from side to side; what one sees are two rows of boards, each crooked in its own way)
     for (const [x, wide, seed] of [[36.92, 5, 4], [41.9, 4.9, 9]] as const) for (let i = 0; i < 12; i++) {
       const n = seed * 97 + i * 7.3, q = -3.38 - i * .702, r = (k: number): number => scatter(n + k), tilt = (dip(q - .35) - dip(q + .35)) / -.7, skew = (r(1) - .5) * .3, half = wide / 2 - .06 - r(2) * .12,

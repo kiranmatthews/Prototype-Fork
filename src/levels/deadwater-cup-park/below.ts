@@ -286,6 +286,11 @@ function notices(z: Zone): void {
   const flat = { solid: false, shadow: false } as const;
   scrawl(z, 'No diving', 'door-white', 'NO DIVING', [0, 0, 0], [-1, 0, 0], 2.1, [0, 1, 0], .16, onWall(66.4, 5.5)); scrawl(z, 'No diving', 'spray-red', 'OK', [0, 0, 0], [-1, 0, 0], 1.45, [0, 1, 0], .13, onWall(57.4, 3.3));
   scrawl(z, 'No dogs', 'door-white', 'NO DOGS', [0, 0, 0], [-1, 0, 0], 2.1, [0, 1, 0], .16, onWall(35.8, 5.7)); scrawl(z, 'No dogs', 'spray-red', 'THANKS', [0, 0, 0], [-1, 0, 0], 1.3, [0, 1, 0], .13, onWall(30.4, 3.9));
+  // whoever falls through something lands down here, and no stairs are in sight: so somebody has sprayed on the wall where they are, once towards the Well and once towards the harbour's steps
+  const again = surface(); for (const [from, tail, tip] of [[47.4, -.9, -5], [-13, 4, 8.1]] as const) {
+    const on = onWall(from, 3.2), back = tip - Math.sign(tip) * 1.35; scrawl(z, 'Up again', 'spray-white', 'UP', [0, 0, 0], [-1, 0, 0], 1.95, [0, 1, 0], .19, on);
+    streak(again, on, [[tail, .95], [(tail + tip) / 2, 1.02], [tip, .95]], () => .18); for (const h of [2.05, -.15]) streak(again, on, [[back, h], [tip, .95]], () => .18); }
+  z.put('Up again', 'spray-white', faced(again), flat);
   // the gauge: a white staff with black teeth, a number at every other metre
   const G = -3.4, staff = surface(), teeth = surface(), ups = [.9, 2, 3, 4, 5, 6, 7, 8, 9.1]; streak(staff, onWall(G, 0, .06), ups.map(h => [0, h]), () => .5); for (let h = 1; h < 9; h++) streak(teeth, onWall(G, 0, .085), [[h % 2 ? -.25 : .25, h], [h % 2 ? -.25 : .25, h + .5]], () => .25);
   z.put('Tide gauge', 'door-white', faced(staff), flat); z.put('Tide gauge', 'dark', faced(teeth), flat); [2, 4, 6].forEach((h, i) => scrawl(z, 'Tide gauge', 'door-white', String(h / 2 + i), [0, 0, 0], [-1, 0, 0], .9, [0, 1, 0], .17, onWall(G - .8, h), .5));

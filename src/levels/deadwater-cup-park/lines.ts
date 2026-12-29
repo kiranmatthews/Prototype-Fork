@@ -67,9 +67,9 @@ const DY = { y: deckY }, HY = { y: head };
 export const DECK: Curve = C.plot([-80, 0, SOUTH], [55, 0, SOUTH], [55, 0, 30], [63, 0, 21], [48, 0, 6], [46, 0, -10], [51, 0, -20], [58, 0, -27], [58, 0, -44],
   ...broken([57, -47], [24, -51], { ...DY, seed: 5 }), ...broken([23, -44], [5.5, -44.5], { ...DY, seed: 9, deep: .8 }), ...broken([5, -57.5], [-5, -57.5], { ...DY, seed: 2, deep: .5 }), ...broken([-9, -52], [-56, -50], { ...DY, seed: 11 }), ...broken([-58, -44], [-80, -40], { ...DY, seed: 14 }));
 export const HEAD: Curve = C.plot(...broken([-60, -80], [-10, -78], { ...HY, seed: 21 }), ...broken([-6, -66.5], [6, -66.5], { ...HY, seed: 22, deep: .5 }), ...broken([10, -77], [48, -78], { ...HY, seed: 23 }), ...broken([50, -81], [51, -108], { ...HY, seed: 24 }), ...broken([46, -114], [22, -120], { ...HY, seed: 25 }), ...broken([19, -122], [-19, -122], { ...HY, seed: 28, deep: 1 }), ...broken([-24, -119], [-48, -113], { ...HY, seed: 26 }), ...broken([-54, -107], [-62, -85], { ...HY, seed: 27 }));
-/** Holes: [x, z, how wide, how deep]; the ones named are filled with loose boards that give way. */
 export const oval = (x: number, z: number, a: number, b: number, y: (x: number, z: number) => number, n = 16, seed = 1): Curve => { const roll = rolls(seed * 13 + 5); return { closed: true, points: Array.from({ length: n }, (_, i) => { const q = i / n * Math.PI * 2, r = .86 + roll() * .28, px = x + Math.cos(q) * a * r, pz = z + Math.sin(q) * b * r; return [px, y(px, pz), pz] as Point; }) }; };
 export const square = (x0: number, z0: number, x1: number, z1: number, y: (x: number, z: number) => number): Curve => ({ closed: true, points: ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(([x, z]) => [x, y(x, z), z] as Point) });
+/** Holes in the deck; TRAPS are filled with loose boards that give way. */
 export const HOLES = [oval(25, -36, 3.4, 3.2, deckY, 13, 2), oval(-20, -40, 4.6, 3, deckY, 14, 3), oval(-68, -31, 4.2, 3, deckY, 13, 4), oval(41.6, 3.4, 2.8, 2.4, deckY, 12, 6)], TRAPS = [square(34.4, -11.5, 44.4, -3, deckY)];
 /** What lies open under the ballroom, the bowl and the way out of it: no pile stands there. */
 export const PIT = square(-14.4, -106.4, 15, -78.4, head);
@@ -99,7 +99,7 @@ export const WIRE: Curve = { closed: false, points: POSTS.slice(1).flatMap((b, i
 export const ROAD = C.spline([[69, 47], [56, 44.6], [45.5, 37], [38.4, 25], [33, 12], [27.6, 2], [24.6, -8]], { step: 1.6 }), TRAIN = C.spline([[53.4, 35.6], [49.4, 28.2], [46.4, 19.4], [43.4, 10.4], [41.4, 2.6]], { step: 1.2 });
 
 // ---- where it burnt, as the picture is told it (toonSurface.ts): rounds on the map, one every 24 metres, as badly burnt as `burn` says there ---------------------
-export const BURNS: Burn[] = Array.from({ length: 9 * 8 }, (_, i): Burn => { const x = -96 + (i % 9) * 24, z = 12 - Math.floor(i / 9) * 24; return [x, z, 27, Math.round(C.clamp(burn(x, z), 0, 1.15) * 100) / 100]; }).filter(b => b[3] > .02);
+export const BURNS: Burn[] = Array.from({ length: 9 * 8 }, (_, i): Burn => { const x = -96 + (i % 9) * 24, z = 12 - Math.floor(i / 9) * 24; return [x, z, 27, Math.round(C.clamp(burn(x, z), 0, 1.15) * 100) / 100]; }).filter(b => b[3] > .02).concat([[-35, 43, 9, .5]] as Burn[]); // (and a spark that flew as far as the carousel's roof)
 
 // ---- the coast on both sides of the park, and the town behind it (town.ts) ---------------------------------------------------------------------
 /** The sea wall runs along z = `wall`, its top level with the promenade and the deck; the sand goes from its foot down to the water, which it meets at about z = `tide`. */

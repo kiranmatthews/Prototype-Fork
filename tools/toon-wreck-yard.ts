@@ -47,6 +47,9 @@ export default function yard() {
     w.put('Front', 'cream', pane); w.put('Front', 'timber', under);
   });
   z.wreck('Arm', { does: 'slams', from: { turn: 70, axis: [1, 0, 0] }, beat: { every: 9, on: 3 }, warn: 1, fall: 1.2, lift: 2.5, pivot: [-60, 1, 40] }, w => w.put('Arm', 'kraken', tube(curve([[-60, 1, 40], [-60, 1, 16]]), 1.5, 10)));
+  // a board on a post that drops and one that turns round, both only seen: they strike nobody, here or at the middle of the level
+  z.wreck('Signal', { does: 'slams', pivot: [-20, 3, -40], from: { turn: 50, axis: [0, 0, 1] }, beat: { every: 4, on: 2 }, warn: .5, fall: .3, lift: .5 }, w => board(w, 'Signal', { top: 'red' }, [-20, 3, -40], [-16, 3, -40], .8, .1, { closed: true, solid: false }));
+  z.wreck('Mark', { does: 'topples', pivot: [-26, 3, -40], from: { turn: 180, axis: [0, 1, 0], move: [0, .4, 0] }, zone: [-26, 1.5, -34, 4, 3, 4], hold: .1, seconds: .3, back: 4 }, w => board(w, 'Mark', { top: 'cream' }, [-27, 3, -40], [-25, 3, -40], .8, .1, { closed: true, solid: false }));
   // the same loose boards in three places
   z.repeat([[50, 0, -40, 180], [56, 0, -40, 180], [50, 0, -52, 90]], t => t.wreck('Trap', { does: 'gives', hold: .3, back: 6 }, w => { looseBoards(w, 'Trap', curve([[50, .5, -38], [50, .5, -42]]), 3, { beams: .4, slab: .5 }); w.rail(straight([51.4, .55, -38], [51.4, .55, -42]), { bare: true, name: 'Trap edge' }); }));
   return { v: 1, name: 'Wreck yard', spawn: [0, .2, 8] as [number, number, number], killY: -30, sky: 'sunset', skatepark: true,

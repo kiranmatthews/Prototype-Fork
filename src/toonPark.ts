@@ -130,8 +130,9 @@ export class ToonPark implements WornPark {
 
   /** `loose`: the level editor's build. Every part is a mesh of its own there, to be picked and moved, and nobody rides it. */
   constructor(level: Level, private readonly root: THREE.Object3D, readonly data: CustomLevelData, park: ToonParkData, loose: boolean) {
-    // (what may give way or move is no part of the ground that stands still. In the editor it is a part like any other)
-    const wrecked = loose ? [] : data.components.filter(c => c.wreck), still = wrecked.length ? data.components.filter(c => !c.wreck) : data.components;
+    // (what may give way or move is no part of the ground that stands still. In the editor it is a part like any other; and so is, in play, whatever belongs to a thing whose rule nobody carries any more)
+    const thing = (c: CustomComponent): string => `${c.grp ?? 0}|${c.wreck?.of}`, ruled = new Set(data.components.filter(c => c.wreck?.rule).map(thing));
+    const wrecked = loose ? [] : data.components.filter(c => c.wreck && ruled.has(thing(c))), gone = new Set(wrecked), still = wrecked.length ? data.components.filter(c => !gone.has(c)) : data.components;
     const parts = still.flatMap(standing), look = this.look = lookOf(park.look), sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
     if (!loose) {
       const adopted = this.adopted = adoptPackedPark(level, packPark(parts, park.water, park.land, paint => look.made[paint] ?? 'concrete'));
@@ -142,7 +143,7 @@ export class ToonPark implements WornPark {
     this.paints = new ToonPaints(loose ? { ...look.paints, ...stiff(look.cloths) } : look.paints, sun, { burns: park.burns, shade: look.light?.shade, sunlight: look.light?.sun });
     this.sky = toonSky(sun, look.sky, () => { this.paints.time.value = performance.now() / 1000; });
     this.show(this.sky.root);
-    this.draw(data, level, loose);
+    this.draw(data, level, loose, gone);
     if (wrecked.length) this.wrecks = new ToonWrecks(level, root, this.paints, wrecked, placed, { made: paint => look.made[paint] ?? 'concrete', sea: park.water?.[0]?.y ?? null });
     const sea = park.water?.[0];
     if (sea) this.show(toonSea(this.paints, { ...look.sea, y: sea.y, ...shoreOf(parts.filter(c => isParkGround(c) || isParkWard(c) && c.paint !== undefined && !c.invisible).map(placed), sea), horizon: this.sky.horizon }));
@@ -159,10 +160,11 @@ export class ToonPark implements WornPark {
 
   private show(object: THREE.Object3D | null): void { if (object) { this.root.add(object); this.made.push(object); } }
 
-  private draw(data: CustomLevelData, level: Level, loose: boolean): void {
+  /** (`gone`: what toonWrecks.ts draws) */
+  private draw(data: CustomLevelData, level: Level, loose: boolean, gone: ReadonlySet<CustomComponent>): void {
     const { paints, look } = this, ids = new Map<string, SurfaceId>(), batches = new Map<string, ToonBatch>(), cloths: ToonCloth[] = [], plants = new Map<string, PlantPlace[]>();
     const drawn: { cell: string; part: ToonPart; paint: string; id: SurfaceId }[] = [], ponds: ToonPart[] = [], bodies = new Map<string, number[]>(); let ghost: THREE.Material | null = null;
-    data.components.forEach((own, index) => (own.wreck && !loose ? [] : standing(own)).forEach((c, copy) => {
+    data.components.forEach((own, index) => (gone.has(own) ? [] : standing(own)).forEach((c, copy) => {
       if (isPlant(c)) {
         const place: PlantPlace = { at: c.p, yaw: c.yaw ?? index * 137.5, scale: c.dkind === 'palm' ? (c.rise ?? 4.8) / 9.9 : c.dkind === 'jungletree' ? (c.rise ?? 9) / 7.7 : c.w ?? 1 }; // (their sizes as the level reads them, and the editor sets them)
         if (loose) { for (const plant of this.grown(c.dkind!, [place])) { plant.userData.visualOnly = false; plant.userData.editorIdx = index; this.show(plant); } return; } // (one by one, to be picked and moved)

@@ -124,7 +124,7 @@ function wheel(site: Site, z: Zone): void {
       { turn: [90, 0, 0], at: [0, hub, 0] }));
     // two rims, spokes from both ends of the hub, struts from rim to rim
     for (const [r, q, thick] of [[out - .45, -.5, .26], [out - .45, -3.2, .3], [inn + .3, -.45, .18]] as const) on('Wheel rims', 'wheel',
-      moved(ring(r, thick, { sides: 40, round: 4 }), { turn: [90, 0, 0], at: [0, hub, q] }), SEEN);
+      moved(ring(r, thick, { sides: 30, round: 4 }), { turn: [90, 0, 0], at: [0, hub, q] }), SEEN);
     on('Wheel spokes', 'wheel', beams(row(16, i => i * 22.5 + 11).flatMap((deg, i): Bar[] => {
       const near = onWheel(deg, 1.7), far = onWheel(deg, out - .5), front: Bar = [on3(near, -.6), on3(far, -.5), .24];
       return i % 2 ? [front, [on3(near, -3.1), on3(far, -3.2), .24], [on3(far, -.5), on3(far, -3.2), .26]] : [front]; })), SEEN);
@@ -302,7 +302,7 @@ function rottenWalk(site: Site, z: Zone): void {
   // (at either end it comes level a good metre before the torn edge it goes over; in the south on a sill of ply that reaches out over the sea: whoever comes home climbs, and an edge before him would be a wall)
   const a = at3(1.8, deckY, .13), b = at3(30, head, .05), line = C.resample({ closed: false, points: [...sagging(a, b, 1.4, 24).points, at3(31.4, head, .05)] }, 1), long = C.lengthOf(line);
   // (the first span holds a little longer: whoever comes home has it before him last of all, uphill)
-  for (let i = 0; i < 4; i++) z.wreck(`Rotten walk ${i + 1}`, { does: 'gives', hold: i ? .5 : .7, back: 25 },
+  for (let i = 0; i < 4; i++) z.wreck(`Rotten walk ${i + 1}`, { does: 'gives', hold: i ? .5 : .7, back: 18 },
     w => looseBoards(w, 'Boards', C.part(line, long * i / 4, long * (i + 1) / 4), 3.6, { beams: false, seed: 11 + i, crooked: 1.3, missing: .05, gap: .1 }));
   sheeted(z, 'Sill', C.curve([at3(-3.9, deckY, -.04), at3(-3.3, deckY, .06), ...row(6, k => at3(-2.2 + k * .82, deckY, .11 + k * .01)), at3(2.1, deckY, .16)]), 4.6);
   // (its ropes go apart towards the posts they are tied to: these stand well clear of whoever comes on to it at speed)
@@ -376,10 +376,10 @@ function squid(site: Site, z: Zone): void {
     for (const [deg] of LIMBS) w.put('Squid, arms', COAT, tube(space([at(deg, 1.9, 7.4), at(deg, 1.1, 6.3), at(deg, .84, 4.6), at(deg, 1.1, 2.8), at(deg, 2.2, 1.72), at(deg, 3.6, HIGH + .02)], 1.2),
       t => .42 - .16 * t, 5), SEEN);
     for (const [deg, long] of [[90, 4.4], [315, 4], [200, 5.3]]) w.put('Squid, stumps', 'iron', tube(C.curve([at(deg, 2.1, 7.6), at(deg, long - .9, 6.8), at(deg, long, 6.75)]), t => .46 - .2 * t, 6), SEEN);
-    // the ring: brass, and for a stone a bulb that still lights
+    // the ring: brass, and its stone is ghost green
     const m = unit(minus(at(200, 4.4, 6.8), at(200, 2.1, 7.6))), mid = at(200, 3.9, 7), u = unit(cross(m, [0, 1, 0])), v = cross(u, m);
     w.put('The ring', 'rail', tube({ closed: true, points: row(12, k => { const a = k / 12 * 6.2832; return plus(plus(mid, u, Math.cos(a) * .6), v, Math.sin(a) * .6); }) }, .12, 5), FLAT);
-    w.put('The ring, stone', 'bulb', moved(ball(.3, { sides: 6, rings: 3 }), { at: plus(mid, v, .84) }), FLAT);
+    w.put('The ring, stone', 'ghost', moved(ball(.3, { sides: 6, rings: 3 }), { at: plus(mid, v, .84) }), FLAT);
   });
   // her head, by itself: it looks to where people come from (the pool's arm and the street) and after whoever comes
   const FACE = 222;

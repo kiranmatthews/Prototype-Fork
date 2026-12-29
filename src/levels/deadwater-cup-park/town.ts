@@ -187,7 +187,7 @@ function hillside(props: Props): void {
     const s = .1 + .8 * (i + chance(i * 3.3 + seed)) / n; return at(s, C.lerp(low, high, chance(i * 5.9 + seed)), y, (s - .5) * -150, C.lerp(small, large, chance(i * 1.7 + seed)));
   });
   props.stand(T.HILL_HOUSE, ...scattered(26, 1, [.14, .5], .6, [.9, 1.3]).filter(p => Math.abs(p[0]) < 340), ...[.075, .115, .16, .845, .9].map((s, i) => at(s, .93, .4, (s - .5) * -150 + 10 * i, 1.2)));
-  props.stand(T.LIGHT, ...scattered(34, 5, [.14, .76], 3, [.8, 1.5])); props.stand(T.SCRUB, ...scattered(54, 9, [.16, .94], -.6, [.8, 1.9]));
+  props.stand(T.SCRUB, ...scattered(54, 9, [.16, .94], -.6, [.8, 1.9]));
   // (alone on the eastern headland, a house with a pointed tower and one light; on the western one a water tower)
   props.stand(T.BOARDING_HOUSE, [418, 22, -6, 284, 1.25]); props.stand(T.LIGHT, [414.6, 32.4, -9.5, 284, .8]); props.stand(T.PALM, [421, 26, 22, 284, 1.1], [424, 28, 34, 284, .9]);
   props.stand(T.TANK, [-428, 25, 6, 76, 3]);

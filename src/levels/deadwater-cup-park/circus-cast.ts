@@ -207,7 +207,7 @@ export function lettered(z: Zone, name: string, paint: string, text: string, hig
 export function mark(z: Zone, of: string, [x, y, q, faces = 180]: Stand, hand: XYZ, up: number, boo: string, what: string, zone: WreckZone): void {
   const a = (180 - faces) * RAD, at = (u: number, v: number, w: number): Point => [x + (hand[0] + u) * Math.cos(a) + (hand[2] + w) * Math.sin(a), y + hand[1] + v,
     q - (hand[0] + u) * Math.sin(a) + (hand[2] + w) * Math.cos(a)];
-  z.wreck(of, { does: 'topples', pivot: at(0, 0, 0), from: { turn: 180, axis: [0, 1, 0], move: [0, .34, 0] }, zone, hold: .04, seconds: .3, back: 5 }, w => {
+  z.wreck(of, { does: 'topples', pivot: at(0, 0, 0), from: { turn: 180, axis: [0, 1, 0], move: [0, .34, 0] }, zone, hold: .04, seconds: .3, back: 25 }, w => {
     put(w, `${of}, board`, 'ply-dark', moved(block([1.5, 1.15, .06], { closed: true }), { turn: [0, 180 - faces, 0], at: at(0, up, 0) }));
     put(w, `${of}, stick`, 'new-pale', bar([at(0, up - 1.15, 0), at(0, up + .1, 0)], .05, 4));
     lettered(w, `${of}, mark`, 'spray-black', what, .82, (u, v) => at(u, v + up + .17, .05), [Math.sin(a), 0, Math.cos(a)]);

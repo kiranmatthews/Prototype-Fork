@@ -142,6 +142,8 @@ export class CameraClearance {
     this.previous.copy(pivot);
     this.from.copy(pivot);
     const needed = this.solve(level, yaw, pitch, radius);
+    // (a toon park has bridges and roofs over its ways: it does not rise for something ahead into one that is over him now)
+    if (level.toonPark && target > needed) { const room = this.room; if (this.roomAt(level, Math.min(pitch + target, 78 * DEG), radius) < radius) target = 0; this.room = room; }
     // Require consecutive predictions. A lone slow frame on impact can
     // extrapolate a sharp turn the skater never actually makes.
     this.anticipating = target ? this.anticipating + Math.min(dt, 1 / 30) : 0;

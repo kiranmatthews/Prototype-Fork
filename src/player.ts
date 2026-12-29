@@ -1740,6 +1740,8 @@ export class Player {
   private readonly drowningWater={heightAt:()=>this.drowningY??0};
   get waterDeathSurface():number|null{return this.drowningY;}
   get swimming(): boolean { return this.state === 'swim'; }
+  /** What he stands on moves, and takes him along. */
+  get carried(): boolean { return this.groundHit?.moverId !== undefined; }
   get paddleboarding(): boolean { return this.swimming && this.paddle.afloat; }
   get carryingPaddleboard(): boolean {
     return (this.waterJumping && this.paddle.jumping) || (this.grounded && this.paddle.landing);

@@ -36,6 +36,8 @@ const AWAY = 11;
 const TALL = 2.4, SPARED = 3.2, WATCHED = 90;
 /** For how long what slams stirs before it is lifted again (seconds; less if it lies there only briefly). */
 const STIRS = .8;
+/** From how far off loose boards begin to drop out ahead of him; how soon he must be there, or they are put back (seconds); how near he is when a thing that is just rising stands there at once. */
+const SHEDS = 14, FORGOTTEN = 5, CAUGHT = 9;
 /** A steady scatter: the same piece always falls the same way. */
 const scatter = (n: number): number => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const ease = (t: number): number => { const s = THREE.MathUtils.clamp(t, 0, 1); return s * s * (3 - 2 * s); };
@@ -46,6 +48,8 @@ interface Piece {
   home: THREE.Vector3; size: number;
   at: THREE.Vector3; velocity: THREE.Vector3; turned: THREE.Quaternion; spin: THREE.Vector3;
   wait: number; floor: number | null; still: boolean; gone: boolean;
+  /** It has dropped out ahead of him, while the others still hold. */
+  shed: boolean;
 }
 interface Solid { mesh: THREE.Mesh; on: boolean }
 type MoverEntry = Level['movers'][number] & { turned: THREE.Quaternion };
@@ -73,6 +77,11 @@ export interface WreckThing {
 }
 
 interface Gathered { name: string; rule: WreckRule; pivot: THREE.Vector3; turn: THREE.Quaternion; drawn: { c: CustomComponent; part: ToonPart }[]; solid: CustomComponent[]; lines: CustomComponent[] }
+/** The rule of a copy of another size: whatever it says in metres is as much larger (the zone that sets it off, the middle it circles about, how far it is moved). */
+const sized = (rule: WreckRule, size: readonly number[]): WreckRule => {
+  if (size.every(n => n === 1)) return rule; const by = (v: readonly number[]): number[] => v.map((n, i) => i < 6 ? n * size[i % 3] : n), more: Record<string, unknown> = { ...rule };
+  if ('zone' in rule) more.zone = by(rule.zone as readonly number[]); if ('hub' in rule) more.hub = by(rule.hub); if ('from' in rule && rule.from.move) more.from = { ...rule.from, move: by(rule.from.move) }; return more as unknown as WreckRule;
+};
 /** The things of a level, each with its parts where they stand. `placed` gives a part's surface in the world. */
 export function gatherWrecks(components: readonly CustomComponent[], placed: (c: CustomComponent) => ToonPart): Gathered[] {
   const things = new Map<string, Gathered>(), rules = new Map<string, { rule: WreckRule; carrier: CustomComponent }>();
@@ -82,13 +91,13 @@ export function gatherWrecks(components: readonly CustomComponent[], placed: (c:
     const ruled = rules.get(key); if (!ruled) return null;
     // (it stands where the part that carries its rule does: a copy of that part is a thing of its own)
     const carrier = standing(ruled.carrier)[copy] ?? ruled.carrier, turn = new THREE.Quaternion().setFromAxisAngle(UP, (carrier.yaw ?? 0) * RAD), pivot = ruled.rule.pivot, size = carrier.s ?? [1, 1, 1];
-    const made: Gathered = { name: copy ? `${c.wreck!.of} ${copy + 1}` : c.wreck!.of, rule: ruled.rule, turn, pivot: new V(NaN, 0, 0), drawn: [], solid: [], lines: [] };
+    const made: Gathered = { name: copy ? `${c.wreck!.of} ${copy + 1}` : c.wreck!.of, rule: sized(ruled.rule, size), turn, pivot: new V(NaN, 0, 0), drawn: [], solid: [], lines: [] };
     if (pivot) made.pivot.set(pivot[0] * size[0], pivot[1] * size[1], pivot[2] * size[2]).applyQuaternion(turn).add(new V(...carrier.p));
     things.set(`${key}|${copy}`, made); return made;
   };
   for (const c of components) {
     if (!c.wreck) continue;
-    if (isParkLine(c)) { thing(c, c.wreck.copy ?? 0)?.lines.push(c); continue; }
+    if (isParkLine(c)) { const to = thing(c, c.wreck.copy ?? 0); to?.lines.push(c); if (!c.invisible) to?.drawn.push({ c: { ...c, paint: 'rail' }, part: wreckPipe(c) }); continue; }
     if (c.t !== 'mesh') continue;
     standing(c).forEach((one, copy) => { const to = thing(c, copy); if (!to) return; if (!c.invisible && c.paint !== undefined) to.drawn.push({ c: one, part: placed(one) }); if (isParkGround(c)) to.solid.push(one); });
   }
@@ -141,6 +150,7 @@ export class ToonWrecks {
     for (const mesh of solids) level.parkSurfaces?.add(mesh);
     for (const { mover } of this.things) if (mover) level.movers.push(mover);
     this.reset(true);
+    if (this.things.length) void sfx.prepare(['bridgeStepLeft', 'bridgeStepRight']); // (its creaks: the game loads them only for whoever asks)
   }
 
   // ---- how a thing is made ------------------------------------------------------------------------------------------
@@ -157,7 +167,7 @@ export class ToonWrecks {
       thing.solid = this.solid(thing, from.solid, made, MOVES.has(rule.does));
       if (rule.does === 'topples') { thing.amount = 1; this.pose(thing); thing.upright = this.solid(thing, from.solid, made, false, thing.mesh ?? this.frame(thing)); thing.amount = 0; }
     }
-    const body = thing.solid?.mesh.geometry ?? thing.mesh?.geometry; if (body) { body.computeBoundingBox(); thing.own.copy(body.boundingBox!); if (!thing.solid?.mesh.userData.moving) thing.own.translate(pivot.clone().negate()); if (thing.solid && MOVES.has(rule.does)) thing.own.copy(body.boundingBox!); }
+    const body = thing.solid?.mesh.geometry ?? thing.mesh?.geometry; if (body) { body.computeBoundingBox(); thing.own.copy(body.boundingBox!); if (thing.solid && !MOVES.has(rule.does)) thing.own.translate(pivot.clone().negate()); }
     for (const c of from.lines) { const points = lineOf(c).map(p => new V(...p)), rail = new Rail(points, false, c.closed === true); rail.object.name = c.nm ?? thing.name; rail.letsGo = true; thing.lines.push({ rail, rest: rail.points.map(p => p.clone()) }); if (!c.invisible) all.expandByPoint(points[0]); }
     if (thing.solid && MOVES.has(rule.does)) {
       thing.solid.mesh.userData.moverId = this.level.movers.length + this.things.filter(t => t.mover).length; thing.solid.mesh.userData.conveyorBelt = rule.does === 'turns' || rule.does === 'swings'; // (whoever rolls off it keeps the way it gave him)
@@ -180,7 +190,7 @@ export class ToonWrecks {
       const home = new V(); for (let i = 0; i < count; i++) home.add(spot.fromBufferAttribute(position, first + i)); home.divideScalar(count);
       const rest = new Float32Array(count * 3), out = new Float32Array(count * 3); let size = 0;
       for (let i = 0; i < count; i++) { spot.fromBufferAttribute(position, first + i).sub(home).toArray(rest, i * 3); size = Math.max(size, spot.length()); spot.fromBufferAttribute(normal, first + i).toArray(out, i * 3); }
-      thing.pieces.push({ first, count, rest, normal: out, home, size, at: home.clone(), velocity: new V(), turned: new THREE.Quaternion(), spin: new V(), wait: 0, floor: null, still: false, gone: false });
+      thing.pieces.push({ first, count, rest, normal: out, home, size, at: home.clone(), velocity: new V(), turned: new THREE.Quaternion(), spin: new V(), wait: 0, floor: null, still: false, gone: false, shed: false });
     }
     if (from.length) { position.setUsage(THREE.DynamicDrawUsage); normal.setUsage(THREE.DynamicDrawUsage); } // (its pieces are moved one by one, in the world)
     else { position.applyMatrix4(new THREE.Matrix4().makeTranslation(thing.pivot.clone().negate())); geometry.computeBoundingBox(); geometry.computeBoundingSphere(); mesh.position.copy(thing.pivot); }
@@ -259,7 +269,7 @@ export class ToonWrecks {
   private touched(thing: WreckThing, at: THREE.Vector3): void {
     thing.pressed = (thing.pressed ?? new V()).copy(at);
     if (thing.rule.does !== 'gives' || thing.state !== 'whole') return;
-    thing.state = 'creaking'; thing.t = 0; this.sound('bridgeStepLeft', at, .9, .62 + .3 * scatter(thing.index)); this.dust(at, 1, 3, 'wood');
+    thing.state = 'creaking'; thing.t = 0; this.sound('bridgeStepLeft', at, .9, .62 + .3 * scatter(thing.index)); this.dust(at, 1, 3);
   }
 
   /** What he runs into on this step, from `before` to `at`. `body` is what walls stop of him (it ends at his hips). He is `open` to being hurt unless he is down already, or has only just got up. Asked before walls stop him, so that what he bursts through never does. */
@@ -281,7 +291,7 @@ export class ToonWrecks {
         if (thing.amount < .5 || this.time - thing.met < rule.beat.on + .6 || !this.over(thing, at, rule.high ?? 5, .3)) continue;
         thing.met = this.time; met = { kind: 'thrown', up: rule.up, aside: rule.aside ? new V(rule.aside[0], 0, rule.aside[1]).applyQuaternion(thing.turn) : null }; this.sound('woosh3', at, 1, .7); puffs.burst('steam', at.x, at.y + .6, at.z, { count: 6, strength: 1.6 }); continue;
       }
-      const strikes = rule.does === 'topples' ? thing.state === 'falling' : rule.does === 'slams' ? thing.state === 'falling' : rule.does === 'swings' && rule.knocks === true; if (!strikes || this.time - thing.met < SPARED) continue;
+      const strikes = rule.does === 'topples' ? thing.state === 'falling' : rule.does === 'slams' ? thing.state === 'falling' : rule.does === 'swings' && rule.knocks === true; if (!strikes || !thing.solid || this.time - thing.met < SPARED) continue; // (what is only seen strikes nobody)
       // does any of him touch it, as it is turned just now? (He may as well stand where it has a hole.)
       const frame = thing.mover?.mesh ?? thing.mesh; if (!frame) continue; turn.copy(frame.quaternion).invert();
       if (![.3, 1.2, 2.2].some(h => this.within3(thing, local.set(at.x, at.y + h, at.z).sub(frame.position).applyQuaternion(turn)))) continue;
@@ -361,53 +371,73 @@ export class ToonWrecks {
   // boards that fall, and what he bursts through
   private stepLoose(thing: WreckThing, dt: number, rider: THREE.Vector3): void {
     const { rule } = thing; if (rule.does !== 'gives' && rule.does !== 'smashes') return;
-    if (thing.state === 'whole') return;
+    if (thing.state === 'whole') { if (rule.does === 'gives' && rule.sheds !== false) this.shed(thing, dt, rider); return; }
     if (thing.state === 'creaking') {
       const hold = rule.does === 'gives' ? rule.hold ?? .45 : 0, k = Math.min(1, thing.t / Math.max(hold, .01));
       // (each board trembles by itself, and they sag towards him)
-      for (const [i, p] of thing.pieces.entries()) { p.at.copy(p.home); p.at.y -= k * (.03 + .05 * scatter(i)) + Math.abs(Math.sin(thing.t * (47 + 9 * scatter(i + 9)))) * .035 * k; p.turned.setFromAxisAngle(about.set(scatter(i + 3) - .5, 0, scatter(i + 5) - .5).normalize(), Math.sin(thing.t * (39 + 14 * scatter(i))) * .02 * k); }
+      this.fly(thing, dt, false);
+      for (const [i, p] of thing.pieces.entries()) { if (p.shed) continue; p.at.copy(p.home); p.at.y -= k * (.03 + .05 * scatter(i)) + Math.abs(Math.sin(thing.t * (47 + 9 * scatter(i + 9)))) * .035 * k; p.turned.setFromAxisAngle(about.set(scatter(i + 3) - .5, 0, scatter(i + 5) - .5).normalize(), Math.sin(thing.t * (39 + 14 * scatter(i))) * .02 * k); }
       this.write(thing); if (thing.t < hold) return;
       this.fall(thing, rider, null); return;
     }
     if (thing.state === 'falling') {
-      this.fly(thing, dt); if (thing.t < CLEARED) return;
+      this.fly(thing, dt, true); this.write(thing); if (thing.t < CLEARED) return;
       thing.state = 'gone'; thing.t = 0; if (thing.mesh) thing.mesh.visible = false; return;
     }
-    if (thing.state === 'gone') { if (thing.t < Math.max(0, (rule.back ?? (rule.does === 'gives' ? 9 : 14)) - CLEARED) || !this.away(thing, rider)) return; thing.state = 'rising'; thing.t = 0; if (thing.mesh) thing.mesh.visible = true; this.sound('woosh', thing.pivot, .35, .6); }
+    if (thing.state === 'gone') { if (thing.t < Math.max(0, (rule.back ?? (rule.does === 'gives' ? 9 : 14)) - CLEARED) || !this.away(thing, rider)) return; this.raise(thing, true); }
     if (thing.state === 'rising') {
+      // (he is all but there: then it is there at once. A ghost carries nobody)
+      const near = thing.box.distanceToPoint(rider); if (near < CAUGHT && near > 1.2) { this.whole(thing); return; }
       const all = RAISED + .5; thing.ghost = thing.t < all - .3 ? .82 : .82 * Math.max(0, (all - thing.t) / .3);
-      for (const [i, p] of thing.pieces.entries()) { const k = 1 - ease((thing.t - .5 * scatter(i + 2)) / RAISED); p.at.copy(p.home).add(about.set((scatter(i + 4) - .5) * 3.4, -5.5, (scatter(i + 6) - .5) * 3.4).multiplyScalar(k)); p.turned.setFromAxisAngle(about.set(scatter(i) - .5, scatter(i + 1) - .5, scatter(i + 7) - .5).normalize(), k * 2.6); }
+      for (const [i, p] of thing.pieces.entries()) { if (!p.shed) continue; const k = 1 - ease((thing.t - .5 * scatter(i + 2)) / RAISED); p.at.copy(p.home).add(about.set((scatter(i + 4) - .5) * 3.4, -5.5, (scatter(i + 6) - .5) * 3.4).multiplyScalar(k)); p.turned.setFromAxisAngle(about.set(scatter(i) - .5, scatter(i + 1) - .5, scatter(i + 7) - .5).normalize(), k * 2.6); }
       this.write(thing); if (thing.t < all) return;
-      if (thing.box.distanceToPoint(rider) < 1.2) return; // (never into him)
+      if (near < 1.2) return; // (never into him)
       this.whole(thing);
     }
+  }
+  /** The dead bring it back: all of it, or the boards that dropped out. */
+  private raise(thing: WreckThing, all: boolean): void {
+    thing.state = 'rising'; thing.t = 0; if (all) for (const p of thing.pieces) p.shed = true; for (const p of thing.pieces) p.gone = false; if (thing.mesh) { thing.mesh.visible = true; thing.mesh.frustumCulled = false; } this.sound('woosh', thing.pivot, .35, .6);
+  }
+  /** He comes, at its height: every third of its boards drops out ahead of him, one after another. All of it still holds him, for its body is one piece. If he turns away they are put back. */
+  private shed(thing: WreckThing, dt: number, rider: THREE.Vector3): void {
+    const { pieces, box: all } = thing, far = all.distanceToPoint(rider), out = pieces.length > 1 && pieces[1].shed;
+    if (!out) {
+      if (far > SHEDS || pieces.length < 6 || rider.y < all.min.y - 1 || rider.y > all.max.y + 3) return; thing.t = 0; if (thing.mesh) thing.mesh.frustumCulled = false;
+      for (let i = 1; i < pieces.length; i += 3) { const p = pieces[i]; p.shed = true; this.drop(p, i, .3 * scatter(i + thing.index), 7); }
+      this.sound('crateBreak2', all.clampPoint(rider, spot), .6, .8); return;
+    }
+    if (thing.t > FORGOTTEN && far > AWAY) { this.raise(thing, false); return; }
+    if (thing.t < CLEARED) { this.fly(thing, dt, false); this.write(thing); }
   }
   private fall(thing: WreckThing, rider: THREE.Vector3, blast: THREE.Vector3 | null): void {
     thing.state = 'falling'; thing.t = 0; this.put(thing.solid, false); this.hold(thing, false); if (thing.mesh) thing.mesh.frustumCulled = false;
     for (const [i, p] of thing.pieces.entries()) {
-      const d = p.home.distanceTo(rider); p.wait = blast ? 0 : d / 17 + .1 * scatter(i + 8); p.still = p.gone = false;
+      if (p.shed) continue; this.drop(p, i, blast ? 0 : p.home.distanceTo(rider) / 17 + .1 * scatter(i + 8), blast ? 15 : 7);
       if (blast) { about.subVectors(p.home, rider).setY(0).normalize(); p.velocity.copy(blast).multiplyScalar(.42 + .4 * scatter(i + 11)).addScaledVector(about, 2 + 3 * scatter(i + 12)); p.velocity.y = 2.5 + 5 * scatter(i + 13); }
-      else p.velocity.set((scatter(i + 14) - .5) * 1.6, -.6 * scatter(i + 15), (scatter(i + 16) - .5) * 1.6);
-      p.spin.set(scatter(i + 17) - .5, (scatter(i + 18) - .5) * .5, scatter(i + 19) - .5).multiplyScalar(blast ? 15 : 7);
-      p.floor = this.under(p.home);
     }
-    this.sound(blast ? 'crateBreak1' : 'crunch', thing.pivot, blast ? .95 : .8, blast ? .9 : .78); if (!blast) this.sound('crateBreak2', thing.pivot, .55, .7); this.dust(thing.pivot, 4, blast ? 9 : 7, 'wood'); if (!blast) this.quake(.35, thing.pivot);
+    this.sound(blast ? 'crateBreak1' : 'crunch', thing.pivot, blast ? .95 : .8, blast ? .9 : .78); if (!blast) this.sound('crateBreak2', thing.pivot, .55, .7); this.dust(thing.pivot, 4, blast ? 9 : 7); if (!blast) this.quake(.35, thing.pivot);
+  }
+  /** A piece lets go, after so many seconds. */
+  private drop(p: Piece, i: number, wait: number, turns: number): void {
+    p.wait = wait; p.still = p.gone = false; p.velocity.set((scatter(i + 14) - .5) * 1.6, -.6 * scatter(i + 15), (scatter(i + 16) - .5) * 1.6);
+    p.spin.set(scatter(i + 17) - .5, (scatter(i + 18) - .5) * .5, scatter(i + 19) - .5).multiplyScalar(turns); p.floor = this.under(p.home);
   }
   private burst(thing: WreckThing, at: THREE.Vector3, v: THREE.Vector3): void { this.fall(thing, at, v.clone().setY(0)); }
   /** What a piece falls onto: the park, or nothing (then the sea has it). */
   private under(p: THREE.Vector3): number | null {
     this.ray.ray.origin.copy(p).y -= .05; this.ray.far = 60; const hit = this.level.raycastGround(this.ray).find(h => !h.object.userData.outOfBounds && !h.object.userData.unsafe && h.face); return hit && (this.sea === null || hit.point.y > this.sea) ? hit.point.y : null;
   }
-  private fly(thing: WreckThing, dt: number): void {
+  /** (`all`: or only what has dropped out ahead of him) */
+  private fly(thing: WreckThing, dt: number, all: boolean): void {
     let splashes = 0;
     for (const p of thing.pieces) {
-      if (p.wait > 0) { p.wait -= dt; continue; } if (p.still || p.gone) continue;
+      if (!all && !p.shed) continue; if (p.wait > 0) { p.wait -= dt; continue; } if (p.still || p.gone) continue;
       p.velocity.y -= GRAVITY * dt; p.at.addScaledVector(p.velocity, dt); const w = p.spin.length(); if (w > 1e-4) p.turned.premultiply(lean.setFromAxisAngle(about.copy(p.spin).divideScalar(w), w * dt));
       const low = p.size * .22;
       if (p.floor !== null && p.velocity.y < 0 && p.at.y - low < p.floor) { p.at.y = p.floor + low; if (p.velocity.y < -5) { p.velocity.y *= -.26; p.velocity.x *= .5; p.velocity.z *= .5; p.spin.multiplyScalar(.45); } else p.still = true; }
       else if (p.floor === null && this.sea !== null && p.at.y < this.sea - .2) { p.gone = true; if (splashes++ < 2) puffs.burst('steam', p.at.x, this.sea + .2, p.at.z, { count: 3, strength: 1.2 }); if (splashes === 1 && p.at.distanceToSquared(this.level.playerPos) < 1600) sfx.waterPlop(); }
     }
-    this.write(thing);
   }
   private write(thing: WreckThing): void {
     const { mesh } = thing; if (!mesh) return; const position = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, normal = mesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
@@ -417,7 +447,7 @@ export class ToonWrecks {
     position.needsUpdate = normal.needsUpdate = true;
   }
   private whole(thing: WreckThing): void {
-    thing.state = 'whole'; thing.t = 0; thing.ghost = 0; for (const p of thing.pieces) { p.at.copy(p.home); p.turned.identity(); p.velocity.set(0, 0, 0); p.wait = 0; p.still = p.gone = false; }
+    thing.state = 'whole'; thing.t = 0; thing.ghost = 0; for (const p of thing.pieces) { p.at.copy(p.home); p.turned.identity(); p.velocity.set(0, 0, 0); p.wait = 0; p.still = p.gone = p.shed = false; }
     if (thing.mesh) { thing.mesh.visible = true; thing.mesh.frustumCulled = true; } this.write(thing); this.put(thing.solid, true); this.hold(thing, true);
   }
 
@@ -426,18 +456,21 @@ export class ToonWrecks {
     const { rule } = thing; if (rule.does !== 'topples') return; const { hold = .6, seconds = 1.1, back = 40 } = rule;
     // (a sheet of wood claps, a wall thunders; and it is heard from where it will lie, not from its hinge, which may be far off)
     const big = THREE.MathUtils.clamp((thing.box.min.distanceTo(thing.box.max) - 2) / 8, 0, 1), near = (): THREE.Vector3 => thing.box.clampPoint(rider, spot);
-    if (thing.state === 'whole') { if (!this.within(thing, rider)) return; thing.state = 'creaking'; thing.t = 0; this.sound('crunch', near(), .3 + .4 * big, .8 - .3 * big); this.dust(thing.pivot, 2, 5, 'wood'); return; }
+    if (thing.state === 'whole') { if (!this.within(thing, rider)) return; thing.state = 'creaking'; thing.t = 0; this.sound('crunch', near(), .3 + .4 * big, .8 - .3 * big); this.dust(thing.pivot, 2, 5); return; }
     if (thing.state === 'creaking') { this.pose(thing, .04 + .07 * Math.min(1, thing.t / Math.max(.01, hold))); if (thing.t < hold) return; thing.state = 'falling'; thing.t = 0; this.put(thing.upright, false); this.sound('woosh', near(), .4 + .5 * big, .8 - .3 * big); }
     if (thing.state === 'falling') {
       const k = Math.min(1, thing.t / seconds); thing.amount = 1 - k ** 2.3; this.pose(thing); if (k < 1) return;
       thing.state = 'lying'; thing.t = 0; thing.amount = 0; this.pose(thing); this.put(thing.solid, true); this.hold(thing, true); this.quake(big, near()); this.sound('tntBoom', near(), .5 * big, .6); this.sound('crunch', near(), .4 + .6 * big, .8 - .35 * big);
-      const size = thing.box.getSize(new V()); thing.box.getCenter(spot); for (let i = 0; i < 3 + 6 * big; i++) this.dust(about.set(spot.x + (scatter(i) - .5) * size.x, thing.box.min.y + .3, spot.z + (scatter(i + 20) - .5) * size.z), 5, 6, 'wood'); return;
+      const size = thing.box.getSize(new V()); thing.box.getCenter(spot); for (let i = 0; i < 3 + 6 * big; i++) this.dust(about.set(spot.x + (scatter(i) - .5) * size.x, thing.box.min.y + .3, spot.z + (scatter(i + 20) - .5) * size.z), 5, 6); return;
     }
     if (thing.state === 'lying') {
       if (thing.t < .4) thing.amount = .012 * Math.sin(Math.PI * thing.t / .4) * (1 - thing.t / .4); else thing.amount = 0; this.pose(thing);
-      if (thing.t < back || !this.away(thing, rider, AWAY + 5)) return; thing.state = 'rising'; thing.t = 0; this.put(thing.solid, false); this.hold(thing, false); this.sound('woosh', near(), .5 * big, .5);
+      if (thing.t < back || !this.away(thing, rider, AWAY + 5) || /* (he is on his way to it) */ this.within(thing, rider)) return; thing.state = 'rising'; thing.t = 0; this.put(thing.solid, false); this.hold(thing, false); this.sound('woosh', near(), .5 * big, .5);
     }
-    if (thing.state === 'rising') { const k = thing.t / STOOD_UP; thing.ghost = k < .85 ? .82 : .82 * Math.max(0, (1 - k) / .15); thing.amount = ease(k); this.pose(thing); if (k >= 1) this.stand(thing); }
+    if (thing.state === 'rising') {
+      // (he comes while it is on its way up: it comes down again, from where it is)
+      if (this.within(thing, rider)) { thing.state = 'falling'; thing.ghost = 0; thing.t = seconds * Math.max(0, 1 - thing.amount) ** (1 / 2.3); return; }
+      const k = thing.t / STOOD_UP; thing.ghost = k < .85 ? .82 : .82 * Math.max(0, (1 - k) / .15); thing.amount = ease(k); this.pose(thing); if (k >= 1) this.stand(thing); }
     void dt;
   }
   private stand(thing: WreckThing): void { thing.state = 'whole'; thing.t = 0; thing.ghost = 0; thing.amount = 1; this.pose(thing); this.put(thing.solid, false); this.put(thing.upright, true); this.hold(thing, false); }
@@ -455,7 +488,7 @@ export class ToonWrecks {
     else if (p < beat.on + UPWARD) { amount = ease((p - beat.on) / UPWARD); state = 'rising'; }
     else if (left < DROP) { amount = 1.07 * (1 - (1 - left / DROP) ** 1.8); state = 'falling'; }
     else if (left < DROP + WIND) { const k = 1 - (left - DROP) / WIND; amount = 1 + .07 * ease(k) + Math.sin(this.time * 60) * .006 * k; state = 'creaking'; } // (it is drawn up a little further first)
-    if (state === 'lying' && thing.state === 'falling') { const size = thing.box.getSize(new V()), big = Math.min(1, Math.max(size.x, size.z) / 24); this.quake(.55 + .45 * big, thing.box.clampPoint(this.level.playerPos, spot)); this.sound('crunch', spot, .9, .5 - .1 * big); if (big > .8) this.sound('tntBoom', spot, .4, .6); thing.box.getCenter(spot); for (let i = 0; i < 5 + 6 * big; i++) this.dust(about.set(spot.x + (scatter(i) - .5) * size.x * .8, thing.box.min.y + .2, spot.z + (scatter(i + 20) - .5) * size.z * .8), 4, 5, 'wood'); }
+    if (state === 'lying' && thing.state === 'falling') { const size = thing.box.getSize(new V()), big = Math.min(1, Math.max(size.x, size.z) / 24); this.quake(.55 + .45 * big, thing.box.clampPoint(this.level.playerPos, spot)); this.sound('crunch', spot, .9, .5 - .1 * big); if (big > .8) this.sound('tntBoom', spot, .4, .6); thing.box.getCenter(spot); for (let i = 0; i < 5 + 6 * big; i++) this.dust(about.set(spot.x + (scatter(i) - .5) * size.x * .8, thing.box.min.y + .2, spot.z + (scatter(i + 20) - .5) * size.z * .8), 4, 5); }
     if (state === 'creaking' && thing.state !== 'creaking') this.sound('bridgeStepRight', thing.pivot, .8, .5);
     thing.state = state; thing.amount = amount; this.poseOf(thing, spot, turn); this.set(thing, spot.clone(), turn.clone());
     // (it stirs before it is lifted: whoever is on it feels that it is about to go. Only the picture does: nobody is shaken off)
@@ -489,7 +522,8 @@ export class ToonWrecks {
   /** (the ground shakes, and the picture with it: main.ts) */
   private quake(hard: number, at: THREE.Vector3): void { this.shake = Math.max(this.shake, hard * THREE.MathUtils.clamp(1.15 - at.distanceTo(this.level.playerPos) / 70, 0, 1)); }
   private sound(name: string, at: THREE.Vector3, loud: number, rate: number): void { const near = THREE.MathUtils.clamp(1.1 - at.distanceTo(this.level.playerPos) / 62, 0, 1) * loud; if (near > .03) sfx.play(name, near, rate); }
-  private dust(at: THREE.Vector3, strength: number, count: number, surface: 'wood' | 'generic' | 'stone'): void { if (at.distanceToSquared(this.level.playerPos) < 90 * 90) puffs.burst('dustLandHeavy', at.x, at.y, at.z, { strength, count, groundY: at.y - .4, surface, ambient: true }); }
+  /** (grey, as from stone: the yellow dust of fresh wood would glow over what is charred) */
+  private dust(at: THREE.Vector3, strength: number, count: number): void { if (at.distanceToSquared(this.level.playerPos) < 90 * 90) puffs.burst('dustLandHeavy', at.x, at.y, at.z, { strength, count, groundY: at.y - .4, surface: 'stone', ambient: true }); }
 
   /** Everything as it was when the level began. */
   reset(hard: boolean): void {
@@ -499,7 +533,7 @@ export class ToonWrecks {
       if (FALLS.has(thing.rule.does)) this.whole(thing);
       else if (thing.rule.does === 'topples') this.stand(thing);
       else if (thing.rule.does === 'blows' || thing.rule.does === 'watches') this.step(thing, 0, this.level.playerPos);
-      else if (MOVES.has(thing.rule.does)) { this.step(thing, 0, this.level.playerPos); if (thing.mover) { thing.mover.mesh.position.copy(thing.mover.base); thing.mover.mesh.quaternion.copy(thing.mover.turned); thing.mover.mesh.updateMatrixWorld(true); } }
+      else if (MOVES.has(thing.rule.does)) { thing.state = 'whole'; this.step(thing, 0, this.level.playerPos); if (thing.mover) { thing.mover.mesh.position.copy(thing.mover.base); thing.mover.mesh.quaternion.copy(thing.mover.turned); thing.mover.mesh.updateMatrixWorld(true); } }
     }
   }
   get diagnostics(): { name: string; does: WreckKind; state: WreckState; amount: number }[] { return this.things.map(({ name, rule, state, amount }) => ({ name, does: rule.does, state, amount })); }

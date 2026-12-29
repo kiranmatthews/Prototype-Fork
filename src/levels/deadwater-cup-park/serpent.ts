@@ -222,7 +222,7 @@ function serpentTrack(site: Site, z: Zone): void {
   gate(z, way, 6.4, 7); sign(across(z, way, 6, 0, 6.25, 1.6), [6.5, 1.4], 'SIT DOWN', .92); gate(z, way, 74.6, 7); sign(across(z, way, 74.2, 0, 6.2, -2.4), [6.5, 1.4], 'I MEAN IT', .92);
   for (const x of [-4.1, -7.9]) strut(z, 'Sheet of ply', 'new', way(161, x, -.9), way(161, x - .1, 3.3), .16); timber(z, 'Sheet of ply', 'new', way(161, -2.4, -.8), way(161, -8.4, -.6), .18, .24); sign(across(z, way, 160.8, -6, 2.1, 5), [5, 1.7], 'OH WELL', .84, { board: 'ply', edge: 'new', paint: 'spray-red' });
   // the rotten boards, span by span: each creaks for half a second under him and is gone behind him
-  for (let i = 0, l = (ROTTEN[1] - ROTTEN[0]) / SPANS; i < SPANS; i++) z.wreck(`Rotten span ${i + 1}`, { does: 'gives', hold: .55, back: 25 }, w => rottenBoards(w, way, ROTTEN[0] + l * i, ROTTEN[0] + l * (i + 1), 5 + i));
+  for (let i = 0, l = (ROTTEN[1] - ROTTEN[0]) / SPANS; i < SPANS; i++) z.wreck(`Rotten span ${i + 1}`, { does: 'gives', hold: .55, back: 18 }, w => rottenBoards(w, way, ROTTEN[0] + l * i, ROTTEN[0] + l * (i + 1), 5 + i));
   oldTrack(site, z);
   site.props.stand(GULL, stand(way(6.4, 2.1, 7.5), 130), stand(way(74.6, -2.6, 7.45), 80), stand(way(74.6, -1.5, 7.48), 200), stand(way(112, -HALF - .34, 1.5), 60)); site.props.stand(GULL_CROSS, stand(way(160.8, -7.6, 3.1), 190)); site.props.stand(SHOES, stand(way(74.4, -3.68, 7.1), way.bearing(74) + 90));
   site.props.stand(WEEDS, stand(way(52, 2.6), 40, .8), stand(way(97, -2.5), 200, .7), stand(way(121, 2.55), 310, .8));

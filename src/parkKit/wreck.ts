@@ -22,7 +22,7 @@ export type WreckRule = {
   pivot?: Vec;
 } & (
   /** It creaks for `hold` seconds after he first touches it, then falls apart under him. `back` seconds later, when he is away, it rises again. */
-  | { does: 'gives'; hold?: number; back?: number }
+  | { does: 'gives'; hold?: number; back?: number; /** As he comes, every third of its boards drops out ahead of him, so that he sees what he is about to ride over; the rest holds as `hold` says. False: nothing gives it away. */ sheds?: boolean }
   /** He bursts through it at `speed` (metres a second) or more, and loses none; to anyone slower it is a wall. */
   | { does: 'smashes'; speed?: number; back?: number }
   /** It is drawn where it comes to lie. It stands as `from` says until he is in its `zone`; then it trembles for `hold` seconds and comes down in `seconds`. */
@@ -60,7 +60,8 @@ export interface WreckPart {
 
 const finite = (v: unknown, low: number, high: number): boolean => typeof v === 'number' && Number.isFinite(v) && v >= low && v <= high;
 const vector = (v: unknown, most: number): boolean => Array.isArray(v) && v.length === 3 && v.every(n => finite(n, -most, most));
-const axis = (v: unknown): boolean => vector(v, 1) && Math.hypot(...v as number[]) > .1;
+/** (a direction, however long: the game makes it one metre) */
+const axis = (v: unknown): boolean => vector(v, 1e4) && Math.hypot(...v as number[]) > .01;
 type Check = (v: unknown) => boolean;
 /** (nothing but what is listed, all of what must be there, and each as it should be) */
 const shaped = (v: unknown, must: Record<string, Check>, may: Record<string, Check> = {}): boolean => {
@@ -73,7 +74,7 @@ const beat: Check = v => shaped(v, { every: s => finite(s, .5, 120), on: s => fi
 const pair = (v: unknown, most: number): boolean => Array.isArray(v) && v.length === 2 && v.every(n => finite(n, 0, most));
 const zone: Check = v => Array.isArray(v) && (v.length === 6 || v.length === 7) && v.every(n => finite(n, -400, 400)) && v.slice(3, 6).every(n => n >= .5);
 const RULES: Readonly<Record<WreckKind, readonly [must: Record<string, Check>, may?: Record<string, Check>]>> = {
-  gives: [{}, { hold: seconds, back: seconds }],
+  gives: [{}, { hold: seconds, back: seconds, sheds: v => typeof v === 'boolean' }],
   smashes: [{}, { speed: v => finite(v, 0, 60), back: seconds }],
   topples: [{ from: pose, zone }, { hold: seconds, seconds: v => finite(v, .1, 20), back: seconds }],
   turns: [{ speed: v => finite(v, -360, 360) }, { axis }],

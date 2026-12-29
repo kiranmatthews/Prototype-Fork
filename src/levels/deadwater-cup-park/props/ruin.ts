@@ -155,7 +155,7 @@ function crust(z: Zone, name: string, axis: Axis, high: number, low: number, see
     return panel(rows.map(([d, o, w, bend]) => [1, -1].map(k => onPile(axis, top + d * long, a + k * w + bend, o))), [Math.cos(a * RAD), 0, Math.sin(a * RAD)]);
   }));
 }
-const PILE_AXIS: Axis = [[0, .42, 0, 0], [-3.4, .43, .09, .03], [-6.8, .37, .17, 0], [-9, .46, .08, .03], [-11.2, .5, 0, 0]];
+const PILE_AXIS: Axis = [[0, .42, 0, 0], [-6, .38, .17, .02], [-9, .46, .08, .03], [-11.2, .5, 0, 0]];
 /** A pier pile whose top is at y 0, 11.2 m long, so that it goes down into the sea at y -10.4 (.85 m thick, a little bent, thin at the waist, barnacles below). It stops whoever runs into it. */
 export const PILE: Prop = z => {
   rough(z, 'Pile', 'pile', shaft(PILE_AXIS, -8.5)); rough(z, 'Pile', 'rust', lathe([[.475, -1.02], [.485, -1.5]], 6)); crust(z, 'Pile', PILE_AXIS, -7.8, -11.2, 3); felt(z, 'Pile', [.7, 11.1, .7], [0, -11.2, 0]);
@@ -559,10 +559,10 @@ export const BARRIER: Prop = z => {
 export const SOFA: Prop = z => {
   const arm = slab([[-.02, .1], [.52, .1], [.56, .82], [.42, 1.04], [.1, 1.05], [-.06, .84]], 1.3);
   const pillow = (x: number, w: number, tilt: number): Surface => moved(skin([oblong(w * .98, .98, .5, .12), oblong(w, 1.06, .72, .12), oblong(w * .82, .82, .82, .12)], { ends: 'last' }), [0, 0, tilt], [x, 0, .03]);
-  again(z, [[0, 0, 0, 180], [0, 0, 0, 0]], one => seen(one, 'Sofa, arms', 'ninth', moved(arm, [0, 0, 0], [-1.7, 0, .65])));
-  seen(z, 'Sofa', 'ninth', quad([-1.2, .14, .6], [1.2, .14, .6], [1.2, .56, .6], [-1.2, .56, .6], [0, 0, 1]));
-  seen(z, 'Sofa, back', 'ninth', moved(slab([[-1.28, .16], [1.28, .16], [1.24, 1.42], [.7, 1.54], [.12, 1.4], [-.5, 1.55], [-1.22, 1.46]], .36), [-9, 0, 0], [0, -.02, -.22]));
-  seen(z, 'Sofa, seat', 'ninth-pale', pillow(-.6, 1.14, 0)); seen(z, 'Sofa, seat', 'ninth', pillow(.6, 1.12, -2));
+  again(z, [[0, 0, 0, 180], [0, 0, 0, 0]], one => seen(one, 'Sofa, arms', 'sofa', moved(arm, [0, 0, 0], [-1.7, 0, .65])));
+  seen(z, 'Sofa', 'sofa', quad([-1.2, .14, .6], [1.2, .14, .6], [1.2, .56, .6], [-1.2, .56, .6], [0, 0, 1]));
+  seen(z, 'Sofa, back', 'sofa', moved(slab([[-1.28, .16], [1.28, .16], [1.24, 1.42], [.7, 1.54], [.12, 1.4], [-.5, 1.55], [-1.22, 1.46]], .36), [-9, 0, 0], [0, -.02, -.22]));
+  seen(z, 'Sofa, seat', 'sofa-pale', pillow(-.6, 1.14, 0)); seen(z, 'Sofa, seat', 'sofa', pillow(.6, 1.12, -2));
   seen(z, 'Stuffing', 'sheet', moved(lathe([[.3, 0], [.36, .08], [0, .2]], 8, { rough: (j, k) => [k % 2 ? .1 : -.06, j === 1 && k % 2 ? .08 : 0] }), [0, 0, 0], [.62, .77, .2]));
   seen(z, 'Spring', 'chrome', pipe(count(6, i => [.66 + Math.cos(i * 2) * .12, .84 + i * .1, .2 + Math.sin(i * 2) * .12] as V), .04, 3));
   seen(z, 'Sofa, feet', 'timber-dark', ...([[-1.5, .5], [-1.5, -.5], [1.5, -.5]] as const).map(([x, q]) => pole([x, 0, q], [x, .16, q], .09, .11, 3)));
@@ -604,7 +604,7 @@ export const TROLLEY: Prop = z => {
 function written(text: string, high: number, seed = 1): Surface {
   const out = surface(); let x = -lettersWide(text) * high / 2;
   [...text.toUpperCase()].forEach((c, i) => {
-    if (i && c !== ' ' && text[i - 1] !== ' ') x += .17 * high; if (c === ' ') { x += .42 * high; return; }
+    if (i && c !== ' ') x += .17 * high; if (c === ' ') { x += .42 * high; return; }
     let own = surface(); letters({ put: (_: string, __: string, s: Surface) => { own = s; } } as unknown as Zone, '', c, [0, 0, 0], 180, { high, deep: 0, paint: '', from: 'left', flush: true });
     // (every stroke comes in pieces of four corners, one after the other: two that go on in nearly the same way are drawn as one)
     const pieces: V[][] = [], along = (p: readonly V[]): V => unit(sub(p[1], p[0])), meet = (a: V, b: V): boolean => size(sub(a, b)) < .01 * high; let once = false;

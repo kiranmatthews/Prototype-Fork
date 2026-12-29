@@ -1,4 +1,4 @@
-import { looseBoards } from '../../parkKit/boards';
+import { looseBoards, nailedBoards } from '../../parkKit/boards';
 import * as C from '../../parkKit/curves';
 import type { Curve, Point } from '../../parkKit/curves';
 import { letters } from '../../parkKit/letters';
@@ -10,6 +10,7 @@ import { faced, ground, lattice, merge, mitred, section, some, surface, tube, tu
 import { ARMS, CUT, DECK, FIELD, HANDS, HOLES, LIP, OVAL, TRAPS, beach, deckY, wayOut, bed as dug } from './lines';
 import { FLAT, SEEN } from './props/props';
 import { BENCH } from './props/pier';
+import { wreckable } from './props/castle';
 import { SWAN } from './props/rides';
 import { BARRIER, GUARD_CHAIR, GULL, GULL_CROSS, SPLINTERS, WEEDS } from './props/ruin';
 import type { Site } from './site';
@@ -68,7 +69,8 @@ const BANKS: readonly Bank[] = [
   hand(HANDS.carousel), hand(HANDS.squid), hand(HANDS.castle), hand(HANDS.start),
   { at: [-39.6, -34.8], width: 26, ease: 6, steep: 30, foot: 1.6, crown: 1.6, ply: 0 },                                            // the shallow end: what little of a wall is left round it lies back
   { at: [.4, .1], width: 6, ease: 4.5, foot: 3.5 },                                                                         // THE BEAK, between the two longest arms: up on to the last island
-  { at: [-2, -20.5], width: 7.5, ease: 3.6, foot: 2.6, crown: 2 }, { at: [4.5, -21], width: 7.5, ease: 3.6, foot: 2.6, crown: 2 }, // the saddle: over that island from the one arm to the other
+  // the saddle: over that island from the one arm to the other. (Its western bank is the wide one: whoever only pushes straight on from the start comes over the beak and goes down here into the long arm)
+  { at: [-1.8, -22.4], width: 11.5, ease: 3.6, foot: 2.6, crown: 2 }, { at: [4.5, -21], width: 7.5, ease: 3.6, foot: 2.6, crown: 2 },
 ];
 /** Where the plaster has come off the wall the skaters have let in ply: the place on the lip above, how many of the wall's columns, from which of its rows (0 is its foot) to which. */
 const PATCHES: readonly (readonly [at: XZ, columns: number, from: number, to: number])[] =
@@ -372,7 +374,9 @@ function pool(z: Zone, site: Site): { foot: Curve; upright: number[] } {
   const chain = [[9.7, .25], [10.4, .12], [11.3, .1], [12.6, .1], [13.4, .1], [14.1, .1], [14.45, .1], [14.62, .16], [15.1, .3], [15.36, .56]];
   z.tube('Plug chain', 'brass', C.curve(chain.map(([x, h]): Point => { const q = 42.2 + (x - 9.7) * .1; return [x, h + (x < 14.6 ? on(x, q) : 0), q]; })), .06, { sides: 4, ...SEEN });
   z.turned('Plug post', 'timber', [15.42, 42.76], [[.13, 0], [.12, .75], [0, .8]], { sides: 6, ...SEEN });
-  site.props.stand(SWAN, [9.1, bed(9.1, 46.6) - .06, 46.6, 214]); site.props.stand(GULL, [9.4, bed(9.4, 42.4) + .22, 42.4, 250]);
+  // (the pelican lies where whoever leans a little to the right comes down the hill at thirty metres a second: so it comes apart)
+  z.wreck('The pelican', { does: 'smashes', speed: 7, back: 16 }, w => w.repeat([[9.1, bed(9.1, 46.6) - .06, 46.6, 214]], wreckable(SWAN), [0, 0, 0, 180]));
+  site.props.stand(GULL, [9.4, bed(9.4, 42.4) + .22, 42.4, 250]);
   // its suckers, two rows down every arm, flat rounds that one only sees: they are what makes it a kraken from the air. It is a swimming bath all the same: it has eight lanes, one to an arm, and the first sucker
   // of each is a large one with the lane's number on it
   const level: Stand[] = [], fine = (v: number, k = 100): number => Math.round(v * k) / k, cup = (r: number, x: number, q: number): void => {
@@ -485,13 +489,16 @@ function deck(z: Zone, site: Site, upright: readonly number[]): void {
   z.face('Deck edge', 'timber-dark', DECK, (_, p) => p[1] - 1.1, 'out'); for (const h of holes) z.face('Deck edge', 'timber-dark', h, (_, p) => p[1] - 1.1, 'in');
   underside(z, 'Deck under', 'deck-wet', DECK, [LIP, ...holes], 1.1, { spacing: (x, q) => sloping(x, q) ? 3 : 9, finest: 3, relief: deckY });
   // the joists it lies on, from below; and where it broke off, its boards and joists stick out over nothing
-  const clear = (x: number, q: number): boolean => C.inside(DECK, x, q) && FIELD(x, q) > .55 && !holes.some(h => C.inside(h, x, q)) && Math.abs(deckY(x, q)) < .03, joists: Stand[] = [];
+  const clear = (x: number, q: number): boolean => C.inside(DECK, x, q) && FIELD(x, q) > .55 && !holes.some(h => C.inside(h, x, q)) && Math.abs(deckY(x, q)) < .03, joists: Stand[] = [], beamed: Stand[] = [];
   for (let q = 60.6; q > -47; q -= 3.7) for (let x = -79.5, begin = NaN; x < 60; x += .5) {
     const free = clear(x, q), end = x - .5, long = end - begin; if (free && Number.isNaN(begin)) begin = x; if (free || Number.isNaN(begin)) continue;
-    if (long > 2.4 && !overSea((begin + end) / 2, q)) for (let k = 0; k < Math.ceil(long / 4); k++) joists.push([Math.max(begin + Math.min(2, long / 2), Math.min(end - 2, begin + 2 + k * 4)), -1.1, Math.round(q * 10) / 10]);
+    if (long > 2.4 && !overSea((begin + end) / 2, q)) {
+      const z0 = Math.round(q * 10) / 10, eights = Math.floor(long / 8), rest = begin + eights * 8, left = end - rest; for (let k = 0; k < eights; k++) beamed.push([begin + 4 + k * 8, -1.1, z0]);
+      if (left > .6) for (let k = 0; k < Math.ceil(left / 4); k++) joists.push([Math.max(rest + Math.min(2, left / 2), Math.min(end - 2, rest + 2 + k * 4)), -1.1, z0]);
+    }
     begin = NaN;
   }
-  z.repeat(joists, w => w.put('Joists', 'timber-dark', backed(beam([-2, -.14, 0], [2, -.14, 0], .3, .3, false), [0, 1, 0]), SEEN), [0, 0, 0, 180]);
+  for (const [list, half] of [[joists, 2], [beamed, 4]] as const) z.repeat(list, w => w.put('Joists', 'timber-dark', backed(beam([-half, -.14, 0], [half, -.14, 0], .3, .3, false), [0, 1, 0]), SEEN), [0, 0, 0, 180]);
   const broke = (a: XZ, b: XZ, step = 4.1): Stand[] => {
     const k = Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / step), way = Math.round(Math.atan2(b[0] - a[0], -(b[1] - a[1])) / RAD) + 270, dm = (v: number): number => Math.round(v * 10) / 10;
     return Array.from({ length: k }, (_, i): Stand => { const t = (i + .5) / k, x = C.lerp(a[0], b[0], t), q = C.lerp(a[1], b[1], t); return [dm(x), Math.round((deckY(x, q + .8) - .07) * 100) / 100, dm(q), way]; });
@@ -619,9 +626,9 @@ function odds(z: Zone): void {
   // a low pad on the last island, for whoever comes up over the beak: a gull has it
   pad(z, 'Pad', { top: 'ply', side: 'new' }, [1.1, -11.6], [2.7, 5.4], .2, 0, { yaw: -4, edges: 'long' });
   // boards that have come away, more of them the nearer one comes to the Bite: one looks down into the dark, and they lie beside it
-  const gone = [[-39.6, 17.6, 0], [-29.6, 1.4, 180], [-36.8, -13.4, 0], [-18.6, -19.4, 180], [-15.2, -29.6, 0], [3.1, -24.9, 180], [21.4, -17.6, 0]];
+  const gone = [[-29.6, 1.4, 180], [-36.8, -13.4, 0], [-18.6, -19.4, 180], [-15.2, -29.6, 0], [3.1, -24.9, 180], [21.4, -17.6, 0]];
   z.repeat(gone.map(([x, q, way], i): Stand => [x, deckY(x, q) + .022, q, way, .85 + .4 * dice(i + 3)]), w => {
-    w.put('Gone boards', 'night', [slate(.42, 2.6, 0), slate(.42, 1.7, 0, .45, .7)], FLAT); w.put('Gone board', 'timber', moved(block([.4, .05, 2.5]), { turn: [0, 24, 0], at: [-1.15, 0, .5] }), SEEN);
+    w.put('Gone boards', 'spray-black', [slate(.42, 2.6, 0), slate(.42, 1.7, 0, .45, .7)], FLAT); w.put('Gone board', 'timber', moved(block([.4, .05, 2.5]), { turn: [0, 24, 0], at: [-1.15, 0, .5] }), SEEN);
   }, [0, 0, 0, 180]);
   // what the fire left of the two arms' ends: their ribs, that stand up like those of a whale
   const ribs = [
@@ -694,8 +701,13 @@ function trifles(z: Zone, site: Site): void {
   site.props.stand(WEEDS, ...low.map(([x, q, way, size]): Stand => [x, bed(x, q), q, way, size]), ...high.map(([x, q, way, size]): Stand => [x, 0, q, way, size]));
 }
 
+/** WHAT BREAKS FIRST. Straight on from the start one comes over the beak and down into the long arm, and there somebody has nailed up the way to the jump: it bursts in full view, five seconds after the start. */
+function shortcut(z: Zone): void {
+  z.wreck('Shortcut', { does: 'smashes', speed: 6, back: 14 }, w => { nailedBoards(w, 'Shortcut', [-4.4, -3, -40], [1.8, -3, -40], 3.2, { seed: 7 }); lettered(w, 'Shortcut, letters', 'spray-red', 'CLOSED', .98, (u, v) => [-1.3 + u, -1.95 + v, -39.76], [0, 0, 1]); });
+}
+
 export function kraken(site: Site): void {
   const { foot, upright } = pool(site.plan.zone('Kraken'), site);
   belly(site.plan.zone('Belly'), foot);
-  const z = site.plan.zone('Deck'); deck(z, site, upright); loose(z, site); bridge(z); springboard(z); games(z); odds(z); angler(z); trifles(z, site);
+  const z = site.plan.zone('Deck'); deck(z, site, upright); loose(z, site); bridge(z); springboard(z); games(z); odds(z); angler(z); shortcut(z); trifles(z, site);
 }
