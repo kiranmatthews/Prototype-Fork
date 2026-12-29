@@ -5,7 +5,7 @@
 // where he comes down on the first is where he comes down on all of them: on the right there are boxes, on the left gulls. Whoever
 // has understood the machine waits at the lip until the first net is nearest to him, and rides up the right side of it.
 import { C, Solid, n2 } from '../course.mjs';
-import { bounceFor, HELD } from '../flight.mjs';
+import { bounceFor } from '../flight.mjs';
 import { level, next, slideAt, start } from '../path.mjs';
 
 export const id = 'turbine';
@@ -27,8 +27,7 @@ export function build(c) {
   // Fruit where a throw goes on that side, and only there.
   for (const [i, q] of m.wheels.entries()) c.arc(q.s, q.y, R, i < 3 ? q.s + PITCH : m.land, i < 3 ? R : 2, q.bounce);
   // Whoever misses one of the last two falls into this, and is thrown up over them once more. (It ends 6 m short of the head: that is how far he goes while he rises to its height, and from any further on he would only knock against the underside of the deck.)
-  // Six long strips in dark frames: one great orange net with its ring would look like the thing to aim at, right behind the small ones.
-  m.catch = 26; const from = third.s - 13, to = fourth.s + LAST - R - 2.6 - 6.2; for (let k = 0; k < 6; k++) c.put({ t: 'trampoline', nm: `Catch net · strip ${k + 1}`, p: c.p((from + to) / 2, (k - 2.5) * 4.4, m.catch), s: [4.4, 2.2, n2(to - from)], yaw: c.yaw(third.s), bounce: 58, amp: HELD, tex: 'solid', color: C.sea });
+  m.catch = 26; const from = third.s - 13, to = fourth.s + LAST - R - 2.6 - 6.2; for (const e of [-1, 1]) c.net(`Catch net · ${e < 0 ? 'left' : 'right'} half`, (from + to) / 2, m.catch, { u: e * 6.6, wide: 13.2, long: n2(to - from), bounce: 58, stalk: false, low: true });
   c.deck('Turbine head', m.land - R - 2.6, slide, 16, m.top); c.pile(slide - 5, 0, m.top, 3, 'On the turbine head');
   const y = c.slick('Tail race', slide, end, { from: m.top, to: out }); m.y = y;
   for (const [u, k] of [[-3.4, 0], [-2.25, 0], [-2.25, 1], [-1.1, 0]]) c.box(slide + 25, u, y(slide + 25) + .35 + k * 1.152, 'wood', 'Across half of the ice'); // (foot at the height of the ice a metre before them; one Spin through the middle takes all four)

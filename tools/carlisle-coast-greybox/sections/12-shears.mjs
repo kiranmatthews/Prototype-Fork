@@ -40,7 +40,7 @@ export function build(c) {
 
   // Whoever comes off a stage lands on one of these, nine and a half metres lower, and is thrown back up beside it. They reach in under it as far as the corners between the round floor and the straight ones,
   // so that nobody falls past them, whichever way he goes over the rim.
-  for (const s of [one, two]) for (const e of [-1, 1]) c.net(`${e < 0 ? 'Left' : 'Right'} of the ${s === one ? 'first' : 'second'} stage`, s, UP - 9.5, { u: e * 11.2, wide: 12, long: 26, bounce: 45 });
+  for (const s of [one, two]) for (const e of [-1, 1]) c.net(`${e < 0 ? 'Left' : 'Right'} of the ${s === one ? 'first' : 'second'} stage`, s, UP - 9.5, { u: e * 11.2, wide: 12, long: 26, bounce: 45, low: true });
 
   // The slide: two sweepers on its straight, so set against each other that the second is open on the other side when he gets there. The boxes stand in the way behind them that
   // is about to close. In the bend a pair on the inside.

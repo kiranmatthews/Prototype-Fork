@@ -54,7 +54,7 @@ export function build(c) {
   // Whoever is shoved off comes down on a net sixteen metres below and is thrown up past the decks and, with nothing but the stick held forward, on to the next floor:
   // so the net under the first weight is stronger than the one under the second. The second loop has one, half as big: there he has to steer for it, and behind the last weight there is only the sea.
   m.one.nets = [[s1 - 1, 20, 9.5, 53], [s1 + 8.6, 20, 9.3, 42]]; m.two.nets = [[s2 + 3.5, 11, 10, 49]];
-  for (const [nm, l] of [['first', m.one], ['second', m.two]]) l.nets.forEach(([s, wide, long, bounce], i) => c.net(`Net under the ${nm} loop${i ? ', far half' : ''}`, s, top - 16, { wide, long, bounce })); c.lane.splice(-3); // (no node of the camera's line down there)
+  for (const [nm, l] of [['first', m.one], ['second', m.two]]) l.nets.forEach(([s, wide, long, bounce], i) => c.net(`Net under the ${nm} loop${i ? ', far half' : ''}`, s, top - 16, { wide, long, bounce, low: true }));
   c.deck('Bollard', bollard, off, 13, top, { color: C.rest }); c.pile(bollard + 5, 0, top, 2, 'On the bollard'); c.lip(off, 13, top, { jump: true });
   c.deck('Far quay', far, slide, 13, top); c.stack(far + 7, 0, top, 3, 'Far quay');
   // THE DROP: steep ice, a white lip, eleven metres of nothing (half a second), and ice again. On foot he comes down seven metres on, on the board eleven.

@@ -32,7 +32,7 @@ export function build(c) {
   // Nets for whoever steps off, two on each side, so high that no fall on to them is as long as the 24 m that end in a wipeout: one beside the way up,
   // and one behind it that throws him up to the far quay. Together they take as long as the wheel, but there are no boxes on that road.
   m.nets = [];
-  for (const u of [-9.7, 9.7]) for (const [i, [s, y, bounce]] of [[hub - 9.5, 12, 48], [hub + 5.5, 13.7, 50]].entries()) { c.net(`${u < 0 ? 'Left' : 'Right'} of the dial · ${i + 1}`, s, y, { u, wide: 10.4, long: 13, bounce }); m.nets.push([s, u]); }
+  for (const u of [-9.7, 9.7]) for (const [i, [s, y, bounce]] of [[hub - 9.5, 12, 48], [hub + 5.5, 13.7, 50]].entries()) { c.net(`${u < 0 ? 'Left' : 'Right'} of the dial · ${i + 1}`, s, y, { u, wide: 10.4, long: 13, bounce, low: true }); m.nets.push([s, u]); }
 
   c.deck('Far quay', far, slide, 16, quay); c.pile(far + 8, 0, quay, 2, 'Far quay');
   shelves(c, m, out);

@@ -1,7 +1,7 @@
 // Authoring coordinates for Carlisle Coast (Grey Box). The game and the editor only ever read the JSON.
 // s is metres along the coast, u metres to the rider's right, y the height over the sea. Straights run square to the
 // world, so boxes stand in tidy rows and every machine turns about a round number; the bends are all on the slides.
-import { Body, Course, clamp, lerp, n2, rad, range, shade, smooth, strip } from '../ripcord-river-greybox/kit.mjs';
+import { Body, Course, clamp, lerp, n2, rad, range, shade, smooth } from '../ripcord-river-greybox/kit.mjs';
 import { bounceFor, flight, HELD, landing, RUN } from './flight.mjs';
 
 export { Body, clamp, lerp, n2, rad, range, shade, smooth };
@@ -14,7 +14,7 @@ export const NET_DEPTH = 2.2;
 export const C = {
   deck: '#ead9b0', deck2: '#dcc594', side: '#8d6a52', rest: '#f6ecd2', // stone he can stand on; a place to rest is paler
   ice: '#86d6fb', ice2: '#64b9da', iceSide: '#3d86b4', kerb: '#f3fbff', // what is slippery
-  net: '#ff7339', ring: '#fff4cd', rim: '#c9441f', // what throws him
+  net: '#ff7339', rim: '#c9441f', low: '#33506b', // what throws him; and the same in a dark frame where it only catches who has fallen
   machine: '#35a79c', machine2: '#2a8a86', trim: '#ffe08a', // what travels: up, down, to and fro
   spin: '#a288f2', spin2: '#8367d8', // what turns
   gold: '#ffbd18', red: '#eb4533', white: '#fffaf0', ink: '#2c3350',
@@ -161,12 +161,13 @@ export class Coast extends Course {
   }
 
   // -------------------------------------------------------------------- NETS --
-  /** A net. The game hangs its own rope net in it, which gives under whoever lands: so nothing is laid over the ropes. */
-  net(nm, s, top, { u = 0, wide = 11, long = 11, bounce, stalk = true, ...motion } = {}) {
-    const moves = ['axis', 'orbit', 'spin'].some(k => k in motion), part = { nm, p: this.p(s, u, top), s: [n2(wide), NET_DEPTH, n2(long)], yaw: this.yaw(s), bounce, tex: 'solid', color: C.net };
+  /** A net. The game hangs its own rope net in it, which gives under whoever lands: so nothing is laid over the ropes. `low`: it lies
+   * under the way for whoever has fallen, in a dark frame with a dim ring, so that nobody takes it for the next one. */
+  net(nm, s, top, { u = 0, wide = 11, long = 11, bounce, stalk = true, low = false, ...motion } = {}) {
+    const moves = ['axis', 'orbit', 'spin'].some(k => k in motion), part = { nm, p: this.p(s, u, top), s: [n2(wide), NET_DEPTH, n2(long)], yaw: this.yaw(s), bounce, tex: 'solid', color: low ? C.low : C.net };
     this.put(moves ? { t: 'mover', ...part, axis: 'x', amp: 0, speed: .5, ...motion } : { t: 'trampoline', ...part, amp: HELD });
-    if (!moves && stalk) { const [x, , z] = part.p, b = new Body(`${nm} · stalk`, { group: this.group }); b.drum([x, -6, z], .9, .6, top + 6 - NET_DEPTH - 1.2, 8, C.rock2); b.drum([x, top - NET_DEPTH - 1.25, z], .6, Math.min(wide, long) * .3, 1.2, 10, C.rim); this.put(b.emit({ castShadow: false })); }
-    this.lane.push([s, top]);
+    if (!moves && stalk) { const [x, , z] = part.p, b = new Body(`${nm} · stalk`, { group: this.group }); b.drum([x, -6, z], .9, .6, top + 6 - NET_DEPTH - 1.2, 8, C.rock2); b.drum([x, top - NET_DEPTH - 1.25, z], .6, Math.min(wide, long) * .3, 1.2, 10, low ? C.rock2 : C.rim); this.put(b.emit({ castShadow: false })); }
+    if (!low) this.lane.push([s, top]); // (the camera's line stays on the way)
   }
   /** A chain of nets [[s, top, u?, size?], ...], each as strong as it has to be. `enter`: how far from the middle of the first
    * one a plain runner comes down (stepping off a lip 1.7 m up, he is a metre and a half in when he touches it). From there every throw takes him to the middle of
@@ -238,6 +239,13 @@ export class Coast extends Course {
   stack(s, u, y, kinds, nm = 'Stack', extra = {}) { (typeof kinds === 'number' ? Array(kinds).fill('wood') : kinds).forEach((k, i) => this.box(s, u, y + i * BOX, k, nm, extra)); }
   /** `count` boxes side by side, across the way or along it, about (s, u). */
   row(s, u, y, kinds, { along = false, nm = 'Row', ...extra } = {}) { const list = typeof kinds === 'number' ? Array(kinds).fill('wood') : kinds; list.forEach((k, i) => { const d = (i - (list.length - 1) / 2) * BOX; this.box(along ? s + d : s, along ? u : u + d, y, k, nm, extra); }); }
+  /** Boxes on ice that runs aslant and leans. They stay square to the world, so they are set just far enough apart not to stand in one
+   * another, each with its foot a little over the ice under its middle: one that sinks into the slope is run up on to, Spin or no Spin.
+   * `ice` is what `slick` gives back; `rows`: how many side by side on the ice, and how many on each layer above. */
+  pack(s, u, ice, { rows = [2], kinds, bank = 0, foot = .2, nm = 'On the ice', ...extra } = {}) {
+    const h = rad(this.plan.at(s).h), d = BOX / Math.max(Math.abs(Math.cos(h)), Math.abs(Math.sin(h))), lean = typeof bank === 'function' ? bank(s) : bank; let n = 0;
+    rows.forEach((wide, l) => { for (let i = 0; i < wide; i++) { const w = u + (i - (wide - 1) / 2) * d; this.box(s, w, ice(s) - Math.tan(rad(lean)) * (l ? u : w) + foot + l * BOX, kinds?.[n++] ?? 'wood', nm, extra); } });
+  }
   /** Boxes in a pyramid across the way: `base` at the foot, one fewer on each layer. */
   pile(s, u, y, base, nm = 'Pile', kind = 'wood') { for (let l = 0; l < base; l++) this.row(s, u, y + l * BOX, Array(base - l).fill(kind), { nm }); }
   switchFor(nm) { const id = 200 + this.wires.length; this.wires.push({ id, nm: `Switch: ${nm}` }); return id; }

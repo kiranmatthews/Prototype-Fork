@@ -26,7 +26,7 @@ export function build(c) {
   c.round('Right islet', m.right[0], top, 2.7, { u: m.right[1], color: shade(C.deck, -.06), n: 12 }); c.row(m.right[0], m.right[1] + .5, top, 2, { along: true, nm: 'Right islet' }); c.box(m.right[0], m.right[1] + .5, top + BOX, 'wood', 'Right islet');
   // Under the meeting place hangs a net, as at the circus: it throws whoever comes short up past the arms again and on to the second wheel. That costs him two seconds, not the section.
   // (Only there: between the second and the third wheel there are arms overhead all the time, and a net would only throw him against them.)
-  c.net('Safety net', m.mid - .5, top - 7.5, { u: -1.5, wide: 17, long: 12, bounce: 39 }); // (a little to the left: that is where the arms are going)
+  c.net('Safety net', m.mid - .5, top - 7.5, { u: -1.5, wide: 17, long: 12, bounce: 39, low: true }); // (a little to the left: that is where the arms are going)
   // The second floor turns under a crab that stays where it is: one Spin sends it into the two boxes behind it.
   c.foe('grunt', h2 + 2.6, 0, top, 'Crab over the second wheel', { range: .8, speed: 1 });
   c.row(h2 + 4.8, 0, top, 2, { nm: 'Over the second wheel' }); // (three metres past the place where the net sets him down)

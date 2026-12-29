@@ -36,14 +36,14 @@ export function build(c) {
   post(c, 'Outside the left lane, going out', near + 4.9, -LANE - WIDE / 2 - 1, top, 2); post(c, 'Outside the left lane, coming in', far + .3, -LANE - WIDE / 2 - 1, top, 2);
   m.first.boxes = [[near + 1.5, 0], [near + 4.9, -7.6], [far + .3, -7.6], [far + 3, 0]];
   // Whoever steps between two ferries is thrown back up to them, a little over their decks, and has another go. (No node of the camera's line down there.)
-  c.net('Net under the first meeting', mid, 1.8, { wide: 13.4, long: 7, bounce: 31 }); c.lane.pop();
+  c.net('Net under the first meeting', mid, 1.8, { wide: 13.4, long: 7, bounce: 31, low: true });
   c.deck('Bollard islet', m.islet, m.off, 14, top, { color: C.rest }); c.pile(m.islet + 4.6, 0, top, 2, 'On the islet'); c.lip(m.off, 14, top, { jump: true });
   // The second water: a third deck stands in the gap, first in one lane, then in the other, always where the two ferries are coming together.
   m.second = ferries(c, 'Second winch', m.off, m.far, top, { long: 5.6, meet: 1.8 + THIRD, lead: Math.PI });
   c.carriage('Second winch · crossing deck', m.second.mid, top, [WIDE, THIRD], { axis: 'x', amp: LANE, speed: Math.round(W * 1000) / 1000, phase: Math.PI + Math.PI / 2 }, { colour: shade(C.machine, .3) });
   ropes(c, 'Crossing deck', -2 * LANE - 1.2, 2 * LANE + 1.2, [m.second.mid], top - 1.45, false);
   for (const e of [-1, 1]) post(c, e < 0 ? 'Where the crossing deck turns, left' : 'Where the crossing deck turns, right', m.second.mid, e * (LANE + WIDE / 2 + 1), top, 2);
-  c.net('Net under the second meeting', m.second.mid, 1.8, { wide: 13.4, long: 11, bounce: 31 }); c.lane.pop();
+  c.net('Net under the second meeting', m.second.mid, 1.8, { wide: 13.4, long: 11, bounce: 31, low: true });
   c.deck('Far quay', m.far, m.lip, 14, top); c.pile(m.far + 5, 0, top, 2, 'Far quay'); c.lip(m.lip, 14, top);
   // (Close enough together that Jump held on the first one still comes down on the far end of the second.)
   m.nets = [[m.lip + 4.6, top - 1.7, 0, { wide: 12, long: 9 }], [m.lip + 18.1, 22, 0, { wide: 12, long: 13 }]];

@@ -28,7 +28,7 @@ export function build(c) {
   c.fruitLine(range(0, N, 1).map(i => [m.dock + 1.4 + i * PITCH + (i === N ? .1 : 0), 0, top + 2.2])); // (over every gap, at the height of the crest: that is the way across)
   // The low nets reach to the middle of the fifth lift, so they have the leap too; past it the sea is open. He learns the wave with something under him and ends it without, and nobody can take the low road all the way.
   // They stick out four metres on both sides of the lifts: there nothing is over him, and 40 throws him thirteen metres higher than the crest, so he sees all of them below him and picks one.
-  for (const [i, s] of [a + 27, a + 47].entries()) { c.net(`Low net ${i + 1}`, s, 9.5, { wide: 14, long: 20, bounce: 40 }); c.lane.pop(); } // (not on the way: the camera's line stays on the lifts)
+  for (const [i, s] of [a + 27, a + 47].entries()) { c.net(`Low net ${i + 1}`, s, 9.5, { wide: 14, long: 20, bounce: 40, low: true }); } // (not on the way: the camera's line stays on the lifts)
   c.deck('Far quay', m.far, lip, 14, top, { thick: 5 }); c.pile(m.far + 6.5, 0, top, 2, 'Far quay'); c.lip(lip, 14, top);
   m.nets = [[lip + 5.6, top - 1.7, 0, { wide: 12 }], [lip + 23.1, top + 7, 0], [lip + 40.6, top + 15.5, 0]];
   const f = c.nets('Weights nets', m.nets, { last: [lip + 58, 44] });

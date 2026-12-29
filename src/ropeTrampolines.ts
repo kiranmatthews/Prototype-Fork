@@ -46,7 +46,13 @@ export function ropeTrampolineOpening(w: number, d: number): [number, number, nu
   return [-w / 2 + inset, w / 2 - inset, -d / 2 + inset, d / 2 - inset];
 }
 
-function layoutFor(w: number, d: number, target = false): MarineNetLayout {
+/** The ring is pale in a bright frame. In a dark one it is hardly lighter than the frame: such a net only catches who has fallen, and is not the next one to aim at. */
+function ringColour(frame = '#ffffff'): number {
+  const colour = new THREE.Color(frame), { l } = colour.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  return (l > .45 ? new THREE.Color(TARGET.color) : colour.lerp(new THREE.Color(TARGET.color), .16)).getHex();
+}
+
+function layoutFor(w: number, d: number, target?: number): MarineNetLayout {
   const beam = ropeTrampolineBeam(w, d), half = Math.min(w, d) / 2 - beam * (1 + LASH_GAP);
   // The lashings are tied at the frame's inner edge: two to a side, a quarter of the way in from each end.
   const ex = (w / 2 - beam) / w, ez = (d / 2 - beam) / d;
@@ -55,7 +61,7 @@ function layoutFor(w: number, d: number, target = false): MarineNetLayout {
     bounds: ropeTrampolineOpening(w, d),
     eyes: [[-ex, .87, -.25], [-ex, .87, .25], [ex, .87, -.25], [ex, .87, .25], [-.25, .87, -ez], [.25, .87, -ez], [-.25, .87, ez], [.25, .87, ez]],
     corners: [w / 2 - beam * 0.5, d / 2 - beam * 0.5],
-    ...(target ? { ring: { radius: half * TARGET.radius, width: half * TARGET.width, color: TARGET.color }, plainKnots: true } : {}),
+    ...(target === undefined ? {} : { ring: { radius: half * TARGET.radius, width: half * TARGET.width, color: target }, plainKnots: true }),
   };
 }
 
@@ -112,7 +118,7 @@ class RopeTrampolines {
       mount.userData.visualOnly = true;
       pad.add(mount);
       const coloured = data.greyboxColours === true;
-      const net = new CarlisleMarineNet(w, d, marineFrameHeight(w, d), coloured ? 'marine' : 'tribal', layoutFor(w, d, coloured));
+      const net = new CarlisleMarineNet(w, d, marineFrameHeight(w, d), coloured ? 'marine' : 'tribal', layoutFor(w, d, coloured ? ringColour(c.color) : undefined));
       net.group.position.y = top + 0.02;
       mount.add(net.group);
       const well = this.frame(mount, w, thick, d, coloured ? this.paint(c.color ?? '#ffffff') : this.timberMaterial);

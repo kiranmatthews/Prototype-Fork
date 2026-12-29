@@ -2,7 +2,7 @@
 // small one, then it is eleven metres from side to side on every throw, and the last one brings him back to the middle.
 // The boxes ask for the same thing twice: steer a little further than necessary, then a little less. The deck at the top plays the air foe's
 // game again on the ground, and the ice below it goes round both sides of a rock.
-import { C, clamp, n2, range, shade } from '../course.mjs';
+import { C, clamp, n2, range } from '../course.mjs';
 import { level, next, slideAt, start } from '../path.mjs';
 import { hash } from '../../ripcord-river-greybox/kit.mjs';
 
@@ -17,7 +17,7 @@ export function build(c) {
   m.flights = c.nets('Surf sockets', m.nets, { last: [a + 96, high, 1] });
   // Across from the third net the socket is empty. A long net hangs there near the water, in a darker frame, because it is not the way: whoever does not steer
   // comes down in it and is thrown on to the fourth.
-  m.low = [a + 49.8, 5.5, -5.4]; c.net('Low net of the surf sockets', ...m.low.slice(0, 2), { u: m.low[2], wide: 11.5, long: 17, bounce: 45 }); c.lane.pop(); c.out.find(q => q.nm === 'Low net of the surf sockets').color = shade(C.net, -.5);
+  m.low = [a + 49.8, 5.5, -5.4]; c.net('Low net of the surf sockets', ...m.low.slice(0, 2), { u: m.low[2], wide: 11.5, long: 17, bounce: 45, low: true });
   m.wide = c.column(m.flights[1], 1, { out: 3.1, up: 8, nm: 'Outside the third net' });
   // (Higher over its net than the other and so further back: whoever leaves the gull alone must not meet it again on his way up. The net is two metres wider for whoever cuts the corner. No fruit
   // leads there: it is a thing to be seen, and not where a line of fruit sends somebody who has not looked.)

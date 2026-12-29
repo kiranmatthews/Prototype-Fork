@@ -2,7 +2,7 @@
 // camera looks straight down on him, and time enough to choose. Every flight has one thing to decide, and all of it can be seen from the net before:
 // a column to fall down through, something that hovers beside the line, a column with a Nitro behind it, one of two columns, and
 // then nothing at all. Whoever only holds forward and keeps to the nets meets none of it.
-import { Body, BOX, C, rad, shade, smooth } from '../course.mjs';
+import { Body, BOX, C, rad, smooth } from '../course.mjs';
 import { level, next, slideAt, start } from '../path.mjs';
 
 export const id = 'fingers';
@@ -29,7 +29,7 @@ export function build(c) {
   m.far = c.column(f[3], 1, { out: 4.3, up: 8, kinds: ['wood', 'life', 'wood'], nm: 'Right of the fifth needle' });
   // Whoever misses the third needle or the fourth to the left, or falls short of the fourth, is brought back once: a long net strung low between them over the
   // water, in a darker frame, because it is not the way. Nothing hangs over it, so the throw out of it goes clear, and it is strong enough from either end.
-  m.low = [a + 82, 8, -4.1]; c.net('Storm net', ...m.low.slice(0, 2), { u: m.low[2], wide: 10, long: 27, bounce: 54, stalk: false }); c.lane.pop(); c.out.find(q => q.nm === 'Storm net').color = shade(C.net, -.5);
+  m.low = [a + 82, 8, -4.1]; c.net('Storm net', ...m.low.slice(0, 2), { u: m.low[2], wide: 10, long: 27, bounce: 54, stalk: false, low: true });
   for (const s of [a + 70, a + 94]) for (const u of [-8.4, .2]) needle(c, 'Post of the storm net', s, u, 8.2, .3);
 
   c.deck('Storm terrace', m.land, slide, 14, high); c.pile(a + 141, .8, high, 3, 'Storm terrace'); c.lip(slide, 12.5, high);

@@ -4,7 +4,7 @@
 import { Body, C, range, shade, smooth } from '../course.mjs';
 import { level, next, slideAt, start } from '../path.mjs';
 import { hash } from '../../ripcord-river-greybox/kit.mjs';
-import { ahead, landed, thrown, under } from './16-rigging.mjs';
+import { ahead, thrown, under } from './16-rigging.mjs';
 
 export const id = 'crown';
 export function build(c) {
@@ -24,7 +24,7 @@ export function build(c) {
   c.goldCable('First crown cable', range(...m.first, 2.5).map(s => [s, m.u1(s), m.y1(s)])); for (const s of m.first) c.lane.push([s, m.y1(s)]);
   for (const s of [63.3, 75.4, 81.2]) c.box(a + s, m.u1(a + s), m.y1(a + s), 'wood', 'On the first cable');
   m.beside = [a + 78.3, a + 84]; for (const s of m.beside) c.box(s, m.u1(s) + 1.75, m.y1(s) + .2, 'wood', 'Beside the first cable'); // (a Spin's reach to the right, between the beats: his body goes past them. Nothing hangs about 70, on the cable or beside it: that is where the board comes down)
-  for (const [i, from, to, bounce] of [[1, 53, 69.6, 39], [2, 69.6, 89, 46.5]]) { c.net(`Net under the first cable ${i}`, a + (from + to) / 2, 23, { u: -2.6, wide: 12, long: to - from, bounce }); c.lane.pop(); }
+  for (const [i, from, to, bounce] of [[1, 53, 69.6, 39], [2, 69.6, 89, 46.5]]) { c.net(`Net under the first cable ${i}`, a + (from + to) / 2, 23, { u: -2.6, wide: 12, long: to - from, bounce, low: true }); }
   m.low1 = [a + 62, a + 78.5];
 
   c.net('Hanging net', m.hang, 39, { u: -4.8, wide: 10, long: 12, bounce: 39 });
@@ -36,7 +36,7 @@ export function build(c) {
   c.box(m.nitro, 0, m.y2(m.nitro) - .7, 'nitro', 'Green box on the cable'); c.fruitLine([-3.4, -1.7, 0, 1.7, 3.4].map(d => [m.nitro + d, 0, m.y2(m.nitro) + 1.2 - d * d * .12]), 'Over the green box');
   for (const [q, l] of [[-5.2, .3], [-4.2, .3], [-3.2, .8]]) c.sleeve('Jump here', [q, q + l].map(d => [m.nitro + d, 0, m.y2(m.nitro + d)]), { r: .24, colour: C.red });
   c.box(m.nitro + .4, 0, m.y2(m.nitro) + 4.3, 'wood', 'High over the green box'); // (for Jump held down before the hop: 2.3 m high instead of 1.2)
-  for (const [i, from, to, bounce, u, wide] of [[3, 106, 124.4, 39, -2.6, 13], [4, 124.4, 147, 53, 0, 15]]) { c.net(`Net under the second cable ${i}`, a + (from + to) / 2, 21, { u, wide, long: to - from, bounce }); c.lane.pop(); }
+  for (const [i, from, to, bounce, u, wide] of [[3, 106, 124.4, 39, -2.6, 13], [4, 124.4, 147, 53, 0, 15]]) { c.net(`Net under the second cable ${i}`, a + (from + to) / 2, 21, { u, wide, long: to - from, bounce, low: true }); }
   m.low2 = [a + 116.5, a + 133];
 
   c.deck('Crown terrace', m.land, slide, 15, 36);

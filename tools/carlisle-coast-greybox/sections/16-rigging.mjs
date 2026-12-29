@@ -25,7 +25,7 @@ export function build(c) {
 
   // The low road, end to end under the cable, and far enough on to catch whoever falls off it at speed. Nobody who is thrown from it touches the boxes above: a bounce of
   // 39 rises 23 m.
-  for (const [i, from, to, bounce] of [[1, 29, 45, 39], [2, 45, 67.6, 54]]) { c.net(`Low net ${i}`, a + (from + to) / 2, 8, { wide: 12, long: to - from, bounce }); c.lane.pop(); }
+  for (const [i, from, to, bounce] of [[1, 29, 45, 39], [2, 45, 67.6, 54]]) { c.net(`Low net ${i}`, a + (from + to) / 2, 8, { wide: 12, long: to - from, bounce, low: true }); }
   m.low = [a + 36.5, a + 53];
 
   // The net that travels: it swings further out than half its width, eight seconds there and back. He sees it for the whole ride. Off the cable's end he flies straight on and
