@@ -22216,6 +22216,55 @@ reserve and returned the rider to the checkpoint already rolling. The board
 stopped past the finish with no console errors. The Slipstream, Low Road
 and level checks, production build and release size check passed.
 
+## 2026-12-29 — The Merchant Wreck (Grey Box), through the sea tunnel
+
+**27 min 27 s from the new replay to a playable crossing on both lines.**
+The first run reached the finish 29 min 53 s after the brief. The
+drawing and the two routes belong to the independent greybox. The net
+control and opaque rendering changes apply throughout the game.
+
+The far side of the plunge pool net is almost due screen right. The old
+jump took Right along the yard instead. I ran each release from its
+own recorded approach. At 2:55.90, 3:05.57 and 3:18.50 the feet cleared
+the yard and the board landed on the far side 39, 39 and 33 ticks later.
+At 2:49.45 the rider was 2.95 m below the timber. Right came one tick
+late. He caught a higher hold, centred the stick three ticks before the
+second release and made the deck. The input window is 80 ms. A deliberate
+turn away cancels the stored aim. Old takes keep their recorded rules.
+New takes use ladder rules 5 and the same board rules 7.
+
+Removed the foreground window from `799978a90`, including its hooks into
+the renderer and block batches. An opaque deck can batch with the blocks
+around it again. The run over the pool and the climbs on the wreck keep
+the rider visible without a material change.
+
+The limestone now encloses the bend. The last arch frames the bow while
+the floor goes from cold rock to sand. Follow the yard up to the black
+sail, then look through the two headsails as they open. A spar hauls a deck across
+the water into the second landing. The red cloth and all four slings travel with
+the wood. The trigger is upstream of the first jump so there is time
+to see it settle and commit to the next one.
+
+The plunge pool test landed 39 releases on foot and 39 mounted, plus a
+two-jump recovery each way. At the reef, 27 lines through the three
+cases and 27 around them all reached the boarding net. The deck was
+solid at least 105 ticks before contact on the left and 84 on the right.
+The recovery run missed once from the start and once from each bell.
+It finished with the crystal and all 152 crates. After the reef restart,
+the landing was in place for 91 ticks before the board touched down.
+
+The keyboard route now holds Right through the pool jump. It reached
+the gate in 3:46.02 with five swings, six grinds and five transfers.
+The ship took all 34 approaches across 17 lanes and two phases of the
+moving shrouds. The first 10,167 and 10,554 physics steps of the two
+browser comparisons matched the recorded positions exactly before
+the new net rules took over at each release.
+
+From the pool to the boarding net, the tunnel walls, sails and slings
+left the rider's feet, chest and head in view at all 946 camera samples.
+On the high route the bow came into view 4.17 seconds before the black
+sail. The swinging deck settled 1.30 seconds before the board landed.
+
 ## 2026-12-29 — Deadwater Park (Grey Box), Splashdown and the rail switches
 
 **60 minutes 54 seconds from request to the first full keyboard gate run**

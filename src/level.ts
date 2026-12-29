@@ -203,7 +203,6 @@ import {
   beachfrontPointAtDistance,
 } from "./beachfrontCourse";
 import { Ladder, LADDER, RIGGING } from "./ladder";
-import { LadderSightline } from "./ladderSightline";
 import { PickupLift } from "./pickupLift";
 import { BraidedRope, ropeLocalPoint, drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity, closestRopeDistance, type FlexibleRopeState } from "./ropeGeometry";
 import {RopeBridges,type RopeBridgeSpan,type BridgeAnchors} from './ropeBridges';
@@ -5175,7 +5174,6 @@ export class Level {
   private blockworksAssets: BlockworksAssetKit | null = null;
   private blockworksMattes: BlockworksMattes | null = null;
   readonly ladders: Ladder[] = [];
-  ladderSightline?: LadderSightline;
   ropeSwings: RopeSwing[] = [];
   /** The chains of the swinging balls, as lines to catch and hold (see ChainGrab). */
   chainGrabs: ChainGrab[] = [];
@@ -6479,9 +6477,6 @@ export class Level {
     // per pickup; pickups spawned later stay native.
     if (!EDITOR_BUILD)
       this.pickupVisualBatch = new PickupVisualBatch(this.root, this.pickups);
-    if (this.ladders.length && this.builtFromData)
-      this.ladderSightline = new LadderSightline(this.ladders, this.root.children,
-        this.builtFromData.components, this.pickupVisualBatch?.root);
     // Only the original plate should be registered for ground or side hits.
     if (!EDITOR_BUILD) for (const { mesh } of this.movers) {
       if (mesh.userData.pickupLift) this.pickupLifts.push(new PickupLift(mesh));
@@ -6500,8 +6495,7 @@ export class Level {
     // A large grey box is a thousand flat-coloured blocks. One that asks for it has
     // them drawn by the cell; they stay in place for everything that reads them.
     if (!EDITOR_BUILD && this.builtFromData?.batchedBlocks)
-      this.plainBlockBatch = new PlainBlockBatch(this.root, this.builtFromData.components,
-        (block) => this.ladderSightline?.covers(block) === true);
+      this.plainBlockBatch = new PlainBlockBatch(this.root, this.builtFromData.components);
     // Every collider and grind edge was built in its authored place. Only now
     // may the bodies that arrive later step out to where they wait.
     this.resetSetPieces(true);
@@ -10221,7 +10215,6 @@ export class Level {
     };
     this.replacedSurfaceMaterials.forEach(disposeMat);
     this.replacedSurfaceMaterials.length = 0;
-    this.ladderSightline?.dispose();
     for (const ladder of this.ladders) ladder.dispose();
     // Both states own programs once prepared or used, even when only one is
     // attached to the scene. The shared disposal set prevents double release.

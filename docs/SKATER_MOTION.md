@@ -113,4 +113,4 @@ Use the [Unreal handover](UNREAL_LADDER_HANDOVER.md) for scene units, input play
 - `npm run check:goo` exercises the walk cycle and both surface crossings.
 - `npm run check:crate-types` covers material decisions, shoe and truck clearance, the carried board and the transition to ragdoll.
 - `node tools/test-pit-fall.mjs` checks the pit fall.
-- `npm run check:rope` checks the ladders and rigging, including the approach, moving contacts, spin, charged jumps, board clearance and camera sightlines.
+- `npm run check:rope` checks the ladders and rigging, including the approach, moving contacts, spin, charged jumps and board clearance.

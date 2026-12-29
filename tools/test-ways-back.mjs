@@ -138,7 +138,7 @@ await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST, TU
       { t: 'platform', p: out.clone().multiplyScalar(-5.21).setY(top - .25).toArray(), s: [14, .5, 10], yaw },
     ], null);
     const net = level.ladders[0];
-    function spring(board, depth, held, x, y) {
+    function spring(board, depth, held, x, y, load = {y:1}) {
       const from = net.feet(top - Math.max(1.55, depth), new THREE.Vector3());
       start(level, from.z, { board, x: from.x, y: from.y });
       level.syncLadders();
@@ -148,7 +148,7 @@ await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST, TU
       for (let i = 0; i < 22; i++) step(level);
       assert.equal(p.ladderGrip?.board, board, 'caught the web in the incoming mode');
       for (let i = 0; i < 90 && p.pos.y < top - depth - .01; i++) step(level, { y: 1 });
-      for (let i = 0; i < held; i++) step(level, { jump: true, y: 1 });
+      for (let i = 0; i < held; i++) step(level, { jump: true, ...load });
       step(level, { x, y });
       assert.equal(p.state, 'air');
       assert.equal(p.freeSkate, board);
@@ -171,10 +171,19 @@ await withSkateRuntime(async ({ THREE, Level, player: p, level: stock, CONST, TU
           'land beyond the lip in the incoming mode ' + tag + ' ' + p.state + ' ' + p.pos.toArray());
         vaults++;
       }
+      const toward = {x:-Math.sign(yaw)};
+      if(Math.abs(yaw)>45) {
+        spring(board, 1.77, 24, toward.x, 0, toward);
+        for(let i=0; i<60 && p.state==='air'; i++) step(level,toward);
+        assert.ok(p.grounded && p.freeSkate===board && p.pos.dot(out)<-.45,
+          'screen horizontal clears the angled net at '+yaw);
+        vaults++;
+      }
       spring(board, 3.4, 5, 0, 1);
       for (let i = 0; i < 60 && p.state === 'air'; i++) step(level, { y: 1 });
       assert.ok(p.heldLadder === net && p.ladderGrip.board === board && p.pos.y > top - 3.4, 'a low jump regains a higher hold');
-      spring(board, 1.48, 9, 0, -1);
+      // A deliberate reversal at release must beat any buffered aim.
+      spring(board, 1.48, 9, 0, -1, toward);
       for (let i = 0; i < 15; i++) step(level, { y: -1 });
       assert.ok(p.state === 'air' && p.pos.dot(out) > 1, 'pulling back still jumps away');
     }
