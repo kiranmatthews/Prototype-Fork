@@ -22631,3 +22631,43 @@ The first rows of trees and brush now follow the same blend into the
 hillside as the road shoulders. A ground check under all 1,359 firs
 confirmed that every trunk meets the bank. The level checks, both
 Slipstream runs, production build and release size check passed.
+
+## 2026-12-29 — Dusty Road and The Skystream, downhill board controls
+
+The first locally playable production build was ready at 10:19 UTC,
+about 29 minutes after the request at 09:50 UTC.
+
+Dusty Road starts facing right on a high mesa. Six linked halfpipes lead
+through two spine transfers and a long wash with an optional high grind.
+The timber bend takes both routes into the original canyon descent.
+In Chromium at MAX, the high line crossed both trail jumps, banked all
+17 checkpoints and collected the crystal in 4:03.2 without a death.
+The low line reached the gate in 4:02.8 in the course test. Separate
+approaches reached all 180 supplies and the Cactus Cache entrance.
+A timed ride from the clock on the back of the start deck took 3:12.48
+with the numbered boxes, inside the unchanged 3:30 gold target.
+
+The camera moves inside the paired supply stacks as the rider passes.
+No stack obscured the rider on any of the 13,197 downhill frames in
+the direct run. The jump camera also keeps the rider in shot where the
+first boardwalk crests above the landing.
+
+Both descents use the [Low Road controls](LOW_ROAD.md) for tucks, turns,
+powerslides and manuals. The camera and edge checks follow the local
+road width. A shallow tumble can leave the rider on foot. A deep fall
+fades and restarts the board at the last downhill checkpoint at 14 m/s.
+A fall with one Classic reserve left a playable attempt at zero. The next
+fatal fall ended the game.
+
+The Skystream keeps its gravity dive and three rings. The course test
+and the MAX browser run each took 3:24.1, cleared four jumps and
+collected all 60 boxes and seven checkpoints without a death. The
+camera kept the rider in frame for all 12,246 steps, including the
+dive and the rings. Each of the four optional fruit trails follows a
+measured ollie to a lower ribbon. The camera and steering pick up
+the new road on landing. A separate time trial with all 60 numbered
+boxes finished in 2:40.58 against the unchanged 3:00 gold target.
+
+Both finish lines span the road. A chequered stripe follows the
+sandstone and a half-ring frames the last cloud court. The rider can
+slide to a stop without crossing through a raised warp pad.
