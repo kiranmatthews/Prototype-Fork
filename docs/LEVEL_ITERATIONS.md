@@ -22960,3 +22960,53 @@ The browser checks used Chromium at MAX/native, 1440 × 900, with
 software rendering. The route times come from simulated inputs at
 60 updates per second. A human playtest is still useful for judging
 how easily a player spots the high route from the shore.
+
+## 2026-12-29 — The Slipstream, the second spiral and the seven jumps
+
+**26 minutes from the request at 19:56 UTC to the first continuous
+gold run at 20:22 UTC.**
+
+The descent keeps the original three acts in plan and puts the extra
+spiral back between the landing turn and the crescendo. It crosses its
+return tunnel with 53 m of clearance. The first loop has 29 m. The
+finish sits 28 m farther along the same straight so the board has room
+to touch down, line up with the box gem and cross the gate.
+
+The dirt road drops 489 m in 3.51 km. The steepest pitch is 70% down
+and the steepest takeoff is 55% up. The outer edges of the turns curl
+up to form banks. All seven chasms cut through both the road and its
+shoulders. The first jump is 19 m, followed by 31, 25, 29, 45, 32 and
+24 m. The fruit follows the flight. Speed comes from the rider and the
+slope, with the same board physics and manual controls as before.
+
+Falling cedars leave an open line around the broken ends. A rock seam
+drops from the tunnel roof in three beats. A boulder races the rider
+down the rapids and sails off the lip. Five sections of the sluice
+collapse in sequence. At Great Falls a rockfall follows the waterfall
+and breaks a spur below the rider. The second spiral sends a boulder
+through a slab on the way out. The course keeps the Low Road rock
+spills and carts, the two cedar grinds and the crystal above the river.
+The shoulders are bare of road furniture.
+
+Slipstream opts into the existing camera pitch correction for launches.
+On the steepest crests the camera looked at the far bank while the
+rider was still rising. The correction holds the head and board inside
+the frame without changing the eye, field of view or steering direction.
+
+The input-only time trial clocked 157.43 s against 160 s for gold.
+The collection run took 176.48 s with 18 checkpoints, all 62 boxes,
+the high cedar crystal and the box gem. Both cleared all seven jumps
+without a death or traffic hit. Each deliberately short landing cost
+one life and returned the board to its preceding checkpoint. Riding
+from each of those restarts cleared the gap with the whole pose in frame.
+The checks also cover 443 points along the old route and restored loop,
+2,005 road and shoulder probes, both kinds of manual, powerslides,
+both finish grinds, collisions, spins and fatal edges.
+
+A separate scan at half-metre intervals along the centre, both lanes
+and both grind lines found no scenery in the way or ground spanning
+a jump. All 1,377 fir trunks reach the hillside. The level checks,
+Slipstream tests, production build and release size check passed.
+Chromium at MAX/native (1280 × 720, software WebGL) was used for
+the menu, keyboard and visual checks. The times above are simulated
+runs at 60 physics updates a second.
