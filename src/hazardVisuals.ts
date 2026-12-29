@@ -6,6 +6,9 @@ import {createJungleAssetScope, GREYBOX_SCENERY_COLOUR, type JungleAssetKind, ty
 
 type RoundTemplate={geometry:THREE.BufferGeometry;map:THREE.Texture|null;material:THREE.MeshStandardMaterial;eyes?:{geometry:THREE.BufferGeometry;material:THREE.Material}};
 
+/** Two above and one below, where a skull has its eyes and its nose. */
+const FINGER_HOLES=[[-.3,.2,.93],[.3,.2,.93],[0,-.3,.95]].map(([x,y,z])=>new THREE.Vector3(x,y,z).normalize());
+
 /** Cosmetic attachments only: the Level owns every motion curve and collider. */
 export class HazardVisuals {
   private assets=createJungleAssetScope();
@@ -82,12 +85,15 @@ export class HazardVisuals {
   /** A grey box may paint its stones: one flat colour, and a broad ring set askew so that every turn of the rock shows. */
   private paintedStone(look:BoulderLook):THREE.BufferGeometry {
     const geometry=createRoundBoulderGeometry(28),position=geometry.getAttribute('position'),colors=geometry.getAttribute('color');
-    const stone=new THREE.Color(look.color),band=new THREE.Color(look.band??look.color),axis=new THREE.Vector3(.42,.86,.29).normalize(),p=new THREE.Vector3(),c=new THREE.Color();
+    const stone=new THREE.Color(look.color),band=new THREE.Color(look.band??look.color),pit=new THREE.Color('#0b0912'),holes=look.face==='holes'?FINGER_HOLES:[],axis=new THREE.Vector3(.42,.86,.29).normalize(),p=new THREE.Vector3(),c=new THREE.Color();
     for(let i=0;i<position.count;i++){
       p.fromBufferAttribute(position,i).normalize();
-      c.copy(Math.abs(p.dot(axis))<.17?band:stone).multiplyScalar(1-roundBoulderSurface(p).crack*.4);
+      c.copy(Math.abs(p.dot(axis))<.17&&!holes.some(hole=>p.angleTo(hole)<.42)?band:stone).multiplyScalar(1-roundBoulderSurface(p).crack*.4);
+      // Two fingers and a thumb: pressed in, black, with a worn pale rim.
+      for(const hole of holes){const off=p.angleTo(hole);if(off<.17){c.copy(pit);position.setXYZ(i,p.x*.86,p.y*.86,p.z*.86);}else if(off<.23)c.lerp(band,.55);}
       colors.setXYZ(i,c.r,c.g,c.b);
     }
+    if(holes.length)geometry.computeVertexNormals();
     return geometry;
   }
 
@@ -97,10 +103,10 @@ export class HazardVisuals {
     const key=this.greybox&&look?JSON.stringify([look.color,look.band,look.face,look.glow]):'';
     const template=this.roundTemplates.get(key)??(async():Promise<RoundTemplate|null>=>{
       if(this.greybox){
-        const geometry=look?.face?createSkullGeometry(look):look?this.paintedStone(look):createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
+        const geometry=look?.face==='skull'?createSkullGeometry(look):look?this.paintedStone(look):createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
         let material=this.grey();
         if(look){material=this.materials.get('greybox-stone')??new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0});material.name='Painted greybox stone';this.materials.set('greybox-stone',material);}
-        const eyes=look?.face?createSkullEyes(look):undefined;if(eyes){this.ownedGeometries.add(eyes.geometry);this.ownedMaterials.add(eyes.material);}
+        const eyes=look?.face==='skull'?createSkullEyes(look):undefined;if(eyes){this.ownedGeometries.add(eyes.geometry);this.ownedMaterials.add(eyes.material);}
         return{geometry,map:null,material,eyes};
       }
       const map=await new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL+'custard-creek/sandstone-albedo.webp');

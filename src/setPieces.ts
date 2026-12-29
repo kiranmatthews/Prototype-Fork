@@ -37,6 +37,8 @@ export interface SetPieceCue {
   /** Breaks into the mesh's separate blocks, thrown at this speed in metres a second.
    * Together with `from`: once it has arrived, the next boulder to reach it breaks it. */
   burst?: number;
+  /** With `from` and `burst`: seconds it stays whole after it has arrived. Then it breaks by itself. */
+  lasts?: number;
   /** Out of sight until its cue. Defaults to true for a routed stone, false for a mesh. */
   hidden?: boolean;
   /** Out of sight once the move is over. */
@@ -76,7 +78,7 @@ export const validTurning = (value: unknown): value is Turning =>
 /** `rolling` cues belong to stones: the route is the motion. */
 export function validCue(value: unknown, rolling = false): value is SetPieceCue {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
-    !only(value, ['by', 'zone', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'burst', 'hidden', 'gone', 'quake', 'dust'])) return false;
+    !only(value, ['by', 'zone', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'burst', 'lasts', 'hidden', 'gone', 'quake', 'dust'])) return false;
   const cue = value as SetPieceCue;
   if (cue.by !== 'runner' && cue.by !== 'boulder') return false;
   if (cue.zone === undefined ? cue.by === 'runner' || cue.from !== undefined || rolling
@@ -84,10 +86,11 @@ export function validCue(value: unknown, rolling = false): value is SetPieceCue 
       cue.zone.slice(3, 6).some(size => size < 1)) return false;
   if (cue.delay !== undefined && !finite(cue.delay, 0, 30) || cue.shake !== undefined && !finite(cue.shake, 0, cue.delay ?? 0) ||
     cue.seconds !== undefined && !finite(cue.seconds, .05, 30) || cue.ease !== undefined && !EASES.includes(cue.ease) ||
+    cue.lasts !== undefined && (!finite(cue.lasts, 0, 60) || cue.from === undefined || cue.burst === undefined) ||
     cue.quake !== undefined && !finite(cue.quake, 0, 1) || cue.dust !== undefined && !finite(cue.dust, 0, 12) ||
     cue.hidden !== undefined && typeof cue.hidden !== 'boolean' || cue.gone !== undefined && typeof cue.gone !== 'boolean') return false;
   const motions = [cue.from, cue.to, cue.from ? undefined : cue.burst].filter(motion => motion !== undefined).length;
-  if (rolling) return motions === 0 && [cue.burst, cue.seconds, cue.ease, cue.gone, cue.shake].every(field => field === undefined);
+  if (rolling) return motions === 0 && [cue.burst, cue.seconds, cue.ease, cue.gone, cue.shake, cue.lasts].every(field => field === undefined);
   // A body that arrives stays: gone as well would leave a wall that nobody can see.
   if (cue.from && cue.gone) return false;
   return motions === 1 && (cue.from === undefined || validPose(cue.from)) && (cue.to === undefined || validPose(cue.to)) &&
@@ -251,7 +254,9 @@ export class SetPieces {
       if (body.phase === 'broken') { if (body.pieces) this.fly(body, dt); continue; }
       if (body.phase === 'done') {
         const ball = body.cue.from && body.cue.burst !== undefined ? this.met(body, rolling) : undefined;
-        if (ball) { this.aim(body, ball); this.shatter(body); }
+        if (body.cue.lasts !== undefined) body.time += dt;
+        if (ball) this.aim(body, ball);
+        if (ball || body.cue.lasts !== undefined && body.time >= body.cue.lasts) this.shatter(body);
         continue;
       }
       if (body.phase === 'ready') {
@@ -375,7 +380,7 @@ export class SetPieces {
       const happened = body.phase !== 'ready' || passed && body.cue.by === 'runner' || banked?.[index] === true, broken = body.phase === 'broken';
       const under = parked.some(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
       const pressed = body.cue.by === 'boulder' && (body.trigger.placed ? parked.some(ball => body.trigger.touches(ball.position, ball.radius)) : under);
-      if (pressed || happened && behind?.(at, body.cue.by, index)) { this.clear(body); if (broken || under && body.cue.from && body.cue.burst !== undefined) this.gone(body); else this.finish(body); }
+      if (pressed || happened && behind?.(at, body.cue.by, index)) { this.clear(body); if (broken || (under || body.cue.lasts !== undefined) && body.cue.from && body.cue.burst !== undefined) this.gone(body); else this.finish(body); }
       else this.rest(body);
     }
     for (const stone of this.stones) {

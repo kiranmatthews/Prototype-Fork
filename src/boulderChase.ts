@@ -19,9 +19,13 @@ export interface BoulderRelease {
   delay?:number;
   /** Camera rumble, 0 to 1, when it lands, bursts out and slams into its refuge. */
   quake?:number;
-  /** It is thrown: it leaves the hand here (its middle) and comes down at `from` so many seconds later. Until then it is
-   * out of sight. Instead of `drop` and `rolling`. */
+  /** It is thrown: it leaves the hand here (its middle) and comes down at `from` so many seconds later, which may lie
+   * a little beyond `at`. Until then it is out of sight. Instead of `drop` and `rolling`. */
   thrown?:{hand:Point;seconds:number};
+  /** Seconds after it has got stuck in its refuge until it breaks and is gone; what flies is a set piece of its own. */
+  breaks?:number;
+  /** A stone with a face: degrees it has already rolled forward where it sets out, so that it looks up where it should. */
+  roll?:number;
   /** Metres from its middle to its rim, and its paint, where this run's boulder is not like the others. */
   radius?:number;
   look?:BoulderLook;
@@ -43,9 +47,10 @@ export interface ChaseShot {
   /** Metres over the road that the lens looks at (default 1.6). */
   lift?:number;
 }
-/** Colours as #rrggbb: the stone, and one broad ring round it. With a `face` it is a skull instead: `band` paints its
- * hollows and `glow` its eyes. It sets out looking down the road, and comes to rest looking at the rider. */
-export interface BoulderLook { color:string; band?:string; face?:'skull'; glow?:string }
+/** Colours as #rrggbb: the stone, and one broad ring round it. `face: 'holes'` drills three finger holes into it, as into a
+ * bowling ball. `face: 'skull'` makes it a skull: `band` paints its hollows and `glow` its eyes. A stone with a face sets
+ * out looking down the road, and comes to rest looking at the rider. */
+export interface BoulderLook { color:string; band?:string; face?:'skull'|'holes'; glow?:string }
 export interface BoulderChaseData {
   /** One continuous camera/floor spine; shelters divide its pursuit into runs. */
   path:Point[];
@@ -111,12 +116,13 @@ function validStaging(d:BoulderChaseData,finish:number):boolean {
     if(!Array.isArray(d.releases)||d.releases.length!==rooms.length+1)return false;
     for(const [index,release]of d.releases.entries()){
       if(release===null)continue;
-      if(!isObject(release)||!onlyKeys(release,['from','at','drop','rolling','thrown','delay','quake','radius','look'])||release.thrown!==undefined&&(release.drop!==undefined||release.rolling!==undefined||
+      if(!isObject(release)||!onlyKeys(release,['from','at','drop','rolling','thrown','delay','quake','breaks','roll','radius','look'])||release.breaks!==undefined&&!inRange(release.breaks,0,60)||release.roll!==undefined&&!inRange(release.roll,-360,360)||release.thrown!==undefined&&(release.drop!==undefined||release.rolling!==undefined||
         !isObject(release.thrown)||!onlyKeys(release.thrown,['hand','seconds'])||!validPoint(release.thrown.hand)||!inRange(release.thrown.seconds,.5,8))||release.radius!==undefined&&!inRange(release.radius,MIN_BOULDER_RADIUS,MAX_BOULDER_RADIUS)||release.look!==undefined&&!validLook(release.look)||!validPoint(release.from)||!validPoint(release.at)||
         release.drop!==undefined&&!inRange(release.drop,0,90)||release.quake!==undefined&&!inRange(release.quake,0,1)||release.delay!==undefined&&!inRange(release.delay,0,10)||
         release.rolling!==undefined&&typeof release.rolling!=='boolean')return false;
       const from=at(release.from),trigger=at(release.at),end=rooms[index]?.entry??finish;
-      if(from>=trigger||trigger>=end||rooms[index]&&from>=end-(release.radius??d.radius)-.75||from<(rooms[index-1]?.entry??-.001)||trigger<(rooms[index-1]?.exit??0))return false;
+      // A thrown one may come down where the runner has just been, but never where somebody who only walks on could be.
+      if(from>=trigger+(release.thrown?9*release.thrown.seconds-4:0)||trigger>=end||rooms[index]&&from>=end-(release.radius??d.radius)-.75||from<(rooms[index-1]?.entry??-.001)||trigger<(rooms[index-1]?.exit??0))return false;
     }
   }
   if(d.shots!==undefined){
@@ -155,7 +161,7 @@ const HEX=/^#[0-9a-f]{6}$/i;
 const validLook=(look:unknown):look is BoulderLook=>!!look&&typeof look==='object'&&!Array.isArray(look)&&
   Object.keys(look).every(k=>['color','band','face','glow'].includes(k))&&HEX.test(String((look as BoulderLook).color))&&
   [(look as BoulderLook).band,(look as BoulderLook).glow].every(colour=>colour===undefined||HEX.test(String(colour)))&&
-  ((look as BoulderLook).face===undefined?(look as BoulderLook).glow===undefined:(look as BoulderLook).face==='skull');
+  ((look as BoulderLook).face==='skull'||(look as BoulderLook).glow===undefined&&((look as BoulderLook).face===undefined||(look as BoulderLook).face==='holes'));
 
 export function validBoulderChase(value:unknown):value is BoulderChaseData {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
@@ -228,6 +234,8 @@ export interface ChaseBoulder {
   hang:number;rolling:boolean;delay:number;quake:number;readonly cue:number;
   /** The hand it leaves, how long it flies, and how long it has been in the air. */
   readonly hand:THREE.Vector3|null;readonly flight:number;aloft:number;
+  /** How long it has been stuck, and after how long it breaks. */
+  stuck:number;readonly breaks:number;readonly turned:number;
   phase:BoulderPhase;drop:number;verticalSpeed:number;release:number;settle:number;reveal:number;
   jamBox:THREE.Box3;jamRotation:THREE.Quaternion;crushBox:THREE.Box3;previousPosition:THREE.Vector3;
   /** A stone with a face: how it looks down the road where it came to rest. */
@@ -295,7 +303,7 @@ export class BoulderChase {
       const staged=data.releases?.[index]??null;
       const start=staged?this.project({x:staged.from[0],z:staged.from[2]}):index?this.shelters[index-1].exit+stone.r+2:data.openingDrop?Math.max(0,this.project(spawn)-data.headStart):0;
       const cue=staged?this.project({x:staged.at[0],z:staged.at[2]}):start+6,thrown=staged?.thrown,hang=thrown?0:staged?staged.drop??(staged.rolling?0:13):index||data.openingDrop?13:0,delay=staged?staged.delay??0:index?0:.65;
-      return{stone,index,pace:data.paces?.[index]??data.speed,start,trigger:cue,cue,hang,delay,quake:staged?.quake??0,rolling:staged?.rolling===true,hand:thrown?new THREE.Vector3(...thrown.hand):null,flight:thrown?.seconds??0,aloft:0,end:index<this.shelters.length?this.shelters[index].entry-stone.r-.75:this.finish,
+      return{stone,index,pace:data.paces?.[index]??data.speed,start,trigger:cue,cue,hang,delay,quake:staged?.quake??0,rolling:staged?.rolling===true,hand:thrown?new THREE.Vector3(...thrown.hand):null,flight:thrown?.seconds??0,aloft:0,stuck:0,breaks:staged?.breaks??Infinity,turned:THREE.MathUtils.degToRad(staged?.roll??0),end:index<this.shelters.length?this.shelters[index].entry-stone.r-.75:this.finish,
         progress:start,speed:0,phase:'waiting',drop:hang,verticalSpeed:0,release:delay,settle:0,reveal:0,
         jamBox:new THREE.Box3(),jamRotation:new THREE.Quaternion(),crushBox:new THREE.Box3(),previousPosition:new THREE.Vector3(),
         faced:(staged?.look??data.look)?.face!==undefined,restRotation:new THREE.Quaternion()};
@@ -439,8 +447,9 @@ export class BoulderChase {
       (a.phase==='dropping'&&this.flies(a)||Math.abs(a.progress-this.playerProgress)<(this.data.drawDistance??160));
   }
   /** Upright, and looking down the road from this station: +Z of the stone is its face. */
-  private faceRoad(s:number,out:THREE.Quaternion):void {
+  private faceRoad(s:number,out:THREE.Quaternion,rolled=0):void {
     this.tangentBoulder(s,this.direction);out.setFromAxisAngle(this.axis.set(0,1,0),Math.atan2(this.direction.x,this.direction.z));
+    if(rolled)out.premultiply(this.turn.setFromAxisAngle(this.axis.set(this.direction.z,0,-this.direction.x),rolled));
   }
   private place(a:ChaseBoulder):void {
     this.sampleBoulder(a.progress,a.stone.mesh.position).y+=a.stone.r+a.drop;
@@ -488,9 +497,9 @@ export class BoulderChase {
     this.events.length=0;this.playerProgress=this.project(spawn);this.stage=this.shelters.filter(r=>this.playerProgress>=r.entry).length;
     for(const fork of this.forks){fork.choice=-1;fork.locked=false;}this.chooseForks(spawn);
     for(const a of this.actors){
-      a.progress=a.start;a.speed=0;a.aloft=0;a.drop=a.hang;a.verticalSpeed=0;a.release=a.delay;a.reveal=0;a.settle=0;
-      a.phase='waiting';a.stone.box.makeEmpty();a.crushBox.makeEmpty();a.jamBox.makeEmpty();if(a.faced)this.faceRoad(a.start,a.stone.mesh.quaternion);else a.stone.mesh.quaternion.identity();a.stone.speed=0;
-      if(a.index<this.stage){a.progress=a.end;this.jam(a,false);}
+      a.progress=a.start;a.speed=0;a.aloft=a.stuck=0;a.drop=a.hang;a.verticalSpeed=0;a.release=a.delay;a.reveal=0;a.settle=0;
+      a.phase='waiting';a.stone.box.makeEmpty();a.crushBox.makeEmpty();a.jamBox.makeEmpty();if(a.faced)this.faceRoad(a.start,a.stone.mesh.quaternion,a.turned);else a.stone.mesh.quaternion.identity();a.stone.speed=0;
+      if(a.index<this.stage){a.progress=a.end;this.jam(a,false);if(a.breaks<Infinity){a.phase='gone';a.jamBox.makeEmpty();}}
       else if(a.index===this.stage&&!this.sheltered&&!(this.data.releases?.[a.index]&&this.playerProgress<a.cue)){
         a.progress=Math.min(a.end,Math.max(a.start,this.playerProgress-this.data.headStart));a.trigger=this.playerProgress+5;a.drop=!a.index&&this.data.openingDrop&&this.playerProgress<=a.start+this.data.headStart+1?13:0;a.release=.65;
         if(this.playerProgress>this.finish+1)a.phase='gone';
@@ -535,6 +544,7 @@ export class BoulderChase {
         if(a.drop===0){a.phase='chasing';a.speed=a.pace;a.stone.speed=a.speed;a.reveal=1.2;this.events.push({kind:'land',actor:a});}continue;
       }
       if(a.phase==='jammed'){
+        a.stuck+=dt;if(a.stuck>=a.breaks){a.phase='gone';a.jamBox.makeEmpty();mesh.visible=false;continue;}
         a.settle=Math.min(.65,a.settle+dt);this.place(a);
         mesh.quaternion.copy(a.jamRotation);if(a.faced)mesh.quaternion.slerp(a.restRotation,smooth(a.settle/.5));
         if(a.settle<.65){
