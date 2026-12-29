@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import type { WipeoutCause } from '../character/wipeoutPolicy';
 import type { Checkpoint, CustomLevelData, Level } from '../level';
 import { TITAN_DECK_Y, TITAN_END_X, TITAN_LIP_X, TITAN_STAGE } from '../levels/caldera-vert';
-import { LukeActing } from './lukeActing';
+import { LukeActing, LUKE_LAUGH_TIME, SLAP_DELAY } from './lukeActing';
+import { SPLASH_AT } from './lukeLagoon';
 import { LukeGust } from './lukeGust';
+import { LukeSlap } from './lukeSlap';
 import { colossusVoice as voice } from './calderaVoice';
 import { sfx } from '../audio';
 import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
@@ -23,7 +25,7 @@ import { StageFrame, placeOnStage, type StagePose, type Vec2 } from './titanStag
 // measured from the stage's own motion, so every round's stage behaves the way it is drawn.
 //
 // Through the three rounds his one weak point is the back of his hand. Each opening is a hand left lying flat
-// on a deck, lit green under a hovering sight: stand on it or slam onto it. Nothing else of him can be
+// on a deck under a hovering green sight: stand on it or slam onto it. Nothing else of him can be
 // struck, until the finale, where his own rocks, spun back into his mouth, take his last point.
 //
 // Round 1, THE SEE-SAW. The stage rocks on a pillar. He slaps the deck you are on: the far end kicks up
@@ -118,8 +120,13 @@ const FLAT_SLAM = flatShape(shape => { shape.thumb = .75; shape.curl.thumb = [.4
 /** Pressed flat on a deck: the fingers hooked down over its front edge, the thumb tucked under the palm. Laid
  * straight out they stood ten metres out of the deck toward the lens. */
 const FLAT_HOLD = flatShape(shape => {
-  shape.spread = .3; shape.cup = 0; shape.thumb = .95; shape.curl.thumb = [.65, .85, .8];
-  for (const digit of ['index', 'middle', 'ring', 'pinky'] as const) shape.curl[digit] = [.85, .15, .05];
+  // The long fingers hang over the edge. The two outer pads curl
+  // under it, staggered, without moving the load-bearing palm.
+  shape.spread = .116; shape.cup = .142; shape.thumb = .95; shape.curl.thumb = [.65, .85, .8];
+  shape.curl.index = [.747, .275, .14];
+  shape.curl.middle = [.856, .193, .095];
+  shape.curl.ring = [.784, .416, .267];
+  shape.curl.pinky = [.679, .611, .417];
 });
 /** Closing on nothing as a grab lands, the thumb kept in as it is pressed flat: the claw's own thumb reached over the
  * coping into the pipe's wall. */
@@ -185,7 +192,7 @@ const DROP_CORNER_X = END, DROP_CORNER_Y = -TITAN_STAGE.keel;
 /** The west grip, which the stage hangs from once the east hand has let go (level). */
 const _DROP_PIVOT: Vec2 = { x: -GRIP_X, y: GRIP_Y };
 /** From the stage at rest to the results (s): the beat. */
-const DROP_BEAT = 2.75;
+const DROP_BEAT = 5.7;
 /** The lens on a stage in flight: quicker, and led by the stage's own speed so it never trails it. */
 const FLY_RESPONSE = 5, FLY_TALL = 40;
 // Between rounds: the brood. Each wave's size and pace (the second of each pair quicker), and how long a wave
@@ -322,9 +329,10 @@ export class TitanEncounter implements BossEncounter {
   readonly plate = new BossPlate({ id: 'luke' });
   readonly ready: Promise<void>;
   readonly pipePose = new TitanPipePose();
-  readonly deathWatch = 3.65;
+  readonly deathWatch = LUKE_LAUGH_TIME;
   readonly maxHealth = MAX_HEALTH;
   health = MAX_HEALTH;
+  get meterHealth(): number { return this.acting.shownHealth(this.health); }
   vulnerable = false;
   defeated = false;
   canFinish = false;
@@ -358,6 +366,8 @@ export class TitanEncounter implements BossEncounter {
   private roundOver = false;
   private riderDead = false;
   private lostAt = -Infinity;
+  private lostSide = 1;
+  private lostToLens = false;
   private viewport = 720;
   private bankDue = true;
   private lastPresent = 0;
@@ -441,6 +451,8 @@ export class TitanEncounter implements BossEncounter {
   private readonly marks: TitanMark[];
   // The brood, the finale's rock and the embers both throw.
   private readonly embers = new TitanEmbers();
+  private readonly crush = new LukeSlap(.993, true);
+  private crushAt = -Infinity;
   private readonly brood: TitanBrood;
   private readonly bomb: MagmaBomb;
   private bombEvent: 'landed' | 'arrived' | null = null;
@@ -501,7 +513,7 @@ export class TitanEncounter implements BossEncounter {
     this.world.add(this.arena.world, this.rig.object);
     this.brood = new TitanBrood(titanSurfaceY, this.acting, { lip: LIP, end: END });
     this.bomb = new MagmaBomb(this.embers);
-    root.add(this.world, this.arena.stage, this.brood.group, this.bomb.group, this.embers.mesh, this.gust);
+    root.add(this.world, this.arena.stage, this.brood.group, this.bomb.group, this.embers.mesh, this.gust, this.crush);
     this.marks = this.arena.marks;
     // His checkpoints are the round starts and the finale's: invisible and untouchable, banked by the fight itself.
     this.checkpoints = level.checkpoints.slice(0, 3);
@@ -584,6 +596,7 @@ export class TitanEncounter implements BossEncounter {
     if (this.bomb.state === 'held' || this.bomb.state === 'fly' || this.bomb.state === 'back')
       this.rig.trackLob(this.bomb.group.position,smooth(this.shown/.38));
     this.embers.present(alpha);
+    this.crush.presentDeck(this.time - (1-alpha)*this.stepDt - this.crushAt);
   }
 
   setViewport(height: number): void { this.viewport = height; }
@@ -618,17 +631,36 @@ export class TitanEncounter implements BossEncounter {
     const nose = this.rig.nose;
     const focus = placeOnStage(pose,nose.x,nose.y,_q2);
     const aperture = Math.max(.3,aspect);
+    // A phone has much more headroom. Let the face fill the space
+    // between moves while the riding shot still shows both lips.
+    const portrait = 1-smooth((aperture-.58)/.72);
     if (this.riderDead && !this.defeated) {
       // Hold the fatal blow, then push in from the player's end of the
       // stage. Ease the response from zero so a death during a close-up
       // carries on from that shot. A lens impact keeps its own camera.
-      const follow = smoother((this.time-this.lostAt-.18)/.83);
-      const span = Math.max(20.6,26.8/aperture);
-      const lens = 27.3;
-      const distance = span*.5/Math.tan(lens*Math.PI/360);
-      target.set(focus.x*.72,focus.y-1.38,-1.65);
-      eye.set(target.x+clamp(this.riderPos.x*.44,-5,5),target.y-4.6,target.z+distance);
-      return { fov: lens, response: 3.68*follow, near: 4.25 };
+      const age = this.time-this.lostAt;
+      if (this.lostToLens) {
+        // Stay locked for the flight, the splat and the full slide down
+        // the glass. Then find his grin beside the centre of the crack.
+        const reveal = smooth((age-3.02)/1.21);
+        const wall = smooth((aperture-.79)/.93);
+        const span = Math.max(17.84,24.5/aperture);
+        const lens = 28.2, side = this.lostSide;
+        const depth = span*.5/Math.tan(lens*Math.PI/360);
+        target.set(focus.x+side*7.18*wall,focus.y-2.18-3.97*(1-wall),-2.117);
+        eye.set(target.x-side*wall*(7.62-5.41*reveal),target.y-3.18,target.z+depth);
+        return { fov: lens, response: 3.17*reveal, near: 4.25 };
+      }
+      const follow = smoother((age-.16)/.756);
+      const arc = smoother((age-.56)/3.97), punchIn = smooth((age-.7)/1.96);
+      const release = smoother((age-4.32)/1.13);
+      const side = this.lostSide;
+      const span = Math.max(20.4-5.5*punchIn+2.5*release,(27-5.8*punchIn+3*release-3.87*portrait)/aperture);
+      const lens = 26+4*punchIn;
+      const depth = span*.5/Math.tan(lens*Math.PI/360);
+      target.set(focus.x*.91,focus.y-.72+1.05*arc,-3.59);
+      eye.set(target.x+side*(8.7-15.2*arc),target.y-7.32+5.9*arc,target.z+depth);
+      return { fov: lens, response: 3.87*follow, near: 4.25 };
     }
     const push = (k: number, x: number, y: number, z: number, high: number, width: number,
       lens: number, slide: number, tilt: number): EncounterShot => {
@@ -668,6 +700,58 @@ export class TitanEncounter implements BossEncounter {
       return push(easeOut,x,y,-.83-4.17*hero,21.7-3.48*hero,reveal,
         25.8+5.6*hero,-9.3+11.67*arc,-5.77-3.84*hero);
     }
+    // Ride the ricochet off the deck into his cheek. Track the hand's
+    // side of the face until impact, then look across to the recoil.
+    // The shorter grab recovery has to clear before the next finger flick.
+    const { slap, hand, recovery } = this.acting.reaction;
+    const age = slap+SLAP_DELAY;
+    const grab = recovery !== 'free';
+    if (age >= 0 && age < (grab ? .907 : 1.35) && (grab || m.kind === 'hammer' || m.kind === 'toss')) {
+      const side = sideSign(hand);
+      // A grab lifts the deck to eye level. Come over the knuckles
+      // here so the skater drops below them rather than riding a finger
+      // across the screen. Ease back into the warning for the flick.
+      const end = grab ? .907 : m.kind === 'hammer' ? 1.02 : 1.35;
+      const carry = recovery === 'carry';
+      const hold = carry ? .451 : grab ? .408 : .493;
+      const k = smooth(age/.354)*(1-smoother((age-hold)/(end-hold)));
+      const pan = smoother((age-.207)/.57);
+      const lower = smooth((age-.536)/.246);
+      const y = focus.y-(grab ? .835 : 1.77)-1.95*lower;
+      // On the last grab, come further over the hand and look
+      // back towards the lip he's about to pick up.
+      const slide = carry ? 3.41+7.06*pan : 8.71-7.89*pan;
+      const tilt = carry ? 26.35 : grab ? 21.4 : m.kind === 'toss' ? .83 : -6.84;
+      return push(k,focus.x+side*(4.5-5.35*pan),y,grab ? -5.39 : -2.21,
+        carry ? 18.12 : 18.8,28.2-11.05*portrait,28.1,side*slide,tilt);
+    }
+    if (m.kind === 'tear' || m.kind === 'shift') {
+      // Approach the hand closing on the lip, dip below it for the
+      // break and rise with the pipe to reveal both ends again.
+      const tear = m.kind === 'tear';
+      const side = tear ? -1 : 1;
+      const rise = smoother((t-1.16)/(tear ? 2.1 : 1.425));
+      const k = smooth(t/.806)*(1-smoother((t-(tear ? 2.563 : 1.831))/1.05));
+      const grip = placeOnStage(pose,side*GRIP_X,GRIP_Y,_f2);
+      const x = THREE.MathUtils.lerp(grip.x*.72,focus.x*.69,rise);
+      const y = THREE.MathUtils.lerp(grip.y+(tear ? 7.97 : 6.934),focus.y-3.52,rise);
+      return push(k,x,y,-1.34,22.91+2.1*rise,33.57+4.1*rise-6.3*portrait,30.4,
+        side*(14.9-18.1*rise),-8.68+10.6*rise);
+    }
+    if (m.kind === 'heave' && t < HEAVE_DIP) {
+      // Drop into the crouch with Luke and leave time to see the launch.
+      const k = smooth(t/.55)*(1-smoother((t-.681)/.66));
+      return push(k,cx,cy-1.42,-1.53,23.4,36.6,32.3,this.heaveSide*9.12,-9.86);
+    }
+    if (m.kind === 'fury') {
+      const u = t/m.windup;
+      const arc = smoother((u-.12)/.789);
+      const k = smooth(u/.29)*(1-smoother((u-.567)/.404));
+      // His jaw lifts several metres in the roar. Widen with the
+      // inhale, keeping his eyes above the glow and the rider below it.
+      const room = smoother((u-.167)/.208);
+      return push(k,focus.x,focus.y-1.53,-2.73,17.82+5.46*room,27.3-8.3*portrait,31.5,-10.16+17.98*arc,-9.61+4.46*arc);
+    }
     if (this.wipe > -1.97 || m.kind === 'brood') {
       // A modest push during each wave. Follow the knuckles in world space,
       // so the hand crossing the face carries the lens along the same arc.
@@ -682,24 +766,47 @@ export class TitanEncounter implements BossEncounter {
       const x = cx+(trackX-cx)*cutIn*.89;
       const y = cy-1.52+cutIn*(trackY-cy+.62);
       const side = this.round === 2 ? -1 : 1;
-      return push(active,x,y,-2*cutIn,tall*.846-8.1*cutIn,40.4-9.6*cutIn,
+      return push(active,x,y,-2*cutIn,tall*.846-8.1*cutIn,40.4-(9.6+6.5*portrait)*cutIn,
         25+2.6*cutIn,(side*4.6+hand.x*.073*follow)*cutIn,1.81-5.91*cutIn);
     }
     if (m.kind === 'volley' && m.beat === 4) {
       const age = t-m.since;
       const k = smooth(age/.285)*(1-smoother((age-.41)/.862));
-      return push(k,focus.x,focus.y-.75,-1.1,23.8,30,25.4,2.66,-3.12);
+      const side = this.volleyHits === 1 ? 1 : -1;
+      return push(k,focus.x,focus.y-.84,-2.02,18.41,27.1-6.6*portrait,28.6,side*(8.21-6*smooth(age/1.17)),-6.8);
     }
-    if (m.kind === 'defeat' && t < 4.64) {
+    if (m.kind === 'defeat' && t >= 4.64) {
+      // Drop to the shelf and arc around the winner. Anchor to the
+      // stone, so a rider still pumping the walls can't tip the lens
+      // away from the face floating behind him.
+      const arc = smoother((t-4.64)/3.81);
+      const k = smoother((t-4.64)/2.25);
+      const base = _p2.y-3.5;
+      const air = smooth((rider.y-base-6.4)/12.8);
+      const x = _p2.x + (rider.x-_p2.x)*.176;
+      const y = base + 7.54 + 2.36*air;
+      const high = Math.max(20.93+2.45*air, (rider.y-y+2.48)*2.54);
+      const wide = Math.max(27.68-5.62*portrait, (Math.abs(rider.x-x)+1.41)*2.46);
+      return push(k,x,y,-1.82,high,wide,30.21,m.s*(-9.95+18.13*arc),1.87+2.76*air);
+    }
+    if (m.kind === 'defeat') {
       // See the knockout before widening to catch *both* the rider and
       // Luke falling after him, then settle at the landing for the splash.
       const wide = smoother((t-.56)/.994);
       const k = smooth(t/.347)*(1-smoother((t-3.641)/.999));
       const bottom = _p2.y-7;
       const top = Math.max(bottom+34,focus.y+10.6);
-      const y = THREE.MathUtils.lerp(focus.y-.21,(bottom+top)*.5,wide);
-      const high = THREE.MathUtils.lerp(22.6,top-bottom+4,wide);
-      return push(k,focus.x*(1-wide),y,-2.37,high,33+13*wide,
+      // Give the board some space below its wheels through the first
+      // lurch, especially if the rider parried from the far lip.
+      const y = THREE.MathUtils.lerp(focus.y-1.15,(bottom+top)*.5-.715,wide);
+      const span = THREE.MathUtils.lerp(22.6,top-bottom+4,wide);
+      // The last return can come from the floor or either lip. Open
+      // the frame downwards if the rider starts low on the falling side.
+      const room = Math.max(0,y-rider.y-span*.342)*(1-smoother((t-1.576)/.49));
+      const x = focus.x*(1-wide);
+      const crop = Math.max(0,Math.min(9.63,36-2.54*(Math.abs(rider.x-x)+1.34)));
+      const width = 36+10*wide-portrait*crop*(1-wide);
+      return push(k,x,y-.63*room,-2.37,span+room,width,
         27.6,-3.62+7.37*wide,-3.16+6.817*wide);
     }
     return { fov, response: flying ? FLY_RESPONSE : 2.4, near: 4.25 };
@@ -754,6 +861,7 @@ export class TitanEncounter implements BossEncounter {
     this.tossY = 0; this.tossRho = 0; this.tossRate = 0; this.tossRhoRate = 0; this.breath = 0; this.breathRate = 0;
     this.window = 0; this.windowKind = null; this.vulnerable = false;
     this.brood.clear(); this.bomb.clear(); this.embers.clear(); this.bombEvent = null;
+    this.crushAt = -Infinity; this.crush.visible = false;
     this.volleyHits = 0;
     this.rig.glow.maw = 0; this.rig.glow.rage = this.finale ? .3 : 0;
     this.faceControl = 0; this.faceLean = 0; this.jawWant = 0; this.lookOn = 0; this.pitchWant = 0;
@@ -797,6 +905,7 @@ export class TitanEncounter implements BossEncounter {
     this.solidGeometry.dispose(); this.solidMaterial.dispose();
     this.acting.reset();
     this.brood.dispose(); this.bomb.dispose(); this.embers.dispose();
+    this.crush.removeFromParent(); this.crush.dispose();
     this.gust.dispose();
     this.arena.dispose();
     this.rig.dispose();
@@ -891,11 +1000,13 @@ export class TitanEncounter implements BossEncounter {
     }
   }
 
-  /** The rider is down: he laughs, once, and stops reading the deck under him. */
+  /** The rider is down. Luke laughs and stops reading the deck under him. */
   private riderDown(): void {
     if (!this.riderDead) {
       this.lostAt = this.time;
-      if (!this.defeated) this.acting.laugh(this.move.kind === 'flick');
+      this.lostSide = this.riderPos.x < 0 ? -1 : 1;
+      this.lostToLens = this.move.kind === 'flick';
+      if (!this.defeated) this.acting.laugh(this.lostToLens);
       this.vulnerable = false;
       this.rig.glow.back.l = this.rig.glow.back.r = 0;
       for (const mark of this.marks) mark.hide();
@@ -965,6 +1076,15 @@ export class TitanEncounter implements BossEncounter {
         _v.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0);
       }
       rider.kill(hazard.cause, _v);
+      const m = this.move;
+      if (!rider.alive && hazard.cause === 'crush' && (m.kind === 'hammer' || m.kind === 'grab' || m.kind === 'toss')) {
+        // His thumb can end the run before the flat of his hand comes
+        // down. Time the drawing to the palm crossing the skater's head.
+        const since = m.kind === 'toss' ? m.since : 0;
+        const toDeck = m.kind === 'grab' ? 0 : m.windup+.16+since-m.t;
+        this.crushAt = this.time + (p.y <= DECK+.6 ? clamp(toDeck-.043,0,.048) : 0);
+        this.crush.position.set(p.x,p.y+2.071,p.z);
+      }
       this.hazards.length = 0;
       return;
     }
@@ -983,10 +1103,10 @@ export class TitanEncounter implements BossEncounter {
     // The hand bucks him off, back toward the pipe: out, stomp, and home in one movement.
     this.embers.impact(p.x,b.y1,false);
     rider.rebound(-(Math.sign(p.x) || 1) * 5.5, 15);
-    this.landHit();
+    this.landHit(p.x,b.y1);
   }
 
-  private landHit(): void {
+  private landHit(x: number, y: number): void {
     const side = this.windowSide;
     this.health = Math.max(0, this.health - 1);
     this.vulnerable = false;
@@ -996,12 +1116,11 @@ export class TitanEncounter implements BossEncounter {
     // The hit pause holds the body, but the lens still advances. Keep
     // the board and the expression readable through that first kick.
     this.shake = Math.max(this.shake, .5);
-    this.rig.flinch(1);
-    this.rig.glow.flash = 1;
     this.rig.glow.back[side] = 0;
     this.rig.impact(side, 1);
     voice.stung();
-    this.acting.hurt();
+    this.acting.pop(side, this.move.kind !== 'grab' ? 'free' :
+      this.health > ROUND_HEALTH[2] ? 'flick' : 'carry', x, y);
     this.flatFor(side).park();
     this.move.stung = true; // the hand is snatched away
     this.loiter = 0; // (the hand is what he was out on the deck for)
@@ -1027,7 +1146,14 @@ export class TitanEncounter implements BossEncounter {
 
   update(dt: number): void {
     this.time += dt;
-    this.acting.update(dt);
+    const cheek = this.acting.update(dt);
+    if (cheek) {
+      this.rig.impact(cheek,.78);
+      this.rig.flinch(1);
+      this.shake = Math.max(this.shake,.462);
+      this.hitStop = .081;
+      voice.slap();
+    }
     this.stepDt = dt;
     this.shake = Math.max(0, this.shake - dt * 1.5);
     this.hazards.length = 0;
@@ -1604,6 +1730,8 @@ export class TitanEncounter implements BossEncounter {
     const hand = this.intents[side];
     this.flatIntent(hand, s * PRONE_X, PALM_Y, FLAT_HOLD);
     hand.pin = true; hand.fingerFollow = 6;
+    hand.shape.thumb = .847;
+    hand.shape.curl.thumb[0] = .563;
     // Stuck, it strains to come free: the fingers hooked over the deck's edge claw at its face, one after
     // another (the knuckle opens as the tip curls, so the claw stays in front of the face).
     DIGITS.forEach((digit, i) => {
@@ -2629,6 +2757,7 @@ export class TitanEncounter implements BossEncounter {
    * other go to his face, and the stage drops onto the rock shelf below (stepDrop) and settles there. He reels and
    * topples back into the abyss. A beat after the stage comes to rest, with the rider on his feet, the results. */
   private stepDefeat(m: Move): void {
+    if (m.last === 0) m.s = this.riderPos.x < 0 ? -1 : 1;
     this.windowKind = null;
     this.rig.glow.maw = 1-smooth((m.t-.217)/1.08);
     this.rig.glow.rage = 1-smooth((m.t-.414)/1.75);
@@ -2678,11 +2807,23 @@ export class TitanEncounter implements BossEncounter {
       }
       this.bodyForce.set(0, -2.4 - f * f * 10, -4.8 - f * 7); this.bodyForced = true;
       this.pitchWant = -.4;
+      if (m.t > SPLASH_AT) {
+        // The water catches his weight. A delayed second crest tips
+        // his chin back up, then he drifts as the spray falls away.
+        const u = m.t-SPLASH_AT;
+        const rise = smooth(u/.64), wave = Math.sin(u*4.29-.49)*Math.exp(-.684*u);
+        this.bodyForce.y = -32+rise*(1.28+1.91*wave);
+        this.bodyForce.x = 1.27*rise*Math.sin(1.3*u);
+        // Carry the fall's backward speed into the splash. Water
+        // checks it before he can slide out of the final shot.
+        this.bodyForce.z = -4.8-7*(SPLASH_AT-2.4)-2.8*(1-Math.exp(-2.5*u));
+        this.pitchWant += rise*(.069-.134*wave);
+      }
     }
     if (this.crossed(4.3)) { this.shake = Math.max(this.shake, .6); voice.splash(1.2); }
     // The beat: from the stage at rest (and his splash), with the rider on his feet (or a while longer if not).
     const rest = this.drop.rest;
-    if (rest >= 0 && m.t > Math.max(6.25, rest + DROP_BEAT) && (this.riderSupported || m.t > rest + DROP_BEAT + 3))
+    if (rest >= 0 && m.t > Math.max(8.65, rest + DROP_BEAT) && (this.riderSupported || m.t > rest + DROP_BEAT + 2))
       this.canFinish = true;
   }
 

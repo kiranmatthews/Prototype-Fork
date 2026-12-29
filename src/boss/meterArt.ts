@@ -86,8 +86,12 @@ function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
   c.save();
   const pixel = c.getTransform().a;
   c.shadowColor = '#12081bba'; c.shadowBlur = 3 * pixel; c.shadowOffsetY = 3 * pixel;
-  const src = art.naturalWidth / 4;
-  c.drawImage(art, cel % 4 * src, Math.floor(cel / 4) * src, src, src, -size / 2, -size / 2, size, size);
+  // Luke's ninth drawing makes his sheet square. The old four-column
+  // sheet can still be cached on a tab that was open during deployment.
+  const cols = art.naturalWidth === art.naturalHeight ? 3 : 4;
+  const src = art.naturalWidth / cols;
+  const frame = Math.min(cel, cols * art.naturalHeight / src - 1);
+  c.drawImage(art, frame % cols * src, Math.floor(frame / cols) * src, src, src, -size / 2, -size / 2, size, size);
   c.restore();
   if (id !== 'utu' && cel === 0 && shine && age > .8) {
     const p = (time + .42) % 6.7;

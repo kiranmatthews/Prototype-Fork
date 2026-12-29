@@ -47,7 +47,6 @@ export class MonkeyLuke {
   private readonly jaw: number;
   private readonly jawRest: THREE.Quaternion;
   private readonly chinRest = new THREE.Vector3();
-  private readonly sweat: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>[] = [];
   private readonly eyes: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>[] = [];
   private readonly sunshade = { value: new THREE.Vector3() };
   private readonly left = { value: new THREE.Vector3() };
@@ -66,14 +65,17 @@ export class MonkeyLuke {
   private readonly mood = { value: new THREE.Vector4(0,0,0,0) };
   private readonly glance = { value: new THREE.Vector3() };
   private readonly wince = { value: new THREE.Vector3() };
-  private readonly alert = { value: new THREE.Vector2() };
+  private readonly dizzy = { value: new THREE.Vector3() };
+  private readonly cuff = { value: new THREE.Vector4(0,0,0,0) };
+  private readonly sleeve = { value: new THREE.Vector2() };
   private readonly skin = new THREE.ShaderMaterial({
     name: 'Luke · island sunlight',
     uniforms: {
       flare: { value: 0 }, tonguePose: { value: new THREE.Vector3() }, restHead: { value: new THREE.Matrix4() },
       damage: this.damage, headFromRig: { value: new THREE.Matrix4() }, jawShape: { value: new THREE.Vector2() },
-      grain: { value: this.grain }, heat: this.heat, alert: this.alert, cool: this.cool,
+      grain: { value: this.grain }, heat: this.heat, cool: this.cool,
       rider: this.rider, skaterHead: { value: new THREE.Vector3() }, wince: this.wince, mood: this.mood, splash: this.splash,
+      cuff: this.cuff, sleeve: this.sleeve,
       muzzle: this.sunshade, leftHand: this.left, rightHand: this.right, rigScale: { value: 1 }, aboveSea: { value: -SEA },
     },
     vertexColors: true, vertexShader: skinVertex, fragmentShader: skinFragment,
@@ -118,42 +120,6 @@ export class MonkeyLuke {
         }
       }
     }
-    const drop = new THREE.SphereGeometry(1, 20, 18);
-    const rim = drop.attributes.position;
-    for (let i=0; i<rim.count; ++i) {
-      const y = rim.getY(i), r = .91-.46*y-.18*y*y;
-      rim.setXYZ(i,r*rim.getX(i),y,r*rim.getZ(i));
-    }
-    drop.computeVertexNormals();
-    const water = new THREE.ShaderMaterial({
-      name: 'Luke · cold sweat',
-      vertexShader: `
-        varying vec3 n;
-        void main() {
-          n = normalMatrix*normal;
-          gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
-        }
-      `,
-      fragmentShader: `
-        varying vec3 n;
-        void main() {
-          vec3 d = normalize(n);
-          vec3 c = mix(vec3(.008,.246,.586),vec3(.243,.893,1.),smoothstep(-.1,.84,-d.y));
-          c += vec3(.087,.291,.356)*(1.-d.z);
-          c *= .18+.82*smoothstep(.12,.46,d.z);
-          float sun = max(0.,dot(d,vec3(-.39,.372,.842)));
-          c += vec3(.841,1.,1.)*smoothstep(.917,.989,sun);
-          gl_FragColor = vec4(c,1.);
-          #include <colorspace_fragment>
-        }
-      `,
-    });
-    for (let i=0; i<2; ++i) {
-      const bead = new THREE.Mesh(drop,water);
-      bead.visible = false;
-      rig.bone('head').add(bead);
-      this.sweat.push(bead);
-    }
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     this.ready = Promise.all(PIECES.map(async piece => {
       // Keep a cached pre-fight face (without detachable teeth) or the
@@ -195,8 +161,8 @@ export class MonkeyLuke {
     const sign = side === 'l' ? 1 : -1;
     const eye = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), new THREE.ShaderMaterial({
       name: 'Luke · amber eyes', vertexShader: eyeVertex, fragmentShader: eyeFragment,
-      uniforms: { expression: { value: new THREE.Vector4() }, signX: { value: sign }, damage: this.damage,
-        mood: this.mood, glance: this.glance, rider: this.rider, skaterHead: this.skin.uniforms.skaterHead },
+      uniforms: { expression: { value: new THREE.Vector4() }, signX: { value: sign }, peek: { value: 0 }, damage: this.damage,
+        mood: this.mood, glance: this.glance, dizzy: this.dizzy, rider: this.rider, skaterHead: this.skin.uniforms.skaterHead },
     }));
     // +Y comes out of the eye socket, +Z is up. Keep a little cornea above the eyelid.
     eye.name = `Luke · eye ${side}`;
@@ -213,21 +179,8 @@ export class MonkeyLuke {
     this.pose = pose;
     this.palms.press = pose?.press ?? 0;
     this.skin.uniforms.flare.value = pose?.flare ?? 0;
-    // One bead builds under the headband, then a second runs down his
-    // cheek when he's on the last point. Leave a clear gap at maximum
-    // stretch even when their cycles drift together.
-    for (const [i,bead] of this.sweat.entries()) {
-      const hit = pose ? (i ? pose.damage.z : pose.damage.y)*(1-pose.damage.w) : 0;
-      const t = ((pose?.time ?? 0)*(i ? .559 : .401)+i*.416)%1;
-      const run = THREE.MathUtils.smoothstep(t,.35,1);
-      const size = hit*this.rig.size*THREE.MathUtils.smoothstep(t,0,.185)*(1-THREE.MathUtils.smoothstep(t,.833,1));
-      bead.visible = size > .008;
-      if (!bead.visible) continue;
-      bead.position.set(i ? -2.019-.055*run : -1.91-.064*run,
-        i ? 1.278-.743*run : 2.92-.7*run, i ? 2.519-.122*run : 2.496-.111*run).multiplyScalar(this.rig.size);
-      bead.rotation.z = i ? -.161 : -.327;
-      bead.scale.set(.21,.31+.139*run,.162).multiplyScalar(size*(i ? .884 : 1));
-    }
+    if (pose) this.dizzy.value.copy(pose.dizzy);
+    else this.dizzy.value.set(0,0,0);
     if (!pose) { this.damage.value.set(0,0,0,0); this.mood.value.set(0,0,0,0); this.glance.value.z = 0; return; }
     this.mood.value.copy(pose.face);
     this.damage.value.copy(pose.damage);
@@ -239,12 +192,21 @@ export class MonkeyLuke {
     const fall = smooth(t,-.083,.311);
     const down = pose.drops.length === 3 ? .117 : .057;
     this.glance.value.set(.288-.365*fall,-down-.274*fall,follow*.91);
+    if (pose.slap < 0) {
+      const spot = smooth(pose.slap,-.45,-.22);
+      this.glance.value.set((pose.hand === 'l' ? .43 : -.43),-.35+.425*spot,
+        smooth(pose.slap,-.475,-.286)*(1-smooth(pose.slap,-.143,-.012)));
+    }
     head.rotateX(pose.pitch+.106*smooth(t,.033,.413)*follow);
     head.rotateY(pose.yaw+(.051-.072*fall)*follow);
     head.rotateZ(pose.roll);
     const open = jaw.quaternion.angleTo(this.jawRest);
     const bite = .356-.268*pose.face.z;
     jaw.rotateX(open - THREE.MathUtils.lerp(Math.max(open, pose.gape*.8), bite, pose.snort));
+    // Carry the chin a little farther than the skull on the rebound.
+    const daze = pose.dizzy.x*(pose.hand === 'l' ? 1 : -1);
+    jaw.rotateY(-.076*daze);
+    jaw.rotateZ(.061*daze);
   }
 
   present(stretches: ReadonlyMap<string, { shown: number }>, deckFromWorld?: THREE.Matrix4, defeat = 0,
@@ -282,12 +244,24 @@ export class MonkeyLuke {
     // Follow the fitted surface, including the palm's stretch and the pressure
     // against his brow. The deck and the pelt see the same shadow caster.
     this.joint.copy(this.rig.object.matrixWorld).invert();
+    this.cuff.value.w = 0;
     for (const side of ['l', 'r'] as const) {
       const hand = this.rig.bone(`hand_${side}`);
       const i = this.palette.bones.indexOf(hand);
       const p = this.palms[side].set(0,1.683*size,0).applyMatrix4(scaled.copy(inv[i]).invert())
         .applyMatrix4(this.palette.boneInverses[i]).applyMatrix4(hand.matrixWorld);
       (side === 'l' ? this.left : this.right).value.copy(p).applyMatrix4(this.joint).divideScalar(size);
+      if (this.pose?.hand === side && this.pose.slap > -.21 && this.pose.slap < .56) {
+        // Let the long locks on the shoulder fold under the wrist.
+        // Keep the brushed sleeve itself out of the compression.
+        const t = this.pose.slap;
+        const weight = smooth(t,-.21,-.094)*(1-smooth(t,.354,.56));
+        const lower = this.rig.bone(`lowerarm_${side}`);
+        gaze.setFromMatrixPosition(hand.matrixWorld).lerp(slide.setFromMatrixPosition(lower.matrixWorld),.453)
+          .applyMatrix4(this.joint).divideScalar(size);
+        this.cuff.value.set(gaze.x,gaze.y,gaze.z,side === 'l' ? weight : -weight);
+        this.sleeve.value.set(this.palette.bones.indexOf(lower),i);
+      }
       if (deckFromWorld) p.applyMatrix4(this.toDeck);
     }
     if (deckFromWorld) for (let i=0; i<this.pads.length; i++) {
@@ -316,11 +290,10 @@ export class MonkeyLuke {
     const nod = -this.skin.uniforms.headFromRig.value.elements[6];
     const fold = THREE.MathUtils.smoothstep(open,.216,.802) * THREE.MathUtils.smoothstep(nod,.027,.361);
     const { x: anger, y: laugh, z: sniff, w: effort } = this.mood.value;
-    const damage = this.damage.value;
-    const anxious = damage.y*(1.-laugh)*(1.-anger);
-    this.wince.value.set(Math.max(slump,.82*flinch,.46*shout,.204*tension,1.19*anxious)*(1-laugh),
-      Math.max(slump,.54*flinch)-.119*(1.-slump)*Math.max(tension,shout)
-        -.48*anger + (.46+.29*effort)*laugh + .35*sniff + 1.27*anxious, fold);
+    const dazed = this.dizzy.value.x;
+    this.wince.value.set(Math.max(slump,.82*flinch,.46*shout,.204*tension,1.363*dazed)*(1-laugh),
+      Math.max(slump,.23*flinch)-.119*(1.-slump)*Math.max(tension,shout)
+        -.59*anger + (.46+.29*effort)*laugh + .35*sniff + .21*dazed, fold);
     const target = this.palette.boneInverses[this.jaw];
     target.copy(inv[this.jaw]);
     if (open > 0) {
@@ -401,14 +374,14 @@ export class MonkeyLuke {
       const { x,y,z } = gaze;
       // This fist deliberately meets the muzzle. Fade the usual clearance
       // correction out as the elbow lifts into its contact pose.
-      const clearance = side === 'l' ? 1-this.rig.wipe.reach : 1;
+      const clearance = (1-this.rig.cheekContact[side])*(side === 'l' ? 1-this.rig.wipe.reach : 1);
       const reach = (1-smooth(y,1.33,3.13)) * (1-smooth(sign*x,4.06,5.87))*clearance;
       const back = (1-smooth(z,-1.38,1.62)) * smooth(y,-3.82,-2.28) * reach;
       const inward = (1-smooth(sign*palm.elements[4],-.39,.05)) * (1-smooth(palm.elements[6],.63,1.));
       const raised = Math.max(back, smooth(y,-1.97,-.72) * (1-smooth(z,.42,2.74)) *
         Math.max(inward,1-smooth(z,.13,1.73))*reach);
       // A fist points down, a grip reaches forward. Ignore hands resting around
-      // the play surface, and the marked palm and gem during a stomp window.
+      // the play surface and the planted palm during a stomp window.
       const fist = clearance*(1-smooth(palm.elements[5],-.74,-.21)) * smooth(z,.72,2.54) *
          (1-smooth(Math.abs(x),2.88,4.86)) * smooth(y,-2.87,-.54) * (1-smooth(y,7.,9.));
       if (back+raised+fist < .0001) continue;
@@ -615,8 +588,6 @@ export class MonkeyLuke {
   expression(time: number, look: THREE.Vector3, eyeHeat: number, rage: number, maw: number): void {
     const glow = this.rig.glow;
     this.heat.value.set(rage, maw, glow.flash, time);
-    const pulse = .966 + .034 * Math.sin(time * 9.4);
-    this.alert.value.set(glow.back.l * pulse, glow.back.r * pulse);
     // The eye bones keep their authored pose. Offset the pupils inside them as Luke tracks
     // the skater and narrow the eyelids on the same pulse as the impact flinch.
     gaze.copy(look);
@@ -630,6 +601,7 @@ export class MonkeyLuke {
     const cycle = time % 8.35;
     const blink = 1 - THREE.MathUtils.smoothstep(Math.min(Math.abs(cycle - 1.8), Math.abs(cycle - 6.96)), .025, .112);
     for (const eye of this.eyes) {
+      eye.material.uniforms.peek.value = this.pose?.peek ?? 0;
       eye.material.uniforms.expression.value.set(
         THREE.MathUtils.clamp(gaze.x * .798, -.418, .418),
         THREE.MathUtils.clamp(gaze.y * .619, -.313, .331),
@@ -640,8 +612,6 @@ export class MonkeyLuke {
   dispose(): void {
     this.dead = true;
     for (const eye of this.eyes) { eye.geometry.dispose(); eye.material.dispose(); }
-    this.sweat[0]?.geometry.dispose();
-    this.sweat[0]?.material.dispose();
     for (const mesh of this.meshes) mesh.geometry.dispose();
     this.loose?.dispose();
     this.grain.dispose();
@@ -723,6 +693,8 @@ const skinVertex = /* glsl */`
   uniform mat4 headFromRig, restHead;
   uniform vec3 tonguePose;
   uniform vec3 muzzle, leftHand, rightHand;
+  uniform vec4 cuff;
+  uniform vec2 sleeve;
   float shadow(vec3 d, float radius) {
     vec3 sun = normalize(vec3(-.6,.784,.42));
     float height = dot(d,sun);
@@ -822,6 +794,19 @@ const skinVertex = /* glsl */`
       press += jaw*.815*max(0.,q.z-press-1.027);
       transformed -= vec3(headFromRig[0].z,headFromRig[1].z,headFromRig[2].z)
                      * (rigScale*press);
+      // The cheek strike folds his arm right across the deltoid. Comb
+      // the shoulder fur behind the moving cuff in the rig's own space,
+      // so it also stays behind it in reflections and on oblique shots.
+      if (abs(cuff.w) > 0.) {
+        vec4 gap = min(abs(skinIndex-sleeve.x),abs(skinIndex-sleeve.y));
+        float layer = dot(skinWeight,step(.5,gap));
+        vec3 fromPalm = cuff.w > 0. ? leftHand : rightHand;
+        vec3 span = cuff.xyz-fromPalm;
+        vec3 d = transformed/rigScale-fromPalm;
+        d -= span*clamp(dot(d.xy,span.xy)/max(.001,dot(span.xy,span.xy)),0.,1.);
+        float give = layer*abs(cuff.w)*(1.-smoothstep(1.39,2.583,length(d.xy)));
+        transformed.z -= give*rigScale*max(0.,d.z+1.46);
+      }
     }
     // The bridge crinkles as he bares his teeth. Flare the nostrils, letting
     // the nose flatten and ride up over the knuckles on a wipe.
@@ -864,18 +849,15 @@ const skinVertex = /* glsl */`
       // hinge weight moves the gum and teeth with the lip, even at the fangs.
       float lower = dot(skinWeight, 1.-step(vec4(.5),abs(skinIndex-vec4(jawShape.x))));
       float bowl = (-.14+.172*k+.817*k*k)*jawShape.y*lower;
-      // Let the startled gape round out the tired frown on the return.
-      // The lower teeth follow the curve until he bites or goes limp.
+      // Crook the bite on the bruised side. The upper lip curls over
+      // the canine as the brows press down. Keep the lower teeth in
+      // the curve of the open jaw and release the snarl for a laugh.
       mouth += .764*damage.z*(1.-damage.w)*bowl*crease;
-      float snarl = (.093-.439*k-.998*k*k+bowl)*crease;
+      float snarl = (.137-.361*k-1.035*k*k+bowl)*crease;
       float smile = (.23*k*k-.137*k)*mood.y*crease;
       float lips = mix(wince.x*mouth,snarl,mood.x)+smile;
-      // Bend the entire bite, including the tooth roots. The open jaw
-      // carries less of the frown so it keeps its rounded silhouette.
-      float down = (.64*damage.x+damage.y)*(1.-mood.y)*(1.-damage.w);
-      // His teeth meet on the little sneeze. Flatten the tired frown
-      // into a clenched grimace as the nose wrinkles above it.
-      lips += down*crease*(.265-.176*k-1.09*k*k)*(1.-.54*jawShape.y*lower)*(1.-.516*mood.z);
+      float grimace = (.70*damage.x+damage.y)*(1.-mood.y)*(1.-damage.w);
+      lips += grimace*crease*(.153-.195*k-.372*k*k)*(1.-.76*jawShape.y*lower)*(1.-.64*mood.z);
       lips += mood.z*crease*(.097-.217*k-.35*k*k)*(1.-.60*damage.y);
       if (style.y >= -3.5) {
         // Let the plaster follow the cheek without stretching like the lip.
@@ -961,7 +943,6 @@ const skinFragment = /* glsl */`
       return gl_FragCoord.z - .5*projectionMatrix[3].z*push/(eye.z*(eye.z+push));
     }
   #endif
-  uniform vec2 alert;
   uniform float cool;
   uniform vec4 splash;
   varying float dry, sky, seam;
@@ -1116,8 +1097,12 @@ const skinFragment = /* glsl */`
     vec3 radiant = mix(vec3(.019,.105,.006),vec3(.422,.817,.017),throatEdge);
     result += (1.-cool)*heat.y*(throat*embers+tongue*radiant+teeth*vec3(.069,.183,.014));
     float reflected = (1.-smoothstep(.39,2.014,length(cheekPoint-vec3(0.,.85,3.45))))*max(snout,skin);
-    result += (1.-cool)*heat.y*reflected*vec3(.073,.254,.019);
-    result += (1.-cool)*heat.x*(base*vec3(.343,.153,.042)+(.04+.287*edge)*vec3(.372,.741,.034));
+    // The upper lip shields the dark nose from the glow. Catch just
+    // a thin bounce on its underside and leave the nostrils black.
+    float underside = smoothstep(.19,.93,-n.y)*smoothstep(.009,.046,pigment.r);
+    float spill = (1.-cool)*mix(1.,.185*underside,snout);
+    result += spill*heat.y*reflected*vec3(.073,.254,.019);
+    result += spill*heat.x*(base*vec3(.343,.153,.042)+(.04+.287*edge)*vec3(.372,.741,.034));
     result *= vec3(1.) + mood.x*skin*step(style.y,-1.5)*vec3(.187,-.283,-.321);
     // Catch the hit on the hand and on edges facing the light. Preserve the
     // dark eyebrows, nose and fur values all the way through the impact.
@@ -1127,14 +1112,6 @@ const skinFragment = /* glsl */`
       strike += .99*rider.w*(1.-smoothstep(1.5,12.,length(toFeet)));
     #endif
     result += heat.z*strike*(vec3(1.,.397,.106)*(.083+edge*1.32)+result*.621);
-    float hot = hand ? (style.y > .0 ? alert.x : alert.y) : 0.;
-    // Shift the skin into leaf greens, preserving its modelling even in
-    // shadow. Lime on the turned edges recalls the beacon above the palm.
-    float tone = dot(result, vec3(.63,.28,.09));
-    vec3 open = vec3(.077,.861,.108)*tone
-        + vec3(.23,.88,.042)*(.006+.033*light+.157*tone+.489*edge)*(1.+handRidge);
-    open *= vec3(.81,.93,.87)*(.78+.35*smoothstep(.1,.59,tone));
-    result = mix(result,open,hot*(1.-.36*nail));
     #ifdef PALMS
       result *= mix(vec3(1.),vec3(.135,.097,.177),rider.w*boardShadow(toFeet));
     #endif
@@ -1193,11 +1170,14 @@ const eyeFragment = /* glsl */`
   varying vec3 ball, viewer, toEye;
   ${skaterShade}
   uniform vec4 expression, mood, damage;
-  uniform vec3 glance;
-  uniform float signX;
+  uniform vec3 glance, dizzy;
+  uniform float signX, peek;
   float disc(float d, float r, float aa) { return 1. - smoothstep(r - aa, r + aa, d); }
   void main() {
     vec2 aim = mix(expression.xy,glance.xy,glance.z);
+    aim = mix(aim,vec2(dizzy.y*signX,dizzy.z),dizzy.x);
+    // Between laughs he cracks one eye open straight at the lens.
+    aim = mix(aim,clamp(viewer.xy*.83,vec2(-.44,-.39),vec2(.44,.23)),peek);
     vec2 p = ball.xy, offset = aim - vec2(signX * .116, .024);
     float aa = max(.007, fwidth(p.y) * .68);
     // Keep a round core in each iris when his head pitches all the way down.
@@ -1210,12 +1190,8 @@ const eyeFragment = /* glsl */`
     vec3 across = cross(viewer,along);
     vec3 rel = ball - vec3(offset,sqrt(1.-dot(offset,offset)));
     vec2 q = mix(p-offset,vec2(dot(rel,along),dot(rel,across)),.686*steep);
-    float worry = damage.y*(1.-mood.x)*(1.-mood.y);
     float bruise = signX < 0. ? damage.y : 0.;
-    float scared = worry*damage.z;
-    q.x += .18*signX*scared;
-    q.y -= .129*scared*(1.-glance.z);
-    float d = length(q)*(1.+.19*worry+1.26*scared);
+    float d = length(q)*(1.+.507*dizzy.x+.143*damage.z);
     float heat = max(mood.x, smoothstep(.55, 1.1, expression.w));
     vec3 white = mix(vec3(1., .922, .764), vec3(.53, .284, .157), smoothstep(.43, 1., length(p)));
     vec3 iris = mix(vec3(.23, .053, .009), vec3(1., .398, .026), smoothstep(-.3, .4, -q.y));
@@ -1226,9 +1202,12 @@ const eyeFragment = /* glsl */`
     c = mix(c, vec3(.011, .004, .003), disc(d, .304 - heat * .063, aa));
     float top = .257 + .158*smoothstep(-.31,.11,aim.y) + .414 * signX * p.x - .136 * p.x * p.x;
     top += mood.x*(.264*signX*p.x-.187) + .284*mood.y;
-    top = mix(top, .882-.346*signX*p.x-.092*p.x*p.x,worry);
-    top -= bruise*(.712-.404*scared)*(1.-mood.y);
+    // A bruised lid still angles inward. The pupils spin up for an
+    // instant, then the good eye locks back onto the skater.
+    top = mix(top, .805+.159*signX*p.x-.21*p.x*p.x,dizzy.x);
+    top -= bruise*(.25+.105*dizzy.x)*(1.-mood.y);
     float squeeze = max(expression.z, max(mood.z, mood.y*(.97+.09*mood.w)));
+    squeeze = mix(squeeze,signX > 0. ? .278 : .978,peek);
     float crease = mix(-.414 + .33*p.x*p.x + .037*signX*p.x, .026-.493*p.x*p.x, max(mood.y,mood.z));
     float shut = min(1.,1.071*squeeze);
     float lid = mix(top, crease, shut);

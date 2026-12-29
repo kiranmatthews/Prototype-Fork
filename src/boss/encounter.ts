@@ -133,6 +133,8 @@ export interface BossEncounter {
   readonly chase?: boolean;
   readonly maxHealth: number;
   readonly health: number;
+  /** A delayed blow can land after the rider has earned it. */
+  readonly meterHealth?: number;
   /** 1-based round, for the HUD. */
   readonly phase: number;
   readonly defeated: boolean;

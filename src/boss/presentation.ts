@@ -45,12 +45,13 @@ export class BossPresentation {
       canvas.className = 'boss-portrait'; canvas.setAttribute('aria-hidden', 'true');
       this.root.prepend(canvas);
     }
+    const health = boss.meterHealth ?? boss.health;
     if (!this.meter) {
-      this.meter = new BossMeter(boss.plate, boss.maxHealth, boss.health);
+      this.meter = new BossMeter(boss.plate, boss.maxHealth, health);
       this.lastPaint = '';
       this.bar.setAttribute('aria-valuemax', String(boss.maxHealth));
     } else {
-      this.meter.update(boss.health, dt);
+      this.meter.update(health, dt);
     }
     const name = label(boss.plate.name), title = label(boss.plate.name.toUpperCase());
     if (this.name.textContent !== title) this.name.textContent = title;
@@ -58,7 +59,7 @@ export class BossPresentation {
       this.root.setAttribute('aria-label', name);
       this.bar.setAttribute('aria-label', name);
     }
-    const value = String(Math.round(boss.health * 1000) / 1000);
+    const value = String(Math.round(health * 1000) / 1000);
     if (this.bar.getAttribute('aria-valuenow') !== value) this.bar.setAttribute('aria-valuenow', value);
     if (!this.composited) this.direct();
   }

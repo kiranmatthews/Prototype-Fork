@@ -22006,3 +22006,56 @@ The full controller ride banked 74 crates before the booth, took all
 the box gem, the crystal and zero deaths. In fresh browser sessions the
 three main-course input files reached the gate on frames 10,956
 (board), 12,519 (all tills) and 9,680 (low road).
+
+## 2026-12-28 — Monkey Luke slaps himself
+
+**18 minutes from request to the first playable MAX/native browser pass.**
+The request arrived at 22:02 UTC and the first frames ran at 22:20 UTC.
+
+Luke keeps his natural hand colour. A green sight floats above his
+knuckles. It bursts into a ring where the board lands. The rebound
+and the scoring still happen on contact. Half a second later
+the same hand slaps his cheek. That is when the portrait flinches,
+the segment breaks and any new injuries appear. Luke watches his
+approaching hand, reels with his jaw knocked sideways and goes
+cross-eyed before he snaps back into a glare. His existing finger
+joints lead the swing into the next grip or flick. His shoulder fur
+folds under the cuff.
+
+The lens comes up over the high grab and down to the grip as he tears
+the stage free. It follows the recoil, the heave, the roar and the
+returned shots. The skating and parry windows keep their side view.
+Luke takes 5.35 seconds for a pair of laughs and a look at the lens.
+A flick holds its original framing until Bone Man slides down the glass.
+After the knockout, the shot settles on the rock shelf as Luke bobs in
+the water. The results wait at least 8.65 seconds from the last hit.
+
+Independent frame reviews changed the timing and silhouettes. At first
+the portrait reacted too early and a finger crossed the rider on
+the way into the last grip. Moving the recoil over the board opened
+a path for the teeth. The outer fingers now hook over the edge at
+different angles. The daze holds until both eyes are clear of the palm.
+
+A third review caught a grin returning to the HUD while Luke was
+still seeing stars. His nine portrait drawings include a bruised blink,
+a gap-toothed snarl, an enraged bellow and a dazed flinch. The cracked
+teeth stay out while he winces. A short flash marks the fatal palm
+landing. His dark nose catches a hint of the glow from below. In the
+longer ending, the moss wraps up the end stops without streaking.
+
+The input replay took 138.32 seconds with eight hand hits, three hits
+to the mouth and no deaths. The shelf had been still for 7.64 seconds
+when the results appeared. The head and board stayed in frame at
+eight aspect ratios from 0.37 to 2.37 and six camera update rates
+from 10 to 60 Hz. An early phone shot cropped a skater on the far
+right. The lens now gives either lip more room during the last return.
+The focused encounter and HUD checks, build and release-size check passed.
+All ten packed skins decoded with the original joint weights, indices
+and twelve detachable teeth intact.
+
+In the MAX/native Chromium release build I picked Monkey Luke in Uga
+Isles, paused, resumed and rode through the checkpoint warps in both
+directions. The three death checks covered a slam, an unanswered volley
+and a flick into the lens. With one reserve the flick put Bone Man
+back in round two at zero. The full run reached Course Clear without
+a console or WebGL error. The boss HUD disappeared on the results screen.

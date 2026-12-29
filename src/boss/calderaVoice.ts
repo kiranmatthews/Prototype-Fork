@@ -202,7 +202,7 @@ export const colossusVoice = {
       return 0.7;
     }, 0.7);
   },
-  /** A stomp on the gem on the back of his hand: glass, and something heavy under it. */
+  /** A stomp on the back of his hand. */
   stung(): void {
     sfx.synth('colossusStung', (ctx, out, now) => {
       for (const [pitch, level, at] of [[1318, 0.3, 0], [1976, 0.22, 0.012], [2637, 0.2, 0.02], [3951, 0.12, 0.035], [988, 0.2, 0.05]] as const)
@@ -212,7 +212,18 @@ export const colossusVoice = {
       return 1.1;
     }, 0.85);
   },
-  /** The gem on a flat hand lights: the moment to strike. */
+  /** The heel of the palm lands first. The fingers follow in a tight
+   * cluster of slaps. Leave space for the yelp on the way back up. */
+  slap(): void {
+    sfx.synth('colossusSlap', (ctx, out, now) => {
+      tone(ctx, out, now, { from: 281, to: 64, gain: .72, glide: .073, decay: .245 });
+      hiss(ctx, out, now, { type: 'bandpass', from: 984, to: 302, q: .83, gain: 1.16, attack: .002, decay: .103 });
+      for (const at of [.009, .018, .033])
+        hiss(ctx, out, now, { type: 'bandpass', from: 3760, to: 1040, q: .93, gain: .65, attack: .001, decay: .055, at });
+      return .37;
+    }, .82);
+  },
+  /** The sight over a flat hand lights: the moment to strike. */
   opening(): void {
     sfx.synth('colossusOpening', (ctx, out, now) => {
       tone(ctx, out, now, { type: 'triangle', from: 660, to: 1320, gain: 0.2, attack: 0.03, decay: 0.5, glide: 0.2 });

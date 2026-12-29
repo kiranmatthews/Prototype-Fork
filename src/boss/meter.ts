@@ -9,7 +9,7 @@ export interface Impact {
 }
 
 // Sheet order, left to right. Each Utu cel is a single painting of all three brothers.
-const luke = { grin: 0, wince: 1, weak: 2, out: 3, blink: 4, rage: 5, weakBlink: 6, panic: 7 };
+const luke = { grin: 0, wince: 1, weak: 2, out: 3, blink: 4, rage: 5, weakBlink: 6, fury: 7, dazed: 8 };
 const petra = { shades: 0, rage: 1, weak: 2, stone: 3, shadesHit: 4, hit: 5, tears: 6, panic: 7 };
 const utu = { grin: 0, blink: 1, impact: 2, bruteHit: 3, lash: 4, torch: 5, bruised: 6, exhausted: 7,
   furious: 8, battered: 9, panic: 10, out: 11 };
@@ -31,7 +31,7 @@ function pose(cast: BossCast, hp: number): number {
     return cast.glasses() ? petra.shades : hp <= 4 ? petra.weak : petra.rage;
   }
   if (hp <= 0) return luke.out;
-  if (hp <= 1) return luke.panic;
+  if (hp <= 1) return luke.fury;
   return hp <= 3 ? luke.weak : hp <= 6 ? luke.rage : luke.grin;
 }
 
@@ -46,7 +46,9 @@ function recoil(cast: BossCast, hp: number, cel: number): number {
     if (hp <= 0) return petra.panic; // The last lock is already gone.
     return cel === petra.shades ? petra.shadesHit : cel === petra.rage ? petra.hit : petra.tears;
   }
-  return luke.wince;
+  // Keep his bruises and tooth gaps during the flinch. The last few
+  // hits roll his eyes back before he can yell again.
+  return hp <= 1 ? luke.dazed : hp <= 3 ? luke.weakBlink : luke.wince;
 }
 
 /** One presentation clock. Advancing it never writes to the fight or consumes its random numbers. */
@@ -100,16 +102,19 @@ export class BossMeter {
     const { id } = this.plate.cast;
     if (id === 'utu') return this.cel === utu.exhausted || this.cel === utu.battered || this.cel === utu.panic;
     if (id === 'petra') return this.cel === petra.weak || this.cel === petra.panic;
-    return this.cel === luke.weak || this.cel === luke.panic;
+    return this.cel === luke.weak || this.cel === luke.fury;
   }
 
   /** Blink and impact drawings are inserts. Reduced motion holds the standing expression. */
   portrait(motion: boolean): number {
     const age = this.time - this.lastHit;
     if (!motion) return this.cel;
-    // Wait for the first knuckle recoil before the grin comes back.
-    const grin = this.plate.cast.id === 'luke' && this.cel === luke.grin;
-    if (age < (grin ? .395 : .31)) return this.reaction;
+    // A hand strike has a longer follow-through than a returned ball.
+    // Show the glare while he is still seeing stars. Save the grin for
+    // when he has his hand back under control.
+    const ape = this.plate.cast.id === 'luke';
+    if (age < (ape && this.health >= 1 ? .49 : .31)) return this.reaction;
+    if (ape && this.cel === luke.grin && age < 1.44) return luke.rage;
     const phase = this.time % 6.7;
     if (age > .7 && ((phase > 2.21 && phase < 2.34) || (phase > 5 && phase < 5.11))) {
       const { id } = this.plate.cast;

@@ -257,7 +257,10 @@ export class LukeStage {
             // The blocks supporting each end finish behind the riding cap.
             float apron = smoothstep(2.66,2.939,p.z);
             float face = max(.0,drop)*apron;
-            vec2 uv = vec2(along*sign(p.x),p.z+face*.96);
+            // Turn the moss up the raised end stops. A deck projection
+            // alone stretches one row of texels up each vertical face.
+            float up = max(0.,p.y-r);
+            vec2 uv = vec2((along+up*(1.-apron))*sign(p.x),p.z+face*.96+up*apron);
             float wet = moisture.x;
             vec2 bend = .136*sin(uv.yx*1.61+uv*.874)+.072*cos(uv*2.373-uv.yx);
             vec3 carpet = texture2D(moss,(uv+bend)*.217).rgb;
@@ -268,7 +271,8 @@ export class LukeStage {
             float height = (.181+.73*clump+.113*wet) * mix(.11,1.,apron);
             float fringe = smoothstep(-.047,.062,height-drop);
             float growth = smoothstep(.518,.829,density)*fringe;
-            growth *= 1.-smoothstep(.61,.87,p.y-r);
+            float crest = clamp(.233+.68*clump+.114*wet,.288,.825);
+            growth *= 1.-smoothstep(crest-.134,crest+.039,up);
             float ridge = smoothstep(.105,.55,carpet.g);
             vec3 leaves = carpet*vec3(.535,.711,.608)+vec3(.008,.016,.023);
             leaves = mix(leaves,leaves*vec3(.71,.851,1.13),wet);
@@ -279,7 +283,7 @@ export class LukeStage {
             float run = uv.y+.092*sin(uv.x*4.94+moisture.y*.77)+.037*sin(uv.x*11.4-1.13*moisture.y);
             float streak = abs(sin(run*6.87+clump*2.37));
             float shine = (1.-smoothstep(.022,.379,streak))*smoothstep(.315,.58,bloom.g+.202*carpet.g);
-            leaves += wet*(1.-smoothstep(.02,.218,face))*vec3(.171,.302,.353)*(.084+.76*shine);
+            leaves += wet*(1.-smoothstep(.02,.218,face+up))*vec3(.171,.302,.353)*(.084+.76*shine);
             // Restrain the strong side sunlight on the near-vertical arc.
             float upright = smoothstep(.56,.96,arm.x/r)*step(d,lip);
             leaves *= 1.-upright*mix(.39,.61,step(p.x,0.));

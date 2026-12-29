@@ -54,7 +54,12 @@ export class ColossusCamera {
     const seconds = Math.max(0, Math.min(dt, 0.1));
     this.clock += seconds;
     this.riderWorld.copy(subject).applyMatrix4(boss.frameMatrix);
-    const shot = boss.shot(this.riderWorld, this.wantEye, this.wantTarget, camera.aspect);
+    this.followShot(boss, camera.aspect, seconds, cut);
+    this.write(camera, boss);
+  }
+
+  private followShot(boss: BossEncounter, aspect: number, seconds: number, cut: boolean): void {
+    const shot = boss.shot(this.riderWorld, this.wantEye, this.wantTarget, aspect);
     this.near = shot.near ?? this.baseNear;
     if (cut) { this.eye.copy(this.wantEye); this.target.copy(this.wantTarget); this.fov = shot.fov; }
     else {
@@ -65,14 +70,17 @@ export class ColossusCamera {
     }
     this.anchored = !!shot.anchor;
     if (shot.anchor) this.anchor.copy(shot.anchor);
-    this.write(camera, boss);
   }
 
-  /** Keep the last shot fixed in the world while the ordinary rig is not running (a death watch). */
+  /** Hold in world space while the ordinary rig is suspended. A flick can
+   * reveal the boss again after the rider slides away. Never follow the
+   * body on the lens, and keep its near-plane allowance until respawn. */
   hold(camera: THREE.PerspectiveCamera, boss: BossEncounter | null, dt: number, nearLimit = Infinity): void {
     if (!boss || this.active !== boss) return;
     if (!this.applied) this.save(camera);
-    this.clock += Math.max(0, Math.min(dt, 0.1));
+    const seconds = Math.max(0, Math.min(dt, 0.1));
+    this.clock += seconds;
+    if (boss.deathWatch && Number.isFinite(nearLimit)) this.followShot(boss, camera.aspect, seconds, false);
     this.write(camera, boss, Math.min(this.near, nearLimit));
   }
 

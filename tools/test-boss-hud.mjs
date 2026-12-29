@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 
-// The portrait sampler uses four equal square cells per row. Don't silently
+// The portrait sampler uses equal square cells. Don't silently
 // ship a flattened preview, missing row or lower-resolution replacement.
-for (const [id, rows, size] of [['luke', 2, 448], ['petra', 2, 448], ['utu', 3, 448], ['gauge']]) {
+for (const [id, cols, rows, size] of [['luke', 3, 3, 448], ['petra', 4, 2, 448], ['utu', 4, 3, 448], ['gauge']]) {
   const png = await readFile(new URL('../public/boss-hud/' + id + '.png', import.meta.url));
   assert.equal(png.toString('ascii', 1, 4), 'PNG', id);
   assert.ok(png[25] === 6 || (png[25] === 3 && png.includes('tRNS')), id + ' needs transparency');
@@ -24,12 +24,12 @@ for (const [id, rows, size] of [['luke', 2, 448], ['petra', 2, 448], ['utu', 3, 
       for (const y of [8, 206]) assert.ok(channel(x, y, 3) >= 245, 'solid top and bottom bevels');
     }
   } else {
-    const cell = png.readUInt32BE(16) / 4;
+    const cell = png.readUInt32BE(16) / cols;
     assert.ok(cell >= size, id);
     assert.equal(png.readUInt32BE(20), rows * cell, id);
     const { data, width } = PNG.sync.read(png);
-    for (let i = 0; i < 4 * rows; i++) {
-      const x = cell * (i % 4), y = cell * Math.floor(i / 4);
+    for (let i = 0; i < cols * rows; i++) {
+      const x = cell * (i % cols), y = cell * Math.floor(i / cols);
       const alpha = (u, v) => data[((y + v) * width + x + u) * 4 + 3];
       assert.ok(alpha(cell / 2, cell / 2) > 235, id + ' missing portrait ' + i);
       for (let j = 0; j < cell; j++) {
@@ -51,16 +51,18 @@ try {
   assert.equal(luke.portrait(false), 0, 'reduced motion holds the expression');
   for (let hp = 8; hp >= 1; hp--) {
     luke.update(hp, 1 / 60);
-    assert.equal(luke.portrait(true), 1, 'recoil on the hit frame');
+    const recoil = hp === 1 ? 8 : hp <= 3 ? 6 : 1;
+    assert.equal(luke.portrait(true), recoil, 'recoil keeps the damage on the hit frame');
     assert.equal(luke.impacts.length, 1);
     assert.equal(luke.impacts[0].pip, hp);
     const held = hp === 1 ? 7 : hp <= 3 ? 2 : hp <= 6 ? 5 : 0;
     assert.equal(luke.portrait(false), held);
-    luke.update(hp, .36);
-    if (held === 0) assert.equal(luke.portrait(true), 1, 'the grin waits for the recoil');
-    luke.update(hp, .04);
-    assert.equal(luke.portrait(true), held);
     luke.update(hp, .4);
+    assert.equal(luke.portrait(true), recoil, 'hold through the palm peeling off his face');
+    luke.update(hp, .4);
+    assert.equal(luke.portrait(true), held || 5, 'glare through the recovery');
+    luke.update(hp, .68);
+    assert.equal(luke.portrait(true), held, 'idle once his hand settles');
     assert.equal(luke.impacts.length, 0);
   }
   for (let rock = 1; rock <= 3; rock++) {
@@ -70,6 +72,7 @@ try {
     assert.equal(loss.pip, 0);
     assert.ok(Math.abs(loss.from - loss.to - 1 / 3) < 1e-6);
     assert.equal(loss.to, health);
+    assert.equal(luke.portrait(true), 8, 'wall-eyed on the hit without regrowing teeth');
     luke.update(health, .35);
     assert.equal(luke.portrait(true), rock === 3 ? 3 : 7);
   }

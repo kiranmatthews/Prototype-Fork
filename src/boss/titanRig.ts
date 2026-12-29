@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LukePose } from './lukeActing';
 import { LukeBeacon } from './lukeBeacon';
+import { LukeSlap } from './lukeSlap';
 import { MonkeyLuke } from './monkeyLuke';
 import { solveTwoBoneIk } from '../animation/ik';
 import { characterElasticityAmplitudes } from '../animation/elasticity';
@@ -450,9 +451,8 @@ export class TitanRig {
   readonly hands: Record<Side, HandControl>;
   readonly body: BodyControl;
   readonly colliders: TitanColliders;
-  /** Glow of the weak points: each palm's eye, the gem on the back of each hand and the head's two
-   * eyes (0..1, plus a hit flash); `maw` the magma pooled in his open mouth and `rage` the heat of his
-   * head (0..1). */
+  /** Back controls the floating targets only. The eye, mouth and
+   * rage values drive Luke's facial expressions and lighting. */
   readonly glow = { back: { l: 0, r: 0 }, eyes: .6, flash: 0, rage: 0, maw: 0 };
 
   private readonly specs: JointSpec[];
@@ -472,8 +472,11 @@ export class TitanRig {
   readonly nostrils = [new THREE.Vector3(), new THREE.Vector3()] as const;
   readonly lips = new THREE.Vector3();
   private readonly wipeShape = createHandShape();
+  private readonly slapShape = createHandShape();
+  readonly cheekContact: Record<Side,number> = { l: 0, r: 0 };
   private readonly handRigs: Record<Side, HandRig>;
   private readonly targets: Record<Side, LukeBeacon>;
+  private readonly stars: LukeSlap;
   private readonly amplitude = { torso: .065, upper: .03, fore: .05 };
   private readonly lean = new THREE.Vector3();
   private readonly leanRate = new THREE.Vector3();
@@ -551,6 +554,8 @@ export class TitanRig {
       return sight;
     };
     this.targets = { l: beacon('l'), r: beacon('r') };
+    this.stars = new LukeSlap(S);
+    this.bone('head').add(this.stars);
 
     // Hands.
     const handRig = (side: Side): HandRig => {
@@ -700,6 +705,7 @@ export class TitanRig {
       kept.bone.quaternion.slerpQuaternions(kept.q0, kept.q1, k);
     }
     for (const segment of this.elastic) segment.shown = segment.s0 + (segment.s1 - segment.s0) * k;
+    this.stars.present(acting);
     this.skin.act(acting);
     if (acting?.shoulders) {
       // A breath into the roar, a bounce on every laugh. Move the shoulder
@@ -725,8 +731,13 @@ export class TitanRig {
       hand.updateMatrixWorld(true);
     }
     this.wipe.time = -10; this.wipe.reach = 0;
+    this.cheekContact.l = this.cheekContact.r = 0;
+    for (const side of SIDES) this.targets[side].present(acting?.time ?? this.time, this.glow.back[side],
+      acting?.hand === side ? acting : undefined);
     if (acting && deckFromWorld && acting.wipe > -1.459 && acting.wipe < acting.lastDrop+.862) {
       this.wipeNose(acting, deckFromWorld);
+    } else if (acting && acting.slap > -.494 && acting.slap < .744) {
+      this.slapCheek(acting);
     }
     this.skin.present(this.elasticById, deckFromWorld, defeat, rider, head);
     if (deckFromWorld) {
@@ -867,7 +878,6 @@ export class TitanRig {
     const thump = Math.exp(-(((beat - .08) / .07) ** 2)) + .55 * Math.exp(-(((beat - .3) / .08) ** 2));
     const rage = THREE.MathUtils.clamp(this.glow.rage, 0, 1) * (.1 + .72 * thump);
     this.skin.expression(this.time, this.look, eyeHeat, rage, maw);
-    for (const side of SIDES) this.targets[side].present(this.time, this.glow.back[side]);
   }
 
   /** Turn a joint so its +Z (its front) points more toward `target` (world space), by `weight`. */
@@ -1083,6 +1093,87 @@ export class TitanRig {
     }
   }
 
+  /** The board has cleared the fingers. Whip the same hand round,
+   * palm first, and catch the cheek on the interpolated head. The other
+   * hand can keep carrying the moving stage throughout. */
+  private slapCheek(pose: LukePose): void {
+    const t = pose.slap, s = pose.hand === 'l' ? 1 : -1;
+    const grip = this.handRigs[pose.hand], { hand, upper, lower } = grip;
+    const head = this.bone('head').matrixWorld;
+    const smooth = THREE.MathUtils.smoothstep;
+    const flick = pose.recovery === 'flick', carry = pose.recovery === 'carry';
+    const end = carry ? .607 : .51;
+    if (!flick && t >= end) return;
+    const drive = smooth(t,-.331,-.004), release = smooth(t,.074,end);
+    // Kick the wrist outward as soon as the board hits. The pads
+    // trail the wrist, then spring up after the board has cleared.
+    const kick = smooth(t,-.494,-.393)*(1-smooth(t,-.393,-.266));
+    // During a grab-to-flick transition the underlying wrist passes
+    // through its shoulder. Keep the visible arm outside that line,
+    // then catch the cocked finger at the end of the windup.
+    const cock = flick ? smooth(t,.17,.414) : 0;
+    const back = flick ? smooth(t,.444,.744) : release;
+    const weight = drive*(1-back);
+    const load = 4*drive*(1-drive), away = 4*release*(1-release);
+    const press = smooth(t,-.028,.035)*(1-smooth(t,.066,.148));
+    const spring = this.amplitude.fore;
+    this.cheekContact[pose.hand] = smooth(weight,.1,.8);
+
+    // The wrist stays clear of the board on the upswing. Flatten the
+    // pads against the jaw, then peel down and out around the muzzle.
+    _target.set(s*(4.92-3.9*spring*press),-1.11+.23*drive-.37*release,2.926-2.6*spring*press)
+      .multiplyScalar(this.size).applyMatrix4(head);
+    if (cock) _target.lerp(_v.set(s*6.814,7.51,2.43).multiplyScalar(this.size)
+      .applyMatrix4(this.object.matrixWorld),cock);
+    _target.lerp(hand.getWorldPosition(_v),1-weight);
+    // On the last grab, keep the arc high and behind the rider as
+    // the underlying hand changes from a lifted palm to a carrying grip.
+    // Leave a lane under the little finger for the loose tooth.
+    const lift = carry ? smooth(t,.074,.238)*(1-smooth(t,.253,.457)) : 0;
+    _target.add(_v.set(s*(1.432*kick+3.68*load+3.26*away+1.52*lift),
+      -.303*kick+4.535*load+(carry ? 5.62 : 2.42)*away+1.618*lift,
+      -.64*kick+.91*load-(carry ? 4.28 : 2.13)*away)
+      .applyQuaternion(this.object.getWorldQuaternion(_q)));
+    _pole.set(s*8.47,-6.21,-3.68).multiplyScalar(this.size).applyQuaternion(_q)
+      .add(upper.getWorldPosition(_u));
+    _pole.lerp(lower.getWorldPosition(_u),1-weight);
+    hand.getWorldQuaternion(_q4);
+    solveTwoBoneIk({root:upper,mid:lower,end:hand,target:_target,pole:_pole,chainOnly:true});
+
+    // The back of the hand rolls towards us. The thumb trails the turn,
+    // then the fingers flick straight a few frames after palm contact.
+    const unwind = flick ? smooth(t,.492,.699) : carry ? smooth(t,.161,.581) : smooth(t,.094,.481);
+    const roll = smooth(t,-.305,-.037)*(1-unwind);
+    handBasis(_v.set(-s*.793,.674-.36*release,.309).transformDirection(head),
+      _w.set(s*.587,-.09,.851).transformDirection(head),_qa);
+    if (cock) {
+      handBasis(_v.set(-s*.163,.17,1).transformDirection(this.object.matrixWorld),
+        _w.set(0,1,0).transformDirection(this.object.matrixWorld),_qb);
+      _qa.slerp(_qb,cock);
+    }
+    _q4.slerp(_qa,roll);
+    const local = lower.getWorldQuaternion(_q2).invert().multiply(_q4);
+    _q.identity().slerp(_qa.set(0,local.y,0,local.w).normalize(),roll);
+    lower.quaternion.multiply(_q);
+    hand.quaternion.copy(local.premultiply(_q.invert()));
+    const shape = this.slapShape;
+    blendHandShape(shape,HAND_SHAPES.relaxed,HAND_SHAPES.open,.51+.43*press);
+    shape.thumb += .37+.36*load;
+    shape.curl.thumb[0] += .18;
+    for (let i=1;i<DIGITS.length;i++) {
+      const curl = shape.curl[DIGITS[i]];
+      const age = t-.008*(i-1);
+      const snap = smooth(age,-.079,.021);
+      const peel = smooth(age,.064,.227);
+      curl[0] += .173-.151*snap+.109*peel;
+      curl[1] += .337-.271*snap+.24*peel;
+      curl[2] += .292-.158*snap+.32*peel;
+    }
+    if (cock) blendHandShape(shape,shape,HAND_SHAPES.fist,cock);
+    this.poseDigits(grip,shape,roll);
+    upper.updateMatrixWorld(true);
+  }
+
   /** The rubbing knuckles follow the moving muzzle in head space. The open
    * hand then aims over the deck. Resolve both on the existing arm, after
    * interpolation, so the deck support and the release simulation stay exact. */
@@ -1274,6 +1365,7 @@ export class TitanRig {
   dispose(): void {
     this.object.removeFromParent();
     for (const side of SIDES) this.targets[side].dispose();
+    this.stars.dispose();
     this.skin.dispose();
     this.skeleton.dispose();
   }
