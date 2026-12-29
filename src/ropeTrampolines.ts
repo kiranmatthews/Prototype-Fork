@@ -47,9 +47,15 @@ export function ropeTrampolineOpening(w: number, d: number): [number, number, nu
 }
 
 /** The ring is pale in a bright frame. In a dark one it is hardly lighter than the frame: such a net only catches who has fallen, and is not the next one to aim at. */
-function ringColour(frame = '#ffffff'): number {
+function ringColour(frame: string): number {
   const colour = new THREE.Color(frame), { l } = colour.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
   return (l > .45 ? new THREE.Color(TARGET.color) : colour.lerp(new THREE.Color(TARGET.color), .16)).getHex();
+}
+
+/** The colour a pad is drawn in. One that has just come from the editor's palette has none of its own yet. */
+function ownColour(c: CustomComponent, pad: THREE.Mesh): string {
+  const material = (Array.isArray(pad.material) ? pad.material[0] : pad.material) as THREE.MeshLambertMaterial;
+  return c.color ?? `#${material.color?.getHexString() ?? 'ff8a2b'}`;
 }
 
 function layoutFor(w: number, d: number, target?: number): MarineNetLayout {
@@ -117,11 +123,11 @@ class RopeTrampolines {
       mount.name = 'Rope trampoline';
       mount.userData.visualOnly = true;
       pad.add(mount);
-      const coloured = data.greyboxColours === true;
-      const net = new CarlisleMarineNet(w, d, marineFrameHeight(w, d), coloured ? 'marine' : 'tribal', layoutFor(w, d, coloured ? ringColour(c.color) : undefined));
+      const colour = data.greyboxColours === true ? ownColour(c, pad) : undefined;
+      const net = new CarlisleMarineNet(w, d, marineFrameHeight(w, d), colour ? 'marine' : 'tribal', layoutFor(w, d, colour ? ringColour(colour) : undefined));
       net.group.position.y = top + 0.02;
       mount.add(net.group);
-      const well = this.frame(mount, w, thick, d, coloured ? this.paint(c.color ?? '#ffffff') : this.timberMaterial);
+      const well = this.frame(mount, w, thick, d, colour ? this.paint(colour) : this.timberMaterial);
       this.entries.push({ mesh: pad, material: pad.material, mount, net, impact: pad.userData.trampolineVisualImpact?.id ?? 0, thick, well, measured: false });
       // The pad is not drawn, but it keeps a material that is its own in everything else: its colour and
       // its texture kind are what a level editor reads back off it.

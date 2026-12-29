@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { withSkateRuntime } from './jungle-cup-harness.mjs';
 import { normalizeGameInput } from './blockworks-runner.mjs';
 
-const PADS = ['Still net', 'Travelling net']; // (parts 1 and 2 of the course)
+const PADS = ['Still net', 'Travelling net', 'Palette net']; // (parts 1 to 3 of the course)
 const course = extra => ({ v: 1, name: 'Coloured nets', spawn: [0, .1, 0], killY: -80, hugeDropBail: false, ...extra, components: [
   { t: 'platform', p: [0, -3.5, 0], s: [90, 1, 90] },
   { t: 'trampoline', nm: 'Still net', p: [0, .02, 0], s: [11, 2.2, 11], bounce: 40, amp: 1.25, tex: 'solid', color: '#ff7339' },
   { t: 'mover', nm: 'Travelling net', p: [24, .02, 0], s: [9, 2.2, 9], axis: 'x', amp: 2, speed: 1, bounce: 40, tex: 'solid', color: '#3366cc' },
+  { t: 'trampoline', nm: 'Palette net', p: [-24, .02, 0], s: [5, .45, 5], bounce: 14 }, // (as the editor's palette makes it: without a colour)
   { t: 'gate', p: [0, -3, -40] },
 ] });
 await withSkateRuntime(async ({ player: p, level, scene, CONST, THREE, server }) => {
@@ -17,7 +18,7 @@ await withSkateRuntime(async ({ player: p, level, scene, CONST, THREE, server })
   const look = (l, nm) => { const mesh = pad(l, nm), net = surfaces.get(mesh); let frame; mesh.traverse(o => { if (o.name === 'Rope trampoline: timber frame and posts') frame = o; }); return { mesh, net, frame }; };
   const ring = net => { const c = net.mesh.geometry.attributes.color, m = net.mesh.geometry.attributes.netMobility, at = net.mesh.geometry.attributes.position, found = [];
     for (let i = 0; i < c.count; i++) { const k = c.getX(i) / PALE.r; if (k > .85 && k < 1.02 && Math.abs(c.getY(i) - PALE.g * k) < .01 && Math.abs(c.getZ(i) - PALE.b * k) < .01) found.push([Math.hypot(at.getX(i), at.getZ(i)), m.getX(i)]); } return found; };
-  for (const [nm, colour, half] of [['Still net', '#ff7339', 5.5], ['Travelling net', '#3366cc', 4.5]]) {
+  for (const [nm, colour, half] of [['Still net', '#ff7339', 5.5], ['Travelling net', '#3366cc', 4.5], ['Palette net', '#ff8a2b', 2.5]]) {
     const { net, frame } = look(level, nm); assert.ok(net, `${nm}: no rope net`);
     assert.equal(`#${frame.material.color.getHexString()}`, colour, `${nm}: the frame is not in the pad's own colour`);
     const turns = ring(net), out = turns.map(q => q[0]); assert.ok(turns.length > 2000, `${nm}: no ring in the net`);
