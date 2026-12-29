@@ -355,7 +355,7 @@ stands until it goes (`to`, `burst`).
 
 | Field | Meaning |
 | --- | --- |
-| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone` |
+| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone`. `"checkpoint"`: he takes the checkpoint box that stands in `zone` |
 | `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for `from` and for a stone |
 | `delay`, `shake` | Seconds before it starts (0–30), and how many of them it trembles (never more than `delay`) |
 | `from` / `to` | `{move?, turn?, axis?, pivot?}`: a shift in metres (±400) and a turn in degrees (±3600) about an `axis` (three numbers from −1 to 1) through a world point |

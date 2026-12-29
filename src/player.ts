@@ -7453,20 +7453,19 @@ export class Player {
   // at that point in the course, so a death should return you there, and the
   // crate snapshot it takes is the honest one for having got here without
   // breaking anything on the way.
+  private warpedTo: { level: Level; stop: number; spawn: THREE.Vector3 } | null = null; // the last skip, for as long as he has banked nothing since
   warpCheckpoint(level: Level, dir: number, lab?: { index: number; x: number }): boolean {
     if (level.runMode || this.competitionMode) return false; // no checkpoints in a trial/combo run
     const stops = [{ cp: null as Checkpoint | null, at: level.spawnPos }];
     for (const cp of level.checkpoints) stops.push({ cp, at: cp.spawnPos });
     if (stops.length < 2) return false;
-    let near = 0;
-    let best = Infinity;
-    for (let i = 0; i < stops.length; i++) {
-      const d = this.pos.distanceToSquared(stops[i].at);
-      if (d < best) {
-        best = d;
-        near = i;
-      }
-    }
+    // Where is he? At the stop he was last put down at, or on his way to the next or the one after: whichever is nearest.
+    // The nearest of all may lie on another lap, over this one or under it. (He counts all of them only where he was set
+    // down at none, as behind a bonus room.)
+    const off = (i: number) => this.pos.distanceToSquared(stops[i].at), put = this.warpedTo;
+    const from = put?.level === level && put.spawn.equals(level.currentSpawn) ? put.stop
+      : stops.findIndex(s => s.at.distanceToSquared(level.currentSpawn) < 1e-4);
+    let near = stops.map((_, i) => i).filter(i => from < 0 || i >= from && i <= from + 2).reduce((m, i) => off(i) < off(m) ? i : m);
     // A boss fight's stops are its rounds, all on one stage: step from the round it is in, wherever he is.
     if (level.boss) near = Math.min(stops.length - 1, level.boss.checkpointStop);
     // In Sound Check the stops mark entrances. Skating past a section's
@@ -7498,8 +7497,12 @@ export class Player {
     if (handed) level.kiteDistance = stops.slice(0, i).some(s => handed.startAt(s.at) >= 0) ? Infinity : -1;
     this.settle(level);
     if (level.boss) level.boss.debugRound(i + 1); // the round banks its own checkpoint
-    else if (stop.cp && (!stop.cp.active || level.id==='enemy-lab'))
+    else if (stop.cp && (!stop.cp.active || level.id==='enemy-lab')) {
+      const passed = dir < 0 && !stop.cp.active;
       level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab ? 'silent' : 'pop');
+      // Back to a box he ran past: there it is as at the last one he did take before it, not as he has left it since.
+      if (passed) stop.cp.savedSetPieces = stops.slice(0, i).filter(s => s.cp?.active).pop()?.cp?.savedSetPieces;
+    }
     else if (stop.cp) { level.currentSpawn.copy(stop.cp.spawnPos); level.skippedBackTo = { savedSetPieces: stop.cp.savedSetPieces, savedKiteDistance: level.kiteDistance }; }
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
     if (inLab) level.currentSpawn.x = this.pos.x;
@@ -7515,6 +7518,7 @@ export class Player {
     }
     if (this.downhill) level.roadTraffic?.reset(this.downhill.spot.s);
     level.resetSetPieces(!stop.cp, true);
+    this.warpedTo = { level, stop: i, spawn: level.currentSpawn.clone() };
     return true;
   }
 

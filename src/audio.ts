@@ -173,7 +173,7 @@ class SfxEngine {
   private loops = new Map<string, LoopChannel>();
   private managedShots = new Map<string,()=>void>();
   private synthSerial = 0;
-  private lastPlay = new Map<string, number>();
+  private lastPlay = new Map<string, { at: number; vol: number }>();
   private emitterGain = 1;
   private emitterChannel = "";
   // Short voices have a reserved slot. A crate chain or contact storm
@@ -344,14 +344,16 @@ class SfxEngine {
       if (vol <= .001 || cue?.loop) return;
       const vocal = name === 'takeDamage' || name === 'death' || /^((grunt|yelp)[1-3])$/.test(request);
       if (vocal && name !== 'death' && ctx.currentTime - this.reactionTime < .36) return;
-      // debounce: a blast breaking 6 crates shouldn't stack 6 full-gain hits
+      // debounce: a blast breaking 6 crates shouldn't stack 6 full-gain hits. A clearly louder one still sounds:
+      // the hammer beside him is not silenced by its twin at the other end of the course, heard an instant before it.
       const now = ctx.currentTime;
       const key=!music&&this.emitterChannel?`${this.emitterChannel}:${name}`:name;
-      if (now - (this.lastPlay.get(key) ?? -1) < 0.04) return;
+      const last = this.lastPlay.get(key);
+      if (last && now - last.at < 0.04 && vol <= last.vol * 1.4) return;
       if (this.lastPlay.size >= 512) {
-        for (const [id, time] of this.lastPlay) if (now - time >= .04) this.lastPlay.delete(id);
+        for (const [id, { at }] of this.lastPlay) if (now - at >= .04) this.lastPlay.delete(id);
       }
-      this.lastPlay.set(key, now);
+      this.lastPlay.set(key, { at: now, vol });
       if (vocal) {
         this.reaction?.();
         this.reactionTime = now;

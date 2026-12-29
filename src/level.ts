@@ -11500,7 +11500,7 @@ export class Level {
       }
     }
 
-    this.setPieces.update(dt, this.playerPos, this.rollingBodies(), this.time);
+    this.setPieces.update(dt, this.playerPos, this.rollingBodies(), this.time, this.checkpoints);
 
     // Keep adjacent spines and their moving deck/rail catches on one clock.
     for (const lift of this.pipeLifts) lift.pipe.liftTo(cycleOffset(lift, this.time), dt > 0);

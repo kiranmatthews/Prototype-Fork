@@ -113,6 +113,14 @@ sfx.withGain(.2,()=>sfx.play('railLand',.7,1,0),'test-source');assert.ok(Math.ab
 sfx.play('railLand',.7,1,0);assert.equal(sources.length,beforeScoped+2);assert.equal(sources.at(-1).output.gain.value,.7);
 assert.throws(()=>sfx.withGain(.1,()=>{throw new Error('scope exit');},'test-source'));
 sfx.ctx.currentTime+=.1;sfx.play('railLand',.7,1,0);assert.equal(sources.at(-1).output.gain.value,.7);
+// Of two of the same sound within 40 ms the second is one too many, unless it is clearly the louder: hammers on one clock
+// strike together all over a course, and the one beside him must be heard whichever of them comes first.
+sfx.ctx.currentTime+=.1;const beforeTwins=sources.length;
+sfx.play('railLand',.002,1,0);sfx.play('railLand',.2,1,0);
+assert.equal(sources.length,beforeTwins+2,'a far twin silenced the near one');assert.equal(sources.at(-1).output.gain.value,.2);
+for(const vol of [.2,.15,.27,.002])sfx.play('railLand',vol,1,0);
+assert.equal(sources.length,beforeTwins+2,'equal sounds of one blast must stay a single one');
+sfx.ctx.currentTime+=.05;sfx.play('railLand',.15,1,0);assert.equal(sources.length,beforeTwins+3);
 let requests=0;
 globalThis.fetch=async(_url,{signal})=>{requests++;return new Promise((resolve,reject)=>{signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true});});};
 const interrupted=new sfx.constructor();await Promise.resolve();assert.equal(requests,2);

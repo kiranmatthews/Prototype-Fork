@@ -19,8 +19,8 @@ const EASES: readonly CueEase[] = ['fall', 'slide', 'launch', 'linear'];
 /** One scripted moment. A mesh plays it once and keeps the result until the
  * next retry; a stone with `pts` rolls that route once. */
 export interface SetPieceCue {
-  /** The rider entering `zone`, or a boulder reaching the body (or `zone`). */
-  by: 'runner' | 'boulder';
+  /** The rider entering `zone`, a boulder reaching the body (or `zone`), or a checkpoint box in `zone` being banked. */
+  by: 'runner' | 'boulder' | 'checkpoint';
   /** Trigger box in world space: centre x y z, size x y z, then an optional yaw in degrees. */
   zone?: number[];
   /** Seconds between the trigger and the first movement. */
@@ -90,8 +90,8 @@ export function validCue(value: unknown, rolling = false): value is SetPieceCue 
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
     !only(value, ['by', 'zone', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'burst', 'hidden', 'gone', 'quake', 'dust'])) return false;
   const cue = value as SetPieceCue;
-  if (cue.by !== 'runner' && cue.by !== 'boulder') return false;
-  if (cue.zone === undefined ? cue.by === 'runner' || cue.from !== undefined || rolling
+  if (cue.by !== 'runner' && cue.by !== 'boulder' && (cue.by !== 'checkpoint' || rolling)) return false;
+  if (cue.zone === undefined ? cue.by !== 'boulder' || cue.from !== undefined || rolling
     : !Array.isArray(cue.zone) || cue.zone.length < 6 || cue.zone.length > 7 || !cue.zone.every(n => finite(n, -10000, 10000)) ||
       cue.zone.slice(3, 6).some(size => size < 1)) return false;
   if (cue.delay !== undefined && !finite(cue.delay, 0, 30) || cue.shake !== undefined && !finite(cue.shake, 0, cue.delay ?? 0) ||
@@ -249,13 +249,13 @@ export class SetPieces {
     return [...chasers, ...extra];
   }
 
-  update(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[], time = 0): void {
+  update(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[], time = 0, banked: readonly { active: boolean; spawnPos: THREE.Vector3 }[] = []): void {
     if (dt <= 0) return;
-    if (this.active) this.play(dt, runner, chasers);
+    if (this.active) this.play(dt, runner, chasers, banked);
     if (this.wheels.length) this.spin(time);
   }
 
-  private play(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[]): void {
+  private play(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[], banked: readonly { active: boolean; spawnPos: THREE.Vector3 }[]): void {
     for (const stone of this.stones) this.roll(stone, dt, runner, chasers);
     const rolling = this.rolling(chasers);
     for (const body of this.bodies) {
@@ -267,6 +267,7 @@ export class SetPieces {
       }
       if (body.phase === 'ready') {
         const hit = body.cue.by === 'runner' ? (body.trigger.touches(runner, .5) ? null : undefined)
+          : body.cue.by === 'checkpoint' ? (banked.some(box => box.active && body.trigger.touches(box.spawnPos, .5)) ? null : undefined)
           : body.trigger.placed ? rolling.find(ball => body.trigger.touches(ball.position, ball.radius)) : this.met(body, rolling);
         if (hit === undefined) continue;
         body.phase = 'waiting'; body.time = 0;
