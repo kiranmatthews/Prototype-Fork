@@ -114,10 +114,14 @@ await withBlockworksRuntime(async r => {
       const zone = [0, 2, 0, 20, 6, 4], comes = { by: 'runner', zone, from: { move: [0, 6, 0] }, seconds: .1, ease: 'linear' }, lamp = cue => ({ t: 'torch', p: [12, 0, 6], rise: 1, fire: 'torch', cue });
       const l = one([{ p: [0, 0, -14] }], { blast: 5 }, [block(-2.4, { by: 'blast', burst: 6 }), block(0, { ...comes, burst: 6 }), block(2.4, { ...comes, to: { move: [0, 6, 0] } }), lamp({ by: 'runner', zone })]);
       const phases = () => l.setPieces.bodies.map(body => body.phase), [flame] = l.labFires.list; assert.deepEqual(phases(), ['ready', 'ready', 'ready']); assert.equal(flame.on, true);
-      play(l, 0, 6, 80, (_i, q) => ({ y: q.pos.z > .5 ? 1 : 0 })); for (let i = 0; i < 90; i++) l.update(1 / 60); assert.deepEqual(phases(), ['ready', 'done', 'done']); assert.equal(flame.on, false, 'blown out');
+      play(l, 0, 6, 80, (_i, q) => ({ y: q.pos.z > .5 ? 1 : 0 })); for (let i = 0; i < 90; i++) l.update(1 / 60); assert.deepEqual(phases(), ['ready', 'done', 'done']); assert.equal(flame.on, false, 'blown out'); assert.ok(flame.burn < .05, 'and it died down first');
       on(l).light(on(l).list[0], .05); for (let i = 0; i < 30; i++) l.update(1 / 60); assert.deepEqual(phases(), ['broken', 'broken', 'done']);
       l.reset(true); l.playerPos.set(0, 0, 20); for (let i = 0; i < 30; i++) l.update(1 / 60); assert.deepEqual(phases(), ['ready', 'ready', 'ready'], 'whole again on a new try'); assert.equal(flame.on, true, 'and lit again');
       assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [] }], [lamp({ by: 'blast', zone })])), null, 'a lamp does not wait for an explosion');
+      // What is kept for later tries has not happened yet on the first one, though a skip leaves alone what an explosion really did.
+      const m = one([{ p: [0, 0, -14] }], { blast: 5 }, [block(-2.4, { by: 'runner', zone, visit: 'first', burst: 6 }), block(0, { by: 'blast', visit: 'again', burst: 6 }), block(2.4, { by: 'blast', burst: 6 })]), kept = () => m.setPieces.bodies.map(body => body.phase);
+      play(m, 0, 6, 60, (_i, q) => ({ y: q.pos.z > .5 ? 1 : 0 })); on(m).light(on(m).list[0], .05); for (let i = 0; i < 30; i++) m.update(1 / 60); assert.deepEqual(m.setPieces.happened(), [true, false, true]);
+      m.setPieces.visited = true; m.setPieces.reset(() => false, [], true); assert.deepEqual(kept(), ['broken', 'ready', 'broken']);
     }
     // Data that makes no sense is refused.
     for (const bad of [{ p: [0, 0] }, { p: [0, 0, 0], kind: 'dud' }, { p: [0, 0, 0], kind: 'dud', plate: [3, 3], patch: 1 }, { p: [0, 0, 0], kind: 'dud', plate: [3, 3], wake: 9 }, { p: [0, 0, 0], sign: 'moon' }, { p: [0, 0, 0], plate: [.2, 1] }, { p: [0, 0, 0], show: 2 }, { p: [0, 0, 0], deep: true, plate: [2, 2] }, { p: [0, 0, 0], unknown: 1 }, { p: [0, 0, NaN] }])

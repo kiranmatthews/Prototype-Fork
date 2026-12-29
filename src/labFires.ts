@@ -15,8 +15,8 @@ export interface LabFire {
   readonly fire: ProceduralFire; readonly kind: FireArrangement; readonly tint: THREE.Color; readonly glow: number;
   /** Where it burns. It may be carried about: the picture follows. */
   readonly at: THREE.Vector3;
-  /** Whether it burns at all. */
-  on: boolean;
+  /** Whether it burns at all, and how high: 1 is all of it. */
+  on: boolean; burn: number;
 }
 
 /** The living fires of the Fire Lab, burning in a level. One owner for all of them, so that a course with dozens keeps
@@ -36,7 +36,7 @@ export class LabFires {
   add(kind: FireArrangement, at: THREE.Vector3, scale: number, turn = 0): LabFire {
     const fire = new ProceduralFire(kind, 40 + this.list.length * 7);
     fire.scale.setScalar(scale); fire.position.copy(at); fire.rotation.y = turn; fire.visible = false; fire.traverse(part => { part.raycast = () => {}; });
-    const lab: LabFire = { fire, kind, on: true, at: at.clone(), tint: new THREE.Color(EXHIBITS.find(exhibit => exhibit.arrangement === kind)!.colour), glow: fire.uniforms.grade.value.y };
+    const lab: LabFire = { fire, kind, on: true, burn: 1, at: at.clone(), tint: new THREE.Color(EXHIBITS.find(exhibit => exhibit.arrangement === kind)!.colour), glow: fire.uniforms.grade.value.y };
     this.group.add(fire); this.list.push(lab);
     return lab;
   }
@@ -44,14 +44,14 @@ export class LabFires {
   /** Called for every picture. `inspect`: the whole course is being looked over, with the air cleared. */
   view(time: number, camera: THREE.Camera, inspect = false): void {
     let woken = 0;
-    for (const { fire, at, glow, on } of this.list) {
+    for (const { fire, at, glow, on, burn } of this.list) {
       const near = !on ? 0 : inspect ? 1 : 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(at), WHOLE, GONE);
       if (near < .02) { fire.visible = false; continue; }
       if (!fire.visible) {
         if (woken >= WAKES && time > .2) continue;
         woken++; fire.visible = true;
       }
-      fire.position.copy(at); fire.uniforms.grade.value.y = glow * near ** 2.2;
+      fire.position.copy(at); fire.uniforms.grade.value.y = glow * near ** 2.2 * burn;
       fire.update(time);
     }
   }

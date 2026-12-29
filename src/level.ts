@@ -5115,9 +5115,9 @@ export class Level {
    * off it. A Shopify park always has them; a take recorded before the main
    * game took them replays without. */
   get boardRules(): boolean { return this.parkSurfaces !== undefined || !legacyBoardRulesReplay(); }
-  /** A first-steps course (CustomLevelData.gentle): no trial clock, and deaths are free. */
   /** It draws its own night (a 'grovesky'): the painted dome is never seen in play, and its picture need not be fetched. */
   get ownSky(): boolean { return this.builtFromData?.components.some(c => c.dkind === 'grovesky') === true; }
+  /** A first-steps course (CustomLevelData.gentle): no trial clock, and deaths are free. */
   get gentle(): boolean { return this.builtFromData?.gentle === true; }
   /** A park of our own, laid with parkKit/. Its many cut ledges, and its stairs with rails, showed where the board's
    * contacts were too coarse; they are finer here (player.ts). Every level built before it is ridden as it was. */
@@ -11660,7 +11660,7 @@ export class Level {
     for (const t of this.torches) {
       if (t.cue) this.torchCue(t, dt);
       t.burn += (t.wantBurn - t.burn) * Math.min(1, 9 * dt);
-      if (t.lab) t.lab.on = t.burn > .03; // (a living flame goes out, or up, with its cue as the cones do)
+      if (t.lab) { t.lab.burn = t.burn; t.lab.on = t.burn > .03; } // (a living flame dies down, or comes up, with its cue as the cones do)
       const lick = 0.82 + 0.18 * Math.sin(this.time * 11 + t.seed * 3.1);
       const sway = Math.sin(this.time * 7 + t.seed) * 0.12;
       for (let i = 0; i < t.flames.length; i++) {

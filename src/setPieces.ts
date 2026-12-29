@@ -409,8 +409,8 @@ export class SetPieces {
   /** Something that plays once a visit has played. */
   get begun(): boolean { return this.bodies.some(body => body.cue.visit === 'first' && body.phase !== 'ready' && body.phase !== 'waiting'); }
 
-  /** What a checkpoint remembers: which bodies have had their moment by now. */
-  happened(): boolean[] { return this.bodies.map(body => body.phase !== 'ready'); }
+  /** What a checkpoint remembers: which bodies have had their moment by now. (One that sits this try out has not.) */
+  happened(): boolean[] { return this.bodies.map(body => body.phase !== 'ready' && !body.idle); }
 
   /** `behind` answers whether a place lies before the restart, for a cue set off by the rider or by a
    * boulder: what already happened there stays, or what has begun its `delay`; everything ahead is whole again.
@@ -421,7 +421,7 @@ export class SetPieces {
   reset(behind: ((point: THREE.Vector3, by: SetPieceCue['by'], index: number) => boolean) | null, parked: readonly RollingBody[] = [], passed = false, banked?: readonly boolean[]): void {
     for (const [index, body] of this.bodies.entries()) {
       const at = body.trigger.placed ? body.trigger.centre : body.bounds.getCenter(this.point);
-      const happened = body.phase !== 'ready' || passed && body.cue.by === 'runner' || banked?.[index] === true, broken = body.phase === 'broken', left = body.phase === 'leaving' || body.phase === 'left';
+      const happened = body.phase !== 'ready' && !body.idle || passed && body.cue.by === 'runner' || banked?.[index] === true, broken = body.phase === 'broken', left = body.phase === 'leaving' || body.phase === 'left';
       const under = parked.some(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
       const pressed = body.cue.by === 'boulder' && (body.trigger.placed ? parked.some(ball => body.trigger.touches(ball.position, ball.radius)) : under);
       const seen = this.visited && body.cue.visit === 'first'; body.idle = !this.visited && body.cue.visit === 'again';
