@@ -8,6 +8,8 @@ interface FallCameraSubject {
   grounded: boolean;
   state: string;
   waterDeathSurface?:number|null;
+  /** Carried along a kite's path: as good as a floor, however far it comes down. */
+  kiteFloorY?: number | null;
   verticalLoopOffset?:number;
 }
 
@@ -48,7 +50,7 @@ export class CameraFallHold {
       this.held = false;
       return false;
     }
-    if ((subject.grounded && !subject.groundBelowIsFatal) || ['grind', 'rope', 'hang', 'swim', 'finished'].includes(subject.state)) {
+    if ((subject.grounded && !subject.groundBelowIsFatal) || subject.kiteFloorY != null || ['grind', 'rope', 'hang', 'swim', 'finished'].includes(subject.state)) {
       this.landedFromDrop = (wasFollowing || this.held) && y < this.edgeY - .2;
       this.edgeY = y;
       this.held = false;

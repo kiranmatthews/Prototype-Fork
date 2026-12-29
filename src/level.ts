@@ -922,6 +922,7 @@ export interface CheckpointSnapshot {
   savedFuse?: (number | undefined)[]; // seconds left on a TNT that was burning just then
   savedSpinBridges: boolean[]; // banked one-shot timber bridge latches
   savedSetPieces?: boolean[]; // set pieces that had already happened
+  savedKiteDistance?: number; // how far along a kite route he had been (Level.kiteDistance)
   savedCratesBroken: number; // crate counter captured when this was broken
   savedFruit: number; // wumpa counter captured when this was broken
   savedPoints: number;
@@ -1485,7 +1486,8 @@ export interface CustomLevelData {
    * wheels catch (src/downhill). The road is the line through the level's ordered camera nodes. */
   downhill?: DownhillData;
   /** With kiteTow: the kite follows this path through bends, flights and set pieces, then lets go for a
-   * finish on foot (kiteRoute.ts). Absent keeps the straight -Z tow. */
+   * finish on foot (kiteRoute.ts). Absent keeps the straight -Z tow. With a `pickup` the kite waits for him
+   * there and has him only from that point to the release: the rest is an ordinary course. */
   kiteRoute?: KiteRouteData;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
   emberCourt?: boolean;
@@ -5102,15 +5104,18 @@ export class Level {
   /** Built with the level from its kiteRoute data. */
   kiteRoute: KiteRoute | null = null;
   kiteSetPieces: KiteSetPieces | null = null;
-  /** The rider's place along the route, published by the player each step. */
+  /** The rider's place along the route, published by the player each step. Where the kite is handed to him on the way
+   * it is -1 until he takes it, and past the end of everything once he has let it go. */
   kiteDistance = 0;
   /** A kite route is finished on foot, so its bonus stone is the ordinary one: landed on, not docked with. */
   get kiteDocksBonus(): boolean { return this.kiteTow && !this.kiteRoute; }
   syncKiteRoute(at: THREE.Vector3): number {
     if (!this.kiteRoute) return -1;
-    this.kiteDistance = this.kiteRoute.project(at.x, at.z).d;
+    const d = this.kiteRoute.startAt(at);
+    // (put down on foot, before a handed kite or after it: what has happened along its route stays as it was)
+    if (d >= 0 || !this.kiteRoute.handed) this.kiteDistance = d;
     this.kiteSetPieces?.reset(this.kiteDistance);
-    return this.kiteDistance;
+    return d;
   }
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
   /** The road of a downhill course, read from its camera nodes. Null everywhere else. */
@@ -8717,7 +8722,7 @@ export class Level {
     this.trampolineCamera = data.trampolineCamera ? {...data.trampolineCamera} : undefined;
     this.kiteRoute = data.kiteTow && data.kiteRoute ? new KiteRoute(data.kiteRoute) : null;
     this.kiteSetPieces = null;
-    this.kiteDistance = this.kiteRoute?.project(data.spawn[0], data.spawn[2]).d ?? 0;
+    this.kiteDistance = this.kiteRoute?.startAt({ x: data.spawn[0], y: data.spawn[1], z: data.spawn[2] }) ?? 0;
     this.minefields = data.minefields?.length ? new Minefields(data.minefields) : null;
     this.killY = data.killY;
     this.fallRecoveryDrop = data.fallRecoveryDrop;
@@ -12495,6 +12500,7 @@ export class Level {
       savedFuse: legacyCheckpointFuseReplay() ? undefined : this.crates.map(c => c.fuse),
       savedSpinBridges: this.spinBridges.map(bridge => bridge.activated),
       savedSetPieces: this.setPieces.happened(),
+      savedKiteDistance: this.kiteDistance,
       savedCratesBroken: cratesBroken,
       savedFruit: fruit,
       savedPoints: points,
@@ -12568,6 +12574,7 @@ export class Level {
     this.breakableScenery.reset(hard);
     if (hard) for (const can of this.trashcans) can.reset();
     if (hard) this.lostBoard?.reset();
+    if (this.kiteRoute?.handed) this.kiteDistance = hard ? -1 : this.activeCheckpoint?.savedKiteDistance ?? -1;
     // Hard reset restores the committed crystal baseline and clears any
     // materialized run-local gem; a soft death keeps current-run pickups.
     if (hard) {
@@ -20499,7 +20506,7 @@ export class Level {
       // one gem-width along the gate's own tangent, so it stands beside the
       // combo prize (which parks on the gate's normal) instead of inside it
       const finishDir = this.zoneAt(this.gateSpec.x, this.gateSpec.z)?.dir;
-      if (this.kiteTow || this.hudMode === 'bonus' || finishDir === 'E' || finishDir === 'W') {
+      if (this.kiteTow && !this.kiteRoute?.handed || this.hudMode === 'bonus' || finishDir === 'E' || finishDir === 'W') {
         // Side-view courses confine depth; the kite cannot stop and turn back.
         // Keep their earned prize on the approach before the finish pad.
         let dx = pos.x - this.gateSpec.x, dz = pos.z - this.gateSpec.z;

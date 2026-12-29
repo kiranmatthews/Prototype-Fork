@@ -71,3 +71,26 @@ Each entry in `kiteRoute.setPieces` is a pivot and a list of timed poses. Everyt
 ## Adding to the route
 
 `kiteRoute.path` is the centreline he rides, and in a flight the bottom of the swing. Keep it on the ground surface; `fall` is how far below it counts as lost. Every distance (`flights`, `shots`, `speeds`, `release`, triggers) is measured along it, so changing its length moves everything after the change.
+
+## A kite that waits partway
+
+Beach Street tows him from the start. A course can also hand him the kite on the way: add `pickup`, a distance along the path (0 or more, and less than `release`), and the kite hangs there with its bar in reach until he comes.
+
+```json
+"kiteTow": true,
+"kiteRoute": { "path": [[0, 40, -100], [0, 40, -400]], "pickup": 2, "release": 280, "wind": 0,
+  "flights": [{ "at": [0, 240] }, { "at": [262, 290] }] }
+```
+
+- **Before the pickup and after the release the course is any other:** on foot and on the board, ladders, rails, ledges, zones, the finish, and the course's own camera. The path need only cover the stretch between. The rest of the course may pass beside, under or over it.
+- **He takes the bar without a press** when his feet come from 1.5 m short of the pickup to 1.2 m past it, up to 2.5 m to either side, and from 2 m below the path to 5 m above it (`KITE_PICKUP` in `src/kiteRoute.ts`). A run, a jump, a double jump, a roll, an ollie or a rail will do. He keeps his place, pace and climb. He cannot take it while he tumbles, swims, or hangs from a rope, a ladder or a ledge.
+- **Lift him at once:** begin the path and the first flight 1.5 m or more before the pickup. The path's height is where his feet hang: keep it level with the ledge he comes from, or a little above, until past the lip. However he has jumped for the bar, he does not sink below it.
+- **What waits:** the bar hangs 1.3 m over the path and half a metre past the pickup. The canopy, 28 m wide, flies 25 m up and 104 m straight ahead along the path's heading there (farther on a screen narrower than 16:10). Leave that air free, or nobody sees it.
+- **The release** in a flight throws him up and over as it does here. He comes down running with nothing held, and may take his board again 0.6 s after letting go. The kite flies off and is back at its mooring ten seconds later, so falling back below the pickup is never a dead end.
+- **Restarts:** a checkpoint on the stretch puts him under tow, waiting for a press. On the stretch means between the pickup and the release, within 7 m to the side of the path and from 2 m below to 3 m above it (`KITE_STRETCH`). Every other checkpoint puts him on foot, with the kite at its mooring. Keep one checkpoint on the stretch, so that `K` and `L` can tell what lies past it.
+- **Set pieces** wait until he has the kite, run with him, and have all happened once he has let go.
+- **The camera** looks down the path while he has the kite. Lanes and travel zones of the course below him do not turn it. `shots` take over in a second and give the view back in another.
+- **Gusts** are the same on every try from the same place.
+- **In a flight** nothing can hold him in mid-air. Steel and switch crates, movers, slot steps and meshes with `solidSides` end the run head-on; he kicks off the side of all but the crates. A bend needs a point no more often than every 4 to 8 m.
+
+Check: `node tools/test-kite-pickup.mjs`.

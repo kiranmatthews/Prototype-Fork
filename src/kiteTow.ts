@@ -32,6 +32,11 @@ export class KiteTowMotion {
     this.wind=this.windAge=this.windTime=0;this.seed=seed>>>0;this.windTarget=this.random()*2-1;
     this.lateralScale=1;
   }
+  /** Handed to him on the move: he keeps the pace he came with, and it does not wait for a press. */
+  take(speed:number,lateral:number,grounded:boolean):void {
+    this.started=true;this.speed=Math.max(0,speed);this.lateral=lateral;
+    this.lateralScale=grounded?1:KITE_TOW.airLateralScale;
+  }
   private random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/0x100000000;}
   step(dt:number,distance:number,grounded:boolean,input:KiteInput,tuning:KiteTuning,speedBonus=0,
     /** A kite route sets its own pace and gust strength; without one the course is Beach Street's straight. */

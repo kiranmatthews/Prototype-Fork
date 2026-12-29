@@ -81,6 +81,15 @@ A diagonal keeps the same input magnitude, capped at one. Leave `sideOn`
 off this rectangle and end the straight zone where the road begins to turn.
 The view, track and edges are still authored separately.
 
+## Kite tows
+
+`kiteTow: true` puts him under a kite that pulls him down -Z. `kiteRoute` makes it follow a path
+instead, with flights, camera shots and moving scenery, and lets it go at `release` for a finish on foot.
+With `kiteRoute.pickup` the kite waits for him partway, and the course before that point and after the
+release is an ordinary one. `src/kiteRoute.ts` lists the fields and validates them;
+[GREYBOX_ROUTE.md](beach-street/GREYBOX_ROUTE.md) explains how to author them. A `kiteRoute` without
+`kiteTow: true` is rejected.
+
 ## Authored values
 
 Coordinates use metres in Three.js's right-handed, Y-up world. The normal corridor travels toward negative Z. Component `p` is its authored anchor; anchors vary by primitive, so consult the comments on `CustomComponent` before generating files. For a box platform, `p` is its centre and the supported top is `p[1] + s[1] / 2`.
@@ -188,7 +197,7 @@ from the geometry, wherever on-foot ledge grabs are allowed.
   of clear top past the lip at speed. A box's straight face is read, and an edge with no wall under it
   the way a ledge catch finds one; `wallpath` and invisible walls are not gone up, and neither are
   crates, moving platforms, slot steps or vert.
-- **Where it does not happen.** In levels with `ledgeGrabs: false`, kite tows, boss levels, the hub
+- **Where it does not happen.** In levels with `ledgeGrabs: false`, under a kite, in boss levels, the hub
   and always-skate parks; while Grind is held (that asks for the wallride or the lip's own grind), a
   wall plant has been pressed, or he is in a grab (held, or still being let go), in a manual, on vert
   or in a pipe. There the older rule holds: a slow ride into a face stops against it and a fast one is

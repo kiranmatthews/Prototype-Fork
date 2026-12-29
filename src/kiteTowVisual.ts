@@ -30,11 +30,22 @@ export class KiteTowVisual {
   private readonly handBase = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private readonly headBounds = new THREE.Box3();
   flyingAway = false;
+  /** Hanging where it waits for him. */
+  moored = false;
   deathAge = 0;
   readonly flight = new KiteFlight();
   /** Way the tow is going; -Z except along a kite route. */
   private readonly ahead = new THREE.Vector3(0, 0, -1);
   private yaw = 0;
+  private readonly mooring = new THREE.Vector3();
+  /** Seconds it has hung there: the canopy goes on from that beat when he takes it. */
+  private waited = 0;
+  /** Seconds since he took it from its mooring, and how far the canopy and the bar were from him then: they come over to him. */
+  private taken = Infinity;
+  private readonly sailFrom = new THREE.Vector3();
+  private readonly barFrom = new THREE.Vector3();
+  /** Seconds a kite that flew off still needs to be back at its mooring. */
+  private returning = 0;
 
   /** Destination loading waits for both parts before revealing Beach Street. */
   prepare(): Promise<void> {
@@ -45,16 +56,17 @@ export class KiteTowVisual {
     }).catch(error => {this.loading = undefined; throw error;});
   }
 
-  reset(): void { this.flyingAway = false; this.deathAge = 0; this.root.visible = false; this.hangingHand = null; this.flight.reset(); }
-  beginFlyaway(): void { this.flyingAway = true; this.deathAge = 0; this.root.visible = true; }
+  reset(): void { this.flyingAway = this.moored = false; this.deathAge = this.returning = this.waited = 0; this.taken = Infinity; this.root.visible = false; this.hangingHand = null; this.flight.reset(); }
+  beginFlyaway(): void { this.flyingAway = true; this.moored = false; this.deathAge = 0; this.root.visible = true; }
   stepFlyaway(dt:number): void {
     if (!this.flyingAway) return;
     this.deathAge += dt;
-    if (this.deathAge >= 5) { this.flyingAway = false; this.root.visible = false; return; }
+    if (this.deathAge >= 5) { this.flyingAway = false; this.root.visible = false; this.returning = 5; this.flight.reset(); return; }
     this.root.position.addScaledVector(this.ahead, (8 + this.deathAge * 18) * dt);
     this.root.position.y += (2 + this.deathAge * 4) * dt;
     this.root.position.x += Math.sin(this.deathAge * 2) * dt;
-    this.root.rotation.z = Math.sin(this.deathAge * 2.3) * .08;
+    // (all three: read back out of a quaternion beside an east or west heading, the other two are anyone's guess)
+    this.root.rotation.set(0, this.yaw, Math.sin(this.deathAge * 2.3) * .08);
     this.root.updateMatrixWorld(true);
   }
 
@@ -136,12 +148,40 @@ export class KiteTowVisual {
     this.root.visible = false;
   }
 
+  /** Waiting for him: the canopy flies where it would over a rider standing there, and the bar hangs at the height of his
+   * hands. One that has flown off from him comes back to it the way it went. */
+  moor(at: {x: number; y: number; z: number}, yaw: number, aspect: number, dt: number): void {
+    this.waited += dt;
+    this.pose(this.mooring.set(at.x, at.y, at.z), 0, 0, 0, 0, null, null, aspect, 0, 0, undefined, dt, undefined, {yaw, aloft: 0});
+    if (this.returning > 0) {
+      this.returning = Math.max(0, this.returning - dt);
+      const far = (this.returning / 5) ** 2;
+      this.sail.position.y += 60 * far; this.sail.position.z -= 265 * far;
+      this.root.updateMatrixWorld(true); this.stringLines(this.mooring);
+    }
+    this.sail.getWorldPosition(this.sailFrom); this.bar.getWorldPosition(this.barFrom);
+    this.moored = this.root.visible = true;
+  }
+
+  /** Just taken, nothing of it is anywhere else than it was: the bar is in his hands a sixth of a second later, and the
+   * canopy over his line in one. */
+  private comeOver(dt: number): void {
+    if (this.moored) {
+      this.moored = false; this.taken = 0;
+      this.sailFrom.sub(this.sail.getWorldPosition(this.a)); this.barFrom.sub(this.bar.getWorldPosition(this.a));
+    } else this.taken += dt;
+    if (this.taken >= 1) return;
+    this.sail.position.addScaledVector(this.a.copy(this.sailFrom).applyAxisAngle(UP, -this.yaw), 1 - THREE.MathUtils.smoothstep(this.taken, 0, 1));
+    this.bar.position.addScaledVector(this.a.copy(this.barFrom).applyAxisAngle(UP, -this.yaw), 1 - THREE.MathUtils.smoothstep(this.taken, 0, .16));
+    this.root.updateMatrixWorld(true);
+  }
+
   pose(pos: THREE.Vector3, time: number, steer: number, lift: number, wind: number, left: Arm | null, right: Arm | null, aspect = 1.6, hang = 0, barHand = 0, head?: THREE.Object3D, dt = 1/60, solids?: WorldSolids, route?: {yaw: number; aloft: number}): void {
     this.root.position.copy(pos);
     this.yaw = route?.yaw ?? 0;
     this.root.rotation.set(0, this.yaw, 0);
     this.ahead.set(0, 0, -1).applyAxisAngle(UP, this.yaw);
-    if (route) this.flight.stepRoute(route.yaw,time,steer,wind,route.aloft,aspect,dt);
+    if (route) this.flight.stepRoute(route.yaw,time+this.waited,steer,wind,route.aloft,aspect,dt);
     else this.flight.step(pos,time,steer,lift,wind,aspect,dt,solids);
     this.sail.position.copy(this.flight.position);
     this.sail.rotation.copy(this.flight.rotation);
@@ -169,6 +209,7 @@ export class KiteTowVisual {
     }else this.hangingHand=null;
     this.bar.rotation.set(0, 0, -.07 * steer - wind * .04);
     this.root.updateMatrixWorld(true);
+    if (left && right) this.comeOver(dt);
     for (let i = 0; i < 2; i++) {
       const arm = arms[i]; if (!arm) continue;
       const joints=[arm.root,arm.mid,arm.end];

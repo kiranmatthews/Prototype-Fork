@@ -11,6 +11,9 @@ import * as THREE from 'three';
  * - `shots`: camera framings, blended in and out, for reveals and set pieces.
  * - `setPieces`: one-shot moving scenery (see kiteSetPieces.ts).
  * - `release`: where the kite is let go; past it the course is played on foot.
+ * - `pickup`: where a moored kite waits to be taken. The course before it, and after the release, is then played as
+ *   any other: board, ladders, rails and all. The path need only cover the stretch between. Absent, he is under tow
+ *   from the start.
  *
  * Only presentation and the tow read this. Ground, walls, crates and enemies stay ordinary components.
  */
@@ -54,6 +57,8 @@ export interface KiteSetPiece {
 }
 export interface KiteRouteData {
   path: P3[];
+  /** Where the kite waits, its bar in reach (KITE_PICKUP), on a course that hands it to him partway. */
+  pickup?: number;
   release: number;
   /** Cruise speed in m/s by distance; linear between entries. */
   speeds?: [number, number][];
@@ -78,7 +83,7 @@ const list = (v: unknown, max: number, ok: (item: never) => boolean): boolean =>
 export function validKiteRoute(value: unknown): value is KiteRouteData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const d = value as KiteRouteData;
-  if (!only(d, ['path', 'release', 'speeds', 'wind', 'fall', 'flights', 'shots', 'setPieces'])) return false;
+  if (!only(d, ['path', 'pickup', 'release', 'speeds', 'wind', 'fall', 'flights', 'shots', 'setPieces'])) return false;
   if (!Array.isArray(d.path) || d.path.length < 2 || d.path.length > 4096 || !d.path.every(p => p3(p))) return false;
   let length = 0;
   for (let i = 1; i < d.path.length; i++) {
@@ -87,6 +92,7 @@ export function validKiteRoute(value: unknown): value is KiteRouteData {
     length += run;
   }
   if (length > 20_000 || !num(d.release, 0, length)) return false;
+  if (d.pickup !== undefined && (!num(d.pickup, 0, length) || d.pickup >= d.release)) return false;
   if (d.wind !== undefined && !num(d.wind, 0, 1) || d.fall !== undefined && !num(d.fall, 2, 60)) return false;
   if (d.speeds !== undefined && (!Array.isArray(d.speeds) || !d.speeds.length || d.speeds.length > 64 ||
       !d.speeds.every((s, i) => Array.isArray(s) && s.length === 2 && num(s[0], 0, 20_000) && num(s[1], 6, 30) &&
@@ -109,17 +115,56 @@ export function validKiteRoute(value: unknown): value is KiteRouteData {
 
 const smooth = (x: number): number => { const t = THREE.MathUtils.clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 export interface KiteRig { camDist: number; camHeight: number; camPitch: number; camFov: number }
+export type KiteFraming = KiteRig & { look: number; follow: number };
 export interface KiteRouteFrame { d: number; lateral: number; x: number; y: number; z: number; fx: number; fz: number }
+
+/** How near a moored kite his feet have to be for its bar to be in reach: metres short of the pickup and past it along
+ * the path, to either side of it, and below and above it. A double jump over the bar still has it. */
+export const KITE_PICKUP = Object.freeze({ short: 1.5, past: 1.2, side: 2.5, below: 2, above: 5 });
+/** ...and how near the path, between the pickup and the release, a restart has to be to begin under tow. */
+export const KITE_STRETCH = Object.freeze({ side: 7, below: 2, above: 3 });
 
 export class KiteRoute {
   readonly length: number;
+  /** The kite is handed to him on the way (`pickup`) and gone again after the release. */
+  readonly handed: boolean;
+  /** The path at the pickup: the kite hangs moored over it. */
+  readonly mooring: KiteRouteFrame;
   private readonly arc: number[] = [0];
+  // The course camera's share of the handed kite's shot, and the last of that shot.
+  private filmed = 0; private film: KiteFraming | null = null;
   constructor(readonly data: KiteRouteData) {
     for (let i = 1; i < data.path.length; i++) {
       const a = data.path[i - 1], b = data.path[i];
       this.arc.push(this.arc[i - 1] + Math.hypot(b[0] - a[0], b[2] - a[2]));
     }
     this.length = this.arc[this.arc.length - 1];
+    this.handed = data.pickup !== undefined;
+    this.mooring = this.sample(data.pickup ?? 0);
+  }
+
+  /** Whether feet at `at` have the bar of the kite moored at the pickup in reach. */
+  reaches(at: { x: number; y: number; z: number }): boolean {
+    const m = this.mooring, dx = at.x - m.x, dz = at.z - m.z, along = dx * m.fx + dz * m.fz, up = at.y - m.y;
+    return this.handed && along >= -KITE_PICKUP.short && along <= KITE_PICKUP.past && Math.abs(dz * m.fx - dx * m.fz) <= KITE_PICKUP.side &&
+      up >= -KITE_PICKUP.below && up <= KITE_PICKUP.above;
+  }
+
+  /** Where along the route a restart at `at` begins. On a course that hands him the kite that is -1, on foot, unless
+   * he stands on the stretch it has him for: the rest of such a course may pass beside, under or over the path. */
+  startAt(at: { x: number; y: number; z: number }): number {
+    if (!this.handed) return this.project(at.x, at.z).d;
+    const { path, pickup, release } = this.data, last = path.length - 2;
+    let best = Infinity, d = -1;
+    for (let i = 0; i <= last; i++) {
+      const a = path[i], b = path[i + 1], run = this.arc[i + 1] - this.arc[i], fx = (b[0] - a[0]) / run, fz = (b[2] - a[2]) / run;
+      const along = THREE.MathUtils.clamp((at.x - a[0]) * fx + (at.z - a[2]) * fz, i ? 0 : -Infinity, i < last ? run : Infinity), s = this.arc[i] + along;
+      if (s < pickup! - KITE_PICKUP.short || s >= release) continue;
+      const side = Math.hypot(at.x - a[0] - fx * along, at.z - a[2] - fz * along), up = at.y - THREE.MathUtils.lerp(a[1], b[1], THREE.MathUtils.clamp(along / run, 0, 1));
+      const gap = side * side + up * up;
+      if (side <= KITE_STRETCH.side && up >= -KITE_STRETCH.below && up <= KITE_STRETCH.above && gap < best) { best = gap; d = Math.max(0, s); }
+    }
+    return d;
   }
 
   private index(d: number): number {
@@ -146,6 +191,10 @@ export class KiteRoute {
     out.fx = fx / l; out.fz = fz / l;
     return out;
   }
+
+  /** The way it runs at a distance, and a point of it: what a camera follows. */
+  heading(d: number): { x: number; z: number } { const f = this.sample(d); return { x: f.fx, z: f.fz }; }
+  pointAt(d: number, out: THREE.Vector3): THREE.Vector3 { const f = this.sample(d); return out.set(f.x, f.y, f.z); }
 
   /** Distance along the route for a world position. A known `near` keeps a course that passes itself on the right leg. */
   project(x: number, z: number, near = -1, out?: KiteRouteFrame): KiteRouteFrame {
@@ -175,8 +224,20 @@ export class KiteRoute {
 
   flightAt(d: number): KiteFlightSpan | null { return this.data.flights?.find(f => d >= f.at[0] && d < f.at[1]) ?? null; }
 
+  /** The shot of him at `d`; null where the course's own is (`d` < 0). A kite that is handed to him takes the shot over
+   * from the course's in a second, and gives it back in another. */
+  shot(d: number, rig: KiteRig, airLift: number, dt: number, snap: boolean): KiteFraming | null {
+    if (!this.handed) return d >= 0 ? this.framing(d, rig, airLift) : null;
+    if (d >= 0) this.film = this.framing(d, rig, airLift);
+    this.filmed = snap ? (d >= 0 ? 1 : 0) : THREE.MathUtils.clamp(this.filmed + (d >= 0 ? dt : -dt), 0, 1);
+    if (!this.film || this.filmed === 0) return null;
+    const k = smooth(this.filmed), out: KiteFraming = { ...this.film, look: this.film.look * k, follow: THREE.MathUtils.lerp(airLift, this.film.follow, k) };
+    for (const key of ['camDist', 'camHeight', 'camPitch', 'camFov'] as const) out[key] = THREE.MathUtils.lerp(rig[key], this.film[key], k);
+    return out;
+  }
+
   /** The course camera with any authored framing laid over it. */
-  framing(d: number, rig: KiteRig, airLift: number): KiteRig & { look: number; follow: number } {
+  framing(d: number, rig: KiteRig, airLift: number): KiteFraming {
     const out = { camDist: rig.camDist, camHeight: rig.camHeight, camPitch: rig.camPitch, camFov: rig.camFov, look: 0, follow: airLift };
     for (const s of this.data.shots ?? []) {
       const e = s.ease ?? 24;
@@ -202,10 +263,10 @@ export class KiteSwing {
   x = 0; rise = 0; vx = 0; vy = 0;
   reset(): void { this.active = false; this.angle = this.spin = this.lift = this.age = this.knock = this.knockSide = 0; this.x = this.rise = this.vx = this.vy = 0; }
   /** Takes over a rider at (lateral, height above the path) without a step in position or speed. */
-  begin(lateral: number, height: number, lateralSpeed: number, climb: number): void {
+  begin(lateral: number, height: number, lateralSpeed: number, climb: number, rope: number = KITE_SWING.rope): void {
     this.reset(); this.active = true;
-    this.angle = THREE.MathUtils.clamp(lateral / KITE_SWING.rope, -.4, .4);
-    const x = KITE_SWING.rope * Math.sin(this.angle), y = KITE_SWING.rope * (1 - Math.cos(this.angle));
+    this.angle = THREE.MathUtils.clamp(lateral / rope, -.4, .4);
+    const x = rope * Math.sin(this.angle), y = rope * (1 - Math.cos(this.angle));
     this.ex = lateral - x; this.ey = height - y; this.evx = lateralSpeed; this.evy = climb;
     this.x = lateral; this.rise = height; this.vx = lateralSpeed; this.vy = climb;
   }
