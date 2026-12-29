@@ -20,7 +20,7 @@ import { HERE, flags, openCourse } from './folder.mjs';
 import { LEVEL_ID, ROOT } from './game.mjs';
 import { station } from './pilot.mjs';
 
-const args = process.argv.slice(2), { file, has, text, num } = flags(args), port = num('port', 5341), base = `http://127.0.0.1:${port}`, began = performance.now(), since = () => `${((performance.now() - began) / 1000).toFixed(1)} s`;
+const args = process.argv.slice(2), { file, has, text, num } = flags(args), waiting = p => fetch(`http://127.0.0.1:${p + 1}/json/version`).then(r => r.ok, () => false), port = num('port', !has('serve') && await waiting(5351) ? 5351 : 5341), base = `http://127.0.0.1:${port}`, began = performance.now(), since = () => `${((performance.now() - began) / 1000).toFixed(1)} s`;
 async function serve() {
   const { createServer } = await import('vite'), quiet = p => !p.startsWith(path.join(ROOT, 'src')) || p.endsWith('.json');
   process.chdir(ROOT); const server = await createServer({ root: ROOT, configFile: path.join(ROOT, 'vite.config.ts'), cacheDir: path.join(tmpdir(), `guptus-vite-${port}`), logLevel: 'error', server: { port, strictPort: true, host: '127.0.0.1', hmr: false, watch: { ignored: [p => p !== ROOT && quiet(p)] } } });

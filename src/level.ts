@@ -5028,6 +5028,8 @@ export class Level {
   spawnPos = new THREE.Vector3(0, 0.1, 0);
   currentSpawn = new THREE.Vector3(0, 0.1, 0); // last activated checkpoint
   activeCheckpoint: CheckpointSnapshot | null = null; // crate or completed bonus
+  /** After a skip back to a checkpoint he had taken before: what had happened by then. A death there puts back that scenery, not the last checkpoint's. */
+  skippedBackTo: Pick<CheckpointSnapshot, 'savedSetPieces' | 'savedKiteDistance'> | null = null;
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
   readonly crawlRoofs: THREE.Box3[] = [];
   readonly invisibleWalls = new WeakSet<THREE.Box3>();
@@ -5229,6 +5231,7 @@ export class Level {
     let y:number|null=null;this.lethalWaterBurns=false;
     for(const {mesh,bounds,burns} of this.lethalWater){
       if(x<bounds.min.x||x>bounds.max.x||z<bounds.min.z||z>bounds.max.z)continue;
+      if(burns&&!this.setPieces.present(mesh))continue;
       if(burns)mesh.updateWorldMatrix(true,false); // (a cue moves it on the fixed step, however seldom the picture is drawn)
       this.lethalWaterRay.ray.origin.set(x,bounds.max.y+1,z);
       this.lethalWaterRay.ray.direction.set(0,-1,0);this.lethalWaterRay.far=bounds.max.y-bounds.min.y+2;
@@ -6532,7 +6535,7 @@ export class Level {
     // The boulder waiting behind the rider rolls that stretch again, so what it smashes there is whole again too.
     const next = course?.actors[course.stage], rolls = next?.phase === 'waiting' ? next.progress : Infinity;
     // Without a chase there is no road to measure along: what had happened when he took his checkpoint stays.
-    const banked = this.activeCheckpoint?.savedSetPieces;
+    const banked = (this.skippedBackTo ?? this.activeCheckpoint)?.savedSetPieces;
     this.setPieces.reset(hard ? null : course && start !== null
       ? (point, by) => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity)
       : (_point, _by, i) => banked?.[i] === true, this.rollingBodies(true), passed, banked);
@@ -7735,6 +7738,8 @@ export class Level {
       mesh.updateMatrixWorld(true);
       if(!geometry.boundingBox)geometry.computeBoundingBox();
       const bounds=geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
+      // (one that turns may be anywhere round its own point)
+      if(c.burns&&c.turning)bounds.union(new THREE.Box3().setFromCenterAndSize(mesh.position,new THREE.Vector3().setScalar(2*bounds.max.clone().sub(mesh.position).max(mesh.position.clone().sub(bounds.min)).length())));
       // A sheet that is brought by a cue is looked for all the way it comes and goes.
       if(c.burns)for(const pose of [c.cue?.from,c.cue?.to])if(pose)bounds.union(cueReach(bounds,pose,mesh.position));
       this.lethalWater.push({mesh,bounds,burns:!!c.burns});
@@ -12512,7 +12517,7 @@ export class Level {
       savedPoints: points,
     };
     this.currentSpawn.copy(position);
-    this.activeCheckpoint = snapshot;
+    this.activeCheckpoint = snapshot; this.skippedBackTo = null;
     return snapshot;
   }
 
@@ -12580,7 +12585,7 @@ export class Level {
     this.breakableScenery.reset(hard);
     if (hard) for (const can of this.trashcans) can.reset();
     if (hard) this.lostBoard?.reset();
-    if (this.kiteRoute?.handed) this.kiteDistance = hard ? -1 : this.activeCheckpoint?.savedKiteDistance ?? -1;
+    if (this.kiteRoute?.handed) this.kiteDistance = hard ? -1 : (this.skippedBackTo ?? this.activeCheckpoint)?.savedKiteDistance ?? -1;
     // Hard reset restores the committed crystal baseline and clears any
     // materialized run-local gem; a soft death keeps current-run pickups.
     if (hard) {
@@ -12727,7 +12732,7 @@ export class Level {
     }
 
     if (hard) {
-      this.activeCheckpoint = null;
+      this.activeCheckpoint = null; this.skippedBackTo = null;
       this.enemyLessonMounted=false;
       this.currentSpawn.copy(this.spawnPos);
       this.setBonusPlatformLocked(false);

@@ -166,6 +166,22 @@ await withSkateRuntime(async({THREE,server,scene,Level,Player,level:l,player:p,C
     const met=k=>runs[0].some((s,i)=>i&&s.split(',')[3]===k&&runs[0][i-1].split(',')[3]!==k);assert.ok(met('true')&&met('false'),'taken and let go of on the way');
     console.log('replay ok');
   }
+  if(wants('near')){
+    // Points a few metres apart, as a drawn route has them: a checkpoint 4 m short of the bar or 4 m past the release is still off the kite.
+    const fine=[];course.kiteRoute.path.forEach((b,i,all)=>{const a=all[i-1];if(a){const n=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/3);for(let k=1;k<=n;k++)fine.push(a.map((v,j)=>v+(b[j]-v)*k/n));}else fine.push(b);});
+    const own=new THREE.Scene(),data={...course,components:[...course.components,{t:'checkpoint',p:[0,TOP,-60]},{t:'checkpoint',p:[73.355,TOP,-145.355]}],kiteRoute:{...course.kiteRoute,path:fine}},w=new Level(own,{id:'kite-near',name:'Near',data}),q=new Player(own);
+    try{own.updateMatrixWorld(true);const by=(x,z)=>w.checkpoints.find(c=>Math.hypot(c.spawnPos.x-x,c.spawnPos.z-z)<1);
+      for(const cp of [by(0,-60),by(73.355,-145.355)]){q.respawn(w,true);q.lives=9;w.activateCheckpoint(cp,0);q.die('contact');for(let i=0;i<400&&q.state==='dead';i++)tick({},q,w);
+        assert.equal(w.kiteRoute.startAt(cp.spawnPos),-1);assert.ok(q.state==='ride'&&!q.kiteTowing&&away(q)&&!q.freeSkate,`${cp.spawnPos.toArray()}: on foot`);const at=q.pos.clone();for(let i=0;i<60;i++)tick({moveY:-1},q,w);assert.ok(q.pos.distanceTo(at)>1,'and free to walk');}
+      q.respawn(w,true);w.activateCheckpoint(by(6,-116),0);q.respawn(w,false);assert.ok(q.kiteTowing,'the one on the pad between two flights still hands it to him');
+    }finally{w.dispose();}
+    // It takes nobody before it is home again, ten seconds after he let it go.
+    start();until(()=>p.kiteTowing);until(()=>p.kiteReleased,1200);let t=0;for(;t<70;t++)tick();p.pos.set(0,TOP,-63);p.prevPos.copy(p.pos);p.speed=p.vVel=0;p.walkVelocity.set(0,0,0);for(;t<900&&!p.kiteTowing;t++)tick();assert.ok(p.kiteTowing&&t>590&&t<640,`taken ${(t/60).toFixed(1)} s after the release`);
+    // Back with K to a checkpoint before the kite: what stands along its way falls again.
+    p.respawn(l,true);p.lives=9;for(let i=0;i<4;i++)tick({warpForwardPressed:true});for(let i=0;i<3;i++)tick({warpBackPressed:true});p.die('contact');for(let i=0;i<400&&p.state==='dead';i++)tick();
+    assert.deepEqual(pieces(),['waits','waits','waits']);assert.ok(l.kiteDistance<0&&!p.kiteTowing);assert.equal(l.checkpoints.indexOf(l.activeCheckpoint),3);
+    console.log('near ok',`home after ${(t/60).toFixed(1)} s`);
+  }
   if(wants('pulse')){
     // One that keeps the level's beat holds him at the bar till its moment, free to swing. However and whenever he came,
     // and from a restart too, he then passes every place at the same moment of the clock.

@@ -7500,7 +7500,7 @@ export class Player {
     if (level.boss) level.boss.debugRound(i + 1); // the round banks its own checkpoint
     else if (stop.cp && (!stop.cp.active || level.id==='enemy-lab'))
       level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab ? 'silent' : 'pop');
-    else if (stop.cp) level.currentSpawn.copy(stop.cp.spawnPos);
+    else if (stop.cp) { level.currentSpawn.copy(stop.cp.spawnPos); level.skippedBackTo = { savedSetPieces: stop.cp.savedSetPieces, savedKiteDistance: level.kiteDistance }; }
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
     if (inLab) level.currentSpawn.x = this.pos.x;
     if (level.id==='enemy-lab') {
@@ -7793,6 +7793,8 @@ export class Player {
       if (this.ttFreeze > 0) this.ttFreeze = Math.max(0, this.ttFreeze - dt);
       else if (this.kiteMotion.started) this.ttTime += dt;
     }
+    this.stepComboRun(dt, level);
+    if ((this.state as MoveState) === 'dead') { this.finishVisualStep(input, dt); return; }
     this.invulnTimer = this.uberTimer = 0;
     this.freeSkate = this.skateOn = true;
     this.kiteGrabBoostHold=Math.max(0,this.kiteGrabBoostHold-dt);
@@ -7922,6 +7924,46 @@ export class Player {
     this.group.position.copy(this.pos); this.refreshCharacterBounds();
   }
 
+  private stepComboRun(dt: number, level: Level): void {
+    // COMBO RUN: the run lives exactly as long as the combo does. Any end —
+    // banked, bailed, eaten — with the gem still out there = run failed. And
+    // the combo must START promptly: the grace clock stops anyone strolling
+    // the whole course and popping one trick at the gem.
+    if (this.comboRun && this.comboFailT <= 0 && this.state !== 'dead') {
+      const live = this.comboMult > 0;
+      if (live) {
+        this.comboGraceT = 0; // the chain is rolling — grace did its job
+        this.comboWasLive = true;
+      } else if (this.comboWasLive) {
+        this.comboWasLive = false;
+        this.failComboRun(level);
+      } else if (this.comboGraceT > 0) {
+        this.comboGraceT -= dt;
+        if (this.comboGraceT < 1.0 && !this.comboGraceWarned) {
+          this.comboGraceWarned = true;
+          this.onComboGraceLow();
+        }
+        if (this.comboGraceT <= 0) this.failComboRun(level); // never started one
+      }
+    } else {
+      this.comboWasLive = this.comboMult > 0;
+    }
+    // The despair beat: the halo dissipates over it, then the standard
+    // fade-out carries you back to the very start of the level.
+    if (this.comboFailT > 0) {
+      this.comboFailT -= dt;
+      if (this.comboFailT <= 0 && this.state !== 'dead' && this.state !== 'gameover') {
+        this.comboDied = true;
+        this.state = 'dead';
+        this.activeBeltVel.set(0, 0, 0);
+        this.prevConveyorVel.set(0, 0, 0);
+        this.bailing = false;
+        this.respawnTimer = CONST.respawnDelay;
+        this.onDeath(); // fade to black; the respawn restores normal dress
+      }
+    }
+  }
+
   /** Lifted clear of the ground: the kite carries him along the route and he swings beneath it. */
   private stepKiteFlight(dt: number, input: Input, route: KiteRoute, span: KiteFlightSpan): void {
     const swing = this.kiteSwing;
@@ -8028,7 +8070,7 @@ export class Player {
       this.kiteReleaseT = -1; this.seedKiteGusts(route);
     }
     if ((this.state === 'ride' || this.state === 'air' || this.state === 'grind') && !this.isBailing && !this.loopRide &&
-        !this.kiteVisual?.flyingAway && route.reaches(this.pos)) this.takeKite(route);
+        (this.kiteVisual?.home ?? true) && route.reaches(this.pos)) this.takeKite(route);
   }
 
   /** A kite that keeps the level's beat: from the bar, and from a press after a restart, it holds him till its moment. */
@@ -8062,6 +8104,7 @@ export class Player {
     this.trampolineAir = this.bounceJump = this.boardCrateBounce = this.grindExitAir = this.grindOllieAir = this.floatAir = this.swimJumpAir = false;
     this.airJumpUsed = this.doubleJumpAir = false; this.starTimer = 0; this.footJumpStudyLaunch = null;
     this.rearmAirSpinGlide();
+    this.runLevel!.lostBoard?.give();
     if (!this.freeSkate) this.mountBoardFromFoot();
     this.kiteAway = false; this.kiteTakeT = 0; this.kiteD = f.d;
     const held = route.data.pulse !== undefined, hung = held && route.flightAt(route.data.pickup!) !== null;
@@ -8645,6 +8688,7 @@ export class Player {
       this.stepRope(dt, input, level);
       this.stepBossEncounter(dt, level);
       this.blastCheck(level); // a bomb under the rope/ledge still gets you
+      this.burnCheck(level); // and so does lava that has come up over his feet
       this.updateSparks(dt);
       this.updatePuffs();
       this.updateFlyBoard(dt, level);
@@ -8666,6 +8710,7 @@ export class Player {
       this.stepHang(dt, input, level);
       this.stepBossEncounter(dt, level);
       this.blastCheck(level); // a bomb under the rope/ledge still gets you
+      this.burnCheck(level); // and so does lava that has come up over his feet
       this.updateSparks(dt);
       this.updatePuffs();
       this.updateFlyBoard(dt, level);
@@ -8948,43 +8993,7 @@ export class Player {
     // Perfect-balance boost window (combo-run crates): green sparkle cue.
     this.balanceBoostT = Math.max(0, this.balanceBoostT - dt);
     if (this.balanceBoostT > 0 && Math.random() < 0.3) this.emitSparks(1, 0x46e882, 1.2);
-    // COMBO RUN: the run lives exactly as long as the combo does. Any end —
-    // banked, bailed, eaten — with the gem still out there = run failed. And
-    // the combo must START promptly: the grace clock stops anyone strolling
-    // the whole course and popping one trick at the gem.
-    if (this.comboRun && this.comboFailT <= 0 && this.state !== 'dead') {
-      const live = this.comboMult > 0;
-      if (live) {
-        this.comboGraceT = 0; // the chain is rolling — grace did its job
-        this.comboWasLive = true;
-      } else if (this.comboWasLive) {
-        this.comboWasLive = false;
-        this.failComboRun(level);
-      } else if (this.comboGraceT > 0) {
-        this.comboGraceT -= dt;
-        if (this.comboGraceT < 1.0 && !this.comboGraceWarned) {
-          this.comboGraceWarned = true;
-          this.onComboGraceLow();
-        }
-        if (this.comboGraceT <= 0) this.failComboRun(level); // never started one
-      }
-    } else {
-      this.comboWasLive = this.comboMult > 0;
-    }
-    // The despair beat: the halo dissipates over it, then the standard
-    // fade-out carries you back to the very start of the level.
-    if (this.comboFailT > 0) {
-      this.comboFailT -= dt;
-      if (this.comboFailT <= 0 && this.state !== 'dead' && this.state !== 'gameover') {
-        this.comboDied = true;
-        this.state = 'dead';
-        this.activeBeltVel.set(0, 0, 0);
-        this.prevConveyorVel.set(0, 0, 0);
-        this.bailing = false;
-        this.respawnTimer = CONST.respawnDelay;
-        this.onDeath(); // fade to black; the respawn restores normal dress
-      }
-    }
+    this.stepComboRun(dt, level);
     this.pipeRideT = Math.max(0, this.pipeRideT - dt);
     this.pipeLandGraceT = Math.max(0, this.pipeLandGraceT - dt);
     if (this.state !== 'ride' || !this.grounded || !this.groundHit?.halfpipe?.sideOn) this.sideTravel = 0;
@@ -9608,9 +9617,9 @@ export class Player {
     this.updateSparks(dt);
     this.updatePuffs();
     this.updateFlyBoard(dt, level);
-    if(this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished'&&this.state!=='swim'){
+    if(this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished'){
       const water=level.lethalWaterSurfaceAt(this.pos.x,this.pos.z);
-      if(water!==null&&this.pos.y<water-LETHAL_WATER_DEPTH)this.enterDeadlySurface(level,water);
+      if(water!==null&&(this.state!=='swim'||level.lethalWaterBurns)&&this.pos.y<water-LETHAL_WATER_DEPTH)this.enterDeadlySurface(level,water);
     }
     this.finishVisualStep(input, dt);
     const interactionPose=this.interactionPoseKey();
@@ -10297,7 +10306,7 @@ export class Player {
         const level = player.runLevel;
         if (!level) return;
         if (checkpoint) level.activateCheckpoint(checkpoint, player.cratesBroken, player.fruit, player.points, 'silent');
-        else { level.activeCheckpoint = null; level.currentSpawn.copy(level.spawnPos); }
+        else { level.activeCheckpoint = level.skippedBackTo = null; level.currentSpawn.copy(level.spawnPos); }
       },
     };
   }
@@ -31700,6 +31709,12 @@ export class Player {
   /** Water takes him down with it. Lava burns him where he stands, like lava he steps on. */
   private enterDeadlySurface(level:Level,surface:number):void {
     if(level.lethalWaterBurns)this.die();else this.enterWaterDeath(surface);
+  }
+  private burnCheck(level:Level):void {
+    const lava=level.lethalWaterSurfaceAt(this.pos.x,this.pos.z);
+    if(lava===null||!level.lethalWaterBurns||this.pos.y>=lava-LETHAL_WATER_DEPTH)return;
+    if(this.state==='rope'){this.ropeBody.release(0);this.ropeObj=null;this.ropeClimbDirection=0;}
+    this.die();
   }
   private enterWaterDeath(surface:number):void {
     if(this.drowningY!==null)return;

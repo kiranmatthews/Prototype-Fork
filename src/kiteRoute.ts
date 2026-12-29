@@ -165,16 +165,15 @@ export class KiteRoute {
   startAt(at: { x: number; y: number; z: number }): number {
     if (!this.handed) return this.project(at.x, at.z).d;
     const { path, pickup, release } = this.data, last = path.length - 2;
-    let best = Infinity, d = -1;
+    let best = Infinity, d = -Infinity;
     for (let i = 0; i <= last; i++) {
       const a = path[i], b = path[i + 1], run = this.arc[i + 1] - this.arc[i], fx = (b[0] - a[0]) / run, fz = (b[2] - a[2]) / run;
       const along = THREE.MathUtils.clamp((at.x - a[0]) * fx + (at.z - a[2]) * fz, i ? 0 : -Infinity, i < last ? run : Infinity), s = this.arc[i] + along;
-      if (s < pickup! - KITE_PICKUP.short || s >= release) continue;
       const side = Math.hypot(at.x - a[0] - fx * along, at.z - a[2] - fz * along), up = at.y - THREE.MathUtils.lerp(a[1], b[1], THREE.MathUtils.clamp(along / run, 0, 1));
       const gap = side * side + up * up;
-      if (side <= KITE_STRETCH.side && up >= -KITE_STRETCH.below && up <= KITE_STRETCH.above && gap < best) { best = gap; d = Math.max(0, s); }
+      if (side <= KITE_STRETCH.side && up >= -KITE_STRETCH.below && up <= KITE_STRETCH.above && gap < best) { best = gap; d = s; }
     }
-    return d;
+    return d >= pickup! - KITE_PICKUP.short && d < release ? Math.max(0, d) : -1;
   }
 
   /** Seconds from a standing start at `from` until the tow has him at `to`, in still air with nothing held. */

@@ -372,6 +372,12 @@ export class SetPieces {
     body.mesh.updateWorldMatrix(true, false);
   }
 
+  /** Whether a body is anywhere to be seen: not before a `hidden` cue, nor once it is `gone` or has broken up. */
+  present(mesh: THREE.Mesh): boolean {
+    const body = this.bodies.find(b => b.mesh === mesh); if (!body) return true;
+    return !(body.phase === 'broken' || body.phase === 'done' && body.cue.gone || (body.phase === 'ready' || body.phase === 'waiting') && body.cue.hidden);
+  }
+
   /** What a checkpoint remembers: which bodies have had their moment by now. */
   happened(): boolean[] { return this.bodies.map(body => body.phase !== 'ready'); }
 

@@ -8133,7 +8133,7 @@ export class Editor {
     }
     if(c.t==='mesh'&&c.solid===false&&['water','jungle-stream'].includes(c.materialStyle??'')){
       boolRow('swimmable water',()=>c.swimDepth!==undefined,value=>{
-        if(value){c.swimDepth=4;delete c.lethal;}else delete c.swimDepth;this.renderProps();
+        if(value){c.swimDepth=4;delete c.lethal;delete c.burns;}else delete c.swimDepth;this.renderProps();
       });
       if(c.swimDepth!==undefined)num('water depth',()=>c.swimDepth!,value=>{c.swimDepth=Math.min(100,Math.max(2,value));},.25);
       const t = c.tide;
@@ -8409,7 +8409,7 @@ export class Editor {
       const clearLoop = (): void => { delete c.loopRadius; delete c.loopOffset; };
       const makeScenery = (): void => {
         c.solid = false; delete c.outline; delete c.solidSides; delete c.sweptLanding;
-        delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal; delete c.to; delete c.exitYaw;
+        delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal; delete c.burns; delete c.to; delete c.exitYaw;
         if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
         clearLoop();
       };
@@ -8423,13 +8423,13 @@ export class Editor {
         }, "Surface texture"));
       boolRow("solid collision", () => meshScenerySolid(c), value => {
         c.scenerySolid=value;
-        if (value) { c.solid = true; delete c.swimDepth; if (c.materialStyle === 'water' || String(c.materialStyle) === 'jungle-stream') delete c.materialStyle; }
+        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; if (c.materialStyle === 'water' || String(c.materialStyle) === 'jungle-stream') delete c.materialStyle; }
         else makeScenery();
         this.renderProps();
       });
       if (!painted) boolRow("starts as !-switch outline", () => c.outline === true, value => {
         c.outline = value;
-        if (value) { c.solid = true; delete c.swimDepth; clearLoop(); if (c.materialStyle === 'water' || String(c.materialStyle) === 'jungle-stream') delete c.materialStyle; }
+        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (c.materialStyle === 'water' || String(c.materialStyle) === 'jungle-stream') delete c.materialStyle; }
         this.renderProps();
       });
       if (!painted) boolRow("material fog", () => c.fog ?? true, value => { c.fog = value; });

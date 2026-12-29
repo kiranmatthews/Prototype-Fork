@@ -431,11 +431,11 @@ The following `downhill` settings also apply to campaign courses.
 | `fatalEdges` | Set to `true` for roads with no shoulder. Rolling off costs an attempt. The finish spans only the road and excludes active falls. |
 | `freeSkate` | Up to 32 rectangles in the form `[minX, minZ, maxX, maxZ]`. Inside one, the regular board and course camera take over at the rider's current speed. Place the boundaries on straight, supported ground. A fall or finish in progress runs to completion. |
 
-### Playable water
-
 ### Lava that rises
 
-A mesh with `lethal: true`, `solid: false` and `burns: true` is a sheet of lava. It burns a player whose feet are more than 12 cm under its surface, whatever floor lies between, and needs no water style. A `cue` with `from` may bring it up, along or round a bend: draw it where it ends. The highest sheet over a player counts, so keep its outline clear of anything he may still stand on, ride or fly over below its last height. Leave no checkpoint between the trigger and that height, because a restart there finds the sheet at its end. The game checks the sheet on every step of play. Run `node tools/test-rising-lava.mjs` after a change to it.
+A mesh with `lethal: true`, `solid: false` and `burns: true` is a sheet of lava. It burns a player whose feet are more than 12 cm under its surface, whatever floor lies between, and needs no water style. A `cue` with `from` may bring it up, along or round a bend: draw it where it ends. The highest sheet over a player counts, so keep its outline clear of anything he may still stand on, ride or fly over below its last height. Leave no checkpoint between the trigger and that height, because a restart there finds the sheet at its end. The game checks the sheet on every step of play. Run `node tools/test-rising-lava.mjs` after a change to it. A sheet that is out of sight burns nobody: before a `hidden` cue, once it is `gone`, after a `burst`.
+
+### Playable water
 
 For a swimming pool, give a non-solid, non-lethal mesh the material style `water` or `jungle-stream` and a `swimDepth` of 2–100 metres. The water triangles define the shoreline.
 

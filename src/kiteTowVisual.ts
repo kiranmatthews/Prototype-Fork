@@ -32,6 +32,8 @@ export class KiteTowVisual {
   flyingAway = false;
   /** Hanging where it waits for him. */
   moored = false;
+  /** Back at its mooring: neither on its way off nor on its way back. */
+  get home(): boolean { return !this.flyingAway && this.returning === 0; }
   deathAge = 0;
   readonly flight = new KiteFlight();
   /** Way the tow is going; -Z except along a kite route. */
