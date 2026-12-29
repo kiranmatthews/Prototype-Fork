@@ -57,6 +57,9 @@ export class TideGroms {
   /** Those still to be beaten, those on their way included. */
   get alive(): number { let n = 0; for (const g of this.pool) if (g.role === 'wave' && (g.due >= 0 || g.lives)) n++; return n; }
 
+  /** There is one on this stool, or on its way there, that nobody can come down on. */
+  spines(stool: number): boolean { return this.pool.some(g => g.kind === 'urchin' && g.lives && (g.stool === stool || g.goal === stool)); }
+
   // ---- what the fight asks of them -----------------------------------------------------------------------------------
 
   private fresh(kind: GromKind): Grom | null {
@@ -90,9 +93,9 @@ export class TideGroms {
   /** The turn: one comes up out of the sand too late, and looks for a stool it can get on to. The fin has it. */
   late(x: number, z: number): void { const g = this.fresh('grom'); if (g) { g.role = 'late'; this.surface(g, x, z); } }
   gulp(): void { for (const g of this.pool) if (g.role === 'late' && g.lives) g.gulp(); }
-  /** The ending: one comes up out of the sand to look at what is rolling there; and then it is king. */
-  heir(at: THREE.Vector3): void { const g = this.fresh('grom'); if (g) { g.role = 'heir'; this.surface(g, at.x, at.z); } }
-  crownHeir(): void { const g = this.pool.find(o => o.role === 'heir' && o.lives); if (g) { g.place.copy(g.spot); g.rest = null; g.set('heir', HEIR.span); } }
+  /** The ending: one climbs on to this stool, and out to the middle of it, to look at what is coming down there; and then it is king. */
+  heir(stool: number): void { const g = this.fresh('grom'); if (g) { g.role = 'heir'; g.goal = stool; g.due = 0; } }
+  crownHeir(): void { const g = this.pool.find(o => o.role === 'heir' && o.lives); if (g) { if (g.act !== 'idle') g.settle(this.f, g.stool); g.set('heir', HEIR.span); } }
   /** Round three: they stay on their own drifting stool, and lunge from it. */
   ride(on: boolean): void { this.riding = on; for (const g of this.pool) if (g.role === 'wave') g.home = on ? g.stool : -1; }
   /** How quick they are to lunge: 0 as the first of them, 1 as the last. */
@@ -209,7 +212,7 @@ export class TideGroms {
 
   private think(g: Grom, dt: number): void {
     const { f } = this, { rider, stools } = f.world, i = g.stool; g.wait -= dt;
-    if (g.role === 'heir') { g.yaw = turnTo(g.yaw, 0, 6 * dt); return; }
+    if (g.role === 'heir') { const { at } = stools[i]; if (g.wait <= 0 && g.place.length() > .1) { _spot.copy(at); this.leap(g, i); } else g.yaw = turnTo(g.yaw, 0, 6 * dt); return; }
     if (g.role === 'bolt') { if (g.wait <= 0) { if (i >= 0 || g.hops > 2) this.dive(g); else this.bolt(g, 1.9, .5, .4); } return; }
     if (i < 0) { this.ashore(g, dt); return; }
     // Its own stool is going under, or is about to be come down on.

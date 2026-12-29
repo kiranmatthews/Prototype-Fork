@@ -64,6 +64,8 @@ export class TideWater {
   leave(seconds: number): void { this.rise(SEA.low, seconds); this.flow = 0; this.leaves = true; this.ground(true); }
   /** As it is, and no further. */
   halt(): void { this.from = this.to = this.now(); this.t = this.span; this.flow = 0; }
+  /** The height it is on its way to. */
+  get goal(): number { return this.to; }
   private now(): number { return lerp(this.from, this.to, ease(this.t / this.span)); }
   /** In over the sand, from the far side to the near, in so many seconds. */
   come(seconds: number): void { this.state.front = -BAR.z - 2; this.comes = (BAR.z + 2) * 2 / seconds; }

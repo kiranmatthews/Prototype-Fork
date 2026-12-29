@@ -3,9 +3,10 @@
 //   node tools/king-tide/shoot.mjs out.png '[{"part":"king","act":"slamUp","t":0.8,"view":"game"}, ...]'
 //
 // A shot: part (king grom props sea marks fx, several with commas, or all), act, t, view (game front side back top close),
-// and whatever else src/boss/tideReviewScenes.ts and tideReview.ts let one set: span count side yaw round crown lead at
-// from target rider, turn down far fov focus, bind bones rig. A strip, one tile a moment: "ts":[0,.1,.2], or "strip":8
-// (that many over the act, or from "t0" to "t1"). "label" is written on the tile.
+// and whatever else src/boss/tideReviewScenes.ts and tideReviewStage.ts let one set: "then":["slam","wedged"] (acts that
+// follow), span count side yaw round crown lead only at from target rider, turn down far fov focus, "on":"staff" (the rig
+// that is looked at, wherever it goes), bind bones rig. A strip, one tile a moment: "ts":[0,.1,.2], or "strip":8 (that many
+// over the act, or from "t0" to "t1"). "label" is written on the tile. "game" is the fight's own lens (tideShot.ts).
 //
 // Options: --size 480x360 (a tile), --cols 4, --url http://localhost:5291. It needs the dev server.
 import { createRequire } from 'node:module';
@@ -33,7 +34,7 @@ try {
       const name = t => label ?? [rest.part, rest.bind ? 'bind' : rest.act ?? 'idle', rest.bind ? rest.rig : `${t.toFixed(2)} s`, rest.view ?? 'game'].filter(Boolean).join(' · ');
       try {
         const first = strip ? t0 : ts ? ts[0] : rest.t ?? 0, missing = await tide.set({ ...rest, t: first });
-        const span = rest.part.includes('grom') && !rest.part.includes('king') ? tide.now.scene.groms[0].span : tide.now.scene.king.span;
+        const span = tide.now.length;
         const times = strip ? Array.from({ length: strip }, (_, i) => t0 + ((t1 ?? span) - t0) * i / Math.max(1, strip - 1)) : ts ?? [first];
         for (const t of times) { if (t > tide.now.t) tide.step(t - tide.now.t); await tile(name(t) + (missing ? ` · ${missing}` : '')); }
         return missing;

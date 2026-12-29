@@ -213,6 +213,9 @@ export class TideFx implements TidePart {
       case 'tideOut': this.puff('mist', x, this.level + .3, z, { count: 18, speed: 4, up: 1.6, size: 1, life: 1.2, spread: 10 }); break;
       case 'squeezePop': this.glint('ring', x, y, z, 1.7, .26, .8); if (dry) this.sand(x, bed, z, .4, 1.1); break;
       case 'toe': this.stars(x, y + .2, z, 5, .4, 2.6); this.glint('star', x, y + .25, z, .9, .3); break;
+      case 'boil': // his way under water: it comes up white over him, and higher the nearer he is to coming up himself
+        for (let n = 0; n < 9; n++) { const a = this.dice() * 6.2832, out = (.7 + .7 * k) * Math.sqrt(this.dice()); this.bit('bubble', x + Math.sin(a) * out, this.level - .1, z + Math.cos(a) * out, { count: 1, speed: .3, up: .5 + .7 * k, size: .13 + .12 * k, life: .8, spread: .05 }); }
+        this.puff('spray', x, this.level + .1, z, { count: 3, speed: .8, up: .6 + 1.5 * k, size: .28 + .22 * k, life: .6, spread: 1 + .5 * k }); break;
     }
   }
 

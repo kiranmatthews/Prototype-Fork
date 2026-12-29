@@ -45,7 +45,7 @@ export class KingBody implements KingState {
   }
   /** On his feet at a place, with nothing behind him. */
   stand(at: THREE.Vector3, yaw: number, seat: Stool | null): void {
-    this.at.copy(at); this.from.copy(at); this.target.copy(at); this.yaw = yaw; this.seat = seat; this.swing = 0; this.open = 'no'; this.openFor = 0; this.turns = true; this.shown = true; this.wade = 0; this.count = 0;
+    this.at.copy(at); this.from.copy(at); this.target.copy(at); this.yaw = yaw; this.seat = seat; this.swing = 0; this.open = 'no'; this.openFor = 0; this.turns = true; this.shown = true; this.wade = 0; this.count = 0; this.side = 1; this.openAt.copy(at);
   }
 
   /** The act goes on. */

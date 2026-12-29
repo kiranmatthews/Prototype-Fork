@@ -8,6 +8,8 @@ import type { TideMark, TidePart, TideScene } from './tideTypes';
 const MARKS = 20, ARCS = 12;
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const KINDS: Record<Exclude<TideMark['kind'], 'arcs'>, number> = { danger: 0, ripples: 1, edge: 2, foam: 3, aim: 4 };
+/** What goes round the king goes round all of him (m). */
+const GIRTH = 2.5;
 /** How far toward the lens a mark is drawn from where it lies (m): over the rope round a stool, and not over the feet of who stands there. */
 const NEARER = .36;
 
@@ -59,13 +61,14 @@ void main() {
     float blade = 1. - smoothstep(.19, .25 + fwidth(edge), edge), core = 1. - smoothstep(.05, .10 + fwidth(edge), edge), tail = step(ang, 0.) * smoothstep(-.62, 0., ang);
     a = reach * max(blade, tail * tail * .7) * mix(.34, 1., on); c = mix(c, HOT, core);
   } else if (kind < 3.5) {
-    // Water that has gone over it and is not done: a boiling mat of it.
+    // Water that has gone over it and is not done: a boiling mat of foam, white as foam is; and what hurts about it, its edge and what runs out to it, orange.
     vec2 p = vAt * vR; float n = n2(p * 1.1 + vec2(own * .6, -own * .45)), d = r - R + .5 * n, in_ = inside(d);
     vec2 big = froth(p * 1.25 + vec2(own * .5, own * .2), own), small = froth(p * 2.9 - vec2(own * .7, -own * .35), own * 1.4);
     float round_ = 1. - smoothstep(.50, .56, big.x), tiny = 1. - smoothstep(.44, .54, small.x);
-    a = in_ * .92; c = mix(ORANGE * .92, vec3(1., .36, .10), tiny * .8); c = mix(c, vec3(1., mix(.40, .56, big.y), mix(.13, .28, big.y)), round_);
-    c = mix(c, vec3(1., .80, .60), round_ * smoothstep(.36, .46, big.x) * .8);
-    float rim = in_ * (1. - inside(d + .15)); a = max(a, rim); c = mix(c, vec3(1., .72, .48), rim);
+    a = in_ * .94; c = mix(vec3(.05, .15, .22), vec3(.27, .40, .48), tiny * .8); c = mix(c, vec3(.50, .62, .70) + .16 * big.y, round_);
+    c = mix(c, vec3(.86, .94, 1.), round_ * smoothstep(.36, .46, big.x) * .8);
+    float go = fract(own * .85), runs = line(d + R * .8 * (1. - go), .13) * smoothstep(0., .25, go), rim = in_ * (1. - inside(d + .30)), edge_ = in_ * (1. - inside(d + .11));
+    a = max(a, rim); c = mix(c, ORANGE, max(rim, runs * .85)); c = mix(c, HOT, edge_ * .8);
   } else {
     // A ring that closes on the one that lies there.
     float stay = line(r - R + .08, .085), at = R * mix(2.15, 1., heat), come = line(r - at, .06 + .05 * heat);
@@ -90,9 +93,9 @@ const arcFragment = /* glsl */`
 varying float vA, vY, vPower;
 void main() {
   float k = pow(vA, 1.6) * smoothstep(1., .93, vA) * pow(max(0., 1. - abs(vY) * 7.), 1.4) * vPower; if (k < .004) discard;
-  gl_FragColor = vec4(mix(vec3(.05, .75, 1.), vec3(.9, 1., 1.), vA * vA) * k * 1.5, 1.);
+  gl_FragColor = vec4(mix(vec3(.016, .62, .87), vec3(.8, 1., 1.), pow(vA, 7.)) * k * 1.5, 1.);
   #include <colorspace_fragment>
-  gl_FragColor.a = min(1., k * .85);
+  gl_FragColor.a = min(1., k * 1.2);
 }`;
 /** Arcs of light that go round a thing, as they go round the rider when he spins: spin it. One draw for all of them. Asked for
  * every frame with `put`, then drawn. */
@@ -221,7 +224,10 @@ export class TideMarks implements TidePart {
     for (const [i, v] of this.tops.entries()) { const s = scene.stools[i]; if (s && s.kind === 'log' && s.state === 'whole') v.set(s.at.x, s.at.z, s.r, s.at.y); else v.set(0, 0, 0, 0); }
     for (const h of this.held.values()) {
       const x = lerp(h.px, h.x, a), y = lerp(h.py, h.y, a), z = lerp(h.pz, h.z, a), r = lerp(h.pr, h.r, a);
-      if (h.kind === 'arcs') { this.arcs.put(x, y, z, r, h.shown * this.closing(x, z, scene, time)); continue; }
+      if (h.kind === 'arcs') { // (right round him, not round what is open of him: from behind it would be hidden, and a spin gets at it from every side)
+        const { at } = scene.king, mine = Math.hypot(scene.king.openAt.x - h.x, scene.king.openAt.z - h.z) < .1;
+        this.arcs.put(mine ? lerp(x, at.x, .7) : x, y, mine ? lerp(z, at.z, .7) : z, mine ? GIRTH : r, h.shown * this.closing(x, z, scene, time)); continue;
+      }
       if (n >= MARKS) continue;
       const turned = Math.atan2(Math.sin(h.turn - h.pturn), Math.cos(h.turn - h.pturn)), pop = 1 - .12 * (1 - h.shown);
       this.aAt.setXYZW(n, x, y + .05, z, h.kind === 'edge' || h.kind === 'foam' ? r : r * pop);

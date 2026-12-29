@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { KING } from '../levels/king-tide';
-import { touchControlsRequested } from '../touch';
 import type { EncounterShot } from './encounter';
 import type { KingAct, TideScene } from './tideTypes';
 
@@ -79,7 +78,6 @@ export class TideShot {
   /** How far between the last two fixed steps the frame being drawn is. */
   alpha = 1;
   view: TideView = 'sand';
-  private readonly touch = typeof window !== 'undefined' && touchControlsRequested();
   /** Just cut to: for this many steps yet everything is looked at with no motion behind it. */
   private fresh = SETTLE;
   private readonly held: Record<string, Held> = {};
@@ -88,11 +86,16 @@ export class TideShot {
   private readonly pitch = new Eased(3.2); private readonly min = new Eased(); private readonly max = new Eased();
   private readonly deck = new Eased(3); private readonly lane = new Eased(3); private readonly room = new Eased(4.4); private readonly dead = new Eased(4);
   private readonly spot = [new Eased(2.8), new Eased(2.8), new Eased(2.8)] as const;
+  /** Where he is being thrown to. */
+  private readonly lands = [new Eased(5), new Eased(5)] as const;
   /** Where the rider is for everything but his own place in the picture; and the top of the air he is in, from the step it begins. */
   private readonly his = [new Eased(7), new Eased(7)] as const; private readonly peak = new Eased();
   /** Whether he is down on a stool. */
   private readonly down = new Eased(3);
   private readonly begun = new Eased(); private readonly done = new Eased();
+
+  /** `touch`: there are controls drawn over the lower part of an upright picture. */
+  constructor(private readonly touch = false) {}
 
   /** The start of a round. The rider is not on it yet, and the scene learns of him a step later still. */
   cut(scene: TideScene): void { this.fresh = SETTLE; this.view = 'sand'; this.view = this.choose(scene); }
@@ -156,6 +159,9 @@ export class TideShot {
     this.want('king', gone ? 0 : 1, 1.3); this.want('feet', !gone && (view === 'sand' || floats) ? 1 : 0, floats ? 2.4 : 2); this.want('ball', act === 'leap' ? .8 : 0, 1.6);
     this.want('far', run ? 1 : 0, 2.4); this.want('near', run ? 1 : 0, 2.4); this.want('ledge', run && !floats ? 1 : 0, 0);
     this.want('fall', view === 'belly2' ? .6 : view === 'belly3' ? 1 : 0, 0); this.want('band', s.band.state === 'off' ? 0 : 1, 1);
+    // (what he is to come down on is seen from the moment he is thrown: over both rows, it is a long way behind him; and it may turn out to be another)
+    const to = s.plumb.on ? s.plumb.to ?? null : null, before = this.held.lands?.weight.x ?? 0; this.want('lands', to ? 1 : 0, 2.4);
+    if (to) for (const [i, e] of this.lands.entries()) { const at = i ? to.z : to.x; if (before < .02) e.set(at); else go(e, at); }
     for (const held of this.all) if (this.fresh) held.weight.set(held.want); else held.weight.step(held.want, dt);
   }
 
@@ -167,7 +173,7 @@ export class TideShot {
     const x = this.his[0].at(a), z = this.his[1].at(a), feet = Math.max(rider.y, scene.water.level - .3); // (a body that sinks is not followed down)
     const near = this.lane.at(a), along = clamp(x, -12, 12);
     held.king.at.set(spot[0].at(a), spot[1].at(a), spot[2].at(a)); held.feet.at.set(held.king.at.x, Math.max(scene.king.at.y, scene.water.level), held.king.at.z);
-    held.ball.at.copy(scene.king.at).y += 3.4;
+    held.ball.at.copy(scene.king.at).y += 3.4; held.lands.at.set(this.lands[0].at(a), deck, this.lands[1].at(a));
     held.far.at.set(along, deck, KING.race.far); held.near.at.set(along, deck, near); held.fall.at.set(x, deck - 4.5, near + 2.4);
     held.ledge.at.set(x, KING.rock.top, KING.rock.z + KING.rock.r - KING.rock.ledge);
     // A narrow picture holds the stools next to the rider in place of all of them.
@@ -179,10 +185,10 @@ export class TideShot {
     // (up in the air he is nearer the lens: the picture may be higher and he no smaller)
     this.settle(eye, target, x * .35, this.min.at(a) * squeeze, this.max.at(a) * squeeze, deck, z, LEAST * wide * this.down.at(a), Math.max(0, .4 * (this.peak.at(a) - deck - 4), .5 * (this.room.at(a) - 9)));
     if (begun > 0) {
-      // The sleeper, seen past the rider, and behind him what he sleeps in front of.
+      // The sleeper next to the rider, and behind the two of them what he will sit on.
       this.look(OPENING.pitch, aspect, rider.x, feet, rider.z);
       this.take(x, deck + OPENING.room, z, 0); this.take(held.king.at.x, TALL, held.king.at.z, 1.5); this.take(KING.rock.x, KING.rock.top + KING.throne.count * KING.throne.tall + 1.5, KING.rock.z, KING.throne.r);
-      this.settle(_eye, _target, x - 2.6, OPENING.min, OPENING.max, deck, z);
+      this.settle(_eye, _target, lerp(x, held.king.at.x, .6), OPENING.min, OPENING.max, deck, z);
       eye.lerp(_eye, begun); target.lerp(_target, begun);
     }
     if (done > 0) {

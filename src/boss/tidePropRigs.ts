@@ -33,7 +33,10 @@ const cut = (i: number): number => (SPLITS[i % 6] + (i >= 6 ? 360 : 0)) * Math.P
 /** The ropes round it: how far under the rim. The water swallows them one after the other as it goes down. */
 const ROPES = [.45, .95], ROPE_R = .085;
 /** Each piece goes this far into the next (rad), or daylight would show between them. */
-const LAP = .004, INSET = .03;
+const LAP = .004;
+/** The faces inside keep this far under the bark, and this far under the top (m): seen edge on, from above, they would show through it as a dotted
+ * line, and in the sun's shadow map as another. */
+const INSET = .35, UNDER = .5;
 /** Its edges are worn round by this much. */
 const WORN = .075;
 const TOP = new THREE.Color('#cdc5b6'), RING = new THREE.Color('#a89d8a'), HEART = new THREE.Color('#8d7f69'), BARK = new THREE.Color('#a39c90'), GROOVE = new THREE.Color('#85796a'), WET = new THREE.Color('#5d6157'), FRESH = new THREE.Color('#d9ceb4'), ROPE = '#453e35';
@@ -66,9 +69,8 @@ function logProxy(r: number, tall: number, seed: number): (b: SkinBuilder) => vo
       b.solid('bark', net(lower.length - 1, n, (g, k, out) => { put(out, k, wall(k, lower[g]), lower[g]); }), bark, leaf);
       b.solid('foot', net(2, n, (g, k, out) => { put(out, k, g === 0 ? wall(k, tall) : g === 1 ? last : 0, g === 0 ? tall - WORN : tall); }), bark, leaf);
       for (const end of [0, 1]) { // (the two faces nobody sees till it breaks)
-        const k = end * n, ys = [0, WORN, ...lower.slice(1, -1), tall - WORN, tall];
-        // (a little inside of the rest: its edge is not to show, nor to throw a shadow, in the top of the piece next to it)
-        b.solid('split', net(ys.length - 1, 1, (g, m, out) => { const y = ys[g]; put(out, k, (end ? 1 - m : m) * ((y === 0 || y === tall ? last : wall(k, y)) - INSET), Math.min(tall - INSET, Math.max(INSET, y))); }), split, leaf);
+        const k = end * n, ys = [UNDER, ...lower.filter(y => y > UNDER && y < tall - INSET), tall - INSET];
+        b.solid('split', net(ys.length - 1, 1, (g, m, out) => { put(out, k, (end ? 1 - m : m) * (wall(k, ys[g]) - INSET), ys[g]); }), split, leaf);
       }
       for (const y of ROPES) b.tube('rope', Array.from({ length: 5 }, (_, k): V3 => { const t = from + (to - from) * k / 4; return [Math.sin(t) * (r + .035), -y, Math.cos(t) * (r + .035)]; }), ROPE_R, ROPE, leaf, { segs: 6, steps: Math.max(4, Math.round(n * .8)), caps: 'flat' });
     }

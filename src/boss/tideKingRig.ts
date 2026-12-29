@@ -586,7 +586,7 @@ export class KingRig {
     else if (a.fast && set.at(`grip_${S}`).distanceTo(this.onStaff(a.on, _b)) > .05) a.fast = false;
     // Fingers, the little one last.
     FINGERS.forEach((n, i) => { const g = a.curl[i], c = g.step(g.x + clamp((h.count > i ? -.05 : h.fist) - g.x, -.45, .45), 6 - i * .8, .75, dt); set.hinge(`${n}_01_${S}`, -1.3 * c); set.hinge(`${n}_02_${S}`, -1.45 * c); });
-    const c = a.curl[3].step(h.fist, 6, .7, dt); set.hinge(`thumb_01_${S}`, -.55 * c); set.hinge(`thumb_02_${S}`, -.8 * c);
+    const c = a.curl[3].step(h.count > 3 ? -.05 : h.fist, 6, .7, dt); set.hinge(`thumb_01_${S}`, -.55 * c); set.hinge(`thumb_02_${S}`, -.8 * c);
   }
 
   // ---- face

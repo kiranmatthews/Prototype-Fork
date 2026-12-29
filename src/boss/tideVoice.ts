@@ -13,8 +13,9 @@ type Name = keyof typeof cue;
 
 /** The band of washed-up things at the pace of a hop (s). 0 for none of it. */
 const BAND = 1, PULSE = .84;
-/** Blows whose act begins as they land. Should the step not say so as well, they are heard all the same. */
-const BLOW: Partial<Record<KingAct, TideEventKind>> = { slam: 'slam', boom: 'boom', sitBoom: 'boom', floatBoom: 'boom', bounced: 'boom', spun: 'boom', pat: 'pat', land: 'land', thud: 'thud' };
+/** Blows whose act begins as they land. Should the step not say so as well, they are heard all the same. (Not a pat: for the first of them his hand has to
+ * get there, and the step says when it has.) */
+const BLOW: Partial<Record<KingAct, TideEventKind>> = { slam: 'slam', boom: 'boom', sitBoom: 'boom', floatBoom: 'boom', bounced: 'boom', spun: 'boom', land: 'land', thud: 'thud' };
 /** Acts he goes on making a noise in for as long as they last: cut short, so is that. */
 const HELD: ReadonlySet<KingAct> = new Set<KingAct>(['heap', 'squeeze', 'slamUp', 'sweepUp', 'boomUp', 'sitUp', 'floatUp', 'crouch', 'lobUp', 'wedged', 'winded', 'flounder', 'afloat', 'topple']);
 /** How long a coconut is in the air (tideStage.ts has it from there to here). Cut off at the burst, whenever that is. */
@@ -146,6 +147,7 @@ export class TideVoice {
       case 'break': this.say('break', cue.break()); break;
       case 'splash': this.say('splash', cue.splash(k)); break;
       case 'plunge': this.say('plunge', cue.plunge(k)); break;
+      case 'boil': this.say('bubbles', cue.bubbles(6, .45), .55 + .45 * k); break;
       case 'nutBurst': this.say('crack', cue.crack()); break;
       case 'spunOut': this.skips = 0; this.say('cork', cue.cork()); break;
       case 'skip': this.say('skip', cue.skip(this.skips++)); break;

@@ -29,9 +29,9 @@ export const KING = {
   hollows: { N: [0, -4.42], S: [0, 4.42], NW: [-4.2, -1.38], NE: [4.2, -1.38], SW: [-4.2, 1.38], SE: [4.2, 1.38] } as Readonly<Record<'N' | 'S' | 'NW' | 'NE' | 'SW' | 'SE', readonly [number, number]>>,
   /** The sea: at its lowest, over the sand, and as high as it gets. The stools' tops are `stool.out` above it once they float. */
   sea: { low: -.8, flood: 1.8, race: 3 },
-  /** The rock at the far end: its middle, its radius, its top, and how deep a ledge it leaves in front of the throne. (Its edge is a hop from the far
-   * row, as one stool is from the next.) */
-  rock: { x: 0, z: -15.4, r: 4.6, top: 4.8, ledge: 2.4 },
+  /** The rock at the far end: its middle, its radius, its top, and how deep a ledge it leaves in front of the throne. (Its edge is as far from the far
+   * row as that is from the near one: a tap from the middle of a stool, straight up the picture.) */
+  rock: { x: 0, z: -15, r: 4.6, top: 4.8, ledge: 2.4 },
   /** The three logs he sits on. */
   throne: { r: 2.2, tall: 1.6, count: 3 },
   /** The race: two rows of logs, this far apart in each, that come round again after `wrap`; and the moored one he starts from. */

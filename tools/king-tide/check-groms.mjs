@@ -228,7 +228,7 @@ await withBlockworksRuntime(async r => {
     const times = kind => heard.filter(h => h[0] === kind).length, empty = () => groms.states.every(g => g.act === 'off');
 
     // The opening: on the heap; then off it, and out of sight before he is on his feet.
-    let gone = 0; groms.perch(V(0, 2.4, KING.hollows.N[1])); assert.equal(first.act, 'perch'); run(2.6);
+    let gone = 0; groms.perch(V(KING.hollows.NE[0], 2.4, KING.hollows.NE[1])); assert.equal(first.act, 'perch'); run(2.6);
     assert.equal(groms.alive, 0, 'it is nobody he has to beat'); assert.ok(times('pat') >= 2, 'it jumps on him');
     groms.scatter(); run(4, t => { if (!gone && empty()) gone = t; }); assert.ok(gone > 1 && gone < 3.6, `it bolts, and is gone (${gone.toFixed(2)} s)`);
 
@@ -242,8 +242,10 @@ await withBlockworksRuntime(async r => {
     heard = []; groms.clear(); groms.late(2.2, 9.4); run(2.2); assert.equal(groms.alive, 0);
     run(2, t => { world.sea = Math.min(KING.sea.flood, KING.sea.low + t * 1.3); ring.rest = 1.6 + Math.max(0, world.sea); }); groms.gulp(); run(1.2);
     assert.ok(times('gulp') === 1 && empty(), 'the fin has it');
-    ring.low(); heard = []; groms.heir(V(1.2, 0, 3)); run(1.5); const heir = groms.states.find(g => g.role === 'heir');
-    assert.ok(heir.act === 'idle' && heir.at.distanceTo(V(1.2, 0, 3)) < .01); groms.crownHeir(); run(4); assert.equal(heir.act, 'heir'); assert.equal(times('pip'), 1, 'pip');
+    // (it is up on its stool, out in the middle of it, and has turned to the lens by the time the band is down there)
+    ring.low(); heard = []; groms.heir(4); run(2.3); const heir = groms.states.find(g => g.role === 'heir');
+    assert.ok(heir.act === 'idle' && heir.at.distanceTo(stools[4].at) < .02 && Math.abs(heir.yaw) < .05, 'in the middle of its stool, and its face to the lens');
+    groms.crownHeir(); run(4); assert.ok(heir.act === 'heir' && heir.at.distanceTo(stools[4].at) < .02); assert.equal(times('pip'), 1, 'pip');
 
     // Stools that go from under them: nobody is left on one that is broken, or under water, or that he has come down on.
     for (const how of ['broken', 'under', 'crush']) {

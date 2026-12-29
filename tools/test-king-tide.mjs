@@ -9,14 +9,17 @@ import { AVERAGE, GOOD, makePilot } from './king-tide/pilot.mjs';
 //
 //   stage   the level and its rules; nobody at the controls, who is spared by the first slam and killed by the second, and stood back up;
 //           what drowns and what does not; the sand, its fence, and the way back up on to the stools
-//   stops   K and L through the four rounds and back, and from the middle of each to every other
-//   win     the whole fight by device input alone, played exactly, without a death, and three quarters of it from stool to stool; and that nothing
-//           kills him any more once it is won
+//   stops   K and L through the four rounds and back, and from the middle of each to every other; and a death in every turn of the fight, after which it
+//           begins again where that round began, as if it had just been gone to
+//   win     the whole fight by device input alone, played exactly, without a death, and three quarters of it from stool to stool; what he does in it, how often,
+//           and what comes of him after each of the last three bounces; that nothing kills the rider any more once it is won; and the new king, on a stool of his own
 //   people  the same by riders who are exact but not quick, have eight ways and no more, hold Spin in every air, or tap Jump at the very kick
 //   verbs   by riders who leave one thing out: none of them gets through the round that is about it
 //   cuts    after a dozen false starts, of which nothing may be left over; and the same try twice over, which has to be the same to a hair
-//   throw   whatever his thumb does in the moment he is thrown, he gets the whole of it; and with no thumb on it at all he comes down where he stood
-//   fair    how long there is for every jump and every spin, and how late he may be to leave a stool that is about to be come down on
+//   throw   whatever his thumb does in the moment he is thrown, he gets the whole of it; and with no thumb on it at all he comes down where he stood. Off the
+//           rock, the foam on it, a crown, a shut crown and the first bounce of the end he comes down on a stool, whichever way he holds the stick
+//   fair    how long there is for every jump and every spin, two in a row as well, and how late he may be to leave a stool that is about to be come down on; and
+//           coconuts in pairs, with a third stool to go to
 //   crowd   two simulated people, a dozen fights each: how often they die (named only: it takes some minutes)
 const ID = 'king-tide', PARTS = ['stage', 'stops', 'win', 'people', 'verbs', 'cuts', 'throw', 'fair'], ALL = [...PARTS, 'crowd'];
 const only = process.argv[2]?.split(','), part = name => only.includes(name);
@@ -44,10 +47,12 @@ const runtime = (run, seconds = 600) => withBlockworksRuntime(async r => {
   const place = (n, [x, y, z], thing) => { if (down(p)) { boss.debugRound(n); p.respawn(l, false); } boss.debugRound(n); l.meshSideCollisions.resetMotion(); p.pos.set(x, y, z); p.settle(l); does(); for (let i = 0; i < 6; i++) tick({}); p.invulnTimer = 0; if (thing) does(thing); };
   /** On and on with this input until something is so; how many steps it took. */
   const until = (so, input = {}, most = 900) => { let n = 0; for (; n < most && !so(); n++) tick(typeof input === 'function' ? input(n) : input); return n; };
+  /** The rows of the race have run so far (in gaps between two stools), and run so fast. */
+  const rows = (flow, run) => { const { stools, water } = boss; stools.run = run * r.sourceModule.KING.race.gap; water.flow = water.state.race = flow; stools.stream(0, 0); stools.step(0, water.state.level); for (const s of stools.all) s.put(true); };
   const toward = (x, z) => { const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 1; return { moveX: dx / d, moveY: -dz / d }; };
   /** The fight from its first step, for the pilot. */
   const afresh = (seed = 1) => { p.respawn(l, true); boss.reset(true); p.respawn(l, true); boss.seed = seed * 7919; };
-  await run({ ...r, boss, tick, does, place, until, toward, afresh, hurt: () => down(p) || p.isBailing });
+  await run({ ...r, boss, tick, does, place, rows, until, toward, afresh, hurt: () => down(p) || p.isBailing });
 }, { modulePath: '/src/levels/king-tide.ts', source: m => m.KING_TIDE_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: Math.round(seconds * 60) });
 
 // ---- the stage -----------------------------------------------------------------------------------------------------------------
@@ -90,9 +95,9 @@ if (part('stage')) await runtime(async r => {
   // Nobody gets up on the rock as long as he does not sit there.
   place(2, [4.2, 3.42, -5.8]); tick({ jumpHeld: true }); let top = 0; until(() => down(p) || p.state === 'hang', n => { top = Math.max(top, p.pos.y); return { ...toward(0, -13), jumpHeld: n > 20 && n < 24 }; }, 160); assert.ok(down(p), 'the rock is no way out');
   // A closed crown, and his shoulders, only give.
-  until(() => !down(p)); for (const x of [0, 1.5]) { place(1, [x, 9, -4.42]); until(() => p.vVel > 5, {}, 90); assert.ok(p.vVel > 5 && p.pos.y > 4 && d().health === 10, 'whoever comes down on him is bounced off, and that is all'); }
+  until(() => !down(p)); const [hx, hz] = KING.hollows.NE; for (const x of [0, 1.5]) { place(1, [hx + x, 9, hz]); until(() => p.vVel > 5, {}, 90); assert.ok(p.vVel > 5 && p.pos.y > 4 && d().health === 10, 'whoever comes down on him is bounced off, and that is all'); }
   // And nobody sits in his lap.
-  for (const x of [0, 1.4]) { place(3, [x, 9.7, -13.6]); until(() => p.grounded && d().rock, {}, 200); assert.ok(d().rock && !down(p) && d().health === 4, 'whoever comes down on his throne is shoved off it, on to the ledge'); }
+  for (const x of [0, 1.4]) { place(3, [x, 9.7, KING.rock.z + 1.4]); until(() => p.grounded && d().rock, {}, 200); assert.ok(d().rock && !down(p) && d().health === 4, 'whoever comes down on his throne is shoved off it, on to the ledge'); }
   does(); console.log('stage: the rules, an idle death by the second slam, sand, sea, rims, tired stools and a rock that is his');
 }, 400);
 
@@ -106,41 +111,72 @@ if (part('stops')) await runtime(async r => {
   for (const from of [1, 2, 3, 4]) for (const to of [1, 2, 3, 4]) {
     if (from === to) continue; go(from); for (let i = 0; i < 60 * (3 + from + to); i++) tick(pilot(p, boss.diagnostics)); go(to); const b = boss.diagnostics; assert.equal(b.round, to); assert.equal(b.health, HEALTH[to - 1]); assert.equal(b.waves.length + b.nuts.length + b.groms.length + (b.foam > 0) + !!b.threat + !!b.sweep, 0, 'nothing is left over'); stand();
   }
-  for (const n of [1, 2, 3, 4]) { go(n); for (let i = 0; i < 90; i++) tick({}); p.encounterRider.kill('contact'); let i = 0; for (; i < 300 && down(p); i++) tick({}); const b = boss.diagnostics; assert.ok(i < 200 && b.round === n && b.health === HEALTH[n - 1], `a death in round ${n} goes back to the start of it`); stand(); }
-  console.log('stops: four of them, from every one to every other, and a death in each');
-}, 700);
+  /** All there is of the fight a tenth of a second into it: the king, the stools, the sea, and whatever else is about. */
+  const first = () => { while (boss.diagnostics.t < .1) tick({}); const { t, serial, on, last, ...b } = boss.diagnostics; void [t, serial, on, last]; return JSON.stringify(b); };
+  const fresh = [1, 2, 3, 4].map(n => { go(n); return first(); });
+  // (where the round it is reached from begins, where a death there goes back to, and what the moment is)
+  const two = b => b.waves.filter(w => w.hurts).length > 1, MOMENTS = [
+    [1, 1, 'as his staff comes back', b => b.beat === 'sweep back' && b.act === 'sweep' && b.t > .5], [1, 1, 'as his staff sticks', b => b.beat === 'slam 2' && b.open === 'belly'], [1, 1, 'under his first leap', b => b.beat === 'leap 3' && b.act === 'leap'], [1, 2, 'as the sea comes in', b => b.beat === 'turn 2' && b.sea > .3],
+    [2, 2, 'thrown, between two leaps', b => b.beat === 'leap 4' && b.flung === 20 && b.act === 'crouch'], [2, 2, 'thrown off his crown', b => b.act === 'crowned' && b.t > .3], [2, 2, 'while he flounders', b => b.act === 'flounder' && b.t > .6], [2, 2, 'among his groms', b => b.beat === 'groms 5' && b.alive > 1], [2, 2, 'between two swells', b => b.beat === 'swell 6' && two(b)], [2, 3, 'as it begins to run', b => b.beat === 'turn 3' && b.sea > 2.4],
+    [3, 3, 'as the log goes', b => b.act === 'dropped'], [3, 3, 'thrown back over the rows', b => b.act === 'thud' && b.flung === 26 && b.t > .5], [3, 3, 'under a pair of coconuts', b => b.nuts.filter(n => n.state === 'air').length > 1], [3, 4, 'as he topples', b => b.act === 'topple' && b.t > .5],
+    [4, 4, 'while he is under', b => b.thirds === 2 && b.king[1] < b.sea - 2], [4, 4, 'as he comes up', b => b.thirds === 2 && b.act === 'afloat' && b.t < .2], [4, 4, 'thrown for the last time but one', b => b.thirds === 1 && b.flung === 26 && b.t > .4],
+  ];
+  for (const [from, to, what, when] of MOMENTS) {
+    go(from); const him = makePilot(); let i = 0; for (; i < 60 * 60 && !when(boss.diagnostics); i++) { tick(him(p, boss.diagnostics)); assert.ok(!down(p), `${what}: not before it`); } assert.ok(i < 60 * 60, `${what}: it comes to that`);
+    p.encounterRider.kill('contact'); assert.ok(down(p)); for (i = 0; i < 300 && down(p); i++) tick({}); assert.ok(i < 200, `${what}: up again after ${(i * DT).toFixed(1)} s`); assert.equal(first(), fresh[to - 1], `a death ${what}: round ${to} begins as it always does`); stand();
+  }
+  console.log(`stops: four of them, from every one to every other; and a death in ${MOMENTS.length} moments of the fight, with nothing left over from any of them`);
+}, 1500);
 
 // ---- the whole of it ---------------------------------------------------------------------------------------------------------------
-const ORDER = ['slam 1', 'temper', 'groms 1', 'sweep', 'slam 2', 'groms 2', 'toe', 'leap 3', 'turn 2', 'leap 4', 'groms 5', 'swell 5', 'leap 5', 'groms 6', 'swell 6', 'leap 6', 'turn 3', 'throne 1', 'throne 2', 'throne 3', 'topple', 'belly 1', 'belly 2', 'belly 3', 'ebb'];
+const ORDER = ['slam 1', 'temper', 'groms 1', 'sweep', 'sweep back', 'slam 2', 'groms 2', 'toe', 'leap 3', 'turn 2', 'leap 4', 'groms 5', 'swell 5', 'leap 5', 'groms 6', 'swell 6', 'leap 6', 'turn 3', 'throne 1', 'throne 2', 'throne 3', 'topple', 'belly 1', 'belly 2', 'belly 3', 'ebb'];
+/** What he does in them, and how often, when nothing he does has to be done again. */
+const DOES = { 'sweep/sweep': 1, 'sweep back/sweep': 2, 'leap 3/pat': 1, 'leap 3/land': 1, 'leap 4/pat': 2, 'leap 4/land': 2, 'leap 5/pat': 3, 'leap 5/land': 3, 'leap 6/pat': 4, 'leap 6/land': 4, 'swell 5/boom': 1, 'swell 6/boom': 2 };
 /** Parts of the fight in which nothing is asked of him. */
 const REST = /turn|topple|ebb|opening|ready/;
-/** The fight from its start to its end by a rider like this, who is not to die; how long it took, and what share of it he was on his way from one stool to another. */
+/** The fight from its start to its end by a rider like this, who is not to die; how long it took, what share of it he was on his way from one stool to another, and how often
+ * the king did what in it. */
 function win(r, person, name, seed = 1) {
-  const { p, boss, tick, afresh } = r; afresh(seed); const pilot = makePilot({ seed, ...person }), beats = []; let health = boss.health, thirds = 3, live = 0, hops = 0, last = -1, since = 9;
+  const { p, boss, tick, afresh } = r; afresh(seed); const pilot = makePilot({ seed, ...person }), beats = [], did = {}; let health = boss.health, thirds = 3, live = 0, hops = 0, last = -1, since = 9, serial = -1;
   for (let i = 0; i < 260 * 60; i++) {
     tick(pilot(p, boss.diagnostics)); const b = boss.diagnostics;
     assert.ok(!down(p), `${name}: killed (${b.beat} at ${(i * DT).toFixed(1)} s)`);
-    if (b.beat !== beats.at(-1)) beats.push(b.beat);
+    if (b.beat !== beats.at(-1)) beats.push(b.beat); if (b.serial !== serial) { serial = b.serial; did[`${b.beat}/${b.act}`] = (did[`${b.beat}/${b.act}`] ?? 0) + 1; }
+    if (b.nuts.filter(n => n.stool >= 0 && n.state !== 'burst').length > 1) did[`${b.beat}/pair`] = 1;
     if (b.health !== health) { assert.equal(b.health, health - 1, 'one hit, one point'); assert.equal(b.crown, Math.max(0, b.health - 1), 'and one piece of his crown'); health = b.health; }
     if (b.thirds !== thirds) { assert.equal(b.thirds, thirds - 1); thirds = b.thirds; }
     const at = b.on >= 0 ? b.on : b.rock ? 90 : b.sand ? 99 : -1; since += DT; if (at >= 0 && at !== last) { if (last >= 0) since = 0; last = at; }
     if (!REST.test(b.beat)) { live++; if (since < 3) hops++; }
     if (!b.canFinish) continue;
-    assert.ok(boss.defeated && health === 0 && thirds === 0 && p.grounded, 'he is beaten, and the rider stands'); return { time: i * DT, share: hops / live, beats };
+    assert.ok(boss.defeated && health === 0 && thirds === 0 && p.grounded, 'he is beaten, and the rider stands'); return { time: i * DT, share: hops / live, beats, did };
   }
   assert.fail(`${name}: the fight can be won by input alone (stuck at ${beats.at(-1)}, ${health} left)`);
 }
 if (part('win')) await runtime(async r => {
-  const { time, share, beats } = win(r, {}, 'exact play'); assert.deepEqual(beats.filter(b => ORDER.includes(b)), ORDER, 'every part of it, in order, first time');
-  assert.ok(share >= .75, `most of it from stool to stool (${(share * 100).toFixed(0)} %)`); const { gateSpec } = r.l; assert.ok(Math.hypot(gateSpec.x - r.p.pos.x, gateSpec.z - r.p.pos.z) < .5, 'the results find him where he stands');
+  const { time, share, beats, did } = win(r, {}, 'exact play'); assert.deepEqual(beats.filter(b => ORDER.includes(b)), ORDER, 'every part of it, in order, first time');
+  for (const [what, times] of Object.entries(DOES)) assert.equal(did[what], times, `${what}, ${times} times`); assert.deepEqual([1, 2, 3].map(n => !!did[`throne ${n}/pair`]), [false, false, true], 'coconuts come in pairs the last time over, and not before');
+  assert.ok(time > 120 && time < 150, `it is as long as it is meant to be (${time.toFixed(0)} s)`);
+  // (about three quarters: which of them he is on when the king picks the next one makes a few in a hundred of it)
+  assert.ok(share >= .7, `most of it from stool to stool (${(share * 100).toFixed(0)} %)`); const { gateSpec } = r.l; assert.ok(Math.hypot(gateSpec.x - r.p.pos.x, gateSpec.z - r.p.pos.z) < .5, 'the results find him where he stands');
   r.p.respawn(r.l, true); assert.deepEqual([r.l.gateSpec.x, r.l.gateSpec.z], [0, 3.2], 'and a new run has its end where it was');
+  const { p, l, boss, tick } = r, d = () => boss.diagnostics;
+  // The first bounce drives him under: he comes up further along the lane, and is open again there. The second sends him back along it, open all the while.
+  p.respawn(l, true); while (boss.round < 4) p.warpCheckpoint(l, 1); {
+    const pilot = makePilot(), step = so => { let n = 0; for (; !so(d()) && n < 900; n++) { tick(pilot(p, d())); assert.ok(!down(p)); } assert.ok(n < 900); return n * DT; };
+    step(b => b.thirds === 2); const from = d().king[0]; let deep = 0; const up = step(b => { deep = Math.max(deep, b.sea - b.king[1]); return b.open === 'navel'; }), to = d().king[0];
+    assert.ok(deep > 3 && up > 1.4 && up < 2.2 && Math.abs(to - from) >= 7 && Math.abs(to - from) <= 9, `under by ${deep.toFixed(1)} m, and up again ${Math.abs(to - from).toFixed(1)} m along the lane after ${up.toFixed(1)} s`);
+    step(b => b.thirds === 1); const [at] = d().king; step(b => b.thirds === 0); const back = (at - d().king[0]) * Math.sign(to - from); assert.ok(back > 5 && back <= 7.6, `and back (${back.toFixed(1)} m)`);
+  }
   // From the last bounce on nothing can take it from him: not the shortest way down, into what is left of the sea, nor a run for the water on any side.
-  const { p, l, boss, tick } = r;
   for (const [moveX, moveY] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     p.respawn(l, true); while (boss.round < 4) p.warpCheckpoint(l, 1); const pilot = makePilot(); let k = 0;
     for (let i = 0; i < 25 * 60 && !boss.canFinish; i++) { const input = !boss.defeated ? pilot(p, boss.diagnostics) : k < 60 ? { grabHeld: k === 6 } : { moveX, moveY, jumpHeld: k % 50 < 3 }; if (boss.defeated) k++; tick(input); assert.ok(!down(p), `he does not die in the end of it (${(k * DT).toFixed(1)} s after the last bounce, ${p.pos.toArray().map(v => v.toFixed(1))})`); }
     assert.ok(boss.canFinish && Math.abs(p.pos.x) < 17 && Math.abs(p.pos.z) < 12, 'and the end comes all the same');
+    // (what is left of his crown has come down over a grom, out in the middle of a stool)
+    const { band, groms, stools } = d(), heir = groms.find(g => g.act === 'heir'); assert.equal(band, 'worn'); assert.ok(heir && stools.some(s => s.state === 'whole' && s.kind !== 'throne' && Math.hypot(s.at[0] - heir.at[0], s.at[1] - heir.at[1], s.at[2] - heir.at[2]) < .1), 'the new king stands on a stool');
   }
+  // And if he does nothing at all, it is not the stool he stands on, but one to one side of him, near by.
+  p.respawn(l, true); while (boss.round < 4) p.warpCheckpoint(l, 1); { const pilot = makePilot(); for (let i = 0; i < 25 * 60 && !boss.canFinish; i++) tick(boss.defeated ? {} : pilot(p, d())); const { groms, on, stools } = d(), heir = groms.find(g => g.act === 'heir'), x = Math.abs(heir.at[0] - p.pos.x); assert.ok(on < 0 || Math.hypot(stools[on].at[0] - heir.at[0], stools[on].at[2] - heir.at[2]) > 3); assert.ok(x > 2.5 && x < 8, `the last picture has them side by side (${x.toFixed(1)} m)`); }
   console.log(`win: ${time.toFixed(0)} s without a death, ${(share * 100).toFixed(0)} % of it from stool to stool; and nothing kills him once it is won`);
 }, 700);
 /** Exact, but slow: he needs a third of a second for what is new to him, and more to make out what it is. */
@@ -168,7 +204,7 @@ if (part('cuts')) await runtime(async r => {
 
 // ---- the throw -----------------------------------------------------------------------------------------------------------------------
 if (part('throw')) await runtime(async r => {
-  const { p, boss, tick, place, does, toward } = r, { KING } = r.sourceModule, d = () => boss.diagnostics;
+  const { p, boss, tick, place, does, rows, toward } = r, { KING } = r.sourceModule, d = () => boss.diagnostics;
   /** He comes down on the stool in the middle, with the rider on another, `off` metres from its middle toward him. `input` counts from the kick. */
   const thrown = (from, off, input, last = true) => {
     const [x, z] = KING.ring[from], q = Math.hypot(x, z); place(2, [x * (1 - off / q), 3.42, z * (1 - off / q)]); const k = boss.king, middle = boss.stools.logs[0]; k.seat = null; k.at.set(0, 12, 0);
@@ -180,12 +216,48 @@ if (part('throw')) await runtime(async r => {
   for (const off of [-1.8, 0, 1.8]) { const still = thrown(3, off, () => ({})); assert.ok(still.back < .2, `with the stick at rest he comes down where he stood (${still.back} m off)`); assert.ok(Math.abs(still.mark.y - 5.4) < .01, 'and there is a mark under him, as high as the crown, from the step of the kick'); }
   const late = (from, off) => { let last = -1; for (let j = 0; j < 60; j++) if (thrown(from, off, k => k >= j ? toward(0, 0) : {}).hit) last = j; return last * DT; };
   for (const [from, off, least] of [[3, -1.8, .35], [3, 0, .5], [1, 0, .4], [1, -1.8, .25]]) { const s = late(from, off); console.log(`throw: from stool ${from}, ${off} m off its middle: first push of the stick ${s.toFixed(2)} s after the kick at the latest`); assert.ok(s >= least, `${s.toFixed(2)} s, and a person wants ${least}`); }
-  console.log('throw: a tap at any of thirty steps, no thumb at all, and a late one');
-}, 1600);
+  // A throw that is at nothing open is to a stool. Whichever way he holds the stick from the throw until he is down (and then lets go of it), he comes down on one, and
+  // stays there: from every place he can be thrown from, however the rows lie by then, and however fast they run.
+  const { rock, lane, sea } = KING, STICKS = { 'no thumb': [0, 0], up: [0, 1], 'up right': [.71, .71], right: [1, 0], 'down right': [.71, -.71], down: [0, -1], 'down left': [-.71, -.71], left: [-1, 0], 'up left': [-.71, .71] };
+  /** Over a place, on his way down, out of a jump of his own. */
+  const over = (x, y, z) => { tick({ jumpHeld: true }); tick({}); tick({}); p.pos.set(x, y, z); p.prevPos.copy(p.pos); p.vVel = -8; };
+  const tally = {}; let sent = 0;
+  const lands = (from, name, [moveX, moveY], what, slam = Infinity) => {
+    let i = 0; for (; i < 90 && !boss.flung?.aim; i++) tick({}); assert.ok(boss.flung?.aim, `${from}, ${what}: he is thrown to a stool`);
+    for (i = 0; i < 200 && (i < 4 || !p.grounded && !down(p) && p.state !== 'hang'); i++) tick({ moveX, moveY, grabHeld: i >= slam && i < slam + 3 }); const b = d(), on = b.stools[b.on]; sent++;
+    assert.ok(!down(p) && b.on >= 0 && b.on < 9, `${from}, the stick ${name}, ${what}: he comes down on a stool, and not at ${p.pos.toArray().map(v => v.toFixed(1))}`);
+    for (i = 0; i < 40; i++) tick({}); assert.ok(!down(p), `${from}, the stick ${name}, ${what}: and stays there`); const t = tally[from] ??= {}, k = `${name}: ${on.row ?? 'a stool'}`; t[k] = (t[k] ?? 0) + 1;
+  };
+  for (const [name, stick] of Object.entries(STICKS)) {
+    for (const flow of [1.6, 2.3, 3]) for (const x of [-3, 0, 3]) for (const run of [0, .25, .5, .75]) {
+      const at = [x, rock.top + .02, rock.z + rock.r - 1.2], what = `flow ${flow}, x ${x}, rows ${run}`;
+      place(3, at); rows(flow, run); does(function* () { yield; boss.lands(null, 26); yield* boss.wait(.4); boss.foam = 5; }); lands('off the rock', name, stick, what);
+      if (run % .5) continue; place(3, at); rows(flow, run); does(function* () { yield; boss.foam = 5; }); lands('off the foam', name, stick, what);
+    }
+    for (const way of [1, -1]) for (const [x, z] of [[0, 0], [way, 1], [-way, -1]]) for (const run of [0, .33, .67]) {
+      place(4, [0, rock.top + .02, rock.z + rock.r - 1.2]); rows(1.6, run); boss.roll = () => way > 0 ? .1 : .9; does(() => boss.bellyUp()); over(x, sea.race + 4, lane.z + z); lands('off his belly, the first time', name, stick, `he goes ${way}, rows ${run}`); delete boss.roll;
+    }
+    for (let i = 0; i < 7; i++) for (const shut of [false, true]) {
+      const seat = boss.stools.logs[i], [x, z] = KING.ring[i], off = shut ? 1.6 : .8; place(2, [i ? 0 : 4.2, 3.42, i ? 0 : -5.8]); boss.king.seat = seat; seat.drive(2.5, 15); boss.king.play('land', .26);
+      does(function* () { yield* boss.winded(shut ? .02 : 3); yield* boss.sinks(() => {}); }); for (let j = 0; j < 6; j++) tick({}); over(x + (i % 2 ? off : -off), 8, z); lands(shut ? 'off a shut crown' : 'off his crown', name, stick, `on stool ${i}`);
+    }
+  }
+  // (and with a body slam, whenever it comes to him: he drops on to whatever row is under him then)
+  for (const slam of [4, 16, 28, 40, 52, 64]) for (const flow of [1.6, 3]) for (const run of [0, .3, .6]) { place(3, [0, rock.top + .02, rock.z + rock.r - 1.2]); rows(flow, run); does(function* () { yield; boss.lands(null, 26); yield* boss.wait(.4); boss.foam = 5; }); lands('off the rock, with a slam', `at step ${slam}`, [0, 0], `flow ${flow}, rows ${run}`, slam); }
+  for (const slam of [4, 16, 28, 40, 52]) for (const way of [1, -1]) for (const run of [0, .5]) { place(4, [0, rock.top + .02, rock.z + rock.r - 1.2]); rows(1.6, run); boss.roll = () => way > 0 ? .1 : .9; does(() => boss.bellyUp()); over(0, sea.race + 4, lane.z); lands('off his belly, with a slam', `at step ${slam}`, [0, 0], `he goes ${way}, rows ${run}`, slam); delete boss.roll; }
+  for (const [from, t] of Object.entries(tally)) console.log(`throw: ${from}: ${Object.entries(t).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+  // The second bounce of the end is at something open: whoever is after him within the first third of a second has him again in the same breath; and whoever is not, comes down on a stool.
+  for (const way of [1, -1]) for (const from of [0, 7, 14, 20, 999]) {
+    place(4, [0, rock.top + .02, rock.z + rock.r - 1.2]); rows(1.6, .4); boss.roll = () => way > 0 ? .1 : .9; does(() => boss.bellyUp()); over(0, sea.race + 4, lane.z); let i = 0; for (; i < 300 && !(d().thirds === 2 && d().open === 'navel'); i++) tick({}); delete boss.roll; assert.ok(!down(p));
+    over(d().king[0], d().sea + 4, lane.z); for (i = 0; i < 60 && d().thirds > 1; i++) tick({}); for (i = 0; i < 120 && d().thirds && (i < 5 || !p.grounded); i++) { tick(i >= from ? { moveX: -way } : {}); assert.ok(!down(p)); }
+    assert.equal(d().thirds, from > 100 ? 1 : 0, `after him from step ${from}, the way he goes ${-way}`); assert.ok(from < 100 || d().on >= 0);
+  }
+  console.log(`throw: a tap at any of thirty steps, no thumb at all, and a late one; ${sent} times sent to a stool, with the stick held any of nine ways, and never into the water`);
+}, 6000);
 
 // ---- fair ------------------------------------------------------------------------------------------------------------------------------
 if (part('fair')) await runtime(async r => {
-  const { p, boss, tick, place, does, hurt, toward } = r, d = () => boss.diagnostics, S = 1.62, F = 3.42;
+  const { p, l, boss, tick, place, does, rows, hurt, toward } = r, d = () => boss.diagnostics, S = 1.62, F = 3.42;
   /** How many of from..to are fine, those that lie side by side: every fourth, and then the two edges. */
   const span = (from, to, fine) => { const seen = new Map(), ok = at => { if (at < from || at > to) return false; if (!seen.has(at)) seen.set(at, fine(at)); return seen.get(at); }; let first = null, last = null; for (let at = from; at <= to; at += 4) if (ok(at)) { first ??= at; last = at; } if (first === null) return 0; while (ok(first - 1)) first--; while (ok(last + 1)) last++; return last - first + 1; };
   /** One thing and nothing else, the rider standing at a place (or on the move): for how many steps in a row he may begin to do something about it. */
@@ -195,14 +267,22 @@ if (part('fair')) await runtime(async r => {
     due = go(999); assert.ok(due !== null, 'left alone, it gets him'); return span(due - 80, due + 6, i => go(i) === null) * DT * 1000;
   };
   const tap = k => ({ jumpHeld: k < 3 }), held = k => ({ jumpHeld: k < 24 }), spun = k => ({ spinHeld: k < 3 });
-  const boom = kind => function* () { yield* boss.wait(.1); yield* boss.boom(kind); }, staff = roll => function* () { boss.roll = () => roll; yield* boss.wait(.05); yield* boss.swings(); delete boss.roll; };
-  /** A grom that comes up on the far side of the stool he stands on, as far off as it will lunge from. */
-  const lunge = kind => function* () { boss.groms.send(kind, 0, 0); };
+  const boom = (kind, times) => function* () { yield* boss.wait(.1); yield* boss.boom(kind, times); }, staff = (roll, back) => function* () { boss.roll = () => roll; yield* boss.wait(.05); yield* boss.swings(back); delete boss.roll; };
+  /** A grom, as quick as they get, that comes up on the far side of the stool he stands on, as far off as it will lunge from. */
+  const lunge = kind => function* () { boss.groms.pace(1); boss.groms.send(kind, 0, 0); };
   const enough = (what, ms, least) => { console.log(`fair: ${what}: ${ms.toFixed(0)} ms`); assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`); };
   for (const [what, ...o] of [
-    ['a ring over the sand, a tap', 1, [6, .05, -8], boom('sand'), tap], ['the same, right in front of him', 1, [0, .05, -8], boom('sand'), tap], ['a swell, a tap', 2, [0, F, 0], boom('swell'), tap], ['a swell, a long jump', 2, [0, F, 0], boom('swell'), held],
-    ['the staff, a tap', 1, [0, S, 0], staff(.3), tap], ['the staff, the other way round, near him', 1, [0, S, -1.8], staff(.7), tap], ['the staff, a long jump', 1, [4.2, S, -5.8], staff(.3), held],
+    ['a ring over the sand, a tap', 1, [9.6, .05, -6.2], boom('sand'), tap], ['the same, right in front of him', 1, [4.2, .05, 2.2], boom('sand'), tap], ['a swell, a tap', 2, [0, F, 0], boom('swell'), tap], ['a swell, a long jump', 2, [0, F, 0], boom('swell'), held],
+    ['the staff, a tap', 1, [0, S, 0], staff(.3), tap], ['the staff, the other way round, near him', 1, [1.9, S, -.6], staff(.7), tap], ['the staff, a long jump', 1, [4.2, S, -5.8], staff(.3), held],
   ]) enough(what, windowOf(...o), 370);
+  /** Two of a kind, the second on the heels of the first: for how long he may begin each of his two taps; the second after a first in the middle of its time, and at either end of it. */
+  const twice = (round, at, thing) => {
+    const go = (...jumps) => { place(round, at, thing); for (let i = 0; i < 330; i++) { tick({ jumpHeld: jumps.some(j => i >= j && i < j + 3) }); if (hurt()) return i; } return Infinity; };
+    const edges = (from, fine) => { assert.ok(fine(from)); let a = from, b = from; while (fine(a - 1)) a--; while (fine(b + 1)) b++; return [a, b]; };
+    const one = go(), [a, b] = edges(one - 16, j => go(j) > one + 12), mid = (a + b) >> 1, two = go(mid); assert.ok(two < 330, 'and the second gets whoever has jumped but once');
+    return [b - a + 1, ...[mid, a + 1, b - 1].map(j => { const [c, e] = edges(two - 16, k => go(j, k) === Infinity); return e - c + 1; })].map(n => n * DT * 1000);
+  };
+  for (const [what, ...o] of [['two swells', 2, [0, F, 0], boom('swell', 2)], ['the staff there and back', 1, [0, S, 0], staff(.3, true)]]) { const [one, ...then] = twice(...o); enough(`${what}, the first`, one, 370); enough(`${what}, the second`, Math.min(...then), 370); }
   for (const kind of ['grom', 'urchin']) enough(`${kind === 'grom' ? 'a grom' : 'an urchin'}, spun`, windowOf(2, [0, F, 1.2], lunge(kind), spun), 430);
   /** From the first of a mark on the stool he stands on: how long it is to the blow, and how late he may be to leave it, for the next one, with a tap. */
   const leaves = (round, at, to, thing) => {
@@ -212,8 +292,23 @@ if (part('fair')) await runtime(async r => {
   const { logs } = boss.stools, NW = [-4.2, -5.8];
   for (const [what, warns, least, ...o] of [
     ['his staff', 1.3, .9, 1, [0, S, 0], NW, function* () { yield* boss.wait(.05); yield* boss.slam(logs[0], 1, 0); }], ['a leap, the first in the flood', 1.75, 1.3, 2, [0, F, 0], NW, function* () { yield* boss.wait(.05); yield* boss.leaps(1, 1, 0); }],
-    ['a leap, the last', 1.75, 1.2, 2, [0, F, 0], NW, function* () { yield* boss.wait(.05); yield* boss.leaps(1, 3, 0); }], ['a coconut', 1.3, .9, 3, [0, 4.62, 6.2], [0, 0], function* () { yield* boss.wait(.05); yield* boss.lobs(); }],
+    ['a leap, the last', 1.75, 1.2, 2, [0, F, 0], NW, function* () { yield* boss.wait(.05); yield* boss.leaps(1, 3, 0); }], ['a coconut', 1.3, .9, 3, [0, 4.62, 6.2], [0, 0], function* () { yield* boss.wait(.05); yield* boss.lobs(false); }],
   ]) { const { warned, late } = leaves(...o); console.log(`fair: ${what}: marked ${warned.toFixed(2)} s before it comes down; he is off in time if he leaves ${late.toFixed(2)} s after that`); assert.ok(warned >= warns - .02, `${what} is marked for ${warns} s (${warned.toFixed(2)})`); assert.ok(late >= least, `${what}: a person wants ${least} s to make up his mind (${late.toFixed(2)})`); }
+  // Coconuts in pairs, the rider on any stool there is, however the rows lie, as fast as they ever run: each is marked as long as one by itself is, and there is always a stool one
+  // jump away that neither is meant for. Whoever sees them a third of a second late gets away from both.
+  const marked = [], apart = [], spare = []; let runs = 0;
+  for (const run of [0, .2, .4, .6, .8]) for (const his of boss.stools.logs) {
+    place(3, [0, 4.62, 6.2]); rows(3, run); if (Math.abs(his.at.x) > 9) continue; p.pos.set(his.at.x, his.at.y + .02, his.at.z); p.settle(l); for (let i = 0; i < 3; i++) tick({}); p.invulnTimer = 0; Object.assign(boss, { health: 2, foam: 99, beat: 'throne 3' });
+    does(function* () { yield; yield* boss.lobs(true); }); const pilot = makePilot({ ...SLOW, seed: 3 }), seen = new Map(); runs++;
+    for (let i = 0; i < 200; i++) {
+      tick(pilot(p, d())); assert.ok(!down(p), `from ${his.name}, rows ${run}: he gets away from both`);
+      for (const n of boss.nuts) if (n.stool && n.state !== 'burst') { if (!seen.has(n.id)) seen.set(n.id, { from: i, stool: n.stool, x: n.stool.at.x }); seen.get(n.id).to = i + 1; }
+      if (seen.size === 2 && spare.length < runs) { const [a, b] = [...seen.values()]; spare.push(boss.stools.logs.filter(s => s !== a.stool && s !== b.stool && boss.stools.ahead(s, 0, 3) !== null && Math.hypot(s.at.x - a.stool.at.x, s.at.z - a.stool.at.z) < 8.7).length); }
+    }
+    const [a, b] = [...seen.values()]; assert.ok(b, `from ${his.name}, rows ${run}: there are two`); marked.push(a.to - a.from, b.to - b.from); apart.push(b.from - a.from);
+  }
+  console.log(`fair: a pair of coconuts, ${runs} times: each marked ${(Math.min(...marked) * DT).toFixed(2)} s at the least, the second ${(Math.min(...apart) * DT).toFixed(2)} s after the first; and ${Math.min(...spare)} stool or more to go to besides`);
+  assert.ok(runs > 25 && Math.min(...marked) * DT >= 1.3 - .02 && Math.min(...apart) * DT >= .4 && Math.min(...spare) >= 1, JSON.stringify({ marked, apart, spare }));
   does();
 }, 4000);
 

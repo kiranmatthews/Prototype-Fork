@@ -86,7 +86,7 @@ function board(b: SkinBuilder, long: number, thick: number, half: readonly (read
 }
 /** A line down both its faces, as long and as bowed as the board is. */
 function line(b: SkinBuilder, long: number, thick: number, half: number, colour: string, bow: number, x = 0): void {
-  b.plank('line', { at: [x, -.035, 0], along: [0, 1, 0], face: [0, 0, 1], length: long - .02, thick, half: [[0, half], [.9, half], [1, half * .5]], bow, steps: 10, across: 1 }, colour, chain(b)); }
+  b.plank('line', { at: [x, -.035, 0], along: [0, 1, 0], face: [0, 0, 1], length: long - .02, thick: thick / .35, half: [[0, half], [.9, half], [1, half * .5]], bow, steps: 10, across: 1 }, colour, chain(b)); }
 /** A board's fin, stood on end: straight up behind, and raked in front. `z`: out of what face it stands. */
 function skeg(b: SkinBuilder, long: number, y: number, z: number, colour: string, weigh: Parameters<SkinBuilder['solid']>[3]): void {
   const s = new THREE.Shape(); s.moveTo(-.34 * long, 0); s.quadraticCurveTo(-.3 * long, .62 * long, .3 * long, long); s.quadraticCurveTo(.42 * long, 1.01 * long, .36 * long, .9 * long); s.quadraticCurveTo(.12 * long, .5 * long, .3 * long, 0); s.closePath();

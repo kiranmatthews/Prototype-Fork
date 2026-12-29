@@ -13,9 +13,9 @@ const luke = { grin: 0, wince: 1, weak: 2, out: 3, blink: 4, rage: 5, weakBlink:
 const petra = { shades: 0, rage: 1, weak: 2, stone: 3, shadesHit: 4, hit: 5, tears: 6, panic: 7 };
 const utu = { grin: 0, blink: 1, impact: 2, bruteHit: 3, lash: 4, torch: 5, bruised: 6, exhausted: 7,
   furious: 8, battered: 9, panic: 10, out: 11 };
-// Cells of 448 px, four across and two down. Calm holds for the first round, angry for the second, sore for the third and fury for the last pip.
-// Wince and dazed are put in front of more than one of those, so his crown is cut off by the top of every cell, or drawn
-// as the bare band: a piece that has been knocked off must not be back for a third of a second.
+// Taken of his own rig (tools/king-tide/portraits.mjs). Calm holds for the first round, angry for the second, sore for the third and fury for the last pip.
+// Wince and dazed are put in front of more than one of those, so his crown is the bare band in every cell: a piece that has been
+// knocked off must not be back for a third of a second.
 const tide = { calm: 0, blink: 1, wince: 2, angry: 3, sore: 4, fury: 5, dazed: 6, out: 7 };
 
 function pose(cast: BossCast, hp: number): number {

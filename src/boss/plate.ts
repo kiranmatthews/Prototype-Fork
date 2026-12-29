@@ -12,9 +12,6 @@ export type BossCast =
 
 const names: Record<BossCast['id'], string> = { luke: 'Monkey Luke', petra: 'Madame Petra Fye', utu: 'The Utu Boys', tide: 'King Tide' };
 
-/** Whose portraits are not painted yet. Their sheet is not asked for, and their bar stands without a face. */
-export const UNPAINTED: ReadonlySet<BossCast['id']> = new Set<BossCast['id']>(['tide']);
-
 /** Load only this encounter's sheet. The level owns the decoded images, including on a retry. */
 export class BossPlate {
   readonly name: string;
@@ -35,7 +32,7 @@ export class BossPlate {
       decoding.push(image.decode().catch(() => console.warn('Boss HUD art unavailable:', file)));
       return image;
     };
-    this.portraits = UNPAINTED.has(cast.id) ? null : load(cast.id);
+    this.portraits = load(cast.id);
     this.gauge = load('gauge');
     this.ready = Promise.all(decoding).then(() => undefined);
   }

@@ -262,7 +262,8 @@ export class SkinBuilder {
   solid(part: string, geometry: THREE.BufferGeometry, colour: Colour, weigh: Weigh, matrix?: THREE.Matrix4): this {
     if (matrix) geometry.applyMatrix4(matrix);
     const start = this.open(part), from = this.P.length / 3, p = geometry.getAttribute('position'), n = geometry.getAttribute('normal'), flip = !!matrix && matrix.determinant() < 0;
-    for (let i = 0; i < p.count; i++) { this.point(_p.fromBufferAttribute(p, i), colour, weigh, 0); this.N.push(n.getX(i), n.getY(i), n.getZ(i)); }
+    // (a point that only empty faces meet at, as in the middle of a disc, looks nowhere: any way will do, but it has to be one)
+    for (let i = 0; i < p.count; i++) { this.point(_p.fromBufferAttribute(p, i), colour, weigh, 0); const x = n.getX(i), y = n.getY(i), z = n.getZ(i); if (x * x + y * y + z * z > .25) this.N.push(x, y, z); else this.N.push(0, 1, 0); }
     const ix = geometry.index, count = ix ? ix.count : p.count, at = (i: number): number => from + (ix ? ix.getX(i) : i);
     for (let i = 0; i < count; i += 3) if (flip) this.F.push(at(i), at(i + 2), at(i + 1)); else this.F.push(at(i), at(i + 1), at(i + 2));
     geometry.dispose(); this.pieces[start].to = this.F.length; return this;

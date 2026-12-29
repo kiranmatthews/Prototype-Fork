@@ -190,14 +190,17 @@ export interface TideMark {
   turn: number;
 }
 
-/** Under a rider who has been thrown: a ring at the height of what he should come down on, and a line up to him. */
-export interface TidePlumb { on: boolean; readonly at: THREE.Vector3; y: number; over: boolean; }
+/** Under a rider who has been thrown: a ring at the height of what he should come down on, and a line up to him. `to`: the top of the stool the throw is taking him to
+ * (or of what is open, when he makes for that), as things stand; null for a throw that goes straight up. */
+export interface TidePlumb { on: boolean; readonly at: THREE.Vector3; y: number; over: boolean; to?: THREE.Vector3 | null; }
 
 /** Something that happened in this step. Heard as well as seen. */
 export type TideEventKind = 'boom' | 'pat' | 'slam' | 'wedge' | 'whoosh' | 'land' | 'thud' | 'kick' | 'throw' | 'hit' | 'crownOff' | 'sink' | 'break'
   | 'splash' | 'plunge' | 'nutBurst' | 'spunOut' | 'skip' | 'gromSpun' | 'gromFlat' | 'gromYelp' | 'gulp' | 'bandDrop' | 'pip' | 'tideIn' | 'tideOut' | 'squeezePop' | 'toe'
   /** The rider comes down on a part of him that counts for nothing, and is bounced off it; the rider is knocked off his feet. */
-  | 'bounce' | 'knock';
+  | 'bounce' | 'knock'
+  /** Air coming up over him where he goes along under water: ten of them a second, one after the other along his way. */
+  | 'boil';
 export interface TideEvent { kind: TideEventKind; readonly at: THREE.Vector3; /** 0..1 and a bit. */ power: number; }
 
 export interface TideScene {

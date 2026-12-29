@@ -24,6 +24,8 @@ const AWASH = 3.4, SHORE = 2.2;
 export const MOVED = 7.6;
 /** How long the ring takes to turn into the two rows (s). */
 const REGROUP = 2.8;
+/** One that is on its way under in less than this (s) is no place to be sent to; and how far past where it begins to go it can still be stood on (m). */
+const STAYS = 1.2, WADES = .35;
 /** Where a mover is kept while there is nothing there to stand on. */
 const AWAY = -160;
 
@@ -161,6 +163,12 @@ export class TideStools {
   up(s: Stool): boolean { return s.kind === 'log' && s.solid && !s.low && s.under < .9; }
   /** Those next door to one. */
   beside(s: Stool): Stool[] { return this.logs.filter(o => o !== s && o.solid && !o.low && o.home.distanceTo(s.home) < NEXT); }
+  /** How far along its row one will have got in so long (its x), the race running as it does; null for one that cannot be stood on then, or not for long. */
+  ahead(s: Stool, seconds: number, flow: number): number | null {
+    const { x } = s.home; if (!s.row || s.row === 'moored') return this.up(s) ? x : null;
+    if (!s.solid || s.dive > 1.6) return null;
+    const v = s.row === 'far' ? -flow : flow, at = x + v * seconds; return Math.max(Math.abs(at), Math.abs(at + v * STAYS)) < RACE.awash + WADES ? at : null;
+  }
   /** The one a mesh of the level's belongs to. */
   of(mesh: THREE.Object3D | null): Stool | null { return mesh ? this.all.find(s => s.mesh === mesh) ?? null : null; }
   /** The one under a point, or the nearest whose rim is no further from it than `past` (m). */

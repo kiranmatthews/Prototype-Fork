@@ -11,7 +11,7 @@ const RUN = 9, STOOL = 2.4, CORE = .4;
 /** When a jump is best made, before the thing gets to him (s): the middle of what is survived, as tools/test-king-tide.mjs measures it. */
 const BEST = { sand: .3, swell: .3, staff: .3 };
 /** Once round with the staff (s), and the rock his throne stands on. */
-const ROUND = .8, ROCK = { z: -15.4, top: 4.8 };
+const ROUND = .8, ROCK = { z: -15, r: 4.6, top: 4.8 };
 
 /** A small seeded generator, so that a run can be had again. */
 function dice(seed) {
@@ -44,7 +44,7 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
   const can = { jump: without !== 'jump', spin: without !== 'spin', hop: without !== 'hop' && without !== 'jump' };
   const slips = new Map(), muddles = new Map();
   /** What his fingers are at, where he is off to, and how this air is going. */
-  const m = { clock: 0, tries: 0, dead: false, press: 0, spin: 0, spun: 0, off: 0, offAt: 0, air: 0, doubled: false, saves: true, blind: false, far: false, x: 0, z: 0, hang: 0, to: null, him: false, ledge: false, thrown: 0, wakes: 0, flung: 0, tap: -1, serial: 0, threat: null, nut: 0, held: false, rest: 0 };
+  const m = { clock: 0, tries: 0, dead: false, press: 0, spin: 0, spun: 0, off: 0, offAt: 0, air: 0, doubled: false, saves: true, blind: false, far: false, x: 0, z: 0, hang: 0, to: null, him: false, ledge: false, thrown: 0, wakes: 0, flung: false, fell: 0, tap: -1, serial: 0, threat: null, nut: 0, held: false, rest: 0 };
   /** How far off his timing is for one thing, once and for all (s): late is positive. */
   const slip = key => { key += `.${m.tries}`; let v = slips.get(key); if (v === undefined) { v = shift ? (shifted.test(key) ? shift : 0) : sigma * gauss() + (roll() < lapse ? .1 + .14 * roll() : 0); slips.set(key, v); } return v; };
   /** Whether he takes this for something else: for as long as it matters, or for so long (s). */
@@ -87,8 +87,9 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     // (what is plainly too far for one jump he sets out to do with two, and only now and then forgets the second)
     if (ground) m.air = 0; else if (++m.air === 1) { m.doubled = false; leaves(); m.x = miss * gauss(); m.z = miss * gauss(); }
     if (m.air > 18) m.blind = false; // (and then he does look)
-    if (b.flung > 15 && !m.flung) { m.thrown = m.clock; m.blind = false; m.wakes = m.clock + Math.max(0, Math.round((react + slip(`throw${m.clock}`)) * 60)); m.doubled = false; m.tap = roll() < taps ? m.clock + Math.floor(roll() * 12) : -1; m.x = miss * gauss(); m.z = miss * gauss(); }
-    m.flung = b.flung > 15; if (ground) m.thrown = 0;
+    // (off his shoulders too: he sees where he has come down, and aims again)
+    if (b.flung && (!m.flung || p.vVel > m.fell + 12)) { m.thrown = m.clock; m.blind = false; m.wakes = m.clock + Math.max(0, Math.round((react + slip(`throw${m.clock}`)) * 60)); m.doubled = false; m.tap = roll() < taps ? m.clock + Math.floor(roll() * 12) : -1; m.x = miss * gauss(); m.z = miss * gauss(); }
+    m.flung = b.flung > 0; m.fell = p.vVel; if (ground) m.thrown = 0;
 
     // ---- what is about to come down, and where he had better be ----------------------------------------------------------
     if (b.threat && (!m.threat || m.threat.stool !== b.threat.stool || b.threat.left > m.threat.left + .5)) m.serial++;
@@ -150,14 +151,15 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     // ---- in the air --------------------------------------------------------------------------------------------------------
     function flies() {
       let to = null, wide = STOOL - .4, h = b.deck; const goal = m.to === null ? null : b.stools[m.to];
-      // (his belly is where it was, only further along the lane: he does not lose sight of that)
-      const open = b.round === 4 ? b.beat !== 'topple' && (m.thrown || b.open === 'navel') : made.open === 'crown' && b.open === 'crown';
+      // (the second time his belly goes along the lane under him, he does not lose sight of it; the first time there is nothing left of him but bubbles)
+      const open = b.round === 4 ? b.open === 'navel' || b.beat === 'belly 3' : made.open === 'crown' && b.open === 'crown';
       if (open && (m.thrown || m.him) && y > b.openAt[1] - 2.6 && !wrong(`air${m.serial}.${b.thirds}`, .5)) { to = [b.openAt[0], b.openAt[2]]; h = b.openAt[1]; wide = b.round === 4 ? 1.5 : 1.3; }
       else if (m.ledge && b.foam < .5) { to = [clamp(x, 2.4), ROCK.z + 2.4]; h = ROCK.top; wide = 1.7; } // (right up against the throne: that stops him)
       else if (goal?.up && !(threat?.stool === goal.id && threat.left < 1.2)) to = lead(goal, falls(goal.at[1]));
       else {
         // Nowhere in particular; or that is no place to be any more. (One that is marked will do if the others are too far, and there is time to be off it again.)
-        const t = falls(b.deck), o = logs.filter(o => o.up && (!bad(o) || o.id !== his && threat.left > t + .6 + react + read)).map(o => { const [ox, oz] = lead(o, t); return { ox, oz, d: Math.hypot(ox - x, oz - z) + (bad(o) ? 4 : threat && o.next.includes(threat.stool) ? -1 : 0) + (Math.abs(ox) > 11 ? 5 : 0) }; }).sort((a, c) => a.d - c.d)[0];
+        // (After the bubbles, if there are any: to a stool that is near where they go.)
+        const t = falls(b.deck), after = b.beat === 'belly 2' ? .6 : 0, o = logs.filter(o => o.up && (!bad(o) || o.id !== his && threat.left > t + .6 + react + read)).map(o => { const [ox, oz] = lead(o, t); return { ox, oz, d: Math.hypot(ox - x, oz - z) + after * Math.abs(ox - b.king[0]) + (bad(o) ? 4 : threat && o.next.includes(threat.stool) ? -1 : 0) + (Math.abs(ox) > 11 ? 5 : 0) + (falling(o.id, t) ? 4 : 0) }; }).sort((a, c) => a.d - c.d)[0];
         if (o) to = [o.ox, o.oz];
       }
       if (to && !(m.thrown && m.clock < m.wakes)) {
@@ -175,9 +177,11 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     function fights() {
       const known = made.groms.filter(live).map(g => b.groms.find(o => o.id === g.id) ?? g).filter(live).sort((a, c) => near(a.at, me) - near(c.at, me)), g = known[0]; if (!g || !here) return false;
       const d = near(g.at, me), off = slip(`grom${g.id}.${b.beat}`);
+      // (his stool is going down under him, and the thing is not on it yet: he does not wait for it there)
+      if (here.load > .9 && d > 3 && b.health <= 6 && can.hop) { const to = here.next.map(i => b.stools[i]).filter(o => o.up && !bad(o)).sort((a, c) => near(a.at, g.at) - near(c.at, g.at))[0]; if (to) { hop(to); return true; } }
       if (g.act === 'lunge' ? d < 2.4 - 7 * off : d < 1.75) { if (!wrong(`grom${g.id}.${b.beat}`)) spin(); }
       else if (d < 3.7 && (g.act === 'crouch' || g.act === 'lunge')) { /* he waits for it */ }
-      else if (g.act !== 'climb' && can.hop) {
+      else if ((g.act !== 'climb' || g.t > .3) && can.hop) {
         const at = logs.filter(o => o.up && near(o.at, g.at) < STOOL).sort((a, c) => near(a.at, g.at) - near(c.at, g.at))[0];
         if (at === here) push(g.at[0], g.at[2], .8);
         else if (at) { const step = here.next.includes(at.id) ? at : here.next.map(i => b.stools[i]).filter(o => o.up && !bad(o)).sort((a, c) => near(a.at, g.at) - near(c.at, g.at))[0]; if (step && !bad(step)) hop(step); }
@@ -186,7 +190,10 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     }
 
     // ---- the race, and the end of it ---------------------------------------------------------------------------------------
-    function row(name) { return logs.filter(o => o.row === name && o.up && o !== here && Math.abs(lead(o, .8)[0]) < 11).map(o => { const [ox, oz] = lead(o, .6); return { o, d: Math.hypot(ox - x, oz - z), side: Math.abs(ox) }; }).sort((a, c) => a.d - c.d); }
+    /** A coconut is meant for this one, that he has seen, and it will be there while he is. */
+    function falling(id, after = .6) { return b.nuts.some(n => n.stool === id && n.state !== 'burst' && made.nuts.some(o => o.id === n.id && o.stool === n.stool) && lands(n) > after - .1 && lands(n) < after + .7); }
+    function lands(n) { return 1 - (n.state === 'air' ? n.t : n.t - .35); }
+    function row(name) { return logs.filter(o => o.row === name && o.up && o !== here && !falling(o.id) && Math.abs(lead(o, .8)[0]) < 11).map(o => { const [ox, oz] = lead(o, .6); return { o, d: Math.hypot(ox - x, oz - z), side: Math.abs(ox) }; }).sort((a, c) => a.d - c.d); }
     function races() {
       if (b.rock) {
         if (b.loose && made.loose && !wrong(`throne${b.health}`, 1.5)) { if (Math.hypot(x, z - ROCK.z) < 3.3) spin(); else push(0, ROCK.z, .8); }
@@ -194,11 +201,11 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
         return done();
       }
       if (!here) return done();
-      const nut = b.nuts.find(n => n.stool === here.id && made.nuts.some(o => o.id === n.id && o.stool === n.stool)), left = nut && !wrong(`nut${m.nut}`) ? 1 - (nut.state === 'air' ? nut.t : nut.t - .35) : 9;
+      const nut = b.nuts.find(n => n.stool === here.id && made.nuts.some(o => o.id === n.id && o.stool === n.stool)), left = nut && !wrong(`nut${m.nut}`) ? lands(nut) : 9;
       const ready = b.foam < .35, away = here.row === 'moored' ? 0 : (here.row === 'near' ? 1 : -1) * here.at[0], leaving = away > 8.4;
       const foe = made.groms.filter(live).map(g => b.groms.find(o => o.id === g.id) ?? g).find(g => near(g.at, me) < (g.act === 'lunge' ? 2.5 : 1.8)); if (foe) spin();
       if (here.row === 'far') {
-        if (ready && Math.abs(x) < 3.4 && left > .3 && can.hop) { m.ledge = true; push(clamp(x, 2.2), ROCK.z + 3.6); jump(); return done(); }
+        if (ready && Math.abs(x) < 3.4 && left > .3 && can.hop) { m.ledge = true; m.far = z - ROCK.z - Math.sqrt(ROCK.r ** 2 - x * x) > 5; push(clamp(x, 2.2), ROCK.z + 3.6); jump(); return done(); }
         if (leaving || left < 1) return hop([...row('far'), ...row('near').map(o => ({ ...o, side: o.side + 4 }))].filter(o => o.d < 9.4).sort((a, c) => a.side - c.side)[0]?.o);
       } else {
         const over = row(here.row === 'moored' ? 'near' : 'far').filter(o => o.d < (left < .8 || leaving ? 9 : 7.4))[0];
@@ -211,7 +218,8 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     function bounces() {
       const d = near(b.openAt, me);
       if (b.open === 'navel' && made.open === 'navel' && d < 8.2 && !wrong(`navel${b.thirds}`, 1.5) && can.hop) { m.him = true; push(b.openAt[0], b.openAt[2]); jump(); return done(); }
-      if (b.rock || d > 8 || here && Math.abs(here.at[0]) > 9) return hop([...row('far'), ...row('near')].filter(o => o.d < 9.4).map(o => ({ o: o.o, k: near(o.o.at, b.king) })).sort((a, c) => a.k - c.k)[0]?.o);
+      // (along the rows, to one that is nearer to him: as he has him in view, or the bubbles over him)
+      if (b.rock || d > 7 || here && Math.abs(here.at[0]) > 9.4) { const to = [...row('far'), ...row('near')].filter(o => o.d < 9.4).map(o => ({ o: o.o, k: near(o.o.at, made.king) })).sort((a, c) => a.k - c.k)[0]; if (to && (b.rock || !here || to.k < d - .8 || Math.abs(here.at[0]) > 9.4)) return hop(to.o); }
       return done();
     }
   };

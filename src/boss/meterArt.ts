@@ -18,7 +18,7 @@ const stands: Record<BossCast['id'], Stand> = {
   luke: { span: 109, size: 130, x: 61, lean: -7, glint: [13, -26] },
   petra: { span: 107, size: 124, x: 61, lean: 3, glint: [-12, -1] },
   utu: { span: 120, size: 133, x: 64, lean: 0 },
-  tide: { span: 111, size: 130, x: 61, lean: -7 },
+  tide: { span: 111, size: 130, x: 61, lean: 0, glint: [-18, 4] },
 };
 export const portraitWidth = (meter: BossMeter) => stands[meter.plate.cast.id].span;
 /** Luke's last pip is a volley of three rocks, and King Tide's three bounces on his belly. */

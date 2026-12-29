@@ -13,6 +13,8 @@ export const RIGS: readonly RigSpec[] = [KING_RIG, STAFF_RIG, BAND_RIG, ...PIECE
 
 /** How far over the water he is wet (m), and how long it takes him to dry (s); and how white a blow makes him, and how fast that goes (per second). */
 const SPLASH = .3, DRIES = 14, WHITE = .32, FADES = 8;
+/** What of him is open lights up in the colour of a chance: how far round it (m), and how brightly. */
+const OPENS = { r: 2.1, light: .85 };
 
 /** THE KING as he is seen: his body, and everything that is his. He reads the fight and nothing reads him. */
 export class TideKing implements TidePart {
@@ -24,6 +26,8 @@ export class TideKing implements TidePart {
   private readonly staff = new KingStaff(); private readonly crown = new Crown(); private readonly heap = new Heap();
   /** The water's line on him: where it is now, where it has been (level space), and how wet he still is up to there. */
   private readonly line = new THREE.Vector3(-99, -99, 0);
+  /** Where he is open, and how plainly it shows. */
+  private readonly open = new THREE.Vector4();
   /** How far up on him it has been, as he is measured on his feet (m). */
   private soaked = 0;
 
@@ -42,6 +46,10 @@ export class TideKing implements TidePart {
     const soles = rig.set.p[rig.set.id('pelvis')].y - KING_MEASURES.hips; if (first) this.soaked = line.z = 0;
     if (water.level > k.at.y - .05) { this.soaked = Math.max(this.soaked, water.level - soles + SPLASH); line.z = 1; } else if ((line.z = Math.max(0, line.z - dt / DRIES)) === 0) this.soaked = 0;
     line.x = water.level; line.y = soles + this.soaked;
+    if (k.open !== 'no') { this.open.x = k.openAt.x; this.open.y = k.openAt.y; this.open.z = k.openAt.z; }
+    // (it breathes, and flickers when it is nearly over)
+    const shows = k.open === 'no' ? 0 : OPENS.light * (k.openFor > 0 && k.openFor < .6 ? .55 + .45 * Math.sin(scene.time * 30) : .7 + .3 * Math.sin(scene.time * 9));
+    this.open.w = first ? shows : this.open.w + THREE.MathUtils.clamp(shows - this.open.w, -dt * 9, dt * 9);
     flash.w = first ? 0 : scene.events.some(e => e.kind === 'hit') ? WHITE : Math.max(0, flash.w - FADES * WHITE * dt);
   }
 
@@ -50,15 +58,16 @@ export class TideKing implements TidePart {
     this.rig.set.present(alpha); if (this.staff.shown) this.staff.set.present(alpha); this.crown.present(alpha); if (this.heap.shown) this.heap.set.present(alpha);
   }
 
-  /** Whatever he has on is darker where it is wet, and has a ragged edge there. */
+  /** Whatever he has on is darker where it is wet, and has a ragged edge there; and lights up where he is open. */
   private wets(): void {
-    const { line } = this;
+    const { line, open } = this;
     for (const material of this.slot.meshes.flatMap(m => m.material)) {
       if (material.userData.wets) continue; material.userData.wets = true; const paint = material.onBeforeCompile, key = material.customProgramCacheKey();
       material.onBeforeCompile = (shader, renderer) => {
-        paint.call(material, shader, renderer); shader.uniforms.tideLine = { value: line };
+        paint.call(material, shader, renderer); shader.uniforms.tideLine = { value: line }; shader.uniforms.tideOpen = { value: open };
         shader.vertexShader = `varying vec3 vTide;\n${shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvTide = (modelMatrix * vec4(transformed, 1.)).xyz;')}`;
-        shader.fragmentShader = `uniform vec3 tideLine;\nvarying vec3 vTide;\n${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        shader.fragmentShader = `uniform vec3 tideLine; uniform vec4 tideOpen;\nvarying vec3 vTide;\n${shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float tideNear = 1. - smoothstep(0., ${OPENS.r.toFixed(1)}, distance(vTide, tideOpen.xyz)); totalEmissiveRadiance += vec3(.016, .5, .72) * tideOpen.w * tideNear * sqrt(tideNear);`).replace('#include <color_fragment>', `#include <color_fragment>
           float tideUp = vTide.y + .05 * sin(vTide.x * 6. + 1.7 * sin(vTide.z * 5.)), tideWet = max(1. - smoothstep(-.06, .06, tideUp - tideLine.x), tideLine.z * (1. - smoothstep(-.14, .14, tideUp - tideLine.y)));
           diffuseColor.rgb *= mix(vec3(1.), vec3(.55, .6, .68), tideWet);`)}`;
       };

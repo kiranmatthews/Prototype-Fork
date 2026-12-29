@@ -24,6 +24,8 @@ function trunk(p: THREE.Vector3): Weights {
 }
 
 function kingProxy(b: SkinBuilder): void {
+  /** Round his mouth he is as pale as on his belly: from a stool away that is what tells his mouth from his nose. */
+  const muzzle = (p: THREE.Vector3, out: THREE.Color): void => { out.copy(skin).lerp(pale, .9 * (1 - ease(.4, .72, Math.hypot(p.x, p.y - 4.62, p.z - .95)))); };
   const paint = (p: THREE.Vector3, out: THREE.Color): void => { out.copy(skin).lerp(pale, ease(.5, 1.2, p.z + .35 * ease(3.2, 2.2, p.y)) * ease(1.55, 2.05, p.y) * (1 - ease(3.5, 4.05, p.y))); };
   b.sleeve('trunk', [[1.4, -.02, .42, .38], [1.52, -.02, .82, .7], [1.7, .02, 1.06, .96], [1.9, .12, 1.25, 1.2], [2.12, .24, 1.39, 1.4], [2.36, .33, 1.47, 1.5], [2.62, .38, 1.5, 1.53], [2.88, .36, 1.48, 1.48], [3.14, .28, 1.42, 1.34], [3.38, .17, 1.35, 1.17],
     [3.6, .08, 1.29, 1.02], [3.82, .02, 1.24, .9], [4, 0, 1.15, .82], [4.16, 0, 1, .74], [4.3, .02, .78, .66], [4.42, .06, .6, .58], [4.56, .12, .53, .54], [4.74, .16, .5, .52]], 28, paint, trunk, 2.12);
@@ -69,13 +71,13 @@ function kingProxy(b: SkinBuilder): void {
   // ---- head: a pate broad enough to come down on, and a jaw like a shovel
   b.sleeve('skull', [[4.5, .12, .52, .5], [4.66, .16, .68, .64], [4.86, .18, .76, .74], [5.08, .18, .79, .79], [5.3, .18, .78, .78], [5.5, .18, .73, .73], [5.68, .18, .62, .62], [5.8, .18, .46, .46], [5.87, .18, .27, .27],
     [5.9, .18, .1, .1]], 24, SKIN, p => { const a = ease(4.45, 4.8, p.y); return { neck_01: (1 - a) * .6, head: (1 - a) * .4, head_vol: a }; }, 2.2);
-  b.blob('snout', [0, 4.98, .82], [.5, .2, .3], SKIN, 'head_vol', { segs: 14, rows: 7, k: 2.3 }); b.blob('nose', [0, 5.07, 1.1], [.25, .17, .17], DARK, 'head_vol', { segs: 12, rows: 7 });
+  b.blob('snout', [0, 4.98, .82], [.5, .2, .3], muzzle, 'head_vol', { segs: 14, rows: 7, k: 2.3 }); b.blob('nose', [0, 5.07, 1.1], [.25, .17, .17], DARK, 'head_vol', { segs: 12, rows: 7 });
   for (const s of [1, -1]) b.ball('nostril', [s * .1, 5.04, 1.245], .042, INK, 'head_vol', 7, 4);
   b.blob('mouth', [0, 4.8, .6], [.52, .2, .42], MOUTH, { jaw: .5, head_vol: .5 }, { segs: 12, rows: 5 }); b.blob('tongue', [0, 4.76, .7], [.32, .1, .3], TONGUE, { jaw: .8, head_vol: .2 }, { segs: 10, rows: 5 });
   b.loft('jaw', ([[.05, .5, .3, 4.72], [.26, .67, .33, 4.66], [.52, .68, .3, 4.61], [.76, .61, .27, 4.59], [.98, .48, .23, 4.6], [1.12, .3, .15, 4.63]] as const).map(([z, rx, ry, y]) => ({ c: V(0, y, z), x: X, z: Y, rx, rz: ry, k: 2.4 })),
-    16, SKIN, p => { const k = ease(.02, .5, p.z); return { jaw: k, head_vol: (1 - k) * .6, neck_01: (1 - k) * .4 }; });
+    16, muzzle, p => { const k = ease(.02, .5, p.z); return { jaw: k, head_vol: (1 - k) * .6, neck_01: (1 - k) * .4 }; });
   for (const [i, x] of [-.24, -.08, .08, .24].entries()) b.blob('tooth', [x, 4.87, 1.02 - .03 * Math.abs(i - 1.5)], [.075, .1, .05], TOOTH, 'jaw', { k: 3, segs: 7, rows: 4 });
-  b.blob('chin', [0, 4.4, .6], [.56, .2, .42], SKIN, { jaw: .45, neck_01: .55 }, { segs: 14, rows: 6 });
+  b.blob('chin', [0, 4.4, .6], [.56, .2, .42], muzzle, { jaw: .45, neck_01: .55 }, { segs: 14, rows: 6 });
 
   // ---- what he wears
   const hang = (p: THREE.Vector3): Weights => { const f = ease(.05, .7, p.z), l = ease(.05, .55, p.x), r = ease(.05, .55, -p.x); return { chest_vol: 1 - f, floats_l: f * l, floats_r: f * r, floats_c: f * (1 - l - r) }; };

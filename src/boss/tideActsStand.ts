@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, drive, ease, hump, lerp, put, settle, type Act, type Stage } from './tideActsKit';
 import type { Side } from './tideBones';
 import { SIDES } from './tideKingRig';
-import type { KingAct } from './tideTypes';
+import type { GromAct, KingAct } from './tideTypes';
 
 // On his feet: at ease, on his way between two stools, and at his drum.
 
@@ -27,6 +27,17 @@ export function falls(a: Stage, S: Side, round: number, up: number, from: THREE.
 }
 const _Y = new THREE.Vector3(0, 1, 0);
 
+/** What a grom does that is after somebody. */
+const AT_IT: ReadonlySet<GromAct> = new Set<GromAct>(['climb', 'idle', 'hop', 'crouch', 'lunge']);
+/** His groms are at it, and he sees to it that they are: at him! And a fist after it. */
+function eggs(a: Stage): void {
+  const { p, t, scene: { groms, rider } } = a; if (t < .5 || !rider.alive || !groms.some(g => AT_IT.has(g.act))) return;
+  const at = (t - .5) % 2.7, fist = at > 1.2, l = p.hand.l, shout = fist ? hump(1.35, 2.45, at) : hump(.1, .62, at), shake = Math.sin(at * 20);
+  if (fist) { put(l, 'free', 1.66, 4.55 + .3 * shake, 1.05); l.aim.set(.08, 1, .1); l.back.set(0, .05, -1); l.elbow.set(.9, -.7, -.1); l.fist = 1; l.hz = 4.2; }
+  else { put(l, 'free', 1.25, 3.7, 1.9 + .12 * shout); l.aim.set(.1, -.08, 1); l.back.set(.2, 1, 0); l.elbow.set(1, -.3, -.2); l.fist = .95; l.count = 1; l.hz = 3.4; }
+  p.jaw = .15 + .6 * shout; p.brow = -.75; p.lids = .2; p.tilt = 0; p.bend += .08 * shout; p.stretch += .035 * shout; p.nod = -.06 * shout; p.wilt = -.1; p.haste = 1.25;
+}
+
 const idle: Act = a => {
   const { p, clock: c, prev } = a, w = Math.sin(c * 1.15), b = Math.sin(c * 2.05); carries(a);
   p.hips.x = .08 * w; p.roll = .035 * w; p.sway = -.055 * w; p.bend = .03 + .02 * b; p.pitch = -.03; p.stretch = 1 + .014 * b; p.deep = 1 + .025 * b; p.nod = -.1; p.brow = -.3; p.lids = .34;
@@ -34,6 +45,7 @@ const idle: Act = a => {
   const on = c % 9.4, itch = ease(2.6, 2.9, on) * (1 - ease(4, 4.3, on)), vain = ease(6.2, 6.5, on) * (1 - ease(7.7, 8, on)), l = p.hand.l;
   pats(a, 'l', .58, -.12 + .12 * itch * Math.sin(c * 17), 0); l.fist = .12 + .5 * itch;
   if (vain > .5) { put(l, 'head', .74, .98, .1); l.aim.set(-.5, .75, .1); l.back.set(.75, .4, 0); l.elbow.set(1, .2, -.1); l.fist = .3; l.hz = 1.8; } p.lids += .3 * vain; p.tilt = -.12 * vain * Math.sin(c * 9); p.jaw = .12 * itch;
+  eggs(a);
   // Out of the water he shakes himself like a wet dog.
   if (prev === 'flounder' || a.wetness > 0) {
     const k = a.wetness = Math.max(0, prev === 'flounder' && a.began ? 1 : a.wetness - a.dt / .95), go = hump(0, 1, k) * Math.sin(c * 43); p.twist = .5 * go; p.face = -.55 * go; p.tilt = .3 * go;
@@ -95,7 +107,7 @@ const pat: Act = a => {
   // (nothing led up to the first of them: the hand is there as quick as it can be)
   const { p, t, k, rig, left } = a, again = k.count > 1, late = a.prev === 'pat' ? 0 : .09, comes = late > 0 && t < .12, off = settle(late + .05, late + .2, t, 2) * (1 - (again ? drive(-.13, 0, -left, 1.6) : 0)); if (late ? t >= late && t - a.dt < late : a.began) { rig.slap(.85); rig.jolt(-.5); }
   if (comes || (again && left < .15)) rig.strike = true; pats(a, 'l', .4 + .8 * off, .1 + .55 * off, .8 * off); p.hand.l.fist = .05; p.hand.l.hz = comes ? 12 : 4.5;
-  const r = put(p.hand.r, 'free', -1.62, 4.85, 1.05); r.aim.set(-.08, 1, .05); r.back.set(0, .05, -1); r.elbow.set(-.9, -.7, -.1); r.fist = 1; r.count = clamp(k.count, 1, 3); r.hz = 3.2;
+  const r = put(p.hand.r, 'free', -1.62, 4.85, 1.05); r.aim.set(-.08, 1, .05); r.back.set(0, .05, -1); r.elbow.set(-.9, -.7, -.1); r.fist = 1; r.count = clamp(k.count, 1, 4); r.hz = 3.2;
   p.hips.y = 1.84 - .06 * Math.exp(-t * 9); p.sway = -.07; p.bend = .06 * Math.exp(-t * 8); p.brow = -.7; p.lids = .2; p.squint = .4; p.jaw = .35 * Math.exp(-t * 7); p.wilt = -.1; p.haste = 1.3;
 };
 
