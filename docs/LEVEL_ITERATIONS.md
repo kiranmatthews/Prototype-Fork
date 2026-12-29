@@ -22171,3 +22171,83 @@ The final MAX/native browser run linked three distinct bars, cleared
 all 27 Nitro with the TNT, took the rope and reached the gate with the
 crystal and no console errors. The focused movement checks, level
 checks, production build and release-size check passed.
+
+## 2026-12-29 — The Last Straw, Hank Haywire under a kite of his own
+
+**About 1 hour 26 minutes from request to the first whole fight in the
+real game** (08:24 to 09:50 UTC), and about 8 hours 15 minutes to this
+version. The brief asked for a boss that is all about kite surfing,
+above all the airborne swing, in grey box, with rigs that can be
+skinned. A note at 09:33 ruled out the sea, a kitten and a giant, and
+the first design, a golfing albatross over a drowned course, was dropped
+for this one.
+
+Hank Haywire is a scarecrow a head taller than Bone Man. He has hung
+himself from a kite by his own baling wire, and the air over the wheat
+at Mayfield is his. All ten of his points are taken by swinging into
+him. In round one he comes through one half of the air with a scythe,
+and it takes him round until he hangs wound up in his own wire. In round
+two he slings strings of pumpkins at the side the rider is on, and the
+last pumpkin, a green one, is sent back at him. In round three his crows
+bring a wire, first a cold one and then a live one. Jump at the bottom
+of the swing is the way over it, and the same move carries the rider
+over the edge of the tractor tyre Hank is sitting in. Every hit knocks a
+handful of straw out of him. With none left he cuts the rider's lines,
+and his own with the same sweep, and the wind gets under his coat. The
+rider hangs from Hank then, goes over the top five times, faster each
+time, and Hank ends on the pole he came from.
+
+Until now the stick chose a place in the swing. Here it is a push. Held,
+it carries the rider out to 40 degrees and leaves him leaning at 23.
+Turned at the end of a swing it gives 60, 78 and 100. Only an encounter
+can ask for it. Scripted rides on Beach Street and three older bosses
+came out the same to the last digit before and after.
+
+Two rounds of reviewers tried to break it, and most of what makes it
+good came from them. The rider used to be set down after every hit. He
+now stays up for a whole round, which puts three quarters of the fight
+in the air. A key held forward left 71 per cent of the push, and with
+that nobody could win. The live wire killed whoever gave the natural
+answer, because its mark looked like two walls with a gap between them.
+The first one only trips now, the mark climbs from the road and arrows
+run up over it. Hank's best jokes were played at a sixth of the height
+of the picture. Each blow now sends him out past the lens to count what
+is left of him.
+
+Red is lit on the side the rider is on, at the top of his swing, so
+leaving it is the push. From 113 states of the swing, at four reaction
+times up to 0.55 seconds, nobody who left the red and held was struck by
+any attack or run of attacks. Scripted riders with human hands won in
+about two and a quarter minutes. A good one never died, a novice died in
+every other fight, and a poor one three times in three and a half
+minutes. A thumb that answers after 0.7 seconds is done with the last
+act in half a minute. One who does nothing, holds one side or mashes
+never takes a point.
+
+Hank, his things, his kite and the crows are rigs on one foundation: a
+table of joints, named sockets, a grey box and one list that says which
+finished model goes on which rig. The straw is in bones of its own, so a
+sleeve goes flat in any skin. One of the reviewers modelled a crude skin
+with smooth weights and played every act in it.
+`docs/THE_LAST_STRAW_GREYBOX.md` says how to dress them, and
+`npm run export:hank-rigs` writes the files a modeller starts from, with
+every act of the fight as a clip.
+
+The fight takes Mayfield's slot on Maynard Quay, the one main island
+that had no boss. A save that had stopped after Hogsworth Harbour finds
+Cinder Sanctum locked again until Hank is beaten, and the Secret Island
+closes on a save that had it open until he is. Nothing recorded is lost,
+and one win opens both. The whole campaign goes from 31 clears to 32.
+
+The fight's own checks (`check:hank-haywire`), the level, level-select,
+campaign, save-slot, boss HUD, wipeout and kite tests, the production
+build and the release-size check passed. The release files were played
+from the overture to the results in Chromium, stopped for pictures at
+MAX/native 1920 by 1080 and straight through at 1280 by 720, with no
+console errors. No shader was compiled after the start. Level Select and
+an upright phone were looked at in the real page as well.
+
+Not judged: how it feels in a person's hands, and how it sounds. Every
+rider so far was a script. The sound of a whole fight was written out
+and measured. It is as loud as the biker boss, never clips, and has no
+hole in it before the crickets at the end. Nobody has heard it.
