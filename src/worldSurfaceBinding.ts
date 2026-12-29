@@ -10,6 +10,7 @@ import {WorldSolids,type SolidSurface} from './worldSolids';
  * remains available for thin physical shelves and deliberately soft props. */
 export function meshScenerySolid(c:CustomComponent):boolean {
   if(c.scenerySolid!==undefined)return c.scenerySolid;
+  if(c.seen!==undefined)return false; // only the light of a flash shows it: nobody falls against it in the dark
   if(c.tex==='treehouse-canvas'||c.materialStyle==='water'||c.materialStyle==='jungle-stream'||(c.opacity??1)<.98||c.nm==='Palm frond')return false;
   if(c.solid===false&&c.vertices?.length){
     const y=c.vertices[1];let horizontal=true;

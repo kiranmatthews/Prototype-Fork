@@ -106,12 +106,25 @@ await withBlockworksRuntime(async r => {
       const run = () => { const l = one([bed(0, -2, { patch: 1 }), bed(0, -6, { patch: 1 }), { p: [1, 0, -10], kind: 'nitro' }, { p: [2.4, 0, -11] }], beds), p = play(l, .3, 3, 100, i => ({ x: Math.sin(i / 9) * .4, y: .8 })); return JSON.stringify([p.pos.toArray(), p.state, on(l).list.map(c => [c.state, c.t])]); };
       assert.equal(run(), run());
     }
+    // Set pieces and lamps have causes of their own. An explosion sets off what waits for one and breaks what is there to be broken;
+    // what a boulder would send away again it leaves alone. And a flame of the Fire Lab goes out with its lamp's cue.
+    {
+      const block = (x, cue) => ({ t: 'mesh', p: [x, 0, -14], tex: 'solid', solid: false, cue, vertices: [-1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1, -1, 0, -1, 1, 0, -1, 1, 1, -1, -1, 1, -1],
+        indices: [0, 1, 2, 0, 2, 3, 5, 4, 7, 5, 7, 6, 4, 0, 3, 4, 3, 7, 1, 5, 6, 1, 6, 2, 3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0] });
+      const zone = [0, 2, 0, 20, 6, 4], comes = { by: 'runner', zone, from: { move: [0, 6, 0] }, seconds: .1, ease: 'linear' }, lamp = cue => ({ t: 'torch', p: [12, 0, 6], rise: 1, fire: 'torch', cue });
+      const l = one([{ p: [0, 0, -14] }], { blast: 5 }, [block(-2.4, { by: 'blast', burst: 6 }), block(0, { ...comes, burst: 6 }), block(2.4, { ...comes, to: { move: [0, 6, 0] } }), lamp({ by: 'runner', zone })]);
+      const phases = () => l.setPieces.bodies.map(body => body.phase), [flame] = l.labFires.list; assert.deepEqual(phases(), ['ready', 'ready', 'ready']); assert.equal(flame.on, true);
+      play(l, 0, 6, 80, (_i, q) => ({ y: q.pos.z > .5 ? 1 : 0 })); for (let i = 0; i < 90; i++) l.update(1 / 60); assert.deepEqual(phases(), ['ready', 'done', 'done']); assert.equal(flame.on, false, 'blown out');
+      on(l).light(on(l).list[0], .05); for (let i = 0; i < 30; i++) l.update(1 / 60); assert.deepEqual(phases(), ['broken', 'broken', 'done']);
+      l.reset(true); l.playerPos.set(0, 0, 20); for (let i = 0; i < 30; i++) l.update(1 / 60); assert.deepEqual(phases(), ['ready', 'ready', 'ready'], 'whole again on a new try'); assert.equal(flame.on, true, 'and lit again');
+      assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [] }], [lamp({ by: 'blast', zone })])), null, 'a lamp does not wait for an explosion');
+    }
     // Data that makes no sense is refused.
     for (const bad of [{ p: [0, 0] }, { p: [0, 0, 0], kind: 'dud' }, { p: [0, 0, 0], kind: 'dud', plate: [3, 3], patch: 1 }, { p: [0, 0, 0], kind: 'dud', plate: [3, 3], wake: 9 }, { p: [0, 0, 0], sign: 'moon' }, { p: [0, 0, 0], plate: [.2, 1] }, { p: [0, 0, 0], show: 2 }, { p: [0, 0, 0], deep: true, plate: [2, 2] }, { p: [0, 0, 0], unknown: 1 }, { p: [0, 0, NaN] }])
       assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [bad] }])), null, JSON.stringify(bad));
     assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [], spots: [[0, 0, 1]] }])), null, 'the two kinds do not mix');
     assert.ok(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [{ p: [0, 0, 0], show: .5 }] }], [{ t: 'decor', dkind: 'grovebigone', p: [0, 0, 0], minefieldTrap: 1 }])));
     assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8] }], [{ t: 'decor', dkind: 'grovebigone', p: [0, 0, 0], minefieldTrap: 2 }])), null, 'a piece can only go up with a field that is there');
-    console.log('PASS pressure fields, hidden Nitro, and charges buried one by one: clicks, patches, seams, jumps, cords, checkpoints, soft ground, replay and validation.');
+    console.log('PASS pressure fields, hidden Nitro, and charges buried one by one: clicks, patches, seams, jumps, cords, checkpoints, soft ground, blasts and set pieces, replay and validation.');
   } finally { setEditorBuild(false); for (const l of levels) l.dispose(); }
 }, { modulePath: '/src/levels/codex-lab.ts' });

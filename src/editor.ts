@@ -91,6 +91,7 @@ import { CITY_ASSETS, CITY_ASSET_KINDS, isCityAsset, type CityKind } from "./cit
 import { JUNGLE_ASSETS, JUNGLE_ASSET_KINDS, isJungleAsset, jungleSolidRole, type JungleAssetKind } from "./jungleAssets";
 import { isNightworksSurface } from "./nightworksRocks";
 import { moveSetPiece } from "./setPieces";
+import { share as lightOf } from "./storm";
 
 interface Hooks {
   preflight: (prepared?: LevelEntry) => boolean;
@@ -1855,6 +1856,11 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         label: "ragdoll zone",
         icon: x => glyph(x, "↯", "#e7a5ff"),
         make: at => ({ t: "tumblezone", p: [at.x, at.y, at.z], s: [6, 4, 6] }),
+      },
+      {
+        label: "lightning",
+        icon: x => glyph(x, "ϟ", "#74ecff"),
+        make: at => ({ t: "bolt", p: [at.x, at.y, at.z], cue: { by: "runner", zone: [at.x, at.y + 10, at.z, 40, 40, 1] }, bolt: { mark: 2.5 } }),
       },
       {
         label: "coast safety wall",
@@ -4028,6 +4034,9 @@ export class Editor {
         break;
       case "camnode":
         if (c.radius != null) c.radius *= (sx + sz) / 2;
+        break;
+      case "bolt":
+        if (c.bolt?.mark) c.bolt.mark = THREE.MathUtils.clamp(c.bolt.mark * (sx + sz) / 2, .5, 12);
         break;
       case "terrain":
         // Terrain's displaced strip is parameterized by world Z and its rows
@@ -9921,6 +9930,13 @@ export class Editor {
         );
         colorRow();
       }
+    } else if (c.t === "bolt" && c.bolt) {
+      const bolt = c.bolt;
+      num("ring radius (0: none)", () => bolt.mark ?? 0, v => { if (v < .5) { delete bolt.mark; delete bolt.warn; delete bolt.wire; } else bolt.mark = Math.min(12, v); }, 0.1);
+      num("light 0–1", () => lightOf(bolt), v => (bolt.flash = THREE.MathUtils.clamp(v, 0, 1)), 0.05);
+      num("lit for (s)", () => bolt.seconds ?? .62, v => (bolt.seconds = THREE.MathUtils.clamp(v, .3, 2)), 0.05);
+      if (bolt.every !== undefined) num("every (s)", () => bolt.every!, v => (bolt.every = THREE.MathUtils.clamp(v, 1.5, 60)), 0.1);
+      else if (c.cue) num("delay (s)", () => c.cue!.delay ?? 0, v => (c.cue!.delay = THREE.MathUtils.clamp(v, 0, 30)), 0.05);
     } else if (c.t === "stone") {
       if (!c.cue) num(
         "patrol ±z",
