@@ -7001,6 +7001,7 @@ export class Player {
     // (a hill road has him from the first step, on foot too: its bank, its carts and its finish are not only for riders)
     if (!level.downhillRoad) this.downhill = null;
     else if (this.downhill?.road === level.downhillRoad) this.downhill.reset(); else this.downhill = new DownhillRun(level.downhillRoad);
+    this.downhill?.locate(this.pos.x, this.pos.z, this.pos.y);
     this.breakApart?.reset();
     this.competitionFinishT = -1;
     this.competitionParkedBoard?.removeFromParent();
@@ -7493,7 +7494,7 @@ export class Player {
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;
       level.boulder.active=false;level.boulder.falling=false;
     }
-    if (this.downhill) { this.downhill.reset(); level.roadTraffic?.reset(this.downhill.locate(this.pos.x, this.pos.z).s); }
+    if (this.downhill) level.roadTraffic?.reset(this.downhill.spot.s);
     level.resetSetPieces(!stop.cp, true);
     return true;
   }
@@ -9004,6 +9005,7 @@ export class Player {
       const canStartRecovery =
         this.bailRecoverT < 0 &&
         !this.downhill?.fall.lost &&
+        !(this.downhill?.fall.active && this.downhill.road.data.fatalEdges) &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
         !stillOnRail &&
         (articulated
@@ -14088,7 +14090,7 @@ export class Player {
       if (this.state === 'dead' || !this.isBailing && !fall.lost) { fall.end(); return; }
       const steep = (this.groundHit?.normal.y ?? 1) < ROAD_FALL.steep;
       const pressed = input.jumpPressed || input.spinPressed || input.grabPressed || input.grindPressed;
-      const now = fall.step(dt, below, out, steep, pressed, this.bailRecoverT >= 0);
+      const now = fall.step(dt, below, out, steep, pressed, this.bailRecoverT >= 0, road.data.fatalEdges);
       if (now === 'losing') this.onRoadLost();
       else if (now === 'gone') {
         this.die('pit');
@@ -14098,7 +14100,7 @@ export class Player {
     }
     if (this.isBailing) {
       // Any other wipeout that rolls on over the edge ends the same way.
-      if (out > 0 && below > 1) fall.begin(side);
+      if (out > 0 && (below > 1 || road.data.fatalEdges && out > ROAD_FALL.past)) fall.begin(side);
       return;
     }
     if (this.state !== 'dead' && (out > 0 && (below > ROAD_FALL.astray[0] || out > ROAD_FALL.astray[1]) || s < -ROAD_FALL.astray[2])) {
@@ -14115,6 +14117,11 @@ export class Player {
     }
     // (a jump over the edge is a jump until it comes down, and so is the air off a rail)
     const rolling = this.state === 'ride' && this.grounded || this.state === 'air' && !this.boardOllieAir && !this.grindExitAir && this.vVel <= 0 && this.airborneT < .2;
+    if (road.data.fatalEdges && !run.over && !this.invincible && this.state !== 'dead' && this.state !== 'grind' &&
+        out > ROAD_FALL.past && (rolling || this.grounded || below > 1)) {
+      this.fallOffRoad(side);
+      return;
+    }
     if (!rolling || !mounted || this.invincible || this.speed < ROAD_FALL.from) return;
     if (!run.onceOnRoad || s <= 0 || s >= road.length || out < ROAD_FALL.past || run.heading < 0) return;
     this.fallOffRoad(side);
@@ -17806,8 +17813,9 @@ export class Player {
     {
       const my = this.rawInput.moveY;
       const win = TUNING.manualFlickWindow;
-      // Down a road at speed the same two beats are out of the tuck and into the slide.
-      const tucking = !!this.downhill?.weight;
+      // On roads that allow both, a quick reversal is the manual. Holding
+      // forward still tucks, and holding a brake still slides.
+      const tucking = !!this.downhill?.weight && !this.downhill.road.data.manuals;
       if (my > 0.6 && this.prevMoveY <= 0.6) {
         if (this.flickDownT < win && !tucking) this.tryManual(-1); // down-then-up: nose manual
         this.flickUpT = 0;
@@ -17947,6 +17955,9 @@ export class Player {
   }
 
   private enterManual(type: 1 | -1): void {
+    // The first beat of a nose manual can have just started a tap slide.
+    // Do not carry its automatic follow-through into the balance meter.
+    if (this.downhill?.road.data.manuals) this.downhill.ride.reset();
     this.manualing = type;
     this.manualTickT = 0;
     this.beginBalance(0);

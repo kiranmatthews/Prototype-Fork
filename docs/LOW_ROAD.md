@@ -9,6 +9,26 @@ game. The three roads are theirs. If the slice is kept, draw new roads from scra
 ([what has to go](#before-any-of-this-ships)). Until then the levels stay out of the campaign: no progress, no
 totals, no menu artwork. The crystal on each of them is there to be tried for and is not counted.
 
+## The Slipstream
+
+The campaign's [Slipstream](../src/levels/slipstream.ts) uses the downhill controls and encounters on
+[its own route](../src/levels/slipstream-route.ts). It follows the original ribbon, reservoir and final turns.
+Each spiral carries the road over itself, with the lower pass in a tunnel. The river changes banks twice.
+Look for the rockfall sign on the uphill side and the line of fruit through the open lane.
+
+Three optional fields on `downhill` distinguish this ride from the three experiments.
+
+| Field | What it does |
+|---|---|
+| `surface: 'dirt'` | The wheels stir up earth and the board rolls over gravel without the knocks of pavement joints. |
+| `manuals: true` | Flick forward then back for a manual, or back then forward for a nose manual. Correct the balance with forward and back. Holding forward still tucks, and a brake still powerslides. |
+| `fatalEdges: true` | Rolling off either edge, even slowly, ends in a tumble and a pit death. An ollie can land back on the road, and the edge and guardrails can still be ground. A fall past the line cannot earn a finish. |
+
+The short right-hand log teaches the reservoir grind. After the high-route checkpoint, follow the fruit to
+the left-hand log, ollie onto it and balance through the crystal. The log sets the board down in the left lane.
+The clear gem appears on the right of the finish once all 52 boxes, including the checkpoints, are broken.
+Run `npm run check:slipstream` for the trial and the collection route, the tunnel crossings, both manuals and edge deaths.
+
 ## Riding it
 
 Every control keeps the meaning it has in the rest of the game. Only what it does at speed is new.

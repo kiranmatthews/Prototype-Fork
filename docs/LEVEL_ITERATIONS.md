@@ -22171,3 +22171,47 @@ The final MAX/native browser run linked three distinct bars, cleared
 all 27 Nitro with the TNT, took the rope and reached the gate with the
 crystal and no console errors. The focused movement checks, level
 checks, production build and release-size check passed.
+
+## 2026-12-29 — The Slipstream, a forest dirt road
+
+**23 minutes from the request at 07:37 UTC to the first playable MAX/native
+browser pass with the trees and both tunnels at 08:00 UTC.** The first
+input-only runs had already reached the finish at 07:50 UTC.
+
+The dirt road follows the original ribbon into a left spiral, keeps
+the long reservoir turns and winds right through a second spiral in
+the final act. The tunnels pass 27 m and 48 m below the upper roads.
+Ordered camera nodes and the rider's height distinguish the two legs at
+each crossing. The road drops 573 m in 4.07 km. Greybox firs enclose it
+and the river flows under two timber-sided crossings.
+
+The downhill controls bring tucks, powerslides, spins and close passes.
+Quick forward/back and back/forward flicks still start manuals and nose
+manuals at speed. Seven rockfalls spill from the side with the warning
+diamond. Fruit marks the open lane. Rolling off either edge, even slowly
+up the bank, causes a bail and a fade before it costs an attempt.
+
+The short right-hand log teaches the catch before the raised left-hand
+log in the reservoir. Balancing along it carries the rider to the crystal.
+The collection run broke all 52 boxes, including 14 checkpoints, took the
+crystal and clear gem and finished in 3:00.95. The direct time trial earned
+gold in 2:38.77. Both runs used ordinary inputs and unchanged board tuning
+and finished without a death.
+
+Ground probes checked 485 points at spawn, checkpoints, tunnels, crossings
+and the line. A second sweep checked fir clearance every half metre along
+seven lines including both grinds. Separate approaches verified a trip
+over a rock, a cone slowing the board and a spin batting away the same cart
+that caused a wipeout. Grinding across the finish counted on both edges.
+Tumbling past the line cost one attempt.
+
+An ollie across the inside of each spiral cleared the edge and landed
+back on the dirt without a bail. The takeoff angle determines whether
+the board will clear the bend.
+
+The MAX/native Chromium check selected Slipstream from MENU, used K and L,
+rode both heights at both crossings and tested the tuck, slide and both
+manuals. A rock hit caused a bail. A separate trip off the edge took one
+reserve and returned the rider to the checkpoint already rolling. The board
+stopped past the finish with no console errors. The Slipstream, Low Road
+and level checks, production build and release size check passed.
