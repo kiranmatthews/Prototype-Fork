@@ -59,14 +59,10 @@ function reason(c,id){
     if(c.nm==='Guardrail contact')return 'the rail over it owns the grind';
   }
   if(id==='flats'&&['0,89.5,-75','0,89.5,-340'].includes(c.p.join(',')))return 'two explicitly authored legacy practice slabs';
-  if(id==='jungle-minefield'){
-    if(c.t==='platform'&&c.nm==='Continuous buried jungle soil'&&c.tex==='dirt')return 'continuous soil extends underneath the containment banks; no exposed coping';
-    if(c.t==='mesh'&&c.nm==='Continuous enclosed tunnel collision'&&c.invisible)return 'continuous interior bore has no exposed edge';
-    if(c.t==='mesh'&&((c.nm==='Waterlogged jungle floor'&&c.tex==='dirt')||
-      (c.nm==='Worn root trail / safe footing'&&c.tex==='treehouse-loam')))
-      return 'continuous mud/loam ground: the safe-trail surface is a soil overlay, not hard coping';
-    if(c.t==='platform'&&c.nm==='Root-bound checkpoint clearing'&&c.tex==='treehouse-loam'&&c.s?.join(',')==='6.6,0.3,7.6')
-      return 'buried loam clearing: its top is only 0.01m above the continuous soil';
+  if(id==='jungle-minefield'&&c.t==='mesh'){
+    if(c.nm==='Grove earth · soil')return 'one continuous ground from bank to bank: its rims lie outside the invisible walls';
+    if(c.nm==='Fallen trunk, trodden flat · wood')return 'round trunk half in the soil: its open rim is under the ground';
+    if(c.nm==='The Big One · sticks')return 'round stick ends inside the painted bundle: a climb on foot that blows up under him';
   }
   if(id==='treehouse-trail'){
     if(['Opening safety foundation','Treehouse cabin floor support'].includes(c.nm))return 'buried/interior safety support';

@@ -35,7 +35,7 @@ Inactive slots keep their grey pads, landmarks and place on each island’s rout
 | | Cinder Sanctum | Cinder Sanctum · `cinder-sanctum` (the switchback temple, formerly a Temple of Embers rebuild) |
 | | Powderkeg Peak | Powderkeg Peak · `powderkeg-peak` (in the slot once reserved for a Maynard Quay boss: an ordinary course, so clearing it opens Quagmire Caverns) |
 | Quagmire Caverns | Dusty Road | Dusty Road · `bryce-canyon` |
-| | Nightmare Grove | No-Man’s Grove · `jungle-minefield` |
+| | Nightmare Grove | Nightmare Grove · `jungle-minefield` |
 | | Guptus Eruptus | Nightworks: After Hours · `nightworks-after-hours` |
 | | Torchlight Trouble | The Nightworks · `dark` |
 | | Spaghetti Rails | Inactive |

@@ -744,6 +744,7 @@ function setEditorView(editing: boolean, changed = false): void {
   editorViewActive = editing;
   syncSkyBackdropVisibility();
   if (editing) {
+    if (level.ownSky) void loadSky(activeSky); // (the dome is seen from here)
     // Keep the live atmosphere object intact. The editor only borrows a
     // fog-free, long-distance lens; Editor restores the exact play camera.
     editorPlayFog = scene.fog;
@@ -811,7 +812,7 @@ function applyTheme(): void {
         (visualTreatmentActivity(visualTreatmentSettings.value).any &&
           !NO_COAST_POST),
     );
-  void loadSky(activeSky); // no-op once cached or known missing
+  if (editorViewActive || !level.ownSky) void loadSky(activeSky); // no-op once cached or known missing
 
   // The resolver applies authored values after preset, map and jungle
   // defaults. The editor keeps its temporary fog-free inspection lens.
@@ -947,7 +948,7 @@ async function prepareActivePresentationAssets(): Promise<void> {
   updateWaterPresentation(0);
   await Promise.all([
     warmSkinBoundsKernel(),
-    loadSky(activeSky),
+    level.ownSky ? undefined : loadSky(activeSky),
     player.preparePresentationAssets(),
     worldMapController?.preparePresentation(),
     level.prepareJungleAssets(),
@@ -4494,10 +4495,9 @@ function updateCamera(dt: number): void {
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,
     subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);
-  if(course || level.downhillRoad?.data.freeSkate){
-    cameraHandOver.apply(camera,rider,dt,relocated);
-    if (course) cameraQuake.apply(camera,level.takeCameraQuake(),camera.position.distanceTo(rider),dt,relocated);
-  }else cameraHandOver.cancel();
+  if(course || level.downhillRoad?.data.freeSkate)cameraHandOver.apply(camera,rider,dt,relocated);
+  else cameraHandOver.cancel();
+  if(course || level.minefields)cameraQuake.apply(camera,level.takeCameraQuake(),camera.position.distanceTo(rider),dt,relocated);
 }
 
 const CAMERA_UP = new THREE.Vector3(0, 1, 0);

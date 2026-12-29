@@ -17,6 +17,7 @@ import {RainWeather} from './rainWeather';
 import {addWetRooftopLook} from './wetRooftop';
 
 import {Minefields,validMinefields,type MinefieldData} from './minefields';
+import type {Charge,Explosion} from './buriedCharges';
 import {validDesertHeat,type DesertHeatPatch} from './desertHeatData';
 import {addWaterparkDeckLook} from './waterparkDeck';
 import {createWaterparkPortal,WATERPARK_PORTAL_WORK} from './waterparkPortal';
@@ -217,7 +218,11 @@ import { TitanEncounter } from './boss/titanEncounter';
 import { UtuEncounter } from './boss/utuEncounter';
 import { GorgonEncounter } from './boss/gorgonEncounter';
 import { EmberCourtPresentation } from './fire-lab/game-court';
+import { LabFires, LAB_FIRES, type FireArrangement, type LabFire } from './labFires';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
+import { GroveKit, GROVE_KINDS, GROVE_LABELS, isGroveKind } from './nightmareGrove/kit';
+import { ChargeArt } from './nightmareGrove/chargeArt';
+import { GROVE_EARTH, groveEarthMarks, groveEarthMaterial } from './nightmareGrove/ground';
 import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix, GREYBOX_SCENERY_COLOUR } from "./jungleAssets";
 import { createHoldShadowOccluder, type PlanarShadowOccluder } from "./planarShadowOcclusion";
 import { isJungleAssembly, jungleAssemblyWork } from "./jungleAssemblies";
@@ -618,6 +623,7 @@ interface Torch {
   burn: number; // 0..1 — eased; a phase pad's torch dies as the pad goes ghost
   wantBurn: number; // what it's easing TOWARD (1 lit, 0 out)
   smokeT: number; // countdown to this torch's next puff (its own irregular clock)
+  lab?: LabFire; // one of the Fire Lab's living flames in place of the cones
 }
 
 // A TIMED STEP that flips between real and not. Active: solid. Inactive: a
@@ -908,6 +914,8 @@ export interface Pickup {
 /** What of a cargo bot meets a wall, and a look ahead of it for the side of a higher floor (Level.stopsCarrier). */
 const CARRIER_BODY = { box: new THREE.Box3(), size: new THREE.Vector3(CARRIER.width - .04, 1, CARRIER.width - .04), ahead: new THREE.Raycaster() };
 
+const BURIED_BLAST = new THREE.Vector3();
+const TORCHLIGHT = new THREE.Color(0xffa542);
 /** How far (m) a TNT has to be from a checkpoint to go on burning over a respawn there: well out of its blast. */
 const CHECKPOINT_FUSE_CLEAR = 7;
 
@@ -921,6 +929,7 @@ export interface CheckpointSnapshot {
   savedFuse?: (number | undefined)[]; // seconds left on a TNT that was burning just then
   savedSpinBridges: boolean[]; // banked one-shot timber bridge latches
   savedSetPieces?: boolean[]; // set pieces that had already happened
+  savedCharges?: boolean[]; // buried charges that had already gone off
   savedCratesBroken: number; // crate counter captured when this was broken
   savedFruit: number; // wumpa counter captured when this was broken
   savedPoints: number;
@@ -972,7 +981,7 @@ export interface CustomComponent {
     | "conveyor" // conveyor belt: p = [x, topY, z], s = [w,h,d], axis = 'x'|'z' (default 'x'), yaw degrees, speed m/s (default 4); carries resting boxes & BoneMan without moving boxes floating above it
     | "spinbridge" // spin-deployed timber: p = hinge/deployed deck height, s = [span,thickness,width], local +X before yaw, cycle = opening seconds; hold = optional deployed seconds before folding, otherwise latches until reset
     | "firetiki" // turning carved head: yaw base direction, amp sweep degrees, range fire reach, cycle/phase seconds
-    | "torch" // fire on a bracket: p = base of the post, rise = post height, w = flame scale. THE light source in a dark level — it burns, flickers, throws embers and lights what's around it
+    | "torch" // fire on a bracket: p = base of the post, rise = post height, w = flame scale. THE light source in a dark level — it burns, flickers, throws embers and lights what's around it. `fire` burns one of the Fire Lab's living flames there instead of the three cones
     | "phasepad" // TIMED STEP that flips between solid and a ghost you fall through: p = top center, s = [w,-,d]. Pads TAKE TURNS on one clock: `cycle` seconds is cut into `beats` equal turns (default 2) and the pad is solid for turn `beat` (default 0); `phase` (a fraction of the cycle) shifts the whole clock. Pads that share cycle and phase hand over in the same frame: one appears exactly as the other vanishes. `amp` (an on-share other than one turn) is for a pad that never hands over (alone, or a set all on one turn). While off it shows a ghost; the pad due next brightens, the pad about to go gathers an outline
     | "slotstep" // STEP THAT RECEDES INTO A SLOT in the wall behind it, instead of vanishing: p = top centre of the step when fully out, s = [w, thickness, depth out of the wall]; the slot is on its -Z side (before yaw). It takes turns like a phasepad (`cycle`, `beats`, `beat`, `phase`): out for its turn, then it slides into the slot over `slide` seconds (default half a turn) as the next turn's step slides out. The floor is only the part still out of the wall, so a body standing (or landing) close enough to the wall keeps its footing on the last sliver; a body standing on it is never carried. Its edges are ledges: a hang rides the step, and when the step goes in, the wall at the slot knocks the hanging body off. Solid sides; no edge grinds. Leave an opening in the wall for its frame
     | "stone" // rolling boulder: p = [x, floorY, z] (patrol center), range = half the travel along Z, speed, radius
@@ -1000,7 +1009,7 @@ export interface CustomComponent {
     | "wumpa"
     | "crystal"; // one per ordinary level; crystalTrials permits independent goals
   gemColour?: ColouredGemColour; // colouredgem only; distinct from box/combo rewards
-  minefieldTrap?: number; // rail: detonate this pressure field on contact
+  minefieldTrap?: number; // rail: detonate this pressure field on contact. A piece of Nightmare Grove's scenery: it stands until every charge of this field has gone off
   checkpointTrip?: boolean; // tumblezone: mandatory forward board-ejecting threshold
   openFloor?: boolean; // roofedtemple: retain authored floor; hollowcavebore: physical floor break
   cameraCutaway?: boolean; // scenery-only: hide foreground obstruction during an E/W camera view
@@ -1094,6 +1103,7 @@ export interface CustomComponent {
   vr?: number; // decor: which model within the family (see props.ts)
   tn?: number; // decor: which tint within the family
 
+  fire?: FireArrangement; // torch: which of the Fire Lab's flames burns on it (labFires.ts). At w 1: 'torch' 1.4 m tall, 'bonfire' 1.5 m across, 'wisp' a cyan spirit flame
   lit?: boolean; // mover: carries a burning brazier (warm-iron deck, a moving light in the dark)
   chutes?: boolean; // conveyor only. False leaves crates stationary at their authored heights.
   pickupLift?: boolean; // vertical box lift over a recessed floor. The two leaves open to collect a waiting rider.
@@ -1230,6 +1240,7 @@ export const DECOR_KINDS = [
   ...JUNGLE_ASSET_KINDS,
   ...CITY_ASSET_KINDS,
   ...TROPICAL_PLANT_KINDS,
+  ...GROVE_KINDS,
   "fern",
   "broadleaf",
   "flowers",
@@ -1271,6 +1282,7 @@ export const DECOR_LABELS: Record<DecorKind, string> = {
   ...JUNGLE_ASSET_LABELS,
   ...CITY_ASSET_LABELS,
   ...TROPICAL_PLANT_LABELS,
+  ...GROVE_LABELS,
   fern: "fern",
   broadleaf: "broadleaf",
   flowers: "flowers",
@@ -3096,7 +3108,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "lit", "fire", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
@@ -3701,7 +3713,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       return null;
     if (
       (component.tex !== undefined &&
-        (typeof component.tex !== "string" || !textureKinds.has(component.tex))) ||
+        (typeof component.tex !== "string" || !textureKinds.has(component.tex) && !(component.t === 'mesh' && component.tex === GROVE_EARTH))) ||
       (component.t !== "mesh" && (component.opacity !== undefined || component.fog !== undefined || component.materialStyle !== undefined || (component.castShadow !== undefined && component.t!=="decor"))) ||
       (component.materialStyle !== undefined && !(
         (component.materialStyle === "crown-quartz" && (component.tex === undefined || component.tex === "solid")) ||
@@ -3782,7 +3794,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
           !validCrateDrift(component.drift)) return null;
       driftPools.add(component.drift.pool);
     }
-    if(component.minefieldTrap!==undefined&&(component.t!=='rail'||!source.minefields?.some(f=>f.id===component.minefieldTrap)))return null;
+    if(component.minefieldTrap!==undefined&&(component.t!=='rail'&&!(component.t==='decor'&&isGroveKind(component.dkind))||!source.minefields?.some(f=>f.id===component.minefieldTrap&&(component.t==='rail')===(f.charges===undefined))))return null;
     if(component.checkpointTrip!==undefined&&component.t!=='tumblezone')return null;
     if(component.openFloor!==undefined&&(component.t!=='decor'||!['roofedtemple','hollowcavebore'].includes(component.dkind??'')))return null;
     if(component.t==='decor'&&component.dkind==='hollowcavebore'&&component.pts!==undefined){
@@ -4228,6 +4240,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       case "torch":
         if ((component.rise ?? 2.2) < 0 || (component.w ?? 1) < 0.2)
           return null;
+        if (component.fire !== undefined && !LAB_FIRES.includes(component.fire)) return null;
         break;
       case "terrain":
         if ((component.w ?? 12) < 1 || (component.amp ?? 0.45) < 0)
@@ -5087,6 +5100,8 @@ export class Level {
    * game took them replays without. */
   get boardRules(): boolean { return this.parkSurfaces !== undefined || !legacyBoardRulesReplay(); }
   /** A first-steps course (CustomLevelData.gentle): no trial clock, and deaths are free. */
+  /** It draws its own night (a 'grovesky'): the painted dome is never seen in play, and its picture need not be fetched. */
+  get ownSky(): boolean { return this.builtFromData?.components.some(c => c.dkind === 'grovesky') === true; }
   get gentle(): boolean { return this.builtFromData?.gentle === true; }
   /** A park of our own, laid with parkKit/. Its many cut ledges, and its stairs with rails, showed where the board's
    * contacts were too coarse; they are finer here (player.ts). Every level built before it is ridden as it was. */
@@ -5310,12 +5325,7 @@ export class Level {
   medalTimes: MedalTimes = defaultMedalTimes();
 
   // safe = triggered by the player's own spin/slam: breaks the world, not them
-  explosions: {
-    center: THREE.Vector3;
-    t: number;
-    radius: number;
-    safe: boolean;
-  }[] = [];
+  explosions: Explosion[] = [];
 
   private scene: THREE.Scene;
   private chaseLightning?:BoulderLightning;
@@ -5344,7 +5354,11 @@ export class Level {
   private readonly setPieceRay = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
   private cameraQuake = 0;
   /** The strongest jolt since the last frame, 0 to 1, for the camera's rumble. */
-  takeCameraQuake(): number { const hit = this.cameraQuake; this.cameraQuake = 0; return hit; }
+  takeCameraQuake(): number {
+    const buried = this.minefields?.buried, hit = Math.max(this.cameraQuake, buried?.quake ?? 0);
+    this.cameraQuake = 0; if (buried) buried.quake = 0;
+    return hit;
+  }
   readonly trashcans: Trashcan[] = [];
   /** One particle system for every 'greenecovent' decor in the level; main.ts updates it each rendered frame. */
   greenEco: GreenEcoFire | null = null;
@@ -5575,6 +5589,7 @@ export class Level {
     if(kind==='rally-mud')return this.surfaceTexture('dirt');
     const cached = this.surfTexCache.get(kind);
     if (cached) return cached;
+    if(kind===GROVE_EARTH){const marks=groveEarthMarks();this.surfTexCache.set(kind,marks);return marks;}
     const tribal=TRIBAL_RUN_TEXTURES[kind];
     if(tribal){const texture=Level.finishTex(this.surfaceImage(tribal.file),tribal.repeat);this.surfTexCache.set(kind,texture);return texture;}
     if(kind==='rally-sponsors'){const t=Level.finishTex(this.surfaceImage('rally/sponsors-v3.webp'));t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;this.surfTexCache.set(kind,t);return t;}
@@ -6395,6 +6410,8 @@ export class Level {
     this.bakeDecor(); // any batched decor the builder didn't flush itself
     this.jungleAssets?.flush();
     this.cityAssets?.flush();
+    this.grove?.flush();
+    if(this.minefields?.buried.list.length)this.chargeArt=new ChargeArt(this.root,this.minefields.buried,this.groveClock);
     if(this.builtFromData?.emberCourt)this.emberCourt=new EmberCourtPresentation(this.root);
     if(this.builtFromData?.lostBoard)this.lostBoard=new LostBoard(this.root,this.builtFromData.lostBoard);
     if(this.builtFromData?.components.some(c=>c.nm==='Motu / continuous concrete apron'))
@@ -6509,6 +6526,11 @@ export class Level {
     return course.actors.filter(a => parked ? a.phase === 'jammed' : ['chasing', 'dropping', 'retiring', 'falling'].includes(a.phase))
       .map(a => ({ position: a.stone.mesh.position, radius: a.stone.r,
         velocity: course.tangentBoulder(a.progress).multiplyScalar(a.speed || a.pace) }));
+  }
+  /** The explosions still growing, each as far as its fire has got: what sets off a cue `by: 'blast'`. */
+  private blastFronts(): RollingBody[] {
+    return this.explosions.filter(e => e.t <= CONST.blastGrow + .05)
+      .map(e => ({ position: e.center, radius: e.radius * Math.min(1, e.t / CONST.blastGrow), velocity: new THREE.Vector3() }));
   }
   /** In the editor every piece stands where it is authored; back in play each waits for its cue again. */
   stageSetPieces(editing: boolean): void {
@@ -7469,7 +7491,8 @@ export class Level {
     const tideSides = tideFoam && c.swimDepth ?
       createTideSides(geometry, c.color ?? '#476c63', c.swimDepth / (c.s?.[1] ?? 1), overflow) : undefined;
     const jungleStream=c.materialStyle==='jungle-stream';
-    if(c.tex==='waterslide-shallows'&&standingWater)material=createShallowSlideWater(this.standingWaterClock,c);
+    if(c.tex===GROVE_EARTH)material=groveEarthMaterial(this.surfaceTexture(GROVE_EARTH));
+    else if(c.tex==='waterslide-shallows'&&standingWater)material=createShallowSlideWater(this.standingWaterClock,c);
     else if(c.tex==='custard-pool')material=custardPoolMaterial(this.standingWaterClock,c,this.builtFromData?.components??[]);
     else if(jungleStream){
       // The Moonbone room replaces the dome with a painted lunar backdrop.
@@ -8837,6 +8860,7 @@ export class Level {
         }
       }
       for (let c = before; c < this.root.children.length; c++) {
+        if (this.root.children[c].userData.shared) continue; // (made for this one, but it holds the parts of many)
         this.root.children[c].traverse((o) => {
           o.userData.editorIdx = idx;
           if(data.components[idx].artProxy&&(o as THREE.Mesh).isMesh){
@@ -9775,7 +9799,7 @@ export class Level {
             // A greybox tiki keeps its fire breath but has no burning crown.
             if(this.jungleStyle!=='greybox')this.torch(c.p[0], c.p[1]+2.85*(c.w??1), c.p[2], 0, 1.4*(c.w??1)).group.userData.tikiCrown=true;
           } else if (c.t === "torch") {
-            this.torch(c.p[0], c.p[1], c.p[2], c.rise ?? 2.2, c.w ?? 1);
+            this.torch(c.p[0], c.p[1], c.p[2], c.rise ?? 2.2, c.w ?? 1, false, c.fire, c.yaw ?? 0);
           } else if (c.t === "phasepad") {
             const s = c.s ?? [5, 0.6, 5];
             this.phasePad(c.p[0], c.p[1], c.p[2], s[0], s[2],
@@ -10134,6 +10158,9 @@ export class Level {
     this.blockworksMattes?.dispose();this.blockworksMattes=null;
     this.lostBoard = null;
     this.emberCourt?.dispose();this.emberCourt=null;
+    this.labFires?.dispose();this.labFires=null;
+    this.grove?.dispose();this.grove=null;
+    this.chargeArt?.dispose();this.chargeArt=null;
     const preservedGeometry = new Set<THREE.BufferGeometry>();
     const preservedMaterials = new Set<THREE.Material>();
     const preservedTextures = new Set<THREE.Texture>();
@@ -11281,7 +11308,9 @@ export class Level {
     this.motuBeach?.update(this.standingWaterClock.value);
     this.lostBoard?.update(dt, this.playerPos);
     this.rainWeather?.update(dt);
-    this.minefields?.update(dt);
+    this.minefields?.update(dt, this.explosions, this.chargeErupted);
+    if (this.greatBlast.length) { this.erupt(this.greatBlast); this.greatBlast = []; }
+    if (this.afterfires.length) this.burnOn(dt);
     this.kiteSetPieces?.update(dt,this.kiteDistance);
     this.carlisleCones?.update(dt,this.playerPos);
     this.roadTraffic?.update(dt);
@@ -11481,7 +11510,7 @@ export class Level {
       }
     }
 
-    this.setPieces.update(dt, this.playerPos, this.rollingBodies(), this.time);
+    this.setPieces.update(dt, this.playerPos, this.rollingBodies(), this.time, this.setPieces.active ? this.blastFronts() : undefined);
 
     // Keep adjacent spines and their moving deck/rail catches on one clock.
     for (const lift of this.pipeLifts) lift.pipe.liftTo(cycleOffset(lift, this.time), dt > 0);
@@ -11605,7 +11634,8 @@ export class Level {
         light.position.copy(t.lightAt);
         // flicker the pool too, or the fires dance over a dead-still pool of
         // light and the whole effect reads as a decal
-        const flick = 0.85 + 0.15 * Math.sin(this.time * 13 + t.seed * 2.3);
+        const flick = t.lab ? t.lab.fire.lightScale : 0.85 + 0.15 * Math.sin(this.time * 13 + t.seed * 2.3);
+        light.color.copy(t.lab?.tint ?? TORCHLIGHT);
         light.intensity = this.torchLightIntensity * t.burn * flick;
       }
     }
@@ -12329,6 +12359,32 @@ export class Level {
     }
   }
 
+  /** A buried charge has gone off: the splinters and the painted fire of the bundle it was, near enough to be seen. */
+  private readonly chargeErupted = (charge: Charge): void => {
+    const great = THREE.MathUtils.clamp(charge.rules.blast / 1.9, 1, 3.5);
+    if (!charge.stepped && charge.pos.distanceTo(this.playerPos) > 24 * great) return;
+    if (great > 2) { this.greatBlast.push(charge); return; }
+    this.crateEffects.emit(charge.nitro ? 'nitro' : 'tnt', BURIED_BLAST.copy(charge.pos).setY(charge.pos.y + .5 * great), CRATE_SIZE * .8 * great, charge.pos.y, true);
+  };
+  /** The great charges that went off in this step: together they are one picture, not many. */
+  private greatBlast: Charge[] = [];
+  private afterfires: { at: THREE.Vector3; after: number; size: number; low: boolean }[] = [];
+  /** A great blast: one ball of fire over all of it, a column that climbs out of that, and then the hole burns on. */
+  private erupt(blast: readonly Charge[]): void {
+    const size = CRATE_SIZE * Math.min(3.5, blast[0].rules.blast / 1.9), middle = new THREE.Vector3();
+    for (const { pos } of blast) middle.addScaledVector(pos, 1 / blast.length);
+    for (let i = 0; i < 6; i++) this.afterfires.push({ at: middle.clone().add(BURIED_BLAST.set(Math.sin(i * 2.4) * size * .2, size * (.35 + .62 * i), Math.cos(i * 2.4) * size * .2)), after: i * .12, size: size * (1.5 - i * .12), low: false });
+    for (const [i, { pos }] of blast.entries()) this.afterfires.push({ at: pos.clone().add(BURIED_BLAST.set(Math.sin(i * 2.4) * size * .7, .9, Math.cos(i * 2.4) * size * .7)), after: .5 + i * .22, size: size * .62, low: true });
+  }
+  private burnOn(dt: number): void {
+    this.afterfires = this.afterfires.filter(fire => {
+      if ((fire.after -= dt) > 0) return true;
+      this.crateEffects.emit('tnt', fire.at, fire.size, fire.low ? fire.at.y - .8 : fire.at.y - fire.size * .4, true);
+      if (fire.low) puffs.burst('dustLandHeavy', fire.at.x, fire.at.y + 1, fire.at.z, { strength: 5, count: 7, groundY: fire.at.y - 1, surface: 'dirt', tint: 0x4a4048 });
+      return false;
+    });
+  }
+
   // Blow up a nitro/TNT box: expanding blast that chains neighbors, breaks
   // normal crates, kills enemies, and (checked player-side) kills the rider.
   // safe=true (the player spun/slammed it themselves) spares the rider — but
@@ -12492,6 +12548,7 @@ export class Level {
       savedFuse: legacyCheckpointFuseReplay() ? undefined : this.crates.map(c => c.fuse),
       savedSpinBridges: this.spinBridges.map(bridge => bridge.activated),
       savedSetPieces: this.setPieces.happened(),
+      savedCharges: this.minefields?.buried.banked(this.explosions),
       savedCratesBroken: cratesBroken,
       savedFruit: fruit,
       savedPoints: points,
@@ -12549,7 +12606,7 @@ export class Level {
   // everything and relights every checkpoint box.
   reset(hard: boolean): void {
     this.vortex?.reset();
-    this.minefields?.reset();
+    this.minefields?.reset(hard, hard ? undefined : this.activeCheckpoint?.savedCharges); this.afterfires.length = this.greatBlast.length = 0;
     if (this.roadTraffic) {
       const from = hard ? this.spawnPos : this.currentSpawn;
       this.roadTraffic.reset(this.downhillRoad!.locate(from.x, from.z, -1, { s: 0, u: 0 }).s);
@@ -16623,6 +16680,8 @@ export class Level {
     h = 2.2,
     scale = 1,
     cool = false, // burns cold blue instead of orange (the metronome's other team)
+    fire?: FireArrangement, // one of the Fire Lab's flames, with its own light
+    yaw = 0,
   ): Torch {
     const group = new THREE.Group();
     group.position.set(x, baseY, z);
@@ -16639,6 +16698,19 @@ export class Level {
       );
       bowl.position.y = h + 0.1 * scale;
       group.add(bowl);
+    }
+    if (fire) {
+      group.userData.torchSpec = { h, scale };
+      this.root.add(group);
+      const lab = (this.labFires ??= new LabFires(this.root)).add(fire,
+        new THREE.Vector3(x, baseY + h + (h > 0.05 ? .25 : .06) * scale, z), .5 * scale, THREE.MathUtils.degToRad(yaw));
+      if (EDITOR_BUILD) { // (the flames hang together elsewhere: this is what a click finds)
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(.7 * scale, 1.3 * scale, .7 * scale), new THREE.MeshBasicMaterial({ visible: false })); grip.position.y = h + .7 * scale; grip.userData.noShadow = true; group.add(grip);
+      }
+      const t: Torch = { group, flames: [], lightAt: new THREE.Vector3(x, baseY + h + .8 * scale, z), seed: this.torches.length * 1.7,
+        burn: 1, wantBurn: 1, smokeT: Infinity, lab };
+      this.torches.push(t);
+      return t;
     }
     // Three nested cones, hot core outward to a smoky tip. Basic material: a
     // fire is not lit BY the scene, it IS the light in it.
@@ -16692,7 +16764,7 @@ export class Level {
     this.torchLightIntensity=this.atmosphere?.profile==='drowned-crown'?18:this.builtFromData?.components.some(c=>c.tex==='nightworks-caldera')?24:7.2;
     const n = Math.min(6, this.torches.length);
     for (let i = 0; i < n; i++) {
-      const l = new THREE.PointLight(0xffa542, 0, 21, 1.6);
+      const l = new THREE.PointLight(TORCHLIGHT, 0, 21, 1.6);
       this.root.add(l);
       this.torchLights.push(l);
     }
@@ -18013,6 +18085,12 @@ export class Level {
   }
   updateSceneryView(camera:THREE.Camera,clearInspectionView=false):void {
     this.emberCourt?.view(this.time,this.playerPos);
+    this.grove?.burn(()=>this.labFires??=new LabFires(this.root),field=>this.minefields?.buried.fuse(field)??null);
+    this.labFires?.view(this.time,camera,clearInspectionView);
+    this.groveClock.value=this.time;
+    const reach=clearInspectionView||!this.keepPlayFog?Infinity:(this.atmosphere?.fogFar??Infinity)+6;
+    this.grove?.view(this.time,camera,reach,this.chargesGone);
+    this.chargeArt?.view(camera,reach);
     if(this.verticalLoop){
       this.verticalLoopView??=new VerticalLoopView(this.root,this.verticalLoop,index=>{
         const c=this.builtFromData?.components[index];
@@ -18067,6 +18145,11 @@ export class Level {
     ...this.grindosauri.map(saur => saur.visual.ready), this.boss?.ready]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   private emberCourt:EmberCourtPresentation|null=null;
+  private labFires:LabFires|null=null;
+  private grove:GroveKit|null=null;
+  private chargeArt:ChargeArt|null=null;
+  private readonly groveClock={value:0};
+  private readonly chargesGone=(field:number):boolean=>this.minefields?.buried.gone(field)===true;
 
   get hollowwakeDiagnostics(){return this.hollowwakeTunnels?.diagnostics??null;}
   private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox',this.greyboxColours);this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
@@ -18198,6 +18281,12 @@ export class Level {
     if(isBlockworksAsset(c.dkind)){this.noteDecor(c.dkind,...c.p,{s:c.s,w:c.w,rise:c.rise,yaw:c.yaw});(this.blockworksAssets??=new BlockworksAssetKit(this.root,!EDITOR_BUILD,this.standingWaterClock)).decorate(c);return;}
     if(BLOCKWORKS_MATTE_KINDS.includes(c.dkind as typeof BLOCKWORKS_MATTE_KINDS[number])){this.noteDecor(c.dkind!,...c.p,{s:c.s,yaw:c.yaw});(this.blockworksMattes??=new BlockworksMattes(this.root)).decorate(c);return;}
     if (isJungleAsset(c.dkind)) return this.jungleAsset(c);
+    if (isGroveKind(c.dkind)) {
+      this.noteDecor(c.dkind, ...c.p, { vr: c.vr, w: c.w, yaw: c.yaw, amp: c.amp, s: c.s });
+      const piece = (this.grove ??= new GroveKit(this.root, !EDITOR_BUILD, this.groveClock)).add(c);
+      if (piece) this.root.add(piece); // (in the editor each is a thing of its own)
+      return;
+    }
     const [x, y, z] = c.p;
     const s = c.w ?? 1;
     switch (c.dkind) {

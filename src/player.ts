@@ -8,6 +8,7 @@ import { PANCAKE_SLAM } from './animation/pancakeSlam';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
+import { onBlownBed } from './buriedCharges';
 import {
   legacySpringCatchReplay, legacyTrampolineReplay, limitsTrampolineBoardSpeed, NORMAL_FLIGHT, trampolineApexWeight, trampolineBoosted,
   trampolineLaunchSpeed, trampolineSurfacePresentations, trampolineTiming, trampolineVerticalRate,
@@ -3598,6 +3599,7 @@ export class Player {
   private treehouseBoardBlocked = false;
   private get boardMountBlocked(): boolean {
     return this.kiteReleased || this.treehouseBoardBlocked || this.runLevel?.lostBoard?.waiting === true ||
+      (!this.freeSkate && this.runLevel?.minefields?.soft(this.pos) === true) ||
       (legacyFeetOnlyReplay() && !this.freeSkate && this.groundHit?.mesh?.userData.feetOnly === true);
   }
   // Travel axes, latched across zone boundaries: the course usually runs
@@ -10433,16 +10435,30 @@ export class Player {
   private blastCheck(level: Level): void {
     const st = this.state as MoveState;
     if (st === 'dead' || st === 'gameover' || st === 'finished') return;
-    if(level.minefields?.contact(this.pos,this.prevPos,this.grounded,this.grindRail)){
+    if(level.minefields?.contact(this.pos,this.prevPos,this.grounded,this.grindRail,this.isBailing)){
       this.die('blast',this.pos);return;
     }
     if (this.invulnTimer > 0 || this.invincible) return;
+    // Nitro under his foot is the end of him there and then: its blast grows more slowly than he runs.
+    const green = level.minefields?.buried.touched;
+    if (green) { this.die('blast', green.pos); return; }
     const center = BLAST_AT.set(this.pos.x, this.pos.y + 0.9, this.pos.z);
     for (const ex of level.explosions) {
       if (ex.safe || ex.t > CONST.blastGrow + 0.05) continue;
-      const r = ex.radius * Math.min(1, ex.t / CONST.blastGrow);
-      if (center.distanceTo(ex.center) < r + 0.5) {
+      const r = ex.radius * Math.min(1, ex.t / CONST.blastGrow), off = center.distanceTo(ex.center);
+      if (ex.bed ? onBlownBed(ex, this.pos, this.grounded) : off < r + 0.5) {
         this.die('blast', ex.center);
+        return;
+      }
+      // Just outside of a buried charge's blast he is thrown over, and has his feet back a moment later. (Only once the
+      // front has stopped: a body it is still going to reach is not saved from it.)
+      if (ex.shove && !ex.shoved && ex.t >= CONST.blastGrow && off < r + 0.5 + ex.shove && !this.isBailing && (this.state === 'ride' || this.state === 'air')) {
+        ex.shoved = true;
+        const away = new THREE.Vector3(this.pos.x - ex.center.x, 0, this.pos.z - ex.center.z);
+        if (away.lengthSq() < .01) away.copy(this.axisF).negate();
+        // On his way out of it he is carried on; it never throws him back over the ground he has just crossed.
+        const going = Math.abs(this.speed) > 3 && this.walkVelocity.dot(away) > 0;
+        this.bumpedBack(ex.center, away.setLength(going ? Math.max(6, Math.abs(this.speed)) : 5), 4.2);
         return;
       }
     }

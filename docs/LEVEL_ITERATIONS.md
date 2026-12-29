@@ -22676,3 +22676,57 @@ boxes finished in 2:40.58 against the unchanged 3:00 gold target.
 Both finish lines span the road. A chequered stripe follows the
 sandstone and a half-ring frames the last cloud court. The rider can
 slide to a stop without crossing through a raised warp pad.
+
+## 2026-12-29 — Nightmare Grove, ten minefields that can be read
+
+**About 80 minutes from the request at 09:00 UTC to the first run from
+spawn to gate on the rebuilt course. Two rounds of review, the repairs
+and the checks took five hours in all.**
+
+The owner liked the idea, minefields with printed clues on how to cross
+them, and not the level: hard to read, and too easy to die in. The brief
+asked for a rebuild with assets made in code instead of pictures and
+Meshy models, the Fire Lab's fire, and TNT everywhere, half buried early
+on. That replaces the usual Tripo and Meshy rule for this level.
+
+The old course was measured first. The ground ahead averaged 22 of 255
+from the play camera. Safe ground was 8% of the footstep fields and
+looked like the rest. One wrong step set off the whole field. The clues
+of the last three fields were torn, so crossing them was a guess.
+
+Now one table makes both what is buried and what is printed. Each field
+shows its sheet at the lip and again on the far bank, with the camera
+high enough to hold the sheet and the ground in one picture. Pale ground
+is safe and dug earth is mined. A click lights exactly the ground that
+is about to go up, and there are 1.8 seconds to step off it. The ground
+ahead measures 70 to 131 of 255.
+
+The course is 910 m with 15 checkpoints and 137 boxes. TNT and Nitro
+stand, sink and vanish into the ground from the first metres. There are
+ten fields, a belt of Nitro that one red box clears, a run across
+trunks, a bundle twelve metres across with the crystal on top, and a
+ride down into the mouth of the great tree. Ground, trees, plants,
+camps, sheets, giants and sky are built in code. The level loads no
+picture or model of its own. The greyboxes keep the old art and the old
+kind of field.
+
+Players who read the sheets were simulated at four levels of skill.
+They cross each clue field in 11 or 12 of 12 tries and the trunks in 10
+to 12. Running straight on and hugging the kerb fail on every line of
+every clue field, and so does hopping from the lip without the sheet.
+Whoever runs onto the first wrong bed and leaps off it at once gets
+across in 23 of 160 tries. One wrong step at a full run is survived with
+half a second to notice it, 40 times in 40. A run without a fault takes
+126 seconds.
+
+Two rounds of review by separate agents played, broke and looked at the
+level, and a second one checked each finding. They found a checkpoint
+that could leave a belt of Nitro with nothing to light it, a way past
+seven fields along the kerb, a clearing where the board could be mounted
+and ridden through the last fields, and trunks whose shoulders killed.
+All of it is fixed and in the tests.
+
+The level test, the charge rules, the level checks, the browser test at
+MAX/native and the type check pass. The course has not been played by a
+person yet, and frame rate was not measured on a real graphics card:
+the browser here draws in software, about 700,000 triangles in a frame.
