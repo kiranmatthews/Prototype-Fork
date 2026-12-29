@@ -22646,6 +22646,9 @@ The low line reached the gate in 4:02.8 in the course test. Separate
 approaches reached all 180 supplies and the Cactus Cache entrance.
 A timed ride from the clock on the back of the start deck took 3:12.48
 with the numbered boxes, inside the unchanged 3:30 gold target.
+Starting 45 m before the stripe, I stepped off the board, walked around
+the west end of the line and used short hops on the last steep bank.
+The yellow gem registered without a finish, death or warp.
 
 The camera moves inside the paired supply stacks as the rider passes.
 No stack obscured the rider on any of the 13,197 downhill frames in
@@ -22653,9 +22656,11 @@ the direct run. The jump camera also keeps the rider in shot where the
 first boardwalk crests above the landing.
 
 Both descents use the [Low Road controls](LOW_ROAD.md) for tucks, turns,
-powerslides and manuals. The camera and edge checks follow the local
-road width. A shallow tumble can leave the rider on foot. A deep fall
-fades and restarts the board at the last downhill checkpoint at 14 m/s.
+powerslides and manuals. In Chromium, both rides held each manual for
+75 frames and slid under each brake input. The camera and edge checks
+follow the local road width. A shallow tumble can leave the rider on
+foot. A deep fall fades and restarts the board at the last downhill
+checkpoint at 14 m/s.
 A fall with one Classic reserve left a playable attempt at zero. The next
 fatal fall ended the game.
 
