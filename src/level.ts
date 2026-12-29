@@ -50,6 +50,7 @@ import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
 import { SkullShow } from './skullBoulder';
+import { stageSound } from './stageSounds';
 import { Storm, validBolt, validFlashName, type BoltData, type StormBolt } from './storm';
 import { crackle, thunder } from './thunder';
 import { SetPieces, Trigger, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
@@ -3593,7 +3594,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   let breakableCount = 0;
   const dynamicKinds = new Set(["enemy", "crusher", "mover", "conveyor", "firetiki", "torch", "phasepad", "slotstep",
     "stone", "pendulum", "ladder", "ropeladder", "rigging", "ropeswing", "grindosaurus", "crumble",
-    "rope", "trickgate", "returnportal", "thorn", "spinbridge"]);
+    "rope", "trickgate", "returnportal", "thorn", "spinbridge", "bolt"]);
   for (const component of source.components) {
     // Keep ordinary meshes in older editor copies of the loose box stacks.
     if (component?.t === 'mesh' && 'sourceBox' in component) delete component.sourceBox;
@@ -3766,12 +3767,12 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       component.cue || component.turning || component.breakable || component.outline || component.invisible || component.swimDepth !== undefined)) return null;
     if (component.cue !== undefined) {
       if (component.t === 'bolt' || component.t === 'torch') {
-        if (!validCue(component.cue, true) || component.cue.hidden !== undefined) return null;
+        if (!validCue(component.cue, true) || component.cue.hidden !== undefined || component.cue.holds) return null;
       } else if (component.t === 'stone') {
-        if (!validCue(component.cue, true) || component.pts!.some((point, i) => point.length !== 3 ||
+        if (!validCue(component.cue, true) || component.cue.holds || component.cue.visit || component.pts!.some((point, i) => point.length !== 3 ||
             i > 0 && Math.hypot(...point.map((value, k) => value - component.pts![i - 1][k])) < .01) || (component.speed ?? 20) <= 0) return null;
-      // (an unseen wall may hold him for a moment, if it goes)
-      } else if (component.t !== 'mesh' || !validCue(component.cue) || component.breakable || component.outline || component.invisible && !(component.cue.to && component.cue.gone) ||
+      // (an unseen wall may stand in his way for a moment, if it goes)
+      } else if (component.t !== 'mesh' || !validCue(component.cue) || component.breakable || component.outline || component.invisible && (!(component.cue.to && component.cue.gone) || component.cue.holds) ||
         component.loopRadius !== undefined || component.cloudRoad || component.swimDepth !== undefined || component.bridgeSpan ||
         source.toonPark !== undefined && component.paint !== undefined ||
         component.cue.hidden && component.solid !== false && !component.cue.from) return null; // (a wall that nobody can see)
@@ -5351,16 +5352,24 @@ export class Level {
       const ray = this.setPieceRay; ray.ray.origin.set(point.x, point.y + above, point.z); ray.far = above + below;
       return this.raycastGround(ray)[0]?.point.y ?? null;
     },
-    impact: (at, size, dust, quake, kind) => this.setPieceImpact(at, size, dust, quake, kind),
+    impact: (at, size, dust, quake, kind, sound) => { this.setPieceImpact(at, size, dust, quake, kind); if (sound) stageSound(sound, THREE.MathUtils.clamp(1.15 - at.distanceTo(this.playerPos) / 130, .12, 1)); },
   });
   /** Lightning placed by the level: strokes, the light they throw, rings on the road, bodies seen only by them. */
   private skullShow:SkullShow|undefined;
   readonly storm = new Storm({
     struck: bolt => this.boltStruck(bolt),
-    ground: point => {
-      const ray = this.setPieceRay; ray.ray.origin.set(point.x, point.y + 6, point.z); ray.far = 14;
-      const hit = this.raycastGround(ray)[0]; if (!hit?.face) return null;
-      return { y: hit.point.y, normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
+    ground: (around, reach) => {
+      const box = new THREE.Box3(), near = this.worldSurfaceBinding ? null : this.groundMeshes.filter(mesh => {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        box.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
+        return box.min.x <= around.x + reach && box.max.x >= around.x - reach && box.min.z <= around.z + reach && box.max.z >= around.z - reach;
+      });
+      return point => {
+        // (from just over the road: the roof or the arch above it is not the ground)
+        const ray = this.setPieceRay; ray.ray.origin.set(point.x, point.y + 1.5, point.z); ray.far = 9.5;
+        const hit = (near ? ray.intersectObjects(near, false) : this.raycastGround(ray))[0]; if (!hit?.face) return null;
+        return { y: hit.point.y, normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
+      };
     },
   });
   /** Share of the level's rain that falls where the rider is (roadLight.ts). */
@@ -6525,8 +6534,8 @@ export class Level {
       this.plainBlockBatch = new PlainBlockBatch(this.root, this.builtFromData.components);
     // Every collider and grind edge was built in its authored place. Only now
     // may the bodies that arrive later step out to where they wait.
-    this.storm.settle();
     this.resetSetPieces(true);
+    this.storm.settle();
   }
 
   /** The boulders that can set off a cue: the pursuers, wherever their mass is moving or parked. */
@@ -6546,21 +6555,20 @@ export class Level {
   resetSetPieces(hard: boolean, passed = false): void {
     this.cameraQuake = 0;
     const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
-    this.setPieces.visited ||= this.setPieces.begun || this.storm.begun;
-    this.storm.reset(course && start !== null ? point => course.project(point) < start - 1 : null, this.setPieces.visited);
+    // The boulder waiting behind the rider rolls that stretch again, so what it smashes, strikes and blows out there is whole again too.
+    const next = course?.actors[course.stage], rolls = next?.phase === 'waiting' ? next.progress : Infinity;
+    const behind = course && start !== null ? (point: THREE.Vector3, by: SetPieceCue['by']): boolean => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity) : null;
+    this.setPieces.visited ||= this.setPieces.begun || this.storm.begun || this.torches.some(t => t.cue?.data.visit === 'first' && t.cue.time >= (t.cue.data.delay ?? 0));
+    this.storm.reset(behind, this.setPieces.visited);
     // A fire that was blown out, or lit, behind the restart stays so.
     for (const t of this.torches) if (t.cue) {
-      const past = this.setPieces.visited && t.cue.data.visit === 'first' || course && start !== null && t.cue.time >= 0 && course.project(t.cue.trigger.centre) < start - 1;
-      if (!past) t.cue.time = -1; t.wantBurn = !!past === t.cue.cold ? 1 : 0; t.burn = t.wantBurn;
+      const { data, trigger } = t.cue, past = this.setPieces.visited && data.visit === 'first' || (t.cue.time >= 0 || passed && data.by === 'runner') && behind?.(trigger.centre, data.by) === true;
+      t.cue.time = past ? Math.max(0, t.cue.time) : -1; t.wantBurn = past === t.cue.cold ? 1 : 0; t.burn = t.wantBurn;
     }
     if (!this.setPieces.active) return;
-    // The boulder waiting behind the rider rolls that stretch again, so what it smashes there is whole again too.
-    const next = course?.actors[course.stage], rolls = next?.phase === 'waiting' ? next.progress : Infinity;
     // Without a chase there is no road to measure along: what had happened when he took his checkpoint stays.
     const banked = this.activeCheckpoint?.savedSetPieces;
-    this.setPieces.reset(hard ? null : course && start !== null
-      ? (point, by) => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity)
-      : (_point, _by, i) => banked?.[i] === true, this.rollingBodies(true), passed, banked);
+    this.setPieces.reset(hard ? null : behind ?? ((_point, _by, i) => banked?.[i] === true), this.rollingBodies(true), passed, banked);
     this.syncSurfaceEdgeRails();
   }
   private boltStruck(bolt: StormBolt): void {
@@ -11535,7 +11543,8 @@ export class Level {
       }
     }
 
-    { const rolling = this.rollingBodies(); this.setPieces.update(dt, this.playerPos, rolling, this.time); this.storm.update(dt, this.playerPos, rolling, this.time); if (this.storm.active) crackle(dt, this.storm.burning); }
+    { const rolling = this.rollingBodies(); this.setPieces.update(dt, this.playerPos, rolling, this.time);
+      if (this.storm.active) { this.storm.update(dt, this.playerPos, this.setPieces.rolling(rolling), this.time); crackle(dt, this.storm.burning); } }
 
     // Keep adjacent spines and their moving deck/rail catches on one clock.
     for (const lift of this.pipeLifts) lift.pipe.liftTo(cycleOffset(lift, this.time), dt > 0);
@@ -16743,7 +16752,7 @@ export class Level {
   private torchCue(t: Torch, dt: number): void {
     const cue = t.cue!, idle = cue.data.visit !== undefined && (cue.data.visit === 'first') === this.setPieces.visited;
     if (cue.time < 0 && !idle) {
-      if ((cue.data.by === 'runner' ? cue.trigger.touches(this.playerPos, .5) : this.rollingBodies().some(ball => cue.trigger.touches(ball.position, ball.radius)))) cue.time = 0;
+      if ((cue.data.by === 'runner' ? cue.trigger.touches(this.playerPos, .5) : this.setPieces.rolling(this.rollingBodies()).some(ball => cue.trigger.touches(ball.position, ball.radius)))) cue.time = 0;
     }
     if (cue.time < 0) return;
     cue.time += dt; if (cue.time >= (cue.data.delay ?? 0)) t.wantBurn = cue.cold ? 1 : 0;

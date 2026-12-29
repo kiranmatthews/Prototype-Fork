@@ -7608,7 +7608,10 @@ export class Player {
         jumpPressed: false, jumpReleased: false } as Input;
     }
     // Somebody has hold of him (setPieces.ts).
-    if (level.setPieces?.holding) input = { ...input, moveX: 0, moveY: 0 } as Input;
+    if (level.setPieces?.holding) {
+      input = { ...input, moveX: 0, moveY: 0 } as Input;
+      if (this.grounded && this.state === 'ride') { this.speed = 0; this.walkVelocity.set(0, 0, 0); }
+    }
     // Deform the rideable grid before contact so feet and pixels use the same facets.
     level.vortex?.update(dt, this.pos.z, this.renderPosition);
     // (the wall plant's picture is on him only between steps: the game reads and moves the pose under it)
@@ -8305,7 +8308,8 @@ export class Player {
     if (level.storm.takeHit() && this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished' &&
       !this.isBailing && !this.invincible && this.invulnTimer <= 0) {
       this.emitSparks(14, 0x9fe8ff, 3);
-      this.bail(Math.abs(this.speed), 'trip');
+      if (this.state === 'grind') this.bailFromRail(this.stance); // (he has to leave the rail first)
+      else this.bail(Math.abs(this.speed), 'trip');
     }
     if (level.kiteRoute && this.state !== 'dead' && this.state !== 'gameover') {
       this.kiteD = level.kiteRoute.project(this.pos.x, this.pos.z, this.kiteD, this.kiteFrame).d;
@@ -12882,10 +12886,14 @@ export class Player {
           } else {
             this.chaseBrakeAngle = null;
           }
-          // Stopped by a bump and turned round, with a boulder coming: the stick turns the board where it stands, then he goes.
+          // Stopped by a bump and turned round, with a boulder coming: a stick held down the course turns the board where it
+          // stands, then he goes. A held brake asks for nothing of the kind, and a side view turns him round by itself.
           if (this.aboutTurn && (Math.abs(steering.angle) < CONST.carveBrakeAngle * .6 || this.speed > 2.5)) this.aboutTurn = false;
-          else if (steering.intent === 'pullback-brake' && this.speed < .5 && level.boulder?.course && !this.manualing && !legacyStoodBoardReplay()) this.aboutTurn = true;
-          if (this.aboutTurn) steering = { ...steering, ...(sideLine ? { targetX: -this.axisF.x, angle: Math.PI } : {}), intent: 'carve' };
+          else if (steering.intent === 'pullback-brake' && this.speed < .5 && !sideLine && level.boulder?.course && !this.manualing && !legacyStoodBoardReplay()) {
+            const on = level.boulder.course.tangent(level.boulder.course.playerProgress);
+            this.aboutTurn = on.x * steering.targetX + on.z * steering.targetZ > .3;
+          }
+          if (this.aboutTurn) steering = { ...steering, intent: 'carve' };
           const ang = steering.angle;
           this.iceSkateSteering = ang;
           if (this.softSkateImpactT > 0 &&

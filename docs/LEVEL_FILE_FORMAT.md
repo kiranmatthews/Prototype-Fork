@@ -348,17 +348,18 @@ stands until it goes (`to`, `burst`).
 | Field | Meaning |
 | --- | --- |
 | `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone` |
-| `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for `from` and for a stone |
+| `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for `from`, for a stone, and for a boulder that is to set off a bolt or a lamp |
 | `visit` | `"first"`: plays once a visit to the level; on every later try it has already happened. `"again"`: only on those later tries. A long opening and a short one can so share a place |
-| `holds` | `true`, with `by: "runner"`: from its trigger until it leaves it has hold of the rider. He can jump and turn but goes nowhere |
+| `holds` | `true`, with `by: "runner"` and `to` or `burst`, for a piece in sight: from its trigger until it leaves or breaks it has hold of the rider. He stands still, and can jump |
 | `delay`, `shake` | Seconds before it starts (0–30), and how many of them it trembles (never more than `delay`) |
 | `from` / `to` | `{move?, turn?, axis?, pivot?}`: a shift in metres (±400) and a turn in degrees (±3600) about an `axis` (three numbers from −1 to 1) through a world point |
 | `seconds`, `ease` | Length of the move (0.05–30, default 1.2); `"fall"` (default), `"slide"`, `"launch"` or `"linear"` |
 | `burst` | Breaks into the mesh's separate blocks, thrown at this speed (0–60 m/s). With `from`: whole once it has landed, until a boulder reaches it |
 | `lasts` | With `from` and `burst` or `to`: seconds it stays after it has arrived (0–60). Then it breaks, or leaves, by itself |
-| `back`, `leaves` | With `from` and `to`: seconds and ease of the way out (default: as it came) |
-| `hidden`, `gone` | Out of sight before the cue (a solid piece only if it arrives, with `from`); out of sight after the move (`gone` goes with `to`, not with `from`) |
+| `back`, `leaves` | With `from` and `to`: seconds (0.05–30) and ease of the way out (default: as it came) |
+| `hidden`, `gone` | Out of sight before the cue (a solid piece only if it arrives, with `from`); out of sight after the move (`gone` needs a `to`) |
 | `quake`, `dust` | Camera rumble (0–1); clouds of dust (0–12, default 1 for a solid piece) |
+| `sound` | `"bell"`, `"knock"` (bone or wood) or `"groan"` (stone turning on stone), heard where the piece lands, breaks or starts to leave |
 
 A piece has exactly one of `from`, `to` and `burst`, except that `from` may add `burst` or `to`. With `from` and `to` it comes, carries
 whoever is on it, and leaves when a boulder reaches it or its time is up. A solid piece that arrives turns solid when
@@ -367,7 +368,7 @@ He runs, rides, lands, grinds and hangs on a solid piece as on any other, and le
 about half a metre up onto it stops him on foot, and his board does not come to rest on it: a jump gets him up. Boxes on a piece that
 goes stay in the air. A solid block that lands on him takes him in unhurt, and he can walk out of it.
 `cue` cannot be combined with `breakable`, `outline`, `loopRadius`, `cloudRoad`, `swimDepth` or `bridgeSpan`, with `invisible` only on a
-piece that leaves (`to` and `gone`: an unseen wall may hold him for a moment), and neither
+piece that leaves (`to` and `gone`: an unseen wall may stand in his way for a moment), and neither
 `cue` nor `turning` with the painted parts (`paint`) of a `toonPark`.
 
 A `stone` with `pts` (points on the floor) needs a `cue`, and a stone with a `cue` needs `pts`: it rolls that route once at `speed`.
@@ -397,8 +398,8 @@ hinge and route along.
 | `shots` | Up to 256 keyframes `{at, distance, height, fov, orbit, lead, lift}` for one continuous camera, eased from one to the next along the road. `orbit` is degrees anticlockwise seen from above: 0 is ahead of the rider looking back at him, 180 is behind him. `lead` and `lift` move the point it looks at, down the road and up |
 | `courseCamera` | Up to 16 stretches `{from, to}` filmed by the course's own cameras, such as a side-on `zone` |
 | `brink` | Where the last boulder rolls off an edge. The road may go on beyond it, out of danger |
-| `look` | Grey boxes only. `{color, band?, face?, glow?}`, colours as `#rrggbb`: the boulder's colour, and a ring round it that shows how it rolls. `face: "holes"` drills three finger holes into it, as into a bowling ball; `face: "skull"` makes it a skull with burning eyes (`glow`). A release may have a `look` of its own |
-| `light` | Up to 128 keyframes `{at, …}` for the light of the road, eased from one to the next. Every field may be left out and is then the level's own `atmosphere`: `fogNear`, `fogFar`, `fogColor`, `ambientSky`, `ambientGround`, `ambientIntensity`, `sunColor`, `sunIntensity`, `fillColor`, `fillIntensity`; `sky` (brightness of the sky, 0–3), `flashColor` (what lightning gives it, default a middle lilac), `rain` (share of the level's rain, 0–1), `distant` (how often it lightens by itself far away, 0–1) |
+| `look` | Grey boxes only. `{color, band?, face?, glow?}`, colours as `#rrggbb`: the boulder's colour, and a ring round it that shows how it rolls. `face: "holes"` drills three finger holes into it, as into a bowling ball; `face: "skull"` makes it a skull with burning eyes (`glow`), of at least 2 m radius; `band` is then the colour of its hollows. A release may have a `look` of its own |
+| `light` | 1 to 128 keyframes `{at, …}` in the order of the road for its light, eased from one to the next. Every field may be left out and is then the level's own `atmosphere`: `fogNear`, `fogFar`, `fogColor`, `ambientSky`, `ambientGround`, `ambientIntensity`, `sunColor`, `sunIntensity`, `fillColor`, `fillIntensity`; `sky` (brightness of the sky, 0–3, default 1), `flashColor` (what lightning gives it, default a middle lilac), `rain` (share of the level's rain, 0–1, default 1), `distant` (how often and how brightly it lightens by itself far away, 0–1, default 0) |
 
 A shot leaves out what is ordinary:
 
@@ -411,11 +412,11 @@ A release may also have:
 
 | Field | Meaning |
 | --- | --- |
-| `thrown` | `{hand, seconds}` instead of `drop` or `rolling`: the boulder is out of sight until it leaves the hand (`[x, y, z]`, its middle), flies in an arc for so long (0.5–8 s) and lands at `from`, which may then lie up to `9 × seconds − 4` m beyond `at` |
-| `radius` | Metres from its middle to its rim (2–14), where this run's boulder is not like the others |
+| `thrown` | `{hand, seconds}` instead of `drop` or `rolling`: the boulder is out of sight until it leaves the hand (`[x, y, z]`, its middle), flies in an arc for so long (0.5–8 s) and lands at `from`, which may then lie up to `9 × seconds − 4` m beyond `at` and before the end of its chase |
+| `radius` | Metres from its middle to its rim (2–14), where this run's boulder is not like the others. The course's `headStart` must be at least twice that and 4 m |
 | `roll` | Degrees a stone with a face has already rolled forward where it sets out (±360), so that it looks at the rider where it should. It turns once in every 2π × radius metres |
 | `turns` | Seconds a skull that has got stuck in its shelter takes to turn over until it looks at the rider (0.1–10, default 0.5) |
-| `breaks` | Seconds after it has got stuck until it is gone (0–60). What flies is a set piece of its own: `by: "boulder"`, `hidden: true`, `burst` |
+| `breaks` | Seconds after it has got stuck until it is gone (0–60; with 0 it hits no door and makes no sound). What flies is a set piece of its own: `by: "boulder"`, `hidden: true`, `burst` |
 
 `shots` replace the automatic framing of shelters and releases. A shelter may be 18 to 480 m long. The boulder breaks only the
 crates that its own body reaches.
@@ -428,18 +429,20 @@ again on a beat. `src/storm.ts` runs it on the fixed step. Its settings stand in
 
 | Field | Meaning |
 | --- | --- |
-| `every`, `phase` | Instead of a `cue`: strikes every so many seconds of the level's clock (1.5–60), starting so many seconds later |
-| `shows` | A name. Meshes with `solid: false` and `seen: "that name"` are in sight only in the light of this bolt |
+| `every`, `phase` | Instead of a `cue`: strikes every so many seconds of the level's clock (1.5–60), starting so many seconds later (0–60) |
+| `shows` | A name of 1 to 40 letters, digits, spaces, `_` or `-`. Meshes with `solid: false` and `seen: "that name"` are in sight only in the light of this bolt. Such a mesh is scenery: it has no `cue`, `turning`, `breakable`, `outline`, `invisible` or `swimDepth` of its own, and nobody falls against it |
 | `flash` | How much of the night it lights, 0–1. Default 1; a ring that shows nothing lights the road around itself and the rest only by 0.22 |
 | `seconds` | Until it is dark again (0.3–2, default 0.62). The light has two pulses |
 | `mark` | Radius of a burning ring on the road (0.5–12 m). Whoever is inside when it strikes is thrown, also in the air; it reaches 0.3 m past its radius. It leaves a scorch that glows and cools |
-| `wire` | 2 to 64 points in the world: a thin line of the same light that leads to the ring and is seen before it |
-| `warn` | Seconds in which the ring burns up before the strike: on a beat (default 1), or during the `delay` of the cue; there it is out of sight until then |
+| `wire` | With `mark`: 2 to 64 points in the world: a thin line of the same light that leads to the ring and is seen before it |
+| `warn` | With `mark`: seconds in which the ring burns up before the strike (0–5): on a beat (default 1), or during the `delay` of the cue; there it is out of sight until then |
 | `high`, `lean` | Height of the cloud it comes from (10–600 m, default 130), and how far aside that is along X and Z |
 | `thunder` | How loud, 0–1. It arrives later the further away the bolt is |
 
-Two bolts within 1.2 s of each other do not both light the night, except that one with `shows` takes the light over: never more than
-three pulses of the whole picture in a second. After a death, what struck behind the place where he starts again has struck.
+For 1.2 s after the second pulse of a flash no other bolt lights the night, except that one with `shows` takes the light over: never
+more than three pulses of the whole picture in a second. The far light of `distant` keeps out of the way as well. After a death in a
+chase, what struck behind the place where he starts again has struck, unless the next boulder rolls there again; in a level without
+a chase all bolts and lamps wait again.
 
 `npm run check:levels` puts every grey box through the same check as the in-game editor (`tools/validate-greyboxes.mjs`) and names the
 parts it would refuse.

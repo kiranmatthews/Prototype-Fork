@@ -84,6 +84,7 @@ export class RoadLight {
     fill.color.copy(look.fillColor); fill.intensity = look.fillIntensity * (1 + f);
     for (const colour of [fog?.color, background, haze]) colour?.copy(look.fogColor).lerp(look.flashColor, f * .85);
     if (fog) { fog.near = look.fogNear; fog.far = look.fogFar; }
+    if (f > 0) { this.glowAge = 9; this.next = Math.max(this.next, this.clock + 1.2); } // one light at a time
     const glow = this.distance(look.distant, lens, dt);
     // The air and the clouds take most of it, and never turn white: that is kept for the stroke itself.
     this.rig.sky(look.sky, look.flashColor, f * .92, glow, this.azimuth);
@@ -98,6 +99,6 @@ export class RoadLight {
       this.glowAge = 0; this.azimuth = Math.atan2(way.x, way.z) + (chance(n + 40) - .5) * 1.3; this.roll = this.clock + 1.6 + 2.2 * chance(n + 80);
     }
     if (this.clock >= this.roll) { this.roll = Infinity; if (often > 0) this.rig.thunder(.16 + .16 * chance(this.count + 7), .8 + .25 * chance(this.count + 17)); }
-    return this.glowAge < 1.1 ? Math.sin(Math.PI * this.glowAge / 1.1) ** 2 * Math.min(1, .4 + often) : 0;
+    return this.glowAge < 1.1 ? Math.sin(Math.PI * this.glowAge / 1.1) ** 2 * Math.min(1, often * 1.6) : 0;
   }
 }

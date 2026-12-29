@@ -100,7 +100,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // ---- the vocabulary -----------------------------------------------------------
   const pipeParts = pipeLab.SIDE_PIPE_LAB_LEVEL.components;
   const NOT_PLACED = { pipe: 'an old save format: it loads as a vertramp', outline: 'an old save format: it loads as a wood crate',
-    worldmap: 'the campaign map table', comboorb: 'starts a reach-the-gate-in-one-combo run, which a bench of stops cannot honour',
+    bolt: 'lightning needs a night: tools/test-storm.mjs tests it', worldmap: 'the campaign map table', comboorb: 'starts a reach-the-gate-in-one-combo run, which a bench of stops cannot honour',
     rock: 'the faceted boulder: taken out of the game wherever it wore the brick masonry, it forms the sand outcrops in the waterpark' };
   const here = new Set(parts.map(c => c.t)), there = new Set(pipeParts.map(c => c.t));
   for (const type of CUSTOM_COMPONENT_TYPES) {

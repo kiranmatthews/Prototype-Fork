@@ -13,5 +13,10 @@ await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   const old = ride(GEOMETRY_POLICY - 1), now = ride(GEOMETRY_POLICY);
   assert.ok(Math.abs(old.was[0]) < 1 && old.was[1] > 0, `the bump has turned him round and he stands (${old.was})`);
   assert.ok(old.z > -6, `by the old rule he goes on standing there (${old.z})`); assert.ok(now.z < -25, `now he turns on the spot and is off (${now.z})`);
-  console.log('about turn: a rider whom a bump had turned round goes on ahead');
+  // A held brake is a brake: where nothing has turned him round he comes to rest and stays there. In a side view the board turns him by itself.
+  const x = v => [v, 0, 0], side = { v: 1, name: 'Side', spawn: [0, .1, 0], killY: -40, boulderChase: { path: Array.from({ length: 61 }, (_, i) => x(-40 + i * 10)), radius: 6, speed: 20, headStart: 27, shelters: [{ entry: x(400), exit: x(430) }], releases: [{ from: x(-20), at: x(300), drop: 0 }, null] }, components: [{ t: 'platform', p: [250, -.5, 0], s: [640, 1, 14] }, { t: 'gate', p: x(540) }, { t: 'zone', p: [250, 0, 0], s: [640, 1, 14], dir: 'E', sideOn: true }] };
+  const brake = (id, data, on, back, along) => { const level = new Level(scene, { id, name: id, data }); player.respawn(level, true, false); const go = o => { const f = player.inputBasis(level), q = Math.hypot(f.x, f.z) || 1; player.camDir.set(f.x / q, 0, f.z / q); player.step(1 / 60, makeInput(o), level); level.update(1 / 60); }; for (let i = 0; i < 90; i++) go({ ...on, jumpHeld: true, jumpPressed: i === 0 }); go({ ...on, jumpReleased: true }); let far = -Infinity; for (let i = 0; i < 300; i++) { go(back); far = Math.max(far, along(player.pos)); } const end = along(player.pos), speed = Math.abs(player.speed); level.dispose(); return { far, end, speed }; };
+  const open = { ...data, components: data.components.filter(c => c.t !== 'mesh') };
+  for (const [name, r] of [['chase', brake('brake', open, { moveY: -1 }, { moveY: 1 }, p => -p.z)], ['side view', brake('side', side, { moveX: 1 }, { moveX: -1 }, p => p.x)]]) assert.ok(r.far - r.end < 1.5 && r.speed < .1, `${name}: he brakes and stands (${JSON.stringify(r)})`);
+  console.log('about turn: a rider whom a bump had turned round goes on ahead; one who brakes stands still');
 });

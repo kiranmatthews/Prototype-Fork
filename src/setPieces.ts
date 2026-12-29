@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Stone } from './level';
+import { STAGE_SOUNDS, type StageSound } from './stageSounds';
 
 type Vec = [number, number, number];
 
@@ -25,7 +26,7 @@ export interface SetPieceCue {
   zone?: number[];
   /** `first`: plays once a visit to the level; on every later try it has already happened. `again`: only on those later tries. */
   visit?: 'first' | 'again';
-  /** It has hold of the rider: he can jump and turn, but he goes nowhere until it leaves, breaks or is over. */
+  /** It has hold of the rider from its trigger until it leaves or breaks: he stands still, and can jump. */
   holds?: boolean;
   /** Seconds between the trigger and the first movement. */
   delay?: number;
@@ -55,6 +56,8 @@ export interface SetPieceCue {
   quake?: number;
   /** Clouds of dust where it lands or breaks (default 1 for solid bodies, 0 for the rest). */
   dust?: number;
+  /** What it sounds like, heard where it lands, breaks or starts to leave. */
+  sound?: StageSound;
 }
 
 /** Machinery: scenery that never stops turning about an axis through its own point. */
@@ -86,10 +89,10 @@ export const validTurning = (value: unknown): value is Turning =>
 /** `rolling` cues belong to stones: the route is the motion. */
 export function validCue(value: unknown, rolling = false): value is SetPieceCue {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
-    !only(value, ['by', 'zone', 'visit', 'holds', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'back', 'leaves', 'burst', 'lasts', 'hidden', 'gone', 'quake', 'dust'])) return false;
+    !only(value, ['by', 'zone', 'visit', 'holds', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'back', 'leaves', 'burst', 'lasts', 'hidden', 'gone', 'quake', 'dust', 'sound'])) return false;
   const cue = value as SetPieceCue;
   if (cue.by !== 'runner' && cue.by !== 'boulder' || cue.visit !== undefined && cue.visit !== 'first' && cue.visit !== 'again' ||
-    cue.holds !== undefined && (cue.holds !== true || cue.by !== 'runner')) return false;
+    cue.holds !== undefined && (cue.holds !== true || cue.by !== 'runner' || cue.from !== undefined || cue.hidden === true)) return false;
   if (cue.zone === undefined ? cue.by === 'runner' || cue.from !== undefined || rolling
     : !Array.isArray(cue.zone) || cue.zone.length < 6 || cue.zone.length > 7 || !cue.zone.every(n => finite(n, -10000, 10000)) ||
       cue.zone.slice(3, 6).some(size => size < 1)) return false;
@@ -98,10 +101,11 @@ export function validCue(value: unknown, rolling = false): value is SetPieceCue 
     cue.lasts !== undefined && (!finite(cue.lasts, 0, 60) || cue.from === undefined || cue.burst === undefined && cue.to === undefined) ||
     cue.back !== undefined && !finite(cue.back, .05, 30) || cue.leaves !== undefined && !EASES.includes(cue.leaves) ||
     (cue.back !== undefined || cue.leaves !== undefined) && (cue.from === undefined || cue.to === undefined) ||
+    cue.sound !== undefined && !STAGE_SOUNDS.includes(cue.sound) ||
     cue.quake !== undefined && !finite(cue.quake, 0, 1) || cue.dust !== undefined && !finite(cue.dust, 0, 12) ||
     cue.hidden !== undefined && typeof cue.hidden !== 'boolean' || cue.gone !== undefined && typeof cue.gone !== 'boolean') return false;
   const motions = cue.from ? cue.burst !== undefined && cue.to !== undefined ? 2 : 1 : [cue.to, cue.burst].filter(motion => motion !== undefined).length;
-  if (rolling) return motions === 0 && [cue.burst, cue.seconds, cue.ease, cue.gone, cue.shake, cue.lasts].every(field => field === undefined);
+  if (rolling) return motions === 0 && [cue.burst, cue.seconds, cue.ease, cue.gone, cue.shake, cue.lasts, cue.sound].every(field => field === undefined);
   // A body that arrives stays, unless it leaves again: gone as well would leave a wall that nobody can see.
   if (cue.from && cue.gone && !cue.to) return false;
   return motions === 1 && (cue.from === undefined || validPose(cue.from)) && (cue.to === undefined || validPose(cue.to)) &&
@@ -190,7 +194,7 @@ export interface SetPieceHost {
   road(block: { position: THREE.Vector3; leg: number }): number | null | undefined;
   /** Height of what really carries a block at this place, looked for from `above` over it to `below` under it. */
   ground(point: THREE.Vector3, above: number, below: number): number | null;
-  impact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll'): void;
+  impact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll', sound?: StageSound): void;
 }
 
 const GRAVITY = 26;
@@ -256,7 +260,8 @@ export class SetPieces {
   }
 
   /** Every rolling mass that can set off a cue this step. */
-  private rolling(chasers: readonly RollingBody[]): RollingBody[] {
+  /** Everything that rolls: the boulders of a chase and the loose stones of this level. */
+  rolling(chasers: readonly RollingBody[]): RollingBody[] {
     const extra = this.stones.filter(s => s.phase === 'rolling').map(s => ({ position: s.stone.mesh.position, radius: s.stone.r,
       velocity: this.along(s, new THREE.Vector3()).multiplyScalar(s.speed) }));
     return [...chasers, ...extra];
@@ -368,7 +373,7 @@ export class SetPieces {
     const size = body.bounds.getSize(this.offset).length();
     if (kind === 'land') { body.mesh.updateWorldMatrix(true, false); body.mesh.geometry.boundingBox!.getCenter(this.point).applyMatrix4(body.mesh.matrixWorld); }
     else body.bounds.getCenter(this.point);
-    this.host.impact(this.point, size, body.cue.dust ?? (body.physical ? 1 : 0), body.cue.quake ?? 0, kind);
+    this.host.impact(this.point, size, body.cue.dust ?? (body.physical ? 1 : 0), body.cue.quake ?? 0, kind, body.cue.sound);
   }
 
   /** The end state, reached by playing it or restored at once on a retry. */
@@ -417,7 +422,8 @@ export class SetPieces {
       const under = parked.some(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
       const pressed = body.cue.by === 'boulder' && (body.trigger.placed ? parked.some(ball => body.trigger.touches(ball.position, ball.radius)) : under);
       const seen = this.visited && body.cue.visit === 'first'; body.idle = !this.visited && body.cue.visit === 'again';
-      if (pressed || seen || happened && behind?.(at, body.cue.by, index)) {
+      // A piece for later tries that would leave, or break, is not there at all on the first one.
+      if (pressed || seen || body.idle && !body.cue.from || happened && behind?.(at, body.cue.by, index)) {
         this.clear(body); body.away = false; const over = (under || seen || body.cue.lasts !== undefined) && body.cue.from !== undefined;
         if (left || over && body.cue.to) this.left(body); else if (broken || over && body.cue.burst !== undefined) this.gone(body); else this.finish(body);
       }

@@ -18,6 +18,7 @@ function tear(ctx: AudioContext, out: GainNode, now: number, from: number, to: n
   source.connect(filter); filter.connect(level); level.connect(out); source.start(now + start, (start * 7.3) % 1.2, seconds + .05);
 }
 
+let rolls = 0;
 /** `away`: metres from the rider to where it struck. */
 export function thunder(away: number, loud: number): void {
   if (loud <= 0) return;
@@ -31,7 +32,8 @@ export function thunder(away: number, loud: number): void {
     return 1.8;
   }, loud * (.2 + .6 * near * near));
   // Sound goes 340 m in a second: a far stroke is seen first and heard later.
-  const roll = (): void => { sfx.play('rooftopThunder', loud * (.24 + .42 * near), .82 + .3 * near, .05); };
+  // (managed: a pause or a quit ends it; four in turn, so that one stroke does not cut off the one before)
+  const roll = (): void => { sfx.playManaged(`storm-thunder-${rolls++ % 4}`, 'rooftopThunder', loud * (.24 + .42 * near), .82 + .3 * near); };
   if (away < 60) roll(); else later(Math.min(2.4, away / 340), roll);
 }
 

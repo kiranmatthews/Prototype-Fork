@@ -347,13 +347,13 @@ let roadLightAt=0;
 const stormMist=new THREE.Color();
 function updateRoadLight():void{
   if(!roadLight)return;
-  const now=performance.now(),dt=paused||gameFlow.blocksGameplay?0:Math.min(.1,Math.max(0,(now-roadLightAt)/1000));roadLightAt=now;
-  roadLight.update(level.boulder?.course?.playerProgress??0,level.storm.flash,camera,dt);level.rainShare=roadLight.rain;
+  const still=gameFlow.blocksGameplay,now=performance.now(),dt=paused||still?0:Math.min(.1,Math.max(0,(now-roadLightAt)/1000));roadLightAt=now;
+  roadLight.update(level.boulder?.course?.playerProgress??0,still?0:level.storm.flash,camera,dt);level.rainShare=roadLight.rain;
 }
 let mapIslandLighting:MapIslandLighting|undefined;
 function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
-  drownedCrownLighting?.update(focusX,focusY+1,focusZ);
   updateRoadLight();
+  drownedCrownLighting?.update(focusX,focusY+1,focusZ);
   const desert=isDesertCanyonLevel(current.id);
   const park=!desert&&level.shopifyLook;
   const shadowHalf = desert ? DESERT_SHADOW_HALF : document.body.classList.contains("game-world-map")
@@ -756,6 +756,8 @@ function setEditorView(editing: boolean, changed = false): void {
   editorViewActive = editing;
   syncSkyBackdropVisibility();
   if (editing) {
+    // Light written along a road, and any lightning in it, belong to the ride.
+    if (roadLight) applyTheme();
     // Keep the live atmosphere object intact. The editor only borrows a
     // fog-free, long-distance lens; Editor restores the exact play camera.
     editorPlayFog = scene.fog;
@@ -764,7 +766,7 @@ function setEditorView(editing: boolean, changed = false): void {
     camera.updateProjectionMatrix();
     return;
   }
-  if (changed) applyTheme();
+  if (changed || themedForEditor) applyTheme();
   else {
     scene.fog = editorPlayFog;
     syncSkyBackdropVisibility();
@@ -783,7 +785,10 @@ const setBananaBaySkySun=installBananaBaySkySun(sky.material,bananaBaySunDirecti
 let proceduralSkyKey = "";
 let levelPostEnabled = false;
 
+/** The theme was last applied for the editor's view, which has no light of its own: play needs it again. */
+let themedForEditor = false;
 function applyTheme(): void {
+  themedForEditor = editorViewActive;
   const t = level.theme;
   // Motu's three coastal looks keep the sun/moon, actual light and venue lamps
   // synchronized with the heat. Other competitions retain their existing looks.
@@ -867,7 +872,7 @@ function applyTheme(): void {
       const mist=skyMist.material as THREE.MeshBasicMaterial;mist.color.setScalar(brightness).lerp(stormMist.copy(flash).multiplyScalar(3.2),amount);mist.opacity=1-.92*amount;
       skyProjection.setStormFlash(flash,amount);skyProjection.setStormGlow(glow,azimuth);
     },
-    thunder(gain,rate){sfx.play('rooftopThunder',gain,rate,.03);},
+    thunder(gain,rate){sfx.playManaged('storm-distance','rooftopThunder',gain,rate);},
   },atmosphere,(chase?.data.light??[]).map(key=>({at:chase!.project({x:key.at[0],z:key.at[2]}),key}))):undefined;
   if(!roadLight){(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');(skyMist.material as THREE.MeshBasicMaterial).opacity=1;skyProjection.setStormFlash(stormMist.setRGB(0,0,0),0);}
   mapIslandLighting=level.isCampaignMap&&!editorViewActive?new MapIslandLighting({hemi,sun,fill,
@@ -1147,7 +1152,7 @@ function drawPrimaryScene(
   coastPost?.setRain(editorViewActive||gameFlow.blocksGameplay?0:rain.amount,rain.time);
   const storm=stormSquall.update(level,rain.time,
     !editorViewActive&&!gameFlow.blocksGameplay&&!paused&&!characterLab&&!animationStudio&&level.skyPreset==='coastal-storm'?(level.atmosphere?.rain?.intensity??0):0);
-  if(!roadLight)skyProjection.setStormGlow(storm.glow,storm.azimuth);
+  if(!roadLight||storm.glow>0)skyProjection.setStormGlow(storm.glow,storm.azimuth);
   const automaticWorldMatrices = prepareWorldFrame(scene);
   const originalTone=renderer.toneMapping,originalExposure=renderer.toneMappingExposure;
   try {
@@ -1446,6 +1451,7 @@ async function prepareLoadingVortexPresentation(): Promise<void> {
 
 /** What a fight hides until it wants it, and what he has not used yet, shown while the curtain is down; and put away again. */
 function showHidden(on: boolean): void {
+  level.storm.warm(on);
   if(!level.boss?.warm)return;
   level.boss.warm(on);player.warmSpin(on);
   if(level.boss.straight){player.warmBoard(on);grindSparks.mesh.visible=on;}
@@ -1486,7 +1492,9 @@ async function warmDestinationPresentation(): Promise<void> {
         [...level.phasePads.map(pad=>({mesh:pad.mesh,material:pad.ghostMat})),
           // every ghost outline shares one line program: warming one is enough
           ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat})),
-          ...level.plainBlockSamples.map(mesh=>({mesh,material:mesh.material as THREE.Material}))],
+          ...level.plainBlockSamples.map(mesh=>({mesh,material:mesh.material as THREE.Material})),
+          // what the first stroke of lightning needs, wherever it stands
+          ...(level.storm.active?level.storm.unseen:[]).map(mesh=>({mesh,material:mesh.material}))],
         !LITE_RENDER&&coastPost?.active?[]:level.boss?.straight?'all':puffPreparation);
     } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); showHidden(false); }
   }
@@ -1961,7 +1969,7 @@ applyRunModes(); // the saved MENU switch decides whether the pickups are there
 applyTheme();
 applyShadowFlags();
 syncCampaignPortalProgress();
-recorder.start(current.id, endlessDeathsOn); // the take always runs: level load -> now
+recorder.start(current.id, endlessDeathsOn, level.setPieces.visited); // the take always runs: level load -> now
 
 gameFlow = new GameFlowUI(
   campaign,
@@ -2541,7 +2549,7 @@ function restartCurrentRun(): void {
         input.inventoryHeld,
       );
       ui.setHUD(currentHudState(), 0);
-      recorder.start(current.id, endlessDeathsOn);
+      recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
       gameFlow.setWarpRoom(false);
     } else {
       restoreCommittedRunRewards();
@@ -2999,7 +3007,7 @@ function enterBonusRound(fromLanding = false): void {
       input.inventoryHeld,
     );
     ui.setHUD(currentHudState(), 0);
-    recorder.start(current.id, endlessDeathsOn);
+    recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
     gameFlow.setWarpRoom(false);
     beginBonusArrival();
     gameFlow.hide();
@@ -3072,7 +3080,7 @@ function returnFromBonus(completed: boolean): void {
       input.inventoryHeld,
     );
     ui.setHUD(currentHudState(), 0);
-    recorder.start(current.id, endlessDeathsOn);
+    recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
     beginBonusArrival();
     gameFlow.hide();
   }, { vortex: false, ...(completed ? {beforeCover:()=>startBonusDeparture('exit',{
@@ -3382,7 +3390,7 @@ function rebuildLevel(): void {
     input.inventoryHeld,
   );
   ui.setHUD(currentHudState(), 0);
-  recorder.start(current.id, endlessDeathsOn);
+  recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
   (window as unknown as Record<string, unknown>).__game &&
     ((
       (window as unknown as Record<string, unknown>).__game as Record<
@@ -3553,7 +3561,7 @@ async function openStormDialogue(
         ui.setHUD(currentHudState(), 0);
         input.armMenuReleaseGuard();
         acc = 0;
-        recorder.start(current.id, endlessDeathsOn);
+        recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
         updateCamera(1);
       },
     });
@@ -4017,6 +4025,7 @@ function loadReplay(data: unknown): void {
     endlessDeathsOn = data.endlessDeaths === true;
     applyEndlessDeaths();
   })) return; // clean slate: replay assumes a fresh level load
+  if (data.visited) { level.setPieces.visited = true; level.resetSetPieces(true); }
   replayer.begin(data);
   // The live run's course reveal posed him before its first step (Recorder.notePose).
   pendingStartPoses = data.startPoses ?? null;
@@ -4183,7 +4192,7 @@ ui.onToggleEndlessDeaths = () => {
   else {
     player.respawn(level, true);
     ui.setHUD(currentHudState(), 0);
-    recorder.start(current.id, endlessDeathsOn);
+    recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
   }
   ui.showDebugMessage("debug-control",
     endlessDeathsOn ? "ENDLESS DEATHS" : "CLASSIC LIVES",

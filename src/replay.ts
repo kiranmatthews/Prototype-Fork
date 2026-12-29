@@ -123,6 +123,8 @@ export interface ReplayFile {
   frames: number;
   truncated: boolean;
   endlessDeaths?: boolean; // absent legacy takes use classic lives
+  /** The take began in a level whose opening had played already (`visit` in setPieces.ts). */
+  visited?: boolean;
   /** Present on takes recorded after visual materials stopped selecting physics. */
   surfaceFrictionPolicy?: 1;
   /** X jumps; movement magnitude controls swimming pace. */
@@ -221,6 +223,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   const frames = value.frames as number;
   if (typeof value.truncated !== 'boolean') return false;
   if (value.endlessDeaths !== undefined && typeof value.endlessDeaths !== 'boolean') return false;
+  if (value.visited !== undefined && typeof value.visited !== 'boolean') return false;
   if (value.surfaceFrictionPolicy !== undefined && value.surfaceFrictionPolicy !== 1) return false;
   if (value.skateOverdrivePolicy !== undefined && value.skateOverdrivePolicy !== 1) return false;
   if (value.wallPlantPolicy !== undefined && value.wallPlantPolicy !== 1 && value.wallPlantPolicy !== 2) return false;
@@ -326,10 +329,12 @@ export class Recorder {
   private dirs: Array<[number, 0 | 1, number, number]> = [];
   private startPoses: number[] = [];
   private endlessDeaths = false;
+  private visited = false;
   private head = 0;
   private dropped = 0;
 
-  start(level: string, endlessDeaths = false): void {
+  start(level: string, endlessDeaths = false, visited = false): void {
+    this.visited = visited;
     this.level = level;
     this.endlessDeaths = endlessDeaths;
     this.mx = [];
@@ -455,6 +460,7 @@ export class Recorder {
       frames: this.b.length,
       truncated: this.truncated,
       endlessDeaths: this.endlessDeaths,
+      ...(this.visited ? { visited: true } : {}),
       surfaceFrictionPolicy: 1,
       swimmingControlsPolicy: 1,
       paddleboardPolicy: WATER_POLICY,
