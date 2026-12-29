@@ -15,6 +15,8 @@ const SAND = [
   [[-40.6, 203, 1.3, 1], [-21, 192.2, 1.3, 1], [-1.8, 181.6, 1.3, 1], [-3, 166, .95, 1], [-3, 151, .9, 1], [-18, 148, .9, 1], [-37, 154, .95], [-47, 168, .95], [-49, 188, .95]],
   [[-4, 163.4, -.2, 1], [-4, 181, .9, 1], [12, 181, .5], [27, 176, .4], [29, 163.4, -.2, 1]],
 ];
+/** The first of them falls into two where the tide has cut a channel through the beach (scene 1): in front of it and behind it, round the inside of the bend. */
+const BEND = [-2.6, 179.7, 1.2, 1];
 /** Rocks in the water, [x, z, metres across, metres high]. */
 const SKERRIES = [[37, 214, 7, 3.6], [44, 208, 4.5, 2], [66, 226, 9, 5], [104, 214, 6, 2.6], [-66, 226, 8, 4.2], [-74, 219, 5, 2], [-96, 196, 7, 3], [-58, 262, 5, 2.2], [31, 262, 4, 1.7], [158, 176, 8, 4.5], [-212, 96, 9, 5], [-226, 20, 7, 3.4], [62, -190, 8, 4]];
 
@@ -24,16 +26,18 @@ export function draw(c, plan) {
   const near = shore.map(([b]) => b), far = range(0, 360, 9), sea = [[near, i => shore[i][1] - 2.5, () => 300], [far, () => 294, () => 640], [far, () => 640, () => 1185]].flatMap(([B, from, to]) => B.slice(1).flatMap((b, i) => { const p = (k, r) => spot(c, B[k], r(k), SEA), q = [p(i, from), p(i, to), p(i + 1, to), p(i + 1, from)]; return [[q[0], q[2], q[1]], [q[0], q[3], q[2]]]; }));
   c.put({ nm: 'The sea', ...facets(sea, { color: '#1b2658', solid: false, castShadow: false }) });
   c.put({ nm: 'Surf', ...strip(shore.map(([b, r], i) => spot(c, b, r + .8 + 1.5 * hash('surf', i), SEA + .05)), shore.map(([b, r]) => spot(c, b, r - .8, SEA + .05)), { color: '#5c6aa2', solid: false, castShadow: false }) });
-  beach().put(c, 'Black sand', { solid: true, edgeGrinding: false }); skerries().put(c, 'Skerries'); c.put(moonlight(x, z));
+  beach(c, plan).put(c, 'Black sand', { solid: true, edgeGrinding: false }); skerries().put(c, 'Skerries'); c.put(moonlight(x, z));
 
   c.put(...nightSky({ centre: [Math.round(x), 0, Math.round(z)], moon: MOON }), smoke([x, 207, z], 40));
   // He never flies through the embers: they sink back while he rises over the crown, and are silent until the dam breaks.
   const still = { by: 'runner', zone: hoop(c, scene(plan, '12').from + 150, 40, 44), to: { move: [0, -80, 0] }, seconds: 1.3, ease: 'slide', gone: true }, again = scene(plan, '17').module.breaks?.(c, { delay: .3, hidden: true, from: { move: [0, -45, 0] }, seconds: .5, ease: 'launch' });
   c.put(embers('Embers, three to a bar', [x + 5, 166, z + 20], 50, still)); if (again) c.put(embers('Embers, when the dam has broken', [x - 34, 157, z + 18], 36, again));
 }
-function beach() {
-  const sand = new Rock('sand', () => '#4a4c6e');
-  for (const ring of SAND) {
+function beach(c, plan) {
+  const sand = new Rock('sand', () => '#4a4c6e'), { from, module: { TIDE } } = scene(plan, '01'), out = (s, u, y, flag) => { const [x, , z] = c.line.world(from + s, u); return [x, z, y, flag]; }, [all, strand] = SAND;
+  const [near, far] = [out(TIDE[0], -21.3, .95, 1), out(TIDE[1], -16.4, .95, 1)], cut = [near, far].map(p => [BEND, p].map(([x, z, y]) => [x, y, z])), deep = ([x, y, z]) => [x, y - 1.8, z];
+  sand.quad(deep(cut[0][0]), deep(cut[0][1]), cut[0][1], cut[0][0]); sand.quad(deep(cut[1][1]), deep(cut[1][0]), cut[1][0], cut[1][1]); // (its two banks)
+  for (const ring of [[...all.slice(0, 3), BEND, near, ...all.slice(7)], [BEND, ...all.slice(3, 6), out(TIDE[1], -16.5, .95), far], strand]) {
     const n = ring.length, mid = [0, 1, 2].map(k => ring.reduce((a, p) => a + p[k], 0) / n), P = (i, out, y) => { const [a, b, high] = ring[i % n], l = Math.hypot(a - mid[0], b - mid[1]); return [a + (a - mid[0]) / l * out, y ?? high, b + (b - mid[1]) / l * out]; };
     for (let i = 0; i < n; i++) { sand.tri([mid[0], mid[2] + .1, mid[1]], P(i, 0), P(i + 1, 0)); if (!ring[i][3] || !ring[(i + 1) % n][3]) sand.quad(P(i, 6, -.9), P(i + 1, 6, -.9), P(i + 1, 0), P(i, 0)); }
   }

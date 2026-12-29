@@ -5,8 +5,8 @@ export const title = 'Second flight: partners';
 export function lay(line) {
   line.profile([[9.6, 0], [221.6, 19]], k => k.bend(158.3, -87.23).bend(28.3, 14).bend(28.3, -14).bend(15.5, -8.06));
 }
-const PYLONS = [2, 3, 4, 5, 6, 7].map(on), BRACED = [on(3), on(7)], STACKS = [on(4.5), on(5.5)]; // one on every beat; the low stacks between them on the half-beat
-const KEYS = [[1.33, 'R'], [2.21, 'L'], [3.21, 'R'], [4.21, 'L'], [4.19, 'J+'], [4.89, 'J-'], [5.21, 'R'], [5.19, 'J+'], [5.89, 'J-'], [6.21, 'L'], [7.47, '0']], LINE = flown(KEYS);
+const PYLONS = [2, 3, 4, 5, 6, 7].map(on), BRACED = [on(3), on(7)], STACKS = [on(4.5), on(5.5)], WIDE = [0, 1, 2, 5]; // one on every beat; the low stacks between them on the half-beat
+const KEYS = [[1.33, 'L'], [2.21, 'R'], [3.21, 'L'], [4.21, 'R'], [4.19, 'J+'], [4.89, 'J-'], [5.21, 'L'], [5.19, 'J+'], [5.89, 'J-'], [6.21, 'R'], [7.47, '0']], LINE = flown(KEYS);
 const IRON = '#3b3a55', BEAM = '#8c7a74'; // the miners' things: dark iron, pale timber
 
 export function draw(c) {
@@ -14,17 +14,18 @@ export function draw(c) {
   PYLONS.forEach((s, i) => {
     const nm = `Pylon ${i + 1}`, sea = -2 - c.y0 - c.h(s), P = (u, v, a = 0) => world(c, s, u, v, a);
     face(c, nm, s, -1.7, 1.7, -40, 3.9);
-    c.pendulum(`Counterweight ${i + 1}`, s, { foot: 1.6, len: 9.4, amp: .7, at: 1.6 }); // at its left end on ONE
-    if (BRACED.includes(s)) face(c, `${nm} · brace`, s, -11, 11, 6.5, 7.7);
+    c.pendulum(`Counterweight ${i + 1}`, s, { foot: .9, len: 9.4, amp: .64, at: 0 }); // at its right end on ONE: the first of all flights that begins to the left. (It hangs so low that a thumb held still, which carries him along 5 m out and 1.5 m up, meets it)
+    // Where no Jump is asked, whoever keeps it held down strikes a crosspiece on the pylon, or the brace over his way: else a thumb that stays still would carry him past them all.
+    if (WIDE.includes(i)) face(c, `${nm} · crosspiece`, s, -4.4, 4.4, 4.2, 5.4);
+    if (BRACED.includes(s)) face(c, `${nm} · brace`, s, -11, 11, 5.6, 7.7); // (drawn as a line of light only: a beam stood between him and the lens just when he has to swing)
     c.draw(nm, b => {
       const foot = [[-3, -2.4], [3, -2.4], [3, 2.4], [-3, 2.4]].map(([u, a]) => P(u, sea, a)), head = [[-1.7, -1.3], [1.7, -1.3], [1.7, 1.3], [-1.7, 1.3]].map(([u, a]) => P(u, -.8, a)); // the mast, up to where the weight swings through it
       for (let k = 0; k < 4; k++) b.quad(foot[k], foot[(k + 1) % 4], head[(k + 1) % 4], head[k], IRON); b.quad(...head, IRON);
       for (const a of [-1.2, 1.2]) { for (const u of [-1.45, 1.45]) bar(b, P(u, -1, a), P(u, 3.9, a), .5, IRON); bar(b, P(-1.5, -.6, a), P(1.5, 3.6, a), .32, IRON); bar(b, P(1.5, -.6, a), P(-1.5, 3.6, a), .32, IRON); }
       for (const side of [-1, 1]) { for (const a of [-1, 1]) bar(b, P(side * 1.6, -15, a), P(side * 10.6, -.1, a * .2), .5, BEAM); bar(b, P(side * 1.7, -7.6), P(side * 6.1, -7.6), .4, BEAM); }
       for (let v = -9; v > -42; v -= 8) { const k = 1.7 - (v + .8) * .0125, w = 1.35 - (v + .8) * .011; bar(b, P(-k, v, -w), P(k, v - 7, -w - .08), .3, BEAM); bar(b, P(k, v, -w), P(-k, v - 7, -w - .08), .3, BEAM); }
-      if (BRACED.includes(s)) for (const a of [-.95, .95]) b.box(P(0, 8.6, a), [22, 1.2, .6], c.yaw(s), BEAM); // two beams, the arm of the weight between them, 1.5 m higher than their face, for his head
     });
-    c.draw(`${nm} · where the weight strikes`, b => { bar(b, P(-1.8, 4, -1.25), P(1.8, 4, -1.25), .5, c.C.hurt); bar(b, P(-1.8, 4, 1.25), P(1.8, 4, 1.25), .5, c.C.hurt); for (const u of [-10.1, 10.1]) b.box(P(u, 3.6), [.3, 3.2, .9], c.yaw(s), c.C.hurt); });
+    c.draw(`${nm} · where the weight strikes`, b => { for (const a of [-1.25, 1.25]) { bar(b, P(-1.8, 4, a), P(1.8, 4, a), .5, c.C.hurt); if (WIDE.includes(i)) bar(b, P(-4.4, 4.8, a), P(4.4, 4.8, a), .4, c.C.hurt); } for (const u of [-10.1, 10.1]) b.box(P(u, 3.6), [.3, 3.2, .9], c.yaw(s), c.C.hurt); });
   });
   // The cable runs over the ends of the gallows, one line on each side of him, and shows him the bend before he is in it.
   c.draw("The miners' cable", b => {

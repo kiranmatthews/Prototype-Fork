@@ -37,8 +37,9 @@ export function assemble(modules, settings = {}, { only } = {}) {
   }
   course.finish();
   const parts = course.out.map(slim), end = drawn.at(-1), put = (s, u, up) => { const [x, y, z] = line.world(clamp(s, 0, line.length), u); return [n2(x), n2(y + up), n2(z)]; };
-  // The lane that the camera and the stick follow: a point every 8 m, every 3 on a bend, on both lips of a riser. None where a kite leads him (`lane.skip`).
-  const node = settings.lane ?? {}, lane = [], free = s => (node.skip ?? []).some(k => { const q = sections.find(t => t.key.startsWith(k)); return q && s > q.from + .01 && s < q.to - .01; });
+  // The lane that the camera and the stick follow: a point every 8 m, every 3 on a bend, on both lips of a riser. None
+  // where a kite leads him (`lane.skip`), but for 15 m at either end: so the picture already looks down the way he will fly, and at the end down the way he goes on.
+  const node = settings.lane ?? {}, lane = [], led = sections.filter(q => (node.skip ?? []).some(k => q.key.startsWith(k))).reduce((list, q) => { if (list.at(-1)?.[1] === q.from) list.at(-1)[1] = q.to; else list.push([q.from, q.to]); return list; }, []), free = s => led.some(([a, b]) => s > a + 15.01 && s < b - 15.01);
   for (let s = 0; s <= line.length;) { lane.push(s); const h = line.plan.at(s).h, turning = Math.abs(line.plan.at(Math.min(line.length, s + 4)).h - h) > .5; s += turning ? node.bend ?? 3 : node.straight ?? 8; }
   if (line.length - lane.at(-1) > 1) lane.push(line.length); else lane[lane.length - 1] = line.length;
   const at = s => sections.findLast(k => s >= k.from)?.id ?? 1;

@@ -16,7 +16,7 @@
 //              the left of the tip, round (-31.1, 80.1). The last picture looks from about (-50, 168, 70) to the south-east: nothing else may stand there by then (the stone hand of scene 12 has fallen).
 //   When       the dam breaks as he leaves the lip: `breaks(c)` in 17-leap.mjs gives the trigger for whatever is to start with it. From s 280 on until then nothing on the clock may be
 //              in sight or in earshot.
-import { hash, n2, rad, range } from '../kit.mjs';
+import { hash, n2, rad, range, shade } from '../kit.mjs';
 import { PAINT, crust, pool, shine } from '../look.mjs';
 import { LAVA, SAND, between, blocks, faces, fire, flat, foam, great, hop, inside, jet, line as lit, stretch, through } from './brim.mjs';
 export const title = 'The brim';
@@ -33,26 +33,27 @@ export function lay(line) {
 
 const BEAT = 37, KNOCK = 10.7;                         // metres to a beat; so far before an edge a stone has to start, for it to strike home as he lets go there
 const FAN = [[240, -6.5], [250, -7.2], [258, -9.4], [265, -12.4], [272, -16.2]]; // the fifth stone opens to the left: whoever does not turn has ground under him as far as the others
-const SIDES = [() => [-5, 5], () => [-5, 5], () => [-.4, 5.6], () => [-6.5, 1.3], s => [between(FAN, s), 5]]; // left and right edge of each stone
+const SIDES = [() => [-5, 5], () => [-5, 5], () => [.5, 5.9], () => [-6.5, 1.3], s => [between(FAN, s), 5]]; // left and right edge of each stone
 const SIXTH = [235, -1.3, 54.6];                       // the pillar stands straight on from where he leaves the fourth stone, so many metres
 
 export function draw(c) {
   road(c); oldRim(c); stones(c); sixth(c); lake(c);
   // In the silence the eye turns a little to the right, over the lake: there lie the kicker, the dam and the prow, all of it at once.
-  const [X, Y, Z] = c.around(287, TIP, { side: 6, low: 30, high: 30 }); c.lens('Over the lake to the breach', [[X[0] - 12, X[1] + 24], Y, [Z[0], Z[1] + 9]], 18, { from: 34, tilt: 18, back: 13, aim: 2.8, fov: 60 });
+  const [X, Y, Z] = c.around(287, TIP, { side: 6, low: 30, high: 30 }); c.lens('Over the lake to the breach', [[X[0] - 12, X[1] + 24], Y, [Z[0], Z[1] + 9]], 18, { from: 15, tilt: 18, back: 13, aim: 2.8, fov: 60 });
   c.pit('Night outside of the rim', 0, END, { u: -21, w: 30, y: -15, seen: false });
 }
 
 function road(c) {
   const kick = c.m('kicker'), up = s => LIP * (s - kick) / (END - kick) + .06;
-  c.floor('The rim', 0, LEAPS[0], { w: 10, thick: .9 }).draw('Ground inside the corner', b => b.drum(c.square(3, 8, 0, -.9), 3.4, 3.4, .87, 18, c.C.floor), { solid: true });
+  c.floor('The rim', 0, LEAPS[0], { w: 10, thick: .9 }).draw('Plinth of the light', b => { for (const [d, a, r, h] of [[0, 0, 1.5, 3.2], ...range(0, 5, 1).map(k => [2.5, k * 60 + 10, 1.45, 1.1 + 1.5 * hash('plinth', k)])]) b.drum(c.square(3, 8 + d * Math.sin(rad(a)), d * Math.cos(rad(a)), -.9), r, r * .97, h + .9, 6, shade(PAINT.rock, .12 * hash('plinth', a, 'tint'))); }, { solid: true });
+  { const P = range(0, 24, 1).map(k => c.square(3, 8 + 4.4 * Math.cos(rad(15 * k)), 4.4 * Math.sin(rad(15 * k)), -1)), o = P[0]; c.put({ t: 'wallpath', nm: 'Round the plinth, unseen', p: o, pts: P.map(q => [n2(q[0] - o[0]), n2(q[2] - o[2])]), w: .4, rise: 12, invisible: true, containment: true }); } // (whoever stood in the middle of the corner would have both halves of the road equally near, and the picture would not know where to look)
   c.floor('The high road', LAST, kick, { w: 10, thick: .9 }).plank('The kicker', kick, END, { w: 9, y: 0, to: LIP, thick: 1.2, color: c.C.step });
   c.floor('Beside the kicker', kick - 2, END, { u: 6.8, w: 4.6, y: 0, thick: .9 }); // (the slow way: from here he walks over the dam)
   c.course.group = c.id; c.course.ground('Rock inside the high road', c.from + LAST + 1, c.from + kick - 2, { edge: () => [4.9, 7.6], depth: 1, color: PAINT.rockHigh, y: s => c.line.h(s) - 1, extra: { edgeGrinding: false } });
   // light: along the drop, at the lips he leaves in time, and on the kicker the place where he lets go
   c.put(lit(c, 'Edge over the night', 14, LEAPS[0], -4.8), lit(c, 'Edge over the night', LAST, kick, -4.8), lit(c, 'Lip of the brink', LEAPS[0] - .5, LEAPS[0] - .02, 0, { w: 10 }), lit(c, 'Lip of the kicker', END - .5, END - .02, 0, { w: 9, y: up }), lit(c, 'Let go here', END - 3.2, END - 2.5, 0, { w: 7.4, y: up, hex: PAINT.mark }));
 
-  c.checkpoint(7, { u: -1.4, nm: 'Checkpoint · Over the flue' }).lamp(7).checkpoint(75, { nm: 'Checkpoint · Before the brink' }).checkpoint(141, { u: -.5, nm: 'Checkpoint · On the first stone' }).checkpoint(343, { u: -.4, nm: 'Checkpoint · The highest ground' });
+  c.checkpoint(7, { u: -1.4, nm: 'Checkpoint · Over the flue' }).lamp(7, { u: -1.4 }).checkpoint(75, { nm: 'Checkpoint · Before the brink' }).checkpoint(141, { u: -.5, nm: 'Checkpoint · On the first stone' }).checkpoint(336, { u: -.4, nm: 'Checkpoint · The high road' });
   c.add('platform', 'Unseen ground under the checkpoint', 143, 0, { y: TOPS[1] - .2, s: [3, .4, 8], yaw: c.yaw(141), invisible: true, edgeGrinding: false }); // (its stone is not there yet for whoever is set down here by a skip)
   for (const s of [47, 54, 61]) c.boxes(s, 'w', { nm: 'They draw the line' });
   for (const [i, s] of [[1, 131.5], [2, 169.5]]) c.boxes(s, 'w', { u: -.3, y: TOPS[i] + 1.3, nm: 'On the arc of a clean leap', float: true });
@@ -61,8 +62,8 @@ function road(c) {
 }
 
 /** A cue for him anywhere on the rim from the corner to the first stone. A box that stands askew, so that the mouth of the flue lies beside it: nothing starts while he can still slip back into that. */
-function onTheRim(c, extra = {}) {
-  const [A, B] = [c.p(15), c.p(141)], turn = Math.atan2(A[0] - B[0], A[2] - B[2]), mid = k => (A[k] + B[k]) / 2;
+function onTheRim(c, extra = {}, from = 15) {
+  const [A, B] = [c.p(from), c.p(141)], turn = Math.atan2(A[0] - B[0], A[2] - B[2]), mid = k => (A[k] + B[k]) / 2;
   return { by: 'runner', zone: [mid(0) - 12.5 * Math.cos(turn), c.y0 + 3.8, mid(2) + 12.5 * Math.sin(turn), 30, 8.4, Math.hypot(A[0] - B[0], A[2] - B[2]) + 14, turn * 180 / Math.PI].map(n2), ...extra };
 }
 
@@ -71,7 +72,7 @@ function oldRim(c) {
   const ends = [...LEAPS.slice(0, 5), LAST], chunk = (a, b, l, r, key) => { const at = (s, u, y) => c.p(s, u, { y }), sag = .5 * hash('sag', key); return [[at(a, l, -4 - sag), at(a, r, -4), at(a, r, 0), at(a, l, 0), at(b, l, -4), at(b, r, -4 - sag), at(b, r, 0), at(b, l, 0)], PAINT.rockLow, c.C.floor]; };
   [0, .8, 1.6, 2, 2.4].forEach((delay, i) => {
     const [a, b] = [ends[i], ends[i + 1]], S = range(a, b, (b - a) / Math.round((b - a) / 4.6)), pieces = S.slice(1).flatMap((s, k) => { const split = (hash('split', i, k) - .5) * 3; return [chunk(S[k], s, -5.6, split, `${i} ${k} l`), chunk(S[k], s, split, 5.6, `${i} ${k} r`)]; });
-    c.put(blocks(`The old rim, ${i + 1} of 5`, pieces, { cue: onTheRim(c, { delay: delay + 1.6, shake: .25, burst: 3.2, quake: .5, dust: 3 }) }));
+    c.put(blocks(`The old rim, ${i + 1} of 5`, pieces, { cue: onTheRim(c, { delay: delay + .25, shake: .25, burst: 3.2, quake: .5, dust: 3 }, 48) })); // (from there on he has the rim before him)
   });
 }
 
@@ -82,13 +83,13 @@ function stones(c) {
     const s = LEAPS[i], short = i === 2 || i === 3;
     great(c, `Great stone ${i + 1}`, s + GAPS[i], LEAPS[i + 1], { sides, y: TOPS[i + 1], comes: comes(i), quake: short ? .25 : .4 });
     if (short) for (const d of [7, 11.5, 16]) fire(c, `Fire beside great stone ${i + 1}`, flat(c, s + d, i === 2 ? -3.7 : 4.3), comes(i));
-    jet(c, `Jet ${i + 1}, on his landing`, flat(c, s + 29, 17), extra => stretch(c, s + GAPS[i] + 1, s + GAPS[i] + 15, extra, { w: 16, h: 3.4 }), { high: short ? 20 : 30 });
+    jet(c, `Jet ${i + 1}, on his landing`, flat(c, s + 29, 17), extra => stretch(c, s + GAPS[i] + 1, s + GAPS[i] + 15, { delay: .22, ...extra }, { w: 16, h: 3.4 }), { high: short ? 20 : 30 });
   });
 }
 
 /**
  * The sixth stone is the note that nobody plays: a lone column over the night, straight on from where he leaves the fourth. Whoever does not turn on the fifth and leaps on comes down in the ash
- * on it, with the crystal; or he holds Grind and is on the diggers' wire at once. It takes him round over the drop and back to the road.
+ * on it, with the crystal; or he holds Grind and is on the diggers' wire at once. It takes him round over the drop and back to the road, and ends high over it: nobody gets on there and rides out to the crystal by the back way.
  */
 function sixth(c) {
   const [S, side, D] = SIXTH, top = TOPS[6], on = (ahead, u, y) => c.square(S, side + u, ahead, y), y = v => c.y0 + v;
@@ -97,7 +98,7 @@ function sixth(c) {
   c.draw('Ash on the sixth stone', b => b.prism(hex(5.6), y(top - .5), y(top), SAND), { solid: true, groundSpeedLimit: 6 });
   const [A, B] = [hex(5.6), hex(5.25)].map(q => q.map(([x, z]) => [x, y(top + .04), z])); c.put(faces('Edge of the sixth stone', A.map((p, i) => { const j = (i + 1) % 6; return [PAINT.edge, p, A[j], B[j], B[i]]; }), shine(PAINT.edge)));
   c.put({ t: 'crystal', nm: 'Crystal · The note that nobody plays', p: on(D + .6, 0, top + .3) });
-  const wire = [...[-4.6, 0, 6].map(d => on(D + d, 0, top + 2.5)), ...[[287, -23.5, 5.4], [296, -20.5, 5.3], [305, -15.4, 5.2], [313, -9.6, 5.2], [320, -6, 5.1], [327, -4.3, 5.1]].map(([s, u, y]) => c.p(s, u, { y }))];
+  const wire = [...[-4.6, 0, 6].map(d => on(D + d, 0, top + 2.5)), ...[[287, -23.5, 5.4], [296, -20.5, 5.3], [305, -15.4, 5.4], [311, -11, 6.2], [317, -7.5, 7.4]].map(([s, u, y]) => c.p(s, u, { y }))];
   c.course.group = c.id; c.course.rail('The diggers\' wire', through(wire), { color: PAINT.edge });
 }
 
@@ -115,7 +116,7 @@ function lake(c) {
   rim('Heat along the road', 29, LEAPS[0], 6.4, -1.5); rim('Heat along the road', 385, 401, 10.2, -1.4); rim('Where the lake spills over', a, b, -5.4, -1.7);
 }
 
-const LANE = [0, 0, 1.9, 0, -1.5, 0]; // where he should be as he leaves: in for the first short stone, and the bend takes him out to the second by itself
+const LANE = [0, 0, 1.9, 0, -1.5, 0], TAPS = [0, 1.6, 2.4, 0, 0, 0]; // where he should be as he leaves: in for the first short stone, and the bend takes him out to the second by itself. (With keys he flies straight on while the road bends, and has to be farther in)
 /** The other way from the fifth stone: he does not turn, leaps over the end of it with Grind held, and the wire takes him through the crystal and home. */
 function* straightOn(r) {
   const { line } = r.run_, S = r.leg.section.from + SIXTH[0], a = rad(line.plan.at(S).h), [x, , z] = line.world(S, SIXTH[1]), gone = () => (r.p.pos.x - x) * Math.sin(a) - (r.p.pos.z - z) * Math.cos(a);
@@ -128,5 +129,5 @@ function* straightOn(r) {
 export const legs = [
   { name: 'Round the corner', from: 5, *go(r) { yield* r.bank(7, { u: -1.4 }); yield* r.run(32); yield* r.mount(); yield* r.run(77); } },
   { name: 'The brink', from: 75, *go(r) { if (!r.board) yield* r.mount(); yield* hop(r, LEAPS[0] - 1.5); yield* r.run(143); } },
-  { name: 'The tune', from: 141, grid: .8, flow: true, *go(r) { if (!r.board) yield* r.mount(); for (const i of r.all ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]) yield* hop(r, LEAPS[i] - 1.5, LANE[i]); if (r.all) yield* straightOn(r); yield* r.run(345); } },
+  { name: 'The tune', from: 141, grid: .8, flow: true, *go(r) { if (!r.board) yield* r.mount(); for (const i of r.all ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]) yield* hop(r, LEAPS[i] - 1.5, (r.run_.options.keys ? TAPS : LANE)[i]); if (r.all) yield* straightOn(r); yield* r.run(345); } },
 ];

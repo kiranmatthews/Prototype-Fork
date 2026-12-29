@@ -4,9 +4,11 @@ import { clamp, hash, lerp, n2, rad, range, shade } from '../kit.mjs';
 import { PAINT, facets, rgb, rng, shine, strip } from '../look.mjs';
 import { BEATS } from './tune.mjs';
 
+/** A field of ash from a to b that takes his speed little by little, where one whole sheet would stop him dead: strips .7 m long that brake him, closer and closer together, and thin ash between them that does not. All of it is painted alike. [from, to, does it brake?] */
+export const ripples = (a, b, gap = 1.9) => { const list = []; for (let s = a; s < b - .7; gap *= .92) { const e = Math.min(b, s + .7 + gap); list.push([s, s + .7, true], [s + .7, e, false]); s = e; } list.at(-1)[1] = b; return list; };
 export const LAVA = -.7, SAND = '#6a6f8c';                  // the brim-full lake, metres over the road; ash that takes his speed, painted like the sand of the lagoon
 /** On the board: rides on with Jump down, u metres to the right of the line, and lets go at station `at`. Over the last 9 m and in the air the stick only points ahead: there it would send him off askew, here it would turn the board under him. */
-export function* hop(r, at, u = 0) { yield* r.ollie(at, { u: s => s > at - 9 ? r.u : u, land: false }); for (let n = 0; r.on === 'air' && n < 200; n++) yield* r.hold({ y: 1 }); if (r.on !== 'ground') r.fail(`came to ${r.on}`); r.run_.mark('land'); }
+export function* hop(r, at, u = 0) { yield* r.ollie(at, { u: s => s > at - (r.run_.options.keys ? 5 : 9) ? r.u : u, land: false }); for (let n = 0; r.on === 'air' && n < 200; n++) yield* r.hold({ y: 1 }); if (r.on !== 'ground') r.fail(`came to ${r.on}`); r.run_.mark('land'); }
 
 /** The plan of a point beside the course, [x, z]. */
 export const flat = (c, s, u) => { const [x, , z] = c.p(s, u); return [x, z]; };

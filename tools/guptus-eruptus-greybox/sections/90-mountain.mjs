@@ -123,7 +123,7 @@ function lap(c, plan) {
  * the rim is broken off between the first and the last leap of the brim, so that the lake can stand round the great stones; in the south the breach is cut down to its floor.
  */
 function brink(c, plan) {
-  const ring = scene(plan, '16'), deck = scene(plan, '17'), { LEAPS = [124], LAST = 280 } = ring.module, edge = (from, a, b, u) => range(a, b, 3).map(s => { const [x, y, z] = c.line.world(from + s, u); return [...polar(c, x, z), y - 1.05]; });
+  const ring = scene(plan, '16'), deck = scene(plan, '17'), { LEAPS = [124], LAST = 280 } = ring.module, edge = (from, a, b, u) => range(a, b, 3).map(s => { const [x, y, z] = c.line.world(from + s, u), kick = from === ring.from && s > 385 ? c.line.world(from + 385.2, u)[1] : y; return [...polar(c, x, z), Math.min(y, kick) - 1.05]; }); // (it does not climb with the kicker: beside that he walks to the crest of the dam)
   const T = [...edge(ring.from, 12, 401, -5.7), ...edge(deck.from, 23, 46, -8.4)].map(([b, r, y]) => [turn(b), r, y]).sort((p, q) => p[0] - q[0]), table = [[T.at(-1)[0] - 360, ...T.at(-1).slice(1)], ...T, [T[0][0] + 360, ...T[0].slice(1)]];
   const north = s => { const [x, , z] = c.line.world(ring.from + s); return polar(c, x, z, 360)[0]; }, broken = [north(LEAPS[0]) - .6, north(LAST) + .6];
   return b => { const t = turn(b), [r, y] = between(table, t), n = t < 180 ? t + 360 : t, gap = Math.min(n - broken[0], broken[1] - n), cut = Math.min(t - BREACH[0], BREACH[1] - t);

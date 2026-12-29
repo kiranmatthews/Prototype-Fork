@@ -7,9 +7,10 @@ import { TUNE } from './tune.mjs';
 export const RING = 54, LAKE = -2.4, CRUST = -1.8;                          // the line goes round the crater's middle at that distance; the lake, and the crust over it
 // The answer. Metres from the drum's lip. The gaps are 3.2 m, not 4, and no step is higher than .4: from these stones he cannot hang, and here he is to listen, not to die.
 export const KNOCK = TUNE.map(([a, b, note]) => [a - .8, b, note]), AGAIN = 57.6; // the flagstones; the tune begins again after so many metres
+export const ANSWER = KNOCK.map(([a, b, note]) => [note === 'long' ? a + 3.2 : a, b, note]); // the drawers. The gap in front of a long one is twice as wide, and he crosses it with two presses, a short one with a tap: the second time his thumb plays the tune
 export const STONE = [0, .3, .6, .9, 1.2], DRAWER = [1.6, 2, 2.4, 2.75, 3.1], LEDGE = 3.4; // tops of the flagstones, of the drawers and of the ledge behind them
 // The round. Metres past the kerb.
-export const STEPS = [23.2, 30.4, 37.6, 44.8, 52], HAMMERS = [63, 77.4], BRINK = 86, FLUE = 97.5;
+export const STEPS = [23.2, 30.4, 37.6, 44.8, 52], HAMMERS = [63.9, 77.4], BRINK = 86, FLUE = 97.5;
 export const LOW = LEDGE + 2.35, HIGH = LOW + 7.2, DECK = HIGH + 2;            // the ledge behind the keys, the ledge under the hammers, the floor of the flue
 
 const mark = name => c => c.line.marks[name], lip = mark('14-answer/lip'), kerb = mark('15-round/kerb'), at = (c, s, u = 0) => c.line.plan.world(s, u);
@@ -56,7 +57,7 @@ const face = (c, S, u, half) => { const [x, z] = at(c, S, u), a = rad(c.line.pla
 /** The same with a mouth `wide` metres long in the middle: three pieces in one plane, the second to be given a hole. */
 const door = (c, S, u, half, wide) => { const [a, b] = face(c, S, u, half), k = (1 - wide / 2 / half) / 2, on = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; return [a, on(k), on(1 - k), b]; };
 /** The wall behind the answers and behind the round, as corners in the order in which he passes them: one flat piece behind each drawer; one behind each key, a buttress for each step of the stair, then straight along the ledge. */
-export const wallOfAnswers = c => [...face(c, lip(c) + 50, 4.4, 5), ...KNOCK.flatMap(([a, b]) => face(c, lip(c) + AGAIN + (a + b) / 2, 3.4, (b - a) / 2 + .7)), ...face(c, lip(c) + 126, 4, 6)];
+export const wallOfAnswers = c => [...face(c, lip(c) + 50, 4.4, 5), ...ANSWER.flatMap(([a, b]) => face(c, lip(c) + AGAIN + (a + b) / 2, 3.4, (b - a) / 2 + .7)), ...face(c, lip(c) + 126, 4, 6), wallOfRound(c)[0]]; // (it ends where the next begins: between the two he slipped through)
 export const wallOfRound = c => { const k = kerb(c); return [...face(c, k - 1.8, 3.5, 1.7), ...range(1.8, 12.6, 3.6).flatMap(d => face(c, k + d, 3.5, 1.7)), ...face(c, k + 16.2, 3.6, 1.7), ...STEPS.flatMap(d => door(c, k + d, 2.02, 2.9, 4.4)), ...range(60, 88, 7).flatMap(d => face(c, k + d, 3.55, 3.4)), ...face(c, k + 94.4, 3.55, 3)]; };
 /** Everything that stands round the lake at its edge, all the way round: those two, the inside of the flue, and the mountain's own wall. */
 export function shore(c, r = 57.35) {
@@ -74,7 +75,7 @@ export function columns(c, nm, run, top, { foot = -8, wide = 2.3, back = 1.6, ho
   return c.draw(nm, b => { let gone = 0;
     run.slice(1).forEach((q, i) => {
       const p = run[i], n = Math.max(1, Math.round(long[i] / wide)), out = [-(q[1] - p[1]) / long[i], (q[0] - p[0]) / long[i]], hole = holes.filter(h => h[0] === i), w = (t, y, d = 0) => [lerp(p[0], q[0], t) + out[0] * d, y + y0, lerp(p[1], q[1], t) + out[1] * d];
-      const H = range(0, n - 1, 1).map(k => { const r = hash(seed, i, k); return top((gone + long[i] * (k + .5) / n) / whole) + (r - .5) * 2.4 + (r > .74 ? 2.6 : 0); });
+      const H = range(0, n - 1, 1).map(k => { const r = hash(seed, i, k); return Math.min(156.1 - y0, top((gone + long[i] * (k + .5) / n) / whole) + (r - .5) * 2.4 + (r > .74 ? 2.6 : 0)); }); // (the lake, brim-full, stands at 156.5)
       for (let k = 0; k < n; k++) {
         const a = k / n, z = (k + 1) / n, tint = (hash(seed, 'tint', i, k) - .5) * .12, paint = y => shade(y < hot ? mix(PAINT.rockLow, PAINT.glow, .35 * clamp((hot - y) / 3, 0, 1)) : mix(PAINT.rockLow, PAINT.rock, clamp((y - hot) / 9, 0, 1)), tint);
         const cuts = [foot, hot - 2.2, hot, ...hole.flatMap(h => [h[1], h[2]]), H[k]].filter(y => y <= H[k]).sort((m, l) => m - l);

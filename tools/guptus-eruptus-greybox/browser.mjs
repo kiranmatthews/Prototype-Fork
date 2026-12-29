@@ -2,6 +2,7 @@
 //   node tools/guptus-eruptus-greybox/browser.mjs [level.json] [--course=demo] --out=folder [the flags of play.mjs: --from --to --leg --late --keys --clock --all …]
 //     --shots=@20,02:14      a picture as he passes each station      --every=25   every 25 metres      --at-legs   at the start of every leg
 //     --film=02:18-02:29,8   8 pictures of him between two stations, on one sheet (film.png); with 0.2s for the 8, one every fifth of a second
+//     --after=3              and a picture every half second for 3 s after the end: what the game shows behind the gate
 //     --stand                no legs: a picture at the start and at every checkpoint (any level file)
 //     --size=1280x720        window, and with it the native resolution (1600x900)     --crt   with the television on     --track=file.json
 //   node tools/guptus-eruptus-greybox/browser.mjs --serve     keeps the page open and warm for the runs that follow: they then start in 3 s
@@ -91,6 +92,7 @@ try {
     const cpu = performance.now(); await page.evaluate(i => window.__play.start(i), i); let due = [...wanted], leg = ''; const from = await page.evaluate(() => window.__play.run.S); due = due.filter(s => s >= from - 1);
     for (let state = {}; !state.over;) { const rolling = film?.every && state.S >= film.a && state.S < film.b; if (rolling) await shoot(`${names.length > 1 ? `${i}-` : ''}film-${String(shots.length).padStart(3, '0')}`, `${state.S.toFixed(1)} m`);
       state = await page.evaluate(([to, most]) => window.__play.on(to, most), [Math.min(due[0] ?? 1e9, film?.every && !(state.S >= film.a) ? film.a : 1e9), rolling ? film.every - 1 : 90]); for (const t of state.log) console.log(t); if (due.length && state.S >= due[0] - .01) { while (due.length && state.S >= due[0] - .01) due.shift(); await shoot(`${names.length > 1 ? `${i}-` : ''}at-${state.S.toFixed(0).padStart(4, '0')}`, `${state.S.toFixed(0)} m`); } if (has('at-legs') && state.leg !== leg) { leg = state.leg; await shoot(`${names.length > 1 ? `${i}-` : ''}leg-${state.S.toFixed(0).padStart(4, '0')}`, leg); } }
+    for (let t = .5; t <= num('after', 0); t += .5) { await page.evaluate(() => window.__play.frames(29, false)); await shoot(`${names.length > 1 ? `${i}-` : ''}after-${t.toFixed(1)}`, `${t.toFixed(1)} s after the end`); }
     const end = await page.evaluate(() => { const { run, whole, until } = window.__play, p = window.__game.player; return { report: run.report(), notes: run.notes, time: run.time(), S: run.S, failed: run.failed?.why, short: whole && p.state !== 'finished' || !whole && until && run.checkpoint() !== until && !run.failed, state: p.state, boxes: run.boxes(), crystal: p.hasCrystal }; }), ok = !end.failed && !end.short; if (!ok) failed = true;
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name} in the page: ${end.time.toFixed(2)} s, ended at ${end.S.toFixed(1)} m, ${end.state === 'finished' ? 'through the gate, ' : ''}${end.boxes} boxes${end.crystal ? ', crystal' : ''}  (${((performance.now() - cpu) / 1000).toFixed(1)} s to play)\n${end.report.replace(/^/gm, '  ')}`); for (const n of end.notes) console.log(`  ${n}`);
   }

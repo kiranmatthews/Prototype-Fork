@@ -22,8 +22,8 @@ const BROOK = 5;                                    // the point of it at which 
 const GOBS = [['upper', 106, 26, 3], ['lower', 22.5, 22, 2.4]];
 /** The ledge is brim-full: it runs over along its whole bank, so that from the sea one line of fire leads from the upper fall to the lower one, and here it drips: [bearing, metres long, metres wide]. */
 const DRIPS = [[173.4, 12, 1.5], [171.2, 21, 2], [167.6, 15, 1.7], [164.4, 9, 1.3]];
-/** Seconds after the dam has broken at which each piece of it is there again: one a beat, from the top down. */
-const COMES = [1, 1.8, 2.6, 3.4, 4.2, 5, 5.8];
+/** Seconds after the dam has broken at which each piece of it runs down again, from the top to the sea: while he turns onto the prow, where he sees it. */
+const COMES = [3, 3.6, 4.2, 4.8, 5.4, 6, 6.6];
 /** The shaft of the wave's last key, in stations and heights of that scene: [station, metres beside the line, foot, head] of each column. */
 const SHAFT = [[92.3, -5, 8, 16.4], [94.6, -4.9, 8, 21], [97, -5, 8, 21.6], [99.4, -4.9, 8, 20.6], [91.4, -7.3, 6, 19], [94, -7.2, 6, 23.4], [96.6, -7.4, 6, 25], [99.2, -7.2, 6, 23.4]];
 /** Another lava, that of the ravine: 04-wires lets it run out under the wires, and here it has built itself a spur into the sea. [metres beside the wires, height over the start of that scene, half the width on top] */
@@ -47,7 +47,7 @@ function again(c, plan, fall) {
   const { breaks } = scene(plan, '17').module, n = COMES.length, last = fall.length - 1, cut = i => Math.round(i / n * last);
   if (breaks) COMES.forEach((delay, i) => {
     const piece = fall.slice(cut(i), cut(i + 1) + 1), [p, q] = [piece[0], piece.at(-1)], up = [0, 1, 2].map(k => Math.round((p[k] - q[k]) * 10) / 10);
-    c.put(...flow(`The river comes back, ${i + 1} of ${n}`, piece, { extra: { cue: breaks(c, { delay, hidden: true, from: { move: up }, seconds: .9, ease: 'linear' }) } }).slice(0, 2));
+    c.put(...flow(`The river comes back, ${i + 1} of ${n}`, piece, { extra: { cue: breaks(c, { delay, hidden: true, from: { move: up }, seconds: .6, ease: 'linear' }) } }).slice(0, 2));
   });
 }
 /**

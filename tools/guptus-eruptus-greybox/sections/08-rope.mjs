@@ -1,14 +1,15 @@
 // A tie, a roll and ONE: he hangs on the rope for one beat, kicks four times from wall to wall, a quarter-beat apart, and runs out under the kite. The first peak of the course.
 import { columns, keep, slab } from './page.mjs';
 import { clamp, shade } from '../kit.mjs';
-import { PAINT, dial, painted, rgb, shine } from '../look.mjs';
+import { PAINT, painted, rgb, shine } from '../look.mjs';
+import { posts as starting } from './flight.mjs';
 export const title = 'Rope, roll and up';
 export function lay(line) {
   line.go(13).step(13.6).mark('terrace').go(17);
 }
 
 export const TOP = 13.6, LIFT = -7.9;        // height of the terrace over the ledge; the middle of the miners' basket
-export const NEAR = 3.02;                    // the moment at which the rope is at its near end, if he is in step; a beat later it is at the far one, and he lets go
+export const NEAR = 5.02;                    // the moment at which the rope is at its near end, if he is in step; a beat later it is at the far one, and he lets go
 const ROLL = [.57, .97, 1.37, 1.77];        // his kicks, in seconds after he let go
 const NOSE = [3.8, 8.8], KICK = 12.95;       // the rock the rope hangs from, and the wall across the shaft: 4.15 m from face to face
 const WORN = 15.15;                          // so far the edge of the terrace is a slope
@@ -21,11 +22,13 @@ export function draw(c) {
   // --- the cleft: rope, nose, shaft
   c.rope('Rope', 5.7, { foot: 2.8, len: 6, amp: .5, at: NEAR + 1.6 });
   // (both faces end just in front of him: the lens stands to the right of him, and what reaches farther toward it hides him as he meets the wall)
-  c.add('wall', 'Face of the nose', NOSE[1] - .35, -.85, { y: 6, s: [3.3, 7.4, .7], yaw, ...rock, color: cream });
+  c.add('wall', 'Face of the nose', NOSE[1] - .35, -.85, { y: 6, s: [3.3, 7.4, .7], yaw, ...rock });
   c.add('wall', 'Kick face under the terrace', KICK + .5, -.85, { y: -6, s: [3.3, 17.2, 1], yaw, ...rock });
-  c.draw('Nose of the rock', B => { // broken columns over his head: the rope hangs out of the middle ones
+  c.draw('Nose of the rock', B => { // broken columns over his head, under a slab that grows out of the gallery: the rope hangs out of the middle ones
+    slab(B, c, [NOSE[0] - .15, NOSE[1] + .05], [-3.7, 2.5], [11.3, TOP - .1], shade(c.C.rock, .1), ['right', 'near', 'far', 'top']);
     for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) { const s = NOSE[0] + .7 + 1.42 * i, u = -2.6 + 1.5 * k, h = (i * 2 + k * 3) % 5; slab(B, c, [s - .71, s + .71], [u - .75, u + .75], [8.4 + .35 * ((i + k) % 3), 11.6 + .4 * h], shade(c.C.rock, .05 * h), ['right', 'near', 'far', 'top']); }
   });
+  c.draw('Cream face over the shaft', B => slab(B, c, [NOSE[1] - .03, NOSE[1] + .02], [-2.5, .82], [6, 13.4], cream, ['right', 'far'])); // (cream only where he kicks)
   c.draw('Cream edge of the kick face', B => slab(B, c, [KICK - .02, KICK + .73], [-2.5, .84], [1, 11.4], cream, ['right', 'near']));
   c.voice(20, [NEAR - 1.6, ...ROLL.map(t => NEAR - 1.6 + t)], { u: -6, deep: 24, nm: 'The roll, heard in the rock' }).lip(0, { w: 5.4 });
   // --- the terrace and the bar's lane
@@ -33,7 +36,7 @@ export function draw(c) {
   c.course.group = c.id;
   c.course.ground('Worn edge of the terrace', c.from + KICK, c.from + WORN, { edge: () => [-2.6, .9], depth: 1, color: cream, ds: .55, y: s => c.y0 + TOP - 1.4 * clamp(1 - (s - c.from - KICK) / 1.65, 0, 1), extra: { edgeGrinding: false } });
   c.floor('Terrace beside the worn edge', KICK, WORN, { u: -3.55, w: 1.9, y: TOP, thick: 1.2, edgeGrinding: false });
-  c.floor('Terrace', WORN, BAR - 4, { w: 9, y: TOP, thick: 1.2, edgeGrinding: false }).floor('Tongue under the kite', BAR - 4, BAR + 3, { w: 5, y: TOP, thick: 1.2, edgeGrinding: false });
+  c.floor('Terrace', WORN, BAR - 4, { w: 9, y: TOP, thick: 1.2, edgeGrinding: false }).floor('Tongue under the kite', BAR - 4, BAR + 3, { w: 5, y: TOP, thick: 1.2, edgeGrinding: false }); starting(c, BAR + 2.4, 2, TOP);
   // --- the slow way: basket, gallery, alcove
   c.add('mover', 'Miners\' basket', LIFT, -5.4, { y: TOP / 2, yaw, ...basket(c), axis: 'y', amp: TOP / 2, ...c.pulse.swing(1.6, 6.4) });
   c.floor('Miners\' gallery', SHAFT[1] - .1, 14.1, { u: -5.6, w: 4.4, y: TOP, thick: 1, edgeGrinding: false }).floor('Miners\' alcove', 14.1, 28.1, { u: -7.7, w: 6.4, y: TOP, thick: 1.2, edgeGrinding: false });
@@ -53,11 +56,10 @@ export function draw(c) {
   c.boxes(20.1, ['ww', 'ww'], { u: -7.4, y: TOP, along: true, nm: 'In the miners\' alcove' });
   c.add('bonusplatform', 'Bonus pad', 24.5, -8, { y: TOP, to: c.p(19.1, -1.6, { y: TOP + .1 }) });
   c.fruit([[11.7, 0, 4.9], [10.1, 0, 7.2], [11.7, 0, 9.4], [10.1, 0, 11.6], [12.6, 0, 14.6]], 'From wall to wall');
-  c.checkpoint(18.1, { u: 1.4, y: TOP, nm: 'Checkpoint · terrace' }).lamp(18.1, { aside: -4 });
-  c.put(...dial('Dial at the mooring', c.p(29.3, -5, { y: TOP + 6 }), 1.9, 3.2, -40));
+  c.checkpoint(18.1, { u: 1.4, y: TOP, nm: 'Checkpoint · terrace' }).lamp(18.1, { u: 1.4, aside: -4 });
   // --- what keeps him on the line, and the turn toward the kite
   const [a, b] = SHAFT, rocks = 'Holds him out of the rock';
-  keep(c, [[-14, -3.6], [a - .3, -3.6], [a - .3, -7.9], [b, -7.9]], -1, TOP + 4, rocks); keep(c, [[b + .3, -7.9], [b + .3, -3.6], [0, -3.6]], -1, TOP - .4, rocks); keep(c, [[b, -7.9], [14.3, -7.9], [14.3, -11.1], [28.4, -11.1]], TOP - .4, TOP + 5, rocks);
+  keep(c, [[-14, -3.6], [a - .3, -3.6], [a - .3, -7.9], [b, -7.9]], -1, TOP + 4, rocks); keep(c, [[b + .3, -7.9], [b + .3, -3.6], [0, -3.6]], -1, TOP - .4, rocks); keep(c, [[b, -7.9], [14.3, -7.9], [14.3, -11.1], [28.4, -11.1], [30.2, -9]], TOP - .4, TOP + 12, rocks);
   for (const side of [-1, 1]) keep(c, [[-4.2, 3.05], [-.4, .91], [side < 0 ? KICK + .3 : WORN + .1, .91]].map(([s, u]) => [s, side * u]), -5, TOP + 3);
   const [x, , z] = c.p(0); c.steer('To the kite', [[x + TURN, x + 34.06], , [z - 7.8, z + 7.2]], 'E', 'lane');
 }

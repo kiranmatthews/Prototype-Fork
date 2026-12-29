@@ -3,13 +3,14 @@
 import { beam, fence, ground, lights, organ, pillars, rock } from './basalt.mjs';
 import { clamp, lerp, range, smooth } from '../kit.mjs';
 import { cracks, painted, river, shine } from '../look.mjs';
+import { ripples } from './brim.mjs';
 export const title = 'The wires, or the road';
 export function lay(line) {
   line.bend(115.2, -74, { rise: 4.5 }).go(2.8, { rise: -.3 }).mark('forecourt').go(26);
 }
 
 const STUB = 7;                                                         // metres of the old bridge that still stand: a run-up of 13 m for whoever starts again on the rib
-const WIRES = [[STUB, 24.6, .7], [29.6, 52, 2.4], [57, 115.2, 4.1]];    // from, to, metres over the edge he leaves; each is popped onto from the last
+const WIRES = [[STUB + .8, 25.4, .7], [29.6, 52.8, 2.4], [57, 115.2, 4.1]];    // from, to, metres over the edge he leaves; each is popped onto from the last
 const POP = 2.6;                                                        // how far before the end of a wire he lets go of it best: earlier he falls short, later he runs off it
 const YARD = 117.4, END = 144, TOP = 4.2;                               // the forecourt behind the ravine
 const FALL = [53.4, 58];                                                // where the lava comes down through the ravine road, and he has to jump
@@ -26,17 +27,19 @@ export function draw(c) {
     for (const s of i ? [a, b] : [b]) trestle(c, s, y);
   }
   c.draw('Light under the wires', body => { for (const [a, b, y] of WIRES) { const S = range(a, b, 1.6); for (let i = 1; i < S.length; i++) body.quad(...[[S[i - 1], -.3], [S[i], -.3], [S[i], -.12], [S[i - 1], -.12]].map(([s, down]) => c.p(s, 0, { y: y + down })), c.C.edge); } }, { ...shine(c.C.edge), doubleSided: true });
+  c.draw('Arms that carry the posts', body => { for (const [, b, y] of WIRES.slice(0, 2)) for (const q of [b - POP, b]) body.box(c.p(q, 0, { y: y - .14 }), [3.2, .1, .1], c.yaw(q), '#6b6f98'); }, { castShadow: false });
+  c.draw('Let go here', body => { for (const [, b, y] of WIRES.slice(0, 2)) for (const u of [-1.5, 1.5]) for (const [q, w] of [[b - POP, .16], [b, .1]]) body.box(c.p(q, u, { y: y + .7 }), [w, 1.5, w], c.yaw(q), c.C.edge); }, shine(c.C.edge)); // (beside the wire: his own body covers the end of it)
   c.fruit(range(66, 108, 6).map(s => [s, 0, WIRES[2][2] - c.h(s) + 1.2]), 'Along the long wire');
 
-  // --- what is left of the bridge; its last arch goes a beat before he comes to the edge ---
+  // --- what is left of the bridge; its last arch goes before his eyes, as he comes round to it ---
   ground(c, 'Stub of the old bridge', 0, STUB, { left: inside, right: 4.5, y: 0, thick: 2.4, front: false }); // (and the first metres of the road round the ravine)
   const { s: _, ...arch } = painted([8, 1.6, 13], { side: c.C.crumble, marks: cracks(8, 13) });
-  c.add('mesh', 'Old arch, falls into the ravine', STUB + 6.5, -.6, { y: -.8, yaw: c.yaw(STUB + 6.5), ...arch, solidSides: true, edgeGrinding: false,
-    cue: c.cue(-47, { zone: { u: 3, w: 24, h: 30, lift: 2 }, delay: .6, shake: .6, to: { move: [0, -40, 0], turn: 14, axis: [1, 0, 0] }, seconds: 1.7, ease: 'fall', gone: true, quake: .35 }) });
+  c.add('mesh', 'Old arch, falls into the ravine', STUB + 6.56, -.6, { y: -.8, yaw: c.yaw(STUB + 6.56), ...arch, solidSides: true, edgeGrinding: false,
+    cue: c.cue(-25, { zone: { u: 3, w: 24, h: 30, lift: 2 }, delay: .6, shake: .6, to: { move: [0, -40, 0], turn: 14, axis: [1, 0, 0] }, seconds: 1.7, ease: 'fall', gone: true, quake: .35 }) });
 
   // --- the road round the head of the ravine ---
-  ground(c, 'Road round the ravine', STUB - .1, FALL[0], { left: inside, right: brink, y: road, thick: 2, front: false });
-  ground(c, 'Road round the ravine, behind the fall', FALL[1], YARD, { left: inside, right: brink, y: road, thick: 2 });
+  ground(c, 'Road round the ravine', STUB - .1, FALL[0], { left: inside, right: brink, y: road, thick: 2, front: false, color: '#6a6f8c', groundSpeedLimit: 12 }); // (cinders: on a board it takes longer than the wires)
+  ground(c, 'Road round the ravine, behind the fall', FALL[1], YARD, { left: inside, right: brink, y: road, thick: 2, color: '#6a6f8c', groundSpeedLimit: 12 });
   organ(c, 'Low rock at the fork', -26, 2, { u: inside, side: -1, foot: s => c.h(s) - 14, head: s => c.h(s) + 2.6, rough: .9 }); // whoever turns off here has the camera behind it: it must look over the rock
   organ(c, 'Head of the ravine', 2, END - 9, { u: inside, side: -1, foot: s => road(s) - 14, head: s => road(s) + lerp(3.5, 12, smooth((s - 2) / 10)), rough: 3, rows: 2 });
   organ(c, 'Rock under the ravine road', 1, YARD, { u: s => brink(s) - .1, side: -1, foot: s => road(s) - 24, head: s => road(s) - (Math.abs(s - mid) < 3.6 ? 5 : 2.2), rough: .3 });
@@ -53,7 +56,7 @@ export function draw(c) {
   // --- the forecourt ---
   ground(c, 'Forecourt', YARD, END, { left: inside, right: 5.5, y: TOP, thick: 3, front: false });
   // Soft ash takes the speed off whoever comes from the wire on his board, as sand does; it is a walk from there to the sill, and he leans on that instead of crashing into it.
-  c.floor('Ash before the tube', YARD + 4, 136, { w: 10.6, y: TOP + .03, thick: .5, color: '#6a6f8c', groundSpeedLimit: 6, edgeGrinding: false });
+  for (const [a, b, brakes] of [...ripples(YARD + 2, 129), [129, 136, true]]) c.floor(brakes ? 'Ash before the tube' : 'Ash before the tube, blown thin', a, b, { w: 10.6, y: TOP + .03, thick: .5, color: '#6a6f8c', edgeGrinding: false, ...(brakes ? { groundSpeedLimit: 6 } : {}) });
   rock(c, 'Forecourt, the wall under its lip', [[YARD, -5.45], [YARD, 5.45], [YARD + 1, 5.45], [YARD + 1, -5.45]], TOP - 2.98, TOP - .02);
   organ(c, 'Kerb of the forecourt', YARD + .4, END - 8, { u: 5.6, side: 1, foot: TOP - 18, head: TOP + .55, rough: .45, wide: 2.2 });
   fence(c, 'Kerb of the forecourt, unseen', YARD, END - 7, { u: 5.5, side: 1 });
@@ -80,7 +83,7 @@ function* reach(r, what) { for (let n = 0; r.on !== 'rail'; n++) { if (n > 90 ||
 /** He balances to station `to`, Jump held at the end of it, and lets go of it there. */
 function* pop(r, to) { r.say(`pop at ${to}`); const at = to + r.run_.slip() * r.speed / 60; while (r.on === 'rail' && r.s < at) yield* r.hold({ x: clamp(-3.2 * r.p.balance - .18 * r.p.balanceVel, -.9, .9), y: 0, jump: r.s > to - .45 * r.speed }); yield* r.hold(); r.run_.mark('pop'); }
 export const legs = [
-  { name: 'The wires', from: -6.3, *go(r) {
+  { name: 'The wires', from: -3.5, *go(r) {
     if (r.all) return yield* round(r);
     if (!r.board) yield* r.mount(); yield* r.run(STUB - .6); yield* reach(r, 'the first wire');
     yield* pop(r, WIRES[0][1] - POP); yield* reach(r, 'the second wire'); yield* pop(r, WIRES[1][1] - POP); yield* reach(r, 'the long wire');
@@ -90,7 +93,7 @@ export const legs = [
 /** Every box lies on the road: on foot, with a spin beside each half of a row. */
 function* round(r) {
   const row = function* (at, u, boxes) { const want = r.boxes + boxes; for (const s of at) { yield* r.stop(s, { u, by: 14 }); if (s === at.at(-1)) yield* r.spin({ boxes: want - r.boxes, by: 3 }); else yield* r.spin({ seconds: .7 }); } };
-  yield* r.bank(-6.3); yield* row([-3.5], 2.5, 3); yield* r.run(-9, { u: -1 }); yield* r.run(12, { u: s => s < 2 ? -8 : -11 }); yield* row([25.8, 29.2], -12.7, 4);
+  yield* r.bank(-3.5, { u: .3 }); yield* r.run(-7.5, { u: 2.5 }); yield* row([-3.5], 2.5, 3); yield* r.run(-9, { u: -1 }); yield* r.run(12, { u: s => s < 2 ? -8 : -11 }); yield* row([25.8, 29.2], -12.7, 4);
   yield* r.jump(FALL[0] - .5, { hold: 12, u: -11 }); yield* row([65.4], -13.2, 1); yield* row([83.8, 87.2], -12.7, 4);
   yield* r.run(122, { u: s => s < 116 ? -10 : -1.4, by: 12 }); yield* r.bank(126.4, { u: 1.2 }); yield* row([132.4], -2.4, 3);
 }

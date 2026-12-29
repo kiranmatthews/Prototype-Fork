@@ -226,13 +226,13 @@ export class Site {
 
   /**
    * A lamp in the road: a dark ring he runs over, which lights as he passes and throws up a thin pale beam that can be seen from the kite. One lit before a
-   * checkpoint stays lit through his deaths. `beam` is its height, 0 for none, and it stands `aside` metres to the right of the line, clear of the picture of
+   * checkpoint stays lit through his deaths. One beside the line (`u`) stands round a checkpoint box and lights for whoever comes close enough to take that, not for whoever runs past it. `beam` is its height, 0 for none, and it stands `aside` metres to the right of the line, clear of the picture of
    * him; `at` moves the trigger from the ring's own middle.
    */
-  lamp(s, { u = 0, r = 2.1, wide = .7, beam = 24, aside = 6, at = s, nm = 'Lamp' } = {}) {
+  lamp(s, { u = 0, r = 2.1, wide = .7, beam = 24, aside = 6, at = s, passing = false, nm = 'Lamp' } = {}) {
     const o = this.p(s, u), n = 28, ring = (y, hex, extra) => { const v = [], i = []; for (let k = 0; k < n; k++) { const a = k / n * TAU; for (const q of [r, r - wide]) v.push(n2(Math.sin(a) * q), 0, n2(Math.cos(a) * q)); const m = 2 * k, w = (m + 2) % (2 * n); i.push(m, w, m + 1, m + 1, w, w + 1); }
       return { t: 'mesh', nm, p: [o[0], n2(o[1] + y), o[2]], vertices: v, indices: i, tex: 'solid', ...shine(hex), ...extra }; };
-    const cue = extra => this.cue(at, { zone: { u, w: 14, l: 2 }, ...extra }), B = beam, w = .7;
+    const cue = extra => passing ? this.cue(at, { zone: { u, w: 14, l: 2 }, ...extra }) : { ...this.cue(at, { zone: { u, w: 2, l: 2 }, ...extra }), by: 'checkpoint' }, B = beam, w = .7; // (it lights when the box in its ring is banked; `passing`, where there is none, for whoever comes by)
     this.put(ring(.05, '#2b5f7d', {}), ring(.08, this.C.safe, { nm: `${nm}, lit`, cue: cue({ hidden: true, from: { move: [0, -.5, 0] }, seconds: .15, ease: 'launch' }) }));
     if (B) for (const yaw of [0, 90]) this.put({ t: 'mesh', nm: `${nm}, its beam`, p: this.p(s, aside, { lift: -3 }), yaw, vertices: [-w, 0, 0, w, 0, 0, w * .3, B, 0, -w * .3, B, 0], indices: [0, 1, 2, 0, 2, 3], tex: 'solid', ...shine(this.C.mark), opacity: .32, fog: false, doubleSided: true, cue: cue({ hidden: true, from: { move: [0, -B, 0] }, seconds: .6, ease: 'launch' }) });
     return this;

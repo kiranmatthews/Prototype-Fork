@@ -3,9 +3,12 @@
 // He hangs from a pendulum that goes on at 18 m/s. The stick leans it, up to 7.5 m to a side and 4 m up with it; Jump lifts him 3.4 m more. Lower than the line he never is.
 // Everything here is placed at a station s, u metres to the right of the line and v metres over it.
 import { clamp, hash, lerp, n2, rad, range, shade } from '../kit.mjs';
-import { PAINT, shine } from '../look.mjs';
+import { PAINT, facets, shine } from '../look.mjs';
+import { BEATS } from './tune.mjs';
 
 export const BEAT = 1.6, BAR = 3.2, PACE = 18, LEFT = -1, RIGHT = 1;
+/** How high a gate is closed, over the line. Half a lean with Jump held down carries him along 3.9 m up: at that height he glided over every gate without playing one of them. */
+export const OVER = 4.5;
 /** Metres past the bar, or past a slab, at which he is on beat b after the ONE he was let go on: he passes metre d at d / 18 + .65 s. */
 export const on = b => Math.round((28.8 * b - 13) * 10) / 10;
 
@@ -14,14 +17,14 @@ export const on = b => Math.round((28.8 * b - 13) * 10) / 10;
  * A face across his way from u = a to u = b, `low` to `high` over the line. Nobody sees it: the body it belongs to is drawn round it. Only the lowest metre of him
  * can hit it, but his head hangs 3.5 m over his soles: what he goes *under* is therefore drawn higher than its face, or he would fly with his head through the rock.
  */
-export function face(c, nm, s, a, b, low = -6, high = 3.9, w = 1.5) {
+export function face(c, nm, s, a, b, low = -6, high = OVER, w = 1.5) {
   const p = c.p(s, a, { lift: low }), q = c.p(s, b), rise = n2(high - low);
   return c.put({ t: 'wallpath', nm, p, pts: [[0, 0, 0, 0], [n2(q[0] - p[0]), n2(q[2] - p[2]), 0, 0]], w, rise, collisionHeight: rise, invisible: true });
 }
-/** His way closed from one side to `e` metres past the middle. Over 3.9 m it goes on, to 7.6, only where he can swing up to it: so he sees the next gate over this one. */
+/** His way closed from one side to `e` metres past the middle. Over OVER it goes on, to 7.6 m, only where he can swing up to it: so he sees the next gate over this one. */
 export function closed(c, nm, s, side, e) {
-  const u = v => -side * v; face(c, nm, s, u(-14), u(e)); face(c, `${nm} · above`, s, u(-14), u(Math.min(e, -4)), 3.9, 7.6);
-  return e > 4 ? face(c, `${nm} · above`, s, u(4), u(e), 3.9, 7.6) : c;
+  const u = v => -side * v; face(c, nm, s, u(-14), u(e)); face(c, `${nm} · above`, s, u(-14), u(Math.min(e, -4)), OVER, 7.6);
+  return e > 4 ? face(c, `${nm} · above`, s, u(4), u(e), OVER, 7.6) : c;
 }
 /** The same for a wall that he passes along, from a to b: a front, a back, and between them the long side. That he kicks off and loses nothing. */
 export function closedAlong(c, nm, a, b, side, e) {
@@ -115,9 +118,22 @@ export function hang(c, line, a, b, boxes) {
 }
 
 // --- where he can stand ---------------------------------------------------------------------------------------------------
+/** What throws him: a gust out of the rock under the tongue. It comes up before the lip on every ONE and flies out over his way, with him or without him. */
+export function gust(c) {
+  const hub = c.square(0, 0, 15, c.h(0) - 7), R = c.square(0, 1, 0, 0).map((v, i) => i === 1 ? 0 : v - c.p(0)[i]), N = [R[2], 0, -R[0]], wisps = []; // a wheel 11 m round, its axle across his way; R points right, N on
+  for (let k = 0; k < 16; k++) {
+    const roll = key => hash('gust', k, key), a = 2.5 + .055 * k + .05 * roll('a'), r = 9.5 + 3 * roll('r'), u = 4.4 * (roll('u') - .5), tip = a + .24 + .2 * roll('l'), w = .2 + .3 * roll('w');
+    const P = (turn, far, side) => [N[0] * Math.cos(turn) * far + R[0] * side, Math.sin(turn) * far, N[2] * Math.cos(turn) * far + R[2] * side];
+    wisps.push([P(a, r, u - w), P(a, r, u + w), P(tip, r, u)], [P(a, r - w, u), P(a, r + w, u), P(tip, r, u)], [P(a, r, u + w), P(a, r, u - w), P(a - .06, r, u)]);
+  }
+  c.put({ nm: 'Gust under the tongue', ...facets(wisps, { ...shine(PAINT.stripe), opacity: .55, doubleSided: true, turning: { axis: R.map(v => Math.round(v * 1e4) / 1e4), speed: -360 / BAR } }, [0, 0, 0]), p: hub.map(n2) });
+}
+/** Two stones beside his way that beat with the mountain, like the sills: while they stand he waits under the kite, and as they sink into the ground it takes him along. `y` is the ground over the start of the scene. */
+export const posts = (c, s, u, y = 0) => { for (const side of [-1, 1]) c.mover('Starting post', s, { u: side * u, w: .9, l: .9, thick: 3, y: y + .92, amp: .9, at: BEAT, ...BEATS }); };
 /** A slab: the flat head of a stack of basalt that comes up from `foot`, `r` metres round, `out` to the right. His checkpoint stands in the riding line, and its lamp lights as he rolls over it. */
 export function slab(c, nm, foot, { r = 12, out = r } = {}) {
   c.add('platform', nm, 0, 0, { lift: -.5, s: [10, 1, 14], yaw: c.yaw(0), tex: 'solid', color: c.C.floor, edgeGrinding: false }).checkpoint(0).lamp(0, { aside: 6.4 }).voice(0, 0, { deep: 9 }); // (it knocks on ONE, just before his wheels touch it)
+  posts(c, 5.6, 3.4); gust(c); // (whoever starts here again sees what he waits for)
   c.draw(`${nm} · its stack`, b => columns(b, c, [-r, r], [-r, out], 2.6, foot, (s, u) => { const q = Math.hypot(s, u); return Math.abs(u) < 5.5 && Math.abs(s) < 7.5 ? -1.04 : q > r ? undefined : -1.4 - 26 * clamp((q - 6) / 6, 0, 1) ** 2 - 7 * hash(nm, s, u); }));
   return c.draw(`${nm} · light round its edge`, b => { const at = [[-5, -7], [5, -7], [5, 7], [-5, 7]].map(([u, a]) => c.square(0, u, a, .02)); at.forEach((p, i) => bar(b, p, at[(i + 1) % 4], .22)); }, LIGHT);
 }

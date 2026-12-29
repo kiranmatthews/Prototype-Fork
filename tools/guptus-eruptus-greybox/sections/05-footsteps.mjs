@@ -1,20 +1,21 @@
 // A lava tube. Something heavy walks in it, one step ahead of him: stones as wide as the tube come down where he will be, and are up again when he is there.
-// The mountain plays the tune and he plays it 1.8 s later. In the second half only its footprints are left to run on.
+// The mountain plays the tune and he plays it 2 s later: each foot comes down as he lands. In the second half only its footprints are left to run on.
 import { BEATS } from './tune.mjs';
 import { FIRM, SEEN, box, face, rock } from './gallery.mjs';
-import { clamp, hash, range, shade } from '../kit.mjs';
-import { dial, facets, rgb, river } from '../look.mjs';
+import { clamp, hash, n2, range, shade } from '../kit.mjs';
+import { facets, rgb, river } from '../look.mjs';
 export const title = 'The footsteps';
 export function lay(line) {
   line.bend(14, 15).bend(28.8, -30).bend(14.8, 15).bend(14, -15).bend(28.8, 30).bend(17.6, -15).go(2.5).step(5.6).go(2.5);
 }
 
-const FIRST = 1.01, PACE = 9, AHEAD = 1.76;                              // the first runner is in the mouth at that moment of the bar; every foot comes down that long before him
+const FIRST = 3.41, PACE = 9, AHEAD = 2.06;                              // the first runner is in the mouth at that moment of the bar; every foot comes down that long before him
 const BLOWS = [0, 14.4, 28.8, 36, 43.2, 57.6, 72, 86.4, 93.6, 100.8];   // where the feet come down: long, long, short, short, long, twice
-const PRINTS = [[67.4, 78], [81.4, 88.2], [91.6, 95.4], [98.8, 106.2]]; // what they have left of the floor over the river
+const PRINTS = [[68.1, 78], [82.1, 88.2], [91.9, 95.4], [99.1, 106.2]]; // what they have left of the floor over the river
 const EDGES = [64, ...PRINTS.map(p => p[1])];                            // where he leaps
 const HALF = 4.5, RISE = 4.8, DEEP = 3;                                  // half a doorway; how high a sill comes out of the road, and its length
-const SILLS = [{ a: -6.9, flush: .5 }, { a: 52.3, flush: .6 }];          // the near edge of each, and the moment it lies flush: whoever is let in then passes the next foot in the clear
+const SILLS = [{ a: -6.9, flush: 2.9 }, { a: 52.3, flush: 3 }];          // the near edge of each, and the moment it lies flush: whoever is let in then passes the next foot in the clear
+const DRY = [[30.6, 34], [37.8, 41.2]], TOLL = [[7.2, -2.2], [21.6, 2.2]]; // two gaps under the short notes, over a dry floor: here he learns the pair that lies over the river later. And two boxes between the long ones, left and right
 const SKY = [43.4, 56.2], ROOF = 106.5, LIFT = 118, END = 122.9;         // the hall under the open sky; the end of the roof; the lifting stone and what lies behind it
 const when = s => FIRST + s / PACE;
 
@@ -27,19 +28,22 @@ export function draw(c) {
   marks(c);
 
   // --- what he runs on
-  c.floor('Floor of the tube', 0, SKY[0], { w: 10.6, thick: 3 }).floor('Floor under the skylight', ...SKY, { w: 17, thick: 3 }).floor('Floor of the tube', SKY[1], EDGES[0], { w: 11, thick: 5 }).floor('Last hall', 109.8, LIFT, { w: 12, thick: 5 });
+  [0, ...DRY.flat(), SKY[0]].forEach((s, i, S) => { if (i % 2) c.floor('Floor of the tube', S[i - 1], s, { w: 10.6, thick: 3, groundSpeedLimit: PACE }); }); // (at a runner's pace on the board too: it is the pace of the feet)
+  for (const [, far] of DRY) c.plank('Ramp out of the gap', far - 2.7, far + .05, { w: 10.4, y: -.9, to: .02, thick: 1.4, color: '#6a6f8c', edgeGrinding: false });
+  c.floor('Dry floor under the gaps', DRY[0][0] - .4, DRY[1][1] + .4, { w: 10.6, y: -.9, thick: 1.4, color: '#6a6f8c', edgeGrinding: false });
+  for (const [s] of DRY) c.lip(s, { w: 9.4, color: edge }); for (const [s, u] of TOLL) c.boxes(s, ['w', 'w'], { u, nm: 'Between the feet' });
+  c.floor('Floor under the skylight', ...SKY, { w: 17, thick: 3, groundSpeedLimit: PACE }).floor('Floor of the tube', SKY[1], EDGES[0], { w: 11, thick: 5, groundSpeedLimit: PACE }).floor('Last hall', 110.2, LIFT, { w: 12, thick: 5 });
   PRINTS.forEach(([a, b], i) => c.floor(`Footprint ${i + 1} over the river`, a, b, { w: 6.4, thick: 5, color: step }));
   for (const s of EDGES) c.lip(s, { w: s === EDGES[0] ? 10 : 6.2, color: edge });
   c.put(...river('Lava under the tube', range(62, 112, 2.5).map(s => [...c.p(s, 0, { y: -3 }), 13.4]), { kills: true, thread: .16, rim: 1 }));
-  c.mover('Lifting stone', LIFT + 2.5, { w: 6.4, l: 4.96, thick: 9, y: 2.8, amp: 2.8, at: 3.84, ...BEATS });
+  c.mover('Lifting stone', LIFT + 2.5, { w: 6.4, l: 4.96, thick: 9, y: 2.8, amp: 2.8, at: 5.84, ...BEATS });
   for (const side of [-1, 1]) box(c, 'Rock beside the lifting stone', LIFT + 2.6, side * 4.76, .8, [3, 9.6, 4.8], { top: floor, side: c.C.rock }, FIRM); // (a double jump and a pull-up take him over it: quicker than the stone, for whoever dares)
 
   ridge(c);
   c.lens('In the tube', c.around(-8, 120.7, { side: 19, low: 16, high: 22 }), 10, { course: true, tilt: 12, back: 6.2, aim: 1.4, fov: 60 }); // (6 m behind him the lens is out from under each foot before it falls, and so low it passes well beneath those that hang)
-  c.checkpoint(51.2, { u: 1.4 }).lamp(49).checkpoint(113, { u: 1.4, nm: 'Checkpoint · before the lifting stone' }).lamp(113);
+  c.checkpoint(51.2, { u: 1.4 }).lamp(51.2, { u: 1.4 }).checkpoint(113, { u: 1.4, nm: 'Checkpoint · before the lifting stone' }).lamp(113, { u: 1.4 });
   c.boxes(50.9, ['w.w', 'www'], { u: -3.2, nm: 'Under the skylight' }).boxes(76.4, ['w', 'w'], { u: 2.2, nm: 'End of the first footprint' }).boxes(104.8, ['w', 'w'], { u: -2.2, nm: 'End of the last footprint' });
   c.boxes(115, ['w.', 'ww'], { u: -3.4, along: true, nm: 'While the stone comes down' });
-  c.put(...dial('Dial at the mouth', c.p(SILLS[0].a - 1.2, 6.2, { y: 4.7 }), 1.7, 3.2, c.yaw(SILLS[0].a)));
 }
 
 /**
@@ -81,15 +85,17 @@ function ridge(c) {
   for (const side of [-1, 1]) { // (the walls of the halls begin inside the tube, so that no light comes in between)
     rock(c, 'Wall of the skylight hall', SKY[0] - .6, SKY[1] + .6, wall(side, 1)); rock(c, 'Wall of the last hall', ROOF - .6, END, wall(side, 5), warm); rock(c, 'Flank of the ridge', ...SKY, flank(side)); rock(c, 'Flank of the ridge', ROOF, END, flank(side));
     face(c, 'End of the ridge', END, wall(side, 5)(END), flank(side)(END).reverse(), true);
-    const stop = (nm, a, b, u) => c.wall(nm, a, b, { u: side * u, side, h: 6, thick: .6, invisible: true });
-    stop('Wall of the tube', front, SKY[0], HALF); stop('Wall of the hall', SKY[0] + 1.6, SILLS[1].a - .8, 6.4); stop('Wall of the tube', SKY[1], LIFT, HALF + .6); c.wall('Wall of the last hall', LIFT, END, { u: side * 6.1, side, h: 12, thick: .6, invisible: true });
+    // One unseen wall along each side, from the sill to the shoulder, without a joint: nobody can take hold of it, and its top is out of his reach.
+    const half = [[front, HALF], [SKY[0] - .4, HALF], [SKY[0] + 1.4, 6.4], [SILLS[1].a - 1.4, 6.4], [SILLS[1].a - .6, HALF], [SKY[1], HALF], [SKY[1] + 1, HALF + .6], [LIFT, HALF + .6], [LIFT + .4, 6.1], [END, 6.1]], P = [];
+    for (let i = 1; i < half.length; i++) { const [a, u] = half[i - 1], [b, v] = half[i]; for (const s of range(a, b, 2).slice(0, -1)) P.push(c.p(s, side * (u + (v - u) * (s - a) / (b - a) + .3), { y: -3 })); } P.push(c.p(END, side * 6.4, { y: -3 }));
+    c.put({ t: 'wallpath', nm: 'Wall of the tube, unseen', p: P[0], pts: P.map(q => [n2(q[0] - P[0][0]), n2(q[2] - P[0][2])]), w: .6, rise: 17, invisible: true, containment: true });
   }
 }
 
 export const legs = [
-  { name: 'Under the footsteps', from: -17.6, flow: true, *go(r) { yield* r.run(47); if (r.all) { yield* r.run(49.7, { u: -3.2 }); yield* r.spin({ boxes: 5, by: 4 }); } yield* r.bank(51.2, { u: 1.4 }); } },
+  { name: 'Under the footsteps', from: -17.6, flow: true, *go(r) { if (r.all) for (const [s, u] of TOLL) { yield* r.run(s - 4.5, { u: u / 2.2, by: 9 }); yield* r.spin({ boxes: 2, to: s + 6, u: u / 2.2, by: 1.1 }); } yield* r.run(DRY[0][0] - 3, { by: 9 }); for (const [s] of DRY) yield* r.jump(s - .45, { hold: 3 }); yield* r.run(47); if (r.all) { yield* r.run(49.7, { u: -3.2 }); yield* r.spin({ boxes: 5, by: 4 }); } yield* r.bank(51.2, { u: 1.4 }); } },
   { name: 'On its footprints', from: 51.2, flow: true, *go(r) { yield* r.run(60, { by: 6 });
-    for (const [i, s] of EDGES.entries()) { const side = r.all && [0, 1, 0, 0, -1][i]; if (side) { yield* r.run(s - 5, { u: side }); yield* r.spin({ boxes: 2, to: s, u: side, by: .6 }); } yield* r.jump(s - .45, { hold: 3 }); } // (the boxes at the end of a print fall to one spin in passing)
+    for (const [i, s] of EDGES.entries()) { const side = r.all && [0, 1, 0, 0, -1][i]; if (side) { yield* r.run(s - 5, { u: side }); yield* r.spin({ boxes: 2, to: s, u: side, by: .6 }); } yield* r.jump(s - .45, { hold: 3 }); if (r.on === 'hang') yield* r.pull(); } // (the boxes at the end of a print fall to one spin in passing)
     yield* r.bank(113, { u: 1.4 }); } },
   { name: 'Up on the lifting stone', from: 113, flow: true, *go(r) { if (r.all) yield* r.spin({ boxes: 3, to: 115.6, u: -3, by: 4 });
     for (let n = 0; r.y < 5.5 || r.on !== 'ground'; n++) { if (n > 480) r.fail('did not come up with the lifting stone'); yield* r.hold(r.forward(r.s + 9, 0)); } } }, // (he leans on the rock as it carries him up, and pulls himself over the edge at the top)

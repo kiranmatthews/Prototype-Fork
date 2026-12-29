@@ -2,16 +2,16 @@
 import { BEATS } from './tune.mjs';
 import { columns, keep, slab } from './page.mjs';
 import { clamp, lerp, range, shade } from '../kit.mjs';
-import { dial, shine } from '../look.mjs';
+import { shine } from '../look.mjs';
 export const title = 'The stair that comes out';
 export function lay(line) {
   line.bend(36.4, -74).go(11).mark('stair').go(60.8, { rise: 10.8 }).mark('ledge').go(14);
 }
 
-export const STEP = 7.2, LEAP = .87;         // metres from leap to leap; the moment of the bar at which he leaves the corner, if he is in step since the lifting stone
+export const STEP = 7.2, LEAP = 2.87;         // metres from leap to leap; the moment of the bar at which he leaves the corner, if he is in step since the lifting stone
 const RISE = 1.2, HALF = .8;                 // from leap to leap: metres up, seconds
 const OUT = .44;                             // a step starts to slide out that long before he leaves for it
-const GATE = [41.4, 43.2], OPEN = .15;       // the stone in front of the stair, and the moment at which it lies level with the road
+const GATE = [41.4, 43.2], OPEN = 2.15;       // the stone in front of the stair, and the moment at which it lies level with the road
 const FIXED = 4, FACE = -2, SHELF = -2.2;    // the step that is rock and stays; metres from his line to the cliff; the ground under the first four gaps, from which he can climb back
 
 export function draw(c) {
@@ -23,7 +23,7 @@ export function draw(c) {
   c.floor('Brink of the stair', g1, e, { w: 6.25, u: -1.625, thick: 1.2, edgeGrinding: false }).block('Rock under the brink', g1, { u: -2, w: 5.4, h: 1.6, deep: e - g1 - .1, y: -2.8, edgeGrinding: false });
   c.mover('Gate stone', (g0 + g1) / 2, { u: -1.65, w: 4.9, l: g1 - g0 - .04, thick: 9, y: 3.6, amp: 3.6, at: OPEN + 1.6, ...BEATS });
   c.voice((g0 + g1) / 2, [OPEN]).lip(e, { u: -1.625, w: 6 });
-  c.wall('Holds him off the rock', 0, e, { u: -4.75, side: -1, h: 7, thick: .6, invisible: true });
+  c.wall('Holds him off the rock', 0, e, { u: -4.75, side: -1, h: 9, thick: .6, invisible: true });
   // --- the steps
   mouths.forEach(i => c.slot(`Step ${i + 1}`, at(i), { y: top(i), w: 4, l: 4, thick: .6, hill: -1, at: LEAP - OUT + HALF * i, tex: 'solid', color: c.C.step }));
   const [f0, f1] = [at(FIXED) - 2, at(FIXED) + 2];
@@ -44,8 +44,7 @@ export function draw(c) {
   c.boxes(19.3, ['.w..', 'wwww'], { u: 2.6, along: true, nm: 'South-west corner' });
   c.boxes(33.3, '!', { u: -2.8, nm: 'The switch' }).boxes(l + 2.3, ['www', 'www'], { u: -2.3, along: true, nm: 'The six the switch fills', outline: true });
   c.fruit(range(0, 8, 1).flatMap(i => [[e + STEP * i + 1, 0, 2.3], [e + STEP * i + 2.4, 0, 2.7]]), 'Over the gaps of the stair');
-  c.checkpoint(11.3, { u: 1.4 }).lamp(11.3).checkpoint(l + 8.5, { u: 1.4, nm: 'Checkpoint · ledge before the rope' }).lamp(l + 8.5, { aside: -3.1 });
-  c.put(...dial('Dial at the stair', c.p(56.2, FACE - .2, { y: 7.4 }), 1.9, 3.2));
+  c.checkpoint(11.3, { u: 1.4 }).lamp(11.3, { u: 1.4 }).checkpoint(l + 8.5, { u: 1.4, nm: 'Checkpoint · ledge before the rope' }).lamp(l + 8.5, { u: 1.4, aside: -3.1 });
   // --- the line seen square on, and what keeps him on it
   for (const side of [-1, 1]) keep(c, [[29, 4.6], [36, 2.4], [40, .91], [l - 1.8, .91], [l + .4, 3.05], [side < 0 ? l + 3.9 : l + 9.8, 3.05]].map(([s, u]) => [s, side * u]), -8, c.h(l) + 6);
   const [x, y, z] = c.p(e, 0, { y: 0 });

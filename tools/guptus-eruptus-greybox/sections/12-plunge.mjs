@@ -1,7 +1,7 @@
 // The mountain reaches for him: five fingers of stone from the south-west of its rim. Side, side, over, under, and round the thumb. Each snaps off as he slips past it.
 // Then nothing for two bars but one slow curve, over the breach, and down into the crater. His feet strike the drum on ONE.
 import { hash, rad } from '../kit.mjs';
-import { LEFT, LIGHT, PALE, RIGHT, bent, bundle, byBeat, closed, closedAlong, edge, face, flown, hang, on, slab, through } from './flight.mjs';
+import { LEFT, LIGHT, OVER, PALE, RIGHT, bent, bundle, byBeat, closed, closedAlong, edge, face, flown, hang, on, slab, through } from './flight.mjs';
 export const title = 'Fourth flight: the stone hand, and the plunge';
 export function lay(line) {
   line.profile([[8.8, 0], [208.8, 41], [222.8, 42], [231.2, 42], [265.8, -8], [268.8, -9]], k => k.bend(142.2, -72.76).bend(66, -90).go(65));
@@ -21,7 +21,7 @@ export function draw(c) {
   finger('First finger', FINGER[0], b => {
     bundle(b, c, FINGER[0], through([[-66, -36], [-52, -23], [-38, -11], [-25, -3.6], [-12, -1.05], [3, -1.05]]), 4, 2.5, { ragged: .5 });
     bundle(b, c, FINGER[0], through([[-58, -18], [-42, -4], [-28, 4.2], [-15, 5.8], [-4, 5.8]]), 2, 1.9, { color: '#5a6096' });
-  }, b => edge(b, c, FINGER[0], [2.95, -7], [2.95, 4.05]));
+  }, b => edge(b, c, FINGER[0], [2.95, -7], [2.95, OVER + .15]));
 
   closed(c, 'Second finger, bent round his way', FINGER[1], RIGHT, 3);
   finger('Second finger, bent round his way', FINGER[1], b => bundle(b, c, FINGER[1], through([[-56, -44], [-49, -19], [-41, 0], [-30, 13.5], [-17, 20.8], [-6, 21.6], [1, 17.6], [3.1, 9], [3, 0], [2.8, -11]]), 4, 3, { ragged: 4, color: PALE }), b => edge(b, c, FINGER[1], [-2.95, -6.5], [-2.95, 9]));
@@ -46,7 +46,7 @@ export function draw(c) {
       if (j < 4) for (let i = 0; i < 2 - j % 2; i++) { const v = up(i, j) + 5.14; bent(b, c, s, through([[-28, v - 13], [-22, v - 5], [-15, v - .8], [-4.2 - 2 * hash('knuckle', i, j), v]], 2), w, { color: '#5a6096' }); } // the knuckles: closed up there too
       for (let i = 0; i < 3 - j % 2; i++) { const v = up(i, j) + 5.14; bent(b, c, s, [[1.1, v], [3.8 - .4 * ((i + j) % 2), v]], w); } // and a crest along the edge
     }
-  }, b => { edge(b, c, THUMB[0], [3.75, -7], [3.75, 4.05]); edge(b, c, THUMB[1], [3.8, -7], [3.8, 4.05], .9); }, { past: THUMB[1], lean: 25 });
+  }, b => { edge(b, c, THUMB[0], [3.75, -7], [3.75, OVER + .15]); edge(b, c, THUMB[1], [3.8, -7], [3.8, OVER + .15], .9); }, { past: THUMB[1], lean: 25 });
 
   hang(c, LINE, 12, 262, [['Over the third finger', [96.8, 101.3, 105.8]], ['Life, at the end of the long lean', [158.8], 'l'], ['The last curve before the crater', [189.8, 194.8, 199.8, 204.8, 209.8]]]);
 }

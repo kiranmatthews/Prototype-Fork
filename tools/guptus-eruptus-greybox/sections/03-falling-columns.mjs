@@ -9,11 +9,11 @@ export const title = 'The falling columns';
 const FOOT = [70, 102], LIP = [82, 114], CRACK = [142.9, 162.9, 181.4], GAP = 4.5, END = 206.3;   // where each column stands and where its far end comes to lie; where the road gives way, and for how many metres
 /**
  * [station, metres over the ledge]; two heights at one station are a step. The deck between the columns is level: there a slow rider finds his speed again, and from the
- * third leap on everybody rides in the same time. Behind each crack it goes on no more than 1.2 m higher: a leap that comes a little after the edge still gets up there.
+ * third leap on everybody rides in the same time. So is the road where the old one joins it: from there a slow rider finds his speed again before the first crack. Behind each crack it goes on no more than 1.2 m higher: a leap that comes a little after the edge still gets up there.
  */
-const PROFILE = [[20, 0], [59, 3.9], [70, 6.1], [82, 10.3], [91, 10.3], [91, 10.6], [102, 10.6], [114, 14.8], [123, 14.8], [123, 15.1], [142.9, 19.37], [147.4, 19.37], [147.4, 20.57], [162.9, 23.89], [167.4, 23.89], [167.4, 25.09],
+const PROFILE = [[20, 0], [59, 5.6], [70, 7.8], [82, 12], [91, 12], [91, 12.3], [102, 12.3], [114, 16.5], [123, 16.5], [123, 16.8], [131, 16.8], [142.9, 19.37], [147.4, 19.37], [147.4, 20.57], [162.9, 23.89], [167.4, 23.89], [167.4, 25.09],
   [181.4, 28.11], [185.9, 28.11], [185.9, 29.31], [191.9, 30.6], [END, 30.6]];
-export function lay(line) { line.profile(PROFILE, k => k.go(12).bend(47, -90).go(8).bend(14, -8).go(60.3).bend(10.5, -8).go(54.5)); }
+export function lay(line) { line.profile(PROFILE, k => k.go(12).bend(47, -101.2).bend(20, 3.7).bend(32, 8.5).bend(27, 7.3).bend(42, -41.7).bend(26.3, 17.4)); }
 /** Where he lets go of Jump. Whoever holds it down again in the air gets 2.2 m/s more at the landing, and then the leaps come 1.6, 1.5, .8, .8 and 1.4 s apart. */
 const LEAP = [LIP[0] - 2.9, LIP[1] - 2.9, ...CRACK.map(s => s - 2)];
 
@@ -24,7 +24,7 @@ const DECK = LIP[0] + 6, FORK = 53, JOIN = 125;            // where the ground b
  * there he can push off again. Its two steps take the speed from those who come fast (the columns are for them); where somebody may come at a slant it climbs in ramps, for a step
  * would turn his board round.
  */
-const OLD = [[FORK, 3.3], [58, 3.3], [74, 5.6], [78.5, 5.6], [78.5, 6.6], [79.4, 6.58], [95, 6.58], [103.4, 10.3], [107.3, 10.3], [107.3, 11.3], [108.2, 11.28], [111.5, 11.7], [116.5, 13.3], [119.5, 13.7], [JOIN, 15.53]];
+const OLD = [[FORK, 4.74], [58, 4.74], [74, 7.3], [78.5, 7.3], [78.5, 8.3], [79.4, 8.28], [95, 8.28], [103.4, 12], [107.3, 12], [107.3, 13], [108.2, 12.98], [111.5, 13.4], [116.5, 15], [119.5, 15.4], [JOIN, 16.8]];
 const old = s => { const i = clamp(OLD.findIndex(([q]) => q >= s), 1, OLD.length - 1), [a, y0] = OLD[i - 1], [b, y1] = OLD[i]; return lerp(y0, y1, clamp((s - a) / (b - a), 0, 1)); };
 const WARN = .6, FALL = 1;                                 // seconds a column trembles and falls: one beat from the first stir to the blow
 const NOTES = { columns: [16, 43.5], cracks: [98.5, 113, 127] };   // where he sets them off: each strikes a beat before the leap it belongs to
@@ -58,7 +58,7 @@ export function draw(c) {
   for (const s of LIP) pillars(c, 'Pier under the lip', [-2.4, 0, 2.4].map(u => [s - 1.6, u, old(s) - .5, c.h(s - 1.6) - 2.2]), { solid: true });
   organ(c, 'Cliff', -2, END - 26, { u: wall, side: -1, foot: -12, head: s => c.h(s) + 3.5 + 7.5 * (smooth((s - 45) / 30) - smooth((s - 168) / 12)), rough: 2.2, rows: 2 }); // low round the corner: from the ledge he sees both columns over it
   organ(c, 'Columns under the deck', 91.5, 108, { u: s => rim(s) - .05, side: -1, foot: s => old(s) - 1, head: s => deckY - (s < FOOT[1] ? 2.2 : .6), rough: .3 });
-  for (const [a, b] of [[-1, CRACK[0]], [CRACK[0] + GAP, CRACK[1]], [CRACK[1] + GAP, CRACK[2]], [CRACK[2] + GAP, END - 1]]) organ(c, 'Kerb of broken columns', a, b, { u: s => edge(s) + .1, side: 1, foot: s => outer(s) - 16, head: s => outer(s) + .55, rough: .45, wide: 2.2 });
+  for (const [a, b] of [[1.2, CRACK[0]], [CRACK[0] + GAP, CRACK[1]], [CRACK[1] + GAP, CRACK[2]], [CRACK[2] + GAP, END - 1]]) organ(c, 'Kerb of broken columns', a, b, { u: s => edge(s) + .1, side: 1, foot: s => outer(s) - 16, head: s => outer(s) + .55, rough: .45, wide: 2.2 });
   fence(c, 'Cliff, unseen', -2, END - 13, { u: wall, side: -1, low: 9 });
   fence(c, 'Kerb, unseen', -1, END - 1, { u: edge, side: 1, low: 8 });
 
@@ -78,14 +78,14 @@ export function draw(c) {
 
   // --- what he takes along, and where he starts again ---
   c.boxes(4.6, 'wwww', { u: -4.2, along: true, nm: 'They point down the road' });
-  LIP.forEach((lip, i) => { // three together at the top of a clean flight: he goes through them in one blow, and that costs him no more than the landing gives back
-    const a = lip - 2.9, b = a + 19.5, top = lerp(c.h(a), c.h(b), .52) + 4.5;
-    c.boxes(lerp(a, b, .52), ['w', 'ww'], { y: top, nm: `At the top of the flight off column ${i + 1}`, float: true }).fruits(a + 1.5, b - 1, { n: 7, rise: 4.4, lift: 1.3 });
+  LIP.forEach((lip, i) => { // three together on the way down from a clean flight, over the head of whoever leaps on foot: he goes through them in one blow, and that costs him no more than the landing gives back
+    const a = lip - 2.9, b = a + 19.5, m = a + 6.9, deck = c.h(i ? 123.5 : FOOT[1]);
+    c.boxes(m, ['w', 'ww'], { y: deck + 3.5, nm: `At the top of the flight off column ${i + 1}`, float: true }).fruits(a + 1.5, b - 1, { n: 7, rise: 4.4, lift: 1.3 });
   });
   for (const s of [54.5, 58, 61.5]) c.boxes(s, 'w', { u: 11.2, y: old(s), nm: 'Where the old road leaves' }); // (at its edge: in the middle they would stop whoever walks)
   for (const s of [88.6, 91, 93.4]) c.boxes(s, 'w', { u: 11.2, y: old(s), nm: 'On the old road, beside the first gap' });
   c.boxes(END - 3.5, 'www', { u: 3.6, along: true, nm: 'On the rib, before the wire' });
-  c.checkpoint(8.8, { u: -1.4 }).lamp(8.8, { aside: -5 }).checkpoint(200).lamp(200);
+  c.checkpoint(8.8, { u: -1.4 }).lamp(8.8, { u: -1.4, aside: -5 }).checkpoint(202.8, { u: .3 }).lamp(202.8);
 
   // --- steering and picture ---
   const bend = c.around(3, 46, { side: 8 }); c.steer('South-east bend', [bend[0], 0, [c.p(46)[2], bend[2][1]]], 'E', 'lane'); // (in it Right means on, and nobody could turn off to the old road)
