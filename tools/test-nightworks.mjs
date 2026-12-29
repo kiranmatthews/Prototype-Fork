@@ -70,6 +70,8 @@ try {
  for(const teamTime of [probeTime,probeTime+(level.phasePads[0]?.cycle??0)/2]){if(teamTime!==probeTime){level.time=teamTime;level.update(0);level.update(0);}
  for(const solid of level.nightworksRocks.solids.filter(s=>s.mesh.userData.nightworksRock!=="nightrockridge"&&s.active()&&!probed.has(s)&&(teamTime===probeTime||padMeshes.has(s.mesh)))){probed.add(solid);
    const mesh=solid.mesh,top=mesh.position.y+mesh.geometry.boundingBox.max.y;
+   // (A step of a stair goes on under the next one. Its middle lies in the rock there, and what can be found from it is no edge of its own.)
+   const above=floor(mesh.position.x,mesh.position.z,top+2.5);if(above&&above.object!==mesh&&above.point.y>top+.5)continue;
    for(let i=0;i<8;i++){
      const dx=Math.cos(i*Math.PI/4),dz=Math.sin(i*Math.PI/4);let edge=0;
      // (Two rocks that overlap lie three centimetres apart, or twice that where a third lies between: the floor goes on. And a single ray can slip through the seam of two triangles: two in a row have to miss.)

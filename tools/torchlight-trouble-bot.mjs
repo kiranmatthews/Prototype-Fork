@@ -818,8 +818,8 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
         for (const [n, side, name] of [[2, 1, 'How far the stones go: east'], [3, -1, 'How far the stones go: west']]) { const q = c.mover(`Snake ${n}`), box = c.box(name); if (n === 3) yield* b.cross(q); const place = () => [q.at().x + side * .9, q.at().z]; yield* b.until(() => Math.abs(box.at().x - b.p.pos.x) < 1.5, () => Math.hypot(place()[0] - b.p.pos.x, place()[1] - b.p.pos.z) < .3 ? {} : b.want(place()), 700, 'the end of its way'); yield* b.spin(); yield* b.hold(null, 10); }
         yield* b.cross(c.mover('Snake 4')); yield* b.cross(rock('The cliff: the way in')); yield* b.stand([0, P.cliffIn.s - 2.2]); yield* spinning(b, walk(b, 0, L1 + 2.6), met(b, 'The crab that is a ball'), near(b, 'The wall of six where the road ends'));
         if (standing('The wall of six where the road ends').length) { yield* walk(b, 0, P.cliffIn.s - 8, .5); yield* spin(b); }
-        yield* b.stand([-3, L1 - .6]); yield* b.cross(rock('The cliff: a step at its foot')); const road = boxes('The road on the cliff'); yield* b.stand([-6.8, L1 - .5]); yield* spin(b); yield* b.cross(rock('The cliff: a second step')); yield* b.cross(rock('The cliff'), { ledge: true, spot: [-4.4, 5.6] });
-        for (const box of road.slice(1)) { yield* spinning(b, b.until(() => !box.alive, () => [99, box.at().z - 1], 200, 'the next box'), () => flat(b, box.at()) < 2.1); }
+        yield* b.stand([-3, L1 - .6]); yield* b.cross(rock('The cliff: a step at its foot')); const road = boxes('The road on the cliff'); yield* b.stand([-6.8, L1 + .2]); yield* spin(b); yield* b.jump({ hold: 12, aim: 'N' }); yield* b.until(() => b.p.grounded && b.p.pos.y > 5.3, () => [-7.4, L1 - 5], 300, 'the top of the cliff'); // (from the second step he pulls himself up as he runs)
+        for (const box of road.slice(1)) yield* through(b, box, () => [99, box.at().z - 1]);
         yield* b.until(() => b.p.grounded && b.p.pos.y < 1, 'S', 200, 'the spit'); yield* bank(b, 'the cliff');
       },
     },
@@ -849,10 +849,10 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
       },
     },
     crossing: {
-      *run(b) { yield* crossing(b); const all = boxes('For the board to burst').sort((a, e) => flat(b, a.at()) - flat(b, e.at())), line = all[0].at().x; yield* walk(b, line, all[0].at().z + 3, .8); for (const q of all) if (Math.abs(q.at().x - line) < .5) yield* through(b, q, () => [line, -99999]); yield* bank(b, 'the foot'); },
+      *run(b) { yield* crossing(b); const all = boxes('For the board to burst').sort((a, e) => flat(b, a.at()) - flat(b, e.at())), line = all[0].at().x; yield* walk(b, line, all[0].at().z + 3, .8); yield* through(b, all[0], () => [line, -99999]); yield* b.cross(rock('The foot: a step up')); yield* bank(b, 'the foot'); },
       *all(b) {
-        yield* crossing(b); for (let i = 0; i < 6 && standing('For the board to burst').length; i++) { const q = standing('For the board to burst')[0].at(); yield* b.stand([q.x + .1, q.z + 1.35], { within: .25 }); yield* spin(b); }
-        yield* bank(b, 'the foot');
+        yield* crossing(b); for (let i = 0; i < 3 && standing('For the board to burst').length; i++) { const q = standing('For the board to burst')[0].at(); yield* b.stand([q.x + .1, q.z + 1.35], { within: .25 }); yield* spin(b); }
+        yield* b.cross(rock('The foot: a step up')); yield* bank(b, 'the foot');
       },
     },
     five: {
@@ -939,7 +939,7 @@ function route(course, { PHRASES, PLACES: P, WHEEL }) {
   function* encore(b, every = false) {
     yield* walk(b, X9 + 2, L9, .8); yield* spinning(b, walk(b, P.plank.w + 3, L9, .6), met(b, 'The crab on the plank')); if (every) for (let i = 0; i < 3 && standing('Pins on the plank').length; i++) { yield* b.to([standing('Pins on the plank')[0].at().x - 1.6, L9], { within: .5 }); yield* spin(b); }
     yield* walk(b, P.plank.e - 7, L9, .5); const flight = () => near(b, 'A Spin in the flight', 2.1, -2, 4); yield* b.stride(moving('Encore', 1, 2)); yield* spinning(b, b.path(turning('Encore', 3, 4)), flight()); // (from the lift he sees when the quick rock comes)
-    yield* b.catchRail(c.rail('Encore 5'), { way: 'E', run: 'E' }); yield* b.grind(); yield* b.land({ on: rock('The last stone') }); yield* b.stepOff(); for (const box of boxes('What stops the board')) yield* through(b, box, () => [99999, L9]); yield* b.catchRope(c.rope('The last rope'));
+    yield* b.catchRail(c.rail('Encore 5'), { way: 'E', run: 'E' }); yield* b.grind(); yield* b.land({ on: rock('The last stone') }); yield* b.stepOff(); const [low, high] = boxes('On the last stone').sort((a, e) => a.at().x - e.at().x); yield* through(b, low, () => [99999, L9]); yield* b.cross(rock('The last stone: a step up')); yield* through(b, high, () => [99999, L9]); yield* b.catchRope(c.rope('The last rope'));
     if (every) yield* atTheFarEnd(b, 'The last rope', () => boxes('The last place to let go')); yield* b.swingTo(rock('The terrace')); yield* bank(b, 'the terrace');
   }
   /** Between two rings: in when the disc has gone out, once round the post with a Spin at each box, and the last Spin is for the post. */

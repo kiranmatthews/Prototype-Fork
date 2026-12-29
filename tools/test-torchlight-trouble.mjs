@@ -8,7 +8,7 @@
 //     a zone in which a held stick means "on" from four metres before the brink to the far end of whatever he rides there, and an unseen groove
 //     whose funnel leaves no corner to stand in. No post stands between the lens and his way;
 //   · ONE CLOCK: whatever moves has a round of eight beats (the wheel sixteen), and in a row each stone runs one jump behind the one before it;
-//   · WHAT STANDS ON IT: 128 boxes, none moved or pressed into another by the game; every '!' has outlines of its own; the lamps of the fuse light one another and stand out of
+//   · WHAT STANDS ON IT: 125 boxes, none moved or pressed into another by the game; every '!' has outlines of its own; the lamps of the fuse light one another and stand out of
 //     reach of his line; no box hangs at the height of his head where he runs; whoever stands in the way waits for him and never comes near a checkpoint;
 //   · THE RIDE: from the spawn to the gate in one go, from two moments of the clock, without a fall and hardly ever standing still, on the line wherever the view is from the side.
 //     No empty run in it is longer than five beats, and over a gap the fruit is touched at the take-off and half a beat after it;
@@ -17,8 +17,9 @@
 //   · A HELD STICK: whoever never lets go of it, from the run-up to the far side, is not thrown from the bars, with the TNT before them and without it;
 //   · THE GROOVE brings him to the line from wherever he comes, on foot and on the board, without ever stopping him, and at the brink he can stand and turn back, on the far side as well;
 //   · THE FACES of the cliff and its steps, the great wall, the boulders and the crown, and the corner beside the right gate post: whoever runs on against one is stopped by it and does not drop behind the floor;
-//   · A BOARD nobody steers: whoever lets go of everything behind a bar stops on the island there, and does not roll on over its far brink;
-//   · THE BOUNCE: the TNT at the head of the fuse throws him on to the yard wherever he holds the stick, and not among the lamps or over the brink;
+//   · THE WALLS that shut a way (the back of the horn, the court's, the parapet): the stick merely held against one carries nobody over it;
+//   · OFF THE BARS: whoever comes off one on the board stays on the island there, whether he lets go of the stick at once, a moment later or never;
+//   · THE BOUNCE: the TNT at the head of the fuse throws him on to the yard, north, at the first rock, to either side or towards the lamps, and not among them or over the brink;
 //   · LATE HANDS: every phrase with every button a fifteenth of a second late, which he does not know of.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -84,7 +85,7 @@ await withTorchlightBot(async ({ course, list, source }) => {
     // ------------------------------------------------------------------------------------------------------- what stands on it
     assert.equal(OWNERS.length + of('zone', 'camnode', 'wallpath', 'wall', 'pit').length, C.length, 'everything else belongs to a phrase');
     const counted = course.boxes.filter(q => q.counts), n = kind => of('crate').filter(c => c.kind === kind).length;
-    assert.equal(counted.length, 128); assert.equal(level.checkpoints.length, 12); assert.equal(level.enemies.length, 12); assert.equal(level.totalCrates, 128 + 12 + 20); assert.equal(n('life'), 3);
+    assert.equal(counted.length, 125); assert.equal(level.checkpoints.length, 12); assert.equal(level.enemies.length, 12); assert.equal(level.totalCrates, 125 + 12 + 20); assert.equal(n('life'), 3);
     assert.equal(of('gate').length, 1); assert.equal(of('crystal').length, 1); assert.equal(of('bonusplatform').length, 1); assert.ok(of('clock')[0].p[2] > LEVEL.spawn[2], 'the stopwatch lies behind the start');
     const inner = level.crates.filter(c => c.alive || c.pending).map(c => c.box.clone().expandByScalar(-.02));
     inner.forEach((a, i) => inner.forEach((b, k) => { if (k > i) assert.ok(!a.intersectsBox(b), `${course.boxes[i].name} stands in ${course.boxes[k].name}`); }));
@@ -103,7 +104,7 @@ await withTorchlightBot(async ({ course, list, source }) => {
     for (const [name, line, brink] of [['the spit', P.L1, P.spit.e], ['the horn', P.L3, P.horn.e], ['the balcony', P.L5, P.balcony.e], ['the wall', P.L7, P.wallSpit.e], ['the hearth', P.L7, P.hearth.e], ['the plank', P.L9, P.plank.e]]) for (const side of [-1, 1])
       assert.ok(of('wallpath').some(w => Math.abs(w.p[2] - line) < .01 && Math.sign(w.pts.at(-1)[1]) === side && w.p[0] < brink - 7 && w.p[0] + w.pts.at(-1)[0] > brink + 2), `${name}: a boundary leads him to the line on the ${side < 0 ? 'far' : 'near'} side`);
     assert.ok(LEVEL.ledgeAssist > 0, 'hands on a lip stay on the line');
-    for (const w of of('wallpath')) { assert.ok(Math.abs(w.pts[0][1]) >= 8, `${w.nm} begins outside its island`); assert.ok(w.glide && w.containment && w.invisible, `${w.nm} takes nothing from a rider`);
+    for (const w of of('wallpath').filter(w => /side of the line$/.test(w.nm))) { assert.ok(Math.abs(w.pts[0][1]) >= 8, `${w.nm} begins outside its island`); assert.ok(w.glide && w.containment && w.invisible, `${w.nm} takes nothing from a rider`);
       const end = w.p[0] + w.pts.at(-1)[0], isle = [P.runwayQuay, P.gateQuay, P.hearth, P.lanternQuay, P.terrace].find(q => Math.abs(q.w - end) < 4); assert.ok(!isle || end < isle.w - 1, `${w.nm} ends before the far brink`); }
     assert.equal(of('wall').length, 0, 'the unseen walls have no seams');
     assert.equal(LEVEL.gasTorches, true); assert.ok(of('torch').length > 60);
@@ -162,20 +163,25 @@ await withTorchlightBot(async ({ course, list, source }) => {
       assert.ok(ride.ok && back < 1, `${name}: whoever turns back gets to the brink, ${off} m beside the line: ${back.toFixed(1)} m before it`);
     }
     const faces = [['the cliff', -3, 7, P.L1 + .6, .2], ['the great wall', P.X7 - 7.4, P.X7 + 13, P.L7 - .6, P.wallY + .2], ['the crown', P.XC - 6, P.XC + 6, P.avenue.n + 4, P.avenue.y + .2],
-      ['the boulders at the plank', P.X9 - 5, P.X9 + 6, P.plankIn.n + 2.8, P.lanternY + .2], ['the steps up the cliff', -9.2, -4.4, P.L1 - .4, 2.6], ['the right gate post', P.X5 + 4.6, P.X5 + 6.1, P.L3 - 5, P.gateY + .2]];
+      ['the back of the horn', P.X3 + 6, P.horn.e - 1.5, P.L3 + .6, P.runwayY + .2], ['the parapet', P.X5 - 4, P.X5 + 7, P.L5 + .6, P.balconyY + .2], ['the boulders at the plank', P.X9 - 5, P.X9 + 6, P.plankIn.n + 2.8, P.lanternY + .2], ['the steps up the cliff', -8.6, -4.4, P.L1 - .4, 2.1], ['the right gate post', P.X5 + 4.6, P.X5 + 6.1, P.L3 - 5, P.gateY + .2]];
+    // Along the first cliff with the stick held into it at a slant, on foot and on the board: between its end and the unseen boundary nobody slips behind the rock.
+    for (const board of [false, true]) for (const slant of [.3, .7, 2]) for (const x of [-2, 2, 6]) { const ride = course.play(function* (b) { if (board) { yield* b.hold(null, 2); b.p.freeSkate = true; } for (let i = 0; i < 150 && b.p.pos.x < P.spit.e - 2; i++) yield { ...b.stick(1, -slant), spin: i % 28 < 3 }; }, { from: [x, .13, P.L1 - 1.2], clock: 20, seconds: 5 });
+      assert.ok(ride.ok, `along the cliff from x ${x}, the stick ${slant} into it${board ? ', on the board' : ''}: ${tell(ride, [])}`); }
     for (const [name, a, z, from, y] of faces) for (let i = 0; i <= 8; i++) { const x = a + (z - a) * i / 8;
-      const ride = course.play(function* (b) { yield* b.hold('N', 60); yield* b.hold(null, 40); }, { from: [x, y, name === 'the cliff' && Math.abs(x - 5) < 1.6 ? from - 2 : from], clock: 21, seconds: 4 });
+      const ride = course.play(function* (b) { yield* b.hold('N', 90); yield* b.hold(null, 40); }, { from: [x, y, name === 'the cliff' && Math.abs(x - 5) < 1.6 ? from - 2 : from], clock: 21, seconds: 4 });
       assert.ok(ride.ok, `${name}: he runs on against it at x ${x.toFixed(1)} and drops behind the floor: ${tell(ride, [])}`); }
   }
   const from = part === 'clock' ? [...Array(8).keys()].map(k => 20 + k * 2.125 * BEAT) : [20.4, 23.3], lines = [];
   if (part === 'clock') {
-    // He rides a bar as always, and lets go of everything where it ends.
-    for (const [id, isle] of [['crossing', 'The foot'], ['encore', 'The last stone']]) for (const clock of from) { const q = list.find(q => q.id === id);
-      const ride = course.play(function* (b) { let rode = false; for (const hand = q.run(b); ;) { const { value, done } = hand.next(); if (done || rode && b.p.state !== 'grind') break; rode ||= b.p.state === 'grind'; yield value; } yield* b.hold(null, 240); }, { from: q.from, clock, seconds: 60 });
-      assert.ok(ride.ok && ride.end.on === isle, `${isle}, the board left to itself from ${clock.toFixed(1)} s: ${ride.ok ? `he is on ${ride.end.on}` : tell(ride, [])}`); }
-    // The TNT of the fuse throws him six metres, wherever he holds the stick: north, straight at the first rock, or back to the left. And if he holds it north he has some metres left when he comes down.
+    for (let i = 0; i <= 8; i++) { const z = P.L3 + 3 - 10 * i / 8, ride = course.play(function* (b) { yield* b.hold('E', 90); yield* b.hold(null, 40); }, { from: [P.X5 + 2, P.gateY + .2, z], clock: 21, seconds: 4 }); assert.ok(ride.ok, `the wall of the court, ${(z - P.L3).toFixed(1)} m from the line: ${tell(ride, [])}`); }
+    // He rides the bars as always, and where they end he goes on holding the stick for so many seconds, and then does nothing at all.
+    for (const [id, way, bars, isle] of [['drawbridge', 'E', 3, 'The gate stones: the court'], ['crossing', 'N', 1, 'The foot'], ['note', 'N', 1, 'The plank: the court'], ['encore', 'E', 1, 'The last stone']]) for (const keep of [0, .3, 4]) for (const clock of from.filter((_, i) => i % 3 === 0)) { const q = list.find(q => q.id === id);
+      const ride = course.play(function* (b) { let left = bars, on = false; for (const hand = q.run(b); ;) { const { value, done } = hand.next(), rides = b.p.state === 'grind'; if (on && !rides) left--; on = rides; if (done || !left && !rides) break; yield value; }
+        for (let i = 0; i < 90 && !b.p.grounded; i++) yield b.want(way); for (let i = 0; i < keep * 60; i++) yield b.want(way); yield* b.hold(null, 200); }, { from: q.from, clock, seconds: 60 });
+      assert.ok(ride.ok && ride.end.on === isle, `off the bar on to ${isle}, the stick held on for ${keep} s, from ${clock.toFixed(1)} s: ${ride.ok ? `he is on ${ride.end.on}` : tell(ride, [])}`); }
+    // The TNT of the fuse throws him six metres, wherever he holds the stick: north, straight at the first rock, to the left, to the right or at the lamps. And if he holds it north he has some metres left when he comes down.
     const fuse = course.box('The head of the fuse'), { x, z } = fuse.at(), first = course.pad('Nave 1').at();
-    for (const [way, aim] of [['north', [0, -1]], ['at the first rock', [first.x - x, first.z - z]], ['to the left', [-1, 0]]]) { let lit = false, on = null;
+    for (const [way, aim] of [['north', [0, -1]], ['at the first rock', [first.x - x, first.z - z]], ['to the left', [-1, 0]], ['to the right', [1, 0]], ['at the lamps', [1, -1]]]) { let lit = false, on = null;
       const ride = course.play(function* (b) { yield* b.to([x - .4, z + 5.4], { within: .5 }); yield* b.until(() => b.p.pos.z - z < 4.6, 'N', 100, 'the TNT'); yield* b.jump({ hold: 2, aim: 'N' });
         yield* b.until(() => { lit ||= fuse.crate.fuse !== undefined; return lit; }, 'N', 100, 'the fuse'); yield* b.until(() => b.p.grounded || b.p.vVel < 0 && b.p.pos.y < fuse.at().y + 1, () => b.stick(...aim), 200, 'the ground'); yield* b.until(() => b.p.grounded, null, 40, 'the ground'); on = course.surfaceUnder()?.name; if (b.p.pos.z < P.yard.n + 2.5) b.fail('comes down at the brink'); }, { from: 6, clock: 21, seconds: 20 });
       assert.ok(ride.ok && on === 'The yard', `the TNT of the fuse, the stick held ${way}: ${ride.ok ? `he comes down on ${on}` : tell(ride, [])}`); }
