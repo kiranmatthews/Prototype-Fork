@@ -31,6 +31,9 @@ export class MeshSideCollisions {
   /** Snapshot before movers advance, so both players sweep the same motion. */
   beginStep(): void { this.solids.beginStep(); }
   resetMotion(): void { this.solids.resetMotion(); }
+  refreshMesh(mesh: THREE.Mesh): void {
+    for (const surface of this.solids.surfaces) if (surface.mesh === mesh) this.solids.refresh(surface);
+  }
 
   resolve(previous: THREE.Vector3, position: THREE.Vector3,
     half: { x: number; y: number; z: number }, normal: THREE.Vector3, ignoreContact?:SolidQuery['ignoreContact'],

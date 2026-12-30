@@ -1,3 +1,5 @@
+import { editorField, editorNumber, PlaytestTargets, type EditorTarget, type EditorValues } from "./editorPlaytest";
+import type { Player } from "./player";
 import {meshScenerySolid,decorScenerySolid} from './worldSurfaceBinding';
 import { DEFAULT_TRAMPOLINE_BOUNCE, trampolineBounce } from './trampolineSurface';
 import { ICE_SURFACE, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
@@ -95,6 +97,10 @@ import { moveSetPiece } from "./setPieces";
 import { share as lightOf } from "./storm";
 
 interface Hooks {
+  inspectInPlay?: (selection?: number) => void;
+  canInspectCourse?: () => boolean;
+  canInspect?: () => boolean;
+  playtestChanged?: () => void;
   preflight: (prepared?: LevelEntry) => boolean;
   rebuild: (committed?: boolean) => void; // live preview, or committed play-source rebuild
   resetPreview: () => void; // canceled gesture: reveal exact retained level again
@@ -2199,6 +2205,16 @@ function pathScaleMetrics(
 
 export class Editor {
   active = false;
+  // The same inspector can follow the running game. Only the full editor
+  // takes over the camera, pointer gestures and simulation (active).
+  private playtest?: PlaytestTargets;
+  private numberSetters = new WeakMap<HTMLInputElement, (value: number) => void>();
+  private testButton?: HTMLButtonElement;
+  private playButton?: HTMLButtonElement;
+  private saveButton?: HTMLButtonElement;
+  private findPiece?: HTMLInputElement;
+  private playtestEntry?: LevelEntry;
+  private playPick?: { x: number; y: number; id: number };
   targetId = DEFAULT_LEVEL_ID; // the user level this session edits
   private targetName = ""; // its menu name — what the rename field shows
   private initialTargetId = DEFAULT_LEVEL_ID;
@@ -2260,7 +2276,7 @@ export class Editor {
   private compactViewport(): boolean { return (window.innerWidth || this.dom?.clientWidth || 1024) <= 720; }
 
   private syncDockLayout(): void {
-    const visible = this.active && this.inspectorVisible && !(this.compactViewport() && this.activePop);
+    const visible = !!this.playtest || this.active && this.inspectorVisible && !(this.compactViewport() && this.activePop);
     this.panel.style.display = visible ? "flex" : "none";
     this.tabInspector?.setAttribute("aria-expanded", String(!!visible));
     this.tabInspector?.classList.toggle("ed-tab-on", !!visible);
@@ -2446,19 +2462,17 @@ export class Editor {
     });
   }
 
-  enter(target: LevelEntry, initialData?: CustomLevelData): void {
-    if (this.active) return;
-    this.active = true;
+  private beginSession(target: LevelEntry, initialData?: CustomLevelData): void {
     this.targetId = target.id;
     this.targetName = target.name;
     if (this.nameInput) this.nameInput.value = target.name;
-    editorStorage.setItem("solProtoEditorTarget", target.id); // refresh lands on the same level
+    if (this.playButton) this.playButton.hidden = !this.hooks.canInspectCourse?.();
     this.data = migrateCustomLevel(
       deepClone(initialData ?? getEditData(target.id)),
     );
     this.initialTargetId = target.id;
     this.initialTargetName = target.name;
-    this.initialJson = JSON.stringify(this.data);
+    this.initialJson = this.playtest ? "[]" : JSON.stringify(this.data);
     this.pristineBuiltin = isBuiltin(target.id) && !isOverridden(target.id);
     this.registryChanged = false;
     this.forkOnFirstCommit = isBuiltin(target.id) && target.data === undefined;
@@ -2467,12 +2481,190 @@ export class Editor {
     this.syncSkySelect();
     this.syncFileButtons();
     // fresh history per target: switching levels must not undo across them
-    this.lastCommitted = JSON.stringify(this.data);
+    this.lastCommitted = this.initialJson;
     this.undoStack.length = 0;
     this.redoStack.length = 0;
     this.lastCoalesce = "";
     this.lastCommitT = 0;
     this.syncHistoryButtons();
+  }
+
+  get inspectingPlaytest(): boolean { return !!this.playtest; }
+  get playtestLevel(): Level | undefined { return this.playtest?.level; }
+  get pendingEdits(): boolean { return !!this.playtest && this.lastCommitted !== this.playtest.saved; }
+
+  inspectInPlay(target: LevelEntry, player: Player): void {
+    if (this.active || this.playtest) return;
+    if (!this.hooks.canInspect?.()) throw new Error("Resume a playable course before editing");
+    if (!target.data || isArchivedLevel(target.id)) throw new Error("This course needs the full editor");
+    this.playtest = new PlaytestTargets(this.getLevel(), player);
+    this.playtestEntry = getUserLevels().find(e => e.id === target.id);
+    this.beginSession(target, target.data);
+    this.panel.dataset.playtest = "true";
+    this.testButton!.textContent = "Close inspector";
+    this.setPanelTab("sel");
+    this.select(-1);
+    this.showMessage("Click a piece or press R3");
+  }
+
+  /** Batch the costly whole-level preflight and localStorage write at an
+   * explicit Save or when finishing inspection. Keep a rejected draft open. */
+  saveInspection(): boolean {
+    if (!this.playtest || !this.pendingEdits) return true;
+    if (getUserLevels().find(e => e.id === this.targetId) !== this.playtestEntry) {
+      this.showMessage("SAVE REJECTED", "The saved course changed. Undo the pending edits first.");
+      return false;
+    }
+    if (this.pristineBuiltin && this.lastCommitted === this.initialJson) restoreBuiltin(this.targetId);
+    else {
+      const prepared = this.prepareDraft(this.targetId, this.targetName, this.data);
+      if (!prepared || !this.hooks.preflight(prepared.entry)) return false;
+      if (!commitPreparedUserLevelChange(prepared).accepted) {
+        this.showMessage("SAVE REJECTED", "The saved level or library changed");
+        return false;
+      }
+    }
+    this.playtestEntry = getUserLevels().find(e => e.id === this.targetId);
+    this.hooks.levelsChanged();
+    this.playtest.saved = this.lastCommitted;
+    this.syncHistoryButtons();
+    this.panel.dataset.editorChanged = "0";
+    if (userLevelStorageHealthy()) this.showMessage("Saved in this browser");
+    else this.showMessage("SAVE FAILED", "Session only · export before reloading");
+    return true;
+  }
+
+  closeInspector(): boolean {
+    if (!this.playtest) return true;
+    this.cancelScrub?.();
+    const field = document.activeElement as HTMLElement | null;
+    if (field && this.panel.contains(field)) field.blur();
+    if (!this.saveInspection()) return false;
+    if (this.changedThisSession && !userLevelStorageHealthy())
+      this.hooks.showMsg("SAVE FAILED", "Session only · export from the editor before reloading");
+    this.playPick = undefined;
+    if (this.findPiece) this.findPiece.value = "";
+    this.select(-1);
+    this.playtest = undefined;
+    this.playtestEntry = undefined;
+    delete this.panel.dataset.playtest;
+    this.testButton!.textContent = "▶ TEST (play it)";
+    this.panel.style.display = "none";
+    return true;
+  }
+
+  updateInspector(visible: boolean): void {
+    const display = visible ? "flex" : "none";
+    if (this.panel.style.display !== display) this.panel.style.display = display;
+    for (const box of this.selBoxes) box.visible = visible;
+    const c = this.data.components[this.selected];
+    if (visible && c?.t === "mover" && this.selBoxes.length) {
+      this.playtest?.box(this.selected, this.selBoxes[0].box)?.expandByScalar(.15);
+    }
+  }
+
+  selectTarget(target?: EditorTarget, repick = false): void {
+    if (target === "selected" || (!repick && target === undefined && (this.sel.length || !this.playtest))) return;
+    if (this.cancelScrub || this.editPointerId != null) throw new Error("Finish the current gesture first");
+    let i: number;
+    if (typeof target === "number") i = target;
+    else if (target && typeof target === "object" && Number.isFinite(target.x) && Number.isFinite(target.y))
+      i = this.pickAt(target.x, target.y);
+    else if (target === "here") i = this.playtest?.here ?? -1;
+    else if (target === "ahead") i = this.playtest?.ahead ?? -1;
+    else if (target === undefined) i = this.playtest?.suggested ?? -1;
+    else throw new Error("Expected a component index, selected, here, ahead or {x, y}");
+    const c = this.data.components[i];
+    if (!Number.isInteger(i) || !c || c.lk || (this.playtest && !this.playtest.fields(i).length)) {
+      const support = this.playtest?.support(this.data);
+      const reason = support?.reason && support.reason + (support.name ? " · " + support.name : "");
+      if (target === undefined && i === -1) {
+        this.select(-1);
+        this.showMessage(reason || "Click a piece or find it by name");
+        return;
+      }
+      if (target === "here" && reason) throw new Error(reason);
+      throw new Error(!c ? "Nothing editable at that target" : c.lk ? "That piece is locked" : "That piece needs the full editor");
+    }
+    if (this.selected !== i || this.sel.length !== 1) {
+      this.select(i);
+      if (this.playtest) this.showPlaytestStatus();
+    }
+  }
+
+  nearby(limit?: number, search?: string) {
+    if (this.playtest) {
+      const session = this.playtest, view = this.dom.getBoundingClientRect();
+      return session.nearby(this.data, limit, search).map(piece => {
+        const center = session.box(piece.index)!.getCenter(new THREE.Vector3()).project(this.camera);
+        // A location hint, not an occlusion test. Use the returned index to
+        // keep a target stable when the rider or camera moves.
+        const screen = Math.max(Math.abs(center.x), Math.abs(center.y), Math.abs(center.z)) <= 1 ? {
+          x: Math.round(view.left + (1 + center.x) * view.width / 2),
+          y: Math.round(view.top + (1 - center.y) * view.height / 2),
+        } : null;
+        return { ...piece, screen };
+      });
+    }
+    const term = (search ?? "").toLowerCase();
+    return this.data.components.map((c, index) => ({ index, name: c.nm ?? "", type: c.t, locked: !!c.lk }))
+      .filter(c => !c.locked && ("#" + c.index + " " + c.type + " " + c.name).toLowerCase().includes(term))
+      .slice(0, Math.min(100, Math.max(1, limit ?? 12)));
+  }
+
+  private selectionFields() {
+    const fields = new Map<string, { get: () => number; set: (value: number) => void }>();
+    const ambiguous = new Set<string>();
+    for (const input of this.propsEl.querySelectorAll<HTMLInputElement>("input[data-property]")) {
+      const get = this.numberGetters.get(input), set = this.numberSetters.get(input);
+      const key = input.dataset.property!;
+      if (!get || !set || input.disabled || ambiguous.has(key)) continue;
+      if (fields.has(key)) { fields.delete(key); ambiguous.add(key); }
+      else fields.set(key, { get, set });
+    }
+    return fields;
+  }
+
+  /** Public, serializable observations only. Avoid returning scene objects or
+   * arrays of vertices to a tool that just needs the numbers in front of it. */
+  inspectSelection() {
+    const c = this.data.components[this.selected];
+    return {
+      level: this.targetId, mode: this.playtest ? "playtest" : "editor",
+      selection: [...this.sel], index: this.selected, name: c?.nm, type: c?.t,
+      ...this.playtest?.describe(this.data, this.selected),
+      fields: Object.fromEntries([...this.selectionFields()].map(([key, f]) => [key, f.get()])),
+      canUndo: !!this.undoStack.length, canRedo: !!this.redoStack.length,
+      pending: this.pendingEdits, storageHealthy: userLevelStorageHealthy(),
+    };
+  }
+
+  /** One call, one normal editor transaction. Validate every field before
+   * invoking any of the exact setters used by the visible inspector. */
+  editSelection(values: EditorValues): void {
+    if (!this.sel.length || this.sel.some(i => this.isLockedIdx(i))) throw new Error("Select an unlocked piece");
+    if (this.cancelScrub || this.editPointerId != null) throw new Error("Finish the current gesture first");
+    const fields = this.selectionFields();
+    if (!values || typeof values !== "object" || Array.isArray(values) || !Object.keys(values).length)
+      throw new Error("Provide inspector fields and values");
+    const changes = Object.entries(values).map(([key, value]) => {
+      const field = fields.get(key);
+      if (!field) throw new Error("No editable field named " + key);
+      const current = field.get(), next = editorNumber(value, current);
+      if (!Number.isFinite(next) || Math.abs(next) > 100_000) throw new Error("Invalid value for " + key);
+      return { field, current, next };
+    });
+    if (changes.every(({ current, next }) => current === next)) return;
+    for (const { field, current, next } of changes) if (next !== current) field.set(next);
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Change rejected");
+  }
+
+  enter(target: LevelEntry, initialData?: CustomLevelData): void {
+    if (this.active) return;
+    if (!this.closeInspector()) return;
+    this.active = true;
+    this.beginSession(target, initialData);
+    editorStorage.setItem("solProtoEditorTarget", target.id);
     this.playCamera = {
       position: this.camera.position.clone(),
       quaternion: this.camera.quaternion.clone(),
@@ -2550,7 +2742,7 @@ export class Editor {
       this.statusEl.textContent = detail ? `${title} — ${detail}` : title;
       this.statusEl.dataset.error = /FAILED|REJECTED|BAD |LIMIT|TOO LARGE/.test(title) ? "1" : "0";
     }
-    this.hooks.showMsg(title, detail);
+    if (!this.playtest) this.hooks.showMsg(title, detail);
   }
 
   /** Exact in-memory source for editor rebuilds, including uncommitted drags. */
@@ -2653,6 +2845,7 @@ export class Editor {
   }
 
   private rollbackActiveGesture(rebuildPreview = false): boolean {
+    if (this.playtest) return false; // no viewport gestures or level snapshots in play
     const before = JSON.stringify(this.data);
     const hadGesture =
       this.moveDrag !== null ||
@@ -2750,6 +2943,8 @@ export class Editor {
   }
 
   private onPointerCancel = (event?: Event): void => {
+    this.playPick = undefined;
+    if (this.playtest && event?.type === "blur") this.cancelScrub?.();
     if (!this.active || this.releasingCapture) return;
     if (event && "pointerId" in event) {
       const id = (event as PointerEvent).pointerId;
@@ -2951,11 +3146,19 @@ export class Editor {
 
   /** Point the time-of-day dropdown at whatever this.data now says. */
   private syncHistoryButtons(): void {
+    if (this.saveButton) this.saveButton.disabled = !this.pendingEdits;
     if (this.undoButton) this.undoButton.disabled = this.undoStack.length === 0;
     if (this.redoButton) this.redoButton.disabled = this.redoStack.length === 0;
   }
 
   private syncProjectFields(): void {
+    if (this.playtest) {
+      for (const input of this.propsEl.querySelectorAll<HTMLInputElement>("input[data-property]")) {
+        const get = this.numberGetters.get(input);
+        if (get) input.value = String(get());
+      }
+      return;
+    }
     this.environment?.sync();
     for (const input of this.panel?.querySelectorAll<HTMLInputElement>('input[type="number"]') ?? []) {
       const get = this.numberGetters.get(input);
@@ -3061,7 +3264,7 @@ export class Editor {
       index < this.data.components.length && !this.isLockedIdx(index));
     this.resizeIdx = this.sel.length === 1 && this.sel[0] === resizeIdx ? resizeIdx : -1;
     this.selVtxs.clear();
-    this.hooks.resetPreview();
+    if (!this.playtest) this.hooks.resetPreview();
     this.renderLayers();
     this.renderProps();
     this.syncSkySelect();
@@ -3087,9 +3290,52 @@ export class Editor {
     }
   }
 
+  private recordCommit(now: string, coalesce: string): void {
+    const t = performance.now();
+    const chained =
+      coalesce !== "" &&
+      coalesce === this.lastCoalesce &&
+      t - this.lastCommitT < 1000;
+    if (this.lastCommitted && now !== this.lastCommitted && !chained) {
+      this.undoStack.push(this.lastCommitted);
+      if (this.undoStack.length > 100) this.undoStack.shift();
+    }
+    this.redoStack.length = 0; // every real edit forks history, coalesced or not
+    this.trimHistory();
+    this.lastCoalesce = coalesce;
+    this.lastCommitT = t;
+    this.lastCommitted = now;
+    this.syncHistoryButtons();
+  }
+
+  private showPlaytestStatus(): void {
+    this.panel.dataset.editorChanged = this.pendingEdits ? "1" : "0";
+    this.showMessage(this.pendingEdits ? "Changes save on close" : "Click a piece or press R3 to pick");
+  }
+
+  private commitInPlay(coalesce: string): boolean {
+    const i = this.selected;
+    const now = this.hooks.canInspect?.() ? this.playtest!.apply(this.data, i) : null;
+    if (now === null) {
+      this.playtest!.resetField(this.data, i);
+      this.syncProjectFields();
+      this.showMessage("CHANGE REJECTED", "Check the value and resume play");
+      return false;
+    }
+    if (now !== this.lastCommitted) {
+      this.recordCommit(now, coalesce);
+      this.hooks.playtestChanged?.();
+      this.refreshSelectionBox();
+      this.showPlaytestStatus();
+    }
+    this.syncProjectFields();
+    return true;
+  }
+
   // `coalesce`: edits sharing a key within a second merge into ONE undo step
   // (arrow-key nudge bursts, held number spinners)
   private commit(rebuild = true, coalesce = ""): boolean {
+    if (this.playtest) return this.commitInPlay(coalesce);
     // Selection, a handle click with zero travel, panel rendering, and focus
     // changes are not edits. Never normalize, autosave, rebuild, or create a
     // built-in override unless the working JSON actually changed.
@@ -3165,21 +3411,7 @@ export class Editor {
       }
       this.targetName = prepared.entry.name;
     }
-    const t = performance.now();
-    const chained =
-      coalesce !== "" &&
-      coalesce === this.lastCoalesce &&
-      t - this.lastCommitT < 1000;
-    if (this.lastCommitted && now !== this.lastCommitted && !chained) {
-      this.undoStack.push(this.lastCommitted);
-      if (this.undoStack.length > 100) this.undoStack.shift();
-    }
-    this.redoStack.length = 0; // every real edit forks history, coalesced or not
-    this.trimHistory();
-    this.lastCoalesce = coalesce;
-    this.lastCommitT = t;
-    this.lastCommitted = now;
-    this.syncHistoryButtons();
+    this.recordCommit(now, coalesce);
     this.renderLayers();
     this.syncProjectFields();
     if (!persisted || !userLevelStorageHealthy())
@@ -3212,6 +3444,15 @@ export class Editor {
 
   // swap in a history state WITHOUT recording it as a new edit
   private applyState(json: string): boolean {
+    if (this.playtest) {
+      if (!this.hooks.canInspect?.()) return false;
+      const changed = this.playtest.restore(this.data, json);
+      this.lastCommitted = json;
+      this.lastCoalesce = "";
+      this.select(changed);
+      this.showPlaytestStatus();
+      return true;
+    }
     const previousData = this.data;
     this.data = migrateCustomLevel(JSON.parse(json) as CustomLevelData);
     let canonical = JSON.stringify(this.data);
@@ -3284,7 +3525,7 @@ export class Editor {
     this.rollbackActiveGesture(true);
     const prev = this.undoStack[this.undoStack.length - 1];
     if (!prev) return;
-    const current = JSON.stringify(this.data);
+    const current = this.playtest ? this.lastCommitted : JSON.stringify(this.data);
     if (!this.applyState(prev)) return;
     this.undoStack.pop();
     this.redoStack.push(current);
@@ -3297,7 +3538,7 @@ export class Editor {
     this.rollbackActiveGesture(true);
     const next = this.redoStack[this.redoStack.length - 1];
     if (!next) return;
-    const current = JSON.stringify(this.data);
+    const current = this.playtest ? this.lastCommitted : JSON.stringify(this.data);
     if (!this.applyState(next)) return;
     this.redoStack.pop();
     this.undoStack.push(current);
@@ -3685,7 +3926,7 @@ export class Editor {
     this.refreshSelectionBox();
     this.renderProps();
     this.renderLayers(); // outliner rows highlight the live selection
-    if (valid.length > 0) this.setPanelTab("sel"); // reveal the fields you just picked
+    if (!this.playtest && valid.length > 0) this.setPanelTab("sel"); // reveal the fields you just picked
   }
 
   private objectsFor(idx: number): THREE.Object3D[] {
@@ -3715,6 +3956,7 @@ export class Editor {
   }
 
   private boxFor(idx: number): THREE.Box3 | null {
+    if (this.playtest) return this.playtest.box(idx) ?? null;
     const objs = this.objectsFor(idx);
     if (objs.length === 0) return null;
     const box = new THREE.Box3();
@@ -3749,6 +3991,12 @@ export class Editor {
   }
 
   private refreshSelectionBox(): void {
+    if (this.playtest && this.sel.length === 1 && this.selBoxes.length === 1) {
+      // The existing helper can follow a changed transform, including when
+      // the UI is hidden. Avoid disposing and uploading a box for each edit.
+      const box = this.playtest.box(this.selected, this.selBoxes[0].box);
+      if (box) { box.expandByScalar(.15); return; }
+    }
     for (const b of this.selBoxes) this.removeHelper(b);
     this.selBoxes = [];
     for (const idx of this.sel) {
@@ -3761,9 +4009,11 @@ export class Editor {
         box,
         new THREE.Color(primary ? 0x58e08a : 0x2f9a86),
       );
+      if (this.playtest && this.panel.style.display === "none") helper.visible = false;
       this.scene.add(helper);
       this.selBoxes.push(helper);
     }
+    if (this.playtest) return; // a live edit always targets just this piece
     // one blue hull per fully-selected group: the "this moves as a unit" read
     const roots = new Set<number>();
     for (const idx of this.sel) {
@@ -4673,13 +4923,15 @@ export class Editor {
     // next render (the 2nd half of a double-click) would raycast fresh meshes
     // with identity matrices — everything "at the origin" — and mis-pick.
     const root = this.getLevel().pickRoot;
-    root.updateMatrixWorld(true);
+    if (!this.playtest) root.updateMatrixWorld(true);
     const hits = this.raycaster.intersectObjects(root.children, true);
     for (const h of hits) {
+      if (this.playtest && (!h.object.visible || h.object.userData.editorGhost)) continue;
       let o: THREE.Object3D | null = h.object;
       while (o) {
         if (o.userData.editorIdx !== undefined) {
           const idx = o.userData.editorIdx as number;
+          if (this.playtest) return idx;
           // locked layers are click-through: keep walking the deeper hits
           if (this.isLockedIdx(idx)) break;
           return idx;
@@ -5385,6 +5637,8 @@ export class Editor {
   // ---- pointer handlers ----
 
   private onDown = (e: PointerEvent): void => {
+    if (this.playtest && e.button === 0 && e.pointerType !== "touch" && this.hooks.canInspect?.())
+      this.playPick = { x: e.clientX, y: e.clientY, id: e.pointerId };
     if (!this.active) return;
     if (this.cancelScrub) {
       e.preventDefault();
@@ -6132,6 +6386,13 @@ export class Editor {
   };
 
   private onUp = (e: PointerEvent): void => {
+    const pick = this.playPick;
+    this.playPick = undefined;
+    if (this.playtest && pick && pick.id === e.pointerId && this.hooks.canInspect?.() &&
+        Math.hypot(e.clientX - pick.x, e.clientY - pick.y) <= 4) {
+      try { this.selectTarget({ x: e.clientX, y: e.clientY }); }
+      catch (error) { this.showMessage("Pick another piece", (error as Error).message); }
+    }
     if (!this.active) return;
     if (e.pointerType === "touch") {
       const tracked = this.touchPointers.delete(e.pointerId);
@@ -6251,13 +6512,20 @@ export class Editor {
   };
 
   private onKey = (e: KeyboardEvent): void => {
-    if (!this.active) return;
+    if (!this.active && !this.playtest) return;
     const typing =
       (e.target as HTMLElement)?.tagName === "INPUT" ||
       (e.target as HTMLElement)?.tagName === "SELECT" ||
       (e.target as HTMLElement)?.tagName === "TEXTAREA" ||
       (e.target as HTMLElement)?.isContentEditable;
     if (typing) return;
+    if (this.playtest) {
+      if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ" && this.panel.style.display !== "none" && this.hooks.canInspect?.()) {
+        e.preventDefault();
+        if (e.shiftKey) this.redo(); else this.undo();
+      }
+      return;
+    }
     // HOLD SPACE: grabby hand — left-drag pans the canvas (Figma rules)
     if (e.code === "Space") {
       e.preventDefault();
@@ -6418,6 +6686,46 @@ export class Editor {
     this.statusEl.setAttribute("role", "status");
     this.statusEl.setAttribute("aria-live", "polite");
     panel.appendChild(this.statusEl);
+    if (this.hooks.inspectInPlay) {
+      const find = this.findPiece = document.createElement("input");
+      find.type = "search";
+      find.className = "ed-search ed-play-find";
+      find.setAttribute("aria-label", "Find component during play");
+      find.placeholder = "Name, #, here or ahead";
+      const results = document.createElement("datalist");
+      results.id = "ed-nearby";
+      find.setAttribute("list", results.id);
+      const suggest = () => {
+        if (!this.playtest) return;
+        const pieces = this.playtest.nearby(this.data, 12, find.value.trim());
+        results.replaceChildren(...pieces.map(piece => {
+          const option = document.createElement("option");
+          option.value = "#" + piece.index;
+          option.label = (piece.name || piece.type) + " · " + piece.distance + " m";
+          return option;
+        }));
+      };
+      find.addEventListener("focus", suggest);
+      find.addEventListener("input", suggest);
+      find.addEventListener("keydown", event => {
+        if (event.key !== "Enter" || !this.playtest) return;
+        event.preventDefault();
+        const term = find.value.trim().toLowerCase();
+        if (!term) return;
+        const target = term === "here" || term === "ahead" ? term :
+          /^#?\d+$/.test(term) ? Number(term.replace("#", "")) :
+          this.playtest.nearby(this.data, 1, term)[0]?.index ?? -1;
+        try {
+          this.selectTarget(target);
+          find.value = "";
+          find.blur();
+        } catch (error) {
+          this.showMessage("Pick another piece", (error as Error).message);
+          find.select();
+        }
+      });
+      panel.append(find, results);
+    }
     const selPane = h('<div class="ed-pane"></div>');
     const projPane = h('<div class="ed-pane" style="display:none"></div>');
     this.selPane = selPane;
@@ -6900,10 +7208,26 @@ export class Editor {
     const test = h(
       '<button class="ed-btn ed-test">▶ TEST (play it)</button>',
     ) as HTMLButtonElement;
+    this.testButton = test;
     test.addEventListener("click", () => {
+      if (this.playtest) { this.closeInspector(); return; }
       this.hooks.exitToPlay();
       test.blur();
     });
+    if (this.hooks.inspectInPlay) {
+      const save = this.saveButton = h('<button class="ed-btn ed-save-play">Save level</button>') as HTMLButtonElement;
+      save.addEventListener("click", () => { this.saveInspection(); save.blur(); });
+      panel.appendChild(save);
+      const play = this.playButton = h('<button class="ed-btn ed-inspect-play">Inspect during play</button>') as HTMLButtonElement;
+      play.title = "Keep the selection inspector while playing · R3 picks a piece";
+      play.addEventListener("click", () => {
+        const index = this.sel.length === 1 ? this.selected : undefined;
+        this.hooks.exitToPlay();
+        this.hooks.inspectInPlay?.(index);
+        play.blur();
+      });
+      panel.appendChild(play);
+    }
     panel.appendChild(test);
 
     document.body.appendChild(panel);
@@ -7103,7 +7427,7 @@ export class Editor {
   }
 
   private renderLayers(): void {
-    if (!this.layersEl) return;
+    if (this.playtest || !this.layersEl) return;
     this.layersEl.innerHTML = "";
     const groups = this.data.groups ?? [];
     const childGroups = (parent: number | undefined): number[] =>
@@ -7575,17 +7899,25 @@ export class Editor {
     const lab = document.createElement("label");
     lab.textContent = label;
     const input = document.createElement("input");
-    input.type = "number";
+    const key = editorField(label);
+    const enabled = !this.playtest || this.playtest.fields(this.selected).includes(key);
+    input.type = this.playtest ? "text" : "number";
     input.setAttribute("aria-label", label);
+    if (enabled) {
+      input.setAttribute("data-property", key);
+      this.numberSetters?.set(input, set);
+      if (this.playtest) row.dataset.playField = key;
+    } else input.disabled = true;
     this.numberGetters.set(input, get);
     input.step = String(step);
     input.value = String(get());
     input.style.touchAction = "none";
-    input.title = "shift+↑/↓ = ±10 · drag up/down to scrub";
+    input.title = this.playtest ? "Enter a value, ±percent, +=, -=, *= or /= · drag to scrub" : "shift+↑/↓ = ±10 · drag up/down to scrub";
     // read the field, apply it, coalesce bursts into one undo step, resync
     const apply = (commitChange = true, finishingScrub = false): void => {
-      const v = parseFloat(input.value);
-      if (isFinite(v)) {
+      if (!enabled || (this.playtest && !this.propsEl.contains(input))) return;
+      const v = editorNumber(input.value, get());
+      if (Number.isFinite(v) && (!this.playtest || Math.abs(v) <= 100_000)) {
         const next = THREE.MathUtils.clamp(v, -100_000, 100_000);
         if (next !== get()) {
           set(next);
@@ -7597,6 +7929,8 @@ export class Editor {
           this.commit(true, `num:${label}`);
         }
       }
+      if (this.playtest && (!Number.isFinite(v) || Math.abs(v) > 100_000))
+        this.showMessage("BAD VALUE", "Enter a number, ±percent, +=, -=, *= or /=");
       input.value = String(get());
     };
     input.addEventListener("change", () => { if (!scrub?.moved) apply(); });
@@ -7610,11 +7944,12 @@ export class Editor {
         else { input.value = String(get()); input.blur(); }
         return;
       }
-      if (e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      if ((this.playtest || e.shiftKey) && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
         e.preventDefault();
-        const cur = parseFloat(input.value) || 0;
+        const typed = editorNumber(input.value, get());
+        const cur = Number.isFinite(typed) ? typed : get();
         input.value = String(
-          +(cur + (e.key === "ArrowUp" ? 10 : -10)).toFixed(4),
+          +(cur + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : step)).toFixed(4),
         );
         apply();
       }
@@ -7643,7 +7978,7 @@ export class Editor {
         val: parseFloat(input.value) || 0,
         moved: false,
         id: e.pointerId,
-        source: JSON.stringify(this.data),
+        source: this.playtest ? "" : JSON.stringify(this.data),
       };
       this.cancelScrub = cancelThisScrub;
       try {
@@ -7667,7 +8002,7 @@ export class Editor {
       const per = e.shiftKey ? 2 : 0.25; // world units per pixel
       input.value = String(+(scrub.val + dy * per).toFixed(3));
       const now = performance.now();
-      if (now - lastScrub > 60) {
+      if (!this.playtest && now - lastScrub > 60) {
         lastScrub = now;
         apply(false);
       }
@@ -7684,6 +8019,7 @@ export class Editor {
       }
       input.style.cursor = "";
       if (ending.moved) {
+        if (cancel && this.playtest) { input.value = String(get()); return; }
         if (cancel) {
           this.data = migrateCustomLevel(
             JSON.parse(ending.source) as CustomLevelData,
@@ -7703,8 +8039,18 @@ export class Editor {
 
   // properties for the current selection, generated per component type
   private renderProps(): void {
+    this.buildProperties();
+    if (this.playtest) {
+      for (const child of Array.from(this.propsEl.children)) {
+        if (!child.matches(".ed-selhead, [data-play-field]")) child.remove();
+      }
+    }
+  }
+
+  private buildProperties(): void {
+    this.panel.dataset.selection = this.sel.join(",");
     this.panel.dataset.editorTarget = this.targetId;
-    this.panel.dataset.editorChanged = this.changedThisSession ? "1" : "0";
+    this.panel.dataset.editorChanged = (this.playtest ? this.pendingEdits : this.changedThisSession) ? "1" : "0";
     this.panel.dataset.editorComponentCount = String(this.data.components.length);
     this.propsEl.innerHTML = "";
     if (this.sel.length === 0 || !this.data.components[this.selected]) {
@@ -8006,7 +8352,7 @@ export class Editor {
     const head = document.createElement("div");
     head.className = "ed-selhead";
     const inGroup = this.chainOf(this.selected).length > 0;
-    head.textContent = `#${this.selected} · ${c.t}${inGroup ? " · in group" : ""}`;
+    head.textContent = `#${this.selected} · ${c.t}${c.nm ? " · " + c.nm : ""}${inGroup ? " · in group" : ""}`;
     this.propsEl.appendChild(head);
     const num = (
       label: string,
@@ -10134,6 +10480,22 @@ export class Editor {
         border-radius: 10px;
       }
       .ed-panel > * { flex-shrink: 0; }
+      .ed-inspect-play, .ed-save-play { margin-top: 8px; width: 100%; }
+      .ed-panel:not([data-playtest]) :is(.ed-save-play, .ed-play-find) { display: none; }
+      .ed-panel .ed-play-find { margin-bottom: 6px; }
+      .ed-panel[data-playtest] .ed-save-play:enabled { background: #244934; border-color: #4e966b; color: #adffca; }
+      .ed-panel[data-playtest] {
+        --inspector-top: clamp(10px, 100dvh - 570px, 112px);
+        top: var(--inspector-top); right: 36px; left: auto; width: min(228px, 36vw);
+        bottom: auto; height: auto; max-height: calc(100dvh - var(--inspector-top) - 34px);
+        overflow-y: auto;
+      }
+      .ed-panel[data-playtest] :is(.ed-ptabs, .ed-inspect-play, .ed-sect) { display: none; }
+      .ed-panel[data-playtest] > .ed-title::after { content: " · PLAYING"; color: #abbdcf; }
+      .ed-panel[data-playtest] .ed-selhead { overflow-wrap: anywhere; }
+      .ed-panel[data-playtest] .ed-row { min-height: 26px; }
+      .ed-panel[data-playtest] input { min-height: 25px; }
+      .ed-panel[data-playtest] .ed-props:not(:empty)::after { content: "Enter a value, ±%, +=, −=, *= or /="; display: block; font-size: 10px; color: #afc1d6; margin-top: 6px; }
       .ed-panel > .ed-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
       .ed-panel .ed-row > input, .ed-panel .ed-row > select, .ed-select { box-sizing: border-box; min-width: 0; }
       .ed-title { font-weight: bold; letter-spacing: 1px; color: #58e08a; margin-bottom: 8px; }

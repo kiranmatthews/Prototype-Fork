@@ -150,6 +150,20 @@ export class WorldSurfaceBinding {
       }
     }
   }
+  /** Refresh just the edited support and any scenery ray proxy it owns. */
+  refreshMesh(mesh: THREE.Mesh): void {
+    const record = this.bound.get(mesh);
+    if (!record) return;
+    this.rayValid = false;
+    for (const surface of record.surfaces) {
+      this.solids.refresh(surface);
+      const proxy = this.surfaceProxies.get(surface);
+      if (proxy) {
+        proxy.matrix.copy(surface.matrix);
+        proxy.matrixWorld.copy(surface.matrix);
+      }
+    }
+  }
   prepare():void{
     if(this.disposed)return;
     this.rayValid=false;

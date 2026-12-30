@@ -6891,6 +6891,31 @@ export class Level {
     return false;
   }
 
+  private addSurfaceEdges(mesh: THREE.Mesh, component: CustomComponent | undefined, authoredRails: Rail[], moving: boolean) {
+    const boundaries = surfaceBoundaryEdges(mesh);
+    const ridges = component?.ridgeGrinding ? surfaceRidgeEdges(mesh) : [];
+    const eligible = boundaries.map(([a, b]) => this.edgeFollowsTravel(a, b) && !this.edgeUnderGuardrail(a, b));
+    const edges: SurfaceBoundaryEdge[] = [];
+    for (const [rawStart, rawEnd] of [...boundaries.filter((_, i) => eligible[i]), ...ridges]) {
+      const start = rawStart.clone();
+      const end = rawEnd.clone();
+      start.y += 0.05;
+      end.y += 0.05;
+      if (!moving && this.systemicEdgeAlreadyAuthored(start, end, authoredRails)) continue;
+      edges.push([start, end]);
+    }
+    // A curved deck is tessellated into short triangles. Their boundary
+    // segments form one rideable edge, not a separate pop-off every metre.
+    const paths = joinSurfaceBoundaryEdges(edges).map(points => {
+      const rail = new Rail(points, false);
+      this.surfaceEdgeRails.push(rail);
+      authoredRails.push(rail);
+      this.surfaceEdgeOwners.set(rail, mesh);
+      return rail;
+    });
+    return { boundaries, ridges, eligible, paths };
+  }
+
   private buildSystemicSurfaceEdgeRails(): void {
     this.surfaceEdgeRails.length = 0;
     this.surfaceEdgeOwners.clear();
@@ -6929,27 +6954,7 @@ export class Level {
               mesh.userData.vertComp) as CustomComponent | undefined)
           : this.builtFromData?.components[componentIndex];
       if (!this.componentEdgeGrinding(component)) continue;
-      const boundaries = surfaceBoundaryEdges(mesh);
-      const ridges = component?.ridgeGrinding ? surfaceRidgeEdges(mesh) : [];
-      const eligible = boundaries.map(([a, b]) => this.edgeFollowsTravel(a, b) && !this.edgeUnderGuardrail(a, b));
-      const edges: SurfaceBoundaryEdge[] = [];
-      for (const [rawStart, rawEnd] of [...boundaries.filter((_, i) => eligible[i]), ...ridges]) {
-        const start = rawStart.clone();
-        const end = rawEnd.clone();
-        start.y += 0.05;
-        end.y += 0.05;
-        if (!dynamic.has(mesh) && this.systemicEdgeAlreadyAuthored(start, end, authoredRails)) continue;
-        edges.push([start, end]);
-      }
-      // A curved deck is tessellated into short triangles. Their boundary
-      // segments form one rideable edge, not a separate pop-off every metre.
-      const paths = joinSurfaceBoundaryEdges(edges).map(points => {
-        const rail = new Rail(points, false);
-        this.surfaceEdgeRails.push(rail);
-        authoredRails.push(rail);
-        this.surfaceEdgeOwners.set(rail, mesh);
-        return rail;
-      });
+      const { boundaries, ridges, eligible, paths } = this.addSurfaceEdges(mesh, component, authoredRails, dynamic.has(mesh));
       const active = dynamic.get(mesh);
       if (active && (boundaries.length || paths.length)) {
         const inverse = mesh.matrixWorld.clone().invert();
@@ -6989,6 +6994,129 @@ export class Level {
   edgeSupport(rail: Rail): THREE.Mesh | undefined { return this.surfaceEdgeOwners.get(rail); }
   wallSupport(box: THREE.Box3) { return this.worldWallSources.get(box); }
   isSurfaceEdgeRail(rail: Rail): boolean { return this.surfaceEdgeOwners.has(rail); }
+
+  /** The play build has its own migrated copy. Mesh indices refer to that
+   * copy, not to the possibly sparse, frozen entry in the library. */
+  playtestComponent(mesh: THREE.Mesh): Readonly<CustomComponent> | undefined {
+    if (mesh.parent !== this.root || this.builtFromData?.downhill) return;
+    return this.builtFromData?.components[mesh.userData.editorIdx];
+  }
+
+  /** Fast, bounded preview of an existing inspector transform. Save still
+   * goes through the complete authoring and construction checks. */
+  validPlaytestTransform(c: CustomComponent): boolean {
+    const valid = (v: number) => Number.isFinite(v) && Math.abs(v) <= 100_000;
+    if (!c.p.every(valid) || c.s?.some(v => !valid(v) || v < .0001) ||
+        (c.crawlUnder && ((c.s?.[1] ?? 1) <= .25 || (c.yaw ?? 0) % 90 !== 0))) return false;
+    for (const v of [c.yaw, c.rise, c.w, c.len, c.collisionHeight, c.amp, c.speed, c.phase])
+      if (v !== undefined && !valid(v)) return false;
+    if ((c.t === "platform" || c.t === "wall") && !c.pts && (c.yaw ?? 0) % 90 !== 0) {
+      const s = c.s ?? (c.t === "wall" ? [8,4,1] : [8,1,8]);
+      const footprint = rectCorners(s[0], s[2], c.yaw!);
+      if (wallSlabWork(footprint) > 2_000_000 || wallSlabAllocation(footprint) * 4 > 500_000) return false;
+    }
+    return true;
+  }
+
+  /** Update the existing support in place. The player, camera, simulation
+   * clock, checkpoints and unrelated objects remain mounted throughout. */
+  syncPlaytestSurface(mesh: THREE.Mesh, next: CustomComponent): THREE.Matrix4 {
+    const c = this.builtFromData!.components[mesh.userData.editorIdx];
+    const old = mesh.matrixWorld.clone();
+    const yawChanged = c.yaw !== next.yaw;
+    // Keep the owner identity used by walls, solids and clamber queries.
+    c.p = [...next.p];
+    if (next.s) c.s = [...next.s]; else delete c.s;
+    for (const key of ["yaw", "rise", "len", "w", "collisionHeight", "amp", "speed", "phase"] as const) {
+      if (next[key] === undefined) delete c[key]; else c[key] = next[key];
+    }
+    const box = (mesh.geometry as THREE.BoxGeometry).parameters;
+    mesh.position.fromArray(c.p);
+    mesh.rotation.set(0, THREE.MathUtils.degToRad(c.yaw ?? 0), 0, "YXZ");
+    if (c.t === "mesh") {
+      mesh.scale.fromArray(c.s ?? [1, 1, 1]);
+    } else if (c.t === "ramp") {
+      // Same pitched deck and normal offset as ramp(), with yaw applied last.
+      const length = c.len ?? 10, rise = c.rise ?? 4;
+      mesh.rotation.x = Math.atan2(rise, length);
+      mesh.position.y += rise / 2;
+      mesh.position.add(new THREE.Vector3(0, -.5, 0).applyQuaternion(mesh.quaternion));
+      mesh.scale.set((c.w ?? 8) / box.width, 1, Math.hypot(length, rise) / box.depth);
+    } else if (c.t === "mover") {
+      const [w,h,d] = c.s ?? [6,.8,6];
+      mesh.scale.set(w / box.width, h / box.height, d / box.depth);
+      const mover = this.movers[mesh.userData.moverId];
+      mover.base.fromArray(c.p).y -= h / 2;
+      mover.amp = c.amp ?? 4;
+      mover.speed = c.speed ?? .6;
+      mover.phase = c.phase ?? 0;
+      kineticPose(mover.base, mover.axisV, mover.amp, mover.speed, mover.phase, this.time, mover.orbit, mesh.position);
+      mover.lastDelta.set(0, 0, 0);
+    } else {
+      const platform = c.t === "platform";
+      const [w,h,d] = c.s ?? (platform ? [8,1,8] : [8,4,1]);
+      if (c.pts) {
+        mesh.rotation.y = 0;
+        mesh.position.y -= platform ? h / 2 : 0;
+        mesh.scale.y = h / (mesh.geometry as THREE.ExtrudeGeometry).parameters.options.depth!;
+      } else {
+        mesh.position.y += platform ? 0 : h / 2;
+        mesh.scale.set(w / box.width, h / box.height, d / box.depth);
+        if (mesh.userData.wallSpec) mesh.userData.wallSpec = { w, d, h: Math.max(.2, c.collisionHeight ?? h), visH: h };
+      }
+      if (!platform || !c.pts) {
+        const previous = this.walls.filter(b => this.wallSupport(b) === c);
+        const first = this.walls.length;
+        if (c.pts) {
+          this.fillWallSlabs(roundCorners(c.pts, true).map(q => [q.x, q.z]), c.p[0], c.p[2],
+            c.p[1], Math.max(.2, c.collisionHeight ?? h));
+        } else this.addBoxWalls(mesh, c);
+        const changed = this.walls.splice(first);
+        for (const wall of changed) this.worldWallSources.set(wall, c);
+        if (c.crawlUnder && previous.length) {
+          const roof = this.crawlRoofs.indexOf(previous[0]);
+          if (roof >= 0) this.crawlRoofs.splice(roof, 1);
+        }
+        const at = previous.length ? this.walls.indexOf(previous[0]) : this.walls.length;
+        this.walls.splice(at, previous.length);
+        // Large authored polygons can exceed the engine's argument limit.
+        for (let i = 0; i < changed.length; i += 4096)
+          this.walls.splice(at + i, 0, ...changed.slice(i, i + 4096));
+      }
+    }
+    mesh.updateWorldMatrix(true, true);
+    const transform = mesh.matrixWorld.clone().multiply(old.invert());
+    if (c.t === "mover") this.syncSurfaceEdgeRails();
+    else if (yawChanged && mesh.userData.edgeGrinding !== false && this.componentEdgeGrinding(c) &&
+        (this.groundMeshes.includes(mesh) || this.obstacleEdgeMeshes.includes(mesh))) {
+      // Re-evaluate which sides follow the course when a block turns.
+      for (let i = this.surfaceEdgeRails.length - 1; i >= 0; i--) {
+        const rail = this.surfaceEdgeRails[i];
+        if (this.edgeSupport(rail) !== mesh) continue;
+        rail.grindable = false;
+        rail.letsGo = true;
+        this.surfaceEdgeOwners.delete(rail);
+        this.surfaceEdgeRails.splice(i, 1);
+      }
+      this.addSurfaceEdges(mesh, c, [...this.rails, ...this.surfaceEdgeRails], false);
+      this.refreshGrindRailList();
+    } else {
+      for (const rail of this.surfaceEdgeRails) {
+        if (this.edgeSupport(rail) !== mesh) continue;
+        for (const point of rail.points) {
+          point.y -= .05;
+          point.applyMatrix4(transform);
+          point.y += .05;
+        }
+        rail.rebake();
+      }
+    }
+    this.worldSurfaceBinding?.refreshMesh(mesh);
+    if (mesh.userData.solidSides || c.t === "mover") this.meshSideCollisions.refreshMesh(mesh);
+    this.standingSurfaces = null;
+    this.plainBlockBatch?.sync();
+    return transform;
+  }
 
   grindSurfaceEdge(rail: Rail,position=this.playerPos,rider:object=rail): void {
     this.ropeBridges.pressEdge(rail,position,rider);
@@ -9351,44 +9479,7 @@ export class Level {
             if(!c.slip&&(c.tex==='coast-timber'||c.tex==='bridge-timber'))dressCarlisleTimberDeck(mesh,c,c.tex==='bridge-timber');
             this.root.add(mesh);
             this.groundMeshes.push(mesh);
-            // SIDE COLLISION: without it you clip into a thick platform's
-            // face, and from inside the box the ground raycast sees only
-            // backfaces — you fall through the map. The collider's top is
-            // tucked UNDER the walk surface (wall pushes are XZ-only and the
-            // boxes are boundary-inclusive, so a full-height box would shove
-            // anyone standing on top). Axis-aligned yaws only — the collision
-            // engine is AABB; free-spun platforms stay raycast-only.
-            const yawQ = (((c.yaw ?? 0) % 360) + 360) % 360;
-            {
-              const top = c.p[1] + s[1] / 2 - 0.25;
-              const bottom = c.p[1] - s[1] / 2;
-              if (top > bottom && !c.bridgeSpan) {
-                if (yawQ % 90 === 0) {
-                  const swapped = yawQ % 180 !== 0;
-                  const w = swapped ? s[2] : s[0];
-                  const d = swapped ? s[0] : s[2];
-                  const wall = new THREE.Box3().setFromCenterAndSize(
-                    new THREE.Vector3(c.p[0], (top + bottom) / 2, c.p[2]),
-                    new THREE.Vector3(w, top - bottom, d),
-                  );
-                  this.walls.push(wall);
-                  if (c.crawlUnder) {
-                    mesh.userData.crawlUnder = true;
-                    this.crawlRoofs.push(wall);
-                  }
-                } else {
-                  // free-spun: fill the rotated footprint with slabs (slight
-                  // inset — the walk surface must win at the rim)
-                  this.fillWallSlabs(
-                    rectCorners(s[0] * 0.96, s[2] * 0.96, yawQ),
-                    c.p[0],
-                    c.p[2],
-                    bottom,
-                    top - bottom,
-                  );
-                }
-              }
-            }
+            this.addBoxWalls(mesh, c);
           } else if (c.t === "rock") {
             // Low-poly boulder: a seeded, jittered dodecahedron squeezed into
             // the s-box. Walkable via the ground raycast; sides push like a
@@ -9502,37 +9593,10 @@ export class Level {
             const yawRad = THREE.MathUtils.degToRad(yawQ);
             // one collider recipe for every wall flavor: exact box when the
             // yaw is axis-aligned, rotated-footprint slabs otherwise
-            const wallCollider = (): void => {
-              if (yawQ % 90 === 0) {
-                const swapped = yawQ % 180 !== 0;
-                this.walls.push(
-                  new THREE.Box3().setFromCenterAndSize(
-                    new THREE.Vector3(
-                      c.p[0],
-                      c.p[1] + collisionHeight / 2,
-                      c.p[2],
-                    ),
-                    new THREE.Vector3(
-                      swapped ? s[2] : s[0],
-                      collisionHeight,
-                      swapped ? s[0] : s[2],
-                    ),
-                  ),
-                );
-              } else {
-                this.fillWallSlabs(
-                  rectCorners(s[0], s[2], yawQ),
-                  c.p[0],
-                  c.p[2],
-                  c.p[1],
-                  collisionHeight,
-                );
-              }
-            };
             if (c.invisible) {
               // collider only + an editor-mode ghost so it stays selectable
               const wallBefore = this.walls.length;
-              wallCollider();
+              this.addBoxWalls(null, c);
               for (let wi = wallBefore; wi < this.walls.length; wi++) this.invisibleWalls.add(this.walls[wi]);
               const ghost = new THREE.Mesh(
                 new THREE.BoxGeometry(s[0], s[1], s[2]),
@@ -9569,7 +9633,7 @@ export class Level {
               mesh.rotation.y = yawRad;
               this.root.add(mesh);
               this.obstacleEdgeMeshes.push(mesh);
-              wallCollider();
+              this.addBoxWalls(null, c);
             } else {
               // axis-aligned default texture path; 90/270 swaps footprint
               const swapped = yawQ % 180 !== 0;
@@ -10787,6 +10851,32 @@ export class Level {
         return zn;
     }
     return null;
+  }
+
+  /** Native side collision for an authored rectangular block. A platform's
+   * side stops below its walk surface. Free-spun footprints use inset slabs. */
+  private addBoxWalls(mesh: THREE.Mesh | null, c: CustomComponent): void {
+    const platform = c.t === "platform";
+    const [width, height, depth] = c.s ?? (platform ? [8, 1, 8] : [8, 4, 1]);
+    const bottom = c.p[1] - (platform ? height / 2 : 0);
+    const side = platform ? height - .25 : Math.max(.2, c.collisionHeight ?? height);
+    if (side <= 0 || (platform && c.bridgeSpan)) return;
+    const yaw = THREE.MathUtils.euclideanModulo(c.yaw ?? 0, 360);
+    if (yaw % 90 !== 0) {
+      const inset = platform ? .96 : 1;
+      this.fillWallSlabs(rectCorners(width * inset, depth * inset, yaw), c.p[0], c.p[2], bottom, side);
+      return;
+    }
+    const swapped = yaw % 180 !== 0;
+    const wall = new THREE.Box3().setFromCenterAndSize(
+      new THREE.Vector3(c.p[0], bottom + side / 2, c.p[2]),
+      new THREE.Vector3(swapped ? depth : width, side, swapped ? width : depth),
+    );
+    this.walls.push(wall);
+    if (platform && mesh && c.crawlUnder) {
+      mesh.userData.crawlUnder = true;
+      this.crawlRoofs.push(wall);
+    }
   }
 
   // Cover the whole footprint with bounded scanline slabs. Rows stop at every

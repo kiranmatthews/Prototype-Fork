@@ -23188,3 +23188,26 @@ level, rotated a bridge, undid and redid the change, played it and reloaded
 the saved rotation without console errors. The editor transaction and input
 validation checks passed. The [known boss import limit](EDITOR_ROUNDTRIP.md#choosing-a-regression-check)
 is unchanged.
+
+## 2026-12-30 — Edit a course while riding it
+
+**Prompt to playable took about 37 minutes**, from 21:09 UTC to the first
+controller jump with the existing selection inspector and page API at 21:46 UTC.
+
+R3 picks a support or landing during a playtest. The selection stays on that
+piece while the rider moves. Skydive can use the same numeric fields through
+the [page API](EDITOR_PLAYTEST.md). A change updates the mounted surface,
+collision and grind edges in place. The full validation and browser library
+write run on save or close. Boss levels, the tutorial and cutscenes stay
+outside the live controls. No level source or movement tuning changed.
+
+**Playtest.** In the production build, Chromium ran at MAX/native, 1280 × 720,
+with a simulated standard gamepad. On an imported user level the rider moved
+and jumped while a focused inspector field and a two-field API call changed
+the landing. The call took 1.1 ms. The rider stayed on the platform when it
+moved and jumped again with the tools hidden. Undo, redo and saving kept the
+same level and rider. A bad import left the draft intact. Checkpoint respawn,
+finishing and reloading the saved level passed with a clean console.
+
+On Treehouse Trail, changing a mesh took 5.6 ms in one browser run. The
+explicit full-course save took about 3.2 seconds on that run.

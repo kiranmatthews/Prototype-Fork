@@ -310,6 +310,8 @@ export class UI {
   onToggleUnlockAllLevels: (() => void) | null = null;
   // level-list verbs (main.ts wires these)
   onLevelEdit: ((id: string) => void) | null = null;
+  onInspectInPlay: (() => void) | null = null;
+  canInspectInPlay?: () => boolean;
   onLevelNew: (() => void) | null = null;
   onLevelImport: ((text: string, filename: string) => void) | null = null;
   // fired when a side tab (MENU / TUNER) is clicked, BEFORE the panel
@@ -396,6 +398,15 @@ export class UI {
     const levelRow = div("hud-levelrow");
     statsWrap.appendChild(levelRow);
     this.levelRowEl = levelRow;
+    const inspect = document.createElement("button");
+    inspect.className = "hud-levelbtn hud-leveledit";
+    inspect.textContent = "INSPECT DURING PLAY · R3";
+    inspect.title = "Edit the current selection while the game keeps running";
+    inspect.addEventListener("click", () => {
+      this.onInspectInPlay?.();
+      inspect.blur();
+    });
+    statsWrap.insertBefore(inspect, levelRow);
 
     // NEW / IMPORT sit under the list: the two ways a row gets added by hand.
     const actions = div("hud-levelactions");
@@ -607,6 +618,7 @@ export class UI {
         const kind=this.enemyLabHud?.currentLesson;
         if(kind)this.selectEnemyLesson(kind);
         this.onSideTab?.('left');
+        inspect.hidden = !this.canInspectInPlay?.();
       }),
       right: new DebugSidePanelGroup('right', 'tuner', () => this.onSideTab?.('right')),
     };
@@ -1070,7 +1082,8 @@ export class UI {
     this.sideGroups.right.open(id);
   }
 
-  closeDebugPanels(): void {
+  closeDebugPanels(includeMenu = false): void {
+    if (includeMenu) this.sideGroups.left.close();
     this.sideGroups.right.close();
   }
 
@@ -1848,6 +1861,7 @@ export class UI {
     this.levelRows.clear();
     debugLevelMenu(levelList()).forEach((entry) => {
       const item = div("hud-levelitem");
+      item.dataset.levelId = entry.id;
       const play = document.createElement("button");
       play.className = "hud-levelbtn hud-levelplay";
       const name = entry.name;
@@ -1862,6 +1876,7 @@ export class UI {
       edit.className = "hud-levelbtn hud-leveledit hud-leveleditbtn";
       edit.textContent = "✎";
       edit.title = `edit ${entry.name}`;
+      edit.setAttribute("aria-label", edit.title);
       edit.addEventListener("click", () => {
         if (this.onLevelEdit) this.onLevelEdit(entry.id);
         edit.blur();

@@ -28135,6 +28135,52 @@ export class Player {
     return wrist;
   }
 
+  private carryLedge(delta: THREE.Vector3): void {
+    this.pos.add(delta);
+    this.prevPos.add(delta);
+    this.ledgeAnchor.add(delta);
+    this.ledgeLanding.add(delta);
+    this.ledgeFrom.add(delta);
+    this.ledgeClimbFrom.add(delta);
+    this.ledgeClimbTo.add(delta);
+    this.ledgeHands.carry(delta);
+    this.ledgeVisualCentre?.add(delta);
+    this.ledgeLip += delta.y;
+  }
+
+  /** Read the support actually in use, including a grind or a handhold.
+   * A stationary lip has no mover ID, so probe its validated landing point. */
+  playtestSupport(level: Level): THREE.Object3D | undefined {
+    if (this.state === 'grind' && this.grindRail) return level.edgeSupport(this.grindRail);
+    if (this.state === 'hang' && this.ledgePhase !== 'vert') {
+      const origin = this.ledgeLanding.clone();
+      origin.y += .1;
+      return level.raycastGround(new THREE.Raycaster(origin, LEDGE_DOWN, 0, .2))[0]?.object;
+    }
+    return this.grounded ? this.groundHit?.mesh : undefined;
+  }
+
+  /** A live height edit is a displacement, never a launch or a respawn. */
+  carryPlaytestSupport(transform: THREE.Matrix4): void {
+    const contact = this.state === 'hang' ? this.ledgeLanding : this.pos;
+    const delta = contact.clone().applyMatrix4(transform).sub(contact);
+    if (this.state === 'hang') {
+      this.carryLedge(delta);
+      this.ledgeNormal.transformDirection(transform);
+    } else {
+      this.pos.add(delta);
+      this.prevPos.add(delta);
+      if (this.state === 'grind' && this.grindRail) {
+        this.grindT = this.grindRail.closest(this.pos).t;
+      } else if (this.grounded && this.groundHit) {
+        this.groundHit.y += delta.y;
+        this.groundHit.normal.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(transform));
+        this.rideNormal.copy(this.groundHit.normal);
+      }
+    }
+    this.collapseRenderInterpolation();
+  }
+
   // Hanging off a ledge. The hang owns the whole step (no physics/collide).
   // GRIP phase: X or a dominant stick push TOWARD the landing requests the
   // CLAMBER; holding AWAY for a beat lets go (hop down — no button needed); the
@@ -28168,17 +28214,7 @@ export class Player {
           if (rl > 1e-6) this.ledgeNormal.set(rx / rl, 0, rz / rl);
         }
       } else if (carry && carry.delta.lengthSq() > 0) {
-        const delta = carry.delta;
-        this.pos.add(delta);
-        this.prevPos.add(delta);
-        this.ledgeAnchor.add(delta);
-        this.ledgeLanding.add(delta);
-        this.ledgeFrom.add(delta);
-        this.ledgeClimbFrom.add(delta);
-        this.ledgeClimbTo.add(delta);
-        this.ledgeHands.carry(delta);
-        this.ledgeVisualCentre?.add(delta);
-        this.ledgeLip += delta.y;
+        this.carryLedge(carry.delta);
       }
     }
     // A FALLING CRUMBLE PAD carries the hanging body through its warning shake
@@ -28192,17 +28228,7 @@ export class Player {
         return;
       }
       if (carry.delta.lengthSq() > 0) {
-        const delta = carry.delta;
-        this.pos.add(delta);
-        this.prevPos.add(delta);
-        this.ledgeAnchor.add(delta);
-        this.ledgeLanding.add(delta);
-        this.ledgeFrom.add(delta);
-        this.ledgeClimbFrom.add(delta);
-        this.ledgeClimbTo.add(delta);
-        this.ledgeHands.carry(delta);
-        this.ledgeVisualCentre?.add(delta);
-        this.ledgeLip += delta.y;
+        this.carryLedge(carry.delta);
       }
       this.ledgeCrumbleVy = carry.delta.y / Math.max(dt, 1e-6);
       crumbleFalling = carry.state === 'fall';

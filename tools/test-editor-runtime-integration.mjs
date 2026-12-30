@@ -22,7 +22,8 @@ const hooksDeclaration = ast.statements.flatMap(node => ts.isVariableStatement(n
   .find(node => node.name.getText(ast) === "editorHooks");
 assert.ok(hooksDeclaration && ts.isObjectLiteralExpression(hooksDeclaration.initializer));
 const editorHooks = hooksDeclaration.initializer;
-const code = ts.transpileModule([...["rebuildLevel", "closeEditorToPlay", "syncCompetitionLevel", "setEditorView", "updateSceneryForCurrentView"].map(fn),
+const code = ts.transpileModule([...["rebuildLevel", "closeEditorToPlay", "syncCompetitionLevel", "setEditorView", "updateSceneryForCurrentView",
+  "inspectorCourse", "canInspectInPlay"].map(fn),
   `globalThis.editorHooks = ${editorHooks.getText(ast)};`].join("\n"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
@@ -145,6 +146,21 @@ try {
   api.Level.prototype.updateSceneryView.call(streamed, scenery.camera, true);
   assert.equal(assetViews.at(-1)[1], 12000, "the clear editor lens still culled scenery at play fog distance"); checks++;
 
+  const play = {
+    level: {}, current: { id: "playtest-fixture" }, FIRST_LEVEL_ID: "shore-thing",
+    editor: { active: false }, player: { state: "air" }, replayer: { active: false }, gameFlow: { blocksGameplay: false },
+    paused: false, characterLab: null, animationStudio: null, stormCutscene: null, stormCutsceneOpening: false,
+    bonusSession: null, bonusDeparture: null, bonusArrival: null,
+  };
+  runInNewContext(code, play);
+  assert.equal(play.editorHooks.canInspect(), true, "airborne edits must remain available");
+  for (const override of [{level:{isBossLevel:true}}, {level:{boss:{}}}, {level:{gentle:true}}, {current:{id:"shore-thing"}},
+    {stormCutscene:{}}, {stormCutsceneOpening:true}, {gameFlow:{blocksGameplay:true}}, {paused:true}, {replayer:{active:true}},
+    {level:{isCampaignMap:true}}, {editor:{active:true}}, {player:{state:"dead"}}, {player:{state:"finished"}}]) {
+    const blocked = { ...play, ...override };
+    runInNewContext(code, blocked);
+    assert.equal(blocked.editorHooks.canInspect(), false, JSON.stringify(override)); checks++;
+  }
   for (const context of contexts) context.level.dispose();
   api.setEditorBuild(false);
   console.log(`Editor runtime integration: ${checks} competition, no-op, storage-refusal and scenery-view transitions passed.`);

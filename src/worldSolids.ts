@@ -145,14 +145,29 @@ export class WorldSolids {
   }
   remove(surface:SolidSurface):void{
     if(!this.surfaces.delete(surface))return;
-    for(const key of surface.keys){const cell=this.cells.get(key);cell?.delete(surface);if(!cell?.size)this.cells.delete(key);}
-    this.large.delete(surface);this.moving.delete(surface);
+    this.unindex(surface);this.moving.delete(surface);
     const cached=this.trees.get(surface.geometry);if(cached&&!--cached.refs)this.trees.delete(surface.geometry);
   }
   makeDynamic(surface:SolidSurface):void{
     if(surface.dynamic)return;
+    this.unindex(surface);surface.dynamic=true;this.moving.add(surface);
+  }
+  private unindex(surface:SolidSurface):void{
     for(const key of surface.keys){const cell=this.cells.get(key);cell?.delete(surface);if(!cell?.size)this.cells.delete(key);}
-    surface.keys.length=0;this.large.delete(surface);surface.dynamic=true;this.moving.add(surface);
+    surface.keys.length=0;this.large.delete(surface);surface.global=false;
+  }
+  /** An authoring change is instantaneous. Keep the same contact and local
+   * BVH, with no swept motion from the old position or per-tick work. */
+  refresh(surface: SolidSurface): void {
+    this.readMatrix(surface);
+    const a = surface.previousBounds, b = surface.bounds;
+    if (!surface.dynamic && (a.min.x !== b.min.x || a.max.x !== b.max.x ||
+        a.min.z !== b.min.z || a.max.z !== b.max.z)) {
+      this.unindex(surface);
+      this.index(surface);
+    }
+    surface.previous.copy(surface.matrix);
+    surface.previousBounds.copy(surface.bounds);
   }
   resetMotion():void{for(const surface of this.moving){this.readMatrix(surface);surface.previous.copy(surface.matrix);surface.previousBounds.copy(surface.bounds);}}
   private readMatrix(surface:SolidSurface):void{

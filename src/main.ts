@@ -164,6 +164,7 @@ import { GrindSparks } from "./grindSparks";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
+import type { EditorTarget, EditorValues } from "./editorPlaytest";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { puffs, PUFF_PRESETS } from "./puffs";
 import { swirls } from "./swirls";
@@ -2179,6 +2180,7 @@ function switchLevel(
   // than taking the whole game down on entry.name.toUpperCase().
   const campaignTarget = campaignLevelById(id);
   if (campaignTarget?.inactive) return false;
+  if (editor.inspectingPlaytest && !editor.closeInspector()) return false;
   const entry =
     findLevel(id) ??
     (campaignTarget?.fallbackLevelId
@@ -2737,14 +2739,14 @@ function showCampaignResults(): void {
 function showTimeTrialResults(time: number): void {
   player.bankFlyingFruit();
   // A greybox copy is not a course of its own: its time is shown and then dropped.
-  const { list: bestTimes } = isGreyboxLevel(current.id) ? { list: [time] } : recordTT(current.id, time);
+  const { list: bestTimes } = isGreyboxLevel(current.id) || editedPlaytests.has(level) ? { list: [time] } : recordTT(current.id, time);
   const savedBest = campaign.levelProgress(current.id)?.bestTime;
   if (savedBest != null && !bestTimes.includes(savedBest)) bestTimes.push(savedBest);
   const definition = campaignLevelById(current.id);
   const relicTarget = level.relicTime;
   const medalTimes = { ...(level.medalTimes ?? defaultMedalTimes(relicTarget)) };
   const medal = medalForTime(time, medalTimes);
-  campaign.commitTimeTrial(current.id, {
+  if (!editedPlaytests.has(level)) campaign.commitTimeTrial(current.id, {
     time,
     medal,
   });
@@ -3423,13 +3425,22 @@ let editorExitAlreadyBuilt = false;
 // The level editor (about ten thousand lines and two thousand page elements)
 // loads the first time it is opened, not with the game. `editor` stands in
 // for it until then: closed, unchanged, and every call a no-op.
+const editedPlaytests = new WeakSet<Level>();
 const editorHooks: ConstructorParameters<typeof Editor>[4] = {
+    canInspectCourse: () => inspectorCourse() && !!current.data,
+    canInspect: () => canInspectInPlay(),
+    playtestChanged: () => editedPlaytests.add(level),
+    inspectInPlay: index => showInspector(index),
     preflight: prepared => preflightEditorWorking(prepared),
     rebuild: (committed = false) =>
       committed ? rebuildLevel() : rebuildEditorPreview(),
     resetPreview: () => restoreEditorProxyBaseline(),
     // The editor renamed / duplicated / deleted a level: the menu is stale.
     levelsChanged: (goTo?: string) => {
+      if (editor.inspectingPlaytest) {
+        current = findLevel(current.id) ?? current;
+        return;
+      }
       if (goTo && goTo !== current.id) {
         if (editor.targetId === goTo) {
           current = findLevel(goTo) ?? current;
@@ -3479,6 +3490,14 @@ function loadEditor(): Promise<Editor> {
 }
 const editor = {
   get active(): boolean { return loadedEditor?.active ?? false; },
+  get inspectingPlaytest(): boolean { return loadedEditor?.inspectingPlaytest ?? false; },
+  closeInspector(): boolean {
+    const closed = loadedEditor?.closeInspector() ?? true;
+    // A failed save must leave the validation message and undo within reach,
+    // even if the last edit was made through the API with the tools hidden.
+    if (!closed && !gameFlow.developerChromeVisible) gameFlow.showDeveloperTools();
+    return closed;
+  },
   get changedThisSession(): boolean { return loadedEditor?.changedThisSession ?? false; },
   get targetId(): string { return loadedEditor?.targetId ?? DEFAULT_LEVEL_ID; },
   syncPlayAspect(aspect: number): void { loadedEditor?.syncPlayAspect(aspect); },
@@ -3489,6 +3508,87 @@ const editor = {
   openToolSection(section: string): void { loadedEditor?.openToolSection(section); },
   update(): void { loadedEditor?.update(); },
 };
+/** A playtest uses the same Editor and the same property controls. No camera
+ * ownership, preview level, paused frame or controller-input interception. */
+function inspectorCourse(): boolean {
+  return !level.isBossLevel && !level.boss && !level.gentle && current.id !== FIRST_LEVEL_ID &&
+    !stormCutscene && !stormCutsceneOpening && !level.isCampaignMap && current.id !== "warproom";
+}
+
+function canInspectInPlay(): boolean {
+  return !editor.active && !paused && !gameFlow.blocksGameplay && !replayer.active &&
+    !characterLab && !animationStudio && inspectorCourse() && !bonusSession && !bonusDeparture && !bonusArrival &&
+    player.state !== "dead" && player.state !== "gameover" && player.state !== "finished";
+}
+
+async function inspector(reveal = false): Promise<Editor> {
+  if (!inspectorCourse()) throw new Error("Select an ordinary course to use the inspector");
+  const started = level;
+  const instance = await loadEditor();
+  if (level !== started || !inspectorCourse()) throw new Error("The course changed while opening the inspector");
+  if (instance.active) return instance;
+  if (!canInspectInPlay()) throw new Error("Resume a playable course before editing");
+  if (instance.playtestLevel && instance.playtestLevel !== level && !instance.closeInspector())
+    throw new Error("The previous inspection has unsaved changes");
+  instance.inspectInPlay(current, player);
+  // An API call can run with the HUD hidden. Only an explicit request for
+  // controls should put menus back over a controller player's view.
+  if (reveal) {
+    ui.closeDebugPanels(true);
+    if (!gameFlow.developerChromeVisible) gameFlow.showDeveloperTools();
+  }
+  instance.updateInspector(gameFlow.developerChromeVisible);
+  return instance;
+}
+
+function showInspector(index?: number): void {
+  void inspector(true).then(instance => {
+    if (!instance.active) instance.selectTarget(index, true);
+  }).catch(error => {
+    if (loadedEditor?.inspectingPlaytest) loadedEditor.showMessage("Pick another piece", error.message);
+    else ui.showDebugMessage("editor", "INSPECTOR", error.message, 2200);
+  });
+}
+
+// Page-local, Promise-based interface for Skydive and other browser clients.
+// All writes go through the existing inspector's setters and commit pipeline.
+const editorApi = {
+  async inspect(target?: EditorTarget, reveal = false) {
+    const instance = await inspector(reveal);
+    instance.selectTarget(target);
+    return instance.inspectSelection();
+  },
+  async nearby(search = "", limit = 12) {
+    const instance = await inspector();
+    return { level: instance.targetId, pieces: instance.nearby(limit, search) };
+  },
+  async edit(values: EditorValues, target: EditorTarget = "selected", expectedLevel?: string) {
+    const instance = await inspector();
+    if (expectedLevel !== undefined && expectedLevel !== instance.targetId) throw new Error("Course changed");
+    instance.selectTarget(target);
+    instance.editSelection(values);
+    return instance.inspectSelection();
+  },
+  async undo() {
+    const instance = await inspector();
+    instance.undo();
+    return instance.inspectSelection();
+  },
+  async redo() {
+    const instance = await inspector();
+    instance.redo();
+    return instance.inspectSelection();
+  },
+  async save() {
+    const instance = await inspector();
+    if (!instance.saveInspection()) throw new Error("Save rejected, changes remain available in the inspector");
+    return instance.inspectSelection();
+  },
+  close() { return editor.closeInspector(); },
+};
+ui.onInspectInPlay = showInspector;
+ui.canInspectInPlay = () => canInspectInPlay() && !!current.data;
+
 /** Run an editor action once the editor has loaded (at once after the first time). */
 function whenEditorLoaded(action: () => void): void {
   if (loadedEditor) { action(); return; }
@@ -3807,7 +3907,11 @@ async function openLinkedTool(): Promise<void> {
     case "fieldstudio": await openFieldStudioTool(); break;
     case "tuning": ui.openToolPanel("right", section); break;
     case "menu": ui.openToolPanel("left"); break;
-    case "editor": await loadEditor(); openEditor(); editor.openToolSection(section); break;
+    case "editor":
+      await loadEditor();
+      if (section === "playtest") showInspector();
+      else { openEditor(); editor.openToolSection(section); }
+      break;
     case "crt": crtGuestPanel.open(); break;
     case "render": renderQualityPanel?.setOpen(true); break;
     case "board": skateboardPanel.setOpen(true); break;
@@ -3829,7 +3933,7 @@ function openEditor(
     paused ? ui.captureMessage() : null,
 ): void {
   if (!loadedEditor) { whenEditorLoaded(() => openEditor(target, initialData, preservedMessage)); return; }
-  if (editor.active) return;
+  if (editor.active || !editor.closeInspector()) return;
   const entry = findLevel(target);
   if (!entry) return;
   if (!entry.data && !initialData) {
@@ -3990,6 +4094,10 @@ function exportReplay(): ReplayFile {
   return recorder.export();
 }
 function saveReplay(): void {
+  if (editedPlaytests.has(level)) {
+    ui.showDebugMessage("replay", "LEVEL CHANGED", "save and re-enter this course for a fresh input take", 2400);
+    return;
+  }
   const data = exportReplay();
   const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
   const a = document.createElement("a");
@@ -5128,6 +5236,8 @@ function advanceFrame(nowMs: number): void {
     !gameFlow.blocksGameplay && !loadingVortex.active && !bonusArrival &&
     player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished';
   if (!replayAvailable) stormReplayHint?.update(0, null, player.pos, false);
+  if (loadedEditor?.inspectingPlaytest && (loadingVortex.active || stormCutscene || stormCutsceneOpening || characterLab || animationStudio))
+    loadedEditor.updateInspector(false);
   // The worker owns loading pixels even while this thread parses assets or
   // warms the destination. Avoid rendering a second hidden vortex/CRT graph.
   if (loadingVortex.active && gameFlow.loadingPhase !== 'reveal') {
@@ -5174,6 +5284,8 @@ function advanceFrame(nowMs: number): void {
     }
   }
   gameFlow.update(nowMs);
+  if (input.liveEditPressed && (playtestRequested || gameFlow.developerChromeVisible) && canInspectInPlay()) showInspector();
+  if (loadedEditor?.inspectingPlaytest) loadedEditor.updateInspector(canInspectInPlay() && gameFlow.developerChromeVisible);
   if (!level.boss || editor.active) bossUI.render(level.boss, true, 0);
   // (a take plays back without him: it already holds whatever he pressed)
   coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
@@ -5704,7 +5816,7 @@ requestAnimationFrame(frame);
   frameStats,
   // The real editor once opened; until then its closed stand-in.
   get editor() { return loadedEditor ?? editor; },
-  openEditor,
+  openEditor, editorApi,
   ui, // debug: drive menu/sync controls from the console/harness
   campaign,
   gameFlow,

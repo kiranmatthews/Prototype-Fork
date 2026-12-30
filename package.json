@@ -104,6 +104,8 @@
     "check:crate-jump": "node tools/test-crate-jump-parity.mjs && node tools/test-crate-fast-landing.mjs && node tools/test-crate-headbutt-under.mjs",
     "check:nst-port": "python3 -B tools/test_iga_igz_layout.py",
     "check:editor-roundtrip": "node tools/validate-editor-roundtrip.mjs && node tools/test-level-library-storage.mjs",
+    "check:editor-playtest": "node tools/test-editor-playtest.mjs",
+    "check:editor-playtest-browser": "node tools/test-editor-playtest-browser.mjs",
     "check:interpolation": "node tools/validate-render-interpolation.mjs",
     "check:replay-wipeout": "node tools/test-wipeout-replay-browser.mjs",
     "check:animation": "node tools/test-animation-suite.mjs && node tools/test-animation-ik.mjs && node tools/test-character-animation-runtime.mjs && node tools/test-procedural-leg-rig.mjs && node tools/test-jump-arms.mjs && node tools/test-skate-charge-ollie.mjs && node tools/test-character-elasticity.mjs && node tools/test-skate-solve-parity.mjs",

@@ -1,5 +1,9 @@
 # Level-editor round-trip contract
 
+The pencil opens the full level editor. [Inspect during play](EDITOR_PLAYTEST.md)
+uses the same selection fields while the simulation continues. The rules below
+cover the full editor.
+
 Opening the level editor is transactional. Until source data actually changes:
 
 - the live `Level` object remains in the scene;

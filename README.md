@@ -19,6 +19,7 @@ export and migration.
 - [BONE MAN crystal placement rules](docs/CRYSTAL_DESIGN_BIBLE.md) cover the landmark, approach, camera, retries and pickup.
 - [Unity-backport level primitives](docs/UNITY_BACKPORT_PRIMITIVES.md)
 - [Level-editor round-trip contract](docs/EDITOR_ROUNDTRIP.md)
+- [Editing while playing with a controller and the Skydive browser API](docs/EDITOR_PLAYTEST.md)
 - [Park kit](docs/PARK_KIT.md): sculpted skateparks from code, in a toon look of their own. The grey boxes of the [Motu Beach Invitational](docs/MOTU_BEACH_PARK.md) and of the [Deadwater Cup](docs/DEADWATER_CUP_PARK.md) are built with it.
 - [Universal ground-query acceleration](docs/GROUND_QUERY_ACCELERATION.md)
 - [Unity Surf Cruiser skateboard + shape lab port](docs/UNITY_SKATEBOARD_WEB_PORT.md)
@@ -67,6 +68,11 @@ and map checks. The [workflow](.github/workflows/deploy.yml) runs
 Character assets use Tripo or Meshy as directed by the brief or available for the task. Keep provider credentials and private working exports outside the published browser bundle.
 
 ## Labs, tuning and configuration
+
+To [edit during a playtest](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=wallplant-lab&tool=editor&section=playtest),
+press **R3** to pick a piece. The level editor's selection fields stay available
+while the controller drives the rider. **M** hides the tools. Skydive can also use
+the [in-page editor API](docs/EDITOR_PLAYTEST.md) with the tools hidden.
 
 Press **M** to show or hide the debug tabs, including during startup and level
 transitions. Open **MENU** to pick a level. If you select several destinations

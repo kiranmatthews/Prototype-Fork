@@ -68,6 +68,9 @@ export class Input {
   mapDirectionY = 0;
 
   gamepadName = 'no controller';
+  /** R3 is a presentation shortcut, read once per render poll, outside the simulation and replays. */
+  liveEditPressed = false;
+  private prevLiveEdit = false;
 
   // Pad routing is by CLAIMED SLOT, never by hardcoded slot number: one
   // physical DualShock connected over USB while still paired via Bluetooth
@@ -204,6 +207,9 @@ export class Input {
     let touchJumpCancelled = false;
 
     const pad = this.pollGamepad();
+    const liveEdit = !solo && pad?.buttons[11]?.pressed === true;
+    this.liveEditPressed = liveEdit && !this.prevLiveEdit;
+    this.prevLiveEdit = liveEdit;
     if (pad?.buttons.some(b => b.pressed) || Math.hypot(pad?.axes[0] ?? 0, pad?.axes[1] ?? 0) > .5 || this.touch?.inUse) this.typing = false;
     if (!this.padOnly) inputPrompts.update(pad, this.touch?.enabled ?? false, this.typing);
     if (pad) {
