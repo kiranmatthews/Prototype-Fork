@@ -200,5 +200,10 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
     for (const [a, b] of [PLACE.paddy, PLACE.dyke]) for (let s = a + 4; s < b - 2; s += roll(8, 14)) { plant(roll() < .55 ? 'groveareca' : 'grovecoconut', 2, side, s, roll(9, 15), 1, 11, { y: r2(floorAt(s) - (a === PLACE.dyke[0] ? 1.9 : .3)) }); }
   }
   for (const [x, s, w] of [[LOST.x + 1.5, LOST.s + 11.5, .9], [LOST.x + 6.4, LOST.s + 5, 1], [LOST.x + 6.6, LOST.s - 5, .95]]) set('grovewall', x, s, { vr: pick(3), w, yaw: -30 + Math.round(roll(-14, 14)) }); set('grovebough', LOST.x + 3.4, LOST.s - 3.6, { vr: 0, yaw: 50 }); set('grovebough', LOST.x - 3.8, LOST.s + 5.6, { vr: 1, yaw: 160 });
-
+  // What is as wide as a banyan or a thicket reaches far: beside the way from the lens to a clue it stands further back, or one leaf
+  // of it hangs before a corner of the paper.
+  for (const c of components) {
+    const s = -c.p[2]; if (c.dkind !== 'grovebanyan' && c.dkind !== 'grovewall' || !clues.some(([cx, cs]) => c.p[0] < cx && c.p[0] > cx - 9 && s > cs - 12 && s < cs + 2)) continue;
+    const x = c.p[0] - 2.8; c.p = [r2(x), r2(landAt(x, s) - (c.dkind === 'grovewall' ? .4 : .15)), c.p[2]];
+  }
 }

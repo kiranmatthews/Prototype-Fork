@@ -27,7 +27,7 @@ export interface SheetSpec {
   part: readonly [number, number];
   /** Metres wide and high. */
   size: readonly [number, number];
-  kind: 'weave' | 'plan' | 'belt' | 'key' | 'way' | 'rafts' | 'run' | 'list' | 'cords' | 'notice';
+  kind: 'weave' | 'plan' | 'belt' | 'key' | 'way' | 'rafts' | 'run' | 'list' | 'cords' | 'notice' | 'back';
 }
 const long = (field: number): number => FIELDS[field - 1].to - FIELDS[field - 1].from;
 export const SHEETS: readonly SheetSpec[] = [
@@ -47,6 +47,7 @@ export const SHEETS: readonly SheetSpec[] = [
   { field: 10, kind: 'run', part: [0, long(10)], size: [5.2, 3.6] },
   { field: 0, kind: 'notice', part: [0, 0], size: [5.2, 3.6] },
   { field: 5, kind: 'way', part: [18, 36], size: [5, 5] },
+  { field: 0, kind: 'back', part: [0, 0], size: [5.6, 3.6] },
 ];
 /** What the drawing is multiplied by when its lamp is on: paper at about 135 of 255 on the screen, ink under 35. The lamp's
  * own light, brighter under the hood than at the foot, is in the drawing already: the sheet wants an unlit material. */
@@ -305,7 +306,7 @@ function chart({ size: [w, h], part: [from, to], kind }: SheetSpec): Chart {
   const wide = kind === 'rafts' ? w * .72 : w - EDGE * 2 + (kind === 'way' ? .16 : 0), high = h - EDGE * 2 + (kind === 'plan' ? .24 : kind === 'way' || kind === 'weave' ? .14 : 0), across = wide / LANE, along = high / (to - from);
   return { X: x => w / 2 + x * across, Y: v => (h + high) / 2 - (v - from) * along, across, along };
 }
-const MAPS: readonly SheetSpec['kind'][] = ['weave', 'plan', 'way', 'rafts', 'run'];
+const MAPS: readonly SheetSpec['kind'][] = ['weave', 'plan', 'way', 'rafts'];
 const BED_DEEP = 5.6;
 /** The rows of the list that a sheet shows, and where each stands on it. */
 function listRows({ size: [w, h], part: [from, to] }: SheetSpec): { rows: number[]; y: (row: number) => number; pitch: number; at: { here: number; sign: number; boots: number; arrow: number } } {
@@ -351,11 +352,6 @@ function bent(points: readonly P[], r: number): P[] {
   out.push(points[points.length - 1]);
   return out;
 }
-/** The way he runs past the green, (x, v): on the open side of each row of it. */
-function runWay(f: GroveField): { way: P[]; rows: number[]; first: 1 | -1 } {
-  const greens = f.plan.charges ?? [], rows = [...new Set(greens.map(q => q.v))].sort((a, b) => a - b), side = (v: number): 1 | -1 => greens.some(q => q.v === v && q.x < -1) ? 1 : -1, end = f.to - f.from, first = side(rows[0]);
-  return { way: [[first * 1.9, end * .2], ...rows.map((v): P => [side(v) * 2.75, v]), [0, end * .97]], rows, first };
-}
 /** The three cords: from the box to where each ends. Of a crossing the lower one is broken, so that a finger can follow them. */
 function cords(w: number, h: number, X: (x: number) => number): { lines: P[][]; ends: readonly [P, P, P]; foot: number } {
   const foot = h - .72, top = foot - .45, [a, b, d] = CORD_CRATES.map(q => X(q.x)), ends = [[w - .86, .8], [.5, 1.56], [w * .435, .76]] as const satisfies readonly [P, P, P];
@@ -377,7 +373,7 @@ export function sheetHelp(index: number): readonly (readonly [number, number])[]
     case 'plan': return on(rightBeds(f, from, to).map(b => [X(b.x), Y(b.v)]));
     case 'way': return along(within(f.plan.route!, from, to), 10);
     case 'rafts': { const [a, b, d] = f.plan.rafts!; return on([[a.x, 9], [0, 16.5], [b.x, 23.5], [0, 31], [d.x, 40]].map(([x, v]) => [X(x), Y(v)])); }
-    case 'run': return along(runWay(f).way, 9);
+    case 'run': return on([.7, 1.5, 2.3, 3.1, 3.8].map(x => [x, h - 1.1]));
     case 'list': { const { rows, y, at } = listRows(sheet); return on(rows.map(row => [at.sign, y(row)])); }
     case 'belt': return on(PICTURES.map(k => [w * k, h * .5]));
     case 'key': return on([[KEY.tray[0] * w, KEY.tray[1] * h]]);
@@ -461,13 +457,12 @@ export function paintSheet(c: CanvasRenderingContext2D, index: number): void {
       break;
     }
     case 'run': {
-      // One way, never still: round the green, right over the red, and what he has run over goes up behind him.
-      const { way, rows, first } = runWay(f!), x0 = X(first * .7), y0 = h - .72, open = (v: number): number => way.find(q => q[1] === v)![0];
-      for (const q of f!.plan.charges!) nitro(c, X(q.x), Y(q.v), .56);
-      for (const v of rows) for (const k of rows.length > 2 ? [.55, 1, 1.5] : [.6, 1, 1.5]) bundle(c, X(open(v) * k), Y(v) + .02, .4);
-      const line = way.map(([x, v]): P => [X(x), Y(v)]); arrow(c, [[x0 + first * .4, y0 - .06], ...line.slice(1)], .13, BLACK, .4);
-      for (const [x, y, r] of [[-4.2, .2, .34], [-2.2, .16, .38], [-.1, .2, .34], [2.1, .16, .38], [4.2, .2, .34]] as const) burst(c, X(x), h - y, r, Math.round(x * 9) + 40, Math.PI, Math.PI * 2);
-      hero(c, x0, y0, .8, RUNS, first);
+      // Never still: over the red ones, and they go up behind him. But not over the green. (Where the green lies he sees: it shines.)
+      const foot = h - .86; for (const [x, r] of [[.62, .5], [1.42, .42]] as const) burst(c, x, foot + .06, r, Math.round(x * 9), Math.PI, Math.PI * 2);
+      for (const x of [2.12, 2.86, 3.6]) bundle(c, x, foot - .2, .62);
+      for (let i = 0; i < 5; i++) { const t = Math.PI * (1.12 + i * .19), u = Math.cos(t), v = Math.sin(t); brush(c, [[2.12 + u * .3, foot - .18 + v * .26], [2.12 + u * .5, foot - .18 + v * .46]], .07, RED, { straight: true, dry: .1, foot: .9, tip: .5, seed: i }); } // (the one he has just trodden on)
+      hero(c, 2.46, foot - .98, 1.24, RUNS); arrow(c, [[.7, foot - 2.16], [3.8, foot - 2.16]], .13);
+      boots(c, 3.22, foot + .44, .5); nitro(c, w - .74, foot - .72, .98); cross(c, w - .74, foot + .36, .6, 4);
       break;
     }
     case 'list': {
@@ -489,6 +484,7 @@ export function paintSheet(c: CanvasRenderingContext2D, index: number): void {
       burst(c, ends[2][0], ends[2][1], .66, 4); nitro(c, ends[2][0], ends[2][1], .8); boots(c, ends[2][0] + 1.12, ends[2][1] - .02, .84);
       break;
     }
+    case 'back': back(c, w, h); break;
     default: notice(c, w, h);
   }
   lamplit(c, w, h);
@@ -502,13 +498,22 @@ function meet(a: P, b: P, c: P, d: P): P | null {
 /** What glows is about to go: off it, on to what does not; and whoever is still on it goes with it. */
 function notice(c: Pen, w: number, h: number): void {
   const foot = h - .72, a = w * .3, b = w * .8;
-  const plate = (x: number, half: number): void => { brush(c, [[x - half, foot], [x + half, foot - .02]], .1, BLACK, { straight: true, dry: .1, foot: 1, tip: .9 }); brush(c, [[x - half * .94, foot + .12], [x + half * .95, foot + .11]], .05, BLACK, { straight: true, dry: .3, foot: 1, tip: .8, seed: 3 }); };
-// He runs off the one that glows, and his foot is on the next, where the boots are.
-  plate(a - .72, .5); for (let i = 0; i < 9; i++) { const t = (i / 8 * 1.24 - .12) * Math.PI, x = Math.cos(t), y = Math.sin(t); brush(c, [[a - .72 + x * .62, foot + .1 + y * .16], [a - .72 + x * (.85 + .05 * (i % 2)), foot + .1 + y * (.42 + .05 * (i % 2))]], .085, RED, { straight: true, dry: .15, foot: .9, tip: .5, seed: i }); }
-  plate(a + .62, .5); boots(c, a + .62, foot + .39, .42);
+  // He runs off the one that glows, and his foot is on the next, where the boots are.
+  plate(c, a - .72, foot, .5); glow(c, a - .72, foot); plate(c, a + .62, foot, .5); boots(c, a + .62, foot + .39, .42);
   hero(c, a + .02, foot - .5, 1.3, RUNS); arrow(c, [[a - .62, foot - 2.02], [a + .72, foot - 2.02]], .12);
-  cross(c, b, foot - 1.02, 1.7, 7); burst(c, b, foot + .08, .56, 6, 0, Math.PI); plate(b, .62); hero(c, b, foot - .46, 1.36, STAMPS);
+  cross(c, b, foot - 1.02, 1.7, 7); burst(c, b, foot + .08, .56, 6, 0, Math.PI); plate(c, b, foot, .62); hero(c, b, foot - .46, 1.36, STAMPS);
 }
+/** In a field it is otherwise: the next one is no better than this. If it glows under him he turns round, to where he came from. */
+function back(c: Pen, w: number, h: number): void {
+  const foot = h - .72, a = w * .255, b = w * .755;
+  plate(c, a - .72, foot, .5); boots(c, a - .72, foot + .39, .42); plate(c, a + .66, foot, .52); glow(c, a + .66, foot);
+  hero(c, a + .04, foot - .5, 1.3, RUNS, -1); arrow(c, bent([[a + .98, foot - 1.5], [a + .92, foot - 2.2], [a - .76, foot - 2.2]], .5), .12);
+  cross(c, b, foot - 1.02, 1.7, 7); for (const x of [-.62, .62]) { plate(c, b + x, foot, .54); glow(c, b + x, foot); } burst(c, b + .66, foot + .06, .54, 6, 0, Math.PI);
+  hero(c, b + .02, foot - .5, 1.3, RUNS); arrow(c, [[b - .74, foot - 2.08], [b + .8, foot - 2.08]], .12);
+}
+/** A board over a hole, seen from its side; and the red light that comes from under it. */
+function plate(c: Pen, x: number, foot: number, half: number): void { brush(c, [[x - half, foot], [x + half, foot - .02]], .1, BLACK, { straight: true, dry: .1, foot: 1, tip: .9 }); brush(c, [[x - half * .94, foot + .12], [x + half * .95, foot + .11]], .05, BLACK, { straight: true, dry: .3, foot: 1, tip: .8, seed: 3 }); }
+function glow(c: Pen, x: number, foot: number): void { for (let i = 0; i < 9; i++) { const t = (i / 8 * 1.24 - .12) * Math.PI, u = Math.cos(t), v = Math.sin(t); brush(c, [[x + u * .62, foot + .1 + v * .16], [x + u * (.85 + .05 * (i % 2)), foot + .1 + v * (.42 + .05 * (i % 2))]], .085, RED, { straight: true, dry: .15, foot: .9, tip: .5, seed: i }); } }
 
 // ------------------------------------------------------------------------------------------------- the paper, hung up
 /** The sheet itself: its middle at the origin, its face toward +Z; uv over the whole of it. The upper edge sags between its

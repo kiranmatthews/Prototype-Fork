@@ -223,9 +223,9 @@ add({ t: 'checkpoint', p: [-2.4, 0, -43.6], grp: G.dig, nm: 'Before the first cl
 for (const x of [-1, 1]) { for (const [i, s] of [48.4, 51.3].entries()) { set('grovebags', x * 3.3, s, { vr: i, yaw: 90 + x * 4, y: 0, grp: G.dig }); stop(x * 3.35, s, 1, 3.1, 1.3, 0, G.dig); }
   set('grovebags', x * 4.7, 46.9, { vr: 0, y: 0, grp: G.dig }); stop(x * 4.7, 46.9, 3, 1, 1.3, 0, G.dig); set('grovebags', x * 7.2, 46.7, { vr: 0, y: 0, yaw: x * 8, grp: G.dig }); stop(x * 7.2, 46.7, 3, 1, 1.3, 0, G.dig); }
 side(PINCH_FIELD, [46.5, 53.5], 0, [48.5, 51.7].map((s, i) => ({ p: [0, 0, -s], plate: [6.2, 2.8], cover: 'hatch', lid: [0, 5.6, 2.5], show: .22, patch: i + 1 })), { fuse: 2.5, blast: 1.5, shove: 0 });
-// (what it says is true of both hatches here and of every cover after them: off what glows, on to what does not. It hangs where he sees
-// it from the checkpoint, before the hatches and after a death on them)
-clue(14, 55.6, -(halfAt(55) + 1.5), G.dig); clue(14, after(1, 16.5), -(halfAt(after(1, 16.5)) + 1.4));
+// (here he runs on over what glows, for behind it there is firm ground. Before the first field of covers another one says that there he
+// turns back. This one hangs where he sees it from the checkpoint, before the hatches and after a death on them)
+clue(14, 55.6, -(halfAt(55) + 1.5), G.dig); clue(16, after(1, 16.5), -(halfAt(after(1, 16.5)) + 1.4));
 boxes(4.9, 57.8, WALL(2, 2), 'Before the first field');
 
 // ---------------------------------------------------------------------------------------------------- the camps
