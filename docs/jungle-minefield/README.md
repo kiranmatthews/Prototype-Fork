@@ -37,9 +37,9 @@ A slip is forgiven: at a full run he has more than half a second to notice and t
 
 | Where (m) | What he does | Where it is |
 |---|---|---|
-| 0 | The dig: TNT and Nitro sink into the ground step by step. A limb falls on a heap and shows what is in it. Between two walls of sandbags everybody hears the click. | The road's last houses, banyan roots down their fronts. A taxi with one lamp. SÀI GÒN 18. |
+| 0 | The dig: TNT and Nitro sink into the ground step by step. A limb falls on a heap and shows what is in it. Between two walls of sandbags everybody hears the click, and runs on over it: behind it is firm ground. | The road's last houses, banyan roots down their fronts. A taxi with one lamp. SÀI GÒN 18. |
 | 66 | 1. Watch your step. Everything is in sight, and the paper shows just that. | The jungle closes over the road. |
-| 130 | 2. Row by row. Plank hatches; a plan. | Banyan, bamboo, banana. |
+| 130 | 2. Row by row. Plank hatches; a plan. A notice on the way there says that from now on he turns back from what glows. | Banyan, bamboo, banana. |
 | 197 | 3. Light it and run. A belt of Nitro too deep to jump; one red box clears it. | A rubber plantation. |
 | 256 | 4. The right cover. A key: the tray, wherever it lies. | The plantation. |
 | 303 | Rest, and the bonus round. Nothing here is mined. | A pagoda, whole, its lamps lit. |
@@ -48,7 +48,7 @@ A slip is forgiven: at a full run he has more than half a second to notice and t
 | 498 | **The lost load.** A pallet of ordinary TNT under a net, no higher than his chest. The crystal hangs over it. Standing on it lights it, and then there are six seconds to be somewhere else. | A torn parachute in the trees. |
 | 522 | 7. Do not stop. Every row clicks; what goes off is behind him for as long as he runs. | The dyke road. |
 | 627 | 8. Read each row. A list: which cover is right in each. | A market street. |
-| 671 | 9. Which cord. Three red boxes, three cords in a tangle overhead. One runs to the Nitro, one to a pile of boxes, one was cut. | The ramp of the bridge. |
+| 671 | 9. Which cord. Three red boxes, three cords in a tangle overhead. One runs to the Nitro, one to a pile of boxes, one was cut. On the paper as overhead one is thick, one banded, one double. | The ramp of the bridge. |
 | 707 | 10. Last dash. | The ramp. |
 | 750 | The last camp, and the only sky: Saigon in lines of small lamps, two spires, flares sinking behind it. | The bridge. SÀI GÒN 1. |
 | 776 | The way down, on the board. Buried charges go up on either hand. | The far embankment. |

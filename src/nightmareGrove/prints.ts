@@ -462,7 +462,7 @@ export function paintSheet(c: CanvasRenderingContext2D, index: number): void {
       for (const x of [2.12, 2.86, 3.6]) bundle(c, x, foot - .2, .62);
       for (let i = 0; i < 5; i++) { const t = Math.PI * (1.12 + i * .19), u = Math.cos(t), v = Math.sin(t); brush(c, [[2.12 + u * .3, foot - .18 + v * .26], [2.12 + u * .5, foot - .18 + v * .46]], .07, RED, { straight: true, dry: .1, foot: .9, tip: .5, seed: i }); } // (the one he has just trodden on)
       hero(c, 2.46, foot - .98, 1.24, RUNS); arrow(c, [[.7, foot - 2.16], [3.8, foot - 2.16]], .13);
-      boots(c, 3.22, foot + .44, .5); nitro(c, w - .74, foot - .72, .98); cross(c, w - .74, foot + .36, .6, 4);
+      for (const x of [2.12, 2.86, 3.6]) boots(c, x, foot + .44, .44); nitro(c, w - .74, foot - .3, .98); cross(c, w - .74, foot - .3, .96, 4); // (the cross lies on what it means)
       break;
     }
     case 'list': {
@@ -507,7 +507,7 @@ function notice(c: Pen, w: number, h: number): void {
 function back(c: Pen, w: number, h: number): void {
   const foot = h - .72, a = w * .255, b = w * .755;
   plate(c, a - .72, foot, .5); boots(c, a - .72, foot + .39, .42); plate(c, a + .66, foot, .52); glow(c, a + .66, foot);
-  hero(c, a + .04, foot - .5, 1.3, RUNS, -1); arrow(c, bent([[a + .98, foot - 1.5], [a + .92, foot - 2.2], [a - .76, foot - 2.2]], .5), .12);
+  hero(c, a + .04, foot - .5, 1.3, RUNS, -1); arrow(c, bent([[a - .5, foot - 1.74], [a + 1, foot - 1.74], [a + 1, foot - 2.3], [a - .82, foot - 2.3]], .3), .11, BLACK, .4);
   cross(c, b, foot - 1.02, 1.7, 7); for (const x of [-.62, .62]) { plate(c, b + x, foot, .54); glow(c, b + x, foot); } burst(c, b + .66, foot + .06, .54, 6, 0, Math.PI);
   hero(c, b + .02, foot - .5, 1.3, RUNS); arrow(c, [[b - .74, foot - 2.08], [b + .8, foot - 2.08]], .12);
 }
