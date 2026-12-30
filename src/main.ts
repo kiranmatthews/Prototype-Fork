@@ -757,6 +757,7 @@ function setEditorView(editing: boolean, changed = false): void {
   editorViewActive = editing;
   syncSkyBackdropVisibility();
   if (editing) {
+    if (level.ownSky) void loadSky(activeSky); // (the dome is seen from here)
     // Light written along a road, and any lightning in it, belong to the ride.
     if (roadLight) applyTheme();
     // Keep the live atmosphere object intact. The editor only borrows a
@@ -829,7 +830,7 @@ function applyTheme(): void {
         (visualTreatmentActivity(visualTreatmentSettings.value).any &&
           !NO_COAST_POST),
     );
-  void loadSky(activeSky); // no-op once cached or known missing
+  if (editorViewActive || !level.ownSky) void loadSky(activeSky); // no-op once cached or known missing
 
   // The resolver applies authored values after preset, map and jungle
   // defaults. The editor keeps its temporary fog-free inspection lens.
@@ -978,7 +979,7 @@ async function prepareActivePresentationAssets(): Promise<void> {
   updateWaterPresentation(0);
   await Promise.all([
     warmSkinBoundsKernel(),
-    loadSky(activeSky),
+    level.ownSky ? undefined : loadSky(activeSky),
     player.preparePresentationAssets(),
     worldMapController?.preparePresentation(),
     level.prepareJungleAssets(),
@@ -4529,10 +4530,9 @@ function updateCamera(dt: number): void {
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,
     subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);
-  if(course || level.downhillRoad?.data.freeSkate){
-    cameraHandOver.apply(camera,rider,dt,relocated);
-    if (course) cameraQuake.apply(camera,level.takeCameraQuake(),camera.position.distanceTo(rider),dt,relocated);
-  }else cameraHandOver.cancel();
+  if(course || level.downhillRoad?.data.freeSkate)cameraHandOver.apply(camera,rider,dt,relocated);
+  else cameraHandOver.cancel();
+  if(course || level.minefields)cameraQuake.apply(camera,level.takeCameraQuake(),camera.position.distanceTo(rider),dt,relocated);
 }
 
 const CAMERA_UP = new THREE.Vector3(0, 1, 0);
@@ -4576,7 +4576,7 @@ function updateBaseCamera(dt: number): void {
       dt, snapped, ray => level.raycastGround(ray));
     // A launch over a crest can rise while the road ahead pitches down.
     // Fit the pose without tilting the stick frame or moving the landing.
-    if (level.downhillRoad.data.freeSkate && player.bailTimeLeft <= 0) {
+    if ((level.downhillRoad.data.freeSkate || level.downhillRoad.data.frameLaunches) && player.bailTimeLeft <= 0) {
       cameraHeroFraming.apply(camera, player.cameraPoseBounds, dt, snapped);
       camera.getWorldDirection(downhillCamera.aim).multiplyScalar(10).add(camera.position);
     }

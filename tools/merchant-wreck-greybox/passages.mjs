@@ -485,3 +485,46 @@ export function crown({reset,tick,p,l}) {
   }
   console.log('Bell rope to storm pennant, six climbs and returns');
 }
+
+// Follow the pickups both ways and run straight across the shallows.
+// A cut from the water up to the highest part can catch the ledge.
+export function spring({data,reset,tick,p}) {
+  const path=data.components.filter(c=>c.nm==='Round the spring').map(c=>[c.p[0],c.p[2]]);
+  assert.equal(path.length,10);
+  const walk=(name,from,way,climb=false)=>{
+    reset([from,6.65,-266]);
+    for(let i=0;i<6;i++)tick({});
+    let low=7, high=0, steps=0;
+    for(const [x,z] of way) {
+      for(;;){
+        const right=x-p.pos.x, up=p.pos.z-z, d=Math.hypot(right,up);
+        if(d<.72)break;
+        tick({x:right/d,y:up/d});
+        assert(++steps<500 && !p.isBailing && p.state!=='dead',name+' at '+p.pos.toArray());
+        assert(climb||p.grounded,name+' lost the floor at '+p.pos.toArray());
+        high=Math.max(high,p.pos.y);
+        low=Math.min(low,p.pos.y);
+      }
+    }
+    assert(p.grounded && low>6.4,name);
+    console.log(name,steps,'steps, height',low.toFixed(2),'to',high.toFixed(2),'fruit',p.fruit);
+    return {low,high,fruit:p.fruit};
+  };
+  const up=walk('High bank',-50,[...path,[-21,-271],[-16,-269]]);
+  assert(up.high>8 && up.fruit>=13);
+  const back=walk('Returning',-22,[...path].reverse().concat([[-48,-266]]));
+  assert(back.high>8 && back.fruit>=13);
+  const cut=walk('Wading',-50,[[-44,-271],[-38,-275],[-33,-275],[-28,-271],[-23,-266]]);
+  assert(cut.low<6.45 && cut.high<6.62);
+  const out=walk('Climb out',-50,[[-48,-271],[-38,-275],[-37,-281]],true);
+  assert(out.low<6.45 && out.high>8);
+  for (const board of [false,true]) {
+    reset([-37,8.09,-280.5]);
+    for(let i=0;i<105;i++){
+      tick({y:1,jump:board});
+      assert(p.pos.z>-284.3 && p.pos.y>7.9 && !p.isBailing,'through the back of the spring');
+    }
+    assert.equal(p.freeSkate,board);
+    assert(p.pos.z<-282.5 && p.grounded,'must reach the spray');
+  }
+}

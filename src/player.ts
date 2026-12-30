@@ -8,6 +8,7 @@ import { PANCAKE_SLAM } from './animation/pancakeSlam';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
+import { onBlownBed } from './buriedCharges';
 import {
   legacySpringCatchReplay, legacyTrampolineReplay, limitsTrampolineBoardSpeed, NORMAL_FLIGHT, trampolineApexWeight, trampolineBoosted,
   trampolineLaunchSpeed, trampolineSurfacePresentations, trampolineTiming, trampolineVerticalRate,
@@ -3607,6 +3608,7 @@ export class Player {
   private treehouseBoardBlocked = false;
   private get boardMountBlocked(): boolean {
     return this.kiteReleased && this.runLevel?.boss?.kite?.rides !== true || this.treehouseBoardBlocked || this.runLevel?.lostBoard?.waiting === true ||
+      (!this.freeSkate && this.runLevel?.minefields?.soft(this.pos) === true) ||
       (legacyFeetOnlyReplay() && !this.freeSkate && this.groundHit?.mesh?.userData.feetOnly === true);
   }
   // Travel axes, latched across zone boundaries: the course usually runs
@@ -8656,20 +8658,15 @@ export class Player {
     // picture. Let the stick roll from Right (or Left) to Up at any point
     // on the curve. Keep analogue magnitude, roll-back and braking. The
     // ordinary lane still steers the wheels and the feet, with no yaw snap.
-    if (level.laneTurns?.length && level.laneActive && !zone && !chaseMode &&
+    if (level.laneTurns?.length && !zone &&
         input.moveX && this.grounded && this.state === 'ride' && !this.isBailing &&
         !this.manualing && !tightropeOwnsAxes && !this.swimming && !this.carryingPaddleboard) {
-      for (const turn of level.laneTurns) {
-        const { x, z } = this.pos;
-        if (x < turn.xMin || x > turn.xMax || z < turn.zMin || z > turn.zMax) continue;
-        const along = turn.dir === 'E' ? input.moveX : -input.moveX;
-        if (along * input.moveY >= 0) {
-          const drive = Math.sign(along) * Math.min(1, Math.hypot(along, input.moveY));
-          // Both the mount and the carve sample rawInput. Trick commands
-          // above have already seen the original screen directions.
-          this.rawInput = input = { ...input, moveX: 0, moveY: drive } as Input;
-        }
-        break;
+      const along = input.moveX * this.laneTurnSign(level);
+      if (along && along * input.moveY >= 0) {
+        const drive = Math.sign(along) * Math.min(1, Math.hypot(along, input.moveY));
+        // Both the mount and the carve sample rawInput. Trick commands
+        // above have already seen the original screen directions.
+        this.rawInput = input = { ...input, moveX: 0, moveY: drive } as Input;
       }
     }
     const wantDir = zone ? zone.dir : 'S';
@@ -10539,16 +10536,30 @@ export class Player {
   private blastCheck(level: Level): void {
     const st = this.state as MoveState;
     if (st === 'dead' || st === 'gameover' || st === 'finished') return;
-    if(level.minefields?.contact(this.pos,this.prevPos,this.grounded,this.grindRail)){
+    if(level.minefields?.contact(this.pos,this.prevPos,this.grounded,this.grindRail,this.isBailing)){
       this.die('blast',this.pos);return;
     }
     if (this.invulnTimer > 0 || this.invincible) return;
+    // Nitro under his foot is the end of him there and then: its blast grows more slowly than he runs.
+    const green = level.minefields?.buried.touched;
+    if (green) { this.die('blast', green.pos); return; }
     const center = BLAST_AT.set(this.pos.x, this.pos.y + 0.9, this.pos.z);
     for (const ex of level.explosions) {
       if (ex.safe || ex.t > CONST.blastGrow + 0.05) continue;
-      const r = ex.radius * Math.min(1, ex.t / CONST.blastGrow);
-      if (center.distanceTo(ex.center) < r + 0.5) {
+      const r = ex.radius * Math.min(1, ex.t / CONST.blastGrow), off = center.distanceTo(ex.center);
+      if (ex.bed ? onBlownBed(ex, this.pos, this.grounded) : off < r + 0.5) {
         this.die('blast', ex.center);
+        return;
+      }
+      // Just outside of a buried charge's blast he is thrown over, and has his feet back a moment later. (Only once the
+      // front has stopped: a body it is still going to reach is not saved from it.)
+      if (ex.shove && !ex.shoved && ex.t >= CONST.blastGrow && off < r + 0.5 + ex.shove && !this.isBailing && (this.state === 'ride' || this.state === 'air')) {
+        ex.shoved = true;
+        const away = new THREE.Vector3(this.pos.x - ex.center.x, 0, this.pos.z - ex.center.z);
+        if (away.lengthSq() < .01) away.copy(this.axisF).negate();
+        // On his way out of it he is carried on; it never throws him back over the ground he has just crossed.
+        const going = Math.abs(this.speed) > 3 && this.walkVelocity.dot(away) > 0;
+        this.bumpedBack(ex.center, away.setLength(going ? Math.max(6, Math.abs(this.speed)) : 5), 4.2);
         return;
       }
     }
@@ -20092,6 +20103,10 @@ export class Player {
       this.completeGrindosaurusRun(rail, level);
       const perfect = this.perfectGrindRun(rail, level);
       this.exitGrind(2.5, level);
+      // Carry the bend's forward input through the small run-off pop.
+      // An ollie off the rail still turns freely.
+      const turn = this.laneTurnSign(level);
+      if (turn * this.axisF.x > .3 && !level.zoneAt(this.pos.x, this.pos.z)) this.grindExitLine = turn;
       if (rail.hopsTo) this.lineOverT = LINE_OVER;
       if (perfect) this.applyPerfectGrind();
       return;
@@ -20800,6 +20815,17 @@ export class Player {
     const wz = (camera.z * y + camera.x * x) * scale;
     const side = (wx * t.z - wz * t.x) / length;
     return Math.abs(side) > 0.3 ? side : 0;
+  }
+
+  private laneTurnSign(level: Level): number {
+    if (!level.laneTurns?.length || !level.laneActive) return 0;
+    if ((level.skatepark || TUNING.chaseCam > .5) && !level.boulder) return 0;
+    const { x, z } = this.pos;
+    for (const turn of level.laneTurns) {
+      if (x >= turn.xMin && x <= turn.xMax && z >= turn.zMin && z <= turn.zMax)
+        return turn.dir === 'E' ? 1 : -1;
+    }
+    return 0;
   }
 
   private exitGrind(vVel: number, level?: Level, lateral = 0, ollie = false): void {

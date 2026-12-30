@@ -282,7 +282,9 @@ for(let first=0;first<trailRows;first+=32){
 
 // The valley is an actual landform with a carved trail, not floating road
 // strips against a skybox. Fixed meshes retain detail in native/MAX rendering.
-const x0=-300,x1=300,z0=740,z1=-2400,grid=4;
+// Looking south around the spiral exposes the back of the amphitheatre.
+// Four more rows preserve the original 64 m tile seams down the whole road.
+const x0=-300,x1=300,z0=740+4*64,z1=-2400,grid=4;
 for(let x=x0;x<x1;x+=64)for(let z=z0;z>z1;z-=64){
   const nx=Math.round((Math.min(x+64,x1)-x)/grid),nz=Math.round((z-Math.max(z-64,z1))/grid);
   const vertices:number[]=[],indices:number[]=[],colors:number[]=[],uvs:number[]=[],normals:number[]=[];
@@ -495,7 +497,9 @@ return C;
 
 export const DESERT_CANYON_LEVEL:CustomLevelData={
   v:1,name:'Dusty Road',spawn:DUSTY_START,startWarpPad:false,alwaysSkate:true,
-  downhill:{halfWidth:4.5,surface:'dirt',earth:'#c57443',manuals:true,forgiving:[390,590],
+  // The camera lane through the park and spiral runs 492.74 m. Keep the
+  // original first 130 m of boardwalk forgiving, then taper over 200 m.
+  downhill:{halfWidth:4.5,surface:'dirt',earth:'#c57443',manuals:true,forgiving:[622.5,822.5],
     // The west shoulder goes around the finish to the hidden yellow gem.
     freeSkate:[[-300,DUSTY_ROAD_ENTRY,80,820],[-700,-5100,-111,-3800],[-700,-5100,300,-3840]]},
   killY:-1700,sky:'bryce-golden-hour',jungleStyle:'painterly',hugeDropBail:false,

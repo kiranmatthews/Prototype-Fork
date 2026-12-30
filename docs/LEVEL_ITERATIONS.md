@@ -22840,3 +22840,349 @@ pack are unchanged. Earlier local edits of the grey copy keep their own slot.
 Level checks, saved edits, trampoline checks, build and release size passed.
 No person has played it yet: whether the green box of the crown, the hop off the
 wheel and the small nets of the storm fingers feel right is for hands to say.
+
+## 2026-12-29 — Nightmare Grove, ten minefields that can be read
+
+**About 80 minutes from the request at 09:00 UTC to the first run from
+spawn to gate on the rebuilt course. Two rounds of review, the repairs
+and the checks took five hours in all.**
+
+The owner liked the idea, minefields with printed clues on how to cross
+them, and not the level: hard to read, and too easy to die in. The brief
+asked for a rebuild with assets made in code instead of pictures and
+Meshy models, the Fire Lab's fire, and TNT everywhere, half buried early
+on. That replaces the usual Tripo and Meshy rule for this level.
+
+The old course was measured first. The ground ahead averaged 22 of 255
+from the play camera. Safe ground was 8% of the footstep fields and
+looked like the rest. One wrong step set off the whole field. The clues
+of the last three fields were torn, so crossing them was a guess.
+
+Now one table makes both what is buried and what is printed. Each field
+shows its sheet at the lip and again on the far bank, with the camera
+high enough to hold the sheet and the ground in one picture. Pale ground
+is safe and dug earth is mined. A click lights exactly the ground that
+is about to go up, and there are 1.8 seconds to step off it. The ground
+ahead measures 70 to 131 of 255.
+
+The course is 910 m with 15 checkpoints and 137 boxes. TNT and Nitro
+stand, sink and vanish into the ground from the first metres. There are
+ten fields, a belt of Nitro that one red box clears, a run across
+trunks, a bundle twelve metres across with the crystal on top, and a
+ride down into the mouth of the great tree. Ground, trees, plants,
+camps, sheets, giants and sky are built in code. The level loads no
+picture or model of its own. The greyboxes keep the old art and the old
+kind of field.
+
+Players who read the sheets were simulated at four levels of skill.
+They cross each clue field in 11 or 12 of 12 tries and the trunks in 10
+to 12. Running straight on and hugging the kerb fail on every line of
+every clue field, and so does hopping from the lip without the sheet.
+Whoever runs onto the first wrong bed and leaps off it at once gets
+across in 23 of 160 tries. One wrong step at a full run is survived with
+half a second to notice it, 40 times in 40. A run without a fault takes
+126 seconds.
+
+Two rounds of review by separate agents played, broke and looked at the
+level, and a second one checked each finding. They found a checkpoint
+that could leave a belt of Nitro with nothing to light it, a way past
+seven fields along the kerb, a clearing where the board could be mounted
+and ridden through the last fields, and trunks whose shoulders killed.
+All of it is fixed and in the tests.
+
+The level test, the charge rules, the level checks, the browser test at
+MAX/native and the type check pass. The course has not been played by a
+person yet, and frame rate was not measured on a real graphics card:
+the browser here draws in software, about 700,000 triangles in a frame.
+
+## 2026-12-29 — Powderkeg Peak (Grey Box), the stamp mill
+
+**33 min 34 s from the brief to the first complete run through the gate.**
+This pass edits the independent Grey Box. It leaves the campaign mountain,
+Cold Storage and the movement settings alone. Earlier saved edits remain
+available as separate levels.
+
+The porter meets the player where the gully widens. Slide left onto ice
+or climb onto the powder magazine for a life and light the TNT on the
+way out. Beyond the roller, a single box hangs over the open half of the
+cut. Bounce across to the arrow and its suspended pair, or stay on the
+right-hand snow tongue.
+
+The first bridge opens onto a broad unloading bay. The fuse guards
+the stacked boxes on the right, leaving a clear path to the ice chute
+on the left. Dry snow at the end of the chute lets the player brake.
+Farther up, a 5.2 m shoulder leads to a 6.35 m bench with a lookout
+and an inside turn onto a 3.75 m ledge. The lookout patrols along the
+outer edge so the near corner stays open.
+
+| Crossing | Crates | Stomp contacts on the test run | Route |
+| --- | ---: | ---: | --- |
+| Kindling | 14 | 3 | A shallow descent over the first shaft with a clear runout and a fuse guarding a side stack. |
+| Log chute | 16 | 4 | The long side of the cut on First Tracks. A snow lane stays open on the right. |
+| High wire | 16 | 4 | A steel arrow launches the player above the frozen tarn. The high route leads to the crystal. The ice below leads to the hoist. |
+| Firing line | 17 | 4 | Spin the switch or light the TNT to build the crossing between the presses. |
+| Long fuse | 18 | 4 | A downhill grind over the long side of a stepped crevasse. The short side takes a board jump. |
+
+The lids form both grind edges on every line. The switch now refreshes
+those edges as soon as the outlines turn solid. An explosion used to
+hide the missing update by breaking a neighbouring box. An early grind
+on the loading plate could also catch the two crates behind the rider.
+Moving the TNT 60 cm towards the switch separated the lids. The revised
+plate passed six TNT takeoffs and 13 approaches beside the switch,
+including the two early catches that had pulled the rider backwards.
+A fall after grinding Kindling restores all 14 boxes at C1. At C6 the
+same test restores the unpressed switch and all 17 outlines.
+
+In Chromium, the animated rider clipped the Nitro on the approach to
+the upper life crate. Moving the stack 1.63 m farther along the shelf
+gave a diagonal jump room to rise. Twelve takeoffs cleared the charge,
+took the life and rebounded into the open lane.
+
+Run `node tools/powderkeg-greybox/play.mjs` with `tour`, `boxes` or
+`bridges`. The first two drive the player from spawn to the gate in
+one attempt, using the same movement and collision code as the game.
+
+| Test route | Time | Main boxes including checkpoints | Deaths or bails |
+| --- | ---: | ---: | ---: |
+| Direct, across the ice and down the short side of the final cut | 2:53.78 | 67/208 | 0 |
+| High wire, crystal, Old Adit and blue gem | 4:13.53 | 208/208 | 0 |
+
+Both runs banked all 12 checkpoints. In separate restart tests, both
+routes cleared the section after each checkpoint. Cold Storage still
+accounts for 17 more boxes, bringing the combined count to 225.
+
+The bridge test tries each crossing on foot and on the board. Twenty
+more stomp approaches varied the jump charge, distance and side. Twenty
+more grinds took each edge from a short and a long run-up. All reached
+solid ground. A full grind along each bridge cleared all 81 crates.
+
+The browser checks used Chromium at MAX/native, 1440 × 900, with
+software rendering. The route times come from simulated inputs at
+60 updates per second. A human playtest is still useful for judging
+how easily a player spots the high route from the shore.
+
+## 2026-12-29 — The Slipstream, the second spiral and the seven jumps
+
+**26 minutes from the request at 19:56 UTC to the first continuous
+gold run at 20:22 UTC.**
+
+The descent keeps the original three acts in plan and puts the extra
+spiral back between the landing turn and the crescendo. It crosses its
+return tunnel with 53 m of clearance. The first loop has 29 m. The
+finish sits 28 m farther along the same straight so the board has room
+to touch down, line up with the box gem and cross the gate.
+
+The dirt road drops 489 m in 3.51 km. The steepest pitch is 70% down
+and the steepest takeoff is 55% up. The outer edges of the turns curl
+up to form banks. All seven chasms cut through both the road and its
+shoulders. The first jump is 19 m, followed by 31, 25, 29, 45, 32 and
+24 m. The fruit follows the flight. Speed comes from the rider and the
+slope, with the same board physics and manual controls as before.
+
+Falling cedars leave an open line around the broken ends. A rock seam
+drops from the tunnel roof in three beats. A boulder races the rider
+down the rapids and sails off the lip. Five sections of the sluice
+collapse in sequence. At Great Falls a rockfall follows the waterfall
+and breaks a spur below the rider. The second spiral sends a boulder
+through a slab on the way out. The course keeps the Low Road rock
+spills and carts, the two cedar grinds and the crystal above the river.
+The shoulders are bare of road furniture.
+
+Slipstream opts into the existing camera pitch correction for launches.
+On the steepest crests the camera looked at the far bank while the
+rider was still rising. The correction holds the head and board inside
+the frame without changing the eye, field of view or steering direction.
+
+The input-only time trial clocked 157.43 s against 160 s for gold.
+The collection run took 176.48 s with 18 checkpoints, all 62 boxes,
+the high cedar crystal and the box gem. Both cleared all seven jumps
+without a death or traffic hit. Each deliberately short landing cost
+one life and returned the board to its preceding checkpoint. Riding
+from each of those restarts cleared the gap with the whole pose in frame.
+The checks also cover 443 points along the old route and restored loop,
+2,005 road and shoulder probes, both kinds of manual, powerslides,
+both finish grinds, collisions, spins and fatal edges.
+
+A separate scan at half-metre intervals along the centre, both lanes
+and both grind lines found no scenery in the way or ground spanning
+a jump. All 1,377 fir trunks reach the hillside. The level checks,
+Slipstream tests, production build and release size check passed.
+Chromium at MAX/native (1280 × 720, software WebGL) was used for
+the menu, keyboard and visual checks. The times above are simulated
+runs at 60 physics updates a second.
+
+## 2026-12-29 — The Merchant Wreck (Grey Box), finding the lagoon
+
+About 29 minutes from the start of the study at 20:21 UTC to the first
+playable revision at 20:51. The last camera adjustment was playable around
+21:19. Browser review, route checks, recording and release followed.
+
+The brief was to keep the ship and change the shape of the cave and the
+journey into it. The [study](MERCHANT_WRECK_CAVES.md) follows the
+thirteen supplied images, the production accounts and six measured
+sections of the new room. The [route guide](MERCHANT_WRECK_GREYBOX.md)
+describes both ways through.
+
+* Overhangs, mineral points and a warm recess give the bridge a drop.
+  Light picks out successive bends of the chute. The cradle, warning
+  timbers, steering bands, escape and net keep their old positions.
+* At the far side of the falls, a shelf rises 1.46 m around the wishing
+  spring. Thirteen new fruit invite a detour. You can turn round, cut
+  across the shallow water or stay on the old line.
+* Two offset lips of rock mask the mast. One high fall and a low
+  bank on the opposite side replace the palm islands and paired falls.
+  The roof rises from 9.5 m above the direct line at the lip to 134.2 m on
+  the boarding approach. The reveal uses the existing camera move, held
+  six metres further. The level has 2,151 components and 95,574 indexed
+  mesh triangles, down from 2,164 and 100,143.
+
+No changes to the hull, rigging, transfers, cargo, checkpoint positions,
+movement code or campaign. With identical direct inputs the two versions
+matched position and movement state through all 6,464 ticks to the sixth
+bell. Nine rays from the camera to the player cleared the cave meshes in
+each of 1,767 views. The masthead came into view after the reef bell and
+stayed in frame for 1.70 seconds on this line.
+
+The focused tests covered the high bank in both directions, wading,
+climbing out, the back wall on foot and on board, the boulder from
+three starts on stick and keys, and 39 releases over the net in each
+movement mode. The keyboard rigging run finished in 3:44.60. A separate
+collection run deliberately missed once from the start and once from
+each checkpoint, returned 15 times and finished with 152/152 main boxes.
+The spring detour finished in 4:02.67 with 152/152 and five transfers.
+Times are from simulated inputs at 60 updates per second.
+
+Chromium at MAX/native (1280 × 720, software WebGL) reached the finish
+on the direct replay in 3:46.02 with five transfers. The packaged game
+passed menu selection, supported spawn, a fall and respawn, forward and
+backward checkpoint skips and the gamepad test. Stick alone crossed the
+strip on foot. Holding X with a direction mounted before the strip.
+Releasing Jump with screen Right cleared the net and landed 3.34 m past
+it on the board. No console errors or failed requests in either run.
+
+`npm run check:levels`, `npm run build` and
+`npm run check:release -- dist` passed.
+
+## 2026-12-29 — Dusty Road, the climb and spiral, and Low Road poses
+
+The first locally playable production build was ready at 20:46 UTC,
+about 58 minutes after the brief at 19:48 UTC.
+
+Pier Pressure's use of the same move for different choices informed
+the three runs of pipes. The first pair teaches a transfer over shared
+coping. The next pair lets a single takeoff reach either five wooden
+boxes on a high rail or a line of fruit in the wash. The final three
+reward the return swing with high fruit and a second transfer in
+succession. The outgoing walls rise through 4.5, 5.5, 6.5, 7.5, 8.5,
+10 and 12 metres. Double chevrons mark the four spines.
+
+A summit checkpoint saves the climb before a two-turn grind around
+the sandstone needle. The rail drops 26.6 metres and feeds the timber
+bend. Holding Right through the small hop off the end used to start
+a spin and bail on landing. The bend now takes Right or Up from the
+rail end, leaving deliberate ollies free to spin. The road still
+forgives a tuck through the first landing. The grip and fall checks
+use distances from the boardwalk to keep their original locations.
+
+The opening camera and lower lap exposed a gap at the west rim.
+The shelf now meets both native terrain cells at their common edge.
+The biggest height difference measured along the join was 0.15 mm.
+
+The shared downhill pose follows the shoulders through a tuck and
+sweeps the hands past the ribs. The hips rise as the load changes
+feet, the wrists roll through a reversal, and the slide trail follows
+the visible glove. The rider still uses the shared elasticity profiles.
+A separate check sampled the deformed surfaces in 2,692 active frames
+with either foot forward, including half tucks, braking, lean, wheel
+shake, slide reversals, recovery and jumps. The arms and gloves cleared
+each other, the head, the shirt and the shorts. The closest shorts
+clearance over the deck in those sequences was about 7 cm.
+
+The high line earned all five rail boxes. The low line left them
+overhead and reached the gate through all 18 checkpoints. Deliberately
+losing balance over the canyon returned the rider to the summit facing
+the spiral. From the clock behind the start, a timed run on the high
+line with numbered boxes took 3:28.53 against the existing 3:30 gold
+target. These runs used simulated controls at 60 steps per second.
+The high route held Right off the spiral and through the bend in
+the course test. The full ride on the low route switched to Up.
+
+In Chromium at MAX/native (1280 × 800), the high line carried Right
+through the turn to the boardwalk. Missing the grind returned the
+rider to the summit. Dusty Road, Skystream, Slipstream and all three
+Low Roads passed the same body and glove checks in both directions
+at full tuck, slide entry, glove plant, recovery and return to tuck.
+The Skystream course test cleared four jumps and three loops through
+all seven checkpoints. The level checks, production build and release
+size check passed.
+
+## 2026-12-29 — Hogsworth Harbour (Grey Box), a second pass over the six districts
+
+**36 minutes from the follow-up brief to the first complete ride from spawn.**
+This pass edits the independent rooftop course. The two-sided roof pitches,
+copper spines and banks of storm fog still follow the city downhill.
+
+- **Coral Cove** starts with a choice between a parcel stack and the watch.
+  The chimney spring reaches a life. The first switch fills the outlines
+  on the sorting roof, with a lower path round each side.
+- **Hydrangea Heights** has three pairs of opening fanlights. Break through
+  the glass or take the canopy. A red valley lets a late jump from the
+  canopy reach the iron lids below. Five boxes screen the orchard sentry.
+- **Regatta Row** puts a rider on the gutter rail and cargo under a hoist.
+  The yellow switch makes an outside sail solid. The long inner ridge and
+  the catwalk on the left both lead towards the Storm Parlour.
+- **Pelican Point** puts moving freight across the cold store. Above it, a
+  carrier guards the lighthouse approach. Bouncing off TNT reaches a row
+  of boxes and lifts the toll arm. Back at the quay, spin the pusher into
+  the stacked load to blow out a side window.
+- **Sailmaker Terrace** splits at the torn roof. The middle line is a
+  suspended grind, the port eave drops onto a curved sail and the other
+  pitch sets up the second spring. Six shutters fall away from the truss.
+  On the far side a new sail lifts beside a trough of cargo.
+- **The Kook Club** winds between swinging weights. Grind the double gable,
+  use the lower channels or bank round the backs of the posts. Take the
+  left shelf behind the dial or break through the clock. The last green
+  switch destroys the Nitro and sets off both racks beside the gate.
+
+The 21 opponents include three parcel carriers. The 191 harbour boxes and
+43 Storm Parlour boxes can all be collected on the same run. Earlier saved
+edits of the first coloured course move to their own level. The campaign,
+bonus room layout and movement settings are unchanged. The greybox shows
+local trial targets of 48, 75 and 110 seconds after time-box deductions.
+
+The focused rides in `tools/hogsworth-harbour-greybox/play.mjs` used normal
+inputs at 60 physics steps per second. Every full ride reached the gate
+without a death. The 43 bonus boxes and 1:13.48 in the room are separate
+from the collector's harbour time.
+
+| Ride | Harbour time | Grinds | Harbour boxes |
+| --- | ---: | ---: | ---: |
+| Lower market | 1:42.98 | 0 | 85 |
+| Canopy and lighthouse | 1:48.43 | 18 | 102 |
+| Outside sail and clock bypass | 1:46.58 | 9 | 78 |
+| Eight-way keys | 1:44.22 | 13 | 111 |
+| Cargo, skipping the bonus room | 1:45.00 | 13 | 191 |
+| Collector with the crystal and box gem | 1:46.30 | 13 | 191 |
+| Time trial, watch reading 42.23 s | 1:42.72 | 0 | 76 |
+
+The continuous cargo ride clips the right edge of checkpoint five, turns
+up the bank and spins through the five lighthouse parcels. This clears
+all the harbour boxes and takes the crystal. The gem still needs the
+Storm Parlour as well.
+
+All nine restarts from rest and five falls passed, including falls on
+either side of the crystal. Eight jump timings from the greenhouse ridge
+reached the kiln via the red valley. In four sight-line checks the
+sentry held fire behind the orchard load and shot when the load was
+removed. The crate report found 51 collectible groups and no unwired
+outlines.
+
+The level checks, saved-edit tests, build and release size check passed.
+Chromium at 1600 × 900 MAX selected the greybox through the menu, fell
+off the first checkpoint roof and returned to it. The high ride finished
+with 102 boxes and the crystal. The outside ride took 80 boxes and
+passed behind the clock. The continuous cargo ride took all 191 harbour
+boxes, broke all three panes and collected the crystal. All three reached
+the results screen without a death or console error. All 655 samples from
+19,204 recorded input frames matched on replay, including the board state,
+crate count, checkpoints and breakable glass.

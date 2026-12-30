@@ -9,15 +9,34 @@ const server = await createServer({ server: { middlewareMode: true, watch: null,
 let wrong = 0; const check = (ok, what) => { if (!ok) wrong++; console.log(ok ? 'PASS' : 'FAIL', what); };
 try {
   const { loadGreyboxLevel } = await server.ssrLoadModule('/src/greyboxLevels.ts');
-  let loads = 0; const page = () => server.ssrLoadModule(`/src/level.ts?page=${loads++}`);
+  // Reload the registry without retaining two copies of the level module for every save.
+  const page = async () => {
+    const url = '/src/level.ts?greybox-edits';
+    const previous = await server.moduleGraph.getModuleByUrl(url, true);
+    if (previous) server.moduleGraph.invalidateModule(previous);
+    return server.ssrLoadModule(url);
+  };
   /** `data` as an edit of this level, saved, and read by the page when it is opened again. */
-  const kept = async (entry, data) => { store.clear(); (await page()).saveUserLevel({ id: entry.id, name: entry.name, data }); const back = (await page()).getUserLevels().find(level => level.id === entry.id)?.data; if (!back) throw Error(`${entry.name}: the edit was not kept`); return back; };
+  const kept = async (entry, data) => {
+    store.clear();
+    const writer = await page();
+    writer.saveUserLevel({ id: entry.id, name: entry.name, data });
+    const reader = await page();
+    if (reader === writer) throw Error('The registry was not reloaded');
+    const back = reader.getUserLevels().find(level => level.id === entry.id)?.data;
+    if (!back) throw Error(`${entry.name}: the edit was not kept`);
+    return back;
+  };
   const plain = { v: 1, name: 'An edit', spawn: [0, .1, 0], killY: -9, components: [{ t: 'platform', p: [0, -.5, 0], s: [6, 1, 6] }] };
-  for (const id of ['treehouse-trail-greybox', 'banana-bay-greybox', 'jungle-ruins-greybox', 'ripcord-river-greybox', 'rolling-bones-greybox', 'sunset-safari-greybox', 'merchant-wreck-greybox', 'haunted-hassle-greybox', 'motu-beach-invitational-greybox', 'waterfall-climb-greybox', 'tribal-run-greybox', 'tunnelbore-tracks-greybox', 'deadwater-park-greybox', 'hogsworth-harbour-greybox', 'cinder-sanctum-greybox', 'carlisle-coast-greybox']) {
+  for (const id of ['treehouse-trail-greybox', 'banana-bay-greybox', 'jungle-ruins-greybox', 'ripcord-river-greybox', 'rolling-bones-greybox', 'sunset-safari-greybox', 'merchant-wreck-greybox', 'haunted-hassle-greybox', 'motu-beach-invitational-greybox', 'waterfall-climb-greybox', 'tribal-run-greybox', 'tunnelbore-tracks-greybox', 'deadwater-park-greybox', 'hogsworth-harbour-greybox', 'cinder-sanctum-greybox', 'carlisle-coast-greybox', 'powderkeg-peak-greybox']) {
     const { entry, outdated } = await loadGreyboxLevel(id), data = entry.data, half = { ...data, components: data.components.slice(data.components.length >> 1) };
     check(outdated(await kept(entry, plain)), `${entry.name}: an edit of the layout before it moves aside`);
     check(!outdated(await kept(entry, data)) && !outdated(await kept(entry, half)), `${entry.name}: an edit of the present layout stays, even with half of it deleted`);
   }
+  const harbour = await loadGreyboxLevel('hogsworth-harbour-greybox');
+  const regatta = nm => kept(harbour.entry, { ...plain, greyboxColours: true, groups: [{ id: 302, nm, editorOnly: true }] });
+  check(harbour.outdated(await regatta('03 · Regatta Row · Follow the roof around the hook')), 'Hogsworth Harbour keeps the first coloured skyline as a separate level');
+  check(!harbour.outdated(await regatta('My rigging')), 'Hogsworth Harbour keeps a renamed district in place');
   const safari = await loadGreyboxLevel('sunset-safari-greybox');
   const banks = { ...safari.entry.data, groups: safari.entry.data.groups.map(group =>
     group.id === 1 ? { ...group, nm: '01 · The watering hole' } : group) };

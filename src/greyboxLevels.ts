@@ -158,8 +158,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Hogsworth Harbour's campaign entry keeps the progress key of its data name, Rooftop Relay.
   { id: 'hogsworth-harbour-greybox', name: 'Hogsworth Harbour (Grey Box)', parentKey: 'rooftop-relay',
     bonusName: 'Bonus: The Storm Parlour (Grey Box)',
-    // Keep edits of the monochrome skyline available as separate levels.
-    outdated: edit => !edit.greyboxColours,
+    // Preserve edits of the monochrome course and the first coloured rooftops
+    // separately. A renamed district or deleted encounter stays an in-place edit.
+    outdated: edit => !edit.greyboxColours || !!edit.groups?.some(group =>
+      group.id === 302 && group.nm === '03 · Regatta Row · Follow the roof around the hook'),
     load: () => import('./levels/hogsworth-harbour-greybox').then(module => (
       { level: module.HOGSWORTH_HARBOUR_GREYBOX_LEVEL, bonus: module.HOGSWORTH_HARBOUR_GREYBOX_BONUS })) },
   // Cinder Sanctum's campaign entry has the progress key of its Maynard Quay slot, 'maynard-course-5'.
@@ -171,6 +173,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Powderkeg Peak's campaign entry has the progress key of its Maynard Quay slot, 'maynard-boss'.
   { id: 'powderkeg-peak-greybox', name: 'Powderkeg Peak (Grey Box)', parentKey: 'maynard-boss',
     bonusName: 'Bonus: Cold Storage (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/powderkeg-peak-greybox').then(module => (
       { level: module.POWDERKEG_PEAK_GREYBOX_LEVEL, bonus: module.POWDERKEG_PEAK_GREYBOX_BONUS })) },
   // Nightmare Grove's campaign entry keeps the progress key of its data name, Jungle Minefield. The
