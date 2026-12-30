@@ -147,6 +147,14 @@ await withSkateRuntime(async({THREE,server,scene,Level,Player,level:l,player:p,C
     tick({warpBackPressed:true});waits('stepped back onto it');tick({warpBackPressed:true});tick({warpBackPressed:true});free('stepped back before it');assert.deepEqual(pieces(),['waits','waits','waits']);
     // A checkpoint taken after the release keeps what happened. A restart from the top forgets it.
     p.respawn(l,true);for(let i=0;i<4;i++)tick({warpForwardPressed:true});die();free('past the release');assert.deepEqual(pieces(),['done','done','done']);tick({restartPressed:true});assert.deepEqual(pieces(),['waits','waits','waits']);free('a new run');
+    // What stands beside the flights and waits for him (an ordinary cue) has been passed as well: up to where he is put down, for good, and nothing beyond.
+    {const wall=(at,zone)=>({t:'mesh',p:at,vertices:[-1,0,0,1,0,0,0,1,0],indices:[0,1,2],solid:false,tex:'solid',color:'#888888',cue:{by:'runner',zone,seconds:.1,to:{move:[0,-9,0]},gone:true}});
+      const w=new Level(scene,{id:'kite-pickup-cues',name:'Cues',data:{...course,components:[...course.components,wall([0,20,-90],[0,16,-90,24,8,2]),wall([28,20,-138],[28.3,16,-138.3,24,8,24]),wall([115,20,-145],[115,12,-145,4,6,12])]}});
+      const q=new Player(scene);q.competitionMode=q.endlessDeaths=false;q.respawn(w,true);q.lives=9;const press=o=>tick(o,q,w),cues=()=>w.setPieces.bodies.map(b=>b.phase==='ready'?'waits':b.phase).join(' '),end=()=>{q.die('contact');for(let i=0;i<500&&q.state==='dead';i++)press({});};
+      assert.equal(cues(),'waits waits waits');for(let i=0;i<INSIDE;i++)press({warpForwardPressed:true});assert.equal(cues(),'done waits waits','skipped into the stretch: only the flight before it');
+      press({warpForwardPressed:true});assert.equal(cues(),'done done waits','skipped past the release: both flights, and not what comes after');end();assert.equal(cues(),'done done waits','and a death there puts nothing back');
+      press({warpBackPressed:true});assert.equal(cues(),'done waits waits','stepped back into the stretch: the second flight stands again');end();assert.equal(cues(),'done waits waits');
+      press({warpBackPressed:true});assert.equal(cues(),'waits waits waits','stepped back before it');press({restartPressed:true});assert.equal(cues(),'waits waits waits');w.dispose();}
     // Out of a bonus room, before it and after it; the world he left is as it was.
     const state=p.captureRunState(),resume=stop=>{p.resumeSuspendedLevel(l,spots[stop].clone(),state);p.prepareStartPresentation(l,dt);};
     resume(BEFORE);free('back from a bonus room');l.kiteDistance=Infinity;resume(AFTER);free('back from a later one');assert.deepEqual(pieces(),['done','done','done']);

@@ -6755,6 +6755,7 @@ export class Player {
     this.comboWasLive = false;
     this.balanceBoostT = 0;
     if (hard) {
+      this.warpedTo = null;
       this.simSeed = SIM_SEED0; // a fresh run replays from the same stream
       this.lives = 4;
       this.totalDeaths = 0;
@@ -7427,9 +7428,11 @@ export class Player {
   //
   // The stops are the level's own start plus every checkpoint IN AUTHORING
   // ORDER, which for every hand-built course is course order. Which one you
-  // are "at" is resolved fresh on each press from whichever stop is nearest,
-  // so it keeps working after you have skated, died or warped — there is no
-  // index to fall out of step with where you actually are.
+  // are "at" is resolved on each press: the stop you were last put down at (by
+  // a skip or by the checkpoint you hold), or one of the next two if you have
+  // come nearer to it since. The nearest of all would not do: a course that
+  // passes over itself has other laps close by. Only where you were set down
+  // at none of them, as behind a bonus room, do all of them count.
   //
   private startMounted(standing:boolean):void {
     this.freeSkate=this.airFromSkate=this.keepBoardAtRest=true;
@@ -7517,7 +7520,8 @@ export class Player {
       const passed = dir < 0 && !stop.cp.active;
       level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab ? 'silent' : 'pop');
       // Back to a box he ran past: there it is as at the last one he did take before it, not as he has left it since.
-      if (passed) stop.cp.savedSetPieces = stops.slice(0, i).filter(s => s.cp?.active).pop()?.cp?.savedSetPieces;
+      // (What a blast has opened stays open: its boxes are banked as they are now.)
+      if (passed) stop.cp.savedSetPieces = level.setPiecesFrom(stops.slice(0, i).filter(s => s.cp?.active).pop()?.cp?.savedSetPieces, stop.cp.savedSetPieces);
     }
     else if (stop.cp) { level.currentSpawn.copy(stop.cp.spawnPos); level.skippedBackTo = { savedSetPieces: stop.cp.savedSetPieces, savedKiteDistance: level.kiteDistance }; }
     else if (inLab) level.currentSpawn.copy(level.spawnPos);

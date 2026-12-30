@@ -424,6 +424,13 @@ export class SetPieces {
     return !(phase === 'broken' || cue.gone && (phase === 'left' || phase === 'done' && !cue.from) || cue.hidden && (phase === 'ready' || phase === 'waiting'));
   }
 
+  /** Whether an explosion is what this body waits for. */
+  byBlast(index: number): boolean { return this.bodies[index]?.cue.by === 'blast'; }
+  /** Which bodies he would have set off on a way through these points, `reach` metres wide to either side. */
+  metAlong(way: readonly THREE.Vector3[], reach: number): boolean[] {
+    return this.bodies.map(({ cue, trigger }) => cue.by === 'runner' && way.some(point => trigger.touches(point, reach)));
+  }
+
   /** Something has hold of the rider. It has to have been set off: what waits further on holds nobody. */
   get holding(): boolean { return this.holders.some(body => body.phase === 'waiting' && body.mesh.visible); }
   /** Something that plays once a visit has played. */

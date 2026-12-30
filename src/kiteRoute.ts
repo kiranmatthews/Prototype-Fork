@@ -211,6 +211,13 @@ export class KiteRoute {
     return d >= pickup! - KITE_PICKUP.short && d < release ? Math.max(0, d) : -1;
   }
 
+  /** Points of the flights he has behind him at `d`, three metres over the path, in the middle of his swings: what stands beside them he has passed. */
+  flown(d: number): THREE.Vector3[] {
+    const out: THREE.Vector3[] = [], clear = 12;
+    if (this.handed) for (let s = this.data.pickup! + clear; s < Math.min(d, this.data.release) - clear; s += 3) { const f = this.sample(s); out.push(new THREE.Vector3(f.x, f.y + 3, f.z)); }
+    return out;
+  }
+
   /** Seconds from a standing start at `from` until the tow has him at `to`, in still air with nothing held. */
   private ride(from: number, to: number, pickUp: number): number {
     let d = from, v = 0, t = 0;

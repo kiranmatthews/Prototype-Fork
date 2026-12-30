@@ -362,7 +362,7 @@ stands until it goes (`to`, `burst`).
 
 | Field | Meaning |
 | --- | --- |
-| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone`. `"blast"`: the fire of an explosion reaches the piece, or `zone` (not for a stone, a bolt or a lamp). `"checkpoint"`: he takes the checkpoint box that stands in `zone` (not for a stone, a bolt or a lamp) |
+| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone`. `"blast"`: the fire of an explosion reaches the piece, or `zone` (not for a stone, a bolt or a lamp). `"checkpoint"`: he takes the checkpoint box that stands in `zone` (not for a stone, a bolt or a lamp). In a time trial there are no boxes, so it never goes off; after a death at that box it plays again from the start. Good for a sign that says *saved*, not for ground he needs |
 | `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for a checkpoint, for `from`, for a stone, and for a boulder that is to set off a bolt or a lamp |
 | `visit` | `"first"`: plays once a visit to the level; on every later try it has already happened. `"again"`: only on those later tries. A long opening and a short one can so share a place |
 | `holds` | `true`, with `by: "runner"` and `to` or `burst`, for a piece in sight: from its trigger until it leaves or breaks it has hold of the rider. He stands still, and can jump |
@@ -399,7 +399,8 @@ through `p`. A `mover` with `orbit` may turn the other way with a negative `spee
 **After a death** the course looks as it did where he starts again. What the rider himself set off behind that place stays as it
 fell. Everything a boulder breaks is whole again from where the next boulder waits. In a level without a chase, whatever had happened
 when he took his checkpoint stays. L, the key that skips ahead, sets off what the rider would have passed; in a level without a chase
-it leaves the pieces as they are.
+it leaves the pieces as they are, but for those along the flights of a kite that the course hands him (`kiteRoute.pickup`). K, the key
+that steps back, puts everything as it was when he took that checkpoint; at one he only ran past, as at the last one he took before it.
 
 **In the editor** a set piece stands where it is authored, whole and in sight. Moving, turning, scaling or copying it takes its zone,
 hinge and route along.

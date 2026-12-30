@@ -6593,6 +6593,10 @@ export class Level {
     if (editing) this.setPieces.display(); else { this.setPieces.visited = false; this.resetSetPieces(true); }
     if (editing) this.storm.stage(true); else { this.storm.stage(false); this.storm.reset(null); }
   }
+  /** What a checkpoint remembers when he skips back to it without having taken it: the scenery of the one before, but for what a blast has done since. */
+  setPiecesFrom(before: readonly boolean[] | undefined, now: readonly boolean[] | undefined): boolean[] | undefined {
+    return now?.map((happened, i) => (this.setPieces.byBlast(i) ? happened : before?.[i] === true));
+  }
   resetSetPieces(hard: boolean, passed = false): void {
     this.cameraQuake = 0;
     const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
@@ -6608,8 +6612,11 @@ export class Level {
     }
     if (!this.setPieces.active) return;
     // Without a chase there is no road to measure along: what had happened when he took his checkpoint stays.
-    const banked = (this.skippedBackTo ?? this.activeCheckpoint)?.savedSetPieces;
-    this.setPieces.reset(hard ? null : behind ?? ((_point, _by, i) => banked?.[i] === true), this.rollingBodies(true), passed, banked);
+    // (A gate that a blast has opened goes with its boxes, and those stand as at the last checkpoint he took.)
+    const banked = (this.skippedBackTo ?? this.activeCheckpoint)?.savedSetPieces, opened = this.activeCheckpoint?.savedSetPieces;
+    // A skip past flights under a handed kite leaves what stands beside them as if he had flown there, and so does a death after it.
+    if (passed && banked && this.kiteRoute) this.setPieces.metAlong(this.kiteRoute.flown(this.kiteDistance), 5).forEach((met, i) => { if (met) banked[i] = true; });
+    this.setPieces.reset(hard ? null : behind ?? ((_point, by, i) => (by === 'blast' ? opened : banked)?.[i] === true), this.rollingBodies(true), passed, banked);
     this.syncSurfaceEdgeRails();
   }
   private boltStruck(bolt: StormBolt): void {
