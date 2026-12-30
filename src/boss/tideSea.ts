@@ -139,7 +139,7 @@ const seaVertex = /* glsl */`
   transformed.y = max(bed + .03, min(uLevel, bed + .03 + 3. * column) + lift);
   vAt = position.xz; vLift = lift; vSeen = (modelMatrix * vec4(transformed, 1.)).xyz;`;
 
-/** Where that bank lies (x, z), and how far out the water stands on it at low tide (as far as `bank` in tidePropRock.ts makes it, m). */
+/** The colour of the water. `ISLE`: where the little bank he ends on lies (x, z), and how far out from its middle the sea stands on it at low tide (m; its shape is `bank` in tidePropRock.ts). */
 const seaColour = /* glsl */`
   const vec3 ISLE = vec3(${f(KING.bank[0])}, ${f(KING.bank[2])}, 3.73);
   float edge = barEdge(vAt), bed = sandAt(edge);
@@ -320,6 +320,8 @@ export class TideSea implements TidePart {
     const ring = crest(); ring.setAttribute('aWave', this.aWave); ring.setAttribute('aKind', this.aKind); ring.instanceCount = 0;
     this.waves = new THREE.Mesh(ring, painted('tide-wave', u, {
       head: WAVE_HEAD, vertexNormal: waveNormal, vertex: 'transformed = vec3(place.x, base + high, place.y); vWave = vec4(aKind.x, position.y, aKind.y, aKind.w); vRing = vec4(place, shape.y, onto);',
+      // (over the ropes round a stool, where it climbs that)
+      placed: 'if (aKind.x < 1.5) { mvPosition.xyz *= 1. + .3 / min(-1., mvPosition.z); gl_Position = projectionMatrix * mvPosition; }',
       fragment: 'uniform sampler2D uMap; uniform vec3 uShallow, uMid, uAbyss, uSand; uniform float uDeep;', colour: waveColour,
       // (white hot along the very top of it, and orange down its face: lit by nothing but itself)
       last: 'outgoingLight = mix(outgoingLight, mix(vec3(1., .20, .02), vec3(1., .86, .62), smoothstep(.93, 1.02, top_)), hot);',

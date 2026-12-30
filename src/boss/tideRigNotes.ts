@@ -57,11 +57,11 @@ const NOTES: Readonly<Record<string, RigNote>> = {
 };
 export const handoff = (id: string): RigNote => NOTES[id] ?? note(1500, '', '', '', '');
 
-/** What is to be said of how many triangles a model has: `bad`, and the game does not take it. `eyes`: so many of them are ours, which count as well. */
-export function amount(id: string, all: number, eyes = 0): { readonly kind: '' | 'odd' | 'bad'; readonly text: string } {
-  const [n, most, ask] = [all, LIMIT, handoff(id).budget].map(v => v.toLocaleString('en-US')), of = eyes ? `, ${eyes.toLocaleString('en-US')} of them our eyes` : '';
-  return all > LIMIT ? { kind: 'bad', text: `${n} triangles${of}: ${most} is the most the game takes, and it is not worn. Make it again and ask for ${ask}${eyes && all - eyes <= LIMIT ? '; or' : '.'}` }
-    : all - eyes > handoff(id).budget * 1.25 ? { kind: 'odd', text: `${n} triangles${of}: more than it is worth. ${ask} would do.` } : { kind: '', text: `${n} triangles of at most ${most}${of}.` };
+/** What is to be said of how many triangles a model has: `bad`, and the game does not take it. `ours`: so many of them are our eyes, or the raw faces inside of what breaks; they count as well. (What is cut into pieces has more of them afterwards.) `budget`: what to ask for, where that is no rig's. */
+export function amount(id: string, all: number, ours = 0, budget = handoff(id).budget): { readonly kind: '' | 'odd' | 'bad'; readonly text: string } {
+  const [n, most, ask] = [all, LIMIT, budget].map(v => v.toLocaleString('en-US')), of = ours ? `, ${ours.toLocaleString('en-US')} of them ${handoff(id).eyes.length ? 'our eyes' : 'ours'}` : '';
+  return all > LIMIT ? { kind: 'bad', text: `${n} triangles${of}: ${most} is the most the game takes, and it is not worn. Make it again and ask for ${ask}${ours && all - ours <= LIMIT ? '; or' : '.'}` }
+    : all - ours > budget * (handoff(id).apart ? 1.6 : 1.25) ? { kind: 'odd', text: `${n} triangles${of}: more than it is worth. ${ask} would do.` } : { kind: '', text: `${n} triangles of at most ${most}${of}.` };
 }
 
 /** What kind of joint it is, in words for people: a leaf is what squashes. */

@@ -260,7 +260,7 @@ export class TideEncounter extends TideStage {
     this.sweep = null; k.turns = true; k.play('idle'); this.faces();
   }
 
-  /** Both hands on his belly, and it runs out from him: over the sand, or over the water. `times`: and up with them again as it sets out, for the next. */
+  /** Both hands on his belly, and it runs out from him: over sand or water, and over every stool on its way. `times`: and up with them again as it sets out, for the next. */
   private *boom(kind: 'sand' | 'swell', times = 1): Script {
     const { king: k } = this; this.faces();
     for (let i = 0; i < times; i++) {

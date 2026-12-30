@@ -133,7 +133,7 @@ async function bring(name: string, bytes: ArrayBuffer, asLoose = false): Promise
   try {
     const gltf = await readSkin(bytes.slice(0)), tried = fitSkin(rigPlan(spec), gltf), sheets = tried.meshes.map(sheetOf); for (const m of tried.meshes) m.geometry.dispose(); const { report: r } = tried;
     if (!r.foreign && !asLoose) {
-      const guest: Guest = { name, gltf, loose: null, placed: null, nudge: still(), fitted: null, bytes, url: '', worn: false, bend: false, lines: size(gltf, r.triangles, spec) }; guests.set(spec.id, guest);
+      const guest: Guest = { name, gltf, loose: null, placed: null, nudge: still(), fitted: null, bytes, url: '', worn: false, bend: false, lines: size(gltf, r.triangles, spec, ourselves(gltf, spec)) }; guests.set(spec.id, guest);
       if (r.ok) {
         const own = guest.lines, seen = await rehearsed(spec, part, text => { report([...own, { kind: '', text }]); }), lie = lies(spec, sheets), wrong = faults(spec, lie), whole = !r.stiff.length && !wrong.some(f => f.bad);
         guest.lines = [...(whole ? [{ kind: '' as const, text: lie.grey === 'alone' ? 'This is our own grey body, as it went out: the game takes it as it is.' : 'It is rigged to these joints, and fits: the game takes it as it is.' }] : []), ...own,
@@ -161,7 +161,11 @@ function tries(name: string, bytes: ArrayBuffer, gltf: GLTF, r: SkinReport): Lin
     go: { name: 'Fit it without them', run: () => { void bring(name, bytes, true); } } });
   return out;
 }
-/** How much of it there is; and how many triangles of it are our eyes. */
+/** How many triangles of a file that was made here are ours. */
+function ourselves(gltf: GLTF, spec: RigSpec): number {
+  let n = 0; gltf.scene.traverse(o => { const { isMesh, material, geometry: g } = o as THREE.Mesh; if (isMesh && [material].flat()[0].name === `${spec.id}_ours`) n += (g.index ?? g.getAttribute('position')).count / 3; }); return n;
+}
+/** How much of it there is; and how many triangles of it are our own: eyes, or raw faces. */
 function size(gltf: GLTF, triangles: number, spec: RigSpec, eyes = 0): Line[] {
   const all = amount(spec.id, triangles, eyes), out: Line[] = [{ ...all, ...(all.text.endsWith('; or') ? { go: { name: 'leave our eyes out of it', run: () => { const g = guests.get(spec.id); if (g) void refit(g, () => { g.eyes = false; }); } } } : {}) }], pictures = new Set<THREE.Texture>();
   gltf.scene.traverse(o => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const t of Object.values(m)) if (t instanceof THREE.Texture) pictures.add(t); });

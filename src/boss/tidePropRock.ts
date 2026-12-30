@@ -127,9 +127,11 @@ export type SetId = keyof typeof BODIES;
 /** One of them, measured from a place in the level. */
 export function greyPiece(id: SetId, from: V3): THREE.BufferGeometry { const f = new Facets(); BODIES[id](f); return f.geometry(from); }
 
+/** Where it lies, and swims. */
+export const BUOY_AT: V3 = [-18.7, 0, -11.6];
 /** A buoy that has slipped its chain. On its side in the sand, its belly dug in and its lamp on the ground; and upright, nodding, once there is water under it. */
 export class Buoy {
-  private readonly at = new THREE.Vector3(-18.7, 0, -11.6); private readonly was = new THREE.Vector3(); private readonly now = new THREE.Vector3();
+  private readonly at = new THREE.Vector3(...BUOY_AT); private readonly was = new THREE.Vector3(); private readonly now = new THREE.Vector3();
   private readonly wayWas = new THREE.Quaternion(); private readonly way = new THREE.Quaternion(); private v = 0; private y = 0; private leans = 1.2; private leaning = 0;
   /** How high its middle lies then, and how far over. */
   private readonly bed: number; private readonly over: number;

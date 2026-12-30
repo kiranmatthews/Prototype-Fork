@@ -38,6 +38,8 @@ export interface SetPiece {
   readonly name: string;
   /** Where its own origin is in the level. (The buoy's goes along with it.) */
   readonly at: V3;
+  /** Something that is stood or sat on: how high that is over its origin and how far out it goes, and where its edge is, if that is seen (m). */
+  readonly stood?: { readonly top: number; readonly reach: number; readonly edge?: number };
   /** What is wrong with a model of it, besides what is wrong with any. */
   wrong(body: Body): string[];
 }
@@ -54,18 +56,19 @@ const lies = (at: V3) => (body: Body): string[] => {
   if (high > LOW) out.push(`it is ${m(high)} high over the flat sand: more than ${m(LOW)} stands out of the flood`); return out;
 };
 /** Something that is stood or sat on: level, whole and bare as far as that goes. */
-function level(body: Body, top: number, reach: number): string[] {
+function level(body: Body, { top, reach }: NonNullable<SetPiece['stood']>): string[] {
   const at: [number, number][] = [[0, 0]]; for (let r = reach; r > .2; r -= .45) { const n = Math.ceil(r * 2 * Math.PI / .45); for (let i = 0; i < n; i++) at.push([Math.sin(i / n * Math.PI * 2) * r, Math.cos(i / n * Math.PI * 2) * r]); }
   const is = body.heights(at), off = is.map(y => Math.abs(y - top)), k = off.reduce((w, d, i) => d > off[w] ? i : w, 0); if (off[k] <= HAND) return [];
-  const where = `${m(Math.hypot(...at[k]))} from the middle, on the side of ${side(...at[k])}`;
+  const where = `${m(Math.hypot(...at[k]))} from the middle, ${side(...at[k])}`;
   return [is[k] < top - 1 ? `its top has a hole, or ends too soon, or its faces look down: there is nothing ${where}, and it is to be level out to ${m(reach)}`
     : `its top is to be level at ${m(top)} out to ${m(reach)}, to within a hand: it is ${cm(is[k] - top)} too ${is[k] > top ? 'high' : 'low'} ${where}`];
 }
-const side = (x: number, z: number): string => Math.abs(x) > Math.abs(z) ? (x > 0 ? '+X' : '-X') : z > 0 ? '+Z' : '-Z';
+/** As the player sees it, and as a modelling program has it. */
+const side = (x: number, z: number): string => Math.abs(x) > Math.abs(z) ? (x > 0 ? 'on the right (+X)' : 'on the left (-X)') : z > 0 ? 'in front (+Z)' : 'at the back (-Z)';
 /** It goes down far enough on every side that is seen, no nearer to its middle than `r`. */
 function rooted(body: Body, y: number, r: number): string[] {
   const turns = Array.from({ length: 27 }, (_, i) => (i - 13) / 13 * 2.3), out = body.outline(y, turns), k = out.findIndex(d => d < r);
-  return k < 0 ? [] : [`its foot does not go down to ${m(y)} on the side of ${side(Math.sin(turns[k]), Math.cos(turns[k]))}: it would end over the ground, or be seen to end in the water`];
+  return k < 0 ? [] : [`its foot does not go down to ${m(y)} ${side(Math.sin(turns[k]), Math.cos(turns[k]))}: it would end over the ground, or be seen to end in the water`];
 }
 /** Nothing in front of the rock's edge: it is what the player jumps at. */
 function open(body: Body): string[] {
@@ -77,15 +80,16 @@ function open(body: Body): string[] {
 
 /** What lies on the sand has its origin on it. */
 const onSand = (x: number, z: number): V3 => [x, Math.round(sandHeight(x, z) * 100) / 100, z];
+const TABLE = { top: ROCK.top, reach: RIM.stood, edge: ROCK.r }, SITS = { top: 0, reach: SEAT };
 const lying = (id: SetId, name: string, at: V3): SetPiece => ({ id, name, at, wrong: lies(at) });
 export const SET: readonly SetPiece[] = [
-  { id: 'rock', name: 'The rock his throne stands on', at: [ROCK.x, 0, ROCK.z], wrong: body => [...level(body, ROCK.top, RIM.stood), ...open(body), ...rooted(body, FOOT, 3)] },
+  { id: 'rock', name: 'The rock his throne stands on', at: [ROCK.x, 0, ROCK.z], stood: TABLE, wrong: body => [...level(body, TABLE), ...open(body), ...rooted(body, FOOT, 3)] },
   lying('boulders', 'Boulders at the foot of the rock', [ROCK.x, 0, ROCK.z]),
   lying('trunk_left', 'Dead tree, on the left', onSand(-18.5, -7)),
   lying('trunk_right', 'Dead tree, on the right', onSand(19.5, 2.7)),
   lying('planks', 'Planks and branches, all over the beach', [0, 0, 0]),
   lying('net', 'Net over a stake', onSand(18.2, -11.8)),
-  { id: 'bank', name: 'The sandbank he ends on', at: BANK, wrong: body => [...level(body, 0, SEAT), ...rooted(body, FOOT - BANK[1], 2)] },
+  { id: 'bank', name: 'The sandbank he ends on', at: BANK, stood: SITS, wrong: body => [...level(body, SITS), ...rooted(body, FOOT - BANK[1], 2)] },
   { id: 'buoy', name: 'The buoy', at: [0, 0, 0], wrong: body => {
     const { min, max } = body.box, wide = Math.max(max.x - min.x, max.z - min.z), off = Math.hypot(min.x + max.x, min.z + max.z) / 2;
     return Math.abs(wide - 1.32) > .3 || Math.abs(max.y - 1.72) > .35 || Math.abs(min.y + .55) > .25 || off > .15
@@ -186,12 +190,12 @@ export class SetSlot {
   /** Settles when what is to stand there stands there. It never fails: a bad file is a warning and the grey one. */
   readonly ready: Promise<void>;
   report: SetReport | null = null;
-  /** The highest of it over its origin (m). */
-  top = 0;
-  private readonly grey: THREE.Mesh; private readonly greyTop: number; private worn: THREE.Mesh[] = []; private own: Pick<GLTF, 'scene'> | null = null; private gone = false;
+  /** The highest of it over its origin (m); and what room the grey one takes up round that. */
+  top = 0; readonly box: THREE.Box3;
+  private readonly grey: THREE.Mesh; private worn: THREE.Mesh[] = []; private own: Pick<GLTF, 'scene'> | null = null; private gone = false;
 
   constructor(readonly piece: SetPiece, paint: THREE.Material, url = TIDE_SET[piece.id]) {
-    const g = greyPiece(piece.id, piece.at); g.computeBoundingBox(); this.top = this.greyTop = g.boundingBox!.max.y; this.grey = this.stand(new THREE.Mesh(g, paint), `${piece.id}_grey`);
+    const g = greyPiece(piece.id, piece.at); g.computeBoundingBox(); this.box = g.boundingBox!; this.top = this.box.max.y; this.grey = this.stand(new THREE.Mesh(g, paint), `${piece.id}_grey`);
     this.object.name = piece.name; this.object.position.set(...piece.at); this.ready = url ? this.fetch(url) : Promise.resolve();
   }
   /** Is it a model that stands there? And everything that is drawn of it now. */
@@ -212,7 +216,7 @@ export class SetSlot {
     return report;
   }
   /** Back to the grey one. */
-  bare(): void { for (const o of this.worn) { o.removeFromParent(); for (const own of [o.material].flat()) own.dispose(); } this.worn = []; if (this.own) strip(this.own); this.own = null; this.grey.visible = true; this.top = this.greyTop; }
+  bare(): void { for (const o of this.worn) { o.removeFromParent(); for (const own of [o.material].flat()) own.dispose(); } this.worn = []; if (this.own) strip(this.own); this.own = null; this.grey.visible = true; this.top = this.box.max.y; }
   private stand(mesh: THREE.Mesh, name: string): THREE.Mesh { mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.visualOnly = true; this.object.add(mesh); return mesh; }
   dispose(): void { this.gone = true; this.bare(); this.grey.geometry.dispose(); this.object.removeFromParent(); }
 }

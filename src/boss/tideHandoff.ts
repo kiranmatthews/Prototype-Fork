@@ -158,8 +158,8 @@ interface GltfJson { materials?: Json[]; textures?: Json[]; samplers?: Json[]; i
   bufferViews?: { byteOffset?: number; byteLength: number }[]; extensionsUsed?: string[]; extensionsRequired?: string[] }
 
 /** A fitted model on a rig's bones, as a GLB. `from`: the file it came in, for its materials. */
-export function skinFile(spec: RigSpec, fitted: Fitted, from: Pick<GLTF, 'scene'> & { parser?: GLTF['parser'] }): ArrayBuffer {
-  const plan = rigPlan(spec), out = new Glb(), source = (from.parser?.json ?? {}) as GltfJson, body = (from.parser?.extensions as { KHR_binary_glTF?: { body?: ArrayBuffer } } | undefined)?.KHR_binary_glTF?.body;
+export function skinFile(spec: RigSpec, fitted: Fitted, from: From): ArrayBuffer {
+  const plan = rigPlan(spec), out = new Glb();
   const nodes: Json[] = [{ name: `${spec.id}_rig`, children: [1, plan.table.length + 1], extras: { rig: spec.id, contract: TIDE_CONTRACT, units: 'metres' } }];
   // (`+ 1`: the joints come after the one that holds them all)
   plan.table.forEach((s, i) => {
@@ -167,28 +167,42 @@ export function skinFile(spec: RigSpec, fitted: Fitted, from: Pick<GLTF, 'scene'
     nodes.push({ name: s.id, translation: p.toArray(), rotation: q.toArray(), ...(children.length ? { children } : {}) });
   });
   const binds = new Float32Array(plan.table.length * 16); plan.inverses.forEach((m, i) => m.toArray(binds, i * 16));
-  const materials = structuredClone(source.materials ?? []), grey = fitted.sheets.some(s => s.ours) ? materials.push({ name: `${spec.id}_ours`, pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: .7 } }) - 1 : -1;
+  const materials = materialsOf(from), grey = fitted.sheets.some(s => s.ours) ? materials.push({ name: `${spec.id}_ours`, pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: .7 } }) - 1 : -1;
   const primitives = fitted.sheets.flatMap(sheet => {
     const attributes = points(out, sheet);
     return sheet.runs.map(run => ({ attributes, indices: out.numbers(sheet.F.subarray(run.from, run.to), 'SCALAR', 34963),
       ...(sheet.ours ? { material: grey } : run.material >= 0 ? { material: run.material } : {}) }));
   });
   nodes.push({ name: `${spec.id}_skin`, mesh: 0, skin: 0 });
+  const pictures = picturesOf(out, from);
+  return out.file({
+    ...HEAD, nodes, meshes: [{ name: `${spec.id}_model`, primitives }], skins: [{ joints: plan.table.map((_, i) => i + 1), skeleton: 1, inverseBindMatrices: out.numbers(binds, 'MAT4') }],
+    ...(materials.length ? { materials } : {}), ...pictures,
+  });
+}
+/** A model without bones that has been brought to where it belongs, as a GLB: metres, Y up, its origin that of the grey one. */
+export function plainFile(id: string, sheet: Plain, from: From): ArrayBuffer {
+  const out = new Glb(), attributes = points(out, sheet), primitives = sheet.runs.map(run => ({ attributes, indices: out.numbers(sheet.F.subarray(run.from, run.to), 'SCALAR', 34963), ...(run.material >= 0 ? { material: run.material } : {}) })), materials = materialsOf(from), pictures = picturesOf(out, from);
+  return out.file({ ...HEAD, nodes: [{ name: id, mesh: 0, extras: { piece: id, units: 'metres' } }], meshes: [{ name: `${id}_model`, primitives }], ...(materials.length ? { materials } : {}), ...pictures });
+}
+const HEAD = { asset: { version: '2.0', generator: 'King Tide rig review' }, scene: 0, scenes: [{ nodes: [0] }] };
+type From = Pick<GLTF, 'scene'> & { parser?: GLTF['parser'] };
+/** A surface with nothing said of any joints. */
+export type Plain = Pick<Sheet, 'P' | 'N' | 'F' | 'more' | 'runs'>;
+const materialsOf = (from: From): Json[] => structuredClone(((from.parser?.json ?? {}) as GltfJson).materials ?? []);
+/** The pictures of a file, byte for byte, and all that is said of them. */
+function picturesOf(out: Glb, from: From): Json {
+  const source = (from.parser?.json ?? {}) as GltfJson, body = (from.parser?.extensions as { KHR_binary_glTF?: { body?: ArrayBuffer } } | undefined)?.KHR_binary_glTF?.body;
   const images = (source.images ?? []).map(({ bufferView, ...image }) => {
     if (bufferView === undefined || !body) return image; const v = source.bufferViews![bufferView]; return { ...image, bufferView: out.bytes(new Uint8Array(body, v.byteOffset ?? 0, v.byteLength)) };
   });
   const said = (list?: string[]): string[] => (list ?? []).filter(n => /^(KHR_materials|KHR_texture|EXT_texture)/.test(n)), used = said(source.extensionsUsed), required = said(source.extensionsRequired);
-  return out.file({
-    asset: { version: '2.0', generator: 'King Tide rig review' }, scene: 0, scenes: [{ nodes: [0] }], nodes, meshes: [{ name: `${spec.id}_model`, primitives }],
-      skins: [{ joints: plan.table.map((_, i) => i + 1), skeleton: 1, inverseBindMatrices: out.numbers(binds, 'MAT4') }],
-    ...(materials.length ? { materials } : {}),
-      ...(images.length ? { images, textures: structuredClone(source.textures ?? []), ...(source.samplers ? { samplers: structuredClone(source.samplers) } : {}) } : {}),
-      ...(used.length ? { extensionsUsed: used } : {}), ...(required.length ? { extensionsRequired: required } : {}),
-  });
+  return { ...(images.length ? { images, textures: structuredClone(source.textures ?? []), ...(source.samplers ? { samplers: structuredClone(source.samplers) } : {}) } : {}),
+    ...(used.length ? { extensionsUsed: used } : {}), ...(required.length ? { extensionsRequired: required } : {}) };
 }
-function points(out: Glb, s: Sheet): Json {
-  const uv = (name: string): string => `TEXCOORD_${Number(name.slice(2) || 0)}`,
-    attributes: Json = { POSITION: out.numbers(s.P, 'VEC3', 34962, true), NORMAL: out.numbers(s.N, 'VEC3', 34962), JOINTS_0: out.numbers(s.J, 'VEC4', 34962), WEIGHTS_0: out.numbers(s.W, 'VEC4', 34962) };
+function points(out: Glb, s: Plain & Partial<Pick<Sheet, 'J' | 'W'>>): Json {
+  const uv = (name: string): string => `TEXCOORD_${Number(name.slice(2) || 0)}`, attributes: Json = { POSITION: out.numbers(s.P, 'VEC3', 34962, true), NORMAL: out.numbers(s.N, 'VEC3', 34962) };
+  if (s.J && s.W) { attributes.JOINTS_0 = out.numbers(s.J, 'VEC4', 34962); attributes.WEIGHTS_0 = out.numbers(s.W, 'VEC4', 34962); }
   for (const e of s.more) attributes[e.name === 'color' ? 'COLOR_0' : uv(e.name)] = out.numbers(e.data, `VEC${e.size}` as 'VEC2', 34962); return attributes;
 }
 
