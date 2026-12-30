@@ -83,7 +83,7 @@ builds a trial file. `survey.mjs` checks it and draws plan and elevation, `play.
 
 - The bar is 3.2 s, everywhere, for ever. A runner covers 28.8 m in it, the kite 57.6 m.
 - Whoever runs on from one scene comes to the next in step: from the first teal stone to the wave, from the wires to the tube, from the rope to the kite. A metre more or less of road before a timed set is a ninth of a second.
-- Everything before the kite shares one offset from the bar. Move these by the same amount or not at all: `SEA` (scene 1), `CREST` (2), `FIRST`, both `flush` in `SILLS` and the lifting stone's `at` (5), `LEAP` and `OPEN` (7), `NEAR` (8).
+- Everything before the kite shares one offset from the bar: `SEA`, `CREST`, `FIRST`, `LEAP` and `NEAR`, at the head of scenes 1, 2, 5, 7 and 8. Move all five by the same amount or none.
 - Only parts on the level's clock keep step after a death: movers, hammers, sliding steps, ropes, weights. Whatever a trigger starts (falling columns, breaking slabs, lava, the great stones) follows him instead.
 - A deadly sheet of lava burns everybody below it inside its outline, however far down, once it can be seen.
 

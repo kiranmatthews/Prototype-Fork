@@ -14,7 +14,7 @@ const BLOWS = [0, 14.4, 28.8, 36, 43.2, 57.6, 72, 86.4, 93.6, 100.8];   // where
 const PRINTS = [[68.1, 78], [82.1, 88.2], [91.9, 95.4], [99.1, 106.2]]; // what they have left of the floor over the river
 const EDGES = [64, ...PRINTS.map(p => p[1])];                            // where he leaps
 const HALF = 4.5, RISE = 4.8, DEEP = 3;                                  // half a doorway; how high a sill comes out of the road, and its length
-const SILLS = [{ a: -6.9, flush: .5 }, { a: 52.3, flush: .6 }];          // the near edge of each, and the moment it lies flush: whoever is let in then passes the next foot in the clear
+const SILLS = [{ a: -6.9, flush: FIRST - .51 }, { a: 52.3, flush: FIRST - .41 }];          // the near edge of each, and the moment it lies flush: whoever is let in then passes the next foot in the clear
 const DRY = [[30.6, 34], [37.8, 41.2]], TOLL = [[7.2, -2.2], [21.6, 2.2]]; // two gaps under the short notes, over a dry floor: here he learns the pair that lies over the river later. And two boxes between the long ones, left and right
 const SKY = [43.4, 56.2], ROOF = 106.5, LIFT = 118, END = 122.9;         // the hall under the open sky; the end of the roof; the lifting stone and what lies behind it
 const when = s => FIRST + s / PACE;
@@ -36,11 +36,11 @@ export function draw(c) {
   PRINTS.forEach(([a, b], i) => c.floor(`Footprint ${i + 1} over the river`, a, b, { w: 6.4, thick: 5, color: step }));
   for (const s of EDGES) c.lip(s, { w: s === EDGES[0] ? 10 : 6.2, color: edge });
   c.put(...river('Lava under the tube', range(62, 112, 2.5).map(s => [...c.p(s, 0, { y: -3 }), 13.4]), { kills: true, thread: .16, rim: 1 }));
-  c.mover('Lifting stone', LIFT + 2.5, { w: 6.4, l: 4.96, thick: 9, y: 2.8, amp: 2.8, at: 3.44, ...BEATS });
+  c.mover('Lifting stone', LIFT + 2.5, { w: 6.4, l: 4.96, thick: 9, y: 2.8, amp: 2.8, at: FIRST + 2.43, ...BEATS });
   for (const side of [-1, 1]) box(c, 'Rock beside the lifting stone', LIFT + 2.6, side * 4.76, .8, [3, 9.6, 4.8], { top: floor, side: c.C.rock }, FIRM); // (a double jump and a pull-up take him over it: quicker than the stone, for whoever dares)
 
   ridge(c);
-  c.lens('In the tube', c.around(-14, 120.7, { side: 19, low: 16, high: 22 }), 10, { course: true, tilt: 12, back: 4.4, aim: 2, fov: 60 }); // (so near that it stands inside the foot or the sill he has just passed, whose sides are drawn from outside only: whoever stops behind one still sees himself)
+  c.lens('In the tube', c.around(-14, 120.7, { side: 19, low: 16, high: 22 }), 10, { course: true, tilt: 12, back: 4, aim: 2, fov: 60 }); // (so near that it stands inside the foot or the sill he has just passed, whose sides are drawn from outside only: whoever stops behind one still sees himself)
   c.checkpoint(51.2, { u: 1.4 }).lamp(51.2, { u: 1.4 }).checkpoint(113, { u: 1.4, nm: 'Checkpoint · before the lifting stone' }).lamp(113, { u: 1.4 });
   c.boxes(50.9, ['w.w', 'www'], { u: -3.2, nm: 'Under the skylight' }).boxes(76.4, ['w', 'w'], { u: 2.2, nm: 'End of the first footprint' }).boxes(104.8, ['w', 'w'], { u: -2.2, nm: 'End of the last footprint' });
   c.boxes(115, ['w.', 'ww'], { u: -3.4, along: true, nm: 'While the stone comes down' });

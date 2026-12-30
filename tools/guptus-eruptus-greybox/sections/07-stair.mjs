@@ -11,7 +11,7 @@ export function lay(line) {
 export const STEP = 7.2, LEAP = .47;         // metres from leap to leap; the moment of the bar at which he leaves the corner, if he is in step since the lifting stone
 const RISE = 1.2, HALF = .8;                 // from leap to leap: metres up, seconds
 const OUT = .44;                             // a step starts to slide out that long before he leaves for it
-const GATE = [41.4, 43.2], OPEN = 2.95;       // the stone in front of the stair, and the moment at which it lies level with the road
+const GATE = [41.4, 43.2], OPEN = LEAP + 2.48;       // the stone in front of the stair, and the moment at which it lies level with the road
 const FIXED = 4, FACE = -2, SHELF = -2.2;    // the step that is rock and stays; metres from his line to the cliff; the ground under the first four gaps, from which he can climb back
 
 export function draw(c) {

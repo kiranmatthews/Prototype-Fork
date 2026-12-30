@@ -60,10 +60,10 @@ function wave(c, plan) {
 }
 /** What lies beside its keys, and how the lava leaves them: through the gate, over the beach and into the sea. */
 function beside(c, keys, out) {
-  const { at, dry, fire, gate, wide, lava } = keys, mouth = [[2.6, .1], [6.4, .04], [8, -.2], [10, -1.2]].map(([u, y]) => [...at(gate, u, lava(gate) + y), wide - 1.2]), high = mouth.at(-1)[1];
+  const { at, dry, fire, gate, wide, lava } = keys, mouth = [[2.6, .1], [6.4, .04], [10, -1.2, 1.2]].map(([u, y, on = 0]) => [...at(gate + on, u, lava(gate) + y), wide]), high = mouth.at(-1)[1];
   const tongue = [...mouth, ...down(c, out, [[high - 2.4, 159.2, 9], [high * .25, 158.8, 11.5], [-.1, 158.6, 16]])];
   c.put(...flow('Tongue of lava into the sea', tongue, { rim: .9 }), delta(tongue.at(-1)));
-  banks(tongue.slice(3, -2), .45).put(c, 'Banks of the tongue');
+  banks(tongue.slice(2, -2), .45).put(c, 'Banks of the tongue');
   // Beside the dry keys he may stumble about as he likes, so there the bank carries him; farther on it would be a way past the leaps.
   kerb(keys, 0, dry).put(c, 'Bank of the dry keys', { solid: true, solidSides: true, edgeGrinding: false });
   const rest = kerb(keys, dry, fire[0]); for (const more of [kerb(keys, gate + wide / 2, 101), sills(keys)]) rest.faces.push(...more.faces); rest.put(c, 'Banks of the wave');

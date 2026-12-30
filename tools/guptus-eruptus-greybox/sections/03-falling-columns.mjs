@@ -98,8 +98,10 @@ function column(c, nm, a, b, cue) {
   const P = (u, up, back = 0) => [pivot[0] + Math.cos(h) * u + Math.sin(h) * back, pivot[1] + up, pivot[2] + Math.sin(h) * u - Math.cos(h) * back];
   const part = (name, paint, extra) => c.draw(name, body => { paint(body, (u0, u1, y0, y1, out, hex) => body.quad(P(u0, y0, -out), P(u1, y0, -out), P(u1, y1, -out), P(u0, y1, -out), hex)); body.turn(slope - 90, axis, pivot); },
     { cue: { ...cue, from: { turn: 90 - slope, axis, pivot }, seconds: FALL, ease: 'fall', quake: .4 }, ...extra });
-  part(nm, body => body.box(P(0, L / 2, .6), [2 * W + .6, L, 1.2], -deg(h), c.C.step), { solid: true, vert: false }); // (`vert`: or its end face counts as the lip of a vertical ramp, and whoever lets go of Jump on the last half metre goes straight up)
-  // // (a hand wider than the road that leads on to it: nobody catches its corner)
+  part(nm, body => { // its end leans back under it: square to the slope it would lean out, count as ground, and stop the board of whoever lets go of Jump on the very lip
+    const w = W + .3, [top, low] = [[L, 0], [L - .6, 1.2]].map(([l, deep]) => [[-w, 0], [w, 0], [w, l], [-w, l]].map(([u, y]) => P(u, y, deep)));
+    body.quad(...top, c.C.step).quad(low[1], low[0], low[3], low[2], c.C.step).quad(top[3], top[2], low[2], low[3], c.C.step).quad(low[0], low[1], top[1], top[0], c.C.step).quad(low[0], top[0], top[3], low[3], c.C.step).quad(top[1], low[1], low[2], top[2], c.C.step);
+  }, { solid: true }); // (a hand wider than the road that leads on to it: nobody catches its corner)
   part(`${nm}, its pipes`, (body, face) => [.5, -.7, .9, -.2].forEach((more, i) => { // broken at the end, each at a length of its own, and lit like something round
     const u = 2 * i - 3; body.drum(P(u, 0, 1.6), 1.12, 1.12, L + more, 6, c.C.step2, { turn: -h + Math.PI / 6 });
     face(u - 1, u - .5, 0, L, .02, '#cdb88c'); face(u - .5, u + .5, 0, L, .02, c.C.step); face(u + .5, u + 1, 0, L, .02, '#e2cfa2'); }), { castShadow: false });

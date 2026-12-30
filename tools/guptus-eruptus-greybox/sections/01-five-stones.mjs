@@ -41,7 +41,7 @@ export const legs = [
     name: 'Five stones', from: 1.5, *go(r) {
       const edge = r.m('edge'), leave = i => edge + TUNE[i][1] - .4;
       if (r.all) { yield* r.spin({ seconds: .8, to: -.5, u: -3.4 }); yield* r.spin({ boxes: 3 - r.boxes, to: 2.2, u: -3.4, by: 5 }); }
-      yield* r.run(SILL[0] - 1.5); if (r.since(SINKS(edge) - 1.2) > .9) { yield* r.stop(SILL[0] - .8); yield* r.wait(SINKS(edge) + 1); } yield* r.run(SILL[1] + .8); yield* r.watch(11, 2.2); // (he leans on the sill till it lets him go)
+      yield* r.run(SILL[0] - 1.5); if (r.since(SINKS(edge) - 1.2) > .9) { yield* r.stop(SILL[0] - .8); yield* r.wait(SINKS(edge) + 1); } yield* r.run(SILL[1] + (r.trial ? .8 : 2.4)); yield* r.watch(11, 2.2); // (he leans on the sill till it lets him go)
        yield* r.jump(edge - .4); yield* r.jump(leave(0)); yield* r.jump(leave(1));
       if (r.all) { yield* r.stop(edge + 34.4, { u: 1.5 }); yield* r.until(() => r.up > -.6, { what: 'the stone to lift him' }); yield* r.jump(undefined, { u: 7.4 }); yield* r.spin({ boxes: 4, to: edge + 39, u: 7.6, by: 4 }); yield* r.stop(edge + 36.6, { u: 5.8 }); yield* r.wait(SEA + TOPS[3] - .7); yield* r.jump(edge + 37.4, { u: 1 }); yield* r.stop(edge + 41.4); yield* r.wait(SEA + TOPS[3] - .4); }
       else yield* r.jump(leave(2));
