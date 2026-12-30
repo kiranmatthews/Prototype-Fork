@@ -23260,3 +23260,57 @@ The fight test follows the portrait camera through each cheek press
 and checks the line from the lens through Bone Man's skull against
 Luke's fingers. The previous camera failed this check on the last
 high grab. All eight swings passed with the new angle.
+
+## 2026-12-29 — Deadwater Cup (Grey Box), a kraken in a burnt pier
+
+**A first version of the whole park could be ridden after an hour and a half** (08:53 to 10:28 UTC). All nine districts were in at 15:12. Three rounds of
+critics who had not built it, their mending, three merges with `main` and the last checks took it to 02:00 UTC the next day.
+
+- **Brief:** "Fully redesign and rebuild the Deadwater Park skate competition level in the same Shopify toon shader style that you used for the Motu Beach
+  redesign. The reference is the abandoned pier amusement park from Lords of Dogtown and the Spooky Island theme park from Scooby Doo. Partially Burnt,
+  abandoned and gritty, but still a cartoon. Even some things that collapse and break when skated on, hazards." And an hour later: "Burnt long ago, like the
+  Dogtown reference. Not currently burning!"
+- **Where:** as Motu Beach had it first, a grey box beside the published cup, *Deadwater Cup (Grey Box)*: GREY BOX beside PLAY on the Island Map, the MENU's
+  level picker, or `?playtest&level=deadwater-cup-greybox`. Free skate, no event, no progress, no bonus room. The published Deadwater Cup is untouched, and so
+  is *Deadwater Park (Grey Box)*, which is the downhill run. [The park's page](DEADWATER_CUP_PARK.md) has its districts, colours and rules.
+- **The idea:** a kraken lies in the pier with an arm round every ride, and the old coaster runs round it. Its head is the pool under the first hill, its arms
+  are gullies that lead to the rides. It has eight. From the start one counts nine, and the ninth moves.
+- **Three layers:** what the park built (sea-green and white, flaked), what the fire took (black ribs, gone silver), and what the skaters built since (fresh
+  plywood, always a way to go). A map in the level says how badly each place burnt, and whatever stands there is charred in its own paint. Nothing burns,
+  smokes or glows but bulbs, lit eyes and the ghosts' green, and the park's test fails if a paint is ever named after fire.
+- **Things that break:** 137 things follow ten rules. 56 barricades, ducks, doors and boards burst when he rides into them; 27 loose floors fall board by board
+  under a slow rider; six large things come down, and five of those are a way to ride from then on: the crutch that props up the serpent at the start, a
+  house front with a window over the one safe place, a witch's tower, the great wheel over the gap where the pier broke in two, and a grand piano. A jaw
+  bites, a hoop and a bell swing, blowholes throw, rafts carry, and a wheel that still turns is the way back up. The ninth arm comes down through the
+  ballroom every fifteen seconds and is a road to a ghost ship while it lies.
+- **New for toon parks** ([park kit](PARK_KIT.md#what-gives-way-moves-and-hurts), [level file](LEVEL_FILE_FORMAT.md)): the rules by which a part of a level
+  gives way, bursts, topples, turns, circles, swings, slams, blows, floats or watches; paints that flake, rust and gather grime; the burn map; pools whose
+  lips grow together out of limbs. All of it runs on the level's own steps, so the same ride breaks the same boards. Motu Beach's level data is the same to
+  the byte, and its check passes.
+- **In code other levels share:** the camera of a toon park no longer rises for boards he is about to burst, nor into a roof that is over him; on a floor that
+  moves with him it looks down a drop by his own speed; a board at rest is picked up by a floor that slides in under it; a level part copied into another
+  kind of level leaves its breaking rule behind.
+- **Size:** 3,455 parts, 274,795 triangles, 4.99 million characters (Motu Beach: 2,095 parts, 273,000 triangles, 4.41 million). In the browser a frame
+  asks the graphics card for 523,000 to 586,000 triangles in 134 to 248 draw calls (Motu Beach: 650,000 to 673,000 in 139 to 154). Its script takes 4 to 15 ms a
+  frame on this machine where Motu Beach's takes 4 to 11; one fixed step of player and level takes 2.0 ms instead of 1.0, because some 90 bodies are near him
+  instead of 44.
+- **Ridden by scripts** on the real `Player` and `Level`: 181 named lines from end to end without a fall, the longest 593 m; a rider put on or sent into
+  117 of the 137 things (the rest are eyes and other parts nobody can touch), who bursts through all that bursts and gets away from all the others; 48 riders
+  who went where chance took them for 32 minutes and 15 km, none of whom was stuck, killed or lost under the ground.
+- **What the critics changed.** Nine of them, one for each district: the start frames the whole name; the wheel is told apart from afar and takes up whoever
+  comes to it at any moment; whoever falls through the coaster's rotten boards lands on a road back up; the judges, the portraits and Mrs Squid watch. Then
+  five reviewers and a skeptic for each: loose boards now drop out ahead of the rider, so that he sees what they are; the house front falls in front of him,
+  not behind; the first barricade stands some six seconds after the start; what is only seen no longer hits anybody; the editor opens the park again. And
+  three more for the finished park: the ninth arm ends in a wide corner, where a hinge stood in everybody's way; the witch's tower falls before he is under
+  it; loose boards drop once and not for ever; the camera stays out of the floor over the bowl; and the ballroom's curtains are green, because from afar
+  orange ones could be taken for fire.
+- **Checks:** on the tree merged with `main` at `1208a1b5`: `check:deadwater-cup-greybox`, `check:toon-wrecks` (61), `check:motu-greybox`, `check:levels`,
+  `test-greybox-edits`, the type check, the production build and `check:release` (983,669,682 bytes in 3,817 files) pass. `check:editor-roundtrip` is red with 67
+  failures, and so it is on a clean copy of `main` at `520ceec5`, with the same 67, nearly all of them random ids of enemies in older levels. None is this park's.
+- **Browser:** Chromium without a graphics card, the production build at 1280 × 720. Seven long lines ridden with a virtual gamepad and 27 rides with keys and
+  stick, more than 500 pictures of them looked at, no console error. The park opens in the editor from the MENU; a part moved there is saved, plays, and is
+  still there after a reload.
+- **Not judged:** no person has skated it yet, nobody has listened to it, and it has not run on a real graphics card.
+- **Known:** whoever carves high up the ship's far wall at full speed flies over the whole drop and falls at her bow. On the race round the pier's head the foot
+  of the ballroom's arch stands close to the fast line. The arm that climbs to the start is only drawn: whoever is carried wide in its gully brushes through
+  it. The published competition still runs on the old park.
