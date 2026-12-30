@@ -28,7 +28,7 @@ try {
     return back;
   };
   const plain = { v: 1, name: 'An edit', spawn: [0, .1, 0], killY: -9, components: [{ t: 'platform', p: [0, -.5, 0], s: [6, 1, 6] }] };
-  for (const id of ['treehouse-trail-greybox', 'banana-bay-greybox', 'jungle-ruins-greybox', 'ripcord-river-greybox', 'rolling-bones-greybox', 'sunset-safari-greybox', 'merchant-wreck-greybox', 'haunted-hassle-greybox', 'motu-beach-invitational-greybox', 'waterfall-climb-greybox', 'tribal-run-greybox', 'tunnelbore-tracks-greybox', 'deadwater-park-greybox', 'hogsworth-harbour-greybox', 'cinder-sanctum-greybox', 'carlisle-coast-greybox', 'powderkeg-peak-greybox']) {
+  for (const id of ['treehouse-trail-greybox', 'banana-bay-greybox', 'jungle-ruins-greybox', 'ripcord-river-greybox', 'rolling-bones-greybox', 'sunset-safari-greybox', 'merchant-wreck-greybox', 'haunted-hassle-greybox', 'motu-beach-invitational-greybox', 'waterfall-climb-greybox', 'tribal-run-greybox', 'tunnelbore-tracks-greybox', 'deadwater-park-greybox', 'hogsworth-harbour-greybox', 'cinder-sanctum-greybox', 'carlisle-coast-greybox', 'powderkeg-peak-greybox', 'guptus-eruptus-greybox']) {
     const { entry, outdated } = await loadGreyboxLevel(id), data = entry.data, half = { ...data, components: data.components.slice(data.components.length >> 1) };
     check(outdated(await kept(entry, plain)), `${entry.name}: an edit of the layout before it moves aside`);
     check(!outdated(await kept(entry, data)) && !outdated(await kept(entry, half)), `${entry.name}: an edit of the present layout stays, even with half of it deleted`);

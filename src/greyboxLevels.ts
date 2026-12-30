@@ -185,6 +185,8 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Guptus Eruptus's campaign entry keeps the progress key of its data name, Nightworks After Hours.
   { id: 'guptus-eruptus-greybox', name: 'Guptus Eruptus (Grey Box)', parentKey: 'nightworks-after-hours',
     bonusName: 'Bonus: Caldera Counterweights (Grey Box)',
+    // Keep edits of the grey freight climb it held before as separate levels.
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/guptus-eruptus-greybox').then(module => (
       { level: module.GUPTUS_ERUPTUS_GREYBOX_LEVEL, bonus: module.GUPTUS_ERUPTUS_GREYBOX_BONUS })) },
   // Rolling Bones's campaign entry is the secret slot 'secret-4'. Its layout was drawn again in December 2026: only that
