@@ -222,7 +222,8 @@ export class Crown {
   readonly root = new THREE.Group();
   private readonly band = new Piece(BAND_RIG); private readonly shards = PIECES.map((_, i) => new Shard(i)); private left = 9; private seed = 0x2b1d;
   constructor() { this.root.name = 'His crown'; for (const p of [this.band, ...this.shards]) this.root.add(p.set.object); }
-  get ready(): Promise<unknown> { return Promise.all([this.band, ...this.shards].map(p => p.slot.ready)); }
+  get slots(): SkinSlot[] { return [this.band, ...this.shards].map(p => p.slot); }
+  get ready(): Promise<unknown> { return Promise.all(this.slots.map(s => s.ready)); }
   private readonly dice = (): number => { this.seed = this.seed + 0x6d2b79f5 >>> 0; let t = Math.imul(this.seed ^ this.seed >>> 15, this.seed | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   /** `cut`: he is somewhere else at once, but what he has lost lies where it lay. */
   step(dt: number, rig: KingRig, scene: TideScene, first: boolean, cut: boolean): void {

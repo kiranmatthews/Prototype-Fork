@@ -65,6 +65,7 @@ export interface FitOptions {
 export interface FitReport {
   triangles: number; points: number;
   /** How its limbs were held. */ held: Held[];
+  /** What it was pulled out or pressed to along one axis beside the other two, to be as ours is there: 0 across, 1 up, 2 front to back; and so many times. (Only what has no limbs.) */ stretched: { readonly axis: 0 | 1 | 2; readonly times: number } | null;
   /** How far the middle point and the 95th of a hundred are from our grey body (m), what share of them are further than is good, and by which joints. */
   middle: number; most: number; astray: number; readonly far: { joint: string; share: number }[];
   /** The share of its points that took their weights from their neighbours. */ flowed: number;
@@ -152,15 +153,17 @@ function crumbsOf(P: readonly number[], F: readonly number[], { thing, things, s
 export function place(spec: RigSpec, model: Loose, from?: THREE.Matrix4): Placed {
   const shell = shellOf(spec), { size } = shell, uneven = !rigPlan(spec).limbs.length, near = (list: readonly Try[]): Found[] => list.map(({ matrix, odd }) => {
     const m = matrix.clone(), stance = new Stance(spec, uneven, 700), how = (at: THREE.Matrix4): Found => {
-      const there = moved(model, at), miss = stance.miss(there, size * .06), far = distances(shell, there), found = { matrix: at, odd, miss, score: uneven ? miss + far.reduce((s, d) => s + Math.min(1, d / (size * .06)) ** 2, 0) / far.length : miss, unsure: false, lost: miss > BARE || (miss > BARE * .6 && far[far.length >> 1] > size * FAR) };
+      const there = moved(model, at), miss = stance.miss(there, size * .06), far = distances(shell, there), of = grown(at), found = { matrix: at, odd, miss, big: _b.setFromArray(there.P).getSize(_v).length() / size - 1,
+        // (the more it has to be stretched, the less likely it is meant to lie like that)
+        score: uneven ? (miss + far.reduce((s, d) => s + Math.min(1, d / (size * .06)) ** 2, 0) / far.length) * (.5 + .5 * Math.max(...of) / Math.min(...of)) : miss, unsure: false, lost: miss > BARE || (miss > BARE * .6 && far[far.length >> 1] > size * FAR) };
       there.dispose(); return found;
     };
     const before = uneven ? how(matrix) : null;
     for (const [n, r] of [.12, .06, .035].entries()) {
       const there = moved(model, m); if (n === 0) stance.guess(there, size * .09); stance.settle(there, size * r, n ? 10 : 14); m.premultiply(stance.placed().invert()); stance.settled(); there.dispose();
     }
-    // (a thing without limbs has nothing to be held by: a hat whose brim lies otherwise than ours is blown up till the two meet somewhere. Then it lay better as it was.)
-    const after = how(m); return before && before.score < after.score ? before : after;
+    // (a thing without limbs has nothing to be held by: a hat whose brim lies otherwise than ours is blown up till the two meet somewhere. Then all of it is too big, and it lay better as it was.)
+    const after = how(m); return before && before.score < after.score && after.big > Math.max(.06, before.big) ? before : after;
   });
   const first = from ? [{ matrix: from, odd: 1 }] : ways(shell, model, UPRIGHT); let done = near(first); const best = (): void => { done.sort((a, b) => (a.score + .01) * a.odd - (b.score + .01) * b.odd); };
   // (nearly every file stands, lies or is upside down: only if none of that is anything it is tried leaning as well)
@@ -173,7 +176,7 @@ export function place(spec: RigSpec, model: Loose, from?: THREE.Matrix4): Placed
   return { matrix, miss, lost, unsure: !uneven && !!other && other.miss < miss * 1.25 + .004 };
 }
 /** Where it has come to: how well that is, our skin asked and its own; and how much better than the others it has to be, to be believed. */
-interface Found extends Placed { readonly score: number; readonly odd: number }
+interface Found extends Placed { readonly score: number; readonly odd: number; /** By how much all of it is bigger than the grey body (0: just as big). */ readonly big: number }
 /** How far places all over the model are from our skin (m), the nearest first. */
 function distances(shell: Shell, model: Surface): number[] {
   const n = V(); return model.spread(400).map(p => { model.facing(p, n).normalize(); return shell.surface.near(p.at.x, p.at.y, p.at.z, n.x, n.y, n.z, shell.size * .3, .3)?.d ?? Infinity; }).sort((a, b) => a - b);
@@ -224,6 +227,8 @@ function moved(model: Loose, m: THREE.Matrix4): Surface {
   const P = new Float32Array(model.P.length), N = new Float32Array(P.length), n = new THREE.Matrix3().getNormalMatrix(m), v = V();
   for (let i = 0; i < P.length; i += 3) { v.fromArray(model.P, i).applyMatrix4(m).toArray(P, i); v.fromArray(model.N, i).applyMatrix3(n).normalize().toArray(N, i); } return new Surface(P, N, model.F);
 }
+/** How many times as big a thing is made along the rig's own axes: across, up, and front to back. */
+export function grown(m: THREE.Matrix4): readonly [number, number, number] { const e = m.elements, along = (i: number): number => Math.hypot(e[i], e[i + 4], e[i + 8]); return [along(0), along(1), along(2)]; }
 /** Where it lies once it has been helped along by hand: all of that about the middle of the grey body. */
 export function nudged(spec: RigSpec, placed: THREE.Matrix4, n: Nudge): THREE.Matrix4 {
   const { box } = shellOf(spec), mid = box.getCenter(V()), rad = Math.PI / 180, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(n.tilt * rad, n.turn * rad, n.roll * rad, 'YXZ'));
@@ -234,13 +239,16 @@ export function nudged(spec: RigSpec, placed: THREE.Matrix4, n: Nudge): THREE.Ma
 
 export function fit(spec: RigSpec, model: Loose, placed: THREE.Matrix4, options: FitOptions = { bend: true, fixed: false }): Fitted {
   const plan = rigPlan(spec), shell = shellOf(spec), { size } = shell, { own, apart, eyes, round } = handoff(spec.id), { table } = plan, count = model.P.length / 3, joints = table.length;
-  const report: FitReport = { triangles: model.F.length / 3, points: new Set(model.same).size, held: [], middle: 0, most: 0, astray: 0, far: [], flowed: 0, things: model.things, stiff: 0, still: [], eyes: false, painted: 0, cut: false, warnings: [...model.notes] };
+  const report: FitReport = { triangles: model.F.length / 3, points: new Set(model.same).size, held: [], stretched: null, middle: 0, most: 0, astray: 0, far: [], flowed: 0, things: model.things, stiff: 0, still: [], eyes: false, painted: 0, cut: false, warnings: [...model.notes] };
   // How it stands.
   let at = placed.clone(), here = moved(model, at); const stance = new Stance(spec, !plan.limbs.length); let moves: THREE.Matrix4[] | null = null;
   if (options.bend && plan.limbs.length) {
     stance.guess(here, size * .09);
     for (const r of [.08, .05, .03]) { stance.settle(here, size * r, 12, options.fixed); if (!options.fixed) { at = stance.placed().invert().multiply(at); stance.settled(); here.dispose(); here = moved(model, at); } }
     report.held = stance.told(here, size * .06); moves = stance.moves();
+  }
+  if (!plan.limbs.length) {
+    const of = grown(at), times = of.map((v, i) => v / Math.sqrt(of[(i + 1) % 3] * of[(i + 2) % 3])), axis = times.reduce((a, t, i) => Math.abs(Math.log(t)) > Math.abs(Math.log(times[a])) ? i : a, 0) as 0 | 1 | 2; report.stretched = { axis, times: times[axis] };
   }
 
   // Its points, one in one place; and who is next to whom.
@@ -565,4 +573,4 @@ class Heap {
   }
 }
 
-const _Y = new THREE.Vector3(0, 1, 0), _v = V(), _w = V(), _m = new THREE.Matrix4();
+const _Y = new THREE.Vector3(0, 1, 0), _v = V(), _w = V(), _m = new THREE.Matrix4(), _b = new THREE.Box3();

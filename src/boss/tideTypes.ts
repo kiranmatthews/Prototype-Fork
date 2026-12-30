@@ -183,15 +183,12 @@ export interface WaterState {
 /** Drawn flat where something is about to come down, or on what is open. Gone as soon as it is not in the list. */
 export interface TideMark {
   key: string;
-  /** `danger`: a disc that closes in on its middle as `heat` goes to 1. `ripples`: jump on it. `arcs`: spin it. `edge`: the light that
-   * runs over the stools ahead of a sweep, on the bearing `turn`; it says when, and hurts nobody, so it is white: what hurts is the staff, and that
-   * is what glows. `foam`: washed over: stay off; at `heat` 0 it is only surf, and it is orange by the time he can get there. `aim`: where a coconut will
-   * come down, as wide as it bursts. */
-  kind: 'danger' | 'ripples' | 'arcs' | 'edge' | 'foam' | 'aim';
+  /** `danger`: a disc that closes in on its middle as `heat` goes to 1. `ripples`: jump on it. `arcs`: spin it. `foam`: washed over: stay
+   * off; at `heat` 0 it is only surf, and it is orange by the time he can get there. `aim`: where a coconut will come down, as wide as it bursts. */
+  kind: 'danger' | 'ripples' | 'arcs' | 'foam' | 'aim';
   readonly at: THREE.Vector3;
   r: number;
   heat: number;
-  turn: number;
 }
 
 /** Under a rider who has been thrown: a ring at the height of what he should come down on, and a line up to him. `to`: the top of the stool the throw is taking him to
@@ -201,7 +198,7 @@ export interface TidePlumb { on: boolean; readonly at: THREE.Vector3; y: number;
 /** Something that happened in this step. Heard as well as seen. */
 export type TideEventKind = 'boom' | 'pat' | 'slam' | 'wedge' | 'whoosh' | 'land' | 'thud' | 'kick' | 'throw' | 'hit' | 'crownOff' | 'sink' | 'break'
   | 'splash' | 'plunge' | 'nutBurst' | 'spunOut' | 'skip' | 'gromSpun' | 'gromFlat' | 'gromYelp' | 'gulp' | 'bandDrop' | 'pip' | 'tideIn' | 'tideOut' | 'squeezePop' | 'toe'
-  /** The rider comes down on a part of him that counts for nothing, and is bounced off it; the rider is knocked off his feet. */
+  /** The rider comes down on a part of him that counts for nothing, and is bounced off it, or spins at him when nothing of him is open; the rider is knocked off his feet. */
   | 'bounce' | 'knock'
   /** Air coming up over him where he goes along under water: ten of them a second, one after the other along his way. */
   | 'boil';

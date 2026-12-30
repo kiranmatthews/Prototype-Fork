@@ -88,7 +88,7 @@ const FACES: readonly Face[] = [
   { ...CALM, lids: [1.15, 1.15], under: [1, 1], down: AWAY, extra: smirk },
   { head: [.04, .36, .12], lids: [1.9, 1.9], under: [-.6, -.6], down: AWAY, lift: [-.08, -.08], knit: [.5, .5], jaw: .36, skew: .08, rise: [.08, .1], cheeks: [1.2, 1.25], band: [0, -.08], extra: b => { tight(b, 'l'); tight(b, 'r'); upper(b, [-.27, -.09, .09, .27]); } },
   { head: [.08, .36, 0], lids: [.3, .3], slope: [.5, .5], lift: [-.06, -.06], knit: [.55, .55], jaw: .2, extra: light },
-  { head: [.05, .36, .1], lids: [.8, .8], slope: [-.35, -.35], lift: [.08, .1], knit: [-.5, -.4], jaw: .06, down: [.3, 0], rise: [-.04, -.05], ears: [-.4, -.5], band: [0, .1], hurt: true, extra: b => { frown(b); swollen(b); drop(b, [.72, 5.62, .72], .2); } },
+  { head: [.05, .36, .1], lids: [.05, .8], slope: [-.35, -.35], lift: [.2, .1], knit: [-.55, -.4], jaw: .06, down: [.02, .3], rise: [-.04, -.05], ears: [-.4, -.5], band: [0, .1], hurt: true, extra: b => { frown(b); swollen(b); drop(b, [.72, 5.62, .72], .2); } },
   { head: [-.05, .36, 0], lids: [0, 0], lift: [.0, .02], knit: [.62, .62], out: .1, jaw: .95, ears: [.4, .4], band: [-.06, -.1], hurt: true, flush: true, extra: b => { pin(b, 'l', .29); pin(b, 'r', .33); upper(b, [-.29, -.04, .27]); b.blob('tongue', [0, 4.93, .66], [.36, .13, .26], TONGUE, 'jaw', { segs: 12, rows: 7 }); } },
   { head: [-.05, .36, .14], lids: [0, 0], lift: [.16, .12], knit: [-.35, -.3], jaw: .5, skew: .14, hurt: true, band: [0, .14], extra: b => { spiral(b, 'l', 1); spiral(b, 'r', -1); upper(b, [-.2, .2]); } },
   { head: [0, .36, .2], lids: [0, 0], lift: [.14, .14], knit: [-.45, -.4], jaw: .62, ears: [-.4, -.5], hurt: true, band: [.05, .24], extra: b => { cross(b, 'l'); cross(b, 'r'); upper(b, [-.2, .2]); tongue(b); } },
@@ -159,7 +159,7 @@ export class Portraits {
   }
 
   /** The whole sheet, as a PNG's address. */
-  async sheet(): Promise<string> { await this.ready; FACES.forEach((_f, i) => this.draw(i)); return this.canvas.toDataURL('image/png'); }
+  async sheet(): Promise<string> { await this.ready; this.frame(); FACES.forEach((_f, i) => this.draw(i)); return this.canvas.toDataURL('image/png'); }
 
   private target(deep = false): THREE.WebGLRenderTarget { return new THREE.WebGLRenderTarget(CELL * FINE, CELL * FINE, { type: THREE.HalfFloatType, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, ...(deep ? { depthTexture: new THREE.DepthTexture(CELL * FINE, CELL * FINE, THREE.FloatType) } : {}) }); }
 
@@ -186,21 +186,41 @@ export class Portraits {
   }
 
   draw(i: number): void {
-    const f = FACES[i], { renderer, world, camera, king, slot, ring } = this, hung: THREE.SkinnedMesh[] = []; this.pose(f); this.stain(f);
+    const { renderer } = this; this.look(FACES[i], [['colours', this.colours], ['lit', this.lit], ['shape', this.shape]]); renderer.setRenderTarget(null); renderer.clear(); renderer.render(this.paper, this.flat);
+    // (halved and halved again: every point of the fine one counts the same)
+    let from: CanvasImageSource = renderer.domElement; for (let s = this.size / 2; s >= CELL; s /= 2) { const c = document.createElement('canvas'); c.width = c.height = s; const pen = c.getContext('2d')!; pen.imageSmoothingQuality = 'low'; pen.drawImage(from, 0, 0, s, s); from = c; }
+    const pen = this.canvas.getContext('2d')!, x = i % COLS * CELL, y = Math.floor(i / COLS) * CELL; pen.clearRect(x, y, CELL, CELL); pen.drawImage(from, x, y);
+  }
+
+  /** The head of a skin may be bigger than the grey one, and its ears and tusks longer, and none of it is to be cut off by the edge of its cell. So all eight are looked at from further off first, and
+   * if one of them does not fit in with the ink round it, all are made smaller: they take each other's place in the bar, and must not jump. */
+  private frame(): void {
+    const { renderer, camera } = this, n = 1024, wide = 2, small = new THREE.WebGLRenderTarget(n, n), seen = new Uint8Array(n * n * 4), lo = [wide, wide], hi = [-wide, -wide], within = (px: number): number => 1 - 2 * px / CELL;
+    camera.zoom = 1 / wide; camera.updateProjectionMatrix();
+    for (const f of FACES) {
+      this.look(f, [['shape', small]]); renderer.readRenderTargetPixels(small, 0, 0, n, n, seen);
+      for (let i = 0; i < n * n; i++) if (seen[i * 4 + 3] > 127) for (const [k, at] of [i % n, Math.floor(i / n)].entries()) { const u = ((at + .5) / n * 2 - 1) * wide; lo[k] = Math.min(lo[k], u); hi[k] = Math.max(hi[k], u); }
+    }
+    small.dispose(); camera.zoom = 1;
+    if (Math.max(...hi, -lo[0], -lo[1]) > within(9.5)) {
+      const most = within(14), k = camera.zoom = Math.min(1, ...[0, 1].map(a => 2 * most / (hi[a] - lo[a]))), [right, up] = [0, 1].map(a => Math.max(0, -most - lo[a] * k) - Math.max(0, hi[a] * k - most)); camera.setViewOffset(2, 2, -right, up, 2, 2);
+    }
+    camera.updateProjectionMatrix();
+  }
+
+  /** Him with this face on, looked at in each of these ways. */
+  private look(f: Face, ways: readonly (readonly ['colours' | 'lit' | 'shape', THREE.WebGLRenderTarget])[]): void {
+    const { renderer, world, camera, king, slot, ring } = this, hung: THREE.SkinnedMesh[] = []; this.pose(f); this.stain(f);
     if (f.extra || f.hurt) {
       const b = new SkinBuilder(KING_RIG.joints), spec = finer({ ...KING_RIG, proxy: b => { if (f.hurt) hurt(b); f.extra?.(b); } }); spec.proxy(b);
       const mesh = new THREE.SkinnedMesh(b.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; king.object.add(mesh); mesh.bind(king.skeleton, new THREE.Matrix4()); tag(mesh, [], true); hung.push(mesh);
     }
     const all = [...slot.meshes, ...ring.meshes, ...hung], own = all.map(m => m.material), made: THREE.Material[] = [];
-    for (const [pass, target] of [['colours', this.colours], ['lit', this.lit], ['shape', this.shape]] as const) {
+    for (const [pass, target] of ways) {
       all.forEach((m, n) => { const paint = [own[n]].flat().map(o => { const p = this.material(pass, o as THREE.MeshStandardMaterial, slot.meshes.includes(m)); made.push(p); return p; }); m.material = Array.isArray(own[n]) ? paint : paint[0]; if (pass === 'lit') made.push(m.customDepthMaterial = this.material('shadow', [own[n]].flat()[0] as THREE.MeshStandardMaterial, slot.meshes.includes(m))); });
       renderer.setRenderTarget(target); renderer.clear(); renderer.render(world, camera);
     }
-    renderer.setRenderTarget(null); renderer.clear(); renderer.render(this.paper, this.flat); all.forEach((m, n) => { m.material = own[n]; });
-    for (const p of made) p.dispose(); for (const m of hung) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
-    // (halved and halved again: every point of the fine one counts the same)
-    let from: CanvasImageSource = renderer.domElement; for (let s = this.size / 2; s >= CELL; s /= 2) { const c = document.createElement('canvas'); c.width = c.height = s; const pen = c.getContext('2d')!; pen.imageSmoothingQuality = 'low'; pen.drawImage(from, 0, 0, s, s); from = c; }
-    const pen = this.canvas.getContext('2d')!, x = i % COLS * CELL, y = Math.floor(i / COLS) * CELL; pen.clearRect(x, y, CELL, CELL); pen.drawImage(from, x, y);
+    all.forEach((m, n) => { m.material = own[n]; }); for (const p of made) p.dispose(); for (const m of hung) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
   }
 
   /** One of the three ways he is looked at: his colours and nothing else, the light on him and nothing else, and which way every point of him faces; or how he looks to the lamp. */

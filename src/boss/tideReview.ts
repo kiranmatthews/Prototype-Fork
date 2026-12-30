@@ -194,9 +194,14 @@ function findings(guest: Guest, spec: RigSpec, seen?: readonly Moment[]): Line[]
   const held = r.held.filter(h => h.off > 4 || Math.abs(h.longer) > .04), longer = (k: number): string => Math.abs(k) > .04 ? ` and ${percent(Math.abs(k))} ${k > 0 ? 'longer' : 'shorter'}` : '';
   if (held.length) out.push({ kind: held.some(h => h.off > 45) ? 'odd' : '',
     text: first(`${held.map(h => `${h.name} ${h.off.toFixed(0)}° off${longer(h.longer)}`).join(', ')}: ${guest.bend ? 'bent into place' : 'left as it is'}.`) });
+  if (r.stretched && Math.abs(Math.log(r.stretched.times)) > .14) {
+    const { axis, times } = r.stretched, much = times > 1.5 || times < .67, side = ['width', 'height', 'depth'][axis];
+    out.push({ kind: much ? 'odd' : '', text: `${times > 1 ? `Pulled out to ${times.toFixed(1)} times its ${side}` : `Pressed to ${percent(times)} of its ${side}`}, to be as ${['wide', 'high', 'deep'][axis]} as the grey body.${much ? ' What is painted on it goes along. If that shows, have it made again in the proportions of the pictures.' : ''}` });
+  }
   // (which piece of a thing that is cut up lies off tells nobody anything)
   const where = r.cut ? '' : [...new Set(r.far.map(f => said(f.joint)))].slice(0, 2).join(' and the ');
-  out.push({ kind: r.astray > .04 ? 'odd' : '',
+  // (a hand beside our hand is in the wrong place; a hat with another brim is only another hat)
+  out.push({ kind: r.astray > (rigPlan(spec).limbs.length ? .04 : .5) ? 'odd' : '',
     text: `Half of it lies within ${cm(r.middle)} of the grey body, and nearly all within ${cm(r.most)}.${r.astray > .01 ? ` ${percent(r.astray)} stands well off it${where ? `, mostly at the ${where}` : ''}.` : ''}` });
   if (guest.loose!.crumbs) out.push({ kind: '', text: `${guest.loose!.crumbs === 1 ? 'A crumb that hung in the air beside it has' : `${guest.loose!.crumbs} crumbs that hung in the air beside it have`} been left out.` });
   if (r.things > 1) out.push({ kind: '', text: `${r.things} things that do not touch${r.stiff ? `; ${r.stiff === 1 ? 'one of them is small and keeps its shape' : `${r.stiff} of them are small and keep their shape`}` : ''}.` });

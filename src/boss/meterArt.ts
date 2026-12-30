@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 /** How a portrait stands before the bar. `span`: the first bevel starts here, just behind the cheek. `lean`: how far it moves
  * for the last pip. `glint`: what shines on the first cel of its sheet, from the middle. */
 interface Stand { span: number; size: number; x: number; lean: number; glint?: readonly [number, number]; }
-// Keep every cut on a last panel that breaks in parts visible. Petra loses width as
+// Keep all three cuts on Luke's last panel visible. Petra loses width as
 // the locks disappear, so her final pose leans back into the bevel.
 const stands: Record<BossCast['id'], Stand> = {
   luke: { span: 109, size: 130, x: 61, lean: -7, glint: [13, -26] },
@@ -23,8 +23,6 @@ const stands: Record<BossCast['id'], Stand> = {
   tide: { span: 111, size: 130, x: 61, lean: 0, glint: [-18, 4] },
 };
 export const portraitWidth = (meter: BossMeter) => stands[meter.plate.cast.id].span;
-/** In how many parts the last pip goes: Luke's is a volley of three rocks, King Tide's five bounces on his belly. */
-const parts = ({ id }: BossCast) => id === 'luke' ? 3 : id === 'tide' ? 5 : 1;
 
 function surface(w: number, h: number): Pen {
   const canvas = document.createElement('canvas');
@@ -159,17 +157,15 @@ function band(meter: BossMeter, end: number): HTMLCanvasElement | null {
   layer.clearRect(0, 0, layer.canvas.width, height);
   for (let x = 0; x < layer.canvas.width; x += art.naturalWidth) layer.drawImage(art, x, 0);
   for (let i = 1; i < end; i++) layer.drawImage(join, i * pitch - join.width / 2, 0);
-  const n = parts(cast);
-  if (end === 1 && n > 1) {
-    // The last blows share one panel. Borrow just the two tips of a join, three quarters
-    // as wide between three of them, so the centre still reads as one face.
-    const depth = 63, wide = 72 / n;
-    for (let i = 1; i < n; i++) {
-      const x = pitch * i / n;
+  if (end === 1 && cast.id === 'luke') {
+    // Luke's last three rocks share one panel. Borrow just the two tips of
+    // a join, three quarters as wide, so the centre still reads as one face.
+    const depth = 63;
+    for (const x of [pitch / 3, 2 * pitch / 3]) {
       for (const y of [0, height - depth]) {
-        layer.clearRect(x - wide / 2, y, wide, depth);
-        layer.drawImage(art, pitch - 16, y, 32, depth, x - wide / 2, y, wide, depth);
-        layer.drawImage(join, join.width / 2 - 16, y, 32, depth, x - wide / 2, y, wide, depth);
+        layer.clearRect(x - 12, y, 24, depth);
+        layer.drawImage(art, pitch - 16, y, 32, depth, x - 12, y, 24, depth);
+        layer.drawImage(join, join.width / 2 - 16, y, 32, depth, x - 12, y, 24, depth);
       }
     }
   }
@@ -281,7 +277,7 @@ function track(c: Pen, meter: BossMeter, width: number, motion: boolean, shine: 
   const displayed = hit && age <= .075 ? hit.pip + hit.from : health;
   const painted = band(meter, Math.ceil(displayed));
   const fill = displayed * (motion && meter.intro ? ease(time / .47) : 1);
-  const volleying = parts(plate.cast) > 1 && displayed > 0 && displayed <= 1;
+  const volleying = plate.cast.id === 'luke' && displayed > 0 && displayed <= 1;
   const panels = volleying ? 1 : fill;
   const end = fill * pip;
 

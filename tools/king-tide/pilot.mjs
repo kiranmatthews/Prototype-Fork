@@ -108,13 +108,13 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     // ---- on his feet -------------------------------------------------------------------------------------------------------
     // What comes along at the height of his shins: he jumps as it gets to him, or a little out of time.
     for (const w of b.waves) {
-      if (!w.hurts || !old.waves.some(o => o.id === w.id) || w.kind === 'sand' && !b.sand) continue;
+      if (!w.hurts || !old.waves.some(o => o.id === w.id)) continue;
       const t = (Math.hypot(x - w.x, z - w.z) - w.r - CORE) / w.speed + slip(`wave${w.id}`); if (t > -.15 && t < BEST[w.kind] && !wrong(`wave${w.id}`)) jump();
     }
     if (b.sweep && old.sweep) {
-      // (the light runs before it: he knows when)
-      const rate = Math.PI * 2 / ROUND, now = b.act === 'sweep' ? b.swing : b.swing - b.side * rate * (b.span - b.t), turn = Math.PI * 2, d = near(b.king, me);
-      const t = (((Math.atan2(x - b.king[0], z - b.king[2]) - now) * b.side % turn) + turn) % turn / rate + slip(`staff${m.serial}`);
+      // (he has it in view all the way round: he knows when)
+      const turn = Math.PI * 2, d = near(b.king, me), way = (((Math.atan2(x - b.king[0], z - b.king[2]) - b.swing) * b.side % turn) + turn) % turn;
+      const t = way * ROUND / turn + (b.act === 'sweep' ? 0 : b.span - b.t) + slip(`staff${m.serial}.${b.side}`);
       if (d < 7.7 && t < BEST.staff && t > .05 && !wrong(`staff${m.serial}`)) jump();
       return done();
     }
@@ -141,7 +141,7 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     if (b.sand) { const o = logs.filter(o => o.up && !bad(o)).sort((a, c) => far(a) - far(c))[0]; if (o) { push(o.at[0], o.at[2]); if (far(o) < 5.2) { m.to = o.id; jump(); } } return done(); }
     if (fights()) return done();
     // Nothing to do: in the middle of it, and not for too long once they sink.
-    if (here && here.load > .8 && b.health <= 6 && m.clock > m.rest) { m.rest = m.clock + 20 + Math.floor(roll() * 20); return hop(beside(here)); }
+    if (here && here.load > .8 && b.health <= 10 && m.clock > m.rest) { m.rest = m.clock + 20 + Math.floor(roll() * 20); return hop(beside(here)); }
     if (here && far(here) > .7) push(here.at[0], here.at[2], .5);
     return done();
 
@@ -178,7 +178,7 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
       const known = made.groms.filter(live).map(g => b.groms.find(o => o.id === g.id) ?? g).filter(live).sort((a, c) => near(a.at, me) - near(c.at, me)), g = known[0]; if (!g || !here) return false;
       const d = near(g.at, me), off = slip(`grom${g.id}.${b.beat}`);
       // (his stool is going down under him, and the thing is not on it yet: he does not wait for it there)
-      if (here.load > .9 && d > 3 && b.health <= 6 && can.hop) { const to = here.next.map(i => b.stools[i]).filter(o => o.up && !bad(o)).sort((a, c) => near(a.at, g.at) - near(c.at, g.at))[0]; if (to) { hop(to); return true; } }
+      if (here.load > .9 && d > 3 && b.health <= 10 && can.hop) { const to = here.next.map(i => b.stools[i]).filter(o => o.up && !bad(o)).sort((a, c) => near(a.at, g.at) - near(c.at, g.at))[0]; if (to) { hop(to); return true; } }
       if (g.act === 'lunge' ? d < 2.4 - 7 * off : d < 1.75) { if (!wrong(`grom${g.id}.${b.beat}`)) spin(); }
       else if (d < 3.7 && (g.act === 'crouch' || g.act === 'lunge')) { /* he waits for it */ }
       else if ((g.act !== 'climb' || g.t > .3) && can.hop) {

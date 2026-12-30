@@ -133,10 +133,11 @@ export function lies(spec: RigSpec, sheets: readonly Sheet[]): Lie {
     const hit = ours.near(x, y, z, n.x, n.y, n.z, size * .05, .3); if (!hit) continue; const should = whose(ours, shell.J, shell.W, hit), on = most(should); if (should[on] < .95) continue;
     known++; const does = whose(skin, J, W, p); if (does[on] < .3) { strange++; const key = `${names[most(does)]}|${names[on]}`; wrong.set(key, (wrong.get(key) ?? 0) + 1); }
   }
-  // How big it is, and where: by the box round it, and by how its skin is spread about. A tusk makes the one bigger, a fold in the sail or a pair of eyes the other: what both say is so. (By how much, the box says better.)
+  // How big it is, and where: by the box round it, and by how its skin is spread about. A tusk makes the one bigger, a fold in the sail or a pair of eyes the other: what both say is so. (By how much, the box says better: but only once both of them say it.)
   const spread = (s: Surface): { mid: THREE.Vector3; wide: number } => { const l = s.spread(1500), mid = l.reduce((sum, p) => sum.add(p.at), new THREE.Vector3()).divideScalar(l.length); return { mid, wide: Math.sqrt(l.reduce((sum, p) => sum + p.at.distanceToSquared(mid), 0) / l.length) }; };
-  const both = (x: number, y: number): number => x * y <= 0 ? 0 : Math.abs(x) < Math.abs(y) ? x : y, his = spread(skin), own = spread(ours), box = new THREE.Box3().setFromArray(P), much = box.getSize(a).length() / size - 1, least = both(much, his.wide / own.wide - 1), big = Math.abs(least) > .05 ? much : least;
-  box.getCenter(a).sub(shell.box.getCenter(b)); his.mid.sub(own.mid); const away = new THREE.Vector3(both(a.x, his.mid.x), both(a.y, his.mid.y), both(a.z, his.mid.z)), [pair] = [...wrong].sort((x, y) => y[1] - x[1]), [goes, lying] = pair?.[0].split('|') ?? ['', ''];
+  const both = (x: number, y: number): number => x * y <= 0 ? 0 : Math.abs(x) < Math.abs(y) ? x : y, his = spread(skin), own = spread(ours), box = new THREE.Box3().setFromArray(P), much = box.getSize(a).length() / size - 1, least = both(much, his.wide / own.wide - 1), big = Math.abs(least) > BIG ? much : least;
+  // (what has been moved has moved at both its ends and in its middle; what is only higher, with its feet where they were, has not)
+  const { min, max } = box, { min: from, max: to } = shell.box, moved = (k: 'x' | 'y' | 'z'): number => both(both(min[k] - from[k], max[k] - to[k]), his.mid[k] - own.mid[k]), away = new THREE.Vector3(moved('x'), moved('y'), moved('z')), [pair] = [...wrong].sort((x, y) => y[1] - x[1]), [goes, lying] = pair?.[0].split('|') ?? ['', ''];
   // (eyes and lids that are things by themselves have no edge in common with the head)
   const turns = plan.table.map(s => /^(eye|lid|squint)_/.test(s.id)), blinks = (v: number): number => { let w = 0; for (let k = 0; k < 4; k++) if (turns[J[v * 4 + k]]) w += W[v * 4 + k]; return w; }; let lids = 0;
   if (handoff(spec.id).eyes.length) for (let i = 0; i < F.length; i += 3) for (let k = 0; k < 3; k++) if (Math.abs(blinks(F[i + k]) - blinks(F[i + (k + 1) % 3])) > .45) lids++;
@@ -149,6 +150,8 @@ function greyIn(spec: RigSpec, P: Float32Array, corners: number): Lie['grey'] {
   for (let i = 0; i < own.length; i += 9, of++) { const [x, y, z] = [0, 1, 2].map(k => Math.round(own[i + k] * 500)); if ([0, -1, 1].some(p => [0, -1, 1].some(q => [0, -1, 1].some(r => has.has(key(x + p, y + q, z + r)))))) found++; }
   const all = g.index!.count; g.dispose(); return found < of * .9 ? 'no' : corners <= all ? 'alone' : 'beside';
 }
+/** So much bigger or smaller than its bones a mesh may be: nobody models to the point. */
+const BIG = .065;
 /** What is wrong with a rigged file though every joint of it fits, for whoever made it; `bad`: as it is it cannot stay. */
 export function faults(spec: RigSpec, lie: Lie): { readonly bad: boolean; readonly text: string }[] {
   const out: { bad: boolean; text: string }[] = [], bad = (text: string): void => { out.push({ bad: true, text }); }, { size } = shellOf(spec), percent = (k: number): string => `${Math.round(k * 100)} %`, limbs = rigPlan(spec).limbs.length > 0, { x, y, z } = lie.away;
@@ -157,7 +160,7 @@ export function faults(spec: RigSpec, lie: Lie): { readonly bad: boolean; readon
   // (of a thing that breaks half the faces are inside: where those are says nothing)
   if (!handoff(spec.id).apart) {
     const [far, where] = ([[x, 'to the left of'], [-x, 'to the right of'], [y, 'over'], [-y, 'under'], [z, 'in front of'], [-z, 'behind']] as const).reduce((a, b) => b[0] > a[0] ? b : a);
-    if (Math.abs(lie.bigger) > .065) bad(`It is about ${percent(Math.abs(lie.bigger))} ${lie.bigger > 0 ? 'bigger' : 'smaller'} than its bones. Scale the two together, or neither.`);
+    if (Math.abs(lie.bigger) > BIG) bad(`It is about ${percent(Math.abs(lie.bigger))} ${lie.bigger > 0 ? 'bigger' : 'smaller'} than its bones. Scale the two together, or neither.`);
     else if (lie.strange > .1 && far < size * .06) bad(`${percent(lie.strange)} of it goes with a limb it does not lie on: what lies on the ${lie.on} goes with the ${lie.with}. Left and right were taken for each other, or the mesh was turned without its bones.`);
     else if (far > size * (limbs ? .022 : .08)) bad(`It stands ${far < 1 ? `${Math.round(far * 100)} cm` : `${far.toFixed(1)} m`} ${where} its bones. Move the two together, or neither.`);
     else if (lie.off > (limbs ? .15 : .4)) bad(`${percent(lie.off)} of it stands well off our grey body. Fit the model to that, and leave the bones where they are.`);

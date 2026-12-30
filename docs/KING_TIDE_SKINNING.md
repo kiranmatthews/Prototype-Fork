@@ -10,24 +10,24 @@ Begin with the king and the stool. Those two are most of what is seen.
 
 ### 1. Take its pictures
 
-Choose the rig in the list at the top of the page. Under **Take it out** leave the second box on *for a generator: arms up, no eyes*, and press **Pictures · ZIP**. For the king that gives `king-pictures.zip`:
+Choose the rig in the list at the top of the page. Under **Take it out** press **Pictures · ZIP**; the box beside that button stays on *for a generator: arms up, no eyes*. For the king that gives `king-pictures.zip`:
 
 | In it | What it is for |
 |---|---|
 | `king-sheet.png` | His front, left, back and right side on one sheet, at one scale. It goes to ImageGen |
 | `king-words.txt` | What to say to ImageGen with it |
-| `king-three-quarter.png` | He at a slant. Only Meshy needs it (step 4) |
+| `king-three-quarter.png` | Him at a slant. Only Meshy needs it (step 4) |
 | `king-front.png` and so on | The four sides one by one, for whoever models by hand |
 
-What is looked down on (the band, both hats, the logs, the coconut) has no sheet. One picture is enough for those: `stool-three-quarter.png` shows the top and the side at once. `stool-top.png` is the same from straight above.
+What is looked down on (the band, both hats, the logs, the coconut) has no sheet. One picture is enough for those, and it goes to ImageGen instead of the sheet: `stool-three-quarter.png` shows the top and the side at once. `stool-top.png` is the same from straight above, for whoever models by hand.
 
 **They have no eyes, and that is meant so.** The king and the groms act with their eyes: they follow the player, they blink, and a grom's go orange before it lunges. A generator makes eyes of one piece with the head, and those can do none of it. So the picture has none, the model gets none, and the page puts ours in.
 
 ### 2. Have it drawn
 
-Give ImageGen the sheet and the text of the words file, and ask for a square picture, as large as it makes them. The same sheet comes back as a finished creature in the look of Crash Bandicoot 4. (For what has no sheet: the three-quarter picture instead.)
+Give ImageGen `king-sheet.png`, paste the text of `king-words.txt`, and ask for a square picture, as large as it makes them. The same sheet comes back as a finished creature in the look of Crash Bandicoot 4.
 
-Look at it before you spend anything on it. A picture costs next to nothing, a model does not.
+Look at it before you go on. A picture costs next to nothing, a model does not.
 
 - All four sides show the same creature, and stand where they stood.
 - **It has no eyes.** If it was given some, say: *Take the eyes away. Smooth skin there, nothing else changed.* Eyes in the picture are eyes in the model, and are seen beside ours.
@@ -63,6 +63,8 @@ A **red** point has to be put right. An **amber** one is worth a look: **Show me
 | *30,644 triangles, 1,344 of them our eyes* | Make it again and ask for as many as it says. Our eyes count |
 | *It lies on hardly any of the grey body* | Is the right rig chosen? Otherwise step 7 |
 | *It would lie nearly as well turned another way* | Look at it from *Front*. If that is not its front: step 7 |
+| *6 % stands well off it, mostly at the left hand* | It has another shape than ours there. Look at it in the bind pose: a hand that lies beside our hand has to be moved (step 7), a bigger ear is only a bigger ear |
+| *Pulled out to 1.9 times its height* | The model was flatter than ours, and what is painted on it is drawn out with it. If that shows: back to step 4, with the pictures as they are |
 | *Ours are in the place of its own eyes* | It was made from a picture with eyes. If any of them shows beside ours, go back to step 2 |
 | *Drawn out … between the trunk and the left upper arm* | The arm had grown on to the body. There was no daylight under it in the picture: back to step 2 |
 | *More than it is worth* | It works, but the same will do with fewer triangles |
@@ -87,7 +89,7 @@ Untick **Bind pose** and go through the acts under *What to look at in motion*, 
    king: 'enemies/king-tide/king.glb',
    ```
 
-4. **Only for the king:** take the faces in his health bar again. They are photographs of him, and without this a blue king keeps a grey face. With `npm run dev` running in one window, run in another:
+4. **Only for the king:** take the faces in his health bar again. They are pictures of him, and without this a blue king keeps a grey face. If his head is bigger than the grey one they are taken from further off, all alike. With `npm run dev` running in one window, run in another:
 
    ```sh
    node tools/king-tide/portraits.mjs
@@ -128,24 +130,25 @@ Under **What to know of it** the page says the same of each, and which parts squ
 
 ## What has no bones
 
-The rock with his throne on it, the boulders, dead trees, planks and the net on the beach, the sandbank he ends on and the buoy are no rigs and are not on the page. Each is a piece by itself. A plain GLB takes its place by a line in `TIDE_SET` in `src/boss/tideSet.ts`; that file has the measurements a model has to keep to, and refuses one that does not. What each piece is, and how many triangles to ask for, is in `src/boss/tideSetNotes.ts`. The sand, the sea, the fins and the fish are drawn by the game and take no skin.
+The rock with his throne on it, the boulders, dead trees, planks and the net on the beach, the sandbank he ends on and the buoy are no rigs and are not on the page. Each is a piece by itself, and a plain GLB takes its place by a line in `TIDE_SET` in `src/boss/tideSet.ts`. A model has to keep to the measurements of the grey one wherever that would be seen: one that does not is refused, and says why. What each piece is, those measurements and how many triangles to ask for are in `src/boss/tideSetNotes.ts`; `node tools/test-tide-set.mjs table` tries whatever is in the table. The sand, the sea, the fins and the fish are drawn by the game and take no skin.
 
 ## With Blender
 
 For whoever would rather paint the weights himself. The eyes need no modelling here either: those of the grey body are weighted already.
 
-1. Press **Bind pose · GLB**, or **All rigs · ZIP** for all of them with `rigs.json`, which lists every joint with its parent and place.
+1. Press **Bind pose · GLB**, or **All 19 rigs · ZIP** for all of them with `rigs.json`, which lists every joint with its parent and place.
 2. Import it. There is an armature and one mesh on it, the grey body. Leave the armature as it is. Fit your model to the grey body, not the bones to the model.
-3. Keep the eyes: in the grey body's Edit Mode point at an eye and press L, then at its pupil and both its lids, the same on the other side, and P, *Selection*. They are a mesh of their own now, weights and all. Leave plain skin on your model behind them.
-4. Bind your model: select it, then the armature, Ctrl+P, *Armature Deform, With Empty Groups*. Every mesh in the file has to be bound. One that is not is left out.
-5. Take over the weights with Data Transfer from the grey body (vertex groups, *nearest face interpolated*). Then paint, and look here first:
-   - Under the arms: Data Transfer takes the nearest face, and there that is often one of the body. The inner side of an arm belongs to the arm alone.
-   - Round the eyes: whatever of the head has come into `eye_*`, `lid_*` or `squint_*` belongs to `head_vol`, or the face tears when he blinks.
+3. Take the eyes out of the grey body. In its Edit Mode point at each part of an eye and press L: the ball, the pupil, both lids (a grom has a glint as well). The same on the other side, then P, *Selection*. They are a mesh of their own now, weights and all, and stay in your file. Colour the lids like your skin, and leave plain skin on your model behind them. Do this before step 5: otherwise the face takes over weights of the lids, and tears when he blinks.
+4. Bind your model: select it, then the armature, Ctrl+P, *Armature Deform*, *With Empty Groups*. Every mesh in the file has to be bound. One that is not is left out.
+5. Take over the weights: a *Data Transfer* modifier on your model, the grey body as its source, *Vertex Data*, *Vertex Groups*, *Nearest Face Interpolated*, and apply it. Then paint, and look here first:
+   - Under the arms: the nearest face there is often one of the body. The inner side of an arm belongs to the arm alone.
    - Trunk and head belong to the leaves `pelvis_vol`, `chest_vol`, `belly_vol` and `head_vol`, not to the bones above them. Only leaves squash.
    - Arms and legs belong to their `twist` leaves, and in the hinges to `shoulder`, `elbow`, `wrist` and `knee`. Those turn half as far as the hinge does, which keeps it thick.
+   - Behind whatever swings: the floats of his necklace alone belong to `floats_*` and the knot to `knot`. The belly behind them does not, or it is drawn out in sheets when they fly up.
+   - Nothing of the head belongs to `eye_*`, `lid_*` or `squint_*`. Those are for the eyes of step 3.
 6. Give every hinge three loops, and the belly 28 points round.
 7. Every point belongs to a joint, to four at the most, and none to `root` or to a socket.
-8. Take the rest of the grey body out and export a GLB: skinning on, animation off, no Draco. The order and the roll of the joints, the units and the way up do not matter.
+8. Delete what is left of the grey body and export a GLB: *Skinning* on, *Animation* off, no compression. The order and the roll of the joints, the units and the way up do not matter.
 9. Drop it on the page. It says that it is rigged to these joints and fits, or what is wrong: joints renamed or moved, points without weights or on the root, a mesh that is not bound, too big, out of its place or inside out, left for right, the grey body still in it. Then go on with step 9 above, with your own file.
 
 ## What to look at in motion
@@ -165,7 +168,7 @@ For whoever would rather paint the weights himself. The eyes need no modelling h
 | Stool | `struck`, `breaks` | A level top, six closed wedges |
 | Coconut | `coconut` | No white before it bursts |
 
-In the game look for him wet after `flounder`, white for a moment at a hit, and lit up where he is open. All three work on any skin.
+In the game look for him wet after `flounder`, white for a moment at a hit, and lit up where he is open. Where he stands before the player he is full of small holes, so that one never loses the player: that is meant so, and no fault of the model. All four work on any skin.
 
 ## Never change
 

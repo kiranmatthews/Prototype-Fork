@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { hollow, KING, STOOL_NAMES } from '../levels/king-tide';
 import { DIZZY, HEIR, HOP_GATHER, TAKES, WAYS } from './tideGromMoves';
-import { ACT, acts, AT, BOUNCES, FLIGHT, LEAD, NEXT, REACH, ROUND } from './tideTimes';
+import { ACT, acts, AT, BOUNCES, FLIGHT, LEAD, NEXT, ROUND, SETS } from './tideTimes';
 import type { GromAct, GromKind, GromState, KingAct, KingState, NutState, StoolState, TideEventKind, TideMark, TideScene, WaveState } from './tideTypes';
 
 // MADE-UP FIGHTS for the review page: a TideScene as the encounter would write it, for any act of his or of the groms', for whatever becomes of
@@ -194,7 +194,7 @@ export class ReviewFight {
   private turn(bit: Bit, asked: string, shot: ReviewShot): Turn {
     const [act, some] = typeof bit === 'string' ? [bit] : bit, { span } = ACT[act], own = act === asked || act === 'lobUp' && asked === 'lob' || act === 'dropped' && asked === 'thud' || act === 'sweepUp' && asked === 'sweep';
     // (what is seen of the others is the last of their kind: the last leap, the last log, the last bounce; and he is right-handed)
-    return { act, span, lasts: some ?? span, count: own && shot.count !== undefined ? shot.count : LAST[act] ?? 1, side: own && shot.side ? shot.side : act === 'lob' && (shot.count ?? 1) < 2 ? -1 : 1 };
+    return { act, span, lasts: some ?? span, count: own && shot.count !== undefined ? shot.count : LAST[act] ?? 1, side: own && shot.side ? shot.side : act === 'lob' && (shot.count ?? 1) < 2 || /^sweep/.test(act) ? -1 : 1 };
   }
   /** The act it is in follows on the one that was asked for. */
   private get later(): boolean { return this.phase >= this.turns.length - this.more; }
@@ -240,7 +240,7 @@ export class ReviewFight {
     const ring = (kind: WaveState['kind'], at: THREE.Vector3, speed: number, reach: number): void => {
       s.waves.push({ id: ++this.wave, kind, x: at.x, z: at.z, r: 1.2, speed, deep: .4, tall: kind === 'sand' ? .55 : .5, reach, hurts: kind !== 'splash' });
     }, stool = this.stools.findIndex(o => Math.hypot(o.at.x - k.target.x, o.at.z - k.target.z) < .1), dip = this.dips[stool];
-    if (act === 'sweepUp' || act === 'sweep' && !this.phase) this.sets = this.yaw - side * 2.4; else if (act === 'sweep' && this.turns[this.phase - 1].act === 'sweep') this.sets = k.swing;
+    if (act === 'sweepUp' || act === 'sweep' && !this.phase) this.sets = this.yaw - side * SETS; else if (act === 'sweep' && this.turns[this.phase - 1].act === 'sweep') this.sets = k.swing;
     if (act === 'lob') { const n = s.nuts[side < 0 ? 0 : 1]; this.raises(n, 9, count > 0 || side > 0); this.went[n.id].copy(n.at); n.state = 'air'; n.t = n.spin = 0; }
     // (nobody to throw it at: into the sea behind the rock with it)
     if (act === 'throne') for (const n of s.nuts) if (n.state === 'held') { this.went[n.id].copy(n.at); n.to.set(k.at.x + 5 * Math.sign(n.at.x - k.at.x || 1), s.water.level, ROCK.z - 8); n.state = 'air'; n.t = n.spin = 0; }
@@ -258,8 +258,8 @@ export class ReviewFight {
     s.water.before = s.water.level; if (act === 'sitBoom') s.water.level += dt * 1.2 * (1 - u);
     if (act === 'swept') { s.water.level = Math.max(SEA.low, s.water.level - dt * 1.4); s.water.race = 5; for (const o of this.stools) if (o.kind === 'log') o.at.y = Math.max(0, s.water.level) + LOG.out; }
     if (this.beasts) return this.gromsAt(act as GromAct, t, u); if (this.things) return this.thingsAt(act, t, dt);
-    k.t = t; const stool = this.stools.find(o => Math.hypot(o.at.x - k.target.x, o.at.z - k.target.z) < .1), top = s.round === 1 ? LOG.out : s.water.level + LOG.out;
-    const mark = (kind: TideMark['kind'], at: THREE.Vector3, r: number, heat = u): void => { marks.push({ key: `${kind}`, kind, at: at.clone(), r, heat, turn: s.time * 3 }); };
+    k.t = t; const stool = this.stools.find(o => Math.hypot(o.at.x - k.target.x, o.at.z - k.target.z) < .1);
+    const mark = (kind: TideMark['kind'], at: THREE.Vector3, r: number, heat = u): void => { marks.push({ key: `${kind}`, kind, at: at.clone(), r, heat }); };
     for (const o of this.stools) {
       o.rim = 'plain'; o.heat = 0; o.t += dt; if (o.kind !== 'log' || o.state !== 'whole' || act === 'swept') continue;
       const d = this.dips[o.id]; d.v += (STIFF * (d.to - d.y) - STILL * d.v) * dt; d.y += d.v * dt; o.at.y = this.rest[o.id] + d.y;
@@ -287,7 +287,6 @@ export class ReviewFight {
     if (act === 'sweepUp') k.swing = this.sets;
     if (act === 'sweep') {
       const w = k.side * Math.PI * 2; k.swing = this.sets + (t < ROUND ? w * t / ROUND : w + k.side * PAST * Math.sin(Math.PI * Math.min(1, (t - ROUND) / Math.max(.01, lasts - ROUND))));
-      if (t < ROUND - .45) marks.push({ key: 'edge', kind: 'edge', at: new THREE.Vector3(k.at.x, top, k.at.z), r: REACH, heat: 1, turn: this.sets + w * (t + .45) / ROUND });
     }
     this.nuts(act, t, dt);
   }
@@ -313,7 +312,7 @@ export class ReviewFight {
 
   /** A coconut in both his hands, or one in each, and off with it to where it is marked. */
   private nuts(act: string, t: number, dt: number): void {
-    const { king: k, nuts, marks } = this.scene, marked = (n: NutState, t: number): void => { marks.push({ key: `nut ${n.id}`, kind: 'aim', at: n.to.clone(), r: LOG.r, heat: clamp(t / (LEAD + FLIGHT), 0, 1), turn: 0 }); };
+    const { king: k, nuts, marks } = this.scene, marked = (n: NutState, t: number): void => { marks.push({ key: `nut ${n.id}`, kind: 'aim', at: n.to.clone(), r: LOG.r, heat: clamp(t / (LEAD + FLIGHT), 0, 1) }); };
     for (const n of nuts) {
       if (act === 'lobUp') { n.state = n.id < Math.max(1, k.count) ? 'held' : 'off'; n.t = t; } else if (act !== 'lob' && n.state === 'held') n.state = 'off';
       if (n.state === 'held') { this.raises(n, act === 'lob' ? 9 : t, act === 'lob' || k.count > 1); if (act === 'lob' || t > k.span - LEAD) marked(n, act === 'lob' ? LEAD : t - k.span + LEAD); }
@@ -349,7 +348,7 @@ export class ReviewFight {
     if (act === 'coconut') {
       const to = nut.to.copy(this.where('E')), from = _v.set(ROCK.x, SEAT[1] + OVER, ROCK.z + 1.05), k = (t - .6) / FLIGHT; nut.state = k < 0 ? 'held' : k < 1 ? 'air' : 'burst'; nut.t = k < 0 ? t : k < 1 ? k * FLIGHT : (k - 1) * FLIGHT;
       nut.at.lerpVectors(from, to, clamp(k, 0, 1));
-      if (k > 0 && k < 1) { nut.at.y += 4 * 2.6 * k * (1 - k); nut.spin = k * 9; s.marks.push({ key: 'nut', kind: 'aim', at: to.clone(), r: LOG.r, heat: k, turn: 0 }); }
+      if (k > 0 && k < 1) { nut.at.y += 4 * 2.6 * k * (1 - k); nut.spin = k * 9; s.marks.push({ key: 'nut', kind: 'aim', at: to.clone(), r: LOG.r, heat: k }); }
     }
   }
 

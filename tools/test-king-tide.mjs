@@ -32,7 +32,7 @@ if (!only) {
   process.exit(0);
 }
 
-const DT = 1 / 60, HEALTH = [10, 7, 4, 1];
+const DT = 1 / 60, HEALTH = [14, 11, 8, 5];
 const down = p => p.state === 'dead' || p.state === 'gameover';
 /** The level with the rider on it, as the game has them, and the few things every part does with them. */
 const runtime = (run, seconds = 600) => withBlockworksRuntime(async r => {
@@ -74,8 +74,8 @@ if (part('stage')) await runtime(async r => {
   const spawn = p.pos.clone(), slams = [], acts = []; let was = '', opens = null, thrown = 0; assert.ok(d().arriving && d().beat === 'opening', 'it begins with him asleep');
   const seen = until(() => { const { act, arriving, beat } = d(); if (act !== was) acts.push(act); if (act === 'slam' && was !== act) slams.push(d().king); was = act; if (!arriving && opens === null) opens = beat; thrown = Math.max(thrown, d().flung); return down(p); }, {}, 60 * 30) * DT;
   assert.deepEqual(acts.slice(0, 5), ['heap', 'wake', 'sitUp', 'sitBoom', 'rise'], 'he sleeps, wakes, drums and gets up'); assert.equal(opens, 'opening'); assert.ok(!d().arriving); assert.equal(thrown, 17, 'the stool next door to a slam throws him');
-  assert.equal(p.state, 'dead', 'a rider who never moves is killed'); assert.equal(slams.length, 2, `by the second slam (${slams.length})`); assert.ok(seen > 9 && seen < 20, `after ${seen.toFixed(0)} s`); assert.equal(d().health, 10, 'and has not scratched him'); assert.ok(p.pos.y > -.5);
-  const away = until(() => !down(p)); assert.ok(away < 180 && p.pos.distanceTo(spawn) < 1, `stood back up where he began, after ${(away * DT).toFixed(1)} s`); assert.equal(d().health, 10);
+  assert.equal(p.state, 'dead', 'a rider who never moves is killed'); assert.equal(slams.length, 2, `by the second slam (${slams.length})`); assert.ok(seen > 9 && seen < 20, `after ${seen.toFixed(0)} s`); assert.equal(d().health, 14, 'and has not scratched him'); assert.ok(p.pos.y > -.5);
+  const away = until(() => !down(p)); assert.ok(away < 180 && p.pos.distanceTo(spawn) < 1, `stood back up where he began, after ${(away * DT).toFixed(1)} s`); assert.equal(d().health, 14);
   // (what he has seen he has seen: this time the first is for him)
   const again = until(() => down(p), {}, 60 * 12); assert.ok(down(p) && again * DT < 4, 'and the second try is not a look at it any more');
 
@@ -120,9 +120,9 @@ if (part('stage')) await runtime(async r => {
   until(() => !down(p)); place(2, [-1.9, 3.42, 0]); boss.groms.pace(0); boss.groms.send('grom', 0, 0); until(() => boss.groms.alive > 0 && d().groms.some(g => g.act === 'idle'), {}, 200); boss.gromWorld.hold = true;
   { const g = d().groms.find(o => o.act === 'idle'), a = Math.atan2(g.at[2] - p.pos.z, g.at[0] - p.pos.x); p.pos.set(g.at[0] - Math.cos(a) * 2.6, 3.42, g.at[2] - Math.sin(a) * 2.6); p.settle(l); for (let i = 0; i < 40 && d().groms.some(o => o.id === g.id && !['spun', 'off'].includes(o.act)); i++) tick({ ...toward(g.at[0], g.at[2]), grabHeld: i > 5 && i < 12 }); assert.ok(!down(p) && d().groms.every(o => o.id !== g.id || o.act === 'spun'), 'a slide sends a grom off'); }
   // A closed crown, and his shoulders, only give.
-  until(() => !down(p)); const [hx, hz] = boss.stools.hollow('N'); for (const x of [0, 1.5]) { place(1, [hx + x, 9, hz]); until(() => p.vVel > 5, {}, 90); assert.ok(p.vVel > 5 && p.pos.y > 4 && d().health === 10, 'whoever comes down on him is bounced off, and that is all'); }
+  until(() => !down(p)); const [hx, hz] = boss.stools.hollow('N'); for (const x of [0, 1.5]) { place(1, [hx + x, 9, hz]); until(() => p.vVel > 5, {}, 90); assert.ok(p.vVel > 5 && p.pos.y > 4 && d().health === 14, 'whoever comes down on him is bounced off, and that is all'); }
   // And nobody sits in his lap.
-  for (const x of [0, 1.4]) { place(3, [x, 9.7, KING.rock.z + 1.4]); until(() => p.grounded && d().rock, {}, 200); assert.ok(d().rock && !down(p) && d().health === 4, 'whoever comes down on his throne is shoved off it, on to the ledge'); }
+  for (const x of [0, 1.4]) { place(3, [x, 9.7, KING.rock.z + 1.4]); until(() => p.grounded && d().rock, {}, 200); assert.ok(d().rock && !down(p) && d().health === 8, 'whoever comes down on his throne is shoved off it, on to the ledge'); }
   does(); console.log('stage: the rules, the opening, an idle death by the second slam, sand, sea, rims, tired stools, whole logs under coconuts, and a rock that is his');
 }, 700);
 
@@ -130,7 +130,7 @@ if (part('stage')) await runtime(async r => {
 if (part('stops')) await runtime(async r => {
   const { p, l, boss, tick } = r, seen = [], stand = () => { for (let i = 0; i < 30; i++) tick({}); assert.ok(p.grounded && !down(p), `each stop stands him somewhere (${boss.diagnostics.beat})`); };
   for (const dir of [1, 1, 1, 1, -1, -1, -1, -1]) { const moved = p.warpCheckpoint(l, dir); tick({}); const b = boss.diagnostics; assert.ok(p.grounded, 'on his feet in the very next step'); seen.push([moved, b.round, b.health, b.sea]); stand(); }
-  assert.deepEqual(seen, [[true, 2, 7, 1.8], [true, 3, 4, 3], [true, 4, 1, 3], [false, 4, 1, 3], [true, 3, 4, 3], [true, 2, 7, 1.8], [true, 1, 10, -.8], [false, 1, 10, -.8]], JSON.stringify(seen));
+  assert.deepEqual(seen, [[true, 2, 11, 1.8], [true, 3, 8, 3], [true, 4, 5, 3], [false, 4, 5, 3], [true, 3, 8, 3], [true, 2, 11, 1.8], [true, 1, 14, -.8], [false, 1, 14, -.8]], JSON.stringify(seen));
   // From wherever a round has got to, to every other: and a death in it goes back to its own start.
   const pilot = makePilot(); const go = to => { while (boss.round < to) p.warpCheckpoint(l, 1); while (boss.round > to) p.warpCheckpoint(l, -1); tick({}); };
   for (const from of [1, 2, 3, 4]) for (const to of [1, 2, 3, 4]) {
@@ -140,7 +140,7 @@ if (part('stops')) await runtime(async r => {
   const first = () => { while (boss.diagnostics.t < .1) tick({}); const { t, serial, on, last, ...b } = boss.diagnostics; void [t, serial, on, last]; return JSON.stringify(b); };
   const fresh = [1, 2, 3, 4].map(n => { go(n); return first(); });
   // (a log that is out from under his throne stays out: from then on the race begins with that many less)
-  const kept = [1, 2].map(n => { go(3); for (let i = 1; i <= n; i++) boss.past.add(`log ${i}`); boss.reset(false); p.respawn(l, false); const b = boss.diagnostics; assert.equal(b.health, 4 - n); assert.equal(b.crown, 3 - n); assert.equal(b.stools.filter(s => s.id > 8 && s.state === 'whole').length, 3 - n); assert.ok(Math.abs(b.king[1] - (4.8 + 1.6 * (3 - n))) < .01, 'he sits on what is left'); return first(); });
+  const kept = [1, 2].map(n => { go(3); for (let i = 1; i <= n; i++) boss.past.add(`log ${i}`); boss.reset(false); p.respawn(l, false); const b = boss.diagnostics; assert.equal(b.health, 8 - n); assert.equal(b.crown, 3 - n); assert.equal(b.stools.filter(s => s.id > 8 && s.state === 'whole').length, 3 - n); assert.ok(Math.abs(b.king[1] - (4.8 + 1.6 * (3 - n))) < .01, 'he sits on what is left'); return first(); });
   // (where the round it is reached from begins, where a death there goes back to, and what the moment is)
   const two = b => b.waves.filter(w => w.hurts).length > 1, MOMENTS = [
     [1, 1, 'as his staff comes back', b => b.beat === 'sweep back' && b.act === 'sweep' && b.t > .5], [1, 1, 'as his staff sticks', b => b.beat === 'slam 2' && b.open === 'belly'], [1, 1, 'under his first leap', b => b.beat === 'leap 3' && b.act === 'leap'], [1, 2, 'as the sea comes in', b => b.beat === 'turn 2' && b.sea > .3],
@@ -164,19 +164,18 @@ const REST = /turn|topple|ebb|opening|ready/;
 /** The fight from its start to its end by a rider like this, who is not to die; how long it took, what share of it he was on his way from one stool to another, and how often
  * the king did what in it. */
 function win(r, person, name, seed = 1) {
-  const { p, boss, tick, afresh } = r; afresh(seed); const pilot = makePilot({ seed, ...person }), beats = [], did = {}; let health = boss.health, bounces = 5, live = 0, hops = 0, last = -1, since = 9, serial = -1;
+  const { p, boss, tick, afresh } = r; afresh(seed); const pilot = makePilot({ seed, ...person }), beats = [], did = {}; let health = boss.health, live = 0, hops = 0, last = -1, since = 9, serial = -1;
   for (let i = 0; i < 260 * 60; i++) {
     tick(pilot(p, boss.diagnostics)); const b = boss.diagnostics;
     assert.ok(!down(p), `${name}: killed (${b.beat} at ${(i * DT).toFixed(1)} s)`);
     if (b.beat !== beats.at(-1)) beats.push(b.beat); if (b.serial !== serial) { serial = b.serial; did[`${b.beat}/${b.act}`] = (did[`${b.beat}/${b.act}`] ?? 0) + 1; }
     if (b.nuts.filter(n => n.stool >= 0 && n.state !== 'burst').length > 1) did[`${b.beat}/pair`] = 1;
-    if (b.health !== health) { assert.equal(b.health, health - 1, 'one hit, one point'); assert.equal(b.crown, Math.max(0, b.health - 1), 'and one piece of his crown'); health = b.health; }
-    if (b.bounces !== bounces) { assert.equal(b.bounces, bounces - 1); bounces = b.bounces; }
+    if (b.health !== health) { assert.equal(b.health, health - 1, 'one hit, one point'); assert.equal(b.crown, Math.max(0, b.health - 5), 'and one piece of his crown, as long as there are any'); health = b.health; }
     assert.ok(b.alive <= 3, `never more than three groms at a time (${b.alive}, ${b.beat})`);
     const at = b.on >= 0 ? b.on : b.rock ? 90 : b.sand ? 99 : -1; since += DT; if (at >= 0 && at !== last) { if (last >= 0) since = 0; last = at; }
     if (!REST.test(b.beat)) { live++; if (since < 3) hops++; }
     if (!b.canFinish) continue;
-    assert.ok(boss.defeated && health === 0 && bounces === 0 && p.grounded, 'he is beaten, and the rider stands'); return { time: i * DT, share: hops / live, beats, did };
+    assert.ok(boss.defeated && health === 0 && p.grounded, 'he is beaten, and the rider stands'); return { time: i * DT, share: hops / live, beats, did };
   }
   assert.fail(`${name}: the fight can be won by input alone (stuck at ${beats.at(-1)}, ${health} left)`);
 }
@@ -223,10 +222,10 @@ if (part('people')) await runtime(async r => { for (const [name, who] of [['a th
 
 if (part('verbs')) await runtime(async r => {
   // (who, and the health of his that he cannot get past)
-  for (const [without, wall, why] of [['spin', 10, 'spins'], ['jump', 8, 'jumps'], ['hop', 9, 'leaves the stool he is on']]) {
-    const { p, boss, tick, afresh } = r; afresh(); const pilot = makePilot({ without }); let low = 10, deaths = 0, dead = false;
+  for (const [without, wall, why] of [['spin', 14, 'spins'], ['jump', 12, 'jumps'], ['hop', 13, 'leaves the stool he is on']]) {
+    const { p, boss, tick, afresh } = r; afresh(); const pilot = makePilot({ without }); let low = 14, deaths = 0, dead = false;
     for (let i = 0; i < 100 * 60; i++) { tick(pilot(p, boss.diagnostics)); low = Math.min(low, boss.health); if (down(p) && !dead) deaths++; dead = down(p); }
-    assert.ok(low >= wall, `he who never ${why} must not get past ${wall} (${low})`); console.log(`verbs: he who never ${why} is stuck at ${low} of 10 after 100 s, ${deaths} deaths`);
+    assert.ok(low >= wall, `he who never ${why} must not get past ${wall} (${low})`); console.log(`verbs: he who never ${why} is stuck at ${low} of 14 after 100 s, ${deaths} deaths`);
   }
 }, 400);
 
@@ -317,7 +316,7 @@ if (part('fair')) await runtime(async r => {
   const lunge = kind => function* () { boss.groms.pace(1); boss.groms.send(kind, 0, 0); };
   const enough = (what, ms, least) => { console.log(`fair: ${what}: ${ms.toFixed(0)} ms`); assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`); };
   for (const [what, ...o] of [
-    ['a ring over the sand, a tap', 1, [9.6, .05, -6.2], boom('sand'), tap], ['the same, right in front of him', 1, [4.2, .05, 2.2], boom('sand'), tap], ['a swell, a tap', 2, [0, F, 0], boom('swell'), tap], ['a swell, a long jump', 2, [0, F, 0], boom('swell'), held],
+    ['a ring over the sand, a tap', 1, [9.6, .05, -6.2], boom('sand'), tap], ['the same, right in front of him', 1, [4.2, .05, 2.2], boom('sand'), tap], ['the same, on a stool', 1, [-8.4, S, 0], boom('sand'), tap], ['a swell, a tap', 2, [0, F, 0], boom('swell'), tap], ['a swell, a long jump', 2, [0, F, 0], boom('swell'), held],
     ['the staff, a tap', 1, [0, S, 0], staff(.3), tap], ['the staff, the other way round, near him', 1, [1.9, S, -.6], staff(.7), tap], ['the staff, a long jump', 1, [4.2, S, -5.8], staff(.3), held],
   ]) enough(what, windowOf(...o), 370);
   /** Two of a kind, the second on the heels of the first: for how long he may begin each of his two taps; the second after a first in the middle of its time, and at either end of it. */
@@ -343,7 +342,7 @@ if (part('fair')) await runtime(async r => {
   // after the first; and there is always a stool one jump away that neither is meant for. Whoever sees them a third of a second late gets away from both.
   const marked = [], apart = [], spare = []; let runs = 0;
   for (const run of [0, .2, .4, .6, .8]) for (const his of boss.stools.logs) {
-    place(3, [0, 4.62, KING.race.moored[1]]); rows(2.6, run); if (Math.abs(his.at.x) > 9) continue; p.pos.set(his.at.x, his.at.y + .02, his.at.z); p.settle(l); for (let i = 0; i < 3; i++) tick({}); p.invulnTimer = 0; Object.assign(boss, { health: 2, foam: 99, beat: 'throne 3' });
+    place(3, [0, 4.62, KING.race.moored[1]]); rows(2.6, run); if (Math.abs(his.at.x) > 9) continue; p.pos.set(his.at.x, his.at.y + .02, his.at.z); p.settle(l); for (let i = 0; i < 3; i++) tick({}); p.invulnTimer = 0; Object.assign(boss, { health: 6, foam: 99, beat: 'throne 3' });
     does(function* () { yield; yield* boss.lobs(true); }); const pilot = makePilot({ ...SLOW, seed: 3 }), seen = new Map(); runs++;
     for (let i = 0; i < 200; i++) {
       tick(pilot(p, d())); assert.ok(!down(p), `from ${his.name}, rows ${run}: he gets away from both`);

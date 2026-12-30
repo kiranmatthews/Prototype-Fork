@@ -11,10 +11,10 @@ import type { WaterState, WaveState } from './tideTypes';
 // ledge and a fall all look for ground, and there is to be none.
 
 const { sea: SEA, bar: BAR } = KING;
-/** A ring over the sand; a swell over the stools; and the hump that runs out from a stool he has come down on. Slower than the first, and
- * whoever runs from it cannot jump it. */
+/** The ring that his belly sends out, over dry land and over the sea, and over the stools' tops both times: it is the same thing, and jumped the same way. (Any slower, and whoever runs from it
+ * could not jump it.) And the hump that runs out from a stool he has come down on. */
 const WAVES = {
-  sand: { speed: 16, deep: .4, tall: .55, reach: 12, hurts: true },
+  sand: { speed: 12, deep: .4, tall: .5, reach: 14, hurts: true },
   swell: { speed: 12, deep: .4, tall: .5, reach: 21, hurts: true },
   splash: { speed: 34, deep: 1.4, tall: .7, reach: 9.5, hurts: false },
 } as const satisfies Record<WaveState['kind'], unknown>;

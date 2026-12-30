@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { drive, ease, hump, lerp, put, settle, type Act, type Stage } from './tideActsKit';
 import { carries, holds, pivots } from './tideActsStand';
 import { STAFF_HEAD, STAFF_LONG, wrap } from './tideKingRig';
-import { AT, REACH, ROUND } from './tideTimes';
+import { AT, REACH, ROUND, SETS } from './tideTimes';
 import type { KingAct } from './tideTypes';
 
 // With his staff: down on a stool with it, and all the trouble he has to get it out again; and once round with it.
@@ -125,7 +125,7 @@ const freed: Act = a => {
 /** When his toe meets it (s). */
 const TOE = AT.toe;
 const giveUp: Act = a => {
-  const { p, t, k, rig } = a, drop = drive(.1, .42, t, 2), hop = .5 * Math.abs(Math.sin((t - 1.16) * 10.2)) * ease(1.16, 1.24, t), hurt = ease(TOE + .02, TOE + .16, t), { staff } = p; if (a.began) a.stands = undefined;
+  const { p, t, k, rig } = a, drop = drive(.1, .42, t, 2), hop = .26 * Math.abs(Math.sin((t - 1.16) * 10.2)) * ease(1.16, 1.24, t), hurt = ease(TOE + .02, TOE + .16, t), { staff } = p; if (a.began) a.stands = undefined;
   // He throws it down, and will have nothing more to do with it.
   lies(a); staff.yaw = lerp(k.yaw + aim(a) + STUCK.aside, k.yaw + LAID, ease(.05, .42, t)) + .05 * ease(TOE, TOE + .08, t); staff.pitch = lerp(STUCK.slack, staff.pitch, drop) - .07 * hump(.42, .62, t); staff.hz = 5; a.stands = staff.yaw;
   if (t >= TOE && t - a.dt < TOE) { rig.twang(1.9); rig.jolt(.8); }
@@ -156,27 +156,25 @@ const BUTT = REACH - STAFF_LONG;
 const STARTS = .18, FAST = Math.PI * 2 / ROUND;
 function level(a: Stage, bearing: number, right: number): void {
   const { p: { staff }, k } = a, r = BUTT + right; staff.stuck = true; staff.along = right; staff.at.set(k.at.x + Math.sin(bearing) * r, k.at.y + SWING.y + .02, k.at.z + Math.cos(bearing) * r); staff.pitch = -.012; staff.yaw = bearing;
-  holds(a, 'r', right, -.9, .45, .1); holds(a, 'l', SWING.far + SWING.near - right, .9, .45, .1); for (const [S, s] of [['r', -1], ['l', 1]] as const) { a.p.hand[S].elbow.set(.8 * s, -.6, -.2); a.p.hand[S].fist = 1; a.p.hand[S].hz = 3.4; }
+  holds(a, 'r', right, -.9, .45, .1); holds(a, 'l', SWING.far + SWING.near - right, .9, .45, .1); for (const [S, s] of [['r', -1], ['l', 1]] as const) { a.p.hand[S].elbow.set(.8 * s, -.6, -.2); a.p.hand[S].fist = 1; a.p.hand[S].hz = 4; }
 }
 const right = (way: number): number => way > 0 ? SWING.near : SWING.far;
 const sweepUp: Act = a => {
-  const { p, t, k, left } = a, far = wrap(k.swing - k.yaw), way = k.side, turn = ease(.02, .74, t), low = ease(.1, .72, t), home = -1.2;
-  // He carries it round over his head to where it is to set out from, and winds himself up on it a little further than that; then lets go, and is at full speed when it is there again.
-  const spare = left < STARTS ? FAST * (left - left * left / (2 * STARTS)) : FAST * STARTS / 2 * (1 - ease(STARTS, .42, left)), over = way > 0 ? far : far > 0 ? far : far + Math.PI * 2, at = lerp(home, over, turn),
-    // (the long way round is before his belly: he has it by the very end until that is past)
-    on = way > 0 ? right(way) : lerp(.2, right(way), ease(.7, .98, t));
-  p.spin = (far + way * SWING.lead) * turn - way * spare * .75; level(a, k.yaw + at - way * spare, on);
-  const { staff } = p, lift = way > 0 ? .55 * hump(0, 1, turn) : hump(.05, .84, t), r = lerp(1.9, BUTT + on, turn) + (way > 0 ? 0 : .35 * lift), b = k.yaw + at - way * spare;
-  staff.at.set(k.at.x + Math.sin(b) * r, k.at.y + lerp(2.35, SWING.y, turn) + 1.5 * lift, k.at.z + Math.cos(b) * r); staff.pitch = lerp(Math.PI / 2, -.012, ease(0, .85, turn)) + .25 * lift; staff.hz = way > 0 ? 2.2 : 3.6; a.rig.strike = left < STARTS + .02;
+  const { p, t, k, left } = a, far = SETS + wrap(k.swing - k.yaw - SETS), way = k.side, turn = ease(.02, .74, t), low = ease(.1, .72, t), on = right(way);
+  // He lets it down where he has it, out level over the stools, and winds himself up on it a little further than that; then lets go, and is at full speed when it is there again.
+  const spare = left < STARTS ? FAST * (left - left * left / (2 * STARTS)) : FAST * STARTS / 2 * (1 - ease(STARTS, .42, left)), b = k.yaw + lerp(SETS, far, turn) - way * spare;
+  p.spin = (far + way * SWING.lead) * turn - way * spare * .75; level(a, b, on);
+  const { staff } = p, lift = .55 * hump(0, 1, turn), r = lerp(1.9, BUTT + on, turn);
+  staff.at.set(k.at.x + Math.sin(b) * r, k.at.y + lerp(2.35, SWING.y, turn) + 1.5 * lift, k.at.z + Math.cos(b) * r); staff.pitch = lerp(Math.PI / 2, -.012, ease(0, .85, turn)) + .25 * lift; staff.hz = 2.2; a.rig.strike = left < STARTS + .02;
   if (t < .3) p.hand.r.along = lerp(2.4, on, ease(0, .3, t));
-  if (t < (way > 0 ? .6 : .78)) { const l = put(p.hand.l, 'free', 1.1, 3.2, 1.7); l.aim.set(-.6, .2, .7); l.back.set(.4, .6, .6); l.fist = .3; }
+  if (t < .6) { const l = put(p.hand.l, 'free', 1.1, 3.2, 1.7); l.aim.set(-.6, .2, .7); l.back.set(.4, .6, .6); l.fist = .3; }
   p.hips.y = lerp(1.9, 1.4, low); p.hips.z = -.1; p.pitch = .18 * low; p.bend = .3 * low; p.twist = -way * (.55 * low + .2 * ease(-.5, -.2, -left)); p.roll = way * .06 * low; p.stretch = 1 - .06 * low; p.deep = 1 + .05 * low; p.brow = -1;
   p.lids = .15; p.squint = .4; p.jaw = .1 + .2 * low; p.look = 1; p.wilt = -.15 * low; p.haste = 1.1;
   for (const [S, s] of [['l', 1], ['r', -1]] as const) p.foot[S].at.x = .88 * s;
 };
 /** Once round, and he before it. If it is to come back, it hangs there first, and he throws himself round to be before it that way too; his hands stay where they are on it. */
 const sweep: Act = a => {
-  const { p, t, k, rig, prev } = a, back = prev === 'sweep', way = k.side, on = 1 - 2 * ease(ROUND, ROUND + .26, t), go = ease(0, .1, t) * Math.max(0, on), rush = hump(0, ROUND, t); rig.strike = true; level(a, k.swing, right(back ? -way : way)); if (a.began) rig.jolt(.6);
+  const { p, t, k, rig, prev } = a, back = prev === 'sweep', way = k.side, on = 1 - 2 * ease(k.span, k.span + .26, t), go = ease(0, .1, t) * Math.max(0, on), rush = hump(0, k.span, t); rig.strike = true; level(a, k.swing, right(back ? -way : way)); if (a.began) rig.jolt(.6);
   p.spin = k.swing - k.yaw + way * lerp(SWING.lead, .5, rush) * on; p.twist = -way * .5 * on; p.hips.y = 1.42 + .08 * rush; p.hips.z = lerp(-.3, .22, 1 - Math.abs(on)); p.pitch = .02 + .1 * (1 - Math.abs(on)); p.bend = .3; p.roll = way * .1 * on; p.wide = 1.08; p.deep = 1.1; p.brow = .5; p.worry = .5 * ease(.2, .6, t); p.lids = .05; p.jaw = .9; p.look = .2; p.eyes = .4;
   p.haste = 1.6; p.nod = -.25; p.stretch = 1.04; p.wilt = .3; p.hand.r.elbow.y = p.hand.l.elbow.y = -.2; pivots(a, way, go);
 };

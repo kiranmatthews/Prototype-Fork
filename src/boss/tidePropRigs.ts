@@ -113,7 +113,7 @@ export const NUT_RIG: RigSpec = { id: 'coconut', name: 'Coconut', joints: nutJoi
 // ---- the two of them, moving
 
 /** A piece on its own: where it is and how it turns. */
-interface Piece { readonly id: string; readonly home: THREE.Vector3; readonly at: THREE.Vector3; readonly way: THREE.Quaternion; readonly v: THREE.Vector3; readonly spin: THREE.Vector3; swims: boolean; readonly out: THREE.Vector3 }
+interface Piece { readonly id: string; readonly home: THREE.Vector3; readonly at: THREE.Vector3; readonly way: THREE.Quaternion; readonly v: THREE.Vector3; readonly spin: THREE.Vector3; swims: boolean; readonly out: THREE.Vector3; /** How long after the first of them it goes down (s), and how far one end of it stands out of the water until then. */ late: number; leans: number }
 
 /** A thing of pieces: whole, lying together; or each by itself. */
 class Pieces {
@@ -124,7 +124,7 @@ class Pieces {
     this.set = new BoneSet(rigPlan(spec)); this.slot = new SkinSlot(spec, this.set); this.set.object.visible = false;
     const [grey] = this.slot.meshes, { geometry: g } = grey, from = raw(spec); if (!g.groups.length) { g.addGroup(0, from, 0); g.addGroup(from, g.index!.count - from, 1); }
     this.inside = tideGrey(this.slot.flash); this.inside.name = rawOf(spec.id); grey.material = [grey.material as THREE.Material, this.inside]; this.opens(false);
-    this.pieces = spec.joints.filter(j => j.kind === 'vol').map(j => { const home = new THREE.Vector3(...j.head); return { id: j.id, home, at: new THREE.Vector3(), way: new THREE.Quaternion(), v: new THREE.Vector3(), spin: new THREE.Vector3(), swims: false, out: home.clone().setY(0).normalize() }; });
+    this.pieces = spec.joints.filter(j => j.kind === 'vol').map(j => { const home = new THREE.Vector3(...j.head); return { id: j.id, home, at: new THREE.Vector3(), way: new THREE.Quaternion(), v: new THREE.Vector3(), spin: new THREE.Vector3(), swims: false, out: home.clone().setY(0).normalize(), late: 0, leans: 0 }; });
   }
   get shown(): boolean { return this.set.object.visible; } set shown(on: boolean) { this.set.object.visible = on; }
   /** Its raw faces can be seen, or they cannot. (Asked for at every step: what it wears may have come in the meantime.) */
@@ -143,9 +143,9 @@ class Pieces {
       const deep = sea - p.at.y;
       if (deep > -.2 && p.v.y < 0 || p.swims) {
         if (!p.swims) { p.swims = true; p.v.multiplyScalar(.42); p.spin.multiplyScalar(.5); }
-        // Lies down on the water, bobs, and is swallowed.
-        const to = sea - .7 - 5 * ease(0, 1.6, sinks); p.v.y += ((to - p.at.y) * 26 - p.v.y * 4.4) * dt; p.v.x *= Math.exp(-1.5 * dt); p.v.z *= Math.exp(-1.5 * dt); p.spin.multiplyScalar(Math.exp(-2.4 * dt));
-        _u.set(0, 1, 0).applyQuaternion(p.way); _w.copy(_u).setY(_u.y * .12); if (_w.lengthSq() > .01) p.way.premultiply(_q.identity().slerp(_r.setFromUnitVectors(_u, _w.normalize()), Math.min(1, 2.6 * dt)));
+        // Lies down on the water, bobs and turns there, and is swallowed.
+        const to = sea - .7 - 5 * ease(0, 1.6, sinks - p.late); p.v.y += ((to - p.at.y) * 26 - p.v.y * 4.4) * dt; p.v.x *= Math.exp(-1.5 * dt); p.v.z *= Math.exp(-1.5 * dt); p.spin.multiplyScalar(Math.exp(-2.4 * dt)); p.spin.y *= Math.exp(1.7 * dt);
+        _u.set(0, 1, 0).applyQuaternion(p.way); _w.copy(_u).setY(_u.y * .12 + p.leans); if (_w.lengthSq() > .01) p.way.premultiply(_q.identity().slerp(_r.setFromUnitVectors(_u, _w.normalize()), Math.min(1, 2.6 * dt)));
       } else p.v.y -= fall * dt;
       p.at.addScaledVector(p.v, dt); const turns = p.spin.length() * dt; if (turns > 1e-6) p.way.premultiply(_q.setFromAxisAngle(_u.copy(p.spin).normalize(), turns)).normalize();
       if (p.at.y > sea - 3.4) seen = true; this.lay(p);
@@ -182,10 +182,10 @@ export class LogBody {
     thing.whole(s.at, _way, 'stool_root', THREE.MathUtils.clamp(give.x, -.05, .07), crack, crack ? dice(s.id + 3) : null);
     if (leapt || before === 'broken') thing.set.snap();
   }
-  /** Apart: outward and up, end over end, from exactly where they lay. */
+  /** Apart: up and a little outward, end over end and round about, from exactly where they lay: they come down in a heap where it was, no two the same way, and go under one after the other. */
   private burst(s: StoolState): void {
     poise(s, _way); this.thing.whole(s.at, _way, 'stool_root', 0, .09, dice(s.id + 3));
-    for (const p of this.thing.pieces) { const { roll } = this; p.swims = false; _u.copy(p.out).applyQuaternion(_way); p.v.copy(_u).multiplyScalar(2.3 + 1.5 * roll()).setY(3.4 + 4.2 * roll()); p.spin.crossVectors(UP, _u).multiplyScalar(1.6 + 2.2 * roll()).addScaledVector(UP, (roll() - .5) * 2); }
+    for (const p of this.thing.pieces) { const { roll } = this; p.swims = false; _u.copy(p.out).applyQuaternion(_way); p.v.copy(_u).multiplyScalar(-1.6 + 4 * roll()).setY(3.4 + 4.2 * roll()); p.spin.crossVectors(UP, _u).multiplyScalar(1.4 + 3 * roll()).addScaledVector(UP, (roll() - .5) * 13); p.late = 1.1 * roll(); p.leans = (roll() - .5) * 1.5; }
   }
   present(alpha: number): void { if (this.thing.shown) this.thing.set.present(alpha); }
   dispose(): void { this.thing.dispose(); }

@@ -197,6 +197,8 @@ export class SkinSlot {
   readonly ready: Promise<void>;
   /** Lights up whatever is worn: rgb, and how much of it (w). */
   readonly flash = new THREE.Vector4(1, 1, 1, 0);
+  /** Whoever is behind it and has to be seen through it: where he is, and how much of it goes before him (w). */
+  readonly veil = new THREE.Vector4(0, 0, 0, 0);
   report: SkinReport | null = null;
   private readonly grey: THREE.MeshLambertMaterial;
   private readonly proxy: THREE.SkinnedMesh;
@@ -206,7 +208,7 @@ export class SkinSlot {
   private gone = false;
 
   constructor(readonly spec: RigSpec, readonly set: BoneSet, private readonly url = TIDE_SKINS[spec.id]) {
-    this.grey = tideGrey(this.flash); this.grey.name = `${spec.id}_grey`;
+    this.grey = tideGrey(this.flash, this.veil); this.grey.name = `${spec.id}_grey`;
     this.proxy = this.hang(`${spec.id}_proxy`, proxies.take(spec, () => greyBody(spec).geometry()), this.grey, new THREE.Matrix4());
     this.ready = url ? this.fetch(url) : Promise.resolve();
   }
@@ -238,7 +240,7 @@ export class SkinSlot {
   private put(meshes: readonly FittedMesh[]): void {
     this.undress();
     this.worn = meshes.map(m => {
-      const paint = [m.material].flat().map(material => { const own = tidePaint(suited(material), this.flash); this.painted.push(own); return own; });
+      const paint = [m.material].flat().map(material => { const own = tidePaint(suited(material), this.flash, this.veil); this.painted.push(own); return own; });
       return this.hang(`${this.spec.id}_skin`, m.geometry, Array.isArray(m.material) ? paint : paint[0], m.bind);
     });
     this.proxy.visible = false;

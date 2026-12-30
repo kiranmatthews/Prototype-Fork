@@ -16,7 +16,7 @@ assert.ok(only.every(name => PARTS.includes(name)), `parts, with commas between 
 
 const DT = 1 / 60, JOINT = .3, PLACE = .35, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const server = await createServer({ appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
-const { TideKing, RIGS } = await server.ssrLoadModule('/src/boss/tideKing.ts'), { ReviewFight, KING_SHEETS, staffOf } = await server.ssrLoadModule('/src/boss/tideReviewScenes.ts'), { KING_MEASURES } = await server.ssrLoadModule('/src/boss/tideKingRig.ts'), { ACT, AT, BOUNCES, LEAD, ROUND } = await server.ssrLoadModule('/src/boss/tideTimes.ts'), { rigPlan } = await server.ssrLoadModule('/src/boss/tideProxy.ts'), { exportRig, fitSkin, greyBody, readSkin } = await server.ssrLoadModule('/src/boss/tideSkin.ts');
+const { TideKing, RIGS } = await server.ssrLoadModule('/src/boss/tideKing.ts'), { ReviewFight, KING_SHEETS, staffOf } = await server.ssrLoadModule('/src/boss/tideReviewScenes.ts'), { KING_MEASURES } = await server.ssrLoadModule('/src/boss/tideKingRig.ts'), { ACT, AT, BOUNCES, LEAD, ROUND, SETS } = await server.ssrLoadModule('/src/boss/tideTimes.ts'), { rigPlan } = await server.ssrLoadModule('/src/boss/tideProxy.ts'), { exportRig, fitSkin, greyBody, readSkin } = await server.ssrLoadModule('/src/boss/tideSkin.ts');
 // (an exporter wants one)
 globalThis.FileReader ??= class { readAsArrayBuffer(blob) { void blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); }); } readAsDataURL(blob) { void blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString('base64')}`; this.onloadend?.(); }); } };
 const failures = [], fail = (what, how = '') => { failures.push(`${what} ${how}`); };
@@ -77,9 +77,9 @@ const LANDS = { boom: palms(.1), sitBoom: palms(.1), floatBoom: palms(.1), pat: 
   // (whatever he throws is in the hand it goes from)
   lob: (king, k, bad, { nuts }) => { const n = nuts[k.side < 0 ? 0 : 1], S = k.side < 0 ? 'r' : 'l', d = king.rig.set.at(`palm_${S}`).distanceTo(n.at); if (d > .75) bad(`the coconut is ${d.toFixed(2)} m from the palm it leaves`); } };
 /** Each act as the review page makes it up, once for each kind of it there is; and rows of them, as the fight has them one after the other. `lasts`: so much of each is seen (s). */
-const COUNTS = { dropped: [1, 2, 3], thud: [1, 2, 3], bounced: Array.from({ length: BOUNCES }, (_, i) => i + 1), land: [0, 1], pat: [1, 4], lobUp: [1, 2], lob: [1, 2] }, BOTH = new Set(['sweep', 'sweepUp', 'peek', 'spun']);
-const CASES = [...Object.keys(KING_SHEETS).flatMap(act => (COUNTS[act] ?? [undefined]).flatMap(count => (BOTH.has(act) ? [1, -1] : [1]).map(side => ({ name: `${act}${count === undefined ? '' : ` ${count}`}${side < 0 ? ' other side' : ''}`, act, count, side })))),
-  ...[1, -1].map(side => ({ name: `there and back${side < 0 ? ', other side' : ''}`, act: 'sweep', then: ['sweep'], side })),
+const COUNTS = { dropped: [1, 2, 3], thud: [1, 2, 3], bounced: Array.from({ length: BOUNCES }, (_, i) => i + 1), land: [0, 1], pat: [1, 4], lobUp: [1, 2], lob: [1, 2] }, SIDES = { sweep: [-1], sweepUp: [-1], peek: [1, -1], spun: [1, -1] };
+const CASES = [...Object.keys(KING_SHEETS).flatMap(act => (COUNTS[act] ?? [undefined]).flatMap(count => (SIDES[act] ?? [1]).map(side => ({ name: `${act}${count === undefined ? '' : ` ${count}`}${side < 0 ? ' other side' : ''}`, act, count, side })))),
+  { name: 'there and back', act: 'sweep', then: ['sweep'], side: -1 },
   { name: 'a blow on the heels of another', act: 'slam', then: ['slamUp', 'slam', 'wedged'] },
   { name: 'a chain', act: 'pat', count: 2, then: ['pat', 'crouch', 'leap', 'land', 'crouch', 'leap', 'land', 'winded'], counts: [2, 1, 1, 1, 1, 0, 0, 0, 0], places: { crouch: 'C', leap: 'C' } },
   { name: 'getting the hang of it', act: 'squeeze', span: ACT.squeeze.span * .62 },
@@ -123,19 +123,19 @@ if (only.includes('acts')) {
   const worst = what => Math.max(...table.map(([, o]) => o[what])).toFixed(2); console.log(`acts: ${table.length}; most a joint turns in a step ${worst('joint')} rad, most a place goes ${worst('place')} m; his staff is at the most ${worst('late')} rad behind its blow, and ${worst('belly')} m in his belly`); king.dispose();
 }
 
-/** A king who does whatever he is told where he stands: any act may follow any other. */
+/** A king who does whatever he is told where he stands: any act may follow any other of its own round, of the next, and of all before. */
 class Puppet {
   constructor() {
     this.f = new ReviewFight({ part: 'king', act: 'idle' }); const { scene } = this.f; this.scene = scene; this.k = scene.king; this.was = 'hand'; const me = this; Object.defineProperty(this.k, 'staff', { configurable: true, get: () => me.staff, set() { /* ours */ } }); this.staff = 'hand'; this.home = V(0, 0, -4.42); this.k.at.copy(this.home); this.k.yaw = 0;
   }
   play(act) {
-    const { k } = this; k.act = act; k.t = 0; k.serial++; k.span = ACT[act].span; k.from.copy(k.at); k.open = 'no'; k.count = act === 'thud' || act === 'dropped' ? 1 + k.serial % 3 : act === 'bounced' ? 1 + k.serial % BOUNCES : 1; k.side = k.serial % 2 ? 1 : -1;
+    const { k } = this; k.act = act; k.t = 0; k.serial++; k.span = ACT[act].span; k.from.copy(k.at); k.open = 'no'; k.count = act === 'thud' || act === 'dropped' ? 1 + k.serial % 3 : act === 'bounced' ? 1 + k.serial % BOUNCES : 1; k.side = /^sweep/.test(act) ? -1 : k.serial % 2 ? 1 : -1;
     const round = KING_SHEETS[act].round; this.staff = staffOf(act, 0, this.staff, round); const to = act === 'squeeze' ? [3.5, 0, 3] : act === 'leap' ? [4.2, 0, 5.8] : act === 'flounder' ? [4.2, 0, 5.8] : act === 'topple' ? [0, -1.8, 13.6] : act === 'swept' ? [14, 0, -30] : ['slamUp', 'slam', 'wedged', 'freed', 'giveUp'].includes(act) ? [0, act === 'slamUp' || act === 'slam' ? 1.6 : .06, 4.42] : [0, 0, 0]; k.target.copy(k.at).add(V(...to)); k.staffHead.copy(k.target).setY(k.at.y + .1); if (act === 'sweepUp' || act === 'sweep') k.swing = k.yaw - k.side * 2.4;
   }
   step() {
     const { k } = this, u = Math.min(1, (k.t += DT) / k.span); this.staff = staffOf(k.act, k.t, this.staff, KING_SHEETS[k.act].round); this.scene.events.length = 0; this.scene.time += DT;
     if (k.act === 'squeeze' || k.act === 'flounder' || k.act === 'swept') k.at.lerpVectors(k.from, k.target, smooth(u)); else if (k.act === 'leap' || k.act === 'topple') { k.at.lerpVectors(k.from, k.target, u); k.at.y += 4 * (k.act === 'leap' ? 5.4 : 3.6) * u * (1 - u); }
-    if (k.act === 'sweep') k.swing = k.yaw - k.side * 2.4 + k.side * Math.PI * 2 / ROUND * Math.min(ROUND, k.t);
+    if (k.act === 'sweep') k.swing = k.yaw - k.side * SETS + k.side * Math.PI * 2 / ROUND * Math.min(ROUND, k.t);
     // (what is open in it is where the fight has it, over what he stands on)
     k.open = k.act === 'wedged' ? 'belly' : k.act === 'winded' ? 'crown' : k.act === 'afloat' ? 'navel' : 'no'; if (k.open !== 'no') k.openAt.copy(k.at).add(V(Math.sin(k.yaw) * (k.open === 'belly' ? .9 : 0), k.open === 'belly' ? 2.7 : k.open === 'crown' ? 4.5 : 1.72, Math.cos(k.yaw) * (k.open === 'belly' ? .9 : 0)));
   }
@@ -147,6 +147,7 @@ if (only.includes('pairs')) {
   /** Too much of something, and in which act; told once for each, with the worst of it. */
   const note = (what, how, most, unit, key, at) => { worst[what] = Math.max(worst[what] ?? 0, how); if (how <= most) return; const was = bad.get(key); if (!was || how > was.how) bad.set(key, { how, unit, at, n: (was?.n ?? 0) + 1 }); else was.n++; };
   for (const a of THESE) for (const cut of [.2, .5, .9]) for (const b of ACTS) {
+    if (KING_SHEETS[b].round > KING_SHEETS[a].round + 1) continue; // (he never gets there in one step: K, L and a death put him there, and that is a cut)
     const p = new Puppet(), { k } = p, stood = {}; p.play(a); king.cut(p.scene); const watch = new Watch(king);
     const step = act => {
       king.update(DT, p.scene); steps++; const at = `${a} ${Math.round(cut * 100)}% > ${act} ${k.t.toFixed(2)}`, s = watch.step(k.at, at);

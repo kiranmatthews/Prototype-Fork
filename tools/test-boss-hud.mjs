@@ -193,14 +193,14 @@ try {
   gang.update(10, .01);
   checkHit(9, 5, 5);
 
-  // King Tide: one face a round, and a last pip that goes in fifths.
-  const king = new BossMeter(new BossPlate({ id: 'tide' }), 10, 10);
+  // King Tide: one face a round, and one for the five bounces that end it.
+  const king = new BossMeter(new BossPlate({ id: 'tide' }), 14, 14);
   assert.equal(king.plate.name, 'King Tide');
   assert.equal(king.intro, true, 'his bar fills once he is on his feet');
-  king.update(10, 2.25);
+  king.update(14, 2.25);
   assert.equal(king.portrait(true), 1, 'idle blink');
   assert.equal(king.portrait(false), 0, 'reduced motion holds the expression');
-  king.update(10, .5);
+  king.update(14, .5);
   const strike = (health, reaction, standing) => {
     king.update(health, .01);
     assert.equal(king.portrait(true), reaction, 'flinch at ' + health);
@@ -209,15 +209,12 @@ try {
     king.update(health, .8);
     assert.equal(king.portrait(true), standing, 'held at ' + health);
   };
-  for (let hp = 9; hp >= 1; hp--) strike(hp, hp < 4 ? 6 : 2, hp === 1 ? 5 : hp <= 4 ? 4 : hp <= 7 ? 3 : 0);
+  for (let hp = 13; hp >= 5; hp--) strike(hp, hp < 8 ? 6 : 2, hp <= 5 ? 5 : hp <= 8 ? 4 : hp <= 11 ? 3 : 0);
   assert.equal(king.tired, true);
-  for (let bounce = 1; bounce <= 5; bounce++) strike(1 - bounce / 5, 6, bounce === 5 ? 7 : 5);
-  king.update(1, .01);
-  king.update(.8, .01);
-  assert.ok(Math.abs(king.impacts.at(-1).from - king.impacts.at(-1).to - .2) < 1e-6, 'a fifth of the pip flies');
+  for (let hp = 4; hp >= 0; hp--) strike(hp, 6, hp ? 5 : 7);
   king.plate.restart++;
-  king.update(1, .01);
-  assert.equal(king.impacts.length, 0, 'the finale again: the pip is whole, and nothing breaks');
+  king.update(5, .01);
+  assert.equal(king.impacts.length, 0, 'the finale again: five pips are back, and nothing breaks');
   console.log('PASS boss portraits, round boundaries, volleys, fractional breaks, restores and reduced motion');
 } finally {
   await server.close();

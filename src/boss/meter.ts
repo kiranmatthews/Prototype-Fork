@@ -1,7 +1,7 @@
 import type { BossCast, BossPlate } from './plate';
 
 export interface Impact {
-  /** In units of one segment. Luke's last one breaks in thirds, and King Tide's in fifths. */
+  /** In units of one segment. Luke's last one also breaks in thirds. */
   pip: number;
   from: number;
   to: number;
@@ -13,7 +13,7 @@ const luke = { grin: 0, wince: 1, weak: 2, out: 3, blink: 4, rage: 5, weakBlink:
 const petra = { shades: 0, rage: 1, weak: 2, stone: 3, shadesHit: 4, hit: 5, tears: 6, panic: 7 };
 const utu = { grin: 0, blink: 1, impact: 2, bruteHit: 3, lash: 4, torch: 5, bruised: 6, exhausted: 7,
   furious: 8, battered: 9, panic: 10, out: 11 };
-// Taken of his own rig (tools/king-tide/portraits.mjs). Calm holds for the first round, angry for the second, sore for the third and fury for the last pip.
+// Taken of his own rig (tools/king-tide/portraits.mjs). Calm holds for the first round, angry for the second, sore for the third and fury for the five bounces that end it.
 // Wince and dazed are put in front of more than one of those, so his crown is the bare band in every cell: a piece that has been
 // knocked off must not be back for a third of a second.
 const tide = { calm: 0, blink: 1, wince: 2, angry: 3, sore: 4, fury: 5, dazed: 6, out: 7 };
@@ -40,8 +40,7 @@ function pose(cast: BossCast, hp: number): number {
   }
   if (cast.id === 'tide') {
     if (hp <= 0) return tide.out;
-    if (hp <= 1) return tide.fury;
-    return hp <= 4 ? tide.sore : hp <= 7 ? tide.angry : tide.calm;
+    return hp <= 5 ? tide.fury : hp <= 8 ? tide.sore : hp <= 11 ? tide.angry : tide.calm;
   }
   if (cast.id === 'hank') {
     if (hp <= 0) {
@@ -70,7 +69,7 @@ function recoil(cast: BossCast, hp: number, cel: number): number {
     return cel === petra.shades ? petra.shadesHit : cel === petra.rage ? petra.hit : petra.tears;
   }
   // (from his throne on he comes down on hard things, on his own weight)
-  if (cast.id === 'tide') return hp < 4 ? tide.dazed : tide.wince;
+  if (cast.id === 'tide') return hp < 8 ? tide.dazed : tide.wince;
   // The one that takes his hat off is still to be seen on his head.
   if (cast.id === 'hank') return hp <= 0 ? hank.flying : hp < 4 ? hank.bareStruck : hank.struck;
   // Keep his bruises and tooth gaps during the flinch. The last few

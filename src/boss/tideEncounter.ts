@@ -3,9 +3,9 @@ import type { CustomLevelData, Level } from '../level';
 import { KING } from '../levels/king-tide';
 import type { EncounterRider } from './encounter';
 import { HEIR } from './tideGroms';
-import { GROMS, type Nut, type Script, TideStage } from './tideStage';
+import { GROMS, HEALTH, type Nut, type Script, TideStage } from './tideStage';
 import type { Stool } from './tideStools';
-import { ACT, AT, BOUNCES, LEAD, NEXT, ROUND } from './tideTimes';
+import { ACT, AT, BOUNCES, LEAD, NEXT, ROUND, SETS } from './tideTimes';
 import type { GromKind } from './tideTypes';
 
 // KING TIDE: a vain, lazy big baby of a sea ogre, king of whatever the tide washes up. He thinks the sea comes in because his
@@ -36,9 +36,9 @@ const HANG = .62;
 
 /** His staff: how long it is over his head, and how long it sticks, the first time and the second (s); a little longer each time nobody comes. */
 const SLAM = { warn: [1.6, 1.45], open: [3.3, 2.9], more: .4, most: 1.2 } as const;
-/** Once round with it (which takes ROUND): how long he draws it back, and how far ahead of it the light runs that says when (s). And when it comes back
- * again: how long it hangs there first, and how far past it goes (s, rad). */
-const SWEEP = { warn: 1.1, light: .45, hangs: .3, past: .34 };
+/** Round with it (once round takes ROUND): how long he draws it back (s). It sets out away from the rider, and so comes all the way round before it gets to him; and goes on so much further, the last
+ * time, or, when it is to come back again, until it is on the far side of him (rad). There it hangs, and how far past that it goes (s, rad). */
+const SWEEP = { warn: 1.1, on: 1.2, far: 2.9, hangs: .3, past: .34 };
 /** Both hands on his belly: how long they are up, over sand and over water (s). */
 const BOOM = { sand: 1.1, swell: 1 };
 /** One slap, one leap: how far apart the slaps are, and how long it takes his hand to get there for the first of them (s). How long he is down, and up, and out of breath at the end of
@@ -160,7 +160,7 @@ export class TideEncounter extends TideStage {
 
   private *lowTide(): Script {
     const { king: k } = this;
-    for (let miss = 0; this.health > 9; miss++) {
+    for (let miss = 0; this.health > HEALTH[0] - 1; miss++) {
       this.beat = 'slam 1'; yield* this.offSand();
       // (the first is a look at it, from where he stands: at a stool next door, and of those the one nearest to the lens; and whoever is where he is, is thrown for the first time)
       const free = this.once('slam 1'); if (!free || this.his().home.y < k.at.z) yield* this.goes(this.his());
@@ -170,7 +170,7 @@ export class TideEncounter extends TideStage {
     yield* this.reels();
     this.beat = 'temper'; this.summons('groms 1', [['grom', .9], ['grom', 1.7], ['grom', 2.5]]); yield* this.boom('sand');
     yield* this.outlasts('groms 1', 8.5);
-    for (let miss = 0; this.health > 8; miss++) {
+    for (let miss = 0; this.health > HEALTH[0] - 2; miss++) {
       this.beat = 'sweep'; yield* this.offSand(); yield* this.goes(this.his(), true);
       // (once round, for whoever does not know it yet; and when he is on his feet again there and back)
       if (this.once('sweep')) { yield* this.swings(); yield* this.wait(.2); yield* this.mercy(); yield* this.offSand(); yield* this.goes(this.his()); }
@@ -183,7 +183,7 @@ export class TideEncounter extends TideStage {
     const tugs = (): void => { k.turns = false; k.play('wedged', 60); };
     this.summons('groms 2', [['grom', .3], ['lesson', 1]]); yield* this.reels(); tugs(); yield* this.outlasts('groms 2', 10, tugs);
     this.beat = 'toe'; k.turns = false; k.play('giveUp'); k.staff = 'left'; yield* this.wait(AT.toe); this.tell('toe', k.at, .7); yield* this.wait(k.span - AT.toe); k.turns = true;
-    for (let miss = 0; this.health > 7; miss++) {
+    for (let miss = 0; this.health > HEALTH[1]; miss++) {
       this.beat = 'leap 3'; yield* this.offSand();
       const free = this.once('leap 3');
       yield* this.leaps(1, 0, miss, () => { const his = this.his(), by = this.stools.beside(his).filter(s => this.stools.up(s)).sort((a, b) => a.home.y - b.home.y); return free && by.length ? by[0] : his; });
@@ -246,25 +246,16 @@ export class TideEncounter extends TideStage {
   /** Spun in the belly: round with it, until he knows again where he is. */
   private *reels(): Script { while (this.king.act === 'spun' && this.king.t < this.king.span) yield; this.king.turns = true; this.king.play('idle'); this.faces(); }
 
-  /** The staff once round over the stools, and before it a light that says when. `back`: and then as far round the other way. */
+  /** The staff round over the stools. `back`: and then the other way again. He who is to jump it sees it go, and sees it come. */
   private *swings(back = false): Script {
-    const { king: k, scene: { rider } } = this, side = this.roll() < .5 ? 1 : -1 as const, rate = side * Math.PI * 2 / ROUND, again = ROUND + SWEEP.hangs;
-    // (it sets out on the far side of him, so that he has seen the light go by under him before it comes)
-    const from = Math.atan2(rider.at.x - k.at.x, rider.at.z - k.at.z) - side * 2.4, round = from + side * Math.PI * 2;
-    k.facing.copy(rider.at); k.swing = from; k.play('sweepUp', SWEEP.warn, { side });
-    const w = this.sweep = { was: from, light: from, lit: 0, met: false };
-    /** Where the light is, so long after the staff first set out: always as far ahead of it, and off the other way while that still hangs there. */
-    const shines = (t: number): void => {
-      const returns = back && t > ROUND - SWEEP.light, at = t + SWEEP.light - (returns ? again : 0);
-      w.lit = at > 0 && at < ROUND ? 1 : 0; if (w.lit) w.light = returns ? round - rate * at : from + rate * at;
-    };
-    for (let t = -SWEEP.warn; t < 0; t += this.dt) { shines(t); yield; }
-    k.turns = false; k.play('sweep', ROUND, { side }); this.tell('whoosh', k.at);
-    for (let t = 0; t < ROUND; t += this.dt) { k.swing = from + rate * t; shines(t); yield; }
+    const { king: k, scene: { rider } } = this, rate = Math.PI * 2 / ROUND, from = Math.atan2(rider.at.x - k.at.x, rider.at.z - k.at.z) + SETS, end = from - Math.PI * 2 - SETS - (back ? SWEEP.far : SWEEP.on);
+    k.facing.copy(rider.at); k.swing = from; k.play('sweepUp', SWEEP.warn, { side: -1 }); const w = this.sweep = { was: from, met: false }; yield* this.wait(SWEEP.warn);
+    k.turns = false; k.play('sweep', (from - end) / rate, { side: -1 }); this.tell('whoosh', k.at);
+    for (let t = 0; t < k.span; t += this.dt) { k.swing = from - rate * t; yield; }
     if (back) {
-      for (let t = 0; t < SWEEP.hangs; t += this.dt) { k.swing = round + side * SWEEP.past * Math.sin(Math.PI * t / SWEEP.hangs); shines(ROUND + t); yield; }
-      w.met = false; k.play('sweep', ROUND, { side: -side as 1 | -1 }); this.tell('whoosh', k.at);
-      for (let t = 0; t < ROUND; t += this.dt) { k.swing = round - rate * t; shines(again + t); yield; }
+      for (let t = 0; t < SWEEP.hangs; t += this.dt) { k.swing = end - SWEEP.past * Math.sin(Math.PI * t / SWEEP.hangs); yield; }
+      w.met = false; k.play('sweep', (SWEEP.far + SWEEP.on) / rate, { side: 1 }); this.tell('whoosh', k.at);
+      for (let t = 0; t < k.span; t += this.dt) { k.swing = end + rate * t; yield; }
     }
     this.sweep = null; k.turns = true; k.play('idle'); this.faces();
   }
@@ -317,7 +308,7 @@ export class TideEncounter extends TideStage {
       king.play('leap', up, { target: stool.at }); this.tell('whoosh', from, .8);
       yield* this.over(up, t => { king.at.lerpVectors(from, stool.at, t); king.at.y += 4 * HIGH * t * (1 - t); });
       this.threat = null; king.seat = stool; king.turns = true; king.play('land', LINK.land, { count: n - 1 - i });
-      this.fallsOn(stool); this.groms.crush(stool.id); stool.drive(last ? DOWN : DOWN - .6, 15); this.lands(stool, last ? THROW.last : THROW.link);
+      this.fallsOn(stool, true); this.groms.crush(stool.id); stool.drive(last ? DOWN : DOWN - .6, 15); this.lands(stool, last ? THROW.last : THROW.link);
       water.ring('splash', stool.at.x, stool.at.z, stool.r); this.tell('land', stool.at); if (this.round > 1) this.tell('plunge', stool.at); this.jolt(.6);
     }
     yield* this.winded(LEAPS.open[k] + Math.min(1.2, .4 * miss));
@@ -364,10 +355,10 @@ export class TideEncounter extends TideStage {
   /** On his backside in the sand: three slaps, and at each the sea is a step higher. */
   private *comesIn(): Script {
     const { king: k, water, groms, stools } = this, seat = k.seat!;
-    this.reached(2); this.beat = 'turn 2'; yield* this.wait(.6);
+    this.reached(2); this.beat = 'turn 2'; yield* this.wait(.5);
     groms.scatter(); this.calls = true; seat.drive(KING.stool.out - .05, 0); k.play('sit'); this.tell('land', k.at, .5);
     const x = this.scene.rider.at.x > 0 ? -2.2 : 2.2; groms.late(x, 9.4); yield* this.wait(k.span);
-    for (const [i, [level, up, after]] of ([[-.16, .72, .6], [.8, .7, .5], [KING.sea.flood, .55, .5]] as const).entries()) {
+    for (const [i, [level, up, after]] of ([[-.16, .6, .5], [.8, .58, .45], [KING.sea.flood, .5, .45]] as const).entries()) {
       k.play('sitUp', up, { count: i }); yield* this.wait(up);
       k.play('sitBoom', undefined, { count: i + 1 }); this.tell('boom', k.at); this.tell('tideIn', k.at, (i + 1) / 3); this.jolt(.55);
       water.rise(level, 1.15); if (i === 1) { water.come(1.5); water.fins = 1; this.tasks.push(this.later(1.1, this.gulps())); } if (i === 2) { for (const s of stools.logs) s.release(); k.staff = 'gone'; }
@@ -383,7 +374,7 @@ export class TideEncounter extends TideStage {
     for (const [hit, n, who] of [[4, 2, []], [5, 3, [['grom', 0], ['grom', .7], ['grom', 1.6]]], [6, 4, [['grom', 0], ['urchin', .6], ['grom', 1.3]]]] as const) {
       // (first he sees to himself; then he stands there and lets them have their turn)
       if (hit > 4) { yield* this.sinks(() => this.summons(`groms ${hit}`, who)); this.stools.tires = true; yield* this.outlasts(`groms ${hit}`, EGGS[hit - 5]); }
-      for (let miss = 0; this.health > 10 - hit; miss++) {
+      for (let miss = 0; this.health > HEALTH[1] + 3 - hit; miss++) {
         if (hit > 4 && miss % 2 === 0) { this.beat = `swell ${hit}`; yield* this.boom('swell', hit - 4); yield* this.wait(.5); }
         this.beat = `leap ${hit}`; yield* this.leaps(n, hit - 3 as 1 | 2 | 3, miss);
       }
@@ -404,9 +395,9 @@ export class TideEncounter extends TideStage {
     k.seat = throne; k.facing.set(0, 0, 40); this.tell('land', throne.at); this.jolt(.5); k.play('sit', .4); this.calls = true;
     stools.regroup(this.his()); yield* this.wait(.4);
     for (const [i, level] of [2.2, 2.6, KING.sea.race].entries()) {
-      k.play('sitUp', undefined, { count: i }); yield* this.wait(k.span);
-      k.play('sitBoom', .5, { count: i + 1 }); this.tell('boom', k.at); this.tell('tideIn', k.at, (i + 1) / 3); this.jolt(.55); water.rise(level, 1); if (i === 2) water.flow = FLOW[0];
-      yield* this.wait(.5);
+      k.play('sitUp', .48, { count: i }); yield* this.wait(k.span);
+      k.play('sitBoom', .42, { count: i + 1 }); this.tell('boom', k.at); this.tell('tideIn', k.at, (i + 1) / 3); this.jolt(.55); water.rise(level, 1); if (i === 2) water.flow = FLOW[0];
+      yield* this.wait(k.span);
     }
     this.calls = this.surf = false; k.play('throne');
   }
@@ -415,8 +406,8 @@ export class TideEncounter extends TideStage {
 
   private *race(): Script {
     const { king: k, water } = this;
-    while (this.health > 1) {
-      const n = 4 - this.health; water.flow = FLOW[n]; this.beat = `throne ${n + 1}`; this.struck = false; this.loose = true;
+    while (this.health > BOUNCES) {
+      const n = HEALTH[2] - this.health; water.flow = FLOW[n]; this.beat = `throne ${n + 1}`; this.struck = false; this.loose = true;
       if (n) this.tasks.push(this.later(1.4, this.boards(n)));
       let next = n ? .7 : .6;
       while (!this.struck) {
@@ -486,7 +477,7 @@ export class TideEncounter extends TideStage {
     this.health -= 1; k.play('thud', undefined, { count: n }); this.wound(k.at); this.struck = false; this.tell('thud', k.at); this.jolt(.7);
     this.lands(null, THROW.ledge); for (const s of stools.logs) s.knock(s.row === 'far' ? 5 : 3); this.water.ring('splash', rock.x, rock.z + rock.r, 1);
     if (last) this.tasks.push(this.shoves());
-    this.groms.scatter(); yield* this.wait(.4); this.foam = FOAM[n - 1]; yield* this.wait(1.1); if (this.health > 1) k.play('throne');
+    this.groms.scatter(); yield* this.wait(.4); this.foam = FOAM[n - 1]; yield* this.wait(1.1); if (this.health > BOUNCES) k.play('throne');
   }
 
   /** The last time it goes through the water too, and pushes the near row off, while the rider is still over it: there will be room for him to lie in. */
@@ -502,8 +493,8 @@ export class TideEncounter extends TideStage {
     yield* this.over(k.span, t => { k.at.lerpVectors(from, to, t); k.at.y += 4 * 3.6 * t * (1 - t); });
     this.tell('splash', to, 1.5); this.jolt(.8); water.ring('splash', to.x, to.z, 1.5);
     yield* this.over(.45, t => { k.at.y = water.state.level - 4.5 * t; });
-    k.yaw = Math.PI / 2; k.play('afloat'); yield* this.over(.7, t => { k.at.y = water.state.level - 4.5 * (1 - out(t)); });
-    this.tell('splash', k.at);
+    // (it splashes as he comes up through it: by the time his belly can be had there is nothing over that any more)
+    k.yaw = Math.PI / 2; k.play('afloat'); this.tell('splash', _v.set(k.at.x, water.state.level, k.at.z), .5); yield* this.over(.7, t => { k.at.y = water.state.level - 4.5 * (1 - out(t)); });
   }
   /** He lies in the water, and his navel is as high over it as it is. */
   private floats(): void { const k = this.king; k.at.y = this.water.state.level; k.openAt.set(k.at.x, k.at.y + NAVEL, k.at.z); }
@@ -550,7 +541,7 @@ export class TideEncounter extends TideStage {
       const { x, z } = k.at, dx = x - (this.last?.at.x ?? x), dz = z - (this.last?.at.z ?? z), on = 7.6 / (Math.hypot(dx, dz) || 1);
       this.health -= 1; this.sends(rider, THROW.crown, x + dx * on, z + dz * on); this.wound(at); k.play('crowned'); return;
     }
-    const n = BOUNCES + 1 - this.bounces, last = n === BOUNCES; this.bounces -= 1; if (last) { this.health = 0; this.defeated = true; this.fences(1); }
+    const n = BOUNCES + 1 - this.health, last = n === BOUNCES; this.health -= 1; if (last) { this.defeated = true; this.fences(1); }
     this.wound(at, rider.slamming ? 1.4 : 1); k.play('bounced', undefined, { count: n }); this.tell('boom', at, 1 + n / 10); this.tell('tideOut', at, n / BOUNCES); this.jolt(.55 + n * .09, true);
     this.ebb = n / BOUNCES; water.ring('splash', at.x, at.z, 1.7); if (last) water.leave(2.5); else water.rise(lerp(KING.sea.race, EBBS, n / (BOUNCES - 1)), 1.1);
     // Off he goes. Either from under the rider, who is thrown to the row that runs the same way (and the second time it is the other way); or back again, and there he can be had in the same breath.

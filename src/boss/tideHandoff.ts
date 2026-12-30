@@ -93,13 +93,19 @@ export interface Picture { readonly name: string; readonly picture: Blob }
 const saved = (from: HTMLCanvasElement, name: string): Promise<Picture> => new Promise((done, no) => from.toBlob(b => { if (b) done({ name, picture: b }); else no(new Error('the picture could not be made')); }, 'image/png'));
 const canvasOf = (w: number, h = w): [HTMLCanvasElement, CanvasRenderingContext2D] => { const o = document.createElement('canvas'); o.width = w; o.height = h; const c = o.getContext('2d', { willReadFrequently: true })!; c.imageSmoothingQuality = 'high'; return [o, c]; };
 
-/** The grey body of a rig with nothing round it and no shadow under it: its four sides at one scale, one by one and on a sheet; at a slant, from a little above, or from well above what is looked
- * down on; and that from straight above as well. `open`: as a generator is to have it; otherwise as it is bound. With them goes what to say to whoever draws them. */
-export async function portraits(spec: RigSpec, open: boolean, size = 2048): Promise<Picture[]> {
-  const canvas = document.createElement('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }), { above } = handoff(spec.id), body = posed(spec, open), { box } = body, out: Picture[] = [];
+/** The pictures of a rig's grey body. `open`: as a generator is to have it, and with them what to say to whoever draws them; otherwise as it is bound. */
+export async function portraits(spec: RigSpec, open: boolean, size?: number): Promise<Picture[]> {
+  const body = posed(spec, open); try { return await pictures({ id: spec.id, object: body.set.object, box: body.box, above: handoff(spec.id).above, say: open ? words(spec) : '' }, size); } finally { gone(body); }
+}
+/** Whatever has its pictures taken: how it stands there, how much room it takes up, whether it is looked down on, and what is to be said of it. (It need not have a rig.) */
+export interface Sitter { readonly id: string; readonly object: THREE.Object3D; readonly box: THREE.Box3; readonly above: boolean; readonly say: string }
+/** It, with nothing round it and no shadow under it: its four sides at one scale, one by one and on a sheet; at a slant, from a little above, or from well above what is looked down on; and that
+ * from straight above as well. */
+export async function pictures({ id, object, box, above, say }: Sitter, size = 2048): Promise<Picture[]> {
+  const canvas = document.createElement('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }), out: Picture[] = [];
   const world = new THREE.Scene(), key = new THREE.DirectionalLight('#ffffff', 1.35), rim = new THREE.DirectionalLight('#ffffff', .6), eye = new THREE.OrthographicCamera(); world.background = new THREE.Color('#c3c8cb');
   try {
-    renderer.setPixelRatio(1); renderer.setSize(size, size, false); world.add(body.set.object, new THREE.HemisphereLight('#ffffff', '#b9b9bd', 1.7), key, rim);
+    renderer.setPixelRatio(1); renderer.setSize(size, size, false); world.add(object, new THREE.HemisphereLight('#ffffff', '#b9b9bd', 1.7), key, rim);
     const mid = box.getCenter(new THREE.Vector3()), [x, y, z] = box.getSize(new THREE.Vector3()).toArray(), far = Math.hypot(x, y, z), flat = Math.max(x, y, z) * 1.06, round = Math.max(y, Math.hypot(x, z)) * 1.05, sheet = layout(box), [all, c] = canvasOf(size);
     const shots: Shot[] = [...Object.entries(SIDES).map(([name, round]) => ({ name, round, down: 0, wide: flat })), { name: 'three-quarter', round: 35, down: above ? 38 : 13, wide: round }, ...(above ? [{ name: 'top', round: 0, down: 90, wide: flat }] : [])];
     c.fillStyle = `#${(world.background as THREE.Color).getHexString()}`; c.fillRect(0, 0, size, size);
@@ -109,21 +115,21 @@ export async function portraits(spec: RigSpec, open: boolean, size = 2048): Prom
       // (the light goes round with the lens: every side is as plain as the front)
       key.position.set(Math.sin(a - .55), 1.1, Math.cos(a - .55)).multiplyScalar(far).add(mid); key.target.position.copy(mid); key.target.updateMatrixWorld();
       rim.position.set(Math.sin(a + 2.3), .8, Math.cos(a + 2.3)).multiplyScalar(far).add(mid); rim.target = key.target;
-      renderer.render(world, eye); out.push(await saved(canvas, `${spec.id}-${name}.png`)); if (!(name in SIDES)) continue;
+      renderer.render(world, eye); out.push(await saved(canvas, `${id}-${name}.png`)); if (!(name in SIDES)) continue;
       const to = sheet.at[name as SideOf], [w, h] = [about % 180 ? z : x, y].map(v => v * 1.03), px = size / wide, on = size / sheet.wide; c.drawImage(canvas, size / 2 - w * px / 2, size / 2 - h * px / 2, w * px, h * px, to.x * size - w * on / 2, to.y * size - h * on / 2, w * on, h * on);
     }
-    if (!above) out.unshift(await saved(all, `${spec.id}-sheet.png`)); if (open) out.push({ name: `${spec.id}-words.txt`, picture: new Blob([words(spec)], { type: 'text/plain' }) }); return out;
-  } finally { gone(body); renderer.dispose(); renderer.forceContextLoss(); }
+    if (!above) out.unshift(await saved(all, `${id}-sheet.png`)); if (say) out.push({ name: `${id}-words.txt`, picture: new Blob([say], { type: 'text/plain' }) }); return out;
+  } finally { object.removeFromParent(); renderer.dispose(); renderer.forceContextLoss(); }
 }
-/** What to say to an image model along with the picture of a rig. */
-export function words(spec: RigSpec): string {
-  const { what, above, eyes } = handoff(spec.id), arms = rigPlan(spec).limbs.length > 0;
+/** What to say to an image model along with the picture of a rig; and of anything else. */
+export const words = (spec: RigSpec): string => { const { what, above, eyes } = handoff(spec.id); return asks(what, above, rigPlan(spec).limbs.length > 0, eyes.length > 0); };
+export function asks(what: string, above: boolean, arms = false, eyes = false): string {
   return [`Redraw this plain grey model as a finished piece of game art.`, '',
     above ? 'The picture shows one thing, seen at a slant from above.' : 'The picture is a sheet with four views of the same thing at one scale: its front, its left side, its back and its right side.',
     `What it is: ${what}`, '',
     `Keep: ${above ? 'the angle' : 'the four views, each where it stands on the sheet and as large as it is there'}, the pose, the proportions, the outline and the plain grey background. ${above ? '' : 'All four have to show the very same thing. '}`.trim(),
     ...(arms ? ['Keep the arms where they are, with the background showing between them and the body. Nothing may join the two.'] : []),
-    ...(eyes.length ? ['NO EYES. Smooth skin where they would be: nothing drawn, shut or hollow there. They are made apart and put in later.'] : []),
+    ...(eyes ? ['NO EYES. Smooth skin where they would be: nothing drawn, shut or hollow there. They are made apart and put in later.'] : []),
     'The look: Crash Bandicoot 4. Large, clear, sculpted cartoon shapes, hand-painted colour, soft even light. No single hairs or threads, and nothing thinner than a finger.',
     'Leave out: orange and cyan (in the game they have a meaning), writing, shadows on the ground, and everything that is not in the picture.', ''].join('\n');
 }

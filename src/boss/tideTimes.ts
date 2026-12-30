@@ -48,6 +48,8 @@ export const FLOATS = acts(a => a.rests === 'back' && !a.loose);
 export const AT = { toe: 1, out: .3, cork: 1.1, falls: .3 } as const;
 /** Once round with the staff, and how long a coconut is in the air (s); and how long before he lets go of it it is marked where it will come down. */
 export const ROUND = .8, FLIGHT = 1, LEAD = .35;
+/** Where he swings his staff from, as seen from the way he faces, which is the rider: on the side he has it on, and away from there (rad). So it never comes over the rider before it has been all the way round. */
+export const SETS = -1.2;
 /** How far his staff reaches from the middle of him, and how far apart the middles of two stools may be that are next door to each other (m). */
 export const REACH = 7.3, NEXT = 8.6;
 /** Bounces on his belly that end it. */

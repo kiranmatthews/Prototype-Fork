@@ -1,6 +1,6 @@
 import { sfx } from '../audio';
 import { HOP_GATHER } from './tideGromMoves';
-import { BOUNCES, FLIGHT } from './tideTimes';
+import { BOUNCES, FLIGHT, ROUND } from './tideTimes';
 import { cue, dice, RUSH, WASH, type Cue } from './tideVoiceKit';
 import type { GromState, KingAct, KingState, TideEvent, TideEventKind, TideScene } from './tideTypes';
 
@@ -192,7 +192,7 @@ export class TideVoice {
       case 'boomUp': case 'sitUp': case 'floatUp': this.speak('fill', cue.fill(s)); if (king.act === 'floatUp') this.say('bubbles', cue.bubbles(5, s * .8), .6); break;
       case 'crouch': this.speak('squat', cue.squat(s)); break;
       case 'lobUp': this.speak('hold', cue.hold(s, king.count > 1)); break;
-      case 'sweep': { const { at } = scene.rider, round = (Math.atan2(at.x - king.at.x, at.z - king.at.z) - king.swing) * king.side / TURN; this.say('sweep', cue.sweep(s, s * (round - Math.floor(round)))); this.speak('hah', cue.hah(), .8); break; }
+      case 'sweep': { const { at } = scene.rider, round = (Math.atan2(at.x - king.at.x, at.z - king.at.z) - king.swing) * king.side / TURN; this.say('sweep', cue.sweep(s, ROUND * (round - Math.floor(round)))); this.speak('hah', cue.hah(), .8); break; }
       case 'leap': this.speak('hup', cue.hup()); this.fall = this.say('whistle', cue.whistle(s * .78), 1, s * .22); break;
       case 'lob': this.speak('hah', cue.hah(), .85); break;
       case 'freed': this.speak('tug', cue.tug(5)); this.speak('freed', cue.freed(), 1, .3); break;

@@ -45,13 +45,14 @@ export class KingBody implements KingState {
 
   /** The act goes on. */
   tick(dt: number): void { this.t += dt; }
-  /** Once the stools are where they are: he is on his, and has turned a little further. */
-  follow(dt: number, rider: THREE.Vector3): void {
+  /** Once the stools are where they are: he is on his, and has turned a little further. `alive`: there is somebody to walk into him. (What is left of a man he came down on flies out from under him, and
+   * would be shut in there.) */
+  follow(dt: number, rider: THREE.Vector3, alive = true): void {
     if (this.seat) this.at.copy(this.seat.at);
     this.look.copy(rider).y += 1.3;
     if (this.turns) { const x = this.facing.x - this.at.x, z = this.facing.z - this.at.z; if (x * x + z * z > .3) this.yaw = turnTo(this.yaw, Math.atan2(x, z), TURNS * dt); }
     // (out of the way it is far under him, and never to one side: a wall that comes from there takes along whatever it passes)
-    const { x, z } = this.at, y = this.stands && this.open !== 'crown' ? this.at.y : SUNK;
+    const { x, z } = this.at, y = alive && this.stands && this.open !== 'crown' ? this.at.y : SUNK;
     this.wall.min.set(x - STOUT, y - .2, z - STOUT * .9); this.wall.max.set(x + STOUT, y + CHEST, z + STOUT * .9);
   }
   /** He is somewhere to be walked into. */

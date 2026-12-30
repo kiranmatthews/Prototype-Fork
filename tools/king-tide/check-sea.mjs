@@ -29,7 +29,7 @@ function makeFight(KING, THREE, seed = 7) {
     water: { level: KING.sea.low, before: KING.sea.low, race: 0, deep: 0, fins: 0, front: null }, plumb: { on: false, at: V(), y: 0, over: false }, rider: { at: V(0, 1.6, .9), v: V(), alive: true, supported: true }, band: { state: 'off', at: V(), lean: 0, turn: 0 } };
   for (let i = 0; i < KING.throne.count; i++) scene.stools.push(log(9 + i, 'throne', KING.rock.x, KING.rock.top + KING.throne.tall * (i + 1), KING.rock.z, KING.throne.r, KING.throne.tall));
   const EVENTS = ['boom', 'pat', 'slam', 'wedge', 'whoosh', 'land', 'thud', 'kick', 'throw', 'hit', 'crownOff', 'sink', 'break', 'splash', 'plunge', 'nutBurst', 'spunOut', 'skip', 'gromSpun', 'gromFlat', 'gromYelp', 'gulp', 'bandDrop', 'pip', 'tideIn', 'tideOut', 'squeezePop', 'toe', 'bounce', 'knock'];
-  const MARKS = ['danger', 'ripples', 'arcs', 'edge', 'foam', 'aim']; let ids = 0, keys = 0; const life = new Map();
+  const MARKS = ['danger', 'ripples', 'arcs', 'foam', 'aim']; let ids = 0, keys = 0; const life = new Map();
   const place = () => { const s = scene, w = s.water; for (let i = 0; i < 9; i++) { const o = s.stools[i]; if (s.round < 3) { const [x, z] = i < 7 ? KING.ring[i] : [i === 7 ? -22 : 22, -8.5]; o.at.set(x, Math.max(1.6, w.level + 1.6), z); if (i > 6) o.at.y = -.55; } else if (i < 8) o.at.set((i % 4 - 1.5) * 7.2, w.level + 1.6, i < 4 ? KING.race.near : KING.race.far); else o.at.set(0, w.level + 1.6, 6.2); } };
   return { scene, dice, EVENTS, MARKS,
     /** As a round has it, at once. */
@@ -42,7 +42,7 @@ function makeFight(KING, THREE, seed = 7) {
       if (dice() < .05 * busy) for (let i = 0; i < 1 + dice() * 3; i++) s.events.push({ kind: one(EVENTS), at: dice() < .3 ? king.at.clone() : spot(), power: .1 + dice() * 1.2 });
       if (dice() < .012 * busy) { const kind = one(['sand', 'swell', 'splash']), p = spot(); s.waves.push({ id: ++ids, kind, x: p.x, z: p.z, r: 1, speed: kind === 'splash' ? 34 : kind === 'sand' ? 16 : 12, deep: .4, tall: .5, reach: kind === 'sand' ? 12 : kind === 'swell' ? 21 : 9.5, hurts: kind !== 'splash' }); }
       for (let i = s.waves.length - 1; i >= 0; i--) { s.waves[i].r += s.waves[i].speed * dt; if (s.waves[i].r > s.waves[i].reach) s.waves.splice(i, 1); }
-      if (dice() < .03 * busy && s.marks.length < 26) { const key = `m${++keys}`, on = one(s.stools).at; s.marks.push({ key, kind: one(MARKS), at: on.clone(), r: .8 + 2 * dice(), heat: 0, turn: 0 }); life.set(key, .4 + 1.4 * dice()); }
+      if (dice() < .03 * busy && s.marks.length < 26) { const key = `m${++keys}`, on = one(s.stools).at; s.marks.push({ key, kind: one(MARKS), at: on.clone(), r: .8 + 2 * dice(), heat: 0 }); life.set(key, .4 + 1.4 * dice()); }
       for (let i = s.marks.length - 1; i >= 0; i--) { const m = s.marks[i]; m.heat = Math.min(1, m.heat + dt / life.get(m.key)); m.turn += dt * 6; if (m.heat >= 1 && dice() < .2) { life.delete(m.key); s.marks.splice(i, 1); } }
       if (dice() < .02) s.plumb.on = !s.plumb.on; s.plumb.at.set(Math.sin(s.time) * 6, w.level + 5, Math.cos(s.time * .7) * 5); s.plumb.y = w.level + (dice() < .02 ? 3.6 : 1.6); s.plumb.over = Math.sin(s.time * 3) > .4;
     } };
@@ -130,13 +130,13 @@ if (only.includes('screen')) {
       for (const round of [1, 2, 3, 4]) {
         start(round); scene.water.fins = 0; for (const p of parts) p.cut(scene); if (round === 4) mood.cut(4, 1); draw(); const bare = read(), said = speaks(bare); quiet.push({ round, ...said });
         const top = scene.stools[0].at, grounds = { wood: [top.x, top.y, top.z], [round === 1 ? 'sand' : 'water']: [6, (round === 1 ? .05 : scene.water.level + .05), round > 2 ? 3 : 1.4] };
-        for (const [ground, at] of Object.entries(grounds)) for (const kind of ['danger', 'aim', 'foam', 'ripples', 'arcs', 'plumb', ...(round === 1 ? ['edge'] : [])]) {
-          scene.marks.length = 0; scene.plumb.on = false; if (kind === 'plumb') { scene.plumb.on = true; scene.plumb.at.set(at[0], at[1] + 5, at[2]); scene.plumb.y = at[1]; scene.plumb.over = false; } else scene.marks.push({ key: 'one', kind, at: new THREE.Vector3(...at), r: kind === 'edge' ? 7.3 : 1.6, heat: .4, turn: 1.2 });
+        for (const [ground, at] of Object.entries(grounds)) for (const kind of ['danger', 'aim', 'foam', 'ripples', 'arcs', 'plumb']) {
+          scene.marks.length = 0; scene.plumb.on = false; if (kind === 'plumb') { scene.plumb.on = true; scene.plumb.at.set(at[0], at[1] + 5, at[2]); scene.plumb.y = at[1]; scene.plumb.over = false; } else scene.marks.push({ key: 'one', kind, at: new THREE.Vector3(...at), r: 1.6, heat: .4 });
           for (const p of [marks]) { p.cut(scene); for (let i = 0; i < 20; i++) p.update(1 / 60, scene); } draw(); const px = read(); let changed = 0, far = 0; for (let i = 0; i < px.length; i += 4) { const d = Math.hypot(px[i] - bare[i], px[i + 1] - bare[i + 1], px[i + 2] - bare[i + 2]); if (d > 12) changed++; if (d > 70) far++; }
           found.push({ round, ground, kind, far, share: far / Math.max(1, changed) });
         }
         // (foam that lies there and hurts nobody: it is to be seen, and says nothing)
-        scene.marks.length = 0; scene.plumb.on = false; scene.marks.push({ key: 'surf', kind: 'foam', at: top.clone(), r: 1.6, heat: 0, turn: 0 }); marks.cut(scene); draw(); surf.push({ round, bare: said, with: speaks(read()) });
+        scene.marks.length = 0; scene.plumb.on = false; scene.marks.push({ key: 'surf', kind: 'foam', at: top.clone(), r: 1.6, heat: 0 }); marks.cut(scene); draw(); surf.push({ round, bare: said, with: speaks(read()) });
         scene.marks.length = 0; marks.cut(scene);
       }
       const held = { ...renderer.info.memory }; for (const p of parts) p.dispose(); for (const o of logs) o.geometry.dispose(); wood.dispose(); const kept = { ...renderer.info.memory }, trouble = renderer.getContext().getError(); renderer.dispose();

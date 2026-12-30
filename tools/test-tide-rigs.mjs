@@ -238,7 +238,9 @@ try {
       // What fits by its joints, and is wrong all the same.
       const own = (await tried(grey)).meshes.map(sheetOf), says = async (change, more = []) => { const { report, meshes } = await tried(changed(skin, change)); assert.ok(report.ok, `${id}: ${report.errors}`); return faults(spec, lies(spec, [...meshes.map(sheetOf), ...more])).filter(f => f.bad).map(f => f.text); };
       for (const [name, word, change, more] of [
-        ['as it is', null, () => { /* nothing */ }], ['15 % bigger than its bones', /1[4-6] % bigger/, ({ P }) => { for (let i = 0; i < P.length; i++) P[i] *= 1.15; }], ['a fifth smaller', /(19|2[01]) % smaller/, ({ P }) => { for (let i = 0; i < P.length; i++) P[i] *= .8; }],
+        ['as it is', null, () => { /* nothing */ }],
+        // (a head of hair makes the box round it bigger, and not him)
+        ['a hand bigger all over, and with a topknot', null, ({ P }) => { let top = 0; for (let i = 1; i < P.length; i += 3) top = Math.max(top, P[i]); for (let i = 0; i < P.length; i += 3) { const knot = P[i + 1] > top * .985 ? top * .14 : 0; for (let k = 0; k < 3; k++) P[i + k] *= 1.055; P[i + 1] += knot; } }], ['15 % bigger than its bones', /1[4-6] % bigger/, ({ P }) => { for (let i = 0; i < P.length; i++) P[i] *= 1.15; }], ['a fifth smaller', /(19|2[01]) % smaller/, ({ P }) => { for (let i = 0; i < P.length; i++) P[i] *= .8; }],
         ['in front of its bones', /in front of its bones/, ({ P }) => { for (let i = 2; i < P.length; i += 3) P[i] += id === 'king' ? .4 : .1; }], ['inside out', /inside out/, ({ F }) => { for (let i = 0; i < F.length; i += 3) [F[i + 1], F[i + 2]] = [F[i + 2], F[i + 1]]; }],
         ['left for right', /limb it does not lie on/, ({ J }) => { for (let i = 0; i < J.length; i++) J[i] = swap[J[i]]; }], ['with our grey body beside it', /grey body is still in it/, () => { /* nothing */ }, own]]) {
         const said = await says(change, more); if (word ? said.length !== 1 || !word.test(said[0]) : said.length) bad(id, `${name}: "${said.join(' | ') || 'nothing is wrong with it'}"`);
@@ -252,7 +254,7 @@ try {
 
   // ---- a model without bones ------------------------------------------------------------------------------------------------------------
   if (part('fit')) {
-    const { readLoose, place, fit } = await load('tideFit'), { skinFile } = await load('tideHandoff'), { Surface, facings, closedParts } = await load('tideSurface');
+    const { readLoose, place, fit, grown } = await load('tideFit'), { skinFile } = await load('tideHandoff'), { Surface, facings, closedParts } = await load('tideSurface');
     /** As a generator would have it: a grey body in some pose with everything on it melted into one closed skin. */
     const melted = (spec, pose, fine) => {
       const body = greyBody(spec), g = body.geometry(), F = Uint32Array.from(g.index.array), set = new BoneSet(rigPlan(spec)); set.begin(); pose(set); set.commit(); set.snap();
@@ -333,7 +335,17 @@ try {
     { const thing = (g, m) => { const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial()), scene = new THREE.Group(); mesh.applyMatrix4(m); scene.add(mesh); return readLoose({ scene }); };
       const ball = () => new THREE.SphereGeometry(.5, 24, 16).scale(1, 1.06, 1), hat = () => { const body = greyBody(rig('hat_bucket')), g = body.geometry(), F = Array.from(g.index.array), N = g.getAttribute('normal'); return g.setIndex(body.pieces.flatMap(o => { const out = []; for (let i = o.from; i < o.to; i += 3) if (o.part !== 'crown' || N.getY(F[i]) > -.98) out.push(F[i], F[i + 1], F[i + 2]); return out; })); };
       for (const [id, name, g] of [['coconut', 'a plain ball', ball()], ['hat_bucket', 'a hat that is open below', hat()]]) { const spec = rig(id), model = thing(g, askew(2.3, .02, 1, .01)), put = place(spec, model), { report } = fit(spec, model, put.matrix, { bend: true, fixed: put.lost }); if (put.lost !== false || report.middle > .02) bad(id, `${name} is ${put.lost ? 'called lost' : 'found'} (${put.miss.toFixed(2)}), and half of it lies within ${cm(report.middle)}`); }
+      // Neither is it to be blown up till its brim meets ours, nor made small till its spines do.
+      const flat = hat(), F_ = flat.getAttribute('position'), other = greyBody(rig('hat_urchin')).geometry(), O = other.getAttribute('position'), I = other.index.array; for (let i = 0; i < F_.count; i++) { const r = Math.hypot(F_.getX(i), F_.getZ(i)); if (r > .385) F_.setY(i, F_.getY(i) + .62 * (r - .385)); } flat.computeVertexNormals();
+      for (let i = 0; i < O.count; i++) O.setX(i, -O.getX(i)); for (let i = 0; i < I.length; i += 3) [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]]; other.computeVertexNormals();
+      for (const [id, name, g, most, long] of [['hat_bucket', 'a hat with a flat brim', flat, .12, 1.35], ['hat_urchin', 'an urchin with other spines', other, .05, 1.12]]) {
+        const m = askew(2.3, .02, 1, .01), put = place(rig(id), thing(g, m)), of = grown(put.matrix), size = Math.cbrt(put.matrix.determinant() * m.determinant()), pull = Math.max(...of) / Math.min(...of);
+        if (put.lost || Math.abs(size - 1) > most || pull > long) bad(id, `${name} is ${put.lost ? 'called lost' : `made ${(size * 100).toFixed(0)} % of what it is`}, and pulled out ${pull.toFixed(2)} times (${put.miss.toFixed(2)})`);
+      }
       for (const [id, name, g] of [['king', 'a ball', ball()], ['coconut', 'a hat', hat()], ['hat_bucket', 'a ball', ball()]]) if (place(rig(id), thing(g, askew(1, 0, 0, 0))).lost !== true) bad(id, `${name} is taken for it`);
+      // What is fitted here is not to be found fault with when it comes back: as a file in the table, or dropped on the page once more. A fin that is broader than ours at its end, and all the rest of them.
+      { const broad = greyBody(rig('crown_03')).geometry(), B = broad.getAttribute('position'); broad.computeBoundingBox(); const { min, max } = broad.boundingBox; for (let i = 0; i < B.count; i++) { const u = (B.getY(i) - min.y) / (max.y - min.y); B.setXYZ(i, B.getX(i) * (1 + .3 * u), B.getY(i) + .08 * u, B.getZ(i) * (1 + .3 * u)); } broad.computeVertexNormals();
+        for (const [id, name, g] of [['crown_03', 'a broader fin', broad], ['coconut', 'a plain ball', ball()], ['hat_bucket', 'a hat with a flat brim', flat], ['hat_urchin', 'an urchin with other spines', other]]) { const spec = rig(id), model = thing(g, askew(2.3, .02, 1, .01)), made = fit(spec, model, place(spec, model).matrix), { report, meshes } = fitSkin(rigPlan(spec), await readSkin(skinFile(spec, made, { scene: new THREE.Group() }))), said = [...report.errors, ...(report.ok ? faults(spec, lies(spec, meshes.map(sheetOf))).map(f => f.text) : [])]; if (said.length) bad(id, `${name}, as it was fitted here, is found fault with: ${said.join(' ')}`); } }
       // The raw faces inside go as far as the model does: under the thick foot of a stump as well.
       const stump = new THREE.CylinderGeometry(2.4, 3.3, 3.6, 40, 8).translate(0, -1.8, 0), spec = rig('stool'), model = thing(stump, new THREE.Matrix4()), out = fit(spec, model, place(spec, model).matrix), [wood, raw] = out.sheets; let gap = 0, past = 0;
       const skin = new Surface(wood.P, facings(wood.P, wood.F), wood.F); for (let i = 0; i < raw.P.length; i += 3) { const [x, y, z] = raw.P.subarray(i, i + 3), d = Math.hypot(x, z), a = Math.atan2(x, z) + .004, r = 20 - skin.reach(V(Math.sin(a) * 20, Math.max(-3.4, Math.min(-.2, y)), Math.cos(a) * 20), V(-Math.sin(a), 0, -Math.cos(a))); if (d > r * .7) gap = Math.max(gap, r - d); past = Math.max(past, d - r); }

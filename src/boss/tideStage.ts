@@ -25,8 +25,8 @@ import { TideWater } from './tideWater';
 // whatever his thumb did in that moment, and comes down on what is open, if he makes for that, or else on a stool: which of them,
 // is his to say, and it is by that that he lives or dies, and not by a hand's breadth of water.
 
-/** Health at the start of each round, and of the finale. */
-export const HEALTH = [10, 7, 4, 1] as const;
+/** Health at the start of each round, and of the finale: three hits a round, and as many bounces as end it. */
+export const HEALTH = [BOUNCES + 9, BOUNCES + 6, BOUNCES + 3, BOUNCES] as const;
 /** A stool is thrown up this long after he has come down next door (s), and throws whoever is on it, or comes down on it, for so long. */
 const KICKS = .12, ARMED = .45;
 /** A tap of Jump in this long after a throw does not take the place of it (s). */
@@ -39,7 +39,7 @@ const AIM = { fades: .36, near: .9, short: .1, most: 24, helps: 3, turns: 130, o
 /** Under his staff, or him: how wide, how high over the stool's own top (m), and for how many steps. */
 const CRUSH = { r: 2.6, hang: 3.1, high: 2.3, steps: 2 };
 /** How near his middle a spin has to be for his belly, and how high over his soles it still gets at it; and how high over the stools his staff goes round (m). */
-const BELLY = { r: 3.05, high: 5.8 }, SHIN = .85;
+const BELLY = { r: 3.05, high: 5.8 }, SHIN = 1;
 /** The foam takes this long to draw off the rock (s). In the flood it lies there all the time, and is orange for whoever is nearer to the edge than this (m), as plainly as can be at that. */
 const DRAWS = 1.1, NEARS = [7.5, 4.5] as const;
 /** No grom starts for the rider in this long before one of his own blows (s); and there are never more of them than this. */
@@ -90,7 +90,7 @@ function falls(y: number, v: number, to: number, dt: number): number {
 }
 
 export abstract class TideStage implements BossEncounter {
-  readonly maxHealth = HEALTH[0];
+  readonly maxHealth: number = HEALTH[0];
   health: number = HEALTH[0];
   defeated = false; canFinish = false; shake = 0; arriving = false;
   readonly deathWatch = 1.6;
@@ -132,16 +132,16 @@ export abstract class TideStage implements BossEncounter {
   protected onSand = false; protected onRock = false;
   /** How long he has been on the sand (s); and that he has been knocked off his feet, and is not on them again. */
   protected sandFor = 0; protected downed = false;
-  private fresh = true; private dead = false; private guarded = false; private fallen = 0;
+  private fresh = true; private dead = false; private guarded = false; private fallen = 0; private dulled = false;
 
   // What is there to meet.
   protected threat: Threat | null = null;
-  private crush: { x: number; z: number; top: number; left: number } | null = null;
+  private crush: { x: number; z: number; top: number; left: number; whole: boolean } | null = null;
   /** He has come down on a stool (or, with none, on the rock), so long ago, and those next to it throw at that speed. */
   private landing: { stool: Stool | null; t: number; power: number; done: boolean } | null = null;
   private flung: Throw | null = null;
-  /** The staff on its way round: the bearing it had a step ago; the one the light has got to that runs before it, and whether that is to be seen; and whether the rider has been met by it. */
-  protected sweep: { was: number; light: number; lit: number; met: boolean } | null = null;
+  /** The staff on its way round: the bearing it had a step ago, and whether the rider has been met by it. */
+  protected sweep: { was: number; met: boolean } | null = null;
   protected readonly nuts: Nut[] = Array.from({ length: 3 }, (_, id) => ({ id, state: 'off', t: 0, at: new THREE.Vector3(), to: new THREE.Vector3(), spin: 0, stool: null, from: new THREE.Vector3() }));
   /** The lowest log of his throne can be spun out. The rock is washed over for so long yet (s); and as long as this is so it does not begin to draw off it. */
   protected loose = false; protected foam = 0; protected surf = false;
@@ -149,8 +149,8 @@ export abstract class TideStage implements BossEncounter {
   protected calls = false;
   /** Set by the hit that lands; the script waits for it. */
   protected struck = false;
-  /** How many bounces the last bit of his health is still worth, and how far the sea has run out in the end (0..1). */
-  protected bounces = BOUNCES; protected ebb = 0;
+  /** How far the sea has run out in the end (0..1). */
+  protected ebb = 0;
   private readonly marks = new Map<string, TideMark>();
   private readonly gromWorld: { -readonly [K in keyof GromWorld]: GromWorld[K] };
 
@@ -188,8 +188,8 @@ export abstract class TideStage implements BossEncounter {
 
   get phase(): number { return this.round; }
   get checkpointStop(): number { return this.round - 1; }
-  /** The bounces of the finale take what is left of him between them. */
-  get meterHealth(): number { return this.round === 4 ? this.bounces / BOUNCES : this.health; }
+  /** How many pieces are left on his crown: a hit takes one, until it is bare. */
+  private get pieces(): number { return Math.max(0, this.health - BOUNCES); }
   get lighting(): EncounterMood { return this.mood.mood; }
   scaleTime(dt: number): number { if (this.hitStop <= 0) return dt; this.hitStop -= dt; return dt * .05; }
   setViewport(_height: number): void { /* the shot fits the picture to any screen */ }
@@ -232,7 +232,7 @@ export abstract class TideStage implements BossEncounter {
     // (a log that is out from under his throne is out for good)
     const out = round === 3 ? this.logsOut : 0;
     this.plate.restart++;
-    this.health = HEALTH[round - 1] - out; this.bounces = BOUNCES; this.ebb = 0; this.defeated = this.canFinish = false;
+    this.health = HEALTH[round - 1] - out; this.ebb = 0; this.defeated = this.canFinish = false;
     // Nothing he was at:
     this.tasks.length = 0; this.threat = this.crush = this.landing = this.flung = this.sweep = null;
     this.struck = this.loose = this.calls = this.surf = false; this.foam = this.hitStop = this.shake = 0;
@@ -245,7 +245,7 @@ export abstract class TideStage implements BossEncounter {
     water.cut(sea, round > 2 ? 1.6 : 0); stools.cut(round > 2, sea, round > 3 ? 0 : KING.throne.count - out, round > 3); this.groms.clear();
     Object.assign(scene, { round }); Object.assign(scene.band, { state: 'off', lean: 0, turn: 0 }); Object.assign(scene.plumb, { on: false, over: false, to: null }); Object.assign(scene.rider, { alive: true, supported: true });
     scene.events.length = 0; scene.rider.v.set(0, 0, 0); scene.rider.at.copy(round > 1 ? this.checkpoints[round - 2]?.spawnPos ?? this.level.spawnPos : this.level.spawnPos); this.before.copy(scene.rider.at);
-    king.crown = Math.max(0, this.health - 1); king.staff = opening ? 'heap' : round > 1 ? 'gone' : 'hand';
+    king.crown = this.pieces; king.staff = opening ? 'heap' : round > 1 ? 'gone' : 'hand';
     this.arriving = opening; this.lens.opening = opening ? 0 : 1; this.lens.ending = 0;
     this.enter(opening); this.fences();
     this.script = this.fight(opening); this.script.next();
@@ -289,7 +289,7 @@ export abstract class TideStage implements BossEncounter {
     for (const w of water.waves) if (w.kind === 'swell') stools.heave(w.x, w.z, w.r, dt);
     stools.update(dt, water.state.level, water.state.race, this.on, scene.rider.at, !this.dead);
     this.kick(dt); this.fly(dt);
-    king.follow(dt, scene.rider.at);
+    king.follow(dt, scene.rider.at, !this.dead && !this.crush?.whole);
     this.foam = this.surf || this.round === 2 && water.state.level > 1 ? DRAWS : Math.max(0, this.foam - dt);
     const y = king.act === 'dropped' ? ROCK.top : -300; this.gap.min.set(ROCK.x - GAP, y, ROCK.z - GAP); this.gap.max.set(ROCK.x + GAP, y + KING.throne.tall, ROCK.z + GAP);
     const g = this.gromWorld; g.sand = water.top; g.sea = water.state.level; g.hold = this.busy; g.taken = king.seat?.id ?? null; g.king = this.round === 1 && !king.seat ? king.at : null; Object.assign(g.rider, { alive: !this.dead, guarded: this.guarded });
@@ -334,9 +334,9 @@ export abstract class TideStage implements BossEncounter {
 
   // ---- what is to be seen of it --------------------------------------------------------------------------------------
 
-  private mark(key: string, kind: TideMark['kind'], x: number, y: number, z: number, r: number, heat = 1, turn = 0): void {
-    let m = this.marks.get(key); if (!m) this.marks.set(key, m = { key, kind, at: new THREE.Vector3(), r, heat, turn });
-    m.kind = kind; m.at.set(x, y, z); m.r = r; m.heat = heat; m.turn = turn; this.scene.marks.push(m);
+  private mark(key: string, kind: TideMark['kind'], x: number, y: number, z: number, r: number, heat = 1): void {
+    let m = this.marks.get(key); if (!m) this.marks.set(key, m = { key, kind, at: new THREE.Vector3(), r, heat });
+    m.kind = kind; m.at.set(x, y, z); m.r = r; m.heat = heat; this.scene.marks.push(m);
   }
 
   /** The rims and the marks say what is so in this step, and nothing is left over from the one before. */
@@ -352,11 +352,10 @@ export abstract class TideStage implements BossEncounter {
     const { x, y, z } = king.openAt;
     if (king.open === 'belly') this.mark('belly', 'arcs', x, y, z, 1.9);
     else if (king.open !== 'no') this.mark('open', 'ripples', x, y, z, king.open === 'crown' ? 1.5 : 1.7);
-    const { sweep } = this; if (sweep && sweep.lit > 0) this.mark('edge', 'edge', king.at.x, this.deck, king.at.z, REACH, 1, sweep.light);
     for (const n of this.nuts) if (n.stool && n.state !== 'burst') this.mark(`nut ${n.id}`, 'aim', n.to.x, n.to.y, n.to.z, n.stool.r, clamp((n.state === 'air' ? n.t + LEAD : n.t) / (FLIGHT + LEAD), 0, 1));
     const { plumb, rider } = scene;
     // (what lies there in the flood is surf to whoever is far off, also while it draws off the rock as he sits down on it; what he brings down on it himself is meant)
-    const far = this.round === 2 || this.health > 3; if (this.foam > 0) this.mark('foam', 'foam', ROCK.x, ROCK.top, ROCK.z, this.washed, far ? THREE.MathUtils.smoothstep(ROCK.r - Math.hypot(rider.at.x - ROCK.x, rider.at.z - ROCK.z), -NEARS[0], -NEARS[1]) : 1);
+    const far = this.round === 2 || this.health === HEALTH[2]; if (this.foam > 0) this.mark('foam', 'foam', ROCK.x, ROCK.top, ROCK.z, this.washed, far ? THREE.MathUtils.smoothstep(ROCK.r - Math.hypot(rider.at.x - ROCK.x, rider.at.z - ROCK.z), -NEARS[0], -NEARS[1]) : 1);
     if (this.spins && stools.lowest) stools.lowest.arcs = 1;
     const to = this.flung?.aim?.to ?? null; plumb.on = !!this.flung && !this.dead; plumb.to = !plumb.on || !to ? null : to instanceof THREE.Vector3 ? to : to.at; if (!plumb.on) return;
     plumb.at.copy(rider.at);
@@ -461,13 +460,13 @@ export abstract class TideStage implements BossEncounter {
     if (rider.tumble(Math.abs(x) > Math.abs(z) ? -Math.sign(x) * 9 : Math.sign(z) * 9, Math.abs(x) > Math.abs(z) ? 'z' : 'x')) { this.downed = true; this.tell('knock', rider.position); this.jolt(.4); }
   }
 
-  /** Something comes down on a stool, now: whoever is on it is under it. */
-  protected fallsOn(stool: Stool): void { this.crush = { x: stool.home.x, z: stool.home.y, top: Math.max(stool.at.y, stool.rest - .4), left: CRUSH.steps }; }
+  /** Something comes down on a stool, now: whoever is on it is under it. `whole`: it is all of him, and nothing would be seen of a man who lay under that: what is left of him flies out toward the lens. */
+  protected fallsOn(stool: Stool, whole = false): void { this.crush = { x: stool.home.x, z: stool.home.y, top: Math.max(stool.at.y, stool.rest - .4), left: CRUSH.steps, whole }; }
   private readonly meetCrush = (rider: EncounterRider): void => {
     const c = this.crush, p = rider.position; if (!c) return;
     if (--c.left <= 0) this.crush = null;
     if (rider.guarded || Math.hypot(p.x - c.x, p.z - c.z) > (rider.holding ? CRUSH.hang : CRUSH.r) || p.y > c.top + CRUSH.high || p.y < c.top - 2) return;
-    rider.kill('crush', _v.set(c.x, c.top + 3, c.z));
+    if (c.whole) rider.kill('blast', _v.set(c.x, c.top - .2, c.z - 1.8)); else rider.kill('crush', _v.set(c.x, c.top + 3, c.z));
   };
 
   private readonly meetNuts = (rider: EncounterRider): void => {
@@ -503,15 +502,17 @@ export abstract class TideStage implements BossEncounter {
     const p = rider.position;
     for (const w of this.water.waves) {
       const d = Math.hypot(p.x - w.x, p.z - w.z); if (rider.guarded || rider.holding || !this.water.meets(w, d, CORE)) continue;
-      const over = p.y - this.floorOf(w, p); if (over > w.tall || over < -1.2) continue;
+      const over = p.y - this.floorOf(p); if (over > w.tall || over < -1.2) continue;
       this.water.spend(w); const out = w.kind === 'sand' ? 5 / (d || 1) : 0; this.knock(rider, (p.x - w.x) * out, (p.z - w.z) * out, w.kind === 'sand' ? 5 : 0);
     }
   };
-  /** What a wave runs over where he is: the sand; or the stools' tops, each as high as it stands, and between them the sea, far under whoever is on his way from one to another. */
-  private floorOf(w: WaveState, p: THREE.Vector3): number { return w.kind === 'sand' ? 0 : (this.on ?? this.stools.below(p.x, p.z, .4))?.at.y ?? this.water.state.level; }
+  /** What a ring runs over where he is: the stools' tops, each as high as it stands, and between them the sand, or the sea, far under whoever is on his way from one to another. */
+  private floorOf(p: THREE.Vector3): number { return this.onSand ? 0 : (this.on ?? this.stools.below(p.x, p.z, .4))?.at.y ?? this.water.top ?? this.water.state.level; }
 
   private readonly meetKing = (rider: EncounterRider): void => {
     const k = this.king, p = rider.position; if (rider.holding) return;
+    // (a spin at him when nothing of him is open: a dull thump, once a spin, and that is all he has to say to it)
+    if (!rider.spinning) this.dulled = false; else if (!this.dulled && k.open === 'no' && k.stands && Math.hypot(p.x - k.at.x, p.z - k.at.z) < BELLY.r - .4 && Math.abs(p.y - k.at.y) < 4) { this.dulled = true; this.tell('bounce', p, .5); }
     if (k.open === 'belly' && rider.spinning) {
       const x = p.x - k.at.x, z = p.z - k.at.z; if (Math.hypot(x, z) > BELLY.r || p.y > k.at.y + BELLY.high) return;
       // (he goes round the way the spin goes past him)
@@ -527,7 +528,7 @@ export abstract class TideStage implements BossEncounter {
   /** What every hit does. */
   protected wound(at: THREE.Vector3, power = 1): void {
     const k = this.king; k.open = 'no'; k.openFor = 0; this.struck = true; this.threat = null;
-    this.stop(.12); this.jolt(.7, true); this.tell('hit', at, power); if (k.crown > Math.max(0, this.health - 1)) { k.crown = Math.max(0, this.health - 1); this.tell('crownOff', _w.set(k.at.x, k.at.y + 5.9, k.at.z)); }
+    this.stop(.12); this.jolt(.7, true); this.tell('hit', at, power); if (k.crown > this.pieces) { k.crown = this.pieces; this.tell('crownOff', _w.set(k.at.x, k.at.y + 5.9, k.at.z)); }
   }
 
   /** The bottom log of his throne, and the foam that comes over the rock once he has dropped on it. And nobody sits in his lap: he is shoved off. */
@@ -573,9 +574,9 @@ export abstract class TideStage implements BossEncounter {
   get diagnostics(): Record<string, unknown> {
     const { scene, king: k, stools, water } = this, n = (v: number): number => Math.round(v * 1000) / 1000, at = (v: THREE.Vector3): number[] => [n(v.x), n(v.y), n(v.z)];
     return {
-      kind: 'king-tide', round: this.round, beat: this.beat, health: this.health, bounces: this.bounces, defeated: this.defeated, canFinish: this.canFinish, arriving: this.arriving,
+      kind: 'king-tide', round: this.round, beat: this.beat, health: this.health, bounces: this.round === 4 ? this.health : BOUNCES, defeated: this.defeated, canFinish: this.canFinish, arriving: this.arriving,
       act: k.act, t: n(k.t), span: n(k.span), serial: k.serial, count: k.count, side: k.side, king: at(k.at), yaw: n(k.yaw), swing: n(k.swing), staff: k.staff, crown: k.crown, open: k.open, openAt: at(k.openAt), openFor: n(k.openFor),
-      threat: this.threat ? { stool: this.threat.stool.id, left: n(this.threat.span - this.threat.t), throws: this.threat.throws } : null, sweep: this.sweep ? { light: n(this.sweep.light), lit: this.sweep.lit > 0 } : null,
+      threat: this.threat ? { stool: this.threat.stool.id, left: n(this.threat.span - this.threat.t), throws: this.threat.throws } : null, sweep: this.sweep ? { met: this.sweep.met } : null,
       sea: n(water.state.level), race: n(water.state.race), front: water.state.front, deck: n(this.deck), calls: this.calls, foam: n(this.foam), loose: this.spins,
       stools: stools.all.map(s => ({ id: s.id, name: s.name, at: at(s.at), rest: n(s.rest), up: stools.up(s), rim: s.rim, state: s.state, load: n(s.load), row: s.row, next: s.kind === 'log' ? stools.beside(s).map(o => o.id) : [] })),
       waves: water.waves.map(w => ({ id: w.id, kind: w.kind, x: n(w.x), z: n(w.z), r: n(w.r), speed: w.speed, hurts: w.hurts })),

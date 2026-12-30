@@ -139,15 +139,17 @@ const seaVertex = /* glsl */`
   transformed.y = max(bed + .03, min(uLevel, bed + .03 + 3. * column) + lift);
   vAt = position.xz; vLift = lift; vSeen = (modelMatrix * vec4(transformed, 1.)).xyz;`;
 
+/** Where that bank lies (x, z), and how far out the water stands on it at low tide (as far as `bank` in tidePropRock.ts makes it, m). */
 const seaColour = /* glsl */`
+  const vec3 ISLE = vec3(${f(KING.bank[0])}, ${f(KING.bank[2])}, 3.73);
   float edge = barEdge(vAt), bed = sandAt(edge);
   vec4 cloud = texture2D(uMap, vAt * .021 + vec2(uTime * .006, uTime * .004));
   float lap = .035 * sin(uTime * .8 + cloud.g * 9.) + .06 * (cloud.a - .5);
   float column = depthAt(vAt, edge) + lap;
   if (column < -.05) discard;
-  // The water goes one way this side of the shear and the other way beyond it; and out, when the plug is pulled.
+  // The water goes one way this side of the shear and the other way beyond it.
   float side = smoothstep(-.7, .7, vAt.y - uShear + .5 * sin(vAt.x * .4 + uTime * .6));
-  float range = length(vAt), out_ = uDrain;
+  float range = length(vAt);
   vec2 flowA = vAt - vec2(uDrift, 0.), flowB = vAt + vec2(uDrift, 0.);
   vec4 cellA = texture2D(uMap, flowA / 10.5 + (cloud.ga - .5) * .05), cellB = texture2D(uMap, flowB / 10.5 + (cloud.ag - .5) * .05);
   vec4 cell = mix(cellB, cellA, side);
@@ -206,11 +208,9 @@ const seaColour = /* glsl */`
     float seam = (1. - smoothstep(.1, .5, abs(vAt.y - uShear + .5 * sin(vAt.x * .4 + uTime * .6)) + .5 * (cell.a - .35))) * smoothstep(.35, .5, cell.a);
     foam = max(foam, uRun * max(line * .62, seam * .5 * (1. - smoothstep(14., 30., abs(vAt.x)))));
   }
-  if (out_ > .01) {
-    float a = atan(vAt.y, vAt.x) / 6.2831853;
-    float ray = texture2D(uMap, vec2(range * .011 - uGone * .011, a * 5.)).b;
-    foam = max(foam, out_ * smoothstep(.65, .69, ray) * smoothstep(2., 8., range) * (1. - smoothstep(30., 70., range)) * .6);
-  }
+  // The little bank far out has a shore of its own, once it is out of the water: pale over the sand of it, and a line where the sea breaks on it.
+  vec2 off = (vAt - ISLE.xy) / vec2(1.15, .85); float way = atan(off.x, off.y), isle = length(off) / (1. + .1 * sin(way * 2. + .6) + .05 * sin(way * 5.)) - ISLE.z, bare_ = 1. - smoothstep(-.7, -.35, uLevel);
+  c = mix(c, uShallow * 1.12, .8 * bare_ * (1. - smoothstep(-.5, 4.5, isle))); foam = max(foam, bare_ * (1. - smoothstep(.16, .3, abs(isle - .12 - .14 * sin(uTime * .9)))));
   foam *= 1. - smoothstep(60., 160., range) * .7;
   foam = clamp(foam, 0., 1.);
   c = mix(c, vec3(.93, .96, .95), foam);
@@ -229,7 +229,7 @@ const seaColour = /* glsl */`
 
 const TEXT = {
   head: /* glsl */`varying vec2 vAt; varying float vLift; varying vec3 vSeen; uniform float uTime, uDeep, uRun; ${SAND_GLSL}`,
-  fragment: /* glsl */`uniform sampler2D uMap; uniform vec3 uShallow, uMid, uAbyss; uniform float uDrift, uShear, uDrain, uGone; uniform vec4 uStool[${STOOLS}], uRing[${RINGS}]; uniform float uTail[${STOOLS}], uTired[${STOOLS}];`,
+  fragment: /* glsl */`uniform sampler2D uMap; uniform vec3 uShallow, uMid, uAbyss; uniform float uDrift, uShear; uniform vec4 uStool[${STOOLS}], uRing[${RINGS}]; uniform float uTail[${STOOLS}], uTired[${STOOLS}];`,
   // Each facet lies its own way, a good deal steeper than it does: that is what shows there is a swell on.
   normal: /* glsl */`{ vec3 up = normalize(cross(dFdx(vSeen), dFdy(vSeen))); up *= sign(up.y); up = normalize(vec3(up.x * 1.6, up.y, up.z * 1.6)); up = normalize(mix(up, vec3(0., 1., 0.), foam)); normal = normalize((viewMatrix * vec4(up, 0.)).xyz); }`,
   last: /* glsl */`
@@ -264,13 +264,13 @@ const waveNormal = /* glsl */`
   bool isSoft = aKind.x > 1.5; vec2 shape = isSoft ? aSoft.xy : position.yz;
   float jag = isSoft ? 0. : .10 * sin(angle * floor(aWave.z * 2.3) + aKind.z * 9.) + .06 * sin(angle * floor(aWave.z * 4.1 + 3.) - uTime * 3.);
   float across = aWave.z + shape.x; vec2 place = aWave.xy + ray * max(0., across);
-  // Where it meets a stool it goes on over the top of it: that is the height it has to be jumped at. (Of the step itself nothing is drawn.)
+  // Where it meets a stool it goes up the side of it and on over the top: that is the height it has to be jumped at. (There it is no more than its crest, and lies closer to the wood.)
   float base = aKind.x < .5 ? .02 : uLevel - .03, onto = 0.;
-  if (aKind.x > .5 && aKind.x < 1.5) for (int i = 0; i < ${STOOLS - 1}; i++) { vec4 s = uStool[i]; if (s.z > 0. && s.w > uLevel && length(place - s.xy) < s.z) { base = s.w; onto = 1.; } }
-  float high = shape.y * aWave.w * (1. + jag * smoothstep(.3, 1., shape.y));
+  if (!isSoft) for (int i = 0; i < ${STOOLS - 1}; i++) { vec4 s = uStool[i]; if (s.z > 0. && s.w > base && length(place - s.xy) < s.z) { base = s.w; onto = 1.; } }
+  float high = shape.y * aWave.w * (1. + jag * smoothstep(.3, 1., shape.y)) * (1. - .5 * onto);
   objectNormal = normalize(vec3(ray.x * (aSoft.z - .45) * 2.2, .9, ray.y * (aSoft.z - .45) * 2.2));`;
 const waveColour = /* glsl */`
-  if (vRing.w > .001 && vRing.w < .999) discard;
+  if (vRing.w > .001 && vRing.z < .66) discard;
   float top_ = vRing.z, hurts = vWave.z, soft_ = step(1.5, vWave.x);
   vec4 crumbs = texture2D(uMap, vRing.xy * mix(.23, .13, soft_));
   float sandy = step(vWave.x, .5);
@@ -288,7 +288,7 @@ export class TideSea implements TidePart {
   readonly root = new THREE.Group();
   private readonly map = seaMap();
   private readonly uniforms = {
-    uMap: { value: this.map }, uTime: { value: 0 }, uLevel: { value: KING.sea.low as number }, uFront: { value: 1e3 }, uDeep: { value: 0 }, uRun: { value: 0 }, uDrift: { value: 0 }, uShear: { value: -3.2 }, uDrain: { value: 0 }, uGone: { value: 0 },
+    uMap: { value: this.map }, uTime: { value: 0 }, uLevel: { value: KING.sea.low as number }, uFront: { value: 1e3 }, uDeep: { value: 0 }, uRun: { value: 0 }, uDrift: { value: 0 }, uShear: { value: -3.2 },
     uShallow: { value: new THREE.Color('#9fbfae') }, uMid: { value: new THREE.Color('#5f8e89') }, uAbyss: { value: new THREE.Color('#2b4657') }, uSand: { value: new THREE.Color('#bba883') },
     uStool: { value: Array.from({ length: STOOLS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uTail: { value: new Float32Array(STOOLS) }, uTired: { value: new Float32Array(STOOLS) }, uFoot: { value: new Float32Array(STOOLS).fill(9) }, uRing: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, 0, 0)) },
   };
@@ -306,7 +306,7 @@ export class TideSea implements TidePart {
   private readonly rings = Array.from({ length: RINGS }, () => ({ x: 0, z: 0, r: 0, was: 0, v: 0, left: 0, fade: 1 }));
   private nextRing = 0;
   private clock = 0; private dt = 0; private front = 1e3; private frontWas = 1e3;
-  private deep = 0; private run = 0; private drift = 0; private driftWas = 0; private shear = -3.2; private drain = 0; private gone = 0; private goneWas = 0;
+  private deep = 0; private run = 0; private drift = 0; private driftWas = 0; private shear = -3.2;
 
   constructor() {
     const u = this.uniforms;
@@ -341,8 +341,6 @@ export class TideSea implements TidePart {
     const ease = 1 - Math.exp(-dt * 2.4);
     this.deep += (w.deep - this.deep) * (1 - Math.exp(-dt * 5)); this.run += (smooth(w.race / 1.2) - this.run) * ease;
     this.driftWas = this.drift; this.drift += w.race * dt; this.shear += ((scene.round > 3 ? KING.lane.z : -3.2) - this.shear) * ease;
-    // Going out: faster than half a metre a second, it pulls everything along with it.
-    const fall = dt > 0 ? (w.before - w.level) / dt : 0; this.drain += (smooth((fall - .15) / .8) - this.drain) * (1 - Math.exp(-dt * 4)); this.goneWas = this.gone; this.gone += this.drain * 9 * dt;
     for (const g of this.rings) { g.was = g.r; if (g.left <= 0) continue; g.r += g.v * dt; g.v *= Math.exp(-dt * .5); g.left -= g.fade * dt; }
     for (const e of scene.events) {
       const wet = w.level > sandHeight(e.at.x, e.at.z) + .1; if (!wet) continue;
@@ -366,7 +364,7 @@ export class TideSea implements TidePart {
   present(alpha: number, scene: TideScene): void {
     const u = this.uniforms, w = scene.water, a = clamp(alpha, 0, 1);
     u.uTime.value = this.clock - (1 - a) * this.dt; u.uLevel.value = lerp(w.before, w.level, a); u.uFront.value = lerp(this.frontWas, this.front, a);
-    u.uDeep.value = this.deep; u.uRun.value = this.run; u.uDrift.value = lerp(this.driftWas, this.drift, a); u.uShear.value = this.shear; u.uDrain.value = this.drain; u.uGone.value = lerp(this.goneWas, this.gone, a);
+    u.uDeep.value = this.deep; u.uRun.value = this.run; u.uDrift.value = lerp(this.driftWas, this.drift, a); u.uShear.value = this.shear;
     for (let i = 0; i < Math.min(STOOLS - 1, scene.stools.length); i++) {
       const s = scene.stools[i], v = u.uStool.value[i], k = i * 3;
       v.x = lerp(this.was[k], this.now[k], a); v.y = lerp(this.was[k + 1], this.now[k + 1], a); v.w = lerp(this.was[k + 2], this.now[k + 2], a);
@@ -395,10 +393,10 @@ export class TideSea implements TidePart {
 
   cut(scene: TideScene): void {
     const w = scene.water;
-    this.front = this.frontWas = w.front ?? 1e3; this.deep = w.deep; this.run = smooth(w.race / 1.2); this.shear = scene.round > 3 ? KING.lane.z : -3.2; this.drain = 0;
+    this.front = this.frontWas = w.front ?? 1e3; this.deep = w.deep; this.run = smooth(w.race / 1.2); this.shear = scene.round > 3 ? KING.lane.z : -3.2;
     for (const g of this.rings) { g.left = 0; g.r = g.was = 0; } this.wasR.clear();
     for (const [i, s] of scene.stools.entries()) if (i < STOOLS) { this.uniforms.uStool.value[i].z = 0; this.keep(i, s); }
-    this.driftWas = this.drift; this.goneWas = this.gone; this.fins.cut(scene);
+    this.driftWas = this.drift; this.fins.cut(scene);
   }
 
   dispose(): void {
@@ -406,7 +404,7 @@ export class TideSea implements TidePart {
   }
 }
 
-/** A fin as tall as a boy's leg, with a fish under it the size of a shoe. In dark water nobody sees the fish. */
+/** A fin as tall as a boy's leg, with a fish under it no longer than his forearm. In dark water nobody sees the fish. */
 function finShape(): THREE.BufferGeometry {
   const at: number[] = [], normal: number[] = [], paint: number[] = [], part: number[] = [], c = new THREE.Color();
   const add = (g: THREE.BufferGeometry, color: THREE.ColorRepresentation, kind: number): void => {
@@ -417,11 +415,11 @@ function finShape(): THREE.BufferGeometry {
   const s = new THREE.Shape(); s.moveTo(-.46, -.06); s.lineTo(.42, -.06); s.quadraticCurveTo(.1, .62, -.44, .98); s.quadraticCurveTo(-.56, 1, -.5, .88); s.quadraticCurveTo(-.24, .42, -.46, -.06);
   // (nose toward +Z)
   add(new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: true, bevelThickness: .035, bevelSize: .03, bevelSegments: 1, curveSegments: 7 }).translate(0, 0, -.025).rotateY(-Math.PI / 2), '#ffffff', 0);
-  add(new THREE.IcosahedronGeometry(1, 1).scale(.085, .1, .23).translate(0, -.12, .02), '#b9c4c8', 1);
-  add(new THREE.IcosahedronGeometry(1, 1).scale(.07, .05, .19).translate(0, -.175, .03), '#e9ebe6', 1);
-  const tail = new THREE.Shape(); tail.moveTo(-.16, -.12); tail.lineTo(-.34, .02); tail.lineTo(-.29, -.12); tail.lineTo(-.34, -.25); tail.closePath();
-  add(new THREE.ExtrudeGeometry(tail, { depth: .02, bevelEnabled: false }).translate(0, 0, -.01).rotateY(-Math.PI / 2), '#8e9ba3', 1);
-  for (const x of [1, -1]) { add(new THREE.IcosahedronGeometry(.045, 1).translate(x * .068, -.09, .15), '#f7f6ee', 1); add(new THREE.IcosahedronGeometry(.022, 0).translate(x * .104, -.09, .165), '#20252c', 1); }
+  add(new THREE.IcosahedronGeometry(1, 1).scale(.15, .17, .38).translate(0, -.17, .03), '#cfd8d6', 1);
+  add(new THREE.IcosahedronGeometry(1, 1).scale(.125, .09, .32).translate(0, -.26, .05), '#f4f3ec', 1);
+  const tail = new THREE.Shape(); tail.moveTo(-.27, -.17); tail.lineTo(-.58, .06); tail.lineTo(-.49, -.17); tail.lineTo(-.58, -.4); tail.closePath();
+  add(new THREE.ExtrudeGeometry(tail, { depth: .03, bevelEnabled: false }).translate(0, 0, -.015).rotateY(-Math.PI / 2), '#a9b6bb', 1);
+  for (const x of [1, -1]) { add(new THREE.IcosahedronGeometry(.078, 1).translate(x * .118, -.13, .25), '#fbfaf4', 1); add(new THREE.IcosahedronGeometry(.04, 0).translate(x * .18, -.13, .275), '#20252c', 1); }
   // What it draws behind it over the water.
   for (const x of [1, -1]) add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([x * .03, .035, .38, x * .62, .035, -1.5, x * .34, .035, -1.15, x * .03, .035, .38, x * .34, .035, -1.15, x * .1, .035, -.1], 3)), '#eef3f1', 2);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(paint, 3)); g.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
@@ -500,7 +498,7 @@ class Fins {
   /** The sea has gone from under it. It lies on its side with that enormous fin, and jumps, and lies on the other. */
   private flop(o: Fin, dt: number, bed: number): void {
     if (!o.dry) { o.dry = true; o.hop = 0; o.side = this.dice() < .5 ? 1 : -1; o.beat = .5 + .5 * this.dice(); }
-    o.hop += dt; const air = .34, floor = bed + .1;
+    o.hop += dt; const air = .34, floor = bed + .16;
     if (o.hop < o.beat) { // lying there, gasping
       o.roll += (o.side * 1.38 - o.roll) * (1 - Math.exp(-dt * 16)); o.y += (floor - o.y) * (1 - Math.exp(-dt * 18)); return;
     }
