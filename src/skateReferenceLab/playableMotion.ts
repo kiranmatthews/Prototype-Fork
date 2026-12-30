@@ -43,6 +43,7 @@ const LIP_OWNER = 'lip stall / release';
 const EJECT_OWNER = 'abandon ship';
 const MANUAL_OWNER = 'manual / release';
 const BALANCE_OWNER = 'surface balance';
+const KITE_CATCH_OWNER = 'kite catch';
 /** Native poses that come on by degrees out of plain riding, and the seconds the
  * library pose takes to give way to each: a wallplant's reach, the set-up for
  * a drop-in (the knees bending and the tail going down as he comes up to a
@@ -58,6 +59,7 @@ const HANDOVER_SECONDS: Readonly<Record<string, number>> = {
   [PIT_FALL_CLIP_ID]: PIT_FALL_ENTRY_SECONDS, // carry the ollie into the downward glance
   [EJECT_OWNER]: .16, finished: .14, [WALLPLANT_OWNER]: .08, [DROP_IN_OWNER]: .2,
   [RAIL_VAULT_OWNER]: .07, [BOARD_LEDGE_OWNER]: .07, [TRANSITION_OWNER]: .2, [SKETCHY_OWNER]: .1, [GRIND_OWNER]: .1,
+  [KITE_CATCH_OWNER]: .13,
 };
 const SPIN_OWNER = 'spin';
 const DECK_TRICK_OWNER = 'deck trick';
@@ -474,6 +476,7 @@ export class PlayableSkateMotion {
     if(p.vertAir||p.pipeHang||p.freeSkate&&p.grounded&&p.onTransition)return TRANSITION_OWNER;
     const crate = this.retarget.board.userData.cratePose;
     if (p.freeSkate && crate) return CRATE_OWNER + crate.kind;
+    if(p.kiteCatching)return KITE_CATCH_OWNER;
     if(p.nativeAirPresentation||p.launchPresentation)return 'special launch';
     if(p.kiteTowing||p.kiteReleased||p.kiteBonusDocked)return 'kite';
     // A previous on-foot action can still be fading out when the mount

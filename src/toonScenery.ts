@@ -115,7 +115,7 @@ const LIT_HEAD = /* glsl */`
 #include <fog_pars_fragment>
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
-uniform vec3 uShade;
+uniform vec3 uShade, uSunlight;
 uniform float uShadowFade, uTime;
 varying vec3 vNormalV;
 flat varying vec4 vInk;
@@ -137,7 +137,7 @@ void toonOut(vec3 albedo) {
   float facing = dot(n, directionalLights[0].direction), soft = max(fwidth(facing) * .5, 1e-4);
   float lit = smoothstep(.18 - soft, .18 + soft, facing) * sunShadow(facing + soft);
   vec3 cool = albedo * uShade; cool = max(mix(vec3(dot(cool, vec3(.2126, .7152, .0722))), cool, 1.15), vec3(0.));
-  gl_FragColor = vec4(mix(cool, albedo, lit), 1.);
+  gl_FragColor = vec4(mix(cool, albedo * uSunlight, lit), 1.);
   pkInkId = vec4(vInk.rgb, 1.); pkInkInfo = vec4(.5, .5, vInk.a, 1.);
 }`;
 const CLOTH_FRAGMENT = LIT_HEAD + /* glsl */`

@@ -173,6 +173,8 @@ export class KiteStage {
 
   private feel(f: KiteStageFrame): void {
     const d = this.host.drama;
+    // A moored kite just taken: neither hand is on its bar yet. They go to it from where they were.
+    if (d.closeKind === 'catch' && d.closeAge < f.dt * 1.5) this.s.open0.x = this.s.open1.x = 1;
     this.chatter += f.dt;
     this.landAge += f.dt;
     if (!f.grounded) this.fell = Math.min(0, f.climb);
@@ -234,7 +236,7 @@ export class KiteStage {
       if (this.pressOver) this.ducking(f);
       if (this.shockAge < 1) this.shocked(this.shockAge);
       if (d.closeKind === 'clip') this.clipped(d.closeAge, d.closeSide);
-      if (d.closeKind === 'lip') this.hauled(d.closeAge);
+      if (d.closeKind === 'lip' || d.closeKind === 'catch') this.hauled(d.closeAge);
       if (d.closeKind === 'sand') this.freed(d.closeAge);
       if (d.closeKind === 'kick') this.kicking(f, d.closeAge, d.closeSide);
       this.landing();
@@ -566,7 +568,10 @@ export class KiteStage {
     }
     const open: [number, number] = [THREE.MathUtils.clamp(s.open0.x, 0, 1), THREE.MathUtils.clamp(s.open1.x, 0, 1)];
     this.reachBar(p, kite, barAt, barTurn, open);
-    for (let i = 0; i < 2; i++) if (open[i] > 0 && this.palm[i] === 0) this.flung(f, p, i);
+    for (let i = 0; i < 2; i++) if (open[i] > 0 && this.palm[i] === 0) {
+      if (this.host.drama.closeKind === 'catch') this.away[i].setFromMatrixPosition(p.arms[i].tip.matrixWorld);
+      else this.flung(f, p, i);
+    }
     this.handsOn(p, kite, barAt, barTurn, open);
 
     // His head keeps its own level while the rest of him is thrown about under it.

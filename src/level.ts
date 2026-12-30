@@ -55,7 +55,7 @@ import { SkullShow } from './skullBoulder';
 import { stageSound } from './stageSounds';
 import { Storm, validBolt, validFlashName, type BoltData, type StormBolt } from './storm';
 import { crackle, thunder } from './thunder';
-import { SetPieces, Trigger, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
+import { SetPieces, Trigger, cueReach, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
 import { conveyorTravel, fitConveyorChutes, type ConveyorChutes, type ConveyorLoad } from './conveyorChutes';
@@ -172,6 +172,7 @@ import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { ShopifySet, validShopifyPaint, validShopifySet, wearsShopifyPaint, type ShopifySetData } from "./shopifySet";
 import { isPlant, toonParkTakes, validToonPaint, validToonPark, wearToonPark, type ToonParkData, type WornPark } from "./toonPark";
 import { validCopies, type PartCopy } from "./parkKit/copies";
+import { validWreckPart, type WreckPart } from "./parkKit/wreck";
 import { legacyBoardRulesReplay, legacyCheckpointFuseReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
@@ -573,6 +574,8 @@ interface Mover {
   restYaw?: number;
   carry?: THREE.Matrix4;
   lastSpinYaw?: number;
+  /** How it stands from this step on, where something else says so (toonWrecks.ts). */
+  turned?: THREE.Quaternion;
   torch?: Torch; // a brazier riding the deck — the mover IS a moving light in a dark level
 }
 
@@ -947,6 +950,7 @@ export interface CheckpointSnapshot {
   savedFuse?: (number | undefined)[]; // seconds left on a TNT that was burning just then
   savedSpinBridges: boolean[]; // banked one-shot timber bridge latches
   savedSetPieces?: boolean[]; // set pieces that had already happened
+  savedKiteDistance?: number; // how far along a kite route he had been (Level.kiteDistance)
   savedCharges?: boolean[]; // buried charges that had already gone off
   savedCratesBroken: number; // crate counter captured when this was broken
   savedFruit: number; // wumpa counter captured when this was broken
@@ -1067,6 +1071,7 @@ export interface CustomComponent {
   skateCamera?: boolean; // authored mesh/vert surface: use the existing competition vert camera, including its outgoing air
   outOfBounds?: boolean; // solid mesh: break the combo and return to safe ground without a score/death penalty
   lethal?: boolean; // solid surface or authored water: contact causes a death instead of a safe landing
+  burns?: boolean; // lethal mesh with solid: false, any look: lava. Under its surface he burns where deadly water would drown him; a cue may bring it
   swimDepth?: number; // non-solid authored water: bounded swimming volume below the surface
   tide?: PoolTideSpec; // flat swimming water, authored at the low mark
   drift?: CrateDrift; // a wood, TNT or Nitro crate with successive landings in a tidal pool
@@ -1228,6 +1233,7 @@ export interface CustomComponent {
   tex?: string; // surface texture kind (see TEX_KINDS) for paintable surfaces — tinted by color
   paint?: string; // in a level with a `shopifySet`: what a platform, ramp, wall, vertramp or loop mesh is clad in, `ride|face|deck|edge` by the names in shopifySet.ts. Picture only: sound, grip and collision stay `tex`'s. In a level with a `toonPark`: the paint of one of its meshes, by the names in its look
   copies?: PartCopy[]; // a painted mesh of a level with a `toonPark`: where the same part stands again, seen and ridden like the first (parkKit/copies.ts)
+  wreck?: WreckPart; // a painted mesh, or a rail, of a level with a `toonPark`: part of something that gives way, moves or hurts (parkKit/wreck.ts)
   laneTurn?: boolean; // E/W zone: accept both travel inputs on a single-lane bend without overriding the lane
   dir?: "E" | "W" | "N" | "S"; // zone: travel direction — E/W turn the course sideways (side-scroll), N runs it INTO the camera, S = the normal corridor (still overrides a camera lane)
   layer?: number; // LEGACY editor layer id (folded into lk by migration)
@@ -1530,7 +1536,8 @@ export interface CustomLevelData {
    * wheels catch (src/downhill). The road is the line through the level's ordered camera nodes. */
   downhill?: DownhillData;
   /** With kiteTow: the kite follows this path through bends, flights and set pieces, then lets go for a
-   * finish on foot (kiteRoute.ts). Absent keeps the straight -Z tow. */
+   * finish on foot (kiteRoute.ts). Absent keeps the straight -Z tow. With a `pickup` the kite waits for him
+   * there and has him only from that point to the release: the rest is an ordinary course. */
   kiteRoute?: KiteRouteData;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
   emberCourt?: boolean;
@@ -3155,8 +3162,8 @@ const COMPONENT_DATA_KEYS = new Set([
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
-  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "dir", "gemColour",
-  "cue", "turning", "bolt", "seen", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
+  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "wreck", "dir", "gemColour",
+  "cue", "turning", "bolt", "seen", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => keys.has(key));
@@ -3621,7 +3628,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
     "slip", "closed", "vert", "lit", "cold", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment", "glide",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
-    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
+    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
   let aggregateSamples = source.ocean
@@ -3801,6 +3808,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       : !wearsShopifyPaint(component.t) || !validShopifyPaint(component.paint))) return null;
     if (component.copies !== undefined && (source.toonPark === undefined || component.t !== "mesh" || component.paint === undefined || component.outOfBounds || component.lethal ||
       !validCopies(component.copies))) return null;
+    if (component.wreck !== undefined && (source.toonPark === undefined || !(component.t === "mesh" && component.paint !== undefined || component.t === "rail" && !component.amp && !component.coping) ||
+      component.outOfBounds || component.lethal || component.vert === true || !validWreckPart(component.wreck))) return null;
     if (component.gravityTrack !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false || component.loopRadius !== undefined)) return null;
     if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.trip !== undefined && (component.t !== 'rail' || typeof component.trip !== 'boolean')) return null;
@@ -3837,7 +3846,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         component.cue.hidden && component.solid !== false && !component.cue.from) return null; // (a wall that nobody can see)
     }
     if (component.outOfBounds !== undefined && (component.t !== 'mesh' || component.solid === false || component.lethal === true)) return null;
-    if (component.lethal !== undefined && (component.t !== 'mesh' || (component.solid === false&&
+    if (component.burns !== undefined && (component.t !== 'mesh' || component.lethal !== true || component.solid !== false)) return null;
+    if (component.lethal !== undefined && (component.t !== 'mesh' || (component.solid === false&&!component.burns&&
       component.materialStyle!=='water'&&component.materialStyle!=='jungle-stream'))) return null;
     if(component.swimDepth!==undefined&&(component.t!=='mesh'||component.solid!==false||component.lethal===true||
       !['water','jungle-stream'].includes(component.materialStyle??'')||!Number.isFinite(component.swimDepth)||component.swimDepth<2||component.swimDepth>100))return null;
@@ -5101,6 +5111,8 @@ export class Level {
   spawnPos = new THREE.Vector3(0, 0.1, 0);
   currentSpawn = new THREE.Vector3(0, 0.1, 0); // last activated checkpoint
   activeCheckpoint: CheckpointSnapshot | null = null; // crate or completed bonus
+  /** After a skip back to a checkpoint he had taken before: what had happened by then. A death there puts back that scenery, not the last checkpoint's. */
+  skippedBackTo: Pick<CheckpointSnapshot, 'savedSetPieces' | 'savedKiteDistance'> | null = null;
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
   readonly crawlRoofs: THREE.Box3[] = [];
   readonly invisibleWalls = new WeakSet<THREE.Box3>();
@@ -5186,15 +5198,18 @@ export class Level {
   /** Built with the level from its kiteRoute data. */
   kiteRoute: KiteRoute | null = null;
   kiteSetPieces: KiteSetPieces | null = null;
-  /** The rider's place along the route, published by the player each step. */
+  /** The rider's place along the route, published by the player each step. Where the kite is handed to him on the way
+   * it is -1 until he takes it, and past the end of everything once he has let it go. */
   kiteDistance = 0;
   /** A kite route is finished on foot, so its bonus stone is the ordinary one: landed on, not docked with. */
   get kiteDocksBonus(): boolean { return this.kiteTow && !this.kiteRoute; }
   syncKiteRoute(at: THREE.Vector3): number {
     if (!this.kiteRoute) return -1;
-    this.kiteDistance = this.kiteRoute.project(at.x, at.z).d;
+    const d = this.kiteRoute.startAt(at);
+    // (put down on foot, before a handed kite or after it: what has happened along its route stays as it was)
+    if (d >= 0 || !this.kiteRoute.handed) this.kiteDistance = d;
     this.kiteSetPieces?.reset(this.kiteDistance);
-    return this.kiteDistance;
+    return d;
   }
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
   /** The road of a downhill course, read from its camera nodes. Null everywhere else. */
@@ -5289,7 +5304,7 @@ export class Level {
   private torchFire: TorchFire | null = null;
   killBoxes: THREE.Box3[] = []; // touch-kill hazard volumes, rebuilt each update
   pitBoxes: THREE.Box3[] = []; // static death-pit volumes (custom levels), re-fed into killBoxes
-  private lethalWater: {mesh:THREE.Mesh;bounds:THREE.Box3}[]=[];
+  private lethalWater: {mesh:THREE.Mesh;bounds:THREE.Box3;burns:boolean}[]=[];
   // Visual shallows can cover a solid floor without ever putting the player
   // into swim mode. Keep these out of ground and camera collision queries.
   private readonly foleyWater: {mesh: THREE.Mesh; bounds: THREE.Box3}[] = [];
@@ -5300,15 +5315,19 @@ export class Level {
   private poolWater={heightAt:(x:number,z:number)=>this.swimmingSurfaceAt(x,z)??0};
   private lethalWaterRay=new THREE.Raycaster();
   private lethalWaterHits:THREE.Intersection[]=[];
+  /** The surface found last by `lethalWaterSurfaceAt` is lava (`burns`), not water. */
+  lethalWaterBurns=false;
   /** Query the actual sloping/curved water triangles, not a world-wide sea plane. (A boss's tide is a plane, and its own.) */
   lethalWaterSurfaceAt(x:number,z:number):number|null {
-    let y:number|null=this.boss?.seaAt?.(x,z)??null;
-    for(const {mesh,bounds} of this.lethalWater){
+    let y:number|null=this.boss?.seaAt?.(x,z)??null;this.lethalWaterBurns=false;
+    for(const {mesh,bounds,burns} of this.lethalWater){
       if(x<bounds.min.x||x>bounds.max.x||z<bounds.min.z||z>bounds.max.z)continue;
+      if(burns&&!this.setPieces.present(mesh))continue;
+      if(burns)mesh.updateWorldMatrix(true,false); // (a cue moves it on the fixed step, however seldom the picture is drawn)
       this.lethalWaterRay.ray.origin.set(x,bounds.max.y+1,z);
       this.lethalWaterRay.ray.direction.set(0,-1,0);this.lethalWaterRay.far=bounds.max.y-bounds.min.y+2;
       this.lethalWaterHits.length=0;this.lethalWaterRay.intersectObject(mesh,false,this.lethalWaterHits);
-      const hit=this.lethalWaterHits[0];if(hit&&(y===null||hit.point.y>y))y=hit.point.y;
+      const hit=this.lethalWaterHits[0];if(hit&&(y===null||hit.point.y>y)){y=hit.point.y;this.lethalWaterBurns=burns;}
     }
     return y;
   }
@@ -6632,6 +6651,10 @@ export class Level {
     if (editing) this.setPieces.display(); else { this.setPieces.visited = false; this.resetSetPieces(true); }
     if (editing) this.storm.stage(true); else { this.storm.stage(false); this.storm.reset(null); }
   }
+  /** What a checkpoint remembers when he skips back to it without having taken it: the scenery of the one before, but for what a blast has done since. */
+  setPiecesFrom(before: readonly boolean[] | undefined, now: readonly boolean[] | undefined): boolean[] | undefined {
+    return now?.map((happened, i) => (this.setPieces.byBlast(i) ? happened : before?.[i] === true));
+  }
   resetSetPieces(hard: boolean, passed = false): void {
     this.cameraQuake = 0;
     const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
@@ -6647,8 +6670,11 @@ export class Level {
     }
     if (!this.setPieces.active) return;
     // Without a chase there is no road to measure along: what had happened when he took his checkpoint stays.
-    const banked = this.activeCheckpoint?.savedSetPieces;
-    this.setPieces.reset(hard ? null : behind ?? ((_point, _by, i) => banked?.[i] === true), this.rollingBodies(true), passed, banked);
+    // (A gate that a blast has opened goes with its boxes, and those stand as at the last checkpoint he took.)
+    const banked = (this.skippedBackTo ?? this.activeCheckpoint)?.savedSetPieces, opened = this.activeCheckpoint?.savedSetPieces;
+    // A skip past flights under a handed kite leaves what stands beside them as if he had flown there, and so does a death after it.
+    if (passed && banked && this.kiteRoute) this.setPieces.metAlong(this.kiteRoute.flown(this.kiteDistance), 5).forEach((met, i) => { if (met) banked[i] = true; });
+    this.setPieces.reset(hard ? null : behind ?? ((_point, by, i) => (by === 'blast' ? opened : banked)?.[i] === true), this.rollingBodies(true), passed, banked);
     this.syncSurfaceEdgeRails();
   }
   private boltStruck(bolt: StormBolt): void {
@@ -7741,7 +7767,7 @@ export class Level {
     // Keep Carlisle's cone placeholders individually replaceable after their
     // animated skin loads; their separate contact volumes are unchanged.
     const coneRow=this.builtFromData?.name==='Carlisle Coast'&&isCarlisleConeRow(c);
-    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.turning&&!c.seen&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
+    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.turning&&!c.seen&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.burns&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
       !c.colors&&!c.depthBias&&!c.cameraCutaway&&!c.slip&&c.iceGrip===undefined&&c.castShadow===undefined&&(c.s??[1,1,1]).every(scale=>scale>0)&&
       c.vert===undefined&&(c.opacity??1)===1){
       const key=JSON.stringify([c.color??'#ffffff',c.emissive??'#000000',c.tex??'checker',!!c.doubleSided,!!c.flatShading,c.fog??null]);
@@ -7856,9 +7882,15 @@ export class Level {
       if (tide) this.tides.push(tide);
       this.swimmingPools.push({mesh, bounds, depth:c.swimDepth, tide});
     }
-    if(c.lethal&&(standingWater||jungleStream)){
+    if(c.lethal&&(standingWater||jungleStream||c.burns)){
       mesh.updateMatrixWorld(true);
-      this.lethalWater.push({mesh,bounds:geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld)});
+      if(!geometry.boundingBox)geometry.computeBoundingBox();
+      const bounds=geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
+      // (one that turns may be anywhere round its own point)
+      if(c.burns&&c.turning)bounds.union(new THREE.Box3().setFromCenterAndSize(mesh.position,new THREE.Vector3().setScalar(2*bounds.max.clone().sub(mesh.position).max(mesh.position.clone().sub(bounds.min)).length())));
+      // A sheet that is brought by a cue is looked for all the way it comes and goes.
+      if(c.burns)for(const pose of [c.cue?.from,c.cue?.to])if(pose)bounds.union(cueReach(bounds,pose,mesh.position));
+      this.lethalWater.push({mesh,bounds,burns:!!c.burns});
     }
     if(c.breakable)this.breakableScenery.add(mesh,c.breakable,c.breakGroup);
     if(c.outline&&c.solid!==false){
@@ -8854,7 +8886,7 @@ export class Level {
     this.trampolineCamera = data.trampolineCamera ? {...data.trampolineCamera} : undefined;
     this.kiteRoute = data.kiteTow && data.kiteRoute ? new KiteRoute(data.kiteRoute) : null;
     this.kiteSetPieces = null;
-    this.kiteDistance = this.kiteRoute?.project(data.spawn[0], data.spawn[2]).d ?? 0;
+    this.kiteDistance = this.kiteRoute?.startAt({ x: data.spawn[0], y: data.spawn[1], z: data.spawn[2] }) ?? 0;
     this.minefields = data.minefields?.length ? new Minefields(data.minefields) : null;
     this.killY = data.killY;
     this.fallRecoveryDrop = data.fallRecoveryDrop;
@@ -11643,7 +11675,7 @@ export class Level {
       }
     }
 
-    { const rolling = this.rollingBodies(); this.setPieces.update(dt, this.playerPos, rolling, this.time, this.setPieces.active ? this.blastFronts() : undefined);
+    { const rolling = this.rollingBodies(); this.setPieces.update(dt, this.playerPos, rolling, this.time, this.setPieces.active ? this.blastFronts() : undefined, this.checkpoints);
       if (this.storm.active) { this.storm.update(dt, this.playerPos, this.setPieces.rolling(rolling), this.time); crackle(dt, this.storm.burning); } }
 
     // Keep adjacent spines and their moving deck/rail catches on one clock.
@@ -11658,12 +11690,15 @@ export class Level {
       m.lastDelta.copy(MR_DELTA).sub(m.mesh.position);
       m.mesh.position.copy(MR_DELTA);
       if (m.spin) m.mesh.rotation.y = (m.restYaw ?? 0) + THREE.MathUtils.degToRad(m.spin) * this.time;
+      if (m.turned) m.mesh.quaternion.copy(m.turned);
       m.lastSpinYaw = m.mesh.rotation.y - prevYaw;
       // Player.step can run several fixed ticks before the renderer gets a
       // chance to update matrices. Keep collision on the transform authored
       // by this tick; a local-space BVH itself needs no refit for rigid motion.
       m.mesh.updateWorldMatrix(true, false);
       m.carry?.premultiply(m.mesh.matrixWorld);
+      // (one that is turned as a whole: rotation.y only runs from a quarter turn to a quarter turn, and then back)
+      if (m.turned && m.carry) m.lastSpinYaw = Math.atan2(m.carry.elements[8], m.carry.elements[0]);
       if (m.torch) {
         // the brazier rides the deck: flame AND its pooled light follow
         if (m.carry) { m.torch.group.position.applyMatrix4(m.carry); m.torch.lightAt.applyMatrix4(m.carry); }
@@ -12710,13 +12745,14 @@ export class Level {
       savedFuse: legacyCheckpointFuseReplay() ? undefined : this.crates.map(c => c.fuse),
       savedSpinBridges: this.spinBridges.map(bridge => bridge.activated),
       savedSetPieces: this.setPieces.happened(),
+      savedKiteDistance: this.kiteDistance,
       savedCharges: this.minefields?.buried.banked(this.explosions),
       savedCratesBroken: cratesBroken,
       savedFruit: fruit,
       savedPoints: points,
     };
     this.currentSpawn.copy(position);
-    this.activeCheckpoint = snapshot;
+    this.activeCheckpoint = snapshot; this.skippedBackTo = null;
     return snapshot;
   }
 
@@ -12778,12 +12814,14 @@ export class Level {
       !hard && this.activeCheckpoint ? this.activeCheckpoint.savedSpinBridges?.[index] ?? false : false));
     this.syncSpinBridgeFloors();
     this.boss?.reset(hard);
+    this.toonPark?.wrecks?.reset(hard);
     this.cancelBonusEntry();
     this.discardedBoards.clear(); // no debris from the previous life/run
     this.crateEffects.clear();
     this.breakableScenery.reset(hard);
     if (hard) for (const can of this.trashcans) can.reset();
     if (hard) this.lostBoard?.reset();
+    if (this.kiteRoute?.handed) this.kiteDistance = hard ? -1 : (this.skippedBackTo ?? this.activeCheckpoint)?.savedKiteDistance ?? -1;
     // Hard reset restores the committed crystal baseline and clears any
     // materialized run-local gem; a soft death keeps current-run pickups.
     if (hard) {
@@ -12930,7 +12968,7 @@ export class Level {
     }
 
     if (hard) {
-      this.activeCheckpoint = null;
+      this.activeCheckpoint = null; this.skippedBackTo = null;
       this.enemyLessonMounted=false;
       this.currentSpawn.copy(this.spawnPos);
       this.setBonusPlatformLocked(false);
@@ -16317,6 +16355,7 @@ export class Level {
   // bridge's live suspension physics without breaking away. No-op for ordinary rails.
   grindRope(rail: Rail,position=this.playerPos,rider:object=rail): void {
     this.shopifyPark?.grindRope(rail);
+    this.toonPark?.wrecks?.ground(rail, position);
     for (const r of this.ropes) {
       if (r.rail === rail && (r.state === "idle" || r.state === "sag")) {
         r.active = true;
@@ -20787,7 +20826,7 @@ export class Level {
       // one gem-width along the gate's own tangent, so it stands beside the
       // combo prize (which parks on the gate's normal) instead of inside it
       const finishDir = this.zoneAt(this.gateSpec.x, this.gateSpec.z)?.dir;
-      if (this.kiteTow || this.hudMode === 'bonus' || finishDir === 'E' || finishDir === 'W') {
+      if (this.kiteTow && !this.kiteRoute?.handed || this.hudMode === 'bonus' || finishDir === 'E' || finishDir === 'W') {
         // Side-view courses confine depth; the kite cannot stop and turn back.
         // Keep their earned prize on the approach before the finish pad.
         let dx = pos.x - this.gateSpec.x, dz = pos.z - this.gateSpec.z;

@@ -4540,10 +4540,6 @@ function updateCamera(dt: number): void {
 const CAMERA_UP = new THREE.Vector3(0, 1, 0);
 function updateBaseCamera(dt: number): void {
   const subject = player.renderPosition;
-  // A kite route frames its own reveals, flights and set pieces by distance along the course.
-  const kiteShot = level.kiteRoute && player.kiteRouteDistance >= 0
-    ? level.kiteRoute.framing(player.kiteRouteDistance, level.cameraRig ?? TUNING, level.cameraAirLift ?? TUNING.camAirLift) : null;
-  const cameraValues = kiteShot ?? level.cameraRig ?? TUNING;
   if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active) {
     worldMapController.frameCamera(camera, dt);
     if(!editorViewActive)mapIslandLighting?.update(worldMapController.destinationKey,dt);
@@ -4566,6 +4562,12 @@ function updateBaseCamera(dt: number): void {
     cameraLaneCursor.s = -1;
     cameraLook.reset();
   }
+  // A kite route frames its own reveals, flights and set pieces by distance along the course.
+  const kiteShot = level.kiteRoute?.shot(player.kiteRouteDistance, level.cameraRig ?? TUNING, level.cameraAirLift ?? TUNING.camAirLift, dt, snapped) ?? null;
+  const cameraValues = kiteShot ?? level.cameraRig ?? TUNING;
+  // One handed to him on the way carries him over the rest of the course: while it has him the shot looks down its path,
+  // and no lane or travel zone of what lies below him turns it.
+  const kitePath = level.kiteRoute?.handed && player.kiteRouteDistance >= 0 ? level.kiteRoute : null;
   if(level.boulder?.course&&chaseFilms){
     boulderChaseCamera.update(camera,level.boulder.course,subject,player.cameraSkateSpeed,dt,snapped,player.cameraPoseBounds,
       level.zoneAt(subject.x,subject.z)?.line===true);
@@ -4642,7 +4644,7 @@ function updateBaseCamera(dt: number): void {
   if (parkChaseCamera.ready && !parkChaseCamera.overlayActive) parkChaseCamera.reset();
   // side framing only on E/W stretches — a run-at-camera ('N') zone keeps the
   // normal corridor shot: the fixed lens IS the chase framing there
-  const znHere = level.zoneAt(subject.x, subject.z);
+  const znHere = kitePath ? null : level.zoneAt(subject.x, subject.z);
   const inTurn =
     znHere !== null && (znHere.dir === "E" || znHere.dir === "W");
   sideF += ((inTurn ? 1 : 0) - sideF) * (snapped ? 1 : Math.min(1, 3.5 * dt));
@@ -4697,9 +4699,10 @@ function updateBaseCamera(dt: number): void {
   // Course cameras retain their authored lane; the skate rig returned above.
   // Actual lower-road contact releases the old branch preference. Yaw keeps
   // its normal easing; airborne crossings retain their original lane.
-  if (cameraFallHold.landedFromDrop) cameraLaneCursor.s = -1;
+  if (cameraFallHold.landedFromDrop || kitePath) cameraLaneCursor.s = -1;
   const twistingAir=player.twistingSpaceAir;
-  const lf = twistingAir&&!snapped ? camF : level.cameraDirAt(subject.x, subject.y, subject.z, cameraLaneCursor);
+  const lf = twistingAir&&!snapped ? camF : kitePath ? kitePath.heading(player.kiteRouteDistance)
+    : level.cameraDirAt(subject.x, subject.y, subject.z, cameraLaneCursor);
   const turnK = snapped ? 1 : Math.min(1, 3.5 * dt);
   camF.x += ((lf ? lf.x : 0) - camF.x) * turnK;
   camF.z += ((lf ? lf.z : -1) - camF.z) * turnK;
@@ -4743,7 +4746,7 @@ function updateBaseCamera(dt: number): void {
   const railFollow = player.state === 'grind';
   // A caught rail is support, even over open water. Retaining the airborne
   // apex anchor here loses the rider once the spring camera eases back down.
-  const floorY = waterDeath??(railFollow ? subject.y : player.groundBelowY);
+  const floorY = waterDeath??(railFollow ? subject.y : player.kiteFloorY ?? player.groundBelowY);
   const anchorGoal =
     waterDeath??(swimmingView || cameraFallHold.followingDrop ? subject.y :
     floorY !== null
@@ -4775,9 +4778,11 @@ function updateBaseCamera(dt: number): void {
   // Course controls keep the local tangent. The authored look-ahead affects
   // only the shot, bringing the upcoming bend into narrow screens as well.
   const laneTarget = !twistingAir && level.cameraLookAhead && lf && !znHere
-    ? level.cameraLanePointAhead(cameraLaneCursor, level.cameraLookAhead, cameraLaneTarget)
+    ? kitePath ? kitePath.pointAt(player.kiteRouteDistance + level.cameraLookAhead, cameraLaneTarget)
+      : level.cameraLanePointAhead(cameraLaneCursor, level.cameraLookAhead, cameraLaneTarget)
     : null;
-  const laneOrigin = laneTarget ? level.cameraLanePointAhead(cameraLaneCursor, 0, cameraLaneOrigin) : null;
+  const laneOrigin = !laneTarget ? null : kitePath ? kitePath.pointAt(player.kiteRouteDistance, cameraLaneOrigin)
+    : level.cameraLanePointAhead(cameraLaneCursor, 0, cameraLaneOrigin);
   if(!twistingAir||snapped)cameraViewForward.copy(cameraLaneHeading.step(laneOrigin, laneTarget, camF, dt, snapped));
   if (kiteShot?.look) cameraViewForward.applyAxisAngle(CAMERA_UP, -THREE.MathUtils.degToRad(kiteShot.look));
   camTarget.set(
@@ -4860,7 +4865,7 @@ function updateBaseCamera(dt: number): void {
   // roll would say nothing about it. Applied AFTER lookAt, which rewrites the
   // orientation from scratch each frame, so the roll is about the view axis and
   // never accumulates.
-  const knock = level.kiteSetPieces?.shake ?? 0;
+  const knock = level.kiteSetPieces?.shake ?? level.toonPark?.wrecks?.shake ?? 0;
   if (knock > 0) {
     const k = knock * knock * .16, t = player.runTime * 41;
     camera.position.x += Math.sin(t) * k; camera.position.y += Math.sin(t * 1.31 + 1) * k;
