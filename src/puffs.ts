@@ -1037,8 +1037,8 @@ export class PuffSystem {
       ambient?: boolean; // scenery, not play — may be refused to protect the pool
     } = {},
   ): Puff | null {
-    // SCENERY MUST NOT STARVE PLAY. Nightworks has 94 torches and the authored
-    // plume runs at 13-25 puffs a second each, which on its own filled three
+    // SCENERY MUST NOT STARVE PLAY. A night course has dozens of torches and the
+    // authored plume runs at 13-25 puffs a second each, which on its own filled three
     // quarters of the pool — and a landing burst that finds no free puff is
     // simply not drawn. So ambient emitters are refused above a reserve line,
     // leaving the rest for the effects that are actually about what you did.

@@ -25196,7 +25196,9 @@ export class Player {
         this.walkVelocity.z-=contact.nz*into;
       }
       const heading=this.axisF.x*contact.nx+this.axisF.z*contact.nz;
-      if (heading<0 && this.speed>0) {
+      // (A boundary that leads, `glide`, moves him over and takes nothing for it: with a cosine off his pace on every step of the contact
+      // a rider stood still within a fifth of a second, against something nobody can see. Head-on it stops him like any other.)
+      if (heading<0 && this.speed>0 && !(path.glide && this.freeSkate && !this.isBailing && heading>-.95)) {
         this.speed*=Math.sqrt(Math.max(0,1-heading*heading));
         // On a first-steps course, and with a boulder behind him, it turns the board along itself as well. Whoever steers
         // or flies into it goes on beside it: elsewhere a thumb held a little to one side grinds him to a halt against it.

@@ -38,20 +38,53 @@ const output=/* glsl */`
     gl_FragColor.rgb*=gl_FragColor.a;
 `;
 
+// With SHARED many burners draw one plume (torchFire.ts). Each pair of instances,
+// the front and the rear depth, reads one burner: the rows of its placement,
+// which may lean, and how brightly it burns.
 export const flameVertex=/* glsl */`
   uniform vec3 lower,upper;
   flat varying vec3 eye;
   varying vec3 ray;
   varying float exitDepth;
   flat varying float layer;
+  #ifdef SHARED
+  attribute vec4 rowX,rowY,rowZ;
+  attribute float burn;
+  flat varying float strength;
+  #ifdef USE_FOG
+  #ifdef FOG_EXP2
+  uniform float fogDensity;
+  #else
+  uniform float fogNear,fogFar;
+  #endif
+  #endif
+  #endif
   void main(){
     vec3 endPoint=mix(lower,upper,step(vec3(0.),position));
-    vec4 end=modelViewMatrix*vec4(endPoint,1.);
-    eye=inverse(modelViewMatrix)[3].xyz;
+    #ifdef SHARED
+    mat4 place=modelViewMatrix*transpose(mat4(rowX,rowY,rowZ,vec4(0.,0.,0.,1.)));
+    #else
+    mat4 place=modelViewMatrix;
+    #endif
+    vec4 end=place*vec4(endPoint,1.);
+    eye=inverse(place)[3].xyz;
     ray=endPoint-eye;
     exitDepth=-end.z;
-    layer=gl_InstanceID==0?-1.:1.;
+    layer=(gl_InstanceID&1)==0?-1.:1.;
     gl_Position=projectionMatrix*end;
+    #ifdef SHARED
+    strength=burn;
+    #ifdef USE_FOG
+    // A flame sinks into the same haze as the ground it stands on.
+    float haze=-(place*vec4(0.,.4,0.,1.)).z;
+    #ifdef FOG_EXP2
+    strength*=exp(-fogDensity*fogDensity*haze*haze);
+    #else
+    strength*=1.-smoothstep(fogNear,fogFar,haze);
+    #endif
+    #endif
+    if(strength<.004)gl_Position=vec4(0.,0.,2.,1.);
+    #endif
   }
 `;
 
@@ -71,6 +104,9 @@ export const flameFragment=/* glsl */`
   varying vec3 ray;
   varying float exitDepth;
   flat varying float layer;
+  #ifdef SHARED
+  flat varying float strength;
+  #endif
 
   // Transverse modes at successively smaller scales. Each velocity
   // component is independent of its own coordinate in that band's basis.
@@ -280,9 +316,17 @@ export const flameFragment=/* glsl */`
     // Match the two bright overlapping tongues at the outlet.
     gl_FragColor=1.-(1.-gl_FragColor)*(1.-.62*gl_FragColor);
     #endif
+    #ifdef SHARED
+    gl_FragColor*=strength;
+    // Drawn over what lies behind it (torchFire.ts). Two depths that each cover
+    // c let (1-c)^2 through, and their colours p+p*(1-c) make up the whole.
+    float cover=1.-sqrt(max(0.,1.-gl_FragColor.a));
+    gl_FragColor=vec4(gl_FragColor.rgb/(2.-cover),cover);
+    #else
     // Screen blending multiplies the remaining headroom, so split it
     // geometrically between the two depths, after colour conversion.
     gl_FragColor=1.-sqrt(max(vec4(0.),1.-gl_FragColor));
+    #endif
   }
 `;
 

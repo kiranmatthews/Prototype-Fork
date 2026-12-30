@@ -198,7 +198,7 @@ try {
   const player = new Player(scene);
   player.enterLevel(entry.id);
   const input = makeInput();
-  const mover = level.movers[3];
+  const mover = level.movers.find(m => Math.abs(m.axisV.y) > 0.99 && m.amp > 0 && m.speed > 0);
   assert.ok(mover, "Nightworks landing lift is missing");
   assert.ok(Math.abs(mover.axisV.y) > 0.99 && mover.amp > 0 && mover.speed > 0,
     "the landing fixture must use the authored vertical lift");

@@ -66,6 +66,7 @@ try {
       // As with '?keepgraphics': nothing on a graphics chip to release headlessly.
       graphicsResidency: null,
       stormCutscene: null,
+      releaseTitleScreen() {},
       campaignLevelById: id => id === "missing-alias" ? { fallbackLevelId: next.id } : undefined,
       setEditorBuild: api.setEditorBuild, bonusSession: null,
       resultsPresentation: { retained: true },
@@ -224,8 +225,10 @@ try {
   assert.ok(pad.group.getObjectByName("flat luminous jade deck"), "course beacon disappeared during the switch");
   assert.deepEqual(pad.solids.map(mesh => [...mesh.position, ...mesh.quaternion, ...mesh.scale]), transforms, "course pad collision unexpectedly animated");
   assert.ok(meshes.every(mesh => mesh.parent && mesh.geometry.attributes.position.count > 0));
-  const torch = night.torches[0]; torch.burn = 1; torch.smokeT = 0;
-  night.playerPos.copy(torch.lightAt); night.smokeTorches(0.2);
+  assert.equal(night.torchFire.group.parent, night.root, "the new level's gas torches went out with the old one");
+  assert.equal(direct.switchLevel("nightworks-after-hours"), true); // its torches keep their cones and smoke
+  const smoky = direct.level, torch = smoky.torches[0]; torch.burn = 1; torch.smokeT = 0;
+  smoky.playerPos.copy(torch.lightAt); smoky.smokeTorches(0.2);
   assert.ok(puffs.liveCount > 0, "new native torch stopped producing smoke after the switch"); checks++;
 
   const bonusEntry = { ...next, id: "bonus:switch-old", name: "Suspended bonus" };

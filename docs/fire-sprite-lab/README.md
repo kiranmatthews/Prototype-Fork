@@ -42,6 +42,12 @@ Where two tongues cross, a colour sample at the mean depth alone can jump betwee
 
 The existing heat pass refracts the scenery before the gas and sparks are drawn. Integrated emission modulates the six permanent lights and two nearby lights. The latter fade out before switching between the lantern, hearth and perimeter torches. Heat at the base of the flames lights the [cracks in the coals](../../src/fire-lab/coal-glow.ts) in both bowls, the altar and the hearth. The cracks stay anchored to the underlying geometry as the gas moves.
 
+### Torches in a level
+
+A level with `gasTorches: true` burns its `torch` components and lit movers with the golden torch of the lab. [`src/torchFire.ts`](../../src/torchFire.ts) simulates five plumes and draws every torch from one of them, turned its own way, in a few instanced draws. The same shader, compiled with `SHARED`, reads each torch's placement and lean, dims it with its burn and sinks it into the level's fog. A flame trails behind a moving deck. These torches send up no smoke. A level's nearest torches share a small set of lights, each of which fades out before it goes to another fire.
+
+The lab's screen blend adds whatever lies behind the gas, which suits a wall in firelight. In a level the flame covers what is behind it instead, so it keeps its colour before a bright blue rock. [Torchlight Trouble](../TORCHLIGHT_TROUBLE.md#the-fire) is the first course to use it. `node tools/test-torch-fire.mjs` (part of `npm run check:flame-heat`) checks the placement, lean, burn and sharing.
+
 ### Checking a change
 
 Run `npm run check:flame-heat` for the shader material, alignment, replay and refraction checks. Run `npm run build` and `npm run check:release`. With the build running under `npm run preview`, run `node tools/test-ember-court-browser.mjs http://127.0.0.1:4173/` with Playwright and Chromium available. This test enters from the debug level picker and checks motion, native heat, input and the absence of flame sheet requests.
