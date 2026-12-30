@@ -6125,6 +6125,7 @@ export class Player {
       this.group.quaternion.copy(this.lensHeldTurn);
       this.lensHeld = false;
     }
+    this.runLevel?.boss?.pipePose?.restore();
     this.landingX.restore(this.pos);
     this.renderInterpolator.restore();
     this.group.position.copy(this.pos).add(this.wallPlantHoldBackDrawn);
