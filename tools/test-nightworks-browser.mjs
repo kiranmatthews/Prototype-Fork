@@ -133,14 +133,14 @@ try {
  assert.equal(report.review.components.filter(c=>c.t==='enemy').length,0);assert.equal(report.assets.enemies,0);
  assert.match(report.stamp,/Codex\/sol fork/);assert.deepEqual(errors,[]);
  console.log(`PASS native ${mode} browser: eight chapters, actual required challenge contacts, ${report.review.frame} fixed ticks, continuously mounted; ${report.assets.rocks.ready} rock assets ready, no enemies, clean console.`);
- // Original Nightworks keeps its rock assets and places no enemies.
+ // Original Nightworks (Torchlight Trouble) keeps its rock assets and places every enemy it is given.
  await page.goto(`${base}/?playtest&level=dark${full?'':'&lite'}`);
  await page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.blocksGameplay,null,{timeout:90000});
  const original=await page.evaluate(async()=>{const l=window.__game.getLevel();await l.prepareJungleAssets();const {NIGHTWORKS_LEVEL}=await import('/src/levels/nightworks.ts');return {sourceEnemies:NIGHTWORKS_LEVEL.components.filter(c=>c.t==='enemy').length,rocks:l.nightworksRocks?.diagnostics,scenery:l.jungleAssetDiagnostics,enemies:l.enemies.length};});
  await page.screenshot({path:`${output}/original-${mode}.png`});
  await writeFile(`${output}/original-${mode}.json`,JSON.stringify({assets:original,errors},null,2));
- assert.equal(original.sourceEnemies,0);assert.equal(original.enemies,0);
+ assert.ok(original.sourceEnemies>0);assert.equal(original.enemies,original.sourceEnemies);
  assert.equal(original.rocks.ready,original.rocks.models);assert.deepEqual(original.rocks.errors,[]);assert.deepEqual(errors,[]);
  if(original.scenery){assert.deepEqual(original.scenery.errors,[]);assert.equal(original.scenery.pendingCells,0);}
- console.log(`PASS original Nightworks ${mode}: ${original.rocks.ready} rock assets ready, no enemies, clean console.`);
+ console.log(`PASS original Nightworks ${mode}: ${original.rocks.ready} rock assets ready, ${original.enemies} enemies, clean console.`);
 } finally {await browser.close();}

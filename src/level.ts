@@ -2,6 +2,7 @@ import {COLOURED_GEMS,colouredGemCollection,isColouredGemColour,type ColouredGem
 import {createDesertMaterial} from './desertMaterials';
 import {attachFlameHeat} from './flameHeatSource';
 import {writeTorchHeat} from './torchHeat';
+import {TorchFire} from './torchFire';
 import './releaseImageUrls';
 import { createCloudRoad, type CloudRoadSection } from './cloudRoad';
 import { SKYSTREAM_SUN } from './skystreamSun';
@@ -222,6 +223,7 @@ import { TitanEncounter } from './boss/titanEncounter';
 import { UtuEncounter } from './boss/utuEncounter';
 import { GorgonEncounter } from './boss/gorgonEncounter';
 import { HankEncounter } from './boss/hankEncounter';
+import { TideEncounter } from './boss/tideEncounter';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { LabFires, LAB_FIRES, type FireArrangement, type LabFire } from './labFires';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
@@ -538,6 +540,8 @@ export interface WallPathRuntime {
   closed: boolean;
   /** A collider only (`invisible`): no mesh of it is drawn, so `worldSolids` holds no surface of it either. */
   colliderOnly?: boolean;
+  /** A boundary that only leads (CustomComponent.glide): it takes no pace from a rider who meets it at a slant. */
+  glide?: boolean;
 }
 
 export interface WallPathSample {
@@ -626,8 +630,11 @@ const PUFF_TORCH_RATE: [number, number] = Array.isArray(PUFF_TORCH.rate)
 
 interface Torch {
   group: THREE.Group; // post + bowl + flame, parked at the torch's base
-  flames: THREE.Mesh[]; // the licking cones, scaled + spun on their own phase
+  flames: THREE.Mesh[]; // the licking cones, scaled + spun on their own phase (none where torchFire burns)
   lightAt: THREE.Vector3; // world point the pooled light sits at (the flame's heart)
+  rim: number; // height of the bowl's rim over the base
+  scale: number; // flame size
+  cool: boolean; // burns cold blue instead of orange
   seed: number; // per-torch offset so no two flicker in step
   burn: number; // 0..1 — eased; a phase pad's torch dies as the pad goes ghost
   wantBurn: number; // what it's easing TOWARD (1 lit, 0 out)
@@ -1025,6 +1032,7 @@ export interface CustomComponent {
   minefieldTrap?: number; // rail: detonate this pressure field on contact. A piece of Nightmare Grove's scenery: it stands until every charge of this field has gone off
   checkpointTrip?: boolean; // tumblezone: mandatory forward board-ejecting threshold
   openFloor?: boolean; // roofedtemple: retain authored floor; hollowcavebore: physical floor break
+  cameraEaseSteps?: boolean; // presentation view: when hands close on a rope or a bar and set him over in one step, the picture follows within a quarter of a second
   cameraCutaway?: boolean; // scenery-only: hide foreground obstruction during an E/W camera view
   p: [number, number, number];
   bridgeSpan?: BridgeAnchors; // shared pinned ends for rope, suspended deck and attached scenery; preserves each component's unloaded geometry
@@ -1141,6 +1149,7 @@ export interface CustomComponent {
   artProxy?: boolean; // keep native collision/camera geometry while Meshy modules own its rendering
   invisible?: boolean; // wall/pit/ramp: collider only; nitro crate: concealed at its exact authored burial height
   containment?: boolean; // wallpath: course boundary resolved after ordinary contacts; cannot be ridden or grabbed. wall: an ordinary box, but no wallride takes hold of it
+  glide?: boolean; // wallpath with containment: it only leads him to a line. A rider who meets it at a slant slides along it and keeps his pace
   scenerySolid?: boolean; // explicit hard/soft override for rendered scenery; native gameplay support remains authored
   solid?: boolean; // wallpath: false makes a visual-only scenery sweep (earth banks/backdrops)
   cycle?: number;
@@ -1500,9 +1509,10 @@ export interface CustomLevelData {
    * that the titan tilts, lifts and throws (src/boss/titanEncounter.ts). 'gorgon': the chase down a railway
    * after a gorgon's wagon, all of it ground (src/boss/gorgonEncounter.ts). 'utu-boys': the side-on fight on a slab
    * three bikers drag down a highway (src/boss/utuEncounter.ts). 'hank': the chase after a scarecrow under his own
-   * kite, by road and on the swing of the rider's (src/boss/hankEncounter.ts). A boss's rounds start at the level's
+   * kite, by road and on the swing of the rider's (src/boss/hankEncounter.ts). 'king-tide': on foot, from stool to
+   * stool, on a sandbar the tide comes in over (src/boss/tideEncounter.ts). A boss's rounds start at the level's
    * checkpoints, in order. */
-  encounter?: 'titan' | 'gorgon' | 'utu-boys' | 'hank';
+  encounter?: 'titan' | 'gorgon' | 'utu-boys' | 'hank' | 'king-tide';
   /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
@@ -1527,6 +1537,8 @@ export interface CustomLevelData {
   kiteRoute?: KiteRouteData;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
   emberCourt?: boolean;
+  /** Torches and lit movers burn with the Fire Lab's gas flame (torchFire.ts) instead of three cones and puffs of smoke. */
+  gasTorches?: boolean;
   /** A first-steps course: no trial clock, a death costs nothing in either play mode, and a few rules are easier (docs/LEVEL_FILE_FORMAT.md). */
   gentle?: boolean;
   /** Where his board lies waiting: until he reaches it he has none to ride (src/lostBoard.ts). */
@@ -3134,13 +3146,13 @@ const LEVEL_DATA_KEYS = new Set([
   'encounter', 'kiteTow', 'kiteRoute', 'downhill',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "batchedBlocks", "atmosphere", "light", "landingMark", "desertHeat",
-  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
+  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gasTorches", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "tide", "drift", "crawlUnder", "laneTurn",
   "orbit", "spin", "bounce", "legacyBounce",
-  "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
-  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
+  "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
+  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
   "lit", "fire", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
@@ -3424,7 +3436,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
   if (source.crateLayoutRevision !== undefined && source.crateLayoutRevision !== 1) return null;
-  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys' && source.encounter !== 'hank') return null;
+  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys' && source.encounter !== 'hank' && source.encounter !== 'king-tide') return null;
   if (source.atmosphere !== undefined && !validAtmosphere(source.atmosphere)) return null;
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
@@ -3440,7 +3452,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   // (a park and a set are two ways to wear the same picture: a level has one or the other)
   if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gasTorches", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   // (the course runs toward -Z, and so do its keys)
   if (source.light !== undefined && (!Array.isArray(source.light) || source.light.length > 64 || source.boulderChase !== undefined || !source.light.every((key, i, all) => validLightKey(key) && Array.isArray(key.at) && key.at.length === 3 &&
@@ -3610,9 +3622,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
-    "slip", "closed", "vert", "lit", "cold", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
+    "slip", "closed", "vert", "lit", "cold", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment", "glide",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
-    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "loopSide",
+    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
   let aggregateSamples = source.ocean
@@ -3749,6 +3761,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.carry !== undefined && (component.foe !== "carrier" || !CARRIED_KINDS.includes(component.carry))) ||
       ((component.wake !== undefined || component.aloft !== undefined || component.windup !== undefined || component.recovery !== undefined) && component.t !== "enemy") ||
       (component.boards !== undefined && component.t !== "speedpad" && component.t !== "checkpoint") ||
+      (component.glide !== undefined && (component.t !== "wallpath" || component.containment !== true)) ||
       (component.trick !== undefined && !tricks.has(component.trick)) ||
       (component.dir !== undefined && !directions.has(component.dir)) ||
       (component.structureStyle !== undefined &&
@@ -4123,13 +4136,14 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         component.dkind || component.cloudRoad || (component.yaw ?? 0) % 90 !== 0 || (component.s?.[1] ?? 1) <= .25)) return null;
     if (component.arcSteps !== undefined && (component.t !== "vertramp" ||
         !Number.isInteger(component.arcSteps) || component.arcSteps < 8 || component.arcSteps > 48)) return null;
-    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraFollowCourse !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined || component.cameraFollowAcross !== undefined) {
+    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraFollowCourse !== undefined || component.cameraTelephoto !== undefined || component.cameraEaseSteps !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined || component.cameraFollowAcross !== undefined) {
       if (component.t !== "camnode" || !component.cameraView || !component.s) return null;
       if (!!component.cameraPosition !== !!component.cameraTarget) return null;
       if (component.cameraFollowDistance !== undefined && (!component.cameraPosition || component.cameraFollowDistance < 2 || component.cameraFollowDistance > 100)) return null;
       if (component.cameraKeepDistance && component.cameraFollowDistance === undefined) return null;
       if (component.cameraFollowCourse && (!component.cameraPresentationOnly || !component.cameraPosition)) return null;
       if (component.cameraTelephoto && !component.cameraKeepDistance) return null;
+      if (component.cameraEaseSteps && component.cameraFollowDistance === undefined) return null;
       if (component.cameraFollowTargetHeight !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowTargetHeight < 0 || component.cameraFollowTargetHeight > 8)) return null;
       if (component.cameraFollowLead !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowLead < 0 || component.cameraFollowLead > .7)) return null;
       if (component.cameraFollowAcross !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowAcross < 0 || component.cameraFollowAcross > 1)) return null;
@@ -5280,6 +5294,8 @@ export class Level {
   // a handful of lights, no recompiles.
   private torchLights: THREE.PointLight[] = [];
   private torchLightIntensity = 7.2;
+  /** The flames of a `gasTorches` level; null where torches keep their cones. */
+  private torchFire: TorchFire | null = null;
   killBoxes: THREE.Box3[] = []; // touch-kill hazard volumes, rebuilt each update
   pitBoxes: THREE.Box3[] = []; // static death-pit volumes (custom levels), re-fed into killBoxes
   private lethalWater: {mesh:THREE.Mesh;bounds:THREE.Box3;burns:boolean}[]=[];
@@ -5295,9 +5311,9 @@ export class Level {
   private lethalWaterHits:THREE.Intersection[]=[];
   /** The surface found last by `lethalWaterSurfaceAt` is lava (`burns`), not water. */
   lethalWaterBurns=false;
-  /** Query the actual sloping/curved water triangles, not a world-wide sea plane. */
+  /** Query the actual sloping/curved water triangles, not a world-wide sea plane. (A boss's tide is a plane, and its own.) */
   lethalWaterSurfaceAt(x:number,z:number):number|null {
-    let y:number|null=null;this.lethalWaterBurns=false;
+    let y:number|null=this.boss?.seaAt?.(x,z)??null;this.lethalWaterBurns=false;
     for(const {mesh,bounds,burns} of this.lethalWater){
       if(x<bounds.min.x||x>bounds.max.x||z<bounds.min.z||z>bounds.max.z)continue;
       if(burns&&!this.setPieces.present(mesh))continue;
@@ -6451,6 +6467,7 @@ export class Level {
     else if (this.builtFromData?.encounter === 'gorgon') this.boss = new GorgonEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'hank') this.boss = new HankEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'utu-boys') this.boss = new UtuEncounter(this, this.root);
+    else if (this.builtFromData?.encounter === 'king-tide') this.boss = new TideEncounter(this, this.root, this.builtFromData);
     // Older published Sky Bridge data inherits the native sightline defaults.
     // Explicit atmosphere/material-fog fields can override them; copy/export
     // materializes the effective defaults before assigning a different ID.
@@ -8632,6 +8649,7 @@ export class Level {
       ...(view.cameraKeepDistance !== undefined ? { cameraKeepDistance: view.cameraKeepDistance } : {}),
       ...(view.cameraFollowCourse ? { cameraFollowCourse: true } : {}),
       ...(view.cameraTelephoto ? { cameraTelephoto: true } : {}),
+      ...(view.cameraEaseSteps ? { cameraEaseSteps: true } : {}),
       ...(view.cameraFollowTargetHeight !== undefined ? { cameraFollowTargetHeight: view.cameraFollowTargetHeight } : {}),
       ...(view.cameraFollowLead !== undefined ? { cameraFollowLead: view.cameraFollowLead } : {}),
       ...(view.cameraFollowAcross !== undefined ? { cameraFollowAcross: view.cameraFollowAcross } : {}),
@@ -8675,6 +8693,7 @@ export class Level {
       hugeDropBail: this.hugeDropBail ? undefined : false,
       ...(this.skateReference ? {skatepark: true, skateReference: {...this.skateReference, stats: {...this.skateReference.stats}}} : {}),
       keepPlayFog: this.keepPlayFog || undefined,
+      gasTorches: this.torchFire ? true : undefined,
       minefields: this.minefields?.data,
       cameraAirLift: this.cameraAirLift,
       cameraLookAhead: this.cameraLookAhead,
@@ -8854,6 +8873,7 @@ export class Level {
     this.perfectGrindBoost = data.perfectGrindBoost === true;
     this.hugeDropBail = data.hugeDropBail !== false;
     this.keepPlayFog = data.keepPlayFog === true;
+    this.torchFire = data.gasTorches === true ? new TorchFire() : null; // before the first torch is built
     this.cameraAirLift = data.cameraAirLift;
     this.cameraLookAhead = data.cameraLookAhead;
     this.cameraRig = data.cameraRig ? {...data.cameraRig} : undefined;
@@ -10062,6 +10082,7 @@ export class Level {
               ...(c.cameraFollowCourse ? { cameraFollowCourse: true } : {}),
               ...(c.cameraKeepDistance !== undefined ? {cameraKeepDistance:c.cameraKeepDistance} : {}),
               ...(c.cameraTelephoto ? {cameraTelephoto:true} : {}),
+              ...(c.cameraEaseSteps ? {cameraEaseSteps:true} : {}),
               ...(c.cameraFollowTargetHeight !== undefined ? {cameraFollowTargetHeight:c.cameraFollowTargetHeight} : {}),
               ...(c.cameraFollowLead !== undefined ? {cameraFollowLead:c.cameraFollowLead} : {}),
               ...(c.cameraFollowAcross !== undefined ? {cameraFollowAcross:c.cameraFollowAcross} : {}),
@@ -10291,6 +10312,7 @@ export class Level {
     this.blockworksMattes?.dispose();this.blockworksMattes=null;
     this.lostBoard = null;
     this.emberCourt?.dispose();this.emberCourt=null;
+    this.torchFire?.dispose();this.torchFire=null;
     this.labFires?.dispose();this.labFires=null;
     this.grove?.dispose();this.grove=null;this.groveLight?.dispose();this.groveLight=null;this.nightSounds?.stop();this.nightSounds=null;
     this.chargeArt?.dispose();this.chargeArt=null;
@@ -11192,6 +11214,8 @@ export class Level {
   wetsFeet(x: number, y: number, z: number): boolean {
     const pool = this.swimmingSurfaceAt(x,z,y);
     if (pool !== null && pool >= y-.015 && pool < y+1.45) return true;
+    const sea = this.boss?.seaAt?.(x,z) ?? null;
+    if (sea !== null && sea >= y-.015 && sea < y+1.45) return true;
     for (const {mesh,bounds} of this.foleyWater) {
       if (x<bounds.min.x || x>bounds.max.x || z<bounds.min.z || z>bounds.max.z ||
           y>bounds.max.y+.015 || y<bounds.min.y-1.45) continue;
@@ -11782,9 +11806,21 @@ export class Level {
         light.position.copy(t.lightAt);
         // flicker the pool too, or the fires dance over a dead-still pool of
         // light and the whole effect reads as a decal
-        const flick = t.lab ? t.lab.fire.lightScale : 0.85 + 0.15 * Math.sin(this.time * 13 + t.seed * 2.3);
+        const flick = t.lab ? t.lab.fire.lightScale : 0.85 + (this.torchFire ? 2 * (this.torchFire.light(t) - 1) // in step with the gas itself
+          : 0.15 * Math.sin(this.time * 13 + t.seed * 2.3));
         light.color.copy(t.lab?.tint ?? TORCHLIGHT);
         light.intensity = this.torchLightIntensity * t.burn * flick;
+        light.userData.reach = Math.sqrt(bestD);
+      }
+      if (this.torchFire) {
+        // A light that goes from one fire to another does it in the dark: each
+        // is dimmed as its fire comes level with the nearest one that has none.
+        let next = Infinity;
+        for (let i = 0; i < this.torches.length; i++) {
+          const t = this.torches[i];
+          if (!taken.has(i) && t.burn > 0.03) next = Math.min(next, Math.hypot(t.lightAt.x - px, t.lightAt.y - py, t.lightAt.z - pz));
+        }
+        for (const light of this.torchLights) if (light.intensity > 0) light.intensity *= THREE.MathUtils.smoothstep(next - light.userData.reach, 0, 3);
       }
     }
 
@@ -15091,6 +15127,7 @@ export class Level {
       built.heights,
     );
     if (invisible) runtime.colliderOnly = true;
+    if (c.glide) runtime.glide = true;
     for (const [index, box] of built.collision.entries()) {
       (c.containment === true ? this.containmentWalls : this.walls).push(box);
       this.wallPathByBox.set(box, runtime);
@@ -16840,8 +16877,9 @@ export class Level {
     const group = new THREE.Group();
     group.position.set(x, baseY, z);
     if (h > 0.05) {
+      const girth = this.torchFire ? Math.max(1, 0.75 * scale) : 1; // (a bowl two metres wide does not stand on a broomstick)
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.13, h, 6),
+        new THREE.CylinderGeometry(0.08 * girth, 0.13 * girth, h, 6),
         new THREE.MeshLambertMaterial({ color: 0x2e2a26, emissive: 0x140d08 }),
       );
       post.position.y = h / 2;
@@ -16861,7 +16899,7 @@ export class Level {
       if (EDITOR_BUILD) { // (the flames hang together elsewhere: this is what a click finds)
         const grip = new THREE.Mesh(new THREE.BoxGeometry(.7 * scale, 1.3 * scale, .7 * scale), new THREE.MeshBasicMaterial({ visible: false })); grip.position.y = h + .7 * scale; grip.userData.noShadow = true; group.add(grip);
       }
-      const t: Torch = { group, flames: [], lightAt: new THREE.Vector3(x, baseY + h + .8 * scale, z), seed: this.torches.length * 1.7,
+      const t: Torch = { group, flames: [], lightAt: new THREE.Vector3(x, baseY + h + .8 * scale, z), rim: h + .23 * scale, scale, cool: false, seed: this.torches.length * 1.7,
         burn: 1, wantBurn: 1, smokeT: Infinity, lab };
       this.torches.push(t);
       this.enterTorch(t);
@@ -16873,7 +16911,7 @@ export class Level {
       ? [0xe4f4ff, 0x5cc8ff, 0x1a63d8] // cold-burning: the metronome's blue team
       : [0xfff0b0, 0xffa32c, 0xd8410e];
     const flames: THREE.Mesh[] = [];
-    for (let i = 0; i < 3; i++) {
+    if (!this.torchFire) for (let i = 0; i < 3; i++) {
       const r = (0.3 - i * 0.07) * scale;
       const fh = (0.55 + i * 0.42) * scale;
       const f = new THREE.Mesh(
@@ -16899,6 +16937,9 @@ export class Level {
       group,
       flames,
       lightAt: new THREE.Vector3(x, baseY + h + 0.55 * scale, z),
+      rim: h + 0.23 * scale,
+      scale,
+      cool,
       seed: this.torches.length * 1.7,
       burn: 1,
       wantBurn: 1,
@@ -16906,7 +16947,7 @@ export class Level {
       // not cough in unison the moment the level loads.
       smokeT: (this.torches.length % 7) * 0.31,
     };
-    attachFlameHeat(group,emit=>writeTorchHeat(emit,this.vfxT,h,scale,t.burn,t.seed),flames);
+    attachFlameHeat(group,emit=>writeTorchHeat(emit,this.vfxT,h,scale,t.burn,t.seed),this.torchFire?.sprites??flames);
     this.torches.push(t);
     this.enterTorch(t);
     return t;
@@ -16926,6 +16967,7 @@ export class Level {
   // scene. Aimed each frame at whichever fires are nearest the skater.
   private buildTorchLights(): void {
     if (this.torches.length === 0) return;
+    this.torchFire?.build(this.root, this.torches.filter(t => !t.lab)); // (one with a flame of its own keeps that)
     this.torchLightIntensity=this.atmosphere?.profile==='drowned-crown'?18:this.builtFromData?.components.some(c=>c.tex==='nightworks-caldera')?24:7.2;
     const n = Math.min(6, this.torches.length);
     for (let i = 0; i < n; i++) {
@@ -16965,6 +17007,8 @@ export class Level {
       // depth-read passes after it would otherwise paint straight over a ghost
       // that left the depth buffer empty, and it would vanish against open sky.
       depthWrite: true,
+      // Where two pads share ground, the one that is there covers the ghost of the other.
+      polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
       // fogs like everything else: the ghost reads where you judge the next stand
     });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), litMat);
@@ -18250,6 +18294,7 @@ export class Level {
   }
   updateSceneryView(camera:THREE.Camera,clearInspectionView=false):void {
     this.emberCourt?.view(this.time,this.playerPos);
+    this.torchFire?.view(this.time,camera,this.playerPos);
     this.grove?.burn(()=>this.labFires??=new LabFires(this.root),this.minefields?.buried??null);
     this.labFires?.view(this.time,camera,clearInspectionView);
     this.groveClock.value=this.time;
@@ -20842,6 +20887,7 @@ export class Level {
   // whole particle pool on scenery nobody is looking at, starving the effects
   // that are actually about play.
   private smokeTorches(dt: number): void {
+    if (this.torchFire) return; // the gas burns clean: glowing puffs over it read as pink blobs
     const px = this.playerPos.x, py = this.playerPos.y, pz = this.playerPos.z;
     for (const t of this.torches) {
       if (t.burn < 0.35) continue; // a dying or dead fire stops smoking
@@ -21812,39 +21858,11 @@ export class Level {
     this.buildCustom(JSON.parse(JSON.stringify(levelSources().SKY_BRIDGE_LEVEL)) as CustomLevelData);
   }
 
-  // ---- THE NIGHTWORKS: platforming in the dark ---------------------------
+  // ---- THE NIGHTWORKS' ROCKS ----------------------------------------------
   //
-  // No skating course, no lines to carve — a machine hall at night where the
-  // only ground is machinery on a cycle and the only light is fire. Every
-  // hazard is a TIMING hazard, so the level is really one long lesson in
-  // reading a rhythm, taught the classic way: one idea per section, on its
-  // own, then two at once, then everything.
-  //
-  // The course is a CLIMBING ZIGZAG — ten hard turns, y0 at the dock to y70
-  // at the summit gate. The -z stretches ride a camera lane (the frame and
-  // the controls swing round the bend, radius 14 so the swing leads you in);
-  // the CROSS-stretches are travel ZONES — classic side-scroll platforming
-  // where the camera never yaws at all — and every corner isle runs long in
-  // the outgoing direction so the frame has settled before the first
-  // obstacle asks for a jump. Every ferry and lift carries a burning brazier
-  // (a mover in the dark IS a moving light), and the phase pads run ONE
-  // metronome in two teams — AMBER lit while BLUE is dark, then they trade.
-  //
-  //   A  fire-ferries out                                       (-z)
-  //   B  the lift bank                SIDE-SCROLL LEFT   (-x)  y0->12
-  //   C  the pad metronome                  turn RIGHT   (-z)
-  //   D  GRAND RAILS over pure void          SWITCHBACK  (+x)
-  //   E  the ferry line + the lift stair     turn RIGHT  (-z)  y12->26
-  //   F  rope ferries over pure void   SIDE-SCROLL LEFT   (-x)
-  //   G  metronome II, a ferry, up again     turn RIGHT  (-z)  y26->34
-  //   H  the lift tower               SIDE-SCROLL RIGHT  (+x)  y34->56
-  //   I  the long rail, moving landing       turn RIGHT  (-z)
-  //   J  everything on the beat       SIDE-SCROLL LEFT   (-x)  y56->64
-  //   K  last lift, last swing, summit       turn RIGHT  (-z)  y64->70
-  //
-  // No safety floor under the rails or the ropes: they ARE the route, with a
-  // checkpoint right before each crossing so the void costs seconds, not
-  // progress.
+  // Islands, moving stones, rocks that take turns and ridges under a rail, each
+  // with its own outline as its collision. The courses built of them are level
+  // data: Torchlight Trouble (docs/TORCHLIGHT_TROUBLE.md) and Guptus Eruptus.
   private buildNightworksRock(c: CustomComponent): void {
     if (!isNightworksSurface(c.dkind)) return;
     this.nightworksRocks ??= new NightworksRocks();
@@ -21859,6 +21877,7 @@ export class Level {
     if(c.t==="mover") {
       this.mover(c.p[0],top,c.p[2],s[0],s[2],c.axis??"x",c.amp??4,c.speed??.6,c.phase??0,!!c.lit,s[1],c.travelSign??1);
       const mover=this.movers[this.movers.length-1];mesh=mover.mesh;delta=mover.lastDelta;
+      mover.orbit=c.orbit; // (a rock may go round like any other deck)
       const previous=mesh.material as THREE.MeshLambertMaterial;previous.map?.dispose();previous.dispose();
       mesh.material=new THREE.MeshLambertMaterial({color:0xa98258,emissive:0x1e2638});
       if(mover.torch){const shift=new THREE.Vector3(-s[0]*.24+.55,0,-s[2]*.24+.55);mover.torch.group.position.add(shift);mover.torch.lightAt.add(shift);rotateTorch(mover.torch);}

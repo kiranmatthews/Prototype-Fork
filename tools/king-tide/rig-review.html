@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>King Tide · rigs, skins and the beach</title>
+<link rel="icon" href="data:,">
+<style>
+:root{font:14px system-ui,sans-serif;color:#f6f8fc;background:#141b26;color-scheme:dark;--rule:#344253;--soft:#aec0d1;--mint:#77edcf;--warm:#f8c669;--bad:#ff9277}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}
+header,footer,.row{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+header,footer{padding:14px 20px;background:#141b26}header{border-bottom:1px solid var(--rule);justify-content:space-between}
+h1,h2,p,ol,ul,dl,dd{margin:0}h1{font-size:18px;letter-spacing:-.3px}h1 span{font-weight:400;color:var(--soft)}a{color:var(--mint);text-decoration:none}
+main{display:grid;grid-template-columns:minmax(0,1fr) 372px;height:calc(100dvh - 53px)}
+section{display:flex;flex-direction:column;min-width:0}#stage{position:relative;flex:1;min-height:260px;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+aside{border-left:1px solid var(--rule);background:#1b2533;overflow:auto}
+details{border-bottom:1px solid var(--rule)}details>div{display:grid;gap:11px;padding:2px 18px 18px}
+summary{padding:14px 18px;font:600 11px/1.6 ui-monospace,monospace;letter-spacing:1.4px;text-transform:uppercase;color:var(--mint);cursor:pointer}
+p,li,dd{color:var(--soft);line-height:1.5}b,strong{color:#f6f8fc;font-weight:600}
+label{display:flex;align-items:center;gap:8px}label output{margin-left:auto;color:var(--mint);font:12px ui-monospace,monospace}
+button,select{background:#263447;color:inherit;font:inherit;font-weight:550;padding:8px 11px;border:1px solid #40536a;border-radius:7px;cursor:pointer;min-width:0}
+button:hover,select:hover,button:focus-visible,select:focus-visible{border-color:var(--mint);outline:none}button:disabled{cursor:default;opacity:.5}
+select{max-width:100%}#rig{width:100%}.main{background:var(--mint);color:#132c30;border-color:transparent;font-weight:700}
+input{margin:0;accent-color:var(--mint)}input[type=range]{width:100%;min-width:0}
+.grow{display:flex;gap:8px;flex-wrap:wrap}.grow>*{flex:1 1 auto}
+details details{border:0}details details>summary{padding:0;letter-spacing:0;text-transform:none;font:600 13px system-ui,sans-serif}#more dl{margin-top:9px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}dt{color:#f6f8fc}
+#card{position:absolute;top:14px;left:16px;pointer-events:none;background:#141b26c7;border-radius:7px;padding:8px 13px 7px;max-width:calc(100% - 32px)}#card b{font-size:18px}#card span{display:block;color:#dfe8ef;font:12px/1.6 ui-monospace,monospace}
+#note{position:absolute;left:20px;bottom:16px;margin:0;padding:8px 12px;border-radius:6px;background:#141b26e6;color:var(--warm);max-width:calc(100% - 40px)}
+#labels span{position:absolute;left:0;top:0;font:11px/1 ui-monospace,monospace;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none;white-space:nowrap}
+#chain{display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:var(--soft)}#chain button{padding:4px 9px;font-weight:500}#chain button::after{content:' ×';color:var(--soft)}
+#when{flex:1 1 90px;width:auto}#clock{font:13px ui-monospace,monospace;color:var(--soft);min-width:52px;text-align:right}
+#drop{position:relative;scroll-margin:46px;display:grid;gap:9px;justify-items:center;text-align:center;border:1.5px dashed #4d637c;border-radius:9px;padding:18px 14px}#drop.over,body.over #drop{border-color:var(--mint);background:#22324480}
+#file{position:absolute;width:1px;height:1px;opacity:0}#file:focus-visible+#pick{border-color:var(--mint)}
+#report{display:grid;gap:7px;padding:0;list-style:none}#report li{padding-left:17px;position:relative}#report li::before{content:'';position:absolute;left:0;top:.52em;width:8px;height:8px;border-radius:50%;background:var(--mint)}
+#report li.odd::before{background:var(--warm)}#report li.bad::before{background:var(--bad)}#report li.bad{color:#ffd0c3}#report button{padding:0 3px;border:none;background:none;color:var(--mint);font-weight:500;text-decoration:underline}
+#steer{display:grid;grid-template-columns:auto 1fr 58px;gap:7px 10px;align-items:center;color:var(--soft)}#steer output{font:12px ui-monospace,monospace;color:var(--mint);text-align:right}
+ol{padding-left:20px;display:grid;gap:6px}code{font:12px ui-monospace,monospace;color:#f6f8fc;background:#0f1620;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}
+#fit,#done{display:grid;gap:11px}#worn{display:grid;gap:6px}#worn div{display:flex;justify-content:space-between;align-items:center;gap:8px}#worn button{padding:4px 9px}
+footer{border-top:1px solid var(--rule);padding:12px 20px}#play{min-width:76px}
+@media(max-width:820px){main{display:block;height:auto}#stage{flex:none;height:54dvh}aside{border:0}header,footer{padding:11px 14px}#card{left:14px;top:11px}#card b{font-size:16px}#note{left:12px;bottom:10px;max-width:calc(100% - 24px)}details>div{padding:0 14px 16px}summary{padding:13px 14px}}
+</style>
+</head>
+<body>
+<header><h1>King Tide <span>/ Rigs, skins and the beach</span></h1><a href="./?playtest&amp;level=king-tide">Play the fight →</a></header>
+<main>
+<section>
+<div id="stage"><canvas id="view-canvas"></canvas><div id="labels"></div><div id="card"><b id="name">Loading</b><span id="facts"></span></div><p id="note" role="status" hidden></p></div>
+<footer>
+<button id="play" class="main">Pause</button><button id="step">Step</button>
+<select id="rate" aria-label="Speed"><option value=".1">⅒ speed</option><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1" selected>Full speed</option></select>
+<select id="view" aria-label="Seen from"></select>
+<input id="when" type="range" min="0" max="1" step="any" value="0" aria-label="Moment"><span id="clock"></span>
+</footer>
+</section>
+<aside>
+<details open><summary id="kind">Rig</summary><div>
+<select id="rig" aria-label="What to look at"></select>
+<div class="row" id="bones"><label><input type="checkbox" id="bind">Bind pose</label><label>Show <select id="overlay"><option value="none">the skin</option><option value="bones">bones</option><option value="leaves">what squashes</option><option value="sockets">sockets</option><option value="weights">whose each point is</option></select></label></div>
+<details id="more" open><summary>What to know of it</summary><dl id="about"></dl></details>
+</div></details>
+<details open><summary id="motion">Motion</summary><div>
+<div class="grow"><select id="act" aria-label="Act"></select><button id="then">Then …</button></div>
+<div id="chain" hidden></div>
+<label><input type="checkbox" id="scenery" checked><span id="all-round">The sea, the logs and all the rest</span></label>
+<p>Drag to turn, scroll or pinch to come closer. The game’s own lens stays where the game has it.</p>
+</div></details>
+<details open><summary>Take it out</summary><div>
+<div class="grow"><button id="export">Bind pose · GLB</button><button id="export-all">All rigs · ZIP</button></div>
+<div class="grow"><button id="pictures">Pictures · ZIP</button><select id="stance" aria-label="How it stands in the pictures"><option value="open">for a generator: arms up, no eyes</option><option value="bind">as it is bound</option></select></div>
+<div class="grow"><button id="cut">Cut a finished sheet into its views · ZIP</button><input id="sheet" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+<p>How a model is made from these, step by step: <code>docs/KING_TIDE_SKINNING.md</code></p>
+</div></details>
+<details open><summary id="put">Put a model on it</summary><div id="model" aria-busy="false">
+<div id="drop"><input id="file" type="file" accept=".glb,model/gltf-binary"><button id="pick">Choose a GLB</button><p id="hint"></p></div>
+<div id="fit" hidden>
+<div class="row"><b id="source"></b></div>
+<div id="steer"></div>
+<div class="grow"><button id="settle">Settle from here</button><button id="again">Find its place again</button></div>
+<div class="row"><label><input type="checkbox" id="bend" checked><span id="bend-says">Bend it into the rig’s pose</span></label><label id="eyes-label"><input type="checkbox" id="eyes">Put our eyes in</label><label><input type="checkbox" id="ghost" checked><span id="ghost-says">Our grey body through it, in the bind pose</span></label></div>
+</div>
+<ul id="report"></ul>
+<div class="grow"><button id="save" class="main" hidden>Download the skin</button><button id="off" hidden>Take it off</button></div>
+<div id="done" hidden><ol id="where"></ol><button id="copy">Copy the line</button></div>
+<div id="worn"></div>
+</div></details>
+</aside>
+</main>
+<script type="module" src="../../src/boss/tideReview.ts"></script>
+<script>
+  // Skins and pictures are asked for from the game's own root, not from this folder.
+  const gameBase = document.createElement('base');
+  gameBase.href = new URL('../../', location.href).href;
+  document.head.prepend(gameBase);
+</script>
+</body></html>

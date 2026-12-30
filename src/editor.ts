@@ -8563,7 +8563,11 @@ export class Editor {
       });
       boolRow("contain player", () => c.containment === true, (value) => {
         if (value) c.containment = true;
-        else delete c.containment;
+        else { delete c.containment; delete c.glide; }
+      });
+      if (c.containment) boolRow("leads riders", () => c.glide === true, (value) => {
+        if (value) c.glide = true;
+        else delete c.glide;
       });
       boolRow("invisible in play", () => c.invisible === true, (value) => {
         if (value) c.invisible = true;

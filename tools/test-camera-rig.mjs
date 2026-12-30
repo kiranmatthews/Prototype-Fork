@@ -263,6 +263,21 @@ try {
   follower.apply(camera,{view:{...broadside,cameraKeepDistance:false},weight:1},sideSubject,true,undefined,{travel:{x:1,z:0},distance:6});
   near(camera.position.distanceTo(sideTarget),6,'legacy side view changed scale');
   follower.restore(camera);
+  // Hands that close on a rope or a bar set him over by up to a metre in one step. A view that asks for it takes that in over a
+  // quarter of a second, follows whoever runs or rides to the step, and comes to rest where the plain view stands.
+  for(const eased of [true,false]){
+    const stepper=new CameraViewFraming(),shotView=eased?{...broadside,cameraEaseSteps:true}:broadside,pace=12/60;let x=0,last=0,most=0;
+    for(let i=0;i<90;i++){
+      x+=pace+(i===30?.98:0);
+      stepper.apply(camera,{view:shotView,weight:1},sideSubject.set(x,0,0),i===0,undefined,{travel:{x:1,z:0},distance:18,dt:1/60});
+      if(i>0&&i<30)near(camera.position.x-last,pace,'the picture lags behind a rider');
+      if(i>0)most=Math.max(most,camera.position.x-last);
+      if(i===45)near(camera.position.x,x,'the picture is still on its way after a quarter of a second',.13);
+      last=camera.position.x;stepper.restore(camera);
+    }
+    near(last,x,'the picture never caught up',.001);
+    assert.ok(eased?most<pace+.14:most>pace+.97,`a catch moves the picture by ${most.toFixed(2)} m in one step`);
+  }
 
   const legacy = { camDist: 3.8, camHeight: 5.1, camTilt: 3.3, camOffset: -1.25 };
   near(legacyCameraRigTuning(legacy).camDist, 5.05, 'legacy offset was not folded into distance');

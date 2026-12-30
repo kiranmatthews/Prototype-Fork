@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 
 // The portrait sampler uses equal square cells. Don't silently
 // ship a flattened preview, missing row or lower-resolution replacement.
-for (const [id, cols, rows, size] of [['luke', 3, 3, 448], ['petra', 4, 2, 448], ['hank', 4, 3, 448], ['utu', 4, 3, 448], ['gauge']]) {
+for (const [id, cols, rows, size] of [['luke', 3, 3, 448], ['petra', 4, 2, 448], ['hank', 4, 3, 448], ['utu', 4, 3, 448], ['tide', 4, 2, 448], ['gauge']]) {
   const png = await readFile(new URL('../public/boss-hud/' + id + '.png', import.meta.url));
   assert.equal(png.toString('ascii', 1, 4), 'PNG', id);
   assert.ok(png[25] === 6 || (png[25] === 3 && png.includes('tRNS')), id + ' needs transparency');
@@ -192,6 +192,29 @@ try {
   volley = ['r']; hurt.r = 1; hurt.b = hurt.l = 0;
   gang.update(10, .01);
   checkHit(9, 5, 5);
+
+  // King Tide: one face a round, and one for the five bounces that end it.
+  const king = new BossMeter(new BossPlate({ id: 'tide' }), 14, 14);
+  assert.equal(king.plate.name, 'King Tide');
+  assert.equal(king.intro, true, 'his bar fills once he is on his feet');
+  king.update(14, 2.25);
+  assert.equal(king.portrait(true), 1, 'idle blink');
+  assert.equal(king.portrait(false), 0, 'reduced motion holds the expression');
+  king.update(14, .5);
+  const strike = (health, reaction, standing) => {
+    king.update(health, .01);
+    assert.equal(king.portrait(true), reaction, 'flinch at ' + health);
+    assert.equal(king.portrait(false), standing, 'reduced motion at ' + health);
+    assert.equal(king.impacts.length, 1);
+    king.update(health, .8);
+    assert.equal(king.portrait(true), standing, 'held at ' + health);
+  };
+  for (let hp = 13; hp >= 5; hp--) strike(hp, hp < 8 ? 6 : 2, hp <= 5 ? 5 : hp <= 8 ? 4 : hp <= 11 ? 3 : 0);
+  assert.equal(king.tired, true);
+  for (let hp = 4; hp >= 0; hp--) strike(hp, 6, hp ? 5 : 7);
+  king.plate.restart++;
+  king.update(5, .01);
+  assert.equal(king.impacts.length, 0, 'the finale again: five pips are back, and nothing breaks');
   console.log('PASS boss portraits, round boundaries, volleys, fractional breaks, restores and reduced motion');
 } finally {
   await server.close();

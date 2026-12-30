@@ -23330,6 +23330,65 @@ to 1.1 million triangles in a frame. Its sounds were measured and not
 heard. The Vietnamese on five shop boards should be read once by somebody
 who speaks it.
 
+## 2026-12-29 — Torchlight Trouble: one beat, one camera, and the Fire Lab's flame
+
+**Prompt to playable took 2 h 54 min** (09:27 to 12:21 UTC): by then the new course could be ridden from the spawn to the gate in one go. Reviews by independent agents, what they found and the rebuilding that followed took until 01:20 UTC the next day.
+
+- **Brief:** clean up gameplay, camera and layout, with a rhythm as at Pier Pressure, crate puzzles and enemies in good places and the right amount of challenge; stop the camera from turning by 90 degrees; let the ground make the change between running ahead and running across; put the Fire Lab's flame on the torches.
+- **One camera:** eleven views used to turn the picture, often in the middle of a jump, and the stick with it. Now it has one heading and one tilt from the spawn to the gate. The course goes north, into the picture, or east, across it, and at ten corners a rock face, a spit, a doorway or a field of lamps says which.
+- **The stones follow the runner:** everything that moves goes round in eight beats of 28 steps, and in a row each stone runs one jump behind the last. Whoever keeps running through a row never waits.
+- **The fire follows the runner:** TNT is lit with the feet and opens what lies ahead: a line of boxes behind three bars, a bridge that five bounces count in, a gate at the end of a curve of green lamps. A robot thrown over a gap lights the last one.
+- **Thirteen phrases**, 125 boxes, twelve checkpoints, twelve enemies, 177 pieces of fruit. The crystal stands in the eye of a wheel that can be ridden, on a rock that is only there for every second stone. The Fuse Store, the bonus room, is unchanged. [The guide](TORCHLIGHT_TROUBLE.md) has the score, the puzzles and how the camera is done.
+- **The fire:** 106 torches burn the gas flame of the Fire Lab, drawn from five simulated plumes in a few instanced draws, without smoke. A flame leans back from the way its stone moves. A level asks for it with `gasTorches`.
+- **How hard it is:** 32 newcomers by script, who know a thing only once it has caught them, all reach the gate and lose 2.6 lives each on the way (median 2, at most 6). In the version the reviewers saw it was 3.5, with a slightly clumsier script. About half of what is left goes on a Spin at a TNT or on a rock that is only there for a moment.
+- **What the reviews changed:** a quick rock stands alone between two stones that stay, because from a rock that goes nobody has the time to look at the next one. Whoever aims at the solid rock of a pair stands on both. Behind a bar the rock goes up a step, because boxes do not stop a board, and behind the step there is room to land for a hop with the stick held. Walls that shut a way are higher than what he pulls himself up on by merely holding the stick. TNT throws six metres on, so it stands where that is solid ground. Floors go on under rock faces that lean back. No free box hangs at the height of a head. The torches had lost the flame's bright heart to the wrong blend.
+- **New for levels:** `glide` lets an unseen boundary lead a rider without taking speed, `cameraEaseSteps` keeps a side view calm when hands close on a rope, and night rocks can go round a ring ([level format](LEVEL_FILE_FORMAT.md)). A phase rock's ghost no longer covers a rock that is there, in every level.
+- **Ridden by a script** on the real `Player` and `Level`, by input alone: 115 s without a fall, 206 s with every box and the crystal, 92 s on the stopwatch (gold is 105 s). `npm run check:torchlight` plays every phrase from eight points of the clock, with every button a fifteenth of a second late, with a stick that is never let go, with a board left to itself and with a hop up each step, and it asserts the camera, the unseen boundaries, the rock faces and the rhythm.
+- **Checks:** passed on the published state, merged with `main` at 99ac0087 (Monkey Luke and the new Nightmare Grove included): `check:torchlight` (with the edge audit for this level), `check:levels`, `test-nightworks`, `test-torch-fire`, `test-camera-rig`, `test-timed-steps`, `test-side-scroll-direction`, `test-level-switch-transactions`, `test-editor-motion-transforms`, `test-nightmare-grove`, `test-minefields`, `validate-landing-indicator`, `check:flame-heat`, the production build and the release size (983,228,077 of 1,000,000,000 bytes).
+- **Browser:** the production build in Chromium at 1280 × 720 MAX. Picked from the MENU, the level starts on its first rock; `L` leads through all twelve checkpoints with the camera at the same heading at each, `K` one back; a fall takes one life and brings him back to the last checkpoint; the gate ends the level. No console error and no failed request.
+- **Failing the same way on `main` without this work:** `test-editor-atmosphere` (the gouraud vortex), `test-bonus-platform-placement`, `test-level-placement-polish` (crate primer), `test-nightworks-after-hours`, `test-level-camera-air-lift`, and the edge audit for levels other than this one. `test-level-switch-transactions` failed too and runs again.
+- **Not judged:** no person has played it yet, so how it feels in the hands, how it sounds and how fast it runs on a real graphics card are open.
+
+## 2026-12-30 — King Tide: a beach chief fought on foot, from stool to stool
+
+**Prompt to a fight playable from start to finish took about 5 hours 17 minutes** (29 December, 08:28–13:45 UTC). Most of it went on the design and on parts built side by side. The time after that went on a longer race and finale, the skinning page, seven reviews and two rounds of fresh readers, and on what they found.
+
+- **Brief:** a boss about classic platforming on foot: jumps, spins, platform to platform, minions, attacks to evade. A tribal chief on a beach, two to three times Bone Man's size. A greybox about gameplay, with character and prop rigs that can be skinned later.
+- **Place:** a level of its own, `king-tide`, in no campaign slot yet.
+- **Idea:** he comes down on a stool, so be on the one next door: that one throws the rider. The same seven logs stand planted, then float, then run past in rows, because he drums the tide in.
+- **The chief:** a sea ogre 5.9 m tall (2.3 times Bone Man), crowned, enthroned and drummed in with what the tide leaves on a beach. His crown, necklace, staff and drum are paddles, boards, net floats, a channel marker and his own belly, so he borrows no real people's dress.
+- **Round one, low tide:** his staff drives a log into the sand and the logs next door throw whoever is on them. It sticks, and he can be spun while he tugs at it: once after one blow, once after two. Then he comes down himself.
+- **Round two, the flood:** two leaps, then three, then four, counted out on his belly. His minions and a ring over the water come between.
+- **Round three, the race:** three crossings of two drifting rows under coconuts, each to spin a log of his throne out from under him.
+- **Finale:** five bounces on his belly beat the tide back out. He goes under and has to be gone after, comes up, is sent off along the lane and can be had again in the same breath.
+- **After a death** the rider goes back to the start of the round. Minions already beaten and throne logs already knocked out stay away.
+
+**Played by scripted riders** on the real `Player` and `Level`, by input alone:
+
+- An exact rider wins in 135 s without a death, about three quarters of it on the way from one stool to another.
+- So do riders a third of a second late, on eight-way keys, with Spin held in every air, or tapping Jump at every throw.
+- A rider who never spins, never jumps or never leaves his stool gets no further than the first, third and second hit.
+- Every jump and spin leaves at least 0.38 s to press in, and more than a thousand throws with the stick held every way never end in the water.
+
+**Difficulty by the usual yardstick.** The simulated average player died 1.9 times on the way through and a good one 0.4. The same two die 4.0 and 1.4 times against the Utu Boys. This compares the fights; it does not predict how often a person will die. The third crossing is the hardest moment: about three in ten average riders who come to it die there.
+
+**Seven independent reviews** (play, animation, camera, engine, skinning, code, sound) found 67 things. The worst: whoever kept pushing forward after knocking a log out was swallowed by the throne; a coconut never hurt anybody at the edge of a log, so the race could be waited out and then flown over; the first minions gathered just out of the spin's reach, and a simulated newcomer died to them twice a fight. All of that is mended, and the fight's own test now checks for it.
+
+**Read by fresh eyes.** Four simulated readers who knew nothing of the fight saw 26 strips of frames, two before a round of changes and two after it. Each would have done the right thing in 25 of the 26. What would have caught them out changed the fight:
+
+- The ring he slaps out was harmless on a stool in round one and deadly in round two. It crosses the stools in both now, drawn as one line, and no white flash runs ahead of it.
+- A white light that ran ahead of his staff was jumped instead of the staff. It is gone. The staff is seen to come all the way round, and stops at his side before it comes back.
+- The five bounces shared one health point, so the first seemed not to have counted. Every hit takes the same piece of the bar now.
+- He hid the rider when it mattered most. He is seen through there.
+- All four would have hit him while he tugged at a staff that was in for good. He leaves it now, and stands there with nothing open.
+
+- **Rigs:** 19 rigs with 252 joints and one contract, pinned by a test. King, groms, staff, crown pieces, stools, throne and coconuts are grey bodies hung on bones by name. The rock and everything lying on the beach are eight plain models without bones.
+- **Skinning:** a [page](https://kiranmatthews.github.io/Prototype-Fork/tools/king-tide/rig-review.html) shows every rig bound and in motion, gives out the pictures a model is made from, and fits a Tripo or Meshy model without bones to a rig while it plays. See [the guide](KING_TIDE_SKINNING.md). Its test models were sculpted in code: no real Tripo or Meshy file has been through it yet.
+- **Shared code:** an encounter can throw the rider sideways, knock him down without hurting him, say where its own sea stands, tell when he slides, and put its own landing mark in place of the game's cross. `src/tuning.ts` is unchanged.
+- **Checks:** the fight's own test in all its parts, rigs and parts, boss health bars, level checks, type check, production build and release size. In Chromium at 1920 × 1080 the built game was won by key presses alone, through the results, a retry, a death, another level and back, without a console error.
+- **Failing on `main` before this and untouched by it:** the full Rusty Rails test (*only a grind hurts her*), and the import check for The Last Straw, whose path is longer than an import may be.
+- **Not judged:** how it feels in a person's hands, how it sounds, and how it runs on a real graphics card or phone. Nobody has played it or listened to it yet.
+
 ## 2026-12-30 — Guptus Eruptus (Grey Box), one tune in three turns
 
 **8 hours 12 minutes from request to the first full ride from start to

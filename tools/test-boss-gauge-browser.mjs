@@ -16,7 +16,7 @@ try {
     const gauge = document.images[0];
     await gauge.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = 1800;
+    canvas.width = 14 * 180; // the longest bar there is: King Tide's
     canvas.height = 216;
     const c = canvas.getContext('2d', { willReadFrequently: true });
     c.drawImage(gauge, 0, 0);
@@ -26,9 +26,9 @@ try {
     };
     const source = sample();
     const casts = [{ id: 'petra', glasses: () => true }, { id: 'luke' }, { id: 'hank' },
-      { id: 'utu', hurt: { l: 0, r: 0, b: 0 }, struck: () => false }];
+      { id: 'utu', hurt: { l: 0, r: 0, b: 0 }, struck: () => false }, { id: 'tide' }];
     for (const cast of casts) {
-      const luke = cast.id === 'luke', max = luke ? 9 : 10;
+      const luke = cast.id === 'luke', max = luke ? 9 : cast.id === 'tide' ? 14 : 10;
       const meter = new BossMeter({ cast, gauge: gauge.cloneNode(), restart: 0 }, max, max);
       await meter.plate.gauge.decode();
       const hits = Array.from({ length: max }, (_, i) => max - i);

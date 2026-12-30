@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>King Tide · portraits</title>
+<link rel="icon" href="data:,">
+<style>
+body{margin:0;padding:16px;font:14px system-ui,sans-serif;color:#f3f6f8;background:#4a6a72}
+img{display:block;max-width:100%}
+</style>
+</head>
+<body>
+<script type="module">
+  import { Portraits } from '../../src/boss/tidePortraits.ts';
+  const image = new Image(); image.alt = 'The eight portraits of King Tide'; image.src = await new Portraits().sheet(); document.body.append(image);
+  window.__sheet = image.src;
+</script>
+<script>
+  // Skins are asked for from the game's own root, not from this folder.
+  const gameBase = document.createElement('base');
+  gameBase.href = new URL('../../', location.href).href;
+  document.head.prepend(gameBase);
+</script>
+</body></html>

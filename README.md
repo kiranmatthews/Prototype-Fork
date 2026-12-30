@@ -227,6 +227,28 @@ that go on where a rail ends. 63 of its 174 boxes are off that ride. Direct link
 [docs/PIER_PRESSURE.md](docs/PIER_PRESSURE.md); `npm run check:pier-pressure`
 rides it with the real player and measures its rhythm.
 
+`King Tide` is a boss fought on foot, from platform to platform. Seven cut logs
+stand on a sandbar like stools round a fire, and a sea ogre over twice Bone Man's
+height comes down on them: be on the one next door, and it throws you over his
+head. The tide comes in under the fight, so the same logs stand planted, then
+float, then run past in rows, and his minions hop after you from log to log. It is
+a greybox: every body and prop in it is ready to be given a
+[skin](docs/KING_TIDE_SKINNING.md). Direct link:
+`?playtest&level=king-tide`. See [docs/KING_TIDE.md](docs/KING_TIDE.md);
+`npm run check:king-tide` plays it from the first jump to the last with the real
+player.
+
+`Torchlight Trouble` is rocks that float in a night without a floor. Everything that
+moves goes round in the same eight beats, and in a row each stone runs one jump behind
+the one before it, so a runner finds the next one where it is needed. What burns opens
+the way: TNT to step on, a bridge that five bounces count in, a row of green lamps that
+goes off alongside, a robot to throw at the last fuse. The crystal stands in the eye of
+a wheel. The camera looks the same way from the start to the gate, and at each of the ten
+corners the ground says whether to run into the picture or across it. The torches burn
+the gas flame of the Fire Lab. Direct link: `?playtest&level=dark`. See
+[docs/TORCHLIGHT_TROUBLE.md](docs/TORCHLIGHT_TROUBLE.md); `npm run check:torchlight`
+rides it with the real player.
+
 `Low Road` is an experiment in riding downhill at speed, on three roads: Coast,
 Canyon and Forest. Hold the stick forward to fold into a tuck, hold a brake to
 throw the board across the road with one glove on the asphalt, and stay on: past

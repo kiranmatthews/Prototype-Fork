@@ -180,8 +180,9 @@ try {
         compareMotion(data, editor.data, t, transform, new THREE.Matrix3().setFromMatrix4(transform), false);
       });
     }
-    check(`${mode}: source-owned Nightworks ferry retains independent clocks and flexible grips`, () => {
-      const native = new Level(new THREE.Scene(), { id: "dark", name: "Nightworks" });
+    // (the last of the three rope ferries Nightworks had until its new course of 29 December 2026: no level carries one now)
+    check(`${mode}: a rope ferry retains independent clocks and flexible grips`, () => {
+      const native = build(fixture([{ t: "ropeswing", dkind: "nightanchorrock", p: [-36, 34.6, -202], len: 7, amp: .75, speed: 0, phase: 0, yaw: 0, axis: "x", range: 5.5, cycle: .4, travelPhase: Math.PI / 2 }]));
       let edited;
       try {
         const source = native.ropeSwings.find(rope => rope.travel && Math.abs(rope.travel.phase - rope.phase) > .1);

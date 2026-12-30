@@ -17,6 +17,7 @@ export const siteEntries = {
   golfCartLab: 'golf-cart-lab.html',
   enemyReferenceReview: 'tools/enemies/reference-review.html',
   enemyMotionReview: 'tools/enemies/motion-review.html',
+  kingTideRigs: 'tools/king-tide/rig-review.html',
   crtReview: 'crt-review.html',
   skateboardLab: 'skateboard-lab.html',
   skatePoseReview: 'skate-pose-review.html',
