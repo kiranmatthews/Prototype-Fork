@@ -161,7 +161,11 @@ export class Rider {
   /** Goes through the checkpoint box at `at` and sees that the game has banked it. Nothing to do if he starts from it, or has hit it already. */
   *bank(at, { u = 0 } = {}) {
     if (this.trial) return; const { line } = this.run_, S = this.leg.section.from + at, box = this.l.checkpoints.find(c => Math.abs(line.locate(c.spawnPos).s - S) < 2.5); if (!box) this.fail(`there is no checkpoint at ${round(at)}`);
-    if (!box.active) yield* this.run(at - 1.6, { u }); this.say(`bank the checkpoint at ${round(at)}`); for (let n = 0; !box.active; n++) { if (n > 90) this.fail('the checkpoint did not take'); yield* this.hold({ ...this.forward(at + 9, u, { jump: false }), spin: n % 14 < 5 }); }
+    if (!box.active && (this.s < at - 1.6 || this.s > at + .3)) yield* this.run(at - 1.6, { u }); this.say(`bank the checkpoint at ${round(at)}`);
+    for (let n = 0; !box.active; n++) { // (straight at it, as long as it stands before him)
+      if (n > 90) this.fail('the checkpoint did not take'); const dx = box.spawnPos.x - this.p.pos.x, dz = box.spawnPos.z - this.p.pos.z, d = Math.hypot(dx, dz), aside = this.s < at && Math.abs(this.u - u) > .4;
+      yield* this.hold({ ...(aside ? { aim: [dx / d, dz / d], jump: false } : this.forward(at + 9, u, { jump: false })), spin: n % 14 < 5 });
+    }
   }
   /**
    * Under a flying kite, to station `to`. `line` gives [s, u] or [s, u, 1] points: where he should hang, and whether Jump holds

@@ -9,7 +9,7 @@ export function lay(line) {
 }
 
 export const TOP = 13.6, LIFT = -7.9;        // height of the terrace over the ledge; the middle of the miners' basket
-export const NEAR = 5.02;                    // the moment at which the rope is at its near end, if he is in step; a beat later it is at the far one, and he lets go
+export const NEAR = 2.62;                    // the moment at which the rope is at its near end, if he is in step; a beat later it is at the far one, and he lets go
 const ROLL = [.57, .97, 1.37, 1.77];        // his kicks, in seconds after he let go
 const NOSE = [3.8, 8.8], KICK = 12.95;       // the rock the rope hangs from, and the wall across the shaft: 4.15 m from face to face
 const WORN = 15.15;                          // so far the edge of the terrace is a slope

@@ -116,7 +116,7 @@ function lake(c) {
   rim('Heat along the road', 29, LEAPS[0], 6.4, -1.5); rim('Heat along the road', 385, 401, 10.2, -1.4); rim('Where the lake spills over', a, b, -5.4, -1.7);
 }
 
-const LANE = [0, 0, 1.9, 0, -1.5, 0], TAPS = [0, 1.6, 2.4, 0, 0, 0]; // where he should be as he leaves: in for the first short stone, and the bend takes him out to the second by itself. (With keys he flies straight on while the road bends, and has to be farther in)
+const LANE = [0, 0, 1.9, 0, -1.5, 0], TAPS = [0, 2, 3.2, 1.2, 0, 0]; // where he should be as he leaves: in for the first short stone, and the bend takes him out to the second by itself. (With keys he flies straight on while the road bends, and has to be farther in)
 /** The other way from the fifth stone: he does not turn, leaps over the end of it with Grind held, and the wire takes him through the crystal and home. */
 function* straightOn(r) {
   const { line } = r.run_, S = r.leg.section.from + SIXTH[0], a = rad(line.plan.at(S).h), [x, , z] = line.world(S, SIXTH[1]), gone = () => (r.p.pos.x - x) * Math.sin(a) - (r.p.pos.z - z) * Math.cos(a);

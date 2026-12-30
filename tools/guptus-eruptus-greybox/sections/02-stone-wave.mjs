@@ -6,7 +6,7 @@ export const title = 'The stone wave';
 export function lay(line) { line.go(28.8, { rise: 4.5 }).mark('kerb').go(64.6, { rise: 8.2 }).mark('pedal').go(7.4, { rise: 7.4 }); }
 
 const KEY = 3.6, SLOPE = .14, FOOT = -.9, STROKE = 1.5; // each key's length, metres up per metre, the first key's middle height over the beach, metres up and down
-const CREST = 1.99, PACE = 9, AHEAD = .35;              // the crest passes s = 0 at that moment of the bar and runs on at his pace; he is best off a third of a second ahead of it, where every next key is level with his own
+const CREST = 2.79, PACE = 9, AHEAD = .35;              // the crest passes s = 0 at that moment of the bar and runs on at his pace; he is best off a third of a second ahead of it, where every next key is level with his own
 const mid = s => FOOT + SLOPE * s, low = s => mid(s) - STROKE - .1, missing = LEAPS.slice(0, 5).map(d => 28.8 + d + 14.4), DRY = '#6a6f8c';
 /** For the river that feeds it (91): where the lava round the keys begins and ends, and how high it stands there, over the start of this scene. */
 export const FIRE = [missing[1] + 2 * KEY, missing[4] + KEY], LAVA = s => low(s) + .1;
@@ -40,7 +40,7 @@ export const legs = [
   {
     name: 'The wave', from: -8, flow: true, *go(r) {
       if (r.all) { yield* r.stop(-5.6, { u: -1.8 }); yield* r.spin({ boxes: 3, to: -2, u: -3, by: 4 }); yield* r.stop(-3, { u: 0 }); }
-      yield* r.until(() => r.since(when(r.s - 3) - .1) < .1, { by: 4, what: 'the first key' }); if (r.all) for (const [s, u] of CREAM) { yield* r.run(s - 1.6, { u: u / 3 }); yield* r.spin({ boxes: 1, to: s + 3, by: .8, u: u / 3 }); } else yield* r.run(12); for (const s of missing) { yield* r.jump(s - .4, { hold: 3 }); if (r.on === 'hang') yield* r.pull(); } yield* r.run(103, { by: 8 });
+      yield* r.until(() => r.since(when(r.s - 3 * (1 - r.speed / PACE)) - .1) < .1, { by: 4, what: 'the first key' }); if (r.all) for (const [s, u] of CREAM) { yield* r.run(s - 1.6, { u: u / 3 }); yield* r.spin({ boxes: 1, to: s + 3, by: .8, u: u / 3 }); } else yield* r.run(12); for (const s of missing) { yield* r.jump(s - .4, { hold: 3 }); if (r.on === 'hang') yield* r.pull(); } yield* r.run(103, { by: 8 });
     },
   },
 ];

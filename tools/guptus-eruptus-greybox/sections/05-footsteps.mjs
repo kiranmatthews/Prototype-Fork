@@ -9,12 +9,12 @@ export function lay(line) {
   line.bend(14, 15).bend(28.8, -30).bend(14.8, 15).bend(14, -15).bend(28.8, 30).bend(17.6, -15).go(2.5).step(5.6).go(2.5);
 }
 
-const FIRST = 3.41, PACE = 9, AHEAD = 2.06;                              // the first runner is in the mouth at that moment of the bar; every foot comes down that long before him
+const FIRST = 1.01, PACE = 9, AHEAD = 2.06;                              // the first runner is in the mouth at that moment of the bar; every foot comes down that long before him
 const BLOWS = [0, 14.4, 28.8, 36, 43.2, 57.6, 72, 86.4, 93.6, 100.8];   // where the feet come down: long, long, short, short, long, twice
 const PRINTS = [[68.1, 78], [82.1, 88.2], [91.9, 95.4], [99.1, 106.2]]; // what they have left of the floor over the river
 const EDGES = [64, ...PRINTS.map(p => p[1])];                            // where he leaps
 const HALF = 4.5, RISE = 4.8, DEEP = 3;                                  // half a doorway; how high a sill comes out of the road, and its length
-const SILLS = [{ a: -6.9, flush: 2.9 }, { a: 52.3, flush: 3 }];          // the near edge of each, and the moment it lies flush: whoever is let in then passes the next foot in the clear
+const SILLS = [{ a: -6.9, flush: .5 }, { a: 52.3, flush: .6 }];          // the near edge of each, and the moment it lies flush: whoever is let in then passes the next foot in the clear
 const DRY = [[30.6, 34], [37.8, 41.2]], TOLL = [[7.2, -2.2], [21.6, 2.2]]; // two gaps under the short notes, over a dry floor: here he learns the pair that lies over the river later. And two boxes between the long ones, left and right
 const SKY = [43.4, 56.2], ROOF = 106.5, LIFT = 118, END = 122.9;         // the hall under the open sky; the end of the roof; the lifting stone and what lies behind it
 const when = s => FIRST + s / PACE;
@@ -30,13 +30,13 @@ export function draw(c) {
   // --- what he runs on
   [0, ...DRY.flat(), SKY[0]].forEach((s, i, S) => { if (i % 2) c.floor('Floor of the tube', S[i - 1], s, { w: 10.6, thick: 3, groundSpeedLimit: PACE }); }); // (at a runner's pace on the board too: it is the pace of the feet)
   for (const [, far] of DRY) c.plank('Ramp out of the gap', far - 2.7, far + .05, { w: 10.4, y: -.9, to: .02, thick: 1.4, color: '#6a6f8c', edgeGrinding: false });
-  c.floor('Dry floor under the gaps', DRY[0][0] - .4, DRY[1][1] + .4, { w: 10.6, y: -.9, thick: 1.4, color: '#6a6f8c', edgeGrinding: false });
+  c.floor('Dry floor under the gaps', DRY[0][0] - .4, DRY[1][1] + .4, { w: 10.5, y: -.9, thick: 1.4, color: '#6a6f8c', edgeGrinding: false });
   for (const [s] of DRY) c.lip(s, { w: 9.4, color: edge }); for (const [s, u] of TOLL) c.boxes(s, ['w', 'w'], { u, nm: 'Between the feet' });
   c.floor('Floor under the skylight', ...SKY, { w: 17, thick: 3, groundSpeedLimit: PACE }).floor('Floor of the tube', SKY[1], EDGES[0], { w: 11, thick: 5, groundSpeedLimit: PACE }).floor('Last hall', 110.2, LIFT, { w: 12, thick: 5 });
   PRINTS.forEach(([a, b], i) => c.floor(`Footprint ${i + 1} over the river`, a, b, { w: 6.4, thick: 5, color: step }));
   for (const s of EDGES) c.lip(s, { w: s === EDGES[0] ? 10 : 6.2, color: edge });
   c.put(...river('Lava under the tube', range(62, 112, 2.5).map(s => [...c.p(s, 0, { y: -3 }), 13.4]), { kills: true, thread: .16, rim: 1 }));
-  c.mover('Lifting stone', LIFT + 2.5, { w: 6.4, l: 4.96, thick: 9, y: 2.8, amp: 2.8, at: 5.84, ...BEATS });
+  c.mover('Lifting stone', LIFT + 2.5, { w: 6.4, l: 4.96, thick: 9, y: 2.8, amp: 2.8, at: 3.44, ...BEATS });
   for (const side of [-1, 1]) box(c, 'Rock beside the lifting stone', LIFT + 2.6, side * 4.76, .8, [3, 9.6, 4.8], { top: floor, side: c.C.rock }, FIRM); // (a double jump and a pull-up take him over it: quicker than the stone, for whoever dares)
 
   ridge(c);

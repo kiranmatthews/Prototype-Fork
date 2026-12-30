@@ -47,7 +47,7 @@ export function draw(c) {
 }
 export const legs = [
   { name: 'He knocks', from: 0, flow: true, *go(r) { yield* over(r, [0, 14.4, 28.8, 36, 43.2, 57.6]); yield* r.bank(AGAIN + 10.4, { u: 1.5 }); } },
-  { name: 'It answers', from: AGAIN + 10.4, flow: true, *go(r) { yield* over(r, [72, 86.4, 93.6, 100.8, 115.2]); if (r.all) yield* r.spin({ boxes: 3, to: 123, u: 1.6 }); yield* r.bank(123.2); } },
+  { name: 'It answers', from: AGAIN + 10.4, flow: true, *go(r) { if (r.all) yield* r.spin({ seconds: .3, to: AGAIN + 13.4, u: 1.5 }); yield* over(r, [72, 86.4, 93.6, 100.8, 115.2]); if (r.all) yield* r.spin({ boxes: 3, to: 123, u: 1.6 }); yield* r.bank(123.2); } },
 ];
 /** From stone to stone, leaving at these places: over the wide gaps with two presses. */
 function* over(r, places) {
