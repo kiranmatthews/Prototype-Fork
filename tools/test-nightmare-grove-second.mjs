@@ -1,0 +1,154 @@
+// Nightmare Grove behind the bridge, played: nine fields, and in each of them who does what the paper says gets across, who does not is dead,
+// and nobody dies of what he could not know. Real Level and Player, stick and buttons only. (The first ten: test-nightmare-grove.mjs.)
+//   node tools/test-nightmare-grove-second.mjs            everything (some five minutes: better by parts, a few side by side)
+//   node tools/test-nightmare-grove-second.mjs 12 15      only these fields; `yard`: the pipes to practise on; `end`: from the ravine to the gate, and the bounds;
+//                                                         `whole`: from the first step to the gate in one go
+import assert from 'node:assert/strict';
+import { asker, withGrove } from './nightmare-grove-pilot.mjs';
+import { rideAll } from './nightmare-grove-ride.mjs';
+
+const asked = asker(process.argv.slice(2));
+await withGrove(async g => {
+  const { p, l, m, data, buried, fields, land, FIELDS, px, at, cx, across, near, dead, idle, step, start, anew, toward, go, hop, balance, hopAside, spent } = g, F = id => FIELDS[id - 1], V = f => at() - f.from;
+  assert.equal(FIELDS.length, 19);
+  const solid = f => data.components.filter(c => c.grp === 100 + f.id && c.t === 'mesh' && c.solid !== false && c.tex === 'solid').map(c => ({ x: across(c), v: -c.p[2] - f.from }));
+  /** Nobody gets over it who does not know where to put his feet: runs, plain jumps, two jumps and a spin, from the logs, on every line. */
+  const nobody = (f, lines) => { for (const x of lines) for (const how of ['run', 'jump', 'two']) { anew(x, f.from - 7); let air = 0, tap = 0, press = 0; for (let i = 0; i < 700 && !dead() && at() < f.to + 1; i++) { if (p.grounded) { air = tap = 0; if (how !== 'run' && V(f) > -1.1 && press <= 0) press = 14; } else air++; const second = how === 'two' && air > 22 && tap++ < 3; press--; step({ moveX: Math.max(-1, Math.min(1, (x - px()) * 1.5)), moveY: 1, jumpHeld: press > 0 || second, spinHeld: how === 'two' && air > 44 }); } assert.ok(dead(), `${f.name}: nobody gets across by a ${how} at x ${x}`); } };
+
+  // ---- the pipes to practise on
+  if (asked('yard')) {
+    const y = l.rails.filter(q => -q.points[0].z > m.FOOT && -q.points[0].z < m.FOOT + 30); assert.equal(y.length, 2);
+    anew(-1.7, m.FOOT + 2); for (let i = 0; i < 200 && !p.grindRail; i++) step({ ...toward(-1.7, at() + 3), grindHeld: at() > m.FOOT + 5 }); assert.equal(p.grindRail, y[0]); while (at() < m.FOOT + 17) step({ moveX: balance(), moveY: 0, grindHeld: true }); assert.ok(hopAside(1)); assert.equal(p.grindRail, y[1], 'from the one on to the other');
+    anew(3.6, m.DESCENT + 44); let ridden = false; for (let i = 0; i < 400 && !dead(); i++) { step({ ...toward(3.6, at() + 3), grindHeld: at() > m.DESCENT + 50 }); ridden ||= !!p.grindRail; } assert.ok(ridden && !dead(), 'and one beside the way down');
+    console.log('the pipes to practise on: ridden');
+  }
+
+  // ---- 11: the right rail
+  if (asked(11)) {
+    const f = F(11), pipes = f.plan.rails, rails = data.components.filter(c => c.t === 'rail' && c.grp === 111);
+    assert.equal(rails.length, pipes.length); for (const q of pipes) { const c = rails.find(c => Math.abs(across(c) - q.x) < .01 && Math.abs(-c.p[2] - f.from - q.from) < .01); assert.equal(c.minefieldTrap === undefined, q.right, `the pipe at ${q.x}, ${q.from} is wired just when there is a cross on it`); }
+    for (const runUp of [6, 40]) { anew(0, f.from - runUp); const turns = [[10.5, -1], [21.5, 1], [32.5, 1]]; for (let i = 0; i < 1500 && !dead() && V(f) < 48; i++) { if (p.grindRail) { if (turns.length && V(f) > turns[0][0]) { hopAside(turns.shift()[1]); continue; } step({ moveX: balance(), moveY: 0, grindHeld: true }); } else step({ ...toward(0, at() + 3), grindHeld: V(f) > -4, jumpHeld: runUp > 20 && V(f) < -26 }); }
+      assert.ok(!dead() && V(f) > 47, `${f.name}: along the arrows he gets across, from ${runUp} m`); assert.equal(turns.length, 0); assert.deepEqual(spent(11), [], 'and nothing clicks'); }
+    // A wrong one: it clicks when he is on it. Whoever hops off it on to his neighbour lives; whoever stays on it does not.
+    for (const late of [14, 24, 32, 999]) { anew(3.4, f.from - 6); let on = -1, late_ = null; for (let i = 0; i < 400 && !dead() && V(f) < 13; i++) { if (p.grindRail && on < 0) on = i; if (on >= 0 && i === on + late) { hopAside(-1); late_ = 0; break; } step(p.grindRail ? { moveX: balance(), moveY: 0, grindHeld: true } : { ...toward(3.4, at() + 3), grindHeld: V(f) > -4 }); } assert.ok(spent(11).length > 3, 'it is heard'); for (let i = 0; i < 120 && !dead() && V(f) < 23; i++) { if (p.grindRail && late_ === 0 && V(f) > 10.6) { late_ = 1; hopAside(-1); continue; } step({ moveX: p.grindRail ? balance() : 0, moveY: 0, grindHeld: true }); } assert.equal(dead(), late > 100, late > 100 ? 'who stays on a wired pipe goes up with it' : `hopping off it ${(late / 60).toFixed(2)} s after the catch is in time`); }
+    // Whoever comes off a pipe has a second to get up again, and does it with Jump and Grind.
+    anew(0, f.from - 6); for (let i = 0; i < 300 && !p.grindRail; i++) step({ ...toward(0, at() + 3), grindHeld: V(f) > -4 }); for (let i = 0; i < 300 && !p.grounded && !dead(); i++) step({ moveX: 0, moveY: 0 , grindHeld: true }); assert.ok(p.grounded && !dead() && spent(11).length); for (let i = 0; i < 18; i++) step({ moveX: 0, moveY: .4 }); for (let i = 0; i < 40 && !p.grindRail && !dead(); i++) step({ moveX: 0, moveY: .6, jumpHeld: i < 3, grindHeld: i > 6 }); assert.ok(p.grindRail && !dead(), 'back up in time');
+    for (const x of [-5, -4.2, -1.7, -.9, .9, 1.7, 4.2, 5]) for (const jumps of [false, true]) { if (jumps && Math.abs(x) === 1.7) continue; /* (there he comes down on a pipe) */ anew(x, f.from - 7); for (let i = 0; i < 500 && !dead() && V(f) < 47; i++) step({ moveX: Math.max(-1, Math.min(1, (x - px()) * 1.5)), moveY: 1, jumpHeld: jumps && i % 40 < 12 }); assert.ok(dead() && V(f) < 20, `on foot at x ${x} nobody gets far (${V(f).toFixed(1)})`); }
+    console.log('11 the right rail: played');
+  }
+
+  // ---- 12 and 15: stumps
+  for (const id of [12, 15]) if (asked(id)) {
+    const f = F(id), all = f.plan.stones, way = all.filter(q => q.right), bodies = solid(f);
+    for (const q of all) assert.equal(bodies.some(b => Math.hypot(b.x - q.x, b.v - q.v) < .01), q.right, `${f.name}: the stump at ${q.x}, ${q.v} bears him just when his boots are on it`);
+    // They are alike: the same thing, of the same size, and nothing shines out of either.
+    const seen = buried.list.filter(c => c.field === id && c.data.cover); assert.equal(seen.length, all.length); assert.ok(seen.every(c => c.data.cover === 'stump' && !c.nitro && c.data.show === undefined));
+    // From where he stands a plain hop with the stick held (5.1 m) comes down well inside of the next one, and of the wrong one just as well.
+    [[way[0].x * .5, -.4], ...way.map(q => [q.x, q.v])].forEach(([x, v], i) => { for (const q of [way[i], ...all.filter(q => !q.right && q.v > v + 1 && Math.hypot(q.x - x, q.v - v) < 6)]) if (q) { const far = Math.hypot(q.x - x, q.v - v); assert.ok(far > 4.3 && far < 6.3, `${f.name}: ${far.toFixed(2)} m to ${q.x}, ${q.v}`); } });
+    anew(way[0].x * .4, f.from - .5); for (const q of way) { assert.ok(hop(q.x, f.from + q.v), `${f.name}: on to the stump at ${q.x}, ${q.v}`); assert.ok(p.pos.y > f.floor + .6); for (let i = 0; i < 20; i++) step(idle); } assert.ok(hop(way[way.length - 1].x * .8, f.to + 1.3)); assert.equal(buried.list.filter(c => c.field === id && c.dud && !c.rotten && c.state === 'spent').length, way.length, 'each knocks once'); assert.deepEqual(spent(id), []);
+    // Letting go of the stick as late as when he is down keeps him on it, and all of its face is good to stand on.
+    { const q = way[1]; for (const [dx, dv] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) { anew(q.x + dx, f.from + q.v + dv, f.floor + .8); for (let i = 0; i < 40; i++) step(idle); assert.ok(!dead() && p.pos.y > f.floor + .6, `${f.name}: he stands ${dx}, ${dv} off its middle`); } anew(way[0].x, f.from + way[0].v, f.floor + .8); let air = 0; for (let i = 0; i < 90; i++) { step({ ...(air && p.grounded ? idle : toward(q.x, f.from + q.v)), jumpHeld: i < 3 }); if (!p.grounded) air++; } assert.ok(!dead() && p.pos.y > f.floor + .6, `${f.name}: he does not slide off it`); }
+    // A rotten one: he goes through it, it is dead certain, and it stays broken. It takes nothing else with it.
+    for (const q of all.filter(q => !q.right)) { const from = way.filter(w => q.v > w.v + 1 && Math.hypot(w.x - q.x, w.v - q.v) < 5.9)[0]; if (from) { anew(from.x, f.from + from.v, f.floor + .8); hop(q.x, f.from + q.v); } else anew(q.x, f.from + q.v, f.floor + 1.5); for (let i = 0; i < 30 && !dead(); i++) step(idle); assert.ok(dead(), `${f.name}: the stump at ${q.x}, ${q.v} breaks`); const it = seen.find(c => Math.hypot(cx(c) - q.x, -c.pos.z - f.from - q.v) < .1); assert.equal(it.state, 'spent'); l.reset(false); assert.ok(it.found && it.state === 'set'); }
+    nobody(f, [-5, -3.6, -2.2, -.9, 0, .9, 2.2, 3.6, 5]);
+    // The board is taken from him far enough before it, however fast he comes and whatever he holds: on foot, at a run, before the hall.
+    for (const held of [() => true, () => at() < f.hall - 16, () => at() < f.hall - 20]) { anew(0, f.hall - 35); let slow = null; for (let i = 0; i < 900 && !dead() && at() < f.from - 1; i++) { step({ ...toward(0, at() + 5), jumpHeld: held() }); if (slow === null && !p.freeSkate && p.grounded && at() > f.hall - 15) slow = at(); if (at() > f.from - 3.5) assert.ok(!p.freeSkate && (!p.grounded || p.speed < 9.6), `${f.name}: on foot before the hall (${p.speed.toFixed(1)} at ${(at() - f.hall).toFixed(1)})`); } assert.ok(at() > f.from - 1.2, `${f.name}: nothing holds him on the way to it`); }
+    console.log(`${id} ${f.name}: played`);
+  }
+  if (asked(15)) { // Lightning over that page: the first one falls as he gets to the logs, on every try, and then it goes on.
+    const f = F(15), bolt = l.storm.bolts.find(b => b.data.every === 4.2); assert.ok(bolt);
+    for (let k = 0; k < 3; k++) { anew(0, f.hall - 6); let first = null; const strikes = []; let known = bolt.strikes; for (let i = 0; i < 1100; i++) { if (at() < f.from - 1) step(toward(0, f.from)); else step(idle); if (bolt.strikes > known) { known = bolt.strikes; strikes.push(i / 60); first ??= at(); } } assert.ok(first > f.hall - 6.5 && first < f.from, 'the first one is his to see'); assert.ok(strikes.length >= 4); for (let i = 1; i < strikes.length; i++) assert.ok(Math.abs(strikes[i] - strikes[i - 1] - 4.2) < .05); }
+    const others = l.storm.bolts.filter(b => b !== bolt && !b.cue && [f.from - 12, f.from, f.from + 18, f.to].some(s => Math.hypot(b.at.x - g.bend(s), b.at.z + s) < (b.data.reach ?? 600))); assert.equal(others.length, 0, 'no other lightning over it'); console.log('15 its page is lit every 4.2 seconds');
+  }
+
+  // ---- 13: the torn page
+  if (asked(13)) {
+    const f = F(13); anew(f.plan.route[0][0], f.hall - 1); for (const [x, v] of f.plan.route) assert.ok(go(x, f.from + v), `${f.name}: the way`); assert.deepEqual(spent(13), []);
+    // What is gone can be worked out: in every row one of the three is right, and where both that are left are wrong it must be the one that is not there.
+    for (let row = 0; row < 9; row++) { const beds = f.plan.beds.filter(b => Math.abs(b.v - (row + .5) * fields.TORN_DEEP) < .01).sort((a, b) => a.x - b.x), gone = row < 5 ? 2 : 0; assert.equal(beds.length, 3); assert.ok(beds.some((b, i) => b.right && i !== gone) || beds[gone].right, `row ${row + 1}`); }
+    nobody(f, [-5, -3.5, -1.75, 0, 1.75, 3.5, 5].filter(() => true)); console.log('13 the torn page: played');
+  }
+
+  // ---- 14: red is right
+  if (asked(14)) {
+    const f = F(14), way = f.plan.crates, bodies = solid(f); assert.equal(way.length, 8);
+    for (const b of f.plan.beds) { assert.equal(bodies.some(q => Math.hypot(q.x - b.x, q.v - b.v) < .01), b.right); assert.equal(l.crates.some(c => c.tnt && Math.hypot(c.mesh.position.x - g.bend(f.from + b.v) - b.x, -c.mesh.position.z - f.from - b.v) < .1), b.right, 'a red box stands on each that holds, and on no other'); }
+    // From box to box, without setting foot on anything else: they throw him just as far as the next one is.
+    anew(0, f.from - 3.4); let bounced = 0, before = 0, held = 0; for (let i = 0; i < 1200 && !dead() && !(p.grounded && at() > f.to); i++) { const next = way[bounced] ?? { x: 1.6, v: f.to - f.from + 1.4 }, d = near(next.x, f.from + next.v); step({ ...(d < .12 ? idle : toward(next.x, f.from + next.v, Math.min(1, d / .3))), jumpHeld: V(f) > -.55 && held++ < 3 }); if (before < -3 && p.vVel > 5) bounced++; before = p.grounded ? 0 : p.vVel; } assert.ok(!dead() && at() > f.to, `${f.name}: across by bouncing`); assert.equal(bounced, 8);
+    // Or with care: on to the wood beside a box, round it, and on. On all of the wood he is safe, to its very edge.
+    for (const q of way) for (const [dx, dv] of [[1.3, 1.3], [-1.3, 1.3], [1.3, -1.3], [-1.3, -1.3], [0, 1.35], [0, -1.35], [1.35, 0], [-1.35, 0]]) { anew(q.x + dx, f.from + q.v + dv, f.floor + .35); for (let i = 0; i < 30; i++) step(idle); assert.ok(!dead(), `${f.name}: at the edge of good wood he lives (${q.x}, ${q.v}; ${dx}, ${dv})`); }
+    anew(0, f.from - .5); for (const q of way) { const s = f.from + q.v, side = q.x > 1 ? -1 : 1; for (let i = 0; i < 8; i++) step(idle); assert.ok(hop(q.x, s - 1.05, 4), `${f.name}: on to the wood at ${q.v}`); for (let i = 0; i < 6; i++) step(idle); assert.ok(go(q.x + side * 1.2, s - 1.1, { stay: true, max: 300 }) && go(q.x + side * 1.2, s + 1.1, { stay: true, max: 300 }) && go(q.x, s + 1.16, { stay: true, max: 300 }), `${f.name}: round the box at ${q.v}`); } for (let i = 0; i < 8; i++) step(idle); assert.ok(hop(1.6, f.to + 1.3, 4), `${f.name}: across with care`); assert.ok(l.crates.filter(c => c.tnt && c.mesh.position.z < -f.from && c.mesh.position.z > -f.to).every(c => c.alive && c.fuse === undefined));
+    for (const b of f.plan.beds.filter(b => !b.right).slice(0, 6)) { anew(b.x, f.from + b.v, f.floor + 1.2); for (let i = 0; i < 40 && !dead(); i++) step(idle); assert.ok(dead(), `${f.name}: an empty one is no ground (${b.x}, ${b.v})`); }
+    nobody(f, [-5.2, -1.65, 1.65, 5.2]); console.log('14 red is right: played');
+  }
+
+  // ---- 16: the long line, and the giant
+  if (asked(16)) {
+    const f = F(16), { lines, trunk } = f.plan, rails = data.components.filter(c => c.t === 'rail' && c.grp === 116); assert.equal(rails.length, 2);
+    const body = l.setPieces.bodies.find(b => Math.abs(b.mesh.position.x - g.bend(f.from + trunk.to) - trunk.side) < .5 && Math.abs(b.mesh.position.z + f.from + trunk.to) < 25), own = buried.list.filter(c => c.field === 16 && c.data.patch === 1); assert.ok(body && own.length > 20);
+    const ride = (runUp, { box = true, change = true, slip = false } = {}) => { anew(lines[0].side, f.from - runUp); const log = {}; let changed = false, over = false; const look = () => { if (!log.struck && own.some(c => c.state !== 'set')) log.struck = V(f); if (!log.cleared && own.every(c => c.state === 'spent')) log.cleared = V(f); if (!log.lies && (body.phase === 'settling' || body.phase === 'done')) log.lies = V(f); };
+      for (let i = 0; i < 1800 && !dead() && at() < f.to + 4; i++) { look(); if (p.grindRail) { if (change && !changed && V(f) > 16.5) { changed = true; hopAside(1, 4, 6); continue; } if (box && changed && !over && V(f) > 39.6) { over = true; hopAside(0, 9, 6); continue; } step({ moveX: balance(), moveY: 0, grindHeld: V(f) < 58 }); } else { if (V(f) > 59 && !log.on && p.grounded) log.on = p.pos.y - f.floor; step(slip && V(f) > 66 ? { moveX: 1, moveY: 0 } : V(f) > 50 ? toward(trunk.side, at() + 3) : { ...toward(lines[0].side, at() + 3), grindHeld: V(f) > -4 && V(f) < 20, jumpHeld: runUp > 20 && V(f) < -26 }); } } look(); return log; };
+    for (const runUp of [6, 40]) { const log = ride(runUp); assert.ok(!dead() && at() > f.to, `${f.name}: across, from ${runUp} m (${V(f).toFixed(1)})`); assert.ok(log.struck > 5 && log.struck < 13, `it strikes as he sets out (${log.struck})`); assert.ok(log.cleared < 16 && log.lies < 34, `and lies long before he is there (${log.lies})`); assert.ok(log.on > .6 && log.on < 1, `the giant bears him (${log.on})`); }
+    // Back at the checkpoint all of it is as it was: the giant stands, and what is under him is green.
+    l.reset(false); start(0, f.hall - 6); for (let i = 0; i < 240; i++) step(idle); assert.equal(body.phase, 'ready'); assert.ok(own.every(c => c.state === 'set'), 'who waits waits for nothing'); assert.ok(!dead());
+    // Neither the broken end of the first line nor the box on the second is to be ridden through; and before he has fallen there is no way on.
+    ride(6, { change: false }); assert.ok(dead() && V(f) > 22 && V(f) < 40, `the first line is broken (${V(f).toFixed(1)})`); ride(6, { box: false }); assert.ok(dead() && V(f) > 40 && V(f) < 50, `the box is in his way (${V(f).toFixed(1)})`);
+    // Whoever slips off the giant stands among craters.
+    { ride(6, { slip: true }); assert.ok(!dead() && p.pos.y < f.floor + .3, `${f.name}: beside the giant there is nothing left that bites (${px().toFixed(1)}, ${V(f).toFixed(1)}, ${p.pos.y.toFixed(1)})`); }
+    console.log('16 the long line: played');
+  }
+
+  // ---- 17: put out the light
+  if (asked(17)) {
+    const f = F(17), { BuriedCharges } = await g.server.ssrLoadModule('/src/buriedCharges.ts'), green = buried.list.filter(c => c.field === 17 && c.nitro), lamps = buried.lamps.filter(q => q.field === 17); assert.equal(lamps.length, 2); assert.ok(green.length > 25 && green.every(c => c.lamp && c.data.cover === 'hatch'));
+    // All the lids are alike, and as long as the lamps burn nothing tells them apart but a breath of green that he has to know of.
+    assert.ok(buried.list.filter(c => c.field === 17).every(c => c.data.cover === 'hatch' && c.data.show === undefined)); anew(-1.3, f.from - 8); for (let i = 0; i < 60; i++) step(idle); assert.ok(green.every(c => BuriedCharges.seen(c) > 0 && BuriedCharges.seen(c) < .08), 'while they burn it is all but hidden');
+    // He comes past the first one, and it goes out, wherever he comes past it; the second waits for him.
+    for (const x of [-1.3]) { anew(x, f.from - 5); assert.ok(go(x, f.from - .6)); for (let i = 0; i < 45; i++) step(idle); assert.ok(lamps[0].out > .5 && lamps[1].out < 0); for (const c of green) assert.equal(BuriedCharges.seen(c) > .95, c.lamp === lamps[0]); }
+    const jump = (x, v) => { for (let i = 0; i < 90 && !dead(); i++) { step({ ...toward(x, f.from + v), jumpHeld: i < 5 }); if (i > 8 && p.grounded && near(x, f.from + v) < .6) return true; } return !dead(); };
+    anew(-1.3, f.from - 5); for (const [x, v, how] of [[-1.3, -2.4], [-1.3, 4.6], [1.2, 5], [1.31, 8.6], [1.5, 14, jump], [3.8, 14.6], [3.8, 20.2], [1.6, 20.6], [1.31, 24.4], [-1.2, 27.4], [-1.6, 31], [-3.3, 36.4, jump], [-3.4, 42.6]]) assert.ok(how ? how(x, v) : go(x, f.from + v), `${f.name}: the way (${x}, ${v})`); assert.ok(lamps.every(q => q.out > 0)); assert.deepEqual(spent(17), []);
+    // A wrong lid kills at the touch; and when he is back the lamps burn again.
+    for (const b of f.plan.beds.filter(b => !b.right).slice(0, 12)) { anew(b.x, f.from + b.v, f.floor + .8); for (let i = 0; i < 40 && !dead(); i++) step(idle); assert.ok(dead(), `${f.name}: ${b.x}, ${b.v}`); } l.reset(false); assert.ok(lamps.every(q => q.out < 0));
+    for (const x of [-5, -3.9, -1.31, 0, 1.31, 3.9, 5]) for (const jumps of [false, true]) { anew(x, f.from - .4); let press = jumps ? 14 : 0, air = 0, tap = 0; for (let i = 0; i < 700 && !dead() && at() < f.to + 1; i++) { if (p.grounded) { air = tap = 0; if (jumps && press <= -6) press = 14; } else air++; press--; step({ moveX: Math.max(-1, Math.min(1, (x - px()) * 1.5)), moveY: 1, jumpHeld: press > 0 || jumps && air > 22 && tap++ < 3 }); } assert.ok(dead(), `${f.name}: nobody gets over it blind at x ${x}`); }
+    console.log('17 put out the light: played');
+  }
+
+  // ---- 18: the doors
+  if (asked(18)) {
+    const f = F(18), { lanes } = fields.DOORS, walls = f.plan.walls, row = buried.list.filter(c => c.data.deep && Math.abs(cx(c)) < .1 && -c.pos.z > f.from - 8 && -c.pos.z < f.to);
+    const ride = (runUp, held, wrong) => { anew(-1.5, f.from - runUp); let nearest = 99, i = 0; for (; i < 1500 && !dead() && V(f) < f.to - f.from + 4; i++) { const v = V(f), w = walls.find(q => q.v + 1 > v), x = w ? lanes[wrong !== undefined && w === walls[0] ? wrong : w.right] : 0, ahead = Math.min(w ? w.v : 220, v + Math.max(6, p.speed * .55)); step({ moveX: Math.max(-1, Math.min(1, (x + g.bend(f.from + ahead) - p.pos.x) / Math.max(3, ahead - v) * 1.6)), moveY: 1, jumpHeld: held(v) }); const gone = row.filter(c => c.state === 'spent').map(c => -c.pos.z - f.from); if (gone.length) nearest = Math.min(nearest, v - Math.max(...gone)); } return { nearest, seconds: i / 60 }; };
+    // At a cruise and at full speed, whichever he dares: through the doors under the rings, and what comes behind him does not reach him.
+    for (const [name, runUp, held] of [['at a cruise', 34, v => v < -20], ['at full speed', 36, () => true]]) { const { nearest } = ride(runUp, held); assert.ok(!dead() && V(f) > f.to - f.from, `${f.name}: ${name} (${V(f).toFixed(0)})`); assert.ok(nearest > 6, `${name} it comes no nearer than ${nearest.toFixed(1)} m`); }
+    for (const wrong of [0, 2, 3]) { ride(36, () => true, wrong); assert.ok(dead() && V(f) > 38 && V(f) < 46, `behind door ${wrong + 1} of the first wall there is green (${V(f).toFixed(1)})`); }
+    ride(6, () => false); assert.ok(dead() && V(f) < 60, 'on foot it catches him');
+    // It begins behind him, and goes up the road from end to end at one pace.
+    { anew(-1.5, f.from - 34); let began = null, t0 = 0; const times = new Map(); for (let i = 0; i < 1200 && times.size < row.length; i++) { if (!dead()) step({ ...toward(-1.5, at() + 4), jumpHeld: V(f) < -20 }); else { l.update(1 / 60); } for (const c of row) if (c.state === 'spent' && !times.has(c)) { times.set(c, i / 60); if (began === null) { began = V(f) + (-(-c.pos.z - f.from)); t0 = i / 60; } } } assert.ok(began > 5, `it begins ${began.toFixed(1)} m behind him`); const last = Math.max(...times.values()) - t0, far = Math.max(...row.map(c => -c.pos.z)) - Math.min(...row.map(c => -c.pos.z)), pace = far / last; assert.ok(times.size === row.length && pace > 10 && pace < 11.7, `it runs at ${pace.toFixed(1)} m/s: faster than he, slower than his board`); }
+    // Who waits before it sets nothing off, and comes back to doors that are shut.
+    anew(-1.5, f.from - 36); for (let i = 0; i < 300; i++) step(idle); assert.ok(row.every(c => c.state === 'set')); console.log('18 the doors: played');
+  }
+
+  // ---- 19: the jump
+  if (asked(19)) {
+    const f = F(19), lip = f.from + 44, leap = (from, { twice = false, spin = false, onFoot = false } = {}) => { anew(0, lip - from); let air = 0, tap = 0; for (let i = 0; i < 900 && !dead(); i++) { let held = onFoot ? at() > lip - 3 && at() < lip - .4 : at() < lip - 1.6; if (!p.grounded && at() > lip - 1) { air++; held = twice && air > 22 && tap++ < 3; } step({ moveX: Math.max(-1, Math.min(1, -px() * .5)), moveY: 1, jumpHeld: held, spinHeld: spin && air > 44 }); if (at() > f.to + .3 && p.grounded) break; } return at() - lip; };
+    for (const from of [39, 36, 33]) { leap(from); assert.ok(!dead(), `with ${from} m to get up speed he is over it`); } leap(26, { twice: true }); assert.ok(!dead(), 'and a second jump helps whoever is late');
+    leap(14); assert.ok(dead(), 'too slow is too slow'); for (const from of [20, 12]) { leap(from, { onFoot: true, twice: true, spin: true }); assert.ok(dead(), 'nobody does it on foot'); }
+    // At the bottom of the hole there is no place where he could stand: it is deep, and he could not get out of it.
+    for (let w = 44.6; w < 65; w += 1.7) for (const x of [-5.4, -2.7, 0, 2.7, 5.4]) { anew(x, f.from + w, f.floor - 2.5); for (let i = 0; i < 60 && !dead(); i++) step(idle); assert.ok(dead(), `he does not stand in the hole at ${x}, ${w.toFixed(1)}`); }
+    // Whoever comes a hand short of the far side goes down the front of it, not behind the road.
+    for (const from of [31, 30, 29, 28, 27]) { leap(from); for (let i = 0; i < 120 && !dead(); i++) step(p.state === 'hang' ? { moveX: 0, moveY: 1 } : idle); assert.ok(dead() ? p.pos.y > f.floor - 6 : p.pos.y > m.floorAt(at()) - .1, `from ${from} m: over it, or up on its edge, or into it (${p.pos.y.toFixed(1)}, ${p.state})`); }
+    console.log('19 the jump: played');
+  }
+
+  // ---- all of it, in one go: nobody is put anywhere, nothing is reset
+  if (asked('whole')) { const { seconds } = rideAll(g); assert.ok(seconds < data.medalTimes.gold && seconds > data.medalTimes.gold * .85, `gold is within reach of him who makes no mistake, and of nobody else (${seconds.toFixed(1)} s)`); console.log(`all of it in one go: ${seconds.toFixed(1)} s`); }
+
+  // ---- and out
+  if (asked('end')) {
+    for (const ride of [true, false]) { anew(0, m.LAST + 6); for (let i = 0; i < 2000 && !dead() && p.state !== 'finished'; i++) step({ ...toward(0, at() + 4), jumpHeld: ride && i < 60 }); assert.equal(p.state, 'finished', `into the mountain ${ride ? 'on the board' : 'on foot'}`); }
+    for (const x of [-3, -1.5, 1.5, 3]) { anew(x, m.MOUTH - 14); for (let i = 0; i < 900 && !dead() && p.state !== 'finished'; i++) step({ moveX: 0, moveY: 1 }); assert.equal(p.state, 'finished', `and from ${x} m beside the middle, straight on`); }
+    // Nowhere behind the bridge does anybody get over the edge of the road.
+    for (const side of [-1, 1]) for (let s = m.DESCENT + 6; s < m.MOUTH + 16; s += 11) { if (FIELDS.some(f => s > f.from - 2 && s < f.to + 1.5)) continue; anew(side * Math.max(1, land.edgeAt(side, s) - 2), s); for (let i = 0; i < 80 && !dead(); i++) step({ moveX: side, moveY: 0, jumpHeld: i % 38 < 14 }); assert.ok(!dead() && Math.abs(px()) < land.edgeAt(side, at()) + .6 && p.pos.y > m.floorAt(at()) - .6, `he stays on the road at ${s.toFixed(0)}, side ${side} (${px().toFixed(1)}, ${p.pos.y.toFixed(1)})`); }
+    console.log('and into the mountain');
+  }
+  console.log(`PASS Nightmare Grove, second half${process.argv.length > 2 ? `: ${process.argv.slice(2).join(', ')}` : ''}.`);
+});

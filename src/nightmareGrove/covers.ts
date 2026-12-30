@@ -164,11 +164,12 @@ function stump(w: number, l: number, seed: number, broken = false): THREE.Buffer
   return join([g, kit.build()]);
 }
 
+/** Its slats lie so high over its middle; the bearers reach down a hand below that, to the ground. */
 const PALLET_HIGH = .3;
 function pallet(w: number, l: number, seed: number): THREE.BufferGeometry {
   const dice = new Dice(seed * 2857 + 41), kit = new Kit(dice), n = 6, deep = l / n;
-  for (const x of [-.42, 0, .42]) kit.box(.16, .17, l * .97, INK.timberDark, { x: x * w, y: .13 }, .1);
-  for (const z of [-.42, .42]) kit.box(w * .98, .045, .2, INK.timberDark, { y: .025, z: z * l }, .1);
+  for (const x of [-.42, 0, .42]) kit.box(.16, .27, l * .97, INK.timberDark, { x: x * w, y: .08 }, .1);
+  for (const z of [-.42, .42]) kit.box(w * .98, .045, .2, INK.timberDark, { y: -.075, z: z * l }, .1);
   for (let i = 0; i < n; i++) {
     const tone = dice.next(), long = w * dice.range(.97, 1), z = -l / 2 + deep * (i + .5);
     kit.add(plank(long, .075, deep * .66, seed + i * 7), mix(INK.timber, tone < .35 ? INK.timberDark : INK.timberPale, tone < .35 ? .5 : tone * .5, .82), { x: dice.range(-.02, .02), y: PALLET_HIGH - .045 + dice.range(-.006, .006), z, ry: dice.range(-.012, .012) }, .08, (p, k) => { k.multiplyScalar(1 + .16 * noise3(p.x * 1.3 + i * 5, p.z * 9, seed)); });

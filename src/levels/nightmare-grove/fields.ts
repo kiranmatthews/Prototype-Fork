@@ -269,7 +269,7 @@ field('The right rail', 'rails', 26 + 104 + YARD + 32, 46, 0, at => {
   const rails = PIPES.flatMap(({ from, to, xs, right }) => xs.map(x => ({ x, from, to, right: x === right }))), { charges } = run(at, 46, []);
   // (what a wired pipe lights is what lies beside it, all along it. It gives him a good half second to hop to the next one. And whoever comes
   // off a pipe falls, he does not jump about: he has a second to be up on one again)
-  return { charges, rules: { ...BEDS, blast: 1.4, land: 1 }, plan: { rails, route: PIPES.flatMap(({ from, to, right }): [number, number][] => [[right, Math.max(0, from + 1.6)], [right, Math.min(46, to - 2.6)]]) } };
+  return { charges, rules: { ...BEDS, blast: 1.4, land: 1, stride: 8.5 }, plan: { rails, route: PIPES.flatMap(({ from, to, right }): [number, number][] => [[right, Math.max(0, from + 1.6)], [right, Math.min(46, to - 2.6)]]) } };
 }, { soft: false });
 
 /** Green from bank to bank, `half` metres to either side: beds that are not drawn, so that no step into it is a lucky one, and bundles
@@ -306,7 +306,8 @@ export const TORN_DEEP = 4.4;
 field('The torn page', 'torn', 38, 9 * TORN_DEEP, 2 * CLIMB, at => ({ ...bedField(at, [[1], [1, 2], [2], [2], [2], [0, 1, 2], [0], [0], [0]], () => ({ cover: 'hatch' }), TORN_DEEP), rules: { ...BEDS, fuse: 1.5, stride: 6 } }), { soft: SOFT });
 
 // ---- 14. RED IS RIGHT: pallets in the green, three to a row, and on one of the three stands a red box. Under the other two it glows.
-export const PALLET = { high: .3, wide: 2.9, across: 3.3 } as const;
+/** (`high`: whoever stands on one, and be it on its edge, has his feet over everything that lies on the ground beside it.) */
+export const PALLET = { high: .4, wide: 2.9, across: 3.3 } as const;
 const RED = [1, 2, 2, 1, 0, 0, 1, 2] as const;
 /** Metres into the field, row by row: from a red box to the next one it is as far as a box throws him when he holds the stick, 5.7 m,
  * whether straight on or aside. */
@@ -316,8 +317,9 @@ field('Red is right', 'red', 38, RED_LONG, 3 * CLIMB, at => {
   RED.forEach((right, row) => { const v = RED_ROWS[row]; for (const column of [0, 1, 2]) {
     const x = (column - 1) * PALLET.across, good = column === right, plate: [number, number] = [PALLET.wide, PALLET.wide];
     beds.push({ x, v, right: good, cover: 'pallet' }); if (good) crates.push({ x, v, right: true });
-    // (a plate for the good one as well: it knocks under his foot. It lies on top of what bears him)
-    charges.push(good ? { p: at(x, v), kind: 'dud', plate, cover: 'pallet' } : { p: at(x, v), kind: 'nitro', plate, cover: 'pallet', show: .3 });
+    // (a plate for the good one as well: it knocks under his foot. It lies in the wood that bears him)
+    const [a, y, z] = at(x, v), p: [number, number, number] = [a, round(y + PALLET.high - .3), z];
+    charges.push(good ? { p, kind: 'dud', plate, cover: 'pallet' } : { p, kind: 'nitro', plate, cover: 'pallet', show: .3 });
   } });
   // Between the rows and beside the pallets there is no foot's breadth without it. (What is drawn there answers only for its own middle, the
   // rest is the bed's: a bundle of its own feels a foot three hands off, and he who stands on the edge of good wood is on good wood.)
@@ -389,7 +391,9 @@ export const LAST = FIELDS[FIELDS.length - 1].to, MOUTH = LAST + 84, GATE = MOUT
  * whole in the picture until he is a step or two from it, so it stands where the ground it explains ends for him; the next one
  * takes over there. */
 export const HANGS: readonly (readonly (readonly [sheet: number, v: number])[])[] = [[[0, 5.5]], [[1, 7], [2, 20]], [[3, 4.5]], [[4, 7], [5, 20]], [[6, 7], [7, 19.5], [15, 31.5]], [[8, 5]], [[9, 5.5]], [[10, 7], [11, 20]], [[12, 3.5]], [[13, 5.5]],
-  [[17, 8.5], [18, 26]], [[19, 10.5], [20, 33]], [[21, 8], [22, 25]], [[23, 7]], [[24, 10.5], [25, 28.5]], [[26, 9], [27, 40]], [[28, 6]], [[29, -26], [30, 40], [31, 80], [32, 118]], [[33, 24]]];
+  // (a sheet hands over to the next as he passes it, and that one begins where he then is: it never shows him ground that he has not come to yet
+  // instead of the ground he is on. Two of them hang there twice.)
+  [[17, 13.4], [18, 31.2]], [[19, 12.2], [20, 21.6], [35, 35.3]], [[21, 8], [21, 19], [22, 31]], [[23, 7]], [[24, 12.3], [25, 21.6], [36, 30.7]], [[26, 9], [26, 26], [27, 47]], [[28, 6]], [[29, -26], [30, 40], [31, 80], [32, 118]], [[33, 24]]];
 
 /** The whole of the road's middle, from where he starts to the gate. */
 const ROAD: readonly Knot[] = [[4, 0], [40, MIDDLE[0]],

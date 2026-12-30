@@ -1,6 +1,6 @@
 import type { CustomComponent } from '../../level';
 import { GROVE_PAINTED } from '../../nightmareGrove/ground';
-import { DESCENT, DOORS, FIELDS, LAST, LEAP, MOUTH, PIPE, SUMMIT } from './fields';
+import { DESCENT, FIELDS, LAST, LEAP, MOUTH, PIPE, SUMMIT } from './fields';
 import { floorAt } from './land';
 
 // THE STORM. It is far off when he sets out and over him at the end. Every stroke lights all of the picture for a second, in two soft
@@ -20,13 +20,16 @@ export function storm(add: (c: CustomComponent) => unknown, grp: number): void {
   /** When he comes past `at`. */
   const cued = (x: number, s: number, at: number, data: NonNullable<CustomComponent['bolt']>, nm: string, up = 0, quake?: number): unknown => add({ t: 'bolt', p: [r2(x), r2(floorAt(Math.min(MOUTH, Math.max(0, s))) + up), r2(-s)], bolt: data, cue: { by: 'runner', zone: [0, r2(floorAt(at) + 5), r2(-at), 40, 22, 3], ...(quake ? { quake } : {}) }, grp, nm });
 
-  // ---- With him, all along the road: to his left and to his right by turns, nearer and more often the further he gets.
-  const own = [quiet(11, 6, 2), quiet(15, 24, 6), quiet(16, 4, 6), quiet(17, 26, 6), [FIELDS[17].from - DOORS.runUp, FIELDS[18].to - 12] as const], lot = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5; return v - Math.floor(v); };
-  for (let s = 14, i = 0; s < MOUTH - 10; s += 58 + 26 * lot(i), i++) {
-    const near = Math.min(1, s / 1300), aside = (i % 2 ? 1 : -1) * (78 - 40 * near + 16 * lot(i + 40)), reach = r2(Math.hypot(aside, 40));
-    if (own.some(([a, b]) => s > a - 24 && s < b + 24)) continue;
-    // (it stands a little ahead of the stretch it lights: one sees its light come from where one is going)
-    bolt(aside, s + 26, { every: r2(12.5 - 5 * near + 3 * lot(i + 80)), phase: r2(.8 + 2.4 * lot(i + 7)), reach, high: Math.round(110 + 60 * lot(i + 3)), lean: [Math.round(-aside * .4 * lot(i + 9)), Math.round(-30 - 40 * lot(i + 5))], flash: r2(.55 + .35 * near), seconds: r2(.8 + .4 * lot(i + 11)), thunder: r2(.35 + .4 * near) }, 'Lightning in the jungle');
+  // ---- With him, all along the road: to his left and to his right by turns, nearer and more often the further he gets. The road is cut into
+  // stretches of some fifty metres, each with a stroke of its own that begins when he comes into it, so that it stands ahead of him, and no two
+  // of them ever go at once. (Where the storm has something to do of its own there is none of these.)
+  const own = [quiet(11, 0, 0), quiet(13, 26, 0), quiet(15, 26, 14), quiet(16, 4, 4), quiet(17, 14, 4), [FIELDS[17].from - 4, FIELDS[18].to] as const], lot = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5; return v - Math.floor(v); };
+  let from = 6, i = 0; for (const [a, b] of [...own, [MOUTH - 8, MOUTH] as const]) {
+    const n = Math.round((a - from) / 52); for (let k = 0; k < n; k++, i++) {
+      const long = (a - from) / n, s = from + (k + .5) * long, near = Math.min(1, s / 1300), aside = (i % 2 ? 1 : -1) * (76 - 38 * near + 14 * lot(i + 40));
+      bolt(aside, s, { every: r2(11.5 - 4.5 * near + 3 * lot(i + 80)), phase: r2(.5 + 1.9 * lot(i + 7)), reach: r2(Math.hypot(aside, long / 2)), high: Math.round(110 + 60 * lot(i + 3)), lean: [Math.round(-aside * .4 * lot(i + 9)), Math.round(-30 - 40 * lot(i + 5))], flash: r2(.55 + .35 * near), seconds: r2(.8 + .4 * lot(i + 11)), thunder: r2(.35 + .4 * near) }, 'Lightning in the jungle');
+    }
+    from = b;
   }
   // ---- The bridge: two steps on to it, and far away, behind everything, the first great one. He sees where he is going.
   cued(190, SUMMIT + 560, SUMMIT + 2.5, { high: 420, lean: [-60, -30], flash: 1, seconds: 1.7, thunder: .8 }, 'Behind the mountain'); cued(-150, SUMMIT + 420, SUMMIT + 21, { high: 380, lean: [40, 20], flash: .85, seconds: 1.4, thunder: .7 }, 'Over the river');

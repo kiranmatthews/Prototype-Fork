@@ -55,7 +55,7 @@ const STRETCH = 32;
  * he has left it behind, for by then it stands large beside the lens; it can still be read until it is out of the picture. */
 const LIT_FROM = 30, HANDS_OVER = -.5, LEFT_BEHIND = 1, OUT_OF_SIGHT = 9, LOW = .3;
 /** What hangs right across the road is read at a ride: it is lit from further off. */
-const LIT_FROM_AFAR = 46;
+export const litFrom = (index: number): number | undefined => SHEETS[index].size[0] > 8 ? 46 : undefined;
 /** A sheet whose lamp is broken shows what is on it in a stroke of lightning, and holds that for so long (seconds), and so long it takes to
  * be black again: the light itself is gone too soon to read by. */
 const GLIMPSE = { from: .4, hold: .4, fade: 1.15 } as const;
@@ -260,7 +260,7 @@ export class GroveKit {
     group.position.set(...c.p); group.rotation.set(-THREE.MathUtils.degToRad(c.amp ?? 0), THREE.MathUtils.degToRad(c.yaw ?? 0), 0, 'YXZ'); group.updateMatrixWorld(true); group.name = `${GROVE_LABELS.grovesheet} ${index}`;
     // (one that hangs by another field than its own, or in another course, is lit for whoever comes near)
     const own = FIELDS[SHEETS[index].field - 1], s = -c.p[2], field = own && s > own.from - 12 && s < own.to + 2 ? own.id : 0;
-    this.sheets.push({ index, field, s, ...(SHEETS[index].size[0] > 8 ? { far: LIT_FROM_AFAR } : {}), dark: SHEETS[index].kind === 'dark', group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, painted: false });
+    this.sheets.push({ index, field, s, far: litFrom(index), dark: SHEETS[index].kind === 'dark', group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, painted: false });
     return group;
   }
   /** The ink goes on when he comes near: a run without a picture needs no canvas. */

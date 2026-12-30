@@ -131,7 +131,7 @@ FIELDS.forEach((f, i) => {
   const lamps = Math.max(2, Math.round((long - 7) / 5.6)), town = placeAt(f.from) === 'street' || placeAt(f.from) === 'ramp';
   // (a pipe is thin: from as far off as he has to choose one it must catch some light. Over the page that only lightning shows there is just
   // enough of it to make out the stumps; and where a big lamp hangs there is no other)
-  const [high, much] = f.glyph === 'rails' || f.glyph === 'line' ? [5.2, 9.6] : f.glyph === 'dark' ? [6.6, 2.4] : [6.6, town ? 3.6 : f.glyph === 'map' ? 4.2 : 5];
+  const [high, much] = f.glyph === 'rails' || f.glyph === 'line' ? [5.2, 9.6] : f.glyph === 'dark' ? [6.6, 2.4] : [6.6, town ? 3 : f.glyph === 'map' ? 3.6 : f.id > 10 ? 4.6 : 4.2];
   if (f.glyph !== 'lids') for (let k = 0; k <= lamps; k++) shine(0, high, f.from + 3.5 + k * (long - 7) / lamps, much * (k % lamps ? 1 : .8), '#ffbd84', 14);
   const cp = f.hall - (island ? 2.4 : CHECK_BEFORE);
   add({ t: 'checkpoint', p: [island ? -2.6 : -2.3, r2(floorAt(cp)), r2(-cp)], grp, nm: `Before ${f.name}` });
@@ -331,37 +331,38 @@ set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, pts: [[SUMMIT - 4, FOOT + 4],
 
 export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
   v: 1, name: 'Nightmare Grove', crateLayoutRevision: 1, spawn: [0, .15, 0], killY: -30, startWarpPad: false,
-  // (a run on foot without a fault or a stop takes 126 seconds; the board is quicker down the hill)
-  medalTimes: { gold: 130, silver: 155, bronze: 195 },
+  // (without a fault or a stop it takes 242 seconds, with the board only down the hill and through the doors: tools/nightmare-grove-ride.mjs.
+  // He who rides through the camps behind the bridge as well has some to spare)
+  medalTimes: { gold: 250, silver: 305, bronze: 390 },
   // The dome painting is not used: the night over the mountains is drawn by the grove (dkind 'grovesky').
   sky: 'night', keepPlayFog: true, landingMark: 'pool',
   minefields: [...FIELDS.map((f: GroveField) => f.data), ...extra.map(f => ({ ...f, p: besideRoad(f.p), charges: f.charges?.map(c => ({ ...c, p: besideRoad(c.p) })) }))],
   // The lens of the first No-Man's Grove: low, close behind him, and the leaves in the picture.
   cameraRig: { camDist: 8, camHeight: 4, camPitch: 16, camFov: 60, holdJumpHeight: true }, cameraAirLift: .35,
   // Hardly any light but that of the lamps. The air is black and ends the view at sixty metres.
-  atmosphere: { backdrop: 'fog', fogEnabled: true, fogNear: 10, fogFar: 62, fogColor: '#060a0a', drawDistance: 1400,
-    ambientSky: '#7d968e', ambientGround: '#3c352a', ambientIntensity: .32, sunColor: '#7a958e', sunIntensity: .06, sunDirection: [-.3, .9, .3], fillColor: '#6d8482', fillIntensity: .08, shadowStrength: 0,
+  atmosphere: { backdrop: 'fog', fogEnabled: true, fogNear: 9, fogFar: 58, fogColor: '#060a0a', drawDistance: 1400,
+    ambientSky: '#7d968e', ambientGround: '#3c352a', ambientIntensity: .22, sunColor: '#7a958e', sunIntensity: .05, sunDirection: [-.3, .9, .3], fillColor: '#6d8482', fillIntensity: .06, shadowStrength: 0,
     fallbackStars: false, fallbackRidges: false, fallbackSunColor: null },
   // Black all the way; at the bridge the air opens, and he sees as far as the city and the landing ground.
   light: [
-    { at: [0, 0, 20], flashColor: FLASH_AIR, rider: .22, far: 80 },
-    { at: [0, 0, -(FIELDS[7].hall - 12)], flashColor: FLASH_AIR, rider: .22, far: 80 },
-    { at: [0, 0, -(FIELDS[7].hall)], flashColor: FLASH_AIR, rider: .22, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(SUMMIT - 30)], flashColor: FLASH_AIR, rider: .22, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(SUMMIT - 26)], flashColor: FLASH_AIR, rider: .22, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(SUMMIT + 2)], flashColor: FLASH_AIR, rider: .22, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(FOOT - 24)], flashColor: FLASH_AIR, rider: .24, fogNear: 24, fogFar: 200, fogColor: '#050708', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(FOOT + 6)], flashColor: FLASH_AIR, rider: .22, far: 80 },
-    { at: [0, 0, -FIELDS[14].top], flashColor: FLASH_AIR, rider: .22, far: 80 },
+    { at: [0, 0, 20], flashColor: FLASH_AIR, rider: .17, far: 80 },
+    { at: [0, 0, -(FIELDS[7].hall - 12)], flashColor: FLASH_AIR, rider: .17, far: 80 },
+    { at: [0, 0, -(FIELDS[7].hall)], flashColor: FLASH_AIR, rider: .17, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(SUMMIT - 30)], flashColor: FLASH_AIR, rider: .17, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(SUMMIT - 26)], flashColor: FLASH_AIR, rider: .17, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(SUMMIT + 2)], flashColor: FLASH_AIR, rider: .17, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(FOOT - 24)], flashColor: FLASH_AIR, rider: .19, fogNear: 24, fogFar: 200, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(FOOT + 6)], flashColor: FLASH_AIR, rider: .17, far: 80 },
+    { at: [0, 0, -FIELDS[14].top], flashColor: FLASH_AIR, rider: .17, far: 80 },
     // (over the long line one sees as far as the giant that comes down at the end of it)
-    { at: [0, 0, -FIELDS[15].hall], flashColor: FLASH_AIR, rider: .22, far: 110, fogNear: 14, fogFar: 92, fogColor: '#06090b' },
-    { at: [0, 0, -FIELDS[15].top], flashColor: FLASH_AIR, rider: .22, far: 110, fogNear: 14, fogFar: 92, fogColor: '#06090b' },
+    { at: [0, 0, -FIELDS[15].hall], flashColor: FLASH_AIR, rider: .17, far: 110, fogNear: 14, fogFar: 92, fogColor: '#06090b' },
+    { at: [0, 0, -FIELDS[15].top], flashColor: FLASH_AIR, rider: .17, far: 110, fogNear: 14, fogFar: 92, fogColor: '#06090b' },
     { at: [0, 0, -FIELDS[16].hall], flashColor: FLASH_AIR, rider: .2, far: 80 },
     { at: [0, 0, -FIELDS[16].top], flashColor: FLASH_AIR, rider: .2, far: 80 },
-    { at: [0, 0, -(FIELDS[17].from - DOORS.runUp)], flashColor: FLASH_AIR, rider: .22, far: 120, fogNear: 16, fogFar: 100, fogColor: '#06090b' },
-    { at: [0, 0, -FIELDS[18].from], flashColor: FLASH_AIR, rider: .22, far: 120, fogNear: 16, fogFar: 100, fogColor: '#06090b' },
-    { at: [0, 0, -(FIELDS[18].from + 26)], flashColor: FLASH_AIR, rider: .22, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(MOUTH - 4)], flashColor: FLASH_AIR, rider: .24, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(FIELDS[17].from - DOORS.runUp)], flashColor: FLASH_AIR, rider: .17, far: 120, fogNear: 16, fogFar: 100, fogColor: '#06090b' },
+    { at: [0, 0, -FIELDS[18].from], flashColor: FLASH_AIR, rider: .17, far: 120, fogNear: 16, fogFar: 100, fogColor: '#06090b' },
+    { at: [0, 0, -(FIELDS[18].from + 26)], flashColor: FLASH_AIR, rider: .17, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(MOUTH - 4)], flashColor: FLASH_AIR, rider: .19, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
     { at: [0, 0, -(MOUTH + 8)], flashColor: FLASH_AIR, rider: .3, far: 80 },
   ],
   components: C,

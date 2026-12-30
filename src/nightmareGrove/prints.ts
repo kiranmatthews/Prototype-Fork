@@ -58,14 +58,14 @@ export const SHEETS: readonly SheetSpec[] = [
   { field: 5, kind: 'way', part: [18, 36], size: [5, 5] },
   { field: 0, kind: 'back', part: [0, 0], size: [5.6, 3.6] },
   { field: 11, kind: 'rails', part: [0, 47], size: [5.2, 5.4] },
-  { field: 11, kind: 'rails', part: [18, 47.5], size: [5.2, 4] },
+  { field: 11, kind: 'rails', part: [11, 47.5], size: [5.2, 4.8] },
   { field: 12, kind: 'stones', part: [0, 21.6], size: [5, 5] },
-  { field: 12, kind: 'stones', part: [16.2, 40.4], size: [5.2, 5.5] },
+  { field: 12, kind: 'stones', part: [9.6, 29.4], size: [5.2, 5.5] },
   { field: 13, kind: 'torn', part: [0, 22], size: [5.6, 5] },
-  { field: 13, kind: 'torn', part: [22, 39.6], size: [5.6, 4.2] },
+  { field: 13, kind: 'torn', part: [17.6, 39.6], size: [5.6, 5] },
   { field: 14, kind: 'red', part: [0, long(14)], size: [5.4, 4.3] },
   { field: 15, kind: 'dark', part: [0, 21], size: [5, 5] },
-  { field: 15, kind: 'dark', part: [15.6, 36.4], size: [5, 5] },
+  { field: 15, kind: 'dark', part: [8.9, 28.8], size: [5, 5] },
   { field: 16, kind: 'line', part: [0, 44], size: [5, 5.4] },
   { field: 16, kind: 'line', part: [38, 82], size: [5, 5.4] },
   { field: 17, kind: 'lids', part: [0, long(17)], size: [5.6, 3.8] },
@@ -75,6 +75,9 @@ export const SHEETS: readonly SheetSpec[] = [
   { field: 18, kind: 'strip', part: [2, 2], size: [11.6, 2.2] },
   { field: 19, kind: 'leap', part: [0, long(19)], size: [5.6, 3.8] },
   { field: 0, kind: 'slide', part: [0, 0], size: [5.6, 3.6] },
+  // (the last third of the two fields with stumps: a sheet hands over to the next one where that begins)
+  { field: 12, kind: 'stones', part: [19.6, 40.8], size: [5, 5.2] },
+  { field: 15, kind: 'dark', part: [18.3, 36.4], size: [5, 5] },
 ];
 /** What the drawing is multiplied by when its lamp is on: paper at about 135 of 255 on the screen, ink under 35. The lamp's
  * own light, brighter under the hood than at the foot, is in the drawing already: the sheet wants an unlit material. */

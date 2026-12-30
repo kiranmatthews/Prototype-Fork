@@ -217,7 +217,9 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     for (let s = LAST + 8; s < MOUTH; s += 12) shine(0, 6.2, s, 4.6, '#ffbd84', 14);
     const floor = floorAt(MOUTH + 4); set('grovetunnel', 0, MOUTH, { y: floor, grp: G.end });
     for (const { centre: [x, y, z], size, yaw = 0 } of TUNNEL.solid) add({ t: 'wall', p: [r3(x), r3(floor + y - size[1] / 2), r3(-MOUTH + z)], s: [...size], yaw, invisible: true, containment: true, grp: G.end, nm: 'The rock' });
-    for (const x of [-1, 1]) fire('drum', x * 5, MOUTH - 3.4);
+    // Whoever comes at it from the side is led in: along a wall of this kind he slides, against a post he would stand still.
+    for (const q of [-1, 1]) add({ t: 'coastwall', p: [0, floor - 1, 0], pts: [[q * 5.4, -(MOUTH - 5)], [q * 2.75, -(MOUTH - .4)], [q * 2.75, -(MOUTH + 1.4)], [q * 3.4, -(MOUTH + 5)]].map(([x, z]): [number, number] => [r3(x), r3(z)]), w: .3, rise: 5, grp: G.end, nm: 'Into the mouth' });
+    for (const x of [-1, 1]) fire('drum', x * 5, MOUTH - 6);
     for (const d of [6, 14, 23]) shine(0, 4.6, MOUTH + d, 4.2 - d * .09, '#ffb060', 13);
     add({ t: 'gate', p: [0, floor, -GATE], invisible: true, w: 4, grp: G.end, nm: 'Into the mountain' });
   }

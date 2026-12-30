@@ -144,8 +144,8 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   // (none so near to the lane that what goes up there could set it off, or it him; and none before the hall)
   for (let s = 68, i = 0; s < SUMMIT - 6; s += roll(5, 8.4), i++) { const place = placeAt(s); if (place !== 'pagoda' && place !== 'street' && place !== 'ramp') bury(i % 2 ? 1 : -1, s, roll(2.4, 3.2), roll(.38, .64), i % 5 === 3); }
   bury(1, PLACE.yard[0] + 1.5, 2.6, .55); bury(-1, PLACE.yard[0] + 2, 2.6, .5); // (and as soon as he has left the hall, on both hands)
-  // Close beside the way down, all along it: these do not go off.
-  for (let s = DESCENT + 24, i = 0; s < FOOT - 2; s += 8.6, i++) { const x = (i % 2 ? 1 : -1) * (halfAt(s) + 1.7); charges.push({ p: [r2(x), r2(landAt(x, s) + .07), r2(-s)], show: r2(.56 + .1 * (i % 3)), tilt: lieOf(x, s), ...(i % 5 === 3 ? { kind: 'nitro' as const } : {}) }); }
+  // Close beside the way down, all along it: these do not go off. (They lie half way between those further out that do.)
+  for (let s = DESCENT + 20.6, i = 0; s < FOOT - 2; s += 8.6, i++) { const x = (i % 2 ? 1 : -1) * (halfAt(s) + 1.7); charges.push({ p: [r2(x), r2(landAt(x, s) + .07), r2(-s)], show: r2(.56 + .1 * (i % 3)), tilt: lieOf(x, s), ...(i % 5 === 3 ? { kind: 'nitro' as const } : {}) }); }
   extra.push({ id: 25, p: [0, 0, r2(-(70 + FOOT) / 2)], s: [36, 500], charges, fuse: 1, ripple: .25, blast: 1.6, shove: 0 });
 
   // ------------------------------------------------------------------------------------------------ what grows
