@@ -633,6 +633,7 @@ interface Torch {
   wantBurn: number; // what it's easing TOWARD (1 lit, 0 out)
   smokeT: number; // countdown to this torch's next puff (its own irregular clock)
   lab?: LabFire; // one of the Fire Lab's living flames in place of the cones
+  lamp?: GroveLamp; // what it is to the grove's own light
   cue?: { data: SetPieceCue; trigger: Trigger; cold: boolean; time: number }; // goes out at its cue, or stands dark until then
 }
 
@@ -3841,6 +3842,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
           !validCrateDrift(component.drift)) return null;
       driftPools.add(component.drift.pool);
     }
+    if (component.dkind === 'groveshine' && !((component.rise ?? 14) >= 1 && (component.rise ?? 14) <= 60 && (component.w ?? 3) > 0 && (component.w ?? 3) <= 60)) return null; // (a light that reached for ever would thin out all others)
     if(component.minefieldTrap!==undefined&&(component.t!=='rail'&&!(component.t==='decor'&&isGroveKind(component.dkind))||!source.minefields?.some(f=>f.id===component.minefieldTrap&&(component.t==='rail')===(f.charges===undefined))))return null;
     if(component.checkpointTrip!==undefined&&component.t!=='tumblezone')return null;
     if(component.openFloor!==undefined&&(component.t!=='decor'||!['roofedtemple','hollowcavebore'].includes(component.dkind??'')))return null;
@@ -11720,7 +11722,7 @@ export class Level {
         const lamp = this.lampsAbout[i];
         if (!lamp) { light.intensity = 0; return; }
         light.position.copy(lamp.at); light.color.copy(lamp.colour); light.distance = lamp.reach;
-        light.intensity = lamp.power * (1 + .05 * Math.sin(this.time * 11 + lamp.at.z));
+        light.intensity = lamp.power * (this.torches.find(t => t.lamp === lamp)?.burn ?? 1) * (1 + .05 * Math.sin(this.time * 11 + lamp.at.z)); // (blown out, it gives none)
       });
     } else if (this.torchLights.length > 0) {
       // nearest-N by squared distance: a partial selection sort over a handful
@@ -18299,7 +18301,7 @@ export class Level {
     return this.groveLight;
   }
   /** Every torch is one of the lamps of the grove's own light, once there is anything of the grove. */
-  private enterTorch(t:Torch):void{this.groveLight?.add(t.lightAt,t.lab?.tint??TORCHLIGHT,7.2*Math.min(1.6,(t.group.userData.torchSpec as {scale:number}).scale),undefined,true);}
+  private enterTorch(t:Torch):void{if(this.groveLight)t.lamp=this.groveLight.add(t.lightAt,t.lab?.tint??TORCHLIGHT,7.2*Math.min(1.6,(t.group.userData.torchSpec as {scale:number}).scale),undefined,true);}
   private readonly lampsAbout:GroveLamp[]=[];
   private readonly flashed=new WeakSet<object>();
   /** The light that goes with the rider, as the picture has it (main.ts), and how far one can see where he is. */

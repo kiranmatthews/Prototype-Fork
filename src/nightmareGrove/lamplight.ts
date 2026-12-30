@@ -199,7 +199,7 @@ vec3 groveLight(vec3 p, vec3 n) {
     light += uGroveMovingTint[i].rgb * uGroveMoving[i].w * left * left / pow(max(r, ${NEAREST}), ${LAMP_DECAY.toFixed(1)}) * groveTurned(dot(n, d / max(r, .01)));
   }
   // The night closes behind him: what lies nearest to the lens is nothing he needs, and the foot of the picture stays black.
-  light *= 1. - .66 * smoothstep(1.8, 8., p.z - uGroveFeet.z) * uGroveFeet.w;
+  light *= 1. - .76 * smoothstep(1.1, 6.2, p.z - uGroveFeet.z) * uGroveFeet.w;
   // The dark under him, on whatever is there to come down on.
   float under = smoothstep(.66, .2, length(p.xz - uGroveFeet.xz)) * step(p.y, uGroveFeet.y + .35) * step(uGroveFeet.y - 14., p.y) * smoothstep(.35, .75, n.y) * uGroveFeet.w;
   return light * (1. - .72 * under) + uGroveDay * vec3(1.5, 1.6, 1.7) * (.62 + .38 * n.y);

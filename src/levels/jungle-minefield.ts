@@ -130,29 +130,30 @@ for (const side of [-1, 1]) { const s = light.hall - 2.6, x = side * 3.5; set('g
 // (the boxes the first cord runs to stand in the far corner, out of reach of the belt)
 boxes(4.6, cord.from + CORD_LINK.boxes.v - .5, [[0, 0, 0], [0, 1, 0]], 'At the end of a cord');
 
-/** Round lines through the air (cords, wires): each through its points, `thick` across. */
-function lines(runs: readonly { points: readonly (readonly [number, number, number])[]; thick: number; color: string }[], [ox, oy, os]: readonly [number, number, number], nm: string, grp: number): void {
+/** Round lines through the air (cords, wires): each through its points, `thick` across. In `bands` a dark stretch follows a pale
+ * one; a `double` one is two side by side. */
+function lines(runs: readonly { points: readonly (readonly [number, number, number])[]; thick: number; color: string; look?: 'bands' | 'double' }[], [ox, oy, os]: readonly [number, number, number], nm: string, grp: number): void {
   const vertices: number[] = [], colors: number[] = [], indices: number[] = [], sides = 5;
-  for (const { points, thick, color } of runs) {
+  for (const { points, thick, color, look } of runs) for (const beside of look === 'double' ? [-1.15, 1.15] : [0]) {
     // A smooth line through the points (Catmull-Rom), and a ring of corners at each step.
-    const c = tint(color), at = (t: number): number[] => { const i = Math.min(points.length - 2, Math.floor(t)), u = t - i, p = [-1, 0, 1, 2].map(k => points[Math.max(0, Math.min(points.length - 1, i + k))]); return [0, 1, 2].map(k => .5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * u + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * u * u + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * u ** 3)); };
+    const c = tint(color), dark = c.map(v => v * .07), at = (t: number): number[] => { const i = Math.min(points.length - 2, Math.floor(t)), u = t - i, p = [-1, 0, 1, 2].map(k => points[Math.max(0, Math.min(points.length - 1, i + k))]); return [0, 1, 2].map(k => .5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * u + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * u * u + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * u ** 3)); };
     const steps = (points.length - 1) * 6, first = vertices.length / 3;
     for (let i = 0; i <= steps; i++) {
       const p = at(i / 6), q = at(Math.min(points.length - 1.001, (i + .5) / 6)), o = at(Math.max(0, (i - .5) / 6)), d = [0, 1, 2].map(k => q[k] - o[k]), l = Math.hypot(...d) || 1, flat = Math.hypot(d[0], d[2]) || 1, u = [-d[2] / flat, 0, d[0] / flat], w = [d[1] * u[2] / l, (d[2] * u[0] - d[0] * u[2]) / l, -d[1] * u[0] / l];
-      for (let j = 0; j < sides; j++) { const a = j / sides * Math.PI * 2; vertices.push(r3(p[0] - ox + (u[0] * Math.cos(a) + w[0] * Math.sin(a)) * thick / 2), r3(p[1] - oy + w[1] * Math.sin(a) * thick / 2), r3(-(p[2] - os) + (u[2] * Math.cos(a) + w[2] * Math.sin(a)) * -thick / 2)); colors.push(...c.map(r3)); if (i < steps) { const k = first + i * sides + j, n = first + i * sides + (j + 1) % sides; indices.push(k, k + sides, n, n, k + sides, n + sides); } }
+      for (let j = 0; j < sides; j++) { const a = j / sides * Math.PI * 2; vertices.push(r3(p[0] - ox + (u[0] * (Math.cos(a) + beside * 2) + w[0] * Math.sin(a)) * thick / 2), r3(p[1] - oy + w[1] * Math.sin(a) * thick / 2), r3(-(p[2] - os) + (u[2] * (Math.cos(a) + beside * 2) + w[2] * Math.sin(a)) * -thick / 2)); colors.push(...(look === 'bands' && i % 4 > 1 ? dark : c).map(r3)); if (i < steps) { const k = first + i * sides + j, n = first + i * sides + (j + 1) % sides; indices.push(k, k + sides, n, n, k + sides, n + sides); } }
     }
   }
   add({ t: 'mesh', p: [ox, oy, r3(-os)], vertices, colors, indices, tex: GROVE_PAINTED, solid: false, doubleSided: true, castShadow: false, grp, nm });
 }
 {
   // ---- 9: every box has its cord. It climbs a pole, and overhead the three of them cross and tangle, as they do on the paper: one
-  // comes down into the Nitro, one at the pile of boxes, and one was cut.
+  // comes down into the Nitro, one at the pile of boxes, and one was cut. Each looks as it does there: thick, banded, double.
   const y = cord.floor, s = cord.from, up = 4.7, end = CORD_LINK.boxes, belt = CORD_LINK.belt;
   for (const { x, v } of CORD_CRATES) lines([{ points: [[x + .75, y - .2, s + v - .1], [x + .72, y + 2.4, s + v - .1], [x + .76, y + up + .1, s + v - .1]], thick: .11, color: '#bd9a55' }], [x + .75, y, s + v], 'A bamboo pole', 100 + cord.id);
   lines([
-    { points: [[CORD_CRATES[0].x + .2, y + 1.15, s + 2], [CORD_CRATES[0].x + .75, y + 2.2, s + 2], [CORD_CRATES[0].x + .75, y + up, s + 1.9], [.4, y + up + .5, s + 4.6], [4.4, y + up + .1, s + 8], [-1.2, y + up + .4, s + 11.5], [3.2, y + up - .4, s + 16.5], [end.x, y + 2.4, s + end.v]], thick: .075, color: '#e9dfc6' },
-    { points: [[CORD_CRATES[1].x + .2, y + 1.15, s + 2], [CORD_CRATES[1].x + .75, y + 2.2, s + 2], [CORD_CRATES[1].x + .75, y + up + .2, s + 1.9], [3.9, y + up + .7, s + 5], [1.2, y + up + .2, s + 9.5], [-3.6, y + up + .3, s + 7], [-4.6, y + 3.1, s + 9.8], [-4.4, y + 1.7, s + 10.2]], thick: .075, color: '#e9dfc6' },
-    { points: [[CORD_CRATES[2].x + .2, y + 1.15, s + 2], [CORD_CRATES[2].x + .75, y + 2.2, s + 2], [CORD_CRATES[2].x + .75, y + up, s + 1.9], [-.6, y + up - .1, s + 3.8], [-4.2, y + up + .4, s + 6.4], [.8, y + up + .7, s + 8.4], [4.2, y + up - .6, s + 6], [belt.x, y + .5, s + belt.v + 1.4]], thick: .075, color: '#e9dfc6' },
+    { points: [[CORD_CRATES[0].x + .2, y + 1.15, s + 2], [CORD_CRATES[0].x + .75, y + 2.2, s + 2], [CORD_CRATES[0].x + .75, y + up, s + 1.9], [.4, y + up + .5, s + 4.6], [4.4, y + up + .1, s + 8], [-1.2, y + up + .4, s + 11.5], [3.2, y + up - .4, s + 16.5], [end.x, y + 2.4, s + end.v]], thick: .12, color: '#e9dfc6' },
+    { points: [[CORD_CRATES[1].x + .2, y + 1.15, s + 2], [CORD_CRATES[1].x + .75, y + 2.2, s + 2], [CORD_CRATES[1].x + .75, y + up + .2, s + 1.9], [3.9, y + up + .7, s + 5], [1.2, y + up + .2, s + 9.5], [-3.6, y + up + .3, s + 7], [-4.6, y + 3.1, s + 9.8], [-4.4, y + 1.7, s + 10.2]], thick: .085, color: '#e9dfc6', look: 'bands' },
+    { points: [[CORD_CRATES[2].x + .2, y + 1.15, s + 2], [CORD_CRATES[2].x + .75, y + 2.2, s + 2], [CORD_CRATES[2].x + .75, y + up, s + 1.9], [-.6, y + up - .1, s + 3.8], [-4.2, y + up + .4, s + 6.4], [.8, y + up + .7, s + 8.4], [4.2, y + up - .6, s + 6], [belt.x, y + .5, s + belt.v + 1.4]], thick: .055, color: '#e9dfc6', look: 'double' },
   ], [0, y, s], 'Cords overhead', 100 + cord.id);
 }
 
@@ -305,8 +306,9 @@ for (const { centre: [x, y, z], size } of BIRD.colliders) add({ t: 'wall', p: [r
   const wide = 1.6, up = BIRD.floor, foot = -3.6, far = BIRD.gate[2] - 5, vertices = [-wide, 0, .5, wide, 0, .5, -wide, up, foot, wide, up, foot, -wide, up, far, wide, up, far].map(r3);
   add({ t: 'mesh', p: [0, 0, -RAMP], vertices, indices: [0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4], tex: 'solid', invisible: true, doubleSided: true, edgeGrinding: false, grp: G.end, nm: 'Its ramp and floor · metal' });
 }
-// (whoever comes a little beside the ramp is led in by its edges, not stopped by them)
-for (const q of [-1, 1]) add({ t: 'wall', p: [r3(q * 2.44), 0, r3(-RAMP + 1.3)], s: [.14, 1.6, 3.1], yaw: q * 29, invisible: true, containment: true, grp: G.end, nm: 'Into it' });
+// (the edges of the ramp, and whoever comes a little beside it is led in by them: along a wall of this kind he slides, against a
+// plain one he would stand still)
+for (const q of [-1, 1]) add({ t: 'coastwall', p: [0, -1, 0], pts: [[q * 1.6, -RAMP - 3.7], [q * 1.92, -RAMP - .1], [q * 3.64, -RAMP + 2.36]].map(([x, z]): [number, number] => [r2(x), r2(z)]), w: .3, rise: 3.4, grp: G.end, nm: 'The edges of its ramp' });
 // (the pad is level with the floor: nobody hangs on a rim that he cannot see)
 add({ t: 'gate', p: [0, r2(BIRD.gate[1] - .74), -GATE], invisible: true, w: 3.4, grp: G.end, nm: 'Out by air' });
 boxes(8.4, END - 24, WALL(3, 2), 'On the landing ground');

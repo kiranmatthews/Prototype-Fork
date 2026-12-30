@@ -114,7 +114,9 @@ function groundAt(x: number, s: number): [number, number] {
   // the yard there is only old mud.)
   if (field && s > field.from - .001 && s < field.to + .001) return [0, field.glyph === 'rafts' ? UNDERFOOT.water : field.glyph === 'map' ? UNDERFOOT.path : UNDERFOOT.dug];
   if (town || place === 'field') return [0, UNDERFOOT.street];
-  if (field && s > field.to && place !== 'dyke') return [0, UNDERFOOT.soil];
+  // (the bank after it ends in tongues, not on a line across the lane)
+  const bank = field ?? FIELDS.find(f => s > f.top && s < f.top + 3);
+  if (bank && s > bank.to && place !== 'dyke' && s < bank.top + 1.3 + 1.7 * noise(x * .9, bank.id * 7)) return [0, UNDERFOOT.soil];
   // The old road runs down the middle, mud over it at the sides, and the green comes in as far as it dares.
   // (after a field it begins again in shreds, not on a line)
   const since = FIELDS.reduce((least, f) => s >= f.top ? Math.min(least, s - f.top) : least, 99), road = (3.1 + .7 * m + .35 * n) * Math.min(1, smooth((since + .5 + 1.6 * n) / 6) * 1.02), green = (a - 3.1 - 2.4 - .7 * m - .35 * n) / 2.6 + .75 * m;

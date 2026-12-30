@@ -198,8 +198,6 @@ export const BIRD: { hubs: [[number, number, number], [number, number, number]];
     // its two sides with the tanks along them, in halves; roof; end wall
     ...[-1, 1].flatMap(s => [[-3.4, -8.7], [-8.7, WALL]].map(([a, b]): { centre: [number, number, number]; size: [number, number, number] } => ({ centre: [s * (HALF + 2.65) / 2, 2.5, (a + b) / 2], size: [2.65 - HALF, 3.6, a - b] }))),
     { centre: [0, 4.05, (TAIL + WALL) / 2], size: [3.7, .5, TAIL - WALL] }, { centre: [0, 2.5, WALL - .25], size: [3.7, 3.6, .5] },
-    // the edges of the ramp
-    ...[-1, 1].map((s): { centre: [number, number, number]; size: [number, number, number] } => ({ centre: [s * (HALF + .08), .8, HINGE / 2], size: [.12, 1.6, -HINGE] })),
   ],
 };
 const HULL = '#34372b', LINING = '#f3dba2', SEAT = '#cdb878';

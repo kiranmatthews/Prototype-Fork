@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const playwright = await import(process.env.PLAYWRIGHT_MODULE || 'playwright'), { chromium } = playwright.default ?? playwright;
-const base = process.argv.find(a => a.startsWith('http')) ?? 'http://127.0.0.1:5259', out = process.env.GROVE_OUTPUT ?? join(tmpdir(), 'nightmare-grove'), only = process.env.GROVE_ONLY?.split(',');
+const base = process.argv.find(a => a.startsWith('http')) ?? 'http://127.0.0.1:5259', out = process.env.GROVE_OUTPUT ?? join(tmpdir(), 'nightmare-grove'), only = process.env.GROVE_ONLY?.split(',').filter(Boolean);
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}), args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errors = [], asked = [], report = [];
@@ -28,7 +28,7 @@ try {
     return [['spawn', 0, 0], ['dig', 0, 15], ...f.FIELDS.map(q => [`field-${q.id}`, right(q), q.from - 1.4, q.id]), ...within, ['camp-1', 0, f.FIELDS[0].top + 1], ['pagoda', 0, f.FIELDS[3].top + 5], ['lost-load', 8, m.LOST.s - 6], ['bridge', 0, f.SUMMIT + 6], ['way-down', 0, m.DESCENT + 20], ['landing-ground', 0, m.END - 26]];
   });
   for (const [name, x, s, field] of views) {
-    if (only && !only.includes(name)) continue;
+    if (only?.length && !only.includes(name)) continue;
     const seen = await page.evaluate(async ({ x, s }) => {
       const g = window.__game, p = g.player, l = g.getLevel(), V = p.pos.constructor, frames = n => new Promise(done => { let i = 0; const f = () => ++i >= n ? done() : requestAnimationFrame(f); requestAnimationFrame(f); });
       p.respawn(l, true, false, { position: new V(x, window.groveFloor(s) + .1, -s), heading: new V(0, 0, -1) }); await frames(7);

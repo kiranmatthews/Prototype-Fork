@@ -171,8 +171,8 @@ await withBlockworksRuntime(async r => {
     const { edgeAt } = await r.server.ssrLoadModule('/src/levels/nightmare-grove/land.ts');
     // Beside the helicopter and behind it the unseen wall holds: there is no step that he could catch hold of.
     for (const side of [-1, 1]) for (let at = m.FOOT + 4; at < m.LAND_END - 6; at += 3) { start(side * (edgeAt(side, at) - 1.6), at); for (let i = 0; i < 84; i++) step({ moveX: side, moveY: 0, jumpHeld: i % 40 < 14 }); assert.ok(Math.abs(p.pos.x) < edgeAt(side, -p.pos.z) + .5 && p.pos.y > -.5 && !dead(), `he stays on the landing ground at ${at.toFixed(0)} (${p.pos.x.toFixed(1)})`); }
-    // And whoever comes a little beside the ramp gets in.
-    for (const at of [-2.2, -1.2, 0, 1.2, 2.2]) { start(at, m.RAMP - 9); for (let i = 0; i < 260 && -p.pos.z < m.GATE - 1; i++) step({ moveX: Math.max(-.35, Math.min(.35, -p.pos.x * .15)), moveY: 1 }); assert.ok(-p.pos.z > m.GATE - 1.4 && Math.abs(p.pos.x) < 1.6, `from ${at} beside the middle he runs up into it (${p.pos.x.toFixed(1)}, ${(-p.pos.z - m.RAMP).toFixed(1)})`); }
+    // And whoever comes a little beside the ramp gets in, though he pushes straight on.
+    for (const at of [-2.5, -1.8, -1.2, 0, 1.2, 1.8, 2.5]) { start(at, m.RAMP - 9); for (let i = 0; i < 260 && -p.pos.z < m.GATE - 1; i++) step({ moveX: 0, moveY: 1 }); assert.ok(-p.pos.z > m.GATE - 1.4 && Math.abs(p.pos.x) < 1.6, `from ${at} beside the middle he runs up into it (${p.pos.x.toFixed(1)}, ${(-p.pos.z - m.RAMP).toFixed(1)})`); }
     console.log('13 nobody walks off the landing ground, and everybody gets into the helicopter');
   }
 
