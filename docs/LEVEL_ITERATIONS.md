@@ -23010,3 +23010,253 @@ Slipstream tests, production build and release size check passed.
 Chromium at MAX/native (1280 × 720, software WebGL) was used for
 the menu, keyboard and visual checks. The times above are simulated
 runs at 60 physics updates a second.
+
+## 2026-12-29 — The Merchant Wreck (Grey Box), finding the lagoon
+
+About 29 minutes from the start of the study at 20:21 UTC to the first
+playable revision at 20:51. The last camera adjustment was playable around
+21:19. Browser review, route checks, recording and release followed.
+
+The brief was to keep the ship and change the shape of the cave and the
+journey into it. The [study](MERCHANT_WRECK_CAVES.md) follows the
+thirteen supplied images, the production accounts and six measured
+sections of the new room. The [route guide](MERCHANT_WRECK_GREYBOX.md)
+describes both ways through.
+
+* Overhangs, mineral points and a warm recess give the bridge a drop.
+  Light picks out successive bends of the chute. The cradle, warning
+  timbers, steering bands, escape and net keep their old positions.
+* At the far side of the falls, a shelf rises 1.46 m around the wishing
+  spring. Thirteen new fruit invite a detour. You can turn round, cut
+  across the shallow water or stay on the old line.
+* Two offset lips of rock mask the mast. One high fall and a low
+  bank on the opposite side replace the palm islands and paired falls.
+  The roof rises from 9.5 m above the direct line at the lip to 134.2 m on
+  the boarding approach. The reveal uses the existing camera move, held
+  six metres further. The level has 2,151 components and 95,574 indexed
+  mesh triangles, down from 2,164 and 100,143.
+
+No changes to the hull, rigging, transfers, cargo, checkpoint positions,
+movement code or campaign. With identical direct inputs the two versions
+matched position and movement state through all 6,464 ticks to the sixth
+bell. Nine rays from the camera to the player cleared the cave meshes in
+each of 1,767 views. The masthead came into view after the reef bell and
+stayed in frame for 1.70 seconds on this line.
+
+The focused tests covered the high bank in both directions, wading,
+climbing out, the back wall on foot and on board, the boulder from
+three starts on stick and keys, and 39 releases over the net in each
+movement mode. The keyboard rigging run finished in 3:44.60. A separate
+collection run deliberately missed once from the start and once from
+each checkpoint, returned 15 times and finished with 152/152 main boxes.
+The spring detour finished in 4:02.67 with 152/152 and five transfers.
+Times are from simulated inputs at 60 updates per second.
+
+Chromium at MAX/native (1280 × 720, software WebGL) reached the finish
+on the direct replay in 3:46.02 with five transfers. The packaged game
+passed menu selection, supported spawn, a fall and respawn, forward and
+backward checkpoint skips and the gamepad test. Stick alone crossed the
+strip on foot. Holding X with a direction mounted before the strip.
+Releasing Jump with screen Right cleared the net and landed 3.34 m past
+it on the board. No console errors or failed requests in either run.
+
+`npm run check:levels`, `npm run build` and
+`npm run check:release -- dist` passed.
+
+## 2026-12-29 — Dusty Road, the climb and spiral, and Low Road poses
+
+The first locally playable production build was ready at 20:46 UTC,
+about 58 minutes after the brief at 19:48 UTC.
+
+Pier Pressure's use of the same move for different choices informed
+the three runs of pipes. The first pair teaches a transfer over shared
+coping. The next pair lets a single takeoff reach either five wooden
+boxes on a high rail or a line of fruit in the wash. The final three
+reward the return swing with high fruit and a second transfer in
+succession. The outgoing walls rise through 4.5, 5.5, 6.5, 7.5, 8.5,
+10 and 12 metres. Double chevrons mark the four spines.
+
+A summit checkpoint saves the climb before a two-turn grind around
+the sandstone needle. The rail drops 26.6 metres and feeds the timber
+bend. Holding Right through the small hop off the end used to start
+a spin and bail on landing. The bend now takes Right or Up from the
+rail end, leaving deliberate ollies free to spin. The road still
+forgives a tuck through the first landing. The grip and fall checks
+use distances from the boardwalk to keep their original locations.
+
+The opening camera and lower lap exposed a gap at the west rim.
+The shelf now meets both native terrain cells at their common edge.
+The biggest height difference measured along the join was 0.15 mm.
+
+The shared downhill pose follows the shoulders through a tuck and
+sweeps the hands past the ribs. The hips rise as the load changes
+feet, the wrists roll through a reversal, and the slide trail follows
+the visible glove. The rider still uses the shared elasticity profiles.
+A separate check sampled the deformed surfaces in 2,692 active frames
+with either foot forward, including half tucks, braking, lean, wheel
+shake, slide reversals, recovery and jumps. The arms and gloves cleared
+each other, the head, the shirt and the shorts. The closest shorts
+clearance over the deck in those sequences was about 7 cm.
+
+The high line earned all five rail boxes. The low line left them
+overhead and reached the gate through all 18 checkpoints. Deliberately
+losing balance over the canyon returned the rider to the summit facing
+the spiral. From the clock behind the start, a timed run on the high
+line with numbered boxes took 3:28.53 against the existing 3:30 gold
+target. These runs used simulated controls at 60 steps per second.
+The high route held Right off the spiral and through the bend in
+the course test. The full ride on the low route switched to Up.
+
+In Chromium at MAX/native (1280 × 800), the high line carried Right
+through the turn to the boardwalk. Missing the grind returned the
+rider to the summit. Dusty Road, Skystream, Slipstream and all three
+Low Roads passed the same body and glove checks in both directions
+at full tuck, slide entry, glove plant, recovery and return to tuck.
+The Skystream course test cleared four jumps and three loops through
+all seven checkpoints. The level checks, production build and release
+size check passed.
+
+## 2026-12-29 — Hogsworth Harbour (Grey Box), a second pass over the six districts
+
+**36 minutes from the follow-up brief to the first complete ride from spawn.**
+This pass edits the independent rooftop course. The two-sided roof pitches,
+copper spines and banks of storm fog still follow the city downhill.
+
+- **Coral Cove** starts with a choice between a parcel stack and the watch.
+  The chimney spring reaches a life. The first switch fills the outlines
+  on the sorting roof, with a lower path round each side.
+- **Hydrangea Heights** has three pairs of opening fanlights. Break through
+  the glass or take the canopy. A red valley lets a late jump from the
+  canopy reach the iron lids below. Five boxes screen the orchard sentry.
+- **Regatta Row** puts a rider on the gutter rail and cargo under a hoist.
+  The yellow switch makes an outside sail solid. The long inner ridge and
+  the catwalk on the left both lead towards the Storm Parlour.
+- **Pelican Point** puts moving freight across the cold store. Above it, a
+  carrier guards the lighthouse approach. Bouncing off TNT reaches a row
+  of boxes and lifts the toll arm. Back at the quay, spin the pusher into
+  the stacked load to blow out a side window.
+- **Sailmaker Terrace** splits at the torn roof. The middle line is a
+  suspended grind, the port eave drops onto a curved sail and the other
+  pitch sets up the second spring. Six shutters fall away from the truss.
+  On the far side a new sail lifts beside a trough of cargo.
+- **The Kook Club** winds between swinging weights. Grind the double gable,
+  use the lower channels or bank round the backs of the posts. Take the
+  left shelf behind the dial or break through the clock. The last green
+  switch destroys the Nitro and sets off both racks beside the gate.
+
+The 21 opponents include three parcel carriers. The 191 harbour boxes and
+43 Storm Parlour boxes can all be collected on the same run. Earlier saved
+edits of the first coloured course move to their own level. The campaign,
+bonus room layout and movement settings are unchanged. The greybox shows
+local trial targets of 48, 75 and 110 seconds after time-box deductions.
+
+The focused rides in `tools/hogsworth-harbour-greybox/play.mjs` used normal
+inputs at 60 physics steps per second. Every full ride reached the gate
+without a death. The 43 bonus boxes and 1:13.48 in the room are separate
+from the collector's harbour time.
+
+| Ride | Harbour time | Grinds | Harbour boxes |
+| --- | ---: | ---: | ---: |
+| Lower market | 1:42.98 | 0 | 85 |
+| Canopy and lighthouse | 1:48.43 | 18 | 102 |
+| Outside sail and clock bypass | 1:46.58 | 9 | 78 |
+| Eight-way keys | 1:44.22 | 13 | 111 |
+| Cargo, skipping the bonus room | 1:45.00 | 13 | 191 |
+| Collector with the crystal and box gem | 1:46.30 | 13 | 191 |
+| Time trial, watch reading 42.23 s | 1:42.72 | 0 | 76 |
+
+The continuous cargo ride clips the right edge of checkpoint five, turns
+up the bank and spins through the five lighthouse parcels. This clears
+all the harbour boxes and takes the crystal. The gem still needs the
+Storm Parlour as well.
+
+All nine restarts from rest and five falls passed, including falls on
+either side of the crystal. Eight jump timings from the greenhouse ridge
+reached the kiln via the red valley. In four sight-line checks the
+sentry held fire behind the orchard load and shot when the load was
+removed. The crate report found 51 collectible groups and no unwired
+outlines.
+
+The level checks, saved-edit tests, build and release size check passed.
+Chromium at 1600 × 900 MAX selected the greybox through the menu, fell
+off the first checkpoint roof and returned to it. The high ride finished
+with 102 boxes and the crystal. The outside ride took 80 boxes and
+passed behind the clock. The continuous cargo ride took all 191 harbour
+boxes, broke all three panes and collected the crystal. All three reached
+the results screen without a death or console error. All 655 samples from
+19,204 recorded input frames matched on replay, including the board state,
+crate count, checkpoints and breakable glass.
+
+## 2026-12-29 — Monkey Luke, from the board to the cheek
+
+**24 minutes from request to the first playable MAX/native browser pass.**
+The request came in at 20:34 UTC. The first hit ran at 20:58 UTC.
+
+The wheels push the wrist down. Bone Man bends his knees with both
+shoes planted, then springs clear as Luke's elbow catches up. The
+fingers open in sequence. Luke sees his palm coming, squeezes the
+near eye shut and takes the blow on one cheek. His head turns with
+the palm. The chin swings past it, then the shoulder catches the
+weight. The eyes find Bone Man again a beat before the glare returns.
+
+Two independent frame reviews caught a stiff wrist during the hit
+pause, a fingertip brushing the rider's silhouette and loose teeth
+lining up again with the gums. The short pauses now carry the motion
+through both contacts. The camera looks across the wrist and the high
+grab clears the skater. Each tooth leaves its own socket with the same
+shape and lighting it had a frame earlier. On a return, both elbows
+give while the hands keep their grip on the pipe. Luke squashes the
+last shot between his teeth before spitting it back out.
+
+On the knockout the wrists dip under the load. One hand at a time,
+the fingers slide off the corners and rise to his temples. I checked
+the rendered surfaces of both hands at 320 instants around the drop.
+After each release the fingers cleared the stone and the raised stops.
+
+Removed the dark outline that followed Bone Man across Luke's fur
+and eyes. The board still casts a short shadow where it meets a
+knuckle. The target breaks to either side so the wheels stay visible.
+
+The input replay finished in 138.32 seconds with eight hand hits,
+three damaging returns and no deaths. The camera flick, centre punch,
+missed return, sneeze, respawn and checkpoint checks passed. Sampling
+the reactions at six display rates from 30 to 144 Hz showed continuous
+motion through the pauses. All 12 teeth matched the moving jaw at
+release within 0.000007 world units.
+
+Across eight aspect ratios from narrow portrait to ultrawide and camera
+updates from 10 to 60 Hz, both the rider's head and the deck under
+his shoes stayed in the shot. The replay checked 147,536 views,
+including 11,912 on the way into and out of the slaps.
+
+In 14 more runs I changed the start time and the direction held on
+landing. Luke took six slaps from the left hand and eight from the
+right. The rider stayed in view on every approach. For the first two
+high grabs I raised the elbow earlier and followed the swing from
+higher up. Comparing the hand surface to the centre of the rider's
+head across 602 samples at 1600 × 900 gave at least 38 pixels of
+clearance on the first grab and 56 on the second.
+
+On the second grab I could see one impact streak behind the skull
+for two frames. I tilted the lower streaks along the jaw on both
+grabs and the two throws. The closest point on a streak stayed
+about 48 pixels from the line between head and board in those shots.
+
+In the packaged game I opened Monkey Luke from The Uga Isles,
+paused and resumed, then stepped through the three checkpoints
+in both directions. The flick cracked the glass once. Bone Man
+returned on his board with zero lives in reserve. The laugh played
+through before the fade on a missed return and on a hammer death.
+The direct link reached Course Clear with the boss HUD hidden.
+
+On a tall phone the wide view put Bone Man in front of the open palm.
+I compared four angles over the wrist. Moving the lens higher keeps
+the board against Luke's chest on a grab and brings his face closer.
+Across 780 samples of six swings at five aspect ratios, the closest
+the hand came to the centre of the skull in the 856 × 1852 image
+was 24.9 pixels. The 45 gameplay events still matched on replay.
+
+The fight test follows the portrait camera through each cheek press
+and checks the line from the lens through Bone Man's skull against
+Luke's fingers. The previous camera failed this check on the last
+high grab. All eight swings passed with the new angle.

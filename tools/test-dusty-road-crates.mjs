@@ -25,8 +25,15 @@ if(!process.argv.includes('--bonus-only'))await withBlockworksRuntime(async r=>{
   assert.ok(JSON.stringify(source.components.filter(c=>c.t!=='crate'))===JSON.stringify(before.components),'retain every original non-crate component');
   assert.deepEqual(Object.fromEntries(Object.entries(source).filter(([k])=>!['components','groups'].includes(k))),Object.fromEntries(Object.entries(before).filter(([k])=>!['components','groups'].includes(k))));report.geometryExact=report.settingsExact=true;
  }
- assert.equal(l.crates.length,180);assert.equal(l.totalCrates,215);assert.equal(l.bonusCrateTotal,18);assert.equal(l.checkpoints.length,17);assert.equal(l.enemies.length,0);
+ assert.equal(l.crates.length,185);assert.equal(l.totalCrates,221);assert.equal(l.bonusCrateTotal,18);assert.equal(l.checkpoints.length,18);assert.equal(l.enemies.length,0);
  const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),name=b=>source.components[b.mesh.userData.editorIdx].nm;
+ const rail=l.rails.find(r=>r.object.userData.sourceName==='Wash · high grind');
+ const freight=l.crates.filter(c=>name(c)==='Wash · rail freight');
+ assert.equal(freight.length,5);
+ for(const c of freight){
+  const base=c.mesh.position.clone().setY(c.box.min.y);
+  assert.ok(rail.closest(base).distance<.01,'Each high-line crate sits on the bar');
+ }
  for(const [index,[station]] of m.DESERT_SUPPLY_STATIONS.entries())for(const side of [-1,1]){
   p.respawn(l,true);const prefix=`Section ${Math.floor(index/2)+1} · supply ${index%2+1} · ${side<0?'left':'right'}`,boxes=l.crates.filter(b=>name(b).startsWith(prefix));assert.equal(boxes.length,side<0?2:3);
   const base=Math.min(...boxes.map(b=>b.box.min.y)),lower=boxes.find(b=>b.box.min.y===base);

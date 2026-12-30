@@ -33,30 +33,30 @@ interface Shape {
 
 export const POSE = {
   tuck: {
-    hip: [-.30, -.02, .62],
-    pelvis: { up: [.82, 0, .57], face: [.45, .45, -.75] },
-    chest: { up: [.96, 0, .24], face: [.20, .16, -.95] },
+    hip: [-.34, -.03, .82],
+    pelvis: { up: [.8, 0, .54], face: [.45, .45, -.75] },
+    chest: { up: [1, 0, .07], face: [.20, .16, -.95] },
     neck: { up: [.62, 0, -.78], face: [-.75, .05, -.60] },
     head: { up: [.20, 0, .98], face: [.98, .02, -.18] },
-    knees: [[.65, .30, .60], [.80, .50, .10]],
+    knees: [[.86, -.81, .14], [.80, 1.22, .19]],
     toes: [.45, .55],
   } as Shape,
-  /** Hands in the tuck, from the hips along the back: how far up it, out from its middle, and off it. */
-  back: { along: .13, apart: .075, off: .20 },
+  /** Wrist positions down the back from the shoulder line, either side of the spine, clear of the ribs. */
+  back: { down: .31, apart: .35, off: .46 },
   heel: {
-    hip: [-.42, .16, .54],
+    hip: [-.42, .16, .645],
     pelvis: { up: [-.35, .30, .85], face: [.92, .10, .30] },
-    chest: { up: [-.42, .70, .56], face: [.86, .06, .40] },
+    chest: { up: [-.42, .78, .43], face: [.86, .06, .40] },
     head: { up: [-.10, .28, .95], face: [.97, .20, -.06] },
     knees: [[.65, .28, .70], [.65, -.28, .70]],
     toes: [0, 0],
   } as Shape,
   toe: {
-    hip: [-.16, .06, .52],
+    hip: [-.316, .065, .76],
     pelvis: { up: [-.36, .44, .80], face: [-.62, .70, -.34] },
-    chest: { up: [-.66, .62, .43], face: [.36, .84, -.30] },
+    chest: { up: [-.66, .69, .31], face: [.36, .84, -.30] },
     head: { up: [-.10, .32, .94], face: [.96, .28, -.06] },
-    knees: [[-.75, .25, .55], [-.75, -.25, .55]],
+    knees: [[.4, 1, .65], [-.75, -.25, .55]],
     toes: [0, 0],
   } as Shape,
   /** Where the glove runs on the road. */
@@ -129,6 +129,7 @@ const SIDES = ['Left', 'Right'] as const;
 /** Which way a knee or an elbow pointed in the last step drawn (along, right, up; nowhere after a break) and how fast
  * it was going round. */
 interface Bend { at: THREE.Vector3; spin: number }
+interface Elbow extends Bend { palm?: THREE.Quaternion }
 interface Limb { root: THREE.Object3D; mid: THREE.Object3D; end: THREE.Object3D; socket: THREE.Object3D | null; shoe: THREE.Mesh[] }
 
 export class DownhillPose {
@@ -176,16 +177,18 @@ export class DownhillPose {
   /** How far the road under his glove stood above the plane of his wheels when it was last measured. */
   private swell = 0;
   private readonly knees: Record<Side, Bend> = { Left: { at: new THREE.Vector3(), spin: 0 }, Right: { at: new THREE.Vector3(), spin: 0 } };
-  private readonly elbows: Record<Side, Bend> = { Left: { at: new THREE.Vector3(), spin: 0 }, Right: { at: new THREE.Vector3(), spin: 0 } };
+  private readonly elbows: Record<Side, Elbow> = { Left: { at: new THREE.Vector3(), spin: 0 }, Right: { at: new THREE.Vector3(), spin: 0 } };
   private dt = 1 / 60;
   private readonly trunk: { node: THREE.Object3D; pelvis: number; head: number }[];
   private readonly hips: THREE.Object3D;
+  private readonly chest: THREE.Object3D;
   private readonly arms: Record<Side, Limb>;
   private readonly legs: Record<Side, Limb>;
 
   constructor(joints: ReadonlyMap<string, { node: THREE.Object3D }>, private readonly body: THREE.Object3D, private readonly board: THREE.Object3D) {
     const node = (id: string) => joints.get(id)!.node;
     this.hips = node('hips');
+    this.chest = node('chest');
     // How much of each part is the hips' and how much the head's: the rest is the chest's.
     this.trunk = [['hips', 1, 0], ['torsoRoot', .72, 0], ['spine', .36, 0], ['chest', 0, 0], ['neck', 0, .5], ['head', 0, 1]]
       .map(([id, pelvis, head]) => ({ node: node(id as string), pelvis: pelvis as number, head: head as number }));
@@ -210,7 +213,10 @@ export class DownhillPose {
   /** Nothing of it is on him: the next one starts from wherever he is then. */
   private lift(): void {
     this.boardYaw = this.glove.down = this.touch.Left = this.touch.Right = 0;
-    for (const s of SIDES) for (const bend of [this.knees[s], this.elbows[s]]) { bend.at.set(0, 0, 0); bend.spin = 0; }
+    for (const s of SIDES) {
+      for (const bend of [this.knees[s], this.elbows[s]]) { bend.at.set(0, 0, 0); bend.spin = 0; }
+      this.elbows[s].palm = undefined;
+    }
   }
 
   /** `riding`: the riding pose under this is the one to draw over (nobody else owns his body). `loose`: a foot is
@@ -257,14 +263,14 @@ export class DownhillPose {
     this.worked += dt;
     this.work = clamp(this.work + (!on ? -dt / .2 : this.slideAge > .35 ? dt / .45 : 0));
     // (thrown over from the other side he has twice as far to go, and all of himself to take along)
-    const { side } = this, haste = on && slide.trunk.x * side < -.05 ? .72 : 1;
+    const { side } = this, haste = on ? mix(.62, 1, smooth(-.35, 0, slide.trunk.x * side)) : 1;
     slide.head.follow(side * (on ? 1 : smooth(0, .4, d)), (on ? 17 : 11) * haste, .74, dt);
-    slide.trunk.follow(side * (on ? Math.max(.82, smooth(0, .7, d)) : smooth(.02, .62, d)), (on ? 12 : 13) * haste, .66, dt);
+    slide.trunk.follow(side * (on ? Math.max(.82, smooth(0, .7, d)) : smooth(.02, .62, d)), (on ? 12 : aloft ? 10 : 13) * haste, .66, dt);
     slide.hips.follow(side * (on ? Math.max(.35 * smooth(.04, .2, this.slideAge), smooth(0, .8, d)) : smooth(.10, .85, d)), (on ? 12 : 13) * haste, .60, dt);
     // (thrown over, the arm that was up comes down before the other goes and before its own glove does)
     const wait = on && slide.free.x * side < -.06;
     slide.free.follow(side * (!on ? d : wait ? 0 : Math.max(.25, d)), on ? 10 : 7.5, on ? .52 : .62, dt);
-    slide.down.follow(side * (!on ? smooth(0, .3, d) : wait ? 0 : 1), on || aloft ? 14 : 8.5, .80, dt);
+    slide.down.follow(side * (!on ? smooth(0, .3, d) : wait ? 0 : 1), on ? 14 : aloft ? 10 : 8.5, .80, dt);
     slide.board.follow(side * d, this.flown ? 13 : 24 * haste, .52, dt);
     // The glove is flat before the board is round, and is the last thing to leave.
     for (const s of SIDES) {
@@ -343,6 +349,9 @@ export class DownhillPose {
     hip.addScaledVector(leaning.N, -.10 * Math.abs(lean) + .07 * breath * w);
     hip.lerp(this.place(POSE.tuck.hip, toeSide, at, leaning), fold.hips.x * w);
     hip.lerp(this.place(shapeOf(side).hip, side, at, road), laid);
+    // Unweight the trailing leg as the board comes across, keeping the
+    // hems above the shoes while the knees exchange the load.
+    hip.addScaledVector(N, (.46 * clamp(laid) + .24 * folded * (1 - folded)) * (1 - clamp(laid)));
     hip.addScaledVector(N, w * (live * (.026 * wave(.93) + .014 * wave(1.71, .3)) + .011 * rough * rattle(12.9, .7) + .10 * bite - .05 * shiver * (1 - .7 * clamp(fold.hips.x))))
       .addScaledVector(T, w * (live * .024 * wave(.61, .2) + .10 * bite))
       .addScaledVector(R, w * side * live * .030 * wave(.79, .55));
@@ -422,14 +431,17 @@ export class DownhillPose {
       const arm = this.arms[s], own = s === 'Right' ? 1 : -1;
       const nodes = [arm.root, arm.mid, arm.end], start = nodes.map(n => n.quaternion.clone());
       const shape = (pose: THREE.Quaternion[], weight: number) => start.forEach((q, i) => q.slerp(pose[i], weight));
-      const back = clamp(fold.arms.x, 0, 1.12) * w, spread = Math.max(out * .92, catching);
+      const back = clamp(fold.arms.x) * w, spread = Math.max(out * .92, catching);
       const flap = spread > .001 ? .16 * rattle(2.7, own) + .05 * rattle(8.3, own * 2) : 0;
       if (back > .001) {
-        this.handOnBack(arm, own, toeSide, back, clamp(spread), flap, leaning);
+        this.handOnBack(arm, own, back, clamp(spread), flap, leaning);
         nodes.forEach((n, i) => start[i].copy(n.quaternion));
       }
       const reaching = clamp(slide.down.x * own) * w, thrown = clamp(-slide.free.x * own, 0, 1.15) * w;
-      const wide = Math.max(spread * (1 - clamp(back)), Math.max(0, bite) * .42 * w * (reaching > 0 ? .5 : 1));
+      // Counterbalance on the outside of a carve. As the sliding glove
+      // comes up, both hands still need room to clear the turning hips.
+      const brace = .36 * smooth(.01, .65, Math.abs(lean)) + .25 * smooth(0, .38, Math.abs(slide.down.x));
+      const wide = Math.max(Math.max(spread, brace * w) * (1 - clamp(back)), Math.max(0, bite) * .42 * w * (reaching > 0 ? .5 : 1));
       if (wide > .001) {
         this.armOut(arm, own, wide, flap);
         nodes.forEach((n, i) => start[i].copy(n.quaternion));
@@ -443,9 +455,24 @@ export class DownhillPose {
       nodes.forEach((n, i) => n.quaternion.copy(start[i]));
       arm.root.updateWorldMatrix(false, true);
       if (reaching > .001) this.gloveDown(arm, own, own === toeSide, reaching, this.touch[s], live * (.05 * wave(.71, .35)), run, p, measure);
-      this.swingElbow(arm, this.elbows[s]);
+      const elbow = this.elbows[s];
+      this.swingElbow(arm, elbow);
+      // With the arm nearly straight its hinge can reverse in a frame.
+      // Roll the palm through the turn without displacing the wrist.
+      const hand = relativeRotation(arm.end);
+      if (elbow.palm) {
+        elbow.palm.rotateTowards(hand, 27 * this.dt);
+        arm.end.quaternion.copy(relativeRotation(arm.end.parent).invert().multiply(elbow.palm)).normalize();
+      } else elbow.palm = hand;
     }
     this.body.updateMatrixWorld(true);
+    // The contact solve precedes the arm sweep and palm roll. Only the
+    // final, visible glove should leave a trail on the road.
+    if (measure && this.glove.down > 0) {
+      const arm = this.glove.side > 0 ? this.arms.Right : this.arms.Left;
+      const gap = measure.sampledPlaneDistance(arm.end, N, this.glove.at);
+      this.glove.down *= 1 - smooth(.02, .07, gap);
+    }
   }
 
   private place(v: V, side: number, from: THREE.Vector3, { T, R, N }: Frame): THREE.Vector3 {
@@ -562,33 +589,42 @@ export class DownhillPose {
 
   /** A hand taken from where it is to a place, `part` of the way, and the elbow with it. Turning each joint by itself
    * will not do: between his side, his back and the road a shoulder has two ways round, and swaps them in a step. */
-  private carry(arm: Limb, wrist: THREE.Vector3, pole: THREE.Vector3, hand: THREE.Quaternion, part: number): void {
+  private carry(arm: Limb, wrist: THREE.Vector3, pole: THREE.Vector3, hand: THREE.Quaternion, part: number, sweep = .38): void {
     const from = arm.end.getWorldPosition(new THREE.Vector3()), elbow = arm.mid.getWorldPosition(new THREE.Vector3());
-    this.solveArm(arm, from.lerp(wrist, part), elbow.lerp(pole, part), relativeRotation(arm.end).slerp(hand, part));
+    const out = new THREE.Vector3(arm === this.arms.Left ? 1 : -1, 0, 0).applyQuaternion(relativeRotation(this.chest));
+    const arc = 4 * part * (1 - part);
+    const target = from.lerp(wrist, part).addScaledVector(out, sweep * arc);
+    this.solveArm(arm, target, elbow.lerp(pole, part).addScaledVector(out, .22 * arc), relativeRotation(arm.end).slerp(hand, part));
   }
 
-  /** Hands lie at the small of the back, one over the other. As the wheels begin to go, or as he gets up out of it,
-   * they come off it and out to his sides: `wide` 0..1. */
-  private handOnBack(arm: Limb, own: number, toeSide: number, part: number, wide: number, flap: number, frame: Frame): void {
-    const spine = new THREE.Vector3(0, 1, 0).applyQuaternion(relativeRotation(this.trunk[1].node));
-    const off = new THREE.Vector3(0, 0, -1).applyQuaternion(relativeRotation(this.trunk[1].node));
-    const out = new THREE.Vector3(-own, 0, 0).applyQuaternion(relativeRotation(this.trunk[1].node));
-    const over = own === toeSide ? .045 : 0, { along, apart, off: lift } = POSE.back;
-    const wrist = this.hips.getWorldPosition(new THREE.Vector3()).addScaledVector(spine, along).addScaledVector(off, lift + over).addScaledVector(out, apart + .05);
+  /** Follow the shoulders through the fold. The pelvis twists under him, so a mark taken from the hips
+   * puts one forearm inside the ribs. Sweep the hands around his sides before bringing the thumbs together. */
+  private handOnBack(arm: Limb, own: number, part: number, wide: number, flap: number, frame: Frame): void {
+    const chest = relativeRotation(this.chest);
+    const spine = new THREE.Vector3(0, 1, 0).applyQuaternion(chest);
+    const off = new THREE.Vector3(0, 0, -1).applyQuaternion(chest);
+    const out = new THREE.Vector3(-own, 0, 0).applyQuaternion(chest);
+    const { down, apart, off: lift } = POSE.back;
     const shoulder = arm.root.getWorldPosition(new THREE.Vector3());
-    const pole = shoulder.clone().lerp(wrist, .5).addScaledVector(out, .5).addScaledVector(off, .34);
+    const across = (own > 0 ? this.arms.Left : this.arms.Right).root.getWorldPosition(new THREE.Vector3());
+    const wrist = across.lerp(shoulder, .5).addScaledVector(spine, -down).addScaledVector(off, lift).addScaledVector(out, apart);
+    const pole = shoulder.clone().lerp(wrist, .5).addScaledVector(out, .7).addScaledVector(off, .15);
     // Fingers down the back and toward its middle, the palm up to the wind.
-    const y = spine.clone().multiplyScalar(.8).addScaledVector(out, .55).addScaledVector(off, .12).normalize();
+    const y = spine.clone().addScaledVector(out, .18).addScaledVector(off, .09).normalize();
     const x = y.clone().cross(off).normalize().multiplyScalar(-1);
     const hand = this.handTurn(arm, x, y);
     if (wide > 0) {
       const { hand: far, elbow } = POSE.wings, away = this.dir([far[0], far[1], far[2] + flap], own, frame);
-      wrist.lerp(shoulder.clone().addScaledVector(away, this.reach(arm) * .95), wide);
+      wrist.lerp(shoulder.clone().addScaledVector(away, this.reach(arm) * .95), wide)
+        .addScaledVector(out, .56 * wide * (1 - wide));
       pole.lerp(shoulder.clone().add(this.dir(elbow, own, frame)), wide);
       const fingers = away.clone().negate();
       hand.slerp(this.handTurn(arm, fingers.clone().cross(frame.N).normalize(), fingers), wide);
     }
-    this.carry(arm, wrist, pole, hand, part);
+    // A partial tuck can be held indefinitely. Keep the thumb clear of the
+    // waistband even as that hand turns palm down for a brake.
+    const sweep = mix(.48, .38, smooth(.1, .6, Math.abs(this.slide.down.x)));
+    this.carry(arm, wrist, pole, hand, part, sweep);
   }
 
   /** The road under a point of the plane his wheels stand on, as a height above that plane: a hill road is only flat
@@ -640,12 +676,15 @@ export class DownhillPose {
       moved = more / (pass ? clamp((gap - was) / moved, .3, 1) : 1);
       wrist.addScaledVector(N, moved);
     }
-    // (it is down when it is there, not when it is asked to be: his arm may still be too short for it)
-    const down = touch * this.presence * (1 - smooth(.02, .07, gap));
-    if (down >= this.glove.down) { this.glove.down = down; this.glove.side = side; this.glove.at.copy(floor); }
+    this.glove.down = touch * this.presence * (measure ? 1 : 1 - smooth(.02, .07, gap));
+    this.glove.side = side;
+    this.glove.at.copy(floor);
     // (thrown over into the other slide he has stopped reaching before the touch has run out: it goes with the reach)
-    const full = mix(smooth(0, 1, weight), 1, touch * smooth(0, .3, weight));
-    if (full >= 1) return;
+    // Once he stands, let the elbow lead the glove around the hips. Trying
+    // to keep the palm down past its reach drags it through the board.
+    const reach = smooth(.14, .96, this.slide.trunk.x * side);
+    const full = mix(smooth(0, 1, weight) * (.42 + .58 * reach), 1, touch * reach * smooth(0, .3, weight));
+    if (full >= .999) return;
     // (from where the hand has got to, not from where it was sent: out of its reach, it was sent metres under the road)
     arm.end.getWorldPosition(wrist);
     nodes.forEach((n, i) => n.quaternion.copy(start[i])); arm.root.updateWorldMatrix(false, true);
