@@ -23399,6 +23399,11 @@ export class Player {
         this.bankCheckpoint(level, cp);
         continue;
       }
+      // Nor under a kite the course has handed him, out at the end of a swing.
+      if (this.kiteTowing && !this.isBailing && level.kiteRoute?.cameBy(cp, this.kiteD)) {
+        this.bankCheckpoint(level, cp);
+        continue;
+      }
       // A floating checkpoint is wood too. Its side can reach the skull
       // above the movement box, where the same mounted smash rules apply.
       const raisedHead = cp.box.min.y > this.playerBox.max.y && !this.isBailing &&

@@ -1,105 +1,112 @@
-# Guptus Eruptus (Grey Box) · One tune, three turns
+# Guptus Eruptus (Grey Box) · Hop the fire
 
 [Play Guptus Eruptus](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=guptus-eruptus-greybox) or pick **Grey Box** beside Guptus Eruptus on the Island Map.
 
-A volcano at night. It knocks three times and rests, once every 3.2 seconds, and it never loses count. Run in time with it and the mountain carries you. The course was laid out from scratch in December 2026 and stays out of the campaign: its prizes and times are shown and then dropped.
+A volcano at night, climbed from left to right in the manner of [Pier Pressure](PIER_PRESSURE.md) and the two side labs, until a kite pulls you into the picture, straight at the mountain. It was laid out from scratch at the end of December 2026, for the second time: the first version was thrown away whole. It stays out of the campaign, so its prizes and times are shown and then dropped.
 
-[![The way round the mountain and its heights](GUPTUS_ERUPTUS_GREYBOX.svg)](GUPTUS_ERUPTUS_GREYBOX.svg)
+The whole course is one figure:
 
-## The tune
+> **Drop in. Hop the fire. Out over the brim. Be caught.**
 
-*Knock, knock, knock,* rest. Out of these knocks he makes a tune: **long, long, short-short, long.** You never have to count it. A stone is as long as its note, so whoever runs and jumps at every edge is playing it. Where a gap is twice as wide, press Jump a second time in the air.
+A crater is a half pipe with a strip of fire across its floor. Press Jump at the lip to drop in, tap Jump at the bottom to hop the fire, ride up the far wall, and press Jump at the top with the stick to the right. Something catches you: a floor, a rope, a chimney, a net, the next crater, and at the end of the climb the kite.
 
-1. **The mountain leads.** On the ground everything that moves keeps its beat, and you follow.
-2. **You move together.** The kite pulls off on the first beat, so you pass everything in the air in step with it.
-3. **You lead.** In the crater nothing moves until you do. You knock and the wall answers. Then the lava follows, one bar behind.
+[![The climb row by row, the kite from above, and the ending](GUPTUS_ERUPTUS_GREYBOX.svg)](GUPTUS_ERUPTUS_GREYBOX.svg)
 
-**A teal stone that stands in your way is the conductor.** It holds you gently and sinks into the ground when it is time to go. You meet it at the start, in front of the tube, before the stair, and as a pair of posts beside the kite. Whoever keeps running from the first one to the kite hardly waits: a good second in front of the tube and one at the kite, which leaves room for a slip, and half a second elsewhere.
-
-## What the colours say
-
-Warm light kills, cool light helps.
+## What you see is what it does
 
 | Colour | Meaning |
 | --- | --- |
-| Pale lilac | Road. Nothing happens to you here. |
-| Cream | Rock to climb, and steps that slide out |
-| Teal with a light rim | It moves, and it keeps the beat |
-| Ice blue line | The edge you leave in time; the open side of a gate in the air |
-| Plum with glowing cracks | It gives way |
-| Magenta | It strikes, or marks where it will |
-| Red-orange | Lava |
-| Grey-blue | Ash. It takes your speed. (Dry floors below the road wear the same colour and do not) |
+| Pale stone | You stand on it, ride it, kick off it |
+| Glowing orange | Fire. It kills, always, and nothing else glows orange |
+| Green | A net. It throws you |
+| Dark blue | Rock and mountain. You never touch it |
 
-The dark ring round a checkpoint box is a lamp. It lights when you take the box, and its beam stays. From the kite you look down on your own trail.
+Planks, ropes, ladders, rails, boxes and enemies look and behave as they do everywhere in the game. The camera looks the same way from the first step to the last crater, so right is always right. Nothing has to be switched on, and nothing pushes, slows or steers you.
 
-## The way up
+## The climb
 
-The numbers in brackets are the checkpoints on the map. Press **M** to show the debug controls, then **L** and **K** to step between them; the editor lists them under the same numbers.
+Each verse is that figure once more with one thing added, doubled, turned round or stretched upward. A verse takes 5 to 10 seconds, has its checkpoint at the start, and a death costs that verse and no more. The numbers are those on the map.
 
-| Scene | What it asks | If it goes wrong, and other ways |
+| Verse | What is new | If it goes wrong |
 | --- | --- | --- |
-| **1 Five stones** (start) | The tune, over a lagoon that cannot hurt you. Pale frames on the water show where the stones come up. Then a channel in the beach: the first double jump | Wade to the next stone and step on when it sinks. The water in the channel only slows you |
-| **2 The stone wave** (1) | Run on and stay just ahead of the crest; four boxes lie on it, one spin each. Five columns are missing: the tune again. The last key throws you up to the ledge | The first two gaps are dry. Under the last three it burns |
-| **3 The falling columns** (2) | Hold Jump to mount and to gather speed. Two columns fall across the road and are your ramps; let go at the blue line. Three boxes hang beside each flight, for whoever leans to the right. Then three cracks round a bend | Below on the right runs the old road. It catches whoever falls short and joins again farther up |
-| **4 Wires over the ravine** (3) | Three wires. Hold Grind as you come down on each, tap Jump between the blue posts | The road round the ravine, past a fall of lava, is slower and has eight boxes and a life |
-| **5 The footsteps** (4 to 6) | Something heavy walks one step ahead of you. Run on: each foot is up again when you get there. Two gaps lie dry, for practice. In the second half its footprints are all that is left of the floor | The teal sill at each entrance lets you in at the right moment |
-| **6 At his heels** (7, 8) | Slide under a fallen column, jump out of the slide, then keep running toward the picture while the roof comes down behind you. A double jump ends each phrase | Two slabs hold. There you can breathe |
-| **7 The stair** (9) | Steps slide out of the cliff in front of you, one every half-beat | Under the first half there is a shelf. The teal stone gives the start |
-| **8 Rope and mooring** (10, 11) | Swing, let go, four kicks up between two faces | The miners' basket on the left goes up without a jump. In their alcove is the bonus pad |
-| **9 First flight** | Out, out, in, in: lean round one rock at a time | Each flight starts again where it began: this one on the terrace before the bar, the others on their slab |
-| **10 The counterweights** (12) | Swing against the weights, never with them. This time the left comes first. Hold Jump to go over, let go to stay under | Hold it only where the way leads over: held all along, it carries you into a crossbar |
-| **11 Three against two** (13) | Eight pipes, left and right in turn, quicker than the beat. Start the next lean before you have passed the last one | The fruit draws the line |
-| **12 The stone hand** (14) | Side, side, over, under, round the thumb. Then over the rim and down | |
-| **13 The drum, 14 He knocks** (15, 16) | Silence. Step on the first stone when you like. Each of your landings brings a step out of the far wall. Then the way leads over the steps, and the long notes are double jumps | The stones crumble. Do not stop |
-| **15 The round** (17, 18) | Everything once more, once each, with the lava one bar behind: keys, stair, two hammers with a hole between them, rope, kicks | Before the stair the lava forgives one lost bar, not two. At the hammers it stops below your feet: breathe there. The brave way past the rope is a double jump, then Spin held down |
-| **16 The brim** (19 to 21) | The tune on wheels, twice as large. Every stone comes out of the lake while you are on the one before. The two short ones are half a road wide: in, then out | On foot double jumps get you over, too |
-| **17 The leap** (22) | Hold Jump up the last ramp and let go at the line. Then look | The crest of the dam, on the right, is a way across on foot |
+| **1 On foot** | The figure with corners: down a step, hop the fire, off the brink onto a floor. Then again, and a net throws you up | You start two seconds from the first fire |
+| **2 The first crater** | On the board, twice the same pipe. In the first, two boxes lie where the fire will be. In the second it is there, and a rope catches you | Too slow for the far lip: swing back, hop the fire again, come back |
+| **3 The crust** | Planks that fall. The first lie over stone, three over lava; then a stone with an enemy on it, and three shorter ones | On the first planks nothing can happen |
+| **4 The throat** | What catches you is a chimney: a kick a beat, 12 m straight up | |
+| **5 The broken rail** | Grind down over the lava, hop where the rail breaks off, grind on. Off its end into a net, which throws you at a rope | Press Grind again after the hop |
+| **6 The stamp mill** | On foot. A rock comes down at the end of every floor, each two beats after the last: go when the first one lifts and you run under all five | A rock that is down is a wall and hurts nobody |
+| **7 Uphill** | Three craters that share their brims, each a step higher and faster | Hold Jump up the wall for the boxes high over the brim |
+| **8 The hanging stones** | Rope, planks, rope, planks, and steel arrows that throw you onto the far shore | At the top of the second rope is the way into the bonus room |
+| **9 The mirror** | A far wall too high to leave by. Roll back, hop the same fire the other way, and go out where you came in: a ladder hangs there, and beside it begins a crater above the crater | Miss the ladder and you land where the verse began |
+| **10 Bounce** | A stair of boxes over the lava. Each throws you on to the next, without a button | |
+| **11 The cliff** | Ladder, wall, ladder, wall: 23 m straight up | A fall ends on the floor below, unhurt |
+| **12 The plunge** | A rail runs down into the crater itself. Over the fire on the speed it gave you, out higher than ever, into a net | |
+| **13 All of it** | Crater, rope, planks, rail, crater, chimney, without a rest | A stone in the middle holds a second checkpoint |
+| **14 To the kite** | The figure once more, and the kite takes you out of the hang | Fall short of the bar and you swing again |
 
 ## The kite
 
-He takes the kite at the bar beside the miners' terrace. It waits for the first beat, when the two teal posts sink, and then flies at one steady speed. **Left** and **Right** lean the swing, **Jump** held lifts it. It answers slowly, like a pendulum: lean before the rock, not beside it. The four flights are 964 m long, almost all of it in the air, once round the mountain and into its crater. Three slabs between them hold checkpoints. After a restart there the kite waits for a button and then for the posts.
+Hold **Left** or **Right** and you swing out to that side; hold **Jump** and you swing higher. A swing from side to side takes about a second. The kite flies on by itself and always at the same speed.
 
-## Prizes
+One slab of fire at a time comes up from below. It shuts one side, and **its bright edge shows where it ends: swing past that edge.** A line of fruit hangs in the gap. A low slab right across the picture means: hold Jump. When you are through, the slab drops away and the next one comes.
 
-- **172 boxes** on the course, two lives and the 22 checkpoints among them. The **!** box in the corner before the stair fills the six outlines beside the rope. The bonus room has 25 of its own, so the results count to 197.
-- **The crystal** hangs on the sixth stone of the brim, a note nobody plays. The road bends right after the fifth stone. Do not turn. Leap straight on with Grind held, and a wire takes you through it and back to the road.
-- **The bonus pad** in the miners' alcove opens the original grey Caldera Counterweights and brings you back to the terrace.
-- **The stopwatch** stands behind the first teal stone, so everybody starts in step. Gold 3:25, silver 4:15, bronze 5:30.
+| Flight | What it asks |
+| --- | --- |
+| **First** | A long swing out to the right and one to the left, with nothing in the way. Then right, left, right |
+| **Second** | From a ledge: over a low wall with a short Jump. Left; right, with fire below as well, so hold Jump through the swing; and both once more |
+| **Third** | Faster. Left, right, left; a corner, right and up at once; left under a roof, so let go of Jump; right, left, right with half a beat between two swings; last a gate, through the middle and up |
+
+A checkpoint hangs behind nearly every slab, and it counts when you fly past it: a death costs one to four seconds. After a restart in the air the kite waits for your first press.
+
+## The end
+
+The kite lets go of you over the crater's rim, and you see everything from the side again, right is right. Planks go down into the volcano like a stair (**15 The rim**). Then the figure comes one last time, deeper and wider than ever, and what catches you is the gate (**16 The great crater**).
+
+## Boxes, crystal, bonus room, times
+
+- **153 boxes**, the 33 checkpoints among them. Most lie on the line; the others ask for Jump held up a wall, or for a Spin at the end of a swing. The bonus room has 25 of its own.
+- **The crystal** stands on a perch to the left of the topmost ladder of the cliff: a leap the wrong way over 22 m of nothing, and one back.
+- **The bonus room** is the original grey Caldera Counterweights. Climb the second rope of verse 8 and leap to the ledge.
+- **The stopwatch** stands behind the start, to the left. Gold 1:50, silver 2:15, bronze 2:50. Numbered boxes stop it for a while: a clean ride of 2:43 shows 1:34.
+
+A clean ride without a stop takes 2:43.
 
 ## Working on it
 
-The course is one data file, `src/levels/guptus-eruptus-greybox.json`. Edit it directly or replace it with an export from the in-game editor. Its bonus room is the second file beside it.
-
-It was drawn by code in `tools/guptus-eruptus-greybox`, one file per scene. The drawing refuses to overwrite a hand edit.
+The level is `src/levels/guptus-eruptus-greybox.json`; its bonus room is the second file beside it. Edit it in the game's editor, or change what draws it: in `tools/guptus-eruptus-greybox/verses/` every verse is one short file with its own coordinates (x: metres to the right of where the verse begins, y: metres over the floor it begins on). It says what stands there, and what a scripted player does in it.
 
 ```bash
-node tools/guptus-eruptus-greybox/build.mjs /tmp/course.json
+node tools/guptus-eruptus-greybox/play.mjs --from=07 --to=08
 ```
 
-builds a trial file. `survey.mjs` checks it and draws plan and elevation, `play.mjs` runs a scripted player over it in the real game code (whole course, one leg, sixteen moments of the bar, unsteady hands, a keyboard), `browser.mjs` does the same in the real page and takes pictures, and `map.mjs` draws the map above. The head of each file lists its options.
+rides verses 7 and 8 in the real game code, and says what went wrong and where. With `--late=8`, `--late=-5` or `--shaky=7` the hands are late, early or unsteady; `--all` takes every box; without `--from` it rides the whole course (about two minutes).
 
-**If you move something that is timed,** keep these five:
+```bash
+node tools/guptus-eruptus-greybox/browser.mjs --from=07 --to=08 --out=/tmp/uphill --every=0.5
+```
 
-- The bar is 3.2 s, everywhere, for ever. A runner covers 28.8 m in it, the kite 57.6 m.
-- Whoever runs on from one scene comes to the next in step: from the first teal stone to the wave, from the wires to the tube, from the rope to the kite. A metre more or less of road before a timed set is a ninth of a second.
-- Everything before the kite shares one offset from the bar: `SEA`, `CREST`, `FIRST`, `LEAP` and `NEAR`, at the head of scenes 1, 2, 5, 7 and 8. Move all five by the same amount or none.
-- Only parts on the level's clock keep step after a death: movers, hammers, sliding steps, ropes, weights. Whatever a trigger starts (falling columns, breaking slabs, lava, the great stones) follows him instead.
-- A deadly sheet of lava burns everybody below it inside its outline, however far down, once it can be seen.
+does the same in the real page and takes a picture every half second. `roam.mjs` lets random players loose on it and reports where they get stuck, `map.mjs` draws the map above, and `write.mjs --real` writes the level. That refuses to overwrite a hand edit.
+
+Whoever moves something in the verses, keep these:
+
+- **A beat is 28 steps (0.47 s),** as in Pier Pressure. A running jump and the run to the next one take two: 8.4 m. A kick between two walls takes one.
+- **On the board a tap over the fire carries 5 m at walking pace and 8.4 m at full speed.** A fire of 2.1 m leaves a window of a quarter of a second.
+- **Every gap needs its lava in the picture,** at most 7 m below the floor beside it.
+- **A crater's far wall is at most a metre higher than the near one,** unless he comes in faster than from a standstill.
+- **The kite needs two beats to swing across.** Slabs two and a half beats apart are the fastest anyone can still read.
+
+What is left to do, and the ideas for it, are in the [handover note](GUPTUS_ERUPTUS_HANDOVER.md).
 
 ## For the port
 
 | Part | Built from |
 | --- | --- |
-| Stones, wave, keys, sills, posts, the last key | `mover` on y, period 3.2 s |
-| Footsteps, hammers, and the knocks he hears in the rock | `crusher`, cycle 3.2 s |
-| Stair and crater steps | `slotstep` |
-| Ropes, and the weights in the second flight | `ropeswing` and `pendulum`, 3.2 s |
-| The five flagstones he knocks on | `crumble` |
-| The miners' basket | `mover` on y, 6.4 s: the one thing that takes two bars |
-| Falling columns, breaking slabs, roof stones, answers, great stones, dam | meshes with a `cue` set off by the rider |
-| Lamps round the checkpoints | meshes with a `cue` `by: "checkpoint"`: they light when the box is taken |
-| Lava in the round and on the brim | meshes with `lethal`, `burns` and a `cue`, nine sheets and one |
-| Kite | `kiteRoute` with `pickup`, `pulse: [3.2, 0]`, four `flights`, one speed of 18 m/s |
-| Embers over the crater | a `turning` mesh, one turn a bar |
-| Ash that slows him, cinders on the ravine road, the pace of the tube | `groundSpeedLimit` |
+| Floors, faces | `platform` |
+| Craters | `vertramp`, side on, decks at both lips; the fire is a `platform` a finger above the floor with a `pit` in it |
+| Lava | flat `mesh`es, only seen; a `pit` in every gap kills |
+| Planks, nets, arrows | `crumble`, `trampoline`, boxes `metalbounce` |
+| Falling rocks | `crusher`, six beats a round, each two beats after the last |
+| Ropes, ladders | `ropeswing`, three beats from side to side; `ladder` |
+| Kite | `kiteRoute` with `pickup`: he hangs on when he comes near the bar. Three `flights` |
+| Slabs of fire | meshes in one group each, raised by the line's `setPieces` when he passes a metre of it; `pit`s inside them kill |
+| Camera | one `zone` with `sideOn` and two `cameraView` nodes, one for the climb and one for the end |

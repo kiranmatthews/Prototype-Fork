@@ -1,0 +1,129 @@
+--- ../verses-before-kite/06-the-stamp-mill.mjs	2026-12-30 08:00:30.132760744 +0000
++++ verses/06-the-stamp-mill.mjs	2026-12-30 07:54:46.772205390 +0000
+@@ -4,7 +4,7 @@
+ const beat = 28 / 60;
+ // CYCLE: six beats from one blow to the next: 1.3 s down (and solid, a wall), then up and out of his way for 1.5 s. So nobody waits longer than 1.6 s, and whoever
+ // goes as a rock lifts has 1.1 s to lose on the way to the last. PITCH: two beats at a run. GAP: a tapped jump carries 4.8 m on to a floor .8 m higher.
+-const CYCLE = 6 * beat, PITCH = 8.4, GAP = 2.8, FIRST = 15, ROCK = 2.2, STEP = .5, N = 5;
++const CYCLE = 4 * beat, PITCH = 8.4, GAP = 2.8, FIRST = 15, ROCK = 2.2, STEP = .5, N = 5;
+ export function build(v) {
+   v.checkpoint(3, 0, 'before the stamp mill'); let x = 0;
+   for (let i = 0; i < N; i++) {
+--- ../verses-before-kite/07-uphill.mjs	2026-12-30 08:00:30.132691154 +0000
++++ verses/07-uphill.mjs	2026-12-30 07:42:45.033222162 +0000
+@@ -6,7 +6,7 @@
+ export function build(v) {
+   v.floor(0, 6, 0, 'Before the three craters'); v.checkpoint(2.4, 0, 'before three craters uphill');
+   const crater = (nm, west, lip, up, decks, fire) => v.crater(`Uphill, ${nm}`, west, lip, { near: NEAR, up, half: HALF, decks, pools: [fire] });
+-  const one = crater('first', 9.5, 0, UP, [3.5, 0], [9.6, 11.7]), two = crater('second', one.east, one.eastY, UP, [0, 0], [10.2, 12.4]), three = crater('third', two.east, two.eastY, LAST_UP, [0, 0], [10.2, 12.4]);
++  const one = crater('first', 9.5, 0, UP, [3.5, 0], [9.5, 11.9]), two = crater('second', one.east, one.eastY, UP, [0, 0], [9.8, 13]), three = crater('third', two.east, two.eastY, LAST_UP, [0, 0], [9.6, 13.6]);
+   // A box where he is highest over each brim, and more of them over it for whoever held Jump.
+   for (const [q, y, more] of [[one, 3.6, [7.6, 8.56]], [two, 4.6, [8.6, 9.56]], [three, 5.4, [8.6]]]) { v.crate(q.east + 1.3, q.eastY + y, 'wood', 'At the top of the hang'); for (const h of more) v.crate(q.east + 1.6, q.eastY + h, 'wood', 'Over the top of the hang, Jump held up the wall'); }
+   // The far bank stands 1.8 m past the last brim: out of the hang he comes down on it whatever he does.
+@@ -15,6 +15,6 @@
+ }
+ export function* ride(b, m, { all }) {
+   yield* b.enter(m.lip0);
+-  for (const i of [0, 1, 2]) { if (i) yield* b.land(); yield* b.hop(m[`fire${i}`]); yield* b.land(); yield* b.out(m[`out${i}`], m[`out${i}Y`], { pump: all }); }
++  for (const i of [0, 1, 2]) { if (i) yield* b.land(); yield* b.hop(m[`fire${i}`], { wide: [2.4, 3.2, 4][i] }); yield* b.land(); yield* b.out(m[`out${i}`], m[`out${i}Y`], { pump: all }); }
+   yield* b.land();
+ }
+--- ../verses-before-kite/12-the-plunge.mjs	2026-12-30 08:00:30.132645790 +0000
++++ verses/12-the-plunge.mjs	2026-12-30 07:42:45.023318357 +0000
+@@ -7,9 +7,9 @@
+   v.floor(0, 11, 0, 'Before the plunge'); v.checkpoint(2.4, 0, 'before the plunge'); v.stack(6, 0, 2, 'Before the plunge'); v.rail(11.5, .4, SLIDE, 'The rail down into the crater');
+   for (const [x, y] of [[18.3, -.9], [20.9, -2]]) v.crate(x, y, 'wood', 'On the rail');
+   // Its near wall is one metre: he comes by rail. The fire is half a beat and his hop further on (at 23 m/s).
+-  const w = 24.7, floor = -4.2, a = v.crater('Crater under the rail', w, floor + 1, { near: 1, up: 5, half: 13.2, decks: [0, 0], pools: [[18.6, 20.7]] }); v.lava(11, w); const E = a.east, L = a.eastY;
++  const w = 24.7, floor = -4.2, a = v.crater('Crater under the rail', w, floor + 1, { near: 1, up: 5, half: 15.2, decks: [0, 0], pools: [[12.3, 14.7], [22.3, 24.7]] }); v.lava(11, w); const E = a.east, L = a.eastY;
+   // He flies four metres over the brim. The net hangs two over it, a good metre out, so that he is past its edge on the way up; it throws him 5.6 m.
+   v.net(E + 1.3, E + 6.6, L + 2, 'The net beyond the plunge'); v.lava(E, E + 7.2); const top = L + 6.6; v.floor(E + 7.2, E + 14, top, 'Out of the plunge'); v.row(E + 10, top, 2, 'Out of the plunge');
+-  v.mark({ edge: 11, fire: a.pools[0][0], out: E, outY: L, boxes: E + 11.5 }); return v.end(E + 14, top);
++  v.mark({ edge: 11, fire: a.pools[0][0], fire2: a.pools[1][0], out: E, outY: L, boxes: E + 11.5 }); return v.end(E + 14, top);
+ }
+-export function* ride(b, m) { yield* b.jump(m.edge, { short: 1.5, hold: 3 }); yield* b.tap(); yield* b.ride(); yield* b.land(); yield* b.hop(m.fire); yield* b.out(m.out, m.outY, { wait: 2 }); yield* b.bounce(); yield* b.land(); yield* b.to(m.boxes); }
++export function* ride(b, m) { yield* b.jump(m.edge, { short: 1.5, hold: 3 }); yield* b.tap(); yield* b.ride(); yield* b.land(); yield* b.hop(m.fire, { wide: 2.4 }); yield* b.land(); yield* b.hop(m.fire2, { wide: 2.4 }); yield* b.out(m.out, m.outY, { wait: 2 }); yield* b.bounce(); yield* b.land(); yield* b.to(m.boxes); }
+--- ../verses-before-kite/13-all-of-it.mjs	2026-12-30 08:00:30.132655381 +0000
++++ verses/13-all-of-it.mjs	2026-12-30 07:52:37.621763464 +0000
+@@ -6,7 +6,7 @@
+ export function build(v) {
+   // The crater, out over its far wall, and a rope is there. (Its end hangs 1.8 m under the brim: so it catches whoever leaves late and low as well, wherever it swings.)
+   v.floor(0, 6, 0, 'Before all of it'); v.checkpoint(2.4, 0, 'before all of it');
+-  const a = v.crater('Crater under the rope', 10, 0, { up: 4.5 }), E = a.east, L = a.eastY;
++  const a = v.crater('Crater under the rope', 10, 0, { up: 4.5, pools: [[9.2, 12.8]] }), E = a.east, L = a.eastY;
+   v.rope(E + 2.8, L + 9.4, 11.2, .14, 3, 0, 'The rope that catches him');
+   // The stone in the middle: he comes down on it 6 to 8 m past the rope's lip.
+   const s0 = E + 7, s1 = s0 + 9, S = L + 1.2; v.floor(s0, s1, S, 'A stone in the middle'); v.checkpoint(s0 + 4.2, S, 'before the planks and the rail');
+@@ -17,16 +17,16 @@
+   // (two boxes sit on the rail, half a beat apart: whoever grinds goes through them)
+   for (const dx of [5.6, 9.8]) v.crate(rx + dx, ry + (dx < 9.2 ? -1.4 - (dx - 5.6) * .639 : -3.7 - (dx - 9.2) * .471) + .05, 'wood', 'Box on the rail');
+   // The crater under the rail. A long flat: he comes down 7 m into it at 24 m/s and has 14 m before the fire.
+-  const w = rx + 13.4, floor = ry - 6.6, b = v.crater('Crater under the rail', w, floor + 1, { near: 1, up: 5, half: 13, decks: [0, 0], pools: [[18.6, 21.2]] }), F = b.east, M = b.eastY;
++  const w = rx + 13.4, floor = ry - 6.6, b = v.crater('Crater under the rail', w, floor + 1, { near: 1, up: 5, half: 22.2, decks: [0, 0], pools: [[13.5, 15.9], [25.2, 27.6], [36.9, 39.3]] }), F = b.east, M = b.eastY;
+   v.lava(E, w);
+   // The chimney: two bare faces 4.8 m apart; the near one begins 4 m over the lip, so that he flies in under it. Five kicks.
+   const right = F + 3, left = right - 4.8, top = M + 15.2; v.wall(right, right + .5, lava, top - 1, 'The far face'); v.wall(left - 1, left, M + 4, top + 3, 'The near face'); v.lava(F, right);
+   v.floor(right, right + 9, top, 'Over the chimney', { back: .5 }); v.row(right + 5, top, 3, 'Boxes over the chimney');
+-  v.mark({ lip: a.west, f1: a.pools[0][0], o1: E, o1Y: L, stone: s0 + 2, s1, e1: p1 + 4.4, e2: e, f2: b.pools[0][0], o2: F, o2Y: M, left, right, topY: top });
++  v.mark({ lip: a.west, f1: a.pools[0][0], o1: E, o1Y: L, stone: s0 + 2, s1, e1: p1 + 4.4, e2: e, f2: b.pools[0][0], f3: b.pools[1][0], f4: b.pools[2][0], o2: F, o2Y: M, left, right, topY: top });
+   return v.end(right + 9, top);
+ }
+ export function* ride(b, m, { cp }) {
+-  if (!cp) { yield* b.enter(m.lip); yield* b.hop(m.f1); yield* b.out(m.o1, m.o1Y, { wait: 2 }); yield* b.caught({ x: 1 }); yield* b.swing(); yield* b.land(); }
++  if (!cp) { yield* b.enter(m.lip); yield* b.hop(m.f1, { wide: 3.6 }); yield* b.out(m.o1, m.o1Y, { wait: 2 }); yield* b.caught({ x: 1 }); yield* b.swing(); yield* b.land(); }
+   yield* b.jump(m.s1, { short: 1.3 }); yield* b.land(); yield* b.jump(m.e1, { short: 1.3 }); yield* b.land(); yield* b.jump(m.e2, { short: 1.3 }); yield* b.tap(); yield* b.ride(); yield* b.land();
+-  yield* b.hop(m.f2); yield* b.out(m.o2, m.o2Y, { wait: 2 }); yield* b.faces(m.left, m.right, m.topY);
++  for (const f of [m.f2, m.f3, m.f4]) { yield* b.hop(f, { wide: 2.4 }); yield* b.land(); } yield* b.out(m.o2, m.o2Y, { wait: 2 }); yield* b.faces(m.left, m.right, m.topY);
+ }
+--- ../verses-before-kite/14-to-the-kite.mjs	2026-12-30 08:00:30.132662428 +0000
++++ verses/14-to-the-kite.mjs	2026-12-30 07:42:45.032309238 +0000
+@@ -4,11 +4,11 @@
+   v.floor(0, 7, 0, 'Before the last crater'); v.checkpoint(2.4, 0, 'before the crater under the kite'); v.row(4.8, 0, 2, 'Boxes before the last crater');
+   // A crater 2.5 m shorter than the others: the bar hangs over its far lip, 19 m from the near one, and that is as far as the picture reaches ahead of him.
+   // So he sees it, and the fruit that leads up to it, while he still stands at the near lip.
+-  const a = v.crater('Crater under the kite', 10.5, 0, { near: 3.5, up: 3.5, half: 6, decks: [3.5, 0], pools: [[9.2, 11.1]] }); v.lava(a.east, a.east + 14);
++  const a = v.crater('Crater under the kite', 10.5, 0, { near: 3.5, up: 3.5, half: 6, decks: [3.5, 0], pools: [[8.6, 12.4]] }); v.lava(a.east, a.east + 14);
+   v.mark({ lip: a.west, fire: a.pools[0][0], out: a.east, outY: a.eastY });
+   // Where the kite waits: straight over the far lip. He has its bar within 2.5 m to either side, and from 2 m under this height to 5 m over it: so
+   // whoever hangs over the lip has it, whether he presses Jump (as in every crater before) or not, early, late or low.
+   // (Three fruit lead up from the lip to the bar, on the line he rises along.)
+   v.fruit([a.east, a.eastY + 1.2], [a.east, a.eastY + 2.5], [a.east, a.eastY + 3.8]); return v.end(a.east, a.eastY + 2.8);
+ }
+-export function* ride(b, m) { yield* b.enter(m.lip); yield* b.hop(m.fire); yield* b.land(); yield* b.out(m.out, m.outY); yield* b.until(() => b.p.kiteTowing, { x: 1 }, 120, 'the kite'); }
++export function* ride(b, m) { yield* b.enter(m.lip); yield* b.hop(m.fire, { wide: 3.8 }); yield* b.land(); yield* b.out(m.out, m.outY); yield* b.until(() => b.p.kiteTowing, { x: 1 }, 120, 'the kite'); }
+--- ../verses-before-kite/31-the-great-crater.mjs	2026-12-30 08:00:30.132676977 +0000
++++ verses/31-the-great-crater.mjs	2026-12-30 07:42:45.033014280 +0000
+@@ -5,7 +5,7 @@
+   v.floor(0, 8, 0, 'The brink of the great crater'); v.checkpoint(3, 0, 'on the brink'); v.row(5.6, 0, 2, 'Boxes on the brink');
+   // 6.4 m is as deep as it can be with its floor still in the picture for whoever stands at its lip, and the fire begins 13 m out for the same reason: he
+   // sees where he goes and what waits there before he drops in. At the bottom he does 26 m/s, and a hop carries him 10 m.
+-  const c = v.crater('The great crater', 12, 0, { near: 6.4, up: 4.4, half: 9.6, decks: [4, 4], pools: [[13, 15.8]] }), E = c.east, L = c.eastY;
++  const c = v.crater('The great crater', 12, 0, { near: 6.4, up: 4.4, half: 9.6, decks: [4, 4], pools: [[12.4, 18.4]] }), E = c.east, L = c.eastY;
+   // The summit lies level with the far lip, 16 m long: however far the flight carries him, he comes down on it. He lands 3 to 8 m past the
+   // lip (late on Jump; Jump held up the wall), the gate reaches from 4.6 to 7.8: who comes down short of it rolls onto it.
+   // Behind it the rock goes up, so that nobody who does fly past it rolls off the end of the level.
+@@ -13,4 +13,4 @@
+   // (No box over the last lip: one was tried, and it took the height out of the flight.)
+   v.mark({ lip: c.west, fire: c.pools[0][0], out: E, outY: L, gate: E + 6.2 }); return v.end(E + 16, L);
+ }
+-export function* ride(b, m) { yield* b.enter(m.lip); yield* b.hop(m.fire); yield* b.land(); yield* b.out(m.out, m.outY); yield* b.land(); yield* b.to(m.gate + 4); }
++export function* ride(b, m) { yield* b.enter(m.lip); yield* b.hop(m.fire, { wide: 6 }); yield* b.land(); yield* b.out(m.out, m.outY); yield* b.land(); yield* b.to(m.gate + 4); }
+--- ../mine/hands.mjs	2026-12-30 07:32:41.814544027 +0000
++++ hands.mjs	2026-12-30 07:40:59.691308453 +0000
+@@ -33,10 +33,13 @@
+     },
+     *land(aim = R, most = 300) { yield* M.until(() => p.grounded, aim, most, 'a landing'); },
+     /**
+-     * On the board, over the fire that begins at x: a tap. He is carried 8.4 m by it, so there are 19 steps in which it may come; he means the middle of them.
+-     * `back`: how many steps before the last moment. `way` -1: coming from the right, over the fire that begins (for him) at x.
++     * On the board, over the fire that begins at x and is `wide` metres wide: a tap. It keeps him in the air for 25 steps, however fast he is; so there are
++     * 25 steps less the fire's in which it may come, and he means the middle of them. `way` -1: coming from the right, over the fire that begins (for him) at x.
+      */
+-    *hop(x, { back = 11, hold = 3, way = 1 } = {}) { const s = M.slip(), aim = { x: way }; yield* M.until(() => (p.pos.x - x) * way >= -.3 - (back + hold - s) * p.speed * DT, aim, 400, `the hop at ${x.toFixed(1)}`); yield* M.hold({ ...aim, jump: true }, hold); yield aim; M.mark('hop'); },
++    *hop(x, { wide = 2.1, hold = 3, way = 1 } = {}) {
++      const s = M.slip(), aim = { x: way }, room = () => 25 - wide * 60 / Math.max(8, p.speed);
++      yield* M.until(() => (p.pos.x - x) * way >= -.3 - (room() / 2 + 1.5 + hold - s) * p.speed * DT, aim, 400, `the hop at ${x.toFixed(1)}`); yield* M.hold({ ...aim, jump: true }, hold); yield aim; M.mark('hop');
++    },
+     /** Until his hands close on something, and not on what he has just let go. */
+     left: undefined,
+     *caught(aim = R, most = 180) { const from = M.left === undefined ? holding(p) : M.left; M.left = undefined; yield* M.until(() => holding(p) && holding(p) !== from, aim, most, 'a hold'); },

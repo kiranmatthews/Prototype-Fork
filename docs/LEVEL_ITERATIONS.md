@@ -23558,6 +23558,41 @@ returned the rider to the checkpoint. Three successive logs at Salmon
 Run led to the crystal and the finish. The route pilots took all 128
 main boxes and all 46 in the bonus room.
 
+## 2026-12-30 — Guptus Eruptus (Grey Box), hop the fire
+
+**2 hours 28 minutes from request to the first full ride from start to gate in
+the running game** (04:26 to 06:54 UTC). See the
+[guide](GUPTUS_ERUPTUS_GREYBOX.md) with its [map](GUPTUS_ERUPTUS_GREYBOX.svg).
+The entry above describes the first version. It was played once, turned down,
+and thrown away whole.
+
+What was wrong with it, in the words of the brief and seen again in the
+recording of that run: he sank into a lagoon that neither killed nor held him
+up and walked about on its bed; on the mountain the camera swung through more
+than a hundred degrees and took the steering with it; lamps with beams at the
+checkpoints looked like a mechanic nobody had asked for; and under the kite
+everything ran together. He died five times in the first hundred metres of the
+second flight and gave up. The brief for this one: a complete rethink, the climb
+as a side-scroll in the manner of Pier Pressure and the two side labs without
+copying their obstacles, and a kite section that says what it wants.
+
+Three designers worked apart on the climb and came back with the same figure,
+which became the course: *drop in, hop the fire, out over the brim, be caught.*
+Fourteen verses add one thing each. The view is the labs' long lens from the
+first step to the last crater and never turns. Every colour has one job: pale
+stone carries him, glowing orange kills, green throws him, dark blue is far
+away. Under the kite one slab of fire at a time comes up out of the dark, shuts
+one side, and shows with a bright edge where to swing past it.
+
+The scripted ride takes 2:43 from the first step to the gate, 153 boxes stand on the
+course and 33 checkpoints. Six reviewers were to look at it; three had reported
+when the work was cut short, and what they found is built in: lava now kills
+wherever it is drawn, a wall no longer hides him where he has to kick, the slabs
+close one side completely, the first lesson under the kite is longer, and a
+checkpoint counts when he flies past it. The other reviews, a last round of tests
+and several changes to the climb are open and written down in the
+[handover note](GUPTUS_ERUPTUS_HANDOVER.md). No person has played it yet.
+
 ## 2026-12-30 — Nightmare Grove: nobody's place, a road that winds, nine fields more, and a storm
 
 **Prompt to playable took 4 h 20 min** (03:20 to 07:40 UTC): by then the new course could be ridden from the first step to the gate in one go. The scenery of the second half, tests and reviews came after that.
