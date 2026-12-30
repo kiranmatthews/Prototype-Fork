@@ -12,16 +12,19 @@ import { after, edgeAt, floorAt, halfAt, LAND_END, landAt, layLand, lieOf, LOST,
 import { secondHalf } from './nightmare-grove/second';
 import { storm } from './nightmare-grove/storm';
 
-// NIGHTMARE GROVE. About 1968, at night, under curfew: an old road into Saigon that the jungle has closed over, and that
-// somebody has mined from end to end. It is black. What is seen of it is what a few fires and lamps show.
+// NIGHTMARE GROVE. A place that everybody has left, nobody says where or when: a road that the jungle has closed over, a town with
+// nobody in it, a bridge, and behind that a quarry with its light railway at the foot of a volcano. Somebody has mined it from end to
+// end. It is black, and a storm goes over it. What is seen is what a few fires and lamps show, and for a moment what lightning does.
 //
 // Read docs/jungle-minefield/README.md for the rules of the ground. What is buried where, what lies over it and what is drawn
 // about it is one table (nightmare-grove/fields.ts). land.ts lays the ground; this file the fields, camps, boxes, cameras and
-// lamps; dress.ts the jungle, the houses and the road's own things. s is metres down the course from where he starts, x metres
-// to his right; the course runs toward -Z.
+// lamps as far as the bridge; second.ts all that behind it; storm.ts the lightning; dress.ts and dress2.ts the jungle, the houses, the
+// quarry and what lies about. s is metres down the course from where he starts, x metres to his right of the middle of the road; the
+// course runs toward -Z and the road winds (bendAt), but the lens always looks straight ahead.
 //
-// Two rules of the picture hold everywhere, because the puzzle hangs on them. Clues hang: paper in a frame, on his left, with
-// a lamp of its own, and never more than one of them lit. Ground is things: nothing is printed, painted or laid out on it.
+// Two rules of the picture hold everywhere, because the puzzle hangs on them. Clues hang: paper in a frame, on his left (or, where he
+// comes riding, over what it is about), with a lamp of its own, and never more than one of them lit. Ground is things: nothing is
+// printed, painted or laid out on it.
 
 const C: CustomComponent[] = [];
 const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): number => Math.round(v * 1000) / 1000;
@@ -257,7 +260,7 @@ boxes(4.4, after(1, 9.9), [[-1, 0, 2.2], [0, 0, 2.2], [1, 0, 2.2], [2.2, 0, -1],
 boxes(-5, after(2, 7.4), PYRAMID, 'At the edge of the plantation'); boxes(4.8, after(2, 0.6), ROW(2), 'Off the trailer'); box('tnt', -5, after(2, 4.7), 'Before the pile');
 // Camp 3: the far side of the blast.
 boxes(-5.2, after(3, 7.6), WALL(3, 2), 'Behind the blast'); box('tnt', -4.9, after(3, 19), 'A step up'); box('life', -4.9, after(3, 19), 'Over the red box: a stomp and a second jump', 5.4); boxes(-5.6, after(3, 2.8), ROW(2), 'Off to one side');
-// Camp 4: the pagoda. Nothing here is mined, and nothing red stands across from it. The way to the bonus round is a stone before it.
+// Camp 4: the old hall. Nothing here is mined, and nothing red stands across from it. The way to the bonus round is a stone before it.
 const BONUS = after(4, 18.5);
 add({ t: 'bonusplatform', p: [6.2, r2(floorAt(BONUS)), -BONUS], to: [2.2, r2(floorAt(BONUS) + .1), -(BONUS + 1)], grp: G.camp, nm: 'Bonus round' });
 boxes(-3.4, after(4, 8.9), WALL(3, 2), 'The clearing, near'); boxes(3.2, after(4, 27.1), PYRAMID, 'The clearing, far'); box('wood', 3.2, after(4, 24.4), 'Before the far pile');
@@ -265,8 +268,8 @@ boxes(-3.4, after(4, 8.9), WALL(3, 2), 'The clearing, near'); boxes(3.2, after(4
 boxes(4.3, after(5, 6), [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [.5, 2, 0]], 'At the water'); boxes(-4.8, after(5, 2.1), ROW(3), 'By the nets'); box('tnt', 4.9, after(5, 3.2), 'Before the pile');
 
 // ---------------------------------------------------------------------------------------------------- THE LOST LOAD
-// It was meant to come down somewhere else: a pallet of ordinary bundles under a net, one corner in the mud, its parachute
-// in the trees. The crystal hangs over it. Standing on it lights it, and then there are six seconds to be somewhere else.
+// Somebody meant to come back for it: a pallet of ordinary bundles under a net, one corner in the mud, over it in the trees what is left
+// of the sheet that was to keep it dry. The crystal hangs over it. Standing on it lights it, and then there are six seconds to be somewhere else.
 {
   const floor = floorAt(LOST.s), top = r3(floor + LOAD.top), z = r2(-LOST.s);
   set('groveload', LOST.x, LOST.s, { y: floor, yaw: -24, minefieldTrap: LOST_FIELD, grp: G.lost, nm: 'The lost load' });
@@ -302,7 +305,7 @@ boxes(4.3, after(5, 6), [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [.5, 2, 0]]
 boxes(-4.9, after(6, 26.7), ROW(3), 'In sight of the load'); boxes(-5.4, after(6, 7.9), WALL(3, 2), 'Where the rafts end'); box('tnt', -4.9, after(6, 24), 'One of its kind'); boxes(3.6, after(6, 36.9), ROW(2), 'Before the run');
 // Camp 7: the first houses.
 boxes(-4.7, after(7, 5.1), PYRAMID, 'Where the houses begin'); boxes(4.6, after(7, 5.3), WALL(2, 2), 'By the first house'); box('tnt', 4.7, after(7, 19.4), 'Where the street begins'); boxes(4.7, after(7, 22.2), ROW(2), 'And what it opens');
-// The bridge: the city is in view, and nothing up here bites.
+// The bridge: the mountain is in view, and nothing up here bites.
 add({ t: 'checkpoint', p: [-2.3, SUMMIT_FLOOR, -(SUMMIT + 20)], grp: G.end, nm: 'On the bridge' });
 boxes(4.4, SUMMIT + 6.4, PYRAMID, 'On the bridge, near'); boxes(-5.4, SUMMIT + 19.6, WALL(2, 2), 'On the bridge, far');
 // The way down is his: boxes in lanes, and the last of what was buried going up on either hand ahead of him.
@@ -343,15 +346,17 @@ export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
   atmosphere: { backdrop: 'fog', fogEnabled: true, fogNear: 9, fogFar: 58, fogColor: '#060a0a', drawDistance: 1400,
     ambientSky: '#7d968e', ambientGround: '#3c352a', ambientIntensity: .22, sunColor: '#7a958e', sunIntensity: .05, sunDirection: [-.3, .9, .3], fillColor: '#6d8482', fillIntensity: .06, shadowStrength: 0,
     fallbackStars: false, fallbackRidges: false, fallbackSunColor: null },
-  // Black all the way; at the bridge the air opens, and he sees as far as the city and the landing ground.
+  // Black all the way. At the bridge and again at the ravine the air opens, and he sees as far as the mountain. (A stroke of lightning lights
+  // that air as well: `flashColor`.)
   light: [
     { at: [0, 0, 20], flashColor: FLASH_AIR, rider: .17, far: 80 },
     { at: [0, 0, -(FIELDS[7].hall - 12)], flashColor: FLASH_AIR, rider: .17, far: 80 },
     { at: [0, 0, -(FIELDS[7].hall)], flashColor: FLASH_AIR, rider: .17, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
     { at: [0, 0, -(SUMMIT - 30)], flashColor: FLASH_AIR, rider: .17, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(SUMMIT - 26)], flashColor: FLASH_AIR, rider: .17, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(SUMMIT + 2)], flashColor: FLASH_AIR, rider: .17, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(FOOT - 24)], flashColor: FLASH_AIR, rider: .19, fogNear: 24, fogFar: 200, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(SUMMIT - 26)], flashColor: FLASH_AIR, rider: .17, far: 90, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
+    // (and what that air has swallowed is not drawn: from up here all the rest of the course would be. The mountains are there at any distance)
+    { at: [0, 0, -(SUMMIT + 2)], flashColor: FLASH_AIR, rider: .17, far: 240, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(FOOT - 24)], flashColor: FLASH_AIR, rider: .19, far: 210, fogNear: 24, fogFar: 200, fogColor: '#050708', ambientSky: '#7f94a0' },
     { at: [0, 0, -(FOOT + 6)], flashColor: FLASH_AIR, rider: .17, far: 80 },
     { at: [0, 0, -FIELDS[14].top], flashColor: FLASH_AIR, rider: .17, far: 80 },
     // (over the long line one sees as far as the giant that comes down at the end of it)
@@ -361,8 +366,8 @@ export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
     { at: [0, 0, -FIELDS[16].top], flashColor: FLASH_AIR, rider: .2, far: 80 },
     { at: [0, 0, -(FIELDS[17].from - DOORS.runUp)], flashColor: FLASH_AIR, rider: .17, far: 120, fogNear: 16, fogFar: 100, fogColor: '#06090b' },
     { at: [0, 0, -FIELDS[18].from], flashColor: FLASH_AIR, rider: .17, far: 120, fogNear: 16, fogFar: 100, fogColor: '#06090b' },
-    { at: [0, 0, -(FIELDS[18].from + 26)], flashColor: FLASH_AIR, rider: .17, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(MOUTH - 4)], flashColor: FLASH_AIR, rider: .19, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(FIELDS[18].from + 26)], flashColor: FLASH_AIR, rider: .17, far: 240, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(MOUTH - 4)], flashColor: FLASH_AIR, rider: .19, far: 240, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
     { at: [0, 0, -(MOUTH + 8)], flashColor: FLASH_AIR, rider: .3, far: 80 },
   ],
   components: C,

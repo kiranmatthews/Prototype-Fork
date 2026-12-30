@@ -164,7 +164,7 @@ primitive's existing default.
 ([`ground.ts`](../src/nightmareGrove/ground.ts)). Its `uvs` are not places on a
 texture: they say what lies at each corner. The first is how much is grown over
 (0–1), the second what is under it: 0 an old road, 1 trodden mud, 2 dug red
-earth, 3 the soil of a bank, 4 the floor of the jungle, 6 a flooded paddy. From
+earth, 3 the soil of a bank, 4 the floor of the jungle, 6 land under water. From
 corner to corner the number runs through what lies between, so keep neighbours
 next to each other. `tex: "grove-painted"` is a mesh whose `colors` are all there
 is to it. Both are lit by the lamps of the grove
@@ -173,7 +173,9 @@ and every `grove…` piece with a lamp lights what is about it, however many the
 are, and `dkind: "groveshine"` is light with no lamp to be seen (`w` how strong,
 `rise` how far it reaches, 1 to 60 m, `color`). That light is worked out for a course that runs along the Z axis:
 30 m to the left of X = 0 and 37 m to the right of it, over the height of its `grove-earth` (height 0 without any). Pieces that
-stand elsewhere are still lit by the scene. The night over the city (`grovesky`) and its sounds belong to Nightmare Grove.
+stand elsewhere are still lit by the scene. `dkind: "grovesky"` is Nightmare Grove's own night: a range of mountains with a volcano, black before
+smoke, and far lightning behind them. `p` is the height of its horizon; `pts` (`[from, to]`, metres down the course) are the stretches where the
+leaves are open and it is to be seen.
 
 `outOfBounds: true` on a solid mesh turns it into a surface that returns the
 player: touching it ends the combo and puts him back on the last safe ground,
@@ -345,6 +347,7 @@ These fields came with [Shore Thing](SHORE_THING.md), the first level anybody sh
 | `crawlUnder: true` | rectangular `platform` | The underside checks headroom. Leave 1.35 to less than 2.55 m above a lower floor for a crawl passage. The rider has to step off. An on-foot slide needs 1.78 m. It finishes in a crawl under the roof. Letting go of Crouch or pressing Jump keeps the player low until clear. The top is a normal deck. Use a multiple of 90° for yaw and a thickness greater than 0.25 m. |
 | `strapped: true` | `crate` (wood) | Iron straps: only a body slam breaks it, and every strapped box beside it with it |
 | `wobble` | `rail` | How restless the balance needle is on it, 0 to 1. The default is 1, a bare bar |
+| `drive`, `settle` | `rail` | The pace (m/s, 0–30) up to which it draws a slower grind, and how hard (m/s², 0–60) it lets a faster one fall back to that. With both, everybody rides it at one pace, on foot and on the board: for a puzzle on pipes that is timed |
 | `cameraFollowLead` | `camnode` with `cameraFollowDistance` | He stands this share of half the picture's width left of the centre, 0 to 0.7, so that more of what is coming is in view |
 | `cameraFollowAcross` | `camnode` with `cameraFollowDistance` | How much of his way to either side of the volume's middle line the lens goes along with, 0 to 1 (default all of it). On a narrow lane with something to read beside it: he moves across the picture and the picture stays |
 | `swell: [x0, x1, before, after]` | `ocean` | Waves `before` times as high seen from world X up to `x0`, and `after` times from `x1` on |
@@ -479,13 +482,14 @@ parts it would refuse.
 ### Mined ground
 
 `minefields` on the level is a list of fields: `{id, p, s, …}`, `p` the middle of the ground and `s` its width and depth. A field is of one of
-two kinds. At most 32 fields, ids 1–1000, sides up to 500 m, 50,000 m² in all.
+two kinds. At most 32 fields, ids 1–1000, sides up to 500 m, and 50,000 m² of pressure fields in all.
 
 **A pressure field** (no `charges`) is one trap: a step anywhere outside its `spots` (`[x, z, radius]`) and `rectangles` (`[x, z, width, depth]`)
 sets the whole of it off at once, and so does a rail whose `minefieldTrap` is its id.
 
-**A field with `charges`** holds explosives buried one by one, 1,200 at most in a level. Only the one stepped on goes off, after a click and a
-fuse, and takes along what its blast reaches.
+**A field with `charges`** holds explosives buried one by one, 1,600 at most in a level. Only the one stepped on goes off, after a click and a
+fuse, and takes along what its blast reaches. A rail whose `minefieldTrap` is its id is wired to what lies within 2.4 m of it: that clicks when he
+takes hold and goes as one, after the `fuse`, or as soon as he is `stride` metres on along it. In time off it again, and he lives.
 
 | Field | Meaning (default) |
 | --- | --- |
@@ -494,22 +498,24 @@ fuse, and takes along what its blast reaches.
 | `land` | Seconds left to whoever comes down on it from a jump, 0–8 (as for a step) |
 | `ripple` | Seconds a charge takes to answer a blast that reaches it, 0–2 (0.1): the pace of a chain |
 | `blast`, `shove` | Radius of one blast, 0.5–7 (1.7), and how far beyond it a body is thrown over unhurt, 0–4 (1.6). TNT under a plate kills whoever is on the plate and nobody beside it; there `blast` is only what it takes along |
-| `soft` | `true`: nobody gets on his board in the field, or on top of what stands in it |
+| `soft` | `true`: nobody gets on his board in the field, or on top of what stands in it, and whoever comes on to it riding has it under his arm and runs on. With an empty list of `charges` a field is soft ground and nothing else: lay some 16 m of it before one that is meant for feet, for he may jump as he gets off |
+| `lamps` | Up to 8 lamps over the field, `[x, y, z]` with `y` the ground under them. Each burns until he has come past it, and burns again on the next try (see `veil`) |
 
 A charge is `{p, …}`, `p` the point of the ground over it:
 
 | Field | Meaning |
 | --- | --- |
-| `kind` | Absent: TNT. `"nitro"`: kills at a touch, and always glows. `"dud"`: nothing is under its plate; it gives a little under a foot, knocks and stays down, and takes neither `patch` nor `wake` |
+| `kind` | Absent: TNT. `"nitro"`: kills at a touch, and always glows. `"dud"`: nothing is under its plate; it gives a little under a foot, knocks and stays down. `"rotten"`: nothing explosive, and nothing that bears him: it breaks at a touch and he goes through it to whatever is below. Neither of these takes `patch` or `wake` |
 | `show` | How much of the bundle stands out of the ground, 0–1. 0: only the heap of earth over it |
 | `plate` | `[width, depth]`, 1.2–14 m: a bed of dug earth it lies under. A foot well inside sets it off. The edge forgives 0.4 m where there is good ground beside it, and nothing where another wrong bed lies against it |
 | `patch` | Charges of a field with the same number are wired together: one click lights them all, and they go as one |
-| `cover` | What lies over the bed in place of dug earth: `"hatch"` (planks), `"tray"` (a round rice basket), `"iron"` (corrugated sheet), `"leaves"` (a star of banana leaves), `"slab"` (cast concrete). With `show` a hatch is broken, and the bundle is seen through it. Picture only |
+| `cover` | What lies over the bed in place of dug earth: `"hatch"` (planks), `"tray"` (a round rice basket), `"iron"` (corrugated sheet), `"leaves"` (a star of banana leaves), `"slab"` (cast concrete), `"stump"` (a round log on end) and `"pallet"`. With `show` a hatch is broken, and the bundle is seen through it. Picture only: what bears him on a stump or a pallet is a body of the level |
 | `lid` | `[to the right of p, width, depth]` of the cover itself, where it is smaller than the ground it answers for |
 | `wake` | Goes off by itself, once, when the player first comes this near (metres) |
 | `bare` | No bed is drawn for its plate: the level's own ground lies over it |
 | `deep` | Too deep for a foot and never drawn: it goes with a blast that reaches it, and then its whole patch goes too. A cord under the ground |
-| `drawn` | `false`: nothing is drawn for it at all; the level shows by its own means what lies there |
+| `drawn` | `false`: nothing is drawn for it at all; the level shows by its own means what lies there. Nitro of this kind goes off where his foot met it, not in the middle of its plate |
+| `veil` | Nitro with a `cover`: the number (from 1) of one of the field's `lamps`. As long as that burns its light drowns the green that comes from under the cover |
 | `tilt` | `[about X, about Z]` in degrees: how the ground lies there. Picture only |
 
 What had gone off when a checkpoint was taken stays spent on a retry, and so does all that was bound to go in the same chain. A piece of grove scenery (`decor`, `dkind` `grove…`) with `minefieldTrap`
