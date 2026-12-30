@@ -31,7 +31,7 @@ await withGrove(async g => {
   for (const q of papers) if (q.wide) assert.ok(q.low > DOORS.high && Math.abs(q.x) < .01 && FIELDS[17].plan.walls.some(w => Math.abs(q.s - FIELDS[17].from - w.v) < 1), 'a broad one hangs over a wall'); else assert.ok(q.x + q.size[0] / 2 < -5 && q.low > 2.9 && q.lean <= 20, `a clue hangs beside the lane, not on it (field ${q.field})`);
   assert.equal(papers.filter(q => q.wide).length, 3);
   // (behind the bridge: posts, round logs to stand on, the foot of the giant, a gap under a lamp, a wall with doors)
-  const things = new Set(['grovecorduroy', 'grovejar', 'groveroller', 'grovelamppost', 'grovefrangipani', 'groveraft', 'grovesaddle', 'grovegiantfoot', 'grovebags', 'grovelamp', 'grovedoors', 'grovelantern']); // (light without a lamp is nothing to be seen)
+  const things = new Set(['grovecorduroy', 'grovejar', 'groveroller', 'grovelamppost', 'grovefrangipani', 'groveraft', 'grovesaddle', 'grovegiantfoot', 'grovebags', 'grovebiglamp', 'grovedoors', 'grovelantern']); // (light without a lamp is nothing to be seen)
   for (const f of FIELDS) for (const c of data.components) {
     const s = -c.p[2], up = c.p[1] - f.floor; if (s < f.from + .2 || s > f.to - .2 || Math.abs(across(c)) > 5.2 || up > 2.5) continue;
     if (c.t === 'decor' && c.dkind !== 'groveshine') assert.ok(things.has(c.dkind), `${f.name}: ${c.dkind} lies in the field at ${across(c)}, ${(s - f.from).toFixed(1)}`);

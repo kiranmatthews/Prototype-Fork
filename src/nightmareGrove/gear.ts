@@ -546,24 +546,6 @@ function duck(variant: number): GroveModel {
   if (variant) parts.push(put(box(.165, .04, .5, INK.timber), .72, .02, .72, 1.1));
   return { geometry: aged(join(parts), variant + 71, { reach: .1, by: .35, blotch: .16 }) };
 }
-/** Three pierced panels hooked into one another: round holes in rows, a channel pressed between them. */
-function planking(variant: number): GroveModel {
-  const parts: Part[] = [], dice = new Dice(911 + variant), W = 3.05, D = .384, holes = 12;
-  for (let k = 0; k < 3; k++) {
-    const own: Part[] = [], section: [number, number][] = [[-.19, 0], [-.19, .045], [-.088, .045], [-.066, .02], [-.044, .045], [.044, .045], [.066, .02], [.088, .045], [.19, .045], [.19, 0]], bent = variant === 1 && k === 2;
-    const position: number[] = [], colour: number[] = [], c = new THREE.Color(), brown = new THREE.Color('#6a4830'), iron = mix(INK.iron, '#85745a', .6), cuts = bent ? 6 : 3, knee = (a: number): number => bent ? .3 * smooth(((a / cuts - .5) * W - .55) / 1) ** 1.4 : .014 * noise3(a * 1.7, k * 5 + variant);
-    // (straight from one cut to the next, so that the holes lie on it)
-    const bend = (x: number): number => { const a = clamp((x / W + .5) * cuts, 0, cuts - 1e-6), i = Math.floor(a); return lerp(knee(i), knee(i + 1), a - i); };
-    for (let a = 0; a < cuts; a++) for (let j = 0; j < section.length - 1; j++) for (const [p, q] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) {
-      const x = ((a + p) / cuts - .5) * W, [z, y] = section[j + q]; position.push(x, y + bend(x), z);
-      c.copy(iron).lerp(brown, clamp(.55 + .8 * noise3(x * 1.7 + variant * 5, z * 6, k * 4), .1, 1)).multiplyScalar(y < .03 ? .5 : 1.05); colour.push(c.r, c.g, c.b);
-    }
-    const plate = new THREE.BufferGeometry(); plate.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); plate.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3)); plate.computeVertexNormals(); own.push(plate);
-    for (const [r, z] of [-.139, 0, .139].entries()) for (let i = 0; i < holes; i++) { const x = ((i + .5 + (r === 1 ? .5 : 0)) / (holes + .5) - .5) * (W - .1); own.push(put(spot(.04, 6, '#15100c'), x, .049 + bend(x), z)); }
-    parts.push(put(join(own), dice.range(-.05, .05) + (variant ? (k - 1) * .16 : 0), 0, (1 - k) * D, dice.range(-.008, .008) + (variant && k === 0 ? .05 : 0)));
-  }
-  return { geometry: join(parts) };
-}
 
 // ------------------------------------------------------------------------------------------------------------ wire and bars
 const tin = (p: THREE.Vector3, dice: Dice, ink: Ink): Part => put(put(turned([[0, 0], [.055, 0], [.055, .13], [.045, .13], [0, .06]], ink, { sides: 6, paint: (_p, step, c) => { if (step > 2) c.multiplyScalar(.35); if (step === 2) c.multiplyScalar(1.3); } }), 0, -.13, 0), p.x, p.y, p.z, dice.range(0, 6), 1, 0, dice.range(-.35, .35));
@@ -706,7 +688,6 @@ export const GROVE_GEAR: Record<string, GroveModelSpec> = {
   grovelantern: kind('Hurricane lantern', 4, [.47, 2.25, .24], lantern),
   grovecorduroy: kind('Round poles across the lane', 1, [10.7, .28, 1.08], corduroy, false),
   groveduck: kind('Duckboard', 2, [2, .12, 1.2], duck, false),
-  groveplanking: kind('Pierced planking', 2, [3.12, .065, 1.15], planking, false),
   grovewire: kind('Coil of wire', 2, [2.85, 1.5, .9], coil),
   grovetrestle: kind('Trestle with wire', 1, [3, 1.26, 1], trestle),
   grovebarrier: kind('Barrier pole', 1, [4.4, 3.6, .55], barrier),

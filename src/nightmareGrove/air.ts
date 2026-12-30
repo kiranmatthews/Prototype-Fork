@@ -2,12 +2,10 @@ import * as THREE from 'three';
 import { bundleGeometry, TALL } from './bundle';
 import { Dice, INK, Kit, clamp, contact, fbm, join, lerp, noise3, put, smooth, sway, sweep, type GroveModel, type GroveModelSpec } from './model';
 
-// WHAT WAS LEFT UNDER A SHEET, THE BRIDGE, AND THE WAY OUT.
+// WHAT WAS LEFT UNDER A SHEET, AND THE BRIDGE.
 //
 //   groveload, grovetarp        a pallet of ordinary bundles under a net, and the sheet that was to keep the rain off it, in rags
 //   grovetruss, rail, pier      the old railway bridge out of the town: a riveted bow of steel, iron parapets, brick in black water
-//   grovebird, groverotor       a twin-rotor transport, its tail to the player and its ramp down: a black shape with one warm hole
-//   groveflarepot, grovemarker  the tins that mark a landing ground
 //
 // The load is four bundles of the size every other bundle has, and nothing is written on it.
 
@@ -61,25 +59,11 @@ function skin(rings: readonly (readonly V[])[], { paint, round, inward, flat, ke
   for (const [name, data] of [['position', position], ['normal', normal], ['color', colors]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(data, 3));
   return g;
 }
-/** Closes a ring with a flat lid that looks along `way`. */
-function lid(ring: readonly V[], way: V, paint: (p: V, c: THREE.Color) => void): THREE.BufferGeometry {
-  const mid = v(0, 0, 0); for (const p of ring) mid.addScaledVector(p, 1 / ring.length);
-  const position: number[] = [], normal: number[] = [], colors: number[] = [], e = v(0, 0, 0), f = v(0, 0, 0);
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length], other = e.subVectors(a, mid).cross(f.subVectors(b, mid)).dot(way) < 0;
-    for (const p of other ? [mid, b, a] : [mid, a, b]) { c0.set(1, 1, 1); paint(p, c0); position.push(p.x, p.y, p.z); normal.push(way.x, way.y, way.z); colors.push(c0.r, c0.g, c0.b); }
-  });
-  const g = new THREE.BufferGeometry();
-  for (const [name, data] of [['position', position], ['normal', normal], ['color', colors]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(data, 3));
-  return g;
-}
 /** A bar of rectangular section from one point to another, `wide` across the picture and `deep` toward the viewer. */
 function bar(kit: Kit, a: readonly [number, number], b: readonly [number, number], z: number, wide: number, deep: number, color: THREE.ColorRepresentation, vary = .1, shade?: (p: V, c: THREE.Color) => void): void {
   const dx = b[0] - a[0], dy = b[1] - a[1];
   kit.add(new THREE.BoxGeometry(Math.hypot(dx, dy), wide, deep), color, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, z, rz: Math.atan2(dy, dx) }, vary, shade);
 }
-/** A rod from one point to another. */
-function rod(a: V, b: V, r: number, sides: number, color: THREE.ColorRepresentation): THREE.BufferGeometry { return sweep([{ at: a, radius: r }, { at: b, radius: r }], sides, color); }
 
 // ------------------------------------------------------------------------------------------------------------ THE LOST LOAD
 const SUNK = .35, LEAN = .0745, PALLET = .26;
@@ -173,180 +157,6 @@ function tarp(): GroveModel {
   return { geometry: join([...solid, kit.build()]), leaf: join(leaf) };
 }
 
-// -------------------------------------------------------------------------------------------------------------- THE WAY OUT
-// 1.4 times true size. The foot of its ramp is at z = 0, the hinge at -3.6; above the ramp the tail reaches out a little, and
-// the nose is 21.7 m from there.
-const FLOOR = 1, HINGE = -3.6, TAIL = -1.5, NOSE = TAIL - 21.7, WALL = -14, HALF = 1.6, CEILING = 3.8;
-export const BIRD: { hubs: [[number, number, number], [number, number, number]]; floor: number; colliders: { centre: [number, number, number]; size: [number, number, number] }[]; gate: [number, number, number] } = {
-  hubs: [[0, 6.6, -20.2], [0, 8, -3.5]], floor: FLOOR, gate: [0, FLOOR, HINGE - 3],
-  colliders: [
-    // its two sides with the tanks along them, in halves; roof; end wall
-    ...[-1, 1].flatMap(s => [[-3.4, -8.7], [-8.7, WALL]].map(([a, b]): { centre: [number, number, number]; size: [number, number, number] } => ({ centre: [s * (HALF + 2.65) / 2, 2.5, (a + b) / 2], size: [2.65 - HALF, 3.6, a - b] }))),
-    { centre: [0, 4.05, (TAIL + WALL) / 2], size: [3.7, .5, TAIL - WALL] }, { centre: [0, 2.5, WALL - .25], size: [3.7, 3.6, .5] },
-  ],
-};
-const HULL = '#34372b', LINING = '#f3dba2', SEAT = '#cdb878';
-
-/** One ring of the hull: up its right side, over, down its left, and (if `belly`) back under it. Corners are quarters of an ellipse. */
-function hoop(z: number, w: number, low: number, top: number, rx: number, ry: number, belly?: readonly [number, number, number], arc = 6, leg = 3, flat = 3): V[] {
-  const out: V[] = [], put2 = (x: number, y: number): void => { out.push(v(x, y, z)); };
-  for (let i = 0; i < leg; i++) put2(w, lerp(low, top - ry, i / leg));
-  for (let i = 0; i < arc; i++) { const a = i / arc * Math.PI / 2; put2(w - rx + Math.cos(a) * rx, top - ry + Math.sin(a) * ry); }
-  for (let i = 0; i < flat; i++) put2(lerp(w - rx, rx - w, i / flat), top);
-  for (let i = 0; i < arc; i++) { const a = Math.PI / 2 + i / arc * Math.PI / 2; put2(rx - w + Math.cos(a) * rx, top - ry + Math.sin(a) * ry); }
-  for (let i = 0; i <= leg; i++) put2(-w, lerp(top - ry, low, i / leg));
-  if (belly) {
-    const [bottom, bx, by] = belly;
-    for (let i = 1; i <= 3; i++) { const a = Math.PI + i / 3 * Math.PI / 2; put2(bx - w + Math.cos(a) * bx, bottom + by + Math.sin(a) * by); }
-    put2(0, bottom);
-    for (let i = 0; i < 3; i++) { const a = Math.PI * 1.5 + i / 3 * Math.PI / 2; put2(w - bx + Math.cos(a) * bx, bottom + by + Math.sin(a) * by); }
-  }
-  return out;
-}
-/** What the weather and the engines have done to its paint. */
-function weathered(p: V, c: THREE.Color, cell: number, n: V): void {
-  c.set(HULL).multiplyScalar(1.02 + .22 * noise3(cell * 7.7, cell * 3.1, 2) + .16 * fbm(p.x * .9, p.y * .9, p.z * .7));
-  // dust on what lies upward, damp and mud from below, oil from the engines back and down
-  c.lerp(d.set('#5d5b45'), .22 * clamp(n.y, 0, 1)); c.lerp(d.set('#4d4232'), .45 * (1 - smooth((p.y - .7) / 1)));
-  const oil = smooth((p.z + 7.6) / 2.2) * smooth((6 - p.y) / 1.2) * smooth((p.y - 2) / 2) * clamp(.55 + 1.5 * noise3(p.z * 2.2, p.x * 1.2, 9), 0, 1);
-  c.multiplyScalar(1 - .62 * oil);
-}
-function bird(): GroveModel {
-  const kit = new Kit(new Dice(4711)), parts: THREE.BufferGeometry[] = [], leaf: THREE.BufferGeometry[] = [], glow = new Kit(new Dice(3));
-  const dark = (p: V, c: THREE.Color): void => { c.set('#15160f').multiplyScalar(1 + .1 * p.x); };
-  // --- the hull, nose to hinge
-  const shape: readonly (readonly number[])[] = [ // z, half width, bottom, top, corners above (across, up), corners below
-    [NOSE, .3, 1.7, 2.3, .28, .28, .28, .28], [NOSE + .12, .8, 1.32, 2.75, .7, .66, .7, .6], [NOSE + .45, 1.2, 1.04, 3.2, .95, .95, .85, .7], [NOSE + 1, 1.5, .86, 3.72, 1, 1.05, .8, .6], [NOSE + 1.7, 1.72, .75, 4.14, .98, 1.02, .65, .48], [NOSE + 2.6, 1.83, .7, 4.28, .88, .86, .5, .4],
-    ...[-19.6, -18.2, -16.8, -15.4, -14, -12.6, -11.2, -9.8, -8.4, -7, -5.8, -4.7, HINGE].map(z => [z, 1.85, .7, 4.3, .8, .8, .42, .35]),
-  ];
-  const rings = shape.map(([z, w, b, t, rx, ry, bx, by]) => hoop(z, w, b + by, t, rx, ry, [b, bx, by]));
-  const pane = (i: number, j: number): boolean => i >= 1 && i <= 4 && (j >= 1 && j <= 19) && !(i === 4 && j > 4 && j < 16) && !(i === 1 && j > 7 && j < 13);
-  parts.push(skin(rings, { round: true, paint: (p, c, i, j, n) => { if (pane(i, j)) c.set('#0e1618').multiplyScalar(1 + .5 * (j % 2)); else weathered(p, c, i * 3 + Math.floor(j / 3) * 17, n); } }));
-  parts.push(lid(rings[0], v(0, 0, -1), (_p, c) => c.set(HULL)));
-  for (const x of [-.58, 0, .58]) parts.push(rod(v(x * .8, 2.76, NOSE + .1), v(x * 1.3, 4.05, NOSE + 1.45), .035, 4, HULL));
-  // --- the tail over the ramp: its sides are cut along a slant, and it is as thick as a wall
-  const back = [HINGE, -3.1, -2.6, -2.1, -1.75, TAIL], edge = (z: number): number => lerp(FLOOR + .05, 3.42, ((z - HINGE) / (TAIL - HINGE)) ** 1.05);
-  const outer = back.map(z => { const k = smooth((z - HINGE) / (TAIL - HINGE)); return hoop(z, 1.85 - .06 * k, edge(z), 4.3 + .04 * k, .8, .8 - .02 * k); }), inner = back.map(z => hoop(z, HALF, edge(z) - (z === HINGE ? .05 : 0), CEILING, .42, .38));
-  parts.push(skin(outer, { paint: (p, c, i, j, n) => weathered(p, c, i + Math.floor(j / 3) * 13 + 90, n) }));
-  const lined = (p: V, c: THREE.Color, i: number): void => { c.set(LINING).multiplyScalar((1 + .07 * noise3(i * 3.3, 1.7, 5)) * (.6 + .4 * smooth((p.y - FLOOR) / 1.1)) * (1 - .1 * clamp(noise3(p.x * 2, p.y * 3, p.z * 2), 0, 1))); };
-  const cabin = Array.from({ length: 11 }, (_, i) => hoop(lerp(HINGE, WALL, i / 10), HALF, FLOOR, CEILING, .42, .38));
-  parts.push(skin(inner, { inward: true, paint: lined }), skin(cabin, { inward: true, paint: lined }));
-  const rim = (p: V, c: THREE.Color): void => { c.set('#43443a').multiplyScalar(1 + .3 * noise3(p.x * 3, p.y * 4, p.z * 3)); };
-  // (the lip between the two skins, down one side and up the other, then across the end)
-  for (const j of [0, outer[0].length - 1]) { const strip = skin([outer.map(r => r[j]), inner.map(r => r[j])], { flat: true, paint: rim }); parts.push(facing(strip, v(0, -.7, .7))); }
-  parts.push(facing(skin([outer[outer.length - 1], inner[inner.length - 1]], { flat: true, paint: rim }), v(0, 0, 1)));
-  kit.box(3.66, .3, .14, '#2a2b22', { y: FLOOR - .16, z: HINGE });
-  // --- the cabin: floor in panels with rails for the load, ribs, seats folded and unfolded, the way forward to the cockpit
-  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) { const long = (HINGE - WALL) / 8; kit.add(new THREE.PlaneGeometry(HALF, long - .03).rotateX(-Math.PI / 2), '#a79b74', { x: s * HALF / 2, y: FLOOR, z: HINGE - long * (i + .5) }, .16); }
-  for (const x of [-.72, 0, .72]) kit.box(.09, .05, HINGE - WALL, '#3b3b30', { x, y: FLOOR + .01, z: (HINGE + WALL) / 2 });
-  for (let i = 0; i < 9; i++) {
-    const z = HINGE - .55 - i * 1.13, near = (at: number, k: number): V[] => hoop(at, HALF - k, FLOOR, CEILING - k, .42 - k * .4, .38 - k * .4, undefined, 3, 1, 1);
-    parts.push(skin([near(z + .07, -.02), near(z + .07, .12), near(z - .07, .12), near(z - .07, -.02)], { inward: true, flat: true, paint: (p, c, k) => { c.set('#a59d7a').multiplyScalar((k === 1 ? 1.05 : .7) * (.7 + .3 * smooth((p.y - 1) / 1.4))); } }));
-  }
-  for (const s of [-1, 1]) for (const [x, y] of [[1.545, 2.72], [1.0, 3.745], [.5, 3.745]]) kit.box(.06, .06, HINGE - WALL - .6, '#5d5d49', { x: s * x, y, z: (HINGE - .6 + WALL) / 2 });
-  const sheet = (a: V, b: V, q: V, r: V, sag: number, n: number, tone: number): void => { // (a to b along the wall, q to r along the front)
-    leaf.push(sway(skin(Array.from({ length: n + 1 }, (_, i) => Array.from({ length: 3 }, (_2, j) => { const t = i / n, u = j / 2; return v(0, 0, 0).lerpVectors(v(0, 0, 0).lerpVectors(a, b, t), v(0, 0, 0).lerpVectors(q, r, t), u).add(v(0, -sag * Math.sin(Math.PI * t) * (.4 + .6 * Math.sin(Math.PI * u)), 0)); })), { paint: (p, c, i) => { c.set(SEAT).multiplyScalar(tone * (1 + .14 * noise3(p.z * 3, p.x * 5, i))); } }), () => 0));
-  };
-  const seat = FLOOR + .64, bay = 1.13;
-  for (const s of [-1, 1]) {
-    kit.tube(.036, .036, 8 * bay + .1, 5, INK.ironPale, { x: s * 1.02, y: seat, z: HINGE - .55 - 4 * bay, rx: Math.PI / 2 }, 0, true);
-    kit.tube(.03, .03, 8 * bay + .1, 5, INK.ironPale, { x: s * 1.5, y: seat + 1.02, z: HINGE - .55 - 4 * bay, rx: Math.PI / 2 }, 0, true);
-    for (let i = 0; i < 8; i++) {
-      const z0 = HINGE - .6 - i * bay, z1 = z0 - bay + .1, x0 = s * 1.52, x1 = s * 1.02, tone = .9 + .2 * ((i * 7 + (s > 0 ? 3 : 0)) % 5) / 5;
-      const up = i === (s > 0 ? 5 : 1);
-      if (up) sheet(v(x0, seat, z0), v(x0, seat, z1), v(x0 - s * .1, seat + .62, z0), v(x0 - s * .1, seat + .62, z1), .04, 2, tone * 1.1);
-      else sheet(v(x0, seat, z0), v(x0, seat, z1), v(x1, seat, z0), v(x1, seat, z1), .09, 4, tone);
-      // the back of it is webbing
-      if (!up) for (const k of [.2, .5, .8]) { const z = lerp(z0, z1, k); sheet(v(s * 1.5, seat + 1.02, z + .055), v(s * 1.5, seat + 1.02, z - .055), v(s * 1.44, seat + .02, z + .055), v(s * 1.44, seat + .02, z - .055), 0, 1, tone * 1.12); }
-      if (i % 2 === 0) for (const z of [z0 + .05]) parts.push(rod(v(x1, seat, z), v(s * 1.18, FLOOR, z), .028, 4, INK.ironPale));
-    }
-  }
-  for (const s of [-1, 1]) kit.box(1.08, 2.9, .1, '#ead4a0', { x: s * 1.08, y: 2.44, z: WALL + .02 }, .05); kit.box(1.1, .62, .1, '#ead4a0', { y: 3.58, z: WALL + .02 });
-  for (const s of [-1, 1]) kit.box(.07, 2.3, .16, '#a3a083', { x: s * .55, y: 2.15, z: WALL + .06 }); kit.box(1.17, .07, .16, '#a3a083', { y: 3.3, z: WALL + .06 });
-  { const deep = WALL - 1.7, ring = (z: number): V[] => [v(.55, FLOOR, z), v(.55, 3.3, z), v(-.55, 3.3, z), v(-.55, FLOOR, z)];
-    parts.push(skin([ring(WALL), ring(deep)], { round: true, inward: true, flat: true, paint: (p, c) => { c.set('#3a3a2e').multiplyScalar(p.z < WALL - 1 ? .35 : 1); } }), lid(ring(deep), v(0, 0, 1), dark));
-    kit.box(1.06, .5, .2, '#23241c', { y: 2.25, z: deep + .15, rx: .3 }); for (const s of [-1, 1]) kit.block(.36, .95, .16, .05, '#2d2d22', { x: s * .33, y: 1.85, z: deep + .75 });
-    for (const [x, y] of [[-.3, 2.34], [-.12, 2.42], [.08, 2.3], [.27, 2.38], [.38, 2.25], [-.42, 2.22]]) glow.add(new THREE.PlaneGeometry(.045, .045), INK.amber, { x, y, z: deep + .3 }); }
-  // (a curtain of the same canvas is drawn across it, but for a hand's breadth)
-  leaf.push(sway(skin([[3.27, 0], [2.4, .02], [1.5, .05], [1.06, .07]].map(([y, sweepAside]) => Array.from({ length: 10 }, (_, j) => v(lerp(-.55, .3 - sweepAside, j / 9), y, WALL + .1 + .035 * (j % 2 ? 1 : -1)))), { flat: true, paint: (p, c, _i, j) => { c.set('#dcc68a').multiplyScalar((j % 2 ? .82 : 1.08) * (.7 + .3 * smooth((p.y - 1) / 1.2))); } }), p => .02 * smooth((3.2 - p.y) / 2)));
-  // the lamps under its roof: a long one that is seen from the ramp, a small one further in
-  for (const [z, long] of [[-5.7, 1.1], [-11.3, .7]]) {
-    kit.block(.42, .16, long + .16, .03, '#55553f', { y: CEILING - .12, z });
-    glow.add(new THREE.CylinderGeometry(.15, .15, long, 10, 1).rotateX(Math.PI / 2), '#ffe2b0', { y: CEILING - .3, z }, 0, (p, c) => { if (Math.abs(p.z) > long * .49) c.set('#ffcf8a'); });
-    for (const k of [-.3, 0, .3]) kit.box(.34, .3, .025, '#3a3a2d', { y: CEILING - .31, z: z + k * long });
-  }
-  // --- the ramp: ribbed underfoot, worn pale down its middle, two rams to hold it
-  const slope = Math.atan2(FLOOR - .05, -HINGE), long = Math.hypot(FLOOR - .05, HINGE), tread = (p: V, c: THREE.Color): void => { c.multiplyScalar(.78 + .5 * Math.exp(-((p.x / .8) ** 2)) + .1 * noise3(p.x * 4, p.z * 4)); };
-  kit.frame({ y: (FLOOR + .05) / 2, z: HINGE / 2, rx: slope });
-  kit.add(new THREE.BoxGeometry(3.18, .13, long, 6, 1, 5), '#5f5e4c', { y: -.065 }, 0, tread);
-  for (let i = 0; i < 12; i++) kit.add(new THREE.BoxGeometry(2.86, .035, .07, 4, 1, 1), '#85836a', { y: .012, z: -long / 2 + .3 + i * (long - .62) / 11 }, .1, tread);
-  for (const s of [-1, 1]) { kit.block(.13, .2, long, .035, '#77765c', { x: s * 1.55, y: .02 }); }
-  for (const x of [-1, 0, 1]) kit.block(.82, .05, .34, .02, '#8b8970', { x: x * .98, y: .03, z: long / 2 - .2 }, .1);
-  kit.frame();
-  for (const s of [-1, 1]) { parts.push(rod(v(s * 1.725, 2.75, -2.6), v(s * 1.7, 1.5, -2.14), .065, 6, '#5a5a48'), rod(v(s * 1.7, 1.55, -2.16), v(s * 1.6, .5, -1.79), .042, 5, INK.chrome)); }
-  // --- pylons, spine, engines
-  const plan = (y: number, front: number, rear: number, half: number, blunt: number): V[] => Array.from({ length: 16 }, (_, i) => { const a = (i + .5) / 16 * Math.PI * 2, k = Math.cos(a); return v(half * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** (k > 0 ? blunt : .85), y, lerp(front, rear, (k + 1) / 2)); });
-  const mast = (list: readonly (readonly number[])[], seed: number): void => { const ring = list.map(([y, f, r, h, b]) => plan(y, f, r, h, b)); parts.push(skin(ring, { round: true, paint: (p, c, i, j, n) => weathered(p, c, seed + i * 5 + Math.floor(j / 2) * 3, n) }), lid(ring[ring.length - 1], v(0, 1, 0), (p, c) => weathered(p, c, seed, v(0, 1, 0)))); };
-  mast([[4.1, -10, TAIL, 1.05, .5], [4.42, -9.3, TAIL + .02, .9, .5], [4.85, -8.2, TAIL + .02, .8, .5], [5.5, -7, -1.55, .73, .5], [6.2, -6.2, -1.68, .69, .5], [6.85, -5.65, -1.85, .66, .5], [7.2, -5.4, -2, .6, .55], [7.42, -5, -2.35, .44, .6]], 200);
-  mast([[3.85, -21.75, -16.2, 1, .7], [4.35, -21.6, -16.9, .92, .7], [4.9, -21.45, -17.8, .85, .7], [5.5, -21.25, -18.5, .75, .7], [5.9, -20.95, -19, .56, .75]], 300);
-  parts.push(skin(Array.from({ length: 7 }, (_, i) => Array.from({ length: 7 }, (_2, j) => { const a = j / 6 * Math.PI; return v(Math.cos(a) * .48, 4.24 + Math.sin(a) * .42, lerp(-9, -17.6, i / 6)); })), { paint: (p, c, i, _j, n) => weathered(p, c, 400 + i, n) }));
-  for (const [hub, foot] of [[BIRD.hubs[0], 5.84], [BIRD.hubs[1], 7.36]] as const) {
-    const [x, y, z] = hub; kit.tube(.2, .3, y - foot, 8, '#4a4b40', { x, y: (y + foot) / 2, z }, 0, true); kit.tube(.52, .56, .09, 12, '#5a5b4c', { x, y: foot + .22, z }); kit.tube(.34, .42, .26, 9, '#62624f', { x, y: y - .08, z });
-    for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + .5; parts.push(rod(v(x + Math.cos(a) * .46, foot + .24, z + Math.sin(a) * .46), v(x + Math.cos(a) * .34, y - .06, z + Math.sin(a) * .34), .035, 4, INK.iron)); }
-  }
-  for (const s of [-1, 1]) {
-    const x = s * 1.62, y = 5.02;
-    parts.push(put(new Kit(new Dice(8)).turn([[0, -.02], [.22, .02], [.36, .16], [.42, .32], [.53, .4], [.58, .75], [.57, 1.7], [.5, 2.5], [.43, 3.1], [.45, 3.5], [.39, 3.52], [.36, 3.1], [0, 2.95]], 12, HULL).build(), x, y, -8, 0, 1, Math.PI / 2));
-    kit.block(.66, .5, 2.1, .12, '#2f3226', { x: s * 1.16, y: 4.62, z: -6.35 }, .05);
-    kit.ring(.44, .04, '#7b7a66', { x, y, z: -4.5 }, [4, 14]);
-  }
-  tone(parts[parts.length - 1]); tone(parts[parts.length - 2]);
-  function tone(g: THREE.BufferGeometry): void {
-    const p = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color'), at = v(0, 0, 0), q = v(0, 0, 0);
-    for (let i = 0; i < p.count; i++) {
-      at.fromBufferAttribute(p as THREE.BufferAttribute, i); q.fromBufferAttribute(n as THREE.BufferAttribute, i); weathered(at, c0, 7, q);
-      const r = Math.hypot(Math.abs(at.x) - 1.62, at.y - 5.02); if (at.z > -4.95) c0.set(r < .37 || r < .41 && q.z < .2 && at.z > -4.92 && q.x * at.x < 0 ? '#0b0b09' : '#3a352b'); if (at.z < -7.6) c0.set('#191a15');
-      c.setXYZ(i, c0.r, c0.g, c0.b);
-    }
-  }
-  // the mouth of its oil cooler, high in the trailing edge; the small white lamp under it
-  kit.add(new THREE.CircleGeometry(.3, 12), '#0d0e0a', { y: 6.55, z: -1.74, rx: -.25, sx: .95, sy: 1.25 }); kit.ring(.31, .035, '#6a6a55', { y: 6.55, z: -1.75, rx: -.25, sx: .95, sy: 1.25 }, [4, 12]);
-  for (const k of [-.18, 0, .18]) kit.box(.5, .035, .06, '#4b4c3e', { y: 6.55 + k, z: -1.74 - k * .25, rx: -.25 });
-  kit.box(.16, .16, .14, '#4b4c3e', { y: 5.72, z: -1.55 }); glow.add(new THREE.SphereGeometry(.085, 8, 6), '#fff4dc', { y: 5.72, z: -1.45 });
-  // --- tanks along its sides, wheels, round windows, the odds and ends that catch light
-  for (const s of [-1, 1]) {
-    const pod = [[-4.9, .28], [-5.05, .62], [-5.5, .9], [-6.3, 1], [-8.4, 1], [-10.5, 1], [-12.6, 1], [-14.7, 1], [-16.2, 1], [-17, .84], [-17.4, .5], [-17.5, .2]].map(([z, k]) => Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2, q = .62, x = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** q, y = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** q; return v(s * (2.1 + .55 * x * k), 1.42 + .64 * y * k, z); }));
-    parts.push(skin(pod, { round: true, paint: (p, c, i, j, n) => weathered(p, c, 500 + i * 3 + Math.floor(j / 4), n) }), lid(pod[0], v(0, 0, 1), (_p, c) => c.set(HULL)));
-    for (const [x, z, r] of [[2.2, -6.2, .46], [1.95, -15.9, .4], [2.4, -15.9, .4]]) { kit.tube(r * .78, r, .05, 12, INK.rubber, { x: s * (x + .15), y: r, z, rz: -s * Math.PI / 2 }); kit.tube(r, r, .26, 12, INK.rubber, { x: s * x, y: r, z, rz: Math.PI / 2 }); kit.tube(r * .45, r * .5, .08, 8, '#6b6a55', { x: s * (x + .18), y: r, z, rz: -s * Math.PI / 2 }); kit.box(.12, .6, .14, '#4a4b3e', { x: s * (x - .19), y: r + .35, z }); }
-    for (let i = 0; i < 5; i++) for (const side of [1, -1]) { // (outside dark glass, inside the night)
-      const z = -7.2 - i * 2.26, x = side > 0 ? s * 1.862 : s * (HALF - .012), ry = s * side * Math.PI / 2; if (side < 0 && z < WALL) continue;
-      kit.add(new THREE.CircleGeometry(.27, 12), '#0c1214', { x, y: 2.95, z, ry }); kit.add(new THREE.RingGeometry(.26, .36, 12), side > 0 ? '#4d4e3f' : '#6a6a53', { x: x + s * side * .006, y: 2.95, z, ry });
-    }
-    kit.block(.05, .14, 11.4, .02, '#45473a', { x: s * 1.86, y: 3.42, z: -11 });
-  }
-  parts.push(sweep([v(-1.72, 4.12, -10.4), v(-1.98, 4.3, -10.6), v(-1.98, 4.3, -14), v(-1.72, 4.12, -14.2)].map(at => ({ at, radius: .032 })), 4, '#5b5b4a'));
-  kit.block(.06, 1.75, .95, .02, '#3c3f32', { x: 1.86, y: 2.1, z: -18.5 });
-  return { geometry: join([...parts, kit.build()]), leaf: join(leaf), glow: glow.build(), lamps: [{ at: [0, 3.25, -5.7], colour: '#ffcf8a', power: 7, reach: 14 }, { at: [0, 3.25, -11.3], colour: '#ffcf8a', power: 5, reach: 10 }] };
-}
-/** Turns a flat strip so that it looks along `way`. */
-function facing(g: THREE.BufferGeometry, way: V): THREE.BufferGeometry {
-  const n = g.getAttribute('normal'); let sum = 0; for (let i = 0; i < n.count; i++) sum += n.getX(i) * way.x + n.getY(i) * way.y + n.getZ(i) * way.z;
-  return sum < 0 ? flip(g) : g;
-}
-
-function rotor(): GroveModel {
-  const parts: THREE.BufferGeometry[] = [], kit = new Kit(new Dice(12)), R = 12.6;
-  for (let k = 0; k < 3; k++) {
-    // Broad, thin, bent down by its own weight; a pale band near the tip, so that one sees it go round.
-    const st = [1.5, 1.9, 4, 6.4, 8.6, 10.7, 11.6, R], ring = st.map((r, i) => { const t = r / R, y = -.85 * t * t + .04, w = i === 0 ? .2 : .5, h = .075 - .035 * t, tilt = .1 - .07 * t; return [[-w, 0], [-w * .35, h], [w * .6, h * .5], [w, -.01], [w * .3, -h * .6]].map(([z, q]) => v(r, y + q - z * tilt, z)); });
-    const blade = skin(ring, { round: true, paint: (p, c, i) => { c.set(i === 5 ? '#b9ab7a' : '#33352b').multiplyScalar(1 + .15 * noise3(p.x * 1.4, p.z * 5)); if (p.z < -.3 && i > 0) c.lerp(d.set('#8b8b7b'), .5); } });
-    parts.push(put(join([blade, lid(ring[ring.length - 1], v(1, 0, 0), (_p, c) => c.set('#8b8b7b'))]), 0, 0, 0, k / 3 * Math.PI * 2));
-    kit.frame({ ry: k / 3 * Math.PI * 2 }); kit.block(1.35, .2, .26, .05, '#5b5b4a', { x: .95, y: .03 }); kit.tube(.13, .13, .34, 6, INK.ironPale, { x: .72, y: .03 });
-  }
-  kit.frame(); kit.tube(.3, .42, .26, 9, '#55564a', { y: .06 }); kit.tube(.12, .2, .16, 7, INK.ironPale, { y: .26 });
-  return { geometry: join([...parts, kit.build()]) };
-}
-
 // -------------------------------------------------------------------------------------------------------------- THE BRIDGE
 const RUST = '#74492f', paintedIron = (p: V, c: THREE.Color, bias = 0): void => {
   const r = clamp(.42 + bias + 1.25 * fbm(p.x * .55 + 3, p.y * .9, p.z * 2 + p.x * .1), 0, 1); c.lerp(d.set(RUST), .8 * smooth(r)).multiplyScalar(1 - .3 * smooth((r - .6) / .3));
@@ -419,33 +229,10 @@ function pier(): GroveModel {
   return { geometry: join([shaft, kit.build()]) };
 }
 
-// --------------------------------------------------------------------------------------------------------------- THE TINS
-/** The sand an open flame stands on. */
-export const POT_MOUTH = .36;
-function tin(profile: readonly (readonly [number, number])[], paint: (r: number, y: number, a: number, c: THREE.Color) => void, sides = 12, dent = .03): THREE.BufferGeometry {
-  return skin(profile.map(([r, y]) => Array.from({ length: sides }, (_, i) => { const a = i / sides * Math.PI * 2, k = r * (1 + dent * noise3(Math.cos(a) * 1.7, y * 6, Math.sin(a) * 1.7)); return v(Math.cos(a) * k, y, Math.sin(a) * k); })), { round: true, flat: true, paint: (p, c) => paint(Math.hypot(p.x, p.z), p.y, Math.atan2(p.z, p.x), c) });
-}
-const rusted = (a: number, y: number, c: THREE.Color): void => { c.set(INK.ironPale).lerp(d.set(INK.rust), clamp(.4 + .9 * noise3(Math.cos(a) * 2, y * 7, Math.sin(a) * 2), 0, .9)); contact(c, y, .14, .5); };
-function flarepot(): GroveModel {
-  const wall = tin([[.195, 0], [.2, .13], [.212, .145], [.2, .16], [.2, .38], [.215, .4]], (_r, y, a, c) => { rusted(a, y, c); c.lerp(d.set(INK.scorch), .85 * smooth((y - .2) / .16)); });
-  const inside = facing(tin([[.215, .4], [.185, .395], [.18, .33], [.001, POT_MOUTH]], (r, y, _a, c) => { if (r < .183 && y > .32) c.set('#b39a6c').lerp(d.set(INK.scorch), .75 * (1 - r / .2)); else c.set(INK.scorch); }), v(0, 1, 0));
-  const grip = sweep([v(.21, .3, 0), v(.3, .24, .05), v(.34, .1, .08), v(.31, .03, .07), v(.27, .02, -.05)].map(at => ({ at, radius: .014 })), 3, INK.iron);
-  return { geometry: join([wall, inside, grip]) };
-}
-function marker(): GroveModel {
-  const wall = tin([[.19, 0], [.195, .1], [.208, .115], [.195, .13], [.2, .2]], (_r, y, a, c) => rusted(a, y, c), 10), inside = facing(tin([[.2, .2], [.18, .2], [.17, .12], [.001, .1]], (r, _y, _a, c) => c.set('#e8dcc0').multiplyScalar(r > .19 ? .6 : 1), 10), v(0, 1, 0));
-  const kit = new Kit(new Dice(4)); kit.add(new THREE.SphereGeometry(.115, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), '#fff0d2', { y: .13, sy: 1.15 });
-  return { geometry: join([wall, inside]), glow: kit.build(), lamps: [{ at: [0, .55, 0], colour: '#ffe9c8', power: 1.5 }] };
-}
-
 export const GROVE_AIR: Record<string, GroveModelSpec> = {
   groveload: { label: 'The lost load', variants: 1, size: [3.1, 2, 3.1], build: load },
   grovetarp: { label: 'Torn sheet on ropes in the trees', variants: 1, size: [16.8, 8, 9], build: tarp },
-  grovebird: { label: 'The way out: twin-rotor transport', variants: 1, size: [5.3, 8.1, 23.2], build: bird },
-  groverotor: { label: 'Rotor, three blades', variants: 1, size: [21.5, 1.2, 22.4], build: rotor },
   grovetruss: { label: 'Bridge: arched truss', variants: 1, size: [26, 5.6, .6], build: truss },
   groverail: { label: 'Bridge: iron parapet', variants: 1, size: [4, 1.1, .3], build: parapet },
   grovepier: { label: 'Bridge: brick pier', variants: 1, size: [4, 12, 2], build: pier },
-  groveflarepot: { label: 'Flare pot', variants: 1, size: [.55, .4, .43], build: flarepot },
-  grovemarker: { label: 'Landing lamp in a tin', variants: 1, size: [.4, .26, .4], castShadow: false, build: marker },
 };

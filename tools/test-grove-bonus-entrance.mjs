@@ -4,7 +4,9 @@ import {withBlockworksRuntime} from './blockworks-runner.mjs';
 const out=process.env.GROVE_CRATE_OUTPUT??'/tmp/grove-crates';await mkdir(out,{recursive:true});
 let enabled=false,entries=0;
 await withBlockworksRuntime(async r=>{
- const {p,l,THREE}=r,d=l.bonusPlatformDiagnostics;assert.ok(d);const entry=new THREE.Vector3(d.x,d.topY,d.z),ray=new THREE.Raycaster(new THREE.Vector3(0,d.y+3,d.z),new THREE.Vector3(0,-1,0),0,6),floor=l.raycastGround(ray)[0];assert.ok(floor);
+ const {p,l,THREE}=r,{bendAt}=await r.server.ssrLoadModule('/src/levels/nightmare-grove/fields.ts'),d=l.bonusPlatformDiagnostics;assert.ok(d);
+ // (from the middle of the road, which winds)
+ const entry=new THREE.Vector3(d.x,d.topY,d.z),ray=new THREE.Raycaster(new THREE.Vector3(bendAt(-d.z),d.y+3,d.z),new THREE.Vector3(0,-1,0),0,6),floor=l.raycastGround(ray)[0];assert.ok(floor);
  p.respawn(l,true,false,{position:floor.point.clone().add(new THREE.Vector3(0,.12,0)),heading:new THREE.Vector3(0,0,-1)});r.stepFor(25);assert.ok(p.grounded);enabled=true;r.charge(26);r.releaseJump();
  r.until(()=>entries>0,()=>r.steerToward(entry,{pace:Math.min(.7,r.distanceTo(entry)/.8)}),{maxFrames:300,label:'jump onto the refuge bonus platform'});r.stepFor(25);assert.equal(entries,1);assert.equal(p.totalDeaths,0);
  const landed=p.pos.toArray();p.resumeSuspendedLevel(l,l.bonusReturnPoint(),p.captureRunState());r.stepFor(40);assert.ok(p.grounded);assert.ok(p.pos.distanceTo(l.bonusReturnPoint())<.3);assert.equal(p.totalDeaths,0);assert.ok(l.minefields.buried.list.every(c=>c.state==='set'));

@@ -61,11 +61,12 @@ function reason(c,id){
     if(c.nm==='Guardrail contact')return 'the rail over it owns the grind';
   }
   if(id==='flats'&&['0,89.5,-75','0,89.5,-340'].includes(c.p.join(',')))return 'two explicitly authored legacy practice slabs';
+  if(id==='jungle-minefield'&&c.nm==='The far edge · stone')return 'the wall under the road behind the hole: what stops him who falls short, not a lip to take hold of';
   if(id==='jungle-minefield'&&c.t==='mesh'){
     if(c.nm==='Grove earth · soil')return 'one continuous ground from bank to bank: its rims lie outside the invisible walls';
     if(c.nm==='A raft aground · wood')return 'round logs lashed together over mined water: soft ground, crossed on foot';
     if(c.nm==='The lost load · wood')return 'a pallet under a net: a climb on foot that blows up under him';
-    if(c.nm==='Its ramp and floor · metal')return 'inside the hull, behind the gate: the run is over there';
+    if(c.nm==='A dead giant · wood')return 'a round trunk felled across mined ground: he comes down on it from a rail with Grind still held, and walks';
   }
   if(id==='treehouse-trail'){
     if(['Opening safety foundation','Treehouse cabin floor support'].includes(c.nm))return 'buried/interior safety support';

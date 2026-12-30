@@ -151,7 +151,7 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
   {
     const grp = 100 + lids.id;
     for (const [i, [x, v]] of LIDS.lamps.entries()) {
-      const s = lids.from + v; set('grovelamp', x, s, { vr: i, y: lids.floor, grp });
+      const s = lids.from + v; set('grovebiglamp', x, s, { vr: i, y: lids.floor, grp });
       // (bags right across but for the gap under the lamp: whoever goes through it has understood, and whoever climbs over them gets the dark as well)
       for (let at = x - 2.7; at > -6.6; at -= 2.9) { set('grovebags', at, s + .1, { vr: 0, yaw: 0, y: lids.floor, grp }); stop(at, s + .1, 2.9, .9, 1.2, 0, grp); }
       for (let at = x + 2.7; at < 6.6; at += 2.9) { set('grovebags', at, s + .1, { vr: 0, yaw: 180, y: lids.floor, grp }); stop(at, s + .1, 2.9, .9, 1.2, 0, grp); }

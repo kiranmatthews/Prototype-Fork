@@ -190,14 +190,6 @@ function spoked(r: number, tyre: number, spokes: number, seed: number, sides = 1
   kit.tube(.03, .03, .1, 5, INK.iron, { rz: Math.PI / 2 }, 0, true);
   return join([kit.build(), turned([[rim, -tyre * .55, INK.chrome], [rim, tyre * .55, INK.rubber], [r - tyre * .5, tyre, INK.rubber], [r, 0, INK.rubber], [r - tyre * .5, -tyre, INK.rubber], [rim, -tyre * .55, INK.rubber]], sides)]);
 }
-/** A filled sack, `long` along x, sagging where it is not held, tied at one end. */
-function sack(long: number, thick: number, seed: number, ink = INK.sack as string, sides = 7): THREE.BufferGeometry {
-  const s = [-.49, -.36, -.1, .2, .4, .5], w = [.5, .95, 1, .97, .9, .28];
-  const g = loft(s.map((t, i) => ({ at: [0, 0, t * long] as Pt, w: thick / 2 * w[i] * 1.12, h: thick / 2 * w[i] * .92 })), sides, (i, j) => mix(ink, INK.sackDark, .22 + .22 * noise3(i * 1.7 + seed, j * 1.3)), 2.3, p => {
-    p.x += .05 * thick * noise3(p.z * 9, p.y * 8, seed) * 2; p.y += .1 * thick * noise3(p.x * 7, p.z * 8, seed + 5) - .1 * thick * Math.sin(p.z / long * Math.PI + Math.PI / 2);
-  });
-  return g.rotateY(Math.PI / 2);
-}
 /** A lamp's dead eye, looking along +Z. */
 function deadLamp(kit: Kit, r: number, p: Pt, ink: THREE.ColorRepresentation, depth = .12): void {
   kit.tube(r * 1.1, r * .9, depth, 10, ink, { x: p[0], y: p[1], z: p[2] - depth / 2, rx: Math.PI / 2 }, 0, true); kit.ring(r, r * .17, INK.chrome, { x: p[0], y: p[1], z: p[2] }, [3, 12]);
@@ -460,47 +452,6 @@ function moped(variant: number): GroveModel {
   return grown({ geometry: join([body, ...more]), leaf: stir(thin, .02) });
 }
 
-// -------------------------------------------------------------------------------------------------------------- the jeep
-/** A farmer's open car, high on its wheels. */
-function jeep(): GroveModel {
-  const dice = new Dice(151), kit = new Kit(dice), solids: THREE.BufferGeometry[] = [], thin = new Shell(), olive = mix(INK.concrete, INK.iron, .5), light = mix(INK.concrete, INK.iron, .3), deep = mix(INK.iron, INK.ironDark, .4), dark = '#0f110d', seat = mix(INK.canvasDark, INK.iron, .3);
-  const F = 1.1, B = -1.06, R = .43, H = .36, turn = (z: number, a0: number, a1: number): [number, number][] => Array.from({ length: 6 }, (_, i) => { const a = lerp(a0, a1, i / 5) * Math.PI / 180; return [z + R * Math.cos(a), H + .06 + R * Math.sin(a)]; });
-  // Each side one plate, cut round the wheels and dipped where one steps in.
-  const side: [number, number][] = [[1.67, .52], [1.69, .86], [1.62, .93], [.62, .97], [.5, 1.0], [.4, .98], [.33, .74], [.24, .64], [-.24, .64], [-.34, .74], [-.41, .93], [-1.62, .93], [-1.69, .86], [-1.67, .5], ...turn(B, 175, 5), ...turn(F, 175, 5)];
-  for (const s of [-1, 1]) { kit.add(plate(side.slice().reverse(), .05, .012), olive, { x: s * .785 }, .03); }
-  // Bonnet, wings, the face with its level slots.
-  kit.block(1.02, .1, 1.16, .035, light, { y: .99, z: 1.08, rx: .025 }, .02); kit.block(1.6, .05, 1.18, .02, olive, { y: .93, z: 1.1 }); kit.block(1.56, .46, .06, .025, olive, { y: .72, z: 1.67 });
-  for (let i = 0; i < 6; i++) { const y = .565 + i * .058; kit.box(.62, .03, .012, dark, { y, z: 1.703 }); kit.box(.64, .012, .022, light, { y: y - .021, z: 1.706 }); }
-  for (const s of [-1, 1]) { deadLamp(kit, .1, [s * .535, .79, 1.715], olive, .06); kit.tube(.04, .04, .03, 8, INK.ironDark, { x: s * .535, y: .62, z: 1.71, rx: Math.PI / 2 }); kit.box(.05, .12, .1, INK.ironDark, { x: s * .4, y: .47, z: 1.83 }); solids.push(pipe([[s * .36, .47, 1.82], [s * .36, .55, 1.9], [s * .44, .55, 1.9], [s * .44, .47, 1.82]], .014, INK.iron, 3)); kit.box(.05, .05, .03, INK.ironDark, { x: s * .49, y: 1.03, z: 1.35 }); }
-  kit.block(1.56, .13, .08, .025, deep, { y: .47, z: 1.77 });
-  // The dark under it and between its wheels.
-  kit.box(1.0, .5, 1.0, dark, { y: .62, z: 1.12 }); kit.box(1.5, .06, 2.0, dark, { y: .5, z: -.7 }); kit.box(1.5, .06, .8, dark, { y: .5, z: .2 }); kit.box(.5, .16, 3.1, dark, { y: .4 }); for (const z of [F, B]) kit.tube(.05, .05, 1.3, 6, INK.ironDark, { y: H, z, rz: Math.PI / 2 });
-  // The tub: dashboard, boxes over the hind wheels, tailboard.
-  kit.block(1.5, .3, .06, .02, olive, { y: .87, z: .5 }); kit.box(.34, .13, .02, INK.ironDark, { x: .36, y: .88, z: .462 }); kit.box(1.5, .05, .1, light, { y: 1.02, z: .52 }); kit.block(1.56, .46, .05, .02, olive, { y: .72, z: -1.67 }); for (const s of [-1, 1]) kit.box(.26, .36, .94, deep, { x: s * .64, y: .7, z: B });
-  // Windscreen, upright in its frame.
-  const lean = -.16, up = (x: number, y: number, w: number, h: number, ink: THREE.ColorRepresentation, t = .045, z = 0): void => { kit.box(w, h, t, ink, { x, y: 1.03 + y * Math.cos(lean), z: .54 + y * Math.sin(lean) + z, rx: lean }); };
-  up(0, .025, 1.42, .06, olive); up(0, .47, 1.42, .06, olive); up(0, .25, .05, .42, olive); for (const s of [-1, 1]) { up(s * .685, .25, .06, .48, olive); up(s * .35, .25, .62, .4, INK.glass, .014); for (const [x, w] of [[-.08, .07], [.03, .025]]) kit.box(w, .36, .004, mix(INK.glass, INK.chrome, .55), { x: s * .35 + x, y: 1.03 + .25, z: .54 - .04 + .0145, rx: lean, rz: -.3 }); solids.push(pipe([[s * .5, 1.12, .575], [s * .26, 1.17, .57]], .009, INK.ironDark, 3)); }
-  // Wheel, seats of canvas, bench behind.
-  kit.ring(.19, .017, INK.ironDark, { x: .36, y: 1.04, z: .23, rx: -.95 }, [4, 14]); solids.push(pipe([[.36, 1.03, .24], [.36, .72, .48]], .02, INK.ironDark, 4)); kit.box(.36, .02, .03, INK.ironDark, { x: .36, y: 1.035, z: .235, rx: -.95 });
-  solids.push(pipe([[0, .55, .18], [.02, .84, .06]], .013, INK.ironDark, 4)); kit.ball(.03, INK.rubber, { x: .02, y: .86, z: .055 }, [6, 4]);
-  for (const s of [-1, 1]) { kit.block(.46, .11, .46, .035, seat, { x: s * .36, y: .72, z: -.1, rx: -.06 }, .05); kit.block(.44, .5, .09, .035, seat, { x: s * .36, y: .98, z: -.36, rx: -.2 }, .05); solids.push(pipe([[s * .36 - .24, .6, -.3], [s * .36 - .24, 1.18, -.42], [s * .36 - .18, 1.25, -.44], [s * .36 + .18, 1.25, -.44], [s * .36 + .24, 1.18, -.42], [s * .36 + .24, .6, -.3]], .015, deep, 3)); }
-  kit.block(.92, .1, .42, .035, seat, { y: .78, z: -1.12 }, .05); kit.block(.92, .4, .08, .03, seat, { y: 1.0, z: -1.38, rx: -.14 }, .05);
-  // The hoops of the roof, folded down behind, its canvas rolled about them.
-  solids.push(pipe([[-.76, .94, -1.1], [-.77, 1.06, -1.52], [-.7, 1.1, -1.66], [.7, 1.1, -1.66], [.77, 1.06, -1.52], [.76, .94, -1.1]], .02, deep, 4)); solids.push(put(sack(1.36, .17, 3, INK.canvasDark), 0, 1.12, -1.62));
-  // Spare wheel, can, spade.
-  const tyre = (): THREE.BufferGeometry => turned([[0, .05, INK.ironDark], [.06, .045, olive.getStyle()], [.13, .0, deep.getStyle()], [.2, .03, INK.rubber], [.24, .055, INK.rubber], [.33, .06, '#2b2a27'], [.36, .03, INK.rubber], [.36, -.09, '#2b2a27'], [.33, -.12, INK.rubber], [0, -.1, INK.rubber]], 18);
-
-  for (const s of [-1, 1]) for (const z of [F, B]) { const g = tyre(); if (s < 0) g.rotateY(Math.PI); solids.push(put(g, s * .72, H, z, z > 0 ? -.2 : 0)); }
-  solids.push(put(tyre(), -.34, .86, -1.79, Math.PI / 2)); kit.box(.3, .2, .08, INK.ironDark, { x: -.34, y: .86, z: -1.72 });
-  const can = { x: .42, y: .8, z: -1.79 }; kit.block(.35, .44, .16, .03, light, can, .04); for (const q of [-.1, .02, .14]) kit.box(.26, .03, .014, deep, { ...can, y: can.y + q, z: can.z - .084 }); for (const q of [-.09, 0, .09]) kit.box(.022, .05, .12, light, { x: can.x + q, y: 1.04, z: can.z }); kit.box(.21, .02, .13, light, { x: can.x, y: 1.065, z: can.z }); kit.box(.4, .05, .19, deep, { ...can, y: .72 });
-  solids.push(pipe([[.83, .86, -.55], [.83, .84, -1.3]], .017, INK.timberPale, 4)); kit.add(plate([[-1.3, .76], [-1.52, .77], [-1.58, .84], [-1.52, .91], [-1.3, .92]], .02), INK.iron, { x: .83 });
-  solids.push(kit.build());
-  const body = weather(join(solids), 61, .7, .65, .55, 1.3), more: THREE.BufferGeometry[] = [];
-  creeper([[-1.0, .02, 1.5], [-.9, .08, 1.36], [-.86, .4, 1.4], [-.87, .7, 1.25], [-.84, .97, 1.1], [-.6, 1.0, .95], [-.4, 1.06, .85]], .02, 13, 61, more, thin); creeper([[.98, .02, -1.5], [.89, .1, -1.36], [.86, .4, -1.3], [.86, .7, -1.2], [.84, .97, -1.0]], .018, 9, 62, more, thin, .14);
-  fallen([...Array.from({ length: 7 }, () => ({ p: v3(dice.range(-.45, .45), 1.045, dice.range(.6, 1.6)), n: v3(0, 1, .03).normalize() })), { p: v3(.4, .785, -.05), n: v3(0, 1, 0) }, { p: v3(-.3, .785, -.1), n: v3(0, 1, 0) }, { p: v3(.2, .84, -1.1), n: v3(0, 1, 0) }], 15, thin);
-  return grown({ geometry: join([body, ...more]), leaf: stir(thin, .02) });
-}
-
 // ----------------------------------------------------------------------------------------------------------- the bicycle
 /** 0: it leans on the stick that somebody put under its saddle. 1: it lies in the grass, one wheel up. */
 function bicycle(variant: number): GroveModel {
@@ -523,6 +474,5 @@ export const GROVE_VEHICLES: Record<string, GroveModelSpec> = {
   grovecar: { label: 'Old car, a wreck (dead, one lamp on)', variants: 2, size: [1.94, 1.86, 4.35], build: car },
   grovetrailer: { label: 'Farm trailer, one wheel off', variants: 1, size: [2.9, 1.5, 5.1], build: trailer },
   grovemoped: { label: 'Moped (on its stand, stripped)', variants: 2, size: [.75, 1.5, 2.2], build: moped },
-  grovejeep: { label: 'Open car, high on its wheels', variants: 1, size: [2.3, 1.86, 4.37], build: jeep },
   grovebicycle: { label: 'Bicycle (on its stick, lying)', variants: 2, size: [.85, 1.25, 2], build: bicycle },
 };

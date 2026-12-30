@@ -56,6 +56,6 @@ function foot(): GroveModel {
 
 export const GROVE_YARD: Record<string, GroveModelSpec> = {
   grovedoors: { label: 'Wall with four doorways', variants: 1, size: [15.4, 3.6, 1.2], build: doors },
-  grovelamp: { label: 'Big lamp over a gap', variants: 2, size: [3.1, 5, .5], build: v => { const { model, swinging, glass } = bigLamp(v), at = 4.75; return { geometry: join([model.geometry!, swinging.translate(0, at, 0)]), glow: glass.translate(0, at, 0) }; } },
+  grovebiglamp: { label: 'Big lamp over a gap', variants: 2, size: [3.1, 5, .5], build: v => { const { model, swinging, glass } = bigLamp(v), at = 4.75; return { geometry: join([model.geometry!, swinging.translate(0, at, 0)]), glow: glass.translate(0, at, 0) }; } },
   grovegiantfoot: { label: 'Foot of a felled giant', variants: 1, size: [5.6, 1.4, 5.6], build: foot },
 };

@@ -1455,6 +1455,8 @@ const RETIRED_GROVE_KINDS = new Set<string>([...FIRST_GROVE_KINDS,
   // The place lost its name the day after, and with it whatever had said where it was.
   'groveword', 'grovewashing', 'grovestools', 'grovetaxi', 'grovecyclo', 'grovelambro', 'grovepagoda', 'groveincense', 'grovealtar',
   'grovelotusjar', 'grovesampan', 'grovefootbridge', 'grovebaskets', 'grovehat', 'groverice', 'grovelotus', 'groveparachute',
+  // And the landing ground at its old end, which became the second half of the course.
+  'grovejeep', 'grovebird', 'groverotor', 'groveflarepot', 'grovemarker', 'groveplanking',
 ]);
 const RETIRED_ROOM_PICTURES = new Set<string>([
   'room-poster-coast', 'room-poster-canopy', 'room-poster-orbit',
