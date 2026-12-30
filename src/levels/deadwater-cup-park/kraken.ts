@@ -79,8 +79,8 @@ const PATCHES: readonly (readonly [at: XZ, columns: number, from: number, to: nu
 /** The dolphins' tank held clean water: sea-green, not raspberry. */
 const tank = (x: number, z: number): boolean => OVAL(x, z) < 1.2 && x < -46.4;
 
-/** Where the arms of the wheel and of Mrs Squid come up out of the pool, over its lip: there is no coping to grind there. */
-const ROOTS = [[-43.6, -29.8, 3.4], [26.4, -24.8, 2.4]] as const;
+/** Where the arms of the wheel, of Mrs Squid and of the castle come up out of the pool, over its lip: there is no coping to grind there. */
+const ROOTS = [[-43.6, -29.8, 3.4], [26.4, -24.8, 2.4], [52.3, 27.4, 2.6]] as const;
 /** THE DIVING BOARD at the tip of the shuffleboard's island: where it begins, where it ends over the pool, how wide it is and how high at its end. (Over the lip it is 1 m up: lower, a slow rider would go through it, on to
  * the lip.) */
 const BOARD = { x: 16.9, from: 41.6, to: 27.8, wide: 2.8, high: 1.5 };

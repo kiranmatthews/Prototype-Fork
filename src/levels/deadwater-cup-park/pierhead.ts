@@ -101,7 +101,7 @@ const check = (x: number, q: number, size = CHECK, turn = 0, up = .02, cut = -1)
 const inTrap = (x: number, q: number): boolean => TRAPS.some(([a, b, c, d]) => x > a && x < b && q < c && q > d);
 function deck(z: Zone): void {
   const holes = [HOLE, ...TRAPS.map(([a, b, c, d]) => box(a, d, b, c))];
-  z.ground('Head', 'deck', HEAD, holes, { spacing: 15, relief: head }); z.put('Head, under', 'timber-dark', flipped(ground(HEAD, holes, { spacing: 24, relief: head }), 1), FLAT);
+  z.ground('Head', 'deck', HEAD, holes, { spacing: 15, relief: head }); z.put('Head, under', 'timber-dark', flipped(ground(HEAD, holes, { spacing: 24, relief: head }), .26), { shadow: false }); // (it is felt, and close under the boards: or the camera stands inside the floor while he is in the bowl below)
   z.put('Head, edge', 'timber-dark', all([fringe(HEAD, 1, 'out'), fringe(HOLE, 1, 'in')]));
   z.put('Head, edge', 'timber-dark', all(holes.slice(1).map(c => fringe(c, 1, 'in'))), SEEN); // (whoever rides along a trap must not feel its rim)
   // THE DANCE FLOOR. Every second square burnt black; the others are of maple under so much varnish that they only went pale. Some have gone, some were never found again whole
@@ -170,9 +170,9 @@ function cellar(z: Zone): void {
     z.put('Cellar, fence', 'timber', all([...sides.map(([a, b, look, [i, k]]) => brick(plus(plus(a, look, -.15), [0, i, 0]), plus(plus(b, look, -.15), [0, k, 0]), .26, .2)),
           ...row(5, i => brick([C.lerp(w, e, i / 4), ys - .3, south + .2], [C.lerp(w, e, i / 4) + (dice(i) - .5) * .4, ys + .9 + dice(i), south + .2], .24))]), SEEN); }
   // the beams of the hall over it, and what holds it up
-  z.put('Under the hall', 'timber', all([...[-81.4, -89.6].map(q => beam([-15.4, h(q) - 1.25, q], [15.4, h(q) - 1.25, q], .5, .6, false)),
-        ...[-12, -3.4, 4.6, 13].map(x => beam([x, h(-80.4) - 1.7, -80.4], [x, h(-90.4) - 1.7, -90.4], .36, .5, false)),
-        ...[[-15.6, -81], [-15.6, -101], [15.8, -81], [15.8, -100.6], [2.4, -103.4]].map(([x, q]) => beam([x, SEA - 1.4, q], [x, h(q) - 1, q], .7, .7, false))]), SEEN);
+  z.put('Under the hall', 'timber', all([...[-81.4, -89.6].map(q => beam([-15.4, h(q) - .5, q], [15.4, h(q) - .5, q], .5, .6, false)),
+        ...[-12, -3.4, 4.6, 13].map(x => beam([x, h(-80.4) - .95, -80.4], [x, h(-90.4) - .95, -90.4], .36, .5, false)),
+        ...[[-15.6, -81], [-15.6, -101], [15.8, -81], [15.8, -100.6], [2.4, -103.4]].map(([x, q]) => beam([x, SEA - 1.4, q], [x, h(q) - .26, q], .7, .7, false))]), SEEN);
   // a piece of the floor hangs down into it: the way out
   const up = section(h(-104.8) + .05 - LOW, 6, 5, 21), foot = -104.9 + up.run, line = C.curve([[7.4, LOW - .04, foot + .6],
         ...row(12, (i): Point => { const q = up.at(up.length * i / 11); return [7.4, LOW + .02 + q.y, foot - q.x]; }), [7.4, h(-106) + .05, -106], [7.4, h(-106.8) - .03, -106.8]]);
@@ -322,7 +322,7 @@ function arch(z: Zone): void {
   z.repeat(spots, w => bulb(w, 'bulb'), [0, 0, 0]); z.repeat(dead, w => bulb(w, 'bulb-dead'), [0, 0, 0]);
   const rag = (x0: number, y0: number, x1: number, y1: number, q: number, longs: readonly number[]): void => { z.put('Curtain rods', 'iron', beam([x0, y0, q], [x1, y1, q], .14, .14), SEEN);
     longs.forEach((l, i) => { if (!l) return; const n = longs.length, a = C.lerp(x0, x1, (i + .02) / n), b = C.lerp(x0, x1, (i + .98) / n), y = C.lerp(y0, y1, (i + .5) / n), f = dice(i * 2.7 + l);
-        z.quad('Curtain', 'cloth-mustard', [[a + .06, y - l * (.84 + .16 * f), q], [b - .06 - .2 * f, y - l, q], [b, C.lerp(y0, y1, (i + .98) / n), q], [a, C.lerp(y0, y1, (i + .02) / n), q]]); }); };
+        z.quad('Curtain', 'cloth-green', [[a + .06, y - l * (.84 + .16 * f), q], [b - .06 - .2 * f, y - l, q], [b, C.lerp(y0, y1, (i + .98) / n), q], [a, C.lerp(y0, y1, (i + .02) / n), q]]); }); };
   rag(-18.2, 13.6, -9.6, 12.4, -81.2, [11.6, 12, 10.4, 11.2, 8.2, 9.4, 5.6]); rag(18.8, 12.8, 13.2, 11.4, -81.2, [11, 10.2, 7.4, 8.6]);
 }
 /** WHAT IS MISSING OF THE ARCH lies in the west, where the ninth arm threw it the first time it came down: its crown, with the shell in the middle, broken in two over the joists. One rolls over it. */
@@ -600,7 +600,7 @@ function dutchman(z: Zone): void {
           ...row(8, i => cord([at(across(i / 8), .1), at(across(Math.min(1, (i + 1.5) / 8)), 1)], .03)), ...row(8, i => cord([at(across((i + 1) / 8), .1), at(across(Math.max(0, (i - .5) / 8)), 1)], .03))]), FLAT);
     z.put('Net rope', 'loose', cord(xs.map(x => at(x, 1)), .08), SEEN); z.put('Net posts', 'timber', all([12, 24].map(x => { const p = at(x, 1), q = at(x, 0, .42); return beam([q[0], q[1] - 1, q[2]], [p[0], p[1] + .4, p[2] + .14], .24, .24); })), SEEN); }
   // (whoever comes through the wash a little to the weather side of her bow is brought in by a wing of ply)
-  { const wing = [[38.7, 7.9], [40.6, 6.5], [42.8, 5.7]].map(([x, u]) => [0, 1].map(k => [x, k ? told(BOWS, Math.max(39.4, x)) - .1 : wash - .4, mid - u - k * .3] as Point)); sheet(z, 'Wing', 'ply', wing, 1, { rock: true });
+  { const wing = [[38.7, 7.9], [40.6, 6.5], [42.2, 6.05]].map(([x, u]) => [0, 1].map(k => [x, k ? told(BOWS, Math.max(39.4, x)) - .1 : wash - .4, mid - u - k * .3] as Point)); sheet(z, 'Wing', 'ply', wing, 1, { rock: true });
     sheet(z, 'Wing, back', 'new', wing.map(c => c.map(p => [p[0], p[1], p[2] - .06] as Point)), -1, SEEN); }
   const n = 15, prof = row(n + 1, i => { const q = DROP.at(DROP.length * (1 - i / n)); return [FLOOR - q.x, wash + q.y] as XY; });
   sheet(z, 'The drop', 'ply', [...prof, [LIFT, wash] as XY].map(([x, y]) => [[x, y, north], [x, y, south]] as Point[]), -1, { rock: true });

@@ -180,7 +180,8 @@ function exit(z: Zone): void {
   // what carries it: plumb posts, heavy and few, all of one length (they go on into the ground), beams from one to the next and struts out of them, higher than anybody jumps. Two of them are the gate to the wheel.
   // (The way home rests on the last landing's two front ones, by a long strut from each)
   const N = north + .32, B = BOARD - .75, T = south + .5, L = LIP2 + .5, E = 25.5, [W2, E2] = [37, 52.7], [W3, E3] = [38.6, 50.2];
-  z.repeat([[E, Y1 - .4, N], [E, CREST - .5, B], [W2, Y2 - .4, T], [E2, Y2 - .4, T], [W3, Y2 - .4, L], [E3, Y2 - .4, L]].map(([x, y, q]): Stand => [x, y, q, 180]), (w, [x, y, q]) => beams(w, 'Exit posts', 'timber-green', [[[x, y, q], [x, y - 24.4, q], .66]]));
+  const posts = (places: readonly (readonly [number, number, number])[], thick: number): void => z.repeat(places.map(([x, y, q]): Stand => [x, y, q, 180]), (w, [x, y, q]) => beams(w, 'Exit posts', 'timber-green', [[[x, y, q], [x, y - 24.4, q], thick]]));
+  posts([[W2, Y2 - .4, T], [E2, Y2 - .4, T], [W3, Y2 - .4, L], [E3, Y2 - .4, L]], .66); posts([[E, Y1 - .4, N], [E, CREST - .5, B]], .34); // (the two beside the wheel are thin: he who goes up in it is seen past them)
   const struts = (x0: number, x1: number, q: number, y: number): Bar[] => [[[x0, y, q], [x1, y, q], .42, .7], [[x0, y - 4.6, q], [x0 + 4.4, y - .2, q], .32, .36], [[x1, y - 4.6, q], [x1 - 4.4, y - .2, q], .32, .36]];
   beams(z, 'Exit bars', 'timber-green', [
     ...struts(W2, E2, T, Y2 - .85), ...struts(W3, E3, L, Y2 - .85), [[W3, Y2 - 1.4, LIP2 - .3], [37.8, 22.2, 86.2], .4, .44], [[E3, Y2 - 1.4, LIP2 - .3], [49.8, 21.4, 82], .4, .44], [[E, Y1 - .85, N], [E, Y1 - .85, B], .42, .7], [[HALF, CREST - .85, B], [E, CREST - .85, B], .42, .7],
@@ -472,7 +473,7 @@ function slot(site: Site, z: Zone): void {
       v => nailedBoards(v, name, [x - 3.3, 0, Q], [x + 3.3, 0, Q], 3, { paints: ['loose', 'loose-pale', paint, 'loose-dark'], wide: .62, gap: .13, seed })));
   z.repeat([-79.9, -73, -66, -59.4, -52.7, -41.4, -34.6, -27.8, -21.3, -14.3, -7.3, 7.3, 14.8, 22, 29.9, 37.1].map((x, i): Stand => [x, 0, Q - .3, 180 + (i % 3 - 1) * 5]),
     (w, [x, y, q]) => beams(w, 'Hoarding posts', 'timber-pale', [[[x, y - .3, q], [x + .06, 3.35, q - .05], .26, .22], [[x, 2.3, q - .1], [x, .05, q - 1.5], .16, .18]], true));
-  z.wreck('No really', { does: 'smashes', speed: 6 }, v => {
+  z.wreck('No really', { does: 'smashes', speed: 10 }, v => {
     nailedBoards(v, 'No really', [-21.1, 0, Q], [-14.5, 0, Q], 3, { paints: ['loose', 'loose-pale'], wide: .66, gap: .1, crooked: .7, seed: 21 });
     written(v, 'No really, letters', 'spray-red', 'NO REALLY', .95, (u, w) => [-17.8 + u, 1.2 + w - u * .02, Q + .24]);
   });
@@ -484,7 +485,7 @@ function slot(site: Site, z: Zone): void {
     z.rail(C.curve(!bent ? [[x, 1.8, q - 2], [x, 1.8, q + 5.9]] : bent === 2 ? [[x, .34, q - 2], [x, 1.8, q + 1.7], [x, 1.8, q + 2.2], [x, .34, q + 6]] : south ? [[x, 1.8, q - 2], [x, 1.8, q + 1.3], [x, .34, q + 6]] : [[x, .34, q - 2], [x, 1.8, q + 2.6], [x, 1.8, q + 5.9]]), { bare: true, name: `${name} railing` });
     for (const [a, b] of bent === 2 ? [[q + 1.9, q + 6.2], [q + 2, q - 2.2]] : bent ? [south ? [q + 1.4, q + 6.2] : [q + 2.5, q - 2.2]] : []) { const m = C.lerp(a, b, .55); z.put('Bent railing', 'white', [tube(C.curve([[x, 1.71, a], [x, .2, b]]), .095, 5), tube(C.curve([[x - .05, .62, a], [x - .1, .08, C.lerp(a, b, .72)]]), .06, 4)], SEEN); beams(z, 'Bent railing, post', 'wheel-green', [[[x, -.1, m], [x + .1, .98, m + (a - b) * .05], .2, .28]]); }
   }
-  z.wreck('Keep out', { does: 'smashes', speed: 6 }, v => {
+  z.wreck('Keep out', { does: 'smashes', speed: 10 }, v => {
     nailedBoards(v, 'Keep out', [15.1, 0, Q], [21.7, 0, Q], 3, { paints: ['loose-pale', 'loose'], wide: .7, gap: .06, crooked: .6, seed: 3 });
     written(v, 'Keep out, letters', 'spray-red', 'KEEP OUT', 1.2, (u, w) => [18.4 + u, 1 + w, Q + .24]);
   });

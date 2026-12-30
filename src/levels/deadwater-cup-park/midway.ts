@@ -175,9 +175,9 @@ const CROSS = before(0, HOUSE.heart - .5),
 /** The house from the street, door and chimney and all: no line of it is quite upright. */
 const DOOR = { half: 1.55, high: 3.6 } as const, WALLS: readonly XY[] = [[-5.8, 0], [-DOOR.half, 0], [-DOOR.half, DOOR.high], [DOOR.half, DOOR.high], [DOOR.half, 0], [5.8, 0], [5.72, 8.5], [6.4, 7.98], [6.62, 8.42],
   [4.02, 10.5], [4.14, 13.1], [2.94, 13.2], [2.84, 11.44], [-.4, 14.02], [-6.72, 9.5], [-6.5, 9.06], [-5.88, 9.44]];
-/** HOW IT FALLS. It leans over the street already. Whoever comes down the Exit sets it off from the landing up there, or on the first flight already: so he sees it come down before he is there, and rides over it. (Set off in the
+/** HOW IT FALLS. It leans over the street already. Whoever comes down the Exit sets it off as he comes to the landing up there: so he sees it lean over and come down before he is there, and rides over it. (Set off in the
  * street it fell behind him.) Whoever comes from the bridge has it over his head: at a push he is through; on foot or slower the cross is for him. */
-const FALL = { stands: 84, zone: [32.75, 10.5, 73, 37.5, 23, 52] as [number, number, number, number, number, number], hold: .3, seconds: 1.4 } as const;
+const FALL = { stands: 84, zone: [40.75, 10.5, 74.5, 21.5, 23, 49] as [number, number, number, number, number, number], hold: .3, seconds: 1.4 } as const;
 function house(z: Zone): void {
   const { thick, at } = HOUSE, lying: Move = { turn: [90, YAW, 0], at: [at[0], .02, at[1]] };
   z.wreck('The house', { does: 'topples', pivot: [at[0], .02 + thick, at[1]], from: { turn: -FALL.stands, axis: [HU[0], 0, HU[1]], move: [0, -thick, 0] }, zone: FALL.zone, hold: FALL.hold, seconds: FALL.seconds,

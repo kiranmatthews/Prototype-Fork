@@ -264,7 +264,7 @@ export const KIOSK: Prop = z => {
   put(' frame', 'white-trim', block([1.9, 1.3, .5]), { at: [0, 1.12, 1.42] }); put(' hatch', 'night', sheet([[-.78, 1.26, 1.7], [.78, 1.26, 1.7], [.78, 2.28, 1.7], [-.78, 2.28, 1.7]]));
   put(' sill', 'red', [moved(block([2.1, .12, .62], { closed: true }), { at: [0, 1.12, 1.9] }), moved(block([1.8, .1, 1.05], { closed: true }), { turn: [-20, 0, 3], at: [0, 2.56, 2.14] })]);
   put(' prop', 'timber-pale', beam([.7, 1.22, 2.05], [.78, 2.66, 2.36], .09, .09, false));
-  felt(z, 'Kiosk', 'timber', round([[1.6, 0], [1.75, 3], [0, 4.6]], 7), moved(block([2.1, 1.24, .9]), { at: [0, 0, 1.75] }));
+  felt(z, 'Kiosk', 'timber', round([[1.7, 0], [1.7, 3], [0, 4.6]], 7), moved(block([2.1, 1.24, .9]), { at: [0, 0, 1.75] })); // (upright: where it leant outwards one could hop in over its counter)
 };
 
 /** A giant ice cream cone (2.4 x 2.1 x 4.5 m), a sign for whoever sold them, stuck in a bucket of sand and not quite upright. It stops a rider. */

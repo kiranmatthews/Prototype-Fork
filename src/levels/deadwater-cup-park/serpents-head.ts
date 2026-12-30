@@ -87,6 +87,7 @@ export function serpentsHead(z: Zone): void {
   bar([-9.6, top + 1.4, BACK + .16], [9.6, top + 1.4, BACK + .16], .46); bar([-7.6, M + 17.2, BACK + .14], [7.6, M + 17.2, BACK + .14], .4); for (const x of [-6.8, -2.3, 2.3, 6.8]) bar([x, top - .2, BACK + .36], [x * .86, M + 19.6 - Math.abs(x) * .34, BACK + .36], .34); for (const e of [-1, 1]) bar([e * 6.4, top + 1.6, BACK + .6], [e * 2.6, M + 17, BACK + .6], .26);
   // ---- THE ARM: up out of its gully beside the hill (with a knee, so that whoever comes down the witch, over the counter and through the gully rides under it), over the serpent's nose behind the nostrils, down the other side, and its tip curls up in front
   const fine = space([[33.3, -3.6, 45.8], [33.4, 1.7, 48.4], [33.5, 6.6, 52.6], [33.4, 10.8, 58.4], [32.5, 17, 68], [27.6, 28, 79], [17.6, 36.4, 85.4], [6.4, M + 16.5, 88.2], [-4, M + 16.3, 88.1], [-10.6, M + 12.8, 86.2], [-13.6, M + 8.2, 83], [-13.8, M + 4.2, 80.4], [-11.2, M + 2.6, 79], [-8.9, M + 4.4, 79], [-9.5, M + 6.3, 79.2], [-11, M + 6.3, 79.4]], .8), arm = C.curve(fine.points.filter((_, i, all) => i > all.length * .84 || i % (i > all.length * .72 ? 2 : 5) === 0)); // (its tip curls tightly, the rest of it is one long bend)
+  // (nobody is stopped by it: it grows out of the side of the gully to which whoever holds X is carried in the bend)
   tentacle(z, 'Start arm', arm, { thick: 2.55, tip: .36, taper: .95, sides: 9, suckers: 1.75, holds: (_, t) => t < .5 ? [0, 8, 92] : t < .8 ? [0, M + 12, 96] : [-11, M + 4.6, 79.6] });
 }
 

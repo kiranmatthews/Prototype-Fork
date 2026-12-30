@@ -37,13 +37,14 @@ export interface TentacleOptions {
   suckers?: number | false;
   skin?: string; belly?: string; ring?: string; sides?: number;
   /** One runs into it, or rides on it: an unseen body along it. */
-  felt?: boolean;
+  /** So many metres of it from its root stop a rider: an upright block round its foot. (A tube he gets into: under its belly, or in the air through its side.) */
+  foot?: number;
   /** Its back is ground on where it lies no steeper than this (degrees). */
   ridge?: number;
 }
 /** AN ARM OF PLASTER along a line in space, thick at its root, pale on the side it holds with, two rows of suckers there. */
 export function tentacle(z: Zone, name: string, along: Curve | readonly XYZ[], o: TentacleOptions): Curve {
-  const { thick, tip = thick * .14, taper = 1.1, holds, suckers = 1.15, skin = 'kraken', belly = 'kraken-pale', ring = 'sucker-ring', sides = 10, felt = false, ridge } = o, line = 'points' in along ? along : space(along, Math.max(.6, thick * .55)), p = line.points, at = [0]; for (let i = 1; i < p.length; i++) at.push(at[i - 1] + Math.hypot(...minus(p[i], p[i - 1])));
+  const { thick, tip = thick * .14, taper = 1.1, holds, suckers = 1.15, skin = 'kraken', belly = 'kraken-pale', ring = 'sucker-ring', sides = 10, foot = 0, ridge } = o, line = 'points' in along ? along : space(along, Math.max(.6, thick * .55)), p = line.points, at = [0]; for (let i = 1; i < p.length; i++) at.push(at[i - 1] + Math.hypot(...minus(p[i], p[i - 1])));
   const total = at[at.length - 1], R = (t: number): number => C.lerp(thick, tip, t ** taper), way = (i: number): [number, number, number] => unit(minus(p[Math.min(p.length - 1, i + 1)], p[Math.max(0, i - 1)]));
   const inner = (q: Point, t: number, d: XYZ): [number, number, number] => { const h = minus(typeof holds === 'function' ? holds(q, t) : holds, q); return unit(plus(h, d, -dot(h, d))); };
   z.put(name, skin, tube(line, (_t, _q, i) => R(at[i] / total), sides), SEEN);
@@ -58,7 +59,8 @@ export function tentacle(z: Zone, name: string, along: Curve | readonly XYZ[], o
     }
     z.put(`${name}, suckers`, belly, rims, SEEN); z.put(`${name}, suckers`, ring, cups, { ...SEEN, shadow: false });
   }
-  if (felt) z.put(`${name}, felt`, skin, tube(line, (_t, _q, i) => R(at[i] / total) * .98, 8), { ...FELT, rock: true });
+  if (foot) { const run = p.filter((_, i) => i < 2 || at[i - 1] < foot), side = (e: number): Point[] => run.map((q, i) => { const d = way(i), l = Math.hypot(d[0], d[2]) || 1, r = R(at[i] / total) * .84; return [q[0] - d[2] / l * r * e, q[1] + r, q[2] + d[0] / l * r * e]; });
+    z.block(`${name}, felt`, { top: skin, side: skin }, { closed: true, points: [...side(1), ...side(-1).reverse()] }, p[0][1] - 1.6, FELT); }
   if (ridge !== undefined) { let run: Point[] = []; const end = (): void => { if (run.length > 2) z.rail(C.curve(run), { bare: true, name: `${name}, ridge ${run[0][0].toFixed(0)}` }); run = []; }; p.forEach((q, i) => { const d = way(i), t = at[i] / total; if (Math.abs(d[1]) < Math.sin(ridge * RAD) && R(t) > .25) run.push([q[0], q[1] + R(t) / Math.sqrt(Math.max(.2, 1 - d[1] * d[1])), q[2]]); else end(); }); end(); }
   return line;
 }

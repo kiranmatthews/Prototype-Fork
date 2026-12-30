@@ -659,7 +659,7 @@ function arm(z: Zone): void {
   const t = SOUTH, on = (q: number, y: number, r: number): Point => { const p = about([t[0], y, t[2]], r, q, q, 1)[0]; return [p[0], y, p[2]]; };
   tentacle(z, 'Arm of the castle', space([[49.6, -2.6, 25.2], [51.6, .2, 26.9], [54.4, 1.9, 28.2], [57.6, .9, 28], [61, -.9, 26.4], [64.6, -1.1, 24.6], on(36, .3, 6.1), on(8, 2, 6),
         on(-24, 3.7, 5.8), on(-56, 5.4, 5.7), on(-84, 7.3, 5.4), on(-98, 9.3, 4.6), on(-104, 10.6, 4)], 1.7),
-      { thick: 1.9, tip: 1.26, taper: .8, sides: 9, suckers: 1.4, holds: (p, k) => k < .16 ? [p[0] + .3, p[1] - .4, p[2] + 1] : k < .42 ? [p[0], p[1] + .4, p[2] - 1] : [t[0], p[1] + .3, t[2]] });
+      { thick: 1.9, tip: 1.26, taper: .8, sides: 9, suckers: 1.4, foot: 10, holds: (p, k) => k < .16 ? [p[0] + .3, p[1] - .4, p[2] + 1] : k < .42 ? [p[0], p[1] + .4, p[2] - 1] : [t[0], p[1] + .3, t[2]] });
 }
 
 /** What stands about it: the gate of its grounds, who may go in, its beard, and what fell out of its head. */
