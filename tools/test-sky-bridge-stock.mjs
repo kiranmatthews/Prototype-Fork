@@ -17,7 +17,7 @@ try {
   assert.deepEqual(builtin.data.components.filter(c => c.t === 'gate').map(c => c.p), [[0,0,-1459]]);
   assert.deepEqual(builtin.data.components.filter(c => c.kind === 'nitrobang').map(c => c.p), [[-3.2,0,-1452.8]]);
   assert.equal(builtin.data.components.filter(c => c.t === 'checkpoint').length, 20);
-  // Reconstruct the last published course without another copy of its meshes.
+  // Reconstruct the original course without another copy of its meshes.
   // Even the order of the original 479 components matters to saved editor IDs.
   const old = structuredClone(builtin.data);
   old.groups.length = 12;
@@ -26,7 +26,10 @@ try {
   old.components.find(c => c.t === 'gate').p[2] = -483;
   old.components.find(c => c.kind === 'nitrobang').p[2] = -476.8;
   assert.equal(edgeGrindingFingerprint(old), '252974:da49ed67:1e967903', 'the entire original 488 m must survive');
-  assert.equal(builtin.data.components.length, 3 * old.components.length);
+  const length = data => data.spawn[2] - data.components.find(c => c.t === 'gate').p[2];
+  assert.equal(length(builtin.data), 3 * length(old));
+  assert.ok(builtin.data.components.some(c => c.strapped));
+  assert.equal(builtin.data.components.filter(c => c.t === 'spinbridge').length, 0);
   for (const file of ['sky-bridge-legacy.json', 'sky-bridge-placement-legacy.json',
     'sky-bridge-cloud-v1.json.gz', 'sky-bridge-construction-v1.json.gz', 'sky-bridge-before-cloud-extension.json.gz', 'sky-bridge-before-crate-refresh.json.gz', '488m']) {
     const bytes = file === '488m' ? null : await readFile(new URL('./fixtures/' + file, import.meta.url));

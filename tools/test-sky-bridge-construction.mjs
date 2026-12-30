@@ -54,7 +54,7 @@ await withBlockworksRuntime(async r=>{
   ray.set(new THREE.Vector3(x,e.baseY+3,z),down);const hit=ray.intersectObjects(l.groundMeshes,false)[0];
   assert.ok(hit&&Math.abs(hit.point.y-e.baseY)<.1,'enemy patrol has unsupported feet');
  }
- assert.equal(l.crates.filter(c=>c.tnt).length,4);assert.equal(l.crates.filter(c=>c.nitro).length,8);
+ assert.equal(l.crates.filter(c=>c.tnt).length,7);assert.equal(l.crates.filter(c=>c.nitro).length,8);
  const templeWalls=source.components.filter(c=>c.t==='wall'&&c.invisible).map(c=>new THREE.Box3().setFromCenterAndSize(
   new THREE.Vector3(c.p[0],c.p[1]+c.s[1]/2,c.p[2]),new THREE.Vector3(...c.s)));
  for(const crate of l.crates)for(const wall of templeWalls)
@@ -66,7 +66,7 @@ await withBlockworksRuntime(async r=>{
 
  for(const cp of l.checkpoints)for(const c of l.crates.filter(c=>c.tnt||c.nitro))
   assert.ok(cp.spawnPos.distanceTo(c.mesh.position)>4.7,'an explosive crowds checkpoint recovery');
- reports.push({name:'construction',pass:true,boards:boards.length,plankCount,aged,frozen,ropeSpans:l.ropes.length,deepShafts:35,enemies:12,tnt:4,nitro:8});
+ reports.push({name:'construction',pass:true,boards:boards.length,plankCount,aged,frozen,ropeSpans:l.ropes.length,deepShafts:35,enemies:12,tnt:7,nitro:8});
 
  // The high road also works from rest, without breaking the approach stack.
  const {p}=r;
@@ -91,18 +91,21 @@ await withBlockworksRuntime(async r=>{
  assert.equal(stack.filter(c=>c.alive).length,6);
  reports.push({name:'stairway-rail',pass:true,grindFrames});
 
- // The first upright timber is taught by an ordinary checkpoint spin.
- // Tap once on the run, release immediately and walk to the opposite bank.
- start(0,.1,-721);
- const firstLeaf=l.spinBridges[0];
- assert.equal(firstLeaf.state,'closed');
- assert.ok(l.spinBridges.every(b=>b.component.dkind==='trialsv2plank'));
- r.until(()=>p.pos.z<-728.5,{moveY:1},{maxFrames:120,label:'approach the drawbridge checkpoint'});
- r.tick({moveY:1,spinHeld:true});
- r.until(()=>p.pos.z<-747,{moveY:1},{maxFrames:240,label:'one spin for the checkpoint and first drawbridge'});
- assert.equal(l.activeCheckpoint?.spawnPos.z,-730);
- assert.ok(firstLeaf.deployed&&p.grounded&&p.totalDeaths===0);
- reports.push({name:'checkpoint-drawbridge',pass:true});
+ start(0,.1,-714.4);
+ foundry(r);
+
+ // The breaking hit extends past the near edge of the lid. An early
+ // dive that shatters it should still rebound and reach the runout.
+ start(0,.1,-753);
+ const forward={moveY:1};
+ r.until(()=>p.pos.z<-758.85,forward,{maxFrames:110,label:'run to the seal'});
+ r.stepFor(6,{...forward,jumpHeld:true});
+ r.until(()=>p.pos.z<-762.7,forward,{maxFrames:40,label:'approach the near lip'});
+ r.stepFor(3,{...forward,grabHeld:true});
+ r.until(()=>p.vVel>15,forward,{maxFrames:45,label:'catch an early slam'});
+ assert.equal(p.cratesBroken,9);
+ r.until(()=>p.grounded&&p.pos.z<-773.8,forward,{maxFrames:110,label:'land the short rebound'});
+ reports.push({name:'early-slam',pass:true});
 
  start(0,.1,-1445);
  const end=l.crates.filter(c=>c.nitroBang);
@@ -124,6 +127,60 @@ await withBlockworksRuntime(async r=>{
   console.log('PASS',reports.at(-1).name);
  }
 },options);
+
+// Chain the checkpoint, spring and high switch with a single jump.
+// Neither main-route switch should unlock the side cargo.
+function foundry(r){
+ const {l,p}=r,pilot=createSkyBridgePilot(r.sourceModule);
+ const advance=(goal,label)=>r.until(goal,()=>pilot.sample(p,l),{maxFrames:360,label});
+ const circuit=id=>l.crates.filter(c=>c.groupIds?.includes(id));
+ const bell=circuit(28).find(c=>c.bang),blast=circuit(29).find(c=>c.bang);
+ const pending=id=>circuit(id).filter(c=>c.pending).length;
+ const fuse=l.crates.filter(c=>c.tnt&&c.mesh.position.z<-780&&c.mesh.position.z>-788);
+ const unopened=()=>{
+  assert.equal(pending(28),18);assert.equal(pending(29),18);assert.equal(pending(26),9);
+  assert.ok(!bell.bangUsed&&!blast.bangUsed);
+  assert.equal(l.strappedCrates.filter(c=>c.alive).length,9);
+  assert.equal(fuse.filter(c=>c.alive&&c.fuse===undefined).length,3);
+ };
+ assert.equal(l.spinBridges.length,0);
+ r.until(()=>p.grounded,{}, {maxFrames:30,label:'settle on the approach'});
+ const run={moveY:1};
+ r.until(()=>p.pos.z<-715.65,run,{maxFrames:60,label:'line up on the checkpoint'});
+ r.stepFor(6,{...run,jumpHeld:true});
+ r.until(()=>!!l.activeCheckpoint,run,{maxFrames:60,label:'stomp the foundry checkpoint'});
+ assert.equal(l.activeCheckpoint.spawnPos.z,-721);unopened();
+ r.until(()=>p.vVel>15,run,{maxFrames:60,label:'drop onto the first spring'});
+ r.until(()=>bell.bangUsed,run,{maxFrames:60,label:'spring onto the bell'});
+ assert.ok(p.pos.y>4.5&&p.vVel>0);assert.equal(pending(28),0);assert.equal(pending(29),18);
+ for(const z of [-738,-743])advance(()=>p.grounded&&Math.abs(p.pos.z-z)<2,'step on the revealed steel');
+ advance(()=>p.slamActive,'dive onto the seal');
+ advance(()=>!p.slamActive&&p.vVel>14,'spring out of the broken seal');
+ assert.ok(l.strappedCrates.every(c=>!c.alive));assert.equal(p.cratesBroken,10);
+ advance(()=>fuse[0].fuse>2.5,'stomp the first TNT');
+ assert.ok(fuse.slice(1).every(c=>c.fuse===undefined));
+ for(const box of fuse){
+  advance(()=>!box.alive,'follow the fuse');
+  assert.ok(p.grounded&&r.distanceTo(box.mesh.position)>4);
+  assert.equal(pending(29),18);
+ }
+ advance(()=>blast.bangUsed,'blast the remote switch');
+ assert.equal(pending(29),0);assert.equal(pending(26),9);
+ advance(()=>p.vVel>14&&p.pos.z<-790,'touch the revealed arrows');
+ advance(()=>p.grounded&&p.pos.y>1.9,'land on the high catch');
+ advance(()=>p.grounded&&p.pos.z<-802,'reach the far bank');
+ assert.equal(p.cratesBroken,13);assert.equal(p.totalDeaths,0);
+ assert.ok(!r.trace.some(f=>f.input.spinHeld));
+
+ // Deliberately fall before the next bank. All three puzzles must reset
+ // together, including the used switches and the hidden launch pad.
+ r.until(()=>p.pos.x>5.5,{moveX:1},{maxFrames:160,label:'leave the far bank'});
+ r.charge(5,{moveX:1});r.releaseJump({moveX:1});
+ r.until(()=>p.state==='dead',{moveX:1},{maxFrames:240,allowDeath:true,label:'fall past the foundry'});
+ r.until(()=>p.grounded&&p.state==='ride',{}, {maxFrames:360,allowDeath:true,label:'foundry respawn'});
+ assert.equal(p.totalDeaths,1);assert.ok(Math.abs(p.pos.z+721)<2);unopened();
+ reports.push({name:'foundry',pass:true,seal:9,tnt:3,respawn:p.pos.z});
+}
 
 // Climb the side clouds, charge on the first balcony, grind to its partner
 // and brake in time to take the two steps back to the main checkpoint.

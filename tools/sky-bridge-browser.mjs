@@ -35,7 +35,7 @@ try{
       decks:skins.length,rotten:skins.filter(s=>s.rotten).length,frozen:skins.filter(s=>s.frozen).length,
       enemies:l.enemies.length,tnt:l.crates.filter(c=>c.tnt).length,nitro:l.crates.filter(c=>c.nitro).length};
   });
-  assert.deepEqual({...report.construction,components:undefined},{postSockets:72,components:undefined,bearers:54,decks:47,rotten:25,frozen:8,enemies:12,tnt:4,nitro:8},'new construction release must be loaded');
+  assert.deepEqual({...report.construction,components:undefined},{postSockets:72,components:undefined,bearers:54,decks:47,rotten:25,frozen:8,enemies:12,tnt:7,nitro:8},'new construction release must be loaded');
 
   // Preserve the original bridge chapter regression; sky-bridge-clouds-browser
   // owns the complete course and finish-gate run.

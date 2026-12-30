@@ -1,5 +1,6 @@
 import type { CustomComponent } from '../level';
 import { FROZEN_BOARD_GLAZE } from '../carlisleTimber';
+import { CRATE_SIZE, LEGACY_CRATE_SIZE } from '../crateDimensions';
 
 export interface SkyIsland {
   name:string; group:number; z:number; d:number; w:number; arch:boolean; x?:number; y?:number;
@@ -16,15 +17,16 @@ interface BridgeKit {
 
 export const SKY_HEIGHTS_GROUPS = [
   {id:13,nm:'X · Thaw line'}, {id:14,nm:'XI · The cloud stair'},
-  {id:15,nm:'XII · Weavers’ crossing'}, {id:16,nm:'XIII · Three drawbridges'},
+  {id:15,nm:'XII · Weavers’ crossing'}, {id:16,nm:'XIII · The sky foundry'},
   {id:17,nm:'XIV · The wandering stones'}, {id:18,nm:'XV · The bell tower'},
   {id:19,nm:'XVI · East wind'}, {id:20,nm:'XVII · Sunward flight'},
   {id:21,nm:'XVIII · The divided sky'}, {id:22,nm:'XIX · Meltwater'},
   {id:23,nm:'XX · The swallow’s turn'}, {id:24,nm:'XXI · Falling causeway'},
   {id:25,nm:'XXII · Daybreak'},
-  // Group membership alone wires a crate to a switch. Keep the other
-  // deliveries on these landings independent of the two locks.
+  // A switch powers every crate in its group. Keep the foundry's two
+  // circuits independent of one another and of both optional caches.
   {id:26,nm:'Lock keeper’s switch and cargo'}, {id:27,nm:'Meltwater switch and cargo'},
+  {id:28,nm:'Bell and stepping stones'}, {id:29,nm:'Fuse and launch pad'},
 ];
 
 export const SKY_HEIGHTS_FLIGHTS = [
@@ -126,27 +128,61 @@ export function extendSkyBridge({add,island,suspension}:BridgeKit){
   guard(15,'Spin-only patrol guarding the east loom','spiker',3.9,-683,.95,2.3);
   cache(15,'Shuttle island · west edge',-5.6,-683,[3,2,1]);
   cache(15,'Shuttle island · beyond the patrol',5.8,-683,[3,2]);
-  landing(15,'Drawbridge approach',-723,18,15);
-  cache(15,'Hinge supplies',-4.5,-724,[4,2]);
-  cache(15,'Cross the gallery',4.5,-724,[3,3]);
+  landing(15,'Foundry approach',-724,20,15);
 
-  // First leaf latches. The next two fold, each with a clear bank to come
-  // back to. The switch and its ghost stack face each other on a fixed court.
-  // Spinning through the checkpoint on the approach also lowers the first
-  // leaf. The other two use the same fitted planks and show countdown lamps.
-  checkpoint(16,-730);
-  for(const [x,z,len,hold] of [[0,-732,14,0],[-1.9,-760,14,4.6],[1.9,-788,13,3.8]]){
-    add({t:'spinbridge',p:[x,0,z],yaw:90,s:[len,.42,4.6],tex:'wood',dkind:'trialsv2plank',color:'#d7a771',
-      cycle:.45,...(hold?{hold}:{}),grp:16,nm:hold?'Spring drawbridge':'Latching drawbridge'});
-    trail(16,'Spin the hinge and cross',x,[z+(hold?2:9),z-3,z-8,z-12]);
+  // Ring the bell. A running bounce reaches the high switch, and its own
+  // kick sends the rider onto the first set of newly solid steel lids.
+  // Both the arrow and bell are above the court so a miss is recoverable.
+  checkpoint(16,-721);
+  add({t:'crate',kind:'metalbounce',p:[0,0,-727],grp:16,nm:'Bell spring'});
+  add({t:'crate',kind:'bang',p:[0,3.4,-732.15],grp:28,nm:'Foundry bell'});
+  fruit(16,0,1.2,-727,'Spring to the bell');
+  fruit(16,0,4.6,-730.5,'Ring the bell from above');
+  const pitch=LEGACY_CRATE_SIZE;
+  for(const [x,y,z] of [[-1.1,1.3,-738.5],[1.1,.55,-743]]){
+    for(const i of [-1,0,1])for(const j of [-1,0,1])
+      add({t:'crate',kind:'metal',p:[x+i*pitch,y-CRATE_SIZE,z+j*pitch],outline:true,grp:28,nm:'Bell stepping stones'});
+    fruit(16,x,y,z,'Step across the steel');
   }
   landing(16,'Lock keeper’s court',-753,14);
   reveal(26,'Unlock the opposite cargo',-3.4,-750);
   cache(26,'Lock keeper’s cargo',3.3,-755,[4,3,2],'outline');
-  landing(16,'Return spring court',-781,14);
-  guard(16,'Aerial crossing between the hinges','airlane',0,-781,2.7,2.25);
-  cache(16,'Left hinge store',-3.6,-782,[3,2]);
-  cache(16,'Right hinge store',3.5,-779,[3,2,1]);
+
+  // Break the seal. The spring bed extends one row past each lip of the
+  // strapped sheet. An early slam still catches an arrow, and the longer
+  // steel landing receives that shorter flight flush with the far bank.
+  for(const i of [-1,0,1]){
+    const x=i*pitch;
+    for(const j of [-2,-1,0,1,2]){
+      const z=-766+j*pitch;
+      add({t:'crate',kind:'metalbounce',p:[x,-CRATE_SIZE,z],grp:16,nm:'Press springs'});
+      if(Math.abs(j)<=1)
+        add({t:'crate',kind:'wood',strapped:true,p:[x,pitch-CRATE_SIZE,z],grp:16,nm:'Breakaway seal'});
+    }
+    for(const j of [-1.5,-.5,.5,1.5])
+      add({t:'crate',kind:'metal',p:[x,-CRATE_SIZE,-774+2*CRATE_SIZE+j*pitch],grp:16,nm:'Press runout'});
+  }
+  for(const [y,z] of [[0,-759],[1.2,-766],[3.2,-769.5],[1.6,-773]])
+    fruit(16,0,y,z,'Slam the seal and ride the springs');
+
+  // Light the fuse. Stomp the near end and retreat into the clear centre
+  // of the yard. The blast bends left, trips the outboard switch and
+  // reveals a bank of arrows aimed at the high steel catch on the right.
+  landing(16,'Fuse yard',-781,14);
+  guard(16,'Lookout above the west stores','airlane',-3.5,-777,1.25,2.25);
+  cache(16,'West powder store',-4.5,-781,[3,2]);
+  cache(16,'East powder store',4.5,-778.5,[3,2,1]);
+  for(const [x,z] of [[1.4,-782.5],[0,-784.85],[-1.4,-787.2]])
+    add({t:'crate',kind:'tnt',p:[x,0,z],grp:16,nm:'Foundry fuse'});
+  add({t:'crate',kind:'bang',p:[-2.8,.65,-789.55],grp:29,nm:'Blast switch'});
+  for(const i of [-1,0,1])for(const j of [-1,0,1]){
+    add({t:'crate',kind:'metalbounce',outline:true,p:[-.9+i*pitch,-CRATE_SIZE,-792.5+j*pitch],grp:29,nm:'Fuse yard launch pad'});
+    add({t:'crate',kind:'metal',outline:true,p:[1.6+i*pitch,2-CRATE_SIZE,-798.65+j*pitch],grp:29,nm:'High catch'});
+  }
+  fruit(16,1.4,1.2,-782.5,'Light the fuse');
+  fruit(16,-.9,0,-792.5,'Ride the arrows');
+  fruit(16,.3,3.5,-795.3,'Carry right');
+  fruit(16,1.6,2,-798.65,'High catch');
   landing(16,'Stone tide landing',-810,18,14,true);
   cache(16,'Portico stores',-3,-806,[4,3]);
 
@@ -293,4 +329,11 @@ export function extendSkyBridge({add,island,suspension}:BridgeKit){
     add({t:'decor',dkind:'coastv2buttress',p:[x,-105,z],s:[14,76,14],yaw:z,
       color:'#d0dfe4',solid:false,grp:7,nm:'Needle root'});
   }
+
+  // The second kick off the bell peaks over 7 m above the yard. Ease
+  // back on the two banks and follow the rider vertically through the
+  // foundry, keeping the landing in frame without steering the controls.
+  add({t:'camnode',cameraView:true,cameraPresentationOnly:true,grp:16,nm:'Foundry spring view',
+    p:[0,4,-761],s:[36,36,94],radius:10,cameraPosition:[0,8,-753],cameraTarget:[0,2,-761],
+    cameraFollowDistance:9.5,cameraFollowTargetHeight:1.65,cameraFollowAcross:.55});
 }

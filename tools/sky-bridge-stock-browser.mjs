@@ -40,6 +40,7 @@ try {
         const g = window.__game, l = g.getLevel();
         return {stamp: document.querySelector('.hud-build')?.textContent,
           components: g.getCurrentLevel().data.components.length,
+          dropBridges: l.spinBridges.length, seal: l.crates.some(c => c.strapped),
           gate: l.builtFromData.components.find(c => c.t === 'gate').p,
           checkpoints: l.checkpoints.length, clouds: g.cloudPathPass.diagnostics.clouds,
           cloudContacts: l.groundMeshes.filter(m => m.userData.cloudRoad).length,
@@ -52,7 +53,8 @@ try {
       const old = expectOld || name === 'authored-copy';
       assert.equal(state.gate[2], old ? -239 : -1459);
       assert.equal(state.checkpoints, old ? 3 : 20);
-      assert.equal(state.components, old ? 304 : 1437);
+      if (old) assert.equal(state.components, 304);
+      else { assert.equal(state.dropBridges, 0); assert.equal(state.seal, true); }
       assert.ok(Math.abs(state.crateSize - 1.152) < 1e-6);
       if (entry) assert.equal(state.archive, JSON.stringify([entry]), 'lookup rewrote the saved archive');
       assert.match(state.stamp, /Codex\/sol fork/);

@@ -23,7 +23,8 @@ await withBlockworksRuntime(async r=>{
   assert.equal(ray.intersectObjects(l.groundMeshes,false).length,0,flight.name);
  }
  const pilot=createSkyBridgePilot(source);
- const hinges=new Set(),stones=new Set();
+ assert.equal(l.spinBridges.length,0);
+ const stones=new Set();
  const step=pilot=>{
   r.tick(pilot.sample(p,l));pilot.observe(p,l);
   if(p.isBailing||p.totalDeaths||['dead','gameover'].includes(p.state))
@@ -35,17 +36,19 @@ await withBlockworksRuntime(async r=>{
    const count=pilot.evidence.checkpoints.length;
    step(pilot);
    if(pilot.evidence.checkpoints.length>count)console.log('Checkpoint',count+1,'at',p.pos.z.toFixed(1),'frame',r.frame);
-   l.spinBridges.forEach((b,i)=>{if(b.deployed)hinges.add(i);});
    if(p.groundHit?.moverId!==undefined)stones.add(p.groundHit.moverId);
   }
  }catch(e){error=String(e);}
- const {evidence}=pilot,report={error,evidence,bridges:hinges.size,movers:stones.size,final:r.snapshot()};
+ const {evidence}=pilot,report={error,evidence,movers:stones.size,final:r.snapshot()};
  await writeFile(out+'/native.json',JSON.stringify({...report,trace:r.trace}));console.log(JSON.stringify(report));
  assert.equal(error,undefined);assert.equal(p.state,'finished');assert.equal(p.totalDeaths,0);assert.equal(evidence.bails,0);
  assert.equal(evidence.ice.length,extensionOnly?4:7);
  assert.equal(evidence.falling.length,extensionOnly?15:22);
  assert.equal(evidence.checkpoints.length,extensionOnly?17:20);
- assert.equal(hinges.size,3);assert.equal(stones.size,2);
+ assert.equal(stones.size,2);
+ assert.deepEqual(l.crates.filter(c=>c.bangUsed).map(c=>c.groupIds[0]),[28,29]);
+ assert.equal(l.strappedCrates.filter(c=>!c.alive).length,9);
+ assert.equal(l.crates.filter(c=>c.tnt&&!c.alive).length,3);
  assert.equal(evidence.grindFrames.length,5);assert.ok(evidence.grindFrames.every(n=>n>60));
  assert.equal(evidence.gaps.length,5);assert.ok(evidence.gaps.every(g=>g.board));
  assert.ok(report.final.time<course.medalTimes.gold,'the full ordinary route must fit the gold target');

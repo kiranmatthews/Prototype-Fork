@@ -23211,3 +23211,82 @@ finishing and reloading the saved level passed with a clean console.
 
 On Treehouse Trail, changing a mesh took 5.6 ms in one browser run. The
 explicit full-course save took about 3.2 seconds on that run.
+
+## 2026-12-30 — Sky Bridge, the sky foundry
+
+The middle crossing now has three crate puzzles between the Weavers’ gallery
+and the moving stones. They replace the three spin-down bridges introduced
+in the expansion. The first 488 m, all 47 sprung decks and all 36 hand ropes
+are unchanged. The course still runs 1,464 m and counts 351 boxes.
+
+* **Ring the bell.** Jump onto the arrow and carry the bounce forward onto
+  the high switch. Its kick takes you to the first of two steel steps.
+  The stone court extends under the switch so you can try again. A stomp
+  on the checkpoint can link straight into the arrow.
+* **Break the seal.** Slam any part of the strapped lid to break nine boxes
+  together. The spring bed catches the dive and launches you toward a steel
+  landing. You can also land on the lid first, then jump and slam.
+* **Light the fuse.** Stomp the first TNT and bounce back into the clear
+  part of the yard. Three explosions run diagonally to the outboard switch.
+  The arrows it reveals send you up and right to the last set of steel lids.
+
+The checkpoint moved from Z −730 to −721, before the first spring. The
+twelve boxes from the approach now make up the seal and the fuse. The
+additional steel and switches are reusable or permanent and do not count for
+the box gem. Both optional nine-box cargo switches remain independent.
+
+**Camera.** The second rebound reaches 7.43 m, high enough to crop the
+rider in the usual chase view. A local camera now pulls back as you enter
+the foundry, follows the full rise and eases out on the far bank. It leaves
+the steering direction alone. Projecting the rider and the next landing
+from both routes and the time trial kept them in frame at 16:10, 16:9,
+4:3 and 9:16.
+
+**Prompt to playable** took about 9½ minutes, from the crate-puzzle request
+at 21:32:39 UTC to the first clean crossing from the checkpoint at 21:42.
+Input tests also reached the far bank from both incoming suspension routes.
+
+**Slam timing.** Early dives could break the lid and miss the springs.
+An extra row of arrows at either end of the lid and an extra row of steel
+on the landing catch those shorter flights. Three jump lengths at ten
+different dive points over the bed all reached the far side. So did seven
+delayed slams after landing on the lid. All nine lid positions rebounded
+from a standing jump. A dive over open air can still miss the bed.
+
+**Traversal.** The west route finished in 7,408 physics steps (123.47 s)
+and the east in 7,436 (123.93 s). Both took all 20 checkpoints, five grinds
+and five board flights with no deaths or bails. Neither input trace contains
+a spin between the checkpoint and the far bank. A deliberate fall after
+the high catch returned the player to Z −721 with both switches unused,
+all 36 outlines hidden, nine straps intact and three fresh TNT crates.
+
+**Saved levels.** Eight older stock versions, including the first 1,464 m
+layout, selected the new source both before and after crate migration.
+All 114 edited variants kept their local geometry or settings. Selecting
+the stock course left the stored archive intact.
+
+**Collection and recovery.** The crate report found 309 counted crates,
+20 checkpoint boxes and 22 bonus boxes. Four switches account for all
+54 outline crates. All 285 ordinary wood and life boxes could be collected
+across 51 staged approaches. The final green switch cleared all eight
+Nitro crates. A full reset restored all 378 main-course crates and 12
+enemies. Starting from rest at each checkpoint reached the next one or
+the gate. Falls at Z −433 and −1,388 also recovered correctly.
+
+**Time trial.** Picking up the stopwatch activated 95 time crates and
+disabled the checkpoints. The route earned gold in 1:54.10 without dying
+or bailing. Medal targets remain 3:00, 3:27 and 3:54.
+
+**Browser.** With the first expansion saved, selecting Sky Bridge from
+MENU loaded the new puzzles. The final production build also loaded all
+1,501 components from a browser with the original 488 m stock save. The
+save stayed byte-for-byte intact. Chromium ran at MAX (1280 × 800). The
+player started on supported ground. L reached the first checkpoint and K
+returned to spawn. At the top of the bell jump, the full rider, both steel
+steps and the next island were visible.
+
+The final scripted ride grouped 7,425 fixed physics steps between native
+draws. It reached the gate with all 20 checkpoints, five reserves and no
+deaths, bails or console errors. The rider stayed in frame at all six
+camera samples. The Sky Bridge level check and production build passed.
+The 973,128,501-byte release fit the hosting limit.

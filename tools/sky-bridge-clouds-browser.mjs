@@ -8,7 +8,7 @@ const server=await createServer({appType:'custom',logLevel:'silent',server:{midd
 let source;
 try{
  const m=await server.ssrLoadModule('/src/levels/sky-bridge.ts');
- source={SKY_BRIDGE_LEVEL:{components:m.SKY_BRIDGE_LEVEL.components.filter(c=>['platform','crumble','spinbridge','mover'].includes(c.t))},
+ source={SKY_BRIDGE_LEVEL:{components:m.SKY_BRIDGE_LEVEL.components.filter(c=>['platform','crumble','mover'].includes(c.t))},
   SKY_BRIDGE_GRIND_CROSSINGS:m.SKY_BRIDGE_GRIND_CROSSINGS,SKY_BRIDGE_SKATE_GAPS:m.SKY_BRIDGE_SKATE_GAPS,
   SKY_HEIGHTS_RAILS:m.SKY_HEIGHTS_RAILS,SKY_HEIGHTS_FLIGHTS:m.SKY_HEIGHTS_FLIGHTS};
 }finally{await server.close();}
@@ -58,7 +58,7 @@ try{
   if(state.review.frame-last>=300||state.review.failed){last=state.review.frame;console.log('route',last,state.position,state.state);}
   const rail=state.state==='grind'?rails.findIndex(c=>z<c.near-8&&z>c.far+2):-1;
   const gap=state.state==='air'?flights.findIndex(g=>z<g.takeoff-1&&z>g.landing):-1;
-  const span=[[-483,'thaw'],[-564,'cloud-stair'],[-645,'weavers'],[-730,'hinges'],[-815,'stones'],
+  const span=[[-483,'thaw'],[-564,'cloud-stair'],[-645,'weavers'],[-723,'bell'],[-758,'seal'],[-780,'fuse'],[-815,'stones'],
    [-891,'belfries'],[-1120,'fork'],[-1334,'causeway']].find(([at])=>z<at&&z>at-7);
   const key=rail>=0?['windline-grind','cloudbell-grind','east-wind','west-arch','swallow'][rail]:
    gap>=0?['cloudbreak-jump','last-flight','sunward','meltwater','daybreak'][gap]:span?.[1];

@@ -10,15 +10,19 @@ await withBlockworksRuntime(async r=>{
   assert.deepEqual(Object.fromEntries(Object.entries(source).filter(([k])=>k!=='components')),Object.fromEntries(Object.entries(before).filter(([k])=>k!=='components')));
   report.nonCratesExact=report.settingsExact=true;
  }
- assert.equal(l.crates.length,312);assert.equal(l.totalCrates,3*117);assert.equal(l.bonusCrateTotal,22);assert.equal(l.checkpoints.length,20);assert.equal(l.enemies.length,12);
+ assert.equal(l.crates.length,source.components.filter(c=>c.t==='crate').length);
+ assert.equal(l.totalCrates,3*117);assert.equal(l.bonusCrateTotal,22);assert.equal(l.checkpoints.length,20);assert.equal(l.enemies.length,12);
  const component=b=>source.components[b.mesh.userData.editorIdx];
  const approaches=[5,-38,-71.5,-71.5,-140,-172.5,-233,-234,-239.5,-305.5,-312.5,-373,-381,-381,-438,-479].map((z,i)=>{
   const prefix=`Sky supply / section ${Math.floor(i/2)+1} / cache ${i%2+1} /`;
   const boxes=l.crates.filter(b=>component(b)?.nm?.startsWith(prefix));assert.equal(boxes.length,5);
   return {prefix,boxes,q:[0,0,z]};
  });
- const stores=l.crates.filter(b=>component(b)?.p[2]<-487&&['wood','life'].includes(component(b).kind));
- assert.equal(stores.length,217);assert.equal(stores.filter(b=>b.pending).length,18);
+ // The airborne strapped sheet and its spring landing are exercised
+ // together by the foundry route in test-sky-bridge-construction.
+ assert.equal(l.strappedCrates.length,9);
+ const stores=l.crates.filter(b=>!b.strapped&&component(b)?.p[2]<-487&&['wood','life'].includes(component(b).kind));
+ assert.equal(stores.length,205);assert.equal(stores.filter(b=>b.pending).length,18);
  for(const [prefix,boxes] of Object.entries(Object.groupBy(stores,b=>component(b).nm))){
   const c=component(boxes[0]);
   const floor=source.components.find(m=>m.tex==='coast-stone'&&m.t==='platform'&&
@@ -62,6 +66,6 @@ await withBlockworksRuntime(async r=>{
  }
  assert.ok(report.maxFloorError<.04);p.respawn(l,true);assert.ok(l.crates.every(b=>b.alive));assert.ok(l.enemies.every(e=>e.alive));report.reset={crates:l.crates.length,enemies:l.enemies.length};
  assert.equal(stores.filter(b=>b.pending).length,18);
- assert.equal(report.harvests.reduce((n,h)=>n+h.count,0),297);
- await writeFile(out+'/main.json',JSON.stringify(report,null,2));console.log('PASS all 297 rewards through separately staged route approaches, two independent locks, supported footprints and reset');
+ assert.equal(report.harvests.reduce((n,h)=>n+h.count,0),285);
+ await writeFile(out+'/main.json',JSON.stringify(report,null,2));console.log('PASS all 285 shore rewards through separately staged route approaches, two independent locks, supported footprints and reset');
 },{modulePath:'/src/levels/sky-bridge.ts',source:m=>m.SKY_BRIDGE_LEVEL,levelId:'sky',controlFrame:r=>r.p.courseInputDirection(r.l)??r.p.camDir,maxFrames:48000});
