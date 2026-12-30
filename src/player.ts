@@ -2021,6 +2021,7 @@ export class Player {
   private slideGraceHold = false; // preserve freshly refreshed grace through the first ordinary tick after an exact partial-step finish
   private slideAirLat = 0; // slide-jump: launch velocity component ACROSS the heading (keeps sideways slide-jumps sideways)
   private frameDriftX = 0; // a boss stage's sideways pull on this air, level +X (applyFrameForce)
+  private frameDriftZ = 0; // and a boss's push on it along level +Z (reboundFromFrame), on foot
   private frameSlideX = 0; // how far a boss stage let him slide across the ground last step, level +X: his board points along it too
   private slideJumpAir = false; // in a committed slide-jump arc: no input air-steer (no diagonal drift)
   private slideRecoverT = 0; // dry-ground get-up beat after a slide: movement locked while the skater gets off the ground
@@ -7133,7 +7134,7 @@ export class Player {
     this.slideEndPending = false;
     this.slideGraceHold = false;
     this.slideAirLat = 0;
-    this.frameDriftX = this.frameSlideX = 0;
+    this.frameDriftX = this.frameDriftZ = this.frameSlideX = 0;
     this.slideJumpAir = false;
     this.slideRecoverT = 0;
     this.skateBlockT = 0;
@@ -10148,7 +10149,7 @@ export class Player {
   private stepBossEncounter(dt: number, level: Level): void {
     if (level.isBossLevel || level.allowsCrystal === false) this.hasCrystal = false;
     // (a rail, a ledge or a stall takes over his velocity: no drift of the air before it outlives the hold)
-    if (!level.boss || this.encounterRider.holding) this.frameDriftX = 0;
+    if (!level.boss || this.encounterRider.holding) this.frameDriftX = this.frameDriftZ = 0;
     this.frameSlideX = 0;
     if (level.boss) {
       this.stepEncounterHeight(dt);
@@ -10203,8 +10204,10 @@ export class Player {
       },
       get groundMesh() { return player.grounded && player.groundHit ? player.groundHit.mesh ?? null : null; },
       get groundNormal() { return player.rideNormal; },
+      get grip() { return player.state === 'hang' && player.ledgeMoverId !== undefined ? player.runLevel?.movers[player.ledgeMoverId]?.mesh ?? null : null; },
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
+      get sliding() { return player.sliding && player.state === 'ride' && player.grounded; },
       get height() { return player.encounterHeight; },
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get rail() { return player.state === 'grind' ? player.grindRail : null; },
@@ -10222,6 +10225,7 @@ export class Player {
       get joints() { return player.kiteStage?.puppet?.joints ?? NO_JOINTS; },
       frame: (ax, ay, dt) => player.applyFrameForce(ax, ay, dt),
       launch: speed => player.launchFromFrame(speed),
+      bounce: up => player.bounceFromFrame(up),
       throwOff: (up, forward) => player.throwOffRail(up, forward),
       carryOnto: rail => player.carryGrindOnto(rail),
       unsettle: push => player.knockNeedle(push),
@@ -10243,9 +10247,9 @@ export class Player {
         player.speed *= keep;
         if (keep <= 0) { player.pos.x = player.prevPos.x; player.pos.z = player.prevPos.z; }
       },
-      rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
+      rebound: (vx, vy, vz) => player.reboundFromFrame(vx, vy, vz),
       stomped: () => player.stompFromFrame(),
-      tumble: spin => player.tumbleFromFrame(spin),
+      tumble: (spin, axis) => player.tumbleFromFrame(spin, axis),
       face: (x, z, most = Math.PI) => {
         if (player.state !== 'ride' || !player.grounded || player.freeSkate || player.isBailing || Math.abs(player.speed) > .5 || x * x + z * z < 1e-6) return;
         player.visualYaw = wrapAngle(player.visualYaw + THREE.MathUtils.clamp(wrapAngle(Math.atan2(x, z) - Math.PI - player.visualYaw), -most, most));
@@ -10254,7 +10258,11 @@ export class Player {
         if (player.state === 'ride' && player.grounded && !player.freeSkate && !player.isBailing) player.heldLine.take(grip, along, strain);
       },
       takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
-      kill: (cause, origin) => player.die(cause, origin),
+      kill: (cause, origin) => {
+        // (a sea under him takes him as any water does: with a splash, a sinking and the lens on it)
+        const sea = cause === 'water' ? player.runLevel?.lethalWaterSurfaceAt(player.pos.x, player.pos.z) ?? null : null;
+        if (sea !== null) player.enterWaterDeath(sea); else player.die(cause, origin);
+      },
       bank: checkpoint => {
         const level = player.runLevel;
         if (!level) return;
@@ -10313,7 +10321,7 @@ export class Player {
       if (!(this.vertAir || this.pipeHang)) this.frameDriftX += ax * dt;
       return;
     }
-    if (this.state !== 'ride' || !this.grounded) { this.frameDriftX = 0; return; }
+    if (this.state !== 'ride' || !this.grounded) { this.frameDriftX = this.frameDriftZ = 0; return; }
     // The drift of the air he just landed from is speed along the ground now: on the board, its part along
     // the board's line on the ground's plane (the landing has already laid the board's own velocity onto it).
     if (this.frameDriftX !== 0) {
@@ -10321,6 +10329,7 @@ export class Player {
       else this.walkVelocity.x += this.frameDriftX;
       this.frameDriftX = 0;
     }
+    if (this.frameDriftZ !== 0) { if (!this.freeSkate) this.walkVelocity.z += this.frameDriftZ; this.frameDriftZ = 0; }
     this.pushOnSurface(ax, ay, 0, dt);
   }
 
@@ -10479,9 +10488,21 @@ export class Player {
     this.bounceRefresh();
   }
 
+  /** Bounced off something that gives (a head, a belly, a stool kicked up under him), at this speed whatever he brought: a
+   * throw, which a slam does not punch through and a spent double jump does not weaken. */
+  private bounceFromFrame(up: number): void {
+    if (this.isBailing || up <= 0) return;
+    this.slamSquash = this.slamFlatT = 0; this.slamTailT = -1; // (nobody flies flat on his face)
+    if (this.state === 'ride') { this.launchFromFrame(up); return; }
+    if (this.state !== 'air' || this.vertAir || this.pipeHang) return;
+    if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; }
+    this.vVel = Math.min(up, CONST.maxFallSpeed);
+    this.bounceRefresh();
+  }
+
   /** Turned round against something hard in the air: he leaves it at (vx, vy), level space. A vert air
    * keeps to its face and only falls away. */
-  private reboundFromFrame(vx: number, vy: number): void {
+  private reboundFromFrame(vx: number, vy: number, vz = 0): void {
     if (this.state === 'ride' && this.grounded) this.launchFromFrame(Math.max(vy, 1));
     if (this.state !== 'air' || this.isBailing) return;
     if (this.vertAir || this.pipeHang) { this.vVel = Math.min(this.vVel, Math.min(vy, -2)); return; }
@@ -10489,6 +10510,7 @@ export class Player {
     if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; this.bounceRefresh(); }
     this.vVel = THREE.MathUtils.clamp(vy, -CONST.maxFallSpeed, CONST.maxFallSpeed);
     this.frameDriftX = this.freeSkate ? vx - this.speed * this.axisF.x : vx;
+    this.frameDriftZ = this.freeSkate ? 0 : vz;
   }
 
   /** An encounter's enemy stomped from above: the bounce every enemy stomp gives (a slam punches straight
@@ -10504,9 +10526,9 @@ export class Player {
   }
 
   /** Knocked down by the stage under him (a catch that slams it up into his feet): a grind or a lip stall is let
-   * go of and he tumbles as a botched landing does, the board thrown, turning about the play plane's normal at
-   * `spin` rad/s; true if he went down. A hang, a rope and a wall ride keep him for now (their own exits are theirs). */
-  private tumbleFromFrame(spin: number): boolean {
+   * go of and he tumbles as a botched landing does, the board thrown, turning about the play plane's normal (or level
+   * X) at `spin` rad/s; true if he went down. A hang, a rope and a wall ride keep him for now (their own exits are theirs). */
+  private tumbleFromFrame(spin: number, axis: 'x' | 'z' = 'z'): boolean {
     if (this.state === 'dead' || this.state === 'gameover' || this.state === 'finished' || this.isBailing || this.invincible) return false;
     if (this.state === 'hang' || this.state === 'rope' || this.wallriding) return false;
     if (this.state === 'grind') this.exitGrind(0, this.runLevel ?? undefined);
@@ -10518,7 +10540,7 @@ export class Player {
     if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; }
     this.landingScoring = false;
     const grounded = this.state === 'ride' && this.grounded, hit = this.groundHit;
-    this.bail(Math.abs(this.speed), 'landing', Math.max(42, Math.abs(this.speed), Math.abs(this.vVel)), _tumbleSpin.set(0, 0, spin));
+    this.bail(Math.abs(this.speed), 'landing', Math.max(42, Math.abs(this.speed), Math.abs(this.vVel)), axis === 'x' ? _tumbleSpin.set(spin, 0, 0) : _tumbleSpin.set(0, 0, spin));
     if (grounded) {
       // (slapped down where he stood, the body kicks back up off the deck: grounded, the sprawl would end at once)
       if (hit) this.noteRagdollGroundImpact(hit);
@@ -15259,6 +15281,7 @@ export class Player {
       if (railTransferAir) this.pos.addScaledVector(this.axisL, this.grindAirLat * dt);
       if (this.slideAirLat !== 0) this.pos.addScaledVector(this.axisL, this.slideAirLat * dt); // slide-jump cross-heading launch
       if (this.frameDriftX !== 0) this.pos.x += this.frameDriftX * travelDt; // a boss stage's pull (applyFrameForce)
+      if (this.frameDriftZ !== 0) this.pos.z += this.frameDriftZ * travelDt;
       this.pos.y += this.vVel * verticalDt;
       // Semi-implicit Euler loses half a step of lift. Retain the same
       // correction as the original arc at every spring rate.
@@ -19403,6 +19426,10 @@ export class Player {
       out.x += this.frameDriftX;
       vectorOwned = true;
     }
+    if (Math.abs(this.frameDriftZ) > 0.01) {
+      out.z += this.frameDriftZ;
+      vectorOwned = true;
+    }
     out.y = 0;
     return vectorOwned;
   }
@@ -19410,7 +19437,7 @@ export class Player {
   private cancelWipeoutActions(): void {
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     // (the wipeout's velocity has taken in a boss stage's drift: it must not move him again when he stands up)
-    this.frameDriftX = 0;
+    this.frameDriftX = this.frameDriftZ = 0;
     // A wipeout owns every gameplay layer until recovery. Centralising this
     // matters because ordinary bails, snapped boards, rail falls, and PvP all
     // enter through different call sites; none may resume a stale move later.
@@ -19663,6 +19690,7 @@ export class Player {
     this.slideAirLat *= TUNING.bailSpeedKeep;
     this.vertLatVel *= TUNING.bailSpeedKeep;
     this.frameDriftX *= TUNING.bailSpeedKeep;
+    this.frameDriftZ *= TUNING.bailSpeedKeep;
     this.armBailRecovery(bailDuration);
     if (this.bailPhysics === 'active') {
       this.bailEntryTravel.set(entryX, entryVertical, entryZ);
@@ -32409,7 +32437,7 @@ export class Player {
       this.landingX.reset();
     } else {
       this.shadowGroundY = this.queryShadowGround(level, true);
-      if (this.swimming) this.landingX.reset();
+      if (this.swimming || level.boss?.plumbs) this.landingX.reset();
       else this.landingX.commit(level, this.pos, this.shadowHits,
         this.grounded ? 'grounded' : this.state === 'air' ? 'air' : 'attached');
       this.shadowHits.length = 0;

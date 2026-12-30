@@ -110,11 +110,15 @@ export class LandingIndicator {
       fatal = !!crate.nitro;
     }
     if (fatal) return null;
+    // Ground under a boss's sea is nowhere to land: out there is a gap like any other.
+    const sea = level.boss?.seaAt?.(x, z) ?? -Infinity;
+    if (floor < sea) floor = level.killY;
     if (floor === level.killY) {
       // With no ground, carry the last real height straight out from the
       // lip. A missed jump loses the reference as the feet sink past it.
       if (this.support !== 'air' || this.gapY === null || this.gapY > top) return null;
       floor = this.gapY;
+      if (floor < sea) return null;
       normal.copy(UP);
     }
     for (const pit of level.pitBoxes) {

@@ -227,6 +227,17 @@ that go on where a rail ends. 63 of its 174 boxes are off that ride. Direct link
 [docs/PIER_PRESSURE.md](docs/PIER_PRESSURE.md); `npm run check:pier-pressure`
 rides it with the real player and measures its rhythm.
 
+`King Tide` is a boss fought on foot, from platform to platform. Seven cut logs
+stand on a sandbar like stools round a fire, and a sea ogre over twice Bone Man's
+height comes down on them: be on the one next door, and it throws you over his
+head. The tide comes in under the fight, so the same logs stand planted, then
+float, then run past in rows, and his minions hop after you from log to log. It is
+a greybox: every body and prop in it is ready to be given a
+[skin](docs/KING_TIDE_SKINNING.md). Direct link:
+`?playtest&level=king-tide`. See [docs/KING_TIDE.md](docs/KING_TIDE.md);
+`npm run check:king-tide` plays it from the first jump to the last with the real
+player.
+
 `Torchlight Trouble` is rocks that float in a night without a floor. Everything that
 moves goes round in the same eight beats, and in a row each stone runs one jump behind
 the one before it, so a runner finds the next one where it is needed. What burns opens
