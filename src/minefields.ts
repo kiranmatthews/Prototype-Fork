@@ -30,7 +30,9 @@ export function validMinefields(value:unknown):value is MinefieldData[]{
     if(!f||typeof f!=='object'||Object.keys(f).some(k=>!['id','p','s','spots','rectangles','charges','soft','fuse','stride','land','ripple','blast','shove'].includes(k))||
       !Number.isInteger(f.id)||f.id<1||f.id>1000||ids.has(f.id)||!tuple(f.p,3)||!tuple(f.s,2)||
       f.s.some((v:number)=>v<=0||v>500))return false;
-    ids.add(f.id);area+=f.s[0]*f.s[1];
+    ids.add(f.id);
+    // (a pressure field is filled with mines by the metre; the other kind lists its own, and may be as wide as its level)
+    if(f.charges===undefined)area+=f.s[0]*f.s[1];
     // The two kinds do not mix: a field of single charges has no safe ground to list, and one trap has no fuse.
     if(f.charges!==undefined){
       if(f.spots!==undefined||f.rectangles!==undefined||!validCharges(f.charges)||!validChargeRules(f)||(charges+=f.charges.length)>MAX_CHARGES)return false;

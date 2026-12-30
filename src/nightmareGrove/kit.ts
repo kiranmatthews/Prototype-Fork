@@ -3,7 +3,8 @@ import type { BuriedCharges } from '../buriedCharges';
 import { glowTexture } from '../boss/gorgonKit';
 import type { LabFire, LabFires } from '../labFires';
 import type { CustomComponent } from '../level';
-import { FIELDS } from '../levels/nightmare-grove/fields';
+import type { Storm } from '../storm';
+import { bendAt, FIELDS } from '../levels/nightmare-grove/fields';
 import { groveMaterial, noise3, smooth, type GroveModel, type GroveModelSpec } from './model';
 import { GroveLight } from './lamplight';
 import { GROVE_AIR } from './air';
@@ -12,6 +13,7 @@ import { GROVE_GEAR } from './gear';
 import { GROVE_JUNGLE } from './jungle';
 import { GROVE_PLACES } from './places';
 import { PAPER, SHEETS, paintSheet, sheetCloth, sheetFrame, sheetHelp, sheetPixels, sheetPlace } from './prints';
+import { GROVE_RUINS } from './ruins';
 import { GroveSky } from './sky';
 import { GROVE_TOWN } from './town';
 import { GROVE_GROWTH } from './undergrowth';
@@ -24,21 +26,21 @@ import { GROVE_VEHICLES } from './vehicles';
 /** What can be set down, in the order the editor lists it. */
 export const GROVE_KINDS = [
   'grovebanyan', 'groveroots', 'grovebamboo', 'groverubber', 'grovetall', 'groveroof', 'grovecorner', 'groveliana', 'grovewall', 'grovelimed',
-  'grovebanana', 'grovenipa', 'groveareca', 'grovecoconut', 'grovetaro', 'grovefern', 'grovereed', 'groveshoot', 'grovecreeper', 'groverice', 'grovelotus', 'grovesnarl', 'groverock', 'grovelitter', 'grovefrangipani', 'grovebough',
-  'grovepole', 'grovewires', 'grovekm', 'grovebags', 'grovedrum', 'groveammo', 'grovejerry', 'grovetorch', 'grovecampfire', 'grovelantern', 'grovecorduroy', 'groveduck', 'groveplanking', 'grovewire', 'grovetrestle', 'grovebarrier', 'groveponcho', 'grovehat', 'groveplunger', 'grovereel', 'grovejar', 'groveroller', 'grovelamppost',
-  'grovefront', 'grovevilla', 'groveword', 'grovetube', 'grovestreetlamp', 'grovecart', 'grovestall', 'groveawning', 'grovewashing', 'grovestools', 'grovekerb',
-  'grovetaxi', 'grovecyclo', 'grovemoped', 'grovelambro', 'grovejeep', 'grovebicycle',
-  'grovepagoda', 'grovegate', 'groveincense', 'grovealtar', 'grovelotusjar', 'grovehut', 'grovesampan', 'groveraft', 'grovefootbridge', 'grovenets', 'grovebaskets', 'grovebund',
-  'groveload', 'groveparachute', 'grovebird', 'groverotor', 'grovetruss', 'groverail', 'grovepier', 'groveflarepot', 'grovemarker',
-  // a clue on paper; light with nothing to be seen of it; the night over the city
+  'grovebanana', 'grovenipa', 'groveareca', 'grovecoconut', 'grovetaro', 'grovefern', 'grovereed', 'groveshoot', 'grovecreeper', 'groverush', 'grovelily', 'grovesnarl', 'groverock', 'grovelitter', 'grovefrangipani', 'grovebough',
+  'grovepole', 'grovewires', 'grovekm', 'grovebags', 'grovedrum', 'groveammo', 'grovejerry', 'grovetorch', 'grovecampfire', 'grovelantern', 'grovecorduroy', 'groveduck', 'groveplanking', 'grovewire', 'grovetrestle', 'grovebarrier', 'groveponcho', 'groveplunger', 'grovereel', 'grovejar', 'groveroller', 'grovelamppost',
+  'grovefront', 'grovevilla', 'grovehall', 'grovegate', 'grovetube', 'grovestreetlamp', 'grovecart', 'grovestall', 'groveawning', 'grovekerb',
+  'grovecar', 'grovetrailer', 'grovemoped', 'grovejeep', 'grovebicycle',
+  'grovebasin', 'grovehut', 'groveboat', 'groveraft', 'grovejetty', 'grovenets', 'grovebund',
+  'groveload', 'grovetarp', 'grovebird', 'groverotor', 'grovetruss', 'groverail', 'grovepier', 'groveflarepot', 'grovemarker', 'grovetunnel',
+  // a clue on paper; light with nothing to be seen of it; the night over the mountains
   'grovesheet', 'groveshine', 'grovesky',
 ] as const;
 export type GroveKind = (typeof GROVE_KINDS)[number];
 const KINDS: ReadonlySet<string> = new Set(GROVE_KINDS);
 export const isGroveKind = (kind: string | undefined): kind is GroveKind => kind !== undefined && KINDS.has(kind);
 
-export const GROVE_MODELS: Readonly<Record<string, GroveModelSpec>> = { ...GROVE_JUNGLE, ...GROVE_GROWTH, ...GROVE_GEAR, ...GROVE_TOWN, ...GROVE_VEHICLES, ...GROVE_PLACES, ...GROVE_AIR };
-const NAMES: Partial<Record<GroveKind, string>> = { grovesheet: 'clue on paper', groveshine: 'light without a lamp', grovesky: 'night over the city' };
+export const GROVE_MODELS: Readonly<Record<string, GroveModelSpec>> = { ...GROVE_JUNGLE, ...GROVE_GROWTH, ...GROVE_GEAR, ...GROVE_TOWN, ...GROVE_VEHICLES, ...GROVE_PLACES, ...GROVE_AIR, ...GROVE_RUINS };
+const NAMES: Partial<Record<GroveKind, string>> = { grovesheet: 'clue on paper', groveshine: 'light without a lamp', grovesky: 'night over the mountains' };
 export const GROVE_LABELS = Object.fromEntries(GROVE_KINDS.map(kind => [kind, `grove · ${NAMES[kind] ?? GROVE_MODELS[kind].label.toLowerCase()}`])) as Record<GroveKind, string>;
 /** How many shapes `vr` picks from. */
 export const groveVariants = (kind: GroveKind): number => kind === 'grovesheet' ? SHEETS.length : GROVE_MODELS[kind]?.variants ?? 1;
@@ -52,9 +54,9 @@ const LIT_FROM = 30, HANDS_OVER = -.5, LEFT_BEHIND = 1, OUT_OF_SIGHT = 9, LOW = 
  * takes as long as a picture to draw, so all that hang in the next field are inked before he is on mined ground, one at a time. */
 const INKED_FROM = 64, INKED_AHEAD = 150, INKED_EVERY = .16;
 /** What stands on flat ground by itself, and gives no light. There is no sun to throw a shadow, and without the dark under it a thing hangs in the air. */
-const STANDS: ReadonlySet<string> = new Set(['grovejar', 'groveroller', 'grovelamppost', 'grovefrangipani', 'grovedrum', 'groveammo', 'grovejerry', 'grovetrestle', 'grovebarrier', 'groveplunger', 'grovereel', 'grovebags', 'grovekm', 'grovepole', 'grovestreetlamp', 'grovecart', 'grovestall', 'grovestools', 'grovetaxi', 'grovecyclo', 'grovemoped', 'grovelambro', 'grovejeep', 'grovebicycle', 'groveincense', 'grovealtar', 'grovelotusjar', 'grovebaskets']);
+const STANDS: ReadonlySet<string> = new Set(['grovejar', 'groveroller', 'grovelamppost', 'grovefrangipani', 'grovedrum', 'groveammo', 'grovejerry', 'grovetrestle', 'grovebarrier', 'groveplunger', 'grovereel', 'grovebags', 'grovekm', 'grovepole', 'grovestreetlamp', 'grovecart', 'grovestall', 'grovecar', 'grovetrailer', 'grovemoped', 'grovejeep', 'grovebicycle', 'grovebasin', 'grovenets']);
 /** Plaster and pavement are pale, and stand where the lamps are: at night they must not be what one sees first. */
-const DULL: Readonly<Record<string, number>> = { grovefront: .66, grovekerb: .5, grovevilla: .8, grovepagoda: .85, grovegate: .7, groveplanking: .7, grovepole: .8 };
+const DULL: Readonly<Record<string, number>> = { grovefront: .62, grovekerb: .45, grovevilla: .76, grovehall: .8, grovegate: .7, grovehut: .8, grovebasin: .8, groveboat: .8, grovejetty: .8, groveplanking: .7, grovepole: .8 };
 /** So many falls in a field, and the paper shows the way step by step. */
 const HELP_AFTER = 2;
 
@@ -133,7 +135,8 @@ export class GroveKit {
   /** Sets one piece down. In the editor the object is given back, to be hung in the level and picked. */
   add(c: CustomComponent): THREE.Object3D | null {
     const kind = c.dkind as GroveKind;
-    if (kind === 'grovesky') { this.sky ??= new GroveSky(this.root); return null; }
+    // (`p`: where the bridge stands; `pts`: from where to where along the course the leaves are open, at least two of them)
+    if (kind === 'grovesky') { this.sky ??= new GroveSky(this.root, c.p[0], c.pts as [number, number][] | undefined); return null; }
     if (kind === 'grovesheet') return this.keep(this.sheet(c), c);
     if (kind === 'groveshine') {
       this.light.add(_p.set(...c.p), c.color ?? '#ffb45a', c.w ?? 3, c.rise ?? 14, false);
@@ -237,7 +240,7 @@ export class GroveKit {
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8; texture.name = `Clue ${sheet.index}`;
     sheet.cloth.material.map = texture; this.own.push(texture);
   }
-  private readSheets(time: number, camera: THREE.Camera, at: THREE.Vector3, falls: number, inspect: boolean): void {
+  private readSheets(time: number, camera: THREE.Camera, at: THREE.Vector3, falls: number, inspect: boolean, flash = 0): void {
     const s = -at.z, [now, much] = clueAt(this.sheets, s) ?? [null, 0], dt = THREE.MathUtils.clamp(time - this.then, 0, .1); this.then = time;
     let shown: Sheet | null = null;
     if (time > this.inked + INKED_EVERY || time < this.inked) {
@@ -251,7 +254,7 @@ export class GroveKit {
       // (one that he has passed is out of his way; and one that stands large in the picture is not as bright as from afar)
       const close = 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(sheet.group.position), 11, 20);
       sheet.cloth.material.opacity = 1 - THREE.MathUtils.smoothstep(s - sheet.s, 1.2, 4.6) * (1 - Math.min(1, sheet.on * 4)); // (and is gone before it stands as a black sheet before half the picture)
-      sheet.cloth.material.color.set(PAPER).multiplyScalar((s > sheet.s ? .005 : .012) + .988 * smooth(sheet.on) * (1 - .6 * close));
+      sheet.cloth.material.color.set(PAPER).multiplyScalar(Math.max(.26 * flash * (1 - .5 * close), (s > sheet.s ? .005 : .012) + .988 * smooth(sheet.on) * (1 - .6 * close))); // (lightning shows the others as well, pale, or they would stand as black boards before the lit air)
       sheet.lamp.material.color.setScalar(.03 + .97 * smooth(sheet.on));
       if (sheet === now) shown = sheet;
     }
@@ -263,7 +266,7 @@ export class GroveKit {
       const [w, h] = SHEETS[shown.index].size; _p.set((spot[0] - .5) * w, (.5 - spot[1]) * h, .1).applyMatrix4(shown.group.matrixWorld);
       flies.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(_p)); flies.setColorAt(i, colour);
     };
-    const field = shown && shown.field ? FIELDS[shown.field - 1] : null, lit = shown ? Math.min(1, smooth(shown.on) * 3) : 0, here = shown && field && lit > .5 && s > field.from - 14 ? sheetPlace(shown.index, at.x, s - field.from) : null;
+    const field = shown && shown.field ? FIELDS[shown.field - 1] : null, lit = shown ? Math.min(1, smooth(shown.on) * 3) : 0, here = shown && field && lit > .5 && s > field.from - 14 ? sheetPlace(shown.index, at.x - bendAt(s), s - field.from) : null;
     put(0, here && [here[0] + .006 * Math.sin(time * 2.3), here[1] + .006 * Math.cos(time * 1.7)], .3, _c.setRGB(1, .78, .3).multiplyScalar(1.5 * lit));
     const help = shown && falls >= HELP_AFTER ? sheetHelp(shown.index) : [], step = time * 2.2 % (help.length + 3);
     for (let i = 0; i < MARKS; i++) put(i + 1, help[i] ?? null, .42, _c.setRGB(1, .7, .25).multiplyScalar(lit * (.12 + .9 * Math.max(0, 1 - Math.abs(step - i - .5) / 1.2))));
@@ -279,16 +282,16 @@ export class GroveKit {
   }
 
   // ---------------------------------------------------------------------------------------------------- every picture
-  /** `at`: where the player is. `inspect`: the course is being looked over in the editor. */
-  view(time: number, camera: THREE.Camera, reach: number, at: THREE.Vector3, charges: BuriedCharges | null, boxes: readonly Box[] = [], inspect = false): void {
+  /** `at`: where the player is. `inspect`: the course is being looked over in the editor. `storm`: the level's own, for the clouds. */
+  view(time: number, camera: THREE.Camera, reach: number, at: THREE.Vector3, charges: BuriedCharges | null, boxes: readonly Box[] = [], inspect = false, storm?: Storm): void {
     for (const mesh of this.drawn) if (mesh.boundingSphere) mesh.visible = camera.position.distanceTo(mesh.boundingSphere.center) - mesh.boundingSphere.radius < reach; // (what the air has swallowed is not drawn)
     if (!this.air) {
       const seen = this.light.lamps.filter(lamp => lamp.seen); this.air = this.halos(seen.length);
       seen.forEach((lamp, i) => { const size = .45 + .38 * Math.sqrt(lamp.power); this.air!.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(lamp.at)); this.air!.setColorAt(i, _c.copy(lamp.colour).multiplyScalar(.1 + .012 * lamp.power)); });
     }
     this.boxes(boxes, camera);
-    this.readSheets(time, camera, at, charges?.falls.get(FIELDS.find(f => -at.z < f.to + .5)?.id ?? 0) ?? 0, inspect);
-    this.sky?.view(time, camera, inspect ? 0 : -at.z);
+    this.readSheets(time, camera, at, charges?.falls.get(FIELDS.find(f => -at.z < f.to + .5)?.id ?? 0) ?? 0, inspect, storm?.flash);
+    this.sky?.view(time, camera, inspect ? -Infinity : -at.z, storm);
     for (const piece of this.turning) piece.rotation.y = time * (piece.position.z > (this.turning[0]?.position.z ?? 0) - .01 ? 7.5 : -7.5);
     for (const { object, field, left } of this.mined) { object.visible = !charges?.gone(field); if (left) left.visible = !object.visible; }
   }

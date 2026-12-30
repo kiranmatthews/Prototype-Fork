@@ -8,24 +8,25 @@ export { Dice, Kit, blockGeometry, clamp, lerp, smooth } from '../boss/gorgonKit
  * its colours in its corners, in metres, standing on y = 0 at the middle of its foot, its face toward +Z (where the
  * camera comes from). Colours are given in sRGB and kept linear, as THREE.Color does it.
  *
- * The place is the country round Saigon about 1968, and at the end a street of the town, at night. Colours are those of
- * daylight: what makes the picture dark is that there is no light but that of fires and lamps (lamplight.ts). Red belongs
+ * The place has no name. An old road runs through the jungle to a town that everybody left many years ago; it is warm and wet, and it
+ * could be anywhere. What people made there rots, rusts, leans and is grown over. Colours are those of daylight, and of what is left
+ * of paint when nobody has renewed it: what makes the picture dark is that there is no light but that of fires and lamps (lamplight.ts). Red belongs
  * to TNT and a green glow to Nitro: nothing else here may wear them. */
 export const INK = {
   // ground
   mud: '#59452f', mudDark: '#2b2017', laterite: '#94552f', lateriteDark: '#5a3320', dust: '#a08a64', scorch: '#141110', ash: '#837f7c', litter: '#6d5228',
   // growing things
   leaf: '#4b8a2c', leafLight: '#86b43c', leafDark: '#24552a', leafBlue: '#2f6a4a', leafDry: '#a8843c', leafDead: '#6b4a26', bamboo: '#8fa044', bambooDry: '#bd9a55', bambooDark: '#55642e',
-  moss: '#5b7a35', bark: '#66503b', barkDark: '#3a2d21', barkPale: '#97815f', root: '#7d654a', rice: '#7fae3c', flower: '#d98aa8',
-  // what an army leaves
+  moss: '#5b7a35', bark: '#66503b', barkDark: '#3a2d21', barkPale: '#97815f', root: '#7d654a', flower: '#d98aa8',
+  // cloth, rope, wood and iron: the road, and whoever has mined it
   olive: '#666b3c', oliveDark: '#41462a', olivePale: '#8c9060', canvas: '#9a9166', canvasDark: '#6c6546', sack: '#ab9767', sackDark: '#7f6e4c', rope: '#bda06c', cloth: '#e9dfc6', clothShade: '#c2b595',
   timber: '#8f6c45', timberPale: '#bb9563', timberDark: '#533d28', iron: '#61676b', ironPale: '#989fa3', ironDark: '#33383b', rust: '#8f4d2a', brass: '#b8933f', bone: '#ddd3bd', chalk: '#f4ead0',
-  // the village and the town
-  straw: '#d8b45c', strawDark: '#9c7a38', thatch: '#a58447', thatchDark: '#6b5229', clay: '#a4603a', clayDark: '#6d3d26', stone: '#a5a192', stoneDark: '#6b685d', lacquer: '#5a2a1e', gilt: '#d2a63e',
+  // the shacks and the town, as they once were (`faded` in town.ts says what is left of it)
+  straw: '#d8b45c', strawDark: '#9c7a38', thatchDark: '#6b5229', clay: '#a4603a', clayDark: '#6d3d26', stone: '#a5a192', stoneDark: '#6b685d',
   ochre: '#cf9f4c', cream: '#ddd0a8', plasterGreen: '#93b39c', plasterBlue: '#8ea9b4', plasterRose: '#c8957f', damp: '#5e5a48', shutterGreen: '#3f6650', shutterBlue: '#41637c', shutterBrown: '#6d4a30',
-  tile: '#a8583a', tileDark: '#6b3525', concrete: '#969287', asphalt: '#2f3032', kerb: '#aca897', taxiBlue: '#3f6fa6', taxiCream: '#e4d8b4', chrome: '#c4c9cc', rubber: '#1f1f20', glass: '#1a2529',
+  tile: '#a8583a', tileDark: '#6b3525', concrete: '#969287', asphalt: '#2f3032', kerb: '#aca897', chrome: '#c4c9cc', rubber: '#1f1f20', glass: '#1a2529',
   // light: for `glow`, drawn as it is
-  flame: '#ffb04a', ember: '#ff7a2a', bulb: '#ffdf9e', window: '#e8a24a', pink: '#ff4fa0', cyan: '#3fe4ff', amber: '#ffb52e', violet: '#a86bff', pale: '#eaf4e4',
+  flame: '#ffb04a', ember: '#ff7a2a', bulb: '#ffdf9e', window: '#e8a24a', amber: '#ffb52e', pale: '#eaf4e4',
   // explosives
   tnt: '#cf3a22', tntDark: '#8e2417', tntCap: '#a82d18', strap: '#b18b52', nitro: '#63d23a', nitroDark: '#2f8a2c', nitroCap: '#a4f06a', hazard: '#e9b41f', hazardInk: '#20262a',
 } as const;

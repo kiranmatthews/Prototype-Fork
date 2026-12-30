@@ -540,11 +540,11 @@ function limed(variant: number): GroveModel {
   const flute = (a: number, y: number): number => 1 + .045 * Math.sin(a * 5 + k) * smooth((5 - y) / 4) + .03 * Math.sin(a * 3 + y);
   const heights = [-.3, .06, .5, 1.5, 3.2, 5.4, 7.6, 9];
   wood.push(sweep(heights.map(y => ({ at: v(lean(y), y, 0), radius: thick(y) })), 10, '#ffffff', (t, w) => flute(w, heights[Math.round(t * (heights.length - 1))]), (p, _t, w, c) => { coat(c, p, v(Math.cos(w), 0, 0), 0); }));
-  // Lime, laid on with a broom: its upper edge is where the broom stopped, and where a shoulder rubs it is gone.
-  const n = 16, p: number[] = [], c: number[] = [], m: number[] = [], lime = new THREE.Color('#e6e0cd'), dirt = new THREE.Color(INK.damp), side = (a: number, y: number): THREE.Vector3 => v(lean(y) + Math.cos(a) * (thick(y) * 1.045 + .014), y, Math.sin(a) * (thick(y) * 1.045 + .014)), edge = Array.from({ length: n }, (_, i) => 1.2 + .1 * noise3(i * 1.7, k * 5 + .5) + (i % 3 === 0 ? -.09 : .05) * dice.next());
+  // Lime, laid on with a broom, once a year for as long as there was somebody to do it: grey now, and washed off in runs.
+  const n = 16, p: number[] = [], c: number[] = [], m: number[] = [], lime = new THREE.Color('#a9a492'), dirt = new THREE.Color(INK.damp), side = (a: number, y: number): THREE.Vector3 => v(lean(y) + Math.cos(a) * (thick(y) * 1.045 + .014), y, Math.sin(a) * (thick(y) * 1.045 + .014)), edge = Array.from({ length: n }, (_, i) => 1.2 + .1 * noise3(i * 1.7, k * 5 + .5) + (i % 3 === 0 ? -.09 : .05) * dice.next());
   for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) for (const [q, h] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) {
     const a = (i + q) / n * TAU, steps = [-.1, .22, .7, edge[(i + q) % n]], y = steps[j + h], at = side(a, y); p.push(at.x, at.y, at.z); m.push(Math.cos(a), .05, Math.sin(a));
-    const ink = lime.clone().lerp(dirt, clamp(.75 * (1 - smooth(y / .34)) + .3 * smooth(noise3(a * 2.2, y * 2, k * 3) * 1.4) + (j + h === 3 ? .16 : 0), 0, .9)); c.push(ink.r, ink.g, ink.b);
+    const ink = lime.clone().lerp(dirt, clamp(.75 * (1 - smooth(y / .34)) + .7 * smooth(noise3(a * 2.2, y * .9, k * 3) * 1.5 + .25) + (j + h === 3 ? .16 : 0), 0, .9)); c.push(ink.r, ink.g, ink.b);
   }
   const band = new THREE.BufferGeometry(); band.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); band.setAttribute('normal', new THREE.Float32BufferAttribute(m, 3)); band.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); wood.push(band);
   // The crown: tier over tier for the dipterocarp, one broad feathery roof for the tamarind.
@@ -568,5 +568,5 @@ export const GROVE_JUNGLE: Record<string, GroveModelSpec> = {
   grovecorner: { label: 'Limb with hanging leaves', variants: 2, size: [5.9, 3.1, 3.4], build: corner },
   groveliana: { label: 'Curtain of lianas (hangs)', variants: 3, size: [4.1, 5.9, 1.2], build: lianas },
   grovewall: { label: 'Wall of leaves', variants: 3, size: [11.4, 8.2, 3.6], build: wall },
-  grovelimed: { label: 'Street tree, limed', variants: 2, size: [6.9, 13.6, 7.3], build: limed },
+  grovelimed: { label: 'Tree of an avenue, limed long ago', variants: 2, size: [6.9, 13.6, 7.3], build: limed },
 };

@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { bundleGeometry, TALL } from './bundle';
 import { Dice, INK, Kit, clamp, contact, fbm, join, lerp, noise3, put, smooth, sway, sweep, type GroveModel, type GroveModelSpec } from './model';
 
-// WHAT CAME FROM THE AIR, THE BRIDGE, AND THE WAY OUT.
+// WHAT WAS LEFT UNDER A SHEET, THE BRIDGE, AND THE WAY OUT.
 //
-//   groveload, groveparachute   a pallet of ordinary bundles under a net, and what it came down by, torn in the trees over it
-//   grovetruss, rail, pier      the old railway bridge into the town: a riveted bow of steel, iron parapets, brick in black water
+//   groveload, grovetarp        a pallet of ordinary bundles under a net, and the sheet that was to keep the rain off it, in rags
+//   grovetruss, rail, pier      the old railway bridge out of the town: a riveted bow of steel, iron parapets, brick in black water
 //   grovebird, groverotor       a twin-rotor transport, its tail to the player and its ramp down: a black shape with one warm hole
 //   groveflarepot, grovemarker  the tins that mark a landing ground
 //
@@ -111,7 +111,7 @@ function load(): GroveModel {
     cord(ring);
   }
   for (const x of lines) for (const z of lines) if (Math.abs(x) < .9 || Math.abs(z) < .9) kit.add(new THREE.OctahedronGeometry(.047, 0), INK.rope, { x, y: over(x, z) + .012, z, ry: x * 9 + z * 5, sy: .8 }, .16);
-  // The steel ring the lines came down to, lying where it fell, with the stub of its strap.
+  // The steel ring it was lifted by, lying where it fell, with the stub of its strap.
   kit.ring(.21, .036, INK.ironPale, { x: .52, y: top + .062, z: .3, rx: Math.PI / 2 - .13, ry: .1 }, [5, 14]);
   kit.add(new THREE.BoxGeometry(.13, .02, .5), INK.canvas, { x: .4, y: top + .055, z: .62, ry: -.5, rx: .06 });
   kit.add(new THREE.BoxGeometry(.13, .02, .26), INK.canvasDark, { x: .56, y: top + .045, z: .9, ry: -.2, rx: .2 });
@@ -136,55 +136,40 @@ function flip(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
-// ------------------------------------------------------------------------------------------------------------ ITS PARACHUTE
-function parachute(): GroveModel {
-  const dice = new Dice(907), GORES = 18, solid: THREE.BufferGeometry[] = [], leaf: THREE.BufferGeometry[] = [];
-  const apex = v(-.5, 9.75, -4), full = (w: number): number => .5 + .4 * Math.max(0, Math.cos(w - .2)) ** 3 + .3 * Math.max(0, -Math.sin(w)) - .3 * Math.max(0, Math.cos(w - 2.35)) ** 3, limp = (w: number): number => Math.max(0, Math.cos(w - 2.5)) ** 2;
-  // Where the hem hangs, all round: toward the player low and nearly level, on the right held up by a limb, on the left let down.
-  const hem = (w: number): V => v(.1 + 4.6 * Math.cos(w) * (1 - .16 * limp(w)), 6.2 + 1.35 * Math.max(0, Math.cos(w - .1)) ** 3 - 1.75 * limp(w) ** 1.5 + .6 * Math.max(0, -Math.sin(w)) + .3 * noise3(w * 2.1, 5), -3.7 + 2.9 * Math.sin(w));
-  const across = [0, .07, .32, .68, .93], W = across.length, down = [.045, .13, .23, .34, .45, .56, .67, .78, .89, 1];
-  const at = (gore: number, a: number, u: number): V => {
-    if (gore >= 3 && gore <= 6) u = clamp(u + .06 * noise3(a * 7 + gore, u * 6, 2) * smooth((u - .2) / .3) * smooth((1 - u) / .06), 0, 1);
-    const w = (gore + a) / GORES * Math.PI * 2, h = hem(w), b = full(w), puff = 4 * a * (1 - a), q = u * Math.PI / 2;
-    const flat = lerp(u, Math.sin(q), b), fall = lerp(u ** .85, 1 - Math.cos(q), b), fold = noise3(w * 2.4, u * 2.2, 7) * .5 * Math.sin(Math.PI * Math.min(1, u * .9)) + limp(w) * .34 * u * Math.cos((gore + a) * Math.PI) - .55 * Math.exp(-(((w - .95) / .5) ** 2) - ((u - .5) / .22) ** 2), r = .3 * puff * u ** .8 * (1 - .5 * limp(w));
-    return v(lerp(apex.x, h.x, flat) + Math.cos(w) * (r + fold), lerp(apex.y, h.y, fall) + r * .55 * (1 - u) + fold * .5 + .34 * puff * smooth((u - .75) / .25), lerp(apex.z, h.z, flat) + Math.sin(w) * (r + fold));
+// ---------------------------------------------------------------------------------------------------------------- ITS SHEET
+/** A tarpaulin on ropes between the trees. It was tied at four corners; one has let go, and the wind has had it since: it is split from
+ * its front edge to the middle, and hangs in rags on the left. High enough that nothing of it comes before what is under it. */
+function tarp(): GroveModel {
+  const dice = new Dice(907), solid: THREE.BufferGeometry[] = [], leaf: THREE.BufferGeometry[] = [], NU = 22, NW = 15, [A, B, C, D] = [v(-4.7, 8.5, -5), v(4.5, 7.9, -4.5), v(4.3, 5.75, 1.5), v(-3.7, 3.6, .3)];
+  // (u from left to right, w from the edge behind to the edge in front)
+  const at = (u: number, w: number): V => {
+    const p = v(0, 0, 0).lerpVectors(A, B, u).lerp(v(0, 0, 0).lerpVectors(D, C, u), w), loose = (1 - smooth(u / .5)) * w, belly = Math.sin(Math.PI * clamp(u * .94 + .03, 0, 1)) * Math.sin(Math.PI * clamp(w, 0, 1)), edge = 4 * u * (1 - u);
+    // It is heavy: it hangs in the middle, its edges run in curves from tie to tie, and from each tie the folds fan out.
+    p.y += -1.15 * belly - .5 * edge * (1 - w) ** 2 + .95 * smooth((u - .12) / .4) * (1 - smooth((u - .5) / .5)) * w * w - .25 * edge * w * w + .24 * noise3(u * 5, w * 4, 3) * (.3 + belly) - .5 * loose * smooth((w - .7) / .3);
+    const fan = Math.sin(Math.atan2(w + .02, 1.03 - u) * 13) * Math.exp(-3 * Math.hypot(1 - u, w)) + Math.sin(Math.atan2(1.03 - w, 1.03 - u) * 13) * Math.exp(-3 * Math.hypot(1 - u, 1 - w)) + Math.sin(Math.atan2(w + .02, u + .03) * 13) * Math.exp(-3 * Math.hypot(u, w)); p.y += .2 * fan; p.z += .12 * fan;
+    p.x += .5 * loose * Math.sin(w * 6) + .16 * noise3(u * 4 + 9, w * 5) * loose; p.z += loose * (.35 * Math.sin(u * 16 + w * 3) + .3 * noise3(u * 7, w * 3, 5)); return p;
   };
-  const rings = down.map(u => Array.from({ length: GORES * W }, (_, j) => at(Math.floor(j / W), across[j % W], u)));
-  // One gore is torn out from half way down, its neighbour from lower still, and there are three holes besides.
-  const torn = (i: number, j: number): boolean => { const g = Math.floor(j / W), k = j % W; return g === 3 && k > 0 && i >= [0, 4, 2, 3, 3][k] || g === 4 && k < 3 && i >= [5, 6, 7][k] || g === 6 && (k === 2 && i > 1 && i < 5 || k === 1 && i > 2 && i < 5) || g === 1 && k === 2 && i > 4 && i < 7 || g === 8 && (k === 2 || k === 3) && i >= 9 - k; };
-  leaf.push(sway(skin(rings, {
-    round: true, keep: (i, j) => !torn(i, j), paint: (p, c, i, j) => {
-      const g = Math.floor(j / W), tape = j % W === 0 || j % W === W - 1 || i === 8, damp = clamp(.5 + 1.1 * fbm(p.x * .5, p.y * .6, p.z * .5 + 3), 0, 1);
-      c.copy(mix('#b3af8d', '#77785e', damp * .7, (g % 2 ? .82 : 1.12) * (j % W === 2 ? .95 : 1))); if (tape) c.copy(mix('#c9c2a0', '#8d8a6c', damp * .6)); if (i === 0) c.multiplyScalar(.6);
-    },
-  }), p => .11 * smooth((9.3 - p.y) / 4)));
-  // Two long strips of it hang free, and turn.
-  for (const [x, y, z, long, wide, seed] of [[1.95, 7.5, -1.5, 4.1, .52, 1], [-1.05, 6.35, -.85, 2.9, .4, 2]]) {
-    const n = 11, edge = [0, 1].map(s => Array.from({ length: n }, (_, i) => {
-      const t = i / (n - 1), turn = .5 * seed + t * 3.3 + .5 * Math.sin(t * 7), half = wide / 2 * (1 - .55 * smooth((t - .72) / .28)) * (1 + .3 * noise3(i * 1.7, s * 4, seed)), sag = .16 * Math.sin(t * 6 + seed * 2) * t;
-      return v(x + sag + (s ? 1 : -1) * Math.cos(turn) * half, y - long * t - (s ? .28 * smooth((t - .85) / .15) : 0), z + .2 * t + (s ? 1 : -1) * Math.sin(turn) * half);
-    }));
-    leaf.push(sway(skin(edge, { paint: (p, c, _i, j) => { c.copy(mix('#b3ae8e', '#75755b', .5 + .5 * noise3(p.y * 1.4, j, seed), j % 2 ? .95 : 1.08)); } }), p => .2 * smooth((y - p.y) / long)));
+  const grid = Array.from({ length: NW + 1 }, (_, i) => Array.from({ length: NU + 1 }, (_, j) => at(j / NU, i / NW)));
+  // The split, wide open in front and running out behind; what the hem has lost; three holes.
+  const torn = (i: number, j: number): boolean => { const [u, w] = [(j + .5) / NU, (i + .5) / NW], split = .44 + .05 * Math.sin(w * 13); return w > .42 && Math.abs(u - split) < .1 * smooth((w - .36) / .64) + .012 || w > .8 - .24 * Math.max(0, noise3(u * 9, 2)) && u < .36 && noise3(u * 11, 7) > -.12 || i === NW - 1 && noise3(u * 13, 4) > .1 || Math.hypot((u - .78) * 1.7, w - .4) < .075 || Math.hypot((u - .24) * 1.6, w - .5) < .09 || Math.hypot((u - .62) * 1.7, w - .74) < .06; };
+  leaf.push(sway(skin(grid, { keep: (i, j) => !torn(i, j), paint: (p, c, i, j) => {
+    const damp = clamp(.45 + 1.2 * fbm(p.x * .45, p.z * .5, 3), 0, 1), mould = smooth((fbm(p.x * .8 + 5, p.z * .7, 8) + .05) / .3); c.copy(mix('#94917d', '#5f6255', damp * .8, .95 + .1 * noise3(j * .8, i * .9, 2))).lerp(d.set('#33362d'), .5 * mould); if (i === 0 || j === 0 || j === NU - 1 || i === NW - 1) c.multiplyScalar(.74); if (j === 7 || j === 14) c.multiplyScalar(1.14);
+  } }), p => .1 * smooth((7.6 - p.y) / 3.5) + .02));
+  // Rags of it hang from the split and from the hem, and turn.
+  for (const [u, w, long, wide, seed] of [[.36, .62, 1.7, .42, 1], [.53, .8, 1.3, .34, 2], [.2, .74, 2.1, .52, 3], [.06, .78, 1.8, .42, 4], [.7, .9, .9, .3, 5]]) {
+    const { x, y, z } = at(u, w), n = 8, edge = [0, 1].map(s => Array.from({ length: n }, (_, i) => { const t = i / (n - 1), turn = .5 * seed + t * 2.7 + .5 * Math.sin(t * 7), half = wide / 2 * (1 - .6 * smooth((t - .6) / .4)) * (1 + .3 * noise3(i * 1.7, s * 4, seed)); return v(x + .14 * Math.sin(t * 6 + seed * 2) * t + (s ? 1 : -1) * Math.cos(turn) * half, y + .25 - long * t - (s ? .24 * smooth((t - .8) / .2) : 0), z + .15 * t + (s ? 1 : -1) * Math.sin(turn) * half); }));
+    leaf.push(sway(skin(edge, { paint: (p, c, _i, j) => { c.copy(mix('#8b8874', '#4d5046', .5 + .5 * noise3(p.y * 1.4, j, seed), j % 2 ? .95 : 1.08)); } }), p => .2 * smooth((y + .25 - p.y) / long)));
   }
-  // The lines: eight still come together over the load, to a knot and the torn end of a strap; two hang loose.
-  const knot = v(.08, 3.25, -.5), line = (p: V[], r = .026): void => { solid.push(sweep(p.map(q => ({ at: q, radius: r })), 3, '#cfc6a4', () => 1, (_q, t, _w, c) => c.multiplyScalar(1 - .25 * t))); };
-  for (const gore of [0, 1, 2, 5, 6, 7, 8, 9]) {
-    const a = at(gore, 0, 1), k = dice.range(.12, .4);
-    line([0, .3, .62, 1].map(t => v(lerp(a.x, knot.x, t), lerp(a.y, knot.y, t) - k * 4 * t * (1 - t), lerp(a.z, knot.z, t) + .1 * k * Math.sin(t * 6))));
-  }
-  for (const [gore, long] of [[4, 2.3], [10, 1.7]]) { const a = at(gore, 0, 1); line([0, .35, .7, 1].map(t => v(a.x + .16 * Math.sin(t * 5 + gore), a.y - long * t, a.z + .12 * Math.sin(t * 4)))); }
-  const kit = new Kit(new Dice(31));
-  kit.add(new THREE.IcosahedronGeometry(.13, 0), '#cfc6a4', { x: knot.x, y: knot.y, z: knot.z, sy: 1.3 });
-  kit.add(new THREE.BoxGeometry(.15, .44, .035), INK.canvas, { x: knot.x + .05, y: knot.y - .3, z: knot.z + .02, rz: .12, ry: .4 }); kit.add(new THREE.BoxGeometry(.14, .34, .035), INK.canvas, { x: knot.x - .07, y: knot.y - .24, z: knot.z, rz: -.22, ry: -.3 });
-  // The two limbs it broke: they come out of the trees behind, left and right, and end in splinters.
-  const limb = (p: V[], r: number, seed: number): void => {
-    const n = p.length; solid.push(sweep(p.map((q, i) => ({ at: q, radius: r * (1 - .5 * i / (n - 1)) })), 7, INK.barkPale, (t, w) => 1 + .16 * noise3(Math.cos(w) * 1.3 + seed, t * 9, Math.sin(w) * 1.3), (q, t, w, c) => { c.lerp(d.set(INK.barkDark), clamp(.45 + .8 * noise3(q.x * 1.8, q.y * 5, w * .8), 0, .8)); if (t > .985) c.set('#d6b27c'); }));
-    const end = p[n - 1], way = v(0, 0, 0).subVectors(end, p[n - 2]).normalize(), q = new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), way), e = new THREE.Euler().setFromQuaternion(q);
-    for (let i = 0; i < 4; i++) { const w = i / 4 * 6.28 + seed, o = v(Math.cos(w) * r * .3, .22, Math.sin(w) * r * .3).applyQuaternion(q); kit.add(new THREE.ConeGeometry(r * .2, dice.range(.5, .95), 3), '#d6b27c', { x: end.x + o.x, y: end.y + o.y, z: end.z + o.z, rx: e.x + dice.range(-.16, .16), ry: e.y, rz: e.z + dice.range(-.16, .16) }, .15); }
-  };
-  limb([v(-7.4, 6.2, -7), v(-5.3, 7.5, -6), v(-3, 8.75, -4.9), v(-.6, 9.5, -4), v(1.9, 10.05, -3.3), v(3, 10.6, -3)], .3, 1);
-  limb([v(7.6, 5.9, -6.4), v(6, 6.9, -5.4), v(4.2, 7.55, -4.2), v(2.2, 7.95, -2.9), v(1.2, 8.35, -1.8)], .25, 5);
-  for (const [a, b, r] of [[v(-4.2, 8.1, -5.4), v(-5.2, 10.1, -4.7), .1], [v(5.2, 7.2, -4.9), v(6.2, 8.9, -4.2), .09], [v(5.7, 7, -5.2), v(6.9, 6.1, -4), .07]] as const) solid.push(sweep([{ at: a, radius: r }, { at: v(0, 0, 0).lerpVectors(a, b, .55).add(v(.12, -.1, .1)), radius: r * .75 }, { at: b, radius: r * .3 }], 5, INK.bark));
+  // The limbs it hangs from come out of the trees behind, left and right. Rope goes round them, and on from the free corner nowhere.
+  const kit = new Kit(new Dice(31)), limb = (p: V[], r: number, seed: number): void => { const n = p.length; solid.push(sweep(p.map((q, i) => ({ at: q, radius: r * (1 - .6 * i / (n - 1)) })), 7, INK.bark, (t, w) => 1 + .16 * noise3(Math.cos(w) * 1.3 + seed, t * 9, Math.sin(w) * 1.3), (q, _t, w, c) => { c.lerp(d.set(INK.barkDark), clamp(.45 + .8 * noise3(q.x * 1.8, q.y * 5, w * .8), 0, .8)).lerp(d.set(INK.moss), .3 * smooth(Math.sin(w) + .4 * noise3(q.x, q.z, 3))); })); };
+  limb([v(-8.2, 6.4, -7.4), v(-6.6, 7.7, -6.4), v(-5.2, 8.75, -5.4), v(-3.7, 9.5, -4.9), v(-2.2, 10.4, -4.8)], .3, 1); limb([v(8.2, 6, -6.6), v(6.7, 7.1, -5.6), v(5.1, 8.05, -4.8), v(3.9, 8.9, -4.6), v(3.2, 10.2, -4.4)], .27, 5); limb([v(8.6, 5.2, .4), v(7, 6.0, 1.1), v(5.6, 6.3, 1.7), v(4.4, 7.2, 2)], .2, 9);
+  const rope = (p: V[], r = .03): void => { solid.push(sweep(p.map(q => ({ at: q, radius: r })), 3, '#a08f6c', () => 1, (q, t, _w, c) => c.multiplyScalar(.8 + .25 * Math.sin(t * 60) * .5 + .2 * noise3(q.x * 3, q.y * 3)))); };
+  const wound = (q: V, r: number, way: V): void => { for (const o of [-.07, 0, .07]) { const g = new THREE.TorusGeometry(r, .03, 3, 9), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 0, 1), way.clone().normalize())); kit.add(g, '#a08f6c', { x: q.x + way.x * o, y: q.y + way.y * o, z: q.z + way.z * o, rx: e.x, ry: e.y, rz: e.z }, .1); } };
+  for (const [corner, to, r, way] of [[A, v(-5.2, 8.75, -5.4), .25, v(1.4, .9, .5)], [B, v(5.1, 8.05, -4.8), .22, v(-1.4, .9, .2)], [C, v(5.6, 6.3, 1.7), .15, v(-1.3, .5, .4)]] as const) { rope([corner, v(0, 0, 0).lerpVectors(corner, to, .5).add(v(0, -.04, 0)), to]); wound(to, r, way); kit.ring(.09, .022, INK.ironPale, { x: corner.x, y: corner.y, z: corner.z }, [3, 8]); }
+  // (two ties along its edges, still tight; and the rope of the corner that let go)
+  const m = at(.5, 0); rope([m, v(m.x + .1, m.y + 1.2, m.z - .3), v(m.x + .3, m.y + 2.6, m.z - .9)], .024); const e = at(1, .5); rope([e, v(e.x + 1.6, e.y + .4, e.z - .4), v(e.x + 3.6, e.y + .5, e.z - 1.2)], .024); const free = at(.02, .8); rope([free, v(free.x - .1, free.y - .6, free.z + .1), v(free.x + .06, free.y - 1.3, free.z), v(free.x + .2, free.y - 1.75, free.z + .12)]);
+  // Water has stood in the belly of it long enough for leaves to come down and rot.
+  const thin: V[] = Array.from({ length: 16 }, () => at(dice.range(.42, .72), dice.range(.3, .66))); for (const p of thin) kit.add(new THREE.CircleGeometry(dice.range(.1, .2), 5), mix(INK.leafDead, INK.leafDry, dice.next() * .6), { x: p.x, y: p.y + .06, z: p.z, rx: -1.25 + dice.range(-.3, .3), ry: dice.range(-.4, .4), sx: .6 });
   return { geometry: join([...solid, kit.build()]), leaf: join(leaf) };
 }
 
@@ -455,7 +440,7 @@ function marker(): GroveModel {
 
 export const GROVE_AIR: Record<string, GroveModelSpec> = {
   groveload: { label: 'The lost load', variants: 1, size: [3.1, 2, 3.1], build: load },
-  groveparachute: { label: 'Torn cargo parachute', variants: 1, size: [15.3, 8.2, 6.9], build: parachute },
+  grovetarp: { label: 'Torn sheet on ropes in the trees', variants: 1, size: [16.8, 8, 9], build: tarp },
   grovebird: { label: 'The way out: twin-rotor transport', variants: 1, size: [5.3, 8.1, 23.2], build: bird },
   groverotor: { label: 'Rotor, three blades', variants: 1, size: [21.5, 1.2, 22.4], build: rotor },
   grovetruss: { label: 'Bridge: arched truss', variants: 1, size: [26, 5.6, .6], build: truss },

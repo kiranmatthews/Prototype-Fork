@@ -13,7 +13,7 @@ import { Dice, INK, Kit, clamp, fbm, join, lerp, noise3, smooth, sweep, type Gro
 //   a red cross       not here (always slanting, of two uneven strokes)
 //   red sticks        TNT; red rays: it goes off
 //   sticks in a star  Nitro: it shines
-//   disc, ribs, star of leaves   the three covers: rice tray, iron, banana leaves
+//   disc, ribs, star of leaves   the three covers: round lid, iron, banana leaves
 //
 // What a sheet shows comes from the table its field is made of (levels/nightmare-grove/fields.ts), so the two cannot
 // disagree. The bottom of a sheet is where he stands, the top is where he is going. Everything he must know is drawn at
@@ -565,7 +565,7 @@ export function sheetFrame(index: number): { model: GroveModel; lamp: THREE.Buff
   // An arm forward from the upper pole, and the hood on it.
   const lampY = top + .3, out = .56, tin = new THREE.Color(INK.iron), rust = new THREE.Color(INK.rust);
   parts.push(cane(V(.03, top - .1, -.06), V(-.01, top + .64, -.02), .042, seed + 11, 6, .4), sweep([V(0, top + .56, -.03), V(0, top + .66, .2), V(0, top + .64, out - .06), V(0, top + .57, out)].map(at => ({ at, radius: .021 })), 6, INK.ironDark));
-  kit.add(new THREE.LatheGeometry([[.03, .17], [.1, .15], [.27, .02], [.3, -.03], [.285, -.035], [.25, .005], [.09, .12], [.001, .13]].map(([a, b]) => new THREE.Vector2(a, b)).reverse(), 14), INK.iron, { x: 0, y: top + .43, z: out, rx: -.12 }, 0, (p, c) => c.copy(tin).lerp(rust, clamp(.35 + .6 * noise3(p.x * 9 + index, p.y * 9, p.z * 9) + (p.y < 0 ? .35 : 0), 0, 1)));
+  kit.add(new THREE.LatheGeometry([[.03, .24], [.11, .23], [.15, .18], [.172, -.03], [.16, -.035], [.135, .16], [.09, .19], [.001, .2]].map(([a, b]) => new THREE.Vector2(a, b)).reverse(), 14), INK.iron, { x: 0, y: top + .43, z: out, rx: -.12 }, 0, (p, c) => c.copy(tin).lerp(rust, clamp(.35 + .6 * noise3(p.x * 9 + index, p.y * 9, p.z * 9) + (p.y < 0 ? .35 : 0), 0, 1)));
   const glow = new Kit();
   if (bulb) { kit.tube(.03, .035, .1, 8, INK.ironDark, { y: lampY + .13, z: out }); glow.turn([[.001, -.115], [.05, -.1], [.082, -.045], [.078, .005], [.045, .055], [.032, .1], [.001, .1]], 12, INK.bulb, { y: lampY - .01, z: out }); }
   else {

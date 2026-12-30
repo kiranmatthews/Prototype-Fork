@@ -7,7 +7,7 @@ import { Dice, INK, Kit, clamp, fbm, join, noise3, smooth, type GroveModelSpec }
 // what is printed hangs in a frame beside the lane (prints.ts), and that is how one knows the clue from the ground.
 //
 //   hatch    planks over a dug hole, all alike: only the sheet tells them apart
-//   tray     the big round basket rice is dried in: a disc
+//   tray     a big round lid, woven of cane, off one of the vats: a disc
 //   iron     a corrugated sheet, one corner bent up: a ribbed square
 //   leaves   banana leaves laid round a middle: a dark star
 //   slab     a paving stone of the pagoda's court
@@ -64,7 +64,7 @@ function plank(w: number, h: number, l: number, seed: number): THREE.BufferGeome
 }
 
 function tray(w: number, l: number, seed: number): THREE.BufferGeometry {
-  // Split bamboo, woven over and under, in a rim as thick as an arm; a little rice has been left in it.
+  // Split cane, woven over and under, in a rim as thick as an arm; dead leaves have blown into it.
   const dice = new Dice(seed * 4337 + 7), r = Math.min(w, l * 1.12) / 2, deep = Math.min(1.12, l / (2 * r)), kit = new Kit(dice), sides = 44, rings = 9;
   const bowl = new THREE.BufferGeometry(), position: number[] = [], colors: number[] = [];
   const at = (i: number, j: number): [number, number, number] => { const q = i / rings * r * .95, a = j / sides * Math.PI * 2; return [Math.cos(a) * q, .075 + .05 * (i / rings) ** 3, Math.sin(a) * q * deep]; };
@@ -77,7 +77,7 @@ function tray(w: number, l: number, seed: number): THREE.BufferGeometry {
   for (const [q, high, thick, ink] of [[r * .965, .13, .085, INK.bambooDry], [r * .93, .2, .035, INK.bambooDark]] as const) rim.push(kitRing(q, deep, high, thick, ink, seed));
   // (bound to the rim with cane, all the way round)
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + seed; kit.box(.07, .2, .22, INK.timberDark, { x: Math.cos(a) * r * .96, y: .13, z: Math.sin(a) * r * .96 * deep, ry: -a }); }
-  for (let i = 0; i < 9; i++) { const a = dice.range(0, 6.28), q = dice.range(.1, .62) * r; kit.ball(dice.range(.12, .3), mix('#d8c98a', INK.straw, .5, .8), { x: Math.cos(a) * q, y: .085, z: Math.sin(a) * q * deep, sy: .12 }, [7, 4], .12); }
+  for (let i = 0; i < 7; i++) { const a = dice.range(0, 6.28), q = dice.range(.1, .8) * r; kit.ball(dice.range(.11, .2), mix(INK.leafDead, INK.litter, dice.next(), .8), { x: Math.cos(a) * q, y: .1, z: Math.sin(a) * q * deep, ry: dice.range(0, 3), sy: .07, sz: .45 }, [6, 4], .2); }
   return join([bowl, ...rim, kit.build()]);
 }
 function kitRing(r: number, deep: number, y: number, thick: number, ink: string, seed: number): THREE.BufferGeometry {

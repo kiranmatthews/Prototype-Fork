@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Dice, INK, Kit, clamp, contact, join, lerp, noise3, put, smooth, sweep, type GroveModel, type GroveModelSpec, type SweepRing } from './model';
 
 // WHAT GROWS BESIDE THE ROAD, from the ground to a man's reach and beyond: banana, nipa, elephant ears, fern, coarse grass,
-// rice, creepers; and the two palms that stand over a paddy. They are nearest to the fires, so they are what is green in the
+// creepers; what has taken the still water, rushes and lilies; and the two palms that stand over it. They are nearest to the fires, so they are what is green in the
 // picture: big leaves, lit against black.
 //
 // A leaf is one sheet, and it is told at night by three things. It has a FOLD along its rib, so that one half takes the fire
@@ -349,27 +349,26 @@ function bell(k: Skin, at: V, r: number, turn: number, petal: THREE.Color, eye: 
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt * Math.cos(turn), turn, tilt * Math.sin(turn))), place = (a: number, out: number, y: number): V => v(Math.cos(a) * out * r, y * r, Math.sin(a) * out * r).applyQuaternion(q).add(at);
   for (let i = 0; i < petals; i++) { const a = i / petals * TURN, h = Math.PI / petals; k.tri(k.dot(place(0, 0, -.25), mix(eye, petal, .15), .01), k.dot(place(a + h * broad, 1, .3), petal, .02), k.dot(place(a - h * broad, 1.02, .12), petal, .02)); }
 }
-function groverice(variant: number): GroveModel {
-  const which = wrap(variant, 3), dice = new Dice(0x2c5f + which * 3581), k = new Skin(p => lerp(.5, 1, smooth(p.y / .2)));
-  // Planted by hand: three rows, a hand's breadth between the tufts, none quite straight.
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 8; i++) {
-    if (which === 1 && (row * 8 + i) % 11 === 6 || which === 2 && (row * 8 + i) % 13 === 4) continue;
-    const x = (i - 3.5) * .3 + dice.range(-.04, .04), z = (row - 1) * .36 + dice.range(-.04, .04) + .03 * Math.sin(i + which), from = dice.range(0, TURN), blades = 5, tone = dice.range(.86, 1.14);
-    for (let j = 0; j < blades; j++) {
-      const a = from + j / blades * TURN + dice.range(-.3, .3), rise = dice.range(1.12, 1.45), long = dice.range(.27, .38), d = v(Math.cos(a) * Math.cos(rise), Math.sin(rise), Math.sin(a) * Math.cos(rise)), side = v(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(.017), root = v(x + Math.cos(a) * .014, -.04, z + Math.sin(a) * .014), mid = root.clone().addScaledVector(d, long * .72), tip = mid.clone().add(v(Math.cos(a) * .11, .035, Math.sin(a) * .11));
-      const low = mix(DEEP, INK.rice, .5, tone), high = mix(INK.rice, LIT, .5, tone * dice.range(.9, 1.15)), foot = k.dot(root, low), l = k.dot(mid.clone().add(side), high, .02), r = k.dot(mid.clone().sub(side), high, .02), t = k.dot(tip, high, .04);
-      k.tri(foot, l, r).tri(l, t, r);
-    }
+/** What stands in the water where nobody has cut it: rushes, straight up and close together, some of them snapped, and on a few the brown
+ * head of a bulrush. */
+function groverush(variant: number): GroveModel {
+  const which = wrap(variant, 3), dice = new Dice(0x2c5f + which * 3581), k = new Skin(p => lerp(.4, 1, smooth(p.y / .9))), solid: THREE.BufferGeometry[] = [], [count, tall, wide, heads] = [[34, 1.25, 1.1, 3], [26, 1.6, .8, 4], [30, .85, 1.3, 0]][which];
+  for (let i = 0; i < count; i++) {
+    const w = i * GOLDEN, out = Math.sqrt((i + .5) / count), root = v(Math.cos(w) * out * wide, -.15, Math.sin(w) * out * .55), long = tall * dice.range(.62, 1.2), dead = dice.next() < .22, turn = dice.range(0, TURN), lean = dice.range(.02, .22), snapped = dice.next() < .14, bend = snapped ? dice.range(.45, .7) : .62;
+    const d = v(Math.cos(turn) * lean, 1, Math.sin(turn) * lean), side = v(-Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(dice.range(.016, .026)), mid = root.clone().addScaledVector(d, long * bend), tip = snapped ? mid.clone().add(v(Math.cos(turn) * long * .4, -long * .1, Math.sin(turn) * long * .4)) : root.clone().addScaledVector(d, long).add(v(Math.cos(turn) * long * lean * .9, -long * lean * .22, Math.sin(turn) * long * lean * .9));
+    const tone = dice.range(.75, 1.15), low = dead ? mix(INK.leafDead, INK.mudDark, .4, tone) : mix(DEEP, INK.leafBlue, .3, tone), high = dead ? mix(INK.leafDry, INK.leafDead, .4, tone) : mix(GREEN, LIT, dice.range(0, .55), tone), a = k.dot(root.clone().sub(side), low), b = k.dot(root.clone().add(side), low), l = k.dot(mid.clone().add(side), high, .03 * long), r = k.dot(mid.clone().sub(side), high, .03 * long), t = k.dot(tip, high, .09 * long);
+    k.quad(a, b, l, r).tri(r, l, t);
   }
-  return { leaf: k.build() };
+  for (let i = 0; i < heads; i++) { const w = i * 2.1 + which, foot = v(Math.cos(w) * .5 * wide, -.15, Math.sin(w) * .3), top = foot.clone().add(v(.1 * Math.cos(w * 2), tall * (1.02 + .12 * (i % 2)), .08 * Math.sin(w * 3))), neck = foot.clone().lerp(top, .82); solid.push(sweep(limb([[foot, .013], [neck, .011]]), 3, INK.leafDry), sweep(limb([[neck, .03], [neck.clone().lerp(top, .3), .036], [top, .028], [top.clone().add(v(0, .08, 0)), .006]]), 5, '#5a3a22')); }
+  return { geometry: solid.length ? join(solid) : undefined, leaf: k.build() };
 }
 /** A round leaf on the water or above it: a shallow dish, split at one place if it floats. */
 function pad(k: Skin, at: V, r: number, o: { turn: number; dish: number; tilt: number; body: THREE.Color; stir: number; split?: boolean; sides?: number }): void {
   const n = o.sides ?? 10, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.tilt * Math.cos(o.turn), 0, o.tilt * Math.sin(o.turn))), eye = k.dot(at, mix(o.body, LIT, .7), 0), ring = Array.from({ length: n + 1 }, (_, i) => { const a = o.turn + (o.split ? .22 + i / n * (TURN - .44) : i / n * TURN), out = r * (1 + .05 * Math.sin(i * 2.4 + o.turn)), vein = i % 2; return k.dot(v(Math.cos(a) * out, (o.dish + (vein ? .06 : -.02)) * r, Math.sin(a) * out).applyQuaternion(q).add(at), vein ? mix(o.body, LIT, .3) : o.body.clone().multiplyScalar(.82), o.stir); });
   for (let i = 0; i < n; i++) k.tri(eye, ring[i + 1], ring[i]);
 }
-function grovelotus(variant: number): GroveModel {
-  const which = wrap(variant, 2), dice = new Dice(0x68c9 + which * 911), solid: THREE.BufferGeometry[] = [];
+function grovelily(variant: number): GroveModel {
+  const which = wrap(variant, 2), dice = new Dice(0x68c9 + which * 911);
   if (which) {
     // Water hyacinth: rosettes of round shining leaves on swollen stalks, close together, and one pale spike.
     const k = new Skin(p => lerp(.5, 1, smooth(p.y / .22)));
@@ -383,16 +382,14 @@ function grovelotus(variant: number): GroveModel {
     return { leaf: k.build() };
   }
   const k = new Skin(p => p.y < .06 ? .82 : 1);
-  // Lotus: leaves flat on the water, others held up over it like dishes; a bud, a flower, and last year's pod.
-  for (const [i, [x, z, y, r]] of ([[-.42, .3, .015, .27], [.12, .5, .02, .24], [.56, .18, .015, .23], [-.6, -.24, .02, .2], [-.12, -.02, .44, .34], [.36, -.34, .58, .31], [-.4, -.44, .3, .26], [.42, .5, .25, .2], [.62, -.26, .02, .18], [-.16, .68, .015, .17]] as const).entries()) {
-    pad(k, v(x, y, z), r, { turn: i * 1.7, dish: y > .1 ? .22 : .03, tilt: y > .1 ? .28 : .02, body: mix(mix(INK.leafBlue, GREEN, .45), LIT, .12 * (i % 3), dice.range(.9, 1.12)), stir: y > .1 ? .03 : .006, split: y < .1, sides: 12 });
-    if (y > .1) solid.push(sweep(limb([[v(x * .85, -.25, z * .85), .012], [v(x, y, z), .012]]), 3, INK.bamboo));
+  // Water lilies: leaves flat on the water, close together and one over the edge of the next, a few of them eaten or brown; and one
+  // pale flower that is open at night.
+  for (const [i, [x, z, r]] of ([[-.42, .3, .27], [.1, .52, .24], [.56, .2, .25], [-.62, -.22, .22], [-.08, -.02, .31], [.4, -.36, .27], [-.3, -.52, .24], [.66, .58, .17], [.72, -.12, .19], [-.18, .74, .17], [-.8, .12, .16], [.1, -.66, .16]] as const).entries()) {
+    const old = i % 5 === 3; pad(k, v(x, .012 + .006 * (i % 4), z), r, { turn: i * 1.7, dish: .03 + (i % 4 === 2 ? .12 : 0), tilt: .02 + (i % 4 === 2 ? .12 : 0), body: old ? mix(INK.leafDead, GREEN, .35) : mix(mix(INK.leafBlue, GREEN, .5), LIT, .1 * (i % 3), dice.range(.85, 1.1)), stir: .006, split: true, sides: 11 });
   }
-  const stalk = (x: number, z: number, y: number): V => { solid.push(sweep(limb([[v(x * .8, -.25, z * .8), .013], [v(x, y, z), .012]]), 3, INK.bamboo)); return v(x, y, z); }, flower = stalk(.02, .24, .62), bud = stalk(-.22, -.42, .72), pod = stalk(.64, -.1, .4), pink = mix(INK.flower, INK.bone, .45);
-  for (const [n, out, up] of [[7, 1, .55], [5, .5, .95]] as const) for (let i = 0; i < n; i++) { const a = i / n * TURN + out, at = (w: number, r: number, h: number): V => flower.clone().add(v(Math.cos(a + w) * r, h, Math.sin(a + w) * r)), c = mix(pink, INK.bone, .3), foot = k.dot(flower, mix(pink, INK.straw, .5), .02), tip = k.dot(at(0, .19 * out, .19 * up), pink, .035); k.tri(foot, tip, k.dot(at(-.42, .13 * out, .08 * up), c, .03)).tri(foot, k.dot(at(.42, .13 * out, .08 * up), c, .03), tip); }
-  solid.push(sweep(limb([[bud.clone(), .025], [bud.clone().add(v(0, .06, 0)), .05], [bud.clone().add(v(0, .17, 0)), .008]]), 5, pink, () => 1, (_p, t, _w, c) => { c.copy(mix(LIT, pink, t * 2)); }));
-  solid.push(sweep(limb([[pod.clone().add(v(0, -.02, 0)), .012], [pod.clone().add(v(0, .08, 0)), .06]]), 6, INK.leafDead, () => 1, (_p, t, _w, c) => { c.copy(mix(INK.leafDead, INK.leafDry, t)); }));
-  return { geometry: join(solid), leaf: k.build() };
+  const flower = v(.02, .07, .24), white = mix(INK.bone, '#ffffff', .3);
+  for (const [n, out, up] of [[8, 1, .5], [6, .62, .95]] as const) for (let i = 0; i < n; i++) { const a = i / n * TURN + out, at = (w: number, r: number, h: number): V => flower.clone().add(v(Math.cos(a + w) * r, h, Math.sin(a + w) * r)), foot = k.dot(flower, mix(white, INK.straw, .5), .01), tip = k.dot(at(0, .17 * out, .13 * up), white, .012); k.tri(foot, tip, k.dot(at(-.34, .11 * out, .05 * up), white, .01)).tri(foot, k.dot(at(.34, .11 * out, .05 * up), white, .01), tip); }
+  return { leaf: k.build() };
 }
 
 // ---- roots, stones, what has fallen ---------------------------------------------------------------------------------------
@@ -524,8 +521,8 @@ export const GROVE_GROWTH: Record<string, GroveModelSpec> = {
   grovereed: { label: 'Coarse grass', variants: 4, size: [2.6, 1.95, 2.5], build: grovereed },
   groveshoot: { label: 'Low plant', variants: 4, size: [0.8, 0.3, 0.8], build: groveshoot, castShadow: false },
   grovecreeper: { label: 'Creeper', variants: 3, size: [2.3, 0.25, 1.8], build: grovecreeper, castShadow: false },
-  groverice: { label: 'Young rice', variants: 3, size: [2.5, 0.28, 1.2], build: groverice, castShadow: false },
-  grovelotus: { label: 'Lotus and hyacinth', variants: 2, size: [1.6, 1.05, 1.55], build: grovelotus, castShadow: false },
+  groverush: { label: 'Rushes in water', variants: 3, size: [2.4, 1.4, 1.3], build: groverush, castShadow: false },
+  grovelily: { label: 'Water lilies, hyacinth', variants: 2, size: [1.9, .25, 1.8], build: grovelily, castShadow: false },
   grovesnarl: { label: 'Roots in a bank', variants: 4, size: [2.9, 1.1, 0.42], build: grovesnarl },
   groverock: { label: 'Boulder', variants: 3, size: [2.4, 1.55, 1.65], build: groverock },
   grovelitter: { label: 'Dead leaves', variants: 4, size: [1.5, 0.08, 1.4], build: grovelitter, castShadow: false },

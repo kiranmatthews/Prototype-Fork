@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { Dice, INK, blockGeometry, clamp, contact, join, lerp, noise3, put, smooth, sway, sweep, type GroveModel, type GroveModelSpec } from './model';
 
-// WHAT STANDS ALONG THE ROAD AND IN THE CAMPS: poles and their wires, kilometre stones, sandbags, drums, crates, torches and
-// lanterns, wire, and the four things a player steers by in the villa's yard. Rough, heavy, a little crooked, and each with
-// an outline of its own: at night that is most of what is seen of it. Nothing here is red but the sticks in the open crate
-// and, dull as old brick, the heads of the stones; and no letter stands on anything but those.
+// WHAT STANDS ALONG THE ROAD AND IN THE CAMPS. Of the road's own there are only the poles and their wires and the old stones that
+// still count down to something. The rest, sandbags, drums, crates, torches, lanterns and wire, belongs to whoever has mined it since,
+// and is never there himself. And the four things a player steers by in the yard of the big house. Rough, heavy, a little crooked, and
+// each with an outline of its own: at night that is most of what is seen of it. Nothing here is red but the sticks in the open crate,
+// and no letter stands on anything: on the stones there is a number, and not on all of them.
 
 /** The wires of one span end this far on (toward -Z), at the next pole. */
 export const WIRE_SPAN = 26;
@@ -175,19 +176,19 @@ function pole(variant: number): GroveModel {
     parts.push(wire(line([v(-1.0, 5.93, .06), v(-.85, 6.4, .12), onArm(ARMS[1], -.42, -.03)], 6), .012, INK.ironDark));
     glow.push(put(turned([[0, -.1], [.062, -.07], [.075, -.01], [.045, .07], [.03, .1]], INK.bulb, { sides: 8, paint: (p, _s, c) => { if (p.y < 0) c.lerp(new THREE.Color('#fff6da'), .7); } }), -1.3, 5.43, 0));
   } else {
-    // Rungs of bent iron, for him who mends the wires.
+    // Rungs of bent iron, for whoever used to mend the wires.
     for (let i = 0; i < 6; i++) { const p = axis(2.6 + i * .52), s = i % 2 ? 1 : -1; parts.push(bar(v(p.x + s * .06, p.y, p.z + .03), v(p.x + s * .27, p.y + .035, p.z + .05), .017, iron, { sides: 4 })); }
   }
   return { geometry: join(parts), glow: glow.length ? join(glow) : undefined, lamps: variant === 2 ? [{ at: [-1.3, 5.36, 0], colour: '#ffc27a', power: 5 }] : undefined };
 }
 
-/** Five wires of one span, neck to neck; no tangle: that came decades later. */
+/** Five wires of one span, neck to neck. */
 function wires(): GroveModel {
   const sag = [.62, .55, .74, .8, .5], drift = [.05, -.04, .06, -.05, .03];
   return { geometry: join(ENDS.map((p, i) => wire(Array.from({ length: 11 }, (_, k) => { const t = k / 10, hang = 4 * t * (1 - t); return v(p.x + drift[i] * hang, p.y - sag[i] * hang, p.z - WIRE_SPAN * t); }), .0175, i % 2 ? '#4d4a44' : '#5a5349'))) };
 }
 
-// --------------------------------------------------------------------------------------------------------- kilometre stones
+// ------------------------------------------------------------------------------------------------------------- road stones
 /** A raised stroke along flat points, `wide` across: its face at `z + high`, its walls down to `z`. The corners are mitred. */
 function stroke(points: readonly (readonly [number, number])[], wide: number, z: number, high: number, ink: Ink, closed = false): Part {
   const n = points.length, position: number[] = [], colour: number[] = [], face = new THREE.Color(ink), wall = face.clone().multiplyScalar(.6), left: [number, number][] = [], right: [number, number][] = [];
@@ -210,50 +211,48 @@ function stroke(points: readonly (readonly [number, number])[], wide: number, z:
   return g;
 }
 type Glyph = { wide: number; lines: readonly (readonly (readonly [number, number])[])[]; rings?: readonly (readonly (readonly [number, number])[])[] };
-/** A grave falls from the left down to the right. It stands clear over its letter. */
-const GRAVE = [[.18, 1.74], [.68, 1.4]] as const;
-const ROUND = [[.27, 1], [.73, 1], [1, .77], [1, .23], [.73, 0], [.27, 0], [0, .23], [0, .77]] as const;
 const GLYPHS: Record<string, Glyph> = {
-  S: { wide: .86, lines: [[[1, .82], [.8, 1], [.22, 1], [0, .86], [0, .66], [.2, .54], [.8, .46], [1, .34], [1, .14], [.78, 0], [.2, 0], [0, .18]]] },
-  À: { wide: 1, lines: [[[0, 0], [.5, 1]], [[1, 0], [.5, 1]], [[.2, .32], [.8, .32]], GRAVE] },
-  I: { wide: 0, lines: [[[0, 0], [0, 1]]] },
-  G: { wide: .92, lines: [[[1, .82], [.77, 1], [.25, 1], [0, .78], [0, .22], [.25, 0], [.77, 0], [1, .18], [1, .47], [.56, .47]]] },
-  Ò: { wide: .92, lines: [GRAVE], rings: [ROUND] },
-  N: { wide: .9, lines: [[[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, 1], [1, 0]]] },
+  '0': { wide: .6, lines: [], rings: [[[.3, 1], [.7, 1], [1, .8], [1, .2], [.7, 0], [.3, 0], [0, .2], [0, .8]]] },
   '1': { wide: .3, lines: [[[0, .74], [1, 1], [1, 0]]] },
+  '2': { wide: .56, lines: [[[0, .82], [.22, 1], [.74, 1], [1, .82], [1, .62], [0, .02], [1, .02]]] },
   '3': { wide: .56, lines: [[[.02, .86], [.26, 1], [.7, 1], [.94, .86], [.94, .67], [.68, .53], [.36, .53]], [[.68, .53], [1, .37], [1, .15], [.74, 0], [.24, 0], [0, .15]]] },
   '4': { wide: .62, lines: [[[.74, 0], [.74, 1]], [[.74, 1], [0, .3]], [[0, .3], [1, .3]]] },
   '5': { wide: .56, lines: [[[.94, 1], [.12, 1], [.05, .55], [.7, .6], [1, .43], [1, .17], [.74, 0], [.24, 0], [0, .14]]] },
+  '6': { wide: .58, lines: [[[.92, .95], [.6, 1], [.24, .82], [0, .4]]], rings: [[[.27, .56], [.73, .56], [1, .4], [1, .16], [.73, 0], [.27, 0], [0, .16], [0, .4]]] },
+  '7': { wide: .56, lines: [[[0, 1], [1, 1], [.34, 0]]] },
   '8': { wide: .56, lines: [], rings: [[[.28, 1], [.72, 1], [.93, .87], [.93, .66], [.72, .53], [.28, .53], [.07, .66], [.07, .87]], [[.27, .53], [.73, .53], [1, .37], [1, .15], [.73, 0], [.27, 0], [0, .15], [0, .37]]] },
+  '9': { wide: .58, lines: [[[.08, .05], [.4, 0], [.76, .18], [1, .6]]], rings: [[[.27, 1], [.73, 1], [1, .84], [1, .6], [.73, .44], [.27, .44], [0, .6], [0, .84]]] },
 };
-/** A line of letters about x = 0, its foot at `y`, `high` tall: it returns how wide it came out. */
-function letters(text: string, y: number, high: number, wide: number, gap: number, z: number, ink: Ink, out: Part[]): number {
-  const h = high - wide, across = [...text].map(ch => GLYPHS[ch].wide * h), total = across.reduce((s, w) => s + w + wide, 0) + gap * (text.length - 1); let x = -total / 2 + wide / 2;
+/** A number about x = 0, its foot at `y`, `high` tall. Its paint has worn as unevenly as the stone under it. */
+function figures(text: string, y: number, high: number, wide: number, gap: number, z: number, ink: Ink, out: Part[], seed: number): void {
+  const h = high - wide, across = [...text].map(ch => GLYPHS[ch].wide * h), total = across.reduce((s, w) => s + w + wide, 0) + gap * (text.length - 1), parts: Part[] = []; let x = -total / 2 + wide / 2;
   [...text].forEach((ch, i) => {
     const g = GLYPHS[ch], at = (points: readonly (readonly [number, number])[]): [number, number][] => points.map(([a, b]) => [x + a * across[i], y + wide / 2 + b * h]);
-    for (const points of g.lines) out.push(stroke(at(points), points === GRAVE ? wide * .86 : wide, z, .016, ink));
-    for (const points of g.rings ?? []) out.push(stroke(at(points), wide, z, .016, ink, true));
+    for (const points of g.lines) parts.push(stroke(at(points), wide, z, .013, ink)); for (const points of g.rings ?? []) parts.push(stroke(at(points), wide, z, .013, ink, true));
     x += across[i] + wide + gap;
   });
-  return total;
+  const bare = new THREE.Color('#8f8b7e'); for (const part of parts) out.push(tint(part, (p, c) => c.lerp(bare, .85 * smooth(.42 + 1.5 * noise3(p.x * 6 + seed, p.y * 6, seed)))));
 }
-const KILOMETRES = [18, 14, 11, 8, 5, 3, 1] as const;
+/** What the stones count, one to a variant, and nobody knows to what; the last has lost its number. */
+const KILOMETRES: readonly (number | null)[] = [18, 14, 11, 8, 5, 3, 1, null];
+/** An old road stone: grey, chipped at its shoulder, a band of paint round it that is nearly gone. It has sunk to one side. */
 function kilometre(variant: number): GroveModel {
-  const dice = new Dice(311 + variant * 7), W = .3, D = .165, top = 1.2, round = 1.2 - W * .92, lime = new THREE.Color('#e9e4d4'), band = new THREE.Color('#7c3b2f'), green = new THREE.Color(INK.moss), mould = new THREE.Color(INK.damp);
+  const dice = new Dice(311 + variant * 7), W = .3, D = .165, top = 1.2, round = 1.2 - W * .92, lime = new THREE.Color('#a19d90'), band = new THREE.Color('#2f3231'), bare = new THREE.Color('#7d796c'), broken = variant % 2 ? 1 : -1, green = new THREE.Color(INK.moss), mould = new THREE.Color(INK.damp);
   // Its outline, from the ground up over the round top; four rings of it from the back to the front, the edges cut.
   const half = (y: number): number => y <= round ? W : W * Math.sqrt(Math.max(0, 1 - ((y - round) / (top - round)) ** 2));
-  const rows = [-.3, 0, .12, .3, .5, .72, .9, .998, .998, 1.06, 1.12, 1.165, 1.2], position: number[] = [], colour: number[] = [], c = new THREE.Color();
+  const rows = [-.3, 0, .12, .3, .5, .62, .7, .84, .92, 1.0, 1.06, 1.12, 1.165, 1.2], position: number[] = [], colour: number[] = [], c = new THREE.Color();
   const push = (x: number, y: number, z: number, dark: boolean): void => {
-    const chip = noise3(x * 7 + variant * 11, y * 7, z * 9), low = clamp(1 - y / .34 + .5 * noise3(x * 5 + variant * 3, y * 5, z), 0, 1);
-    position.push(x * (1 + .025 * chip), y, z * (1 + .05 * chip));
-    c.copy(dark ? band : lime).multiplyScalar(.96 + .07 * chip).lerp(mould, .55 * smooth(low)).lerp(green, .5 * smooth(low * 1.2 - .5)); contact(c, y, .3, .5);
+    // (one shoulder has been knocked off it, and there the stone is raw)
+    const chip = noise3(x * 7 + variant * 11, y * 7, z * 9), low = clamp(1 - y / .34 + .5 * noise3(x * 5 + variant * 3, y * 5, z), 0, 1), off = smooth((x * broken + (y - .86) * .9 - .14 + .05 * noise3(y * 9, z * 9, variant)) / .16);
+    position.push(x * (1 + .03 * chip) - broken * .13 * off, y - .11 * off, z * (1 + .06 * chip - .22 * off));
+    c.copy(dark ? band : lime).lerp(bare, dark ? .75 * smooth(.4 + 1.6 * noise3(x * 5 + variant, y * 9, z * 5)) : .5 + .5 * chip).multiplyScalar(.96 + .1 * chip).lerp(mould, .7 * smooth(low)).lerp(green, .55 * smooth(low * 1.2 - .3) + .3 * smooth(noise3(x * 3 + variant * 2, y * 3, z * 3 + 5) * 1.6)); if (off > .5) c.set('#97917f').multiplyScalar(.9 + .2 * chip); contact(c, y, .3, .5);
     // (rain has run down from the band)
-    if (!dark && y > .8) c.lerp(mould, .22 * smooth(noise3(x * 13 + variant * 5, 3) * 1.4));
+    if (!dark && y < .7) c.lerp(mould, .3 * smooth(noise3(x * 13 + variant * 5, 3) * 1.4) * smooth(y / .5));
     colour.push(c.r, c.g, c.b);
   };
   const cut = .032;
   for (let i = 0; i < rows.length - 1; i++) {
-    const [y0, y1] = [rows[i], rows[i + 1]]; if (y1 - y0 < 1e-6) continue; const dark = y0 >= .99, w = (y: number, k: number): number => Math.max(0, half(y) - k);
+    const [y0, y1] = [rows[i], rows[i + 1]]; if (y1 - y0 < 1e-6) continue; const dark = y0 >= .69 && y1 < .93, w = (y: number, k: number): number => Math.max(0, half(y) - k);
     // Front, back, the cut edges and the sides of this row.
     const strip = (a: [number, number], b: [number, number], ax: [number, number]): void => { // (a: x, z below; b: x, z above; ax: the other end)
       push(a[0], y0, a[1], dark); push(ax[0], y0, ax[1], dark); push(b[0], y1, b[1], dark);
@@ -270,10 +269,8 @@ function kilometre(variant: number): GroveModel {
   const area = (i: number): number => { const [a, b, d] = [0, 3, 6].map(k => v(position[i + k], position[i + k + 1], position[i + k + 2])); return b.sub(a).cross(d.sub(a)).length(); };
   for (let i = position.length - 9; i >= 0; i -= 9) if (area(i) < 1e-8) { position.splice(i, 9); colour.splice(i, 9); }
   const stone = new THREE.BufferGeometry(); stone.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); stone.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3)); stone.computeVertexNormals();
-  const parts = [stone];
-  letters('SÀI', .745, .152, .035, .036, D, '#1f2226', parts); letters('GÒN', .468, .152, .035, .034, D, '#1f2226', parts);
-  letters(String(KILOMETRES[variant]), .105, .29, .062, .052, D, '#1f2226', parts);
-  return { geometry: put(join(parts), 0, 0, 0, 0, 1, dice.range(-.07, -.02), dice.range(.02, .06) * (variant % 2 ? -1 : 1)) };
+  const parts = [stone], number = KILOMETRES[variant]; if (number !== null) figures(String(number), .2, .36, .066, .056, D + .002, '#26292a', parts, variant * 3 + 1);
+  return { geometry: put(join(parts), 0, 0, 0, 0, 1, dice.range(-.11, -.04), dice.range(.05, .13) * (variant % 2 ? -1 : 1)) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- sandbags
@@ -339,7 +336,7 @@ function bags(variant: number): GroveModel {
 }
 
 // ------------------------------------------------------------------------------------------------------- drums and crates
-/** An oil drum .7 m across, 1.05 m high, its foot at the origin. `paint`: olive, blue-grey, or white to the middle. */
+/** An oil drum .7 m across, 1.05 m high, its foot at the origin: what paint there was, and rust; one is white to the middle. */
 function drum(sides: number, ink: Ink, seed: number, o: { white?: number; foot?: boolean } = {}): Part {
   const rust = new THREE.Color(RUST), dark = new THREE.Color(INK.tileDark).lerp(new THREE.Color(INK.ironDark), .5), lime = new THREE.Color('#dcd7c6');
   const profile: [number, number][] = [[.352, .0], [.336, .045], [.336, .335], [.357, .365], [.336, .395], [.336, .655], [.357, .685], [.336, .715], [.336, 1.0], [.352, 1.05], [.32, 1.05], [.318, 1.0], [0, 1.0]]; if (o.foot) profile.unshift([0, .02], [.318, .02], [.32, 0]);
@@ -352,9 +349,9 @@ function drum(sides: number, ink: Ink, seed: number, o: { white?: number; foot?:
   } });
 }
 function drums(variant: number): GroveModel {
-  const parts: Part[] = [], olive = INK.olive; let glow: Part | undefined;
+  const parts: Part[] = [], paint = mix(INK.iron, INK.oliveDark, .45); let glow: Part | undefined;
   const bung = (x: number, z: number): Part => put(turned([[.05, 0], [.045, .03], [0, .03]], INK.ironDark, { sides: 6 }), x, 1.0, z);
-  if (variant === 0) parts.push(aged(join([drum(16, olive, 1), bung(.2, .06), bung(-.21, -.05)]), 1, { reach: .4 }));
+  if (variant === 0) parts.push(aged(join([drum(16, paint, 1), bung(.2, .06), bung(-.21, -.05)]), 1, { reach: .4 }));
   else if (variant === 1) parts.push(aged(put(put(drum(16, '#5c7078', 2, { foot: true }), 0, -.525, 0, .6), 0, .335, 0, .22, 1, 0, Math.PI / 2), 2, { reach: .4, moss: .35 }), aged(put(join([put(inked(new THREE.IcosahedronGeometry(.1, 0), INK.stone), -.28, .04, .33), put(inked(new THREE.IcosahedronGeometry(.085, 0), INK.stone), .3, .03, .36)]), 0, 0, 0, .1), 3));
   else if (variant === 2) {
     // Cut down, its rim left ragged; what burns in it is seen as a ring of holes round the foot.
@@ -371,11 +368,11 @@ function drums(variant: number): GroveModel {
     tint(holes[holes.length - 1], (p, c) => { if (Math.hypot(p.x, p.z) < .1) c.set(INK.ember); });
     for (const [x, z, w, r] of [[-.04, .03, .3, .24], [.05, -.03, 2.2, -.3], [.02, .05, 1.2, .5]]) parts.push(put(bar(v(-.2, 0), v(.23, .05), .042, '#2a201a', { sides: 5 }), x, .56, z, w, 1, 0, r));
     glow = join(holes);
-  } else parts.push(aged(put(drum(11, olive, 5, { white: .5 }), -.4, 0, -.1, .4, 1, 0, .015), 5, { reach: .4 }), aged(put(drum(10, mix(INK.iron, INK.shutterBlue, .35), 7), .4, 0, .12, 1.5, 1, .05, -.03), 6, { reach: .4 }));
+  } else parts.push(aged(put(drum(11, paint, 5, { white: .5 }), -.4, 0, -.1, .4, 1, 0, .015), 5, { reach: .4 }), aged(put(drum(10, mix(INK.iron, INK.shutterBlue, .35), 7), .4, 0, .12, 1.5, 1, .05, -.03), 6, { reach: .4 }));
   return { geometry: join(parts), glow };
 }
 
-/** An ammunition crate, .98 m long, plain boards, its foot at the origin. */
+/** A flat crate, .98 m long, plain boards, rope to carry it by, its foot at the origin. */
 function crate(dice: Dice, o: { lid?: boolean; open?: boolean; clasps?: boolean; cleats?: number } = {}): Part {
   const { lid = true, clasps = lid, cleats = 2 } = o, W = .98, H = .32, D = .4, wood = mix(INK.timber, INK.timberPale, dice.range(.1, .75)), dark = mix(INK.timberDark, INK.timber, .3), parts: Part[] = [];
   const board = (w: number, h: number, d: number, x: number, y: number, z: number): void => { parts.push(put(block(w, h, d, wood.clone().multiplyScalar(dice.range(.86, 1.1)), .012), x, y, z)); };
@@ -442,7 +439,7 @@ function jerry(variant: number): GroveModel {
     for (const z of [-.064, 0, .064]) parts.push(put(box(.22, .075, .032, rib), .05, .285, z)); parts.push(put(box(.1, .03, .17, ink), .05, .262, 0));
     return tint(join(parts), (p, c) => c.lerp(new THREE.Color(RUST), .55 * smooth(noise3(p.x * 6 + seed, p.y * 5, p.z * 6) * 1.5 - .2)));
   };
-  const g = variant === 0 ? put(can(INK.olive, 2, [-1, 1]), 0, .25, 0, .1) : join([put(can(mix(INK.olivePale, INK.canvas, .3), 3, [1]), -.22, .25, .02, .5), put(can(INK.olive, 9, [-1]), .28, .1, .12, -.35, 1, Math.PI / 2, 0)]);
+  const g = variant === 0 ? put(can(mix(INK.iron, INK.olive, .4), 2, [-1, 1]), 0, .25, 0, .1) : join([put(can(mix(INK.ironPale, INK.canvas, .5), 3, [1]), -.22, .25, .02, .5), put(can(mix(INK.iron, INK.olive, .4), 9, [-1]), .28, .1, .12, -.35, 1, Math.PI / 2, 0)]);
   return { geometry: aged(g, variant + 41, { reach: .22 }) };
 }
 
@@ -599,7 +596,7 @@ function trestle(): GroveModel {
   parts.push(wire(points, .0125, rusty, 3)); for (let i = 2; i < n; i += 3) parts.push(barb(points[i], dice, STEEL));
   return { geometry: aged(join(parts), 81, { reach: .3, by: .45, blotch: .08 }) };
 }
-/** Half raised: whoever kept it went away in the middle of something. */
+/** A pole across a road where nobody comes, half raised: whoever kept it went away in the middle of something. */
 function barrier(): GroveModel {
   const parts: Part[] = [], up = 33 * RAD, hub = v(0, 1.08, 0), dir = v(Math.cos(up), Math.sin(up)), at = (s: number): THREE.Vector3 => hub.clone().addScaledVector(dir, s), black = new THREE.Color('#25272a'), white = new THREE.Color('#e9e6da');
   parts.push(bar(at(-.85), at(4.15), .074, white, { to: .052, sides: 7, steps: 10, paint: (p, step, c) => { if (step % 2 === 0) c.copy(black); c.multiplyScalar(.95 + .1 * noise3(p.x * 20, p.y * 3, p.z * 20)); } }));
@@ -615,7 +612,7 @@ function barrier(): GroveModel {
 // ---------------------------------------------------------------------------------------------------------------- the camp
 /** One sheet over a cord between two sticks: pegged down behind, a short brow in front. */
 function poncho(): GroveModel {
-  const parts: Part[] = [], half = 1.12, ridge = (u: number): number => 1.2 - .13 * Math.sin(u * Math.PI), sheet = new THREE.Color(INK.olivePale), deep = new THREE.Color(INK.olive);
+  const parts: Part[] = [], half = 1.12, ridge = (u: number): number => 1.2 - .13 * Math.sin(u * Math.PI), sheet = mix(INK.canvas, INK.stoneDark, .5), deep = mix(INK.canvasDark, INK.ironDark, .35);
   const at = (u: number, w: number): THREE.Vector3 => { // w: 0 at the brow, .24 over the cord, 1 at the pegs
     const x = (u - .5) * 2 * half, back = clamp((w - .24) / .76, 0, 1), brow = clamp((.24 - w) / .24, 0, 1), scallop = Math.sin(u * Math.PI * 3) ** 2;
     return v(x * (1 - .06 * Math.sin(back * Math.PI) + .03 * back), ridge(u) - back * (ridge(u) - .06) - .1 * Math.sin(back * Math.PI) * Math.sin(u * Math.PI) * 1.1 - brow * (.17 + .06 * scallop) + .014 * noise3(u * 9, w * 7) + .05 * scallop * smooth(back * 1.4 - .4) * (back < .999 ? 1 : .8), .16 + brow * .42 - back * 1.36 + .02 * noise3(u * 5, w * 9, 3));
@@ -626,19 +623,9 @@ function poncho(): GroveModel {
     parts.push(wire([v(x, 1.24, .16), v(x + s * .34, .62, .34), v(x + s * .66, .02, .52)], .012, INK.rope), bar(v(x + s * .6, .13, .48), v(x + s * .7, -.1, .54), .024, INK.timberPale, { sides: 3 }));
   }
   for (const u of [.02, .34, .66, .98]) { const p = at(u, 1); parts.push(bar(v(p.x, .14, p.z - .09), v(p.x, -.1, p.z + .03), .024, INK.timberPale, { sides: 3 })); }
-  // On the ground under it a mat, half rolled up.
+  // On the ground under it something to lie on, half rolled up. It is cold.
   parts.push(put(box(1.5, .025, .62, '#a08c5e'), .08, .013, -.38, .05), put(turned([[0, -.31], [.1, -.31], [.1, .31], [0, .31]], '#b9a470', { sides: 7, paint: (_p, step, c) => { if (step !== 1) c.multiplyScalar(.6); } }), .8, .1, -.38, .05, 1, Math.PI / 2, 0));
   return { geometry: join(parts), leaf };
-}
-function hat(): GroveModel {
-  const parts: Part[] = [], pale = new THREE.Color('#d9c99a'), dark = new THREE.Color(INK.strawDark), brown = new THREE.Color(INK.timberDark), n = 12;
-  // The basket, mouth down: canes round it, over and under.
-  parts.push(turned([[.35, 0], [.35, .05], [.325, .06], [.315, .16], [.29, .26], [.255, .36]], INK.bambooDry, { sides: 12, paint: (p, step, c) => { const w = Math.round(Math.atan2(p.z, p.x) / TAU * 12); if (step > 1) c.lerp(brown, (w + Math.round(p.y * 10)) % 2 ? .85 : .05); else c.multiplyScalar(1.15); } }));
-  // The hat has slid to one side. Rings of leaf sewn on hoops; a rim of split cane.
-  const cone = turned([[0, .06], [.335, -.004], [.345, .018], [.225, .115], [.115, .21], [0, .305]], pale, { sides: n, crease: .8, paint: (p, step, c) => { if (step === 0) c.copy(dark); else if (step < 2) c.lerp(dark, .5); else { const w = Math.round(Math.atan2(p.z, p.x) / TAU * n); c.multiplyScalar(w % 2 ? 1.07 : .88).lerp(dark, step === 3 && p.y < .12 || step === 4 && p.y < .22 ? .35 : 0); } } });
-  parts.push(put(cone, .13, .3, .07, .3, 1, .2, -.36));
-  parts.push(wire(line([v(-.17, .44, .12), v(-.33, .3, .22), v(-.35, .07, .3), v(-.44, .012, .4)], 5), .013, INK.canvasDark));
-  return { geometry: aged(join(parts), 101, { reach: .2, by: .4, blotch: .06 }) };
 }
 function plunger(): GroveModel {
   const parts: Part[] = [], wood = mix(INK.timber, INK.timberPale, .3), iron = INK.ironDark;
@@ -664,7 +651,7 @@ function reel(): GroveModel {
 }
 
 // ------------------------------------------------------------------------------------------------- what a player steers by
-/** A water jar: brown glaze that has run, ringed at the shoulder, a lid of boards. 1 = 1.2 m to its lip. */
+/** A big jar that stood under a gutter: brown glaze that has run, ringed at the shoulder, a lid of boards. 1 = 1.2 m to its lip. */
 function jarOf(size: number, seed: number, sides: number, ladle: boolean): Part {
   const parts: Part[] = [], brown = new THREE.Color('#8a5630'), dark = new THREE.Color('#4a2c1a'), honey = new THREE.Color('#b9803f');
   const fine = sides > 14, profile: [number, number][] = fine ? [[.25, -.04], [.3, .04], [.42, .24], [.515, .47], [.55, .68], [.525, .84], [.43, .98], [.33, 1.06], [.305, 1.11], [.35, 1.15], [.35, 1.19], [.3, 1.2]] : [[.25, -.04], [.4, .2], [.53, .52], [.54, .74], [.44, .97], [.31, 1.08], [.35, 1.15], [.35, 1.19], [.3, 1.2]];
@@ -675,7 +662,7 @@ function jarOf(size: number, seed: number, sides: number, ladle: boolean): Part 
   } }));
   if (fine) for (const [r, y] of [[.528, .82]]) parts.push(turned([[r, y - .018], [r + .018, y], [r - .006, y + .018]], dark, { sides, crease: .2 }));
   const wood = mix(INK.timberPale, INK.timber, .4); parts.push(put(turned([[.37, 0], [.39, .04], [.37, .06], [0, .06]], wood, { sides: fine ? 14 : 9, paint: (p, step, c) => { if (step === 2) c.multiplyScalar(.8 + .3 * noise3(Math.floor((p.x + 1) / .16) * 3, seed)); } }), 0, 1.2, 0, .3, 1, .02, -.03), put(box(.1, .045, .6, INK.timberDark), 0, 1.275, 0, .3, 1, .02, -.03));
-  // Half a coconut on a stick, to drink from.
+  // The dipper is still on it.
   if (ladle) parts.push(put(turned([[0, 0], [.07, .015], [.1, .07], [.088, .07], [0, .03]], INK.barkDark, { sides: 7, paint: (_p, step, c) => { if (step > 1) c.set(INK.timber); } }), .14, 1.262, .13), bar(v(.21, 1.32, .15), v(.52, 1.4, .3), .017, INK.bambooDry, { sides: 4 }));
   return put(join(parts), 0, 0, 0, seed, size);
 }
@@ -683,7 +670,7 @@ function jar(variant: number): GroveModel {
   const g = variant === 0 ? jarOf(1.04, 1, 18, true) : put(join([put(jarOf(.74, 2, 11, false), -.24, 0, -.14, 0, 1, 0, .02), put(jarOf(.6, 3, 10, false), .3, 0, .02, 0, 1, .02, -.03), put(jarOf(.47, 4, 10, false), -.12, 0, .33, 0, 1, .05, .03)]), 0, 0, 0, 0, [.93, 1.12, .95]);
   return { geometry: aged(g, variant + 131, { reach: .4, by: .5, moss: .4, blotch: .06 }) };
 }
-/** For a yard where rice is dried: a drum of iron, and the bow it is drawn by standing up over it. */
+/** For levelling a yard: a drum of iron, and the bow it is drawn by standing up over it. */
 function roller(): GroveModel {
   const parts: Part[] = [], rust = new THREE.Color(RUST), iron = mix(INK.iron, RUST, .5), R = .43, H = .41, across = (g: Part): Part => put(g, 0, R - .02, 0, 0, 1, 0, Math.PI / 2);
   parts.push(across(turned([[0, -H + .06], [R - .07, -H + .06], [R - .055, -H], [R - .012, -H], [R, -H + .02], [R, H - .02], [R - .012, H], [R - .055, H], [R - .07, H - .06], [0, H - .06]], iron, { sides: 18, crease: .9, paint: (p, step, c) => { const w = Math.atan2(p.z, p.x); c.lerp(rust, clamp(.35 + .8 * noise3(w * 2.1, p.y * 3), 0, .9)); if (step < 2 || step > 6) c.multiplyScalar(.55); if (step === 2 || step === 6 || step === 3 || step === 5) c.lerp(new THREE.Color('#a8917a'), .5); } })));
@@ -709,13 +696,13 @@ const kind = (label: string, variants: number, size: readonly [number, number, n
 export const GROVE_GEAR: Record<string, GroveModelSpec> = {
   grovepole: kind('Utility pole', 3, [1.5, 8.5, .4], pole),
   grovewires: kind('Wires of one span', 1, [1.5, 1.6, WIRE_SPAN], wires),
-  grovekm: kind('Kilometre stone', 7, [.62, 1.5, .36], kilometre),
+  grovekm: kind('Old road stone (with a number, the last without)', 8, [.62, 1.5, .36], kilometre),
   grovebags: kind('Sandbags', 4, [3, 1.13, .82], bags),
   grovedrum: kind('Oil drum', 4, [.71, 1.05, .71], drums),
-  groveammo: kind('Ammunition crate', 4, [1.2, .36, .44], ammo),
+  groveammo: kind('Flat crate with rope handles', 4, [1.2, .36, .44], ammo),
   grovejerry: kind('Jerrycan', 2, [.43, .6, .24], jerry),
   grovetorch: kind('Torch', 2, [.3, 3.8, .24], torch),
-  grovecampfire: kind('Cooking fire', 1, [1.5, 1.4, 1.4], campfire),
+  grovecampfire: kind('Camp fire with a pot', 1, [1.5, 1.4, 1.4], campfire),
   grovelantern: kind('Hurricane lantern', 4, [.47, 2.25, .24], lantern),
   grovecorduroy: kind('Round poles across the lane', 1, [10.7, .28, 1.08], corduroy, false),
   groveduck: kind('Duckboard', 2, [2, .12, 1.2], duck, false),
@@ -723,11 +710,10 @@ export const GROVE_GEAR: Record<string, GroveModelSpec> = {
   grovewire: kind('Coil of wire', 2, [2.85, 1.5, .9], coil),
   grovetrestle: kind('Trestle with wire', 1, [3, 1.26, 1], trestle),
   grovebarrier: kind('Barrier pole', 1, [4.4, 3.6, .55], barrier),
-  groveponcho: kind('Poncho shelter', 1, [3.6, 1.6, 1.9], poncho),
-  grovehat: kind('Straw hat on a basket', 1, [.9, .58, .76], hat),
+  groveponcho: kind('Sheet over a cord, to lie under', 1, [3.6, 1.6, 1.9], poncho),
   groveplunger: kind('Blasting box', 1, [.95, 1.12, .75], plunger),
   grovereel: kind('Cable reel', 1, [.95, .72, .98], reel),
-  grovejar: kind('Water jar', 2, [1.14, 1.4, 1.14], jar),
+  grovejar: kind('Big jar for the rain', 2, [1.14, 1.4, 1.14], jar),
   groveroller: kind('Yard roller', 1, [1.07, 1.62, .86], roller),
   grovelamppost: kind('Lantern post', 1, [.7, 2.3, .4], lamppost),
 };

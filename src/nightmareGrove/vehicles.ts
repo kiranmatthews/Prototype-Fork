@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Dice, INK, Kit, clamp, contact, fbm, join, lerp, noise3, put, smooth, sway, sweep, type GroveModel, type GroveModelSpec } from './model';
 
-// WHAT STOOD ON THE ROAD WHEN THE CURFEW CAME. Left standing or lying, doors shut, under dust and leaves, a creeper up the
-// first wheel. The taxi is the first thing the player sees, with one lamp across the lane: it has to say Saigon alone.
+// WHAT WAS LEFT ON THE ROAD. An old car, a trailer, a moped, a bicycle: they stand or lie where they stopped for the last time, rusted
+// through, flat on their rims, a creeper up the first wheel. The car is the first thing the player sees, and one of its lamps is
+// still on, across the lane: somebody ought to have turned it off years ago.
 //
 // Each is drawn at its true size and then made a little larger (GROWN), as everything is beside the hero. Front toward +Z,
-// so its left, from the driver's seat, is +X. No letters, no numbers, no signs of either army.
+// so its left, from the driver's seat, is +X. No letters, no numbers, no badges.
 //
 // There is no gleam in the grove's light: chrome is a pale thing with a dark line under it, and glass a dark one with a
 // pale streak across it.
@@ -94,8 +95,8 @@ function weather(g: THREE.BufferGeometry, seed: number, dusty = .5, muddy = .55,
     _c.lerp(_d.set(INK.mud), muddy * (1 - smooth((y - .1 - .16 * patch) / high)));
     // (what has run down from it)
     _c.multiplyScalar(1 - .16 * (1 - Math.abs(up)) * smooth((noise3(x * 6.1 + seed, y * .8, z * 6.1) - .1) / .5) + .07 * patch);
-    // (rust along what is low, and where the paint has gone)
-    if (rusty) _c.lerp(_d.set(INK.rust).multiplyScalar(.5), rusty * (dull - .25) * 1.3 * smooth((fbm(x * 3.1 + seed * 3, y * 3.1, z * 3.1) - .3 + .3 * (1 - smooth((y - .22) / .3))) / .14) * (1 - .8 * smooth((y - .4) / .3)));
+    // (rust along what is low, and where the paint has gone; over 1 it has gone everywhere)
+    if (rusty) _c.lerp(_d.set('#5f3f2d').multiplyScalar(.72), Math.min(1, rusty) * Math.max(.2, dull - .25) * 1.3 * smooth((fbm(x * 3.1 + seed * 3, y * 3.1, z * 3.1) - .3 + .3 * (1 - smooth((y - .22) / .3)) + .34 * Math.max(0, rusty - 1)) / (rusty > 1 ? .3 : .14)) * (1 - (rusty > 1 ? 0 : .8) * smooth((y - .4) / .3)));
     contact(_c, y, .35, .45);
     k.setXYZ(i, _c.r, _c.g, _c.b);
   }
@@ -197,25 +198,18 @@ function sack(long: number, thick: number, seed: number, ink = INK.sack as strin
   });
   return g.rotateY(Math.PI / 2);
 }
-/** A woven basket, its foot at the origin, heaped with greens or rice. */
-function basket(r: number, h: number, seed: number, solids: THREE.BufferGeometry[], thin: Shell | null, place: Pt, sides: number): void {
-  // (woven light and dark in turn, a thick rim round it)
-  const pale = mix(INK.bambooDry, INK.thatch, .7).getStyle(), dark = mix(INK.thatchDark, INK.thatch, .45).getStyle();
-  solids.push(put(turned([[0, h * (thin ? 1.12 : 1.05), thin ? INK.leafDark : INK.straw], [r * .93, h * .94, pale], [r * 1.07, h + .02, pale], [r * 1.07, h - .035, `${dark}|${pale}`], [r * .98, h * .72, `${pale}|${dark}`], [r * .9, h * .4, `${dark}|${pale}`], [r * .72, 0, dark]], sides).rotateZ(Math.PI / 2), ...place));
-  if (thin) { const dice = new Dice(seed * 13 + 1), m = new THREE.Matrix4(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + dice.range(-.2, .2), k = i % 3 ? .55 : .15; m.compose(v3(place[0] + Math.sin(a) * r * k, place[1] + h * 1.12, place[2] + Math.cos(a) * r * k), new THREE.Quaternion().setFromEuler(new THREE.Euler(-dice.range(.2, .8) - (i % 3 ? 0 : .5), a, 0, 'YXZ')), v3(1, 1, 1)); leaflet(thin, m, r * dice.range(.8, 1.15), r * .55, mix(INK.leaf, INK.leafLight, dice.range(0, .8))); } }
-}
-/** The pointed hat of the country, lying brim down on something. */
-const hat = (place: Pt, tilt = 0): THREE.BufferGeometry => { const kit = new Kit(new Dice(3)); kit.add(new THREE.ConeGeometry(.24, .19, 12, 1, true), '#c9b98a', {}, 0, (p, c) => { c.multiplyScalar(p.y > 0 ? 1.12 : .9); }); return put(kit.build(), ...place, .4, 1, tilt, tilt * .6); };
 /** A lamp's dead eye, looking along +Z. */
 function deadLamp(kit: Kit, r: number, p: Pt, ink: THREE.ColorRepresentation, depth = .12): void {
   kit.tube(r * 1.1, r * .9, depth, 10, ink, { x: p[0], y: p[1], z: p[2] - depth / 2, rx: Math.PI / 2 }, 0, true); kit.ring(r, r * .17, INK.chrome, { x: p[0], y: p[1], z: p[2] }, [3, 12]);
   kit.add(new THREE.SphereGeometry(r * .95, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2), mix(INK.glass, INK.chrome, .35), { x: p[0], y: p[1], z: p[2] - .005, sy: .45, rx: Math.PI / 2 }); kit.box(r * .28, r * 1.05, .006, INK.chalk, { x: p[0] - r * .3, y: p[1] + r * .1, z: p[2] + r * .42, rz: -.4 });
 }
 
-// ------------------------------------------------------------------------------------------------------------- the taxi
-// The little round saloon with the engine behind. One skin from nose to tail: for each slice along it, how far the body
+// -------------------------------------------------------------------------------------------------------------- the car
+// A little round saloon of the kind that everybody had once. One skin from nose to tail: for each slice along it, how far the body
 // reaches in each direction from its middle, and how far a wing does; whichever is further is the outside. So the wings
 // swell out of it as they are pressed out of one sheet, and nothing is stuck on.
+/** What is left of its paint: nobody could say any more what colour it was. */
+const PAINT = '#6d7a72';
 const AXLES = [1.185, -.915] as const, MIDDLE = .42, SILL = .27, HUB = .3, ARCH = .345, NOSE = 1.8, TAIL = -1.825;
 const hullTop = through([[-1.85, .67], [-1.6, .81], [-1.3, .925], [-.95, .99], [0, .97], [.7, .96], [1.1, .93], [1.4, .895], [1.8, .83]]);
 const hullWide = through([[-1.85, .45], [-1.4, .53], [-1.05, .58], [-.7, .635], [-.2, .665], [.35, .665], [.65, .66], [.9, .6], [1.2, .47], [1.8, .46]]);
@@ -247,7 +241,7 @@ function skinNormal(a: number, z: number): V3 {
   return n.dot(v3(p.x, p.y - MIDDLE, 0)) < 0 ? n.negate() : n;
 }
 
-function taxiBody(shell: Shell, blue: THREE.Color): void {
+function carBody(shell: Shell, paint: THREE.Color): void {
   const arch = (to: number): number[] => [9, 29, 53, 78, 102, 127, 151, 171].map(d => to + ARCH * Math.cos(d * Math.PI / 180));
   const z = [NOSE, NOSE - .014, 1.755, 1.69, 1.61, ...arch(AXLES[0]), .73, .63, .47, .28, .05, -.15, -.33, -.48, ...arch(AXLES[1]), -1.37, -1.49, -1.6, -1.7, -1.775, TAIL + .012, TAIL];
   const low = 6, all = 10;
@@ -263,9 +257,9 @@ function taxiBody(shell: Shell, blue: THREE.Color): void {
     };
     return [...spread(from, mid, low), ...spread(mid, Math.PI / 2, all - low).slice(1)];
   });
-  for (const side of [1, -1]) shell.field(z.length - 1, all, (i, j) => { if (!i || i === z.length - 1) return v3(0, MIDDLE + .03, z[i]); const p = onSkin(angles[i][j], z[i]); if (j === all) p.x = 0; p.x *= side; return p; }, p => v3(0, .3, clamp(p.z, -1.2, 1.2)), () => blue);
+  for (const side of [1, -1]) shell.field(z.length - 1, all, (i, j) => { if (!i || i === z.length - 1) return v3(0, MIDDLE + .03, z[i]); const p = onSkin(angles[i][j], z[i]); if (j === all) p.x = 0; p.x *= side; return p; }, p => v3(0, .3, clamp(p.z, -1.2, 1.2)), () => paint);
   // Under each wing, its rolled edge, looking down and in.
-  const dark = mix(INK.taxiBlue, INK.ironDark, .7);
+  const dark = mix(PAINT, INK.ironDark, .75);
   for (const side of [1, -1]) for (const w of AXLES) for (let i = 0; i < 9; i++) {
     const at = (d: number, inward: number): V3 => { const a = d * Math.PI / 180, zz = w + ARCH * Math.cos(a), y = HUB + ARCH * Math.sin(a), p = onSkin(atHeight(y, zz), zz); return v3(side * (p.x - inward), p.y - inward * .1, zz); };
     const n = v3(0, -Math.sin((i * 18 + 18) * Math.PI / 180), -Math.cos((i * 18 + 18) * Math.PI / 180)), [a, b] = [9 + i * 18, 27 + i * 18];
@@ -299,13 +293,14 @@ function cabinNormal(u: number, w: number): V3 {
   if (Math.abs(u) < .02 || Math.abs(u) > 2.98) { n.x = 0; n.normalize(); }
   return n.dot(v3(p.x, .15, p.z + .15)) < 0 ? n.negate() : n;
 }
-function taxiCabin(shell: Shell, cream: THREE.Color): void {
-  const glass = new THREE.Color(INK.glass), pale = mix(INK.glass, INK.chrome, .55), low = 1, high = 3, tops: number[] = [];
+function carCabin(shell: Shell, paint: THREE.Color): void {
+  const gone = new THREE.Color('#070808'), glass = mix(INK.glass, INK.dust, .22), pale = mix(INK.glass, INK.chrome, .5), low = 1, high = 3, tops: number[] = [];
   // Each window with its share of the pillars: outer edges, edges of the glass, its height, squares along its top.
   const panes: [number, number, number, number, number, number][] = [
     [-.985, .985, -.9, .9, 3, 1], [.985, 1.49, 1.05, 1.455, 1, 1], [1.49, 2.12, 1.525, 1.87, 1, 1], [2.12, 3.88, 2.42, 3.58, 2, 1], [3.88, 4.51, 4.13, 4.475, 1, 1], [4.51, 5.015, 4.545, 4.95, 1, 1]];
   const turn = (u: number): number => u > 3 ? u - 6 : u;
-  for (const [u0, u1, g0, g1, more] of panes) {
+  // (two of the side windows are out; what there is of the others is blind with dirt, and the windscreen has a star in it)
+  for (const [n, [u0, u1, g0, g1, more]] of panes.entries()) {
     const back = u0 > 2 && u1 < 4, w0 = back ? 1.45 : 1.12, w1 = back ? 2.72 : 2.86, ru = Math.min(.12, (g1 - g0) * .22), rw = .42, inner: [number, number][] = [], outer: [number, number][] = [];
     const corner = (gu: number, gw: number, su: number, sw: number, ou: number, ow: number, first: boolean): void => {
       const pts: [number, number, number, number][] = [[gu, gw - sw * rw, ou, sw < 0 ? 1.54 : 2.44], [gu - su * ru * .3, gw - sw * rw * .3, ou, ow], [gu - su * ru, gw, gu - su * ru, ow]];
@@ -318,10 +313,12 @@ function taxiCabin(shell: Shell, cream: THREE.Color): void {
     const P = (q: [number, number]): V3 => onCabin(turn(q[0]), q[1]), N = (q: [number, number]): V3 => cabinNormal(turn(q[0]), q[1]), mid: [number, number] = [(g0 + g1) / 2, (w0 + w1) / 2], o = P(mid), no = N(mid), sunk = (q: [number, number]): V3 => { const under: [number, number] = [lerp(mid[0], q[0], 1.05), lerp(mid[1], q[1], 1.05)]; return P(under).addScaledVector(N(under), -.012); }; // (it runs on a little under its frame)
     for (let i = 0; i < inner.length; i++) {
       const j = (i + 1) % inner.length, [a, b, c, d] = [outer[i], outer[j], inner[j], inner[i]];
-      shell.quad(P(a), P(b), P(c), P(d), N(a), N(b), N(c), N(d), cream);
-      shell.tri(sunk(c), sunk(d), o.clone().addScaledVector(no, -.012), N(c), N(d), no, glass);
+      shell.quad(P(a), P(b), P(c), P(d), N(a), N(b), N(c), N(d), paint);
+      shell.tri(sunk(c), sunk(d), o.clone().addScaledVector(no, -.012), N(c), N(d), no, n === 1 || n === 4 ? gone : glass);
     }
-    // One pale streak across it, as glass has it that stands against a sky.
+    // One pale streak across it, as glass has it that stands against a sky; where it is out, a few teeth of it along the sill.
+    if (n === 1 || n === 4) { for (let i = 0; i < 4; i++) { const a = lerp(g0 + ru, g1 - ru, (i + .1) / 4), b = lerp(g0 + ru, g1 - ru, (i + .8) / 4), top: [number, number] = [lerp(a, b, .3 + .4 * (i % 2)), w0 + [.5, .22, .34, .7][i]]; shell.tri(P([a, w0 + .02]), P([b, w0 + .02]), P(top), N([a, w0]), N([b, w0]), N(top), pale); } continue; }
+    if (!n) for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + .3, far = .5 + .5 * ((i * 5) % 9) / 9, q = (r: number, w: number): [number, number] => [.36 + Math.cos(a + w) * r * .42, 2.0 + Math.sin(a + w) * r * .7], lift = (k: [number, number]): V3 => P(k).addScaledVector(N(k), .006), t = [q(.06, .5), q(.06, -.5), q(far, 0)]; shell.tri(lift(t[0]), lift(t[1]), lift(t[2]), N(t[0]), N(t[1]), N(t[2]), mix(INK.glass, INK.chrome, .8)); }
     const slant = (g1 - g0) * .2, at = lerp(g0, g1, .3), wide = Math.min(.13, (g1 - g0) * .16);
     for (const [from, much] of [[at, wide], [at + wide * 1.6, wide * .35]]) {
       const q: [number, number][] = [[from, w0 + .12], [from + much, w0 + .12], [from + much + slant, w1 - .12], [from + slant, w1 - .12]], half = (a: number, b: number): [number, number] => [(q[a][0] + q[b][0]) / 2, (q[a][1] + q[b][1]) / 2], [m0, m1] = [half(0, 3), half(1, 2)], lift = (k: [number, number]): V3 => P(k).addScaledVector(N(k), .004);
@@ -332,207 +329,141 @@ function taxiCabin(shell: Shell, cream: THREE.Color): void {
   const round = [...tops, tops[0] + 6], rows = [3, 3.6, 4.25, 5, 6], under = [0, 1];
   for (const list of [rows, under]) for (let i = 0; i + 1 < round.length; i++) for (let k = 0; k + 1 < list.length; k++) {
     const q: [number, number][] = [[round[i], list[k]], [round[i + 1], list[k]], [round[i + 1], list[k + 1]], [round[i], list[k + 1]]], P = q.map(a => onCabin(turn(a[0]), a[1])), N = q.map(a => a[1] === 6 ? v3(0, 1, 0) : cabinNormal(turn(a[0]), a[1]));
-    shell.quad(P[0], P[1], P[2], P[3], N[0], N[1], N[2], N[3], cream);
+    shell.quad(P[0], P[1], P[2], P[3], N[0], N[1], N[2], N[3], paint);
   }
 }
 
 function carWheel(disc: string, cap: boolean): THREE.BufferGeometry {
   // The outside at x = 0, the axle running inward.
   const r = .3, t: string = INK.rubber;
-  return turned([[.0, .03, cap ? INK.chrome : INK.rust], [.08, .004, INK.ironDark], [.1, -.02, disc], [.185, -.012, INK.ironDark], [.2, .0, t], [r - .035, .012, t], [r, -.03, t], [r, -.13, t], [0, -.15, t]], 18);
+  return turned([[.0, .03, cap ? INK.ironPale : INK.rust], [.08, .004, INK.ironDark], [.1, -.02, disc], [.185, -.012, INK.ironDark], [.2, .0, t], [r - .035, .012, t], [r, -.03, t], [r, -.13, t], [0, -.15, t]], 18);
 }
 
-function taxi(variant: number): GroveModel {
+function car(variant: number): GroveModel {
   const lit = variant === 1, dice = new Dice(variant * 977 + 41), shell = new Shell(), kit = new Kit(dice), solids: THREE.BufferGeometry[] = [], thin = new Shell(), glow = new Kit(dice);
-  const blue = new THREE.Color(INK.taxiBlue), cream = new THREE.Color(INK.taxiCream), seam = mix(INK.taxiBlue, INK.ironDark, .82), shine = new THREE.Color(INK.chrome);
-  taxiBody(shell, blue); taxiCabin(shell, cream);
+  const paint = new THREE.Color(PAINT), seam = mix(PAINT, INK.ironDark, .85);
+  carBody(shell, paint); carCabin(shell, paint);
   // Doors, both hung on the post between them; the bonnet; the lid over the engine with its slats.
   onBody(shell, [[.9, .63], [.72, .66], [.5, .64], [.31, .52]], .016, seam); onBody(shell, [[.9, -.09], [.6, -.09], [.3, -.09]], .016, seam); onBody(shell, [[.9, -.74], [.8, -.62], [.62, -.5], [.31, -.44]], .016, seam);
   onBody(shell, [[.33, .5], [.33, .2], [.33, -.1], [.33, -.4]], .012, seam);
   onBody(shell, [[.36, .84], [.35, 1.1], [.33, 1.32], [.27, 1.5], [.14, 1.62], [0, 1.66]], .014, seam, [1, -1], true);
   onBody(shell, [[.4, -1.12], [.38, -1.3], [.33, -1.5], [.24, -1.64], [0, -1.7]], .014, seam, [1, -1], true);
-  onBody(shell, [[.0, .84], [.0, 1.1], [.0, 1.35], [.0, 1.55]], .03, shine, [1], true, .012);
-  for (let i = 0; i < 7; i++) { const z = -1.17 - i * .058; onBody(shell, [[.05, z], [.17, z - .004], [.29 - i * .008, z - .012]], .03, new THREE.Color(INK.ironDark), [1, -1], true, .006); onBody(shell, [[.05, z + .022], [.17, z + .018], [.29 - i * .008, z + .01]], .013, mix(INK.taxiBlue, INK.chalk, .45), [1, -1], true, .013); }
+  for (let i = 0; i < 7; i++) { const z = -1.17 - i * .058; onBody(shell, [[.05, z], [.17, z - .004], [.29 - i * .008, z - .012]], .03, new THREE.Color(INK.ironDark), [1, -1], true, .006); onBody(shell, [[.05, z + .022], [.17, z + .018], [.29 - i * .008, z + .01]], .013, mix(PAINT, INK.rust, .5), [1, -1], true, .013); }
   // The mouth in front of the hind wheel that the engine breathes through.
   for (let i = 0; i < 5; i++) { const y = .43 + i * .062; onBody(shell, [[y, -.5 - .02 * i], [y, -.455 - .022 * i]], .034, new THREE.Color(INK.ironDark), [1, -1], false, .008); }
-  // Trim under the windows.
-  onBody(shell, [[.8, .8], [.835, .6], [.845, .3], [.845, 0], [.845, -.3], [.84, -.6]], .022, shine, [1, -1], false, .01);
-  // Three bright whiskers across its nose.
-  for (let i = 0; i < 3; i++) { const y = .6 - i * .055, z = [1.665, 1.71, 1.735][i]; for (const s of [1, -1]) { const p = [0, .1, .2, .3 - i * .02].map((x, k) => { let zz = z; for (let q = NOSE; q > 1.3; q -= .004) if (onSkin(atHeight(y, q), q).x >= x + .001 && Math.abs(onSkin(atHeight(y, q), q).y - y) < .02) { zz = q; break; } return [s * x, y - .004 * k * k, zz + .02] as Pt; }); solids.push(pipe(p, .011, INK.chrome, 3)); } }
-
   const wheels: [number, number, number][] = [[1, AXLES[0], lit ? .34 : 0], [-1, AXLES[0], lit ? .34 : 0], [1, AXLES[1], 0], [-1, AXLES[1], 0]];
-  wheels.forEach(([side, z, steer], i) => { const g = carWheel(INK.taxiCream, !(lit ? i === 1 : i === 2)); if (side < 0) g.rotateY(Math.PI); solids.push(put(g, side * (i < 2 ? .635 : .645), HUB, z, steer)); });
+  wheels.forEach(([side, z, steer], i) => { const g = carWheel('#77786c', i === 3); if (side < 0) g.rotateY(Math.PI); solids.push(put(g, side * (i < 2 ? .635 : .645), HUB, z, steer)); });
   for (const z of AXLES) kit.box(.7, .42, .72, '#0c0d0d', { y: .44, z }); kit.box(1.14, .1, 1.2, '#0c0d0d', { y: .3, z: .1 }); kit.box(.7, .1, 2.9, '#0c0d0d', { y: .28 });
   // Bumpers, each with two horns.
   const bar = (z: number, d: number, skew: number): void => {
     const p = [-.66, -.5, -.25, 0, .25, .5, .66].map(x => [x, .36 + skew * (x + .6), z - d * (.3 * Math.abs(x) ** 2.4 + (Math.abs(x) > .6 ? .07 : 0))] as Pt);
-    solids.push(put(pipe(p, .034, INK.chrome, 6), 0, 0, 0)); for (const s of [-1, 1]) kit.box(.05, .17, .06, INK.chrome, { x: s * .27, y: .38 + skew * (s * .27 + .6), z: z + d * .018 });
+    solids.push(put(pipe(p, .034, '#7d7f7c', 6), 0, 0, 0)); for (const s of [-1, 1]) kit.box(.05, .17, .06, '#7d7f7c', { x: s * .27, y: .38 + skew * (s * .27 + .6), z: z + d * .018 });
   };
-  bar(NOSE + .035, 1, lit ? -.1 : 0); bar(TAIL - .025, -1, 0);
+  // (the front one has come off its left arm and hangs in the grass)
+  bar(NOSE + .035, 1, lit ? -.22 : .18); bar(TAIL - .025, -1, 0);
   // Eyes.
   const eye: Pt = [.497, .61, 1.7];
   for (const s of [1, -1]) {
     const on = lit && s > 0, broken = lit && s < 0;
-    kit.tube(.108, .1, .22, 12, blue, { x: s * eye[0], y: eye[1], z: eye[2] - .1, rx: Math.PI / 2 }, 0, true); kit.ring(.104, .019, INK.chrome, { x: s * eye[0], y: eye[1], z: eye[2] + .012 }, [4, 12]);
+    kit.tube(.108, .1, .22, 12, paint, { x: s * eye[0], y: eye[1], z: eye[2] - .1, rx: Math.PI / 2 }, 0, true); kit.ring(.104, .019, '#7d7f7c', { x: s * eye[0], y: eye[1], z: eye[2] + .012 }, [4, 12]);
     if (on) { glow.ball(.096, '#ffe2b0', { x: s * eye[0], y: eye[1], z: eye[2], sz: .5 }, [10, 5]); glow.ball(.05, '#fff6dc', { x: s * eye[0], y: eye[1], z: eye[2] + .03, sz: .5 }, [8, 4]); }
     else if (broken) { kit.tube(.1, .1, .02, 12, '#0c0d0d', { x: s * eye[0], y: eye[1], z: eye[2] + .006, rx: Math.PI / 2 }); kit.tube(.02, .03, .03, 6, INK.rust, { x: s * eye[0], y: eye[1], z: eye[2] + .026, rx: Math.PI / 2 }, 0, true); for (const [a, big] of [[.3, 1.3], [1.15, .7], [3.5, 1.7], [4.4, .8]]) { kit.add(new THREE.ConeGeometry(.026 * big, .05 * big, 3), INK.chrome, { x: s * eye[0] + Math.cos(a) * .075, y: eye[1] + Math.sin(a) * .075, z: eye[2] + .022, rz: a + Math.PI / 2, sz: .2 }); } }
     else { kit.ball(.096, mix(INK.glass, INK.chrome, .35), { x: s * eye[0], y: eye[1], z: eye[2], sz: .5 }, [12, 6]); kit.box(.028, .1, .006, INK.chalk, { x: s * eye[0] - .03, y: eye[1] + .01, z: eye[2] + .046, rz: -.4, rx: -.05 }); }
     // A little lamp behind, unlit amber; handles; the arm of a wiper.
     kit.ball(.045, '#6f4a24', { x: s * .53, y: .56, z: -1.6, sz: .6 }, [8, 5]);
-    for (const [y, z] of [[.775, .52], [.775, -.55]]) { const p = onSkin(atHeight(y, z), z); kit.box(.03, .03, .14, INK.chrome, { x: s * (p.x + .022), y, z }); }
-    const a = onCabin(s * .12 + .06, 1.1), b = onCabin(s * .12 + .5, 1.75); solids.push(pipe([[a.x, a.y, a.z + .02], [b.x, b.y, b.z + .025]], .009, INK.ironDark, 3));
+    for (const [y, z] of [[.775, .52], [.775, -.55]]) { const p = onSkin(atHeight(y, z), z); kit.box(.03, .03, .14, INK.ironPale, { x: s * (p.x + .022), y, z }); }
+    if (s < 0) { const a = onCabin(-.06, 1.1), b = onCabin(.38, 1.75); solids.push(pipe([[a.x, a.y, a.z + .02], [b.x, b.y, b.z + .025]], .009, INK.ironDark, 3)); }
   }
   solids.push(shell.build(), kit.build());
-  const body = weather(join(solids), variant + 1, .75, .6, .5, .6);
-  if (!lit) put(body, 0, -.03, 0, 0, 1, .012, .05); // (two of its tyres have gone flat)
+  const body = weather(join(solids), variant + 1, .75, .7, .6, 1.75);
 
   // Leaves on the roof and the bonnet and in the gutter of the windscreen; a creeper that has found the wheel.
   const spots: { p: V3; n: V3 }[] = [];
-  for (let i = 0; i < 9; i++) { const u = dice.range(-2.9, 2.9), w = dice.range(4.1, 5.6); spots.push({ p: onCabin(u, w), n: cabinNormal(u, w) }); }
+  for (let i = 0; i < 13; i++) { const u = dice.range(-2.9, 2.9), w = dice.range(4.1, 5.6); spots.push({ p: onCabin(u, w), n: cabinNormal(u, w) }); }
   for (let i = 0; i < 7; i++) { const z = i < 4 ? dice.range(.88, 1.4) : dice.range(-1.5, -1.12), x = dice.range(.03, .34), a = atWidth(x, z), s = dice.sign(), p = onSkin(a, z), n = skinNormal(a, z); p.x *= s; n.x *= s; spots.push({ p, n }); }
   fallen(spots, variant + 3, thin);
   const more: THREE.BufferGeometry[] = [], s = lit ? -1 : 1;
   creeper([[s * .93, .02, 1.52], [s * .8, .06, 1.38], [s * .74, .24, 1.42], [s * .73, .5, 1.36], [s * .76, .68, 1.22], [s * .72, .8, 1.02]], .02, 11, variant + 7, more, thin);
   creeper([[s * .9, .02, .8], [s * .77, .1, .98], [s * .7, .3, .96], [s * .73, .42, 1.12], [s * .72, .24, 1.25]], .017, 8, variant + 17, more, thin, .13);
   creeper([[s * .9, .02, -1.35], [s * .78, .12, -1.2], [s * .73, .34, -1.12], [s * .76, .64, -1.04], [s * .74, .82, -.8]], .018, 8, variant + 27, more, thin, .14);
+  // One has gone over the bonnet, another is on its way across the roof.
+  const lid = (x: number, z: number): Pt => { const p = onSkin(atWidth(Math.abs(x), z), z); return [Math.sign(x) * p.x, p.y + .015, z]; }, roof = (u: number, w: number): Pt => { const p = onCabin(u, w); return [p.x, p.y + .012, p.z]; };
+  creeper([lid(s * .6, 1.3), lid(s * .5, 1.2), lid(s * .33, 1.12), lid(s * .12, 1.2), lid(-s * .1, 1.05), lid(-s * .3, .95)], .016, 10, variant + 37, more, thin, .15); creeper([roof(s * 1.98, .6), roof(s * 1.98, 2), roof(s * 1.96, 3.3), roof(s * 1.9, 4.4), roof(s * 1.6, 5.4), roof(-s * 1.2, 5.3), roof(-s * .9, 4.3)], .016, 13, variant + 47, more, thin, .15);
   const model: GroveModel = { geometry: join([body, ...more]), leaf: stir(thin, .02) };
   if (lit) { model.glow = glow.build(); model.lamps = [{ at: [eye[0] * GROWN, .5, eye[2] * GROWN + 2.2], colour: '#ffe2b0', power: 9, reach: 26 }]; }
+  // (its tyres went flat long ago, and it has sunk, to one side more than to the other)
+  for (const g of [model.geometry, model.leaf, model.glow]) if (g) put(g, 0, -.085, 0, 0, 1, .012, lit ? .025 : .05);
   return grown(model);
 }
 
-// ------------------------------------------------------------------------------------------------------------- the cyclo
-// The passenger sits in front, between two wheels, under a hood that folds; whoever pedals sits high behind him.
-function cyclo(): GroveModel {
-  const dice = new Dice(515), kit = new Kit(dice), solids: THREE.BufferGeometry[] = [], thin = new Shell(), cloth = new Shell(), paint = mix(INK.plasterBlue, INK.shutterBlue, .45), pad = mix(INK.canvas, INK.cream, .35), steel: string = INK.chrome, frame = mix(INK.shutterBlue, INK.ironDark, .3), wood = mix(INK.timber, INK.timberDark, .3);
-  const r = .33;
-  for (const s of [-1, 1]) { solids.push(put(spoked(r, .032, 9, 3 + s, 18), s * .47, r, .62)); solids.push(put(strap(arc(r, .62, r + .05, 25, 165, 6), .085, .014, paint), s * .47)); }
-  solids.push(put(spoked(r, .032, 9, 9, 18), 0, r, -.8), strap(arc(r, -.8, r + .055, 5, 175, 7), .09, .014, paint));
-  solids.push(pipe([[-.5, r, .62], [.5, r, .62]], .02, INK.iron, 5));
-  for (const s of [-1, 1]) solids.push(put(strap([[0, .43, .26], [0, .375, .45], [0, .36, .62], [0, .375, .8], [0, .43, .98]], .05, .022, INK.ironDark), s * .29));
-  // The seat: boards, padding in rolls, two cheeks cut like the arms of a chair.
-  kit.box(.68, .05, .92, wood, { y: .46, z: .56 });
-  for (const x of [-.215, 0, .215]) { kit.block(.21, .11, .5, .03, pad, { x, y: .535, z: .52 }, .06); kit.block(.21, .6, .1, .03, pad, { x, y: .82, z: .2, rx: -.24 }, .06); }
-  const cheek: [number, number][] = [[.16, .42], [1.06, .4], [1.07, .47], [.93, .53], [.8, .7], [.62, .8], [.34, .83], [.18, .95], [.06, 1.13], [0, 1.12], [.08, .75]];
-  for (const s of [-1, 1]) { kit.add(plate(cheek, .03), paint, { x: s * .36 }); solids.push(put(pipe(cheek.slice(2, 10).map(([z, y]) => [0, y + .012, z] as Pt), .017, steel, 4), s * .36)); }
-  solids.push(strap([[0, .45, 1.0], [0, .4, 1.06], [0, .22, 1.17], [0, .19, 1.3]], .6, .026, wood)); for (const s of [-1, 1]) solids.push(put(pipe([[0, .43, .98], [0, .39, 1.09], [0, .205, 1.19], [0, .19, 1.32]], .016, steel, 4), s * .31));
-  // The bar he steers by, which is the back of the seat; frame, saddle, pedals.
-  solids.push(pipe([[-.37, 1.1, .04], [-.33, 1.13, -.08], [.33, 1.13, -.08], [.37, 1.1, .04]], .02, steel, 5)); for (const s of [-1, 1]) kit.tube(.028, .028, .15, 6, INK.rubber, { x: s * .22, y: 1.13, z: -.08, rz: Math.PI / 2 });
-  const tube = (p: Pt[], t = .024, ink: THREE.ColorRepresentation = frame): void => { solids.push(pipe(p, t, ink, 5)); };
-  tube([[0, .4, .3], [0, .42, .06], [0, .35, -.32]], .03); tube([[0, .52, .06], [0, .8, -.41]]); tube([[0, .32, -.32], [0, 1.1, -.5]], .026); tube([[0, .4, .08], [0, .98, .06]]);
-  for (const s of [-1, 1]) { tube([[s * .03, .34, -.32], [s * .065, .33, -.8]], .015); tube([[s * .065, .33, -.8], [s * .03, .86, -.45]], .015); }
-  solids.push(loft([{ at: [0, 1.13, -.67], w: .1, h: .035 }, { at: [0, 1.14, -.58], w: .115, h: .045 }, { at: [0, 1.125, -.46], w: .055, h: .035 }, { at: [0, 1.12, -.36], w: .028, h: .025 }], 7, mix(INK.barkDark, INK.timberDark, .4)));
-  kit.ring(.095, .013, steel, { x: .045, y: .33, z: -.32, ry: Math.PI / 2 }, [3, 12]);
-  for (const s of [-1, 1]) { kit.box(.02, .19, .03, steel, { x: s * .075, y: .33 + s * .06, z: -.32 + s * .06, rx: s > 0 ? .8 : .8 }); kit.box(.09, .025, .07, INK.rubber, { x: s * .13, y: .33 + s * .12, z: -.32 + s * .12 }); }
-  // The hood: four bows on one pin each side, cloth hanging a little between them.
-  const pin = { y: .86, z: .17 }, shape: [number, number][] = [[-.385, 0], [-.4, .42], [-.375, .66], [-.27, .8], [0, .845], [.27, .8], [.375, .66], [.4, .42], [.385, 0]], bows = [44, 70, 96, 121];
-  const on = (deg: number, k: number, slack = 1): V3 => { const a = deg * Math.PI / 180, [x, l] = shape[k]; return v3(x * (slack < 1 ? .97 : 1), pin.y + l * slack * Math.sin(a), pin.z + l * slack * Math.cos(a)); };
-  for (const b of bows) solids.push(pipe(shape.map((_, k) => { const q = on(b, k, .985); return [q.x, q.y, q.z] as Pt; }), .013, INK.bambooDry, 3));
-  const canvas = mix(INK.clothShade, INK.canvas, .45), lines: [number, number][] = []; bows.forEach((b, i) => { lines.push([b, 1]); if (i < bows.length - 1) lines.push([(b + bows[i + 1]) / 2, .925]); });
-  const drape = (P: (i: number, k: number) => V3, n: number, m: number, centre: V3): void => { cloth.field(n, m, P, () => centre, (i, j) => mix('#' + canvas.getHexString(), INK.canvasDark, .25 + .3 * noise3(i * 2.1, j * 1.4, 3), i % 2 ? .82 : 1.12)); };
-  drape((i, k) => on(lines[i][0], k, lines[i][1]), lines.length - 1, 8, v3(0, pin.y, pin.z));
-  // Its back, let down to the seat, and a short flap over the passenger's eyes.
-  drape((i, k) => { const top = on(121, k + 2), x = shape[k + 2][0]; return top.lerp(v3(x * .95, .98, .02), i / 2).add(v3(0, 0, i === 1 ? -.05 : 0)); }, 2, 4, v3(0, 1.2, .3));
-  drape((i, k) => { const top = on(44, k + 2, 1.005); return top.add(v3(0, -.13 * i * (k % 2 ? 1 : .8), .03 * i)); }, 1, 4, v3(0, 1.1, .2));
-  solids.push(kit.build());
-  const body = weather(join(solids), 21, .6, .5, .4, .4), more: THREE.BufferGeometry[] = [];
-  // (they start at the foot of a wheel and stay on it, so that it can lie on its side as well)
-  creeper([[.5, .02, .7], [.54, .1, .86], [.44, .28, .93], [.53, .5, .88], [.5, .72, .7], [.44, .75, .5]], .017, 7, 31, more, thin, .12); creeper([[-.02, .02, -.86], [-.06, .1, -1.04], [.05, .33, -1.12], [-.05, .56, -1.02], [.04, .74, -.84]], .016, 6, 32, more, thin, .12);
-  fallen([{ p: v3(.1, .6, .6), n: v3(0, 1, 0) }, { p: v3(-.2, .6, .42), n: v3(0, 1, 0) }, { p: v3(.12, .225, 1.22), n: v3(0, .95, .3).normalize() }, { p: on(83, 4, .93).add(v3(.1, 0, 0)), n: v3(0, 1, .1).normalize() }], 8, thin);
-  const hood = sway(cloth.build(), p => p.y > 1.2 ? .01 : 0);
-  return grown({ geometry: join([body, ...more]), leaf: join([stir(thin, .02), hood]) });
+// ----------------------------------------------------------------------------------------------------------- the trailer
+/** What the trees of the plantation were served with: a flat bed on two car wheels, a bar to pull it by. One wheel is off and lies beside
+ * it, so that it stands on that corner; most of its side boards are down. */
+function trailer(): GroveModel {
+  const dice = new Dice(83), kit = new Kit(dice), solids: THREE.BufferGeometry[] = [], loose = new Kit(dice), thin = new Shell(), grey = mix(INK.timber, '#8a867a', .5), dark = mix(INK.timberDark, INK.ironDark, .3), rust = mix(INK.iron, INK.rust, .4), BED = .66, R = .36;
+  for (let i = 0; i < 8; i++) if (i !== 5) kit.box(.2, .05, i === 2 ? 2.1 : 3.1 + .1 * noise3(i * 1.7, 3), grey, { x: -.77 + i * .22, y: BED, z: i === 2 ? .5 : .02 * i }, .2);
+  for (const s of [-1, 1]) kit.box(.09, .13, 3.15, rust, { x: s * .62, y: BED - .09 }); for (const z of [-1.45, -.2, 1.45]) kit.box(1.72, .1, .08, rust, { y: BED - .08, z });
+  // The bar runs forward from the frame to a ring, and a leg that no longer reaches the ground.
+  for (const s of [-1, 1]) solids.push(pipe([[s * .6, BED - .1, 1.5], [s * .06, BED - .14, 2.55]], .035, rust, 4)); kit.ring(.07, .024, rust, { y: BED - .14, z: 2.63, rx: Math.PI / 2 }, [4, 9]); kit.box(.05, .34, .05, rust, { y: BED - .28, z: 2.3 });
+  // Posts, and the boards that are still on them: all along one side, one at the back, none in front.
+  for (const s of [-1, 1]) for (const z of [-1.48, -.5, .5, 1.48]) if (s < 0 || z !== .5) kit.box(.05, .62, .05, dark, { x: s * .86, y: BED + .28, z, rz: s * -.03 });
+  for (const y of [.16, .42]) kit.box(.035, .2, y > .3 ? 2.0 : 3.1, grey, { x: -.895, y: BED + y, z: y > .3 ? -.52 : 0 }, .15); kit.box(1.72, .2, .035, grey, { y: BED + .16, z: -1.52 }, .15); kit.box(.035, .2, 1.05, grey, { x: .89, y: BED + .16, z: -1.0 }, .15);
+  const wheel = (): THREE.BufferGeometry => turned([[0, .05, INK.ironDark], [.06, .045, INK.rust], [.13, .0, '#6d6a5c'], [.2, .03, INK.rubber], [.24, .055, INK.rubber], [.33, .06, '#2b2a27'], [R, .03, INK.rubber], [R, -.09, '#2b2a27'], [.33, -.12, INK.rubber], [0, -.1, INK.rubber]], 15);
+  kit.tube(.045, .045, 1.75, 6, INK.ironDark, { y: R, rz: Math.PI / 2 }); const on = wheel(); on.rotateY(Math.PI); solids.push(put(on, -.98, R, 0), kit.build());
+  // (it leans over to where the wheel is missing, and a little forward on to its bar)
+  const body = put(weather(join(solids), 44, .6, .6, .45, 1.3), 0, -.1, 0, 0, 1, .075, -.17);
+  // Beside it: the wheel, two boards, and the tins that were on it.
+  const down: THREE.BufferGeometry[] = [put(wheel(), 1.42, .13, .3, 0, 1, .1, Math.PI / 2 - .08)]; loose.box(.2, .035, 1.9, grey, { x: 1.15, y: .06, z: -.95, ry: .35, rz: .04 }, .1); loose.box(.2, .035, 1.4, grey, { x: 1.5, y: .1, z: -.7, ry: -.5, rx: .06 }, .1);
+  for (const [x, z, ry] of [[-.3, -.6, .4], [.12, -.95, 1.3]]) { const q = new THREE.Vector3(x, BED + .025, z); down.push(put(turned([[0, .17, '#565b59'], [.11, .16, INK.ironPale], [.13, .12, '#6d726f'], [.13, -.16, '#565b59'], [0, -.16, INK.ironDark]], 9).rotateZ(Math.PI / 2), q.x, q.y - .02 - x * .17, q.z, ry, 1, .1, .1)); } down.push(loose.build());
+  const more: THREE.BufferGeometry[] = [weather(join(down), 45, .5, .6, .3, 1.2)];
+  creeper([[-1.3, .02, .5], [-1.12, .1, .3], [-1.1, .42, .2], [-1.02, .82, .35], [-.98, 1.05, .8], [-.9, 1.16, 1.2]], .018, 13, 51, more, thin, .15); creeper([[.3, .02, 2.9], [.1, .1, 2.7], [.0, .38, 2.5], [.15, .5, 2.1], [.35, .58, 1.6], [.1, .68, 1.2], [-.2, .72, .7]], .016, 15, 52, more, thin, .14); creeper([[1.2, .02, -1.7], [1.0, .2, -1.6], [.9, .5, -1.5], [.6, .62, -1.3]], .015, 8, 53, more, thin, .13);
+  fallen(Array.from({ length: 12 }, () => { const x = dice.range(-.7, .7); return { p: v3(x, BED - .05 - x * .17, dice.range(-1.3, 1.3)), n: v3(.17, 1, 0).normalize() }; }), 12, thin);
+  return grown({ geometry: join([body, ...more]), leaf: stir(thin, .02) });
 }
 
 // ------------------------------------------------------------------------------------------------------------- the moped
+/** 0: on its stand. 1: what others have left of it: its hind wheel is gone, and it lies back on the bare fork. */
 function moped(variant: number): GroveModel {
-  const loaded = variant === 1, dice = new Dice(variant * 37 + 611), kit = new Kit(dice), fore = new Kit(dice), solids: THREE.BufferGeometry[] = [], front: THREE.BufferGeometry[] = [], thin = new Shell();
-  const blue = mix(INK.plasterBlue, INK.iron, .15), white = new THREE.Color(INK.chalk), r = .27, steel: string = INK.chrome;
+  const stripped = variant === 1, dice = new Dice(variant * 37 + 611), kit = new Kit(dice), fore = new Kit(dice), solids: THREE.BufferGeometry[] = [], front: THREE.BufferGeometry[] = [], thin = new Shell();
+  const blue = mix(INK.plasterBlue, INK.iron, .5), white = mix(INK.chalk, INK.stoneDark, .5), r = .27, steel: string = INK.chrome;
   // One pressed body from the head down under the feet and up over the hind wheel.
   const at = (z: number, y: number, w: number, h: number): { at: Pt; w: number; h: number } => ({ at: [0, y, z], w, h });
-  solids.push(loft([at(.45, .8, .05, .05), at(.405, .68, .06, .065), at(.29, .51, .07, .07), at(.1, .42, .085, .075), at(-.1, .47, .105, .1), at(-.3, .57, .125, .115), at(-.55, .6, .12, .095), ...(loaded ? [] : [at(-.77, .54, .1, .07)]), at(-.9, .43, .085, .035), at(-.96, .33, .075, .02)], 8, blue, 2.6));
-  solids.push(put(spoked(r, .042, loaded ? 5 : 7, 1 + variant, loaded ? 14 : 16), 0, r, -.58));
+  solids.push(loft([at(.45, .8, .05, .05), at(.405, .68, .06, .065), at(.29, .51, .07, .07), at(.1, .42, .085, .075), at(-.1, .47, .105, .1), at(-.3, .57, .125, .115), at(-.55, .6, .12, .095), ...(stripped ? [] : [at(-.77, .54, .1, .07)]), at(-.9, .43, .085, .035), at(-.96, .33, .075, .02)], 8, blue, 2.6));
+  if (!stripped) solids.push(put(spoked(r, .042, 7, 1 + variant, 16), 0, r, -.58)); else for (const s of [-1, 1]) solids.push(pipe([[s * .07, .3, -.12], [s * .08, .27, -.6]], .018, INK.iron, 4));
   // The white shield before the knees, bent back at its sides.
   for (const s of [-1, 1]) solids.push(panel(2, 4, (u, w) => { const x = lerp(.03, .1 + .175 * Math.sin(Math.min(1, w * 1.25) * 1.75) - .06 * w * w, u), y = lerp(.83, .22, w), z = lerp(.5, .2, w ** .8) + .05 * Math.sin(w * 3.1) - 1.5 * x * x - (w > .8 ? (w - .8) * .5 : 0); return v3(s * x, y, z); }, v3(s * .1, .5, -.4), .014, white));
   // Engine lying forward, foot bar, pipe, chain case.
-  if (loaded) kit.box(.2, .19, .27, INK.iron, { y: .27, z: -.02 }); else kit.block(.22, .2, .28, .04, INK.iron, { y: .27, z: -.02 }); kit.tube(.062, .07, .2, 8, INK.ironPale, { y: .29, z: .19, rx: Math.PI / 2 }); if (!loaded) for (const z of [.18, .25]) kit.tube(.085, .085, .014, 6, INK.iron, { y: .29, z, rx: Math.PI / 2 });
+  if (stripped) kit.box(.2, .19, .27, INK.iron, { y: .27, z: -.02 }); else kit.block(.22, .2, .28, .04, INK.iron, { y: .27, z: -.02 }); kit.tube(.062, .07, .2, 8, INK.ironPale, { y: .29, z: .19, rx: Math.PI / 2 }); if (!stripped) for (const z of [.18, .25]) kit.tube(.085, .085, .014, 6, INK.iron, { y: .29, z, rx: Math.PI / 2 });
   solids.push(pipe([[-.3, .19, 0], [.3, .19, 0]], .014, INK.ironDark, 4)); for (const s of [-1, 1]) kit.box(.12, .035, .045, INK.rubber, { x: s * .25, y: .19 });
-  solids.push(pipe([[-.05, .24, .27], [-.12, .16, .18], [-.14, .16, -.1]], .02, steel, loaded ? 4 : 5)); if (!loaded) solids.push(sweep([[-.14, .16, -.1, .025], [-.145, .18, -.24, .042], [-.15, .235, -.78, .04], [-.15, .245, -.86, .022]].map(([x, y, z, q]) => ({ at: v3(x, y, z), radius: q })), 7, steel));
-  if (!loaded) { kit.add(plate([[.02, .22], [-.1, .2], [-.58, .2], [-.66, .27], [-.58, .34], [-.1, .33], [.02, .31]], .04), blue, { x: .11 }); for (const s of [-1, 1]) solids.push(pipe([[s * .13, .27, -.6], [s * .13, .58, -.44]], .024, steel, 5)); }
+  solids.push(pipe([[-.05, .24, .27], [-.12, .16, .18], [-.14, .16, -.1]], .02, steel, stripped ? 4 : 5)); if (!stripped) solids.push(sweep([[-.14, .16, -.1, .025], [-.145, .18, -.24, .042], [-.15, .235, -.78, .04], [-.15, .245, -.86, .022]].map(([x, y, z, q]) => ({ at: v3(x, y, z), radius: q })), 7, steel));
+  if (!stripped) { kit.add(plate([[.02, .22], [-.1, .2], [-.58, .2], [-.66, .27], [-.58, .34], [-.1, .33], [.02, .31]], .04), blue, { x: .11 }); for (const s of [-1, 1]) solids.push(pipe([[s * .13, .27, -.6], [s * .13, .58, -.44]], .024, steel, 5)); }
   // Seat and rack.
   solids.push(loft([at(.05, .69, .075, .035), at(-.04, .72, .11, .05), at(-.22, .72, .13, .05), at(-.38, .735, .13, .055), at(-.45, .74, .1, .04)], 7, mix(INK.rubber, INK.barkDark, .5), 2.6));
-  if (!loaded) for (const s of [-1, 1]) solids.push(pipe([[s * .1, .7, -.42], [s * .12, .72, -.55], [s * .12, .72, -.88], [0, .73, -.93]], .013, steel, 4)); for (const z of loaded ? [-.84] : [-.62, -.78]) solids.push(pipe([[-.12, .725, z], [.12, .725, z]], .01, steel, 3));
+  if (!stripped) for (const s of [-1, 1]) solids.push(pipe([[s * .1, .7, -.42], [s * .12, .72, -.55], [s * .12, .72, -.88], [0, .73, -.93]], .013, steel, 4)); for (const z of stripped ? [-.84] : [-.62, -.78]) solids.push(pipe([[-.12, .725, z], [.12, .725, z]], .01, steel, 3));
   kit.box(.09, .07, .05, '#7a4f26', { y: .5, z: -.9, rx: .5 });
   for (const s of [-1, 1]) solids.push(pipe([[s * .07, .2, -.08], [s * .16, .01, -.16]], .015, INK.ironDark, 4));
   // Everything that turns with the bars.
   front.push(put(spoked(r, .042, 7, 5 + variant), 0, r, .6), strap(arc(r, .6, r + .045, -12, 158, 6), .14, .02, blue));
   for (const s of [-1, 1]) {
     front.push(pipe([[s * .055, .78, .46], [s * .075, .5, .55], [s * .08, .3, .63]], .026, blue, 5), pipe([[s * .08, .28, .64], [s * .07, .27, .59]], .02, steel, 4));
-    front.push(pipe([[s * .02, .95, .4], [s * .14, 1.0, .37], [s * .3, .97, .26]], .016, steel, 4)); if (s > 0 || !loaded) front.push(pipe([[s * .19, .995, .35], [s * .215, 1.13, .36]], .008, steel, 3));
-    fore.tube(.024, .024, .12, 5, INK.rubber, { x: s * .27, y: .98, z: .28, rz: Math.PI / 2, ry: s * .6 }); if (s > 0 || !loaded) fore.tube(.062, .05, .02, loaded ? 7 : 9, steel, { x: s * .225, y: 1.17, z: .35, rx: -Math.PI / 2, rz: s * -.2 }); if (!loaded) fore.box(.13, .014, .02, steel, { x: s * .24, y: .965, z: .36, ry: s * .5 });
+    front.push(pipe([[s * .02, .95, .4], [s * .14, 1.0, .37], [s * .3, .97, .26]], .016, steel, 4)); if (s > 0 || !stripped) front.push(pipe([[s * .19, .995, .35], [s * .215, 1.13, .36]], .008, steel, 3));
+    fore.tube(.024, .024, .12, 5, INK.rubber, { x: s * .27, y: .98, z: .28, rz: Math.PI / 2, ry: s * .6 }); if (s > 0 || !stripped) fore.tube(.062, .05, .02, stripped ? 7 : 9, steel, { x: s * .225, y: 1.17, z: .35, rx: -Math.PI / 2, rz: s * -.2 }); if (!stripped) fore.box(.13, .014, .02, steel, { x: s * .24, y: .965, z: .36, ry: s * .5 });
   }
   front.push(loft([at(.28, .95, .05, .03), at(.35, .955, .085, .06), at(.43, .94, .085, .075), at(.48, .935, .08, .075)], 8, blue)); deadLamp(fore, .072, [0, .935, .5], blue, .05);
-  front.push(fore.build()); const turning = join(front).translate(0, 0, -.47).rotateY(loaded ? -.12 : .42).translate(0, 0, .47);
-  if (loaded) {
-    // Two sacks across the rack, a basket on either side, and the rider's hat on one of them.
-    solids.push(put(sack(.76, .28, 4, INK.sack, 6), 0, .86, -.62, .06), put(sack(.68, .25, 9, INK.sackDark, 6), .02, 1.09, -.6, -.14)); kit.tube(.018, .018, .95, 4, INK.bambooDry, { y: .76, z: -.5, rz: Math.PI / 2 }, 0, true);
-    basket(.25, .3, 2, solids, thin, [.42, .34, -.52], 10); basket(.25, .3, 5, solids, null, [-.42, .34, -.52], 10); solids.push(hat([-.42, .755, -.52], .12));
-    for (const s of [-1, 1]) solids.push(pipe([[s * .41, .63, -.52 - .24], [s * .4, .78, -.5], [s * .41, .63, -.52 + .24]], .009, INK.rope, 3));
-    for (const x of [-.17, .18]) solids.push(pipe([[x, .74, -.79], [x, 1.1, -.76], [x, 1.215, -.61], [x, 1.12, -.45], [x, .76, -.44]], .012, INK.rope, 3));
-  }
+  front.push(fore.build()); const turning = join(front).translate(0, 0, -.47).rotateY(stripped ? -.12 : .42).translate(0, 0, .47);
   solids.push(kit.build(), turning);
-  const body = weather(join(solids), 30 + variant, .5, .45, .3, .3), more: THREE.BufferGeometry[] = [];
-  if (!loaded) put(body, 0, .012, 0, 0, 1, 0, -.12);
-  const s = loaded ? -1 : 1; if (!loaded) creeper([[s * .22, .02, .9], [s * .13, .05, .78], [s * .09, .25, .78], [s * .05, .5, .72], [s * .1, .62, .6]], .015, 8, 41, more, thin, .12);
-  if (!loaded) fallen([{ p: v3(.1, .775, -.2), n: v3(-.1, 1, 0).normalize() }, { p: v3(.1, .73, -.7), n: v3(0, 1, 0) }], 4, thin, .13);
+  const body = weather(join(solids), 30 + variant, .5, .5, .3, stripped ? 1.7 : 1.2), more: THREE.BufferGeometry[] = [];
+  // (without its wheel it has gone down at the back, and over to the side it leans on)
+  if (stripped) put(body, 0, -.1, 0, 0, 1, -.27, .3); else put(body, 0, .012, 0, 0, 1, 0, -.12);
+  const s = stripped ? -1 : 1; if (stripped) { creeper([[-.6, .02, .1], [-.42, .1, -.05], [-.3, .4, -.1], [-.2, .62, -.3], [-.05, .5, -.7]], .015, 11, 43, more, thin, .13); creeper([[-.34, .02, .98], [-.12, .12, .92], [-.12, .4, .86], [-.18, .55, .62], [-.2, .74, .48]], .014, 9, 44, more, thin, .12); } else creeper([[s * .22, .02, .9], [s * .13, .05, .78], [s * .09, .25, .78], [s * .05, .5, .72], [s * .1, .62, .6]], .015, 8, 41, more, thin, .12);
+  if (!stripped) fallen([{ p: v3(.1, .775, -.2), n: v3(-.1, 1, 0).normalize() }, { p: v3(.1, .73, -.7), n: v3(0, 1, 0) }], 4, thin, .13);
   return grown({ geometry: join([body, ...more]), leaf: stir(thin, .02) });
 }
 
-// ------------------------------------------------------------------------------------------------------------ the lambro
-function lambro(): GroveModel {
-  const dice = new Dice(83), kit = new Kit(dice), solids: THREE.BufferGeometry[] = [], thin = new Shell(), cloth = new Shell(), paint = mix(INK.plasterGreen, INK.shutterGreen, .42), pale = mix(INK.plasterGreen, INK.cream, .5), dark = '#101312', wood = mix(INK.timber, INK.timberPale, .3);
-  // The nose of the cab: one bent sheet from door to door, glass let into it.
-  const deep = through([[.34, 1.36], [.5, 1.5], [.78, 1.56], [1.0, 1.52], [1.5, 1.31]]), wide = through([[.34, .46], [.55, .56], [.95, .64], [1.5, .6]]), door = .78;
-  const nose = (u: number, y: number, d = deep(y), w = wide(y)): V3 => { const t = clamp(Math.abs(u), 0, 1), n = 2.7, a = t * Math.PI / 2; return v3(Math.sign(u) * w * Math.sin(a) ** (2 / n), y, door - .02 + (d - door + .02) * Math.max(0, Math.cos(a)) ** (2 / n)); };
-  const inside = v3(0, .9, .3), cab = (u0: number, u1: number, y0: number, y1: number, nu: number, nw: number, ink: THREE.ColorRepresentation, t = .025, out = 0): void => { solids.push(panel(nu, nw, (u, w) => { const p = nose(lerp(u0, u1, u), lerp(y0, y1, w)); return p.add(_z.set(p.x, 0, p.z - .7).normalize().multiplyScalar(out)); }, inside, t, ink, INK.ironDark)); };
-  cab(-1, 1, .4, 1.0, 10, 3, paint); cab(-1, -.7, 1.0, 1.46, 2, 1, pale); cab(.7, 1, 1.0, 1.46, 2, 1, pale); cab(-.7, .7, 1.0, 1.46, 6, 1, INK.glass, .012, -.012); cab(-.02, .02, 1.0, 1.46, 1, 1, pale, .02, .004);
-  for (const [a, b] of [[-.5, -.36], [.2, .3]]) cab(a, b, 1.06, 1.42, 1, 1, mix(INK.glass, INK.chrome, .55), .004, -.003); for (const s of [-1, 1]) solids.push(pipe([0, .3, .55, .75, .95].map(u => { const p = nose(s * u, 1.0); return [p.x * 1.012, p.y, p.z + .012] as Pt; }), .016, INK.chrome, 3));
-  // Its roof, a low dome that runs back over the driver.
-  const crown = [[1.45, 1.33, .605], [1.54, 1.28, .59], [1.63, 1.18, .54], [1.69, 1.05, .43], [1.72, .9, .24], [1.725, .78, 0]] as const, dome = (u: number, w: number, y = through(crown.map((q, i) => [i, q[0]] as const))(w * 5), d = through(crown.map((q, i) => [i, q[1]] as const))(w * 5), x = through(crown.map((q, i) => [i, q[2]] as const))(w * 5)): V3 => nose(u, y, d, x);
-  solids.push(panel(10, 5, (u, w) => dome(u * 2 - 1, w), v3(0, 1.2, .5), .025, pale, INK.ironDark), panel(1, 10, (u, w) => { const q = dome(w < .5 ? -1 : 1, 1 - Math.abs(w * 2 - 1)); q.z = lerp(.36, door - .02, u); return q; }, v3(0, 1.2, .5), .025, pale, INK.ironDark));
-  for (const s of [-1, 1]) { deadLamp(kit, .085, [s * .36, .74, 1.55], paint, .16); kit.box(.05, .84, .05, pale, { x: s * .6, y: 1.2, z: .4 }); kit.box(.03, .26, .4, paint, { x: s * .615, y: .54, z: .58 }); }
-  solids.push(panel(4, 1, (u, w) => { const p = nose(lerp(-.34, .34, u), lerp(.53, .6, w)); return p.add(v3(0, 0, .03)); }, inside, .02, INK.chrome));
-  // The wheel in front with its guard, the bars of a scooter, the driver's box.
-  solids.push(put(turned([[0, .06, INK.chrome], [.07, .045, pale.getStyle()], [.13, .03, INK.rubber], [.2, .06, INK.rubber], [.24, .03, INK.rubber], [.24, -.03, INK.rubber], [.2, -.06, INK.rubber], [.13, -.03, pale.getStyle()], [.0, -.06, INK.rubber]], 16), 0, .24, 1.22, .22), put(strap(arc(.24, 0, .295, 22, 165, 5), .19, .02, paint), 0, 0, 1.22, .22));
-  solids.push(pipe([[-.33, 1.0, .82], [-.14, 1.05, .93], [.14, 1.05, .93], [.33, 1.0, .82]], .02, INK.chrome, 5), pipe([[0, .4, 1.2], [0, 1.04, .95]], .03, paint, 5)); for (const s of [-1, 1]) kit.tube(.03, .03, .13, 6, INK.rubber, { x: s * .29, y: 1.01, z: .845, rz: Math.PI / 2, ry: s * .5 });
-  kit.block(.5, .3, .26, .03, INK.shutterBrown, { y: .7, z: .52 }); kit.block(.52, .09, .3, .03, INK.canvasDark, { y: .88, z: .53 }); kit.box(1.12, .06, .5, dark, { y: .43, z: .6 }); kit.box(.7, .06, .5, dark, { y: .45, z: 1.05 });
-  // The box behind, its benches, the wheels under it.
-  kit.box(1.24, 1.02, .03, paint, { y: 1.1, z: .37 }); kit.box(1.24, .06, .035, pale, { y: 1.02, z: .37 }); kit.box(1.42, .07, 1.98, INK.timberDark, { y: .62, z: -.62 }); kit.box(1.1, .14, 1.9, dark, { y: .52, z: -.6 });
-  for (const s of [-1, 1]) {
-    kit.box(.03, .4, 1.96, paint, { x: s * .7, y: .82, z: -.62 }); kit.box(.055, .05, 2.0, pale, { x: s * .7, y: 1.03, z: -.62 }); for (const z of [.3, -.62, -1.57]) kit.box(.05, .42, .06, pale, { x: s * .715, y: .82, z });
-    for (const z of [.32, -.3, -.95, -1.58]) solids.push(pipe([[s * .69, 1.0, z], [s * .67, 1.6, z]], .017, INK.ironPale, 4));
-    kit.box(.34, .08, 1.86, mix(INK.canvasDark, INK.lacquer, .4), { x: s * .5, y: .97, z: -.63 }); kit.box(.3, .28, .04, wood, { x: s * .5, y: .78, z: -1.5 });
-    solids.push(put(turned([[0, .07, INK.chrome], [.07, .05, pale.getStyle()], [.13, .03, INK.rubber], [.2, .06, INK.rubber], [.245, .02, INK.rubber], [.245, -.06, INK.rubber], [.0, -.07, INK.rubber]], 15), s * .6, .245, -.88, s < 0 ? Math.PI : 0)); solids.push(put(strap(arc(.245, -.88, .3, 0, 180, 6), .2, .02, INK.ironDark), s * .6));
-  }
-  solids.push(pipe([[-.5, .3, -1.72], [-.5, .3, -1.74], [.5, .3, -1.74], [.5, .3, -1.72]], .02, INK.iron, 3)); for (const s of [-1, 1]) solids.push(pipe([[s * .48, .6, -1.58], [s * .48, .3, -1.74]], .016, INK.iron, 4));
-  // Canvas over it: slack between its bows, a ragged edge hanging, one side let half down.
-  const canvas = mix(INK.canvas, INK.cloth, .2), stops = 8, across = 8, hang = (i: number, k: number): V3 => {
-    const z = .4 - i / stops * 2.06, low = i % 2 ? .035 : 0, edge = k === 0 || k === across, t = clamp((k - 1) / (across - 2) * 2 - 1, -1, 1);
-    if (edge) return v3((k ? 1 : -1) * (.735 + .02 * noise3(i * 1.7, k)), 1.6 - (k ? .15 : .17) - .05 * noise3(i * 2.3, k + 4) + (i % 2 ? .03 : -.02), z);
-    return v3(t * .71, 1.63 + .15 * (1 - t * t) - low * (1.2 - Math.abs(t)), z);
-  };
-  cloth.field(stops, across, hang, p => v3(p.x * .3, 1, p.z), (i, j) => mix('#' + canvas.getHexString(), INK.canvasDark, .15 + .2 * noise3(i * .6, j * .5, 9), i % 2 ? .93 : 1.06));
-  for (const z of [.38, -1.64]) solids.push(pipe([-1, -.6, 0, .6, 1].map(t => [t * .69, 1.61 + .15 * (1 - t * t), z] as Pt), .015, INK.ironDark, 3));
-  for (const s of [-1, 1]) solids.push(loft([.3, -.3, -.95, -1.55].map((z, i) => ({ at: [s * .73, 1.5 - .02 * (i % 2), z] as Pt, w: .045, h: .05 })), 5, mix(INK.canvasDark, INK.canvas, .4)));
-  solids.push(put(sack(.66, .27, 14), .2, 1.865, -.5, .25)); basket(.27, .26, 7, solids, null, [-.2, 1.735, -.95], 12);
-  solids.push(kit.build());
-  const body = weather(join(solids), 44, .6, .6, .45, .55), more: THREE.BufferGeometry[] = [];
-  creeper([[-.86, .02, -.55], [-.78, .08, -.7], [-.76, .34, -.68], [-.78, .7, -.6], [-.77, 1.04, -.42], [-.75, 1.2, -.3]], .018, 11, 51, more, thin, .14); creeper([[.42, .02, 1.6], [.2, .05, 1.48], [.12, .3, 1.46], [.16, .52, 1.54], [.24, .8, 1.56]], .016, 8, 52, more, thin, .13);
-  fallen([{ p: v3(.3, 1.72, .7), n: v3(.1, 1, 0).normalize() }, { p: v3(-.2, 1.73, .95), n: v3(0, 1, .15).normalize() }, { p: v3(-.4, 1.77, -.1), n: v3(-.2, 1, 0).normalize() }, { p: v3(.35, 1.76, -1.2), n: v3(.2, 1, 0).normalize() }, { p: v3(.05, 1.8, -1.45), n: v3(0, 1, 0) }], 12, thin);
-  return grown({ geometry: join([body, ...more]), leaf: join([stir(thin, .02), sway(cloth.build(), p => p.y < 1.52 ? .035 : .008)]) });
-}
-
 // -------------------------------------------------------------------------------------------------------------- the jeep
+/** A farmer's open car, high on its wheels. */
 function jeep(): GroveModel {
-  const dice = new Dice(151), kit = new Kit(dice), solids: THREE.BufferGeometry[] = [], thin = new Shell(), olive = mix('#4a4b35', INK.olive, .75), light = mix(INK.olive, INK.olivePale, .65), deep = mix('#4a4b35', INK.oliveDark, .6, .8), dark = '#0f110d', seat = mix(INK.canvas, INK.olivePale, .3);
+  const dice = new Dice(151), kit = new Kit(dice), solids: THREE.BufferGeometry[] = [], thin = new Shell(), olive = mix(INK.concrete, INK.iron, .5), light = mix(INK.concrete, INK.iron, .3), deep = mix(INK.iron, INK.ironDark, .4), dark = '#0f110d', seat = mix(INK.canvasDark, INK.iron, .3);
   const F = 1.1, B = -1.06, R = .43, H = .36, turn = (z: number, a0: number, a1: number): [number, number][] => Array.from({ length: 6 }, (_, i) => { const a = lerp(a0, a1, i / 5) * Math.PI / 180; return [z + R * Math.cos(a), H + .06 + R * Math.sin(a)]; });
   // Each side one plate, cut round the wheels and dipped where one steps in.
   const side: [number, number][] = [[1.67, .52], [1.69, .86], [1.62, .93], [.62, .97], [.5, 1.0], [.4, .98], [.33, .74], [.24, .64], [-.24, .64], [-.34, .74], [-.41, .93], [-1.62, .93], [-1.69, .86], [-1.67, .5], ...turn(B, 175, 5), ...turn(F, 175, 5)];
@@ -564,39 +495,34 @@ function jeep(): GroveModel {
   const can = { x: .42, y: .8, z: -1.79 }; kit.block(.35, .44, .16, .03, light, can, .04); for (const q of [-.1, .02, .14]) kit.box(.26, .03, .014, deep, { ...can, y: can.y + q, z: can.z - .084 }); for (const q of [-.09, 0, .09]) kit.box(.022, .05, .12, light, { x: can.x + q, y: 1.04, z: can.z }); kit.box(.21, .02, .13, light, { x: can.x, y: 1.065, z: can.z }); kit.box(.4, .05, .19, deep, { ...can, y: .72 });
   solids.push(pipe([[.83, .86, -.55], [.83, .84, -1.3]], .017, INK.timberPale, 4)); kit.add(plate([[-1.3, .76], [-1.52, .77], [-1.58, .84], [-1.52, .91], [-1.3, .92]], .02), INK.iron, { x: .83 });
   solids.push(kit.build());
-  const body = weather(join(solids), 61, .7, .65, .55, .4), more: THREE.BufferGeometry[] = [];
+  const body = weather(join(solids), 61, .7, .65, .55, 1.3), more: THREE.BufferGeometry[] = [];
   creeper([[-1.0, .02, 1.5], [-.9, .08, 1.36], [-.86, .4, 1.4], [-.87, .7, 1.25], [-.84, .97, 1.1], [-.6, 1.0, .95], [-.4, 1.06, .85]], .02, 13, 61, more, thin); creeper([[.98, .02, -1.5], [.89, .1, -1.36], [.86, .4, -1.3], [.86, .7, -1.2], [.84, .97, -1.0]], .018, 9, 62, more, thin, .14);
   fallen([...Array.from({ length: 7 }, () => ({ p: v3(dice.range(-.45, .45), 1.045, dice.range(.6, 1.6)), n: v3(0, 1, .03).normalize() })), { p: v3(.4, .785, -.05), n: v3(0, 1, 0) }, { p: v3(-.3, .785, -.1), n: v3(0, 1, 0) }, { p: v3(.2, .84, -1.1), n: v3(0, 1, 0) }], 15, thin);
   return grown({ geometry: join([body, ...more]), leaf: stir(thin, .02) });
 }
 
 // ----------------------------------------------------------------------------------------------------------- the bicycle
-function bicycle(): GroveModel {
-  // Loaded like a beam and pushed, not ridden: a tube of bamboo lengthens one end of the bar, a stick stands in the saddle's place.
-  const dice = new Dice(271), kit = new Kit(dice), solids: THREE.BufferGeometry[] = [], thin = new Shell(), r = .34, black = mix(INK.ironDark, INK.shutterBlue, .3);
-  solids.push(put(spoked(r, .03, 7, 2), 0, r, -.52), put(spoked(r, .03, 7, 3), .0, r, .58, .14)); for (const z of [-.52, .58]) solids.push(strap(arc(r, z, r + .045, z > 0 ? 10 : 20, z > 0 ? 170 : 185, 5), .06, .012, black));
-  const tube = (p: Pt[], t = .02, ink: THREE.ColorRepresentation = black, sides = 4): void => { solids.push(pipe(p, t, ink, sides)); };
-  tube([[0, .82, .38], [0, .3, -.06]]); tube([[0, .8, .37], [0, .84, -.2]]); tube([[0, .3, -.06], [0, .9, -.22]]); for (const s of [-1, 1]) { tube([[s * .04, .3, -.06], [s * .05, .34, -.52], [0, .8, -.2]], .013, black, 3); tube([[s * .03, .74, .4], [s * .045, .5, .5], [s * .045, .34, .58]], .015, INK.chrome, 3); }
-  tube([[0, .72, .4], [0, 1.02, .33]]); tube([[-.3, .98, .16], [-.24, 1.03, .3], [0, 1.03, .34], [.24, 1.03, .3], [.3, .98, .16]], .016, INK.chrome); kit.tube(.09, .09, .014, 8, INK.chrome, { x: -.04, y: .3, z: -.06, rz: Math.PI / 2 });
-  // (jointed bamboo, bound on)
-  const pole = (a: Pt, b: Pt, t: number, joints: number): void => { const [p, q] = [v3(...a), v3(...b)]; solids.push(sweep(Array.from({ length: joints * 2 + 1 }, (_, i) => ({ at: p.clone().lerp(q, i / joints / 2), radius: t * (i % 2 ? .9 : 1.15) })), 5, INK.bambooDry)); };
-  pole([.12, 1.0, .3], [1.02, 1.12, -.12], .028, 4); pole([0, 1.0, -.22], [-.02, 1.62, -.27], .028, 3); for (const x of [.17, .27]) kit.box(.03, .075, .08, INK.rope, { x, y: 1.015 + (x - .17) * .13, z: .285 - (x - .17) * .4, ry: .4 });
-  // The load: two long sacks to a side, slung over the bar of the frame, and one along the top.
-  for (const s of [-1, 1]) { solids.push(put(sack(1.02, .3, 5 + s), s * .23, .4, .0, Math.PI / 2 + s * .05), put(sack(.94, .28, 9 + s, INK.sackDark), s * .21, .67, -.04, Math.PI / 2 - s * .06)); }
-  solids.push(put(sack(.82, .26, 17), .0, .96, -.14, Math.PI / 2 + .1)); for (const z of [-.3, .14]) tube([[-.37, .3, z], [-.38, .6, z], [-.2, .92, z], [0, 1.09, z], [.2, .92, z], [.38, .6, z], [.37, .3, z]], .012, INK.rope, 3);
-  solids.push(kit.build());
-  const body = weather(join(solids), 77, .4, .5, .4, .3); put(body, 0, .01, 0, 0, 1, 0, .13);
-  // The stick it leans on.
-  const more: THREE.BufferGeometry[] = [pipe([[-.86, -.03, -.05], [-.5, .52, -.03], [-.2, .97, 0]], .026, INK.timberPale, 5)];
-  creeper([[.35, .02, .92], [.12, .06, .85], [.05, .3, .92], [-.02, .6, .8]], .014, 5, 71, more, thin, .12);
+/** 0: it leans on the stick that somebody put under its saddle. 1: it lies in the grass, one wheel up. */
+function bicycle(variant: number): GroveModel {
+  const lying = variant === 1, dice = new Dice(271 + variant), kit = new Kit(dice), solids: THREE.BufferGeometry[] = [], thin = new Shell(), r = .34, black = mix(INK.ironDark, INK.rust, .25), steel = '#75777a';
+  solids.push(put(spoked(r, .03, lying ? 11 : 12, 2), 0, r, -.52), put(spoked(r, .03, 12, 3), .0, r, .58, lying ? -.5 : .14)); for (const z of lying ? [-.52] : [-.52, .58]) solids.push(strap(arc(r, z, r + .045, z > 0 ? 10 : 20, z > 0 ? 170 : 185, 7), .06, .012, black));
+  const tube = (p: Pt[], t = .02, ink: THREE.ColorRepresentation = black, sides = 5): void => { solids.push(pipe(p, t, ink, sides)); };
+  tube([[0, .82, .38], [0, .3, -.06]]); tube([[0, .8, .37], [0, .84, -.2]]); tube([[0, .3, -.06], [0, .92, -.22]]); for (const s of [-1, 1]) { tube([[s * .04, .3, -.06], [s * .05, .34, -.52], [0, .8, -.2]], .013, black, 4); tube([[s * .03, .74, .4], [s * .045, .5, .5], [s * .045, .34, .58]], .015, steel, 4); }
+  tube([[0, .72, .4], [0, 1.02, .33]]); tube([[-.3, .98, .16], [-.24, 1.03, .3], [0, 1.03, .34], [.24, 1.03, .3], [.3, .98, .16]], .016, steel); for (const s of [-1, 1]) kit.tube(.024, .024, .12, 5, INK.rubber, { x: s * .3, y: .97, z: .12, rx: Math.PI / 2 - .2 });
+  kit.tube(.09, .09, .014, 12, steel, { x: -.04, y: .3, z: -.06, rz: Math.PI / 2 }); for (const s of [-1, 1]) { kit.box(.016, .17, .024, steel, { x: s * .06, y: .3 + s * .075, z: -.06 + s * .03, rx: .4 }); kit.box(.085, .022, .05, INK.rubber, { x: s * .11, y: .3 + s * .15, z: -.06 + s * .06 }); }
+  solids.push(loft([{ at: [0, .95, -.36], w: .1, h: .035 }, { at: [0, .96, -.27], w: .11, h: .04 }, { at: [0, .945, -.15], w: .05, h: .032 }, { at: [0, .94, -.07], w: .026, h: .024 }], 7, mix(INK.barkDark, INK.timberDark, .4)));
+  // A carrier behind the saddle, and a chain that has come off.
+  for (const s of [-1, 1]) tube([[s * .05, .34, -.52], [s * .07, .74, -.6]], .009, steel, 3); for (const x of [-.07, 0, .07]) tube([[x, .75, -.32], [x, .75, -.82]], .009, steel, 3); tube([[-.045, .39, -.06], [-.045, .22, -.2], [-.045, .1, -.3], [-.045, .2, -.44], [-.045, .36, -.52]], .008, INK.rust, 3);
+  solids.push(kit.build()); const body = weather(join(solids), 77 + variant, .4, .5, .4, 1.6), more: THREE.BufferGeometry[] = [];
+  if (lying) { put(body, .5, .05, 0, 0, 1, .05, 1.38); creeper([[.5, .02, .9], [.2, .1, .7], [-.1, .2, .55], [-.3, .12, .3], [-.5, .06, .1]], .014, 11, 72, more, thin, .13); creeper([[.6, .02, -.8], [.3, .12, -.6], [.1, .1, -.4], [-.2, .14, -.2]], .014, 9, 73, more, thin, .13); }
+  else { put(body, 0, .0, 0, 0, 1, 0, .13); more.push(pipe([[-.72, -.03, -.1], [-.42, .45, -.13], [-.14, .92, -.18]], .024, INK.timberPale, 5)); creeper([[.35, .02, .92], [.12, .06, .85], [.05, .3, .92], [-.02, .6, .8], [-.06, .9, .5], [-.1, .86, .1]], .014, 12, 71, more, thin, .12); creeper([[.3, .02, -.9], [.08, .1, -.8], [.02, .4, -.84], [-.06, .7, -.7]], .013, 7, 74, more, thin, .12); }
   return grown({ geometry: join([body, ...more]), leaf: stir(thin, .02) });
 }
 
 export const GROVE_VEHICLES: Record<string, GroveModelSpec> = {
-  grovetaxi: { label: 'Taxi, blue and cream', variants: 2, size: [1.94, 1.86, 4.35], build: taxi },
-  grovecyclo: { label: 'Cyclo', variants: 1, size: [1.3, 2, 2.9], build: cyclo },
-  grovemoped: { label: 'Moped', variants: 2, size: [.75, 1.5, 2.2], build: moped },
-  grovelambro: { label: 'Lambro, three wheels', variants: 1, size: [1.94, 2.39, 3.88], build: lambro },
-  grovejeep: { label: 'Jeep, open', variants: 1, size: [2.3, 1.86, 4.37], build: jeep },
-  grovebicycle: { label: 'Bicycle under sacks', variants: 1, size: [2.03, 1.96, 2.2], build: bicycle },
+  grovecar: { label: 'Old car, a wreck (dead, one lamp on)', variants: 2, size: [1.94, 1.86, 4.35], build: car },
+  grovetrailer: { label: 'Farm trailer, one wheel off', variants: 1, size: [2.9, 1.5, 5.1], build: trailer },
+  grovemoped: { label: 'Moped (on its stand, stripped)', variants: 2, size: [.75, 1.5, 2.2], build: moped },
+  grovejeep: { label: 'Open car, high on its wheels', variants: 1, size: [2.3, 1.86, 4.37], build: jeep },
+  grovebicycle: { label: 'Bicycle (on its stick, lying)', variants: 2, size: [.85, 1.25, 2], build: bicycle },
 };

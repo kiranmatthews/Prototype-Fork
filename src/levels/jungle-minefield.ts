@@ -4,8 +4,9 @@ import { BIRD, LOAD, POT_MOUTH } from '../nightmareGrove/air';
 import { CAMP_MOUTH, DRUM_MOUTH, TORCH_MOUTH } from '../nightmareGrove/gear';
 import { GROVE_PAINTED } from '../nightmareGrove/ground';
 import { SHEET_LEAN, SHEET_LOW, SHEET_TURN, SHEETS } from '../nightmareGrove/prints';
+import { FLASH_AIR } from '../nightmareGrove/sky';
 import { dress } from './nightmare-grove/dress';
-import { BANK, BELT_TNT, CHECK_BEFORE, CORD_CRATES, CORD_LINK, FIELDS, HANGS, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, type GroveField } from './nightmare-grove/fields';
+import { BANK, BELT_TNT, bendAt, CHECK_BEFORE, CORD_CRATES, CORD_LINK, FIELDS, HANGS, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, turnAt, type GroveField } from './nightmare-grove/fields';
 import { after, DESCENT, edgeAt, END, floorAt, FOOT, halfAt, LAND_END, landAt, layLand, lieOf, LOST, noise, placeAt } from './nightmare-grove/land';
 
 // NIGHTMARE GROVE. About 1968, at night, under curfew: an old road into Saigon that the jungle has closed over, and that
@@ -20,8 +21,13 @@ import { after, DESCENT, edgeAt, END, floorAt, FOOT, halfAt, LAND_END, landAt, l
 // a lamp of its own, and never more than one of them lit. Ground is things: nothing is printed, painted or laid out on it.
 
 const C: CustomComponent[] = [];
-const add = (c: CustomComponent): number => C.push(c);
 const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): number => Math.round(v * 1000) / 1000;
+/** What lies along the road turns with it; everything else stands as it was turned, to the lens. */
+const TURNS: ReadonlySet<string> = new Set(['grovefront', 'grovekerb', 'groverail', 'grovetruss', 'grovepier']);
+const besideRoad = <T extends readonly number[]>(p: T, z = 2): T => { const q = [...p]; q[0] = r3(q[0] + bendAt(-q[z])); return q as unknown as T; };
+/** Everything is written down in the road's own measure, x from its middle, as if it ran straight. Here it is put where the road is. */
+const add = (c: CustomComponent): number => C.push({ ...c, p: besideRoad(c.p), ...(c.to ? { to: besideRoad(c.to) } : {}), ...(c.dkind && TURNS.has(c.dkind) ? { yaw: r2((c.yaw ?? 0) + turnAt(-c.p[2])) } : {}),
+  ...(c.t === 'coastwall' && c.pts ? { p: c.p, pts: c.pts.map(q => besideRoad(q, 1)) } : {}), ...(c.cue?.zone ? { cue: { ...c.cue, zone: besideRoad(c.cue.zone) } } : {}) });
 /** Group ids, for the editor's outliner. */
 const G = { earth: 1, wall: 2, camera: 3, wood: 4, camp: 5, box: 6, dig: 7, lost: 8, end: 9, light: 10 } as const;
 
@@ -31,12 +37,13 @@ type Tint = readonly [number, number, number];
 const tint = (hex: string): Tint => [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }) as unknown as Tint;
 const blend = (a: Tint, b: Tint, k: number): Tint => { const t = Math.max(0, Math.min(1, k)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
 
-layLand(add, G);
+layLand(c => C.push(c), G);
 add({ t: 'wall', p: [0, -4, 16], s: [34, 40, 1], invisible: true, containment: true, grp: G.wall, nm: 'Behind him' });
 add({ t: 'wall', p: [0, -4, r2(-(LAND_END - 4))], s: [60, 40, 1], invisible: true, containment: true, grp: G.wall, nm: 'Behind the landing ground' });
 
 // ---------------------------------------------------------------------------------------------------- the camera
-for (let s = -20; s <= LAND_END; s += 20) add({ t: 'camnode', p: [0, r2(floorAt(s)), -s], radius: 6, grp: G.camera, nm: 'Down the course' });
+// Straight ahead, wherever the road goes: its line is the only thing here that does not wind.
+for (let s = -20; s <= LAND_END; s += 20) C.push({ t: 'camnode', p: [0, r2(floorAt(s)), -s], radius: 6, grp: G.camera, nm: 'Down the course' });
 const FEATHER = 10;
 /** The lens over a field keeps to a line a little left of the middle and goes along with him only this much: a clue hangs on the
  * left, and stays whole in the picture whichever side of the lane he is on. */
@@ -93,6 +100,7 @@ const WALL = (w: number, h: number): [number, number, number][] => Array.from({ 
 
 /** A clue: paper in a frame over the bank to his left, turned to the lane and leaning back to the lens. */
 export { DESCENT, END, floorAt, FOOT, halfAt, LAND_END, LOST } from './nightmare-grove/land';
+export { bendAt } from './nightmare-grove/fields';
 export const CLUES: { sheet: number; x: number; s: number }[] = [];
 function clue(sheet: number, s: number, x = -8.4, grp: number = G.camp): void {
   CLUES.push({ sheet, x, s });
@@ -233,7 +241,7 @@ boxes(4.9, 57.8, WALL(2, 2), 'Before the first field');
 // and more from the nearest of them: who spins at a pile must not find it in his hands.)
 boxes(4.4, after(1, 9.9), [[-1, 0, 2.2], [0, 0, 2.2], [1, 0, 2.2], [2.2, 0, -1], [2.2, 0, 0], [2.2, 0, 1], [0, 0, -2.7], [1, 0, -2.7]], 'Round a red one'); box('tnt', 4.4, after(1, 9.9), 'In the open: light it and go');
 // Camp 2.
-boxes(-5, after(2, 7.4), PYRAMID, 'At the edge of the plantation'); boxes(4.8, after(2, 0.6), ROW(2), 'Off the lambro'); box('tnt', -5, after(2, 4.7), 'Before the pile');
+boxes(-5, after(2, 7.4), PYRAMID, 'At the edge of the plantation'); boxes(4.8, after(2, 0.6), ROW(2), 'Off the trailer'); box('tnt', -5, after(2, 4.7), 'Before the pile');
 // Camp 3: the far side of the blast.
 boxes(-5.2, after(3, 7.6), WALL(3, 2), 'Behind the blast'); box('tnt', -4.9, after(3, 19), 'A step up'); box('life', -4.9, after(3, 19), 'Over the red box: a stomp and a second jump', 5.4); boxes(-5.6, after(3, 2.8), ROW(2), 'Off to one side');
 // Camp 4: the pagoda. Nothing here is mined, and nothing red stands across from it. The way to the bonus round is a stone before it.
@@ -249,7 +257,7 @@ boxes(4.3, after(5, 6), [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [.5, 2, 0]]
 {
   const floor = floorAt(LOST.s), top = r3(floor + LOAD.top), z = r2(-LOST.s);
   set('groveload', LOST.x, LOST.s, { y: floor, yaw: -24, minefieldTrap: LOST_FIELD, grp: G.lost, nm: 'The lost load' });
-  set('groveparachute', LOST.x, LOST.s, { y: floor, yaw: -24, grp: G.lost, nm: 'What it came down under' });
+  set('grovetarp', LOST.x, LOST.s, { y: floor, yaw: -24, grp: G.lost, nm: 'The sheet over it' });
   // What flies when it goes: sticks, splinters of the pallet, shreds of the net, none of them longer than his arm. (Nobody sees them
   // before.) A piece is what hangs together by its corners (setPieces.ts), so faces of one piece are tied by triangles of no size.
   const vertices: number[] = [], colors: number[] = [], indices: number[] = [], half = LOAD.half;
@@ -280,8 +288,7 @@ boxes(4.3, after(5, 6), [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [.5, 2, 0]]
 // ---------------------------------------------------------------------------------------------------- camp 6 to the end
 boxes(-4.9, after(6, 26.7), ROW(3), 'In sight of the load'); boxes(-5.4, after(6, 7.9), WALL(3, 2), 'Where the rafts end'); box('tnt', -4.9, after(6, 24), 'One of its kind'); boxes(3.6, after(6, 36.9), ROW(2), 'Before the run');
 // Camp 7: the first houses.
-for (const [x, s, vr, yaw] of [[-5.7, after(7, 9.9), 0, 84], [-5.8, after(7, 13), 3, 92], [5.7, after(7, 10.5), 1, 96], [5.8, after(7, 13.7), 0, 88]]) { set('grovebags', x, s, { vr, yaw, y: floorAt(s), grp: G.camp }); stop(x, s, 1, 3, 1.2, yaw - 90); }
-boxes(-4.7, after(7, 5.1), PYRAMID, 'At the barrier'); boxes(4.6, after(7, 5.3), WALL(2, 2), 'By the sandbags'); box('tnt', 4.7, after(7, 19.4), 'Where the street begins'); boxes(4.7, after(7, 22.2), ROW(2), 'And what it opens');
+boxes(-4.7, after(7, 5.1), PYRAMID, 'Where the houses begin'); boxes(4.6, after(7, 5.3), WALL(2, 2), 'By the first house'); box('tnt', 4.7, after(7, 19.4), 'Where the street begins'); boxes(4.7, after(7, 22.2), ROW(2), 'And what it opens');
 // The bridge: the city is in view, and nothing up here bites.
 add({ t: 'checkpoint', p: [-2.3, SUMMIT_FLOOR, -(SUMMIT + 20)], grp: G.end, nm: 'On the bridge' });
 boxes(4.4, SUMMIT + 6.4, PYRAMID, 'On the bridge, near'); boxes(-5.4, SUMMIT + 19.6, WALL(2, 2), 'On the bridge, far');
@@ -315,7 +322,7 @@ boxes(8.4, END - 24, WALL(3, 2), 'On the landing ground');
 add({ t: 'clock', p: [3.1, 1.4, -6], grp: G.dig, nm: 'Time trial' });
 
 dress({ add, set, stop, fire, roll, components: C, extra, groups: G });
-set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, nm: 'Night over the city' });
+set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, nm: 'Night over the mountains' });
 
 // The checkpoints in the order he comes to them, however they were set down: it is the order they are skipped through in.
 {
@@ -327,9 +334,9 @@ export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
   v: 1, name: 'Nightmare Grove', crateLayoutRevision: 1, spawn: [0, .15, 0], killY: -30, startWarpPad: false,
   // (a run on foot without a fault or a stop takes 126 seconds; the board is quicker down the hill)
   medalTimes: { gold: 130, silver: 155, bronze: 195 },
-  // The dome painting is not used: the night over the city is drawn by the grove (dkind 'grovesky').
+  // The dome painting is not used: the night over the mountains is drawn by the grove (dkind 'grovesky').
   sky: 'night', keepPlayFog: true, landingMark: 'pool',
-  minefields: [...FIELDS.map((f: GroveField) => f.data), ...extra],
+  minefields: [...FIELDS.map((f: GroveField) => f.data), ...extra.map(f => ({ ...f, p: besideRoad(f.p), charges: f.charges?.map(c => ({ ...c, p: besideRoad(c.p) })) }))],
   // The lens of the first No-Man's Grove: low, close behind him, and the leaves in the picture.
   cameraRig: { camDist: 8, camHeight: 4, camPitch: 16, camFov: 60, holdJumpHeight: true }, cameraAirLift: .35,
   // Hardly any light but that of the lamps. The air is black and ends the view at sixty metres.
@@ -338,14 +345,14 @@ export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
     fallbackStars: false, fallbackRidges: false, fallbackSunColor: null },
   // Black all the way; at the bridge the air opens, and he sees as far as the city and the landing ground.
   light: [
-    { at: [0, 0, 20], rider: .22, far: 80 },
-    { at: [0, 0, -(FIELDS[7].hall - 12)], rider: .22, far: 80 },
-    { at: [0, 0, -(FIELDS[7].hall)], rider: .22, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(SUMMIT - 30)], rider: .22, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(SUMMIT - 26)], rider: .22, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(SUMMIT + 2)], rider: .22, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
-    { at: [0, 0, -FOOT], rider: .24, fogNear: 24, fogFar: 200, fogColor: '#050708', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(END + 20)], rider: .22, fogNear: 20, fogFar: 150, fogColor: '#050708' },
+    { at: [0, 0, 20], flashColor: FLASH_AIR, rider: .22, far: 80 },
+    { at: [0, 0, -(FIELDS[7].hall - 12)], flashColor: FLASH_AIR, rider: .22, far: 80 },
+    { at: [0, 0, -(FIELDS[7].hall)], flashColor: FLASH_AIR, rider: .22, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(SUMMIT - 30)], flashColor: FLASH_AIR, rider: .22, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(SUMMIT - 26)], flashColor: FLASH_AIR, rider: .22, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(SUMMIT + 2)], flashColor: FLASH_AIR, rider: .22, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -FOOT], flashColor: FLASH_AIR, rider: .24, fogNear: 24, fogFar: 200, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(END + 20)], flashColor: FLASH_AIR, rider: .22, fogNear: 20, fogFar: 150, fogColor: '#050708' },
   ],
   components: C,
   groups: [{ id: G.earth, nm: 'The ground', editorOnly: true }, { id: G.wall, nm: 'Bounds', editorOnly: true }, { id: G.camera, nm: 'Camera', editorOnly: true }, { id: G.wood, nm: 'Jungle, road and houses', editorOnly: true },

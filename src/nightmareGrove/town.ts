@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { Dice, INK, clamp, fbm, lerp, noise3, smooth, sway, sweep, type GroveLamp, type GroveModel, type GroveModelSpec } from './model';
+import { Dice, INK, clamp, fbm, lerp, noise3, put, smooth, sway, sweep, type GroveLamp, type GroveModel, type GroveModelSpec } from './model';
 
-// THE TOWN: a street on the edge of Saigon about 1968, at night, under curfew. Shop fronts with their gates drawn and their
-// shutters to, a planter's villa without its roof, the words over the doors, a noodle seller's cart, stalls under their
-// covers. Nobody is out; that there are people behind the shutters is told by a few slats with lamplight in them.
+// THE TOWN: the street of a town that everybody left many years ago, and nobody remembers what it was called. Shop fronts with
+// their gates half drawn and their shutters hanging, a big house without its roof, a hall that may have been a station, stalls
+// under torn covers, an empty handcart. No door is open that one would care to go through. Nobody is there: no light behind the
+// slats, no letter on any board. The one lamp that still burns in a street is worse than none.
 //
 // Everything is seen at a slant from the lane, lit from below by one or two flames. So what matters stands out from the wall
-// far enough to catch them and to be an outline of its own: balconies, sun fins, awnings, shutters half open, eaves, signs.
+// far enough to catch them and to be an outline of its own: balconies, sun fins, awnings, a shutter on one hinge, eaves, boards.
 // Fronts stand in the plane z = 0 and look toward +Z; their depth goes back to -Z and is open behind.
 
 type P3 = readonly [number, number, number];
@@ -18,6 +19,8 @@ const _c = new THREE.Color(), _d = new THREE.Color(), _n = new THREE.Vector3(), 
 const MOULD = new THREE.Color('#2a2b26'), DAMP = new THREE.Color(INK.damp), RUST = new THREE.Color(INK.rust).lerp(new THREE.Color('#4a3a2e'), .5), MOSS = new THREE.Color(INK.moss);
 const DARK = '#15130f';
 const mix = (a: Ink, b: Ink, k: number, times = 1): THREE.Color => new THREE.Color(a).lerp(_d.set(b), clamp(k, 0, 1)).multiplyScalar(times);
+/** What is left of a colour when nobody has painted for a lifetime: `k` of it is the grey of the wall under it. */
+const faded = (ink: Ink, k = .6): THREE.Color => mix(ink, '#7f7f76', k);
 
 /** Faces with a colour worked out at every corner: `skin` paints weather over whatever is added while it is set, in the
  * piece's own place, so that damp runs on from a wall to what is fixed to it. */
@@ -173,7 +176,7 @@ class Piece {
 // ------------------------------------------------------------------------------------------------------ what weather does
 /** Dirt over a colour, `k` as the eye judges it (corner colours are linear: half way there would hardly show). */
 const soil = (c: THREE.Color, dirt: THREE.Color, k: number): THREE.Color => c.lerp(dirt, 1 - (1 - clamp(k, 0, 1)) ** 2.2);
-/** Plaster that has stood in twenty rainy seasons: blotched, green and dark below, black where the rain runs off its top. */
+/** Plaster that has stood in the rain since they left: blotched, green and dark below, black where the rain runs off its top. */
 const plaster = (seed: number, top: number, worn = 1): Skin => (p, c) => {
   c.multiplyScalar(1 + .22 * fbm(p.x * .55 + seed, p.y * .55, seed * .7 + p.z * .4));
   soil(c, MOULD, .5 * worn * smooth((fbm(p.x * .8 + 7 * seed, p.y * .45 + seed) - .06) / .36));
@@ -284,13 +287,13 @@ function cornice(w: Works, x0: number, x1: number, y: number, z: number, high: n
 }
 
 // ---------------------------------------------------------------------------------------------------- shutters, gates, rails
-interface Leaf { ink: Ink; lit?: readonly [number, number]; gaps?: number; gone?: number; tilt?: number }
+interface Leaf { ink: Ink; gaps?: number; tilt?: number }
 /** One leaf of a louvred shutter, hung at `hinge` (its lower corner): `side` 1 reaches to the right of it, -1 to the left, and
- * `turn` is how far it stands open. `lit`: between which of its slats, counted in parts of its height, lamplight comes. */
-function shutter({ solid: w, glow, dice }: Piece, hinge: P3, wide: number, high: number, side: 1 | -1, turn: number, { ink, lit, gaps = 0, tilt = 0 }: Leaf): void {
+ * `turn` is how far it stands open; `tilt`, how far it has dropped since its upper hinge gave way. */
+function shutter({ solid: w, dice }: Piece, hinge: P3, wide: number, high: number, side: 1 | -1, turn: number, { ink, gaps = 0, tilt = 0 }: Leaf): void {
   const m = place(new THREE.Matrix4(), ...hinge, -turn * side, 0, tilt).multiply(place(new THREE.Matrix4(), side * wide / 2, 0, 0, turn > Math.PI / 2 ? Math.PI : 0));
   const x = wide / 2, stile = .068, f = .028, colour = mix(ink, '#d8d4c0', .06 * dice.next());
-  w.within(m); glow.within(m);
+  w.within(m);
   for (const s of [-1, 1]) w.slab(s < 0 ? -x : x - stile, s < 0 ? -x + stile : x, 0, high, -f, f, colour, { skip: 'ud', tone: 1.12, foot: .85 });
   const mid = high * .43, rails: P2[] = [[0, .13], [mid, .085], [high - .085, .085]];
   for (const [y, h] of rails) w.slab(-x + stile, x - stile, y, y + h, -f, f * .9, colour, { skip: 'lrb', tone: 1.05 });
@@ -299,18 +302,14 @@ function shutter({ solid: w, glow, dice }: Piece, hinge: P3, wide: number, high:
   for (const [from, to] of [[.13, mid], [mid + .085, high - .085]]) {
     const n = Math.round((to - from) / .113), pitch = (to - from) / n;
     for (let i = 0; i < n; i++) {
-      const y = from + pitch * i, top = y + pitch, lost = gaps > 0 && dice.next() < gaps, slip = dice.next() < .06 ? .02 : 0;
-      // (each leans out over the next; under its lip one looks into the dark)
+      const y = from + pitch * i, top = y + pitch, lost = gaps > 0 && dice.next() < gaps, slip = dice.next() < .12 ? dice.range(-.05, .05) : 0;
+      // (each leans out over the next; under its lip one looks into the dark, and there is nothing in it)
       if (!lost) w.face([[-inside, y - slip, .02], [inside, y + slip, .02], [inside, top + slip, -.018], [-inside, top - slip, -.018]], colour, [1.12, 1.12, .4, .4]);
-      if (lit && top / high > lit[0] && top / high < lit[1]) {
-        const k = dice.range(.55, 1), edge = mix('#5c2a0c', '#a35a1c', k), heart = mix('#c9812f', '#ffcf86', k), z = lost ? -.017 : -.012;
-        for (const s of [-1, 1]) glow.face(s < 0 ? [[-inside, top - .036, z + .012], [0, top - .036, z + .012], [0, top - .004, z], [-inside, top - .004, z]] : [[0, top - .036, z + .012], [inside, top - .036, z + .012], [inside, top - .004, z], [0, top - .004, z]], s < 0 ? [edge, heart, heart, edge] : [heart, edge, edge, heart]);
-      }
     }
   }
-  w.home(); glow.home();
+  w.home();
 }
-/** Upright boards let into a groove: how a shop was shut. */
+/** Upright boards let into a groove: how a shop was shut, for good. `gone`: those that somebody has broken out. */
 function boards(w: Works, x0: number, x1: number, y0: number, y1: number, z: number, ink: Ink, gone: readonly number[] = []): void {
   const n = Math.round((x1 - x0) / .225), wide = (x1 - x0) / n, { dice } = w, skin = w.skin; w.skin = wood(3 + x0, y0);
   for (let i = 0; i < n; i++) if (!gone.includes(i)) {
@@ -320,7 +319,16 @@ function boards(w: Works, x0: number, x1: number, y0: number, y1: number, z: num
   w.slab(x0, x1, y0 + (y1 - y0) * .46, y0 + (y1 - y0) * .46 + .07, z, z + .06, INK.ironDark, { skip: 'blr' });
   w.skin = skin;
 }
-/** The folding lattice gate of every shop in the town, drawn across. `from`..`to`: how much of the opening it still closes. */
+/** Planks nailed over an opening from outside, each as long as came to hand and none of them level. */
+function nailed(w: Works, { x0, x1, y0, y1 }: Hole, z: number, count: number, ink: Ink = INK.timber, over = .16): void {
+  const { dice } = w, skin = w.skin; w.skin = wood(x0 * 3 + y0, y0 - 2);
+  for (let i = 0; i < count; i++) {
+    const half = (x1 - x0) / 2 + dice.range(.3, 1.2) * over, y = lerp(y0, y1, (i + .5) / count) + dice.range(-.1, .1), high = dice.range(.075, .115), grey = mix(ink, '#8a857a', dice.range(.35, .75));
+    w.at((x0 + x1) / 2 + dice.range(-.06, .06), y, z + .012 * i, 0, 0, dice.range(-.1, .1) * (i % 3 ? 1 : 2)).slab(-half, half, -high, high, 0, .034, grey, { skip: 'b', cut: 2, tone: dice.range(.75, 1.15) });
+  }
+  w.home(); w.skin = skin;
+}
+/** The folding lattice gate of every shop in the town, rusted where it was last drawn to. */
 function gate(w: Works, x0: number, x1: number, y0: number, y1: number, z: number, ink: Ink, pitch = .135): void {
   const n = Math.round((x1 - x0) / pitch), step = (x1 - x0) / n, skin = w.skin, rows = 3; w.skin = iron(x0 + 9, .45);
   for (let i = 0; i <= n; i++) {
@@ -347,13 +355,16 @@ function railing(w: Works, x0: number, x1: number, y: number, z0: number, z1: nu
   run([x0, y, z1], [x1, y, z1]); if (sides) { run([x0, y, z0], [x0, y, z1]); run([x1, y, z1], [x1, y, z0]); }
   w.skin = skin;
 }
-/** Half-round tiles in ribs down a slope, from the eave (nearer) to the ridge. */
-function tiles(w: Works, x0: number, x1: number, eave: P2, ridge: P2, ink: Ink, seed: number, courses = 1, lost = 0): void {
+/** Half-round tiles in ribs down a slope, from the eave (nearer) to the ridge; `lost` of them have slid off. Where `hole` says so the
+ * boards under them are gone as well, and one sees in between the rafters. */
+function tiles(w: Works, x0: number, x1: number, eave: P2, ridge: P2, ink: Ink, seed: number, courses = 1, lost = 0, hole?: (x: number, k: number) => boolean): void {
   const n = Math.round((x1 - x0) / .235), wide = (x1 - x0) / n, skin = w.skin, { dice } = w, up = new THREE.Vector2(-(ridge[1] - eave[1]), ridge[0] - eave[0]).normalize(), rise = up.y > 0 ? 1 : -1, zo = up.x * .085 * rise, yo = up.y * .085 * rise;
   w.skin = (p, c) => { const m = noise3(p.x * .9 + seed, p.y * 1.4, p.z * 1.1); c.lerp(MOULD, .5 * smooth((m + .25) / .8)); c.lerp(MOSS, .3 * smooth((noise3(p.x * 1.3, p.z * 1.6 + seed, 4) - .1) / .5)); };
   const at = (k: number, o = 0): readonly [number, number] => [lerp(eave[1], ridge[1], k) + yo * o, lerp(eave[0], ridge[0], k) + zo * o];
-  const [ya, za] = at(0), [yb, zb] = at(1); w.face([[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]], ink, .42);
+  const bed = (a: number, b: number, k0: number, k1: number): void => { const [ya, za] = at(k0), [yb, zb] = at(k1); w.face([[a, ya, za], [b, ya, za], [b, yb, zb], [a, yb, zb]], ink, .42); };
+  if (!hole) bed(x0, x1, 0, 1);
   for (let i = 0; i < n; i++) for (let k = 0; k < courses; k++) {
+    if (hole) { if (hole(x0 + wide * (i + .5), (k + .5) / courses)) continue; bed(x0 + wide * i, x0 + wide * (i + 1), k / courses, (k + 1) / courses); }
     if (dice.next() < lost) continue;
     const a = x0 + wide * (i + .14), b = x0 + wide * (i + .86), c = (a + b) / 2, h = wide * .2, tone = dice.range(.78, 1.16), [y0, z0] = at(k / courses), [y1, z1] = at((k + 1) / courses), lip = courses > 1 ? .035 : 0;
     const p = [[a, 0], [c - h, 1], [c + h, 1], [b, 0]] as const, yy = yo + (courses > 1 ? .035 : 0);
@@ -377,20 +388,13 @@ function blade(w: Works, root: P3, way: P3, long: number, wide: number, droop: n
   const up = new THREE.Vector3().crossVectors(d, s), at = (k: number, side: number): P3 => { const half = wide * Math.sin(Math.PI * Math.min(.98, .12 + k * .86)) * side, lift = Math.abs(side) * wide * .38 * (1 - k * .5); return [root[0] + d.x * long * k + s.x * half + up.x * lift, root[1] + d.y * long * k - droop * k * k + s.y * half + up.y * lift, root[2] + d.z * long * k + s.z * half + up.z * lift]; };
   for (let i = 0; i < parts; i++) { const a = i / parts, b = (i + 1) / parts; for (const side of [-1, 1]) w.face(side < 0 ? [at(a, 0), at(b, 0), at(b, -1), at(a, -1)] : [at(a, 0), at(a, 1), at(b, 1), at(b, 0)], ink, [.75, .95, 1.1, .9].map(t => t * (side < 0 ? .92 : 1.08)), [stir * a, stir * b, stir * b, stir * a]); }
 }
-/** A pot with something green in it, `s` high to its rim. */
-function potted({ solid, leaf, dice }: Piece, x: number, y: number, z: number, s: number, kind: 0 | 1): void {
-  solid.turned([[s * .3, 0], [s * .46, s * .8], [s * .56, s * .82], [s * .5, s], [0, s * .94]], 6, kind ? '#8a7a62' : INK.clay, x, y, z);
-  const n = kind ? 6 : 7;
-  for (let i = 0; i < n; i++) { const w = i / n * Math.PI * 2 + dice.range(-.3, .3), out = kind ? .32 : .9; blade(leaf, [x, y + s * .9, z], [Math.cos(w) * out, 1, Math.sin(w) * out], s * dice.range(1.6, 2.5), s * (kind ? .13 : .26), kind ? s * .3 : s * dice.range(.5, 1.1), mix(INK.leaf, i % 2 ? INK.leafLight : INK.leafDark, .5), .03, 2); }
-}
-/** Lamplight from behind a leaf that stands a hand open: an upright slit. */
-function slit(glow: Works, x: number, y0: number, y1: number, z: number, wide: number, bright = 1): void {
-  const rows = [0, .3, .7, 1], ink = rows.map((_, i) => mix('#5c2a0c', '#f0a850', i === 0 || i === 3 ? .1 : bright));
-  for (let i = 0; i < 3; i++) { const a = lerp(y0, y1, rows[i]), b = lerp(y0, y1, rows[i + 1]); glow.face([[x - wide / 2, a, z], [x + wide / 2, a, z], [x + wide / 2, b, z], [x - wide / 2, b, z]], [ink[i], ink[i], ink[i + 1], ink[i + 1]]); }
+/** What has seeded itself, `s` high: on a ledge a tuft that hangs out over the edge, on the ground rank grass. */
+function wild({ leaf, dice }: Piece, x: number, y: number, z: number, s: number): void {
+  const high = y > 1; for (let i = 0; i < 11; i++) { const a = i * 2.4 + x, out = dice.range(.15, high ? 1.3 : .7), tall = s * dice.range(.8, 1.6); blade(leaf, [x + .16 * Math.cos(a * 1.7) * s, y - .03, z + .16 * Math.sin(a * 1.3) * s], [Math.cos(a) * out, 1, Math.sin(a) * out * .7 + (high ? .35 : 0)], tall, s * dice.range(.05, .11), tall * (high ? dice.range(.4, .9) : dice.range(.08, .34)), mix(i % 4 === 3 ? INK.leafDry : INK.leaf, INK.leafDark, dice.range(.2, .8)), .035, 2); }
 }
 
 // ------------------------------------------------------------------------------------------------------------ four fronts
-const LAMPLIGHT = '#ffb45a', TILE = '#7f5440';
+const LAMPLIGHT = '#ffb45a', TILE = '#6b4f41', GATE = '#4d4038';
 /** Settled ground, old timber: the whole front leans and sags a little, each its own way. */
 const crooked = (seed: number, much = 1) => (p: THREE.Vector3): void => {
   const up = clamp(p.y / 3, 0, 1), x = p.x, y = p.y;
@@ -402,28 +406,28 @@ function surround(w: Works, { x0, x1, y0, y1 }: Hole, z: number, ink: Ink, wide 
   if (sill) w.slab(x0 - wide * 1.6, x1 + wide * 1.6, y0 - .11, y0, z, z + .15, ink, { bevel: .025, tone: 1.08 });
 }
 
-/** 0: about 1930. Plaster and iron, tall window doors, a tiled roof behind its parapet. */
+/** 0: the oldest. Plaster and iron, tall window doors, a tiled roof behind its parapet; half of its gable is in the street. */
 function plasterPair(): GroveModel {
-  const dice = new Dice(1931), h = new Piece(dice), { solid: w, glow } = h;
+  const dice = new Dice(1931), h = new Piece(dice), { solid: w, leaf: green } = h;
   const bays = [
-    { x0: -4.25, x1: .08, ink: mix(INK.ochre, INK.cream, .28), trim: mix(INK.cream, '#fff6dc', .35), leaf: INK.shutterGreen, iron: '#2c3634', top: 7.55 },
-    { x0: .08, x1: 4.2, ink: mix(INK.plasterGreen, '#a9b0a2', .45), trim: mix(INK.cream, '#cfd2c0', .5), leaf: mix(INK.shutterBrown, '#8a6a4c', .3), iron: '#39424a', top: 7.55 },
+    { x0: -4.25, x1: .08, ink: faded(INK.ochre, .72), trim: faded(INK.cream, .5), leaf: faded(INK.shutterGreen, .4), iron: '#3a3632' },
+    { x0: .08, x1: 4.2, ink: faded(INK.plasterGreen, .66), trim: faded(INK.cream, .6), leaf: faded(INK.shutterBrown, .4), iron: '#3e3a36' },
   ];
   bays.forEach((bay, b) => {
     const { x0, x1, ink, trim, iron: metal } = bay, cx = (x0 + x1) / 2, g0 = cx - 1.62, g1 = cx + 1.62, win = [-1, 1].map((s): Hole => ({ x0: cx + s * .99 - .59, x1: cx + s * .99 + .59, y0: 4.14, y1: 6.72, arch: .17, deep: .34 }));
     w.uneven = .11; w.skin = plaster(1.3 + b * 4.1, 7.6);
-    const chips = (x: number, y: number): number => .3 + noise3(x * .8 + b * 9, y * .7 + 3, 2) + smooth((y - 1.6) / 2) * .4;
-    wall(w, { x0, x1, y0: 0, y1: 7.6, ink, holes: [{ x0: g0, x1: g1, y0: .2, y1: 2.95, deep: .5 }, ...win], step: .95, bare: chips });
+    const chips = (x: number, y: number): number => .06 + noise3(x * .62 + b * 9, y * .55 + 3, 2) + smooth((y - 1.6) / 2) * .3;
+    wall(w, { x0, x1, y0: 0, y1: 7.6, ink, holes: [{ x0: g0, x1: g1, y0: .2, y1: 2.95, deep: .5 }, ...win], step: .95, bare: chips, shown: .7 });
     runs(w, cx - .3, cx + .3, 7.12, 0, 2, ink, 1.5);
     w.uneven = .05;
     // Corner piers, plinth, the blank board over the door, the bed of the balcony.
     for (const [a, z] of [[x0, x0 + .34], [x1 - .34, x1]]) { w.slab(a, z, .62, 3.9, 0, .1, ink, { skip: 'bud', bevel: .03, tone: 1.06 }); w.slab(a, z, 4.2, 7.1, 0, .1, ink, { skip: 'bud', bevel: .03, tone: 1.06 }); w.slab(a - .02, z + .02, 0, .64, 0, .15, INK.concrete, { bevel: .03, tone: .85 }); runs(w, a + .03, z - .03, 7.12, .1, 2, ink, 1.3); runs(w, a + .03, z - .03, 3.82, .1, 2, ink, 1.2); }
-    w.slab(g0 - .02, g1 + .02, 3.12, 3.72, 0, .07, b ? mix(INK.shutterBlue, '#6d8088', .5) : mix(INK.shutterBrown, '#8c7456', .4), { bevel: .02, cut: 2 });
-    runs(w, g0 + .1, g1 - .1, 3.71, .07, 5, b ? mix(INK.shutterBlue, '#6d8088', .5) : mix(INK.shutterBrown, '#8c7456', .4), .5);
+    // (of the one the nail at its right end has gone; whatever stood on them the rain has taken)
+    const board = faded(b ? INK.shutterBlue : INK.shutterBrown, .6); if (b) { w.slab(g0 - .02, g1 + .02, 3.12, 3.72, 0, .07, board, { bevel: .02, cut: 2 }); runs(w, g0 + .1, g1 - .1, 3.71, .07, 5, board, .5); } else w.at(g0, 3.66, .03, 0, 0, -.13).slab(0, 3.2, -.54, .04, 0, .06, board, { skip: '', cut: 2 }).home();
     cornice(w, x0, x1, 3.8, 0, .24, .16, trim, 3);
     for (const s of [-1.76, 1.76]) w.drawn([[0, 3.3], [.13, 3.34], [.22, 3.62], [.78, 3.9], [.78, 4], [0, 4]], cx + s - .09, cx + s + .09, trim, { open: [4, 5], tones: [.9, .95, 1.05, 1.1] });
     w.slab(x0 + .06, x1 - .06, 3.98, 4.13, 0, .98, trim, { bevel: .035, cut: 3 });
-    railing(w, x0 + .13, x1 - .13, 4.13, 0, .9, .95, metal, { pitch: .24, crossed: b === 0 });
+    railing(w, x0 + .13, x1 - .13, 4.13, 0, .9, .95, metal, { pitch: .24, crossed: b === 0, lost: .3 });
     for (const o of win) {
       surround(w, o, 0, trim, .12, false); w.slab(o.x0 - .2, o.x1 + .2, 6.82, 6.96, 0, .2, trim, { bevel: .04, tone: 1.1 });
       w.slab((o.x0 + o.x1) / 2 - .11, (o.x0 + o.x1) / 2 + .11, 6.62, 7.0, 0, .13, trim, { skip: 'bu', bevel: .03 });
@@ -432,38 +436,34 @@ function plasterPair(): GroveModel {
     // The parapet: a swept gable with a round boss, or piers with stout balusters between them.
     w.skin = plaster(2.1 + b * 4, b ? 8.4 : 8.9, 1.2);
     if (!b) {
-      const line: P2[] = [[x0, 8.1], [x0 + .5, 8.1], [cx - 1.25, 8.22], [cx - .95, 8.62], [cx - .45, 8.95], [cx, 9.06], [cx + .45, 8.95], [cx + .95, 8.62], [cx + 1.25, 8.22], [x1 - .5, 8.1], [x1, 8.1]];
+      const line: P2[] = [[x0, 8.1], [x0 + .5, 8.1], [cx - 1.25, 8.22], [cx - .95, 8.62], [cx - .45, 8.95], [cx - .1, 9.03], [cx + .08, 8.72], [cx + .4, 8.5], [cx + .62, 8.02], [cx + 1.2, 7.86], [x1 - .5, 7.6], [x1, 7.68]];
       for (let i = 0; i < line.length - 1; i++) { const [[p, a], [q, z]] = [line[i], line[i + 1]]; w.face([[p, 7.46, .02], [q, 7.46, .02], [q, z, .02], [p, a, .02]], ink); w.face([[p, a - .1, .02], [q, z - .1, .02], [q, z, .14], [p, a, .14]], trim, .8); w.face([[p, a, .14], [q, z, .14], [q, z + .09, .14], [p, a + .09, .14]], trim, 1.1); w.face([[p, a + .09, .14], [q, z + .09, .14], [q, z + .09, -.22], [p, a + .09, -.22]], trim, .75); }
-      w.at(cx, 8.42, .02, 0, Math.PI / 2).turned([[.36, 0], [.31, .1], [.21, .1], [.19, .04], [0, .06]], 10, trim).home();
+      w.at(cx - .42, 8.36, .02, 0, Math.PI / 2).turned([[.3, 0], [.26, .09], [.18, .09], [.16, .03], [0, .05]], 10, trim).home();
     } else {
       for (const x of [x0 + .2, cx, x1 - .2]) { w.slab(x - .2, x + .2, 7.46, 8.42, -.22, .12, trim, { skip: 'bd', bevel: .04 }); w.turned([[.16, 0], [.07, .12], [.2, .3], [0, .58]], 6, trim, x, 8.42, -.05); }
-      for (const [a, z] of [[x0 + .4, cx - .2], [cx + .2, x1 - .4]]) { for (let i = 0; i < 6; i++) { const x = lerp(a, z, (i + .5) / 6); w.bar([x, 7.5, -.05], [x, 8.2, -.05], .085, ink, 4, false, .06); } w.slab(a, z, 8.14, 8.3, -.2, .1, trim, { bevel: .03 }); }
+      for (const [a, z] of [[x0 + .4, cx - .2], [cx + .2, x1 - .4]]) { for (let i = 0; i < 6; i++) if ((i * 5 + (a > cx ? 1 : 0)) % 7 > 1) { const x = lerp(a, z, (i + .5) / 6); w.bar([x, 7.5, -.05], [x, 8.2, -.05], .085, ink, 4, false, .06); } w.slab(a, z, 8.14, 8.3, -.2, .1, trim, { bevel: .03 }); }
     }
-    tiles(w, x0 + .02, x1 - .02, [-.35, 7.75 + b * .1], [-3, 9.7 + b * .35], TILE, 5 + b);
+    tiles(w, x0 + .02, x1 - .02, [-.35, 7.75 + b * .1], [-3, 9.7 + b * .35], TILE, 5 + b, 2, .2);
     w.uneven = 0; w.skin = null;
-    if (!b) gate(w, g0, g1, .24, 2.92, -.1, mix(INK.iron, '#8a9290', .35), .15); else boards(w, g0, g1, .22, 2.9, -.08, mix(INK.timber, '#7d8f8c', .35));
-    if (!b) for (let i = 0; i < 6; i++) w.slab(g0 + .54 * i, g0 + .54 * i + .5, .22, 2.9, -.5, -.46, INK.shutterBrown, { skip: 'blrud', tone: dice.range(.5, .75) });
-    // The shutters: most of them to; behind one there is a lamp.
+    // The gate was drawn half way and has rusted there; of the boards next door three are out.
+    if (!b) gate(w, g0, g0 + 2.05, .24, 2.92, -.1, GATE, .15); else { boards(w, g0, g1, .22, 2.9, -.08, faded(INK.timber, .5), [4, 5, 11]); nailed(w, { x0: g0 + .4, x1: g0 + 1.9, y0: .9, y1: 2.5 }, 0, 2); }
+    // The shutters: one has come off its upper hinge, one is gone, one window is nailed up.
     const [l, r] = win, y = 4.17, high = 2.4, leaf = (o: Hole, side: 1 | -1, turn: number, more: Partial<Leaf> = {}): void => shutter(h, [side > 0 ? o.x0 : o.x1, y, .03], .585, high, side, turn, { ink: bay.leaf, ...more });
-    if (!b) { leaf(l, 1, .05); leaf(l, -1, .62); leaf(r, 1, .03, { lit: [.5, .93] }); leaf(r, -1, .06, { lit: [.62, .8], gaps: .05 }); }
-    else { leaf(l, 1, 2.75); leaf(l, -1, 1.9, { gaps: .08 }); leaf(r, 1, .02, { gaps: .06 }); leaf(r, -1, .05, { lit: [.5, .72] }); }
-    if (!b) slit(glow, l.x1 - .5, y + .15, 6.4, -.12, .06, .8);
+    if (!b) { leaf(l, 1, .05, { gaps: .16 }); shutter(h, [l.x1 + .1, y - .1, .16], .585, high, -1, .35, { ink: bay.leaf, gaps: .2, tilt: .3 }); leaf(r, 1, .03, { gaps: .1 }); nailed(w, { ...r, x0: r.x0 + .35, y1: 6.4 }, .1, 4); }
+    else { leaf(l, 1, 2.75, { gaps: .1 }); leaf(r, 1, .02, { gaps: .24 }); leaf(r, -1, 1.1, { gaps: .12 }); }
   });
-  w.uneven = .1; w.skin = plaster(8, 7.6); flanks(w, -4.25, 4.2, 7.6, 3, INK.ochre);
+  w.uneven = .1; w.skin = plaster(8, 7.6); flanks(w, -4.25, 4.2, 7.6, 3, bays[0].ink);
   w.face([[-4.24, 7.6, -.3], [-4.24, 9.75, -3], [-4.24, 7.6, -3]].reverse() as unknown as P3[], INK.concrete); w.face([[4.19, 7.6, -.3], [4.19, 7.6, -3], [4.19, 10.05, -3]], INK.concrete);
   w.uneven = 0; w.skin = null; aerial(w, 2.9, 9.5, -2.6, 1.75, .5);
-  potted(h, -3.7, 4.13, .62, .36, 0); potted(h, 3.55, 4.13, .55, .36, 0);
-  h.lamp([-.55, 5.7, .75], LAMPLIGHT, .8);
+  wild(h, -3.6, 4.13, .8, .42); wild(h, 2.9, 4.13, .8, .36); wild(h, -1.2, 7.5, .3, .4);
+  for (const [i, [x, y, d]] of ([[-3.2, 4.05, 1.7], [-2.75, 4.05, 2.5], [2.3, 4.05, 1.5], [4, 8.2, 3.3], [3.7, 8.2, 2.1]] as P3[]).entries()) creeper(green, [x, y, y > 5 ? .36 : 1], d, i * 2.3 + 6, mix(INK.leafDark, INK.leaf, .5), .21);
   return h.model(crooked(.6));
 }
 
 
-/** Slats of glass or wood in a window, `lit` from behind here and there. */
+/** Slats of glass or wood in a window; some have dropped out. */
 function louvres(w: Works, x0: number, x1: number, y0: number, y1: number, z: number, ink: Ink, count: number): void {
-  const step = (y1 - y0) / count; for (let i = 0; i < count; i++) w.face([[x0, y0 + step * i, z + .05], [x1, y0 + step * i, z + .05], [x1, y0 + step * (i + .86), z], [x0, y0 + step * (i + .86), z]], ink, [1.1, 1.1, .5, .5]);
-}
-function chinks(glow: Works, x0: number, x1: number, y0: number, y1: number, z: number, count: number, dice: Dice): void {
-  const step = (y1 - y0) / count; for (let i = 0; i < count; i++) { const k = dice.range(.5, 1), y = y0 + step * (i + .84), edge = mix('#5c2a0c', '#a35a1c', k), heart = mix('#c9812f', '#ffcf86', k); glow.face([[x0, y, z], [x1, y, z], [x1, y + .036, z], [x0, y + .036, z]], i % 2 ? [heart, edge, edge, heart] : [edge, heart, heart, edge]); }
+  const step = (y1 - y0) / count; for (let i = 0; i < count; i++) if (w.dice.next() > .24) { const slip = w.dice.next() < .14 ? w.dice.range(.03, .09) : 0; w.face([[x0, y0 + step * i - slip, z + .05], [x1, y0 + step * i, z + .05], [x1, y0 + step * (i + .86), z], [x0, y0 + step * (i + .86) - slip, z]], ink, [1.1, 1.1, .5, .5]); }
 }
 /** Pierced blocks: a screen that lets the air through a stair. Each is a square with a lozenge cut out of it. */
 function pierced(w: Works, x0: number, x1: number, y0: number, y1: number, z: number, side: number, ink: Ink): void {
@@ -475,28 +475,20 @@ function pierced(w: Works, x0: number, x1: number, y0: number, y1: number, z: nu
   }
   for (let i = 0; i <= nx; i++) w.slab(x0 + a * i - .028, x0 + a * i + .028, y0, y1, z, z + .03, ink, { skip: 'budlr', tone: 1.12 }); for (let j = 0; j <= ny; j++) w.slab(x0, x1, y0 + b * j - .028, y0 + b * j + .028, z, z + .026, ink, { skip: 'budlr', tone: 1.12 });
 }
-/** A blind of split bamboo, let down so far and no further: `y1` its rail, `y0` the roll at its foot. */
-function blind(w: Works, x0: number, x1: number, y0: number, y1: number, z: number): void {
-  const n = Math.round((y1 - y0) / .085), high = (y1 - y0) / n, skin = w.skin; w.skin = null;
-  for (let i = 0; i < n; i++) { const t = w.dice.range(.78, 1.15), y = y0 + high * i, lean = w.dice.range(-.008, .008); w.face([[x0, y - lean, z + .03], [x1, y + lean, z + .03], [x1, y + high * .9 + lean, z], [x0, y + high * .9 - lean, z]], INK.bambooDry, [t, t * 1.1, t * .62, t * .55]); }
-  w.add(new THREE.CylinderGeometry(.075, .075, x1 - x0 + .06, 7, 1, false).rotateZ(Math.PI / 2), mix(INK.bambooDry, INK.timber, .4), (x0 + x1) / 2, y0 - .04, z + .02);
-  for (const k of [.15, .5, .85]) w.slab(lerp(x0, x1, k) - .012, lerp(x0, x1, k) + .012, y0 - .05, y1, z + .03, z + .042, INK.timberDark, { skip: 'budlr' });
-  w.skin = skin;
-}
-/** Where the current comes in: a bracket with three white insulators, and its two thin wires along the wall to `x1`. */
+/** Where the current came in: a bracket with three white insulators, and its two thin wires along the wall to `x1`. */
 function current(w: Works, x: number, y: number, z: number, x1: number): void {
   const skin = w.skin; w.skin = null; w.bar([x, y - .22, z], [x, y - .16, z + .34], .022, INK.ironDark, 3); w.bar([x, y - .2, z + .3], [x, y + .3, z + .3], .024, INK.ironDark, 4);
   for (const k of [0, .13, .26]) w.round(.035, .05, .075, 6, '#d5d3c6', x, y + k, z + .34, { open: false });
   for (const k of [0, .13]) for (let i = 0; i < 4; i++) { const at = (t: number): P3 => [lerp(x, x1, t), y + k - .28 * Math.sin(Math.PI * t) - .1 * t, lerp(z + .37, z + .04, t)]; w.bar(at(i / 4), at((i + 1) / 4), .0125, INK.rubber, 3); }
   w.skin = skin;
 }
-/** 1: about 1962. Concrete fins against the sun, balconies with rounded ends, pierced blocks, a tank on a flat roof. */
+/** 1: the newest. Concrete fins against the sun, balconies with rounded ends, pierced blocks, a tank on a flat roof; damp has gone through all of it. */
 function modernPair(): GroveModel {
-  const dice = new Dice(1962), h = new Piece(dice), { solid: w, glow } = h, L = -4.25, R = 4.25, M = -.65;
-  const stone = mix(INK.concrete, INK.cream, .45), pale = mix(INK.cream, '#eee8d2', .5), tileBlue = mix(INK.plasterBlue, '#6f9a9a', .5), door = INK.shutterBlue;
-  w.uneven = .08; w.skin = plaster(4.4, 10.3, 1.15);
+  const dice = new Dice(1962), h = new Piece(dice), { solid: w } = h, L = -4.25, R = 4.25, M = -.65;
+  const stone = faded(INK.concrete, .4), pale = faded(INK.cream, .55), tileBlue = faded(INK.plasterBlue, .6), door = faded(INK.shutterBlue, .45);
+  w.uneven = .08; w.skin = plaster(4.4, 10.3, 1.5);
   const g: Hole[] = [{ x0: L + .32, x1: M - .3, y0: .2, y1: 2.95, deep: .5 }, { x0: M + .4, x1: R - .4, y0: .2, y1: 2.95, deep: .5 }];
-  wall(w, { x0: L, x1: R, y0: 0, y1: 3.75, ink: stone, holes: g, step: .8, bare: (x, y) => .74 + noise3(x * .8 + 3, y * .8, 6) + smooth((y - 1.5) / 2) * .3 });
+  wall(w, { x0: L, x1: R, y0: 0, y1: 3.75, ink: stone, holes: g, step: .8, shown: .7, bare: (x, y) => .3 + noise3(x * .8 + 3, y * .8, 6) + smooth((y - 1.5) / 2) * .3 });
   for (const o of g) runs(w, o.x0 + .1, o.x1 - .1, 3.5, 0, 6, stone, .42);
   for (const [a, b] of [[L, L + .3], [M - .28, M + .38], [R - .38, R]]) { w.slab(a, b, 0, .55, 0, .13, INK.concrete, { bevel: .03, tone: .82 }); runs(w, a, b, 3.45, 0, 2, stone, 1.4); }
   // A thin roof over the pavement, tilted up, as the time liked it.
@@ -506,12 +498,13 @@ function modernPair(): GroveModel {
   w.skin = plaster(6.1, 10.2);
   for (const [y0, y1] of [[3.9, 5.05], [6.95, 7.95]]) w.slab(L, M, y0, y1, -.5, -.42, tileBlue, { skip: 'blrud', cut: 5 });
   for (const [y0, y1] of [[5.05, 6.95], [7.95, 10.1]]) { w.skin = null; w.slab(L, M, y0, y1, -.5, -.47, DARK, { skip: 'blrud' }); w.skin = plaster(6.1, 10.2); w.slab(L, M, y0, y0 + .08, -.5, -.36, pale, { skip: 'blr' }); }
-  const fins = 7, pitch = (M - L - .3) / fins; w.skin = plaster(7.7, 10.1, 1.1);
-  for (let i = 0; i <= fins; i++) { const end = i === 0 || i === fins, x = L + .15 + pitch * i, t = end ? .15 : .058, out = end ? .34 : .2; for (let k = 0; k < 3; k++) w.slab(x - t, x + t, lerp(3.9, 10.1, k / 3), lerp(3.9, 10.1, (k + 1) / 3), -.48, out, end ? stone : pale, { skip: 'bud' }); }
+  const fins = 7, pitch = (M - L - .3) / fins; w.skin = plaster(7.7, 10.1, 1.5);
+  // (one of the blades has broken off half way up)
+  for (let i = 0; i <= fins; i++) { const end = i === 0 || i === fins, x = L + .15 + pitch * i, t = end ? .15 : .058, out = end ? .34 : .2; for (let k = i === 3 ? 1 : 0; k < 3; k++) w.slab(x - t, x + t, lerp(3.9, 10.1, k / 3), lerp(3.9, 10.1, (k + 1) / 3), -.48, out, end ? stone : pale, { skip: 'bud' }); }
   w.slab(L + .3, M - .3, 6.86, 7.04, -.45, .1, pale, { skip: 'blr' });
-  for (let i = 0; i < fins; i++) { const a = L + .15 + pitch * i + .06, b = a + pitch - .12; w.skin = null; louvres(w, a, b, 5.15, 6.8, -.45, '#4c5c5e', 9); if (i % 2) louvres(w, a, b, 8.05, 9.9, -.45, '#4c5c5e', 9); if (i === 4 || i === 5) chinks(glow, a, b, 5.35 + (i - 4) * .37, 6.8, -.425, i === 4 ? 8 : 6, dice); }
+  for (let i = 0; i < fins; i++) { const a = L + .15 + pitch * i + .06, b = a + pitch - .12; w.skin = null; louvres(w, a, b, 5.15, 6.8, -.45, '#4c5c5e', 9); if (i % 2) louvres(w, a, b, 8.05, 9.9, -.45, '#4c5c5e', 9); }
   // The stair, behind pierced blocks.
-  w.skin = plaster(9.2, 10.2, 1.1); const S = M + 1.36;
+  w.skin = plaster(9.2, 10.2, 1.5); const S = M + 1.36;
   w.slab(M - .01, M + .15, 3.7, 10.15, -.6, .17, stone, { skip: 'bud' }); pierced(w, M + .14, S - .08, 4.05, 10.05, .14, .3, stone); w.slab(S - .1, S + .06, 3.9, 10.15, -.6, .24, pale, { skip: 'bud' });
   for (const [y0, y1] of [[3.7, 7.05], [7.05, 10.1]]) w.face([[R, y0, 0], [R, y1, 0], [R, y1, -.62], [R, y0, -.62]], pale, .8);
   // Two balconies like the bridge of a ship.
@@ -530,19 +523,19 @@ function modernPair(): GroveModel {
     }
     runs(w, S + .2, R - .7, y + .49, .995, 7, f ? tileBlue : pale, .5);
     w.uneven = 0; w.skin = null; const [o, q] = holes; louvres(w, q.x0, q.x1, q.y0 + .05, q.y1, -.78, '#55686a', 7); w.bar([(q.x0 + q.x1) / 2, q.y0, -.7], [(q.x0 + q.x1) / 2, q.y1, -.7], .04, pale, 4);
-    if (f) { shutter(h, [o.x0, o.y0, -.58], .6, 2.28, 1, .06, { ink: door, gaps: .06 }); shutter(h, [o.x1, o.y0, -.58], .6, 2.28, -1, 1.25, { ink: door }); slit(glow, o.x0 + .66, o.y0 + .2, o.y1 - .2, -.8, .05, .5); }
-    else { shutter(h, [o.x0, o.y0, -.58], .6, 2.28, 1, .04, { ink: door, lit: [.48, .9] }); shutter(h, [o.x1, o.y0, -.58], .6, 2.28, -1, .1, { ink: door, lit: [.6, .86] }); }
+    if (f) { shutter(h, [o.x0, o.y0, -.58], .6, 2.28, 1, .06, { ink: door, gaps: .16 }); shutter(h, [o.x1 + .04, o.y0 - .02, -.5], .6, 2.28, -1, 1.1, { ink: door, gaps: .1, tilt: .16 }); }
+    else { shutter(h, [o.x0, o.y0, -.58], .6, 2.28, 1, .04, { ink: door, gaps: .2 }); nailed(w, { ...o, x0: o.x0 + .2 }, -.5, 4); }
   }
   // The roof slab flies out over all of it; behind stand the tank and the aerial.
   w.skin = plaster(5, 10.7); w.slab(L - .22, R + .22, 10.1, 10.34, -3, 1.02, pale, { skip: 'b', bevel: .05, cut: 5 }); w.skin = plaster(12, 9.6); flanks(w, L, R, 10.1, 3, stone);
   w.skin = iron(4, .5); for (const [x, z] of [[1.7, -.9], [2.9, -.9], [1.7, -2.1], [2.9, -2.1]]) w.bar([x, 10.3, z], [x, 10.6, z], .06, INK.concrete, 4);
   w.round(.82, .8, .72, 10, mix(INK.ironPale, INK.concrete, .5), 2.3, 10.95, -1.5); w.round(.12, .87, .16, 10, mix(INK.ironPale, INK.concrete, .3), 2.3, 11.38, -1.5, { open: false }); w.round(.85, .85, .06, 10, INK.iron, 2.3, 10.82, -1.5); w.bar([3.15, 11, -1.4], [3.15, 10.3, -.6], .035, INK.iron, 3);
   w.skin = null; aerial(w, -2.6, 10.3, -1.4, 1.35, -.5);
-  gate(w, g[0].x0, g[0].x1, .24, 2.92, -.1, mix(INK.iron, '#7f8a8c', .3), .15); w.slab(g[0].x0, g[0].x1, .22, 2.9, -.5, -.44, mix(INK.shutterBlue, '#6d7f86', .4), { skip: 'blrud', cut: 4, tone: .6 });
-  boards(w, g[1].x0, g[1].x1, .22, 2.92, -.08, mix(INK.timberPale, INK.shutterGreen, .3));
-  blind(w, S + 1.75, R - .35, 8.95, 10.06, .86); blind(w, S + .25, S + 1.5, 6.32, 6.82, .84); current(w, L + .16, 7.6, .34, M - .2);
-  potted(h, S + .6, 4.48, .9, .3, 0); potted(h, R - .8, 7.55, .85, .28, 0); potted(h, S + 2.1, 4.48, .9, .24, 1);
-  h.lamp([-1.2, 6.1, .65], LAMPLIGHT, .8); h.lamp([S + .9, 5.6, .1], LAMPLIGHT, .8);
+  gate(w, g[0].x0 + 1.05, g[0].x1, .24, 2.92, -.1, GATE, .15);
+  boards(w, g[1].x0, g[1].x1, .22, 2.92, -.08, faded(INK.timber, .55), [2, 3, 9]); nailed(w, { x0: g[1].x0 + .2, x1: g[1].x0 + 1.5, y0: 1.1, y1: 2.6 }, 0, 2);
+  current(w, L + .16, 7.6, .34, M - .2);
+  wild(h, S + .6, 4.46, .92, .44); wild(h, R - .9, 7.52, .85, .46); wild(h, -3.4, 3.86, 1.1, .4);
+  for (const [i, [x, y, z, d]] of ([[S + 2.5, 7.5, 1, 2.6], [S + 2.1, 7.5, 1, 1.6], [S + 1.1, 4.45, 1, 2], [-3.1, 10.2, 1, 3.4], [-2.7, 10.2, 1, 2.2]] as const).entries()) creeper(h.leaf, [x, y, z], d, i * 3.1 + 2, mix(INK.leafDark, INK.leaf, .5), .22);
   return h.model(crooked(2.2, .55));
 }
 
@@ -573,20 +566,13 @@ function boarded(w: Works, x0: number, x1: number, y0: number, y1: number, z: nu
     if (!o || Math.abs(a - o.x0) < .1) for (const [k, s] of [[-.03, .9], [.03, 1.15]] as const) w.face(k < 0 ? [[a - .034, y0, z], [a, y0, z + .035], [a, y1, z + .035], [a - .034, y1, z]] : [[a, y0, z + .035], [a + .034, y0, z], [a + .034, y1, z], [a, y1, z + .035]], ink, s * t);
   }
 }
-/** A wicker cage for a bird, hung out in the evening and forgotten. */
-function birdcage(w: Works, x: number, y: number, z: number, s: number): void {
-  const ink = INK.bambooDry, n = 8, line: P2[] = [[.06, .98], [.3, .8], [.38, .5], [.36, .06]];
-  w.bar([x, y + s * .95, z], [x, y + s * 1.6, z], .012, INK.ironDark, 3); w.round(s * .4, s * .38, s * .07, n, INK.bambooDark, x, y + s * .04, z, { open: false });
-  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, at = ([r, h]: P2): P3 => [x + Math.cos(a) * r * s, y + h * s, z + Math.sin(a) * r * s]; for (let k = 0; k < 3; k++) w.bar(at(line[k]), at(line[k + 1]), .0125, ink, 3); }
-  w.add(new THREE.TorusGeometry(s * .385, .014, 3, n), INK.bambooDark, x, y + s * .5, z, 0, Math.PI / 2);
-}
-/** 2: the plain kind. Two storeys, the upper one of planks, a long roof over it and iron over the pavement. */
+/** 2: the plain kind. Two storeys, the upper one of planks, a long roof over it and iron over the pavement, a sheet of either hanging loose. */
 function timberPair(): GroveModel {
-  const dice = new Dice(1948), h = new Piece(dice), { solid: w, glow } = h, L = -4.2, R = 4.2;
-  const cream = mix(INK.cream, INK.ochre, .25), blue = mix(INK.plasterBlue, '#a9b6b4', .35), brown = mix(INK.timber, INK.timberDark, .35), faded = mix(INK.plasterBlue, INK.timberPale, .42), beam = INK.timberDark;
+  const dice = new Dice(1948), h = new Piece(dice), { solid: w } = h, L = -4.2, R = 4.2;
+  const cream = faded(INK.cream, .6), blue = faded(INK.plasterBlue, .65), brown = mix(faded(INK.timber, .4), INK.timberDark, .35), grey = faded(mix(INK.plasterBlue, INK.timberPale, .5), .5), beam = INK.timberDark;
   const g: Hole[] = [{ x0: -3.8, x1: -.4, y0: .2, y1: 2.85, deep: .45 }, { x0: .45, x1: 3.8, y0: .2, y1: 2.85, deep: .5 }];
   w.uneven = .12;
-  for (const b of [0, 1]) { w.skin = plaster(2.2 + b * 3, 3.7, 1.1); wall(w, { x0: b ? 0 : L, x1: b ? R : 0, y0: 0, y1: 3.42, ink: b ? blue : cream, holes: [g[b]], step: .72, bare: (x, y) => .3 + noise3(x * .75 + b * 7, y * .7, 9) + smooth((y - 1.2) / 1.6) * .35 }); }
+  for (const b of [0, 1]) { w.skin = plaster(2.2 + b * 3, 3.7, 1.1); wall(w, { x0: b ? 0 : L, x1: b ? R : 0, y0: 0, y1: 3.42, ink: b ? blue : cream, holes: [g[b]], step: .72, shown: .7, bare: (x, y) => .1 + noise3(x * .75 + b * 7, y * .7, 9) + smooth((y - 1.2) / 1.6) * .3 }); }
   for (const [a, b, ink] of [[L, -3.85, cream], [-.36, -.02, cream], [.04, .42, blue], [3.84, R, blue]] as const) runs(w, a, b, 3.1, 0, 2, ink, 1.5);
   w.uneven = 0; w.skin = wood(2);
   // The upper storey stands a hand further out, on the ends of its beams.
@@ -594,32 +580,31 @@ function timberPair(): GroveModel {
   const wa: Hole[] = [{ x0: -3.62, x1: -2.46, y0: 4.32, y1: 5.72, deep: .3 }, { x0: -1.74, x1: -.58, y0: 4.32, y1: 5.72, deep: .3 }], wb: Hole[] = [{ x0: .92, x1: 3.3, y0: 4.28, y1: 5.66, deep: .5 }], Z = .13;
   const weather: Skin = (p, c) => { c.multiplyScalar(1 + .26 * noise3(p.x * 1.6, p.y * 1.1, 3)); c.lerp(MOULD, .55 * smooth((fbm(p.x * .7 + 5, p.y * .6, 2) + .06) / .4)); c.lerp(MOULD, .5 * (1 - smooth((p.y - 3.6) / .6))); };
   w.skin = null; wall(w, { x0: L, x1: 0, y0: 3.62, y1: 6.5, z: Z, ink: mix(beam, '#000000', .4), holes: wa, step: 3 }); w.skin = weather; lapped(w, L, -.06, 3.62, 6.5, Z + .004, wa, brown);
-  w.skin = (p, c) => { if (noise3(p.x * 1.9 + 3, p.y * 1.3, 8) > .1) c.lerp(_d.set(INK.timberDark), .55); weather(p, c, _n); }; boarded(w, .06, R, 3.62, 6.5, Z, wb, faded);
+  w.skin = (p, c) => { if (noise3(p.x * 1.9 + 3, p.y * 1.3, 8) > .1) c.lerp(_d.set(INK.timberDark), .55); weather(p, c, _n); }; boarded(w, .06, R, 3.62, 6.5, Z, wb, grey);
   w.skin = wood(7); for (const x of [L, 0, R]) w.slab(x - .1, x + .1, 3.6, 6.55, 0, Z + .1, beam, { skip: 'bud', bevel: .02, tone: 1.1 });
   opening(w, wb[0], Z, beam); for (const o of [...wa, ...wb]) { surround(w, o, Z, mix(beam, INK.timber, .5), .1); }
-  // Two pairs of louvred leaves; and a flap on two sticks, with the light of a room under it.
-  const leaf = (o: Hole, side: 1 | -1, turn: number, more: Partial<Leaf> = {}): void => shutter(h, [side > 0 ? o.x0 : o.x1, o.y0 + .02, Z + .06], .57, 1.36, side, turn, { ink: INK.shutterGreen, ...more });
-  leaf(wa[0], 1, .05, { lit: [.18, .42] }); leaf(wa[0], -1, .05, { lit: [.12, .9], gaps: .06 }); leaf(wa[1], 1, .3); leaf(wa[1], -1, 1.6, { gaps: .1 });
-  const flap = wb[0], fx = (flap.x0 + flap.x1) / 2; w.skin = null;
-  for (let i = 0; i < 9; i++) { const a = flap.x0 + (flap.x1 - flap.x0) * i / 9; w.at(0, flap.y1 + .03, Z + .06, 0, -.98).slab(a + .008, a + (flap.x1 - flap.x0) / 9 - .008, -1.38, 0, -.03, .012 + dice.range(0, .015), mix(faded, INK.timber, dice.next() * .7), { skip: 'u', tone: dice.range(.8, 1.15) }); }
-  for (const y of [-.2, -1.15]) w.slab(flap.x0, flap.x1, y - .05, y + .05, -.07, -.03, beam, { skip: 'f' }); w.home();
-  const tip: P3 = [0, flap.y1 + .03 - 1.3 * Math.cos(.98), Z + .06 + 1.3 * Math.sin(.98)]; for (const x of [flap.x0 + .2, flap.x1 - .25]) w.bar([x, flap.y0, Z + .1], [x + .05, tip[1], tip[2] - .05], .026, INK.bambooDry, 4);
-  const room = [mix('#1a0d06', '#6b3512', .1), mix('#1a0d06', '#b86a26', .8), mix('#1a0d06', '#8a4a1a', .5), '#120a06'];
-  glow.face([[flap.x0, flap.y0, -.34], [fx, flap.y0, -.34], [fx, flap.y1, -.34], [flap.x0, flap.y1, -.34]], [room[0], room[1], room[2], room[3]]); glow.face([[fx, flap.y0, -.34], [flap.x1, flap.y0, -.34], [flap.x1, flap.y1, -.34], [fx, flap.y1, -.34]], [room[1], room[0], room[3], room[2]]);
+  // Two pairs of louvred leaves, one of them nailed over; and a flap that has let go at one end and hangs before a black room.
+  const leaf = (o: Hole, side: 1 | -1, turn: number, more: Partial<Leaf> = {}): void => shutter(h, [side > 0 ? o.x0 : o.x1, o.y0 + .02, Z + .06], .57, 1.36, side, turn, { ink: faded(INK.shutterGreen, .4), ...more });
+  leaf(wa[0], 1, .05, { gaps: .2 }); nailed(w, { ...wa[0], x0: wa[0].x0 + .3 }, Z + .12, 3); shutter(h, [wa[1].x0 - .02, wa[1].y0 - .16, Z + .12], .57, 1.36, 1, .4, { ink: faded(INK.shutterGreen, .4), gaps: .16, tilt: -.3 }); leaf(wa[1], -1, 1.6, { gaps: .24 });
+  const flap = wb[0]; w.skin = weather;
+  for (let i = 0; i < 9; i++) if (i !== 6) { const a = (flap.x1 - flap.x0) * i / 9; w.at(flap.x0 + .02, flap.y1 + .02, Z + .1, 0, -.12, -.2).slab(a + .008, a + (flap.x1 - flap.x0) / 9 - .008, -1.38 + dice.range(0, .05), 0, -.03, .012 + dice.range(0, .015), mix(grey, INK.timber, dice.next() * .6), { skip: 'u', tone: dice.range(.75, 1.1) }); }
+  for (const y of [-.2, -1.15]) w.slab(0, flap.x1 - flap.x0, y - .05, y + .05, .02, .05, beam, { skip: 'b' }); w.home(); w.skin = null;
   for (const x of [flap.x0 + .8, flap.x1 - .8]) w.bar([x, flap.y0, -.05], [x, flap.y1, -.05], .032, beam, 4);
   // Tiles over one house, iron over the other; the rafters stand out under both.
   const eave: P2 = [1.0, 6.34], ridge: P2 = [-2.95, 8.72];
   w.skin = null; w.face([[L - .12, ridge[1] - .1, ridge[0]], [R + .12, ridge[1] - .1, ridge[0]], [R + .12, eave[1] - .06, eave[0]], [L - .12, eave[1] - .06, eave[0]]], beam, .5);
-  tiles(w, L - .15, .02, eave, ridge, TILE, 3, 2, .02); corrugated(w, .04, R + .15, [eave[0] + .05, eave[1] - .02], [ridge[0], ridge[1] - .06], INK.ironPale, 5, { sheets: 5, pitch: .2, both: false });
+  tiles(w, L - .15, .02, eave, ridge, TILE, 3, 2, .16); const under: P2 = [ridge[0], ridge[1] - .06], lip: P2 = [eave[0] + .05, eave[1] - .02]; corrugated(w, .04, 2.56, lip, under, INK.iron, 5, { sheets: 3, pitch: .2, both: false }); corrugated(w, 3.44, R + .15, lip, under, INK.iron, 9, { sheets: 1, pitch: .2, both: false });
+  // (the fourth sheet has slid down askew and hangs over the edge)
+  w.at(2.62, 0, .1, 0, 0, -.06); corrugated(w, 0, .84, [eave[0] + .62, eave[1] - .16], [ridge[0] + 1.5, ridge[1] - .9], INK.iron, 2, { sheets: 1, pitch: .2 }); w.home();
   w.skin = wood(4); for (let i = 0; i < 12; i++) { const x = L + .1 + i * .745; w.bar([x, eave[1] + .36, .1], [x, eave[1] - .06, eave[0] - .06], .055, beam, 4, true); } w.slab(L - .15, R + .15, eave[1] - .1, eave[1] + .02, eave[0] - .1, eave[0] - .03, beam, { cut: 2, tone: 1.2 });
   w.bar([L - .15, ridge[1] + .03, ridge[0]], [R + .15, ridge[1] + .03, ridge[0]], .11, TILE, 4, true);
   // The awning, on struts from the wall.
-  corrugated(w, L + .05, -.1, [1.62, 2.66], [.02, 3.2], INK.iron, 2, { sheets: 4 }); corrugated(w, .02, R - .05, [1.5, 2.62], [.02, 3.16], INK.iron, 8, { sheets: 4 });
+  corrugated(w, L + .05, -.1, [1.62, 2.66], [.02, 3.2], INK.iron, 2, { sheets: 4 }); corrugated(w, .02, R - 1.15, [1.5, 2.62], [.02, 3.16], INK.iron, 8, { sheets: 3 }); w.at(R - .62, 0, 0, 0, 0, .09); corrugated(w, -.46, .5, [.72, 1.5], [.05, 3.1], INK.iron, 4, { sheets: 1 }); w.home();
   w.bar([L + .05, 2.68, 1.42], [R - .1, 2.64, 1.38], .045, beam, 4, true); for (const x of [L + .12, -1.9, .06, 2, R - .12]) w.bar([x, 2.15, .02], [x, 2.66, 1.4], .034, beam, 4);
-  boards(w, g[0].x0, g[0].x1, .22, 2.82, -.08, INK.timber); gate(w, g[1].x0, g[1].x1, .24, 2.8, -.1, mix(INK.iron, INK.cream, .3), .15); w.slab(g[1].x0, g[1].x1, .22, 2.8, -.5, -.46, INK.shutterBrown, { skip: 'blrud', cut: 5, tone: .55 });
-  blind(w, -1.86, -.46, 5.62, 6.34, .62); current(w, .02, 5.95, Z + .1, 4.0); w.skin = null; birdcage(w, -2.1, 5.35, .72, .52); aerial(w, 2.6, 8.4, -2.5, 1.9, -.35, INK.bambooDry); potted(h, -.95, 4.32, .32, .22, 1);
+  boards(w, g[0].x0, g[0].x1, .22, 2.82, -.08, faded(INK.timber, .4), [1, 9, 10]); nailed(w, { x0: g[0].x0 + 1.4, x1: g[0].x1 - .2, y0: .8, y1: 2.2 }, 0, 2); gate(w, g[1].x0, g[1].x0 + 2.2, .24, 2.8, -.1, GATE, .15);
+  current(w, .02, 5.95, Z + .1, 4.0); w.skin = null; aerial(w, 2.2, 8.4, -2.5, 1.5, -.35);
+  wild(h, -.95, 4.3, .4, .34); wild(h, -2.6, 2.74, 1.1, .4); for (const [i, [x, d]] of ([[-3.95, 3.2], [-3.6, 1.9], [-.2, 2.4]] as P2[]).entries()) creeper(h.leaf, [x, 6.3, .95], d, i * 2.7 + 3, mix(INK.leafDark, INK.leaf, .5), .22);
   w.skin = plaster(9, 7); w.uneven = .1; flanks(w, L, R, 6.75, 2.95, cream, .61);
-  h.lamp([fx, 4.75, .85], LAMPLIGHT, .8); h.lamp([-2.8, 5.1, .75], LAMPLIGHT, .8);
   return h.model(crooked(4.1, 1.15));
 }
 
@@ -633,9 +618,9 @@ function creeper(leaf: Works, from: P3, long: number, seed: number, ink: Ink, si
     leaf.face([rib, at(.05, -.42, out * .5 + .24), at(.55, -.44, out * .8 + .2), tip], ink, [tone * .7, tone, tone, tone * 1.1], e); leaf.face([rib, tip, at(.55, .44, out * .8 + .2), at(.05, .42, out * .5 + .24)], ink, [tone * .8, tone * 1.2, tone * 1.25, tone * 1.2], e);
   }
 }
-/** 3: nobody has lived here for a long time. */
+/** 3: the one that has given up. */
 function ruinPair(): GroveModel {
-  const dice = new Dice(1954), h = new Piece(dice), { solid: w, leaf } = h, L = -4.2, R = 4.2, ink = mix(INK.ochre, INK.concrete, .42), trim = mix(INK.cream, INK.concrete, .45), green = INK.shutterGreen;
+  const dice = new Dice(1954), h = new Piece(dice), { solid: w, leaf } = h, L = -4.2, R = 4.2, ink = faded(INK.ochre, .78), trim = faded(INK.cream, .6), green = faded(INK.shutterGreen, .4);
   const top = (x: number): number => 9.05 - .75 * smooth((x + 1.2) / .9) - 1.75 * smooth((x - 1.5) / 1.1) + .34 * noise3(x * 1.4, 2.2) + .16 * noise3(x * 3.7, 5);
   const win = [-3.15, -1.15, 1.15, 3.1].map((x): Hole => ({ x0: x - .58, x1: x + .58, y0: 4.12, y1: 6.5, deep: .32 })), g: Hole[] = [{ x0: -3.8, x1: -.5, y0: .2, y1: 2.95, deep: .55 }, { x0: .5, x1: 3.75, y0: .2, y1: 2.95, deep: .55 }];
   w.uneven = .16; w.skin = plaster(3.3, 9, 1.3);
@@ -653,8 +638,8 @@ function ruinPair(): GroveModel {
   for (let i = 0; i < 6; i++) { const x = .5 + i * .62; w.bar([x, 4.04, .1], [x + dice.range(-.1, .1), 4.02 - dice.range(-.05, .3), dice.range(.55, .95)], .016, INK.rust, 3); }
   // What is left of the shutters.
   const y = 4.14, leafOf = (o: Hole, side: 1 | -1, turn: number, more: Partial<Leaf>): void => shutter(h, [side > 0 ? o.x0 : o.x1, y, .05], .57, 2.3, side, turn, { ink: green, ...more });
-  leafOf(win[0], 1, .35, { gaps: .15 }); leafOf(win[1], 1, .04, { gaps: .3 }); leafOf(win[1], -1, .12, { gaps: .2 }); shutter(h, [win[2].x1 + .1, 3.72, .12], .57, 2.3, -1, .25, { ink: mix(green, INK.timber, .4), gaps: .25, tilt: -.3 }); leafOf(win[3], 1, 2.5, { gaps: .35 });
-  const rusty = mix(INK.rust, INK.ironDark, .45); gate(w, g[0].x0, g[0].x0 + 1.75, .24, 2.92, -.1, rusty, .13); w.at(-1.05, .2, -.12, 0, .12, .16); gate(w, -.35, .3, .1, 2.6, 0, rusty, .09); w.home();
+  leafOf(win[0], 1, .35, { gaps: .15 }); leafOf(win[1], 1, .04, { gaps: .3 }); leafOf(win[1], -1, .12, { gaps: .2 }); shutter(h, [win[2].x1 + .1, 3.72, .12], .57, 2.3, -1, .25, { ink: mix(green, INK.timber, .4), gaps: .25, tilt: -.3 }); nailed(w, win[0], .1, 2); leafOf(win[3], 1, 2.5, { gaps: .35 });
+  gate(w, g[0].x0, g[0].x0 + 1.75, .24, 2.92, -.1, GATE, .13); w.at(-1.05, .2, -.12, 0, .12, .16); gate(w, -.35, .3, .1, 2.6, 0, GATE, .09); w.home();
   boards(w, g[1].x0, g[1].x1, .22, 2.85, -.08, mix(INK.timber, INK.concrete, .35), [2, 3, 9, 10, 11]); w.at(2.62, .1, .42, .1, -.14, .22); w.skin = wood(3); w.slab(-.12, .12, 0, 2.5, -.03, .03, INK.timberDark, { skip: '' }); w.home();
   // The roof has come down; a few rafters, and on the broken corner a young fig that a bird planted.
   w.skin = wood(8, 5); for (const [i, x] of [.4, 1.3, 2.2, 3.1, 3.95].entries()) { const far = [1, .62, .9, .45, .8][i]; const y = Math.min(7.2, top(x) - .22); w.bar([x, y, -.16], [x + .06 * (i - 2), y + 2 * far, -.16 - 2.5 * far], .075, INK.timberDark, 4, true); } w.bar([.2, 8.36, -1.55], [2.5, 8.16, -1.6], .06, INK.timberDark, 4, true);
@@ -669,9 +654,9 @@ function ruinPair(): GroveModel {
   return h.model(crooked(5.3, 1.3));
 }
 
-/** The front of a planter's villa. The roof went years ago: one sees the night through its upper windows. */
+/** The front of the big house, whoever it belonged to. The roof went years ago: one sees the night through its upper windows. */
 function villa(): GroveModel {
-  const dice = new Dice(1926), h = new Piece(dice), { solid: w, leaf } = h, L = -7, R = 7, ink = mix(INK.ochre, '#b98a3a', .3), trim = mix(INK.cream, INK.ochre, .2), green = INK.shutterGreen, at = [-5.25, -2.65, 0, 2.65, 5.25];
+  const dice = new Dice(1926), h = new Piece(dice), { solid: w, leaf } = h, L = -7, R = 7, ink = faded(INK.ochre, .74), trim = faded(INK.cream, .5), green = faded(INK.shutterGreen, .4), at = [-5.25, -2.65, 0, 2.65, 5.25];
   const top = (x: number): number => 7.86 + .5 * smooth(1 - Math.abs(x) / 1.9) - 1.5 * smooth((x - 3.4) / .8) - 1.35 * smooth((x - 5.2) / .9) - .55 * smooth((-5.7 - x) / .8) + .16 * noise3(x * 1.5, 7) + .12 * noise3(x * 4, 3);
   const below = at.map((x, i): Hole => ({ x0: x - (i === 2 ? 1.05 : .82), x1: x + (i === 2 ? 1.05 : .82), y0: .5, y1: i === 2 ? 3.6 : 3.45, arch: i === 2 ? 1.04 : .81, deep: .5, back: null })), above = at.map((x, i): Hole => i === 4 ? { x0: x - .57, x1: x + .57, y0: 4.62, y1: 8.6, deep: .5, back: null, broken: [top(x - .57), top(x + .57)] } : { x0: x - .57, x1: x + .57, y0: i === 2 ? 4.3 : 4.62, y1: 6.95, arch: .18, deep: .5, back: null });
   const old = plaster(5.7, 8.1, 1.5); w.uneven = .13;
@@ -702,140 +687,115 @@ function villa(): GroveModel {
   // Shutters: those that still hang, and how.
   const lf = (i: number, side: 1 | -1, turn: number, more: Partial<Leaf> = {}): void => { const o = above[i]; shutter(h, [side > 0 ? o.x0 : o.x1, o.y0 + .03, .04], .56, o.y1 - o.y0 - .22, side, turn, { ink: green, ...more }); };
   lf(0, 1, 2.7, { gaps: .12 }); lf(0, -1, .5, { tilt: .12, gaps: .2 }); lf(1, 1, .06, { gaps: .1 }); lf(1, -1, .35, { gaps: .25 }); lf(2, -1, 2.5, { gaps: .1 }); shutter(h, [above[3].x0 - .05, 4.2, .14], .56, 2.1, 1, .3, { ink: green, gaps: .3, tilt: -.32 }); lf(3, -1, 1.7, { gaps: .15 });
-  for (const [i, [x, d]] of ([[-6.7, 3.6], [-6.3, 2.2], [3.5, 2.6], [4.9, 3.4], [5.9, 4.2], [6.5, 2.8]] as P2[]).entries()) creeper(leaf, [x, top(x) + .05, .12], d, i * 2.9 + 4, mix(INK.leafDark, INK.leaf, .3 + .5 * dice.next()), .28);
+  // Two of the arches are nailed up, from outside.
+  nailed(w, { ...below[1], y0: .7, y1: 3 }, .02, 5); nailed(w, { ...below[3], y0: .9, y1: 2.6 }, .02, 3);
+  for (const [i, [x, d]] of ([[-6.7, 3.6], [-6.3, 2.2], [-1.5, 2.4], [-1.1, 1.5], [3.5, 2.6], [4.9, 3.4], [5.9, 4.2], [6.5, 2.8]] as P2[]).entries()) creeper(leaf, [x, top(x) + .05, .12], d, i * 2.9 + 4, mix(INK.leafDark, INK.leaf, .3 + .5 * dice.next()), .28);
   return h.model(crooked(3.7, 1));
 }
 
-// --------------------------------------------------------------------------------------------------------------- words
-// Plain capitals of one stroke, a unit high, as a sign painter bends or draws them. The marks belong to the letter: horn and
-// hook of Ở, horn and acute of Ớ, circumflex and acute of Ố.
-interface Glyph { wide: number; lines: P2[][] }
-const arc = (cx: number, cy: number, rx: number, ry: number, from: number, to: number, n: number): P2[] => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(from, to, i / n) * Math.PI / 180; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; });
-const GLYPHS: Readonly<Record<string, Glyph>> = {
-  A: { wide: .78, lines: [[[0, 0], [.39, 1], [.78, 0]], [[.14, .33], [.64, .33]]] },
-  C: { wide: .72, lines: [arc(.4, .5, .4, .5, 48, 312, 10)] },
-  E: { wide: .54, lines: [[[.54, 1], [0, 1], [0, 0], [.54, 0]], [[0, .52], [.46, .52]]] },
-  H: { wide: .66, lines: [[[0, 0], [0, 1]], [[.66, 0], [.66, 1]], [[0, .5], [.66, .5]]] },
-  O: { wide: .8, lines: [arc(.4, .5, .4, .5, 90, 450, 14)] },
-  P: { wide: .6, lines: [[[0, 0], [0, 1], [.32, 1], ...arc(.32, .74, .28, .26, 60, -60, 4), [.32, .48], [0, .48]]] },
-  S: { wide: .58, lines: [[...arc(.29, .75, .27, .25, 35, 270, 6), ...arc(.29, .25, .29, .25, 90, -145, 6).slice(1)]] },
-  T: { wide: .68, lines: [[[0, 1], [.68, 1]], [[.34, 1], [.34, 0]]] },
-  U: { wide: .68, lines: [[[0, 1], ...arc(.34, .34, .34, .34, 180, 360, 6), [.68, 1]]] },
-  X: { wide: .7, lines: [[[0, 0], [.7, 1]], [[0, 1], [.7, 0]]] },
-  Y: { wide: .74, lines: [[[0, 1], [.37, .48], [.74, 1]], [[.37, .48], [.37, 0]]] },
-};
-/** A mark: `m` is the middle of the letter, `r` its right side. */
-const MARKS: Readonly<Record<string, (m: number, r: number, letter: string) => P2[]>> = {
-  horn: (_m, r, letter) => letter === 'O' ? [[r - .1, .84], [r + .04, .88], [r + .13, .98], [r + .11, 1.12]] : [[r, .86], [r + .13, .89], [r + .21, .99], [r + .19, 1.13]],
-  hook: m => [[m - .11, 1.34], [m - .06, 1.42], [m + .04, 1.43], [m + .1, 1.36], [m + .07, 1.29], [m, 1.25], [m, 1.18]],
-  acute: m => [[m - .05, 1.18], [m + .13, 1.39]],
-  grave: m => [[m + .05, 1.17], [m - .13, 1.38]],
-  circumflex: m => [[m - .19, 1.15], [m, 1.32], [m + .19, 1.15]],
-  /** The acute of Ố stands at the right shoulder of its circumflex. */
-  acuteBeside: m => [[m + .2, 1.33], [m + .36, 1.52]],
-};
-/** `O.horn.hook` and so on, a space between words. The lines, and how wide it all is. */
-function setWord(letters: readonly string[], gap = .24): { lines: P2[][]; wide: number } {
-  const lines: P2[][] = []; let x = 0;
-  for (const letter of letters) {
-    if (letter === ' ') { x += .34; continue; }
-    const [name, ...marks] = letter.split('.'), g = GLYPHS[name];
-    for (const line of [...g.lines, ...marks.map(k => MARKS[k](g.wide / 2, g.wide, name))]) lines.push(line.map(([a, b]) => [a + x, b] as const));
-    x += g.wide + (marks.includes('horn') ? .16 : 0) + gap;
+// ------------------------------------------------------------------------------------------------------------ the hall
+/** A young tree that a bird planted in what was left of a roof or a wall: `at` its root, `s` its height. */
+function seedling({ solid: w, leaf, dice }: Piece, [x, y, z]: P3, s: number, tufts: number): void {
+  const skin = w.skin, bend = (k: number): P3 => [x + s * (.1 * Math.sin(k * 3.4) + .08 * k), y + s * k, z + s * .16 * k * k]; w.skin = null;
+  for (let i = 0; i < 4; i++) w.bar(bend(i / 4), bend((i + 1) / 4), s * lerp(.034, .012, i / 4), INK.barkPale, 5, i === 3, s * lerp(.034, .012, (i + 1) / 4));
+  for (let i = 0; i < tufts; i++) {
+    const k = lerp(.42, 1, i / (tufts - 1)), from = bend(k), a = i * 2.4 + .7, out = i === tufts - 1 ? 0 : s * dice.range(.16, .3) * (1.35 - k * .6), to: P3 = [from[0] + Math.cos(a) * out, from[1] + s * .09, from[2] + Math.sin(a) * out]; if (out) w.bar(from, to, s * .011, INK.barkPale, 3, false, s * .005);
+    for (let j = 0; j < 8; j++) { const b = j * .785 + i, up = dice.range(-.2, .9); blade(leaf, to, [Math.cos(b), up, Math.sin(b)], s * dice.range(.12, .19), s * .044, s * .06, mix(INK.leafDark, INK.leafLight, dice.next() * .6), .07, 2); }
   }
-  return { lines, wide: x - gap };
+  w.skin = skin;
 }
-/** The two edges of a stroke `half` to each side of its line, mitred at its corners. */
-function edges(line: readonly P2[], half: number): { left: P2[]; right: P2[]; closed: boolean } {
-  const n = line.length, closed = Math.hypot(line[0][0] - line[n - 1][0], line[0][1] - line[n - 1][1]) < 1e-3, left: P2[] = [], right: P2[] = [];
-  const way = (i: number): P2 => { const a = line[i], b = line[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
-  for (let i = 0; i < n; i++) {
-    const before = i ? way(i - 1) : closed ? way(n - 2) : way(0), after = i < n - 1 ? way(i) : closed ? way(0) : way(n - 2), nx = -(before[1] + after[1]), ny = before[0] + after[0], d = Math.hypot(nx, ny) || 1, k = half / Math.max(.45, (nx * -before[1] + ny * before[0]) / d);
-    left.push([line[i][0] + nx / d * k, line[i][1] + ny / d * k]); right.push([line[i][0] - nx / d * k, line[i][1] - ny / d * k]);
+/** THE HALL. An assembly room, a bath house, a small station: whoever knew has gone. One long room under a straight ridge, a porch
+ * along its front on square pillars, and over the middle door a clock that has only one hand left. The porch has come down at one end,
+ * a tree has grown out through the roof at the other. But nothing here is mined, somebody has left a lantern by the door, and behind the face
+ * of the clock there is still a little light: from far down the road that is how he knows the place. */
+function hall(): GroveModel {
+  const dice = new Dice(1907), h = new Piece(dice), { solid: w, leaf, glow } = h, FLOOR = .62, L = -6.15, R = 6.15, F = .5, BACK = -3.2, EAVE = 4.72, ink = faded(INK.cream, .62), trim = faded(INK.stone, .3), beam = INK.timberDark, wall0 = plaster(4.6, 5, 1.4);
+  // The floor it stands on, faced with cut stone, and four steps up to it: one stone of either has sunk.
+  const mossy: Skin = (p, c, n) => { c.multiplyScalar(1 + .2 * noise3(p.x * 1.3, p.y * 3, p.z * 1.3)); soil(c, MOSS, .62 * smooth((fbm(p.x * .7 + 2, p.y * 2, p.z * .8) + (n.y > .5 ? .02 : .3)) / .34)); c.multiplyScalar(1 - .45 * (1 - smooth(p.y / .4))); };
+  w.skin = mossy; w.slab(-6.45, 6.45, -.05, .46, BACK, 2.3, INK.stoneDark, { skip: 'bd', cut: 6 }); w.slab(-6.45, 6.45, .45, FLOOR - .02, BACK, 2.1, INK.stoneDark, { skip: 'bdlr', cut: 7 });
+  for (let i = 0; i < 6; i++) w.at(-5.375 + i * 2.15, FLOOR - (i === 4 ? .07 : 0), 2.1, 0, i === 4 ? .06 : 0, i === 4 ? -.03 : dice.range(-.006, .006)).slab(-1.065, 1.065, -.17, 0, -.31, .32, trim, { skip: 'bd', bevel: .03, tone: dice.range(.85, 1.05) });
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) w.at(s * 1.18, FLOOR - .155 * i - .15 - (i === 2 && s < 0 ? .05 : 0), 2.42 + i * .31, 0, 0, i === 2 && s < 0 ? .035 : 0).slab(-1.17, 1.17, -.16, 0, -.1, .22, trim, { skip: 'bd', bevel: .03, tone: dice.range(.82, 1.05) });
+  w.home(); for (const s of [-1, 1]) w.slab(s * 2.62 - .23, s * 2.62 + .23, 0, .5, 2.3, 3.55, INK.stoneDark, { skip: 'bd', bevel: .04 });
+  // The front: three wide doors, and over them a row of small windows.
+  const doors = [[-4.85, -2.95], [-1.25, 1.25], [2.95, 4.85]].map(([a, b]): Hole => ({ x0: a, x1: b, y0: FLOOR, y1: 2.78, deep: .34 })), tops = [-4.9, -2.7, 2.7, 4.9].map((x): Hole => ({ x0: x - .5, x1: x + .5, y0: 3.86, y1: 4.42, deep: .22 }));
+  w.skin = wall0; w.uneven = .1; wall(w, { x0: L, x1: R, y0: FLOOR, y1: EAVE + .1, z: F, ink, holes: [...doors, ...tops], step: .95, shown: .7, bare: (x, y) => .12 + noise3(x * .5 + 5, y * .6 + 1, 7) + .3 * noise3(x * 1.7, y * 1.6, 2) + .2 * smooth((y - 1.4) / 1.6) });
+  for (const o of tops) runs(w, o.x0, o.x1, o.y0 - .02, F, 3, ink, .5); runs(w, -1.2, 1.2, 3.9, F, 4, ink, .6);
+  // Its two ends, gabled.
+  for (const side of [-1, 1]) {
+    const deep = F - BACK, a = side < 0 ? -deep : 0, b = side < 0 ? 0 : deep; w.at(side * R, 0, F, side * Math.PI / 2);
+    wall(w, { x0: a, x1: b, y0: FLOOR, y1: EAVE, ink, step: 1.1, shown: .55, holes: [{ x0: (a + b) / 2 - .55, x1: (a + b) / 2 + .55, y0: 1.7, y1: 3.1, deep: .24 }], bare: (x, y) => .3 + noise3(x * .55 + side * 3, y * .5, 3) + .35 * noise3(x * 1.6, y * 1.3, side) });
+    w.face([[a, EAVE, 0], [b, EAVE, 0], [(a + b) / 2, 6.62, 0]], ink); nailed(w, { x0: (a + b) / 2 - .55, x1: (a + b) / 2 + .55, y0: 1.8, y1: 3 }, .02, 4); w.skin = wall0;
   }
-  return { left, right, closed };
+  w.home(); w.uneven = .05;
+  // The face over the middle door, as high as the ridge, and the clock in it: the hand that is left hangs where it dropped to.
+  w.slab(-1.5, 1.5, 3.9, 6.2, F - .5, F + .16, ink, { skip: 'bd', cut: 3 }); w.face([[-1.5, 6.2, F + .16], [1.5, 6.2, F + .16], [0, 6.95, F + .16]], ink);
+  for (const s of [-1, 1]) w.at(s * .82, 6.6, F, 0, 0, s * -.464).slab(-.96, .96, -.03, .09, -.5, .26, trim, { skip: 'b', bevel: .02 }).home(); w.slab(-1.62, 1.62, 3.82, 3.96, F, F + .26, trim, { bevel: .03, cut: 2 });
+  w.skin = null; w.uneven = 0; const dial = (q: number, r0: number, z0: number, r1: number, z1: number, k: Ink | readonly Ink[], tone = 1, on: Works = w): void => { const a = q / 14 * Math.PI * 2, b = (q + 1) / 14 * Math.PI * 2, at = (t: number, u: number, z: number): P3 => [Math.cos(t) * u, 5.42 + Math.sin(t) * u, F + z]; on.face([at(a, r0, z0), at(b, r0, z0), at(b, r1, z1), at(a, r1, z1)], k, tone); };
+  for (let q = 0; q < 14; q++) { dial(q, .82, .16, .8, .25, trim, .9); dial(q, .8, .25, .68, .25, INK.ironDark); dial(q, .68, .25, .66, .18, INK.ironDark, .7); if (q === 5 || q === 6) dial(q, .66, .165, .001, .165, DARK); else { const k = .6 + .4 * noise3(q * 1.3, 2); dial(q, .66, .18, .36, .18, [mix('#1d150b', '#4a3517', k), mix('#1d150b', '#4a3517', k), mix('#3a2a12', '#8a6630', k), mix('#3a2a12', '#8a6630', k)], 1, glow); dial(q, .36, .18, .001, .18, mix('#4a3517', '#a37a3c', k), 1, glow); } }
+  w.bar([.02, 5.44, F + .21], [-.13, 4.9, F + .21], .032, INK.ironDark, 4, true, .012); w.round(.05, .05, .06, 7, INK.ironDark, 0, 5.42, F + .21, { open: false, rx: Math.PI / 2 });
+  // Doors: the left nailed up, of the middle one leaf standing in and one gone, the right shut with a board out.
+  w.skin = wood(5, FLOOR); for (const o of doors) { for (const x of [o.x0, o.x1]) w.slab(x - .06, x + .06, FLOOR, 2.86, F - .1, F + .07, beam, { skip: 'bd' }); w.slab(o.x0 - .12, o.x1 + .12, 2.78, 2.92, F - .1, F + .1, beam, { skip: 'b', bevel: .02 }); }
+  nailed(w, doors[0], F + .02, 6); boards(w, doors[2].x0 + .08, doors[2].x1 - .08, FLOOR + .03, 2.74, F - .16, faded(INK.shutterGreen, .5), [2, 6]);
+  shutter(h, [doors[1].x0 + .06, FLOOR + .02, F - .1], 1.1, 2.12, 1, -.55, { ink: faded(INK.shutterGreen, .5), gaps: .2 }); w.at(.75, FLOOR + .02, F + .75, .25, -1.45, 0).slab(-.52, .52, 0, 2.05, -.03, .03, faded(INK.shutterGreen, .5), { skip: 'b', tone: .8 }).home();
+  for (const i of [0, 3]) nailed(w, tops[i], F + .02, 2);
+  // The porch: pillars, a beam over them, a roof that leans against the wall. At its near end two posts have gone and it has come down.
+  w.skin = plaster(8, 3, 1.3); w.uneven = .06; for (const [x, high] of [[-5.85, .95], [-1.98, 2.86], [1.98, 2.86], [5.85, 2.86]]) { w.slab(x - .28, x + .28, FLOOR, high, 1.77, 2.33, ink, { skip: 'bd', bevel: .04, cut: 1 }); w.slab(x - .28, x + .28, FLOOR, high, 1.77, 1.8, ink, { skip: 'fud' }); w.slab(x - .38, x + .38, FLOOR, FLOOR + .28, 1.68, 2.44, trim, { skip: 'bd', bevel: .05 }); if (high > 2) w.slab(x - .37, x + .37, 2.76, 2.92, 1.68, 2.42, trim, { skip: 'b', bevel: .03 }); else w.face([[x - .28, high, 1.77], [x - .28, high, 2.33], [x + .28, high + .2, 2.33], [x + .28, high + .2, 1.77]], BRICK); }
+  w.uneven = 0; w.skin = wood(3, 1); w.slab(-2.5, 6.3, 2.92, 3.14, 1.9, 2.2, beam, { skip: '', cut: 3 }); for (const x of [-1.98, 1.98, 5.85]) w.slab(x - .09, x + .09, 2.94, 3.14, F, 2, beam, { skip: 'fb' });
+  const lean: readonly [P2, P2] = [[2.78, 3.02], [F + .02, 3.72]]; tiles(w, -2.62, 6.42, ...lean, TILE, 5, 3, .1, (x, k) => x < -2 + .9 * noise3(k * 3, 4) || k > .5 && x > 3.3 && x < 4.4); w.skin = null; w.face([[-2.4, 3.66, F + .02], [6.4, 3.66, F + .02], [6.4, 2.94, 2.74], [-2.4, 2.94, 2.74]], beam, .5);
+  w.skin = wood(6, 0); for (const [x, y, z] of [[-6.1, .72, 2.9], [-5.1, .7, 3.1], [-4.2, 1.5, 2.7], [-3.3, 2.5, 2.8]]) w.bar([x + .25, 3.7, F + .06], [x, y, z], .06, beam, 4, true); w.bar([-6.3, .74, 2.5], [-3, 2.66, 2.35], .085, beam, 4, true);
+  w.at(-4.7, .98, 2.2, 0, .72, .5); tiles(w, -1.25, 1.1, [.9, 0], [-.7, .02], TILE, 9, 2, .34); w.home();
+  // The great roof: straight from end to end. Toward the far end it has fallen in, and that is where the tree is.
+  const ridge = 6.72, mid = (F + BACK) / 2, out: P2 = [F + .5, EAVE - .24], top: P2 = [mid, ridge], fallen = (x: number, k: number): boolean => Math.abs(x) < 1.62 && k < .85 || Math.abs(x - 3.5) < 1.25 * Math.sin(Math.PI * clamp(k * .9 + .02, 0, 1)) ** .5 * (1 + .25 * noise3(k * 7, 2));
+  w.skin = null; w.face([[R + .4, EAVE - .3, BACK - .4], [L - .4, EAVE - .3, BACK - .4], [L - .4, ridge, mid], [R + .4, ridge, mid]], TILE, .4); w.face([[L, ridge - .1, mid], [L, EAVE - .1, BACK], [R, EAVE - .1, BACK], [R, ridge - .1, mid]], DARK);
+  tiles(w, L - .4, R + .4, out, top, TILE, 11, 4, .07, fallen); w.skin = wood(8, 4); for (const x of [2.5, 3.15, 3.8, 4.5]) w.bar([x, ridge - .1, mid], x > 3 && x < 4 ? [x + .1, 5.7, -.55] : [x, out[1] - .02, out[0] - .1], .06, beam, 4, true);
+  for (const s of [-1, 1]) for (const [a, b] of [[out, top], [[BACK - .4, EAVE - .3] as P2, top]]) w.bar([s * (R + .42), a[1] + .02, a[0]], [s * (R + .42), b[1] + .06, b[0]], .085, beam, 4, true); w.slab(L - .3, R + .3, out[1] - .14, out[1] - .02, out[0] - .16, out[0] - .06, beam, { cut: 4 });
+  w.skin = iron(4, .4); w.bar([L - .45, ridge + .09, mid], [2.7, ridge + .09, mid], .13, TILE, 5, true); w.bar([4.3, ridge + .07, mid], [R + .45, ridge + .09, mid], .13, TILE, 5, true); w.skin = null;
+  seedling(h, [3.4, 4.3, -.9], 4.6, 12);
+  for (const [i, [x, y, z, d]] of ([[-5.9, 4.6, 1.02, 3.2], [-5.4, 4.6, 1.02, 2], [4.6, 3, 2.8, 1.9], [5.9, 3, 2.8, 2.3], [3.2, 4.6, 1.02, .9], [-1.4, 6.3, .72, 2.1], [1.95, 2.8, 2.4, 1.9]] as const).entries()) creeper(leaf, [x, y, z], d, i * 2.9 + 1, mix(INK.leafDark, INK.leaf, .3 + .5 * dice.next()), .24);
+  wild(h, -2.62, .5, 3.1, .5); wild(h, .3, .3, 3.1, .3); wild(h, 4.2, FLOOR, 2.3, .4); wild(h, -5, FLOOR, 1.2, .5);
+  // The lantern beside the middle door.
+  hurricane(w, glow, 1.62, FLOOR, 1.35, .5); h.lamp([1.62, FLOOR + .3, 1.6], LAMPLIGHT, 3); h.lamp([0, 5.42, F + 1.1], '#c9974a', .8);
+  return h.model(p => { p.y += .05 * noise3(p.x * .3, 1.7) * smooth((p.y - 1) / 3); });
 }
-/** Letters cut of thin board and nailed on, or painted so thick that they stand up. */
-function raised(w: Works, lines: readonly (readonly P2[])[], half: number, z0: number, z1: number, ink: Ink): void {
-  for (const line of lines) {
-    const { left, right, closed } = edges(line, half), n = line.length;
-    for (let i = 0; i < n - 1; i++) {
-      const [a, b, c, d] = [right[i], right[i + 1], left[i + 1], left[i]];
-      w.face([[a[0], a[1], z1], [b[0], b[1], z1], [c[0], c[1], z1], [d[0], d[1], z1]], ink);
-      w.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], ink, .7); w.face([[c[0], c[1], z0], [d[0], d[1], z0], [d[0], d[1], z1], [c[0], c[1], z1]], ink, .7);
-    }
-    if (!closed) for (const [p, q] of [[left[0], right[0]], [right[n - 1], left[n - 1]]]) w.face([[p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1]], ink, .7);
-  }
+/** What is left of its gateway: a tall pillar and a taller, a stump, a piece of wall, and one half of an iron gate that hangs on by its
+ * lower hinge. Whoever left the lantern at the door has hung another here. */
+function gateway(): GroveModel {
+  const dice = new Dice(61), h = new Piece(dice), { solid: w, leaf, glow } = h, ink = faded(INK.cream, .62), trim = faded(INK.stone, .3), iron0 = '#3f3a36';
+  const pier = (x: number, high: number, broken = false): void => {
+    w.uneven = .1; w.skin = plaster(x + 9, high, 1.4); const a = x - .4, b = x + .4;
+    for (const [cx, cz, turn] of [[x, .4, 0], [x, -.4, Math.PI], [b, 0, Math.PI / 2], [a, 0, -Math.PI / 2]]) { w.at(cx, 0, cz, turn); wall(w, { x0: -.4, x1: .4, y0: -.2, y1: high, ink, step: .6, shown: .8, bare: (p, y) => .22 + noise3(p * .9 + turn + x, y * .7, 5) - .8 * (broken ? smooth((y - high + .9) / .8) : 0) }); } w.home();
+    w.uneven = .04; w.slab(x - .5, x + .5, -.1, .4, -.5, .5, trim, { skip: 'd', bevel: .05, tone: .85 }); w.slab(x - .5, x + .5, -.1, .4, -.5, -.45, trim, { skip: 'fd', tone: .85 });
+    if (!broken) { w.slab(x - .5, x + .5, high - .04, high + .14, -.5, .5, trim, { skip: '', bevel: .04 }); w.skin = plaster(3, high + 1); for (let i = 0; i < 4; i++) { w.at(x, high + .14, 0, i * Math.PI / 2); w.face([[-.44, 0, .44], [.44, 0, .44], [0, .42, 0]], trim, [.9, .9, 1.1]); } w.home(); }
+    else for (let i = 0; i < 4; i++) { w.at(x + dice.range(-.2, .2), high + .04 + .07 * i, dice.range(-.2, .2), dice.next() * 3, dice.range(-.2, .2), dice.range(-.2, .2)).slab(-.24, .24, -.08, .08, -.14, .14, i % 2 ? BRICK : ink, { skip: 'd' }); } w.home();
+  };
+  pier(-1.66, 3.75); pier(1.66, 3.35); pier(-3.9, 1.5, true);
+  // The wall that ran on from either side of it.
+  w.uneven = .1; w.skin = plaster(6, 1.5, 1.4); const low = (x: number): number => 1.42 - .7 * smooth((x - 2.9) / 1.5) + .16 * noise3(x * 2.2, 3); for (const s of [1, -1]) { w.at(0, 0, s * .16, s > 0 ? 0 : Math.PI); wall(w, { x0: s > 0 ? 2.05 : -4.6, x1: s > 0 ? 4.6 : -2.05, y0: -.2, y1: 1.6, ink, step: .5, thick: .32, shown: .7, whole: (x, y) => low(Math.abs(x)) - y, bare: (x, y) => .25 + noise3(x * .9, y * .9, s) - .6 * smooth((y - low(Math.abs(x)) + .5) / .5) }); } w.home();
+  for (let i = 0; i < 7; i++) { const s = dice.range(.1, .22); w.at(dice.range(2.6, 4.9), s * .5, dice.range(.3, .9), dice.next() * 3, dice.range(-.4, .4), dice.range(-.4, .4)).slab(-s, s, -s * .5, s * .5, -s * .6, s * .6, i % 2 ? BRICK : ink, { skip: 'd' }); }
+  // Half a gate: it has swung out, dropped, and dug its corner into the ground.
+  w.uneven = 0; w.at(1.24, .1, .2, Math.PI - .5, .05, .12); w.skin = iron(3, .5); for (const y of [.12, 1.05, 2.1]) w.slab(0, 1.36, y - .03, y + .03, -.022, .022, iron0, { skip: '' }); for (const x of [.03, 1.33]) w.slab(x - .03, x + .03, 0, 2.2, -.028, .028, iron0, { skip: '' });
+  for (let i = 1; i < 9; i++) if (i !== 6) { const x = i * .151, lost = i === 3 ? 1.05 : 2.32; w.bar([x, .1, 0], [x + (i === 7 ? .09 : 0), lost, i === 7 ? .1 : 0], .016, iron0, 4); if (i !== 3) w.bar([x + (i === 7 ? .09 : 0), lost, i === 7 ? .1 : 0], [x + (i === 7 ? .1 : 0), lost + .13, i === 7 ? .1 : 0], .03, iron0, 4, false, .003); } w.home();
+  w.skin = null; for (const y of [.5, 2.2]) w.slab(1.2, 1.3, y, y + .09, .1, .3, iron0, { skip: 'r' });
+  // An arm of iron on the taller pillar, and the lantern.
+  w.bar([-1.28, 2.72, .1], [-.72, 2.86, .1], .026, iron0, 4, true); w.bar([-1.28, 2.42, .1], [-.86, 2.8, .1], .018, iron0, 3); hurricane(w, glow, -.76, 2.22, .1, .46); h.lamp([-.7, 2.42, .35], LAMPLIGHT, 3);
+  for (const [i, [x, y, z, d]] of ([[-1.9, 3.8, .42, 2.9], [-1.4, 3.8, .42, 1.6], [1.9, 3.4, .42, 2.4], [-3.95, 1.6, .42, 1.3], [3, 1.4, .2, 1.1]] as const).entries()) creeper(leaf, [x, y, z], d, i * 2.3 + 4, mix(INK.leafDark, INK.leaf, .3 + .5 * dice.next()), .24);
+  wild(h, -3.2, 0, .5, .7); wild(h, 2.5, 0, .5, .6); wild(h, -.3, 0, .2, .4);
+  return h.model(crooked(2.4, .7));
 }
-/** Glass tube along the lines, and the light it lays on the board behind it (`shine` wide). */
-function tubes({ glow, solid }: Piece, lines: readonly (readonly P2[])[], r: number, z: number, board: number, colour: string, shine: number, plate: Ink): void {
-  const core = mix(colour, '#ffffff', .55), rim = mix(colour, '#000000', .12), near = mix(plate, colour, .34), far = mix(plate, '#000000', .85);
-  for (const line of lines) {
-    const pipe = sweep(line.map(([x, y]) => ({ at: new THREE.Vector3(x, y, z), radius: r })), 4, colour), p = pipe.getAttribute('position'), c = pipe.getAttribute('color');
-    for (let i = 0; i < p.count; i++) (p.getZ(i) > z + r * .3 ? core : rim).toArray(c.array as Float32Array, i * 3);
-    glow.add(pipe);
-    const { left, right } = edges(line, shine);
-    for (let i = 0; i < line.length - 1; i++) { const [a, b] = [line[i], line[i + 1]]; for (const [e, s] of [[left, 1], [right, -1]] as const) { const q = [a, b, e[i + 1], e[i]].map(([x, y]) => [x, y, board] as const); glow.face(s > 0 ? q : [...q].reverse(), s > 0 ? [near, near, far, far] : [far, far, near, near]); } }
-    const m = line[Math.floor(line.length / 2)]; solid.bar([m[0], m[1], board], [m[0], m[1], z], r * .5, INK.iron, 3);
-  }
-}
-const fit = (lines: readonly P2[][], s: number, stretch: number, dx: number, dy: number): P2[][] => lines.map(line => line.map(([x, y]) => [x * s * stretch + dx, y * s + dy] as const));
-/** A shop board: a panel in a frame. */
-function panel(w: Works, wide: number, high: number, deep: number, ink: Ink, frame: Ink, rim = .05): void {
-  const x = wide / 2, y = high / 2; w.slab(-x + rim, x - rim, -y + rim, y - rim, 0, deep * .72, ink, { skip: 'lrud', cut: Math.max(1, Math.round(wide / .7)) });
-  for (const s of [-1, 1]) { w.slab(-x, x, s > 0 ? y - rim : -y, s > 0 ? y : -y + rim, 0, deep, frame, { skip: '', tone: 1.05 }); w.slab(s > 0 ? x - rim : -x, s > 0 ? x : -x + rim, -y + rim, y - rim, 0, deep, frame, { skip: 'ud' }); }
-}
+
+// ------------------------------------------------------------------------------------------------------- light that burns on
 function fluorescent({ solid: w, glow }: Piece, y: number, z: number, long: number, part = 1): void {
   const x = long / 2, tin = mix(INK.ironPale, INK.cream, .3); w.drawn([[z, y - .05], [z + .035, y - .05], [z + .06, y], [z + .035, y + .05], [z, y + .05]], -x, x, tin, { open: [4], tones: [.8, 1, 1.1, 1.1] });
   for (const s of [-1, 1]) w.slab(s * x - .03, s * x + .03, y - .065, y + .065, z, z + .13, tin, { skip: 'b' });
   if (part === 1) { const g = new THREE.CylinderGeometry(.024, .024, long - .06, 6, 1, true).rotateZ(Math.PI / 2); glow.add(g, '#e4f8ee', 0, y, z + .1); }
 }
 const COLD = '#d6f2e4';
-function word(v: number): GroveModel {
-  const h = new Piece(new Dice(200 + v)), { solid: w, glow } = h, weather: Skin = (p, c) => { c.multiplyScalar(1 + .16 * noise3(p.x * 2.6, p.y * 3.1, v)); c.lerp(RUST, (v < 2 ? .16 : .3) * smooth((noise3(p.x * 1.7 + 4, p.y * 2.4, v + 3) - .12) / .5)); c.lerp(MOULD, .4 * smooth((-p.y - .12) / .5)); };
-  if (v === 0) {
-    const plate = '#1d2833', blue = '#6fb7ff', s = .58; w.skin = weather; panel(w, .8, 2.4, .14, plate, INK.iron, .045);
-    for (const [i, [letter, y]] of ([['P', .53], ['H', -.12], ['O.horn.hook', -1.06]] as [string, number][]).entries()) { const { lines, wide } = setWord([letter]); tubes(h, fit(lines, s, 1.12, -(wide - (i === 2 ? .02 : 0)) * s * .56, y), .02, .16, .108, blue, .085, plate); }
-    w.skin = iron(2); for (const y of [-.85, .85]) w.slab(-.05, .05, y - .05, y + .05, -.0, .02, INK.iron, { skip: 'b' }); w.bar([.3, 1.18, .07], [.3, 1.34, .03], .02, INK.ironDark, 3);
-    h.lamp([0, -.1, .75], blue, 2.5);
-  } else if (v === 1) {
-    const plate = '#2b2226', pink = '#e58aa0', { lines, wide } = setWord(['C', 'A.grave', ' ', 'P', 'H', 'E.circumflex']), s = .4, stretch = 2.3 / (wide * s); w.skin = weather; w.at(0, .07, 0); panel(w, 2.6, .86, .13, plate, INK.iron, .04); w.home();
-    tubes(h, fit(lines, s, stretch, -1.15, -.26), .0175, .15, .1, pink, .06, plate); h.lamp([0, 0, .7], pink, 2.5);
-  } else {
-    const [letters, wide, high, plate, ink, frame] = v === 2 ? [['H', 'O.horn.acute', 'T', ' ', 'T', 'O.acute', 'C'], 2.7, .86, mix('#2c3a3c', INK.shutterBlue, .2), mix(INK.cream, INK.straw, .3), INK.timberDark] as const // (dark: nothing pale with writing on it hangs near a clue)
-      : v === 3 ? [['S', 'U.horn.hook', 'A', ' ', 'X', 'E'], 2.7, .94, mix('#33454f', INK.shutterBlue, .3), mix(INK.cream, INK.straw, .25), INK.timber] as const
-        : [['T', 'H', 'U', 'O.circumflex.acuteBeside', 'C', ' ', 'T', 'A.circumflex', 'Y'], 3.3, .9, mix('#cfd8cf', INK.cream, .35), '#1f3f4a', INK.ironPale] as const;
-    const set = setWord(letters, v === 4 ? .22 : .26), s = v === 4 ? .43 : .42, left = v === 3 ? .62 : 0, stretch = Math.min(1.35, (wide - .34 - left) / (set.wide * s)), long = set.wide * s * stretch;
-    w.skin = weather; panel(w, wide, high, .09, plate, frame, .05); w.skin = (p, c) => { c.multiplyScalar(1 + .12 * noise3(p.x * 4, p.y * 4, v)); };
-    const lines = fit(set.lines, s, stretch, -long / 2 + left / 2, -high / 2 + .115), mark = -high / 2 + .115 + s * 1.09;
-    raised(w, lines.filter(line => line[0][1] < mark), .031, .06, .083, ink); raised(w, lines.filter(line => line[0][1] >= mark), .024, .06, .083, ink);
-    if (v === 2) {
-      // A bulb under a tin shade, on a bent pipe over the board.
-      w.skin = iron(3, .4); const pipe: P3[] = [[0, .33, .06], [0, .6, .1], [0, .74, .26], [0, .7, .44]]; for (let i = 0; i < 3; i++) w.bar(pipe[i], pipe[i + 1], .02, INK.ironDark, 4);
-      const shade: P2[] = [[.21, -.11], [.13, .0], [.05, .06], [0, .07]]; w.turned(shade, 9, INK.ironPale, 0, .64, .46); w.turned([[.045, .05], [.12, 0], [.205, -.108]].reverse() as unknown as P2[], 9, INK.cream, 0, .635, .46);
-      glow.add(new THREE.SphereGeometry(.055, 7, 5), INK.bulb, 0, .57, .46); h.lamp([0, .5, .6], '#ffc27a', 2.4);
-    } else if (v === 3) {
-      // A wheel, for those who cannot read.
-      const c: P2 = [-wide / 2 + .44, 0], ring = arc(c[0], c[1], .235, .235, 0, 360, 14); raised(w, [ring], .026, .06, .083, ink); raised(w, [0, 60, 120].map(a => arc(c[0], c[1], .23, .23, a, a + 180, 1)), .011, .06, .076, ink); raised(w, [arc(c[0], c[1], .045, .045, 0, 360, 6)], .02, .06, .086, ink);
-    } else {
-      w.skin = iron(6, .25); for (const x of [-.45, .45]) { w.bar([x, .38, .05], [x, .52, .2], .016, INK.ironDark, 3); w.bar([x, .52, .2], [x, .54, .36], .016, INK.ironDark, 3); }
-      w.at(0, .52, .36, 0, .7); glow.at(0, .52, .36, 0, .7); fluorescent(h, 0, 0, 1.24); w.home(); glow.home(); h.lamp([0, .34, .65], COLD, 2.5);
-    }
-  }
-  return h.model();
-}
+/** 0: a tube that still burns, nobody knows on what. 1: what is left of all the others: a stump in one holder, its end in splinters. */
 function tube(v: number): GroveModel {
-  const h = new Piece(new Dice(300 + v)), { solid: w } = h; w.skin = iron(v * 3 + 1, v === 1 ? .6 : .3);
-  if (v < 2) fluorescent(h, 0, 0, 1.24, v ? 0 : 1);
-  if (v === 0) h.lamp([0, -.12, .5], COLD, 2.5);
-  else if (v === 1) {
-    // What is left of it: a stump in one holder, its end in splinters.
-    w.skin = null; const g = new THREE.CylinderGeometry(.024, .024, .5, 7, 1, true), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) + [.02, .09, -.05, .05, .12, -.02, .07, .02][i % 8]); g.computeVertexNormals();
-    w.at(-.31, -.012, .1, 0, 0, Math.PI / 2 - .04).add(g, '#b9c6bf').home(); w.bar([.57, 0, .1], [.5, -.02, .1], .012, INK.brass, 3);
-  } else {
-    const pink = '#e58aa0'; w.slab(-.05, .05, -.93, .93, 0, .035, mix(INK.ironPale, INK.iron, .5), { bevel: .012, foot: .8 }); for (const y of [-.88, .88]) w.slab(-.04, .04, y - .045, y + .045, .03, .11, INK.ironDark);
-    tubes(h, [[[0, -.86], [0, -.3], [0, .3], [0, .86]]], .023, .085, .037, pink, .046, INK.iron); h.lamp([0, 0, .55], pink, 2.5);
-  }
+  const h = new Piece(new Dice(300 + v)), { solid: w } = h; w.skin = iron(v * 3 + 1, v ? .7 : .5); fluorescent(h, 0, 0, 1.24, v ? 0 : 1);
+  if (!v) { h.lamp([0, -.12, .5], COLD, 2.5); return h.model(); }
+  w.skin = null; const g = new THREE.CylinderGeometry(.024, .024, .5, 7, 1, true), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) + [.02, .09, -.05, .05, .12, -.02, .07, .02][i % 8]); g.computeVertexNormals();
+  w.at(-.31, -.012, .1, 0, 0, Math.PI / 2 - .04).add(g, '#b9c6bf').home(); w.bar([.57, 0, .1], [.5, -.02, .1], .012, INK.brass, 3);
   return h.model();
 }
 
@@ -846,129 +806,84 @@ function hurricane(w: Works, glow: Works, x: number, y: number, z: number, s = .
   const glass = new THREE.LatheGeometry([[.052, .1], [.088, .17], [.075, .23], [.05, .275]].map(([r, h]) => new THREE.Vector2(r * k, h * k)), 8), p = glass.getAttribute('position'), c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) mix('#ffe7ae', '#e0862c', clamp(Math.abs(p.getY(i) / k - .175) / .1, 0, 1)).toArray(c, i * 3); glass.setAttribute('color', new THREE.BufferAttribute(c, 3)); glow.add(glass, '#fff', x, y, z);
   for (const q of [-1, 1]) { w.bar([x + q * .115 * k, y + .05 * k, z], [x + q * .13 * k, y + .2 * k, z], .011 * k, tin, 3); w.bar([x + q * .13 * k, y + .2 * k, z], [x + q * .07 * k, y + .33 * k, z], .011 * k, tin, 3); w.bar([x + q * .1 * k, y + .28 * k, z], [x, y + .56 * k, z], .008 * k, INK.ironDark, 3); }
 }
-function streetlamp(): GroveModel {
-  const h = new Piece(new Dice(61)), { solid: w, glow } = h, post = INK.concrete;
+/** 0: the one that still burns. 1: any other: it leans, its glass is out, and something has climbed it. */
+function streetlamp(v: number): GroveModel {
+  const h = new Piece(new Dice(61)), { solid: w, glow, leaf } = h, post = INK.concrete;
   w.skin = (p, c) => { contactDark(p, c); c.multiplyScalar(1 + .16 * noise3(p.x * 9, p.y * .9, 2)); c.lerp(MOULD, .35 * smooth((noise3(p.x * 7 + 1, p.y * .55, 5) - .1) / .5)); };
   w.slab(-.23, .23, -.3, .5, -.23, .23, post, { skip: 'bd', bevel: .05 }); w.slab(-.23, .23, -.3, .5, -.23, -.1, post, { skip: 'fd' });
   for (const [a, b, r, q] of [[.4, 3.4, .155, .13], [3.4, 6.5, .13, .1]]) w.bar([0, a, 0], [0, b, 0], r * 1.12, post, 8, b > 6, q * 1.12);
   w.skin = iron(5, .55); for (const y of [5.7, 6.25]) w.round(.15, .15, .07, 8, INK.ironDark, 0, y, 0, { open: true });
   const line = new THREE.CatmullRomCurve3([[-.06, 5.72], [-.4, 6.24], [-.95, 6.55], [-1.5, 6.6], [-1.8, 6.38]].map(([x, y]) => new THREE.Vector3(x, y, 0))).getPoints(9).map(at => ({ at, radius: .044 })); w.add(sweep(line, 5, INK.ironDark)); w.bar([-.06, 6.25, 0], [-.92, 6.52, 0], .024, INK.ironDark, 3);
   w.turned([[.36, -.16], [.33, -.08], [.16, .06], [.07, .1], [.06, .2]], 10, INK.iron, -1.8, 6.24, 0); w.turned([[.06, .04], [.15, .03], [.345, -.155]].reverse() as unknown as P2[], 10, INK.cream, -1.8, 6.24, 0);
-  glow.add(new THREE.SphereGeometry(.1, 8, 6), '#dff4ee', -1.8, 6.12, 0); w.slab(-.11, .11, 1.5, 1.95, .1, .27, INK.iron, { bevel: .02 });
-  h.lamp([-1.8, 5.95, 0], '#bfe3dd', 6);
-  return h.model(p => { p.x += .006 * p.y; });
+  w.slab(-.11, .11, 1.5, 1.95, .1, .27, INK.iron, { bevel: .02 });
+  if (!v) { glow.add(new THREE.SphereGeometry(.1, 8, 6), '#dff4ee', -1.8, 6.12, 0); h.lamp([-1.8, 5.95, 0], '#bfe3dd', 6); return h.model(p => { p.x += .006 * p.y; }); }
+  w.bar([-1.8, 6.2, 0], [-1.76, 5.98, .03], .02, INK.ironDark, 3); for (const [i, [y, d]] of ([[5.6, 3.4], [4.2, 3.3], [5.9, 1.9]] as P2[]).entries()) creeper(leaf, [-.3 + .22 * i, y, .12], d, i * 4 + 2, mix(INK.leafDark, INK.leaf, .5), .23);
+  return h.model(p => { p.x -= .045 * p.y; p.z += .03 * p.y; });
 }
 const contactDark = (p: THREE.Vector3, c: THREE.Color): void => { c.lerp(DAMP, .6 * (1 - smooth(p.y / .8))).multiplyScalar(1 - .4 * (1 - smooth(p.y / .6))); };
-/** A low wooden stool, its top `high`. */
-function stool(w: Works, x: number, z: number, ry: number, high = .29, wide = .36, ink: Ink = INK.timber): void {
-  w.at(x, 0, z, ry); const h = wide / 2; w.slab(-h, h, high - .045, high, -h * .8, h * .8, ink, { skip: '', bevel: .014, tone: 1.1 });
-  for (const a of [-1, 1]) for (const b of [-1, 1]) w.bar([a * h * .95, 0, b * h * .78], [a * h * .72, high - .04, b * h * .56], .027, ink, 4);
-  for (const b of [-1, 1]) w.bar([-h * .85, high * .42, b * h * .66], [h * .85, high * .42, b * h * .66], .016, ink, 3); w.home();
+/** A slatted box such as fruit was carried in, some of it broken out; dark inside. */
+function slatted(w: Works, x: number, y: number, z: number, wide: number, high: number, deep: number, ry: number, rz = 0): void {
+  const { dice } = w, a = wide / 2, b = deep / 2; w.at(x, y, z, ry, 0, rz); w.slab(-a + .02, a - .02, .02, high * .4, -b + .02, b - .02, DARK, { skip: 'bdlr' });
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const l = high * i / 3 + .01, u = l + high * .25, t = dice.range(.7, 1.15); if (dice.next() > .14) w.slab(-a, a, l, u, s > 0 ? b - .02 : -b, s > 0 ? b : -b + .02, faded(INK.timber, .45), { skip: 'lrd', tone: t }).slab(-a, a, l, u, s > 0 ? b - .02 : -b, s > 0 ? b : -b + .02, faded(INK.timber, .45), { skip: 'lrduf', tone: t * .6 }); if (dice.next() > .14) w.slab(s > 0 ? a - .02 : -a, s > 0 ? a : -a + .02, l, u, -b, b, faded(INK.timber, .45), { skip: 'fbd', tone: t }); }
+  for (const p of [-1, 1]) for (const q of [-1, 1]) w.bar([p * (a - .03), 0, q * (b - .03)], [p * (a - .03), high, q * (b - .03)], .025, INK.timberDark, 4); w.home();
 }
-/** A wicker basket: light and dark by turns, over and under. */
-function basket(w: Works, x: number, y: number, z: number, r: number, high: number, over = false): void {
-  const n = 9, rows = 3, ink = INK.bambooDry, radius = (k: number): number => r * (.68 + .32 * Math.sin(k * 1.5));
-  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const [a, b] = [i / n * Math.PI * 2, (i + 1) / n * Math.PI * 2], [k0, k1] = [j / rows, (j + 1) / rows], p = (t: number, k: number): P3 => [x + Math.cos(t) * radius(k), y + (over ? 1 - k : k) * high, z - Math.sin(t) * radius(k)], q = [p(a, k0), p(b, k0), p(b, k1), p(a, k1)]; w.face(over ? [...q].reverse() : q, ink, (i + j) % 2 ? 1.12 : .62); }
-  const lid = Array.from({ length: n }, (_, i): P3 => { const a = i / n * Math.PI * 2; return [x + Math.cos(a) * radius(over ? 0 : 1) * .97, y + high * (over ? 1 : .9), z - Math.sin(a) * radius(over ? 0 : 1) * .97]; }); w.face(lid, over ? ink : INK.timberDark, over ? .9 : .5);
-  w.add(new THREE.TorusGeometry(radius(1), .018, 3, n), INK.bambooDark, x, y + (over ? .015 : high), z, 0, Math.PI / 2);
+/** A handcart with nothing on it: a few planks on two wheels. 0: let down on its shafts, as whoever pushed it left it. 1: thrown on its side,
+ * one wheel in the air. */
+function cart(v: number): GroveModel {
+  const h = new Piece(new Dice(77 + v)), { solid: w, leaf, dice } = h, plank = faded(INK.timber, .5), dark = INK.timberDark, HUB = .46;
+  w.skin = (p, c) => { c.multiplyScalar(1 + .2 * noise3(p.x * 1.4, p.y * 7, p.z * 6)); soil(c, MOSS, .5 * smooth((noise3(p.x * 1.9 + 4, p.y * 2, p.z * 2) - .05) / .5)); };
+  // The bed: long boards, one of them gone; two beams under it that run on as shafts to a bar.
+  for (let i = 0; i < 6; i++) if (i !== 3) w.slab(-1.02 + dice.range(-.05, .05), .96 + (i === 1 ? -.5 : dice.range(-.05, .03)), .6, .645, -.51 + i * .17, -.35 + i * .17, plank, { skip: '', cut: 2, tone: dice.range(.75, 1.15) });
+  for (const z of [-.4, .4]) { w.bar([-1.04, .56, z], [.9, .56, z], .048, dark, 4, true); w.bar([.9, .56, z], [1.88, .52, z * .88], .042, dark, 4, true, .03); } w.bar([1.8, .525, -.4], [1.8, .525, .4], .028, plank, 5, true); for (const x of [-.85, .1, .8]) w.slab(x - .05, x + .05, .545, .6, -.5, .5, dark, { skip: 'u' });
+  // Boards round it: behind, on one side, and one on the other that hangs by an end.
+  for (const [x, z] of [[-.98, -.48], [-.98, .48], [.9, -.48], [.9, .48], [0, -.48]]) w.bar([x, .56, z], [x, 1.02, z], .026, dark, 4, true); for (const y of [.7, .88]) { w.slab(-1.02, .95, y, y + .13, -.5, -.47, plank, { skip: '', cut: 2, tone: dice.range(.75, 1.1) }); w.slab(-1.03, -1.0, y, y + .13, -.5, .5, plank, { skip: 'fb', tone: dice.range(.75, 1.1) }); }
+  w.at(.9, .92, .52, 0, 0, .2).slab(-1.8, .04, -.07, .07, 0, .03, plank, { skip: '', cut: 2, tone: .9 }).home();
+  // Its wheels: wood, with a band of iron that has rusted through.
+  for (const z of [-.62, .62]) { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; if (z > 0 && i === 2) continue; w.bar([0, HUB, z], [Math.cos(a) * .41, HUB + Math.sin(a) * .41, z], .02, plank, 4, false, .026); } w.skin = iron(z, .3); w.add(new THREE.TorusGeometry(.425, .036, 4, 16), '#4a3d33', 0, HUB, z); w.skin = null; w.round(.075, .075, .17, 7, dark, 0, HUB, z, { open: false, rx: Math.PI / 2 }); } w.bar([0, HUB, -.6], [0, HUB, .6], .035, '#4a3d33', 4);
+  const model = h.model(), body = model.geometry!;
+  if (v) put(body, 0, .63, 0, 0, 1, -1.36, .06); else put(body.translate(0, -HUB, 0), 0, HUB, 0, 0, 1, 0, -.27);
+  for (const [x, z, s] of v ? [[-.8, .5, .7], [.5, .35, .8], [.1, -.55, .5]] : [[-.3, .1, .9], [.6, .5, .6], [-.9, -.4, .5]]) wild(h, x, 0, z, s); creeper(leaf, v ? [.3, 1.1, .1] : [-.7, 1.02, -.42], .9, 3, INK.leaf, .2);
+  return { geometry: body, leaf: leaf.buildLeaf() };
 }
-function hat(w: Works, x: number, y: number, z: number, rx = 0, rz = 0): void {
-  w.at(x, y, z, .4, rx, rz); w.round(.012, .225, .22, 12, mix(INK.straw, INK.cream, .55), 0, .11, 0); w.add(new THREE.RingGeometry(.0, .222, 12, 1).rotateX(Math.PI / 2), INK.strawDark, 0, .004, 0); w.round(.13, .137, .012, 12, INK.strawDark, 0, .092, 0); w.home();
-}
-/** A noodle seller's cart, left as he had to leave it: the coals are still red under the pot. */
-function cart(): GroveModel {
-  const h = new Piece(new Dice(77)), { solid: w, leaf, glow, dice } = h, ink = mix(INK.timber, INK.shutterBlue, .18), dark = INK.timberDark, pale = INK.timberPale;
-  w.skin = (p, c) => { c.multiplyScalar((1 + .16 * noise3(p.x * 3, p.y * 7, p.z * 3)) * (1 - .45 * (1 - smooth(p.y / .8)))); };
-  // The body of boards, with the mouth of the stove in its front; the counter.
-  for (const [a, b, c, d] of [[-.98, -.88, .46, .95], [-.38, .76, .46, .95], [-.88, -.38, .46, .52], [-.88, -.38, .8, .95]]) for (let i = 0, n = Math.max(1, Math.round((d - c) / .165)); i < n; i++) w.slab(a, b, lerp(c, d, i / n) + .004, lerp(c, d, (i + 1) / n) - .004, .3, .39, ink, { skip: 'blrd', bevel: .01, tone: dice.range(.82, 1.15) });
-  w.slab(-.98, .76, .46, .95, -.39, .33, dark, { skip: 'f', tone: .9 }); w.slab(-1.04, .84, .95, 1.0, -.44, .48, pale, { skip: '', bevel: .016, cut: 3 });
-  w.skin = null; w.face([[-.88, .52, .31], [-.38, .52, .31], [-.38, .8, .31], [-.88, .8, .31]], '#0f0b08'); w.slab(-.9, -.36, .5, .535, .33, .43, INK.ironDark, { skip: 'b' });
-  for (let i = 0; i < 9; i++) { const x = -.83 + i % 5 * .1 + (i > 4 ? .05 : 0), y = i > 4 ? .6 : .545, s = dice.range(.045, .07), k = dice.next(); glow.face([[x - s, y - .01, .335], [x + s, y - .015, .335], [x + s * .9, y + s * .9, .32], [x - s * .3, y + s * 1.25, .32]], [mix('#5a1a08', '#ff8a2e', k), mix('#5a1a08', '#e0561c', k), '#7a2a10', mix('#7a2a10', '#ffb04a', k)]); }
-  for (const x of [-.76, -.63, -.5]) w.bar([x, .53, .37], [x, .8, .37], .013, INK.ironDark, 3);
-  // The pot, its lid pushed aside.
-  w.skin = iron(3, .12); const tin = '#9c9f9b'; w.turned([[.2, -.1], [.27, 0], [.285, .3], [.31, .315], [.31, .345], [.27, .345], [.25, .3], [0, .29]], 12, tin, -.62, 1.0, .02); w.at(-.55, 1.375, .03, 0, .1, -.16).turned([[.29, -.012], [.28, .02], [.05, .075], [.03, .11], [.05, .13], [0, .14]], 12, tin).home();
-  for (const s of [-1, 1]) { w.bar([-.62 + s * .28, 1.24, .02], [-.62 + s * .36, 1.27, .02], .018, INK.ironDark, 3); w.bar([-.62 + s * .36, 1.27, .02], [-.62 + s * .36, 1.2, .02], .018, INK.ironDark, 3); }
-  // The glass box: a frame, bowls, a net of noodles; the back is board.
-  w.skin = null; const [a, b, y0, y1, z0, z1] = [-.2, .74, 1.0, 1.46, -.3, .3]; w.slab(a, b, y0, y1, z0, z0 + .04, mix(INK.glass, dark, .4), { skip: 'lrud' });
-  for (const x of [a, b]) { for (const z of [z0, z1]) w.bar([x, y0, z], [x, y1, z], .026, pale, 4); w.bar([x, y1, z0], [x, y1, z1], .026, pale, 4); } for (const z of [z0, z1]) for (const y of [y1, z > 0 ? y0 + .02 : y0]) w.bar([a, y, z], [b, y, z], .026, pale, 4); w.bar([.27, y0, z1], [.27, y1, z1], .018, pale, 4);
-  w.slab(a + .03, b - .03, 1.225, 1.245, -.26, .22, '#7e8f92', { skip: 'blr' }); for (const [x, n] of [[-.06, 3], [.14, 4], [.42, 2]]) for (let i = 0; i < n; i++) w.round(.075, .042, .05, 7, i % 2 ? '#d9d6c6' : '#b9c4c6', x, 1.27 + i * .034, .08);
-  for (const x of [.36, .52, .64]) w.round(.055, .035, .11, 6, mix(INK.straw, INK.cream, .5), x, 1.09, .12); w.round(.09, .05, .08, 7, INK.leafDark, .0, 1.06, .1);
-  // Its roof on four sticks, a scalloped cloth round the edge.
-  w.skin = wood(6); for (const [x, z] of [[-.96, -.4], [-.96, .42], [.76, -.4], [.76, .42]]) w.bar([x, .95, z], [x, 1.8, z], .024, dark, 4);
-  corrugated(w, -1.12, .92, [.64, 1.74], [-.56, 1.9], INK.ironPale, 5, { sheets: 2, pitch: .17, sag: .008 }); w.bar([-1.08, 1.72, .56], [.88, 1.72, .56], .024, dark, 4);
-  const n = 9; for (let i = 0; i < n; i++) { const x0 = -1.08 + 1.96 * i / n, x1 = x0 + 1.96 / n, m = (x0 + x1) / 2, cloth = i % 2 ? mix(INK.cloth, INK.clothShade, .4) : mix(INK.shutterBlue, INK.clothShade, .35); leaf.face([[x0, 1.73, .6], [x0, 1.6, .62], [m, 1.53, .63], [x1, 1.6, .62], [x1, 1.73, .6]], cloth, [.8, 1, 1.1, 1, .8], [0, .02, .03, .02, 0]); }
-  // Two spoked wheels, the shafts, the leg it stands on.
-  for (const z of [-.47, .5]) { w.skin = null; w.add(new THREE.TorusGeometry(.36, .032, 4, 14), INK.rubber, -.12, .39, z); w.round(.055, .055, .12, 6, INK.iron, -.12, .39, z, { open: false, rx: Math.PI / 2 }); for (let i = 0; i < 8; i++) { const t = i / 8 * Math.PI * 2; w.bar([-.12, .39, z], [-.12 + Math.cos(t) * .35, .39 + Math.sin(t) * .35, z], .011, INK.ironPale, 3); } }
-  w.bar([-.12, .39, -.5], [-.12, .39, .55], .025, INK.ironDark, 4); w.skin = wood(1);
-  for (const z of [-.33, .35]) { w.bar([.7, .72, z], [1.32, .84, z], .03, pale, 4, true); w.bar([.62, .5, z], [.68, .0, z * 1.05], .03, dark, 4); } w.bar([1.3, .835, -.33], [1.3, .835, .35], .024, pale, 4);
-  // The lantern on its hook, a ladle, two stools.
-  w.skin = null; w.bar([-1.04, 1.74, .5], [-1.04, 1.76, .78], .014, INK.ironDark, 3); w.bar([-1.04, 1.76, .78], [-1.04, 1.68, .78], .012, INK.ironDark, 3); hurricane(w, glow, -1.04, 1.1, .78, .43);
-  w.bar([.84, 1.5, .5], [.84, 1.15, .52], .011, INK.ironPale, 3); w.round(.05, .03, .05, 6, INK.ironPale, .84, 1.12, .52, { open: false });
-  w.skin = wood(9); stool(w, -.42, 1.02, .3); stool(w, .42, 1.12, -.5); w.skin = null; w.round(.085, .045, .06, 8, '#d9d6c6', .44, .325, 1.1, { open: true }); w.round(.075, .07, .01, 8, '#6d5a3c', .44, .335, 1.1, { open: false });
-  h.lamp([-1.04, 1.25, 1.0], LAMPLIGHT, 3); h.lamp([-.63, .62, .75], INK.ember, .8, 9);
-  return h.model();
-}
-/** Stalls shut for the night: goods under a tied-down sheet, mats, baskets one on the other. */
+/** Stalls that were shut one evening and never opened: a sheet tied down over whatever lies there, another in rags over it. */
 function stall(v: number): GroveModel {
-  const h = new Piece(new Dice(400 + v)), { solid: w, leaf } = h, W = v ? 1.35 : 1.6, sheet = v ? INK.canvasDark : mix(INK.canvas, INK.plasterBlue, .25);
+  const h = new Piece(new Dice(400 + v)), { solid: w, leaf, dice } = h, W = v ? 1.35 : 1.6, sheet = faded(v ? INK.canvasDark : INK.canvas, .5);
   const lump = (x: number): number => .3 + .2 * noise3(x * 1.4, 3 + v * 5) + .16 * noise3(x * 3.1, 9);
-  w.skin = wood(v * 4 + 2); for (const x of [-W + .2, 0, W - .2]) for (const z of [-.5, .42]) w.bar([x, 0, z], [x + (x ? -Math.sign(x) * .06 : 0), .68, z * .9], .042, INK.timberDark, 4); w.slab(-W, W, .66, .74, -.62, .58, INK.timber, { skip: '', cut: 2 }); w.bar([-W + .2, .3, .4], [W - .2, .3, .4], .03, INK.timberDark, 4);
+  w.skin = wood(v * 4 + 2); for (const x of [-W + .2, 0, W - .2]) for (const z of [-.5, .42]) w.bar([x, 0, z], [x + (x ? -Math.sign(x) * .06 : 0), .68, z * .9], .042, INK.timberDark, 4); w.slab(-W, W, .66, .74, -.62, .58, faded(INK.timber, .4), { skip: '', cut: 2 }); w.bar([-W + .2, .3, .4], [W - .2, .3, .4], .03, INK.timberDark, 4);
   // The sheet: up over what lies there, and down in folds before the table.
-  w.skin = (p, c) => { c.multiplyScalar(1 + .22 * noise3(p.x * 1.3, p.y * 2, p.z * 2 + v)); c.lerp(MOULD, .35 * smooth((noise3(p.x * 2 + 5, p.z * 3, p.y) - .1) / .5)); };
-  const over = (u: number, k: number): P3 => { const x = lerp(-W - .06, W + .06, u), end = Math.min(1, Math.min(u, 1 - u) * 6), fold = .055 * Math.sin(x * 9 + v) + .03 * Math.sin(x * 17); if (k < .4) { const t = k / .4; return [x, lerp(.3 + .06 * Math.sin(x * 4), .76, t), .64 + fold * (1 - t) + .02]; } const t = (k - .4) / .6; return [x, .76 + lump(x) * end * Math.sin(Math.PI * Math.min(1, t * .92 + .08)) * (1.35 - .3 * t), lerp(.64, -.64, t)]; };
+  w.skin = (p, c) => { c.multiplyScalar(1 + .22 * noise3(p.x * 1.3, p.y * 2, p.z * 2 + v)); soil(c, MOULD, .6 * smooth((noise3(p.x * 2 + 5, p.z * 3, p.y) + .1) / .5)); };
+  const over = (u: number, k: number): P3 => { const x = lerp(-W - .06, W + .06, u), end = Math.min(1, Math.min(u, 1 - u) * 6), fold = .055 * Math.sin(x * 9 + v) + .03 * Math.sin(x * 17), rag = .2 * Math.max(0, noise3(x * 2.3, v + 2)); if (k < .4) { const t = k / .4; return [x, lerp(.3 + rag + .06 * Math.sin(x * 4), .76, t), .64 + fold * (1 - t) + .02]; } const t = (k - .4) / .6; return [x, .76 + lump(x) * end * Math.sin(Math.PI * Math.min(1, t * .92 + .08)) * (1.35 - .3 * t), lerp(.64, -.64, t)]; };
   w.surface(12, 6, over, sheet, { round: false, tone: (u, k) => k < .1 ? .7 : 1 + .12 * Math.sin(u * 40) }); for (const s of [0, 1]) for (let i = 0; i < 3; i++) { const p = over(s, .4 + i * .2), q = over(s, .6 + i * .2); w.face(s ? [[p[0], .4, p[2]], [q[0], .4, q[2]], q, p] : [[q[0], .4, q[2]], [p[0], .4, p[2]], p, q], sheet, .8); }
   w.skin = null; for (const u of [.2, .5, .79]) for (let i = 1; i < 6; i++) { const [p, q] = [over(u, i / 6), over(u + .01, (i + 1) / 6)]; w.bar([p[0], p[1] + .02, p[2] + .02], [q[0], q[1] + .02, q[2] + .01], .018, INK.rope, 3); }
   w.skin = wood(v + 5);
   if (!v) {
-    // Four bamboo poles and a sheet of matting over it, let down at one end.
-    const pole = [[-W - .1, .85, 2.0], [W + .1, .9, 2.12], [-W - .1, -.75, 2.45], [W + .1, -.75, 2.5]]; for (const [x, z, y] of pole) w.bar([x, -.2, z], [x * .99, y + .08, z], .04, INK.bambooDry, 5, true, .033);
-    w.bar([-W - .35, 2.02, .87], [W + .35, 2.14, .92], .03, INK.bambooDry, 4, true); w.bar([-W - .3, 2.47, -.75], [W + .3, 2.52, -.75], .03, INK.bambooDry, 4, true);
-    const mat = INK.thatch, roof = (u: number, k: number): P3 => [lerp(-W - .4, W + .4, u), lerp(2.06, 2.55, k) + .1 * u * (1 - k) - .13 * Math.sin(Math.PI * k) - .05 * Math.sin(u * Math.PI * 3) ** 2, lerp(1.22, -.85, k)]; leaf.surface(8, 4, roof, mat, { tone: (u, k) => (Math.round(u * 8) + Math.round(k * 4)) % 2 ? 1.12 : .72, stir: (_u, k) => .03 * (1 - k) });
-    leaf.surface(3, 3, (u, k) => [-W - .16 - .04 * Math.sin(k * 6), lerp(.95, 2.2, k), lerp(-.7, .8, u) - .1 * (1 - k)], mat, { tone: (u, k) => (Math.round(u * 3) + Math.round(k * 3)) % 2 ? 1.05 : .7, stir: (_u, k) => .05 * (1 - k) });
-    basket(w, 1.95, 0, .5, .34, .3); basket(w, 1.98, .24, .48, .33, .3, true); hat(w, 1.95, .56, .5, .1, -.12); basket(w, -1.2, 0, 1.0, .3, .26, true);
+    // Four poles, one of them broken, and what is left of an awning: it hangs in strips from the bar behind.
+    const pole: P3[] = [[-W - .1, .85, 2.0], [W + .1, .9, 1.3], [-W - .1, -.75, 2.45], [W + .1, -.75, 2.5]]; for (const [x, z, y] of pole) w.bar([x, -.2, z], [x * .99, y + .08, z], .042, faded(INK.timber, .4), 5, true, .036);
+    w.bar([-W - .35, 2.04, .87], [W + .25, 1.32, 1.02], .032, faded(INK.timber, .4), 4, true); w.bar([-W - .3, 2.47, -.75], [W + .3, 2.52, -.75], .032, faded(INK.timber, .4), 4, true);
+    const n = 9; for (let i = 0; i < n; i++) { if (i === 4 || i === 7) continue; const long = [1, 1, .8, .35, 0, .5, .3, 0, .6][i], free = long < .75; leaf.surface(1, 4, (u, k) => { const x = lerp(-W - .35, W + .35, (i + u * .97) / n), q = k * long, y0 = lerp(2.5, lerp(2.06, 1.36, (i + u) / n), q); return free ? [x + .05 * Math.sin(k * 5 + i), 2.5 - 1.7 * q - (u ? .16 * k : 0), -.75 + .3 * Math.sin(k * 2.4) * long + .06 * Math.sin(k * 8 + i)] : [x, y0 - .22 * Math.sin(Math.PI * k), lerp(-.78, 1.0, q)]; }, mix(sheet, i % 2 ? INK.canvasDark : INK.clothShade, .3), { tone: (_u, k) => .75 + .3 * k + .2 * noise3(i * 1.7, k * 4), stir: (_u, k) => (free ? .13 : .05) * k }); }
+    slatted(w, 2.0, 0, .45, .62, .36, .44, .3); slatted(w, 1.98, .36, .42, .58, .34, .42, -.2, .05); slatted(w, -1.25, 0, 1.05, .6, .34, .42, .7);
   } else {
-    // A market woman's great umbrella, folded and roped, in its stone; baskets in a heap; a carrying pole.
-    w.slab(1.45, 1.95, 0, .3, -.05, .45, INK.stone, { skip: 'd', bevel: .05 }); w.slab(1.45, 1.95, 0, .3, -.05, 0, INK.stone, { skip: 'fd' }); w.bar([1.7, .25, .2], [1.78, 2.95, .14], .036, INK.bambooDry, 5, true);
-    w.skin = null; const folds = 10, r = [.1, .24, .17, .2, .06], y = [2.78, 1.95, 1.62, 1.35, 1.1]; for (let j = 0; j < 4; j++) for (let i = 0; i < folds; i++) { const at = (q: number, k: number): P3 => { const a = q / folds * Math.PI * 2, d = r[k] * (q % 2 ? 1 : .6); return [1.7 + (y[k] - .25) * .03 + Math.cos(a) * d, y[k] - (k === 4 && q % 2 ? .12 : 0), .2 - (y[k] - .25) * .022 - Math.sin(a) * d]; }; w.face([at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)], j % 2 ? mix(INK.cloth, INK.clothShade, .5) : mix(INK.plasterBlue, INK.shutterBlue, .4), (i % 2 ? 1.08 : .8) * (j === 3 ? .8 : 1)); } w.add(new THREE.TorusGeometry(.17, .02, 3, 8), INK.rope, 1.745, 1.62, .17, 0, Math.PI / 2);
-    w.skin = wood(4); for (const [x, y, z, q, over] of [[-1.75, 0, .35, .36, false], [-1.72, .25, .36, .35, false], [-1.78, .5, .33, .35, true], [-1.05, 0, .98, .31, true]] as [number, number, number, number, boolean][]) basket(w, x, y, z, q, .3, over); w.bar([-2.15, .02, .75], [-1.45, 1.62, -.5], .03, INK.bambooDry, 4, true);
-    { const [x, y, z] = over(.68, .78); hat(w, x, y - .02, z + .05, .32, .1); }
+    // A big parasol, folded and roped and left in its stone; boxes in a heap.
+    w.slab(1.45, 1.95, 0, .3, -.05, .45, INK.stone, { skip: 'd', bevel: .05 }); w.slab(1.45, 1.95, 0, .3, -.05, 0, INK.stone, { skip: 'fd' }); w.bar([1.7, .25, .2], [1.78, 2.95, .14], .036, faded(INK.timber, .4), 5, true);
+    w.skin = (p, c) => { soil(c, MOULD, .55 * smooth((noise3(p.x * 6, p.y * 1.6, p.z * 6) + .3) / .7)); }; const folds = 10, r = [.1, .24, .17, .2, .06], y = [2.78, 1.95, 1.62, 1.35, 1.1]; for (let j = 0; j < 4; j++) for (let i = 0; i < folds; i++) { if (j === 1 && i > 6) continue; const at = (q: number, k: number): P3 => { const a = q / folds * Math.PI * 2, d = r[k] * (q % 2 ? 1 : .6); return [1.7 + (y[k] - .25) * .03 + Math.cos(a) * d, y[k] - (k === 4 && q % 2 ? .12 : 0), .2 - (y[k] - .25) * .022 - Math.sin(a) * d]; }; w.face([at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)], faded(j % 2 ? INK.clothShade : INK.plasterBlue, .6), (i % 2 ? 1.08 : .8) * (j === 3 ? .8 : 1)); } w.skin = null; w.add(new THREE.TorusGeometry(.17, .02, 3, 8), INK.rope, 1.745, 1.62, .17, 0, Math.PI / 2);
+    w.skin = wood(4); slatted(w, -1.78, 0, .3, .62, .36, .44, .2); slatted(w, -1.72, .36, .3, .6, .34, .42, -.3, -.04); slatted(w, -1.0, 0, 1.02, .6, .34, .42, 1.0);
   }
+  for (let i = 0; i < 3; i++) wild(h, dice.range(-1.5, 1.5), 0, dice.range(.75, 1), dice.range(.3, .55));
   return h.model();
 }
 function awning(v: number): GroveModel {
-  const h = new Piece(new Dice(500 + v)), { solid: w, leaf } = h; w.skin = wood(v * 3 + 1); const pole = v ? INK.timber : INK.bambooDry, front = v ? 2.2 : 2.12, z = 1.92;
+  const h = new Piece(new Dice(500 + v)), { solid: w, leaf } = h; w.skin = wood(v * 3 + 1); const pole = faded(INK.timber, .4), front = v ? 2.2 : 2.12, z = 1.92;
   for (const x of [-1.8, 1.8]) { w.bar([x, -.3, z - .04], [x * .985, front + .03, z - .06], .05, pole, 5, true, .042); w.bar([x * .985, front - .55, z - .06], [x * .74, front - .02, z - .06], .028, pole, 3); } w.bar([-2.02, front - .01, z - .06], [2.02, front - .03, z - .06], .038, pole, 4, true); w.slab(-2, 2, 2.6, 2.7, 0, .07, INK.timberDark, { skip: 'b' });
-  if (v) corrugated(w, -2.03, 1.98, [z + .13, front + .03], [0, 2.74], INK.iron, 3, { sheets: 4, pitch: .2, sag: .025 });
+  if (v) corrugated(w, -2.03, .98, [z + .13, front + .03], [0, 2.74], INK.iron, 3, { sheets: 3, pitch: .2, sag: .025 });
   else {
-    const a = mix(INK.canvas, INK.cloth, .35), b = mix(INK.shutterBlue, INK.canvas, .4), n = 10;
-    for (let i = 0; i < n; i++) leaf.surface(1, 4, (u, k) => { const x = lerp(-2, 2, (i + u) / n), dip = .16 * Math.sin(Math.PI * k) * (.6 + .4 * Math.cos(x * Math.PI / 1.0)) + .03 * noise3(x * 2, k * 3); return [x, lerp(front + .02, 2.72, k) - dip, lerp(z, 0, k)]; }, i % 2 ? b : a, { tone: (_u, k) => .8 + .3 * k + .14 * noise3(i * 1.7, k * 4), stir: (_u, k) => .05 * Math.sin(Math.PI * k) });
-    for (let i = 0; i < n; i++) { const x0 = lerp(-2, 2, i / n), x1 = x0 + .4, m = x0 + .2; if (i !== 6) leaf.face([[x0, front + .02, z], [x0, front - .16, z + .03], [m, front - .26, z + .04], [x1, front - .16, z + .03], [x1, front + .02, z]], i % 2 ? b : a, [.85, 1, 1.1, 1, .85], [0, .03, .045, .03, 0]); }
+    const a = faded(INK.canvas, .5), b = faded(INK.shutterBlue, .55), n = 10;
+    // (three strips have torn off the bar in front, and hang from the wall)
+    for (let i = 0; i < n; i++) leaf.surface(1, 4, (u, k) => { const x = lerp(-2, 2, (i + u) / n), off = i === 3 || i === 6 || i === 7; if (off) { const q = 1 - k; return [x + .06 * Math.sin(q * 5 + i), 2.72 - q * (1.5 + .3 * (i % 2) + .2 * u), .06 + .3 * Math.sin(q * 2.2) + .05 * Math.sin(q * 9)]; } const dip = .16 * Math.sin(Math.PI * k) * (.6 + .4 * Math.cos(x * Math.PI / 1.0)) + .03 * noise3(x * 2, k * 3); return [x, lerp(front + .02, 2.72, k) - dip, lerp(z, 0, k)]; }, i % 2 ? b : a, { tone: (_u, k) => .8 + .3 * k + .14 * noise3(i * 1.7, k * 4), stir: (_u, k) => .05 * Math.sin(Math.PI * k) });
+    for (let i = 0; i < n; i++) { const x0 = lerp(-2, 2, i / n), x1 = x0 + .4, m = x0 + .2; if (i !== 3 && i !== 6 && i !== 7) leaf.face([[x0, front + .02, z], [x0, front - .16, z + .03], [m, front - .26, z + .04], [x1, front - .16, z + .03], [x1, front + .02, z]], i % 2 ? b : a, [.85, 1, 1.1, 1, .85], [0, .03, .045, .03, 0]); }
   }
   return h.model();
 }
-/** A line between two walls with a family's washing on it: shirts, a pair of trousers, a sheet, a child's things. */
-function washing(): GroveModel {
-  const h = new Piece(new Dice(600)), { solid: w, leaf } = h, on = (x: number): number => -.17 * (1 - (x / 2.5) ** 2);
-  for (let i = 0; i < 6; i++) { const a = -2.5 + i * 5 / 6, b = a + 5 / 6; w.bar([a, on(a), 0], [b, on(b), 0], .014, INK.rope, 3); }
-  const pale = mix('#34465a', INK.clothShade, .22), cloth = (x0: number, x1: number, long: number, ink: Ink, nx: number, ny: number, seed: number, wide: (k: number, u: number) => number = () => 1): void => {
-    const c = (x0 + x1) / 2; leaf.surface(nx, ny, (u, v) => { const k = 1 - v, x = c + (lerp(x0, x1, u) - c) * wide(k, u); return [x, on(x) + .015 - long * k - .03 * Math.sin(u * Math.PI) * (1 - k), .07 * Math.sin(u * 9 + seed) * k + .14 * k * k + .03 * Math.sin(k * 7 + seed)]; }, ink, { tone: (u, v) => 1 + .14 * Math.sin(u * 9 + seed + .8) - .12 * (1 - v), stir: (_u, v) => .1 * (1 - v) });
-    for (const x of [x0 + .06, x1 - .06]) w.slab(x - .014, x + .014, on(x) - .05, on(x) + .05, -.02, .02, INK.timberPale, { skip: 'blrud' });
-  };
-  cloth(-2.2, -1.5, 1.05, mix('#4a3a34', pale, .3), 4, 3, 1); cloth(1.45, 2.1, .8, mix('#26323e', INK.plasterBlue, .2), 4, 2, 5);
-  const shirt = (c: number, s: number, ink: Ink, seed: number): void => { cloth(c - .27 * s, c + .27 * s, .78 * s, ink, 4, 3, seed, k => 1 + .12 * k); for (const q of [-1, 1]) { const y = on(c), at = (dx: number, dy: number, z: number): P3 => [c + q * dx * s, y - dy * s, z]; const arm = [at(.26, .0, 0), at(.27, .2, .02), at(.44, .5, .07), at(.56, .42, .08)]; leaf.face(q > 0 ? arm : [...arm].reverse(), ink, q > 0 ? [1, .8, 1, 1.1] : [1.1, 1, .8, 1], q > 0 ? [0, .02, .08, .08] : [.08, .08, .02, 0]); } };
-  shirt(-.72, 1, mix(pale, INK.plasterGreen, .45), 2); shirt(.98, .72, mix(INK.straw, pale, .5), 4);
-  for (const q of [-1, 1]) cloth(.18 + q * .13 - .125, .18 + q * .13 + .125, 1.02, '#34383c', 2, 3, 3 + q, k => 1.05 - .15 * k); cloth(.04, .32, .3, '#34383c', 2, 1, 3);
-  return h.model();
-}
-function stools(): GroveModel {
-  const h = new Piece(new Dice(700)), { solid: w } = h; w.skin = (p, c) => { c.multiplyScalar((1 + .18 * noise3(p.x * 4, p.y * 6, p.z * 4)) * (1 - .4 * (1 - smooth(p.y / .3)))); };
-  w.at(0, 0, 0, .12); for (let i = 0; i < 4; i++) w.slab(-.44, .44, .44, .49, -.3 + i * .15 + .005, -.3 + (i + 1) * .15 - .005, INK.timber, { skip: 'd', tone: [1, 1.15, .85, 1.05][i] }); for (const a of [-1, 1]) for (const b of [-1, 1]) w.bar([a * .4, 0, b * .26], [a * .37, .45, b * .24], .032, INK.timberDark, 4); for (const b of [-1, 1]) w.slab(-.38, .38, .36, .43, b * .24 - .015, b * .24 + .015, INK.timberDark, { skip: 'u' }); w.home();
-  stool(w, -.78, .25, .5); stool(w, .76, .34, -.35); stool(w, .1, -.72, .15);
-  w.skin = null; const china = '#c9cfc9'; w.turned([[.05, 0], [.095, .05], [.085, .12], [.04, .15], [.018, .185], [0, .19]], 8, china, -.12, .49, .02); w.bar([-.04, .55, .03], [.06, .62, .06], .018, china, 3); w.bar([-.2, .6, .01], [-.24, .54, 0], .012, china, 3);
-  for (const [x, z] of [[.14, .12], [.24, -.08]]) w.round(.034, .026, .07, 6, '#8fa6a6', x, .525, z);
-  return h.model();
-}
-/** A piece of pavement and its kerb: long slabs in bond, a few lifted by roots, one broken. No two alike, no hole, no pattern:
+/** A piece of pavement and its kerb: long slabs in bond, a few lifted by roots, one broken, grass in the joints. No two alike, no hole, no pattern:
  * nothing in it may be taken for a field one steps on. */
 function kerb(): GroveModel {
   const h = new Piece(new Dice(800)), { solid: w, leaf, dice } = h;
@@ -985,24 +900,21 @@ function kerb(): GroveModel {
       piece.forEach(([a, b], k) => { const [c, d] = piece[(k + 1) % piece.length]; w.face([[a, -.05, b], [c, -.05, d], [c, top, d], [a, top, b]], INK.concrete, tone * .6); });
     }
   }
-  w.home(); for (const [x, z] of [[.42, -.62], [-1.06, -.9]]) blade(leaf, [x, .1, z], [dice.range(-.7, .7), 1, dice.range(-.5, .7)], dice.range(.25, .42), .03, .12, INK.leaf, .03, 1);
+  w.home(); for (const [x, z] of [[.42, -.62], [.47, -.7], [-1.06, -.9], [-1.0, -.98], [1.6, -1.1], [-.02, -1.9], [.06, -1.96], [-1.7, -.2]]) blade(leaf, [x, .1, z], [dice.range(-.7, .7), 1, dice.range(-.5, .7)], dice.range(.25, .5), .035, .14, x > -1 ? INK.leaf : INK.leafDry, .03, 1);
   return h.model();
 }
 
-/** Where a word goes on a front (`groveword`, its back to the wall): front 0 has a blank board for one over each door, its
- * middle at x -2.1 or 2.1, y 3.42, z .08; on front 1 it stands on the edge of the canopy (x -2.4, y 4.42, z 1.1). */
 const pick = (list: readonly (() => GroveModel)[]) => (v: number): GroveModel => list[((v % list.length) + list.length) % list.length]();
 const count = (n: number, make: (v: number) => GroveModel) => (v: number): GroveModel => make(((v % n) + n) % n);
 export const GROVE_TOWN: Record<string, GroveModelSpec> = {
-  grovefront: { label: 'Pair of shop fronts', variants: 4, size: [8.7, 11.2, 4.4], build: pick([plasterPair, modernPair, timberPair, ruinPair]) },
-  grovevilla: { label: "Front of a planter's villa", variants: 1, size: [14.3, 8.4, 2.4], build: villa },
-  groveword: { label: 'Shop board with a word', variants: 5, size: [.8, 2.5, .2], build: count(5, word) },
-  grovetube: { label: 'Bare light tube', variants: 3, size: [1.3, .13, .13], build: count(3, tube) },
-  grovestreetlamp: { label: 'Street lamp', variants: 1, size: [2.4, 6.9, .7], build: streetlamp },
-  grovecart: { label: "Noodle seller's cart", variants: 1, size: [2.5, 1.9, 1.9], build: cart },
+  grovefront: { label: 'Pair of shop fronts, left to the damp', variants: 4, size: [8.7, 11.2, 4.4], build: pick([plasterPair, modernPair, timberPair, ruinPair]) },
+  grovevilla: { label: 'Front of a big house without its roof', variants: 1, size: [14.3, 8.4, 2.4], build: villa },
+  grovehall: { label: 'Old hall with a stopped clock', variants: 1, size: [13.8, 9, 7.2], build: hall },
+  grovegate: { label: 'Old gateway, half a gate in it', variants: 1, size: [9.4, 4.3, 2.4], build: gateway },
+  grovetube: { label: 'Light tube (burning, broken)', variants: 2, size: [1.3, .13, .13], build: count(2, tube) },
+  grovestreetlamp: { label: 'Street lamp (burning, dead)', variants: 2, size: [2.4, 6.9, .7], build: count(2, streetlamp) },
+  grovecart: { label: 'Empty handcart (standing, thrown over)', variants: 2, size: [3, 1.2, 1.4], build: count(2, cart) },
   grovestall: { label: 'Market stall, closed', variants: 2, size: [4.3, 2.8, 2.2], build: count(2, stall) },
-  groveawning: { label: 'Awning on two poles', variants: 2, size: [4.1, 3, 2.1], build: count(2, awning) },
-  grovewashing: { label: 'Washing on a line', variants: 1, size: [5, 1.4, .3], build: washing },
-  grovestools: { label: 'Low table and stools', variants: 1, size: [2, .7, 1.4], build: stools },
+  groveawning: { label: 'Torn awning on two poles', variants: 2, size: [4.1, 3, 2.1], build: count(2, awning) },
   grovekerb: { label: 'Pavement and kerb', variants: 1, size: [4, .26, 2.85], build: kerb, castShadow: false },
 };

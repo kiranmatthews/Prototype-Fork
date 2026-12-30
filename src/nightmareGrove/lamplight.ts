@@ -22,7 +22,8 @@ export interface Lamp {
 }
 export const LAMP_DECAY = 1.6, LAMP_REACH = 21;
 
-/** The field: across from LEFT to RIGHT, a metre to a cell, and as many layers as this, each `lift` metres over the floor. */
+/** The field: a metre to a cell across, from LEFT of the middle of the road, wherever that lies, and as many layers as this, each `lift`
+ * metres over the floor. */
 const LEFT = -30, COLUMNS = 68, LAYERS = 6;
 const lift = (layer: number): number => .35 * layer * layer + 1.05 * layer;
 /** No nearer than this to a flame: a cell is a metre wide. */
@@ -40,7 +41,7 @@ export class GroveLight {
   readonly lamps: Lamp[] = [];
   readonly uniforms = {
     uGroveLight: { value: blank() as THREE.Texture }, uGroveWay: { value: blank() as THREE.Texture },
-    /** Where the field begins (x, s) and its cells across and along. */
+    /** Where the field begins (metres from the middle of the road, s) and its cells across and along. */
     uGrovePlan: { value: new THREE.Vector4(LEFT, 0, COLUMNS, 1) },
     uGroveTime: { value: 0 },
     /** Light from nowhere, for whoever looks the course over in the editor. */
@@ -53,7 +54,8 @@ export class GroveLight {
     uGroveGlint: { value: Array.from({ length: GLINTS }, () => new THREE.Vector4()) },
     uGroveGlintTint: { value: Array.from({ length: GLINTS }, () => new THREE.Color()) },
   };
-  private readonly floor: [number, number][] = [];
+  /** Along the middle of the course: station, height of the floor, and how far to the right of x = 0 that middle lies. */
+  private readonly floor: [number, number, number][] = [];
   private readonly flashes: { age: number; long: number; power: number }[] = Array.from({ length: FLASHES }, () => ({ age: 9, long: 1, power: 0 }));
   private then = 0;
   private baked = 0;
@@ -67,17 +69,22 @@ export class GroveLight {
     this.lamps.push(lamp);
     return lamp;
   }
-  /** The height of the floor along the middle of the course, from the corners of its ground. */
+  /** The middle of the course and the height of its floor, from the corners of its ground: that is laid in rows across, and the corner
+   * in the middle of a row lies in the middle of the road. */
   ground(vertices: ArrayLike<number>, x: number, y: number, z: number): void {
-    for (let i = 0; i < vertices.length; i += 3) if (Math.abs(vertices[i] + x) < .01) this.floor.push([-(vertices[i + 2] + z), vertices[i + 1] + y]);
+    for (let from = 0, i = 3; i <= vertices.length; i += 3) if (i === vertices.length || Math.abs(vertices[i + 2] - vertices[from + 2]) > 1e-4) {
+      const m = from + 3 * ((i - from) / 3 - 1 >> 1); this.floor.push([-(vertices[m + 2] + z), vertices[m + 1] + y, vertices[m] + x]); from = i;
+    }
     this.floor.sort((a, b) => a[0] - b[0]);
   }
-  floorAt(s: number): number {
+  private along(s: number, what: 1 | 2): number {
     const { floor } = this; if (!floor.length) return 0;
     let low = 0, high = floor.length - 1; while (high - low > 1) { const mid = low + high >> 1; if (floor[mid][0] <= s) low = mid; else high = mid; }
     const [a, b] = [floor[low], floor[high]], k = b[0] > a[0] ? THREE.MathUtils.clamp((s - a[0]) / (b[0] - a[0]), 0, 1) : 0;
-    return a[1] + (b[1] - a[1]) * k;
+    return a[what] + (b[what] - a[what]) * k;
   }
+  floorAt(s: number): number { return this.along(s, 1); }
+  middleAt(s: number): number { return this.along(s, 2); }
   /** The light that falls on a flat piece of the ground at a place, all lamps together, moving ones left out: what a test asks. */
   falling(p: THREE.Vector3, normal = UP): number {
     let sum = 0;
@@ -91,25 +98,25 @@ export class GroveLight {
     if (!this.lamps.length) return;
     let from = Infinity, to = -Infinity; for (const { at, reach } of this.lamps) { from = Math.min(from, -at.z - reach); to = Math.max(to, -at.z + reach); }
     const start = Math.floor(from), rows = Math.min(4096, Math.ceil(to - start) + 1), wide = COLUMNS * LAYERS, light = new Float32Array(wide * rows * 4), way = new Float32Array(wide * rows * 4);
-    const floors = Float32Array.from({ length: rows }, (_, row) => this.floorAt(start + row));
-    const of = `${start} ${rows} ${this.lamps.map(({ at, colour, power, reach }) => [at.x, at.y, at.z, colour.r, colour.g, colour.b, power, reach].map(v => v.toFixed(3)).join()).join(' ')} ${floors.join()}`, last = GroveLight.last;
+    const floors = Float32Array.from({ length: rows }, (_, row) => this.floorAt(start + row)), middles = Float32Array.from({ length: rows }, (_, row) => this.middleAt(start + row));
+    const of = `${start} ${rows} ${this.lamps.map(({ at, colour, power, reach }) => [at.x, at.y, at.z, colour.r, colour.g, colour.b, power, reach].map(v => v.toFixed(3)).join()).join(' ')} ${floors.join()} ${middles.join()}`, last = GroveLight.last;
     if (last?.of === of) { this.free(); this.uniforms.uGroveLight.value = last.light.clone(); this.uniforms.uGroveWay.value = last.way.clone(); this.uniforms.uGrovePlan.value.copy(last.plan); return; }
     for (const { at, colour, power, reach } of this.lamps) {
-      const s0 = Math.max(0, Math.ceil(-at.z - reach - start)), s1 = Math.min(rows - 1, Math.floor(-at.z + reach - start)), x0 = Math.max(0, Math.ceil(at.x - reach - LEFT)), x1 = Math.min(COLUMNS - 1, Math.floor(at.x + reach - LEFT)), bright = brightness(colour);
-      for (let row = s0; row <= s1; row++) for (let layer = 0; layer < LAYERS; layer++) {
+      const s0 = Math.max(0, Math.ceil(-at.z - reach - start)), s1 = Math.min(rows - 1, Math.floor(-at.z + reach - start)), bright = brightness(colour);
+      for (let row = s0; row <= s1; row++) for (let layer = 0, edge = middles[row] + LEFT, x0 = Math.max(0, Math.ceil(at.x - reach - edge)), x1 = Math.min(COLUMNS - 1, Math.floor(at.x + reach - edge)); layer < LAYERS; layer++) {
         const dy = at.y - floors[row] - lift(layer), dz = at.z + start + row, flat = dy * dy + dz * dz;
         if (flat >= reach * reach) continue;
         for (let column = x0; column <= x1; column++) {
-          const dx = at.x - LEFT - column, r = Math.sqrt(flat + dx * dx); if (r >= reach) continue;
+          const dx = at.x - edge - column, r = Math.sqrt(flat + dx * dx); if (r >= reach) continue;
           const much = power * comes(r, reach), i = (row * wide + layer * COLUMNS + column) * 4, k = much * bright / Math.max(r, .2);
           light[i] += much * colour.r; light[i + 1] += much * colour.g; light[i + 2] += much * colour.b;
           way[i] += k * dx; way[i + 1] += k * dy; way[i + 2] += k * dz; way[i + 3] += much * bright;
         }
       }
     }
-    for (let i = 0; i < way.length; i += 4) { const all = way[i + 3] || 1; way[i] /= all; way[i + 1] /= all; way[i + 2] /= all; way[i + 3] = 1; }
-    // (what is left over of the first texture holds the height of the floor)
-    for (let row = 0; row < rows; row++) for (let i = 0; i < wide; i++) light[(row * wide + i) * 4 + 3] = floors[row];
+    for (let i = 0; i < way.length; i += 4) { const all = way[i + 3] || 1; way[i] /= all; way[i + 1] /= all; way[i + 2] /= all; }
+    // (what is left over of the two textures holds the height of the floor, and where the middle of the road lies)
+    for (let row = 0; row < rows; row++) for (let i = 0; i < wide; i++) { light[(row * wide + i) * 4 + 3] = floors[row]; way[(row * wide + i) * 4 + 3] = middles[row]; }
     this.free();
     this.uniforms.uGroveLight.value = half(light, wide, rows, 'Light over the course'); this.uniforms.uGroveWay.value = half(way, wide, rows, 'Where it comes from');
     this.uniforms.uGrovePlan.value.set(LEFT, start, COLUMNS, rows);
@@ -185,7 +192,7 @@ vec3 groveTurned(float facing) { return facing > 0. ? vec3(facing) : -facing * v
 vec3 groveTurned(float facing) { return vec3(max(0., facing)); }
 #endif
 vec3 groveLight(vec3 p, vec3 n) {
-  float across = clamp(p.x - uGrovePlan.x + .5, .5, uGrovePlan.z - .5), along = (-p.z - uGrovePlan.y + .5) / uGrovePlan.w, wide = uGrovePlan.z * ${LAYERS.toFixed(1)};
+  float along = (-p.z - uGrovePlan.y + .5) / uGrovePlan.w, across = clamp(p.x - texture2D(uGroveWay, vec2(.5, along)).a - uGrovePlan.x + .5, .5, uGrovePlan.z - .5), wide = uGrovePlan.z * ${LAYERS.toFixed(1)};
   float over = max(0., p.y - texture2D(uGroveLight, vec2(across / wide, along)).a);
   float layer = min((sqrt(1.1025 + 1.4 * over) - 1.05) / .7, ${(LAYERS - 1.001).toFixed(3)}), low = floor(layer), k = layer - low;
   vec2 a = vec2((across + low * uGrovePlan.z) / wide, along), b = vec2((across + (low + 1.) * uGrovePlan.z) / wide, along);

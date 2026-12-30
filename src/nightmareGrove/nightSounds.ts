@@ -1,32 +1,39 @@
 import { sfx } from '../audio';
-import { Dice } from './model';
+import { PLACE } from '../levels/nightmare-grove/land';
+import { Dice, smooth } from './model';
+import { FarStorm } from './sky';
 
-// WHAT ONE HEARS AT NIGHT ON THE ROAD TO SAIGON. No recording: crickets, frogs, a dog a long way off, a tube that hums over a
-// shut shop, wind and water on the bridge, now and then guns so far away that they are only felt, and at the end rotors.
+// WHAT ONE HEARS AT NIGHT ON THE ROAD. No recording: crickets, frogs, gusts that come up through the leaves and go, a sheet of
+// loose iron by the empty houses, a drop of water, wind and water on the bridge; and thunder a long way off, that comes some
+// seconds after the light over the mountains and is felt more than heard. (The level's own strokes have theirs in thunder.ts.)
 // It is a bed: it lies under the music, and it is there to make the dark feel wide.
 //
-// Nothing in it is a loop. What goes on (crickets, wind, the hum) is made of long breaths that come up under one another, so there
+// Nothing in it is a loop. What goes on (crickets, leaves, wind) is made of long breaths that come up under one another, so there
 // is no seam to click, and each breath takes the loudness of the place where he is by then. All of it goes over the effects bus:
 // the player's volume, a pause and a hidden tab have it in hand.
 
-/** How loud a thing is along the course: metres from the start and loudness, straight lines between. */
-type Along = readonly (readonly [s: number, loud: number])[];
-const CRICKETS: Along = [[-30, .75], [40, 1], [330, 1], [385, .55], [590, .45], [625, .1], [800, .06], [850, .35], [890, .3], [905, .15]];
-/** One or two in the wood, a whole pond of them at the paddy, one more by the river. */
-const FROGS: Along = [[-30, .1], [60, .22], [360, .26], [392, .9], [430, 1], [560, 1], [596, .5], [618, 0], [738, 0], [752, .14], [800, .12], [822, 0]];
-const LEAVES: Along = [[-30, .5], [60, .8], [380, .8], [420, .5], [600, .3], [640, .22], [735, .3], [760, 0]];
-const STREET: Along = [[592, 0], [625, 1], [715, 1], [745, 0]];
-const DOG: Along = [[585, 0], [610, 1], [738, 1], [765, .4], [790, 0]];
-const BRIDGE: Along = [[715, 0], [752, 1], [785, 1], [830, .45], [880, .25], [900, .1]];
-const WATER: Along = [[724, 0], [752, 1], [790, .8], [815, 0]];
-const GUNS: Along = [[-30, .45], [380, .5], [600, .75], [750, 1], [880, .8], [900, .3]];
-/** (how near they are: loudness and brightness both follow it) */
-const ROTORS: Along = [[798, 0], [808, .08], [825, .2], [845, .34], [870, .56], [892, .84], [905, 1]];
-
-export function along(table: Along, s: number): number {
-  if (s <= table[0][0]) return table[0][1];
-  for (let i = 1; i < table.length; i++) if (s < table[i][0]) { const [a, b] = [table[i - 1], table[i]]; return a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]); }
-  return table[table.length - 1][1];
+/** How loud everything is in one kind of country, 0 to 1. What is left out is not heard there. */
+interface Mood { crickets?: number; frogs?: number; leaves?: number; gusts?: number; iron?: number; drops?: number; wind?: number; water?: number }
+type Voice = keyof Mood;
+const JUNGLE: Mood = { crickets: 1, frogs: .24, leaves: .8, gusts: .6, drops: .8 };
+/** By the names land.ts gives its places, so that nothing here knows a station. A name that is not here sounds like jungle. */
+const MOODS: Readonly<Record<string, Mood>> = {
+  houses: { crickets: .8, frogs: .12, leaves: .55, gusts: .8, iron: 1, drops: .35 }, jungle: JUNGLE, plantation: { crickets: 1, frogs: .22, leaves: .8, gusts: .9, drops: .5 },
+  pagoda: { crickets: .9, frogs: .25, leaves: .7, gusts: .7, iron: .3, drops: .6 }, yard: { crickets: .6, frogs: .35, leaves: .6, gusts: .9, iron: .6, drops: .3 },
+  // One or two frogs in the wood, a whole pond of them at the paddy, one more by the river.
+  paddy: { crickets: .5, frogs: 1, leaves: .45, gusts: .8 }, drop: { crickets: .5, frogs: 1, leaves: .6, gusts: .7, drops: .4 }, dyke: { crickets: .45, frogs: 1, leaves: .3, gusts: 1 },
+  street: { crickets: .12, leaves: .25, gusts: .8, iron: 1, drops: .7 }, ramp: { crickets: .08, leaves: .3, gusts: .9, iron: .7, drops: .3, wind: .15 },
+  bridge: { crickets: .06, frogs: .13, gusts: .7, iron: .25, wind: 1, water: 1 }, bank: { crickets: .32, frogs: .05, leaves: .35, gusts: 1, wind: .4 }, field: { crickets: .5, frogs: .1, leaves: .6, gusts: .9, wind: .1, drops: .3 },
+};
+/** Metres over which one place goes over into the next. */
+const BLEND = 26;
+/** How loud a voice is `s` metres down the course. */
+function loudAt(places: readonly (readonly [string, number, number])[], voice: Voice, s: number): number {
+  let loud = 0; places.forEach(([name, from, to], i) => {
+    const here = (i === 0 ? 1 : smooth((s - from) / BLEND + .5)) * (i === places.length - 1 ? 1 : smooth((to - s) / BLEND + .5));
+    if (here > 0) loud += here * ((MOODS[name] ?? JUNGLE)[voice] ?? 0);
+  });
+  return Math.min(1, loud);
 }
 
 // ---------------------------------------------------------------------------------------------------- the workshop
@@ -63,6 +70,8 @@ function aside(ctx: BaseAudioContext, out: AudioNode, where: number): AudioNode 
 function stroke(param: AudioParam, at: number, up: number, down: number, gain: number): void {
   param.setValueAtTime(0, at); param.linearRampToValueAtTime(gain, at + up); param.setTargetAtTime(0, at + up, down / 4); param.setValueAtTime(gain * .0183, at + up + down); param.linearRampToValueAtTime(0, at + up + down + .03);
 }
+/** Any rise and fall, drawn out over `seconds`: `at` goes from 0 to 1 and answers how loud. It is nothing at both ends. */
+function shape(param: AudioParam, now: number, seconds: number, at: (t: number) => number): void { param.setValueAtTime(0, now); param.setValueCurveAtTime(Float32Array.from({ length: 129 }, (_, i) => i % 128 ? at(i / 128) * Math.min(1, i / 3, (128 - i) / 3) : 0), now, seconds); }
 
 // ---------------------------------------------------------------------------------------------------- the voices
 export const VOICES = {
@@ -105,26 +114,45 @@ export const VOICES = {
     says(now + .01, pitch, .46, where, 1); if (!answer) return .7;
     says(now + .78, pitch * 1.2, .52, -where, .75); return 1.5;
   },
-  /** A dog, streets away: what comes round the corners is dull, and comes twice. */
-  dog: (d: Dice): Build => (ctx, out, now) => {
-    const times = 2 + Math.floor(d.next() * 2.4), side = d.sign() * d.range(.4, .8), pitch = d.range(330, 420); let at = now + .01;
-    const bark = (from: number, gain: number, dull: number, where: number): void => {
-      const end = from + .24, level = ctx.createGain(), throat = tone(ctx, 'sawtooth', pitch * .8, from, end), rough = ctx.createGain(); throat.frequency.linearRampToValueAtTime(pitch * 1.25, from + .04); throat.frequency.exponentialRampToValueAtTime(pitch * .62, from + .17);
-      rough.gain.value = .5; stroke(level.gain, from, .014, .15, gain); chain(hiss(ctx, from, end), filter(ctx, 'bandpass', 800, 1), rough, level); chain(throat, level, filter(ctx, 'bandpass', 620, .8), filter(ctx, 'lowpass', dull), aside(ctx, out, where));
-    };
-    for (let i = 0; i < times; i++) { const loud = d.range(.75, 1); bark(at, loud, 1050, side); bark(at + .23, loud * .32, 620, -side * .5); at += d.range(.32, .55); }
-    return at - now + .5;
+  /** A gust: it comes from one side, is in the leaves over him, and goes off on the other. The low part comes first, the leaves after it. */
+  gust: (d: Dice, leafy: number): Build => (ctx, out, now) => {
+    const seconds = d.range(4.5, 8), end = now + seconds, side = d.sign(), peak = d.range(.36, .5), flaw = d.range(5, 9), turn = d.range(0, 6), place = ctx.createStereoPanner?.() ?? ctx.createGain();
+    if ('pan' in place) { place.pan.setValueAtTime(-.7 * side, now); place.pan.linearRampToValueAtTime(.7 * side, end); } place.connect(out);
+    const hump = (t: number, at: number): number => smooth(Math.min(t / at, (1 - t) / (1 - at))) ** 1.5, air = hiss(ctx, now, end), low = filter(ctx, 'bandpass', 220, .6), body = ctx.createGain();
+    low.frequency.setValueAtTime(180, now); low.frequency.linearRampToValueAtTime(d.range(360, 520), now + seconds * peak); low.frequency.linearRampToValueAtTime(170, end);
+    shape(body.gain, now, seconds, t => .8 * hump(t, peak) * (1 + .22 * Math.sin(t * flaw * 3 + turn))); chain(air, low, body, place);
+    // (leaves do not hiss, they patter: their loudness is never still)
+    const high = filter(ctx, 'bandpass', 2300, .55), rustle = ctx.createGain(), late = peak + .1; high.frequency.setValueAtTime(1500, now); high.frequency.linearRampToValueAtTime(2900, now + seconds * late); high.frequency.linearRampToValueAtTime(1500, end);
+    shape(rustle.gain, now, seconds, t => .42 * leafy * hump(t, late) ** 1.6 * (.62 + .38 * Math.sin(t * flaw * 11 + turn) * Math.sin(t * flaw * 6.3))); chain(air, high, filter(ctx, 'lowpass', 5200), shake(ctx, d.range(9, 14), .55, now, end), rustle, place);
+    return seconds;
   },
-  /** A tube over a shutter: the hum of the mains, and the thin rattle of its choke. */
-  tube: (d: Dice, seconds: number, lap: number): Build => (ctx, out, now) => {
-    const end = now + seconds, level = breath(ctx, now, seconds, lap, .5), hum = ctx.createGain(), side = aside(ctx, out, d.range(.2, .5)); hum.gain.value = .3;
-    chain(tone(ctx, 'sawtooth', 100, now, end), filter(ctx, 'bandpass', 1500, .8), level); chain(tone(ctx, 'triangle', 100.4, now, end), hum, level); level.connect(side); return seconds;
+  /** A sheet of roofing that has come loose, a few houses off: the wind lifts it and lets it fall, once or twice. */
+  iron: (d: Dice): Build => (ctx, out, now) => {
+    const knocks = 1 + Math.floor(d.next() * 2.6), side = aside(ctx, out, d.sign() * d.range(.3, .8)), dull = filter(ctx, 'lowpass', 1500), base = d.range(.85, 1.15), level = ctx.createGain(); let at = now + .05; const strokes: [number, number][] = [];
+    for (let i = 0; i < knocks; i++) { strokes.push([at, d.range(.5, 1) * (i ? .7 : 1)]); at += d.range(.28, .75); }
+    const end = at + .9, air = hiss(ctx, now, end), hit = ctx.createGain(); hit.gain.setValueAtTime(0, now); for (const [when, gain] of strokes) stroke(hit.gain, when, .006, .06, gain);
+    air.connect(hit); for (const [pitch, q, gain] of [[173, 14, 1], [292, 22, .85], [461, 26, .6], [727, 30, .4], [1130, 30, .2]]) { const part = ctx.createGain(); part.gain.value = gain * 24; chain(hit, filter(ctx, 'bandpass', pitch * base * d.range(.98, 1.02), q), part, dull); }
+    level.gain.setValueAtTime(1, now); level.gain.setValueAtTime(1, end - .5); level.gain.linearRampToValueAtTime(0, end); chain(dull, level, side); return end - now;
   },
-  /** It goes out, and comes again. */
-  flicker: (d: Dice): Build => (ctx, out, now) => {
-    const times = 2 + Math.floor(d.next() * 4), level = ctx.createGain(); level.gain.setValueAtTime(0, now); let at = now + .01;
-    for (let i = 0; i < times; i++) { const long = d.range(.012, .05); stroke(level.gain, at, .002, long, d.range(.4, 1)); at += long + d.range(.05, .16); }
-    chain(hiss(ctx, now, at + .1), filter(ctx, 'bandpass', d.range(3200, 4600), 1.6), level, aside(ctx, out, .35)); return at - now + .15;
+  /** A gate that nobody shuts: the hinge gives by small jerks, and gives back. */
+  gate: (d: Dice): Build => (ctx, out, now) => {
+    const side = aside(ctx, out, d.sign() * d.range(.3, .8)), dull = filter(ctx, 'lowpass', 2100), base = d.range(.85, 1.2); dull.connect(side); let at = now + .03;
+    for (const [long, low, high, gain] of [[d.range(.7, 1.2), 17, 46, 1], [d.range(.5, .9), 38, 15, .7]]) {
+      const end = at + long, jerks = tone(ctx, 'sawtooth', low * base, at, end + .02), level = ctx.createGain(); jerks.frequency.linearRampToValueAtTime(high * base, at + long * .6); jerks.frequency.linearRampToValueAtTime((low + high) / 2 * base, end);
+      shape(level.gain, at, long, t => gain * Math.sin(Math.PI * t) ** .8 * (.7 + .3 * Math.sin(t * 17)));
+      for (const [pitch, q, g] of [[540, 7, 1], [905, 10, .8], [1480, 12, .5]]) { const part = ctx.createGain(), band = filter(ctx, 'bandpass', pitch * base, q); part.gain.value = g * 2; band.frequency.setValueAtTime(pitch * base * .94, at); band.frequency.linearRampToValueAtTime(pitch * base * 1.07, end); chain(jerks, band, part, level); }
+      level.connect(dull); at = end + d.range(.1, .5);
+    }
+    return at - now + .1;
+  },
+  /** A drop from a leaf into standing water. */
+  drip: (d: Dice): Build => (ctx, out, now) => {
+    const side = aside(ctx, out, d.range(-.85, .85)), pitch = d.range(620, 1150), drops = d.next() < .3 ? 2 : 1; let at = now + .01;
+    for (let i = 0; i < drops; i++) {
+      for (const [after, gain, dull] of [[0, 1, 5000], [d.range(.07, .11), .25, 1500]]) { const from = at + after, o = tone(ctx, 'sine', pitch, from, from + .2), level = ctx.createGain(); o.frequency.exponentialRampToValueAtTime(pitch * 1.9, from + .055); stroke(level.gain, from, .004, .075, gain * (i ? .5 : 1)); chain(o, level, filter(ctx, 'lowpass', dull), side); }
+      at += d.range(.18, .4);
+    }
+    return at - now + .3;
   },
   /** Wind over the river, and what the girders make of it. */
   wind: (d: Dice, seconds: number, lap: number): Build => (ctx, out, now) => {
@@ -141,93 +169,73 @@ export const VOICES = {
     if (d.next() < .6) { const at = now + long * .5, drop = ctx.createGain(), o = tone(ctx, 'sine', d.range(210, 330), at, at + .2), to = d.range(420, 620); o.frequency.exponentialRampToValueAtTime(to, at + .09); stroke(drop.gain, at, .012, .08, .22); chain(o, drop, side); }
     return long * 1.2 + .3;
   },
-  /** Guns beyond the horizon: three or four low blows that run into one another. */
-  guns: (d: Dice): Build => (ctx, out, now) => {
-    const blows = 2 + Math.floor(d.next() * 4), side = aside(ctx, out, d.range(-.5, .5)); let at = now + .02, last = now;
-    for (let i = 0; i < blows; i++) {
-      const level = ctx.createGain(), long = d.range(1.3, 2.4), low = filter(ctx, 'lowpass', d.range(150, 210), .8), body = ctx.createGain(), end = at + .12 + long + .1; body.gain.value = .10; low.frequency.setTargetAtTime(75, at + .12, long * .4);
-      stroke(level.gain, at, .12, long, d.range(.55, 1)); chain(hiss(ctx, at, end), low, level); const o = tone(ctx, 'sine', d.range(46, 58), at, end); o.frequency.linearRampToValueAtTime(34, end); chain(o, body, level); level.connect(side);
-      last = end; at += d.range(.35, 1.1);
-    }
-    return last - now;
-  },
-  /** Two rotors that turn slowly one behind the other: a beat and its answer, as many times as asked for. `near`: how clear they are. */
-  rotors: (from: (now: number) => number, near: number, pairs: number): Build => (ctx, out, now) => {
-    const at = from(now), length = at - now + pairs * PAIR + .4, low = filter(ctx, 'lowpass', 260 + 850 * near * near, .7), level = ctx.createGain(), body = ctx.createGain(), air = ctx.createGain(); level.gain.setValueAtTime(0, now); air.gain.value = 1.9; body.gain.value = .24;
-    for (let i = 0; i < pairs; i++) for (const [after, gain] of [[0, 1], [PAIR * .34, .72]]) stroke(level.gain, at + i * PAIR + after, .045, after ? .24 : .13, gain);
-    const hum = tone(ctx, 'triangle', 62, now, now + length); chain(hiss(ctx, now, now + length), low, air, level); chain(hum, body, level); level.connect(out); return length;
-  },
-  /** Its engines, turning over. */
-  turbine: (d: Dice, seconds: number, lap: number): Build => (ctx, out, now) => {
-    const end = now + seconds, level = breath(ctx, now, seconds, lap, .5), whine = ctx.createGain(); whine.gain.value = .05;
-    chain(hiss(ctx, now, end), filter(ctx, 'bandpass', 1900, 1.1), level); chain(tone(ctx, 'sine', 1480 * d.range(.997, 1.003), now, end), whine, level); level.connect(out); return seconds;
+  /** Thunder beyond the mountains: no blow, only its roll, low, that comes and goes over some seconds. `where`: from which side. */
+  farThunder: (d: Dice, where: number): Build => (ctx, out, now) => {
+    const seconds = d.range(5, 8), end = now + seconds, place = aside(ctx, out, where), rolls = Array.from({ length: 3 + Math.floor(d.next() * 3) }, (_, i) => [.10 + .72 * (i + d.range(0, .8)) / 5, d.range(.07, .15), d.range(.5, 1) * .84 ** i]);
+    const heave = (t: number): number => Math.min(1, rolls.reduce((sum, [at, wide, loud]) => sum + loud * Math.exp(-(((t - at) / (t < at ? wide * .55 : wide)) ** 2)), 0)) * smooth((1 - t) * 3);
+    const level = ctx.createGain(), low = filter(ctx, 'lowpass', d.range(105, 135), .6), body = ctx.createGain(); low.frequency.linearRampToValueAtTime(72, end); body.gain.value = 1.6;
+    shape(level.gain, now, seconds, heave); chain(hiss(ctx, now, end), low, filter(ctx, 'highpass', 32, .5), body, level);
+    // (a little over the lowest, or a small loudspeaker has nothing of it)
+    const over = ctx.createGain(), mid = filter(ctx, 'bandpass', 190, .8); over.gain.value = .24; chain(hiss(ctx, now, end), mid, over, level); level.connect(place); return seconds;
   },
 } as const;
-/** Seconds from one double beat to the next, and how many are written down at once. */
-const PAIR = .64, PAIRS = 3;
 
 /** What goes on without a stop: seconds from breath to breath, seconds that two of them lie over each other, how loud. */
-const BEDS: readonly { voice: 'crickets' | 'leaves' | 'tube' | 'wind' | 'turbine'; every: number; lap: number; gain: number; where: (s: number) => number }[] = [
-  { voice: 'crickets', every: 4.6, lap: 1.6, gain: .042, where: s => along(CRICKETS, s) },
-  { voice: 'leaves', every: 4.1, lap: 1.8, gain: .05, where: s => along(LEAVES, s) },
-  { voice: 'tube', every: 3.7, lap: 1, gain: .018, where: s => along(STREET, s) },
-  { voice: 'wind', every: 4.4, lap: 1.9, gain: .18, where: s => along(BRIDGE, s) },
-  { voice: 'turbine', every: 1.6, lap: .7, gain: .05, where: s => along(ROTORS, s) ** 2 },
+const BEDS: readonly { voice: 'crickets' | 'leaves' | 'wind'; every: number; lap: number; gain: number }[] = [
+  { voice: 'crickets', every: 4.6, lap: 1.6, gain: .042 }, { voice: 'leaves', every: 4.1, lap: 1.8, gain: .05 }, { voice: 'wind', every: 4.4, lap: 1.9, gain: .18 },
 ];
-/** What comes now and then: the seconds between, shortest and longest, and how loud. `where` also draws them together: half as loud is half as often. */
-const CALLS: readonly { voice: 'chirp' | 'reedFrog' | 'pondFrog' | 'dog' | 'flicker' | 'lap' | 'guns'; every: readonly [number, number]; gain: number; where: (s: number) => number; rare?: boolean }[] = [
-  { voice: 'chirp', every: [.9, 2.4], gain: .045, where: s => along(CRICKETS, s) },
-  { voice: 'reedFrog', every: [.4, 1.3], gain: .17, where: s => along(FROGS, s), rare: true },
-  { voice: 'pondFrog', every: [1.3, 2.8], gain: .34, where: s => along(FROGS, s), rare: true },
-  { voice: 'dog', every: [13, 28], gain: .085, where: s => along(DOG, s) },
-  { voice: 'flicker', every: [2.5, 8], gain: .03, where: s => along(STREET, s) },
-  { voice: 'lap', every: [.5, 1.5], gain: .13, where: s => along(WATER, s) },
-  { voice: 'guns', every: [25, 50], gain: .17, where: s => along(GUNS, s) },
+/** What comes now and then: the seconds between, shortest and longest, and how loud. Where it is half as loud, what is `rare` is also half as often. */
+const CALLS: readonly { voice: Voice; every: readonly [number, number]; gain: number; build: (d: Dice, mood: (voice: Voice) => number) => Build; rare?: boolean }[] = [
+  { voice: 'crickets', every: [.9, 2.4], gain: .045, build: d => VOICES.chirp(d) },
+  { voice: 'frogs', every: [.4, 1.3], gain: .17, build: d => VOICES.reedFrog(d), rare: true },
+  { voice: 'frogs', every: [1.3, 2.8], gain: .34, build: d => VOICES.pondFrog(d, d.next() < .62), rare: true },
+  { voice: 'gusts', every: [8, 19], gain: .15, build: (d, mood) => VOICES.gust(d, .25 + .75 * mood('leaves')) },
+  { voice: 'iron', every: [9, 24], gain: .1, build: d => d.next() < .55 ? VOICES.iron(d) : VOICES.gate(d) },
+  { voice: 'drops', every: [2.5, 9], gain: .04, build: d => VOICES.drip(d) },
+  { voice: 'water', every: [.5, 1.5], gain: .13, build: d => VOICES.lap(d) },
 ];
-const ROTOR_GAIN = .21;
+const THUNDER_GAIN = .42;
 
-/** The bed of the whole course. `update` is asked for every step; `s` is how far he has come. */
+/** The bed of the whole course. `update` is asked for every step; `s` is how far he has come, `time` the level's clock (the light
+ * over the mountains keeps to it, and so does its thunder), `flash` the light of the level's own strokes. */
 export class NightSounds {
   private readonly dice = new Dice(1968);
   private readonly beds = BEDS.map(() => 0);
   private readonly calls = CALLS.map(({ every }, i) => every[0] * (.25 + .16 * i));
-  private beat = 0; private due = 0;
+  private readonly places: readonly (readonly [string, number, number])[];
+  private readonly far = new FarStorm();
+  /** The far light whose thunder has been heard: the second it began in. */
+  private rolled = -1;
   private awake = false;
   private last = 0;
   private sounding: { ctx: BaseAudioContext; out: GainNode; until: number }[] = [];
 
-  update(dt: number, s: number, playing: boolean): void {
+  constructor(places: Readonly<Record<string, readonly [number, number]>> = PLACE) { this.places = Object.entries(places).map(([name, [from, to]]) => [name, from, to]); }
+
+  update(dt: number, s: number, playing: boolean, time = 0, flash = 0): void {
     if (!playing || !Number.isFinite(s)) { if (this.awake) this.stop(); return; }
     this.awake = true;
     // (a pause cuts off what is sounding, and for him no time goes by: when he goes on, all of it breathes in at once)
     const clock = performance.now(); if (clock - this.last > 900) this.beds.fill(0); this.last = clock;
-    const { dice } = this;
+    const { dice } = this, mood = (voice: Voice): number => loudAt(this.places, voice, s);
     BEDS.forEach((bed, i) => {
       if ((this.beds[i] -= dt) > 0) return;
-      const loud = bed.where(s);
+      const loud = mood(bed.voice);
       // (out of its place it only looks again now and then)
       if (loud <= .01) { this.beds[i] = .5; return; }
       this.beds[i] = Math.max(.1, this.beds[i] + bed.every); this.play(bed.voice, bed.gain * loud, VOICES[bed.voice](dice, bed.every + bed.lap, bed.lap));
     });
     CALLS.forEach((call, i) => {
-      const loud = call.where(s);
+      const loud = mood(call.voice);
       if (loud <= .01) return;
       if ((this.calls[i] -= dt * (call.rare ? Math.max(.12, loud * loud) : 1)) > 0) return;
       this.calls[i] = dice.range(...call.every);
-      const build = call.voice === 'pondFrog' ? VOICES.pondFrog(dice, dice.next() < .62) : VOICES[call.voice](dice);
       // Near and far: no two of them are equally loud.
-      this.play(call.voice, call.gain * (call.rare ? .35 + .65 * loud : loud) * (call.voice === 'guns' ? dice.range(.6, 1) : dice.range(.3, 1)), build);
+      this.play(call.voice, call.gain * (call.rare ? .35 + .65 * loud : loud) * (call.voice === 'gusts' ? dice.range(.55, 1) : dice.range(.3, 1)), call.build(dice, mood));
     });
-    const near = along(ROTORS, s);
-    if (near > .01) {
-      if ((this.beat -= dt) <= 0) {
-        // Written down a little ahead, and hung on to the bar before: the beat keeps its time whatever the picture does.
-        this.beat = Math.max(.1, this.beat + PAIR * PAIRS);
-        this.play('rotors', ROTOR_GAIN * (.12 + .88 * near) * Math.min(1, near * 8), VOICES.rotors(now => {
-          const at = this.due > now && this.due < now + .5 ? this.due : now + .12; this.due = at + PAIR * PAIRS; return at;
-        }, near, PAIRS));
-      }
-    } else this.beat = 0;
+    // (a stroke of the level that comes between the light and its thunder has the word: then there is none)
+    const far = this.far.at(time, flash);
+    if (time >= far.heard && time < far.heard + .5 && far.began !== this.rolled) { this.rolled = far.began; this.play('far thunder', THUNDER_GAIN * dice.range(.4, 1), VOICES.farThunder(dice, .7 * Math.sin(far.aside))); }
   }
 
   private play(name: string, loud: number, build: Build): void {
@@ -242,6 +250,6 @@ export class NightSounds {
   /** Everything dies away within a quarter of a second; the next `update` begins again. */
   stop(): void {
     for (const { ctx, out } of this.sounding) try { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(0, ctx.currentTime, .07); } catch { /* already gone */ }
-    this.sounding = []; this.beds.fill(0); this.beat = this.due = 0; this.awake = false;
+    this.sounding = []; this.beds.fill(0); this.awake = false;
   }
 }

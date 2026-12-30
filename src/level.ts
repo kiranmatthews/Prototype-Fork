@@ -1444,10 +1444,15 @@ const RETIRED_WAREHOUSE_KINDS = new Set<string>([
 ]);
 // The first rebuild of Nightmare Grove (29 December 2026): its trees with faces, its camps and its printed sheets went the same
 // evening. A copy of it that somebody edited keeps its ground, its boxes and its charges.
-const RETIRED_GROVE_KINDS = new Set<string>([
+const FIRST_GROVE_KINDS = [
   'grovetree', 'grovesnag', 'grovestump', 'grovefarwood', 'grovegrass', 'grovecaps', 'grovebramble', 'groveroot', 'grovestone',
   'groveleaves', 'grovechips', 'grovetracks', 'groveboard', 'grovebrazier', 'grovefence', 'groveopenbox', 'grovekeg', 'grovespade',
   'grovelamp', 'grovetent', 'grovesign', 'groveshack', 'grovebigone', 'grovenightmare', 'groveprint',
+];
+const RETIRED_GROVE_KINDS = new Set<string>([...FIRST_GROVE_KINDS,
+  // The place lost its name the day after, and with it whatever had said where it was.
+  'groveword', 'grovewashing', 'grovestools', 'grovetaxi', 'grovecyclo', 'grovelambro', 'grovepagoda', 'groveincense', 'grovealtar',
+  'grovelotusjar', 'grovesampan', 'grovefootbridge', 'grovebaskets', 'grovehat', 'groverice', 'grovelotus', 'groveparachute',
 ]);
 const RETIRED_ROOM_PICTURES = new Set<string>([
   'room-poster-coast', 'room-poster-canopy', 'room-poster-orbit',
@@ -3399,9 +3404,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if ((legacy as { encounter?: unknown }).encounter === 'caldera-colossus') delete (legacy as { encounter?: unknown }).encounter;
     // (here as well: a retired piece may name a field, and the signs are no longer a field of a charge)
     if (migrate && Array.isArray(legacy.components) && legacy.components.some(c => RETIRED_GROVE_KINDS.has(c?.dkind as string))) {
-      legacy.components = legacy.components.filter(c => !RETIRED_GROVE_KINDS.has(c?.dkind as string));
-      for (const c of legacy.components) if (c?.tex === GROVE_EARTH && Array.isArray(c.uvs)) c.uvs = c.uvs.map((n, i) => i % 2 ? n + 1 : n); // (what lies there is counted from one more)
-      for (const f of legacy.minefields ?? []) for (const charge of f?.charges ?? []) delete (charge as { sign?: unknown }).sign;
+      const first = legacy.components.some(c => FIRST_GROVE_KINDS.includes(c?.dkind as string)); legacy.components = legacy.components.filter(c => !RETIRED_GROVE_KINDS.has(c?.dkind as string));
+      if (first) for (const c of legacy.components) if (c?.tex === GROVE_EARTH && Array.isArray(c.uvs)) c.uvs = c.uvs.map((n, i) => i % 2 ? n + 1 : n); // (what lies there is counted from one more)
+      if (first) for (const f of legacy.minefields ?? []) for (const charge of f?.charges ?? []) delete (charge as { sign?: unknown }).sign;
     }
   }
   if (
@@ -11435,7 +11440,7 @@ export class Level {
     this.lostBoard?.update(dt, this.playerPos);
     this.rainWeather?.update(dt);
     this.minefields?.update(dt, this.explosions, this.chargeErupted);
-    if (this.ownSky) (this.nightSounds ??= new NightSounds()).update(dt, -this.playerPos.z, true); // (crickets, frogs, a far dog, the rotors at the end)
+    if (this.ownSky) (this.nightSounds ??= new NightSounds()).update(dt, -this.playerPos.z, true, this.time, this.storm.flash); // (crickets, frogs, wind that comes and goes, and the thunder of the far lightning)
     if (this.greatBlast.length) { this.erupt(this.greatBlast); this.greatBlast = []; }
     if (this.afterfires.length) this.burnOn(dt);
     this.kiteSetPieces?.update(dt,this.kiteDistance);
@@ -18270,7 +18275,7 @@ export class Level {
       for(const ex of this.explosions)if(!this.flashed.has(ex)){this.flashed.add(ex);this.groveLight.flash(ex.center,38*Math.min(3,ex.radius/1.7),.8);}
       // (what lights him stands behind him; what lights his way is a few paces ahead, where he looks)
       this.groveLight.moving(0,MR_DELTA.set(this.playerPos.x,this.playerPos.y+4.6,this.playerPos.z-3.6),clearInspectionView?0:this.riderLamp.power*.62,'#ffeedd',12);
-      this.grove?.view(this.time,camera,reach,this.playerPos,this.minefields?.buried??null,this.crates,clearInspectionView);
+      this.grove?.view(this.time,camera,reach,this.playerPos,this.minefields?.buried??null,this.crates,clearInspectionView,this.storm);
       this.groveLight.view(this.time,camera,clearInspectionView?undefined:this.playerPos,clearInspectionView);
     }
     this.chargeArt?.view(camera,reach);
