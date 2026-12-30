@@ -1,7 +1,7 @@
 import type { CustomComponent } from '../../level';
 import type { MinefieldData } from '../../minefields';
 import { GROVE_PAINTED } from '../../nightmareGrove/ground';
-import { bendAt, DESCENT, FIELDS, FOOT, SUMMIT } from './fields';
+import { bendAt, DESCENT, FIELDS, FOOT, SUMMIT, turnAt } from './fields';
 import { after, campAt, edgeAt, floorAt, halfAt, landAt, lieOf, LOST, noise, PADDIES, PLACE, placeAt } from './land';
 
 // WHAT STANDS ALONG THE ROAD. It once went to a town. The jungle closes over it from the first metre to the bridge; what sticks out
@@ -206,5 +206,15 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   for (const c of components) {
     const [at, s] = aside(c); if (c.dkind !== 'grovebanyan' && c.dkind !== 'grovewall' || !clues.some(([cx, cs]) => at < cx && at > cx - 9 && s > cs - 12 && s < cs + 2)) continue;
     const x = at - 2.8; c.p = [r2(x + bendAt(s)), r2(landAt(x, s) - (c.dkind === 'grovewall' ? .4 : .15)), c.p[2]];
+  }
+  // And where the road bends, what grows beside it, on either hand, stands in the straight line from the lens to a clue further on: that goes
+  // back as well, until the line is clear. (How far each reaches with all its leaves: bamboo leans out over the road.)
+  const reach: Readonly<Record<string, number>> = { grovewall: 7, grovebamboo: 6, groverubber: 3, grovetall: 3, groveareca: 3, grovecoconut: 3 }, inBend = clues.filter(([, cs]) => Math.abs(turnAt(cs - 12)) > 4 || Math.abs(turnAt(cs - 6)) > 4);
+  for (const c of components) {
+    const wide = reach[c.dkind ?? '']; if (!wide) continue;
+    const s = -c.p[2], out = Math.sign(c.p[0] - bendAt(s)) || 1, sinks = c.p[1] - landAt(c.p[0] - bendAt(s), s), inTheWay = (x: number): boolean => inBend.some(([cx, cs]) => s < cs - 9 && [18, 14, 10].some(d => {
+      const from = cs - d - 9, k = (s - from) / (cs - from), eye = bendAt(cs - d) - 3.4; return k > .06 && k < 1 && Math.abs(x + bendAt(s) - (eye + (cx + bendAt(cs) - eye) * k)) < wide; }));
+    let x = c.p[0] - bendAt(s); if (!inTheWay(x)) continue; for (let i = 0; i < 8 && inTheWay(x); i++) x += out * 1.2;
+    c.p = [r2(x + bendAt(s)), r2(landAt(x, s) + sinks), c.p[2]];
   }
 }

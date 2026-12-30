@@ -76,9 +76,20 @@ export function edgeAt(x: number, s: number): number {
   return x > 0 && s > LOST.s - 13 && s < LOST.s + 13 ? half + (LOST.reach - half) * smooth((s - LOST.s + 12) / 6) * smooth((LOST.s + 12 - s) / 6) : half;
 }
 
+/** Ground beside the road that was made level once: the yard under the crane, the loading floor with its shed, the ground before the store
+ * (dress2.ts sets them down there). From where to where along the course, and across it in the world's own measure, metres to the right of where
+ * he started, for the road turns away from these places; and how high over the road. */
+const LEVEL: readonly { x: readonly [number, number]; s: readonly [number, number]; high: number }[] = [
+  { x: [-20, 6], s: [FOOT + 20, FOOT + 53], high: .03 }, { x: [-7, 15], s: [after(12, 5), after(12, 34)], high: .04 }, { x: [-19, 6], s: [after(16, 8), after(16, 31)], high: .05 }];
+/** Behind the pipes the road turns to the left, and the railway goes on to the right, down into the flooded pit: where its middle crosses the edge
+ * of the road (`x` again in the world's own measure), and how many metres it goes to the right for each one down the course. */
+export const DROWNED = { x: 18.2, s: after(11, 9.5), slant: .6 } as const;
+
 /** The river under the bridge; the level of the paddies beside the dyke. */
 export const PADDIES = .3, RIVER = 6, RIVER_FROM = SUMMIT - 12, RIVER_TO = DESCENT + 22;
 const rises = remembered(s => ({ floor: floorAt(s), high: [0, 40].map(side => 2.7 + .9 * noise(s * .045 + side, 3) + .5 * noise(s * .13 + side, 9)) }));
+/** So far beside the brink it is level still: there lay the railway. */
+const LEDGE = 3.3;
 /** 1 where the ground lies between the lens and a clue: there the bank to his left is low, or it would hide the foot of the paper. */
 const CLUES_AT = FIELDS.flatMap((f, i) => HANGS[i].map(([, v]) => f.from + v)), before = remembered(s => Math.max(0, ...CLUES_AT.map(at => smooth((s - at + 21) / 5) * smooth((at + 5 - s) / 4))));
 /** The land out to where the picture ends. */
@@ -102,11 +113,17 @@ export function landAt(x: number, s: number): number {
   // The yard of the works: flat, with room for what stands about in it. The loading floor, to his right.
   blend(.6 * smooth(out / 2) + .35 * rough, inside(s, PLACE.works, 10));
   blend((x > 0 ? .5 : 1.5) * smooth(out / 1.8) + .35 * rough, inside(s, PLACE.store, 8)); blend((x > 0 ? .4 : 1.3) * smooth(out / 1.8) + .35 * rough, inside(s, PLACE.magazine, 8));
-  // Standing water, behind a rim of mud that he does not get over.
-  for (const wet of [PLACE.mire, PLACE.pond, PLACE.burnt]) blend(.5 * smooth(out / .6) * smooth((2.6 - out) / 1.1) - .1 * smooth((out - 1.6) / .9) + .12 * rough, inside(s, wet, 8));
-  // The rock stands back a few steps from the road, and straight up. Behind the ravine there is none on his right: there it goes down.
-  const wall = 1.1 * smooth((out - .8) / 3.4) + 7.4 * smooth((out - 4.2) / 2.2) + .34 * Math.max(0, out - 6) + rough;
-  blend(wall, inside(s, PLACE.cut, 9) * (x < 0 ? 1 : smooth((PLACE.cut[1] + 2 - s) / 26))); blend(x < 0 ? wall : Math.max(-15, .1 - .62 * Math.max(0, out - 1.4)) + .5 * rough, inside(s, [PLACE.brink[0], PLACE.brink[1] + 4], 6));
+  // Standing water, behind a rim of mud that he does not get over. (Where the railway goes down into it there is a gap in that.)
+  const world = x + bendAt(s), gap = x > 0 ? smooth((2.5 - Math.abs(world - DROWNED.x - DROWNED.slant * (s - DROWNED.s))) / 1.1) * smooth((s - DROWNED.s + 6) / 2) * smooth((DROWNED.s + 11 - s) / 3) : 0;
+  for (const wet of [PLACE.mire, PLACE.pond]) blend((.5 * smooth(out / .6) * smooth((2.6 - out) / 1.1) - .1 * smooth((out - 1.6) / .9) + .12 * rough) * (1 - gap) + gap * Math.max(-.1, .02 - .05 * Math.max(0, out - .6)), inside(s, wet, 8));
+  // The burnt wood: earth in low humps. The wood in the water: hardly a rim, and here and there a hump of mud that a tree has gathered.
+  blend(.55 * smooth(out / 1.8) + .6 * rough + .035 * Math.max(0, out - 4), inside(s, PLACE.burnt, 8));
+  blend(.26 * smooth(out / .5) * smooth((2.1 - out) / 1) - .12 * smooth((out - 1.2) / .8) + .34 * smooth((noise(x * .17 + 5, s * .15) - .34) / .3) * smooth((out - 2.6) / 2), inside(s, PLACE.wood, 8));
+  for (const { x: across, s: along, high: level } of LEVEL) blend(level, inside(world, across, 4) * inside(s, along, 5));
+  // The rock stands back a few steps from the road, and straight up: that is columns, piece beside piece (dress2.ts). This here is the hill
+  // behind them, and it rises where they hide it. On his right it ends before the ravine, far off sooner than near by, and the land goes down.
+  const wall = 1.1 * smooth((out - .8) / 3.4) + 5.8 * smooth((out - 8.6) / 5.4) + .06 * Math.min(16, Math.max(0, out - 10)) + .8 * rough, ends = smooth((PLACE.cut[1] - 7 - .6 * Math.max(0, Math.min(16, out - 5)) - s) / 11);
+  blend(x < 0 ? wall : Math.min(wall, wall * ends + .1), inside(s, PLACE.cut, 9)); blend(x < 0 ? wall : Math.max(-15, .1 - .62 * Math.max(0, out - LEDGE)) + .5 * rough, inside(s, [PLACE.brink[0], PLACE.brink[1] + 4], 6));
   let y = floor + up;
   const to = (level: number, k: number): void => { y += (level - y) * k; };
   // The houses beside the ramp stand where the street stood: the road climbs away from them between two walls.
@@ -115,8 +132,10 @@ export function landAt(x: number, s: number): number {
   const over = smooth((s - RIVER_FROM) / 10) * smooth((RIVER_TO - s) / 14); to(RIVER - 2, over * smooth((out - .3) / .12));
   // The far embankment falls away in grass on both sides; at its foot the jungle closes over the road again.
   const far = smooth((s - RIVER_TO + 10) / 12) * smooth((FOOT + 3 - s) / 9); if (far > 0) to(Math.max(PADDIES, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over));
-  // Where the mountain comes down to the road it goes up into rock on both sides, over the mouth of the tunnel and behind it.
-  to(floor + 9 * smooth((out - .3) / 2.4) + .5 * Math.max(0, out - 2) + rough, smooth((s - MOUTH - .4) / 2));
+  // Where the mountain comes down to the road the ground comes up again on his right, to the foot of the rock. Over the mouth of the tunnel and
+  // behind it it is as high as that hides, and no wider: or a wall of earth would stand beside the mountain.
+  if (x > 0) to(floor + .5 * rough - .1 * Math.max(0, out - 8) - 14 * smooth((out - 24) / 40), smooth((s - MOUTH + 46) / 38));
+  to(floor + (9 * smooth((out - .3) / 2.4) + .5 * Math.max(0, Math.min(14, out) - 2)) * smooth((21 - out) / 8) + rough - 14 * smooth((out - 24) / 40), smooth((s - MOUTH - .4) / 2));
   return y;
 }
 /** How the ground lies at a place, for what is set into it: degrees about X and about Z. */
@@ -130,13 +149,20 @@ function groundAt(x: number, s: number): [number, number] {
   const half = edgeAt(x, s), a = Math.abs(x), n = noise(x * .55, s * .55), m = noise(x * .16 + 7, s * .16), place = placeAt(s), much = (v: number): number => Math.max(0, Math.min(1, .5 + v)), town = place === 'street' || place === 'ramp' || place === 'bridge';
   if (a > half + .02) {
     const out = a - half;
-    if (place === 'paddy' && out > 1.7 || place === 'dyke' && out > 2.4 || (place === 'mire' || place === 'pond' || place === 'burnt') && out > 2.1 && landAt(x, s) < floorAt(s) + .06) return [0, UNDERFOOT.water];
+    if (place === 'paddy' && out > 1.7 || place === 'dyke' && out > 2.4 || (place === 'mire' || place === 'pond' || place === 'wood') && out > (place === 'wood' ? 1.5 : 2.1) && landAt(x, s) < floorAt(s) + .06) return [0, UNDERFOOT.water];
     if (town || place === 'houses' && out < 6) return [much((out - 5) / 4 + .3 * n), UNDERFOOT.street];
     // (from the embankment he looks down on flooded fields)
     if (place === 'bank' && out > 3 && landAt(x, s) < PADDIES + .03) return [0, UNDERFOOT.water];
     if (place === 'bank') return [much(.3 + .25 * n), UNDERFOOT.soil];
-    // (what has been blasted out of the rock is bare)
-    if (place === 'cut' || place === 'brink' || place === 'inside') return [much(-.34 + .3 * n + .02 * out), UNDERFOOT.soil];
+    // Before the mountain less and less grows. The yards are trodden mud and broken stone, what has burnt is black, what was blasted out of the
+    // rock is bare, and behind the first columns there is only rock.
+    if (s > FOOT + 4) {
+      const wild = smooth((s - FOOT) / 640), yard = place === 'works' || place === 'store' && x > 0 || place === 'magazine';
+      if (yard) return [much(-.34 + .8 * m + .25 * n + .03 * (out - 6) - .3 * wild), UNDERFOOT.street + .74 + .34 * n];
+      if (place === 'burnt') return [much(-.62 + .4 * m), UNDERFOOT.street + .5 + .42 * n];
+      if (place === 'cut' || place === 'brink' || place === 'inside') return [much(-.64 + .3 * n + .3 * m), UNDERFOOT.street + (out > 6 || place === 'inside' ? .1 : .64) + .3 * n];
+      return [much((out / 2.6 - .62 + .2 * n) * 1.5 - .95 * wild + .8 * m * wild) * (1 - .6 * smooth((out - 4) / 5)), UNDERFOOT.soil + smooth((out - 3) / 5)];
+    }
     // A bank is bare at its foot, all along; green over that, and further off the floor of the jungle.
     return [much((out / 2.6 - .62 + .2 * n) * 1.5) * (1 - .6 * smooth((out - 4) / 5)), UNDERFOOT.soil + smooth((out - 3) / 5)];
   }
