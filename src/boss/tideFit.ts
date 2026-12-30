@@ -5,7 +5,7 @@ import { handoff } from './tideRigNotes';
 import { Stance, type Held } from './tideStance';
 import { strain, type Moment } from './tideStrain';
 import { greyBody } from './tideSkin';
-import { facings, shellOf, Surface, type Shell } from './tideSurface';
+import { clear, facings, level, shellOf, Surface, type Shell } from './tideSurface';
 
 // A MODEL WITHOUT BONES, BROUGHT ON TO A RIG. What a generator gives is one unrigged mesh with a picture on it, of some size,
 // turned some way, nearly in the pose of its reference. It is made a skin of here, in four steps:
@@ -71,7 +71,8 @@ export interface FitReport {
   /** The share of its points that took their weights from their neighbours. */ flowed: number;
   /** What it consists of; and which of those are held stiff, being small. */ things: number; stiff: number;
   /** Joints that only a thing of its own may have, and there is none. */ readonly still: string[];
-  /** Ours are put in; and how much of what it has there is of another colour than its skin (0..1): eyes that are painted on, and neither look nor blink. */ eyes: boolean; painted: number;
+  /** Ours are put in; how much of what it has there is of another colour than its skin (0..1): eyes that are painted on, and neither look nor blink; and whether our lids have that of its skin: none may have been found. */ eyes: boolean; painted: number; lids: boolean;
+  /** By how much at the most its top was levelled, if it is stood on, and its bark pressed back behind the light round its rim (m). */ evened: number; pressed: number;
   /** It was cut into the pieces the rig goes to. */ cut: boolean;
   readonly warnings: string[];
 }
@@ -238,8 +239,8 @@ export function nudged(spec: RigSpec, placed: THREE.Matrix4, n: Nudge): THREE.Ma
 // ---- 2, 3, 4: a skin of it
 
 export function fit(spec: RigSpec, model: Loose, placed: THREE.Matrix4, options: FitOptions = { bend: true, fixed: false }): Fitted {
-  const plan = rigPlan(spec), shell = shellOf(spec), { size } = shell, { own, apart, eyes, round } = handoff(spec.id), { table } = plan, count = model.P.length / 3, joints = table.length;
-  const report: FitReport = { triangles: model.F.length / 3, points: new Set(model.same).size, held: [], stretched: null, middle: 0, most: 0, astray: 0, far: [], flowed: 0, things: model.things, stiff: 0, still: [], eyes: false, painted: 0, cut: false, warnings: [...model.notes] };
+  const plan = rigPlan(spec), shell = shellOf(spec), { size } = shell, { own, apart, eyes, round, stood } = handoff(spec.id), { table } = plan, count = model.P.length / 3, joints = table.length;
+  const report: FitReport = { triangles: model.F.length / 3, points: new Set(model.same).size, held: [], stretched: null, middle: 0, most: 0, astray: 0, far: [], flowed: 0, things: model.things, stiff: 0, still: [], eyes: false, painted: 0, lids: false, evened: 0, pressed: 0, cut: false, warnings: [...model.notes] };
   // How it stands.
   let at = placed.clone(), here = moved(model, at); const stance = new Stance(spec, !plan.limbs.length); let moves: THREE.Matrix4[] | null = null;
   if (options.bend && plan.limbs.length) {
@@ -262,6 +263,7 @@ export function fit(spec: RigSpec, model: Loose, placed: THREE.Matrix4, options:
   }
 
   const looks = model.look.slice(), turn = new THREE.Matrix3().getNormalMatrix(at); for (let i = 0; i < looks.length; i += 3) _v.fromArray(looks, i).applyMatrix3(turn).normalize().toArray(looks, i);
+  if (stood) { const Q = here.P.slice(); report.evened = level(Q, looks, stood, .2); report.pressed = clear(Q, stood); here.dispose(); here = new Surface(Q, facings(Q, model.F, model.same), model.F); }
   let W = new Float32Array(ones.length * joints), P: Float32Array = here.P, look: Float32Array = looks, off = new Float32Array(ones.length), sure = new Uint8Array(ones.length);
   // What moves by itself (an eye, a lid, a float on its rope, the bell in its cage) can only do so in a model where it is a thing by itself. There all of it goes with its joint; where
   // it is one with what is behind it, it is asked what is behind it, as if we had nothing there either. (Both lids in one: they go with the upper, for that is the one that blinks.)
@@ -305,9 +307,9 @@ export function fit(spec: RigSpec, model: Loose, placed: THREE.Matrix4, options:
   if (moves) plant(plan.limbs.filter(l => l.fold > 0).map(l => [plan.index.get(l.end)!, ...plan.below[plan.index.get(l.end)!]]), P, W, joints, model.same, number, shell.box.min.y);
 
   // Our eyes go in unless it has some that can move: things by themselves. (Painted ones are covered. They look at nothing.)
-  const made = mine.some(j => /^eye/.test(table[j].id) && alone.includes(j)), about = eyes.length && options.colour ? along([...eyed.keys()].filter(i => eyed[i] >= 0), next, P, ones, eyeSize(spec)).far : null, N = about ? facings(P, model.F, model.same) : P,
+  const made = mine.some(j => /^eye/.test(table[j].id) && alone.includes(j)), about = eyes.length && options.colour ? along(seats(spec, eyed, P, ones), next, P, ones, eyeSize(spec)).far : null, N = about ? facings(P, model.F, model.same) : P,
     plainly = (i: number): boolean => { const o = ones[i] * 3, hit = shell.surface.near(P[o], P[o + 1], P[o + 2], N[o], N[o + 1], N[o + 2], size * .05, .3); return !!hit && round.includes(shell.part[hit.face]); }, face = about ? complexion(model, eyed, number, about, plainly, options.colour!) : null;
-  report.painted = face?.painted ?? 0; report.eyes = options.eyes ?? (eyes.length > 0 && !made); if (report.eyes) sink(spec, P, eyed, model.same, number, next, ones);
+  report.painted = face?.painted ?? 0; report.lids = !!face; report.eyes = options.eyes ?? (eyes.length > 0 && !made); if (report.eyes) sink(spec, P, eyed, model.same, number, next, ones);
 
   // How well it lies.
   const far = [...off].sort((a, b) => a - b), limit = size * .035, by = new Map<number, number>(); report.middle = far[far.length >> 1]; report.most = far[Math.floor(far.length * .95)]; let astray = 0;
@@ -328,6 +330,11 @@ export function fit(spec: RigSpec, model: Loose, placed: THREE.Matrix4, options:
 function eyeSize(spec: RigSpec): number {
   const plan = rigPlan(spec), { surface: { P, F }, J, part } = shellOf(spec); let r = 0; part.forEach((name, f) => { if (name === 'eye') r = Math.max(r, _v.fromArray(P, F[f * 3] * 3).distanceTo(_w.setFromMatrixPosition(plan.bind.get(plan.table[J[F[f * 3] * 4]].id)!))); }); return r;
 }
+/** Where the skin round our eyes is looked for: from what the model has in their place. One that was made without eyes, as it should be, may have nothing there at all: its face lies behind ours. Then it is whatever comes nearest to them. */
+function seats(spec: RigSpec, eyed: Int32Array, P: Float32Array, ones: readonly number[]): number[] {
+  const has = [...eyed.keys()].filter(i => eyed[i] >= 0); if (has.length) return has; const { bind } = rigPlan(spec), reach = eyeSize(spec) * 1.15, at = ['eye_l', 'eye_r'].map(id => V().setFromMatrixPosition(bind.get(id)!));
+  return [...ones.keys()].filter(i => { _v.fromArray(P, ones[i] * 3); return at.some(eye => eye.distanceTo(_v) < reach); });
+}
 /** Where our eyes are to go, what the model has is pressed in behind them; and the skin round that goes along, less and less, so that it ends in a socket and not in rags. */
 function sink(spec: RigSpec, P: Float32Array, eyed: Int32Array, same: Uint32Array, number: Int32Array, next: readonly number[][], ones: readonly number[]): void {
   const plan = rigPlan(spec), deep = eyeSize(spec) * .8, wide = deep * .6, by = new Float32Array(ones.length * 3), there = [...eyed.keys()].filter(i => eyed[i] >= 0), { far, from } = along(there, next, P, ones, wide);
@@ -338,18 +345,18 @@ function sink(spec: RigSpec, P: Float32Array, eyed: Int32Array, same: Uint32Arra
 export const PAINTED = .1;
 /** What colour the skin round our eyes has, for our lids to have it too; and how much of what lies where the eyes will be has another. `near`: how far each point is from there (m), if it is near; `plain`: there
  * is nothing there but plain skin on our own body. If it has eyes painted on it they may be larger than ours, or a little lower: what hangs together with them in the same colours, on plain skin, is `eyed`
- * then as well. (His snout is as pale as the white of an eye.) */
+ * then as well. (His snout is as pale as the white of an eye.) Null: nothing round there has a colour that is known. */
 function complexion(model: Loose, eyed: Int32Array, number: Int32Array, near: Float64Array, plain: (point: number) => boolean, colour: NonNullable<FitOptions['colour']>): { skin: THREE.Color; painted: number } | null {
-  const uv = model.more.find(e => e.name === 'uv'), own = model.more.find(e => e.name === 'color'), faces: { at: number[]; c: number[]; eye: boolean }[] = [], c = new THREE.Color(); if (!uv && !own) return null;
+  const uv = model.more.find(e => e.name === 'uv'), own = model.more.find(e => e.name === 'color'), faces: { at: number[]; c: number[]; eye: boolean }[] = [], c = new THREE.Color();
   for (const r of model.runs) for (let i = r.from; i < r.to; i += 3) {
     const t = [0, 1, 2].map(k => model.F[i + k]), at = t.map(v => number[model.same[v]]), mean = (e: Extra, k: number): number => t.reduce((s, v) => s + e.data[v * e.size + k], 0) / 3;
     if (!at.every(v => Number.isFinite(near[v])) || !colour(r.material, uv ? mean(uv, 0) : 0, uv ? mean(uv, 1) : 0, c)) continue;
     // (as the eye sees it: a step in the dark counts for as much as one in the light)
     if (own) { c.r *= mean(own, 0); c.g *= mean(own, 1); c.b *= mean(own, 2); } faces.push({ at, c: c.convertLinearToSRGB().toArray(), eye: at.every(v => eyed[v] >= 0) });
   }
-  const there = faces.filter(f => f.eye), round = faces.filter(f => !f.eye && f.at.every(v => eyed[v] >= 0 || plain(v))), of = round.length > 8 ? round : there; if (!there.length) return null;
+  const there = faces.filter(f => f.eye), round = faces.filter(f => !f.eye && f.at.every(v => eyed[v] >= 0 || plain(v))), of = round.length > 8 || !there.length ? round : there; if (!of.length) return null;
   const skin = [0, 1, 2].map(k => of.map(f => f.c[k]).sort((x, y) => x - y)[of.length >> 1]), apart = (x: readonly number[], y: readonly number[]): number => Math.max(...x.map((v, k) => Math.abs(v - y[k])));
-  const paint = there.filter(f => apart(f.c, skin) > .17), painted = paint.length / there.length;
+  const paint = there.filter(f => apart(f.c, skin) > .17), painted = there.length ? paint.length / there.length : 0;
   if (painted >= PAINTED) for (let more = true, left = round.filter(f => apart(f.c, skin) > .17 && paint.some(p => apart(p.c, f.c) < .07)); more;) {
     more = false; left = left.filter(f => { const eye = f.at.map(v => eyed[v]).find(j => j >= 0); if (eye === undefined) return true; for (const v of f.at) eyed[v] = eye; more = true; return false; });
   }

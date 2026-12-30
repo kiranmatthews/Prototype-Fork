@@ -2,16 +2,16 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { KING } from '../levels/king-tide';
 import { CONST } from '../tuning';
-import { fit, nudged, PAINTED, place, readLoose, still, type Fitted, type Loose, type Nudge, type Placed, type Sheet } from './tideFit';
-import { archive, asks, bindFile, bindName, cut, measured, pictures, plainFile, portraits, skinFile, together, type Picture, type Plain } from './tideHandoff';
+import { fit, nudged, PAINTED, readLoose, still, type Fitted, type Loose, type Nudge, type Placed, type Sheet } from './tideFit';
+import { archive, asks, bindFile, bindName, cut, draws, measured, pictures, plainFile, portraits, skinFile, together, type Picture, type Plain } from './tideHandoff';
 import { rigPlan, tideGrey, type RigSpec } from './tideProxy';
 import { GROM_SHEETS, KING_SHEETS, ReviewFight, SAYS, THING_SHEETS } from './tideReviewScenes';
 import { PARTS, ReviewStage, VIEWS, whose, type Overlay, type PageShot, type PartName, type View } from './tideReviewStage';
 import { amount, handoff, LIMIT, role } from './tideRigNotes';
-import { TIDE_SET, tryPiece, WALKED, type SetReport } from './tideSet';
+import { HAND, TIDE_SET, tryPiece, WALKED, type SetReport } from './tideSet';
 import { exportPiece, greyMesh, readAll, seat, seated, setPieces, type PieceInfo } from './tideSetNotes';
 import { fitSkin, greyBody, readSkin, TIDE_SKINS, type SkinReport } from './tideSkin';
-import { faults, lies, sheetOf, strain, type Moment } from './tideStrain';
+import { faults, lies, sheetOf, strain, tops, type Fault, type Moment } from './tideStrain';
 import { shellOf } from './tideSurface';
 
 // THE REVIEW PAGE (tools/king-tide/rig-review.html): every rig of King Tide's fight as it is bound and in all it does; its bind pose and its pictures to take out;
@@ -158,8 +158,11 @@ interface Guest {
   /** What is to be said of it. */ lines: Line[];
 }
 interface Line { readonly kind: '' | 'odd' | 'bad'; readonly text: string; /** Something that can be done about it, or looked at. */ readonly go?: { readonly name: string; readonly run: () => void } }
+const asLine = ({ bad, text }: Fault): Line => ({ kind: bad ? 'bad' : 'odd', text });
 const guests = new Map<string, Guest>(), moments = new Map<string, readonly Moment[]>();
 
+/** Where a model belongs that came of some size and turned some way. (A log is stood on, as the rock is: it has to be as wide as that takes. The last hand's breadth of its top may be bark.) */
+const found = ({ spec, piece }: Rig, model: Loose, from?: THREE.Matrix4): Placed => { const { stood } = handoff(spec.id); return seat(piece ?? { body: spec, piece: { stood: stood && { top: stood.top, reach: stood.reach - HAND } } }, model, from); };
 /** To where a model is spoken of, beside the picture; on a small screen that is under it, and nothing is moved about. */
 const look = (): void => { if (innerWidth <= 820) return; const drop = $('drop'), aside = drop.closest('aside')!; aside.scrollTop += drop.getBoundingClientRect().top - aside.getBoundingClientRect().top - 46; };
 /** The parts a rig is seen in. */
@@ -170,18 +173,18 @@ async function bring(name: string, bytes: ArrayBuffer, asLoose = false): Promise
   try {
     const gltf = await readSkin(bytes.slice(0)), tried = fitSkin(rigPlan(spec), gltf), sheets = tried.meshes.map(sheetOf); for (const m of tried.meshes) m.geometry.dispose(); const { report: r } = tried;
     if (!r.foreign && !asLoose) {
-      const guest: Guest = { name, gltf, loose: null, placed: null, nudge: still(), fitted: null, bytes, url: '', worn: false, bend: false, lines: size(gltf, r.triangles, spec, ourselves(gltf, spec)) }; guests.set(spec.id, guest);
+      const guest: Guest = { name, gltf, loose: null, placed: null, nudge: still(), fitted: null, bytes, url: '', worn: false, bend: false, lines: [...size(gltf, r.triangles, spec, ourselves(gltf, spec)), ...inGoes(sheets.length, 'each of its meshes and materials')] }; guests.set(spec.id, guest);
       if (r.ok) {
         const own = guest.lines, seen = await rehearsed(spec, part, text => { report([...own, { kind: '', text }]); }), lie = lies(spec, sheets), wrong = faults(spec, lie), whole = !r.stiff.length && !wrong.some(f => f.bad);
         guest.lines = [...(whole ? [{ kind: '' as const, text: lie.grey === 'alone' ? 'This is our own grey body, as it went out: the game takes it as it is.' : 'It is rigged to these joints, and fits: the game takes it as it is.' }] : []), ...own,
-          ...wrong.map(({ bad, text }) => ({ kind: bad ? 'bad' as const : 'odd' as const, text })), ...tries(name, bytes, gltf, r),
+          ...wrong.map(asLine), ...tries(name, bytes, gltf, r),
           ...(whole && lie.grey !== 'alone' ? tears(spec, sheets, seen, 'Under the arms that is because some points of the arm go with the body, or the other way about: Data Transfer takes the nearest face, and there that is often the wrong one. Paint the inner side of the arm to the arm alone.') : [])]; await wear(guest);
       } else guest.lines.push(...tries(name, bytes, gltf, r));
     } else {
       const loose = readLoose(gltf), triangles = loose.F.length / 3, guest: Guest = { name, gltf, loose, placed: null, nudge: still(), fitted: null, bytes: null, url: '', worn: false, bend: true, lines: size(gltf, triangles, spec) }; guests.set(spec.id, guest);
       // (whoever has weighted it means to have it worn with his weights)
       if (r.unbound) guest.lines.push({ kind: 'bad', text: 'Our joints are in the file, but its mesh does not hang on them, and so the weights painted on it are lost: it has been fitted here as a model without bones. In Blender: select the mesh, then the armature, Ctrl+P, Armature Deform; and export again with Skinning on.' });
-      if (triangles <= LIMIT) { report([...guest.lines, { kind: '', text: 'Finding its place …' }]); await breath(); guest.placed = place(spec, loose); await dress(guest); }
+      if (triangles <= LIMIT) { report([...guest.lines, { kind: '', text: 'Finding its place …' }]); await breath(); guest.placed = found(mine, loose); await dress(guest); }
     }
   } catch (error) { off(spec.id); guestShown(); report([{ kind: 'bad', text: `${name}: ${wrong(error)}` }]); look(); await go(0, true); works(false); return; }
   guestShown(); look(); if (!guests.get(spec.id)?.worn) await go(0, playing); works(false);
@@ -192,7 +195,7 @@ function tries(name: string, bytes: ArrayBuffer, gltf: GLTF, r: SkinReport): Lin
   const knows = (x: Rig): number => x.piece ? 0 : x.spec.joints.filter(j => names.has(j.id)).length, best = rigs.reduce((a, b) => knows(b) > knows(a) ? b : a, mine!);
   if (best !== mine) return [{ kind: 'bad', text: `Its joints are those of another rig: ${best.spec.name}. Choose that one, and give it this file again.`, go: { name: 'Go to it', run: () => { void choose(best.spec.id); } } }];
   const strange = r.warnings.filter(w => /is not one of ours/.test(w)), first = (text: string): string => text.replace(/^./, c => c.toUpperCase()); for (const text of r.errors) if (!/triangles/.test(text)) out.push({ kind: 'bad', text: `${first(text)}.` });
-  for (const text of r.warnings) if (!strange.includes(text)) out.push({ kind: /left out$/.test(text) ? 'bad' : 'odd', text: `${first(text)}.` });
+  for (const text of r.warnings) if (!strange.includes(text)) out.push({ kind: /not bound to any joint/.test(text) ? 'bad' : 'odd', text: `${first(text)}.` });
   if (strange.length) out.push({ kind: 'odd', text: `${r.extra.length === 1 ? 'One of its joints is not of this rig: it rides on the one' : `${r.extra.length} of its joints are not of this rig: each rides on whichever`} of ours it hangs from (${r.extra.slice(0, 4).join(', ')}${r.extra.length > 4 ? ' …' : ''}).` });
   if (!r.ok && r.triangles <= LIMIT) out.push({ kind: 'odd', text: 'Put that right where it was made. Or leave its bones out of it, and have it fitted here:',
     go: { name: 'Fit it without them', run: () => { void bring(name, bytes, true); } } });
@@ -231,17 +234,21 @@ async function bringPiece(name: string, bytes: ArrayBuffer, piece: PieceInfo): P
 }
 /** What is wrong with it where it stands, as the game would say it. (How many triangles there are has been said.) */
 const refusals = ({ errors, warnings }: SetReport): Line[] => [...errors.filter(e => !/is the most a model may have/.test(e)).map((e): Line => ({ kind: 'bad', text: `${e.replace(/^./, c => c.toUpperCase())}.` })), ...warnings.map((w): Line => ({ kind: 'odd', text: `${w.replace(/^./, c => c.toUpperCase())}.` }))];
+const metres = (v: number): string => v < .995 ? `${Math.round(v * 100)} cm` : `${v.toFixed(2)} m`;
+/** (More than three are worth a word.) */
+const inGoes = (n: number, of: string): Line[] => n > 3 ? [{ kind: '', text: `The game draws it in ${n} goes: one for ${of}. The fewer, the better: one picture for all of it is enough.` }] : [];
+const levelled = (by: number, who = 'stands'): Line[] => by > .02 ? [{ kind: by > .2 ? 'odd' : '', text: `Its top was uneven by up to ${metres(by)}, and has been levelled: somebody ${who} on it.` }] : [];
 /** It stands where it has been put: in the game's own way, if it keeps to the rules, and otherwise only here, with the grey one seen through it. */
 async function stands(guest: Guest, piece: PieceInfo): Promise<void> {
-  const { spec } = mine!, { gltf, placed } = guest, loose = guest.loose!, moved = Object.values(guest.nudge).some((v, i) => v !== (i ? 0 : 1)), lost = placed!.lost && !moved, asItIs = guest.whole && !moved, out = size(gltf, loose.F.length / 3, spec), m = (v: number): string => v < .995 ? `${Math.round(v * 100)} cm` : `${v.toFixed(2)} m`;
+  const { spec } = mine!, { gltf, placed } = guest, loose = guest.loose!, moved = Object.values(guest.nudge).some((v, i) => v !== (i ? 0 : 1)), lost = placed!.lost && !moved, asItIs = guest.whole && !moved, out = size(gltf, loose.F.length / 3, spec);
   const made = asItIs ? null : seated(piece, loose, nudged(spec, placed!.matrix, guest.nudge), guest.bend && !lost), r = made ? made.report : tryPiece(piece.piece, gltf.scene).report; guest.sheet = made?.sheet ?? null; guest.bytes = made ? plainFile(piece.id, made.sheet, gltf) : guest.came!;
   if (lost) out.push({ kind: 'bad', text: 'It lies on hardly any of the grey one. Is it a model of this piece? If it is, turn it and move it with the sliders till it does.' });
   else {
     if (r.ok) out.unshift({ kind: '', text: `It keeps to all of the rules, and stands there as the game will have it${asItIs ? ', from your file as it is' : ''}.` });
     if (made) out.push({ kind: '', text: `${moved ? 'It stands where you have put it' : 'It came in another size, or lay elsewhere: it has been brought to where the grey one stands'}${r.ok ? ', and the file from here has it so' : ''}.` });
-    if (made) out.push(...crumbs(loose)); if (made && made.evened > .02) out.push({ kind: made.evened > .2 ? 'odd' : '', text: `Its top was uneven by up to ${m(made.evened)}, and has been levelled: somebody ${piece.id === 'bank' ? 'sits' : 'stands'} on it.` });
-    if (made && made.pressed > .02) out.push({ kind: made.pressed > .6 ? 'odd' : '', text: `What stood over the edge of its top, or out in front of it, has been pressed back, by ${m(made.pressed)} at the most.` });
-    out.push(...refusals(r)); if (!r.ok) out.push({ kind: 'odd', text: 'The game would not take it like that: it would leave the grey one there, and say the same. Have its place found again, move it with the sliders until no red is left, or put it right where it was made.' });
+    if (made) out.push(...crumbs(loose), ...levelled(made.evened, piece.id === 'bank' ? 'sits' : 'stands'));
+    if (made && made.pressed > .02) out.push({ kind: made.pressed > .6 ? 'odd' : '', text: `What stood over the edge of its top, or out in front of it, has been pressed back, by ${metres(made.pressed)} at the most.` });
+    if (made) out.push(...inGoes(draws([made.sheet], gltf), 'each of its materials')); out.push(...refusals(r)); if (!r.ok) out.push({ kind: 'odd', text: 'The game would not take it like that: it would leave the grey one there, and say the same. Have its place found again, move it with the sliders until no red is left, or put it right where it was made.' });
   }
   guest.lines = out; await (r.ok && !lost ? wear(guest) : bare(guest));
 }
@@ -258,7 +265,7 @@ async function dress(guest: Guest): Promise<void> {
   tell('Giving it weights …'); await breath(); const moved = Object.values(guest.nudge).some((v, i) => v !== (i ? 0 : 1)), at = nudged(spec, placed.matrix, guest.nudge);
   const { sheets, report: r } = guest.fitted = fit(spec, loose, at, { bend: guest.bend, fixed: moved || placed.lost, eyes: guest.eyes, moments: seen, colour: handoff(spec.id).eyes.length ? await painted(guest.gltf) : undefined });
   const eyes = r.eyes ? sheets.filter(s => s.ours).reduce((sum, s) => sum + s.F.length / 3, 0) : 0;
-  guest.bytes = skinFile(spec, guest.fitted, guest.gltf); guest.lines = [...size(guest.gltf, own + eyes, spec, eyes), ...said, ...findings(guest, spec, seen)]; await (amount(spec.id, own + eyes, eyes).kind === 'bad' ? bare(guest) : wear(guest));
+  guest.bytes = skinFile(spec, guest.fitted, guest.gltf); guest.lines = [...size(guest.gltf, own + eyes, spec, eyes), ...inGoes(draws(eyes ? sheets : sheets.slice(0, 1), guest.gltf), `each of its materials${eyes ? ', and one for our eyes' : ''}`), ...said, ...findings(guest, spec, seen)]; await (amount(spec.id, own + eyes, eyes).kind === 'bad' ? bare(guest) : wear(guest));
 }
 function findings(guest: Guest, spec: RigSpec, seen?: readonly Moment[]): Line[] {
   const { report: r, sheets: [skin] } = guest.fitted!, { placed } = guest, cm = (m: number): string => m < .1 ? `${(m * 100).toFixed(1)} cm` : `${m.toFixed(2)} m`,
@@ -277,16 +284,19 @@ function findings(guest: Guest, spec: RigSpec, seen?: readonly Moment[]): Line[]
   // (a hand beside our hand is in the wrong place; a hat with another brim is only another hat)
   out.push({ kind: r.astray > (rigPlan(spec).limbs.length ? .04 : .5) ? 'odd' : '',
     text: `Half of it lies within ${cm(r.middle)} of the grey body, and nearly all within ${cm(r.most)}.${r.astray > .01 ? ` ${percent(r.astray)} stands well off it${where ? `, mostly at the ${where}` : ''}.` : ''}` });
-  out.push(...crumbs(guest.loose!));
+  out.push(...crumbs(guest.loose!)); const top = tops(spec, [skin]);
+  // (of the top of what is no log at all there is nothing to be said)
+  if (!placed!.lost) out.push(...(top.some(t => t.bad) ? [] : levelled(r.evened)), ...(r.pressed > .02 ? [{ kind: '' as const, text: `Its bark has been pressed back by up to ${metres(r.pressed)} close under the top, for a light goes round the rim there.` }] : []), ...top.map(asLine));
   if (r.things > 1) out.push({ kind: '', text: `${r.things} things that do not touch${r.stiff ? `; ${r.stiff === 1 ? 'one of them is small and keeps its shape' : `${r.stiff} of them are small and keep their shape`}` : ''}.` });
   if (r.cut) out.push({ kind: '',
     text: handoff(spec.id).apart!.length ? `Cut into the pieces it breaks into, which makes ${r.triangles.toLocaleString('en-US')} triangles of it. The raw faces inside are ours.`
       : 'Each triangle goes with the thing that is nearest to it.' });
   const face = r.still.filter(j => /^(eye|lid|squint)/.test(j)), rest = [...new Set(r.still.filter(j => !face.includes(j)).map(j => said(j).replace(/^(left|right) /, '')))], made = !face.some(j => /^eye/.test(j)), drawn = r.painted >= PAINTED, put = { name: 'put ours in', run: () => { void refit(guest, () => { guest.eyes = true; }); } };
   if (handoff(spec.id).eyes.length) {
-    if (r.eyes) out.push(drawn || made ? { kind: 'odd', text: 'Ours are in the place of its own eyes. Look at its face from close by: what is still seen of its own can only be cured by a model made from pictures without eyes.' } : { kind: '', text: 'Our eyes are in it, and our lids have the colour of its skin.' });
+    if (r.eyes) out.push(drawn || made ? { kind: 'odd', text: 'Ours are in the place of its own eyes. Look at its face from close by: what is still seen of its own can only be cured by a model made from pictures without eyes.' } : { kind: '', text: `Our eyes are in it${r.lids ? ', and our lids have the colour of its skin' : ''}.` });
     else if (made) { if (face.some(j => /^lid/.test(j))) out.push({ kind: 'odd', text: 'It has eyes of its own, and no lids to shut over them. Or', go: put }); }
     else out.push({ kind: 'odd', text: drawn ? 'Its eyes are painted on, and will neither look nor blink. The pictures from here have none: make it again from those, or' : 'It has no eyes:', go: put });
+    if (r.eyes && !r.lids) out.push({ kind: 'odd', text: 'Our lids have stayed grey: no skin with a colour was found round about our eyes. Look whether its face is where ours is.' });
   }
   if (rest.length) out.push({ kind: '', text: `Of one piece with what is behind it, and so it does not swing: ${rest.join(', ')}.` });
   out.push(...tears(spec, [skin], seen, 'Under the arms that is because they lay on the body when it was made. From the pictures with the arms up it comes out better.')); return out;
@@ -318,22 +328,24 @@ async function rehearse(spec: RigSpec, name: PartName): Promise<Moment[]> {
   return out;
 }
 
-/** What colour the model has at a place on one of its pictures. */
+/** What colour the model has at a place on one of its pictures. Some files are black, or have no picture, and hold it in what they give out of light: then it is that which is seen. */
 async function painted(gltf: GLTF): Promise<NonNullable<Parameters<typeof fit>[3]>['colour']> {
-  const count = (gltf.parser.json as { materials?: unknown[] }).materials?.length ?? 0, sheets: { data: Uint8ClampedArray | null; tint: THREE.Color }[] = [], n = 256;
+  const count = (gltf.parser.json as { materials?: unknown[] }).materials?.length ?? 0, n = 256, sheets: { own: Paint; glow: Paint | null }[] = [];
   for (let i = 0; i < count; i++) {
-    const m = await gltf.parser.getDependency('material', i) as THREE.MeshStandardMaterial, canvas = document.createElement('canvas'), c = canvas.getContext('2d', { willReadFrequently: true })!;
-    canvas.width = canvas.height = n; if (m.map?.image) c.drawImage(m.map.image as CanvasImageSource, 0, 0, n, n);
-    sheets.push({ data: m.map?.image ? c.getImageData(0, 0, n, n).data : null, tint: m.color ?? new THREE.Color(1, 1, 1) });
+    const m = await gltf.parser.getDependency('material', i) as THREE.MeshStandardMaterial, paint = (map: THREE.Texture | null, tint = new THREE.Color(1, 1, 1)): Paint => {
+      const canvas = document.createElement('canvas'), c = canvas.getContext('2d', { willReadFrequently: true })!; canvas.width = canvas.height = n; if (map?.image) c.drawImage(map.image as CanvasImageSource, 0, 0, n, n); return { data: map?.image ? c.getImageData(0, 0, n, n).data : null, tint };
+    };
+    sheets.push({ own: paint(m.map, m.color), glow: m.emissiveMap?.image ? paint(m.emissiveMap, m.emissive) : null });
   }
+  const read = ({ data, tint }: Paint, u: number, v: number, out: THREE.Color): void => {
+    out.setRGB(1, 1, 1); if (data) { const at = (Math.floor((v - Math.floor(v)) * n) * n + Math.floor((u - Math.floor(u)) * n)) * 4; out.setRGB(data[at] / 255, data[at + 1] / 255, data[at + 2] / 255, THREE.SRGBColorSpace); } out.multiply(tint);
+  };
   return (material, u, v, out) => {
-    const s = sheets[material]; if (!s) return false; out.setRGB(1, 1, 1);
-    if (s.data) {
-      const at = (Math.floor((v - Math.floor(v)) * n) * n + Math.floor((u - Math.floor(u)) * n)) * 4; out.setRGB(s.data[at] / 255, s.data[at + 1] / 255, s.data[at + 2] / 255, THREE.SRGBColorSpace);
-    }
-    out.multiply(s.tint); return true;
+    const s = sheets[material]; if (!s) return false; read(s.own, u, v, out); if (s.glow && (!s.own.data || Math.max(out.r, out.g, out.b) < .01)) read(s.glow, u, v, out); return true;
   };
 }
+/** A picture, small, and what it is multiplied by. */
+interface Paint { readonly data: Uint8ClampedArray | null; readonly tint: THREE.Color }
 
 /** On to the rig by the same road the game takes: a line in the table, and everything that wears it made anew. */
 async function wear(guest: Guest): Promise<void> {
@@ -407,7 +419,7 @@ function guestShown(): void {
     input.onchange = () => { void refit(g); }; return [label, input, out]; })); }
   if (g?.worn) {
     const file = `${spec.id}.glb`,
-      steps = [asCame(g) ? ['Copy your file to ', `public/enemies/king-tide/${file}`] : ['Save it as ', file, ' in ', 'public/enemies/king-tide/'],
+      steps = [[...asCame(g) ? ['Copy your file to ', `public/enemies/king-tide/${file}`] : ['Save it as ', file, ' in ', 'public/enemies/king-tide/'], ' (the first time you have to make that folder)'],
         ['Write this line into ', ...piece ? ['TIDE_SET', ' in ', 'src/boss/tideSet.ts'] : ['TIDE_SKINS', ' in ', 'src/boss/tideSkin.ts'], ': ', line(spec.id)],
         ...(spec.id === 'king' ? [['Take the faces in his health bar again, for they are pictures of him: with ', 'npm run dev', ' running, ', 'node tools/king-tide/portraits.mjs', '; and then ', 'node tools/test-boss-hud.mjs']] : []), ['Run ', piece ? 'node tools/test-tide-set.mjs' : 'npm run check:tide-rigs', ', and play the fight.']];
     $('where').replaceChildren(...steps.map(words => {
@@ -486,8 +498,8 @@ function wire(): void {
   addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
   addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); take(e.dataTransfer?.files); });
   const guest = (): Guest => guests.get(mine!.spec.id)!;
-  $('settle').addEventListener('click', () => { const g = guest(); if (mine!.piece) { void refit(g, () => { g.whole = true; g.placed = { matrix: new THREE.Matrix4(), miss: 0, unsure: false, lost: false }; g.nudge = still(); }); return; } void refit(g, () => { g.placed = place(mine!.spec, g.loose!, nudged(mine!.spec, g.placed!.matrix, g.nudge)); g.nudge = still(); }); });
-  $('again').addEventListener('click', () => { const g = guest(); void refit(g, () => { if (mine!.piece) g.whole = false; g.placed = mine!.piece ? seat(mine!.piece, g.loose!) : place(mine!.spec, g.loose!); g.nudge = still(); }); });
+  $('settle').addEventListener('click', () => { const g = guest(); if (mine!.piece) { void refit(g, () => { g.whole = true; g.placed = { matrix: new THREE.Matrix4(), miss: 0, unsure: false, lost: false }; g.nudge = still(); }); return; } void refit(g, () => { g.placed = found(mine!, g.loose!, nudged(mine!.spec, g.placed!.matrix, g.nudge)); g.nudge = still(); }); });
+  $('again').addEventListener('click', () => { const g = guest(); void refit(g, () => { if (mine!.piece) g.whole = false; g.placed = found(mine!, g.loose!); g.nudge = still(); }); });
   for (const id of ['bend', 'eyes'] as const) tick(id).addEventListener('change', () => { const g = guest(); void refit(g, () => { g[id] = tick(id).checked; }); });
   tick('ghost').addEventListener('change', () => { through[mine!.piece ? 'piece' : 'rig'] = tick('ghost').checked; trial(guest()); stage.draw(); });
   $('save').addEventListener('click', () => { const g = guest(); if (g.bytes) save(`${mine!.spec.id}.glb`, new Blob([g.bytes], { type: 'model/gltf-binary' })); });

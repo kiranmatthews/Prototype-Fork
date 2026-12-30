@@ -3,9 +3,10 @@ import type { Sheet } from './tideFit';
 import { rigPlan, type RigSpec } from './tideProxy';
 import type { BoneSet } from './tideBones';
 import { handoff } from './tideRigNotes';
+import { Body, HAND } from './tideSet';
 import { greyBody, type FittedMesh } from './tideSkin';
 import { limbName } from './tideStance';
-import { facings, shellOf, Surface, type Place } from './tideSurface';
+import { facings, LIT, meshOf, rimAt, shellOf, Surface, type Place } from './tideSurface';
 
 // WHAT IS TO BE EXPECTED OF A SKIN, before anybody has seen it move. First where it will tear: how much longer each edge of it gets in what the rig really does. A
 // skin that was made in one piece is drawn out between two joints that part, and the only way to know how far is to go through the acts. And then, of one that was
@@ -114,7 +115,10 @@ export interface Lie {
   readonly grey: 'no' | 'alone' | 'beside';
   /** Points of an eye or a lid that hang together with the skin of the face: so many edges would be drawn out between them whenever he blinks. */
   readonly lids: number;
+  /** What is wrong with its top, if it is stood on. */ readonly top: readonly Fault[];
 }
+/** Something that is wrong with a skin, for whoever made it; `bad`: as it is it cannot stay. */
+export interface Fault { readonly bad: boolean; readonly text: string }
 
 export function lies(spec: RigSpec, sheets: readonly Sheet[]): Lie {
   const plan = rigPlan(spec), shell = shellOf(spec), { surface: ours, size } = shell, points = sheets.reduce((n, s) => n + s.P.length / 3, 0), P = new Float32Array(points * 3), J = new Uint16Array(points * 4), W = new Float32Array(points * 4), faces: number[] = [];
@@ -141,7 +145,7 @@ export function lies(spec: RigSpec, sheets: readonly Sheet[]): Lie {
   // (eyes and lids that are things by themselves have no edge in common with the head)
   const turns = plan.table.map(s => /^(eye|lid|squint)_/.test(s.id)), blinks = (v: number): number => { let w = 0; for (let k = 0; k < 4; k++) if (turns[J[v * 4 + k]]) w += W[v * 4 + k]; return w; }; let lids = 0;
   if (handoff(spec.id).eyes.length) for (let i = 0; i < F.length; i += 3) for (let k = 0; k < 3; k++) if (Math.abs(blinks(F[i + k]) - blinks(F[i + (k + 1) % 3])) > .45) lids++;
-  skin.dispose(); return { lids, off: off / places.length, inward: inward / places.length, strange: strange / Math.max(1, known), with: goes, on: lying, bigger: big, away, grey: greyIn(spec, P, F.length) };
+  skin.dispose(); return { top: tops(spec, sheets), lids, off: off / places.length, inward: inward / places.length, strange: strange / Math.max(1, known), with: goes, on: lying, bigger: big, away, grey: greyIn(spec, P, F.length) };
 }
 /** Is every point of our grey body in it, to the millimetre? Nobody hits upon those by himself. */
 function greyIn(spec: RigSpec, P: Float32Array, corners: number): Lie['grey'] {
@@ -152,9 +156,24 @@ function greyIn(spec: RigSpec, P: Float32Array, corners: number): Lie['grey'] {
 }
 /** So much bigger or smaller than its bones a mesh may be, for nobody models to the point; and a thing without limbs a good deal more: a fin may be longer than ours, and point to the side. */
 const BIG = { body: .065, thing: .3 };
-/** What is wrong with a rigged file though every joint of it fits, for whoever made it; `bad`: as it is it cannot stay. */
-export function faults(spec: RigSpec, lie: Lie): { readonly bad: boolean; readonly text: string }[] {
-  const out: { bad: boolean; text: string }[] = [], bad = (text: string): void => { out.push({ bad: true, text }); }, { size } = shellOf(spec), percent = (k: number): string => `${Math.round(k * 100)} %`, limbs = rigPlan(spec).limbs.length > 0, { x, y, z } = lie.away;
+/** A log is stood on: the player stands where its top is meant to be, whatever the model has there. What stands up out of it is in his way, however thin; but it is no hole where the bark has a crack: so what is low is only what is so for a hand's breadth round about as well. And what stands out before the light round its rim hides that. */
+export function tops(spec: RigSpec, sheets: readonly Sheet[]): Fault[] {
+  const { stood } = handoff(spec.id); if (!stood) return []; const { top, reach, edge = reach } = stood, own = sheets.map(meshOf), body = new Body(own), out: Fault[] = [], m = (d: number): string => `${d.toFixed(2)} m`, cm = (d: number): string => d < 1 ? `${Math.round(d * 100)} cm` : m(d); for (const o of own) o.geometry.dispose();
+  const side = (x: number, z: number): string => Math.hypot(x, z) < .2 ? '' : Math.abs(x) > Math.abs(z) ? (x > 0 ? ', on the right (+X)' : ', on the left (-X)') : z > 0 ? ', in front (+Z)' : ', at the back (-Z)';
+  // Down on it all over (not along the seams where it is cut up: those all run through the middle, and past some of them one sees nothing); and every point that stands up, for a peg goes between.
+  const at: [number, number][] = [[.03, .05]]; for (let r = reach; r > .2; r -= .25) { const n = Math.ceil(r * 2 * Math.PI / .25); for (let i = 0; i < n; i++) at.push([Math.sin((i + .31) / n * Math.PI * 2) * r, Math.cos((i + .31) / n * Math.PI * 2) * r]); }
+  const near = [[0, 0], [HAND, 0], [-HAND, 0], [0, HAND], [0, -HAND]], all = body.heights(at.flatMap(([x, z]) => near.map(([u, w]) => [x + u, z + w] as const))), is = at.map((_, i) => Math.max(...all.slice(i * near.length, (i + 1) * near.length))); body.points((x, y, z) => { if (y > top + HAND && Math.hypot(x, z) < reach) { at.push([x, z]); is.push(y); } });
+  const k = is.reduce((w, y, i) => Math.abs(y - top) > Math.abs(is[w] - top) ? i : w, 0), [x, z] = at[k], off = is[k] - top, where = `${m(Math.hypot(x, z))} from the middle${side(x, z)}`;
+  if (Math.abs(off) > HAND) out.push({ bad: true, text: off < -1 ? `Its top has a hole, or ends too soon: there is nothing ${where}, and it is to be level out to ${m(reach)}. The player would stand in the air.` : `Its top is to be level at 0 out to ${m(reach)}, to within a hand: it is ${cm(Math.abs(off))} too ${off > 0 ? 'high' : 'low'} ${where}. The player would stand in ${off > 0 ? 'it' : 'the air'}.` });
+  const turns = Array.from({ length: 72 }, (_, i) => i / 36 * Math.PI); let most = 0, way = 0;
+  for (const down of [.1, .4, .7].map(k => k * LIT)) body.outline(top - down, turns).forEach((r, i) => { const past = r - rimAt(edge, down); if (past > most) { most = past; way = turns[i]; } });
+  if (most > .05) out.push({ bad: false, text: `Its bark, or a branch, stands out ${cm(most)} too far close under the top${side(Math.sin(way), Math.cos(way))}: it hides the light round the rim there, and that is what tells the player to get off it, or on to it.` });
+  return out;
+}
+
+/** What is wrong with a rigged file though every joint of it fits. */
+export function faults(spec: RigSpec, lie: Lie): Fault[] {
+  const out: Fault[] = [], bad = (text: string): void => { out.push({ bad: true, text }); }, { size } = shellOf(spec), percent = (k: number): string => `${Math.round(k * 100)} %`, limbs = rigPlan(spec).limbs.length > 0, { x, y, z } = lie.away;
   if (lie.grey === 'beside') bad('Our own grey body is still in it, and the two would flicker through each other. Take it out before you export.');
   if (lie.inward > .5) bad('It is inside out: its faces look inwards. In Blender: Edit Mode, select all, Mesh, Normals, Recalculate Outside.');
   // (of a thing that breaks half the faces are inside: where those are says nothing)
@@ -167,7 +186,7 @@ export function faults(spec: RigSpec, lie: Lie): { readonly bad: boolean; readon
     else if (lie.off > (limbs ? .15 : .4)) bad(`${percent(lie.off)} of it stands well off our grey body. Fit the model to that, and leave the bones where they are.`);
   }
   if (lie.lids > 20 && lie.grey !== 'alone') out.push({ bad: false, text: 'Its lids are of one piece with its face, and will tear out of it when he blinks. Give eyes and lids meshes of their own (or keep those of the grey body), or paint all that is in eye_*, lid_* and squint_* to head_vol.' });
-  return out;
+  return [...out, ...lie.top];
 }
 
 const _v = new THREE.Vector3();

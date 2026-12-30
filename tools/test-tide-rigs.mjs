@@ -14,9 +14,9 @@ import { createServer } from 'vite';
 //            node tools/test-tide-rigs.mjs --pin
 //   files  a bind pose taken out and put on again as every modelling program may have mangled it on the way; and what does not fit is refused, by name
 //   judge  what the joints of a rigged file do not tell: points that hang on nothing, a mesh that is not bound, that is too big, elsewhere or inside out, left for right, our own grey body still in it
-//   fit    a model without bones, all of one piece, turned, of another size and in a pose of its own, its arms beside its belly: brought on to the king and a grom; eyes in the place of its own; a log
-//          that is cut up; and small things that are not to be called lost
-//   out    the pictures: four sides on a sheet, no eyes, room for ours in what is asked for
+//   fit    a model without bones, all of one piece, turned, of another size and in a pose of its own, its arms beside its belly: brought on to the king and a grom; eyes in the place of its own, or where it has
+//          none, and lids of its colour; a log that is cut up, its top level, and what stands on it told of; small things that are not to be called lost; and a model of many parts that comes out as one
+//   out    the pictures: four sides on a sheet, no eyes, room for ours in what is asked for, and words for the sheet and for a single picture
 //   skins  whatever TIDE_SKINS (src/boss/tideSkin.ts) names is there, and fits
 const PARTS = ['rigs', 'files', 'judge', 'fit', 'out', 'skins'], pin = process.argv.includes('--pin'), only = process.argv.slice(2).filter(a => !a.startsWith('--')).flatMap(a => a.split(',')),
   part = name => pin ? name === 'rigs' : !only.length || only.includes(name);
@@ -35,7 +35,7 @@ let failed = 0; const bad = (what, how = '') => { failed++; console.log(`  NOT R
 try {
   const load = file => server.ssrLoadModule(`/src/boss/${file}.ts`), RIGS = [];
   for (const file of ['tideKing', 'tideGromView', 'tideProps']) RIGS.push(...(await load(file)).RIGS);
-  const { BoneSet, TIDE_CONTRACT } = await load('tideBones'), { rigPlan } = await load('tideProxy'), { TIDE_SKINS, SkinSlot, exportRig, fitSkin, greyBody, readSkin } = await load('tideSkin'), { handoff, LIMIT, amount } = await load('tideRigNotes'), { faults, lies, sheetOf } = await load('tideStrain');
+  const { BoneSet, TIDE_CONTRACT } = await load('tideBones'), { rigPlan } = await load('tideProxy'), { TIDE_SKINS, SkinSlot, exportRig, fitSkin, greyBody, readSkin } = await load('tideSkin'), { handoff, LIMIT, amount } = await load('tideRigNotes'), { faults, lies, sheetOf, tops } = await load('tideStrain');
   const rig = id => RIGS.find(r => r.id === id);
   // (what is in the table is looked at in the end, and by itself: till then it is all grey)
   const worn = { ...TIDE_SKINS }; for (const id of Object.keys(worn)) delete TIDE_SKINS[id];
@@ -109,10 +109,11 @@ try {
       set.dispose(); g.dispose();
     }
     // The guide says of each what it is.
-    const guide = new Map(readFileSync(join(root, 'docs/KING_TIDE_SKINNING.md'), 'utf8').split('\n').map(l => /^\| `(\w+)` \| ([^|]+) \| ([^|]+) \| ([^|]+) \|/.exec(l)).filter(Boolean).map(m => [m[1], m.slice(2, 5).join(' | ')]));
+    const guide = new Map(readFileSync(join(root, 'docs/KING_TIDE_SKINNING.md'), 'utf8').split('\n').map(l => /^\| `(\w+)` \| ([^|]+) \| ([^|]+) \| ([^|]+) \|(.*)/.exec(l)).filter(Boolean).flatMap(m => [[m[1], m.slice(2, 5).join(' | ')], [`${m[1]} stood`, m[5]]]));
     for (const { id, ...spec } of RIGS) {
       const g = greyBody({ id, ...spec }).geometry(), note = handoff(id),
         says = `${g.boundingBox.getSize(V()).toArray().map(v => v.toFixed(2)).join(' × ')} | ${note.budget.toLocaleString('en-US')} | ${note.many}`;
+      if (note.stood && !guide.get(`${id} stood`)?.includes(`${note.stood.reach.toFixed(2)} m`)) bad(id, `docs/KING_TIDE_SKINNING.md does not say that its top is to be level out to ${note.stood.reach.toFixed(2)} m`);
       g.dispose(); if (guide.get(id) !== says) bad(id, `docs/KING_TIDE_SKINNING.md has "${guide.get(id) ?? 'nothing'}", and it is "${says}"`);
     }
     // The joints, as they are pinned.
@@ -251,17 +252,19 @@ try {
       told.push(id);
     }
     { const spec = rig('crown_03'), { meshes } = fitSkin(rigPlan(spec), await readSkin(changed(await exportRig(spec), ({ P }) => { for (let i = 0; i < P.length; i++) P[i] *= 2.54; }))), said = faults(spec, lies(spec, meshes.map(sheetOf))); if (!said.some(f => f.bad && /2\.5 times bigger/.test(f.text))) bad('crown_03', `made in inches: "${said.map(f => f.text).join(' ') || 'nothing is wrong with it'}"`); }
+    // (a log somebody has weighted himself, with a stump left standing on it)
+    for (const id of ['stool', 'throne_log']) { const spec = rig(id), { meshes } = fitSkin(rigPlan(spec), await readSkin(changed(await exportRig(spec), ({ P }) => { for (let i = 0; i < P.length; i += 3) if (P[i + 1] > -.01 && Math.hypot(P[i], P[i + 2]) < .9) P[i + 1] += .6; }))), said = faults(spec, lies(spec, meshes.map(sheetOf))); if (!said.some(f => f.bad && /level at 0 .* 60 cm too high/.test(f.text))) bad(id, `with a stump on it: "${said.map(f => f.text).join(' ') || 'nothing is wrong with it'}"`); }
     for (const spec of RIGS) { const { meshes } = fitSkin(rigPlan(spec), await readSkin(await exportRig(spec))), said = faults(spec, lies(spec, meshes.map(sheetOf))); if (said.length) bad(spec.id, `its own bind pose is found fault with: ${said.map(f => f.text).join(' ')}`); }
     console.log(`judge: ${told.join(' and ')}: what hangs on nothing is refused; and a mesh that is too big, elsewhere, inside out, left for right, or has our grey body beside it is told by its cause`);
   }
 
   // ---- a model without bones ------------------------------------------------------------------------------------------------------------
   if (part('fit')) {
-    const { readLoose, place, fit, grown } = await load('tideFit'), { skinFile } = await load('tideHandoff'), { Surface, facings, closedParts } = await load('tideSurface');
-    /** As a generator would have it: a grey body in some pose with everything on it melted into one closed skin. */
-    const melted = (spec, pose, fine) => {
+    const { readLoose, place, fit, grown } = await load('tideFit'), { skinFile, draws } = await load('tideHandoff'), { seat } = await load('tideSetNotes'), { Surface, facings, closedParts } = await load('tideSurface');
+    /** As a generator would have it: a grey body in some pose with everything on it melted into one closed skin. `keep`: only these parts of it. */
+    const melted = (spec, pose, fine, keep = () => true) => {
       const body = greyBody(spec), g = body.geometry(), F = Uint32Array.from(g.index.array), set = new BoneSet(rigPlan(spec)); set.begin(); pose(set); set.commit(); set.snap();
-      const from = skinned({ geometry: g, bindMatrix: new THREE.Matrix4() }, set), size = g.boundingBox.getSize(V()).length(), skin = melt(from, F, closedParts(from, F, body.pieces), size / fine);
+      const from = skinned({ geometry: g, bindMatrix: new THREE.Matrix4() }, set), size = g.boundingBox.getSize(V()).length(), skin = melt(from, F, closedParts(from, F, body.pieces.filter(keep)), size / fine);
       return { skin, from, F, size, bind: g.getAttribute('position').array, J: g.getAttribute('skinIndex').array, W: g.getAttribute('skinWeight').array };
     };
     /** Lying askew in a file of its own, with no more said of it than that. */
@@ -331,7 +334,12 @@ try {
         const paint = ours?.more.find(e => e.name === 'color').data ?? [], g = own_.geometry(), index = g.index.array, lid = new Set(own_.pieces.filter(o => o.part === 'lid').flatMap(o => Array.from(index.subarray(o.from, o.to)))), used = [...new Set(own_.pieces.filter(o => handoff(id).eyes.includes(o.part)).flatMap(o => Array.from(index.subarray(o.from, o.to))))]; g.dispose();
         const off_ = used.reduce((d, v, i) => lid.has(v) ? Math.max(d, ...skinned_.map((c, k) => Math.abs(c - paint[i * 3 + k]))) : d, 0); if (off_ > .02) bad(id, `our lids are of another colour than its skin (${off_.toFixed(2)})`);
         let shows = 0, all = 0; for (let i = 0; i < count; i++) if (white[i]) { all++; if (p.fromArray(face.P, i * 3).setX(Math.abs(p.x)).distanceTo(eye) > big * 1.02) shows++; } if (shows > all * .1) bad(id, `${shows} of ${all} points of its painted eyes are seen beside ours`);
-        const plain = fit(spec, model, put.matrix); if (!plain.report.eyes) bad(id, 'a face without eyes is left without');
+        const plain = fit(spec, model, put.matrix); if (!plain.report.eyes) bad(id, 'a face without eyes is left without'); if (plain.report.lids) bad(id, 'nobody knows what colour it has, and its lids are said to have that');
+        // Made without eyes, as the pictures have it: its face may lie behind ours all over, and our lids have its colour all the same.
+        const { skin: smooth } = melted(spec, () => { /* as it is */ }, 70, o => !handoff(id).eyes.includes(o.part)), S = smooth.P; for (let i = 0; i < S.length; i += 3) { const d = Math.hypot(Math.abs(S[i]) - eye.x, S[i + 1] - eye.y) / big; if (d < 1.6 && S[i + 2] > eye.z - big) S[i + 2] -= (id === 'king' ? .6 : .3) * big * (1 - Math.max(0, d - .8) / .8); }
+        const blind = file(smooth, m); blind.scene.children[0].geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: smooth.P.length }, (_, i) => skinned_[i % 3]), 3));
+        const face_ = readLoose(blind), { sheets: [, own2], report } = fit(spec, face_, place(spec, face_).matrix, { bend: true, fixed: false, colour }), tint = own2?.more.find(e => e.name === 'color').data ?? [], off2 = used.reduce((d, v, i) => lid.has(v) ? Math.max(d, ...skinned_.map((c, k) => Math.abs(c - tint[i * 3 + k]))) : d, 0);
+        if (!report.eyes || !report.lids || report.painted !== 0 || !(off2 < .02)) bad(id, `made without eyes, our lids are of another colour than its skin (${off2.toFixed(2)}), and ${report.lids ? 'it is' : 'it is not'} said that they have it`);
       }
     }
     // Small things: a coconut without white in it, a hat that is open below. They are what they are, and are not to be called lost; and what is something else is.
@@ -379,7 +387,22 @@ try {
       if (mixed) bad('stool', `${mixed} triangles belong to two wedges`);
       if (wedges.size !== 6 || Math.min(...wedges.values()) < .4 * Math.max(...wedges.values())) bad('stool', `it was cut into ${wedges.size}`);
       if (Math.abs(top) > size * .015) bad('stool', `its top is ${cm(top)} off`); if (!raw?.ours || new Set(raw.J.filter((_, i) => i % 4 === 0)).size !== 6) bad('stool', 'its raw faces are not ours');
-      assert.ok(fitSkin(rigPlan(spec), await readSkin(skinFile(spec, out, gltf))).report.ok); told.push(`a log in ${wedges.size} wedges, ${mixed} triangles torn`); }
+      assert.ok(fitSkin(rigPlan(spec), await readSkin(skinFile(spec, out, gltf))).report.ok); told.push(`a log in ${wedges.size} wedges, ${mixed} triangles torn`);
+      // It is stood on. What is a little uneven is levelled, and bark that is a little too thick close under the rim is pressed back; anything else is told of, by how much and where.
+      const { stood } = handoff('stool'), wave = (x, z) => .09 * Math.sin(x * 2.3 + z) * Math.sin(z * 1.9 - 1), on = f => { const P = skin.P.slice(); for (let i = 0; i < P.length; i += 3) { const [x, y, z] = P.subarray(i, i + 3), r = Math.hypot(x, z); P.set(f(x, y, z, r, y > -.1), i); } return P; };
+      for (const [name, f, bad_, word] of [['as it is', (x, y, z) => [x, y, z]], ['uneven by a hand', (x, y, z, _r, top) => [x, y + (top ? wave(x, z) : 0), z]], ['thick bark', (x, y, z, r) => { const k = r > 2.2 ? 1 + .04 * (1 + Math.sin(Math.atan2(x, z) * 7)) : 1; return [x * k, y, z * k]; }],
+        ['a stump on it', (x, y, z, r, top) => [x, y + (top && r < .8 ? .9 : 0), z], true, /(8[5-9]|9[0-5]) cm too high 0\.\d+ m/], ['a bowl', (x, y, z, r, top) => [x, y - (top ? .8 * Math.max(0, 1 - r / 2) : 0), z], true, /too low 0\.\d+ m/], ['cut at a slant', (x, y, z, _r, top) => [x, y + (top ? .3 * x : 0), z], true, /too (high|low) \d\.\d+ m from the middle, on the/],
+        ['a branch at the rim', (x, y, z, r) => { const k = z > 2 && Math.abs(x) < .4 && y > -.4 && y < -.02 ? 1.4 : 1; return [x, y, z * k]; }, false, /stands out \d+ cm too far .* in front/]]) {
+        const loose = readLoose(file({ ...skin, P: on(f) }, askew(.27, .03, .5, -.02))), { sheets: [top_], report } = fit(spec, loose, seat({ body: spec, piece: { stood: { top: 0, reach: stood.reach - .1 } } }, loose).matrix), said = tops(spec, [top_]);
+        if (word ? !said.some(t => t.bad === bad_ && word.test(t.text)) : said.length) bad('stool', `${name}: "${said.map(t => t.text).join(' ') || 'nothing is wrong with it'}"`); if (name === 'uneven by a hand' && !(report.evened > .05 && report.evened < .2)) bad('stool', `${name}: levelled by ${cm(report.evened)}`); if (name === 'thick bark' && !(report.pressed > .05)) bad('stool', `${name}: pressed back by ${cm(report.pressed)}`);
+      } }
+    // One that came in many parts is drawn once for each material, and everything else of it is as it was: every point, and every triangle with its own.
+    { const spec = rig('grom'), body = greyBody(spec), g = body.geometry(), F = Array.from(g.index.array), scene = new THREE.Group(), paint = ['Skin', 'Skin.001', 'Claws', 'Nobody'].map(name => new THREE.MeshStandardMaterial({ name })), json = { materials: paint.map(({ name }) => ({ name, pbrMetallicRoughness: { roughnessFactor: /Skin/.test(name) ? .5 : .9 } })) }, parser = { json, associations: new Map(paint.map((m, materials) => [m, { materials }])) };
+      const parts = body.pieces.filter(o => !handoff('grom').eyes.includes(o.part)); parts.forEach((o, i) => { const own = g.clone().setIndex(F.slice(o.from, o.to)); scene.add(new THREE.Mesh(own, paint[i % 3])); });
+      const gltf = { scene, parser }, model = readLoose(gltf), out = fit(spec, model, new THREE.Matrix4(), { bend: true, fixed: true, eyes: true }), bytes = skinFile(spec, out, gltf), n = new DataView(bytes).getUint32(12, true), said = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 20, n))), { primitives } = said.meshes[0], [sheet] = out.sheets, read = i => { const { count, byteOffset = 0, bufferView } = said.accessors[i]; return new Uint32Array(bytes.slice(28 + n + said.bufferViews[bufferView].byteOffset + byteOffset).slice(0, count * 4)); };
+      const faces = list => { const all = []; for (let i = 0; i < list.length; i += 3) all.push([...list.slice(i, i + 3)].join()); return all.sort().join(' '); }, like = m => (m === 1 ? 0 : m), before = [0, 2].map(m => faces(sheet.runs.filter(r => like(r.material) === m).flatMap(r => [...sheet.F.subarray(r.from, r.to)])));
+      if (primitives.length !== 3 || draws(out.sheets, gltf) !== 3) bad('grom', `in ${parts.length} parts of 2 materials it is drawn ${primitives.length} times, our eyes among them, and ${draws(out.sheets, gltf)} is said`); else if (primitives.slice(0, 2).some((o, i) => faces(read(o.indices)) !== before[i] || o.attributes.POSITION !== primitives[0].attributes.POSITION)) bad('grom', 'joined, its triangles are others than they were');
+      const back = fitSkin(rigPlan(spec), await readSkin(bytes)); if (!back.report.ok || back.report.triangles !== out.report.triangles) bad('grom', `joined, it is not taken: ${back.report.errors.join('; ')}`); told.push(`${parts.length} parts of a grom drawn in ${primitives.length} goes`); }
     console.log(`fit: ${told.join('\n     ')}`);
   }
 
@@ -394,7 +417,9 @@ try {
       const { wide, at } = layout(box), [x, y, z] = box.getSize(V()).toArray(), cells = Object.entries(at).map(([name, c]) => ({ name, c, w: (/front|back/.test(name) ? x : z) / wide, h: y / wide }));
       for (const { name, c, w, h } of cells) if (c.x - w / 2 < c.from[0] + .012 || c.x + w / 2 > c.to[0] - .012 || c.y - h / 2 < c.from[1] + .012 || c.y + h / 2 > c.to[1] - .012) bad(id, `on its sheet the ${name} does not stand clear in its own part`);
       const area = cells.reduce((sum, { c }) => sum + (c.to[0] - c.from[0]) * (c.to[1] - c.from[1]), 0); if (Math.abs(area - 1) > 1e-9) bad(id, `the sheet is cut into ${area.toFixed(3)} of it`); if (id === 'king') told.push(`he is ${Math.round(y / wide * 2048)} pixels high on a sheet of 2048`);
-      if (/NO EYES/.test(words(spec)) !== note.eyes.length > 0) bad(id, 'what is said of its eyes is not so'); mesh.geometry.dispose(); set.dispose();
+      if (/NO EYES/.test(words(spec)) !== note.eyes.length > 0) bad(id, 'what is said of its eyes is not so');
+      // (a generator that takes one picture gets one that was drawn from one, and the words that go with it speak of no four views)
+      const one = words(spec, true); if (!note.above && (!/shows one thing, seen at a slant\./.test(one) || !/likeness of the finished sheet/.test(one) || /four views/.test(one) || !one.includes(note.what) || /NO EYES/.test(one) !== note.eyes.length > 0)) bad(id, `what is said with a single picture of it: ${one}`); mesh.geometry.dispose(); set.dispose();
     }
     const king = rig('king'), eyes = greyBody(king).pieces.filter(p => handoff('king').eyes.includes(p.part)).reduce((n, p) => n + (p.to - p.from) / 3, 0), over = amount('king', 29300 + eyes, eyes), all = (29300 + eyes).toLocaleString('en-US');
     assert.equal(amount('king', 29300).kind === 'bad', false, 'a king of 29,300 is let in'); assert.ok(over.kind === 'bad' && over.text.includes(all) && over.text.includes(eyes.toLocaleString('en-US')), `with our eyes in it is not, and that is said: ${over.text}`); assert.equal(amount('king', handoff('king').budget + eyes, eyes).kind, '', 'and one as it was asked for is');
