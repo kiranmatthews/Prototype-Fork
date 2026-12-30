@@ -3,7 +3,7 @@ import { BEATS } from './tune.mjs';
 import { columns, keep, slab } from './page.mjs';
 import { clamp, lerp, range, shade } from '../kit.mjs';
 import { shine } from '../look.mjs';
-export const title = 'The stair that comes out';
+export const title = 'The stair';
 export function lay(line) {
   line.bend(36.4, -74).go(11).mark('stair').go(60.8, { rise: 10.8 }).mark('ledge').go(14);
 }

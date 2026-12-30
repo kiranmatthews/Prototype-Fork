@@ -1,7 +1,7 @@
 // The miners' cable, strung between two stacks over six pylons that stand in his way. From each hangs a counterweight, all swing as one, and he dances against them.
 import { lerp } from '../kit.mjs';
 import { LIGHT, PALE, bar, byBeat, columns, edge, face, flown, hang, on, slab, world } from './flight.mjs';
-export const title = 'Second flight: partners';
+export const title = 'The counterweights';
 export function lay(line) {
   line.profile([[9.6, 0], [221.6, 19]], k => k.bend(158.3, -87.23).bend(28.3, 14).bend(28.3, -14).bend(15.5, -8.06));
 }
@@ -29,7 +29,7 @@ export function draw(c) {
   });
   // The cable runs over the ends of the gallows, one line on each side of him, and shows him the bend before he is in it.
   c.draw("The miners' cable", b => {
-    const over = [[-3, 4.7, 3.6], ...PYLONS.map(s => [s, 10.6, 12.1]), [230.4 + 3, 4.7, 3.6]]; // [station, metres to the side, metres up]: a post on each slab, and the gallows
+    const over = [[-3, 4.7, 3.6], ...PYLONS.map(s => [s, 10.6, 11.3]), [230.4 + 3, 4.7, 3.6]]; // [station, metres to the side, metres up]: a post on each slab, and the gallows
     for (const side of [-1, 1]) {
       over.slice(1).forEach((B, i) => { const A = over[i], sag = t => world(c, lerp(A[0], B[0], t), side * lerp(A[1], B[1], t), lerp(A[2], B[2], t) - 5.6 * t * (1 - t)); for (const t of [0, .25, .5, .75]) bar(b, sag(t), sag(t + .25), .22, BEAM); });
       for (const [s, u, v] of [over[0], over.at(-1)]) bar(b, world(c, s, side * u, -.5), world(c, s, side * u, v), .5, BEAM);

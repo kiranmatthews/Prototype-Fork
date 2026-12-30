@@ -78,9 +78,9 @@ export function draw(c) {
 
   // --- what he takes along, and where he starts again ---
   c.boxes(4.6, 'wwww', { u: -4.2, along: true, nm: 'They point down the road' });
-  LIP.forEach((lip, i) => { // three together on the way down from a clean flight, over the head of whoever leaps on foot: he goes through them in one blow, and that costs him no more than the landing gives back
+  LIP.forEach((lip, i) => { // three together, 2.3 m to the right of the straight way: a rider who leans over goes through them in one blow, and whoever leaps on foot down the middle has nothing over his head
     const a = lip - 2.9, b = a + 19.5, m = a + 6.9, deck = c.h(i ? 123.5 : FOOT[1]);
-    c.boxes(m, ['w', 'ww'], { y: deck + 3.5, nm: `At the top of the flight off column ${i + 1}`, float: true }).fruits(a + 1.5, b - 1, { n: 7, rise: 4.4, lift: 1.3 });
+    c.boxes(m, ['w', 'ww'], { u: 2.3, y: deck + 3.5, nm: `At the top of the flight off column ${i + 1}`, float: true }).fruits(a + 1.5, b - 1, { n: 7, rise: 4.4, lift: 1.3 });
   });
   for (const s of [54.5, 58, 61.5]) c.boxes(s, 'w', { u: 11.2, y: old(s), nm: 'Where the old road leaves' }); // (at its edge: in the middle they would stop whoever walks)
   for (const s of [88.6, 91, 93.4]) c.boxes(s, 'w', { u: 11.2, y: old(s), nm: 'On the old road, beside the first gap' });
@@ -98,7 +98,8 @@ function column(c, nm, a, b, cue) {
   const P = (u, up, back = 0) => [pivot[0] + Math.cos(h) * u + Math.sin(h) * back, pivot[1] + up, pivot[2] + Math.sin(h) * u - Math.cos(h) * back];
   const part = (name, paint, extra) => c.draw(name, body => { paint(body, (u0, u1, y0, y1, out, hex) => body.quad(P(u0, y0, -out), P(u1, y0, -out), P(u1, y1, -out), P(u0, y1, -out), hex)); body.turn(slope - 90, axis, pivot); },
     { cue: { ...cue, from: { turn: 90 - slope, axis, pivot }, seconds: FALL, ease: 'fall', quake: .4 }, ...extra });
-  part(nm, body => body.box(P(0, L / 2, .6), [2 * W + .6, L, 1.2], -deg(h), c.C.step), { solid: true }); // (a hand wider than the road that leads on to it: nobody catches its corner)
+  part(nm, body => body.box(P(0, L / 2, .6), [2 * W + .6, L, 1.2], -deg(h), c.C.step), { solid: true, vert: false }); // (`vert`: or its end face counts as the lip of a vertical ramp, and whoever lets go of Jump on the last half metre goes straight up)
+  // // (a hand wider than the road that leads on to it: nobody catches its corner)
   part(`${nm}, its pipes`, (body, face) => [.5, -.7, .9, -.2].forEach((more, i) => { // broken at the end, each at a length of its own, and lit like something round
     const u = 2 * i - 3; body.drum(P(u, 0, 1.6), 1.12, 1.12, L + more, 6, c.C.step2, { turn: -h + Math.PI / 6 });
     face(u - 1, u - .5, 0, L, .02, '#cdb88c'); face(u - .5, u + .5, 0, L, .02, c.C.step); face(u + .5, u + 1, 0, L, .02, '#e2cfa2'); }), { castShadow: false });
@@ -109,7 +110,7 @@ function column(c, nm, a, b, cue) {
 
 /** An ollie as a player does it: he steers on the ground only, and only when he is more than a metre off. Jump comes up at the mark and goes down again in the air, the stick straight up. */
 function* hop(r, at) {
-  yield* r.ollie(at, { land: false, u: () => Math.abs(r.u) < (r.all ? .3 : 1.1) ? r.u : 0 });
+  const to = r.all ? 2.1 : 0; yield* r.ollie(at, { land: false, u: () => Math.abs(r.u - to) < (r.all ? .3 : 1.1) ? r.u : to });
   for (let n = 0; r.on === 'air'; n++) { if (n > 150) r.fail('never came down'); yield* r.hold({ x: 0, y: 1, jump: n > 14 }); }
 }
 export const legs = [

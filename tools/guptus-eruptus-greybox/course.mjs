@@ -46,6 +46,8 @@ export function assemble(modules, settings = {}, { only } = {}) {
   parts.push(...lane.filter(s => !free(s)).map(s => ({ t: 'camnode', nm: 'Travel line', p: put(s, 0, node.lift ?? 0), radius: 0, grp: at(s) })));
   if (!parts.some(k => k.t === 'gate')) parts.push({ t: 'gate', nm: 'Stand-in gate', p: put(end.to - 4, 0, 0), yaw: n2(-line.plan.at(end.to - 4).h), grp: end.id });
   const low = Math.min(...range(0, line.length, 2).map(s => line.h(s)), ...parts.filter(k => ['platform', 'mesh', 'mover', 'phasepad'].includes(k.t) && k.solid !== false).map(k => k.p[1]));
+  // Numbered as the guide and the map number them, so that whoever opens the editor finds them.
+  parts.filter(k => k.t === 'checkpoint').forEach((k, i) => { const own = k.nm.replace(/^Checkpoint · /, ''), home = sections.find(s => s.key === own); k.nm = `Checkpoint ${i + 1} · ${home ? home.title : own.replace(/^./, a => a.toUpperCase())}`; });
   const level = { v: 1, crateLayoutRevision: 1, name: 'Trial course', spawn: put(settings.spawn ?? 3, 0, .15), startWarpPad: false, killY: Math.floor(low - 30), ...settings.head, ...extra,
     groups: sections.map(s => ({ id: s.id, nm: `${String(s.id).padStart(2, '0')} · ${s.title}`, editorOnly: true })), components: parts };
   if (only) level.spawn = put(drawn[0].from + (settings.spawn ?? 3), 0, .15);

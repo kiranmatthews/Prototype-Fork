@@ -4,7 +4,7 @@ import { beam, fence, ground, lights, organ, pillars, rock } from './basalt.mjs'
 import { clamp, lerp, range, smooth } from '../kit.mjs';
 import { cracks, painted, river, shine } from '../look.mjs';
 import { ripples } from './brim.mjs';
-export const title = 'The wires, or the road';
+export const title = 'Wires over the ravine';
 export function lay(line) {
   line.bend(115.2, -74, { rise: 4.5 }).go(2.8, { rise: -.3 }).mark('forecourt').go(26);
 }

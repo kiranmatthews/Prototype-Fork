@@ -42,7 +42,7 @@ export class Rider {
   /** World direction to a point a little way on along the course, `u` metres right of the line. */
   toward(to, u = 0) {
     const { line, options } = this.run_, S = this.run_.S, goal = this.leg.section.from + to, way = Math.sign(goal - S) || 1, off = typeof u === 'function' ? u(this.s) : u;
-    const ahead = options.keys ? 1.3 : Math.max(2.2, this.speed * .32), at = clamp(S + way * ahead, 0, line.length), [x, , z] = line.world(at, off), dx = x - this.p.pos.x, dz = z - this.p.pos.z, d = Math.hypot(dx, dz) || 1;
+    const ahead = options.keys ? Math.max(1.3, this.speed * .18) : Math.max(2.2, this.speed * .32), at = clamp(S + way * ahead, 0, line.length), [x, , z] = line.world(at, off), dx = x - this.p.pos.x, dz = z - this.p.pos.z, d = Math.hypot(dx, dz) || 1;
     return [dx / d, dz / d];
   }
   forward(to, u, extra) { return { aim: this.toward(to, u), ...(this.board && this.p.grounded && !extra?.coast ? { jump: true } : {}), ...extra }; }

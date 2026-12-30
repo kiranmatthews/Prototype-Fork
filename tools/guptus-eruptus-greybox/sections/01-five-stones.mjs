@@ -25,6 +25,8 @@ export function draw(c) {
   c.floor('Black beach', end, TIDE[0], { w: 11, thick: 3 }).floor('Black beach', TIDE[1], 125.4, { w: 11, thick: 3 });
   c.wall('Channel, unseen', TIDE[0], TIDE[1], { u: 5.6, side: 1, base: -4, h: 7, thick: .6, invisible: true });
   c.fruits(TIDE[0] + .4, TIDE[1] + .8, { n: 5, rise: 2.2, lift: 1 });
+  // What the tide has left in it runs down over the sand to the sea on his right.
+  c.draw('Water in the channel', B => [[-13, -.5], [0, -.84], [7, -1.22], [10.4, -1.61]].reduce(([u, y], [v, z]) => { const q = (s, side, h) => c.p(s, side, { y: h }), [a, b] = [TIDE[0] - .4, TIDE[1] + .4]; B.quad(q(a, u, y), q(a, v, z), q(b, v, z), q(b, u, y), '#173f55'); return [v, z]; }), { solid: true, groundSpeedLimit: 4, edgeGrinding: false, castShadow: false }); // (it takes his speed like the lagoon: whoever runs through loses a second and the beat, and no more)
   c.block('Rock beside the short stones', edge + 35.5, { u: 7.6, w: 5, h: 2, deep: 5, y: -3, color: c.C.step });
   c.boxes(2.5, 'www', { u: -3.5, along: true, nm: 'Beside him at the start' }).boxes(edge + 38, ['ww', 'ww'], { u: 7.6, y: -1, nm: 'On the rock beside the short stones' });
   for (let i = 0; i < 5; i++) c.boxes(82 + 4 * i, 'w', { u: 2, nm: 'Round the bend of the beach' });

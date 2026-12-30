@@ -3,7 +3,7 @@
 import { hash, range } from '../kit.mjs';
 import { PAINT, cracks, painted } from '../look.mjs';
 import { AGAIN, ANSWER, CRUST, DRAWER, KNOCK, LAKE, LEDGE, RING, STONE, columns, crust, farShore, glow, heap, hold, middle, plates, wallOfAnswers, wallOfRound } from './crater.mjs';
-export const title = 'He knocks, it answers';
+export const title = 'He knocks';
 export function lay(line) {
   line.mark('lip').bend(30.9, -69.54, { rise: .6 }).bend(30.9, -72.51, { rise: .6 }).mark('wall').bend(57.6, -61.12, { rise: 2.2 }).mark('ledge').bend(6, -6.37);
 }
@@ -20,7 +20,7 @@ export function draw(c) {
     const { s: size, ...body } = painted([wide, 1.2, long], { side: PAINT.step2, top: PAINT.step, lip: PAINT.edge }), p = c.p(s, u, { y }), q = c.p(s, u + WALL + OUT / 2 - .06, { y });
     const drawer = { t: 'mesh', p, yaw: c.yaw(s), ...body, solidSides: true, edgeGrinding: false }, comes = { from: { move: q.map((v, k) => Math.round((v - p[k]) * 100) / 100) }, seconds: .3, ease: 'launch' };
     c.put({ ...drawer, nm: `Answer ${i + 1}, ${note}`, cue: { ...lands(i, 0, STONE[i]), delay: KNOCKS_AFTER + .1, ...comes } });
-    if (i) c.put({ ...drawer, nm: `Answer ${i + 1}, for a skip`, cue: { ...lands(0, AGAIN, DRAWER[0]), delay: .1, ...comes } }); // (whoever is set down on the first by the L key has knocked at none of them: they come as he stands there, and for everybody else inside the ones that are out)
+    c.put({ ...drawer, nm: `Answer ${i + 1}, for a skip`, cue: { ...lands(0, AGAIN, DRAWER[0]), delay: .1, ...comes } }); // (whoever is set down on the first by the L key has knocked at none of them: they come as he stands there, and for everybody else inside the ones that are out)
   });
   const [e0, f0] = ANSWER[0], at0 = AGAIN + (e0 + f0) / 2; c.checkpoint(at0, { u: 1.5, y: DRAWER[0], nm: 'Checkpoint · on the first answer' });
   c.add('platform', 'Unseen ground under the checkpoint', at0, 0, { y: DRAWER[0] - .2, s: [3.6, .4, 6], yaw: c.yaw(at0), invisible: true, edgeGrinding: false }); // (its floor may not be there yet for whoever is set down here by a skip)

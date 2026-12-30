@@ -40,7 +40,7 @@ export function draw(c) {
   for (const side of [-1, 1]) box(c, 'Rock beside the lifting stone', LIFT + 2.6, side * 4.76, .8, [3, 9.6, 4.8], { top: floor, side: c.C.rock }, FIRM); // (a double jump and a pull-up take him over it: quicker than the stone, for whoever dares)
 
   ridge(c);
-  c.lens('In the tube', c.around(-8, 120.7, { side: 19, low: 16, high: 22 }), 10, { course: true, tilt: 12, back: 6.2, aim: 1.4, fov: 60 }); // (6 m behind him the lens is out from under each foot before it falls, and so low it passes well beneath those that hang)
+  c.lens('In the tube', c.around(-14, 120.7, { side: 19, low: 16, high: 22 }), 10, { course: true, tilt: 12, back: 4.4, aim: 2, fov: 60 }); // (so near that it stands inside the foot or the sill he has just passed, whose sides are drawn from outside only: whoever stops behind one still sees himself)
   c.checkpoint(51.2, { u: 1.4 }).lamp(51.2, { u: 1.4 }).checkpoint(113, { u: 1.4, nm: 'Checkpoint · before the lifting stone' }).lamp(113, { u: 1.4 });
   c.boxes(50.9, ['w.w', 'www'], { u: -3.2, nm: 'Under the skylight' }).boxes(76.4, ['w', 'w'], { u: 2.2, nm: 'End of the first footprint' }).boxes(104.8, ['w', 'w'], { u: -2.2, nm: 'End of the last footprint' });
   c.boxes(115, ['w.', 'ww'], { u: -3.4, along: true, nm: 'While the stone comes down' });

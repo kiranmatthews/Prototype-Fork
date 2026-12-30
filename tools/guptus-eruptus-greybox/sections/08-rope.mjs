@@ -3,7 +3,7 @@ import { columns, keep, slab } from './page.mjs';
 import { clamp, shade } from '../kit.mjs';
 import { PAINT, painted, rgb, shine } from '../look.mjs';
 import { posts as starting } from './flight.mjs';
-export const title = 'Rope, roll and up';
+export const title = 'Rope and mooring';
 export function lay(line) {
   line.go(13).step(13.6).mark('terrace').go(17);
 }

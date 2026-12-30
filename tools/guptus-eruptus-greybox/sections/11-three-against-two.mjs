@@ -1,7 +1,7 @@
 // The broken pipes of the organ stand in the sea and over the gallery: left, right, left, right, three to every two beats, a waltz over the march.
 import { hash } from '../kit.mjs';
 import { BAR, BEAT, DARK, LEFT, LIGHT, OVER, PALE, RIGHT, byBeat, closed, column, edge, flown, hang, on, slab } from './flight.mjs';
-export const title = 'Third flight: three against two';
+export const title = 'Three against two';
 export function lay(line) {
   line.profile([[9.2, 0], [221.2, 21]], k => k.bend(157.3, -81.94).bend(19.7, 14).bend(19.7, -14).bend(33.7, -17.24));
 }

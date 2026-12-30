@@ -3,7 +3,7 @@
 import { clamp, hash, n2, rad, range } from '../kit.mjs';
 import { PAINT, facets, shine } from '../look.mjs';
 import { LAVA, SAND, between, faces, flat, hop, jet, lumps, ripples, tooth } from './brim.mjs';
-export const title = 'The leap and the last lamp';
+export const title = 'The leap';
 
 const GAP = 21, ROAD = -3.6, LAND = -5.2, TURN = 46; // the breach; the road, and the deck where he comes down, under the lip of the kicker (from which the heights of this scene count); where the last bend begins
 export function lay(line) { line.go(GAP).step(LAND).mark('landing').go(TURN - GAP, { rise: .7 }).bend(18.8, -90, { rise: .6 }).mark('prow').go(14, { rise: .3 }); }

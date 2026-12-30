@@ -72,7 +72,7 @@ export function draw(c) {
   asleep(c, 'the stair', 1.6, STEPS.map((d, i) => husk(d, -.1, STAIR(i) - .3, [4.5, 1.6, 5], [2, 1, 2])), { move: [0, -17, 0] });
   HAMMERS.forEach((d, i) => { const [x, , z] = c.p(at(d)); asleep(c, `hammer ${i + 1}`, .8 * i, [[[x, y0 + HIGH + 3.72, z], [6.9, 7.4, 4.2], 0, [3, 3, 1]]], { turn: -115, axis: [0, 0, 1], pivot: [x + 3.45, y0 + HIGH, z], move: [3, -17, 0] }, [120, 125.4 + kerb + BOX + 4]); });
   // From over the lake: hammers, rope and flue in one picture, and the lava under them. It leaves him to the ordinary lens in the flue, whose left wall would stand between them.
-  const [X, Y, Z] = c.around(at(56), at(105.6), { side: 0, low: 18, high: 24 }); c.lens('The hammers, from over the lake', [[X[0] - 10.6, X[1] + 16], Y, Z], 13, { from: 33, back: 15, tilt: 16, aim: 2.4, fov: 58 });
+  const [X, Y, Z] = c.around(at(56), at(105.6), { side: 0, low: 18, high: 24 }); c.lens('The hammers, from over the lake', [[X[0] - 10.6, X[1] + 16], Y, Z], 13, { from: 45, back: 15, tilt: 16, aim: 2.4, fov: 58 }); // (45: at 33 the first hammer hung between it and him in the middle of the leap over the hole)
 }
 export const legs = [
   { name: 'Keys and stair', from: -2.2, flow: true, grid: .8, *go(r) {

@@ -17,6 +17,7 @@
 //   When       the dam breaks as he leaves the lip: `breaks(c)` in 17-leap.mjs gives the trigger for whatever is to start with it. From s 280 on until then nothing on the clock may be
 //              in sight or in earshot.
 import { hash, n2, rad, range, shade } from '../kit.mjs';
+import { bar } from './flight.mjs';
 import { PAINT, crust, pool, shine } from '../look.mjs';
 import { LAVA, SAND, between, blocks, faces, fire, flat, foam, great, hop, inside, jet, line as lit, stretch, through } from './brim.mjs';
 export const title = 'The brim';
@@ -100,6 +101,7 @@ function sixth(c) {
   c.put({ t: 'crystal', nm: 'Crystal · The note that nobody plays', p: on(D + .6, 0, top + .3) });
   const wire = [...[-4.6, 0, 6].map(d => on(D + d, 0, top + 2.5)), ...[[287, -23.5, 5.4], [296, -20.5, 5.3], [305, -15.4, 5.4], [311, -11, 6.2], [317, -7.5, 7.4]].map(([s, u, y]) => c.p(s, u, { y }))];
   c.course.group = c.id; c.course.rail('The diggers\' wire', through(wire), { color: PAINT.edge });
+  c.draw('Struts under the end of the diggers\' wire', b => { const end = c.p(317, -7.5, { y: 7.25 }); for (const s of [314, 317.4]) bar(b, c.p(s, -4.8, { y: c.h(s) - .3 }), end, .26, '#8c7a74'); bar(b, c.p(317, -4.8, { y: c.h(317) + 1.6 }), c.p(317, -6.1, { y: c.h(317) + 1.6 }), .2, '#8c7a74'); }, { solid: false });
 }
 
 /**

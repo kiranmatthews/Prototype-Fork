@@ -60,7 +60,7 @@ function wave(c, plan) {
 }
 /** What lies beside its keys, and how the lava leaves them: through the gate, over the beach and into the sea. */
 function beside(c, keys, out) {
-  const { at, dry, fire, gate, wide, lava } = keys, mouth = [[2.6, .1], [6.4, .04], [8, -.2], [10, -1.2]].map(([u, y]) => [...at(gate, u, lava(gate) + y), wide]), high = mouth.at(-1)[1];
+  const { at, dry, fire, gate, wide, lava } = keys, mouth = [[2.6, .1], [6.4, .04], [8, -.2], [10, -1.2]].map(([u, y]) => [...at(gate, u, lava(gate) + y), wide - 1.2]), high = mouth.at(-1)[1];
   const tongue = [...mouth, ...down(c, out, [[high - 2.4, 159.2, 9], [high * .25, 158.8, 11.5], [-.1, 158.6, 16]])];
   c.put(...flow('Tongue of lava into the sea', tongue, { rim: .9 }), delta(tongue.at(-1)));
   banks(tongue.slice(3, -2), .45).put(c, 'Banks of the tongue');

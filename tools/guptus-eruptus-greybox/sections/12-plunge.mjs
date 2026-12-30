@@ -2,7 +2,7 @@
 // Then nothing for two bars but one slow curve, over the breach, and down into the crater. His feet strike the drum on ONE.
 import { hash, rad } from '../kit.mjs';
 import { LEFT, LIGHT, OVER, PALE, RIGHT, bent, bundle, byBeat, closed, closedAlong, edge, face, flown, hang, on, slab, through } from './flight.mjs';
-export const title = 'Fourth flight: the stone hand, and the plunge';
+export const title = 'The stone hand';
 export function lay(line) {
   line.profile([[8.8, 0], [208.8, 41], [222.8, 42], [231.2, 42], [265.8, -8], [268.8, -9]], k => k.bend(142.2, -72.76).bend(66, -90).go(65));
 }

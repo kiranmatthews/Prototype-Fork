@@ -2,7 +2,7 @@
 import { hash, range } from '../kit.mjs';
 import { PAINT, facets, halo, shine, strip } from '../look.mjs';
 import { LEFT, LIGHT, OVER, PALE, RIGHT, byBeat, closed, closedAlong, column, columns, edge, fin, flown, gust, hang, on } from './flight.mjs';
-export const title = 'First flight: the tune at half speed';
+export const title = 'First flight';
 export function lay(line) {
   line.profile([[6, 0], [18, .9], [222, 14.7]], k => k.go(45).bend(132, -90).bend(24.2, 14).bend(24.2, -14).bend(5, -2.77));
 }
@@ -14,7 +14,8 @@ export function draw(c) {
   // The kite of the whole stretch. It pulls only on ONE; with no wind and one pace he then keeps time to a hundredth of a second, all the way to the drum.
   c.kite(-6, 975, { pickup: 0, pulse: [3.2, 0], release: DRUM - 2, wind: 0, fall: 9, speeds: [[-6, 18]], step: 3,
     flights: [{ at: [-5, 225.4], canopy: [88, 31] }, { at: [235.4, 455.8], canopy: [88, 31] }, { at: [465.8, 686.2], canopy: [88, 31] }, { at: [696.2, DRUM + 6.8], canopy: [88, 35] }],
-    shots: [{ at: [-6, 896], ease: 20, camDist: 12, camHeight: 6.5, camPitch: 16, camFov: 70, follow: 1 }, { at: [896, 950], ease: 22, camDist: 13, camHeight: 8, camPitch: 33, camFov: 70, follow: 1 }, { at: [950, DRUM - 2], ease: 12, camDist: 11, camHeight: 7, camPitch: 22, camFov: 66, follow: 1 }] });
+    // (over the first stack in the second flight the lens stays low, or a beam of the third and the fourth pylon sweeps through it)
+    shots: [{ at: [-6, 896], ease: 20, camDist: 12, camHeight: 6.5, camPitch: 16, camFov: 70, follow: 1 }, { at: [338, 378], ease: 12, camHeight: 4.7 }, { at: [896, 950], ease: 22, camDist: 13, camHeight: 8, camPitch: 33, camFov: 70, follow: 1 }, { at: [950, DRUM - 2], ease: 12, camDist: 11, camHeight: 7, camPitch: 22, camFov: 66, follow: 1 }] });
 
   gust(c);
 
