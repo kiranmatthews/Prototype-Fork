@@ -43,7 +43,7 @@ This is an arcade vehicle solver with planar chassis contacts, vertical flight a
 
 ## Validation
 
-Run `npm run check:golf-cart` and `npm run build`; run `npm run check:levels` when changing level data. No full suite is required. `validation.json` records:
+Run `npm run check:golf-cart` and `npm run build`; use `npm run check:levels -- <level-id>` when changing level data. No full suite is required. `validation.json` records:
 
 - exact trajectory agreement at 30, 60 and 144 render Hz;
 - braking, reverse, barrel impact, two-cart collision and initially overlapping carts;

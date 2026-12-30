@@ -20,22 +20,35 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, ser
 const errors = [];
 page.on('pageerror', error => errors.push(`pageerror: ${error.message}`));
 page.on('console', message => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
-await page.addInitScript(() => Object.defineProperty(navigator, 'getGamepads', { value: () => [] }));
-
-/** Simulated seconds, counted at the rider's own step (a software renderer draws a frame in most of a second). */
-const count = () => page.evaluate(() => {
-  const player = window.__game.player;
-  if (!player.__counted) {
-    player.__counted = true; window.__steps = 0;
-    const step = player.step.bind(player);
-    player.step = (...values) => { window.__steps++; return step(...values); };
-  }
-  return window.__steps / 60;
+// A flat runway in this isolated browser context keeps the test independent
+// of every playable layout. Leave room to move sideways for the warp check.
+await page.addInitScript(() => {
+  Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
+  const data = { v: 1, name: 'Cloth test', spawn: [0, .05, 0], killY: -20, components: [
+    { t: 'platform', p: [0, -.5, -120], s: [120, 1, 300] },
+    { t: 'gate', p: [0, 0, -250] },
+  ] };
+  localStorage.setItem('solProtoUserLevels', JSON.stringify([{ id: 'u1', name: data.name, data }]));
 });
+
+// Run the actual player steps between samples and let the game present the
+// resulting uniforms. A software renderer can take seconds for a single draw.
 const advance = async seconds => {
-  const from = await count(), began = Date.now();
-  while (Date.now() - began < 300000) { await page.waitForTimeout(150); if (await count() - from >= seconds) return; }
-  throw new Error(`the game did not step ${seconds} s`);
+  const frame = await page.evaluate(seconds => {
+    const { player, input, getLevel, frameStats } = window.__game;
+    const level = getLevel(), frame = frameStats.frame;
+    input.update();
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      player.beginFixedStep();
+      player.step(1 / 60, input, level);
+      level.update(1 / 60);
+      player.flushLevelCrateRewards(level);
+      player.commitRenderStep(level);
+      input.consumeEdges();
+    }
+    return frame;
+  }, seconds);
+  await page.waitForFunction(previous => window.__game.frameStats.frame > previous, frame, { timeout: 120000 });
 };
 
 /** What the rider's clothes hold, and what the programs drawing them were last sent. */
@@ -58,8 +71,8 @@ const read = () => page.evaluate(() => {
 });
 
 try {
-  await page.goto(`${base}/?playtest&level=school-miami`, { waitUntil: 'domcontentloaded', timeout: 240000 });
-  await page.waitForFunction(() => window.__game && !window.__game.gameFlow.blocksGameplay, null, { timeout: 600000, polling: 250 })
+  await page.goto(`${base}/?playtest&level=u1`, { waitUntil: 'domcontentloaded', timeout: 240000 });
+  await page.waitForFunction(() => window.__game?.getCurrentLevel().id === 'u1' && !window.__game.gameFlow.blocksGameplay, null, { timeout: 600000, polling: 250 })
     .catch(() => { throw new Error(`the page at ${base} did not start the game`); });
   await advance(.5);
   stage('playing');
@@ -69,7 +82,9 @@ try {
   assert.ok(stood.garments.every(garment => garment.key), 'each garment wears a material of his own that blows');
   assert.equal(stood.wind, 0, 'no wind while he stands');
 
+  // Mount on the runway before judging the cloth at skating speed.
   await page.keyboard.down('ArrowUp');
+  await page.keyboard.down('Space');
   await advance(3.5);
   const rolling = await read();
   stage(`rolling at ${rolling.speed.toFixed(1)} m/s, wind ${rolling.wind.toFixed(2)}`);
@@ -94,16 +109,15 @@ try {
   await page.evaluate(() => { window.__game.player.stance = -window.__game.player.stance; });
   await advance(1.2);
 
-  // Put somewhere else, no wind blows from the move.
-  const before = (await read()).wind;
-  await page.evaluate(() => {
+  // Check the warp itself. By the next draw the rider can already have
+  // taken several ordinary steps at speed and picked up wind again.
+  const placed = await page.evaluate(() => {
     const player = window.__game.player;
     player.pos.x += 40; player.prevPos.copy(player.pos); player.resetRenderInterpolation();
+    return player.clothWind.wind;
   });
-  await advance(1 / 30);
-  const placed = await read();
-  stage(`placed: wind ${placed.wind.toFixed(2)} (was ${before.toFixed(2)})`);
-  assert.ok(placed.wind < before * .5, `being placed blows no wind (${placed.wind.toFixed(3)} after ${before.toFixed(3)})`);
+  assert.equal(placed, 0, 'a placement clears wind immediately');
+  await page.keyboard.up('Space');
   await page.keyboard.up('ArrowUp');
 
   assert.deepEqual(errors, [], 'no console or page error');

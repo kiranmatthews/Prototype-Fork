@@ -4,8 +4,8 @@ import { runInThisContext } from 'node:vm';
 import { createServer } from 'vite';
 import * as THREE from 'three';
 
-const harness = await readFile(new URL('../test-chimeworks.mjs', import.meta.url), 'utf8');
-runInThisContext('const noop = () => {};\n' + harness.slice(harness.indexOf('function installHeadlessDom()'), harness.indexOf('\n\nconst input =')) + '\ninstallHeadlessDom();');
+const harness = await readFile(new URL('../validate-editor-roundtrip.mjs', import.meta.url), 'utf8');
+runInThisContext(harness.slice(harness.indexOf('function installHeadlessDom()'), harness.indexOf('\nfunction round(')) + '\ninstallHeadlessDom();');
 const server = await createServer({logLevel:'silent',server:{middlewareMode:true},appType:'custom'});
 const { Level } = await server.ssrLoadModule('/src/level.ts');
 const { Player } = await server.ssrLoadModule('/src/player.ts');

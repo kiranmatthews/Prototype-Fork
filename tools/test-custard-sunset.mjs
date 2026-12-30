@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
-import {readFile,writeFile} from 'node:fs/promises';
+import {writeFile} from 'node:fs/promises';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
 const report={solids:0,scenerySolids:0,triangles:0,vertices:0,closedEdges:0,bankClearance:0,shoreGrass:0};
 await withBlockworksRuntime(async r=>{
  const {source:d,sourceModule:m,THREE,l}=r;
- const {normalizeCustomLevelData,levelJsonTextWithinLimits,MAX_LEVEL_PACK_BYTES}=await r.server.ssrLoadModule('/src/level.ts');
+ const {normalizeCustomLevelData}=await r.server.ssrLoadModule('/src/level.ts');
  const {validAtmosphere,resolveDataAtmosphere}=await r.server.ssrLoadModule('/src/levelAtmosphere.ts');
  assert.ok(normalizeCustomLevelData(structuredClone(d)),'detailed source respects retained editor work limits');
- const pack=await readFile(new URL('../public/levels.json',import.meta.url),'utf8');
- assert.ok(levelJsonTextWithinLimits(pack,MAX_LEVEL_PACK_BYTES,14),'entire current pack is importable');
  assert.equal(d.sky,'sunset');const sun=new THREE.Vector3(...d.atmosphere.sunDirection).normalize();
  const elevation=Math.asin(sun.y)*180/Math.PI;assert.ok(elevation>10&&elevation<25,'sun casts low evening light');
  for(const direction of [[0,0,0],[1,0],[1,0,0,1],[2,0,0],[0,NaN,1],'sunset'])assert.equal(validAtmosphere({sunDirection:direction}),false,'sun vectors are finite bounded nonzero triples');

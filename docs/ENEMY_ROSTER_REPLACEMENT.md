@@ -70,9 +70,6 @@ are not scaled by animation. Sentry shots originate at the live barrel tip.
   real walk deformation, texture/triangle budgets, provenance, collision fit,
   spinner sweeps, async ownership, source contacts, finite blends, death/reset,
   all eight combat identities and actual Player collision behavior.
-- `node tools/test-meshy-walk-retarget.mjs`: 61 actual skin poses per walker,
-  source footfall timing, flat stance feet, floor clearance and exact loop seams.
-  This authoring check also requires the local sampled-motion reports.
 - Character elasticity, world-map locomotion, mobile residency, idle ropes,
   audio loops, stability reporting, Jungle Cup UI and offline regression checks.
 - Browser motion review at `/tools/enemies/motion-review.html` provides front,

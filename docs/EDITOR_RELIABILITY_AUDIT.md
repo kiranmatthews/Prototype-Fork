@@ -141,8 +141,8 @@ Native hand-built capture warnings remain diagnostic: their first edit still
 forks an explicit user copy and preserves the shipped course. This pass does
 not change that established conversion policy.
 
-Run the editor security command for the component and host-transition tests,
-plus the round-trip command. The browser harness is
+See [choosing a regression check](EDITOR_ROUNDTRIP.md#choosing-a-regression-check)
+for the current editor workflow. The optional browser harness is
 `tools/test-editor-compatibility-browser.mjs`; set `PLAYWRIGHT_MODULE` when
 Playwright is provided outside this repository and pass the local base URL.
 Use `--production` against a build or public site to omit the dev-only pointer

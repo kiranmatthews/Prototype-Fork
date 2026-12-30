@@ -38,11 +38,6 @@ export interface SkateCameraProfile {
   readonly tilt: number;
 }
 
-/** The flat park shot's tilt and lens from before the park camera filmed the
- * parks (the retired Park Camera Tilt and FOV rows). The crystal-trials page's
- * course overlay still frames its flats with them. */
-export const SKATE_GROUND_TILT_LENS = Object.freeze({ camPitch: 25.35, camFov: 49 });
-
 // The centre samples enforce clearance. Padded samples anticipate a roof
 // edge so the shot can lower smoothly before the camera passes beneath it.
 const CEILING_PROBES: readonly (readonly [number, number])[] = [

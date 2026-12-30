@@ -109,7 +109,6 @@ Full-render combined production build (`1ae0c10` plus the performance patch). Th
 | Bonus: Jade Reservoir (bonus-jungle-terraces) | Pass | 0 | Respawn and finish gate |
 | Bonus: Sun-Crown Treasury (bonus-jungle-skyline) | Pass | 0 | Respawn and finish gate |
 | Bonus: The Captain’s Last Ledger (bonus-drowned-crown) | Pass | 0 | Respawn and finish gate |
-| Bonus: Ivory Salvage (bonus-bone-yard) | Pass | 0 | Respawn and finish gate |
 | Crate Primer (crate-primer) | Pass | 2 | Respawn and finish gate |
 | Switchyard (switchyard) | Pass | 2 | Respawn and finish gate |
 | Clockwork Gauntlet (clockwork-gauntlet) | Pass | 4 | Respawn and finish gate |
@@ -117,7 +116,6 @@ Full-render combined production build (`1ae0c10` plus the performance patch). Th
 | Haunted Castle · Ghost Train (ghost-train) | Pass | 23 | Respawn and finish gate |
 | Blockworks · Greybox (codex-lab) | Pass | 6 | Respawn and finish gate |
 | Jungle Cup (jungle-cup) | Pass | 0 | Run start and respawn |
-| Bone Yard · Wipeout Playground (bone-yard) | Pass | 2 | Respawn and finish gate |
 | Deadwater Park (waterpark) | Pass | 2 | Respawn; finish admission superseded by the ungated-loop regression |
 | Deadwater Cup (waterpark-cup) | Pass | 0 | Run start and respawn |
 | The Chimeworks — Astra (astra-chimeworks) | Pass | 4 | Respawn and finish gate |

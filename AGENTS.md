@@ -1,6 +1,6 @@
 # Board Platformer Prototype
 
-This is the Codex/sol browser game prototype. It combines corridor platforming with skateboarding.
+Use this browser game to prototype and playtest level designs, gameplay and UI quickly. The team ports successful ideas to the C++ Unreal project in a separate repository. After the game reaches gold master (GM), the level editor will be packaged for community modders to create new levels. Protect their work through reliable editing, saves, imports, exports and migrations.
 
 ## Fast path
 
@@ -8,9 +8,18 @@ This is the Codex/sol browser game prototype. It combines corridor platforming w
 2. For layout work, consult the passages in `docs/GAMEPLAY_DESIGN_BIBLE.md` that apply to the requested feature, including the corresponding laws and review checks. Read, cite or apply gap-design principles only when the user explicitly asks you to create a new section or level from scratch. Skip those principles during edits, fixes and reviews of existing layouts. Read the `CustomComponent` contract in `src/level.ts` before introducing a component shape. Prefer existing primitives (`platform`, `ramp`, `terrain`, `vertramp`, `rail`, `wall`, `pit`, `crate`, `checkpoint`, `gate`, `camnode`, and `decor`) over new engine systems.
    When placing or reviewing a level crystal, follow [the BONE MAN crystal placement rules](docs/CRYSTAL_DESIGN_BIBLE.md).
 3. Put geometry in level data when possible. Change `src/level.ts` only when the shared toolkit cannot express the brief. Level sources in `src/levels/` are the only published copy: the game no longer downloads or syncs a level pack. `public/levels.json` is a frozen snapshot that some older tools still read as test data; do not update it, and point new tools at the level sources.
-4. Run only focused checks relevant to the change (`npm run check:levels` after editing level data) and `npm run build` before handoff. Build type-checks, bundles and prepares the release assets. Normal Pages publishing runs install → build → release-size check → deploy; keep specialized regression suites out of that path. Run the full suite (`npm run check:all`) only when the user explicitly asks. Smoke-test the affected feature in a real browser and check the console for errors; do not rerun unrelated level or system audits for each release.
+4. [Check the change](#choosing-checks). For a level edit, run `npm run check:levels -- <level-id>` with the IDs you changed. Play the affected path in a real browser at MAX/native and check the console. Check TypeScript changes once for the finished batch.
 5. Record each completed brief in `docs/LEVEL_ITERATIONS.md`, including elapsed prompt-to-playable time. Do not include unrelated cleanup in a timed iteration. Keep review screenshots and capture galleries out of the repository unless a page or tool reads them (see README, Archived pictures).
 6. By default, commit and publish completed, validated changes through `origin/main` and the existing GitHub Pages workflow. Verify the deployment before handoff. Stage only task-owned changes and preserve unrelated work; follow any explicit request to keep a change local or use a different delivery workflow.
+
+## Choosing checks
+
+- Start with the behaviour the brief changes. For gameplay or UI, use the relevant playtest and the smallest existing test that exercises the change. Skip unrelated suites, galleries and historical review checklists. Documentation-only edits need a link and command check.
+- For editor, format or storage changes, verify the affected save, reload, import/export or undo path with a user-created level. Preserve existing work on a failed import or save. See the [editor contract](docs/EDITOR_ROUNDTRIP.md).
+- Keep regression tests for reusable behaviour and data safety. Avoid pinning provisional coordinates, tuning values, menu copy or exact rosters to one prototype. Remove tests for cut features with the feature. Keep coverage of live mechanics on small fixtures.
+- Investigate failures caused by the change. Flag unrelated failures separately and keep the brief moving. Never change gameplay to satisfy a superseded test.
+- For routine TypeScript edits use `npx tsc --noEmit` locally. Let Pages do the production build on push and verify that it passed. Run `npm run build` locally when changing the build pipeline, module imports, entry points or packaged assets, or when the change needs a production preview. That build includes type checking. Avoid running both commands for the same revision.
+- Normal Pages publishing runs install → build → release-size check → deploy. Keep specialist audits out of that path. `check:greyboxes` and `check:level-audits` are optional broad checks. Only run `npm run check:all` when the user explicitly asks for the full suite. Local dev reviews in Labs are tools to open when relevant.
 
 ## Working alongside other chats
 
@@ -37,7 +46,7 @@ as ended when that batch is done.
 
 - World units are approximately metres; Three.js is right-handed, Y-up, and the normal corridor direction is negative Z.
 - `platform.p` is its centre; its top is `p.y + s.y / 2`. Spawn slightly above supported ground. Ramps rise from +Z toward -Z before yaw, and a rail at yaw `0` runs along Z.
-- Every published level needs one `gate`, a reachable spawn, and `killY` below its playable geometry.
+- Give each course a supported spawn and put `killY` below playable geometry. Finish-based courses need one `gate`. Hubs and skateparks can use their own exit rules.
 - Courses that turn or cross themselves need ordered `camnode` components or explicit travel `zone`s.
 - A greybox copy (`src/levels/*-greybox*.json`, listed in `src/greyboxLevels.ts`) is a level of its own that the owner reworks by hand as a port reference. Never regenerate it from the course it was cloned from, and never bring the two back in step. It stays out of the campaign: no progress, crystals, times or totals.
 - Preserve the authored movement model. Level-geometry tasks should not retune `src/tuning.ts` unless the brief explicitly asks for feel changes. All mounted skating uses the platforming board physics and shared tuner in every level. See [skateboard physics and tuning](docs/SKATE_PARK_TUNING.md).
@@ -52,7 +61,7 @@ as ended when that batch is done.
 - Smoke-test the full game at MAX/native. Use `/?lite` only for tasks that specifically require reduced resolution.
 - Open the MENU and select the level under test. `K` and `L` warp between checkpoints during play.
 - If an in-browser edit masks the source version, use the PROJECT panel's restore-original action before judging a code change.
-- Verify supported spawn, intended traversal, collision, pit respawn, checkpoint, and finish-gate behaviour with no console errors.
+- Check the interactions affected by the edit, such as spawn support, traversal, collisions, pit respawn, checkpoint recovery or finishing. Inspect the console for errors.
 
 ## Character asset pipeline
 

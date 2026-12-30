@@ -24,7 +24,5 @@ try{
  const edited=structuredClone(map);edited.components[0].pts[6][0]+=3;
  const kept=normalizeCustomLevelData(edited);assert.ok(kept);
  assert.deepEqual(kept.components.find(c=>c.t==='worldmap').pts,edited.components[0].pts,'intentional map edits must survive');
- const pack=JSON.parse(await readFile(new URL('../public/levels.json',import.meta.url),'utf8'));
- assert.ok(pack.levels.every(e=>!ids.includes(e.id)));
  console.log('PASS retired game/bonus registrations, cached-edit suppression without deletion, old links, custom copies and stable old-map migration.');
 }finally{await server.close();}

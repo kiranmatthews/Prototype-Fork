@@ -17,7 +17,6 @@ const descriptions = {
   'jump-review.html': ['Jump A/B/C/D playtest', 'Compare Bone Man and Jak jumps, hybrid run, ledges and eco. D also includes Skate mounts, riding, pickups and reversible board scribbles.', 'Labs & studios'],
   'spin-lab.html': ['Spin smear lab', 'Character spin smears, orbital rings, colours, mesh shape and animation preview.', 'Labs & studios'],
   'milk-review.html': ['Fruit / milk pickup lab', 'Pickup model, appearance and motion review.', 'Labs & studios'],
-  'tools/enemies/reference-review.html': ['Enemy lab · Jak 1 characters', 'Browse 72 Jak 1 enemies, bystanders and wildlife, with 111 model variants and their original action clips.', 'Labs & studios'],
   'tools/enemies/motion-review.html': ['Enemy lab · current roster', 'Move a test player, inspect attack volumes and export procedural skeletons for skinning.', 'Labs & studios'],
   'tools/king-tide/rig-review.html': ['King Tide · rigs, skins and the beach', 'See every rig of the beach boss bound and in motion and every piece of its beach in place, take out grey models and reference pictures, and put a Tripo or Meshy model on while it plays.', 'Labs & studios'],
   'jak-lab.html': ['Jak & Daxter effects lab', 'Browse the effects preview by category, including particle, HUD and disappearance effects.', 'Labs & studios'],
@@ -53,10 +52,9 @@ function reviewQuery(file) {
   if (/park-|competition|jungle-cup|cup-performance|trick-|grind-|balance-|spin-review|interaction|milk-bottle/.test(file)) level = 'jungle-cup';
   if (/milk-crate|explosive-bundle|swimming|level-select/.test(file)) level = 'jungle';
   if (/boardwalk-play/.test(file)) level = 'beachfront';
-  if (/bone-yard/.test(file)) level = 'bone-yard';
   if (/treehouse-trail/.test(file)) level = 'treehouse-trail';
   if (/world-map-skid/.test(file)) level = 'warproom';
-  if (/bonus-presentation/.test(file)) level = 'crate-primer';
+  if (/bonus-presentation/.test(file)) level = 'jungle';
   if (/milk-distance/.test(file)) level = 'test';
   if (/^(mobile-performance|performance|crash)-/.test(file)) level = 'sky';
   return `?playtest&level=${level}${/mobile-performance|cup-performance|touch-controls/.test(file) ? '&touch' : ''}`;

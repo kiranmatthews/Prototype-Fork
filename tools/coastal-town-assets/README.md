@@ -48,8 +48,9 @@ To rebuild existing tasks without new generation:
 4. Run `pack.py NAME` with Pillow. Set `COASTAL_TOKTX` to Khronos toktx and
    run `compress_gpu.py` for the optional GPU textures. JPEG fallbacks remain.
 5. Run `registry.py` to refresh measured registry entries.
-6. Run `node tools/test-coastal-town.mjs`, the `check:levels` package script,
-   and the `build` package script. No full-suite run is required.
+6. Check changed models with `node tools/test-coastal-town.mjs` and build the
+   packaged assets with `npm run build`. For a layout change, use
+   `npm run check:levels -- coastal-street-run`.
 7. Run `node tools/coastal-town-browser.mjs --lite` for real keyboard gap,
    checkpoint, pit, finish and bonus-return checks. Omit `--lite` for full
    rendering; `--visual` records render timing without repeating input checks.

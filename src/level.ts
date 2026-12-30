@@ -3036,6 +3036,8 @@ const RETIRED_DESCENT_IDS = new Set(['descent', 'bonus-descent']);
 // Old editor entries can coexist with active projects in a local library.
 // Never register an inactive slot or its former aliases as a playable copy.
 const RETIRED_COURSE_ALIASES = new Set([
+  'sound-check', 'spin-glide-lab', 'school-miami', 'bone-yard', 'bonus-bone-yard',
+  'crystal-trials', 'crystal-trials-rejects', 'crystal-trials-grid-reject',
   'slip', 'slipstream', 'slipstream-2', 'astra-chimeworks', 'slipstream-continuous', 'slipstream-race',
   'bonus-slipstream', 'bonus-chimeworks',
   'inside-your-room', 'backport-lab', 'warehouse-reference', 'mall', 'cave-collapse',

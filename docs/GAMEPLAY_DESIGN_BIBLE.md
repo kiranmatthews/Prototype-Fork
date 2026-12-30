@@ -1299,7 +1299,7 @@ geometry checks below.
 - [ ] `node tools/crate-placement-report.mjs --levels <id> --json <scratch>/crates.json --md <scratch>/crates.md`
   (without `--json` and `--md` it overwrites the committed audit) shows mean cluster size ≥ 2.5, single
   crates ≤ 20 % of counted crates, and a reachable target for each arrow.
-- [ ] `npm run check:levels`, `npm run build`, and a full-render browser pass at MAX/native with
+- [ ] `npm run check:levels -- <level-id>`, [checks for the changed files](../AGENTS.md#choosing-checks), and a full-render browser pass at MAX/native with
   no console errors; checkpoint restore tested after every irreversible crate puzzle.
 
 **Per gap · only for a new section or level built from scratch at the user's request**
@@ -1358,7 +1358,7 @@ geometry checks below.
 - [ ] Every side-scroll stretch reads left to right (owner's rule, November 2026): its travel zone heads
   east (`dir: 'E'`), any fixed side view over it looks from the south, and bonus rounds run toward +X. A
   route that doubles back plays the westward leg into the screen, never side-on.
-  `node tools/test-side-scroll-direction.mjs` (in `check:levels`) checks every built-in level.
+  The optional `node tools/test-side-scroll-direction.mjs` audit checks every built-in level.
 
 **Per level (geometry)**
 - [ ] One hazard family (two at most) climbs debut → repeat → invert → combine; each enemy kind climbs its

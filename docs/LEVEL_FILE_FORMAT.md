@@ -352,7 +352,10 @@ The audit adds gameplay-preserving representations for campaign maps, bonus entr
 
 ## Validation
 
-Run `npm run check:editor-security`, `npm run check:editor-roundtrip`, and the full `npm run build` before publishing. `tools/test-level-security.mjs` exercises malicious keys, schema/type errors, numerical extremes, geometric work amplification, self-intersecting polygons, executable object hooks, malformed wrappers, pack replacement atomicity, streamed remote size/UTF-8/version failures, quota recovery, and compatibility with all source-authored and published level data. The editor roundtrip suite builds accepted data and compares gameplay/capture contracts in both lite and full modes. Finish with a real-browser editor/import smoke test and a console-error check.
+For a layout edit run `npm run check:levels -- <level-id>` and play the changed path.
+When the format changes, check the [editor contract](EDITOR_ROUNDTRIP.md) and choose a test that uses the affected path.
+For example, `node tools/test-level-security.mjs` tests rejection of unsafe imports and atomic pack replacement.
+Try a user-created level in the browser and confirm that its data survives the change.
 
 ## A first-steps course
 
@@ -496,8 +499,8 @@ the whole picture in a second. The far light of `distant` keeps out of the way a
 chase, what struck behind the place where he starts again has struck, unless the next boulder rolls there again; in a level without
 a chase all bolts and lamps wait again.
 
-`npm run check:levels` puts every grey box through the same check as the in-game editor (`tools/validate-greyboxes.mjs`) and names the
-parts it would refuse.
+A targeted level check validates the requested greybox with the in-game editor.
+The optional `npm run check:greyboxes` audit checks every greybox JSON file and identifies rejected parts.
 
 ### Mined ground
 

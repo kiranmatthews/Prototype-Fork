@@ -152,8 +152,8 @@ the much larger avoidable allocation.
   movement/checkpoints/save preservation, range audio and final full-render pass,
   with no console or asset errors after the navigation cleanup fixes.
 
-Reproduction: `tools/test-mobile-stability-browser.mjs <production-preview-url>`
-and `tools/test-offline-browser.mjs` (set `OFFLINE_BROWSER=webkit` for WebKit).
+Use `tools/test-mobile-stability-browser.mjs <production-preview-url>` for
+mobile checks. The offline results above describe the earlier release.
 `PLAYWRIGHT_MODULE` can identify an installed Playwright module. Diagnostics are
 available through `window.__game.getFontDiagnostics()` and
 `window.__game.getSceneryDecoderDiagnostics()` alongside the existing renderer,

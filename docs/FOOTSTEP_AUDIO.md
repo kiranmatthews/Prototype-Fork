@@ -1,6 +1,6 @@
 # Foot, hand and bridge contact timing
 
-The player samples contacts once per rendered frame after interpolation. The collision, animation keys, stride length and simulation tick remain unchanged. See [Sound Check](PLAYER_FOLEY.md) for the listening procedure and [the source index](PLAYER_SOUND_MAP.md) for direct cues and aliases.
+The player samples contacts once per rendered frame after interpolation. The collision, animation keys, stride length and simulation tick remain unchanged. See [the audio guide](PLAYER_FOLEY.md) for the listening procedure and [the source index](PLAYER_SOUND_MAP.md) for direct cues and aliases.
 
 ## Regular steps
 
@@ -28,6 +28,6 @@ Offsets are seconds into the decoded source, immediately before the attack. They
 
 `node tools/test-footstep-audio.mjs` checks 20 motion cases and planted jitter, invalid poses, pauses and teleport resets. Three of the cases run for 29 strides at full speed, which takes the body's bounce through every meeting with the stride. The cases play the starter suite, not the [scheme the game ships with](D_ANIMATION_AUDIT.md), so they say nothing about the timing of that run. The steady-stride test inspects the pose before, during and after the callback, allowing contact at the floor, the observed low point or its first subsequent rendered sample. Changing animation playback speed must move the contact cadence with it.
 
-`node tools/player-foley/browser.mjs` measures decoded attack times and rejects negative or 3 ms and longer remaining lead-ins. `node tools/player-foley/game.mjs` compares the actual buffer start and offset with the rendered callback frame. `node tools/player-foley/course.mjs` takes the suspended deck, verifies both sides and one landing, and rejects simultaneous ordinary shoe cues on that deck.
+`node tools/player-foley/browser.mjs` measures decoded attack times and rejects negative or 3 ms and longer remaining lead-ins. `node tools/player-foley/game.mjs` compares the actual buffer start and offset with the rendered callback frame.
 
 For a listening check, capture the character side-on with both feet visible and game sound on the same recording. Compare heel or sole contact against the first transient, frame by frame. Include 30 and 60 Hz, diagonal and backwards travel, an abrupt stop, a change of surface and the hanging deck. Report device, display rate and any consistent offset separately from missing or doubled steps.

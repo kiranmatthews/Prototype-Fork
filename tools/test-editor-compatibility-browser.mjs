@@ -20,13 +20,18 @@ page.on('pageerror',error=>{errors.push(error.message);console.error(error.messa
 page.on('console',message=>{if(message.type()==='error'){errors.push(message.text());console.error(message.text());}});
 const ready=()=>page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});
 try {
- await page.goto(`${base}/?lite&playtest&level=codex-lab`);await ready();
- await page.evaluate(()=>window.__game.campaign.startEphemeral());
- const ids=process.argv.includes('--playtest-only')?[]:['codex-lab','treehouse-trail','jungle','test','custard-creek','dark','nightworks-after-hours','warproom','descent','beachfront','island-hopper','crate-primer','switchyard','clockwork-gauntlet','drowned-crown','bone-yard','waterpark','caldera-vert','rusty-rails','jungle-cup','waterpark-cup'];
+ const requested=process.argv.slice(2).filter(arg=>arg.startsWith('--level=')).map(arg=>arg.slice(8));
+ const ids=process.argv.includes('--playtest-only')?[]:requested.length?[...new Set(requested)]:['flats'];
+ await page.goto(`${base}/?playtest&level=flats`);await ready();
+ // The first open imports the editor asynchronously. Wait for its controls
+ // before the synchronous inspector checks or the user-level import.
+ await page.evaluate(()=>{const g=window.__game;g.campaign.startEphemeral();g.openEditor();});
+ await page.waitForFunction(()=>window.__game.editor.active);
+ await page.evaluate(()=>document.querySelector('.ed-test').click());
  for(const id of ids) {
   const result=await page.evaluate(id=>{
    const g=window.__game;
-   if(!g.switchLevel(id))throw new Error(`Cannot switch to ${id}`);
+   if(!g.switchLevel(id)||g.getCurrentLevel().id!==id)throw new Error(`Cannot switch to ${id}`);
    const original=g.getLevel(),position=g.player.pos.toArray(),deaths=g.player.totalDeaths;
    const saved=localStorage.getItem('solProtoUserLevels');
    g.openEditor();
@@ -49,7 +54,7 @@ try {
   },id);
   report.levels.push(result);console.log(`PASS ${id}: ${result.components} components / ${result.types.length} types; pure inspector and no-op TEST`);
  }
- if(ids.length)report.checks.push(`${ids.length} representative current levels retain live objects/player/storage on editor open, property inspection and no-op TEST`);
+ if(ids.length)report.checks.push(`${ids.length} requested levels retain live objects/player/storage on editor open, property inspection and no-op TEST`);
  // Import through the production editor, perform one transform/history round
  // trip, then play through support, native checkpoint, death and finish logic.
  const fixture={v:1,name:'Editor compatibility smoke',spawn:[0,1.1,8],killY:-12,components:[
@@ -60,7 +65,7 @@ try {
   {t:'spinbridge',p:[9,0,8],s:[6,.55,3],yaw:0,cycle:.7},
  ]};
  const edited=await page.evaluate(fixture=>{
-  const g=window.__game;g.switchLevel('codex-lab');g.openEditor();g.editor.importLevel(fixture);
+  const g=window.__game;g.openEditor();g.editor.importLevel(fixture);
   const e=g.editor;if(e.data.name!==fixture.name)throw new Error('Production import rejected fixture');
   const id=e.targetId,baseline=JSON.stringify(e.data);e.sel=[4];e.rotateSelection(90);
   if(e.data.components[4].yaw!==90)throw new Error('Spinbridge did not rotate');

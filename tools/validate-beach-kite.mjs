@@ -11,7 +11,7 @@ const releaseOnly=process.argv.includes('--release-only');
 const steps=[['motion','node tools/test-kite-motion.mjs',30000],['native','node tools/test-beach-kite.mjs',180000],
  ['native-controls','node tools/test-kite-controls.mjs',120000],['break-apart','node tools/test-break-apart.mjs',120000],
  ['bonus-polish','node tools/test-bonus-polish.mjs',120000],['pacing','node tools/review-beach-kite-pacing.mjs',30000],
- ['check-levels',pkg.scripts['check:levels'],300000],['build',pkg.scripts.build,300000]];
+ ['check-levels',pkg.scripts['check:levels']+' coastal-street-run',300000],['build',pkg.scripts.build,300000]];
 const reportPath=`${out}/${buildOnly?'build-final':releaseOnly?'release-checks':'checks'}.json`;
 const report={started:new Date().toISOString(),steps:[]};
 for(const [name,command,timeout]of steps.filter(([name])=>(!buildOnly||name==='build')&&(!releaseOnly||['check-levels','build'].includes(name)))){

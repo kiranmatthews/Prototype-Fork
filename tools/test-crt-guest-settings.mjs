@@ -61,6 +61,7 @@ const options = {
   persistChanges: false,
 };
 const settings = new api.CrtGuestSettings(options);
+const startup = settings.exportPreset();
 assert.equal(settings.enabled, false);
 assert.equal(settings.variant, "hd");
 assert.equal(settings.quality, "exact");
@@ -104,6 +105,9 @@ const roundTrip = new api.CrtGuestSettings(options);
 const applied = roundTrip.importJson(settings.exportJson());
 assert.equal(applied.ok, true);
 assert.deepEqual(roundTrip.exportPreset(), settings.exportPreset());
+roundTrip.setEnabled(!startup.enabled);
+roundTrip.resetAllDefaults();
+assert.deepEqual(roundTrip.exportPreset(), startup);
 
 const memory = new Map();
 const storage = {

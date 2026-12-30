@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile,writeFile} from 'node:fs/promises';
+import {writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
@@ -40,9 +40,7 @@ for(const [key,donorId] of replacements.filter(([key])=>!process.argv.includes('
     assert.ok(r.source.components.some(c=>c.t==='decor'&&c.solid===false),'destination art is missing');
     const tex={jungle:'treehouse-stone','beachside-run':'plank',coastal:'bay-paving'}[key];
     assert.ok(actual.filter(c=>c.t==='mesh'&&!c.outline).every(c=>c.tex===tex),'destination surface style lost');
-    const pack=JSON.parse(await readFile(new URL('../public/levels.json',import.meta.url),'utf8'));
     const retired=Object.keys(pilots).flatMap(id=>[id,`bonus-${id}`]);
-    assert.ok(pack.levels.every(e=>!retired.includes(e.id)));
     for(const id of retired)assert.equal(findLevel(id),null,`${id} is still registered`);
     const archived=[...PUZZLE_LEVELS,...PUZZLE_LEVELS.map(e=>({...e,id:`bonus-${e.id}`})),
       {id:'u-preserved',name:'Preserved custom level',data:raw}];

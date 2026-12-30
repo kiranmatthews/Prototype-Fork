@@ -173,24 +173,23 @@ analytical bank clearance, editor capture, motion timing and streaming ownership
 See [the geometry audit](../tools/carlisle-coast-fidelity-assets/geometry-audit.md)
 for the scope and limits of numerical evidence.
 
-Focused release commands:
+The ID for this course is `test`. For layout edits, run
+`npm run check:levels -- test` and play the changed section at MAX/native.
+Leave the frozen level archive unchanged. Choose the relevant specialist
+check below for changes to the editor, geometry or assets.
 
 ```sh
-node tools/carlisle-coast/sync.mjs --write
 node tools/test-carlisle-fidelity.mjs
 node tools/test-carlisle-interchange.mjs
 node tools/test-carlisle-boxes.mjs
 node tools/test-carlisle-beam-contact.mjs
 python3 tools/carlisle-coast-fidelity-assets/validate.py
-npm run check:levels
-npm run build
 ```
 
 Against the current Vite preview, restore source before judging saved edits,
 then exercise actual input and the full rendering path:
 
 ```sh
-node tools/carlisle-coast-browser.mjs http://127.0.0.1:5242 --lite --smoke-only
 node tools/carlisle-bank-browser.mjs http://127.0.0.1:5242
 node tools/carlisle-coast-browser.mjs http://127.0.0.1:5242 --visual
 node tools/carlisle-coast-browser.mjs http://127.0.0.1:5242 --portrait --visual

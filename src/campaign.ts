@@ -349,7 +349,8 @@ const LEGACY_CAMPAIGN_MAP_HUBS: readonly CampaignLevelDefinition[] = [
     islandId: "island-1", mapPath: "upper-branch", mapPosition: [-131, 11, 7], unlockAfter: ["jungle-terraces"] },
   { progressKey: "drowned-crown", levelId: "drowned-crown", name: "The Drowned Crown", relicTime: 210,
     islandId: "hidden-shores", mapPath: "main", mapPosition: [294, 1.4, 14], unlockAfter: [] },
-  { progressKey: "bone-yard", levelId: "bone-yard", name: "The Bone Yard", relicTime: 60,
+  // Keep this serialized map point in place for older editor projects.
+  { progressKey: "bone-yard", levelId: "bone-yard", name: "", inactive: true, placeholder: true, relicTime: 60,
     islandId: "hidden-shores", mapPath: "main", mapPosition: [322, 3, 14], unlockAfter: [] },
   // The Uga Isles boss slot. Its durable progress key predates the fight that now fills it; the
   // level has its own id so a saved copy of the retired encounter can never open in its place.

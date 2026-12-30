@@ -76,32 +76,10 @@ The install/update diagnosis above comes from this repository's code and browser
 reproduction, not an assumption that publishing automatically replaces a running
 installed app.
 
-## Reproduction and regression coverage
+## Historical regression results
 
-```sh
-node tools/test-enemy-catalog.mjs
-node tools/test-enemy-assets.mjs
-node tools/test-game-update.mjs
-node tools/test-offline.mjs
-node tools/test-update-game.mjs
-node tools/test-enemy-coverage-browser.mjs <vite-url>
-node tools/test-enemy-release-browser.mjs <candidate-dist> <pre-roster-dist>
-node tools/test-offline-browser.mjs
-```
-
-Use `PLAYWRIGHT_MODULE` for an external Playwright installation and
-`ENEMY_BROWSER=webkit` / `OFFLINE_BROWSER=webkit` for WebKit. The coverage tool
-checks all source and synced routes, actual rendering, palette placement and
-saved/imported data. The release test checks old cube reproduction, zero bulk
-downloads during a worker update, close/reopen adoption, explicit recovery,
-byte-preserved campaign/custom-level/settings storage, full Jungle rendering
-and the Home update action. The offline test verifies a complete save, durable
-browser restart with the origin stopped, all eight Jungle models, other levels,
-movement, checkpoints and audio byte ranges.
-
-CI now runs the enemy catalog and update regressions alongside the existing
-offline checks. No full suite was run. Unrelated local character work is excluded
-from the production snapshot and commit.
+The installed-copy tests below applied to the old offline release. See the
+[current checks](../AGENTS.md#choosing-checks) for the Pages workflow.
 
 Coverage summary: [coverage.json](enemy-audit/coverage.json).
 

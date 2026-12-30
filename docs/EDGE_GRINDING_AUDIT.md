@@ -16,7 +16,7 @@ This audit records whole-surface settings as of October 2026. The current defaul
 
 | Family | Restored behavior |
 | --- | --- |
-| Coastal Street, Jungle Gate, jungle sequels, Sky Bridge, Deadwater courses, Jungle Cup, Bone Yard, Crab Chief | Ordinary platforms, roads, ramps, courtyards, terraces and approaches inherit grindable edges. |
+| Coastal Street, Jungle Gate, jungle sequels, Sky Bridge, Deadwater courses, Jungle Cup, Crab Chief | Ordinary platforms, roads, ramps, courtyards, terraces and approaches inherit grindable edges. |
 | Bonus courses and puzzle courses | Permanent courts and shelves grind; switch-built surfaces offer their edges only while solid. |
 | Treehouse Trail and the room | Visible deck supports, balcony/landing supports, bridge abutments, exact rock supports and solid room surfaces retain edges. |
 | Ghost Train | Paving, serving-table runways, measured banquet tables and raised dais supports retain their edges. |

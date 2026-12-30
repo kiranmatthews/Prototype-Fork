@@ -60,7 +60,7 @@ Ice uses the same directional grind rule as dry ground. Edges along local travel
 
 ## Validation and publication
 
-Run `npm run check:surfaces`, `npm run check:levels`, and `npm run build`.
+Use `npm run check:surfaces` for shared surface changes. Check edited levels with `npm run check:levels -- <level-id>` and follow the [publishing guidance](../AGENTS.md#choosing-checks).
 Use `node tools/sync-sky-bridge.mjs --write` after changing Sky Bridge; without
 `--write` it checks the published pack against the source. The browser review
 uses real gameplay input and separately tests collapse, checkpoint respawn,
@@ -88,8 +88,7 @@ For a dry board top at zero, a 24 cm bearer centred at Y=-0.3 touches its
 underside at -0.18. Upper hand ropes remain ordinary snap-capable `rope`
 components; anchor their posts on supported landings.
 
-Run `npm run check:sky-bridge` for the construction, complete traversal,
-board-mounted ollie/grind route, TNT stomp/escape, Nitro contact, and Mossback
-stomp. `tools/sky-bridge-construction-browser.mjs` replays the board and TNT
-takes in real Chrome. The normal Sky Bridge browser review tests the full
-course and the checkpoint/respawn/rendering paths.
+For a Sky Bridge layout edit, run `npm run check:levels -- sky` and play the
+changed crossing. For a change to suspension decks or crate contacts, use
+`node tools/test-sky-bridge-construction.mjs`. The browser replay in
+`tools/sky-bridge-construction-browser.mjs` covers the board and TNT routes.

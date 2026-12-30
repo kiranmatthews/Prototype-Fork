@@ -72,7 +72,7 @@ Authoring and validation:
 3. Fit modules and create far geometry with Blender: `bake_modular.py`.
 4. Pack with `pack_modular.py` (Pillow and Khronos toktx 4.4.2; set `JUNGLE_TOKTX`
    to its executable). `pack.py` handles the five retained original assets.
-5. Run `npm run check:levels`, `node tools/jungle-kit/playtest.mjs` and `npm run build`.
+5. Run `npm run check:levels -- jungle`, `node tools/jungle-kit/playtest.mjs` and `npm run build`.
 6. Review actual gameplay through `/tools/jungle-kit/review.html` and individual
    modules/assemblies through `/tools/jungle-kit/gallery.html` under Vite.
 

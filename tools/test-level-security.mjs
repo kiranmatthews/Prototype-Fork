@@ -321,20 +321,17 @@ try {
   assert.equal(getUserLevels()[0].name, "Session copy", "quota failure must preserve exportable session state");
   denyWrites = false;
 
-
-  const publishedText = await readFile(new URL("../public/levels.json", import.meta.url), "utf8");
-  assert.ok(api.levelJsonTextWithinLimits(publishedText, api.MAX_LEVEL_PACK_BYTES, 14),
-    "published pack failed the pre-parse network boundary");
-  const published = JSON.parse(publishedText);
+  // Only use the frozen pack as an example of an older editor library.
+  const archiveText = await readFile(new URL("../public/levels.json", import.meta.url), "utf8");
+  assert.ok(levelJsonTextWithinLimits(archiveText, MAX_LEVEL_PACK_BYTES, 14),
+    "archived library failed the pre-parse size or depth check");
+  const archive = JSON.parse(archiveText);
   const meshVertices = Array.from({length:4096*3},(_,i)=>i%3===1?0:(i%17)/17);
   reject({...base(), components:Array.from({length:98},()=>({t:'mesh',p:[0,0,0],vertices:meshVertices,indices:[0,1,2],solid:false}))},
     "explicit geometry aggregate exceeds 400k vertices");
-  assert.ok(normalizeUserLevelEntries(published.levels.filter(supportedPackEntry)), "published pack was rejected");
-  for (const entry of api.BUILTIN_LEVELS) if (entry.data) {
-    assert.ok(normalize(JSON.parse(JSON.stringify(entry.data))), `${entry.id} source level was rejected`);
-    checks++;
-  }
-  console.log(`Level security boundary: ${checks} adversarial and source compatibility checks passed.`);
+  assert.ok(normalizeUserLevelEntries(archive.levels.filter(supportedPackEntry)), "archived library was rejected");
+  // validate-editor-roundtrip.mjs already imports every source-owned level.
+  console.log(`Level security boundary: ${checks} checks passed, archived library accepted.`);
 } finally {
   await server.close();
 }

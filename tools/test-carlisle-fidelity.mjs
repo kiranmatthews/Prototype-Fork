@@ -1,7 +1,6 @@
 // Gameplay and native geometry proof for the fidelity rebuild. The immutable
 // original supplies encounter positions and heights, not a rectangular shape
 // requirement. Real gameplay-camera review against Tiki Pits remains mandatory.
-import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {runInThisContext} from 'node:vm';
@@ -32,7 +31,7 @@ globalThis.fetch=async input=>{
 const server=await createServer({logLevel:'silent',appType:'custom',server:{middlewareMode:true,hmr:false,ws:false}});
 let oracle,coast;
 try{
- const {Level,normalizeCustomLevelData,normalizeUserLevelEntries}=await server.ssrLoadModule('/src/level.ts');
+ const {Level,normalizeCustomLevelData}=await server.ssrLoadModule('/src/level.ts');
  const {CARLISLE_COAST_LEVEL:data,CARLISLE_ORIGINAL_INDICES:indices,CARLISLE_CRATES:boxes}=await server.ssrLoadModule('/src/levels/carlisle-coast.ts');
  const {CONST}=await server.ssrLoadModule('/src/tuning.ts');
  assert.deepEqual(indices,expectedIndices,'all original encounters remain in original order');
@@ -45,9 +44,6 @@ try{
  assert.ok(isOriginalTestCourse(pristine),'normalized current published source follows builtin');
  const edited=structuredClone(pristine);edited.data.components[0].p[0]+=.01;
  assert.equal(isOriginalTestCourse(edited),false,'tiny authored edit remains local');
- const pack=JSON.parse(await readFile(new URL('../public/levels.json',import.meta.url),'utf8'));
- assert.ok(normalizeUserLevelEntries(pack.levels.filter(supportedPackEntry)),'published pack is importable');
- assert.deepEqual(pack.levels.find(e=>e.id==='test')?.data,json(data),'published Carlisle matches the source');
  const sculpted=[];
  for(let j=0;j<expected.length;j++){
   const old=expected[j],now=data.components[j],index=indices[j];

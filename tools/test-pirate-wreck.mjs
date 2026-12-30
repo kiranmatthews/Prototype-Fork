@@ -15,8 +15,6 @@ await withBlockworksRuntime(async r=>{
   const def=campaignLevelById(id);assert.ok(def&&findLevel(def.levelId),`${id}: map destination must resolve to a real level`);
   assert.ok((await stat(new URL(`../public/level-previews/${def.previewKey??def.progressKey}.jpg`,import.meta.url))).size>5000,`${id}: missing real preview`);
  }
- // Bone Yard is still an editor playground, deliberately outside the campaign.
- assert.ok(findLevel('bone-yard'));assert.equal(campaignLevelById('bone-yard'),null);
  assert.ok(normalizeCustomLevelData(r.source),'Authored data must round-trip through the editor');
  const broadside=normalizeCustomLevelData(r.source).components.find(c=>c.cameraKeepDistance);
  assert.ok(broadside?.cameraPresentationOnly&&broadside.cameraFollowDistance===18,'broadside camera scale must survive normalization');

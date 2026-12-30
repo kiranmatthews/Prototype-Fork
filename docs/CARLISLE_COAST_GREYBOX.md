@@ -96,4 +96,4 @@ draws the chart above from the level file.
 
 Both know the way from the builder (`path.mjs` and `sections/*.mjs`), not from the JSON: the rider aims at the nets and decks where
 they were drawn, and the line, the section numbers and the length on the chart are the drawn ones. When something has been moved by
-hand by more than a metre or two, move its numbers there as well. After an edit run `npm run check:levels`.
+hand by more than a metre or two, move its numbers there as well. After an edit run `npm run check:levels -- carlisle-coast-greybox`.

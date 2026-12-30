@@ -1,4 +1,3 @@
-import { SOUND_CHECK_ID, soundBayIndex } from './levels/sound-check';
 import {COLOURED_GEMS} from './colouredGems';
 import type { AnimationClip } from './animation/types';
 import { jakFootThrust, studyJumpVelocity, type OnFootJumpStudy } from './onFootJumpStudy';
@@ -7499,7 +7498,7 @@ export class Player {
   // crate snapshot it takes is the honest one for having got here without
   // breaking anything on the way.
   private warpedTo: { level: Level; stop: number; spawn: THREE.Vector3 } | null = null; // the last skip, for as long as he has banked nothing since
-  warpCheckpoint(level: Level, dir: number, lab?: { index: number; x: number }): boolean {
+  warpCheckpoint(level: Level, dir: number): boolean {
     if (level.runMode || this.competitionMode) return false; // no checkpoints in a trial/combo run
     const stops = [{ cp: null as Checkpoint | null, at: level.spawnPos }];
     for (const cp of level.checkpoints) stops.push({ cp, at: cp.spawnPos });
@@ -7513,24 +7512,18 @@ export class Player {
     let near = stops.map((_, i) => i).filter(i => from < 0 || i >= from && i <= from + 2).reduce((m, i) => off(i) < off(m) ? i : m);
     // A boss fight's stops are its rounds, all on one stage: step from the round it is in, wherever he is.
     if (level.boss) near = Math.min(stops.length - 1, level.boss.checkpointStop);
-    // In Sound Check the stops mark entrances. Skating past a section's
-    // midpoint must not make the next keypress skip an entire material.
-    const inLab = level.id === SOUND_CHECK_ID || level.id === 'enemy-lab';
-    if (lab && level.id !== SOUND_CHECK_ID) return false;
-    if (level.id === SOUND_CHECK_ID) near = soundBayIndex(this.pos.z);
-    if (level.id === 'enemy-lab') {
+    // The wharf's checkpoints mark station entrances. Advance from the last one passed.
+    const inLab = level.id === 'enemy-lab';
+    if (inLab) {
       near = 0;
       while (near+1<stops.length && this.pos.z<=stops[near+1].at.z+.3) near++;
     }
-    const i = lab?.index ?? near + (dir < 0 ? -1 : 1);
+    const i = near + (dir < 0 ? -1 : 1);
     if (!Number.isInteger(i) || i < 0 || i >= stops.length) return false;
     const stop = stops[i];
-    // A direct station or lane audition is a fresh take, including boxes,
-    // breakable scenery and enemies. K/L retain their normal progression.
-    if (lab) this.respawn(level, true);
     this.laneCursor.s = -1; this.viewInput.reset(); this.turnedInput.reset(); // a teleport invalidates the lane's continuity bias
     this.pos.copy(stop.at);
-    if (inLab) this.pos.x = lab?.x ?? 0;
+    if (inLab) this.pos.x = 0;
     level.playerPos.copy(this.pos);
     level.clearProjectiles(); // no orange orb may follow a debug warp from the old section
     // Skipped on past the place his board lies (it is nearer both this stop and an earlier one than they are to
@@ -16175,7 +16168,7 @@ export class Player {
     const forwardTrip = this.ragForwardTrip && this.state !== 'dead' && this.state !== 'gameover';
     // A caught-foot trip pitches toward travel. axisL belongs to the input
     // frame and changes handedness between camera lanes and free steering;
-    // using it here reversed the fall in courses such as the Bone Yard.
+    // using it here reversed the fall.
     const pitchX = forwardTrip ? this.axisF.z : this.axisL.x;
     const pitchZ = forwardTrip ? -this.axisF.x : this.axisL.z;
     // One rotation-vector exponential replaces ordered pitch/yaw/roll

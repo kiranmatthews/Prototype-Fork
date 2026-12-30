@@ -1,5 +1,7 @@
 # Carlisle local wrap-up validation — 30 October 2026
 
+> Historical results for this revision. For new changes, follow [the current checks](../../../AGENTS.md#choosing-checks).
+
 **Full suite is not green: 163 command invocations passed, 40 failed after one test-fixture correction. All 203 invocations across 44 groups were executed.** These counts are command invocations, including repeats prescribed by the package scripts, not individual assertions.
 
 Runtime commit: `402a46f2043abcf1a590e9435f908582c5d4a0ac`. The only subsequent code edit is the startup test fixture. Work remains local; publication and integration are on hold.
@@ -22,11 +24,11 @@ These are observed failures, not a claim that every failure is new or pre-existi
 
 | Check | Observed failure | Raw log in archive |
 | --- | --- | --- |
-| [test-chimeworks.mjs](../../../tools/test-chimeworks.mjs) | AssertionError [ERR_ASSERTION]: Chimeworks must be included in the continuous Slipstream | check-all.log |
+| `test-chimeworks.mjs` (retired) | AssertionError [ERR_ASSERTION]: Chimeworks must be included in the continuous Slipstream | check-all.log |
 | [test-map-archipelago.mjs](../../../tools/test-map-archipelago.mjs) | AssertionError [ERR_ASSERTION]: Tribal Run missing a Meshy scene | 003-test-map-archipelago.log |
 | [test-warp-room-return.mjs](../../../tools/test-warp-room-return.mjs) | Camera value 0.18 differs from expected 0.32 (line 471). | 014-test-warp-room-return.log |
 | [test-park-tuning.mjs](../../../tools/test-park-tuning.mjs) | Final charge value differs from expected 23 (line 14). | 023-test-park-tuning.log |
-| [test-park-camera-framing.mjs](../../../tools/test-park-camera-framing.mjs) | AssertionError [ERR_ASSERTION]: real vert route did not return | 024-test-park-camera-framing.log |
+| `test-park-camera-framing.mjs` (retired) | AssertionError [ERR_ASSERTION]: real vert route did not return | 024-test-park-camera-framing.log |
 | [test-jungle-cup-runtime.mjs](../../../tools/test-jungle-cup-runtime.mjs) | AssertionError [ERR_ASSERTION]: perimeter transition: 1.5943807580684677 != 1.0544155877284287 | 027-test-jungle-cup-runtime.log |
 | [test-jungle-cup-grind-camera.mjs](../../../tools/test-jungle-cup-grind-camera.mjs) | AssertionError [ERR_ASSERTION]: test did not traverse a meaningful coping bend | 030-test-jungle-cup-grind-camera.log |
 | [test-skate-tricks.mjs](../../../tools/test-skate-tricks.mjs) | AssertionError [ERR_ASSERTION]: real ramp did not launch | 038-test-skate-tricks.log |
@@ -60,7 +62,7 @@ These are observed failures, not a claim that every failure is new or pre-existi
 | [test-procedural-footwear.mjs](../../../tools/test-procedural-footwear.mjs) | AssertionError [ERR_ASSERTION]: 1.7907269101630572e-8 is not within 1e-8 of 0 | 129-test-procedural-footwear.log |
 | [validate-ocean-port.mjs](../../../tools/validate-ocean-port.mjs) | Error: Continuous Unity coast collision missing: coastReviewQuery.has("coastphysics") | 133-validate-ocean-port.log |
 | [test-visual-treatment.mjs](../../../tools/test-visual-treatment.mjs) | AssertionError [ERR_ASSERTION]: Sky Bridge still exposes the painted distance dome | 154-test-visual-treatment.log |
-| [test-factory-defaults.mjs](../../../tools/test-factory-defaults.mjs) | Reset tuning contains extra grind, launch, pipe, teeter and trampoline settings absent from the expected factory object (line 34). | 155-test-factory-defaults.log |
+| `test-factory-defaults.mjs` (retired) | Reset tuning contains extra grind, launch, pipe, teeter and trampoline settings absent from the expected factory object (line 34). | 155-test-factory-defaults.log |
 | [test-special-system.mjs](../../../tools/test-special-system.mjs) | AssertionError [ERR_ASSERTION]: death must revoke the triple-mask SPECIAL override immediately | 159-test-special-system.log |
 
 ## Build and Carlisle evidence

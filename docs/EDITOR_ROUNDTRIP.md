@@ -81,18 +81,30 @@ optional variation seeds, base-anchored height handles and paired undo/redo are
 covered by the editor UX and actual geometry tests. Retired cars and their route
 metadata are removed by migration before any build or re-export.
 
-## Regression checks
+## Choosing a regression check
 
-```sh
-npm run check:editor-security
-npm run check:editor-roundtrip
-npm run check:editor-capture
-```
+Community creators will use this editor after the game reaches gold master.
+For an editor change, try a user level through the affected operation. Check
+that a save survives reload and that a rejected change leaves the previous
+level usable. Use the smallest matching test, for example
+`node tools/test-editor-transactions.mjs` for an edit or undo change.
 
-`check:editor-roundtrip` is a focused check separate from `npm run build`. It runs source-owned,
-published, starter, sparse-new-primitive, and malformed-group fixtures through
-both lite and full modes, loose editor builds, baked play builds, migration,
-storage, capture, world transforms, materials/shadows, and gameplay contracts.
+For a browser check, pass the running game URL to
+`node tools/test-editor-compatibility-browser.mjs <url> --level=flats`.
+Repeat `--level=<id>` to inspect more built-ins. The default is Flats & Pipes.
+Use `--production` on a preview build to skip the dev-only pointer page.
+
+The broader suites are available for changes that span several systems.
+`npm run check:editor-security` covers untrusted data and editor behaviour.
+`npm run check:editor-roundtrip` exercises gameplay, storage, migration,
+capture, transforms and materials across source and starter fixtures in both
+render modes. Its frozen pack is a compatibility fixture. Current layouts
+come from `src/levels/`.
+
+One known limit affects **The Last Straw**. Its built-in boss uses a
+34,000-unit kite route, beyond the 20,000-unit limit for imports in
+`src/kiteRoute.ts`. The boss can run from source. An editor copy with that
+route fails import validation. Keep this separate from unrelated level work.
 
 `check:editor-capture` is the deliberately strict audit of legacy hand-built
 conversion fidelity. Those courses are protected by the automatic-copy rule,

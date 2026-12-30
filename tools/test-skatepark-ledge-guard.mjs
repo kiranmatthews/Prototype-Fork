@@ -36,6 +36,6 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
       results.push({ mode, caught, state: p.state });
     } finally { level.dispose(); setLegacyBoardRulesReplay(false); }
   }
-  if (process.env.SCHOOL_LEDGE_REPORT) await writeFile(process.env.SCHOOL_LEDGE_REPORT, JSON.stringify(results, null, 2));
+  if (process.env.PARK_LEDGE_REPORT) await writeFile(process.env.PARK_LEDGE_REPORT, JSON.stringify(results, null, 2));
   console.log('PASS mesh catches on foot in platformers and parks; a take from before the board rules keeps default and source parks mounted.');
 });

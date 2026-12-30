@@ -1,4 +1,3 @@
-import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInThisContext} from 'node:vm';
@@ -47,7 +46,7 @@ globalThis.fetch = async input => {
 const server = await createServer({logLevel: 'silent', server: {middlewareMode: true}, appType: 'custom'});
 let oracle, city;
 try {
-  const {Level, normalizeCustomLevelData, normalizeUserLevelEntries} = await server.ssrLoadModule('/src/level.ts');
+  const {Level, normalizeCustomLevelData} = await server.ssrLoadModule('/src/level.ts');
   const {CARLISLE_COAST_LEVEL: data, CARLISLE_ORIGINAL_INDICES: indices} = await server.ssrLoadModule('/src/levels/carlisle-coast.ts');
   assert.deepEqual(indices, expectedIndices, 'retained components begin the city data in exactly original order');
   assert.equal(data.name, 'Carlisle Coast');
@@ -89,9 +88,6 @@ try {
   assert.equal(data.components.filter(c => c.t === 'camnode').length, 0, 'no replacement camera spine overrides the original flow');
   const normalized = normalizeCustomLevelData(json(data));
   assert.ok(normalized, 'corrected city passes the actual runtime contract');
-  const pack = JSON.parse(await readFile(new URL('../public/levels.json', import.meta.url), 'utf8'));
-  assert.ok(normalizeUserLevelEntries(pack.levels.filter(supportedPackEntry)), 'published pack is importable');
-  assert.deepEqual(pack.levels.find(e => e.id === 'test')?.data, json(data), 'source and published Carlisle agree');
 
   // Both worlds go through the real migration/build/collision pipeline. Data
   // identity alone would miss an asset renderer moving support or seating an

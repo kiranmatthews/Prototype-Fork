@@ -6,7 +6,6 @@ transform contract. Original assets are inputs, never bundled with this tool.
 """
 import argparse
 import hashlib
-import importlib.util
 import json
 import math
 from pathlib import Path
@@ -104,18 +103,57 @@ def transform(matrix, point):
     return [saturate16(sum(a * b for a, b in zip(row, point)) >> 12) for row in matrix]
 
 
+def unpack(fmt, data, offset):
+    size = struct.calcsize(fmt)
+    if offset < 0 or offset + size > len(data):
+        raise ValueError(f'{fmt} at {offset} exceeds {len(data)} bytes')
+    return struct.unpack_from(fmt, data, offset)
+
+
+def parse_meshes(data):
+    version, _, count = unpack('<3I', data, 0)
+    if version != 0x00020004:
+        raise ValueError('Expected PSX v4 with the 0x0002 marker')
+    p = 12 + count * 36
+    mesh_count, = unpack('<I', data, p)
+    if not 0 < mesh_count <= 128:
+        raise ValueError('Invalid skeleton size')
+    pointers = unpack(f'<{mesh_count}I', data, p + 4)
+    meshes = []
+    for p in pointers:
+        _, nv, nn, nf = unpack('<4H', data, p)
+        p += 28
+        vertices, types = [], []
+        for _ in range(nv):
+            x, y, z, kind = unpack('<3hH', data, p)
+            p += 8
+            vertices.append([x, -y, z])
+            types.append(kind)
+        p += nn * 8
+        faces = []
+        for _ in range(nf):
+            face_flags, size = unpack('<2H', data, p)
+            if size < 16 or p + size > len(data):
+                raise ValueError(f'Invalid face record at {p}')
+            ids = list(unpack('<4B', data, p + 4))
+            ids = ids[:3] if face_flags & 0x10 else [ids[k] for k in (0, 1, 3, 2)]
+            if max(ids) >= nv:
+                raise ValueError(f'Face vertex index exceeds {nv} vertices')
+            faces.append({'indices': ids})
+            p += size
+        meshes.append({'vertices': vertices, 'types': types, 'faces': faces})
+    return meshes
+
+
 def read_source(path):
     data = path.read_bytes()
     tags = chunks(data)
     if 0x2c not in tags or 0x52454948 not in tags:
         raise ValueError('This survey requires compressed 0x2c animation and HIER chunks')
-    spec = importlib.util.spec_from_file_location('psx_mesh_reader', Path(__file__).with_name('school-source-survey.py'))
-    reader = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(reader)
-    _, meshes = reader.parse_mesh(path)
+    meshes = parse_meshes(data)
     base, size = tags[0x2c]
     hierarchy, hierarchy_size = tags[0x52454948]
-    if not 0 < len(meshes) <= 128 or hierarchy_size < len(meshes) * 2 or size < 4:
+    if hierarchy_size < len(meshes) * 2 or size < 4:
         raise ValueError('Invalid skeleton or animation table')
     parents = list(struct.unpack_from(f'<{len(meshes)}H', data, hierarchy))
     if any(parent >= len(meshes) for parent in parents):

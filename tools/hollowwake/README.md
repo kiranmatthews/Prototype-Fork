@@ -28,14 +28,13 @@ clipped edges retain their original bisection. This avoids repeated work when
 the shared level module initializes. The exact-geometry regression covers every
 authored tunnel and preserves the rounded vertices, normals and triangle order.
 
-Focused validation:
+For layout edits use `npm run check:levels -- hollowwake-descent` and play the
+changed section. Choose a specific check below when its subject changes.
 
-- `node tools/test-hollowwake-tunnel-build.mjs` (approved collision data; included in `check:levels`)
+- `node tools/test-hollowwake-tunnel-build.mjs` (approved collision data)
 - `node tools/test-hollowwake.mjs left` (also `right`, `alternate`, `support`, `stall`)
 - `node tools/test-hollowwake-camera.mjs`
-- `node tools/test-hollowwake-assets.mjs` (actual packed models; included in `check:levels`)
-- `npm run check:levels`
-- `npm run build`
+- `node tools/test-hollowwake-assets.mjs` (actual packed models)
 
 For local browser review, run `node tools/hollowwake/serve.mjs` and
 `node tools/hollowwake/save-review.mjs`. The preview has a separate Vite cache,

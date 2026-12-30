@@ -10,7 +10,7 @@ The opaque physical material responds to scene lights. A broad dielectric highli
 
 The live attraction threshold is **TUNER → MILK → Magnet distance (m)** (`milkMagnetRange`): 0–8 m in 0.05 m increments, default 1.75 m. It measures from the current character bounds to the orb centre. Zero disables proximity attraction while retaining contact pickup, including drops from the other player. Already-attracted orbs finish their flight when the value changes. The normal tuner Save/Reset/Defaults paths apply.
 
-The HUD now uses the user's 0–100 milk-bottle PNG frames, with a visual drink animation on rollover (see `MILK_BOTTLE_HUD.md`). Wooden crates remain temporary, awaiting the carton assets.
+The HUD displays the shared 3D fruit and a numerical counter. See [wood crates and fruit](WOOD_CRATES.md) for the current crate rewards. To check the HUD and shared models, run `npm run check:fruit-hud`.
 
 ## Low-altitude material isolation
 

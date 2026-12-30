@@ -80,5 +80,14 @@ await withBlockworksRuntime(async ({ server, THREE, l, p, tick }) => {
   let tripped=false;
   for(let i=0;i<28;i++){tick({moveY:1});tripped ||= p.isBailing && p.tripObstacle === placed.tripBounds;}
   assert.ok(tripped,'a mounted BoneMan actually bails over the moving can');
-  console.log('Passed 1.6× scale, swept solid contact, stacked dents, moving and fallen shapes, flat slam, spin flight, trips, resets, and real Bone Yard controls.');
-}, {modulePath:'/src/levels/bone-yard.ts',source:m=>m.BONE_YARD_LEVEL,levelId:'bone-yard',start:[3.9,.08,1.8],heading:[0,0,-1]});
+  console.log('Passed 1.6× scale, swept solid contact, stacked dents, moving and fallen shapes, flat slam, spin flight, trips, resets, and real player controls.');
+}, {
+  levelId: 'trashcan-test', source: () => ({
+    v: 1, name: 'Trashcan test', spawn: [3.9, .08, 1.8], killY: -12,
+    components: [
+      {t: 'platform', p: [0, -.5, -30], s: [48, 1, 100]},
+      {t: 'decor', dkind: 'trashcan', p: [3.9, 0, -2.5], yaw: -20},
+      {t: 'gate', p: [0, 0, -70]},
+    ],
+  }),
+  start: [3.9, .08, 1.8], heading:[0,0,-1]});

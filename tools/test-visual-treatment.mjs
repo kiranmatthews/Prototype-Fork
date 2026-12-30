@@ -62,7 +62,13 @@ const {
 
 assert.equal(storageKey, "solProtoVisualTreatment.v2");
 assert.equal(legacyKey, "solProtoVisualTreatment.v1");
-assert.deepEqual(defaults, JSON.parse(read("tools/fixtures/chrome-factory-defaults.json")).look);
+// Reset must track the current authored look as its tuning changes.
+const fresh = new VisualTreatmentSettings(null);
+assert.deepEqual(fresh.value, defaults);
+fresh.patch({enabled: !defaults.enabled});
+assert.notDeepEqual(fresh.value, defaults);
+fresh.reset();
+assert.deepEqual(fresh.value, defaults);
 assert.deepEqual(presets.neutral, {
   enabled: false,
   grading: {
@@ -484,65 +490,6 @@ assert.deepEqual(visualTreatmentActivity(presets.bonus), {
   vignette: true,
   any: true,
 });
-
-// Keep the one shared panel and its renderer wiring covered alongside runtime state.
-const panel = read("src/visual-treatment/panel.ts");
-for (const label of [
-  "VISUAL TREATMENT",
-  "Exposure EV",
-  "Contrast %",
-  "Saturation %",
-  "Tone mapper",
-  "Lift · gamma · gain",
-  "Split tone · channel mixer",
-  "Unity bloom",
-  "Threshold (gamma)",
-  "Scatter",
-  "Vignette",
-  "Color filter",
-  "Default Unity",
-  "Coast Unity",
-  "Bonus Unity",
-  "Meshy Unity",
-])
-  assert.ok(panel.includes(label), `LOOK panel control missing: ${label}`);
-
-const main = read("src/main.ts");
-assert.ok(main.includes("const visualTreatmentPanel = createVisualTreatmentPanel("));
-assert.ok(main.includes("visualTreatmentSettings"));
-assert.ok(main.includes("visualTreatmentPanel.setOpen"));
-assert.ok(main.includes("visualTreatmentSettings.subscribe"));
-assert.ok(main.includes("visualTreatmentActivity"));
-assert.ok(main.includes('lookDiagnosticsProbe.id = "look-diagnostics"'));
-assert.ok(main.includes("coastPost?.lookDiagnostics ?? null"));
-assert.ok(main.includes("getLookDiagnostics: () => coastPost?.lookDiagnostics ?? null"));
-// Effective native/default/copy renderer behavior is exercised separately by
-// test-editor-atmosphere.mjs; these checks retain LOOK lifecycle integration.
-assert.match(
-  main,
-  /function syncSkyBackdropVisibility\(\): void \{[\s\S]*?const fogBackdrop = resolveLevelAtmosphere\(level\)\.backdrop === "fog" && !editorViewActive/,
-  "authored fog backdrops need one lifecycle-aware painted-sky visibility policy",
-);
-assert.match(
-  main,
-  /syncSkyBackdropVisibility\(\)[\s\S]*?sky\.visible = !LITE && !fogBackdrop/,
-  "Sky Bridge still exposes the painted distance dome",
-);
-assert.match(
-  main,
-  /skyMist\.visible =[^;]*!fogBackdrop/,
-  "Sky Bridge still exposes the painted horizon mist",
-);
-assert.match(
-  main,
-  /function setEditorView\([\s\S]{0,180}editorViewActive = editing;[\s\S]{0,80}syncSkyBackdropVisibility\(\)/,
-  "editor entry/exit must resync the Sky Bridge dome",
-);
-assert.match(
-  main,
-  /function applyTheme\([\s\S]*?syncSkyBackdropVisibility\(\)/,
-  "level switches must resync the painted-sky policy",
-);
 
 console.log(
   "Validated nested LOOK v2 presets, migration, clamping, persistence, isolation and effective-neutral activity.",

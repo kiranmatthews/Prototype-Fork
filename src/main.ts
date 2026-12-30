@@ -10,8 +10,7 @@ import { takeStartupDebugToggle, presentStartupFrame, finishStartup, failStartup
 // Every built-in level's source: the game reads the registry from here on.
 // Keep it ahead of the imports that reach the toolkit (src/levelSources.ts).
 import './builtinLevels';
-import { SOUND_CHECK_ID } from './levels/sound-check';
-import { createSoundCheckHud } from './soundCheckHud';
+import { createSoundTraceHud } from './soundTraceHud';
 import {BoulderChaseCamera} from './boulderChase';
 import { DownhillCamera } from './downhill/camera';
 import { DownhillEffects } from './downhill/effects';
@@ -1555,7 +1554,7 @@ resize();
 const input = new Input(false, () => gameFlow?.developerChromeVisible ?? false);
 const ui = new UI();
 const soundTraceEnabled = new URLSearchParams(location.search).get('soundTrace') === '1';
-let soundCheckHud: ReturnType<typeof createSoundCheckHud> | undefined;
+let soundTraceHud: ReturnType<typeof createSoundTraceHud> | undefined;
 // Side-by-side park camera playtests: ?strafe=1 or ?strafe=0 sets Strafe Holds Camera, and
 // ?phonelens=1 or ?phonelens=0 Shopify Phone Lens, over any saved tuning (the rows show it).
 {
@@ -4248,7 +4247,7 @@ window.addEventListener("keydown", (e) => {
   if (
     current.id !== "warproom" &&
     !level.isCampaignMap &&
-    (gameFlow.developerChromeVisible || current.id === SOUND_CHECK_ID) &&
+    gameFlow.developerChromeVisible &&
     !editor.active &&
     (e.code === "KeyK" || e.code === "KeyL")
   ) {
@@ -5179,20 +5178,12 @@ function advanceFrame(nowMs: number): void {
   // (a take plays back without him: it already holds whatever he pressed)
   coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
   if (gameFlow.blocksGameplay || editor.active || paused) ui.setEnemyLab();
-  const inSoundLab = current.id === SOUND_CHECK_ID;
-  if ((inSoundLab || soundTraceEnabled) && !gameFlow.blocksGameplay && !editor.active && !paused) {
-    if (soundCheckHud && soundCheckHud.inLab !== inSoundLab) {
-      soundCheckHud.dispose();
-      soundCheckHud = undefined;
-    }
-    soundCheckHud ??= createSoundCheckHud(input, inSoundLab, (index, x) => {
-      if (current.id === SOUND_CHECK_ID && !editor.active && !paused && !gameFlow.blocksGameplay)
-        player.warpCheckpoint(level, 1, { index, x });
-    });
-    soundCheckHud.update(player);
-  } else if (soundCheckHud) {
-    soundCheckHud.dispose();
-    soundCheckHud = undefined;
+  if (soundTraceEnabled && !gameFlow.blocksGameplay && !editor.active && !paused) {
+    soundTraceHud ??= createSoundTraceHud();
+    soundTraceHud.update(player);
+  } else if (soundTraceHud) {
+    soundTraceHud.dispose();
+    soundTraceHud = undefined;
   }
   competitionUI.setInputBlocked(gameFlow.blocksGameplay||editor.active);
   competitionUI.render(competition, competitionPresentationSuppressed());
@@ -5415,7 +5406,7 @@ function advanceFrame(nowMs: number): void {
       if (held && !player.holdingBossDeath && player.state === 'dead') ui.deathFade(true, 0);
       if (recording && player.bailFeedback) recorder.recordBail(player.bailFeedback);
       parkChaseCamera.afterStep(player);
-      if (player.warpedThisStep && current.id !== SOUND_CHECK_ID)
+      if (player.warpedThisStep)
         ui.showDebugMessage("checkpoint-skip", player.warpedThisStep > 0 ? "WARP →" : "← WARP", "", 700);
       // A warp out of a death brings him back without a respawn: its crack on the lens and its fade go too.
       if (player.warpedThisStep && deadBefore) { crackedDisplay.reset(); ui.deathFade(false); }

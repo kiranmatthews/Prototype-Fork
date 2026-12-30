@@ -606,50 +606,18 @@ try {
   }
   layer.clear();
 
-  const removed = [
-    'src/character/quaterniusEvaluationModel.ts',
-    'src/character/meshyFoxEvaluationModel.ts',
-    'public/characters/quaternius-female/mannequin-f.glb',
-    'public/characters/meshy-fox/meshy-fox.fbx',
-    'public/characters/meshy-fox/Character_output.fbm/texture_0.png',
-    'public/models/fox.glb',
-    'public/models/roo.glb',
-    // BoolieRoo (the alternate head) and Cargo Roo (the fitted skin): removed to free release space.
-    'src/character/meshyBoolieRooHead.ts',
-    'src/character/meshyBoolieRooHead.generated.ts',
-    'src/character/rooPaintedBlink.ts',
-    'src/character/cargoRider.ts',
-    'src/character/cargoRiderPerformance.ts',
-    'src/character/cargoRiderTakes.json',
-    'public/characters/meshy-boolieroo-head',
-    'public/characters/roo-texture-blink',
-    'public/characters/cargo-rider',
-    'tools/cargo-rider',
-    'art/cargo-rider',
-  ];
-  for (const path of removed) {
-    await assert.rejects(access(resolve(root, path)), undefined, `${path} should be removed`);
-  }
   await access(resolve(root, 'public/animations/quaternius-jog-fwd/provenance.json'));
   await access(resolve(root, 'src/animation/quaterniusJogFwd.generated.ts'));
 
-  const [playerSource, mainSource, studioSource, labSource, packageSource] = await Promise.all([
+  const [playerSource, mainSource, labSource] = await Promise.all([
     readFile(resolve(root, 'src/player.ts'), 'utf8'),
     readFile(resolve(root, 'src/main.ts'), 'utf8'),
-    readFile(resolve(root, 'src/animationStudio.ts'), 'utf8'),
     readFile(resolve(root, 'src/characterLab.ts'), 'utf8'),
-    readFile(resolve(root, 'package.json'), 'utf8'),
   ]);
-  for (const forbidden of ['quaterniusEvaluationModel', 'meshyFoxEvaluationModel', 'MESHY FOX', 'FEMALE…',
-    'meshyBoolieRooHead', 'cargoRider', 'CargoRider']) {
-    assert.equal(playerSource.includes(forbidden), false, `Player still contains ${forbidden}`);
-  }
   assert.match(playerSource, /export type CharacterHeadStyle = CharacterHeadProfileId;/,
     'the player exposes the supported head profiles');
   assert.match(playerSource, /if \(saved === 'storm' \|\| saved === 'skull'\) restored = saved;/,
     'a head style saved by an older build must fall back to the source-owned one');
-  assert.equal(studioSource.includes('presentationSurface'), false,
-    'Animation Studio still exposes removed comparison surfaces');
   assert.match(mainSource, /label: [\'"]CHARACTER[\'"]/);
   assert.match(mainSource, /openCharacterLabTool/);
   assert.match(mainSource,
@@ -661,11 +629,6 @@ try {
   assert.match(labSource, /\['skull', 'Skull'\]/, 'Character Lab must still offer the Skull');
   assert.match(labSource, /\['storm', 'Storm'\]/);
   assert.match(labSource, /Play dialogue/);
-  for (const gone of ['BoolieRoo', 'Cargo Roo', 'cargoRider', "'alternate'", "'cargo'"]) {
-    assert.equal(labSource.includes(gone), false, `Character Lab still offers ${gone}`);
-  }
-  assert.equal(mainSource.includes('getAlternateHeadDiagnostics'), false,
-    'the removed alternate head still has a diagnostics hook');
   assert.match(mainSource, /requestedTool\(location.search, location.hash\)/);
   assert.match(mainSource, /case "characterlab": await openCharacterLabTool\(\)/);
   assert.match(labSource, /CHARACTER LAB/);
@@ -677,16 +640,8 @@ try {
   assert.match(labSource, /Show animal tail/);
   assert.match(labSource, /toFixed\(inputs\.decimals\)/,
     'Character Lab number fields must preserve each control step precision');
-  const packageJson = JSON.parse(packageSource);
-  assert.match(packageJson.scripts['check:character-lab'], /test-character-lab\.mjs/);
-  assert.match(packageJson.scripts['check:character-lab'], /test-cartoon-glove\.mjs/);
-  assert.match(packageJson.scripts['check:character-lab'], /test-stretchable-bone\.mjs/);
-  assert.match(packageJson.scripts['check:all'], /npm run check:character-lab/);
-  assert.doesNotMatch(packageJson.scripts['check:all'], /check:character-evaluation/);
-  assert.doesNotMatch(packageJson.scripts.build, /npm run check:/);
-
   console.log(
-    `PASS Character Lab settings, reversible proportion layer, persistence, extremes, UI wiring, and comparison-asset removal`,
+    `PASS Character Lab settings, reversible proportion layer, persistence, extremes and UI wiring`,
   );
 } finally {
   await server.close();

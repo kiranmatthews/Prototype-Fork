@@ -51,13 +51,13 @@ const handlerCode = compile(`const handler = ${handler.getText(file)};`);
 for (const shellBypass of [false, true]) for (const visible of [false, true]) {
  for (const code of ['KeyK', 'KeyL']) for (const blocked of [false, true]) {
   const warpInput={warpForwardPressed:false,warpBackPressed:false};
-  const run = new Function('shellBypass','gameFlow','bonusSession','editor','current','input','level','ui','levelList','debugLevelMenu','switchLevel','saveReplay','toggleVideo','SOUND_CHECK_ID',`${handlerCode}; return handler;`)(shellBypass,{blocksGameplay:blocked,developerChromeVisible:visible},null,{active:false},{id:'jungle'},warpInput, {}, {showDebugMessage(source){assert.equal(source,"checkpoint-skip");}},()=>[],rows=>rows,()=>{},()=>{},()=>{},'sound-check');
+  const run = new Function('shellBypass','gameFlow','bonusSession','editor','current','input','level','ui','levelList','debugLevelMenu','switchLevel','saveReplay','toggleVideo',`${handlerCode}; return handler;`)(shellBypass,{blocksGameplay:blocked,developerChromeVisible:visible},null,{active:false},{id:'jungle'},warpInput, {}, {showDebugMessage(source){assert.equal(source,"checkpoint-skip");}},()=>[],rows=>rows,()=>{},()=>{},()=>{});
   run({code,target:null});
   const got = warpInput.warpForwardPressed ? [1] : warpInput.warpBackPressed ? [-1] : [];
   assert.deepEqual(got, visible && !blocked ? [code==='KeyL'?1:-1] : [], `whole listener: playtest=${shellBypass}, debug=${visible}, blocked=${blocked}, key=${code}`);
  }
 }
-const canWarp=new Function('current','gameFlow','editor','e','level = {}','SOUND_CHECK_ID = "sound-check"',`return ${warpIf.expression.getText(file)}`);
+const canWarp=new Function('current','gameFlow','editor','e','level = {}',`return ${warpIf.expression.getText(file)}`);
 for(const code of ['KeyK','KeyL']) {
  assert.equal(canWarp({id:'jungle'},{developerChromeVisible:false},{active:false},{code}),false);
  assert.equal(canWarp({id:'jungle'},{developerChromeVisible:true},{active:false},{code}),true);

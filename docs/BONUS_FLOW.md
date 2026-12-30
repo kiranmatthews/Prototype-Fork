@@ -19,21 +19,16 @@ Campaign courses with bonus platforms use `resolveBonusLevel(parentId)` in `src/
 | Nightworks | Nightworks Fuse Store | 7 | cap before fuse → reveal and return |
 | Beachside Run | Lifeguard Lockup | 26 | Switchyard layout: finite stacks, paired enemies, independent circuits and crumble finale |
 | Coastal | Rooftop Deliveries | 36 | Clockwork Gauntlet layout: relay, timed phases, lift, return galleries and sentry finale |
-| Island Hopper | Lagoon Relay | 10 | retain gap anchors → arrow before reward → reveal and return |
 | Blockworks | Blockworks Reassembly | 8 | reveal and return → visible switch bridge → finite supports |
-| Chimeworks | Belfry Counterweights | 6 | finite supports → reveal and return |
 | Deadwater Park | Deadwater Valve House | 9 | cap before fuse → visible switch bridge → reveal and return |
 | Nightworks: After Hours | After Hours Dispatch | 11 | retain gap anchors → cap before fuse → reveal and return |
-| Temple Terraces | Jade Reservoir | 9 | finite supports → visible switch bridge → cap before fuse |
-| Temple Skyline | Sun-Crown Treasury | 10 | reveal and return → retain gap anchors → arrow before reward |
 | Cinder Sanctum | Cinder Vault | 17 | wood before fire → cross a sentinel's sweep → arrow to a high switch creates the bridge → cap before fuse → jump three nitro, count them from the green switch (see [CINDER_SANCTUM_DESIGN.md](CINDER_SANCTUM_DESIGN.md)) |
 | Powderkeg Peak | Cold Storage | 17 | calm pile on snow → brake row on ice under a stamper → arrow kept for the high shelf → cap before fuse beside a Nitro-framed life → `!` bridge to the green switch |
 | The Drowned Crown | The Captain’s Last Ledger | 9 | reveal and return → cap before fuse → visible switch bridge |
-| The Bone Yard | Ivory Salvage | 10 | retain gap anchors → finite supports → reveal and return |
 | Ripcord River | Sluicekeeper’s Cache | 21 | climb the spillway → reveal river islands → cross falling timbers |
 | Rolling Bones | Moonbone Vault | 16 | ride the rising sarcophagus → cross a breakaway spine → claim the high moon-eye cache → descend the jawbones |
 
-Ordinary courses use their raised bonus platforms. Temple Terraces and Temple Skyline have explicit pads beside their skating line. Crate Primer, Switchyard and Clockwork Gauntlet now supply the three replacement bonus layouts above. They and their former nested bonuses are retired from the campaign, editor menu and published pack. Map point indices remain reserved for old saves; the travel route connects Jungle Gate directly to The Drowned Crown.
+Ordinary courses use their raised bonus platforms. Crate Primer, Switchyard and Clockwork Gauntlet now supply the three replacement bonus layouts above. Play these through their parent courses or the bonus entries in the debug menu. Map point indices remain reserved for old saves; the travel route connects Jungle Gate directly to The Drowned Crown.
 
 Boss and competition levels have no bonus pad, scorecard action, detour or bonus-box tally. Runtime construction ignores authored bonus components in a boss level. Ordinary courses and unknown editor courses retain their bonus behavior.
 
@@ -55,7 +50,7 @@ Bonus entry, bonus return and the level-complete results reveal use asset-ready 
 
 HUD run/reset boundaries clear completed trick copy, preview tracking, cash-in/bail state and pending payouts. Completed cash-in copy also has a bounded expiry. L2 rewards use the actual crystal/clear-gem/green-gem factories in large transparent slots, fitted to their real radial envelope rather than hidden behind CSS symbols.
 
-Validation: all 20 authored source-spawn bonus pilots collect every authored box, collect the standalone gem and reach the actual gate with no deaths. Six shared-module positive runs and six wrong-order trials exercise the real dependencies. `test-themed-bonus-flow.mjs` executes production entry/return/reset functions for all parents and the fallback, including cup event preservation and failed/successful inventory rules. Real-player alcove checks cover all three puzzle courses. Full-render browser reviews cover every theme, with no retired backdrop nodes or texture requests; live cup/temple sessions check entry, completion, failure, return and compact scorecard controls. Existing bonus-polish and lifecycle regressions remain in place.
+In the original validation, the 20 source-spawn bonus pilots collect every authored box, collect the standalone gem and reach the actual gate with no deaths. Six shared-module positive runs and six wrong-order trials exercise the real dependencies. `test-themed-bonus-flow.mjs` executes production entry/return/reset functions for all parents and the fallback, including cup event preservation and failed/successful inventory rules. Real-player alcove checks cover all three puzzle courses. Full-render browser reviews cover every theme, with no retired backdrop nodes or texture requests; live cup/temple sessions check entry, completion, failure, return and compact scorecard controls. Existing bonus-polish and lifecycle regressions remain in place.
 
 ## Production presentation — 8 October 2026
 

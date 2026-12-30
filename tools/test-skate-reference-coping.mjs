@@ -35,4 +35,4 @@ await withBlockworksRuntime(async r => {
   await mkdir('/tmp/skate-reference/measured',{recursive:true});
   await writeFile('/tmp/skate-reference/measured/reference-coping.json', JSON.stringify({fixtures, tuningUnchanged: true}, null, 2));
   console.log('PASS fresh coping roll-off; real jump, late fall, ordinary bar and existing-level contacts retained.');
-}, {modulePath: '/tools/skate-reference-measurements.ts', source: () => data, levelId: 'reference-coping', maxFrames: 1});
+}, {modulePath: '/src/skateReferenceData.ts', source: () => data, levelId: 'reference-coping', maxFrames: 1});

@@ -1,4 +1,3 @@
-import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInThisContext } from 'node:vm';
@@ -10,18 +9,7 @@ runInThisContext(harness.slice(harness.indexOf('function installHeadlessDom()'),
 const server = await createServer({ logLevel: 'silent', appType: 'custom', server: { middlewareMode: true } });
 const levels = [];
 try {
-  const { Level, BUILTIN_LEVELS, migrateCustomLevel, normalizeCustomLevelData, parseCustomLevelJson, starterCustomLevel, setEditorBuild } = await server.ssrLoadModule('/src/level.ts');
-  const { isOriginalTestCourse } = await server.ssrLoadModule('/src/levels/carlisleLegacy.ts');
-  const originalTest = JSON.parse(await readFile(new URL('carlisle-coast/original-course.json', import.meta.url), 'utf8'));
-  const retiredTest = { ...originalTest, data: normalizeCustomLevelData(originalTest.data) };
-  assert.equal(isOriginalTestCourse(retiredTest), true, 'retiring the plus revived an obsolete Test Course snapshot');
-  retiredTest.data.components[0].p[0] += .25;
-  assert.equal(isOriginalTestCourse(retiredTest), false, 'an actual local edit was discarded as a published snapshot');
-  const pack = JSON.parse(await readFile(new URL('../public/levels.json', import.meta.url), 'utf8'));
-  for (const entry of [...BUILTIN_LEVELS, ...pack.levels.filter(supportedPackEntry)]) {
-    assert.ok(!entry.data?.components.some(c => c.t === 'comboorb'), `${entry.id} still ships a combo activator`);
-    assert.notEqual(entry.data?.secretComboGem, true, `${entry.id} still ships an enabled challenge`);
-  }
+  const { Level, migrateCustomLevel, normalizeCustomLevelData, parseCustomLevelJson, starterCustomLevel, setEditorBuild } = await server.ssrLoadModule('/src/level.ts');
   const base = { v: 1, name: 'Secret challenge sentinel', spawn: [0, .1, 8], killY: -20, components: [
     { t: 'platform', p: [0, -.5, 0], s: [24, 1, 30] }, { t: 'gate', p: [0, 0, -10] },
     { t: 'comboorb', p: [-3, 0, 4] },
@@ -51,7 +39,7 @@ try {
   secret.setComboRun(false); assert.equal(secret.comboGem, null);
   secret.reset(true); assert.equal(secret.comboOrb.collected, false);
   assert.equal(secret.comboOrb.group.visible, true);
-  console.log('PASS secret combo gems: no shipped examples, cached snapshot retirement, strict opt-in, idempotence, authoring round-trip, runtime absence/presence, deletion, prize lifecycle and replay reset.');
+  console.log('PASS secret combo gems: strict opt-in, idempotence, authoring round-trip, runtime absence/presence, deletion, prize lifecycle and replay reset.');
 } finally {
   levels.forEach(level => level.dispose());
   await server.close();

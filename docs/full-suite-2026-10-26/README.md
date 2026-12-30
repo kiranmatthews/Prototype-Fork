@@ -1,5 +1,7 @@
 # Full-suite audit — 26 October 2026
 
+> Historical results for this revision. For new changes, follow [the current checks](../../AGENTS.md#choosing-checks).
+
 All **201 test-command occurrences** in the 43 groups of `npm run check:all` were attempted: **161 passed; 40 failed**. This is a failing baseline, not a clean bill of health. The reported blank/reloading tab was **not reproduced**, and no crash fix is claimed.
 
 The suite ran from 18:11:25 to 18:36:06 UTC on 25 October (07:11–07:36 NZDT on 26 October): **24 minutes 42 seconds**. Node v24.19.0 / npm 10.9.4 on the user's Mac. The canonical command passed its first nine groups, then stopped at Chimeworks. The remaining groups were expanded from package.json and every constituent command was run serially, retaining each failure. Assertions after an early failure inside an individual script were not necessarily reached. No source, tuning, asset or test-expectation edits were made during this audit.
@@ -26,7 +28,7 @@ Several failures are confirmed stale source matchers, snapshots or incomplete mo
 
 | Failed command | Assessment | Evidence / remaining question |
 | --- | --- | --- |
-| [test-chimeworks.mjs](leaves/10-01.log) | outdated roster assertion | tools/test-chimeworks.mjs:165 requires slipstream-continuous; src/levels/slipstream-migration.ts:14-15 explicitly retires that ID in favor of slipstream-race. |
+| [test-chimeworks.mjs](leaves/10-01.log) | outdated roster assertion | The retired test required slipstream-continuous; src/levels/slipstream-migration.ts:14-15 explicitly retires that ID in favor of slipstream-race. |
 | [test-six-island-campaign.mjs](leaves/11-01.log) | outdated campaign fixture | Actual roster includes authored Coconut Cart Rally; expected list at tools/test-six-island-campaign.mjs:18 omits it and still expects 11 placeholders / 27 playable levels. |
 | [test-warp-room-return.mjs](leaves/11-14.log) | outdated authored visual value | Assertion at line 471 expects causticsStrength 0.32; src/mapOceanPreset.ts:23 authors 0.18. |
 | [test-park-tuning.mjs](leaves/12-01.log) | outdated movement expectation | Diagnostic using the exact fixture measures charge=23.1, target=23, overdriveCeiling=23.1. src/skateOverdrive.ts intentionally adds the first 0.1 m/s overdrive increment. |

@@ -11,7 +11,6 @@
 // The toolkit and its engine evaluate first, as they did when level.ts
 // imported these sources itself.
 import './level';
-import { SOUND_CHECK_ID, SOUND_CHECK_LEVEL } from './levels/sound-check';
 import { GOURAUD_VORTEX, GouraudVortex } from './levels/gouraud-vortex';
 import type { LevelEntry } from './level';
 import { attachLevelSources } from './levelSources';
@@ -30,10 +29,9 @@ import { NIGHTWORKS_AFTER_HOURS_LEVEL } from "./levels/nightworks-after-hours";
 import { JUNGLE_CUP_LEVEL } from "./levels/jungle-cup";
 import { CINDER_SANCTUM_LEVEL } from './levels/cinder-sanctum';
 import { PIRATE_WRECK_LEVEL } from './levels/pirate-wreck';
-import { DESERT_CANYON_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, SCHOOL_MIAMI_LEVEL, ROOFTOP_RELAY_LEVEL, WATERFALL_CLIMB_LEVEL } from "./levels/codex-lab";
+import { DESERT_CANYON_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, ROOFTOP_RELAY_LEVEL, WATERFALL_CLIMB_LEVEL } from "./levels/codex-lab";
 import { POWDERKEG_PEAK_LEVEL } from './levels/powderkeg-peak';
 import { JUNGLE_MINEFIELD_LEVEL } from "./levels/jungle-minefield";
-import { CRYSTAL_TRIALS_LEVEL, CRYSTAL_REJECTS_LEVEL, REJECTED_GRID } from './levels/crystal-trials';
 import { SHOPIFY_BEACH_LEVEL } from './levels/shopify-beach';
 import { SHOPIFY_ATLANTIS_LEVEL } from './levels/shopify-atlantis';
 import { PUZZLE_LEVELS } from './levels/puzzle-trilogy';
@@ -44,10 +42,8 @@ import { KING_TIDE_LEVEL } from './levels/king-tide';
 import { LAST_STRAW_LEVEL } from './levels/the-last-straw';
 import { WATERPARK_LEVEL, WATERPARK_ISLAND_OCEAN_LOOK } from "./levels/waterpark";
 import { WATERPARK_CUP_LEVEL } from './levels/waterpark-cup';
-import { BONE_YARD_LEVEL } from "./levels/bone-yard";
 import { TREEHOUSE_TRAIL_LEVEL } from "./levels/treehouse-trail";
 import { WALLPLANT_LAB_LEVEL } from "./levels/wallplant-lab";
-import { SPIN_GLIDE_LAB_LEVEL } from "./levels/spin-glide-lab";
 import { EMBER_COURT_LEVEL } from './levels/ember-court';
 import { SIDE_PIPE_LAB_FORWARD_LEVEL, SIDE_PIPE_LAB_LEVEL } from './levels/side-pipe-lab';
 import { ENEMY_LAB_LEVEL, LAB_APPROACHES } from './levels/enemy-lab';
@@ -119,19 +115,12 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'powderkeg-peak', name: POWDERKEG_PEAK_LEVEL.name, data: POWDERKEG_PEAK_LEVEL },
   { id: "jungle-minefield", name: JUNGLE_MINEFIELD_LEVEL.name, data: JUNGLE_MINEFIELD_LEVEL },
   { id: "rooftop-relay", name: ROOFTOP_RELAY_LEVEL.name, data: ROOFTOP_RELAY_LEVEL },
-  { id: "school-miami", name: SCHOOL_MIAMI_LEVEL.name, data: SCHOOL_MIAMI_LEVEL },
   { id: "shopify-beach", name: SHOPIFY_BEACH_LEVEL.name, data: SHOPIFY_BEACH_LEVEL }, // the archived Shopify skate build's beach park, with none of its goals
   { id: "shopify-atlantis", name: SHOPIFY_ATLANTIS_LEVEL.name, data: SHOPIFY_ATLANTIS_LEVEL },
   { id: "jungle-cup", name: JUNGLE_CUP_LEVEL.name, data: JUNGLE_CUP_LEVEL },
-  { id: 'crystal-trials', name: CRYSTAL_TRIALS_LEVEL.name, data: CRYSTAL_TRIALS_LEVEL },
-  { id: 'crystal-trials-rejects', name: CRYSTAL_REJECTS_LEVEL.name, data: CRYSTAL_REJECTS_LEVEL },
-  { id: 'crystal-trials-grid-reject', name: REJECTED_GRID.name, data: REJECTED_GRID },
-  { id: "bone-yard", name: BONE_YARD_LEVEL.name, data: BONE_YARD_LEVEL },
   { id: "waterpark", name: WATERPARK_LEVEL.name, data: WATERPARK_LEVEL },
   { id: 'waterpark-cup', name: WATERPARK_CUP_LEVEL.name, data: WATERPARK_CUP_LEVEL },
   { id: "wallplant-lab", name: WALLPLANT_LAB_LEVEL.name, data: WALLPLANT_LAB_LEVEL }, // wall kick / wallplant practice stations
-  { id: "spin-glide-lab", name: SPIN_GLIDE_LAB_LEVEL.name, data: SPIN_GLIDE_LAB_LEVEL }, // on-foot mid-air spin glide practice & showcase stations
-  { id: SOUND_CHECK_ID, name: SOUND_CHECK_LEVEL.name, data: SOUND_CHECK_LEVEL },
   GOURAUD_VORTEX,
 ];
 

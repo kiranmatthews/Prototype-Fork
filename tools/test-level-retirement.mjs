@@ -11,7 +11,9 @@ const server = await createServer({ appType: 'custom', logLevel: 'silent',
 try {
   const api = await server.ssrLoadModule('/src/level.ts');
   const { debugLevelMenu } = await server.ssrLoadModule('/src/debugLevelMenu.ts');
-  const retired = ['backport-lab', 'warehouse-reference', 'mall', 'cave-collapse', 'meshylook-thorns',
+  const retired = ['sound-check', 'spin-glide-lab', 'bone-yard', 'bonus-bone-yard', 'school-miami',
+    'crystal-trials', 'crystal-trials-rejects', 'crystal-trials-grid-reject',
+    'inside-your-room', 'backport-lab', 'warehouse-reference', 'mall', 'cave-collapse', 'meshylook-thorns',
     'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming', 'crab-chief', 'bonus-crab-chief',
     'ghost-train', 'mayfield-mall', 'bonus-mayfield-mall',
     // Factory Fuss, and Temple of Embers with its bonus and its older Skyline alias (deleted with their slots).
@@ -38,6 +40,15 @@ try {
       { t: 'decor', dkind: 'warehousegraffiti', p: [7, 2, 7] },
     ],
   };
+  // A retired room's images disappear while its editable surfaces survive.
+  const room = api.normalizeCustomLevelData({ ...data, components: [
+    { t: 'platform', p: [0, -.5, 0], s: [10, 1, 10], tex: 'room-timber' },
+    { t: 'mesh', p: [0, 2, -3], tex: 'room-poster-coast', solid: false,
+      vertices: [-1, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] },
+    { t: 'gate', p: [0, 0, -4] },
+  ] });
+  assert.ok(room && !room.components.some(c => c.t === 'mesh'));
+  assert.equal(room.components[0].tex, 'wood');
   const saved = [...retired, 'u1'].map(id => ({ id, name: data.name, data }));
   assert.equal(api.setUserLevels(saved), true);
   assert.equal(api.getUserLevels().length, saved.length);
@@ -83,7 +94,7 @@ try {
   assert.equal(menu[falls + 1].parentId, undefined);
   assert.equal(menu[falls + 2].parentId, 'waterfall-climb');
   assert.equal(menu[falls + 3].parentId, 'waterfall-climb-greybox');
-  assert.equal(menu[falls + 3].name, 'Waterfall Climb (Grey Box) Bonus');
+  assert.equal(menu[falls + 3].name, `${menu[falls + 1].name} Bonus`);
   assert.equal(new Set(menu.map(row => row.id)).size, menu.length);
   console.log('PASS retired levels stay out of the registry and picker, saved copies and assigned bonuses survive');
 } finally { await server.close(); }

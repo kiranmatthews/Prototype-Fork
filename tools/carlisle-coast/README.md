@@ -27,29 +27,31 @@ fifteen source spawn/checkpoint camera locations. Desktop/portrait rendered
 performance evidence is pending and belongs in
 `docs/performance/carlisle-coast-*`.
 
-## Sync and check
+## Checking a change
+
+For edits to `src/levels/carlisle-coast.ts` run `npm run check:levels -- test`.
+The separate Tidal Relay uses `carlisle-coast`. Play the changed section at
+MAX/native. Leave the frozen `public/levels.json` archive unchanged.
+
+Choose an additional check for the part you changed.
 
 ```sh
-node tools/carlisle-coast/sync.mjs --write
 node tools/test-carlisle-layout.mjs
 node tools/test-carlisle-boxes.mjs
 node tools/test-carlisle-beam-contact.mjs
 node tools/test-carlisle-presentation.mjs
 python3 tools/carlisle-coast-assets/validate.py
-npm run check:levels
-npm run build
 ```
 
-`sync.mjs` updates only the `test` snapshot in `public/levels.json`. The campaign
+The campaign
 keeps `test-course` progress. Untouched published Test Course/Carlisle snapshots
 follow the builtin; edited or renamed local copies stay intact. The
 `cache-signature.mjs REV --check` utility verifies migration and edited-copy
 preservation for a published revision available in local Git history.
 
-Smoke-test lite first, then perform full and portrait browser review:
+Optional browser reviews cover the normal and portrait layouts.
 
 ```sh
-node tools/carlisle-coast-browser.mjs http://127.0.0.1:5240 --lite --smoke-only
 node tools/carlisle-coast-browser.mjs http://127.0.0.1:5240 --visual
 node tools/carlisle-coast-browser.mjs http://127.0.0.1:5240 --portrait --visual
 ```

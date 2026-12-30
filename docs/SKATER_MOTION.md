@@ -1,6 +1,6 @@
 # Skater motion and interaction reference
 
-Start in **Side Pipe Lab**. Go left for the ladders and rigging or right for the wall yard and pipe course. In **Side Pipe Lab (Forward)** the climbing area is behind the start. **Side Platform Lab**, station 6, has two strips of sticky ground. **Bone Yard** has an open pit where the camera can see the fall.
+Start in **Side Pipe Lab**. Go left for the ladders and rigging or right for the wall yard and pipe course. In **Side Pipe Lab (Forward)** the climbing area is behind the start. **Side Platform Lab**, station 6, has two strips of sticky ground.
 
 ## What to match
 

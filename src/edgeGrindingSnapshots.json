@@ -164,12 +164,6 @@
         "80544:148129fe:591b750e"
       ]
     },
-    "bonus-bone-yard": {
-      "name": "Bonus: Ivory Salvage",
-      "hashes": [
-        "200601:542bad95:a5b2979"
-      ]
-    },
     "crate-primer": {
       "name": "Crate Primer",
       "hashes": [
@@ -198,12 +192,6 @@
       "name": "Jungle Cup",
       "hashes": [
         "172272:5e5ef70:99c79888"
-      ]
-    },
-    "bone-yard": {
-      "name": "Bone Yard · Wipeout Playground",
-      "hashes": [
-        "1372:549ec67d:8ad00a2d"
       ]
     },
     "waterpark": {

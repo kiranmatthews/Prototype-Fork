@@ -1,6 +1,6 @@
 import type { CustomAtmosphereData, CustomComponent, DecorKind } from '../level';
 
-export type BonusArtTheme = 'desert' | 'treehouse' | 'jungle' | 'coast' | 'cloud' | 'nightworks' | 'beach' | 'street' | 'islands' | 'gate' | 'blockworks' | 'chimeworks' | 'waterpark' | 'afterhours' | 'terraces' | 'skyline' | 'junglecup' | 'waterparkcup' | 'primer' | 'switchyard' | 'gauntlet' | 'pirate' | 'boneyard';
+export type BonusArtTheme = 'desert' | 'treehouse' | 'jungle' | 'coast' | 'cloud' | 'nightworks' | 'beach' | 'street' | 'islands' | 'gate' | 'blockworks' | 'chimeworks' | 'waterpark' | 'afterhours' | 'terraces' | 'skyline' | 'junglecup' | 'waterparkcup' | 'primer' | 'switchyard' | 'gauntlet' | 'pirate';
 type P = [number, number, number];
 
 // Each bonus is a little place in its parent's world. All architecture belongs
@@ -380,24 +380,6 @@ export function bonusCourseArt(theme: BonusArtTheme, end: number): CustomCompone
         asset('Deep moonpool cavern opening', 'nightdistantarch', [x + 2, -7, -48], [25, 32, 9], '#67828a');
       });
       break;
-    case 'boneyard':
-      land('#718482', 'stone');
-      stations.forEach((x, i) => {
-        oval('Pale quarry foundation', [x, -9, -29], [25, 7, 15], '#8b9d92');
-        for (const side of [-1, 1]) {
-          const rib: P[] = [[x + side * 8, -2, -27], [x + side * 8.6, 5, -27], [x + side * 5.3, 10.5 + i % 2, -27], [x, 13.5 + i % 2, -27]];
-          for (let segment = 0; segment < 3; segment++) beam('Enormous weathered ivory rib', rib[segment], rib[segment + 1], .7, '#c5c5a6');
-          oval('Rounded fossil rib joint', [x + side * 8.6, 4.5, -27], [1.1, 1.1, 1.1], '#d3d0af');
-        }
-        beam('Fossil spine beneath the arch', [x - 8, -1.2, -29], [x + 8, -1.2, -29], .9, '#babda1');
-        oval('Quarry skull relic', [x + 7, -.8, -17], [4.5, 4.8, 3.2], '#c6c9ad');
-        for (const side of [-1, 1]) oval('Dark fossil eye socket', [x + 7 + side * .9, 1.35, -15.37], [.85, 1.25, .12], '#5f746f');
-        for (const side of [-1, 1]) block('Mint crash-bay frame post', x + side * 4.5, -2, -20, .5, 6, .7, '#91aaa4', 'metal');
-        beam('Amber crash-bay crossbar', [x - 4.5, 3.6, -20], [x + 4.5, 3.6, -20], .45, '#c8ad6e');
-        block('Coral impact-bay cushion', x - 3, -1.9, -22, 2.5, 2.7, 1, '#bc9380');
-        block('Amber low impact-bay cushion', x + 1.5, -1.9, -22, 3, .8, 1, '#c5af79');
-      });
-      break;
     case 'terraces':
       land('#658372', 'stone');
       stations.forEach((x, i) => {
@@ -431,7 +413,7 @@ export function bonusArtAtmosphere(theme: BonusArtTheme): { atmosphere: CustomAt
     islands: '#b4d4c7', gate: '#a5b08e', blockworks: '#b9c7c2', chimeworks: '#b7c6b4',
     waterpark: '#ccc9ab', afterhours: '#2d4157', terraces: '#b0c4a2', skyline: '#d3cfad',
     junglecup: '#b6c6a6', waterparkcup: '#c9d0b8', primer: '#bfcaad', switchyard: '#b4c3ae', gauntlet: '#b3ac91',
-    pirate: '#294b58', boneyard: '#859b93',
+    pirate: '#294b58',
   };
   const night = theme === 'nightworks' || theme === 'afterhours' || theme === 'pirate';
   return { keepPlayFog: true, atmosphere: {

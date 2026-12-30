@@ -229,35 +229,7 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
     assert.equal(interrupted.p.breakApart, null);
     tick(interrupted);
     assert.ok(interrupted.p.headM.getWorldPosition(new THREE.Vector3()).distanceTo(interrupted.p.pos) < 3);
-    // The optional playground is an actual finishable course, with earned
-    // checkpoints and a safe left-hand bypass around its fatal test pit.
-    const { findLevel } = await server.ssrLoadModule('/src/level.ts');
-    const scene = new THREE.Scene(), level = new Level(scene, findLevel('bone-yard'));
-    const p = new Player(scene); p.rawInput = makeInput(); p.respawn(level, true);
-    const course = { p, level, scene, runtime: { dispose() {} } }; fixtures.push(course);
-    tick(course); assert.equal(p.grounded, true, 'unsupported playground spawn');
-    let courseFrames = 0;
-    for (const [x, z] of [[0, -67], [-10, -69], [-10, -87], [0, -99], [0, -110]]) {
-      let arrived = false;
-      for (let i = 0; i < 1500; i++) {
-        const dx = x - p.pos.x, dz = z - p.pos.z, distance = Math.hypot(dx, dz);
-        if (distance < .6 || p.state === 'finished') { arrived = true; break; }
-        tick(course, makeInput({ moveX: dx / distance, moveY: -dz / distance,
-          spinPressed: p.spinTimer <= 0 && level.checkpoints.some(cp => !cp.active && cp.box.distanceToPoint(p.pos) < 2) }));
-        courseFrames++;
-        assert.notEqual(p.state, 'dead', 'playground bypass killed its walker');
-      }
-      assert.ok(arrived, `playground waypoint ${x},${z} unreachable: ${p.pos.toArray()}`);
-    }
-    assert.equal(p.state, 'finished'); assert.ok(level.checkpoints.every(cp => cp.active));
-    p.respawn(level, false); assert.ok(p.pos.z < -60, 'checkpoint did not restore');
-    p.pos.set(3, .1, -78); p.prevPos.copy(p.pos); p.grounded = false; p.state = 'air'; p.vVel = -4;
-    for (let i = 0; i < 90 && p.state !== 'dead'; i++) tick(course);
-    assert.equal(p.state, 'dead'); assert.ok(!p.breakApartDiagnostics?.active, 'ordinary pit death should remain intact');
-    for (let i = 0; i < 360 && p.state === 'dead'; i++) tick(course);
-    assert.notEqual(p.state, 'dead'); assert.ok(!p.breakApartDiagnostics?.active);
-    assert.ok(p.pos.z < -60 && p.pos.z > -74, 'pit did not respawn at the checkpoint');
-    console.log(JSON.stringify({ evidence, fatalParts: 9, maxProbes, courseFrames,
-      tests: 'real intact collisions, finite fatal fragments, slow scrapes, fatal settle, removed floor, respawn cleanup; playground spawn, checkpoints, continuous bypass, finish, pit and respawn' }, null, 2));
+    console.log(JSON.stringify({ evidence, fatalParts: 9, maxProbes,
+      tests: 'real intact collisions, finite fatal fragments, slow scrapes, fatal settle, removed floor, respawn cleanup' }, null, 2));
   } finally { for (const f of fixtures) { f.runtime.dispose(); f.level.dispose(); } }
 });

@@ -18,7 +18,7 @@ const checks=[
  ['level-select',process.execPath,['tools/test-level-select.mjs']],
  ['save-previews',process.execPath,['tools/test-save-slot-previews.mjs']],
  ['tribal-map-route',process.execPath,['tools/tribal-run-campaign.mjs']],
- ['levels',...scriptCommand('check:levels')],
+ ['levels',process.execPath,['tools/validate-levels.mjs','tribal-run','bonus-tribal-run']],
  ['build',...scriptCommand('build')],
  ['release-size',...scriptCommand('check:release')],
 ];

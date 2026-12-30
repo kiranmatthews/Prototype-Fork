@@ -12,8 +12,7 @@ const noop = () => {};
 await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
   const { BUILTIN_LEVELS, normalizeCustomLevelData, normalizeUserLevelEntries } = await server.ssrLoadModule('/src/level.ts');
   const { resolveBonusLevel, bonusCrateCount } = await server.ssrLoadModule('/src/levels/themed-bonuses.ts');
-  const published = JSON.parse(await readFile(new URL('../public/levels.json', import.meta.url), 'utf8'));
-  const bonuses = [...BUILTIN_LEVELS, ...published.levels].filter(entry => entry.data?.hudMode === 'bonus');
+  const bonuses = BUILTIN_LEVELS.filter(entry => entry.data?.hudMode === 'bonus');
   assert.ok(bonuses.length > 1, 'audit must cover the bonus library');
   for (const entry of bonuses)
     assert.equal(entry.data.components.some(component => component.t === 'checkpoint'), false, `${entry.id} still authors checkpoint crates`);
@@ -65,7 +64,7 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
   authored.components.push({ t: 'checkpoint', p: [0, 0, 0] });
   try { assert.equal(bonusCrateCount('jungle'), targetBefore, 'parent gem target counted a checkpoint that bonus loading removes'); }
   finally { authored.components.pop(); }
-  console.log(`PASS ${bonuses.length} source/published bonus entries, legacy import/capture, checkpoint-free retry and box targets`);
+  console.log(`PASS ${bonuses.length} source bonus entries, legacy import/capture, checkpoint-free retry and box targets`);
 
   const { CampaignStore, mergeCompletedBonusInventory } = await server.ssrLoadModule('/src/campaign.ts');
   const campaign = new CampaignStore(); campaign.newGame(1);

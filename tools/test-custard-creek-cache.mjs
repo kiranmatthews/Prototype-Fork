@@ -56,12 +56,7 @@ try {
     assert.equal(isOriginalCustardCreek({...pristine,name:'Custard Creek copy'}),false,'entry-only renames remain local');
   }
   const current=BUILTIN_LEVELS.find(entry=>entry.id==='custard-creek');
-  // The waterfall-finale revision changed the current component order. The
-  // measured Chrome indices above belong to the pinned v5 fixture, not this
-  // evolving source. Current source/public agreement is a separate contract.
-  const published=JSON.parse(await readFile(new URL('../public/levels.json',import.meta.url),'utf8')).levels.find(e=>e.id==='custard-creek');
-  assert.deepEqual(JSON.parse(JSON.stringify(current)),published,'current detailed source and published snapshot agree');
   const edited=structuredClone(current);edited.data.components[0].p[0]+=.01;
   assert.equal(isOriginalCustardCreek(edited),false,'current sculpted edits remain authored');
-  console.log('PASS Custard cache: exact raw/normalized v1–v5 follow source; current source matches publication; geometry, spawn, metadata, names and mutable edits remain local.');
+  console.log('PASS Custard cache: exact raw/normalized v1–v5 follow source; geometry, spawn, metadata, names and mutable edits remain local.');
 } finally {await server.close();}

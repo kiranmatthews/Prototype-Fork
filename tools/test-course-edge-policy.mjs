@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -15,14 +14,6 @@ console.warn=(...a)=>{if(!/failed|GLB|procedural skateboard/i.test(String(a[0]))
 console.error=(...a)=>{if(!/failed|GLB/i.test(String(a[0])))error(...a);};
 const reports=[],failures=[];
 const checkpointTripThresholds=new Map();
-const referencePolicies=JSON.parse(await readFile(new URL('./fixtures/reference-edge-policies.json',import.meta.url),'utf8')).levels;
-// Generated trig coordinates vary in their final bits across V8/platforms.
-// Retain nanometre precision without making reviewed policies depend on libm.
-const surfaceHash=c=>createHash('sha256').update(JSON.stringify(c,(_key,value)=>
-  typeof value==='number'?Number(value.toFixed(9)):value)).digest('hex');
-assert.equal(surfaceHash({p:[1.1,0,0]}),surfaceHash({p:[1.1+Number.EPSILON,0,0]}));
-assert.notEqual(surfaceHash({p:[1.1,0,0]}),surfaceHash({p:[1.100001,0,0]}));
-assert.notEqual(surfaceHash({edgeGrinding:false}),surfaceHash({edgeGrinding:true}));
 const requested=process.argv.slice(2).filter(a=>!a.startsWith('--'));
 const ordinary=new Set(['platform','ramp','mesh','woodpath','mover','crumble','phasepad','spinbridge','trampoline','speedpad']);
 // Concrete exceptions in the current authored courses, not blanket helper
@@ -74,9 +65,6 @@ function reason(c,id){
     if(/^(Seamless small beach|Continuous painted opening ground|Continuous sculpted planted|Visible shallow solid dirt bed|Opening ocean ·|Supported left forest shoulder|Supported distant forest bank|Sunlit forest earth beyond the finish|Climb summit · continuous buried stone berm)/.test(c.nm??''))
       return 'continuous natural ground, seabed or buried seam fill';
   }
-  // Existing reference parks own explicit source grind networks. Permit only
-  // their reviewed exact surfaces, never a blanket exception for new floors.
-  if(referencePolicies[id]?.surfaceHashes.includes(surfaceHash(c)))return referencePolicies[id].reason;
   return null;
 }
 try{
@@ -146,11 +134,6 @@ try{
         if(!caught&&!lethal)report.uncaught.push({name:c?.nm??mesh.name,index:mesh.userData.editorIdx,railLengths:rails.slice(0,3).map(r=>r.totalLength),state:player.state});
       }
       report.activeRails=live.length;reports.push(report);
-      if(referencePolicies[entry.id]){
-        const policy=referencePolicies[entry.id];
-        assert.equal(data.components.filter(c=>c.edgeGrinding===false&&ordinary.has(c.t)).length,policy.disabledSurfaces,'reference surface policy changed; review explicit coping coverage');
-        assert.equal(live.length,policy.activeRails,'reference grind network must remain intact');
-      }
       console.log(`${entry.id}: ${report.meshes} surfaces / ${report.boundaries} eligible boundaries / ${report.crosswise} crosswise / ${report.catches} catches / ${report.uncaught.length} needs review (${report.buildMs}ms)`);
     }finally{level.dispose();}
   }

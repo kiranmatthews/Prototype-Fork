@@ -1,9 +1,7 @@
-import type { ReferenceRailFrame } from './referenceRailCapture';
-
 /** Measured course coordinates and historical rider stats retained when importing or exporting a level. */
 export interface SkateReferenceData {
   kind: 'thps1';
-  railCapture?: Omit<ReferenceRailFrame,'unit'>;
+  railCapture?: { origin: [number, number, number]; axes: [number, number, number] };
   metresPerUnit: number;
   stats: { ollie: number; speed: number; air: number; balance?: number };
 }

@@ -7,8 +7,6 @@ const report={inventory:null,support:0,voids:0};
 await withBlockworksRuntime(async r=>{
  const m=r.sourceModule,{normalizeCustomLevelData}=await r.server.ssrLoadModule('/src/level.ts');
  assert.ok(normalizeCustomLevelData(structuredClone(r.source)),'course fits the editable component contract');
- const pack=JSON.parse(await readFile(new URL('../public/levels.json',import.meta.url),'utf8'));
- assert.deepEqual(pack.levels.find(l=>l.id==='custard-creek').data,JSON.parse(JSON.stringify(r.source)));
  const authoring=await readFile(new URL('../src/levels/custard-creek.ts',import.meta.url),'utf8');
  assert.ok(!/import.*(?:carlisle|original-course)/i.test(authoring),'the independent course has no Carlisle geometry dependency');
  assert.ok(!r.source.components.some(c=>/Creek encounter \d|Test Course|Carlisle/.test(c.nm??'')),'no inherited encounter identities');

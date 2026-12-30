@@ -103,13 +103,12 @@ Factory Fuss and Temple of Embers were deleted on 17 December 2026 with their le
 
 Sky Bridge (`sky`) and The Ancient Gates (`jungle-gate-run`) occupy the first two secret rows. Their editor IDs remain stable. Older progress from `sky-bridge` and `jungle-gate` merges into the corresponding secret slots with rewards, strongest medals and best times retained. This does not bypass secret-island discovery. Existing bonus rooms and preview images remain attached to their courses.
 
-All remaining proper courses are now assigned. Bonus rooms remain attached to their parents. Flats & Pipes and Bone Yard / Wipeout Playground are test or study entries. Inside Your Room, the supporting bedroom scene, was removed on 24 November 2026. Island World Map is the menu scene.
+Bonus rooms remain attached to their parents. Flats & Pipes is a practice course. Island World Map is the menu scene. Use the [debug picker](debug-level-menu/README.md) for development levels and their greybox copies.
 
-## Local verification and delivery
+## Focused map checks
 
-The offline integration has joined `main`. Completed changes now use the default `origin/main` and GitHub Pages delivery workflow; preserve unrelated work in the shared checkout.
+Choose the check that exercises the changed map behaviour. The larger browser reviews below are optional. See [the project guidance](../AGENTS.md#choosing-checks) for routine publishing.
 
-- `npm run check:levels` and the production TypeScript/Vite build.
 - `npm run check:campaign` and `npm run check:level-select`, including exact assignments, save/editor migration, boss gates, threshold boundaries and independent secret unlocks.
 - `tools/test-map-archipelago.mjs`: geography, source asset coverage, budget and map migration.
 - `tools/test-map-scenery-browser.mjs <url>`: native 2× full-render captures at every stop, every route in both directions, 777 terrain/reciprocity samples, moving clouds and portrait framing. It disables fixed pre-CRT resolution and asserts a 3840×2160 drawing buffer before capture.
@@ -117,4 +116,4 @@ The offline integration has joined `main`. Completed changes now use the default
 - `tools/test-six-island-production.mjs <preview-url>`: the production build in lite/full rendering, fresh-save concealment, progression-based reveals, all six unlocked pages, actual Uga Ambush and Monkey Luke entry, and the renamed boss health HUD.
 - Browser menu review at 390×844, 844×390, 1024×768 and full-render 1280×720. Fixed screen regions, bounded list scrolling, pre-CRT rendering and touch targets are checked; screenshots are visually reviewed. Browser console errors: zero.
 
-Set `PLAYWRIGHT_MODULE` to an existing local Playwright module and `ISLAND_REVIEW_DIR` for local evidence. Browser fixtures use isolated ephemeral progress, including simulated future boss wins solely to inspect the complete map. The full `check:all` suite is not part of this task.
+Set `PLAYWRIGHT_MODULE` to an existing local Playwright module and `ISLAND_REVIEW_DIR` for local evidence. Browser fixtures use isolated ephemeral progress, including simulated future boss wins solely to inspect the complete map.

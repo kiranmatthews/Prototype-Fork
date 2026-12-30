@@ -3,6 +3,12 @@
 This is the Codex/sol fork of
 [`kiranmatthews/Game-prototype`](https://github.com/kiranmatthews/Game-prototype).
 
+Prototype and playtest **level designs, gameplay and UI** here before porting
+the chosen designs to the separate C++ Unreal repository. After gold master
+(GM) the team plans to package the **level editor** for community modders.
+Keep custom levels editable across versions and protect saves during import,
+export and migration.
+
 - [Play the Codex/sol fork](https://kiranmatthews.github.io/Prototype-Fork/)
 - [All labs, tuning panels & tools](https://kiranmatthews.github.io/Prototype-Fork/labs/)
 - [Original level-authoring experiment (archived)](docs/CODEX_LEVEL_EXPERIMENT.md)
@@ -18,7 +24,7 @@ This is the Codex/sol fork of
 - [Unity Surf Cruiser skateboard + shape lab port](docs/UNITY_SKATEBOARD_WEB_PORT.md)
 - [Unity spin effects + orbital-ring lab port](docs/UNITY_SPIN_EFFECTS_WEB_PORT.md)
 - [Unity combo HUD math and text parity](docs/UNITY_COMBO_HUD_PARITY.md)
-- [Authorized Jungle Cliff NST layout port](docs/JUNGLE_CLIFF_PORT.md)
+- [Archived Jungle Cliff layout research](docs/JUNGLE_CLIFF_PORT.md)
 - [Character asset pipeline for Tripo and Meshy](docs/CHARACTER_ASSET_PIPELINE.md)
 
 A greybox feel prototype for a PS1/PS2-style fake-physics board platformer —
@@ -33,15 +39,30 @@ npm ci
 npm run dev
 ```
 
-Before publishing a level edit:
+## Test the change
 
-```
-npm run check:levels
-npm run build
-```
+For example, after editing Flats & Pipes run `npm run check:levels -- flats`.
+Supply multiple IDs separated by spaces for a batch. This checks the live
+source data for those levels and opens greybox data through the editor's
+validator. Code-built layouts need a playtest. With no IDs, the command checks
+the built-in registry's names and IDs.
 
-For geometry briefs, follow the [level-authoring guidance](AGENTS.md#fast-path).
-Source-authored data levels use the same component pipeline as the in-game editor.
+Play the changed path at MAX/native, check the console and use a focused test
+for the behaviour at risk. For a routine TypeScript edit, `npx tsc --noEmit`
+checks the code locally and Pages builds the release on push. Use a local
+`npm run build` instead when changing imports, entry points, packaged assets
+or the build pipeline, or to test the production output.
+
+For saved levels, see the [editor contract](docs/EDITOR_ROUNDTRIP.md).
+See [AGENTS.md](AGENTS.md#choosing-checks) for how to choose checks.
+
+A normal push to `main` runs `npm ci`, `npm run build` (including type checking),
+`npm run check:release` for the hosting limit and the Pages deployment.
+The Labs directory reads local review page metadata during the build. **No
+test is run per local review.** Use `npm run check:greyboxes` for a full
+greybox import audit or `npm run check:level-audits` for broader terrain, art
+and map checks. The [workflow](.github/workflows/deploy.yml) runs
+`npm run check:all` only on an explicit manual request.
 
 Character assets use Tripo or Meshy as directed by the brief or available for the task. Keep provider credentials and private working exports outside the published browser bundle.
 
@@ -70,7 +91,7 @@ Bookmark **[the full tools directory](https://kiranmatthews.github.io/Prototype-
 (`labs/` on the development server). It lists every project-owned HTML review,
 embedded studio, graphics/configuration panel, movement-tuning section, editor
 workspace, playable lab and diagnostic launch. Search matches names, controls
-and source filenames; category and availability filters are bookmarkable.
+and source filenames. Category and availability filters are bookmarkable.
 The developer MENU also links to the directory.
 
 Published tools open immediately. The **Local dev** entries retain their authoring
@@ -258,11 +279,6 @@ be replaced before anything like them ships. Direct links:
 `?playtest&level=low-road-coast`, `low-road-canyon` and `low-road-forest`. See
 [docs/LOW_ROAD.md](docs/LOW_ROAD.md); `npm run check:low-road` rides all three
 with the real player.
-
-`Jungle Cliff` is an authorized clean-room layout reconstruction from
-Kraftpaper's NST Maker mod: a winding jungle climb, west-facing cliff traverse,
-upper temple corridor, and condensed portal-linked death route. It ships only
-procedural project primitives; no Crash render/audio assets are included.
 
 Start pad → downhill ramp (speed boost) → jump a death pit → landing deck →
 grind rail over a big pit (hold Triangle near/over the rail — landing on it

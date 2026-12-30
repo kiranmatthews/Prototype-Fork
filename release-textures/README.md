@@ -97,8 +97,8 @@ new mip-chain outputs. The bundled KTX-Parse writer needs its level payloads
 reordered to the canonical smallest-to-largest physical order; the release
 helper does this and verifies every retained mip byte and descriptor.
 
-After acceptance, run `npm run build`, `npm run check:offline`,
-`npm run check:release`, built-file integrity checks and affected game previews.
+After acceptance, run `npm run build` and `npm run check:release`. Check the
+built files and the affected game previews.
 Use `--built` on the browser tool to also check actual preview responses against
 the reviewed GLBs. A comma-separated `--only` selects changed models. Drowned
 Crown requires lite checks followed by native 4K loading, traversal and recovery.

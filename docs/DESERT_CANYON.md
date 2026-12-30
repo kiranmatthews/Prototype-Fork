@@ -94,11 +94,7 @@ first use; selecting other levels does not bake the canyon. It is intentionally
 not duplicated in `public/levels.json`, whose archived snapshots are already
 near the build's 64 MiB inspection bound.
 
-The broader `check:levels` command currently stops at
-`tools/test-waterpark-decks.mjs:49` (texture retirement). The identical failure
-was reproduced in an untouched checkout of baseline `68e48cb3`; it is unrelated
-to this course. Focused canyon checks and the production build are recorded in
-the iteration log after validation.
+Check changes to the canyon with `npm run check:levels -- bryce-canyon`.
 
 ## Imagegen transformation and traversable valley — 7 November
 

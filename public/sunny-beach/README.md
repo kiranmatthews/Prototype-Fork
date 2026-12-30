@@ -40,6 +40,7 @@ Run `tools/sunny-beach-assets/meshy_jobs.py` for recorded jobs (submission is
 idempotent), Blender with `tools/sunny-beach-assets/prepare.py`, then `pack.py`.
 `package-gallery.py` packages the saved images without repainting gameplay.
 
-Focused checks: `tools/test-sunny-beach.mjs`,
-`tools/test-sunny-beach-browser.mjs <game URL> [--full]`, `check:levels`, and the
-production build. The browser check uses `PLAYWRIGHT_MODULE` when supplied.
+Use `npm run check:levels -- beachfront` for the registry entry and play
+the changed route at MAX/native. For changes to the island connections, see
+`tools/test-sunny-beach.mjs` and `tools/test-sunny-beach-browser.mjs <game URL> --full`.
+The browser check uses `PLAYWRIGHT_MODULE` when supplied.
