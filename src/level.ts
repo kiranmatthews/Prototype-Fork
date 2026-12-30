@@ -228,7 +228,11 @@ import { LabFires, LAB_FIRES, type FireArrangement, type LabFire } from './labFi
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
 import { GroveKit, GROVE_KINDS, GROVE_LABELS, isGroveKind } from './nightmareGrove/kit';
 import { ChargeArt } from './nightmareGrove/chargeArt';
-import { GROVE_EARTH, groveEarthMarks, groveEarthMaterial } from './nightmareGrove/ground';
+import { GROVE_EARTH, GROVE_PAINTED, groveEarthMarks, groveEarthMaterial } from './nightmareGrove/ground';
+import { groveMaterial } from './nightmareGrove/model';
+import { GroveLight, type Lamp as GroveLamp } from './nightmareGrove/lamplight';
+import { NightSounds } from './nightmareGrove/nightSounds';
+import { validLightKey, type LightKey } from './roadLight';
 import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix, GREYBOX_SCENERY_COLOUR } from "./jungleAssets";
 import { createHoldShadowOccluder, type PlanarShadowOccluder } from "./planarShadowOcclusion";
 import { isJungleAssembly, jungleAssemblyWork } from "./jungleAssemblies";
@@ -630,6 +634,7 @@ interface Torch {
   wantBurn: number; // what it's easing TOWARD (1 lit, 0 out)
   smokeT: number; // countdown to this torch's next puff (its own irregular clock)
   lab?: LabFire; // one of the Fire Lab's living flames in place of the cones
+  lamp?: GroveLamp; // what it is to the grove's own light
   cue?: { data: SetPieceCue; trigger: Trigger; cold: boolean; time: number }; // goes out at its cue, or stands dark until then
 }
 
@@ -1195,6 +1200,7 @@ export interface CustomComponent {
   cameraAspect?: number; // cameraView: keep the authored horizontal composition in narrower viewports
   cameraFollowTargetHeight?: number; // cameraView: follow look-target height above the subject, 0..8m
   cameraFollowLead?: number; // cameraView: look-ahead. The subject stands this share of half the picture's width left of centre, 0..0.7
+  cameraFollowAcross?: number; // cameraView: how much of his way to either side of the volume's middle line the lens goes with, 0..1 (default all)
   cameraFollowDistance?: number; // cameraView: follow subject at this distance, preserving authored direction
   cameraFollowCourse?: boolean; // presentation only: tilt while keeping the smoothed gameplay heading
   cameraKeepDistance?: boolean; // cameraView: retain the authored distance through side-scrolling turns
@@ -1429,6 +1435,13 @@ const RETIRED_WAREHOUSE_KINDS = new Set<string>([
   'warehousepuddle', 'warehousetoken', 'warehouseplaster', 'warehousestain', 'warehousependant', 'warehouseivy',
   'warehousewalllower', 'warehousewallupper',
 ]);
+// The first rebuild of Nightmare Grove (29 December 2026): its trees with faces, its camps and its printed sheets went the same
+// evening. A copy of it that somebody edited keeps its ground, its boxes and its charges.
+const RETIRED_GROVE_KINDS = new Set<string>([
+  'grovetree', 'grovesnag', 'grovestump', 'grovefarwood', 'grovegrass', 'grovecaps', 'grovebramble', 'groveroot', 'grovestone',
+  'groveleaves', 'grovechips', 'grovetracks', 'groveboard', 'grovebrazier', 'grovefence', 'groveopenbox', 'grovekeg', 'grovespade',
+  'grovelamp', 'grovetent', 'grovesign', 'groveshack', 'grovebigone', 'grovenightmare', 'groveprint',
+]);
 const RETIRED_ROOM_PICTURES = new Set<string>([
   'room-poster-coast', 'room-poster-canopy', 'room-poster-orbit',
   'room-shore', 'room-jungle', 'room-balustrade',
@@ -1532,6 +1545,12 @@ export interface CustomLevelData {
   /** False permits authored large drops; trick, wall and rail landing judgement still applies. */
   hugeDropBail?: boolean;
   keepPlayFog?: boolean;
+  /** The light of a course that runs toward -Z, written along it: keyframes by place, eased from one to the next as he goes
+   * (roadLight.ts). What a key leaves out is `atmosphere`. A chase has its own (`boulderChase.light`). */
+  light?: LightKey[];
+  /** What shows where he will come down. Absent: the game's yellow cross. 'pool': a soft round pool of light, for a level whose
+   * clues mean "not here" by a cross. */
+  landingMark?: 'pool';
   /** 0..1 camera-only airborne vertical follow; absent preserves shared camera tuning. */
   cameraAirLift?: number;
   /** Presentation-only distance along the camera lane to keep the next bend visible. */
@@ -3113,14 +3132,14 @@ const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
   'encounter', 'kiteTow', 'kiteRoute', 'downhill',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
-  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "batchedBlocks", "atmosphere", "desertHeat",
+  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "batchedBlocks", "atmosphere", "light", "landingMark", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "tide", "drift", "crawlUnder", "laneTurn",
   "orbit", "spin", "bounce", "legacyBounce",
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
-  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
+  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
   "lit", "fire", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
@@ -3370,6 +3389,12 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     // The retired lava-lake boss (18 December 2026): a saved copy of its level keeps its geometry as a plain
     // course. (Retired here, before the encounter is validated, or the copy would be rejected whole.)
     if ((legacy as { encounter?: unknown }).encounter === 'caldera-colossus') delete (legacy as { encounter?: unknown }).encounter;
+    // (here as well: a retired piece may name a field, and the signs are no longer a field of a charge)
+    if (migrate && Array.isArray(legacy.components) && legacy.components.some(c => RETIRED_GROVE_KINDS.has(c?.dkind as string))) {
+      legacy.components = legacy.components.filter(c => !RETIRED_GROVE_KINDS.has(c?.dkind as string));
+      for (const c of legacy.components) if (c?.tex === GROVE_EARTH && Array.isArray(c.uvs)) c.uvs = c.uvs.map((n, i) => i % 2 ? n + 1 : n); // (what lies there is counted from one more)
+      for (const f of legacy.minefields ?? []) for (const charge of f?.charges ?? []) delete (charge as { sign?: unknown }).sign;
+    }
   }
   if (
     !source ||
@@ -3393,7 +3418,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range", "wake", "windup", "recovery",
     "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "amp", "seed", "n", "vr", "tn", "spacing", "wobble",
     "baySpacing", "supportDepth", "exitYaw", "coverage", "radius",
-    "collisionHeight", "supportBaseY", "shoreSeaLevel", "shorePhase", "cameraFollowDistance", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "iceGrip", "slipGravity", "groundSpeedLimit",
+    "collisionHeight", "supportBaseY", "shoreSeaLevel", "shorePhase", "cameraFollowDistance", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "iceGrip", "slipGravity", "groundSpeedLimit",
   ];
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
@@ -3416,6 +3441,10 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
   for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
+  // (the course runs toward -Z, and so do its keys)
+  if (source.light !== undefined && (!Array.isArray(source.light) || source.light.length > 64 || source.boulderChase !== undefined || !source.light.every((key, i, all) => validLightKey(key) && Array.isArray(key.at) && key.at.length === 3 &&
+      key.at.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= MAX_ABS) && (i === 0 || key.at[2] < all[i - 1].at[2])))) return null;
+  if (source.landingMark !== undefined && source.landingMark !== 'pool') return null;
   if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
       source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
   if (source.skateCollectathon && (!source.skatepark || !source.components.some(c => c?.t === 'wumpa'))) return null;
@@ -3727,7 +3756,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       return null;
     if (
       (component.tex !== undefined &&
-        (typeof component.tex !== "string" || !textureKinds.has(component.tex) && !(component.t === 'mesh' && component.tex === GROVE_EARTH))) ||
+        (typeof component.tex !== "string" || !textureKinds.has(component.tex) && !(component.t === 'mesh' && (component.tex === GROVE_EARTH || component.tex === GROVE_PAINTED)))) ||
       (component.t !== "mesh" && (component.opacity !== undefined || component.fog !== undefined || component.materialStyle !== undefined || (component.castShadow !== undefined && component.t!=="decor"))) ||
       (component.materialStyle !== undefined && !(
         (component.materialStyle === "crown-quartz" && (component.tex === undefined || component.tex === "solid")) ||
@@ -3815,6 +3844,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
           !validCrateDrift(component.drift)) return null;
       driftPools.add(component.drift.pool);
     }
+    if (component.dkind === 'groveshine' && !((component.rise ?? 14) >= 1 && (component.rise ?? 14) <= 60 && (component.w ?? 3) > 0 && (component.w ?? 3) <= 60)) return null; // (a light that reached for ever would thin out all others)
     if(component.minefieldTrap!==undefined&&(component.t!=='rail'&&!(component.t==='decor'&&isGroveKind(component.dkind))||!source.minefields?.some(f=>f.id===component.minefieldTrap&&(component.t==='rail')===(f.charges===undefined))))return null;
     if(component.checkpointTrip!==undefined&&component.t!=='tumblezone')return null;
     if(component.openFloor!==undefined&&(component.t!=='decor'||!['roofedtemple','hollowcavebore'].includes(component.dkind??'')))return null;
@@ -4091,7 +4121,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         component.dkind || component.cloudRoad || (component.yaw ?? 0) % 90 !== 0 || (component.s?.[1] ?? 1) <= .25)) return null;
     if (component.arcSteps !== undefined && (component.t !== "vertramp" ||
         !Number.isInteger(component.arcSteps) || component.arcSteps < 8 || component.arcSteps > 48)) return null;
-    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraFollowCourse !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined) {
+    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraFollowCourse !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined || component.cameraFollowAcross !== undefined) {
       if (component.t !== "camnode" || !component.cameraView || !component.s) return null;
       if (!!component.cameraPosition !== !!component.cameraTarget) return null;
       if (component.cameraFollowDistance !== undefined && (!component.cameraPosition || component.cameraFollowDistance < 2 || component.cameraFollowDistance > 100)) return null;
@@ -4100,6 +4130,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       if (component.cameraTelephoto && !component.cameraKeepDistance) return null;
       if (component.cameraFollowTargetHeight !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowTargetHeight < 0 || component.cameraFollowTargetHeight > 8)) return null;
       if (component.cameraFollowLead !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowLead < 0 || component.cameraFollowLead > .7)) return null;
+      if (component.cameraFollowAcross !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowAcross < 0 || component.cameraFollowAcross > 1)) return null;
       if (component.cameraIntroDistance !== undefined && (component.cameraFollowDistance === undefined || component.cameraIntroDistance < 0 || component.cameraIntroDistance > 100)) return null;
       if (component.cameraPosition && component.cameraTarget &&
           Math.hypot(...component.cameraPosition.map((v, i) => v - component.cameraTarget![i])) < 0.01) return null;
@@ -5120,8 +5151,12 @@ export class Level {
    * off it. A Shopify park always has them; a take recorded before the main
    * game took them replays without. */
   get boardRules(): boolean { return this.parkSurfaces !== undefined || !legacyBoardRulesReplay(); }
+  get landingPool(): boolean { return this.builtFromData?.landingMark === 'pool'; }
+  /** Its light, written along it (CustomLevelData.light). */
+  get light(): readonly LightKey[] | undefined { return this.builtFromData?.light; }
   /** It draws its own night (a 'grovesky'): the painted dome is never seen in play, and its picture need not be fetched. */
-  get ownSky(): boolean { return this.builtFromData?.components.some(c => c.dkind === 'grovesky') === true; }
+  get ownSky(): boolean { return this.nightOverIt ??= this.builtFromData?.components.some(c => c.dkind === 'grovesky') === true; }
+  private nightOverIt?: boolean;
   /** A first-steps course (CustomLevelData.gentle): no trial clock, and deaths are free. */
   get gentle(): boolean { return this.builtFromData?.gentle === true; }
   /** A park of our own, laid with parkKit/. Its many cut ledges, and its stairs with rails, showed where the board's
@@ -6454,7 +6489,7 @@ export class Level {
     this.jungleAssets?.flush();
     this.cityAssets?.flush();
     this.grove?.flush();
-    if(this.minefields?.buried.list.length)this.chargeArt=new ChargeArt(this.root,this.minefields.buried,this.groveClock);
+    if(this.minefields?.buried.list.length)this.chargeArt=new ChargeArt(this.root,this.minefields.buried,this.groveClock,this.lamplight);
     if(this.builtFromData?.emberCourt)this.emberCourt=new EmberCourtPresentation(this.root);
     if(this.builtFromData?.lostBoard)this.lostBoard=new LostBoard(this.root,this.builtFromData.lostBoard);
     if(this.builtFromData?.components.some(c=>c.nm==='Motu / continuous concrete apron'))
@@ -7553,7 +7588,8 @@ export class Level {
     const tideSides = tideFoam && c.swimDepth ?
       createTideSides(geometry, c.color ?? '#476c63', c.swimDepth / (c.s?.[1] ?? 1), overflow) : undefined;
     const jungleStream=c.materialStyle==='jungle-stream';
-    if(c.tex===GROVE_EARTH)material=groveEarthMaterial(this.surfaceTexture(GROVE_EARTH));
+    if(c.tex===GROVE_EARTH){material=groveEarthMaterial(this.surfaceTexture(GROVE_EARTH),this.lamplight);this.lamplight.ground(geometry.getAttribute('position').array,...c.p);}
+    else if(c.tex===GROVE_PAINTED){material=groveMaterial(this.groveClock,this.lamplight);if(c.doubleSided)material.side=THREE.DoubleSide;}
     else if(c.tex==='waterslide-shallows'&&standingWater)material=createShallowSlideWater(this.standingWaterClock,c);
     else if(c.tex==='custard-pool')material=custardPoolMaterial(this.standingWaterClock,c,this.builtFromData?.components??[]);
     else if(jungleStream){
@@ -8575,6 +8611,7 @@ export class Level {
       ...(view.cameraTelephoto ? { cameraTelephoto: true } : {}),
       ...(view.cameraFollowTargetHeight !== undefined ? { cameraFollowTargetHeight: view.cameraFollowTargetHeight } : {}),
       ...(view.cameraFollowLead !== undefined ? { cameraFollowLead: view.cameraFollowLead } : {}),
+      ...(view.cameraFollowAcross !== undefined ? { cameraFollowAcross: view.cameraFollowAcross } : {}),
       ...(view.cameraIntroDistance !== undefined ? { cameraIntroDistance: view.cameraIntroDistance } : {}),
     });
     // CAMERA LANE. The rig and the control frame ease along this spine, so a
@@ -10004,6 +10041,7 @@ export class Level {
               ...(c.cameraTelephoto ? {cameraTelephoto:true} : {}),
               ...(c.cameraFollowTargetHeight !== undefined ? {cameraFollowTargetHeight:c.cameraFollowTargetHeight} : {}),
               ...(c.cameraFollowLead !== undefined ? {cameraFollowLead:c.cameraFollowLead} : {}),
+              ...(c.cameraFollowAcross !== undefined ? {cameraFollowAcross:c.cameraFollowAcross} : {}),
               ...(c.cameraIntroDistance !== undefined ? {cameraIntroDistance:c.cameraIntroDistance} : {})});
             const marker=new THREE.Mesh(new THREE.BoxGeometry(...c.s),new THREE.MeshBasicMaterial({color:0x52d7ed,wireframe:true,transparent:true,opacity:.3}));
             marker.position.fromArray(c.p);marker.rotation.y=THREE.MathUtils.degToRad(c.yaw??0);
@@ -10231,7 +10269,7 @@ export class Level {
     this.lostBoard = null;
     this.emberCourt?.dispose();this.emberCourt=null;
     this.labFires?.dispose();this.labFires=null;
-    this.grove?.dispose();this.grove=null;
+    this.grove?.dispose();this.grove=null;this.groveLight?.dispose();this.groveLight=null;this.nightSounds?.stop();this.nightSounds=null;
     this.chargeArt?.dispose();this.chargeArt=null;
     const preservedGeometry = new Set<THREE.BufferGeometry>();
     const preservedMaterials = new Set<THREE.Material>();
@@ -11383,6 +11421,7 @@ export class Level {
     this.lostBoard?.update(dt, this.playerPos);
     this.rainWeather?.update(dt);
     this.minefields?.update(dt, this.explosions, this.chargeErupted);
+    if (this.ownSky) (this.nightSounds ??= new NightSounds()).update(dt, -this.playerPos.z, true); // (crickets, frogs, a far dog, the rotors at the end)
     if (this.greatBlast.length) { this.erupt(this.greatBlast); this.greatBlast = []; }
     if (this.afterfires.length) this.burnOn(dt);
     this.kiteSetPieces?.update(dt,this.kiteDistance);
@@ -11680,7 +11719,17 @@ export class Level {
         f.visible = t.burn > 0.03;
       }
     }
-    if (this.torchLights.length > 0) {
+    if (this.groveLight?.lamps.length && this.torchLights.length > 0) {
+      // Where the grove's own light is, these stand in for the lamps that are strongest a few paces before him: they serve the
+      // rider, the boxes and whatever else is not the grove's.
+      this.groveLight.strongest(MR_DELTA.copy(this.playerPos).setZ(this.playerPos.z - 5), this.torchLights.length, this.lampsAbout);
+      this.torchLights.forEach((light, i) => {
+        const lamp = this.lampsAbout[i];
+        if (!lamp) { light.intensity = 0; return; }
+        light.position.copy(lamp.at); light.color.copy(lamp.colour); light.distance = lamp.reach;
+        light.intensity = lamp.power * (this.torches.find(t => t.lamp === lamp)?.burn ?? 1) * (1 + .05 * Math.sin(this.time * 11 + lamp.at.z)); // (blown out, it gives none)
+      });
+    } else if (this.torchLights.length > 0) {
       // nearest-N by squared distance: a partial selection sort over a handful
       // of slots, cheap enough to run every frame with dozens of fires
       const px = this.playerPos.x;
@@ -12688,7 +12737,7 @@ export class Level {
   // everything and relights every checkpoint box.
   reset(hard: boolean): void {
     this.vortex?.reset();
-    this.minefields?.reset(hard, hard ? undefined : this.activeCheckpoint?.savedCharges); this.afterfires.length = this.greatBlast.length = 0;
+    this.minefields?.reset(hard, hard ? undefined : this.activeCheckpoint?.savedCharges, hard ? undefined : this.playerPos); this.afterfires.length = this.greatBlast.length = 0;
     if (this.roadTraffic) {
       const from = hard ? this.spawnPos : this.currentSpawn;
       this.roadTraffic.reset(this.downhillRoad!.locate(from.x, from.z, -1, { s: 0, u: 0 }).s);
@@ -16792,6 +16841,7 @@ export class Level {
       const t: Torch = { group, flames: [], lightAt: new THREE.Vector3(x, baseY + h + .8 * scale, z), seed: this.torches.length * 1.7,
         burn: 1, wantBurn: 1, smokeT: Infinity, lab };
       this.torches.push(t);
+      this.enterTorch(t);
       return t;
     }
     // Three nested cones, hot core outward to a smoky tip. Basic material: a
@@ -16835,6 +16885,7 @@ export class Level {
     };
     attachFlameHeat(group,emit=>writeTorchHeat(emit,this.vfxT,h,scale,t.burn,t.seed),flames);
     this.torches.push(t);
+    this.enterTorch(t);
     return t;
   }
 
@@ -18176,11 +18227,17 @@ export class Level {
   }
   updateSceneryView(camera:THREE.Camera,clearInspectionView=false):void {
     this.emberCourt?.view(this.time,this.playerPos);
-    this.grove?.burn(()=>this.labFires??=new LabFires(this.root),field=>this.minefields?.buried.fuse(field)??null);
+    this.grove?.burn(()=>this.labFires??=new LabFires(this.root),this.minefields?.buried??null);
     this.labFires?.view(this.time,camera,clearInspectionView);
     this.groveClock.value=this.time;
-    const reach=clearInspectionView||!this.keepPlayFog?Infinity:(this.atmosphere?.fogFar??Infinity)+6;
-    this.grove?.view(this.time,camera,reach,this.chargesGone);
+    const reach=clearInspectionView||!this.keepPlayFog?Infinity:(this.airReach<Infinity?this.airReach:this.atmosphere?.fogFar??Infinity)+6;
+    if(this.groveLight){
+      for(const ex of this.explosions)if(!this.flashed.has(ex)){this.flashed.add(ex);this.groveLight.flash(ex.center,38*Math.min(3,ex.radius/1.7),.8);}
+      // (what lights him stands behind him; what lights his way is a few paces ahead, where he looks)
+      this.groveLight.moving(0,MR_DELTA.set(this.playerPos.x,this.playerPos.y+4.6,this.playerPos.z-3.6),clearInspectionView?0:this.riderLamp.power*.62,'#ffeedd',12);
+      this.grove?.view(this.time,camera,reach,this.playerPos,this.minefields?.buried??null,this.crates,clearInspectionView);
+      this.groveLight.view(this.time,camera,clearInspectionView?undefined:this.playerPos,clearInspectionView);
+    }
     this.chargeArt?.view(camera,reach);
     if(this.verticalLoop){
       this.verticalLoopView??=new VerticalLoopView(this.root,this.verticalLoop,index=>{
@@ -18241,7 +18298,20 @@ export class Level {
   private grove:GroveKit|null=null;
   private chargeArt:ChargeArt|null=null;
   private readonly groveClock={value:0};
-  private readonly chargesGone=(field:number):boolean=>this.minefields?.buried.gone(field)===true;
+  /** The light of all that burns in the grove (nightmareGrove/lamplight.ts); absent where nothing of the grove is. */
+  private groveLight:GroveLight|null=null;
+  private nightSounds:NightSounds|null=null;
+  private get lamplight():GroveLight{
+    if(!this.groveLight){this.groveLight=new GroveLight();for(const torch of this.torches)this.enterTorch(torch);}
+    return this.groveLight;
+  }
+  /** Every torch is one of the lamps of the grove's own light, once there is anything of the grove. */
+  private enterTorch(t:Torch):void{if(this.groveLight)t.lamp=this.groveLight.add(t.lightAt,t.lab?.tint??TORCHLIGHT,7.2*Math.min(1.6,(t.group.userData.torchSpec as {scale:number}).scale),undefined,true);}
+  private readonly lampsAbout:GroveLamp[]=[];
+  private readonly flashed=new WeakSet<object>();
+  /** The light that goes with the rider, as the picture has it (main.ts), and how far one can see where he is. */
+  readonly riderLamp={at:new THREE.Vector3(),power:0};
+  airReach=Infinity;
 
   get hollowwakeDiagnostics(){return this.hollowwakeTunnels?.diagnostics??null;}
   private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox',this.greyboxColours);this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
@@ -18375,7 +18445,7 @@ export class Level {
     if (isJungleAsset(c.dkind)) return this.jungleAsset(c);
     if (isGroveKind(c.dkind)) {
       this.noteDecor(c.dkind, ...c.p, { vr: c.vr, w: c.w, yaw: c.yaw, amp: c.amp, s: c.s });
-      const piece = (this.grove ??= new GroveKit(this.root, !EDITOR_BUILD, this.groveClock)).add(c);
+      const piece = (this.grove ??= new GroveKit(this.root, !EDITOR_BUILD, this.groveClock, this.lamplight)).add(c);
       if (piece) this.root.add(piece); // (in the editor each is a thing of its own)
       return;
     }

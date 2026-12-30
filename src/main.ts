@@ -349,7 +349,8 @@ const stormMist=new THREE.Color();
 function updateRoadLight():void{
   if(!roadLight)return;
   const still=gameFlow.blocksGameplay,now=performance.now(),dt=paused||still?0:Math.min(.1,Math.max(0,(now-roadLightAt)/1000));roadLightAt=now;
-  roadLight.update(level.boulder?.course?.playerProgress??0,still?0:level.storm.flash,camera,dt,player.renderPosition);level.rainShare=roadLight.rain;
+  roadLight.update(level.boulder?.course?.playerProgress??-player.renderPosition.z,still?0:level.storm.flash,camera,dt,player.renderPosition);level.rainShare=roadLight.rain;
+  level.riderLamp.at.copy(riderLight.position);level.riderLamp.power=roadLight.lightsRider?riderLight.intensity:0;level.airReach=scene.fog instanceof THREE.Fog?scene.fog.far:Infinity;
 }
 let mapIslandLighting:MapIslandLighting|undefined;
 function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
@@ -865,8 +866,9 @@ function applyTheme(): void {
   fill.color.copy(atmosphereColor(atmosphere.fillColor));
   fill.intensity = atmosphere.fillIntensity;
   drownedCrownLighting=atmosphere.profile==='drowned-crown'&&!editorViewActive?new DrownedCrownLighting({hemi,sun,fill,fog:scene.fog instanceof THREE.Fog?scene.fog:null,sky,mist:skyMist,background:scene.background instanceof THREE.Color?scene.background:undefined},atmosphere):undefined;
-  const chase=level.boulder?.course;level.rainShare=1;
-  roadLight=(chase?.data.light||level.storm.active)&&!editorViewActive?new RoadLight({hemi,sun,fill,fog:scene.fog instanceof THREE.Fog?scene.fog:null,
+  // (a chase knows its own road; another course that writes its light along it runs toward -Z)
+  const chase=level.boulder?.course,along=chase?chase.data.light:level.light;level.rainShare=1;level.airReach=Infinity;level.riderLamp.power=0;
+  roadLight=(along||level.storm.active)&&!editorViewActive?new RoadLight({hemi,sun,fill,fog:scene.fog instanceof THREE.Fog?scene.fog:null,
     background:scene.background instanceof THREE.Color?scene.background:undefined,haze:skyHazeColor.value,rider:riderLight,
     sky(brightness,flash,amount,glow,azimuth){
       (sky.material as THREE.MeshBasicMaterial).color.set(SKY_PRESETS[activeSky].tint??'#ffffff').multiplyScalar(brightness);
@@ -875,7 +877,7 @@ function applyTheme(): void {
       skyProjection.setStormFlash(flash,amount);skyProjection.setStormGlow(glow,azimuth);
     },
     thunder(gain,rate){sfx.playManaged('storm-distance','rooftopThunder',gain,rate);},
-  },atmosphere,(chase?.data.light??[]).map(key=>({at:chase!.project({x:key.at[0],z:key.at[2]}),key}))):undefined;
+  },atmosphere,(along??[]).map(key=>({at:chase?chase.project({x:key.at[0],z:key.at[2]}):-key.at[2],key}))):undefined;
   if(roadLight?.lightsRider)scene.add(riderLight);else riderLight.removeFromParent();
   if(!roadLight){(skyMist.material as THREE.MeshBasicMaterial).color.set('#ffffff');(skyMist.material as THREE.MeshBasicMaterial).opacity=1;skyProjection.setStormFlash(stormMist.setRGB(0,0,0),0);}
   mapIslandLighting=level.isCampaignMap&&!editorViewActive?new MapIslandLighting({hemi,sun,fill,

@@ -153,9 +153,18 @@ primitive's existing default.
 
 `tex: "grove-earth"` on a mesh is ground painted by the shader, with no picture
 ([`ground.ts`](../src/nightmareGrove/ground.ts)). Its `uvs` are not places on a
-texture: they say what lies at each corner. The first is how much turf there is
-(0–1), the second what is under it: 0 trodden path, 1 dug earth, 2 the soil of a
-bank, 3 the dark floor of a wood. Half and half is where the edge is drawn.
+texture: they say what lies at each corner. The first is how much is grown over
+(0–1), the second what is under it: 0 an old road, 1 trodden mud, 2 dug red
+earth, 3 the soil of a bank, 4 the floor of the jungle, 6 a flooded paddy. From
+corner to corner the number runs through what lies between, so keep neighbours
+next to each other. `tex: "grove-painted"` is a mesh whose `colors` are all there
+is to it. Both are lit by the lamps of the grove
+([`lamplight.ts`](../src/nightmareGrove/lamplight.ts)): every `torch` with `fire`
+and every `grove…` piece with a lamp lights what is about it, however many there
+are, and `dkind: "groveshine"` is light with no lamp to be seen (`w` how strong,
+`rise` how far it reaches, 1 to 60 m, `color`). That light is worked out for a course that runs along the Z axis:
+30 m to the left of X = 0 and 37 m to the right of it, over the height of its `grove-earth` (height 0 without any). Pieces that
+stand elsewhere are still lit by the scene. The night over the city (`grovesky`) and its sounds belong to Nightmare Grove.
 
 `outOfBounds: true` on a solid mesh turns it into a surface that returns the
 player: touching it ends the combo and puts him back on the last safe ground,
@@ -328,6 +337,7 @@ These fields came with [Shore Thing](SHORE_THING.md), the first level anybody sh
 | `strapped: true` | `crate` (wood) | Iron straps: only a body slam breaks it, and every strapped box beside it with it |
 | `wobble` | `rail` | How restless the balance needle is on it, 0 to 1. The default is 1, a bare bar |
 | `cameraFollowLead` | `camnode` with `cameraFollowDistance` | He stands this share of half the picture's width left of the centre, 0 to 0.7, so that more of what is coming is in view |
+| `cameraFollowAcross` | `camnode` with `cameraFollowDistance` | How much of his way to either side of the volume's middle line the lens goes along with, 0 to 1 (default all of it). On a narrow lane with something to read beside it: he moves across the picture and the picture stays |
 | `swell: [x0, x1, before, after]` | `ocean` | Waves `before` times as high seen from world X up to `x0`, and `after` times from `x1` on |
 | `ribbonStep` | `ocean` with `ribbonFocus` | Outside that interval the rows of the sea are at most this far apart, 4 to 1000 metres. For a sea with waves all along a course |
 
@@ -405,7 +415,7 @@ hinge and route along.
 | `courseCamera` | Up to 16 stretches `{from, to}` filmed by the course's own cameras, such as a side-on `zone` |
 | `brink` | Where the last boulder rolls off an edge. The road may go on beyond it, out of danger |
 | `look` | Grey boxes only. `{color, band?, face?, glow?}`, colours as `#rrggbb`: the boulder's colour, and a ring round it that shows how it rolls. `face: "holes"` drills three finger holes into it, as into a bowling ball; `face: "skull"` makes it a skull with burning eyes (`glow`), of at least 2 m radius; `band` is then the colour of its hollows. A release may have a `look` of its own |
-| `light` | 1 to 128 keyframes `{at, …}` in the order of the road for its light, eased from one to the next. Every field may be left out and is then the level's own `atmosphere`: `fogNear`, `fogFar`, `fogColor`, `ambientSky`, `ambientGround`, `ambientIntensity`, `sunColor`, `sunIntensity`, `fillColor`, `fillIntensity`; `sky` (brightness of the sky, 0–3, default 1), `flashColor` (what lightning gives it, default a middle lilac), `rain` (share of the level's rain, 0–1, default 1), `distant` (how often and how brightly it lightens by itself far away, 0–1, default 0), `rider` (a soft light that goes with the rider, 0–1, default 0: for places as dark behind him as he is) |
+| `light` | 1 to 128 keyframes `{at, …}` in the order of the road for its light, eased from one to the next. Every field may be left out and is then the level's own `atmosphere`: `fogNear`, `fogFar`, `fogColor`, `ambientSky`, `ambientGround`, `ambientIntensity`, `sunColor`, `sunIntensity`, `fillColor`, `fillIntensity`; `sky` (brightness of the sky, 0–3, default 1), `flashColor` (what lightning gives it, default a middle lilac), `rain` (share of the level's rain, 0–1, default 1), `distant` (how often and how brightly it lightens by itself far away, 0–1, default 0), `rider` (a soft light that goes with the rider, 0–1, default 0: for places as dark behind him as he is), `far` (metres to where nothing is drawn any more, 20–12,000, default the level's `drawDistance`) |
 | `facing` | `"road"`: wherever the rider is put back, he looks along the road. Without it he looks north, whichever way the road runs |
 
 A shot leaves out what is ordinary:
@@ -470,7 +480,7 @@ fuse, and takes along what its blast reaches.
 | Field | Meaning (default) |
 | --- | --- |
 | `fuse` | Seconds from the click to the blast, 0.2–8 (0.9) |
-| `stride` | So many metres on from the click over the same lit ground and it goes off at once, 0–40 (0: only time counts) |
+| `stride` | So many metres on from the click over the same lit ground, on foot or through the air, and it goes off at once, 0–40 (0: only time counts) |
 | `land` | Seconds left to whoever comes down on it from a jump, 0–8 (as for a step) |
 | `ripple` | Seconds a charge takes to answer a blast that reaches it, 0–2 (0.1): the pace of a chain |
 | `blast`, `shove` | Radius of one blast, 0.5–7 (1.7), and how far beyond it a body is thrown over unhurt, 0–4 (1.6). TNT under a plate kills whoever is on the plate and nobody beside it; there `blast` is only what it takes along |
@@ -480,11 +490,12 @@ A charge is `{p, …}`, `p` the point of the ground over it:
 
 | Field | Meaning |
 | --- | --- |
-| `kind` | Absent: TNT. `"nitro"`: kills at a touch, and always glows. `"dud"`: nothing is under its plate; it lights up gold under a foot, and takes neither `patch` nor `wake` |
+| `kind` | Absent: TNT. `"nitro"`: kills at a touch, and always glows. `"dud"`: nothing is under its plate; it gives a little under a foot, knocks and stays down, and takes neither `patch` nor `wake` |
 | `show` | How much of the bundle stands out of the ground, 0–1. 0: only the heap of earth over it |
 | `plate` | `[width, depth]`, 1.2–14 m: a bed of dug earth it lies under. A foot well inside sets it off. The edge forgives 0.4 m where there is good ground beside it, and nothing where another wrong bed lies against it |
 | `patch` | Charges of a field with the same number are wired together: one click lights them all, and they go as one |
-| `sign` | `"moon"`, `"ring"` or `"peak"` in white stones on the bed. Picture only |
+| `cover` | What lies over the bed in place of dug earth: `"hatch"` (planks), `"tray"` (a round rice basket), `"iron"` (corrugated sheet), `"leaves"` (a star of banana leaves), `"slab"` (cast concrete). With `show` a hatch is broken, and the bundle is seen through it. Picture only |
+| `lid` | `[to the right of p, width, depth]` of the cover itself, where it is smaller than the ground it answers for |
 | `wake` | Goes off by itself, once, when the player first comes this near (metres) |
 | `bare` | No bed is drawn for its plate: the level's own ground lies over it |
 | `deep` | Too deep for a foot and never drawn: it goes with a blast that reaches it, and then its whole patch goes too. A cord under the ground |
@@ -496,6 +507,12 @@ stands until every charge of that field has gone. Nightmare Grove is the worked 
 
 **`torch`** with `fire` (`"torch"`, `"bonfire"` or another arrangement of the Fire Lab) burns one of the lab's living flames in place of the three
 cones. `w` 1 is a torch 1.4 m tall. Put about a dozen in one view at most.
+
+**`light`** on a level that runs toward -Z is its light written along it: up to 64 keyframes `{at: [x, y, z], …}`, each further toward -Z than the one before, with
+the fields of a chase's `light` ([above](#set-pieces-and-directed-chases)). `rider` is the soft light that goes with him, and `far` how many metres off
+anything is drawn at all (default the level's `drawDistance`): a course that is closed in for most of its length and opens on a view in
+one place need not draw all of itself in the others. **`landingMark: "pool"`** shows where he will come down by a soft pool of light
+instead of the game's yellow cross, for a level whose clues use a cross to say "not here".
 
 ### Roads ridden downhill
 

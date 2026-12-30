@@ -14,15 +14,19 @@ import { sfx } from './audio';
 export interface ChargeData {
   /** The point of the ground over it. */
   p: [number, number, number];
-  /** Absent: TNT. 'dud': nothing under the plate; a foot on it lights it up and it stays lit. */
+  /** Absent: TNT. 'dud': nothing under the plate; it gives a little under his foot and stays down. */
   kind?: 'nitro' | 'dud';
   /** How much of the bundle stands out of the ground, 0..1. 0 (default): only what covers it is seen. */
   show?: number;
   /** A bed of dug earth it lies under (metres, across and along): a foot well inside sets it off, one that clips the edge
    * does not. Absent: only a foot on the charge itself. */
   plate?: [number, number];
-  /** What is laid out on the bed in white stones. Picture only: the same signs lie on right beds and wrong ones alike. */
-  sign?: ChargeSign;
+  /** What lies over the bed: a thing, a hand thick. Picture only: the same things lie on right beds and on wrong ones. Absent:
+   * freshly dug earth. */
+  cover?: ChargeCover;
+  /** The cover itself, where it is not as large as the ground it answers for: how far to the right of `p` its middle is, and
+   * its size across and along (metres). */
+  lid?: [number, number, number];
   /** Goes off by itself, once, when the player first comes this near (metres): something has fallen on it. */
   wake?: number;
   /** Charges of one field that share a number are wired together: a foot on one lights them all, and they go as one.
@@ -39,8 +43,8 @@ export interface ChargeData {
   /** How the ground lies there: degrees about X and about Z. Picture only, for a heap on a slope. */
   tilt?: [number, number];
 }
-export type ChargeSign = 'moon' | 'ring' | 'peak';
-export const CHARGE_SIGNS: readonly ChargeSign[] = ['moon', 'ring', 'peak'];
+export type ChargeCover = 'hatch' | 'tray' | 'iron' | 'leaves' | 'slab';
+export const CHARGE_COVERS: readonly ChargeCover[] = ['hatch', 'tray', 'iron', 'leaves', 'slab'];
 export interface ChargeRules {
   /** Seconds from the click to the blast. */
   fuse?: number;
@@ -94,10 +98,11 @@ export function onBlownBed(ex: Explosion, feet: THREE.Vector3, standing: boolean
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 export function validCharges(value: unknown): value is ChargeData[] {
   return Array.isArray(value) && value.length <= MAX_CHARGES && value.every(c => !!c && typeof c === 'object' &&
-    Object.keys(c).every(k => ['p', 'kind', 'show', 'plate', 'sign', 'wake', 'patch', 'bare', 'deep', 'drawn', 'tilt'].includes(k)) &&
+    Object.keys(c).every(k => ['p', 'kind', 'show', 'plate', 'cover', 'lid', 'wake', 'patch', 'bare', 'deep', 'drawn', 'tilt'].includes(k)) &&
     Array.isArray(c.p) && c.p.length === 3 && c.p.every((n: unknown) => finite(n) && Math.abs(n) <= 100000) &&
     (c.kind === undefined || c.kind === 'nitro' || c.kind === 'dud' && c.plate !== undefined && c.patch === undefined && c.wake === undefined) && (c.show === undefined || finite(c.show) && c.show >= 0 && c.show <= 1) &&
-    (c.sign === undefined || CHARGE_SIGNS.includes(c.sign) && c.plate !== undefined) &&
+    (c.cover === undefined || CHARGE_COVERS.includes(c.cover) && c.plate !== undefined && c.bare === undefined) &&
+    (c.lid === undefined || c.cover !== undefined && Array.isArray(c.lid) && c.lid.length === 3 && c.lid.every((n: unknown) => finite(n) && Math.abs(n) <= 14) && c.lid[1] >= .5 && c.lid[2] >= .5) &&
     (c.bare === undefined || c.bare === true && c.plate !== undefined) &&
     (c.deep === undefined || c.deep === true && c.kind === undefined && c.plate === undefined && c.show === undefined && c.wake === undefined) &&
     (c.drawn === undefined || c.drawn === false) && (c.tilt === undefined || Array.isArray(c.tilt) && c.tilt.length === 2 && c.tilt.every((n: unknown) => finite(n) && Math.abs(n) <= 80)) &&
@@ -136,7 +141,7 @@ export class BuriedCharges {
   private lastBeep = 0;
   /** The Nitro his foot is on, for the step in which it is: that is his end, whatever its blast then does (Player.blastCheck). */
   touched: Charge | null = null;
-  /** Right beds in a row, for the scale they ring. */
+  /** Right covers in a row, for the scale they knock. */
   private rung = 0;
   /** Where he set foot on ground that has clicked, for as long as he has not left it; and for how many steps he has been off the ground. */
   private readonly trod = new THREE.Vector3(); private treading = false; private aloft = 0;
@@ -189,7 +194,8 @@ export class BuriedCharges {
   private step(charge: Charge, landed: boolean): void {
     if (charge.dud) {
       charge.state = 'spent'; charge.t = 0; charge.stepped = true; this.burning.push(charge);
-      this.chime();
+      puffs.burst('dustLand', charge.pos.x, charge.pos.y + .08, charge.pos.z, { count: 3, strength: .5, surface: 'dirt', groundY: charge.pos.y });
+      this.knock();
       return;
     }
     this.rung = 0;
@@ -242,6 +248,18 @@ export class BuriedCharges {
     });
     if (red) this.tread(red, pos, landed);
     else if (grounded) this.treading = false; // (in the air he may yet come down on it again)
+    else if (this.treading) this.leap(pos);
+  }
+  /** He has jumped off ground that has clicked, and is in the air over it. Back or aside that is as good as a step; but so far on
+   * over it, it goes under him as it would under his feet. */
+  private leap(pos: THREE.Vector3): void {
+    this.near(pos.z, 7, charge => {
+      const { stride } = charge.rules, [left, right, ahead, behind] = charge.live, x = pos.x - charge.pos.x, z = pos.z - charge.pos.z;
+      if (this.touched || charge.state !== 'lit' || !charge.data.plate || charge.nitro || !stride || Math.hypot(pos.x - this.trod.x, pos.z - this.trod.z) < stride || pos.y < charge.pos.y || pos.y > charge.pos.y + 12) return;
+      if (x < -left || x > right || z < -ahead || z > behind) return;
+      for (const other of this.burning) if (other === charge || other.state === 'lit' && other.field === charge.field && other.data.patch !== undefined && other.data.patch === charge.data.patch) other.t = 0;
+      this.touched = charge;
+    });
   }
 
   update(dt: number, explosions: Explosion[], eruption?: (charge: Charge) => void): void {
@@ -272,17 +290,17 @@ export class BuriedCharges {
     }
     this.smoke = Math.max(0, this.smoke - dt * 26); this.lastBeep = Math.max(0, this.lastBeep - dt);
   }
-  /** Each right stone in a row rings a step higher than the last. */
-  private chime(): void {
-    const scale = [0, 2, 4, 7, 9, 12, 14, 16], note = 523.25 * 2 ** (scale[Math.min(this.rung++, scale.length - 1)] / 12);
-    sfx.synth('safeStone', (ctx, out, now) => {
-      for (const [partial, loud, long] of [[1, .34, .7], [2.01, .13, .42], [3.98, .06, .2]]) {
+  /** Right ground gives a little under his foot and knocks, as a length of bamboo does: each in a row a step higher than the last. */
+  private knock(): void {
+    const scale = [0, 2, 5, 7, 9, 12, 14, 17], note = 246.94 * 2 ** (scale[Math.min(this.rung++, scale.length - 1)] / 12);
+    sfx.synth('safeGround', (ctx, out, now) => {
+      for (const [partial, loud, long] of [[1, .42, .3], [2.76, .16, .11], [5.4, .07, .045]]) {
         const tone = ctx.createOscillator(), level = ctx.createGain();
-        tone.type = 'sine'; tone.frequency.value = note * partial;
-        level.gain.setValueAtTime(.0001, now); level.gain.exponentialRampToValueAtTime(loud, now + .008); level.gain.exponentialRampToValueAtTime(.0004, now + long);
+        tone.type = 'sine'; tone.frequency.setValueAtTime(note * partial * 1.04, now); tone.frequency.exponentialRampToValueAtTime(note * partial, now + .03);
+        level.gain.setValueAtTime(.0001, now); level.gain.exponentialRampToValueAtTime(loud, now + .004); level.gain.exponentialRampToValueAtTime(.0004, now + long);
         tone.connect(level); level.connect(out); tone.start(now); tone.stop(now + long + .02);
       }
-      return .75;
+      return .34;
     }, .8);
   }
   private gain(at: THREE.Vector3, heard: number): number {
@@ -320,10 +338,13 @@ export class BuriedCharges {
     return gone;
   }
   /** Back to life at a checkpoint: what was a crater when it was banked still is. What he found with his feet is marked. */
-  reset(hard: boolean, banked?: readonly boolean[]): void {
+  reset(hard: boolean, banked?: readonly boolean[], fell?: number): void {
     if (hard) this.falls.clear();
-    else for (const field of new Set(this.list.filter(charge => charge.stepped && !charge.dud && charge.state !== 'set' && !banked?.[charge.index]).map(charge => charge.field)))
-      this.falls.set(field, (this.falls.get(field) ?? 0) + 1);
+    else {
+      const fields = new Set(this.list.filter(charge => charge.stepped && !charge.dud && charge.state !== 'set' && !banked?.[charge.index]).map(charge => charge.field));
+      if (fell !== undefined) fields.add(fell); // (he lit a box and stood too near it, or fell)
+      for (const field of fields) this.falls.set(field, (this.falls.get(field) ?? 0) + 1);
+    }
     this.list.forEach((charge, i) => {
       charge.found = !hard && !charge.dud && (charge.found || charge.stepped);
       charge.stepped = false;

@@ -114,5 +114,10 @@ export class Minefields {
     for(const f of this.fields)if(f.detonated)f.age+=dt;
     if(explosions&&this.buried.list.length)this.buried.update(dt,explosions,eruption);
   }
-  reset(hard=true,banked?:readonly boolean[]):void{for(const f of this.fields){f.detonated=false;f.age=0;}this.buried.reset(hard,banked);}
+  /** `fell`: where he died. It counts for that field, whatever it was that killed him there. */
+  reset(hard=true,banked?:readonly boolean[],fell?:THREE.Vector3):void{
+    for(const f of this.fields){f.detonated=false;f.age=0;}
+    const at=fell&&this.data.find(({charges,p,s})=>charges&&Math.abs(fell.x-p[0])<s[0]/2+3&&Math.abs(fell.z-p[2])<s[1]/2+3);
+    this.buried.reset(hard,banked,at?at.id:undefined);
+  }
 }
