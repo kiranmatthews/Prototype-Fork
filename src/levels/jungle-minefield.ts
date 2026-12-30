@@ -92,7 +92,7 @@ const PYRAMID: readonly [number, number, number][] = [[-1, 0, 0], [0, 0, 0], [1,
 const WALL = (w: number, h: number): [number, number, number][] => Array.from({ length: w * h }, (_, i) => [i % w - (w - 1) / 2, Math.floor(i / w), 0]);
 
 /** A clue: paper in a frame over the bank to his left, turned to the lane and leaning back to the lens. */
-export { DESCENT, END, floorAt, FOOT, halfAt, LOST } from './nightmare-grove/land';
+export { DESCENT, END, floorAt, FOOT, halfAt, LAND_END, LOST } from './nightmare-grove/land';
 export const CLUES: { sheet: number; x: number; s: number }[] = [];
 function clue(sheet: number, s: number, x = -8.4, grp: number = G.camp): void {
   CLUES.push({ sheet, x, s });
@@ -272,7 +272,7 @@ boxes(4.3, after(5, 6), [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [.5, 2, 0]]
   const h = r3(half), t = LOAD.top, corners = [[-h, 0, h], [h, 0, h], [h, 0, -h], [-h, 0, -h], [-h, t, h], [h, t, h], [h, t, -h], [-h, t, -h]].flat();
   add({ t: 'mesh', p: [LOST.x, floor, z], yaw: -24, vertices: corners, indices: [4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7], tex: 'solid', invisible: true, solidSides: true, edgeGrinding: false, grp: G.lost, nm: 'The lost load · wood', cue: { by: 'blast', to: { move: [0, -8, 0] }, seconds: .08, gone: true } });
   add({ t: 'crystal', p: [LOST.x, top, z], grp: G.lost, nm: 'Over the lost load' });
-  side(LOST_FIELD, [LOST.s - 9, LOST.s + 9], floor, [{ p: [LOST.x, top, z], plate: [r2(LOAD.half * 1.7), r2(LOAD.half * 1.7)], drawn: false, patch: 1 }, ...[[0, .4, 0], [-1.6, .3, .8], [1.5, .3, -.9]].map(([x, y, dz]) => ({ p: [r3(LOST.x + x), r3(floor + y), r3(z + dz)] as [number, number, number], deep: true as const, patch: 1 }))],
+  side(LOST_FIELD, [LOST.s - 9, LOST.s + 9], floor, [{ p: [LOST.x, top, z], plate: [r2(LOAD.half * 2 + 1.4), r2(LOAD.half * 2 + 1.4)], drawn: false, patch: 1 }, ...[[0, .4, 0], [-1.6, .3, .8], [1.5, .3, -.9]].map(([x, y, dz]) => ({ p: [r3(LOST.x + x), r3(floor + y), r3(z + dz)] as [number, number, number], deep: true as const, patch: 1 }))],
     { p: [LOST.x, floor, z], s: [26, 42], soft: true, fuse: 6, ripple: .12, blast: 4.4, shove: 2.6 });
 }
 
@@ -305,7 +305,10 @@ for (const { centre: [x, y, z], size } of BIRD.colliders) add({ t: 'wall', p: [r
   const wide = 1.6, up = BIRD.floor, foot = -3.6, far = BIRD.gate[2] - 5, vertices = [-wide, 0, .5, wide, 0, .5, -wide, up, foot, wide, up, foot, -wide, up, far, wide, up, far].map(r3);
   add({ t: 'mesh', p: [0, 0, -RAMP], vertices, indices: [0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4], tex: 'solid', invisible: true, doubleSided: true, edgeGrinding: false, grp: G.end, nm: 'Its ramp and floor · metal' });
 }
-add({ t: 'gate', p: [0, r2(BIRD.gate[1]), -GATE], invisible: true, w: 3.4, grp: G.end, nm: 'Out by air' });
+// (whoever comes a little beside the ramp is led in by its edges, not stopped by them)
+for (const q of [-1, 1]) add({ t: 'wall', p: [r3(q * 2.44), 0, r3(-RAMP + 1.3)], s: [.14, 1.6, 3.1], yaw: q * 29, invisible: true, containment: true, grp: G.end, nm: 'Into it' });
+// (the pad is level with the floor: nobody hangs on a rim that he cannot see)
+add({ t: 'gate', p: [0, r2(BIRD.gate[1] - .74), -GATE], invisible: true, w: 3.4, grp: G.end, nm: 'Out by air' });
 boxes(8.4, END - 24, WALL(3, 2), 'On the landing ground');
 add({ t: 'clock', p: [3.1, 1.4, -6], grp: G.dig, nm: 'Time trial' });
 

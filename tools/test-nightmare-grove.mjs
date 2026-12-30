@@ -1,7 +1,7 @@
 // Nightmare Grove, played: the clues tell the truth, who reads them gets across, who does not is blown up, and one wrong step is
 // forgiven. Real Level and Player, stick and jump only. (The rule of the charges by itself: test-minefields.mjs.)
-//   node tools/test-nightmare-grove.mjs            everything (about a minute and a half)
-//   node tools/test-nightmare-grove.mjs 4 5        only these fields (11: the lost load, the dig and the way out; 12: what the lens sees of the clues)
+//   node tools/test-nightmare-grove.mjs            everything (some eight minutes: better by parts, a few side by side)
+//   node tools/test-nightmare-grove.mjs 4 5        only these fields (11: the lost load, the dig and the way out; 12: what the lens sees of the clues; 13: the landing ground)
 import assert from 'node:assert/strict';
 import { normalizeGameInput, withBlockworksRuntime } from './blockworks-runner.mjs';
 
@@ -90,13 +90,23 @@ await withBlockworksRuntime(async r => {
     }
     if (['rows', 'covers', 'map', 'list'].includes(f.glyph)) {
       for (const x of [-5.07, -4.5, -3.75, -3, -2.25, -1.75, -1, 0, 1, 1.75, 2.25, 3, 3.75, 4.5, 5.07]) { start(x, Math.abs(x) > 5 ? f.from - .4 : begin); /* (against the kerb: from beyond the brazier) */ let i = 0; for (; i < 700 && !dead() && -p.pos.z < f.to + 1; i++) step({ moveX: Math.max(-1, Math.min(1, (x - p.pos.x) * (Math.abs(x) > 5 ? 4 : 1.5))), moveY: 1 }); assert.ok(dead(), `${f.name}: running straight on at x ${x} must not get across`); }
+      // Nor does a leap help who has heard the click: on for a little, and then as far as two jumps go, is running on all the same.
+      for (const x of [-3.5, 0, 3.5]) for (const late of [1.4, 2.8]) {
+        start(x, begin); let mark = null, jump = 0, air = 0, top = 0, second = false;
+        for (let i = 0; i < 900 && !dead() && -p.pos.z < f.to + 1; i++) {
+          if (!wrong(f.id).some(c => c.state === 'lit')) mark = null; else mark ??= -p.pos.z;
+          if (p.grounded) { air = 0; second = false; if (mark !== null && -p.pos.z - mark >= late && jump <= 0) jump = 24; } else if (++air > 3 && !second && jump <= 0 && p.pos.y <= top) { jump = 24; second = true; }
+          top = p.pos.y; jump--; step({ moveX: Math.max(-1, Math.min(1, (x - p.pos.x) * 1.5)), moveY: 1, jumpHeld: jump > 0 });
+        }
+        assert.ok(dead(), `${f.name}: leaping on at x ${x}, ${late} m after the click, must not get across`);
+      }
       // Right beside the red he is safe: what kills is what was red.
       { const own = buried.list.filter(c => c.field === f.id && c.data.plate), good = own.find(c => c.dud && own.some(q => !q.dud && Math.abs(q.pos.z - c.pos.z) < .1 && Math.abs(Math.abs(q.pos.x - c.pos.x) - (q.data.plate[0] + c.data.plate[0]) / 2) < .3)), bad = own.find(q => !q.dud && Math.abs(q.pos.z - good.pos.z) < .1 && Math.abs(Math.abs(q.pos.x - good.pos.x) - (q.data.plate[0] + good.data.plate[0]) / 2) < .3);
         const side = Math.sign(bad.pos.x - good.pos.x); start(good.pos.x + side * (good.data.plate[0] / 2 - .25), -good.pos.z); buried.light(bad, .2); for (let i = 0; i < 60; i++) step(idle); assert.equal(bad.state, 'spent'); assert.ok(!dead(), `${f.name}: a hand's breadth beside the red he lives`); }
-      // One step onto the first wrong bed beside the way, a third of a second to notice, and back.
+      // One step onto the first wrong bed beside the way, six tenths of a second to notice, and back.
       const good = [f.plan.route[0][0], 5], own = buried.list.filter(c => c.field === f.id), here = own.filter(c => c.dud).sort((a, b) => Math.hypot(a.pos.x - good[0], -a.pos.z - S(good[1])) - Math.hypot(b.pos.x - good[0], -b.pos.z - S(good[1])))[0];
       const slip = own.filter(c => !c.dud && Math.abs(c.pos.z - here.pos.z) < .1).sort((a, b) => Math.abs(a.pos.x - here.pos.x) - Math.abs(b.pos.x - here.pos.x))[0]; start(here.pos.x, -here.pos.z);
-      let clicked = -1; for (let i = 0; i < 240 && !dead(); i++) { if (clicked < 0 && wrong(f.id).length) clicked = i; step(clicked < 0 || i < clicked + 20 ? toward(slip.pos.x, -slip.pos.z) : near(here.pos.x, -here.pos.z) > .4 ? toward(here.pos.x, -here.pos.z) : idle); }
+      let clicked = -1; for (let i = 0; i < 240 && !dead(); i++) { if (clicked < 0 && wrong(f.id).length) clicked = i; step(clicked < 0 || i < clicked + 36 ? toward(slip.pos.x, -slip.pos.z) : near(here.pos.x, -here.pos.z) > .4 ? toward(here.pos.x, -here.pos.z) : idle); }
       assert.ok(clicked >= 0 && !dead(), `${f.name}: one wrong step and back again is survived`); assert.ok(own.some(c => c.state === 'spent' && !c.dud));
     }
     if (f.glyph === 'light' || f.glyph === 'cord') {
@@ -125,6 +135,7 @@ await withBlockworksRuntime(async r => {
       start(a.x, S(8), f.floor + .7); for (let i = 0; i < 4; i++) step(idle); for (let i = 0; i < 60 && !wrong(f.id).length; i++) step({ moveX: 1, moveY: 0 }); assert.ok(wrong(f.id).length); for (let i = 0; i < 16; i++) step(idle); assert.ok(hop(a.x, S(8.6))); for (let i = 0; i < 150; i++) step(idle); assert.ok(!dead(), 'back up on the raft in time');
     }
     if (RUN[f.id]) {
+      for (let x = -5; x <= 5; x += Math.abs(x) < 1.2 ? .25 : .75) { start(x, begin); for (let i = 0; i < 900 && !dead() && -p.pos.z < f.to; i++) step({ moveX: Math.max(-1, Math.min(1, (x - p.pos.x) * 1.5)), moveY: 1 }); assert.ok(dead(), `${f.name}: nobody runs straight through at x ${x}`); }
       start(0, begin); for (const [x, v] of RUN[f.id]) assert.ok(go(x, S(v)), `${f.name}: who keeps running gets across`); assert.ok(wrong(f.id).length >= Math.floor((f.to - f.from) / 3.5) - 2, 'every row clicks under him');
       start(0, begin); go(0, S(8)); for (let i = 0; i < 30; i++) step(idle); assert.ok(go(0, S(10.4)), `${f.name}: a moment of doubt is forgiven`);
       start(0, begin); go(0, S(4.2)); for (let i = 0; i < 150 && !dead(); i++) step(idle); assert.ok(dead(), `${f.name}: who stops does not`);
@@ -142,6 +153,9 @@ await withBlockworksRuntime(async r => {
       for (let i = 0; i < 420; i++) step(idle); assert.ok(!dead()); assert.equal(buried.gone(m.LOST_FIELD), true); assert.ok(!l.groundMeshes.some(g => g.name === name), 'and then there is nothing left to stand on'); l.reset(true); assert.ok(l.groundMeshes.some(g => g.name === name));
     }
     start(x, s - 3.6); assert.ok(hop(x, s, 6)); for (let i = 0; i < 420 && !dead(); i++) step(idle); assert.ok(dead(), 'who stays on it goes with it');
+    // Wherever on it he comes down, he has lit it; beside it he may stand as long as he likes.
+    for (const [dx, ds] of [[.8, 0], [-.8, .2], [.1, .8], [0, -.8], [.6, -.6]]) { start(x + dx, s + ds, floor + LOAD.top + .3); for (let i = 0; i < 10; i++) step(idle); assert.ok(p.pos.y > floor + .8 && buried.fuse(m.LOST_FIELD) !== null, `a foot on it at ${dx}, ${ds} lights it`); }
+    start(x - 1.9, s); for (let i = 0; i < 40; i++) step(idle); assert.equal(buried.fuse(m.LOST_FIELD), null);
     // The earth is too soft for wheels from the first step to the last bank, on top of the boxes as well; then the hill is his.
     for (const [x, s, ups] of [...[2, 57.8, ...FIELDS.slice(0, 8).map(f => f.top + 9)].map(s => [0, s, [0, 1.2, 2.4]]), ...[9, 13].flatMap(x => [-7, 0, 7].map(d => [x + (d ? 0 : 1), m.LOST.s + d, [0]])), [m.LOST.x, m.LOST.s, [LOAD.top]]]) for (const up of ups) { start(x, s, m.floorAt(s) + up); for (let i = 0; i < 40; i++) step({ moveX: 0, moveY: 1, jumpHeld: i < 30 }); assert.ok(!p.freeSkate, `no board at ${x.toFixed(0)}, ${s.toFixed(0)}, ${up.toFixed(1)} m up`); }
     start(0, m.DESCENT + 6); for (let i = 0; i < 60; i++) step({ moveX: 0, moveY: 1, jumpHeld: i < 45 }); assert.ok(p.freeSkate, 'the way down is ridden');
@@ -150,6 +164,16 @@ await withBlockworksRuntime(async r => {
     start(0, 0); assert.ok(go(0, 60)); assert.ok(buried.list.some(c => c.field === m.PINCH_FIELD && c.stepped), 'everybody hears the click once'); for (let i = 0; i < 90; i++) step(idle); assert.ok(!dead());
     // What lies beside the way down stays where it is while the last of what was buried goes up behind it.
     start(0, m.DESCENT - 4); assert.ok(go(0, m.FOOT)); { const beside = buried.list.filter(c => c.field === 25 && -c.pos.z > m.DESCENT - 4); assert.ok(beside.length > 10 && beside.every(c => c.state === 'set')); assert.ok(buried.list.filter(c => c.field === m.END_FIELD && c.state === 'spent').length > 12); } for (let i = 0; i < 700 && p.state !== 'finished' && !dead(); i++) step(toward(0, m.GATE)); assert.equal(p.state, 'finished', 'up the ramp and out by air');
+  }
+
+  // ---- the landing ground
+  if (asked(13)) {
+    const { edgeAt } = await r.server.ssrLoadModule('/src/levels/nightmare-grove/land.ts');
+    // Beside the helicopter and behind it the unseen wall holds: there is no step that he could catch hold of.
+    for (const side of [-1, 1]) for (let at = m.FOOT + 4; at < m.LAND_END - 6; at += 3) { start(side * (edgeAt(side, at) - 1.6), at); for (let i = 0; i < 84; i++) step({ moveX: side, moveY: 0, jumpHeld: i % 40 < 14 }); assert.ok(Math.abs(p.pos.x) < edgeAt(side, -p.pos.z) + .5 && p.pos.y > -.5 && !dead(), `he stays on the landing ground at ${at.toFixed(0)} (${p.pos.x.toFixed(1)})`); }
+    // And whoever comes a little beside the ramp gets in.
+    for (const at of [-2.2, -1.2, 0, 1.2, 2.2]) { start(at, m.RAMP - 9); for (let i = 0; i < 260 && -p.pos.z < m.GATE - 1; i++) step({ moveX: Math.max(-.35, Math.min(.35, -p.pos.x * .15)), moveY: 1 }); assert.ok(-p.pos.z > m.GATE - 1.4 && Math.abs(p.pos.x) < 1.6, `from ${at} beside the middle he runs up into it (${p.pos.x.toFixed(1)}, ${(-p.pos.z - m.RAMP).toFixed(1)})`); }
+    console.log('13 nobody walks off the landing ground, and everybody gets into the helicopter');
   }
 
   // ---- what the lens sees of the clues: the game's own camera, and the real shape of everything that stands about

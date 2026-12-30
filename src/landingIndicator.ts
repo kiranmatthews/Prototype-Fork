@@ -27,8 +27,8 @@ export class LandingIndicator {
 
   private asPool(on: boolean): void {
     if (on && !this.pool) {
-      const g = new THREE.RingGeometry(.001, .62, 28, 6), p = g.getAttribute('position'), colors = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) { const k = 1 - Math.min(1, Math.hypot(p.getX(i), p.getY(i)) / .62), v = .3 * k * k * (3 - 2 * k); colors.set([v, v * .84, v * .6], i * 3); }
+      const g = new THREE.RingGeometry(.001, .8, 28, 9), p = g.getAttribute('position'), colors = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) { const k = 1 - Math.min(1, Math.hypot(p.getX(i), p.getY(i)) / .8), v = .17 * k ** 2.6; colors.set([v, v * .84, v * .6], i * 3); }
       g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       // (drawn a hand's breadth nearer than it lies: planks and leaves on the ground do not cover it)
       this.pool = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -5000 }));

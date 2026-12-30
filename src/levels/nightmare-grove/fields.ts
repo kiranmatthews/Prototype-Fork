@@ -93,9 +93,10 @@ function bedField(at: (x: number, v: number) => [number, number, number], right:
 }
 
 // Wrong ground forgives a slip and nothing more: he has time to turn round and get off it, but it does not let him run on
-// over it, and it does not stand a jump. (Every straight line over a clue field has more of it in one piece than the longest
-// double jump, 9.5 m: whoever hops across without the clue comes down on it.)
-const BEDS = { fuse: 1.8, stride: 5.5, land: .12, blast: 1.5, shove: 0, ripple: .1 } as const;
+// over it, nor leap on over it, and it does not stand a jump. (Every straight line over a clue field has more of it in one piece
+// than a double jump goes, 10.4 m with the button held: whoever hops across without the clue comes down on it. A slide, a held
+// jump, a second one and a spin go 15 m; whoever has that in his fingers may skip what he likes.)
+const BEDS = { fuse: 1.8, stride: 7, land: .12, blast: 1.5, shove: 0, ripple: .1 } as const;
 const CLIMB = BANK_RISE;
 
 // ---- 1. WATCH YOUR STEP: everything is in sight, and the clue shows just that. Half out, then less and less: but none of it is
@@ -176,8 +177,9 @@ function run(at: (x: number, v: number) => [number, number, number], long: numbe
   charges.push(...greens.map(([x, v]) => ({ p: at(x, v), kind: 'nitro' as const, show: .55 })));
   return { charges, plan: { charges: greens.map(([x, v]) => ({ x, v, nitro: true })) } };
 }
-/** Nitro from one bank to the middle and a little over it, too close together to slip between: the way past is on the other side. */
-const posts = (side: -1 | 1, v: number, from = 1.6): [number, number][] => { const line: [number, number][] = []; for (let x = from; x < LANE / 2; x += 1.5) line.push([side * x, v]); return line; };
+/** Nitro from one bank to the middle and a little over it, too close together to slip between: the way past is on the other side,
+ * and nobody runs straight through. */
+const posts = (side: -1 | 1, v: number, from = 0): [number, number][] => { const line: [number, number][] = []; for (let x = from; x < LANE / 2; x += 1.5) line.push([side * x, v]); return line; };
 const RUNNING = { fuse: 1.25, ripple: .05, blast: 2, shove: 0 } as const;
 field('Do not stop', 'run', 46.5, 63, 6 * CLIMB, at => ({ ...run(at, 63, [...posts(-1, 22.75), ...posts(1, 36.75), ...posts(-1, 50.75)]), rules: RUNNING }));
 // ---- 8. THE LONG FIELD: read each row; find the right box; run.

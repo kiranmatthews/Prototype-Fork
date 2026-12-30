@@ -480,7 +480,7 @@ fuse, and takes along what its blast reaches.
 | Field | Meaning (default) |
 | --- | --- |
 | `fuse` | Seconds from the click to the blast, 0.2–8 (0.9) |
-| `stride` | So many metres on from the click over the same lit ground and it goes off at once, 0–40 (0: only time counts) |
+| `stride` | So many metres on from the click over the same lit ground, on foot or through the air, and it goes off at once, 0–40 (0: only time counts) |
 | `land` | Seconds left to whoever comes down on it from a jump, 0–8 (as for a step) |
 | `ripple` | Seconds a charge takes to answer a blast that reaches it, 0–2 (0.1): the pace of a chain |
 | `blast`, `shove` | Radius of one blast, 0.5–7 (1.7), and how far beyond it a body is thrown over unhurt, 0–4 (1.6). TNT under a plate kills whoever is on the plate and nobody beside it; there `blast` is only what it takes along |

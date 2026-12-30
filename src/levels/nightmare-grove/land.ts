@@ -88,7 +88,7 @@ export function landAt(x: number, s: number): number {
   // The river. (What is seen of it is its own water: this is its bed.)
   const over = smooth((s - RIVER_FROM) / 10) * smooth((RIVER_TO - s) / 14); to(RIVER - 2, over * smooth((out - .3) / .12));
   // The far embankment falls away in grass on both sides; at its foot lies the open ground.
-  const far = smooth((s - RIVER_TO + 10) / 12); if (far > 0) { const low = PADDIES + .5 * noise(x * .07, s * .07) * smooth((s - FOOT + 6) / 8); to(s > FOOT + 2 ? low + .7 * smooth(out / 3) : Math.max(low, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over)); }
+  const far = smooth((s - RIVER_TO + 10) / 12); if (far > 0) { const low = PADDIES + .5 * noise(x * .07, s * .07) * smooth((s - FOOT + 6) / 8); to(s > FOOT + 2 ? (low + .7 * smooth(out / 3)) * smooth(out / 2.2) : Math.max(low, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over)); }
   return y;
 }
 /** How the ground lies at a place, for what is set into it: degrees about X and about Z. */

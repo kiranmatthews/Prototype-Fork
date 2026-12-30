@@ -17,11 +17,11 @@ The yellow cross that shows where a jump will end is a soft pool of light in thi
 
 1. **Round logs are safe.** They lie across the lane where the mines begin and where they end, a pair of torches beside each. The rafts are round logs too.
 2. **Between them everything is mined**, unless the paper has boots on it.
-3. **A click lights the whole patch of wrong ground from below**, and it rattles. All that does so is about to go up, and nothing else is: a hand's breadth beside it he is safe. In the clue fields he has 1.8 seconds to step off it. Running on over it for more than 5.5 m, or coming down on it from a jump, sets it off at once. (Among the rafts a hop that falls short costs him nothing but the way back up.)
+3. **A click lights the whole patch of wrong ground from below**, and it rattles. All that does so is about to go up, and nothing else is: a hand's breadth beside it he is safe. In the clue fields he has 1.8 seconds to step off it. More than 7 m on over it, on foot or through the air, sets it off at once, and so does coming down on it from a jump. (Bundles that lie singly, in the first field, are better run away from than turned back over.) (Among the rafts a hop that falls short costs him nothing but the way back up.)
 4. **Green is Nitro.** It kills at a touch, it always glows, and it never lies under a clue.
 5. **A black crater is spent.** Right ground gives a little under his foot and knocks like bamboo. The cover that killed him last time lies there burnt.
 
-A slip is forgiven: at a full run he has about half a second to notice and turn round. Ignoring the paper is not. Every straight line over a clue field has more wrong ground on it in one piece than the longest double jump, down the seams between the covers and along the edge too. The earth is too soft for wheels as far as the bridge, so the board does not help either; the hill after it is there to be ridden.
+A slip is forgiven: at a full run he has more than half a second to notice and turn round. Ignoring the paper is not. Every straight line over a clue field has more wrong ground on it in one piece than two jumps go (10.4 m with the button held), down the seams between the covers and along the edge too. Two ways past the paper are left open on purpose: a slide, two held jumps and a spin go 15 m for whoever has them in his fingers; and whoever sets wrong ground off, steps back and waits can walk over the craters. That takes as long as reading, and nobody is ever stuck. The earth is too soft for wheels as far as the bridge, so the board does not help either; the hill after it is there to be ridden.
 
 ## The covers
 
@@ -44,7 +44,7 @@ A slip is forgiven: at a full run he has about half a second to notice and turn 
 | 256 | 4. The right cover. A key: the tray, wherever it lies. | The plantation. |
 | 303 | Rest, and the bonus round. Nothing here is mined. | A pagoda, whole, its lamps lit. |
 | 341 | 5. Trust the map. Five by eighteen slabs, all alike, and four things standing on them. | The drying yard of a planter's villa. |
-| 416 | 6. The rafts. A dry way over mined water. | A flooded paddy. |
+| 416 | 6. The rafts. A dry way over mined water, and the easy one: a hop that falls short is forgiven. | A flooded paddy. |
 | 498 | **The lost load.** A pallet of ordinary TNT under a net, no higher than his chest. The crystal hangs over it. Standing on it lights it, and then there are six seconds to be somewhere else. | A torn parachute in the trees. |
 | 522 | 7. Do not stop. Every row clicks; what goes off is behind him for as long as he runs. | The dyke road. |
 | 627 | 8. Read each row. A list: which cover is right in each. | A market street. |
@@ -93,7 +93,7 @@ No picture and no model file is loaded for the level's own scenery. The fires ar
 ```sh
 node tools/test-minefields.mjs             # the rules on small fixtures, both kinds of minefield
 node tools/test-nightmare-grove.mjs        # the level, played: who reads gets across, who does not is blown up
-node tools/test-nightmare-grove.mjs 4 5    # only those fields (11: the lost load, the dig, the way out; 12: what the lens sees of the clues)
+node tools/test-nightmare-grove.mjs 4 5    # only those fields (11: the lost load and the dig; 12: what the lens sees of the clues; 13: the landing ground)
 node tools/test-grove-bonus-entrance.mjs
 node tools/test-nightmare-grove-browser.mjs http://127.0.0.1:5259    # how dark it is, and that one clue is lit
 ```

@@ -248,6 +248,18 @@ export class BuriedCharges {
     });
     if (red) this.tread(red, pos, landed);
     else if (grounded) this.treading = false; // (in the air he may yet come down on it again)
+    else if (this.treading) this.leap(pos);
+  }
+  /** He has jumped off ground that has clicked, and is in the air over it. Back or aside that is as good as a step; but so far on
+   * over it, it goes under him as it would under his feet. */
+  private leap(pos: THREE.Vector3): void {
+    this.near(pos.z, 7, charge => {
+      const { stride } = charge.rules, [left, right, ahead, behind] = charge.live, x = pos.x - charge.pos.x, z = pos.z - charge.pos.z;
+      if (this.touched || charge.state !== 'lit' || !charge.data.plate || charge.nitro || !stride || Math.hypot(pos.x - this.trod.x, pos.z - this.trod.z) < stride || pos.y < charge.pos.y || pos.y > charge.pos.y + 12) return;
+      if (x < -left || x > right || z < -ahead || z > behind) return;
+      for (const other of this.burning) if (other === charge || other.state === 'lit' && other.field === charge.field && other.data.patch !== undefined && other.data.patch === charge.data.patch) other.t = 0;
+      this.touched = charge;
+    });
   }
 
   update(dt: number, explosions: Explosion[], eruption?: (charge: Charge) => void): void {
