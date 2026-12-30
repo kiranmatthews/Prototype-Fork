@@ -4,6 +4,16 @@ import { KITE_ATTACHMENT_SITES, kiteCanopyPoint, loadKiteArt } from './kiteArt';
 import { KiteFlight, KITE_FLIGHT } from './kiteFlight';
 import type { WorldSolids } from './worldSolids';
 
+/** Where a fight flies the canopy, for the picture alone (world space). See `EncounterKite.sail`. */
+export interface KiteSail {
+  at: THREE.Vector3; turn: THREE.Quaternion; scale: number;
+  /** False when there is no canopy on the lines, and something else is. */
+  shown: boolean;
+  /** What the four lines run to, in the order they are strung (left and right steering, left and right load); null: the canopy's own mounts. */
+  ends: readonly THREE.Vector3[] | null;
+  /** How many times their own thickness the lines are drawn: a fight is watched from further off than a street. At 0 they are not (the lens is among them). */
+  line: number;
+}
 type Arm = {root: THREE.Object3D; mid: THREE.Object3D; end: THREE.Object3D; grip?: THREE.Object3D};
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -48,6 +58,7 @@ export class KiteTowVisual {
   private readonly barFrom = new THREE.Vector3();
   /** Seconds a kite that flew off still needs to be back at its mooring. */
   private returning = 0;
+  private strung: KiteSail | null = null; private thick = 1;
 
   /** Destination loading waits for both parts before revealing Beach Street. */
   prepare(): Promise<void> {
@@ -178,7 +189,7 @@ export class KiteTowVisual {
     this.root.updateMatrixWorld(true);
   }
 
-  pose(pos: THREE.Vector3, time: number, steer: number, lift: number, wind: number, left: Arm | null, right: Arm | null, aspect = 1.6, hang = 0, barHand = 0, head?: THREE.Object3D, dt = 1/60, solids?: WorldSolids, route?: {yaw: number; aloft: number; canopy?: readonly [number, number]}): void {
+  pose(pos: THREE.Vector3, time: number, steer: number, lift: number, wind: number, left: Arm | null, right: Arm | null, aspect = 1.6, hang = 0, barHand = 0, head?: THREE.Object3D, dt = 1/60, solids?: WorldSolids, route?: {yaw: number; aloft: number; canopy?: readonly [number, number]; sail?: KiteSail | null}): void {
     this.root.position.copy(pos);
     this.yaw = route?.yaw ?? 0;
     this.root.rotation.set(0, this.yaw, 0);
@@ -187,6 +198,7 @@ export class KiteTowVisual {
     else this.flight.step(pos,time,steer,lift,wind,aspect,dt,solids);
     this.sail.position.copy(this.flight.position);
     this.sail.rotation.copy(this.flight.rotation);
+    this.fly(pos, route?.sail ?? null);
     // Shoulder-relative bar placement works for the editable character's size.
     const arms = [left, right];
     this.bar.position.set(0, 1.3, -.55);
@@ -264,10 +276,42 @@ export class KiteTowVisual {
     this.stringLines(this.root.position);
   }
 
+  /** How far the bar is from what its lines run to, in the middle of them. */
+  reach(at: THREE.Vector3): number { return this.b.copy(at).sub(this.middle()).length(); }
+  /** Let go of, with something at the other end that has stayed: it hangs from that as far down as its lines are long, and swings till it has done.
+   * Where it is, how it is turned and how it moves (world) are carried on. */
+  dangle(at: THREE.Vector3, turn: THREE.Quaternion, v: THREE.Vector3, long: number, dt: number): void {
+    v.y -= 22 * dt; v.multiplyScalar(Math.exp(-1.1 * dt)); at.addScaledVector(v, dt);
+    const from = this.middle(), out = this.delta.copy(at).sub(from), far = out.length() || 1; out.divideScalar(far);
+    if (far > long) { at.copy(from).addScaledVector(out, long); v.addScaledVector(out, -Math.max(0, v.dot(out))); }
+    turn.slerp(this.hung.setFromUnitVectors(this.b.copy(UP).applyQuaternion(turn), out.negate()).multiply(turn), 1 - Math.exp(-14 * dt));
+    this.placeBar(at, turn);
+  }
+  private readonly hung = new THREE.Quaternion();
+  private middle(): THREE.Vector3 {
+    const ends = this.strung?.ends; this.a.set(0, 0, 0);
+    if (ends) for (const end of ends) this.a.addScaledVector(end, 1 / ends.length); else this.sail.getWorldPosition(this.a);
+    return this.a;
+  }
+
+  /** Under a fight's own kite the canopy is where the fight has it, and at its size; let go of, it is the course's again. */
+  private fly(pos: THREE.Vector3, sail: KiteSail | null): void {
+    if (!sail && !this.strung) return;
+    const line = sail?.line ?? 1;
+    if (line !== this.thick) { this.thick = line; for (const mesh of this.lines) mesh.scale.set(.010 * Math.max(line, .1), mesh.scale.y, .010 * Math.max(line, .1)); for (const mesh of [...this.lines, ...this.leaders]) mesh.visible = line > 0; }
+    this.strung = sail; this.sail.visible = sail?.shown ?? true; this.sail.scale.setScalar(sail?.scale ?? KITE_FLIGHT.canopyScale);
+    if (!sail) return;
+    this.sail.position.copy(sail.at).sub(pos).applyAxisAngle(UP, -this.yaw);
+    this.sail.quaternion.setFromAxisAngle(UP, -this.yaw).multiply(sail.turn);
+  }
+
   private stringLines(pos: THREE.Vector3): void {
+    const ends = this.strung?.ends;
     for (let i = 0; i < this.lines.length; i++) {
       this.a.copy(this.origins[i]); this.bar.localToWorld(this.a); this.a.sub(pos).applyAxisAngle(UP, -this.yaw);
-      this.b.copy(this.endpoints[i]); this.sail.localToWorld(this.b); this.b.sub(pos).applyAxisAngle(UP, -this.yaw);
+      if (ends) this.b.copy(ends[i]);
+      else { this.b.copy(this.endpoints[i]); this.sail.localToWorld(this.b); }
+      this.b.sub(pos).applyAxisAngle(UP, -this.yaw);
       const line = this.lines[i]; line.position.copy(this.a).add(this.b).multiplyScalar(.5);
       this.delta.copy(this.b).sub(this.a); line.scale.y = this.delta.length();
       line.quaternion.setFromUnitVectors(UP, this.delta.normalize());

@@ -16,7 +16,7 @@ export function shelf(d, name, a, b, y, w, u = 0, color = sand, approach = []) {
   });
   const pts = [...side(-1), ...side(1).reverse()];
   for (const [x,s] of approach) pts.push([x-u,mid-s]);
-  d.put('platform',name,d.point(mid,u,y-h/2),{s:[w,h,b-a],pts,color,tex:'solid'});
+  const floor=d.put('platform',name,d.point(mid,u,y-h/2),{s:[w,h,b-a],pts,color,tex:'solid'});
   const strata = new Body(name + ' · wave cut');
   // Split the skirts along the route so the faces do not chord across
   // a bend. Nothing extends onto the playable surface.
@@ -35,6 +35,7 @@ export function shelf(d, name, a, b, y, w, u = 0, color = sand, approach = []) {
     }
   }
   d.body(strata,{doubleSided:true});
+  return floor;
 }
 
 // Fallen spar, banded at both ends and wedged in the cliff. Let the

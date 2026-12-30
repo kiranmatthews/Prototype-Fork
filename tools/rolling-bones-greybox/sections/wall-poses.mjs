@@ -1,0 +1,18 @@
+// Poses of his that only the wall and the bell tower use. Points in metres: [the way he faces, to his right, up over his soles]. See ../poses.mjs.
+export const W = {
+  // The arm is through, the stone is gone. In profile, so that a black outline says it.
+  Threw: { points: true, pelvis: [2, 0, 40], chest: [14, 0, 58], neck: [22, 0, 70], head: [31, 0, 79], shoulderR: [21, 11, 66], elbowR: [37, 13, 76], wristR: [52, 8, 90], shoulderL: [17, -13, 64], elbowL: [0, -19, 62], wristL: [-15, -21, 74], kneeR: [-12, 6, 20], ankleR: [-32, 7, 9], kneeL: [21, -7, 23], ankleL: [15, -7, 3], face: [-8, 24, 0], jaw: 20, gripR: .05, gripL: .1 },
+  // Long steps, right foot and left foot forward; the face a little towards us, the mouth open.
+  StepR: { points: true, pelvis: [0, 0, 44], chest: [6, 0, 66], neck: [10, 0, 80], head: [17, 0, 91], shoulderR: [8, 13, 76], elbowR: [-8, 21, 64], wristR: [-22, 18, 50], shoulderL: [11, -13, 76], elbowL: [25, -19, 64], wristL: [40, -15, 72], kneeR: [21, 6, 25], ankleR: [31, 6, 5], kneeL: [-9, -6, 21], ankleL: [-32, -6, 12], face: [4, 30, 0], jaw: 22, gripR: .3, gripL: .15 },
+  StepL: { points: true, pelvis: [0, 0, 47], chest: [5, 0, 70], neck: [8, 0, 84], head: [15, 0, 95], shoulderR: [9, 13, 80], elbowR: [22, 20, 67], wristR: [36, 17, 76], shoulderL: [6, -13, 80], elbowL: [-9, -20, 67], wristL: [-24, -17, 54], kneeL: [19, -6, 36], ankleL: [22, -6, 10], kneeR: [-4, 6, 24], ankleR: [-20, 6, 5], face: [2, 34, 0], jaw: 18, gripR: .1, gripL: .3 },
+  // Ahead of the rider, reaching out for what lies ahead, one arm stretched along the wall.
+  Ahead: { points: true, pelvis: [0, 0, 43], chest: [9, 0, 64], neck: [15, 0, 77], head: [23, 0, 87], shoulderR: [12, 13, 73], elbowR: [-3, 23, 62], wristR: [-19, 20, 56], shoulderL: [16, -13, 73], elbowL: [36, -17, 74], wristL: [54, -13, 83], kneeR: [21, 7, 27], ankleR: [33, 7, 5], kneeL: [-10, -6, 20], ankleL: [-34, -6, 13], face: [0, 40, 0], jaw: 26, gripR: .3, gripL: 0 },
+  // The arm is up, the hand is open.
+  Slap: { points: true, pelvis: [2, 0, 45], chest: [-1, 0, 68], neck: [0, 0, 82], head: [8, 0, 92], shoulderL: [-5, -13, 80], elbowL: [-25, -14, 91], wristL: [-34, -13, 109], shoulderR: [1, 13, 76], elbowR: [14, 20, 62], wristR: [30, 16, 66], kneeR: [15, 7, 27], ankleR: [21, 8, 4], kneeL: [-6, -7, 24], ankleL: [-22, -8, 6], face: [10, -30, 0], jaw: 26, gripL: -.12, gripR: .1, palmL: [.55, -.8, .1] },
+  // He leans on the wall with the hand that lies on it, and looks along it at the one who comes.
+  Cheek: { points: true, pelvis: [-8, 4, 40], chest: [10, 0, 54], neck: [22, -2, 62], head: [29, 0, 69], shoulderR: [16, 12, 64], elbowR: [2, 24, 52], wristR: [14, 27, 38], shoulderL: [19, -15, 57], elbowL: [27, -8, 62], wristL: [31, -12, 46], kneeR: [3, 10, 24], ankleR: [-4, 10, 3], kneeL: [-2, -8, 21], ankleL: [-14, -8, 3], face: [14, -44, 12], jaw: 14 },
+  // On one leg, the hurt hand hugged, howling at the sky.
+  Howl: { points: true, pelvis: [2, 0, 48], chest: [-3, 0, 70], neck: [-7, 0, 84], head: [-12, 0, 95], shoulderR: [-3, 13, 80], elbowR: [15, 17, 70], wristR: [24, 5, 82], shoulderL: [-3, -13, 80], elbowL: [19, -15, 74], wristL: [25, -4, 91], kneeR: [3, 6, 26], ankleR: [-2, 6, 3], kneeL: [25, -8, 56], ankleL: [17, -9, 30], footL: [.75, 0, -.65], face: [-40, -8, 0], jaw: 27, gripR: .8, gripL: -.1, palmL: [.2, -1, 0] },
+  // Over the edge of an open tower, looking down into it, the hurt hand at his mouth, the other on the rim.
+  Rim: { points: true, pelvis: [-24, 0, 30], chest: [-10, 0, 48], neck: [0, 0, 60], head: [10, 0, 66], shoulderR: [-4, 13, 57], elbowR: [2, 25, 62], wristR: [9, 21, 55], shoulderL: [-4, -13, 57], elbowL: [4, -24, 45], wristL: [12, -18, 57], face: [38, 0, -8], jaw: 12, gripR: .55, gripL: .5 },
+};

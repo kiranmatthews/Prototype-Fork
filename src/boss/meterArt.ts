@@ -9,7 +9,7 @@ const pulse = (t: number, start: number, end: number) => t <= start || t >= end 
 const TAU = Math.PI * 2;
 
 /** Start the first bevel just behind the cheek. */
-const portraitSpans = { luke: 109, petra: 107, utu: 120 };
+const portraitSpans = { luke: 109, petra: 107, hank: 112, utu: 120 };
 export const portraitWidth = (meter: BossMeter) => portraitSpans[meter.plate.cast.id];
 
 function surface(w: number, h: number): Pen {
@@ -60,9 +60,11 @@ function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
   const { plate, time, tired, changed, lastHit } = meter, art = plate.portraits;
   if (!art?.naturalWidth) return;
   const { id } = plate.cast, cel = meter.portrait(motion);
-  const out = meter.health <= 0, age = motion ? time - lastHit : Infinity;
+  const out = meter.down, age = motion ? time - lastHit : Infinity;
   const t = motion ? meter.breath : 0;
-  const settle = ease((age - .28) / .34);
+  // Hank is thrown before he is out. His last drawing starts the clock again.
+  const since = id === 'hank' && motion ? time - changed : age;
+  const settle = ease((since - .28) / .34);
   const breathe = Math.sin(t) * (out ? 1 - settle : 1);
   // Crunch on contact, spring clear, compress for the change of drawing, then settle.
   const crush = .145 * pulse(age, -.03, .11) - .105 * pulse(age, .11, .23) + .11 * pulse(age, .23, .38)
@@ -71,7 +73,7 @@ function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
   const idle = .035 * Math.sin(t * .51) - (tired || out ? .055 : 0);
   const tilt = out ? idle + (.16 - idle) * settle : idle;
   const jab = -.15 * pulse(age, -.01, .19) + .08 * pulse(age, .19, .42);
-  const size = id === 'utu' ? 133 : id === 'luke' ? 130 : 124;
+  const size = id === 'utu' ? 133 : id === 'luke' || id === 'hank' ? 130 : 124;
   // Keep all three cuts on Luke's last panel visible. Petra loses width
   // as the locks disappear, so her final pose leans back into the bevel.
   const finale = out ? 1 - settle : meter.health <= 1 ? (motion ? ease((time - changed) / .26) : 1) : 0;
@@ -79,10 +81,14 @@ function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
   const y = 65;
   const change = motion && changed > lastHit ? pulse(time - changed, 0, .38) : 0;
   const swell = 1 + .065 * pop + .075 * change;
+  // He laughs with his whole head, and flaps like washing.
+  const antic = motion ? meter.antic : null;
+  const hop = antic === 'laugh' ? Math.abs(Math.sin(time * 10.5)) : 0;
+  const flap = antic === 'flutter' ? .055 * Math.sin(time * 8.3) + .03 * Math.sin(time * 19.1) : 0;
   c.save();
-  c.translate(x - 3 * pop, y + 2.2 * breathe - 4 * pop + (out ? 5 * settle : 0));
-  c.rotate(tilt + jab);
-  c.scale(swell * (1 + crush - .011 * breathe), swell * (1 - crush + .02 * breathe));
+  c.translate(x - 3 * pop + 40 * flap, y + 2.2 * breathe - 4 * pop - 3.6 * hop + (out ? 5 * settle : 0));
+  c.rotate(tilt + jab + flap - .035 * hop);
+  c.scale(swell * (1 + crush - .011 * breathe - .02 * hop + .3 * flap), swell * (1 - crush + .02 * breathe + .034 * hop - .3 * flap));
   c.save();
   const pixel = c.getTransform().a;
   c.shadowColor = '#12081bba'; c.shadowBlur = 3 * pixel; c.shadowOffsetY = 3 * pixel;
@@ -95,10 +101,11 @@ function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
   c.restore();
   if (id !== 'utu' && cel === 0 && shine && age > .8) {
     const p = (time + .42) % 6.7;
-    glint(c, id === 'luke' ? 13 : -12, id === 'luke' ? -26 : -1, 6 * shine * pulse(p, 1.64, 2.04), p * 2.1);
+    // (off Hank's grin, at the end of it that is up)
+    glint(c, id === 'luke' ? 13 : id === 'hank' ? 33 : -12, id === 'luke' ? -26 : id === 'hank' ? 8 : -1, 6 * shine * pulse(p, 1.64, 2.04), p * 2.1);
   }
   c.restore();
-  if (out) stars(c, x, y, size, age);
+  if (out) stars(c, x, y, size, since);
 }
 
 /** Five adjacent panels cut from the complete painting, seam centre to seam centre. */

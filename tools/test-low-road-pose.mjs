@@ -3,6 +3,7 @@
 // usage: node tools/test-low-road-pose.mjs [--trace]
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { MeshBVH, StaticGeometryGenerator } from 'three-mesh-bvh';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 const trace = process.argv.includes('--trace'), note = (...a) => { if (trace) console.log(...a); };
@@ -10,6 +11,49 @@ const bundle = await build({ entryPoints: [new URL('../src/levels/low-road-coast
 const source = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const data = Object.values(source).find(v => v?.v === 1 && v.spawn);
 const deg = a => a * 180 / Math.PI, fixed = (v, n = 3) => +v.toFixed(n);
+
+// A wrist can be outside the shirt with a thumb or the whole forearm inside.
+// Bake the visible surfaces after skinning. The shoulder socket itself belongs in the torso.
+function poseClearance(THREE, p) {
+  const parts = [], identity = new THREE.Matrix4();
+  p.riderG.traverseVisible(o => { if (o.isMesh) parts.push(o); });
+  p.boardG.traverse(o => { if (o.isMesh) parts.push(o); });
+  const surface = match => {
+    const meshes = parts.filter(m => match.test(m.name));
+    assert.ok(meshes.length, `Missing rider geometry for ${match}`);
+    const bake = new StaticGeometryGenerator(meshes);
+    bake.attributes = ['position'];
+    bake.useGroups = false;
+    const geometry = bake.generate();
+    geometry.boundsTree = new MeshBVH(geometry, { indirect: true });
+    return () => {
+      for (const m of meshes) m.skeleton?.update();
+      bake.generate(geometry);
+      geometry.boundsTree.refit();
+      geometry.boundsTree.getBoundingBox(geometry.boundingBox ??= new THREE.Box3());
+      return geometry;
+    };
+  };
+  const body = surface(/^meshy-(torso|head)-surface$/);
+  const shorts = surface(/^meshy-shorts-surface$/);
+  const legs = surface(/^stretch-bone-.*-lower-leg-/);
+  const shoes = surface(/^(sole|shoe)-(left|right)$/);
+  const deck = surface(/^Deck_ContinuousRoundedKick$/);
+  const arms = ['left', 'right'].map(side => surface(new RegExp(`^(glove-.*|stretch-bone-((shaft|distal-knob)-upper-arm|.*-lower-arm))-${side}$`)));
+  return where => {
+    p.group.updateMatrixWorld(true);
+    const meshes = { body: body(), shorts: shorts(), legs: legs(), shoes: shoes(), deck: deck(), left: arms[0](), right: arms[1]() };
+    const separate = (part, others) => {
+      for (const other of others)
+        assert.ok(!meshes[part].boundsTree.intersectsGeometry(meshes[other], identity), `${part} through ${other} in ${where}`);
+    };
+    for (const arm of ['left', 'right']) separate(arm, ['body', 'shorts', 'legs', 'shoes', 'deck']);
+    separate('left', ['right']);
+    separate('legs', ['body', 'deck']);
+    separate('shoes', ['body', 'shorts']);
+    separate('shorts', ['deck']);
+  };
+}
 
 await withSkateRuntime(async ({ THREE, server, scene, Level, level, player: p, CONST, step }) => {
   const { skateShoeLift } = await server.ssrLoadModule('/src/skateAnimation.ts');
@@ -33,9 +77,16 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level, player: p, C
   /** The farthest any joint goes in one step, seen from his wheels, and the most it goes beyond the step before:
    * a throw is quick, a pop is sudden. */
   const strides = (where = body) => {
-    let last = where(), before = null, t = 0; const most = { far: 0, sudden: 0, joint: '', t: 0 };
+    let last = where(), before = null, palms = null, t = 0; const most = { far: 0, sudden: 0, joint: '', t: 0 };
     return { most, look() {
       const now = where(), step = now.map((v, i) => v.map((x, k) => x - last[i][k])); t += dt;
+      // A straightening elbow can flip a glove in place, invisible to the stride check.
+      const next = p.roadPose?.active ? ['wristLeft', 'wristRight'].map(id => turnOf(joint(id)).normalize()) : null;
+      if (palms && next) next.forEach((q, i) => {
+        const turn = deg(q.angleTo(palms[i]));
+        assert.ok(turn < 32, `Glove rotated ${turn} degrees in a frame at ${fixed(t)} s`);
+      });
+      palms = next;
       step.forEach((v, i) => {
         const d = Math.hypot(...v), more = before ? Math.hypot(...v.map((x, k) => x - before[i][k])) : 0;
         most.far = Math.max(most.far, fixed(d));
@@ -82,6 +133,26 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level, player: p, C
     const { f, r } = frame(), nose = V(0, 0, 1).applyQuaternion(turnOf(p.boardG));
     return deg(Math.atan2(nose.dot(r), nose.dot(f)));
   };
+
+  // Both lead feet, both gloves. Check the whole path from the small of the back
+  // to the road and back again, including the instant the thumb clears the ribs.
+  const clear = poseClearance(THREE, p);
+  for (const foot of [1, -1]) {
+    place(170, 0, 22); p.stance *= foot;
+    ride(.9, { moveY: .5 });
+    clear('half tuck');
+    ride(.1, { moveY: -1 }, () => clear('braking out of a half tuck'));
+  }
+  for (const foot of [1, -1]) for (const side of [1, -1]) {
+    place(170, -side * 1.6, 24); p.stance *= foot;
+    for (const [phase, seconds, keys] of [['tuck', .6, { moveY: 1 }], ['slide', 1, { moveX: .5 * side, grabHeld: true }], ['recovery', .65, { moveY: 1 }]]) {
+      ride(seconds, keys, t => {
+        const frame = Math.round(t / dt) + 1;
+        if (frame % 6 === 0 || frame === 4) clear(`${phase}, foot ${foot}, side ${side}, frame ${frame}`);
+        if (p.roadPose.glove.down > .5) assert.ok(Math.abs(contacts().glove) < .07, `Glove trail off the road in ${phase} at frame ${frame}`);
+      });
+    }
+  }
 
   // UP, then THE TUCK. At 16 m/s too, where a stick held forward could be taken for a push, with one foot on the road.
   for (const speed of [16, 25]) {

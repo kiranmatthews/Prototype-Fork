@@ -1,0 +1,135 @@
+// Nightmare Grove, played: the sheets tell the truth, who reads them gets across, who does not is blown up, and one wrong step is
+// forgiven. Real Level and Player, stick and jump only. (The rule of the charges by itself: test-minefields.mjs.)
+//   node tools/test-nightmare-grove.mjs            everything (about a minute and a half)
+//   node tools/test-nightmare-grove.mjs 4 5        only these fields (11: the Big One, the dig and the way out)
+import assert from 'node:assert/strict';
+import { normalizeGameInput, withBlockworksRuntime } from './blockworks-runner.mjs';
+
+const wanted = process.argv.slice(2).map(Number).filter(Number.isFinite), asked = id => !wanted.length || wanted.includes(id);
+
+await withBlockworksRuntime(async r => {
+  const { p, l, THREE, sourceModule: m } = r, { FIELDS, CORD_CRATES, BELT_TNT } = await r.server.ssrLoadModule('/src/levels/nightmare-grove/fields.ts');
+  const { normalizeCustomLevelData } = await r.server.ssrLoadModule('/src/level.ts'), { BIG_ONE } = await r.server.ssrLoadModule('/src/nightmareGrove/landmarks.ts');
+  const data = m.JUNGLE_MINEFIELD_LEVEL, buried = l.minefields.buried, near = (x, s) => Math.hypot(p.pos.x - x, p.pos.z + s), dead = () => p.state === 'dead' || p.state === 'gameover';
+  const idle = { moveX: 0, moveY: 0 }; let last = {};
+  // (the runner's own step keeps a full trace; these runs are long and need none)
+  const step = sample => { const input = normalizeGameInput(sample, last); last = { ...input }; p.beginFixedStep(); p.step(1 / 60, input, l); l.update(1 / 60); p.flushLevelCrateRewards(l); p.commitRenderStep(l); };
+  const start = (x, s, y = m.floorAt(s)) => { p.endlessDeaths = true; p.respawn(l, true, false, { position: new THREE.Vector3(x, y + .1, -s), heading: new THREE.Vector3(0, 0, -1) }); for (let i = 0; i < 12; i++) step(idle); };
+  const toward = (x, s, pace = 1) => { const dx = x - p.pos.x, dz = -s - p.pos.z, n = Math.hypot(dx, dz) || 1; return { moveX: dx / n * pace, moveY: -dz / n * pace }; };
+  /** Runs to a point (stops there if `stay`); false if he dies or does not get there. */
+  const go = (x, s, { stay = false, max = 900 } = {}) => { for (let i = 0; i < max; i++) { if (dead()) return false; const d = near(x, s); if (d < (stay ? .25 : .45)) return true; step(toward(x, s, stay ? Math.min(1, Math.max(.3, d / 2.2)) : 1)); } return false; };
+  const hop = (x, s, hold = 3) => { for (let i = 0; i < hold; i++) step({ ...toward(x, s), jumpHeld: true }); for (let i = 0; i < 200; i++) { step(near(x, s) > .3 ? toward(x, s, Math.min(1, near(x, s) / .5)) : idle); if (i > 4 && p.grounded || dead()) break; } return !dead() && near(x, s) < 1; };
+  const wrong = id => buried.list.filter(c => c.field === id && c.stepped && !c.dud);
+
+  // ---- the level as data
+  assert.ok(normalizeCustomLevelData(structuredClone(data))); assert.equal(FIELDS.length, 10); assert.equal(data.name, 'Nightmare Grove');
+  assert.equal(data.components.filter(c => c.t === 'gate').length, 1); assert.equal(data.components.filter(c => c.t === 'crystal').length, 1); assert.equal(data.components.filter(c => c.t === 'bonusplatform').length, 1);
+  // Made in code: no picture and no model file is asked for by any of its own scenery, and every flame is one of the Fire Lab's.
+  assert.ok(data.components.every(c => c.t !== 'decor' || c.dkind.startsWith('grove') && !c.dkind.startsWith('groveclue') && c.dkind !== 'grovecamp')); assert.ok(data.components.filter(c => c.t === 'torch').every(c => c.fire));
+  // Each field shows its own sheet: on the ground before it and on the bank behind it.
+  FIELDS.forEach((f, i) => { const at = data.components.filter(c => c.dkind === 'groveprint' && c.vr === i).map(c => -c.p[2]); assert.ok(at.some(s => s > f.sheet && s < f.from), `${f.name}: sheet at the lip`); assert.ok(at.some(s => s > f.to && s < f.top), `${f.name}: sheet on the bank`); });
+  // Early on he sees what buried means: a whole box, one half in, tips, a heap; and the same of Nitro.
+  const early = data.minefields.flatMap(f => f.charges ?? []).filter(c => -c.p[2] < FIELDS[0].sheet); for (const nitro of [false, true]) for (const [low, high] of [[.4, .8], [.1, .39], [0, .01]]) assert.ok(early.some(c => (c.kind === 'nitro') === nitro && !c.plate && (c.show ?? 0) >= low && (c.show ?? 0) <= high), `buried ${nitro ? 'Nitro' : 'TNT'} shown ${low}-${high}`);
+  // The hall is of one width from the sheet to the top of the bank, and no two lifted views reach into one another.
+  for (const f of FIELDS) for (let s = f.sheet; s <= f.top; s += .5) assert.equal(m.halfAt(s).toFixed(3), m.halfAt(f.from + 1).toFixed(3), `${f.name}: the floor widens at ${s}`);
+  for (let i = 1; i < m.VIEWS.length; i++) assert.ok(m.VIEWS[i].from - 10 >= m.VIEWS[i - 1].to + 10, `views ${i} and ${i + 1} overlap`);
+  // They are skipped through in the order of the course.
+  for (let i = 1; i < l.checkpoints.length; i++) assert.ok(l.checkpoints[i].spawnPos.z < l.checkpoints[i - 1].spawnPos.z, `checkpoint ${i + 1} comes after the one before it`);
+  // From the first step to the last there is something in the ground on either hand that has not gone off.
+  { const lies = data.minefields.flatMap(f => f.charges ?? []).filter(c => c.wake === undefined && !c.deep && c.drawn !== false && (c.show ?? 0) > .2).map(c => -c.p[2]); for (let s = 20; s < m.NIGHTMARE - 14; s += 5) assert.ok(lies.some(at => at > s && at < s + 34), `nothing in the ground ahead of ${s}`); }
+  // Nobody comes back to life in reach of anything.
+  for (const cp of l.checkpoints) { const at = cp.spawnPos; for (const c of buried.list) if (!c.dud && !c.data.deep) assert.ok(Math.hypot(c.pos.x - at.x, c.pos.z - at.z) > (c.data.plate ? Math.hypot(...c.data.plate) / 2 : 0) + c.rules.blast + .5, `checkpoint at ${-at.z} and charge ${c.index}`); for (const c of l.crates) if (c.tnt || c.nitro) assert.ok(c.mesh.position.distanceTo(at) > 3.4, `checkpoint at ${-at.z} and a TNT box`); }
+
+  // ---- what is printed is what is buried
+  for (const f of FIELDS) {
+    const own = buried.list.filter(c => c.field === f.id), at = (x, v) => own.find(c => c.data.plate && Math.abs(c.pos.x - x) <= c.data.plate[0] / 2 + .09 && Math.abs(-c.pos.z - f.from - v) <= c.data.plate[1] / 2 + .09);
+    for (const b of f.plan.beds ?? []) { assert.equal(at(b.x, b.v).dud, b.right, `${f.name}: bed at ${b.x}, ${b.v}`); assert.equal(at(b.x, b.v).data.sign, b.sign); }
+    for (const c of f.plan.charges ?? []) assert.ok(own.some(q => q.nitro === c.nitro && Math.hypot(q.pos.x - c.x, -q.pos.z - f.from - c.v) < .01), `${f.name}: a charge on the sheet is in the ground`);
+    if (['weave', 'rows', 'moon', 'map', 'signs'].includes(f.glyph)) for (let i = 1; i < f.plan.route.length; i++) { // (the drawn way never leaves good ground)
+      const [ax, av] = f.plan.route[i - 1], [bx, bv] = f.plan.route[i];
+      for (let k = 0; k <= 40; k++) { const x = ax + (bx - ax) * k / 40, v = av + (bv - av) * k / 40; if (v < 0 || v > f.to - f.from) continue; const bed = at(x, v); if (bed) assert.ok(bed.dud, `${f.name}: the way crosses a wrong bed at ${x.toFixed(1)}, ${v.toFixed(1)}`); for (const c of own) if (!c.dud && !c.data.plate) assert.ok(Math.hypot(c.pos.x - x, -c.pos.z - f.from - v) > .9, `${f.name}: the way passes over a charge`); }
+    }
+  }
+  // Every straight line over a clue field has more wrong ground on it in one piece than the longest double jump (9.5 m): what a
+  // foot sets off is what counts, so the edges that are forgiven are not in it.
+  for (const f of FIELDS.filter(f => ['rows', 'moon', 'map', 'signs'].includes(f.glyph))) {
+    const own = buried.list.filter(c => c.field === f.id && !c.dud);
+    for (let x = -5.05; x <= 5.051; x += .05) {
+      const rows = own.filter(c => x >= c.pos.x - c.live[0] && x <= c.pos.x + c.live[1]).map(c => [-c.pos.z - c.live[3], -c.pos.z + c.live[2]]).sort((a, b) => a[0] - b[0]); let from = 0, to = -1, most = 0;
+      for (const [a, b] of rows) { if (a > to + .3) from = a; to = Math.max(to, b); most = Math.max(most, to - from); } assert.ok(most > 9.8, `${f.name}: only ${most.toFixed(1)} m of wrong ground on the line x ${x.toFixed(2)}`);
+    }
+  }
+  console.log('sheets and ground agree');
+
+  // ---- played
+  const RUN = { 7: [[0, 2], [2.2, 18], [2.6, 25], [-1.4, 32.5], [-2.6, 38.5], [1.6, 46], [2.6, 52.5], [0, 65]], 10: [[0, 2], [-1.8, 8], [-2, 14], [1.8, 20], [2, 26], [0, 33]] };
+  for (const f of FIELDS) {
+    if (!asked(f.id)) continue;
+    const S = v => f.from + v, begin = f.sheet - 1;
+    if (['weave', 'rows', 'moon', 'map', 'signs'].includes(f.glyph)) {
+      start(f.plan.route[0][0], begin); for (const [x, v] of f.plan.route) assert.ok(go(x, S(v)), `${f.name}: the way on the sheet leads across`); assert.deepEqual(wrong(f.id), [], `${f.name}: and nothing clicks on it`);
+    }
+    if (['rows', 'moon', 'map', 'signs'].includes(f.glyph)) {
+      for (const x of [-5.07, -4.5, -3.75, -3, -2.25, -1.75, -1, 0, 1, 1.75, 2.25, 3, 3.75, 4.5, 5.07]) { start(x, Math.abs(x) > 5 ? f.from - .4 : begin); /* (against the kerb: from beyond the brazier) */ let i = 0; for (; i < 700 && !dead() && -p.pos.z < f.to + 1; i++) step({ moveX: Math.max(-1, Math.min(1, (x - p.pos.x) * (Math.abs(x) > 5 ? 4 : 1.5))), moveY: 1 }); assert.ok(dead(), `${f.name}: running straight on at x ${x} must not get across`); }
+      // Right beside the red he is safe: what kills is what was red.
+      { const own = buried.list.filter(c => c.field === f.id && c.data.plate), good = own.find(c => c.dud && own.some(q => !q.dud && Math.abs(q.pos.z - c.pos.z) < .1 && Math.abs(Math.abs(q.pos.x - c.pos.x) - (q.data.plate[0] + c.data.plate[0]) / 2) < .3)), bad = own.find(q => !q.dud && Math.abs(q.pos.z - good.pos.z) < .1 && Math.abs(Math.abs(q.pos.x - good.pos.x) - (q.data.plate[0] + good.data.plate[0]) / 2) < .3);
+        const side = Math.sign(bad.pos.x - good.pos.x); start(good.pos.x + side * (good.data.plate[0] / 2 - .25), -good.pos.z); buried.light(bad, .2); for (let i = 0; i < 60; i++) step(idle); assert.equal(bad.state, 'spent'); assert.ok(!dead(), `${f.name}: a hand's breadth beside the red he lives`); }
+      // One step onto the first wrong bed beside the way, a third of a second to notice, and back.
+      const good = [f.plan.route[0][0], 5], own = buried.list.filter(c => c.field === f.id), here = own.filter(c => c.dud).sort((a, b) => Math.hypot(a.pos.x - good[0], -a.pos.z - S(good[1])) - Math.hypot(b.pos.x - good[0], -b.pos.z - S(good[1])))[0];
+      const slip = own.filter(c => !c.dud && Math.abs(c.pos.z - here.pos.z) < .1).sort((a, b) => Math.abs(a.pos.x - here.pos.x) - Math.abs(b.pos.x - here.pos.x))[0]; start(here.pos.x, -here.pos.z);
+      let clicked = -1; for (let i = 0; i < 240 && !dead(); i++) { if (clicked < 0 && wrong(f.id).length) clicked = i; step(clicked < 0 || i < clicked + 20 ? toward(slip.pos.x, -slip.pos.z) : near(here.pos.x, -here.pos.z) > .4 ? toward(here.pos.x, -here.pos.z) : idle); }
+      assert.ok(clicked >= 0 && !dead(), `${f.name}: one wrong step and back again is survived`); assert.ok(own.some(c => c.state === 'spent' && !c.dud));
+    }
+    if (f.glyph === 'light' || f.glyph === 'cord') {
+      for (let x = -5; x <= 5; x += .5) { start(x, f.from + (f.glyph === 'light' ? 3.6 : 3.4)); for (let i = 0; i < 240 && !dead() && -p.pos.z < f.to; i++) step({ moveX: Math.max(-1, Math.min(1, (x - p.pos.x) * 1.5)), moveY: 1 }); assert.ok(dead(), `${f.name}: nobody walks through standing Nitro at x ${x}`); }
+      const boxes = f.glyph === 'light' ? [{ x: 0, v: BELT_TNT, right: true }] : CORD_CRATES, green = () => buried.list.filter(c => c.field === f.id && c.nitro);
+      const pile = f.glyph === 'cord' ? l.crates.filter(c => !c.tnt && c.kind !== 'checkpoint' && c.mesh.position.z < -f.from && c.mesh.position.z > -f.to) : [];
+      for (const box of boxes) {
+        start(box.x, f.from - .4); const crate = l.crates.filter(c => c.tnt).sort((a, b) => Math.hypot(a.mesh.position.x - box.x, a.mesh.position.z + S(box.v)) - Math.hypot(b.mesh.position.x - box.x, b.mesh.position.z + S(box.v)))[0];
+        for (let i = 0; i < 2; i++) step({ ...toward(box.x, S(box.v)), jumpHeld: true }); for (let i = 0; i < 90 && crate.fuse === undefined; i++) step(toward(box.x, S(box.v), Math.min(1, near(box.x, S(box.v)) / .6)));
+        assert.notEqual(crate.fuse, undefined, 'a jump on the box lights it'); assert.ok(go(box.x * .4, f.from - 1) && go(0, f.sheet + 1.5) && go(0, f.sheet - 1.5, { stay: true })); for (let i = 0; i < 400; i++) step(idle);
+        assert.ok(!dead(), `${f.name}: before the sheet he is out of its reach`); assert.equal(green().every(c => c.state === 'spent'), box.right, `${f.name}: the box at x ${box.x} ${box.right ? 'clears' : 'does not clear'} the belt`); assert.equal(green().some(c => c.state === 'spent'), box.right); for (const c of pile) assert.equal(c.alive, box !== CORD_CRATES[0], `the boxes at the end of a cord answer to that cord alone (box at x ${box.x})`); if (f.glyph === 'cord') assert.equal(pile.length, 2);
+        // He may break his checkpoint box at any moment of it: he never comes back to a belt that nothing is left to clear.
+        if (box.right) {
+          const cp = [...l.checkpoints].sort((a, b) => Math.abs(a.spawnPos.z + f.sheet) - Math.abs(b.spawnPos.z + f.sheet))[0];
+          for (let after = 0; after < 360; after += 20) { l.reset(true); l.activeCheckpoint = null; start(0, f.sheet - 1.5); crate.fuse = undefined; l.lightFuse(crate); for (let i = 0; i < after; i++) step(idle); l.activateCheckpoint(cp, 0); for (let i = 0; i < 400; i++) step(idle); l.reset(false); assert.ok(crate.alive || green().every(c => c.state === 'spent'), `${f.name}: checkpoint taken ${(after / 60).toFixed(1)} s after the box was lit`); }
+          l.reset(true); start(0, f.sheet - 1.5); l.detonate(crate, true); for (let i = 0; i < 400; i++) step(idle);
+        }
+        if (box.right) assert.ok(go(1.8, f.from) && go(1.8, f.from + 4) && go(0, f.to + 1), `${f.name}: over the craters`);
+      }
+    }
+    if (f.glyph === 'logs') {
+      const [a, b, c] = f.plan.logs, walk = () => (start(a.x, f.from - 3), go(a.x, S(3)) && go(a.x, S(16)) && hop(b.x, S(17.5)) && go(b.x, S(31)) && hop(c.x, S(32.5)) && go(c.x, S(47)) && go(c.x, f.to + 1)); assert.ok(walk(), 'from trunk to trunk'); assert.deepEqual(wrong(f.id), []);
+      // The wood is a dry way all across its back: whatever goes up beside it, he is not on that ground.
+      for (const log of f.plan.logs) for (const off of [-1.35, -1, 0, 1, 1.35]) { start(log.x + off, S((log.from + log.to) / 2), f.floor + .75); for (let i = 0; i < 20; i++) step(idle); if (p.pos.y < f.floor + .4) continue; for (const c of buried.list) if (c.field === f.id && !c.dud) buried.light(c, .1); for (let i = 0; i < 60; i++) step(idle); assert.ok(!dead(), `on the trunk at ${log.x}, ${off} m off its middle, he lives`); }
+      // Whoever falls off has time to get back up.
+      start(a.x, S(8), f.floor + .7); for (let i = 0; i < 4; i++) step(idle); for (let i = 0; i < 60 && !wrong(f.id).length; i++) step({ moveX: 1, moveY: 0 }); assert.ok(wrong(f.id).length); for (let i = 0; i < 16; i++) step(idle); assert.ok(hop(a.x, S(8.6))); for (let i = 0; i < 150; i++) step(idle); assert.ok(!dead(), 'back up on the trunk in time');
+    }
+    if (RUN[f.id]) {
+      start(0, begin); for (const [x, v] of RUN[f.id]) assert.ok(go(x, S(v)), `${f.name}: who keeps running gets across`); assert.ok(wrong(f.id).length >= Math.floor((f.to - f.from) / 3.5) - 2, 'every row clicks under him');
+      start(0, begin); go(0, S(8)); for (let i = 0; i < 30; i++) step(idle); assert.ok(go(0, S(10.4)), `${f.name}: a moment of doubt is forgiven`);
+      start(0, begin); go(0, S(4.2)); for (let i = 0; i < 150 && !dead(); i++) step(idle); assert.ok(dead(), `${f.name}: who stops does not`);
+    }
+    console.log(`${f.id} ${f.name}: played`);
+  }
+
+  // ---- the Big One, the dig, the way out
+  if (asked(11)) {
+    const turn = m.BIG.yaw * Math.PI / 180, floor = m.floorAt(m.BIG.s), top = i => { const [x, y, z] = BIG_ONE.tops[i]; return [m.BIG.x + x * Math.cos(turn) + z * Math.sin(turn), m.BIG.s + x * Math.sin(turn) - z * Math.cos(turn), floor + y]; };
+    const [iron] = l.crates.filter(c => c.metal).map(c => c.mesh.position).sort((a, b) => a.y - b.y || b.z - a.z), high = l.crates.filter(c => c.metal).map(c => c.mesh.position).sort((a, b) => b.y - a.y)[0];
+    for (const way of [[8, 5, 2, 1, 0], [8, 7, 6, 3, 0]]) {
+      p.hasCrystal = false; start(iron.x, -iron.z - 3); assert.ok(hop(iron.x, -iron.z) && hop(high.x, -high.z), 'up the iron boxes'); for (const i of way) { const [x, s, y] = top(i); assert.ok(hop(x, s, i ? 3 : 12) && Math.abs(p.pos.y - y) < .4, `the end of stick ${i} bears him`); }
+      assert.equal(l.crystalPickup.collected, true, 'the crystal hangs over the last one'); assert.ok(buried.fuse(m.BIG_FIELD) > .8); assert.ok(go(4, m.BIG.s - 8)); assert.ok(buried.fuse(m.BIG_FIELD) > .2, 'he has time to get clear');
+      for (let i = 0; i < 420; i++) step(idle); assert.ok(!dead()); assert.equal(buried.gone(m.BIG_FIELD), true); assert.ok(!l.groundMeshes.some(g => g.name === 'The Big One · sticks'), 'and then there is nothing left to stand on'); l.reset(true); assert.ok(l.groundMeshes.some(g => g.name === 'The Big One · sticks'));
+    }
+    // The earth is too soft for wheels from the first step to the last bank, on top of the boxes as well; then the hill is his.
+    for (const [x, s, ups] of [...[2, 57.8, ...FIELDS.slice(0, 8).map(f => f.top + 9)].map(s => [0, s, [0, 1.2, 2.4]]), ...[14, 20, 26].flatMap(x => [m.BIG.s - 14, m.BIG.s - 11, m.BIG.s + 12].map(s => [x, s, [0]])), ...BIG_ONE.tops.slice(1).map(([x, y, z]) => { const turn = m.BIG.yaw * Math.PI / 180; return [m.BIG.x + x * Math.cos(turn) + z * Math.sin(turn), m.BIG.s + x * Math.sin(turn) - z * Math.cos(turn), [y]]; })]) for (const up of ups) { start(x, s, m.floorAt(s) + up); for (let i = 0; i < 40; i++) step({ moveX: 0, moveY: 1, jumpHeld: i < 30 }); assert.ok(!p.freeSkate, `no board at ${x.toFixed(0)}, ${s.toFixed(0)}, ${up.toFixed(1)} m up`); }
+    start(0, m.DESCENT + 6); for (let i = 0; i < 60; i++) step({ moveX: 0, moveY: 1, jumpHeld: i < 45 }); assert.ok(p.freeSkate, 'the way down is ridden');
+    // Along the middle of the dig nothing bites who keeps going, though it clicks once; and one plain jump does not carry him over it.
+    for (let s = 45; s < 48.4; s += .3) { start(0, 44); let up = 0; for (let i = 0; i < 160 && -p.pos.z < 55 && !dead(); i++) { if (-p.pos.z >= s) up++; step({ ...toward(0, 60), jumpHeld: up > 0 && up < 4 }); } assert.ok(buried.list.some(c => c.field === m.PINCH_FIELD && c.stepped) && !dead(), `a hop at ${s.toFixed(1)} is heard`); }
+    start(0, 0); assert.ok(go(0, 60)); assert.ok(buried.list.some(c => c.field === m.PINCH_FIELD && c.stepped), 'everybody hears the click once'); for (let i = 0; i < 90; i++) step(idle); assert.ok(!dead());
+    // What lies beside the way down stays where it is while the crew's last stores go up behind it.
+    start(0, m.DESCENT - 4); assert.ok(go(0, m.FOOT)); { const beside = buried.list.filter(c => c.field === 25 && -c.pos.z > m.DESCENT - 4); assert.ok(beside.length > 10 && beside.every(c => c.state === 'set')); assert.ok(buried.list.filter(c => c.field === m.END_FIELD && c.state === 'spent').length > 12); } for (let i = 0; i < 700 && p.state !== 'finished' && !dead(); i++) step(toward(0, m.NIGHTMARE)); assert.equal(p.state, 'finished', 'out between the teeth of the great tree');
+  }
+  console.log(`PASS Nightmare Grove${wanted.length ? ` fields ${wanted.join(', ')}` : ''}: ${buried.list.length} charges, ${l.checkpoints.length} checkpoints.`);
+}, { modulePath: '/src/levels/jungle-minefield.ts', source: m => m.JUNGLE_MINEFIELD_LEVEL, levelId: 'jungle-minefield', maxFrames: 1e6 });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { withSkateRuntime } from './jungle-cup-harness.mjs';
+import { prepareCrateModels } from './headless-crate-models.mjs';
 
 const fixture = { v: 1, name: 'Crate dimensions', spawn: [8, .1, 8], killY: -20,
   components: [{ t: 'platform', p: [0, -.5, 0], s: [40, 1, 40] },
@@ -33,10 +34,12 @@ await withSkateRuntime(async ({ server, THREE, Level }) => {
 
   const level = new Level(new THREE.Scene(), { id: '__crate_grid', name: data.name, data });
   try {
+    await Promise.all(level.crates.map(c => c.art.ready));
     for (const c of level.crates) {
       c.box.getSize(new THREE.Vector3()).toArray().forEach(size => near(size, CRATE_SIZE, 'full collider size'));
       near(c.mesh.geometry.parameters.width, CRATE_SIZE, 'art contact proxy');
-      near(c.woodCrate.visual.scale.x, CRATE_SIZE, 'wood asset size');
+      assert.equal(c.art.kind, 'wood');
+      near(c.art.root.scale.x, CRATE_SIZE, 'wood asset size');
     }
     assert.ok(level.crateRails.length > 0, 'larger touching rows keep their grind edges');
     const homes = level.crates.map(c => c.mesh.position.clone());
@@ -68,4 +71,4 @@ await withSkateRuntime(async ({ server, THREE, Level }) => {
     near(metal.geometry.parameters.height, CRATE_SIZE, 'legacy metal art and support size');
   } finally { legacy.dispose(); }
   console.log('PASS crate dimensions, six-high grids, order independence, buried hazards, migration, art/collision, grind edges, collapse/reset and save/reload.');
-}, { levelEntry: { id: '__crate_dimensions', name: fixture.name, data: fixture } });
+}, { prepareRuntime: prepareCrateModels, levelEntry: { id: '__crate_dimensions', name: fixture.name, data: fixture } });

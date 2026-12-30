@@ -28,6 +28,41 @@ export interface KiteFlightSpan {
   swing?: number;
   /** Metres ahead of him and above him at which the sail flies (default 88 and 34): nearer in where rock stands ahead. */
   canopy?: [number, number];
+  /** Set by an encounter that flies him itself (`BossEncounter.kite`), never by a level's data: he hangs as a weight does. */
+  free?: KitePendulum;
+}
+/**
+ * A swing that is a true pendulum. In the route's own flights the stick is a place: hold it over and he is there. Here it is
+ * a push. Held, it carries him out and leaves him leaning; given with the swing, each pass goes higher than the last, and with
+ * nothing to stop him he goes over the top.
+ */
+export interface KitePendulum {
+  /** Where the push alone would hold him (degrees from hanging straight down). */
+  lean: number;
+  /** The swing's own rate (rad/s), and the share of critical damping on it while he pushes the way he is going. */
+  rate: number;
+  damping: number;
+  /** ...and while he lets the stick go, or pushes against the swing: he is to be able to stop when he means to. */
+  brake: number;
+  /** Air against a fast swing (per radian): what keeps a good pump from adding up for ever. */
+  drag: number;
+  /** The bottom of the swing over the route (m). It may move as he swings. */
+  height: number;
+  /** All the way round is open to him; otherwise the span's `swing` is as far as he goes. */
+  over?: boolean;
+  /** Jump hauls him up the lines. Without this he is up for as long as it is held, as on the route's own flights. */
+  climb?: KiteClimb;
+}
+/** A haul up the lines that is a move and not a place to stay: a press is one, whether it is tapped or held, and pressed again up there it only keeps him up for what is left of it. */
+export interface KiteClimb {
+  /** What the shortest tap is good for (s), and how long he stays up once he has let go. */
+  least: number;
+  after: number;
+  /** After this his gloves slip and he slides down again with the button still held. */
+  most: number;
+  /** How far up (m), and whether that is straight up or in along the lines (over the top it can only be along them). */
+  by: number;
+  along?: boolean;
 }
 export interface KiteShot {
   at: [number, number];
@@ -287,39 +322,85 @@ export const KITE_SWING = Object.freeze({
   rope: 9, swing: 56, rate: 2.35, damping: .26, liftHeight: 3.4, liftRate: 3.4,
   catchRate: 3.1, exitSettle: 34, kick: .62,
 });
+/** From the end of a haul till he can do another (s): down the lines, and his hands back on the bar. */
+const SLIDE = .6;
 export class KiteSwing {
   active = false; angle = 0; spin = 0; lift = 0; age = 0;
+  /** He hangs as a weight does (an encounter's flight), and may go right round: `angle` counts on over the top. */
+  free = false;
   /** A knock off a wall, 1 falling to 0. */
   knock = 0; knockSide = 0;
+  /** He has held on too long and is sliding down the lines. */
+  slipping = false;
+  /** Seconds since he began to haul himself up, or -1; the button a step ago, and how long it has been let go; and how long he has been waiting to go up again (s), or -1. */
+  private hauled = -1; private held = false; private loose = 0; private again = -1;
   private ex = 0; private ey = 0; private evx = 0; private evy = 0; private evz = 0;
   x = 0; rise = 0; vx = 0; vy = 0;
   /** Metres he is ahead of his place on the path: what is left of a run at a bar that holds still. */
   along = 0;
-  reset(): void { this.active = false; this.angle = this.spin = this.lift = this.age = this.knock = this.knockSide = 0; this.x = this.rise = this.vx = this.vy = this.along = this.evz = 0; }
+  reset(): void { this.active = this.free = false; this.slipping = this.held = false; this.hauled = this.again = -1; this.angle = this.spin = this.lift = this.age = this.knock = this.knockSide = this.loose = 0; this.x = this.rise = this.vx = this.vy = this.along = this.evz = 0; }
+  /** One press, one haul: up at once, held there a moment however short it was, and not for ever however long or however often. (Pressed as he slides down, he goes up again as soon as he is down and has his hands back.) */
+  private haul(dt: number, lift: boolean, climb: KiteClimb): boolean {
+    if (lift && !this.held) this.again = 0; else if (this.again >= 0 && (this.again += dt) > SLIDE + .05) this.again = -1;
+    if (this.hauled >= 0) this.hauled += dt; else if (this.again >= 0) { this.hauled = 0; this.again = -1; }
+    this.held = lift; this.loose = lift ? 0 : this.loose + dt;
+    const up = this.hauled >= 0 && this.hauled < climb.most && (lift || this.hauled < climb.least || this.loose < climb.after);
+    if (up) this.again = -1; else if (this.hauled >= 0) { this.hauled = Math.max(this.hauled, climb.most); if (this.hauled > climb.most + SLIDE) this.hauled = -1; }
+    this.slipping = lift && this.hauled >= climb.most;
+    return up;
+  }
   /** Takes over a rider at (lateral, height above the path) without a step in position or speed. */
-  begin(lateral: number, height: number, lateralSpeed: number, climb: number, rope: number = KITE_SWING.rope, along = 0, alongSpeed = 0): void {
+  begin(lateral: number, height: number, lateralSpeed: number, climb: number, span?: KiteFlightSpan, along = 0, alongSpeed = 0): void {
     this.reset(); this.active = true;
+    const free = span?.free, rope = span?.rope ?? KITE_SWING.rope;
     this.angle = THREE.MathUtils.clamp(lateral / rope, -.4, .4);
     const x = rope * Math.sin(this.angle), y = rope * (1 - Math.cos(this.angle));
     this.ex = lateral - x; this.ey = height - y; this.evx = lateralSpeed; this.evy = climb;
+    if (free) {
+      this.ey -= free.height;
+      // (a weight on a line: what way he had across it is the swing's from the start)
+      this.spin = lateralSpeed / (rope * Math.cos(this.angle)); this.evx = 0; this.evy = climb - rope * Math.sin(this.angle) * this.spin;
+    }
     this.x = lateral; this.rise = height; this.vx = lateralSpeed; this.vy = climb; this.along = along; this.evz = alongSpeed;
   }
   step(dt: number, steer: number, lift: boolean, span: KiteFlightSpan, remaining: number, wind: number): void {
     this.age += dt; this.knock = Math.max(0, this.knock - dt * 1.6);
     const rope = span.rope ?? KITE_SWING.rope, limit = THREE.MathUtils.degToRad(span.swing ?? KITE_SWING.swing);
-    const settle = smooth(remaining / KITE_SWING.exitSettle);
-    const target = limit * (THREE.MathUtils.clamp(steer, -1, 1) * .86 + wind * .06) * settle * (1 - this.knock * .7);
-    const w = KITE_SWING.rate, damping = KITE_SWING.damping + (1 - settle) * .7;
-    this.spin += (w * w * (target - this.angle) - 2 * damping * w * this.spin) * dt;
+    const settle = smooth(remaining / KITE_SWING.exitSettle), free = span.free;
+    this.free = !!free;
+    if (free) {
+      // (a key held forward or back with it, or a stick pushed a little off level, takes nothing from the push)
+      steer = THREE.MathUtils.clamp(steer * 1.45, -1, 1);
+      // (going over the top he is let push the way he turns or the way he is seen to go: up there they are not the same)
+      if (free.over && steer && this.spin && Math.cos(this.angle) < -.1) steer = Math.abs(steer) * Math.sign(this.spin);
+      const w = free.rate, push = Math.sin(THREE.MathUtils.degToRad(free.lean)) * THREE.MathUtils.clamp(steer, -1, 1) * settle * (1 - this.knock * .7);
+      const damping = THREE.MathUtils.lerp(free.brake, free.damping, THREE.MathUtils.clamp(steer * Math.sign(this.spin), 0, 1));
+      this.spin += (w * w * (push - Math.sin(this.angle)) - 2 * damping * w * this.spin - free.drag * this.spin * Math.abs(this.spin)) * dt;
+    } else {
+      const target = limit * (THREE.MathUtils.clamp(steer, -1, 1) * .86 + wind * .06) * settle * (1 - this.knock * .7);
+      const w = KITE_SWING.rate, damping = KITE_SWING.damping + (1 - settle) * .7;
+      this.spin += (w * w * (target - this.angle) - 2 * damping * w * this.spin) * dt;
+    }
+    // (once he may not go over it again, the times he has been round are forgotten)
+    if (free && !free.over) this.angle -= Math.round(this.angle / (Math.PI * 2)) * Math.PI * 2;
     this.angle += this.spin * dt;
-    if (Math.abs(this.angle) > limit) { this.angle = Math.sign(this.angle) * limit; this.spin *= .5; }
-    this.lift += ((lift ? settle : 0) - this.lift) * (1 - Math.exp(-KITE_SWING.liftRate * dt));
+    if (!free?.over && Math.abs(this.angle) > limit) { this.angle = Math.sign(this.angle) * limit; this.spin *= .5; }
+    const up = free?.climb ? this.haul(dt, lift, free.climb) : lift;
+    this.lift += ((up ? settle : 0) - this.lift) * (1 - Math.exp(-KITE_SWING.liftRate * dt));
     const c = KITE_SWING.catchRate;
     this.evx += (-c * c * this.ex - 2 * c * this.evx) * dt; this.ex += this.evx * dt;
     this.evy += (-c * c * this.ey - 2 * c * this.evy) * dt; this.ey += this.evy * dt;
     this.evz += (-c * c * this.along - 2 * c * this.evz) * dt; this.along += this.evz * dt;
-    const x = rope * Math.sin(this.angle) + this.ex;
-    const y = rope * (1 - Math.cos(this.angle)) + this.lift * KITE_SWING.liftHeight + this.ey;
+    let x = rope * Math.sin(this.angle) + this.ex;
+    let y = rope * (1 - Math.cos(this.angle)) + this.lift * KITE_SWING.liftHeight + this.ey;
+    if (free) {
+      y += free.height;
+      const climb = free.climb;
+      if (climb) {
+        y += this.lift * ((climb.along ? climb.by * Math.cos(this.angle) : climb.by) - KITE_SWING.liftHeight);
+        if (climb.along) x -= this.lift * climb.by * Math.sin(this.angle);
+      }
+    }
     if (dt > 0) { this.vx = (x - this.x) / dt; this.vy = (y - this.rise) / dt; }
     this.x = x; this.rise = y;
   }

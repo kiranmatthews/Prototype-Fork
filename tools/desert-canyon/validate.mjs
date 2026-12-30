@@ -64,7 +64,22 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
   assert.equal(data.components.filter(c=>c.t==='gate').length,1);
   assert.ok(m.DESERT_LENGTH>3300,'Expanded descent must be substantially longer than the original 1,392 m');
   assert.ok(m.DESERT_CANYON_START>650&&m.DESERT_LENGTH-m.DESERT_CANYON_END>1200,'Both ends must gain meaningful distance');
-  assert.equal(data.components.filter(c=>c.t==='woodpath').length,4,'Vert exit, opening takeoff, landing and lower bridge must use actual timber decks');
+  assert.equal(data.components.filter(c=>c.t==='woodpath').length,5,'Summit, spiral exit, takeoff, landing and lower bridge use timber decks');
+  const pipes=data.components.filter(c=>c.t==='vertramp'&&c.sideOn);
+  assert.equal(pipes.length,7);
+  for(let i=1;i<pipes.length;i++){
+    const a=pipes[i-1],b=pipes[i];
+    assert.ok(b.wallRise[1]>a.wallRise[1]&&b.p[1]>a.p[1],b.nm+' climbs from the last bowl');
+    if(!a.wallDeck[1]){
+      assert.equal(b.wallDeck[0],0);
+      assert.equal(a.p[0]+a.w+a.wallRise[1],b.p[0]-b.w-b.wallRise[0],'Shared coping X');
+      assert.equal(a.p[1]+a.wallRise[1],b.p[1]+b.wallRise[0],'Shared coping Y');
+    }
+  }
+  const [summit,...trailChecks]=level.checkpoints;
+  assert.equal(trailChecks.length,m.DESERT_CHECKPOINTS.length);
+  const freight=level.crates.filter(c=>data.components[c.mesh.userData.editorIdx].nm==='Wash · rail freight');
+  assert.equal(freight.length,5);
   const lowerDrop=m.desertPoint(m.DESERT_CANYON_END)[1]-m.desertPoint(m.DESERT_LENGTH)[1];
   const finalDrop=m.desertPoint(m.DESERT_LENGTH-300)[1]-m.desertPoint(m.DESERT_LENGTH)[1];
   assert.ok(lowerDrop>380&&finalDrop>50,'The lower canyon and final approach must remain a substantial descent');
@@ -97,7 +112,13 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
     let input=makeInput(), frames=0;
     const rider=new THREE.Vector3();
     for(;frames<30000&&p.state!=='finished';frames++){
-      const next=normalizeGameInput(pilot.sample(),input);
+      const keys=pilot.sample();
+      // Keep Right through the run-off and bend on the high line. The
+      // full run switches to Up as soon as the grind ends.
+      if(openingOnly&&!p.downhill&&p.state!=='grind'&&pilot.evidence.spiral>198){
+        keys.moveX=1;keys.moveY=0;
+      }
+      const next=normalizeGameInput(keys,input);
       step(next);
       input=next;
       assert.ok(p.freeSkate&&!p.isBailing&&!['dead','gameover','hang'].includes(p.state),
@@ -109,7 +130,7 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
         'Rider lost from the shot at '+p.pos.toArray()+', projected '+rider.toArray());
       assert.ok(!level.crates.some(c=>c.alive&&c.box.containsPoint(rig.camera.position)),
         'Camera passed through a supply stack at '+p.pos.toArray());
-      if(openingOnly&&p.downhill&&level.checkpoints[0].active)break;
+      if(openingOnly&&p.downhill&&trailChecks[0].active)break;
     }
     return frames;
   };
@@ -117,8 +138,20 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
     p.respawn(level,true);
     assert.ok(p.freeSkate&&!p.downhill,'Start on the board in the side view');
     const high=dustyPilot(level,p,m,true);
-    assert.ok(ride(high,true)<1800&&high.evidence.grind&&high.evidence.walls===6,'High grind returns to the vert line');
-    assert.ok(p.downhill&&level.checkpoints[0].active,'The timber bend hands the rider to the first road checkpoint');
+    assert.ok(ride(high,true)<2400&&high.evidence.freight&&high.evidence.walls===7,'High grind returns to the vert line');
+    assert.equal(high.evidence.transfers,4);
+    assert.ok(freight.every(c=>!c.alive),'Get every rail box from a real transfer');
+    assert.ok(high.evidence.spiral>198&&summit.active&&p.downhill&&trailChecks[0].active,'Complete both turns and bank the first road checkpoint');
+    // Lose balance over the canyon. The summit should save the climb.
+    p.respawn(level,true,false,{position:summit.spawnPos.clone(),heading:new THREE.Vector3(1,0,0)});
+    let grinding=false;
+    for(let i=0;i<540&&p.state!=='dead';i++){
+      step(makeInput({moveX:grinding?0:1,grindHeld:true}));
+      grinding ||= p.state==='grind';
+    }
+    assert.ok(grinding&&summit.active&&p.state==='dead','A lost spiral grind falls into the canyon');
+    p.respawn(level);step(makeInput());
+    assert.ok(p.grounded&&p.freeSkate&&p.axisF.x>.95&&p.pos.distanceTo(summit.spawnPos)<.3,'Restart facing the spiral');
     p.respawn(level,true);
   }else{
     const s=m.DESERT_VISTA_START+20,q=new THREE.Vector3(...m.desertPoint(s));q.y+=.4;
@@ -126,8 +159,11 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
   }
   const pilot=dustyPilot(level,p,m),routeFrames=ride(pilot),{airborneGaps,evidence}=pilot;
   assert.equal(p.state,'finished',`Continuous descent stalled at ${p.pos.toArray()}`);
-  assert.equal(evidence.walls,fromVista?0:6);
-  assert.ok(evidence.tuck&&evidence.slide&&!evidence.grind);
+  assert.equal(evidence.walls,fromVista?0:7);
+  assert.equal(evidence.transfers,fromVista?0:4);
+  assert.ok(fromVista||evidence.spiral>198,'The low line also takes both turns');
+  assert.ok(evidence.tuck&&evidence.slide&&!evidence.freight);
+  assert.ok(freight.every(c=>c.alive),'The low line must clear the boxes overhead');
   assert.equal(airborneGaps.size,fromVista?0:m.DESERT_GAPS.length,'Both opening jumps must be crossed airborne in a full run');
   assert.ok(level.checkpoints.every(cp=>cp.active),'Pass all checkpoints on the continuous run');
   assert.ok(p.downhill.over,'Finish on the road');
@@ -137,7 +173,7 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
   p.respawn(level,true,false,{position:start,heading:new THREE.Vector3(...m.desertPoint(end+2)).sub(start).setY(0).normalize()});
   let finishFrames=0;for(;finishFrames<900&&p.state!=='finished';finishFrames++)step(makeInput(steer(m.DESERT_LENGTH-5)));
   assert.equal(p.state,'finished','Finish gate must be reachable with normal controls');
-  const checkpoint=level.checkpoints[1];
+  const checkpoint=trailChecks[1];
   p.respawn(level,true,false,{position:checkpoint.spawnPos.clone().add(new THREE.Vector3(0,.2,0)),heading:new THREE.Vector3(0,0,-1)});
   step(makeInput({spinPressed:true,spinHeld:true}));
   assert.ok(checkpoint.active,'A normal spin must bank the checkpoint crate');
@@ -148,8 +184,16 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
   assert.ok(p.grounded&&Math.hypot(p.pos.x-checkpoint.spawnPos.x,p.pos.z-checkpoint.spawnPos.z)<1,'Death must recover to the banked checkpoint');
   // Ride the right shoulder in three places. A shelf of native rock catches
   // the second fall. The third keeps descending into the valley.
-  const road=level.downhillRoad;
-  for(const [s,deep] of [[800,false],[4400,false],[5010,true]]){
+  // Road distance includes the camera lane through the park. Anchor the
+  // three drops to the first downhill boardwalk so park edits cannot move them.
+  const road=level.downhillRoad,[x0,y0,z0]=m.desertPoint(0),boardwalk=road.locate(x0,z0,-1,{},45,y0).s;
+  assert.equal(road.forgiven(boardwalk+129),1,'Keep full tuck grip through the first landing');
+  assert.ok(Math.abs(road.forgiven(boardwalk+230)-.5)<.01,'Extra grip fades over the same 200 m of trail');
+  assert.equal(road.forgiven(boardwalk+331),0);
+  // Keep the original launch points. Even a quarter metre changes which
+  // face of the native rock the tumbling rider hits first.
+  for(const [offset,deep] of [[539.7435,false],[4139.7435,false],[4749.7435,true]]){
+    const s=boardwalk+offset;
     const position=road.place(s,0,new THREE.Vector3()),h=road.heading(s);
     position.y+=.1;
     p.respawn(level,true,false,{position,heading:new THREE.Vector3(Math.sin(h),0,-Math.cos(h))});
@@ -167,7 +211,7 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
     if(deep)assert.ok(p.freeSkate&&p.speed===14&&p.pos.distanceTo(level.currentSpawn)<1);
     else assert.ok(!p.freeSkate,'A shallow shoulder lets him get up on foot');
   }
-  const vistaCheckpoint=level.checkpoints[15];
+  const vistaCheckpoint=trailChecks[15];
   p.respawn(level,true,false,{position:vistaCheckpoint.spawnPos.clone().add(new THREE.Vector3(0,.2,0)),heading:new THREE.Vector3(0,0,-1)});
   step(makeInput({spinPressed:true,spinHeld:true}));assert.ok(vistaCheckpoint.active,'The valley checkpoint must bank normally');
   // Cross a real road edge with native controls. No teleport/recovery shortcut
@@ -202,7 +246,7 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
   let releases=0;sa.uniforms.desertColour.value.addEventListener('dispose',()=>releases++);
   a.dispose();b.dispose();assert.equal(releases,0,'Live course retains the shared texture');
   level.dispose();assert.equal(releases,1,'Last material owner releases texture exactly once');
-  console.log(JSON.stringify({supportProbes:probes,evidence,fromVista,vistaProbes,vistaLength,freerideShoulder:true,valleyDeath:true,landingFrames,checkpoints:m.DESERT_CHECKPOINTS.length,routeFrames,finishFrames,checkpointBankAndPitRecovery:true,routeMetres:m.DESERT_LENGTH,upperExtension:m.DESERT_CANYON_START,lowerExtension:m.DESERT_LENGTH-m.DESERT_CANYON_END,lowerDrop,final300mDrop:finalDrop,airborneGaps:[...airborneGaps],materials:'shared mineral texture owners verified'}));
+  console.log(JSON.stringify({supportProbes:probes,evidence,fromVista,vistaProbes,vistaLength,freerideShoulder:true,valleyDeath:true,landingFrames,checkpoints:trailChecks.length+1,routeFrames,finishFrames,checkpointBankAndPitRecovery:true,routeMetres:m.DESERT_LENGTH,upperExtension:m.DESERT_CANYON_START,lowerExtension:m.DESERT_LENGTH-m.DESERT_CANYON_END,lowerDrop,final300mDrop:finalDrop,airborneGaps:[...airborneGaps],materials:'shared mineral texture owners verified'}));
 },{levelEntry:{id:'bryce-canyon',name:data.name,data},prepareRuntime(){
   globalThis.ProgressEvent??=class{constructor(type,data){this.type=type;Object.assign(this,data);}};
   globalThis.createImageBitmap=async()=>({width:1024,height:1024,close(){}});
