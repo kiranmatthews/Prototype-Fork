@@ -174,10 +174,10 @@ export class TideFx implements TidePart {
     // (told of as where he stands: it happens on his belly, or on what was open of him)
     const his = (BODILY.has(e.kind) && e.at.distanceToSquared(king.at) < .4), y = !his ? e.at.y : king.open !== 'no' && king.openAt.y > king.at.y && (e.kind === 'hit' || e.kind === 'crownOff') ? king.openAt.y : king.at.y + (LYING.has(king.act) ? .9 : SITTING.has(king.act) ? 1.4 : 2.7);
     switch (e.kind) {
-      case 'boom': // the slap itself, and what it shakes loose under him
-        this.glint('ring', x, y, z, 3.4 + 2.4 * k, .42); this.glint('puffring', x, y, z, 1.9 + 1.2 * k, .28); this.glint('flat', x, this.floor(x, z) + .12, z, 4.5 + 3.5 * k, .5, .7);
-        if (dry) { this.sand(x, bed, z, .55 * k, 2); this.bit('sand', x, bed, z, { count: 26, speed: .7, up: 4.2, size: .06, spread: 9, life: .8 }); } else if (wet) this.splash(x, z, .5 * k, 2.1);
-        break;
+      case 'boom': { // the slap itself, and what it shakes loose under him. (A blow of the rider's flashes wide. One of his own does not: what runs out from that is orange, and nothing white may come before it.)
+        const blow = king.act === 'spun' || king.act === 'bounced'; this.glint('puffring', x, y, z, blow ? 1.9 + 1.2 * k : 1.7, .28); if (blow) this.glint('ring', x, y, z, 3.4 + 2.4 * k, .42);
+        if (dry) { this.sand(x, bed, z, .55 * k, 2); this.bit('sand', x, bed, z, { count: 26, speed: .7, up: 4.2, size: .06, spread: 9, life: .8 }); } else if (wet) this.splash(x, z, (blow ? .3 : .5) * k, 2.1);
+        break; }
       case 'pat': this.glint('ring', x, y, z, 1.5 * k + .5, .26, .9); break;
       case 'slam': case 'land': {
         this.puff('dust', x, y + .15, z, { count: 11, speed: 5.4 * k, up: .7, size: .48, life: .6, round: 1.7 }); this.bit('chip', x, y + .1, z, { count: e.kind === 'slam' ? 12 : 7, speed: 3.6, up: 5, size: .1, life: 2.6, round: .7 }); this.glint('flat', x, y + .1, z, 3.6 + k, .34, .9);
@@ -214,7 +214,7 @@ export class TideFx implements TidePart {
       case 'bandDrop': if (dry) this.sand(x, bed, z, .25); else if (wet) this.splash(x, z, .3); break;
       case 'pip': this.glint('ring', x, y, z, .55, .26); break;
       case 'tideIn': this.puff('mist', x, y + .2, z, { count: 8, speed: 3, up: 1.2, size: .8, life: .9, spread: 3 }); break;
-      case 'tideOut': this.puff('mist', x, this.level + .3, z, { count: 18, speed: 4, up: 1.6, size: 1, life: 1.2, spread: 10 }); break;
+      case 'tideOut': { const all = k ** 3; this.puff('mist', x, this.level + .3, z, { count: Math.round(3 + 15 * all), speed: 3 + all, up: .8 + .8 * all, size: .4 + .6 * all, life: .5 + .7 * all, spread: 4 + 6 * all }); break; } // (only the last of them is a cloud: after the others he has to see where he comes down)
       case 'squeezePop': this.glint('ring', x, y, z, 1.7, .26, .8); if (dry) this.sand(x, bed, z, .4, 1.1); break;
       case 'toe': this.stars(x, y + .2, z, 5, .4, 2.6); this.glint('star', x, y + .25, z, .9, .3); break;
       case 'boil': // his way under water: it comes up white over him, and higher the nearer he is to coming up himself

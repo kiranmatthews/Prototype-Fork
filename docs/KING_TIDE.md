@@ -23,9 +23,10 @@ His crown is nine pieces of beach junk, and one flies off with every hit, so his
 ## What it says without words
 
 - **Orange hurts**, for as long as it is orange and no longer. A disc closes on its middle as a blow comes due.
-- **Cyan is your chance.** A cyan rim is a stool that will throw you. What is open on him glows cyan.
+- **Cyan is your chance.** A cyan rim is a stool that will throw you. What is open on him glows cyan. Without that he is not open, stands there like it, and a spin at him gives a dull thump.
 - **Arcs** round a thing: spin it. **Ripples** on it: jump on it. **White** harms nobody: a white rim says *be on one of these*.
-- **His staff** glows orange. It is drawn back on the side he carries it on and sets out away from the rider, who sees it come all the way round.
+- **His staff** glows orange. It is drawn back on the side he carries it on and sets out away from the rider, who sees it come all the way round. When it is to come back, it stops at his side first and hangs there.
+- **Nothing white runs ahead of anything orange.** A white flash is a blow of the rider's.
 - **Whoever is behind him is seen through him**, with the stool that rider stands on.
 - **Bubbles** round a log: it is about to go under, because you have stood on it too long or because its row ends there.
 - **The ring under a thrown rider** lies straight below him at the height of what he should land on, and turns cyan over it. From above, height reads as distance, and without the ring people miss.

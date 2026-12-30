@@ -37,6 +37,8 @@ try {
   for (const file of ['tideKing', 'tideGromView', 'tideProps']) RIGS.push(...(await load(file)).RIGS);
   const { BoneSet, TIDE_CONTRACT } = await load('tideBones'), { rigPlan } = await load('tideProxy'), { TIDE_SKINS, SkinSlot, exportRig, fitSkin, greyBody, readSkin } = await load('tideSkin'), { handoff, LIMIT, amount } = await load('tideRigNotes'), { faults, lies, sheetOf } = await load('tideStrain');
   const rig = id => RIGS.find(r => r.id === id);
+  // (what is in the table is looked at in the end, and by itself: till then it is all grey)
+  const worn = { ...TIDE_SKINS }; for (const id of Object.keys(worn)) delete TIDE_SKINS[id];
   /** Every point of a skin as its bones stand now. */
   const skinned = (mesh, set) => {
     const P = mesh.geometry.getAttribute('position'), J = mesh.geometry.getAttribute('skinIndex'), W = mesh.geometry.getAttribute('skinWeight'),
@@ -401,7 +403,7 @@ try {
 
   // ---- what is worn ------------------------------------------------------------------------------------------------------------------------
   if (part('skins')) {
-    const names = Object.entries(TIDE_SKINS), told = [];
+    const names = Object.entries(worn), told = [];
     for (const [id, url] of names) { const spec = rig(id), path = join(root, 'public', url);
     if (!spec) { bad(id, `TIDE_SKINS dresses it, and there is no such rig: ${RIGS.map(r => r.id).join(' ')}`); continue; } if (!existsSync(path)) { bad(id, `${url} is not under public/`); continue; }
     const bytes = readFileSync(path);

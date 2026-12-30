@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { withBlockworksRuntime } from './blockworks-runner.mjs';
-import { AVERAGE, GOOD, makePilot, ROCK, ROUND } from './king-tide/pilot.mjs';
+import { AVERAGE, GOOD, HANGS, makePilot, ROCK, ROUND } from './king-tide/pilot.mjs';
 
 // King Tide: on foot, from stool to stool, on a sandbar the tide comes in over. The whole fight runs on the production Level and
 // Player, with the jumps the game gives him on foot.
@@ -66,7 +66,7 @@ if (part('stage')) await runtime(async r => {
   const kinds = r.source.components.map(c => c.t), logs = r.source.components.filter(c => /^(Stool|Throne) /.test(c.nm ?? ''));
   assert.equal(kinds.filter(k => k === 'gate').length, 1, 'one gate'); assert.equal(kinds.filter(k => k === 'checkpoint').length, 3, 'a stop for every round after the first');
   assert.equal(logs.length, 12); for (const c of logs) { assert.equal(c.t, 'mover', c.nm); assert.equal(c.amp, 0, `${c.nm} goes nowhere by itself`); assert.equal(c.edgeGrinding, false, c.nm); }
-  const times = await r.server.ssrLoadModule('/src/boss/tideTimes.ts'); assert.deepEqual([ROCK, ROUND], [{ z: KING.rock.z, r: KING.rock.r, top: KING.rock.top }, times.ROUND], 'the pilot knows the place as it is');
+  const times = await r.server.ssrLoadModule('/src/boss/tideTimes.ts'); assert.deepEqual([ROCK, ROUND, HANGS], [{ z: KING.rock.z, r: KING.rock.r, top: KING.rock.top }, times.ROUND, times.HANGS], 'the pilot knows the place as it is');
   assert.equal(boss.straight, true); assert.ok(r.source.killY < -20); assert.ok(p.grounded && !p.freeSkate, 'he starts on his feet');
   for (const [i, a] of KING.ring.entries()) for (const b of KING.ring.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > KING.stool.r * 2 + 2, 'there is a gap between any two stools');
 
@@ -311,13 +311,13 @@ if (part('fair')) await runtime(async r => {
     due = go(999); assert.ok(due !== null, 'left alone, it gets him'); return span(due - 80, due + 6, i => go(i) === null) * DT * 1000;
   };
   const tap = k => ({ jumpHeld: k < 3 }), held = k => ({ jumpHeld: k < 24 }), spun = k => ({ spinHeld: k < 3 });
-  const boom = (kind, times) => function* () { yield* boss.wait(.1); yield* boss.boom(kind, times); }, staff = (roll, back) => function* () { boss.roll = () => roll; yield* boss.wait(.05); yield* boss.swings(back); delete boss.roll; };
+  const boom = (kind, times) => function* () { yield* boss.wait(.1); yield* boss.boom(kind, times); }, staff = back => function* () { yield* boss.wait(.05); yield* boss.swings(back); };
   /** A grom, as quick as they get, that comes up on the far side of the stool he stands on, as far off as it will lunge from. */
   const lunge = kind => function* () { boss.groms.pace(1); boss.groms.send(kind, 0, 0); };
   const enough = (what, ms, least) => { console.log(`fair: ${what}: ${ms.toFixed(0)} ms`); assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`); };
   for (const [what, ...o] of [
     ['a ring over the sand, a tap', 1, [9.6, .05, -6.2], boom('sand'), tap], ['the same, right in front of him', 1, [4.2, .05, 2.2], boom('sand'), tap], ['the same, on a stool', 1, [-8.4, S, 0], boom('sand'), tap], ['a swell, a tap', 2, [0, F, 0], boom('swell'), tap], ['a swell, a long jump', 2, [0, F, 0], boom('swell'), held],
-    ['the staff, a tap', 1, [0, S, 0], staff(.3), tap], ['the staff, the other way round, near him', 1, [1.9, S, -.6], staff(.7), tap], ['the staff, a long jump', 1, [4.2, S, -5.8], staff(.3), held],
+    ['the staff, a tap', 1, [0, S, 0], staff(), tap], ['the staff, near him', 1, [1.9, S, -.6], staff(), tap], ['the staff, a long jump', 1, [4.2, S, -5.8], staff(), held],
   ]) enough(what, windowOf(...o), 370);
   /** Two of a kind, the second on the heels of the first: for how long he may begin each of his two taps; the second after a first in the middle of its time, and at either end of it. */
   const twice = (round, at, thing) => {
@@ -326,7 +326,7 @@ if (part('fair')) await runtime(async r => {
     const one = go(), [a, b] = edges(one - 16, j => go(j) > one + 12), mid = (a + b) >> 1, two = go(mid); assert.ok(two < 330, 'and the second gets whoever has jumped but once');
     return [b - a + 1, ...[mid, a + 1, b - 1].map(j => { const [c, e] = edges(two - 16, k => go(j, k) === Infinity); return e - c + 1; })].map(n => n * DT * 1000);
   };
-  for (const [what, ...o] of [['two swells', 2, [0, F, 0], boom('swell', 2)], ['the staff there and back', 1, [0, S, 0], staff(.3, true)]]) { const [one, ...then] = twice(...o); enough(`${what}, the first`, one, 370); enough(`${what}, the second`, Math.min(...then), 370); }
+  for (const [what, ...o] of [['two swells', 2, [0, F, 0], boom('swell', 2)], ['the staff there and back', 1, [0, S, 0], staff(true)]]) { const [one, ...then] = twice(...o); enough(`${what}, the first`, one, 370); enough(`${what}, the second`, Math.min(...then), 370); }
   for (const kind of ['grom', 'urchin']) enough(`${kind === 'grom' ? 'a grom' : 'an urchin'}, spun`, windowOf(2, [0, F, 1.2], lunge(kind), spun), 430);
   /** From the first of a mark on the stool he stands on: how long it is to the blow, and how late he may be to leave it, for the next one, with a tap. */
   const leaves = (round, at, to, thing) => {

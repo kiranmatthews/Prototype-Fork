@@ -164,10 +164,11 @@ class Shared<T> {
   drop(key: unknown): void { const h = this.held.get(key); if (h && --h.users <= 0) { this.held.delete(key); this.free(h.what); } }
 }
 const proxies = new Shared<THREE.BufferGeometry>(g => g.dispose());
-const files = new Shared<Promise<{ gltf: GLTF; report: SkinReport; meshes: FittedMesh[] }>>(load => void load.then(strip, () => { /* nothing came of it */ }));
-function strip({ gltf, meshes }: { gltf: Pick<GLTF, 'scene'>; meshes: FittedMesh[] }): void {
+const files = new Shared<Promise<{ gltf: GLTF; report: SkinReport; meshes: FittedMesh[] }>>(load => void load.then(f => { strip(f.gltf, f.meshes); }, () => { /* nothing came of it */ }));
+/** Everything of a file given back, and what was made of it. */
+export function strip({ scene }: Pick<GLTF, 'scene'>, meshes: readonly FittedMesh[] = []): void {
   for (const m of meshes) m.geometry.dispose();
-  gltf.scene.traverse(o => {
+  scene.traverse(o => {
     const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; mesh.geometry.dispose();
     for (const m of [mesh.material].flat()) { for (const t of Object.values(m)) if (t instanceof THREE.Texture) t.dispose(); m.dispose(); }
   });
@@ -176,7 +177,7 @@ function strip({ gltf, meshes }: { gltf: Pick<GLTF, 'scene'>; meshes: FittedMesh
 /** A file's material as this level can light it, for one rig's own use. There is nothing round here for metal to mirror, and it would be black wherever no lamp strikes it: and metal is what a
  * generator calls everything it makes, and a file that says nothing of it. Some of them say instead that it is to be left unlit: then he would shine by night. Nor is anybody made of
  * glass, whatever the edges of his picture say. */
-function suited(material: THREE.Material): THREE.Material {
+export function suited(material: THREE.Material): THREE.Material {
   const { map, normalMap, roughnessMap, color, vertexColors, side, alphaTest } = material as THREE.MeshStandardMaterial, bare = (material as THREE.MeshBasicMaterial).isMeshBasicMaterial,
     own = bare ? new THREE.MeshStandardMaterial({ name: material.name, map, color, vertexColors, side, alphaTest, roughness: .8 }) : material.clone();
   (own as THREE.MeshStandardMaterial).metalness = 0; if ((own as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) (own as THREE.MeshPhysicalMaterial).transmission = 0;
@@ -184,12 +185,17 @@ function suited(material: THREE.Material): THREE.Material {
   for (const picture of [map, normalMap, roughnessMap]) if (picture) picture.anisotropy = 4; return own;
 }
 
+/** A file as a table names it: under public/, or a whole address. */
+export const fetchSkin = (url: string): Promise<GLTF> => loader().loadAsync(url.includes(':') ? url : `${import.meta.env.BASE_URL}${url}`);
 /** Read a skin's bytes. */
 export async function readSkin(bytes: ArrayBuffer): Promise<GLTF> { return loader().parseAsync(bytes, ''); }
 
 const complained = new Set<string>();
 /** Said once, however many of a kind have the same thing wrong with them. */
-function complain(what: string): void { if (!complained.has(what)) { complained.add(what); console.warn(`King Tide: ${what}`); } }
+export function complain(what: string): void { if (!complained.has(what)) { complained.add(what); console.warn(`King Tide: ${what}`); } }
+
+/** A file that could not be read. */
+export function unread(url: string, error: unknown): void { const said = String(error instanceof Error ? error.message : error); complain(`${url}: ${/draco/i.test(said) ? 'export it without Draco compression' : said}`); }
 
 /** What one rig wears: the proxy from the first moment, a skin once it has loaded and fits. Nobody who poses the bones has to know which. */
 export class SkinSlot {
@@ -221,14 +227,11 @@ export class SkinSlot {
   private async fetch(url: string): Promise<void> {
     try {
       const file = await files.take(url, async () => {
-        const gltf = await loader().loadAsync(url.includes(':') ? url : `${import.meta.env.BASE_URL}${url}`); return { gltf, ...fitSkin(this.set.plan, gltf) };
+        const gltf = await fetchSkin(url); return { gltf, ...fitSkin(this.set.plan, gltf) };
       });
       if (this.gone) return;
       this.report = file.report; if (file.report.ok) this.put(file.meshes); else complain(`${url} does not fit ${this.spec.id}: ${file.report.errors.join('; ')}`);
-    } catch (error) {
-      const said = String(error instanceof Error ? error.message : error);
-      if (!this.gone) complain(`${url}: ${/draco/i.test(said) ? 'export it without Draco compression' : said}`);
-    }
+    } catch (error) { if (!this.gone) unread(url, error); }
   }
 
   /** Try a skin on that somebody has at hand. The proxy stays if it does not fit. */
@@ -246,7 +249,7 @@ export class SkinSlot {
     this.proxy.visible = false;
   }
   /** Back into the grey. */
-  bare(): void { this.undress(); if (this.own) strip(this.own); this.own = null; this.proxy.visible = true; }
+  bare(): void { this.undress(); if (this.own) strip(this.own.gltf, this.own.meshes); this.own = null; this.proxy.visible = true; }
   private undress(): void { for (const m of this.worn) m.removeFromParent(); this.worn = []; for (const m of this.painted) m.dispose(); this.painted.length = 0; }
 
   private hang(name: string, geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], bind: THREE.Matrix4): THREE.SkinnedMesh {

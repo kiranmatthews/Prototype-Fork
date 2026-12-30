@@ -45,6 +45,8 @@ export class KingBody implements KingState {
 
   /** The act goes on. */
   tick(dt: number): void { this.t += dt; }
+  /** How far he has yet to turn to face a place (rad). */
+  off(at: THREE.Vector3): number { const d = Math.atan2(at.x - this.at.x, at.z - this.at.z) - this.yaw; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); }
   /** Once the stools are where they are: he is on his, and has turned a little further. `alive`: there is somebody to walk into him. (What is left of a man he came down on flies out from under him, and
    * would be shut in there.) */
   follow(dt: number, rider: THREE.Vector3, alive = true): void {

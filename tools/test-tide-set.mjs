@@ -10,12 +10,14 @@ import { createServer } from 'vite';
 //
 //   grey    every piece of the beach (src/boss/tideSet.ts) keeps its own rules, and nothing that lies on the sand hangs over it
 //   files   each goes out as a file and comes in again as the same thing in the same place, however it is packed; and what will not do is refused, in words, and the grey one stays
+//   place   one that comes as a generator leaves it, of some size, turned, its origin in its middle and no top of it quite level, is brought to where the grey one stands, and its file has it so;
+//           what is asked of whoever draws it says what is seen in the picture and no more; and the guide has the sizes and the numbers of all of them
 //   sea     what lies under the flood is not drawn, and is there again when the sea goes out
 //   logs    a log, a throne log and a coconut are solid pieces once they are apart, and nothing is drawn of their insides before that: grey or in a skin
 //   burst   a coconut's shell and milk go as far as it hits
 //   table   whatever TIDE_SET names is there, and will do
-//     node tools/test-tide-set.mjs [grey,files,sea,logs,burst,table]
-const PARTS = ['grey', 'files', 'sea', 'logs', 'burst', 'table'], only = process.argv[2]?.split(',') ?? PARTS, part = name => only.includes(name);
+//     node tools/test-tide-set.mjs [grey,files,place,sea,logs,burst,table]
+const PARTS = ['grey', 'files', 'place', 'sea', 'logs', 'burst', 'table'], only = process.argv[2]?.split(',') ?? PARTS, part = name => only.includes(name);
 assert.ok(only.every(name => PARTS.includes(name)), `parts, with commas between them: ${PARTS.join(', ')}`);
 const root = fileURLToPath(new URL('../', import.meta.url)), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // (what a browser has, and the exporter and the loader want)
@@ -27,9 +29,12 @@ const server = await createServer({ root, appType: 'custom', logLevel: 'error', 
 const { warn } = console, said = []; console.warn = (...a) => said.push(a.join(' '));
 try {
   const load = file => server.ssrLoadModule(`/src/boss/${file}.ts`);
-  const [{ KING }, { SET, SetSlot, TIDE_SET, TideSet, tryPiece }, { setPieces, exportPiece, greyMesh }, { sandHeight }, { TideProps, RIGS }, { readSkin, greyBody, exportRig }, { greyPiece }, { handoff }] = await Promise.all([server.ssrLoadModule('/src/levels/king-tide.ts'),
-    ...['tideSet', 'tideSetNotes', 'tideSea', 'tideProps', 'tideSkin', 'tidePropRock', 'tideRigNotes'].map(load)]);
+  const [{ KING }, { SET, SetSlot, TIDE_SET, TideSet, tryPiece }, { setPieces, exportPiece, greyMesh, readAll, seat, seated }, { sandHeight }, { TideProps, RIGS }, { readSkin, greyBody, exportRig }, { greyPiece }, { handoff }, { readLoose }, { plainFile, asks }] = await Promise.all([server.ssrLoadModule('/src/levels/king-tide.ts'),
+    ...['tideSet', 'tideSetNotes', 'tideSea', 'tideProps', 'tideSkin', 'tidePropRock', 'tideRigNotes', 'tideFit', 'tideHandoff'].map(load)]);
   const of = id => SET.find(p => p.id === id), grey = id => { const o = new THREE.Group(); o.add(greyMesh(of(id))); return o; }, tries = (id, change) => { const o = grey(id); change?.(o, o.children[0].geometry); return tryPiece(of(id), o).report; };
+
+  // (what is in the table is looked at in the end, and by itself: till then it is all grey)
+  const table = { ...TIDE_SET }; for (const id of Object.keys(table)) delete TIDE_SET[id];
 
   // ---- the grey ones
   if (part('grey')) {
@@ -83,6 +88,33 @@ try {
     console.log(`files: ${SET.length} out and in again, at most ${(off * 1000).toFixed(3)} mm off; ${no.length} that will not do are refused by name; a bad file leaves the grey one, and says so`);
   }
 
+  // ---- as a generator leaves it
+  if (part('place')) {
+    const said = []; const wave = v => .6 * Math.sin(v.x * 2.1 + v.z) * Math.sin(v.z * 1.7 - v.y) + .4 * Math.sin(v.x * 4.3 + v.y * 3);
+    /** The grey one cut up finer, rougher all over, and changed by hand; then made as big as a die, turned, and round its own middle. */
+    const made = (info, rough, change = v => v) => {
+      const g = greyPiece(info.id, info.piece.at), P = g.getAttribute('position'), C = g.getAttribute('color'), pos = [], col = [], cut = (t, n) => { if (!n) { for (const [v, c] of t) { pos.push(v); col.push(c); } return; } const [a, b, c] = t, m = (p, q) => [p[0].clone().lerp(q[0], .5), p[1]], d = m(a, b), e = m(b, c), f = m(c, a); for (const q of [[a, d, f], [d, b, e], [f, e, c], [d, e, f]]) cut(q, n - 1); };
+      for (let i = 0; i < P.count; i += 3) cut([0, 1, 2].map(k => [V().fromBufferAttribute(P, i + k), [C.getX(i + k), C.getY(i + k), C.getZ(i + k)]]), info.triangles > 1000 ? 1 : 2);
+      const out = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos.flatMap(v => { const w = change(v.clone()), k = rough * wave(v); return [w.x + k * Math.sin(v.y * 5), w.y + k, w.z + k * Math.cos(v.y * 5)]; }), 3)).setAttribute('color', new THREE.Float32BufferAttribute(col.flat(), 3));
+      out.computeBoundingBox(); const { min, max } = out.boundingBox, size = max.clone().sub(min); out.translate(...min.clone().add(max).multiplyScalar(-.5).toArray()).scale(...Array(3).fill(1 / Math.max(...size.toArray()))).rotateY(Math.PI / 2); out.computeVertexNormals();
+      const o = new THREE.Group(); o.add(new THREE.Mesh(out, new THREE.MeshStandardMaterial({ vertexColors: true }))); return o;
+    };
+    // The rock has a table that is domed, a hand too small and not in the middle, and bulges in front under it.
+    const dome = v => { const r = Math.hypot(v.x, v.z), up = v.y > 4.5 && r < 4.9; return V(v.x * .97 + .25, v.y + (up ? .16 * (1 - r / 4.7) : 0), v.z * .97 + (v.y > 1 && v.y < 4 && v.z > 1 ? .3 : 0)); };
+    for (const [id, rough, change] of [['rock', .05, dome], ['trunk_left', .02], ['trunk_right', .02], ['bank', .05], ['buoy', .01]]) {
+      const info = setPieces().find(p => p.id === id), scene = made(info, rough, change); assert.ok(info.draw, `${id} is made by a generator`); assert.ok(!tryPiece(info.piece, scene).report.ok, `${id}: as it comes it will not do`);
+      const loose = readLoose({ scene }), at = seat(info, loose); assert.ok(!at.lost, `${id} is not lost`); const own = seated(info, loose, at.matrix, true); assert.deepEqual(own.report.errors, [], `${id}, in its place`);
+      if (id === 'rock') { assert.ok(own.evened > .03 && own.evened < .25 && own.pressed < .6, `its table levelled by ${own.evened.toFixed(2)} m, and what stands out pressed back by ${own.pressed.toFixed(2)}`); assert.ok(!seated(info, loose, at.matrix, false).report.ok, 'left as it is, the rock will not do'); }
+      const back = await readSkin(plainFile(id, own.sheet, { scene })), { report } = tryPiece(info.piece, back.scene); assert.deepEqual([report.errors, report.triangles], [[], own.report.triangles], `${id}, out of its file`); said.push(`${id} ${(at.miss * 100).toFixed(1)}`);
+    }
+    // One that is none of it stays outside.
+    const rock = setPieces().find(p => p.id === 'rock'), net = seat(rock, readLoose({ scene: made(setPieces().find(p => p.id === 'net'), 0) })); assert.ok(net.lost, 'a net is no rock');
+    for (const { id, draw, name } of setPieces()) { assert.ok(!/king|throne|player|rider|origin|\d ?m\b/i.test(draw), `${id}: whoever draws it is told only what is there to be drawn`); if (draw) assert.ok(asks(draw, true).includes(draw) && !/EYES|arms/.test(asks(draw, true))); assert.ok(readAll().includes(name)); }
+    const guide = readFileSync(join(root, 'docs/KING_TIDE_SKINNING.md'), 'utf8'), num = v => v.toFixed(2);
+    for (const { id, size, budget, draw } of setPieces()) { const row = guide.split('\n').find(l => l.startsWith(`| \`${id}\``)); assert.ok(row, `the guide has a row for ${id}`); assert.ok(row.includes(size.map(num).join(' × ')) && row.includes(budget.toLocaleString('en-US')), `the guide's row of ${id}: ${size.map(num).join(' × ')}, ${budget.toLocaleString('en-US')}`); assert.equal(/by hand/i.test(row), !draw, `${id}: how it is made`); }
+    console.log(`place: brought to where they stand, and out of their files again (off by hundredths of the reach: ${said.join(', ')}); the guide has all ${SET.length}`);
+  }
+
   const scene = () => ({ time: 0, round: 1, king: {}, groms: [], stools: Array.from({ length: 12 }, (_, id) => ({ id, name: String(id), kind: id < 9 ? 'log' : 'throne', r: id < 9 ? KING.stool.r : KING.throne.r, tall: id < 9 ? KING.stool.tall : KING.throne.tall, at: V(id * 7 - 40, KING.sea.race + KING.stool.out, 0), tiltX: 0, tiltZ: 0, turn: id, rim: 'plain', heat: 0, arcs: 0, cracked: 0, state: 'whole', t: 0 })),
     nuts: Array.from({ length: 3 }, (_, id) => ({ id, state: 'off', t: 0, at: V(), to: V(), spin: 0 })), waves: [], marks: [], events: [], water: { level: KING.sea.low, before: KING.sea.low, race: 0, deep: 0, fins: 0, front: null }, rider: { at: V(), v: V(), alive: true, supported: true } });
 
@@ -127,7 +159,7 @@ try {
 
   if (part('table')) {
     const told = [];
-    for (const [id, url] of Object.entries(TIDE_SET)) {
+    for (const [id, url] of Object.entries(table)) {
       const path = join(root, 'public', url); assert.ok(of(id), `TIDE_SET names ${id}, and there is no such piece`); assert.ok(existsSync(path), `${url} is not under public/`); const bytes = readFileSync(path);
       // (nothing is drawn here: its pictures are left where they are)
       globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() { /* nothing */ } }); const { report } = tryPiece(of(id), (await readSkin(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))).scene);

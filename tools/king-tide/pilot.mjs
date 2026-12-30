@@ -11,7 +11,7 @@ const RUN = 9, STOOL = 2.4, CORE = .4, FRONT = 1.2;
 /** When a jump is best made, before the thing gets to him (s): the middle of what is survived, as tools/test-king-tide.mjs measures it. */
 const BEST = { sand: .3, swell: .3, staff: .3 };
 /** Once round with the staff (s), and the rock his throne stands on. */
-export const ROUND = .8, ROCK = { z: -16.4, r: 4.6, top: 4.8 };
+export const ROUND = .8, HANGS = .62, ROCK = { z: -16.4, r: 4.6, top: 4.8 };
 
 /** A small seeded generator, so that a run can be had again. */
 function dice(seed) {
@@ -112,9 +112,9 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
       const t = (Math.hypot(x - w.x, z - w.z) - w.r - CORE) / w.speed + slip(`wave${w.id}`); if (t > -.15 && t < BEST[w.kind] && !wrong(`wave${w.id}`)) jump();
     }
     if (b.sweep && old.sweep) {
-      // (he has it in view all the way round: he knows when)
-      const turn = Math.PI * 2, d = near(b.king, me), way = (((Math.atan2(x - b.king[0], z - b.king[2]) - b.swing) * b.side % turn) + turn) % turn;
-      const t = way * ROUND / turn + (b.act === 'sweep' ? 0 : b.span - b.t) + slip(`staff${m.serial}.${b.side}`);
+      // (he has it in view all the way round: he knows when. And when it stops at the king's side he knows that it is coming back)
+      const turn = Math.PI * 2, d = near(b.king, me), back = b.act === 'sweep' && b.t > b.span, side = back ? -b.side : b.side, way = (((Math.atan2(x - b.king[0], z - b.king[2]) - b.swing) * side % turn) + turn) % turn;
+      const t = way * ROUND / turn + (back ? b.span + HANGS - b.t : b.act === 'sweep' ? 0 : b.span - b.t) + slip(`staff${m.serial}.${side}`);
       if (d < 7.7 && t < BEST.staff && t > .05 && !wrong(`staff${m.serial}`)) jump();
       return done();
     }

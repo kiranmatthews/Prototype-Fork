@@ -43,7 +43,7 @@ export function lies(a: Stage): void {
 /** After so long it is out of sight (s). */
 export const AWAY = 9;
 /** Which way it falls when he lets it be. */
-const LAID = .42;
+const LAID = .5;
 
 /** A hand waits where the shaft is going to come down into it. `at`: that place, as he has it. */
 function awaits(a: Stage, S: 'l' | 'r', at: THREE.Vector3, along: THREE.Vector3): void {
@@ -137,7 +137,7 @@ const giveUp: Act = a => {
   p.nod = -.32 * huff; p.face = .55 * huff; p.lids = .3 + .6 * huff; p.brow = -.4 + .8 * huff; p.jaw = .05; p.look = 1 - huff; p.bend = -.12 * huff + .34 * back - .3 * kick; p.hips.set(.26 * ease(.62, .8, t), 1.86, 0);
   p.pitch = .16 * back - .14 * kick; p.twist = -.35 * back + .3 * kick; p.haste = 1.5; rig.stamp = t > .89 && t < TOE + .02;
   const f = p.foot.r; if (t > .62) {
-    f.on = 'air'; f.at.set(-.76 - .06 * back - .32 * kick, .1 + .75 * back + .08 * kick, -1.1 * back + .85 * kick); f.pitch = 1.1 * back - .25 * kick; f.yaw = -.3; f.knee.set(-.3, -.2 * back, 1); a.there(_p.set(-1.4, 0, 1.3), p.gaze); p.brow = -1;
+    f.on = 'air'; f.at.set(-.76 - .06 * back - .56 * kick, .1 + .75 * back + .08 * kick, -1.1 * back + .85 * kick); f.pitch = 1.1 * back - .25 * kick; f.yaw = -.3; f.knee.set(-.3, -.2 * back, 1); a.there(_p.set(-1.4, 0, 1.3), p.gaze); p.brow = -1;
   }
   // And it is as hard as it looks.
   if (hurt > 0) {

@@ -104,11 +104,14 @@ export interface Seated { readonly sheet: Plain; readonly report: SetReport; /**
 /** The model where this puts it, and what is to be said of it there. `even`: what comes out of a generator is never quite level; what is stood on is made so, and is kept clear, and the rock in front of it. */
 export function seated({ piece }: PieceInfo, model: Loose, m: THREE.Matrix4, even: boolean): Seated {
   const sheet = moved(model, m), { P, N } = sheet, { stood } = piece; let evened = 0, pressed = 0;
+  // Where something stands up out of the table, on every bearing: from there on all of it goes outward, the last of the table as well.
+  const wall = Array<number>(72).fill(Infinity), way = (i: number): number => (Math.round(Math.atan2(P[i], P[i + 2]) / Math.PI * 36) + 72) % 72;
+  if (even && stood?.edge) for (let i = 0; i < P.length; i += 3) { const r = Math.hypot(P[i], P[i + 2]); if (P[i + 1] > stood.top + EVEN / 2 && r > stood.edge - IN && r < stood.edge + CLEAR) for (const k of [71, 0, 1]) { const at = (way(i) + k) % 72; wall[at] = Math.min(wall[at], r - .12); } }
   if (even && stood) for (let i = 0; i < P.length; i += 3) {
-    const r = Math.hypot(P[i], P[i + 2]), up = P[i + 1] - stood.top; if (r < stood.reach + PAST && Math.abs(up) < EVEN && N[i + 1] > 0) { evened = Math.max(evened, Math.abs(up)); P[i + 1] = stood.top; if (N[i + 1] > .8) { N[i] = N[i + 2] = 0; N[i + 1] = 1; } }
+    const r = Math.hypot(P[i], P[i + 2]), up = P[i + 1] - stood.top; if (r < stood.reach + PAST && Math.abs(up) < EVEN && N[i + 1] > 0) { if (r < stood.reach) evened = Math.max(evened, Math.abs(up)); P[i + 1] = stood.top; if (N[i + 1] > .8) { N[i] = N[i + 2] = 0; N[i + 1] = 1; } }
     if (stood.edge === undefined) continue; let to = r;
     // (what stands behind the table; and what is in front of it, from a little below where that begins to matter, for triangles reach over that)
-    if (up >= EVEN / 2 && r < stood.edge + CLEAR && r > stood.edge - IN) to = stood.edge + CLEAR; else if (up < EVEN && P[i + 1] > RIM.low - .5 && P[i + 2] > .1 * r && r > stood.edge + BACK && r < stood.edge + BACK + STICKS) to = stood.edge + BACK;
+    if (up > -EVEN && r < stood.edge + CLEAR && r > wall[way(i)]) to = stood.edge + CLEAR; else if (up < EVEN && P[i + 1] > RIM.low - .5 && P[i + 2] > .1 * r && r > stood.edge + BACK && r < stood.edge + BACK + STICKS) to = stood.edge + BACK;
     if (to !== r) { pressed = Math.max(pressed, Math.abs(to - r)); P[i] *= to / r; P[i + 2] *= to / r; }
   }
   const own = solid(sheet), { report } = tryPiece(piece, own); own.geometry.dispose(); return { sheet, report, evened, pressed };

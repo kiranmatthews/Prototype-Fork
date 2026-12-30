@@ -1,18 +1,22 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { KING } from '../levels/king-tide';
 import { CONST } from '../tuning';
 import { fit, nudged, PAINTED, place, readLoose, still, type Fitted, type Loose, type Nudge, type Placed, type Sheet } from './tideFit';
-import { archive, bindFile, bindName, cut, measured, portraits, skinFile, together } from './tideHandoff';
+import { archive, asks, bindFile, bindName, cut, measured, pictures, plainFile, portraits, skinFile, together, type Picture, type Plain } from './tideHandoff';
 import { rigPlan, tideGrey, type RigSpec } from './tideProxy';
 import { GROM_SHEETS, KING_SHEETS, ReviewFight, SAYS, THING_SHEETS } from './tideReviewScenes';
 import { PARTS, ReviewStage, VIEWS, whose, type Overlay, type PageShot, type PartName, type View } from './tideReviewStage';
 import { amount, handoff, LIMIT, role } from './tideRigNotes';
+import { TIDE_SET, tryPiece, WALKED, type SetReport } from './tideSet';
+import { exportPiece, greyMesh, readAll, seat, seated, setPieces, type PieceInfo } from './tideSetNotes';
 import { fitSkin, greyBody, readSkin, TIDE_SKINS, type SkinReport } from './tideSkin';
 import { faults, lies, sheetOf, strain, type Moment } from './tideStrain';
 import { shellOf } from './tideSurface';
 
 // THE REVIEW PAGE (tools/king-tide/rig-review.html): every rig of King Tide's fight as it is bound and in all it does; its bind pose and its pictures to take out;
-// and a model to put on it, with bones or without, worn at once by the same road the game takes. It is worked from its panels, from its address, and from
+// and a model to put on it, with bones or without, worn at once by the same road the game takes. And every piece of the beach (tideSet.ts), which is no rig and has no acts:
+// where it stands, at every height of the sea; the grey one and its pictures to take out; and a model to stand in its place. It is worked from its panels, from its address, and from
 // tools/king-tide/shoot.mjs by way of `window.__tide`. What is seen is in tideReviewStage.ts. What can be reviewed is what `reviewed` lists.
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T, pick = (id: string): HTMLSelectElement => $<HTMLSelectElement>(id),
@@ -22,16 +26,15 @@ const stage = new ReviewStage($<HTMLCanvasElement>('view-canvas'), $('labels')),
 /** Somebody else says what is to be seen (shoot.mjs): the panels keep out of it until they are touched. */
 let driven = query.has('part');
 
-interface Rig { readonly spec: RigSpec; readonly part: PartName }
-/** Everything that takes a skin, as it is offered in the list at the top of the page: every rig, and the part of the fight it is seen in. Something without bones that a model may take the place of
- * would be another kind of line in here, with its own way out (a grey GLB, pictures) and its own way in. */
-const reviewed = async (): Promise<Rig[]> => stage.rigs();
+interface Rig { readonly spec: RigSpec; readonly part: PartName; /** It is no rig: `spec` is only what a model of it is measured against. */ readonly piece?: PieceInfo }
+/** Everything a model may take the place of, as it is offered in the list at the top of the page: every rig, and the part of the fight it is seen in; and every piece of the beach. */
+const reviewed = async (): Promise<Rig[]> => [...await stage.rigs(), ...setPieces().map((piece): Rig => ({ spec: piece.body, part: 'props', piece }))];
 /** Where one has been sent to look, till one goes elsewhere. */
 let aim: Pick<PageShot, 'turn' | 'down' | 'far' | 'focus'> | null = null;
 let rigs: Rig[] = [], mine: Rig | null = null, chain: string[] = [], playing = false, last = 0, left = 0, busy = false;
 /** The act a rig is best seen in, where it is not the first. */
 const SHOWN: Readonly<Record<string, string>> = { staff: 'slamUp', heap: 'wake', band: 'crowned', hat_urchin: 'crouch', stool: 'struck', throne_log: 'spunOut', coconut: 'coconut' };
-const GROUPS: Readonly<Record<string, string>> = { king: 'The king, and what is his', grom: 'His groms', props: 'What is stood on and thrown' };
+const GROUPS: Readonly<Record<string, string>> = { king: 'The king, and what is his', grom: 'His groms', props: 'What is stood on and thrown', beach: 'The rock and the beach: no rigs, no bones' };
 
 const told = (what: string, stays = true): void => { const note = $('note'); note.textContent = what; note.hidden = !what; if (what && !stays) setTimeout(() => { if (note.textContent === what) note.hidden = true; }, 2600); };
 const wrong = (error: unknown): string => {
@@ -49,14 +52,31 @@ const lower = (text: string): string => text.replace(/^./, c => c.toLowerCase())
 /** Its pictures are to be for a generator: with its arms up, if it has any, and without eyes. */
 const opened = (): boolean => pick('stance').hidden || pick('stance').value === 'open';
 const line = (id: string): string => `${id}: 'enemies/king-tide/${id}.glb',`;
+/** The table the game looks it up in. */
+const table = (r: Rig): Partial<Record<string, string>> => r.piece ? TIDE_SET : TIDE_SKINS;
+/** What is written in the page, and what of it is there, by whether it is a rig or not. */
+const words = (id: string, rig: string, piece: string): void => { $(id).textContent = mine!.piece ? piece : rig; };
 
 // ---- what is looked at
 
 const sheets = (part: PartName): Readonly<Record<string, unknown>> => part === 'grom' ? GROM_SHEETS : part === 'props' ? THING_SHEETS : KING_SHEETS;
+/** The beach by the height of the sea: what a piece of it is looked at in, for it does nothing itself. */
+const SEAS: Readonly<Record<string, { readonly says: string; readonly shot: PageShot }>> = {
+  low: { says: 'Low tide: the first round', shot: { part: 'props,sea', act: 'rest', round: 1 } }, flood: { says: 'The flood: the second round', shot: { part: 'props,sea', act: 'rest', round: 2 } },
+  race: { says: 'The race: the third round', shot: { part: 'props,sea', act: 'rest', round: 3 } }, end: { says: 'The ending: he sits far out', shot: { part: 'king,props,sea', act: 'marooned' } } };
+/** (What lies on the sand is only there while the sea is out; and he sits on the bank in the end.) */
+const seasOf = ({ id }: PieceInfo): string[] => id === 'bank' ? ['end', 'low'] : id === 'rock' || id === 'buoy' ? ['low', 'flood', 'race', 'end'] : ['low', 'end'];
+/** A piece where it stands, and the rider by it for its size: on the ledge of the rock, or as near as he gets to it on the sand. The game's own lens shows it as it is seen in play, with him on the stool that is next to it. */
+function onBeach(piece: PieceInfo): PageShot {
+  const { rock, ring, sea, stool } = KING, { at: [x, , z], box: { min, max }, id } = piece, view = pick('view').value as View, { shot } = SEAS[pick('act').value], mid = id === 'buoy' ? [x, z] : [x + (min[0] + max[0]) / 2, z + (min[2] + max[2]) / 2],
+    top = shot.round === 2 ? sea.flood + stool.out : stool.out, off = ([sx, sz]: readonly [number, number]): number => Math.abs(sx - mid[0]) + Math.abs(sz - mid[1]) / 2, [sx, sz] = [...ring].sort((a, b) => off(a) - off(b))[0], ledge = [rock.x, rock.top, rock.z + rock.r - 1] as const, near = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
+  return { ...shot, piece: id, view, alone: !tick('scenery').checked, turn: num('turn'), down: num('down'), far: num('far'), fov: num('fov'), ...aim,
+    rider: id === 'rock' || id === 'boulders' ? view !== 'game' || shot.round === 3 ? ledge : [sx, top, sz] : view === 'game' ? shot.round === 3 ? ledge : [sx, top, sz] : [near(mid[0], WALKED[0] - .4), 0, near(mid[1], WALKED[1] - .4)] };
+}
 /** With everything there is round it, or by itself. */
 const parts = (r: Rig): string => !tick('scenery').checked ? r.part : r.part === 'king' ? Object.keys(PARTS).join() : r.part === 'grom' ? 'grom,props,sea,marks,fx' : 'props,sea,marks,fx';
 const asked = (): PageShot => {
-  const view = pick('view').value as View, r = mine!;
+  if (mine!.piece) return onBeach(mine!.piece); const view = pick('view').value as View, r = mine!;
   return { part: tick('bind').checked ? r.part : parts(r), alone: !tick('scenery').checked, act: pick('act').value, then: chain, view, bind: tick('bind').checked, rig: r.spec.id, on: view === 'game' ? undefined : r.spec.id,
     only: r.spec.id === 'hat_urchin' ? 'urchin' : 'grom',
     span: num('span'), count: num('count'), yaw: num('yaw'), round: num('round'), crown: num('crown'), side: num('side') === -1 ? -1 : 1, far: num('far'), fov: num('fov'),
@@ -78,16 +98,22 @@ function card(): void {
 }
 
 function about(): void {
-  const { spec } = mine!, n = handoff(spec.id), of = (k: string): number => spec.joints.filter(j => role(j) === k).length, list = $('about'),
+  if (mine!.piece) { aboutPiece(mine!.piece); return; } const { spec } = mine!, n = handoff(spec.id), of = (k: string): number => spec.joints.filter(j => role(j) === k).length, list = $('about'),
     rows: [string, string][] = [['Triangles', `${n.budget.toLocaleString('en-US')} is what to ask for; ${LIMIT.toLocaleString('en-US')} at the most`],
       ['Pictures', n.above ? 'One is enough: three-quarter, which looks down on it.' : 'Four, from its sheet: front, left, back, right.'],
       ['Joints', ([['bone', of('bone') + 1], ['leaf', of('leaf'), 'leaves'], ['socket', of('socket')]] as const).filter(([, k]) => k).map(([one, k, more]) => count(k, one, more)).join(', ')], ['Squashes', n.squash], ['Holds', n.holds],
       ['Seen', n.seen + (n.many > 1 ? ` Up to ${n.many} at once.` : '')]];
   if (n.own.length) rows.push(['By themselves', `${[...new Set(n.own.map(j => said(j).replace(/^(left|right) /, '')))].join(', ')}: they move only if they are separate things.${n.eyes.length ? ' A face without eyes is given ours.' : ''}`]);
   if (n.apart) rows.push(['Goes to pieces', n.apart.length ? 'A model of one piece is cut up for it; the raw faces inside are ours.' : 'Every thing on it falls by itself: model them apart.']);
-  list.replaceChildren(...rows.flatMap(([a, b]) => { const term = document.createElement('dt'), dd = document.createElement('dd'); term.textContent = a; dd.textContent = b; return [term, dd]; }));
+  terms(list, rows);
+}
+const terms = (list: HTMLElement, rows: readonly (readonly [string, string])[]): void => { list.replaceChildren(...rows.flatMap(([a, b]) => { const term = document.createElement('dt'), dd = document.createElement('dd'); term.textContent = a; dd.textContent = b; return [term, dd]; })); };
+function aboutPiece({ budget, draw, what, seen, rules }: PieceInfo): void {
+  terms($('about'), [['Triangles', `${budget.toLocaleString('en-US')} is what to ask for; ${LIMIT.toLocaleString('en-US')} at the most`], ['What it is', what], ['Seen', seen],
+    ['Made', draw ? 'By a generator, from one picture: three-quarter, which looks down on it. It has no bones: do not rig it.' : 'By hand, over the grey one, and without bones: a generator makes one thing at a time, and nothing thin. Or leave it grey.'], ...rules.map((r, i): [string, string] => [i ? '' : 'Rules', r])]);
 }
 function acts(want?: string | null): void {
+  if (mine!.piece) { const names = seasOf(mine!.piece); pick('act').replaceChildren(...names.map(n => new Option(SEAS[n].says, n))); pick('act').value = want && names.includes(want) ? want : names[0]; chain = []; links(); return; }
   const names = Object.keys(sheets(mine!.part)), says = SAYS[mine!.part as 'king'], own = SHOWN[mine!.spec.id] ?? (names.includes('idle') ? 'idle' : names[0]);
   pick('act').replaceChildren(...names.map(n => new Option(`${n} · ${says[n] ?? ''}`, n))); pick('act').value = want && names.includes(want) ? want : own; chain = []; links();
 }
@@ -98,7 +124,17 @@ function links(): void {
   }));
 }
 async function choose(id: string, act?: string | null): Promise<void> {
-  aim = null; mine = rigs.find(r => r.spec.id === id) ?? rigs[0]; pick('rig').value = mine.spec.id; about(); acts(act); guestShown(); await go(num('t') ?? 0, num('t') === undefined);
+  aim = null; mine = rigs.find(r => r.spec.id === id) ?? rigs[0]; pick('rig').value = mine.spec.id; kind(); about(); acts(act); guestShown(); await go(num('t') ?? 0, num('t') === undefined);
+}
+
+/** Whether our grey body is seen through a model. (Where a piece of the beach will not do it always is: that shows what is wrong.) */
+const through = { rig: true, piece: false };
+/** The page for a rig, or for a piece of the beach: that has no bones to show, no acts to play and no bind pose. */
+function kind(): void {
+  const piece = !!mine!.piece; for (const id of ['bones', 'then', 'step', 'when']) $(id).hidden = piece; if (piece) { tick('bind').checked = false; pick('overlay').value = 'none'; stage.mark('none'); }
+  words('kind', 'Rig', 'Piece of the beach'); words('motion', 'Motion', 'The sea'); words('put', 'Put a model on it', 'Put a model in its place'); words('all-round', 'The sea, the logs and all the rest', 'The sea, the sand and all the rest');
+  words('export', 'Bind pose · GLB', 'The grey one · GLB'); words('export-all', `All ${rigs.filter(r => !r.piece).length} rigs · ZIP`, `All ${rigs.filter(r => r.piece).length} pieces · ZIP`); words('settle', 'Settle from here', 'As its file has it');
+  words('bend-says', 'Bend it into the rig’s pose', 'Level its top, and keep it clear'); words('ghost-says', 'Our grey body through it, in the bind pose', 'The grey one through it'); words('save', 'Download the skin', 'Download the model'); words('off', 'Take it off', 'Take it away'); tick('ghost').checked = through[piece ? 'piece' : 'rig']; pick('act').setAttribute('aria-label', piece ? 'The sea' : 'Act');
 }
 
 /** A joint's name as one would say it. */
@@ -117,6 +153,7 @@ interface Guest {
   /** Without bones: what it is, where it was found to lie, how it has been helped, and what was made of it. */
   readonly loose: Loose | null; placed: Placed | null; nudge: Nudge; fitted: Fitted | null; bend: boolean;
   /** Our eyes are to be in it, or not; not said, the fitting sees whether it has any. */ eyes?: boolean;
+  /** Of a piece of the beach: the file as it came; whether it is to stand as that has it; and what was made of it otherwise. */ readonly came?: ArrayBuffer; whole?: boolean; sheet?: Plain | null;
   /** The file the game takes, and where the page keeps it. */ bytes: ArrayBuffer | null; url: string; worn: boolean;
   /** What is to be said of it. */ lines: Line[];
 }
@@ -128,7 +165,7 @@ const look = (): void => { if (innerWidth <= 820) return; const drop = $('drop')
 /** The parts a rig is seen in. */
 const within = (r: Rig): PartName[] => r.spec.id === 'band' ? ['king', 'grom'] : [r.part];
 async function bring(name: string, bytes: ArrayBuffer, asLoose = false): Promise<void> {
-  if (!mine || busy) return; works(true); const { spec, part } = mine; ($('model').parentElement as HTMLDetailsElement).open = true; look(); if (guests.get(spec.id)?.worn) await stage.remake(within(mine));
+  if (!mine || busy) return; if (mine.piece) { await bringPiece(name, bytes, mine.piece); return; } works(true); const { spec, part } = mine; ($('model').parentElement as HTMLDetailsElement).open = true; look(); if (guests.get(spec.id)?.worn) await stage.remake(within(mine));
   off(spec.id); report([{ kind: '', text: `Reading ${name} …` }]); await breath();
   try {
     const gltf = await readSkin(bytes.slice(0)), tried = fitSkin(rigPlan(spec), gltf), sheets = tried.meshes.map(sheetOf); for (const m of tried.meshes) m.geometry.dispose(); const { report: r } = tried;
@@ -152,7 +189,7 @@ async function bring(name: string, bytes: ArrayBuffer, asLoose = false): Promise
 /** What came of trying one with bones on, said shortly. */
 function tries(name: string, bytes: ArrayBuffer, gltf: GLTF, r: SkinReport): Line[] {
   const names = new Set<string>(), out: Line[] = []; gltf.scene.traverse(o => { if ((o as THREE.Bone).isBone) names.add(o.name); });
-  const knows = (x: Rig): number => x.spec.joints.filter(j => names.has(j.id)).length, best = rigs.reduce((a, b) => knows(b) > knows(a) ? b : a, mine!);
+  const knows = (x: Rig): number => x.piece ? 0 : x.spec.joints.filter(j => names.has(j.id)).length, best = rigs.reduce((a, b) => knows(b) > knows(a) ? b : a, mine!);
   if (best !== mine) return [{ kind: 'bad', text: `Its joints are those of another rig: ${best.spec.name}. Choose that one, and give it this file again.`, go: { name: 'Go to it', run: () => { void choose(best.spec.id); } } }];
   const strange = r.warnings.filter(w => /is not one of ours/.test(w)), first = (text: string): string => text.replace(/^./, c => c.toUpperCase()); for (const text of r.errors) if (!/triangles/.test(text)) out.push({ kind: 'bad', text: `${first(text)}.` });
   for (const text of r.warnings) if (!strange.includes(text)) out.push({ kind: /left out$/.test(text) ? 'bad' : 'odd', text: `${first(text)}.` });
@@ -167,13 +204,46 @@ function ourselves(gltf: GLTF, spec: RigSpec): number {
 }
 /** How much of it there is; and how many triangles of it are our own: eyes, or raw faces. */
 function size(gltf: GLTF, triangles: number, spec: RigSpec, eyes = 0): Line[] {
-  const all = amount(spec.id, triangles, eyes), out: Line[] = [{ ...all, ...(all.text.endsWith('; or') ? { go: { name: 'leave our eyes out of it', run: () => { const g = guests.get(spec.id); if (g) void refit(g, () => { g.eyes = false; }); } } } : {}) }], pictures = new Set<THREE.Texture>();
+  const all = amount(spec.id, triangles, eyes, mine?.piece?.budget), out: Line[] = [{ ...all, ...(all.text.endsWith('; or') ? { go: { name: 'leave our eyes out of it', run: () => { const g = guests.get(spec.id); if (g) void refit(g, () => { g.eyes = false; }); } } } : {}) }], pictures = new Set<THREE.Texture>();
   gltf.scene.traverse(o => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const t of Object.values(m)) if (t instanceof THREE.Texture) pictures.add(t); });
   const sizes = [...pictures].map(t => t.image as { width: number; height: number }).filter(Boolean), widest = Math.max(0, ...sizes.map(i => Math.max(i.width, i.height)));
   if (!sizes.length) out.push({ kind: 'odd', text: 'There is no picture on it: only what colour it has in its material or its points.' });
   else out.push({ kind: widest > 2048 ? 'odd' : '',
     text: `${sizes.length === 1 ? 'One picture' : `${sizes.length} pictures`}, ${sizes[0].width} × ${sizes[0].height}${widest > 2048 ? ': 2048 is as much as anybody will ever see of it' : ''}.` });
   return out;
+}
+
+// ---- one that takes the place of a piece of the beach
+
+async function bringPiece(name: string, bytes: ArrayBuffer, piece: PieceInfo): Promise<void> {
+  works(true); const { spec } = mine!; ($('model').parentElement as HTMLDetailsElement).open = true; look(); if (guests.get(spec.id)?.worn) await stage.remake(['props']); off(spec.id); report([{ kind: '', text: `Reading ${name} …` }]); await breath();
+  try {
+    const gltf = await readSkin(bytes.slice(0)), own = tryPiece(piece.piece, gltf.scene), { triangles } = own.report, lines = size(gltf, triangles, spec), plain = !!triangles && triangles <= LIMIT && !own.report.errors.some(e => /bones|nowhere/.test(e));
+    const guest: Guest = { name, gltf, loose: plain ? readLoose(gltf) : null, placed: null, nudge: still(), fitted: null, bytes, came: bytes, url: '', worn: false, bend: true, whole: true, lines }; guests.set(spec.id, guest);
+    if (plain) {
+      // (who has modelled it over the grey one has it where he wants it: it is only told what is wrong. What comes from a generator is of some size and lies anywhere.)
+      const { box: { min, max }, size: grey } = piece, { box } = own.body, reach = Math.hypot(...grey) * .15, over = own.report.ok || [0, 1, 2].every(i => Math.abs(box.min.getComponent(i) - min[i]) < reach && Math.abs(box.max.getComponent(i) - max[i]) < reach);
+      guest.placed = { matrix: new THREE.Matrix4(), miss: 0, unsure: false, lost: false }; if (!over) { report([...lines, { kind: '', text: 'Finding its place …' }]); await breath(); guest.placed = seat(piece, guest.loose!); guest.whole = false; }
+      await stands(guest, piece);
+    } else guest.lines.push(...refusals(own.report));
+  } catch (error) { off(spec.id); guestShown(); report([{ kind: 'bad', text: `${name}: ${wrong(error)}` }]); look(); await go(0, true); works(false); return; }
+  guestShown(); look(); works(false);
+}
+/** What is wrong with it where it stands, as the game would say it. (How many triangles there are has been said.) */
+const refusals = ({ errors, warnings }: SetReport): Line[] => [...errors.filter(e => !/is the most a model may have/.test(e)).map((e): Line => ({ kind: 'bad', text: `${e.replace(/^./, c => c.toUpperCase())}.` })), ...warnings.map((w): Line => ({ kind: 'odd', text: `${w.replace(/^./, c => c.toUpperCase())}.` }))];
+/** It stands where it has been put: in the game's own way, if it keeps to the rules, and otherwise only here, with the grey one seen through it. */
+async function stands(guest: Guest, piece: PieceInfo): Promise<void> {
+  const { spec } = mine!, { gltf, placed } = guest, loose = guest.loose!, moved = Object.values(guest.nudge).some((v, i) => v !== (i ? 0 : 1)), lost = placed!.lost && !moved, asItIs = guest.whole && !moved, out = size(gltf, loose.F.length / 3, spec), m = (v: number): string => v < .995 ? `${Math.round(v * 100)} cm` : `${v.toFixed(2)} m`;
+  const made = asItIs ? null : seated(piece, loose, nudged(spec, placed!.matrix, guest.nudge), guest.bend && !lost), r = made ? made.report : tryPiece(piece.piece, gltf.scene).report; guest.sheet = made?.sheet ?? null; guest.bytes = made ? plainFile(piece.id, made.sheet, gltf) : guest.came!;
+  if (lost) out.push({ kind: 'bad', text: 'It lies on hardly any of the grey one. Is it a model of this piece? If it is, turn it and move it with the sliders till it does.' });
+  else {
+    if (r.ok) out.unshift({ kind: '', text: `It keeps to all of the rules, and stands there as the game will have it${asItIs ? ', from your file as it is' : ''}.` });
+    if (made) out.push({ kind: '', text: moved ? 'It stands where you have put it, and the file from here has it so.' : 'It came in another size, or lay elsewhere: it has been brought to where the grey one stands, and the file from here has it so.' });
+    if (made && made.evened > .02) out.push({ kind: made.evened > .2 ? 'odd' : '', text: `Its top was uneven by up to ${m(made.evened)}, and has been levelled: somebody ${piece.id === 'bank' ? 'sits' : 'stands'} on it.` });
+    if (made && made.pressed > .02) out.push({ kind: made.pressed > .6 ? 'odd' : '', text: `What stood over the edge of its top, or out in front of it, has been pressed back, by ${m(made.pressed)} at the most.` });
+    out.push(...refusals(r)); if (!r.ok) out.push({ kind: 'odd', text: 'The game would not take it like that: it would leave the grey one there, and say the same. Have its place found again, move it with the sliders until no red is left, or put it right where it was made.' });
+  }
+  guest.lines = out; await (r.ok && !lost ? wear(guest) : bare(guest));
 }
 
 /** What a rig does, gone through once: whoever puts something on it has to know what that will have to bear. (Only what has arms and legs draws a skin out.) */
@@ -266,21 +336,21 @@ async function painted(gltf: GLTF): Promise<NonNullable<Parameters<typeof fit>[3
 
 /** On to the rig by the same road the game takes: a line in the table, and everything that wears it made anew. */
 async function wear(guest: Guest): Promise<void> {
-  const { spec } = mine!; if (guest.url) URL.revokeObjectURL(guest.url); guest.url = URL.createObjectURL(new Blob([guest.bytes!], { type: 'model/gltf-binary' })); TIDE_SKINS[spec.id] = guest.url; guest.worn = true;
+  const { spec } = mine!; if (guest.url) URL.revokeObjectURL(guest.url); guest.url = URL.createObjectURL(new Blob([guest.bytes!], { type: 'model/gltf-binary' })); table(mine!)[spec.id] = guest.url; guest.worn = true;
   await stage.remake(within(mine!)); trial(guest); await go(tick('bind').checked ? 0 : Math.max(0, stage.fight.t), playing || !tick('bind').checked);
 }
 /** Not on to it after all: it stands there in the grey. */
 async function bare(guest: Guest): Promise<void> {
-  if (guest.url) URL.revokeObjectURL(guest.url); guest.url = ''; guest.worn = false; delete TIDE_SKINS[mine!.spec.id]; await stage.remake(within(mine!)); trial(guest); await go(tick('bind').checked ? 0 : Math.max(0, stage.fight.t), playing);
+  if (guest.url) URL.revokeObjectURL(guest.url); guest.url = ''; guest.worn = false; delete table(mine!)[mine!.spec.id]; await stage.remake(within(mine!)); trial(guest); await go(tick('bind').checked ? 0 : Math.max(0, stage.fight.t), playing);
 }
-function off(id: string): void { const g = guests.get(id); if (!g) return; guests.delete(id); if (g.url) URL.revokeObjectURL(g.url); delete TIDE_SKINS[id]; g.loose?.surface.dispose(); trial(undefined); }
+function off(id: string): void { const g = guests.get(id); if (!g) return; guests.delete(id); if (g.url) URL.revokeObjectURL(g.url); delete table(rigs.find(r => r.spec.id === id)!)[id]; g.loose?.surface.dispose(); trial(undefined); }
 
 /** The model as it lies now, with our grey body to be seen through it: as it came while it is moved, as it was bent once it has been fitted. */
 let trialled: THREE.Object3D | null = null;
 function trial(guest: Guest | undefined, raw = false): void {
   if (trialled) trialled.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const k of [m.material].flat()) k.dispose(); } }); trialled = null;
   if (!guest?.loose || !guest.placed || !mine) { stage.try(null); return; }
-  const { spec } = mine, group = new THREE.Group(), { loose, fitted } = guest, parser = guest.gltf.parser,
+  const { spec, piece } = mine, group = new THREE.Group(), { loose, fitted } = guest, parser = guest.gltf.parser,
     made = (P: Float32Array, N: Float32Array, F: Uint32Array, more: Loose['more'], runs: Loose['runs'], ours: boolean, skin?: { J: Uint16Array; W: Float32Array }): void => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(new THREE.BufferAttribute(F, 1));
     for (const e of more) g.setAttribute(e.name, new THREE.BufferAttribute(e.data, e.size));
@@ -295,12 +365,14 @@ function trial(guest: Guest | undefined, raw = false): void {
       });
     const mesh = new THREE.Mesh(shape, paint); mesh.castShadow = mesh.receiveShadow = true; if (raw) mesh.applyMatrix4(nudged(spec, guest.placed!.matrix, guest.nudge)); group.add(mesh);
   };
-  if (raw || !fitted) made(loose.P, loose.N, loose.F, loose.more, loose.runs, false); else for (const s of fitted.sheets) made(s.P, s.N, s.F, s.more, s.runs, s.ours, s);
-  if (tick('ghost').checked && pick('overlay').value !== 'weights') {
+  // (a piece of the beach that is in its place is seen there as the game has it)
+  if (piece) { if (!raw && guest.sheet) { const { P, N, F, more, runs } = guest.sheet; if (!guest.worn) made(P, N, F, more, runs, false); } else if (raw || !guest.worn) made(loose.P, loose.N, loose.F, loose.more, loose.runs, false); }
+  else if (raw || !fitted) made(loose.P, loose.N, loose.F, loose.more, loose.runs, false); else for (const s of fitted.sheets) made(s.P, s.N, s.F, s.more, s.runs, s.ours, s);
+  if ((tick('ghost').checked || piece && (raw || !guest.worn)) && pick('overlay').value !== 'weights') {
     const grey = tideGrey(new THREE.Vector4(.3, .95, .8, .75)); grey.transparent = true; grey.opacity = .3; grey.depthWrite = false; const ghost = new THREE.Mesh(greyBody(spec).geometry(), grey);
     ghost.renderOrder = 5; group.add(ghost);
   }
-  trialled = group; stage.try(group);
+  trialled = group; stage.try(group, !!piece && guest.worn && !raw);
 }
 
 // ---- its panel
@@ -316,26 +388,27 @@ const STEER: readonly (readonly [keyof Nudge, string, number, number, number, (v
   ['turn', 'Turn', -180, 180, 1, v => `${v.toFixed(0)}°`], ['tilt', 'Tilt', -180, 180, 1, v => `${v.toFixed(0)}°`], ['roll', 'Roll', -180, 180, 1, v => `${v.toFixed(0)}°`],
   ['side', 'To its left', -1, 1, .005, v => `${v.toFixed(2)} m`], ['up', 'Up', -1, 1, .005, v => `${v.toFixed(2)} m`], ['front', 'Forward', -1, 1, .005, v => `${v.toFixed(2)} m`]];
 function guestShown(): void {
-  const spec = mine!.spec, g = guests.get(spec.id), n = handoff(spec.id); trial(g); $('fit').hidden = !g?.loose || !g.placed; $('done').hidden = !g?.worn; $('off').hidden = !g; $('save').hidden = !g?.loose || !g.worn; report(g?.lines ?? []);
-  $('cut').hidden = n.above; pick('stance').hidden = !rigPlan(spec).limbs.length && !n.eyes.length; $('hint').textContent = g ? `${g.name}. Another one takes its place.`
+  const { spec, piece } = mine!, g = guests.get(spec.id), n = handoff(spec.id); trial(g); $('fit').hidden = !g?.loose || !g.placed; $('done').hidden = !g?.worn; $('off').hidden = !g; $('save').hidden = !g?.worn || asCame(g); report(g?.lines ?? []);
+  $('cut').hidden = n.above || !!piece; pick('stance').hidden = !rigPlan(spec).limbs.length && !n.eyes.length; $('hint').textContent = g ? `${g.name}. Another one takes its place.`
+    : piece ? `Or drop it anywhere on the page. Of whatever size it is and wherever it lies in its file, it is brought to where the grey one stands. It takes the place of what is chosen: ${lower(spec.name)}.`
     : `Or drop it anywhere on the page. With bones of these names it is tried on, without any it is fitted. It goes on the rig that is chosen: ${lower(spec.name)}.`;
   $('source').textContent = g ? g.name : ''; tick('bend').checked = g?.bend ?? true; tick('eyes').checked = g?.eyes ?? g?.fitted?.report.eyes ?? false; $('eyes-label').hidden = !n.eyes.length;
-  (tick('bend').parentElement as HTMLElement).hidden = !rigPlan(spec).limbs.length;
+  (tick('bend').parentElement as HTMLElement).hidden = piece ? !piece.piece.stood : !rigPlan(spec).limbs.length;
   if (g?.loose) { const long = shellOf(spec).size;
   $('steer').replaceChildren(...STEER.flatMap(([key, name, min, max, step, says]) => {
   const metres = says(1).endsWith('m'), label = document.createElement('label'), input = document.createElement('input'), out = document.createElement('output'), k = metres ? long * .12 : 1;
-  label.textContent = name; label.htmlFor = input.id = `steer-${key}`;
+  label.textContent = piece && key === 'side' ? 'To the right' : piece && key === 'front' ? 'To the front' : name; label.htmlFor = input.id = `steer-${key}`;
   Object.assign(input, { type: 'range', min: String(min * k), max: String(max * k), step: String(metres ? long * 5e-4 : step), value: String(g.nudge[key]) }); out.textContent = says(g.nudge[key]);
     input.oninput = () => {
       g.nudge[key] = Number(input.value); out.textContent = says(g.nudge[key]);
-      if (!tick('bind').checked) { tick('bind').checked = true; void go(0, false).then(() => trial(g, true)); } else { trial(g, true); stage.draw(); }
+      if (!piece && !tick('bind').checked) { tick('bind').checked = true; void go(0, false).then(() => trial(g, true)); } else { trial(g, true); stage.draw(); }
     };
     input.onchange = () => { void refit(g); }; return [label, input, out]; })); }
   if (g?.worn) {
     const file = `${spec.id}.glb`,
-      steps = [g.loose ? ['Save it as ', file, ' in ', 'public/enemies/king-tide/'] : ['Copy your file to ', `public/enemies/king-tide/${file}`],
-        ['Write this line into ', 'TIDE_SKINS', ' in ', 'src/boss/tideSkin.ts', ': ', line(spec.id)],
-        ...(spec.id === 'king' ? [['Take the faces in his health bar again, for they are pictures of him: with ', 'npm run dev', ' running, ', 'node tools/king-tide/portraits.mjs', '; and then ', 'node tools/test-boss-hud.mjs']] : []), ['Run ', 'npm run check:tide-rigs', ', and play the fight.']];
+      steps = [asCame(g) ? ['Copy your file to ', `public/enemies/king-tide/${file}`] : ['Save it as ', file, ' in ', 'public/enemies/king-tide/'],
+        ['Write this line into ', ...piece ? ['TIDE_SET', ' in ', 'src/boss/tideSet.ts'] : ['TIDE_SKINS', ' in ', 'src/boss/tideSkin.ts'], ': ', line(spec.id)],
+        ...(spec.id === 'king' ? [['Take the faces in his health bar again, for they are pictures of him: with ', 'npm run dev', ' running, ', 'node tools/king-tide/portraits.mjs', '; and then ', 'node tools/test-boss-hud.mjs']] : []), ['Run ', piece ? 'node tools/test-tide-set.mjs' : 'npm run check:tide-rigs', ', and play the fight.']];
     $('where').replaceChildren(...steps.map(words => {
       const li = document.createElement('li'); words.forEach((w, i) => { if (i % 2) { const c = document.createElement('code'); c.textContent = w; li.append(c); } else li.append(w); }); return li;
     }));
@@ -347,8 +420,10 @@ function guestShown(): void {
   }));
   card();
 }
+/** The game takes its file as it came. */
+const asCame = (g: Guest): boolean => g.came ? !g.sheet : !g.loose;
 async function refit(g: Guest, before?: () => void): Promise<void> {
-  if (busy || !g.loose) return; works(true); try { before?.(); await breath(); await dress(g); } catch (error) { g.lines = [{ kind: 'bad', text: wrong(error) }]; } guestShown(); stage.draw(); works(false);
+  if (busy || !g.loose) return; works(true); try { before?.(); await breath(); await (mine!.piece ? stands(g, mine!.piece) : dress(g)); } catch (error) { g.lines = [{ kind: 'bad', text: wrong(error) }]; } guestShown(); stage.draw(); works(false);
 }
 
 // ---- the page itself
@@ -382,16 +457,19 @@ function wire(): void {
     const b = $<HTMLButtonElement>(button), was = b.textContent; b.disabled = true;
     try { save(name, new Blob([await make() as BlobPart], { type })); } catch (error) { told(`Could not be made: ${wrong(error)}`); } b.disabled = false; b.textContent = was;
   };
-  $('export').addEventListener('click', () => { void out('export', bindName(mine!.spec), () => bindFile(mine!.spec), 'model/gltf-binary'); });
+  $('export').addEventListener('click', () => { const { spec, piece } = mine!; void out('export', piece ? `${piece.id}-grey.glb` : bindName(spec), () => piece ? exportPiece(piece.id) : bindFile(spec), 'model/gltf-binary'); });
   $('export-all').addEventListener('click', () => {
-    void out('export-all', 'king-tide-rigs.zip', () => archive(rigs.map(r => r.spec), n => { $('export-all').textContent = `${n} of ${rigs.length}`; }), 'application/zip');
+    if (mine!.piece) { void out('export-all', 'king-tide-beach.zip', async () => together([...await Promise.all(setPieces().map(async ({ id }): Promise<Picture> => ({ name: `${id}-grey.glb`, picture: new Blob([await exportPiece(id)]) }))), { name: 'README.txt', picture: new Blob([readAll()]) }]), 'application/zip'); return; }
+    const own = rigs.filter(r => !r.piece); void out('export-all', 'king-tide-rigs.zip', () => archive(own.map(r => r.spec), n => { $('export-all').textContent = `${n} of ${own.length}`; }), 'application/zip');
   });
   $('pictures').addEventListener('click', () => {
-    const { spec } = mine!; void out('pictures', `${spec.id}-pictures.zip`, async () => together(await portraits(spec, opened())), 'application/zip');
+    const { spec, piece } = mine!; void out('pictures', `${spec.id}-pictures.zip`, async () => together(await (piece ? ofPiece(piece) : portraits(spec, opened()))), 'application/zip');
   });
+  /** (With nothing to say to an image model where a generator is of no use.) */
+  const ofPiece = async ({ id, piece, draw }: PieceInfo): Promise<Picture[]> => { const object = greyMesh(piece); try { return await pictures({ id, object, box: object.geometry.boundingBox!.clone(), above: true, say: draw && asks(draw, true) }); } finally { object.geometry.dispose(); object.material.dispose(); } };
   /** A sheet that somebody has drawn anew: its four sides, as a generator wants them. */
   const views = async (sheet: File): Promise<void> => {
-    const { spec } = mine!; if (handoff(spec.id).above) { told(`There is no sheet of ${lower(spec.name)}: that one picture goes to the generator as it is.`); return; }
+    const { spec, piece } = mine!; if (piece || handoff(spec.id).above) { told(`There is no sheet of ${lower(spec.name)}: that one picture goes to the generator as it is.`); return; }
     try {
       const list = await cut(spec, opened(), sheet), { width } = await createImageBitmap(list[0].picture); save(`${spec.id}-views.zip`, new Blob([await together(list) as BlobPart], { type: 'application/zip' }));
       told(`Cut into ${list.map(v => v.name.replace(/^.*-|\.png$/g, '')).join(', ')}, each ${width} × ${width}: ${spec.id}-views.zip.${width < 900 ? ' That is little to make a face from: have each of them drawn once more, larger and sharper, with the whole sheet beside it.' : ''}`);
@@ -407,10 +485,10 @@ function wire(): void {
   addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
   addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); take(e.dataTransfer?.files); });
   const guest = (): Guest => guests.get(mine!.spec.id)!;
-  $('settle').addEventListener('click', () => { const g = guest(); void refit(g, () => { g.placed = place(mine!.spec, g.loose!, nudged(mine!.spec, g.placed!.matrix, g.nudge)); g.nudge = still(); }); });
-  $('again').addEventListener('click', () => { const g = guest(); void refit(g, () => { g.placed = place(mine!.spec, g.loose!); g.nudge = still(); }); });
+  $('settle').addEventListener('click', () => { const g = guest(); if (mine!.piece) { void refit(g, () => { g.whole = true; g.placed = { matrix: new THREE.Matrix4(), miss: 0, unsure: false, lost: false }; g.nudge = still(); }); return; } void refit(g, () => { g.placed = place(mine!.spec, g.loose!, nudged(mine!.spec, g.placed!.matrix, g.nudge)); g.nudge = still(); }); });
+  $('again').addEventListener('click', () => { const g = guest(); void refit(g, () => { if (mine!.piece) g.whole = false; g.placed = mine!.piece ? seat(mine!.piece, g.loose!) : place(mine!.spec, g.loose!); g.nudge = still(); }); });
   for (const id of ['bend', 'eyes'] as const) tick(id).addEventListener('change', () => { const g = guest(); void refit(g, () => { g[id] = tick(id).checked; }); });
-  tick('ghost').addEventListener('change', () => { trial(guest()); stage.draw(); });
+  tick('ghost').addEventListener('change', () => { through[mine!.piece ? 'piece' : 'rig'] = tick('ghost').checked; trial(guest()); stage.draw(); });
   $('save').addEventListener('click', () => { const g = guest(); if (g.bytes) save(`${mine!.spec.id}.glb`, new Blob([g.bytes], { type: 'model/gltf-binary' })); });
   $('off').addEventListener('click', () => { off(mine!.spec.id); void stage.remake(within(mine!)).then(() => { guestShown(); return go(0, true); }); });
   $('copy').addEventListener('click', () => { void navigator.clipboard.writeText(line(mine!.spec.id)).then(() => told('Copied.', false), () => told(line(mine!.spec.id))); });
@@ -419,7 +497,8 @@ function wire(): void {
 function frame(now: number): void {
   requestAnimationFrame(frame); if (!playing || driven) return; const passed = Math.min(.1, (now - last) / 1000) * Number(pick('rate').value); last = now; for (left += passed; left >= dt; left -= dt) stage.step(dt);
   // Round again, a breath after the last act is over.
-  if (stage.fight.t > stage.fight.length + .8) stage.again(); stage.draw(left / dt); clock();
+  // (The beach at one height of the sea does nothing that is ever over.)
+  if (stage.fight.t > stage.fight.length + .8 && !(stage.shot.piece && stage.shot.act === 'rest')) stage.again(); stage.draw(left / dt); clock();
 }
 
 /** (Not waited for out in the open: once this is built, the parts it asks for wait in their turn for this file to be done.) */
@@ -434,11 +513,10 @@ async function start(): Promise<void> {
     window.__tide = tide;
   }
   rigs = await reviewed();
-  for (const part of ['king', 'grom', 'props'] as const) {
-    const group = document.createElement('optgroup'); group.label = GROUPS[part]; for (const r of rigs) if (r.part === part) group.append(new Option(r.spec.name, r.spec.id)); pick('rig').append(group);
+  for (const part of ['king', 'grom', 'props', 'beach'] as const) {
+    const group = document.createElement('optgroup'); group.label = GROUPS[part]; for (const r of rigs) if ((r.piece ? 'beach' : r.part) === part) group.append(new Option(r.spec.name, r.spec.id)); pick('rig').append(group);
   }
-  $('export-all').textContent = `All ${rigs.length} rigs · ZIP`;
-  if (driven) { mine = rigs.find(r => query.get('part')!.split(',').includes(r.part)) ?? rigs[0]; pick('rig').value = mine.spec.id; about(); acts(query.get('act')); }
+  if (driven) { mine = rigs.find(r => query.get('part')!.split(',').includes(r.part)) ?? rigs[0]; pick('rig').value = mine.spec.id; kind(); about(); acts(query.get('act')); }
   else { pick('view').value = query.get('view') ?? 'close'; tick('bind').checked = query.get('bind') === '1'; await choose(query.get('rig') ?? 'king', query.get('act')); window.__tide = tide; }
   requestAnimationFrame(frame);
 }

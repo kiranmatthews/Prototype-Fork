@@ -4,7 +4,9 @@ import { KING, KING_TIDE_LEVEL } from '../levels/king-tide';
 import { CONST } from '../tuning';
 import { BoneSet } from './tideBones';
 import { rigPlan, type RigSpec } from './tideProxy';
+import type { TideProps } from './tideProps';
 import { ReviewFight, type ReviewShot } from './tideReviewScenes';
+import type { SetSlot } from './tideSet';
 import type { TideShot } from './tideShot';
 import { handoff } from './tideRigNotes';
 import { SkinSlot } from './tideSkin';
@@ -35,6 +37,8 @@ export interface PageShot extends ReviewShot {
   on?: string;
   /** With nothing round it, not even what it stands on: whatever is under water, or behind a log, is to be seen. */
   alone?: boolean;
+  /** It is this piece of the beach (tideSet.ts) that is looked at, where it stands; alone, it stands on a grid. */
+  piece?: string;
 }
 /** What is drawn over a rig, or in place of its colours. */
 export type Overlay = 'none' | 'bones' | 'leaves' | 'sockets' | 'weights';
@@ -107,7 +111,18 @@ export class ReviewStage {
     }
   }
 
+  /** The piece of the beach that is looked at, if it is one; and where it hangs, while it is taken out of there to be seen alone. */
+  private slot: SetSlot | null = null; private home: THREE.Object3D | null = null;
+  private take(): void {
+    const { shot, trial } = this, slot = this.slot = shot.piece ? this.shown.flatMap(p => (p as Partial<TideProps>).set?.slots ?? []).find(o => o.piece.id === shot.piece) ?? null : null; if (!slot) return;
+    if (shot.alone) { this.home = slot.object.parent; for (const p of this.shown) p.root.removeFromParent(); this.world.add(slot.object); const { min, max } = this.room(slot, _box); this.ground.floor(min.y, (min.x + max.x) / 2, (min.z + max.z) / 2); }
+    if (trial) this.try(trial, this.beside);
+  }
+  /** The room it takes up where it stands now. */
+  private room(slot: SetSlot, out: THREE.Box3): THREE.Box3 { slot.object.updateWorldMatrix(true, false); return out.copy(slot.box).applyMatrix4(slot.object.matrixWorld); }
+
   private clear(): void {
+    if (this.slot) { this.trial?.removeFromParent(); for (const m of this.slot.meshes) m.visible = true; if (this.home) this.home.add(this.slot.object); } this.slot = this.home = null;
     this.unpaint(); for (const p of this.shown) p.root.removeFromParent(); this.shown = []; for (const b of this.bound) { b.slot.dispose(); b.set.dispose(); } this.bound = [];
     for (const s of this.skeletons) { s.removeFromParent(); s.dispose(); } this.skeletons = []; this.trial?.removeFromParent();
   }
@@ -119,14 +134,15 @@ export class ReviewStage {
     const mine = ++this.calls, names = (want.part === 'all' ? Object.keys(PARTS) : want.part.split(',')) as PartName[], wrong = names.filter(n => !(n in PARTS));
     if (wrong.length) throw new Error(`there is no part ${wrong.join(', ')}: ${Object.keys(PARTS).join(' ')}`);
     const next = new ReviewFight({ ...want, part: names.join() }), found = await Promise.all(names.map(n => this.load(n))); if (mine !== this.calls) return 'overtaken';
-    this.clear(); this.watched = null; const same = this.turned && this.free && want.view === this.shot.view && want.on === this.shot.on && want.rig === this.shot.rig && !want.bind === !this.shot.bind;
+    this.clear(); this.watched = null; const same = this.turned && this.free && want.view === this.shot.view && want.on === this.shot.on && want.piece === this.shot.piece && want.rig === this.shot.rig && !want.bind === !this.shot.bind;
     this.shot = { ...want }; this.fight = next; const missing = found.map(m => m.missing).filter(Boolean);
     if (want.bind) { if (!await this.stand(found.flatMap(m => m.rigs).filter(r => !want.rig || want.rig === r.id), mine)) return 'overtaken'; if (!this.bound.length && !this.trial) missing.push('no rigs: a part lists its own in RIGS'); }
     else {
-      this.drawn = new Set(names.filter((_n, i) => found[i].part)); this.shown = found.flatMap(m => m.part ? [m.part] : []); for (const p of this.shown) this.world.add(p.root); this.tell(p => { p.cut(next.scene); });
+      this.drawn = new Set(names.filter((_n, i) => found[i].part)); this.shown = found.flatMap(m => m.part ? [m.part] : []); for (const p of this.shown) this.world.add(p.root); this.tell(p => { p.cut(next.scene); p.present(1, next.scene); }); this.take();
+      if (this.slot) { this.room(this.slot, _box).getCenter(next.focus); const { x, y, z } = _box.getSize(_v); next.size = Math.max(1.6, y, x * .8, z * .8); }
       if (this.lens) { this.lens.opening = 1; this.lens.ending = want.act === 'marooned' ? 1 : 0; this.lens.cut(next.scene); } this.step((want.t ?? 0) - next.t);
     }
-    this.light(want.bind ? next.focus : new THREE.Vector3(0, 0, next.focus.z < -8 ? next.focus.z : 0)); this.over(want.bones ? 'bones' : this.free ? this.overlay : 'none');
+    this.light(want.bind ? next.focus : this.slot ? next.focus.clone().setY(0) : new THREE.Vector3(0, 0, next.focus.z < -8 ? next.focus.z : 0)); this.over(want.bones ? 'bones' : this.free ? this.overlay : 'none');
     if (same) this.follow(); else this.look(); this.draw(); return missing.join(' · ');
   }
   /** The rigs as they are bound, side by side. */
@@ -134,14 +150,20 @@ export class ReviewStage {
     let x = 0; const box = new THREE.Box3(), size = new THREE.Vector3(), { fight } = this; this.drawn = new Set(['props', 'sea']);
     for (const spec of rigs) {
       const set = new BoneSet(rigPlan(spec)), slot = new SkinSlot(spec, set); await slot.ready; if (mine !== this.calls) { slot.dispose(); set.dispose(); return false; } const own = new THREE.Box3();
-      for (const m of slot.meshes) own.union(bounds(m, _box)); const w = own.max.x - own.min.x; set.object.position.x = x + (this.bound.length ? w / 2 + .4 : 0); x = set.object.position.x + w / 2;
+      for (const m of slot.meshes) own.union(bounds(m, _box));
+      // (what is raw inside of it lies along its seams, and would show there as a dotted line: the game does not draw it before it cracks either)
+      if (handoff(spec.id).apart?.length) for (const m of slot.meshes) if (slot.dressed) m.visible = [m.material].flat()[0].name !== `${spec.id}_ours`; else if (m.geometry.groups.length > 1) m.material = [m.material as THREE.Material, HIDDEN];
+      const w = own.max.x - own.min.x; set.object.position.x = x + (this.bound.length ? w / 2 + .4 : 0); x = set.object.position.x + w / 2;
       this.world.add(set.object); this.bound.push({ spec, set, slot }); set.object.updateMatrixWorld(true); box.union(own.translate(set.object.position));
     }
     if (this.trial) { this.world.add(this.trial); for (const b of this.bound) b.set.object.visible = false; } if (box.isEmpty()) return true;
     this.ground.floor(box.min.y); box.getCenter(fight.focus); box.getSize(size); fight.size = Math.max(.3, Math.max(size.y, size.x / this.camera.aspect) * .85 * Math.min(1, this.camera.aspect / 1.15) + size.z * .2); return true;
   }
-  /** In place of the bound rig: a model on its way on to it. */
-  try(object: THREE.Object3D | null): void { this.trial?.removeFromParent(); this.trial = object; if (!this.shot.bind) return; if (object) this.world.add(object); for (const b of this.bound) b.set.object.visible = !object; }
+  private beside = false;
+  /** In place of the bound rig, or of the piece that is looked at: a model on its way on to it. `over`: what stands there is seen as well. */
+  try(object: THREE.Object3D | null, over = false): void {
+    this.trial?.removeFromParent(); this.trial = object; this.beside = over; const { slot } = this; if (slot) { if (object) slot.object.add(object); for (const m of slot.meshes) m.visible = !object || over; return; }
+    if (!this.shot.bind) return; if (object) this.world.add(object); for (const b of this.bound) b.set.object.visible = !object; }
 
   step(seconds: number): void {
     for (let n = Math.round(seconds / dt); n > 0; n--) {
@@ -216,7 +238,7 @@ export class ReviewStage {
   }
 
   draw(alpha = 1): void {
-    const { camera, fight, shot, lens } = this; this.ground.show(fight, this.drawn, !!shot.bind, !!shot.alone, !shot.on); for (const p of this.shown) p.present(alpha, fight.scene);
+    const { camera, fight, shot, lens } = this; this.ground.show(fight, this.drawn, !!shot.bind || !!shot.alone && !!this.slot, !!shot.alone, !shot.on); for (const p of this.shown) p.present(alpha, fight.scene);
     if (this.byLens && lens && shot.turn === undefined && shot.down === undefined && shot.far === undefined && shot.focus === undefined) {
       lens.alpha = alpha; const { fov } = lens.solve(fight.scene, fight.scene.rider.at, this.eye, this.target, camera.aspect); camera.fov = shot.fov ?? fov ?? 38; camera.position.copy(this.eye);
       camera.lookAt(this.target); camera.updateProjectionMatrix();
@@ -259,6 +281,7 @@ export class ReviewStage {
   }
 }
 
+const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 /** A box round it in the bind pose, whatever its file measures in. */
 function bounds(mesh: THREE.SkinnedMesh, out: THREE.Box3): THREE.Box3 { const { geometry: g } = mesh; if (!g.boundingBox) g.computeBoundingBox(); return out.copy(g.boundingBox!).applyMatrix4(mesh.bindMatrix); }
 /** The same body, each point in the colours of the joints it belongs to. */
@@ -285,7 +308,7 @@ class Ground {
   private readonly grid = new THREE.GridHelper(24, 24, 0x7f9a9d, 0xa9bcbd);
   constructor() { this.root.add(this.sand, this.sea, this.rock, this.rider, this.grid); for (const m of [this.sand, this.rock, this.rider]) m.castShadow = m.receiveShadow = true; this.sea.receiveShadow = true; }
   /** How high it lies under what stands on it. */
-  floor(y: number): void { this.grid.position.y = y - .004; }
+  floor(y: number, x = 0, z = 0): void { this.grid.position.set(x, y - .004, z); }
   /** `bare`: a rig by itself, on a grid; `alone`: not even that. `rider`: he stands there too. (Not where one rig is looked at from close by: he would be in front of it.) */
   show(fight: ReviewFight, has: ReadonlySet<string>, bare: boolean, alone: boolean, rider: boolean): void {
     const s = fight.scene, round = !bare && !alone; this.sand.visible = this.sea.visible = !has.has('sea') && round; this.rock.visible = round && !has.has('props'); this.sea.position.y = s.water.level; this.grid.visible = bare;

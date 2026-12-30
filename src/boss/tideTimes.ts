@@ -50,6 +50,10 @@ export const AT = { toe: 1, out: .3, cork: 1.1, falls: .3 } as const;
 export const ROUND = .8, FLIGHT = 1, LEAD = .35;
 /** Where he swings his staff from, as seen from the way he faces, which is the rider: on the side he has it on, and away from there (rad). So it never comes over the rider before it has been all the way round. */
 export const SETS = -1.2;
+/** When it is to come back the other way it stops beside the rider's side of him, so far round from the rider, where it can be seen, and hangs there so long (rad, s). */
+export const TURNS_AT = 1.9, HANGS = .62;
+/** How far past that it goes (rad), so far (0..1) into the time it hangs: soon there, held, and soon on its way back. */
+export const hung = (u: number): number => .34 * (1 - (2 * u - 1) ** 4);
 /** How far his staff reaches from the middle of him, and how far apart the middles of two stools may be that are next door to each other (m). */
 export const REACH = 7.3, NEXT = 8.6;
 /** Bounces on his belly that end it. */

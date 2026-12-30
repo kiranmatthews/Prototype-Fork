@@ -188,6 +188,7 @@ export abstract class TideStage implements BossEncounter {
 
   get phase(): number { return this.round; }
   get checkpointStop(): number { return this.round - 1; }
+  get plumbs(): boolean { return this.scene.plumb.on; }
   /** How many pieces are left on his crown: a hit takes one, until it is bare. */
   private get pieces(): number { return Math.max(0, this.health - BOUNCES); }
   get lighting(): EncounterMood { return this.mood.mood; }

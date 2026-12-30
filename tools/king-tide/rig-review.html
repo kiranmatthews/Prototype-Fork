@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>King Tide · rigs and skins</title>
+<title>King Tide · rigs, skins and the beach</title>
 <link rel="icon" href="data:,">
 <style>
 :root{font:14px system-ui,sans-serif;color:#f6f8fc;background:#141b26;color-scheme:dark;--rule:#344253;--soft:#aec0d1;--mint:#77edcf;--warm:#f8c669;--bad:#ff9277}
@@ -42,7 +42,7 @@ footer{border-top:1px solid var(--rule);padding:12px 20px}#play{min-width:76px}
 </style>
 </head>
 <body>
-<header><h1>King Tide <span>/ Rigs and skins</span></h1><a href="./?playtest&amp;level=king-tide">Play the fight →</a></header>
+<header><h1>King Tide <span>/ Rigs, skins and the beach</span></h1><a href="./?playtest&amp;level=king-tide">Play the fight →</a></header>
 <main>
 <section>
 <div id="stage"><canvas id="view-canvas"></canvas><div id="labels"></div><div id="card"><b id="name">Loading</b><span id="facts"></span></div><p id="note" role="status" hidden></p></div>
@@ -54,15 +54,15 @@ footer{border-top:1px solid var(--rule);padding:12px 20px}#play{min-width:76px}
 </footer>
 </section>
 <aside>
-<details open><summary>Rig</summary><div>
-<select id="rig" aria-label="Rig"></select>
-<div class="row"><label><input type="checkbox" id="bind">Bind pose</label><label>Show <select id="overlay"><option value="none">the skin</option><option value="bones">bones</option><option value="leaves">what squashes</option><option value="sockets">sockets</option><option value="weights">whose each point is</option></select></label></div>
+<details open><summary id="kind">Rig</summary><div>
+<select id="rig" aria-label="What to look at"></select>
+<div class="row" id="bones"><label><input type="checkbox" id="bind">Bind pose</label><label>Show <select id="overlay"><option value="none">the skin</option><option value="bones">bones</option><option value="leaves">what squashes</option><option value="sockets">sockets</option><option value="weights">whose each point is</option></select></label></div>
 <details id="more" open><summary>What to know of it</summary><dl id="about"></dl></details>
 </div></details>
-<details open><summary>Motion</summary><div>
+<details open><summary id="motion">Motion</summary><div>
 <div class="grow"><select id="act" aria-label="Act"></select><button id="then">Then …</button></div>
 <div id="chain" hidden></div>
-<label><input type="checkbox" id="scenery" checked>The sea, the logs and all the rest</label>
+<label><input type="checkbox" id="scenery" checked><span id="all-round">The sea, the logs and all the rest</span></label>
 <p>Drag to turn, scroll or pinch to come closer. The game’s own lens stays where the game has it.</p>
 </div></details>
 <details open><summary>Take it out</summary><div>
@@ -71,13 +71,13 @@ footer{border-top:1px solid var(--rule);padding:12px 20px}#play{min-width:76px}
 <div class="grow"><button id="cut">Cut a finished sheet into its views · ZIP</button><input id="sheet" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
 <p>How a model is made from these, step by step: <code>docs/KING_TIDE_SKINNING.md</code></p>
 </div></details>
-<details open><summary>Put a model on it</summary><div id="model" aria-busy="false">
+<details open><summary id="put">Put a model on it</summary><div id="model" aria-busy="false">
 <div id="drop"><input id="file" type="file" accept=".glb,model/gltf-binary"><button id="pick">Choose a GLB</button><p id="hint"></p></div>
 <div id="fit" hidden>
 <div class="row"><b id="source"></b></div>
 <div id="steer"></div>
 <div class="grow"><button id="settle">Settle from here</button><button id="again">Find its place again</button></div>
-<div class="row"><label><input type="checkbox" id="bend" checked>Bend it into the rig’s pose</label><label id="eyes-label"><input type="checkbox" id="eyes">Put our eyes in</label><label><input type="checkbox" id="ghost" checked>Our grey body through it, in the bind pose</label></div>
+<div class="row"><label><input type="checkbox" id="bend" checked><span id="bend-says">Bend it into the rig’s pose</span></label><label id="eyes-label"><input type="checkbox" id="eyes">Put our eyes in</label><label><input type="checkbox" id="ghost" checked><span id="ghost-says">Our grey body through it, in the bind pose</span></label></div>
 </div>
 <ul id="report"></ul>
 <div class="grow"><button id="save" class="main" hidden>Download the skin</button><button id="off" hidden>Take it off</button></div>

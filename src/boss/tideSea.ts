@@ -191,6 +191,9 @@ const seaColour = /* glsl */`
     float tired = uTired[i]; if (tired > 0.) hug = max(hug, step(-.35, bare - rim) * smoothstep(.62 - .3 * tired, .70 - .3 * tired, cellB.a * .5 + .5 * textureLod(uMap, q * .19 + vec2(0., uTime * .22), 1.).a + .16 * (1. - (bare - rim) / (.25 + .75 * tired))) * (1. - smoothstep(.1 + .8 * tired, .25 + .95 * tired, bare - rim - wob)) * smoothstep(0., .15, tired));
     float lee = step(far, 0.) * smoothstep(rim + .1, rim + .5, bare) * smoothstep(.40, .5, cell.a - .13 * (bare - rim) + .1);
     foam = max(foam, there * max(max(hug * step(-.35, bare - rim), lee * .8), ringed * .8));
+    // (and white water shuts over one that goes under, from the side that is under first, and over one that is about to come up through it: never a hole in the sea with a rim round it)
+    float shut = smoothstep(-.6, -.15, under) * (1. - smoothstep(.45, 1.15, under)) * (1. - smoothstep(s.z - .35, s.z + .1, bare));
+    foam = max(foam, shut * smoothstep(.36, .50, .5 * cell.a + .5 * textureLod(uMap, q * .16 + vec2(0., uTime * .2), 1.).a + .1));
   }
   c *= 1. - shade * mix(.3, .42, dark);
   // Where things have come down in it.
@@ -267,7 +270,7 @@ const waveNormal = /* glsl */`
   // Where it meets a stool it goes up the side of it and on over the top: that is the height it has to be jumped at. (There it is no more than its crest, and lies closer to the wood.)
   float base = aKind.x < .5 ? .02 : uLevel - .03, onto = 0.;
   if (!isSoft) for (int i = 0; i < ${STOOLS - 1}; i++) { vec4 s = uStool[i]; if (s.z > 0. && s.w > base && length(place - s.xy) < s.z) { base = s.w; onto = 1.; } }
-  float high = shape.y * aWave.w * (1. + jag * smoothstep(.3, 1., shape.y)) * (1. - .5 * onto);
+  float high = shape.y * aWave.w * (1. + jag * smoothstep(.3, 1., shape.y)) * (1. - .5 * onto) * (isSoft ? .6 : 1.);
   objectNormal = normalize(vec3(ray.x * (aSoft.z - .45) * 2.2, .9, ray.y * (aSoft.z - .45) * 2.2));`;
 const waveColour = /* glsl */`
   if (vRing.w > .001 && vRing.z < .66) discard;
@@ -277,10 +280,10 @@ const waveColour = /* glsl */`
   vec3 low = mix(mix(uMid, uAbyss, uDeep), uSand * .62, sandy), high = mix(mix(uShallow * 1.02, vec3(.20, .34, .42), uDeep), uSand * 1.3, sandy);
   float lip = mix(smoothstep(.62, .84, top_), smoothstep(.93, .96, top_ + (crumbs.a - .5) * .12), soft_);
   vec3 c = mix(low, high, smoothstep(.05, .8, top_));
-  float froth = smoothstep(.52, .60, crumbs.a + top_ * .3 - .14 - .11 * soft_) * mix(.85, .5 * smoothstep(.45, .8, top_), soft_) * (1. - sandy * .8);
+  float froth = smoothstep(.52, .60, crumbs.a + top_ * .3 - .14 - .11 * soft_) * mix(.85, .2 * smoothstep(.45, .8, top_), soft_) * (1. - sandy * .8);
   c = mix(c, mix(vec3(.93, .96, .95), uSand * 1.3, sandy), froth);
-  c = mix(c, vec3(.95, .97, .96), (1. - hurts) * lip * (1. - sandy * .6));
-  diffuseColor = vec4(c, smoothstep(0., .22, top_) * vWave.w);
+  // (what harms nobody is only the swell of it: no crest, no edge, and hardly there)
+  diffuseColor = vec4(c, smoothstep(0., .22, top_) * vWave.w * mix(1., .5, soft_));
   float hot = hurts * lip;`;
 
 /** The surface, the rings and the fins. */
@@ -416,7 +419,7 @@ function finShape(): THREE.BufferGeometry {
   };
   const s = new THREE.Shape(); s.moveTo(-.46, -.06); s.lineTo(.42, -.06); s.quadraticCurveTo(.1, .62, -.44, .98); s.quadraticCurveTo(-.56, 1, -.5, .88); s.quadraticCurveTo(-.24, .42, -.46, -.06);
   // (nose toward +Z)
-  add(new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: true, bevelThickness: .035, bevelSize: .03, bevelSegments: 1, curveSegments: 7 }).translate(0, 0, -.025).rotateY(-Math.PI / 2), '#ffffff', 0);
+  add(new THREE.ExtrudeGeometry(s, { depth: .1, bevelEnabled: true, bevelThickness: .05, bevelSize: .035, bevelSegments: 1, curveSegments: 7 }).translate(0, 0, -.05).rotateY(-Math.PI / 2), '#ffffff', 0);
   add(new THREE.IcosahedronGeometry(1, 1).scale(.15, .17, .38).translate(0, -.17, .03), '#cfd8d6', 1);
   add(new THREE.IcosahedronGeometry(1, 1).scale(.125, .09, .32).translate(0, -.26, .05), '#f4f3ec', 1);
   const tail = new THREE.Shape(); tail.moveTo(-.27, -.17); tail.lineTo(-.58, .06); tail.lineTo(-.49, -.17); tail.lineTo(-.58, -.4); tail.closePath();
@@ -444,15 +447,15 @@ class Fins {
   constructor() {
     const shape = finShape(); shape.setAttribute('aLive', this.aLive);
     const material = painted('tide-fin', { uTime: this.time }, {
-      head: 'varying vec4 vLive; varying float vPart; uniform float uTime;',
-      vertex: `vLive = aLive; vPart = aPart;
+      head: 'varying vec4 vLive; varying float vPart, vFar; uniform float uTime;',
+      vertex: `vLive = aLive; vPart = aPart; vFar = position.z;
         if (aPart > 1.5) transformed *= aLive.y; else transformed.x += .10 * sin(uTime * 9. + aLive.z + transformed.z * 5.) * smoothstep(.2, -.45, transformed.z) * (aPart > .5 ? 1. : .35);`,
       // (what it draws behind it lies on the swell, whatever that does)
       placed: 'if (aPart > 1.5) { mvPosition.xyz *= 1. + .45 / min(-1., mvPosition.z); gl_Position = projectionMatrix * mvPosition; }',
-      fragment: '', colour: 'if (vPart < .5) diffuseColor.rgb = mix(vec3(.30, .36, .42), vec3(1., .17, .02), vLive.x);',
+      fragment: '', colour: 'if (vPart < .5) diffuseColor.rgb = mix(vec3(.30, .36, .42), vec3(1., .17, .02), vLive.x); else if (vPart > 1.5) diffuseColor.a = .75 * smoothstep(-1.5, .3, vFar) * smoothstep(-1.5, .3, vFar);',
       // (it is seen in any light, but less plainly than anything that is meant for this very moment)
       last: 'if (vPart < .5) outgoingLight = mix(outgoingLight, vec3(1., .20, .02), .3 * vLive.x);',
-    }, { vertexColors: true, side: THREE.DoubleSide });
+    }, { vertexColors: true, side: THREE.DoubleSide, transparent: true });
     const compile = material.onBeforeCompile; material.onBeforeCompile = (shader, renderer) => { compile.call(material, shader, renderer); shader.vertexShader = `attribute vec4 aLive; attribute float aPart;\n${shader.vertexShader}`; };
     this.mesh = new THREE.InstancedMesh(shape, material, FINS); this.mesh.name = 'Fins'; this.mesh.castShadow = false; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < FINS; i++) { this.mesh.setMatrixAt(i, _m.makeScale(0, 0, 0)); this.all.push({ x: 0, z: 0, y: -9, vx: 0, vz: 0, yaw: 0, roll: 0, shown: 0, loop: i % 3 ? 1 : 0, at: 0, size: .84 + .4 * this.dice(), hop: 0, beat: .4 + .6 * this.dice(), side: 1, dry: false, bite: 9, px: 0, pz: 0, py: -9, pyaw: 0, proll: 0, pshown: 0 }); }

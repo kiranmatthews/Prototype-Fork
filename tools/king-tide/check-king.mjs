@@ -109,7 +109,8 @@ if (only.includes('acts')) {
       // What is open of him is where the fight says it is. (He is a moment on his way there.)
       const wait = { land: .33, bounced: .5, wedged: .3, winded: .08, spun: Infinity }[k.act] ?? 0; if (k.open !== 'no' && k.t >= wait) most('open', socket(king, HELD[k.open]).distanceTo(k.openAt), now);
       if (k.serial !== serial) { serial = k.serial; LANDS[k.act]?.(king, k, what => bad(`${what} (${now})`), scene); }
-      if (k.act === 'sweep') { const head = rig.head(V()).sub(k.at), off = Math.atan2(head.x, head.z) - k.swing; most('late', Math.abs(Math.atan2(Math.sin(off), Math.cos(off))), now); if (Math.abs(head.y - 2.2) > .15) bad(`the staff is ${head.y.toFixed(2)} m up (${now})`); }
+      // (the pole bends as it is torn round from where it hung: for the first tenth of a second its head is behind)
+      if (k.act === 'sweep' && k.t > .1) { const head = rig.head(V()).sub(k.at), off = Math.atan2(head.x, head.z) - k.swing; most('late', Math.abs(Math.atan2(Math.sin(off), Math.cos(off))), now); if (Math.abs(head.y - 2.2) > .15) bad(`the staff is ${head.y.toFixed(2)} m up (${now})`); }
       if (k.act === 'wedged' && k.t > .05) { const d = rig.head(V()).distanceTo(k.staffHead); if (d > .12) bad(`its head has come ${d.toFixed(2)} m out (${now})`); }
       if (king.staff.shown && k.staff !== 'heap') for (let s = .1; s < 5; s += .2) { const p = rig.onStaff(s, V()); most('belly', inBelly(king, p), now); most('head', inHead(king, p), now); }
       if (t > f.length + (c.act === 'idle' ? 6 : .3)) break;
@@ -123,7 +124,9 @@ if (only.includes('acts')) {
   const worst = what => Math.max(...table.map(([, o]) => o[what])).toFixed(2); console.log(`acts: ${table.length}; most a joint turns in a step ${worst('joint')} rad, most a place goes ${worst('place')} m; his staff is at the most ${worst('late')} rad behind its blow, and ${worst('belly')} m in his belly`); king.dispose();
 }
 
-/** A king who does whatever he is told where he stands: any act may follow any other of its own round, of the next, and of all before. */
+/** What he does in more than one round, wherever it is shown on the page. */
+const ALWAYS = new Set(['idle', 'boomUp', 'boom', 'sit', 'sitUp', 'sitBoom', 'laugh']);
+/** A king who does whatever he is told where he stands: any act may follow any other of its own round and of those next to it. */
 class Puppet {
   constructor() {
     this.f = new ReviewFight({ part: 'king', act: 'idle' }); const { scene } = this.f; this.scene = scene; this.k = scene.king; this.was = 'hand'; const me = this; Object.defineProperty(this.k, 'staff', { configurable: true, get: () => me.staff, set() { /* ours */ } }); this.staff = 'hand'; this.home = V(0, 0, -4.42); this.k.at.copy(this.home); this.k.yaw = 0;
@@ -147,7 +150,7 @@ if (only.includes('pairs')) {
   /** Too much of something, and in which act; told once for each, with the worst of it. */
   const note = (what, how, most, unit, key, at) => { worst[what] = Math.max(worst[what] ?? 0, how); if (how <= most) return; const was = bad.get(key); if (!was || how > was.how) bad.set(key, { how, unit, at, n: (was?.n ?? 0) + 1 }); else was.n++; };
   for (const a of THESE) for (const cut of [.2, .5, .9]) for (const b of ACTS) {
-    if (KING_SHEETS[b].round > KING_SHEETS[a].round + 1) continue; // (he never gets there in one step: K, L and a death put him there, and that is a cut)
+    if (Math.abs(KING_SHEETS[b].round - KING_SHEETS[a].round) > 1 && !ALWAYS.has(a) && !ALWAYS.has(b)) continue; // (he never gets there in one step: K, L and a death put him there, and that is a cut)
     const p = new Puppet(), { k } = p, stood = {}; p.play(a); king.cut(p.scene); const watch = new Watch(king);
     const step = act => {
       king.update(DT, p.scene); steps++; const at = `${a} ${Math.round(cut * 100)}% > ${act} ${k.t.toFixed(2)}`, s = watch.step(k.at, at);

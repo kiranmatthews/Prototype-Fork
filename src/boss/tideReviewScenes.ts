@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { hollow, KING, STOOL_NAMES } from '../levels/king-tide';
 import { DIZZY, HEIR, HOP_GATHER, TAKES, WAYS } from './tideGromMoves';
-import { ACT, acts, AT, BOUNCES, FLIGHT, LEAD, NEXT, ROUND, SETS } from './tideTimes';
+import { ACT, acts, AT, BOUNCES, FLIGHT, HANGS, hung, LEAD, NEXT, ROUND, SETS } from './tideTimes';
 import type { GromAct, GromKind, GromState, KingAct, KingState, NutState, StoolState, TideEventKind, TideMark, TideScene, WaveState } from './tideTypes';
 
 // MADE-UP FIGHTS for the review page: a TideScene as the encounter would write it, for any act of his or of the groms', for whatever becomes of
@@ -112,8 +112,6 @@ const TURNS = 3.4;
 const STIFF = 90, STILL = 13, DRIVEN = 15;
 /** He throws the second of a pair so long after the first (s); and lifts them from so far beside him to so high over his seat (m). */
 const AGAIN = .45, BESIDE = 1.95, OVER = 5.25, APART = .8;
-/** A sweep that comes back hangs there first, and goes so far past it (s, rad). */
-const HANGS = .3, PAST = .34;
 
 /** One made-up fight, stepped by the page. */
 export class ReviewFight {
@@ -286,7 +284,7 @@ export class ReviewFight {
     if (act === 'afloat' || act === 'floatUp' || act === 'floatBoom' || act === 'bounced' && k.count % 2 === 0 && t > .3) { k.open = 'navel'; k.openAt.copy(k.at).y += NAVEL; k.openFor = 9; mark('ripples', k.openAt, 1.7, 1); }
     if (act === 'sweepUp') k.swing = this.sets;
     if (act === 'sweep') {
-      const w = k.side * Math.PI * 2; k.swing = this.sets + (t < ROUND ? w * t / ROUND : w + k.side * PAST * Math.sin(Math.PI * Math.min(1, (t - ROUND) / Math.max(.01, lasts - ROUND))));
+      const w = k.side * Math.PI * 2; k.swing = this.sets + (t < ROUND ? w * t / ROUND : w + k.side * hung(Math.min(1, (t - ROUND) / Math.max(.01, lasts - ROUND))));
     }
     this.nuts(act, t, dt);
   }

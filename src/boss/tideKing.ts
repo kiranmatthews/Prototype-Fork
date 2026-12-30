@@ -19,7 +19,7 @@ const HOT = { warms: .55, all: .88, low: [1, .17, .006], high: [1, .3, .03] } as
 /** What of him is open lights up in the colour of a chance: how far round it (m), and how brightly. */
 const OPENS = { r: 2.1, light: .85 };
 /** The rider is never lost behind him: how high up on the rider the middle of what has to be seen is (m), how much of the king goes for it, and how fast it does (per second). */
-const THROUGH = { up: 1.15, all: .84, fast: 9 };
+const THROUGH = { up: 1.15, all: 1, fast: 9 };
 
 /** THE KING as he is seen: his body, and everything that is his. He reads the fight and nothing reads him. */
 export class TideKing implements TidePart {

@@ -101,7 +101,8 @@ export class TideProps implements TidePart {
     for (const [i, k] of this.spilt.entries()) if (k.log >= 0) { const l = this.lights[k.log]; this.put(n++, l, scene.stools[k.log].r, a); this.aSay.setXYZW(n - 1, 4, lerp(k.was, k.t, a) / DRY, i * 2.3 + this.lights.indexOf(l), 1); }
     for (const [i, l] of this.lights.entries()) {
       const shown = lerp(l.shownWas, l.shown, a), arcs = lerp(l.arcsWas, l.arcs, a), s = scene.stools[i]; if (!s || shown < .01 && arcs < .01) continue; _p.lerpVectors(l.atWas, l.at, a);
-      if (arcs > .01) this.arcs.put(_p.x, _p.y - s.tall / 2, _p.z, s.r * 1.28, arcs);
+      // (round his throne they are wider, and come and go: they are to be seen from the other end of both rows)
+      if (arcs > .01) this.arcs.put(_p.x, _p.y - s.tall / 2, _p.z, s.r * (s.kind === 'log' ? 1.28 : 1.52 + .1 * Math.sin(time * 6)), arcs);
       if (shown < .01) continue; this.put(n, l, s.r, a); this.aSay.setXYZW(n++, l.kind, lerp(l.was, l.heat, a), i, shown);
     }
     this.rims.visible = n > 0; this.rims.geometry.instanceCount = n; this.rims.material.uniforms.uTime.value = time; if (n) this.aAt.needsUpdate = this.aWay.needsUpdate = this.aSay.needsUpdate = true;

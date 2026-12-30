@@ -2,9 +2,11 @@
 
 The king, his groms and everything they stand on, wear and throw are finished rigs in plain grey bodies. A skin takes the place of a grey body by one line in a table. Nothing of the fight, its timing or its hits depends on what is worn.
 
-You need an account at Tripo or at Meshy, and ImageGen or another image model that takes a picture and gives one back. You need no modelling program. Everything else is done on one page, the **rig review**: [on the web](https://kiranmatthews.github.io/Prototype-Fork/tools/king-tide/rig-review.html), or with `npm run dev` at `http://localhost:5173/tools/king-tide/rig-review.html`. It shows every rig bound and in every act, gives out the pictures a model is made from, and takes the model in: turned upright, brought to size, bent into the pose and weighted there. So **do not rig what Tripo or Meshy make**.
+The rock with his throne on it and what lies about on the beach are no rigs. They are plain models without bones, and take fewer steps: those are under [The rock and the beach](#the-rock-and-the-beach). The sand, the sea and the light are [drawn by the game](#what-takes-no-model).
 
-Begin with the king and the stool. Those two are most of what is seen.
+You need an account at Tripo or at Meshy, and ImageGen or another image model that takes a picture and gives one back. You need no modelling program. Everything else is done on one page, the **rig review**: [on the web](https://kiranmatthews.github.io/Prototype-Fork/tools/king-tide/rig-review.html), or with `npm run dev` at `http://localhost:5173/tools/king-tide/rig-review.html`. It shows every rig bound and in every act, and every piece of the beach where it stands. It gives out the pictures a model is made from, and takes the model in: turned upright, brought to size, and, for a rig, bent into the pose and weighted there. So **do not rig what Tripo or Meshy make**.
+
+Begin with the king and the stool. Those two are most of what is seen. After them comes the rock, for it is in every picture.
 
 ## With Tripo or Meshy
 
@@ -122,15 +124,81 @@ Sizes are width × height × depth in metres. **Ask for** is the triangle budget
 | `grom` | 1.49 × 1.12 × 1.22 | 5,000 | 3 | Squashes more than anything else: stamped flat it is a third as high. Bare-headed and without eyes: ours light up orange before it lunges, and what stands out before them would hide that. |
 | `hat_bucket` | 1.13 × 0.40 × 1.13 | 1,500 | 3 | Says "jump on me". Round, soft, nothing sharp. The brim flaps. One picture. |
 | `hat_urchin` | 1.58 × 0.77 × 1.61 | 2,500 | 3 | Says "not on me". Spines all over. They bristle. One picture. |
-| `stool` | 5.01 × 3.60 × 5.00 | 4,000 | 9 | The middle of its top is the origin and is stood on: keep the top level and 2.4 m round. Only the upper 1.6 m shows. It breaks into six wedges: a model of one piece is cut up for it, and the raw faces inside are ours. One picture. |
+| `stool` | 5.01 × 3.60 × 5.00 | 4,000 | 9 | The middle of its top is the origin and is stood on: keep the top level and 2.4 m round. Only the upper 1.6 m shows. It breaks into six wedges: a model of one piece is cut up for it, and the raw faces inside are ours and are drawn only once it cracks. One picture. |
 | `throne_log` | 4.61 × 1.60 × 4.60 | 3,500 | 3 | The same, lower. His throne is three of them. One picture. |
 | `coconut` | 1.00 × 1.16 × 1.00 | 1,200 | 3 | Bursts into four quarters. The white inside is ours. One picture. |
 
 Under **What to know of it** the page says the same of each, and which parts squash. **Show** draws bones, leaves (the joints that squash or turn by halves) and sockets over the rig, or paints each point in the colour of the joint it belongs to.
 
-## What has no bones
+## The rock and the beach
 
-The rock with his throne on it, the boulders, dead trees, planks and the net on the beach, the sandbank he ends on and the buoy are no rigs and are not on the page. Each is a piece by itself, and a plain GLB takes its place by a line in `TIDE_SET` in `src/boss/tideSet.ts`. A model has to keep to the measurements of the grey one wherever that would be seen: one that does not is refused, and says why. What each piece is, those measurements and how many triangles to ask for are in `src/boss/tideSetNotes.ts`; `node tools/test-tide-set.mjs table` tries whatever is in the table. The sand, the sea, the fins and the fish are drawn by the game and take no skin.
+At the far end of the beach stands a big rock with a flat top, and his throne of three logs on that. In the last round the player jumps up there. Round the edge of the sand lies what the sea has left. The sea rises twice, and then only the rock, the logs and a buoy stand out of it.
+
+These are eight plain models. **They have no bones: do not rig them.** They do nothing by themselves, so there is no bind pose, no act and no weight to paint. On the page they are the last eight in the list. Each is seen where it stands, with a stand-in for the player beside it or up on the ledge of the rock. Under **The sea** choose how high that is.
+
+| Piece | Size | Ask for | How it is made | What it is |
+|---|---|---|---|---|
+| `rock` | 17.29 × 13.60 × 15.06 | 15,000 | From one picture | Layered rock with a round table on it, three taller stacks close behind, and a low stump on either side. |
+| `boulders` | 18.06 × 1.67 × 4.74 | 3,000 | By hand | Six blocks at its foot, in one file. |
+| `trunk_left` | 4.11 × 1.30 × 6.15 | 3,000 | From one picture | A bleached dead tree, lying down, with three stubs of branches. |
+| `trunk_right` | 1.92 × 1.05 × 5.16 | 2,000 | From one picture | A smaller one, with one branch. Seldom seen. |
+| `planks` | 37.52 × 0.34 × 18.31 | 800 | By hand | Three planks and two branches, all over the beach, in one file. |
+| `net` | 3.23 × 1.95 × 2.80 | 3,000 | By hand | A torn net over a stake, with corks. A flat card with a cut-out picture will do for the net. |
+| `bank` | 13.50 × 1.70 × 11.01 | 2,000 | From one picture | A hump of sand far out. He sits there in the last picture. |
+| `buoy` | 1.32 × 2.27 × 1.32 | 1,500 | From one picture | It lies in the sand, and swims once the water comes. |
+
+### From one picture
+
+1. Choose the piece and press **Pictures · ZIP**. Give ImageGen `rock-three-quarter.png` with the text of `rock-words.txt`, as in [step 2](#2-have-it-drawn). There is no sheet, and nothing to cut.
+2. Have the model made from that one picture, as in [step 4](#4-have-the-model-made).
+3. Drop the GLB on the page while its piece is chosen. Of whatever size it is and wherever it lies in its file, it is brought to where the grey one stands. What somebody stands or sits on is levelled, and what leans over the edge of the rock's table or bulges out in front of it is pressed back. The list says by how much.
+4. If the list begins with *It keeps to all of the rules*, then what you see is what the game will have. Look at it with *The game's own lens*, at every height of the sea. **The grey one through it** shows how far it is from ours.
+5. If a point is **red**, the game would not take it: it would leave the grey one there. That one is then seen through the model, so that you see where they differ. Move the sliders until no red is left.
+
+| It says | What to do |
+|---|---|
+| *It lies on hardly any of the grey one* | Is the right piece chosen? Otherwise turn it and move it with the sliders |
+| *Its top is to be level … it is 77 cm too high 3.10 m from the middle, in front* | Something stands on the table, and the player would stand in it. If it is only the whole that is too high or low, move it with *Up*. Otherwise make it again: nothing may stand on the table in the picture |
+| *Its top has a hole, or ends too soon* | The table is too small: make it bigger with *Size* |
+| *It stands out 120 cm past the edge of its top in front* | A ledge or a block under the table reaches out too far. Make it again from a picture with a plain front |
+| *It hangs 47 cm over the sand*, *it reaches 60 cm into the sand the player walks on*, *it is 1.74 m high over the flat sand* | Move it down, or further out |
+
+### By hand
+
+The boulders, the planks and the net are several things in one file, or too thin for a generator. Leave them grey, or model over the grey ones in Blender. **The grey one · GLB** gives you one of them, **All 8 pieces · ZIP** all of them. They are in metres with Y up, and carry the rules below with them as custom properties. The rest can be made like this too.
+
+Keep the origin where it is. A model that is as big as the grey one and stands where it stood is left exactly as you made it, and the page only tells you what is wrong with it. Join its parts into one mesh, for each mesh and each material is drawn by itself.
+
+### What to keep to
+
+The page says the same under *What to know of it*. The player looks from the front (+Z) and from above, and never from behind.
+
+- **Rock.** Its table is stood on: bare and level at 4.80 m, to within 10 cm, out to 4.45 m from the middle on every side. Make its edge plain, for that is what the player jumps at. In front nothing higher than 0.90 m may stand out more than 30 cm past the edge. The foot goes down to 1.50 m under the origin, or it is seen to end in the water. The pale lines are where the sea has stood. It comes back to the ones at 1.8 and 3 m: keep them there, or leave them out.
+- **Whatever lies on the sand** lies on it as the grey one does, and the sand slopes away at the edges. Nothing of it may be higher than 1.60 m, or it stands out of the flood. Nothing may be nearer to the middle than the grey one is, or the player walks through it.
+- **Bank.** Its origin is where he sits: bare and level there, 1.60 m round. Its edge goes down to 1.15 m under that.
+- **Buoy.** Upright, its axis on the origin: 1.32 m wide, from 0.55 m under the origin to 1.72 m over it.
+
+### Take it into the game
+
+1. Press **Download the model** and save it as `public/enemies/king-tide/rock.glb` (the piece's name, `.glb`). If the page took your file just as it came, there is no such button: copy your own file there.
+2. Write its line into `TIDE_SET` in `src/boss/tideSet.ts`; **Copy the line** gives it to you:
+
+   ```ts
+   rock: 'enemies/king-tide/rock.glb',
+   ```
+
+3. Run `node tools/test-tide-set.mjs`. It looks at every model in that table and says what is wrong with one.
+4. Play the fight. With the rock, jump on to it in the third round and look at its edge as you do. Then record provider, task and source as the [asset pipeline](CHARACTER_ASSET_PIPELINE.md) asks.
+
+## What takes no model
+
+The game draws these itself, and there is no file that could take their place:
+
+- the sand, and how it gets wet
+- the sea with its waves, foam and rings
+- the fins and the fish under them
+- the light, the sky and the haze of each round
+- the signals: lit rims, rings, arcs, bubbles and splashes, and the milk of a coconut
 
 ## With Blender
 
@@ -180,4 +248,6 @@ In the game look for him wet after `flounder`, white for a moment at a hit, and 
 
 ## Where it is
 
-`src/boss/tideSkin.ts` hangs a file on the bones by name and keeps the grey body on if it does not fit. Metal in a material is ignored, for there is nothing on this beach to mirror. The rigs are in `tideKingRig.ts`, `tideRegalia.ts`, `tideGromRig.ts` and `tidePropRigs.ts`. The page is `tideReview.ts` and `tideReviewStage.ts`. The fitting is in `tideFit.ts` and `tideStance.ts`, what will tear and what is wrong with a rigged file in `tideStrain.ts`, the pictures, the sheet and the files that go out in `tideHandoff.ts`, and what is said of each rig in `tideRigNotes.ts`. None of the page's code is in the game.
+`src/boss/tideSkin.ts` hangs a file on the bones by name and keeps the grey body on if it does not fit. Metal in a material is ignored, for there is nothing on this beach to mirror. The rigs are in `tideKingRig.ts`, `tideRegalia.ts`, `tideGromRig.ts` and `tidePropRigs.ts`. The page is `tideReview.ts` and `tideReviewStage.ts`. The fitting is in `tideFit.ts` and `tideStance.ts`, what will tear and what is wrong with a rigged file in `tideStrain.ts`, the pictures, the sheet and the files that go out in `tideHandoff.ts`, and what is said of each rig in `tideRigNotes.ts`.
+
+The table for the rock and the beach, the rules and what loads a model are in `src/boss/tideSet.ts`, the grey ones in `tidePropRock.ts`, and what is said of each and what brings a model to its place in `tideSetNotes.ts`. None of the page's code is in the game.

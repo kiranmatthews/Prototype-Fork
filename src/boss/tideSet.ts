@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { KING } from '../levels/king-tide';
 import type { V3 } from './tideBones';
 import { Buoy, greyPiece, type SetId } from './tidePropRock';
 import { tideGrey } from './tideProxy';
 import { sandHeight } from './tideSea';
+import { complain, fetchSkin, strip, suited, unread } from './tideSkin';
 import type { TideScene } from './tideTypes';
 
 // WHAT THE FIGHT IS PLAYED ROUND: the rock with his throne on it, what lies about on the beach, the sandbank he ends on, and the buoy.
@@ -172,17 +172,6 @@ export function tryPiece(piece: SetPiece, scene: THREE.Object3D): { report: SetR
 const sizes = (s: THREE.Vector3): string => `${s.toArray().map(v => v.toFixed(v < 10 ? 2 : 1)).join(' x ')} m`;
 function greyBox(piece: SetPiece): THREE.Box3 { const g = greyPiece(piece.id, piece.at); g.computeBoundingBox(); g.dispose(); return g.boundingBox!; }
 
-const complained = new Set<string>();
-function complain(what: string): void { if (!complained.has(what)) { complained.add(what); console.warn(`King Tide: ${what}`); } }
-
-/** A file's material as this level can light it. (There is nothing round here for metal to mirror, and a model that is to be left unlit would shine by night; nor is a rock of glass, whatever the edges of its picture say.) */
-function suited(material: THREE.Material): THREE.Material {
-  const { map, color, vertexColors, side, alphaTest } = material as THREE.MeshStandardMaterial, bare = (material as THREE.MeshBasicMaterial).isMeshBasicMaterial,
-    own = (bare ? new THREE.MeshStandardMaterial({ name: material.name, map, color, vertexColors, side, alphaTest, roughness: .85 }) : material.clone()) as THREE.MeshPhysicalMaterial;
-  own.metalness = 0; if (own.isMeshPhysicalMaterial) own.transmission = 0; if (material.transparent) { own.transparent = false; own.depthWrite = true; own.alphaTest = .5; }
-  for (const picture of [own.map, own.normalMap, own.roughnessMap]) if (picture) picture.anisotropy = 4; return own;
-}
-
 /** One piece in its place: grey from the first moment, a model once that has loaded and will do. */
 export class SetSlot {
   /** Stands at the piece's origin. */
@@ -204,9 +193,9 @@ export class SetSlot {
 
   private async fetch(url: string): Promise<void> {
     try {
-      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url.includes(':') ? url : `${import.meta.env.BASE_URL}${url}`);
+      const gltf = await fetchSkin(url);
       if (this.gone) { strip(gltf); return; } const { ok, errors } = this.wear(gltf); if (!ok) { complain(`${url} will not do for ${this.piece.id}: ${errors.join('; ')}`); strip(gltf); }
-    } catch (error) { const said = String(error instanceof Error ? error.message : error); if (!this.gone) complain(`${url}: ${/draco/i.test(said) ? 'export it without Draco compression' : said}`); }
+    } catch (error) { if (!this.gone) unread(url, error); }
   }
   /** Put a model there. Whatever stands there stays if it will not do; if it will, it belongs to this. */
   wear(gltf: Pick<GLTF, 'scene'>): SetReport {
@@ -219,9 +208,6 @@ export class SetSlot {
   bare(): void { for (const o of this.worn) { o.removeFromParent(); for (const own of [o.material].flat()) own.dispose(); } this.worn = []; if (this.own) strip(this.own); this.own = null; this.grey.visible = true; this.top = this.box.max.y; }
   private stand(mesh: THREE.Mesh, name: string): THREE.Mesh { mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.visualOnly = true; this.object.add(mesh); return mesh; }
   dispose(): void { this.gone = true; this.bare(); this.grey.geometry.dispose(); this.object.removeFromParent(); }
-}
-function strip({ scene }: Pick<GLTF, 'scene'>): void {
-  scene.traverse(o => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; mesh.geometry.dispose(); for (const own of [mesh.material].flat()) { for (const t of Object.values(own)) if (t instanceof THREE.Texture) t.dispose(); own.dispose(); } });
 }
 
 /** The sea has been dark for so long before what lies under it is left out of the picture (s): it takes a while to be so. And so deep it has to lie (m). */

@@ -164,8 +164,9 @@ export class KingStaff extends Piece {
   }
 }
 
-/** The order they come off him in, by their number in PIECES: from both sides in turn, and the little one over his nose last of all. */
-const ORDER = [7, 1, 5, 3, 8, 0, 2, 6, 4] as const;
+/** The order they come off him in, by their number in PIECES: never so that two of them are left standing like a pair of ears, one of the tall ones at the back for as long as can be, and the little one
+ * over his nose last of all. */
+const ORDER = [7, 1, 5, 2, 8, 6, 3, 0, 4] as const;
 const FALL = 21, WIDE = .24;
 class Shard extends Piece {
   state: 'on' | 'air' | 'down' | 'gone' = 'on';

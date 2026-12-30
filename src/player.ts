@@ -32395,7 +32395,7 @@ export class Player {
       this.landingX.reset();
     } else {
       this.shadowGroundY = this.queryShadowGround(level, true);
-      if (this.swimming) this.landingX.reset();
+      if (this.swimming || level.boss?.plumbs) this.landingX.reset();
       else this.landingX.commit(level, this.pos, this.shadowHits,
         this.grounded ? 'grounded' : this.state === 'air' ? 'air' : 'attached');
       this.shadowHits.length = 0;

@@ -214,6 +214,8 @@ export interface BossEncounter {
   readonly canFinish: boolean;
   /** Lens trauma, 0..1. */
   readonly shake: number;
+  /** It shows where the rider comes down itself, just now: the game's own cross is not drawn beside that. */
+  readonly plumbs?: boolean;
   /** It has not come yet: its meter waits for it, and fills when it does. */
   readonly arriving?: boolean;
   /** Its own light, when it changes with the fight. */
