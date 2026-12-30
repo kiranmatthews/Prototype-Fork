@@ -238,8 +238,8 @@ async function stands(guest: Guest, piece: PieceInfo): Promise<void> {
   if (lost) out.push({ kind: 'bad', text: 'It lies on hardly any of the grey one. Is it a model of this piece? If it is, turn it and move it with the sliders till it does.' });
   else {
     if (r.ok) out.unshift({ kind: '', text: `It keeps to all of the rules, and stands there as the game will have it${asItIs ? ', from your file as it is' : ''}.` });
-    if (made) out.push({ kind: '', text: moved ? 'It stands where you have put it, and the file from here has it so.' : 'It came in another size, or lay elsewhere: it has been brought to where the grey one stands, and the file from here has it so.' });
-    if (made && made.evened > .02) out.push({ kind: made.evened > .2 ? 'odd' : '', text: `Its top was uneven by up to ${m(made.evened)}, and has been levelled: somebody ${piece.id === 'bank' ? 'sits' : 'stands'} on it.` });
+    if (made) out.push({ kind: '', text: `${moved ? 'It stands where you have put it' : 'It came in another size, or lay elsewhere: it has been brought to where the grey one stands'}${r.ok ? ', and the file from here has it so' : ''}.` });
+    if (made) out.push(...crumbs(loose)); if (made && made.evened > .02) out.push({ kind: made.evened > .2 ? 'odd' : '', text: `Its top was uneven by up to ${m(made.evened)}, and has been levelled: somebody ${piece.id === 'bank' ? 'sits' : 'stands'} on it.` });
     if (made && made.pressed > .02) out.push({ kind: made.pressed > .6 ? 'odd' : '', text: `What stood over the edge of its top, or out in front of it, has been pressed back, by ${m(made.pressed)} at the most.` });
     out.push(...refusals(r)); if (!r.ok) out.push({ kind: 'odd', text: 'The game would not take it like that: it would leave the grey one there, and say the same. Have its place found again, move it with the sliders until no red is left, or put it right where it was made.' });
   }
@@ -277,7 +277,7 @@ function findings(guest: Guest, spec: RigSpec, seen?: readonly Moment[]): Line[]
   // (a hand beside our hand is in the wrong place; a hat with another brim is only another hat)
   out.push({ kind: r.astray > (rigPlan(spec).limbs.length ? .04 : .5) ? 'odd' : '',
     text: `Half of it lies within ${cm(r.middle)} of the grey body, and nearly all within ${cm(r.most)}.${r.astray > .01 ? ` ${percent(r.astray)} stands well off it${where ? `, mostly at the ${where}` : ''}.` : ''}` });
-  if (guest.loose!.crumbs) out.push({ kind: '', text: `${guest.loose!.crumbs === 1 ? 'A crumb that hung in the air beside it has' : `${guest.loose!.crumbs} crumbs that hung in the air beside it have`} been left out.` });
+  out.push(...crumbs(guest.loose!));
   if (r.things > 1) out.push({ kind: '', text: `${r.things} things that do not touch${r.stiff ? `; ${r.stiff === 1 ? 'one of them is small and keeps its shape' : `${r.stiff} of them are small and keep their shape`}` : ''}.` });
   if (r.cut) out.push({ kind: '',
     text: handoff(spec.id).apart!.length ? `Cut into the pieces it breaks into, which makes ${r.triangles.toLocaleString('en-US')} triangles of it. The raw faces inside are ours.`
@@ -291,6 +291,7 @@ function findings(guest: Guest, spec: RigSpec, seen?: readonly Moment[]): Line[]
   if (rest.length) out.push({ kind: '', text: `Of one piece with what is behind it, and so it does not swing: ${rest.join(', ')}.` });
   out.push(...tears(spec, [skin], seen, 'Under the arms that is because they lay on the body when it was made. From the pictures with the arms up it comes out better.')); return out;
 }
+const crumbs = ({ crumbs: n }: Loose): Line[] => n ? [{ kind: '', text: `${n === 1 ? 'A crumb that hung in the air beside it has' : `${n} crumbs that hung in the air beside it have`} been left out.` }] : [];
 /** Where it is drawn out, in what it has to do. `arms`: why that is, if it is under the arms. */
 function tears(spec: RigSpec, sheets: readonly Sheet[], seen: readonly Moment[] | undefined, arms: string): Line[] {
   if (!seen) return []; const list = sheets.flatMap(s => strain(spec, s, seen, shellOf(spec).size).tears).sort((a, b) => b.edges * b.times - a.edges * a.times).slice(0, 3);

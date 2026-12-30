@@ -55,6 +55,7 @@ The stools can be moved in the level editor, and the fight follows them. What th
 | `src/boss/tideShot.ts` | The camera |
 | `src/boss/tideVoice.ts`, `tideVoiceKit.ts` | Sound, all of it synthesised |
 | `src/boss/tideSkin.ts`, `tideProxy.ts`, `tideBones.ts` | What hangs a skin on a rig, the grey bodies, the bones |
+| `tools/king-tide/rig-review.html` with `src/boss/tideReview*.ts`, `tideFit.ts`, `tideSurface.ts`, `tideStrain.ts`, `tideStance.ts`, `tideHandoff.ts`, `tideRigNotes.ts`, `tideSetNotes.ts`, `tidePortraits.ts` | The skinning page. None of it is in the game |
 
 The fight never asks a visual where anything is. A body can be posed again or skinned without moving a hit.
 

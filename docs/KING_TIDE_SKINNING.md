@@ -4,7 +4,7 @@ The king, his groms and everything they stand on, wear and throw are finished ri
 
 The rock with his throne on it and what lies about on the beach are no rigs. They are plain models without bones, and take fewer steps: those are under [The rock and the beach](#the-rock-and-the-beach). The sand, the sea and the light are [drawn by the game](#what-takes-no-model).
 
-You need an account at Tripo or at Meshy, and ImageGen or another image model that takes a picture and gives one back. You need no modelling program. Everything else is done on one page, the **rig review**: [on the web](https://kiranmatthews.github.io/Prototype-Fork/tools/king-tide/rig-review.html), or with `npm run dev` at `http://localhost:5173/tools/king-tide/rig-review.html`. It shows every rig bound and in every act, and every piece of the beach where it stands. It gives out the pictures a model is made from, and takes the model in: turned upright, brought to size, and, for a rig, bent into the pose and weighted there. So **do not rig what Tripo or Meshy make**.
+You need an account at Tripo or at Meshy, and ImageGen or another image model that takes a picture and gives one back. You need no modelling program, except for three small pieces of the beach that may as well stay grey. Everything else is done on one page, the **rig review**: [on the web](https://kiranmatthews.github.io/Prototype-Fork/tools/king-tide/rig-review.html), or with `npm run dev` at `http://localhost:5173/tools/king-tide/rig-review.html`. It shows every rig bound and in every act, and every piece of the beach where it stands. It gives out the pictures a model is made from, and takes the model in: turned upright, brought to size, and, for a rig, bent into the pose and weighted there. So **do not rig what Tripo or Meshy make**.
 
 Begin with the king and the stool. Those two are most of what is seen. After them comes the rock, for it is in every picture.
 
@@ -153,7 +153,7 @@ These are eight plain models. **They have no bones: do not rig them.** They do n
 2. Have the model made from that one picture, as in [step 4](#4-have-the-model-made).
 3. Drop the GLB on the page while its piece is chosen. Of whatever size it is and wherever it lies in its file, it is brought to where the grey one stands. What somebody stands or sits on is levelled, and what leans over the edge of the rock's table or bulges out in front of it is pressed back. The list says by how much.
 4. If the list begins with *It keeps to all of the rules*, then what you see is what the game will have. Look at it with *The game's own lens*, at every height of the sea. **The grey one through it** shows how far it is from ours.
-5. If a point is **red**, the game would not take it: it would leave the grey one there. That one is then seen through the model, so that you see where they differ. Move the sliders until no red is left.
+5. If a point is **red**, the game would not take it: it would leave the grey one there. That one is then seen through the model, so that you see where they differ. Move the sliders until no red is left. **Find its place again** undoes what you have moved.
 
 | It says | What to do |
 |---|---|
@@ -167,7 +167,7 @@ These are eight plain models. **They have no bones: do not rig them.** They do n
 
 The boulders, the planks and the net are several things in one file, or too thin for a generator. Leave them grey, or model over the grey ones in Blender. **The grey one · GLB** gives you one of them, **All 8 pieces · ZIP** all of them. They are in metres with Y up, and carry the rules below with them as custom properties. The rest can be made like this too.
 
-Keep the origin where it is. A model that is as big as the grey one and stands where it stood is left exactly as you made it, and the page only tells you what is wrong with it. Join its parts into one mesh, for each mesh and each material is drawn by itself.
+Keep the origin where it is. A model that is as big as the grey one and stands where it stood is left exactly as you made it, and the page only tells you what is wrong with it. Join its parts into one mesh, for each mesh and each material is drawn by itself. Export a GLB without compression.
 
 ### What to keep to
 
@@ -202,7 +202,7 @@ The game draws these itself, and there is no file that could take their place:
 
 ## With Blender
 
-For whoever would rather paint the weights himself. The eyes need no modelling here either: those of the grey body are weighted already.
+For whoever would rather paint the weights of a rig himself. The eyes need no modelling here either: those of the grey body are weighted already.
 
 1. Press **Bind pose · GLB**, or **All 19 rigs · ZIP** for all of them with `rigs.json`, which lists every joint with its parent and place.
 2. Import it. There is an armature and one mesh on it, the grey body. Leave the armature as it is. Fit your model to the grey body, not the bones to the model.

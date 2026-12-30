@@ -5,8 +5,10 @@
 // A shot: part (king grom props sea marks fx, several with commas, or all), act, t, view (game front side back top close),
 // and whatever else src/boss/tideReviewScenes.ts and tideReviewStage.ts let one set: "then":["slam","wedged"] (acts that
 // follow), span count side yaw round crown lead only at from target rider, turn down far fov focus, "on":"staff" (the rig
-// that is looked at, wherever it goes), "alone":true (nothing round it), bind bones rig. A strip, one tile a moment: "ts":[0,.1,.2], or "strip":8 (that many
-// over the act, or from "t0" to "t1"). "label" is written on the tile. "game" is the fight's own lens (tideShot.ts).
+// that is looked at, wherever it goes), "alone":true (nothing round it), bind bones rig; "piece":"rock" (a piece of the
+// beach, which is no rig: with "part":"props,sea","act":"rest" and "round":1, 2 or 3 for the height of the sea).
+// A strip, one tile a moment: "ts":[0,.1,.2], or "strip":8 (that many over the act, or from "t0" to "t1"). "label" is
+// written on the tile. "game" is the fight's own lens (tideShot.ts).
 //
 // Options: --size 480x360 (a tile), --cols 4, --url http://localhost:5173. It needs the dev server (npm run dev, in another window).
 import { createRequire } from 'node:module';
