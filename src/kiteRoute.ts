@@ -211,6 +211,18 @@ export class KiteRoute {
     return d >= pickup! - KITE_PICKUP.short && d < release ? Math.max(0, d) : -1;
   }
 
+  /** Where on the path each checkpoint box of the course hangs: -1 for one that is not on the stretch the kite has him for. */
+  private readonly boxes = new WeakMap<object, number>();
+
+  /** On a course that hands him the kite he has a checkpoint box when he comes by it at `d`, however wide he swings: nobody can aim for one that hangs on
+   * one side while a gate wants him on the other. */
+  cameBy(box: { spawnPos: { x: number; y: number; z: number } }, d: number): boolean {
+    if (!this.handed) return false;
+    let at = this.boxes.get(box);
+    if (at === undefined) this.boxes.set(box, at = this.startAt(box.spawnPos));
+    return at >= 0 && d > at + .4 && d < at + 6;
+  }
+
   /** Points of the flights he has behind him at `d`, three metres over the path, in the middle of his swings: what stands beside them he has passed. */
   flown(d: number): THREE.Vector3[] {
     const out: THREE.Vector3[] = [], clear = 12;

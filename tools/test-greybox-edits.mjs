@@ -53,6 +53,10 @@ try {
   const withGallery = zone => kept(tribal.entry, { ...plain, greyboxColours: true, components: [...plain.components, zone] });
   check(tribal.outdated(await withGallery(gallery)), 'Tribal Run: preserve the old 652 m gallery as a separate level');
   check(!tribal.outdated(await withGallery({ ...gallery, s: [265, 1, 14] })), 'Tribal Run: keep a resized set of pipes in place');
+  const volcano = await loadGreyboxLevel('guptus-eruptus-greybox');
+  const scenes = nm => kept(volcano.entry, { ...plain, greyboxColours: true, groups: [{ id: 1, nm, editorOnly: true }] });
+  check(volcano.outdated(await scenes('01 · Five stones')), 'Guptus Eruptus keeps edits of the first coloured climb as a separate level');
+  check(!volcano.outdated(await scenes('My floors')), 'Guptus Eruptus keeps a renamed group in place');
   const { entry, outdated } = await loadGreyboxLevel('beach-street-greybox');
   check(!outdated(await kept(entry, plain)) && !outdated(await kept(entry, entry.data)), `${entry.name}: its layout was never replaced, so every edit stays`);
 } finally { await server.close(); }

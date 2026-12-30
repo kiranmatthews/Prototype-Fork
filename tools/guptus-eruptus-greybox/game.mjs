@@ -88,6 +88,13 @@ function hush() {
   }
 }
 
+/** What the level check has against a file: each part, and each entry of its head, tried on its own. */
+function faults({ normalizeCustomLevelData: check }, data) {
+  const base = { v: 1, name: 'x', spawn: [0, 1, 0], killY: -10, components: [{ t: 'platform', p: [0, 0, 0], s: [4, 1, 4] }, { t: 'gate', p: [0, 1, 0] }] }, ok = d => { try { return !!check(structuredClone(d)); } catch { return false; } }, { components, groups, ...head } = data, short = v => JSON.stringify(v).slice(0, 260);
+  const out = [...Object.entries(head).filter(([k, v]) => !ok({ ...base, ...(k === 'kiteRoute' ? { kiteTow: true } : {}), [k]: v })).map(([k, v]) => `  ${k}: ${short(v)}`), ...components.filter(c => !ok({ ...base, groups, components: [...base.components, c] })).map(c => `  ${short(c)}`)];
+  return out.length ? out : ['  no part of it alone; so it is how they go together: too many of them, two gates, or a group that is missing'];
+}
+
 /**
  * Runs `play` with the real game holding one level. `data` is level JSON; `bonus`, when given, is registered as
  * its bonus room first, as the game does, so that boxes count the same.
@@ -99,7 +106,7 @@ export async function withGame(data, play, { id = LEVEL_ID, bonus } = {}) {
   let level;
   try {
     const source = game.level.normalizeCustomLevelData(structuredClone(data));
-    if (!source) throw Error('The level check refuses this file. survey.mjs names the parts at fault.');
+    if (!source) throw Error(`The level check refuses this file:\n${faults(game.level, data).join('\n')}`);
     room = bonus;
     if (!game.sources.levelSourcesLoaded()) game.sources.attachLevelSources({ BUILTIN_LEVELS: [], PUZZLE_LEVELS: [], RUMBLEWATER_RUN_LEVEL: { name: '' }, bonusCrateCount: countRoom });
     // The rider the game draws: his posed body decides some contacts, so the plain controller is not quite him.

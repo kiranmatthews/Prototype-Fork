@@ -1,61 +1,77 @@
-// Puts a course together from its sections. Runs in Node and in the page.
+// Puts the verses one after the other and round them what the whole course has once: the view, the line, the lava, the mountain, the level's head.
 //
-// A course is a folder: settings.mjs, and one module per section named NN-name.mjs. A section module exports
-//   lay(line)      its stretch of the middle line: line.go(…).arc(…).step(…).mark('lip')
-//   draw(site)     everything that stands there, in its own editor group (default export works too)
-//   legs           its pilot legs, or they stand beside it in NN-name.pilot.mjs
-//   title          what the editor calls its group
-import { Course } from '../ripcord-river-greybox/kit.mjs';
-import { Line, Site, Pulse, COLOURS, clamp, n2, range, slim } from './kit.mjs';
+// `scenes` are the files of verses/ in the order of their names: 01 to 19 climb the first line (z = 0), 20 to 29 hang under the kite, 30 and on lie
+// on the second line, where the kite lets go. A verse exports `name`, `build(v)`, which returns `v.end(x, y)`, and `ride(b, m, how)`, what the
+// scripted hands do in it; a flight exports `name`, `build(k)` and `ride(b, m, how)` (see kite.mjs).
+import { GR, GROUPS, Verse, r } from './parts.mjs';
+import { ATMOSPHERE, deep, glow, mountain, night, pillars, seams, terraces } from './night.mjs';
+import { Flight, KitePath, kiteRoute } from './kite.mjs';
 
-/**
- * The line of the whole course, and where each section begins on it. With `anchor: { section: '04', x, z }` in the settings the start gives way: the
- * course is moved so that this section begins at that world point, and whatever is changed before it leaves everything after it where it stands.
- */
-export function survey(modules, settings = {}) {
-  const { anchor, start } = settings; if (!anchor) return lay(modules, settings);
-  const first = lay(modules, settings), { from } = first.sections.find(s => s.key.startsWith(anchor.section)), p = first.line.plan.at(from);
-  return lay(modules, { ...settings, start: { ...start, x: (start?.x ?? 0) + anchor.x - p.x, z: (start?.z ?? 0) + anchor.z - p.z } });
-}
-function lay(modules, settings) {
-  const line = new Line(settings.start), sections = [];
-  modules.forEach(({ key, module }, i) => {
-    const from = line.origin = line.length; line.scope = `${key}/`; module.lay?.(line);
-    sections.push({ id: i + 1, key, title: module.title ?? key.replace(/^\d+-/, '').replaceAll('-', ' '), from, to: line.length, module });
-  });
-  return { line, sections, pulse: new Pulse(settings.bar, settings.beats), colours: { ...COLOURS, ...settings.colours } };
+export const LEVEL_ID = 'guptus-eruptus-greybox';
+/** The side view: a lens of 18 degrees from 52 m away, looking down on him by six. It shows 29 m by 16.4. He stands a little left of its middle, always by the same: so 19 m of it lie ahead of him, and from the near lip of a crater he sees the fire in it and the far lip as well. */
+const LENS = { fov: 18, distance: 52, pitch: 6, lead: .3 }, UP = r(LENS.distance * Math.sin(LENS.pitch * Math.PI / 180)), OUT = r(LENS.distance * Math.cos(LENS.pitch * Math.PI / 180));
+
+/** A side view over a line from x0 to x1: one zone, one view that comes in over its first and last `feather` metres, and from w0 to w1 two walls nobody sees, which only keep him on the line. */
+function sideView(add, { x0, x1, y, z, tall, feather, nm, walls }) {
+  const mid = r((x0 + x1) / 2), span = r(x1 - x0);
+  add({ t: 'zone', p: [mid, 0, z], s: [span, 1, 12], dir: 'E', sideOn: true, grp: GR.camera, nm: `${nm}: the line` });
+  for (const [side, w0, w1] of walls) add({ t: 'wall', p: [r((w0 + w1) / 2), r(y - 40), r(z + side * .83)], s: [r(w1 - w0), r(tall + 80), .6], invisible: true, containment: true, grp: GR.camera, nm: `${nm}: keeps him on the line` });
+  add({ t: 'camnode', p: [mid, r(y + 6), z], s: [span, r(2 * tall + 160), 2 * feather + 16], cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true, cameraTelephoto: true,
+    cameraPosition: [mid, r(y + 3.4 + UP), r(z + OUT)], cameraTarget: [mid, r(y + 3.4), z], cameraFollowDistance: LENS.distance, cameraFollowLead: LENS.lead, cameraFov: LENS.fov, cameraAspect: r(16 / 9), radius: feather, grp: GR.camera, nm: `${nm}: the long lens` });
 }
 
-/** The whole level as data. `only` draws part of it, on the same ground: the rest of the line is left empty. */
-export function assemble(modules, settings = {}, { only } = {}) {
-  const plan = survey(modules, settings), { line, sections, pulse, colours } = plan, course = new Course(line.plan, line.relief), extra = {};
-  const drawn = sections.filter(s => !only || only.some(k => s.key.startsWith(k)));
-  if (!drawn.length) throw Error(`No section matches ${only}`);
-  for (const section of drawn) {
-    const site = new Site({ line, course, id: section.id, name: section.key, from: section.from, pulse, colours, extra });
-    (section.module.draw ?? section.module.default)?.(site, plan);
+/** Seconds on the stopwatch. The scripted ride shows 94 of its 163, because every numbered box stops the watch for a while. */
+const MEDALS = { gold: 110, silver: 135, bronze: 170 };
+
+/** `scenes`: [{ key: '01-name', module }]. `only`: keys to build, each where it stands in the whole course (what is left out is still measured). */
+export function assemble(scenes, { only, name = 'Guptus Eruptus (Grey Box)', medals = MEDALS } = {}) {
+  const parts = [], groups = GROUPS.map((nm, i) => ({ id: i + 1, nm, editorOnly: true })), add = c => parts.push(c), group = nm => { const id = groups.length + 1; groups.push({ id, nm }); return id; };
+  const wants = key => !only || only.some(k => key.startsWith(k)), number = key => Number(key.slice(0, 2)), climb = scenes.filter(s => number(s.key) < 20), flights = scenes.filter(s => number(s.key) >= 20 && number(s.key) < 30), last = scenes.filter(s => number(s.key) >= 30);
+  const plan = { scenes: [], cps: 0, path: null }, pools = [[], []];
+  const lay = (list, from, z, row) => { let { x, y } = from; for (const { key, module, fruit } of list) {
+    const v = new Verse(key, { x, y, z, lava: module.lava ?? -4, group }), end = module.build(v), put = wants(key); if (fruit) v.fruit(...fruit); if (put) for (const c of v.parts) add(c);
+    plan.scenes.push({ key, name: module.name ?? key, x0: x, y0: y, z0: z, x1: end.x, y1: end.y, marks: v.marks, cps: put ? v.cp : 0, first: plan.cps + 1, built: put, ride: module.ride }); if (put) plan.cps += v.cp;
+    pools[row].push({ x0: x, x1: end.x, y: v.Y(v.lavaY) }); ({ x, y } = end); } return { x, y }; };
+  const top = lay(climb, { x: 0, y: 0 }, 0, 0); plan.top = top;
+  // --- the kite, from the end of the climb into the picture
+  let far = null;
+  if (flights.length) {
+    const path = new KitePath(); let from = { x: top.x, y: top.y, z: 0, s: 0 };
+    for (const { key, module, fruit } of flights) { const k = new Flight(key, path, from, { group }), end = module.build(k), put = wants(key); if (fruit) k.fruit(...fruit); if (put) for (const c of k.parts) add(c); plan.scenes.push({ key, name: module.name ?? key, kite: true, s0: from.s, s1: end.s, x0: from.x, y0: from.y, z0: from.z, x1: end.x, y1: end.y, marks: k.marks, cps: put ? k.cp : 0, first: plan.cps + 1, built: put, ride: module.ride }); if (put) plan.cps += k.cp; from = end; }
+    plan.path = path; plan.route = kiteRoute(path); far = from;
   }
-  course.finish();
-  const parts = course.out.map(slim), end = drawn.at(-1), put = (s, u, up) => { const [x, y, z] = line.world(clamp(s, 0, line.length), u); return [n2(x), n2(y + up), n2(z)]; };
-  // The lane that the camera and the stick follow: a point every 8 m, every 3 on a bend, on both lips of a riser. None
-  // where a kite leads him (`lane.skip`), but for 15 m at either end: so the picture already looks down the way he will fly, and at the end down the way he goes on.
-  const node = settings.lane ?? {}, lane = [], led = sections.filter(q => (node.skip ?? []).some(k => q.key.startsWith(k))).reduce((list, q) => { if (list.at(-1)?.[1] === q.from) list.at(-1)[1] = q.to; else list.push([q.from, q.to]); return list; }, []), free = s => led.some(([a, b]) => s > a + 15.01 && s < b - 15.01);
-  for (let s = 0; s <= line.length;) { lane.push(s); const h = line.plan.at(s).h, turning = Math.abs(line.plan.at(Math.min(line.length, s + 4)).h - h) > .5; s += turning ? node.bend ?? 3 : node.straight ?? 8; }
-  if (line.length - lane.at(-1) > 1) lane.push(line.length); else lane[lane.length - 1] = line.length;
-  const at = s => sections.findLast(k => s >= k.from)?.id ?? 1;
-  parts.push(...lane.filter(s => !free(s)).map(s => ({ t: 'camnode', nm: 'Travel line', p: put(s, 0, node.lift ?? 0), radius: 0, grp: at(s) })));
-  if (!parts.some(k => k.t === 'gate')) parts.push({ t: 'gate', nm: 'Stand-in gate', p: put(end.to - 4, 0, 0), yaw: n2(-line.plan.at(end.to - 4).h), grp: end.id });
-  const low = Math.min(...range(0, line.length, 2).map(s => line.h(s)), ...parts.filter(k => ['platform', 'mesh', 'mover', 'phasepad'].includes(k.t) && k.solid !== false).map(k => k.p[1]));
-  // Numbered as the guide and the map number them, so that whoever opens the editor finds them.
-  parts.filter(k => k.t === 'checkpoint').forEach((k, i) => { const own = k.nm.replace(/^Checkpoint · /, ''), home = sections.find(s => s.key === own); k.nm = `Checkpoint ${i + 1} · ${home ? home.title : own.replace(/^./, a => a.toUpperCase())}`; });
-  const level = { v: 1, crateLayoutRevision: 1, name: 'Trial course', spawn: put(settings.spawn ?? 3, 0, .15), startWarpPad: false, killY: Math.floor(low - 30), ...settings.head, ...extra,
-    groups: sections.map(s => ({ id: s.id, nm: `${String(s.id).padStart(2, '0')} · ${s.title}`, editorOnly: true })), components: parts };
-  if (only) level.spawn = put(drawn[0].from + (settings.spawn ?? 3), 0, .15);
-  return { ...plan, level };
+  const start = far ? { x: far.x, y: far.y } : top, z = far ? far.z : 0; plan.far = { ...start, z }; const end = last.length ? lay(last, start, z, far ? 1 : 0) : start; plan.finish = { ...end, z };
+  // --- the whole course once
+  const alone = far ? top.x : end.x;
+  sideView(add, { x0: -44, x1: r(alone + (far ? 34 : 40)), y: 0, z: 0, tall: r(Math.max(top.y, end.y) + 30), feather: 26, nm: 'The climb', walls: [[-1, -20, r(alone + (far ? -2.6 : 30))], [1, -20, r(alone + (far ? -2.6 : 30))]] });
+  if (far && last.length) sideView(add, { x0: r(start.x - 40), x1: r(end.x + 40), y: r(Math.min(start.y, end.y)), z, tall: r(Math.abs(end.y - start.y) + 40), feather: 26, nm: 'The rim', walls: [[-1, r(start.x - 24), r(end.x + 30)], [1, r(start.x + 10.6), r(end.x + 30)]] });
+  // (the lane of the rest: always north, into the picture, whatever he does)
+  for (const q of [40, -40, (far?.z ?? -200) - 80]) add({ t: 'camnode', p: [r(top.x), r(top.y), r(q)], radius: 0, grp: GR.camera });
+  // Past either end of a line its lava goes on for as far as the picture reaches, and kills there as well: nobody ever goes through lava that is only drawn.
+  const goesOn = (row, west, east, at) => { const [first, last] = [row[0], row.at(-1)]; for (const [a, b, y] of [[first.x0 - west, first.x0, first.y], [last.x1, last.x1 + east, last.y]]) add({ t: 'pit', p: [r((a + b) / 2), r(y - .25), at], s: [r(b - a), 1, 6.4], invisible: true, grp: GR.lava, nm: 'Lava, past the end of the line' }); first.x0 -= west; last.x1 += east; };
+  const floors = pools[0]; if (floors.length) { goesOn(floors, 60, 40, 0); for (const c of terraces(floors)) add(c); }
+  if (pools[1].length) { goesOn(pools[1], 40, 60, z); for (const c of terraces(pools[1], { z, faded: true, under: 118 })) add(c); } // (from the kite its lava would hang in the night as thin red lines)
+  const height = x => { const k = plan.scenes.find(k => !k.kite && k.z0 === 0 && x <= k.x1) ?? plan.scenes.findLast(k => !k.kite && k.z0 === 0); return k ? k.y0 + (k.y1 - k.y0) * Math.max(0, Math.min(1, (x - k.x0) / (k.x1 - k.x0 || 1))) : 0; };
+  for (const c of pillars({ x0: -40, x1: r(far ? top.x - 330 : top.x), height })) add(c); // (none where he flies)
+  if (far) for (const c of deep({ x0: r(top.x - 1500), x1: r(top.x + 1700), z0: -52, z1: r(z - 419), y: r(top.y - 70) })) add(c);
+  if (far) for (const c of seams({ x: r(top.x), y: r(top.y - 69.6), z0: -110, z1: r(z - 90) })) add(c);
+  const mouth = [r((far ?? top).x + 30), r((far ?? top).y + 74), r(z - 420)];
+  // Another volcano, far off behind the climb: it stands in the upper part of the picture from the first step to the last crater, and says where he is.
+  if (far) for (const c of mountain({ at: [r(top.x / 2 + 10), 62, z - 817], size: .42, nm: 'The far volcano' })) add(c);
+  // Behind the last crater the fire of the mountain itself lights up the night: he has come to where it burns.
+  if (far && last.length) { const k = plan.scenes.at(-1); for (const c of glow({ at: [r((k.x0 + k.x1) / 2), r(k.y1 - 9), r(z - 70)], size: .17, step: 1.5, fog: true, nm: 'Glow behind the last crater' })) add(c); }
+  for (const c of [...mountain({ at: mouth }), ...night({ centre: [r(top.x * .8), r(top.y / 2), r(z * .6)] })]) add(c);
+  const level = {
+    v: 1, crateLayoutRevision: 1, name, spawn: [0, .1, 0], startWarpPad: false, killY: r(-46), sky: 'night', keepPlayFog: true, jungleStyle: 'greybox', greyboxColours: true, batchedBlocks: true, jungleDepthFade: false, atmosphere: ATMOSPHERE,
+    cameraRig: { camDist: 10.6, camHeight: 5, camPitch: 14, camFov: 64 }, cameraAirLift: 1, cameraLookAhead: 6, trampolineCamera: { weight: .85, sideTilt: 26 }, medalTimes: medals,
+    ...(plan.route ? { kiteTow: true, kiteRoute: plan.route } : {}), groups, components: parts,
+  };
+  if (!parts.some(c => c.t === 'gate')) add({ t: 'gate', p: [r(end.x + 6), end.y, z], yaw: 90, grp: GR.finish, nm: 'The gate' });
+  return { level, plan };
 }
 
-/** One component to a line. */
+/** One part to a line, so that a change to the course is a change to its lines. */
 export function print(level) {
-  const { components, ...head } = level;
-  return `${JSON.stringify(head).slice(0, -1)},"components":[\n${components.map(c => JSON.stringify(c)).join(',\n')}\n]}\n`;
+  const { components, ...head } = level, lines = Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  return `{\n${lines.join(',\n')},\n  "components": [\n${components.map(c => `    ${JSON.stringify(c)}`).join(',\n')}\n  ]\n}\n`;
 }
