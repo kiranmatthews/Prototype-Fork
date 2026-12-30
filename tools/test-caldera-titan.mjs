@@ -122,7 +122,11 @@ await withBlockworksRuntime(async r => {
   // Check the pose that was drawn, not just the fixed-step hit volumes.
   const wrist = new r.THREE.Quaternion(), previous = wrist.clone();
   const intoPipe = new r.THREE.Matrix4(), body = new r.THREE.Line3();
-  function checkRecoil(side, firstFrame) {
+  // The fingers can clear the rider yet still line up with his skull.
+  // Follow the actual phone shot through the press against the cheek.
+  const phone = new r.THREE.PerspectiveCamera(24,428/926,.17,r.source.atmosphere.drawDistance);
+  const closeup = new ColossusCamera(), sight = new r.THREE.Ray();
+  function checkRecoil(side, firstFrame, seconds = dt) {
     const { rig } = boss;
     rig.bone('hand_'+side).getWorldQuaternion(wrist);
     if (!firstFrame) assert.ok(previous.angleTo(wrist) < .5,
@@ -131,11 +135,18 @@ await withBlockworksRuntime(async r => {
     intoPipe.copy(rig.object.parent.matrixWorld).invert().premultiply(boss.frameInverse);
     body.start.copy(p.pos);
     p.headM.getWorldPosition(body.end);
+    closeup.restore(phone);
+    closeup.apply(phone,boss,p.pos,seconds,firstFrame);
+    sight.origin.copy(phone.position);
+    sight.direction.subVectors(body.end,phone.position).normalize();
+    const slap = boss.acting.reaction.slap;
     let i = 0;
     for (const finger of rig.handRigs[side].digits) for (const joint of finger.bones) {
       const segment = rig.elasticById.get(joint.name), pad = rig.colliders.hands[side].fingers[i++];
       for (const u of [0, .5, 1]) {
         point.set(0, u*segment.length*segment.shown, 0).applyMatrix4(joint.matrixWorld).applyMatrix4(intoPipe);
+        if (slap >= 0 && slap < .08) assert.ok(sight.distanceToPoint(point) > pad.r+.38,
+          `${joint.name} crosses the sight line to the rider's head in portrait at ${time()} s`);
         body.closestPointToPoint(point, true, nearest);
         assert.ok(point.distanceTo(nearest) > pad.r+.38, `${joint.name} crosses the rider on the return at ${time()} s`);
       }
@@ -188,7 +199,7 @@ await withBlockworksRuntime(async r => {
       const head = rig.bone('head').quaternion;
       assert.ok(prior.angleTo(head) < .1, 'no pose jump inside the hold');
       prior.copy(head);
-      if (slap && !board) checkRecoil(actor.hand,false);
+      if (slap && !board) checkRecoil(actor.hand,false,delta);
       if (boss.bomb.state === 'fly' && actor.recoil.catchTime >= 0) {
         tight = Math.min(tight,boss.bomb.bite.scale.y);
       }
