@@ -23261,6 +23261,75 @@ and checks the line from the lens through Bone Man's skull against
 Luke's fingers. The previous camera failed this check on the last
 high grab. All eight swings passed with the new angle.
 
+## 2026-12-29 — Nightmare Grove again: the road to Saigon, in the dark
+
+**40 minutes from the request at 21:04 UTC to the first run through the
+new course in a browser. About five hours in all, with the review, the
+repairs and the checks.**
+
+The owner played the morning's rebuild and turned down how it looks: "I
+need the overly dark mood of the original and I can't have clues painted
+on the floor, that's too confusing because it doesn't differentiate
+puzzle clue from puzzle surface, it reads as part of the puzzle. Giant
+TNT is too big, and can't have TNT written on it. The inspiration was
+vietnam war era saigon." It had been a moonlit wood of trees with faces,
+four times as bright as the original, with its clues pegged flat to the
+lane. The log of October already said "a Vietnam-inspired dark, enclosed
+jungle track"; nobody had read it.
+
+The fields kept their distances. Everything that is seen was made anew,
+in code. An old road into Saigon that the jungle closed over runs from
+its last shop houses past a rubber plantation, a pagoda, a planter's
+yard and a flooded paddy into a market street, over a steel bridge and
+down to a helicopter with its ramp open.
+
+- **Clues hang.** A clue is a torn sheet of paper in a bamboo frame,
+  left of the lane and over his head, with its own lamp. One is lit at a
+  time, and a firefly on it shows where he is. Nothing on the ground is
+  printed or laid out as a sign; what lies there are planks, rice trays,
+  iron sheets, banana leaves and slabs, told apart by their outline. The
+  jump's yellow cross is a pool of light in this level, because on the
+  paper a cross means "not here".
+- **The lens keeps its line.** Over a field the camera follows a fifth
+  of his way across the lane (`cameraFollowAcross`). Before that a clue
+  was cut off whenever he walked on the right.
+- **As dark as it was.** The original averages 19 to 24 of 255 with half
+  of the picture under 16. The 23 views of the browser test average
+  20.6 with 59% under 16. Some 230 lamps and fires are worked out once
+  into a field of light that every material reads, and behind him the
+  night closes again.
+- **TNT has one size.** The giant is gone. In its place lies a pallet of
+  ordinary bundles under a net, chest high, unlettered, the crystal over
+  it; a foot on it gives six seconds.
+
+Two reviewers read 31 stills with no word of explanation. Both named the
+right next step in all 18 rows with columns, and the right thing to do in
+the other fields, though not surely in three. Those three clues were
+drawn anew until a fresh reader got them right as well. Seven more looked
+at it as the owner, as somebody from Viet Nam, as programmers, as somebody
+who breaks levels, and as sceptics of the others. What they found was
+repaired: a notice that taught the wrong thing for the next field, maps
+that began ahead of him, a pagoda lost in the dark, TNT across from it, a
+crystal to be had for nothing, a free strip through a running field, a way
+off the landing ground. The time to turn round on wrong ground went from
+half a second to more than six tenths, and leaping on over it counts as
+running on.
+
+Players who read the clue with a beginner's hands were simulated: 37 to
+40 of 40 cross each field. Running straight on fails on every line of
+every field but the first, where all of it is in sight.
+
+The level test (13 parts), the mine rules, the level checks, the tests of
+the shared code that changed, the browser test at MAX/native, the type
+check and the production build pass. `test-editor-atmosphere` fails with
+the same 444 of 448 as on `main`.
+
+Not done: no person has played this version. The frame rate was not
+measured on a real graphics card: the browser here draws in software, 0.6
+to 1.1 million triangles in a frame. Its sounds were measured and not
+heard. The Vietnamese on five shop boards should be read once by somebody
+who speaks it.
+
 ## 2026-12-29 — Torchlight Trouble: one beat, one camera, and the Fire Lab's flame
 
 **Prompt to playable took 2 h 54 min** (09:27 to 12:21 UTC): by then the new course could be ridden from the spawn to the gate in one go. Reviews by independent agents, what they found and the rebuilding that followed took until 01:20 UTC the next day.
@@ -23275,7 +23344,7 @@ high grab. All eight swings passed with the new angle.
 - **What the reviews changed:** a quick rock stands alone between two stones that stay, because from a rock that goes nobody has the time to look at the next one. Whoever aims at the solid rock of a pair stands on both. Behind a bar the rock goes up a step, because boxes do not stop a board, and behind the step there is room to land for a hop with the stick held. Walls that shut a way are higher than what he pulls himself up on by merely holding the stick. TNT throws six metres on, so it stands where that is solid ground. Floors go on under rock faces that lean back. No free box hangs at the height of a head. The torches had lost the flame's bright heart to the wrong blend.
 - **New for levels:** `glide` lets an unseen boundary lead a rider without taking speed, `cameraEaseSteps` keeps a side view calm when hands close on a rope, and night rocks can go round a ring ([level format](LEVEL_FILE_FORMAT.md)). A phase rock's ghost no longer covers a rock that is there, in every level.
 - **Ridden by a script** on the real `Player` and `Level`, by input alone: 115 s without a fall, 206 s with every box and the crystal, 92 s on the stopwatch (gold is 105 s). `npm run check:torchlight` plays every phrase from eight points of the clock, with every button a fifteenth of a second late, with a stick that is never let go, with a board left to itself and with a hop up each step, and it asserts the camera, the unseen boundaries, the rock faces and the rhythm.
-- **Checks:** passed on the state merged with `main` at e0ca992d (after the later merge of the Monkey Luke work, 1208a1b5: the course's data and rides, `test-caldera-titan`, build, release size and browser): `check:torchlight` (with the edge audit for this level), `check:levels`, `test-nightworks`, `test-torch-fire`, `test-camera-rig`, `test-timed-steps`, `test-side-scroll-direction`, `test-level-switch-transactions`, `test-editor-motion-transforms`, `test-nightmare-grove`, `validate-landing-indicator`, `check:flame-heat`, the production build and the release size (983,098,988 of 1,000,000,000 bytes).
+- **Checks:** passed on the published state, merged with `main` at 99ac0087 (Monkey Luke and the new Nightmare Grove included): `check:torchlight` (with the edge audit for this level), `check:levels`, `test-nightworks`, `test-torch-fire`, `test-camera-rig`, `test-timed-steps`, `test-side-scroll-direction`, `test-level-switch-transactions`, `test-editor-motion-transforms`, `test-nightmare-grove`, `test-minefields`, `validate-landing-indicator`, `check:flame-heat`, the production build and the release size (983,228,077 of 1,000,000,000 bytes).
 - **Browser:** the production build in Chromium at 1280 × 720 MAX. Picked from the MENU, the level starts on its first rock; `L` leads through all twelve checkpoints with the camera at the same heading at each, `K` one back; a fall takes one life and brings him back to the last checkpoint; the gate ends the level. No console error and no failed request.
 - **Failing the same way on `main` without this work:** `test-editor-atmosphere` (the gouraud vortex), `test-bonus-platform-placement`, `test-level-placement-polish` (crate primer), `test-nightworks-after-hours`, `test-level-camera-air-lift`, and the edge audit for levels other than this one. `test-level-switch-transactions` failed too and runs again.
 - **Not judged:** no person has played it yet, so how it feels in the hands, how it sounds and how fast it runs on a real graphics card are open.

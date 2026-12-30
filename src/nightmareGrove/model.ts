@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lerp, smooth } from '../boss/gorgonKit';
+import { lampLit, type GroveLight } from './lamplight';
 
 export { Dice, Kit, blockGeometry, clamp, lerp, smooth } from '../boss/gorgonKit';
 
@@ -7,32 +8,41 @@ export { Dice, Kit, blockGeometry, clamp, lerp, smooth } from '../boss/gorgonKit
  * its colours in its corners, in metres, standing on y = 0 at the middle of its foot, its face toward +Z (where the
  * camera comes from). Colours are given in sRGB and kept linear, as THREE.Color does it.
  *
- * Three bands of value hold everywhere: the ground one walks on is the lightest thing, what stands beside it is
- * middling and cool, the wood behind is dark. Red belongs to TNT, green light to Nitro, orange to fire: nothing else
- * here may wear them. */
+ * The place is the country round Saigon about 1968, and at the end a street of the town, at night. Colours are those of
+ * daylight: what makes the picture dark is that there is no light but that of fires and lamps (lamplight.ts). Red belongs
+ * to TNT and a green glow to Nitro: nothing else here may wear them. */
 export const INK = {
   // ground
-  path: '#a2947a', pathWarm: '#b3a07c', kerb: '#cfc7b2', dug: '#6a4a35', dugDark: '#472f22', mound: '#5a3a28', scorch: '#1a1312', ash: '#8b8790',
+  mud: '#59452f', mudDark: '#2b2017', laterite: '#94552f', lateriteDark: '#5a3320', dust: '#a08a64', scorch: '#141110', ash: '#837f7c', litter: '#6d5228',
   // growing things
-  moss: '#5d7b46', mossDark: '#38543a', mossBlue: '#3d6257', fern: '#4f7a52', leaf: '#2c5249', leafViolet: '#54466f', grass: '#6b8453', dry: '#8f8460',
-  cap: '#8f86d8', capPale: '#d9d4f4', stem: '#cfc6b4',
-  // wood that stands and wood that fell
-  bark: '#54475a', barkDark: '#2d2635', barkPale: '#8b7a86', heart: '#b08f6c', bone: '#ddd3bd',
-  // what the sappers left
-  canvas: '#ece2ca', canvasShade: '#c9bb99', sack: '#a99468', sackDark: '#7f6d4b', rope: '#bfa06a', timber: '#80603f', timberPale: '#a98459', timberDark: '#503b2a',
-  iron: '#4a525e', ironPale: '#7d8794', brass: '#b08c45', cloth: '#4d5a6b', chalk: '#f4ead0',
+  leaf: '#4b8a2c', leafLight: '#86b43c', leafDark: '#24552a', leafBlue: '#2f6a4a', leafDry: '#a8843c', leafDead: '#6b4a26', bamboo: '#8fa044', bambooDry: '#bd9a55', bambooDark: '#55642e',
+  moss: '#5b7a35', bark: '#66503b', barkDark: '#3a2d21', barkPale: '#97815f', root: '#7d654a', rice: '#7fae3c', flower: '#d98aa8',
+  // what an army leaves
+  olive: '#666b3c', oliveDark: '#41462a', olivePale: '#8c9060', canvas: '#9a9166', canvasDark: '#6c6546', sack: '#ab9767', sackDark: '#7f6e4c', rope: '#bda06c', cloth: '#e9dfc6', clothShade: '#c2b595',
+  timber: '#8f6c45', timberPale: '#bb9563', timberDark: '#533d28', iron: '#61676b', ironPale: '#989fa3', ironDark: '#33383b', rust: '#8f4d2a', brass: '#b8933f', bone: '#ddd3bd', chalk: '#f4ead0',
+  // the village and the town
+  straw: '#d8b45c', strawDark: '#9c7a38', thatch: '#a58447', thatchDark: '#6b5229', clay: '#a4603a', clayDark: '#6d3d26', stone: '#a5a192', stoneDark: '#6b685d', lacquer: '#5a2a1e', gilt: '#d2a63e',
+  ochre: '#cf9f4c', cream: '#ddd0a8', plasterGreen: '#93b39c', plasterBlue: '#8ea9b4', plasterRose: '#c8957f', damp: '#5e5a48', shutterGreen: '#3f6650', shutterBlue: '#41637c', shutterBrown: '#6d4a30',
+  tile: '#a8583a', tileDark: '#6b3525', concrete: '#969287', asphalt: '#2f3032', kerb: '#aca897', taxiBlue: '#3f6fa6', taxiCream: '#e4d8b4', chrome: '#c4c9cc', rubber: '#1f1f20', glass: '#1a2529',
+  // light: for `glow`, drawn as it is
+  flame: '#ffb04a', ember: '#ff7a2a', bulb: '#ffdf9e', window: '#e8a24a', pink: '#ff4fa0', cyan: '#3fe4ff', amber: '#ffb52e', violet: '#a86bff', pale: '#eaf4e4',
   // explosives
   tnt: '#cf3a22', tntDark: '#8e2417', tntCap: '#a82d18', strap: '#b18b52', nitro: '#63d23a', nitroDark: '#2f8a2c', nitroCap: '#a4f06a', hazard: '#e9b41f', hazardInk: '#20262a',
-  // night
-  fog: '#1b2a47', zenith: '#070d22', moon: '#eef1e4', eye: '#cfe4ff',
 } as const;
 
 export interface GroveModel {
-  /** position, normal, colour (linear). Drawn with groveMaterial(). */
-  geometry: THREE.BufferGeometry;
-  /** Parts with a light of their own (eyes, caps, embers of paint): position, normal, colour. Drawn unlit. */
+  /** What is solid: position, normal, colour (linear). Closed, its faces outward: it is drawn from one side. */
+  geometry?: THREE.BufferGeometry;
+  /** What is thin (leaves, cloth, nets): position, normal, colour, and `aSway`, metres that each corner stirs in the air. One
+   * sheet of triangles is enough: it is drawn from both sides, and firelight shines through it. */
+  leaf?: THREE.BufferGeometry;
+  /** What has a light of its own (a lamp's glass, a tube, embers): position, normal, colour. Drawn as it is, from both sides. */
   glow?: THREE.BufferGeometry;
+  /** The light it throws about it: where the lamp is in the piece's own metres, its colour, and how strong (a torch of the
+   * Fire Lab has 7; a hurricane lantern 3; a candle .8). `reach` is where nothing is left of it (default 21 m). */
+  lamps?: readonly GroveLamp[];
 }
+export interface GroveLamp { at: readonly [number, number, number]; colour: string; power: number; reach?: number }
 export interface GroveModelSpec {
   /** Name in the editor's list. */
   label: string;
@@ -41,8 +51,6 @@ export interface GroveModelSpec {
   /** Across, up, along, of variant 0: metres, for the editor's box and for culling. */
   size: readonly [number, number, number];
   build(variant: number): GroveModel;
-  /** Stirs in the air: the higher a corner stands over the foot, the more. Leaves, cloth, rope; not timber or stone. */
-  sway?: number;
   /** Small things on the ground throw no shadow: it would only be noise under the player's feet. */
   castShadow?: boolean;
 }
@@ -105,6 +113,12 @@ export function sweep(rings: readonly SweepRing[], sides: number, color: THREE.C
 export function join(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
   const flat = parts.map(part => part.index ? part.toNonIndexed() : part), total = flat.reduce((sum, part) => sum + part.getAttribute('position').count, 0);
   const g = new THREE.BufferGeometry();
+  // (`aSway` comes along if any part has it)
+  if (flat.some(part => part.hasAttribute('aSway'))) {
+    const data = new Float32Array(total); let to = 0;
+    for (const part of flat) { const from = part.getAttribute('aSway'); if (from) data.set(from.array as Float32Array, to); to += part.getAttribute('position').count; }
+    g.setAttribute('aSway', new THREE.BufferAttribute(data, 1));
+  }
   for (const name of ['position', 'normal', 'color'] as const) {
     const data = new Float32Array(total * 3); let to = 0;
     for (const part of flat) { const from = part.getAttribute(name); if (from) data.set(from.array as Float32Array, to); to += part.getAttribute('position').count * 3; }
@@ -114,22 +128,29 @@ export function join(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeomet
   g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
 }
+/** How much each corner of something thin stirs: `at` answers in metres, for a leaf's tip .05 to .12, nothing at its foot. */
+export function sway(g: THREE.BufferGeometry, at: (p: THREE.Vector3) => number): THREE.BufferGeometry {
+  const p = g.getAttribute('position'), data = new Float32Array(p.count), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) data[i] = at(v.fromBufferAttribute(p as THREE.BufferAttribute, i));
+  g.setAttribute('aSway', new THREE.BufferAttribute(data, 1));
+  return g;
+}
 /** Moves a finished solid; returns it. */
 export function put(g: THREE.BufferGeometry, x = 0, y = 0, z = 0, ry = 0, scale: number | readonly [number, number, number] = 1, rx = 0, rz = 0): THREE.BufferGeometry {
   const s = typeof scale === 'number' ? new THREE.Vector3(scale, scale, scale) : new THREE.Vector3(...scale);
   return g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), s));
 }
 
-const RIM = new THREE.Color('#9fc4ff').multiplyScalar(.24);
-/** One material for everything lit: corner colours, a thin cold edge of moonlight on what turns away from the eye, and a
- * slow stir for what has `aSway`. The level's own lights do the rest. */
-export function groveMaterial(clock: { value: number }): THREE.MeshLambertMaterial {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+/** One material for everything lit: corner colours, the light of the grove, and a slow stir for what has `aSway`. */
+export function groveMaterial(clock: { value: number }, light: GroveLight, leaf = false): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: leaf ? THREE.DoubleSide : THREE.FrontSide });
   material.name = 'Nightmare Grove · painted corners';
+  if (leaf) material.defines = { GROVE_LEAF: '' };
   material.onBeforeCompile = shader => {
-    shader.uniforms.groveClock = clock; shader.uniforms.groveRim = { value: RIM };
+    lampLit(shader, light);
+    if (!leaf) return;
+    shader.uniforms.groveClock = clock;
     shader.vertexShader = `uniform float groveClock; attribute float aSway;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
-      #ifdef GROVE_SWAY
       {
         vec3 grovePlace = vec3(0.0);
         #ifdef USE_INSTANCING
@@ -138,13 +159,8 @@ export function groveMaterial(clock: { value: number }): THREE.MeshLambertMateri
         float beat = groveClock * 1.35 + grovePlace.x * .37 + grovePlace.z * .23;
         transformed.x += aSway * (sin(beat) * .7 + sin(beat * 2.3 + position.y * 1.7) * .3);
         transformed.z += aSway * (cos(beat * .81 + 1.3) * .5 + sin(beat * 2.9 + position.x * 2.1) * .2);
-      }
-      #endif`);
-    shader.fragmentShader = `uniform vec3 groveRim;\n${shader.fragmentShader}`.replace('#include <opaque_fragment>', `
-      float groveEdge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-      outgoingLight += groveRim * groveEdge * (.3 + .7 * saturate(normal.y * .7 + .35));
-      #include <opaque_fragment>`);
+      }`);
   };
-  material.customProgramCacheKey = () => `nightmare-grove-v1:${'GROVE_SWAY' in (material.defines ?? {})}`;
+  material.customProgramCacheKey = () => `nightmare-grove-v2:${leaf}`;
   return material;
 }

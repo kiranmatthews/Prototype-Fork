@@ -1,14 +1,21 @@
 import * as THREE from 'three';
-import type { CustomComponent } from '../level';
-import { Dice, INK, Kit, groveMaterial, noise3, type GroveModel, type GroveModelSpec } from './model';
-import { GROVE_GROWTH } from './growth';
-import { GROVE_TREES } from './trees';
-import { GROVE_WORKS } from './works';
-import { BIG_ONE, GROVE_LANDMARKS } from './landmarks';
-import { craterGeometry } from './chargeArt';
+import type { BuriedCharges } from '../buriedCharges';
+import { glowTexture } from '../boss/gorgonKit';
 import type { LabFire, LabFires } from '../labFires';
-import { paintPrint, PRINT_COUNT, PRINT_SIZE } from './prints';
+import type { CustomComponent } from '../level';
+import { FIELDS } from '../levels/nightmare-grove/fields';
+import { groveMaterial, noise3, smooth, type GroveModel, type GroveModelSpec } from './model';
+import { GroveLight } from './lamplight';
+import { GROVE_AIR } from './air';
+import { craterGeometry, haloMaterial } from './chargeArt';
+import { GROVE_GEAR } from './gear';
+import { GROVE_JUNGLE } from './jungle';
+import { GROVE_PLACES } from './places';
+import { PAPER, SHEETS, paintSheet, sheetCloth, sheetFrame, sheetHelp, sheetPixels, sheetPlace } from './prints';
 import { GroveSky } from './sky';
+import { GROVE_TOWN } from './town';
+import { GROVE_GROWTH } from './undergrowth';
+import { GROVE_VEHICLES } from './vehicles';
 
 // NIGHTMARE GROVE, set down in a level. Every piece is an ordinary `decor` component: `p` is the middle of its foot, `vr`
 // the variant, `w` the scale, `yaw` its turn and `amp` a lean. For play the pieces of one shape are drawn together, a
@@ -16,28 +23,50 @@ import { GroveSky } from './sky';
 
 /** What can be set down, in the order the editor lists it. */
 export const GROVE_KINDS = [
-  'grovetree', 'grovesnag', 'grovestump', 'grovefarwood',
-  'grovefern', 'grovegrass', 'grovecaps', 'grovebramble', 'groveroot', 'groverock', 'grovestone', 'groveleaves', 'grovechips', 'grovetracks',
-  'grovebags', 'groveboard', 'grovebrazier', 'grovecampfire', 'grovefence', 'groveduck', 'grovecart', 'groveopenbox', 'grovekeg', 'grovereel',
-  'grovespade', 'grovehat', 'grovelamp', 'grovetent', 'grovesign', 'groveplunger', 'grovekerb',
-  'groveshack', 'grovebigone', 'grovenightmare',
-  'groveprint', 'grovesky',
+  'grovebanyan', 'groveroots', 'grovebamboo', 'groverubber', 'grovetall', 'groveroof', 'grovecorner', 'groveliana', 'grovewall', 'grovelimed',
+  'grovebanana', 'grovenipa', 'groveareca', 'grovecoconut', 'grovetaro', 'grovefern', 'grovereed', 'groveshoot', 'grovecreeper', 'groverice', 'grovelotus', 'grovesnarl', 'groverock', 'grovelitter', 'grovefrangipani', 'grovebough',
+  'grovepole', 'grovewires', 'grovekm', 'grovebags', 'grovedrum', 'groveammo', 'grovejerry', 'grovetorch', 'grovecampfire', 'grovelantern', 'grovecorduroy', 'groveduck', 'groveplanking', 'grovewire', 'grovetrestle', 'grovebarrier', 'groveponcho', 'grovehat', 'groveplunger', 'grovereel', 'grovejar', 'groveroller', 'grovelamppost',
+  'grovefront', 'grovevilla', 'groveword', 'grovetube', 'grovestreetlamp', 'grovecart', 'grovestall', 'groveawning', 'grovewashing', 'grovestools', 'grovekerb',
+  'grovetaxi', 'grovecyclo', 'grovemoped', 'grovelambro', 'grovejeep', 'grovebicycle',
+  'grovepagoda', 'grovegate', 'groveincense', 'grovealtar', 'grovelotusjar', 'grovehut', 'grovesampan', 'groveraft', 'grovefootbridge', 'grovenets', 'grovebaskets', 'grovebund',
+  'groveload', 'groveparachute', 'grovebird', 'groverotor', 'grovetruss', 'groverail', 'grovepier', 'groveflarepot', 'grovemarker',
+  // a clue on paper; light with nothing to be seen of it; the night over the city
+  'grovesheet', 'groveshine', 'grovesky',
 ] as const;
 export type GroveKind = (typeof GROVE_KINDS)[number];
 const KINDS: ReadonlySet<string> = new Set(GROVE_KINDS);
 export const isGroveKind = (kind: string | undefined): kind is GroveKind => kind !== undefined && KINDS.has(kind);
 
-export const GROVE_MODELS: Readonly<Record<string, GroveModelSpec>> = { ...GROVE_TREES, ...GROVE_GROWTH, ...GROVE_WORKS, ...GROVE_LANDMARKS };
-export const GROVE_LABELS = Object.fromEntries(GROVE_KINDS.map(kind => [kind, `grove · ${kind === 'groveprint' ? 'printed sheet' : kind === 'grovesky' ? 'night sky' : GROVE_MODELS[kind].label.toLowerCase()}`])) as Record<GroveKind, string>;
+export const GROVE_MODELS: Readonly<Record<string, GroveModelSpec>> = { ...GROVE_JUNGLE, ...GROVE_GROWTH, ...GROVE_GEAR, ...GROVE_TOWN, ...GROVE_VEHICLES, ...GROVE_PLACES, ...GROVE_AIR };
+const NAMES: Partial<Record<GroveKind, string>> = { grovesheet: 'clue on paper', groveshine: 'light without a lamp', grovesky: 'night over the city' };
+export const GROVE_LABELS = Object.fromEntries(GROVE_KINDS.map(kind => [kind, `grove · ${NAMES[kind] ?? GROVE_MODELS[kind].label.toLowerCase()}`])) as Record<GroveKind, string>;
 /** How many shapes `vr` picks from. */
-export const groveVariants = (kind: GroveKind): number => kind === 'groveprint' ? PRINT_COUNT : GROVE_MODELS[kind]?.variants ?? 1;
-/** A sheet that is not told its size. */
-export const PRINT_DEFAULT: readonly [number, number, number] = [10.2, 1, 6.5];
+export const groveVariants = (kind: GroveKind): number => kind === 'grovesheet' ? SHEETS.length : GROVE_MODELS[kind]?.variants ?? 1;
 
 /** Metres of the course drawn as one: a stretch out of the picture costs nothing. */
-const STRETCH = 48;
-/** Those a player would notice standing in rows get a shade of their own. */
-const SHADED = new Set(['grovetree', 'grovesnag', 'grovefarwood', 'grovefern', 'grovegrass', 'grovebramble', 'groveroot', 'groverock', 'grovestone', 'groveleaves']);
+const STRETCH = 32;
+/** A clue's lamp comes on when he is so near to it, and hands over to the next as he passes. The last of a field is turned low when
+ * he has left it behind, for by then it stands large beside the lens; it can still be read until it is out of the picture. */
+const LIT_FROM = 30, HANDS_OVER = -.5, LEFT_BEHIND = 1, OUT_OF_SIGHT = 9, LOW = .3;
+/** The ink goes on before the paper can be seen at all: from here on it hangs in the dark as paper, not as a blank. But a sheet
+ * takes as long as a picture to draw, so all that hang in the next field are inked before he is on mined ground, one at a time. */
+const INKED_FROM = 64, INKED_AHEAD = 150, INKED_EVERY = .16;
+/** What stands on flat ground by itself, and gives no light. There is no sun to throw a shadow, and without the dark under it a thing hangs in the air. */
+const STANDS: ReadonlySet<string> = new Set(['grovejar', 'groveroller', 'grovelamppost', 'grovefrangipani', 'grovedrum', 'groveammo', 'grovejerry', 'grovetrestle', 'grovebarrier', 'groveplunger', 'grovereel', 'grovebags', 'grovekm', 'grovepole', 'grovestreetlamp', 'grovecart', 'grovestall', 'grovestools', 'grovetaxi', 'grovecyclo', 'grovemoped', 'grovelambro', 'grovejeep', 'grovebicycle', 'groveincense', 'grovealtar', 'grovelotusjar', 'grovebaskets']);
+/** Plaster and pavement are pale, and stand where the lamps are: at night they must not be what one sees first. */
+const DULL: Readonly<Record<string, number>> = { grovefront: .66, grovekerb: .5, grovevilla: .8, grovepagoda: .85, grovegate: .7, groveplanking: .7, grovepole: .8 };
+/** So many falls in a field, and the paper shows the way step by step. */
+const HELP_AFTER = 2;
+
+/** The one clue he needs where he is, `s` metres down the course, of all that hang there, and how brightly it is lit; there is
+ * never a second one. */
+export function clueAt<T extends { field: number; s: number }>(sheets: readonly T[], s: number): readonly [T, number] | null {
+  const notice = sheets.find(sheet => sheet.field === 0 && s < sheet.s + HANDS_OVER && s > sheet.s - LIT_FROM); if (notice) return [notice, 1];
+  const field = FIELDS.find(f => s < f.to + .5), own = field ? sheets.filter(sheet => sheet.field === field.id).sort((a, b) => a.s - b.s) : [], one = own.find(sheet => s < sheet.s + HANDS_OVER) ?? own[own.length - 1];
+  if (one && s > one.s - LIT_FROM && s < one.s + LEFT_BEHIND) return [one, 1];
+  const past = sheets.find(sheet => s >= sheet.s + HANDS_OVER && s < sheet.s + OUT_OF_SIGHT); // (nothing new to read yet: the one beside him, turned low)
+  return past ? [past, LOW] : null;
+}
 
 // A shape is worked out once and kept: the editor builds the level anew at every change.
 const built = new Map<string, GroveModel>();
@@ -47,73 +76,120 @@ function model(kind: string, variant: number): GroveModel {
   return made;
 }
 
-interface Batch { model: GroveModel; sway: boolean; cast: boolean; places: THREE.Matrix4[]; shades: number[]; name: string }
-interface Sheet { material: THREE.MeshLambertMaterial; index: number }
-const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
+/** The dark under each shape; in the editor the drawings too: they come back at every change. */
+const feet = new Map<string, THREE.Matrix4>(), drawings = new Map<number, HTMLCanvasElement>();
+/** Paper without ink: every sheet has a picture from the start, or its shader would be made anew when the ink goes on. */
+let plain: THREE.DataTexture | null = null;
+function bare(): THREE.DataTexture { if (!plain) { plain = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); plain.colorSpace = THREE.SRGBColorSpace; plain.needsUpdate = true; } return plain; }
+
+/** Dark in the middle and gone at the edge, with no edge to be seen: a hard one would look like a hole. */
+function softSpot(own: { dispose(): void }[]): THREE.DataTexture {
+  const n = 48, data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.min(1, Math.hypot(x + .5 - n / 2, y + .5 - n / 2) / (n / 2)); data.fill(Math.round(255 * smooth(1 - r) ** 1.35), (y * n + x) * 4, (y * n + x) * 4 + 4); }
+  const spot = new THREE.DataTexture(data, n, n); spot.name = 'Dark under a thing'; spot.magFilter = spot.minFilter = THREE.LinearFilter; spot.needsUpdate = true; own.push(spot);
+  return spot;
+}
+/** A box of the game: where it is, and whether it is there. */
+interface Box { alive: boolean; pending?: boolean; box: THREE.Box3 }
+interface Batch { model: GroveModel; places: THREE.Matrix4[]; shades: number[]; name: string }
+interface Sheet { index: number; field: number; s: number; group: THREE.Group; cloth: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lampAt: THREE.Vector3; on: number; painted: boolean }
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color(), _m = new THREE.Matrix4();
+const GONE = new THREE.Matrix4().makeScale(0, 0, 0), MARKS = 14;
 
 export class GroveKit {
   readonly root = new THREE.Group();
-  private readonly lit: THREE.MeshLambertMaterial;
+  private readonly solid: THREE.MeshLambertMaterial;
   private readonly leafy: THREE.MeshLambertMaterial;
-  private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-  private readonly earth = new THREE.MeshLambertMaterial({ vertexColors: true });
-  /** Old Nightmare is what the whole course leads to: the air hides him later than anything else. */
-  private readonly giant: THREE.MeshLambertMaterial;
-  private readonly giantGlow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
   private readonly wanted = new Map<string, Batch>();
   private readonly drawn: THREE.InstancedMesh[] = [];
-  private readonly sheets = new Map<number, Sheet>();
+  private readonly sheets: Sheet[] = [];
   private readonly own: { dispose(): void }[] = [];
   /** Pieces that go up with a field of charges (`minefieldTrap`), and what they leave. */
-  private readonly mined: { object: THREE.Object3D; field: number; left?: THREE.Object3D }[] = [];
-  /** The fuses that are long enough to be seen burning: from the end of each down to where it goes in. */
-  private readonly fuses: { field: number; line: THREE.CatmullRomCurve3; flame?: LabFire }[] = [];
+  private readonly mined: { object: THREE.Object3D; at: THREE.Vector3; field: number; left?: THREE.Object3D; flame?: LabFire }[] = [];
+  private readonly turning: THREE.Object3D[] = [];
   private sky: GroveSky | null = null;
-  private painted = false;
+  /** The damp air round each lamp; and on the paper the firefly that sits where he is, and the marks that help him. */
+  private air: THREE.InstancedMesh | null = null; private flies: THREE.InstancedMesh | null = null;
+  private readonly soft: THREE.ShaderMaterial;
+  private readonly dark = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2600 });
+  private readonly standing: THREE.Matrix4[] = [];
+  private under: THREE.InstancedMesh | null = null;
+  private then = 0;
+  private inked = 0;
 
   /** `batched`: one mesh for all the pieces of a shape. Otherwise `add` gives back an object for each. */
-  constructor(parent: THREE.Object3D, private readonly batched: boolean, clock: { value: number }) {
-    this.root.name = 'Nightmare Grove'; this.root.userData.assetBatchRoot = this.root.userData.shared = true; this.root.userData.solidSurface = 'none';
+  constructor(parent: THREE.Object3D, private readonly batched: boolean, private readonly clock: { value: number }, private readonly light: GroveLight) {
+    this.root.name = 'Nightmare Grove'; this.root.userData.assetBatchRoot = this.root.userData.shared = this.root.userData.noShadow = true; this.root.userData.solidSurface = 'none';
     parent.add(this.root);
-    this.lit = groveMaterial(clock); this.leafy = groveMaterial(clock); this.leafy.defines = { GROVE_SWAY: '' };
-    this.giant = groveMaterial(clock); this.giant.defines = { GROVE_SWAY: '' };
-    seenFromAfar(this.giant, .74); seenFromAfar(this.giantGlow, .3);
-    this.own.push(this.lit, this.leafy, this.glow, this.earth, this.giant, this.giantGlow);
+    this.solid = groveMaterial(clock, light); this.leafy = groveMaterial(clock, light, true); this.soft = haloMaterial();
+    this.own.push(this.solid, this.leafy, this.glow, this.soft, this.dark);
+    if (!batched) GroveLight.keep = true;
+  }
+  private parts(shape: GroveModel): [THREE.BufferGeometry, THREE.Material][] {
+    return ([[shape.geometry, this.solid], [shape.leaf, this.leafy], [shape.glow, this.glow]] as const).filter((part): part is [THREE.BufferGeometry, THREE.MeshLambertMaterial] => part[0] !== undefined);
   }
 
   /** Sets one piece down. In the editor the object is given back, to be hung in the level and picked. */
   add(c: CustomComponent): THREE.Object3D | null {
     const kind = c.dkind as GroveKind;
-    if (kind === 'grovesky') {
-      this.sky ??= new GroveSky(this.root);
-      return null;
+    if (kind === 'grovesky') { this.sky ??= new GroveSky(this.root); return null; }
+    if (kind === 'grovesheet') return this.keep(this.sheet(c), c);
+    if (kind === 'groveshine') {
+      this.light.add(_p.set(...c.p), c.color ?? '#ffb45a', c.w ?? 3, c.rise ?? 14, false);
+      if (this.batched) return null;
+      const lit = new THREE.MeshBasicMaterial({ color: c.color ?? '#ffb45a', toneMapped: false }), sign = new THREE.Mesh(new THREE.OctahedronGeometry(.3), lit); sign.position.set(...c.p); sign.name = GROVE_LABELS.groveshine; this.own.push(sign.geometry, lit); mark(sign);
+      return sign;
     }
-    if (kind === 'groveprint') return this.hang(this.print(c), c);
     const spec = GROVE_MODELS[kind], variant = wrap(c.vr, spec.variants), shape = model(kind, variant);
-    const cast = c.castShadow ?? spec.castShadow !== false, sway = spec.sway !== undefined;
     const place = new THREE.Matrix4().compose(_p.set(...c.p), _q.setFromEuler(_e.set(0, THREE.MathUtils.degToRad(c.yaw ?? 0), THREE.MathUtils.degToRad(c.amp ?? 0), 'YXZ')), _s.setScalar(c.w ?? 1));
-    const shade = SHADED.has(kind) ? .93 + .13 * noise3(c.p[0] * .9 + 31, c.p[2] * .7) : 1;
-    if (this.batched && kind !== 'grovenightmare' && c.minefieldTrap === undefined) {
-      const key = `${kind}:${variant}:${cast}:${Math.floor(c.p[2] / STRETCH)}`;
+    for (const lamp of shape.lamps ?? []) this.light.add(_p.set(...lamp.at).applyMatrix4(place), lamp.colour, lamp.power * Math.min(1.4, c.w ?? 1), lamp.reach);
+    if (this.batched && STANDS.has(kind)) this.standing.push(this.foot(kind, variant, shape).premultiply(place));
+    if (this.batched && kind !== 'groverotor' && c.minefieldTrap === undefined) {
+      const key = `${kind}:${variant}:${Math.floor(c.p[2] / STRETCH)}`;
       let batch = this.wanted.get(key);
-      if (!batch) this.wanted.set(key, batch = { model: shape, sway, cast, places: [], shades: [], name: `${GROVE_LABELS[kind]} ${variant}` });
-      batch.places.push(place); batch.shades.push(shade);
+      if (!batch) this.wanted.set(key, batch = { model: shape, places: [], shades: [], name: `${GROVE_LABELS[kind]} ${variant}` });
+      batch.places.push(place); batch.shades.push(DULL[kind] ?? (shape.leaf ? .9 + .2 * (.5 + .5 * noise3(c.p[0] * .9 + 31, c.p[2] * .7)) : 1));
       return null;
     }
-    const piece = new THREE.Group(), far = kind === 'grovenightmare';
-    for (const [geometry, material] of [[shape.geometry, far ? this.giant : sway ? this.leafy : this.lit], [shape.glow, far ? this.giantGlow : this.glow]] as const) {
-      if (!geometry) continue;
-      const mesh = new THREE.Mesh(geometry, material); mark(mesh, cast && geometry === shape.geometry); piece.add(mesh);
-    }
+    const piece = new THREE.Group();
+    for (const [geometry, material] of this.parts(shape)) { const mesh = new THREE.Mesh(geometry, material); mark(mesh); piece.add(mesh); }
     piece.applyMatrix4(place); piece.name = GROVE_LABELS[kind];
-    if (kind === 'grovebigone' && c.minefieldTrap !== undefined) this.fuses.push({ field: c.minefieldTrap, line: new THREE.CatmullRomCurve3(BIG_ONE.fuse.map(p => new THREE.Vector3(...p).applyMatrix4(place))) });
-    return this.hang(piece, c);
+    if (kind === 'groverotor') this.turning.push(piece);
+    return this.keep(piece, c);
   }
-  private hang(piece: THREE.Object3D, c: CustomComponent): THREE.Object3D | null {
+  /** The dark under a thing: a flat square with soft edges, as large as what of it is near the ground. */
+  private foot(kind: string, variant: number, shape: GroveModel): THREE.Matrix4 {
+    const key = `${kind}:${variant}`; let foot = feet.get(key);
+    if (!foot) {
+      const at = shape.geometry?.getAttribute('position'), low = new THREE.Box3();
+      if (at) for (let i = 0; i < at.count; i++) if (at.getY(i) < .34) low.expandByPoint(_p.fromBufferAttribute(at, i));
+      if (low.isEmpty()) low.setFromCenterAndSize(_p.set(0, 0, 0), _s.setScalar(.6));
+      low.getCenter(_p); low.getSize(_s); foot = new THREE.Matrix4().compose(_p.setY(.03), _q.identity(), _s.set(_s.x * .72 + .26, 1, _s.z * .72 + .26)); feet.set(key, foot);
+    }
+    return foot.clone();
+  }
+  /** The same under the boxes, wherever they are just now. */
+  private boxes(boxes: readonly Box[], camera: THREE.Camera): void {
+    const flat = this.under ??= this.darks(this.standing.length + boxes.length, 'Dark under what stands'); let n = this.standing.length;
+    for (const { alive, pending, box: { min, max } } of boxes) {
+      if (!alive || pending || Math.abs(min.z - camera.position.z) > 70) continue;
+      flat.setMatrixAt(n++, _m.makeScale((max.x - min.x) * .74, 1, (max.z - min.z) * .74).setPosition((min.x + max.x) / 2, min.y + .03, (min.z + max.z) / 2));
+    }
+    if (n === flat.count && n === this.standing.length) return;
+    flat.count = n; flat.instanceMatrix.needsUpdate = true;
+  }
+  private darks(count: number, name: string): THREE.InstancedMesh {
+    this.dark.alphaMap ??= softSpot(this.own); const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mesh = new THREE.InstancedMesh(flat, this.dark, Math.max(1, count)); this.own.push(flat);
+    this.standing.forEach((place, i) => mesh.setMatrixAt(i, place)); mesh.count = this.standing.length;
+    mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.name = name; mark(mesh); mesh.raycast = () => {}; this.root.add(mesh); this.drawn.push(mesh);
+    return mesh;
+  }
+  private keep(piece: THREE.Object3D, c: CustomComponent): THREE.Object3D | null {
     if (c.minefieldTrap !== undefined && this.batched) {
-      const hole = craterGeometry(31), left = new THREE.Mesh(hole, this.earth), wide = Math.max(...(GROVE_MODELS[c.dkind as string]?.size ?? [4])) * .43 * (c.w ?? 1);
-      left.position.set(...c.p); left.scale.set(wide, wide * .55, wide); left.visible = false; mark(left, false); this.root.add(left); this.own.push(hole);
-      this.mined.push({ object: piece, field: c.minefieldTrap, left });
+      const hole = craterGeometry(31), left = new THREE.Mesh(hole, this.solid), wide = Math.max(...(GROVE_MODELS[c.dkind as string]?.size ?? [4])) * .55 * (c.w ?? 1);
+      left.position.set(...c.p); left.scale.set(wide, wide * .5, wide); left.visible = false; mark(left); this.root.add(left); this.own.push(hole);
+      this.mined.push({ object: piece, at: piece.position.clone(), field: c.minefieldTrap, left });
     }
     if (!this.batched) return piece;
     this.root.add(piece);
@@ -122,109 +198,128 @@ export class GroveKit {
 
   /** All the pieces are in: draw those of a shape together. */
   flush(): void {
-    for (const { model: shape, sway, cast, places, shades, name } of this.wanted.values()) for (const [geometry, material] of [[shape.geometry, sway ? this.leafy : this.lit], [shape.glow, this.glow]] as const) {
-      if (!geometry) continue;
+    for (const { model: shape, places, shades, name } of this.wanted.values()) for (const [geometry, material] of this.parts(shape)) {
       const mesh = new THREE.InstancedMesh(geometry, material, places.length);
-      places.forEach((place, i) => { mesh.setMatrixAt(i, place); mesh.setColorAt(i, _c.setScalar(shades[i])); });
-      mesh.name = name; mark(mesh, cast && geometry === shape.geometry); mesh.raycast = () => {};
+      places.forEach((place, i) => { mesh.setMatrixAt(i, place); mesh.setColorAt(i, _c.setScalar(geometry === shape.glow ? 1 : shades[i])); });
+      mesh.name = name; mark(mesh); mesh.raycast = () => {};
       mesh.computeBoundingSphere(); mesh.updateMatrixWorld(true);
       this.root.add(mesh); this.drawn.push(mesh);
     }
     this.wanted.clear();
+    this.sheets.sort((a, b) => a.s - b.s);
   }
 
-  // -------------------------------------------------------------------------------------------------- the printed sheets
-  /** A sheet of canvas pegged to the ground, its head toward -Z: `s` is its size across and along, `amp` how steeply it lies. */
-  private print(c: CustomComponent): THREE.Object3D {
-    const [wide, , long] = c.s ?? PRINT_DEFAULT, index = wrap(c.vr, PRINT_COUNT);
-    let sheet = this.sheets.get(index);
-    if (!sheet) {
-      // (it gives back a little more light than falls on it: it is what the whole field is read from)
-      const material = new THREE.MeshLambertMaterial({ emissive: 0xffffff, emissiveIntensity: .07, color: '#efe5cb' });
-      this.sheets.set(index, sheet = { material, index }); this.own.push(material);
+  // ---------------------------------------------------------------------------------------------------- the clues
+  /** A sheet of paper in its frame: `p` is its middle, `yaw` how far it is turned to the lane, `amp` how far it leans back. */
+  private sheet(c: CustomComponent): THREE.Object3D {
+    const index = wrap(c.vr, SHEETS.length), group = new THREE.Group(), { model: frame, lamp: glass, lampAt } = sheetFrame(index), cloth = sheetCloth(index);
+    // (paper is seen by its own lamp only: whatever burns near it, it is as light as it was meant to be, and the air takes nothing from it)
+    const paper = new THREE.MeshBasicMaterial({ color: 0x000000, map: bare(), transparent: true, alphaTest: .4, side: THREE.DoubleSide, fog: false, toneMapped: false }), shine = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide, fog: false });
+    paper.onBeforeCompile = shader => { shader.uniforms.groveClock = this.clock; shader.vertexShader = `uniform float groveClock; attribute float aSway;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.z += aSway * (sin(groveClock * 1.7 + position.x * .9) * .7 + sin(groveClock * 2.9 + position.y * 1.6) * .3);'); };
+    paper.customProgramCacheKey = () => 'grove-paper-v1';
+    for (const [geometry, material] of this.parts(frame)) { const mesh = new THREE.Mesh(geometry, material); mark(mesh); group.add(mesh); this.own.push(geometry); }
+    const face = new THREE.Mesh(cloth, paper), lamp = new THREE.Mesh(glass, shine); mark(face); mark(lamp); group.add(face, lamp); this.own.push(cloth, glass, paper, shine);
+    group.position.set(...c.p); group.rotation.set(-THREE.MathUtils.degToRad(c.amp ?? 0), THREE.MathUtils.degToRad(c.yaw ?? 0), 0, 'YXZ'); group.updateMatrixWorld(true); group.name = `${GROVE_LABELS.grovesheet} ${index}`;
+    // (one that hangs by another field than its own, or in another course, is lit for whoever comes near)
+    const own = FIELDS[SHEETS[index].field - 1], s = -c.p[2], field = own && s > own.from - 12 && s < own.to + 2 ? own.id : 0;
+    this.sheets.push({ index, field, s, group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, painted: false });
+    return group;
+  }
+  /** The ink goes on when he comes near: a run without a picture needs no canvas. */
+  private paint(sheet: Sheet): void {
+    sheet.painted = true;
+    let canvas = drawings.get(sheet.index);
+    if (!canvas) {
+      canvas = document.createElement('canvas'); [canvas.width, canvas.height] = sheetPixels(sheet.index);
+      const pen = canvas.getContext('2d'); if (!pen) return;
+      paintSheet(pen, sheet.index); if (!this.batched) drawings.set(sheet.index, canvas);
     }
-    const piece = new THREE.Group(), cloth = clothGeometry(wide, long, index), pegs = pegGeometry(wide, long, index); this.own.push(cloth, pegs);
-    const face = new THREE.Mesh(cloth, sheet.material); mark(face, false); piece.add(face);
-    const iron = new THREE.Mesh(pegs, this.lit); mark(iron, false); piece.add(iron);
-    piece.position.set(...c.p); piece.rotation.set(THREE.MathUtils.degToRad(c.amp ?? 0), THREE.MathUtils.degToRad(c.yaw ?? 0), 0, 'YXZ'); piece.name = `${GROVE_LABELS.groveprint} ${index + 1}`;
-    return piece;
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8; texture.name = `Clue ${sheet.index}`;
+    sheet.cloth.material.map = texture; this.own.push(texture);
   }
-  /** The ink goes on when the level is first looked at: a run without a picture needs no canvas. */
-  private ink(): void {
-    this.painted = true;
-    for (const { material, index } of this.sheets.values()) {
-      const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = PRINT_SIZE;
-      const pen = canvas.getContext('2d'); if (!pen) continue;
-      paintPrint(pen, index);
-      const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8; texture.name = `Printed sheet ${index + 1}`;
-      material.color.setScalar(.86); material.map = material.emissiveMap = texture; material.needsUpdate = true; this.own.push(texture);
+  private readSheets(time: number, camera: THREE.Camera, at: THREE.Vector3, falls: number, inspect: boolean): void {
+    const s = -at.z, [now, much] = clueAt(this.sheets, s) ?? [null, 0], dt = THREE.MathUtils.clamp(time - this.then, 0, .1); this.then = time;
+    let shown: Sheet | null = null;
+    if (time > this.inked + INKED_EVERY || time < this.inked) {
+      const next = FIELDS.some(f => s > f.from - 2 && s < f.to) ? undefined : this.sheets.find(sheet => !sheet.painted && sheet.s > s - OUT_OF_SIGHT && sheet.s < s + INKED_AHEAD);
+      if (next) { this.paint(next); this.inked = time; }
     }
+    for (const sheet of this.sheets) {
+      const want = inspect ? 1 : sheet === now ? much : 0;
+      sheet.on = inspect ? 1 : want > sheet.on ? Math.min(want, sheet.on + dt * 2.6) : Math.max(want, sheet.on - dt * 3.5);
+      if (!sheet.painted && (sheet.on > 0 || sheet.s - s < INKED_FROM && s - sheet.s < OUT_OF_SIGHT)) this.paint(sheet);
+      // (one that he has passed is out of his way; and one that stands large in the picture is not as bright as from afar)
+      const close = 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(sheet.group.position), 11, 20);
+      sheet.cloth.material.opacity = 1 - THREE.MathUtils.smoothstep(s - sheet.s, 1.2, 4.6) * (1 - Math.min(1, sheet.on * 4)); // (and is gone before it stands as a black sheet before half the picture)
+      sheet.cloth.material.color.set(PAPER).multiplyScalar((s > sheet.s ? .005 : .012) + .988 * smooth(sheet.on) * (1 - .6 * close));
+      sheet.lamp.material.color.setScalar(.03 + .97 * smooth(sheet.on));
+      if (sheet === now) shown = sheet;
+    }
+    const lamp = shown ?? this.sheets.find(sheet => sheet.on > 0);
+    this.light.moving(1, lamp?.lampAt ?? _p.set(0, -99, 0), lamp && !inspect ? 5.5 * lamp.on : 0, '#ffcf8a', 13);
+    this.flies ??= this.halos(MARKS + 1);
+    const flies = this.flies, put = (i: number, spot: readonly [number, number] | null, size: number, colour: THREE.Color): void => {
+      if (!spot || !shown) { flies.setMatrixAt(i, GONE); return; }
+      const [w, h] = SHEETS[shown.index].size; _p.set((spot[0] - .5) * w, (.5 - spot[1]) * h, .1).applyMatrix4(shown.group.matrixWorld);
+      flies.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(_p)); flies.setColorAt(i, colour);
+    };
+    const field = shown && shown.field ? FIELDS[shown.field - 1] : null, lit = shown ? Math.min(1, smooth(shown.on) * 3) : 0, here = shown && field && lit > .5 && s > field.from - 14 ? sheetPlace(shown.index, at.x, s - field.from) : null;
+    put(0, here && [here[0] + .006 * Math.sin(time * 2.3), here[1] + .006 * Math.cos(time * 1.7)], .3, _c.setRGB(1, .78, .3).multiplyScalar(1.5 * lit));
+    const help = shown && falls >= HELP_AFTER ? sheetHelp(shown.index) : [], step = time * 2.2 % (help.length + 3);
+    for (let i = 0; i < MARKS; i++) put(i + 1, help[i] ?? null, .42, _c.setRGB(1, .7, .25).multiplyScalar(lit * (.12 + .9 * Math.max(0, 1 - Math.abs(step - i - .5) / 1.2))));
+    flies.instanceMatrix.needsUpdate = true; if (flies.instanceColor) flies.instanceColor.needsUpdate = true;
+    flies.visible = shown !== null && lit > .05;
+  }
+  private halos(count: number): THREE.InstancedMesh {
+    this.soft.uniforms.map.value ??= glowTexture(64, .1);
+    const plane = new THREE.PlaneGeometry(2, 2), mesh = new THREE.InstancedMesh(plane, this.soft, Math.max(1, count)); this.own.push(plane); // (one at least: without a colour there is no shader)
+    for (let i = 0; i < mesh.count; i++) { mesh.setMatrixAt(i, GONE); mesh.setColorAt(i, _c.setScalar(0)); }
+    mesh.frustumCulled = false; mesh.renderOrder = 7; mesh.name = 'Soft lights'; mark(mesh); mesh.raycast = () => {}; this.root.add(mesh); this.drawn.push(mesh);
+    return mesh;
   }
 
-  /** Called for every picture. `gone` answers whether the charges of a field have gone off. */
-  view(time: number, camera: THREE.Camera, reach: number, gone: (field: number) => boolean): void {
-    if (!this.painted) this.ink();
-    this.sky?.view(time, camera);
-    for (const { object, field, left } of this.mined) { object.visible = !gone(field); if (left) left.visible = !object.visible; }
-    // What the air has swallowed is not drawn.
-    for (const mesh of this.drawn) mesh.visible = camera.position.distanceTo(mesh.boundingSphere!.center) - mesh.boundingSphere!.radius < reach;
+  // ---------------------------------------------------------------------------------------------------- every picture
+  /** `at`: where the player is. `inspect`: the course is being looked over in the editor. */
+  view(time: number, camera: THREE.Camera, reach: number, at: THREE.Vector3, charges: BuriedCharges | null, boxes: readonly Box[] = [], inspect = false): void {
+    for (const mesh of this.drawn) if (mesh.boundingSphere) mesh.visible = camera.position.distanceTo(mesh.boundingSphere.center) - mesh.boundingSphere.radius < reach; // (what the air has swallowed is not drawn)
+    if (!this.air) {
+      const seen = this.light.lamps.filter(lamp => lamp.seen); this.air = this.halos(seen.length);
+      seen.forEach((lamp, i) => { const size = .45 + .38 * Math.sqrt(lamp.power); this.air!.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(lamp.at)); this.air!.setColorAt(i, _c.copy(lamp.colour).multiplyScalar(.1 + .012 * lamp.power)); });
+    }
+    this.boxes(boxes, camera);
+    this.readSheets(time, camera, at, charges?.falls.get(FIELDS.find(f => -at.z < f.to + .5)?.id ?? 0) ?? 0, inspect);
+    this.sky?.view(time, camera, inspect ? 0 : -at.z);
+    for (const piece of this.turning) piece.rotation.y = time * (piece.position.z > (this.turning[0]?.position.z ?? 0) - .01 ? 7.5 : -7.5);
+    for (const { object, field, left } of this.mined) { object.visible = !charges?.gone(field); if (left) left.visible = !object.visible; }
   }
 
-  /** A lit fuse burns down with one of the Fire Lab's flames at its end. `left` answers how much of a field's fuse there is yet. */
-  burn(fires: () => LabFires, left: (field: number) => number | null): void {
-    for (const fuse of this.fuses) {
-      const rest = left(fuse.field);
-      if (rest === null) { if (fuse.flame) fuse.flame.on = false; continue; }
-      fuse.flame ??= fires().add('torch', fuse.line.getPoint(0), .62); fuse.flame.on = true;
-      fuse.line.getPointAt(Math.min(1, 1 - rest), fuse.flame.at);
+  /** A load that has been lit rattles, and burns at the top with one of the Fire Lab's flames, higher and higher. */
+  burn(fires: () => LabFires, charges: BuriedCharges | null): void {
+    for (const load of this.mined) {
+      const left = charges?.fuse(load.field) ?? null;
+      if (left === null) { if (load.flame) load.flame.on = false; load.object.position.copy(load.at); this.light.moving(2, load.at, 0, '#ff5a1c', 16); continue; }
+      const gone = 1 - left, high = (GROVE_MODELS.groveload?.size[1] ?? 1.5) * .8, shake = .012 + .04 * gone, n = this.clock.value * 41;
+      load.object.position.set(load.at.x + shake * Math.sin(n), load.at.y + shake * (1 + Math.sin(n * 1.7)), load.at.z + shake * Math.cos(n * 1.3));
+      load.flame ??= fires().add('torch', load.at.clone().setY(load.at.y + high), .5); load.flame.on = true; load.flame.burn = .45 + .75 * gone;
+      this.light.moving(2, _p.copy(load.at).setY(load.at.y + 1.6), 5 + 12 * gone, '#ff6a24', 16);
     }
   }
 
   dispose(): void {
     this.root.removeFromParent(); this.sky?.dispose();
+    (this.soft.uniforms.map.value as THREE.Texture | null)?.dispose();
     for (const mesh of this.drawn) mesh.dispose();
     for (const thing of this.own) thing.dispose();
     // (the shapes themselves stay in `built`; only what the graphics card holds of them is let go)
-    for (const { geometry, glow } of built.values()) { geometry.dispose(); glow?.dispose(); }
-    this.drawn.length = this.own.length = this.mined.length = this.fuses.length = 0; this.sheets.clear();
+    for (const shape of built.values()) for (const part of [shape.geometry, shape.leaf, shape.glow]) part?.dispose();
+    this.drawn.length = this.own.length = this.mined.length = this.sheets.length = this.turning.length = 0;
   }
 }
 
 /** Any number picks one of `of`. */
 const wrap = (vr: number | undefined, of: number): number => ((Math.floor(vr ?? 0) % of) + of) % of;
-/** Seen, never touched. */
-function mark(mesh: THREE.Mesh, cast: boolean): void {
-  Object.assign(mesh.userData, { visualOnly: true, solidSurface: 'none', edgeGrinding: false, castShadow: cast });
-  mesh.castShadow = cast; mesh.receiveShadow = true;
-}
-/** The air never takes more than `most` of it. */
-function seenFromAfar(material: THREE.Material, most: number): void {
-  const compile = material.onBeforeCompile, key = material.customProgramCacheKey;
-  material.onBeforeCompile = (shader, renderer) => {
-    compile.call(material, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ${most.toFixed(2)} * smoothstep(45.0, 240.0, vFogDepth));
-    #endif`);
-  };
-  material.customProgramCacheKey = () => `${key.call(material)} seen from afar ${most}`;
-}
-
-function clothGeometry(wide: number, long: number, seed: number): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(wide, long, 26, 17).rotateX(-Math.PI / 2), p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i), pinned = Math.min(1, Math.min(wide / 2 - Math.abs(x), long / 2 - Math.abs(z)) / .5);
-    // (it lies over small stones, and its hem lifts a finger between two pegs)
-    p.setY(i, .012 + .035 * pinned * (.5 + .5 * noise3(x * .8 + seed * 7, z * .9)) + .02 * (1 - pinned) * (.5 + .5 * Math.cos(x / wide * Math.PI * 4 + Math.PI)));
-  }
-  g.computeVertexNormals();
-  return g;
-}
-function pegGeometry(wide: number, long: number, seed: number): THREE.BufferGeometry {
-  const kit = new Kit(new Dice(seed * 13 + 7));
-  for (const x of [-1, 0, 1]) for (const z of [-1, 1]) {
-    const px = x * (wide / 2 - .13), pz = z * (long / 2 - .12);
-    kit.tube(.05, .055, .2, 7, INK.iron, { x: px, y: .09, z: pz, rx: z * .16, rz: -x * .16 }, .1);
-    kit.tube(.1, .085, .05, 8, INK.ironPale, { x: px - x * .02, y: .2, z: pz + z * .03, rx: z * .16, rz: -x * .16 }, .1);
-  }
-  return kit.build();
+/** Seen, never touched; and it throws no shadow: there is no light here strong enough for one but the fires, and theirs is in the field. */
+function mark(mesh: THREE.Mesh): void {
+  Object.assign(mesh.userData, { visualOnly: true, solidSurface: 'none', edgeGrinding: false, castShadow: false, noShadow: true });
+  mesh.castShadow = false; mesh.receiveShadow = false;
 }

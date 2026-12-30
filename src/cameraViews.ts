@@ -27,6 +27,10 @@ export interface CameraView {
   /** Look-ahead: the subject stands this share of half the picture's width to
    * the left of its centre, so that more of what is coming is in view. */
   cameraFollowLead?: number;
+  /** On a narrow lane: how much of his way to either side of the volume's middle
+   * line the lens goes along with, 0 to 1. Without it, all of it. With less he
+   * moves across the picture, and what stands beside the lane stays in it. */
+  cameraFollowAcross?: number;
   /** Legacy authoring metadata; gameplay no longer starts with a distant establishing shot. */
   cameraIntroDistance?: number;
 }
@@ -164,6 +168,13 @@ export class CameraViewFraming {
           this.ease.multiplyScalar(Math.exp(-8*dt));
           this.easeView=view;this.easeFrom.copy(subject);this.followTarget.add(this.ease);
         }else this.easeView=null;
+        if(view.cameraFollowAcross!==undefined){
+          const angle=THREE.MathUtils.degToRad(view.yaw),rightX=Math.cos(angle),rightZ=-Math.sin(angle);
+          // However narrow the window, he stays well inside of it.
+          const most=.62*Math.tan(THREE.MathUtils.degToRad(shotFov)/2)*distance*camera.aspect;
+          const held=THREE.MathUtils.clamp(((subject.x-view.p[0])*rightX+(subject.z-view.p[2])*rightZ)*(1-view.cameraFollowAcross),-most,most);
+          this.followTarget.x-=rightX*held;this.followTarget.z-=rightZ*held;
+        }
         if(groundFollow){
           const floor=groundFollow.groundY;
           const supported=floor!==null&&Number.isFinite(floor);

@@ -63,8 +63,9 @@ function reason(c,id){
   if(id==='flats'&&['0,89.5,-75','0,89.5,-340'].includes(c.p.join(',')))return 'two explicitly authored legacy practice slabs';
   if(id==='jungle-minefield'&&c.t==='mesh'){
     if(c.nm==='Grove earth · soil')return 'one continuous ground from bank to bank: its rims lie outside the invisible walls';
-    if(c.nm==='Fallen trunk, trodden flat · wood')return 'round trunk half in the soil: its open rim is under the ground';
-    if(c.nm==='The Big One · sticks')return 'round stick ends inside the painted bundle: a climb on foot that blows up under him';
+    if(c.nm==='A raft aground · wood')return 'round logs lashed together over mined water: soft ground, crossed on foot';
+    if(c.nm==='The lost load · wood')return 'a pallet under a net: a climb on foot that blows up under him';
+    if(c.nm==='Its ramp and floor · metal')return 'inside the hull, behind the gate: the run is over there';
   }
   if(id==='treehouse-trail'){
     if(['Opening safety foundation','Treehouse cabin floor support'].includes(c.nm))return 'buried/interior safety support';

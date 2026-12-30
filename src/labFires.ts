@@ -44,8 +44,10 @@ export class LabFires {
   /** Called for every picture. `inspect`: the whole course is being looked over, with the air cleared. */
   view(time: number, camera: THREE.Camera, inspect = false): void {
     let woken = 0;
+    // (where the lens reaches less far they have gone before it ends, or they would switch on at its end)
+    const gone = Math.min(GONE, (camera as THREE.PerspectiveCamera).far - 2), whole = Math.min(WHOLE, gone * .62);
     for (const { fire, at, glow, on, burn } of this.list) {
-      const near = !on ? 0 : inspect ? 1 : 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(at), WHOLE, GONE);
+      const near = !on ? 0 : inspect ? 1 : 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(at), whole, gone);
       if (near < .02) { fire.visible = false; continue; }
       if (!fire.visible) {
         if (woken >= WAKES && time > .2) continue;
