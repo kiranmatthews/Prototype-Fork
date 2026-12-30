@@ -86,7 +86,7 @@ import {
   propSize,
 } from "./props";
 import { TROPICAL_PLANT_KINDS } from "./tropicalPlants";
-import { GROVE_KINDS, PRINT_DEFAULT, groveVariants, isGroveKind, type GroveKind } from './nightmareGrove/kit';
+import { GROVE_KINDS, groveVariants, isGroveKind, type GroveKind } from './nightmareGrove/kit';
 import { CITY_ASSETS, CITY_ASSET_KINDS, isCityAsset, type CityKind } from "./cityAssets";
 import { JUNGLE_ASSETS, JUNGLE_ASSET_KINDS, isJungleAsset, jungleSolidRole, type JungleAssetKind } from "./jungleAssets";
 import { isNightworksSurface } from "./nightworksRocks";
@@ -218,11 +218,14 @@ const DECOR_ICONS: Record<DecorKind, (x: CanvasRenderingContext2D) => void> = {
     else { x.fillStyle = "#d3a653"; x.fillRect(2, 5, 14, 12); x.fillStyle = "#387b70"; x.fillRect(5, 8, 8, 7); }
   }])) as Record<JungleAssetKind, Draw>,
   ...Object.fromEntries(GROVE_KINDS.map(kind => [kind, (x: CanvasRenderingContext2D) => {
-    if (kind === 'groveprint' || kind === 'groveboard') { x.fillStyle = '#efe5cb'; x.fillRect(2, 4, 14, 10); x.strokeStyle = '#54392a'; x.strokeRect(2, 4, 14, 10); x.strokeStyle = '#d8321c'; x.beginPath(); x.moveTo(10, 7); x.lineTo(14, 11); x.moveTo(14, 7); x.lineTo(10, 11); x.stroke(); }
-    else if (kind === 'grovesky') { x.fillStyle = '#1b2a47'; x.fillRect(1, 2, 16, 14); x.fillStyle = '#eef1e4'; x.beginPath(); x.arc(7, 8, 4, 0, 7); x.fill(); }
-    else if (['grovebigone', 'grovecart', 'groveopenbox', 'groveplunger', 'grovekeg', 'groveshack'].includes(kind)) { x.fillStyle = '#cf3a22'; for (const at of [3, 7, 11]) x.fillRect(at, 5, 3, 11); x.fillStyle = '#b18b52'; x.fillRect(2, 9, 13, 2); }
-    else if (['grovebrazier', 'grovecampfire', 'grovelamp'].includes(kind)) { x.fillStyle = '#4a525e'; x.fillRect(5, 11, 8, 6); x.fillStyle = '#ffa542'; x.beginPath(); x.moveTo(9, 1); x.lineTo(13, 11); x.lineTo(5, 11); x.fill(); }
-    else { x.fillStyle = '#54475a'; x.fillRect(6, 7, 6, 10); x.beginPath(); x.moveTo(2, 1); x.lineTo(9, 8); x.lineTo(16, 1); x.lineTo(12, 11); x.lineTo(6, 11); x.fill(); x.fillStyle = '#cfe4ff'; x.fillRect(7, 9, 2, 2); x.fillRect(10, 9, 2, 2); }
+    if (kind === 'grovesheet') { x.fillStyle = '#efe5cb'; x.fillRect(2, 4, 14, 10); x.strokeStyle = '#54392a'; x.strokeRect(2, 4, 14, 10); x.strokeStyle = '#d8321c'; x.beginPath(); x.moveTo(10, 7); x.lineTo(14, 11); x.moveTo(14, 7); x.lineTo(10, 11); x.stroke(); }
+    else if (kind === 'grovesky') { x.fillStyle = '#0b0c10'; x.fillRect(1, 2, 16, 14); x.fillStyle = '#fff0cc'; for (const [px, py] of [[4, 12], [7, 11], [11, 12], [14, 11], [9, 5]]) x.fillRect(px, py, 1.4, 1.4); }
+    else if (['groveload', 'groveammo', 'groveplunger'].includes(kind)) { x.fillStyle = '#cf3a22'; for (const at of [3, 7, 11]) x.fillRect(at, 5, 3, 11); x.fillStyle = '#d9c49a'; x.fillRect(2, 9, 13, 2); }
+    else if (['grovetorch', 'grovecampfire', 'grovelantern', 'grovelamppost', 'grovestreetlamp', 'groveflarepot', 'grovemarker', 'groveshine', 'grovetube'].includes(kind)) { x.fillStyle = '#61676b'; x.fillRect(7, 9, 4, 8); x.fillStyle = '#ffb45a'; x.beginPath(); x.arc(9, 6, 4.4, 0, 7); x.fill(); }
+    else if (/front|villa|word|cart|stall|awning|pagoda|gate|hut|altar|kerb|pole|km$/.test(kind)) { x.fillStyle = '#cf9f4c'; x.fillRect(3, 7, 12, 10); x.fillStyle = '#6b3525'; x.beginPath(); x.moveTo(1, 8); x.lineTo(9, 1); x.lineTo(17, 8); x.fill(); x.fillStyle = '#3f6650'; x.fillRect(5, 10, 3, 4); x.fillRect(10, 10, 3, 4); }
+    else if (/taxi|cyclo|moped|lambro|jeep|bicycle|sampan|raft|bird|rotor/.test(kind)) { x.fillStyle = '#3f6fa6'; x.fillRect(1, 8, 16, 5); x.fillStyle = '#e4d8b4'; x.fillRect(5, 4, 8, 4); x.fillStyle = '#1f1f20'; for (const at of [5, 13]) { x.beginPath(); x.arc(at, 13.5, 2.4, 0, 7); x.fill(); } }
+    else if (/bags|drum|jerry|corduroy|duck|planking|wire|trestle|barrier|poncho|hat|reel|jar|roller|baskets|nets|bund|bridge|truss|rail|pier|parachute|stools|washing|lotusjar|incense|rock/.test(kind)) { x.fillStyle = '#8f6c45'; x.fillRect(2, 6, 14, 9); x.fillStyle = '#533d28'; x.fillRect(2, 9, 14, 1.4); x.fillRect(2, 12, 14, 1.4); }
+    else { x.strokeStyle = '#24552a'; x.lineWidth = 3; for (const [px, py] of [[2, 6], [9, 1], [16, 6], [4, 13], [14, 13]]) { x.beginPath(); x.moveTo(9, 16); x.quadraticCurveTo(9, 8, px, py); x.stroke(); } x.strokeStyle = '#86b43c'; x.lineWidth = 1; x.beginPath(); x.moveTo(9, 16); x.lineTo(9, 2); x.stroke(); }
   }])) as Record<GroveKind, Draw>,
   fanpalm: (x) => {
     x.fillStyle="#9b7d52"; x.fillRect(8,8,2,10);
@@ -520,7 +523,7 @@ const DECOR_DEFAULTS: Record<DecorKind, Partial<CustomComponent>> = {
   pine: { w: 1, yaw: 0 },
   ...Object.fromEntries(JUNGLE_ASSET_KINDS.map(kind => [kind, { s: [...JUNGLE_ASSETS[kind].size], w: 1, yaw: 0,
     ...(kind === "carvedlog" ? {} : { solid: false }) }])) as Record<JungleAssetKind, Partial<CustomComponent>>,
-  ...Object.fromEntries(GROVE_KINDS.map(kind => [kind, kind === 'groveprint' ? { s: [...PRINT_DEFAULT], vr: 0, amp: 0, yaw: 0, scenerySolid: false }
+  ...Object.fromEntries(GROVE_KINDS.map(kind => [kind, kind === 'grovesheet' ? { vr: 0, amp: 14, yaw: 26, scenerySolid: false } : kind === 'groveshine' ? { w: 3, rise: 14, color: '#ffb45a', scenerySolid: false }
     : kind === 'grovesky' ? { scenerySolid: false } : { w: 1, vr: 0, yaw: 0, scenerySolid: false }])) as Record<GroveKind, Partial<CustomComponent>>,
   fanpalm: {w:1},
   bananatree: {w:1},
@@ -4802,7 +4805,7 @@ export class Editor {
         ].includes(kind)
       )
         c.w = c.w ?? 1;
-      else if (isGroveKind(kind)) { if (kind === 'groveprint') c.s ??= [...PRINT_DEFAULT]; else c.w ??= 1; }
+      else if (isGroveKind(kind)) { if (kind !== 'grovesheet') c.w ??= 1; }
       else if (kind === "mossrock") c.w = c.w ?? 1.6;
       else if (kind === "jungletree") c.rise = c.rise ?? 9;
       else if (kind === "palm") c.rise = c.rise ?? 4.8;
@@ -9541,12 +9544,14 @@ export class Editor {
           (v) => (c.amp = THREE.MathUtils.clamp(v,stone?-180:-40,stone?180:40)), 2);
       }
       if (isGroveKind(dk) && dk !== 'grovesky') {
-        const print = dk === 'groveprint', shapes = groveVariants(dk);
-        if (shapes > 1) this.propsEl.appendChild(this.pickRow(print ? 'sheet' : 'shape', Array.from({ length: shapes }, (_, i) => [String(i), String(i + 1)]), () => c.vr === undefined ? '' : String(c.vr), v => { if (v === '') delete c.vr; else c.vr = Number(v); }, 'the first'));
-        if (print) { sizeRow(0, 'width'); sizeRow(2, 'length'); }
-        else num('scale', () => c.w ?? 1, v => { c.w = THREE.MathUtils.clamp(v, .1, 12); }, .1);
-        num('yaw °', () => c.yaw ?? 0, v => { c.yaw = v; }, 15);
-        num(print ? 'slope °' : 'lean °', () => c.amp ?? 0, v => { c.amp = THREE.MathUtils.clamp(v, print ? -90 : -60, print ? 90 : 60); }, 2);
+        const clue = dk === 'grovesheet', light = dk === 'groveshine', shapes = groveVariants(dk);
+        if (shapes > 1) this.propsEl.appendChild(this.pickRow(clue ? 'clue' : 'shape', Array.from({ length: shapes }, (_, i) => [String(i), String(i + 1)]), () => c.vr === undefined ? '' : String(c.vr), v => { if (v === '') delete c.vr; else c.vr = Number(v); }, 'the first'));
+        if (light) { num('power', () => c.w ?? 3, v => { c.w = THREE.MathUtils.clamp(v, .1, 12); }, .5); num('reach', () => c.rise ?? 14, v => { c.rise = THREE.MathUtils.clamp(v, 2, 40); }, 1); this.propsEl.appendChild(this.pickRow('colour', [['#ffb45a', 'flame'], ['#ffd9a8', 'lamp'], ['#9fc4ff', 'tube'], ['#a8c0d8', 'night'], ['#8dff6a', 'Nitro']], () => c.color ?? '', v => { if (v === '') delete c.color; else c.color = v; }, 'as a flame')); }
+        else {
+          if (!clue) num('scale', () => c.w ?? 1, v => { c.w = THREE.MathUtils.clamp(v, .1, 12); }, .1);
+          num('yaw °', () => c.yaw ?? 0, v => { c.yaw = v; }, 15);
+          num(clue ? 'leans back °' : 'lean °', () => c.amp ?? 0, v => { c.amp = THREE.MathUtils.clamp(v, -90, 90); }, 2);
+        }
       }
       if (["pine", "fern", "broadleaf", "flowers", "toadstool", "toadstools", "mossrock", "jungletree", "palm", "vines", "planter", "log", "coastalhouse"].includes(dk))
         num("yaw °", () => c.yaw ?? 0, v => { c.yaw = v; }, 15);

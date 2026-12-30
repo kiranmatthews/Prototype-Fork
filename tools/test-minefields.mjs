@@ -127,8 +127,8 @@ await withBlockworksRuntime(async r => {
     for (const bad of [{ p: [0, 0] }, { p: [0, 0, 0], kind: 'dud' }, { p: [0, 0, 0], kind: 'dud', plate: [3, 3], patch: 1 }, { p: [0, 0, 0], kind: 'dud', plate: [3, 3], wake: 9 }, { p: [0, 0, 0], sign: 'moon' }, { p: [0, 0, 0], plate: [.2, 1] }, { p: [0, 0, 0], show: 2 }, { p: [0, 0, 0], deep: true, plate: [2, 2] }, { p: [0, 0, 0], unknown: 1 }, { p: [0, 0, NaN] }])
       assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [bad] }])), null, JSON.stringify(bad));
     assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [], spots: [[0, 0, 1]] }])), null, 'the two kinds do not mix');
-    assert.ok(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [{ p: [0, 0, 0], show: .5 }] }], [{ t: 'decor', dkind: 'grovebigone', p: [0, 0, 0], minefieldTrap: 1 }])));
-    assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8] }], [{ t: 'decor', dkind: 'grovebigone', p: [0, 0, 0], minefieldTrap: 2 }])), null, 'a piece can only go up with a field that is there');
+    assert.ok(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [{ p: [0, 0, 0], show: .5 }] }], [{ t: 'decor', dkind: 'groveload', p: [0, 0, 0], minefieldTrap: 1 }])));
+    assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8] }], [{ t: 'decor', dkind: 'groveload', p: [0, 0, 0], minefieldTrap: 2 }])), null, 'a piece can only go up with a field that is there');
     console.log('PASS pressure fields, hidden Nitro, and charges buried one by one: clicks, patches, seams, jumps, cords, checkpoints, soft ground, blasts and set pieces, replay and validation.');
   } finally { setEditorBuild(false); for (const l of levels) l.dispose(); }
 }, { modulePath: '/src/levels/codex-lab.ts' });

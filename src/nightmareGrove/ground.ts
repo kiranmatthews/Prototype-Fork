@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import { Dice } from './model';
+import { GLINT, lampLit, type GroveLight } from './lamplight';
 
 /** The earth of the grove, painted by the shader: no picture is read for it, and none is drawn but one small tile of marks.
  *
- * A mesh with `tex: 'grove-earth'` says at each corner what lies there, in its `uvs`: how much turf (0..1), and what is
- * under it (0 trodden path, 1 dug earth, 2 the soil of a bank, 3 the floor of the far wood). The shader finds the edge
- * between them, so it is as sharp as a tuft of grass however far apart the corners are. That matters here: pale ground is
- * safe and dark ground is mined, and the line between the two has to be a line. */
+ * A mesh with `tex: 'grove-earth'` says at each corner what lies there, in its `uvs`: how much is grown over (0..1), and what
+ * is under it (UNDERFOOT). The shader finds the edge between them, so it is as sharp as a tuft of grass however far apart
+ * the corners are. It is lit by the grove's own lamps (lamplight.ts), and where it is wet they stand in it as streaks.
+ *
+ * There is no print on it, no sign and no line: it is earth, water and road. What tells the way hangs beside it. */
 export const GROVE_EARTH = 'grove-earth';
-export const UNDERFOOT = { path: 0, dug: 1, soil: 2, wood: 3 } as const;
+/** A mesh of the level's own that is lit as the grove is: its colours are in its corners. */
+export const GROVE_PAINTED = 'grove-painted';
+/** The old road, trodden mud, fresh red earth, the soil of a bank, the floor of the jungle, a flooded paddy. In this order: from
+ * corner to corner the number runs through what lies between, and what lies side by side on the ground does so here. */
+export const UNDERFOOT = { street: 0, path: 1, dug: 2, soil: 3, jungle: 4, water: 6 } as const;
 
 /** Metres that one tile of marks covers, and its size. */
 const TILE = 4, SIZE = 512;
@@ -67,25 +73,51 @@ export function groveEarthMarks(): THREE.DataTexture {
 
 const glsl = (hex: string): string => `vec3(${new THREE.Color(hex).toArray().map(v => v.toFixed(4)).join(',')})`;
 
-/** What the ground is drawn with. It is lit, shadowed and fogged as everything else is. */
-export function groveEarthMaterial(marks: THREE.Texture): THREE.MeshLambertMaterial {
+/** What the ground is drawn with. */
+export function groveEarthMaterial(marks: THREE.Texture, light: GroveLight): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial();
   material.onBeforeCompile = shader => {
+    lampLit(shader, light);
     shader.uniforms.uMarks = { value: marks };
-    shader.vertexShader = `varying vec2 vGroveGround;\nvarying vec2 vGrovePlace;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n  vGroveGround = uv;\n  vGrovePlace = (modelMatrix * vec4(transformed, 1.)).xz;');
-    shader.fragmentShader = `uniform sampler2D uMarks;\nvarying vec2 vGroveGround;\nvarying vec2 vGrovePlace;\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 close = texture2D(uMarks, vGrovePlace / ${TILE.toFixed(1)}).rgb * 2. - 1.;
-      vec3 wide = texture2D(uMarks, vGrovePlace.yx / ${(TILE * 4.7).toFixed(1)} + .31).rgb * 2. - 1.;
-      float under = clamp(vGroveGround.y, 0., 2.), turf = vGroveGround.x + close.g * .2 + close.b * .24;
-      vec3 path = mix(${glsl('#d2b680')}, ${glsl('#a1865a')}, clamp(.36 + .55 * wide.b - .62 * close.r, 0., 1.));
-      vec3 dug = mix(${glsl('#74523b')}, ${glsl('#42291d')}, clamp(.46 + .5 * wide.b - .8 * close.r, 0., 1.));
-      vec3 soil = mix(${glsl('#5e4c3f')}, ${glsl('#322928')}, clamp(.5 + .4 * wide.b - .55 * close.r, 0., 1.));
-      vec3 ground = under < 1. ? mix(path, dug, smoothstep(.3, .7, under)) : mix(dug, soil, under - 1.);
-      vec3 green = mix(${glsl('#34503a')}, ${glsl('#6d8a50')}, clamp(.46 + .6 * wide.b + .42 * close.g, 0., 1.));
-      ground *= 1. - .34 * smoothstep(.12, .46, turf);
-      ground = mix(ground, green, smoothstep(.42, .54, turf));
-      diffuseColor.rgb *= mix(ground, ${glsl('#2c3a34')}, clamp(vGroveGround.y - 2., 0., 1.));`);
+    shader.vertexShader = `varying vec2 vGroveGround;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n  vGroveGround = uv;');
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `uniform sampler2D uMarks; varying vec2 vGroveGround;
+      ${GLINT}
+      void main() {`).replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 place = vGroveWorld.xz;
+      vec3 close = texture2D(uMarks, place / ${TILE.toFixed(1)}).rgb * 2. - 1.;
+      vec3 wide = texture2D(uMarks, place.yx / ${(TILE * 4.7).toFixed(1)} + .31).rgb * 2. - 1.;
+      float under = clamp(vGroveGround.y, 0., 6.);
+      // (where one gives way to the other on a line, nothing lies between them: no thread of red earth along the edge of a lane)
+      if (under > 1. && under < 3. && fwidth(vGroveGround.y) > 7. * (fwidth(vGroveWorld.x) + fwidth(vGroveWorld.z))) under = under < 2. ? 1. : 3.;
+      float green = vGroveGround.x + close.g * .2 + close.b * .24;
+      float water = smoothstep(5.05, 5.35, under), ragged = .5 + .62 * wide.b + .3 * close.b + .16 * close.r, street = under > 1.02 ? 0. : 1. - smoothstep(ragged - .05, ragged + .05, under), mud = 1. - smoothstep(1.3, 1.7, under);
+      // Mud, trodden hard, with water standing where it dips; earth just dug, red; the soil of a bank; the floor of the jungle.
+      vec3 path = mix(${glsl('#5c4a33')}, ${glsl('#2d2218')}, clamp(.42 + .5 * wide.b - .62 * close.r, 0., 1.));
+      vec3 dug = mix(${glsl('#74432a')}, ${glsl('#341d12')}, clamp(.44 + .4 * wide.b - .8 * close.r, 0., 1.));
+      vec3 soil = mix(${glsl('#5b4531')}, ${glsl('#2a1f16')}, clamp(.5 + .4 * wide.b - .55 * close.r, 0., 1.));
+      vec3 jungle = mix(${glsl('#4a4222')}, ${glsl('#1f2413')}, clamp(.5 + .5 * wide.b - .5 * close.g, 0., 1.));
+      vec3 ground = under < 2. ? mix(path, dug, 1. - mud) : under < 3. ? mix(dug, soil, under - 2.) : mix(soil, jungle, clamp(under - 3., 0., 1.));
+      float puddle = smoothstep(.2, .34, wide.b + .22 * close.b - .1 * close.r) * mud * (1. - smoothstep(.2, .5, vGroveGround.x));
+      ground = mix(ground, ${glsl('#19140e')}, .8 * puddle);
+      // A flooded paddy: black water, and the green dust that floats on it.
+      float weed = smoothstep(.28, .5, wide.b + .5 * close.g);
+      ground = mix(ground, mix(${glsl('#0c1310')}, ${glsl('#46632a')}, .75 * weed), water);
+      // The road: patched, cracked, oily.
+      float seam = smoothstep(.05, .0, abs(wide.r + .3 * close.b)) * .5;
+      ground = mix(ground, mix(${glsl('#3d3e40')}, ${glsl('#1f2021')}, clamp(.5 + .6 * wide.b - .3 * close.r + seam, 0., 1.)), street);
+      ground *= 1. - .34 * smoothstep(.12, .46, green);
+      ground = mix(ground, mix(${glsl('#1b2a12')}, ${glsl('#3d5a22')}, clamp(.34 + .6 * wide.b + .5 * close.g, 0., 1.)), smoothstep(.42, .54, green));
+      diffuseColor.rgb *= ground;`).replace('#include <opaque_fragment>', `
+      {
+        float wet = max(max(water * (1. - .75 * weed), street * (.16 + .5 * smoothstep(-.12, .3, wide.b + .3 * close.b))), max(.7 * puddle, .05 * mud)) * (1. - smoothstep(.3, .5, green));
+        if (wet > .01) {
+          vec2 stir = water * .035 * vec2(sin(place.x * 2.1 + uGroveTime * .9 + 1.7 * sin(place.y * .7)), sin(place.y * 2.6 - uGroveTime * .7)) + (.05 + .13 * street) * vec2(close.r + .4 * wide.r, close.b) * (1. - .7 * water);
+          // (the ground right before the lens stays dark: the bottom of the picture is its darkest part)
+          outgoingLight += .7 * wet * smoothstep(5., 19., distance(cameraPosition, vGroveWorld)) * groveGlint(vGroveWorld, normalize(vec3(groveNormal.x + stir.x, groveNormal.y, groveNormal.z + stir.y)), water > .5 ? .22 : street > .5 ? .55 : puddle > .3 ? .35 : 1.);
+        }
+      }
+      #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => 'grove-earth-v1';
+  material.customProgramCacheKey = () => 'grove-earth-v5';
   return material;
 }

@@ -18,9 +18,23 @@ export class LandingIndicator {
   private gapY: number | null = null;
   private support: Support = 'grounded';
   private interpolated = false;
+  /** In a level whose clues say "not here" with a cross, none may lie on the ground: a soft round pool of light shows the place. */
+  private pool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
 
   constructor(private readonly marker: THREE.Group, private readonly material: THREE.MeshBasicMaterial) {
     this.ray.ray.direction.set(0, -1, 0);
+  }
+
+  private asPool(on: boolean): void {
+    if (on && !this.pool) {
+      const g = new THREE.RingGeometry(.001, .8, 28, 9), p = g.getAttribute('position'), colors = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) { const k = 1 - Math.min(1, Math.hypot(p.getX(i), p.getY(i)) / .8), v = .17 * k ** 2.6; colors.set([v, v * .84, v * .6], i * 3); }
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      // (drawn a hand's breadth nearer than it lies: planks and leaves on the ground do not cover it)
+      this.pool = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -5000 }));
+      this.pool.renderOrder = 4; this.pool.userData.noShadow = true; this.marker.add(this.pool);
+    }
+    for (const child of this.marker.children) child.visible = (child === this.pool) === on;
   }
 
   reset(): void {
@@ -39,6 +53,7 @@ export class LandingIndicator {
   commit(level: Level, feet: THREE.Vector3, hits: THREE.Intersection[], support: Support): void {
     this.support = support;
     this.interpolated = false;
+    this.asPool(level.landingPool);
     this.gapY = this.fixedY;
     this.fixedY = this.surface(level, feet, hits, this.fixedNormal);
     this.draw(feet, this.fixedY, this.fixedNormal);
@@ -116,6 +131,7 @@ export class LandingIndicator {
     const height = Math.max(0, feet.y - floor);
     const fade = THREE.MathUtils.clamp((height - .3) / 1.5, 0, 1);
     this.material.opacity = .85 * (this.support === 'air' ? Math.max(.5, fade) : fade);
+    if (this.pool) this.pool.material.opacity = this.material.opacity;
     marker.visible = this.material.opacity > .02;
     marker.position.set(feet.x, floor + .05, feet.z);
     marker.quaternion.setFromUnitVectors(UP, normal).multiply(FLAT);
