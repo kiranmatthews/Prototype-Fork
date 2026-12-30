@@ -23187,6 +23187,80 @@ the results screen without a death or console error. All 655 samples from
 19,204 recorded input frames matched on replay, including the board state,
 crate count, checkpoints and breakable glass.
 
+## 2026-12-29 — Monkey Luke, from the board to the cheek
+
+**24 minutes from request to the first playable MAX/native browser pass.**
+The request came in at 20:34 UTC. The first hit ran at 20:58 UTC.
+
+The wheels push the wrist down. Bone Man bends his knees with both
+shoes planted, then springs clear as Luke's elbow catches up. The
+fingers open in sequence. Luke sees his palm coming, squeezes the
+near eye shut and takes the blow on one cheek. His head turns with
+the palm. The chin swings past it, then the shoulder catches the
+weight. The eyes find Bone Man again a beat before the glare returns.
+
+Two independent frame reviews caught a stiff wrist during the hit
+pause, a fingertip brushing the rider's silhouette and loose teeth
+lining up again with the gums. The short pauses now carry the motion
+through both contacts. The camera looks across the wrist and the high
+grab clears the skater. Each tooth leaves its own socket with the same
+shape and lighting it had a frame earlier. On a return, both elbows
+give while the hands keep their grip on the pipe. Luke squashes the
+last shot between his teeth before spitting it back out.
+
+On the knockout the wrists dip under the load. One hand at a time,
+the fingers slide off the corners and rise to his temples. I checked
+the rendered surfaces of both hands at 320 instants around the drop.
+After each release the fingers cleared the stone and the raised stops.
+
+Removed the dark outline that followed Bone Man across Luke's fur
+and eyes. The board still casts a short shadow where it meets a
+knuckle. The target breaks to either side so the wheels stay visible.
+
+The input replay finished in 138.32 seconds with eight hand hits,
+three damaging returns and no deaths. The camera flick, centre punch,
+missed return, sneeze, respawn and checkpoint checks passed. Sampling
+the reactions at six display rates from 30 to 144 Hz showed continuous
+motion through the pauses. All 12 teeth matched the moving jaw at
+release within 0.000007 world units.
+
+Across eight aspect ratios from narrow portrait to ultrawide and camera
+updates from 10 to 60 Hz, both the rider's head and the deck under
+his shoes stayed in the shot. The replay checked 147,536 views,
+including 11,912 on the way into and out of the slaps.
+
+In 14 more runs I changed the start time and the direction held on
+landing. Luke took six slaps from the left hand and eight from the
+right. The rider stayed in view on every approach. For the first two
+high grabs I raised the elbow earlier and followed the swing from
+higher up. Comparing the hand surface to the centre of the rider's
+head across 602 samples at 1600 × 900 gave at least 38 pixels of
+clearance on the first grab and 56 on the second.
+
+On the second grab I could see one impact streak behind the skull
+for two frames. I tilted the lower streaks along the jaw on both
+grabs and the two throws. The closest point on a streak stayed
+about 48 pixels from the line between head and board in those shots.
+
+In the packaged game I opened Monkey Luke from The Uga Isles,
+paused and resumed, then stepped through the three checkpoints
+in both directions. The flick cracked the glass once. Bone Man
+returned on his board with zero lives in reserve. The laugh played
+through before the fade on a missed return and on a hammer death.
+The direct link reached Course Clear with the boss HUD hidden.
+
+On a tall phone the wide view put Bone Man in front of the open palm.
+I compared four angles over the wrist. Moving the lens higher keeps
+the board against Luke's chest on a grab and brings his face closer.
+Across 780 samples of six swings at five aspect ratios, the closest
+the hand came to the centre of the skull in the 856 × 1852 image
+was 24.9 pixels. The 45 gameplay events still matched on replay.
+
+The fight test follows the portrait camera through each cheek press
+and checks the line from the lens through Bone Man's skull against
+Luke's fingers. The previous camera failed this check on the last
+high grab. All eight swings passed with the new angle.
+
 ## 2026-12-29 — Nightmare Grove again: the road to Saigon, in the dark
 
 **40 minutes from the request at 21:04 UTC to the first run through the
