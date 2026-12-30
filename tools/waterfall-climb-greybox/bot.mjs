@@ -7,6 +7,7 @@ import { inputs } from './line.mjs';
 import { project, frame, FOUNTAIN } from './course.mjs';
 import { checkCrystalCage, checkPools, checkTurns, watchCurrent } from './survey.mjs';
 import { checkContacts } from './contacts.mjs';
+import { checkShore } from './shoreline.mjs';
 
 const args = process.argv.slice(2);
 const number = (name, fallback) => Number(args.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? fallback);
@@ -39,6 +40,10 @@ await withBlockworksRuntime(async r => {
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   assert.ok(normalizeCustomLevelData(structuredClone(source)), 'Must survive the level editor');
   assert.equal(source.components.filter(c => c.t === 'gate').length, 1);
+  if (args.includes('--shore')) {
+    await checkShore(r);
+    return;
+  }
   if (args.includes('--contacts')) {
     assert.ok(!bonus && !trial);
     await checkContacts(r);

@@ -47,8 +47,8 @@ function spottedLeaves(clock: Clock) {
       #include <begin_vertex>
       vLeaf = position;
       float phase = lakeTime * 1.45 + position.y * 1.1;
-      #ifdef USE_INSTANCING
-        phase += instanceMatrix[3].x * .3 + instanceMatrix[3].z;
+      #ifdef USE_BATCHING
+        phase += batchingMatrix[3].x * .3 + batchingMatrix[3].z;
       #else
         phase += modelMatrix[3].x * .3 + modelMatrix[3].z;
       #endif
@@ -115,13 +115,13 @@ function mark(m: THREE.Object3D) {
   m.userData.solidSurface = 'none';
 }
 
-/** One set of full-resolution Grove shapes per lake. Instance each stretch
- * separately in play. The editor gets a pickable object for each placement. */
+/** Store each full Grove shape once. In play, draw one batch per material
+ * and cull each plant independently. Each editor placement stays pickable. */
 export class LimewireArt {
   private readonly scope = createJungleAssetScope();
   private readonly shapes = new Map<string, Part[]>();
-  private readonly batches = new Map<string, { parts: Part[]; places: THREE.Matrix4[] }>();
-  private readonly drawn: THREE.InstancedMesh[] = [];
+  private readonly batches = new Map<THREE.Material, Map<THREE.BufferGeometry, THREE.Matrix4[]>>();
+  private readonly drawn: THREE.BatchedMesh[] = [];
   private readonly logs: Rail[] = [];
   private readonly leaves: THREE.MeshLambertMaterial;
   private readonly stems = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -131,6 +131,7 @@ export class LimewireArt {
 
   constructor(private root: THREE.Group, private clock: Clock, private batch: boolean) {
     this.leaves = spottedLeaves(clock);
+    this.stems.name = 'Limewire · stems and rocks';
   }
 
   plant(c: CustomComponent): void {
@@ -158,10 +159,13 @@ export class LimewireArt {
     piece.rotation.set(0, THREE.MathUtils.degToRad(c.yaw ?? 0), THREE.MathUtils.degToRad(c.amp ?? 0), 'YXZ');
     piece.scale.set(...(c.s ?? [1, 1, 1])).multiplyScalar(c.w ?? 1);
     if (this.batch) {
-      const sector = key + ':' + Math.floor(c.p[0] / 48) + ':' + Math.floor(c.p[2] / 48);
-      if (!this.batches.has(sector)) this.batches.set(sector, { parts, places: [] });
       piece.updateMatrix();
-      this.batches.get(sector)!.places.push(piece.matrix);
+      for (const { geometry, material } of parts) {
+        let shapes = this.batches.get(material);
+        if (!shapes) this.batches.set(material, shapes = new Map());
+        if (!shapes.has(geometry)) shapes.set(geometry, []);
+        shapes.get(geometry)!.push(piece.matrix);
+      }
     } else {
       piece.name = c.nm ?? spec.label;
       mark(piece);
@@ -179,17 +183,28 @@ export class LimewireArt {
   }
 
   flush(): void {
-    for (const [name, { parts, places }] of this.batches) {
-      for (const { geometry, material } of parts) {
-        const m = new THREE.InstancedMesh(geometry, material, places.length);
-        places.forEach((p, i) => m.setMatrixAt(i, p));
-        m.name = 'Limewire · ' + name;
-        mark(m);
-        this.root.add(m);
-        this.drawn.push(m);
+    for (const [material, shapes] of this.batches) {
+      let instances = 0, vertices = 0;
+      for (const [geometry, places] of shapes) {
+        instances += places.length;
+        vertices += geometry.getAttribute('position').count;
       }
+      // Grove's join() has already expanded the triangle indices.
+      const m = new THREE.BatchedMesh(instances, vertices, 0, material);
+      for (const [geometry, places] of shapes) {
+        const id = m.addGeometry(geometry);
+        for (const matrix of places) m.setMatrixAt(m.addInstance(id), matrix);
+        geometry.dispose();
+      }
+      m.name = material.name;
+      m.sortObjects = false;
+      m.perObjectFrustumCulled = true;
+      mark(m);
+      this.root.add(m);
+      this.drawn.push(m);
     }
     this.batches.clear();
+    this.shapes.clear();
     if (this.logs.length) {
       this.ready = this.scope.load('carvedlog').then(template => {
         if (!this.disposed) driftwood(this.logs, template, this.clock);
@@ -202,7 +217,11 @@ export class LimewireArt {
 
   dispose(): void {
     this.disposed = true;
-    for (const m of this.drawn) m.dispose();
+    for (const m of this.drawn) {
+      m.removeFromParent();
+      m.dispose();
+      m.material.dispose();
+    }
     this.scope.dispose();
     // Level releases the remaining geometry/materials in its normal traversal.
   }

@@ -23531,3 +23531,29 @@ copy move to a level of their own.
 No person has played it yet. Whether the third flight, the two half-wide stones
 on the brim and the stair in the crater are hard in the right way is for hands
 to say.
+
+## 2026-12-30 — Limewire Lakes, toxic water and floating logs
+
+**About 20 minutes from request to confirmed local play at MAX**
+(03:38:39 to 03:58:41 UTC).
+
+The 34 pools now bubble lime green. The current follows the bends, and
+green streaks run down the falls. Teal lily pads stand out against the
+water and the pink flowers still mark springs. Spotted elephant ears,
+blue ferns and red plumes grow around nine spills along the banks.
+Fourteen yellow drums sit among the rocks. The Hidden Spillway has its
+own little spill and the same green water.
+
+The ten moving grinds now carry the Jungle Kit log. A vine winds along
+the bark and turns gold at both ends to mark the jump. The logs follow
+the original grind lines, including the return under the Salmon Run
+platform. The plants and drums use the Grove models. Each placement
+stays editable, and the game draws the banks in three batches.
+
+The shoreline check compared the live placements with the editor and
+sampled all 52 pads and three log paths at 144 intervals. The nearest
+bank vertex was 1.42 m clear. In Chromium at 1920 × 1080, all ten logs
+tracked the grind endpoints across 16 resets. A miss at Kingfisher
+returned the rider to the checkpoint. Three successive logs at Salmon
+Run led to the crystal and the finish. The route pilots took all 128
+main boxes and all 46 in the bonus room.

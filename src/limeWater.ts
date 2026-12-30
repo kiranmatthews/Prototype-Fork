@@ -72,14 +72,20 @@ export function limeWaterMaterial(clock: { value: number }, c: CustomComponent):
           return mix(vec3(.011,.038,.053), tint, lip) +
             vec3(.035,.25,.008) * (motes * .42 + lip * lip * (.63 + .23*sin(2.6*u + t)));
         }
-        float lane = u + .065*sin(y * .65 + t*3.1 + u*1.8);
+        // Two descending layers keep the strokes coherent on a long run.
+        float flow = y + t * 6.25;
+        float lane = u + .087*sin(flow * .61 + u * 1.86) + .15*cos(flow*.17 + u*.41);
         float ribbon = sin(lane * 2.65 + .6*sin(lane*3.62));
-        // Vary the phase rather than multiplying a changing speed by level
-        // time. The glints should still descend smoothly after a long wait.
-        float run = y + t * 6.25 + 2.8*sin(lane*.79 + .45*t);
-        float glint = smoothstep(.73,.94,sin(run * .79 + 3.*sin(lane))) * smoothstep(.32,.91,ribbon);
-        float froth = 1. - smoothstep(.0, .085, vLake.y + .015*sin(lane*3. + t*3.));
-        return mix(tint * (.79 + .18*ribbon + .18*glint), vec3(.64,1.,.27), .6 * froth + .11 * glint);
+        float run = flow + 2.8*sin(lane*.79 + .45*t);
+        float glint = smoothstep(.65,.94,sin(run*.79 + 3.*sin(lane))) * smoothstep(.24,.81,ribbon);
+        float streak = smoothstep(.88,.99,sin(lane*8.6 + sin(run*.7))) * smoothstep(.26,.72,sin(y*.41+t*3.7));
+        // Taper the painted strands into the body of the fall. The white
+        // water collects at the foot of the full curtain.
+        float taper = smoothstep(.0, .13, min(vLake.y,1.-vLake.y) + .022*ribbon);
+        vec3 body = mix(vec3(.033,.36,.122), tint, taper);
+        float froth = 1. - smoothstep(.0, 4., vLake.w + .39*sin(lane*3. + t*3.));
+        vec3 spray = vec3(.62,1.,.24);
+        return mix(body * (.81 + .18*ribbon + .18*glint), spray, .64*froth + .12*glint + .11*streak);
       }
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>

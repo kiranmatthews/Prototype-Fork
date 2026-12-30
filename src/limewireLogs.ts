@@ -73,7 +73,9 @@ export function driftwood(rails: Rail[], template: Template, clock: { value: num
   ivy.color.setRGB(1.1, 2.75, .92);
   for (const side of [-1,1]) {
     const tuft = new THREE.Mesh(leaf, ivy);
-    tuft.position.set(1.84*side, -.206, .53*side);
+    // Keep the highest leaf level with the vine so that the 5.5 cm bob
+    // still clears the underside of the outlet, 36 cm above the grind.
+    tuft.position.set(1.84*side, -.54, .53*side);
     tuft.rotation.set(.88*side, 0, .14*side, 'YZX');
     tuft.scale.set(.72,1.4,1.2);
     body.add(tuft);

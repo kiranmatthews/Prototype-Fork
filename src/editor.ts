@@ -8443,7 +8443,11 @@ export class Editor {
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }
           else if (value === "crown-quartz") {c.materialStyle=value;c.tex="solid";delete c.swimDepth;}
-          else if (value === "water" || value === "jungle-stream" || value === 'lime-water') {c.materialStyle = value; c.tex = "solid"; makeScenery();}
+          else if (value === "water" || value === "jungle-stream" || value === 'lime-water') {
+            c.materialStyle = value; c.tex = "solid";
+            if (value === 'lime-water') c.scenerySolid = false;
+            makeScenery();
+          }
           else {delete c.materialStyle;delete c.swimDepth;}
         }, "Surface texture"));
       boolRow("solid collision", () => meshScenerySolid(c), value => {
