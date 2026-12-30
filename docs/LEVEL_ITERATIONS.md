@@ -23329,3 +23329,85 @@ measured on a real graphics card: the browser here draws in software, 0.6
 to 1.1 million triangles in a frame. Its sounds were measured and not
 heard. The Vietnamese on five shop boards should be read once by somebody
 who speaks it.
+
+## 2026-12-30 — Guptus Eruptus (Grey Box), one tune in three turns
+
+**8 hours 12 minutes from request to the first full ride from start to
+gate** (09:09 to 17:21 UTC on 29 December). The rest of the time went into a
+hard review of every scene and into what it found. See the
+[guide](GUPTUS_ERUPTUS_GREYBOX.md) with its [map](GUPTUS_ERUPTUS_GREYBOX.svg).
+
+The brief: lay the level out again from scratch as a climb of a volcano at
+night, hard, with a kite-surfing section made mostly of mid-air swings as in
+Beach Street, and with clever use of rhythm and of the obstacles there are. A
+grey box, for layout and flow.
+
+The old copy, a freight climb, was not used. The new course winds up the
+mountain in three turns, 2.75 km from five stones in the sea to a prow of rock
+over the crater. The mountain knocks three times and rests, once in 3.2
+seconds, and everything on the way keeps that one clock. He makes a tune of it:
+long, long, short-short, long, and a stone is as long as its note. He meets the
+tune as stones in a lagoon, as gaps in a wave of basalt, as footprints, as a
+roof that comes down behind him, as steps the far wall of the crater pushes out
+in answer to his own, and on wheels along the brim.
+
+On the ground the mountain leads and he follows. The kite pulls off on the
+beat, so in four flights (964 m, 55 seconds) he moves together with it: round
+rocks, against swinging weights, three pipes to two beats, through the fingers
+of a stone hand and over the rim. In the crater nothing moves till he does, and
+the lava then follows one bar behind. A teal stone that rises in his way is the
+conductor: it lets him go when it is time. Whoever runs on from the first of
+them comes in step to the wave, the tube, the stair, the rope and the kite. The
+scripted ride stands still for 1.4 s in front of the tube, 1.1 s before the kite
+and nowhere else for more than 0.6 s.
+
+| Ride (scripted, normal inputs, 60 steps a second) | Time | Boxes |
+| --- | ---: | ---: |
+| Straight on | 3:42.9 | 67 |
+| Every box and the crystal | 4:57.3 | 172 of 172 |
+| Eight directions, as on a keyboard | 3:46.6 | 67 |
+| Stopwatch | 3:02.5 | 45 |
+
+Hands up to 0.12 s off got through every stretch 16 times out of 16, and every
+restart leads on to the next checkpoint. Up to a quarter of a second off, they
+lose most on the fallen columns and on the stair, the first peak (11 and 9 of 16
+got through), and little on the wave and the wires (14 and 15).
+
+Six reviewers looked at the course as player, owner, musician, cameraman,
+saboteur and pair of hands, and two more tried to refute what they had found.
+Four fresh ones and a skeptic then took a last look at the result and at the
+game's own code. About seventy changes came of it. The larger ones: the picture
+no longer whips round where the kite takes him and at the corner into the
+gallery, and whoever stops in the tube still sees himself; the first minute has
+a channel, boxes and dry gaps, so that his hands are never idle for long; the
+long notes in the gallery and over the answers are double jumps; a thumb held
+still no longer gets through the second, third or fourth flight; three holes in
+the rock are shut; the stair in the crater is harder, for a second peak; and
+the last picture shows the river he has set free, down to the sea.
+
+The game learned a few things for it, and other levels keep their ways:
+
+- A course can hand him the kite on the way and let it pull off on a beat
+  (`kiteRoute.pickup` and `pulse`, [how to use them](beach-street/GREYBOX_ROUTE.md)).
+- A sheet of lava can rise on a cue and burns whoever it covers (`burns`), and a
+  cue can wait for a checkpoint box (`by: "checkpoint"`, both in the
+  [level format](LEVEL_FILE_FORMAT.md)).
+- `K` and `L` step to the checkpoints next to the one he stands at. On a course
+  that passes over itself they used to jump to another lap. A skip past the
+  flights leaves the scenery as if he had flown them.
+- A sound beside him is no longer swallowed by its twin far away.
+
+The kite was merged with the one Hank Haywire flies. The tests of both, of the
+set pieces, the storm, the lava, the sounds and the restarts pass. Three others
+fail on main as well and were left alone (rooftop recovery, Cinder Sanctum's
+night, the secret combo gems).
+
+In Chromium at MAX/native the scripted rider played the running game from the
+first stone through the gate, without a death or a console error. Level checks,
+saved edits, build and release size passed. The campaign course, the bonus room
+and the movement settings are unchanged, and earlier local edits of the grey
+copy move to a level of their own.
+
+No person has played it yet. Whether the third flight, the two half-wide stones
+on the brim and the stair in the crater are hard in the right way is for hands
+to say.

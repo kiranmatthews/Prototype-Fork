@@ -14,7 +14,7 @@ A volcano at night. It knocks three times and rests, once every 3.2 seconds, and
 2. **You move together.** The kite pulls off on the first beat, so you pass everything in the air in step with it.
 3. **You lead.** In the crater nothing moves until you do. You knock and the wall answers. Then the lava follows, one bar behind.
 
-**A teal stone that stands in your way is the conductor.** It holds you gently and sinks into the ground when it is time to go. You meet it at the start, in front of the tube, before the stair, and as a pair of posts beside the kite. Whoever keeps running from the first one to the kite hardly waits at all: half a second here and there.
+**A teal stone that stands in your way is the conductor.** It holds you gently and sinks into the ground when it is time to go. You meet it at the start, in front of the tube, before the stair, and as a pair of posts beside the kite. Whoever keeps running from the first one to the kite hardly waits: a good second in front of the tube and one at the kite, which leaves room for a slip, and half a second elsewhere.
 
 ## What the colours say
 
