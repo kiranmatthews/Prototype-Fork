@@ -26,13 +26,15 @@ export function storm(add: (c: CustomComponent) => unknown, grp: number): void {
   const own = [quiet(11, 0, 0), quiet(13, 26, 0), quiet(15, 26, 14), quiet(16, 4, 4), quiet(17, 14, 4), [FIELDS[17].from - 4, FIELDS[18].to] as const], lot = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5; return v - Math.floor(v); };
   let from = 6, i = 0; for (const [a, b] of [...own, [MOUTH - 8, MOUTH] as const]) {
     const n = Math.round((a - from) / 52); for (let k = 0; k < n; k++, i++) {
-      const long = (a - from) / n, s = from + (k + .5) * long, near = Math.min(1, s / 1300), aside = (i % 2 ? 1 : -1) * (76 - 38 * near + 14 * lot(i + 40));
+      const long = (a - from) / n, s = from + (k + .5) * long; if (s > SUMMIT - 16 && s < DESCENT) continue; // (the bridge has two of its own, and a stroke lights nothing that comes within a second of another)
+      const near = Math.min(1, s / 1300), aside = (i % 2 ? 1 : -1) * (76 - 38 * near + 14 * lot(i + 40));
       bolt(aside, s, { every: r2(11.5 - 4.5 * near + 3 * lot(i + 80)), phase: r2(.5 + 1.9 * lot(i + 7)), reach: r2(Math.hypot(aside, long / 2)), high: Math.round(110 + 60 * lot(i + 3)), lean: [Math.round(-aside * .4 * lot(i + 9)), Math.round(-30 - 40 * lot(i + 5))], flash: r2(.55 + .35 * near), seconds: r2(.8 + .4 * lot(i + 11)), thunder: r2(.35 + .4 * near) }, 'Lightning in the jungle');
     }
     from = b;
   }
-  // ---- The bridge: two steps on to it, and far away, behind everything, the first great one. He sees where he is going.
-  cued(190, SUMMIT + 560, SUMMIT + 2.5, { high: 420, lean: [-60, -30], flash: 1, seconds: 1.7, thunder: .8 }, 'Behind the mountain'); cued(-150, SUMMIT + 420, SUMMIT + 21, { high: 380, lean: [40, 20], flash: .85, seconds: 1.4, thunder: .7 }, 'Over the river');
+  // ---- The bridge: some steps on to it, when all of the sky is before him, and far away, behind everything, the first great one. He sees where
+  // he is going.
+  cued(190, SUMMIT + 560, SUMMIT + 8, { high: 420, lean: [-60, -30], flash: 1, seconds: 1.7, thunder: .8 }, 'Behind the mountain'); cued(-150, SUMMIT + 420, SUMMIT + 22.5, { high: 380, lean: [40, 20], flash: .85, seconds: 1.4, thunder: .7 }, 'Over the river');
   for (const [d, x] of [[30, 70], [66, -60]]) cued(x, DESCENT + d + 46, DESCENT + d, { high: 200, flash: .8, seconds: 1, thunder: .6 }, 'Beside the way down');
 
   // ---- 11: under every pipe with a wire on it hangs what the wire goes to. It hangs in the shadow; in a flash one sees it. (The crosses on the

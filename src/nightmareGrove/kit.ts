@@ -4,7 +4,7 @@ import { glowTexture } from '../boss/gorgonKit';
 import type { LabFire, LabFires } from '../labFires';
 import type { CustomComponent } from '../level';
 import type { Storm } from '../storm';
-import { bendAt, FIELDS } from '../levels/nightmare-grove/fields';
+import { FIELDS } from '../levels/nightmare-grove/fields';
 import { groveMaterial, noise3, smooth, type GroveModel, type GroveModelSpec } from './model';
 import { GroveLight } from './lamplight';
 import { GROVE_AIR } from './air';
@@ -147,7 +147,7 @@ export class GroveKit {
   add(c: CustomComponent): THREE.Object3D | null {
     const kind = c.dkind as GroveKind;
     // (`p`: where the bridge stands; `pts`: from where to where along the course the leaves are open, at least two of them)
-    if (kind === 'grovesky') { this.sky ??= new GroveSky(this.root, c.p[0], c.pts as [number, number][] | undefined); return null; }
+    if (kind === 'grovesky') { this.sky ??= new GroveSky(this.root, c.p[0], c.pts as [number, number][] | undefined, -c.p[2]); return null; }
     if (kind === 'grovesheet') return this.keep(this.sheet(c), c);
     if (kind === 'grovebiglamp' && this.batched) return this.keep(this.lantern(c), c);
     if (kind === 'groveshine') {
@@ -304,7 +304,7 @@ export class GroveKit {
       const [w, h] = SHEETS[shown.index].size; _p.set((spot[0] - .5) * w, (.5 - spot[1]) * h, .1).applyMatrix4(shown.group.matrixWorld);
       flies.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(_p)); flies.setColorAt(i, colour);
     };
-    const field = shown && shown.field ? FIELDS[shown.field - 1] : null, lit = shown ? Math.min(1, smooth(shown.on) * 3) : 0, here = shown && field && lit > .5 && s > field.from - 14 ? sheetPlace(shown.index, at.x - bendAt(s), s - field.from) : null;
+    const field = shown && shown.field ? FIELDS[shown.field - 1] : null, lit = shown ? Math.min(1, smooth(shown.on) * 3) : 0, here = shown && field && lit > .5 && s > field.from - 14 ? sheetPlace(shown.index, at.x - this.light.middleAt(s), s - field.from) : null;
     put(0, here && [here[0] + .006 * Math.sin(time * 2.3), here[1] + .006 * Math.cos(time * 1.7)], .3, _c.setRGB(1, .78, .3).multiplyScalar(1.5 * lit));
     const help = shown && falls >= HELP_AFTER ? sheetHelp(shown.index) : [], step = time * 2.2 % (help.length + 3);
     for (let i = 0; i < MARKS; i++) put(i + 1, help[i] ?? null, .42, _c.setRGB(1, .7, .25).multiplyScalar(lit * (.12 + .9 * Math.max(0, 1 - Math.abs(step - i - .5) / 1.2))));

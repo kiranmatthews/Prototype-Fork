@@ -11,6 +11,8 @@ const asked = asker(process.argv.slice(2));
 await withGrove(async g => {
   const { p, l, THREE, m, data, buried, bend, px, cx, across, near, dead, idle, step, start, toward, go, along, hop } = g, r = g, { FIELDS, CORD_CRATES, BELT_TNT, DOORS } = g.fields, FIRST = FIELDS.slice(0, 10);
   const { normalizeCustomLevelData } = await r.server.ssrLoadModule('/src/level.ts'), { LOAD } = await r.server.ssrLoadModule('/src/nightmareGrove/air.ts'), { SHEETS } = await r.server.ssrLoadModule('/src/nightmareGrove/prints.ts');
+  // The bonus round only suspends this level, and the smoke is shared by all: it is not to be as dark there as it is here.
+  { const { puffs } = await r.server.ssrLoadModule('/src/puffs.ts'); puffs.shade = .34; l.setActive(false); assert.equal(puffs.shade, 1); l.setActive(true); }
   const wrong = id => buried.list.filter(c => c.field === id && c.stepped && !c.dud);
 
   // ---- the level as data

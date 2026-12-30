@@ -10529,6 +10529,8 @@ export class Level {
     // matrix pass. Detach it and release recreatable ocean render targets.
     this.root.visible = false;
     this.scene.remove(this.root);
+    // (the smoke is everybody's: it is only in the grove that it is as dark as the night)
+    if (this.grove) puffs.shade = 1;
     // A suspended rooftop still owns shared crate/pickup shader uniforms.
     // Release its haze before a ground-level bonus borrows those materials.
     this.heightFog?.disable();

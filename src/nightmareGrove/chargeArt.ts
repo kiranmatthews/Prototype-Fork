@@ -244,7 +244,7 @@ export class ChargeArt {
         }
         this.set(own.crater, state === 'spent' && !charge.dud);
         this.set(own.spill, state === 'lit' || data.veil !== undefined && state === 'set'); this.set(own.cracks, state === 'lit' || charge.nitro && state === 'set'); this.set(own.halo, state === 'lit' || charge.nitro && state === 'set');
-        for (const [i, slot] of own.haze.entries()) this.set(slot, state === 'lit' || burnt && i === 0);
+        for (const [i, slot] of own.haze.entries()) this.set(slot, state === 'lit' || burnt && !charge.nitro && i === 0);
       }
       const { x, y, z } = own.tip;
       if (state === 'lit') {

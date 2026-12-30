@@ -324,7 +324,7 @@ storm(add, G.storm);
 add({ t: 'clock', p: [3.1, 1.4, -6], grp: G.dig, nm: 'Time trial' });
 
 dress({ add, set, stop, fire, roll, components: C, extra, groups: G }); dressSecond({ add, set, stop, fire, roll, components: C, extra, groups: G });
-set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, pts: [[SUMMIT - 4, FOOT + 4], [FIELDS[18].from + 14, MOUTH]], nm: 'Night over the mountains' });
+set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, pts: [[SUMMIT - 15, FOOT + 4], [FIELDS[18].from + 14, MOUTH]], nm: 'Night over the mountains' });
 
 // The checkpoints in the order he comes to them, however they were set down: it is the order they are skipped through in.
 {

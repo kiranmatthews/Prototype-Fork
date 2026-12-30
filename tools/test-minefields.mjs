@@ -117,6 +117,7 @@ await withBlockworksRuntime(async r => {
       const { BuriedCharges } = await load('/src/buriedCharges.ts'), l = one([bed(6, -8, { kind: 'nitro', cover: 'hatch', veil: 1 }), bed(-6, -8, { kind: 'nitro' })], { lamps: [[0, 4, -3]] }), b = on(l), [veiled, open] = b.list;
       const p = play(l, 0, 2, 20, () => ({})); assert.ok(BuriedCharges.seen(veiled) < .12, 'its light drowns the green'); assert.equal(BuriedCharges.seen(open), 1); assert.equal(b.lamps[0].out < 0, true);
       play(l, 0, 0, 120, (_i, q) => ({ y: q.pos.z > -4.4 ? 1 : 0 }), true); assert.ok(b.lamps[0].out > .5); assert.equal(BuriedCharges.seen(veiled), 1, 'out: now it shows'); assert.notEqual(p.state, 'dead');
+      play(l, 0, 0, 160, (_i, q) => ({ y: q.pos.z < 8 ? -1 : 0 }), true); assert.ok(b.lamps[0].out < 0, 'ten metres before it, it burns: he has been taken back, or has walked back'); play(l, 0, 0, 160, (_i, q) => ({ y: q.pos.z > -4.4 ? 1 : 0 }), true); assert.ok(b.lamps[0].out > .1, 'and goes out again');
       p.respawn(l, false); assert.ok(b.lamps[0].out < 0 && BuriedCharges.seen(veiled) < .12, 'and it burns again');
       assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [bed(0, 0, { kind: 'nitro', cover: 'hatch', veil: 1 })] }])), null, 'no veil without a lamp');
       assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [bed(0, 0, { kind: 'nitro', cover: 'hatch', veil: 2 })], lamps: [[0, 4, 0]] }])), null, 'nor under a lamp that is not there');

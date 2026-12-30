@@ -66,6 +66,8 @@ export interface ChargeRules {
 }
 export const CHARGE_RULES: Readonly<Required<ChargeRules>> = Object.freeze({ fuse: .9, stride: 0, land: Infinity, ripple: .1, blast: 1.7, shove: 1.6 });
 export const MAX_CHARGES = 1600, MAX_LAMPS = 8;
+/** So many metres before it a lamp that has gone out burns again, for whoever is taken back to a checkpoint or walks back himself. */
+const LAMP_AGAIN = 10;
 
 /** A lamp over a field (`lamps`). It goes out when he has come past it, and burns again when he is brought back to life. */
 export interface FieldLamp { readonly field: number; readonly at: THREE.Vector3; /** Seconds since it went out; less than nothing: it burns. */ out: number }
@@ -256,7 +258,7 @@ export class BuriedCharges {
     const landed = grounded && this.aloft >= ALOFT; this.aloft = grounded ? 0 : this.aloft + 1;
     for (const charge of this.list) if (charge.data.wake !== undefined && charge.state === 'set' &&
       Math.hypot(charge.pos.x - pos.x, charge.pos.z - pos.z) < charge.data.wake) this.light(charge, charge.rules.fuse);
-    for (const lamp of this.lamps) if (lamp.out < 0 && pos.z < lamp.at.z) { lamp.out = 0; if (pos.z > lamp.at.z - 12) this.hiss(); }
+    for (const lamp of this.lamps) if (lamp.out < 0 ? pos.z < lamp.at.z : pos.z > lamp.at.z + LAMP_AGAIN) { lamp.out = lamp.out < 0 ? 0 : -1; if (lamp.out === 0 && pos.z > lamp.at.z - 12) this.hiss(); }
     // A body thrown about is not a foot: a fall off a rail is not answered with a second one.
     if (tumbling) return;
     let red: Charge | null = null;

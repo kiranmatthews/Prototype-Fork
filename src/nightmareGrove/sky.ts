@@ -70,6 +70,7 @@ uniform float wide;          // 0: one place in the clouds; 1: the whole sky has
 uniform vec3 air;            // what the level's own ground fades into
 uniform vec2 reach;          // and from where to where it does (metres)
 uniform float mid;           // where the bridge crosses the river: metres to the right
+uniform float along;         // and how much further down the course than here (0: a copy of an older course may have it elsewhere)
 uniform sampler2D marks;     // puffs, two slopes of a ripple, soft cloud
 const vec3 COLD = vec3(.60, .77, 1.0), NIGHT = vec3(${new THREE.Color(NIGHT_AIR).toArray().map(v => v.toFixed(5))});
 // smoothstep that may also run downward
@@ -211,14 +212,14 @@ export function cone(x: number): number {
   return (Math.max(body, shoulder, young) + crag * smooth(out / 60) * (1 - .5 * smooth(out / 2500))) * (1 - smooth((out - 2300) / 1500)); // (its feet are under the other ranges)
 }
 
-function buildRanges(x0: number): THREE.BufferGeometry {
+function buildRanges(x0: number, from0: number): THREE.BufferGeometry {
   const place: number[] = [], ridge: number[] = [], index: number[] = [], FOOT = -60, dice = new Dice(5150);
   // Each range stands on a ring round the bridge: it is as fine at the side of the picture as in the middle.
   const range = (away: number, from: number, to: number, step: number, haze: number, top: (x: number) => number, mid = 0, volcano = 0): void => {
     const n = Math.ceil((to - from) / step), first = place.length / 3;
     for (let i = 0; i <= n; i++) {
       const a = from + (to - from) * i / n, x = a * away - mid, y = Math.max(top(x), FOOT + 1);
-      for (const h of [FOOT, y]) { place.push(x0 + Math.sin(a) * away, h, -FROM - Math.cos(a) * away); ridge.push(x, y, haze, volcano); }
+      for (const h of [FOOT, y]) { place.push(x0 + Math.sin(a) * away, h, -from0 - Math.cos(a) * away); ridge.push(x, y, haze, volcano); }
       if (i) { const k = first + i * 2; index.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); }
     }
   };
@@ -248,7 +249,7 @@ const RIVER_FRAGMENT = /* glsl */`
 ${SHARED}
 varying vec3 vAt;
 void main() {
-  vec3 to = vAt - cameraPosition; float flat_ = max(length(to.xz), .5), down = max(-to.y, .1) / flat_, side = abs(vAt.x - mid), s = -vAt.z; vec2 way = to.xz / flat_;
+  vec3 to = vAt - cameraPosition; float flat_ = max(length(to.xz), .5), down = max(-to.y, .1) / flat_, side = abs(vAt.x - mid), s = -vAt.z - along; vec2 way = to.xz / flat_;
   // The edge of the water is never a straight line.
   float shore = (texture2D(marks, vec2((vAt.x - mid) / 260.0, .37)).a - .5) * 2.0;
   if (min(${WATER.to.toFixed(1)} - s, s - ${WATER.from.toFixed(1)}) < (3.5 + 6.0 * shore) * ease(18.0, 60.0, side)) discard;
@@ -266,7 +267,7 @@ const HAZE_FRAGMENT = /* glsl */`
 ${SHARED}
 varying vec3 vAt;
 void main() {
-  vec3 to = vAt - cameraPosition; vec2 way = to.xz / max(length(to.xz), .5); float up = vAt.y - ${RIVER.toFixed(1)}, s = -vAt.z;
+  vec3 to = vAt - cameraPosition; vec2 way = to.xz / max(length(to.xz), .5); float up = vAt.y - ${RIVER.toFixed(1)}, s = -vAt.z - along;
   float body = texture2D(marks, vAt.xz / vec2(120.0, 64.0) + vec2(time * .0021, up * .23)).a * .7 + texture2D(marks, vAt.xz / vec2(37.0, 23.0) - vec2(time * .004, up * .41)).a * .3;
   float solid = ease(.40, .74, body) * .30 * ease(${WATER.from.toFixed(1)}, ${(WATER.from + 14).toFixed(1)}, s) * ease(${WATER.to.toFixed(1)}, ${(WATER.to - 12).toFixed(1)}, s) * ease(${(WATER.half * .9).toFixed(1)}, ${(WATER.half * .45).toFixed(1)}, abs(vAt.x - mid)) * ease(0.0, 9.0, length(to));
   vec3 c = dusk(way) * 1.15; float cover = solid;
@@ -315,15 +316,16 @@ export class GroveSky {
   /** It is drawn once, with nothing in it, as soon as the level is looked at: then the shaders are there when he comes up. */
   private ready = false;
 
-  /** `x`: where the bridge crosses the river. `open`: from where to where along the course the sky is seen (s of both ends). */
-  constructor(parent: THREE.Object3D, x = 0, private readonly open: readonly Stretch[] = OPEN) {
+  /** `x`: where the bridge crosses the river. `open`: from where to where along the course the sky is seen (s of both ends). `from`: where the
+   * bridge begins. */
+  constructor(parent: THREE.Object3D, x = 0, private readonly open: readonly Stretch[] = OPEN, private readonly from = FROM) {
     this.root.name = 'Nightmare Grove · night and mountains';
-    const marks = buildMarks(), cameraWorld = { value: new THREE.Matrix4() }, mouth = { value: new THREE.Vector3(x + Math.sin(CONE.right / CONE.away) * CONE.away, CONE.high - 145, -FROM - Math.cos(CONE.right / CONE.away) * CONE.away) };
-    this.shared = { time: { value: 0 }, fade: { value: 0 }, light: { value: new THREE.Vector4() }, wide: { value: 0 }, air: { value: new THREE.Color(NIGHT_AIR) }, reach: { value: new THREE.Vector2(24, 230) }, mid: { value: x }, marks: { value: marks } };
+    const marks = buildMarks(), cameraWorld = { value: new THREE.Matrix4() }, mouth = { value: new THREE.Vector3(x + Math.sin(CONE.right / CONE.away) * CONE.away, CONE.high - 145, -from - Math.cos(CONE.right / CONE.away) * CONE.away) };
+    this.shared = { time: { value: 0 }, fade: { value: 0 }, light: { value: new THREE.Vector4() }, wide: { value: 0 }, air: { value: new THREE.Color(NIGHT_AIR) }, reach: { value: new THREE.Vector2(24, 230) }, mid: { value: x }, along: { value: from - FROM }, marks: { value: marks } };
     this.own.push(marks);
     const look = { depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
     const night = this.sheet('sky', -100, new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...look, vertexShader: NIGHT_VERTEX, fragmentShader: NIGHT_FRAGMENT, uniforms: { ...this.shared, cameraWorld, mouth } }));
-    this.sheet('mountains', -99, buildRanges(x), new THREE.ShaderMaterial({ ...look, vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: this.shared }));
+    this.sheet('mountains', -99, buildRanges(x, from), new THREE.ShaderMaterial({ ...look, vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: this.shared }));
     this.sheet('river', -98, this.flat(x, [0]), new THREE.ShaderMaterial({ ...look, depthTest: true, depthWrite: true, vertexShader: RIVER_VERTEX, fragmentShader: RIVER_FRAGMENT, uniforms: this.shared }));
     this.sheet('haze on the river', -50, this.flat(x, [.6, 1.5, 2.6]), new THREE.ShaderMaterial({ ...look, depthTest: true, transparent: true, vertexShader: RIVER_VERTEX, fragmentShader: HAZE_FRAGMENT, uniforms: this.shared }));
     // Asked for at the draw itself, so that a mirror or an editor's second camera gets its own rays.
@@ -335,7 +337,7 @@ export class GroveSky {
   }
   /** Level sheets over the river, so many metres over its water. */
   private flat(x: number, ups: readonly number[]): THREE.BufferGeometry {
-    const sheets: number[] = [], index: number[] = [], { half, from, to } = WATER;
+    const sheets: number[] = [], index: number[] = [], { half } = WATER, shift = this.from - FROM, from = WATER.from + shift, to = WATER.to + shift;
     for (const [i, up] of ups.entries()) { const y = RIVER + up; sheets.push(x - half, y, -from, x + half, y, -from, x + half, y, -to, x - half, y, -to); index.push(...[0, 1, 2, 0, 2, 3].map(n => n + i * 4)); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(sheets, 3)); g.setIndex(index);
     return g;
