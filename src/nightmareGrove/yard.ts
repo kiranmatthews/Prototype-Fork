@@ -14,12 +14,12 @@ const damp = (seed: number) => (p: THREE.Vector3, c: THREE.Color): void => { c.m
 function doors(): GroveModel {
   const dice = new Dice(1912), kit = new Kit(dice), PIER = .42, DEEP = 1.2, UNDER = 2.72;
   const courses = (x: number, wide: number, high: number, seed: number): void => { let y = -.2; for (let row = 0; y < high - .05; row++) { const h = Math.min(high - y, dice.range(.38, .5)), n = Math.max(1, Math.round(wide / 1.1)); for (let i = 0; i < n; i++) { const w = wide / n; kit.add(blockGeometry(w - .02, h - .02, DEEP * dice.range(.96, 1.02), .035), INK.stoneDark, { x: x - wide / 2 + w * (i + .5), y: y + h / 2, z: dice.range(-.02, .02), ry: dice.range(-.01, .01) }, .16, damp(seed + row)); } y += h; } };
-  for (const [i, x] of [-2.625, 0, 2.625].entries()) courses(x, PIER, UNDER, i * 7);
-  for (const s of [-1, 1]) courses(s * 6.15, 1.8, 3.6, 40 + s);
+  for (const [i, x] of [-3, 0, 3].entries()) courses(x, PIER, UNDER, i * 7);
+  for (const s of [-1, 1]) courses(s * 6.8, 1.8, 3.6, 40 + s);
   // Two great beams, one before the other, hewn; the front one has been mended with a strap of iron. On them three courses of stone, gone at one end.
-  for (const [z, seed] of [[.3, 1], [-.3, 2]] as const) kit.add(blockGeometry(10.7, .42, .5, .05), INK.timber, { y: UNDER + .2, z, rz: seed === 1 ? .004 : -.003 }, .1, old(seed));
-  for (const x of [-1.32, 1.31, 3.95]) kit.box(.12, .48, .56, INK.ironDark, { x: x * .98, y: UNDER + .2, z: .31 });
-  for (let i = 0; i < 11; i++) { const x = -4.9 + i * .97; if (i === 8) continue; kit.add(blockGeometry(.94, .44 - (i > 8 ? .14 : 0), DEEP * dice.range(.92, 1), .04), INK.stoneDark, { x, y: UNDER + .64, z: dice.range(-.03, .03), ry: dice.range(-.03, .03) }, .16, damp(70 + i)); }
+  for (const [z, seed] of [[.3, 1], [-.3, 2]] as const) kit.add(blockGeometry(12.2, .42, .5, .05), INK.timber, { y: UNDER + .2, z, rz: seed === 1 ? .004 : -.003 }, .1, old(seed));
+  for (const x of [-1.5, 1.5, 4.5]) kit.box(.12, .48, .56, INK.ironDark, { x: x * .98, y: UNDER + .2, z: .31 });
+  for (let i = 0; i < 12; i++) { const x = -5.45 + i * .99; if (i === 9) continue; kit.add(blockGeometry(.96, .44 - (i > 9 ? .14 : 0), DEEP * dice.range(.92, 1), .04), INK.stoneDark, { x, y: UNDER + .64, z: dice.range(-.03, .03), ry: dice.range(-.03, .03) }, .16, damp(70 + i)); }
   return { geometry: kit.build() };
 }
 
@@ -55,7 +55,7 @@ function foot(): GroveModel {
 }
 
 export const GROVE_YARD: Record<string, GroveModelSpec> = {
-  grovedoors: { label: 'Wall with four doorways', variants: 1, size: [14.1, 3.6, 1.2], build: doors },
+  grovedoors: { label: 'Wall with four doorways', variants: 1, size: [15.4, 3.6, 1.2], build: doors },
   grovelamp: { label: 'Big lamp over a gap', variants: 2, size: [3.1, 5, .5], build: v => { const { model, swinging, glass } = bigLamp(v), at = 4.75; return { geometry: join([model.geometry!, swinging.translate(0, at, 0)]), glow: glass.translate(0, at, 0) }; } },
   grovegiantfoot: { label: 'Foot of a felled giant', variants: 1, size: [5.6, 1.4, 5.6], build: foot },
 };

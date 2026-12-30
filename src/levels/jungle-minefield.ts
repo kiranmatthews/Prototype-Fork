@@ -6,6 +6,7 @@ import { GROVE_PAINTED } from '../nightmareGrove/ground';
 import { SHEET_LEAN, SHEET_LOW, SHEET_TURN, SHEETS } from '../nightmareGrove/prints';
 import { FLASH_AIR } from '../nightmareGrove/sky';
 import { dress } from './nightmare-grove/dress';
+import { dressSecond } from './nightmare-grove/dress2';
 import { BANK, BELT_TNT, bendAt, CHECK_BEFORE, CORD_CRATES, CORD_LINK, DESCENT, DOORS, FIELDS, FOOT, HANGS, LAST, MOUTH, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, turnAt, type GroveField } from './nightmare-grove/fields';
 import { after, edgeAt, floorAt, halfAt, LAND_END, landAt, layLand, lieOf, LOST, noise, placeAt } from './nightmare-grove/land';
 import { secondHalf } from './nightmare-grove/second';
@@ -319,7 +320,7 @@ secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clue, side, groups:
 storm(add, G.storm);
 add({ t: 'clock', p: [3.1, 1.4, -6], grp: G.dig, nm: 'Time trial' });
 
-dress({ add, set, stop, fire, roll, components: C, extra, groups: G });
+dress({ add, set, stop, fire, roll, components: C, extra, groups: G }); dressSecond({ add, set, stop, fire, roll, components: C, extra, groups: G });
 set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, pts: [[SUMMIT - 4, FOOT + 4], [FIELDS[18].from + 14, MOUTH]], nm: 'Night over the mountains' });
 
 // The checkpoints in the order he comes to them, however they were set down: it is the order they are skipped through in.

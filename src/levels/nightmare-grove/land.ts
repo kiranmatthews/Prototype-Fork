@@ -60,7 +60,9 @@ const HALL = LANE / 2 + .35, WIDE = [8.4, 8.4, 8, 8, 9, 8, 9.4, 8, 0, 0, 0, 8.8,
 const CAMPS: readonly (readonly [number, number, number])[] = [[-24, 50, 8.4], [51, 62, 8],
   ...FIELDS.slice(1).flatMap((f, i) => WIDE[i + 1] ? [[FIELDS[i].top + .1, f.hall - 1.6 - (f.open ? DOORS.runUp : 0), WIDE[i + 1]] as const] : []), [SUMMIT + .1, DESCENT + 5, 8.6], [DESCENT + 4, FOOT + 3, 5.7], [FOOT - 2, FIELDS[10].hall - 1.6, 9.6],
   // (the long line winds over a bog as wide as a pond)
-  [FIELDS[15].hall - 2, FIELDS[15].top, LINE.half + .2]];
+  [FIELDS[15].hall - 2, FIELDS[15].top, LINE.half + .2],
+  // (and where he rides through the rock the road is wider, for he needs all of it)
+  [FIELDS[17].from - DOORS.runUp - 6, FIELDS[17].to + 10, DOORS.half]];
 export const halfAt = remembered(s => {
   let half = HALL;
   for (const [a, b, wide] of CAMPS) if (s > a && s < b) half = Math.max(half, HALL + (wide - HALL) * smooth((s - a) / 6) * smooth((b - s) / 6));

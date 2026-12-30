@@ -20,10 +20,15 @@ const JUNGLE: Mood = { crickets: 1, frogs: .24, leaves: .8, gusts: .6, drops: .8
 const MOODS: Readonly<Record<string, Mood>> = {
   houses: { crickets: .8, frogs: .12, leaves: .55, gusts: .8, iron: 1, drops: .35 }, jungle: JUNGLE, plantation: { crickets: 1, frogs: .22, leaves: .8, gusts: .9, drops: .5 },
   pagoda: { crickets: .9, frogs: .25, leaves: .7, gusts: .7, iron: .3, drops: .6 }, yard: { crickets: .6, frogs: .35, leaves: .6, gusts: .9, iron: .6, drops: .3 },
-  // One or two frogs in the wood, a whole pond of them at the paddy, one more by the river.
+  // One or two frogs in the wood, a whole pond of them where the fields are flooded, one more by the river.
   paddy: { crickets: .5, frogs: 1, leaves: .45, gusts: .8 }, drop: { crickets: .5, frogs: 1, leaves: .6, gusts: .7, drops: .4 }, dyke: { crickets: .45, frogs: 1, leaves: .3, gusts: 1 },
   street: { crickets: .12, leaves: .25, gusts: .8, iron: 1, drops: .7 }, ramp: { crickets: .08, leaves: .3, gusts: .9, iron: .7, drops: .3, wind: .15 },
-  bridge: { crickets: .06, frogs: .13, gusts: .7, iron: .25, wind: 1, water: 1 }, bank: { crickets: .32, frogs: .05, leaves: .35, gusts: 1, wind: .4 }, field: { crickets: .5, frogs: .1, leaves: .6, gusts: .9, wind: .1, drops: .3 },
+  bridge: { crickets: .06, frogs: .13, gusts: .7, iron: .25, wind: 1, water: 1 }, bank: { crickets: .32, frogs: .05, leaves: .35, gusts: 1, wind: .4 },
+  // Before the mountain there is less and less that lives, and more and more wind. The yard before the store is the quietest place of all: the
+  // storm holds its breath there, and one hears it drip.
+  works: { crickets: .45, frogs: .15, leaves: .5, gusts: 1, iron: .9, drops: .4, wind: .15 }, mire: { crickets: .3, frogs: .9, leaves: .4, gusts: .8, drops: .5 }, store: { crickets: .35, frogs: .2, leaves: .5, gusts: .9, iron: .8, drops: .9 },
+  pond: { crickets: .25, frogs: .8, leaves: .4, gusts: .8, drops: .7 }, burnt: { crickets: .05, leaves: .08, gusts: 1, wind: .35, drops: .2 }, wood: { crickets: .15, frogs: .6, leaves: .9, gusts: 1, drops: 1, water: .2 },
+  magazine: { crickets: .06, leaves: .14, drops: 1 }, cut: { gusts: 1, wind: .6, iron: .3, drops: .3 }, brink: { gusts: 1, wind: 1 }, inside: { drops: 1, wind: .25, water: .3 },
 };
 /** Metres over which one place goes over into the next. */
 const BLEND = 26;

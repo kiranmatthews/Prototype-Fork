@@ -25,6 +25,9 @@ export interface Tools {
   groups: { camp: number; end: number; box: number };
 }
 const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): number => Math.round(v * 1000) / 1000;
+/** Old wood, wet and rough: it takes the run out of a landing. Without that he slides on for two metres after he has let go of the stick, and
+ * off whatever he had hit right in the middle: a death that nobody would understand. (It does not shorten the next hop.) */
+const GRIP = { groundSpeedLimit: 4 } as const;
 /** Where he sees nothing but the green, it is the green that lights what stands in it. */
 const GREEN = '#5fd83a';
 export const LAST_FIELD = 26, WAVE_FIELD = 27, BESIDE_FIELD = 28, PRACTICE = { x: 3.6, from: DESCENT + 54, to: DESCENT + 76 } as const;
@@ -74,12 +77,12 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     const n = 14, vertices = [0, high, 0], indices: number[] = [];
     for (const [k, y] of [[1, high], [1.05, -.2]]) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; vertices.push(r3(Math.cos(a) * r * k), y, r3(Math.sin(a) * r * k)); }
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; indices.push(0, 1 + j, 1 + i, 1 + i, 1 + j, 1 + n + i, 1 + j, 1 + n + j, 1 + n + i); }
-    add({ t: 'mesh', p: [r3(x), floorAt(s), r3(-s)], vertices, indices, tex: 'solid', invisible: true, solidSides: true, edgeGrinding: false, grp, nm });
+    add({ t: 'mesh', p: [r3(x), floorAt(s), r3(-s)], vertices, indices, tex: 'solid', invisible: true, solidSides: true, edgeGrinding: false, ...GRIP, grp, nm });
   }
 
   /** A door of planks, a hand off the ground so that light comes out under it. A board goes through it; so does whoever runs. */
   function planks(x: number, s: number, floor: number, seed: number, grp: number, nm: string): void {
-    const vertices: number[] = [], colors: number[] = [], indices: number[] = [], lot = (n: number): number => { const v = Math.sin(n * 91.7 + seed * 13.1) * 4375.5; return v - Math.floor(v); }, wide = 2.18;
+    const vertices: number[] = [], colors: number[] = [], indices: number[] = [], lot = (n: number): number => { const v = Math.sin(n * 91.7 + seed * 13.1) * 4375.5; return v - Math.floor(v); }, wide = DOORS.wide - DOORS.pier - .04;
     const board = (x0: number, x1: number, y0: number, y1: number, z: number, deep: number, tone: number, slant = 0): void => { const o = vertices.length / 3; for (const [a, b, c] of [[x0, y0, z + deep], [x1, y0 + slant, z + deep], [x1, y1 + slant, z + deep], [x0, y1, z + deep], [x0, y0, z], [x1, y0 + slant, z], [x1, y1 + slant, z], [x0, y1, z]]) { vertices.push(r3(a), r3(b), r3(c)); colors.push(...[.17, .115, .066].map(v => r3(v * tone * (c > z ? 1 : .5)))); } for (const [a, b, c, d] of [[0, 1, 2, 3], [5, 4, 7, 6], [3, 2, 6, 7], [4, 5, 1, 0], [1, 5, 6, 2], [4, 0, 3, 7]]) indices.push(o + a, o + b, o + c, o + a, o + c, o + d); };
     for (let i = 0; i < 7; i++) { const w = wide / 7; board(-wide / 2 + i * w + .012, -wide / 2 + (i + 1) * w - .012, .24 + .05 * lot(i), 2.5 + .12 * lot(i + 9), 0, .045, .7 + .6 * lot(i + 3)); }
     board(-wide / 2 + .06, wide / 2 - .06, .62, .8, .05, .05, .9, .05 * (lot(20) - .5)); board(-wide / 2 + .06, wide / 2 - .06, 1.94, 2.12, .05, .05, 1.05, .06 * (lot(21) - .5));
@@ -110,7 +113,7 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
   // ---------------------------------------------------------------------------------------------------- 14: pallets
   for (const { x, v } of red.plan.crates!) {
     const s = red.from + v, w = PALLET.wide / 2, corners = [[-w, 0, w], [w, 0, w], [w, 0, -w], [-w, 0, -w], [-w, PALLET.high, w], [w, PALLET.high, w], [w, PALLET.high, -w], [-w, PALLET.high, -w]].flat();
-    add({ t: 'mesh', p: [x, red.floor, r3(-s)], vertices: corners, indices: [4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7], tex: 'solid', invisible: true, solidSides: true, edgeGrinding: false, grp: 100 + red.id, nm: 'A pallet that holds · wood' });
+    add({ t: 'mesh', p: [x, red.floor, r3(-s)], vertices: corners, indices: [4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7], tex: 'solid', invisible: true, solidSides: true, edgeGrinding: false, ...GRIP, grp: 100 + red.id, nm: 'A pallet that holds · wood' });
     add({ t: 'crate', kind: 'tnt', p: [x, r3(red.floor + PALLET.high), r3(-s)], grp: 100 + red.id, nm: 'Red is right' });
   }
   for (let v = 4; v < red.to - red.from; v += 7) for (const x of [-4.4, 4.4]) shine(x, .5, red.from + v + (x > 0 ? 3 : 0), 3, GREEN, 9);
@@ -163,28 +166,28 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     const grp = 100 + doors.id, floor = doors.floor, W = DOORS.pier / 2 + .02, D = DOORS.deep / 2;
     for (const { v, right } of doors.plan.walls!) {
       const s = doors.from + v; set('grovedoors', 0, s, { y: floor, grp });
-      for (const x of [-2.625, 0, 2.625]) {
+      for (const x of [-DOORS.wide, 0, DOORS.wide]) {
         add({ t: 'wall', p: [x, floor - .2, r3(-s)], s: [DOORS.pier, DOORS.high + .2, DOORS.deep], invisible: true, containment: true, grp, nm: 'A pier' });
         // (its edge is a wedge that nobody sees: who comes at a slant slides into a door, not into a wall)
-        add({ t: 'coastwall', p: [0, floor - 1, 0], pts: [[x - W, -(s + D)], [x - W, -(s - D)], [x, -(s - D - 1.8)], [x + W, -(s - D)], [x + W, -(s + D)]].map(([a, b]): [number, number] => [r3(a), r3(b)]), w: .1, rise: 5, grp, nm: 'Edge of a pier' });
+        add({ t: 'coastwall', p: [0, floor - 1, 0], pts: [[x - W, -(s + D)], [x - W, -(s - D)], [x, -(s - D - 2.6)], [x + W, -(s - D)], [x + W, -(s + D)]].map(([a, b]): [number, number] => [r3(a), r3(b)]), w: .1, rise: 5, grp, nm: 'Edge of a pier' });
       }
-      add({ t: 'wall', p: [0, floor + 2.75, r3(-s)], s: [12, .9, DOORS.deep], invisible: true, containment: true, grp, nm: 'What lies on the piers' });
+      add({ t: 'wall', p: [0, floor + 2.75, r3(-s)], s: [13.4, .9, DOORS.deep], invisible: true, containment: true, grp, nm: 'What lies on the piers' });
       for (const [lane, x] of DOORS.lanes.entries()) planks(x, s, floor, lane * 5 + Math.round(v), grp, `${lane === right ? 'The door' : 'A door with green behind it'}`);
       for (const [lane, x] of DOORS.lanes.entries()) if (lane !== right) shine(x, .5, s + 1.2, 3.2, GREEN, 7);
       // It lightens behind each wall as he comes to it: the doors stand black against it.
       add({ t: 'bolt', p: [6, floor + 2, -(s + 34)], bolt: { high: 140, lean: [-20, -30], flash: .8, seconds: .9, thunder: .7 }, cue: { by: 'runner', zone: [0, floor + 5, -(s - 29), 26, 18, 3] }, grp, nm: 'Behind the wall' });
     }
     // Fruit on the way from one right door to the next, and boxes well beside it: there is time to fetch them, and no more.
-    for (const [v, x] of [[14, -.6], [20, -1], [26, -1.3], [54, 1], [60, 2.2], [66, 3.4], [92, 3], [97, 2.2], [102, 1.6]]) fruit(x, doors.from + v);
-    for (const [v, x] of [[25, 4.1], [62, -4.1], [98, -4]]) boxes(x, doors.from + v, [[0, 0, 0], [0, 0, 1.05]], 'Well beside the way');
+    for (const [v, x] of [[14, -1.2], [20, -1.4], [26, -1.5], [54, .8], [60, 2.2], [66, 3.6], [93, 3.6], [98, 2.6], [103, 1.8]]) fruit(x, doors.from + v);
+    for (const [v, x] of [[25, 4.7], [62, -4.7], [99, -4.6]]) boxes(x, doors.from + v, [[0, 0, 0], [0, 0, 1.05]], 'Well beside the way');
     // The road goes up behind him: deep charges along its middle, one after another, at eleven metres in the second. Lightning into a bundle on
     // the bank ahead of him starts it, and a cord carries it back under the road to where it begins.
     const row: NonNullable<MinefieldData['charges']> = [], at = (x: number, v: number, up = 0): [number, number, number] => [x, r3(floor + up), r3(-(doors.from + v))], bank = halfAt(doors.from + 14) + 3.4, up = landAt(bank, doors.from + 14) - floor;
-    row.push({ p: at(bank, 14, up + .07), kind: 'nitro', show: .7, wake: r3(Math.hypot(bank, 12.6)) }, { p: at(bank, 15.6, up), deep: true, patch: 1 }); for (let v = -6; v < 118; v += 5) row.push({ p: at(0, v), deep: true, ...(v === -6 ? { patch: 1 } : {}) });
+    row.push({ p: at(bank, 14, up + .07), kind: 'nitro', show: .7, wake: r3(Math.hypot(bank, 12.6)) }, { p: at(bank, 15.6, up), deep: true, patch: 1 }); for (let v = -6; v < 122; v += 5) row.push({ p: at(0, v), deep: true, ...(v === -6 ? { patch: 1 } : {}) });
     side(WAVE_FIELD, [doors.from - 8, doors.to], floor, row, { fuse: .2, ripple: .14, blast: 5, shove: 0 });
     add({ t: 'bolt', p: [bank, r3(floor + up), r3(-(doors.from + 14))], bolt: { high: 120, lean: [30, -24], flash: 1, seconds: 1, thunder: 1 }, cue: { by: 'runner', zone: [0, floor + 4, -(doors.from + 1), 24, 16, 2], quake: .4 }, grp, nm: 'Into the bank' });
     // And on either hand, ahead of him and out of his reach, what else was laid there.
-    const beside: NonNullable<MinefieldData['charges']> = []; for (let v = 22, i = 0; v < 118; v += 8, i++) for (const x of [-1, 1]) { const s = doors.from + v + (x > 0 ? 3 : 0), px = x * (halfAt(s) + 2.8); beside.push({ p: [r2(px), r2(landAt(px, s) + .07), r2(-s)], kind: 'nitro', show: .5, wake: 19, tilt: lieOf(px, s) }); }
+    const beside: NonNullable<MinefieldData['charges']> = []; for (let v = 22, i = 0; v < 122; v += 8, i++) for (const x of [-1, 1]) { const s = doors.from + v + (x > 0 ? 3 : 0), px = x * (halfAt(s) + 2.8); beside.push({ p: [r2(px), r2(landAt(px, s) + .07), r2(-s)], kind: 'nitro', show: .5, wake: 19, tilt: lieOf(px, s) }); }
     side(BESIDE_FIELD, [doors.from, doors.to], floor, beside, { fuse: .3, ripple: .3, blast: 1.5, shove: 0 });
     for (let v = -30; v < 120; v += 10) shine(0, 6.4, doors.from + v, 6.6, '#ffbd84', 15);
     add({ t: 'checkpoint', p: [-1.3, floor, -(doors.from - DOORS.runUp)], grp, nm: `Before ${doors.name}` });

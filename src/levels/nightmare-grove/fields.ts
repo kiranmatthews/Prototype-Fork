@@ -87,7 +87,7 @@ export function through(knots: readonly Knot[], at: number): number {
 const MIDDLE = [12, -2, -15, -29, -15, -2, 11, 0, 0, 0, 12, -1.5, -15, -1.5, 12, -1.5, 11, -2, -5] as const;
 /** A field that is only run through may wind as well: [metres from its first mine, metres aside of where it began]. */
 const WIND: Readonly<Record<number, readonly Knot[]>> = { 7: [[0, 0], [18, -4.5], [44, 4], [63, 0]], 16: [[0, 0], [2, 0], [18, 5], [39, -4.5], [49, -4.5], [58, -1]],
-  18: [[6, 0], [29, -5], [44, -5], [70, 1], [84, 1], [104, -3]] };
+  18: [[6, 0], [30, -4.5], [44, -4.5], [70, 0], [84, 0], [108, -3]] };
 export const windOf = (id: number): readonly Knot[] => WIND[id] ?? [[0, 0]];
 const ends = (id: number): number => { const knots = WIND[id]; return knots ? knots[knots.length - 1][1] : 0; };
 /** From a hall to the next one the road turns as soon as he is off the bank, and lies straight again a few steps before the checkpoint. */
@@ -187,7 +187,7 @@ const WAY: readonly (readonly [number, number])[] = ([[6, 3, 4], [2, 0, 4], [6, 
 field('Trust the map', 'map', 44, WAY.length * TILE[1], 4 * CLIMB, at => {
   const right = (row: number, column: number): boolean => column >= WAY[row][0] && column <= WAY[row][1], wired = patches(WAY.length, 5, right), charges: ChargeData[] = [];
   WAY.forEach((_, row) => { for (let column = 0; column < 5; column++) { const [mid, wide] = broad((column - 2) * TILE[0], TILE[0]); charges.push({ p: at(mid, (row + .5) * TILE[1]), plate: [wide, TILE[1]], cover: 'slab', lid: [round((column - 2) * TILE[0] - mid), TILE[0] - .16, TILE[1] - .16], ...(right(row, column) ? { kind: 'dud' as const } : { patch: wired[row][column] }) }); } });
-  return { charges, rules: { ...BEDS, blast: 1.4 }, plan: {
+  return { charges, rules: { ...BEDS, fuse: 1.5, blast: 1.4 }, plan: {
     route: [[3.15, -1.5], [3.15, 14], [-3.15, 14], [-3.15, 30], [3.15, 30], [3.15, WAY.length * TILE[1] + 1.5]],
     way: WAY.map(([a, b], row) => ({ x: (a - 2.5) * TILE[0], v: row * TILE[1], w: (b - a + 1) * TILE[0], h: TILE[1] })),
     // (one just before each corner, on the inside of it: past the jar and left, past the bare tree and right)
@@ -231,7 +231,7 @@ export const ROW_ORDER: readonly ChargeCover[] = ['leaves', 'iron', 'tray', 'lea
 field('Read each row', 'list', 36, 5 * DEEP, 7 * CLIMB, at => {
   const lay: ChargeCover[][] = [['iron', 'tray', 'leaves'], ['leaves', 'tray', 'iron'], ['tray', 'tray', 'tray'], ['leaves', 'iron', 'tray'], ['iron', 'tray', 'leaves']];
   const made = bedField(at, lay.map((row, r) => row.flatMap((cover, c) => cover === ROW_ORDER[r] ? [c] : [])), (row, column) => ({ cover: lay[row][column] }), DEEP);
-  return { ...made, rules: BEDS };
+  return { ...made, rules: { ...BEDS, fuse: 1.5 } }; // (here he knows the rule: a little less time to turn round)
 });
 export const CORD_CRATES: { x: number; v: number; right: boolean }[] = [{ x: -3.6, v: 2, right: false }, { x: 0, v: 2, right: false }, { x: 3.6, v: 2, right: true }];
 /** Where the cords of the boxes run to: the belt, or the boxes at the far corner. (The third only fizzes.) They run overhead, from
@@ -261,13 +261,15 @@ export const YARD = 30;
 
 /** So far before such a hall the earth is soft: whoever leaps on to it at full speed still comes to a stand before the logs. */
 const SOFT = 16;
-// ---- 11. THE RIGHT RAIL: ten pipes on posts, in four banks that overlap, over red earth that is full of TNT. Six are wired.
+// ---- 11. THE RIGHT RAIL: ten pipes on posts, in four banks, over red earth that is full of TNT. Six are wired. From one bank to the next
+// they lie side by side for six metres: two thirds of a second, enough to try the hop twice.
 export const PIPE = { high: .9, foot: 4 } as const;
-const PIPES: readonly { from: number; to: number; xs: readonly number[]; right: number }[] = [{ from: -1.5, to: 13, xs: [-3.4, 0, 3.4], right: 0 }, { from: 9, to: 24, xs: [-1.7, 1.7], right: -1.7 }, { from: 20, to: 35, xs: [-3.4, 0, 3.4], right: 0 }, { from: 31, to: 47.5, xs: [-1.7, 1.7], right: 1.7 }];
+const PIPES: readonly { from: number; to: number; xs: readonly number[]; right: number }[] = [{ from: -1.5, to: 14, xs: [-3.4, 0, 3.4], right: 0 }, { from: 8, to: 25, xs: [-1.7, 1.7], right: -1.7 }, { from: 19, to: 36, xs: [-3.4, 0, 3.4], right: 0 }, { from: 30, to: 47.5, xs: [-1.7, 1.7], right: 1.7 }];
 field('The right rail', 'rails', 26 + 104 + YARD + 32, 46, 0, at => {
   const rails = PIPES.flatMap(({ from, to, xs, right }) => xs.map(x => ({ x, from, to, right: x === right }))), { charges } = run(at, 46, []);
-  // (what a wired pipe lights is what lies beside it, all along it. It gives him a good half second to hop to the next one)
-  return { charges, rules: { ...BEDS, blast: 1.4 }, plan: { rails, route: PIPES.flatMap(({ from, to, right }): [number, number][] => [[right, Math.max(0, from + 1.6)], [right, Math.min(46, to - 2.6)]]) } };
+  // (what a wired pipe lights is what lies beside it, all along it. It gives him a good half second to hop to the next one. And whoever comes
+  // off a pipe falls, he does not jump about: he has a second to be up on one again)
+  return { charges, rules: { ...BEDS, blast: 1.4, land: 1 }, plan: { rails, route: PIPES.flatMap(({ from, to, right }): [number, number][] => [[right, Math.max(0, from + 1.6)], [right, Math.min(46, to - 2.6)]]) } };
 }, { soft: false });
 
 /** Green from bank to bank, `half` metres to either side: beds that are not drawn, so that no step into it is a lucky one, and bundles
@@ -284,6 +286,8 @@ function bog(at: (x: number, v: number) => [number, number, number], from: numbe
 }
 const GREEN = { ripple: .05, blast: 1.2, shove: 0 } as const;
 // ---- 12. STEPPING STONES: stumps of great trees in the green. From each of them he can reach two, and one of the two is rotten.
+// A tap on Jump from a stand, the stick held where he wants to go, carries him 5.1 metres, and he always stands a little ahead of the middle:
+// so far apart they are, 5.35, the good ones and the bad. He has to know where, and need not measure how far.
 export const STUMP = { high: .7, wide: 1.5 } as const;
 type Spot = readonly [x: number, v: number, r?: number];
 function stones(at: (x: number, v: number) => [number, number, number], long: number, sound: readonly Spot[], rotten: readonly Spot[]): { charges: ChargeData[]; plan: Plan } {
@@ -293,20 +297,23 @@ function stones(at: (x: number, v: number) => [number, number, number], long: nu
     plan: { stones: all, route: [[sound[0][0] * .5, -1], ...sound.map(([x, v]): [number, number] => [x, v]), [sound[sound.length - 1][0] * .7, long + 1]] },
   };
 }
-field('Stepping stones', 'stones', 38, 33.5, CLIMB, at => ({ rules: GREEN, ...stones(at, 33.5,
-  [[-1.8, 3.4], [1.2, 7.2], [3.6, 11.2], [1, 15, 2], [-2.4, 18.6], [-3.6, 22.6], [-.4, 26.2], [2.6, 29.8]],
-  [[2.7, 3.2], [-4.2, 7.6], [-1.4, 11.4], [4.7, 15.9], [1.9, 19.6], [.4, 22.6], [-4.3, 27], [-1.9, 30.4]]) }), { soft: SOFT });
+field('Stepping stones', 'stones', 38, 41.4, CLIMB, at => ({ rules: GREEN, ...stones(at, 41.4,
+  [[-1.8, 4.7], [1.4, 9], [3.6, 13.9], [.8, 18.4, 2], [-2.6, 22.5], [-3.4, 27.8], [-.2, 32.1], [2.6, 36.7]],
+  [[2.6, 4.6], [-4.2, 9.5], [-1.4, 13.6], [4.9, 19.1], [2.6, 23.4], [.4, 27], [-4.3, 33.1], [-2, 37.1]]) }), { soft: SOFT });
 
 // ---- 13. THE TORN PAGE: planks again, and a third of the paper is gone. What is missing can be worked out: in every row one is right.
 export const TORN_DEEP = 4.4;
 field('The torn page', 'torn', 38, 9 * TORN_DEEP, 2 * CLIMB, at => ({ ...bedField(at, [[1], [1, 2], [2], [2], [2], [0, 1, 2], [0], [0], [0]], () => ({ cover: 'hatch' }), TORN_DEEP), rules: { ...BEDS, fuse: 1.5, stride: 6 } }), { soft: SOFT });
 
 // ---- 14. RED IS RIGHT: pallets in the green, three to a row, and on one of the three stands a red box. Under the other two it glows.
-export const PALLET = { high: .3, wide: 2.9, across: 3.3, first: 3.4, along: 4.2 } as const;
+export const PALLET = { high: .3, wide: 2.9, across: 3.3 } as const;
 const RED = [1, 2, 2, 1, 0, 0, 1, 2] as const;
-field('Red is right', 'red', 38, 36.6, 3 * CLIMB, at => {
+/** Metres into the field, row by row: from a red box to the next one it is as far as a box throws him when he holds the stick, 5.7 m,
+ * whether straight on or aside. */
+const RED_ROWS = [4.6, 9.3, 15, 19.7, 24.4, 30.1, 34.8, 39.5] as const, RED_LONG = 43.4;
+field('Red is right', 'red', 38, RED_LONG, 3 * CLIMB, at => {
   const beds: NonNullable<Plan['beds']> = [], crates: NonNullable<Plan['crates']> = [], charges: ChargeData[] = [];
-  RED.forEach((right, row) => { const v = round(PALLET.first + row * PALLET.along); for (const column of [0, 1, 2]) {
+  RED.forEach((right, row) => { const v = RED_ROWS[row]; for (const column of [0, 1, 2]) {
     const x = (column - 1) * PALLET.across, good = column === right, plate: [number, number] = [PALLET.wide, PALLET.wide];
     beds.push({ x, v, right: good, cover: 'pallet' }); if (good) crates.push({ x, v, right: true });
     // (a plate for the good one as well: it knocks under his foot. It lies on top of what bears him)
@@ -314,16 +321,16 @@ field('Red is right', 'red', 38, 36.6, 3 * CLIMB, at => {
   } });
   // Between the rows and beside the pallets there is no foot's breadth without it. (What is drawn there answers only for its own middle, the
   // rest is the bed's: a bundle of its own feels a foot three hands off, and he who stands on the edge of good wood is on good wood.)
-  const gap = PALLET.along - PALLET.wide;
-  for (let row = 0; row <= RED.length; row++) { const v = PALLET.first - PALLET.along / 2 + row * PALLET.along, long = row === 0 ? 1.25 : gap, mid = row === 0 ? 1.42 : v; charges.push({ p: at(0, mid), kind: 'nitro', plate: [FOOT_OF_BANK * 2, round(long)], bare: true, drawn: false }); for (let i = 0; i < 5; i++) charges.push({ p: at((i - 2) * 2.3 + (row % 2 ? .6 : -.5), mid + (i % 2 ? .12 : -.12)), kind: 'nitro', plate: [1.2, 1.2], bare: true, show: [.5, .36, .56, .42][(i * 3 + row) % 4] }); }
-  for (let row = 0; row < RED.length; row++) for (const x of [-5.35, 5.35]) charges.push({ p: at(x, PALLET.first + row * PALLET.along), kind: 'nitro', plate: [1.3, PALLET.wide], bare: true, show: row % 2 ? .5 : .36 });
-  return { charges, rules: GREEN, plan: { beds, crates, route: [[0, -1.5], ...crates.map((c): [number, number] => [c.x, c.v]), [1.6, 38]] } };
+  const half = PALLET.wide / 2;
+  for (let row = 0; row <= RED.length; row++) { const from = row ? RED_ROWS[row - 1] + half : .8, to = row < RED.length ? RED_ROWS[row] - half : RED_LONG - .8, mid = (from + to) / 2, two = to - from > 2.1 ? [-.45, .45] : [-.12, .12]; charges.push({ p: at(0, mid), kind: 'nitro', plate: [FOOT_OF_BANK * 2, round(to - from)], bare: true, drawn: false }); for (let i = 0; i < 5; i++) charges.push({ p: at((i - 2) * 2.3 + (row % 2 ? .6 : -.5), mid + two[i % 2]), kind: 'nitro', plate: [1.2, 1.2], bare: true, show: [.5, .36, .56, .42][(i * 3 + row) % 4] }); }
+  for (const [row, v] of RED_ROWS.entries()) for (const x of [-5.35, 5.35]) charges.push({ p: at(x, v), kind: 'nitro', plate: [1.3, PALLET.wide], bare: true, show: row % 2 ? .5 : .36 });
+  return { charges, rules: GREEN, plan: { beds, crates, route: [[0, -1.5], ...crates.map((c): [number, number] => [c.x, c.v]), [1.6, RED_LONG + 1.4]] } };
 }, { soft: SOFT });
 
 // ---- 15. BY LIGHTNING: stumps again, three to a row, and one of the three is sound. The paper is whole. Its lamp is broken.
-field('By lightning', 'dark', 38, 31, 4 * CLIMB, at => ({ rules: GREEN, ...stones(at, 31,
-  [[3.3, 3.3], [.2, 7.2], [-3.2, 11], [-3.4, 15.4], [-.2, 19.3], [3.3, 23.1], [.1, 27.1]],
-  [[-.2, 3.5], [-3.5, 3.2], [3.6, 7.5], [-3.3, 7], [.3, 11.4], [3.5, 11.2], [.2, 15.2], [3.6, 15.6], [3.4, 19.5], [-3.6, 19.1], [0, 23.3], [-3.5, 23.2], [3.5, 27.2], [-3.4, 27]]) }), { soft: SOFT });
+field('By lightning', 'dark', 38, 37, 4 * CLIMB, at => ({ rules: GREEN, ...stones(at, 37,
+  [[3.3, 4.6], [.2, 9.1], [-3.2, 13.6], [-3.4, 18.4], [-.2, 23], [3.3, 27.5], [.1, 32.1]],
+  [[-.2, 4.8], [-3.5, 4.5], [3.6, 9.4], [-3.3, 8.9], [.3, 14], [3.5, 13.8], [.2, 18.2], [3.6, 18.6], [3.4, 23.2], [-3.6, 22.8], [0, 27.7], [-3.5, 27.6], [3.5, 32.2], [-3.4, 32]]) }), { soft: SOFT });
 
 // ---- 16. THE LONG LINE: the road ends, and two pipes go on over the green, side by side, winding between the trees. Where the one is
 // broken the other is whole, and on the only straight piece a green box stands on the line. Then that breaks off as well. But as he
@@ -360,10 +367,10 @@ field('Put out the light', 'lids', 38, 12 * LIDS.deep + LIDS.logs, 6 * CLIMB, at
 
 // ---- 18. THE DOORS: on the board, downhill in bends, and the road goes up behind him. Three times a wall stands right across with a door to
 // each of its four lanes, all shut with planks, and over them the paper says which: read at a ride. Behind the others it is green.
-export const DOORS = { lanes: [-3.94, -1.31, 1.31, 3.94], runUp: 36, pier: .42, deep: 1.2, high: 3.6 } as const;
-const WALLS = [{ v: 40, right: 1 }, { v: 80, right: 3 }, { v: 114, right: 2 }];
-field('The doors', 'doors', 72, 120, 7 * CLIMB, at => ({
-  charges: WALLS.flatMap(({ v, right }) => DOORS.lanes.flatMap((x, lane): ChargeData[] => lane === right ? [] : [{ p: at(x, v + 1.5), kind: 'nitro', plate: [2.5, 2.4], bare: true, show: .5 }])),
+export const DOORS = { lanes: [-4.5, -1.5, 1.5, 4.5], wide: 3, half: 6.3, runUp: 36, pier: .42, deep: 1.2, high: 3.6 } as const;
+const WALLS = [{ v: 40, right: 1 }, { v: 80, right: 3 }, { v: 118, right: 2 }];
+field('The doors', 'doors', 72, 124, 7 * CLIMB, at => ({
+  charges: WALLS.flatMap(({ v, right }) => DOORS.lanes.flatMap((x, lane): ChargeData[] => lane === right ? [] : [{ p: at(x, v + 1.5), kind: 'nitro', plate: [2.9, 2.4], bare: true, show: .5 }])),
   rules: { ...GREEN, blast: 1.6 }, plan: { walls: WALLS } }), { soft: false, open: true });
 
 // ---- 19. THE JUMP: the road breaks off. Its last slab is tilted up, and behind it there is a hole full of green, twenty-one metres
@@ -382,7 +389,7 @@ export const LAST = FIELDS[FIELDS.length - 1].to, MOUTH = LAST + 84, GATE = MOUT
  * whole in the picture until he is a step or two from it, so it stands where the ground it explains ends for him; the next one
  * takes over there. */
 export const HANGS: readonly (readonly (readonly [sheet: number, v: number])[])[] = [[[0, 5.5]], [[1, 7], [2, 20]], [[3, 4.5]], [[4, 7], [5, 20]], [[6, 7], [7, 19.5], [15, 31.5]], [[8, 5]], [[9, 5.5]], [[10, 7], [11, 20]], [[12, 3.5]], [[13, 5.5]],
-  [[17, 8.5], [18, 26]], [[19, 9], [20, 23]], [[21, 8], [22, 25]], [[23, 6]], [[24, 9.5], [25, 22]], [[26, 9], [27, 40]], [[28, 6]], [[29, -26], [30, 40], [31, 80], [32, 114]], [[33, 8]]];
+  [[17, 8.5], [18, 26]], [[19, 10.5], [20, 33]], [[21, 8], [22, 25]], [[23, 7]], [[24, 10.5], [25, 28.5]], [[26, 9], [27, 40]], [[28, 6]], [[29, -26], [30, 40], [31, 80], [32, 118]], [[33, 24]]];
 
 /** The whole of the road's middle, from where he starts to the gate. */
 const ROAD: readonly Knot[] = [[4, 0], [40, MIDDLE[0]],

@@ -54,6 +54,11 @@ const STRETCH = 32;
 /** A clue's lamp comes on when he is so near to it, and hands over to the next as he passes. The last of a field is turned low when
  * he has left it behind, for by then it stands large beside the lens; it can still be read until it is out of the picture. */
 const LIT_FROM = 30, HANDS_OVER = -.5, LEFT_BEHIND = 1, OUT_OF_SIGHT = 9, LOW = .3;
+/** What hangs right across the road is read at a ride: it is lit from further off. */
+const LIT_FROM_AFAR = 46;
+/** A sheet whose lamp is broken shows what is on it in a stroke of lightning, and holds that for so long (seconds), and so long it takes to
+ * be black again: the light itself is gone too soon to read by. */
+const GLIMPSE = { from: .4, hold: .4, fade: 1.15 } as const;
 /** The ink goes on before the paper can be seen at all: from here on it hangs in the dark as paper, not as a blank. But a sheet
  * takes as long as a picture to draw, so all that hang in the next field are inked before he is on mined ground, one at a time. */
 const INKED_FROM = 64, INKED_AHEAD = 150, INKED_EVERY = .16;
@@ -66,10 +71,10 @@ const HELP_AFTER = 2;
 
 /** The one clue he needs where he is, `s` metres down the course, of all that hang there, and how brightly it is lit; there is
  * never a second one. */
-export function clueAt<T extends { field: number; s: number }>(sheets: readonly T[], s: number): readonly [T, number] | null {
+export function clueAt<T extends { field: number; s: number; far?: number }>(sheets: readonly T[], s: number): readonly [T, number] | null {
   const notice = sheets.find(sheet => sheet.field === 0 && s < sheet.s + HANDS_OVER && s > sheet.s - LIT_FROM); if (notice) return [notice, 1];
   const field = FIELDS.find(f => s < f.to + .5), own = field ? sheets.filter(sheet => sheet.field === field.id).sort((a, b) => a.s - b.s) : [], one = own.find(sheet => s < sheet.s + HANDS_OVER) ?? own[own.length - 1];
-  if (one && s > one.s - LIT_FROM && s < one.s + LEFT_BEHIND) return [one, 1];
+  if (one && s > one.s - (one.far ?? LIT_FROM) && s < one.s + LEFT_BEHIND) return [one, 1];
   const past = sheets.find(sheet => s >= sheet.s + HANDS_OVER && s < sheet.s + OUT_OF_SIGHT); // (nothing new to read yet: the one beside him, turned low)
   return past ? [past, LOW] : null;
 }
@@ -98,7 +103,7 @@ function softSpot(own: { dispose(): void }[]): THREE.DataTexture {
 /** A box of the game: where it is, and whether it is there. */
 interface Box { alive: boolean; pending?: boolean; box: THREE.Box3 }
 interface Batch { model: GroveModel; places: THREE.Matrix4[]; shades: number[]; name: string }
-interface Sheet { index: number; field: number; s: number; group: THREE.Group; cloth: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lampAt: THREE.Vector3; on: number; painted: boolean }
+interface Sheet { index: number; field: number; s: number; /** Its own reach, if it is seen from further off than others; and whether its lamp is broken. */ far?: number; dark: boolean; group: THREE.Group; cloth: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lampAt: THREE.Vector3; on: number; painted: boolean }
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color(), _m = new THREE.Matrix4();
 const GONE = new THREE.Matrix4().makeScale(0, 0, 0), MARKS = 14;
 
@@ -255,7 +260,7 @@ export class GroveKit {
     group.position.set(...c.p); group.rotation.set(-THREE.MathUtils.degToRad(c.amp ?? 0), THREE.MathUtils.degToRad(c.yaw ?? 0), 0, 'YXZ'); group.updateMatrixWorld(true); group.name = `${GROVE_LABELS.grovesheet} ${index}`;
     // (one that hangs by another field than its own, or in another course, is lit for whoever comes near)
     const own = FIELDS[SHEETS[index].field - 1], s = -c.p[2], field = own && s > own.from - 12 && s < own.to + 2 ? own.id : 0;
-    this.sheets.push({ index, field, s, group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, painted: false });
+    this.sheets.push({ index, field, s, ...(SHEETS[index].size[0] > 8 ? { far: LIT_FROM_AFAR } : {}), dark: SHEETS[index].kind === 'dark', group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, painted: false });
     return group;
   }
   /** The ink goes on when he comes near: a run without a picture needs no canvas. */
@@ -270,8 +275,11 @@ export class GroveKit {
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8; texture.name = `Clue ${sheet.index}`;
     sheet.cloth.material.map = texture; this.own.push(texture);
   }
+  /** How much of a page without a lamp is to be seen: all of it in a stroke and a little after, then less and less. */
+  private glimpse = 0; private held = 0;
   private readSheets(time: number, camera: THREE.Camera, at: THREE.Vector3, falls: number, inspect: boolean, flash = 0): void {
     const s = -at.z, [now, much] = clueAt(this.sheets, s) ?? [null, 0], dt = THREE.MathUtils.clamp(time - this.then, 0, .1); this.then = time;
+    if (flash > GLIMPSE.from) { this.held = GLIMPSE.hold; this.glimpse = 1; } else if ((this.held -= dt) <= 0) this.glimpse = Math.max(0, this.glimpse - dt / GLIMPSE.fade);
     let shown: Sheet | null = null;
     if (time > this.inked + INKED_EVERY || time < this.inked) {
       const next = FIELDS.some(f => s > f.from - 2 && s < f.to) ? undefined : this.sheets.find(sheet => !sheet.painted && sheet.s > s - OUT_OF_SIGHT && sheet.s < s + INKED_AHEAD);
@@ -284,12 +292,14 @@ export class GroveKit {
       // (one that he has passed is out of his way; and one that stands large in the picture is not as bright as from afar)
       const close = 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(sheet.group.position), 11, 20);
       sheet.cloth.material.opacity = 1 - THREE.MathUtils.smoothstep(s - sheet.s, 1.2, 4.6) * (1 - Math.min(1, sheet.on * 4)); // (and is gone before it stands as a black sheet before half the picture)
-      sheet.cloth.material.color.set(PAPER).multiplyScalar(Math.max(.26 * flash * (1 - .5 * close), (s > sheet.s ? .005 : .012) + .988 * smooth(sheet.on) * (1 - .6 * close))); // (lightning shows the others as well, pale, or they would stand as black boards before the lit air)
-      sheet.lamp.material.color.setScalar(.03 + .97 * smooth(sheet.on));
+      sheet.cloth.material.color.set(PAPER).multiplyScalar(Math.max(.26 * flash * (1 - .5 * close), (s > sheet.s ? .005 : .012) + .988 * (sheet.dark && !inspect ? sheet === now ? smooth(this.glimpse) : 0 : smooth(sheet.on)) * (1 - .6 * close))); // (lightning shows the others as well, pale, or they would stand as black boards before the lit air)
+      sheet.lamp.material.color.setScalar(.03 + (sheet.dark ? 0 : .97 * smooth(sheet.on)));
+      // (what hangs over the road is out of his way as soon as he is through below it: it would stand between the lens and the next one)
+      if (sheet.far) sheet.group.visible = inspect || s < sheet.s + 4.6;
       if (sheet === now) shown = sheet;
     }
     const lamp = shown ?? this.sheets.find(sheet => sheet.on > 0);
-    this.light.moving(1, lamp?.lampAt ?? _p.set(0, -99, 0), lamp && !inspect ? 5.5 * lamp.on : 0, '#ffcf8a', 13);
+    this.light.moving(1, lamp?.lampAt ?? _p.set(0, -99, 0), lamp && !inspect ? 5.5 * (lamp.dark ? .9 * this.glimpse : lamp.on) : 0, lamp?.dark ? '#dfe9ff' : '#ffcf8a', 13);
     this.flies ??= this.halos(MARKS + 1);
     const flies = this.flies, put = (i: number, spot: readonly [number, number] | null, size: number, colour: THREE.Color): void => {
       if (!spot || !shown) { flies.setMatrixAt(i, GONE); return; }
