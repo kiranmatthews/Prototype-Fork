@@ -757,8 +757,15 @@ export class TitanEncounter implements BossEncounter {
         (carry ? 4.7 : grab ? 7.6 : toss ? 3.6 : 9.9)*cross;
       const tilt = carry ? 26.35 : grab ? 21.4+10.6*cross :
         toss ? .83+11.46*cross : -6.84+16.32*cross;
+      // A narrow frame backs the lens away to fit the swing. Carry
+      // the orbit out with it to preserve the angle over the wrist.
+      // On the high grabs come a little closer and higher so Bone Man
+      // reads against the chest, clear of the open hand.
+      const high = carry ? 18.12 : 18.8;
+      const width = 28.2-(grab ? 14.1 : 11.05)*portrait;
+      const back = Math.max(0,width/(aperture*high)-1);
       return push(k,focus.x+side*(4.5-5.35*pan),y,grab ? -5.39 : -2.21,
-        carry ? 18.12 : 18.8,28.2-11.05*portrait,28.1-1.29*cross,side*slide,tilt);
+        high,width,28.1-1.29*cross,side*slide*(1+back),tilt*(1+back*(grab ? 1.32 : 1)));
     }
     if (m.kind === 'tear' || m.kind === 'shift') {
       // Approach the hand closing on the lip, dip below it for the
