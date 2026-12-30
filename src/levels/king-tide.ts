@@ -31,8 +31,9 @@ export const KING = {
   /** The sea: at its lowest, over the sand, and as high as it gets. The stools' tops are `stool.out` above it once they float. */
   sea: { low: -.8, flood: 1.8, race: 3 },
   /** The rock at the far end: its middle, its radius, its top, and how deep a ledge it leaves in front of the throne. (From the front of the moored log to
-   * its edge it is 17.2 m, and a jump, a second one and a glide come to 16.2: the race is crossed, and not flown over. From row to row, and on to the rock, a
-   * tap from the middle of a stool gets there or as good as; the long one, 3 m from rim to rim, is the first, off the only log that stands still.) */
+   * its edge it is 17.2 m, and a jump, a second one and a glide come to 16.2: whoever is good at it catches the lip of it with his hands and has saved himself the first
+   * crossing. Not the two after it: there is foam on the rock then until he has had to leave that log. From row to row, and on to the rock, a tap from the middle of a
+   * stool gets there or as good as; the long one, 3 m from rim to rim, is the first, off the only log that stands still.) */
   rock: { x: 0, z: -16.4, r: 4.6, top: 4.8, ledge: 2.4 },
   /** The three logs he sits on. */
   throne: { r: 2.2, tall: 1.6, count: 3 },

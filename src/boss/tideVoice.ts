@@ -200,7 +200,7 @@ export class TideVoice {
       case 'giveUp': this.speak('sulk', cue.sulk()); break;
       case 'sit': this.speak('oof', cue.oof(2)); this.say('seat', cue.seat()); break;
       // (home at last, and everybody is to know; but a coconut is as good as in his hand)
-      case 'throne': if (this.did === 'sitBoom') this.speak('horn', cue.horn(.5)); else if (this.did === 'thud') this.speak('sulk', cue.sulk()); else this.speak('smug', cue.smug(), .8, .25); break;
+      case 'throne': if (this.did === 'sitBoom') this.speak('horn', cue.horn(.3)); else if (this.did === 'thud') this.speak('sulk', cue.sulk()); else this.speak('smug', cue.smug(), .8, .25); break;
       case 'peek': this.speak('hm', cue.hm(king.side)); break;
       case 'dropped': this.speak('dropped', cue.dropped(s)); break;
       case 'thud': if (king.count < 2) this.speak('hm', cue.hm(1), 1, hurt ? .95 : .45); else if (!hurt) this.speak('oof', cue.oof(king.count)); break;

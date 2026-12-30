@@ -28,10 +28,10 @@ His crown is nine pieces of beach junk, and one flies off with every hit, so his
 - **His staff** glows orange. It is drawn back on the side he carries it on and sets out away from the rider, who sees it come all the way round. When it is to come back, it stops at his side first and hangs there.
 - **Nothing white runs ahead of anything orange.** A white flash is a blow of the rider's.
 - **Whoever is behind him is seen through him**, with the stool that rider stands on.
-- **Bubbles** round a log: it is about to go under, because you have stood on it too long or because its row ends there.
+- **Bubbles** round a log: it is about to go under, because you have stood on it too long, because its row ends there, or because the race has no room for it.
 - **The ring under a thrown rider** lies straight below him at the height of what he should land on, and turns cyan over it. From above, height reads as distance, and without the ring people miss.
 - Nothing hurts that is not marked. A blow is settled by where the rider is as it lands.
-- Whoever is thrown gets the whole throw: a tap of Jump in the moment of it does not spoil it. It takes him to what is open, if he makes for that, and otherwise to a stool: the stick chooses which.
+- Whoever is thrown gets the whole throw: a tap of Jump in the moment of it does not spoil it. It takes him to what is open, if he makes for that, and otherwise to a stool: the stick chooses which. It may choose late, or let go again: whoever is thrown in the middle of a chain comes down on the next stool if there is still time to reach it, or else on his own, and never between the two.
 
 A death goes back to the start of the round, with the minions already beaten left out, and the logs already knocked out from under his throne stay out. `K` and `L` step through the four starts.
 

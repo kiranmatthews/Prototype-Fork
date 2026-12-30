@@ -41,6 +41,8 @@ const SLAM = { warn: [1.6, 1.45], open: [3.3, 2.9], more: .4, most: 1.2 } as con
 const SWEEP = { warn: 1.1, on: 1.2 };
 /** Both hands on his belly: how long they are up, over sand and over water (s). */
 const BOOM = { sand: 1.1, swell: 1 };
+/** The grom that has seen the rider is off him this long before he sits up (s). And where his toe finds the staff: so far to his right, and in front of him (m). */
+const STIRS = .65, TOE = [1.3, 1.15] as const;
 /** One slap, one leap: how far apart the slaps are, and how long it takes his hand to get there for the first of them (s). How long he is down, and up, and out of breath at the end of
  * it (s): for the third hit, and then for the fourth, the fifth and the sixth. And for every leap of a chain but the first: how long he lies there before he is down on his haunches again; and how
  * long it is before the next is marked, for until then the stools next door still have to throw. */
@@ -146,8 +148,9 @@ export class TideEncounter extends TideStage {
     const comes = (): boolean => Math.hypot(rider.at.x - start.x, rider.at.z - start.z) > 2.6;
     this.tasks.push(this.later(.9, this.over(2, t => { lens.opening = t; })));
     groms.perch(_v.copy(k.at).setY(1.7));
-    k.play('heap'); for (let t = 0; t < k.span && !comes(); t += this.dt) yield;
-    groms.scatter(); k.turns = true; this.faces(); k.play('wake'); yield* this.wait(k.span);
+    k.play('heap'); for (let t = 0; t < k.span - STIRS && !comes(); t += this.dt) yield;
+    // (the grom has seen him first, and is off; and has got clear of his head by the time that comes up)
+    groms.scatter(); yield* this.wait(STIRS); k.turns = true; this.faces(); k.play('wake'); yield* this.wait(k.span);
     k.play('sitUp', .5); yield* this.wait(.5);
     k.play('sitBoom', undefined, { count: 1 }); this.tell('boom', k.at); this.jolt(.5);
     this.water.ring('sand', k.at.x, k.at.z, 1.4, Math.max(2.4, Math.hypot(rider.at.x - k.at.x, rider.at.z - k.at.z) - 1));
@@ -182,7 +185,7 @@ export class TideEncounter extends TideStage {
     // The staff is in to stay. He leaves it there and lets his groms have their turn. (Nothing of him is open, and so he does nothing that would look like it: no more tugging.) Then he goes back to it.
     const stuck = k.target.clone(); this.summons('groms 2', [['grom', .3], ['lesson', 1]]); yield* this.reels(); yield* this.outlasts('groms 2', 10);
     this.beat = 'toe'; k.facing.copy(stuck); for (let t = 0; t < 1 && k.off(stuck) > .12; t += this.dt) yield;
-    k.turns = false; k.play('giveUp', undefined, { target: stuck }); k.staff = 'left'; yield* this.wait(AT.toe); this.tell('toe', k.at, .7); yield* this.wait(k.span - AT.toe); k.turns = true;
+    k.turns = false; k.play('giveUp', undefined, { target: stuck }); k.staff = 'left'; yield* this.wait(AT.toe); this.tell('toe', _v.set(k.at.x - Math.cos(k.yaw) * TOE[0] + Math.sin(k.yaw) * TOE[1], k.at.y, k.at.z + Math.sin(k.yaw) * TOE[0] + Math.cos(k.yaw) * TOE[1]), .7); yield* this.wait(k.span - AT.toe); k.turns = true;
     for (let miss = 0; this.health > HEALTH[1]; miss++) {
       this.beat = 'leap 3'; yield* this.offSand();
       const free = this.once('leap 3');
@@ -234,12 +237,14 @@ export class TideEncounter extends TideStage {
     this.fallsOn(stool); this.groms.crush(stool.id); stool.drive(KING.stool.out - .06, 15); this.lands(stool, THROW.staff);
     this.tell('slam', stool.at); this.jolt(.55); water.ring('splash', stool.at.x, stool.at.z, stool.r);
     if (again) { yield* this.wait(king.span); stool.release(); return; }
-    this.tell('wedge', stool.at); king.staff = 'wedged'; king.staffHead.copy(stool.at); yield* this.wait(king.span);
+    this.tell('wedge', stool.at); king.staff = 'wedged'; king.staffHead.copy(stool.at); this.tasks.push(this.sticks(stool)); yield* this.wait(king.span);
     king.play('wedged', open); king.open = 'belly'; king.openFor = open;
-    for (; king.openFor > 0 && !this.struck; king.openFor -= this.dt) { king.staffHead.copy(stool.at); king.openAt.set(king.at.x + Math.sin(king.yaw) * .9, king.at.y + 2.7, king.at.z + Math.cos(king.yaw) * .9); yield; }
+    for (; king.openFor > 0 && !this.struck; king.openFor -= this.dt) { king.openAt.set(king.at.x + Math.sin(king.yaw) * .9, king.at.y + 2.7, king.at.z + Math.cos(king.yaw) * .9); yield; }
     if (this.struck) { this.struck = false; if (k === 0) this.tasks.push(this.later(AT.cork, this.frees(stool))); return; }
     king.open = 'no'; king.play('freed'); yield* this.wait(AT.out); yield* this.frees(stool); yield* this.wait(king.span - AT.out); king.turns = true; king.play('idle'); this.faces();
   }
+  /** As long as it is stuck in that one, and for the first of the way when the sea takes it, it goes wherever that one goes. */
+  private *sticks(stool: Stool): Script { const { king: k } = this; for (let t = 0; k.staff === 'wedged' || k.staff === 'left' || k.staff === 'gone' && (t += this.dt) < .5;) { k.staffHead.copy(stool.at); yield; } }
   /** Out with it, and the log comes up after it like a cork. */
   private *frees(stool: Stool): Script { this.king.staff = 'hand'; stool.release(); this.tell('squeezePop', stool.at, .7); }
 
@@ -277,7 +282,7 @@ export class TideEncounter extends TideStage {
     for (const [i, [kind, delay]] of who.entries()) {
       if ((room -= kind === 'lesson' ? 2 : 1) < 0) break; // (a lesson takes two)
       const s = at[i % Math.max(1, Math.min(3, at.length))] ?? this.stools.logs[0];
-      if (kind !== 'lesson') groms.send(kind, s.id, delay); else if (this.once('lesson')) this.tasks.push(this.later(delay, this.teaches())); else groms.send('urchin', s.id, delay);
+      if (kind !== 'lesson') groms.send(kind, s.id, delay); else if (!this.past.has('lesson')) this.tasks.push(this.later(delay, this.teaches())); else groms.send('urchin', s.id, delay);
     }
   }
   /** The time it takes to be rid of them, or as long as he waits for that. */
@@ -289,7 +294,11 @@ export class TideEncounter extends TideStage {
   }
   /** Whoever is rid of them, sooner or later, is rid of them for good. */
   private *beaten(name: string): Script { while (this.groms.alive > 0) yield; this.past.add(name); }
-  private *teaches(): Script { const at = this.landings(); this.groms.lesson((at[1] ?? at[0] ?? this.stools.logs[0]).id); }
+  /** (It has been learned once it has been seen: whoever dies before that is shown it again.) */
+  private *teaches(): Script {
+    const at = this.landings(), pupil = this.groms.lesson((at[1] ?? at[0] ?? this.stools.logs[0]).id);
+    while (pupil?.role === 'pupil' && pupil.act !== 'yelp') yield; if (pupil?.act === 'yelp') this.past.add('lesson');
+  }
 
   // ---- he comes down on them himself ---------------------------------------------------------------------------------
 

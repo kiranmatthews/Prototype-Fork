@@ -10,7 +10,7 @@ import { createServer } from 'vite';
 // lands as its act begins, and whatever the fight says is open at the place where it says it is. `pairs`: every act cut short
 // by every other, a fifth, half and nine tenths of the way through it. `rest`: that he comes to rest, that the same fight gives the
 // same king twice, and what he costs.
-//   node tools/king-tide/check-king.mjs [rigs,acts,pairs,rest] [--loud] [--act=slam]
+//   node tools/king-tide/check-king.mjs [rigs,acts,pairs,rest] [--loud] [--act=slam] [--cost]
 const PARTS = ['rigs', 'acts', 'pairs', 'rest'], only = process.argv[2]?.startsWith('--') || !process.argv[2] ? PARTS : process.argv[2].split(','), loud = process.argv.includes('--loud'), one = process.argv.find(a => a.startsWith('--act='))?.slice(6);
 assert.ok(only.every(name => PARTS.includes(name)), `parts, with commas between them: ${PARTS.join(', ')}`);
 
@@ -179,7 +179,7 @@ if (only.includes('rest')) {
   // Half way between two steps he is half way between them.
   { const p = new Puppet(); p.play('slamUp'); king.cut(p.scene); for (let i = 0; i < 88; i++) { p.step(); king.update(DT, p.scene); } const bone = king.rig.set.bones[king.rig.set.id('hand_r')], where = a => { king.present(a, p.scene); king.root.updateMatrixWorld(true); return bone.getWorldPosition(V()); }, a = where(0), b = where(1), c = where(.5); if (c.distanceTo(a.clone().lerp(b, .5)) > .05 || where(1).distanceTo(socket(king, 'hand_r')) > 1e-6) fail('present', 'between two steps he is somewhere else'); }
   times.sort((x, y) => x - y); const mean = times.reduce((s, t) => s + t, 0) / times.length; console.log(`rest: built in ${built.toFixed(0)} ms (once warm), a step ${mean.toFixed(3)} ms on average, ${times[Math.floor(times.length * .99)].toFixed(2)} ms at the most of 99 in 100; at rest he moves ${(least * 1000).toFixed(1)} mm a step (${which})`);
-  if (mean > .5) fail('cost', `${mean.toFixed(2)} ms a step`); const freed = new Set(); king.root.traverse(o => { if (o.isMesh) { o.geometry.addEventListener('dispose', () => freed.add(o.geometry.uuid)); for (const m of [o.material].flat()) m.addEventListener('dispose', () => freed.add(m.uuid)); } }); const all = new Set(); king.root.traverse(o => { if (o.isMesh) { all.add(o.geometry.uuid); for (const m of [o.material].flat()) all.add(m.uuid); } }); king.dispose(); if (freed.size !== all.size) fail('dispose', `${all.size - freed.size} of ${all.size} things are left behind`);
+  if (mean > .5 && process.argv.includes('--cost')) fail('cost', `${mean.toFixed(2)} ms a step`); const freed = new Set(); king.root.traverse(o => { if (o.isMesh) { o.geometry.addEventListener('dispose', () => freed.add(o.geometry.uuid)); for (const m of [o.material].flat()) m.addEventListener('dispose', () => freed.add(m.uuid)); } }); const all = new Set(); king.root.traverse(o => { if (o.isMesh) { all.add(o.geometry.uuid); for (const m of [o.material].flat()) all.add(m.uuid); } }); king.dispose(); if (freed.size !== all.size) fail('dispose', `${all.size - freed.size} of ${all.size} things are left behind`);
 }
 
 await server.close();

@@ -38,7 +38,7 @@ export function lies(a: Stage): void {
   if (k.staff !== 'gone') { a.adrift = 0; return; } if (a.adrift >= AWAY) return;
   // (the log it is stuck in comes up and throws it off; and out it goes between two of the others, for they stand in a ring)
   const t = a.adrift += a.dt, out = Math.round(Math.atan2(staff.at.x, staff.at.z) / (Math.PI / 3)) * Math.PI / 3, far = 3.3 * settle(0, .5, t, 2) + 2.4 * t;
-  staff.at.x += Math.sin(out) * far; staff.at.z += Math.cos(out) * far; staff.at.y = lerp(staff.at.y, sea + 1.8 * hump(0, .6, t) + .05 * Math.sin(t * 2.3), ease(0, .3, t)) - .5 * Math.max(0, t - AWAY + 2) ** 2; staff.yaw += .3 * t; staff.pitch = lerp(staff.pitch, .05 * Math.sin(t * 1.9), ease(0, .3, t));
+  staff.at.x += Math.sin(out) * far; staff.at.z += Math.cos(out) * far; staff.at.y = lerp(staff.at.y + .9 * hump(0, .5, t), sea + .05 * Math.sin(t * 2.3), ease(.2, .5, t)) - .5 * Math.max(0, t - AWAY + 2) ** 2; staff.yaw += .3 * t; staff.pitch = lerp(staff.pitch, .05 * Math.sin(t * 1.9), ease(0, .3, t));
 }
 /** After so long it is out of sight (s). */
 export const AWAY = 9;
