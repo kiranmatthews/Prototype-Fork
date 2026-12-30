@@ -182,6 +182,8 @@ export class ChargeArt {
         return _m.compose(_p.set(aside, y, 0), _q.setFromEuler(_e.set(tilt, turn, lean, 'YXZ')), _s.set(sx, sy, sz)).premultiply(_g.makeRotationFromEuler(_e.set(rx * Math.PI / 180, 0, rz * Math.PI / 180, 'YXZ')).setPosition(charge.pos));
       };
       const live = (slot: Slot): void => { own.live.push(slot); }, loose = (slot: Slot): void => { own.live.push(slot); own.loose.push(slot); };
+      // A fully exposed bundle can stand on another. Neither a heap of earth nor a crater belongs in midair.
+      const exposed = nitro && data.bare && show === 1;
       // What lies over it.
       if (data.cover) {
         const v = charge.index * 7 % 3, broken = show > 0 && !nitro, square = data.cover === 'slab' || data.cover === 'hatch' || data.cover === 'pallet';
@@ -189,17 +191,17 @@ export class ChargeArt {
         ask(`cover ${data.cover} ${wide} ${long} ${v} ${broken}`, () => coverGeometry(data.cover!, wide, long, v, broken), this.lit, false, lies, loose);
         if (charge.rotten) ask(`cover ${data.cover} ${wide} ${long} ${v} true`, () => coverGeometry(data.cover!, wide, long, v, true), this.lit, false, lies, slot => { own.stub = slot; });
       } else if (data.plate && !nitro) { if (!data.bare) ask(`bed${charge.index % 3}`, () => bedGeometry(3 + charge.index % 3 * 7), this.lit, false, at(0, dice.next() < .5 ? 0 : Math.PI, data.plate![0], 1, data.plate![1]), live); }
-      else ask(`heap${charge.index % 3}${show >= .3 ? 'a' : 'b'}`, () => heapGeometry(5 + charge.index % 3 * 11, show >= .3 ? .2 : .34), this.lit, false, at(0, dice.next() * 6.28), live);
+      else if (!exposed) ask(`heap${charge.index % 3}${show >= .3 ? 'a' : 'b'}`, () => heapGeometry(5 + charge.index % 3 * 11, show >= .3 ? .2 : .34), this.lit, false, at(0, dice.next() * 6.28), live);
       // What shows of the bundle itself.
       if (!dud && show >= .3) ask(kind, () => bundleGeometry(nitro), this.lit, true, at(-(1 - show) * TALL, dice.next() * 6.28, 1, 1, 1, dice.range(-.13, .13), dice.range(-.13, .13)), loose);
       else if (!dud && show > 0) ask(`${kind} tips`, () => tipsGeometry(nitro), this.lit, true, at(earth ? .16 : data.cover ? .04 : .02, dice.next() * 6.28, 1, clamp(show / .2, .75, 1.3), 1), loose);
       else if (!dud && earth && !nitro) ask('tnt end', fuseEnd, this.lit, false, at(.27, dice.next() * 6.28), loose);
       // (one that a lamp may drown shines out from under its cover on all sides, and not up through it: in the dark that is a line of light round it)
       if (nitro && !data.veil) {
-        ask('cracks', cracksGeometry, this.glow, false, at(.03, dice.next() * 6.28, 1.15, 1, 1.15), slot => { own.cracks = slot; });
+        if (!exposed) ask('cracks', cracksGeometry, this.glow, false, at(.03, dice.next() * 6.28, 1.15, 1, 1.15), slot => { own.cracks = slot; });
         ask('halo', () => new THREE.PlaneGeometry(2, 2), this.halo, false, at(Math.max(.3, show * TALL * .8), 0, .95, .95, .95), slot => { own.halo = slot; });
       }
-      if (dud) continue;
+      if (dud || exposed) continue;
       // Its light when it is lit: from under the cover, through the split ground, or up through water.
       if (data.cover || data.plate && !data.bare) { const round = data.cover === 'tray' || data.cover === 'leaves', k = data.cover === 'leaves' ? .84 : 1; ask(`spill ${wide} ${long} ${round} ${k}`, () => spillGeometry(wide * k, long * k, round), this.glow, false, at(.04), slot => { own.spill = slot; }); }
       else ask('pool', poolGeometry, this.glow, false, at(.07, 0, data.plate ? wide * .72 : 1.9, 1, data.plate ? long * .72 : 1.9), slot => { own.spill = slot; });

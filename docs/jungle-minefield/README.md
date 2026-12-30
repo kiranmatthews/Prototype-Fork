@@ -57,17 +57,17 @@ The earth is too soft for wheels as far as the bridge, so the board does not hel
 | 758 | 10. Last dash. | The ramp. |
 | 801 | A camp with a sky: a range of mountains with a volcano, black before its own smoke. | The bridge. |
 | 827 | The way down, on the board. Buried charges go up on either hand. | The far embankment. |
-| 931 | Two pipes with nothing under them, to try hopping from one to the other. | The yard of a quarry: a derrick, its light railway. |
+| 931 | Practise on the two pipes over bare ground. Jump towards the other pipe, release Grind and press it again in the air to catch the next pipe. | The quarry yard, its derrick and light railway. |
 | 993 | 11. The right rail. Ten pipes in five lanes over TNT, six of them wired. The paper has the way: three hops from pipe to pipe. | Pipes for water, out of the pit. |
 | 1089 | 12. Stepping stones. Stumps in Nitro, a natural hop apart. The rotten ones break. | The flooded pit. |
 | 1179 | 13. The torn page. Hatches over TNT, and a third of the plan is burnt away: what is left of it is enough. | The magazine. |
 | 1269 | 14. Red is right. Pallets in Nitro; those with a red box on them bear him, the others are wired. Bounce from box to box, or step round them. | A pond, lilies on it. |
-| 1361 | 15. By lightning. Stumps again, and the lamp over the paper is dead. It can be read in every stroke, one every four seconds. | A burnt wood. |
+| 1361 | 15. By lightning. A flash reveals the route across the stumps every 4.2 seconds. Between flashes the firefly still shows where he stands. | A burnt wood. |
 | 1450 | 16. The long line. Two winding pipes, eighty metres of green under them. Lightning fells a dead giant, and that is the last of his way. | A wood in the water. |
 | 1578 | 17. Put out the light. Lids, all alike; under the wrong ones it is green. Two big lamps drown that. As he passes under one it goes out. | The ground before the store. |
-| 1667 | 18. The doors. On the board, with the road going up behind him: three walls with four doors each, and over each wall which one is open. | A gorge of basalt. |
+| 1667 | 18. The doors. Ride through the door under the ring on each of three walls. Nitro stands two bundles high behind the others. The blast chasing him leaves three pairs of boxes to collect along the edges. | A gorge of basalt. |
 | 1827 | 19. The jump. A tilted slab and twenty-one metres of nothing, Nitro at the bottom of it. He has the speed. | The ravine. |
-| 1892 | The last of the road, the last charges on either hand, and the mountain. | Round its foot. |
+| 1892 | The last charges go off on either hand. Spin the green switch just inside the tunnel on the right to clear the Nitro crate left on the long line. The way to the gate stays open either way. | Round the foot of the mountain. |
 | 1996 | The gate. | Some steps inside the tunnel. |
 
 A checkpoint stands a few metres before each field, out of reach of everything, and another at the near end of each of the long camps.
@@ -94,7 +94,7 @@ The ten fields of No-Man's Grove, as this level was called until its first rebui
 
 ## Light
 
-No-Man's Grove averaged 19 to 24 of 255, half of the picture under 16. This version is darker still: over 43 places the picture averages 15, with 75% of it under 16. The fields lie at 12 to 27, the camps at 8 to 15, and where he rides it is darker still. What may be bright is small and means something: a clue, a fire, the green.
+No-Man's Grove averaged 19 to 24 out of 255, with half the picture under 16. Across 44 views of Nightmare Grove at MAX/native, the average between flashes is 15, with about three quarters of the picture under 16. The darkest approach is the ride to the doors at 6. Even there the ring and crosses stand out. A flash brings the average of each view up to between 27 and 54, enough to see the cliffs and the trees beyond the road.
 
 `src/nightmareGrove/lamplight.ts` works out the light of all that burns once, into a field over the course, and every material of the level reads it. So a torch forty metres ahead lights the leaves about it as well as the nearest one does. Behind him the night closes again (three paces back everything is a third as light): the foot of the picture stays black, and what is lit is what he is coming to. `groveshine` pieces are light without a lamp: they even out what falls on a field, so that a cover in one corner is as light as in another. The air ends the view at about sixty metres; at the bridge and at the ravine it opens (`light` in the level's data). There is no sun to throw a shadow, so a soft dark spot lies under everything that stands on the ground, or it would seem to hang over it.
 

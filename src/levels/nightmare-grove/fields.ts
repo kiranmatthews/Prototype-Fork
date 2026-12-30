@@ -272,11 +272,21 @@ field('The right rail', 'rails', 26 + 104 + YARD + 32, 46, 0, at => {
   return { charges, rules: { ...BEDS, blast: 1.4, land: 1, stride: 8.5 }, plan: { rails, route: PIPES.flatMap(({ from, to, right }): [number, number][] => [[right, Math.max(0, from + 1.6)], [right, Math.min(46, to - 2.6)]]) } };
 }, { soft: false });
 
-/** Green from bank to bank, `half` metres to either side: beds that are not drawn, so that no step into it is a lucky one, and bundles
- * that are, thick enough to be read as a sea of it, with room round whatever stands in it. */
-function bog(at: (x: number, v: number) => [number, number, number], from: number, to: number, free: (x: number, v: number) => boolean, half = FOOT_OF_BANK): ChargeData[] {
-  const charges: ChargeData[] = [], rows = Math.round((to - from) / 3), deep = (to - from) / rows, wide = Math.ceil(half * 2 / 14);
-  for (let row = 0; row < rows; row++) for (let i = 0; i < wide; i++) charges.push({ p: at((i - (wide - 1) / 2) * half * 2 / wide, from + (row + .5) * deep), kind: 'nitro', plate: [round(half * 2 / wide), round(deep)], bare: true, drawn: false });
+/** The beds underneath the green. Each is straight, so on a bend it must reach the bank at both ends of the row. */
+function greenBeds(at: (x: number, v: number) => [number, number, number], from: number, to: number, half = FOOT_OF_BANK): ChargeData[] {
+  const charges: ChargeData[] = [], rows = Math.round((to - from) / 3), deep = (to - from) / rows;
+  for (let row = 0; row < rows; row++) {
+    const v = from + (row + .5) * deep, x = at(0, v)[0];
+    const span = half + Math.max(Math.abs(at(0, v - deep / 2)[0] - x), Math.abs(at(0, v + deep / 2)[0] - x));
+    const count = Math.ceil(span * 2 / 14), width = span * 2 / count;
+    for (let i = 0; i < count; i++) charges.push({ p: at((i - (count - 1) / 2) * width, v), kind: 'nitro', plate: [round(width), round(deep)], bare: true, drawn: false });
+  }
+  return charges;
+}
+
+/** Bundles above the beds, thick enough to be read as a sea of green, with room round whatever stands in it. */
+function bog(at: (x: number, v: number) => [number, number, number], from: number, to: number, free: (x: number, v: number) => boolean, half = FOOT_OF_BANK, bedHalf = half): ChargeData[] {
+  const charges = greenBeds(at, from, to, bedHalf);
   // (a hash of the place, so that a bundle stays where it is when another one is taken away)
   const jog = (a: number, b: number): number => { let n = Math.imul(Math.round(a * 97), 374761393) ^ Math.imul(Math.round(b * 89), 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296 - .5; };
   for (let v = from + 1, row = 0; v < to - .5; v += 2.2, row++) for (let x = -half + .9 + (row % 2) * 1.25; x < half - .3; x += 2.5) {
@@ -313,7 +323,8 @@ const RED = [1, 2, 2, 1, 0, 0, 1, 2] as const;
  * whether straight on or aside. */
 const RED_ROWS = [4.6, 9.3, 15, 19.7, 24.4, 30.1, 34.8, 39.5] as const, RED_LONG = 43.4;
 field('Red is right', 'red', 38, RED_LONG, 3 * CLIMB, at => {
-  const beds: NonNullable<Plan['beds']> = [], crates: NonNullable<Plan['crates']> = [], charges: ChargeData[] = [];
+  // Only the raised wood bears him. The green continues under the pallets, including the seams down either side of each one.
+  const beds: NonNullable<Plan['beds']> = [], crates: NonNullable<Plan['crates']> = [], charges = greenBeds(at, .8, RED_LONG - .8);
   RED.forEach((right, row) => { const v = RED_ROWS[row]; for (const column of [0, 1, 2]) {
     const x = (column - 1) * PALLET.across, good = column === right, plate: [number, number] = [PALLET.wide, PALLET.wide];
     beds.push({ x, v, right: good, cover: 'pallet' }); if (good) crates.push({ x, v, right: true });
@@ -324,7 +335,7 @@ field('Red is right', 'red', 38, RED_LONG, 3 * CLIMB, at => {
   // Between the rows and beside the pallets there is no foot's breadth without it. (What is drawn there answers only for its own middle, the
   // rest is the bed's: a bundle of its own feels a foot three hands off, and he who stands on the edge of good wood is on good wood.)
   const half = PALLET.wide / 2;
-  for (let row = 0; row <= RED.length; row++) { const from = row ? RED_ROWS[row - 1] + half : .8, to = row < RED.length ? RED_ROWS[row] - half : RED_LONG - .8, mid = (from + to) / 2, two = to - from > 2.1 ? [-.45, .45] : [-.12, .12]; charges.push({ p: at(0, mid), kind: 'nitro', plate: [FOOT_OF_BANK * 2, round(to - from)], bare: true, drawn: false }); for (let i = 0; i < 5; i++) charges.push({ p: at((i - 2) * 2.3 + (row % 2 ? .6 : -.5), mid + two[i % 2]), kind: 'nitro', plate: [1.2, 1.2], bare: true, show: [.5, .36, .56, .42][(i * 3 + row) % 4] }); }
+  for (let row = 0; row <= RED.length; row++) { const from = row ? RED_ROWS[row - 1] + half : .8, to = row < RED.length ? RED_ROWS[row] - half : RED_LONG - .8, mid = (from + to) / 2, two = to - from > 2.1 ? [-.45, .45] : [-.12, .12]; for (let i = 0; i < 5; i++) charges.push({ p: at((i - 2) * 2.3 + (row % 2 ? .6 : -.5), mid + two[i % 2]), kind: 'nitro', plate: [1.2, 1.2], bare: true, show: [.5, .36, .56, .42][(i * 3 + row) % 4] }); }
   for (const [row, v] of RED_ROWS.entries()) for (const x of [-5.35, 5.35]) charges.push({ p: at(x, v), kind: 'nitro', plate: [1.3, PALLET.wide], bare: true, show: row % 2 ? .5 : .36 });
   return { charges, rules: GREEN, plan: { beds, crates, route: [[0, -1.5], ...crates.map((c): [number, number] => [c.x, c.v]), [1.6, RED_LONG + 1.4]] } };
 }, { soft: SOFT });
@@ -340,9 +351,11 @@ field('By lightning', 'dark', 38, 37, 4 * CLIMB, at => ({ rules: GREEN, ...stone
 export const LINE = { high: .9, half: 9, over: 44, foot: 80.4, tall: 20, wake: 54, bare: [58, 60.6] } as const;
 const LINES = [{ side: -1.7, from: -2, to: 25 }, { side: 1.7, from: 13, to: 60 }];
 field('The long line', 'line', 40, 79, 5 * CLIMB, at => {
-  const clear = (x: number, v: number): boolean => LINES.every(l => v < l.from || v > l.to || Math.abs(Math.abs(x - l.side)) > .55), charges = bog(at, .9, LINE.bare[0], clear, LINE.half);
+  const bank = LINE.half + .6; // The road reaches .2 m past the bundles and the outer .4 m of a bed is inert.
+  const clear = (x: number, v: number): boolean => LINES.every(l => v < l.from || v > l.to || Math.abs(x - l.side) > .55);
+  const charges = bog(at, .9, LINE.bare[0], clear, LINE.half, bank);
   // What the stroke takes with it hangs together, and one bundle of it feels him coming from afar: that is the stroke.
-  const last = bog(at, LINE.bare[1], 78.4, (x, v) => Math.abs(x - LINES[1].side) > 1.3 && Math.round(x * 3 + v) % 2 === 0, LINE.half).map(c => ({ ...c, patch: 1 }));
+  const last = bog(at, LINE.bare[1], 78.4, (x, v) => Math.abs(x - LINES[1].side) > 1.3 && Math.round(x * 3 + v) % 2 === 0, LINE.half, bank).map(c => ({ ...c, patch: 1 }));
   // (its blast reaches the cord beside it, and that hangs on all the others)
   charges.push(...last, { p: at(4.4, LINE.bare[1] + 1.2), kind: 'nitro', show: .6, wake: LINE.wake }, { p: at(4.4, LINE.bare[1] + 2.2), deep: true, patch: 1 });
   return { charges, rules: { ...GREEN, fuse: .25 }, plan: { lines: LINES, trunk: { side: LINES[1].side, from: LINE.foot - LINE.tall, to: LINE.foot } } };
@@ -372,7 +385,13 @@ field('Put out the light', 'lids', 38, 12 * LIDS.deep + LIDS.logs, 6 * CLIMB, at
 export const DOORS = { lanes: [-4.5, -1.5, 1.5, 4.5], wide: 3, half: 6.3, runUp: 36, pier: .42, deep: 1.2, high: 3.6 } as const;
 const WALLS = [{ v: 40, right: 1 }, { v: 80, right: 3 }, { v: 118, right: 2 }];
 field('The doors', 'doors', 72, 124, 7 * CLIMB, at => ({
-  charges: WALLS.flatMap(({ v, right }) => DOORS.lanes.flatMap((x, lane): ChargeData[] => lane === right ? [] : [{ p: at(x, v + 1.5), kind: 'nitro', plate: [2.9, 2.4], bare: true, show: .5 }])),
+  // Two bundles high against the planks. An ordinary ollie cleared a single bundle and let him ignore the paper.
+  charges: WALLS.flatMap(({ v, right }) => DOORS.lanes.flatMap((x, lane): ChargeData[] => {
+    if (lane === right) return [];
+    // A plate spares the outer .4 m at each edge. Cover the full lane, including a rider against the outside wall.
+    const p = at(x, v + 1.5), foot: ChargeData = { p, kind: 'nitro', plate: [DOORS.wide + .8, 2.4], bare: true, show: .95 };
+    return [foot, { ...foot, p: [p[0], round(p[1] + 1.05), p[2]], show: 1 }];
+  })),
   rules: { ...GREEN, blast: 1.6 }, plan: { walls: WALLS } }), { soft: false, open: true });
 
 // ---- 19. THE JUMP: the road breaks off. Its last slab is tilted up, and behind it there is a hole full of green, twenty-one metres

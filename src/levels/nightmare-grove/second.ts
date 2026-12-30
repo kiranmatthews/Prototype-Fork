@@ -95,6 +95,8 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     pipe(at, [0, 4, 8, 12, 16, 20].map(d => from + 1 + d), 'A rail beside the way down', G.end); for (let s = from + 3; s < to - 1; s += 3) fruit(x, s, PIPE.high + 1); }
   // And in the yard two of them side by side, over bare ground. The paper beside them shows how one hops from the one to the other, and fruit hangs
   // where he goes when he does it.
+  // Catch the top of each pipe and the fruit between them, even between strokes of lightning.
+  for (const { x, from } of TRY) shine(x, 3.8, from + 3, 4.5, '#ffcc92', 11);
   for (const { x, from, to } of TRY) { const posts: number[] = []; for (let s = from + .4; s < to; s += (to - from - .8) / 3) posts.push(s); pipe([[x, PIPE.high, from], [x, PIPE.high, to]], posts, 'A pipe in the yard', G.end); }
   for (let s = TRY[0].from + 3; s < TRY[1].from; s += 2.6) fruit(TRY[0].x, s, PIPE.high + 1); for (let i = 0; i < 4; i++) fruit(TRY[0].x + (TRY[1].x - TRY[0].x) * i / 3, TRY[1].from + .6 + i * 1.5, PIPE.high + 1 + .8 * Math.sin(i / 3 * Math.PI)); for (let s = TRY[1].from + 8.4; s < TRY[1].to - 1; s += 2.6) fruit(TRY[1].x, s, PIPE.high + 1);
 
@@ -179,10 +181,15 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     }
     // Fruit on the way from one right door to the next, and boxes well beside it: there is time to fetch them, and no more.
     for (const [v, x] of [[14, -1.2], [20, -1.4], [26, -1.5], [54, .8], [60, 2.2], [66, 3.6], [93, 3.6], [98, 2.6], [103, 1.8]]) fruit(x, doors.from + v);
-    for (const [v, x] of [[25, 4.7], [62, -4.7], [99, -4.6]]) boxes(x, doors.from + v, [[0, 0, 0], [0, 0, 1.05]], 'Well beside the way');
+    // Between successive blasts, far enough out that the wave cannot take the boxes for him after he banks the next checkpoint.
+    for (const [v, x] of [[22.3, 5.6], [57.3, -5.6], [94.9, -5.6]]) {
+      boxes(x, doors.from + v, [[0, 0, 0], [0, 0, 1.05]], 'Well beside the way');
+      shine(x * .8, 3.4, doors.from + v - 1.5, 4.5, '#ffbd84', 10);
+    }
     // The road goes up behind him: deep charges along its middle, one after another, at eleven metres in the second. Lightning into a bundle on
     // the bank ahead of him starts it, and a cord carries it back under the road to where it begins.
-    const row: NonNullable<MinefieldData['charges']> = [], at = (x: number, v: number, up = 0): [number, number, number] => [x, r3(floor + up), r3(-(doors.from + v))], bank = halfAt(doors.from + 14) + 3.4, up = landAt(bank, doors.from + 14) - floor;
+    const row: NonNullable<MinefieldData['charges']> = [], at = (x: number, v: number, up = 0): [number, number, number] => [x, r3(floor + up), r3(-(doors.from + v))];
+    const bank = halfAt(doors.from + 14) + 5.1, up = landAt(bank, doors.from + 14) - floor; // Clear of the rider collecting the first pair.
     row.push({ p: at(bank, 14, up + .07), kind: 'nitro', show: .7, wake: r3(Math.hypot(bank, 12.6)) }, { p: at(bank, 15.6, up), deep: true, patch: 1 }); for (let v = -6; v < 122; v += 5) row.push({ p: at(0, v), deep: true, ...(v === -6 ? { patch: 1 } : {}) });
     side(WAVE_FIELD, [doors.from - 8, doors.to], floor, row, { fuse: .2, ripple: .14, blast: 5, shove: 0 });
     add({ t: 'bolt', p: [bank, r3(floor + up), r3(-(doors.from + 14))], bolt: { high: 120, lean: [30, -24], flash: 1, seconds: 1, thunder: 1 }, cue: { by: 'runner', zone: [0, floor + 4, -(doors.from + 1), 24, 16, 2], quake: .4 }, grp, nm: 'Into the bank' });
@@ -200,6 +207,8 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     add({ t: 'checkpoint', p: [0, leap.floor, r3(-(leap.from + 5))], grp, nm: `Before ${leap.name}` });
     // (the ground is a skin: behind the far edge there is a body, or whoever comes down a hand short of it would fall behind the road)
     add({ t: 'platform', p: [0, r3(floorAt(LAST + .5) - .04 - LEAP.deep / 2), r3(-(LAST + 3))], s: [22, LEAP.deep, 5.9], invisible: true, edgeGrinding: false, grp, nm: 'The far edge · stone' });
+    // A rider who hits the far wall can tumble through the Nitro while protected. The foot of the wall is still a pit after it blows.
+    add({ t: 'pit', p: [0, leap.floor - LEAP.deep - .15, r3(-(LAST - .5))], s: [13, 1, 1], invisible: true, grp, nm: 'Foot of the far wall' });
     for (let i = 0; i < 8; i++) { const u = i / 7; fruit(0, lip + 2 + 17 * u, 2.6 + 4.4 * 4 * u * (1 - u) * .62 + (lip + 2 + 17 * u > lip ? LEAP.deep : 0)); }
     for (let w = 4; w < LEAP.flat + LEAP.slab + 2; w += 8.6) shine(0, 6.4, leap.from + w, 6.6, '#ffbd84', 15);
     for (const x of [-4.2, 0, 4.2]) for (const d of [4, 10.5, 17]) shine(x, .8, lip + d, 3.4, GREEN, 11);
@@ -221,6 +230,8 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     for (const q of [-1, 1]) add({ t: 'coastwall', p: [0, floor - 1, 0], pts: [[q * 5.4, -(MOUTH - 5)], [q * 2.75, -(MOUTH - .4)], [q * 2.75, -(MOUTH + 1.4)], [q * 3.4, -(MOUTH + 5)]].map(([x, z]): [number, number] => [r3(x), r3(z)]), w: .3, rise: 5, grp: G.end, nm: 'Into the mouth' });
     for (const x of [-1, 1]) fire('drum', x * 5, MOUTH - 6);
     for (const d of [6, 14, 23]) shine(0, 4.6, MOUTH + d, 4.2 - d * .09, '#ffb060', 13);
+    // The camera spine misses the tunnel by 21 m. A spin reaches the switch just inside the wide arch, clear of the run through.
+    box('nitrobang', 3.35, MOUTH + 3.1, 'Clear the Nitro on the long line');
     add({ t: 'gate', p: [0, floor, -GATE], invisible: true, w: 4, grp: G.end, nm: 'Into the mountain' });
   }
 
@@ -233,8 +244,9 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
   boxes(-5, after(11, 7.4), WALL(3, 2), 'Behind the pipes'); boxes(4.8, after(11, 19), PYRAMID, 'In the bend'); boxes(-4.8, after(11, 25.6), ROW(2), 'Before the green');
   boxes(4.6, after(12, 7), WALL(2, 2), 'On dry ground'); boxes(-5, after(12, 17.6), PYRAMID, 'By the store'); box('multihit', 4.9, after(12, 21), 'Worth a stop'); boxes(4.7, after(12, 26), ROW(2), 'Before the planks');
   boxes(-4.8, after(13, 6.6), PYRAMID, 'Off the loading floor'); boxes(5, after(13, 18), WALL(3, 2), 'In the bend'); box('tnt', 5, after(13, 14.6), 'Before the pile'); boxes(-4.8, after(13, 26), ROW(2), 'Before the pond');
-  boxes(4.8, after(14, 8), WALL(2, 3), 'Behind the pond'); boxes(-5, after(14, 20), PYRAMID, 'Where the trees begin'); boxes(4.8, after(14, 27.4), ROW(2), 'Before the long line'); box('multihit', -5, after(14, 12), 'Worth a stop');
-  add({ t: 'checkpoint', p: [2.4, r2(floorAt(after(15, 3))), -after(15, 3)], grp: 100 + line.id, nm: `After ${line.name}` });
-  boxes(-5, after(15, 9), WALL(3, 2), 'Burnt at the edges'); boxes(4.9, after(15, 19), PYRAMID, 'In the burnt wood'); boxes(-4.8, after(15, 26), ROW(2), 'Before the dark');
-  boxes(4.8, after(16, 7.4), PYRAMID, 'Behind the dark'); boxes(-4.9, after(16, 16), WALL(3, 2), 'Where the rock begins'); box('life', -4.9, after(16, 11.6), 'Before a long ride');
+  boxes(4.8, after(14, 8), WALL(2, 3), 'Behind the pond'); boxes(-5, after(14, 20), PYRAMID, 'Where the trees begin'); boxes(4.8, after(14, 27.4), ROW(2), 'Before the dark'); box('multihit', -5, after(14, 12), 'Worth a stop');
+  const clearing = after(dark.id, 3);
+  add({ t: 'checkpoint', p: [2.4, r2(floorAt(clearing)), -clearing], grp: 100 + dark.id, nm: `After ${dark.name}` });
+  boxes(-5, after(15, 9), WALL(3, 2), 'Burnt at the edges'); boxes(4.9, after(15, 19), PYRAMID, 'In the burnt wood'); boxes(-4.8, after(15, 26), ROW(2), 'Before the long line');
+  boxes(4.8, after(16, 7.4), PYRAMID, 'Behind the long line'); boxes(-4.9, after(16, 16), WALL(3, 2), 'Where the rock begins'); box('life', -4.9, after(16, 11.6), 'Before a long ride');
 }

@@ -79,12 +79,25 @@ await withGrove(async g => {
     for (const q of way) for (const [dx, dv] of [[1.3, 1.3], [-1.3, 1.3], [1.3, -1.3], [-1.3, -1.3], [0, 1.35], [0, -1.35], [1.35, 0], [-1.35, 0]]) { anew(q.x + dx, f.from + q.v + dv, f.floor + .35); for (let i = 0; i < 30; i++) step(idle); assert.ok(!dead(), `${f.name}: at the edge of good wood he lives (${q.x}, ${q.v}; ${dx}, ${dv})`); }
     anew(0, f.from - .5); for (const q of way) { const s = f.from + q.v, side = q.x > 1 ? -1 : 1; for (let i = 0; i < 8; i++) step(idle); assert.ok(hop(q.x, s - 1.05, 4), `${f.name}: on to the wood at ${q.v}`); for (let i = 0; i < 6; i++) step(idle); assert.ok(go(q.x + side * 1.2, s - 1.1, { stay: true, max: 300 }) && go(q.x + side * 1.2, s + 1.1, { stay: true, max: 300 }) && go(q.x, s + 1.16, { stay: true, max: 300 }), `${f.name}: round the box at ${q.v}`); } for (let i = 0; i < 8; i++) step(idle); assert.ok(hop(1.6, f.to + 1.3, 4), `${f.name}: across with care`); assert.ok(l.crates.filter(c => c.tnt && c.mesh.position.z < -f.from && c.mesh.position.z > -f.to).every(c => c.alive && c.fuse === undefined));
     for (const b of f.plan.beds.filter(b => !b.right).slice(0, 6)) { anew(b.x, f.from + b.v, f.floor + 1.2); for (let i = 0; i < 40 && !dead(); i++) step(idle); assert.ok(dead(), `${f.name}: an empty one is no ground (${b.x}, ${b.v})`); }
+    // A straight series of short hops used to land on bare earth between every pair of pallets.
+    for (const x of [-1, 1].map(side => side * fields.PALLET.across / 2)) {
+      anew(x, f.from - .45);
+      hop(x, f.from + way[0].v, 4);
+      assert.ok(dead(), `the seam at x ${x} is green`);
+    }
     nobody(f, [-5.2, -1.65, 1.65, 5.2]); console.log('14 red is right: played');
   }
 
   // ---- 16: the long line, and the giant
   if (asked(16)) {
     const f = F(16), { lines, trunk } = f.plan, rails = data.components.filter(c => c.t === 'rail' && c.grp === 116); assert.equal(rails.length, 2);
+    // Test both banks all the way around the bends, including landings between the visible bundles.
+    const beds = buried.list.filter(c => c.field === f.id && c.nitro && c.data.plate && c.data.drawn === false);
+    for (let v = 1.5; v < fields.LINE.bare[0] - .5; v += .25) for (const side of [-1, 1]) {
+      const s = f.from + v, x = g.bend(s) + side * (land.halfAt(s) - .5);
+      assert.ok(beds.some(({ pos, live: [left, right, front, back] }) =>
+        x >= pos.x - left && x <= pos.x + right && -s >= pos.z - front && -s <= pos.z + back), `green to the bank at ${x}, ${v}`);
+    }
     const body = l.setPieces.bodies.find(b => Math.abs(b.mesh.position.x - g.bend(f.from + trunk.to) - trunk.side) < .5 && Math.abs(b.mesh.position.z + f.from + trunk.to) < 25), own = buried.list.filter(c => c.field === 16 && c.data.patch === 1); assert.ok(body && own.length > 20);
     const ride = (runUp, { box = true, change = true, slip = false } = {}) => { anew(lines[0].side, f.from - runUp); const log = {}; let changed = false, over = false; const look = () => { if (!log.struck && own.some(c => c.state !== 'set')) log.struck = V(f); if (!log.cleared && own.every(c => c.state === 'spent')) log.cleared = V(f); if (!log.lies && (body.phase === 'settling' || body.phase === 'done')) log.lies = V(f); };
       for (let i = 0; i < 1800 && !dead() && at() < f.to + 4; i++) { look(); if (p.grindRail) { if (change && !changed && V(f) > 16.5) { changed = true; hopAside(1, 4, 6); continue; } if (box && changed && !over && V(f) > 39.6) { over = true; hopAside(0, 9, 6); continue; } step({ moveX: balance(), moveY: 0, grindHeld: V(f) < 58 }); } else { if (V(f) > 59 && !log.on && p.grounded) log.on = p.pos.y - f.floor; step(slip && V(f) > 66 ? { moveX: 1, moveY: 0 } : V(f) > 50 ? toward(trunk.side, at() + 3) : { ...toward(lines[0].side, at() + 3), grindHeld: V(f) > -4 && V(f) < 20, jumpHeld: runUp > 20 && V(f) < -26 }); } } look(); return log; };
@@ -116,10 +129,58 @@ await withGrove(async g => {
   // ---- 18: the doors
   if (asked(18)) {
     const f = F(18), { lanes } = fields.DOORS, walls = f.plan.walls, row = buried.list.filter(c => c.data.deep && Math.abs(cx(c)) < .1 && -c.pos.z > f.from - 8 && -c.pos.z < f.to);
-    const ride = (runUp, held, wrong) => { anew(-1.5, f.from - runUp); let nearest = 99, i = 0; for (; i < 1500 && !dead() && V(f) < f.to - f.from + 4; i++) { const v = V(f), w = walls.find(q => q.v + 1 > v), x = w ? lanes[wrong !== undefined && w === walls[0] ? wrong : w.right] : 0, ahead = Math.min(w ? w.v : 220, v + Math.max(6, p.speed * .55)); step({ moveX: Math.max(-1, Math.min(1, (x + g.bend(f.from + ahead) - p.pos.x) / Math.max(3, ahead - v) * 1.6)), moveY: 1, jumpHeld: held(v) }); const gone = row.filter(c => c.state === 'spent').map(c => -c.pos.z - f.from); if (gone.length) nearest = Math.min(nearest, v - Math.max(...gone)); } return { nearest, seconds: i / 60 }; };
+    const boxes = l.crates.filter(c => -c.mesh.position.z > f.from && -c.mesh.position.z < f.to);
+    const ride = (runUp, held, { wrong, collect = false } = {}) => {
+      anew(-1.5, f.from - runUp);
+      const route = walls.map((w, i) => ({ v: w.v, x: lanes[i === 0 && wrong !== undefined ? wrong : w.right] }));
+      if (collect) {
+        for (const { mesh: { position: { x, z } } } of boxes) route.push({ v: -z - f.from, x: x - g.bend(-z) });
+        route.sort((a, b) => a.v - b.v);
+      }
+      let nearest = 99;
+      for (let i = 0; i < 1500 && !dead() && V(f) < f.to - f.from + 4; i++) {
+        const v = V(f), target = route.find(q => q.v + 1 > v), ahead = Math.min(target?.v ?? 220, v + Math.max(6, p.speed * .55));
+        const steer = ((target?.x ?? 0) + g.bend(f.from + ahead) - p.pos.x) / Math.max(3, ahead - v) * 1.6;
+        step({ moveX: Math.max(-1, Math.min(1, steer)), moveY: 1, jumpHeld: held(v) });
+        const gone = row.filter(c => c.state === 'spent').map(c => -c.pos.z - f.from);
+        if (gone.length) nearest = Math.min(nearest, v - Math.max(...gone));
+      }
+      return { nearest };
+    };
     // At a cruise and at full speed, whichever he dares: through the doors under the rings, and what comes behind him does not reach him.
     for (const [name, runUp, held] of [['at a cruise', 34, v => v < -20], ['at full speed', 36, () => true]]) { const { nearest } = ride(runUp, held); assert.ok(!dead() && V(f) > f.to - f.from, `${f.name}: ${name} (${V(f).toFixed(0)})`); assert.ok(nearest > 6, `${name} it comes no nearer than ${nearest.toFixed(1)} m`); }
-    for (const wrong of [0, 2, 3]) { ride(36, () => true, wrong); assert.ok(dead() && V(f) > 38 && V(f) < 46, `behind door ${wrong + 1} of the first wall there is green (${V(f).toFixed(1)})`); }
+    // Brake at the checkpoint and let the wave finish. It must leave all six missed boxes alone.
+    const cp = l.checkpoints.find(c => Math.abs(-c.spawnPos.z - F(19).from - 5) < .1);
+    const brake = past => {
+      for (let i = 0; i < 60 && at() < -cp.spawnPos.z + past; i++) step({ moveX: 0, moveY: 1, jumpHeld: true });
+      assert.ok(cp.active, 'banked the checkpoint before the ravine');
+      for (let i = 0; i < 420 && !dead(); i++) step({ moveX: 0, moveY: p.freeSkate ? -1 : 0, grabHeld: p.freeSkate });
+    };
+    assert.equal(boxes.length, 6);
+    brake(0);
+    assert.ok(!dead() && p.grounded && p.speed < .1, 'stopped before the ravine');
+    assert.ok(row.every(c => c.state === 'spent'), 'the wave reached the last wall');
+    assert.ok(boxes.every(c => c.alive), 'the wave cannot collect missed boxes');
+    // Five metres later he coasts over the lip. The last blasts may still be travelling when he falls.
+    ride(36, () => true);
+    brake(5);
+    assert.ok(dead() && at() > F(19).from + 44, 'braking late carries the rider into the ravine');
+    p.respawn(l, false);
+    assert.ok(p.pos.distanceTo(cp.spawnPos) < 1 && boxes.every(c => c.alive), 'the retry preserves the missed boxes');
+    assert.equal(p.cratesBroken, cp.savedCratesBroken);
+    // A collector can take all three pairs and still beat the blast on a single ride.
+    const { nearest } = ride(36, v => v < -16, { collect: true });
+    assert.ok(!dead() && at() > f.to && nearest > 6 && boxes.every(c => !c.alive && !c.lostToBlast), 'all six boxes through all three doors');
+    for (const wrong of [0, 2, 3]) { ride(36, () => true, { wrong }); assert.ok(dead() && V(f) > 38 && V(f) < 46, `behind door ${wrong + 1} of the first wall there is green (${V(f).toFixed(1)})`); }
+    for (const lead of [2, 6]) {
+      ride(36, v => v < walls[0].v - lead, { wrong: 2 });
+      assert.ok(dead() && V(f) > 40 && V(f) < 43, `an ollie from ${lead} m out meets the stack behind the wrong door`);
+    }
+    for (const edge of [-1, 1]) {
+      anew(edge * 5.7, f.from + 30);
+      for (let i = 0; i < 240 && !dead() && V(f) < 45; i++) step({ moveX: edge * .25, moveY: 1, jumpHeld: true });
+      assert.ok(dead() && V(f) > 40 && V(f) < 43 && Math.abs(px()) > 5.6, 'no riding a wrong lane against the outside wall');
+    }
     ride(6, () => false); assert.ok(dead() && V(f) < 60, 'on foot it catches him');
     // It begins behind him, and goes up the road from end to end at one pace.
     { anew(-1.5, f.from - 34); let began = null, t0 = 0; const times = new Map(); for (let i = 0; i < 1200 && times.size < row.length; i++) { if (!dead()) step({ ...toward(-1.5, at() + 4), jumpHeld: V(f) < -20 }); else { l.update(1 / 60); } for (const c of row) if (c.state === 'spent' && !times.has(c)) { times.set(c, i / 60); if (began === null) { began = V(f) + (-(-c.pos.z - f.from)); t0 = i / 60; } } } assert.ok(began > 5, `it begins ${began.toFixed(1)} m behind him`); const last = Math.max(...times.values()) - t0, far = Math.max(...row.map(c => -c.pos.z)) - Math.min(...row.map(c => -c.pos.z)), pace = far / last; assert.ok(times.size === row.length && pace > 10 && pace < 11.7, `it runs at ${pace.toFixed(1)} m/s: faster than he, slower than his board`); }
@@ -136,6 +197,23 @@ await withGrove(async g => {
     for (let w = 44.6; w < 65; w += 1.7) for (const x of [-5.4, -2.7, 0, 2.7, 5.4]) { anew(x, f.from + w, f.floor - 2.5); for (let i = 0; i < 60 && !dead(); i++) step(idle); assert.ok(dead(), `he does not stand in the hole at ${x}, ${w.toFixed(1)}`); }
     // Whoever comes a hand short of the far side goes down the front of it, not behind the road.
     for (const from of [31, 30, 29, 28, 27]) { leap(from); for (let i = 0; i < 120 && !dead(); i++) step(p.state === 'hang' ? { moveX: 0, moveY: 1 } : idle); assert.ok(dead() ? p.pos.y > f.floor - 6 : p.pos.y > m.floorAt(at()) - .1, `from ${from} m: over it, or up on its edge, or into it (${p.pos.y.toFixed(1)}, ${p.state})`); }
+    // Bank it, fall in on foot, then clip the far wall on a board and retry. An impact used to leave him alive at the bottom.
+    anew(0, f.from);
+    const cp = l.checkpoints.find(q => Math.abs(-q.spawnPos.z - f.from - 5) < .1);
+    for (let i = 0; i < 100 && !cp.active; i++) step({ moveX: 0, moveY: 1, spinHeld: near(0, -cp.spawnPos.z) < 1.8 });
+    assert.ok(cp.active);
+    for (const release of [null, 6, 2]) {
+      for (let i = 0; i < 650 && !dead() && !(at() > f.to + .4 && p.grounded); i++)
+        step({ moveX: 0, moveY: 1, jumpHeld: release !== null && at() < lip - release });
+      if (release === 2) {
+        assert.ok(!dead() && at() > f.to && p.grounded, 'the checkpoint gives enough run-up to clear the ravine');
+        break;
+      }
+      assert.ok(dead() && (release === null || at() > f.to - 2), 'a near miss costs one attempt');
+      for (let i = 0; i < 390 && dead(); i++) step(idle);
+      for (let i = 0; i < 12; i++) step(idle);
+      assert.ok(!dead() && p.grounded && near(0, -cp.spawnPos.z) < .2 && cp.active, 'back on the bank, ready to retry');
+    }
     console.log('19 the jump: played');
   }
 
@@ -144,6 +222,19 @@ await withGrove(async g => {
 
   // ---- and out
   if (asked('end')) {
+    const switches = l.crates.filter(c => c.nitroBang), nitros = l.crates.filter(c => c.nitro);
+    assert.equal(switches.length, 1);
+    assert.equal(nitros.length, 1);
+    const clear = switches[0], s = -clear.mesh.position.z, x = clear.mesh.position.x - g.bend(s);
+    anew(0, m.MOUTH - 8);
+    assert.ok(s > m.MOUTH && s < m.GATE && nitros[0].alive && !clear.bangUsed);
+    assert.ok(go(0, m.MOUTH));
+    const before = p.cratesBroken;
+    for (let i = 0; i < 180 && !dead() && !clear.bangUsed; i++) step({ ...toward(x, s), spinHeld: near(x, s) < 1.8 });
+    assert.ok(clear.bangUsed && !nitros[0].alive, 'a spin in the tunnel clears the Nitro on the second pipe');
+    assert.equal(p.cratesBroken, before + 1, 'only the Nitro enters the tally');
+    for (let i = 0; i < 240 && !dead() && p.state !== 'finished'; i++) step(toward(0, m.GATE + 2));
+    assert.equal(p.state, 'finished', 'a collector can still leave');
     for (const ride of [true, false]) { anew(0, m.LAST + 6); for (let i = 0; i < 2000 && !dead() && p.state !== 'finished'; i++) step({ ...toward(0, at() + 4), jumpHeld: ride && i < 60 }); assert.equal(p.state, 'finished', `into the mountain ${ride ? 'on the board' : 'on foot'}`); }
     for (const x of [-3, -1.5, 1.5, 3]) { anew(x, m.MOUTH - 14); for (let i = 0; i < 900 && !dead() && p.state !== 'finished'; i++) step({ moveX: 0, moveY: 1 }); assert.equal(p.state, 'finished', `and from ${x} m beside the middle, straight on`); }
     // Nowhere behind the bridge does anybody get over the edge of the road.

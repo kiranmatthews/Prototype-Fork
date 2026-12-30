@@ -67,7 +67,8 @@ export const SHEETS: readonly SheetSpec[] = [
   { field: 15, kind: 'dark', part: [0, 21], size: [5, 5] },
   { field: 15, kind: 'dark', part: [8.9, 28.8], size: [5, 5] },
   { field: 16, kind: 'line', part: [0, 44], size: [5, 5.4] },
-  { field: 16, kind: 'line', part: [38, 82], size: [5, 5.4] },
+  // The last drawing takes over at 25.5 m, while the second pipe is still winding.
+  { field: 16, kind: 'line', part: [25, 82], size: [5, 5.4] },
   { field: 17, kind: 'lids', part: [0, long(17)], size: [5.6, 3.8] },
   { field: 18, kind: 'ride', part: [0, long(18)], size: [5.4, 3.6] },
   { field: 18, kind: 'strip', part: [0, 0], size: [11.6, 2.2] },

@@ -103,7 +103,7 @@ function softSpot(own: { dispose(): void }[]): THREE.DataTexture {
 /** A box of the game: where it is, and whether it is there. */
 interface Box { alive: boolean; pending?: boolean; box: THREE.Box3 }
 interface Batch { model: GroveModel; places: THREE.Matrix4[]; shades: number[]; name: string }
-interface Sheet { index: number; field: number; s: number; /** Its own reach, if it is seen from further off than others; and whether its lamp is broken. */ far?: number; dark: boolean; group: THREE.Group; cloth: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lampAt: THREE.Vector3; on: number; painted: boolean }
+interface Sheet { index: number; field: number; s: number; /** Its own reach, if it is seen from further off than others; and whether its lamp is broken. */ far?: number; dark: boolean; group: THREE.Group; cloth: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lampAt: THREE.Vector3; on: number; ink: { value: number }; painted: boolean }
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color(), _m = new THREE.Matrix4();
 const GONE = new THREE.Matrix4().makeScale(0, 0, 0), MARKS = 14;
 
@@ -251,14 +251,22 @@ export class GroveKit {
     const index = wrap(c.vr, SHEETS.length), group = new THREE.Group(), { model: frame, lamp: glass, lampAt } = sheetFrame(index), cloth = sheetCloth(index);
     // (paper is seen by its own lamp only: whatever burns near it, it is as light as it was meant to be, and the air takes nothing from it)
     const paper = new THREE.MeshBasicMaterial({ color: 0x000000, map: bare(), transparent: true, alphaTest: .4, side: THREE.DoubleSide, fog: false, toneMapped: false }), shine = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide, fog: false });
-    paper.onBeforeCompile = shader => { shader.uniforms.groveClock = this.clock; shader.vertexShader = `uniform float groveClock; attribute float aSway;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.z += aSway * (sin(groveClock * 1.7 + position.x * .9) * .7 + sin(groveClock * 2.9 + position.y * 1.6) * .3);'); };
-    paper.customProgramCacheKey = () => 'grove-paper-v1';
+    const ink = { value: 0 };
+    paper.onBeforeCompile = shader => {
+      shader.uniforms.groveClock = this.clock;
+      shader.uniforms.groveInk = ink;
+      shader.vertexShader = `uniform float groveClock; attribute float aSway;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.z += aSway * (sin(groveClock * 1.7 + position.x * .9) * .7 + sin(groveClock * 2.9 + position.y * 1.6) * .3);');
+      // Lightning catches the paper on the other frames too. Keep its torn outline, but let only the active drawing stand out.
+      shader.fragmentShader = `uniform float groveInk;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb = mix(diffuse * vec3(.82, .77, .65), diffuseColor.rgb, groveInk);`);
+    };
+    paper.customProgramCacheKey = () => 'grove-paper-v2';
     for (const [geometry, material] of this.parts(frame)) { const mesh = new THREE.Mesh(geometry, material); mark(mesh); group.add(mesh); this.own.push(geometry); }
     const face = new THREE.Mesh(cloth, paper), lamp = new THREE.Mesh(glass, shine); mark(face); mark(lamp); group.add(face, lamp); this.own.push(cloth, glass, paper, shine);
     group.position.set(...c.p); group.rotation.set(-THREE.MathUtils.degToRad(c.amp ?? 0), THREE.MathUtils.degToRad(c.yaw ?? 0), 0, 'YXZ'); group.updateMatrixWorld(true); group.name = `${GROVE_LABELS.grovesheet} ${index}`;
     // (one that hangs by another field than its own, or in another course, is lit for whoever comes near)
     const own = FIELDS[SHEETS[index].field - 1], s = -c.p[2], field = own && s > own.from - 12 && s < own.to + 2 ? own.id : 0;
-    this.sheets.push({ index, field, s, far: litFrom(index), dark: SHEETS[index].kind === 'dark', group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, painted: false });
+    this.sheets.push({ index, field, s, far: litFrom(index), dark: SHEETS[index].kind === 'dark', group, cloth: face, lamp, lampAt: new THREE.Vector3(...lampAt).applyMatrix4(group.matrixWorld), on: 0, ink, painted: false });
     return group;
   }
   /** The ink goes on when he comes near: a run without a picture needs no canvas. */
@@ -290,7 +298,9 @@ export class GroveKit {
       // (one that he has passed is out of his way; and one that stands large in the picture is not as bright as from afar)
       const close = 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(sheet.group.position), 11, 20);
       sheet.cloth.material.opacity = 1 - THREE.MathUtils.smoothstep(s - sheet.s, 1.2, 4.6) * (1 - Math.min(1, sheet.on * 4)); // (and is gone before it stands as a black sheet before half the picture)
-      sheet.cloth.material.color.set(PAPER).multiplyScalar(Math.max(.26 * flash * (1 - .5 * close), (s > sheet.s ? .005 : .012) + .988 * (sheet.dark && !inspect ? sheet === now ? smooth(this.glimpse) : 0 : smooth(sheet.on)) * (1 - .6 * close))); // (lightning shows the others as well, pale, or they would stand as black boards before the lit air)
+      const light = sheet.dark && !inspect ? sheet === now ? smooth(this.glimpse) : 0 : smooth(sheet.on);
+      sheet.ink.value = .04 + .96 * light;
+      sheet.cloth.material.color.set(PAPER).multiplyScalar(Math.max(.26 * flash * (1 - .5 * close), (s > sheet.s ? .005 : .012) + .988 * light * (1 - .6 * close)));
       sheet.lamp.material.color.setScalar(.03 + (sheet.dark ? 0 : .97 * smooth(sheet.on)));
       // (what hangs over the road is out of his way as soon as he is through below it: it would stand between the lens and the next one)
       if (sheet.far) sheet.group.visible = inspect || s < sheet.s + 4.6;
