@@ -109,9 +109,9 @@ FIELDS.forEach((f, i) => {
   for (let k = 0; k < 4; k++) { const s = f.to + STRIP + .35 + k * (BANK - .5) / 3; set('grovecorduroy', 0, s, { y: r2(floorAt(s) - .1), w: .62, grp, yaw: k % 2 ? 180 : 0 }); }
   for (const [sheet, v] of HANGS[i]) clue(sheet, f.from + v, -8.4, grp);
   // The fires light its two ends. Between them it is lit from above, weakly, and as evenly as a roof of leaves would let it.
-  // (in the street the walls give light back, and it takes less)
+  // (in the street the walls give light back, and in the yard all the ground is pale: they take less)
   const lamps = Math.max(2, Math.round((long - 7) / 5.6)), town = placeAt(f.from) === 'street' || placeAt(f.from) === 'ramp';
-  for (let k = 0; k <= lamps; k++) shine(0, 6.6, f.from + 3.5 + k * (long - 7) / lamps, (town ? 4.6 : 6.4) * (k % lamps ? 1 : .8), '#ffbd84', 14);
+  for (let k = 0; k <= lamps; k++) shine(0, 6.6, f.from + 3.5 + k * (long - 7) / lamps, (town ? 4.6 : f.glyph === 'map' ? 5.4 : 6.4) * (k % lamps ? 1 : .8), '#ffbd84', 14);
   const cp = f.hall - (island ? 2.4 : CHECK_BEFORE);
   add({ t: 'checkpoint', p: [island ? -2.6 : -2.3, r2(floorAt(cp)), r2(-cp)], grp, nm: `Before ${f.name}` });
 });

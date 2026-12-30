@@ -249,9 +249,9 @@ export class GroveKit {
       sheet.on = inspect ? 1 : want > sheet.on ? Math.min(want, sheet.on + dt * 2.6) : Math.max(want, sheet.on - dt * 3.5);
       if (!sheet.painted && (sheet.on > 0 || sheet.s - s < INKED_FROM && s - sheet.s < OUT_OF_SIGHT)) this.paint(sheet);
       // (one that he has passed is out of his way; and one that stands large in the picture is not as bright as from afar)
-      const close = 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(sheet.group.position), 10, 19);
+      const close = 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(sheet.group.position), 11, 20);
       sheet.cloth.material.opacity = 1 - THREE.MathUtils.smoothstep(s - sheet.s, 1.2, 4.6) * (1 - Math.min(1, sheet.on * 4)); // (and is gone before it stands as a black sheet before half the picture)
-      sheet.cloth.material.color.set(PAPER).multiplyScalar((s > sheet.s ? .005 : .012) + .988 * smooth(sheet.on) * (1 - .42 * close));
+      sheet.cloth.material.color.set(PAPER).multiplyScalar((s > sheet.s ? .005 : .012) + .988 * smooth(sheet.on) * (1 - .6 * close));
       sheet.lamp.material.color.setScalar(.03 + .97 * smooth(sheet.on));
       if (sheet === now) shown = sheet;
     }

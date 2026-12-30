@@ -125,7 +125,7 @@ function leaf(long: number, wide: number, dead: boolean, seed: number): THREE.Bu
 }
 
 function slab(w: number, l: number, seed: number): THREE.BufferGeometry {
-  const dice = new Dice(seed * 6151 + 3), tilt = [dice.range(-.012, .012), dice.range(-.012, .012)], tone = dice.range(.86, 1.08), warm = dice.next(), bitten = Math.floor(dice.range(0, 7));
+  const dice = new Dice(seed * 6151 + 3), tilt = [dice.range(-.012, .012), dice.range(-.012, .012)], tone = dice.range(.64, .8), warm = dice.next(), bitten = Math.floor(dice.range(0, 7));
   const n = 6, gap = .055, g = sheet(w - gap, l - gap, n, n, (x, z) => {
     const e = Math.min(w / 2 - Math.abs(x), l / 2 - Math.abs(z)), corner = bitten < 4 && Math.sign(x) === (bitten % 2 ? 1 : -1) && Math.sign(z) === (bitten > 1 ? 1 : -1) ? .07 * smooth((Math.abs(x) / w + Math.abs(z) / l - .82) / .12) : 0;
     return .12 + tilt[0] * x + tilt[1] * z - (e < .1 ? .028 : 0) - corner + .008 * noise3(x * 2 + seed * 5, z * 2);
