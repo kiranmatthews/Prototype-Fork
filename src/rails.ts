@@ -91,6 +91,8 @@ export class Rail {
   hopsTo: ((ground: boolean) => readonly Rail[]) | null = null;
   /** False for a thing nobody could stand on, a live one say: coming down on it on foot is never a tightrope walk. */
   walkable = true;
+  /** It is part of something that gives way (toonWrecks.ts): whoever grinds it when it stops being there is let go of. */
+  letsGo = false;
   /** A floating bar can go under and resurface upstream. */
   readonly floating: boolean;
   private readonly arrival?: { group: THREE.Group; foam: THREE.MeshBasicMaterial };
@@ -331,6 +333,22 @@ export class Rail {
       if (t >= this.cumLengths[i]) return i;
     }
     return 0;
+  }
+
+  /** Swap the stock floats once the scenery asset has loaded. The rings
+   * belong to the current, so they survive the change of body. */
+  replaceFloatBody(body: THREE.Object3D, foamColour: number): void {
+    if (!this.arrival) return;
+    const materials = new Set<THREE.Material>();
+    for (const part of [...this.object.children]) {
+      if (!(part instanceof THREE.Mesh)) continue;
+      part.removeFromParent();
+      part.geometry.dispose();
+      materials.add(part.material);
+    }
+    for (const material of materials) material.dispose();
+    this.arrival.foam.color.setHex(foamColour);
+    this.object.add(body);
   }
 
   // The two rings mark where the next pair of floats will break the

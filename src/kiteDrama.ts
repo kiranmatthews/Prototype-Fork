@@ -1,6 +1,6 @@
 /** Seconds of soft sand before the wheels bury themselves. */
 export const KITE_SAND_SECONDS = .85;
-export type KiteClose = 'clip' | 'kick' | 'lip' | 'sand' | 'landing' | 'dismount';
+export type KiteClose = 'clip' | 'kick' | 'lip' | 'sand' | 'landing' | 'dismount' | 'catch';
 export type KiteFatal = 'wall' | 'trip' | 'scrape' | 'crush' | 'sand' | 'fall' | 'hit' | 'balance';
 
 /** What the tow last survived, or did not. Written by the movement code, read by the pose. */

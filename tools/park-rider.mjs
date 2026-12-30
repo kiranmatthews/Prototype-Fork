@@ -15,6 +15,7 @@
 //   { at, do: 'brake', for: seconds }
 // `pump: true` holds X all the way but at his pops. `calm: true` lets the stick go while he is in the air. `on: 'Baths'` names
 // the zone he must have under him from where he first comes to it.
+// `stands: 14` says that he stands still on the way for so many seconds, and means to (in a tub of a big wheel).
 // `frames(ride)` are the chase camera's views along it, for pictures.
 import { makeInput, withSkateRuntime } from './jungle-cup-harness.mjs';
 
@@ -74,7 +75,7 @@ export function rideLine(park, line) {
   /** How far along the path a place is, looked for near where he was. */
   const along = (q, from) => { let best = from, d = Infinity; for (let s = Math.max(0, from - 6); s <= Math.min(total, from + 22); s += .5) { const e = flat(point(s), q) + Math.abs(s - from) * .02; if (e < d) { d = e; best = s; } } return [best, d]; };
   const cues = (line.cues ?? []).map(c => { let b = 0, d = Infinity; for (let s = 0; s <= total; s += .5) { const e = flat(point(s), c.at); if (e < d) { d = e; b = s; } } return { r: 2.5, ...c, s: b }; }).sort((a, b) => a.s - b.s);
-  const log = { on: line.on, metres: 0, total, far: 0, slowest: Infinity, fastest: 0, stood: 0, cues: [] }, hold = { jump: 0, grind: 0, brake: 0 }; let s = 0, until = null, tap = 0, cross = false, rode = false, second = 0, up = 0, held = false;
+  const log = { on: line.on, metres: 0, total, far: 0, slowest: Infinity, fastest: 0, stood: 0, cues: [] }, hold = { jump: 0, grind: 0, brake: 0 }; let s = 0, until = null, tap = 0, cross = false, rode = false, second = 0, up = 0, still = 0, held = false;
   const start = line.path[0], next = point(3), first = [start[0], (line.y ?? (start.length > 2 ? start[1] : 0)) + .15, start.at(-1)];
   const r = ride(park, { pos: first, heading: line.heading ?? [next[0] - start[0], next[1] - start.at(-1)], speed: line.speed ?? 0, seconds: line.seconds ?? 30, stop: () => s >= total - .8, control: ({ t, p, last: row }) => {
     const here = [p.pos.x, p.pos.z], v = Math.abs(p.speed), [now, off] = along(here, s), air = row && !row.grounded && row.rail < 0; if (now > s) s = now;
@@ -85,6 +86,8 @@ export function rideLine(park, line) {
       else if (c.do === 'grind') hold.grind = t + (c.for ?? 2.5); else if (c.do === 'brake') hold.brake = t + (c.for ?? .6); else if (c.do === 'cross') cross = true; else if (c.do === 'double') second = t + (c.wait ?? .3); }
     if (until && flat(here, until) < 3) { hold.jump = 0; until = null; }
     const goal = point(s + Math.min(14, Math.max(4.5, v * .5))), out = { world: [goal[0] - here[0], goal[1] - here[1]] }; out.jump = t < hold.jump || !!line.pump && t > tap;
+    // (a stick that points almost straight behind one who stands means nothing to the game: then he turns by way of his side)
+    still = row?.grounded && v < .4 ? still + 1 / 60 : 0; if (still > .5) { const [x, z] = out.world, side = row.hx * z - row.hz * x, ahead = row.hx * x + row.hz * z; if (Math.atan2(Math.abs(side), ahead) > 2.1) { const a = side < 0 ? -2.1 : 2.1; out.world = [row.hx * Math.cos(a) - row.hz * Math.sin(a), row.hx * Math.sin(a) + row.hz * Math.cos(a)]; } }
     // (X held against a turn that is too tight stands him still: he lets go of it until he faces the way again)
     if (row?.grounded && !row.vert && (row.hx * out.world[0] + row.hz * out.world[1]) / (Math.hypot(...out.world) || 1) < .5) out.jump = false;
     if (tap && !line.pump && t < tap && !(row && held)) out.jump = true; if (second && t > second && t < second + .1) out.jump = true;
@@ -100,7 +103,7 @@ export function rideLine(park, line) {
   log.afoot = r.rows.find(q => q.foot);
   log.idle = cues.filter(c => c.fired && c.do === 'grind' && !r.rows.some(q => q.rail >= 0 && q.t > c.t && q.t < c.t + (c.for ?? 2.5) + .2)).length + (cross === true ? 1 : 0);
   log.other = !zones ? [] : came < 0 ? ['nowhere on it'] : [...new Set(under.slice(came).filter(name => !on(name)))];
-  return { ...r, name: line.name, log, clean: log.reached > .97 && !log.bails.length && !log.deaths.length && log.stood < .6 && !log.missed && !log.afoot && !log.idle && !log.other.length };
+  return { ...r, name: line.name, log, clean: log.reached > .97 && !log.bails.length && !log.deaths.length && log.stood < (line.stands ?? .6) && !log.missed && !log.afoot && !log.idle && !log.other.length };
 }
 /** A ride in words: how it went, and where he was every half second. */
 export function tell({ name, clean, log: l, rows }, every = 30) {
@@ -112,5 +115,6 @@ export function tell({ name, clean, log: l, rows }, every = 30) {
 /** What the chase camera saw every `every` seconds of a ride: [{ name, eye, target, fov, rider }]. (Set `park.film = true` before it.) */
 export function frames({ name, rows }, every = 1.5) {
   const short = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), step = Math.max(1, Math.round(every * 60)), r2 = n => Math.round(n * 100) / 100;
-  return rows.filter((q, i) => q.eye && i % step === 0).map((q, i) => ({ name: `${short}-${String(i).padStart(2, '0')}`, eye: q.eye.map(r2), target: q.eye.map((n, k) => r2(n + q.aim[k] * 20)), fov: r2(q.fov), rider: [q.x, q.y, q.z, q.v].map(r2) }));
+  // (`rider`: where he is, and his bearing: 0 is north, 90 east)
+  return rows.filter((q, i) => q.eye && i % step === 0).map((q, i) => ({ name: `${short}-${String(i).padStart(2, '0')}`, eye: q.eye.map(r2), target: q.eye.map((n, k) => r2(n + q.aim[k] * 20)), fov: r2(q.fov), rider: [q.x, q.y, q.z, Math.atan2(q.hx, -q.hz) * 180 / Math.PI].map(r2) }));
 }

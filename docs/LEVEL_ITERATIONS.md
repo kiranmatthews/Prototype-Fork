@@ -23261,6 +23261,60 @@ and checks the line from the lens through Bone Man's skull against
 Luke's fingers. The previous camera failed this check on the last
 high grab. All eight swings passed with the new angle.
 
+## 2026-12-29 — Deadwater Cup (Grey Box), a kraken in a burnt pier
+
+**A first version of the whole park could be ridden after an hour and a half** (08:53 to 10:28 UTC). All nine districts were in at 15:12. Three rounds of
+critics who had not built it, their mending, three merges with `main` and the last checks took it to 02:00 UTC the next day.
+
+- **Brief:** "Fully redesign and rebuild the Deadwater Park skate competition level in the same Shopify toon shader style that you used for the Motu Beach
+  redesign. The reference is the abandoned pier amusement park from Lords of Dogtown and the Spooky Island theme park from Scooby Doo. Partially Burnt,
+  abandoned and gritty, but still a cartoon. Even some things that collapse and break when skated on, hazards." And an hour later: "Burnt long ago, like the
+  Dogtown reference. Not currently burning!"
+- **Where:** as Motu Beach had it first, a grey box beside the published cup, *Deadwater Cup (Grey Box)*: GREY BOX beside PLAY on the Island Map, the MENU's
+  level picker, or `?playtest&level=deadwater-cup-greybox`. Free skate, no event, no progress, no bonus room. The published Deadwater Cup is untouched, and so
+  is *Deadwater Park (Grey Box)*, which is the downhill run. [The park's page](DEADWATER_CUP_PARK.md) has its districts, colours and rules.
+- **The idea:** a kraken lies in the pier with an arm round every ride, and the old coaster runs round it. Its head is the pool under the first hill, its arms
+  are gullies that lead to the rides. It has eight. From the start one counts nine, and the ninth moves.
+- **Three layers:** what the park built (sea-green and white, flaked), what the fire took (black ribs, gone silver), and what the skaters built since (fresh
+  plywood, always a way to go). A map in the level says how badly each place burnt, and whatever stands there is charred in its own paint. Nothing burns,
+  smokes or glows but bulbs, lit eyes and the ghosts' green, and the park's test fails if a paint is ever named after fire.
+- **Things that break:** 137 things follow ten rules. 56 barricades, ducks, doors and boards burst when he rides into them; 27 loose floors fall board by board
+  under a slow rider; six large things come down, and five of those are a way to ride from then on: the crutch that props up the serpent at the start, a
+  house front with a window over the one safe place, a witch's tower, the great wheel over the gap where the pier broke in two, and a grand piano. A jaw
+  bites, a hoop and a bell swing, blowholes throw, rafts carry, and a wheel that still turns is the way back up. The ninth arm comes down through the
+  ballroom every fifteen seconds and is a road to a ghost ship while it lies.
+- **New for toon parks** ([park kit](PARK_KIT.md#what-gives-way-moves-and-hurts), [level file](LEVEL_FILE_FORMAT.md)): the rules by which a part of a level
+  gives way, bursts, topples, turns, circles, swings, slams, blows, floats or watches; paints that flake, rust and gather grime; the burn map; pools whose
+  lips grow together out of limbs. All of it runs on the level's own steps, so the same ride breaks the same boards. Motu Beach's level data is the same to
+  the byte, and its check passes.
+- **In code other levels share:** the camera of a toon park no longer rises for boards he is about to burst, nor into a roof that is over him; on a floor that
+  moves with him it looks down a drop by his own speed; a board at rest is picked up by a floor that slides in under it; a level part copied into another
+  kind of level leaves its breaking rule behind.
+- **Size:** 3,455 parts, 274,795 triangles, 4.99 million characters (Motu Beach: 2,095 parts, 273,000 triangles, 4.41 million). In the browser a frame
+  asks the graphics card for 523,000 to 586,000 triangles in 134 to 248 draw calls (Motu Beach: 650,000 to 673,000 in 139 to 154). Its script takes 4 to 15 ms a
+  frame on this machine where Motu Beach's takes 4 to 11; one fixed step of player and level takes 2.0 ms instead of 1.0, because some 90 bodies are near him
+  instead of 44.
+- **Ridden by scripts** on the real `Player` and `Level`: 181 named lines from end to end without a fall, the longest 593 m; a rider put on or sent into
+  117 of the 137 things (the rest are eyes and other parts nobody can touch), who bursts through all that bursts and gets away from all the others; 48 riders
+  who went where chance took them for 32 minutes and 15 km, none of whom was stuck, killed or lost under the ground.
+- **What the critics changed.** Nine of them, one for each district: the start frames the whole name; the wheel is told apart from afar and takes up whoever
+  comes to it at any moment; whoever falls through the coaster's rotten boards lands on a road back up; the judges, the portraits and Mrs Squid watch. Then
+  five reviewers and a skeptic for each: loose boards now drop out ahead of the rider, so that he sees what they are; the house front falls in front of him,
+  not behind; the first barricade stands some six seconds after the start; what is only seen no longer hits anybody; the editor opens the park again. And
+  three more for the finished park: the ninth arm ends in a wide corner, where a hinge stood in everybody's way; the witch's tower falls before he is under
+  it; loose boards drop once and not for ever; the camera stays out of the floor over the bowl; and the ballroom's curtains are green, because from afar
+  orange ones could be taken for fire.
+- **Checks:** on the tree merged with `main` at `99ac0087`: `check:deadwater-cup-greybox`, `check:toon-wrecks` (61), `check:motu-greybox`, `check:levels`,
+  `test-greybox-edits`, the type check, the production build and `check:release` (983,798,771 bytes in 3,817 files) pass. `check:editor-roundtrip` is red with 67
+  failures, and so it is on a clean copy of `main` at `520ceec5`, with the same 67, nearly all of them random ids of enemies in older levels. None is this park's.
+- **Browser:** Chromium without a graphics card, the production build at 1280 × 720. Seven long lines ridden with a virtual gamepad and 27 rides with keys and
+  stick, more than 500 pictures of them looked at, no console error. The park opens in the editor from the MENU; a part moved there is saved, plays, and is
+  still there after a reload.
+- **Not judged:** no person has skated it yet, nobody has listened to it, and it has not run on a real graphics card.
+- **Known:** whoever carves high up the ship's far wall at full speed flies over the whole drop and falls at her bow. On the race round the pier's head the foot
+  of the ballroom's arch stands close to the fast line. The arm that climbs to the start is only drawn: whoever is carried wide in its gully brushes through
+  it. The published competition still runs on the old park.
+
 ## 2026-12-29 — Nightmare Grove again: the road to Saigon, in the dark
 
 **40 minutes from the request at 21:04 UTC to the first run through the
@@ -23348,3 +23402,158 @@ who speaks it.
 - **Browser:** the production build in Chromium at 1280 × 720 MAX. Picked from the MENU, the level starts on its first rock; `L` leads through all twelve checkpoints with the camera at the same heading at each, `K` one back; a fall takes one life and brings him back to the last checkpoint; the gate ends the level. No console error and no failed request.
 - **Failing the same way on `main` without this work:** `test-editor-atmosphere` (the gouraud vortex), `test-bonus-platform-placement`, `test-level-placement-polish` (crate primer), `test-nightworks-after-hours`, `test-level-camera-air-lift`, and the edge audit for levels other than this one. `test-level-switch-transactions` failed too and runs again.
 - **Not judged:** no person has played it yet, so how it feels in the hands, how it sounds and how fast it runs on a real graphics card are open.
+
+## 2026-12-30 — King Tide: a beach chief fought on foot, from stool to stool
+
+**Prompt to a fight playable from start to finish took about 5 hours 17 minutes** (29 December, 08:28–13:45 UTC). Most of it went on the design and on parts built side by side. The time after that went on a longer race and finale, the skinning page, seven reviews and two rounds of fresh readers, and on what they found.
+
+- **Brief:** a boss about classic platforming on foot: jumps, spins, platform to platform, minions, attacks to evade. A tribal chief on a beach, two to three times Bone Man's size. A greybox about gameplay, with character and prop rigs that can be skinned later.
+- **Place:** a level of its own, `king-tide`, in no campaign slot yet.
+- **Idea:** he comes down on a stool, so be on the one next door: that one throws the rider. The same seven logs stand planted, then float, then run past in rows, because he drums the tide in.
+- **The chief:** a sea ogre 5.9 m tall (2.3 times Bone Man), crowned, enthroned and drummed in with what the tide leaves on a beach. His crown, necklace, staff and drum are paddles, boards, net floats, a channel marker and his own belly, so he borrows no real people's dress.
+- **Round one, low tide:** his staff drives a log into the sand and the logs next door throw whoever is on them. It sticks, and he can be spun while he tugs at it: once after one blow, once after two. Then he comes down himself.
+- **Round two, the flood:** two leaps, then three, then four, counted out on his belly. His minions and a ring over the water come between.
+- **Round three, the race:** three crossings of two drifting rows under coconuts, each to spin a log of his throne out from under him.
+- **Finale:** five bounces on his belly beat the tide back out. He goes under and has to be gone after, comes up, is sent off along the lane and can be had again in the same breath.
+- **After a death** the rider goes back to the start of the round. Minions already beaten and throne logs already knocked out stay away.
+
+**Played by scripted riders** on the real `Player` and `Level`, by input alone:
+
+- An exact rider wins in 135 s without a death, about three quarters of it on the way from one stool to another.
+- So do riders a third of a second late, on eight-way keys, with Spin held in every air, or tapping Jump at every throw.
+- A rider who never spins, never jumps or never leaves his stool gets no further than the first, third and second hit.
+- Every jump and spin leaves at least 0.38 s to press in, and more than a thousand throws with the stick held every way never end in the water.
+
+**Difficulty by the usual yardstick.** The simulated average player died 1.5 times on the way through and a good one 0.4, over twelve fights each. The same two die 4.0 and 1.4 times against the Utu Boys. This compares the fights; it does not predict how often a person will die. The third crossing is the hardest moment: about one in three average riders who come to it dies there.
+
+**Seven independent reviews** (play, animation, camera, engine, skinning, code, sound) found 67 things. The worst: whoever kept pushing forward after knocking a log out was swallowed by the throne; a coconut never hurt anybody at the edge of a log, so the race could be waited out and then flown over; the first minions gathered just out of the spin's reach, and a simulated newcomer died to them twice a fight. All of that is mended, and the fight's own test now checks for it.
+
+**Read by fresh eyes.** Four simulated readers who knew nothing of the fight saw 26 strips of frames, two before a round of changes and two after it. Each would have done the right thing in 25 of the 26. What would have caught them out changed the fight:
+
+- The ring he slaps out was harmless on a stool in round one and deadly in round two. It crosses the stools in both now, drawn as one line, and no white flash runs ahead of it.
+- A white light that ran ahead of his staff was jumped instead of the staff. It is gone. The staff is seen to come all the way round, and stops at his side before it comes back.
+- The five bounces shared one health point, so the first seemed not to have counted. Every hit takes the same piece of the bar now.
+- He hid the rider when it mattered most. He is seen through there.
+- All four would have hit him while he tugged at a staff that was in for good. He leaves it now, and stands there with nothing open.
+
+**A last look** by four more, at the finished copy: of the 67 findings two small ones were left and nine were gone in part. They found four new faults that mattered, all mended:
+
+- Whoever was thrown in the middle of a chain and pushed late, or let go again, came down between two stools. He comes down on the next one now if there is time to reach it, and otherwise on his own.
+- Whoever jumped for the belly in the very moment of a slap was knocked over in the air and fell through it. The ring goes by under a jump now.
+- As the race begins, one stool glowed white, *be on one of these*, and sank. It boils first now and never glows.
+- A king modelled without eyes, as the guide asks, got grey lids on the skinning page.
+
+- **Rigs:** 19 rigs with 252 joints and one contract, pinned by a test. King, groms, staff, crown pieces, stools, throne and coconuts are grey bodies hung on bones by name. The rock and everything lying on the beach are eight plain models without bones.
+- **Skinning:** a [page](https://kiranmatthews.github.io/Prototype-Fork/tools/king-tide/rig-review.html) shows every rig bound and in motion, gives out the pictures a model is made from, and fits a Tripo or Meshy model without bones to a rig while it plays. See [the guide](KING_TIDE_SKINNING.md). Its test models were sculpted in code: no real Tripo or Meshy file has been through it yet.
+- **Shared code:** an encounter can throw the rider sideways, knock him down without hurting him, say where its own sea stands, tell when he slides, and put its own landing mark in place of the game's cross. `src/tuning.ts` is unchanged.
+- **Checks:** the fight's own test in all its parts, rigs and parts, boss health bars, level checks, type check, production build and release size. In Chromium at 1920 × 1080 the built game was won by key presses alone, through the results, a retry, a death, another level and back, without a console error; and so was the published page.
+- **Failing on `main` before this and untouched by it:** the full Rusty Rails test (*only a grind hurts her*), and the import check for The Last Straw, whose path is longer than an import may be.
+- **Not judged:** how it feels in a person's hands, how it sounds, and how it runs on a real graphics card or phone. Nobody has played it or listened to it yet.
+
+## 2026-12-30 — Guptus Eruptus (Grey Box), one tune in three turns
+
+**8 hours 12 minutes from request to the first full ride from start to
+gate** (09:09 to 17:21 UTC on 29 December). The rest of the time went into a
+hard review of every scene and into what it found. See the
+[guide](GUPTUS_ERUPTUS_GREYBOX.md) with its [map](GUPTUS_ERUPTUS_GREYBOX.svg).
+
+The brief: lay the level out again from scratch as a climb of a volcano at
+night, hard, with a kite-surfing section made mostly of mid-air swings as in
+Beach Street, and with clever use of rhythm and of the obstacles there are. A
+grey box, for layout and flow.
+
+The old copy, a freight climb, was not used. The new course winds up the
+mountain in three turns, 2.75 km from five stones in the sea to a prow of rock
+over the crater. The mountain knocks three times and rests, once in 3.2
+seconds, and everything on the way keeps that one clock. He makes a tune of it:
+long, long, short-short, long, and a stone is as long as its note. He meets the
+tune as stones in a lagoon, as gaps in a wave of basalt, as footprints, as a
+roof that comes down behind him, as steps the far wall of the crater pushes out
+in answer to his own, and on wheels along the brim.
+
+On the ground the mountain leads and he follows. The kite pulls off on the
+beat, so in four flights (964 m, 55 seconds) he moves together with it: round
+rocks, against swinging weights, three pipes to two beats, through the fingers
+of a stone hand and over the rim. In the crater nothing moves till he does, and
+the lava then follows one bar behind. A teal stone that rises in his way is the
+conductor: it lets him go when it is time. Whoever runs on from the first of
+them comes in step to the wave, the tube, the stair, the rope and the kite. The
+scripted ride stands still for 1.4 s in front of the tube, 1.1 s before the kite
+and nowhere else for more than 0.6 s.
+
+| Ride (scripted, normal inputs, 60 steps a second) | Time | Boxes |
+| --- | ---: | ---: |
+| Straight on | 3:42.9 | 67 |
+| Every box and the crystal | 4:57.3 | 172 of 172 |
+| Eight directions, as on a keyboard | 3:46.6 | 67 |
+| Stopwatch | 3:02.5 | 45 |
+
+Hands up to 0.12 s off got through every stretch 16 times out of 16, and every
+restart leads on to the next checkpoint. Up to a quarter of a second off, they
+lose most on the fallen columns and on the stair, the first peak (11 and 9 of 16
+got through), and little on the wave and the wires (14 and 15).
+
+Six reviewers looked at the course as player, owner, musician, cameraman,
+saboteur and pair of hands, and two more tried to refute what they had found.
+Four fresh ones and a skeptic then took a last look at the result and at the
+game's own code. About seventy changes came of it. The larger ones: the picture
+no longer whips round where the kite takes him and at the corner into the
+gallery, and whoever stops in the tube still sees himself; the first minute has
+a channel, boxes and dry gaps, so that his hands are never idle for long; the
+long notes in the gallery and over the answers are double jumps; a thumb held
+still no longer gets through the second, third or fourth flight; three holes in
+the rock are shut; the stair in the crater is harder, for a second peak; and
+the last picture shows the river he has set free, down to the sea.
+
+The game learned a few things for it, and other levels keep their ways:
+
+- A course can hand him the kite on the way and let it pull off on a beat
+  (`kiteRoute.pickup` and `pulse`, [how to use them](beach-street/GREYBOX_ROUTE.md)).
+- A sheet of lava can rise on a cue and burns whoever it covers (`burns`), and a
+  cue can wait for a checkpoint box (`by: "checkpoint"`, both in the
+  [level format](LEVEL_FILE_FORMAT.md)).
+- `K` and `L` step to the checkpoints next to the one he stands at. On a course
+  that passes over itself they used to jump to another lap. A skip past the
+  flights leaves the scenery as if he had flown them.
+- A sound beside him is no longer swallowed by its twin far away.
+
+The kite was merged with the one Hank Haywire flies. The tests of both, of the
+set pieces, the storm, the lava, the sounds and the restarts pass. Three others
+fail on main as well and were left alone (rooftop recovery, Cinder Sanctum's
+night, the secret combo gems).
+
+In Chromium at MAX/native the scripted rider played the running game from the
+first stone through the gate, without a death or a console error. Level checks,
+saved edits, build and release size passed. The campaign course, the bonus room
+and the movement settings are unchanged, and earlier local edits of the grey
+copy move to a level of their own.
+
+No person has played it yet. Whether the third flight, the two half-wide stones
+on the brim and the stair in the crater are hard in the right way is for hands
+to say.
+
+## 2026-12-30 — Limewire Lakes, toxic water and floating logs
+
+**About 20 minutes from request to confirmed local play at MAX**
+(03:38:39 to 03:58:41 UTC).
+
+The 34 pools now bubble lime green. The current follows the bends, and
+green streaks run down the falls. Teal lily pads stand out against the
+water and the pink flowers still mark springs. Spotted elephant ears,
+blue ferns and red plumes grow around nine spills along the banks.
+Fourteen yellow drums sit among the rocks. The Hidden Spillway has its
+own little spill and the same green water.
+
+The ten moving grinds now carry the Jungle Kit log. A vine winds along
+the bark and turns gold at both ends to mark the jump. The logs follow
+the original grind lines, including the return under the Salmon Run
+platform. The plants and drums use the Grove models. Each placement
+stays editable, and the game draws the banks in three batches.
+
+The shoreline check compared the live placements with the editor and
+sampled all 52 pads and three log paths at 144 intervals. The nearest
+bank vertex was 1.42 m clear. In Chromium at 1920 × 1080, all ten logs
+tracked the grind endpoints across 16 resets. A miss at Kingfisher
+returned the rider to the checkpoint. Three successive logs at Salmon
+Run led to the crystal and the finish. The route pilots took all 128
+main boxes and all 46 in the bonus room.

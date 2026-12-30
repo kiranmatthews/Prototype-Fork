@@ -20,8 +20,8 @@ const EASES: readonly CueEase[] = ['fall', 'slide', 'launch', 'linear'];
 /** One scripted moment. A mesh plays it once and keeps the result until the
  * next retry; a stone with `pts` rolls that route once. */
 export interface SetPieceCue {
-  /** The rider entering `zone`; a boulder reaching the body (or `zone`); or the fire of an explosion reaching it. */
-  by: 'runner' | 'boulder' | 'blast';
+  /** The rider entering `zone`; a boulder reaching the body (or `zone`); the fire of an explosion reaching it; or a checkpoint box in `zone` being banked. */
+  by: 'runner' | 'boulder' | 'blast' | 'checkpoint';
   /** Trigger box in world space: centre x y z, size x y z, then an optional yaw in degrees. */
   zone?: number[];
   /** `first`: plays once a visit to the level; on every later try it has already happened. `again`: only on those later tries. */
@@ -82,6 +82,18 @@ const validPose = (value: unknown): value is CuePose => {
     (pose.pivot === undefined || vector(pose.pivot, 10000));
 };
 
+/** The box a body sweeps on its way between its authored place, whose box this is, and that pose. */
+export function cueReach(bounds: THREE.Box3, pose: CuePose, home: THREE.Vector3): THREE.Box3 {
+  const reach = bounds.clone(), step = new THREE.Matrix4(), part = new THREE.Matrix4(), [x, y, z] = pose.pivot ?? home.toArray(), [mx, my, mz] = pose.move ?? [0, 0, 0];
+  const axis = new THREE.Vector3(...(pose.axis ?? [1, 0, 0])).normalize(), turn = THREE.MathUtils.degToRad(pose.turn ?? 0), steps = Math.max(1, Math.ceil(Math.abs(pose.turn ?? 0) / 10));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    step.makeTranslation(x + mx * t, y + my * t, z + mz * t).multiply(part.makeRotationAxis(axis, turn * t)).multiply(part.makeTranslation(-x, -y, -z));
+    reach.union(bounds.clone().applyMatrix4(step));
+  }
+  return reach;
+}
+
 export const validTurning = (value: unknown): value is Turning =>
   !!value && typeof value === 'object' && !Array.isArray(value) && only(value, ['axis', 'speed']) &&
   vector((value as Turning).axis, 1) && Math.hypot(...(value as Turning).axis) > .1 && finite((value as Turning).speed, -1080, 1080);
@@ -91,9 +103,9 @@ export function validCue(value: unknown, rolling = false): value is SetPieceCue 
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
     !only(value, ['by', 'zone', 'visit', 'holds', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'back', 'leaves', 'burst', 'lasts', 'hidden', 'gone', 'quake', 'dust', 'sound'])) return false;
   const cue = value as SetPieceCue;
-  if (cue.by !== 'runner' && cue.by !== 'boulder' && cue.by !== 'blast' || cue.visit !== undefined && cue.visit !== 'first' && cue.visit !== 'again' ||
+  if (cue.by !== 'runner' && cue.by !== 'boulder' && cue.by !== 'blast' && (cue.by !== 'checkpoint' || rolling) || cue.visit !== undefined && cue.visit !== 'first' && cue.visit !== 'again' ||
     cue.holds !== undefined && (cue.holds !== true || cue.by !== 'runner' || cue.from !== undefined || cue.hidden === true)) return false;
-  if (cue.zone === undefined ? cue.by === 'runner' || cue.from !== undefined || rolling
+  if (cue.zone === undefined ? cue.by === 'runner' || cue.by === 'checkpoint' || cue.from !== undefined || rolling
     : !Array.isArray(cue.zone) || cue.zone.length < 6 || cue.zone.length > 7 || !cue.zone.every(n => finite(n, -10000, 10000)) ||
       cue.zone.slice(3, 6).some(size => size < 1)) return false;
   if (cue.delay !== undefined && !finite(cue.delay, 0, 30) || cue.shake !== undefined && !finite(cue.shake, 0, cue.delay ?? 0) ||
@@ -267,14 +279,14 @@ export class SetPieces {
     return [...chasers, ...extra];
   }
 
-  /** `blasts`: the explosions under way, each as far as its fire has got. */
-  update(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[], time = 0, blasts: readonly RollingBody[] = []): void {
+  /** `blasts`: the explosions under way, each as far as its fire has got. `banked`: the level's checkpoints, taken or not. */
+  update(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[], time = 0, blasts: readonly RollingBody[] = [], banked: readonly { active: boolean; spawnPos: THREE.Vector3 }[] = []): void {
     if (dt <= 0) return;
-    if (this.active) this.play(dt, runner, chasers, blasts);
+    if (this.active) this.play(dt, runner, chasers, blasts, banked);
     if (this.wheels.length) this.spin(time);
   }
 
-  private play(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[], blasts: readonly RollingBody[]): void {
+  private play(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[], blasts: readonly RollingBody[], banked: readonly { active: boolean; spawnPos: THREE.Vector3 }[]): void {
     for (const stone of this.stones) this.roll(stone, dt, runner, chasers);
     const rolling = this.rolling(chasers);
     for (const body of this.bodies) {
@@ -292,6 +304,7 @@ export class SetPieces {
         if (body.idle) continue;
         const cause = body.cue.by === 'blast' ? blasts : rolling;
         const hit = body.cue.by === 'runner' ? (body.trigger.touches(runner, .5) ? null : undefined)
+          : body.cue.by === 'checkpoint' ? (banked.some(box => box.active && body.trigger.touches(box.spawnPos, .5)) ? null : undefined)
           : body.trigger.placed ? cause.find(ball => body.trigger.touches(ball.position, ball.radius)) : this.met(body, cause);
         if (hit === undefined) continue;
         body.phase = 'waiting'; body.time = 0;
@@ -402,6 +415,20 @@ export class SetPieces {
     this.pose(body, 0); this.setSolid(body, !body.cue.from);
     if (body.cue.from) this.pose(body, 1);
     body.mesh.updateWorldMatrix(true, false);
+  }
+
+  /** Whether a body is anywhere to be seen: not before a `hidden` cue, nor once it is `gone` or has broken up. */
+  present(mesh: THREE.Mesh): boolean {
+    const body = this.bodies.find(b => b.mesh === mesh); if (!body) return true;
+    const { phase, cue } = body;
+    return !(phase === 'broken' || cue.gone && (phase === 'left' || phase === 'done' && !cue.from) || cue.hidden && (phase === 'ready' || phase === 'waiting'));
+  }
+
+  /** Whether an explosion is what this body waits for. */
+  byBlast(index: number): boolean { return this.bodies[index]?.cue.by === 'blast'; }
+  /** Which bodies he would have set off on a way through these points, `reach` metres wide to either side. */
+  metAlong(way: readonly THREE.Vector3[], reach: number): boolean[] {
+    return this.bodies.map(({ cue, trigger }) => cue.by === 'runner' && way.some(point => trigger.touches(point, reach)));
   }
 
   /** Something has hold of the rider. It has to have been set off: what waits further on holds nobody. */

@@ -52,6 +52,7 @@ for (const entry of all) {
 for (const section of TUNING_SECTIONS.filter(section => section.keys.some(key => TUNING_RANGES[key])))
   assert.ok(toolEntries.some(entry => entry.name === section.title), `Missing tuning section ${section.title}`);
 assert.equal(pages.find(page => page.path === 'tools/enemies/motion-review.html')?.local,false);
+assert.equal(pages.find(page => page.path === 'tools/king-tide/rig-review.html')?.local,false);
 assert.ok(!pages.find(page => page.path === 'skate-pose-review.html')?.local);
 for (const source of ['jump-review.html', 'skate-playtest.html', 'skate-reference-lab.html']) {
   const page = pages.find(page => page.source === source);

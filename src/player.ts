@@ -48,7 +48,7 @@ import { KITE_TOW, KiteTowMotion } from './kiteTow';
 import {KiteScrape,kiteBoxSide,KITE_SCRAPE_SKIN} from './kiteScrape';
 import { KiteTowVisual } from './kiteTowVisual';
 import { KiteGrab, KITE_GRAB } from './kiteGrab';
-import { KiteSwing, type KiteFlightSpan, type KiteRoute, type KiteRouteFrame } from './kiteRoute';
+import { KITE_SWING, KiteSwing, type KiteFlightSpan, type KiteRoute, type KiteRouteFrame } from './kiteRoute';
 import { KiteDrama, KITE_SAND_SECONDS } from './kiteDrama';
 import { KiteStage, type KiteStageFrame, type KiteStageHost } from './kiteStage';
 import { KiteBonusDock } from './kiteBonus';
@@ -1699,8 +1699,20 @@ export class Player {
   private kiteGrace = 0;
   get kiteRouteDistance(): number { return this.runLevel?.kiteRoute ? this.kiteD : -1; }
   get kiteFlying(): boolean { return this.kiteSwing.active && this.kiteTowing; }
+  /** On a course that hands him its kite on the way (kiteRoute.pickup) the kite is not his: he has yet to reach its bar, or
+   * has let it go. It hangs at its mooring then, and nothing here acts on him once he is down from its last throw. */
+  private kiteAway = false;
+  /** Seconds since he took a moored kite's bar. */
+  private kiteTakeT = Infinity;
+  /** Seconds till a kite that keeps the level's beat (kiteRoute.pulse) pulls off with him; below 0 it is pulling. */
+  private kiteHoldT = -1;
+  /** The pace he came to such a kite's bar with: the bar holds still, and he swings out past it. */
+  private kiteReachV: number | null = null;
+  get kiteCatching(): boolean { return this.kiteTowing && this.kiteTakeT < .3; }
+  /** What a handed kite carries him over: the camera's floor while he swings, whatever the ground does down there. */
+  get kiteFloorY(): number | null { return this.kiteFlying && this.runLevel!.kiteRoute!.handed ? this.kiteFrame.y : null; }
   /** The tow owns the body; once a route's kite is let go, everything on foot works as on any course. */
-  private kiteHolds(level: Level): boolean { return level.kiteTow && !(level.kiteRoute && this.kiteReleased); }
+  private kiteHolds(level: Level): boolean { return level.kiteTow && !this.kiteAway && !(level.kiteRoute && this.kiteReleased); }
   private readonly kiteContactBox = new THREE.Box3();
   private kiteVisual: KiteTowVisual | null = null;
   private kiteDock: KiteBonusDock | null = null;
@@ -1724,7 +1736,7 @@ export class Player {
   get kiteBonusDocked(): boolean { return this.kiteDock !== null; }
   get kiteSwingDiagnostics() { return { d: this.kiteD, active: this.kiteSwing.active, angle: this.kiteSwing.angle, lift: this.kiteSwing.lift, knock: this.kiteSwing.knock, sand: this.kiteSandT }; }
   get kiteScraping(): boolean { return this.kiteTowing && !this.kiteDock && this.kiteScrape.active; }
-  get kiteDiagnostics() { return {started:this.kiteMotion.started,released:this.kiteReleased,releaseAge:this.kiteReleaseT,wind:this.kiteMotion.wind,
+  get kiteDiagnostics() { return {started:this.kiteMotion.started,away:this.kiteAway,hold:this.kiteHoldT,released:this.kiteReleased,releaseAge:this.kiteReleaseT,wind:this.kiteMotion.wind,
     windTarget:this.kiteMotion.windTarget,reserve:this.kiteMotion.reserve,charge:this.kiteMotion.charge,
     scraping:this.kiteScraping,scrapeSeconds:this.kiteScrape.seconds,
     brakeSeconds:this.kiteMotion.brakeSeconds,bursting:this.kiteMotion.bursting,autoReleases:this.kiteMotion.autoReleases,poseMotion:this.kitePoseMotion,
@@ -1732,7 +1744,9 @@ export class Player {
     gripErrors:this.kiteVisual?.gripErrors,barHand:this.kiteVisual?.hangingHand,dock:this.kiteDock?{elapsed:this.kiteDock.elapsed,
       errors:this.kiteDock.errors,normalErrors:this.kiteDock.normalErrors}:null,
     flyaway:this.kiteVisual?.flyingAway,fragments:this.breakApart?.tetherDiagnostics}; }
-  get kiteTowing(): boolean { return !!this.runLevel?.kiteTow && !this.kiteReleased && (this.state === 'ride' || this.state === 'air' || this.state === 'grind'); }
+  get kiteTowing(): boolean { return !!this.runLevel?.kiteTow && !this.kiteAway && !this.kiteReleased && (this.state === 'ride' || this.state === 'air' || this.state === 'grind'); }
+  /** There is one kite: over him, flying off, or at its mooring. */
+  private get kiteInSight(): boolean { return this.kiteTowing || !!this.kiteVisual && (this.kiteVisual.flyingAway || this.kiteAway && this.kiteVisual.moored); }
   readonly swimVelocity = new THREE.Vector3();
   private readonly paddle = new PaddleboardMotion();
   private paddlePose?: PaddleboardPose;
@@ -1749,6 +1763,8 @@ export class Player {
   private readonly drowningWater={heightAt:()=>this.drowningY??0};
   get waterDeathSurface():number|null{return this.drowningY;}
   get swimming(): boolean { return this.state === 'swim'; }
+  /** What he stands on moves, and takes him along. */
+  get carried(): boolean { return this.groundHit?.moverId !== undefined; }
   get paddleboarding(): boolean { return this.swimming && this.paddle.afloat; }
   get carryingPaddleboard(): boolean {
     return (this.waterJumping && this.paddle.jumping) || (this.grounded && this.paddle.landing);
@@ -2019,6 +2035,7 @@ export class Player {
   private slideGraceHold = false; // preserve freshly refreshed grace through the first ordinary tick after an exact partial-step finish
   private slideAirLat = 0; // slide-jump: launch velocity component ACROSS the heading (keeps sideways slide-jumps sideways)
   private frameDriftX = 0; // a boss stage's sideways pull on this air, level +X (applyFrameForce)
+  private frameDriftZ = 0; // and a boss's push on it along level +Z (reboundFromFrame), on foot
   private frameSlideX = 0; // how far a boss stage let him slide across the ground last step, level +X: his board points along it too
   private slideJumpAir = false; // in a committed slide-jump arc: no input air-steer (no diagonal drift)
   private slideRecoverT = 0; // dry-ground get-up beat after a slide: movement locked while the skater gets off the ground
@@ -6598,6 +6615,32 @@ export class Player {
     return true;
   }
 
+  /** Thrown up by what comes out of a blowhole (toonWrecks.ts), board and all. What way he had on he keeps; if he only stood there on his board it throws him `aside` (on foot he steers himself). */
+  private blownUp(up: number, level: Level, aside: THREE.Vector3 | null): void {
+    if (this.state === 'grind') this.exitGrind(0, level);
+    if (this.state !== 'ride' && this.state !== 'air' || this.vVel >= up) return;
+    if (this.manualing !== 0) this.endManual();
+    this.cancelSlideTraversal(true);
+    this.slamActive = this.charging = this.chargePlanted = false;
+    this.slamHangT = this.slamFlatT = this.chargeTimer = this.jumpBufferT = 0;
+    if (this.grounded) this.airFromSkate = this.freeSkate;
+    this.vVel = up; this.state = 'air'; this.grounded = false; this.vertAir = false;
+    this.airGrav = this.freeSkate ? 'board' : 'foot'; this.airMomentum = this.freeSkate; this.floatAir = false;
+    if (aside && this.freeSkate && Math.abs(this.speed) < 3) {
+      const pace = aside.length(); this.axisF.copy(aside).divideScalar(Math.max(pace, 1e-6)); this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+      this.speed = pace;
+    }
+    this.bounceRefresh();
+    this.score(CONST.ptsBouncy, 'Boing');
+  }
+
+  /** Knocked off his board by something that moves (toonWrecks.ts): from then on he goes the way it pushed him. */
+  private struck(push: THREE.Vector3): void {
+    if (this.state === 'grind') this.bailFromRail(0); else this.bail(this.speed, 'contact', push.length());
+    if (!this.isBailing) return;
+    this.redirectBailVelocity(push); this.state = 'air'; this.grounded = false; this.airGrav = 'board'; this.airMomentum = true;
+  }
+
   private setTravelDir(dir: 'S' | 'E' | 'W' | 'N'): void {
     this.travelDir = dir;
     if (dir === 'S') {
@@ -6741,6 +6784,7 @@ export class Player {
     this.comboWasLive = false;
     this.balanceBoostT = 0;
     if (hard) {
+      this.warpedTo = null;
       this.simSeed = SIM_SEED0; // a fresh run replays from the same stream
       this.lives = 4;
       this.totalDeaths = 0;
@@ -6820,9 +6864,10 @@ export class Player {
 
   /** Wait for asynchronous attachment work as well as the texture loader. */
   async preparePresentationAssets(): Promise<void> {
-    if (this.kiteTowing) this.kiteVisual ??= new KiteTowVisual();
+    const kite = this.kiteTowing || this.kiteAway;
+    if (kite) this.kiteVisual ??= new KiteTowVisual();
     await Promise.all([this.riggedCartoonHandLoading,
-      this.kiteTowing ? this.kiteVisual?.prepare() : undefined]);
+      kite ? this.kiteVisual?.prepare() : undefined]);
     await this.spinEffects?.prepare();
   }
   /** Behind the loading screen of a level whose first spin must not stutter. */
@@ -6862,6 +6907,7 @@ export class Player {
       this.visualYaw = wrapAngle(Math.atan2(this.axisF.x, this.axisF.z) - Math.PI);
     this.idlePresentationOffset+=dt;
     this.finishVisualStep({ moveX: 0, moveY: 0 } as Input, dt);
+    if (this.kiteAway && level.kiteRoute) this.moorKite(dt, level.kiteRoute);
     this.collapseRenderInterpolation();
   }
 
@@ -7011,6 +7057,8 @@ export class Player {
     this.kiteD = level.syncKiteRoute(this.pos);
     // A restart past the dismount is already on foot; the kite is not flown away a second time.
     this.kiteReleaseT = level.kiteRoute && (this.kiteD >= level.kiteRoute.data.release || level.boss?.kite?.gone) ? 5 : -1;
+    this.kiteAway = level.kiteRoute?.handed === true && this.kiteD < 0; this.kiteTakeT = Infinity; this.kiteHoldT = -1; this.kiteReachV = null;
+    if (level.kiteRoute?.handed) this.seedKiteGusts(level.kiteRoute);
     this.syncDownhill(level, true);
     this.breakApart?.reset();
     this.competitionFinishT = -1;
@@ -7105,7 +7153,7 @@ export class Player {
     this.slideEndPending = false;
     this.slideGraceHold = false;
     this.slideAirLat = 0;
-    this.frameDriftX = this.frameSlideX = 0;
+    this.frameDriftX = this.frameDriftZ = this.frameSlideX = 0;
     this.slideJumpAir = false;
     this.slideRecoverT = 0;
     this.skateBlockT = 0;
@@ -7409,9 +7457,11 @@ export class Player {
   //
   // The stops are the level's own start plus every checkpoint IN AUTHORING
   // ORDER, which for every hand-built course is course order. Which one you
-  // are "at" is resolved fresh on each press from whichever stop is nearest,
-  // so it keeps working after you have skated, died or warped — there is no
-  // index to fall out of step with where you actually are.
+  // are "at" is resolved on each press: the stop you were last put down at (by
+  // a skip or by the checkpoint you hold), or one of the next two if you have
+  // come nearer to it since. The nearest of all would not do: a course that
+  // passes over itself has other laps close by. Only where you were set down
+  // at none of them, as behind a bonus room, do all of them count.
   //
   private startMounted(standing:boolean):void {
     this.freeSkate=this.airFromSkate=this.keepBoardAtRest=true;
@@ -7448,20 +7498,19 @@ export class Player {
   // at that point in the course, so a death should return you there, and the
   // crate snapshot it takes is the honest one for having got here without
   // breaking anything on the way.
+  private warpedTo: { level: Level; stop: number; spawn: THREE.Vector3 } | null = null; // the last skip, for as long as he has banked nothing since
   warpCheckpoint(level: Level, dir: number, lab?: { index: number; x: number }): boolean {
     if (level.runMode || this.competitionMode) return false; // no checkpoints in a trial/combo run
     const stops = [{ cp: null as Checkpoint | null, at: level.spawnPos }];
     for (const cp of level.checkpoints) stops.push({ cp, at: cp.spawnPos });
     if (stops.length < 2) return false;
-    let near = 0;
-    let best = Infinity;
-    for (let i = 0; i < stops.length; i++) {
-      const d = this.pos.distanceToSquared(stops[i].at);
-      if (d < best) {
-        best = d;
-        near = i;
-      }
-    }
+    // Where is he? At the stop he was last put down at, or on his way to the next or the one after: whichever is nearest.
+    // The nearest of all may lie on another lap, over this one or under it. (He counts all of them only where he was set
+    // down at none, as behind a bonus room.)
+    const off = (i: number) => this.pos.distanceToSquared(stops[i].at), put = this.warpedTo;
+    const from = put?.level === level && put.spawn.equals(level.currentSpawn) ? put.stop
+      : stops.findIndex(s => s.at.distanceToSquared(level.currentSpawn) < 1e-4);
+    let near = stops.map((_, i) => i).filter(i => from < 0 || i >= from && i <= from + 2).reduce((m, i) => off(i) < off(m) ? i : m);
     // A boss fight's stops are its rounds, all on one stage: step from the round it is in, wherever he is.
     if (level.boss) near = Math.min(stops.length - 1, level.boss.checkpointStop);
     // In Sound Check the stops mark entrances. Skating past a section's
@@ -7488,14 +7537,22 @@ export class Player {
     // each other): it is his, as if he had come by it.
     const lost = level.lostBoard;
     if (lost?.waiting && stops.slice(0, i).some(s => s.at.distanceTo(stop.at) > Math.max(s.at.distanceTo(lost.position), lost.position.distanceTo(stop.at)))) lost.give();
+    // Skipped on past a stop on the stretch a handed kite has him for: its scenery stands as if he had flown by.
+    const handed = level.kiteRoute?.handed ? level.kiteRoute : null;
+    if (handed) level.kiteDistance = stops.slice(0, i).some(s => handed.startAt(s.at) >= 0) ? Infinity : -1;
     this.settle(level);
     if (level.boss) {
       level.boss.debugRound(i + 1); // the round banks its own checkpoint
       if (level.boss.kite) this.settle(level); // (it may have let go of him by then, and has him again only now)
     }
-    else if (stop.cp && (!stop.cp.active || level.id==='enemy-lab'))
+    else if (stop.cp && (!stop.cp.active || level.id==='enemy-lab')) {
+      const passed = dir < 0 && !stop.cp.active;
       level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab ? 'silent' : 'pop');
-    else if (stop.cp) level.currentSpawn.copy(stop.cp.spawnPos);
+      // Back to a box he ran past: there it is as at the last one he did take before it, not as he has left it since.
+      // (What a blast has opened stays open: its boxes are banked as they are now.)
+      if (passed) stop.cp.savedSetPieces = level.setPiecesFrom(stops.slice(0, i).filter(s => s.cp?.active).pop()?.cp?.savedSetPieces, stop.cp.savedSetPieces);
+    }
+    else if (stop.cp) { level.currentSpawn.copy(stop.cp.spawnPos); level.skippedBackTo = { savedSetPieces: stop.cp.savedSetPieces, savedKiteDistance: level.kiteDistance }; }
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
     if (inLab) level.currentSpawn.x = this.pos.x;
     if (level.id==='enemy-lab') {
@@ -7510,6 +7567,7 @@ export class Player {
     }
     if (this.downhill) level.roadTraffic?.reset(this.downhill.spot.s);
     level.resetSetPieces(!stop.cp, true);
+    this.warpedTo = { level, stop: i, spawn: level.currentSpawn.clone() };
     return true;
   }
 
@@ -7722,7 +7780,8 @@ export class Player {
     }
     if (this.trampolineAir) this.trampolineElapsed += dt;
     if (this.kiteReleased) this.kiteReleaseT += dt;
-    if (this.kiteVisual) this.kiteVisual.root.visible = this.kiteTowing || this.kiteVisual.flyingAway;
+    this.kiteTakeT += dt;
+    if (this.kiteVisual) this.kiteVisual.root.visible = this.kiteInSight;
     // Detached sockets are a final presentation layer. Never let them enter
     // the authored-pose baseline, interaction bounds or movement simulation.
     this.breakApart?.restore();
@@ -7756,7 +7815,9 @@ export class Player {
     }
     this.holdOutOfSideLoops(level);
     this.kiteVisual?.stepFlyaway(dt);
-    if (level.kiteRoute) this.presentKite(dt, level);
+    if (this.kiteAway && level.kiteRoute) this.moorKite(dt, level.kiteRoute);
+    // (while a handed kite is away, only until the last of its throw has played out)
+    if (level.kiteRoute && !(this.kiteAway && !this.kiteReleased && (this.kiteStage?.still ?? true))) this.presentKite(dt, level);
     this.breakApart?.step(dt, level, this.bailRecoverT >= 0,
       this.bailDownT / this.bailRush, this.isBailing);
   }
@@ -7792,6 +7853,8 @@ export class Player {
       if (this.ttFreeze > 0) this.ttFreeze = Math.max(0, this.ttFreeze - dt);
       else if (this.kiteMotion.started) this.ttTime += dt;
     }
+    this.stepComboRun(dt, level);
+    if ((this.state as MoveState) === 'dead') { this.finishVisualStep(input, dt); return; }
     this.kiteGrace = Math.max(0, this.kiteGrace - dt);
     this.invulnTimer = this.kiteGrace; this.uberTimer = 0;
     this.freeSkate = this.skateOn = true;
@@ -7805,6 +7868,7 @@ export class Player {
     this.updateManualInput(dt);
     const grinding = this.state === 'grind';
     const route = level.kiteRoute;
+    this.stepKiteHold(dt, towInput, level);
     // (a fight that is had under the kite flies it itself)
     const own = level.boss?.kite ?? null;
     const flight = route && this.kiteMotion.started && !grinding ? own ? own.flight : route.flightAt(this.kiteD) : null;
@@ -7812,7 +7876,7 @@ export class Player {
     const releases = this.kiteMotion.autoReleases;
     const motion = this.kiteMotion.step(dt, -this.pos.z, this.grounded || grinding,
       this.manualing ? {...towInput,moveY:0} : towInput, TUNING, this.kiteGrabBoost,
-      route ? { cruise: own?.cruise ?? route.cruise(this.kiteD), wind: own?.wind ?? route.data.wind ?? .5 } : undefined);
+      route ? { cruise: own?.cruise ?? route.cruise(this.kiteD), wind: own?.wind ?? route.data.wind ?? .5, hold: this.kiteHoldT >= 0 } : undefined);
     if(this.kiteMotion.autoReleases!==releases)sfx.play('woosh2',.7,1.3);
     this.speed = this.kiteMotion.speed;
     if (!grinding) {
@@ -7917,19 +7981,64 @@ export class Player {
       }
       if (this.pos.y < level.killY) this.die('pit');
       const water = level.lethalWaterSurfaceAt(this.pos.x, this.pos.z);
-      if (water !== null && this.pos.y < water - LETHAL_WATER_DEPTH) this.enterWaterDeath(water);
+      if (water !== null && this.pos.y < water - LETHAL_WATER_DEPTH) this.enterDeadlySurface(level, water);
     }
     this.blastCheck(level); this.updateFruit(dt, level);
-    if (this.kiteVisual) this.kiteVisual.root.visible = this.kiteTowing || this.kiteVisual.flyingAway;
+    if (this.kiteVisual) this.kiteVisual.root.visible = this.kiteInSight;
     this.group.position.copy(this.pos); this.refreshCharacterBounds();
+  }
+
+  private stepComboRun(dt: number, level: Level): void {
+    // COMBO RUN: the run lives exactly as long as the combo does. Any end —
+    // banked, bailed, eaten — with the gem still out there = run failed. And
+    // the combo must START promptly: the grace clock stops anyone strolling
+    // the whole course and popping one trick at the gem.
+    if (this.comboRun && this.comboFailT <= 0 && this.state !== 'dead') {
+      const live = this.comboMult > 0;
+      if (live) {
+        this.comboGraceT = 0; // the chain is rolling — grace did its job
+        this.comboWasLive = true;
+      } else if (this.comboWasLive) {
+        this.comboWasLive = false;
+        this.failComboRun(level);
+      } else if (this.comboGraceT > 0) {
+        this.comboGraceT -= dt;
+        if (this.comboGraceT < 1.0 && !this.comboGraceWarned) {
+          this.comboGraceWarned = true;
+          this.onComboGraceLow();
+        }
+        if (this.comboGraceT <= 0) this.failComboRun(level); // never started one
+      }
+    } else {
+      this.comboWasLive = this.comboMult > 0;
+    }
+    // The despair beat: the halo dissipates over it, then the standard
+    // fade-out carries you back to the very start of the level.
+    if (this.comboFailT > 0) {
+      this.comboFailT -= dt;
+      if (this.comboFailT <= 0 && this.state !== 'dead' && this.state !== 'gameover') {
+        this.comboDied = true;
+        this.state = 'dead';
+        this.activeBeltVel.set(0, 0, 0);
+        this.prevConveyorVel.set(0, 0, 0);
+        this.bailing = false;
+        this.respawnTimer = CONST.respawnDelay;
+        this.onDeath(); // fade to black; the respawn restores normal dress
+      }
+    }
   }
 
   /** Lifted clear of the ground: the kite carries him along the route and he swings beneath it. */
   private stepKiteFlight(dt: number, input: Input, route: KiteRoute, span: KiteFlightSpan): void {
     const swing = this.kiteSwing;
     if (!swing.active) {
-      swing.begin(this.kiteFrame.lateral, this.pos.y - this.kiteFrame.y, this.kiteMotion.lateral,
-        this.grounded ? this.lastTy * this.speed : this.vVel, span);
+      const height = this.pos.y - this.kiteFrame.y, climb = this.grounded ? this.lastTy * this.speed : this.vVel, reach = this.kiteReachV;
+      let along = 0;
+      if (reach !== null) { along = this.kiteD - route.data.pickup!; this.kiteD = route.data.pickup!; this.kiteReachV = null; }
+      // (a handed kite stops a fall before he is lower than its path: he may have jumped for the bar over the ledge it hangs at)
+      swing.begin(this.kiteFrame.lateral, height, this.kiteMotion.lateral,
+        route.handed ? Math.max(climb, -KITE_SWING.catchRate * Math.max(0, height)) : climb, span, along, reach ?? 0);
+      if (reach !== null) route.sample(this.kiteD, this.kiteFrame);
       this.grounded = false; this.state = 'air'; this.airFromSkate = true; this.airborneT = 0;
       sfx.play('woosh2', .8, .8);
     }
@@ -7937,7 +8046,9 @@ export class Player {
     const next = route.sample(d);
     const climb = (next.y - this.kiteFrame.y) / Math.max(dt, 1e-4);
     swing.step(dt, input.moveX, input.jumpHeld, span, span.at[1] - d, this.kiteMotion.wind * (route.data.wind ?? .5));
-    this.pos.set(next.x - next.fz * swing.x, next.y + swing.rise, next.z + next.fx * swing.x);
+    const at = Math.abs(swing.along) > .001 ? route.sample(d + swing.along) : next;
+    this.pos.set(at.x - at.fz * swing.x, at.y + swing.rise, at.z + at.fx * swing.x);
+    if (route.handed) this.kiteD = d;
     this.kiteMotion.lateral = swing.vx; this.vVel = climb + swing.vy;
     this.kiteMotion.charge = this.kiteMotion.jumpBuffer = 0; this.kiteMotion.charging = this.charging = false; this.chargeTimer = 0;
     this.airborneT += dt; this.airPeakY = this.pos.y; this.lastGroundY = this.pos.y;
@@ -8003,6 +8114,71 @@ export class Player {
     return true;
   }
 
+  /** A handed kite blows the same on every try from the same place: its gusts are part of the course, and a take plays back. */
+  private seedKiteGusts(route: KiteRoute): void {
+    this.kiteMotion.reset(Math.imul(Math.round(this.kiteD < 0 ? route.data.pickup! : this.kiteD) + 1, 2654435761));
+  }
+
+  /** The kite that waits for him, drawn as it would be if he had it there. */
+  private moorKite(dt: number, route: KiteRoute): void {
+    const kite = this.kiteVisual ??= new KiteTowVisual(), m = route.mooring;
+    if (!kite.root.parent) this.group.parent?.add(kite.root);
+    if (!kite.flyingAway) kite.moor(m, Math.atan2(-m.fx, -m.fz), this.cam?.aspect ?? 1.6, dt);
+  }
+
+  /** A handed kite that is away: once he is down from the last one's throw the course is any other's again, and the bar of
+   * the one that waits is his as he comes within reach of it. (Not in the middle of a tumble, or of a loop.) */
+  private reachForKite(route: KiteRoute): void {
+    if (this.kiteReleased) {
+      if (this.state === 'air' || this.kiteReleaseT < SKATE_DISMOUNT_DURATION) return;
+      this.kiteReleaseT = -1; this.seedKiteGusts(route);
+    }
+    if ((this.state === 'ride' || this.state === 'air' || this.state === 'grind') && !this.isBailing && !this.loopRide &&
+        (this.kiteVisual?.home ?? true) && route.reaches(this.pos)) this.takeKite(route);
+  }
+
+  /** A kite that keeps the level's beat: from the bar, and from a press after a restart, it holds him till its moment. */
+  private stepKiteHold(dt: number, input: Input, level: Level): void {
+    const route = level.kiteRoute;
+    if (!route?.data.pulse || this.kiteAway) return;
+    if (!this.kiteMotion.started) {
+      if (input.jumpPressed || input.spinPressed || input.grindPressed || input.grabPressed) this.kiteHoldT = this.kiteWait(route, this.kiteD, level);
+    } else if (this.kiteHoldT >= 0 && (this.kiteHoldT -= dt) < dt / 2) {
+      this.kiteHoldT = -1;
+      this.kiteDrama.close('lip', this.stance, 1); sfx.play('woosh2', .9, .75);
+    }
+  }
+  private kiteWait(route: KiteRoute, d: number, level: Level): number {
+    return route.wait(d, level.enemyTime, TUNING.chargeDecay * KITE_TOW.accelerationScale);
+  }
+
+  /** He has the bar. He keeps his place, his pace and his climb, whatever he came in the middle of is over, and he is
+   * under tow from this step on: straight up into the swing where the route lifts off here. */
+  private takeKite(route: KiteRoute): void {
+    const v = BAIL_TARGET, f = route.project(this.pos.x, this.pos.z, route.data.pickup, this.kiteFrame);
+    if (this.state === 'grind' && this.grindRail) {
+      v.copy(this.grindRail.tangentAt(this.grindT)).setY(0).setLength(this.grindVel * this.grindDir);
+      this.state = 'air'; this.grounded = false; this.vVel = 0;
+    } else this.captureWipeoutVelocity(v);
+    const along = v.x * f.fx + v.z * f.fz, across = v.z * f.fx - v.x * f.fz, charge = this.charging ? this.chargeTimer : 0;
+    this.retireWallKickFlight();
+    this.railVault = null; this.boardLedge = null; this.boardLedgeAfterT = -1;
+    this.clearTightropeState(true);
+    this.cancelWipeoutActions();
+    this.trampolineAir = this.bounceJump = this.boardCrateBounce = this.grindExitAir = this.grindOllieAir = this.floatAir = this.swimJumpAir = false;
+    this.airJumpUsed = this.doubleJumpAir = false; this.starTimer = 0; this.footJumpStudyLaunch = null;
+    this.rearmAirSpinGlide();
+    this.runLevel!.lostBoard?.give();
+    if (!this.freeSkate) this.mountBoardFromFoot();
+    this.kiteAway = false; this.kiteTakeT = 0; this.kiteD = f.d;
+    const held = route.data.pulse !== undefined, hung = held && route.flightAt(route.data.pickup!) !== null;
+    if (held) this.kiteHoldT = this.kiteWait(route, route.data.pickup!, this.runLevel!);
+    if (hung) this.kiteReachV = along;
+    this.kiteMotion.take(hung ? 0 : along, across, this.grounded); this.kiteMotion.charge = held ? 0 : charge;
+    this.kiteDrama.close('catch', this.stance, 1);
+    sfx.play('railLand', .5, 1.25); sfx.play('woosh2', .5, .9);
+  }
+
   /** Hand the final promenade back to ordinary feet, after the last rewards. */
   private releaseKite(input: Input): void {
     this.kiteScrape.reset();
@@ -8030,6 +8206,15 @@ export class Player {
     if (aloft) {
       this.state = 'air'; this.vVel = Math.max(this.vVel, 7); this.airborneT = 0; this.airPeakY = this.pos.y;
       if (!rides) this.kiteDrama.close('dismount', this.stance, 1);
+    }
+    const level = this.runLevel;
+    if (level?.kiteRoute?.handed) {
+      // The course goes on from here, at a run: the throw carries him with nothing held, and the stick is read against
+      // where he is now, not against where he took the kite.
+      this.kiteAway = true; this.kiteD = -1; level.kiteDistance = Infinity;
+      this.airMomentum = aloft; this.walkRamp = this.walkRampForSpeed(carry);
+      this.laneCursor.s = -1; this.viewInput.reset(); this.turnedInput.reset();
+      this.travelDir = level.zoneAt(this.pos.x, this.pos.z)?.dir ?? 'S';
     }
   }
 
@@ -8271,6 +8456,7 @@ export class Player {
         }
       }
       if (this.groundHit.crumbleId !== undefined) level.touchCrumble(this.groundHit.crumbleId);
+      if (this.groundHit.mesh?.userData.wreck !== undefined) level.toonPark?.wrecks?.stood(this.groundHit.mesh, this.pos);
     }
     if (onConveyorBelt && dt > 0) {
       this.activeBeltVel.set(this.conveyorCarry.x / dt, 0, this.conveyorCarry.z / dt);
@@ -8331,13 +8517,19 @@ export class Player {
       else this.bail(Math.abs(this.speed), 'trip');
     }
     if (level.kiteRoute && this.state !== 'dead' && this.state !== 'gameover') {
-      this.kiteD = level.kiteRoute.project(this.pos.x, this.pos.z, this.kiteD, this.kiteFrame).d;
-      level.kiteDistance = this.kiteD;
+      if (this.kiteAway) this.reachForKite(level.kiteRoute);
+      if (!this.kiteAway) {
+        // (swinging under a handed kite he is as far as the flight has brought him: measured again from out at the side,
+        // a joint of a bending path could keep him)
+        if (this.kiteFloorY !== null) level.kiteRoute.sample(this.kiteD, this.kiteFrame);
+        else this.kiteD = level.kiteRoute.project(this.pos.x, this.pos.z, this.kiteD, this.kiteFrame).d;
+        level.kiteDistance = this.kiteD;
+      }
     }
     this.kiteDrama.step(dt);
     if (this.stepDeathOnly(dt, input, level)) return;
     if (level.downhillRoad?.data.freeSkate) this.syncDownhill(level);
-    if (level.kiteTow && !this.kiteReleased && this.state !== 'finished') {
+    if (level.kiteTow && !this.kiteAway && !this.kiteReleased && this.state !== 'finished') {
       const releaseZ = level.kiteRoute ? -Infinity : (level.finishBox.min.z + level.finishBox.max.z) * .5 + KITE_TOW.releaseDistance;
       if (level.kiteRoute && (this.kiteD >= level.kiteRoute.data.release || level.boss?.kite?.gone) && this.state !== 'grind') this.releaseKite(input);
       else if (this.state === 'ride' && this.grounded && this.pos.z <= releaseZ) this.releaseKite(input);
@@ -8579,6 +8771,7 @@ export class Player {
       this.stepRope(dt, input, level);
       this.stepBossEncounter(dt, level);
       this.blastCheck(level); // a bomb under the rope/ledge still gets you
+      this.burnCheck(level); // and so does lava that has come up over his feet
       this.updateSparks(dt);
       this.updatePuffs();
       this.updateFlyBoard(dt, level);
@@ -8600,6 +8793,7 @@ export class Player {
       this.stepHang(dt, input, level);
       this.stepBossEncounter(dt, level);
       this.blastCheck(level); // a bomb under the rope/ledge still gets you
+      this.burnCheck(level); // and so does lava that has come up over his feet
       this.updateSparks(dt);
       this.updatePuffs();
       this.updateFlyBoard(dt, level);
@@ -8877,43 +9071,7 @@ export class Player {
     // Perfect-balance boost window (combo-run crates): green sparkle cue.
     this.balanceBoostT = Math.max(0, this.balanceBoostT - dt);
     if (this.balanceBoostT > 0 && Math.random() < 0.3) this.emitSparks(1, 0x46e882, 1.2);
-    // COMBO RUN: the run lives exactly as long as the combo does. Any end —
-    // banked, bailed, eaten — with the gem still out there = run failed. And
-    // the combo must START promptly: the grace clock stops anyone strolling
-    // the whole course and popping one trick at the gem.
-    if (this.comboRun && this.comboFailT <= 0 && this.state !== 'dead') {
-      const live = this.comboMult > 0;
-      if (live) {
-        this.comboGraceT = 0; // the chain is rolling — grace did its job
-        this.comboWasLive = true;
-      } else if (this.comboWasLive) {
-        this.comboWasLive = false;
-        this.failComboRun(level);
-      } else if (this.comboGraceT > 0) {
-        this.comboGraceT -= dt;
-        if (this.comboGraceT < 1.0 && !this.comboGraceWarned) {
-          this.comboGraceWarned = true;
-          this.onComboGraceLow();
-        }
-        if (this.comboGraceT <= 0) this.failComboRun(level); // never started one
-      }
-    } else {
-      this.comboWasLive = this.comboMult > 0;
-    }
-    // The despair beat: the halo dissipates over it, then the standard
-    // fade-out carries you back to the very start of the level.
-    if (this.comboFailT > 0) {
-      this.comboFailT -= dt;
-      if (this.comboFailT <= 0 && this.state !== 'dead' && this.state !== 'gameover') {
-        this.comboDied = true;
-        this.state = 'dead';
-        this.activeBeltVel.set(0, 0, 0);
-        this.prevConveyorVel.set(0, 0, 0);
-        this.bailing = false;
-        this.respawnTimer = CONST.respawnDelay;
-        this.onDeath(); // fade to black; the respawn restores normal dress
-      }
-    }
+    this.stepComboRun(dt, level);
     this.pipeRideT = Math.max(0, this.pipeRideT - dt);
     this.pipeLandGraceT = Math.max(0, this.pipeLandGraceT - dt);
     if (this.state !== 'ride' || !this.grounded || !this.groundHit?.halfpipe?.sideOn) this.sideTravel = 0;
@@ -9537,9 +9695,9 @@ export class Player {
     this.updateSparks(dt);
     this.updatePuffs();
     this.updateFlyBoard(dt, level);
-    if(this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished'&&this.state!=='swim'){
+    if(this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished'){
       const water=level.lethalWaterSurfaceAt(this.pos.x,this.pos.z);
-      if(water!==null&&this.pos.y<water-LETHAL_WATER_DEPTH)this.enterWaterDeath(water);
+      if(water!==null&&(this.state!=='swim'||level.lethalWaterBurns)&&this.pos.y<water-LETHAL_WATER_DEPTH)this.enterDeadlySurface(level,water);
     }
     this.finishVisualStep(input, dt);
     const interactionPose=this.interactionPoseKey();
@@ -10119,7 +10277,7 @@ export class Player {
   private stepBossEncounter(dt: number, level: Level): void {
     if (level.isBossLevel || level.allowsCrystal === false) this.hasCrystal = false;
     // (a rail, a ledge or a stall takes over his velocity: no drift of the air before it outlives the hold)
-    if (!level.boss || this.encounterRider.holding) this.frameDriftX = 0;
+    if (!level.boss || this.encounterRider.holding) this.frameDriftX = this.frameDriftZ = 0;
     this.frameSlideX = 0;
     if (level.boss) {
       this.stepEncounterHeight(dt);
@@ -10174,8 +10332,10 @@ export class Player {
       },
       get groundMesh() { return player.grounded && player.groundHit ? player.groundHit.mesh ?? null : null; },
       get groundNormal() { return player.rideNormal; },
+      get grip() { return player.state === 'hang' && player.ledgeMoverId !== undefined ? player.runLevel?.movers[player.ledgeMoverId]?.mesh ?? null : null; },
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
+      get sliding() { return player.sliding && player.state === 'ride' && player.grounded; },
       get height() { return player.encounterHeight; },
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get rail() { return player.state === 'grind' ? player.grindRail : null; },
@@ -10193,6 +10353,7 @@ export class Player {
       get joints() { return player.kiteStage?.puppet?.joints ?? NO_JOINTS; },
       frame: (ax, ay, dt) => player.applyFrameForce(ax, ay, dt),
       launch: speed => player.launchFromFrame(speed),
+      bounce: up => player.bounceFromFrame(up),
       throwOff: (up, forward) => player.throwOffRail(up, forward),
       carryOnto: rail => player.carryGrindOnto(rail),
       unsettle: push => player.knockNeedle(push),
@@ -10214,9 +10375,9 @@ export class Player {
         player.speed *= keep;
         if (keep <= 0) { player.pos.x = player.prevPos.x; player.pos.z = player.prevPos.z; }
       },
-      rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
+      rebound: (vx, vy, vz) => player.reboundFromFrame(vx, vy, vz),
       stomped: () => player.stompFromFrame(),
-      tumble: spin => player.tumbleFromFrame(spin),
+      tumble: (spin, axis) => player.tumbleFromFrame(spin, axis),
       face: (x, z, most = Math.PI) => {
         if (player.state !== 'ride' || !player.grounded || player.freeSkate || player.isBailing || Math.abs(player.speed) > .5 || x * x + z * z < 1e-6) return;
         player.visualYaw = wrapAngle(player.visualYaw + THREE.MathUtils.clamp(wrapAngle(Math.atan2(x, z) - Math.PI - player.visualYaw), -most, most));
@@ -10225,12 +10386,16 @@ export class Player {
         if (player.state === 'ride' && player.grounded && !player.freeSkate && !player.isBailing) player.heldLine.take(grip, along, strain);
       },
       takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
-      kill: (cause, origin) => player.die(cause, origin),
+      kill: (cause, origin) => {
+        // (a sea under him takes him as any water does: with a splash, a sinking and the lens on it)
+        const sea = cause === 'water' ? player.runLevel?.lethalWaterSurfaceAt(player.pos.x, player.pos.z) ?? null : null;
+        if (sea !== null) player.enterWaterDeath(sea); else player.die(cause, origin);
+      },
       bank: checkpoint => {
         const level = player.runLevel;
         if (!level) return;
         if (checkpoint) level.activateCheckpoint(checkpoint, player.cratesBroken, player.fruit, player.points, 'silent');
-        else { level.activeCheckpoint = null; level.currentSpawn.copy(level.spawnPos); }
+        else { level.activeCheckpoint = level.skippedBackTo = null; level.currentSpawn.copy(level.spawnPos); }
       },
     };
   }
@@ -10284,7 +10449,7 @@ export class Player {
       if (!(this.vertAir || this.pipeHang)) this.frameDriftX += ax * dt;
       return;
     }
-    if (this.state !== 'ride' || !this.grounded) { this.frameDriftX = 0; return; }
+    if (this.state !== 'ride' || !this.grounded) { this.frameDriftX = this.frameDriftZ = 0; return; }
     // The drift of the air he just landed from is speed along the ground now: on the board, its part along
     // the board's line on the ground's plane (the landing has already laid the board's own velocity onto it).
     if (this.frameDriftX !== 0) {
@@ -10292,6 +10457,7 @@ export class Player {
       else this.walkVelocity.x += this.frameDriftX;
       this.frameDriftX = 0;
     }
+    if (this.frameDriftZ !== 0) { if (!this.freeSkate) this.walkVelocity.z += this.frameDriftZ; this.frameDriftZ = 0; }
     this.pushOnSurface(ax, ay, 0, dt);
   }
 
@@ -10450,9 +10616,21 @@ export class Player {
     this.bounceRefresh();
   }
 
+  /** Bounced off something that gives (a head, a belly, a stool kicked up under him), at this speed whatever he brought: a
+   * throw, which a slam does not punch through and a spent double jump does not weaken. */
+  private bounceFromFrame(up: number): void {
+    if (this.isBailing || up <= 0) return;
+    this.slamSquash = this.slamFlatT = 0; this.slamTailT = -1; // (nobody flies flat on his face)
+    if (this.state === 'ride') { this.launchFromFrame(up); return; }
+    if (this.state !== 'air' || this.vertAir || this.pipeHang) return;
+    if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; }
+    this.vVel = Math.min(up, CONST.maxFallSpeed);
+    this.bounceRefresh();
+  }
+
   /** Turned round against something hard in the air: he leaves it at (vx, vy), level space. A vert air
    * keeps to its face and only falls away. */
-  private reboundFromFrame(vx: number, vy: number): void {
+  private reboundFromFrame(vx: number, vy: number, vz = 0): void {
     if (this.state === 'ride' && this.grounded) this.launchFromFrame(Math.max(vy, 1));
     if (this.state !== 'air' || this.isBailing) return;
     if (this.vertAir || this.pipeHang) { this.vVel = Math.min(this.vVel, Math.min(vy, -2)); return; }
@@ -10460,6 +10638,7 @@ export class Player {
     if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; this.bounceRefresh(); }
     this.vVel = THREE.MathUtils.clamp(vy, -CONST.maxFallSpeed, CONST.maxFallSpeed);
     this.frameDriftX = this.freeSkate ? vx - this.speed * this.axisF.x : vx;
+    this.frameDriftZ = this.freeSkate ? 0 : vz;
   }
 
   /** An encounter's enemy stomped from above: the bounce every enemy stomp gives (a slam punches straight
@@ -10475,9 +10654,9 @@ export class Player {
   }
 
   /** Knocked down by the stage under him (a catch that slams it up into his feet): a grind or a lip stall is let
-   * go of and he tumbles as a botched landing does, the board thrown, turning about the play plane's normal at
-   * `spin` rad/s; true if he went down. A hang, a rope and a wall ride keep him for now (their own exits are theirs). */
-  private tumbleFromFrame(spin: number): boolean {
+   * go of and he tumbles as a botched landing does, the board thrown, turning about the play plane's normal (or level
+   * X) at `spin` rad/s; true if he went down. A hang, a rope and a wall ride keep him for now (their own exits are theirs). */
+  private tumbleFromFrame(spin: number, axis: 'x' | 'z' = 'z'): boolean {
     if (this.state === 'dead' || this.state === 'gameover' || this.state === 'finished' || this.isBailing || this.invincible) return false;
     if (this.state === 'hang' || this.state === 'rope' || this.wallriding) return false;
     if (this.state === 'grind') this.exitGrind(0, this.runLevel ?? undefined);
@@ -10489,7 +10668,7 @@ export class Player {
     if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; }
     this.landingScoring = false;
     const grounded = this.state === 'ride' && this.grounded, hit = this.groundHit;
-    this.bail(Math.abs(this.speed), 'landing', Math.max(42, Math.abs(this.speed), Math.abs(this.vVel)), _tumbleSpin.set(0, 0, spin));
+    this.bail(Math.abs(this.speed), 'landing', Math.max(42, Math.abs(this.speed), Math.abs(this.vVel)), axis === 'x' ? _tumbleSpin.set(spin, 0, 0) : _tumbleSpin.set(0, 0, spin));
     if (grounded) {
       // (slapped down where he stood, the body kicks back up off the deck: grounded, the sprawl would end at once)
       if (hit) this.noteRagdollGroundImpact(hit);
@@ -11634,13 +11813,13 @@ export class Player {
   private recordSafeRecovery(level:Level,dt:number):void {
     if(!level.hasOutOfBoundsSurfaces)return;
     const hit=this.groundHit;
-    if(!this.grounded||this.state!=='ride'||this.isBailing||!hit||hit.outOfBounds||hit.lethal||hit.normal.y<.95||hit.speedPadId){this.recoverySampleTime=0;return;}
+    if(!this.grounded||this.state!=='ride'||this.isBailing||!hit||hit.outOfBounds||hit.lethal||hit.normal.y<.95||hit.speedPadId||hit.mesh?.userData.unsafe){this.recoverySampleTime=0;return;}
     this.recoverySampleTime+=dt;if(this.recoverySampleTime<.45)return;this.recoverySampleTime=0;
     // Keep one sample behind the rider and require a supported footprint, so
     // returning from a fall cannot place them on the very edge they just left.
     for(const [x,z]of [[-1.3,-1.3],[1.3,-1.3],[-1.3,1.3],[1.3,1.3]]){
       const support=this.queryGround(level,x,z,this.pos.y+.5);
-      if(!support||support.outOfBounds||support.lethal||support.normal.y<.9||Math.abs(support.y-this.pos.y)>.6)return;
+      if(!support||support.outOfBounds||support.lethal||support.mesh?.userData.unsafe||support.normal.y<.9||Math.abs(support.y-this.pos.y)>.6)return;
     }
     this.recoveryAnchor.copy(this.recoveryCandidate);this.recoveryHeading.copy(this.recoveryCandidateHeading);
     this.recoveryCandidate.copy(this.pos);this.recoveryCandidateHeading.copy(this.axisF);
@@ -12348,12 +12527,14 @@ export class Player {
     if (this.boardRules(level) && this.stepParkBoardStop(dt, input, level)) {
       // A stopped board keeps its static support, but a pickup lift can
       // arrive under the wheels without the board moving at all.
-      const carried = this.conveyorCarry.lengthSq() > 0 || this.groundHit?.moverId !== undefined;
-      if (carried || (!legacySupportReplay() && level.pickupLifts.some(lift => lift.ready(this.pos, STAIR_RISE)))) {
+      // (nor can it trust ground that may give way, and a tub of a wheel may slide in under it: toonWrecks.ts)
+      const loose = this.groundHit?.mesh?.userData.wreck !== undefined, carried = this.conveyorCarry.lengthSq() > 0 || this.groundHit?.moverId !== undefined || loose;
+      const lifted = !carried && level.toonPark?.wrecks?.comesUnder(this.pos, STAIR_RISE) === true;
+      if (carried || lifted || (!legacySupportReplay() && level.pickupLifts.some(lift => lift.ready(this.pos, STAIR_RISE)))) {
         const hit = this.queryGround(level);
-        if (hit && hit.y >= this.pos.y - 1.4 && hit.y <= this.pos.y + STAIR_RISE) {
+        if (hit && hit.y >= this.pos.y - (loose ? .3 : 1.4) && hit.y <= this.pos.y + STAIR_RISE) {
           if (!carried) {
-            if (!isPickupLift(hit) || hit.y <= this.pos.y) return;
+            if (!lifted && !isPickupLift(hit) || hit.y <= this.pos.y) return;
             this.stepRenderOffsetY = this.pos.y - hit.y;
           }
           this.pos.y = hit.y;
@@ -15234,6 +15415,7 @@ export class Player {
       if (railTransferAir) this.pos.addScaledVector(this.axisL, this.grindAirLat * dt);
       if (this.slideAirLat !== 0) this.pos.addScaledVector(this.axisL, this.slideAirLat * dt); // slide-jump cross-heading launch
       if (this.frameDriftX !== 0) this.pos.x += this.frameDriftX * travelDt; // a boss stage's pull (applyFrameForce)
+      if (this.frameDriftZ !== 0) this.pos.z += this.frameDriftZ * travelDt;
       this.pos.y += this.vVel * verticalDt;
       // Semi-implicit Euler loses half a step of lift. Retain the same
       // correction as the original arc at every spring rate.
@@ -19378,6 +19560,10 @@ export class Player {
       out.x += this.frameDriftX;
       vectorOwned = true;
     }
+    if (Math.abs(this.frameDriftZ) > 0.01) {
+      out.z += this.frameDriftZ;
+      vectorOwned = true;
+    }
     out.y = 0;
     return vectorOwned;
   }
@@ -19385,7 +19571,7 @@ export class Player {
   private cancelWipeoutActions(): void {
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     // (the wipeout's velocity has taken in a boss stage's drift: it must not move him again when he stands up)
-    this.frameDriftX = 0;
+    this.frameDriftX = this.frameDriftZ = 0;
     // A wipeout owns every gameplay layer until recovery. Centralising this
     // matters because ordinary bails, snapped boards, rail falls, and PvP all
     // enter through different call sites; none may resume a stale move later.
@@ -19638,6 +19824,7 @@ export class Player {
     this.slideAirLat *= TUNING.bailSpeedKeep;
     this.vertLatVel *= TUNING.bailSpeedKeep;
     this.frameDriftX *= TUNING.bailSpeedKeep;
+    this.frameDriftZ *= TUNING.bailSpeedKeep;
     this.armBailRecovery(bailDuration);
     if (this.bailPhysics === 'active') {
       this.bailEntryTravel.set(entryX, entryVertical, entryZ);
@@ -19892,7 +20079,7 @@ export class Player {
     this.grindJumpInput.set(this.rawInput.moveX, this.rawInput.moveY);
     // Drop a rider where the support went under, before a floating bar
     // can reappear upstream. A disappearing surface edge releases too.
-    if (!rail.grindable && (rail.floating || level.isSurfaceEdgeRail(rail))) {
+    if (!rail.grindable && (rail.floating || rail.letsGo || level.isSurfaceEdgeRail(rail))) {
       this.exitGrind(0, level);
       return;
     }
@@ -22818,6 +23005,13 @@ export class Player {
       }
     }
 
+    // What gives way, moves or hurts in a toon park (toonWrecks.ts). What he bursts through is gone before it is a wall to him.
+    const wrecks = level.toonPark?.wrecks;
+    if (wrecks && this.state !== 'finished') {
+      const met = wrecks.meets(this.playerBox, this.prevPos, this.pos, dt, !this.isBailing && this.invulnTimer <= 0 && !this.invincible);
+      if (met?.kind === 'thrown') this.blownUp(met.up, level, met.aside); else if (met) { this.struck(met.push); return; }
+    }
+
     // Crushers: the block is a solid wall while resting or rising, and a
     // press while it slams — get caught under it and you're flattened.
     for (const cr of level.crushers) {
@@ -22999,7 +23193,7 @@ export class Player {
         }
         return false;
       } : undefined;
-      let hitSide=false, slidVelocity=false;
+      let hitSide=false, slidVelocity=false;const carried=this.kiteFloorY!==null;
       if(!wallMove&&!this.wallriding&&this.wallPlantStickT<=0&&this.state!=='hang'){
         hitSide=level.meshSideCollisions?.resolve(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT,rampContact,
           undefined, walking ? this.walkVelocity : undefined, !this.freeSkate && !this.isBailing && !legacyStepReplay())??false;
@@ -23012,6 +23206,14 @@ export class Player {
         if(!hitSide&&parkFace){
           const n=parkFace.normal,penetration=(this.pos.x-parkFace.x)*n.x+(this.pos.z-parkFace.z)*n.z;
           if(penetration<0){this.pos.addScaledVector(n,-penetration);ROCK_CONTACT.copy(n);hitSide=true;}
+        }
+        // Under a handed kite nothing may hold him while the flight goes on: a mover or a mesh with sides ends the run
+        // head-on, and beside him he gets his feet to it, as with a wall.
+        if(hitSide&&carried){
+          const side=ROCK_CONTACT.dot(this.axisL);
+          if(Math.abs(side)<.7){this.kiteDrama.fatal('wall',0);this.die('wall');return;}
+          this.kickOffKiteWall(Math.sign(side),level);hitSide=false;
+          this.translateCollisionBoxes(this.pos.x-sideContactX,this.pos.y-sideContactY,this.pos.z-sideContactZ);
         }
         // The side of a body may not push him out through a hidden shore wall:
         // off an edge grind he stays over the body, wedged between both he stops.
@@ -23079,7 +23281,7 @@ export class Player {
         }
       }
       for (const w of level.walls) {
-        if (w === this.exitBackWall || w === this.strideDropWall || this.passesTripObstacle(w)) continue;
+        if (carried || w === this.exitBackWall || w === this.strideDropWall || this.passesTripObstacle(w)) continue; // (the kite's own pass had them)
         // Airborne rail bails must tumble freely off skinny bars/ropes even inside
         // narrow single-plane side-scrolling corridors instead of pinching on the rail.
         if (this.isBailing && this.railBailRef !== null && !this.grounded && level.isInvisibleWall(w)) continue;
@@ -23354,7 +23556,7 @@ export class Player {
     // someone on the deck, so rolling past its shoulder still does nothing.
     const onPad = this.grounded && !!this.groundHit?.finishPad;
     if (this.kiteReleased && this.grounded && !onPad) this.kiteFinishJump = false;
-    const finishReady = !level.kiteTow || this.kiteReleased && (!!level.kiteRoute || this.kiteFinishJump);
+    const finishReady = !level.kiteTow || this.kiteAway || this.kiteReleased && (!!level.kiteRoute || this.kiteFinishJump);
     // (down a hill road it is a line, and it runs on over the ground on both sides: the clock stops as he crosses it, and
     // he finishes whatever he is in the middle of)
     const hill = level.downhillRoad, run = hill && this.downhill?.road === hill ? this.downhill : null;
@@ -24890,6 +25092,8 @@ export class Player {
   }
 
   private meetMetalCrate(level: Level, c: Crate, dt: number): void {
+    // (carried by a handed kite he cannot be stopped by it and hang there: it ends the run)
+    if (this.kiteFloorY !== null) { this.kiteDrama.fatal(c.box.max.y < this.pos.y + 1.1 ? 'trip' : 'wall', 0); this.die('wall'); return; }
     if (this.freeSkate && !this.isBailing && !this.invincible && !this.sliding && !this.slamActive) {
       const { nx, nz, depth } = crateSide(c.box, this.playerBox);
       // Extra nose reach is along the approach only. A board passing beside
@@ -25513,7 +25717,7 @@ export class Player {
     this.raycaster.far = Math.max(0.05, rayTop - rayBottom);
     const hits = this.raycaster.intersectObjects(level.parkSurfaces?.nearby(x,z) ?? level.groundMeshes, false);
     for (const hit of hits) {
-      const data = hit.object.userData as { halfpipe?: unknown; pipeDeck?: unknown; vert?: boolean; ledgeGrab?: boolean; ledgeReceiverDrop?: number; feetOnly?: boolean; cued?: boolean };
+      const data = hit.object.userData as { halfpipe?: unknown; pipeDeck?: unknown; vert?: boolean; ledgeGrab?: boolean; ledgeReceiverDrop?: number; feetOnly?: boolean; cued?: boolean; wreck?: number };
       const vert = !!data.halfpipe || !!data.pipeDeck || data.vert === true;
       if ((!this.ledgeOnVert && vert) || !hit.face || (!landingReceiver && data.ledgeGrab === false)) continue;
       LEDGE_FACE_NORMAL.copy(hit.face.normal)
@@ -25531,7 +25735,7 @@ export class Player {
         receiverDrop: data.ledgeReceiverDrop,
         slope: LEDGE_FACE_NORMAL.y < .9999 && !legacyLedgeReplay()
           ? new THREE.Plane().setFromNormalAndCoplanarPoint(LEDGE_FACE_NORMAL, hit.point) : undefined,
-        vert, feetOnly: data.feetOnly === true, piece: data.cued === true ? hit.object : undefined,
+        vert, feetOnly: data.feetOnly === true, piece: data.cued === true || data.wreck !== undefined ? hit.object : undefined,
       };
     }
     return null;
@@ -26892,6 +27096,7 @@ export class Player {
       : this.ledgeDropFall && this.state === 'air' ? 'drop' : this.dropInPerch && this.dropInPerchFromFoot ? 'perch'
       : this.railVault?.skate && this.railVaultOnHand ? 'vault' : this.boardLedge ? 'ledge'
       : this.kiteDock ? 'kite-dock'
+      : this.kiteCatching ? 'kite-take'
       : this.state === 'rope' && this.ladderGrip ? 'ladder'
       : this.ladderBoard.crossing ? 'ladder-leap'
       : this.airSpinGlideActive ? 'glide' : this.state === 'air' && this.starTimer > 0 && !this.slideJumpAir ? 'star'
@@ -26953,6 +27158,7 @@ export class Player {
         : fromBrink ? (now === 'reach' ? .09 : .13)
         : was === 'reach' && now === 'free' && this.state === 'air' && !this.slamActive ? .095
         : now === 'kite-dock' ? .145                                 // release the riding stance before the soles meet the pad
+        : now === 'kite-take' ? .13                                  // off his stride, or out of his jump, onto the bar and the deck
         : now === 'kite-jump' && was === 'free' ? .11
         : now === 'run' && this.sideLoopPush > .001 ? .115
         : 0;
@@ -27942,6 +28148,7 @@ export class Player {
     this.runTime += dt;
     this.ledgeSourceSeconds += dt;
     if (this.ledgePiece?.userData.standing === false) { this.ledgeLetGo(); this.measurePlanar(dt); return; }
+    if (this.ledgePiece?.userData.wreck !== undefined) level.toonPark?.wrecks?.stood(this.ledgePiece, this.pos); // (his weight is on it as if he stood there)
     if (this.ledgeMoverId !== undefined) {
       const carry = level.moverCarryTransform(this.ledgeMoverId);
       if (carry?.matrix) {
@@ -31649,7 +31856,7 @@ export class Player {
     }
     if(this.drowningY===null){
       const water=level.lethalWaterSurfaceAt(this.pos.x,this.pos.z);
-      if(water!==null&&this.pos.y<=water-LETHAL_WATER_DEPTH)this.enterWaterDeath(water);
+      if(water!==null&&!level.lethalWaterBurns&&this.pos.y<=water-LETHAL_WATER_DEPTH)this.enterWaterDeath(water);
     }
     if(this.drowningY!==null){
       this.deathElapsed+=dt;this.drowningTime+=dt;
@@ -31708,6 +31915,16 @@ export class Player {
     this.deathSupport = hit;
   }
 
+  /** Water takes him down with it. Lava burns him where he stands, like lava he steps on. */
+  private enterDeadlySurface(level:Level,surface:number):void {
+    if(level.lethalWaterBurns)this.die();else this.enterWaterDeath(surface);
+  }
+  private burnCheck(level:Level):void {
+    const lava=level.lethalWaterSurfaceAt(this.pos.x,this.pos.z);
+    if(lava===null||!level.lethalWaterBurns||this.pos.y>=lava-LETHAL_WATER_DEPTH)return;
+    if(this.state==='rope'){this.ropeBody.release(0);this.ropeObj=null;this.ropeClimbDirection=0;}
+    this.die();
+  }
   private enterWaterDeath(surface:number):void {
     if(this.drowningY!==null)return;
     this.die('water');
@@ -32376,7 +32593,7 @@ export class Player {
       this.landingX.reset();
     } else {
       this.shadowGroundY = this.queryShadowGround(level, true);
-      if (this.swimming) this.landingX.reset();
+      if (this.swimming || level.boss?.plumbs) this.landingX.reset();
       else this.landingX.commit(level, this.pos, this.shadowHits,
         this.grounded ? 'grounded' : this.state === 'air' ? 'air' : 'attached');
       this.shadowHits.length = 0;
@@ -37274,7 +37491,7 @@ export class Player {
     // finger tracks run afterward and therefore remain the final authority.
     const gloveOpen = THREE.MathUtils.clamp(Math.max(crawlMove, crouchW * 0.35, this.groundSpinMotion?.arms ?? 0), 0, 1);
     const gloveGrip = THREE.MathUtils.clamp(
-      Math.max(this.grabPose, ledgeW, ropeHangW, this.grindArmPose, this.kiteTowing || this.kiteVisual?.flyingAway && !this.kiteReleased ? 1 : 0),
+      Math.max(this.grabPose, ledgeW, ropeHangW, this.grindArmPose, this.kiteTowing || this.kiteVisual?.flyingAway && !this.kiteReleased && !this.kiteAway ? 1 : 0),
       0,
       1,
     );
@@ -38818,9 +39035,9 @@ export class Player {
         this.armL && this.elbowL && this.wristL ? {root: this.armL, mid: this.elbowL, end: this.wristL, grip: this.gloveRight?.gripSocket} : null,
         this.armR && this.elbowR && this.wristR ? {root: this.armR, mid: this.elbowR, end: this.wristR, grip: this.gloveLeft?.gripSocket} : null,
         this.cam?.aspect ?? 1.6, this.kiteGrab.hang, this.stance>0?0:1, this.headM??undefined, dt, this.runLevel?.worldSolids,
-        this.runLevel?.kiteRoute ? {yaw:Math.atan2(-this.axisF.x,-this.axisF.z),aloft:this.kiteSwing.active?1:0,sail:this.runLevel.boss?.kite?.sail} : undefined);
+        this.runLevel?.kiteRoute ? {yaw:Math.atan2(-this.axisF.x,-this.axisF.z),aloft:this.kiteSwing.active?1:0,canopy:this.runLevel.kiteRoute.canopyAt(this.kiteD),sail:this.runLevel.boss?.kite?.sail} : undefined);
       if (this.kiteGrab.hang < .01) this.aimGaze(this.axisF);
-    } else if (this.kiteVisual) this.kiteVisual.root.visible = this.kiteVisual.flyingAway;
+    } else if (this.kiteVisual) this.kiteVisual.root.visible = this.kiteInSight;
     if (this.wallridePose > .001 && !this.isBailing && (this.state === 'air' || this.state === 'ride')) {
       // A wallie replaces both velocity components in one tick. Hold the
       // last sightline as the outgoing air turns his head toward the launch.

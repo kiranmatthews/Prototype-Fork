@@ -13,7 +13,7 @@ This is the Codex/sol fork of
 - [BONE MAN crystal placement rules](docs/CRYSTAL_DESIGN_BIBLE.md) cover the landmark, approach, camera, retries and pickup.
 - [Unity-backport level primitives](docs/UNITY_BACKPORT_PRIMITIVES.md)
 - [Level-editor round-trip contract](docs/EDITOR_ROUNDTRIP.md)
-- [Park kit](docs/PARK_KIT.md): sculpted skateparks from code, in a toon look of their own. The grey box of the [Motu Beach Invitational](docs/MOTU_BEACH_PARK.md) is built with it.
+- [Park kit](docs/PARK_KIT.md): sculpted skateparks from code, in a toon look of their own. The grey boxes of the [Motu Beach Invitational](docs/MOTU_BEACH_PARK.md) and of the [Deadwater Cup](docs/DEADWATER_CUP_PARK.md) are built with it.
 - [Universal ground-query acceleration](docs/GROUND_QUERY_ACCELERATION.md)
 - [Unity Surf Cruiser skateboard + shape lab port](docs/UNITY_SKATEBOARD_WEB_PORT.md)
 - [Unity spin effects + orbital-ring lab port](docs/UNITY_SPIN_EFFECTS_WEB_PORT.md)
@@ -226,6 +226,17 @@ that go on where a rail ends. 63 of its 174 boxes are off that ride. Direct link
 `?playtest&level=pier-pressure`. See
 [docs/PIER_PRESSURE.md](docs/PIER_PRESSURE.md); `npm run check:pier-pressure`
 rides it with the real player and measures its rhythm.
+
+`King Tide` is a boss fought on foot, from platform to platform. Seven cut logs
+stand on a sandbar like stools round a fire, and a sea ogre over twice Bone Man's
+height comes down on them: be on the one next door, and it throws you over his
+head. The tide comes in under the fight, so the same logs stand planted, then
+float, then run past in rows, and his minions hop after you from log to log. It is
+a greybox: every body and prop in it is ready to be given a
+[skin](docs/KING_TIDE_SKINNING.md). Direct link:
+`?playtest&level=king-tide`. See [docs/KING_TIDE.md](docs/KING_TIDE.md);
+`npm run check:king-tide` plays it from the first jump to the last with the real
+player.
 
 `Torchlight Trouble` is rocks that float in a night without a floor. Everything that
 moves goes round in the same eight beats, and in a row each stone runs one jump behind

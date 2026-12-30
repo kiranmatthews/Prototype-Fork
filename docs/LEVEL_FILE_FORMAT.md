@@ -90,6 +90,15 @@ A diagonal keeps the same input magnitude, capped at one. Leave `sideOn`
 off this rectangle and end the straight zone where the road begins to turn.
 The view, track and edges are still authored separately.
 
+## Kite tows
+
+`kiteTow: true` puts him under a kite that pulls him down -Z. `kiteRoute` makes it follow a path
+instead, with flights, camera shots and moving scenery, and lets it go at `release` for a finish on foot.
+With `kiteRoute.pickup` the kite waits for him partway, and the course before that point and after the
+release is an ordinary one. `src/kiteRoute.ts` lists the fields and validates them;
+[GREYBOX_ROUTE.md](beach-street/GREYBOX_ROUTE.md) explains how to author them. A `kiteRoute` without
+`kiteTow: true` is rejected.
+
 ## Authored values
 
 Coordinates use metres in Three.js's right-handed, Y-up world. The normal corridor travels toward negative Z. Component `p` is its authored anchor; anchors vary by primitive, so consult the comments on `CustomComponent` before generating files. For a box platform, `p` is its centre and the supported top is `p[1] + s[1] / 2`.
@@ -117,10 +126,12 @@ is drawn the archive's way while it is played (`docs/SKATE_ARCHIVE.md`).
 
 `toonPark` makes a `skatepark` level of our own ride by those same park rules and wear the same toon light and ink,
 with none of the archive's art: `{ "look": "motu-beach", "water": [{ "minX", "maxX", "minZ", "maxZ", "y" }], "land": [{ "minX",
-"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, sky and sea (`src/motuBeachLook.ts`; an archived park's look, `motu-volcano`, comes with its level);
+"maxX", "minZ", "maxZ" }], "burns": [[x, z, radius, how badly]] }`. `look` names a built-in set of paints, cloths, sky and sea: `motu-beach` (`src/motuBeachLook.ts`) or `deadwater` (`src/deadwaterLook.ts`); an archived park's look, `motu-volcano`, comes with its level;
 `water` lists up to 16 sheets that are swum, of which the first is drawn, to the horizon, at its `y`; `land` lists up to 16
 boxes in which the ground is hollow over that water: nobody swims there, and whoever comes in under the ground, through a gap or
-from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) A level that carries
+from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) `burns` lists up to 96 rounds on the
+map where it once burnt, the last number of each from 0 to 2 (1 is coal in its middle): whatever stands there, in whatever paint, is drawn singed,
+charred or coal, long cold and weathered; only paints the look calls newer than the fire (`fresh`) are not. A level that carries
 `toonPark` without `skatepark: true`, or beside `shopifyPark` or `shopifySet`, is rejected. Its parts stay ordinary components,
 picked, moved, saved and exported like any others:
 
@@ -138,6 +149,14 @@ picked, moved, saved and exported like any others:
 - **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
   that its wall lies to the right of its direction. A rail is drawn as a pipe unless it is `invisible` (an edge that something
   else shows).
+- **What gives way, moves or hurts.** A painted mesh or a rail may carry `wreck: { "of": "name" }`: all parts of a group that name the same
+  thing are one thing, and one of its meshes adds `"rule": { "does": …, "pivot": [x, y, z], … }`, which says what it does (`gives`, `smashes`,
+  `topples`, `turns`, `circles`, `swings`, `slams`, `blows`, `floats` or `watches`; the fields of each are in [`src/parkKit/wreck.ts`](../src/parkKit/wreck.ts), and
+  [the park kit](PARK_KIT.md) tells how to use them). The pivot is counted from that mesh's own `p`; a `zone` or a `hub` from the pivot. A thing whose
+  meshes have `copies` is a thing of its own in each place; a rail then says which with `copy` (0 is the first). It is drawn where it comes to lie or
+  to land, and a part of it is ground, wall or line only while it is there. Not on a coping, a `vert: true` wall, or anything `outOfBounds` or `lethal`, and
+  only in a level with a `toonPark`. A copy `s` times as large has a zone, a hub and a pose `s` times as large. A part whose thing has lost its `rule`
+  is an ordinary part, and stands where it is. In the editor its parts stand still and are edited like any others.
 - A paint may be a **cloth** of the look's: a mesh of four corners in it moves in the wind, in the shape its corners give it (lying
   flat, with one corner given twice, it is a three-cornered sail). Or it may be **water**: a level sheet of it is drawn like the sea,
   moving, for a pond above the sea's own height. (It is only seen: put an unseen sheet with `outOfBounds` under one nobody may enter.)
@@ -214,7 +233,7 @@ from the geometry, wherever on-foot ledge grabs are allowed.
   of clear top past the lip at speed. A box's straight face is read, and an edge with no wall under it
   the way a ledge catch finds one; `wallpath` and invisible walls are not gone up, and neither are
   crates, moving platforms, slot steps or vert.
-- **Where it does not happen.** In levels with `ledgeGrabs: false`, kite tows, boss levels, the hub
+- **Where it does not happen.** In levels with `ledgeGrabs: false`, under a kite, in boss levels, the hub
   and always-skate parks; while Grind is held (that asks for the wallride or the lip's own grind), a
   wall plant has been pressed, or he is in a grab (held, or still being let go), in a manual, on vert
   or in a pipe. There the older rule holds: a slow ride into a face stops against it and a fast one is
@@ -375,8 +394,8 @@ stands until it goes (`to`, `burst`).
 
 | Field | Meaning |
 | --- | --- |
-| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone`. `"blast"`: the fire of an explosion reaches the piece, or `zone` (not for a stone, a bolt or a lamp) |
-| `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for `from`, for a stone, and for a boulder that is to set off a bolt or a lamp |
+| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone`. `"blast"`: the fire of an explosion reaches the piece, or `zone` (not for a stone, a bolt or a lamp). `"checkpoint"`: he takes the checkpoint box that stands in `zone` (not for a stone, a bolt or a lamp). In a time trial there are no boxes, so it never goes off; after a death at that box it plays again from the start. Good for a sign that says *saved*, not for ground he needs |
+| `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for a checkpoint, for `from`, for a stone, and for a boulder that is to set off a bolt or a lamp |
 | `visit` | `"first"`: plays once a visit to the level; on every later try it has already happened. `"again"`: only on those later tries. A long opening and a short one can so share a place |
 | `holds` | `true`, with `by: "runner"` and `to` or `burst`, for a piece in sight: from its trigger until it leaves or breaks it has hold of the rider. He stands still, and can jump |
 | `delay`, `shake` | Seconds before it starts (0–30), and how many of them it trembles (never more than `delay`) |
@@ -412,7 +431,8 @@ through `p`. A `mover` with `orbit` may turn the other way with a negative `spee
 **After a death** the course looks as it did where he starts again. What the rider himself set off behind that place stays as it
 fell. Everything a boulder breaks is whole again from where the next boulder waits. In a level without a chase, whatever had happened
 when he took his checkpoint stays. L, the key that skips ahead, sets off what the rider would have passed; in a level without a chase
-it leaves the pieces as they are.
+it leaves the pieces as they are, but for those along the flights of a kite that the course hands him (`kiteRoute.pickup`). K, the key
+that steps back, puts everything as it was when he took that checkpoint; at one he only ran past, as at the last one he took before it.
 
 **In the editor** a set piece stands where it is authored, whole and in sight. Moving, turning, scaling or copying it takes its zone,
 hinge and route along.
@@ -546,6 +566,10 @@ The following `downhill` settings also apply to campaign courses.
 | `manuals` | Set to `true` to allow up/down flicks for manuals at speed. |
 | `fatalEdges` | Set to `true` for roads with no shoulder. Rolling off costs an attempt. The finish spans only the road and excludes active falls. |
 | `freeSkate` | Up to 32 rectangles in the form `[minX, minZ, maxX, maxZ]`. Inside one, the regular board and course camera take over at the rider's current speed. Place the boundaries on straight, supported ground. A fall or finish in progress runs to completion. |
+
+### Lava that rises
+
+A mesh with `lethal: true`, `solid: false` and `burns: true` is a sheet of lava. It burns a player whose feet are more than 12 cm under its surface, whatever floor lies between, and needs no water style. A `cue` with `from` may bring it up, along or round a bend: draw it where it ends. The highest sheet over a player counts, so keep its outline clear of anything he may still stand on, ride or fly over below its last height. Leave no checkpoint between the trigger and that height, because a restart there finds the sheet at its end. The game checks the sheet on every step of play. Run `node tools/test-rising-lava.mjs` after a change to it. A sheet that is out of sight burns nobody: before a `hidden` cue, once it is `gone`, after a `burst`.
 
 ### Playable water
 

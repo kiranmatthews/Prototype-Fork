@@ -1,5 +1,8 @@
 # Deadwater Cup
 
+This is the published competition. A park drawn anew for the same slot, a pleasure pier that burnt years ago, is a level of its own beside it:
+[Deadwater Cup (Grey Box)](DEADWATER_CUP_PARK.md).
+
 The competition restores the latest non-linear Deadwater layout from commit
 `871051744312ccfe8d0bcc9b2c6dda833fed1789` (before the linear conversion in
 `3ed439e`). It is an additional venue, not a replacement for the downhill course.

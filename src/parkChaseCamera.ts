@@ -82,6 +82,8 @@ interface ArmSubject {
   tapping: boolean;
   feet: Readonly<THREE.Vector3>;
   velocity: Readonly<THREE.Vector3>;
+  /** How fast he goes over what he stands on, where that moves with him (a tub of a wheel): a drop ahead of it is none of his. */
+  own: number;
   /** His flat heading. */
   forward: Readonly<THREE.Vector3>;
   /** Keep the arm's bearing: he is strafing on foot under Strafe Holds Camera. */
@@ -177,7 +179,7 @@ class ChaseArm {
     else if (this.holding) armDir.copy(this.heldDir);
     else { this.heldDir.copy(armDir); this.holding = true; }
     this.updateSlope(vel, speed, air, elevation, n, snap);
-    this.updateDrop(subject.world, speed, air, subject.grinding, n, snap);
+    this.updateDrop(subject.world, Math.min(speed, subject.own), air, subject.grinding, n, snap);
     const tilt = clamp(Math.max(this.slopeElevation, this.dropElevation), -10, 75);
     const flat = distance * Math.cos(tilt * DEG);
     // Travelling at the camera, the arm goes slack and lets him pass beside it.
@@ -710,7 +712,7 @@ export class ParkChaseCamera {
     syncChaseArmToFreeOrbit(this);
     const hold = (steer && this.strafeHold(player, controls)) || this.recovering || this.impactTime > .32;
     this.arm.update(dt, {grounded: this.grounded, grinding: this.grinding, tapping: this.tapping, hold,
-      feet: this.feet, velocity: this.armVelocity, forward: this.forward, world: this.world});
+      feet: this.feet, velocity: this.armVelocity, own: player.carried ? Math.abs(player.speed) * RIDER_SCALE : Infinity, forward: this.forward, world: this.world});
     // The right stick and a mouse drag look round him in Shopify's units: its
     // stick turns 600 of them a second, and a drag one a pixel.
     const looked = controls.lookX !== 0 || controls.lookY !== 0;

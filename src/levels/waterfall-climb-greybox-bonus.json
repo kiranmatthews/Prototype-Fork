@@ -50,6 +50,11 @@
     {
       "id": 20,
       "nm": "The sluice seal reveals two stepping stones"
+    },
+    {
+      "id": 106,
+      "nm": "Banks · hidden spillway",
+      "editorOnly": true
     }
   ],
   "components": [
@@ -130,6 +135,32 @@
     {"t":"crate","p":[168,6.8,0],"kind":"wood","nm":"Last spillway parcel","grp":2},
     {"t":"crate","p":[168,7.76,0],"kind":"wood","nm":"Last spillway parcel · upper 1","grp":2},
     {"t":"crate","p":[168,8.72,0],"kind":"wood","nm":"Last spillway parcel · upper 2","grp":2},
-    {"t":"mesh","p":[84,-4.7,0],"vertices":[-105,0,-12,105,0,-12,105,0,12,-105,0,12],"indices":[0,2,1,0,3,2],"solid":false,"doubleSided":true,"tex":"solid","color":"#86aecd","castShadow":false,"nm":"Flat spillway pond"}
+    {"t":"mesh","p":[84,-4.7,0],"vertices":[-105,0,-12,105,0,-12,105,0,12,-105,0,12],"indices":[0,2,1,0,3,2],"solid":false,"doubleSided":true,"tex":"solid","color":"#55ce25","castShadow":false,"nm":"Flat spillway pond","materialStyle":"lime-water","uvs":[-105,-1,105,-1,105,1,-105,1]},
+    {"t":"decor","nm":"Violet elephant ears","grp":106,"dkind":"grovetaro","vr":1,"tn":1,"w":3.1,"p":[7,-4.78,-6.1],"yaw":95,"amp":-6,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Sulphur spikes","grp":106,"dkind":"grovereed","vr":1,"tn":1,"w":1.457,"p":[9.635,-4.7,-5.89],"yaw":149,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Sea glass fern","grp":106,"dkind":"grovefern","vr":3,"tn":1,"w":1.736,"p":[4.582,-4.7,-5.38],"yaw":53,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Blue fingers","grp":106,"dkind":"groveshoot","vr":0,"tn":1,"w":2.945,"p":[7.775,-4.7,-5.07],"yaw":105,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Washed-up waste","grp":106,"dkind":"grovedrum","vr":0,"tn":1,"w":3.2,"p":[15,-5.116,-6],"yaw":-12,"amp":-11,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Outcrop","grp":106,"dkind":"groverock","vr":1,"tn":1,"w":1.34,"p":[15.51,-5.56,-7.48],"yaw":31,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Oil-stained rocks","grp":106,"dkind":"groverock","vr":2,"tn":1,"w":0.9,"p":[13.3,-5.17,-6.58],"yaw":-12,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Blue fingers","grp":106,"dkind":"groveshoot","vr":3,"tn":1,"w":2.1,"p":[13.4,-4.7,-5.52],"yaw":54,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Lantern lotus","grp":106,"dkind":"grovelotus","vr":0,"tn":1,"w":2.7,"p":[20,-4.7,-6.4],"yaw":107,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Star hyacinth","grp":106,"dkind":"grovelotus","vr":1,"tn":1,"w":1.836,"p":[17.651,-4.7,-5.76],"yaw":-14,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Ink fan","grp":106,"dkind":"grovebanana","vr":0,"tn":1,"w":1.9,"p":[52,-4.91,-7.49],"yaw":-67,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Reed fire","grp":106,"dkind":"grovereed","vr":3,"tn":1,"w":2.432,"p":[49.283,-4.7,-7.49],"yaw":-85,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Sea glass fern","grp":106,"dkind":"grovefern","vr":1,"tn":1,"w":2.812,"p":[54.318,-4.7,-6.57],"yaw":-20,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Violet elephant ears","grp":106,"dkind":"grovetaro","vr":1,"tn":1,"w":3.63,"p":[74,-4.78,-6.23],"yaw":48,"amp":-6,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Sulphur spikes","grp":106,"dkind":"grovereed","vr":1,"tn":1,"w":1.7061,"p":[77.0855,-4.7,-6.02],"yaw":102,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Sea glass fern","grp":106,"dkind":"grovefern","vr":3,"tn":1,"w":2.0328,"p":[71.1686,-4.7,-5.51],"yaw":6,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Blue fingers","grp":106,"dkind":"groveshoot","vr":0,"tn":1,"w":3.4485,"p":[74.9075,-4.7,-5.2],"yaw":58,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Lantern lotus","grp":106,"dkind":"grovelotus","vr":0,"tn":1,"w":3.4,"p":[96,-4.7,-6],"yaw":176,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Star hyacinth","grp":106,"dkind":"grovelotus","vr":1,"tn":1,"w":2.312,"p":[93.042,-4.7,-5.36],"yaw":55,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Ink fan","grp":106,"dkind":"grovebanana","vr":1,"tn":1,"w":2.78,"p":[123,-4.91,-7.27],"yaw":27,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Reed fire","grp":106,"dkind":"grovereed","vr":3,"tn":1,"w":3.5584,"p":[119.0246,-4.7,-7.27],"yaw":9,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Sea glass fern","grp":106,"dkind":"grovefern","vr":1,"tn":1,"w":4.1144,"p":[126.3916,-4.7,-6.35],"yaw":74,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Violet elephant ears","grp":106,"dkind":"grovetaro","vr":1,"tn":1,"w":4.3,"p":[141,-4.78,-7.4],"yaw":-119,"amp":-6,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Sulphur spikes","grp":106,"dkind":"grovereed","vr":1,"tn":1,"w":2.021,"p":[144.655,-4.7,-7.19],"yaw":-65,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Sea glass fern","grp":106,"dkind":"grovefern","vr":3,"tn":1,"w":2.408,"p":[137.646,-4.7,-6.68],"yaw":-161,"solid":false,"scenerySolid":false},
+    {"t":"decor","nm":"Blue fingers","grp":106,"dkind":"groveshoot","vr":0,"tn":1,"w":4.085,"p":[142.075,-4.7,-6.37],"yaw":-109,"solid":false,"scenerySolid":false}
   ]
 }
