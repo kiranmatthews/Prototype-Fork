@@ -335,6 +335,22 @@ export class Rail {
     return 0;
   }
 
+  /** Swap the stock floats once the scenery asset has loaded. The rings
+   * belong to the current, so they survive the change of body. */
+  replaceFloatBody(body: THREE.Object3D, foamColour: number): void {
+    if (!this.arrival) return;
+    const materials = new Set<THREE.Material>();
+    for (const part of [...this.object.children]) {
+      if (!(part instanceof THREE.Mesh)) continue;
+      part.removeFromParent();
+      part.geometry.dispose();
+      materials.add(part.material);
+    }
+    for (const material of materials) material.dispose();
+    this.arrival.foam.color.setHex(foamColour);
+    this.object.add(body);
+  }
+
   // The two rings mark where the next pair of floats will break the
   // surface. Keep them still even while this bar is far downstream.
   signalArrival(seconds: number, upstream: number, axis: THREE.Vector3, offset: THREE.Vector3): void {

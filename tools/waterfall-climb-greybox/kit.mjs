@@ -115,46 +115,63 @@ export function reach(level, origin, side = false) {
     });
   }
   // In the lower pool the stream runs across the shot. In profile the
-  // same current runs towards the rider. Each stagger is one more bar.
+  // same current runs towards the rider. Each stagger is one more log.
   function stream(name, s, water, len, count, pitch, speed, lag = 0) {
     const travel = count * pitch;
     for (let i = 0; i < count; i++) {
       add('rail', name + ' · ' + (i + 1), {
-        p: point(s, water + 1), len, yaw: side ? 90 : 0, floating: true, wobble: side ? .6 : .42,
+        p: point(s, water + 1), len, yaw: side ? 90 : 0, floating: true, dkind: 'carvedlog', wobble: side ? .6 : .42,
         axis: 'x', travelSign: -1, amp: travel / 2, speed: TAU * speed / travel,
         phase: TAU * (i / count - lag / travel),
       });
     }
   }
+  // Map a pool in metres along the river and fractions of its width.
+  // A vertical sheet takes metres across it and height above its foot.
+  function water(nm, faces, uv = [], extra) {
+    const quads = faces.flatMap(f => f.strips ?? [f]);
+    for (const [, a, b] of quads.slice(uv.length / 8)) {
+      const u = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]) ? 0 : 2;
+      uv.push(a[u], 0, b[u], 0, b[u], 1, a[u], 1);
+    }
+    mesh(nm, sheets(quads), { materialStyle: 'lime-water', uvs: uv, ...extra });
+  }
   function pool(nm, a, b, y, width = side ? 22 : 45, spillTo) {
     // The rendered sheet and the polygonal pit use identical cross-sections.
     add('pit', nm + ' · water contact', { ...slab(a, b, y - .25, width, 0, 1), invisible: true });
     const left = -width / 2, right = width / 2;
-    const quads = [flat(0x238ed0, a, b, y, left, right), front(0x196aab, a, y - 28, y, left, right)];
+    const uv = [], stations = section(a, b);
+    for (const [i, end] of stations.slice(1).entries()) {
+      const start = stations[i];
+      // The lower crossing runs bank to bank, from the right.
+      for (const [s, edge] of [[start, -1], [start, 1], [end, 1], [end, -1]]) {
+        if (nm === 'Kingfisher pool') uv.push(edge * width / 2, (s - a) / (b - a) * 2 - 1);
+        else uv.push(s, edge);
+      }
+    }
+    const quads = [flat(0x55ce25, a, b, y, left, right), front(0x148047, a, y - 28, y, left, right)];
     for (const sign of [-1, 1]) {
       const edge = sign * (width / 2 - .22);
-      quads.push(flat(0x7fdcec, a, b, y + .025, edge - .21, edge + .21));
+      quads.push(flat(0xbdff51, a, b, y + .025, edge - .21, edge + .21));
     }
-    for (let i = 0; i < (b - a) / 2.7; i++) {
-      const m = a + .6 + i * 2.7, v = left + 2 + (i * 7.3 + grp * 2.47) % (width - 4);
-      if (m + 1 > b) continue;
-      quads.push(flat(i % 3 ? 0x56bbdf : 0x97deee, m, m + .15, y + .036, v - 1.6, v + .4),
-        flat(0x5cbfdf, m + .37, m + .48, y + .036, v - .4, v + 1.15));
-    }
-    if (side) quads.push(flank(0x196aab, a, b, y - 28, y, right),
-      flank(0x399ccd, a, b, y - .35, y, right + .018));
+    // The camera can see the cross-section of the previous pool as it
+    // swings round into profile. Carry the dark cut around both bends.
+    quads.push(flank(0x148047, a, b, y - 28, y, right),
+      flank(0x148047, a, b, y - 28, y, left),
+      front(0x148047, b - .014, y - 28, y, left, right));
+    if (side) quads.push(flank(0x87df19, a, b, y - .35, y, right + .018));
     // Show the exact edge of the higher pool when one spring throws to another.
     if (spillTo !== undefined) {
-      quads.push(front(0x56c4e8, a - .028, spillTo, y, left, right),
-        flat(0xcbf5ee, a, a + .42, y + .04, left, right),
-        flat(0x97dfed, a - .68, a, spillTo + .05, left, right));
+      quads.push(front(0x63c436, a - .028, spillTo, y, left, right),
+        flat(0xe5ffb0, a, a + .42, y + .04, left, right),
+        flat(0xbcff64, a - .68, a, spillTo + .05, left, right));
       for (let i = 0; i < 16; i++) {
         const start = left + width * (i + .25) / 16;
-        quads.push(front(i % 2 ? 0xa4ebf1 : 0x259bd8, a - .06, spillTo + (i * 3 % 5) * .35,
+        quads.push(front(i % 2 ? 0xacf658 : 0x2faa39, a - .06, spillTo + (i * 3 % 5) * .35,
           y - (i * 5 % 3) * .48, start, start + (i % 3 ? .45 : .82)));
       }
     }
-    panels(nm + ' · pool', quads);
+    water(nm + ' · pool', quads, uv);
   }
   // Tidal lines keep the full sweep visible even when the leaf is at the other end.
   function wake(s, y, a, b, u = 0) {
@@ -163,7 +180,7 @@ export function reach(level, origin, side = false) {
       const v = (i - .35) / 4.2, t = (i + .35) / 4.2;
       const line = (f, d) => point(s + f * a + (b ? d : 0), y + .04, u + f * b + (a ? d : 0));
       const k = sign * 1.25;
-      marks.push([0x83dce5, line(v, k), line(v, k + .15), line(t, k + .15), line(t, k)]);
+      marks.push([0xe5ffad, line(v, k), line(v, k + .15), line(t, k + .15), line(t, k)]);
     }
     panels('Ferry wake', marks);
   }
@@ -172,14 +189,14 @@ export function reach(level, origin, side = false) {
     const at = (t, off) => point(s - (7.6 + off) * Math.sin(t * dir), y + .045, (radius + off) * Math.cos(t * dir));
     for (let i = 0; i < 8; i++) {
       const t = i * TAU / 8;
-      for (const [r, w, color] of [[-2.55, .2, 0x56b4dc], [2.5, .28, 0x86dce9], [3.35, .1, 0x52b4db]]) {
+      for (const [r, w, color] of [[-2.55, .2, 0xa2ee48], [2.5, .28, 0xe4ffab], [3.35, .1, 0x91ea3a]]) {
         for (let j = 0; j < 6; j++) {
           const a = t + j * .09, b = a + .09;
           marks.push([color, at(a, r), at(b, r), at(b, r + w), at(a, r + w)]);
         }
       }
       // Point the outer strokes in the same direction as the moving leaves.
-      for (const k of [-1, 1]) marks.push([0xb2eff2, at(t + .65, 2.64), at(t + .51, 2.64 + k * .78),
+      for (const k of [-1, 1]) marks.push([0xf2ffbc, at(t + .65, 2.64), at(t + .51, 2.64 + k * .78),
         at(t + .46, 2.64 + k * .78), at(t + .60, 2.64)]);
     }
     panels('Eddy · direction of flow', marks);
@@ -188,15 +205,15 @@ export function reach(level, origin, side = false) {
   // and broad falls to show the room that the next spring climbs.
   function falls(nm, a, b, bot, top, u, cue) {
     const face = (rgb, l, r, y, h, offset) => side ? flank(rgb, l, r, y, h, u - Math.sign(u) * offset) : front(rgb, u - offset, y, h, l, r);
-    const quads = [face(0x77cde6, a, b, bot, top, 0)];
+    const quads = [face(0x33a262, a, b, bot, top, 0)];
     for (let i = 0; i < 8; i++) {
       const w = (b - a) / 9, start = a + (i + .35) * w;
       const t = (i * 7 % 5) / 5;
-      quads.push(face([0xbceef1, 0x59b4d9, 0x96dbe8, 0xe1faf4][i % 4], start, start + w * (.3 + t * .54),
+      quads.push(face([0x8bdf64, 0x258769, 0x61c75c, 0xb7f975][i % 4], start, start + w * (.3 + t * .54),
         bot + (top - bot) * t * .38, top - (top - bot) * ((i * 5) % 7) * .056, .08));
     }
-    quads.push(face(0xe3fff9, a, b, bot, bot + .34, .13), face(0xd1f4f2, a, b, top - .18, top, .16));
-    panels(nm, quads, cue ? { cue } : {});
+    quads.push(face(0xe0ffab, a, b, bot, bot + .34, .13), face(0xc9fb80, a, b, top - .18, top, .16));
+    water(nm, quads, [], cue ? { cue } : {});
   }
   // A distant, stepped bank outside the water. Leave an opening around each bend. These
   // are silhouettes. Only the dark teeth in the channel have a collision surface.

@@ -61,6 +61,8 @@ import { kineticPose } from './kineticPlatforms';
 import { conveyorTravel, fitConveyorChutes, type ConveyorChutes, type ConveyorLoad } from './conveyorChutes';
 import { custardWaterfallMaterial } from './custardWaterfall';
 import {createWaterfallClimbCurtain} from './waterfallClimbMaterials';
+import { limeWaterMaterial } from './limeWater';
+import { LimewireArt, hasWetlandTint } from './limewireArt';
 import { HazardVisuals } from './hazardVisuals';
 import { createCarlisleCones, isCarlisleConeRow } from './carlisleCone';
 import { createCarlisleShipyard, isCarlisleShipyard, isCarlisleMassing } from './carlisleShipyard';
@@ -1224,7 +1226,7 @@ export interface CustomComponent {
   turning?: Turning; // mesh with solid:false: machinery that turns for ever about an axis through `p`
   bolt?: BoltData; // bolt: its light, its height, the ring it burns into the road
   seen?: string; // mesh with solid:false: in sight only while a bolt that `shows` this name lights the picture
-  materialStyle?: "unity-sand" | "water" | "jungle-stream" | "crown-quartz"; // mesh only: registered material factory
+  materialStyle?: "unity-sand" | "water" | "jungle-stream" | "crown-quartz" | "lime-water"; // mesh only: registered material factory
   castShadow?: boolean; // mesh: visual overlays can receive light without casting onto their support
   emissive?: string; // bounded surface emission on EMISSIVE_COMPONENT_TYPES
   opacity?: number; // mesh: 0..1; lower values enable transparency
@@ -3777,6 +3779,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         (typeof component.tex !== "string" || !textureKinds.has(component.tex) && !(component.t === 'mesh' && (component.tex === GROVE_EARTH || component.tex === GROVE_PAINTED)))) ||
       (component.t !== "mesh" && (component.opacity !== undefined || component.fog !== undefined || component.materialStyle !== undefined || (component.castShadow !== undefined && component.t!=="decor"))) ||
       (component.materialStyle !== undefined && !(
+        (component.materialStyle === "lime-water" && component.solid === false && (component.tex ?? "solid") === "solid") ||
         (component.materialStyle === "crown-quartz" && (component.tex === undefined || component.tex === "solid")) ||
         (component.materialStyle === "unity-sand" && (component.tex === undefined || component.tex === "sand" || component.tex === 'sunny-sand')) ||
         ((component.materialStyle === "water" || component.materialStyle === "jungle-stream") && component.solid === false && (component.tex === undefined || component.tex === "solid" || component.tex === 'custard-water' || component.tex === 'custard-pool' || component.tex === 'waterslide-shallows')))) ||
@@ -6522,6 +6525,7 @@ export class Level {
     this.jungleAssets?.flush();
     this.cityAssets?.flush();
     this.grove?.flush();
+    this.limewire?.flush();
     if(this.minefields?.buried.list.length)this.chargeArt=new ChargeArt(this.root,this.minefields.buried,this.groveClock,this.lamplight);
     if(this.builtFromData?.emberCourt)this.emberCourt=new EmberCourtPresentation(this.root);
     if(this.builtFromData?.lostBoard)this.lostBoard=new LostBoard(this.root,this.builtFromData.lostBoard);
@@ -7498,6 +7502,7 @@ export class Level {
         ...(m.userData.feetOnly ? { feetOnly: true } : {}),
         ...(material.userData.unitySandTileMetres === UNITY_SAND_TILE_METRES ? { materialStyle: "unity-sand", tex: material.userData.texKind ?? "sand" } : {}),
         ...(material.userData.crownQuartz ? { materialStyle: "crown-quartz", tex: "solid" } : {}),
+        ...(material.userData.limeWater ? { materialStyle: "lime-water", tex: "solid", solid: false } : {}),
         ...(material.userData.waterSurface ? { materialStyle: material.userData.jungleStream ? "jungle-stream" : "water", tex: ["custard-pool", "waterslide-shallows"].includes(material.userData.texKind) ? material.userData.texKind : "solid", solid: false } : {}),
         ...(typeof m.userData.castShadow==='boolean'?{castShadow:m.userData.castShadow as boolean}:{}),
         ...(m.userData.slippy ? { slip: true } : {}),
@@ -7580,6 +7585,10 @@ export class Level {
   private staticSurfaceMaterials=new Map<string,THREE.MeshLambertMaterial|THREE.MeshStandardMaterial|THREE.MeshPhongMaterial|THREE.MeshBasicMaterial>();
   private replacedSurfaceMaterials: THREE.Material[] = [];
   private readonly standingWaterClock={value:0};
+  private limewire?: LimewireArt;
+  private wetlandArt(): LimewireArt {
+    return this.limewire ??= new LimewireArt(this.root, this.standingWaterClock, !EDITOR_BUILD);
+  }
   private jungleStreamReflections:JungleStreamReflectionOwner|null=null;
   private jungleStreamSkyReflection:JungleStreamSkyReflection|null=null;
   setStreamSkyReflection(map:THREE.Texture|null,tint:THREE.Color):void {
@@ -7630,6 +7639,7 @@ export class Level {
     const jungleStream=c.materialStyle==='jungle-stream';
     if(c.tex===GROVE_EARTH){material=groveEarthMaterial(this.surfaceTexture(GROVE_EARTH),this.lamplight);this.lamplight.ground(geometry.getAttribute('position').array,...c.p);}
     else if(c.tex===GROVE_PAINTED){material=groveMaterial(this.groveClock,this.lamplight);if(c.doubleSided)material.side=THREE.DoubleSide;}
+    else if(c.materialStyle==='lime-water')material=limeWaterMaterial(this.standingWaterClock,c);
     else if(c.tex==='waterslide-shallows'&&standingWater)material=createShallowSlideWater(this.standingWaterClock,c);
     else if(c.tex==='custard-pool')material=custardPoolMaterial(this.standingWaterClock,c,this.builtFromData?.components??[]);
     else if(jungleStream){
@@ -8238,6 +8248,7 @@ export class Level {
         invisible: mr.rail.object.children.length === 0 ? true : undefined,
         ...(mr.rail.coping ? { coping: true } : {}),
         ...(mr.rail.floating ? { floating: true, wobble: mr.rail.wobble } : {}),
+        ...(mr.object.userData.driftwood ? { dkind: 'carvedlog' } : {}),
       });
     }
     for (const rail of this.rails) {
@@ -9683,6 +9694,8 @@ export class Level {
             if (c.amp) this.attachRailMotion(
               rail, c.axis ?? "x", c.amp, c.speed ?? .6, c.phase ?? 0, c.travelSign ?? 1,
             );
+            if (c.floating && c.dkind === 'carvedlog' && !c.invisible && points.length === 2)
+              this.wetlandArt().log(rail);
             if(c.dkind==='bw-grind-rail'&&!c.invisible){
               const rail=this.rails[this.rails.length-1],ray=new THREE.Raycaster();
               for(const mesh of this.groundMeshes)mesh.updateWorldMatrix(true,false);
@@ -10287,6 +10300,8 @@ export class Level {
     this.hollowwakeTunnels?.dispose();this.hollowwakeTunnels=null;
     this.jungleAssets?.dispose();
     this.jungleAssets = null;
+    this.limewire?.dispose();
+    this.limewire = undefined;
     this.carlisleCones?.dispose();this.carlisleCones=null;
     this.roadTraffic?.dispose(); this.roadTraffic = null;
     this.carlisleShipyard?.dispose();this.carlisleShipyard=null;
@@ -18370,7 +18385,7 @@ export class Level {
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
   async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.toonPark?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,this.roadTraffic?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready),
-    ...this.grindosauri.map(saur => saur.visual.ready), this.boss?.ready]); }
+    ...this.grindosauri.map(saur => saur.visual.ready), this.boss?.ready, this.limewire?.ready]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   private emberCourt:EmberCourtPresentation|null=null;
   private labFires:LabFires|null=null;
@@ -18523,6 +18538,11 @@ export class Level {
     if(BLOCKWORKS_MATTE_KINDS.includes(c.dkind as typeof BLOCKWORKS_MATTE_KINDS[number])){this.noteDecor(c.dkind!,...c.p,{s:c.s,yaw:c.yaw});(this.blockworksMattes??=new BlockworksMattes(this.root)).decorate(c);return;}
     if (isJungleAsset(c.dkind)) return this.jungleAsset(c);
     if (isGroveKind(c.dkind)) {
+      if (c.tn === 1 && hasWetlandTint(c.dkind, c.vr)) {
+        this.noteDecor(c.dkind, ...c.p, { tn: 1, vr: c.vr, w: c.w, yaw: c.yaw, amp: c.amp, s: c.s, scenerySolid: false });
+        this.wetlandArt().plant(c);
+        return;
+      }
       this.noteDecor(c.dkind, ...c.p, { vr: c.vr, w: c.w, yaw: c.yaw, amp: c.amp, s: c.s });
       const piece = (this.grove ??= new GroveKit(this.root, !EDITOR_BUILD, this.groveClock, this.lamplight)).add(c);
       if (piece) this.root.add(piece); // (in the editor each is a thing of its own)

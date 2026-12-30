@@ -22,13 +22,14 @@ if (trial) assert(!bonus && !all && from === 1 && to === 19, 'Use --trial for a 
 const id = 'waterfall-climb-greybox';
 
 // The runner's DOM stub deliberately gives every model request an empty 404.
-// Report that once instead of printing a stack for every box in the course.
+// Report that once instead of printing a stack for each missing model.
 const warn = console.warn;
 let fallback = false;
 console.warn = (...args) => {
   const response = args[1]?.response;
-  if (response?.url === '' && response.status === 404 && /^(Crate|Metal|Explosive) sculpt could not load/.test(args[0])) {
-    if (!fallback) warn('Headless fixture using fallback crate visuals.');
+  if (response?.url === '' && response.status === 404 &&
+      /^(?:(Crate|Metal|Explosive) sculpt could not load|Limewire log art unavailable)/.test(args[0])) {
+    if (!fallback) warn('Headless fixture using fallback model visuals.');
     fallback = true;
   } else warn(...args);
 };

@@ -11,7 +11,7 @@ export function leaf(width, depth, spring, side) {
   const vertices = [], indices = [], colors = [];
   const put = (x, y, z, rgb) => { vertices.push(round(x), y, round(z)); colors.push(...tint(rgb)); };
   const n = 24, half = .34;
-  const hub = spring ? 0xffd554 : 0xb9ee97;
+  const hub = spring ? 0xffd554 : 0xcaffec;
   put(0, half, 0, hub);
   const first = side ? -Math.PI / 2 : 0;
   // Petals/veins, leaf, rim, underside. A single connected triangulation keeps internal
@@ -23,7 +23,7 @@ export function leaf(width, depth, spring, side) {
         * (i === 0 && band > 1 ? .69 : 1);
       const petal = i % 3 === 1 ? 0xffedf0 : 0xff739b;
       const colour = spring ? [0xffc13a, petal, 0xc5256d, 0xff95a8, 0x8a2752][band]
-        : [0x96e89b, i % 3 ? 0x19bb82 : 0x7cdd94, 0x13996d, 0x96f6ae, 0x086254][band];
+        : [0x60ece3, i % 3 ? 0x009caa : 0x57d9c2, 0x075373, 0x9bffeb, 0x103553][band];
       put(Math.cos(a) * width * r / 2, band === 4 ? -half : half, Math.sin(a) * depth * r / 2, colour);
     }
   }
@@ -33,7 +33,7 @@ export function leaf(width, depth, spring, side) {
     indices.push(a, b, a + n, b, b + n, a + n);
   }
   const bottom = vertices.length / 3;
-  put(0, -half, 0, 0x124e50);
+  put(0, -half, 0, 0x11264a);
   for (let i = 0; i < n; i++) indices.push(bottom, 4 * n + i + 1, 4 * n + (i + 1) % n + 1);
   return { vertices, indices, colors, grindTopTriangles: 7 * n };
 }

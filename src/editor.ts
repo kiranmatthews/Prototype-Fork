@@ -87,6 +87,7 @@ import {
 } from "./props";
 import { TROPICAL_PLANT_KINDS } from "./tropicalPlants";
 import { GROVE_KINDS, groveVariants, isGroveKind, type GroveKind } from './nightmareGrove/kit';
+import { hasWetlandTint } from './limewireArt';
 import { CITY_ASSETS, CITY_ASSET_KINDS, isCityAsset, type CityKind } from "./cityAssets";
 import { JUNGLE_ASSETS, JUNGLE_ASSET_KINDS, isJungleAsset, jungleSolidRole, type JungleAssetKind } from "./jungleAssets";
 import { isNightworksSurface } from "./nightworksRocks";
@@ -8089,7 +8090,7 @@ export class Editor {
       this.propsEl.appendChild(row);
       // TEXTURE: every paintable surface picks from the shared kind list —
       // the tint above colors the texture, so the two knobs compose
-      if (c.materialStyle !== "unity-sand") this.propsEl.appendChild(
+      if (c.materialStyle !== "unity-sand" && c.materialStyle !== 'lime-water') this.propsEl.appendChild(
         this.texRow(
           () => c.tex,
           (v) => (c.tex = v),
@@ -8438,22 +8439,22 @@ export class Editor {
         clearLoop();
       };
       if (this.data.toonPark) this.propsEl.appendChild(this.paintRow([c]));
-      if (!painted) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["crown-quartz", "Faceted quartz"]],
+      if (!painted) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }
           else if (value === "crown-quartz") {c.materialStyle=value;c.tex="solid";delete c.swimDepth;}
-          else if (value === "water" || value === "jungle-stream") {c.materialStyle = value; c.tex = "solid"; makeScenery();}
+          else if (value === "water" || value === "jungle-stream" || value === 'lime-water') {c.materialStyle = value; c.tex = "solid"; makeScenery();}
           else {delete c.materialStyle;delete c.swimDepth;}
         }, "Surface texture"));
       boolRow("solid collision", () => meshScenerySolid(c), value => {
         c.scenerySolid=value;
-        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; if (c.materialStyle === 'water' || String(c.materialStyle) === 'jungle-stream') delete c.materialStyle; }
+        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
         else makeScenery();
         this.renderProps();
       });
       if (!painted) boolRow("starts as !-switch outline", () => c.outline === true, value => {
         c.outline = value;
-        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (c.materialStyle === 'water' || String(c.materialStyle) === 'jungle-stream') delete c.materialStyle; }
+        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
         this.renderProps();
       });
       if (!painted) boolRow("material fog", () => c.fog ?? true, value => { c.fog = value; });
@@ -8972,9 +8973,16 @@ export class Editor {
               if (c.axis === "y") c.axis = "x";
               if ((c.amp ?? 0) <= 0) c.amp = 6;
               if ((c.speed ?? .6) <= 0) c.speed = .6;
-            } else delete c.floating;
+            } else {
+              delete c.floating;
+              if (c.dkind === 'carvedlog') delete c.dkind;
+            }
             this.renderProps();
           });
+          if (c.floating && (!c.pts || c.pts.length === 2) && (!c.dkind || c.dkind === 'carvedlog'))
+            boolRow('vine-wrapped log', () => c.dkind === 'carvedlog', on => {
+              if (on) c.dkind = 'carvedlog'; else delete c.dkind;
+            });
           const axisBtn = document.createElement("button");
           axisBtn.className = "ed-btn";
           axisBtn.textContent = `travel: ${(c.axis ?? "x").toUpperCase()}${c.axis === "y" ? " (lift)" : ""}`;
@@ -9549,6 +9557,9 @@ export class Editor {
       }
       if (isGroveKind(dk) && dk !== 'grovesky') {
         const clue = dk === 'grovesheet', light = dk === 'groveshine', shapes = groveVariants(dk);
+        if (hasWetlandTint(dk, c.vr)) boolRow('Limewire colours', () => c.tn === 1, on => {
+          if (on) c.tn = 1; else delete c.tn;
+        });
         if (shapes > 1) this.propsEl.appendChild(this.pickRow(clue ? 'clue' : 'shape', Array.from({ length: shapes }, (_, i) => [String(i), String(i + 1)]), () => c.vr === undefined ? '' : String(c.vr), v => { if (v === '') delete c.vr; else c.vr = Number(v); }, 'the first'));
         if (light) { num('power', () => c.w ?? 3, v => { c.w = THREE.MathUtils.clamp(v, .1, 12); }, .5); num('reach', () => c.rise ?? 14, v => { c.rise = THREE.MathUtils.clamp(v, 2, 40); }, 1); this.propsEl.appendChild(this.pickRow('colour', [['#ffb45a', 'flame'], ['#ffd9a8', 'lamp'], ['#9fc4ff', 'tube'], ['#a8c0d8', 'night'], ['#8dff6a', 'Nitro']], () => c.color ?? '', v => { if (v === '') delete c.color; else c.color = v; }, 'as a flame')); }
         else {
