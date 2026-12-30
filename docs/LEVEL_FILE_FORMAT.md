@@ -456,7 +456,7 @@ again on a beat. `src/storm.ts` runs it on the fixed step. Its settings stand in
 | Field | Meaning |
 | --- | --- |
 | `every`, `phase` | Instead of a `cue`: strikes every so many seconds of the level's clock (1.5–60), starting so many seconds later (0–60), while the rider is within 600 m |
-| `reach` | With `every`: only while the rider is within so many metres of `p` (10–600), for a beat that belongs to one place of a long course |
+| `reach` | With `every`: only while the rider is within so many metres of `p` (10–600). The beat then counts from when he comes, also after a restart: the first stroke falls `phase` seconds later. For a beat that belongs to one place of a long course |
 | `shows` | A name of 1 to 40 letters, digits, spaces, `_` or `-`. Meshes with `solid: false` and `seen: "that name"` are in sight only in the light of this bolt. Such a mesh is scenery: it has no `cue`, `turning`, `breakable`, `outline`, `invisible` or `swimDepth` of its own, and nobody falls against it |
 | `flash` | How much of the night it lights, 0–1. Default 1; a ring that shows nothing lights the road around itself and the rest only by 0.22 |
 | `seconds` | Until it is dark again (0.3–2, default 0.62). The light has two pulses |

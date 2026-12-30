@@ -104,7 +104,7 @@ export function landAt(x: number, s: number): number {
   for (const wet of [PLACE.mire, PLACE.pond, PLACE.burnt]) blend(.5 * smooth(out / .6) * smooth((2.6 - out) / 1.1) - .1 * smooth((out - 1.6) / .9) + .12 * rough, inside(s, wet, 8));
   // The rock stands back a few steps from the road, and straight up. Behind the ravine there is none on his right: there it goes down.
   const wall = 1.1 * smooth((out - .8) / 3.4) + 7.4 * smooth((out - 4.2) / 2.2) + .34 * Math.max(0, out - 6) + rough;
-  blend(wall, inside(s, PLACE.cut, 9)); blend(x < 0 ? wall : Math.max(-15, .1 - .62 * Math.max(0, out - 1.4)) + .5 * rough, inside(s, [PLACE.brink[0], PLACE.brink[1] + 4], 6));
+  blend(wall, inside(s, PLACE.cut, 9) * (x < 0 ? 1 : smooth((PLACE.cut[1] + 2 - s) / 26))); blend(x < 0 ? wall : Math.max(-15, .1 - .62 * Math.max(0, out - 1.4)) + .5 * rough, inside(s, [PLACE.brink[0], PLACE.brink[1] + 4], 6));
   let y = floor + up;
   const to = (level: number, k: number): void => { y += (level - y) * k; };
   // The houses beside the ramp stand where the street stood: the road climbs away from them between two walls.

@@ -9,6 +9,7 @@ import { dress } from './nightmare-grove/dress';
 import { BANK, BELT_TNT, bendAt, CHECK_BEFORE, CORD_CRATES, CORD_LINK, DESCENT, DOORS, FIELDS, FOOT, HANGS, LAST, MOUTH, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, turnAt, type GroveField } from './nightmare-grove/fields';
 import { after, edgeAt, floorAt, halfAt, LAND_END, landAt, layLand, lieOf, LOST, noise, placeAt } from './nightmare-grove/land';
 import { secondHalf } from './nightmare-grove/second';
+import { storm } from './nightmare-grove/storm';
 
 // NIGHTMARE GROVE. About 1968, at night, under curfew: an old road into Saigon that the jungle has closed over, and that
 // somebody has mined from end to end. It is black. What is seen of it is what a few fires and lamps show.
@@ -30,7 +31,7 @@ const besideRoad = <T extends readonly number[]>(p: T, z = 2): T => { const q = 
 const add = (c: CustomComponent): number => C.push({ ...c, p: besideRoad(c.p), ...(c.to ? { to: besideRoad(c.to) } : {}), ...(c.dkind && TURNS.has(c.dkind) ? { yaw: r2((c.yaw ?? 0) + turnAt(-c.p[2])) } : {}),
   ...(c.t === 'coastwall' && c.pts ? { p: c.p, pts: c.pts.map(q => besideRoad(q, 1)) } : {}), ...(c.cue?.zone ? { cue: { ...c.cue, zone: besideRoad(c.cue.zone) } } : {}) });
 /** Group ids, for the editor's outliner. */
-const G = { earth: 1, wall: 2, camera: 3, wood: 4, camp: 5, box: 6, dig: 7, lost: 8, end: 9, light: 10 } as const;
+const G = { earth: 1, wall: 2, camera: 3, wood: 4, camp: 5, box: 6, dig: 7, lost: 8, end: 9, light: 10, storm: 11 } as const;
 
 let dice = 748211;
 const roll = (a = 0, b = 1): number => { dice = Math.imul(dice ^ dice >>> 15, 2246822519) + 0x9e3779b9 | 0; return a + (b - a) * ((dice ^ dice >>> 13) >>> 0) / 4294967296; };
@@ -120,13 +121,17 @@ FIELDS.forEach((f, i) => {
   if (f.open) return;
   // Round logs across the lane where the mines begin, and again where they end; a pair of torches beside each.
   for (const s of [f.from - .55, f.to + STRIP / 2]) set('grovecorduroy', 0, s, { y: f.floor, grp, yaw: s > f.from ? 180 : 0 });
-  for (const side of [-1, 1]) for (const s of [f.from - .5, f.to + .6]) fire('torch', side * (placeAt(s) === 'ramp' ? 5.74 : 6.3), s, placeAt(s) === 'ramp' || placeAt(s) === 'street' ? .74 : 1);
+  // (where he has to see what shines in the dark none burns before it)
+  for (const side of [-1, 1]) for (const s of f.glyph === 'lids' ? [f.to + .6] : [f.from - .5, f.to + .6]) fire('torch', side * (placeAt(s) === 'ramp' ? 5.74 : 6.3), s, placeAt(s) === 'ramp' || placeAt(s) === 'street' ? .74 : 1);
   // Steps of round timber up the bank at the far end.
   for (let k = 0; k < 4; k++) { const s = f.to + STRIP + .35 + k * (BANK - .5) / 3; set('grovecorduroy', 0, s, { y: r2(floorAt(s) - .1), w: .62, grp, yaw: k % 2 ? 180 : 0 }); }
   // The fires light its two ends. Between them it is lit from above, weakly, and as evenly as a roof of leaves would let it.
   // (in the street the walls give light back, and in the yard all the ground is pale: they take less)
   const lamps = Math.max(2, Math.round((long - 7) / 5.6)), town = placeAt(f.from) === 'street' || placeAt(f.from) === 'ramp';
-  for (let k = 0; k <= lamps; k++) shine(0, 6.6, f.from + 3.5 + k * (long - 7) / lamps, (town ? 4.6 : f.glyph === 'map' ? 5.4 : 6.4) * (k % lamps ? 1 : .8), '#ffbd84', 14);
+  // (a pipe is thin: from as far off as he has to choose one it must catch some light. Over the page that only lightning shows there is just
+  // enough of it to make out the stumps; and where a big lamp hangs there is no other)
+  const [high, much] = f.glyph === 'rails' || f.glyph === 'line' ? [5.2, 9.6] : f.glyph === 'dark' ? [6.6, 2.4] : [6.6, town ? 3.6 : f.glyph === 'map' ? 4.2 : 5];
+  if (f.glyph !== 'lids') for (let k = 0; k <= lamps; k++) shine(0, high, f.from + 3.5 + k * (long - 7) / lamps, much * (k % lamps ? 1 : .8), '#ffbd84', 14);
   const cp = f.hall - (island ? 2.4 : CHECK_BEFORE);
   add({ t: 'checkpoint', p: [island ? -2.6 : -2.3, r2(floorAt(cp)), r2(-cp)], grp, nm: `Before ${f.name}` });
 });
@@ -311,6 +316,7 @@ for (const [s, x] of [[DESCENT + 14, -2.4], [DESCENT + 32, 2.4], [DESCENT + 42, 
 
 // ---------------------------------------------------------------------------------------------------- THE SECOND HALF
 secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clue, side, groups: G });
+storm(add, G.storm);
 add({ t: 'clock', p: [3.1, 1.4, -6], grp: G.dig, nm: 'Time trial' });
 
 dress({ add, set, stop, fire, roll, components: C, extra, groups: G });
@@ -359,6 +365,6 @@ export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
   ],
   components: C,
   groups: [{ id: G.earth, nm: 'The ground', editorOnly: true }, { id: G.wall, nm: 'Bounds', editorOnly: true }, { id: G.camera, nm: 'Camera', editorOnly: true }, { id: G.wood, nm: 'Jungle, road and houses', editorOnly: true },
-    { id: G.camp, nm: 'Camps', editorOnly: true }, { id: G.box, nm: 'Boxes', editorOnly: true }, { id: G.dig, nm: 'The dig', editorOnly: true }, { id: G.lost, nm: 'The lost load', editorOnly: true }, { id: G.end, nm: 'The way out', editorOnly: true }, { id: G.light, nm: 'Light without a lamp', editorOnly: true },
+    { id: G.camp, nm: 'Camps', editorOnly: true }, { id: G.box, nm: 'Boxes', editorOnly: true }, { id: G.dig, nm: 'The dig', editorOnly: true }, { id: G.lost, nm: 'The lost load', editorOnly: true }, { id: G.end, nm: 'The way out', editorOnly: true }, { id: G.light, nm: 'Light without a lamp', editorOnly: true }, { id: G.storm, nm: 'The storm', editorOnly: true },
     ...FIELDS.map(f => ({ id: 100 + f.id, nm: `${f.id}. ${f.name}`, editorOnly: true }))],
 };

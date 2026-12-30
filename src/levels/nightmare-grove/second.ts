@@ -3,7 +3,7 @@ import type { MinefieldData } from '../../minefields';
 import { GROVE_PAINTED } from '../../nightmareGrove/ground';
 import { railSkin, SADDLE } from '../../nightmareGrove/mine';
 import { TUNNEL } from '../../nightmareGrove/ruins';
-import { bendAt, DESCENT, DOORS, FIELDS, FOOT, GATE, LAST, LEAP, LIDS, LINE, MOUTH, PALLET, PIPE, STUMP } from './fields';
+import { bendAt, DESCENT, DOORS, FIELDS, FOOT, GATE, LAST, LEAP, LIDS, LINE, MOUTH, PALLET, PIPE, STUMP, YARD } from './fields';
 import { after, floorAt, halfAt, landAt, lieOf } from './land';
 
 // THE SECOND HALF, what bears him and what stops him: pipes on posts, stumps, pallets, fences, the boxes; and the end of the course.
@@ -28,6 +28,8 @@ const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): n
 /** Where he sees nothing but the green, it is the green that lights what stands in it. */
 const GREEN = '#5fd83a';
 export const LAST_FIELD = 26, WAVE_FIELD = 27, BESIDE_FIELD = 28, PRACTICE = { x: 3.6, from: DESCENT + 54, to: DESCENT + 76 } as const;
+/** The two in the yard, as far apart as the first ones that matter: from the one on to the other there is time for a hop and a fresh grip. */
+export const TRY = [{ x: -1.7, from: FOOT + 7, to: FOOT + 21 }, { x: 1.7, from: FOOT + 15, to: FOOT + 29 }] as const;
 
 /** A dead giant as he lies, from his foot (the origin) toward him who comes: a trunk with ribs in its bark, flat enough on top to run along, and
  * at its far end what is left of a crown. Before he falls he stands on the same foot. */
@@ -88,6 +90,10 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
   // The first line he can ride lies over grass, beside the road, with fruit on it. Nothing happens to whoever falls off it.
   { const { x, from, to } = PRACTICE, at: [number, number, number][] = []; for (let s = from; s <= to; s += 2) at.push([x, r3(floorAt(s) + PIPE.high), s]);
     pipe(at, [0, 4, 8, 12, 16, 20].map(d => from + 1 + d), 'A rail beside the way down', G.end); for (let s = from + 3; s < to - 1; s += 3) fruit(x, s, PIPE.high + 1); }
+  // And in the yard two of them side by side, over bare ground. The paper beside them shows how one hops from the one to the other, and fruit hangs
+  // where he goes when he does it.
+  for (const { x, from, to } of TRY) { const posts: number[] = []; for (let s = from + .4; s < to; s += (to - from - .8) / 3) posts.push(s); pipe([[x, PIPE.high, from], [x, PIPE.high, to]], posts, 'A pipe in the yard', G.end); }
+  for (let s = TRY[0].from + 3; s < TRY[1].from; s += 2.6) fruit(TRY[0].x, s, PIPE.high + 1); for (let i = 0; i < 4; i++) fruit(TRY[0].x + (TRY[1].x - TRY[0].x) * i / 3, TRY[1].from + .6 + i * 1.5, PIPE.high + 1 + .8 * Math.sin(i / 3 * Math.PI)); for (let s = TRY[1].from + 8.4; s < TRY[1].to - 1; s += 2.6) fruit(TRY[1].x, s, PIPE.high + 1);
 
   // ---------------------------------------------------------------------------------------------------- 11: ten pipes
   for (const { x, from, to, right } of pipes.plan.rails!) {
@@ -98,7 +104,7 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
   // ---------------------------------------------------------------------------------------------------- 12 and 15: stumps
   for (const f of [stones, dark]) {
     for (const { x, v, r, right } of f.plan.stones!) if (right) drum(x, f.from + v, r, STUMP.high, 'A stump that holds · wood', 100 + f.id);
-    for (let v = 3; v < f.to - f.from; v += 7) for (const x of [-3.6, 3.6]) shine(x, .5, f.from + v + (x > 0 ? 3 : 0), 2.2, GREEN, 9);
+    for (let v = 3; v < f.to - f.from; v += 7) for (const x of [-3.6, 3.6]) shine(x, .5, f.from + v + (x > 0 ? 3 : 0), 3.6, GREEN, 9);
   }
 
   // ---------------------------------------------------------------------------------------------------- 14: pallets
@@ -107,7 +113,7 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     add({ t: 'mesh', p: [x, red.floor, r3(-s)], vertices: corners, indices: [4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7], tex: 'solid', invisible: true, solidSides: true, edgeGrinding: false, grp: 100 + red.id, nm: 'A pallet that holds · wood' });
     add({ t: 'crate', kind: 'tnt', p: [x, r3(red.floor + PALLET.high), r3(-s)], grp: 100 + red.id, nm: 'Red is right' });
   }
-  for (let v = 4; v < red.to - red.from; v += 7) for (const x of [-4.4, 4.4]) shine(x, .5, red.from + v + (x > 0 ? 3 : 0), 2, GREEN, 9);
+  for (let v = 4; v < red.to - red.from; v += 7) for (const x of [-4.4, 4.4]) shine(x, .5, red.from + v + (x > 0 ? 3 : 0), 3, GREEN, 9);
 
   // ---------------------------------------------------------------------------------------------------- 16: the long line, and the giant
   {
@@ -133,7 +139,7 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
       set('grovegiantfoot', trunk.side, s + .4, { y: line.floor - .1, grp });
       add({ t: 'bolt', p: [trunk.side, line.floor + 1, -(s + .5)], bolt: { high: 150, lean: [26, -40], flash: 1, seconds: 1.3, thunder: 1 }, cue: { by: 'runner', zone: [0, line.floor + 4, -(line.from + 9), 24, 16, 3], quake: .3 }, grp, nm: 'Into the giant' });
     }
-    for (let v = 3; v < line.to - line.from; v += 6.5) for (const x of [-5.4, 5.4]) shine(x, .5, line.from + v + (x > 0 ? 3 : 0), 2.4, GREEN, 10);
+    for (let v = 3; v < line.to - line.from; v += 6.5) for (const x of [-5.4, 5.4]) shine(x, .5, line.from + v + (x > 0 ? 3 : 0), 3.6, GREEN, 10);
     for (let i = 0; i < 5; i++) fruit(-1.7 + 3.4 * i / 4, line.from + 17.5 + i * .9, LINE.high + 1 + .9 * Math.sin(i / 4 * Math.PI));
     for (let i = 0; i < 6; i++) fruit(trunk.side, line.from + trunk.from + 3 + i * 2.6, 2);
   }
@@ -180,7 +186,7 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     // And on either hand, ahead of him and out of his reach, what else was laid there.
     const beside: NonNullable<MinefieldData['charges']> = []; for (let v = 22, i = 0; v < 118; v += 8, i++) for (const x of [-1, 1]) { const s = doors.from + v + (x > 0 ? 3 : 0), px = x * (halfAt(s) + 2.8); beside.push({ p: [r2(px), r2(landAt(px, s) + .07), r2(-s)], kind: 'nitro', show: .5, wake: 19, tilt: lieOf(px, s) }); }
     side(BESIDE_FIELD, [doors.from, doors.to], floor, beside, { fuse: .3, ripple: .3, blast: 1.5, shove: 0 });
-    for (let v = -30; v < 120; v += 11) shine(0, 6.4, doors.from + v, 5.4, '#ffbd84', 15);
+    for (let v = -30; v < 120; v += 10) shine(0, 6.4, doors.from + v, 6.6, '#ffbd84', 15);
     add({ t: 'checkpoint', p: [-1.3, floor, -(doors.from - DOORS.runUp)], grp, nm: `Before ${doors.name}` });
   }
 
@@ -192,8 +198,10 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
     // (the ground is a skin: behind the far edge there is a body, or whoever comes down a hand short of it would fall behind the road)
     add({ t: 'platform', p: [0, r3(floorAt(LAST + .5) - .04 - LEAP.deep / 2), r3(-(LAST + 3))], s: [22, LEAP.deep, 5.9], invisible: true, edgeGrinding: false, grp, nm: 'The far edge · stone' });
     for (let i = 0; i < 8; i++) { const u = i / 7; fruit(0, lip + 2 + 17 * u, 2.6 + 4.4 * 4 * u * (1 - u) * .62 + (lip + 2 + 17 * u > lip ? LEAP.deep : 0)); }
-    for (let w = 4; w < LEAP.flat + LEAP.slab; w += 10) shine(0, 6.4, leap.from + w, 5, '#ffbd84', 15);
+    for (let w = 4; w < LEAP.flat + LEAP.slab + 2; w += 8.6) shine(0, 6.4, leap.from + w, 6.6, '#ffbd84', 15);
     for (const x of [-4.2, 0, 4.2]) for (const d of [4, 10.5, 17]) shine(x, .8, lip + d, 3.4, GREEN, 11);
+    // Fires at either end of the hole, on both hands: so wide is it, and so far.
+    for (const s of [lip - 1.5, LAST + 2]) for (const x of [-1, 1]) fire('drum', x * 6.3, s);
     add({ t: 'checkpoint', p: [-2.3, floorAt(LAST + 26), -(LAST + 26)], grp: G.end, nm: 'On the far side' });
   }
 
@@ -214,8 +222,8 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
   // ---------------------------------------------------------------------------------------------------- the camps
   // 11: the yard of the works. The paper beside it says how one gets on a line, and from one to the next.
   add({ t: 'checkpoint', p: [2.4, 0, -(FOOT + 3)], grp: G.end, nm: 'At the foot of the hill' });
-  clue(30, FOOT + 15, -(halfAt(FOOT + 15) + 1.6), G.camp);
-  boxes(6.4, FOOT + 12, PYRAMID, 'In the yard of the works'); boxes(-6.2, FOOT + 21, WALL(3, 2), 'Beside the track'); boxes(3.4, FOOT + 25.6, ROW(2), 'Before the pipes'); box('tnt', 6.4, FOOT + 15.6, 'Before the pile');
+  clue(34, FOOT + 12, -(halfAt(FOOT + 12) + 1.4), G.camp);
+  boxes(6.6, FOOT + 9, PYRAMID, 'In the yard of the works'); boxes(-6, FOOT + 27, WALL(3, 2), 'Beside the track'); boxes(4.8, FOOT + YARD + 21, ROW(2), 'Before the pipes'); box('tnt', 6.6, FOOT + 12.6, 'Before the pile');
   // 12 to 16: a pile where the road begins to turn, and a pair before the hall. So he follows the boxes round the bend.
   boxes(-5, after(11, 7.4), WALL(3, 2), 'Behind the pipes'); boxes(4.8, after(11, 19), PYRAMID, 'In the bend'); boxes(-4.8, after(11, 25.6), ROW(2), 'Before the green');
   boxes(4.6, after(12, 7), WALL(2, 2), 'On dry ground'); boxes(-5, after(12, 17.6), PYRAMID, 'By the store'); box('multihit', 4.9, after(12, 21), 'Worth a stop'); boxes(4.7, after(12, 26), ROW(2), 'Before the planks');

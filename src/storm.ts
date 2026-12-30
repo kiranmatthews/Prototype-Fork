@@ -14,8 +14,9 @@ export interface BoltData {
   every?: number;
   /** Seconds by which that beat starts later. */
   phase?: number;
-  /** With a beat: only while the rider is within so many metres of it (default BEAT_REACH). For a storm that goes with him along
-   * a long course, and for a beat that belongs to one place of it. */
+  /** With a beat: only while the rider is within so many metres of it, and the beat counts from when he came: the first stroke falls
+   * `phase` seconds after that. For a storm that goes with him along a long course, and for a beat that belongs to one place of it.
+   * (Without it the beat is that of the level's clock, within BEAT_REACH.) */
   reach?: number;
   /** Metres up to the cloud it comes from (default 130), and how far aside of the place that is, along X and Z. */
   high?: number;
@@ -84,8 +85,8 @@ export interface StormBolt {
   /** How far its ring has burnt up, 0 to 1, and how far the scorch it left has cooled (1: none yet, or cold). */
   heat: number; cooled: number;
   readonly mark: MarkView | null; view: BoltView | null;
-  /** The last beat it knows of (`every`). */
-  beat: number;
+  /** The last beat it knows of (`every`), and with a `reach` the clock when the rider came into it. */
+  beat: number; since: number | null;
 }
 
 export interface StormHost {
@@ -119,7 +120,7 @@ export class Storm {
   add(p: Vec, data: BoltData, cue: SetPieceCue | undefined): StormBolt {
     const at = new THREE.Vector3(...p), seed = this.bolts.length + 1, lean = data.lean ?? [Math.sin(seed * 12.3) * 34, Math.cos(seed * 7.7) * 34];
     const bolt: StormBolt = { at, top: at.clone().add(new THREE.Vector3(lean[0], data.high ?? 130, lean[1])), data, cue, trigger: new Trigger(cue?.zone),
-      seconds: data.seconds ?? .62, phase: 'ready', time: 0, strikes: 0, lights: false, echo: true, heat: 0, cooled: 1, mark: data.mark ? new MarkView(at, data.mark, data.wire) : null, view: null, beat: -1 };
+      seconds: data.seconds ?? .62, phase: 'ready', time: 0, strikes: 0, lights: false, echo: true, heat: 0, cooled: 1, mark: data.mark ? new MarkView(at, data.mark, data.wire) : null, view: null, beat: -1, since: null };
     if (bolt.mark) { this.root.add(bolt.mark.mesh, bolt.mark.glow); if (!this.lamp) { this.lamp = new THREE.PointLight('#bfe8ff', 0, 46, 1.35); this.root.add(this.lamp); } }
     this.bolts.push(bolt);
     return bolt;
@@ -145,10 +146,11 @@ export class Storm {
       const { cue, data } = bolt; if (bolt.phase !== 'ready') bolt.time += dt;
       if (bolt.cooled < 1) bolt.cooled = Math.min(1, bolt.cooled + dt / 3.5);
       if (data.every !== undefined) {
-        const beat = (clock - (data.phase ?? 0)) / data.every, left = (Math.ceil(beat) - beat) * data.every, warn = data.warn ?? 1;
+        const near = bolt.at.distanceTo(runner) <= (data.reach ?? BEAT_REACH); if (data.reach === undefined) bolt.since = 0; else if (!near) { bolt.since = null; bolt.beat = -1; bolt.heat = 0; if (bolt.phase === 'lit' && bolt.time >= bolt.seconds) this.fade(bolt); continue; } else bolt.since ??= clock;
+        const beat = (clock - bolt.since - (data.phase ?? 0)) / data.every, left = (Math.ceil(beat) - beat) * data.every, warn = data.warn ?? 1;
         bolt.heat = beat < -1 ? 0 : THREE.MathUtils.clamp(1 - left / Math.max(.01, warn), 0, 1);
         const whole = Math.floor(beat), next = whole !== bolt.beat; bolt.beat = whole;
-        if (next && whole >= 0 && bolt.at.distanceTo(runner) <= (data.reach ?? BEAT_REACH)) { this.strike(bolt, runner); continue; }
+        if (next && whole >= 0 && near) { this.strike(bolt, runner); continue; }
       } else if (bolt.phase === 'ready' || bolt.phase === 'waiting') {
         if (bolt.mark && data.warn === undefined) bolt.heat = THREE.MathUtils.clamp(1.25 - bolt.at.distanceTo(runner) / 60, 0, 1);
         const set = bolt.phase === 'ready' && (cue!.by === 'runner' ? bolt.trigger.touches(runner, .5) : rolling.some(ball => bolt.trigger.touches(ball.position, ball.radius)));
@@ -200,7 +202,7 @@ export class Storm {
   reset(behind: ((point: THREE.Vector3, by: SetPieceCue['by']) => boolean) | null, visited = false): void {
     for (const bolt of this.bolts) {
       const over = bolt.cue !== undefined && (behind?.(bolt.trigger.centre, bolt.cue.by) === true || bolt.cue.visit === (visited ? 'first' : 'again'));
-      bolt.phase = over ? 'done' : 'ready'; bolt.time = 0; bolt.heat = 0; bolt.cooled = 1; bolt.lights = false; if (bolt.view) { bolt.view.rest(); bolt.view = null; }
+      bolt.phase = over ? 'done' : 'ready'; bolt.time = 0; bolt.heat = 0; bolt.cooled = 1; bolt.lights = false; if (bolt.data.reach !== undefined) { bolt.since = null; bolt.beat = -1; } if (bolt.view) { bolt.view.rest(); bolt.view = null; }
     }
     this.hit = null; this.light();
   }

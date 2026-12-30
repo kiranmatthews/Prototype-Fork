@@ -10295,7 +10295,7 @@ export class Level {
     this.emberCourt?.dispose();this.emberCourt=null;
     this.torchFire?.dispose();this.torchFire=null;
     this.labFires?.dispose();this.labFires=null;
-    this.grove?.dispose();this.grove=null;this.groveLight?.dispose();this.groveLight=null;this.nightSounds?.stop();this.nightSounds=null;
+    if(this.grove)puffs.shade=1;this.grove?.dispose();this.grove=null;this.groveLight?.dispose();this.groveLight=null;this.nightSounds?.stop();this.nightSounds=null;
     this.chargeArt?.dispose();this.chargeArt=null;
     const preservedGeometry = new Set<THREE.BufferGeometry>();
     const preservedMaterials = new Set<THREE.Material>();
@@ -18282,6 +18282,7 @@ export class Level {
       this.groveLight.moving(0,MR_DELTA.set(this.playerPos.x,this.playerPos.y+4.6,this.playerPos.z-3.6),clearInspectionView?0:this.riderLamp.power*.62,'#ffeedd',12);
       this.grove?.view(this.time,camera,reach,this.playerPos,this.minefields?.buried??null,this.crates,clearInspectionView,this.storm);
       this.groveLight.view(this.time,camera,clearInspectionView?undefined:this.playerPos,clearInspectionView);
+      puffs.shade=clearInspectionView?1:.34+.5*this.storm.flash; // (it is as dark as the air it hangs in)
     }
     this.chargeArt?.view(camera,reach);
     if(this.verticalLoop){

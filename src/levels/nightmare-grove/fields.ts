@@ -245,6 +245,8 @@ field('Last dash', 'dash', 5, 31.5, 9 * CLIMB, at => ({ ...run(at, 31.5, [...pos
 
 // ---- THE BRIDGE and THE WAY DOWN: from up there the earth is firm, and the road is his to ride.
 export const SUMMIT = FIELDS[9].top, SUMMIT_FLOOR = 10 * CLIMB, DESCENT = SUMMIT + 26, FOOT = DESCENT + 104;
+/** At its foot the road runs straight through the yard of the works: there two pipes lie over nothing at all, to try it on. */
+export const YARD = 30;
 
 // ============================================================================================ THE SECOND HALF
 // The course as it was first built had ten puzzles, and most of what they asked for was good: a choice of rails, spots to hop to,
@@ -257,10 +259,12 @@ export const SUMMIT = FIELDS[9].top, SUMMIT_FLOOR = 10 * CLIMB, DESCENT = SUMMIT
 // falls: it needs no clue, and there is no second try over it. What he can be wrong about still clicks first, or stands in front
 // of him for as long as he likes to look.
 
+/** So far before such a hall the earth is soft: whoever leaps on to it at full speed still comes to a stand before the logs. */
+const SOFT = 16;
 // ---- 11. THE RIGHT RAIL: ten pipes on posts, in four banks that overlap, over red earth that is full of TNT. Six are wired.
 export const PIPE = { high: .9, foot: 4 } as const;
 const PIPES: readonly { from: number; to: number; xs: readonly number[]; right: number }[] = [{ from: -1.5, to: 13, xs: [-3.4, 0, 3.4], right: 0 }, { from: 9, to: 24, xs: [-1.7, 1.7], right: -1.7 }, { from: 20, to: 35, xs: [-3.4, 0, 3.4], right: 0 }, { from: 31, to: 47.5, xs: [-1.7, 1.7], right: 1.7 }];
-field('The right rail', 'rails', 26 + 104 + 38, 46, 0, at => {
+field('The right rail', 'rails', 26 + 104 + YARD + 32, 46, 0, at => {
   const rails = PIPES.flatMap(({ from, to, xs, right }) => xs.map(x => ({ x, from, to, right: x === right }))), { charges } = run(at, 46, []);
   // (what a wired pipe lights is what lies beside it, all along it. It gives him a good half second to hop to the next one)
   return { charges, rules: { ...BEDS, blast: 1.4 }, plan: { rails, route: PIPES.flatMap(({ from, to, right }): [number, number][] => [[right, Math.max(0, from + 1.6)], [right, Math.min(46, to - 2.6)]]) } };
@@ -291,11 +295,11 @@ function stones(at: (x: number, v: number) => [number, number, number], long: nu
 }
 field('Stepping stones', 'stones', 38, 33.5, CLIMB, at => ({ rules: GREEN, ...stones(at, 33.5,
   [[-1.8, 3.4], [1.2, 7.2], [3.6, 11.2], [1, 15, 2], [-2.4, 18.6], [-3.6, 22.6], [-.4, 26.2], [2.6, 29.8]],
-  [[2.7, 3.2], [-4.2, 7.6], [-1.4, 11.4], [4.7, 15.9], [1.9, 19.6], [.4, 22.6], [-4.3, 27], [-1.9, 30.4]]) }), { soft: 8 });
+  [[2.7, 3.2], [-4.2, 7.6], [-1.4, 11.4], [4.7, 15.9], [1.9, 19.6], [.4, 22.6], [-4.3, 27], [-1.9, 30.4]]) }), { soft: SOFT });
 
 // ---- 13. THE TORN PAGE: planks again, and a third of the paper is gone. What is missing can be worked out: in every row one is right.
 export const TORN_DEEP = 4.4;
-field('The torn page', 'torn', 38, 9 * TORN_DEEP, 2 * CLIMB, at => ({ ...bedField(at, [[1], [1, 2], [2], [2], [2], [0, 1, 2], [0], [0], [0]], () => ({ cover: 'hatch' }), TORN_DEEP), rules: { ...BEDS, fuse: 1.5, stride: 6 } }), { soft: 8 });
+field('The torn page', 'torn', 38, 9 * TORN_DEEP, 2 * CLIMB, at => ({ ...bedField(at, [[1], [1, 2], [2], [2], [2], [0, 1, 2], [0], [0], [0]], () => ({ cover: 'hatch' }), TORN_DEEP), rules: { ...BEDS, fuse: 1.5, stride: 6 } }), { soft: SOFT });
 
 // ---- 14. RED IS RIGHT: pallets in the green, three to a row, and on one of the three stands a red box. Under the other two it glows.
 export const PALLET = { high: .3, wide: 2.9, across: 3.3, first: 3.4, along: 4.2 } as const;
@@ -314,12 +318,12 @@ field('Red is right', 'red', 38, 36.6, 3 * CLIMB, at => {
   for (let row = 0; row <= RED.length; row++) { const v = PALLET.first - PALLET.along / 2 + row * PALLET.along, long = row === 0 ? 1.25 : gap, mid = row === 0 ? 1.42 : v; charges.push({ p: at(0, mid), kind: 'nitro', plate: [FOOT_OF_BANK * 2, round(long)], bare: true, drawn: false }); for (let i = 0; i < 5; i++) charges.push({ p: at((i - 2) * 2.3 + (row % 2 ? .6 : -.5), mid + (i % 2 ? .12 : -.12)), kind: 'nitro', plate: [1.2, 1.2], bare: true, show: [.5, .36, .56, .42][(i * 3 + row) % 4] }); }
   for (let row = 0; row < RED.length; row++) for (const x of [-5.35, 5.35]) charges.push({ p: at(x, PALLET.first + row * PALLET.along), kind: 'nitro', plate: [1.3, PALLET.wide], bare: true, show: row % 2 ? .5 : .36 });
   return { charges, rules: GREEN, plan: { beds, crates, route: [[0, -1.5], ...crates.map((c): [number, number] => [c.x, c.v]), [1.6, 38]] } };
-}, { soft: 8 });
+}, { soft: SOFT });
 
 // ---- 15. BY LIGHTNING: stumps again, three to a row, and one of the three is sound. The paper is whole. Its lamp is broken.
 field('By lightning', 'dark', 38, 31, 4 * CLIMB, at => ({ rules: GREEN, ...stones(at, 31,
   [[3.3, 3.3], [.2, 7.2], [-3.2, 11], [-3.4, 15.4], [-.2, 19.3], [3.3, 23.1], [.1, 27.1]],
-  [[-.2, 3.5], [-3.5, 3.2], [3.6, 7.5], [-3.3, 7], [.3, 11.4], [3.5, 11.2], [.2, 15.2], [3.6, 15.6], [3.4, 19.5], [-3.6, 19.1], [0, 23.3], [-3.5, 23.2], [3.5, 27.2], [-3.4, 27]]) }), { soft: 8 });
+  [[-.2, 3.5], [-3.5, 3.2], [3.6, 7.5], [-3.3, 7], [.3, 11.4], [3.5, 11.2], [.2, 15.2], [3.6, 15.6], [3.4, 19.5], [-3.6, 19.1], [0, 23.3], [-3.5, 23.2], [3.5, 27.2], [-3.4, 27]]) }), { soft: SOFT });
 
 // ---- 16. THE LONG LINE: the road ends, and two pipes go on over the green, side by side, winding between the trees. Where the one is
 // broken the other is whole, and on the only straight piece a green box stands on the line. Then that breaks off as well. But as he
@@ -352,7 +356,7 @@ field('Put out the light', 'lids', 38, 12 * LIDS.deep + LIDS.logs, 6 * CLIMB, at
     v += LIDS.deep;
   }
   return { charges, rules: { ...GREEN, blast: 1.6, lamps: LIDS.lamps.map(([x, w]) => at(x, w)) }, plan: { beds } };
-}, { soft: 8 });
+}, { soft: SOFT });
 
 // ---- 18. THE DOORS: on the board, downhill in bends, and the road goes up behind him. Three times a wall stands right across with a door to
 // each of its four lanes, all shut with planks, and over them the paper says which: read at a ride. Behind the others it is green.
@@ -384,7 +388,7 @@ export const HANGS: readonly (readonly (readonly [sheet: number, v: number])[])[
 const ROAD: readonly Knot[] = [[4, 0], [40, MIDDLE[0]],
   // (the way down swings out twice; before the lanes it is straight for as long as he needs to get up speed; and at the end it goes
   // round the mountain's foot to the left)
-  ...FIELDS.flatMap((f, i): Knot[] => f.open ? f.glyph === 'doors' ? [[f.from - DOORS.runUp - 3, MIDDLE[i]], ...WIND[f.id].map(([v, x]): Knot => [f.from + v, MIDDLE[i] + x])] : [] : [...(f.id === 11 ? [[DESCENT, 0], [DESCENT + 34, 8], [DESCENT + 74, -8], [FOOT + 3, 0]] as Knot[] : []), [f.hall - STRAIGHT_BEFORE, MIDDLE[i]], ...(WIND[f.id] ?? []).map(([v, x]): Knot => [f.from + v, MIDDLE[i] + x]), [f.top + STRAIGHT_AFTER, MIDDLE[i] + ends(f.id)]]), [LAST + 14, MIDDLE[18]], [LAST + 66, MIDDLE[18] - 16]];
+  ...FIELDS.flatMap((f, i): Knot[] => f.open ? f.glyph === 'doors' ? [[f.from - DOORS.runUp - 3, MIDDLE[i]], ...WIND[f.id].map(([v, x]): Knot => [f.from + v, MIDDLE[i] + x])] : [] : [...(f.id === 11 ? [[DESCENT, 0], [DESCENT + 34, 8], [DESCENT + 74, -8], [FOOT + 2, 0], [FOOT + YARD, 0]] as Knot[] : []), [f.hall - STRAIGHT_BEFORE, MIDDLE[i]], ...(WIND[f.id] ?? []).map(([v, x]): Knot => [f.from + v, MIDDLE[i] + x]), [f.top + STRAIGHT_AFTER, MIDDLE[i] + ends(f.id)]]), [LAST + 14, MIDDLE[18]], [LAST + 66, MIDDLE[18] - 16]];
 /** Where the middle of the road lies, `s` metres down the course: metres to the right of where he started. */
 export const bendAt = (s: number): number => through(ROAD, s);
 /** How far the road is turned there: degrees about Y, as a piece that lies along it wants them (to the right is less than nothing). */

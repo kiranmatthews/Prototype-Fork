@@ -915,6 +915,9 @@ export class PuffSystem {
   private seedCounter = 1;
 
   quality: Quality = 'high';
+  /** How light smoke and dust are, 0..1: they have no light of their own, and in a level that is black they must not stand out like cotton.
+   * What glows (additive) is not touched. A level that sets it puts it back to 1 when it goes. */
+  shade = 1;
   wind = new THREE.Vector3(0.4, 0, 0.15);
   /** Where the ground is under (x, z). Return null for "no idea". */
   groundProbe: ((x: number, z: number, yHint: number) => number | null) | null = null;
@@ -1492,7 +1495,7 @@ export class PuffSystem {
       cr += (p.cFade.r - cr) * f; cg += (p.cFade.g - cg) * f; cb += (p.cFade.b - cb) * f;
       ir += (p.cFade.r - ir) * f; ig += (p.cFade.g - ig) * f; ib += (p.cFade.b - ib) * f;
     }
-    const br = p.bright;
+    const br = p.blend === 'alpha' ? p.bright * this.shade : p.bright;
     cr *= br; cg *= br; cb *= br;
     ir *= br; ig *= br; ib *= br;
 

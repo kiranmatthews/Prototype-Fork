@@ -12604,6 +12604,12 @@ export class Player {
       this.walkVelocity.copy(this.axisF).multiplyScalar(this.speed);
       this.walkTurnaround = false;
       this.walkIntent.set(0, 0, 0);
+      // Soft earth has taken the deck from under him. He runs it out from the pace he had; and a charge that he began while he stood on
+      // the deck, long ago, does not root him to the spot here.
+      if (this.grounded && !this.isBailing && this.speed > 2 && level.minefields?.soft(this.pos)) {
+        this.chargePlanted = false; this.walkRamp = 1; this.boardRunCarry = true; this.boardRunCarryT = .4;
+        sfx.play('dismount', .35); this.sound.hit(this.supportSound(), .29);
+      }
     }
     this.freeSkate = free;
     if (this.freeSkate && sidePipe && !this.isBailing) {
