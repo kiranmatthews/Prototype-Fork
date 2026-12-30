@@ -44,9 +44,9 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
     super(geometry,new THREE.ShaderMaterial({
       name: 'Luke · seeing stars', transparent: true, depthWrite: false, toneMapped: false,
       side: THREE.DoubleSide, depthTest: !deck,
-      uniforms: { age: { value: 0 }, hand: { value: 1 }, unit: { value: size } },
+      uniforms: { age: { value: 0 }, hand: { value: 1 }, unit: { value: size }, tuck: { value: 0 } },
       vertexShader: `
-        uniform float age, hand, unit;
+        uniform float age, hand, unit, tuck;
         attribute vec4 cue;
         varying vec2 p;
         varying float star;
@@ -78,6 +78,10 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
             float start = mix(1.24,end,smoothstep(.063,1.,t));
             float width = cue.z*(1.-smoothstep(.095,.926,t));
             offset = aim*mix(start,end,.5+.5*p.x)+vec2(-aim.y,aim.x)*p.y*width;
+            if (aim.x < 0. && aim.y < 0.) {
+              float down = aim.y*aim.y;
+              offset.x += tuck*offset.y*down*down;
+            }
           }
           vec4 at = modelViewMatrix[3];
           at.xy += offset*vec2(hand,1.)*unit;
@@ -126,6 +130,10 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
     this.position.set(1.83*hand,1.02,3.397).multiplyScalar(this.size);
     this.material.uniforms.hand.value = hand;
     this.material.uniforms.age.value = pose.slap;
+    // On the two grabs before a flick and the last two throws, the board
+    // crosses under the chin. Fan the lower strokes along the jaw so
+    // their tips don't appear to come out of the skater's head.
+    this.material.uniforms.tuck.value = pose.recovery === 'flick' || pose.hp < 3 ? .86 : 0;
   }
 
   presentDeck(age: number): void {
