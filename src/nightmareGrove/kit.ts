@@ -28,7 +28,7 @@ import { BIG_LAMP, GROVE_YARD, bigLamp } from './yard';
 /** What can be set down, in the order the editor lists it. */
 export const GROVE_KINDS = [
   'grovebanyan', 'groveroots', 'grovebamboo', 'groverubber', 'grovetall', 'groveroof', 'grovecorner', 'groveliana', 'grovewall', 'grovelimed',
-  'grovebanana', 'grovenipa', 'groveareca', 'grovecoconut', 'grovetaro', 'grovefern', 'grovereed', 'groveshoot', 'grovecreeper', 'groverush', 'grovelily', 'grovesnarl', 'groverock', 'grovelitter', 'grovefrangipani', 'grovebough',
+  'grovebanana', 'grovenipa', 'groveareca', 'grovecoconut', 'grovetaro', 'grovefern', 'grovereed', 'groveshoot', 'grovecreeper', 'groverush', 'grovelily', 'grovelotus', 'grovesnarl', 'groverock', 'grovelitter', 'grovefrangipani', 'grovebough',
   'grovepole', 'grovewires', 'grovekm', 'grovebags', 'grovedrum', 'groveammo', 'grovejerry', 'grovetorch', 'grovecampfire', 'grovelantern', 'grovecorduroy', 'groveduck', 'grovewire', 'grovetrestle', 'grovebarrier', 'groveponcho', 'groveplunger', 'grovereel', 'grovejar', 'groveroller', 'grovelamppost',
   'grovefront', 'grovevilla', 'grovehall', 'grovegate', 'grovetube', 'grovestreetlamp', 'grovecart', 'grovestall', 'groveawning', 'grovekerb',
   'grovecar', 'grovetrailer', 'grovemoped', 'grovebicycle',

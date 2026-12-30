@@ -391,6 +391,33 @@ function grovelily(variant: number): GroveModel {
   for (const [n, out, up] of [[8, 1, .5], [6, .62, .95]] as const) for (let i = 0; i < n; i++) { const a = i / n * TURN + out, at = (w: number, r: number, h: number): V => flower.clone().add(v(Math.cos(a + w) * r, h, Math.sin(a + w) * r)), foot = k.dot(flower, mix(white, INK.straw, .5), .01), tip = k.dot(at(0, .17 * out, .13 * up), white, .012); k.tri(foot, tip, k.dot(at(-.34, .11 * out, .05 * up), white, .01)).tri(foot, k.dot(at(.34, .11 * out, .05 * up), white, .01), tip); }
   return { leaf: k.build() };
 }
+/** Lotus: it stands on the lime water of Limewire Lakes. (The grove itself has water lilies.) */
+function grovelotus(variant: number): GroveModel {
+  const which = wrap(variant, 2), dice = new Dice(0x68c9 + which * 911), solid: THREE.BufferGeometry[] = [];
+  if (which) {
+    // Water hyacinth: rosettes of round shining leaves on swollen stalks, close together, and one pale spike.
+    const k = new Skin(p => lerp(.5, 1, smooth(p.y / .22)));
+    for (const [n, [x, z, size]] of ([[-.38, .2, 1], [.3, .32, .9], [.05, -.36, 1.05], [.6, -.2, .75], [-.62, -.28, .8]] as const).entries()) for (let i = 0; i < 5; i++) {
+      const turn = i * GOLDEN + n, outer = i / 4, f = rib(v(x, -.02, z), { turn, rise: lerp(1.35, .7, outer), droop: .5, long: size * lerp(.25, .15, outer), n: 2 }), c = mix(GREEN, i < 2 ? LIT : DEEP, dice.range(.1, .5), dice.range(.9, 1.12));
+      spine(k, f, 1, t => [.03, .034, .01][Math.round(t * 2)] * size, () => mix(LIT, INK.bamboo, .4), t => .015 * t);
+      blade(k, rib(f[2].at, { turn, rise: lerp(1.1, .3, outer), droop: .8, long: .25 * size, n: 3 }), { half: u => u > .99 ? 0 : (.06 + .085 * Math.sin(Math.PI * u) ** .7) * size, fold: () => .5, stir: .025, paint: (_u, out, s) => (out ? c.clone() : mix(c, LIT, .45)).multiplyScalar(s > 0 ? 1.08 : .9) });
+    }
+    const top = v(.02, .3, .02); spine(k, rib(v(.03, 0, .02), { turn: 1, rise: 1.5, droop: .1, long: .32, n: 1 }), 1, () => .012, () => new THREE.Color(INK.bamboo), t => .02 * t);
+    for (let i = 0; i < 4; i++) bell(k, top.clone().add(v(Math.cos(i * 2.2) * .035, i * .045, Math.sin(i * 2.2) * .035)), .072 - i * .006, i * 2.2, mix('#cfd0e2', INK.bone, .3), INK.straw, 1.0);
+    return { leaf: k.build() };
+  }
+  const k = new Skin(p => p.y < .06 ? .82 : 1);
+  // Lotus: leaves flat on the water, others held up over it like dishes; a bud, a flower, and last year's pod.
+  for (const [i, [x, z, y, r]] of ([[-.42, .3, .015, .27], [.12, .5, .02, .24], [.56, .18, .015, .23], [-.6, -.24, .02, .2], [-.12, -.02, .44, .34], [.36, -.34, .58, .31], [-.4, -.44, .3, .26], [.42, .5, .25, .2], [.62, -.26, .02, .18], [-.16, .68, .015, .17]] as const).entries()) {
+    pad(k, v(x, y, z), r, { turn: i * 1.7, dish: y > .1 ? .22 : .03, tilt: y > .1 ? .28 : .02, body: mix(mix(INK.leafBlue, GREEN, .45), LIT, .12 * (i % 3), dice.range(.9, 1.12)), stir: y > .1 ? .03 : .006, split: y < .1, sides: 12 });
+    if (y > .1) solid.push(sweep(limb([[v(x * .85, -.25, z * .85), .012], [v(x, y, z), .012]]), 3, INK.bamboo));
+  }
+  const stalk = (x: number, z: number, y: number): V => { solid.push(sweep(limb([[v(x * .8, -.25, z * .8), .013], [v(x, y, z), .012]]), 3, INK.bamboo)); return v(x, y, z); }, flower = stalk(.02, .24, .62), bud = stalk(-.22, -.42, .72), pod = stalk(.64, -.1, .4), pink = mix(INK.flower, INK.bone, .45);
+  for (const [n, out, up] of [[7, 1, .55], [5, .5, .95]] as const) for (let i = 0; i < n; i++) { const a = i / n * TURN + out, at = (w: number, r: number, h: number): V => flower.clone().add(v(Math.cos(a + w) * r, h, Math.sin(a + w) * r)), c = mix(pink, INK.bone, .3), foot = k.dot(flower, mix(pink, INK.straw, .5), .02), tip = k.dot(at(0, .19 * out, .19 * up), pink, .035); k.tri(foot, tip, k.dot(at(-.42, .13 * out, .08 * up), c, .03)).tri(foot, k.dot(at(.42, .13 * out, .08 * up), c, .03), tip); }
+  solid.push(sweep(limb([[bud.clone(), .025], [bud.clone().add(v(0, .06, 0)), .05], [bud.clone().add(v(0, .17, 0)), .008]]), 5, pink, () => 1, (_p, t, _w, c) => { c.copy(mix(LIT, pink, t * 2)); }));
+  solid.push(sweep(limb([[pod.clone().add(v(0, -.02, 0)), .012], [pod.clone().add(v(0, .08, 0)), .06]]), 6, INK.leafDead, () => 1, (_p, t, _w, c) => { c.copy(mix(INK.leafDead, INK.leafDry, t)); }));
+  return { geometry: join(solid), leaf: k.build() };
+}
 
 // ---- roots, stones, what has fallen ---------------------------------------------------------------------------------------
 /** Roots that the rain has washed out of a bank. They come over its edge as thick as a leg, turn and run along its face, fork, and
@@ -523,6 +550,7 @@ export const GROVE_GROWTH: Record<string, GroveModelSpec> = {
   grovecreeper: { label: 'Creeper', variants: 3, size: [2.3, 0.25, 1.8], build: grovecreeper, castShadow: false },
   groverush: { label: 'Rushes in water', variants: 3, size: [2.4, 1.4, 1.3], build: groverush, castShadow: false },
   grovelily: { label: 'Water lilies, hyacinth', variants: 2, size: [1.9, .25, 1.8], build: grovelily, castShadow: false },
+  grovelotus: { label: 'Lotus and hyacinth', variants: 2, size: [1.6, 1.05, 1.55], build: grovelotus, castShadow: false },
   grovesnarl: { label: 'Roots in a bank', variants: 4, size: [2.9, 1.1, 0.42], build: grovesnarl },
   groverock: { label: 'Boulder', variants: 3, size: [2.4, 1.55, 1.65], build: groverock },
   grovelitter: { label: 'Dead leaves', variants: 4, size: [1.5, 0.08, 1.4], build: grovelitter, castShadow: false },

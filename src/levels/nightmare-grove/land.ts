@@ -23,7 +23,7 @@ export const after = (id: number, d: number): number => r2(FIELDS[id - 1].top + 
 
 /** Where one kind of country goes over into the next. */
 const past = (id: number, d: number): number => r2(FIELDS[id - 1].top + d), short = (id: number, d: number): number => r2(FIELDS[id - 1].hall - d);
-const ENDS = { houses: 44, jungle: past(2, 20), plantation: past(4, 2.5), pagoda: short(5, 1), yard: past(5, 3.5), paddy: past(6, 4.5), drop: short(7, 2), dyke: short(8, 23), street: short(9, 1.5), ramp: SUMMIT, bridge: DESCENT, bank: FOOT,
+const ENDS = { houses: 44, jungle: past(2, 20), plantation: past(4, 2.5), hall: short(5, 1), yard: past(5, 3.5), flood: past(6, 4.5), drop: short(7, 2), dyke: short(8, 23), street: short(9, 1.5), ramp: SUMMIT, bridge: DESCENT, bank: FOOT,
   works: past(11, 3), mire: past(12, 5), store: past(13, 5), pond: past(14, 6), burnt: past(15, 6), wood: past(16, 6), magazine: past(17, 8), cut: FIELDS[17].to, brink: MOUTH, inside: LAND_END } as const;
 export type Place = keyof typeof ENDS;
 /** Where each kind of country begins and ends: they follow one another. */
@@ -85,8 +85,8 @@ const LEVEL: readonly { x: readonly [number, number]; s: readonly [number, numbe
  * of the road (`x` again in the world's own measure), and how many metres it goes to the right for each one down the course. */
 export const DROWNED = { x: 18.2, s: after(11, 9.5), slant: .6 } as const;
 
-/** The river under the bridge; the level of the paddies beside the dyke. */
-export const PADDIES = .3, RIVER = 6, RIVER_FROM = SUMMIT - 12, RIVER_TO = DESCENT + 22;
+/** The river under the bridge; the level of the flooded land beside the dyke. */
+export const FLOOD = .3, RIVER = 6, RIVER_FROM = SUMMIT - 12, RIVER_TO = DESCENT + 22;
 const rises = remembered(s => ({ floor: floorAt(s), high: [0, 40].map(side => 2.7 + .9 * noise(s * .045 + side, 3) + .5 * noise(s * .13 + side, 9)) }));
 /** So far beside the brink it is level still: there lay the railway. */
 const LEDGE = 3.3;
@@ -101,13 +101,13 @@ export function landAt(x: number, s: number): number {
   let up = jungle;
   if (x < 0) up += (.95 * smooth(out / 2.6) + .3 * rough - up) * before(s) * smooth((14 - out) / 5);
   const blend = (to: number, k: number): void => { up += (to - up) * k; };
-  // A pavement before the houses; the flat floor of the plantation; the court of the pagoda, to his left; the planter's garden.
+  // A pavement before the houses; the flat floor of the plantation; the court of the old hall, to his left; the garden of the villa.
   blend(.02 * smooth(out / .1) + .05 * Math.max(0, out - 7) + .3 * rough * smooth((out - 7) / 4), inside(s, PLACE.houses, 8));
   blend(.75 * smooth(out / 2.2) + .25 * rough, inside(s, PLACE.plantation, 10));
-  blend((x < 0 ? .3 : 1.1) * smooth(out / 1.6) + (out > 17 ? .1 * (out - 17) : 0) + (x < 0 ? 0 : .3 * rough), inside(s, PLACE.pagoda, 8));
+  blend((x < 0 ? .3 : 1.1) * smooth(out / 1.6) + (out > 17 ? .1 * (out - 17) : 0) + (x < 0 ? 0 : .3 * rough), inside(s, PLACE.hall, 8));
   blend((x > 0 ? .45 : 1.3) * smooth(out / 1.6) + .3 * rough, inside(s, PLACE.yard, 8));
   // Water to either side, behind a low bund; along the dyke it lies lower than the road.
-  blend(.42 * smooth(out / .5) * smooth((2.2 - out) / .9) - .12 * smooth((out - 1.4) / .8), inside(s, PLACE.paddy, 8));
+  blend(.42 * smooth(out / .5) * smooth((2.2 - out) / .9) - .12 * smooth((out - 1.4) / .8), inside(s, PLACE.flood, 8));
   blend(.22 * smooth(out / .4) - 1.7 * smooth((out - .7) / 3), inside(s, PLACE.dyke, 8));
   blend(.02 * smooth(out / .1), inside(s, PLACE.street, 6));
   // The yard of the works: flat, with room for what stands about in it. The loading floor, to his right.
@@ -131,7 +131,7 @@ export function landAt(x: number, s: number): number {
   // The river. (What is seen of it is its own water: this is its bed.)
   const over = smooth((s - RIVER_FROM) / 10) * smooth((RIVER_TO - s) / 14); to(RIVER - 2, over * smooth((out - .3) / .12));
   // The far embankment falls away in grass on both sides; at its foot the jungle closes over the road again.
-  const far = smooth((s - RIVER_TO + 10) / 12) * smooth((FOOT + 3 - s) / 9); if (far > 0) to(Math.max(PADDIES, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over));
+  const far = smooth((s - RIVER_TO + 10) / 12) * smooth((FOOT + 3 - s) / 9); if (far > 0) to(Math.max(FLOOD, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over));
   // Where the mountain comes down to the road the ground comes up again on his right, to the foot of the rock. Over the mouth of the tunnel and
   // behind it it is as high as that hides, and no wider: or a wall of earth would stand beside the mountain.
   if (x > 0) to(floor + .5 * rough - .1 * Math.max(0, out - 8) - 14 * smooth((out - 24) / 40), smooth((s - MOUTH + 46) / 38));
@@ -149,10 +149,10 @@ function groundAt(x: number, s: number): [number, number] {
   const half = edgeAt(x, s), a = Math.abs(x), n = noise(x * .55, s * .55), m = noise(x * .16 + 7, s * .16), place = placeAt(s), much = (v: number): number => Math.max(0, Math.min(1, .5 + v)), town = place === 'street' || place === 'ramp' || place === 'bridge';
   if (a > half + .02) {
     const out = a - half;
-    if (place === 'paddy' && out > 1.7 || place === 'dyke' && out > 2.4 || (place === 'mire' || place === 'pond' || place === 'wood') && out > (place === 'wood' ? 1.5 : 2.1) && landAt(x, s) < floorAt(s) + .06) return [0, UNDERFOOT.water];
+    if (place === 'flood' && out > 1.7 || place === 'dyke' && out > 2.4 || (place === 'mire' || place === 'pond' || place === 'wood') && out > (place === 'wood' ? 1.5 : 2.1) && landAt(x, s) < floorAt(s) + .06) return [0, UNDERFOOT.water];
     if (town || place === 'houses' && out < 6) return [much((out - 5) / 4 + .3 * n), UNDERFOOT.street];
     // (from the embankment he looks down on flooded fields)
-    if (place === 'bank' && out > 3 && landAt(x, s) < PADDIES + .03) return [0, UNDERFOOT.water];
+    if (place === 'bank' && out > 3 && landAt(x, s) < FLOOD + .03) return [0, UNDERFOOT.water];
     if (place === 'bank') return [much(.3 + .25 * n), UNDERFOOT.soil];
     // Before the mountain less and less grows. The yards are trodden mud and broken stone, what has burnt is black, what was blasted out of the
     // rock is bare, and behind the first columns there is only rock.

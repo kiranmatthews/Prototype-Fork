@@ -12,7 +12,7 @@ import { GLINT, lampLit, type GroveLight } from './lamplight';
 export const GROVE_EARTH = 'grove-earth';
 /** A mesh of the level's own that is lit as the grove is: its colours are in its corners. */
 export const GROVE_PAINTED = 'grove-painted';
-/** The old road, trodden mud, fresh red earth, the soil of a bank, the floor of the jungle, a flooded paddy. In this order: from
+/** The old road, trodden mud, fresh red earth, the soil of a bank, the floor of the jungle, land under water. In this order: from
  * corner to corner the number runs through what lies between, and what lies side by side on the ground does so here. */
 export const UNDERFOOT = { street: 0, path: 1, dug: 2, soil: 3, jungle: 4, water: 6 } as const;
 
@@ -99,7 +99,7 @@ export function groveEarthMaterial(marks: THREE.Texture, light: GroveLight): THR
       vec3 ground = under < 2. ? mix(path, dug, 1. - mud) : under < 3. ? mix(dug, soil, under - 2.) : mix(soil, jungle, clamp(under - 3., 0., 1.));
       float puddle = smoothstep(.2, .34, wide.b + .22 * close.b - .1 * close.r) * mud * (1. - smoothstep(.2, .5, vGroveGround.x));
       ground = mix(ground, ${glsl('#19140e')}, .8 * puddle);
-      // A flooded paddy: black water, and the green dust that floats on it.
+      // Land under water: black, and the green dust that floats on it.
       float weed = smoothstep(.28, .5, wide.b + .5 * close.g);
       ground = mix(ground, mix(${glsl('#0c1310')}, ${glsl('#46632a')}, .75 * weed), water);
       // The road: patched, cracked, oily.

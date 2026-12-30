@@ -9,7 +9,10 @@ try {
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts'), files = readdirSync(folder).filter(name => /-greybox.*\.json$/.test(name));
   for (const file of files) {
     const level = JSON.parse(readFileSync(new URL(file, folder), 'utf8')), gate = level.components.filter(c => c.t === 'gate'), passes = parts => normalizeCustomLevelData(structuredClone({ ...level, components: parts })) !== null;
-    if (passes(level.components)) continue;
+    const kept = normalizeCustomLevelData(structuredClone(level));
+    // (a kind of scenery that somebody retires is taken out of every level without a word: here it must not be in one)
+    if (kept) { const left = new Map(); for (const [parts, by] of [[level.components, 1], [kept.components, -1]]) for (const c of parts) if (c.t === 'decor') { const what = `decor ${c.dkind}`; left.set(what, (left.get(what) ?? 0) + by); }
+      const lost = [...left].filter(([, n]) => n > 0); if (lost.length) faults.push(`${file}: loading takes away ${lost.map(([what, n]) => `${n} ${what}`).join(', ')}`); continue; }
     const named = [], search = parts => {
       if (named.length === 8 || passes([...parts, ...gate])) return;
       if (parts.length < 2) { named.push(parts.length ? `${parts[0].t} "${parts[0].nm ?? ''}" at ${parts[0].p}` : 'the level itself (spawn, boulderChase, a gate…)'); return; }

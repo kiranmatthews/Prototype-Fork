@@ -193,7 +193,7 @@ field('Trust the map', 'map', 44, WAY.length * TILE[1], 4 * CLIMB, at => {
     // (one just before each corner, on the inside of it: past the jar and left, past the bare tree and right)
     marks: [{ x: .2, v: 9.4, kind: 'jar' }, { x: -4.2, v: 5.2, kind: 'roller' }, { x: 3.9, v: 21, kind: 'lamp' }, { x: -.3, v: 24.6, kind: 'tree' }] } };
 });
-// ---- 6. THE RAFTS: three of them aground in a flooded paddy, and a dry way over it all from the one to the next.
+// ---- 6. THE RAFTS: three of them aground on flooded land, and a dry way over it all from the one to the next.
 export const RAFT = { half: 1.3, high: .62 } as const;
 const RAFTS = [{ x: -2.2, from: -.6, to: 19 }, { x: 2.2, from: 13, to: 34 }, { x: -2.2, from: 28, to: 48.6 }];
 field('The rafts', 'rafts', 37, 48, 5 * CLIMB, at => {
