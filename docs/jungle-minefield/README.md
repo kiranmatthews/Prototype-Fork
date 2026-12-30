@@ -94,7 +94,7 @@ The ten fields of No-Man's Grove, as this level was called until its first rebui
 
 ## Light
 
-No-Man's Grove averaged 19 to 24 of 255, half of the picture under 16. This version is darker still: the fields lie at about 12 to 24, the camps at about 9 to 14, and most of each picture is under 16. What may be bright is small and means something: a clue, a fire, the green.
+No-Man's Grove averaged 19 to 24 of 255, half of the picture under 16. This version is darker still: over 43 places the picture averages 15, with 75% of it under 16. The fields lie at 12 to 27, the camps at 8 to 15, and where he rides it is darker still. What may be bright is small and means something: a clue, a fire, the green.
 
 `src/nightmareGrove/lamplight.ts` works out the light of all that burns once, into a field over the course, and every material of the level reads it. So a torch forty metres ahead lights the leaves about it as well as the nearest one does. Behind him the night closes again (three paces back everything is a third as light): the foot of the picture stays black, and what is lit is what he is coming to. `groveshine` pieces are light without a lamp: they even out what falls on a field, so that a cover in one corner is as light as in another. The air ends the view at about sixty metres; at the bridge and at the ravine it opens (`light` in the level's data). There is no sun to throw a shadow, so a soft dark spot lies under everything that stands on the ground, or it would seem to hang over it.
 

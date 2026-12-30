@@ -24,9 +24,9 @@ try {
     p.step = (dt, input, level) => { for (const k of Object.keys(input)) if (/Held|Pressed|Released/.test(k)) input[k] = false; input.moveX = input.moveY = 0; step(dt, input, level); };
     window.groveFloor = m.floorAt; window.groveBend = m.bendAt; const right = q => (q.plan.route?.[0]?.[0] ?? 0) * .8;
     // (the lip of every field, the middle of those that are crossed by the clue, and the places between)
-    const within = [[2, 3.5, 14], [4, 0, 14], [5, 3.15, 6], [5, -3.15, 24], [8, 3.5, 8.4], [13, 0, 20]].map(([id, x, v]) => [`field-${id}-at-${v}`, x, f.FIELDS[id - 1].from + v, id]);
-    // (the doors are read from as far off as he comes riding, and the jump from before its slab)
-    const lip = q => q.glyph === 'doors' ? q.from + 12 : q.glyph === 'leap' ? q.from + 6 : q.from - 1.4;
+    const within = [[2, 3.5, 14], [4, 0, 14], [5, 3.15, 6], [5, -3.15, 24], [8, 3.5, 8.4], [13, 3.5, 20]].map(([id, x, v]) => [`field-${id}-at-${v}`, x, f.FIELDS[id - 1].from + v, id]);
+    // (the doors are read from as far off as he comes riding: nobody stands about in there, for the road goes up behind him. The jump, from before its slab)
+    const lip = q => q.glyph === 'doors' ? q.from - 4 : q.glyph === 'leap' ? q.from + 8 : q.from - 1.4;
     return [['spawn', 0, 0], ['dig', 0, 15], ...f.FIELDS.map(q => [`field-${q.id}`, q.open ? 0 : right(q), lip(q), q.id]), ...within, ['camp-1', 0, f.FIELDS[0].top + 1], ['hall', 0, f.FIELDS[3].top + 5], ['lost-load', 8, m.LOST.s - 6], ['street', 0, f.FIELDS[7].hall - 14], ['bridge', 0, f.SUMMIT + 6], ['way-down', 0, m.DESCENT + 20],
       ['yard', 0, m.FOOT + 26], ...[11, 12, 13, 14, 15, 16].map(id => [`camp-${id}`, 0, f.FIELDS[id - 1].top + 8]), ['gorge', 0, f.FIELDS[17].from - 24], ['last-road', 0, m.LAST + 24], ['tunnel', 0, m.MOUTH + 3]];
   });
@@ -37,7 +37,9 @@ try {
       // (the storm holds its breath: what lies in the dark between two strokes is what is looked at)
       l.storm.update = () => {}; l.storm.flash = 0;
       p.respawn(l, true, false, { position: new V(x + window.groveBend(s), window.groveFloor(s) + .1, -s), heading: new V(0, 0, -1) }); await frames(7);
-      const lit = l.grove.sheets.filter(q => q.on > .5), size = g.renderer.getSize(new (p.pos.constructor)()), corners = lit.map(q => { // (where the middle of its paper is in the picture)
+      // (a page whose lamp is dead goes on glowing for a while after a stroke: until it is black again)
+      for (let i = 0; i < 900 && l.grove.glimpse > .02; i++) await frames(1);
+      const lit = l.grove.sheets.filter(q => q.on > .5 && (!q.dark || l.grove.glimpse > .5)), size = g.renderer.getSize(new (p.pos.constructor)()), corners = lit.map(q => { // (where the middle of its paper is in the picture)
         const v = q.group.position.clone().project(g.camera); return { field: q.field, x: (v.x + 1) / 2, y: (1 - v.y) / 2, blank: !q.painted }; });
       return { state: p.state, lit: corners, fires: l.labFires.list.filter(({ fire }) => fire.visible).length, tris: g.renderer.info.render.triangles };
     }, { x, s });
@@ -53,13 +55,13 @@ try {
     }, { bytes: [...bytes], papers });
     const look = await measure(shot, seen.lit);
     // And in the middle of a stroke.
-    const struck = await page.evaluate(async () => { const g = window.__game, l = g.getLevel(), frames = n => new Promise(done => { let i = 0; const f = () => ++i >= n ? done() : requestAnimationFrame(f); requestAnimationFrame(f); }); l.storm.flash = 1; await frames(3); return l.grove.sheets.filter(q => q.on > .5).map(q => { const v = q.group.position.clone().project(g.camera); return { field: q.field, x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; }); });
+    const struck = await page.evaluate(async () => { const g = window.__game, l = g.getLevel(), frames = n => new Promise(done => { let i = 0; const f = () => ++i >= n ? done() : requestAnimationFrame(f); requestAnimationFrame(f); }); l.storm.flash = 1; await frames(3); return l.grove.sheets.filter(q => q.on > .5 && (!q.dark || l.grove.glimpse > .5)).map(q => { const v = q.group.position.clone().project(g.camera); return { field: q.field, x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; }); });
     const flash = await page.screenshot({ path: join(out, `${name}-lightning.png`) }), bright = await measure(flash, struck); await page.evaluate(() => { window.__game.getLevel().storm.flash = 0; });
     report.push({ name, ...seen, ...look, flash: { mean: bright.mean, black: bright.black, lit: struck.map(q => q.field), paper: bright.paper } }); console.log(name.padEnd(15), JSON.stringify({ mean: look.mean, black: look.black, thirds: look.thirds, lit: seen.lit.map(q => q.field), paper: look.paper, lightning: bright.mean, fires: seen.fires, tris: seen.tris }));
     assert.notEqual(seen.state, 'dead', `${name}: he stands safe`); assert.ok(seen.lit.length <= 1, `${name}: never two clues at once`);
     // (inside a field he stands on what is lit, and the paper may be at its largest: alone it is then a third of all the light there is)
     const inside = /-at-/.test(name), dark = field === 15;
-    assert.ok(look.mean < (inside ? 30 : field ? 26 : 17), `${name}: it is dark (${look.mean} of 255)`); assert.ok(look.black >= (inside ? 40 : 50), `${name}: most of it is black (${look.black} %)`); assert.ok(look.thirds[2] < (inside || name === 'camp-1' /* (between the torches at the end of a field) */ ? 26 : 20), `${name}: its foot is dark (${look.thirds[2]})`);
+    assert.ok(look.mean < (inside ? 30 : field ? 26 : name === 'camp-1' /* (between the torches at the end of a field, and a notice before him) */ ? 21 : name === 'tunnel' /* (here it is over, and there is a lamp) */ ? 25 : 17), `${name}: it is dark (${look.mean} of 255)`); assert.ok(look.black >= (name === 'tunnel' ? 35 : inside ? 40 : 50), `${name}: most of it is black (${look.black} %)`); assert.ok(look.thirds[2] < (inside || name === 'camp-1' ? 26 : 20), `${name}: its foot is dark (${look.thirds[2]})`);
     // Lightning shows the place, and does not turn the night into day.
     assert.ok(bright.mean > look.mean + (name === 'tunnel' ? 0 : 6) && bright.mean < 75, `${name}: a stroke lights it (${look.mean}, then ${bright.mean})`);
     if (field) {
@@ -67,7 +69,7 @@ try {
       const lit = dark ? struck : seen.lit, paper = dark ? bright.paper : look.paper; if (dark) assert.deepEqual(seen.lit, [], `${name}: between two strokes its paper is dark`);
       assert.deepEqual(lit.map(q => q.field), [field], `${name}: its own clue is lit, and no other`); if (!dark) assert.equal(lit[0].blank, false);
       assert.ok(lit[0].x > .04 && lit[0].x < .6 && lit[0].y > .05 && lit[0].y < .6, `${name}: the clue is in the picture (${JSON.stringify(lit[0])})`);
-      assert.ok(paper[0].bare > 85 && paper[0].bare - paper[0].ink > 60, `${name}: ink stands off its paper (${JSON.stringify(paper[0])})`); assert.ok(look.thirds[2] <= Math.max(look.thirds[0], look.thirds[1]), `${name}: the foot of the picture is not its lightest part`);
+      assert.ok(paper[0].bare > (field === 18 /* (from forty-four metres) */ ? 60 : 85) && paper[0].bare - paper[0].ink > (field === 18 ? 45 : 60), `${name}: ink stands off its paper (${JSON.stringify(paper[0])})`); assert.ok(look.thirds[2] <= Math.max(look.thirds[0], look.thirds[1]), `${name}: the foot of the picture is not its lightest part`);
       if (field < 17) assert.ok(seen.fires > 0, `${name}: a fire of the Fire Lab is burning near him`);
     }
   }

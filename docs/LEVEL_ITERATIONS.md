@@ -23557,3 +23557,20 @@ tracked the grind endpoints across 16 resets. A miss at Kingfisher
 returned the rider to the checkpoint. Three successive logs at Salmon
 Run led to the crystal and the finish. The route pilots took all 128
 main boxes and all 46 in the bonus room.
+
+## 2026-12-30 — Nightmare Grove: nobody's place, a road that winds, nine fields more, and a storm
+
+**Prompt to playable took 4 h 20 min** (03:20 to 07:40 UTC): by then the new course could be ridden from the first step to the gate in one go. The scenery of the second half, tests and reviews came after that.
+
+- **Brief:** take out what says Viet Nam, make it an abandoned place that could be anywhere, a dark range of mountains with a volcano instead of the city, no helicopter; the level is too easy and too short, so bring back the puzzles of the first course in better versions, the later ones with Nitro; let the road wind through the jungle although the camera looks straight ahead; darker, with lightning.
+- **Nobody's place:** signs, script, the pagoda's things, hats, carts, the taxi, the parachute, the city, the landing ground and its transport are gone. The buildings stayed and lost what told of a country. Where the city was there is a volcano before its own smoke. Its six old models of the landing ground are retired; a saved copy of the level loads without them.
+- **Twice as long:** 1,996 m instead of 913, nineteen fields instead of ten, 27 checkpoints instead of 15. The first ten kept their puzzles; two of them give a little less time to turn back.
+- **The first course's ten puzzles, as nine:** pipes of which six are wired, stumps in Nitro, a plan with a third burnt away, red boxes that say where to stand, a page that only lightning shows, two winding pipes and a tree that lightning fells as a bridge, lids whose green shows once the lamp is out, three walls with four doors each on the board with the road going up behind him, and a jump over 21 m. [The level's page](jungle-minefield/README.md) sets old and new side by side.
+- **Nitro without a click:** behind the bridge a mistake is the end in most fields. What he found stays marked: a rotten stump lies split on the next try, a crater stays black.
+- **His own distances:** a hop from a stand comes down 5.1 m on and a bounce off a box 5.7 m. Stumps and rows stand so far apart, and old wood holds his feet as he lands. Before that, one imperfect hop in two slid off.
+- **The road winds** up to 29 m to the left and 15 m to the right, most of it in the camps. Everything is written down in the road's own measure and set where the road is. The lens never turns.
+- **Darker:** over 43 places the picture averages 15 of 255, with 75% of it under 16 (it was 20.6 and 59%): 8 to 15 in the camps, 12 to 27 in the fields, 6 where he rides. A stroke of lightning lifts that to between 27 and 53 for a moment and shows the place as far as the mountain.
+- **The storm goes with him:** forty strokes, each to one side of a stretch of road, on a beat that counts from when he comes there. New for levels: `reach` for a `bolt`.
+- **New for mined ground** ([level format](LEVEL_FILE_FORMAT.md#mined-ground)): rotten covers, lamps that hide a green, pipes wired to what lies beside them, a pace for a rail (`drive`, `settle`), and soft ground that takes the board from whoever rides on to it.
+- **What is drawn:** from the bridge all of the new half lay behind the fog and was drawn, 3.1 million triangles. The open stretches now end with their air, at 1.4 million.
+- **Ridden by a script** on the real `Player` and `Level`, by input alone: 242 s without a fault. Gold is 250 s, silver 305 s, bronze 390 s.
