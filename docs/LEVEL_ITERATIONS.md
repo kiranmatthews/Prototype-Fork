@@ -23654,3 +23654,67 @@ I finished the three reviews left open in the previous entry. I used the game’
 - **Learning the route.** On the wired pipes, all six runs holding Grind through each ollie ended on TNT. Pressing Grind again in the air cleared all six. The level guide now explains the timing. Slower steering cleared both lamp openings when aimed through the middle, and eleven of twelve runs across the stumps reached the other bank.
 - **Checks.** Both halves of the course, the continuous run, mine rules, storm, bonus entrance and 44 pairs of night and lightning views passed. In the production build I chose the level from the menu, checked all 27 checkpoints with the keyboard, fell into the ravine, respawned and reached the gate. Both lamps went out on foot and relit on returning with K. Chromium reported no console errors or failed asset requests. The level checks passed. The build including The Ancient Gates passed the release size check at 985,548,563 of 1,000,000,000 bytes.
 - **What remains subjective.** The runs used scripted controls and software WebGL. I measured the ambient sound, thunder delay and pause fade in Web Audio. A human playthrough, listening on speakers and performance on a physical graphics card remain untested.
+
+## 2026-12-30 — Sky Bridge, three 488 m crossings
+
+Sky Bridge now runs 1,464 m from spawn at Z +5 to the gate at −1,459.
+The level keeps all 479 original components in order and adds 958 more.
+Only the gate and its green Nitro switch move to the new end. A checkpoint
+at the old finish leads into the Thaw Line. The stopwatch, Cloudtop Lockers
+entrance and 22-box bonus room stay in place. The original crystal remains
+in the source at Z −479. The Secret Island rules still hide it during play.
+
+* The middle crossing climbs to a high roost by cloud steps or an outside
+  rail. Twin suspension bridges trade ice and split boards at Shuttle Island.
+  Spinning through the checkpoint at Z −730 lowers the first drawbridge.
+  Two timed bridges lead to moving platforms. A rider can grind between the
+  belfries or drop to the bell tower for its boxes and climb back up.
+* The last crossing alternates three grinds with three board flights. The
+  first grind bends east, the second offers high and low wires, and the last
+  changes direction twice. A dry approach to the icy launch lets a rider
+  build speed from rest. Six falling decks lead to Daybreak Observatory.
+* The total rose from 117 to 351 boxes, including 309 on the main route,
+  20 checkpoints and 22 in the bonus. Two switches reveal nine boxes each.
+  Gold, silver and bronze times tripled to 180, 207 and 234 seconds.
+  Movement settings are unchanged.
+
+**Prompt to playable** took 7 h 1 min, from 10:43 to the first clean finish
+at 17:44 UTC. That includes a 6 h 6 min workspace interruption.
+
+**Traversal.** Input scripts drove the game’s Player and Level through both
+pairs of suspension decks and both wire choices. The west run took 7,169
+steps (119.48 s) and the east took 7,195 (119.92 s). Both banked every
+checkpoint without dying or bailing. The west run crossed all three hinges,
+both moving platforms, seven icy stretches and 22 falling decks. Its five
+board jumps landed at least 6.33 m past the lip. The outside stair rail
+and belfry wire worked from rest. A separate trip through both belfries,
+the lower tower and the return cloud collected all 17 boxes.
+
+**Time trial.** With trials unlocked, the rider moved left from spawn to
+touch the stopwatch. All checkpoints stayed dormant. The trial activated 99
+time crates and awarded gold at 1:52.12 with no deaths or bails.
+
+**Recovery and rewards.** Starting from rest at each of the 20 checkpoints
+reached the next checkpoint or the gate. Falls at Z −433 and −1,388 returned
+the rider to the earned checkpoint. The hand-rope bypass, TNT escape, Nitro
+contact and turtle stomp still work. A test collected 297 wood and life boxes
+across 53 staged approaches without dying. Every base corner had support.
+Each lock opened only its own cargo. The last switch cleared all eight Nitro
+boxes. A reset restored all 312 crates and 12 enemies. Jumping to the bonus
+platform triggered one entry and returned the player to supported ground.
+
+**Compatibility.** Reconstructing the original crossing reproduced its
+fingerprint. Seven untouched stock versions, tested before and after crate
+migration, loaded the expansion. All 98 edited variants kept their local
+changes. Choosing the level left the archive intact.
+
+**Browser.** In Chromium at MAX (1280 × 800), MENU loaded Sky Bridge with
+a supported spawn. K and L reached the old finish and a fall in Classic
+used one reserve and returned the rider there. On the revised drawbridge
+approach, holding forward and tapping F once banked the checkpoint and
+lowered the timber in time to cross. A full scripted ride grouped fixed
+physics steps between native draws. It reached the new gate in 7,166 steps
+with 20 checkpoints, five reserves, no bails and no browser console errors.
+The results screen showed 20/351 boxes and unlocked the 3:00 gold trial.
+
+The level checks, type check, production build and release-size check passed.

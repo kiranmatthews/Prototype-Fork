@@ -104,7 +104,7 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
   assert.ok(supports.filter(c=>c.t==='crumble').every(c=>c.s[2]>=6&&c.shake>=.95));
   assert.ok(supports.filter(c=>c.slip).every(c=>c.s[2]>=14&&c.iceGrip===ICE_SURFACE.grip));
   assert.equal(SKY_BRIDGE_LEVEL.components.filter(c=>c.t==='gate').length,1);
-  assert.equal(SKY_BRIDGE_LEVEL.components.filter(c=>c.t==='checkpoint').length,7);
+  assert.equal(SKY_BRIDGE_LEVEL.components.filter(c=>c.t==='checkpoint').length,20);
   const sky=new Level(new THREE.Scene(),{id:'sky',name:'Sky Bridge'});
   try{
     const ray=new THREE.Raycaster(new THREE.Vector3(0,3,5),new THREE.Vector3(0,-1,0));
@@ -124,8 +124,7 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
   setUserLevels([edited]);assert.equal(findLevel('sky').data.components[0].p[0],.1,'local edit overwritten');
   setUserLevels([]);
   }
-  const pack=JSON.parse(await readFile(new URL('../public/levels.json',import.meta.url),'utf8'));
-  assert.equal(JSON.stringify(pack.levels.find(e=>e.id==='sky').data),JSON.stringify(SKY_BRIDGE_LEVEL),'published snapshot drift');
+  assert.deepEqual(findLevel('sky').data,SKY_BRIDGE_LEVEL,'the published registry must use the current source');
   console.log('PASS shared ice on seven ground primitives, default vector inertia, dry grip, fall lifecycle, reset, supported route and precise cache upgrade');
   console.log(JSON.stringify({coast,platforms:supports.length,fallAway:sky.crumbles.length}));
 });

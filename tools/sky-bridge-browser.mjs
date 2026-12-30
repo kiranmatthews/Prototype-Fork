@@ -11,12 +11,14 @@ const {chromium}=await import(module.startsWith('/')?pathToFileURL(module).href:
 const base=(process.argv.find(a=>/^https?:/.test(a))||'http://127.0.0.1:5199').replace(/\/$/,'');
 const output=process.env.SKY_REVIEW_OUTPUT||'/private/tmp/sky-bridge-review';
 await mkdir(output,{recursive:true});
-const browser=await chromium.launch({headless:true,channel:'chrome'});
+const browser=await chromium.launch(process.env.CHROMIUM_PATH
+  ? {executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--enable-unsafe-swiftshader']}
+  : {headless:true,channel:'chrome'});
 const page=await browser.newPage({viewport:{width:1280,height:720}}),errors=[],report={base,errors};
-page.setDefaultTimeout(120000);page.setDefaultNavigationTimeout(120000);
+page.setDefaultTimeout(Number(process.env.SKY_BROWSER_TIMEOUT_MS||180000));
 page.on('pageerror',e=>errors.push(e.message));
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-const ready=()=>page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.blocksGameplay);
+const ready=()=>page.waitForFunction(()=>window.__game?.getCurrentLevel().id==='sky'&&!window.__game.gameFlow.blocksGameplay&&window.__game.player.grounded);
 const place=async(x,z)=>{
   await page.evaluate(({x,z})=>{const g=window.__game,p=g.player,l=g.getLevel();
     p.respawn(l,true,false,{position:p.pos.clone().set(x,[-27,-122,-189].some((v,i)=>Math.abs(v-z)<[7,8,7.5][i])?.17:.07,z),heading:p.pos.clone().set(0,0,-1)});
@@ -24,7 +26,7 @@ const place=async(x,z)=>{
   await page.waitForFunction(()=>window.__game.player.grounded);
 };
 try{
-  await page.goto(`${base}/?playtest&level=sky&lite`);await ready();
+  await page.goto(`${base}/?playtest&level=sky`);await ready();
   assert.equal(await page.evaluate(()=>window.__game.player.grounded),true,'supported spawn');
   report.construction=await page.evaluate(()=>{
     const l=window.__game.getLevel(),data=l.captureData(),skins=l.groundMeshes.flatMap(m=>m.children.filter(c=>c.userData.suspensionDeck).map(c=>c.userData.suspensionDeck));
@@ -33,15 +35,15 @@ try{
       decks:skins.length,rotten:skins.filter(s=>s.rotten).length,frozen:skins.filter(s=>s.frozen).length,
       enemies:l.enemies.length,tnt:l.crates.filter(c=>c.tnt).length,nitro:l.crates.filter(c=>c.nitro).length};
   });
-  assert.deepEqual({...report.construction,components:undefined},{postSockets:32,components:undefined,bearers:24,decks:16,rotten:7,frozen:3,enemies:4,tnt:4,nitro:4},'new construction release must be loaded');
+  assert.deepEqual({...report.construction,components:undefined},{postSockets:72,components:undefined,bearers:54,decks:47,rotten:25,frozen:8,enemies:12,tnt:4,nitro:8},'new construction release must be loaded');
 
   // Preserve the original bridge chapter regression; sky-bridge-clouds-browser
-  // now owns the complete doubled course and finish-gate run.
+  // owns the complete course and finish-gate run.
   await page.evaluate(()=>{
     const g=window.__game,p=g.player,l=g.getLevel(),surfaces=l.captureData().components.filter(c=>(c.t==='platform'||c.t==='crumble')&&c.solid!==false).map(c=>{const yaw=(c.yaw??0)*Math.PI/180,a=Math.abs(Math.cos(yaw)),b=Math.abs(Math.sin(yaw));return {...c,s:[c.s[0]*a+c.s[2]*b,c.s[1],c.s[0]*b+c.s[2]*a]};});
     const e=window.__skyRoute={frames:0,jumps:0,ice:[],falling:[],states:[],finish:false,dead:false,trace:[]};
     const poll=g.input.pollGamepad;window.__restoreSkyInput=()=>{g.input.pollGamepad=poll;};
-    let hold=0,rest=0,spin=0;
+    let hold=0,rest=0;
     g.input.pollGamepad=()=>{
       e.frames++;
       if(p.pos.z<-235)e.finish=true;
@@ -55,12 +57,12 @@ try{
       if(contact?.slippy&&id!==undefined&&!e.ice.includes(id))e.ice.push(id);
       if(contact?.crumbleId!==undefined&&!e.falling.includes(contact.crumbleId))e.falling.push(contact.crumbleId);
       if(e.frames%30===0)e.trace.push({p:p.pos.toArray(),state:p.state,grounded:p.grounded});
-      spin++;const lane=p.pos.z<-106&&p.pos.z>-132?.95:((p.pos.z<-12&&p.pos.z>-36)||(p.pos.z<-177&&p.pos.z>-198))?-.95:0;
+      const lane=p.pos.z<-104&&p.pos.z>-132?1.25:((p.pos.z<-9&&p.pos.z>-36)||(p.pos.z<-176&&p.pos.z>-198))?-1.25:0;
       const dx=lane-p.pos.x;
-      const lateral=p.groundHit?.slippy?Math.max(-.22,Math.min(.22,dx*.2-p.walkVelocity.x*.18)):Math.max(-.65,Math.min(.65,dx*1.1));
+      const lateral=p.groundHit?.slippy?Math.max(-.6,Math.min(.6,dx*.5-p.walkVelocity.x*.3)):Math.max(-.7,Math.min(.7,dx*.85-p.walkVelocity.x*.055));
       const enemy=l.enemies.some(e=>e.alive&&Math.hypot(e.group.position.x-p.pos.x,e.group.position.z-p.pos.z)<3.2);
       const bomb=l.crates.some(c=>c.alive&&(c.tnt||c.nitro)&&c.mesh.position.distanceTo(p.pos)<3);
-      const wantsSpin=enemy&&!bomb||l.checkpoints.some(c=>!c.active&&Math.abs(c.spawnPos.z-p.pos.z)<2);
+      const wantsSpin=enemy&&!bomb||(p.spinning||!p.rawInput.spinHeld)&&l.checkpoints.some(c=>!c.active&&Math.abs(c.spawnPos.z-p.pos.z)<2);
       const jump=hold>0,attack=wantsSpin;
       return {id:'Sky Bridge normal-input route',mapping:'standard',connected:true,index:0,
         axes:[e.finish||e.dead?0:lateral,e.finish||e.dead?0:-1,0,0],buttons:Array.from({length:18},(_,i)=>{
@@ -81,7 +83,7 @@ try{
 
   // Independent fixture: stay on one falling deck and observe its actual
   // loss of support and ordinary pit death/respawn, without calling touchCrumble.
-  await page.goto(`${base}/?playtest&level=sky&lite`);await ready();
+  await page.goto(`${base}/?playtest&level=sky`);await ready();
   await place(0,-49.5);
   await page.waitForFunction(()=>window.__game.getLevel().crumbles[0].state==='shake');
   await page.waitForFunction(()=>window.__game.getLevel().crumbles[0].state==='fall'&&!window.__game.player.grounded);

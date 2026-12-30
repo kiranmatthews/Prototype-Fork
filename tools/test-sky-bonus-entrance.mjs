@@ -4,7 +4,7 @@ import {withBlockworksRuntime} from './blockworks-runner.mjs';
 const out=process.env.SKY_CRATES_OUTPUT??'/tmp/sky-crates';await mkdir(out,{recursive:true});
 let enabled=false,entries=0;
 await withBlockworksRuntime(async r=>{
- const {p,l,THREE}=r,d=l.bonusPlatformDiagnostics;assert.ok(d);assert.equal(l.totalCrates,117);assert.equal(l.bonusCrateTotal,22);
+ const {p,l,THREE}=r,d=l.bonusPlatformDiagnostics;assert.ok(d);assert.equal(l.totalCrates,351);assert.equal(l.bonusCrateTotal,22);
  const entry=new THREE.Vector3(d.x,d.topY,d.z),ray=new THREE.Raycaster(new THREE.Vector3(3.3,3,-136),new THREE.Vector3(0,-1,0),0,8),floor=l.raycastGround(ray)[0];assert.ok(floor);
  p.respawn(l,true,false,{position:floor.point.clone().add(new THREE.Vector3(0,.12,0)),heading:new THREE.Vector3(0,0,-1)});r.stepFor(25);assert.ok(p.grounded);enabled=true;
  r.charge(26);r.releaseJump();r.until(()=>entries>0,()=>r.steerToward(entry,{pace:Math.min(.7,r.distanceTo(entry)/.8)}),{maxFrames:300,label:'jump onto the sanctuary bonus platform'});r.stepFor(25);assert.equal(entries,1);assert.equal(p.totalDeaths,0);assert.notEqual(p.state,'finished');

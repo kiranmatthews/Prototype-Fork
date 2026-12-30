@@ -12,13 +12,25 @@ const server = await createServer({configFile: false, appType: 'custom', logLeve
 try {
   const api = await server.ssrLoadModule('/src/level.ts');
   const {migrateCrateLayout} = await server.ssrLoadModule('/src/crateDimensions.ts');
+  const {edgeGrindingFingerprint} = await server.ssrLoadModule('/src/edgeGrindingMigration.ts');
   const builtin = api.BUILTIN_LEVELS.find(e => e.id === 'sky');
-  assert.equal(builtin.data.components.find(c => c.t === 'gate').p[2], -483);
-  assert.equal(builtin.data.components.filter(c => c.t === 'checkpoint').length, 7);
+  assert.deepEqual(builtin.data.components.filter(c => c.t === 'gate').map(c => c.p), [[0,0,-1459]]);
+  assert.deepEqual(builtin.data.components.filter(c => c.kind === 'nitrobang').map(c => c.p), [[-3.2,0,-1452.8]]);
+  assert.equal(builtin.data.components.filter(c => c.t === 'checkpoint').length, 20);
+  // Reconstruct the last published course without another copy of its meshes.
+  // Even the order of the original 479 components matters to saved editor IDs.
+  const old = structuredClone(builtin.data);
+  old.groups.length = 12;
+  old.components.length = 479;
+  delete old.medalTimes;
+  old.components.find(c => c.t === 'gate').p[2] = -483;
+  old.components.find(c => c.kind === 'nitrobang').p[2] = -476.8;
+  assert.equal(edgeGrindingFingerprint(old), '252974:da49ed67:1e967903', 'the entire original 488 m must survive');
+  assert.equal(builtin.data.components.length, 3 * old.components.length);
   for (const file of ['sky-bridge-legacy.json', 'sky-bridge-placement-legacy.json',
-    'sky-bridge-cloud-v1.json.gz', 'sky-bridge-construction-v1.json.gz', 'sky-bridge-before-cloud-extension.json.gz', 'sky-bridge-before-crate-refresh.json.gz']) {
-    const bytes = await readFile(new URL('./fixtures/' + file, import.meta.url));
-    const raw = JSON.parse(file.endsWith('.gz') ? gunzipSync(bytes) : bytes);
+    'sky-bridge-cloud-v1.json.gz', 'sky-bridge-construction-v1.json.gz', 'sky-bridge-before-cloud-extension.json.gz', 'sky-bridge-before-crate-refresh.json.gz', '488m']) {
+    const bytes = file === '488m' ? null : await readFile(new URL('./fixtures/' + file, import.meta.url));
+    const raw = bytes ? JSON.parse(file.endsWith('.gz') ? gunzipSync(bytes) : bytes) : {id:'sky',name:old.name,data:old};
     const alreadyMigrated = structuredClone(raw);
     migrateCrateLayout(alreadyMigrated.data);
     for (const entry of [raw, alreadyMigrated]) {
@@ -30,7 +42,7 @@ try {
       assert.equal(api.getUserLevels()[0].data.components.length, raw.data.components.length);
       const working = api.getEditData('sky');
       assert.equal(working.crateLayoutRevision, 1, 'editor uses enlarged crate coordinates');
-      assert.equal(working.components.find(c => c.t === 'gate').p[2], -483);
+      assert.equal(working.components.find(c => c.t === 'gate').p[2], -1459);
       assert.equal(builtin.data.crateLayoutRevision, undefined, 'source remains untouched');
       for (const edit of [e => e.data.components[0].p[0] += .01,
         e => e.data.components[0].nm = 'My platform', e => e.data.spawn[0] += .01,
@@ -66,5 +78,5 @@ try {
     assert.ok(api.setUserLevels([edit]));
     assert.deepEqual(api.findLevel(entry.id).data, api.getUserLevels()[0].data, 'edited river must remain local');
   }
-  console.log('PASS 6 historical Sky Bridge versions, 12 raw/migrated saves, 84 authored variants, Carlisle/Ripcord stock selection, archive preservation and deferred crate layout.');
+  console.log('PASS 7 historical Sky Bridge versions, 14 raw/migrated saves, 98 authored variants, Carlisle/Ripcord stock selection, archive preservation and deferred crate layout.');
 } finally { await server.close(); }

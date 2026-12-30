@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { CustomComponent, CustomLevelData } from '../level';
 import { fallAwayPlatform, icePlatform } from '../surfaceBehavior';
 import { SUSPENSION_BEARER_X, SUSPENSION_BEARER_Y, SUSPENSION_BEARER_RADIUS, FROZEN_BOARD_GLAZE } from '../carlisleTimber';
+import { extendSkyBridge, SKY_HEIGHTS_GROUPS, type SkyIsland, type SkySpan } from './sky-bridge-heights';
+export { SKY_HEIGHTS_FLIGHTS, SKY_HEIGHTS_RAILS } from './sky-bridge-heights';
 
 type P = [number,number,number];
 export const SKY_BRIDGE_ISLANDS = [
@@ -33,7 +35,7 @@ export const SKY_BRIDGE_SKATE_GAPS = [
   {name:'Cloudbreak',takeoff:-346,landing:-362,runup:-319,kicker:1.4},
   {name:'Last flight',takeoff:-457,landing:-473,runup:-446,kicker:1.6},
 ] as const;
-export const SKY_BRIDGE_FINISH: P = [0,0,-483];
+export const SKY_BRIDGE_FINISH: P = [0,0,-1459];
 const C: CustomComponent[] = [];
 const add = (c: CustomComponent) => C.push(c);
 const timber = (z:number,d:number,w=4.2,name='Lashed transverse boards',group=1) => {
@@ -57,12 +59,14 @@ const crate = (z:number,x=0,kind:CustomComponent['kind']='wood',name?:string) =>
 
 // Every refuge is a masonry cap on a continuous rock shaft. Narrow boards
 // cross the two lower load-bearing ropes; the separate upper ropes can grind.
-for(const island of [...SKY_BRIDGE_ISLANDS,...SKY_BRIDGE_EXTENSION_ISLANDS]){
+const originalIslands = [...SKY_BRIDGE_ISLANDS,...SKY_BRIDGE_EXTENSION_ISLANDS];
+function islandCap(island:SkyIsland){
   const x=island.w/2,z=island.d/2,k=.35;
   add({t:'platform',p:[0,-.65,island.z],s:[island.w,1.3,island.d],
     pts:[[-x+k,z],[x-k,z],[x,z-k],[x,-z+k],[x-k,-z],[-x+k,-z],[-x,-z+k],[-x,z-k]],
     color:'#d6cfb8',tex:'coast-stone',nm:island.name,grp:island.group});
 }
+for(const island of originalIslands)islandCap(island);
 timber(-7.5,5);timber(-15,5);
 ice(-27,14,1);falling(-49.5,6,1,1.1);falling(-58,6,1,1.1);
 add({t:'checkpoint',p:[0,0,-67],grp:2});
@@ -99,10 +103,13 @@ crate(-206,3.1,'tnt','Final sanctuary TNT');crate(-207,-3.1,'nitro','Final sanct
 // A second 244 m chapter: board run-ups, open grind crossings and two
 // deliberate 16 m ollies. Broad receivers let every checkpoint retry start
 // from rest; there are no speed pads or movement-rule overrides.
+function runwayBearers(near:number,far:number,grp:number,offset=2.55){
+  for(const side of [-1,1])add({t:'decor',dkind:'braidedrope',p:[side*offset,SUSPENSION_BEARER_Y,(near+far)/2],
+    s:[.24,.24,near-far+.6],solid:false,nm:'Skate runway lower bearer',grp});
+}
 for(const [near,far,grp] of [[-242,-264,8],[-319,-338,9],[-386,-396,10],[-446,-449,11]]){
   timber((near+far)/2,near-far,7,'Skate run-up over lashed boards',grp);
-  for(const side of [-1,1])add({t:'decor',dkind:'braidedrope',p:[side*2.55,SUSPENSION_BEARER_Y,(near+far)/2],
-    s:[.24,.24,near-far+.6],solid:false,nm:'Skate runway lower bearer',grp});
+  runwayBearers(near,far,grp);
 }
 for(const [i,crossing] of SKY_BRIDGE_GRIND_CROSSINGS.entries()){
   const {name,near,far,height}=crossing,grp=8+i*2;
@@ -134,7 +141,7 @@ for(const [i,[x,z]] of [
       nm:`Sky supply / section ${section} / cache ${i%2+1} / box ${j+1}`});
 }
 // Keep the final ollie's touchdown clear of the default centre-line switch.
-add({t:'crate',p:[-3.2,0,-476.8],kind:'nitrobang',nm:'Nitro clear beside the observatory landing',grp:11});
+add({t:'crate',p:[-3.2,0,-1452.8],kind:'nitrobang',nm:'Nitro clear beside the observatory landing',grp:11});
 for(const [i,[x,y,z,w,d]] of [
   [-12,-5,-12,16,12],[13,-9,-68,18,12],[-12,-7,-143,20,14],[14,-9,-216,18,12],
   [-13,-6,-276,20,12],[14,-9,-323,22,14],[-14,-7,-365,20,12],[14,-6,-408,22,14],
@@ -159,9 +166,9 @@ function visual(geometry:THREE.BufferGeometry,p:P,color:string,name:string,tex='
 
 // Suspended lower bearers reuse the same filtered braided-rope model as the
 // handrails. Their 24 cm envelope touches the 18 cm board undersides exactly.
-for(const [i,span] of SKY_BRIDGE_SPANS.entries()) {
+function handrails(span:{near:number;far:number},i:number,offset=2.65) {
   for(const side of [-1,1]) {
-    add({t:'rope',p:[side*2.65,1.35,(span.near+span.far)/2],len:span.near-span.far,
+    add({t:'rope',p:[side*offset,1.35,(span.near+span.far)/2],len:span.near-span.far,
       shake:3,amp:.65,nm:'Upper hand rope · three-second grind limit',grp:6});
     add({t:'decor',dkind:'braidedrope',p:[side*SUSPENSION_BEARER_X,SUSPENSION_BEARER_Y,(span.near+span.far)/2],
       s:[SUSPENSION_BEARER_RADIUS*2,SUSPENSION_BEARER_RADIUS*2,span.near-span.far],solid:false,
@@ -173,14 +180,18 @@ for(const [i,span] of SKY_BRIDGE_SPANS.entries()) {
         '#75644a','Lower rope eye fixed into masonry','solid',6);
   }
 }
+for(const [i,span] of SKY_BRIDGE_SPANS.entries())handrails(span,i);
 
-for(const c of C.filter(c=>c.tex==='bridge-ice'))for(const side of [-1,1])for(let j=0;j<9;j++){
-  const height=.18+((j*13+3)%7)*.035;
-  visual(new THREE.CylinderGeometry(.045,0,height,5),[side*2.25,-.14-height/2,c.p[2]+(j/8-.5)*(c.s![2]-1)],
-    '#bfdfeb','Ice dripping below visible timber ends');
+function icicles(c:CustomComponent){
+  for(const side of [-1,1])for(let j=0;j<9;j++){
+    const height=.18+((j*13+3)%7)*.035;
+    visual(new THREE.CylinderGeometry(.045,0,height,5),[side*2.25,-.14-height/2,c.p[2]+(j/8-.5)*(c.s![2]-1)],
+      '#bfdfeb','Ice dripping below visible timber ends');
+  }
 }
+for(const c of C.filter(c=>c.tex==='bridge-ice'))icicles(c);
 
-for(const [i,island] of [...SKY_BRIDGE_ISLANDS,...SKY_BRIDGE_EXTENSION_ISLANDS].entries()) {
+function dressIsland(island:SkyIsland,i:number) {
   const {z,w,d}=island;
   // The near cliff cap retains natural proportions. Overlapping roots then
   // continue to -100 m, well below the death plane and every gameplay camera.
@@ -219,6 +230,7 @@ for(const [i,island] of [...SKY_BRIDGE_ISLANDS,...SKY_BRIDGE_EXTENSION_ISLANDS].
     }
   }
 }
+for(const [i,island] of originalIslands.entries())dressIsland(island,i);
 for(const [x,z] of [[-25,-42],[29,-91],[-30,-155],[27,-215]] as const){
   add({t:'decor',dkind:'coastspire',p:[x,-42,z],s:[13,46,11],yaw:z,color:'#dbe6eb',solid:false,grp:7,nm:'Cloud spire upper cliff'});
   add({t:'decor',dkind:'coastv2buttress',p:[x,-105,z],s:[18,76,16],yaw:z,color:'#d0dfe4',solid:false,grp:7,nm:'Cloud spire continuing below view'});
@@ -227,14 +239,52 @@ for(const [x,z] of [[-25,-42],[29,-91],[-30,-155],[27,-215]] as const){
 // Bind only actual suspended timber and its attached cables/ice. Stone
 // refuges, cumulus stepping platforms and fixed anchor posts stay anchored.
 const suspensionSpans=[...SKY_BRIDGE_SPANS,...[[-242,-264],[-319,-338],[-386,-396],[-446,-449]].map(([near,far])=>({near,far}))];
+const suspended=(c:CustomComponent)=>c.t==='rope'||c.dkind==='braidedrope'||
+  c.tex==='bridge-timber'||c.tex==='bridge-ice'||c.t==='crumble'||c.nm==='Ice dripping below visible timber ends';
 for(const c of C){
-  if(!(c.t==='rope'||c.dkind==='braidedrope'||c.tex==='bridge-timber'||c.tex==='bridge-ice'||c.t==='crumble'||c.nm==='Ice dripping below visible timber ends'))continue;
+  if(!suspended(c))continue;
   const span=suspensionSpans.find(s=>c.p[2]<=s.near&&c.p[2]>=s.far);
   if(span)c.bridgeSpan=[[0,0,span.near],[0,0,span.far]];
 }
 
+// Keep the entire first crossing in its original component order. The paired
+// bridges ahead have the same Z limits but independent loads, so bind each
+// deck to the two anchors of its own lane as it is laid.
+let islandIndex=originalIslands.length,spanIndex=SKY_BRIDGE_SPANS.length;
+function island(spec:SkyIsland){
+  const first=C.length;
+  islandCap(spec);
+  dressIsland(spec,islandIndex++);
+  for(const c of C.slice(first)){
+    c.p[0]+=spec.x??0;
+    c.p[1]+=spec.y??0;
+  }
+}
+function suspension({near,far,x=0,width=4.2,group,boards,runway}:SkySpan){
+  const first=C.length;
+  const span=runway?{near,far}:{near:near+.65,far:far-.65};
+  if(runway)runwayBearers(near,far,group,width>=7?width/2-.95:SUSPENSION_BEARER_X);
+  else handrails(span,spanIndex++,Math.max(2.65,width/2+.5));
+  for(const [skin,a,b,warning] of boards){
+    const mid=(a+b)/2,d=a-b;
+    if(skin==='timber')timber(mid,d,width,'Lashed transverse boards',group);
+    if(skin==='split')add(fallAwayPlatform([0,0,mid],[width,.18,d],{
+      shake:warning??1.05,nm:'Split boards · keep moving',grp:group}));
+    if(skin==='ice'){
+      ice(mid,d,group);
+      icicles(C[C.length-1]);
+    }
+  }
+  for(const c of C.slice(first)){
+    c.p[0]+=x;
+    if(suspended(c))c.bridgeSpan=[[x,0,span.near],[x,0,span.far]];
+  }
+}
+extendSkyBridge({add,island,suspension});
+
 export const SKY_BRIDGE_LEVEL: CustomLevelData = {
   v:1,name:'Sky Bridge',spawn:[0,.1,5],killY:-24,sky:'clouds',keepPlayFog:true,
+  medalTimes:{gold:180,silver:207,bronze:234},
   cameraAirLift:.35,cameraLookAhead:5,
   atmosphere:{fogEnabled:true,fogNear:12,fogFar:64,fogColor:'#eef4f6',backdrop:'sky',
     ambientSky:'#e3f4ff',ambientGround:'#99a7b2',ambientIntensity:1.18,
@@ -246,6 +296,6 @@ export const SKY_BRIDGE_LEVEL: CustomLevelData = {
     {id:6,nm:'Load-bearing ropes and grind handrails'},{id:7,nm:'Temple landings and continuous rock shafts',editorOnly:true},
     {id:8,nm:'VI · Windline grind'},{id:9,nm:'VII · Cloudbreak ollie'},
     {id:10,nm:'VIII · Cloudbell grind'},{id:11,nm:'IX · last flight'},
-    {id:12,nm:'Cumulus scenery banks',editorOnly:true}],
+    {id:12,nm:'Cumulus scenery banks',editorOnly:true},...SKY_HEIGHTS_GROUPS],
   components:C,
 };
