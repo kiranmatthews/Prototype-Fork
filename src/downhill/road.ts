@@ -16,6 +16,8 @@ export interface DownhillData {
   surface?: 'dirt' | 'cloud';
   /** [minX, minZ, maxX, maxZ] stretches that keep ordinary skating and their own camera, e.g. a vert park. */
   freeSkate?: [number, number, number, number][];
+  /** Keep the complete rider in view as an uphill lip launches him above a descending road. */
+  frameLaunches?: boolean;
   /** Keep quick up/down flicks for the board's manuals at downhill speeds. */
   manuals?: boolean;
   /** No recovery on the bank. Leaving a rideable edge costs an attempt. */
@@ -27,11 +29,12 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 export function validDownhill(value: unknown): value is DownhillData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const d = value as DownhillData;
-  if (!Object.keys(d).every(key => ['halfWidth', 'forgiving', 'traffic', 'earth', 'surface', 'manuals', 'fatalEdges', 'freeSkate'].includes(key))) return false;
+  if (!Object.keys(d).every(key => ['halfWidth', 'forgiving', 'traffic', 'earth', 'surface', 'manuals', 'fatalEdges', 'freeSkate', 'frameLaunches'].includes(key))) return false;
   if (d.surface !== undefined && d.surface !== 'dirt' && d.surface !== 'cloud') return false;
   if (d.freeSkate !== undefined && (!Array.isArray(d.freeSkate) || d.freeSkate.length > 32 ||
       !d.freeSkate.every(r => Array.isArray(r) && r.length === 4 && r.every(finite) && r[0] < r[2] && r[1] < r[3]))) return false;
   if (d.manuals !== undefined && typeof d.manuals !== 'boolean') return false;
+  if (d.frameLaunches !== undefined && typeof d.frameLaunches !== 'boolean') return false;
   if (d.fatalEdges !== undefined && typeof d.fatalEdges !== 'boolean') return false;
   if (d.earth !== undefined && !(typeof d.earth === 'string' && /^#[0-9a-f]{6}$/i.test(d.earth))) return false;
   if (d.traffic !== undefined && !validMeetings(d.traffic)) return false;

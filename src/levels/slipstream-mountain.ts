@@ -1,10 +1,11 @@
-import { clamp, mix, smooth, type Point3 } from '../downhill/course';
+import { clamp, mix, readTable, smooth, type Point3, type SoftTable } from '../downhill/course';
 import type { RoadMeeting } from '../downhill/traffic';
-import { ROAD_HALF as half, blend, dice, noise, rough, shade, tint, type RoadKit, type RoadLand, type Tint } from './low-road-kit';
+import { ROAD_HALF as half, blend, dice, noise, rough, shade, tint, RoadKit, type RoadLand, type Tint } from './low-road-kit';
 import { riverMesh } from './low-road-river';
 import { hem } from './low-road-canyon-wear';
 import type { RoadScenery } from './low-road-scenery';
-import { reservoirFork, SLIPSTREAM_ROAD as road, SLIPSTREAM_TUNNELS as tunnels } from './slipstream-route';
+import { reservoirFork, SLIPSTREAM_ROAD as road, SLIPSTREAM_TUNNELS as tunnels, SLIPSTREAM_SPANS, SLIPSTREAM_JUMPS } from './slipstream-route';
+import { buildRavines, cutRavine } from './slipstream-ravines';
 import { buildTunnels } from './slipstream-tunnels';
 import { plantMountain } from './slipstream-forest';
 
@@ -12,8 +13,10 @@ export const sun: Point3 = [.48, .73, -.49];
 const edge = half + .35;
 const clay = tint('#956040'), dust = tint('#ce9e6e'), gravel = tint('#6b5242');
 const shale = tint('#7c8180'), loam = tint('#5d6457'), moss = tint('#859272');
-const rivers = [[0, 278], [648, 1870], [2110, 2498], [2628, road.length]] as const;
-const crossings = [1136, 2260];
+const rivers = [[0, 278], [648, 1870], [2110, 2498], [2690, 2990], [3124, road.length]]
+  .flatMap(([start, end]) => SLIPSTREAM_SPANS.map(([a, b]) => [Math.max(a, start), Math.min(b, end)]))
+  .filter(([a, b]) => b - a >= 66);
+const crossings = [1168, 2260];
 
 // Keep the rapids on the low side of the cut. They run underneath two
 // natural rock shelves, then below the reservoir's original high fork.
@@ -28,7 +31,13 @@ function flow(s: number) {
     return smooth(a, a + 32, s) * smooth(b, b - 36, s);
   return 0;
 }
-const depth = (s: number) => 1.3 + .82 * noise(.013 * s, 2) + 4.2 * (1 - smooth(2, 13, Math.abs(channel(s))));
+// The river keeps dropping even when the road climbs away from it.
+const water: number[] = [];
+for (let s = 0; s <= Math.ceil(road.length); s++) {
+  const bed = road.at(s).y - 1.3 - .82 * noise(.013 * s, 2) - 4.2 * (1 - smooth(2, 13, Math.abs(channel(s))));
+  water.push(Math.min(bed, (water[s - 1] ?? Infinity) - .018));
+}
+const depth = (s: number) => road.at(s).y - mix(water[Math.floor(s)], water[Math.ceil(s)], s % 1);
 const bore = (s: number, shelf = 0) => tunnels.some(({ from, to, over }) =>
   s > from && s < to + (over === undefined ? 0 : shelf));
 
@@ -67,7 +76,7 @@ function surface(s: number, u: number): Tint {
     (.97 + .13 * grit) * (bore(s) ? .72 : 1));
 }
 
-export const land: RoadLand = {
+const land: RoadLand = {
   course: road, half, beside, colour, surface, reach: [31, 31],
   far(x, z, y, near) {
     // The swept bank ends early inside the reservoir bend and slalom.
@@ -78,11 +87,37 @@ export const land: RoadLand = {
     // The upper bank joins this grid. Carry its rock shelf past the
     // loop's tunnel mouth so the join clears the lower left grind.
     if (bore(near.s, 12)) y = Math.max(y, road.at(near.s).y + 16 * smooth(40, 17, near.distance));
+    // The lower spur reaches the upper road as it emerges from the
+    // short tunnel. Do not sew the roof into that bank across the lane.
+    if (near.s > 2580 && near.s < 2660 && near.distance < 16)
+      y = Math.min(y, road.at(near.s).y - 3);
     const ridge = rough(x * .009, z * .009, 4);
-    return mix(y, road.at(near.s).y + near.distance * (.47 + ridge * .58) - 11, smooth(25, 65, near.distance));
+    const hill = mix(y, road.at(near.s).y + near.distance * (.47 + ridge * .58) - 11, smooth(25, 65, near.distance));
+    return cutRavine(near.s, near.distance, hill);
   },
   grain: { road: { tex: 'dirt', size: 6, mean: [.75, .64, .47] } },
 };
+
+// The old ribbon rolled up the outside of the turns. Keep the centre
+// clear for the wheels and put the rise into the riding surface itself,
+// carrying the crest past the grind line into the mountain.
+const rims: SoftTable = [
+  [0, 0], [275, 0], [312, 1.05], [348, .3], [393, 2.2], [475, 2.25], [528, 1.45],
+  [624, .8], [669, 1.15], [705, 0], [751, -1.65], [802, -.6], [848, 0],
+  [1850, 0], [1892, -.86], [1932, 0], [1963, .8], [2028, .65], [2073, 0],
+  [2704, 0], [2747, -1.55], [2840, -2.3], [2940, -1.9], [2998, -.68], [3045, 0],
+  [3090, 0], [3144, -1.55], [3198, 0], [3254, 1.15], [3300, 0],
+];
+export class MountainRoad extends RoadKit {
+  constructor() { super(land); }
+  override height(s: number, u: number) {
+    const base = super.height(s, u), d = Math.abs(u);
+    if (d <= 2.7 || d >= edge + 4) return base;
+    const rim = readTable(rims, s);
+    const rise = Math.abs(rim) * (rim * u > 0 ? 1 : .32);
+    return base + rise * clamp((d - 2.7) / (edge - 2.7)) ** 2 * smooth(edge + 4, edge, d);
+  }
+}
 
 function rapids(kit: RoadKit, scenery: RoadScenery) {
   const riverbed = tint('#566060'), random = dice(178);
@@ -145,27 +180,30 @@ function banks(scenery: RoadScenery, slides: readonly number[]) {
       }
     }
     for (let s = 5; s < road.length; s += 4 + random() * 11) {
-      if (bore(s) || slides.some(at => Math.abs(at - s) < 12) || crossings.some(at => Math.abs(at - s) < 20)) continue;
+      if (bore(s) || SLIPSTREAM_JUMPS.some(j => s >= j.lip - 3 && s <= j.bank + 3) || slides.some(at => Math.abs(at - s) < 12) || crossings.some(at => Math.abs(at - s) < 20)) continue;
       const r = .55 + random() * 1.7, u = side * (edge + r * 1.4 + .32 + random() * 2.5);
       const f = scenery.stand(s, u, { turn: random() * 360 });
       f.at[1] = scenery.kit.bankHeight(s, u);
       const c = random() < .5 ? blend(shale, gravel, random() * .5) : brush;
       scenery.lump(scenery.facets(s, 12, 20), f, [0, 0, 0], [r, r * (.6 + random()), r * 1.16], 0, .38, s,
         (up, out) => shade(c, .85 + .36 * up + .21 * out));
-      if (random() > .58) scenery.stone(s + 1, side * (edge + random() * .7), .24 + random() * .21, gravel);
+      if (random() > .58) scenery.stone(s + 1, side * (edge + .46 + random() * .7), .24 + random() * .21, gravel);
     }
   }
 }
 
 export function buildMountain(kit: RoadKit, scenery: RoadScenery, traffic: RoadMeeting[]) {
-  kit.verges();
-  for (let s = 0; s < road.length; s += 300) hem(kit, shade(gravel, .6), s, Math.min(road.length, s + 300));
+  for (const [from, to] of SLIPSTREAM_SPANS) {
+    kit.verges(from, to);
+    for (let s = from; s < to; s += 300) hem(kit, shade(gravel, .6), s, Math.min(to, s + 300));
+  }
   kit.country([-430, -2980, 390, 360], 10, { most: 310 });
+  buildRavines(kit, scenery);
   rapids(kit, scenery);
   const slides = traffic.filter(m => m.kind === 'stones');
   outcrops(scenery, slides);
   buildTunnels(kit);
-  const clear = slides.map(slide => slide.at);
+  const clear = [...slides.map(slide => slide.at), 2430, 2730, 2810];
   plantMountain(kit, sun, s => flow(s) > .18 ? channel(s) : 0, clear);
   banks(scenery, clear);
 }

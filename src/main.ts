@@ -4578,7 +4578,7 @@ function updateBaseCamera(dt: number): void {
       dt, snapped, ray => level.raycastGround(ray));
     // A launch over a crest can rise while the road ahead pitches down.
     // Fit the pose without tilting the stick frame or moving the landing.
-    if (level.downhillRoad.data.freeSkate && player.bailTimeLeft <= 0) {
+    if ((level.downhillRoad.data.freeSkate || level.downhillRoad.data.frameLaunches) && player.bailTimeLeft <= 0) {
       cameraHeroFraming.apply(camera, player.cameraPoseBounds, dt, snapped);
       camera.getWorldDirection(downhillCamera.aim).multiplyScalar(10).add(camera.position);
     }
