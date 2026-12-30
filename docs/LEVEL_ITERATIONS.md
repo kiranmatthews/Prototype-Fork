@@ -23295,7 +23295,7 @@ down to a helicopter with its ramp open.
   was cut off whenever he walked on the right.
 - **As dark as it was.** The original averages 19 to 24 of 255 with half
   of the picture under 16. The 23 views of the browser test average
-  20.7 with 58% under 16. Some 230 lamps and fires are worked out once
+  20.6 with 59% under 16. Some 230 lamps and fires are worked out once
   into a field of light that every material reads, and behind him the
   night closes again.
 - **TNT has one size.** The giant is gone. In its place lies a pallet of
