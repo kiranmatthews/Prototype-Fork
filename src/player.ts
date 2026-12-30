@@ -1763,6 +1763,8 @@ export class Player {
   private readonly drowningWater={heightAt:()=>this.drowningY??0};
   get waterDeathSurface():number|null{return this.drowningY;}
   get swimming(): boolean { return this.state === 'swim'; }
+  /** What he stands on moves, and takes him along. */
+  get carried(): boolean { return this.groundHit?.moverId !== undefined; }
   get paddleboarding(): boolean { return this.swimming && this.paddle.afloat; }
   get carryingPaddleboard(): boolean {
     return (this.waterJumping && this.paddle.jumping) || (this.grounded && this.paddle.landing);
@@ -6613,6 +6615,32 @@ export class Player {
     return true;
   }
 
+  /** Thrown up by what comes out of a blowhole (toonWrecks.ts), board and all. What way he had on he keeps; if he only stood there on his board it throws him `aside` (on foot he steers himself). */
+  private blownUp(up: number, level: Level, aside: THREE.Vector3 | null): void {
+    if (this.state === 'grind') this.exitGrind(0, level);
+    if (this.state !== 'ride' && this.state !== 'air' || this.vVel >= up) return;
+    if (this.manualing !== 0) this.endManual();
+    this.cancelSlideTraversal(true);
+    this.slamActive = this.charging = this.chargePlanted = false;
+    this.slamHangT = this.slamFlatT = this.chargeTimer = this.jumpBufferT = 0;
+    if (this.grounded) this.airFromSkate = this.freeSkate;
+    this.vVel = up; this.state = 'air'; this.grounded = false; this.vertAir = false;
+    this.airGrav = this.freeSkate ? 'board' : 'foot'; this.airMomentum = this.freeSkate; this.floatAir = false;
+    if (aside && this.freeSkate && Math.abs(this.speed) < 3) {
+      const pace = aside.length(); this.axisF.copy(aside).divideScalar(Math.max(pace, 1e-6)); this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+      this.speed = pace;
+    }
+    this.bounceRefresh();
+    this.score(CONST.ptsBouncy, 'Boing');
+  }
+
+  /** Knocked off his board by something that moves (toonWrecks.ts): from then on he goes the way it pushed him. */
+  private struck(push: THREE.Vector3): void {
+    if (this.state === 'grind') this.bailFromRail(0); else this.bail(this.speed, 'contact', push.length());
+    if (!this.isBailing) return;
+    this.redirectBailVelocity(push); this.state = 'air'; this.grounded = false; this.airGrav = 'board'; this.airMomentum = true;
+  }
+
   private setTravelDir(dir: 'S' | 'E' | 'W' | 'N'): void {
     this.travelDir = dir;
     if (dir === 'S') {
@@ -8428,6 +8456,7 @@ export class Player {
         }
       }
       if (this.groundHit.crumbleId !== undefined) level.touchCrumble(this.groundHit.crumbleId);
+      if (this.groundHit.mesh?.userData.wreck !== undefined) level.toonPark?.wrecks?.stood(this.groundHit.mesh, this.pos);
     }
     if (onConveyorBelt && dt > 0) {
       this.activeBeltVel.set(this.conveyorCarry.x / dt, 0, this.conveyorCarry.z / dt);
@@ -11784,13 +11813,13 @@ export class Player {
   private recordSafeRecovery(level:Level,dt:number):void {
     if(!level.hasOutOfBoundsSurfaces)return;
     const hit=this.groundHit;
-    if(!this.grounded||this.state!=='ride'||this.isBailing||!hit||hit.outOfBounds||hit.lethal||hit.normal.y<.95||hit.speedPadId){this.recoverySampleTime=0;return;}
+    if(!this.grounded||this.state!=='ride'||this.isBailing||!hit||hit.outOfBounds||hit.lethal||hit.normal.y<.95||hit.speedPadId||hit.mesh?.userData.unsafe){this.recoverySampleTime=0;return;}
     this.recoverySampleTime+=dt;if(this.recoverySampleTime<.45)return;this.recoverySampleTime=0;
     // Keep one sample behind the rider and require a supported footprint, so
     // returning from a fall cannot place them on the very edge they just left.
     for(const [x,z]of [[-1.3,-1.3],[1.3,-1.3],[-1.3,1.3],[1.3,1.3]]){
       const support=this.queryGround(level,x,z,this.pos.y+.5);
-      if(!support||support.outOfBounds||support.lethal||support.normal.y<.9||Math.abs(support.y-this.pos.y)>.6)return;
+      if(!support||support.outOfBounds||support.lethal||support.mesh?.userData.unsafe||support.normal.y<.9||Math.abs(support.y-this.pos.y)>.6)return;
     }
     this.recoveryAnchor.copy(this.recoveryCandidate);this.recoveryHeading.copy(this.recoveryCandidateHeading);
     this.recoveryCandidate.copy(this.pos);this.recoveryCandidateHeading.copy(this.axisF);
@@ -12498,12 +12527,14 @@ export class Player {
     if (this.boardRules(level) && this.stepParkBoardStop(dt, input, level)) {
       // A stopped board keeps its static support, but a pickup lift can
       // arrive under the wheels without the board moving at all.
-      const carried = this.conveyorCarry.lengthSq() > 0 || this.groundHit?.moverId !== undefined;
-      if (carried || (!legacySupportReplay() && level.pickupLifts.some(lift => lift.ready(this.pos, STAIR_RISE)))) {
+      // (nor can it trust ground that may give way, and a tub of a wheel may slide in under it: toonWrecks.ts)
+      const loose = this.groundHit?.mesh?.userData.wreck !== undefined, carried = this.conveyorCarry.lengthSq() > 0 || this.groundHit?.moverId !== undefined || loose;
+      const lifted = !carried && level.toonPark?.wrecks?.comesUnder(this.pos, STAIR_RISE) === true;
+      if (carried || lifted || (!legacySupportReplay() && level.pickupLifts.some(lift => lift.ready(this.pos, STAIR_RISE)))) {
         const hit = this.queryGround(level);
-        if (hit && hit.y >= this.pos.y - 1.4 && hit.y <= this.pos.y + STAIR_RISE) {
+        if (hit && hit.y >= this.pos.y - (loose ? .3 : 1.4) && hit.y <= this.pos.y + STAIR_RISE) {
           if (!carried) {
-            if (!isPickupLift(hit) || hit.y <= this.pos.y) return;
+            if (!lifted && !isPickupLift(hit) || hit.y <= this.pos.y) return;
             this.stepRenderOffsetY = this.pos.y - hit.y;
           }
           this.pos.y = hit.y;
@@ -20042,7 +20073,7 @@ export class Player {
     this.grindJumpInput.set(this.rawInput.moveX, this.rawInput.moveY);
     // Drop a rider where the support went under, before a floating bar
     // can reappear upstream. A disappearing surface edge releases too.
-    if (!rail.grindable && (rail.floating || level.isSurfaceEdgeRail(rail))) {
+    if (!rail.grindable && (rail.floating || rail.letsGo || level.isSurfaceEdgeRail(rail))) {
       this.exitGrind(0, level);
       return;
     }
@@ -22968,6 +22999,13 @@ export class Player {
       }
     }
 
+    // What gives way, moves or hurts in a toon park (toonWrecks.ts). What he bursts through is gone before it is a wall to him.
+    const wrecks = level.toonPark?.wrecks;
+    if (wrecks && this.state !== 'finished') {
+      const met = wrecks.meets(this.playerBox, this.prevPos, this.pos, dt, !this.isBailing && this.invulnTimer <= 0 && !this.invincible);
+      if (met?.kind === 'thrown') this.blownUp(met.up, level, met.aside); else if (met) { this.struck(met.push); return; }
+    }
+
     // Crushers: the block is a solid wall while resting or rising, and a
     // press while it slams — get caught under it and you're flattened.
     for (const cr of level.crushers) {
@@ -25673,7 +25711,7 @@ export class Player {
     this.raycaster.far = Math.max(0.05, rayTop - rayBottom);
     const hits = this.raycaster.intersectObjects(level.parkSurfaces?.nearby(x,z) ?? level.groundMeshes, false);
     for (const hit of hits) {
-      const data = hit.object.userData as { halfpipe?: unknown; pipeDeck?: unknown; vert?: boolean; ledgeGrab?: boolean; ledgeReceiverDrop?: number; feetOnly?: boolean; cued?: boolean };
+      const data = hit.object.userData as { halfpipe?: unknown; pipeDeck?: unknown; vert?: boolean; ledgeGrab?: boolean; ledgeReceiverDrop?: number; feetOnly?: boolean; cued?: boolean; wreck?: number };
       const vert = !!data.halfpipe || !!data.pipeDeck || data.vert === true;
       if ((!this.ledgeOnVert && vert) || !hit.face || (!landingReceiver && data.ledgeGrab === false)) continue;
       LEDGE_FACE_NORMAL.copy(hit.face.normal)
@@ -25691,7 +25729,7 @@ export class Player {
         receiverDrop: data.ledgeReceiverDrop,
         slope: LEDGE_FACE_NORMAL.y < .9999 && !legacyLedgeReplay()
           ? new THREE.Plane().setFromNormalAndCoplanarPoint(LEDGE_FACE_NORMAL, hit.point) : undefined,
-        vert, feetOnly: data.feetOnly === true, piece: data.cued === true ? hit.object : undefined,
+        vert, feetOnly: data.feetOnly === true, piece: data.cued === true || data.wreck !== undefined ? hit.object : undefined,
       };
     }
     return null;
@@ -28104,6 +28142,7 @@ export class Player {
     this.runTime += dt;
     this.ledgeSourceSeconds += dt;
     if (this.ledgePiece?.userData.standing === false) { this.ledgeLetGo(); this.measurePlanar(dt); return; }
+    if (this.ledgePiece?.userData.wreck !== undefined) level.toonPark?.wrecks?.stood(this.ledgePiece, this.pos); // (his weight is on it as if he stood there)
     if (this.ledgeMoverId !== undefined) {
       const carry = level.moverCarryTransform(this.ledgeMoverId);
       if (carry?.matrix) {

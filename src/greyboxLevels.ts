@@ -6,15 +6,15 @@
 // src/levels/ with no link back to its parent. A copy can bring a greybox copy of its bonus room,
 // which its own bonus pad then opens. That room is a level of its own too (bonus-<copy id>),
 // playable straight from the picker.
-// Motu Beach Invitational's slot holds no copy: it is a park of its own, drawn by code in the toon
-// look (docs/MOTU_BEACH_PARK.md). What it held first is kept beside it (`archive`). Jungle Ruins' course
+// Motu Beach Invitational's slot and Deadwater Cup's hold no copy: each is a park of its own, drawn by code in the
+// toon look (docs/MOTU_BEACH_PARK.md, docs/DEADWATER_CUP_PARK.md). What Motu Beach's held first is kept beside it (`archive`). Jungle Ruins' course
 // has since been laid out anew, in flat colours (docs/JUNGLE_RUINS_GREYBOX.md); its bonus room is still
 // the copy.
 //
 // - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
 //   by address with ?playtest&level=<id>.
 // - Its data is downloaded only when it is opened, so it adds nothing to the launch download (but for
-//   the toon look that Motu Beach's park wears, src/toonPark.ts: about 35 KB compressed). Until
+//   the toon look that those two parks wear, src/toonPark.ts: about 52 KB compressed). Until
 //   then it is absent from the level list; the M menu's level picker still lists it (by the id and
 //   name below) right below its parent course, and its bonus room right below the course's bonus
 //   room, and downloads the copy when either is picked or edited.
@@ -86,6 +86,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // The same park as it was first published, a painted volcano: kept until what is wanted of it has been picked out.
   { id: 'motu-beach-volcano-greybox', name: 'Motu Beach Invitational (Volcano, archived)', parentKey: 'jungle-cup', archive: true,
     load: () => import('./levels/motu-beach-volcano').then(module => ({ level: module.MOTU_BEACH_VOLCANO_LEVEL })) },
+  // Deadwater Cup's campaign entry has the progress key 'waterpark-cup'. (Deadwater Park below is the run, not the cup.)
+  { id: 'deadwater-cup-greybox', name: 'Deadwater Cup (Grey Box)', parentKey: 'waterpark-cup',
+    load: () => import('./levels/deadwater-cup-greybox').then(module => (
+      { level: module.DEADWATER_CUP_GREYBOX_LEVEL })) },
   // Its layout was drawn again in December 2026. Its parts are named for their places ('Great Temple: ...').
   { id: 'jungle-ruins-greybox', name: 'Jungle Ruins (Grey Box)', parentKey: 'jungle',
     bonusName: 'Bonus: Fern Reliquary (Grey Box)',

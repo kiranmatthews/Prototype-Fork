@@ -126,10 +126,12 @@ is drawn the archive's way while it is played (`docs/SKATE_ARCHIVE.md`).
 
 `toonPark` makes a `skatepark` level of our own ride by those same park rules and wear the same toon light and ink,
 with none of the archive's art: `{ "look": "motu-beach", "water": [{ "minX", "maxX", "minZ", "maxZ", "y" }], "land": [{ "minX",
-"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, sky and sea (`src/motuBeachLook.ts`; an archived park's look, `motu-volcano`, comes with its level);
+"maxX", "minZ", "maxZ" }], "burns": [[x, z, radius, how badly]] }`. `look` names a built-in set of paints, cloths, sky and sea: `motu-beach` (`src/motuBeachLook.ts`) or `deadwater` (`src/deadwaterLook.ts`); an archived park's look, `motu-volcano`, comes with its level;
 `water` lists up to 16 sheets that are swum, of which the first is drawn, to the horizon, at its `y`; `land` lists up to 16
 boxes in which the ground is hollow over that water: nobody swims there, and whoever comes in under the ground, through a gap or
-from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) A level that carries
+from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) `burns` lists up to 96 rounds on the
+map where it once burnt, the last number of each from 0 to 2 (1 is coal in its middle): whatever stands there, in whatever paint, is drawn singed,
+charred or coal, long cold and weathered; only paints the look calls newer than the fire (`fresh`) are not. A level that carries
 `toonPark` without `skatepark: true`, or beside `shopifyPark` or `shopifySet`, is rejected. Its parts stay ordinary components,
 picked, moved, saved and exported like any others:
 
@@ -147,6 +149,14 @@ picked, moved, saved and exported like any others:
 - **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
   that its wall lies to the right of its direction. A rail is drawn as a pipe unless it is `invisible` (an edge that something
   else shows).
+- **What gives way, moves or hurts.** A painted mesh or a rail may carry `wreck: { "of": "name" }`: all parts of a group that name the same
+  thing are one thing, and one of its meshes adds `"rule": { "does": …, "pivot": [x, y, z], … }`, which says what it does (`gives`, `smashes`,
+  `topples`, `turns`, `circles`, `swings`, `slams`, `blows`, `floats` or `watches`; the fields of each are in [`src/parkKit/wreck.ts`](../src/parkKit/wreck.ts), and
+  [the park kit](PARK_KIT.md) tells how to use them). The pivot is counted from that mesh's own `p`; a `zone` or a `hub` from the pivot. A thing whose
+  meshes have `copies` is a thing of its own in each place; a rail then says which with `copy` (0 is the first). It is drawn where it comes to lie or
+  to land, and a part of it is ground, wall or line only while it is there. Not on a coping, a `vert: true` wall, or anything `outOfBounds` or `lethal`, and
+  only in a level with a `toonPark`. A copy `s` times as large has a zone, a hub and a pose `s` times as large. A part whose thing has lost its `rule`
+  is an ordinary part, and stands where it is. In the editor its parts stand still and are edited like any others.
 - A paint may be a **cloth** of the look's: a mesh of four corners in it moves in the wind, in the shape its corners give it (lying
   flat, with one corner given twice, it is a three-cornered sail). Or it may be **water**: a level sheet of it is drawn like the sea,
   moving, for a pond above the sea's own height. (It is only seen: put an unseen sheet with `outOfBounds` under one nobody may enter.)

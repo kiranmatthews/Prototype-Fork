@@ -3473,10 +3473,10 @@ export class Editor {
       dx = snapHalf(dx);
       dz = snapHalf(dz);
     }
-    // (only a toon park has paints, and parts that stand in many places: the format refuses both anywhere else)
+    // (only a toon park has paints, things that give way, and parts that stand in many places: the format refuses them anywhere else)
     const copies = this.clipboard.flatMap((c) => this.data.toonPark ? [c] : standing(c)).map((c) => {
       const copy = deepClone(c);
-      if (!this.data.toonPark) delete copy.paint;
+      if (!this.data.toonPark) { delete copy.paint; delete copy.wreck; }
       setComponentPosition(copy, [copy.p[0] + dx, copy.p[1], copy.p[2] + dz]);
       return copy;
     });
@@ -8475,7 +8475,8 @@ export class Editor {
           this.data.components.splice(at, 1, ...all);
           this.setSelection(all.map((_, i) => at + i)); this.commit(); this.renderProps();
         });
-        this.propsEl.append(where, apart);
+        // (what gives way or moves is one thing in each place: its parts and rails would have to be taken apart together)
+        this.propsEl.append(where, ...(c.wreck ? [] : [apart]));
       }
       if (c.loopRadius !== undefined) {
         const rebuildLoop = (): void => {

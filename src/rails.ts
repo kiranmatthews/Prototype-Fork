@@ -91,6 +91,8 @@ export class Rail {
   hopsTo: ((ground: boolean) => readonly Rail[]) | null = null;
   /** False for a thing nobody could stand on, a live one say: coming down on it on foot is never a tightrope walk. */
   walkable = true;
+  /** It is part of something that gives way (toonWrecks.ts): whoever grinds it when it stops being there is let go of. */
+  letsGo = false;
   /** A floating bar can go under and resurface upstream. */
   readonly floating: boolean;
   private readonly arrival?: { group: THREE.Group; foam: THREE.MeshBasicMaterial };

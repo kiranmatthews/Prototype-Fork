@@ -44,11 +44,12 @@ const pos = [], tris = [], parts = data.components.filter(c => c.t === 'mesh' &&
 for (const c of data.components) others[c.t] = (others[c.t] ?? 0) + 1;
 const add = (c, corners, faces, body, seen, solid, again) => { const first = pos.length / 3; for (const p of corners) pos.push(...p); for (let i = 0; i < faces.length; i += 3) tris.push({ a: first + faces[i], b: first + faces[i + 1], c: first + faces[i + 2], part: c, body, seen, solid, again }); };
 const names = new Map((data.groups ?? []).map((g, i) => [g.id ?? i, g.nm ?? '']));
-// (one that stands in many places is looked at in the first of them; in the others it is only there)
+// (one that stands in many places is looked at in the first of them; in the others it is only there. What gives way or moves, `wreck`, is seen but never counted on: nobody may need it to
+// get out of anywhere)
 for (const c of parts) for (const [again, [px, py, pz, turn, size = 1]] of [[0, 0, 0, 0], ...(c.copies ?? [])].entries()) {
   const v = c.vertices, a = ((c.yaw ?? 0) + turn) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), s = (c.s ?? [1, 1, 1]).map(k => k * size), corners = [];
   for (let i = 0; i < v.length; i += 3) { const x = v[i] * s[0], z = v[i + 2] * s[2]; corners.push([c.p[0] + px + x * cs + z * sn, c.p[1] + py + v[i + 1] * s[1], c.p[2] + pz - x * sn + z * cs]); }
-  add(c, corners, c.indices, `${names.get(c.grp) ?? c.grp ?? ''}/${c.nm ?? '?'}`, c.invisible !== true && c.paint !== undefined && c.visible !== false, c.solid !== false, again > 0);
+  add(c, corners, c.indices, `${names.get(c.grp) ?? c.grp ?? ''}/${c.nm ?? '?'}`, c.invisible !== true && c.paint !== undefined && c.visible !== false, c.solid !== false && !c.wreck, again > 0);
 }
 const T = tris.length, P = new Float64Array(pos), N = new Float64Array(T * 3), AREA = new Float64Array(T), p = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
 tris.forEach((t, i) => { const [ax, ay, az] = p(t.a), [bx, by, bz] = p(t.b), [cx, cy, cz] = p(t.c), x = (by - ay) * (cz - az) - (bz - az) * (cy - ay), y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), z = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), l = Math.hypot(x, y, z); AREA[i] = l / 2; N.set(l ? [x / l, y / l, z / l] : [0, 0, 0], i * 3); });
@@ -68,7 +69,7 @@ const near = (tr, q, r, skip) => { const found = []; sphere.set(at3.set(...q), r
 const ground = (x, z, y, up = .6) => { const h = first(solid, [x, y + up, z], [0, -1, 0]); return h && h.front ? h : null; };
 
 // ---- numbers
-const lines = data.components.filter(c => c.t === 'rail'), nodesOf = c => { const q = c.pts ? c.pts.map(([x, z, , y]) => [c.p[0] + x, c.p[1] + (y ?? 0), c.p[2] + z]) : (() => { const l = (c.len ?? 12) / 2, a = (c.yaw ?? 0) * Math.PI / 180; return [[c.p[0] - Math.sin(a) * l, c.p[1], c.p[2] - Math.cos(a) * l], [c.p[0] + Math.sin(a) * l, c.p[1], c.p[2] + Math.cos(a) * l]]; })(); return c.closed ? [...q, q[0]] : q; };
+const lines = data.components.filter(c => c.t === 'rail' && !c.wreck), nodesOf = c => { const q = c.pts ? c.pts.map(([x, z, , y]) => [c.p[0] + x, c.p[1] + (y ?? 0), c.p[2] + z]) : (() => { const l = (c.len ?? 12) / 2, a = (c.yaw ?? 0) * Math.PI / 180; return [[c.p[0] - Math.sin(a) * l, c.p[1], c.p[2] - Math.cos(a) * l], [c.p[0] + Math.sin(a) * l, c.p[1], c.p[2] + Math.cos(a) * l]]; })(); return c.closed ? [...q, q[0]] : q; };
 const long = q => { let l = 0; for (let i = 1; i < q.length; i++) l += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1], q[i][2] - q[i - 1][2]); return l; };
 /** Points every `step` along a line: {p, d (its direction on the plan), s} */
 const along = (q, step) => { const r = [], L = long(q); let s = 0, next = Math.min(step, L) / 2; for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), f = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; while (l && next <= s + l) { const k = (next - s) / l; r.push({ p: [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * k), d: [(b[0] - a[0]) / f, (b[2] - a[2]) / f], s: next }); next += step; } s += l; } return r; };
@@ -79,7 +80,7 @@ const along = (q, step) => { const r = [], L = long(q); let s = 0, next = Math.m
   write(`triangles ${T}, vertices ${pos.length / 3}, parts ${data.components.length} (${Object.entries(others).map(([k, v]) => `${k} ${v}`).join(', ')}), zones ${data.groups?.length ?? 0}, JSON ${(json / 1e6).toFixed(2)} MB`);
   write(`copings ${cop.length} / ${sum(cop).toFixed(0)} m (longest ${cop.sort((a, b) => b - a).slice(0, 5).map(v => v.toFixed(0)).join(', ')}), rails and edges ${rail.length} / ${sum(rail).toFixed(0)} m; ground ${plan.toFixed(0)} m2: flat ${(100 * flat / plan).toFixed(0)}%, gentle ${(100 * gentle / plan).toFixed(0)}%, steep ${(100 * steep / plan).toFixed(0)}%; sand ${beach.toFixed(0)} m2`);
   if (want('limits')) {
-    const bad = []; if (T > 275000) bad.push(`${T} triangles (275,000 wanted, 400,000 allowed)`); if (pos.length / 3 > 400000) bad.push('more than 400,000 vertices'); if (big > 4096) bad.push(`a part of ${big} vertices or triangles (4,096 allowed)`); if (json > 4.5e6) bad.push(`${(json / 1e6).toFixed(2)} million characters (4.5 wanted: an edited copy is kept whole in the browser's 5.2)`); if (data.components.length > 2500) bad.push(`${data.components.length} parts (2,500 wanted, 10,000 allowed)`); if ((data.groups?.length ?? 0) > 512) bad.push('more than 512 zones');
+    const bad = []; if (T > 275000) bad.push(`${T} triangles (275,000 wanted, 400,000 allowed)`); if (pos.length / 3 > 400000) bad.push('more than 400,000 vertices'); if (big > 4096) bad.push(`a part of ${big} vertices or triangles (4,096 allowed)`); if (json > 6e6) bad.push(`${(json / 1e6).toFixed(2)} million characters (6 wanted: the browser keeps an edited copy packed, to about a seventh, but an edit writes all of it out)`); if (data.components.length > 4000) bad.push(`${data.components.length} parts (4,000 wanted, 10,000 allowed)`); if ((data.groups?.length ?? 0) > 512) bad.push('more than 512 zones');
     if (![...P].every(Number.isFinite)) bad.push('corners that are not numbers'); const thin = tris.filter((t, i) => AREA[i] < 1e-7).length; if (thin > T * .01) bad.push(`${thin} triangles without area`);
     say('LIMITS broken', bad, q => q); out.limits = bad;
   }
@@ -199,7 +200,7 @@ if (want('backs') || want('coplanar')) {
   let s = 7; const rand = () => { s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6D2B79F5 | 0; return ((s ^ s >>> 14) >>> 0) / 4294967296; }, backs = [], flat = [];
   tris.forEach((t, i) => {
     if (!t.seen || t.again || AREA[i] < .002) return; const n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]], count = Math.min(40, Math.max(1, Math.round(AREA[i] / .8))), a = p(t.a), b = p(t.b), c = p(t.c);
-    if (t.part.solid === false && /flag|net|pennant|far-/.test(t.part.paint)) return; // (cloths are drawn from both sides, and nobody gets behind an island on the horizon)
+    if (t.part.solid === false && /^cloth-|flag|net|pennant|far-/.test(t.part.paint)) return; // (cloths are drawn from both sides, and nobody gets behind an island on the horizon)
     for (let k = 0; k < count; k++) {
       let u = count === 1 ? 1 / 3 : rand(), v = count === 1 ? 1 / 3 : rand(); if (u + v > 1) { u = 1 - u; v = 1 - v; } u = .04 + u * .88; v = .04 + v * .88; if (u + v > .96) continue;
       const q = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u + (c[j] - a[j]) * v), size = AREA[i] / count; if (!inBox(q[0], q[2])) continue;
@@ -207,8 +208,8 @@ if (want('backs') || want('coplanar')) {
         if (near(seen, q, .014, j => j === i).some(h => N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2] < -.9)) continue; // (another face covers it)
         const thin = hits(seen, q.map((w, j) => w - n[j] * .003), n.map(v => -v), .32); if (thin.length && (thin[0].d < .15 || thin.some(h => !h.front))) continue; // (a thin body: its other side is there, if behind the face that lies hidden in a roof; or a plate laid on a wall)
         // what lies behind it is a place to look from if it sees the sky: a hollow under a deck or inside a roof does not
-        // (what stands far outside is seen from the park alone: from over its rails and copings)
-        const o = q.map((w, j) => w - n[j] * .3), out = EYES.every(e => Math.hypot(e[0] - q[0], e[2] - q[2]) > 45), sky = out ? 0 : SKY.filter(way => !first(seen, o, way)).length;
+        // (what stands far outside, or on ground that takes him back, is seen from the park alone: from over its rails and copings)
+        const o = q.map((w, j) => w - n[j] * .3), under = first(solid, [q[0], q[1] + .05, q[2]], [0, -1, 0]), out = tris[under?.i]?.part.outOfBounds === true || EYES.every(e => Math.hypot(e[0] - q[0], e[2] - q[2]) > 45), sky = out ? 0 : SKY.filter(way => !first(seen, o, way)).length;
         const watched = out && EYES.some(e => { const way = e.map((v, j) => v - q[j]), l = Math.hypot(...way); return way.reduce((sum, v, j) => sum + v * n[j], 0) < -.03 * l && !first(seen, o, way.map(v => v / l), l); }); if (o[1] > sea && (sky > 2 || watched)) backs.push({ key: `${t.body} [${t.part.paint}]`, size, at: q, open: sideOf(n) }); }
       if (want('coplanar')) for (const h of near(seen, q, .011, j => j === i)) { const o = tris[h.i], dot = N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2]; if (dot < .9995 || o.body === t.body && o.part.paint === t.part.paint) continue; // (only two that look the same way flicker, for no back is drawn; and two that cross, be it by two degrees, share a line and no more)
         // (inside the other one, not on its border)
@@ -227,7 +228,7 @@ if (want('floating')) {
   const pieces = new Map(); tris.forEach((t, i) => { if (!t.seen) return; const r = find(W[t.a]); let q = pieces.get(r); if (!q) pieces.set(r, q = { r, corners: new Set(), t, area: 0 }); q.area += AREA[i]; q.corners.add(t.a); q.corners.add(t.b); q.corners.add(t.c); });
   const pieceOf = i => find(W[tris[i].a]), list = [];
   for (const q of pieces.values()) {
-    if (q.t.again || q.area < .25 || q.area > 2500 || q.t.part.solid === false && /flag|net|pennant|far-/.test(q.t.part.paint)) continue;
+    if (q.t.again || q.t.part.wreck || q.area < .25 || q.area > 2500 || q.t.part.solid === false && /flag|net|pennant|far-/.test(q.t.part.paint)) continue;
     const c = [...q.corners].map(p).sort((a, b) => a[1] - b[1]), some = c.filter((_, i) => i < 40 || i % Math.ceil(c.length / 60) === 0); if (!some.some(v => inBox(v[0], v[2])) || c[0][1] < sea - .1) continue; // (what dips into the sea swims, or stands in it)
     // (what stands far outside may keep a hand's breadth from what carries it: nobody sees that from the park)
     const reach = EYES.length && EYES.every(e => Math.hypot(e[0] - c[0][0], e[2] - c[0][2]) > 45) ? .35 : .1;

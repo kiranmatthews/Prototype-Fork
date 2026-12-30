@@ -172,6 +172,7 @@ import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { ShopifySet, validShopifyPaint, validShopifySet, wearsShopifyPaint, type ShopifySetData } from "./shopifySet";
 import { isPlant, toonParkTakes, validToonPaint, validToonPark, wearToonPark, type ToonParkData, type WornPark } from "./toonPark";
 import { validCopies, type PartCopy } from "./parkKit/copies";
+import { validWreckPart, type WreckPart } from "./parkKit/wreck";
 import { legacyBoardRulesReplay, legacyCheckpointFuseReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
@@ -573,6 +574,8 @@ interface Mover {
   restYaw?: number;
   carry?: THREE.Matrix4;
   lastSpinYaw?: number;
+  /** How it stands from this step on, where something else says so (toonWrecks.ts). */
+  turned?: THREE.Quaternion;
   torch?: Torch; // a brazier riding the deck — the mover IS a moving light in a dark level
 }
 
@@ -1230,6 +1233,7 @@ export interface CustomComponent {
   tex?: string; // surface texture kind (see TEX_KINDS) for paintable surfaces — tinted by color
   paint?: string; // in a level with a `shopifySet`: what a platform, ramp, wall, vertramp or loop mesh is clad in, `ride|face|deck|edge` by the names in shopifySet.ts. Picture only: sound, grip and collision stay `tex`'s. In a level with a `toonPark`: the paint of one of its meshes, by the names in its look
   copies?: PartCopy[]; // a painted mesh of a level with a `toonPark`: where the same part stands again, seen and ridden like the first (parkKit/copies.ts)
+  wreck?: WreckPart; // a painted mesh, or a rail, of a level with a `toonPark`: part of something that gives way, moves or hurts (parkKit/wreck.ts)
   laneTurn?: boolean; // E/W zone: accept both travel inputs on a single-lane bend without overriding the lane
   dir?: "E" | "W" | "N" | "S"; // zone: travel direction — E/W turn the course sideways (side-scroll), N runs it INTO the camera, S = the normal corridor (still overrides a camera lane)
   layer?: number; // LEGACY editor layer id (folded into lk by migration)
@@ -3158,7 +3162,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
-  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "dir", "gemColour",
+  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "wreck", "dir", "gemColour",
   "cue", "turning", "bolt", "seen", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
@@ -3804,6 +3808,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       : !wearsShopifyPaint(component.t) || !validShopifyPaint(component.paint))) return null;
     if (component.copies !== undefined && (source.toonPark === undefined || component.t !== "mesh" || component.paint === undefined || component.outOfBounds || component.lethal ||
       !validCopies(component.copies))) return null;
+    if (component.wreck !== undefined && (source.toonPark === undefined || !(component.t === "mesh" && component.paint !== undefined || component.t === "rail" && !component.amp && !component.coping) ||
+      component.outOfBounds || component.lethal || component.vert === true || !validWreckPart(component.wreck))) return null;
     if (component.gravityTrack !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false || component.loopRadius !== undefined)) return null;
     if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.trip !== undefined && (component.t !== 'rail' || typeof component.trip !== 'boolean')) return null;
@@ -11684,12 +11690,15 @@ export class Level {
       m.lastDelta.copy(MR_DELTA).sub(m.mesh.position);
       m.mesh.position.copy(MR_DELTA);
       if (m.spin) m.mesh.rotation.y = (m.restYaw ?? 0) + THREE.MathUtils.degToRad(m.spin) * this.time;
+      if (m.turned) m.mesh.quaternion.copy(m.turned);
       m.lastSpinYaw = m.mesh.rotation.y - prevYaw;
       // Player.step can run several fixed ticks before the renderer gets a
       // chance to update matrices. Keep collision on the transform authored
       // by this tick; a local-space BVH itself needs no refit for rigid motion.
       m.mesh.updateWorldMatrix(true, false);
       m.carry?.premultiply(m.mesh.matrixWorld);
+      // (one that is turned as a whole: rotation.y only runs from a quarter turn to a quarter turn, and then back)
+      if (m.turned && m.carry) m.lastSpinYaw = Math.atan2(m.carry.elements[8], m.carry.elements[0]);
       if (m.torch) {
         // the brazier rides the deck: flame AND its pooled light follow
         if (m.carry) { m.torch.group.position.applyMatrix4(m.carry); m.torch.lightAt.applyMatrix4(m.carry); }
@@ -12805,6 +12814,7 @@ export class Level {
       !hard && this.activeCheckpoint ? this.activeCheckpoint.savedSpinBridges?.[index] ?? false : false));
     this.syncSpinBridgeFloors();
     this.boss?.reset(hard);
+    this.toonPark?.wrecks?.reset(hard);
     this.cancelBonusEntry();
     this.discardedBoards.clear(); // no debris from the previous life/run
     this.crateEffects.clear();
@@ -16345,6 +16355,7 @@ export class Level {
   // bridge's live suspension physics without breaking away. No-op for ordinary rails.
   grindRope(rail: Rail,position=this.playerPos,rider:object=rail): void {
     this.shopifyPark?.grindRope(rail);
+    this.toonPark?.wrecks?.ground(rail, position);
     for (const r of this.ropes) {
       if (r.rail === rail && (r.state === "idle" || r.state === "sag")) {
         r.active = true;
