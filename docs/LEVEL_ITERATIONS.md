@@ -23424,7 +23424,7 @@ who speaks it.
 - A rider who never spins, never jumps or never leaves his stool gets no further than the first, third and second hit.
 - Every jump and spin leaves at least 0.38 s to press in, and more than a thousand throws with the stick held every way never end in the water.
 
-**Difficulty by the usual yardstick.** The simulated average player died 1.9 times on the way through and a good one 0.4. The same two die 4.0 and 1.4 times against the Utu Boys. This compares the fights; it does not predict how often a person will die. The third crossing is the hardest moment: about three in ten average riders who come to it die there.
+**Difficulty by the usual yardstick.** The simulated average player died 1.5 times on the way through and a good one 0.4, over twelve fights each. The same two die 4.0 and 1.4 times against the Utu Boys. This compares the fights; it does not predict how often a person will die. The third crossing is the hardest moment: about one in three average riders who come to it dies there.
 
 **Seven independent reviews** (play, animation, camera, engine, skinning, code, sound) found 67 things. The worst: whoever kept pushing forward after knocking a log out was swallowed by the throne; a coconut never hurt anybody at the edge of a log, so the race could be waited out and then flown over; the first minions gathered just out of the spin's reach, and a simulated newcomer died to them twice a fight. All of that is mended, and the fight's own test now checks for it.
 
@@ -23436,10 +23436,17 @@ who speaks it.
 - He hid the rider when it mattered most. He is seen through there.
 - All four would have hit him while he tugged at a staff that was in for good. He leaves it now, and stands there with nothing open.
 
+**A last look** by four more, at the finished copy: of the 67 findings two small ones were left and nine were gone in part. They found four new faults that mattered, all mended:
+
+- Whoever was thrown in the middle of a chain and pushed late, or let go again, came down between two stools. He comes down on the next one now if there is time to reach it, and otherwise on his own.
+- Whoever jumped for the belly in the very moment of a slap was knocked over in the air and fell through it. The ring goes by under a jump now.
+- As the race begins, one stool glowed white, *be on one of these*, and sank. It boils first now and never glows.
+- A king modelled without eyes, as the guide asks, got grey lids on the skinning page.
+
 - **Rigs:** 19 rigs with 252 joints and one contract, pinned by a test. King, groms, staff, crown pieces, stools, throne and coconuts are grey bodies hung on bones by name. The rock and everything lying on the beach are eight plain models without bones.
 - **Skinning:** a [page](https://kiranmatthews.github.io/Prototype-Fork/tools/king-tide/rig-review.html) shows every rig bound and in motion, gives out the pictures a model is made from, and fits a Tripo or Meshy model without bones to a rig while it plays. See [the guide](KING_TIDE_SKINNING.md). Its test models were sculpted in code: no real Tripo or Meshy file has been through it yet.
 - **Shared code:** an encounter can throw the rider sideways, knock him down without hurting him, say where its own sea stands, tell when he slides, and put its own landing mark in place of the game's cross. `src/tuning.ts` is unchanged.
-- **Checks:** the fight's own test in all its parts, rigs and parts, boss health bars, level checks, type check, production build and release size. In Chromium at 1920 × 1080 the built game was won by key presses alone, through the results, a retry, a death, another level and back, without a console error.
+- **Checks:** the fight's own test in all its parts, rigs and parts, boss health bars, level checks, type check, production build and release size. In Chromium at 1920 × 1080 the built game was won by key presses alone, through the results, a retry, a death, another level and back, without a console error; and so was the published page.
 - **Failing on `main` before this and untouched by it:** the full Rusty Rails test (*only a grind hurts her*), and the import check for The Last Straw, whose path is longer than an import may be.
 - **Not judged:** how it feels in a person's hands, how it sounds, and how it runs on a real graphics card or phone. Nobody has played it or listened to it yet.
 
