@@ -162,7 +162,7 @@ is to it. Both are lit by the lamps of the grove
 ([`lamplight.ts`](../src/nightmareGrove/lamplight.ts)): every `torch` with `fire`
 and every `grove…` piece with a lamp lights what is about it, however many there
 are, and `dkind: "groveshine"` is light with no lamp to be seen (`w` how strong,
-`rise` how far it reaches, `color`). That light is worked out for a course that runs along the Z axis:
+`rise` how far it reaches, 1 to 60 m, `color`). That light is worked out for a course that runs along the Z axis:
 30 m to the left of X = 0 and 37 m to the right of it, over the height of its `grove-earth` (height 0 without any). Pieces that
 stand elsewhere are still lit by the scene. The night over the city (`grovesky`) and its sounds belong to Nightmare Grove.
 

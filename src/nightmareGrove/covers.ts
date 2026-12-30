@@ -69,7 +69,7 @@ function tray(w: number, l: number, seed: number): THREE.BufferGeometry {
   const bowl = new THREE.BufferGeometry(), position: number[] = [], colors: number[] = [];
   const at = (i: number, j: number): [number, number, number] => { const q = i / rings * r * .95, a = j / sides * Math.PI * 2; return [Math.cos(a) * q, .075 + .05 * (i / rings) ** 3, Math.sin(a) * q * deep]; };
   for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
-    const over = (i + j) % 2, k = mix(INK.bambooDry, INK.thatchDark, over ? .16 : .3, .92 + .1 * noise3(i * 1.9 + seed, j * 1.3) + .05 * (i / rings));
+    const over = (i + j) % 2, k = mix(INK.bambooDry, INK.thatchDark, over ? .16 : .3, .78 + .1 * noise3(i * 1.9 + seed, j * 1.3) + .05 * (i / rings));
     for (const [a, b] of [[i, j], [i, j + 1], [i + 1, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) { position.push(...at(a, b)); colors.push(k.r, k.g, k.b); }
   }
   bowl.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); bowl.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); bowl.computeVertexNormals();
@@ -77,7 +77,7 @@ function tray(w: number, l: number, seed: number): THREE.BufferGeometry {
   for (const [q, high, thick, ink] of [[r * .965, .13, .085, INK.bambooDry], [r * .93, .2, .035, INK.bambooDark]] as const) rim.push(kitRing(q, deep, high, thick, ink, seed));
   // (bound to the rim with cane, all the way round)
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + seed; kit.box(.07, .2, .22, INK.timberDark, { x: Math.cos(a) * r * .96, y: .13, z: Math.sin(a) * r * .96 * deep, ry: -a }); }
-  for (let i = 0; i < 9; i++) { const a = dice.range(0, 6.28), q = dice.range(.1, .62) * r; kit.ball(dice.range(.12, .3), INK.straw, { x: Math.cos(a) * q, y: .085, z: Math.sin(a) * q * deep, sy: .12 }, [7, 4], .12); }
+  for (let i = 0; i < 9; i++) { const a = dice.range(0, 6.28), q = dice.range(.1, .62) * r; kit.ball(dice.range(.12, .3), mix('#d8c98a', INK.straw, .5, .8), { x: Math.cos(a) * q, y: .085, z: Math.sin(a) * q * deep, sy: .12 }, [7, 4], .12); }
   return join([bowl, ...rim, kit.build()]);
 }
 function kitRing(r: number, deep: number, y: number, thick: number, ink: string, seed: number): THREE.BufferGeometry {
