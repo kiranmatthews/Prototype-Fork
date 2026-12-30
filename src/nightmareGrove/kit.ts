@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BuriedCharges } from '../buriedCharges';
+import type { BuriedCharges, FieldLamp } from '../buriedCharges';
 import { glowTexture } from '../boss/gorgonKit';
 import type { LabFire, LabFires } from '../labFires';
 import type { CustomComponent } from '../level';
@@ -11,6 +11,7 @@ import { GROVE_AIR } from './air';
 import { craterGeometry, haloMaterial } from './chargeArt';
 import { GROVE_GEAR } from './gear';
 import { GROVE_JUNGLE } from './jungle';
+import { GROVE_MINE } from './mine';
 import { GROVE_PLACES } from './places';
 import { PAPER, SHEETS, paintSheet, sheetCloth, sheetFrame, sheetHelp, sheetPixels, sheetPlace } from './prints';
 import { GROVE_RUINS } from './ruins';
@@ -18,6 +19,7 @@ import { GroveSky } from './sky';
 import { GROVE_TOWN } from './town';
 import { GROVE_GROWTH } from './undergrowth';
 import { GROVE_VEHICLES } from './vehicles';
+import { BIG_LAMP, GROVE_YARD, bigLamp } from './yard';
 
 // NIGHTMARE GROVE, set down in a level. Every piece is an ordinary `decor` component: `p` is the middle of its foot, `vr`
 // the variant, `w` the scale, `yaw` its turn and `amp` a lean. For play the pieces of one shape are drawn together, a
@@ -32,6 +34,8 @@ export const GROVE_KINDS = [
   'grovecar', 'grovetrailer', 'grovemoped', 'grovejeep', 'grovebicycle',
   'grovebasin', 'grovehut', 'groveboat', 'groveraft', 'grovejetty', 'grovenets', 'grovebund',
   'groveload', 'grovetarp', 'grovebird', 'groverotor', 'grovetruss', 'groverail', 'grovepier', 'groveflarepot', 'grovemarker', 'grovetunnel',
+  'grovedoors', 'grovelamp', 'grovegiantfoot',
+  'grovetrack', 'groveskip', 'grovesaddle', 'grovebuffer', 'grovesignal', 'grovederrick', 'groveshed', 'grovemagazine', 'grovepipe', 'grovebasalt', 'grovedead',
   // a clue on paper; light with nothing to be seen of it; the night over the mountains
   'grovesheet', 'groveshine', 'grovesky',
 ] as const;
@@ -39,7 +43,7 @@ export type GroveKind = (typeof GROVE_KINDS)[number];
 const KINDS: ReadonlySet<string> = new Set(GROVE_KINDS);
 export const isGroveKind = (kind: string | undefined): kind is GroveKind => kind !== undefined && KINDS.has(kind);
 
-export const GROVE_MODELS: Readonly<Record<string, GroveModelSpec>> = { ...GROVE_JUNGLE, ...GROVE_GROWTH, ...GROVE_GEAR, ...GROVE_TOWN, ...GROVE_VEHICLES, ...GROVE_PLACES, ...GROVE_AIR, ...GROVE_RUINS };
+export const GROVE_MODELS: Readonly<Record<string, GroveModelSpec>> = { ...GROVE_JUNGLE, ...GROVE_GROWTH, ...GROVE_GEAR, ...GROVE_TOWN, ...GROVE_VEHICLES, ...GROVE_PLACES, ...GROVE_AIR, ...GROVE_RUINS, ...GROVE_YARD, ...GROVE_MINE };
 const NAMES: Partial<Record<GroveKind, string>> = { grovesheet: 'clue on paper', groveshine: 'light without a lamp', grovesky: 'night over the mountains' };
 export const GROVE_LABELS = Object.fromEntries(GROVE_KINDS.map(kind => [kind, `grove · ${NAMES[kind] ?? GROVE_MODELS[kind].label.toLowerCase()}`])) as Record<GroveKind, string>;
 /** How many shapes `vr` picks from. */
@@ -54,7 +58,7 @@ const LIT_FROM = 30, HANDS_OVER = -.5, LEFT_BEHIND = 1, OUT_OF_SIGHT = 9, LOW = 
  * takes as long as a picture to draw, so all that hang in the next field are inked before he is on mined ground, one at a time. */
 const INKED_FROM = 64, INKED_AHEAD = 150, INKED_EVERY = .16;
 /** What stands on flat ground by itself, and gives no light. There is no sun to throw a shadow, and without the dark under it a thing hangs in the air. */
-const STANDS: ReadonlySet<string> = new Set(['grovejar', 'groveroller', 'grovelamppost', 'grovefrangipani', 'grovedrum', 'groveammo', 'grovejerry', 'grovetrestle', 'grovebarrier', 'groveplunger', 'grovereel', 'grovebags', 'grovekm', 'grovepole', 'grovestreetlamp', 'grovecart', 'grovestall', 'grovecar', 'grovetrailer', 'grovemoped', 'grovejeep', 'grovebicycle', 'grovebasin', 'grovenets']);
+const STANDS: ReadonlySet<string> = new Set(['grovejar', 'groveroller', 'grovelamppost', 'grovefrangipani', 'grovedrum', 'groveammo', 'grovejerry', 'grovetrestle', 'grovebarrier', 'groveplunger', 'grovereel', 'grovebags', 'grovekm', 'grovepole', 'grovestreetlamp', 'grovecart', 'grovestall', 'grovecar', 'grovetrailer', 'grovemoped', 'grovejeep', 'grovebicycle', 'grovebasin', 'grovenets', 'groveskip', 'grovesaddle', 'grovebuffer', 'grovesignal', 'grovepipe']);
 /** Plaster and pavement are pale, and stand where the lamps are: at night they must not be what one sees first. */
 const DULL: Readonly<Record<string, number>> = { grovefront: .62, grovekerb: .45, grovevilla: .76, grovehall: .8, grovegate: .7, grovehut: .8, grovebasin: .8, groveboat: .8, grovejetty: .8, groveplanking: .7, grovepole: .8 };
 /** So many falls in a field, and the paper shows the way step by step. */
@@ -110,6 +114,9 @@ export class GroveKit {
   /** Pieces that go up with a field of charges (`minefieldTrap`), and what they leave. */
   private readonly mined: { object: THREE.Object3D; at: THREE.Vector3; field: number; left?: THREE.Object3D; flame?: LabFire }[] = [];
   private readonly turning: THREE.Object3D[] = [];
+  /** The big lamps: each goes out with the field's own lamp that hangs in the same place (`lamps` of its minefield). */
+  private readonly big: { at: THREE.Vector3; hung: THREE.Group; glass: THREE.MeshBasicMaterial; lamp: FieldLamp | null | undefined }[] = [];
+  private shine: THREE.InstancedMesh | null = null;
   private sky: GroveSky | null = null;
   /** The damp air round each lamp; and on the paper the firefly that sits where he is, and the marks that help him. */
   private air: THREE.InstancedMesh | null = null; private flies: THREE.InstancedMesh | null = null;
@@ -138,6 +145,7 @@ export class GroveKit {
     // (`p`: where the bridge stands; `pts`: from where to where along the course the leaves are open, at least two of them)
     if (kind === 'grovesky') { this.sky ??= new GroveSky(this.root, c.p[0], c.pts as [number, number][] | undefined); return null; }
     if (kind === 'grovesheet') return this.keep(this.sheet(c), c);
+    if (kind === 'grovelamp' && this.batched) return this.keep(this.lantern(c), c);
     if (kind === 'groveshine') {
       this.light.add(_p.set(...c.p), c.color ?? '#ffb45a', c.w ?? 3, c.rise ?? 14, false);
       if (this.batched) return null;
@@ -146,7 +154,7 @@ export class GroveKit {
     }
     const spec = GROVE_MODELS[kind], variant = wrap(c.vr, spec.variants), shape = model(kind, variant);
     const place = new THREE.Matrix4().compose(_p.set(...c.p), _q.setFromEuler(_e.set(0, THREE.MathUtils.degToRad(c.yaw ?? 0), THREE.MathUtils.degToRad(c.amp ?? 0), 'YXZ')), _s.setScalar(c.w ?? 1));
-    for (const lamp of shape.lamps ?? []) this.light.add(_p.set(...lamp.at).applyMatrix4(place), lamp.colour, lamp.power * Math.min(1.4, c.w ?? 1), lamp.reach);
+    for (const lamp of shape.lamps ?? []) this.light.add(_p.set(...lamp.at).applyMatrix4(place), lamp.colour, lamp.power * Math.min(1.4, c.w ?? 1), lamp.reach, lamp.seen);
     if (this.batched && STANDS.has(kind)) this.standing.push(this.foot(kind, variant, shape).premultiply(place));
     if (this.batched && kind !== 'groverotor' && c.minefieldTrap === undefined) {
       const key = `${kind}:${variant}:${Math.floor(c.p[2] / STRETCH)}`;
@@ -160,6 +168,28 @@ export class GroveKit {
     piece.applyMatrix4(place); piece.name = GROVE_LABELS[kind];
     if (kind === 'groverotor') this.turning.push(piece);
     return this.keep(piece, c);
+  }
+  /** The big lamp over a gap. It hangs on a hook, and when it goes out it swings. */
+  private lantern(c: CustomComponent): THREE.Object3D {
+    const { model: frame, swinging, glass } = bigLamp(wrap(c.vr, 2)), group = new THREE.Group(), hung = new THREE.Group(), material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+    for (const [geometry, look, parent] of [[frame.geometry!, this.solid, group], [swinging, this.solid, hung], [glass, material, hung]] as const) { const mesh = new THREE.Mesh(geometry, look); mark(mesh); parent.add(mesh); this.own.push(geometry); } this.own.push(material);
+    group.add(hung); hung.position.y = 4.75; group.position.set(...c.p); group.rotation.y = THREE.MathUtils.degToRad(c.yaw ?? 0); group.name = GROVE_LABELS.grovelamp;
+    this.big.push({ at: new THREE.Vector3(c.p[0], c.p[1] + BIG_LAMP.high, c.p[2]), hung, glass: material, lamp: undefined });
+    return group;
+  }
+  /** They burn until their field says that he has come past them. The light they throw is one of those that move: it has to go out. */
+  private burning(charges: BuriedCharges | null, at: THREE.Vector3): void {
+    if (!this.big.length) return;
+    const near = this.big.filter(lamp => Math.abs(lamp.at.z - at.z) < 90), shine = this.shine ??= this.halos(this.big.length);
+    for (const [i, one] of this.big.entries()) {
+      if (one.lamp === undefined && charges) one.lamp = charges.lamps.find(lamp => Math.hypot(lamp.at.x - one.at.x, lamp.at.z - one.at.z) < 1.5) ?? null;
+      const out = one.lamp?.out ?? -1, left = out < 0 ? 1 : Math.max(0, 1 - out / .4) * (.55 + .45 * Math.cos(out * 60)), swing = out < 0 ? .03 * Math.sin(this.clock.value * 1.1 + i * 2) : .34 * Math.sin(out * 3.4) * Math.exp(-out * .55);
+      one.hung.rotation.set(swing * .4, 0, swing); one.glass.color.setScalar(.02 + 1.25 * left);
+      const slot = near.indexOf(one); if (slot >= 0 && slot < 2) this.light.moving(3 + slot, one.at, BIG_LAMP.power * left, BIG_LAMP.colour, BIG_LAMP.reach);
+      shine.setMatrixAt(i, left > .01 ? _m.makeScale(2.1, 2.1, 2.1).setPosition(one.at) : GONE); shine.setColorAt(i, _c.set(BIG_LAMP.colour).multiplyScalar(.42 * left));
+    }
+    for (let slot = near.length; slot < 2; slot++) this.light.moving(3 + slot, at, 0, BIG_LAMP.colour, BIG_LAMP.reach);
+    shine.instanceMatrix.needsUpdate = true; if (shine.instanceColor) shine.instanceColor.needsUpdate = true;
   }
   /** The dark under a thing: a flat square with soft edges, as large as what of it is near the ground. */
   private foot(kind: string, variant: number, shape: GroveModel): THREE.Matrix4 {
@@ -289,7 +319,7 @@ export class GroveKit {
       const seen = this.light.lamps.filter(lamp => lamp.seen); this.air = this.halos(seen.length);
       seen.forEach((lamp, i) => { const size = .45 + .38 * Math.sqrt(lamp.power); this.air!.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(lamp.at)); this.air!.setColorAt(i, _c.copy(lamp.colour).multiplyScalar(.1 + .012 * lamp.power)); });
     }
-    this.boxes(boxes, camera);
+    this.boxes(boxes, camera); this.burning(charges, at);
     this.readSheets(time, camera, at, charges?.falls.get(FIELDS.find(f => -at.z < f.to + .5)?.id ?? 0) ?? 0, inspect, storm?.flash);
     this.sky?.view(time, camera, inspect ? -Infinity : -at.z, storm);
     for (const piece of this.turning) piece.rotation.y = time * (piece.position.z > (this.turning[0]?.position.z ?? 0) - .01 ? 7.5 : -7.5);
@@ -315,7 +345,7 @@ export class GroveKit {
     for (const thing of this.own) thing.dispose();
     // (the shapes themselves stay in `built`; only what the graphics card holds of them is let go)
     for (const shape of built.values()) for (const part of [shape.geometry, shape.leaf, shape.glow]) part?.dispose();
-    this.drawn.length = this.own.length = this.mined.length = this.sheets.length = this.turning.length = 0;
+    this.drawn.length = this.own.length = this.mined.length = this.sheets.length = this.turning.length = this.big.length = 0;
   }
 }
 

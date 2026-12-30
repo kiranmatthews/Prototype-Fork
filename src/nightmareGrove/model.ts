@@ -43,7 +43,7 @@ export interface GroveModel {
    * Fire Lab has 7; a hurricane lantern 3; a candle .8). `reach` is where nothing is left of it (default 21 m). */
   lamps?: readonly GroveLamp[];
 }
-export interface GroveLamp { at: readonly [number, number, number]; colour: string; power: number; reach?: number }
+export interface GroveLamp { at: readonly [number, number, number]; colour: string; power: number; reach?: number; /** false: light that is seen on things only; no lamp stands there, and no wet ground gives it back. */ seen?: boolean }
 export interface GroveModelSpec {
   /** Name in the editor's list. */
   label: string;

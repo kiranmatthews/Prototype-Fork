@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type {Rail} from './rails';
 import {puffs} from './puffs';
 import {sfx} from './audio';
-import {BuriedCharges,validCharges,validChargeRules,MAX_CHARGES,type ChargeData,type ChargeRules,type Explosion} from './buriedCharges';
+import {BuriedCharges,validCharges,validChargeRules,MAX_CHARGES,MAX_LAMPS,type ChargeData,type ChargeRules,type Explosion} from './buriedCharges';
 
 /** Mined ground, of one of two kinds.
  *
@@ -19,15 +19,18 @@ export interface MinefieldData extends ChargeRules {
   spots?:[number,number,number][]; // world x,z,radius
   rectangles?:[number,number,number,number][]; // world centre x,z,width,depth
   charges?:ChargeData[];
-  /** With charges: earth too soft for wheels. Nobody gets on his board while he stands in the field. */
+  /** With charges: earth too soft for wheels. Nobody gets on his board while he stands in the field, and whoever rolls on to it is off it. */
   soft?:true;
+  /** With charges: lamps over the field, where they hang (world; y is the ground under them). Each burns until he has come past it. Which
+   * charges it hides the green of, they say themselves (`veil`: 1 is the first one here). */
+  lamps?:[number,number,number][];
 }
 const tuple=(v:unknown,n:number):v is number[]=>Array.isArray(v)&&v.length===n&&v.every(x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=100000);
 export function validMinefields(value:unknown):value is MinefieldData[]{
   if(!Array.isArray(value)||value.length>32)return false;
   const ids=new Set<number>();let area=0,charges=0;
   return value.every(f=>{
-    if(!f||typeof f!=='object'||Object.keys(f).some(k=>!['id','p','s','spots','rectangles','charges','soft','fuse','stride','land','ripple','blast','shove'].includes(k))||
+    if(!f||typeof f!=='object'||Object.keys(f).some(k=>!['id','p','s','spots','rectangles','charges','soft','lamps','fuse','stride','land','ripple','blast','shove'].includes(k))||
       !Number.isInteger(f.id)||f.id<1||f.id>1000||ids.has(f.id)||!tuple(f.p,3)||!tuple(f.s,2)||
       f.s.some((v:number)=>v<=0||v>500))return false;
     ids.add(f.id);
@@ -37,7 +40,8 @@ export function validMinefields(value:unknown):value is MinefieldData[]{
     if(f.charges!==undefined){
       if(f.spots!==undefined||f.rectangles!==undefined||!validCharges(f.charges)||!validChargeRules(f)||(charges+=f.charges.length)>MAX_CHARGES)return false;
       if(f.soft!==undefined&&f.soft!==true)return false;
-    }else if(['soft','fuse','stride','land','ripple','blast','shove'].some(k=>f[k]!==undefined))return false;
+      if(f.lamps!==undefined&&(!Array.isArray(f.lamps)||f.lamps.length>MAX_LAMPS||!f.lamps.every((p:unknown)=>tuple(p,3)))||f.charges.some((c:ChargeData)=>(c.veil??0)>(f.lamps?.length??0)))return false;
+    }else if(['soft','lamps','fuse','stride','land','ripple','blast','shove'].some(k=>f[k]!==undefined))return false;
     return area<=50000&&(['spots','rectangles'] as const).every(key=>f[key]===undefined||
       Array.isArray(f[key])&&f[key].length<=256&&f[key].every((r:unknown)=>tuple(r,key==='spots'?3:4)&&r.slice(2).every(v=>v>0&&v<=500)));
   });
@@ -49,13 +53,15 @@ export function minefieldSafe(f:MinefieldData,x:number,z:number):boolean{
   return !!(f.spots?.some(([sx,sz,r])=>Math.hypot(x-sx,z-sz)<=r)||
     f.rectangles?.some(([sx,sz,w,d])=>Math.abs(x-sx)<=w/2&&Math.abs(z-sz)<=d/2));
 }
+/** How far to either side a wired rail answers for what is buried (metres). */
+const WIRE_REACH=2.4;
 export class Minefields {
   readonly fields:{data:MinefieldData;mines:THREE.Vector3[];detonated:boolean;age:number}[];
   readonly trappedRails:{rail:Rail;id:number}[]=[];
   /** The single charges of every field that has them. */
   readonly buried=new BuriedCharges();
   constructor(readonly data:MinefieldData[]){
-    for(const field of data)if(field.charges)this.buried.add(field.id,field.charges,field);
+    for(const field of data)if(field.charges)this.buried.add(field.id,field.charges,field,field.lamps);
     this.fields=data.filter(data=>!data.charges).map(data=>{
       const mines:THREE.Vector3[]=[];
       for(let z=data.p[2]-data.s[1]/2+.45;z<data.p[2]+data.s[1]/2;z+=1.05)
@@ -91,7 +97,11 @@ export class Minefields {
   contact(pos:THREE.Vector3,previous:THREE.Vector3,grounded:boolean,grind:Rail|null,tumbling=false):boolean{
     // Its blasts join the level's own explosions, and those decide who is hit.
     if(this.buried.list.length)this.buried.contact(pos,previous,grounded,tumbling);
+    // A rail wired to a field of single charges clicks when he gets on it, and only what lies beside it answers.
+    const wired=grind&&this.trappedRails.find(({rail,id})=>rail===grind&&this.fields.every(f=>f.data.id!==id));
+    if(wired){const near=new THREE.Vector3();this.buried.wire(wired.id,at=>{const on=wired.rail.closest(near.copy(at).setY(wired.rail.points[0].y));return on.distance<WIRE_REACH;},pos);}else this.buried.unwire();
     for(const {rail,id}of this.trappedRails){
+      if(this.fields.every(f=>f.data.id!==id))continue;
       if(grind===rail){this.trigger(id,rail.closest(pos).point);continue;}
       const chest=pos.clone().add(new THREE.Vector3(0,.45,0));
       const contact=rail.closest(chest);

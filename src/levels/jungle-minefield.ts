@@ -1,13 +1,14 @@
 import type { CustomComponent, CustomLevelData } from '../level';
 import type { MinefieldData } from '../minefields';
-import { BIRD, LOAD, POT_MOUTH } from '../nightmareGrove/air';
+import { LOAD } from '../nightmareGrove/air';
 import { CAMP_MOUTH, DRUM_MOUTH, TORCH_MOUTH } from '../nightmareGrove/gear';
 import { GROVE_PAINTED } from '../nightmareGrove/ground';
 import { SHEET_LEAN, SHEET_LOW, SHEET_TURN, SHEETS } from '../nightmareGrove/prints';
 import { FLASH_AIR } from '../nightmareGrove/sky';
 import { dress } from './nightmare-grove/dress';
-import { BANK, BELT_TNT, bendAt, CHECK_BEFORE, CORD_CRATES, CORD_LINK, FIELDS, HANGS, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, turnAt, type GroveField } from './nightmare-grove/fields';
-import { after, DESCENT, edgeAt, END, floorAt, FOOT, halfAt, LAND_END, landAt, layLand, lieOf, LOST, noise, placeAt } from './nightmare-grove/land';
+import { BANK, BELT_TNT, bendAt, CHECK_BEFORE, CORD_CRATES, CORD_LINK, DESCENT, DOORS, FIELDS, FOOT, HANGS, LAST, MOUTH, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, turnAt, type GroveField } from './nightmare-grove/fields';
+import { after, edgeAt, floorAt, halfAt, LAND_END, landAt, layLand, lieOf, LOST, noise, placeAt } from './nightmare-grove/land';
+import { secondHalf } from './nightmare-grove/second';
 
 // NIGHTMARE GROVE. About 1968, at night, under curfew: an old road into Saigon that the jungle has closed over, and that
 // somebody has mined from end to end. It is black. What is seen of it is what a few fires and lamps show.
@@ -39,7 +40,6 @@ const blend = (a: Tint, b: Tint, k: number): Tint => { const t = Math.max(0, Mat
 
 layLand(c => C.push(c), G);
 add({ t: 'wall', p: [0, -4, 16], s: [34, 40, 1], invisible: true, containment: true, grp: G.wall, nm: 'Behind him' });
-add({ t: 'wall', p: [0, -4, r2(-(LAND_END - 4))], s: [60, 40, 1], invisible: true, containment: true, grp: G.wall, nm: 'Behind the landing ground' });
 
 // ---------------------------------------------------------------------------------------------------- the camera
 // Straight ahead, wherever the road goes: its line is the only thing here that does not wind.
@@ -49,23 +49,28 @@ const FEATHER = 10;
  * left, and stays whole in the picture whichever side of the lane he is on. */
 const LINE = -.9, ALONG = .2;
 /** A view of its own over a stretch: whole from `from` to `to`, let in and out over FEATHER metres outside of it. */
-function shot(from: number, to: number, [back, up, pitch]: readonly [number, number, number], nm: string, held = false): void {
+function shot(from: number, to: number, [back, up, pitch]: readonly [number, number, number], nm: string, held = false, line = LINE): void {
   const rise = back * Math.tan(pitch * Math.PI / 180), low = floorAt(from), a = from - FEATHER, b = to + FEATHER, z = r2(-(a + b) / 2), y = r2((low + floorAt(to)) / 2 + 12);
-  add({ t: 'camnode', cameraView: true, cameraPresentationOnly: true, cameraFollowCourse: true, cameraKeepDistance: true, p: [held ? LINE : 0, y, z], s: [70, 120, r2(b - a)], yaw: 0, radius: FEATHER,
+  add({ t: 'camnode', cameraView: true, cameraPresentationOnly: true, cameraFollowCourse: true, cameraKeepDistance: true, p: [held ? line : 0, y, z], s: [70, 120, r2(b - a)], yaw: 0, radius: FEATHER,
     cameraPosition: [0, r2(y + rise), r2(z + back)], cameraTarget: [0, y, z], ...(held ? { cameraFollowAcross: ALONG } : {}), cameraFollowDistance: r3(Math.hypot(back, rise)), cameraFollowTargetHeight: r3(up - rise), cameraFov: 60, grp: G.camera, nm });
 }
 // Under the leaves, not over them: high enough to see the next rows of a field, low enough that the roof closes the picture.
 const OVER = [10.5, 7.4, 23] as const;
 export const VIEWS: { from: number; to: number }[] = [];
+/** Over the green he hops from one small place to the next: from a little further up, so that he sees how far it is. */
+const STEEP = [10, 8, 26] as const;
 for (const f of FIELDS) {
-  if (f.glyph === 'cord' || f.glyph === 'dash') continue; // (one long view holds the street and the ramp)
-  const to = f.glyph === 'list' ? FIELDS[FIELDS.length - 1].top : f.top;
+  if (f.glyph === 'cord' || f.glyph === 'dash' || f.open) continue; // (one long view holds the street and the ramp, and one the lanes and the jump)
+  const to = f.glyph === 'list' ? FIELDS[9].top : f.top, over = f.glyph === 'stones' || f.glyph === 'red' || f.glyph === 'dark';
   VIEWS.push({ from: f.hall - 4, to });
-  shot(f.hall - 4, to, OVER, `${f.name} · from under the leaves`, true);
+  // (where the way itself winds the lens goes with him: along the line, and where he runs over all of it)
+  shot(f.hall - 4, to, over ? STEEP : f.glyph === 'line' ? [10, 6.6, 18] : OVER, `${f.name} · from under the leaves`, f.glyph !== 'line' && f.glyph !== 'run');
 }
-// From the bridge he sees where he is going: down the embankment to the landing ground. At the end he looks up at what waits.
+// From the bridge he sees where he is going: down the embankment, and to the mountain.
 shot(DESCENT - 14, FOOT - 9, [12, 7.4, 12], 'The way down · over the river');
-shot(FOOT + 12, END, [10, 3.6, 5], 'The landing ground · looking up');
+// Fast: low, and far enough ahead for the next wall and what hangs over it. It goes with him through the bends.
+shot(FIELDS[17].from - DOORS.runUp - 6, LAST + 4, [12.5, 6.4, 13], 'The doors and the jump · over the road');
+shot(MOUTH - 6, MOUTH + 26, [8.5, 3.4, 5], 'Into the mountain');
 
 // ---------------------------------------------------------------------------------------------------- setting things down
 type Extra = Partial<CustomComponent>;
@@ -79,9 +84,9 @@ const stop = (x: number, s: number, w: number, d: number, h = 3, yaw = 0, grp: n
 /** Light with no lamp to be seen: it evens out what the fires give, so that a cover in one corner of a field is as light as in another. */
 const shine = (x: number, up: number, s: number, power: number, color: string, reach = 14): number => add({ t: 'decor', dkind: 'groveshine', p: [r2(x), r2(floorAt(s) + up), r2(-s)], w: power, rise: reach, color, scenerySolid: false, grp: G.light, nm: 'Light without a lamp' });
 /** A living flame, with what it burns in. */
-function fire(kind: 'torch' | 'short' | 'drum' | 'camp' | 'pot', x: number, s: number, w = 1): void {
+function fire(kind: 'torch' | 'short' | 'drum' | 'camp', x: number, s: number, w = 1): void {
   // (a torch is short enough to leave the paper behind it free)
-  const pole = .8, [dkind, vr, mouth, flame, size] = { torch: ['grovetorch', 0, TORCH_MOUTH[0] * pole, 'torch', .84], short: ['grovetorch', 1, TORCH_MOUTH[1], 'torch', .7], drum: ['grovedrum', 2, DRUM_MOUTH, 'bonfire', .5], camp: ['grovecampfire', 0, CAMP_MOUTH, 'bonfire', .95], pot: ['groveflarepot', 0, POT_MOUTH, 'torch', .5] }[kind] as [string, number, number, 'torch' | 'bonfire', number];
+  const pole = .8, [dkind, vr, mouth, flame, size] = { torch: ['grovetorch', 0, TORCH_MOUTH[0] * pole, 'torch', .84], short: ['grovetorch', 1, TORCH_MOUTH[1], 'torch', .7], drum: ['grovedrum', 2, DRUM_MOUTH, 'bonfire', .5], camp: ['grovecampfire', 0, CAMP_MOUTH, 'bonfire', .95] }[kind] as [string, number, number, 'torch' | 'bonfire', number];
   const y = r2(placeAt(s) === 'ramp' ? floorAt(s) : landAt(x, s));
   set(dkind, x, s, { y, vr, yaw: Math.round(roll(0, 360)), grp: G.camp, ...(kind === 'torch' ? { w: pole } : {}) });
   add({ t: 'torch', p: [r2(x), r2(y + mouth - .06), r2(-s)], rise: 0, w: r2(size * w), fire: flame, grp: G.camp, nm: 'Fire' });
@@ -99,23 +104,25 @@ const PYRAMID: readonly [number, number, number][] = [[-1, 0, 0], [0, 0, 0], [1,
 const WALL = (w: number, h: number): [number, number, number][] => Array.from({ length: w * h }, (_, i) => [i % w - (w - 1) / 2, Math.floor(i / w), 0]);
 
 /** A clue: paper in a frame over the bank to his left, turned to the lane and leaning back to the lens. */
-export { DESCENT, END, floorAt, FOOT, halfAt, LAND_END, LOST } from './nightmare-grove/land';
-export { bendAt } from './nightmare-grove/fields';
+export { floorAt, halfAt, LAND_END, LOST } from './nightmare-grove/land';
+export { bendAt, DESCENT, END, FOOT, GATE, LAST, MOUTH } from './nightmare-grove/fields';
 export const CLUES: { sheet: number; x: number; s: number }[] = [];
-function clue(sheet: number, s: number, x = -8.4, grp: number = G.camp): void {
+function clue(sheet: number, s: number, x = -8.4, grp: number = G.camp, over = false): void {
   CLUES.push({ sheet, x, s });
-  set('grovesheet', x, s, { vr: sheet, y: r2(floorAt(s) + SHEET_LOW + .25 + SHEETS[sheet].size[1] / 2), yaw: SHEET_TURN, amp: SHEET_LEAN, grp, nm: 'A clue on paper' });
+  set('grovesheet', x, s - (over ? .9 : 0), { vr: sheet, y: r2(floorAt(s) + (over ? DOORS.high + .2 : SHEET_LOW + .25) + SHEETS[sheet].size[1] / 2), yaw: over ? 0 : SHEET_TURN, amp: over ? 4 : SHEET_LEAN, grp, nm: 'A clue on paper' });
 }
 
 // ---------------------------------------------------------------------------------------------------- every field alike
 FIELDS.forEach((f, i) => {
   const grp = 100 + f.id, island = f.glyph === 'cord' || f.glyph === 'dash', long = f.to - f.from;
+  // (what is read at a ride hangs over what it is about, right across the road)
+  for (const [sheet, v] of HANGS[i]) if (SHEETS[sheet].size[0] > 8) clue(sheet, f.from + v, 0, grp, true); else clue(sheet, f.from + v, -8.4, grp);
+  if (f.open) return;
   // Round logs across the lane where the mines begin, and again where they end; a pair of torches beside each.
   for (const s of [f.from - .55, f.to + STRIP / 2]) set('grovecorduroy', 0, s, { y: f.floor, grp, yaw: s > f.from ? 180 : 0 });
   for (const side of [-1, 1]) for (const s of [f.from - .5, f.to + .6]) fire('torch', side * (placeAt(s) === 'ramp' ? 5.74 : 6.3), s, placeAt(s) === 'ramp' || placeAt(s) === 'street' ? .74 : 1);
   // Steps of round timber up the bank at the far end.
   for (let k = 0; k < 4; k++) { const s = f.to + STRIP + .35 + k * (BANK - .5) / 3; set('grovecorduroy', 0, s, { y: r2(floorAt(s) - .1), w: .62, grp, yaw: k % 2 ? 180 : 0 }); }
-  for (const [sheet, v] of HANGS[i]) clue(sheet, f.from + v, -8.4, grp);
   // The fires light its two ends. Between them it is lit from above, weakly, and as evenly as a roof of leaves would let it.
   // (in the street the walls give light back, and in the yard all the ground is pale: they take less)
   const lamps = Math.max(2, Math.round((long - 7) / 5.6)), town = placeAt(f.from) === 'street' || placeAt(f.from) === 'ramp';
@@ -302,27 +309,12 @@ for (const [s, x] of [[DESCENT + 14, -2.4], [DESCENT + 32, 2.4], [DESCENT + 42, 
   side(END_FIELD, [DESCENT, FOOT + 10], 10, charges, { fuse: .35, ripple: .3, blast: 1.5, shove: 0 });
 }
 
-// ---------------------------------------------------------------------------------------------------- THE WAY OUT
-// It stands with its tail to him and its ramp down, and the lamp inside is on. The gate is in it.
-export const GATE = r2(END - 3.4), RAMP = r2(GATE + BIRD.gate[2]);
-set('grovebird', 0, RAMP, { y: 0, grp: G.end });
-for (const [x, y, z] of BIRD.hubs) set('groverotor', x, RAMP - z, { y, grp: G.end });
-for (const { centre: [x, y, z], size } of BIRD.colliders) add({ t: 'wall', p: [r3(x), r3(y - size[1] / 2), r3(-RAMP + z)], s: [...size], invisible: true, containment: true, grp: G.end, nm: 'Its hull' });
-{
-  // Up the ramp and along the floor of it.
-  const wide = 1.6, up = BIRD.floor, foot = -3.6, far = BIRD.gate[2] - 5, vertices = [-wide, 0, .5, wide, 0, .5, -wide, up, foot, wide, up, foot, -wide, up, far, wide, up, far].map(r3);
-  add({ t: 'mesh', p: [0, 0, -RAMP], vertices, indices: [0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4], tex: 'solid', invisible: true, doubleSided: true, edgeGrinding: false, grp: G.end, nm: 'Its ramp and floor · metal' });
-}
-// (the edges of the ramp, and whoever comes a little beside it is led in by them: along a wall of this kind he slides, against a
-// plain one he would stand still)
-for (const q of [-1, 1]) add({ t: 'coastwall', p: [0, -1, 0], pts: [[q * 1.6, -RAMP - 3.7], [q * 1.92, -RAMP - .1], [q * 3.64, -RAMP + 2.36]].map(([x, z]): [number, number] => [r2(x), r2(z)]), w: .3, rise: 3.4, grp: G.end, nm: 'The edges of its ramp' });
-// (the pad is level with the floor: nobody hangs on a rim that he cannot see)
-add({ t: 'gate', p: [0, r2(BIRD.gate[1] - .74), -GATE], invisible: true, w: 3.4, grp: G.end, nm: 'Out by air' });
-boxes(8.4, END - 24, WALL(3, 2), 'On the landing ground');
+// ---------------------------------------------------------------------------------------------------- THE SECOND HALF
+secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clue, side, groups: G });
 add({ t: 'clock', p: [3.1, 1.4, -6], grp: G.dig, nm: 'Time trial' });
 
 dress({ add, set, stop, fire, roll, components: C, extra, groups: G });
-set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, nm: 'Night over the mountains' });
+set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, pts: [[SUMMIT - 4, FOOT + 4], [FIELDS[18].from + 14, MOUTH]], nm: 'Night over the mountains' });
 
 // The checkpoints in the order he comes to them, however they were set down: it is the order they are skipped through in.
 {
@@ -351,8 +343,19 @@ export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
     { at: [0, 0, -(SUMMIT - 30)], flashColor: FLASH_AIR, rider: .22, far: 86, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
     { at: [0, 0, -(SUMMIT - 26)], flashColor: FLASH_AIR, rider: .22, fogFar: 72, fogColor: '#06090b', ambientSky: '#7f94a0' },
     { at: [0, 0, -(SUMMIT + 2)], flashColor: FLASH_AIR, rider: .22, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
-    { at: [0, 0, -FOOT], flashColor: FLASH_AIR, rider: .24, fogNear: 24, fogFar: 200, fogColor: '#050708', ambientSky: '#7f94a0' },
-    { at: [0, 0, -(END + 20)], flashColor: FLASH_AIR, rider: .22, fogNear: 20, fogFar: 150, fogColor: '#050708' },
+    { at: [0, 0, -(FOOT - 24)], flashColor: FLASH_AIR, rider: .24, fogNear: 24, fogFar: 200, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(FOOT + 6)], flashColor: FLASH_AIR, rider: .22, far: 80 },
+    { at: [0, 0, -FIELDS[14].top], flashColor: FLASH_AIR, rider: .22, far: 80 },
+    // (over the long line one sees as far as the giant that comes down at the end of it)
+    { at: [0, 0, -FIELDS[15].hall], flashColor: FLASH_AIR, rider: .22, far: 110, fogNear: 14, fogFar: 92, fogColor: '#06090b' },
+    { at: [0, 0, -FIELDS[15].top], flashColor: FLASH_AIR, rider: .22, far: 110, fogNear: 14, fogFar: 92, fogColor: '#06090b' },
+    { at: [0, 0, -FIELDS[16].hall], flashColor: FLASH_AIR, rider: .2, far: 80 },
+    { at: [0, 0, -FIELDS[16].top], flashColor: FLASH_AIR, rider: .2, far: 80 },
+    { at: [0, 0, -(FIELDS[17].from - DOORS.runUp)], flashColor: FLASH_AIR, rider: .22, far: 120, fogNear: 16, fogFar: 100, fogColor: '#06090b' },
+    { at: [0, 0, -FIELDS[18].from], flashColor: FLASH_AIR, rider: .22, far: 120, fogNear: 16, fogFar: 100, fogColor: '#06090b' },
+    { at: [0, 0, -(FIELDS[18].from + 26)], flashColor: FLASH_AIR, rider: .22, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(MOUTH - 4)], flashColor: FLASH_AIR, rider: .24, fogNear: 24, fogFar: 230, fogColor: '#050708', ambientSky: '#7f94a0' },
+    { at: [0, 0, -(MOUTH + 8)], flashColor: FLASH_AIR, rider: .3, far: 80 },
   ],
   components: C,
   groups: [{ id: G.earth, nm: 'The ground', editorOnly: true }, { id: G.wall, nm: 'Bounds', editorOnly: true }, { id: G.camera, nm: 'Camera', editorOnly: true }, { id: G.wood, nm: 'Jungle, road and houses', editorOnly: true },

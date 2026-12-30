@@ -10,7 +10,10 @@ import { Dice, INK, Kit, clamp, fbm, join, noise3, smooth, type GroveModelSpec }
 //   tray     a big round lid, woven of cane, off one of the vats: a disc
 //   iron     a corrugated sheet, one corner bent up: a ribbed square
 //   leaves   banana leaves laid round a middle: a dark star
-//   slab     a paving stone of the pagoda's court
+//   slab     a cast paving stone
+//   stump    a great tree sawn off flat, its foot in the water: he stands on it, half a man's height up. Sound ones and rotten ones
+//            are alike to a hair; only the sheet tells them apart
+//   pallet   slats on three bearers, open enough for light to come up between them
 //
 // From the lens they are between ten and forty metres off, by the light of two or three flames, and there is no colour to
 // speak of in the dark. So each has an outline of its own, and black mud all round it.
@@ -136,9 +139,48 @@ function slab(w: number, l: number, seed: number): THREE.BufferGeometry {
   return g;
 }
 
-const MAKE: Record<ChargeCover, (w: number, l: number, seed: number, broken?: boolean) => THREE.BufferGeometry> = { hatch, tray, iron, leaves, slab };
+/** Its sawn face is at the origin, and all of it hangs below. `broken`: split down to the water, with nothing left to stand on. */
+function stump(w: number, l: number, seed: number, broken = false): THREE.BufferGeometry {
+  const dice = new Dice(seed * 5237 + 19), r = Math.min(w, l) / 2, sides = 26, position: number[] = [], colors: number[] = [], high = .95;
+  const push = (p: readonly number[], k: THREE.Color, m = 1): void => { position.push(p[0], p[1], p[2]); colors.push(k.r * m, k.g * m, k.b * m); };
+  // (the outline is a tree's, lobes and all, but his footing is a circle: it never comes in by more than a hand)
+  const lobe = (a: number): number => 1 + .035 * Math.sin(a * 5 + seed * 2.1) + .025 * noise3(Math.cos(a) * 2.2 + seed, Math.sin(a) * 2.2), face = (a: number, q: number): number => broken ? -.5 - .26 * noise3(Math.cos(a) * 2.4 + seed * 3, Math.sin(a) * 2.4, q * 2) - .16 * q : .012 * noise3(a * 2, q * 5, seed) - .02 * smooth((q - .86) / .14);
+  const at = (i: number, j: number, rings: number): number[] => { const a = j / sides * Math.PI * 2, q = i / rings, k = r * q * (q > .5 ? lobe(a) : 1 + (lobe(a) - 1) * q); return [Math.cos(a) * k, face(a, q), Math.sin(a) * k]; };
+  const rings = 7, heart = mix(INK.timberPale, INK.timber, .55, .5), sap = mix(INK.timberPale, INK.dust, .25, .62), rot = mix(INK.timberDark, INK.mudDark, .5, .8), bark = mix(INK.barkDark, INK.mudDark, .35, .9), moss = mix(INK.moss, INK.mudDark, .45);
+  for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
+    const tone = broken ? rot : (i % 2 ? heart : sap), crack = !broken && (j * 7 + seed * 5) % 13 === 0 && i > 1 ? .45 : 1, m = (1 + .14 * noise3(i * 2.3 + seed, j * 1.7)) * crack * (i === rings - 1 ? .72 : 1);
+    for (const [a, b] of [[i, j], [i, j + 1], [i + 1, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) push(at(a, b, rings), tone, m);
+  }
+  // Bark: in ribs, wider toward the water, a skirt of moss, and roots that run out under it.
+  const down = 5, wall = (i: number, j: number): number[] => { const a = j / sides * Math.PI * 2, t = i / down, root = Math.max(0, Math.sin(a * 5 + seed * 1.3)) ** 2, top = face(a, 1), k = r * lobe(a) * (1 + .03 * (j % 2 ? 1 : -1) * Math.min(1, t * 3) + .1 * t * t + .34 * root * t ** 2.4); return [Math.cos(a) * k, top + (-high - top) * t, Math.sin(a) * k]; };
+  for (let i = 0; i < down; i++) for (let j = 0; j < sides; j++) {
+    const t = i / down, green = clamp(.8 * smooth((t - .3) / .5) + .5 * noise3(j * .8 + seed, i), 0, 1), k = bark.clone().lerp(moss, green * .7), m = (j % 2 ? .78 : 1.12) * (1 - .3 * t);
+    for (const [a, b] of [[i, j], [i, j + 1], [i + 1, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) push(wall(a, b), k, m);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); g.computeVertexNormals();
+  if (!broken) return g;
+  // (splinters that still stand round the rim)
+  const kit = new Kit(dice); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + dice.range(-.2, .2), q = r * dice.range(.72, .98); kit.block(dice.range(.12, .3), dice.range(.25, .6), dice.range(.05, .1), .02, i % 2 ? heart : bark, { x: Math.cos(a) * q, y: -.55, z: Math.sin(a) * q, ry: -a + Math.PI / 2, rx: dice.range(-.3, .3), rz: dice.range(-.35, .35) }); }
+  return join([g, kit.build()]);
+}
+
+const PALLET_HIGH = .3;
+function pallet(w: number, l: number, seed: number): THREE.BufferGeometry {
+  const dice = new Dice(seed * 2857 + 41), kit = new Kit(dice), n = 6, deep = l / n;
+  for (const x of [-.42, 0, .42]) kit.box(.16, .17, l * .97, INK.timberDark, { x: x * w, y: .13 }, .1);
+  for (const z of [-.42, .42]) kit.box(w * .98, .045, .2, INK.timberDark, { y: .025, z: z * l }, .1);
+  for (let i = 0; i < n; i++) {
+    const tone = dice.next(), long = w * dice.range(.97, 1), z = -l / 2 + deep * (i + .5);
+    kit.add(plank(long, .075, deep * .66, seed + i * 7), mix(INK.timber, tone < .35 ? INK.timberDark : INK.timberPale, tone < .35 ? .5 : tone * .5, .82), { x: dice.range(-.02, .02), y: PALLET_HIGH - .045 + dice.range(-.006, .006), z, ry: dice.range(-.012, .012) }, .08, (p, k) => { k.multiplyScalar(1 + .16 * noise3(p.x * 1.3 + i * 5, p.z * 9, seed)); });
+    for (const x of [-.42, 0, .42]) for (const s of [-.14, .14]) kit.tube(.02, .02, .016, 5, INK.ironDark, { x: x * w, y: PALLET_HIGH, z: z + s * deep });
+  }
+  return kit.build();
+}
+
+const MAKE: Record<ChargeCover, (w: number, l: number, seed: number, broken?: boolean) => THREE.BufferGeometry> = { hatch, tray, iron, leaves, slab, stump, pallet };
 /** A cover for a bed of `w` by `l` metres, its middle at the origin. Three of each kind and size are enough to look like many. */
 export function coverGeometry(kind: ChargeCover, w: number, l: number, variant: number, broken = false): THREE.BufferGeometry { const g = MAKE[kind](w, l, variant + 1, broken); g.computeBoundingSphere(); return g; }
 
+const SIZE: Partial<Record<ChargeCover, [number, number, number]>> = { slab: [2.1, .15, 2], stump: [2.7, .95, 2.7], pallet: [2.7, PALLET_HIGH, 2.7] };
 /** For looking at them by themselves (and for the editor's list there is no need: they come with the charges). */
-export const GROVE_COVERS: Record<string, GroveModelSpec> = Object.fromEntries((Object.keys(MAKE) as ChargeCover[]).map(kind => [kind, { label: `Cover: ${kind}`, variants: 3, size: kind === 'slab' ? [2.1, .15, 2] : [3.34, .2, 3.84], castShadow: false, build: v => ({ geometry: coverGeometry(kind, kind === 'slab' ? 2.1 : 3.34, kind === 'slab' ? 2 : 3.84, v % 3) }) } satisfies GroveModelSpec]));
+export const GROVE_COVERS: Record<string, GroveModelSpec> = Object.fromEntries((Object.keys(MAKE) as ChargeCover[]).map(kind => [kind, { label: `Cover: ${kind}`, variants: 3, size: SIZE[kind] ?? [3.34, .2, 3.84], castShadow: false, build: v => ({ geometry: coverGeometry(kind, (SIZE[kind] ?? [3.34])[0], (SIZE[kind] ?? [0, 0, 3.84])[2], v % 3) }) } satisfies GroveModelSpec]));

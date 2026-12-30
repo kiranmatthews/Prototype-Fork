@@ -14,6 +14,9 @@ export interface BoltData {
   every?: number;
   /** Seconds by which that beat starts later. */
   phase?: number;
+  /** With a beat: only while the rider is within so many metres of it (default BEAT_REACH). For a storm that goes with him along
+   * a long course, and for a beat that belongs to one place of it. */
+  reach?: number;
   /** Metres up to the cloud it comes from (default 130), and how far aside of the place that is, along X and Z. */
   high?: number;
   lean?: [number, number];
@@ -40,13 +43,13 @@ export interface BoltData {
 
 const finite = (value: unknown, low: number, high: number): boolean =>
   typeof value === 'number' && Number.isFinite(value) && value >= low && value <= high;
-const KEYS = ['every', 'phase', 'high', 'lean', 'flash', 'seconds', 'shows', 'mark', 'warn', 'wire', 'thunder', 'still'];
+const KEYS = ['every', 'phase', 'reach', 'high', 'lean', 'flash', 'seconds', 'shows', 'mark', 'warn', 'wire', 'thunder', 'still'];
 export const validFlashName = (value: unknown): value is string => typeof value === 'string' && /^[\w -]{1,40}$/.test(value);
 /** `cue`: what sets it off. A bolt has either that or a beat. */
 export function validBolt(value: unknown, cue: SetPieceCue | undefined): value is BoltData {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !KEYS.includes(key))) return false;
   const bolt = value as BoltData;
-  return (cue !== undefined) === (bolt.every === undefined) && (bolt.still === undefined || bolt.still === true && cue?.by === 'runner' && (cue.delay ?? 0) > 0) && (bolt.every !== undefined || bolt.phase === undefined) && (bolt.mark !== undefined || bolt.warn === undefined && bolt.wire === undefined) &&
+  return (cue !== undefined) === (bolt.every === undefined) && (bolt.still === undefined || bolt.still === true && cue?.by === 'runner' && (cue.delay ?? 0) > 0) && (bolt.every !== undefined || bolt.phase === undefined && bolt.reach === undefined) && (bolt.reach === undefined || finite(bolt.reach, 10, 600)) && (bolt.mark !== undefined || bolt.warn === undefined && bolt.wire === undefined) &&
     (bolt.wire === undefined || Array.isArray(bolt.wire) && bolt.wire.length >= 2 && bolt.wire.length <= 64 && bolt.wire.every(p => Array.isArray(p) && p.length === 3 && p.every(n => finite(n, -10000, 10000)))) &&
     (bolt.every === undefined || finite(bolt.every, 1.5, 60)) && (bolt.phase === undefined || finite(bolt.phase, 0, 60)) &&
     (bolt.high === undefined || finite(bolt.high, 10, 600)) &&
@@ -145,7 +148,7 @@ export class Storm {
         const beat = (clock - (data.phase ?? 0)) / data.every, left = (Math.ceil(beat) - beat) * data.every, warn = data.warn ?? 1;
         bolt.heat = beat < -1 ? 0 : THREE.MathUtils.clamp(1 - left / Math.max(.01, warn), 0, 1);
         const whole = Math.floor(beat), next = whole !== bolt.beat; bolt.beat = whole;
-        if (next && whole >= 0 && bolt.at.distanceTo(runner) <= BEAT_REACH) { this.strike(bolt, runner); continue; }
+        if (next && whole >= 0 && bolt.at.distanceTo(runner) <= (data.reach ?? BEAT_REACH)) { this.strike(bolt, runner); continue; }
       } else if (bolt.phase === 'ready' || bolt.phase === 'waiting') {
         if (bolt.mark && data.warn === undefined) bolt.heat = THREE.MathUtils.clamp(1.25 - bolt.at.distanceTo(runner) / 60, 0, 1);
         const set = bolt.phase === 'ready' && (cue!.by === 'runner' ? bolt.trigger.touches(runner, .5) : rolling.some(ball => bolt.trigger.touches(ball.position, ball.radius)));

@@ -1,8 +1,8 @@
 import type { CustomComponent } from '../../level';
 import type { MinefieldData } from '../../minefields';
 import { GROVE_PAINTED } from '../../nightmareGrove/ground';
-import { bendAt, FIELDS, SUMMIT } from './fields';
-import { after, campAt, DESCENT, edgeAt, END, floorAt, FOOT, halfAt, LAND_END, landAt, lieOf, LOST, noise, PADDIES, PLACE, placeAt } from './land';
+import { bendAt, DESCENT, FIELDS, FOOT, SUMMIT } from './fields';
+import { after, campAt, edgeAt, floorAt, halfAt, landAt, lieOf, LOST, noise, PADDIES, PLACE, placeAt } from './land';
 
 // WHAT STANDS ALONG THE ROAD. It once went to a town. The jungle closes over it from the first metre to the bridge; what sticks out
 // of the jungle belongs to the road: its last houses, its poles and wires, the stones that count down to something, what stopped on it
@@ -18,7 +18,7 @@ export interface Dressing {
   add(c: CustomComponent): unknown;
   set(dkind: string, x: number, s: number, more?: Extra): void;
   stop(x: number, s: number, w: number, d: number, h?: number, yaw?: number, grp?: number): unknown;
-  fire(kind: 'torch' | 'short' | 'drum' | 'camp' | 'pot', x: number, s: number, w?: number): void;
+  fire(kind: 'torch' | 'short' | 'drum' | 'camp', x: number, s: number, w?: number): void;
   roll(a?: number, b?: number): number;
   components: CustomComponent[]; extra: MinefieldData[]; groups: { wood: number; camp: number; end: number };
 }
@@ -119,7 +119,7 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   for (const [x, s, vr] of [[-8.7, 627.4, 0], [8, 624, 1], [8.1, 650.2, 0]]) put('grovestall', x, T + s, 1.7, { vr, y: r2(ground + .16), yaw: toLane(x), ...camp }); set('grovetube', 11.45, T + 651.6, { vr: 0, y: r2(ground + 3), yaw: -90, ...camp }); set('grovetube', -11.2, T + 655.4, { vr: 1, y: r2(ground + 3), yaw: 90, ...camp });
   for (let s = T + 672; s < SUMMIT - 2; s += 4) for (const side of [-1, 1]) set('groverail', side * 6.05, s, { y: r2(floorAt(s) - .02), yaw: 90, ...camp });
 
-  // ------------------------------------------------------------------------------------------------ the bridge, the far bank, the landing ground
+  // ------------------------------------------------------------------------------------------------ the bridge and the far bank
   const deck = floorAt(SUMMIT + 13), end = { grp: G.end };
   for (const side of [-1, 1]) { set('grovetruss', side * 9.1, SUMMIT + 13, { y: r2(deck - .1), yaw: 90, ...end }); for (const s of [SUMMIT - 1.5, SUMMIT + 27]) set('grovepier', side * 8, s, { y: r2(deck - .3), ...end }); }
   set('grovelantern', -7.6, SUMMIT + 9, { vr: 0, y: deck, ...end }); set('grovelantern', 7.7, SUMMIT + 17.4, { vr: 0, y: deck, yaw: 180, ...end }); put('grovemoped', 7, SUMMIT + 22, 1, { vr: 1, y: deck, yaw: 200, ...end }); stop(7, SUMMIT + 22, 1, 2, 1.2);
@@ -128,10 +128,6 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   // The same swamp below the embankment, and here and there a lamp on a cane, far out, where nobody can have any business.
   for (let s = DESCENT + 24; s < FOOT - 8; s += 1.8) for (const side of [-1, 1]) for (let row = 0; row < 4; row++) { const x = side * (edgeAt(side, s) + 2.6 + (floorAt(s) - PADDIES) / .62 + row * 1.9 + roll(-.8, .8)); if (Math.abs(x) < 27) marsh(x, s + roll(-.6, .6), PADDIES - .08, end); }
   for (const [x, s] of [[-21, DESCENT + 36], [20.5, DESCENT + 48], [-19.5, DESCENT + 66], [20, DESCENT + 80], [-19, DESCENT + 92]]) { set('grovelantern', x, s, { vr: 2, y: PADDIES - .1, yaw: any(), ...end }); set('groveshine', x * .82, s + 3, { y: PADDIES + 3.4, w: 2.6, rise: 13, color: '#c9b48c', ...end }); }
-  put('grovejeep', -10.4, END - 22, 2.4, { y: r2(landAt(-10, END - 22)), yaw: 62, ...end }); stop(-10.4, END - 22, 2.2, 4, 2, -28); for (const [x, s, vr] of [[10.6, END - 15, 3], [-11.2, END - 12, 1], [11.4, END - 9, 0]]) { set('grovedrum', x, s, { vr, yaw: any(), ...end }); stop(x, s, 1.4, 1, 1.2); } set('groveammo', -11, END - 7.4, { vr: 3, yaw: 40, ...end });
-  for (let s = END - 25; s < END + 26; s += 1.22) for (const x of [-6.2, -3.1, 0, 3.1, 6.2]) if (roll() < .94) set('groveplanking', x + roll(-.05, .05), s, { vr: pick(2), y: .015, yaw: Math.round(roll(-1, 1)), ...end });
-  for (const side of [-1, 1]) for (const s of [END - 26, END - 14, END - 2, END + 11]) fire('pot', side * 12.2, s);
-  for (const [x, s] of [[-7, END - 18], [7, END - 18], [0, END - 28.5], [0, END - 33]]) set('grovemarker', x, s, { y: .02, ...end });
 
   // ------------------------------------------------------------------------------------------------ and it is full of it
   // Half-buried bundles all along both banks, out of his reach, from the first field to the foot of the hill, each near enough to
@@ -149,8 +145,8 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   for (let s = 68, i = 0; s < SUMMIT - 6; s += roll(5, 8.4), i++) { const place = placeAt(s); if (place !== 'pagoda' && place !== 'street' && place !== 'ramp') bury(i % 2 ? 1 : -1, s, roll(2.4, 3.2), roll(.38, .64), i % 5 === 3); }
   bury(1, PLACE.yard[0] + 1.5, 2.6, .55); bury(-1, PLACE.yard[0] + 2, 2.6, .5); // (and as soon as he has left the hall, on both hands)
   // Close beside the way down, all along it: these do not go off.
-  for (let s = DESCENT + 24, i = 0; s < END - 26; s += 8.6, i++) { const x = (i % 2 ? 1 : -1) * (halfAt(s) + 1.7); charges.push({ p: [r2(x), r2(landAt(x, s) + .07), r2(-s)], show: r2(.56 + .1 * (i % 3)), tilt: lieOf(x, s), ...(i % 5 === 3 ? { kind: 'nitro' as const } : {}) }); }
-  extra.push({ id: 25, p: [0, 0, r2(-(70 + END) / 2)], s: [36, 500], charges, fuse: 1, ripple: .25, blast: 1.6, shove: 0 });
+  for (let s = DESCENT + 24, i = 0; s < FOOT - 2; s += 8.6, i++) { const x = (i % 2 ? 1 : -1) * (halfAt(s) + 1.7); charges.push({ p: [r2(x), r2(landAt(x, s) + .07), r2(-s)], show: r2(.56 + .1 * (i % 3)), tilt: lieOf(x, s), ...(i % 5 === 3 ? { kind: 'nitro' as const } : {}) }); }
+  extra.push({ id: 25, p: [0, 0, r2(-(70 + FOOT) / 2)], s: [36, 500], charges, fuse: 1, ripple: .25, blast: 1.6, shove: 0 });
 
   // ------------------------------------------------------------------------------------------------ what grows
   const plant = (dkind: string, of: number, side: number, s: number, out: number, r: number, high: number, more: Extra = {}, sunk = .15): void => {
@@ -173,8 +169,8 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
     // Limbs that hang into the upper corners of the picture.
     for (let s = -8; s < PLACE.dyke[1]; s += roll(8, 12)) { const x = side * roll(8.4, 9.4); if (free(x, s, 4) && !open(side, s)) set('grovecorner', x, s, { vr: pick(2), y: r2(floorAt(s) + roll(6.6, 7.8)), yaw: side < 0 ? Math.round(roll(-20, 20)) : Math.round(180 + roll(-20, 20)) }); }
     for (let s = -20; s < PLACE.yard[1]; s += roll(6, 11)) { const x = side * roll(7.6, 11); if (placeAt(s) !== 'plantation' && free(x, s, 3) && !open(side, s)) set('groveliana', x, s, { vr: pick(3), y: r2(floorAt(s) + roll(8.6, 9.6)), yaw: toHim(side, Math.round(roll(-30, 30))) }); }
-    for (let s = -28; s < LAND_END; s += roll(6, 9)) {
-      const place = placeAt(s), deep = place === 'plantation' || place === 'street' || place === 'ramp' || place === 'bridge' || place === 'bank' ? 0 : place === 'paddy' || place === 'dyke' ? roll(12.5, 15) : place === 'field' ? roll(9, 12) : place === 'pagoda' && side < 0 ? 19 : roll(7.4, 10);
+    for (let s = -28; s < FOOT; s += roll(6, 9)) {
+      const place = placeAt(s), deep = place === 'plantation' || place === 'street' || place === 'ramp' || place === 'bridge' || place === 'bank' ? 0 : place === 'paddy' || place === 'dyke' ? roll(12.5, 15) : place === 'pagoda' && side < 0 ? 19 : roll(7.4, 10);
       if (deep) { const x = side * (edgeAt(side, s) + deep); if (room(x, s, 2.5)) set('grovewall', x, s, { vr: pick(3), w: r2(roll(.9, 1.15)), y: r2(landAt(x, s) - .4), yaw: toHim(side, Math.round(roll(-22, 14))) }); }
     }
     // Giants, banyans and bamboo along the top of the banks.
@@ -196,7 +192,7 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
       plant('grovebanana', 4, side, s, roll(1.7, 4.4), 1.1, 4.2); if (roll() < .5) plant('grovebanana', 4, side, s + 1.4, roll(4.6, 7.4), 1.4, 4.2);
     }
     for (let s = -20; s < PLACE.dyke[1]; s += roll(1.5, 2.9)) { const place = placeAt(s); if (place === 'paddy' || place === 'dyke' && roll() < .6) continue; plant('grovetaro', 4, side, s, place === 'houses' ? roll(.6, 6) : roll(.7, 3.2), .5, 1.6); if (roll() < .6) plant('grovefern', 4, side, s + .7, roll(.5, 3.6), .4, 1); }
-    for (let s = -20; s < LAND_END; s += roll(1.1, 2.3)) { const place = placeAt(s); if (place === 'street' || place === 'ramp' || place === 'bridge') continue; const kind = roll(); if (kind < .5) plant('grovereed', 4, side, s, place === 'field' ? roll(.6, 8) : place === 'bank' ? roll(3, 12) : place === 'paddy' ? roll(.5, 1.7) : roll(1, 8), .3, 2.2); else if (kind < .8) plant('groveshoot', 4, side, s, roll(.15, 1.6), .2, .4); else plant('grovelitter', 4, side, s, roll(.2, 3), .3, .1); }
+    for (let s = -20; s < FOOT; s += roll(1.1, 2.3)) { const place = placeAt(s); if (place === 'street' || place === 'ramp' || place === 'bridge') continue; const kind = roll(); if (kind < .5) plant('grovereed', 4, side, s, place === 'bank' ? roll(3, 12) : place === 'paddy' ? roll(.5, 1.7) : roll(1, 8), .3, 2.2); else if (kind < .8) plant('groveshoot', 4, side, s, roll(.15, 1.6), .2, .4); else plant('grovelitter', 4, side, s, roll(.2, 3), .3, .1); }
     // The face of the bank: roots, stones, creepers down it and out over the road.
     for (let s = 46; s < PLACE.yard[1]; s += roll(3, 5.6)) { if (placeAt(s) === 'plantation') continue; const kind = roll(); if (kind < .3) { const x = side * (edgeAt(side, s) + 1.1); if (room(x, s, .8) && landAt(x, s) - floorAt(s) > .7) set('grovesnarl', x, s, { vr: pick(4), y: r2(landAt(x, s) - .55), yaw: toLane(side) + Math.round(roll(-12, 12)) }); } else if (kind < .7) plant('groverock', 3, side, s, roll(.9, 3), .9, 1.2, { w: r2(roll(.5, 1)) }, .42); else plant('grovecreeper', 3, side, s, roll(.2, 1.4), .6, .3); }
     for (let s = -16; s < SUMMIT; s += roll(2.2, 4.4)) { if (campAt(s) < .95 || placeAt(s) === 'street') continue; const half = halfAt(s), x = side * roll(Math.min(4.6, half - .8), half - .1), kind = roll(); if (!room(x, s, .6)) continue; if (kind < .4) set('groveshoot', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) - .02) }); else if (kind < .7) set('grovelitter', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) + .01) }); else set('grovecreeper', x, s, { vr: pick(3), yaw: any(), w: .8, y: r2(floorAt(s) - .02) }); }

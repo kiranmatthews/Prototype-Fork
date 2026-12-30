@@ -28,8 +28,8 @@ const LEFT = -30, COLUMNS = 68, LAYERS = 6;
 const lift = (layer: number): number => .35 * layer * layer + 1.05 * layer;
 /** No nearer than this to a flame: a cell is a metre wide. */
 const NEAREST = .9;
-/** Lights that move: the player's own, those over the two sheets of a field, and three flashes. */
-const MOVING = 6, FLASHES = 3;
+/** Lights that move, or go out: the player's own, the one over a sheet, the fire on the lost load, two big lamps over a yard, and three flashes. */
+const MOVING = 8, FLASHES = 3;
 /** Lamps that can be seen again in something wet. */
 const GLINTS = 8;
 
@@ -133,7 +133,7 @@ export class GroveLight {
     const c = _colour.set(colour); this.uniforms.uGroveMovingTint.value[MOVING - FLASHES + slot].set(c.r, c.g, c.b, reach);
   }
   private left(slot: number): number { const { age, long, power } = this.flashes[slot]; return age >= long ? 0 : power * (1 - age / long) ** 2; }
-  /** One of the lights that move: 0 is the player's, 1 and 2 are those over the sheets. */
+  /** One of the lights that move: 0 is the player's, 1 hangs over the sheet he reads, 2 burns on the lost load, 3 and 4 are the big lamps. */
   moving(slot: number, at: THREE.Vector3, power: number, colour: THREE.ColorRepresentation, reach: number): void {
     this.uniforms.uGroveMoving.value[slot].set(at.x, at.y, at.z, power); const c = _colour.set(colour); this.uniforms.uGroveMovingTint.value[slot].set(c.r, c.g, c.b, reach);
   }

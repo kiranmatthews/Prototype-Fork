@@ -1027,7 +1027,9 @@ export interface CustomComponent {
     | "wumpa"
     | "crystal"; // one per ordinary level; crystalTrials permits independent goals
   gemColour?: ColouredGemColour; // colouredgem only; distinct from box/combo rewards
-  minefieldTrap?: number; // rail: detonate this pressure field on contact. A piece of Nightmare Grove's scenery: it stands until every charge of this field has gone off
+  minefieldTrap?: number; // rail: wired to this field. A pressure field goes up as a whole at a touch; of a field with charges those beside the rail click when he gets on it. A piece of Nightmare Grove's scenery: it stands until every charge of this field has gone off
+  drive?: number; // rail: the pace (m/s) it draws a slower grind up to, 0..30
+  settle?: number; // rail: how hard (m/s²) it lets a faster grind fall back to `drive`, 0..60. With both, everybody rides it at one pace
   checkpointTrip?: boolean; // tumblezone: mandatory forward board-ejecting threshold
   openFloor?: boolean; // roofedtemple: retain authored floor; hollowcavebore: physical floor break
   cameraEaseSteps?: boolean; // presentation view: when hands close on a rope or a bar and set him over in one step, the picture follows within a quarter of a second
@@ -3151,7 +3153,7 @@ const LEVEL_DATA_KEYS = new Set([
 const COMPONENT_DATA_KEYS = new Set([
   "tide", "drift", "crawlUnder", "laneTurn",
   "orbit", "spin", "bounce", "legacyBounce",
-  "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
+  "minefieldTrap", "drive", "settle", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
   "lit", "fire", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
@@ -3427,7 +3429,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     return null;
   const numericKeys: (keyof CustomComponent)[] = [
     "spin", "bounce", "legacyBounce",
-    "minefieldTrap", "loopRadius", "loopOffset",
+    "minefieldTrap", "drive", "settle", "loopRadius", "loopOffset",
     "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range", "wake", "windup", "recovery",
     "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "amp", "seed", "n", "vr", "tn", "spacing", "wobble",
     "baySpacing", "supportDepth", "exitYaw", "coverage", "radius",
@@ -3859,7 +3861,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       driftPools.add(component.drift.pool);
     }
     if (component.dkind === 'groveshine' && !((component.rise ?? 14) >= 1 && (component.rise ?? 14) <= 60 && (component.w ?? 3) > 0 && (component.w ?? 3) <= 60)) return null; // (a light that reached for ever would thin out all others)
-    if(component.minefieldTrap!==undefined&&(component.t!=='rail'&&!(component.t==='decor'&&isGroveKind(component.dkind))||!source.minefields?.some(f=>f.id===component.minefieldTrap&&(component.t==='rail')===(f.charges===undefined))))return null;
+    if(component.minefieldTrap!==undefined&&(component.t!=='rail'&&!(component.t==='decor'&&isGroveKind(component.dkind))||!source.minefields?.some(f=>f.id===component.minefieldTrap&&(component.t==='rail'||f.charges!==undefined))))return null;
+    if((component.drive!==undefined||component.settle!==undefined)&&(component.t!=='rail'||(component.drive??0)<0||(component.drive??0)>30||(component.settle??0)<0||(component.settle??0)>60))return null;
     if(component.checkpointTrip!==undefined&&component.t!=='tumblezone')return null;
     if(component.openFloor!==undefined&&(component.t!=='decor'||!['roofedtemple','hollowcavebore'].includes(component.dkind??'')))return null;
     if(component.t==='decor'&&component.dkind==='hollowcavebore'&&component.pts!==undefined){
@@ -9666,6 +9669,8 @@ export class Level {
             this.rails[this.rails.length-1].coping = c.coping === true;
             this.rails[this.rails.length-1].trip = c.trip === true;
             if (c.wobble !== undefined) this.rails[this.rails.length-1].wobble = c.wobble;
+            if (c.drive !== undefined) this.rails[this.rails.length-1].drive = c.drive;
+            if (c.settle !== undefined) this.rails[this.rails.length-1].settle = c.settle;
             this.rails[this.rails.length-1].object.userData.sourceName = c.nm;
             if(c.dkind === "citydeck" || c.dkind === "cityutilitypole"){const rail=this.rails[this.rails.length-1];rail.object.traverse(o=>{const mesh=o as THREE.Mesh;if(mesh.isMesh){mesh.geometry.dispose();}});rail.object.clear();rail.object.userData.cityRail=true;rail.object.add(cityRailVisual(rail.points,c.dkind === "cityutilitypole"));}
             if (c.dkind === "nightrockridge") {

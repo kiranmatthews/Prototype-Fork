@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { glowTexture } from '../boss/gorgonKit';
-import type { BuriedCharges, Charge } from '../buriedCharges';
+import { BuriedCharges, type Charge } from '../buriedCharges';
 import { bundleGeometry, fuseEnd, heapGeometry, TALL, tipsGeometry } from './bundle';
 import { coverGeometry } from './covers';
 import type { GroveLight } from './lamplight';
@@ -17,6 +17,7 @@ import { INK, Dice, clamp, fbm, groveMaterial, noise3, smooth } from './model';
 //   a cover that lies a hand lower       right, and he has trodden on it
 //   a cover that is burnt black          the one he set off last time
 //   a black crater                       spent, safe
+//   a stump split down to the water      it was rotten: it broke under him, now or the last time
 //
 // None of it is a mark: no square of colour, no cross, no flag, no light over right ground. What tells him the way is the
 // paper beside the lane, and there too he gets help when he has failed twice (kit.ts).
@@ -130,7 +131,7 @@ interface Drawn {
   charge: Charge;
   /** What lies there, and what of it moves when it is lit. */
   live: Slot[]; loose: Slot[];
-  spill?: Slot; cracks?: Slot; halo?: Slot; haze: Slot[]; crater?: Slot;
+  spill?: Slot; cracks?: Slot; halo?: Slot; haze: Slot[]; crater?: Slot; stub?: Slot;
   tip: THREE.Vector3; wide: number; long: number;
   state: string;
 }
@@ -183,15 +184,18 @@ export class ChargeArt {
       const live = (slot: Slot): void => { own.live.push(slot); }, loose = (slot: Slot): void => { own.live.push(slot); own.loose.push(slot); };
       // What lies over it.
       if (data.cover) {
-        const v = charge.index * 7 % 3, broken = show > 0, square = data.cover === 'slab' || data.cover === 'hatch';
-        ask(`cover ${data.cover} ${wide} ${long} ${v} ${broken}`, () => coverGeometry(data.cover!, wide, long, v, broken), this.lit, false, at(0, square ? (dice.next() < .5 ? Math.PI : 0) + dice.range(-.012, .012) : data.cover === 'iron' ? dice.range(-.05, .05) : dice.next() * 6.28 * (data.cover === 'tray' ? 1 : 0) + dice.range(-.1, .1)), loose);
+        const v = charge.index * 7 % 3, broken = show > 0 && !nitro, square = data.cover === 'slab' || data.cover === 'hatch' || data.cover === 'pallet';
+        const lies = at(0, square ? (dice.next() < .5 ? Math.PI : 0) + dice.range(-.012, .012) : data.cover === 'iron' ? dice.range(-.05, .05) : dice.next() * 6.28 * (data.cover === 'tray' || data.cover === 'stump' ? 1 : 0) + dice.range(-.1, .1)).clone();
+        ask(`cover ${data.cover} ${wide} ${long} ${v} ${broken}`, () => coverGeometry(data.cover!, wide, long, v, broken), this.lit, false, lies, loose);
+        if (charge.rotten) ask(`cover ${data.cover} ${wide} ${long} ${v} true`, () => coverGeometry(data.cover!, wide, long, v, true), this.lit, false, lies, slot => { own.stub = slot; });
       } else if (data.plate && !nitro) { if (!data.bare) ask(`bed${charge.index % 3}`, () => bedGeometry(3 + charge.index % 3 * 7), this.lit, false, at(0, dice.next() < .5 ? 0 : Math.PI, data.plate![0], 1, data.plate![1]), live); }
       else ask(`heap${charge.index % 3}${show >= .3 ? 'a' : 'b'}`, () => heapGeometry(5 + charge.index % 3 * 11, show >= .3 ? .2 : .34), this.lit, false, at(0, dice.next() * 6.28), live);
       // What shows of the bundle itself.
       if (!dud && show >= .3) ask(kind, () => bundleGeometry(nitro), this.lit, true, at(-(1 - show) * TALL, dice.next() * 6.28, 1, 1, 1, dice.range(-.13, .13), dice.range(-.13, .13)), loose);
       else if (!dud && show > 0) ask(`${kind} tips`, () => tipsGeometry(nitro), this.lit, true, at(earth ? .16 : data.cover ? .04 : .02, dice.next() * 6.28, 1, clamp(show / .2, .75, 1.3), 1), loose);
       else if (!dud && earth && !nitro) ask('tnt end', fuseEnd, this.lit, false, at(.27, dice.next() * 6.28), loose);
-      if (nitro) {
+      // (one that a lamp may drown shines out from under its cover on all sides, and not up through it: in the dark that is a line of light round it)
+      if (nitro && !data.veil) {
         ask('cracks', cracksGeometry, this.glow, false, at(.03, dice.next() * 6.28, 1.15, 1, 1.15), slot => { own.cracks = slot; });
         ask('halo', () => new THREE.PlaneGeometry(2, 2), this.halo, false, at(Math.max(.3, show * TALL * .8), 0, .95, .95, .95), slot => { own.halo = slot; });
       }
@@ -227,17 +231,19 @@ export class ChargeArt {
   view(camera?: THREE.Camera, reach = Infinity): void {
     const time = this.clock.value;
     for (const own of this.drawn) {
-      const { charge } = own, { state } = charge, key = `${state}${charge.found ? 'f' : ''}`, burnt = charge.found && state === 'set';
+      const { charge } = own, { state, data } = charge, key = `${state}${charge.found ? 'f' : ''}`, burnt = charge.found && state === 'set' && !charge.rotten;
       if (key !== own.state) {
         own.state = key;
-        const there = state !== 'spent' || charge.dud, sunk = charge.dud && state === 'spent';
-        // (right ground gives by a hand under his foot and stays down; what killed him last time lies burnt and askew)
+        const split = charge.rotten && (state === 'spent' || charge.found), there = !split && (state !== 'spent' || charge.dud), sunk = charge.dud && state === 'spent' && data.cover !== 'stump' && data.cover !== 'pallet';
+        // (right ground gives by a hand under his foot and stays down, if it is not something he stands on; what killed him last time
+        // lies burnt and askew)
+        this.set(own.stub, split);
         for (const slot of own.live) {
           this.set(slot, there, sunk ? _m.copy(slot.place).setPosition(slot.place.elements[12], slot.place.elements[13] - .05, slot.place.elements[14]) : burnt && own.loose.includes(slot) ? _m.makeRotationY(.09).multiply(_g.makeRotationZ(.045)).multiply(_g.copy(slot.place).setPosition(0, 0, 0)).setPosition(slot.place.elements[12], slot.place.elements[13] + .02, slot.place.elements[14]) : undefined);
           this.tint(slot, burnt ? _c.setRGB(.17, .15, .14) : _c.setRGB(1, 1, 1));
         }
         this.set(own.crater, state === 'spent' && !charge.dud);
-        this.set(own.spill, state === 'lit'); this.set(own.cracks, state === 'lit' || charge.nitro && state === 'set'); this.set(own.halo, state === 'lit' || charge.nitro && state === 'set');
+        this.set(own.spill, state === 'lit' || data.veil !== undefined && state === 'set'); this.set(own.cracks, state === 'lit' || charge.nitro && state === 'set'); this.set(own.halo, state === 'lit' || charge.nitro && state === 'set');
         for (const [i, slot] of own.haze.entries()) this.set(slot, state === 'lit' || burnt && i === 0);
       }
       const { x, y, z } = own.tip;
@@ -261,6 +267,7 @@ export class ChargeArt {
       } else if (charge.nitro && state === 'set') {
         // No fire breathes as slowly as this.
         const breath = .5 + .5 * Math.sin(time * 2.5 + charge.index * .7);
+        if (data.veil) this.tint(own.spill, _c.copy(GREEN).multiplyScalar(BuriedCharges.seen(charge) * (.62 + .22 * breath)));
         this.tint(own.halo, _c.copy(GREEN).multiplyScalar(.2 + .16 * breath)); this.tint(own.cracks, _c.copy(GREEN).multiplyScalar(burnt ? .1 : .3 + .3 * breath));
       } else if (burnt && own.haze[0]) {
         const rise = (time * .32 + charge.index * .3) % 1, size = .12 + .3 * rise;

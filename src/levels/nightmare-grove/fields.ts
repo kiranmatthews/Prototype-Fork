@@ -28,7 +28,9 @@ function broad(x: number, w: number): [number, number] {
   return [(left + right) / 2, round(right - left)];
 }
 
-export type Glyph = 'weave' | 'rows' | 'light' | 'covers' | 'map' | 'rafts' | 'run' | 'list' | 'cord' | 'dash';
+export type Glyph = 'weave' | 'rows' | 'light' | 'covers' | 'map' | 'rafts' | 'run' | 'list' | 'cord' | 'dash'
+  // the second half
+  | 'rails' | 'stones' | 'torn' | 'red' | 'dark' | 'line' | 'lids' | 'doors' | 'leap';
 export interface GroveField {
   id: number; name: string; glyph: Glyph;
   /** Where the hall begins, where the mined ground begins and ends, where its bank ends; and the height of its floor. */
@@ -36,6 +38,8 @@ export interface GroveField {
   data: MinefieldData;
   /** What the clue shows, in the field's own metres: across -LANE/2..LANE/2, along 0..(to - from). */
   plan: Plan;
+  /** The road runs on through it: no logs across, no bank after it. */
+  open?: true;
 }
 export interface Plan {
   beds?: { x: number; v: number; right: boolean; cover: ChargeCover; show?: number }[];
@@ -46,6 +50,15 @@ export interface Plan {
   way?: { x: number; v: number; w: number; h: number }[];
   rafts?: { x: number; from: number; to: number }[];
   crates?: { x: number; v: number; right: boolean }[];
+  /** Pipes on posts: straight ones beside each other, or lines that wind with the road, `side` metres from its middle. */
+  rails?: { x: number; from: number; to: number; right: boolean }[];
+  lines?: { side: number; from: number; to: number }[];
+  /** What falls across the green and carries him over the rest of it: from its tip to its foot. */
+  trunk?: { side: number; from: number; to: number };
+  /** Tree stumps in the green: `r` the radius of what one can stand on. */
+  stones?: { x: number; v: number; r: number; right: boolean }[];
+  /** Walls right across the road, each with a door to every lane: `right` is the lane whose door may be ridden through. */
+  walls?: { v: number; right: number }[];
 }
 export type Landmark = 'jar' | 'roller' | 'tree' | 'lamp';
 
@@ -71,9 +84,11 @@ export function through(knots: readonly Knot[], at: number): number {
 }
 /** How far to the right of where he started the middle of each hall lies. (Steeper than two metres to the side on three along the lens,
  * eight metres behind him, would leave the road and stand in the leaves.) */
-const MIDDLE = [12, -2, -15, -29, -15, -2, 11, 0, 0, 0] as const;
+const MIDDLE = [12, -2, -15, -29, -15, -2, 11, 0, 0, 0, 12, -1.5, -15, -1.5, 12, -1.5, 11, -2, -5] as const;
 /** A field that is only run through may wind as well: [metres from its first mine, metres aside of where it began]. */
-const WIND: Readonly<Record<number, readonly Knot[]>> = {};
+const WIND: Readonly<Record<number, readonly Knot[]>> = { 7: [[0, 0], [18, -4.5], [44, 4], [63, 0]], 16: [[0, 0], [2, 0], [18, 5], [39, -4.5], [49, -4.5], [58, -1]],
+  18: [[6, 0], [29, -5], [44, -5], [70, 1], [84, 1], [104, -3]] };
+export const windOf = (id: number): readonly Knot[] => WIND[id] ?? [[0, 0]];
 const ends = (id: number): number => { const knots = WIND[id]; return knots ? knots[knots.length - 1][1] : 0; };
 /** From a hall to the next one the road turns as soon as he is off the bank, and lies straight again a few steps before the checkpoint. */
 const STRAIGHT_BEFORE = 6, STRAIGHT_AFTER = 1;
@@ -81,16 +96,21 @@ const STRAIGHT_BEFORE = 6, STRAIGHT_AFTER = 1;
 export const FIELDS: GroveField[] = [];
 /** `camp`: metres from the top of the last bank to the hall. (27 at least, or the lifted views reach into one another; and ten more
  * where the road has fourteen metres to turn aside on the way.) */
+interface Lie {
+  /** The earth is too soft for wheels from so many metres before the hall on; `false`: it is firm, and he may ride. Absent: soft all the way from the field before. */
+  soft?: number | false;
+  open?: true;
+}
 function field(name: string, glyph: Glyph, camp: number, long: number, floor: number,
-  make: (at: (x: number, v: number) => [number, number, number]) => { charges: ChargeData[]; rules?: Omit<MinefieldData, 'id' | 'p' | 's' | 'charges'>; plan: Plan }): GroveField {
-  const id = FIELDS.length + 1, last = FIELDS[id - 2]?.top ?? 0, hall = last + camp, from = hall + APRON, to = from + long, top = to + STRIP + BANK, middle = MIDDLE[id - 1], wind = WIND[id] ?? [[0, 0]];
+  make: (at: (x: number, v: number) => [number, number, number]) => { charges: ChargeData[]; rules?: Omit<MinefieldData, 'id' | 'p' | 's' | 'charges'>; plan: Plan }, { soft, open }: Lie = {}): GroveField {
+  const id = FIELDS.length + 1, last = FIELDS[id - 2]?.top ?? 0, hall = last + camp, from = hall + (open ? 0 : APRON), to = from + long, top = to + (open ? 0 : STRIP + BANK), middle = MIDDLE[id - 1], wind = WIND[id] ?? [[0, 0]];
   const { charges, rules, plan } = make((x, v) => [round(x + middle + through(wind, v)), floor, round(-(from + v))]);
   // The earth is too soft for wheels, in the camps as well, or he would fly over it all on his board. (After the last bank it
   // is firm, and the way down is his.)
   // (the ground a field answers for begins at the end of the one before it, and is as wide as the road wanders on the way)
-  const begin = id === 1 ? -24 : last, across = [id === 1 ? 0 : MIDDLE[id - 2] + ends(id - 1), ...wind.map(([, x]) => middle + x)], left = Math.min(...across), right = Math.max(...across);
-  const one: GroveField = { id, name, glyph, hall, from, to, top, floor, plan,
-    data: { id, p: [round((left + right) / 2), floor, round(-(begin + top) / 2)], s: [round(24 + right - left), round(top - begin)], charges, soft: true, ...rules } };
+  const whole = soft === undefined, begin = id === 1 ? -24 : whole ? last : hall - (soft || 0), across = [id === 1 ? 0 : whole ? MIDDLE[id - 2] + ends(id - 1) : middle, ...wind.map(([, x]) => middle + x)], left = Math.min(...across), right = Math.max(...across);
+  const one: GroveField = { id, name, glyph, hall, from, to, top, floor, plan, ...(open ? { open } : {}),
+    data: { id, p: [round((left + right) / 2), floor, round(-(begin + top) / 2)], s: [round(24 + right - left), round(top - begin)], charges, ...(soft === false ? {} : { soft: true as const }), ...rules } };
   FIELDS.push(one);
   return one;
 }
@@ -223,15 +243,148 @@ field('Which cord', 'cord', 5, 19, 8 * CLIMB, at => ({
   rules: { ripple: .05, blast: 2, shove: 0 }, plan: { crates: CORD_CRATES } }));
 field('Last dash', 'dash', 5, 31.5, 9 * CLIMB, at => ({ ...run(at, 31.5, [...posts(1, 12, 0), ...posts(-1, 22.5, 0)]), rules: RUNNING }));
 
+// ---- THE BRIDGE and THE WAY DOWN: from up there the earth is firm, and the road is his to ride.
+export const SUMMIT = FIELDS[9].top, SUMMIT_FLOOR = 10 * CLIMB, DESCENT = SUMMIT + 26, FOOT = DESCENT + 104;
+
+// ============================================================================================ THE SECOND HALF
+// The course as it was first built had ten puzzles, and most of what they asked for was good: a choice of rails, spots to hop to,
+// a line that winds, a page with its half torn off, a red box where one ought to stand, one lane of four at speed, one great jump.
+// What was wrong with them was that the ground looked all alike, that the clue was out of the picture when it was wanted, and
+// that a guess killed. Here they are again without that. Up to here he stepped where the paper told him to; from here on he does
+// it with a verb: grind, hop, work it out, bounce, remember, ride, look, race, fly.
+//
+// And the green comes out of the ground. In the later fields it lies open, from bank to bank, and is what is under him when he
+// falls: it needs no clue, and there is no second try over it. What he can be wrong about still clicks first, or stands in front
+// of him for as long as he likes to look.
+
+// ---- 11. THE RIGHT RAIL: ten pipes on posts, in four banks that overlap, over red earth that is full of TNT. Six are wired.
+export const PIPE = { high: .9, foot: 4 } as const;
+const PIPES: readonly { from: number; to: number; xs: readonly number[]; right: number }[] = [{ from: -1.5, to: 13, xs: [-3.4, 0, 3.4], right: 0 }, { from: 9, to: 24, xs: [-1.7, 1.7], right: -1.7 }, { from: 20, to: 35, xs: [-3.4, 0, 3.4], right: 0 }, { from: 31, to: 47.5, xs: [-1.7, 1.7], right: 1.7 }];
+field('The right rail', 'rails', 26 + 104 + 38, 46, 0, at => {
+  const rails = PIPES.flatMap(({ from, to, xs, right }) => xs.map(x => ({ x, from, to, right: x === right }))), { charges } = run(at, 46, []);
+  // (what a wired pipe lights is what lies beside it, all along it. It gives him a good half second to hop to the next one)
+  return { charges, rules: { ...BEDS, blast: 1.4 }, plan: { rails, route: PIPES.flatMap(({ from, to, right }): [number, number][] => [[right, Math.max(0, from + 1.6)], [right, Math.min(46, to - 2.6)]]) } };
+}, { soft: false });
+
+/** Green from bank to bank, `half` metres to either side: beds that are not drawn, so that no step into it is a lucky one, and bundles
+ * that are, thick enough to be read as a sea of it, with room round whatever stands in it. */
+function bog(at: (x: number, v: number) => [number, number, number], from: number, to: number, free: (x: number, v: number) => boolean, half = FOOT_OF_BANK): ChargeData[] {
+  const charges: ChargeData[] = [], rows = Math.round((to - from) / 3), deep = (to - from) / rows, wide = Math.ceil(half * 2 / 14);
+  for (let row = 0; row < rows; row++) for (let i = 0; i < wide; i++) charges.push({ p: at((i - (wide - 1) / 2) * half * 2 / wide, from + (row + .5) * deep), kind: 'nitro', plate: [round(half * 2 / wide), round(deep)], bare: true, drawn: false });
+  // (a hash of the place, so that a bundle stays where it is when another one is taken away)
+  const jog = (a: number, b: number): number => { let n = Math.imul(Math.round(a * 97), 374761393) ^ Math.imul(Math.round(b * 89), 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296 - .5; };
+  for (let v = from + 1, row = 0; v < to - .5; v += 2.2, row++) for (let x = -half + .9 + (row % 2) * 1.25; x < half - .3; x += 2.5) {
+    const px = x + jog(x, v), pv = v + jog(v, x) * .9; if (free(px, pv)) charges.push({ p: at(px, pv), kind: 'nitro', show: [.5, .34, .58, .42][Math.floor((jog(x, v + 7) + .5) * 4)] });
+  }
+  return charges;
+}
+const GREEN = { ripple: .05, blast: 1.2, shove: 0 } as const;
+// ---- 12. STEPPING STONES: stumps of great trees in the green. From each of them he can reach two, and one of the two is rotten.
+export const STUMP = { high: .7, wide: 1.5 } as const;
+type Spot = readonly [x: number, v: number, r?: number];
+function stones(at: (x: number, v: number) => [number, number, number], long: number, sound: readonly Spot[], rotten: readonly Spot[]): { charges: ChargeData[]; plan: Plan } {
+  const all = [...sound.map(([x, v, r = STUMP.wide]) => ({ x, v, r, right: true })), ...rotten.map(([x, v, r = STUMP.wide]) => ({ x, v, r, right: false }))].sort((a, b) => a.v - b.v), top = ([x, y, z]: [number, number, number]): [number, number, number] => [x, round(y + STUMP.high), z];
+  return {
+    charges: [...bog(at, .9, long - .9, (x, v) => all.every(s => Math.hypot(s.x - x, s.v - v) > s.r + .4)), ...all.map((s): ChargeData => ({ p: top(at(s.x, s.v)), kind: s.right ? 'dud' : 'rotten', plate: [s.r * 2, s.r * 2], cover: 'stump' }))],
+    plan: { stones: all, route: [[sound[0][0] * .5, -1], ...sound.map(([x, v]): [number, number] => [x, v]), [sound[sound.length - 1][0] * .7, long + 1]] },
+  };
+}
+field('Stepping stones', 'stones', 38, 33.5, CLIMB, at => ({ rules: GREEN, ...stones(at, 33.5,
+  [[-1.8, 3.4], [1.2, 7.2], [3.6, 11.2], [1, 15, 2], [-2.4, 18.6], [-3.6, 22.6], [-.4, 26.2], [2.6, 29.8]],
+  [[2.7, 3.2], [-4.2, 7.6], [-1.4, 11.4], [4.7, 15.9], [1.9, 19.6], [.4, 22.6], [-4.3, 27], [-1.9, 30.4]]) }), { soft: 8 });
+
+// ---- 13. THE TORN PAGE: planks again, and a third of the paper is gone. What is missing can be worked out: in every row one is right.
+export const TORN_DEEP = 4.4;
+field('The torn page', 'torn', 38, 9 * TORN_DEEP, 2 * CLIMB, at => ({ ...bedField(at, [[1], [1, 2], [2], [2], [2], [0, 1, 2], [0], [0], [0]], () => ({ cover: 'hatch' }), TORN_DEEP), rules: { ...BEDS, fuse: 1.5, stride: 6 } }), { soft: 8 });
+
+// ---- 14. RED IS RIGHT: pallets in the green, three to a row, and on one of the three stands a red box. Under the other two it glows.
+export const PALLET = { high: .3, wide: 2.9, across: 3.3, first: 3.4, along: 4.2 } as const;
+const RED = [1, 2, 2, 1, 0, 0, 1, 2] as const;
+field('Red is right', 'red', 38, 36.6, 3 * CLIMB, at => {
+  const beds: NonNullable<Plan['beds']> = [], crates: NonNullable<Plan['crates']> = [], charges: ChargeData[] = [];
+  RED.forEach((right, row) => { const v = round(PALLET.first + row * PALLET.along); for (const column of [0, 1, 2]) {
+    const x = (column - 1) * PALLET.across, good = column === right, plate: [number, number] = [PALLET.wide, PALLET.wide];
+    beds.push({ x, v, right: good, cover: 'pallet' }); if (good) crates.push({ x, v, right: true });
+    // (a plate for the good one as well: it knocks under his foot. It lies on top of what bears him)
+    charges.push(good ? { p: at(x, v), kind: 'dud', plate, cover: 'pallet' } : { p: at(x, v), kind: 'nitro', plate, cover: 'pallet', show: .3 });
+  } });
+  // Between the rows and beside the pallets there is no foot's breadth without it. (What is drawn there answers only for its own middle, the
+  // rest is the bed's: a bundle of its own feels a foot three hands off, and he who stands on the edge of good wood is on good wood.)
+  const gap = PALLET.along - PALLET.wide;
+  for (let row = 0; row <= RED.length; row++) { const v = PALLET.first - PALLET.along / 2 + row * PALLET.along, long = row === 0 ? 1.25 : gap, mid = row === 0 ? 1.42 : v; charges.push({ p: at(0, mid), kind: 'nitro', plate: [FOOT_OF_BANK * 2, round(long)], bare: true, drawn: false }); for (let i = 0; i < 5; i++) charges.push({ p: at((i - 2) * 2.3 + (row % 2 ? .6 : -.5), mid + (i % 2 ? .12 : -.12)), kind: 'nitro', plate: [1.2, 1.2], bare: true, show: [.5, .36, .56, .42][(i * 3 + row) % 4] }); }
+  for (let row = 0; row < RED.length; row++) for (const x of [-5.35, 5.35]) charges.push({ p: at(x, PALLET.first + row * PALLET.along), kind: 'nitro', plate: [1.3, PALLET.wide], bare: true, show: row % 2 ? .5 : .36 });
+  return { charges, rules: GREEN, plan: { beds, crates, route: [[0, -1.5], ...crates.map((c): [number, number] => [c.x, c.v]), [1.6, 38]] } };
+}, { soft: 8 });
+
+// ---- 15. BY LIGHTNING: stumps again, three to a row, and one of the three is sound. The paper is whole. Its lamp is broken.
+field('By lightning', 'dark', 38, 31, 4 * CLIMB, at => ({ rules: GREEN, ...stones(at, 31,
+  [[3.3, 3.3], [.2, 7.2], [-3.2, 11], [-3.4, 15.4], [-.2, 19.3], [3.3, 23.1], [.1, 27.1]],
+  [[-.2, 3.5], [-3.5, 3.2], [3.6, 7.5], [-3.3, 7], [.3, 11.4], [3.5, 11.2], [.2, 15.2], [3.6, 15.6], [3.4, 19.5], [-3.6, 19.1], [0, 23.3], [-3.5, 23.2], [3.5, 27.2], [-3.4, 27]]) }), { soft: 8 });
+
+// ---- 16. THE LONG LINE: the road ends, and two pipes go on over the green, side by side, winding between the trees. Where the one is
+// broken the other is whole, and on the only straight piece a green box stands on the line. Then that breaks off as well. But as he
+// set out the lightning went into a dead giant at the far end: it has cleared the last of the green, and lies across it.
+export const LINE = { high: .9, half: 9, over: 44, foot: 80.4, tall: 20, wake: 54, bare: [58, 60.6] } as const;
+const LINES = [{ side: -1.7, from: -2, to: 25 }, { side: 1.7, from: 13, to: 60 }];
+field('The long line', 'line', 40, 79, 5 * CLIMB, at => {
+  const clear = (x: number, v: number): boolean => LINES.every(l => v < l.from || v > l.to || Math.abs(Math.abs(x - l.side)) > .55), charges = bog(at, .9, LINE.bare[0], clear, LINE.half);
+  // What the stroke takes with it hangs together, and one bundle of it feels him coming from afar: that is the stroke.
+  const last = bog(at, LINE.bare[1], 78.4, (x, v) => Math.abs(x - LINES[1].side) > 1.3 && Math.round(x * 3 + v) % 2 === 0, LINE.half).map(c => ({ ...c, patch: 1 }));
+  // (its blast reaches the cord beside it, and that hangs on all the others)
+  charges.push(...last, { p: at(4.4, LINE.bare[1] + 1.2), kind: 'nitro', show: .6, wake: LINE.wake }, { p: at(4.4, LINE.bare[1] + 2.2), deep: true, patch: 1 });
+  return { charges, rules: { ...GREEN, fuse: .25 }, plan: { lines: LINES, trunk: { side: LINES[1].side, from: LINE.foot - LINE.tall, to: LINE.foot } } };
+}, { soft: false });
+
+// ---- 17. PUT OUT THE LIGHT: wooden lids, all alike, in broad lamplight, and no plan of them: none is needed. He comes past the lamp and
+// it goes out, and in the dark there is green round the edge of every one that is wrong.
+export const LIDS = { deep: 3.2, logs: 3, lamps: [[-1.3, -1.6], [2.2, 20.7]] } as const;
+/** The columns that are free, row by row; an empty row is green right across, and he hops it. Between the two halves lie round logs. */
+const FREE: readonly (readonly number[] | 'logs')[] = [[1], [1, 2], [2], [], [2, 3], [3], 'logs', [2], [1, 2], [0, 1], [], [0], [0, 1]];
+field('Put out the light', 'lids', 38, 12 * LIDS.deep + LIDS.logs, 6 * CLIMB, at => {
+  const charges: ChargeData[] = [], beds: NonNullable<Plan['beds']> = []; let v = 0;
+  for (const free of FREE) {
+    if (free === 'logs') { v += LIDS.logs; continue; }
+    for (const column of [0, 1, 2, 3]) {
+      const x = [-3.94, -1.31, 1.31, 3.94][column], right = free.includes(column), [mid, wide] = broad(x, 2.56), mine = v + LIDS.deep / 2;
+      beds.push({ x, v: mine, right, cover: 'hatch' });
+      charges.push({ p: at(mid, mine), plate: [wide, LIDS.deep - .1], cover: 'hatch', lid: [round(x - mid), 2.36, LIDS.deep - .3], ...(right ? { kind: 'dud' as const } : { kind: 'nitro' as const, veil: v < 6 * LIDS.deep ? 1 : 2 }) });
+    }
+    v += LIDS.deep;
+  }
+  return { charges, rules: { ...GREEN, blast: 1.6, lamps: LIDS.lamps.map(([x, w]) => at(x, w)) }, plan: { beds } };
+}, { soft: 8 });
+
+// ---- 18. THE DOORS: on the board, downhill in bends, and the road goes up behind him. Three times a wall stands right across with a door to
+// each of its four lanes, all shut with planks, and over them the paper says which: read at a ride. Behind the others it is green.
+export const DOORS = { lanes: [-3.94, -1.31, 1.31, 3.94], runUp: 36, pier: .42, deep: 1.2, high: 3.6 } as const;
+const WALLS = [{ v: 40, right: 1 }, { v: 80, right: 3 }, { v: 114, right: 2 }];
+field('The doors', 'doors', 72, 120, 7 * CLIMB, at => ({
+  charges: WALLS.flatMap(({ v, right }) => DOORS.lanes.flatMap((x, lane): ChargeData[] => lane === right ? [] : [{ p: at(x, v + 1.5), kind: 'nitro', plate: [2.5, 2.4], bare: true, show: .5 }])),
+  rules: { ...GREEN, blast: 1.6 }, plan: { walls: WALLS } }), { soft: false, open: true });
+
+// ---- 19. THE JUMP: the road breaks off. Its last slab is tilted up, and behind it there is a hole full of green, twenty-one metres
+// across: out of reach on foot, whatever he tries. The way here has given him the speed.
+export const LEAP = { flat: 30, slab: 14, high: 2.5, hole: 21, deep: 4 } as const;
+field('The jump', 'leap', 0, LEAP.flat + LEAP.slab + LEAP.hole, 7 * CLIMB, at => {
+  const down = (x: number, v: number): [number, number, number] => { const [a, y, z] = at(x, v); return [a, round(y - LEAP.deep), z]; };
+  // (its beds run on under both walls: the edge of one forgives a foot, and here there is nothing beside it that he could be forgiven for)
+  return { charges: bog(down, LEAP.flat + LEAP.slab - .6, LEAP.flat + LEAP.slab + LEAP.hole + .6, (_x, v) => v > LEAP.flat + LEAP.slab + .7 && v < LEAP.flat + LEAP.slab + LEAP.hole - .7), rules: GREEN, plan: {} };
+}, { soft: false, open: true });
+
+/** Behind it the road goes round the foot of the mountain, a little downhill, and into it. The way out is some steps inside. */
+export const LAST = FIELDS[FIELDS.length - 1].to, MOUTH = LAST + 84, GATE = MOUTH + 20, END = GATE + 4, FALLS = 2;
+
 /** Where the clues of each field hang: which sheet (nightmareGrove/prints.ts), and how many metres past the first log. A sheet is
  * whole in the picture until he is a step or two from it, so it stands where the ground it explains ends for him; the next one
  * takes over there. */
-export const HANGS: readonly (readonly (readonly [sheet: number, v: number])[])[] = [[[0, 5.5]], [[1, 7], [2, 20]], [[3, 4.5]], [[4, 7], [5, 20]], [[6, 7], [7, 19.5], [15, 31.5]], [[8, 5]], [[9, 5.5]], [[10, 7], [11, 20]], [[12, 3.5]], [[13, 5.5]]];
-export const SUMMIT = FIELDS[FIELDS.length - 1].top, SUMMIT_FLOOR = 10 * CLIMB;
+export const HANGS: readonly (readonly (readonly [sheet: number, v: number])[])[] = [[[0, 5.5]], [[1, 7], [2, 20]], [[3, 4.5]], [[4, 7], [5, 20]], [[6, 7], [7, 19.5], [15, 31.5]], [[8, 5]], [[9, 5.5]], [[10, 7], [11, 20]], [[12, 3.5]], [[13, 5.5]],
+  [[17, 8.5], [18, 26]], [[19, 9], [20, 23]], [[21, 8], [22, 25]], [[23, 6]], [[24, 9.5], [25, 22]], [[26, 9], [27, 40]], [[28, 6]], [[29, -26], [30, 40], [31, 80], [32, 114]], [[33, 8]]];
 
 /** The whole of the road's middle, from where he starts to the gate. */
 const ROAD: readonly Knot[] = [[4, 0], [40, MIDDLE[0]],
-  ...FIELDS.flatMap((f, i): Knot[] => [[f.hall - STRAIGHT_BEFORE, MIDDLE[i]], ...(WIND[f.id] ?? []).map(([v, x]): Knot => [f.from + v, MIDDLE[i] + x]), [f.top + STRAIGHT_AFTER, MIDDLE[i] + ends(f.id)]])];
+  // (the way down swings out twice; before the lanes it is straight for as long as he needs to get up speed; and at the end it goes
+  // round the mountain's foot to the left)
+  ...FIELDS.flatMap((f, i): Knot[] => f.open ? f.glyph === 'doors' ? [[f.from - DOORS.runUp - 3, MIDDLE[i]], ...WIND[f.id].map(([v, x]): Knot => [f.from + v, MIDDLE[i] + x])] : [] : [...(f.id === 11 ? [[DESCENT, 0], [DESCENT + 34, 8], [DESCENT + 74, -8], [FOOT + 3, 0]] as Knot[] : []), [f.hall - STRAIGHT_BEFORE, MIDDLE[i]], ...(WIND[f.id] ?? []).map(([v, x]): Knot => [f.from + v, MIDDLE[i] + x]), [f.top + STRAIGHT_AFTER, MIDDLE[i] + ends(f.id)]]), [LAST + 14, MIDDLE[18]], [LAST + 66, MIDDLE[18] - 16]];
 /** Where the middle of the road lies, `s` metres down the course: metres to the right of where he started. */
 export const bendAt = (s: number): number => through(ROAD, s);
 /** How far the road is turned there: degrees about Y, as a piece that lies along it wants them (to the right is less than nothing). */

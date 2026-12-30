@@ -1,10 +1,12 @@
 import type { CustomComponent } from '../../level';
 import { GROVE_EARTH, UNDERFOOT } from '../../nightmareGrove/ground';
-import { BANK, BANK_RISE, bendAt, FIELDS, HANGS, LANE, STRIP, SUMMIT, SUMMIT_FLOOR } from './fields';
+import { BANK, BANK_RISE, bendAt, DESCENT, DOORS, FALLS, FIELDS, FOOT, HANGS, LANE, LAST, LEAP, LINE, MOUTH, STRIP, SUMMIT, SUMMIT_FLOOR } from './fields';
 
-// THE LIE OF THE LAND. An old road into Saigon: through the last houses, the jungle that has closed over it, a plantation, a
-// planter's yard, flooded paddies, along a dyke, up a market street and the ramp of the bridge, over the river, and down the
-// far embankment to the landing ground. s is metres down the course from where he starts, x metres to his right.
+// THE LIE OF THE LAND. An old road to a town that everybody has left: through the last houses, the jungle that has closed over it,
+// a plantation, the yard of a big house, flooded fields, along a dyke, up a street and the ramp of the bridge, over the river, and down
+// the far embankment. There begins what lies before the mountain, a quarry and its light railway, as dead as the town: the yard of the
+// works, a mire that was a pit once, the loading floor, a pond, a burnt wood, a wood that stands in water, the yard of the store where the
+// explosives were kept, the road the rock was blasted away for, a ravine; and the tunnel. s is metres down the course from where he starts, x metres to his right.
 
 const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): number => Math.round(v * 1000) / 1000;
 export const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
@@ -15,26 +17,35 @@ export function noise(x: number, y: number): number {
 }
 const remembered = <T>(work: (s: number) => T): (s: number) => T => { const known = new Map<number, T>(); return s => { let v = known.get(s); if (v === undefined) known.set(s, v = work(s)); return v; }; };
 
-export const DESCENT = SUMMIT + 26, FOOT = DESCENT + 104, END = FOOT + 36, LAND_END = END + 34, LAND_START = -34;
+export const LAND_END = MOUTH + 40, LAND_START = -34;
 /** A place in the camp behind field `id`: metres from the top of its bank. */
 export const after = (id: number, d: number): number => r2(FIELDS[id - 1].top + d);
 
 /** Where one kind of country goes over into the next. */
 const past = (id: number, d: number): number => r2(FIELDS[id - 1].top + d), short = (id: number, d: number): number => r2(FIELDS[id - 1].hall - d);
-const ENDS = { houses: 44, jungle: past(2, 20), plantation: past(4, 2.5), pagoda: short(5, 1), yard: past(5, 3.5), paddy: past(6, 4.5), drop: short(7, 2), dyke: past(7, 7.5), street: short(9, 1.5), ramp: SUMMIT, bridge: DESCENT, bank: FOOT, field: LAND_END } as const;
+const ENDS = { houses: 44, jungle: past(2, 20), plantation: past(4, 2.5), pagoda: short(5, 1), yard: past(5, 3.5), paddy: past(6, 4.5), drop: short(7, 2), dyke: short(8, 23), street: short(9, 1.5), ramp: SUMMIT, bridge: DESCENT, bank: FOOT,
+  works: past(11, 3), mire: past(12, 5), store: past(13, 5), pond: past(14, 6), burnt: past(15, 6), wood: past(16, 6), magazine: past(17, 8), cut: FIELDS[17].to, brink: MOUTH, inside: LAND_END } as const;
 export type Place = keyof typeof ENDS;
 /** Where each kind of country begins and ends: they follow one another. */
 export const PLACE = Object.fromEntries(Object.entries(ENDS).map(([name, to], i, all) => [name, [i ? all[i - 1][1] : LAND_START, to]])) as unknown as Readonly<Record<Place, readonly [number, number]>>;
-export const placeAt = (s: number): Place => { for (const [name, [a, b]] of Object.entries(PLACE)) if (s >= a && s < b) return name as Place; return s < 0 ? 'houses' : 'field'; };
+export const placeAt = (s: number): Place => { for (const [name, [a, b]] of Object.entries(PLACE)) if (s >= a && s < b) return name as Place; return s < 0 ? 'houses' : 'inside'; };
 /** 1 inside a stretch, 0 outside, eased over `soft` metres at either end. */
 const inside = (s: number, [a, b]: readonly [number, number] | readonly number[], soft = 6): number => smooth((s - a) / soft + .5) * smooth((b - s) / soft + .5);
 
+/** The last slab of the road, tilted up, and the hole behind it: metres over the road, `w` metres from where that field begins. */
+const leapAt = (w: number): number => w < LEAP.flat || w >= LEAP.flat + LEAP.slab + LEAP.hole ? 0 : w < LEAP.flat + LEAP.slab ? LEAP.high * ((w - LEAP.flat) / LEAP.slab) ** 1.5 : -LEAP.deep;
 /** The floor he runs on. */
 export function floorAt(s: number): number {
   for (const f of FIELDS) {
+    if (f.id === 11 && s < FOOT) return downAt(s);
+    if (f.open) { if (s < f.to) return f.floor + (f.glyph === 'leap' ? leapAt(s - f.from) : 0); continue; }
     if (s < f.to + STRIP) return f.floor;
     if (s < f.top) return f.floor + BANK_RISE * (s - f.to - STRIP) / BANK;
   }
+  // Round the foot of the mountain it falls a little, so that nobody comes to a stop there.
+  return FIELDS[FIELDS.length - 1].floor - FALLS * smooth((s - LAST - 16) / 50);
+}
+function downAt(s: number): number {
   // From the bridge it goes down in three long slopes with a landing between them, all the way he has climbed.
   const t = (s - DESCENT) / (FOOT - DESCENT);
   if (t <= 0) return SUMMIT_FLOOR;
@@ -45,13 +56,15 @@ export function floorAt(s: number): number {
 }
 /** Half the width of the floor. The fields are halls of one width up to the top of the bank; between them the camps open
  * out, each by so much. */
-const HALL = LANE / 2 + .35, WIDE = [8.4, 8.4, 8, 8, 9, 8, 9.4, 8, 0, 0];
+const HALL = LANE / 2 + .35, WIDE = [8.4, 8.4, 8, 8, 9, 8, 9.4, 8, 0, 0, 0, 8.8, 8.6, 9, 8.6, 9, 8.6, 8.6, 0];
 const CAMPS: readonly (readonly [number, number, number])[] = [[-24, 50, 8.4], [51, 62, 8],
-  ...FIELDS.slice(1).flatMap((f, i) => WIDE[i + 1] ? [[FIELDS[i].top + .1, f.hall - 1.6, WIDE[i + 1]] as const] : []), [SUMMIT + .1, DESCENT + 5, 8.6], [DESCENT + 4, FOOT + 3, 5.7], [FOOT - 3, END + 20, 13]];
+  ...FIELDS.slice(1).flatMap((f, i) => WIDE[i + 1] ? [[FIELDS[i].top + .1, f.hall - 1.6 - (f.open ? DOORS.runUp : 0), WIDE[i + 1]] as const] : []), [SUMMIT + .1, DESCENT + 5, 8.6], [DESCENT + 4, FOOT + 3, 5.7], [FOOT - 2, FIELDS[10].hall - 1.6, 9.6],
+  // (the long line winds over a bog as wide as a pond)
+  [FIELDS[15].hall - 2, FIELDS[15].top, LINE.half + .2]];
 export const halfAt = remembered(s => {
   let half = HALL;
   for (const [a, b, wide] of CAMPS) if (s > a && s < b) half = Math.max(half, HALL + (wide - HALL) * smooth((s - a) / 6) * smooth((b - s) / 6));
-  return half;
+  return half - .9 * smooth((s - MOUTH + 6) / 5); // (the tunnel is not as wide as the road)
 });
 /** THE LOST LOAD lies in a pocket of the jungle, to the right of the sixth camp. */
 export const LOST = { x: 11, s: after(6, 22.5), reach: 15.6 } as const;
@@ -84,14 +97,24 @@ export function landAt(x: number, s: number): number {
   blend(.42 * smooth(out / .5) * smooth((2.2 - out) / .9) - .12 * smooth((out - 1.4) / .8), inside(s, PLACE.paddy, 8));
   blend(.22 * smooth(out / .4) - 1.7 * smooth((out - .7) / 3), inside(s, PLACE.dyke, 8));
   blend(.02 * smooth(out / .1), inside(s, PLACE.street, 6));
+  // The yard of the works: flat, with room for what stands about in it. The loading floor, to his right.
+  blend(.6 * smooth(out / 2) + .35 * rough, inside(s, PLACE.works, 10));
+  blend((x > 0 ? .5 : 1.5) * smooth(out / 1.8) + .35 * rough, inside(s, PLACE.store, 8)); blend((x > 0 ? .4 : 1.3) * smooth(out / 1.8) + .35 * rough, inside(s, PLACE.magazine, 8));
+  // Standing water, behind a rim of mud that he does not get over.
+  for (const wet of [PLACE.mire, PLACE.pond, PLACE.burnt]) blend(.5 * smooth(out / .6) * smooth((2.6 - out) / 1.1) - .1 * smooth((out - 1.6) / .9) + .12 * rough, inside(s, wet, 8));
+  // The rock stands back a few steps from the road, and straight up. Behind the ravine there is none on his right: there it goes down.
+  const wall = 1.1 * smooth((out - .8) / 3.4) + 7.4 * smooth((out - 4.2) / 2.2) + .34 * Math.max(0, out - 6) + rough;
+  blend(wall, inside(s, PLACE.cut, 9)); blend(x < 0 ? wall : Math.max(-15, .1 - .62 * Math.max(0, out - 1.4)) + .5 * rough, inside(s, [PLACE.brink[0], PLACE.brink[1] + 4], 6));
   let y = floor + up;
   const to = (level: number, k: number): void => { y += (level - y) * k; };
   // The houses beside the ramp stand where the street stood: the road climbs away from them between two walls.
   to(FIELDS[7].floor + .02 - .3 * smooth((out - 9) / 8), smooth((s - PLACE.ramp[0] + 2) / 6) * smooth((RIVER_FROM + 4 - s) / 8) * smooth((out - .3) / .12));
   // The river. (What is seen of it is its own water: this is its bed.)
   const over = smooth((s - RIVER_FROM) / 10) * smooth((RIVER_TO - s) / 14); to(RIVER - 2, over * smooth((out - .3) / .12));
-  // The far embankment falls away in grass on both sides; at its foot lies the open ground.
-  const far = smooth((s - RIVER_TO + 10) / 12); if (far > 0) { const low = PADDIES + .5 * noise(x * .07, s * .07) * smooth((s - FOOT + 6) / 8); to(s > FOOT + 2 ? (low + .7 * smooth(out / 3)) * smooth(out / 2.2) : Math.max(low, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over)); }
+  // The far embankment falls away in grass on both sides; at its foot the jungle closes over the road again.
+  const far = smooth((s - RIVER_TO + 10) / 12) * smooth((FOOT + 3 - s) / 9); if (far > 0) to(Math.max(PADDIES, floor + .12 - .62 * Math.max(0, out - .9)), far * (1 - over));
+  // Where the mountain comes down to the road it goes up into rock on both sides, over the mouth of the tunnel and behind it.
+  to(floor + 9 * smooth((out - .3) / 2.4) + .5 * Math.max(0, out - 2) + rough, smooth((s - MOUTH - .4) / 2));
   return y;
 }
 /** How the ground lies at a place, for what is set into it: degrees about X and about Z. */
@@ -99,24 +122,27 @@ export const lieOf = (x: number, s: number): [number, number] => { const e = .5,
 
 /** 0 in a hall, 1 in a camp, and a pace and a half from the one to the other. */
 export const campAt = remembered(s => { let camp = 1; for (const f of FIELDS) camp = Math.min(camp, s < f.hall - .6 ? smooth((f.hall - .6 - s) / 1.5) : s > f.top ? smooth((s - f.top) / 1.5) : 0); return camp; });
+const WET: ReadonlySet<string> = new Set(['rafts', 'stones', 'red', 'line', 'dark']);
 /** What lies on the ground at a place, for the shader that paints it (ground.ts): how much is grown over, and what is under it. */
 function groundAt(x: number, s: number): [number, number] {
   const half = edgeAt(x, s), a = Math.abs(x), n = noise(x * .55, s * .55), m = noise(x * .16 + 7, s * .16), place = placeAt(s), much = (v: number): number => Math.max(0, Math.min(1, .5 + v)), town = place === 'street' || place === 'ramp' || place === 'bridge';
   if (a > half + .02) {
     const out = a - half;
-    if (place === 'paddy' && out > 1.7 || place === 'dyke' && out > 2.4) return [0, UNDERFOOT.water];
+    if (place === 'paddy' && out > 1.7 || place === 'dyke' && out > 2.4 || (place === 'mire' || place === 'pond' || place === 'burnt') && out > 2.1 && landAt(x, s) < floorAt(s) + .06) return [0, UNDERFOOT.water];
     if (town || place === 'houses' && out < 6) return [much((out - 5) / 4 + .3 * n), UNDERFOOT.street];
     // (from the embankment he looks down on flooded fields)
     if (place === 'bank' && out > 3 && landAt(x, s) < PADDIES + .03) return [0, UNDERFOOT.water];
-    if (place === 'bank' || place === 'field') return [much(.3 + .25 * n), UNDERFOOT.soil];
+    if (place === 'bank') return [much(.3 + .25 * n), UNDERFOOT.soil];
+    // (what has been blasted out of the rock is bare)
+    if (place === 'cut' || place === 'brink' || place === 'inside') return [much(-.34 + .3 * n + .02 * out), UNDERFOOT.soil];
     // A bank is bare at its foot, all along; green over that, and further off the floor of the jungle.
     return [much((out / 2.6 - .62 + .2 * n) * 1.5) * (1 - .6 * smooth((out - 4) / 5)), UNDERFOOT.soil + smooth((out - 3) / 5)];
   }
   const field = FIELDS.find(f => s >= f.hall - .6 && s <= f.top);
   // Between the round logs all the ground is dug: that is where the mines are. (The rafts lie in water, and between the slabs of
   // the yard there is only old mud.)
-  if (field && s > field.from - .001 && s < field.to + .001) return [0, field.glyph === 'rafts' ? UNDERFOOT.water : field.glyph === 'map' ? UNDERFOOT.path : UNDERFOOT.dug];
-  if (town || place === 'field') return [0, UNDERFOOT.street];
+  if (field && s > field.from - .001 && s < field.to + .001) return [0, WET.has(field.glyph) || floorAt(s) < field.floor - .1 ? UNDERFOOT.water : field.glyph === 'map' ? UNDERFOOT.path : field.open ? UNDERFOOT.street : UNDERFOOT.dug];
+  if (town || place === 'cut' || place === 'brink' || place === 'inside') return [0, UNDERFOOT.street];
   // (the bank after it ends in tongues, not on a line across the lane)
   const bank = field ?? FIELDS.find(f => s > f.top && s < f.top + 3);
   if (bank && s > bank.to && place !== 'dyke' && s < bank.top + 1.3 + 1.7 * noise(x * .9, bank.id * 7)) return [0, UNDERFOOT.soil];
@@ -131,11 +157,12 @@ function groundAt(x: number, s: number): [number, number] {
 export function layLand(add: (c: CustomComponent) => unknown, group: { earth: number; wall: number }): void {
   // Rows are a metre and a bit apart, and double where the colour or the slope of the ground turns on a line.
   const rows: number[] = []; for (let s = LAND_START; s <= LAND_END; s += 1.25) rows.push(s);
-  for (const f of FIELDS) for (const edge of [f.from, f.to, f.to + STRIP, f.top, f.hall]) rows.push(edge - .02, edge + .02);
+  for (const f of FIELDS) for (const edge of f.open ? [f.to] : [f.from, f.to, f.to + STRIP, f.top, f.hall]) rows.push(edge - .02, edge + .02);
+  { const lip = FIELDS[FIELDS.length - 1].from + LEAP.flat + LEAP.slab; rows.push(lip - .02, lip + .02, MOUTH + .4, MOUTH + 2.4); }
   rows.sort((p, q) => p - q);
   const s = rows.filter((v, i) => i === 0 || v - rows[i - 1] > .015), inner = LANE / 2;
   // (below the embankment one looks far out over flooded fields; everywhere else the jungle ends the picture)
-  const outward = (edge: number, at: number): number[] => [.9, 1.8, 2.6, 3.4, 4.2, inner - .02, inner + .02, ...[.25, .5, .75].map(k => inner + .02 + (edge - inner - .02) * k), ...[0, .06, .32, .44, .9, 1.7, 2.8, 5, 9, ...(at > DESCENT + 6 && at < FOOT - 4 ? [20, 90] : [15, 24])].map(v => edge + v)];
+  const outward = (edge: number, at: number): number[] => [.9, 1.8, 2.6, 3.4, 4.2, inner - .02, inner + .02, ...[.25, .5, .75].map(k => inner + .02 + (edge - inner - .02) * k), ...[0, .06, .32, .44, .9, 1.7, 2.8, 5, 9, ...(at > DESCENT + 6 && at < FOOT - 4 || at > PLACE.brink[0] - 4 ? [20, 90] : [15, 24])].map(v => edge + v)];
   const across = (at: number): number[] => [...outward(edgeAt(-1, at), at).map(v => -v).reverse(), 0, ...outward(edgeAt(1, at), at)];
   const columns = across(0).length, most = Math.floor(4096 / (2 * (columns - 1))) + 1;
   for (let from = 0; from < s.length - 1; from += most - 1) {

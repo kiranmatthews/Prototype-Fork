@@ -14,8 +14,9 @@ import { sfx } from './audio';
 export interface ChargeData {
   /** The point of the ground over it. */
   p: [number, number, number];
-  /** Absent: TNT. 'dud': nothing under the plate; it gives a little under his foot and stays down. */
-  kind?: 'nitro' | 'dud';
+  /** Absent: TNT. 'dud': nothing under the plate; it gives a little under his foot and stays down. 'rotten': nothing explosive
+   * either, and nothing that bears him: what lies there breaks at the touch, and he goes through it to whatever is below. */
+  kind?: 'nitro' | 'dud' | 'rotten';
   /** How much of the bundle stands out of the ground, 0..1. 0 (default): only what covers it is seen. */
   show?: number;
   /** A bed of dug earth it lies under (metres, across and along): a foot well inside sets it off, one that clips the edge
@@ -42,9 +43,12 @@ export interface ChargeData {
   drawn?: false;
   /** How the ground lies there: degrees about X and about Z. Picture only, for a heap on a slope. */
   tilt?: [number, number];
+  /** The number (from 1) of a lamp of its field: as long as that one burns, its light drowns the green that comes from under this cover. */
+  veil?: number;
 }
-export type ChargeCover = 'hatch' | 'tray' | 'iron' | 'leaves' | 'slab';
-export const CHARGE_COVERS: readonly ChargeCover[] = ['hatch', 'tray', 'iron', 'leaves', 'slab'];
+/** (`stump` and `pallet` are things to stand on: what bears him there is a body of the level, for a plate is only a rule.) */
+export type ChargeCover = 'hatch' | 'tray' | 'iron' | 'leaves' | 'slab' | 'stump' | 'pallet';
+export const CHARGE_COVERS: readonly ChargeCover[] = ['hatch', 'tray', 'iron', 'leaves', 'slab', 'stump', 'pallet'];
 export interface ChargeRules {
   /** Seconds from the click to the blast. */
   fuse?: number;
@@ -61,8 +65,10 @@ export interface ChargeRules {
   shove?: number;
 }
 export const CHARGE_RULES: Readonly<Required<ChargeRules>> = Object.freeze({ fuse: .9, stride: 0, land: Infinity, ripple: .1, blast: 1.7, shove: 1.6 });
-export const MAX_CHARGES = 1200;
+export const MAX_CHARGES = 1600, MAX_LAMPS = 8;
 
+/** A lamp over a field (`lamps`). It goes out when he has come past it, and burns again when he is brought back to life. */
+export interface FieldLamp { readonly field: number; readonly at: THREE.Vector3; /** Seconds since it went out; less than nothing: it burns. */ out: number }
 export interface Charge {
   readonly index: number;
   readonly field: number;
@@ -70,7 +76,8 @@ export interface Charge {
   readonly rules: Readonly<Required<ChargeRules>>;
   readonly pos: THREE.Vector3;
   readonly nitro: boolean;
-  readonly dud: boolean;
+  /** Nothing in it that goes off; and of those, the ones that break. */
+  readonly dud: boolean; readonly rotten: boolean;
   /** Of its plate, what a foot sets off, from its middle: to -X, +X, -Z, +Z (metres). */
   readonly live: readonly [number, number, number, number];
   /** 'set': waiting. 'lit': it has clicked. 'spent': a crater. */
@@ -81,6 +88,10 @@ export interface Charge {
   stepped: boolean;
   /** He set it off on an earlier try: it stays marked until the course is begun again. */
   found: boolean;
+  /** The lamp that hides its green (`veil`). */
+  readonly lamp?: FieldLamp;
+  /** Where his foot met it, if it is Nitro that lies about unseen (`drawn: false`): there it goes off, not in the middle of its plate. */
+  blow?: THREE.Vector3;
 }
 export interface Explosion {
   center: THREE.Vector3; t: number; radius: number; safe: boolean; shove?: number; shoved?: boolean;
@@ -98,9 +109,9 @@ export function onBlownBed(ex: Explosion, feet: THREE.Vector3, standing: boolean
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 export function validCharges(value: unknown): value is ChargeData[] {
   return Array.isArray(value) && value.length <= MAX_CHARGES && value.every(c => !!c && typeof c === 'object' &&
-    Object.keys(c).every(k => ['p', 'kind', 'show', 'plate', 'cover', 'lid', 'wake', 'patch', 'bare', 'deep', 'drawn', 'tilt'].includes(k)) &&
+    Object.keys(c).every(k => ['p', 'kind', 'show', 'plate', 'cover', 'lid', 'wake', 'patch', 'bare', 'deep', 'drawn', 'tilt', 'veil'].includes(k)) && (c.veil === undefined || Number.isInteger(c.veil) && c.veil >= 1 && c.veil <= MAX_LAMPS && c.kind === 'nitro' && c.cover !== undefined) &&
     Array.isArray(c.p) && c.p.length === 3 && c.p.every((n: unknown) => finite(n) && Math.abs(n) <= 100000) &&
-    (c.kind === undefined || c.kind === 'nitro' || c.kind === 'dud' && c.plate !== undefined && c.patch === undefined && c.wake === undefined) && (c.show === undefined || finite(c.show) && c.show >= 0 && c.show <= 1) &&
+    (c.kind === undefined || c.kind === 'nitro' || (c.kind === 'dud' || c.kind === 'rotten') && c.plate !== undefined && c.patch === undefined && c.wake === undefined) && (c.show === undefined || finite(c.show) && c.show >= 0 && c.show <= 1) &&
     (c.cover === undefined || CHARGE_COVERS.includes(c.cover) && c.plate !== undefined && c.bare === undefined) &&
     (c.lid === undefined || c.cover !== undefined && Array.isArray(c.lid) && c.lid.length === 3 && c.lid.every((n: unknown) => finite(n) && Math.abs(n) <= 14) && c.lid[1] >= .5 && c.lid[2] >= .5) &&
     (c.bare === undefined || c.bare === true && c.plate !== undefined) &&
@@ -130,6 +141,7 @@ const CLICK_HEARD = 40, BLAST_HEARD = 95;
 
 export class BuriedCharges {
   readonly list: Charge[] = [];
+  readonly lamps: FieldLamp[] = [];
   /** 0..1: what the blasts of this step shook the picture by (Level.takeCameraQuake). */
   quake = 0;
   /** How many tries each field has taken from him since the course was begun. */
@@ -146,18 +158,19 @@ export class BuriedCharges {
   /** Where he set foot on ground that has clicked, for as long as he has not left it; and for how many steps he has been off the ground. */
   private readonly trod = new THREE.Vector3(); private treading = false; private aloft = 0;
 
-  add(field: number, charges: readonly ChargeData[], rules: ChargeRules): void {
+  add(field: number, charges: readonly ChargeData[], rules: ChargeRules, lamps: readonly (readonly [number, number, number])[] = []): void {
+    const hung = lamps.map(([x, y, z]): FieldLamp => ({ field, at: new THREE.Vector3(x, y, z), out: -1 })); this.lamps.push(...hung);
     const own = { ...CHARGE_RULES, ...Object.fromEntries(Object.entries({ fuse: rules.fuse, stride: rules.stride, land: rules.land, ripple: rules.ripple, blast: rules.blast, shove: rules.shove }).filter(([, v]) => v !== undefined)) };
     // (which sides of a wrong bed have another wrong bed against them)
-    const wrong = charges.filter(c => c.plate && c.kind !== 'dud' && !c.deep), live = (c: ChargeData): [number, number, number, number] => {
+    const wrong = charges.filter(c => c.plate && c.kind !== 'dud' && c.kind !== 'rotten' && !c.deep), live = (c: ChargeData): [number, number, number, number] => {
       if (!c.plate) return [0, 0, 0, 0];
-      const [w, d] = [c.plate[0] / 2, c.plate[1] / 2];
+      const [w, d] = [c.plate[0] / 2, c.plate[1] / 2]; if (c.kind === 'rotten') return [w, w, d, d]; // (nobody stands on the edge of what does not bear him)
       const against = (dx: number, dz: number): boolean => wrong.some(o => o !== c && Math.abs(o.p[1] - c.p[1]) < .5 &&
         Math.abs(o.p[0] - c.p[0] - dx * (w + o.plate![0] / 2)) < (dx ? .3 : Math.min(w, o.plate![0] / 2)) && Math.abs(o.p[2] - c.p[2] - dz * (d + o.plate![1] / 2)) < (dz ? .3 : Math.min(d, o.plate![1] / 2)));
       return [w + (against(-1, 0) ? SEAM : -BED_EDGE), w + (against(1, 0) ? SEAM : -BED_EDGE), d + (against(0, -1) ? SEAM : -BED_EDGE), d + (against(0, 1) ? SEAM : -BED_EDGE)];
     };
     for (const data of charges) {
-      const charge: Charge = { index: this.list.length, field, data, rules: own, pos: new THREE.Vector3(...data.p), nitro: data.kind === 'nitro', dud: data.kind === 'dud', live: live(data), state: 'set', t: 0, stepped: false, found: false };
+      const charge: Charge = { index: this.list.length, field, data, rules: own, pos: new THREE.Vector3(...data.p), nitro: data.kind === 'nitro', dud: data.kind === 'dud' || data.kind === 'rotten', rotten: data.kind === 'rotten', live: live(data), state: 'set', t: 0, stepped: false, found: false, ...(data.veil ? { lamp: hung[data.veil - 1] } : {}) };
       this.list.push(charge);
       // Metres of the course to a cell: a step asks two or three of them, not the whole wood.
       const cell = Math.floor(charge.pos.z / CELL);
@@ -191,15 +204,20 @@ export class BuriedCharges {
   }
 
   /** His foot is on it. */
-  private step(charge: Charge, landed: boolean): void {
+  private step(charge: Charge, landed: boolean, pos: THREE.Vector3): void {
     if (charge.dud) {
       charge.state = 'spent'; charge.t = 0; charge.stepped = true; this.burning.push(charge);
+      if (charge.rotten) {
+        this.rung = 0; puffs.burst('crateSmash', charge.pos.x, charge.pos.y - .1, charge.pos.z, { count: 12, strength: .8 });
+        sfx.withGain(this.gain(charge.pos, CLICK_HEARD), () => sfx.play('crateBreak1', .7, .72));
+        return;
+      }
       puffs.burst('dustLand', charge.pos.x, charge.pos.y + .08, charge.pos.z, { count: 3, strength: .5, surface: 'dirt', groundY: charge.pos.y });
       this.knock();
       return;
     }
     this.rung = 0;
-    if (charge.nitro) { this.light(charge, 0, true); this.touched = charge; return; }
+    if (charge.nitro) { if (charge.data.drawn === false) charge.blow = pos.clone().setY(charge.pos.y); this.light(charge, 0, true); this.touched = charge; return; }
     const seconds = landed ? Math.min(charge.rules.fuse, charge.rules.land) : charge.rules.fuse;
     this.light(charge, seconds, true);
     this.wired(charge, seconds);
@@ -210,6 +228,22 @@ export class BuriedCharges {
     const { stride, land } = charge.rules, left = stride > 0 && Math.hypot(pos.x - this.trod.x, pos.z - this.trod.z) >= stride ? 0 : landed ? land : Infinity;
     if (left < charge.t) for (const other of this.burning) if (other === charge || other.state === 'lit' && other.field === charge.field && other.data.patch !== undefined && other.data.patch === charge.data.patch) other.t = Math.min(other.t, left);
   }
+  /** He is on a rail that is wired to its field: what lies beside it clicks, all along it, and goes as one. Hopping off it on to
+   * another in time is as good as a step back; so far on along it, and it goes under him whatever time is left. */
+  wire(field: number, beside: (at: THREE.Vector3) => boolean, pos: THREE.Vector3): void {
+    let lit: Charge | null = null;
+    for (const charge of this.list) if (charge.field === field && charge.state !== 'spent' && !charge.dud && !charge.data.deep && beside(charge.pos)) {
+      if (charge.state === 'set') this.light(charge, charge.rules.fuse, lit === null);
+      if (!lit || charge.pos.distanceToSquared(pos) < lit.pos.distanceToSquared(pos)) lit = charge;
+    }
+    if (!lit) return;
+    // (the catch itself draws him on to the rail by up to two metres: that is not a way he has gone)
+    if (++this.wiredFor === 4) this.wiredAt.copy(pos);
+    if (lit.rules.stride > 0 && this.wiredFor > 4 && this.wiredAt.distanceTo(pos) >= lit.rules.stride) { for (const charge of this.burning) if (charge.field === field && charge.state === 'lit') charge.t = 0; this.touched = lit; }
+  }
+  /** Where he got on to a wired rail, for as long as he is on it. */
+  private readonly wiredAt = new THREE.Vector3(); private wiredFor = 0;
+  unwire(): void { this.wiredFor = 0; }
   /** Lights all that hangs on the same wire. */
   private wired(charge: Charge, seconds: number): void {
     if (charge.data.patch !== undefined) for (const other of this.list)
@@ -222,6 +256,7 @@ export class BuriedCharges {
     const landed = grounded && this.aloft >= ALOFT; this.aloft = grounded ? 0 : this.aloft + 1;
     for (const charge of this.list) if (charge.data.wake !== undefined && charge.state === 'set' &&
       Math.hypot(charge.pos.x - pos.x, charge.pos.z - pos.z) < charge.data.wake) this.light(charge, charge.rules.fuse);
+    for (const lamp of this.lamps) if (lamp.out < 0 && pos.z < lamp.at.z) { lamp.out = 0; if (pos.z > lamp.at.z - 12) this.hiss(); }
     // A body thrown about is not a foot: a fall off a rail is not answered with a second one.
     if (tumbling) return;
     let red: Charge | null = null;
@@ -238,13 +273,13 @@ export class BuriedCharges {
         const n = jumped ? 1 : Math.max(1, Math.ceil(Math.sqrt(run) / .4));
         for (let i = 1; i <= n; i++) {
           const u = jumped ? 1 : i / n;
-          if (on(previous.x + dx * u - charge.pos.x, previous.z + dz * u - charge.pos.z)) { this.step(charge, landed); if (!charge.dud) red = charge; return; }
+          if (on(previous.x + dx * u - charge.pos.x, previous.z + dz * u - charge.pos.z)) { this.step(charge, landed, pos); if (!charge.dud) red = charge; return; }
         }
         return;
       }
       const u = run > 0 && !jumped ? THREE.MathUtils.clamp(((charge.pos.x - previous.x) * dx + (charge.pos.z - previous.z) * dz) / run, 0, 1) : 1;
       const x = previous.x + dx * u - charge.pos.x, z = previous.z + dz * u - charge.pos.z;
-      if (x * x + z * z <= FOOT_REACH * FOOT_REACH) this.step(charge, landed);
+      if (x * x + z * z <= FOOT_REACH * FOOT_REACH) this.step(charge, landed, pos);
     });
     if (red) this.tread(red, pos, landed);
     else if (grounded) this.treading = false; // (in the air he may yet come down on it again)
@@ -283,13 +318,26 @@ export class BuriedCharges {
           still.push(charge); continue;
         }
         charge.state = 'spent'; charge.t = 0; still.push(charge);
-        explosions.push({ center: new THREE.Vector3(charge.pos.x, charge.pos.y + .2, charge.pos.z), t: 0, radius: charge.rules.blast, safe: false, shove: charge.rules.shove, ...(charge.data.plate && !charge.nitro ? { bed: [charge.data.plate[0] / 2 + SEAM, charge.data.plate[1] / 2 + SEAM] as const } : {}) });
+        explosions.push({ center: (charge.blow ?? charge.pos).clone().setY(charge.pos.y + .2), t: 0, radius: charge.rules.blast, safe: false, shove: charge.rules.shove, ...(charge.data.plate && !charge.nitro ? { bed: [charge.data.plate[0] / 2 + SEAM, charge.data.plate[1] / 2 + SEAM] as const } : {}) });
         this.boom(charge); eruption?.(charge);
       }
       this.burning = still;
     }
+    for (const lamp of this.lamps) if (lamp.out >= 0) lamp.out += dt;
     this.smoke = Math.max(0, this.smoke - dt * 26); this.lastBeep = Math.max(0, this.lastBeep - dt);
   }
+  /** A lamp goes out: a breath, and the glass ticks as it cools. */
+  private hiss(): void {
+    sfx.synth('lampOut', (ctx, out, now) => {
+      const n = Math.floor(ctx.sampleRate * .5), noise = ctx.createBuffer(1, n, ctx.sampleRate), data = noise.getChannelData(0); for (let i = 0; i < n; i++) data[i] = (Math.sin(i * 12.9898) * 43758.5453 % 1) * (1 - i / n) ** 2;
+      const breath = ctx.createBufferSource(), band = ctx.createBiquadFilter(), level = ctx.createGain(); breath.buffer = noise; band.type = 'bandpass'; band.frequency.setValueAtTime(3200, now); band.frequency.exponentialRampToValueAtTime(700, now + .4); band.Q.value = .8;
+      level.gain.setValueAtTime(.5, now); level.gain.exponentialRampToValueAtTime(.001, now + .48); breath.connect(band); band.connect(level); level.connect(out); breath.start(now);
+      for (const [after, tone] of [[.3, 2900], [.62, 2500], [1.05, 2700]]) { const tick = ctx.createOscillator(), g = ctx.createGain(); tick.type = 'triangle'; tick.frequency.value = tone; g.gain.setValueAtTime(.12, now + after); g.gain.exponentialRampToValueAtTime(.0008, now + after + .05); tick.connect(g); g.connect(out); tick.start(now + after); tick.stop(now + after + .06); }
+      return 1.2;
+    }, .8);
+  }
+  /** How much of its green is to be seen, 0..1: next to nothing while its lamp burns, all of it half a second after that has gone out. */
+  static seen({ lamp }: Charge): number { return !lamp ? 1 : lamp.out < 0 ? VEILED : Math.min(1, VEILED + lamp.out / .55); }
   /** Right ground gives a little under his foot and knocks, as a length of bamboo does: each in a row a step higher than the last. */
   private knock(): void {
     const scale = [0, 2, 5, 7, 9, 12, 14, 17], note = 246.94 * 2 ** (scale[Math.min(this.rung++, scale.length - 1)] / 12);
@@ -311,7 +359,7 @@ export class BuriedCharges {
     this.lastBeep = .08; sfx.withGain(this.gain(charge.pos, CLICK_HEARD), () => sfx.play('tntCount2', .8, 1.4));
   }
   private boom(charge: Charge): void {
-    const { x, y, z } = charge.pos, near = charge.pos.distanceTo(this.listener);
+    const { x, y, z } = charge.blow ?? charge.pos, near = Math.hypot(x - this.listener.x, y - this.listener.y, z - this.listener.z);
     // (a great one is felt further off, sounds deeper, and fills the whole of its reach with fire)
     const great = THREE.MathUtils.clamp(charge.rules.blast / 1.9, 1, 3.5);
     this.quake = Math.max(this.quake, Math.min(1, .62 * great) * THREE.MathUtils.clamp(1 - near / (26 * great), 0, 1));
@@ -346,13 +394,15 @@ export class BuriedCharges {
       for (const field of fields) this.falls.set(field, (this.falls.get(field) ?? 0) + 1);
     }
     this.list.forEach((charge, i) => {
-      charge.found = !hard && !charge.dud && (charge.found || charge.stepped);
-      charge.stepped = false;
+      charge.found = !hard && (!charge.dud || charge.rotten) && (charge.found || charge.stepped);
+      charge.stepped = false; charge.blow = undefined;
       charge.state = !hard && banked?.[i] ? 'spent' : 'set'; charge.t = charge.state === 'spent' ? 6 : 0;
     });
-    this.burning = []; this.quake = 0; this.smoke = 0; this.lastBeep = 0; this.rung = 0; this.touched = null; this.treading = false; this.aloft = 0;
+    this.burning = []; this.quake = 0; this.smoke = 0; this.lastBeep = 0; this.rung = 0; this.touched = null; this.treading = false; this.aloft = 0; this.wiredFor = 0; for (const lamp of this.lamps) lamp.out = -1;
   }
 }
+/** (never quite nothing: it always glows) */
+const VEILED = .05;
 const CELL = 8;
 /** The plate going down under a foot: two hard ticks of a sprung lid. */
 function clickSound(): void {

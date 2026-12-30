@@ -3607,7 +3607,7 @@ export class Player {
   private treehouseBoardBlocked = false;
   private get boardMountBlocked(): boolean {
     return this.kiteReleased && this.runLevel?.boss?.kite?.rides !== true || this.treehouseBoardBlocked || this.runLevel?.lostBoard?.waiting === true ||
-      (!this.freeSkate && this.runLevel?.minefields?.soft(this.pos) === true) ||
+      ((!this.freeSkate || this.grounded) && this.runLevel?.minefields?.soft(this.pos) === true) || // (and whoever rolls on to it is off it at once)
       (legacyFeetOnlyReplay() && !this.freeSkate && this.groundHit?.mesh?.userData.feetOnly === true);
   }
   // Travel axes, latched across zone boundaries: the course usually runs
@@ -10521,7 +10521,7 @@ export class Player {
     if (this.invulnTimer > 0 || this.invincible) return;
     // Nitro under his foot is the end of him there and then: its blast grows more slowly than he runs.
     const green = level.minefields?.buried.touched;
-    if (green) { this.die('blast', green.pos); return; }
+    if (green) { this.die('blast', green.blow ?? green.pos); return; }
     const center = BLAST_AT.set(this.pos.x, this.pos.y + 0.9, this.pos.z);
     for (const ex of level.explosions) {
       if (ex.safe || ex.t > CONST.blastGrow + 0.05) continue;
