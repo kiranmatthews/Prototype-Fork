@@ -23329,3 +23329,43 @@ measured on a real graphics card: the browser here draws in software, 0.6
 to 1.1 million triangles in a frame. Its sounds were measured and not
 heard. The Vietnamese on five shop boards should be read once by somebody
 who speaks it.
+
+## 2026-12-30 — King Tide: a beach chief fought on foot, from stool to stool
+
+**Prompt to a fight playable from start to finish took about 5 hours 17 minutes** (29 December, 08:28–13:45 UTC). Most of it went on the design and on parts built side by side. The time after that went on a longer race and finale, the skinning page, seven reviews and two rounds of fresh readers, and on what they found.
+
+- **Brief:** a boss about classic platforming on foot: jumps, spins, platform to platform, minions, attacks to evade. A tribal chief on a beach, two to three times Bone Man's size. A greybox about gameplay, with character and prop rigs that can be skinned later.
+- **Place:** a level of its own, `king-tide`, in no campaign slot yet.
+- **Idea:** he comes down on a stool, so be on the one next door: that one throws the rider. The same seven logs stand planted, then float, then run past in rows, because he drums the tide in.
+- **The chief:** a sea ogre 5.9 m tall (2.3 times Bone Man), crowned, enthroned and drummed in with what the tide leaves on a beach. His crown, necklace, staff and drum are paddles, boards, net floats, a channel marker and his own belly, so he borrows no real people's dress.
+- **Round one, low tide:** his staff drives a log into the sand and the logs next door throw whoever is on them. It sticks, and he can be spun while he tugs at it: once after one blow, once after two. Then he comes down himself.
+- **Round two, the flood:** two leaps, then three, then four, counted out on his belly. His minions and a ring over the water come between.
+- **Round three, the race:** three crossings of two drifting rows under coconuts, each to spin a log of his throne out from under him.
+- **Finale:** five bounces on his belly beat the tide back out. He goes under and has to be gone after, comes up, is sent off along the lane and can be had again in the same breath.
+- **After a death** the rider goes back to the start of the round. Minions already beaten and throne logs already knocked out stay away.
+
+**Played by scripted riders** on the real `Player` and `Level`, by input alone:
+
+- An exact rider wins in 135 s without a death, about three quarters of it on the way from one stool to another.
+- So do riders a third of a second late, on eight-way keys, with Spin held in every air, or tapping Jump at every throw.
+- A rider who never spins, never jumps or never leaves his stool gets no further than the first, third and second hit.
+- Every jump and spin leaves at least 0.38 s to press in, and more than a thousand throws with the stick held every way never end in the water.
+
+**Difficulty by the usual yardstick.** The simulated average player died 1.9 times on the way through and a good one 0.4. The same two die 4.0 and 1.4 times against the Utu Boys. This compares the fights; it does not predict how often a person will die. The third crossing is the hardest moment: about three in ten average riders who come to it die there.
+
+**Seven independent reviews** (play, animation, camera, engine, skinning, code, sound) found 67 things. The worst: whoever kept pushing forward after knocking a log out was swallowed by the throne; a coconut never hurt anybody at the edge of a log, so the race could be waited out and then flown over; the first minions gathered just out of the spin's reach, and a simulated newcomer died to them twice a fight. All of that is mended, and the fight's own test now checks for it.
+
+**Read by fresh eyes.** Four simulated readers who knew nothing of the fight saw 26 strips of frames, two before a round of changes and two after it. Each would have done the right thing in 25 of the 26. What would have caught them out changed the fight:
+
+- The ring he slaps out was harmless on a stool in round one and deadly in round two. It crosses the stools in both now, drawn as one line, and no white flash runs ahead of it.
+- A white light that ran ahead of his staff was jumped instead of the staff. It is gone. The staff is seen to come all the way round, and stops at his side before it comes back.
+- The five bounces shared one health point, so the first seemed not to have counted. Every hit takes the same piece of the bar now.
+- He hid the rider when it mattered most. He is seen through there.
+- All four would have hit him while he tugged at a staff that was in for good. He leaves it now, and stands there with nothing open.
+
+- **Rigs:** 19 rigs with 252 joints and one contract, pinned by a test. King, groms, staff, crown pieces, stools, throne and coconuts are grey bodies hung on bones by name. The rock and everything lying on the beach are eight plain models without bones.
+- **Skinning:** a [page](https://kiranmatthews.github.io/Prototype-Fork/tools/king-tide/rig-review.html) shows every rig bound and in motion, gives out the pictures a model is made from, and fits a Tripo or Meshy model without bones to a rig while it plays. See [the guide](KING_TIDE_SKINNING.md). Its test models were sculpted in code: no real Tripo or Meshy file has been through it yet.
+- **Shared code:** an encounter can throw the rider sideways, knock him down without hurting him, say where its own sea stands, tell when he slides, and put its own landing mark in place of the game's cross. `src/tuning.ts` is unchanged.
+- **Checks:** the fight's own test in all its parts, rigs and parts, boss health bars, level checks, type check, production build and release size. In Chromium at 1920 × 1080 the built game was won by key presses alone, through the results, a retry, a death, another level and back, without a console error.
+- **Failing on `main` before this and untouched by it:** the full Rusty Rails test (*only a grind hurts her*), and the import check for The Last Straw, whose path is longer than an import may be.
+- **Not judged:** how it feels in a person's hands, how it sounds, and how it runs on a real graphics card or phone. Nobody has played it or listened to it yet.
