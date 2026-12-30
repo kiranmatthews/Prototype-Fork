@@ -43,7 +43,8 @@ for (const [file, exportName] of specs) {
     `${file} needs exactly one finish gate`,
   );
   assert.ok(
-    level.components.filter((component) => component.t === "camnode").length >= 2,
+    level.components.filter((component) => component.t === "camnode").length >= 2 ||
+      (exportName === "JUNGLE_GATE_RUN_LEVEL" && level.components.some(c => c.t === 'zone' && c.sideOn && c.dir === 'E')),
     `${file} needs an ordered camera route`,
   );
   levels.set(exportName, level);
@@ -283,23 +284,21 @@ assert.equal(
   1,
   "Jungle Gate must opt into the full level-local ledge recovery envelope",
 );
-assert.equal(count(jungle, "checkpoint"), 11);
+assert.equal(count(jungle, "checkpoint"), 15);
 assert.deepEqual(jungle.components.filter(c=>c.t==='checkpoint').map(c=>c.p),gateCheckpoints.map(p=>[...p]));
-assert.equal(jungle.components.filter(c=>c.kind==='metalbounce').length,3);
-assert.equal(count(jungle,'rail'),1);
-assert.equal(count(jungle,'ramp'),1);
-assert.ok(jungle.components.some(c=>c.t==='zone'&&c.dir==='E'));
+assert.equal(count(jungle, 'rail'), 8);
+assert.equal(count(jungle, 'vertramp'), 55);
+assert.ok(jungle.components.filter(c => c.t === 'vertramp').every(c => c.sideOn && c.vkind === 'half'));
+assert.ok(jungle.components.some(c => c.t === 'camnode' && c.cameraView && c.cameraTelephoto));
 for (const deck of gateDecks) {
   const platform=jungle.components.find(c=>c.t==='platform'&&c.nm===deck.name);
   assert.ok(platform, `Missing Ancient Gates receiver ${deck.name}`);
-  assert.deepEqual([platform.p[0]-platform.s[0]/2,platform.p[0]+platform.s[0]/2,platform.p[1]+platform.s[1]/2],
-    [deck.a,deck.b,deck.y], `Receiving geometry changed: ${deck.name}`);
+  const [a, b, y] = [platform.p[0] - platform.s[0] / 2, platform.p[0] + platform.s[0] / 2, platform.p[1] + platform.s[1] / 2];
+  assert.ok(Math.abs(a - deck.a) < 1e-6 && Math.abs(b - deck.b) < 1e-6 && Math.abs(y - deck.y) < 1e-6,
+    `Receiving geometry changed: ${deck.name}`);
   assert.notEqual(platform.edgeGrinding,false);
 }
-assert.equal(jungle.components.find(c=>c.t==='gate').p[0],1376);
-// The seven-metre arrow ascents intentionally require the existing ledge assist.
-const perfectBoingDeficit = 7 - 0.96 - (20 * 20) / (2 * 33);
-assert.ok(perfectBoingDeficit > -.25 && perfectBoingDeficit < 3.2);
+assert.equal(jungle.components.find(c => c.t === 'gate').p[0], 2355.2);
 
 const thornSource = readFileSync(path.join(root, "src/proceduralThorns.ts"), "utf8");
 for (const literal of [

@@ -1,6 +1,7 @@
 import { useLegacyCrateEnvelope } from './legacy-crate-envelope.mjs';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { createServer } from "vite";
@@ -390,8 +391,14 @@ try {
     "out-of-range level ledge assistance must be rejected",
   );
 
+  assert.equal(jungleGateEntry.data.ledgeAssist, 1);
+  // The old arrow stair is a fixture for the ledge tests below. The current
+  // Ancient Gates is a continuous side-on vert course with no arrow stair.
+  const stairs = JSON.parse(gunzipSync(await readFile(
+    new URL("./fixtures/ancient-gates-before-crate-refresh.json.gz", import.meta.url),
+  ))).find(entry => entry.id === jungleGateEntry.id);
   const gateScene = new THREE.Scene();
-  const gateLevel = new Level(gateScene, jungleGateEntry);
+  const gateLevel = new Level(gateScene, stairs);
   assert.equal(gateLevel.ledgeAssist, 1);
   assert.equal(gateLevel.captureData().ledgeAssist, 1);
   const receivingFaces = [

@@ -23613,3 +23613,30 @@ and several changes to the climb are open and written down in the
 - **Checks:** the level's own two tests in all their parts, the whole ride, mine rules, storm, bonus entrance, edge policy, level checks, browser test over 43 places, production build and release size (989,902,205 of 1,000,000,000 bytes). In the built game: picked from the menu, L through all 27 checkpoints, a death in the green, the gate with real keys, no console error. After the last small repairs only types, level data, mine rules and fields 17 and 18 were run again.
 - **Failing the same way on `main`:** `test-themed-bonus-flow` (it sets a boss's phase that can only be read).
 - **Not judged:** no person has played it. Whether the darkness suits a real screen, how the storm sounds and how fast it runs on a graphics card are open.
+
+## 2026-12-30 — The Ancient Gates, from the Sun Court to the Crown
+
+The brief was to rebuild Ancient Gates as a difficult, entirely side-scrolling vert level with Shopify toon shading. The first playable version took **13 minutes** from the prompt. The first MAX browser run was **21 minutes** from the prompt. A later workspace interruption paused verification for about six and a half hours.
+
+- The 2,355.2 m main course follows one eastbound side view through 16 sections with 15 checkpoint starts. The rider starts mounted. The same board tuning applies throughout, including the Hoard. The three upright loops handle their own lane changes.
+- The first hanging boxes teach the return swing. At Echo Door and the Bellows the same swing strikes a switch over the entry wall, building a bridge across the moat. A vertical line of fruit marks a return air. Fruit bending away from a lip marks a pop.
+- The Weaver teaches a grind straight from the hang. Floodgates moves three bowls together. River of Glass asks the rider to time the exit. At Two Rivers a high rail saves time while the lower pair of bowls holds eight boxes. Counterweights puts the rail and its launch on different cycles.
+- The Bridge of Stars leads from a 61 m grind into the biggest loop. The last gate links seven bowls, five spine transfers and a grind, ending in an 11 m drop. The full main layout has 55 bowls, 23 transfers and eight rails.
+- The bonus is above the west lip of the Gatekeeper's bowl. Pop left to enter or skate under it to continue. The Hoard adds eight bowls, a switch and a second high and low route. The box gem takes 163 main boxes including checkpoints and 46 bonus boxes.
+- The four courts use the Shopify daylight and toon renderer, printed concrete, flags, carved gate and pier models, and layered islands. The picker preview comes from the first backswing at MAX. The level IDs and unlock stay the same. Exact old stock saves resolve to the remake and edited copies keep their own layout.
+
+The automated collection route on the real Player and Level reached the main gate in 18,033 fixed steps (5:00.55) with all 15 checkpoints, both switches, seven rails, three loops, 23 transfers, 163 boxes and no deaths. It passed under the optional balcony and earned no gem. The independent Hoard run reached its exit in 3,326 steps with all 46 boxes and no deaths.
+
+The high line used all eight rails, 21 transfers and all three loops in a deathless trial. The race clock read **2:59.05** against gold **3:20**, silver **4:10** and bronze **5:25**. The fast line inside the Hoard took 1,817 steps and returned 25 boxes. All 436 floor probes under the two routes' stacked boxes met their supports. The other placements are over the entry lips.
+
+A deliberate miss at Echo Door dropped the rider in the moat. The restart kept the board and saved boxes at x=377. The retry opened the bridge and reached Sun Wheel. Earning a life on the way took Modern's counter from one back to zero. The ride test now distinguishes that reward from a new death.
+
+All 15 checkpoint starts separately reached the next stop or the finish from rest. The tests used the existing checkpoint warp and restart, then ordinary controller inputs. For a single restart, run `node tools/test-ancient-gates-journey.mjs --section=12 --to=12` (Counterweights). Omit the section arguments for the whole main line or use `--trial` for the clock and high rail.
+
+In Chromium at native 1600 × 900 (MAX), a single run took the west exit into the Hoard, brought all 46 boxes back to the same checkpoint with 85 already banked, and cleared the last gate with **209/209**, all 15 checkpoints and no deaths. The campaign recorded the clear and the box gem. Shopify toon shading stayed active on both routes. The browser reported no page, console or asset errors.
+
+The results screen unlocked the time trial at the authored gold target. Both checkpoint keys worked, and the live Echo Door fall restored ten banked boxes. A retry reached the fourth checkpoint with twenty. Missing the Hoard switch after collecting eight boxes returned the rider to the original course with four lives, no bonus credit and the bonus still open.
+
+All seven timing variations passed. Two fresh starts at the last checkpoint varied the delay before popping out of each hang from one to fourteen fixed steps. Both runs crossed all five spines, caught the last grind and reached the exit. The other runs tested the Echo switch, two approaches to the moving rail at Counterweights and delayed starts at Floodgates and River of Glass. The level checks, production build and release-size check passed.
+
+With both previous stock layouts in browser storage, choosing The Ancient Gates from MENU in the packaged game loaded 55 bowls and 15 checkpoints. The two stored layouts remained byte-for-byte identical. Chromium could not validate the certificate for the GitHub-hosted debug warp arrows on this machine. The project's `npm run preview` serves the same paintings from the checkout. Both arrows matched their pinned originals at all three sizes.

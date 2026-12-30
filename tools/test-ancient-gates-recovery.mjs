@@ -1,24 +1,26 @@
 import assert from 'node:assert/strict';
-import {mkdir,writeFile} from 'node:fs/promises';
-import {withBlockworksRuntime} from './blockworks-runner.mjs';
-import {runAncientGates} from './ancient-gates-pilot.mjs';
-import {puzzleControls} from './puzzle-controls.mjs';
-const output=process.env.ANCIENT_GATES_OUTPUT||'/private/tmp/ancient-gates-native';await mkdir(output,{recursive:true});
-await withBlockworksRuntime(async r=>{
- r.report={stage:'start',actions:[],evidence:[]};const c=puzzleControls(r);
- const run=gen=>{let next=gen.next();while(!next.done){r.tick(next.value);next=gen.next();}return next.value;};
- try{
-  run(runAncientGates(r,{from:0,to:0}));
-  const before={deaths:r.p.totalDeaths,crates:r.p.cratesBroken,spawn:r.l.currentSpawn.toArray()};
-  run(c.walk([69.5,3,0],'return over the banked timber bridge to test a missed gap'));
-  run(c.until(()=>r.p.state==='dead',{moveX:-1},{label:'intentional missed Root Steps gap',allowDeath:true,limit:400}));
-  const death={position:r.p.pos.toArray(),deaths:r.p.totalDeaths};
-  run(c.until(()=>r.p.grounded&&r.p.state==='ride'&&!r.p.isBailing,{}, {label:'automatic checkpoint respawn',allowDeath:true,limit:700}));
-  run(c.stepFor(30));
-  const after={deaths:r.p.totalDeaths,crates:r.p.cratesBroken,position:r.p.pos.toArray(),bridge:r.l.spinBridges[0].deployed};
-  assert.equal(after.deaths,before.deaths+1);assert.equal(after.crates,before.crates);
-  assert.ok(after.bridge);assert.ok(Math.abs(after.position[0]-105)<.2&&Math.abs(after.position[1]-3)<.1);
-  r.report.result={before,death,after,frames:r.frame};console.log(JSON.stringify(r.report.result));
- }catch(e){r.report.failure=String(e);throw e;}
- finally{await writeFile(`${output}/recovery.json`,JSON.stringify({report:r.report,trace:r.trace},null,2));}
-},{modulePath:'/src/levels/ancient-gates-route.ts',levelId:'jungle-gate-run',source:m=>m.JUNGLE_GATE_RUN_LEVEL,maxFrames:8000,endlessDeaths:true});
+import { withGates } from './ancient-gates-runner.mjs';
+import { runAncientGates } from './ancient-gates-pilot.mjs';
+
+// Bank the checkpoint by actually crossing the Weaver. Jumping straight
+// out of Echo before hitting the key should lead into the moat.
+await withGates((r, ride) => {
+  const { p, l } = r;
+  const miss = ride(runAncientGates(r, { expectMiss: true }));
+  const stop = l.checkpoints[2];
+  assert.equal(miss.state, 'dead');
+  assert.equal(miss.deaths, 1);
+  assert.equal(miss.switches, 0);
+  assert.equal(l.activeCheckpoint, stop);
+  assert.ok(stop.savedCratesBroken > 0);
+  r.until(() => p.grounded && p.state === 'ride' && !p.isBailing, {}, { allowDeath: true, maxFrames: 720 });
+  assert.equal(p.totalDeaths, 1);
+  assert.equal(p.cratesBroken, stop.savedCratesBroken);
+  assert.ok(p.freeSkate && p.pos.distanceTo(stop.spawnPos) < .3);
+  const retry = ride(runAncientGates(r, { to: 3 }));
+  assert.equal(retry.switches, 1);
+  assert.equal(retry.checkpoints, 4);
+  assert.equal(retry.deaths, 0);
+  assert.equal(p.totalDeaths, 0, 'A life earned on the retry pays off the first fall in Modern');
+  console.log({ fall: miss.position, respawn: stop.spawnPos.toArray(), retry: retry.position });
+}, { checkpoint: 2 });

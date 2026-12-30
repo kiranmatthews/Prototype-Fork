@@ -4,7 +4,7 @@ import {gunzipSync} from 'node:zlib';
 import {createServer} from 'vite';
 const storage=new Map();
 globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))};
-globalThis.window={location:{search:'?lite'},addEventListener(){}};
+globalThis.window={location:{search:''},addEventListener(){}};
 const server=await createServer({configFile:false,appType:'custom',logLevel:'silent',optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
 try{
  const api=await server.ssrLoadModule('/src/level.ts'),{migrateCrateLayout}=await server.ssrLoadModule('/src/crateDimensions.ts');
@@ -12,7 +12,7 @@ try{
  let saves=0,edits=0;
  for(const raw of entries){const migrated=structuredClone(raw);migrateCrateLayout(migrated.data);
   const builtin=api.BUILTIN_LEVELS.find(e=>e.id===raw.id);assert.ok(builtin);
-  assert.equal(builtin.data.components.filter(c=>c.t==='crate').length,raw.id==='jungle-gate-run'?125:53);
+  assert.equal(builtin.data.components.filter(c=>c.t==='crate').length,raw.id==='jungle-gate-run'?150:47);
   for(const entry of [raw,migrated]){
    assert.ok(api.setUserLevels([entry]));const stored=storage.get('solProtoUserLevels');
    assert.equal(api.findLevel(entry.id),builtin);assert.equal(api.isOverridden(entry.id),false);

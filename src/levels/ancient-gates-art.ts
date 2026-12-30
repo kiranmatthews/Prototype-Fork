@@ -1,168 +1,200 @@
-import type {CustomComponent,CustomLevelData} from '../level';
-import {ANCIENT_NATIVE_SIZE,ANCIENT_CLIFF_CROWN} from '../ancientGatesAssetBounds';
-import {ANCIENT_GATES_ASSETS} from '../ancientGatesAssets';
+import type { CustomComponent } from '../level';
+import { ANCIENT_NATIVE_SIZE, ANCIENT_CLIFF_CROWN } from '../ancientGatesAssetBounds';
+import { shopifyParkDaylight } from './shopify-park';
+import type { Section } from './ancient-gates-kit';
+import type { ShopifySetData } from '../shopifySet';
 
-type P=[number,number,number];
-type Kind=keyof typeof ANCIENT_NATIVE_SIZE;
-type Deck={a:number;b:number;y:number;name:string};
-const FLOOR=-32;
-const random=(n:number)=>{const v=Math.sin(n*12.9898+7.13)*43758.5453;return v-Math.floor(v);};
-const STONE=['#fff3dd','#f9e7cd','#efe4cd','#f2e9ce'];
-const dimensions=(kind:Kind,height:number):P=>ANCIENT_NATIVE_SIZE[kind].map(v=>v*height/ANCIENT_NATIVE_SIZE[kind][1]) as P;
+export type Court = 'sun' | 'jade' | 'ember' | 'crown';
 
-export const ANCIENT_GATES_ATMOSPHERE:CustomLevelData['atmosphere']={
- backdrop:'fog',fogEnabled:true,fogNear:48,fogFar:185,fogColor:'#477e79',
- ambientSky:'#c1e2da',ambientGround:'#997047',ambientIntensity:1.16,
- sunColor:'#ffe1a6',sunIntensity:2.05,sunDirection:[-.48,.8,.35],
- fillColor:'#9ac9dc',fillIntensity:.72,shadowStrength:.78,drawDistance:340,
-};
-export const ANCIENT_HOARD_ATMOSPHERE:CustomLevelData['atmosphere']={
- backdrop:'fog',fogEnabled:true,fogNear:35,fogFar:110,fogColor:'#254d50',
- ambientSky:'#aed9ca',ambientGround:'#967347',ambientIntensity:1.14,
- sunColor:'#ffdaa3',sunIntensity:1.7,sunDirection:[-.35,.8,.48],
- fillColor:'#70bec0',fillIntensity:.65,shadowStrength:.7,drawDistance:240,
-};
+// Each court has a print for the cut ends of its bowls, a second for the
+// steeper spines, and a matching pennant over the checkpoint boxes.
+export const stone = {
+  sun: { deck: 'tan|waves-coral|free', base: 'teal|dark|free', bowl: 'check-teal|big-weave-green|tan|yellow',
+    ridge: 'check-gold|big-waves-coral|tan|mint', key: 'yellow', shade: 'teal', flag: 'scurve' },
+  jade: { deck: 'teal|weave-green|free', base: 'mint|dark|free', bowl: 'check-gold|big-weave-green|teal|mint',
+    ridge: 'check-teal|big-waves-blue|teal|yellow', key: 'mint', shade: 'blue', flag: 'wavycheck' },
+  ember: { deck: 'salmon|slant-orange|free', base: 'pink|plum|free', bowl: 'check-coral|big-waves-plum|salmon|yellow',
+    ridge: 'check-navy|big-slant-orange|salmon|cream', key: 'coral', shade: 'plum', flag: 'diagonal' },
+  crown: { deck: 'lilac|waves-plum|free', base: 'lilac|plum|free', bowl: 'check-violet|big-waves-plum|lilac|yellow',
+    ridge: 'check-gold|big-waves-plum|lilac|mint', key: 'yellow', shade: 'violet', flag: 'bricks' },
+} as const;
 
-function workshop(){
- const out:CustomComponent[]=[];
- // The kit loader normalizes each axis independently. Restore the measured
- // GLB dimensions here, then apply one scalar: no squeezed or stretched props.
- const prop=(kind:Kind,p:P,height:number,nm:string,color='#ffffff',yaw=0)=>{
-  const s=dimensions(kind,height).map(v=>Math.round(v*1e6)/1e6) as P;
-  const c:CustomComponent={t:'decor',dkind:kind,p:p.map(v=>Math.round(v*1000)/1000||0) as P,s,...(color==='#ffffff'?{}:{color}),...(yaw?{yaw}:{}),solid:false,scenerySolid:false,grp:90,nm};
-  out.push(c);return c;
- };
- const widthProp=(kind:Kind,p:P,width:number,nm:string,color='#ffffff',yaw=0)=>
-  prop(kind,p,width*ANCIENT_NATIVE_SIZE[kind][1]/ANCIENT_NATIVE_SIZE[kind][0],nm,color,yaw);
- const torch=(x:number,y:number,z:number,scale=.85)=>out.push({t:'torch',p:[x,y,z],rise:2.3,w:scale,grp:90,nm:'Grounded gatekeeper brazier'});
- const pier=(x:number,bottom:number,top:number,z:number,width=4.2,nm='Load-bearing tiki pier')=>{
-  const ratio=ANCIENT_NATIVE_SIZE.ancienttikipier;
-  const maxH=Math.min(10,width*ratio[1]/Math.max(ratio[0],ratio[2]));
-  const count=Math.max(1,Math.ceil((top-bottom)/maxH));
-  // Capitals and feet have a small mortar overlap, including the deck bearing.
-  const h=(top-bottom)/(1+.97*(count-1));
-  for(let i=0;i<count;i++)prop('ancienttikipier',[x,bottom+i*h*.97,z],h,`${nm} · tier ${i+1}`);
- };
- const gateway=(x:number,y:number,z:number,h:number,nm:string)=>{
-  const s=dimensions('ancienttikigate',h);
-  for(const side of [-1,1])for(const depth of [-.31,0,.31])
-   pier(x+side*s[0]*.35,FLOOR,y+.15,z+depth*s[2],Math.min(4.4,s[0]*.24),`${nm} foundation`);
-  prop('ancienttikigate',[x,y,z],h,nm);
- };
- const banks=(start:number,end:number,bonus=false)=>{
-  const matte=bonus?'ancientgatehoard':'ancientgatevalley',native=ANCIENT_GATES_ASSETS[matte].size;
-  const height=bonus?160:260,width=height*native[0]/native[1],step=width*.76;
-  // Add depth behind the complete existing 3D scene. Image proportions stay
-  // native; overlapping soft edges prevent a rectangular panorama boundary.
-  for(let x=start,i=0;x<end+step;x+=step,i++)out.push({t:'decor',dkind:matte,
-   p:[x,bonus?-100:-175,(bonus?-112:-210)-i%2*.2],s:[width,height,.02],
-   solid:false,scenerySolid:false,grp:90,nm:'Distant painted jungle panorama'});
-  for(let x=start,i=0;x<end;x+=32,i++){
-   const h=bonus?32+random(i)*8:39+random(i)*14,z=bonus?-25:-34-random(i+2)*9;
-   const rock=prop('ancientcanyonrock',[x,FLOOR-7,z],h,'Rooted sandstone canyon buttress','#ffffff',0);
-   // Measured vertical intersection with the native rock, not its bounding-box
-   // crown. The trunk's roots overlap that surface slightly to avoid air gaps.
-   const rootY=rock.p[1]+h*ANCIENT_CLIFF_CROWN-2.5;
-   prop('treehousemossrock',[x,rootY-2.4,z],4,'Embedded root-bearing moss plinth','#d6dfbb',0);
-   prop(i%2?'trialsv2treeb':'trialsv2treea',[x,rootY,z],bonus?13+random(i+5)*3:17+random(i+5)*6,
-    'Native-proportion Meshy tree rooted in canyon rock',i%2?'#e7efcb':'#d7ebcf',random(i+1)*360);
-   if(i%2===0)prop('ancienttropicalplant',[x+.5,rootY-.15,z+1],3.5,'Rock-crown rooted tropical planting','#ffffff',i*37);
-  }
-  for(let x=start+38,i=0;x<end;x+=112,i++){
-   prop('ancienttikishrine',[x,FLOOR-12,bonus?-52:-78],bonus?51:64+random(i+20)*15,
-    'Grounded distant tiki shrine','#e6efdf',i%2?-12:9);
-   if(!bonus)prop('ancientcanyonrock',[x+32,FLOOR-23,-110],75+random(i+30)*18,
-    'Three-dimensional far canyon ridge','#b9d5c0',i%2?165:15);
-  }
- };
- const deckDress=(d:Deck,index:number,wood=false,underpass=false,depthCenter=0)=>{
-  const span=d.b-d.a,n=Math.ceil(span/3.2),tile=span/n;
-  for(let k=0;k<n;k++){
-   const x=d.a+(k+.5)*tile;
-   for(const side of [-.5,.5])widthProp('stonepaver',[x,d.y-tile*.14+.08,depthCenter+side*tile],tile,
-    `${d.name} paving`,STONE[(index+k)%4],index%2?180:0);
-  }
-  const fasciaCount=Math.ceil(span/4.2),step=span/fasciaCount;
-  for(let k=0;k<fasciaCount;k++){
-   const x=d.a+(k+.5)*step,kind=wood?'trialsv2beam':'stonecornice';
-   const h=step*ANCIENT_NATIVE_SIZE[kind][1]/ANCIENT_NATIVE_SIZE[kind][0];
-   widthProp(kind,[x,d.y-h-.12,depthCenter+2.85],step,`${d.name} fascia`,wood?'#efd1a1':STONE[(index+k)%4]);
-   for(const side of [-1,1]){
-    if(depthCenter!==0||(d.a===-24&&x<-10)||(side===-1&&x>1119&&x<1137))continue;
-    widthProp('trialsv2beam',[x,d.y-.12,side*1.18],step,`${d.name} coping`,'#e8d4a5');
-   }
-  }
-  const supports=Math.max(1,Math.ceil(span/10));
-  for(let k=0;k<supports;k++){
-   const x=d.a+(k+.5)*span/supports;
-   pier(x,FLOOR,d.y-1.05,underpass?-5.4:depthCenter,Math.min(4.2,span/supports-.3),`${d.name} foundation`);
-   if(underpass)widthProp('trialsv2beam',[x,d.y-1.25,-2.7],7,`${d.name} supported gallery cantilever`,'#e4bc88',90);
-  }
-  for(let x=d.a+3.2,j=0;x<d.b-2.5;x+=10,j++){
-   prop('ancienttropicalplant',[x,d.y-.12,depthCenter-2.65],1.45,
-    `${d.name} planting`,'#ffffff',j%2?12:-10);
-   if((index+j)%3===0)prop('treehousemossrock',[x+1.6,d.y-.1,depthCenter-2.6],.62,
-    `${d.name} moss stone`,'#dfe6bf',random(x)*360);
-  }
- };
- return {out,prop,widthProp,pier,gateway,torch,banks,deckDress};
-}
+type Point = [number, number, number];
+type Kind = keyof typeof ANCIENT_NATIVE_SIZE;
+const r = (n: number): number => Math.round(n * 1000) / 1000;
+const seed = (i: number): number => { const v = Math.sin(i * 32.17 + 15.2) * 3495; return v - Math.floor(v); };
 
-/** Only scenery changes. Authored collision, gaps, checkpoints and timings stay source-owned. */
-export function dressAncientGates(source:CustomComponent[],decks:readonly Deck[]):CustomComponent[]{
- const {out,prop,widthProp,pier,gateway,torch,banks,deckDress}=workshop();
- const woodGroups=new Set([1,4,7,9]);
- for(const c of source){
-  if(['spinbridge','mover','crumble','phasepad','ramp'].includes(c.t))c.dkind='trialsv2plank';
-  if(c.t==='mesh'&&c.outline)c.dkind='stonepaver';
-  if(['platform','ramp','mesh'].includes(c.t)){
-   c.tex=woodGroups.has(c.grp??0)?'treehouse-timber':'crown-limestone';
-   c.color=woodGroups.has(c.grp??0)?'#e6bf86':'#e5c797';
-  }else if(c.t==='mover'||c.t==='spinbridge'||c.t==='crumble'){
-   c.tex='bridge-timber';c.color=c.t==='crumble'?'#e8b16a':'#d7ac71';
-  }else if(c.t==='crusher'){c.dkind='ancientcanyonrock';c.tex='crown-limestone';c.color='#ffffff';}
-  else if(c.t==='pit')c.invisible=true;
- }
- decks.forEach((d,i)=>deckDress(d,i,woodGroups.has(source.find(c=>c.t==='platform'&&c.nm===d.name)?.grp??0)));
- // The optional side entrance has its own slab and structural bearing.
- deckDress({a:1119,b:1137,y:8,name:'Reliquary alcove'},0,false,false,-3.7);
- banks(-45,1480);
- for(const [x,y,z,h,name] of [
-  [-17,-3,-18,14,'Root gatehouse'],[153,-1,-24,23,'Split timber gate'],
-  [285,0,-19,24,'Mossback spiral portal'],[626,-7,-19,27,'Broken aqueduct near arch'],
-  [679,-10,-22,30,'Broken aqueduct far arch'],[862,-1,-20,26,'Lantern fire-mouth portal'],
-  [1083,-5,-20,26,'Sunken broken gateway'],[1128,3,-23,23,'Gatekeeper reliquary entrance'],
-  [1160,-6,-22,26,'Sunken ferry watergate'],[1235,5,-25,31,'Crown ascent shrine gate'],
-  [1376,8,-24,24,'The final Ancient Gate'],
- ] as const)gateway(x,y,z,h,name);
- // Native moving assemblies own their fitted winch frames and chains.
- for(const c of source.filter(c=>c.t==='pendulum')){
-  pier(c.p[0],FLOOR,c.p[1]-.2,-5.5,2.4,'Wind-bell anchor tower');
-  widthProp('trialsv2beam',[c.p[0],c.p[1]-.3,-2.7],7,'Supported wind-bell hanger','#e2bc8c',90);
- }
- for(const c of source.filter(c=>c.t==='ramp')){
-  const yaw=(c.yaw??0)*Math.PI/180;
-  for(const t of [0,.5,1]){
-   const z=(.5-t)*(c.len??10);
-   pier(c.p[0]+Math.sin(yaw)*z,FLOOR,c.p[1]+t*(c.rise??4)-.45,c.p[2]+Math.cos(yaw)*z,2.8,'Aqueduct kicker bearing');
-  }
- }
- for(const c of source.filter(c=>c.t==='spinbridge'))pier(c.p[0],FLOOR,c.p[1]-.25,0,2.8,'Timber gate hinge foundation');
- for(const x of [0,105,221,343,456,589,709,835,945,1055,1181,1286,1365]){
-  const d=decks.find(d=>x>=d.a&&x<=d.b);if(d)torch(x,d.y,-2.5);
- }
- prop('ancienttikishrine',[1410,FLOOR,-53],78,'Sanctuary beyond the final gate');
- return out;
-}
+/** All of the carved work is the shipped Gates Tripo/Meshy kit, at a
+ * single scale per piece. The painted courses and their frames use the
+ * Shopify set so they share the rider's ink, light, haze and moving sky. */
+export function dressAncientGates(components: CustomComponent[], sections: Section[], bonus: boolean) {
+  const end = sections[sections.length - 1].b;
+  const lowest = Math.min(...components.filter(c => c.t === 'vertramp').map(c => c.p[1] - (c.amp ?? 0)));
+  const sea = Math.floor(lowest) - 8, bed = sea - 4;
+  const beams: NonNullable<ShopifySetData['beams']> = [], columns: NonNullable<ShopifySetData['columns']> = [];
+  const banners: NonNullable<ShopifySetData['banners']> = [];
+  const scenery: CustomComponent[] = [];
+  const prop = (dkind: Kind, x: number, y: number, z: number, h: number, nm: string, yaw = 0, color = '#ffffff'): void => {
+    const s = ANCIENT_NATIVE_SIZE[dkind].map(v => v * h / ANCIENT_NATIVE_SIZE[dkind][1]) as Point;
+    scenery.push({ t: 'decor', dkind, p: [r(x), r(y), r(z)], s, nm, yaw: r(yaw), color, grp: 90, solid: false, scenerySolid: false });
+  };
+  const beam = (paint: string, x: number, y: number, z: number, w: number, h: number, d: number, lean = 0): void => {
+    beams.push([paint, r(x), r(y), r(z), r(w), r(h), r(d), 0, r(lean)]);
+  };
+  const column = (paint: string, x: number, y: number, z: number, radius: number, h: number, top = radius): void => {
+    columns.push([paint, r(x), r(y), r(z), radius, r(h), top, 8]);
+  };
+  const courtAt = (x: number) => sections.find(s => x < s.b) ?? sections[sections.length - 1];
+  const plinth = (x: number, y: number, z: number, width: number, depth: number): void => {
+    const palette = stone[courtAt(x).court];
+    beam(palette.shade + '|tan', x, (y + bed) / 2, z, width, y - bed, depth);
+  };
+  const torch = (x: number, y: number, z: number): void => {
+    scenery.push({ t: 'torch', p: [r(x), r(y), z], rise: 2.2, w: .82, grp: 90, nm: 'Votive flame' });
+  };
 
-export function dressAncientHoard(source:CustomComponent[]):CustomComponent[]{
- const {out,prop,gateway,torch,banks,deckDress}=workshop();
- for(const c of source){if(c.t==='mesh'){if(c.outline)c.dkind='stonepaver';c.tex='crown-limestone';c.color=c.outline?'#b6d8b2':'#d6c592';}else if(c.t==='pit')c.invisible=true;}
- const decks=source.filter(c=>c.t==='mesh'&&!c.outline&&c.s).map(c=>({a:c.p[0]-c.s![0]/2,b:c.p[0]+c.s![0]/2,y:c.p[1]+c.s![1]/2,name:c.nm??'Hoard gallery'}));
- decks.forEach((d,i)=>deckDress(d,i,false,d.y>2));
- banks(-35,280,true);
- for(const [x,y,h] of [[-8,-3,21],[91,-2,23],[143,-3,24],[197,-2,25]])gateway(x,y,-19,h,'Gatekeeper reliquary portal');
- for(const x of [-8,22,45,86,98,138,152,183,195])torch(x,0,-2.6);
- prop('ancienttikishrine',[201,FLOOR,-49],62,'Gatekeeper treasury shrine');
- return out;
+  // Overlook and bowl supports are spaced to leave windows onto the valley.
+  for (const c of components) {
+    const [x, y] = c.p, palette = stone[courtAt(x).court];
+    if (c.t === 'platform' && c.s) {
+      const [w, h] = c.s, bottom = y - h / 2, top = y + h / 2;
+      if (c.nm === 'Reliquary balcony') {
+        for (const dx of [-2, 2]) {
+          column('plum', x + dx, bed, -3.6, .46, bottom - bed);
+          beam('yellow', x + dx, bottom - .25, -1.3, .62, .55, 5.7);
+        }
+        continue;
+      }
+      const n = Math.max(1, Math.round(w / 11));
+      for (let i = 0; i < n; ++i) {
+        const at = x - w / 2 + (i + .5) * w / n;
+        const height = Math.min(10, bottom - bed, w / n * 1.75);
+        if (bottom - height > bed) plinth(at, bottom - height + .2, 0, 3.4, 3.5);
+        prop('ancienttikipier', at, bottom - height, 0, height + .08, 'Carved bearing');
+        beam(palette.key, at, bottom - .14, 0, Math.min(w / n - .1, 4.6), .36, 5.1);
+        if (c.edgeGrinding === false) {
+          // Gold rivets along the base, below the moving silhouette.
+          beam(palette.key, at, y, 3.03, .52, .52, .12, 45);
+        }
+      }
+      if (c.edgeGrinding !== false) {
+        for (const side of [-1, 1]) {
+          prop('ancienttropicalplant', x + side * (w / 2 - 2), top - .12, -2.7,
+            1.2 + seed(x * side) * .7, 'Flowering bromeliads', side * 16);
+        }
+      }
+    }
+    if (c.t === 'mover' && c.s) {
+      // The inner piston retracts into this socket. The moving plinth and
+      // both walls ride the same sine in the level's own component data.
+      const socket = y - (c.amp ?? 0) - .85;
+      for (const side of [-1, 1]) {
+        const at = x + side * c.s[0] * .27;
+        column('dark', at, bed, 0, 2, socket - bed, 1.45);
+        column('yellow', at, socket - .65, 0, 1.8, .65);
+      }
+      // Striping along the stationary lift guides is a height reference
+      // from the neighbouring bowl, including when the rider is airborne.
+      for (const side of [-1, 1]) {
+        const at = x + side * c.s[0] * .37, top = y + (c.amp ?? 0) + 6;
+        column('dark', at, bed, -4.5, .34, top - bed);
+        for (let i = 0; i < 3; ++i) column(palette.key, at, top - i - .45, -4.5, .42, .45);
+      }
+    }
+    if (c.t === 'rail' && c.pts && !c.amp) {
+      for (const [dx, , , dy = 0] of c.pts.slice(1, -1)) {
+        const at = x + dx, ht = y + dy;
+        column('dark', at, bed, -3.6, .26, ht - bed - .26);
+        beam('yellow', at, ht - .22, -1.7, .28, .28, 4);
+      }
+    }
+    if (c.loopSide && c.loopRadius) {
+      // Radial lintels behind the open ring leave the entire riding ribbon,
+      // both lanes and the fruit inside it visible from the side.
+      const radius = (c.loopRadius + 1.1) * 1.18;
+      for (let j = -7; j <= 7; ++j) {
+        const a = j * Math.PI / 12, reach = j % 2 ? 1.15 : 2.5;
+        const distance = radius + reach * .5;
+        beam(j % 2 ? palette.key : 'gold', x + Math.sin(a) * distance, y + c.loopRadius + Math.cos(a) * distance,
+          -8, .65, reach, .8, -j * 15);
+      }
+    }
+  }
+
+  const standard = (x: number, top: number, z: number, court: Court, sign: number, size: number): void => {
+    const clothX = x + sign * size * .5;
+    column('post', x, bed, z, .21, top - bed + .55);
+    column('yellow', x, top + .55, z, .4, .88, .06);
+    beam(stone[court].key, clothX, top, z, size + .8, .2, .26);
+    banners.push([stone[court].flag, r(clothX - size / 2), r(top), r(z + .17), 0, size, r(size * 1.75)]);
+  };
+  const arch = (x: number, y: number, h: number, court: Court, label: string): void => {
+    const z = -h * .88 - 6, foot = y - h * .34;
+    for (const sign of [-1, 1]) {
+      const post = x + sign * h * .34;
+      plinth(post, foot + 1, z, h * .26, h * .37);
+      beam(stone[court].key, post, foot + .32, z, h * .29, .82, h * .42);
+      // Keep the first return-wall boxes clear of the banner silhouette.
+      standard(x + sign * h * (x === 0 ? .76 : .56), y + .39 * h, z + 3, court, sign, 3.2);
+      prop('ancienttropicalplant', x + sign * h * .38, foot + .6, z + h * .18, 5.5, 'Gate gardens', sign * 32);
+    }
+    prop('ancienttikigate', x, foot, z, h, label);
+  };
+
+  for (const [i, s] of sections.entries()) {
+    if (!i || s.court !== sections[i - 1].court) {
+      arch(s.a, s.y, bonus ? 16 : 19 + i / 4, s.court, s.name);
+    } else {
+      // Between the great gates a pair of standards marks the checkpoint.
+      // Leave a view through to the valley and the next climb.
+      for (const side of [-1, 1]) {
+        const post = s.a + side * 7;
+        standard(post, s.y + 6.5, -8, s.court, side, 2.1);
+        plinth(post, s.y - 3, -8, 3, 3);
+        prop('ancienttikipier', post, s.y - 3.7, -8, 6, 'Wayside guardian', -side * 18);
+      }
+    }
+    for (const side of [-1, 1]) torch(s.a + side * 3.6, s.y, -2.2);
+    // Vary the depth of the valley. The shrine on the opposite bank is
+    // at its tallest where the player has furthest to climb.
+    const middle = (s.a + s.b) / 2;
+    const height = s.y - bed + 27 + i % 4 * 5;
+    prop('ancienttikishrine', middle, bed - 4, -76 - i % 3 * 11, height, 'Temple on the far bank',
+      i % 2 ? -14 : 16, s.court === 'ember' ? '#ffb17d' : '#b4e1e4');
+    if (s.court === 'crown') {
+      for (const side of [-1, 1]) prop('ancienttikishrine', middle + side * height * .52, bed - 4, -90,
+        height * .77, 'Heavenly court', side * -12, '#cec4ff');
+    }
+  }
+  const finish = components.find(c => c.t === 'gate')!;
+  arch(finish.p[0], finish.p[1], bonus ? 17 : 23, 'crown', 'Gate of the heavens');
+  for (const side of [-1, 1]) torch(finish.p[0] + side * 4, finish.p[1], -2.2);
+
+  // Tiered shelves with real depth between them. The tree roots meet the
+  // measured crown of the cliff, a little below its bounding-box top.
+  const tints = { sun: '#edd7b4', jade: '#90c5b5', ember: '#ffa17a', crown: '#bbb1ee' };
+  for (let i = 0, x = -42; x <= end + 52; i++, x += 26 + seed(i) * 17) {
+    const s = courtAt(x), z = -43 - seed(i + 36) * 14, top = s.y + seed(i + 7) * 15 - 5;
+    const height = Math.min(47, top - bed + 5);
+    const base = top - height;
+    if (base > bed) plinth(x, base + 5, z, height * .54, height * .55);
+    prop('ancientcanyonrock', x, base, z, height, 'Sandstone tooth', 0, tints[s.court]);
+    const roots = base + ANCIENT_CLIFF_CROWN * height - 1.6;
+    if (s.court === 'ember') {
+      prop('ancienttikipier', x, roots, z, 12 + seed(i + 35) * 9, 'Sentinel of the fire court', i % 2 ? 16 : -12, '#ffb581');
+    } else {
+      prop(i % 2 ? 'trialsv2treea' : 'trialsv2treeb', x, roots, z, 9 + seed(i + 15) * 8,
+        'Tree on the escarpment', 360 * seed(i + 55), s.court === 'crown' ? '#dad2ff' : '#caf4dc');
+    }
+    prop('ancienttropicalplant', x + 2, roots - .5, z + 1, 3.4, 'Wild ginger', i * 13);
+  }
+  components.push(...scenery);
+  const look = shopifyParkDaylight();
+  const set: ShopifySetData = { park: 'beach', at: [end / 2, sea + 2.88, -540], beams, columns, banners };
+  return {
+    killY: sea - 7,
+    look: { ...look, shopifySet: set, atmosphere: { ...look.atmosphere,
+      backdrop: 'painted sky' as const, hazeElevation: .055, fogNear: 53, fogFar: 178,
+      fogColor: bonus ? '#c6b0dc' : '#b7e5ee', drawDistance: 470 } },
+  };
 }

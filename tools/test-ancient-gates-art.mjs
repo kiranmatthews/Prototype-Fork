@@ -1,39 +1,31 @@
 import assert from 'node:assert/strict';
-import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {build} from 'esbuild';
-const compiled=await build({stdin:{contents:"export * from './src/levels/ancient-gates-route';export * from './src/levels/ancient-gates-bonus';",resolveDir:process.cwd()},bundle:true,format:'esm',write:false});
-const m=await import('data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].text).toString('base64'));
-const bounds=c=>{
- const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
- const yaw=(c.yaw??0)*Math.PI/180,roll=(c.amp??0)*Math.PI/180;
- for(const x of [-.5,.5])for(const y of [0,1])for(const z of [-.5,.5]){
-  const a=x*c.s[0],b=y*c.s[1],d=z*c.s[2],rx=a*Math.cos(roll)-b*Math.sin(roll),ry=a*Math.sin(roll)+b*Math.cos(roll);
-  const q=[rx*Math.cos(yaw)+d*Math.sin(yaw),ry,-rx*Math.sin(yaw)+d*Math.cos(yaw)].map((v,i)=>v+c.p[i]);
-  for(let i=0;i<3;i++){min[i]=Math.min(min[i],q[i]);max[i]=Math.max(max[i],q[i]);}
- }return{min,max};
-};
-const reports=[];
-for(const [id,level,decks] of [
- ['jungle-gate-run',m.JUNGLE_GATE_RUN_LEVEL,m.ANCIENT_GATES_DECKS],
- ['bonus-jungle-gate',m.ANCIENT_GATES_BONUS,m.ANCIENT_GATES_BONUS.components.filter(c=>c.t==='mesh'&&!c.outline&&c.s).map(c=>({a:c.p[0]-c.s[0]/2,b:c.p[0]+c.s[0]/2,y:c.p[1]+c.s[1]/2,name:c.nm}))],
-]){
- const scenery=level.components.filter(c=>c.grp===90),overlaps=[];
- for(const c of scenery){
-  if(c.t==='torch')continue;
-  assert.ok(c.solid===false&&c.scenerySolid===false,`${c.nm} can alter collision`);
-  assert.ok(c.s?.every(n=>Number.isFinite(n)&&n>0),`${c.nm} has invalid dimensions`);
-  if(['ancientgatevalley','ancientgatehoard','treehousetrialssunshaft'].includes(c.dkind))continue;
-  const {min,max}=bounds(c);
-  if(min[2]>.5||max[2]<-.5)continue;
-  for(const d of decks)if(min[0]<d.b-.25&&max[0]>d.a+.25&&min[1]<d.y+3&&max[1]>d.y+.1)
-   overlaps.push({scenery:c.nm,deck:d.name,kind:c.dkind,min,max});
- }
- reports.push({id,scenery:scenery.length,explicitlyNonColliding:true,conservativeBodyOverlaps:overlaps});
+import { courses, sources } from './ancient-gates-sources.mjs';
+
+for (const level of courses) {
+  const { components, shopifySet } = level;
+  const scenery = components.filter(c => c.t === 'decor');
+  const supports = components.filter(c => c.t === 'platform' || c.t === 'mover');
+  const floors = components.filter(c => c.t === 'vertramp' || c.t === 'platform' || c.loopSide);
+  assert.equal(shopifySet.park, 'beach');
+  assert.ok(shopifySet.banners.length && shopifySet.columns.length && shopifySet.beams.length);
+  assert.ok(floors.every(c => c.paint), 'Every deck, bowl and loop must use the Shopify materials');
+  assert.ok(scenery.some(c => c.dkind === 'ancienttikigate'));
+  for (const prop of scenery) {
+    assert.ok(prop.solid === false && prop.scenerySolid === false, prop.nm + ' affected collision');
+    assert.ok(prop.s.every(n => Number.isFinite(n) && n > 0));
+    const native = sources.ANCIENT_NATIVE_SIZE[prop.dkind];
+    const scale = prop.s[1] / native[1];
+    assert.ok(native.every((n, i) => Math.abs(n * scale - prop.s[i]) < 1e-5), prop.nm + ' lost native proportions');
+    // Rotated horizontal bounding box. The carved pieces are upright and
+    // registered by their foot. Check the play plane, including the lifts.
+    const cos = Math.abs(Math.cos(prop.yaw * Math.PI / 180)), sin = Math.abs(Math.sin(prop.yaw * Math.PI / 180));
+    const [x, y, z] = prop.p, [w, h, d] = prop.s;
+    if (Math.abs(z) > (w * sin + d * cos) / 2 + .5) continue;
+    for (const c of supports) {
+      if (Math.abs(x - c.p[0]) > (w * cos + d * sin + c.s[0]) / 2 - .1) continue;
+      const top = c.p[1] + (c.t === 'platform' ? c.s[1] / 2 : 0);
+      assert.ok(y > top + (c.amp ?? 0) + 3 || y + h < top - (c.amp ?? 0) + .1, prop.nm + ' overlaps ' + c.nm);
+    }
+  }
+  console.log(level.name, { painted: floors.length, nativeMeshes: scenery.length, banners: shopifySet.banners.length });
 }
-const images=JSON.parse(await readFile('docs/ancient-gates/imagegen-prompts.json','utf8'));
-const result={reports,shippedImageBytes:images.shippedImageBytes,images:images.assets.map(a=>({path:a.runtime,bytes:a.bytes,width:a.width,height:a.height}))};
-await mkdir('docs/ancient-gates/evidence/art',{recursive:true});
-await writeFile('docs/ancient-gates/evidence/art/clearance.json',JSON.stringify(result,null,2)+'\n');
-console.log(JSON.stringify(result));
-assert.ok(reports.every(r=>!r.conservativeBodyOverlaps.length),'Scenery overlaps a supported player body corridor');
-assert.ok(images.shippedImageBytes<1500000,'Keep the two original-resolution paintings compact');

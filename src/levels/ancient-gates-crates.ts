@@ -1,34 +1,25 @@
-import type {CustomComponent} from '../level';
+import type { CustomComponent } from '../level';
+import { CRATE_SIZE } from '../crateDimensions';
 
-// Section, station, deck height, box count, cap. Keep supplies on stable
-// courts, clear of launchers, timed crossings and the aqueduct run-up.
-export const ANCIENT_GATES_SUPPLIES = [
- [1,-6,0,5,'wood'],[1,101,3,5,'wood'],
- [2,117,3,4,'wood'],[2,171,10,5,'life'],
- [3,235,5,5,'wood'],[3,337,7,5,'wood'],
- [4,353,7,5,'wood'],[4,448,14,5,'wood'],
- [5,468,14,5,'wood'],[5,583,9,5,'wood'],
- [6,595,9,5,'wood'],[6,599,9,5,'wood'],
- [7,712,8,5,'wood'],[7,830,6,5,'wood'],
- [8,845,6,5,'wood'],[8,938,10,5,'wood'],
- [9,951,10,5,'wood'],[9,1050,13,5,'wood'],
- [10,1070,10,5,'wood'],[10,1176,8,5,'wood'],
- [11,1266,25,5,'life'],[11,1282.5,24,5,'wood'],
- [12,1289,24,6,'wood'],[12,1372,16,4,'wood'],
-] as const;
+type Box = NonNullable<CustomComponent['kind']>;
+type Pattern = 'pair' | 'triangle' | 'crown' | 'wall' | 'row' | 'fan';
 
-export function arrangeAncientGatesCrates(components:CustomComponent[]):void{
- for(let i=components.length-1;i>=0;i--)
-  if(components[i].t==='crate'&&['wood','life'].includes(components[i].kind??'wood'))components.splice(i,1);
- const shapes:Record<number,[number,number][]>={
-  4:[[-.48,0],[.48,0],[-.48,.96],[.48,.96]],
-  5:[[-.96,0],[0,0],[.96,0],[-.48,.96],[.48,.96]],
-  6:[[-.96,0],[0,0],[.96,0],[-.96,.96],[0,.96],[.96,.96]],
- };
- const counts=new Map<number,number>();
- for(const [section,x,y,count,cap]of ANCIENT_GATES_SUPPLIES){
-  const cache=(counts.get(section)??0)+1;counts.set(section,cache);
-  for(const [i,[u,h]]of shapes[count].entries())components.push({t:'crate',p:[x+u,y+h,0],kind:i===count-1?cap:'wood',grp:section,
-   nm:`Gates supplies / section ${section} / cache ${cache} / box ${i+1}`});
- }
+// Work in the current crate size (crateLayoutRevision: 1). A formation hangs
+// together about its centre, whether it rests on a deck or above a coping.
+const tiers: Record<Pattern, number[]> = {
+  pair: [2], triangle: [2, 1], crown: [3, 2], wall: [3, 3], row: [4], fan: [4, 3],
+};
+
+export function offering(x: number, feet: number, nm: string, pattern: Pattern, cap: Box = 'wood'): CustomComponent[] {
+  const boxes: CustomComponent[] = [];
+  for (const [level, count] of tiers[pattern].entries()) {
+    for (let i = 0; i < count; ++i) {
+      boxes.push({
+        t: 'crate', nm, kind: 'wood',
+        p: [x + (i - (count - 1) / 2) * CRATE_SIZE, feet + level * CRATE_SIZE, 0],
+      });
+    }
+  }
+  boxes[boxes.length - 1].kind = cap;
+  return boxes;
 }

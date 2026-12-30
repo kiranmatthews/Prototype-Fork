@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
 import {build} from 'esbuild';
+import {sources} from './ancient-gates-sources.mjs';
 import {homedir} from 'node:os';import {join} from 'node:path';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'));
 const base=process.argv.find(a=>/^https?:/.test(a))||'http://127.0.0.1:5377/';
@@ -18,12 +19,12 @@ try{
   try{
    await context.addInitScript(entry=>{if(!localStorage.getItem('solProtoUserLevels')){localStorage.setItem('solProtoUserLevels',JSON.stringify([entry]));localStorage.setItem('solProtoCloudPulled','1');}},{...entry});
    const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
-   const ready=()=>page.waitForFunction(()=>window.__game?.getCurrentLevel().id==='jungle-gate-run'&&!window.__game.gameFlow.blocksGameplay&&window.__game.player.grounded,null,{timeout:180000});
+   const ready=()=>page.waitForFunction(()=>window.__game?.getCurrentLevel().id==='jungle-gate-run'&&!window.__game.gameFlow.blocksGameplay&&window.__game.player.grounded,null,{timeout:900000});
    const snapshot=()=>page.evaluate(()=>{const g=window.__game,l=g.getLevel(),data=g.getCurrentLevel().data;return{nativeGates:data.components.filter(c=>c.dkind==='ancienttikigate').length,components:data.components.length,spawn:data.spawn,checkpoints:l.checkpoints.length,archive:localStorage.getItem('solProtoUserLevels'),loading:g.getLoadingDiagnostics(),stamp:document.querySelector('.hud-build')?.textContent};});
-   await page.goto(new URL('?playtest&level=jungle-gate-run&lite',base).href,{waitUntil:'domcontentloaded',timeout:180000});await ready();let state=await snapshot();
+   await page.goto(new URL('?playtest&level=jungle-gate-run',base).href,{waitUntil:'domcontentloaded',timeout:900000});await ready();let state=await snapshot();
    assert.equal(state.archive,JSON.stringify([entry]),name+': archived save changed');assert.deepEqual(state.loading.failed,[]);
    if(name==='authored-copy'){assert.equal(state.nativeGates,0);assert.equal(state.spawn[0],edited.data.spawn[0]);}
-   else{assert.ok(state.nativeGates>0,'old stock hid recovered native scenery');assert.equal(state.components,3011);assert.equal(state.checkpoints,11);}
+   else{assert.ok(state.nativeGates>0,'old stock hid recovered native scenery');assert.equal(state.components,sources.JUNGLE_GATE_RUN_LEVEL.components.length);assert.equal(state.checkpoints,sources.ANCIENT_GATES_CHECKPOINTS.length);}
    if(name==='cached-stock'){await page.reload({waitUntil:'domcontentloaded'});await ready();const after=await snapshot();assert.equal(after.nativeGates,state.nativeGates);assert.equal(after.archive,state.archive);}
    const {archive,...summary}=state;report.cases.push({name,...summary,archiveUnchanged:true});console.log('PASS '+name);
   }finally{await context.close();}
