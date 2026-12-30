@@ -12,11 +12,11 @@ import { createServer } from 'vite';
 // made after the start; the light never jumps; no fin stands in dry sand, and in the end the fish lie on it; of the sea only what is
 // over dry sand is left out; the same fight is the same picture; and all that was made is given back. What a step and a drawing of it
 // cost is said, and with `--cost`, on a machine that does nothing else, it has to be less than a millisecond.
-// `screen` (needs the dev server and Playwright): every program is there from the first picture on, no driver complains, every mark
+// `screen` (needs Playwright; on a server of its own, or on the one it is given): every program is there from the first picture on, no driver complains, every mark
 // stands out from sand, wood and water in the light of every round, foam that hurts nobody is only foam, and nothing but the marks has
 // their two colours.
-//   node tools/king-tide/check-sea.mjs [soak,screen] [http://localhost:5291] [--cost]
-const PARTS = ['soak', 'screen'], cost = process.argv.includes('--cost'), [parts, at] = process.argv.slice(2).filter(a => !a.startsWith('--')), only = parts?.split(',') ?? PARTS, url = at ?? 'http://localhost:5291';
+//   node tools/king-tide/check-sea.mjs [soak,screen] [http://localhost:5173] [--cost]
+const PARTS = ['soak', 'screen'], cost = process.argv.includes('--cost'), [parts, at] = process.argv.slice(2).filter(a => !a.startsWith('--')), only = parts?.split(',') ?? PARTS;
 assert.ok(only.every(name => PARTS.includes(name)), `parts, with commas between them: ${PARTS.join(', ')}`);
 
 /** A fight that nobody fights: a TideScene, and what a step does to it. (Self-contained: the page runs the same one.) */
@@ -101,6 +101,7 @@ if (only.includes('soak')) {
 }
 
 if (only.includes('screen')) {
+  const own = at ? null : await (await createServer({ logLevel: 'error', cacheDir: join(tmpdir(), 'king-tide-screen'), server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false, watch: null } })).listen(), url = at ?? own.resolvedUrls.local[0];
   const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   try {
@@ -148,5 +149,5 @@ if (only.includes('screen')) {
     for (const q of said.quiet) assert.ok(q.orange < 60 && q.cyan < 60, `something else is orange or cyan: ${JSON.stringify(q)}`);
     for (const f of said.surf) assert.ok(f.with.orange <= f.bare.orange && f.with.cyan <= f.bare.cyan, `surf is orange or cyan: ${JSON.stringify(f)}`);
     const weakest = said.found.reduce((a, b) => a.far < b.far ? a : b); console.log(`PASS screen: ${said.first} programs from the first picture to the last, at most ${said.most} draws with twelve logs and their shadows; the faintest mark is ${weakest.kind} on ${weakest.ground}, round ${weakest.round}: ${weakest.far} px`); console.log(JSON.stringify(said.quiet));
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await own?.close(); }
 }

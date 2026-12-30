@@ -19,6 +19,7 @@ Choose the rig in the list at the top of the page. Under **Take it out** press *
 | `king-sheet.png` | His front, left, back and right side on one sheet, at one scale. It goes to ImageGen |
 | `king-words.txt` | What to say to ImageGen with it |
 | `king-three-quarter.png` | Him at a slant. Only Meshy needs it (step 4) |
+| `king-words-one.txt` | What to say to ImageGen with that one |
 | `king-front.png` and so on | The four sides one by one, for whoever models by hand |
 
 What is looked down on (the band, both hats, the logs, the coconut) has no sheet. One picture is enough for those, and it goes to ImageGen instead of the sheet: `stool-three-quarter.png` shows the top and the side at once. `stool-top.png` is the same from straight above, for whoever models by hand.
@@ -48,13 +49,13 @@ The page says how large they are. Under 900 pixels a face is a blur: give ImageG
 
 **Tripo.** In the *3D Workspace* choose *Smart Mesh* (or *Smart Topology Mesh*), version P2.0, and the input *Multi-view*. Put the four pictures from step 3 into front, left, back and right; *left* is his own left there too. Topology *Triangle*, and the number as the polycount. (*Quad* gives an FBX, which the page cannot read.) Generate. Then give it its texture, 2K. Export it as **GLB**.
 
-**Meshy.** Under *Model*, *Image to 3D* choose *Smart Topology*. It takes one picture and makes up the rest, so give it a good one: put `king-three-quarter.png` through step 2 as well, with the finished sheet beside it and the words *the same creature as on the sheet*. *Poly count* is the number. Leave *Pose* alone, and *Image Enhancement* off if it is offered. Texture on, 2K. Download it as **GLB**.
+**Meshy.** Under *Model*, *Image to 3D* choose *Smart Topology*. It takes one picture and makes up the rest, so give it a good one: put `king-three-quarter.png` through step 2 as well. Give ImageGen the finished sheet along with it, and the text of `king-words-one.txt`: that one speaks of a single picture, and names the sheet as the likeness to keep. *Poly count* is the number. Leave *Pose* alone, and *Image Enhancement* off if it is offered. Texture on, 2K. Download it as **GLB**.
 
 What has only one picture gets that one, at Tripo too. Do not rig anything.
 
 ### 5. Put it on
 
-Drop the GLB on the page while its rig is chosen. After ten or twenty seconds the king wears it, and goes on with what he was doing. If his face has no eyes, ours are in it now and our lids have the colour of its skin. Crumbs that hung in the air beside the model are left out.
+Drop the GLB on the page while its rig is chosen. After ten or twenty seconds the king wears it, and goes on with what he was doing. If his face has no eyes, ours are in it now and our lids have the colour of its skin. Crumbs that hung in the air beside the model are left out. Of however many parts it came, all that has one material is drawn as one. The top of a log is levelled if it is a little uneven, for it is stood on, and bark that is a little too thick close under it is pressed back.
 
 ### 6. Read the list
 
@@ -69,6 +70,11 @@ A **red** point has to be put right. An **amber** one is worth a look: **Show me
 | *Pulled out to 1.9 times its height* | The model was flatter than ours, and what is painted on it is drawn out with it. If that shows: back to step 4, with the pictures as they are |
 | *Ours are in the place of its own eyes* | It was made from a picture with eyes. If any of them shows beside ours, go back to step 2 |
 | *Drawn out … between the trunk and the left upper arm* | The arm had grown on to the body. There was no daylight under it in the picture: back to step 2 |
+| *Our lids have stayed grey* | Is his face where ours is? Look at it in the bind pose, and otherwise step 7. A model without any colour has none for them |
+| *Its top is to be level … it is 88 cm too high 0.45 m from the middle* (a log) | Something stands on it, or it is hollow or cut at a slant, and the player would stand in it or in the air. If it is only cut at a slant, turn it with *Tilt* and *Roll* till the top is level, and move its middle back to where it was (step 7). Otherwise make it again: nothing may stand on it in the picture |
+| *Its top has a hole, or ends too soon* (a log) | It is too thin: make it bigger with *Size* (step 7) |
+| *Its bark, or a branch, stands out 14 cm too far close under the top* | It hides the orange or the cyan light round the rim there. If that is only in one place, leave it. Otherwise make it again from a picture with a plain edge |
+| *The game draws it in 6 goes* | It is painted with so many materials. It works, but one picture for all of it would be better |
 | *More than it is worth* | It works, but the same will do with fewer triangles |
 
 A small thing that touches nothing else (a float, a buckle, a tooth) is kept stiff. The floats round his neck, the knot of his sail and the bell in his staff swing only if they are such things.
@@ -84,7 +90,7 @@ Untick **Bind pose** and go through the acts under *What to look at in motion*, 
 ### 9. Take it into the game
 
 1. Press **Download the skin**. That is a file the game takes as it is.
-2. Save it as `public/enemies/king-tide/king.glb` (the rig's name, `.glb`).
+2. Save it as `public/enemies/king-tide/king.glb` (the rig's name, `.glb`). The folder `king-tide` is not there before the first skin: make it.
 3. Write its line into `TIDE_SKINS` in `src/boss/tideSkin.ts`; **Copy the line** gives it to you:
 
    ```ts
@@ -124,8 +130,8 @@ Sizes are width × height × depth in metres. **Ask for** is the triangle budget
 | `grom` | 1.49 × 1.12 × 1.22 | 5,000 | 3 | Squashes more than anything else: stamped flat it is a third as high. Bare-headed and without eyes: ours light up orange before it lunges, and what stands out before them would hide that. |
 | `hat_bucket` | 1.13 × 0.40 × 1.13 | 1,500 | 3 | Says "jump on me". Round, soft, nothing sharp. The brim flaps. One picture. |
 | `hat_urchin` | 1.58 × 0.77 × 1.61 | 2,500 | 3 | Says "not on me". Spines all over. They bristle. One picture. |
-| `stool` | 5.01 × 3.60 × 5.00 | 4,000 | 9 | The middle of its top is the origin and is stood on: keep the top level and 2.4 m round. Only the upper 1.6 m shows. It breaks into six wedges: a model of one piece is cut up for it, and the raw faces inside are ours and are drawn only once it cracks. One picture. |
-| `throne_log` | 4.61 × 1.60 × 4.60 | 3,500 | 3 | The same, lower. His throne is three of them. One picture. |
+| `stool` | 5.01 × 3.60 × 5.00 | 4,000 | 9 | The middle of its top is the origin and is stood on: keep the top bare and level out to 2.30 m on every side, and no bark further out than 2.40 m close under it, for a light goes round the rim there. Only the upper 1.6 m shows. It breaks into six wedges: a model of one piece is cut up for it, and the raw faces inside are ours and are drawn only once it cracks. One picture. |
+| `throne_log` | 4.61 × 1.60 × 4.60 | 3,500 | 3 | The same, lower, and level out to 2.10 m. His throne is three of them. One picture. |
 | `coconut` | 1.00 × 1.16 × 1.00 | 1,200 | 3 | Bursts into four quarters. The white inside is ours. One picture. |
 
 Under **What to know of it** the page says the same of each, and which parts squash. **Show** draws bones, leaves (the joints that squash or turn by halves) and sockets over the rig, or paints each point in the colour of the joint it belongs to.
@@ -180,7 +186,7 @@ The page says the same under *What to know of it*. The player looks from the fro
 
 ### Take it into the game
 
-1. Press **Download the model** and save it as `public/enemies/king-tide/rock.glb` (the piece's name, `.glb`). If the page took your file just as it came, there is no such button: copy your own file there.
+1. Press **Download the model** and save it as `public/enemies/king-tide/rock.glb` (the piece's name, `.glb`). If there is no folder `king-tide` yet, make it. If the page took your file just as it came, there is no such button: copy your own file there.
 2. Write its line into `TIDE_SET` in `src/boss/tideSet.ts`; **Copy the line** gives it to you:
 
    ```ts

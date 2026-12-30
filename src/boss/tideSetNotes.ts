@@ -5,6 +5,7 @@ import { place, type Loose, type Placed } from './tideFit';
 import type { Plain } from './tideHandoff';
 import { BUOY_AT, greyPiece, type SetId } from './tidePropRock';
 import type { RigSpec } from './tideProxy';
+import { EVEN, level, meshOf, type Stood } from './tideSurface';
 import { Body, FOOT, HAND, LOW, RIM, SEAT, SET, TRIANGLES, tryPiece, WALKED, type SetPiece, type SetReport } from './tideSet';
 
 // WHAT WHOEVER MODELS THE BEACH HAS TO KNOW of each piece of it, the grey ones as files to model over, and how a model that came in some size and turned some way is
@@ -70,16 +71,14 @@ export const readAll = (): string => ['King Tide   /   The rock and the beach', 
 
 // ---- a model of it that came in some size, turned some way
 
-/** It is evened out by no more than this (m), and that a little past where it is stood on: what is further off is no table that has come out uneven, but something else. */
-const EVEN = .4, PAST = .35;
 /** What stands out in front of the rock is pressed back to so far past its edge, if it is no more than so much (m). */
 const BACK = RIM.out - .12, STICKS = .9;
 /** A table ends where it is so much lower or higher than in its middle; what stands behind it may come in over its edge by so much; and is pressed back to so far outside of that (m). */
 const DROP = .3, IN = .6, CLEAR = .1;
 
-/** Laid over the grey one. And if it is stood on: that brought to its height, under the middle, and as wide as it has to be. */
-export function seat({ body, piece: { stood } }: PieceInfo, model: Loose): Placed {
-  const placed = place(body, model); if (placed.lost || !stood) return placed; const { x, y, z, r, least } = tableOf(new Body([solid(moved(model, placed.matrix))]), stood.top); if (!r) return placed;
+/** Laid over the grey one. And if it is stood on: that brought to its height, under the middle, and as wide as it has to be. (A log as well, which is a rig. `from`: that is already nearly it.) */
+export function seat({ body, piece: { stood } }: { readonly body: RigSpec; readonly piece: { readonly stood?: Stood } }, model: Loose, from?: THREE.Matrix4): Placed {
+  const placed = place(body, model, from); if (placed.lost || !stood) return placed; const { x, y, z, r, least } = tableOf(new Body([meshOf(moved(model, placed.matrix))]), stood.top); if (!r || Math.hypot(x, z) > r * .15) return placed; // (or only one side of one that is cut at a slant)
   // (as wide as ours, and where its edge comes in furthest there is still room for whoever stands there)
   const k = THREE.MathUtils.clamp(Math.max((stood.edge ?? r) / r, (stood.reach + .1) / least), .8, 1.3);
   return { ...placed, matrix: new THREE.Matrix4().makeTranslation(0, stood.top - y, 0).multiply(new THREE.Matrix4().makeScale(k, 1, k)).multiply(new THREE.Matrix4().makeTranslation(-x, 0, -z)).multiply(placed.matrix) };
@@ -103,23 +102,21 @@ function circle(at: readonly (readonly [number, number])[]): { x: number; z: num
 export interface Seated { readonly sheet: Plain; readonly report: SetReport; /** By how much at the most what is stood on was levelled, and what stood over its edge or out in front of it was pressed back (m). */ readonly evened: number; readonly pressed: number; }
 /** The model where this puts it, and what is to be said of it there. `even`: what comes out of a generator is never quite level; what is stood on is made so, and is kept clear, and the rock in front of it. */
 export function seated({ piece }: PieceInfo, model: Loose, m: THREE.Matrix4, even: boolean): Seated {
-  const sheet = moved(model, m), { P, N } = sheet, { stood } = piece; let evened = 0, pressed = 0;
+  const sheet = moved(model, m), { P, N } = sheet, { stood } = piece; let pressed = 0;
   // Where something stands up out of the table, on every bearing: from there on all of it goes outward, the last of the table as well.
   const wall = Array<number>(72).fill(Infinity), way = (i: number): number => (Math.round(Math.atan2(P[i], P[i + 2]) / Math.PI * 36) + 72) % 72;
   if (even && stood?.edge) for (let i = 0; i < P.length; i += 3) { const r = Math.hypot(P[i], P[i + 2]); if (P[i + 1] > stood.top + EVEN / 2 && r > stood.edge - IN && r < stood.edge + CLEAR) for (const k of [71, 0, 1]) { const at = (way(i) + k) % 72; wall[at] = Math.min(wall[at], r - .12); } }
-  if (even && stood) for (let i = 0; i < P.length; i += 3) {
-    const r = Math.hypot(P[i], P[i + 2]), up = P[i + 1] - stood.top; if (r < stood.reach + PAST && Math.abs(up) < EVEN && N[i + 1] > 0) { if (r < stood.reach) evened = Math.max(evened, Math.abs(up)); P[i + 1] = stood.top; if (N[i + 1] > .8) { N[i] = N[i + 2] = 0; N[i + 1] = 1; } }
-    if (stood.edge === undefined) continue; let to = r;
+  const evened = even && stood ? level(P, N, stood) : 0;
+  if (even && stood?.edge) for (let i = 0; i < P.length; i += 3) {
+    const r = Math.hypot(P[i], P[i + 2]), up = P[i + 1] - stood.top; let to = r;
     // (what stands behind the table; and what is in front of it, from a little below where that begins to matter, for triangles reach over that)
     if (up > -EVEN && r < stood.edge + CLEAR && r > wall[way(i)]) to = stood.edge + CLEAR; else if (up < EVEN && P[i + 1] > RIM.low - .5 && P[i + 2] > .1 * r && r > stood.edge + BACK && r < stood.edge + BACK + STICKS) to = stood.edge + BACK;
     if (to !== r) { pressed = Math.max(pressed, Math.abs(to - r)); P[i] *= to / r; P[i + 2] *= to / r; }
   }
-  const own = solid(sheet), { report } = tryPiece(piece, own); own.geometry.dispose(); return { sheet, report, evened, pressed };
+  const own = meshOf(sheet), { report } = tryPiece(piece, own); own.geometry.dispose(); return { sheet, report, evened, pressed };
 }
 /** Its points, there. */
 function moved(model: Loose, m: THREE.Matrix4): Plain {
   const P = new Float32Array(model.P.length), N = new Float32Array(P.length), turn = new THREE.Matrix3().getNormalMatrix(m), v = new THREE.Vector3();
   for (let i = 0; i < P.length; i += 3) { v.fromArray(model.P, i).applyMatrix4(m).toArray(P, i); v.fromArray(model.look, i).applyMatrix3(turn).normalize().toArray(N, i); } return { P, N, F: model.F, more: model.more, runs: model.runs };
 }
-/** A shape to be measured. */
-function solid({ P, F }: Plain): THREE.Mesh { return new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(P, 3)).setIndex(new THREE.BufferAttribute(F, 1)), new THREE.MeshBasicMaterial()); }

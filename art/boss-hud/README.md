@@ -1,7 +1,7 @@
 # Boss portraits and health meter
 
 ImageGen drew the portraits and the complete Monkey Luke HUD on transparent
-backgrounds. [Hank](#hank-haywire) is the exception. The characters follow
+backgrounds. [Hank](#hank-haywire) and [King Tide](#king-tide) are the exceptions. The characters follow
 views of their game rigs, with [Bone Head](../bone-head-hud/README.md) as a
 guide to shape and expression. The health bar borrows the facets and three
 bands of colour from the [Boneman lettering](../../docs/ROO_HUD_TREATMENT.md).
@@ -24,6 +24,8 @@ Each row has four square cells, numbered from zero across and then down.
 | Hank | 448 | 0 | Sly, blink, gloating, struck |
 | Hank | 448 | 4 | Worried, furious, nearly empty, flying |
 | Hank | 448 | 8 | Without his hat: gloating, struck, worried blink; back on his pole |
+| Tide | 448 | 0 | Calm, blink, wince, angry |
+| Tide | 448 | 4 | Sore with a black eye, furious, dazed, knocked out |
 
 When repacking a row, centre each face at its original aspect ratio.
 Leave a five-pixel transparent gutter on every side to avoid sampling
@@ -54,6 +56,21 @@ with it and without. He holds the flying face from the last hit until he
 lands on his pole. The crow in the last cel waits for the crows in the
 fight. The level tells the meter about both, and about a dead rider,
 through `BossCast` in [plate.ts](../../src/boss/plate.ts).
+
+## King Tide
+
+His faces are photographs of his own rig, inked and toned to sit beside the
+painted ones. [portraits.mjs](../../tools/king-tide/portraits.mjs) takes them
+in a browser from the running dev server and writes the sheet:
+
+```
+node tools/king-tide/portraits.mjs                # public/boss-hud/tide.png
+node tools/king-tide/portraits.mjs try.png --url http://localhost:5174
+```
+
+What each face is stands in [tidePortraits.ts](../../src/boss/tidePortraits.ts).
+Once he has been given a skin, run it again: the faces are of whatever he
+wears. See [the skinning guide](../../docs/KING_TIDE_SKINNING.md).
 
 ## Gauge
 

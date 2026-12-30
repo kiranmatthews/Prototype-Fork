@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { KING } from '../levels/king-tide';
-import { FLOATS } from './tideTimes';
 import type { StoolState, TidePart, TideScene, WaveState } from './tideTypes';
 
 // THE SEA. One sheet of water out to the haze, that knows every stool and the rock by their circles and lays its foam round
@@ -268,8 +267,9 @@ const waveNormal = /* glsl */`
   float jag = isSoft ? 0. : .10 * sin(angle * floor(aWave.z * 2.3) + aKind.z * 9.) + .06 * sin(angle * floor(aWave.z * 4.1 + 3.) - uTime * 3.);
   float across = aWave.z + shape.x; vec2 place = aWave.xy + ray * max(0., across);
   // Where it meets a stool it goes up the side of it and on over the top: that is the height it has to be jumped at. (There it is no more than its crest, and lies closer to the wood.)
-  float base = aKind.x < .5 ? .02 : uLevel - .03, onto = 0.;
-  if (!isSoft) for (int i = 0; i < ${STOOLS - 1}; i++) { vec4 s = uStool[i]; if (s.z > 0. && s.w > base && length(place - s.xy) < s.z) { base = s.w; onto = 1.; } }
+  // All of it at once, from face to back, by where its crest is: or for a moment, as it steps up or down, it would be as broad as the stool is high.
+  float base = aKind.x < .5 ? .02 : uLevel - .03, onto = 0.; vec2 peak = aWave.xy + ray * max(0., aWave.z - .24);
+  if (!isSoft) for (int i = 0; i < ${STOOLS - 1}; i++) { vec4 s = uStool[i]; if (s.z > 0. && s.w > base && length(peak - s.xy) < s.z) { base = s.w; onto = 1.; } }
   float high = shape.y * aWave.w * (1. + jag * smoothstep(.3, 1., shape.y)) * (1. - .5 * onto) * (isSoft ? .6 : 1.);
   objectNormal = normalize(vec3(ray.x * (aSoft.z - .45) * 2.2, .9, ray.y * (aSoft.z - .45) * 2.2));`;
 const waveColour = /* glsl */`
@@ -426,7 +426,7 @@ function finShape(): THREE.BufferGeometry {
   add(new THREE.ExtrudeGeometry(tail, { depth: .03, bevelEnabled: false }).translate(0, 0, -.015).rotateY(-Math.PI / 2), '#a9b6bb', 1);
   for (const x of [1, -1]) { add(new THREE.IcosahedronGeometry(.078, 1).translate(x * .118, -.13, .25), '#fbfaf4', 1); add(new THREE.IcosahedronGeometry(.04, 0).translate(x * .18, -.13, .275), '#20252c', 1); }
   // What it draws behind it over the water.
-  for (const x of [1, -1]) add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([x * .03, .035, .38, x * .62, .035, -1.5, x * .34, .035, -1.15, x * .03, .035, .38, x * .34, .035, -1.15, x * .1, .035, -.1], 3)), '#eef3f1', 2);
+  for (const x of [1, -1]) add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([x * .12, .035, .38, x * .66, .035, -1.5, x * .42, .035, -1.15, x * .12, .035, .38, x * .42, .035, -1.15, x * .2, .035, -.1], 3)), '#eef3f1', 2);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(paint, 3)); g.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
   return g;
 }
@@ -490,7 +490,7 @@ class Fins {
       let dx = (_a.x - o.x) / Math.max(.4, gap) * speed, dz = (_a.y - o.z) / Math.max(.4, gap) * speed;
       for (const s of scene.stools) if (s.state === 'whole' && s.kind === 'log') { const ox = o.x - s.at.x, oz = o.z - s.at.z, d = Math.hypot(ox, oz), room = s.r + .75; if (d < room && d > .01) { const push = (room - d) * 15; dx += ox / d * push; dz += oz / d * push; } }
       for (const other of this.all) if (other !== o && other.shown > .2) { const ox = o.x - other.x, oz = o.z - other.z, d = Math.hypot(ox, oz); if (d < APART && d > .01) { const push = (APART - d) * 4; dx += ox / d * push; dz += oz / d * push; } }
-      if (FLOATS.has(scene.king.act)) { const ox = o.x - scene.king.at.x, oz = o.z - scene.king.at.z, d = Math.hypot(ox, oz); if (d < 4 && d > .01) { dx += ox / d * (4 - d) * 6; dz += oz / d * (4 - d) * 6; } }
+      if (scene.king.at.y < w.level + .5) { const ox = o.x - scene.king.at.x, oz = o.z - scene.king.at.z, d = Math.hypot(ox, oz); if (d < 4 && d > .01) { dx += ox / d * (4 - d) * 6; dz += oz / d * (4 - d) * 6; } }
       const k = 1 - Math.exp(-dt * 3); o.vx += (dx - o.vx) * k; o.vz += (dz - o.vz) * k; o.x += o.vx * dt; o.z += o.vz * dt;
       const want = Math.atan2(o.vx, o.vz), turn = Math.atan2(Math.sin(want - o.yaw), Math.cos(want - o.yaw)); o.yaw += turn * (1 - Math.exp(-dt * 7)); o.roll += (clamp(-turn * .6, -.35, .35) - o.roll) * (1 - Math.exp(-dt * 6));
       // Shown as far as they are asked for, and only where there is water to hide the rest of them in.

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { BoneSet, TIDE_CONTRACT } from './tideBones';
-import type { Fitted, Sheet } from './tideFit';
+import type { Fitted, Run, Sheet } from './tideFit';
 import { rigPlan, type RigSpec } from './tideProxy';
 import { handoff, LIMIT, role } from './tideRigNotes';
 import { exportRig, greyBody } from './tideSkin';
@@ -95,13 +95,13 @@ const canvasOf = (w: number, h = w): [HTMLCanvasElement, CanvasRenderingContext2
 
 /** The pictures of a rig's grey body. `open`: as a generator is to have it, and with them what to say to whoever draws them; otherwise as it is bound. */
 export async function portraits(spec: RigSpec, open: boolean, size?: number): Promise<Picture[]> {
-  const body = posed(spec, open); try { return await pictures({ id: spec.id, object: body.set.object, box: body.box, above: handoff(spec.id).above, say: open ? words(spec) : '' }, size); } finally { gone(body); }
+  const body = posed(spec, open); try { return await pictures({ id: spec.id, object: body.set.object, box: body.box, above: handoff(spec.id).above, say: open ? words(spec) : '', one: open && !handoff(spec.id).above ? words(spec, true) : '' }, size); } finally { gone(body); }
 }
-/** Whatever has its pictures taken: how it stands there, how much room it takes up, whether it is looked down on, and what is to be said of it. (It need not have a rig.) */
-export interface Sitter { readonly id: string; readonly object: THREE.Object3D; readonly box: THREE.Box3; readonly above: boolean; readonly say: string }
+/** Whatever has its pictures taken: how it stands there, how much room it takes up, whether it is looked down on, and what is to be said of it; and of the one picture of it at a slant, where that has to do for a generator that takes no more. (It need not have a rig.) */
+export interface Sitter { readonly id: string; readonly object: THREE.Object3D; readonly box: THREE.Box3; readonly above: boolean; readonly say: string; readonly one?: string }
 /** It, with nothing round it and no shadow under it: its four sides at one scale, one by one and on a sheet; at a slant, from a little above, or from well above what is looked down on; and that
  * from straight above as well. */
-export async function pictures({ id, object, box, above, say }: Sitter, size = 2048): Promise<Picture[]> {
+export async function pictures({ id, object, box, above, say, one = '' }: Sitter, size = 2048): Promise<Picture[]> {
   const canvas = document.createElement('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }), out: Picture[] = [];
   const world = new THREE.Scene(), key = new THREE.DirectionalLight('#ffffff', 1.35), rim = new THREE.DirectionalLight('#ffffff', .6), eye = new THREE.OrthographicCamera(); world.background = new THREE.Color('#c3c8cb');
   try {
@@ -118,30 +118,44 @@ export async function pictures({ id, object, box, above, say }: Sitter, size = 2
       renderer.render(world, eye); out.push(await saved(canvas, `${id}-${name}.png`)); if (!(name in SIDES)) continue;
       const to = sheet.at[name as SideOf], [w, h] = [about % 180 ? z : x, y].map(v => v * 1.03), px = size / wide, on = size / sheet.wide; c.drawImage(canvas, size / 2 - w * px / 2, size / 2 - h * px / 2, w * px, h * px, to.x * size - w * on / 2, to.y * size - h * on / 2, w * on, h * on);
     }
-    if (!above) out.unshift(await saved(all, `${id}-sheet.png`)); if (say) out.push({ name: `${id}-words.txt`, picture: new Blob([say], { type: 'text/plain' }) }); return out;
+    if (!above) out.unshift(await saved(all, `${id}-sheet.png`)); for (const [name, text] of [['words', say], ['words-one', one]]) if (text) out.push({ name: `${id}-${name}.txt`, picture: new Blob([text], { type: 'text/plain' }) }); return out;
   } finally { object.removeFromParent(); renderer.dispose(); renderer.forceContextLoss(); }
 }
-/** What to say to an image model along with the picture of a rig; and of anything else. */
-export const words = (spec: RigSpec): string => { const { what, above, eyes } = handoff(spec.id); return asks(what, above, rigPlan(spec).limbs.length > 0, eyes.length > 0); };
-export function asks(what: string, above: boolean, arms = false, eyes = false): string {
+/** What to say to an image model along with the picture of a rig; and of anything else. `one`: not with its sheet, but with the one picture of it at a slant, once the sheet has been drawn: that goes along, and they are to be one and the same. */
+export const words = (spec: RigSpec, one = false): string => { const { what, above, eyes } = handoff(spec.id); return asks(what, above, rigPlan(spec).limbs.length > 0, eyes.length > 0, one); };
+export function asks(what: string, above: boolean, arms = false, eyes = false, one = false): string {
   return [`Redraw this plain grey model as a finished piece of game art.`, '',
-    above ? 'The picture shows one thing, seen at a slant from above.' : 'The picture is a sheet with four views of the same thing at one scale: its front, its left side, its back and its right side.',
+    one ? 'The picture shows one thing, seen at a slant. The other picture, that goes with it, is the finished sheet: the same thing from four sides, as it has been drawn already. Redraw only the grey one.' : above ? 'The picture shows one thing, seen at a slant from above.' : 'The picture is a sheet with four views of the same thing at one scale: its front, its left side, its back and its right side.',
     `What it is: ${what}`, '',
-    `Keep: ${above ? 'the angle' : 'the four views, each where it stands on the sheet and as large as it is there'}, the pose, the proportions, the outline and the plain grey background. ${above ? '' : 'All four have to show the very same thing. '}`.trim(),
+    `Keep: ${above || one ? 'the angle' : 'the four views, each where it stands on the sheet and as large as it is there'}, the pose, the proportions, the outline and the plain grey background. ${one ? 'And keep the likeness of the finished sheet: the same shapes, the same colours, and nothing on it that is not there. ' : above ? '' : 'All four have to show the very same thing. '}`.trim(),
     ...(arms ? ['Keep the arms where they are, with the background showing between them and the body. Nothing may join the two.'] : []),
     ...(eyes ? ['NO EYES. Smooth skin where they would be: nothing drawn, shut or hollow there. They are made apart and put in later.'] : []),
     'The look: Crash Bandicoot 4. Large, clear, sculpted cartoon shapes, hand-painted colour, soft even light. No single hairs or threads, and nothing thinner than a finger.',
-    'Leave out: orange and cyan (in the game they have a meaning), writing, shadows on the ground, and everything that is not in the picture.', ''].join('\n');
+    `Leave out: orange and cyan (in the game they have a meaning), writing, shadows on the ground, and everything that is not in ${one ? 'either picture' : 'the picture'}.`, ''].join('\n');
 }
-/** A sheet that has been drawn anew, of whatever size, back into its four sides: each on a square of its own, all at one scale. */
+/** A sheet that has been drawn anew, of whatever size, back into its four sides: each on a square of its own, all at one scale. What is round it there goes on from its own edge: a background is seldom the same all over, and in one plain colour it would stand in a frame. */
 export async function cut(spec: RigSpec, open: boolean, sheet: Blob): Promise<Picture[]> {
   const body = posed(spec, open), { wide, at } = layout(body.box), longest = Math.max(...body.box.getSize(new THREE.Vector3()).toArray()) * 1.12; gone(body);
   const image = await createImageBitmap(sheet), { width: w, height: h } = image; if (Math.abs(w / h - 1) > .04) throw new Error(`it is ${w} × ${h}, and the sheet was square: have it drawn as a square again, or cut it by hand`);
-  const [all, a] = canvasOf(w, h); a.drawImage(image, 0, 0); image.close(); const size = Math.round(longest / wide * w), [r, g, b] = a.getImageData(3, 3, 1, 1).data;
+  const [all, a] = canvasOf(w, h); a.drawImage(image, 0, 0); image.close(); const size = Math.round(longest / wide * w);
   return Promise.all(Object.entries(at).map(([name, { x, y, from, to }]) => {
-    const [one, c] = canvasOf(size); c.fillStyle = `rgb(${r}, ${g}, ${b})`; c.fillRect(0, 0, size, size); const [fx, fy, tx, ty] = [from[0] * w, from[1] * h, to[0] * w, to[1] * h];
-    c.drawImage(all, fx, fy, tx - fx, ty - fy, size / 2 - (x * w - fx), size / 2 - (y * h - fy), tx - fx, ty - fy); return saved(one, `${spec.id}-${name}.png`);
+    const [one, c] = canvasOf(size), [fx, fy, tx, ty] = [from[0] * w, from[1] * h, to[0] * w, to[1] * h].map(Math.round), dx = Math.round(size / 2 - x * w), dy = Math.round(size / 2 - y * h);
+    c.drawImage(all, fx, fy, tx - fx, ty - fy, fx + dx, fy + dy, tx - fx, ty - fy); outward(c, size, fx + dx + 3, fy + dy + 3, tx + dx - 3, ty + dy - 3); return saved(one, `${spec.id}-${name}.png`);
   }));
+}
+/** All that lies outside of these borders gets the colour of the nearest place on them, evened out along the edge, or every speck there would be drawn out into a line. */
+function outward(c: CanvasRenderingContext2D, size: number, x0: number, y0: number, x1: number, y1: number): void {
+  const [l, t, r, b] = [Math.max(0, x0), Math.max(0, y0), Math.min(size, x1) - 1, Math.min(size, y1) - 1], image = c.getImageData(0, 0, size, size), { data: D } = image, from = D.slice(), wide = Math.round(size * .02);
+  /** Along one edge: at each place the mean of what is a little to both sides of it. */
+  const edge = (n: number, at: (i: number) => number): Float64Array => {
+    const sums = new Float64Array((n + 1) * 3), out = new Float64Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) sums[i * 3 + 3 + k] = sums[i * 3 + k] + from[at(i) + k];
+    for (let i = 0; i < n; i++) { const a = Math.max(0, i - wide), z = Math.min(n, i + wide + 1); for (let k = 0; k < 3; k++) out[i * 3 + k] = (sums[z * 3 + k] - sums[a * 3 + k]) / (z - a); } return out;
+  };
+  const pixel = (x: number, y: number): number => (y * size + x) * 4, across = r - l + 1, down = b - t + 1, top = edge(across, i => pixel(l + i, t)), foot = edge(across, i => pixel(l + i, b)), left = edge(down, i => pixel(l, t + i)), right = edge(down, i => pixel(r, t + i));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    if (x >= l && x <= r && y >= t && y <= b) continue; const u = Math.min(across - 1, Math.max(0, x - l)), v = Math.min(down - 1, Math.max(0, y - t)), [side, i] = y < t ? [top, u] : y > b ? [foot, u] : x < l ? [left, v] : [right, v], o = pixel(x, y); for (let k = 0; k < 3; k++) D[o + k] = side[i * 3 + k]; D[o + 3] = 255;
+  }
+  c.putImageData(image, 0, 0);
 }
 /** Several files in one. */
 export async function together(files: readonly Picture[]): Promise<Uint8Array> {
@@ -168,11 +182,7 @@ export function skinFile(spec: RigSpec, fitted: Fitted, from: From): ArrayBuffer
   });
   const binds = new Float32Array(plan.table.length * 16); plan.inverses.forEach((m, i) => m.toArray(binds, i * 16));
   const materials = materialsOf(from), grey = fitted.sheets.some(s => s.ours) ? materials.push({ name: `${spec.id}_ours`, pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: .7 } }) - 1 : -1;
-  const primitives = fitted.sheets.flatMap(sheet => {
-    const attributes = points(out, sheet);
-    return sheet.runs.map(run => ({ attributes, indices: out.numbers(sheet.F.subarray(run.from, run.to), 'SCALAR', 34963),
-      ...(sheet.ours ? { material: grey } : run.material >= 0 ? { material: run.material } : {}) }));
-  });
+  const primitives = fitted.sheets.flatMap(sheet => strokes(out, sheet, from, sheet.ours ? grey : undefined));
   nodes.push({ name: `${spec.id}_skin`, mesh: 0, skin: 0 });
   const pictures = picturesOf(out, from);
   return out.file({
@@ -182,9 +192,19 @@ export function skinFile(spec: RigSpec, fitted: Fitted, from: From): ArrayBuffer
 }
 /** A model without bones that has been brought to where it belongs, as a GLB: metres, Y up, its origin that of the grey one. */
 export function plainFile(id: string, sheet: Plain, from: From): ArrayBuffer {
-  const out = new Glb(), attributes = points(out, sheet), primitives = sheet.runs.map(run => ({ attributes, indices: out.numbers(sheet.F.subarray(run.from, run.to), 'SCALAR', 34963), ...(run.material >= 0 ? { material: run.material } : {}) })), materials = materialsOf(from), pictures = picturesOf(out, from);
+  const out = new Glb(), primitives = strokes(out, sheet, from), materials = materialsOf(from), pictures = picturesOf(out, from);
   return out.file({ ...HEAD, nodes: [{ name: id, mesh: 0, extras: { piece: id, units: 'metres' } }], meshes: [{ name: `${id}_model`, primitives }], ...(materials.length ? { materials } : {}), ...pictures });
 }
+/** A surface is drawn once for each material on it: of however many parts it came, all that is painted alike is one here. (All points of it have the same said of them: tideFit.ts, `readLoose`. And a program that numbers its materials means the same by two that differ in nothing but the name.) */
+function joined({ F, runs }: Pick<Plain, 'F' | 'runs'>, from: From): { readonly material: number; readonly F: Uint32Array }[] {
+  const list = ((from.parser?.json ?? {}) as GltfJson).materials ?? [], by = new Map<string, Run[]>(); for (const r of runs) { const key = JSON.stringify({ ...list[r.material], name: '' }), own = by.get(key); if (own) own.push(r); else by.set(key, [r]); }
+  return [...by.values()].map(own => { const all = new Uint32Array(own.reduce((n, r) => n + r.to - r.from, 0)); let at = 0; for (const r of own) { all.set(F.subarray(r.from, r.to), at); at += r.to - r.from; } return { material: own[0].material, F: all }; });
+}
+const strokes = (out: Glb, sheet: Plain & Partial<Pick<Sheet, 'J' | 'W'>>, from: From, paint?: number): Json[] => {
+  const attributes = points(out, sheet); return joined(sheet, from).map(({ material, F }) => ({ attributes, indices: out.numbers(F, 'SCALAR', 34963), ...((paint ?? material) >= 0 ? { material: paint ?? material } : {}) }));
+};
+/** How many times the game draws what a file from here holds. */
+export const draws = (sheets: readonly Pick<Plain, 'F' | 'runs'>[], from: From): number => sheets.reduce((n, s) => n + joined(s, from).length, 0);
 const HEAD = { asset: { version: '2.0', generator: 'King Tide rig review' }, scene: 0, scenes: [{ nodes: [0] }] };
 type From = Pick<GLTF, 'scene'> & { parser?: GLTF['parser'] };
 /** A surface with nothing said of any joints. */

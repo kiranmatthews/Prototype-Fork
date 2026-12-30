@@ -86,10 +86,10 @@ export class TideGroms {
     }
   }
   /** The first urchin: a grom hops on its spines, yelps, and is off over the sea. Then it turns to the rider. */
-  lesson(stool: number): void {
-    const urchin = this.fresh('urchin'); if (!urchin) return; urchin.goal = stool; urchin.due = 0;
-    const pupil = this.fresh('grom'); if (!pupil) return; pupil.goal = stool; pupil.due = .5;
-    pupil.role = 'pupil'; pupil.other = urchin; urchin.other = pupil;
+  lesson(stool: number): Grom | null {
+    const urchin = this.fresh('urchin'); if (!urchin) return null; urchin.goal = stool; urchin.due = 0;
+    const pupil = this.fresh('grom'); if (!pupil) return null; pupil.goal = stool; pupil.due = .5;
+    pupil.role = 'pupil'; pupil.other = urchin; urchin.other = pupil; return pupil;
   }
   /** The turn: one comes up out of the sand too late, and looks for a stool it can get on to. The fin has it. */
   late(x: number, z: number): void { const g = this.fresh('grom'); if (g) { g.role = 'late'; this.surface(g, x, z); } }

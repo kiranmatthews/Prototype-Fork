@@ -6,6 +6,7 @@ import { river } from './river.mjs';
 import { face } from './face.mjs';
 import { source } from './source.mjs';
 import { crown } from './crown.mjs';
+import { wetland } from './wetland.mjs';
 
 const level = {
   v: 1, crateLayoutRevision: 1, name: 'Limewire Lakes (Grey Box)', spawn: [0, 1.92, 0],
@@ -29,4 +30,5 @@ face(level);
 source(level);
 crown(level);
 cameras(level);
+wetland(level);
 process.stdout.write(json(level));

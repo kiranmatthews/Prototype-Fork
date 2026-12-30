@@ -6,9 +6,9 @@
 // The pad at the foot of the first falls still opens the original greybox bonus room.
 // Both files are independent of the campaign and of each other. See src/greyboxLevels.ts.
 import type { CustomLevelData } from '../level';
-import level from './waterfall-climb-greybox.json';
-import bonus from './waterfall-climb-greybox-bonus.json';
+import level from './waterfall-climb-greybox.json?raw';
+import bonus from './waterfall-climb-greybox-bonus.json?raw';
 
-export const WATERFALL_CLIMB_GREYBOX_LEVEL = level as unknown as CustomLevelData;
+export const WATERFALL_CLIMB_GREYBOX_LEVEL = JSON.parse(level) as CustomLevelData;
 /** The room behind the course's bonus pad. */
-export const WATERFALL_CLIMB_GREYBOX_BONUS = bonus as unknown as CustomLevelData;
+export const WATERFALL_CLIMB_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;

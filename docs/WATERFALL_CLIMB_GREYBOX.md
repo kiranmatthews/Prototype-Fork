@@ -13,12 +13,13 @@ By the time the player reaches the mill, the place to brake is another moving le
 | Look for | How to use it |
 |---|---|
 | Lime stripes | Slippery moss. Set up a turn on the stone before it. A low bank pulls the slide sideways. |
-| Green leaf | Ride it. Broken lines on the water show the ferry's path. Arrows round an island show the current. |
+| Teal lily pad | Ride it. Broken lines on the water show the ferry's path. Arrows round an island show the current. |
 | Pink leaf with a gold centre | It springs on contact. For extra height, press Jump again on the way down and hold through contact. |
-| Silver rail on orange floats | Grind it. Look for rings at Kingfisher and a low opening under the far bank at Salmon Run. Release Jump at the double orange band. |
+| Log wrapped in vines | Grind it. Look for rings at Kingfisher and a low opening under the far bank at Salmon Run. Release Jump at the pair of golden coils. |
 | Sandstone | Dry footing. Brake the board here. On the high faces, press Jump at contact to kick off or wallplant, including on the bends. |
 | Orange door | Spin by the hinge to drop a bridge. Jump and spin for a raised hinge. |
-| Blue pool | A fall costs a life in Classic. The pale vertical sheets behind the ledges mark the falls. |
+| Bubbling green water | A fall costs a life in Classic. Look for the teal and pink pads above the surface. |
+| Yellow drums and spotted plants | These mark the banks. They are scenery and give no footing. |
 
 If you come up just short of a leaf or the bank beyond it, keep aiming
 at the rim as you fall. Release Grind so your hands are free. On the
@@ -29,17 +30,17 @@ Jump again to pull up. A pink leaf still springs you into the air on the way up.
 
 Jump from the bank and press **Grind** (E or Triangle) in the air. Once on the rail,
 let go of Grind and hold **Jump** (Space or Cross). Release Jump as the board reaches
-the two orange bands at the far end. **Press Grind again in the air** to catch the next bar.
+the two golden coils at the far end. **Press Grind again in the air** to catch the next log.
 Keep moving through the last jump to reach the bank or the spring.
 
-**Kingfisher Pool, scene 3.** Start on the right, following the fruit. A pair of bars
-comes out of the side waterfall every 3.2 seconds. Run up as the first bar approaches
+**Kingfisher Pool, scene 3.** Start on the right, following the fruit. A pair of logs
+comes out of the side waterfall every 3.2 seconds. Run up as the first log approaches
 the white arrow. It carries you left, and the second one drifts into your path during
 the jump. You can make both catches holding Up. Brake on the stone for the boxes.
 
-**Salmon Run, scene 15.** A bar slides out between the piers under the far arrow
-every four seconds. You can catch the nose as soon as you see it. Each bar travels
-all the way under the launch stone. Start running right when the near end of a bar
+**Salmon Run, scene 15.** A log slides out between the piers under the far arrow
+every four seconds. You can catch the nose as soon as you see it. Each log travels
+all the way under the launch stone. Start running right when the near end of a log
 is about three metres from the ledge. Link three grinds. Keep going right over the
 arrow and onto the moss, then brake for the pink spring and the overlook.
 
@@ -73,8 +74,8 @@ and start at spawn or the scene’s checkpoint. They measure horizontal travel a
 | 399 | 5. The water clock | Four leaves circle the life on the island. Ride past a missed exit and it comes round again. Beyond the arch the waterfall parts. Go left for **The Hidden Spillway**, right for the climb. |
 | 492 | 6. Petal steps | Bounce up one terrace, then try a held bounce on the second for the two high boxes. |
 | 571 | 7. The spill stair | Drop a timed bridge, cross to the flower and work back up to a short slick shelf. |
-| 666 | 8. On the lip | A spring lands you on a moving green leaf in the next pool. Jump to the second spring. A keeper guards the rest before the two fins. |
-| 747 | 9. Mill slide | Carry speed down the chute. The long green leaf gives room to slow before the spring and the raised lock. |
+| 666 | 8. On the lip | A spring lands you on a moving teal lily pad in the next pool. Jump to the second spring. A keeper guards the rest before the two fins. |
+| 747 | 9. Mill slide | Carry speed down the chute. The long teal lily pad gives room to slow before the spring and the raised lock. |
 | 879 | 10. Window in the falls | One tall flight onto a curved sill. The gold arrow leads into the downhill carve. |
 | 929 | 11. The comb | Carve left, then right round the teeth on foot or on the board. Stay right for speed or cross left for five boxes. Brake on the landing stage. |
 | 1,072 | 12. Two boats | The boats run in opposite phases. Four boxes are on the left. Either boat leads to the same landing. |
@@ -136,6 +137,18 @@ Groups 101–104 hold the riverbanks and curtains. Group 105 contains the steeri
 the six camera views and the boundaries between river and cliff. Moving the ordinary
 lane nodes affects steering. The six named views change framing only.
 
+Groups 106–109 hold the banks from Reedwater to the source. Choose **Limewire colours**
+on a Grove plant or a single oil drum to use the spotted leaves or leaking yellow paint.
+Keep the stems and drums outside the full travel of each pad and log. Place high
+leaves behind the action on the climbs and leave the crystal recess clear.
+The [planting plan](../tools/waterfall-climb-greybox/wetland.mjs) uses the same
+river coordinates as the rest of the drawing.
+
+Choose **Toxic green water** on a mesh. The first UV coordinate runs along the
+current in metres. The second goes from −1 to 1 between the banks. On a curtain,
+use distance across the face and a vertical coordinate from 0 at the foot to 1 at
+the lip. A pit owns the water contact. The animation leaves that plane fixed.
+
 Keep a leaf's top 0.52 m above the pool. A mover takes its top height in `p.y`.
 The 0.68 m skirt sits 0.16 m below the waterline. The water sheet is level with the
 top of its pit, 0.25 m above the pit's `p.y`. Check both ends of the leaf's travel
@@ -147,13 +160,15 @@ to climb. Give curved rock the same outline on top and down the sides
 using a polygon wall with its base at the riverbed.
 
 On a rail, enable **float downstream** (`floating: true`). Set the travel axis to X
-or Z and use **reverse travel** for a negative current. Place the bar 1 m above the
+or Z and use **reverse travel** for a negative current. Place the grind line 1 m above the
 water and centre its journey at `p`. It travels from −`amp` to +`amp`
 along the signed horizontal axis, sinks and returns underwater. Each cycle takes
 2π divided by `speed` seconds. Space copies evenly in `phase` to set the interval.
+For a straight floating rail, enable **vine-wrapped log** to fit the trunk,
+vine and foam to the rail. The double coils mark both ends of the grind.
 The far row at Kingfisher trails the near row by 1.55 m, about half a second of current.
-At Salmon Run the four bars are 10.5 m apart and drift at 2.625 m/s. Keep both ends
-of a returning bar inside the bank for the entire half-second reset. The stone lip
+At Salmon Run the four logs are 10.5 m apart and drift at 2.625 m/s. Keep both ends
+of a returning log inside the bank for the entire half-second reset. The stone lip
 overhangs the recess so the first visible motion is along the water.
 
 The [drawing](../tools/waterfall-climb-greybox/draw.mjs) records the dimensions and
@@ -165,10 +180,10 @@ places the follow lane and the six views.
 The tests read the level data through the game. Before driving, the main-course pilot
 checks every leaf against its water polygon at 48 phases and follows the same camera
 cursor through all of the turns at three heights. The latter catches a bad first frame
-when leaving a long side view. The pilot also tracks the bars through their underwater
-reset and checks for linked grinds on distinct bars. At Salmon Run it checks that
-both banks hide the reset, at least two bars show three metres of usable steel
-and the next bar has that much in view before each transfer.
+when leaving a long side view. The pilot also tracks the logs through their underwater
+reset and checks for linked grinds on distinct logs. At Salmon Run it checks that
+both banks hide the reset, at least two logs show three metres of grindable trunk
+and the next log has that much in view before each transfer.
 
 From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with any of these options.
 
@@ -179,9 +194,10 @@ From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with 
 | `--all --board` | The same full route with all three downhill clusters taken on the board |
 | `--trial` | Touch the stopwatch, ride the board down the right lane and beat the gold time |
 | `--bonus` | All 46 boxes and the return gate in the separate room |
-| `--from=3 --to=3 --entry=-12` | Start the Kingfisher run-up 12 frames early and take both bars. |
+| `--from=3 --to=3 --entry=-12` | Start the Kingfisher run-up 12 frames early and take both logs. |
 | `--from=15 --to=15 --entry=75` | Start the Salmon Run approach 1.25 seconds late and reach the overlook in three grinds. Use `--entry=-75` for an early start. |
 | `--sealed` | Start just outside each side of the crystal frame and check that contact with live Nitro prevents pickup. |
+| `--shore` | Check pool materials and compare the banks to the three log paths and all moving pads at 144 intervals per cycle. |
 | `--contacts` | Climb moving rims, spring to the banks, test clean landings and missed jumps, check Grind and wallplants, cross moss and check the side view, rope clearance and Nitro contact. |
 | `--from=16 --to=16 --all --keys` | Light the fuse, clear the Nitro, climb the rope and rejoin the course with the crystal. |
 | `--from=11 --to=12 --board` | Board carve into the right lane, dismount and ferries. Add `--all` for the cargo lane. |

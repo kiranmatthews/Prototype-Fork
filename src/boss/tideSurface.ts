@@ -100,6 +100,33 @@ export function facings(P: Float32Array, F: Uint32Array, same?: Uint32Array): Fl
   return N;
 }
 
+/** A shape as a mesh, for whoever measures those. (Whoever asks for it disposes of its geometry.) */
+export function meshOf({ P, F }: { readonly P: Float32Array; readonly F: Uint32Array }): THREE.Mesh { return new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(P, 3)).setIndex(new THREE.BufferAttribute(F, 1)), new THREE.MeshBasicMaterial()); }
+
+/** Something that is stood or sat on: how high that is over its origin and how far out it goes, and where its edge is, if that is seen (m). */
+export interface Stood { readonly top: number; readonly reach: number; readonly edge?: number }
+/** It is evened out by no more than this (m), and that a little past where it is stood on, for triangles reach over that: what is further off is no top that has come out uneven, but something else. */
+export const EVEN = .4; const PAST = .35;
+/** What comes out of a generator is never quite level: what is stood on is made so, and by how much at the most (m) is what comes back. `under`: near its edge nothing is lifted that lies further than this under it. (A log has bark there, and ropes close under the rim: those are no part of its top.) */
+export function level(P: Float32Array, N: Float32Array, { top, reach }: Stood, under = EVEN): number {
+  let most = 0;
+  for (let i = 0; i < P.length; i += 3) {
+    const r = Math.hypot(P[i], P[i + 2]), up = P[i + 1] - top; if (r >= reach + PAST || Math.abs(up) >= EVEN || N[i + 1] <= 0 || (r > reach - .2 && up < -under)) continue;
+    if (r < reach) most = Math.max(most, Math.abs(up)); P[i + 1] = top; if (N[i + 1] > .8) { N[i] = N[i + 2] = 0; N[i + 1] = 1; }
+  }
+  return most;
+}
+/** How far out the light round the rim of a log goes, so far under its top (m): it is drawn over the bark, and lies closest to it up there (tideProps.ts). What tells the player to get off a log, or on to it, is that. */
+export const rimAt = (edge: number, down: number): number => edge + .029 + down * .253;
+/** So far down it is seen (m); and bark that stands out before it by no more than this is pressed back behind it: what stands out further is a branch, or another shape. By how much at the most (m) is what comes back. */
+export const LIT = .3; const BARK = .3;
+export function clear(P: Float32Array, { top, edge }: Stood): number {
+  let most = 0; if (edge) for (let i = 0; i < P.length; i += 3) {
+    const r = Math.hypot(P[i], P[i + 2]), down = top - P[i + 1], to = rimAt(edge, down) - .01; if (down < -.001 || down > LIT || r <= to || r > to + BARK) continue; most = Math.max(most, r - to); P[i] *= to / r; P[i + 2] *= to / r;
+  }
+  return most;
+}
+
 /** What of a grey body can be seen: its outside, with none of what is hidden in it (the root of an arm in the chest, the faces two pieces of a log turn to each other, the white inside
  * of a coconut, what shuts a hat from below). No model has those, and one that was looked for on them would be called lost. */
 export interface Shell {

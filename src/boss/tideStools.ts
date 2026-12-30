@@ -19,6 +19,10 @@ const STIFF = 90, STILL = 13, RIGHT = 70, STEADY = 9;
 export const PATIENCE = .9, SINKS = .65, RISES = 1.3;
 /** How far under it goes at the end of its row (m), and over how much of the row; and how long before it begins to it says so (s). */
 const AWASH = 3.4, SHORE = 2.2, WARNS = 1.4;
+/** The pieces of a broken one are under water after so long (s). */
+const SUNK = 3.4;
+/** How long the one that is not wanted in the race boils before it goes down (s): time enough to be off it. */
+const BOILS = 1.1;
 /** How long the ring takes to turn into the two rows (s). */
 const REGROUP = 2.8;
 /** One that is on its way under in less than this (s) is no place to be sent to; and how far past where it begins to go it can still be stood on (m). */
@@ -149,7 +153,7 @@ export class TideStools {
   tires = false;
   private racing = false;
   /** The one that goes under where it lies, to come up in a row. */
-  private ducks: Stool | null = null;
+  private ducks: Stool | null = null; private boils = 0;
   /** Where the level has them (x, z), in the order of `STOOL_NAMES`. */
   private readonly places: readonly (readonly [number, number])[];
 
@@ -167,7 +171,7 @@ export class TideStools {
   // ---- which is which ------------------------------------------------------------------------------------------------
 
   /** One to stand on, and not on its way under. */
-  up(s: Stool): boolean { return s.kind === 'log' && s.solid && !s.low && s.under < .9; }
+  up(s: Stool): boolean { return s.kind === 'log' && s.solid && !s.low && s !== this.ducks && s.under < .9; }
   /** Those next door to one. */
   beside(s: Stool): Stool[] { return this.logs.filter(o => o !== s && o.solid && !o.low && o.home.distanceTo(s.home) < NEXT); }
   /** How far along its row one will have got in so long (its x), the race running as it does; null for one that cannot be stood on then, or not for long. */
@@ -210,14 +214,14 @@ export class TideStools {
 
   /** The ring turns into the two rows. Those at the back of it are the far one, those across the middle the near one; of the two in
    * front one is moored for him to start from, the one he is on if he is on either, and the other goes under and comes up at the end of a row.
-   * For every one that was broken the sea brings up another. */
+   * For every one that was broken the sea brings up another, once its pieces are gone. */
   regroup(his: Stool | null): Stool {
     const front = this.logs.slice(5, 7), whole = front.filter(s => s.solid), moored = whole.find(s => s === his) ?? whole[0] ?? front[0], other = front.find(s => s !== moored)!;
     this.racing = true; this.run = 0;
     for (const [i, row, slot] of [[1, 'near', -7.2], [0, 'near', 0], [2, 'near', 7.2], [3, 'far', -3.6], [4, 'far', 3.6], [7, 'far', -10.8], [8, 'far', 10.8], [moored.id, 'moored', 0]] as const) {
-      const s = this.logs[i], gone = !s.solid; s.low = false; s.join(row, slot, gone); if (gone) s.renew(AWASH);
+      const s = this.logs[i]; s.low = false; s.join(row, slot, !s.solid);
     }
-    this.ducks = other; return moored;
+    this.ducks = other; this.boils = BOILS; return moored;
   }
 
   // ---- the fixed step ------------------------------------------------------------------------------------------------
@@ -227,8 +231,8 @@ export class TideStools {
     for (const s of this.logs) {
       const weight = s === on, left = this.leaves(s, flow);
       if (weight && this.tires) s.load += dt; else if (alive) s.load = Math.max(0, s.load - dt * RISES / SINKS);
-      s.tired = s.solid ? clamp(Math.max((s.load - .5) / 2.8, 1 - left / WARNS), 0, 1) : 0;
-      const tells = weight && (s.load >= PATIENCE || left < WARNS); if (tells && !s.told) this.tell('sink', s.at, 1); s.told = tells;
+      s.tired = s.solid ? s === this.ducks ? 1 : clamp(Math.max((s.load - .5) / 2.8, 1 - left / WARNS), 0, 1) : 0;
+      const tells = weight && (s.load >= PATIENCE || left < WARNS || s === this.ducks); if (tells && !s.told) this.tell('sink', s.at, 1); s.told = tells;
       // (afloat, it gives under him)
       const give = weight && sea > .1 ? .042 / s.r : 0; s.lean.set((rider.z - s.at.z) * give, -(rider.x - s.at.x) * give);
     }
@@ -244,14 +248,15 @@ export class TideStools {
 
   private stream(dt: number, flow: number): void {
     this.run += flow * dt; const half = RACE.wrap / 2;
-    const { ducks } = this; if (ducks && (!ducks.solid || (ducks.dive += dt * (.6 + 1.6 * ducks.dive)) > AWASH)) { ducks.join('near', half, true); ducks.renew(); this.ducks = null; }
+    // (it boils for a moment, as any other does, and only then goes down)
+    const { ducks } = this; if (ducks && (this.boils -= dt) <= 0 && (!ducks.solid || (ducks.dive += dt * (.6 + 1.6 * ducks.dive)) > AWASH)) { ducks.join('near', half, true); ducks.renew(); this.ducks = null; }
     for (const s of this.logs) {
       if (!s.row || s === this.ducks) continue;
       if (s.dive > 0) s.dive = Math.max(0, s.dive - dt * (.5 + 1.5 * s.dive));
       if (s.row === 'moored') { s.ride(dt, ...RACE.moored); continue; }
       const far = s.row === 'far', x = THREE.MathUtils.euclideanModulo(s.slot + (far ? -this.run : this.run) + half, RACE.wrap) - half;
       s.ride(dt, x, far ? RACE.far : this.near);
-      if (!s.solid && Math.abs(x) > RACE.awash + SHORE * .8) s.renew();
+      if (!s.solid && s.t > SUNK) s.renew(AWASH);
     }
   }
 

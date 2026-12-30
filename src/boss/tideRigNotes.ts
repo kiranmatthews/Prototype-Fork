@@ -1,4 +1,6 @@
+import { KING } from '../levels/king-tide';
 import type { JointSpec } from './tideBones';
+import type { Stood } from './tideSurface';
 
 // WHAT WHOEVER MODELS A SKIN HAS TO KNOW of each of King Tide's rigs, besides what is in its table: what it is, how many triangles it is worth, which
 // of its parts are squashed, what hangs where, and what of it is seen. The review page shows it, the exported files and pictures carry it along, the guide
@@ -26,10 +28,14 @@ export interface RigNote {
   readonly hollow: string | null;
   /** What of our own can be put into a model that has nothing of the kind, or has it all of one piece: its eyes, which act; and what lies round them, on to which eyes that somebody has painted may spill. */
   readonly eyes: readonly string[]; readonly round: readonly string[];
+  /** Its top is stood on: level and bare, so far out from the middle, or the player stands in what is there. (A little less than the solid it is taken for, for its edge is worn round.) */
+  readonly stood?: Stood;
 }
 
-type Told = Partial<Pick<RigNote, 'many' | 'above' | 'own' | 'apart' | 'hollow' | 'eyes' | 'round'>>;
+type Told = Partial<Pick<RigNote, 'many' | 'above' | 'own' | 'apart' | 'hollow' | 'eyes' | 'round' | 'stood'>>;
 const note = (budget: number, what: string, squash: string, holds: string, seen: string, more: Told = {}): RigNote => ({ budget, what, squash, holds, seen, many: 1, above: false, own: [], apart: null, hollow: null, eyes: [], round: [], ...more });
+/** What is stood on of a log, and what is said of that. */
+const log = ({ r }: { readonly r: number }): Stood => ({ top: 0, reach: r - .1, edge: r }), LOG = log(KING.stool), THRONE = log(KING.throne), bare = ({ reach }: Stood): string => `keep the top bare and level, at 0, out to ${reach.toFixed(2)} m from there on every side`;
 /** A piece of his crown. */
 const piece = (budget: number, what: string, seen = 'Both faces: the hollow one looks at his head.'): RigNote => note(budget, `${what} Washed up: bleached by the sun, scratched and chipped.`, 'Nothing. It bends in the middle, by two bones.', 'Nothing. Its foot, at the origin, stands in the band: the lowest hand\'s breadth is never seen.', `${seen} It flies off end over end, and lies flat or floats for the rest of the round.`);
 
@@ -51,8 +57,8 @@ const NOTES: Readonly<Record<string, RigNote>> = {
   hat_bucket: note(1500, 'A bucket hat of thick cream canvas with a faded blue band, its brim hanging down all round. Round and soft, nothing sharp on it.', 'The crown of it; the brim flaps on four bones.', 'Nothing.', 'From straight above. Round and soft, and nothing sharp on it: it says "jump on me".', { many: 3, above: true, hollow: 'crown' }),
   hat_urchin: note(2500, 'The shell of a sea urchin, worn as a hat: a dark violet dome with long, straight, thick spines all over it, pale at their tips.', 'The dome, and the spines in two lots: they bristle before it lunges.', 'Nothing.', 'From straight above. All spines, from every side: it says "not on me".', { many: 3, above: true, hollow: 'dome' }),
   stool: note(4000, 'A thick tree trunk, sawn off level and long in the weather: a flat pale top with broad growth rings, grey bark in large plates, two dark ropes round it close under the rim. Below the ropes it is dark, wet and green.',
-    'All six wedges together, when something lands on it.', 'Nothing. It hangs from the middle of its top, which is the origin and is stood on: keep the top level, at 0, and 2.4 m round.', 'The top, always, and the upper 1.6 m of the side. What is below lies in the sand or under water. The raw faces, for a second, when it breaks.', { many: 9, above: true, apart: ['split'] }),
-  throne_log: note(3500, 'A thick slice of a tree trunk, sawn off level and long in the weather: a flat pale top with broad growth rings, grey bark in large plates, two dark ropes round it close under the rim.', 'All six wedges together.', 'Nothing. The middle of its top is the origin.', 'The side and the rim. The top only once he is off it.', { many: 3, above: true, apart: ['split'] }),
+    'All six wedges together, when something lands on it.', `Nothing. It hangs from the middle of its top, which is the origin and is stood on: ${bare(LOG)}. A light goes round its rim: no bark further out than ${LOG.edge!.toFixed(2)} m close under the top.`, 'The top, always, and the upper 1.6 m of the side. What is below lies in the sand or under water. The raw faces, for a second, when it breaks.', { many: 9, above: true, apart: ['split'], stood: LOG }),
+  throne_log: note(3500, 'A thick slice of a tree trunk, sawn off level and long in the weather: a flat pale top with broad growth rings, grey bark in large plates, two dark ropes round it close under the rim.', 'All six wedges together.', `Nothing. The middle of its top is the origin, and is stood on as well: ${bare(THRONE)}.`, 'The side and the rim. The top only once he is off it.', { many: 3, above: true, apart: ['split'], stood: THRONE }),
   coconut: note(1200, 'A coconut in its husk: brown, ribbed from end to end, a small tuft of fibres at the top.', 'All four quarters together, as it leaves his hands.', 'Nothing.', 'All of it, turning; and the white inside for half a second.', { many: 3, above: true, apart: ['meat', 'edge'] }),
 };
 export const handoff = (id: string): RigNote => NOTES[id] ?? note(1500, '', '', '', '');

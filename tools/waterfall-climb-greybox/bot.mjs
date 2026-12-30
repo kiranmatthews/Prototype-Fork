@@ -7,6 +7,7 @@ import { inputs } from './line.mjs';
 import { project, frame, FOUNTAIN } from './course.mjs';
 import { checkCrystalCage, checkPools, checkTurns, watchCurrent } from './survey.mjs';
 import { checkContacts } from './contacts.mjs';
+import { checkShore } from './shoreline.mjs';
 
 const args = process.argv.slice(2);
 const number = (name, fallback) => Number(args.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? fallback);
@@ -22,13 +23,14 @@ if (trial) assert(!bonus && !all && from === 1 && to === 19, 'Use --trial for a 
 const id = 'waterfall-climb-greybox';
 
 // The runner's DOM stub deliberately gives every model request an empty 404.
-// Report that once instead of printing a stack for every box in the course.
+// Report that once instead of printing a stack for each missing model.
 const warn = console.warn;
 let fallback = false;
 console.warn = (...args) => {
   const response = args[1]?.response;
-  if (response?.url === '' && response.status === 404 && /^(Crate|Metal|Explosive) sculpt could not load/.test(args[0])) {
-    if (!fallback) warn('Headless fixture using fallback crate visuals.');
+  if (response?.url === '' && response.status === 404 &&
+      /^(?:(Crate|Metal|Explosive) sculpt could not load|Limewire log art unavailable)/.test(args[0])) {
+    if (!fallback) warn('Headless fixture using fallback model visuals.');
     fallback = true;
   } else warn(...args);
 };
@@ -38,6 +40,10 @@ await withBlockworksRuntime(async r => {
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   assert.ok(normalizeCustomLevelData(structuredClone(source)), 'Must survive the level editor');
   assert.equal(source.components.filter(c => c.t === 'gate').length, 1);
+  if (args.includes('--shore')) {
+    await checkShore(r);
+    return;
+  }
   if (args.includes('--contacts')) {
     assert.ok(!bonus && !trial);
     await checkContacts(r);

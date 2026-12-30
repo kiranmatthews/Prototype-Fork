@@ -219,9 +219,15 @@ const told: Told = { t: 0, u: 0, span: 1, clock: 0, up: 0, high: 0, aside: 0, ab
 
 // ---- what is seen of its temper: not skin, so that no skin can hide it
 
+/** An eye all of light. It lies over the white of it, and over the pupil, which stands out of that, a little higher and in finer facets, or that would show through in rags; and all of it under the lid, whose own facets come down to .1756 m. */
+const hotEye = (): THREE.LatheGeometry => new THREE.LatheGeometry([180, 150, 125, 105, 90, 75, 62, 52, 46, 40, 34, 28, 22, 16, 10, 5, 0].map(a => { const t = a * Math.PI / 180, r = a < 50 ? .1753 : .172; return new THREE.Vector2(Math.sin(t) * r, Math.cos(t) * r); }), 36);
 const hotVertex = /* glsl */`
 attribute vec4 aAt; attribute vec4 aWay; varying float vOut; varying float vHeat;
-void main() { vOut = dot(position, aWay.xyz); vHeat = aWay.w; gl_Position = projectionMatrix * modelViewMatrix * vec4(aAt.xyz + position * aAt.w, 1.); }`;
+void main() {
+  // Its pole looks where the eye does; how it is turned about that is all one.
+  vec3 to = aWay.xyz, side = normalize(cross(to, abs(to.y) < .9 ? vec3(0., 1., 0.) : vec3(1., 0., 0.)));
+  vOut = normalize(position).y; vHeat = aWay.w; gl_Position = projectionMatrix * modelViewMatrix * (aAt + vec4(side * position.x + to * position.y + cross(side, to) * position.z, 0.));
+}`;
 const hotFragment = /* glsl */`
 varying float vOut, vHeat; uniform float uTime;
 void main() {
@@ -252,7 +258,7 @@ export class TideGromView implements TidePart {
 
   constructor() {
     this.root.name = 'King Tide groms';
-    const eye = new THREE.InstancedBufferGeometry().copy(new THREE.SphereGeometry(1, 14, 10) as unknown as THREE.InstancedBufferGeometry); eye.setAttribute('aAt', this.hotAt); eye.setAttribute('aWay', this.hotWay); eye.instanceCount = 0;
+    const eye = new THREE.InstancedBufferGeometry().copy(hotEye() as unknown as THREE.InstancedBufferGeometry); eye.setAttribute('aAt', this.hotAt); eye.setAttribute('aWay', this.hotWay); eye.instanceCount = 0;
     const card = new THREE.InstancedBufferGeometry(); card.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); card.setIndex([0, 1, 2, 0, 2, 3]); card.setAttribute('aAt', this.glowAt); card.instanceCount = 0;
     const uniforms = { uTime: { value: 0 } };
     this.hot = new THREE.Mesh(eye, new THREE.ShaderMaterial({ name: 'tide-hot', vertexShader: hotVertex, fragmentShader: hotFragment, uniforms, toneMapped: false, fog: false })); this.hot.name = 'Hot eyes';
@@ -290,7 +296,7 @@ export class TideGromView implements TidePart {
       if (!p.shown) continue; p.present(a); const heat = lerp(p.heatWas, p.heat, a), g = scene.groms[i], [l, r] = p.body.eyes;
       if (g.kind === 'urchin' && g.act !== 'spun' && g.act !== 'flat') this.arcs.put((l.position.x + r.position.x) / 2, (l.position.y + r.position.y) / 2 + .02, (l.position.z + r.position.z) / 2, .92, g.act === 'climb' ? smooth(g.t / g.span * 2 - .8) : 1);
       if (heat < .01) continue;
-      for (const e of [l, r]) { _v.set(0, 1, 0).applyQuaternion(e.quaternion); this.hotAt.setXYZW(n, e.position.x, e.position.y, e.position.z, .172); this.hotWay.setXYZW(n++, _v.x, _v.y, _v.z, heat); }
+      for (const e of [l, r]) { _v.set(0, 1, 0).applyQuaternion(e.quaternion); this.hotAt.setXYZW(n, e.position.x, e.position.y, e.position.z, 1); this.hotWay.setXYZW(n++, _v.x, _v.y, _v.z, heat); }
       this.glowAt.setXYZW(m++, (l.position.x + r.position.x) / 2, (l.position.y + r.position.y) / 2, (l.position.z + r.position.z) / 2, heat);
     }
     this.hot.geometry.instanceCount = n; this.glow.geometry.instanceCount = m; this.hot.visible = this.glow.visible = n > 0; this.hot.material.uniforms.uTime.value = time; if (n) this.hotAt.needsUpdate = this.hotWay.needsUpdate = this.glowAt.needsUpdate = true;

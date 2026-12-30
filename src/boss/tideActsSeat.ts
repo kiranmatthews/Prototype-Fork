@@ -33,10 +33,12 @@ export function seat(a: Stage): void {
 export function snore(t: number): number { const s = ((t - .1) % 2.4 + 2.4) % 2.4; return s < .95 ? ease(0, .95, s) : 1 - ease(1.05, 1.85, s); }
 /** On his back in the sand, his head up the screen, and so far down in it that the heap has all of him under it but his crown. */
 const UNDER = -.62;
+/** His knees are apart, and his feet drawn up to here: there is a log on every side of him. */
+const FEET = { x: .7, z: 1.75 } as const;
 function sleeps(a: Stage, breath: number): void {
   const { p } = a; p.low = -9; p.hips.set(0, UNDER, .85); p.pitch = -1.5; p.bend = .06; p.deep = .84 + .12 * breath; p.wide = 1.12 - .02 * breath; p.tall = 1.04; p.nod = -.16 - .08 * breath; p.look = p.eyes = 0; p.lids = 1; p.squint = .3;
   p.brow = .15; p.jaw = .1 + .4 * breath; p.puff = .5 * (1 - breath); p.wilt = .1;
-  for (const S of SIDES) { const s = S === 'l' ? 1 : -1, f = p.foot[S], h = put(p.hand[S], 'belly', .75 * s, .3, 0); f.on = 'air'; f.at.set(.85 * s, UNDER - .5, 2.9); f.yaw = .45 * s; f.pitch = -1.25; f.knee.set(.5 * s, 1, .1); h.aim.set(-.8 * s, .1, .3); h.elbow.set(s, .2, -.2); h.fist = .1; }
+  for (const S of SIDES) { const s = S === 'l' ? 1 : -1, f = p.foot[S], h = put(p.hand[S], 'belly', .75 * s, .3, 0); f.on = 'air'; f.at.set(FEET.x * s, UNDER - .5, FEET.z); f.yaw = .45 * s; f.pitch = -1.25; f.knee.set(s, .4, .1); h.aim.set(-.8 * s, .1, .3); h.elbow.set(.55 * s, -.8, .1); h.fist = .1; }
 }
 const heap: Act = a => sleeps(a, snore(a.t));
 
@@ -45,7 +47,7 @@ const wake: Act = a => {
   const { p, t, k } = a, s = Math.max(.9, k.span), up = ease(0, .3 * s, t), wide = ease(.2 * s, .48 * s, t) * (1 - ease(.62 * s, .78 * s, t)), shake = hump(.7 * s, .97 * s, t), quick = Math.sin(t * 44) * shake, sees = ease(.86 * s, .95 * s, t);
   seat(a); p.hips.set(0, lerp(UNDER, .56, up), lerp(.85, 0, up)); p.pitch = lerp(-1.5, -.02, up) - .14 * wide; p.bend = .3 * hump(.04 * s, .34 * s, t) - .22 * wide + .1 * up; p.stretch = 1 + .13 * wide; p.deep = lerp(.9, 1.03, up) + .06 * wide; p.haste = 1.5;
   for (const S of SIDES) {
-    const m = S === 'l' ? 1 : -1, h = p.hand[S], f = p.foot[S]; f.at.set(lerp(.85 * m, f.at.x, up), lerp(UNDER - .5, f.at.y, up), lerp(2.9, f.at.z, up));
+    const m = S === 'l' ? 1 : -1, h = p.hand[S], f = p.foot[S]; f.at.set(lerp(FEET.x * m, f.at.x, up), lerp(UNDER - .5, f.at.y, up), lerp(FEET.z, f.at.z, up)); f.knee.x = lerp(m, f.knee.x, up);
     // (his arms go up with it, as far as they will, and his fists to his eyes on the way down)
     if (wide > .02) { put(h, 'free', lerp(1.62, 1.85, wide) * m, lerp(.36, 4.55, wide), lerp(.42, -.2, wide)); h.aim.set(.25 * m, lerp(-.12, 1, wide), .2); h.back.set(.6 * m, .2, lerp(.4, -.6, wide)); h.fist = .9 * wide; } h.elbow.set(m, .1, -.35); h.hz = 2.6;
   }
@@ -157,6 +159,7 @@ const thud: Act = a => {
   const { p, t, k, rig } = a, n = k.count, hit = Math.exp(-t * 6), after = ease(.3, .6, t); if (a.began) { rig.jolt(-3.4); rig.slap(1.4); }
   p.haste = 1.9; p.wilt = .5 * hit; p.stretch = 1 - .2 * hit; p.wide = 1 + .16 * hit; p.skull = 1 - .12 * hit; p.nod = .3 * hit; p.jaw = .8 * hit + .2; p.lids = .05 + .9 * (t < .16 ? 1 : 0); p.squint = t < .16 ? 1 : 0; p.brow = lerp(1, .7, after);
   if (n === 1) {
+    rig.lands = rig.strike = false; // (his feet are down: his arms are not in such a hurry)
     // (down on what he sat on; round at one side of it, round at the other; and at whoever that was)
     const w = Math.sin((t - .5) * 5.4) * ease(.45, .65, t) * (1 - ease(1.2, 1.4, t)); p.hips.set(.1 * w, 1.9 - .72 * hit, -.12 - .1 * hit); p.bend = .5 * hit + .3 * after * (1 - ease(1.2, 1.4, t)); p.pitch = .2 * hit; p.twist = .3 * w;
     p.look = 1.25; p.tilt = .16 * w; p.worry = .5; p.foot.l.at.x = .9; p.foot.r.at.x = -.9; if (t < 1.22) a.there(_a.set(2.6 * w, -1, 2.2), p.gaze);
