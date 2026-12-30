@@ -121,6 +121,7 @@ export class EditorEnvironment {
       ["allBalanceCrates", "crates on balance paths"],
       ["perfectGrindBoost", "perfect grind boost"],
       ["keepPlayFog", "keep authored fog"],
+      ["gasTorches", "gas flames on torches"],
     ] as const)
       choice(label, ["off", "on"], () => (data()[key] ?? (key === "keepPlayFog" && (this.hooks.levelId?.() === "sky" || !!data().jungleAtmosphere || usesNightworksAtmosphere(data())))) ? "on" : "off", v => { data()[key] = v === "on"; });
     num("ledge assist", () => data().ledgeAssist ?? 0, v => { data().ledgeAssist = Math.min(1, Math.max(0, v)); }, 0.05);

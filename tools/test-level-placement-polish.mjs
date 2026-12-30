@@ -47,7 +47,8 @@ await withBlockworksRuntime(async({server,Level,THREE})=>{
       }
       const enemies=level.enemies.filter(enemy=>id==='dark'||id==='coastal-street-run'||
         (id==='jungle'&&Math.abs(enemy.group.position.z+616)<.01));
-      for(const enemy of enemies)for(let i=0;i<=32;i++){
+      // (what hovers at a rope's end or runs on a rail says so itself, and has no floor)
+      for(const enemy of enemies.filter(e=>!e.aloft))for(let i=0;i<=32;i++){
         const p=enemy.group.position.toArray();p[enemy.axis==='z'?2:0]=enemy.x0+(enemy.x1-enemy.x0)*i/32;p[1]=enemy.baseY;
         supported(p,id==='jungle'?.3:.15);patrolSamples++;
       }

@@ -13,7 +13,7 @@ torchProfile.querySelector('select')!.onchange=e=>{
   const previous=(e.target as HTMLSelectElement).value==='previous',level=g.getLevel();
   for(const t of level.torches){const {h,scale}=t.group.userData.torchSpec;
     attachFlameHeat(t.group,previous?emit=>emit(0,h+1.7*scale,0,.95*scale,1.65*scale,2.1*t.burn,t.seed):
-      emit=>writeTorchHeat(emit,level.vfxT,h,scale,t.burn,t.seed),t.flames);
+      emit=>writeTorchHeat(emit,level.vfxT,h,scale,t.burn,t.seed),level.torchFire?.sprites??t.flames);
   }
 };
 let focus:THREE.Vector3|null=null,eye:THREE.Vector3|null=null,measure:unknown=null,benchmark:unknown=null,tikiReview=false;
