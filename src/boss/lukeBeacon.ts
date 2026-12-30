@@ -40,27 +40,23 @@ export class LukeBeacon extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMate
         uniform float age, pop;
         uniform vec3 ink;
         varying vec2 p;
-        // Reuse the sight's ink and outline for a squash ring and
-        // two pairs of tapered strokes. There is no target after a pop.
+        // Split the sight into two pairs of short, outward skids.
+        // Keep the centre clear so the wheels stay visible on contact.
         float dash(vec2 q, vec2 direction, float distance, float size) {
           float along = dot(q,direction)-distance;
           float across = abs(dot(q,vec2(direction.y,-direction.x)));
           return across+abs(along)*.28-.078*size;
         }
         vec4 burst() {
-          float t = clamp(pop/.183,0.,1.);
+          float t = clamp(pop/.114,0.,1.);
           float u = t*(2.-t);
           vec2 q = vec2(abs(p.x),p.y);
-          vec2 arc = q*vec2(1.,4.5);
-          float rim = (length(arc)-(.73+.85*u))/length(normalize(arc+vec2(.0001,0.))*vec2(1.,4.5));
-          float ring = abs(rim)-.051*(1.-t);
-          float stroke = min(dash(q,vec2(.872,.49),.85+.88*u,1.06-.51*t),
-                             dash(q,vec2(.538,.843),.607+.953*u,.824-.55*t));
-          float d = min(ring+.107*smoothstep(.27,.69,t),stroke);
+          float d = min(dash(q,vec2(.969,.247),.784+.87*u,.841-.54*t),
+                        dash(q-vec2(.298,0.),vec2(.784,.621),.482+.959*u,.718-.49*t));
           float aa = max(.001,.64*fwidth(d));
           vec3 c = mix(vec3(.001,.203,.026),ink,1.-smoothstep(-aa,aa,d));
           c = mix(c,vec3(.914,1.,.644),1.-smoothstep(-.031-aa,-.031+aa,d));
-          return vec4(c,(1.-smoothstep(.028-aa,.028+aa,d))*(1.-smoothstep(.47,1.,t)));
+          return vec4(c,(1.-smoothstep(.028-aa,.028+aa,d))*(1.-smoothstep(.28,1.,t)));
         }
         vec4 sight() {
           float d = length(p);
@@ -97,7 +93,7 @@ export class LukeBeacon extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMate
 
   present(time: number, open: number, pose?: LukePose): void {
     const pop = pose && open <= 0 ? Math.max(0,pose.slap+SLAP_DELAY) : -1;
-    this.visible = open > 0 || (pop >= 0 && pop < .183);
+    this.visible = open > 0 || (pop >= 0 && pop < .114);
     if (!this.visible) { this.since = -1; return; }
     if (this.since < 0 || time < this.since) this.since = time;
     const u = this.material.uniforms;
