@@ -344,10 +344,10 @@ phrase('crossing', 'The crossing');
 z = r(court.n - GAP - HALF.s); brink = court.n;
 for (const k of [0, 1]) { stone(`Crossing ${k + 1}`, X5, gateY, z, 'x', 3, k, k ? { edgeGrinding: false } : {}); over([X5, gateY, brink], [X5, gateY, z + HALF.s]); brink = r(z - HALF.n); z = r(z - HOP); }
 crag(X5 + 6.2, gateY + .9, brink - 1.5); crag(X5 - 6.2, gateY + .9, brink - 8.5); z = bar('The bar that sways', brink - 1, 12.6, gateY + 1.6, X5, 'north', 3, 2);
-const footY = r(gateY + 1.2), foot = isleFrom('south', 'The foot', PLATEAU, z - 1.8, footY - 1, X5, 18, 16.6, 22), FIVE = r(X5 - 2.6);
-isle('The foot: a step up', PLATEAU, X5, footY, foot.n + RIM[PLATEAU].N * 7.2 - .08, 17.6, 7.2, 30); // (so deep that its lip hides all of its face, as at the first cliff)
-for (const s of [-1, 0, 1]) crate('wood', X5 + 2.15 * s, footY - 1, foot.n + 10.2, 'For the board to burst');
-checkpoint(X5, footY, foot.n + 3.4, 'the foot'); // (in the middle, between the two ways)
+const footY = r(gateY + 1.2), foot = isleFrom('south', 'The foot', PLATEAU, z - 1.8, footY - 1, X5, 18, 19, 22), FIVE = r(X5 - 2.6);
+isle('The foot: a step up', PLATEAU, X5, footY, foot.n + RIM[PLATEAU].N * 9.6 - .08, 17.6, 9.6, 30); // (so deep that its lip hides all of its face, as at the first cliff)
+for (const s of [-1, 0, 1]) crate('wood', X5 + 2.15 * s, footY - 1, foot.n + 12.6, 'For the board to burst');
+checkpoint(X5, footY, foot.n + 4.2, 'the foot'); // (in the middle, between the two ways; and so deep in that nobody who hops up the step with the stick held comes down on its lid, which would throw him on over the brink)
  torch(X5 + 5.4, footY - 1, foot.s - 5); torch(X5 - 5.6, footY - 1, foot.s - 7);
 
 // COUNT FIVE (north), or go round. Left: a match to jump on, and a striped box where it throws him. A fuse burns for 180 steps and five
@@ -499,9 +499,11 @@ const lastY = r(lanternY + 2.6); x = r(x - HOP + HALF.e + 3.4 + HALF.rock);
 crag(x - 1.5 * HOP, lastY - .4, L9 - 4.4); crate('wood', x - 2 * HOP - HALF.rock - 1.7, lastY + 2.9, L9 - 1.36, 'A Spin in the flight');
 x = bar('Encore 5', from[0] + 1, 8.4, lastY + 1.65, L9, 'east', 1, 0);
 // THE LAST STONE and the last rope, with a box where to let go. (No checkpoint here: the encore is one breath from the plank to the terrace.) A step stops the board, as on the foot.
-const last = isleFrom('west', 'The last stone', PLATEAU, x + 1.8, lastY, L9, 13.6, 10, 22), ropeY = r(lastY + .9); isle('The last stone: a step up', PLATEAU, last.e - RIM[PLATEAU].E * 5.4 + .08, ropeY, L9, 5.4, 9.6, 30);
+// (Whoever hops up it with the stick held comes down up to five metres behind its edge and needs two more to stop: so it is nearly eight metres long, and no box stands where he lands.)
+const last = isleFrom('west', 'The last stone', PLATEAU, x + 1.8, lastY, L9, 16, 10, 22), ropeY = r(lastY + .9); isle('The last stone: a step up', PLATEAU, last.e - RIM[PLATEAU].E * 7.8 + .08, ropeY, L9, 7.8, 9.6, 30);
 torch(last.x - 4, lastY, L9 - 3.5, 1.5); torch(last.x + 4.2, ropeY, L9 - 3.3, 1.5); brazier(last.x - .4, lastY, L9 + 3.2);
-crate('wood', last.e - 7.4, lastY, L9, 'On the last stone'); crate('wood', last.e - 2.4, ropeY, L9, 'On the last stone');
+crate('wood', last.e - 9.8, lastY, L9, 'On the last stone'); crate('wood', last.e - 1.3, ropeY, L9 - 1.5, 'On the last stone'); // (the second one beside the place where he waits for the rope)
+
 rope('The last rope', last.e + 5, ropeY, L9, .36); // (not quite two beats behind the encore's clock: that is when he is up the step)
  crag(last.e + 7.4, ropeY + 2.6, L9 - 3.4); crate('wood', last.e + 5 + 2.2, ropeY + 1.9, L9 - 1.12, 'The last place to let go');
 const crownY = r(ropeY + .4), terrace = isleFrom('west', 'The terrace', PLATEAU, last.e + 5 + 6.4, crownY, L9 - 4.8, 21, 21, 18), XC = r(terrace.w + 10.5);

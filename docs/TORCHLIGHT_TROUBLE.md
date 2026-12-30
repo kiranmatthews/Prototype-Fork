@@ -15,8 +15,8 @@ Two rules hold it together:
 
 The last part puts both together in a wheel that can be ridden, with the crystal in its eye.
 
-The course goes about 880 m. A clean run takes the route bot 116 s, one with all 125 boxes and the crystal 209 s, and the
-stopwatch reads 89 s for the clean one (gold is 105 s). There are 12 checkpoints and 12 enemies; the bonus room (the Fuse
+The course goes about 880 m. A clean run takes the route bot 115 s, one with all 125 boxes and the crystal 206 s, and the
+stopwatch reads 92 s for the clean one (gold is 105 s). There are 12 checkpoints and 12 enemies; the bonus room (the Fuse
 Store, unchanged) holds 20 more boxes.
 
 ## One camera
@@ -60,8 +60,8 @@ How it is done, for whoever changes it:
   goes on under it, or whoever runs against the face would drop behind the floor. Between two round stones there is a notch:
   where they shut the way, they overlap and a floor lies under them.
 - A rock that shuts a way is 2.3 m high or more and goes far down. On one of less than two metres the runner pulls himself up by
-  merely holding the stick, and is over it half a second later. Where he is meant to climb, the steps go down ninety metres: that
-  makes the lip under each rim so thick that nobody gets under it, for from there no jump gets up.
+  merely holding the stick, and is over it half a second later. Where he is meant to climb, the steps go down thirty to ninety
+  metres: that makes the lip under each rim so thick that nobody gets under it, for from there no jump gets up.
 
 `tools/test-torchlight-trouble.mjs` asserts all of this.
 
@@ -93,10 +93,10 @@ three quarters of their round, and whoever goes when the ghost fills in is right
 of eight beats first, then of four, then of four seen from a lift.
 
 **The clocks are set for whoever comes.** A clean ride falls into step with the clock where it has to wait, at the first rope at
-the latest, and from there on every ride reaches a passage at the same beat. `LATE` in the level holds one number per passage, the beats it runs behind the level's clock, so that
-the rope is in reach, the quick rock there and the wheel's stone on its way up when a clean ride arrives. Change the length of
-the way before one of them and its number has to be found again: `node tools/torchlight-trouble-bot.mjs --clocks` prints the beat
-at which rides reach each checkpoint and where they wait.
+the latest, and from there on every ride reaches a passage at the same beat. `LATE` in the level holds one number per passage,
+the beats it runs behind the level's clock, so that the rope is in reach, the quick rock there and the wheel's stone on its way
+up when a clean ride arrives. Change the length of the way before one of them and its number has to be found again:
+`node tools/torchlight-trouble-bot.mjs --clocks` prints the beat at which rides reach each checkpoint and where they wait.
 
 **The fruit is the metronome**, as at the pier: over a gap between stones hang two, one touched at the take-off and one half a
 beat later. No stretch in a clean ride is without a take-off, a landing, a Spin or a grip for longer than five beats.
@@ -123,6 +123,9 @@ beat later. No stretch in a clean ride is without a take-off, a landing, a Spin 
 - **A board stops at a step.** Behind a bar it rolls on, driven or not, and a box costs it no more than a twelfth of its pace: it
   went through two rows of them and over the far brink. So behind both bars that end before another brink the rock goes up a
   step. On foot that is a hop. Nobody rolls over it, however long the stick is held.
+- **Behind a step there is room to land.** A hop up it with the stick held comes down up to five metres behind its edge and takes
+  two more to stop, so the ground up there is eight metres deep and more. What has a lid stands beside that spot or beyond it: off
+  the lid of a box he would fly on over the brink.
 - **A thrown enemy flies from the runner through the enemy**, at 42 m/s and up to a man's height, and breaks what lies within a
   metre and a half of its path. So the robots stand where there is room for a second Spin before the brink, the last one in line
   with its checkpoint, and the avenue lies 90 cm higher than the terrace, just where the robot flies by then.

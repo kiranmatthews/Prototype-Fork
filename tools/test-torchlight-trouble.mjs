@@ -18,6 +18,7 @@
 //   · THE GROOVE brings him to the line from wherever he comes, on foot and on the board, without ever stopping him, and at the brink he can stand and turn back, on the far side as well;
 //   · THE FACES of the cliff and its steps, the great wall, the boulders and the crown, and the corner beside the right gate post: whoever runs on against one is stopped by it and does not drop behind the floor;
 //   · THE WALLS that shut a way (the back of the horn, the court's, the parapet): the stick merely held against one carries nobody over it;
+//   · UP THE STEPS behind them: a hop with the stick held, and held on for a moment after it, ends up there and not over the next brink;
 //   · OFF THE BARS: whoever comes off one on the board stays on the island there, whether he lets go of the stick at once, a moment later or never;
 //   · THE BOUNCE: the TNT at the head of the fuse throws him on to the yard, north, at the first rock, to either side or towards the lamps, and not among them or over the brink;
 //   · LATE HANDS: every phrase with every button a fifteenth of a second late, which he does not know of.
@@ -179,6 +180,10 @@ await withTorchlightBot(async ({ course, list, source }) => {
       const ride = course.play(function* (b) { let left = bars, on = false; for (const hand = q.run(b); ;) { const { value, done } = hand.next(), rides = b.p.state === 'grind'; if (on && !rides) left--; on = rides; if (done || !left && !rides) break; yield value; }
         for (let i = 0; i < 90 && !b.p.grounded; i++) yield b.want(way); for (let i = 0; i < keep * 60; i++) yield b.want(way); yield* b.hold(null, 200); }, { from: q.from, clock, seconds: 60 });
       assert.ok(ride.ok && ride.end.on === isle, `off the bar on to ${isle}, the stick held on for ${keep} s, from ${clock.toFixed(1)} s: ${ride.ok ? `he is on ${ride.end.on}` : tell(ride, [])}`); }
+    // And from the board on foot up a step: a hop with the stick held, and held on for a fifth of a second after it, ends on the step. (Fresh from the board it takes a hop: holding the stick does not lift him then.)
+    for (const [name, way, up, line, at] of [['The last stone', [1, 0], P.lastY + .9, [-.6, 0, .6], v => [P.last.e - 8.8, P.lastY + .1, P.L9 + v]], ['The foot', [0, -1], P.footY, [-4, -2, 0, 2, 4], v => [P.X5 + v, P.footY - .9, P.foot.n + 10.3]]]) for (const v of line) for (const press of [3, 8, 14]) {
+      let there = false; const ride = course.play(function* (b) { const p = b.p; yield* b.hold(null, 12); for (let i = 0; i < 60; i++) yield b.stick(...way, .3); p.airFromSkate = true; for (let i = 0; i < press; i++) yield { ...b.stick(...way), jump: true }; for (let i = 0; i < 170 && !(p.grounded && i > 3); i++) yield b.stick(...way); for (let i = 0; i < 12; i++) yield b.stick(...way); yield* b.hold(null, 40); there = p.grounded && p.pos.y > up - .2; }, { from: at(v), clock: 21, seconds: 8 });
+      assert.ok(ride.ok && there, `a hop up the step on ${name}, ${v} m off the line, Jump held for ${press} steps: ${ride.ok ? 'he is not up there' : tell(ride, [])}`); }
     // The TNT of the fuse throws him six metres, wherever he holds the stick: north, straight at the first rock, to the left, to the right or at the lamps. And if he holds it north he has some metres left when he comes down.
     const fuse = course.box('The head of the fuse'), { x, z } = fuse.at(), first = course.pad('Nave 1').at();
     for (const [way, aim] of [['north', [0, -1]], ['at the first rock', [first.x - x, first.z - z]], ['to the left', [-1, 0]], ['to the right', [1, 0]], ['at the lamps', [1, -1]]]) { let lit = false, on = null;
