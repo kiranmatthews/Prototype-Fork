@@ -6,7 +6,7 @@ import { solveTwoBoneIk } from './ik';
 import { poseLimb, reaches } from './ladderReach';
 
 const step = MathUtils.smoothstep;
-const beats = [0, .22, .32, .48, .63, .73, .86, 1];
+const gather = .18, crest = .69, loaded = .855;
 const elasticity = characterElasticityAmplitudes('bail-ledge-reach');
 const up = new Vector3(0, 1, 0);
 const inverse = new Matrix4(), turn = new Quaternion(), identity = new Quaternion();
@@ -22,7 +22,7 @@ export class BailLedgeReach {
   private readonly centre = new Vector3();
 
   private constructor(private readonly leftFirst: boolean, private readonly footDepth: number,
-    private readonly face: number | null) {}
+    private readonly face: number | null, private readonly reach: number) {}
 
   static plan(rig: PlayerAnimationRig, edge: Vector3, normal: Vector3,
     wall: (from: Vector3, to: Vector3) => Vector3 | null): BailLedgeReach | null {
@@ -46,7 +46,8 @@ export class BailLedgeReach {
     // The opposite foot drives the reach. A thin overhang can have
     // empty air here, in which case he only tucks the knee.
     const hit = wall(boot.clone().addScaledVector(normal, .7), boot.clone().addScaledVector(normal, -.25));
-    return new BailLedgeReach(leftFirst, edge.y - boot.y, hit ? at.subVectors(hit, boot).dot(normal) : null);
+    return new BailLedgeReach(leftFirst, edge.y - boot.y, hit ? at.subVectors(hit, boot).dot(normal) : null,
+      Math.min(hands[0].reach, hands[1].reach));
   }
 
   /** Leave room for the knee as it swings in past the wall after the kick.
@@ -55,15 +56,16 @@ export class BailLedgeReach {
     return this.face === null ? 0 : .18 * (1 - step(seconds, .42, .77)) * (1 - step(climb, 0, .26));
   }
 
-  /** Coil, extend off the shoe, then give through the arms under load. */
+  /** The impulse travels from the braced leg through the chest to the
+   * gloves. The free leg trails the rise and swings through the rebound. */
   stretch(k: number, lengths: Record<string, number>): void {
-    const drive = throughKeys(beats, [0, -1, -.35, 1, .28, -.29, .14, 0], k);
+    const kick = throughKeys([0, gather, .43, .76, .9, 1], [0, -1, 1, -.34, .14, 0], k);
+    const trail = throughKeys([0, .28, .58, .81, .94, 1], [0, -.55, .83, -.42, .1, 0], k);
+    const trunk = throughKeys([0, .23, .48, .74, .89, 1], [0, -1, 1, -.38, .24, 0], k);
     for (const [id, part] of ELASTIC_LENGTH_CONTROLS) {
-      const arm = part === 1 || part === 2;
       const lead = id.includes('.left.') === this.leftFirst;
-      const amount = arm
-        ? throughKeys([0, .22, lead ? .53 : .64, .73, .86, 1], [0, -.22, 1, .06, .33, 0], k)
-        : drive;
+      const amount = part === 0 ? trunk : part >= 3 ? (lead ? trail : kick)
+        : throughKeys([0, gather, lead ? .47 : .57, .73, loaded, 1], [0, -.16, 1, .1, .4, 0], k);
       lengths[id] *= 1 + elasticity[part] * amount;
     }
   }
@@ -71,13 +73,16 @@ export class BailLedgeReach {
   /** The pelvis stays low through the gather. The boot straightens
    * before either glove closes, then the chest drops below the hands. */
   place(k: number, from: Vector3, placed: Vector3, normal: Vector3, vy: number): void {
-    const rise = throughKeys(beats, [0, 0, .1, .7, 1, 1, 1, 1], k);
+    // The hand solve moves the hips as each arm changes length. Follow
+    // one arc relative to the lip until the arms have taken the weight.
     const dip = MathUtils.clamp(-vy * .027, .09, .23);
-    const load = dip * (1 - Math.max(0, 1 - k / .23) ** 3) * (1 - rise);
-    const height = MathUtils.lerp(from.y, placed.y, rise) - load
-      + throughKeys(beats, [0, 0, 0, .02, .14, .16, -.025, 0], k);
+    const low = from.y - dip * (1 - Math.max(0, 1 - k / gather) ** 3);
+    const top = (this.left.y + this.right.y) * .5 - .74 * this.reach;
+    const rise = MathUtils.lerp(low, top, step(k, gather, crest));
+    const give = .12 * this.reach * step(k, crest, loaded);
+    const height = MathUtils.lerp(rise - give, placed.y, step(k, loaded, 1));
     placed.lerp(from, 1 - step(k, 0, .74));
-    placed.addScaledVector(normal, throughKeys(beats, [0, -.06, -.04, .04, .025, .005, 0, 0], k));
+    placed.addScaledVector(normal, throughKeys([0, .23, .51, .83, 1], [0, -.06, .04, -.015, 0], k));
     placed.y = height;
   }
 
@@ -99,14 +104,22 @@ export class BailLedgeReach {
     this.foot.copy(this.centre).addScaledVector(this.across, this.leftFirst ? -.26 : .26)
       .addScaledVector(normal, (this.face ?? .33) + .025);
     this.foot.y -= this.footDepth + .025;
-    const ankle = joints.get(shoe.ids[2])!.node;
-    const sole = ankle.getObjectByName(shoe.socketName)!;
-    sole.getWorldPosition(shoe.target).lerp(this.foot, step(k, 0, .26));
+    // Swing into one fixed plant. Let the sole peel away before the
+    // knee locks, then carry it up under the hips through the follow-through.
+    const hip = joints.get(shoe.ids[0])!.node.getWorldPosition(at);
+    const knee = joints.get(shoe.ids[1])!.node.getWorldPosition(pole);
+    const ankle = joints.get(shoe.ids[2])!.node.getWorldPosition(target);
+    const leg = hip.distanceTo(knee) + knee.distanceTo(ankle);
+    const swing = Math.min(k / .29, 1), plant = step(swing, 0, 1), release = step(k, .33, .49);
+    shoe.target.copy(this.foot).addScaledVector(normal, .6 * leg * (1 - plant) + .13 * release);
+    // Round off the change from a planted foot to a dangling leg.
+    const extension = hip.y - this.foot.y - .74 * leg;
+    shoe.target.y += .5 * release * (extension + Math.hypot(extension, .19 * leg));
     shoe.up.copy(normal);
     shoe.forward.copy(up);
-    shoe.pole.copy(this.foot).addScaledVector(this.across, this.leftFirst ? -.47 : .47).addScaledVector(normal, .15);
+    shoe.pole.copy(shoe.target).addScaledVector(this.across, this.leftFirst ? -.47 : .47).addScaledVector(normal, .15);
     shoe.pole.y += .75;
-    poseLimb(shoe, rig, step(k, 0, .19) * (1 - step(k, .41, .79)));
+    poseLimb(shoe, rig, MathUtils.lerp(swing, plant, .3) * (1 - step(k, .37, .8)));
 
     // Sweep the trailing glove out past the ear. The first hand hooks
     // over the rim and stays fixed while the second finishes its arc.
@@ -117,17 +130,21 @@ export class BailLedgeReach {
       const end = joints.get('wrist' + side)!.node;
       const effector = end.getObjectByName('socket-grip-' + side.toLowerCase());
       if (!effector) continue;
-      const reach = step(k, lead ? .17 : .255, lead ? .59 : .74);
+      const contact = lead ? .58 : .74;
+      const reach = step(k, lead ? .13 : .21, contact);
       const sweep = Math.sin(Math.PI * reach);
       const start = root.getWorldPosition(at);
       target.copy(start).addScaledVector(this.across, (left ? 1 : -1) * (lead ? .15 : .49))
         .addScaledVector(normal, lead ? -.19 : .17);
-      target.y += lead ? .38 : .02;
-      target.lerp(left ? this.left : this.right, reach);
+      const grip = left ? this.left : this.right;
+      target.lerp(grip, reach);
       target.addScaledVector(this.across, (left ? 1 : -1) * sweep * (lead ? .08 : .23));
       target.addScaledVector(normal, (lead ? .13 : .26) * sweep);
-      target.y += (lead ? .17 : .03) * sweep;
-      const weight = step(k, 0, .24);
+      // Unfold relative to the shoulder first. A direct reach to the
+      // distant ledge would lock the elbow halfway through the kick.
+      const lift = lead ? .5 + .48 * step(k, .14, .45) : .04 + .62 * step(k, .21, .56);
+      target.y = MathUtils.lerp(start.y + lift, grip.y, step(k, contact - .15, contact));
+      const weight = step(k, 0, .26);
       pole.copy(start).addScaledVector(this.across, left ? .37 : -.37).addScaledVector(normal, .28);
       pole.y -= .27;
       // Return the elbows to the clip without relaxing the grip.

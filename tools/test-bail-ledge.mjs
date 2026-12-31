@@ -159,7 +159,15 @@ await withBlockworksRuntime(async ({ p, l, tick, stepFor, server, THREE, dt }) =
   assert.ok(first < second, 'the trailing glove must arrive after the first');
   const low = Math.min(...heights.slice(0, first));
   assert.ok(low < heights[0] - .08 && heights[first] > low + .5, 'missing low gather or upward drive');
-  assert.ok(heights[second] > Math.min(...heights.slice(second)) + .06, 'the arms did not give under load');
+  // After the push peaks, stretching the second arm must not accelerate
+  // the pelvis again. The rebound should be smaller than the weight drop.
+  const rise = heights.slice(heights.indexOf(low), second + 1);
+  const steps = rise.slice(1).map((y, i) => y - rise[i]);
+  for (let i = steps.indexOf(Math.max(...steps)) + 1; i < steps.length; i++)
+    assert.ok(steps[i] <= steps[i - 1] + .005, 'a second impulse interrupted the reach');
+  const sag = Math.min(...heights.slice(second, duration + 1));
+  assert.ok(heights[second] > sag + .06, 'the arms did not give under load');
+  assert.ok(heights[duration] > sag + .01 && heights[duration] < heights[second], 'missing damped rebound');
   runtime.dispose();
   console.log('PASS short and low catches settle into grip until a fresh climb, other tumbles and old takes retain their outcomes');
 }, { source: () => level, levelId: 'bail-ledge' });

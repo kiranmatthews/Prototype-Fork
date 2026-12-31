@@ -23425,3 +23425,24 @@ pose could restart cleanly and the kick waited, the mesh checks passed
 all 2,943 active pose frames across First Tracks, the summit and its
 optional rail route. All 92 boundary cases passed. The missed landing
 cost one reserve and left both feet on the summit platform.
+
+## 2026-12-31 — Smooth the rebound on a low ledge catch
+
+**Prompt to playable** took about ten minutes in Powderkeg Peak (Grey Box)
+at MAX, 1280 × 720.
+
+The hips now follow a single arc from the dip to the lip. The braced leg
+compresses first, the torso stretches into the reach and the free leg
+follows. Each glove unfolds from its own shoulder so the leading elbow
+can stay bent. The shoe peels off the wall before the knee locks.
+
+The ledge test now checks for a second acceleration during the rise and
+requires a smaller rebound after the hands take the weight. TypeScript
+and the ledge suite passed.
+
+On the recorded fall the hips dropped 19 cm from the top of the reach
+and rebounded 8 cm. The largest change in hip velocity between ticks fell
+from 6.3 to 4.0 m/s. The gloves landed on the same frames, 1063 and 1067,
+and stayed within 1 mm of their targets through frame 1120. Playing all
+1,609 inputs under the current rules left him hanging until the recorded
+push away at frame 1257. The recovery still takes 0.4 s.
