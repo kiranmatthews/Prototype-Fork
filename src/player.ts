@@ -84,10 +84,11 @@ import { liveCarveGripAtSpeed } from './carveGrip';
 import { solveSkateSteering } from './skateSteering';
 import { DOWNHILL } from './downhill/ride';
 import { DownhillRun } from './downhill/run';
+import { FastSkate } from './downhill/fastSkate';
 import type { DownhillRoad } from './downhill/road';
 import type { DownhillPose } from './downhill/pose';
 import { ROAD_FALL, roadFallLaunch } from './downhill/fall';
-import { ROAD_TRAFFIC, shaveWorth, type RoadCart, type RoadRider } from './downhill/traffic';
+import { ROAD_TRAFFIC, type RoadCart, type RoadRider } from './downhill/traffic';
 import { skateSurfaceDirection, skateSurfaceHeading } from './skateParkPhysics';
 import { SkateOverdrive } from './skateOverdrive';
 import { cameraSkateSpeed as resolveCameraSkateSpeed } from './cameraSpeedEffect';
@@ -1729,6 +1730,11 @@ export class Player {
   }
   /** Riding a downhill road, or falling off the edge of one (src/downhill). Null on every other course. */
   downhill: DownhillRun | null = null;
+  readonly fastSkate = new FastSkate();
+  /** The ordinary board can use the road's poses without acquiring its camera or its fall rules. */
+  get downhillMotion(): DownhillRun | FastSkate | null {
+    return this.downhill ?? (this.fastSkate.active ? this.fastSkate : null);
+  }
   /** How that ride is drawn on him, and where its glove touches the road (src/downhill/pose.ts). Drawing only. */
   roadPose: DownhillPose | null = null;
   /** A fall off a downhill road that nobody climbs back from: the picture should go while he is still rolling. */
@@ -6244,10 +6250,10 @@ export class Player {
     const grind = live && this.state === 'grind' && !this.isBailing ? this.railMaterial() : null;
     const speed = grind ? this.grindVel : this.sliding ? Math.abs(this.slideSpd) : this.animationPlanarSpeed;
     // (a hill road has a wind of its own, and its slides drown the roll of the wheels: src/downhill/sound.ts)
-    const wind = live && this.state === 'air' && !this.wallriding && !roll && (!this.downhill || this.downhill.fall.active) ?
+    const wind = live && this.state === 'air' && !this.wallriding && !roll && (!this.downhillMotion || this.downhill?.fall.active) ?
       Math.min(1,Math.max(0,(Math.hypot(speed,this.vVel)-17)/31)) : 0;
     this.sound.mix({
-      material, speed, boardSpeed: this.speed * (1 - .85 * (this.downhill?.ride.depth ?? 0)), roll, grind, wind, braking:roll && ground && braking && Math.abs(this.speed)>.4,
+      material, speed, boardSpeed: this.speed * (1 - .85 * (this.downhillMotion?.ride.depth ?? 0)), roll, grind, wind, braking:roll && ground && braking && Math.abs(this.speed)>.4,
       wall:live && this.wallriding ? this.wallMaterial : null,
       scrape:ground && (this.sliding || this.isBailing || this.slipping || (material==='ice' && !roll)),
       swim:live && this.swimming, kite:live && this.kiteScraping,
@@ -7071,6 +7077,7 @@ export class Player {
     this.surfaceVelocity.set(0, 0, 0);
     this.endResultsPose();
     this.skateOverdrive.reset();
+    this.fastSkate.reset();
     this.softSkateImpactT = 0;
     this.softSkateImpactNormal.set(0, 0, 0);
     this.railVault = this.railVaultRefused = null;
@@ -7791,6 +7798,7 @@ export class Player {
     // and right are the way along the line, and its up and down ask for nothing)
     if (this.sideLane && input.moveY !== 0) input = { ...input, moveY: 0 } as Input;
     this.stepSimulation(dt, input, level);
+    this.fastSkate.settle(dt, this.state === 'ride' && this.grounded && this.freeSkate && !this.isBailing);
     // Both the catch and later rope ticks bypass collide(). The drawn rider
     // can swing into a box even while the grip and stick are stationary.
     if (this.state === 'rope' && this.ropeObj && !legacyGripReplay()) {
@@ -10085,7 +10093,6 @@ export class Player {
       this.state === 'rope' || // hanging on the swing: airborne in spirit
       this.sliding ||
       this.manualing !== 0 || // balanced on two wheels: the combo connector
-      !!this.downhill?.lineHeld || // sliding or tucked down a hill road
       this.lipStallT > 0; // parked on the coping: same deal
     // World rewards (crates, fruit, enemies, pickups) always pay face value.
     // Actual TRICKS are subject to the two THPS score rules below.
@@ -11767,7 +11774,7 @@ export class Player {
 
   /** Wheel contact for the downhill spray on ordinary decks and banks. */
   get roadContactNormal(): THREE.Vector3 | null {
-    return this.grounded && this.downhill?.weight && this.groundHit ? this.groundHit.normal : null;
+    return this.grounded && this.downhillMotion?.weight && this.groundHit ? this.groundHit.normal : null;
   }
 
   /** Surface frame at the interpolated render pose; never consumed by gameplay. */
@@ -12979,6 +12986,7 @@ export class Player {
       // easy; no input bleeds friction back toward walking pace. A slide is
       // canned: it ignores the stick entirely and keeps its momentum.
       let braking = false; // set by either brake, so the downhill boost yields to it
+      let powerSliding = false;
       let pipeBrake = 0; // a side-on pipe's brake (m/s²): it slows the swing without cancelling the walls' pull
       let downhill = false; // a downhill road's own rules have already set this step's heading and speed
       const hill = this.ridingHill;
@@ -13043,6 +13051,8 @@ export class Player {
         this.speed = Math.max(this.speed, parkPushSpeed(this.parkPushTime));
       } else if (this.stepDownhill(dt, input, level)) {
         downhill = true;
+      } else if (this.freeSkate && !onPipe && !sidePipe && !onBelt && !wallFrame && this.stepFastSkate(dt, input, level, sideLine)) {
+        braking = powerSliding = true;
       } else if (this.freeSkate && input.grabHeld) {
         // O = BRAKE: held on the board it bleeds speed (ignoring the stick) and
         // rolls you to a FULL stop, then steps off at ~0. Two shaping curves:
@@ -13222,13 +13232,7 @@ export class Player {
               const uphill = Math.atan2(f.x * n.z - f.z * n.x, -f.dot(n));
               if (Math.abs(uphill) < CLIMB_ALIGN) aim = THREE.MathUtils.damp(0, uphill, 4, dt);
             }
-            const turn = THREE.MathUtils.clamp(aim, -maxTurn, maxTurn);
-            const c = Math.cos(turn);
-            const s = Math.sin(turn);
-            const nfx = this.axisF.x * c + this.axisF.z * s;
-            const nfz = -this.axisF.x * s + this.axisF.z * c;
-            this.axisF.set(nfx, 0, nfz);
-            this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+            this.carveToward(aim, maxTurn);
             // The charge only ADDS speed up to maxSpeed — it must never chop
             // hard-earned downhill overspeed back down (that read as greasy).
             if (this.aboutTurn) this.speed = Math.min(this.speed, .3);
@@ -13306,7 +13310,7 @@ export class Player {
         const drop = TUNING.friction * dt;
         this.speed -= Math.sign(this.speed) * Math.min(drop, Math.abs(this.speed));
       }
-      this.parkBraking = (braking || pipeBrake > 0) && this.freeSkate && this.grounded && !this.isBailing &&
+      this.parkBraking = (braking || pipeBrake > 0) && !powerSliding && this.freeSkate && this.grounded && !this.isBailing &&
         this.manualing === 0 && Math.abs(this.speed) > .15;
 
       // Slope response from the SMOOTHED ride plane: project the heading onto
@@ -13457,7 +13461,7 @@ export class Player {
         );
       const over = Math.abs(this.speed);
       if (!overdriveHeld && over > TUNING.maxSpeed+this.trickSpeedBoost) {
-        this.speed -= Math.sign(this.speed) * Math.min(TUNING.heavyDrag * over * over * dt, over);
+        this.speed -= Math.sign(this.speed) * Math.min(TUNING.heavyDrag * over * over * this.fastSkate.drag * dt, over);
       }
       // The ceiling is a fast BLEED, not a one-frame chop: arriving on a
       // transition carrying downhill speed eases to the cap over a few frames
@@ -14216,6 +14220,53 @@ export class Player {
     this.skateOverdrive.boost(Math.abs(this.speed), TUNING.maxSpeed);
   }
 
+  private carveToward(angle: number, limit: number): void {
+    const turn = THREE.MathUtils.clamp(angle, -limit, limit);
+    const c = Math.cos(turn), s = Math.sin(turn), f = this.axisF;
+    f.set(f.x * c + f.z * s, 0, -f.x * s + f.z * c);
+    this.axisL.set(f.z, 0, -f.x);
+  }
+
+  /** On a free board the stick was already projected through boardInputBasis
+   * into nose (+Y) and left (+X) at the start of this step. Keep the analogue
+   * magnitude. In particular, holding Down toward the lens can mean forward.
+   * Only a slide owns the turn and brake. A tuck just reduces the normal drag. */
+  private stepFastSkate(dt: number, input: Input, level: Level, line: boolean): boolean {
+    const fast = this.fastSkate, hit = this.groundHit;
+    if (this.downhill || !fast.ready(this.speed, TUNING.cruiseSpeed, TUNING.maxSpeed) ||
+        !hit || !this.grounded || this.state !== 'ride' || this.isBailing || this.manualing ||
+        this.wallriding || this.loopRide || this.vertRun || this.lipPipe || this.authoredLip ||
+        this.onTransition || this.halfpipeSteering || this.pipeLandGraceT > 0 || this.pipeRideT > 0 ||
+        this.softSkateImpactT > 0 || this.sketchyT > 0 || this.greaseT > 0 || this.aboutTurn ||
+        this.swimming || this.paddleboarding || this.carryingPaddleboard || this.sliding ||
+        hit.slippy || hit.sticky || hit.beachSand || Number.isFinite(groundSpeedLimit(hit)) ||
+        hit.conveyorId !== undefined || hit.conveyorBelt || hit.moverId !== undefined || hit.trampolineBounce) return false;
+
+    const { moveX: x, moveY: y } = this.rawInput;
+    const reach = Math.min(1, Math.hypot(x, y)), along = input.moveY * reach;
+    const angle = reach ? Math.atan2(input.moveX, input.moveY) : 0;
+    const chase = !line && !level.boulder && (level.skatepark || TUNING.chaseCam > .5);
+    const reverse = line ? along < -.35 : Math.abs(angle) > CONST.carveBrakeAngle;
+    const back = chase && !input.grabHeld && (this.holdingChaseBrake(x, y) ||
+      (y < -.35 && y < -Math.abs(x) && this.axisF.dot(this.camDir) >= 0));
+    const pull = reverse || back;
+    const steer = line || pull ? 0 : -input.moveX * reach;
+    // A climb still uses its own push / roll-back, even after a fast descent.
+    const ahead = this.rideNormal.dot(this.axisF) < -.02 ? 0 : along;
+    fast.step(dt, this.speed, ahead, steer, input.grabHeld || pull);
+    if (!fast.ride.sliding) return false;
+
+    if (chase && pull && !input.grabHeld) this.chaseBrakeAngle ??= Math.atan2(x, y);
+    else this.chaseBrakeAngle = null;
+    if (input.grabHeld) { this.brakeT += dt; this.oBrakeHold = true; }
+    if (steer) {
+      const grip = liveCarveGripAtSpeed(this.speed, TUNING.maxSpeed, TUNING.carveGripLow, TUNING.carveGripHigh);
+      this.carveToward(angle, THREE.MathUtils.degToRad(grip) * fast.turnScale() * dt);
+    }
+    this.speed = Math.max(0, this.speed - fast.brakeRate(this.speed, TUNING.turnaround, TUNING.brakeRampTime) * dt);
+    return true;
+  }
+
   /** At a change of discipline the board keeps its actual velocity. The road only owns the wheels,
    * camera and checkpoint rules on its stretch. Never cancel a fall or the finish slide halfway through. */
   private syncDownhill(level: Level, reset = false): void {
@@ -14269,30 +14320,7 @@ export class Player {
     f.set(f.x * c - f.z * s, 0, f.x * s + f.z * c);
     this.axisL.set(f.z, 0, -f.x);
     this.chaseBrakeAngle = null;
-    this.scoreRoadSlide(dt, run);
     return true;
-  }
-
-  /** A slide held through a bend is a trick, once for each bend: a tap of the brake, or a slide on the straight, only
-   * keeps the line alive. What a manual is on the flat, the tuck is here: staying down in it carries the line from one
-   * slide, rail, ollie or close shave to the next, and it costs him his hold in the bends. */
-  private scoreRoadSlide(dt: number, run: DownhillRun): void {
-    const live = this.comboTimer > 0, bend = run.bend(0), way = Math.abs(bend) < .004 ? 0 : Math.sign(bend);
-    if (live && run.lineHeld) this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
-    if (!live || way !== run.way) { run.way = way; run.scored = false; run.paid = 0; }
-    const [asks, held] = DOWNHILL.worth, asked = run.speed * run.speed * Math.abs(bend);
-    if (!run.ride.sliding || run.ride.slideTime < held || asked < asks) return;
-    if (!run.scored) {
-      run.scored = true;
-      this.score(CONST.ptsManualBase, 'Powerslide', 'manual');
-      this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
-    }
-    run.paid += dt;
-    if (run.paid < .25) return;
-    run.paid -= .25;
-    const hard = THREE.MathUtils.smoothstep(asked, asks, 8);
-    this.awardHeldScore('manual', .25, CONST.ptsManualTick * 4 * (.5 + 1.5 * hard) * THREE.MathUtils.clamp(run.speed / TUNING.maxSpeed, .4, 1.6));
-    this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
   }
 
   /** The board carries him: rolling, on a rail or in the air off either. (What he last took off from stays noted after a
@@ -14301,7 +14329,7 @@ export class Player {
     return this.freeSkate || this.state === 'grind' || this.state === 'air' && this.airFromSkate;
   }
 
-  /** The others on a downhill road. Going by close is a trick and being struck is a wipeout. A spin at the
+  /** The others on a downhill road. A near miss sounds a warning. A hit throws him. A spin at the
    * right moment does to a cart what it does to anything else in his way. */
   private stepRoadTraffic(dt: number, level: Level): void {
     const run = this.downhill!, traffic = level.roadTraffic;
@@ -14318,18 +14346,8 @@ export class Player {
     rider.swinging = (this.spinning || this.invincible) && !run.over;
     for (const event of traffic.step(dt, rider)) {
       if (event.kind === 'close') {
-        const twice = this.runTime - run.shaved < .5;
-        run.shaved = this.runTime;
-        this.landingScoring = true;
-        this.score(shaveWorth(event.room, Math.abs(rider.v)) + (twice ? 150 : 0), twice ? 'Threaded' : 'Close Shave');
-        this.landingScoring = false;
-        this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
         sfx.play('woosh2', .8, .82);
       } else if (event.kind === 'swung') {
-        this.landingScoring = true;
-        this.score(CONST.ptsEnemy * 3, 'Fore!');
-        this.landingScoring = false;
-        this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
         this.strikeCart(event.cart);
       } else if (event.kind === 'hit') { this.struckByCart(event.cart, event.square, event.side); return; }
       else if (event.kind === 'against') this.leanOnCart(event.cart, dt);
@@ -16779,7 +16797,7 @@ export class Player {
       beachSand: this.groundHit?.beachSand === true,
       steepFriction: TUNING.friction,
       rollFriction: TUNING.rollFriction,
-      windDrag: TUNING.windDrag,
+      windDrag: TUNING.windDrag * this.fastSkate.drag,
     }) * dt;
     // Slick planks (icy sky-bridge boards): almost no friction, so you keep
     // sliding and can't stop short of the gap — the precision hazard.

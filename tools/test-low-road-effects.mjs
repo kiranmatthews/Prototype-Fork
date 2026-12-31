@@ -33,7 +33,7 @@ class Clock {
   get playing() { return this.sources.filter(source => source.started && !(source.stopped <= this.currentTime)).length; }
 }
 
-await withSkateRuntime(async ({ THREE, server, scene, level, player, step }) => {
+await withSkateRuntime(async ({ THREE, server, scene, Level, level, player, step }) => {
   const [{ DownhillEffects }, { DownhillSound }, { sfx }, { DEFAULT_SKATEBOARD_SETTINGS: trucks }] = await Promise.all(['downhill/effects', 'downhill/sound', 'audio', 'skateboard/settings'].map(name => server.ssrLoadModule(`/src/${name}.ts`)));
   player.competitionMode = false;
   level.root.updateMatrixWorld(true); level.prepareWorldSolids?.();
@@ -49,7 +49,7 @@ await withSkateRuntime(async ({ THREE, server, scene, level, player, step }) => 
   const drawn = { board }, glove = { down: 0, side: 1, at: new THREE.Vector3() };
   root.add(board);
   const pose = () => {
-    const up = player.loopPresentationFrame?.normal ?? THREE.Object3D.DEFAULT_UP, ride = player.downhill?.ride, yaw = (ride?.depth ?? 0) * (ride?.side ?? 1) * 1.45;
+    const up = player.loopPresentationFrame?.normal ?? THREE.Object3D.DEFAULT_UP, ride = player.downhillMotion?.ride, yaw = (ride?.depth ?? 0) * (ride?.side ?? 1) * 1.45;
     nose.copy(player.axisF).applyAxisAngle(up, -yaw).addScaledVector(up, -nose.dot(up)).normalize(); right.crossVectors(up, nose);
     board.quaternion.setFromRotationMatrix(basis.makeBasis(right, up, nose)); root.position.copy(player.renderPosition);
     glove.down = (ride?.depth ?? 0) > .6 ? 1 : 0; glove.side = ride?.side ?? 1;
@@ -202,6 +202,30 @@ await withSkateRuntime(async ({ THREE, server, scene, level, player, step }) => 
   assert.equal(marks.live + dust.live, 0, 'another level starts clean'); assert.ok(!marks.mesh.visible && !dust.mesh.visible);
   assert.equal(clock.playing, 0, 'no source is left running'); assert.ok(!sound.playing);
   const drew = dust.raised; for (let i = 0; i < 30; i++) effects.update(camera, FRAME, player, drawn, sun, null); assert.equal(dust.raised, drew, 'and nothing stirs there');
+  // The same wheel slide on a regular platform leaves marks which fade in place.
+  // No phantom gravel, road joints, or wheel hum over the regular wheel audio.
+  const flat = new Level(scene, { id: 'free-skate-slide', name: 'Flat', data: { v: 1, name: 'Flat', spawn: [0, .02, 0], killY: -20,
+    components: [{ t: 'platform', p: [0, -.5, -60], s: [80, 1, 200] }, { t: 'gate', p: [0, 0, -150] }] } });
+  flat.root.updateMatrixWorld(true); flat.prepareWorldSolids?.();
+  player.respawn(flat, true, true, { position: new THREE.Vector3(0, .02, 0), heading: new THREE.Vector3(0, 0, -1) });
+  for (let i = 0; i < 6; i++) player.step(FRAME, makeInput(), flat);
+  player.freeSkate = true; player.speed = 28;
+  const free = input => {
+    player.step(FRAME, makeInput(input), flat); flat.update(FRAME); player.applyRenderInterpolation(1); pose();
+    clock.currentTime += FRAME; sound.update(player, null);
+    effects.update(camera, FRAME, player, drawn, sun, null);
+  };
+  for (let i = 0; i < 32; i++) free({ moveY: 1 });
+  assert.ok(!player.downhill && sound.mix.wind > 0 && sound.mix.whistle > 0 && !sound.mix.hum);
+  assert.equal(marks.live + dust.live, 0);
+  for (let i = 0; i < 34; i++) free({ moveX: 1, brakeHeld: true });
+  assert.ok(marks.live && dust.live && sound.mix.scrub > 0 && !sound.mix.gravel);
+  assert.equal(sound.laid, -1);
+  for (let i = 0; i < 65; i++) free({});
+  assert.ok(marks.live && !sound.playing, 'when the slide ends the sound stops and the lines remain');
+  for (let i = 0; i < 130; i++) effects.update(camera, .1, player, drawn, sun, null);
+  assert.equal(marks.live + dust.live, 0, 'the last lines fade away');
+  flat.dispose();
   effects.dispose(); assert.ok(!scene.children.includes(marks.mesh) && !scene.children.includes(dust.mesh));
 
   assert.ok(kept < 40, `a frame keeps ${kept.toFixed(0)} bytes`);

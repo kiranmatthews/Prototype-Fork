@@ -19,14 +19,6 @@ export class DownhillRun implements DownhillPlace {
   heading = 1;
   drift = 0;
   slope = 0;
-  /** Seconds since this slide last paid. */
-  paid = 0;
-  /** The slide through this bend has been named in the combo. */
-  scored = false;
-  /** The bend he is in: 1 right, -1 left, 0 none. */
-  way = 0;
-  /** When he last went close by somebody, on the run's clock. */
-  shaved = -9;
   /** The last time he and a cart met: how often that has been, where, how hard, and the pace of the cart down the road,
    * m/s. */
   readonly blow = { count: 0, at: { x: 0, y: 0, z: 0 }, hard: 0, pace: 0 };
@@ -54,15 +46,12 @@ export class DownhillRun implements DownhillPlace {
   reset(): void {
     this.ride.reset(); this.fall.end();
     this.spot.s = -1; this.spot.u = 0;
-    this.weight = this.speed = this.drift = this.slope = this.paid = this.way = this.thrown = 0;
-    this.ridden = this.scored = this.onceOnRoad = this.cutting = this.over = false;
-    this.shaved = -9; this.heading = 1; this.stood = -1;
+    this.weight = this.speed = this.drift = this.slope = this.thrown = 0;
+    this.ridden = this.onceOnRoad = this.cutting = this.over = false;
+    this.heading = 1; this.stood = -1;
   }
 
   locate(x: number, z: number, y?: number): RoadSpot { return this.road.locate(x, z, this.spot.s, this.spot, 45, y); }
-
-  /** Thrown sideways or folded down: what keeps a line of tricks alive on a hill, as two wheels do on the flat. */
-  get lineHeld(): boolean { return this.weight > 0 && (this.ride.sliding || this.ride.tuck > .45); }
 
   /** On the asphalt or a wheel's width off it, between its two ends. */
   get onRoad(): boolean {

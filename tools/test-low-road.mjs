@@ -19,7 +19,7 @@
 //     his own lane, on the road and not over it, and nothing
 //     behind it takes the run from him; a grind along the broken edge runs on over every joint of the road; every
 //     checkpoint puts him back on the board facing down the road, and he gets away from it;
-//   · THE GAME AROUND IT: both kinds of fall, a combo carried from one slide to the next by a tuck, a cart struck and
+//   · THE GAME AROUND IT: both kinds of fall, slides and tucks without trick scoring, a cart struck and
 //     not flown through, batted away, rolled up to and leaned on, a walk down the road after a fall; and no other level
 //     is ridden by any of this.
 //
@@ -156,7 +156,6 @@ async function rules() {
   }
   for (const half of [3.75, 5.25]) for (let u = .5; u < half; u += .06)
     assert.ok(drive(s => s < 500 ? 1.15 - half : u, { traffic: new m.RoadTraffic([meetings[3]], 800, half) }).some(e => e.kind === 'cone'), `into the closed lane ${u.toFixed(2)} m from the middle of a road ${half * 2} m wide he goes through no cone`);
-  assert.ok(m.shaveWorth(0, 30) > m.shaveWorth(1, 30) && m.shaveWorth(1, 30) > 0, 'closer is worth more');
   const pile = new m.RoadTraffic(meetings, 800, 3.75), { stones } = pile.stones[0];
   let still = null; pile.reset(0);
   for (let s = 0, t = 0; s < 470; s += 26 * DT, t += DT) { pile.step(DT, { s, u: -2.6, v: 26, lift: 0, up: true, afoot: false, swinging: false }); if (still === null && stones.every(stone => stone.rolled === 1)) still = (470 - s) / 26; }
@@ -293,7 +292,7 @@ async function road(name) {
   const { withSkateRuntime, makeInput } = await import('./jungle-cup-harness.mjs');
   // How long a run should take, careful and fast, and what the fast one must have done on the way.
   const wants = { coast: { careful: [40, 62], fast: [34, 50], slides: 5 }, canyon: { careful: [45, 90], fast: [38, 80], slides: 4 }, forest: { careful: [48, 95], fast: [40, 85], slides: 3 } }[name];
-  await withSkateRuntime(async ({ THREE, server, scene, level: stock, player: p, TUNING }) => {
+  await withSkateRuntime(async ({ THREE, server, scene, level: stock, player: p, CONST, TUNING }) => {
     const { Level, findLevel, normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
     const { isCampaignLevel } = await server.ssrLoadModule('/src/campaign.ts');
     const { ROAD_FALL } = await server.ssrLoadModule('/src/downhill/fall.ts');
@@ -650,17 +649,28 @@ async function road(name) {
       place(300, 0, 0); p.speed = 2.5; step(makeInput()); assert.ok(p.speed < 2.8, `a cone does not push him along: ${p.speed.toFixed(1)} m/s`);
       level.roadTraffic = null;
 
-      // ---- a line of tricks -------------------------------------------------------
-      const run = (from, u, v, until, hands) => { // hands: given where he is and the seconds, what they hold besides steering
-        place(from, u, v); let most = 0, t = 0; const before = p.points;
-        for (; t < 14 && where().s < until; t += DT) { step(makeInput({ moveX: pilot({ grip: 40, tucks: false }).moveX, ...hands(where().s, t) })); most = Math.max(most, p.comboMult); }
+      // A brake in either bend still throws the board sideways. It cannot
+      // award a trick, tick up points, or start a combo on the way through.
+      // Ordinary fruit still pays its face value, even on the road.
+      const withoutPickups = () => p.points - p.fruitCollectionRevision * CONST.ptsFruit - p.cratesBroken * CONST.ptsCrate;
+      const brakeRun = (from, v, until, hands) => {
+        place(from, 0, v);
+        const before = withoutPickups();
+        let slides = 0, sliding = false;
+        for (let t = 0; t < 14 && where().s < until; t += DT) {
+          step(makeInput({ moveX: pilot({ grip: 40, tucks: false }).moveX, ...hands(where().s, t) }));
+          if (!sliding && p.downhill.ride.sliding) slides++;
+          sliding = p.downhill.ride.sliding;
+          assert.ok(!p.comboHasTrick && p.comboMult === 0 && p.comboPoints === 0);
+        }
+        assert.equal(withoutPickups(), before, 'only the pickups earned points');
         assert.ok(!p.isBailing && p.state !== 'dead', `he stays on: ${JSON.stringify(where())}`);
-        return { most, paid: p.points - before };
+        return slides;
       };
-      const slideTwice = tuck => run(692, 0, 26, 812, s => s < 726 || s > 786 ? { grabHeld: true } : { moveY: tuck }).most;
-      assert.equal(slideTwice(1), 2, 'a tuck carries the combo from a slide in one bend to a slide in the next');
-      assert.equal(slideTwice(0), 1, 'standing up lets it go');
-      assert.equal(run(270, 0, 24, 390, (s, t) => ({ grabHeld: t % .3 < .1, moveY: t % .3 < .1 ? 0 : .6 })).most, 0, 'tapping the brake all the way down is no trick');
+      for (const tuck of [0, 1]) {
+        assert.equal(brakeRun(692, 26, 812, s => s < 726 || s > 786 ? { grabHeld: true } : { moveY: tuck }), 2);
+      }
+      brakeRun(270, 24, 390, (_, t) => ({ grabHeld: t % .3 < .1, moveY: t % .3 < .1 ? 0 : .6 }));
 
       // ---- the ways a rider found round the rules ------------------------------------
       const cps = level.checkpoints.map(cp => { const at = cp.box.getCenter(new THREE.Vector3()); return { cp, ...line.locate(at.x, at.z, -1, { s: 0, u: 0 }) }; });
@@ -716,16 +726,17 @@ async function road(name) {
         const events = []; let gap = 1e9;
         const cart = { meeting: { kind: 'cart', at: 380, way: 'up', speed: 14 }, s: 380 };
         level.roadTraffic = { step: (dt, rider) => { cart.s -= 14 * dt; const before = gap; gap = cart.s - rider.s; if (before > 2.1 && gap <= 2.1 && rider.up) { const event = rider.swinging ? { kind: 'swung', cart } : Math.abs(rider.u + LANE) < 1.45 ? { kind: 'hit', cart, square: true, side: 1 } : { kind: 'close', cart, room: .4 }; events.push(event.kind); return [event]; } return []; }, update() {}, reset() {}, dispose() {} };
-        const points = p.points; let wiped = false, paid = 0;
-        for (let t = 0; t < 4.5; t += DT) { step(makeInput(more(gap))); wiped ||= p.isBailing; paid = Math.max(paid, p.points - points); }
+        const points = withoutPickups(); let wiped = false, paid = 0;
+        for (let t = 0; t < 4.5; t += DT) { step(makeInput(more(gap))); wiped ||= p.isBailing; paid = Math.max(paid, withoutPickups() - points); }
         level.roadTraffic = own;
         return { events, wiped, paid, state: p.state };
       };
-      assert.deepEqual([meet(0)].map(({ events, wiped, paid }) => [events, wiped, paid > 0]), [[['close'], false, true]], 'a close shave pays');
+      const near = meet(0);
+      assert.deepEqual([near.events, near.wiped, near.paid], [['close'], false, 0], 'a close pass has sound but no points');
       const hit = meet(-LANE);
       assert.ok(hit.wiped && hit.state !== 'dead', `a cart wipes him out and leaves him alive: ${JSON.stringify(hit)}`);
       let swung = false; const batted = meet(-LANE, gap => { if (swung || gap > 9) return {}; swung = true; return { spinHeld: true, spinPressed: true }; });
-      assert.ok(batted.events[0] === 'swung' && !batted.wiped && batted.paid >= 300, `a spin sends it flying: ${JSON.stringify(batted)}`);
+      assert.ok(batted.events[0] === 'swung' && !batted.wiped && batted.paid === 0, `a spin sends it flying: ${JSON.stringify(batted)}`);
       // On foot he cannot walk through one either.
       const parked = { meeting: { kind: 'cart', at: 380, way: 'up', speed: 14 }, s: 380, u: -LANE, v: 0 }; let least = 1e9;
       place(374, .05 - LANE, 0); p.freeSkate = false;

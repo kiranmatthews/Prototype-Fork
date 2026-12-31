@@ -1,19 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { createServer } from "vite";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const source = await readFile(`${root}src/comboHud.ts`, "utf8");
-const output = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const module = { exports: {} };
-new Function("module", "exports", output)(module, module.exports);
-const hud = module.exports;
+// Load the real label formatter and its localization dependencies.
+const server = await createServer({ root, appType: "custom", logLevel: "silent", server: { middlewareMode: true } });
+const hud = await server.ssrLoadModule("/src/comboHud.ts").finally(() => server.close());
 
 assert.equal(hud.sourceComboPurseTarget(180), 180);
 assert.equal(hud.sourceLiveComboText(180, 2), "180  ×2");
@@ -201,6 +194,9 @@ assert.match(player, /onComboBank\(amount, sourceComboLabelLine\(this\.comboLabe
 assert.match(player, /onComboBail\([\s\S]*sourceComboLabelLine\(this\.comboLabels\)[\s\S]*this\.comboPoints[\s\S]*this\.comboMult/);
 assert.match(player, /while \(this\.grindTickT >= 0\.25\)[\s\S]{0,300}this\.awardHeldScore\('grind',\.25/);
 const main = await readFile(`${root}src/main.ts`, "utf8");
+// Downhill controls must never opt a ride into the points or trick plates.
+assert.match(main, /scoreChallengeActive:\s*!!level\.skateCollectathon,/);
+assert.match(ui, /this\.scoringHudEnabled = this\.hudMode === "competition" \|\| s\.scoreChallengeActive === true;/);
 assert.match(main, /comboPreview = player\.comboHudPreview/);
 assert.match(main, /comboActionRevision: player\.comboActionRevision/);
 assert.match(main, /tricks: sourceComboLabelLine\(player\.comboLabels\)/);

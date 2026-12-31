@@ -137,8 +137,14 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
    */
   const ride = (path, to, { lane = () => 0, cap = 60, push = false, pops = [], grinds = [], label = 'ride', look = 9 } = {}) => {
     const popped = new Set(); let braking = false;
+    let tucked = 0, sliding = 0, peak = 0;
     const here = () => path.nearest(p.pos.x, p.pos.z, 40) ?? fail(`${label}: left the piste`);
     run(label, () => here().s >= to, () => {
+      const fast = p.fastSkate.ride;
+      if (p.downhill) fail('Powderkeg should stay on the free board');
+      if (p.grounded && fast.tuck > .9) tucked += dt;
+      if (p.grounded && fast.sliding && fast.depth > .5) sliding += dt;
+      peak = Math.max(peak, p.speed);
       const q = here(), s = q.s, rail = grinds.find(g => s >= g.pop - 14 && s < g.end);
       const dodge = rail ? null : boulderLane(path, s, q.lat);
       const target = path.w(Math.min(path.length + 20, s + look), dodge ?? (typeof lane === 'function' ? lane(s) : lane));
@@ -158,12 +164,15 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
       const charging = pops.some(q2 => !popped.has(q2) && s >= q2 - 26 && s < q2);
       return { ...steer, jumpHeld: pop === undefined && (push || charging) && !braking, grabHeld: pop === undefined && braking && p.grounded };
     }, Math.round((to - here().s + 80) * 60 / 5) + 1200);
+    log(`${label} peak ${peak.toFixed(1)} m/s, tucked ${tucked.toFixed(1)} s, sliding ${sliding.toFixed(1)} s`);
+    return { tucked, sliding };
   };
   /** A lane as a list of [station, lateral] knots, linear between them. */
   const laneOf = knots => s => { if (s <= knots[0][0]) return knots[0][1]; for (let i = 1; i < knots.length; i++) if (s <= knots[i][0]) { const [a, la] = knots[i - 1], [b, lb] = knots[i]; return la + (lb - la) * (s - a) / (b - a); } return knots[knots.length - 1][1]; };
   const dismount = (label = 'dismount') => {
     run(`${label} brake`, () => Math.abs(p.speed) < .3 && p.grounded, () => ({ grabHeld: p.grounded }), 600);
-    run(`${label} settle`, () => !p.freeSkate && p.grounded, () => ({}), 120);
+    // At rest the ordinary board stays mounted until the brake is held to step off.
+    run(`${label} settle`, () => !p.freeSkate && p.grounded, () => ({ grabHeld: true }), 120);
   };
 
   const { ROW_A, ROW_B, TARN_Y, B0_Y } = PLAN, Z = s => -s, A = PLAN.ROW_A_LEDGES, B = PLAN.ROW_B_LEDGES;
@@ -250,10 +259,11 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
       walk(13.6, z); waitStamper(17, z, .9, 'first stamper'); walk(22, z, { keep: true });
       leap([A[0].x1, z], [30.4, z, A[1].y], { label: 'onto the bristleback ledge' });
       walk(34.5, z, { keep: true });
-      leap([A[1].x1, z], [42.7, z, A[2].y], { label: 'lone pillar' });
+      // Land just short of the suspended box. Spin under it before the next take-off.
+      leap([A[1].x1, z], [41.6, z, A[2].y], { label: 'lone pillar', spin: true });
       leap([A[2].x1, z], [49.2, z, A[3].y], { label: 'stamper gallery', tap: true });
       walk(49.6, z); waitStamper(53, z, 1.05, 'stamper pair'); walk(63, z, { keep: true }); walk(67.5, z + 1, { keep: true }); walk(72, z + 1, { keep: true }); walk(76.4, z + 1);
-      waitStamper(84.5, z, 1.2, 'far-bank stamper');
+      waitRise(84.5, z, 'far-bank stamper');
       leap([A[5].x1, z + 1], [83, z, A[6].y], { label: 'far bank', hold: 2.4 });
       walk(88.6, z);
       jump(93.5, z, A[7].y, { label: 'buttress tier one' }); walk(94.6, z, { tol: .4 });
@@ -297,9 +307,10 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
       const z = ROW_B;
       walk(84, z); walk(86.4, z);
       { const c = stamperAt(75.5, z); run('stamper over the ice: go as it nears the top of its rise', () => { const f = stampPhase(c); return f > .84 && f < .92; }, () => ({}), 600); }
-      walk(69, z, { keep: true });
+      // On ice a half-metre of lateral drift must not send him back for the waypoint.
+      walk(69, z, { keep: true, tol: 1.2 });
       // A short hop off the ice lands on the pillar's clear end; then step into the bristleback spinning.
-      leap([B[0].x0, z], [62.2, z, B[1].y], { label: 'bristleback pillar', spin: true });
+      leap([B[0].x0, z], [62.2, z, B[1].y], { label: 'bristleback pillar', spin: true, hold: 1.85 });
       run('clear the bristleback', () => !l.enemies.some(e => e.alive && e.box.distanceToPoint(p.pos) < 5), () => toward(58.4, z, .45), 300);
       leap([B[1].x0, z], [54.8, z, B[2].y], { label: 'rotten shelf one', tap: true });
       leap([B[2].x0, z], [50.3, z, B[3].y], { label: 'rotten shelf two', tap: true });
@@ -327,8 +338,12 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
       mount(-36, -614);
       if (collect) ride(RUN2, RUN2.length - 40, { label: 'powderkeg run, every box', push: true, pops: [243, 595], grinds: [{ pop: 50.6, end: 85 }, { pop: 450.6, end: 462 }],
         lane: laneOf([[30, 0], [44, 0], [50, 3.2], [114, 3.2], [132, -2.4], [146, -2.4], [162, 0], [414, 0], [432, -3.6], [464, -3.6], [476, 0], [568, 0]]) });
-      else ride(RUN2, RUN2.length - 40, { label: 'powderkeg run', pops: [243, 451, 595] });
-      ride(RUN2, RUN2.length - 4, { cap: 9, label: 'slow for the works yard' });
+      else {
+        const descent = ride(RUN2, RUN2.length - 40, { label: 'powderkeg run', pops: [243, 451, 595] });
+        if (descent.tucked < 3) fail('the summit run never held the tuck');
+      }
+      const yard = ride(RUN2, RUN2.length - 4, { cap: 9, label: 'slow for the works yard' });
+      if (!collect && yard.sliding < .15) fail('the brake into the works yard never slid');
       dismount('works yard');
       const [fx, , fz] = PLAN.FINISH;
       if (collect) { walk(fx - 3, fz + 7.6, { tol: .35 }); for (let k = 0; k < 3; k++) { spinOnce('works yard stack'); still(12, 'settle'); } }

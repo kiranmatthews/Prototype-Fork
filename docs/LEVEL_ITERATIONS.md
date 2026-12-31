@@ -23383,3 +23383,45 @@ both a direct grab and a low catch with shoe contact, separate hand
 plants and a rebound. In Chromium at MAX (1280 × 720) the glove sockets
 stayed within 1 mm of their targets after contact through frame 1120.
 The replay finished the check in grip with no console errors.
+
+## 2026-12-31 — High-speed skating on Powderkeg Peak and the free board
+
+**Prompt to playable** took about 17 minutes for a first run of the
+new controls. A complete Powderkeg run passed after about 36 minutes.
+
+Low Road, Dusty Road, The Skystream and The Slipstream hide the points
+and trick plates. A tuck, slide, close pass or cart strike carries no
+bonus. Pickups retain their value. Manuals keep the balance gauge.
+Scoring events keep their HUD.
+
+The free board uses the [same gestures at speed](SKATE_PARK_TUNING.md#tucks-and-powerslides-at-speed)
+on any course. At the default tune they begin at 22.08 m/s and stay
+available down to 18.86 m/s. Both Powderkeg runs qualify through their
+terrain. Holding the direction of travel cuts air resistance. Tapping
+either brake while steering at 26 m/s turned 43° in half a second,
+against 30° carving. The steering checks cover eight directions, both
+locked side views and a chase facing the rider.
+
+The full journey took 206 seconds of simulated play with all 12
+checkpoints, 90 crates and zero deaths. The summit run sustained a full
+tuck for 13.2 seconds and slid into the works yard. The route test now
+steps off with Circle and times the ice crossing and stampers. Mesh
+checks covered both stances, both sliding hands and the transitions
+from a charged or uncharged tuck.
+
+The MAX Chromium run confirmed the hidden plates and ten clear pose
+samples on each of the six dedicated descents. Slipstream showed the
+manual gauge. In Ripcord River, Down and Space carried him toward the
+camera at 23 m/s. Right and I put a hand down and turned him toward
+screen-right. Powderkeg's L and K warps worked in both directions.
+Missing the first jump after the twin boulders returned him to the
+summit. Keeping the boulders and board on the same clock, all 2,144
+positions from checkpoint 9 to the gate matched the input test with
+no bails or browser errors.
+
+The longer checks caught a glove returning too soon after a spin
+and a kick lifting a shoe while the board was still sideways. Once the
+pose could restart cleanly and the kick waited, the mesh checks passed
+all 2,943 active pose frames across First Tracks, the summit and its
+optional rail route. All 92 boundary cases passed. The missed landing
+cost one reserve and left both feet on the summit platform.

@@ -1187,7 +1187,7 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
   // His board is posed for this frame: the rail sparks are struck from where it rides.
   grindSparks.update(camera, dt, player.renderSnapVersion, gameplayAnimation?.skate.retarget.board ?? null,
     player.grindSparkRail);
-  if (level.downhillRoad) downhillEffects ??= new DownhillEffects(scene);
+  if (level.downhillRoad || player.fastSkate.active) downhillEffects ??= new DownhillEffects(scene);
   downhillEffects?.update(camera, dt, player, gameplayAnimation?.skate.retarget ?? null, sun, level.downhillRoad);
   if (renderer.getContext().isContextLost()) return;
   // Game-owned UI shares the world resolution on every device.
@@ -5093,7 +5093,7 @@ function currentHudState(): HudState {
   const comboPreview = player.comboHudPreview;
   return {
     competitionFinishing: competition?.phase === 'finishing',
-    scoreChallengeActive: !!level.skateCollectathon || !!player.downhill, // (a slide or a close shave is worth seeing the name and the worth of)
+    scoreChallengeActive: !!level.skateCollectathon,
     parkGoal: level.skateCollectathon ? `${level.skateCollectathon.collected}/${level.skateCollectathon.tokens.length} ${level.skateCollectathon.exitReady ? 'EXIT OPEN' : level.skateCollectathon.noun}` : undefined,
     points: player.points,
     comboPoints: player.comboPoints,
@@ -5323,7 +5323,7 @@ function advanceFrame(nowMs: number): void {
     acc = 0;
     // (straight from a ride down a hill road into the editor, of that level or of another: its wind and its dust stay behind)
     if (downhillSound.playing) sfx.stopLoops();
-    downhillSound.stop(); downhillEffects?.update(camera, 0, player, null, null, null);
+    downhillSound.stop(); downhillEffects?.clear();
     sky.position.copy(camera.position);
     skyMist.position.copy(camera.position);
     updateSeaHorizon();
