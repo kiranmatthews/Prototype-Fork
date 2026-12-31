@@ -31,7 +31,7 @@ export function* runStormParlour(room) {
     { label: 'Hit the life from below', limit: 75 });
   yield* c.until(() => p.grounded, () => steer(23.45), { label: 'Leave the chimney' });
   yield* run(31, 'Collect outgoing mail', true);
-  yield* run(50.6, 'Cross the empty belt');
+  yield* run(55.8, 'Cross the empty belt');
 
   c.check(green.pending && !beacon.bangUsed, 'Sail open before lighting the beacon');
   c.check(!l.crates.some(b => b.chute), 'Freight moving before the winch');
@@ -44,7 +44,7 @@ export function* runStormParlour(room) {
   const hold = x => ({ moveX: Math.min(1, Math.max(-1, .35 + .7 * (x - p.pos.x))) });
   yield* c.until(() => p.pos.x < 41.5, i => ({ moveX: -1, spinHeld: i % 22 < 14 }),
     { label: 'Intercept the mail on the way back' });
-  yield* c.until(() => approaching(43.4), () => hold(40), { label: 'Wait under the fuse', limit: 250 });
+  yield* c.until(() => approaching(43.4), i => ({ ...hold(40), spinHeld: i % 22 < 14 }), { label: 'Wait under the fuse', limit: 250 });
   yield* jump(24, hold(40));
   yield* spring(40);
   yield* c.until(() => l.crates.some(b => b.fuse > 0), () => ({ ...steer(40), jumpHeld: true }),
@@ -53,28 +53,35 @@ export function* runStormParlour(room) {
   yield* c.until(() => p.grounded, () => steer(43), { label: 'Catch the second load' });
   yield* c.until(() => beacon.bangUsed, i => ({ ...hold(43), spinHeld: i % 22 < 14 }),
     { label: 'Wait for the chain reaction', limit: 230 });
-  c.check(!green.pending && l.outlinedSurfaces.some(s => s.active), 'Beacon failed to raise the sail');
+  c.check(!green.pending && l.outlinedSurfaces.every(s => s.active), 'Beacon failed to raise the sail');
 
   yield* jump(20, { moveX: 1 });
-  yield* c.until(() => p.grounded, () => ({ ...steer(42.8), spinHeld: true }), { label: 'Vault the spring' });
-  yield* c.until(() => approaching(45), i => ({ ...hold(43.4), spinHeld: i % 22 < 12 }),
+  yield* c.until(() => p.grounded, () => ({ ...steer(45.8), spinHeld: true }), { label: 'Vault the spring' });
+  yield* jump(14, { moveX: 1 });
+  yield* c.until(() => p.grounded, () => steer(45.7), { label: 'Cross the returning spring' });
+  yield* c.until(() => approaching(48.25), i => ({ ...hold(45.55), spinHeld: i % 22 < 12 }),
     { label: 'Line up with the sail', limit: 220 });
-  yield* c.stepFor(12, () => ({ ...hold(43.4), jumpHeld: true }));
+  yield* c.stepFor(12, () => ({ ...hold(45.55), jumpHeld: true }));
   yield* c.tick();
-  yield* spring(42.5);
-  yield* c.until(() => p.grounded, () => ({ ...steer(47), jumpHeld: true }), { label: 'Land on the sail' });
-  yield* run(57.5, 'Sweep the sail', true);
+  yield* spring(45.5);
+  yield* c.until(() => p.vVel < 1, { moveX: 1 }, { label: 'Rise clear of the sail', limit: 48 });
+  yield* c.tick({ moveX: 1, jumpHeld: true });
+  yield* c.tick({ moveX: 1, jumpReleased: true });
+  yield* c.until(() => p.grounded, () => steer(53.15), { label: 'Land on the sail' });
+  c.check(l.outlinedSurfaces.some(s => s.mesh === p.groundHit?.mesh) && !green.bangUsed,
+    'Missed the topsail or cleared the rack from the lower route');
+  yield* run(66.45, 'Sweep the sail', true);
   yield* c.hit(green, 'Blow the powder rack');
   yield* jump(23);
   c.check(l.setPieces.bodies.some(b => b.phase === 'broken'), 'Magazine still intact');
-  yield* c.until(() => p.state === 'grind', () => ({ moveX: 1, grindHeld: p.pos.x > 60.5 }),
+  yield* c.until(() => p.state === 'grind', () => ({ moveX: 1, grindHeld: p.pos.x > 69.5 }),
     { label: 'Catch the signal wire', limit: 90 });
-  yield* c.until(() => p.pos.x > 82.8, () => ({
+  yield* c.until(() => p.pos.x > 91.8, () => ({
     moveX: p.state === 'grind' ? Math.max(-1, Math.min(1, -p.balance * 3 - p.balanceVel * .15)) : 1,
     grindHeld: true,
   }), { label: 'Ride the signal wire', limit: 190 });
   c.check(p.freeSkate, 'Lost the board on the market roof');
-  yield* run(103.4, 'Skate through the market and customs');
+  yield* run(112.4, 'Skate through the market and customs');
   yield* c.clearAll('Storm Parlour');
   return yield* c.finish('Return to Pelican Point');
 }

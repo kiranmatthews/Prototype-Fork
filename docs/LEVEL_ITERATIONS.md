@@ -24665,3 +24665,26 @@ all four switches and 20 outlines. The retry earned the gem.
 
 In Chromium at MAX (1280 × 720), the full route earned 27/27 and the gem
 in 15.92 seconds on the board with no deaths, bails or console errors.
+
+## 2027-01-01 — Hogsworth Harbour (Grey Box) Bonus · Sail clearance
+
+About **5½ minutes from the review request to the first revised 40/40**.
+A spinning double jump from the quay could hit cargo and fire the green
+switch through the sail. The landing now starts beyond the conveyor.
+Light the beacon from one moving spring, then catch another to reach the
+sail. Jump again near the peak or catch the lip and climb. A short jump
+can also drop back to the quay. Missed loads keep circulating.
+
+The [contact test](../tools/hogsworth-harbour-greybox/bonus-contacts.mjs)
+reproduced a diagonal head clip with the lip guard removed. The guard
+activates with the sail and leaves the lower route clear. Checks passed at
+174 support points, on 55 fast drops and 10 side impacts, and through
+12 spinning jumps below the sail. The wire now meets the market roof
+without dipping into it. Separate gables, inset trim and framed chutes
+left no exposed coplanar overlaps in the sampled gameplay views.
+
+The lower route took 18.6 seconds for 19/40 without a switch. From MENU
+at MAX (1600 × 900), the full route took 35.7 seconds and earned the gem
+with 40/40, no deaths and no console errors. The level check passed with
+no unwired outlines in the crate report. The linked run banked all 40
+alongside 191 harbour crates and finished with the crystal and gem.
