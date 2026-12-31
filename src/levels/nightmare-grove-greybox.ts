@@ -19,14 +19,11 @@
 // flat grey, with no lamps, around the unseen tunnel colliders. Every other surface became flat
 // untextured grey.
 //
-// The published course has no room of its own: its pad, placed in code, opens Willowmill Cache. The
-// copy places its pad itself (the "bonusplatform" component), where the published course's stands,
-// and its room is a copy of the Sunset Safari grey box room (Willowmill Cache, every surface grey,
-// its creek a flat sheet). The room's water sheet lost its lethal flag, which did nothing on a sheet
-// with no collision and kept the in-game editor from opening the room; its two water-contact pits
-// still end a fall. Nothing connects either file to its original any more: edit the JSON by hand
-// (or replace it with an export from the in-game editor) and never regenerate it from the published
-// sources.
+// The published course opens Willowmill Cache. The grey box's Field 5 refuge opens Tripwire
+// Crossing. The first silver switch builds the takeoff. Jump the live lid and land on any of
+// the three silver switches to build the landing row. The green switch clears the field charges.
+// Edit the JSON by hand (or replace it with an export from the in-game editor) and never
+// regenerate it from the published sources.
 //
 // Shared game objects (crates, checkpoints, the clock, the crystal, the gate, the rider) keep their
 // own look. Scenery models draw in one grey because the level sets jungleStyle 'greybox'; a surface

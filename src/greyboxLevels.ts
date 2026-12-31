@@ -183,7 +183,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // Nightmare Grove's campaign entry keeps the progress key of its data name, Jungle Minefield. The
   // published course has no room of its own (its pad opens Willowmill Cache); the copy has its own.
   { id: 'nightmare-grove-greybox', name: 'Nightmare Grove (Grey Box)', parentKey: 'jungle-minefield',
-    bonusName: 'Bonus: Willowmill Cache (Nightmare Grove Grey Box)',
+    bonusName: 'Bonus: Tripwire Crossing (Nightmare Grove Grey Box)',
     load: () => import('./levels/nightmare-grove-greybox').then(module => (
       { level: module.NIGHTMARE_GROVE_GREYBOX_LEVEL, bonus: module.NIGHTMARE_GROVE_GREYBOX_BONUS })) },
   // Guptus Eruptus's campaign entry keeps the progress key of its data name, Nightworks After Hours.

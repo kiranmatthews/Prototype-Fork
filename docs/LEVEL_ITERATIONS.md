@@ -24185,3 +24185,34 @@ arrow before springing to the prize counter.
   gem, three loops and zero deaths. The bonus test releases Jump earlier
   at the stone and spins at the Typhoon stacks. The main course and the
   campaign Valve House are unchanged.
+
+## 2027-01-01 — Nightmare Grove (Grey Box) Bonus · Tripwire Crossing
+
+The [grey box bonus](../src/levels/nightmare-grove-greybox-bonus.json)
+took **about nine minutes from prompt to the first 37-crate clear**.
+The [batch review](BONUS_UNIQUENESS.md) prompted a second pass. The
+switch landing was playable 28 minutes into the brief.
+
+Players cross most of Nightmare Grove’s ten pressure fields on foot.
+Tripwire Crossing extends its early rail into a continuous board run
+over four shorter fields. Cardboard grids and picture clues mark each
+crossing.
+
+Grind through the first silver switch to build a row of nine crates.
+Jump from the steel end onto the high rail. Break five more lids, then
+jump from the four steel crates over the Nitro. Land on any of the three
+silver switches. The rebound carries the rider to the row that appears.
+Grind through the life crate, drop onto the lower rail and clear the
+charges with its green switch. Jump the last field through the hanging
+pair. The green switch cannot build either crossing.
+
+The lower rail paid 24/37. Staying on the live row killed the rider at
+21 crates. Missing the final jump gave 33. Early and late takeoffs and
+an early press of Grind all gave 37/37 without dismounting. In a linked
+run, the live lid left the parent's inventory and checkpoint intact.
+The retry banked all 37 at the Field 5 refuge and closed the entrance.
+
+The level validator, TypeScript and bonus checkpoint tests passed.
+All 18 outlines are wired. A run from MENU in Chromium at MAX
+(1600 × 900) took 12.1 seconds of play and earned 37/37 and the gem
+in six grinds with no deaths, bails or console errors.
