@@ -24358,6 +24358,22 @@ The Chromium MENU run at MAX (1600 × 900) collected all 36 in 58 seconds
 without a death, bail or console error. The saved replay repeated the
 clear on the final file.
 
+**Collision and route review.** About 12 minutes from follow-up to the
+playable fix. Adjusted the entry step and narrowed the ferry to separate
+neighboring plank faces. The ferry stops 30 cm from either bank. Its
+timber variant comes from the final digit of its editor name. A short
+jump at the lookout used to show a foot through the deck. The lookout
+now uses the same solid-sided deck as a ferry, pinned in place with zero
+travel. A short jump catches the rim and the pull-up clears it.
+
+All 17,016 floor samples and 198 sweeps against the ferry sides passed
+across 33 ferry positions. The 192 player tests covered drops, side hits,
+jumps into the underside and rides on the ferry. The browser geometry
+check found no competing deck faces. Skipping the green switch sent the
+rider into live Nitro at 17/36. With both loads and the Nitro cleared,
+the rider had 25 crates at the end of the rail and 31 at the market.
+The final five still require a return to the east quay.
+
 ## 2027-01-01 — Tribal Run (Grey Box) Bonus · The Resonance Vault
 
 About **11 minutes from prompt to the first playable 52-box clear**.
