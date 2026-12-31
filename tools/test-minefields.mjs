@@ -107,13 +107,13 @@ await withBlockworksRuntime(async r => {
       const push = () => ({ y: 1, jump: true });
       const rider = play(l, 0, -15, 60, push);
       assert.ok(rider.freeSkate && rider.pos.z < -15, 'a standing push inside the field mounts');
-      let riding = false;
-      play(l, 0, 6, 180, (_, q) => {
-        if (riding) assert.ok(q.freeSkate, 'crossing a field never forces a dismount');
-        riding ||= q.freeSkate;
+      let mountedOutside = false;
+      const through = play(l, 0, 6, 180, (_, q) => {
+        if (mountedOutside) assert.ok(q.freeSkate, 'crossing a field never forces a dismount');
+        mountedOutside ||= q.freeSkate && q.pos.z > -12;
         return push();
       });
-      assert.ok(riding && rider.pos.z < -15, 'rode into the field');
+      assert.ok(mountedOutside && through.freeSkate && through.pos.z < -15, 'rode into the field');
       assert.equal(on(l).list[0].state, 'set');
       play(l, 5, -15, 120, push);
       assert.notEqual(on(l).list[0].state, 'set', 'the wheels still trigger pressure plates');

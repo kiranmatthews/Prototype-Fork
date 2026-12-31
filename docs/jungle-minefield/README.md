@@ -87,6 +87,8 @@ The shorter camp challenges remain. Jump the sandbags, bounce off a turtle to re
 
 The right rail can be crossed on foot. Follow the same arrows, but jump earlier than on the board. A double jump buys enough distance to get to the next pipe before he loses his balance. Jump off the last one to the bank.
 
+A clean route over the decks and bamboo takes about 7 minutes and 5 seconds, including the patrols. The medal targets are 7:20 for gold, 9:00 for silver and 11:30 for bronze.
+
 Keep TNT and Nitro inside the playable road. Even a bundle laid out as scenery beyond the bank looks like a box he should be able to reach.
 
 ## The puzzles of the first course

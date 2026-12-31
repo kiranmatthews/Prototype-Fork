@@ -1,6 +1,6 @@
 // Nightmare Grove behind the bridge, played: nine fields, and in each of them who does what the paper says gets across, who does not is dead,
 // and nobody dies of what he could not know. Real Level and Player, stick and buttons only. (The first ten: test-nightmare-grove.mjs.)
-//   node tools/test-nightmare-grove-second.mjs            everything (some five minutes: better by parts, a few side by side)
+//   node tools/test-nightmare-grove-second.mjs            everything (for a focused check, select just the parts below)
 //   node tools/test-nightmare-grove-second.mjs 12 15      only these fields; `yard`: the pipes to practise on; `end`: from the ravine to the gate, and the bounds;
 //                                                         `crossings`: side routes and pit retries; `whole`: from spawn to gate
 import assert from 'node:assert/strict';
@@ -298,13 +298,23 @@ await withGrove(async g => {
 
   // ---- all of it, in one go: nobody is put anywhere, nothing is reset
   if (asked('whole')) {
-    const decks = data.components.filter(c => c.t === 'platform' && c.nm === 'Duckboards · wood');
+    // A fork's optional walkway has its own test above. This route should
+    // land on every deck of the jump runs as well as the old camp steps.
+    const jumps = fields.PATHS.flatMap(path => path.spans.filter(s => s.run.kind === 'jumps')
+      .map(s => [path.start + s.from, path.start + s.to]));
+    const decks = data.components.filter(c => c.t === 'platform' && (c.nm === 'Duckboards · wood' ||
+      jumps.some(([a, b]) => -c.p[2] > a && -c.p[2] < b)));
     const landed = new Set(), defeated = new Set();
     const { seconds } = rideAll({ ...g, step(sample) {
       const wasGrounded = p.grounded;
       step(sample);
       if (!wasGrounded && p.grounded) {
-        const deck = decks.find(c => near(across(c), -c.p[2]) < 3 && Math.abs(p.pos.y - c.p[1] - c.s[1] / 2) < .05);
+        const deck = decks.find(({ p: [x, y, z], s: [w, h, d], yaw = 0 }) => {
+          const a = yaw * Math.PI / 180, dx = p.pos.x - x, dz = p.pos.z - z;
+          return Math.abs(p.pos.y - y - h / 2) < .05 &&
+            Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < w / 2 + .3 &&
+            Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) < d / 2 + .3;
+        });
         if (deck) landed.add(deck);
       }
       for (const enemy of l.enemies) if (!enemy.alive) defeated.add(enemy);

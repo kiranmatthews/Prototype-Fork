@@ -23446,3 +23446,65 @@ from 6.3 to 4.0 m/s. The gloves landed on the same frames, 1063 and 1067,
 and stayed within 1 mm of their targets through frame 1120. Playing all
 1,609 inputs under the current rules left him hanging until the recorded
 push away at frame 1257. The recovery still takes 0.4 s.
+
+## 2026-12-31 — Keep the board on the trail and in the Grove
+
+**Prompt to playable** took about eight minutes. A held directional Jump
+now mounts on the Treehouse Trail balcony, landings and flights, at the
+Grove spawn, on the lost load and inside the puzzles. Entering mined ground
+on wheels keeps the board underfoot. An older level can still save and
+reload its `soft` flag. That flag no longer affects boarding or pressure
+plates.
+
+The guided stair walk still works in both directions. Reversing on a
+flight follows the path without automatically pulling the walker over
+the balcony edge. A stationary charge still jumps. The shared movement
+tuning is unchanged.
+
+Verified the mounts with keyboard input in MAX/native Chromium. A rider
+held the board across the old approach to Stepping stones. The focused
+checks also exercised the stair guide, the two stump fields, pressure
+plates and a saved charge field with the old flag.
+
+## 2026-12-31 — Nightmare Grove over the washouts
+
+**Prompt to playable** took about 14 minutes to the first extended layout
+and 48 minutes to the first continuous input run from spawn to the gate.
+
+The road grows from 1,996.3 to 3,745.8 m. After fields 1, 2, 3, 5, 7, 11,
+12, 13, 14, 15 and 17, two cuts across the road enclose a bank with a
+patrol. Each stretch adds 115–182 m and starts with a checkpoint. The
+bonus hall, the lost load and the linked puzzles on the bridge approach
+keep their pacing.
+
+Fifteen cuts have staggered decks. Seven have bamboo above sharpened stakes.
+Three fork, and the first has a slower route over broken boards alongside.
+The 52 new landings include that detour. Seventeen new enemies bring the
+total to 25. The course retains all 19 puzzles and the original box layout
+relative to them. All explosives stay inside the road.
+
+The first full run took 7:04.9 without a warp or death. Medal targets are
+7:20, 9:00 and 11:30. A fall between puzzles retries from a checkpoint
+without earning an answer on the next sheet. Straight lengths of bank
+use one wall each and the background plants have more space. The expanded
+level fits the original editor limits. A test copy kept an edited deck
+and a new platform through export and re-import.
+
+The MAX/native keyboard check took the first bamboo line from the
+approach to the far bank and rode away on the board. The browser also
+cleared the walkway on foot, triggered both outside wires at the first
+rail puzzle, escaped one by hopping to the centre and let the other
+detonate. Misses at the footbridge, cane bridge, floodgates and blast
+cut returned to their own checkpoints. The bounds check sampled both
+edges behind the quarry, including the open cuts, and finished through
+the tunnel on foot and on the board.
+
+With the high-speed skating changes from main, the same route took
+7:04.2. It landed on 49 new decks and the seven original camp decks
+and defeated all 25 patrols. The alternate route checks covered the
+other three decks and second poles. The runs use normal gameplay inputs
+and wait until the wheels touch down before braking.
+
+The gameplay run inside Chromium finished in 7:04.9 at MAX/native with
+the same 56 landings and 25 patrols, zero deaths, no failed asset requests
+and no console errors. All 39 sheets passed the visibility test.

@@ -335,9 +335,9 @@ set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, pts: [[SUMMIT - 15, FOOT + 4]
 
 export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
   v: 1, name: 'Nightmare Grove', crateLayoutRevision: 1, spawn: [0, .15, 0], killY: -30, startWarpPad: false,
-  // (without a fault or a stop it takes about 240 seconds, with the board only down the hill and through the doors: tools/nightmare-grove-ride.mjs.
-  // He who rides through the camps behind the bridge as well has some to spare)
-  medalTimes: { gold: 250, silver: 305, bronze: 390 },
+  // The uninterrupted run in tools/nightmare-grove-ride.mjs takes about
+  // 425 seconds, clearing the patrols and grinding the bamboo.
+  medalTimes: { gold: 440, silver: 540, bronze: 690 },
   // The dome painting is not used: the night over the mountains is drawn by the grove (dkind 'grovesky').
   sky: 'night', keepPlayFog: true, landingMark: 'pool',
   minefields: [...FIELDS.map((f: GroveField) => f.data), ...extra.map(f => ({ ...f, p: besideRoad(f.p), charges: f.charges?.map(c => ({ ...c, p: besideRoad(c.p) })) }))],
