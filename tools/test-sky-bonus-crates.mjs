@@ -76,4 +76,70 @@ await withThemedBonusRuntime('bonus-sky-bridge', r => {
   closed();
   assert.ok(p.grounded&&Math.abs(p.pos.x-r.source.spawn[0])<.1);
   console.log('PASS closed-hatch spin misses, early slam falls, fresh attempt restored');
+  checkLandings(r);
 },{maxFrames:16000});
+
+function checkLandings({p,l,source,THREE,tick,stepFor}) {
+  l.root.updateMatrixWorld(true);
+  const bands=l.strappedCrates.map(b=>new THREE.Box3().setFromObject(b.mesh.getObjectByName('crate-straps')));
+  for(const [i,box] of bands.entries())
+    assert.ok(!box.isEmpty()&&bands.slice(i+1).every(other=>!box.intersectsBox(other)),'Overlapping hatch straps');
+
+  const platforms=source.components.filter(c=>c.t==='platform'&&c.solid!==false);
+  const reset=(x,y,d=1)=>p.respawn(l,true,false,{position:new THREE.Vector3(x,y,0),heading:new THREE.Vector3(d,0,0)});
+  const gate=source.components.find(c=>c.t==='gate');
+  const clear=at=>Math.abs(gate.p[0]-at)>2.5&&l.crates.every(b=>b.pending||Math.abs(b.mesh.position.x-at)>1.18);
+  let samples=0, drops=0, sides=0;
+  for(const c of platforms){
+    const [x,y]=c.p, top=y+c.s[1]/2, width=c.bridgeSpan?c.s[2]:c.s[0];
+    reset(source.spawn[0],source.spawn[1]);
+    stepFor(2);
+    const floorAt=(at,z)=>{
+      const ray=new THREE.Raycaster(new THREE.Vector3(at,top+2,z),new THREE.Vector3(0,-1,0),0,6);
+      return l.raycastGround(ray).find(h=>c.bridgeSpan?h.object.userData.bridgeBoard:
+        source.components[h.object.userData.editorIdx]===c)?.point.y;
+    };
+    // Sample the whole lane, including the joints between suspended planks.
+    const steps=Math.ceil(width*8);
+    for(let i=0;i<=steps;i++)for(const z of [-.1,0,.1]){
+      const at=x+(width-.04)*(i/steps-.5);
+      assert.ok(Math.abs(floorAt(at,z)-top)<.15,c.nm+' missing floor at '+at);
+      samples++;
+    }
+    const drop=[x,x-width*.3,x+width*.3,x-width*.43,x+width*.43].find(clear);
+    assert.ok(drop!=null,c.nm+' needs a free landing');
+    reset(drop,top+5.5);
+    let speed=0;
+    for(let i=0;i<75;i++){
+      tick({});
+      speed=Math.max(speed,-p.vVel);
+      if(p.grounded&&i>0)break;
+    }
+    assert.ok(speed>10&&p.grounded,c.nm+' failed fast landing');
+    // Compare against the plank under load as the bridge bends on impact.
+    for(let i=0;i<7;i++){
+      assert.ok(p.grounded&&Math.abs(p.pos.y-floorAt(p.pos.x,p.pos.z))<.015,c.nm+' lost contact');
+      tick({});
+    }
+    drops++;
+    if(c.bridgeSpan)continue;
+    for(const d of [-1,1]){
+      const edge=x-d*width/2, from=edge-d*.71;
+      if(!clear(from)||platforms.some(o=>o.bridgeSpan&&Math.abs(o.p[0]-from)<o.s[2]/2))continue;
+      // A shallow miss can become a ledge grab. A deep one must stay
+      // outside the cliff even while the player steers straight into it.
+      for(const below of [.3,2.65]){
+        reset(from,top-below,d);
+        for(let i=0;i<14;i++){
+          tick({moveX:d});
+          if(p.state==='hang'||p.grounded||p.state==='dead'||p.pos.y<top-3.8)break;
+          const front=d>0?p.playerBox.max.x:p.playerBox.min.x;
+          assert.ok((front-edge)*d<.01,c.nm+' side penetration');
+        }
+        sides++;
+      }
+    }
+  }
+  assert.ok(sides>0);
+  console.log('PASS separate straps, continuous ground, fast landings and low approaches',{samples,drops,sides});
+}

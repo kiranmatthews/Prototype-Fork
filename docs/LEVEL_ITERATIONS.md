@@ -24795,3 +24795,31 @@ Both routes finished in Chromium at MAX (1280 × 800) with no deaths,
 loading failures or console errors. The grind earned the gem with 18/18
 in 26.27 seconds. Breaking the arrow first left 9/18 and no gem. The
 bonus regression test, level validator and TypeScript all passed.
+
+## 2027-01-01 — Sky Bridge Bonus · Cloudtop Lockers collision and surface review
+
+About **three minutes to the first playable collision fix**. A rider
+approaching 30 cm below a lip could enter a stone court or cloud stair.
+The [room](../src/levels/sky-bridge-bonus.ts) now gives all nine fixed
+landings solid sides. The timber bridge still moves under load. The
+hatch openings are slightly wider so the iron bands clear each other
+and the stone. The rear trim sits 3 cm deeper to separate its underside
+from the pillar bases.
+
+The [regression test](../tools/test-sky-bonus-crates.mjs) passed 1,962
+floor samples, ten fast landings and 24 low approaches. A double jump
+and spin missed the bell from the closed hatch. Slamming it early meant
+a fall and a clean retry. The short route paid five crates. Breaking
+both striped stacks early left the spin 1.16 m below the hanging row.
+That run finished with 19/22 and no gem.
+
+A separate contact check covered 82 drops at 32 m/s and 72 side
+approaches, on foot and on the board. The first comparison used the
+bridge’s unloaded height and flagged its normal movement. Ray tests
+against the moving planks confirmed contact throughout a 51 cm dip.
+
+In Chromium at MAX (1280 × 720), the all-crate run finished in 63.98 s
+with 22/22, the gem, no deaths and no console errors. Across six poses
+from arrival to exit, including two on the moving bridge, the scan
+found no overlapping near-coplanar faces between separate opaque
+draws within 2 mm. The level validator and TypeScript passed.
