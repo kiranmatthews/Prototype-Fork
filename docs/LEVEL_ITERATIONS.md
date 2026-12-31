@@ -24460,25 +24460,35 @@ About **17 minutes from prompt to the first 34-crate clear**. With five
 board chases in Rolling Bones, the [grey box bonus](../src/levels/rolling-bones-greybox-bonus.json)
 stays on foot. At the bell tower the player gets a turn at bowling.
 
-Stomp the TNT on the ivory floor and get clear. The blast rings the bell
-and reveals a steel spring. Bounce to the loft and hit the switch to feed
-one TNT crate onto the lane. Land on it at the three fruit marks. It travels
-seven metres before exploding over the ten pins below. A strike extends
-four fingers with one, two, three and four prizes. Use the wooden spring
-to reach the life and its neighbours before breaking it. Both routes cross
-the loose backbone into the garden.
+Stomp the TNT on the ivory floor and get clear. Bounce to the loft
+and hit the switch to put a TNT crate on the belt. Stomp it at the three
+fruit marks, then run to the lamp. The fuse gives the ball seven metres
+to reach the ten pins. A strike also hits the switch behind the lane.
+Use the second steel spring to climb four fingers with one, two, three
+and four prizes. Save the wooden spring for the last three high crates,
+then break it. Both routes cross the moving backbone into the garden.
 
-A slam at the far edge used to extend the fingers. Moving the trigger
-above the lane lets the same slam clear pins for partial credit while
-keeping the steps closed. Both the first pass and a full lap of the ball
-return gave 34/34. A late shot gave 14/34 via the moving room below.
-Skipping both shots gave 7/34. Breaking the spring early left 31/34 even
-with a charged double jump and spin. A fall after 30 reset the puzzle.
+**Contact review · about 5 minutes to the first revised clear.** A slam
+at the far edge can clear the pins for partial credit. It leaves the
+spring, steps and prizes locked. A longer landing gives a late shot room
+to miss safely. The first pass and a full lap of the ball return both
+gave 34/34. A late shot gave 14/34 by the lower route. Skipping both
+shots gave 7/34. Breaking the spring early left 31/34 even with a charged
+double jump and spin. Falling after 30 reset the room.
 
-Lowering the loft brought the moving target and the fruit into view.
+Separate tops and sides stop jumps through the loft and fingers. Extra
+headroom and disabling ledge grabs here keep the lower route clear.
+Continuous side boundaries push the player along the lane when a spring
+appears underfoot. Checked seven standing positions at each spring.
+The three vertebrae rise and fall on solid movers because the breakaway
+pads let a falling player through their sides. Checked 18 landings,
+side impacts, climbs and jumps from below. Trimmed both bell silhouettes
+and spaced the edge markings off the decks. A scan at five positions
+of the hand found no overlapping exposed faces.
+
 From MENU in Chromium at MAX (1600 × 900), the final run earned the gem
-with 34/34 in 53.8 seconds, with no deaths, bails or console errors.
-The level validator passed and all 15 outlines had a switch. The linked
+with 34/34 in 55.4 seconds, with no deaths, bails or console errors.
+The level validator passed and all 16 outlines had a switch. The linked
 test returned to the bell tower with nothing banked on failure and all
 34 on success. The normal bonus still has 22 crates.
 
