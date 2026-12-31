@@ -5,12 +5,16 @@ import type { Player } from './player';
 
 export type EditorTarget = number | 'selected' | 'here' | 'ahead' | 'pointer' | { x: number; y: number };
 export type EditorValues = Record<string, string | number>;
+export type EditorView = 'player' | '3d' | 'x' | 'y' | 'z';
 
 export const liveCrates = {
   wood: 'Wood crate', tnt: 'TNT crate', nitro: 'Nitro crate', life: 'Extra life crate',
   multihit: '5-hit crate', bouncy: 'Arrow crate', metalbounce: 'Metal arrow crate',
   metal: 'Metal crate', empty: 'Empty crate',
 };
+export function liveCrateKind(value: unknown): value is keyof typeof liveCrates {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(liveCrates, value);
+}
 export const placementPlatformThickness = 1;
 export interface Placement {
   type: 'crate' | 'platform' | 'wall' | 'ramp';
@@ -68,7 +72,7 @@ function supported(c: Readonly<CustomComponent>, mesh: THREE.Mesh, crate?: Crate
   // Crate art is a child of its real, invisible-material collision box.
   // Only the native box is a target. Leave scripted and wired boxes alone.
   if (c.t === 'crate' && crate && !crate.wasOutline && !crate.cargo && !c.drift && !c.strapped &&
-      !crate.concealed && !crate.chute && !crate.afloat && Object.prototype.hasOwnProperty.call(liveCrates, c.kind ?? 'wood')) return position;
+      !crate.concealed && !crate.chute && !crate.afloat && liveCrateKind(c.kind ?? 'wood')) return position;
   if (c.t === 'mover' && mesh.userData.moverId !== undefined && !c.orbit && !c.spin && !c.lit &&
       c.bounce === undefined && !mesh.children.length) return [...position, 'width', 'thickness', 'depth', 'travel', 'speed', 'phase'];
   if (mesh.userData.solidDynamic || mesh.children.length) return;
@@ -86,21 +90,23 @@ function supported(c: Readonly<CustomComponent>, mesh: THREE.Mesh, crate?: Crate
 // History contains only changed transforms and new pieces. Never serialize
 // the whole course on the input thread.
 const dimensions = ['yaw', 'rise', 'len', 'w', 'collisionHeight', 'amp', 'speed', 'phase'] as const;
-type Transform = Pick<CustomComponent, 'p' | 's' | 'exactCrateY' | typeof dimensions[number]>;
+type Transform = Pick<CustomComponent, 'p' | 's' | 'exactCrateY' | 'kind' | typeof dimensions[number]>;
 function transform(c: Readonly<CustomComponent>): Transform {
   const out: Transform = { p: [...c.p] };
+  if (c.t === 'crate' && c.kind !== undefined) out.kind = c.kind;
   if (c.s) out.s = [...c.s];
   if (c.exactCrateY) out.exactCrateY = true;
   for (const key of dimensions) if (c[key] !== undefined) out[key] = c[key];
   return out;
 }
 
-type Change = Transform & Partial<Pick<CustomComponent, 't' | 'kind'>>;
+type Change = Transform & Partial<Pick<CustomComponent, 't'>>;
+export type EditorSnapshot = string | { base: string; delta: string };
 interface Target { mesh: THREE.Mesh; fields: string[]; bounds: THREE.Box3; crate?: Crate }
 
 /** A lookup from the regular editor's component numbers to the running
  * simulation. The Editor owns selection, field setters, validation, saving
- * and undo in both modes. No extra scene, camera, data store or history. */
+ * and undo in every camera view. */
 export class PlaytestTargets {
   private readonly targets = new Map<number, Target>();
   private readonly original = new Map<number, Transform>();
@@ -110,8 +116,13 @@ export class PlaytestTargets {
   private readonly ray = new THREE.Raycaster();
   private readonly pickables: THREE.Object3D[] = [];
   private readonly added = new Set<number>();
-  saved = '[]';
-  constructor(readonly level: Level, private readonly player: Player, private readonly onAdd?: (mesh: THREE.Mesh) => void) {
+  saved: string;
+  constructor(readonly level: Level, readonly player: Player, private readonly onAdd?: (mesh: THREE.Mesh) => void,
+      readonly base = '', private readonly capture = false) {
+    this.saved = base;
+    // A hand-built level forks on its first commit. Its captured component
+    // numbers cannot be assumed to identify meshes in the original world.
+    if (capture) return;
     const crates = new Map(level.crates.map(crate => [crate.mesh, crate]));
     const seen = new Set<number>();
     for (const child of level.pickRoot.children) {
@@ -130,6 +141,11 @@ export class PlaytestTargets {
   }
 
   fields(index: number) { return this.targets.get(index)?.fields ?? []; }
+
+  canChangeCrate(index: number): boolean {
+    const c = this.targets.get(index)?.crate;
+    return !!c?.alive && !c.chute && !c.afloat && !c.held;
+  }
 
   /** A crate's authored Y is a seating hint. A live nudge must start at
    * the bottom the player sees, even after a stack has settled. */
@@ -170,11 +186,11 @@ export class PlaytestTargets {
   /** A play cursor uses the same native boxes as contacts. Avoid traversing
    * the triangles in every crate sculpt, effect and instance cell on hover.
    * Keep other visible components in the way, including locked surfaces. */
-  pointerHits(ray: THREE.Raycaster) {
+  pointerHits(ray: THREE.Raycaster, guides = false) {
     const candidates = this.pickables;
     candidates.length = 0;
     const include = (object: THREE.Object3D): void => {
-      if (!object.visible || object.userData.editorGhost) return;
+      if (!object.visible || (object.userData.editorGhost && !(guides && object.userData.editorIdx !== undefined))) return;
       if ((object as THREE.Mesh).isMesh) candidates.push(object);
       for (const child of object.children) include(child);
     };
@@ -194,12 +210,15 @@ export class PlaytestTargets {
   nearby(data: CustomLevelData, limit = 12, search = '') {
     const term = search.trim().toLowerCase();
     const candidates = [];
-    for (const [index, t] of this.targets) {
-      const c = data.components[index], name = c.nm || (t.crate ? pieceLabel(c) : '');
+    const captured = this.capture || data.downhill;
+    const point = new THREE.Vector3();
+    for (const [index, c] of data.components.entries()) {
+      const t = this.targets.get(index);
+      if (c.lk || (!t && !captured) || (t?.crate && !t.crate.alive)) continue;
+      const name = c.nm || (c.t === 'crate' ? pieceLabel(c) : '');
       if (term && !('#' + index + ' ' + c.t + ' ' + pieceLabel(c) + ' ' + name).toLowerCase().includes(term)) continue;
-      if (t.crate && !t.crate.alive) continue;
-      const distance = this.bounds(t).distanceToPoint(this.player.pos);
-      candidates.push({ index, name, type: c.t, kind: c.kind ?? (t.crate ? 'wood' : undefined), position: [...c.p], distance });
+      const distance = t ? this.bounds(t).distanceToPoint(this.player.pos) : point.fromArray(c.p).distanceTo(this.player.pos);
+      candidates.push({ index, name, type: c.t, kind: c.kind ?? (c.t === 'crate' ? 'wood' : undefined), position: [...c.p], distance });
     }
     return candidates.sort((a, b) => a.distance - b.distance).slice(0, Math.min(100, Math.max(1, limit)))
       .map(piece => ({ ...piece, distance: +piece.distance.toFixed(2) }));
@@ -251,7 +270,7 @@ export class PlaytestTargets {
 
   /** The projected centre of a box isn't proof the object was drawn. Check
    * the gameplay render list, following the actual shell or instance cell. */
-  renderState(index: number, camera: THREE.Camera, list: THREE.WebGLRenderList) {
+  renderState(index: number, camera: THREE.Camera, submitted: ReadonlySet<number>) {
     const target = this.targets.get(index);
     if (!target) return 'none';
     if (target.crate && !target.crate.alive) return 'broken';
@@ -259,8 +278,7 @@ export class PlaytestTargets {
     if (!draw) return 'not drawn';
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (!this.view.setFromProjectionMatrix(this.projection).intersectsBox(this.bounds(target))) return 'off screen';
-    const drawn = (item: {object: THREE.Object3D}) => item.object === draw;
-    return list.opaque.some(drawn) || list.transparent.some(drawn) || list.transmissive.some(drawn) ? 'rendered' : 'not drawn';
+    return submitted.has(draw.id) ? 'rendered' : 'not drawn';
   }
 
   /** An absolute placement is reproducible while the rider moves. In the UI
@@ -271,8 +289,7 @@ export class PlaytestTargets {
         !['crate', 'platform', 'wall', 'ramp'].includes(spec.type) ||
         !['near', 'rider', 'pointer'].includes(spec.at ?? 'near') ||
         (spec.snap !== undefined && typeof spec.snap !== 'boolean') ||
-        (spec.kind !== undefined && (spec.type !== 'crate' || typeof spec.kind !== 'string' ||
-          !Object.prototype.hasOwnProperty.call(liveCrates, spec.kind)))) throw new Error('Invalid placement or crate kind');
+        (spec.kind !== undefined && (spec.type !== 'crate' || !liveCrateKind(spec.kind)))) throw new Error('Invalid placement or crate kind');
     if (spec.at === 'pointer' && !pointer) throw new Error('Point at a surface in the game');
     for (const v of [spec.x, spec.y, spec.z])
       if (v !== undefined && (!Number.isFinite(v) || Math.abs(v) > 100000)) throw new Error('Invalid placement coordinates');
@@ -335,7 +352,7 @@ export class PlaytestTargets {
     const fields = supported(c, mesh, crate);
     if (!fields) {
       this.level.undoPlaytestPiece(mesh);
-      throw new Error('That piece needs the full editor');
+      throw new Error('This piece cannot be placed independently');
     }
     this.targets.set(index, { mesh, fields, crate, bounds: crate?.box ?? new THREE.Box3().setFromObject(mesh) });
     data.components.push(c);
@@ -352,13 +369,23 @@ export class PlaytestTargets {
 
   /** Called only for inspector setters. Capture the original before the
    * first edit, including absent fields on sparse levels. */
-  apply(data: CustomLevelData, index: number): string | null {
-    const target = this.targets.get(index);
-    if (!target) return null;
+  apply(data: CustomLevelData, indices: number | number[]): string | null {
+    const batch = Array.isArray(indices) ? indices : [indices];
+    // Validate the entire selection before changing a single native box.
+    for (const index of batch) {
+      const target = this.targets.get(index), next = data.components[index];
+      if (!target || !next || !this.level.validPlaytestTransform(next) ||
+          (target.crate && (!this.canChangeCrate(index) || !liveCrateKind(next.kind ?? 'wood')))) return null;
+    }
+    for (const index of batch) this.applyOne(data, index);
+    if (batch.some(index => this.targets.get(index)?.crate)) this.level.syncPlaytestCrates();
+    return JSON.stringify([...this.changes]);
+  }
+
+  private applyOne(data: CustomLevelData, index: number): void {
+    const target = this.targets.get(index)!;
     const c = this.level.playtestComponent(target.mesh)!;
     const next = data.components[index];
-    if (!this.level.validPlaytestTransform(next) || (target.crate &&
-        (!target.crate.alive || target.crate.chute || target.crate.afloat || target.crate.held))) return null;
     // A deliberate small lift must survive normal automatic floor seating,
     // including after a reload. Leave ordinary snapped components sparse.
     if (target.crate && (next.p[1] !== c.p[1] || next.exactCrateY !== c.exactCrateY)) {
@@ -367,7 +394,7 @@ export class PlaytestTargets {
     }
     const value = transform(next);
     const previous = transform(c), serialized = JSON.stringify(value);
-    if (serialized === JSON.stringify(previous)) return JSON.stringify([...this.changes]);
+    if (serialized === JSON.stringify(previous)) return;
     if (this.added.has(index)) this.changes.set(index, { ...next });
     else {
       if (!this.original.has(index)) this.original.set(index, previous);
@@ -375,7 +402,6 @@ export class PlaytestTargets {
       else this.changes.set(index, value);
     }
     this.sync(target, next);
-    return JSON.stringify([...this.changes]);
   }
 
   restore(data: CustomLevelData, json: string): number {
@@ -404,21 +430,38 @@ export class PlaytestTargets {
       const previous = this.changes.get(index) ?? original;
       if (JSON.stringify(next) === JSON.stringify(previous)) continue;
       const c = data.components[index];
-      this.replace(c, next);
+      PlaytestTargets.replace(c, next);
       this.sync(this.targets.get(index)!, c);
       changed = index;
     }
     this.changes.clear();
     for (const [i, t] of changes) this.changes.set(i, t);
+    if (changed >= 0) this.level.syncPlaytestCrates();
     return changed;
   }
 
   resetField(data: CustomLevelData, index: number): void {
     const t = this.targets.get(index);
-    if (t) this.replace(data.components[index], transform(this.level.playtestComponent(t.mesh)!));
+    if (t) PlaytestTargets.replace(data.components[index], transform(this.level.playtestComponent(t.mesh)!));
   }
 
-  private replace(c: CustomComponent, next: Transform): void {
+  /** Only crossing a structural edit requires expanding an older delta.
+   * Adjacent transforms, creations and kind changes stay on the fast path. */
+  static expand(snapshot: EditorSnapshot): string {
+    if (typeof snapshot === 'string') return snapshot;
+    const data: CustomLevelData = JSON.parse(snapshot.base);
+    for (const [i, change] of JSON.parse(snapshot.delta) as [number, Change][]) {
+      if (change.t) data.components[i] = { ...change, t: change.t };
+      else this.replace(data.components[i], change);
+    }
+    return JSON.stringify(data);
+  }
+
+  private static replace(c: CustomComponent, next: Transform): void {
+    if (c.t === 'crate') {
+      if (next.kind === undefined) delete c.kind;
+      else c.kind = next.kind;
+    }
     c.p = [...next.p];
     if (next.s) c.s = [...next.s]; else delete c.s;
     if (next.exactCrateY) c.exactCrateY = true; else delete c.exactCrateY;
@@ -428,6 +471,15 @@ export class PlaytestTargets {
   }
 
   private sync(t: Target, next: CustomComponent): void {
+    if (t.crate) {
+      const current = this.level.playtestComponent(t.mesh)!;
+      if (current.kind !== next.kind) {
+        this.level.changePlaytestCrate(t.crate, next.kind);
+        this.onAdd?.(t.mesh);
+      }
+      // A kind change must not re-seat a box against the one above it.
+      if (current.exactCrateY === next.exactCrateY && current.p.every((v, i) => v === next.p[i])) return;
+    }
     const carrying = this.player.playtestSupport(this.level) === t.mesh;
     const matrix = t.crate ? this.level.movePlaytestCrate(t.crate, next) : this.level.syncPlaytestSurface(t.mesh, next);
     if (carrying) this.player.carryPlaytestSupport(matrix);

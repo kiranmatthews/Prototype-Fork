@@ -138,7 +138,7 @@ import {
   type GameAudioOptions,
   type GamePlayMode,
 } from "./campaign";
-import { greyboxLevelFor, greyboxParentKey, isGreyboxLevel, loadGreyboxLevel } from './greyboxLevels';
+import { greyboxLevelFor, greyboxParentKey, isArchivedLevel, isGreyboxLevel, loadGreyboxLevel } from './greyboxLevels';
 import { registerBonusLevel, resolveBonusLevel } from "./levels/themed-bonuses";
 import { bonusDeparturePose, bonusAlignmentPose } from "./bonusDeparture";
 import {BonusWarpEffect} from './bonusWarp';
@@ -164,7 +164,7 @@ import { GrindSparks } from "./grindSparks";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
-import type { EditorTarget, EditorValues, Placement, PointerSample } from "./editorPlaytest";
+import type { EditorTarget, EditorValues, EditorView, Placement, PointerSample } from "./editorPlaytest";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { puffs, PUFF_PRESETS } from "./puffs";
 import { swirls } from "./swirls";
@@ -1114,7 +1114,7 @@ function renderOceanPrimaryScene(
 }
 
 function updateSceneryForCurrentView(): void {
-  const inspecting = editor?.active ?? false;
+  const inspecting = editorViewActive;
   level.updateSceneryView(camera, inspecting);
   if (inspecting) editorPreviewLevel?.updateSceneryView(camera, true);
 }
@@ -1221,7 +1221,6 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
         }
       : undefined,
   );
-  if (loadedEditor?.inspectingPlaytest) loadedEditor.playtestFrame(renderer);
   graphicsResidency?.frameDrawn(loadingVortex.active || (gameFlow?.loadingPhase ?? null) !== null);
   if (overlayRan) return;
 
@@ -2169,6 +2168,19 @@ function adoptCommittedCampaignProgress(levelId: string): void {
   };
 }
 
+// A playtest link takes precedence over the remembered course on reload.
+// Keep that link in sync when the user changes courses in the same tab.
+function rememberLevel(id: string): void {
+  try { localStorage.setItem("solProtoLevelId", id); }
+  catch { /* A session-only edit stays playable even if storage is full. */ }
+  if (!window.location?.href) return;
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("playtest") || !url.searchParams.has("level") || url.searchParams.get("level") === id) return;
+  url.searchParams.set("level", id);
+  try { history.replaceState(history.state, "", url); }
+  catch { /* Embedded previews can restrict history writes. */ }
+}
+
 function switchLevel(
   id: string,
   preserveEditor = false,
@@ -2181,7 +2193,7 @@ function switchLevel(
   // than taking the whole game down on entry.name.toUpperCase().
   const campaignTarget = campaignLevelById(id);
   if (campaignTarget?.inactive) return false;
-  if (editor.inspectingPlaytest && !editor.closeInspector()) return false;
+  if (editor.inspectingPlaytest && !preserveEditor && !editor.finishEdits()) return false;
   const entry =
     findLevel(id) ??
     (campaignTarget?.fallbackLevelId
@@ -2192,7 +2204,7 @@ function switchLevel(
   // workload limit. Build before changing the active run or releasing any of
   // its resources, so selecting/restoring that entry cannot blank the world.
   let candidate: Level;
-  const buildForEditor = preserveEditor && editor.active;
+  const buildForEditor = preserveEditor && editor.active && !editor.inspectingPlaytest;
   const changedBuildMode = setEditorBuild(buildForEditor);
   try {
     candidate = new Level(scene, entry, level);
@@ -2213,8 +2225,7 @@ function switchLevel(
   if (bonusSession) discardSuspendedBonus();
   clearResultsPresentation();
   current = entry;
-  try { localStorage.setItem("solProtoLevelId", entry.id); }
-  catch { /* a storage failure cannot interrupt an otherwise playable switch */ }
+  rememberLevel(entry.id);
   if (replayer.active) {
     // a manual level switch cancels a running replay (and restores tuning)
     replayer.end();
@@ -3136,9 +3147,8 @@ function flushPendingCompletion(): void {
 }
 
 // ---- level editor ----------------------------------------------------------
-// A live edit rebuilds from the editor's in-memory source, so edit = play
-// truth. A no-op session instead keeps the exact original Level alive and uses
-// an unbatched proxy only for picking/guides.
+// The editor manipulates the running world. Complex gestures may borrow an
+// unbatched preview until commit. Only a structural edit replaces that world.
 function tryBuildEditorLevel(entry: LevelEntry, context: string, buildScene = scene): Level | null {
   const safeData = entry.data
     ? borrowedValidatedLevelData(entry.data) ?? normalizeCustomLevelData(entry.data)
@@ -3275,6 +3285,7 @@ function rebuildEditorPreview(): void {
   if (!working) return;
   setEditorBuild(true);
   const candidate = tryBuildEditorLevel(working, "working preview kept last good build");
+  if (editor.inspectingPlaytest) setEditorBuild(false);
   if (!candidate) return;
   if (editorPreviewLevel) editorPreviewLevel.dispose(level);
   editorPreviewLevel = candidate;
@@ -3287,10 +3298,19 @@ function rebuildEditorPreview(): void {
 }
 
 function restoreEditorProxyBaseline(): void {
+  if (editor.inspectingPlaytest && current.data) {
+    if (!editorPreviewLevel) return;
+    editorPreviewLevel.dispose(level);
+    editorPreviewLevel = null;
+    level.pickRoot.visible = true;
+    editor.onLevelRebuilt();
+    return;
+  }
   const working = editor.workingEntry();
   if (!working) return;
   setEditorBuild(true);
   const candidate = tryBuildEditorLevel(working, "canceled edit kept original");
+  if (editor.inspectingPlaytest) setEditorBuild(false);
   if (!candidate) {
     level.pickRoot.visible = true;
     return;
@@ -3326,7 +3346,7 @@ function preflightEditorWorking(prepared?: LevelEntry): boolean {
   return true;
 }
 
-function rebuildLevel(): void {
+function rebuildLevel(retarget = false): void {
   if (editorPreviewLevel) {
     // No edit was committed: keep the already-built original level object,
     // rather than rebuilding even that. Its geometry, special systems,
@@ -3346,7 +3366,7 @@ function rebuildLevel(): void {
   // immutable accepted entry; live gesture previews keep using workingEntry.
   const working = editor?.workingEntry();
   const saved = findLevel(working?.id ?? current.id);
-  const next = saved?.data ? saved : working ?? saved ?? current;
+  const next = saved && (saved.data || editor.inspectingPlaytest) ? saved : working ?? saved ?? current;
   const candidate = tryBuildEditorLevel(next, "playable level kept last good build");
   if (!candidate) {
     level.pickRoot.visible = true;
@@ -3362,32 +3382,37 @@ function rebuildLevel(): void {
     restoreReplayRunRule();
     ui.setReplayBadge(false);
   }
-  // During editing the in-memory working copy is the authority, including a
-  // live handle drag that has not autosaved yet.
+  const changedLevelId = loadedLevelId !== next.id;
+  const keepPlaying = editor.inspectingPlaytest && !retarget;
+  if (keepPlaying && !changedLevelId) {
+    candidate.inheritPlaytestProgress(level);
+    const pointer = playPointers.get(level);
+    if (pointer) playPointers.set(candidate, pointer);
+  }
   current = next;
-  level.dispose();
+  level.dispose(candidate);
   puffs.clear();
   swirls.clear();
   fieldSwirls.clear();
   level = candidate;
   puffs.attach(scene);
-  const changedLevelId = loadedLevelId !== current.id;
   loadedLevelId = current.id;
-  try { localStorage.setItem("solProtoLevelId", current.id); }
-  catch { /* accepted session-only edits remain playable when storage is full */ }
+  rememberLevel(current.id);
   if (changedLevelId) player.enterLevel(current.id);
   player.hubMode = level.isCampaignMap;
-  player.competitionMode = isCompetitionLevel(current.id) && !editor.active;
+  if (!keepPlaying) player.competitionMode = isCompetitionLevel(current.id) && !editor.active;
   worldMapController?.deactivate();
   worldMapUI?.hide();
-  player.respawn(level, true);
+  if (!keepPlaying) player.respawn(level, true);
   gameFlow?.setWarpRoom(player.hubMode);
   if (level.isCampaignMap && worldMapController && worldMapUI) {
     worldMapController.activate(level, campaign.recommendedMapLevelKey());
     worldMapUI.show(worldMapController.selectedKey);
   }
-  adoptCommittedCampaignProgress(current.id);
-  applyRunModes();
+  if (!keepPlaying) {
+    adoptCommittedCampaignProgress(current.id);
+    applyRunModes();
+  }
   applyTheme();
   applyShadowFlags();
   ui.setLevel(
@@ -3397,7 +3422,7 @@ function rebuildLevel(): void {
     input.inventoryHeld,
   );
   ui.setHUD(currentHudState(), 0);
-  recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
+  if (!keepPlaying) recorder.start(current.id, endlessDeathsOn, level.setPieces.visited);
   (window as unknown as Record<string, unknown>).__game &&
     ((
       (window as unknown as Record<string, unknown>).__game as Record<
@@ -3406,13 +3431,25 @@ function rebuildLevel(): void {
       >
     ).level = level);
   editor.onLevelRebuilt();
+  if (editor.inspectingPlaytest && !current.data) restoreEditorProxyBaseline();
   // A duplicate/import may retarget the editor from a Cup to an ordinary
   // course. Committed rebuilds reset the rider too, so TEST needs a fresh Cup
   // event; the untouched/no-op path above preserves the exact original run.
-  syncCompetitionLevel(editor.active);
+  if (!keepPlaying) syncCompetitionLevel(editor.active);
 }
 function closeEditorToPlay(): boolean {
   if (!editor.active) return false;
+  if (editor.inspectingPlaytest) {
+    if (!editor.finishEdits()) return false;
+    editor.exit();
+    if (editorPreviewLevel) {
+      editorPreviewLevel.dispose(level);
+      editorPreviewLevel = null;
+      level.pickRoot.visible = true;
+    }
+    editorSavedAcc = editorSavedMessage = null;
+    return true;
+  }
   const noOp = !editor.changedThisSession;
   editor.exit();
   rebuildLevel();
@@ -3431,7 +3468,7 @@ const editedPlaytests = new WeakSet<Level>();
 // the editor or touching camera gestures. Screen units are client CSS pixels.
 const playPointers = new WeakMap<Level, PointerSample>();
 function trackPlayPointer(event: PointerEvent): void {
-  if (event.pointerType === "touch" || editor.active) return;
+  if (event.pointerType === "touch") return;
   const x = event.clientX, y = event.clientY, overCanvas = event.target === renderer.domElement;
   playPointers.set(level, { x, y, overCanvas, canvas: overCanvas ? { x, y } : playPointers.get(level)?.canvas });
 }
@@ -3442,29 +3479,23 @@ renderer.domElement.addEventListener("pointerleave", () => {
   if (pointer) pointer.overCanvas = false;
 });
 const editorHooks: ConstructorParameters<typeof Editor>[4] = {
-    canInspectCourse: () => inspectorCourse() && !!current.data,
+    playLevel: () => level,
     canInspect: () => canInspectInPlay(),
     playPointer: () => playPointers.get(level),
     playtestChanged: added => {
       editedPlaytests.add(level);
       if (added) applyShadowFlags(added);
     },
-    inspectInPlay: index => showInspector(index),
     preflight: prepared => preflightEditorWorking(prepared),
     rebuild: (committed = false) =>
       committed ? rebuildLevel() : rebuildEditorPreview(),
     resetPreview: () => restoreEditorProxyBaseline(),
     // The editor renamed / duplicated / deleted a level: the menu is stale.
     levelsChanged: (goTo?: string) => {
-      if (editor.inspectingPlaytest) {
-        current = findLevel(current.id) ?? current;
-        return;
-      }
-      if (goTo && goTo !== current.id) {
-        if (editor.targetId === goTo) {
+      if (goTo && (goTo !== current.id || editor.inspectingPlaytest)) {
+        if (editor.targetId === goTo && goTo !== current.id) {
           current = findLevel(goTo) ?? current;
-          try { localStorage.setItem("solProtoLevelId", current.id); }
-          catch { /* retargeting an exportable session copy cannot depend on storage */ }
+          rememberLevel(current.id);
           ui.setLevel(
             current.id,
             level.hudMode,
@@ -3472,8 +3503,12 @@ const editorHooks: ConstructorParameters<typeof Editor>[4] = {
             input.inventoryHeld,
           );
           ui.setHUD(currentHudState(), 0);
-          rebuildEditorPreview();
+          if (editor.inspectingPlaytest) {
+            rebuildLevel(true);
+            loadedEditor?.retargetPlaytest();
+          } else rebuildEditorPreview();
         } else {
+          // Delete or restore original, including a restore to the same id.
           if (switchLevel(goTo)) editorExitAlreadyBuilt = true;
         }
       } else {
@@ -3486,6 +3521,7 @@ const editorHooks: ConstructorParameters<typeof Editor>[4] = {
       let noOp = false;
       if (editorExitAlreadyBuilt) editorExitAlreadyBuilt = false;
       else noOp = closeEditorToPlay();
+      if (editor.active) return;
       if (!noOp && paused)
         ui.showDebugMessage("editor", "PAUSED", "Options / P to resume", 0);
       else if (!noOp)
@@ -3500,6 +3536,12 @@ const editorHooks: ConstructorParameters<typeof Editor>[4] = {
     setView: (editing, changed) => setEditorView(editing, changed),
 };
 let loadedEditor: Editor | null = null;
+// Capture the world submission before additional flame, cloud or overlay
+// passes reuse Three's render list. Reflections use a different camera.
+scene.onAfterRender = (activeRenderer, _scene, shot) => {
+  if (loadedEditor?.inspectingPlaytest && shot === camera && shot.layers.isEnabled(0))
+    loadedEditor.playtestFrame(activeRenderer);
+};
 let editorLoading: Promise<Editor> | null = null;
 function loadEditor(): Promise<Editor> {
   return editorLoading ??= import("./editor").then(
@@ -3510,8 +3552,8 @@ function loadEditor(): Promise<Editor> {
 const editor = {
   get active(): boolean { return loadedEditor?.active ?? false; },
   get inspectingPlaytest(): boolean { return loadedEditor?.inspectingPlaytest ?? false; },
-  closeInspector(): boolean {
-    const closed = loadedEditor?.closeInspector() ?? true;
+  finishEdits(): boolean {
+    const closed = loadedEditor?.finishEdits() ?? true;
     // A failed save must leave the validation message and undo within reach,
     // even if the last edit was made through the API with the tools hidden.
     if (!closed && !gameFlow.developerChromeVisible) gameFlow.showDeveloperTools();
@@ -3527,15 +3569,14 @@ const editor = {
   openToolSection(section: string): void { loadedEditor?.openToolSection(section); },
   update(): void { loadedEditor?.update(); },
 };
-/** A playtest uses the same Editor and the same property controls. No camera
- * ownership, preview level, paused frame or controller-input interception. */
+/** Keep scripted presentation, maps and the tutorial outside live editing. */
 function inspectorCourse(): boolean {
   return !level.isBossLevel && !level.boss && !level.gentle && current.id !== FIRST_LEVEL_ID &&
     !stormCutscene && !stormCutsceneOpening && !level.isCampaignMap && current.id !== "warproom";
 }
 
 function canInspectInPlay(): boolean {
-  return !editor.active && !paused && !gameFlow.blocksGameplay && !replayer.active &&
+  return (!editor.active || !!editor.inspectingPlaytest) && !paused && !gameFlow.blocksGameplay && !replayer.active &&
     !characterLab && !animationStudio && inspectorCourse() && !bonusSession && !bonusDeparture && !bonusArrival &&
     player.state !== "dead" && player.state !== "gameover" && player.state !== "finished";
 }
@@ -3545,11 +3586,12 @@ async function inspector(reveal = false): Promise<Editor> {
   const started = level;
   const instance = await loadEditor();
   if (level !== started || !inspectorCourse()) throw new Error("The course changed while opening the inspector");
-  if (instance.active) return instance;
   if (!canInspectInPlay()) throw new Error("Resume a playable course before editing");
-  if (instance.playtestLevel && instance.playtestLevel !== level && !instance.closeInspector())
-    throw new Error("The previous inspection has unsaved changes");
-  instance.inspectInPlay(current, player);
+  if (!instance.active) {
+    if (isArchivedLevel(current.id) || current.id === "gouraud-vortex") throw new Error("Choose a playable, editable course");
+    openEditor(current.id, undefined, null, true);
+  }
+  if (instance.playtestLevel !== level) throw new Error("The active course changed");
   // An API call can run with the HUD hidden. Only an explicit request for
   // controls should put menus back over a controller player's view.
   if (reveal) {
@@ -3557,12 +3599,13 @@ async function inspector(reveal = false): Promise<Editor> {
     if (!gameFlow.developerChromeVisible) gameFlow.showDeveloperTools();
   }
   instance.updateInspector(gameFlow.developerChromeVisible);
+  if (reveal) instance.openToolSection("selection");
   return instance;
 }
 
 function showInspector(index?: number): void {
   void inspector(true).then(instance => {
-    if (!instance.active) instance.selectTarget(index, true);
+    instance.selectTarget(index, true);
   }).catch(error => {
     if (loadedEditor?.inspectingPlaytest) loadedEditor.showMessage("Pick another piece", error.message);
     else ui.showDebugMessage("editor", "INSPECTOR", error.message, 2200);
@@ -3577,6 +3620,27 @@ async function editingCourse(expectedLevel?: string): Promise<Editor> {
   return instance;
 }
 const editorApi = {
+  help() {
+    return {
+      version: 2,
+      guidance: "Skydive, use the editor API first. Run const editor = window.__game.editorApi and const state = await editor.context(). Keep the current camera unless asked to switch.",
+      targets: "Check state.course and state.level. Use state.pointer.index for a mouse hit, state.index for the selection, state.here for support or state.ahead. Confirm an ambiguous target with await editor.inspect(index, true).",
+      placement: "Use type 'crate', 'platform', 'wall' or 'ramp' with at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
+      fields: "Use keys from state.fields with absolute or relative values. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
+      methods: [
+        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)",
+        "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
+        "preview({type: 'crate', at: 'pointer'}, level)", "create(spec, level) or create(undefined, level) to place the preview",
+        "cancelPreview()", "undo()", "redo()", "save()", "view('player' | '3d' | 'x' | 'y' | 'z')", "close()",
+      ],
+      verify: "Await each call. After a frame check (await editor.context()).renderState, then check (await editor.save()).saved before reloading.",
+    };
+  },
+  async view(view: EditorView) {
+    const instance = await inspector(true);
+    instance.setCamera(view);
+    return instance.inspectSelection();
+  },
   async context() {
     const instance = await inspector();
     return { ...instance.inspectSelection(), nearby: instance.nearby() };
@@ -3593,10 +3657,18 @@ const editorApi = {
     const instance = await inspector();
     return { level: instance.targetId, pieces: instance.nearby(limit, search) };
   },
-  async edit(values: EditorValues, target: EditorTarget = "selected", expectedLevel?: string) {
+  async edit(values: EditorValues, target: EditorTarget | number[] = "selected", expectedLevel?: string) {
     const instance = await editingCourse(expectedLevel);
-    instance.selectTarget(target);
-    instance.editSelection(values);
+    const hasKind = values && Object.prototype.hasOwnProperty.call(values, "kind");
+    if (Array.isArray(target) || hasKind) {
+      if (!hasKind || Object.keys(values).length !== 1)
+        throw new Error("Use {kind} alone to change one or more crates");
+      if (!Array.isArray(target)) instance.selectTarget(target);
+      instance.editCrates(Array.isArray(target) ? target : instance.inspectSelection().selection, values.kind);
+    } else {
+      instance.selectTarget(target);
+      instance.editSelection(values);
+    }
     return instance.inspectSelection();
   },
   async preview(spec: Placement, expectedLevel?: string) {
@@ -3629,10 +3701,10 @@ const editorApi = {
     if (!instance.saveInspection()) throw new Error("Save rejected, changes remain available in the inspector");
     return instance.inspectSelection();
   },
-  close() { return editor.closeInspector(); },
+  close() { return !editor.inspectingPlaytest || closeEditorToPlay(); },
 };
 ui.onInspectInPlay = showInspector;
-ui.canInspectInPlay = () => canInspectInPlay() && !!current.data;
+ui.canInspectInPlay = () => canInspectInPlay() && !isArchivedLevel(current.id) && current.id !== "gouraud-vortex";
 
 /** Run an editor action once the editor has loaded (at once after the first time). */
 function whenEditorLoaded(action: () => void): void {
@@ -3976,23 +4048,31 @@ function openEditor(
   initialData?: CustomLevelData,
   preservedMessage: ReturnType<UI["captureMessage"]> =
     paused ? ui.captureMessage() : null,
+  follow = false,
 ): void {
-  if (!loadedEditor) { whenEditorLoaded(() => openEditor(target, initialData, preservedMessage)); return; }
-  if (editor.active || !editor.closeInspector()) return;
+  if (!loadedEditor) { whenEditorLoaded(() => openEditor(target, initialData, preservedMessage, follow)); return; }
+  if (editor.active) return;
   const entry = findLevel(target);
   if (!entry) return;
   if (!entry.data && !initialData) {
-    editLevel(entry.id, preservedMessage);
+    editLevel(entry.id, preservedMessage, follow);
     return;
   }
   // A cross-level pencil click intentionally loads that target, but it must
   // not replace a persistent PAUSED banner with the transient level-name
   // toast that switchLevel emits.
   if (current.id !== entry.id && !switchLevel(entry.id)) return;
+  const live = inspectorCourse() && !isArchivedLevel(entry.id) && !replayer.active && !bonusSession &&
+      !bonusDeparture && !bonusArrival && !characterLab && !animationStudio;
+  if (live && !follow && !gameFlow.developerChromeVisible) gameFlow.showDeveloperTools();
+  if (live && entry.data) {
+    loadedEditor.enter(entry, initialData ?? entry.data, player, follow);
+    return;
+  }
   editorSavedAcc = acc;
   editorSavedMessage = preservedMessage ?? ui.captureMessage();
-  // The editor owns the frame and freezes the simulation. Do not respawn,
-  // cancel pause/replay, or otherwise disturb a no-op session.
+  // Hand-built levels need a tagged capture for picking until their first
+  // edit forks the design. The player stays in the native world meanwhile.
   ui.hideMessage();
   const workingData = initialData ?? entry.data!;
   setEditorBuild(true);
@@ -4013,7 +4093,8 @@ function openEditor(
   // sees them, while editorGhost guides (zones, camnodes, invisible walls)
   // remain visible over the untouched original world.
   maskInitialEditorProxy(editorPreviewLevel);
-  loadedEditor.enter(entry, workingData);
+  if (live) setEditorBuild(false);
+  loadedEditor.enter(entry, workingData, live ? player : undefined, follow);
 }
 // MENU / TUNER while the editor owns the screen: the play panels are hidden
 // under the tools, so a tab tap first CLOSES the editor (edits are already
@@ -4029,13 +4110,12 @@ ui.onSideTab = () => {
       1600,
     );
 };
-// EDIT THIS LEVEL — opening is transactional. Data-owned levels and captured
-// hand-built levels both use a hidden pick proxy; the live world is untouched
-// until an actual edit commits.
+// Only the older hand-built levels require a capture.
 function editLevel(
   id: string,
   preservedMessage: ReturnType<UI["captureMessage"]> =
     paused ? ui.captureMessage() : null,
+  follow = false,
 ): void {
   const entry = findLevel(id);
   if (!entry) return;
@@ -4049,7 +4129,7 @@ function editLevel(
   // hand-built Level spawning global VFX behind the editor.
   const data = level.captureData();
   data.name = entry.name; // in place — not "(copy)"
-  openEditor(entry.id, data, preservedMessage);
+  openEditor(entry.id, data, preservedMessage, follow);
   ui.showDebugMessage("editor",
     `EDITING ${entry.name.toUpperCase()}`,
     "original stays untouched · first change creates an editable copy",
@@ -4122,8 +4202,14 @@ if (!linkedTool && localStorage.getItem("solProtoEditorOpen") === "1") {
   const t = localStorage.getItem("solProtoEditorTarget") ?? "";
   // a stale target (older build, deleted level) must not reopen on the wrong
   // level — the editor autosaves, so that would overwrite it
-  if (findLevel(t)) setTimeout(() => openEditor(t), 0);
-  else {
+  if ((!playtestParams.has("level") || !playtestRequested || playtestParams.get("level") === t) && findLevel(t)) {
+    setTimeout(() => {
+      // The tools were visible on reload, possibly via R3 or a link that
+      // left the normal debug preference hidden. Restore them for this tab.
+      gameFlow.showDeveloperTools();
+      openEditor(t, undefined, undefined, localStorage.getItem("solProtoEditorPlayerView") === "1");
+    }, 0);
+  } else {
     localStorage.removeItem("solProtoEditorOpen");
     localStorage.removeItem("solProtoEditorTarget");
   }
@@ -4401,7 +4487,7 @@ window.addEventListener("keydown", (e) => {
     current.id !== "warproom" &&
     !level.isCampaignMap &&
     gameFlow.developerChromeVisible &&
-    !editor.active &&
+    (!editor.active || !!editor.inspectingPlaytest) &&
     (e.code === "KeyK" || e.code === "KeyL")
   ) {
     // Visible-debug warp works in normal gameplay as well as playtest URLs.
@@ -5330,7 +5416,10 @@ function advanceFrame(nowMs: number): void {
   }
   gameFlow.update(nowMs);
   if (input.liveEditPressed && (playtestRequested || gameFlow.developerChromeVisible) && canInspectInPlay()) showInspector();
-  if (loadedEditor?.inspectingPlaytest) loadedEditor.updateInspector(canInspectInPlay() && gameFlow.developerChromeVisible);
+  if (loadedEditor?.inspectingPlaytest) {
+    loadedEditor.updateInspector(!gameFlow.blocksGameplay && gameFlow.developerChromeVisible);
+    loadedEditor.update();
+  }
   if (!level.boss || editor.active) bossUI.render(level.boss, true, 0);
   // (a take plays back without him: it already holds whatever he pressed)
   coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
@@ -5359,9 +5448,9 @@ function advanceFrame(nowMs: number): void {
   )
     sfx.unlock();
 
-  // EDITOR MODE owns the frame outright (it supersedes pause — the sim is
-  // frozen anyway, and the orbit camera + panel must keep responding).
-  if (editor.active) {
+  // Only isolated authoring sessions own the frame. Every live editor
+  // view uses the game's regular input edges and fixed simulation steps.
+  if (editor.active && !editor.inspectingPlaytest) {
     editor.update();
     level.updateCityVisibility(camera.position);
     input.consumeEdges(true);
@@ -5639,9 +5728,13 @@ function advanceFrame(nowMs: number): void {
     // are sized against the target the world is drawn into, not the CRT output that scales it up.
     level.boss?.setViewport(fixedResolutionActive() ? renderQualitySizes.inputHeight : renderer.domElement.height);
     level.boss?.present(renderAlpha);
-    if (!level.boulder?.course?.cameraRun && (player.holdingBossDeath || player.waterDeathSurface !== null ||
-      (player.state !== "dead" && player.state !== "gameover"))) updateCamera(dt);
-    else bossCamera.hold(camera, level.boss, dt, player.lensNearLimit);
+    const advanceCamera = () => {
+      if (!level.boulder?.course?.cameraRun && (player.holdingBossDeath || player.waterDeathSurface !== null ||
+        (player.state !== "dead" && player.state !== "gameover"))) updateCamera(dt);
+      else bossCamera.hold(camera, level.boss, dt, player.lensNearLimit);
+    };
+    if (loadedEditor?.inspectingPlaytest) loadedEditor.advancePlayerCamera(advanceCamera);
+    else advanceCamera();
     launchReview?.afterCamera?.();
     if(crackedDisplay.frame(camera))ui.deathFade(true,0);
     // A flicked body on the lens goes with the shot as it is drawn, knock and all (its steps placed it a frame earlier).

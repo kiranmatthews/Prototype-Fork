@@ -1,21 +1,25 @@
 # Level-editor round-trip contract
 
-The pencil opens the full level editor. [Inspect during play](EDITOR_PLAYTEST.md)
-uses the same selection fields while the simulation continues. The rules below
-cover the full editor.
+The pencil and [Player camera](EDITOR_PLAYTEST.md) open the same editor.
+On ordinary courses the simulation, controller and gameplay camera advance in
+every view, including while an editor field has focus. The orbit and axis
+views keep their own camera pose and use a temporary clear lens. Switching
+the camera preserves the working copy, selection and undo history.
 
-Opening the level editor is transactional. Until source data actually changes:
+Opening, inspecting, changing views, exporting and closing without edits
+leave the live `Level` in place and the saved source untouched. The editor
+uses native raycast targets where possible. Legacy captures and complex
+gesture previews may need a disposable proxy. Only borrowed, initially
+hidden editor guides are toggled. Real crate art, checkpoints and instance
+batches can carry a picking exclusion flag and must retain their visibility.
+Isolated authoring sessions outside live play retain the older frozen
+simulation and restore the original timer, lens, fog and message on exit.
 
-- the live `Level` object remains in the scene;
-- player, world, pause, replay, split-screen, run-mode, and camera state remain
-  frozen in place;
-- the original fog object, fallback sky texture, global random stream, fixed-step
-  remainder, transient message, and viewport-correct play lens are restored;
-- a separate unbatched build supplies raycast targets and editor-only guides;
-- selection, property rendering, resize mode, camera orbit, export, and closing
-  do not autosave or normalize the stored level;
-- closing disposes the proxy and resumes the original object without rebuilding
-  or respawning it.
+Fast changes update authored data, collision and presentation together.
+Save, TEST and switching courses validate the draft and write the browser
+library. A rejected save keeps the draft and its history available. Undo
+and redo can cross between in-place changes and whole-level transactions.
+Closing a live editor never restarts the run just to show the edited world.
 
 Data-backed levels promote their working copy only on a real commit. Hand-built
 legacy courses contain bespoke systems that cannot be represented completely by

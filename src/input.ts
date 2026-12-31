@@ -120,6 +120,11 @@ export class Input {
       // drive the game — 'p' in an input used to pause, 'r' restarted…
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+      // Editing shortcuts belong to the dock. Gamepad polling and button
+      // edges are independent of DOM focus and continue in every view.
+      if (window.document?.body.classList.contains('ed-tools') &&
+          (e.metaKey || e.ctrlKey || e.code.startsWith('Arrow') || e.code === 'Escape' ||
+            (e.code === 'Space' && document.body.classList.contains('ed-active')))) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }

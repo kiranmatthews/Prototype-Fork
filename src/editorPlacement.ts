@@ -137,7 +137,7 @@ export class PlacementControls {
 
   updateStatus(applied: boolean, render: string, storage: string): void {
     const placing = !!this.panel.dataset.placing;
-    const draw = applied && !placing ? render[0].toUpperCase() + render.slice(1) : "";
+    const draw = !applied || placing ? "" : render === "none" ? "Draw unknown" : render[0].toUpperCase() + render.slice(1);
     const text = placing ? "Preview · Not placed" : [applied && "Applied", draw, storage].filter(Boolean).join(" · ");
     if (this.state.textContent === text) return;
     this.state.textContent = text;

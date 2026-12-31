@@ -23,7 +23,7 @@ const hooksDeclaration = ast.statements.flatMap(node => ts.isVariableStatement(n
 assert.ok(hooksDeclaration && ts.isObjectLiteralExpression(hooksDeclaration.initializer));
 const editorHooks = hooksDeclaration.initializer;
 const code = ts.transpileModule([...["rebuildLevel", "closeEditorToPlay", "syncCompetitionLevel", "setEditorView", "updateSceneryForCurrentView",
-  "inspectorCourse", "canInspectInPlay"].map(fn),
+  "rememberLevel", "inspectorCourse", "canInspectInPlay"].map(fn),
   `globalThis.editorHooks = ${editorHooks.getText(ast)};`].join("\n"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
@@ -45,7 +45,7 @@ try {
     const level = new api.Level(scene, original), events = [];
     const mark = name => (...args) => events.push([name, ...args]);
     const context = {
-      THREE, scene, level, current: target, loadedLevelId: from,
+      THREE, scene, level, current: target, loadedLevelId: from, playPointers: new WeakMap(),
       camera: new THREE.PerspectiveCamera(60, 1, 0.1, 12000),
       roadLight: null, themedForEditor: false, editorViewActive: true, editorPlayFog: new THREE.Fog(0x777777, 50, 180), syncSkyBackdropVisibility() {},
       localStorage, findLevel: id => id === target.id ? target : original,
@@ -120,6 +120,26 @@ try {
   assert.ok(retargetQuota.events.some(event => event[0] === "editor.preview"));
   assert.ok(retargetQuota.events.some(event => event[0] === "ui.refresh")); checks++;
 
+  const live = environment("editor-live");
+  live.editor.inspectingPlaytest = true;
+  live.editor.finishEdits = () => true;
+  live.player.pos.set(1, 3, -11);
+  const activeLevel = live.level;
+  live.playPointers.set(activeLevel, { x: 50, y: 80 });
+  live.rebuildLevel();
+  assert.notEqual(live.level, activeLevel);
+  assert.deepEqual(live.playPointers.get(live.level), { x: 50, y: 80 });
+  assert.deepEqual(live.player.pos.toArray(), [1, 3, -11]);
+  assert.equal(live.events.some(event => event[0] === "player.respawn" || event[0] === "record.start"), false);
+  const rebuilt = live.level;
+  live.editor.finishEdits = () => false;
+  assert.equal(live.closeEditorToPlay(), false);
+  assert.ok(live.editor.active, "A rejected save must keep the draft open");
+  live.editor.finishEdits = () => true;
+  assert.ok(live.closeEditorToPlay());
+  assert.equal(live.level, rebuilt);
+  assert.deepEqual(live.player.pos.toArray(), [1, 3, -11]); checks++;
+
   const scenery = environment("editor-scenery"), streamedViews = [], proxyViews = [];
   scenery.level.updateSceneryView = (...args) => streamedViews.push(args);
   scenery.editorPreviewLevel = { updateSceneryView: (...args) => proxyViews.push(args) };
@@ -154,6 +174,8 @@ try {
   };
   runInNewContext(code, play);
   assert.equal(play.editorHooks.canInspect(), true, "airborne edits must remain available");
+  play.editor = { active: true, inspectingPlaytest: true };
+  assert.equal(play.editorHooks.canInspect(), true, "an open live editor must still allow API calls");
   for (const override of [{level:{isBossLevel:true}}, {level:{boss:{}}}, {level:{gentle:true}}, {current:{id:"shore-thing"}},
     {stormCutscene:{}}, {stormCutsceneOpening:true}, {gameFlow:{blocksGameplay:true}}, {paused:true}, {replayer:{active:true}},
     {level:{isCampaignMap:true}}, {editor:{active:true}}, {player:{state:"dead"}}, {player:{state:"finished"}}]) {

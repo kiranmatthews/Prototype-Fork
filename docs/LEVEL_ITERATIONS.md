@@ -23330,3 +23330,47 @@ checkpoint respawn, finishing, reload and a file export imported as a new
 course. The raised crate kept its collision bounds and rendered in the copy.
 Both runs finished with clean browser consoles. The build, size check and
 focused tests passed locally. No physical controller was attached.
+
+## 2026-12-31 — Keep the player live in the level editor
+
+**Prompt to playable took about 17 minutes.** Work started at 03:44 UTC.
+The shared editor was playable at 04:01. By 04:05 a simulated gamepad jump
+worked while editing in the orbit view. This work stays local at the
+owner's request.
+
+Kept the existing palette, layers, selection, project and work cameras.
+The **Player camera** button switches only the view. The game still polls
+the controller while an editor field has focus. The page, editor and
+repository direct Skydive to the [editor API](EDITOR_PLAYTEST.md). Selection
+and pointer hits include the course ID so the same component number in a
+different course can be distinguished. Crate types can change together in
+one undo step. Save, render and application status are independent.
+
+The Pages sources checked from `3f2fb08c6` through `10bdc46ad` had
+the older editor. Running it locally reproduced the hidden upper cache and
+the selection rejection. The five #41–45 crates and #3 Upper reward
+gallery matched **Bonus: Canopy Cache** in this checkout. The converted
+crates retained their colliders but the editor hid their real art with
+its guides. The fix keeps the shells, physics flags and checkpoint rows
+in sync and checks the world draw before subsequent effects passes.
+
+At native resolution in Chromium, both TNT crates and the nitro in Wall
+Plant Lab drew immediately after TEST, on respawn and after reload. The
+five converted crates drew in Canopy Cache and in a separate test of the
+first supplies in Nightmare Grove (`jungle-minefield`). A user course also
+exposed a checkpoint reappearing under the rider on Duplicate. Matching
+unchanged checkpoints and remapping their crate rows fixed the movement
+and kept the correct respawn point during mixed edit history. Controller
+checks used simulated standard gamepad input.
+
+The production browser test also exercised file export and reimport, a
+refused browser write and a successful retry. Reloading with the controls
+visible in Player camera exposed a separate visibility problem when the
+default debug preference was hidden. The editor now restores those tools
+for the tab without changing the default.
+
+On the packaged build, the gameplay camera drew all five converted crates
+on entry, on the gallery and after reload. The older source drew none of
+the five on entry despite the saved types and collision boxes. The same
+edit also passed on five supplies crates with this editor applied locally
+to the expanded Nightmare Grove from `6e45352ed`.

@@ -7022,6 +7022,64 @@ export class Level {
     return this.crateSeat(...p, true, false, skip).base;
   }
 
+  /** A structural edit can add or remove components before a checkpoint
+   * or a crate. Match unchanged homes, never borrow old scene objects or
+   * apply an old array index to a different box. */
+  inheritPlaytestProgress(previous: Level): void {
+    if (!this.builtFromData || !previous.builtFromData) return;
+    const key = (c: Crate) => [c.homeX, c.homeY, c.homeZ, c.art?.kind,
+      !!c.wasOutline, !!c.strapped, !!c.concealed, !!c.cargo].join("/");
+    const homes = new Map<string, number[]>();
+    previous.crates.forEach((c, i) => {
+      const id = key(c);
+      const indices = homes.get(id);
+      if (indices) indices.push(i);
+      else homes.set(id, [i]);
+    });
+    const rows = this.crates.map(c => {
+      const i = homes.get(key(c))?.shift() ?? -1;
+      const old = previous.crates[i];
+      if (old && !c.cargo && !c.chute) {
+        c.alive = old.alive;
+        if (!c.alive) c.mesh.visible = false;
+        c.hitsRemaining = old.hitsRemaining;
+        c.bangUsed = old.bangUsed;
+        c.fuse = old.fuse;
+        this.setCratePending(c, !!old.pending);
+      }
+      return i;
+    });
+    this.crateRailsDirty = this.cartonStacksDirty = true;
+    const bank = (old: CheckpointSnapshot): CheckpointSnapshot => ({
+      spawnPos: old.spawnPos.clone(), boards: old.boards,
+      savedAlive: rows.map(i => old.savedAlive[i] ?? true),
+      savedPending: rows.map((i, j) => old.savedPending[i] ?? !!this.crates[j].pending),
+      savedBangUsed: rows.map(i => old.savedBangUsed[i] ?? false),
+      savedHitsRemaining: rows.map((i, j) => old.savedHitsRemaining[i] ?? this.crates[j].hitsRemaining),
+      savedFuse: old.savedFuse && rows.map(i => old.savedFuse![i]),
+      savedSpinBridges: old.savedSpinBridges.slice(),
+      savedSetPieces: old.savedSetPieces?.slice(), savedCharges: old.savedCharges?.slice(),
+      savedKiteDistance: old.savedKiteDistance, savedCratesBroken: old.savedCratesBroken,
+      savedFruit: old.savedFruit, savedPoints: old.savedPoints,
+    });
+    for (const cp of this.checkpoints) {
+      const old = previous.checkpoints.find(p => p.active && p.spawnPos.equals(cp.spawnPos));
+      if (!old) continue;
+      Object.assign(cp, bank(old));
+      cp.active = true;
+      cp.mesh.visible = false;
+      if (old === previous.activeCheckpoint) this.activeCheckpoint = cp;
+    }
+    // A cleared bonus can bank a return point without a checkpoint mesh.
+    if (previous.activeCheckpoint && !("mesh" in previous.activeCheckpoint))
+      this.activeCheckpoint = bank(previous.activeCheckpoint);
+    if (previous.bonusRoundCompleted) this.setBonusPlatformLocked(true);
+    if (this.activeCheckpoint) {
+      this.currentSpawn.copy(previous.currentSpawn);
+      this.skippedBackTo = previous.skippedBackTo;
+    }
+  }
+
   playtestDraw(mesh: THREE.Mesh, crate?: Crate): THREE.Mesh | undefined {
     if (!mesh.visible) return;
     if (crate) {
@@ -7030,6 +7088,38 @@ export class Level {
       return shell.visible ? shell : this.crateShellBatch?.drawFor(shell);
     }
     return this.plainBlockBatch?.drawFor(mesh) ?? mesh;
+  }
+
+  /** Change an independent box without moving its stack, replacing the
+   * player's support or invalidating the indices in a banked checkpoint. */
+  changePlaytestCrate(crate: Crate, kind: CustomComponent["kind"]): void {
+    const mesh = crate.mesh;
+    const component = this.builtFromData!.components[mesh.userData.editorIdx];
+    const wasNitro = crate.nitro;
+    const { art, mat, flags } = this.crateBody(kind, false);
+    if (crate.art) {
+      crate.art.contents?.dispose();
+      crate.art.fuseFX?.sparks.dispose();
+      this.releasePlaytestMesh(crate.art.root);
+    }
+    for (const old of new Set(Array.isArray(mesh.material) ? mesh.material : [mesh.material])) old.dispose();
+    mesh.material = mat;
+    if (art) {
+      art.seed = Math.abs(mesh.position.x * .37 + mesh.position.z * .19) % 2.7;
+      mesh.add(art.root);
+    }
+    Object.assign(crate, flags, { art, fuse: undefined, hitPulse: undefined });
+    if (kind === undefined) delete component.kind;
+    else component.kind = kind;
+    this.syncCrateArt(crate);
+    mesh.updateWorldMatrix(true, true);
+    this.crateRailsDirty = this.cartonStacksDirty = true;
+    this.editCheckpointRow(this.crates.indexOf(crate), crate);
+    if (crate.nitro && !wasNitro) {
+      const count = this.crates.length;
+      this.placeSystemicEndNitroBang();
+      if (this.crates.length > count) this.initPlaytestCrate(count);
+    } else if (wasNitro && !crate.nitro) this.removeUnusedNitroSwitch();
   }
 
   /** Moving an intact crate keeps its identity (including a running fuse),
@@ -7058,8 +7148,12 @@ export class Level {
     mesh.updateWorldMatrix(true, true);
     this.settleLiveCrates = -1;
     this.crateRailsDirty = this.cartonStacksDirty = true;
-    this.crateShellBatch?.sync();
     return new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z);
+  }
+
+  /** Flush instance transforms and detached shells once per transaction. */
+  syncPlaytestCrates(): void {
+    this.crateShellBatch?.sync();
   }
 
   /** Rows in a banked checkpoint refer to crate-array positions. Update
@@ -7087,7 +7181,7 @@ export class Level {
     const data = this.builtFromData;
     if (!data || data.downhill || index !== data.components.length || index >= MAX_COMPONENTS ||
         !["platform", "wall", "ramp", "crate"].includes(piece.t) || !this.validPlaytestTransform(piece))
-      throw new Error("This placement needs the full editor");
+      throw new Error("Placement exceeds the live course limits or the course changed");
     const count = this.crates.length;
     if (piece.t === "crate" && (count >= MAX_CRATES || (count + 1) * this.checkpoints.length > MAX_CHECKPOINT_CRATE_STATES))
       throw new Error("Crate limit reached");
@@ -7098,16 +7192,12 @@ export class Level {
     const mesh = this.root.children[first] as THREE.Mesh;
     if (!mesh?.isMesh || mesh.userData.editorIdx !== index) {
       data.components.pop();
-      throw new Error("This placement needs the full editor");
+      throw new Error("The new piece has no independent mesh");
     }
     mesh.updateWorldMatrix(true, true);
     if (c.t === "crate") {
       if (c.kind === "nitro") this.placeSystemicEndNitroBang();
-      for (let i = count; i < this.crates.length; i++) {
-        const box = this.crates[i];
-        [box.homeX, box.homeY, box.homeZ] = box.mesh.position.toArray();
-        this.editCheckpointRow(i, box);
-      }
+      for (let i = count; i < this.crates.length; i++) this.initPlaytestCrate(i);
       this.crateRailsDirty = true;
     } else {
       this.clearPlayFog();
@@ -7130,10 +7220,7 @@ export class Level {
     const c = data.components.pop()!;
     if (c.t === "crate") {
       this.removePlaytestCrate(this.crates.find(box => box.mesh === mesh)!);
-      if (c.kind === "nitro" && !this.crates.some(box => box.nitro)) {
-        const generated = this.crates.find(box => box.systemicEndNitroBang);
-        if (generated) this.removePlaytestCrate(generated);
-      }
+      if (c.kind === "nitro") this.removeUnusedNitroSwitch();
       return;
     }
     this.removeSurfaceEdges(mesh);
@@ -7149,17 +7236,30 @@ export class Level {
     this.worldSurfaceBinding?.prepare();
   }
 
+  private initPlaytestCrate(index: number): void {
+    const box = this.crates[index];
+    [box.homeX, box.homeY, box.homeZ] = box.mesh.position.toArray();
+    this.editCheckpointRow(index, box);
+  }
+
+  private removeUnusedNitroSwitch(): void {
+    if (this.crates.some(box => box.nitro)) return;
+    const generated = this.crates.find(box => box.systemicEndNitroBang);
+    if (generated) this.removePlaytestCrate(generated);
+  }
+
   private removePlaytestCrate(crate: Crate): void {
     const index = this.crates.indexOf(crate);
     this.editCheckpointRow(index);
     this.crates.splice(index, 1);
     crate.alive = false;
     crate.art?.contents?.dispose();
+    crate.art?.fuseFX?.sparks.dispose();
     this.releasePlaytestMesh(crate.mesh);
     this.crateRailsDirty = this.cartonStacksDirty = true;
   }
 
-  private releasePlaytestMesh(mesh: THREE.Mesh): void {
+  private releasePlaytestMesh(mesh: THREE.Object3D): void {
     mesh.removeFromParent();
     const kept = new Set<THREE.Material>(this.baseMats.values());
     mesh.traverse(o => {
@@ -19781,24 +19881,7 @@ export class Level {
     return { base, groundBase };
   }
 
-  private crate(
-    x: number,
-    deckY: number,
-    z: number,
-    kind?:
-      | "nitro"
-      | "bouncy"
-      | "metalbounce"
-      | "metal"
-      | "tnt"
-      | "life"
-      | "multihit"
-      | "empty"
-      | "bang"
-      | "nitrobang",
-    opts?: { outline?: boolean; groupIds?: number[]; noAuto?: boolean; concealed?: boolean; currentLayout?: boolean; strapped?: boolean; exactY?: boolean },
-  ): void {
-    const concealed = kind === "nitro" && opts?.concealed === true;
+  private crateBody(kind: CustomComponent["kind"], concealed: boolean) {
     const size = CRATE_SIZE;
     // ARROW CRATES get a per-face material list: the arrow reads on the four
     // SIDES and the lid/floor stay blank. An arrow drawn on the top face is
@@ -19860,11 +19943,38 @@ export class Level {
         map: this.plainTexture(),
       });
     }
+    if (art) for (const material of Array.isArray(mat) ? mat : [mat]) material.visible = false;
+    const flags = {
+      empty: kind === "empty",
+      nitro: kind === "nitro",
+      concealed: concealed || undefined,
+      bouncy: kind === "bouncy",
+      metalBounce: kind === "metalbounce",
+      metal: kind === "metal",
+      tnt: kind === "tnt",
+      life: kind === "life",
+      multiHit: kind === "multihit",
+      hitsRemaining: kind === "multihit" ? 5 : undefined,
+      bang: kind === "bang",
+      nitroBang: kind === "nitrobang",
+    };
+    return { art, mat, flags };
+  }
+
+  private crate(
+    x: number,
+    deckY: number,
+    z: number,
+    kind?: CustomComponent["kind"],
+    opts?: { outline?: boolean; groupIds?: number[]; noAuto?: boolean; concealed?: boolean; currentLayout?: boolean; strapped?: boolean; exactY?: boolean },
+  ): void {
+    const concealed = kind === "nitro" && opts?.concealed === true;
+    const size = CRATE_SIZE;
+    const { art, mat, flags } = this.crateBody(kind, concealed);
     const { base, groundBase } = this.crateSeat(x, deckY, z, !!opts?.currentLayout, concealed || !!opts?.exactY);
     // Item boxes hover clear of steep road faces and are collected on contact.
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mat);
     if (art) {
-      for (const material of Array.isArray(mat) ? mat : [mat]) material.visible = false;
       mesh.add(art.root); art.seed = Math.abs(x * .37 + z * .19) % 2.7;
     }
     mesh.position.set(x, base + size / 2, z);
@@ -19886,18 +19996,7 @@ export class Level {
       art,
       box,
       alive: true,
-      empty: kind === "empty",
-      nitro: kind === "nitro",
-      concealed: concealed || undefined,
-      bouncy: kind === "bouncy",
-      metalBounce: kind === "metalbounce",
-      metal: kind === "metal",
-      tnt: kind === "tnt",
-      life: kind === "life",
-      multiHit: kind === "multihit",
-      hitsRemaining: kind === "multihit" ? 5 : undefined,
-      bang: kind === "bang",
-      nitroBang: kind === "nitrobang",
+      ...flags,
       groupIds: opts?.groupIds,
     };
     if (opts?.strapped) {

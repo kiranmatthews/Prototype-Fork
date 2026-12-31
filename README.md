@@ -70,11 +70,12 @@ Character assets use Tripo or Meshy as directed by the brief or available for th
 ## Labs, tuning and configuration
 
 To [edit during a playtest](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=wallplant-lab&tool=editor&section=playtest),
-choose **MENU → Inspect during play**. Click a piece or press **R3** to pick,
-or use **Add object** to place one near the rider or at the mouse pointer.
-The controller and gameplay camera stay live. **M** hides the panel. Skydive
-can read the cursor and edit through the [in-page editor API](docs/EDITOR_PLAYTEST.md)
-with the panel hidden. The full editor retains its separate camera views.
+open the **Level editor** with the pencil. Use **Player camera** beside
+**X**, **Y**, **Z** and **3D** to follow the rider. Press it again to return
+to your work view. The controller stays live in every view. Click a piece,
+press **R3** to pick or use **Add object** to place one near the rider or at
+the pointer. **M** hides the tools. Skydive should always start with the
+[in-page editor API](docs/EDITOR_PLAYTEST.md), even with the tools hidden.
 
 Press **M** to show or hide the debug tabs, including during startup and level
 transitions. Open **MENU** to pick a level. If you select several destinations

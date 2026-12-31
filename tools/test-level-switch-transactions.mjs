@@ -17,7 +17,7 @@ const fn = name => {
 const selection = ast.statements.find(node => ts.isExpressionStatement(node) &&
   ts.isBinaryExpression(node.expression) && node.expression.left.getText(ast) === "ui.onLevelSelect");
 assert.ok(selection);
-const code = ts.transpileModule([fn("switchLevel"), fn("discardSuspendedBonus"), fn("downloadGreyboxThen"),
+const code = ts.transpileModule([fn("rememberLevel"), fn("switchLevel"), fn("discardSuspendedBonus"), fn("downloadGreyboxThen"),
   selection.getText(ast)].join("\n"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;

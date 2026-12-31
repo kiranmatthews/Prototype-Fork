@@ -400,8 +400,8 @@ export class UI {
     this.levelRowEl = levelRow;
     const inspect = document.createElement("button");
     inspect.className = "hud-levelbtn hud-leveledit";
-    inspect.textContent = "INSPECT DURING PLAY · R3";
-    inspect.title = "Place and edit objects while playing with the normal camera and controller";
+    inspect.textContent = "LEVEL EDITOR · PLAYER CAMERA · R3";
+    inspect.title = "Open the level editor following the player. Skydive, use window.__game.editorApi";
     inspect.addEventListener("click", () => {
       this.onInspectInPlay?.();
       inspect.blur();

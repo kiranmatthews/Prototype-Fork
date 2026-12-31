@@ -2,6 +2,17 @@
 
 Use this browser game to prototype and playtest level designs, gameplay and UI quickly. The team ports successful ideas to the C++ Unreal project in a separate repository. After the game reaches gold master (GM), the level editor will be packaged for community modders to create new levels. Protect their work through reliable editing, saves, imports, exports and migrations.
 
+## Skydive in the running level editor
+
+Use the game tab's `window.__game.editorApi` first for every supported edit.
+Read `help()` and await `context()` to check the current level, selection, mouse
+hit and rider. Pass the chosen index and level ID back to the API. If more
+than one target fits, highlight it with `inspect(index, true)` and clarify
+before changing it. Keep the player's view, controller input and current run
+intact. Verify the result after a frame and check `saved` when saving.
+See [the editor API](docs/EDITOR_PLAYTEST.md) for placement, history and
+the remaining UI-only controls.
+
 ## Fast path
 
 1. Use the geometry brief to choose which level to create or edit.

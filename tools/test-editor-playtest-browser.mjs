@@ -56,7 +56,7 @@ const live = async () => {
   assert.ok(await page.evaluate(() => window.sameLevel === __game.getLevel() && window.sameRider === __game.player &&
     __game.camera === window.sameCamera &&
     __game.player.totalDeaths === window.deaths && __game.player.lives === window.initialLives &&
-    !__game.editor.active && !__game.gameFlow.blocksGameplay),
+    (!__game.editor.active || __game.editor.inspectingPlaytest) && !__game.gameFlow.blocksGameplay),
   'Editing must preserve the simulation, rider and live input');
 };
 try {
@@ -65,9 +65,17 @@ try {
   await inspector.waitFor({ state: 'visible' });
   assert.match(await page.locator('.hud-build').textContent(), /Codex\/sol fork/);
   const linked = await api('inspect');
-  assert.equal(linked.mode, 'playtest');
+  assert.equal(linked.mode, 'editor');
+  assert.equal(linked.view, 'player');
+  const help = await api('help');
+  assert.equal(help.version, 2);
+  assert.match(help.guidance, /Skydive.*window\.__game\.editorApi/);
+  for (const method of ['context', 'preview', 'create', 'edit', 'view', 'undo', 'redo', 'save'])
+    assert.ok(help.methods.some(example => example.startsWith(method + '(')));
+  assert.equal(await inspector.getAttribute('data-editor-api'), 'window.__game.editorApi');
+  assert.match(await inspector.locator('.ed-api').textContent(), /Skydive.*editorApi/);
   assert.equal(linked.level, example);
-  await inspector.getByRole('button', { name: 'Close inspector' }).click();
+  await inspector.locator('.ed-test').click();
   assert.equal(await storage(), null);
   console.log('Linked inspector opened directly into a running playtest.');
 
@@ -79,6 +87,7 @@ try {
   }, fixture);
   const baseline = await storage();
   assert.ok(baseline);
+  assert.equal(new URL(page.url()).searchParams.get('level'), level, 'Reload should follow the chosen playtest');
   const row = page.locator('.hud-levelitem[data-level-id="' + level + '"]');
   await ready();
   await ensureMenu(row);
@@ -163,6 +172,7 @@ try {
   await inspector.waitFor({ state: 'hidden' });
   const supported = await api('edit', { y: '+=.6' }, 'here', level);
   assert.equal(await inspector.isVisible(), false, 'Background API edits respect hidden controls');
+  assert.equal(await page.evaluate(() => localStorage.getItem('solProtoEditorOpen')), null);
   assert.equal(supported.index, initial.here);
   assert.ok(await page.evaluate(() => __game.player.grounded && Math.abs(__game.player.pos.y - .6) < .001));
   await press(0);
@@ -191,13 +201,40 @@ try {
   await ensureMenu(row);
   await row.locator('.hud-leveleditbtn').click();
   await page.waitForFunction(() => __game.editor.active);
-  assert.equal((await api('inspect', initial.index)).mode, 'editor');
-  await inspector.getByRole('button', { name: 'Inspect during play' }).click();
-  await page.waitForFunction(() => __game.editor.inspectingPlaytest);
-  assert.equal((await api('inspect')).index, initial.index);
-  await live();
+  const orbit = await api('inspect', initial.index);
+  assert.equal(orbit.mode, 'editor');
+  assert.equal(orbit.view, '3d');
+  const follow = page.getByRole('button', { name: 'Player camera', exact: true });
+  await press(0);
+  await page.waitForFunction(() => __game.player.state === 'air');
+  const moving = await follow.evaluate(async button => {
+    const {editorApi: e, player: p} = __game;
+    const pose = () => p.pos.toArray();
+    const before = pose(), state = p.state;
+    const changed = await e.edit({width: '+=0.5'});
+    button.click();
+    const player = await e.context();
+    const undone = await e.undo();
+    return { before, state, changed, player, undone, after: pose(), active: __game.editor.active };
+  });
+  assert.equal(moving.state, 'air');
+  assert.deepEqual(moving.before, moving.after);
+  assert.ok(moving.active);
+  assert.equal(moving.changed.view, '3d');
+  assert.equal(moving.player.view, 'player');
+  assert.equal(moving.player.index, initial.index);
+  assert.equal(moving.player.fields.width, initial.fields.width + .5);
+  assert.equal(moving.undone.fields.width, initial.fields.width);
+  await ready();
+  for (const view of ['x', 'y', 'z', '3d', 'player']) {
+    const next = await api('view', view);
+    assert.equal(next.view, view);
+    assert.equal(next.index, initial.index);
+    assert.ok(next.canRedo);
+    await live();
+  }
   assert.equal(await menu.getAttribute('aria-expanded'), 'false');
-  console.log('Full editor returned the selected piece to live play.');
+  console.log('Orbit jump, camera changes, retained selection and shared history passed.');
 
   // TEST must put the visible art in the very first gameplay render, even
   // when editor ghosts were previously on. Count actual shell submissions
@@ -210,8 +247,16 @@ try {
   if (!await palette.isVisible()) await page.locator('[aria-controls="level-editor-add"]').click();
   const boxes = [];
   for (const [label, x, z] of [['TNT', -2, 6], ['TNT', 0, 6], ['nitro', 0, 3]]) {
-    await palette.getByRole('button', { name: label, exact: true }).click();
-    const piece = await api('edit', { x, y: .5, z });
+    let piece;
+    if (label === 'nitro') {
+      // The placement Y is a seating hint. Editing y after creation instead
+      // sets an exact physical base and is tested separately below.
+      piece = await api('create', {type: 'crate', kind: label, x, y: .5, z}, level);
+    } else {
+      await palette.getByRole('button', { name: label, exact: true }).click();
+      piece = await api('edit', { x, y: .5, z });
+      assert.ok(Math.abs(piece.bounds.min[1] - .5) < 1e-6);
+    }
     assert.equal(piece.type, 'crate');
     assert.equal(piece.kind, label.toLowerCase());
     boxes.push(piece.index);
@@ -252,7 +297,7 @@ try {
   assert.deepEqual(picked.position, nitro.position);
   // A crate authored at .5 seats at 0. Relative changes use its real base.
   // Even a lift back to the original authored value must move the collider.
-  assert.equal(picked.fields.y, picked.bounds.min[1]);
+  assert.ok(Math.abs(picked.fields.y - picked.bounds.min[1]) < 1e-6);
   assert.notEqual(picked.position[1], picked.fields.y);
   const lifted = await api('edit', { y: '+=0.5' }, nitro.index, level);
   assert.ok(lifted.applied && !lifted.saved && lifted.renderState === 'pending');
@@ -363,6 +408,64 @@ try {
   console.log('Jump with placement field focused, UI placement and API move, landing, undo/redo and save passed. Place + move ' +
     placement.ms.toFixed(2) + ' ms.');
 
+  // Switch a group from wood to TNT, comparing the real art, collider and
+  // render submissions independently of the UI and the persistence result.
+  const cache = await page.evaluate(async level => {
+    const e = __game.editorApi, indices = [];
+    for (const [x,y] of [[-4,0],[-2.8,0],[-4,1.15],[-2.8,1.15],[-3.4,2.30]])
+      indices.push((await e.create({type:'crate', kind:'wood', x, y, z:2}, level)).index);
+    return indices;
+  }, level);
+  const cacheState = async kind => {
+    await frame();
+    const results = await page.evaluate(indices => {
+      const g = __game, l = g.getLevel();
+      const list = g.renderer.renderLists.get(l.pickRoot.parent, 0);
+      const submitted = new Set([...list.opaque, ...list.transparent].map(i => i.object));
+      return indices.map(i => {
+        const c = l.crates.find(box => box.mesh.userData.editorIdx === i);
+        return [c.art.kind, !!c.tnt, c.alive && c.box.containsPoint(c.mesh.position), c.art.root.visible,
+          submitted.has(l.playtestDraw(c.mesh, c))];
+      });
+    }, cache);
+    assert.deepEqual(results, cache.map(() => [kind, kind === 'tnt', true, true, true]));
+  };
+  await cacheState('wood');
+  await assert.rejects(api('edit', {kind:'tnt'}, [...cache, initial.index], level), /independent crates/);
+  await assert.rejects(api('edit', {kind:'tnt'}, cache, 'other-course'), /Course changed/);
+  await assert.rejects(api('edit', {kind:'unknown'}, cache, level), /Invalid crate kind/);
+  await cacheState('wood');
+  await api('inspect', cache[0]);
+  await inspector.getByLabel('Crate kind').selectOption('tnt');
+  assert.equal((await api('inspect')).kind, 'tnt');
+  await api('undo');
+  await cacheState('wood');
+  const converted = await api('edit', {kind:'tnt'}, cache, level);
+  assert.deepEqual(converted.selection, cache);
+  assert.ok(converted.selectedPieces.every(c => c.kind === 'tnt' && c.renderState === 'pending'));
+  await cacheState('tnt');
+  const status = await api('context');
+  assert.deepEqual(status.selectedPieces.map(c => c.index), cache);
+  assert.ok(status.selectedPieces.every(c => c.rendered));
+  assert.equal(await inspector.getByLabel('Crate kind').inputValue(), 'tnt');
+  await api('view', '3d');
+  await api('undo');
+  await api('view', 'player');
+  await cacheState('wood');
+  await api('redo');
+  await cacheState('tnt');
+  // A multi-selection in the normal inspector uses the very same transaction.
+  await api('edit', {kind:'tnt'}, cache, level);
+  await inspector.getByLabel('Crate kind').selectOption('wood');
+  await cacheState('wood');
+  await api('undo');
+  await cacheState('tnt');
+  assert.ok((await api('save')).saved);
+  const savedCache = JSON.parse(await storage()).find(e => e.id === level).data;
+  assert.ok(cache.every(i => savedCache.components[i].kind === 'tnt'));
+  await live();
+  console.log('Five-crate type change, invalid batches, camera changes, undo, redo, rendering and save passed.');
+
   // Follow the ordinary checkpoint, death and finish paths with the same panel attached.
   await api('inspect', initial.index);
   await page.keyboard.press('l');
@@ -400,6 +503,7 @@ try {
   console.log('Finish gate passed. Loading saved user course in a fresh page.');
   await page.goto(base + '/?playtest&level=' + encodeURIComponent(level), { waitUntil: 'domcontentloaded' });
   await ready();
+  await cacheState('tnt');
   const reopened = await api('inspect', initial.index);
   assert.equal(reopened.level, level);
   assert.equal(reopened.fields.width, kept.fields.width);
@@ -411,7 +515,7 @@ try {
   assert.ok((await api('inspect')).rendered, 'Created crate survives a full reload');
   assert.equal(await api('close'), true);
   await ensureMenu(row);
-  await page.getByRole('button', { name: /inspect during play/i }).click();
+  await page.getByRole('button', { name: /level editor .*player camera/i }).click();
   await inspector.waitFor({ state: 'visible' });
   assert.equal((await api('inspect')).index, reopened.ahead, 'The newly placed crate is now ahead of the rider');
   assert.ok(boxes.includes(reopened.ahead));
@@ -438,8 +542,20 @@ try {
   assert.deepEqual(imported.bounds, raised.bounds, 'Live placement survives file export and import as a new course');
   await frame();
   assert.ok((await api('inspect')).rendered);
+  // A visible editor can coexist with a hidden default debug preference.
+  // Restore the tools after a refresh without changing the user's default.
+  await api('view', 'player');
+  await page.evaluate(() => localStorage.setItem('solProtoDebugChrome', 'hidden'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await ready();
+  await inspector.waitFor({ state: 'visible' });
+  const resumed = await api('context');
+  assert.equal(resumed.level, imported.level);
+  assert.equal(resumed.view, 'player');
+  assert.equal(await page.evaluate(() => localStorage.getItem('solProtoDebugChrome')), 'hidden');
+  assert.deepEqual((await api('inspect', created.index)).bounds, raised.bounds);
   assert.deepEqual(errors, [], 'Browser console');
-  console.log('Reloaded edit, MENU inspection, file export/import and browser console passed.');
+  console.log('Reloaded edit, MENU inspection, file export/import, player camera restore and browser console passed.');
 } catch (error) {
   console.error(error.message);
   console.error(await page.evaluate(() => ({

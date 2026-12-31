@@ -75,6 +75,50 @@ await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionIn
   assert.throws(() => session.placement({type:'crate', at:'pointer'}), /Point at/);
   assert.deepEqual(session.placement({type:'crate',at:'pointer'},[1.27, .25, 6.4]).piece.p, [1.5,.25,6.5]);
   const add = spec => session.create(data,session.placement(spec).piece);
+  // Kind edits must preserve the native support, switch the art immediately
+  // and undo a stack as one action, including sparse and appended crates.
+  const stack = [13];
+  let stacked;
+  for (const [x, y] of [[3.2, 0], [2, 1.15], [3.2, 1.15], [2.6, 2.3]]) {
+    stacked = add({type:'crate', kind:'wood', x, y, z:9});
+    stack.push(stacked.index);
+  }
+  const wooden = structuredClone(data);
+  const beforeKind = stack.map(i => {
+    const {mesh, crate, bounds} = get(i);
+    return {mesh, crate, bounds:bounds.clone(), art:crate.art};
+  });
+  for (const index of stack) data.components[index].kind = 'tnt';
+  get(stack[4]).crate.held = true;
+  assert.equal(session.apply(data, stack), null, 'An invalid last member rejects the full set');
+  assert.ok(stack.every(i => get(i).crate.art.kind === 'wood'));
+  get(stack[4]).crate.held = false;
+  const allTnt = session.apply(data, stack);
+  assert.ok(allTnt);
+  assert.deepEqual(JSON.parse(PlaytestTargets.expand({base:JSON.stringify(snapshot), delta:allTnt})), data);
+  for (const [n,i] of stack.entries()) {
+    const {mesh, crate, bounds} = get(i);
+    assert.equal(crate, beforeKind[n].crate);
+    assert.equal(mesh, beforeKind[n].mesh);
+    assert.ok(bounds.equals(beforeKind[n].bounds));
+    assert.ok(crate.tnt && crate.art.kind === 'tnt' && crate.art.root.visible && mesh.visible);
+    assert.equal(beforeKind[n].art.root.parent, null);
+    assert.equal(l.playtestDraw(mesh,crate), crate.art.shell);
+  }
+  session.restore(data, stacked.json);
+  assert.deepEqual(data, wooden);
+  assert.ok(stack.every(i => !get(i).crate.tnt && get(i).crate.art.kind === 'wood'));
+  session.restore(data, allTnt);
+  assert.ok(stack.every(i => get(i).crate.tnt && get(i).crate.art.kind === 'tnt'));
+  session.restore(data, '[]');
+  assert.deepEqual(l.captureData(), snapshot);
+  change(13, {kind:'nitro'});
+  assert.equal(l.crates.filter(c => c.systemicEndNitroBang).length, 1);
+  change(13, {kind:'multihit'});
+  assert.equal(l.crates.filter(c => c.systemicEndNitroBang).length, 0);
+  assert.equal(get(13).crate.hitsRemaining, 5);
+  session.restore(data, '[]');
+  assert.deepEqual(l.captureData(), snapshot);
   const placed = add({type:'crate',kind:'tnt',x:2,y:.5,z:5});
   const boxRef = get(placed.index).crate;
   assert.equal(placed.index, snapshot.components.length);
@@ -303,5 +347,31 @@ await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionIn
   assert.ok(p.grounded);
   close(p.pos.y,0,'removing a ridden crate leaves no invisible support');
   assert.deepEqual(l.captureData(),snapshot);
+
+  // A structural edit changes row numbers. Keep the checkpoint consumed
+  // under the rider and associate banked progress with the original box.
+  const before = new Level(new THREE.Scene(), {...entry, data: structuredClone(snapshot)});
+  const expanded = structuredClone(snapshot);
+  expanded.components.splice(13, 0, {t:'crate', kind:'tnt', p:[-3,0,9]});
+  const after = new Level(new THREE.Scene(), {...entry, data: expanded});
+  try {
+    before.crates[0].alive = before.crates[0].mesh.visible = false;
+    before.activateCheckpoint(before.checkpoints[0],1,12,50,'silent');
+    after.inheritPlaytestProgress(before);
+    assert.equal(after.activeCheckpoint,after.checkpoints[0]);
+    assert.notEqual(after.activeCheckpoint,before.activeCheckpoint);
+    assert.ok(after.currentSpawn.equals(before.currentSpawn));
+    assert.ok(after.activeCheckpoint.active && !after.activeCheckpoint.mesh.visible);
+    assert.deepEqual(after.activeCheckpoint.savedAlive,[true,false]);
+    assert.deepEqual(before.activeCheckpoint.savedAlive,[false]);
+    assert.equal(after.activeCheckpoint.savedFruit,12);
+    assert.equal(after.activeCheckpoint.savedPoints,50);
+    assert.deepEqual(after.crates.map(c=>c.alive),[true,false]);
+    after.reset(false);
+    assert.deepEqual(after.crates.map(c=>c.alive && c.mesh.visible),[true,false]);
+  } finally {
+    before.dispose();
+    after.dispose();
+  }
   console.log('Playtest fields, crate placement, history, checkpoints, moving supports, clamber and collision parity passed. First adjustment ' + latency.toFixed(2) + ' ms.');
 }, {source: () => source, levelId: entry.id});
