@@ -24515,3 +24515,23 @@ The level check passed. The direct route paid 16/49. From MENU at MAX
 in Chromium (1280 × 720), the full route earned the gem in 58.3 seconds
 with 49/49, no deaths, bails or console errors. The linked session test
 banked zero on failure and paid 49 once on success at Sunken Plaza.
+
+## 2027-01-01 — Carlisle Coast (Grey Box) Bonus · Solid landings
+
+The first collision fixes were playable in about four minutes. The last
+catch-net seam was sealed about seven minutes after the follow-up.
+
+[Springtide Skippers](../src/levels/carlisle-coast-greybox-bonus.json)
+keeps all five quay heights. The decks now match the underside collision
+depth. The ice ramp and the long catch net have solid ends. Separating
+the takeoff paint, ramp faces, lashings, cable supports and net runners
+removed the overlapping faces across the moving net’s full travel.
+
+The level validator passed. All 584 collision checks passed, including
+90 landings on the steel lids and switches. Ground probes found no
+missing support in 26,985 samples. Five timings cleared 21/21. Leaving
+the bridge before green hit live Nitro. Skipping the jump after the
+blast left the three reward crates above the rail.
+
+From MENU in Chromium at MAX (1440 × 810), the rider earned the gem,
+83 fruit and one life with 21/21, no bails, deaths or console errors.
