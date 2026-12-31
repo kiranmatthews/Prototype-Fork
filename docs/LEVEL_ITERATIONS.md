@@ -23864,3 +23864,29 @@ The linked session test preserved the parent inventory and checkpoint on
 failure and banked 49 at Sunken Plaza on success. The Jungle Ruins checks
 passed. The broader bonus test stopped in the Monkey Luke fixture when it
 tried to set the read-only `TitanEncounter.phase` property.
+
+## 2027-01-01 — Tunnelbore Tracks (Grey Box) Bonus · Willowmill Cache
+
+**About 5 minutes from prompt to playable.** The parent already has three
+downhill pursuits and a compulsory grind. This [on-foot bonus](../src/levels/tunnelbore-tracks-greybox-bonus.json)
+draws on its winding house, broken hoist and flooded climbing galleries.
+
+Practise a slam on the small hatch. Climb the first ladder and hold Jump
+on the raised steel spring to hit the high switch. Slam the crosspiece that
+appears beside the spring. The column drops and opens the siding below the
+tracks. Hit the switch inside, double back and ride the same spring from
+the floor to the roof. Use the cargo as steps to reach the life before
+slamming the stack. Swing to the far ladder and climb down for three crates
+at the waterline before heading up to the red sleepers.
+
+Slamming the cargo early left the life out of reach even with a double jump
+and spin. The quick route skipped both switches and finished with 7/37.
+The level validator passed and the crate audit found no unwired outlines.
+A run from MENU in Chromium at MAX (1600 × 900) reached the gate with 37/37
+in 69.6 seconds of play, with no deaths or console errors.
+
+With Tunnelbore linked, a fall after 33 boxes preserved the parent inventory
+and checkpoint. The retry banked all 37 at the siding and set the return
+checkpoint. The checkpoint tests and the two selected bonus flow cases
+passed. The wider test stopped when the Titan fixture tried to set its
+read-only phase.
