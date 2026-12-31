@@ -23810,3 +23810,32 @@ The level validator and bonus checkpoint tests passed. At MAX in Chromium
 boxes, no deaths and no console errors. The linked run banked all 27 and
 returned on foot at the vault plaza. The Grey Box course now counts 137
 with its checkpoints. The campaign Vault still has 17.
+
+## 2027-01-01 — Hogsworth Harbour (Grey Box) Bonus · The Storm Parlour
+
+About **15 minutes from the brief to the first 40-crate clear**. The harbour
+already has long board runs. Its [grey box bonus](../src/levels/hogsworth-harbour-greybox-bonus.json)
+now pauses at the sorting office before the downhill ride to the fish market.
+The parent and the campaign bonus keep their own layouts.
+
+The chimney spring teaches the held bounce with a life at the same height as
+the lighthouse fuse. Cross the empty belt to start the winch, then turn back.
+Break the passing mail and catch a steel arrow under the three TNT crates.
+The blast trips the beacon and opens the sail. Catch a returning arrow farther
+east to land on the sail and reach the green switch. It blows the powder rack
+and clears the sealed cargo below. Grind the signal wire onto the copper ridge
+to skate through the last two loads.
+
+- A double jump off the empty belt missed the fuse. Catching an arrow under
+  the left, middle or right TNT opened the sail. Both arrows and all four
+  parcels came back twice when left alone. The room still paid out all 40.
+  A restart restored the outlines and the rack. Falling into the water
+  returned the rider to the starting roof.
+- The lower foot route took 17.4 seconds for 19 crates without using a switch.
+  Chromium at MAX (1600 × 900) finished the full route from the level menu in
+  29 seconds of play, with 40/40, the gem, no deaths and no console errors.
+- The level check passed. The crate report found no unwired outlines. Its
+  static check misses the launch under the TNT because the arrows move.
+  `node tools/hogsworth-harbour-greybox/play.mjs boxes` collected all 191
+  harbour crates, banked the 40 bonus crates and finished with the crystal
+  and gem.

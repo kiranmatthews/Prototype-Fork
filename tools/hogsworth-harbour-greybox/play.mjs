@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { withSkateRuntime } from '../jungle-cup-harness.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
-import { runStormPorch } from '../rooftop-porch-pilot.mjs';
+import { runStormParlour } from './bonus.mjs';
 import { harbourRider } from './pilot.mjs';
 
 const mode = process.argv[2] ?? 'low';
@@ -99,7 +99,7 @@ await withSkateRuntime(
         l.update(0);
         scene.updateMatrixWorld(true);
         const room = { p, l, source, report: { actions: [], evidence: [] }, frame: 0 };
-        for (const input of runStormPorch(room)) {
+        for (const input of runStormParlour(room)) {
           tick(l, input);
           room.frame++;
         }
