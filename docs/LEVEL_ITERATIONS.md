@@ -24288,32 +24288,31 @@ Neither run had a bail, death or console error.
 
 ## 2027-01-01 — Uga Ambush (Grey Box) Bonus · Quayside Cargo
 
-About **6 minutes from the prompt to the first playable layout** and
-**28 minutes to the first 36-crate clear**. The [batch review](BONUS_UNIQUENESS.md)
-caught a shared fuse puzzle with Tribal Run. The [revised room](../src/levels/uga-ambush-greybox-bonus.json)
-keeps the sandstone banks and echoes Uga’s ravine with a high rail over
-a timber ferry. Uga already has long grinds, so the player explores on
-foot first.
+About **6 minutes from prompt to first playable layout**, **28 minutes to
+the first 36-crate clear** and **48 minutes to clear the westbound revision**.
+The [batch review](BONUS_UNIQUENESS.md) caught a fuse puzzle shared with Tribal
+Run and a ferry route shared with Limewire Lakes at `44beb712e`. The revised
+[room](../src/levels/uga-ambush-greybox-bonus.json) keeps Uga’s sandstone
+banks, market stacks and high rail over a timber ferry. Uga already has
+long grinds, so the player explores on foot before riding back.
 
-Jump past the spring. The switch under the west wharf loads three parcels
-on the rail and packs five around the far switch. Take the ferry across and
-slam that stack to load two more on the rail and bind the spring back west.
-Ride back, slam through the bindings, hold Jump and double jump to the
-lookout. Use the green switch to clear the Nitro, then grind through both
-loads into the final crate stair.
+The west switch puts three crates on the rail and straps five around
+the far spring. Ride east and hit the second switch to complete the rail
+load and fill the empty stair back at the market. Slam the bindings, hold
+Jump on the spring and double jump left onto the lookout. Clear both Nitro
+crates with the green switch. Grind west through both loads and into the
+market stair for the life crate. Brake on the extended deck, drop to the
+ferry and ride east for the last five crates at the gate.
 
-Riding first paid 21/36. Leaving on foot paid 13 with both switches
-untouched and 18 after pressing both. Hitting the east switch first took
-an extra round trip and still paid 36. Jumping off an empty rail caused a
-bail on the east bank. Taking the ferry back saved the full clear.
-
-The validator and crate audit passed with all 15 outlines wired. The
-checkpoint and selected Uga bonus flow tests passed. In the linked room,
-falls after 10 and 15 crates preserved the parent inventory and checkpoint.
-The retry banked all 36 and set the checkpoint at the return landing.
-In Chromium at MAX (1600 × 900), the MENU run earned 36/36 in 52 seconds
-with no deaths, bails or console errors.
-The recorded run repeated the clear after fitting the timber supports.
+Leaving on foot earned 15/36 with either zero or two loads. Grinding with
+neither earned 20/36. Skipping either switch on the first pass still allowed
+36/36 on a second circuit. Both braking methods worked. The level validator
+passed and the crate audit found all 16 outlines connected. In the linked
+room, falls after 10 and 31 crates preserved the parent inventory and
+checkpoint. Retrying banked 36 and set the checkpoint at the return landing.
+The Chromium MENU run at MAX (1600 × 900) collected all 36 in 58 seconds
+without a death, bail or console error. The saved replay repeated the
+clear on the final file.
 
 ## 2027-01-01 — Tribal Run (Grey Box) Bonus · The Resonance Vault
 
