@@ -24492,3 +24492,26 @@ The direct exit gave 23/46. Falling after 16 banked nothing and a full
 retry returned 46 to Waterfall Climb. The level and shoreline checks
 passed. From MENU at MAX in Chromium (1600 × 900), the gem run took
 41.7 seconds with no deaths, bails or console errors.
+
+## 2027-01-01 — Jungle Ruins (Grey Box) Bonus · gallery and lift checks
+
+About **eight minutes from follow-up to the first revised 49/49 clear**.
+In [Fern Reliquary](../src/levels/jungle-ruins-greybox-bonus.json), jumping
+from the stack under the gallery could pull the player through its side.
+The crates now sit in a row in a sunken passage. The higher, wider gallery
+also closes the shortcut from the lift landing. Four crates from the exit
+now form part of the stair. Use the wooden arrow to raise it, keep its
+striped top for the east switch and the gallery, then break the supports
+on the way back. A floor double jump with a spin missed the switches.
+
+Trimming the forest banks and separating the stonework beside the lift
+removed 19 overlapping faces. The repeat scan found none across 65 lift
+positions. All 14 fixed decks supported landings. The lift now has solid
+sides down into the pit. No player passed through in either direction.
+One rising edge caught the feet by 20 cm for three frames before landing,
+within the shared 25 cm allowance. Movement code stayed unchanged.
+
+The level check passed. The direct route paid 16/49. From MENU at MAX
+in Chromium (1280 × 720), the full route earned the gem in 58.3 seconds
+with 49/49, no deaths, bails or console errors. The linked session test
+banked zero on failure and paid 49 once on success at Sunken Plaza.
