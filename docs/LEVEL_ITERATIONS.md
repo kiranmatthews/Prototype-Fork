@@ -24301,3 +24301,31 @@ At MAX in Chromium (1600 × 900), the full route earned the gem with
 level check, crate audit, checkpoint tests and targeted Tribal Run flow
 test passed. All 28 outlines have switches. The wider flow test stopped
 when the Titan fixture tried to write its read-only `phase` property.
+
+## 2027-01-01 — Powderkeg Peak (Grey Box) Bonus · Cold Storage
+
+About **8 minutes from prompt to playable** and 27 minutes to the first
+31-crate clear. The parent already has two downhill runs and five grindable
+crate bridges. The [summit bonus](../src/levels/powderkeg-peak-greybox-bonus.json)
+stays on foot through the hoist, stamp mill and shot locker.
+
+Jump on the first TNT and watch the charge under the gold plate fire the
+hoist switch. Ride the steel arrow up to dispatch. The switch on the shelf
+reveals two steps down to a stack of wood, TNT and a life. The powder line
+under this plate is complete, but the TNT sits one crate too high. Crouch-spin
+the wood out, bounce through the life onto the TNT and retreat to the teal
+ledge. The blast fills three outlines over the wooden arrow. Use the arrow
+to reach them before breaking it. Time the press from the snow, jump the
+crumbling trays and take the life above the Nitro on the way to the gate.
+
+Lighting the raised TNT missed the line. Breaking the wooden arrow early
+left three crates overhead and paid 28/31. A double jump from the lower
+route missed the upper store. That route went under the hoist on ice and
+reached the gate with 9/31. A fall with 28 boxes in the linked room
+preserved the summit inventory. The retry banked all 31 and set the
+return checkpoint. The campaign bonus still has 17.
+
+The level validator, bonus checkpoint and selected Powderkeg flow tests
+passed. All nine outlines are wired. The run from MENU in Chromium at MAX
+(1280 × 720) collected 31/31 in 46.3 seconds with no deaths, bails or
+console errors. The recorded inputs replayed to the gate with the gem.
