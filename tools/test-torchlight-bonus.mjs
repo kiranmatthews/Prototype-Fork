@@ -4,9 +4,36 @@ import { runInputPilot } from './test-puzzle-trilogy.mjs';
 import { runThemedBonusJourney, runThemedBonusWrongOrder } from './themed-bonus-pilot.mjs';
 import { runTorchlightBonus } from './torchlight-bonus-pilot.mjs';
 
+function checkStones({ l, THREE, dt }) {
+  const rocks = l.nightworksRocks.solids;
+  // Check the actual fitted lift bounds against the boxes, including ghosts
+  // that become solid later. A single pose would miss part of the sweep.
+  for (const m of l.movers) {
+    const path = m.mesh.geometry.boundingBox.clone().translate(m.base);
+    path.min.y -= m.amp;
+    path.max.y += m.amp;
+    for (const b of l.crates) assert.ok(!path.intersectsBox(b.box), 'lift crosses a crate');
+  }
+  const pad = l.phasePads[0], states = new Set();
+  const ray = new THREE.Raycaster(undefined, new THREE.Vector3(0, -1, 0), 0, 2);
+  for (let i = 0; i < Math.round(pad.cycle / dt); i++) {
+    l.update(dt);
+    states.add(pad.on);
+    for (const { mesh, bounds, active } of rocks) {
+      const top = mesh.position.y + bounds.max.y;
+      ray.ray.origin.set(mesh.position.x, top + 1, 0);
+      const hit = l.raycastGround(ray).find(h => h.object === mesh);
+      assert.equal(!!hit, active(), 'rock and floor disagree');
+      if (hit) assert.ok(Math.abs(hit.point.y - top) < .001, 'floor moved off the rock');
+    }
+  }
+  assert.equal(states.size, 2, 'last stone never changed phase');
+}
+
 await withThemedBonusRuntime('bonus-nightworks', r => {
   const { p, l } = r;
   assert.equal(l.totalCrates, 20);
+  checkStones(r);
   const snapshot = () => l.crates.map(b => [b.alive, b.pending, b.bangUsed, b.fuse, b.hitsRemaining, b.mesh.position.y]);
   const initial = snapshot();
   function retry() {
@@ -19,6 +46,7 @@ await withThemedBonusRuntime('bonus-nightworks', r => {
   // The springboard and the falling switch are independently necessary.
   // Every missed step still has a playable route out.
   const wrongOrders = {
+    quickExit: ctx => runTorchlightBonus(ctx, { skipSwitch: true, skipMatch: true }),
     skipMatch: ctx => runTorchlightBonus(ctx, { skipMatch: true }),
     skipSwitch: ctx => runTorchlightBonus(ctx, { skipSwitch: true }),
     spendStripe: runThemedBonusWrongOrder,

@@ -23763,8 +23763,9 @@ Break the stack on the way down. Ride the other stone down through the
 three lanterns for the second life, then cross the blinking rock.
 
 The [input tests](../tools/test-torchlight-bonus.mjs) reached the gate
-without the gem three ways. Jumping over the TNT and spinning at full
-height broke the supports but missed the switch on that pass (11/20).
+without the gem four ways. Leaving both switches and the fuse alone
+gave 4/20. Jumping over the TNT and spinning at full height broke the
+supports but missed the switch on that pass (11/20).
 Skipping the first switch left 12/20. Breaking the springboard early
 left 17/20. Spinning into live TNT killed the runner. Each retry restored
 the original heights, outlines, hit counts and fuses.
@@ -23775,6 +23776,17 @@ on success. From MENU at MAX in Chromium (1600 × 900), the revised route
 took 35.8 seconds of play with 20/20, both lives, the gem, no deaths and
 no console errors. The upper switch was hard to read against the night sky,
 so the room keeps the old Fuse Store's brighter lighting.
+
+The follow-up took about eight minutes to a playable fix. Both lift rims
+passed 8 cm into the crate row. Moving the stones 16 cm toward the camera
+leaves 7.6 cm of clearance. The rendered models and collision surfaces
+stayed aligned. No exposed faces competed for depth. The overlapping
+triangles underneath the lifts face away from the gameplay camera.
+
+All 78 landings, 39 upward jumps and 28 side approaches passed across the
+seven stones. Both lifts carried the rider for two full cycles. The blinking
+stone released the rider as it turned blue. Four starting points in the
+cycle gave 20/20 and the gem without a death.
 
 ## 2027-01-01 — Ripcord River (Grey Box) Bonus · Sluicekeeper’s Cache
 

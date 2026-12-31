@@ -23,10 +23,10 @@ export function createNightworksBonus(name: string): BonusCourse {
   const torch = (x: number, y: number, rise = 1.8): void =>
     add({ t: 'torch', p: [x, y, -2.6], rise, w: .95, grp: 1, nm: 'Landing torch' });
   const fruit = (x: number, y: number): void => add({ t: 'wumpa', p: [x, y, 0], grp: 2 });
-  // The scales in the parent run on the far rim. This leaves room for a
-  // vertical line of boxes within spin reach, clear of both stone and rider.
+  // On the parent's scales, the boxes line the far rim. Keep the fitted
+  // stone clear of their front faces throughout the ride, within spin reach.
   const lift = (nm: string, x: number, y: number, amp: number, phase: number): void =>
-    add({ t: 'mover', dkind: 'nightsteppingrock', p: [x, y, 1.5], s: [6.6, 4.1, 5], axis: 'y',
+    add({ t: 'mover', dkind: 'nightsteppingrock', p: [x, y, 1.66], s: [6.6, 4.1, 5], axis: 'y',
       amp, phase, speed: 2 * Math.PI / round, lit: true, grp: 1, nm });
   const box = (nm: string, kind: Kind, x: number, y: number, z = 0, grp = 2): void =>
     add({ t: 'crate', kind, p: [x, y, z], grp, nm, ...(grp !== 2 && kind !== 'bang' ? { outline: true } : {}) });
