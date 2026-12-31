@@ -2,7 +2,7 @@
 
 A boss on foot, from platform to platform. [Play it](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=king-tide). The king and his crew are rigged greybox characters, ready to be [skinned](KING_TIDE_SKINNING.md). It has no campaign slot yet.
 
-**The rule, from end to end: he comes down on a stool, with his staff or with all of himself, so be on the one next door: that one throws you.** Seven cut logs stand on a sandbar like stools round a fire. A sea ogre two and a third times Bone Man's height is chief of whatever the tide leaves behind, and believes the sea comes in because he drums on his belly. It does. The same seven stools stand planted, then float, then run past in rows, and three more are his throne.
+**When King strikes a log, stand on the one next door. It launches you straight up. Steer the bounce yourself.** Seven cut logs stand on a sandbar like stools round a fire. A sea ogre two and a third times Bone Man's height is chief of whatever the tide leaves behind, and believes the sea comes in because he drums on his belly. It does. The logs lift off the sand and eventually form two moving rows with fishing nets between them. Three more logs make up his throne.
 
 ## What happens
 

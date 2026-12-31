@@ -23508,3 +23508,25 @@ and wait until the wheels touch down before braking.
 The gameplay run inside Chromium finished in 7:04.9 at MAX/native with
 the same 56 landings and 25 patrols, zero deaths, no failed asset requests
 and no console errors. All 39 sheets passed the visibility test.
+
+## 2026-12-31 — King Tide, fishing nets and a body-slam finish
+
+**Prompt to playable** took about 15 minutes for the first full run and
+23 minutes for the first MAX/native browser check.
+
+Boneman steers each throw with the ordinary jump controls. The yellow X
+tracks the open crown and belly using the same footprints as the hit test.
+The bright centre of the target and its second landing marker are gone.
+Orange warns of attacks, cyan marks openings and white rims mark safe
+platforms during the flood.
+
+Fishing nets alternate with solid logs on the two moving rows. The far
+row gives a higher bounce, and both rows gain height in the finale.
+The trampoline camera keeps the coconut wind-up in view on the crossing
+and looks down over the landing during attacks.
+
+A fifth normal belly landing leaves King at one health and gives Boneman
+another try. The tutorial’s button cue calls for a body slam. The full
+input-only run finished in 135 seconds with zero deaths. The focused
+King Tide check covers all six crown approaches, neutral and reversed
+input, held-Jump and slam boosts, a soft landing and a finishing slam.
