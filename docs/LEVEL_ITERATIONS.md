@@ -23996,8 +23996,14 @@ bringing the parent total to 157. The level check passed. The crate report
 found all outlines wired but missed the green switch's launch because
 the arrow starts as an outline.
 
-At MAX in Chromium (1600 × 900), the run from the level menu finished in
-80.1 seconds of play with 37/37, the gem, no deaths and no console errors.
+The first Chromium run from MENU at MAX (1600 × 900) finished in 80.1 s
+with 37/37, the gem, no deaths and no console errors. A later double jump
+and spin reached the green switch without the arrow. Raising the switch
+48 cm put it beyond three tested spin timings. After saving and reopening
+the level, the held bounce still cleared the Nitro and the retry earned
+all 37 crates. The MAX browser run with the missed jump and return to the
+pier earned 37/37 in 98.0 s with no deaths or console errors.
+
 TypeScript, checkpoint tests and the Beach Street and fallback flow cases
 passed. The wider flow test stopped in the unrelated Titan fixture when
 it tried to assign a read-only phase.
