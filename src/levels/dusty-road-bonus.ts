@@ -1,82 +1,174 @@
-import type {CustomComponent,DecorKind} from '../level';
-import {desertPlantSize,isDesertCactus,type DesertPlantKind} from '../desertPlants';
-import {DESERT_CANYON_LEVEL} from './desert-canyon';
-import {makeBonusCourse} from './bonus-course-kit';
+import type { CustomComponent, CustomLevelData, DecorKind } from '../level';
+import { desertPlantSize, isDesertCactus, type DesertPlantKind } from '../desertPlants';
+import type { BonusCourse } from './bonus-course-kit';
+import { DESERT_CANYON_LEVEL } from './desert-canyon';
 
-/** A side-on pocket of the same canyon: a high cache, a switch bridge,
- * then a five-bounce stack. The shared kit supplies measured jump distances. */
-export const DUSTY_ROAD_BONUS_COURSE=makeBonusCourse({
-  name:'Bonus: Cactus Cache',patterns:['upper','bridge','finite'],
-  style:{color:'#ce9869',accent:'#e9c88a',tex:'desert-trail',sky:'bryce-golden-hour'},
-});
-const data=DUSTY_ROAD_BONUS_COURSE.data,C=data.components;
-// Group the earned caches above the arrow and beyond the switch bridge.
-// Leave the finite support's lone cap and both launch tools unchanged.
-for(const room of DUSTY_ROAD_BONUS_COURSE.rooms){
-  for(const base of [...room.crates]){
-    if(!(room.pattern==='upper'&&base.role.startsWith('upper ')||base.role.startsWith('receiver')))continue;
-    for(const tier of room.pattern==='upper'?[1,2,3]:[1,2]){
-      const role=base.role+' cache '+(tier+1),name=`Room ${room.index+1} ${room.pattern}: ${role}`,y=base.y+tier*.96;
-      C.push({t:'crate',p:[base.x,y,0],kind:'wood',grp:2,nm:name});
-      room.crates.push({role,x:base.x,y,kind:'wood',name});
-    }
-  }
-}
-type P=[number,number,number];
+type Point = [number, number, number];
+type Kind = NonNullable<CustomComponent['kind']>;
+const components: CustomComponent[] = [];
+const add = (c: CustomComponent): void => { components.push(c); };
+const LIFT = 20, FREIGHT = 21;
+const crate = (nm: string, x: number, y: number, kind: Kind = 'wood', grp = 2, outline = false) =>
+  add({ t: 'crate', nm, p: [x, y, 0], kind, grp, ...(outline ? { outline } : {}) });
+const stack = (nm: string, x: number, y: number, count: number) => {
+  for (let i = 0; i < count; i++) crate(`${nm} · tier ${i + 1}`, x, y + i * .96);
+};
+const fruit = (x: number, y: number) => add({ t: 'wumpa', p: [x, y, 0], grp: 2 });
+const prop = (dkind: DecorKind, p: Point, s: Point, yaw: number, nm: string) =>
+  add({ t: 'decor', dkind, p, s, yaw, scenerySolid: isDesertCactus(dkind) || dkind.startsWith('deserthoodoo'), grp: 90, nm });
 
-// Rounded sandstone shelves keep every playable landing interval. The
-// bevels are actual closed geometry; the centre travel plane stays flat.
-function shelf(component:CustomComponent){
-  const [w,h,d]=component.s!,top=component.p[1]+h/2;
-  const vertices:number[]=[],indices:number[]=[],uvs:number[]=[];
-  const ring=(width:number,depth:number,y:number,r:number)=>{
-    for(const [cx,cz,start]of [[width/2-r,depth/2-r,0],[-width/2+r,depth/2-r,90],[-width/2+r,-depth/2+r,180],[width/2-r,-depth/2+r,270]]){
-      for(let n=0;n<5;n++){
-        const a=(start+n*22.5)*Math.PI/180,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;
-        vertices.push(x,y,z);uvs.push(x,z);
+// Bevel the sandstone away from the flat riding line. Each pedestal ends
+// inside its own shelf so the real rock contacts leave the wash open.
+function shelf(nm: string, a: number, b: number, top: number) {
+  const w = b - a, d = 6.4, x = (a + b) / 2;
+  const vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
+  const ring = (width: number, depth: number, y: number, r: number) => {
+    for (const [cx, cz, start] of [[width/2-r,depth/2-r,0],[-width/2+r,depth/2-r,90],
+      [-width/2+r,-depth/2+r,180],[width/2-r,-depth/2+r,270]]) {
+      for (let n = 0; n < 5; n++) {
+        const angle = (start + n * 22.5) * Math.PI / 180;
+        const u = cx + Math.cos(angle) * r, v = cz + Math.sin(angle) * r;
+        vertices.push(u, y, v);
+        uvs.push(u, v);
       }
     }
   };
-  const r=Math.min(.7,w*.12);ring(w,d,0,r);ring(w+.28,d+.28,-.4,r+.14);ring(w*.94,d*.88,-1.8,r);
-  const n=20;
-  for(let i=0;i<n;i++){
-    const next=(i+1)%n;
-    for(let band=0;band<2;band++){const a=band*n+i,b=band*n+next;indices.push(a,b,a+n,b,b+n,a+n);}
+  const r = Math.min(.7, w * .12);
+  ring(w, d, 0, r);
+  ring(w + .28, d + .28, -.4, r + .14);
+  ring(w * .94, d * .88, -1.8, r);
+  const n = 20;
+  for (let i = 0; i < n; i++) {
+    const next = (i + 1) % n;
+    for (let band = 0; band < 2; band++) {
+      const j = band * n + i, k = band * n + next;
+      indices.push(j, k, j+n, k, k+n, j+n);
+    }
   }
-  for(let i=1;i<n-1;i++){indices.push(0,i+1,i);indices.push(n*2,n*2+i,n*2+i+1);}
-  Object.assign(component,{p:[component.p[0],top,0],s:undefined,vertices,indices,uvs,
-    tex:'desert-sandstone',nm:component.outline?'Switch-revealed sandstone bridge':'Rounded sandstone cache shelf'});
+  for (let i = 1; i < n-1; i++) indices.push(0, i+1, i, n*2, n*2+i, n*2+i+1);
+  add({ t: 'mesh', nm, p: [x, top, 0], vertices, indices, uvs, tex: 'desert-sandstone', color: '#efba8c', grp: 1 });
+  const pillars = Math.ceil(w / 14), pitch = w / pillars;
+  for (let i = 0; i < pillars; i++) {
+    prop('deserthoodoobuttress', [a + (i + .5) * pitch, top - 16, -.4],
+      [pitch, 15.6, 6.4], 0, nm + ' · pedestal');
+  }
 }
-for(const component of C){
-  if(component.t==='mesh'&&component.s)shelf(component);
-  if(component.t==='camnode'&&component.cameraView){component.cameraFollowDistance=20.5;component.cameraFollowTargetHeight=4.8;}
-}
-const prop=(dkind:DecorKind,p:P,s:P,yaw:number,nm:string)=>
-  C.push({t:'decor',dkind,p,s,yaw,scenerySolid:isDesertCactus(dkind)||dkind.startsWith('deserthoodoo'),grp:90,nm});
-const plant=(kind:DesertPlantKind,p:P,height:number,yaw=0)=>
-  prop(kind,p,desertPlantSize(kind,height),yaw,'Cactus Cache · rooted '+kind);
 
-// Native RockGenerator sculpts at full detail, sharing the parent's paints.
-for(let i=0;i<9;i++){
-  const x=-16+i*16;
-  prop(i%3===0?'deserthoodoocap':'deserthoodoofluted',[x,-19,-17-i%2*5],
-    [13+i%2*4,27+i%3*5,12],i*47,'Weathered pillars behind the cache');
-  prop('deserthoodoobuttress',[x+4,-31,-68-i%3*13],
-    [30,46+i%3*10,27],i*67,'Sunlit distant canyon wall');
+// Like the road above the canyon, a high timber route and a low trail
+// share one view. Breaking the arrow early costs only the high line.
+shelf('Trailhead', -12, 1, 1.4);
+shelf('Dry wash · loading yard', 3.5, 23, 0);
+shelf('Dry wash · first bench', 25.5, 34, -1.2);
+shelf('Dry wash · second bench', 36.5, 44, -2.4);
+shelf('Dry wash · last bench', 46.5, 52, -3.6);
+shelf('Lower canyon · rollout', 54.5, 93, -3.6);
+for (const x of [1, 23, 34, 44, 52]) {
+  add({ t: 'pit', nm: 'Dry wash · fall', p: [x + 1.25, -9, 0], s: [2.5, 1, 8], invisible: true, grp: 1 });
 }
-for(const [x,w]of [[-5,11],[14,27],[33.5,10],[56.5,11],[74,24],[95,17]]){
-  prop('deserthoodoobuttress',[x,-16,-1.6],[w,15.8,8.4],90,'Rock pedestal beneath the playable shelf');
+for (const [x, y] of [[2.25, 3], [24.25, 1.6], [35.25, .4], [45.25, -.8], [53.25, -1.7]]) fruit(x, y);
+
+stack('Trail supplies', -3, 1.4, 2);
+// Hold Jump on the intact two-box tower to strike the overhead !.
+// Neither a double jump nor a spin from the bare yard reaches it.
+crate('Hoist · base', 9, 0);
+crate('Hoist · arrow', 9, .96, 'bouncy');
+crate('Hoist · lift switch', 9, 8.75, 'bang', LIFT);
+for (const y of [4, 5.7, 7.4]) fruit(9, y);
+
+// Three fins like the climbing spines at the top of Dusty Road. Stomp
+// from cap to cap, or spin them off and use the steel to retry a jump.
+for (let i = 0; i < 3; i++) {
+  const x = 14 + i * 3.4, y = i * 2.1;
+  crate('Trestle step ' + (i+1), x, y, 'metal', LIFT, true);
+  crate('Trestle load ' + (i+1), x, y + .96, 'wood', LIFT, true);
 }
-for(const [x,y]of [[-8,0],[4,0],[22,0],[34,0],[57,0],[66,0],[80,0],[97,0]]){
-  prop('deserttalus',[x,y-1.6,-4.5],[6.8,2,4.6],x*13,'Rooted planting shoulder');
-  plant(x%3?'canyonpricklypear':'canyonsaguaro',[x,y-.1,-4.6],3.7+(x%3+3)*.3,x*29);
-  plant('canyondrygrass',[x+1.9,y-.1,-3.8],1.2,x*17);
-  plant('canyondryweed',[x-1.4,y-.1,-4.1],1.35,x*37);
+const deckY = 7.4;
+add({ t: 'woodpath', nm: 'High line · loading trestle', p: [23, deckY, 0], pts: [[0, 0], [13, 0]],
+  s: [6.4, .32, 1], w: 6.4, curve: 'corner', structureStyle: 'beach', spacing: .66, tex: 'plank',
+  color: '#b99565', plankPalette: 'sunny-oak', polePalette: 'rustic-timber-rope', seed: 71115, grp: 1 });
+for (const x of [24.5, 27, 29.5, 32]) fruit(x, deckY + 1);
+
+// The second ! is on the bar itself. Grind the first pair to the switch,
+// then collect the newly solid freight on the steeper pitch into the wash.
+const start = 35, lip = deckY + .65;
+const railY = (dx: number) => lip - .3 * dx - .3 * Math.max(0, dx - 19);
+add({ t: 'rail', nm: 'High line · freight rail', p: [start, lip, 0], color: '#e49728', wobble: .55,
+  pts: [0, 19, 26].map(dx => [dx, 0, 0, railY(dx) - lip]), grp: 1 });
+for (const dx of [5, 7]) crate('Outbound freight', start + dx, railY(dx));
+crate('Freight switch', start + 10, railY(10), 'bang', FREIGHT);
+for (const dx of [15, 17, 21, 23]) {
+  crate('Sealed freight', start + dx, railY(dx), dx === 23 ? 'life' : 'wood', FREIGHT, true);
 }
-plant('canyonbarrel',[-12,-1,4.8],3,24);
-plant('canyonpricklypear',[104,-1,4.4],4.5,60);
-Object.assign(data,{startWarpPad:false,keepPlayFog:true,hugeDropBail:false,
-  atmosphere:{...DESERT_CANYON_LEVEL.atmosphere,fogNear:85,fogFar:360,drawDistance:480}});
-data.desertHeat=[];
-data.groups!.push({id:90,nm:'Painted hoodoos and oversized desert plants',editorOnly:true});
-export const DUSTY_ROAD_BONUS_LEVEL=data;
+for (const dx of [0, 2.5, 12.5, 19, 25.5]) fruit(start + dx, railY(dx) + 1);
+
+// Keep the trestle braces on the far side of the lower route. The painted
+// stringer picks out the same brass grind line against both sky and rock.
+function beam(nm: string, x1: number, y1: number, x2: number, y2: number, z: number,
+  thickness: number, color: string, emissive: string) {
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  const dx = (y2 - y1) * thickness / (2 * length), dy = (x1 - x2) * thickness / (2 * length);
+  const vertices: number[] = [];
+  for (const depth of [-.15, .15]) {
+    vertices.push(x1+dx, y1+dy, depth, x2+dx, y2+dy, depth, x2-dx, y2-dy, depth, x1-dx, y1-dy, depth);
+  }
+  add({ t: 'mesh', nm, p: [0, 0, z], vertices, solid: false, tex: 'solid', color, emissive, grp: 90,
+    indices: [0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7] });
+}
+for (const x of [26.5, 33]) {
+  beam('Trestle · post', x, -1.4, x, deckY, -2.4, .48, '#945039', '#411a0e');
+  beam('Trestle · brace', x, 2.8, 59.5 - x, deckY, -2.1, .32, '#ba7947', '#512815');
+}
+beam('Trestle · painted fascia', 23, deckY-.38, 36, deckY-.38, 3.1, .42, '#1eacb1', '#0a5559');
+beam('Trestle · sun stripe', 23, deckY-.64, 36, deckY-.64, 3.1, .1, '#fee6aa', '#c28249');
+for (const [a, b] of [[0, 19], [19, 26]]) {
+  beam('Freight rail · painted stringer', start+a, railY(a)-.29, start+b, railY(b)-.29, 0, .4, '#12838a', '#063b45');
+}
+
+// Both lines run out through Dusty Road's paired two- and three-high stacks.
+stack('Lower canyon · near supplies', 69, -3.6, 2);
+stack('Lower canyon · far supplies', 74, -3.6, 3);
+add({ t: 'gate', nm: 'Cactus Cache · return to Dusty Road', p: [86, -3.6, 0], yaw: 90, grp: 1 });
+for (const z of [-.83, .83]) {
+  add({ t: 'wall', p: [40, -16, z], s: [140, 52, .6], invisible: true, grp: 3, nm: 'Side-view boundary' });
+}
+add({ t: 'camnode', p: [-14, 1.4, 0], radius: 0, grp: 3 });
+add({ t: 'camnode', p: [96, -3.6, 0], radius: 0, grp: 3 });
+add({ t: 'camnode', nm: 'Cactus Cache · south view', p: [40, 7, 0], s: [140, 50, 18], cameraView: true,
+  radius: 1, cameraPosition: [2, 8.2, 22], cameraTarget: [2, 5.6, 0], cameraFollowDistance: 26,
+  cameraFollowTargetHeight: 5.3, cameraIntroDistance: 0, cameraFov: 49, cameraAspect: 1.3, grp: 3 });
+
+// Keep the parent's painted hoodoos and root each cactus behind a landing.
+const plant = (kind: DesertPlantKind, p: Point, height: number, yaw: number) =>
+  prop(kind, p, desertPlantSize(kind, height), yaw, 'Cactus Cache · rooted ' + kind);
+for (let i = 0; i < 10; i++) {
+  const x = -28 + i * 16;
+  prop(i % 3 === 0 ? 'deserthoodoocap' : 'deserthoodoofluted', [x, -19, -23 - i % 2 * 8],
+    [12 + i % 2 * 3, 23 + i % 3 * 5, 12], i * 47, 'Weathered pillars behind the cache');
+  prop('deserthoodoobuttress', [x + 4, -31, -68 - i % 3 * 13],
+    [30, 46 + i % 3 * 10, 27], i * 67, 'Sunlit distant canyon wall');
+}
+for (const [x, y] of [[-9, 1.4], [6, 0], [19, 0], [30, -1.2], [40, -2.4], [49, -3.6], [64, -3.6], [79, -3.6], [90, -3.6]]) {
+  prop('deserttalus', [x, y-1.6, -4.5], [5.8, 2, 4.6], x * 13, 'Rooted planting shoulder');
+  plant(x % 3 ? 'canyonpricklypear' : 'canyonsaguaro', [x, y-.1, -4.6], 3.3 + (x % 3 + 3) * .2, x * 29);
+  plant('canyondrygrass', [x+1.9, y-.1, -3.8], 1.2, x * 17);
+  plant('canyondryweed', [x-1.4, y-.1, -4.1], 1.35, x * 37);
+}
+plant('canyonbarrel', [-10.8, 1.3, 2.3], 2.2, 24);
+plant('canyonpricklypear', [91, -3.7, 2.4], 3.4, 60);
+
+export const DUSTY_ROAD_BONUS_LEVEL: CustomLevelData = {
+  v: 1, name: 'Bonus: Cactus Cache', spawn: [-7, 1.52, 0], killY: -14, hudMode: 'bonus',
+  startWarpPad: false, keepPlayFog: true, hugeDropBail: false, sky: 'bryce-golden-hour',
+  cameraAirLift: .85, desertHeat: [], jungleStyle: 'painterly',
+  atmosphere: { ...DESERT_CANYON_LEVEL.atmosphere, fogNear: 29, fogFar: 140, drawDistance: 480,
+    ambientIntensity: 1.6, fillIntensity: .75 },
+  components, groups: [
+    { id: 1, nm: 'Dry wash and freight line', editorOnly: true },
+    { id: 2, nm: 'Supply stacks and fruit', editorOnly: true },
+    { id: 3, nm: 'Side view and depth boundaries', editorOnly: true },
+    { id: LIFT, nm: 'Hoist switch builds the trestle steps' },
+    { id: FREIGHT, nm: 'Grind switch loads the downhill freight' },
+    { id: 90, nm: 'Painted hoodoos and oversized desert plants', editorOnly: true },
+  ],
+};
+export const DUSTY_ROAD_BONUS_COURSE: BonusCourse = { data: DUSTY_ROAD_BONUS_LEVEL, rooms: [], actions: [] };

@@ -49,7 +49,7 @@ interface BonusRecipe {
 // tested reach and collision; they do not change the player's movement rules.
 export const THEMED_BONUS_RECIPES: readonly BonusRecipe[] = [
   {parentId:'bryce-canyon',key:'bryce-canyon',name:'Bonus: Cactus Cache',theme:'desert',
-    patterns:['upper','bridge','finite'],color:'#ce9869',accent:'#e9c88a',tex:'desert-trail',sky:'bryce-golden-hour'},
+    patterns:[],color:'#ce9869',accent:'#e9c88a',tex:'desert-trail',sky:'bryce-golden-hour'},
   {parentId:'treehouse-trail',key:'treehouse-trail',name:'Bonus: Canopy Cache',theme:'treehouse',
     patterns:['upper','relay'],color:'#b09053',accent:'#e2cf90',tex:'plank',sky:'day',jungleAtmosphere:true},
   {parentId:'jungle',key:'jungle',name:'Bonus: Fern Reliquary',theme:'jungle',

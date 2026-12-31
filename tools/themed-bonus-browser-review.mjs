@@ -61,7 +61,11 @@ try {
       assert.ok(report.spawn.render.triangles > 0, `${course.id}: no full-render world triangles`);
       const spawnPath = `${output}/${course.id}-spawn.png`;
       await page.screenshot({ path: spawnPath }); report.screenshots.push(spawnPath);
-      const room = course.rooms[Math.floor(course.rooms.length / 2)];
+      // Cactus Cache has a continuous layout. Frame the whole climb from the hoist.
+      const room = course.id === 'bonus-bryce-canyon' ? await page.evaluate(() => {
+        const base = window.__game.getCurrentLevel().data.components.find(c => c.nm === 'Hoist · base');
+        return { index: 0, pattern: 'hoist', a: base.p[0] - 4, floorY: base.p[1] };
+      }) : course.rooms[Math.floor(course.rooms.length / 2)];
       await page.evaluate(room => {
         const g = window.__game, p = g.player, l = g.getLevel();
         p.respawn(l, true, false, { position: p.pos.clone().set(room.a + 2, room.floorY + .12, 0),

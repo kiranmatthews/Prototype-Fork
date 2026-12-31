@@ -1,6 +1,7 @@
 import { runPuzzleJourney } from './puzzle-trilogy-pilot.mjs';
 import { runSkyBridgeBonus } from './sky-bridge-bonus-pilot.mjs';
 import { runCalderaBonusJourney } from './nightworks-caldera-pilot.mjs';
+import { runCactusCache } from './dusty-road-bonus-pilot.mjs';
 import { puzzleControls } from './puzzle-controls.mjs';
 import { runQuaysideBonus } from './ambush-pilot.mjs';
 import { runLedgerBonus } from './merchant-pilot.mjs';
@@ -11,6 +12,7 @@ import { runHauntedBonus } from './haunted-bonus-pilot.mjs';
  * hit counters, gem flags or finish state are changed by these pilots. */
 export function* runThemedBonusJourney(r) {
   if (r.course.parentId === 'sky') return yield* runSkyBridgeBonus(r);
+  if (r.id === 'bonus-bryce-canyon' || r.course.parentId === 'bryce-canyon') return yield* runCactusCache(r);
   if (r.course.parentId === 'codex-lab') return yield* runHauntedBonus(r);
   if (r.course.parentId === 'waterpark') return yield* runValveHouseBonus(r);
   if (r.course.parentId === 'drowned-crown') return yield* runLedgerBonus(r);

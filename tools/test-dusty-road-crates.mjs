@@ -2,21 +2,29 @@ import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
 import {runInputPilot} from './test-puzzle-trilogy.mjs';
-import {runThemedBonusJourney,runThemedBonusWrongOrder} from './themed-bonus-pilot.mjs';
+import {runThemedBonusJourney} from './themed-bonus-pilot.mjs';
+import {runDryWash} from './dusty-road-bonus-pilot.mjs';
 const out=process.env.DUSTY_CRATE_OUTPUT??'/tmp/dusty-crates';await mkdir(out,{recursive:true});
 if(!process.argv.includes('--main-only'))await withBlockworksRuntime(async r=>{
  r.course=r.sourceModule.DUSTY_ROAD_BONUS_COURSE;r.id='bonus-bryce-canyon';
- const tuning=JSON.stringify(r.TUNING),positive=runInputPilot(r,runThemedBonusJourney);
- assert.equal(positive.state,'finished');assert.equal(positive.cratesBroken,18);assert.equal(positive.deaths,0);assert.equal(positive.gemEarned,true);
- await writeFile(out+'/bonus.json',JSON.stringify(positive,null,2));const wrongOrder=[];
- for(const room of r.course.rooms){
-  r.p.respawn(r.l,true,false,{position:new r.THREE.Vector3(room.a+1,.12,0),heading:new r.THREE.Vector3(0,0,-1)});
-  r.course={...r.sourceModule.DUSTY_ROAD_BONUS_COURSE,rooms:[room]};const first=r.frame;
-  const result=runInputPilot(r,runThemedBonusWrongOrder);wrongOrder.push({pattern:room.pattern,frames:r.frame-first,result:result.result});
- }
- r.p.respawn(r.l,true);r.l.update(0);assert.equal(r.l.crates.length,19);assert.ok(r.l.crates.every(c=>c.alive));assert.ok(r.l.outlinedSurfaces.every(s=>!s.active));assert.equal(r.p.cratesBroken,0);assert.equal(JSON.stringify(r.TUNING),tuning);
- await writeFile(out+'/bonus-negative.json',JSON.stringify({wrongOrder,all19Restored:true,bridgeHidden:true,credit:0},null,2));
- console.log('PASS continuous 18-box Cactus Cache, all three wrong orders and physical retry');
+ const tuning=JSON.stringify(r.TUNING), {p,l}=r;
+ const reset=()=>{
+  p.respawn(l,true);l.update(0);
+  assert.ok(l.crates.every(c=>c.alive && !c.bangUsed && !!c.pending===!!c.wasOutline),'restore crates and both circuits');
+  assert.equal(p.cratesBroken,0);
+ };
+ const lower=runInputPilot(r,runDryWash);
+ assert.equal(lower.state,'finished');assert.equal(lower.deaths,0);assert.equal(lower.gemEarned,false);
+ assert.ok(l.crates.filter(c=>c.wasOutline).every(c=>c.pending),'the lower trail must leave the hoist and freight locked');
+ await writeFile(out+'/bonus-negative.json',JSON.stringify(lower,null,2));
+ reset();
+ const positive=runInputPilot(r,runThemedBonusJourney);
+ assert.equal(positive.state,'finished');assert.equal(positive.cratesBroken,l.totalCrates);assert.equal(positive.deaths,0);assert.equal(positive.gemEarned,true);
+ assert.ok(l.crates.filter(c=>c.bang).every(c=>c.bangUsed));
+ await writeFile(out+'/bonus.json',JSON.stringify(positive,null,2));
+ reset();
+ assert.equal(JSON.stringify(r.TUNING),tuning);
+ console.log('PASS Cactus Cache: depleted stack, low trail, full freight grind, all-box gem and reset');
 },{modulePath:'/src/levels/dusty-road-bonus.ts',source:m=>m.DUSTY_ROAD_BONUS_LEVEL,levelId:'bonus-bryce-canyon',controlFrame:()=>({x:0,z:-1}),maxFrames:18000});
 if(!process.argv.includes('--bonus-only'))await withBlockworksRuntime(async r=>{
  const {p,l,THREE,source,sourceModule:m}=r,report={harvests:[],maxFloorError:0};

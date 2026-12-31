@@ -24061,3 +24061,25 @@ play and cleared 45/45 with no deaths or console errors. The checkpoint
 tests and the Banana Bay and editor bonus flow checks passed. The wider
 bonus suite stopped in the unrelated Titan test when it tried to set the
 read-only `phase` property.
+
+## 2027-01-01 — Dusty Road Bonus · Cactus Cache
+
+About **16 minutes from the prompt to the first playable clear**.
+[Dusty Road](../src/levels/desert-canyon.ts) already starts on the board.
+Its [bonus](../src/levels/dusty-road-bonus.ts) opens on foot, then turns
+the parent's Three Fins climb and high rail over the wash into one puzzle.
+
+Keep the arrow intact to bounce into the overhead switch. Smash the tower
+on the way back down. Chain three stomps up the new stairs, or spin away
+the wooden caps and land on the steel. Catch the brass rail from the oak
+trestle. Grinding through the second switch makes the last four crates
+solid ahead of the rider on the same descent.
+
+Breaking the arrow first put the switch beyond a double jump and spin.
+The lower trail still reached the gate with 9/18 and no gem. The high route
+earned the gem with 18/18. Neither run cost a life. Retrying restored both
+switches, the outlines and the tally. The level validator, canyon contact
+test and Dusty Road bonus payout and return checks passed.
+
+Both routes also finished in Chromium at MAX (1280 × 800) without console
+errors. The 18-crate run took 26.02 seconds of play. TypeScript passed.
