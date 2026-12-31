@@ -391,8 +391,8 @@ export function* willowmill(p) {
   yield* walk(47);
   yield* hold(10, jump);
   yield* walk(52.8);
+  // Charge on the upswing so the jump releases before the tread ends.
   yield* until(() => p.grounded && p.pos.y > 5.6, 'the rising paddle');
-  yield* walk(55.2);
   yield* hold(10, jump);
   yield* walk(65);
   yield { x: 1, spin: true };
@@ -411,10 +411,13 @@ export function* willowmill(p) {
   yield* hold(12, back);
   yield* upstream(67.8);
   yield* hold(18, back);
-  yield* hold(10, left);
+  // Spin on takeoff to clear the first crate at head height. Spin again
+  // after the double jump to clear the pair beside the steel arrow.
   yield { x: -1, spin: true };
-  yield* hold(13, left);
+  yield* hold(24, left);
   yield* hold(2, back);
+  yield left;
+  yield { x: -1, spin: true };
   yield* upstream(58.6);
 
   // Hold Jump through the rebound. Reverse direction in the air to

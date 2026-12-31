@@ -24139,6 +24139,32 @@ with 27/27, the gem, no deaths, no bails and no console errors. Running
 `node tools/sunset-safari-greybox/play.mjs --all --from=7 --to=7`
 banked all 27 at Giraffe Gate. The combined tally stays at 229.
 
+### Willowmill collision and route check
+
+The first playable fix took about **3 minutes from the follow-up**.
+The two banks now meet at the same vertex positions with no internal
+caps. Joined wheel rims and single-piece arrows cleared the remaining
+overlaps. The scan found no overlapping coplanar faces in 3,186 authored
+triangles. The trim stays at least 3.5 cm clear of the paddles.
+
+The original jump dipped into the first rising paddle for three frames.
+A higher takeoff and narrower near paddles give the rider room to land
+and turn. All twelve undersides meet the head contact plane. Support and
+side checks covered a full turn of both wheels. The player passed 72 drops
+and upward jumps, 152 side approaches and eight bank climbs.
+
+The [replay](../tools/sunset-safari-greybox/ride.mjs) now charges on the
+upswing. Spin as you jump back from the island to clear the first crate
+at head height. Spin again after the double jump to clear the pair beside
+the steel arrow. One early spin alone left 26/27.
+
+The direct exit gave 20/27. Using the far switch and taking a low bounce
+gave 23/27. Holding Jump and spinning into the high switch gave 27/27.
+After missing the transfer, I rode a lower paddle around and jumped back
+from the island a step later for another 27/27. The level check and return
+through Giraffe Gate passed. Chromium at MAX (1600 × 900) awarded the gem
+in 21 seconds with no deaths, bails or console errors.
+
 ## 2027-01-01 — Banana Bay (Grey Box) Bonus · Lifeguard Lockup
 
 About **6 minutes from prompt to playable** and 12 minutes to the first
