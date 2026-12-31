@@ -10,7 +10,7 @@
 // turns, climbs over roofs, flies across a harbour, rides a pier coaster and lets go for a finish on
 // foot. That path, the flights, camera shots and moving set pieces are the level's `kiteRoute` (see
 // src/kiteRoute.ts). docs/beach-street/GREYBOX_ROUTE.md has the map, the colour key, the names to dress
-// by and how a set piece is rigged. The bonus room is still the December copy.
+// by and how a set piece is rigged. The bonus uses the big wheel for a crate puzzle on foot.
 //
 // Nothing connects either file to the published course: edit the JSON by hand (or replace it with an
 // export from the in-game editor) and never regenerate it from the published sources.

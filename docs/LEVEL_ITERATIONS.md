@@ -23972,3 +23972,32 @@ With `--all --slide --bonus`, the midway banked 142 + 29 for all 171
 and the gem. The checkpoint and Haunted Hassle campaign flow tests passed.
 The wider bonus suite stopped in an unrelated Titan test that assigns to
 the read-only `phase` property.
+
+## 2027-01-01 — Beach Street (Grey Box) Bonus · Rooftop Deliveries
+
+About **10 minutes from the prompt to the first playable 37-crate clear**.
+The kite already tows the board for 4.39 km. This [bonus](../src/levels/beach-street-greybox-bonus.json)
+continues the walk from the terrace across the market and arcade roofs to
+the pier. The first version put the delivery above the big wheel. Ripcord
+River also hits boxes at the crest, so the delivery moved below the axle.
+
+Slam the bound load on the pier to reveal a steel arrow. Hold Jump on it
+to hit the green switch and clear the nine Nitro crates guarding the hub.
+Ride up on the left, jump to the hub and slam the six strapped crates.
+Follow the fruit down on the right. Jump and spin just above the water
+to collect three parcels, including a life. Stay aboard to come back up.
+Five gondolas leave room to jump between the hub and the moving decks.
+
+The direct ride over the wheel finished with 16/37. Landing on the guarded
+hub or falling into the water reset both switches and all four outlines.
+Missing the low row and riding another circuit still earned the gem.
+The linked session test banked zero crates on failure and 37 on the retry,
+bringing the parent total to 157. The level check passed. The crate report
+found all outlines wired but missed the green switch's launch because
+the arrow starts as an outline.
+
+At MAX in Chromium (1600 × 900), the run from the level menu finished in
+80.1 seconds of play with 37/37, the gem, no deaths and no console errors.
+TypeScript, checkpoint tests and the Beach Street and fallback flow cases
+passed. The wider flow test stopped in the unrelated Titan fixture when
+it tried to assign a read-only phase.
