@@ -366,17 +366,80 @@ export function route(from, to, all, margin) {
   return config;
 }
 
-// Willowmill Cache has two short crossings and a suspended life on the second.
+// Willowmill Cache. The caller supplies ordinary ground spins via respond().
 export function* willowmill(p) {
-  function* walk(x) {
-    for (let f = 0; p.pos.x < x; f++) {
-      if (f >= 300) throw Error('Stopped in Willowmill Cache before x=' + x);
-      yield { x: 1 };
+  function* until(ready, target, input = {}) {
+    for (let f = 0; !ready(); f++) {
+      if (f >= 600) throw Error('Stopped in Willowmill Cache before ' + target);
+      yield typeof input === 'function' ? input(f) : input;
     }
   }
-  yield* walk(.5);
-  for (let i = 0; i < 3; i++) yield { x: 1, jump: true };
-  yield* walk(17.3);
-  for (let i = 0; i < 12; i++) yield { x: 1, jump: true };
-  yield* walk(51);
+  function* hold(frames, input = {}) {
+    for (let i = 0; i < frames; i++) yield input;
+  }
+  const right = { x: 1 }, left = { x: -1 };
+  const jump = { ...right, jump: true }, back = { ...left, jump: true };
+  const walk = (x, input = right) => until(() => p.pos.x >= x, 'x=' + x, input);
+  const upstream = x => until(() => p.pos.x <= x, 'x=' + x, left);
+  const swim = x => walk(x, f => ({ x: 1, spin: f % 18 === 0 }));
+
+  // The faster second current brings the rider to the rising wheel.
+  yield* walk(-6);
+  yield* swim(5);
+  yield* walk(16);
+  yield* swim(42);
+  yield* walk(47);
+  yield* hold(10, jump);
+  yield* walk(52.8);
+  yield* until(() => p.grounded && p.pos.y > 5.6, 'the rising paddle');
+  yield* walk(55.2);
+  yield* hold(10, jump);
+  yield* walk(65);
+  yield { x: 1, spin: true };
+
+  // Pass the outlines. Hit the far switch, then ride its wheel back
+  // towards the island and spin through the newly solid row on the left.
+  yield* walk(65.7);
+  yield* hold(21, jump);
+  yield* hold(26, right);
+  yield* hold(2, jump);
+  yield* walk(73.25);
+  yield { x: 1, spin: true };
+  yield* walk(76.7);
+  yield* until(() => p.grounded, 'the far wheel');
+  yield* upstream(74.3);
+  yield* hold(12, back);
+  yield* upstream(67.8);
+  yield* hold(18, back);
+  yield* hold(10, left);
+  yield { x: -1, spin: true };
+  yield* hold(13, left);
+  yield* hold(2, back);
+  yield* upstream(58.6);
+
+  // Hold Jump through the rebound. Reverse direction in the air to
+  // hit the high switch and land back on the island.
+  yield* until(() => p.bounceJump && p.pos.y > 9, 'the steel arrow', { jump: true });
+  yield* walk(61.6, jump);
+  yield { x: 1, jump: true, spin: true };
+  yield* walk(66.35);
+  yield* until(() => p.grounded, 'the island');
+  yield* walk(67.1);
+  yield* hold(18, jump);
+  yield* hold(26, right);
+  yield* hold(2, jump);
+  yield { x: 1, spin: true };
+
+  // Jump against the rotation. Double through the cap for the life.
+  yield* walk(77.55);
+  yield* until(() => p.grounded, 'the crown');
+  yield* hold(12, { jump: true });
+  yield* hold(7, right);
+  yield* hold(2, { x: 1, spin: true });
+  yield* hold(8);
+  yield* hold(2, { jump: true });
+  yield* hold(11);
+  yield* walk(81.35);
+  yield* hold(8, jump);
+  yield* walk(104);
 }

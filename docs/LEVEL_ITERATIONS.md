@@ -24001,3 +24001,31 @@ At MAX in Chromium (1600 × 900), the run from the level menu finished in
 TypeScript, checkpoint tests and the Beach Street and fallback flow cases
 passed. The wider flow test stopped in the unrelated Titan fixture when
 it tried to assign a read-only phase.
+
+## 2027-01-01 — Sunset Safari (Grey Box) Bonus · Willowmill Cache
+
+The first playable layout took about **5 minutes from the prompt**.
+The first 27-box clear took 13 minutes. The revised
+[Willowmill crossing](../src/levels/sunset-safari-greybox-bonus.json)
+took about 29 minutes from the prompt to a full clear. Sunset Safari
+already has long board runs and grinds, so the board stays optional here.
+
+The [batch review](BONUS_UNIQUENESS.md) identified a tide and TNT sequence
+shared with Deadwater Park. The new current carries the swimmer to two
+wheels turning in opposite directions. Cross the near wheel while its
+crates are outlines. Hit the switch over the far wheel and ride it back
+towards the island. Jump left, spin through the three new crates and land
+on the steel arrow. Reverse direction on the rebound to hit the high
+switch. Return to the far wheel for the last four, including the life.
+
+A double jump from the near wheel missed the high switch before the arrow
+appeared. The short exit paid 20/27 with both switches untouched. On a
+missed return jump a low paddle carried the rider under the far wheel and
+back up for a second try. That retry collected 27/27 without a death.
+
+The validator passed and the audit found all eight outlines wired. Its
+static reach check missed the jump between the wheels. In Chromium at
+MAX (1600 × 900), the room opened from MENU and the crossing took 21 s
+with 27/27, the gem, no deaths, no bails and no console errors. Running
+`node tools/sunset-safari-greybox/play.mjs --all --from=7 --to=7`
+banked all 27 at Giraffe Gate. The combined tally stays at 229.
