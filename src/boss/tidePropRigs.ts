@@ -165,7 +165,7 @@ export class LogBody {
   step(dt: number, s: StoolState, sea: number): void {
     const { thing, give } = this, cut = this.state === null, fresh = this.state !== s.state, before = this.state; this.state = s.state;
     if (fresh) { this.over = cut && s.state === 'broken'; if (s.state === 'flying') this.spin = 13; if (s.state === 'whole') this.own = 0; }
-    if (s.state === 'away' || this.over) { thing.shown = false; this.was.copy(s.at); this.v.set(0, 0, 0); return; }
+    if (s.bounce || s.state === 'away' || this.over) { thing.shown = false; this.was.copy(s.at); this.v.set(0, 0, 0); return; }
     const leapt = cut || !thing.shown || this.was.distanceToSquared(s.at) > 6; thing.shown = true;
     if (s.state === 'broken') {
       if (fresh) this.burst(s);
@@ -191,7 +191,7 @@ export class LogBody {
   dispose(): void { this.thing.dispose(); }
 }
 /** How a log lies: turned about its own length, and that leant. */
-export function poise(s: StoolState, out: THREE.Quaternion): THREE.Quaternion { return out.setFromEuler(_e.set(s.tiltX, 0, s.tiltZ)).multiply(_q.setFromAxisAngle(UP, s.turn)); }
+export function poise(s: StoolState, out: THREE.Quaternion): THREE.Quaternion { return out.setFromEuler(_e.set(s.tiltX, 0, s.tiltZ)).multiply(_q.setFromAxisAngle(UP, s.bounce ? 0 : s.turn)); }
 
 /** One coconut. */
 export class NutBody {

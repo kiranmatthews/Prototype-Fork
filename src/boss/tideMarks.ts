@@ -3,16 +3,13 @@ import type { TideMark, TidePart, TideScene } from './tideTypes';
 
 // WHAT THE FIGHT SAYS TO THE RIDER, drawn flat where it is meant. Orange: get off, it hurts. Cyan: now. Rings that run
 // outward: come down on it. Arcs going round: spin it. Nothing else in the picture has either colour, and these are lit by nothing: they
-// are the same at noon and by the moon. Three draws: everything flat, everything that circles, and the plumb line.
+// are the same at noon and by the moon. Two draws: the flat marks and the arcs.
 
 const MARKS = 20, ARCS = 12;
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const KINDS: Record<Exclude<TideMark['kind'], 'arcs'>, number> = { danger: 0, ripples: 1, foam: 2, aim: 3 };
 /** What goes round the king goes round all of him (m). */
 const GIRTH = 2.5;
-/** The ring under him is white for so long at first (s): he is thrown off a stool a moment before that is marked for the next blow, and it is not to say of that one that it is the place. And it turns
- * white again at once: what is marked is not good for as long as that would take. */
-const SURE = .06;
 /** How fast foam becomes orange, and white again (per second). */
 const WARMS = 5;
 /** How far toward the lens a mark is drawn from where it lies (m): over the rope round a stool, and not over the feet of who stands there. */
@@ -52,11 +49,13 @@ void main() {
     c = mix(c, vec3(1., .36, .03), last * full * beat * .6); c = mix(c, HOT, last * rim * (.75 + .25 * beat));
     c = mix(c, vec3(1., .42, .12), line(r - front, .055) * (1. - last) * in_);
   } else if (kind < 1.5) {
-    // Rings that run outward over something to come down on.
-    float in_ = inside(r - R), go = fract(own * .95), k = 0.; c = CYAN;
-    for (int i = 0; i < 3; i++) { float t = fract(own * .95 + float(i) / 3.), at = R * (.08 + .92 * t); k = max(k, line(r - at, .05 + .085 * sin(3.1416 * min(1., t * 1.05))) * smoothstep(0., .12, t) * (1. - smoothstep(.86, 1., t))); }
-    float rim = line(r - R + .07, .065), eye = 1. - smoothstep(.0, .34, r);
-    a = max(in_ * .30, max(k, rim)); c = mix(c, ICE, max(k * .75, eye * .5)); a = max(a, eye * .7);
+    // A ripple at the edge of the opening. Leave the middle clear for the yellow X.
+    float go = fract(own * .95), at = R * mix(.58, .96, go);
+    float rim = line(r - R + .065, .06);
+    float ripple = line(r - at, .047) * sin(3.1416 * go);
+    float glow = smoothstep(.42 * R, R, r) * inside(r - R);
+    a = max(rim, max(ripple * .65, glow * .26));
+    c = mix(CYAN, ICE, .24 * ripple);
   } else if (kind < 2.5) {
     // Water that has gone over it and is not done: a boiling mat of foam, orange all through, and hottest at its edge and where it runs out to that: not to be stood on.
     // While nobody is near enough for it to hurt it is no more than surf: the colour that has in this light, and as quiet.
@@ -71,8 +70,7 @@ void main() {
   } else {
     // A ring that closes on the one that lies there, and what is inside of that fills as it does. (Of two, the one that comes later is only edged, and has no ring yet.)
     float stay = line(r - R + .08, .06 + .05 * heat), at = R * mix(2.15, 1., heat), come = line(r - at, .05 + .08 * heat);
-    float cross_ = max(inside(abs(vAt.x * R) - .08) * inside(abs(vAt.y * R) - .42), inside(abs(vAt.y * R) - .08) * inside(abs(vAt.x * R) - .42));
-    a = max(max(stay, come * smoothstep(0., .1, heat)), max(inside(r - R) * (.16 + .56 * heat), cross_));
+    a = max(max(stay, come * smoothstep(0., .1, heat)), inside(r - R) * (.16 + .56 * heat));
     c = mix(c, HOT, last * max(stay, come) * (.75 + .25 * sin(own * 34.)));
   }
   if (a < .004) discard;
@@ -124,38 +122,6 @@ export class TideArcs {
   dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
 }
 
-// The plumb: a ring at the height of what he should come down on, straight under him, and a line up to his feet. Height reads
-// as depth from up here, so this is the only thing in the picture that says where he really is. It is seen through anything.
-const plumbVertex = /* glsl */`
-attribute float aLine; varying vec2 vAt; varying float vLine; uniform vec4 uFoot; uniform float uTop, uSize, uPixel;
-void main() {
-  vAt = position.xy; vLine = aLine; vec4 c;
-  if (aLine < .5) c = modelViewMatrix * vec4(uFoot.xyz + vec3(position.x, 0., position.y) * uSize * 1.3, 1.);
-  else { // (always a line's width across, whichever way he is seen from)
-    c = modelViewMatrix * vec4(uFoot.x, mix(uFoot.y, uTop, position.y * .5 + .5), uFoot.z, 1.); c.x += position.x * max(.085, -c.z * uPixel);
-  }
-  gl_Position = projectionMatrix * c;
-}`;
-const plumbFragment = /* glsl */`
-varying vec2 vAt; varying float vLine; uniform float uOver, uTime, uSize, uShow;
-float band(float d, float w) { float s = fwidth(d) * .8; return 1. - smoothstep(w - s, w + s, abs(d)); }
-void main() {
-  vec3 ink = vec3(.018, .012, .035), c; float a, light;
-  if (vLine < .5) {
-    float r = length(vAt) * uSize * 1.3, R = uSize, ring = band(r - R, .085 + .03 * uOver);
-    float dot_ = 1. - smoothstep(.10, .10 + fwidth(r) * 1.5, r);
-    light = max(ring, dot_); a = max(light, max(band(r - R, .17 + .03 * uOver) * .62, (1. - smoothstep(.16, .2, r)) * .62)); a = max(a, step(r, R) * mix(.16, .34, uOver));
-    c = mix(ink, vec3(1.), light); c = mix(c, vec3(.016, .62, .87), uOver * (1. - light) * step(r, R - .16));
-  } else {
-    float x = abs(vAt.x), s = fwidth(vAt.x); light = 1. - smoothstep(.42 - s, .42 + s, x); a = max(light, (1. - smoothstep(1. - s, 1., x)) * .5) * mix(1., .55, vAt.y * .5 + .5);
-    c = mix(ink, vec3(1.), light);
-  }
-  float beat = .5 + .5 * sin(uTime * 15.);
-  c = mix(c, mix(vec3(.016, .66, .92), vec3(.62, 1., 1.), beat * .6), uOver * light);
-  gl_FragColor = vec4(c, a * uShow);
-  #include <colorspace_fragment>
-}`;
-
 interface Held { kind: TideMark['kind']; x: number; y: number; z: number; r: number; heat: number; px: number; py: number; pz: number; pr: number; pheat: number;
   /** How fast its time is running out (1/s), how white it is (or foam: how far it has come up), how far it has come up, and when it was first seen. */
   rate: number; last: number; shown: number; since: number; tiltX: number; tiltZ: number; ptiltX: number; ptiltZ: number; seen: boolean; }
@@ -167,26 +133,18 @@ export class TideMarks implements TidePart {
   private readonly aSay = new THREE.InstancedBufferAttribute(new Float32Array(MARKS * 4), 4).setUsage(THREE.DynamicDrawUsage);
   private readonly aLean = new THREE.InstancedBufferAttribute(new Float32Array(MARKS * 2), 2).setUsage(THREE.DynamicDrawUsage);
   private readonly arcs = new TideArcs(ARCS);
-  private readonly plumb: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly held = new Map<string, Held>();
   private clock = 0; private dt = 0;
-  /** The plumb now and a step ago: where he is, and the height it lies at, which goes to a new one quickly but not at once. */
-  private readonly foot = new THREE.Vector4(); private readonly footWas = new THREE.Vector4();
-  private hung = false; private hangs = 0; private over = 0; private overWas = 0; private show = 0; private showWas = 0;
-
   constructor() {
     this.root.name = 'King Tide marks';
     const card = new THREE.InstancedBufferGeometry(); card.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3)); card.setIndex([0, 1, 2, 0, 2, 3]);
     card.setAttribute('aAt', this.aAt); card.setAttribute('aSay', this.aSay); card.setAttribute('aLean', this.aLean); card.instanceCount = 0;
     this.flat = new THREE.Mesh(card, new THREE.ShaderMaterial({ name: 'tide-marks', vertexShader: flatVertex, fragmentShader: flatFragment, uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
-    this.flat.material.forceSinglePass = true; this.flat.name = 'Marks'; this.flat.renderOrder = 6;
-    const rod = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setAttribute('aLine', new THREE.Float32BufferAttribute([1, 1, 1, 1, 0, 0, 0, 0], 1)); rod.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-    this.plumb = new THREE.Mesh(rod, new THREE.ShaderMaterial({ name: 'tide-plumb', vertexShader: plumbVertex, fragmentShader: plumbFragment, uniforms: { uFoot: { value: new THREE.Vector4() }, uTop: { value: 0 }, uSize: { value: .82 }, uPixel: { value: .0021 }, uOver: { value: 0 }, uShow: { value: 0 }, uTime: { value: 0 } },
-      transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
-    this.plumb.material.forceSinglePass = true; this.plumb.name = 'Plumb'; this.plumb.renderOrder = 40;
-    this.root.add(this.flat, this.arcs.mesh, this.plumb);
+    this.flat.material.forceSinglePass = true; this.flat.name = 'Marks';
+    this.flat.renderOrder = 1; // Above the water, under the player's landing X.
+    this.root.add(this.flat, this.arcs.mesh);
     this.root.traverse(o => { o.frustumCulled = false; o.userData.visualOnly = true; });
-    this.flat.visible = this.plumb.visible = false;
+    this.flat.visible = false;
   }
 
   update(dt: number, scene: TideScene): void {
@@ -194,13 +152,6 @@ export class TideMarks implements TidePart {
     for (const h of this.held.values()) h.seen = false;
     for (const m of scene.marks) this.take(m, scene, dt);
     for (const [key, h] of this.held) if (!h.seen) this.held.delete(key);
-    const p = scene.plumb; this.footWas.copy(this.foot); this.overWas = this.over; this.showWas = this.show;
-    this.hangs = p.on ? this.hangs + dt : 0; const over = p.over && this.hangs > SURE;
-    if (p.on) {
-      this.foot.set(p.at.x, this.hung ? this.foot.y + (p.y - this.foot.y) * (1 - Math.exp(-dt * 26)) : p.y, p.at.z, p.at.y);
-      if (!this.hung) { this.footWas.copy(this.foot); this.over = this.overWas = 0; }
-    }
-    this.hung = p.on; this.over += clamp((over ? 1 : 0) - this.over, -dt * 40, dt * 14); this.show += clamp((p.on ? 1 : 0) - this.show, -dt * 9, dt * 20);
   }
 
   private take(m: TideMark, scene: TideScene, dt: number): void {
@@ -235,9 +186,6 @@ export class TideMarks implements TidePart {
     }
     this.flat.geometry.instanceCount = n; this.flat.visible = n > 0; this.flat.material.uniforms.uTime.value = time; if (n) this.aAt.needsUpdate = this.aSay.needsUpdate = this.aLean.needsUpdate = true;
     this.arcs.draw(time);
-    const show = lerp(this.showWas, this.show, a), u = this.plumb.material.uniforms; this.plumb.visible = show > .01; if (!this.plumb.visible) return;
-    (u.uFoot.value as THREE.Vector4).lerpVectors(this.footWas, this.foot, a); u.uTop.value = u.uFoot.value.w; u.uFoot.value.y += .04; u.uTime.value = time; u.uShow.value = show;
-    const over = lerp(this.overWas, this.over, a); u.uOver.value = over; u.uSize.value = .82 + over * (.1 + .07 * Math.sin(time * 15));
   }
 
   /** What is open to be spun says so to the end, and flickers when the end is near. */
@@ -247,9 +195,9 @@ export class TideMarks implements TidePart {
   }
 
   cut(scene: TideScene): void {
-    this.held.clear(); this.hung = false; this.hangs = 0; this.show = this.showWas = this.over = this.overWas = 0;
+    this.held.clear();
     for (const m of scene.marks) this.take(m, scene, 0);
     for (const h of this.held.values()) { h.shown = 1; if (h.kind === 'foam') h.last = 1; }
   }
-  dispose(): void { this.flat.geometry.dispose(); this.flat.material.dispose(); this.arcs.dispose(); this.plumb.geometry.dispose(); this.plumb.material.dispose(); this.root.removeFromParent(); }
+  dispose(): void { this.flat.geometry.dispose(); this.flat.material.dispose(); this.arcs.dispose(); this.root.removeFromParent(); }
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { LaunchPresentation } from './animation/launchJump';
+import { CameraHeroFraming } from './cameraHeroFraming';
 
 /** Metres/seconds. The boss longfall camera inspires the vertical lag, but Roo
  * needs more horizontal clearance and a bounded pullback for platform landings. */
@@ -20,6 +21,16 @@ export interface AuthoredLaunchCamera {
    * still square to the line he is on, so left and right are where they were. Absent, a side view keeps its angle. */
   sideTilt?: number;
 }
+
+/** A wide arena can provide the space needed to see both a launch and the action around it. */
+export interface LaunchFraming {
+  /** Extra distance behind the rider at full weight, in metres. */
+  readonly pullback: number;
+  /** The vertical extent to keep in shot, in level coordinates. */
+  readonly bounds: THREE.Box3;
+}
+
+export type LaunchCameraFrame = Pick<LaunchPresentation, 'id' | 'strength' | 'gather' | 'regular'>;
 
 /** Restores the underlying camera before its next update. It never writes the
  * input heading, character transform, physics state or field of view. */
@@ -43,6 +54,8 @@ export class LaunchCamera {
   private readonly shotPosition=new THREE.Vector3();
   private readonly shotRotation=new THREE.Quaternion();
   private readonly aim=new THREE.Vector3();
+  private readonly arm=new THREE.Vector3();
+  private readonly framing=new CameraHeroFraming();
   private readonly matrix=new THREE.Matrix4();
   private readonly up=new THREE.Vector3(0,1,0);
   private readonly crane=new THREE.Quaternion();
@@ -161,7 +174,7 @@ export class LaunchCamera {
     camera.position.sub(subject).applyQuaternion(this.crane).add(subject);
     camera.quaternion.premultiply(this.crane);
   }
-  apply(camera:THREE.PerspectiveCamera,subject:THREE.Vector3,launch:LaunchPresentation|null,dt:number,snap:boolean,lookX=0,sideView=false,authored?:AuthoredLaunchCamera):void {
+  apply(camera:THREE.PerspectiveCamera,subject:THREE.Vector3,launch:LaunchCameraFrame|null,dt:number,snap:boolean,lookX=0,sideView=false,authored?:AuthoredLaunchCamera,arena?:LaunchFraming):void {
     const t=Math.max(0,Math.min(.1,dt));
     if(snap){this.weight=0;this.launchId=-1;this.activeLastFrame=false;this.side=false;this.sideOffset=this.tilt=this.tiltSpeed=0;}
     const active=!!launch;
@@ -193,6 +206,7 @@ export class LaunchCamera {
     this.weight=THREE.MathUtils.damp(this.weight,target,4.6/duration,t);
     if(!active&&this.weight<.001&&!this.follow&&this.tilt===0&&(!this.side||this.sideRelease>=LAUNCH_CAMERA.exitSeconds)){
       this.softenBounce(camera,subject,undefined,0,t,snap);
+      this.framing.reset();
       this.weight=0;this.activeLastFrame=false;this.side=false;this.sideOffset=0;return;
     }
     this.basePosition.copy(camera.position);this.baseRotation.copy(camera.quaternion);this.saved=true;
@@ -228,9 +242,18 @@ export class LaunchCamera {
       // underneath during the half-second release.
       this.activeLastFrame=false;
     }
-    camera.position.lerpVectors(this.basePosition,this.shotPosition,this.weight);
     camera.quaternion.slerpQuaternions(this.baseRotation,this.shotRotation,this.weight);
+    if (arena) {
+      // The arena lens is low and much farther away. Interpolating the eyes in
+      // world space while pitching down can sweep straight past his head.
+      // Mix the two eye offsets in their own camera axes, then turn with him.
+      this.arm.subVectors(this.basePosition,subject).applyQuaternion(this.crane.copy(this.baseRotation).invert());
+      this.aim.subVectors(this.shotPosition,subject).applyQuaternion(this.crane.copy(this.shotRotation).invert());
+      this.aim.z+=arena.pullback;
+      camera.position.lerpVectors(this.arm,this.aim,this.weight).applyQuaternion(camera.quaternion).add(subject);
+    } else camera.position.lerpVectors(this.basePosition,this.shotPosition,this.weight);
     this.softenBounce(camera,subject,launch?.regular?.deckY,soft,t,snap);
+    if (arena) this.framing.apply(camera,arena.bounds,t,snap);
     camera.updateMatrixWorld();
     this.activeLastFrame=active;
   }

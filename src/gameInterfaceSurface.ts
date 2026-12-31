@@ -38,7 +38,7 @@ export class GameInterfaceSurface {
   private readonly measurements = new Map<HTMLElement, ElementPaintMeasurement>();
   private observedRenderer: THREE.WebGLRenderer | null = null;
   private readonly invalidate = (): void => { this.paintRevision++; };
-  /** The first level's coach, while there is one (main.ts). */
+  /** The tutorial or encounter's active control hints (main.ts). */
   coach: CoachScreen | null = null;
   constructor(private competition?: CompetitionPresentation) {
     const style = document.createElement("style");

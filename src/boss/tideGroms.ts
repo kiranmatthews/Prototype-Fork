@@ -58,9 +58,6 @@ export class TideGroms {
   /** Those still to be beaten, those on their way included. */
   get alive(): number { let n = 0; for (const g of this.pool) if (g.role === 'wave' && (g.due >= 0 || g.lives)) n++; return n; }
 
-  /** There is one on this stool, or on its way there, that nobody can come down on. */
-  spines(stool: number): boolean { return this.pool.some(g => g.kind === 'urchin' && g.lives && (g.stool === stool || g.goal === stool)); }
-
   // ---- what the fight asks of them -----------------------------------------------------------------------------------
 
   private fresh(kind: GromKind): Grom | null {

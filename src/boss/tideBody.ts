@@ -11,6 +11,7 @@ import type { KingAct, KingState } from './tideTypes';
 
 /** How far over his soles (over his seat, when he sits) the top of his head is held, where his act says nothing of it (m). */
 const TALL = 5.9;
+export const STOMP_RADIUS = { crown: 1.5, navel: 1.7 };
 /** Half of him, for whoever walks into him, and how much of him there is to walk into (m); and where that is while there is nothing to. (No wider: whoever hangs from
  * the rim of the stool he stands on climbs up at its corners, too.) */
 const STOUT = 1, CHEST = 3.8, SUNK = -200;
@@ -60,16 +61,25 @@ export class KingBody implements KingState {
   /** He is somewhere to be walked into. */
   get stands(): boolean { return this.shown && !ACT[this.act].loose && !FLOATS.has(this.act) && this.act !== 'heap'; }
 
+  /** The yellow X uses the same live target and footprint as a hit. */
+  landingAt(x: number, z: number): number | null {
+    const { open, openAt } = this;
+    if (!this.shown || (open !== 'crown' && open !== 'navel')) return null;
+    return Math.hypot(x - openAt.x, z - openAt.z) < STOMP_RADIUS[open] ? openAt.y : null;
+  }
+
   /** What of him is under a rider who has just come down through it: what he is there to hit; some other part of him, which gives and no more; or nothing. */
   under(before: THREE.Vector3, p: THREE.Vector3, falling: boolean): 'open' | 'back' | null {
     const { loose, head = TALL } = ACT[this.act]; if (!falling || !this.shown || loose) return null;
     const d = Math.hypot(p.x - this.at.x, p.z - this.at.z), through = (y: number): boolean => before.y > y - .5 && p.y <= y + .05;
+    const target = this.landingAt(p.x, p.z);
+    if (target !== null && through(target)) return 'open';
     if (FLOATS.has(this.act)) {
-      const { x, y, z } = this.openAt; if (this.open === 'navel' && through(y) && Math.hypot(p.x - x, p.z - z) < 1.7) return 'open';
+      const { x, y, z } = this.openAt;
       // (he lies along the lane)
       return through(y - .5) && Math.hypot((p.x - x) / 1.9, p.z - z) < 1.75 ? 'back' : null;
     }
-    if (this.open === 'crown') { const { y } = this.openAt; if (through(y) && d < 1.5) return 'open'; return through(y - .9) && d < 2.1 ? 'back' : null; }
+    if (this.open === 'crown') return through(this.openAt.y - .9) && d < 2.1 ? 'back' : null;
     const top = this.at.y + head;
     return through(top + .3) && d < 1.2 || through(top - 1) && d < 1.8 ? 'back' : null;
   }

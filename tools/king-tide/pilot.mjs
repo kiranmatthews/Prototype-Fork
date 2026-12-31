@@ -34,7 +34,7 @@ export const GOOD = { react: .22, read: .08, sigma: .04, lapse: .02, mix: .02, a
  *   rash: how often he is off to the next stool before he has looked where it is
  *   leads: how much he allows for the drift of a stool he jumps for (0..1)
  *   taps: how often he taps Jump as he is thrown; press: for how many steps more than he must he holds it, at most
- *   without: 'jump' | 'spin' | 'hop' (he never leaves the stool he is on)
+ *   without: 'jump' | 'spin' | 'slam' | 'hop' (he never leaves the stool he is on)
  *   keys: eight ways and no more; glide: he holds Spin in every air
  *   shift, kind: everything of that kind met so much too late (s) */
 /** @param {Person} person */
@@ -89,13 +89,23 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     if (m.air > 18) m.blind = false; // (and then he does look)
     // (off his shoulders too: he sees where he has come down, and aims again)
     if (b.flung && (!m.flung || p.vVel > m.fell + 12)) { m.thrown = m.clock; m.blind = false; m.wakes = m.clock + Math.max(0, Math.round((react + slip(`throw${m.clock}`)) * 60)); m.doubled = false; m.tap = roll() < taps ? m.clock + Math.floor(roll() * 12) : -1; m.x = miss * gauss(); m.z = miss * gauss(); }
+    const here = b.on >= 0 && b.on < 9 ? b.stools[b.on] : null;
+    if (p.trampolineAir && p.vVel > m.fell + 12) {
+      m.thrown = m.clock; m.wakes = m.clock + late; m.air = 1; m.doubled = m.blind = false;
+      m.to = null; m.ledge = b.round === 3 && b.foam < 1 && z < -4 && Math.abs(x) < 5 && can.hop;
+      if (b.round === 3 && !m.ledge && can.hop) {
+        // Cross from a near net, or look for a firm deck while the surf clears.
+        const next = row('far').filter(o => o.d < 9 && (z > -4 || !o.o.bounce))[0];
+        if (next) m.to = next.o.id;
+      }
+    }
     m.flung = b.flung > 0; m.fell = p.vVel; if (ground) m.thrown = 0;
 
     // ---- what is about to come down, and where he had better be ----------------------------------------------------------
     if (b.threat && (!m.threat || m.threat.stool !== b.threat.stool || b.threat.left > m.threat.left + .5)) m.serial++;
     m.threat = b.threat;
     if (b.nuts.some(n => n.state === 'held' && n.stool < 0) && !m.held) m.nut++; m.held = b.nuts.some(n => n.state === 'held' && n.stool < 0);
-    const threat = b.threat && made.threat?.stool === b.threat.stool ? b.threat : null, his = seat(b), here = b.on >= 0 && b.on < 9 ? b.stools[b.on] : null;
+    const threat = b.threat && made.threat?.stool === b.threat.stool ? b.threat : null, his = seat(b);
     const bad = o => threat?.stool === o.id || o.id === his;
     /** The easiest to get to of those next door to one that are up and out of trouble. */
     const beside = from => from.next.map(i => b.stools[i]).filter(o => o.up && !bad(o)).map(o => ({ o, d: far(o) + (o.load > 1 ? 2 : 0) + (made.groms.some(g => live(g) && near(g.at, o.at) < STOOL) ? 3 : 0) })).sort((a, c) => a.d - c.d)[0]?.o;
@@ -154,7 +164,7 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
       // (when his belly goes off along the lane under him, he does not lose sight of it; when it goes under, there is nothing left of him but bubbles)
       const open = b.round === 4 ? b.open === 'navel' || OFF.test(b.beat) : made.open === 'crown' && b.open === 'crown';
       if (open && (m.thrown || m.him) && y > b.openAt[1] - 2.6 && !wrong(`air${m.serial}.${b.bounces}`, .5)) { to = [b.openAt[0], b.openAt[2]]; h = b.openAt[1]; wide = b.round === 4 ? 1.5 : 1.3; }
-      else if (m.ledge && b.foam < .5) { to = [clamp(x, 2.4), ROCK.z + 2.4]; h = ROCK.top; wide = 1.7; } // (right up against the throne: that stops him)
+      else if (m.ledge && b.foam < 1) { to = [clamp(x, 2.4), ROCK.z + 2.4]; h = ROCK.top; wide = 1.7; } // (right up against the throne: that stops him)
       else if (goal?.up && !(threat?.stool === goal.id && threat.left < 1.2)) to = lead(goal, falls(goal.at[1]));
       else {
         // Nowhere in particular; or that is no place to be any more. (One that is marked will do if the others are too far, and there is time to be off it again.)
@@ -164,11 +174,18 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
       }
       if (to && !(m.thrown && m.clock < m.wakes)) {
         const tx = to[0] + m.x, tz = to[1] + m.z, d = Math.hypot(tx - x, tz - z); if (d > .35) push(tx, tz, Math.min(1, d / .6));
-        if (can.jump && m.saves && !m.doubled && p.vVel < 3 && m.air > 8 + late / 2 && y > h - 1.2 && d - wide > RUN * (falls(h) + (glide ? .3 : 0))) { m.doubled = true; m.press = 3; }
+        if (m.saves && p.vVel < 3 && m.air > 8 + late / 2 && y > h - 1.2 && d - wide > RUN * (falls(h) + (glide ? .3 : 0))) {
+          // An early tap spent the second jump. Use a spin glide to cross the rest of a long gap.
+          if (b.flung && m.tap >= 0 && m.clock >= m.tap + 3) s.spinHeld = can.spin;
+          else if (can.jump && !m.doubled) { m.doubled = true; m.press = 3; }
+        }
       }
+      // Follow the finisher prompt once the moving belly is underfoot.
+      if (without !== 'slam' && made.bounces === 1 && b.open === 'navel' && y > b.openAt[1] && p.vVel < 2 && near(b.openAt, me) < 1.1) s.grabHeld = true;
       // A grom, or an urchin, where he is coming down.
       for (const g of made.groms) if (live(g) && near(g.at, me) < 2.3 && Math.abs(g.at[1] - y) < 2.4 && p.vVel < 0 && !wrong(`under${g.id}`)) spin();
-      if (glide) s.spinHeld = can.spin; if (m.tap >= 0 && m.clock >= m.tap && m.clock < m.tap + 3) s.jumpHeld = can.jump;
+      if (glide) s.spinHeld = can.spin;
+      if (m.tap >= 0 && m.clock >= m.tap && m.clock < m.tap + 3) s.jumpHeld = can.jump;
       return done();
     }
 

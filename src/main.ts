@@ -76,6 +76,7 @@ import { forgetRetiredFeatureData, installLocalResetListener } from "./localGame
 import { FIRST_LEVEL_ID, OPENS_NEW_GAME, firstSteps } from "./firstSteps";
 import type { Coach } from "./coach/coach";
 import { coachFor } from "./coach/courses";
+import { CoachScreen } from "./coach/screen";
 import { Input } from "./input";
 import { requiresTerrainSupportBuildCheck } from "./terrainSupportBudget";
 import {
@@ -1575,11 +1576,23 @@ const bossUI = new BossPresentation();
 const gameInterface = new GameInterfaceSurface(competitionUI);
 /** The friend beside you on the first level (src/coach/). He belongs to one built Level, and every other has none. */
 let coach: Coach | null = null;
+// A boss can borrow the tutorial's device-aware button cues without its lessons or input assistance.
+let bossHints: CoachScreen | null = null;
+const hintSpot = new THREE.Vector3();
 function syncCoach(): void {
   if (coach?.level === level) return;
   coach?.dispose();
   coach = coachFor(level, firstSteps, import.meta.env.BASE_URL);
-  gameInterface.coach = coach?.screen ?? null;
+  if (!coach && level.boss?.cue !== undefined) {
+    if (!bossHints) {
+      bossHints = new CoachScreen();
+      bossHints.prepare(['jump', 'grab']);
+    }
+  } else if (bossHints) {
+    bossHints.dispose();
+    bossHints = null;
+  }
+  gameInterface.coach = coach?.screen ?? bossHints;
 }
 const campaign = new CampaignStore();
 let worldMapController: WorldMapController | null = null;
@@ -4630,11 +4643,11 @@ function updateCamera(dt: number): void {
   // a course that asks for more of this camera (trampolineCamera) has them
   // lifted over him about that line, never turned off it.
   const launch = level.hudMode==='bonus' || (level.verticalLoop&&!level.verticalLoop.launchCamera)
-    ? null : player.launchCameraPresentation;
+    ? null : player.launchCameraPresentation ?? level.boss?.launchCamera ?? null;
   const sideZone = zoneDirection==='E' || zoneDirection==='W';
   const sideShot = !!viewMatch && viewMatch.weight>.5 && cameraSideWeight(viewMatch.view,viewTravel)>.5;
   const sideLaunch = sideZone || (!!launch && sideShot);
-  launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch,level.trampolineCamera);
+  launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch,level.trampolineCamera,level.boss?.launchFraming);
   // The chase already includes scenery in its pitch and distance solve.
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,
     subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
@@ -5288,7 +5301,9 @@ function advanceFrame(nowMs: number): void {
   if (loadedEditor?.inspectingPlaytest) loadedEditor.updateInspector(canInspectInPlay() && gameFlow.developerChromeVisible);
   if (!level.boss || editor.active) bossUI.render(level.boss, true, 0);
   // (a take plays back without him: it already holds whatever he pressed)
-  coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
+  const hideHints = gameFlow.blocksGameplay || editor.active || replayer.active;
+  coach?.frame(dt, paused, hideHints);
+  if (bossHints && (hideHints || paused)) bossHints.frame(0, true);
   if (gameFlow.blocksGameplay || editor.active || paused) ui.setEnemyLab();
   if (soundTraceEnabled && !gameFlow.blocksGameplay && !editor.active && !paused) {
     soundTraceHud ??= createSoundTraceHud();
@@ -5677,6 +5692,12 @@ function advanceFrame(nowMs: number): void {
   // main water draw and coast-only post chain. In lite mode the ocean's
   // quality switch makes these hooks a cheap feature-disable path.
   coach?.place(camera, player, dt);
+  if (bossHints && !hideHints && !paused) {
+    const cue = level.boss?.cue ?? null;
+    bossHints.show(cue);
+    bossHints.frame(dt, !cue);
+    bossHints.place(camera, hintSpot.set(1.3, 1.45, 0).add(player.renderPosition), 1, dt);
+  }
   // Read the final physics step. Conversions, deaths and checkpoint jumps
   // must change the card on the very frame the player sees them.
   ui.setEnemyLab(current.id === 'enemy-lab' && !gameFlow.blocksGameplay && !editor.active && !paused &&

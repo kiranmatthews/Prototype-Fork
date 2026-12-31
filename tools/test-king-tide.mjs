@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { PerspectiveCamera } from 'three';
 import { fileURLToPath } from 'node:url';
 import { withBlockworksRuntime } from './blockworks-runner.mjs';
 import { AVERAGE, GOOD, HANGS, makePilot, ROCK, ROUND } from './king-tide/pilot.mjs';
@@ -17,8 +18,7 @@ import { AVERAGE, GOOD, HANGS, makePilot, ROCK, ROUND } from './king-tide/pilot.
 //   people  the same by riders who are exact but not quick, have eight ways and no more, hold Spin in every air, or tap Jump at the very kick
 //   verbs   by riders who leave one thing out: none of them gets through the round that is about it
 //   cuts    after a dozen false starts, of which nothing may be left over; and the same try twice over, which has to be the same to a hair
-//   throw   whatever his thumb does in the moment he is thrown, he gets the whole of it; and with no thumb on it at all he comes down where he stood. Off the
-//           rock, the foam on it, a crown, a shut crown and the first bounce of the end he comes down on a stool, whichever way he holds the stick
+//   throw   normal steering with or without an opening, the yellow X and bounce shot, moving fishing nets, and the final body slam
 //   fair    how long there is for every jump and every spin, two in a row as well, and how late he may be to leave a stool that is about to be come down on; and
 //           coconuts in pairs, with a third stool to go to
 //   crowd   two simulated people, a dozen fights each: how often they die (named only: it takes some minutes)
@@ -28,7 +28,7 @@ assert.ok(process.argv.length < 4 && (only ?? []).every(name => ALL.includes(nam
 // (each part in a process of its own: every one of them builds the level afresh, and node gives little of it back)
 if (!only) {
   for (const name of PARTS) { const { status } = spawnSync(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'inherit' }); if (status !== 0) process.exit(status ?? 1); }
-  console.log('PASS King Tide: the stage and its rules, four stops, an exact win by input alone, four more kinds of rider who win and three who cannot, nothing left over after a dozen false starts, a throw that nothing spoils, and a fair window for every jump and every spin');
+  console.log('PASS King Tide: the stage and its rules, four stops, an exact win by input alone, different kinds of rider who win and four who cannot, nothing left over after a dozen false starts, free steering, net launches, a slam finish, and a fair window for every jump and every spin');
   process.exit(0);
 }
 
@@ -49,7 +49,7 @@ const runtime = (run, seconds = 600) => withBlockworksRuntime(async r => {
   /** On and on with this input until something is so; how many steps it took. */
   const until = (so, input = {}, most = 900) => { let n = 0; for (; n < most && !so(); n++) tick(typeof input === 'function' ? input(n) : input); return n; };
   /** The rows of the race have run so far (in gaps between two stools), and run so fast. */
-  const rows = (flow, run) => { const { stools, water } = boss; stools.run = run * r.sourceModule.KING.race.gap; water.flow = water.state.race = flow; stools.stream(0, 0); stools.step(0, water.state.level); for (const s of stools.all) s.put(true); };
+  const rows = (flow, run) => { const { stools, water } = boss; stools.run = run * r.sourceModule.KING.race.gap; water.flow = water.state.race = flow; stools.stream(0, 0); stools.step(0, water.state.level); for (const s of stools.all) s.put(true, boss.round); };
   const toward = (x, z) => { const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 1; return { moveX: dx / d, moveY: -dz / d }; };
   /** The fight from its first step, for the pilot. */
   const afresh = (seed = 1) => { p.respawn(l, true); boss.reset(true); p.respawn(l, true); boss.seed = seed * 7919; };
@@ -61,6 +61,8 @@ if (part('stage')) await runtime(async r => {
   const { p, l, boss, tick, does, place, until, toward } = r, d = () => boss.diagnostics, { KING } = r.sourceModule;
   const registry = await r.server.ssrLoadModule('/src/level.ts');
   assert.ok(registry.normalizeCustomLevelData(r.source), 'the source must survive the import rules');
+  const camera = r.source.trampolineCamera;
+  assert.deepEqual(registry.parseCustomLevelJson(JSON.stringify(r.source))?.trampolineCamera, camera, 'the arena shot survives export');
   assert.equal(registry.findLevel(ID)?.data, r.source, 'the registry serves the source itself');
   assert.equal(l.isBossLevel, true); assert.equal(r.source.encounter, ID); assert.ok(boss, 'the level owns its encounter');
   const kinds = r.source.components.map(c => c.t), logs = r.source.components.filter(c => /^(Stool|Throne) /.test(c.nm ?? ''));
@@ -95,11 +97,11 @@ if (part('stage')) await runtime(async r => {
   // Whoever stands on one for too long goes down with it; and it comes up again.
   until(() => !down(p)); place(2, [0, 3.42, 0]); boss.stools.tires = true; const stood = until(() => down(p)) * DT; assert.ok(stood > 3 && stood < 4, `a stool bears him for ${stood.toFixed(1)} s`);
   until(() => !down(p)); place(2, [0, 3.42, 0]); boss.stools.tires = true; until(() => false, {}, 120); const sunk = d().stools[0]; assert.ok(sunk.rest - sunk.at[1] > .5); tick({ ...toward(4.2, -5.8), jumpHeld: true }); tick(toward(4.2, -5.8)); until(() => p.grounded, () => toward(4.2, -5.8)); until(() => false, {}, 60); assert.ok(d().stools[0].rest - d().stools[0].at[1] < .05, 'left alone, it comes up again');
-  // Nobody gets up on the rock as long as he does not sit there: the foam that lies on it in the flood is orange by the time he is near, and throws him back to a stool.
+  // Nobody gets up on the rock as long as he does not sit there: the foam that lies on it in the flood is orange by the time he is near, and gives him a bounce to get back.
   const foam = () => d().marks.find(m => m.kind === 'foam')?.heat; place(2, [0, 3.42, 5.8]); assert.equal(foam(), 0, 'it is surf to whoever is a long way off');
   for (const x of [-4.2, 4.2]) {
     place(2, [x, 3.42, -7.4]); assert.ok(foam() > .7, `and orange to whoever stands before it (${foam()})`); tick({ jumpHeld: true }); let near = 9; until(() => d().flung > 0 || down(p) || p.state === 'hang', n => { near = Math.min(near, p.pos.z); return { ...toward(x / 3, -16), jumpHeld: n > 16 && n < 20 }; }, 160);
-    assert.ok(d().flung > 0 && !down(p) && near < KING.rock.z + KING.rock.r + .5, `the rock is no way out (${near.toFixed(1)})`); until(() => p.grounded || down(p)); assert.ok(!down(p) && d().on >= 0, 'he is thrown back to a stool');
+    assert.ok(d().flung > 0 && !down(p) && near < KING.rock.z + KING.rock.r + .5, `the rock is no way out (${near.toFixed(1)})`); until(() => p.grounded || down(p), () => Math.hypot(x - p.pos.x, p.pos.z + 7.9) > .1 ? toward(x, -7.9) : {}); assert.ok(!down(p) && d().on >= 0, `he can steer back to a stool from the foam (${x}, ${p.state}, ${p.pos.toArray()})`);
   }
   // Up by its rim on to the stool he stands on, all the way round.
   let ups = 0; for (let a = 0; a < 360; a += 9) {
@@ -109,12 +111,12 @@ if (part('stage')) await runtime(async r => {
   } assert.ok(ups > 30, `from nearly everywhere (${ups} of 40)`);
   // A coconut is for the whole of a log, and not only for the middle of it; and there is no wait in the sun at the back of the moored one.
   for (const [x, z] of [[0, 0], [0, 2.1], [2.1, 0], [-1.5, -1.5]]) { until(() => !down(p)); place(3, [x, 4.62, KING.race.moored[1] + z], function* () { yield* boss.wait(.05); yield* boss.lobs(false); }); let i = 0; for (; i < 200 && !down(p); i++) tick({}); assert.ok(down(p) && p.pos.y > 4, `it gets whoever stands on the log, ${Math.hypot(x, z).toFixed(1)} m off its middle`); }
-  // Whoever runs on, in where the log has gone from under him, is not swallowed by the next: he is thrown home with everybody else.
+  // Whoever runs on, in where the log has gone from under him, is not swallowed by the next: the thud gives him room to steer back to the far row.
   for (const hold of [0, 9, 18, 30, 60]) {
     until(() => !down(p)); place(3, [0, KING.rock.top + .02, KING.rock.z + KING.rock.r - 1.2]); boss.loose = true; boss.foam = 0; does(function* () { while (!boss.struck) yield; boss.struck = boss.loose = false; yield* boss.drops(1); });
     let n = 0; for (; n < 60 && d().act !== 'dropped'; n++) tick({ ...toward(0, KING.rock.z), spinHeld: n > 2 && n < 6 }); assert.equal(d().act, 'dropped', 'the log is out'); let throws = 0, air = 0, was = 0;
-    for (let i = 0; i < 180; i++) { tick(i < hold ? { moveY: 1 } : {}); const { flung } = d(); if (flung > was + 1) throws++; was = flung; air = Math.max(air, p.pos.y); if (p.grounded && d().on >= 0) break; }
-    assert.ok(!down(p) && throws === 1 && air > 12 && d().on >= 0, `forward for ${hold} steps after it: thrown once, and home (${throws} times, ${air.toFixed(1)} m high, on ${d().on})`);
+    for (let i = 0; i < 180; i++) { const log = boss.stools.logs[7]; tick(throws ? toward(log.at.x, log.at.z) : i < hold ? { moveY: 1 } : {}); const { flung } = d(); if (flung > was + 1) throws++; was = flung; air = Math.max(air, p.pos.y); if (p.grounded && d().on >= 0) break; }
+    assert.ok(!down(p) && throws === 1 && air > 12 && d().on === 7, `forward for ${hold} steps before the thud: steered back to the log (${throws} times, ${air.toFixed(1)} m high, on ${d().on})`);
   }
   // Sliding goes through a grom as a spin does.
   until(() => !down(p)); place(2, [-1.9, 3.42, 0]); boss.groms.pace(0); boss.groms.send('grom', 0, 0); until(() => boss.groms.alive > 0 && d().groms.some(g => g.act === 'idle'), {}, 200); boss.gromWorld.hold = true;
@@ -164,7 +166,7 @@ const REST = /turn|topple|ebb|opening|ready/;
 /** The fight from its start to its end by a rider like this, who is not to die; how long it took, what share of it he was on his way from one stool to another, and how often
  * the king did what in it. */
 function win(r, person, name, seed = 1) {
-  const { p, boss, tick, afresh } = r; afresh(seed); const pilot = makePilot({ seed, ...person }), beats = [], did = {}; let health = boss.health, live = 0, hops = 0, last = -1, since = 9, serial = -1;
+  const { p, boss, tick, afresh } = r; afresh(seed); const pilot = makePilot({ seed, ...person }), beats = [], did = {}; let health = boss.health, live = 0, hops = 0, last = -1, since = 9, serial = -1, launch = p.trampolineLaunchId;
   for (let i = 0; i < 260 * 60; i++) {
     tick(pilot(p, boss.diagnostics)); const b = boss.diagnostics;
     assert.ok(!down(p), `${name}: killed (${b.beat} at ${(i * DT).toFixed(1)} s)`);
@@ -172,7 +174,11 @@ function win(r, person, name, seed = 1) {
     if (b.nuts.filter(n => n.stool >= 0 && n.state !== 'burst').length > 1) did[`${b.beat}/pair`] = 1;
     if (b.health !== health) { assert.equal(b.health, health - 1, 'one hit, one point'); assert.equal(b.crown, Math.max(0, b.health - 5), 'and one piece of his crown, as long as there are any'); health = b.health; }
     assert.ok(b.alive <= 3, `never more than three groms at a time (${b.alive}, ${b.beat})`);
-    const at = b.on >= 0 ? b.on : b.rock ? 90 : b.sand ? 99 : -1; since += DT; if (at >= 0 && at !== last) { if (last >= 0) since = 0; last = at; }
+    // A net counts as a platform visit even though the launch has no grounded step.
+    const spring = p.trampolineLaunchId !== launch; launch = p.trampolineLaunchId;
+    const at = spring ? boss.stools.logs.find(s => s.bounce && s.mesh.name === p.surfaceName)?.id ?? -1 : b.on >= 0 ? b.on : b.rock ? 90 : b.sand ? 99 : -1;
+    if (spring) assert.ok(at >= 0, 'a launch came from a fishing net');
+    since += DT; if (at >= 0 && at !== last) { if (last >= 0) since = 0; last = at; }
     if (!REST.test(b.beat)) { live++; if (since < 3) hops++; }
     if (!b.canFinish) continue;
     assert.ok(boss.defeated && health === 0 && p.grounded, 'he is beaten, and the rider stands'); return { time: i * DT, share: hops / live, beats, did };
@@ -246,58 +252,132 @@ if (part('throw')) await runtime(async r => {
   const thrown = (from, off, input, last = true) => {
     const [x, z] = KING.ring[from], q = Math.hypot(x, z); place(2, [x * (1 - off / q), 3.42, z * (1 - off / q)]); const k = boss.king, middle = boss.stools.logs[0]; k.seat = null; k.at.set(0, 12, 0);
     does(function* () { yield* boss.wait(.05); k.seat = middle; k.play('land', .26); boss.fallsOn(middle); middle.drive(2.5, 15); boss.lands(middle, last ? 26 : 20); if (last) yield* boss.winded(3); });
-    let kick = null, start = null, mark = null; for (let i = 0; i < 300; i++) { const b = d(); if (b.flung > 15 && kick === null) { kick = i; start = p.pos.clone(); mark = b.plumb; } tick(input(kick === null ? -1 : i - kick)); if (d().act === 'crowned') return { hit: true, mark }; if (down(p)) return { drowned: true }; if (kick !== null && i > kick + 5 && p.grounded) return { back: p.pos.distanceTo(start), on: d().on, middle: Math.hypot(p.pos.x - x, p.pos.z - z), mark }; } return {};
+    let kick = null, start = null, marked = false;
+    for (let i = 0; i < 190; i++) {
+      const b = d();
+      if (b.flung > 15 && kick === null) {
+        kick = i; start = p.pos.clone();
+        assert.equal(!!boss.launchCamera, last, 'the launch camera comes in for a crown attempt');
+      }
+      if (b.open === 'crown' && boss.landingAt(p.pos.x, p.pos.z) !== null && p.pos.y > b.openAt[1] + .2) {
+        p.refreshGroundPresentation(r.l);
+        assert.ok(p.floorX.visible && Math.abs(p.floorX.position.y - b.openAt[1] - .05) < .002, 'the ordinary X is on the crown');
+        marked = true;
+      }
+      tick(input(kick === null ? -1 : i - kick));
+      if (d().act === 'crowned') return { hit: true, marked };
+      if (down(p)) return { drowned: true };
+      if (kick !== null && i > kick + 5 && p.grounded) return { back: Math.hypot(p.pos.x - start.x, p.pos.z - start.z), on: d().on };
+    }
+    return {};
   };
-  const to = k => k >= 12 ? toward(0, 0) : {};
-  for (const from of [3, 1]) for (let j = -4; j <= 24; j++) assert.ok(thrown(from, 0, k => ({ ...to(k), jumpHeld: k >= j && k < j + 3 })).hit, `a tap of Jump ${j} steps after the kick does not cost him the throw (from ${from})`);
-  for (const off of [-1.8, 0, 1.8]) { const still = thrown(3, off, () => ({})); assert.ok(still.on === 3 && still.middle <= Math.abs(off) + .2 && still.back < Math.abs(off) + .2, `with the stick at rest he comes down on the stool he stood on, and no nearer to its rim (${still.back} m off)`); assert.ok(Math.abs(still.mark.y - 5.4) < .01, 'and there is a mark under him, as high as the crown, from the step of the kick'); }
-  // Whichever way he goes from there, he has got through the chain: he comes down on the crown that is open, or on a stool, and never beside it in the water.
-  for (const from of [1, 3, 4, 5]) for (const off of [-1.6, 0, 1.6]) for (let a = 0; a < 360; a += 30) for (const push of [1, .5]) { const o = thrown(from, off, k => k >= 6 ? { moveX: Math.cos(a * Math.PI / 180) * push, moveY: Math.sin(a * Math.PI / 180) * push } : {}); assert.ok(o.hit || o.on >= 0, `thrown for the last time from stool ${from}, ${off} m off its middle, the stick at ${a} degrees, ${push} of the way: ${JSON.stringify(o)}`); }
-  // In the middle of a chain he goes straight up, and down on the same stool if he does nothing; and whoever makes for one next door gets there, as long as he does so in the first third of a second.
-  for (const from of [1, 3, 4, 5, 6]) for (const off of [-1.4, 0, 1.4]) {
-    const still = thrown(from, off, () => ({}), false); assert.ok(still.on === from && still.back < .3, `the stick at rest, he comes down where he stood (from ${from}: ${JSON.stringify(still)})`);
-    for (const to of boss.stools.beside(boss.stools.logs[from]).filter(s => s.id > 0)) for (const when of [0, 10, 20]) { const o = thrown(from, off, k => k >= when ? toward(to.home.x, to.home.y) : {}, false); assert.equal(o.on, to.id, `from ${from}, ${off} m off its middle, toward ${to.name} from step ${when}: ${JSON.stringify(o)}`); }
+  for (const from of [1, 2, 3, 4, 5, 6]) {
+    const hit = thrown(from, 0, k => k >= 12 ? toward(0, 0) : {});
+    assert.ok(hit.hit && hit.marked, `steer onto the open crown from log ${from}`);
+    for (const off of [-1.6, 0, 1.6]) for (const last of [true, false]) {
+      const still = thrown(from, off, () => ({}), last);
+      assert.ok(still.on === from && still.back < .01, `neutral stays over the exact takeoff point (${from}, ${off})`);
+      assert.equal(boss.launchCamera, null);
+    }
   }
-  const late = (from, off) => { let last = -1; for (let j = 0; j < 60; j++) if (thrown(from, off, k => k >= j ? toward(0, 0) : {}).hit) last = j; return last * DT; };
-  for (const [from, off, least] of [[3, -1.8, .35], [3, 0, .5], [1, 0, .4], [1, -1.8, .25]]) { const s = late(from, off); console.log(`throw: from stool ${from}, ${off} m off its middle: first push of the stick ${s.toFixed(2)} s after the kick at the latest`); assert.ok(s >= least, `${s.toFixed(2)} s, and a person wants ${least}`); }
-  // A throw that is at nothing open is to a stool. Whichever way he holds the stick from the throw until he is down (and then lets go of it), he comes down on one, and
-  // stays there: from every place he can be thrown from, however the rows lie by then, and however fast they run.
-  const { rock, lane, sea } = KING, STICKS = { 'no thumb': [0, 0], up: [0, 1], 'up right': [.71, .71], right: [1, 0], 'down right': [.71, -.71], down: [0, -1], 'down left': [-.71, -.71], left: [-1, 0], 'up left': [-.71, .71] };
-  /** Over a place, on his way down, out of a jump of his own. */
-  const over = (x, y, z) => { tick({ jumpHeld: true }); tick({}); tick({}); p.pos.set(x, y, z); p.prevPos.copy(p.pos); p.vVel = -8; };
-  const tally = {}; let sent = 0;
-  const lands = (from, name, [moveX, moveY], what, slam = Infinity) => {
-    let i = 0; for (; i < 90 && !boss.flung?.aim; i++) tick({}); assert.ok(boss.flung?.aim, `${from}, ${what}: he is thrown to a stool`);
-    for (i = 0; i < 200 && (i < 4 || !p.grounded && !down(p) && p.state !== 'hang'); i++) tick({ moveX, moveY, grabHeld: i >= slam && i < slam + 3 }); const b = d(), on = b.stools[b.on]; sent++;
-    assert.ok(!down(p) && b.on >= 0 && b.on < 9, `${from}, the stick ${name}, ${what}: he comes down on a stool, and not at ${p.pos.toArray().map(v => v.toFixed(1))}`);
-    for (i = 0; i < 40; i++) tick({}); assert.ok(!down(p), `${from}, the stick ${name}, ${what}: and stays there`); const t = tally[from] ??= {}, k = `${name}: ${on.row ?? 'a stool'}`; t[k] = (t[k] ?? 0) + 1;
+  const path = last => {
+    const out = [];
+    thrown(3, 0, i => {
+      if (i < 0) return {};
+      if (i <= 36) out.push([p.pos.x, p.pos.z]);
+      if (i < 8) return { moveX: .5 };
+      if (i < 16) return { moveX: 1 };
+      if (i < 24) return { moveY: -1 };
+      if (i < 32) return { moveX: -1 };
+      return {};
+    }, last);
+    return out;
   };
-  for (const [name, stick] of Object.entries(STICKS)) {
-    for (const flow of [1.6, 2.3, 3]) for (const x of [-3, 0, 3]) for (const run of [0, .25, .5, .75]) {
-      const at = [x, rock.top + .02, rock.z + rock.r - 1.2], what = `flow ${flow}, x ${x}, rows ${run}`;
-      place(3, at); rows(flow, run); does(function* () { yield; boss.lands(null, 26); yield* boss.wait(.4); boss.foam = 5; }); lands('off the rock', name, stick, what);
-      if (run % .5) continue; place(3, at); rows(flow, run); does(function* () { yield; boss.foam = 5; }); lands('off the foam', name, stick, what);
+  const a = path(true), b = path(false), dx = (i, j) => a[j][0] - a[i][0];
+  assert.equal(a.length, 37); assert.deepEqual(a, b, 'the target cannot change the horizontal path');
+  assert.ok(dx(8, 16) > 1 && Math.abs(2 * dx(0, 8) - dx(8, 16)) < .01, 'partial stick travel stays partial');
+  assert.ok(a[24][1] - a[16][1] > 1 && dx(24, 32) < -1 && Math.abs(dx(32, 36)) < .01, 'turn, reverse and let go');
+  assert.ok(thrown(1, 0, i => i < 0 ? {} : { moveX: -1 }).drowned, 'the stick can take him out over open water');
+
+  // The moving rows use real trampoline contacts, including their held-Jump and slam bonuses.
+  const { rock, lane, sea } = KING;
+  const { trampolineSurfacePresentations } = await r.server.ssrLoadModule('/src/trampolineSurface.ts');
+  const checkRows = round => {
+    for (const name of ['near', 'far']) {
+      const row = boss.stools.logs.filter(s => s.row === name).sort((a, b) => a.slot - b.slot);
+      assert.equal(row.length, 4);
+      for (const [i, s] of row.entries()) {
+        assert.notEqual(!!s.bounce, !!row[(i + 1) % 4].bounce, 'net then timber, including the wrap');
+        assert.equal(s.mesh.userData.trampolineBounce ?? 0, s.bounce);
+        assert.equal(trampolineSurfacePresentations.has(s.mesh), !!s.bounce);
+        if (s.bounce) assert.equal(s.bounce, KING.nets[name] + (round === 4 ? KING.nets.finaleExtra : 0));
+      }
     }
-    for (const way of [1, -1]) for (const [x, z] of [[0, 0], [way, 1], [-way, -1]]) for (const run of [0, .33, .67]) {
-      place(4, [0, rock.top + .02, rock.z + rock.r - 1.2]); rows(1.6, run); boss.roll = () => way > 0 ? .1 : .9; does(() => boss.bellyUp()); over(x, sea.race + 4, lane.z + z); lands('off his belly, the first time', name, stick, `he goes ${way}, rows ${run}`); delete boss.roll;
-    }
-    for (let i = 0; i < 7; i++) for (const shut of [false, true]) {
-      const seat = boss.stools.logs[i], [x, z] = KING.ring[i], off = shut ? 1.6 : .8; place(2, [i ? 0 : 4.2, 3.42, i ? 0 : -5.8]); boss.king.seat = seat; seat.drive(2.5, 15); boss.king.play('land', .26);
-      does(function* () { yield* boss.winded(shut ? .02 : 3); yield* boss.sinks(() => {}); }); for (let j = 0; j < 6; j++) tick({}); over(x + (i % 2 ? off : -off), 8, z); lands(shut ? 'off a shut crown' : 'off his crown', name, stick, `on stool ${i}`);
-    }
+    assert.ok(boss.stools.all.filter(s => !s.row || s.row === 'moored').every(s => !s.bounce), 'the start and throne stay solid');
+  };
+  assert.ok(KING.nets.near > 0 && KING.nets.near < KING.nets.far && KING.nets.finaleExtra > 0);
+  const platform = (round, id, boost) => {
+    place(round, [0, 4.62, KING.race.moored[1]]); rows(1.6, 0); checkRows(round);
+    const s = boss.stools.logs[id], net = trampolineSurfacePresentations.get(s.mesh);
+    p.pos.copy(s.at); p.pos.y += 4; p.prevPos.copy(p.pos); p.vVel = -6; p.grounded = false; p.state = 'air';
+    const count = net?.diagnostics.impacts;
+    for (let i = 0; i < 90 && !p.grounded && !p.trampolineAir; i++) tick({ jumpHeld: boost === 'hold', grabHeld: boost === 'slam' && i < 3 });
+    if (!s.bounce) { assert.ok(p.grounded && d().on === id, 'timber lets him stand still'); return; }
+    assert.ok(p.trampolineAir && p.launchCameraPresentation && !boss.launchCamera);
+    assert.equal(p.vVel, s.bounce * (boost ? 1.25 : 1), 'one native boost per impact');
+    assert.equal(net.diagnostics.impacts, count + 1);
+    assert.ok(net.diagnostics.depth > .5 && net.diagnostics.depth < net.floor);
+  };
+  for (const round of [3, 4]) for (const id of [2, 6, 7]) for (const boost of id === 7 ? [null] : [null, 'hold', 'slam']) platform(round, id, boost);
+  // The low arena shot and the steep bounce shot have very different angles.
+  // Keep the rider and his yellow X in view throughout the blend, even on a boosted net.
+  const { ColossusCamera } = await r.server.ssrLoadModule('/src/boss/colossusCamera.ts');
+  const { LaunchCamera } = await r.server.ssrLoadModule('/src/launchCamera.ts');
+  for (const [round, id, boost] of [[3, 2, null], [4, 6, 'hold']]) {
+    platform(round, id, boost);
+    const camera = new PerspectiveCamera(45, 16 / 9, .1, 900), arena = new ColossusCamera(), lift = new LaunchCamera();
+    const head = p.pos.clone(), spot = p.pos.clone();
+    let n = 0;
+    do {
+      p.refreshGroundPresentation(r.l);
+      lift.restore(camera); arena.restore(camera);
+      arena.apply(camera, boss, p.pos, DT, n === 0);
+      lift.apply(camera, p.pos, p.launchCameraPresentation, DT, n === 0, 0, false, r.l.trampolineCamera, boss.launchFraming);
+      head.copy(p.pos); head.y += 3.1;
+      assert.ok(head.project(camera).y < .98, `headroom on the ${boost ? 'boosted' : 'regular'} net at step ${n}`);
+      assert.ok(p.floorX.visible && Math.abs(spot.copy(p.floorX.position).project(camera).y) < .98, `landing in view at step ${n}`);
+      if (round === 3) {
+        const coconut = spot.copy(boss.king.at); coconut.y += 5.8;
+        assert.ok(coconut.project(camera).y < 1, `his wind-up stays visible at step ${n}`);
+      }
+      tick({}); n++;
+    } while (p.vVel > 0 && n < 100);
+    assert.ok(p.vVel <= 0 && lift.diagnostics.weight > 0, 'the launch camera follows him to the apex');
   }
-  // (and with a body slam, whenever it comes to him: he drops on to whatever row is under him then)
-  for (const slam of [4, 16, 28, 40, 52, 64]) for (const flow of [1.6, 3]) for (const run of [0, .3, .6]) { place(3, [0, rock.top + .02, rock.z + rock.r - 1.2]); rows(flow, run); does(function* () { yield; boss.lands(null, 26); yield* boss.wait(.4); boss.foam = 5; }); lands('off the rock, with a slam', `at step ${slam}`, [0, 0], `flow ${flow}, rows ${run}`, slam); }
-  for (const slam of [4, 16, 28, 40, 52]) for (const way of [1, -1]) for (const run of [0, .5]) { place(4, [0, rock.top + .02, rock.z + rock.r - 1.2]); rows(1.6, run); boss.roll = () => way > 0 ? .1 : .9; does(() => boss.bellyUp()); over(0, sea.race + 4, lane.z); lands('off his belly, with a slam', `at step ${slam}`, [0, 0], `he goes ${way}, rows ${run}`, slam); delete boss.roll; }
-  for (const [from, t] of Object.entries(tally)) console.log(`throw: ${from}: ${Object.entries(t).map(([k, n]) => `${k} ${n}`).join(', ')}`);
-  // The second bounce of the end is at something open: whoever is after him within the first third of a second has him again in the same breath; and whoever is not, comes down on a stool.
-  for (const way of [1, -1]) for (const from of [0, 7, 14, 20, 999]) {
-    place(4, [0, rock.top + .02, rock.z + rock.r - 1.2]); rows(1.6, .4); boss.roll = () => way > 0 ? .1 : .9; does(() => boss.bellyUp()); over(0, sea.race + 4, lane.z); let i = 0; for (; i < 300 && !(d().bounces === 4 && d().open === 'navel'); i++) tick({}); delete boss.roll; assert.ok(!down(p));
-    over(d().king[0], d().sea + 4, lane.z); for (i = 0; i < 60 && d().bounces > 3; i++) tick({}); for (i = 0; i < 120 && d().bounces > 2 && (i < 5 || !p.grounded); i++) { tick(i >= from ? { moveX: -way } : {}); assert.ok(!down(p)); }
-    assert.equal(d().bounces, from > 100 ? 3 : 2, `after him from step ${from}, the way he goes ${-way}`); assert.ok(from < 100 || d().on >= 0);
-  }
-  console.log(`throw: a tap at any of thirty steps, no thumb at all, and a late one; ${sent} times sent to a stool, with the stick held any of nine ways, and never into the water`);
-}, 6000);
+  // Taking a second jump off a net changes the travel axes. The belly contact must restore ordinary air control.
+  platform(4, 6); for (let i = 0; i < 15; i++) tick({ moveX: -1, jumpHeld: i >= 6 && i < 10 });
+  assert.ok(p.boardAbandonActive, 'a trampoline jump is in progress');
+  boss.king.open = 'navel'; p.pos.copy(boss.king.openAt); p.pos.y += .15; p.prevPos.copy(p.pos); p.vVel = -12;
+  tick({}); tick({}); assert.equal(d().health, 4); const x = p.pos.x; tick({ moveX: 1 }); assert.ok(p.pos.x > x + .1, 'right after a transfer is still right');
+  place(2, [0, 3.42, 0]);
+  assert.ok(boss.stools.logs.every(s => !s.bounce && !s.mesh.userData.trampolineBounce && !trampolineSurfacePresentations.has(s.mesh)), 'the ring is solid after a warp');
+
+  // A normal fifth landing earns another try. Only a slam on the navel can finish.
+  place(4, [0, rock.top + .02, rock.z + rock.r - 1.2]); assert.equal(boss.cue, null);
+  const k = boss.king; k.open = 'navel'; boss.health = 1; k.openAt.set(0, sea.race + 1.55, lane.z);
+  assert.deepEqual(boss.cue.keys.map(o => o.action), ['jump', 'grab']);
+  p.pos.copy(k.openAt); p.pos.y += 3; p.prevPos.copy(p.pos); p.vVel = -4; p.grounded = false; p.state = 'air';
+  tick({}); p.refreshGroundPresentation(r.l);
+  assert.ok(p.floorX.visible && Math.abs(p.floorX.position.y - k.openAt.y - .05) < .001);
+  assert.deepEqual(boss.cue.keys, [{ action: 'grab', how: 'tap' }]); assert.equal(boss.cue.word, 'BODY SLAM');
+  r.until(() => d().flung > 0, {}, 60);
+  assert.ok(d().flung > 0 && boss.launchCamera && !boss.defeated && d().health === 1 && d().open === 'navel');
+  r.until(() => p.vVel <= 2, {}, 90); tick({ grabHeld: true });
+  assert.ok(p.slamActive && boss.cue === null);
+  r.until(() => boss.defeated, {}, 90);
+  assert.ok(boss.defeated && d().health === 0 && boss.cue === null && boss.stools.logs.every(s => !s.bounce));
+  console.log('throw: a free stick, yellow X, all six routes onto the crown, fishing nets and the final slam');
+}, 600);
 
 // ---- fair ------------------------------------------------------------------------------------------------------------------------------
 if (part('fair')) await runtime(async r => {

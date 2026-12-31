@@ -50,7 +50,7 @@ export class TideVoice {
   private fall: Sound | null = null;
   /** The bell that says that something of him is open, or that a log can be spun out from under him. */
   private chance: Sound | null = null;
-  private open = false; private aimed = false; private over = false; private skips = 0;
+  private open = false; private skips = 0;
   private readonly groms = new Map<number, number>(); private readonly warned = new Map<number, Sound>();
   private readonly waves = new Map<number, Sound | null>(); private readonly nuts = new Map<number, Sound | null>();
   /** Whose tops are under water. */
@@ -98,7 +98,7 @@ export class TideVoice {
   private join(scene: TideScene): void {
     this.fresh = false;
     const { king } = scene; this.serial = king.t > .1 ? king.serial : -1; this.act = king.act; this.next = 0; this.times = 0;
-    this.open = has(scene); this.aimed = scene.plumb.on; this.over = scene.plumb.over;
+    this.open = has(scene);
     for (const g of scene.groms) if (g.t > .1) this.groms.set(g.id, g.serial);
     for (const w of scene.waves) this.waves.set(w.id, null);
     for (const s of scene.stools) this.under.set(s.id, s.at.y < scene.water.level);
@@ -151,7 +151,7 @@ export class TideVoice {
         // (nine for the nine pieces of his crown, one of which goes at each; and on from there)
         const n = king.act === 'bounced' ? 8 + king.count : 8 - king.crown;
         this.say('chime', cue.chime(n), 1, .05); this.speak('ow', cue.ow(n), 1, .09);
-        // (a body slam on his belly counts for no more than a bounce: it only sounds it)
+        // Give the slam a heavier impact, including the finishing hit.
         if (king.act === 'bounced' && k > 1.2) this.say('thud', cue.thud(1)); break;
       }
       case 'crownOff': this.say('crownOff', cue.crownOff()); break;
@@ -257,12 +257,10 @@ export class TideVoice {
   // ---- things ------------------------------------------------------------------------------------------------------
 
   private things(scene: TideScene): void {
-    const { king, plumb, water, band, rider } = scene;
+    const { king, water, band, rider } = scene;
     // His chance, for as long as he lives to take it: whoever has been crushed by that same blow is not told.
     const open = has(scene); if (open && !this.open && rider.alive) this.chance = this.say('open', cue.open(), 1.4 + .2 * water.race, king.act === 'throne' && king.t > .1 ? 0 : CHANCE[king.act]);
     else if (this.chance && !(open && rider.alive)) this.chance = this.stop(this.chance); this.open = open;
-    // (thrown from right under it is no news)
-    if (plumb.on && this.aimed && plumb.over && !this.over) this.say('tick', cue.tick()); this.aimed = plumb.on; this.over = plumb.over;
     if (band.state === 'rolling') this.rolling ??= this.say('rolling', cue.rolling(2)); else if (this.rolling) this.rolling = this.stop(this.rolling, .02);
 
     // A ring is heard for as long as it runs, and loudest as it comes to where the rider is.

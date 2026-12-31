@@ -19,6 +19,8 @@ export interface MarineNetLayout {
   bounds:[number,number,number,number];
   eyes:readonly P[];
   corners:[number,number];
+  /** Round opening in a floating hoop. Bounds are its enclosing square and eyes lie on the hoop. */
+  round?:boolean;
   /** A ring woven into the net round its middle, to aim at from high above: how far out it lies and how wide it is (metres). */
   ring?:{radius:number;width:number;color:number};
   /** A plain eight-sided knot where two ropes cross, instead of a wound collar. Three quarters of a net's triangles are collars,
@@ -78,6 +80,7 @@ export class CarlisleMarineNet {
   private readonly shared:SharedRopes;
   private readonly resourceKey:string;
   private readonly framed:boolean;
+  private readonly round:boolean;
   private readonly maxDepth:number;
   private readonly weightDepth:number;
   private pressed=false;
@@ -87,12 +90,13 @@ export class CarlisleMarineNet {
     const [x0,x1,z0,z1]=layout?.bounds??marineNetBounds(w,d);
     const cx=(x0+x1)/2,cz=(z0+z1)/2,hx=(x1-x0)/2,hz=(z1-z0)/2;
     this.uniforms.netBounds.value.set(cx,cz,hx,hz);
-    this.framed=layout?.key==='framed';
+    const round=this.round=!!layout?.round;
+    this.framed=layout?.key==='framed'||round;
     this.maxDepth=Math.min(2.25,Math.min(w,d)*.175);
     this.weightDepth=Math.min(.65,Math.min(w,d)*.085);
     this.uniforms.netLoad.value.w=THREE.MathUtils.clamp(Math.min(w,d)*.18,1.2,3.4);
     this.eyes=(layout?.eyes??MARINE_NET_EYES).map(([x,y,z])=>new THREE.Vector3(x*w,(y-.87)*h,z*d));
-    this.resourceKey=[w,d,h,style,layout?.key??'',...(layout?.ring?[layout.ring.radius,layout.ring.width,layout.ring.color]:[]),...(layout?.plainKnots?['plain']:[]),...(style==='toon'?[x0,x1,z0,z1,String(paint?.bed),String(paint?.mark)]:[])].join(':');
+    this.resourceKey=[w,d,h,style,layout?.key??'',...(round?['round']:[]),...(layout?.ring?[layout.ring.radius,layout.ring.width,layout.ring.color]:[]),...(layout?.plainKnots?['plain']:[]),...(style==='toon'?[x0,x1,z0,z1,String(paint?.bed),String(paint?.mark)]:[])].join(':');
     let shared=ropeResources.get(this.resourceKey);
     if(!shared&&style==='toon'){
       const geometry=toonBed(x0,x1,z0,z1,paint??{bed:0x2b0037,mark:0xf4e9c2});
@@ -101,9 +105,9 @@ export class CarlisleMarineNet {
       shared={geometry,refs:0};ropeResources.set(this.resourceKey,shared);
     }
     if(!shared){
-      const radius=Math.min(w,d)*.0038,sag=Math.min(.15,Math.min(w,d)*.012);
+      const radius=Math.min(w,d)*(round ? .007 : .0038),sag=Math.min(.15,Math.min(w,d)*.012);
       const pieces:THREE.BufferGeometry[]=[];
-      const profile=(x:number,z:number)=>Math.max(0,1-((x-cx)/hx)**2)*Math.max(0,1-((z-cz)/hz)**2);
+      const profile=(x:number,z:number)=>round?Math.max(0,1-((x-cx)/hx)**2-((z-cz)/hz)**2):Math.max(0,1-((x-cx)/hx)**2)*Math.max(0,1-((z-cz)/hz)**2);
       const position=(x:number,z:number,y=0)=>new THREE.Vector3(x,y-sag*profile(x,z),z);
       const tube=(curve:THREE.Curve<THREE.Vector3>,r:number,color:number,mobility:(t:number)=>number=()=>1,segments?:number)=>{
         const arc=curve.getLength(),count=segments??Math.max(8,Math.ceil(arc/(Math.min(w,d)*.025)));
@@ -118,9 +122,12 @@ export class CarlisleMarineNet {
         geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));geometry.setAttribute('netMobility',new THREE.BufferAttribute(flex,1));pieces.push(geometry);
       };
       const curve=(points:THREE.Vector3[],closed=false)=>new THREE.CatmullRomCurve3(points,closed,'centripetal',.5);
-      const spacing=Math.min(w,d)*.039,step=spacing*Math.SQRT2,origin=-hx-hz+step*.5;
-      for(const slope of [-1,1])for(let b=origin;b<hx+hz;b+=step){
-        const candidates=[[-hx,-slope*hx+b],[hx,slope*hx+b],[(-hz-b)/slope,-hz],[(hz-b)/slope,hz]];
+      const spacing=Math.min(w,d)*(round ? .065 : .039),step=spacing*Math.SQRT2;
+      // Diagonals z = ±x + b. Clip them at the hoop and keep a knot at the centre.
+      const limit=round?hx*Math.SQRT2:hx+hz,origin=round?-Math.floor(limit/step)*step:-limit+step*.5;
+      for(const slope of [-1,1])for(let b=origin;b<limit;b+=step){
+        const chord=round ? Math.sqrt(Math.max(0,2*hx*hx-b*b)) : 0;
+        const candidates=round?[-1,1].map(sign=>{const x=(-slope*b+sign*chord)/2;return [x,slope*x+b];}):[[-hx,-slope*hx+b],[hx,slope*hx+b],[(-hz-b)/slope,-hz],[(hz-b)/slope,hz]];
         const points=candidates.filter(([x,z])=>Math.abs(x)<=hx+1e-5&&Math.abs(z)<=hz+1e-5)
           .filter((p,i,a)=>a.findIndex(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<1e-6)===i);
         if(points.length!==2)continue;
@@ -131,7 +138,7 @@ export class CarlisleMarineNet {
           const crossing=((z-cz)+slope*(x-cx)-origin)/step+Math.round((b-origin)/step);
           return position(x,z,Math.cos(crossing*Math.PI)*radius*.8*slope);
         });
-        tube(curve(path),radius,slope===1?0xcb551f:0xe77630);
+        tube(curve(path),radius,round?(slope===1?0xdbb679:0xffe2a4):(slope===1?0xcb551f:0xe77630));
       }
       // The target: turns of pale rope laid side by side on the net. They hang on the same knots, so they dip and ring with it.
       if(layout?.ring){
@@ -141,9 +148,10 @@ export class CarlisleMarineNet {
           tube(curve(Array.from({length:40},(_,j)=>{const a=j*Math.PI/20;return position(cx+Math.cos(a)*at,cz+Math.sin(a)*at,radius*2.4);}),true),r,color,()=>1,72);
         }
       }
-      // Bound perimeter, continuously following all four sides.
-      const corners=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
-      for(let i=0;i<4;i++){
+      // Bound perimeter.
+      const corners=round?[]:[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+      if(round)tube(curve(Array.from({length:48},(_,i)=>{const a=i*Math.PI/24;return position(cx+hx*Math.cos(a),cz+hz*Math.sin(a));}),true),radius*1.9,0xbe8f52);
+      for(let i=0;i<corners.length;i++){
         const a=corners[i],b=corners[(i+1)%4];
         tube(curve(Array.from({length:13},(_,j)=>position(a[0]+(b[0]-a[0])*j/12,a[1]+(b[1]-a[1])*j/12))),radius*1.9,0xe98039);
       }
@@ -154,25 +162,28 @@ export class CarlisleMarineNet {
           const a=i/12*Math.PI*4;
           points.push(p.clone().addScaledVector(side,Math.cos(a)*r*1.1).add(new THREE.Vector3(0,Math.sin(a)*r*1.1,0)).addScaledVector(tangent,(i/12-.5)*r*3));
         }
-        tube(curve(points),r*.53,0xb3481d,()=>1,14);
+        tube(curve(points),r*.53,round?0x9a6334:0xb3481d,()=>1,14);
       };
       const bead=(p:THREE.Vector3)=>{
-        const wide=radius*2.5,high=radius*2.3,c=new THREE.Color(0xb3481d),geometry=new THREE.BufferGeometry(),at:number[]=[],normal:number[]=[],tint:number[]=[];
+        const wide=radius*2.5,high=radius*2.3,c=new THREE.Color(round?0x875b3b:0xb3481d),geometry=new THREE.BufferGeometry(),at:number[]=[],normal:number[]=[],tint:number[]=[];
         for(const [x,y,z] of [[1,0,1],[-1,0,1],[-1,0,-1],[1,0,-1],[0,1,0],[0,-1,0]]){at.push(p.x+x*wide*.707,p.y+y*high,p.z+z*wide*.707);const l=Math.hypot(x,y,z);normal.push(x/l,y/l,z/l);tint.push(c.r,c.g,c.b);}
         geometry.setAttribute('position',new THREE.Float32BufferAttribute(at,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));
         geometry.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(12),2));geometry.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
         geometry.setAttribute('netMobility',new THREE.Float32BufferAttribute(new Float32Array(6).fill(1),1));
         geometry.setIndex([0,4,1,1,4,2,2,4,3,3,4,0,1,5,0,2,5,1,3,5,2,0,5,3]);pieces.push(geometry);
       };
-      for(let a=-hx-hz+step*.5;a<hx+hz;a+=step)for(let b=-hx-hz+step*.5;b<hx+hz;b+=step){
+      for(let a=origin;a<limit;a+=step)for(let b=origin;b<limit;b+=step){
         const x=(b-a)/2,z=(a+b)/2;
-        if(Math.abs(x)<hx-radius*3&&Math.abs(z)<hz-radius*3)if(layout?.plainKnots)bead(position(x+cx,z+cz));else knot(position(x+cx,z+cz),new THREE.Vector3(1,0,1).normalize());
+        const inside=round ? Math.hypot(x,z)<hx-radius*3 : Math.abs(x)<hx-radius*3&&Math.abs(z)<hz-radius*3;
+        if(!inside)continue;
+        const point=position(x+cx,z+cz);
+        if(layout?.plainKnots)bead(point);else knot(point,new THREE.Vector3(1,0,1).normalize());
       }
       this.eyes.forEach((eye,index)=>{
         const side=index<4,sign=index<2?-1:index<4?1:index<6?-1:1;
-        const normal=side?new THREE.Vector3(sign,0,0):new THREE.Vector3(0,0,sign);
-        const tangent=side?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0);
-        const tied=side?position(sign<0?x0:x1,eye.z):position(eye.x,sign<0?z0:z1);
+        const normal=round?eye.clone().setY(0).normalize():side?new THREE.Vector3(sign,0,0):new THREE.Vector3(0,0,sign);
+        const tangent=round?new THREE.Vector3(-normal.z,0,normal.x):side?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0);
+        const tied=round?position(cx+hx*normal.x,cz+hz*normal.z):side?position(sign<0?x0:x1,eye.z):position(eye.x,sign<0?z0:z1);
         // Two turns go through the measured hole and around its crown. The pinned
         // part has zero mobility; deformation tapers only along the hanging legs.
         for(const turn of [-1,1]){
@@ -182,7 +193,7 @@ export class CarlisleMarineNet {
           const over=eye.clone().add(new THREE.Vector3(0,h*.145+radius,0));
           const inner=over.clone().addScaledVector(normal,-radius*3.2);
           const path=curve([near,near.clone().lerp(hole,.6),hole,outer,over,inner,near.clone().addScaledVector(tangent,turn*radius*2)]);
-          tube(path,radius*.74,0xf49a54,t=>t<1/3?1-t*3:t>5/6?(t-5/6)*6:0,32);
+          tube(path,radius*.74,round?0xf5d29b:0xf49a54,t=>t<1/3?1-t*3:t>5/6?(t-5/6)*6:0,32);
         }
         knot(tied,tangent,radius*1.9);
       });
@@ -194,6 +205,14 @@ export class CarlisleMarineNet {
         tube(curve([p,p.clone().lerp(outer,.5),outer,new THREE.Vector3(outer.x,-h*.38,outer.z),p.clone().add(new THREE.Vector3(radius*3,0,0))]),radius,0xe98039,t=>Math.abs(t-.5)*2,24);
       });
       const geometry=mergeGeometries(pieces);pieces.forEach(g=>g.dispose());
+      if(round){
+        // Pin the rope ends and their bindings firmly to the hoop.
+        const {position,netMobility}=geometry.attributes;
+        for(let i=0;i<position.count;i++){
+          const r=Math.hypot(position.getX(i)-cx,position.getZ(i)-cz);
+          netMobility.setX(i,netMobility.getX(i)*THREE.MathUtils.smoothstep(hx-r,0,.4));
+        }
+      }
       geometry.computeBoundingBox();geometry.boundingBox!.min.y-=this.maxDepth*2;geometry.boundingBox!.max.y+=this.maxDepth;geometry.computeBoundingSphere();
       geometry.userData.shared=true;
       const maps=braidedMaps();maps.normal.userData.shared=maps.roughness.userData.shared=true;
@@ -233,7 +252,8 @@ export class CarlisleMarineNet {
     const dome=Math.max(0,1-u*u)*Math.max(0,1-v*v);
     // Same envelope as the shader, fading to zero on rigid timber.
     const stroke=this.impactDepth(speed)*(.18+.82*dome);
-    return Math.min(this.floor,slam ? .9*stroke : Math.min(.7,stroke))*THREE.MathUtils.smoothstep(dome,0,.2);
+    const flex=this.round?THREE.MathUtils.smoothstep(b.z-Math.hypot(x-b.x,z-b.y),0,.4):THREE.MathUtils.smoothstep(dome,0,.2);
+    return Math.min(this.floor,slam ? .9*stroke : Math.min(.7,stroke))*flex;
   }
   impact(x:number,z:number,speed:number) {
     const depth=this.impactDepth(speed);

@@ -10337,6 +10337,7 @@ export class Player {
       },
       get groundMesh() { return player.grounded && player.groundHit ? player.groundHit.mesh ?? null : null; },
       get groundNormal() { return player.rideNormal; },
+      get springing() { return player.trampolineAir; },
       get grip() { return player.state === 'hang' && player.ledgeMoverId !== undefined ? player.runLevel?.movers[player.ledgeMoverId]?.mesh ?? null : null; },
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
@@ -10630,7 +10631,11 @@ export class Player {
     if (this.state !== 'air' || this.vertAir || this.pipeHang) return;
     if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; }
     this.vVel = Math.min(up, CONST.maxFallSpeed);
+    const springJump = this.trampolineAir && this.boardAbandonActive;
     this.bounceRefresh();
+    // A second pop from a net uses travel-relative momentum until first contact.
+    // A boss bounce is that contact, even though there was no grounded step.
+    if (springJump) this.setTravelDir(this.travelDir);
   }
 
   /** Turned round against something hard in the air: he leaves it at (vx, vy), level space. A vert air
@@ -32709,7 +32714,7 @@ export class Player {
       this.landingX.reset();
     } else {
       this.shadowGroundY = this.queryShadowGround(level, true);
-      if (this.swimming || level.boss?.plumbs) this.landingX.reset();
+      if (this.swimming) this.landingX.reset();
       else this.landingX.commit(level, this.pos, this.shadowHits,
         this.grounded ? 'grounded' : this.state === 'air' ? 'air' : 'attached');
       this.shadowHits.length = 0;
