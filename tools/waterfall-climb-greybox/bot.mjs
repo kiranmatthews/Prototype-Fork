@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { withBlockworksRuntime } from '../blockworks-runner.mjs';
 import { runSpillway } from './bonus.mjs';
+import { checkSpillwayContacts } from './bonus-contacts.mjs';
 import { inputs } from './line.mjs';
 import { project, frame, FOUNTAIN } from './course.mjs';
 import { checkCrystalCage, checkPools, checkTurns, watchCurrent } from './survey.mjs';
@@ -45,14 +46,17 @@ await withBlockworksRuntime(async r => {
     return;
   }
   if (args.includes('--contacts')) {
-    assert.ok(!bonus && !trial);
-    await checkContacts(r);
+    assert.ok(!trial);
+    const contacts = bonus ? checkSpillwayContacts : checkContacts;
+    await contacts(r);
     // The shipped character plants its feet at the end of a climb. Also
     // exercise this landing path alongside the runner's short pop.
     const { JAK_DIRECT_PHYSICS } = await server.ssrLoadModule('/src/animation/jakDirectMotion.ts');
     p.onFootJumpStudy = { ...JAK_DIRECT_PHYSICS, flip: true };
-    await checkContacts(r);
-    console.log('PASS', source.name, 'pad recoveries, open water, stone faces, moss, camera and rope Nitro');
+    await contacts(r);
+    console.log('PASS', source.name, bonus
+      ? 'banks, overhead clearance, ledge climbs, moving pads and lock'
+      : 'pad recoveries, open water, stone faces, moss, camera and rope Nitro');
     return;
   }
   if (args.includes('--sealed')) {

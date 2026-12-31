@@ -127,16 +127,24 @@ Ride the teal leaf across once for the short route to the lock.
 
 For all 46, spin the far **!** to build the two gold balconies. On the
 ride back, jump under the hanging column three times. Each broken box
-lowers the **!** and the two boxes it carries. Let it settle, then jump
-and spin into it while following the leaf. That completes the middle
-landing and reveals the steel arrow on the left bank. You can also work
-the column on the way out. It keeps its height between passes.
+lowers the **!**, the steel pier and the two wooden boxes on top.
+Once the pier lines up with the outlined shelves, jump and spin into
+the **!**. That fills the shelves and reveals the steel arrow on the
+left bank. You can also work the column on the way out. It keeps its
+height between passes.
 
 Back on the left bank, hold Jump on the steel arrow and spin through the
-life row. Bounce again toward the gold balcony. Drop onto the spent
-switch and clear the remaining cargo on your way across. Spin the orange
-bridge down and hold Jump on the last flower for the three high boxes.
+life row. Bounce again toward the west balcony and climb the lip. Follow
+the fruit to jump onto the near shelf, spin through the six boxes on
+the crossing and hop to the east balcony. Spin the orange bridge down
+and hold Jump on the last flower for the three high boxes.
 Ride the moss runout on the board or spin through the last ten on foot.
+
+Each gold platform has two meshes in the same switch group. Keep the
+top and rim together when editing. The top catches fast landings and
+stops jumps from below. The rim blocks side entry while leaving room
+to grab the lip. Keep the orange bridge slightly above the bank
+when open so the two surfaces don't flicker.
 
 ## Racing for gold
 
@@ -216,6 +224,7 @@ From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with 
 | `--bonus --bell-first` | Work the hanging switch on the outward crossing before hitting the bank switch |
 | `--bonus --retry --board --clock=1.33` | Leave the column partway down, finish it on the next pass and take the board down the outlet |
 | `--bonus --direct` | Reach the gate without using either puzzle switch |
+| `--bonus --contacts` | Test fast landings, jumps under the crossing, ledge climbs, moving pads and the lock as it opens |
 | `--from=3 --to=3 --entry=-12` | Start the Kingfisher run-up 12 frames early and take both logs. |
 | `--from=15 --to=15 --entry=75` | Start the Salmon Run approach 1.25 seconds late and reach the overlook in three grinds. Use `--entry=-75` for an early start. |
 | `--sealed` | Start just outside each side of the crystal frame and check that contact with live Nitro prevents pickup. |

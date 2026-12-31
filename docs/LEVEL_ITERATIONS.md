@@ -24467,3 +24467,28 @@ the three silver switches led to a full clear.
 
 The MAX browser run from MENU (1600 × 900) earned 37/37 and the gem
 on the board without a bail, death or console error.
+
+## 2027-01-01 — The Hidden Spillway · platforms and puzzle route
+
+About **seven minutes from prompt to the first playable fix** in the
+[Limewire Lakes (Grey Box) Bonus](../src/levels/waterfall-climb-greybox-bonus.json).
+Jumping on the ferry could put the rider's head through the centre shelves.
+The crossing now sits above a double jump. Each of its four decks has a
+landing surface and a separate solid rim. The hanging switch carries a
+steel pier so breaking three supports lowers its cargo level with the
+shelves. The player works that column from below, then takes the six
+boxes across it from above.
+
+The orange bridge shared 1.04 m² of its top face with the bank. Raising
+it 4.5 cm and removing three buried moss end caps cleared all four joins.
+A scan of the platform, bridge, pad and mesh triangles found no coplanar
+overlap across 145 sampled poses. The new [contact checks](../tools/waterfall-climb-greybox/bonus-contacts.mjs)
+reproduced the old head clip. Both movement modes passed the revised
+room, including 108 fast drops, jumps from below, ledge climbs and
+walking into the lock as it opens.
+
+Both switch orders and a missed pass with a board finish earned 46/46.
+The direct exit gave 23/46. Falling after 16 banked nothing and a full
+retry returned 46 to Waterfall Climb. The level and shoreline checks
+passed. From MENU at MAX in Chromium (1600 × 900), the gem run took
+41.7 seconds with no deaths, bails or console errors.

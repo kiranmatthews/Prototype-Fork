@@ -24,6 +24,7 @@ export function* runSpillway(r, { direct = false, retry = false, bellFirst = fal
   const plug = crateNamed('Bell · lower the switch');
   const wing = crateNamed('Bell · meet the switch');
   const balcony = crateNamed('West balcony · high crossing');
+  const cargo = crateNamed('Bell · ride down on the switch');
   const trigger = crateNamed('Call the bell');
   const release = crateNamed('Bell · release the return spring');
   const spring = crateNamed('Return spring');
@@ -74,7 +75,6 @@ export function* runSpillway(r, { direct = false, retry = false, bellFirst = fal
       yield { ...steer(64), spinHeld: true };
       yield* wait(() => p.grounded, () => ({ ...steer(mid() + 2.3 * dir), spinHeld: true }), 'Ring the bell', 100);
       check(release.bangUsed && !spring.pending && !wing.pending, 'Missing the spring or landing');
-      check(Math.abs(release.box.max.y - wing.box.min.y) < .04, 'Switch lid out of line with the shelves');
     }
     yield* wait(() => dir * (mid() - 64) > 5.8, () => steer(mid() + 2 * dir), 'Ride to shore');
     yield* tap(mid() + 7 * dir);
@@ -90,6 +90,9 @@ export function* runSpillway(r, { direct = false, retry = false, bellFirst = fal
     yield* stop(77.1, 'Return to ferry');
     yield* sail(-1);
 
+    check(cargo.alive && wing.alive && balcony.alive, 'Collected upper boxes from below');
+    check(Math.abs(cargo.box.min.y - wing.box.min.y) < .04, 'Cargo did not settle level with the landing');
+
     function* bounce() {
       yield* stop(48.25, 'Line up for the spring');
       yield* tap(46);
@@ -99,12 +102,12 @@ export function* runSpillway(r, { direct = false, retry = false, bellFirst = fal
     yield* wait(() => p.grounded, () => ({ ...steer(p.vVel > 0 ? 46 : 49), spinHeld: p.pos.y > 11.4 }), 'Take the life');
     yield* bounce();
     yield* wait(() => p.grounded, () => ({ ...steer(54), jumpHeld: p.state === 'hang' }), 'Land on the west balcony');
-    check(p.pos.y > 13, 'Missed the west balcony');
+    check(Math.abs(p.pos.y - balcony.box.min.y) < .1, 'Missed the west balcony');
     yield* stop(57.85, 'West pair', true);
-    yield* wait(() => x() > 59.36, { moveX: 1 }, 'Drop from the west balcony');
+    yield* tap(62);
     yield* wait(() => p.grounded, () => ({ ...steer(62), spinHeld: p.vVel < 0 }), 'Land beside the switch');
-    yield* stop(65.85, 'Cross the spent switch', true);
-    check(Math.abs(p.pos.y - release.box.max.y) < .1, 'Missed the switch');
+    yield* stop(65.85, 'Cross the lowered pier', true);
+    check(Math.abs(p.pos.y - wing.box.min.y) < .1, 'Missed the middle landing');
     yield* tap(71);
     yield* wait(() => p.grounded, () => ({ ...steer(71), spinHeld: p.vVel < 0 }), 'Land on the east balcony');
     yield* stop(75, 'East pair', true);
