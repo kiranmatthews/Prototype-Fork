@@ -38,7 +38,7 @@ export function* runHauntedBonus(r, { mode = 'full' } = {}) {
   yield* walk(at(21.5));
   yield* hop(at(24.65), 'Climb onto the mat');
   if (ringBell) {
-    // The headbutt needs both the held bounce and the second jump.
+    // Spin into the bell after the held bounce and the second jump.
     const overSpring = () => steer(at(spring.mesh.position.x));
     yield* charge();
     yield* tick({ jumpReleased: true });
@@ -47,7 +47,7 @@ export function* runHauntedBonus(r, { mode = 'full' } = {}) {
     yield* until(() => p.vVel < .65, overSpring, { label: 'Rise to the bell', limit: 60 });
     yield* tick({ jumpHeld: true });
     yield* tick({ jumpReleased: true });
-    yield* until(() => bell.bangUsed, overSpring, { label: 'Ring the bell', limit: 50 });
+    yield* until(() => bell.bangUsed, () => ({ ...overSpring(), spinHeld: true }), { label: 'Ring the bell', limit: 50 });
     check(spring.alive && tickets.every(b => !b.pending) && cars.every(b => b.pending), 'Bell did not reveal the tickets');
     yield* land(28.5, 0);
     yield* hit(spring, 'Clear the spent spring');
@@ -92,18 +92,31 @@ export function* runHauntedBonus(r, { mode = 'full' } = {}) {
     for (const car of cars) {
       yield* until(() => !car.alive, () => steer(at(car.mesh.position.x)), { label: 'Bounce off a fare', limit: 90 });
     }
-    yield* land(65.2, 9.15);
+    if (mode === 'recover') {
+      // Let the last bounce expire, then jump from the steel that remains.
+      const base = named('Car 3 · chassis');
+      yield* land(base.mesh.position.x, base.box.max.y);
+      yield* stepFor(10, { grabHeld: true });
+      yield* charge(26, { grabHeld: true });
+      yield* tick({ grabHeld: true, jumpReleased: true, moveX: 1 });
+    }
+    yield* until(() => p.vVel < .65, { moveX: 1 }, { label: 'Rise off the last car', limit: 45 });
+    yield* tick({ jumpHeld: true, moveX: 1 });
+    yield* land(67.4, 11.15);
     for (const box of l.crates) {
       if (box.alive && r.source.components[box.mesh.userData.editorIdx]?.nm?.startsWith('Jackpot'))
         yield* hit(box, 'Jackpot');
     }
-    yield* land(76, 2);
+    yield* land(76, 0);
   } else {
-    yield* land(66.9, -2.25);
-    yield* hop([71, 0, 0], 'Lower step');
-    yield* hop([75, 2, 0], 'Lower way out');
+    yield* walk(at(61.5), 'Approach the low passage');
+    yield* until(() => p.pos.x > 65.3, { moveX: 1 }, { label: 'Run up to the stripes', limit: 90 });
+    yield* until(() => p.pos.x > 74.5, { moveX: 1, grabHeld: true },
+      { label: 'Slide under the prizes', limit: 490 });
+    check(p.crawling, 'Stood up inside the prize booth');
+    yield* until(() => !p.crawling && !p.sliding, { moveX: 1 }, { label: 'Stand clear of the booth', limit: 50 });
   }
-  yield* land(86, -2.55);
+  yield* land(86, -4.55);
   if (mode !== 'shortcut') yield* raid(83, () => !named('Unclaimed tickets').alive);
   if (ringBell) {
     yield* c.clearAll();

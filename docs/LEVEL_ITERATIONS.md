@@ -24948,3 +24948,36 @@ In Chromium at MAX (1600 × 900), the full run earned the gem at 52/52.
 Two lower runs broke one and two crates over the first drum. They
 finished at 17/52 and 18/52 with all 28 outlines still inactive. All
 three runs finished without deaths, bails or console errors.
+
+## 2027-01-01 — Haunted Hassle (Grey Box) Bonus · Steps and prize booth
+
+The first corrected 29-box route took about **nine minutes** from the
+follow-up request. Testing a late jump from the third car exposed a
+second way to clip the prize shelf. The final [booth](../src/levels/haunted-hassle-greybox-bonus.json)
+was playable after about **23 minutes**.
+
+The two steps out of the ticket well now reach the floor. The two steps
+under the prizes became a flat path through a striped booth. A single
+solid block supports the prize shelf so a missed jump cannot catch an
+internal ledge. Recessed beams leave room for the slide into a crawl.
+
+A crouch jump from the floor used to bypass the spring. Hold Jump on
+the arrow, jump again and spin to ring the high bell. Ride the TNT
+rebound across the three tickets, then jump again off the last car for
+the jackpot. A short rebound and a missed launch are both recoverable.
+Double jump and spin from the track for loose tickets. Crouch-jump
+from the last steel base for another shot at the jackpot.
+
+Shared edges replaced overlapping trim. The scan found 116 intersecting
+pairs of coplanar triangles facing the same way before the edit and
+none in the final 856 triangles. All 153 floor probes, 80 drops, 16 seam
+crossings and 11 mistimed jumps passed. Tapping Jump and releasing
+Crouch kept the rider below all three roofs until clear.
+
+The level check passed. The [booth tests](../tools/haunted-hassle-greybox/booth-checks.mjs)
+run with `node tools/haunted-hassle-greybox/play.mjs --booth`. The
+low exit paid 2/29 and breaking the spring early paid 26/29. Neither
+awarded a gem. The recovery and full routes both earned 29/29 and the
+gem. The linked run with `--all --slide --bonus` banked 142 + 29 for
+171/171. The Chromium run from MENU at MAX (1280 × 720) took 53.9 s
+on foot and earned 29/29 and the gem with no deaths or console errors.

@@ -6,6 +6,7 @@ import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
 import { prepareCrateModels } from '../headless-crate-models.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
 import { runHauntedBonus } from './bonus.mjs';
+import { checkBooth } from './booth-checks.mjs';
 import { locate, plan } from './route.mjs';
 import { pilot } from './pilot.mjs';
 const id = 'haunted-hassle-greybox';
@@ -308,6 +309,7 @@ export async function play(env, data, args, driver = pilot) {
     bonus.setActive(true);
     await bonus.prepareJungleAssets();
     p.enterLevel('bonus-' + id);
+    checkBooth(env, step);
     for (const mode of ['shortcut', 'early', 'recover', 'full']) {
       p.setCampaignRelics({ crystal: false, gem: false, combo: false });
       p.respawn(bonus, true);
