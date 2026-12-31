@@ -24083,3 +24083,38 @@ test and Dusty Road bonus payout and return checks passed.
 
 Both routes also finished in Chromium at MAX (1280 × 800) without console
 errors. The 18-crate run took 26.02 seconds of play. TypeScript passed.
+
+## 2027-01-01 — The Merchant Wreck (Grey Box) Bonus · The Captain’s Last Ledger
+
+About **8 minutes from prompt to the first playable clear** and 33 minutes
+to the 48-crate route. The parent already has board chases, hull transfers
+and cable grinds. Its [grey box bonus](../src/levels/merchant-wreck-greybox-bonus.json)
+stays on foot in the cutaway hold, with the royal hoist, a swinging tackle
+and a folding gangplank.
+
+The first hatch teaches a slam through the deck. Ride the hoist and hit
+the switch on the yard to link a row of strapped crates to the column
+holding a life. Slam over the marked hatch. The lashings break all the
+way along the deck, dropping the life onto a fixed steel spring. The same
+strike trips the switch under the floor and reveals the strongbox and its
+purse. Spin through the bouncing life, use the spring to catch the rope
+and climb. Swing onto the strongbox and slam through it onto the boat.
+
+A strike at the far end released the life but missed the switch. A second
+slam over the hatch still gave 48/48. Taking the lower switch first and
+returning to the hoist also worked. The low exit paid 22/48 with neither
+switch used.
+
+The level validator and checkpoint checks passed. The crate report found
+ten collectible clusters, no singles and all 22 outlines wired. The linked
+session test preserved the parent on failure, banked 48 on success and
+set the checkpoint at the return point. The grey box now counts 200
+including its checkpoints. The campaign bonus still counts 35. The wider
+bonus suite stopped when the Monkey Luke test tried to assign the read-only
+`TitanEncounter.phase` property.
+
+In Chromium at MAX (1280 × 720), the run from the level menu cleared
+48/48 in 24 seconds of play with no deaths or console errors. A separate
+run let the life bounce six times before collecting it and still earned
+all 48. Falling into the water after 15 crates restored both switches,
+the 22 outlines and the life on top of its stack on retry.
