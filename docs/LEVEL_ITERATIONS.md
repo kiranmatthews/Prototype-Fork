@@ -23818,6 +23818,25 @@ missed the high switch before the arrow appeared. Two quick exits left the
 gem unearned. A fall after three crates preserved the parent inventory and
 checkpoint. The retry credited all 28 at Mill Pool.
 
+**Collision and route follow-up.** About seven minutes from the follow-up
+to the first playable clear on solid steps. A double jump used to pass
+through the middle branch. The switch now raises solid timber steps. The
+hanging pair sits over a stump in an open notch. Follow the lower fruit
+to the pair, climb out to the left and double jump across to the lookout.
+You can also collect the pair on the way back. A step catches a short jump.
+
+Three flush joins could drop the player through the floor at their exact
+coordinates. The edges now coincide at game precision. All 714 ground
+probes, 138 drops and 42 side approaches passed. The roofs and porch braces
+no longer overlap on the same plane. A scan of 2,996 triangles found no
+competing faces. Both collection orders and a return from the low path
+earned 28/28. Skipping both switches gave 9/28 and using only the first
+gave 16/28. Restarting reset both stacks and all seven steps.
+
+The repeat run from MENU in Chromium at MAX collected all 28 and the gem
+without a bail, death or console error. The linked retry banked all 28 at
+Mill Pool. The level, crate wiring and editor reload checks passed.
+
 ## 2027-01-01 — Cinder Sanctum (Grey Box) Bonus · Cinder Vault
 
 About **14 minutes from the prompt to the first playable 27-box clear**.
