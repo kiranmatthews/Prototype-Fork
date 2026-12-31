@@ -1,8 +1,7 @@
 import type { CustomComponent } from '../../level';
-import type { MinefieldData } from '../../minefields';
 import { GROVE_PAINTED } from '../../nightmareGrove/ground';
 import { bendAt, DESCENT, FIELDS, FOOT, SUMMIT, turnAt } from './fields';
-import { after, campAt, edgeAt, floorAt, halfAt, landAt, lieOf, LOST, noise, FLOOD, PLACE, placeAt } from './land';
+import { after, campAt, edgeAt, floorAt, halfAt, landAt, LOST, noise, FLOOD, PLACE, placeAt } from './land';
 
 // WHAT STANDS ALONG THE ROAD. It once went to a town. The jungle closes over it from the first metre to the bridge; what sticks out
 // of the jungle belongs to the road: its last houses, its poles and wires, the stones that count down to something, what stopped on it
@@ -20,11 +19,11 @@ export interface Dressing {
   stop(x: number, s: number, w: number, d: number, h?: number, yaw?: number, grp?: number): unknown;
   fire(kind: 'torch' | 'short' | 'drum' | 'camp', x: number, s: number, w?: number): void;
   roll(a?: number, b?: number): number;
-  components: CustomComponent[]; extra: MinefieldData[]; groups: { wood: number; camp: number; end: number };
+  components: CustomComponent[]; groups: { wood: number; camp: number; end: number };
 }
 const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): number => Math.round(v * 1000) / 1000;
 
-export function dress({ add, set, stop, fire, roll, components, extra, groups: G }: Dressing): void {
+export function dress({ add, set, stop, fire, roll, components, groups: G }: Dressing): void {
   const any = (): number => Math.round(roll(0, 360)), pick = (n: number): number => Math.floor(roll(0, n)) % n, camp = { grp: G.camp };
   /** Turned from beside the road toward him: its front looks across the lane and back up it. */
   const toHim = (side: number, more = 0): number => side < 0 ? 58 + more : -58 - more, toLane = (side: number): number => side < 0 ? 90 : -90;
@@ -129,24 +128,23 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   for (let s = DESCENT + 24; s < FOOT - 8; s += 1.8) for (const side of [-1, 1]) for (let row = 0; row < 4; row++) { const x = side * (edgeAt(side, s) + 2.6 + (floorAt(s) - FLOOD) / .62 + row * 1.9 + roll(-.8, .8)); if (Math.abs(x) < 27) marsh(x, s + roll(-.6, .6), FLOOD - .08, end); }
   for (const [x, s] of [[-21, DESCENT + 36], [20.5, DESCENT + 48], [-19.5, DESCENT + 66], [20, DESCENT + 80], [-19, DESCENT + 92]]) { set('grovelantern', x, s, { vr: 2, y: FLOOD - .1, yaw: any(), ...end }); set('groveshine', x * .82, s + 3, { y: FLOOD + 3.4, w: 2.6, rise: 13, color: '#c9b48c', ...end }); }
 
-  // ------------------------------------------------------------------------------------------------ and it is full of it
-  // Half-buried bundles all along both banks, out of his reach, from the first field to the foot of the hill, each near enough to
-  // a lamp to be seen.
+  // Small ferns and mossy stones catch the lantern light along the banks.
   const lamps = components.filter(c => c.t === 'torch' || c.dkind === 'grovelantern' || c.dkind === 'grovestreetlamp' && !c.vr).map(aside);
-  const charges: NonNullable<MinefieldData['charges']> = [], bury = (side: number, s: number, out: number, show: number, nitro = false): void => {
+  const fringe = (side: number, s: number, out: number, scale: number, rock = false): void => {
     let best: [number, number] | null = null, most = 9e9;
     for (const more of [0, .6, 1.2]) for (const by of [0, .8, -.8, 1.6, -1.6, 2.6, -2.6]) { const x = side * (edgeAt(side, s + by) + out + more); if (!room(x, s + by, .9) || !free(x, s + by, .8, 1.1)) continue; // (none at the corner of a clue: what shines there would be read with it)
       const far = Math.min(...lamps.map(([lx, ls]) => Math.hypot(lx - x, ls - s - by))) + Math.abs(by) * .3; if (far > 1.5 && far < most) { most = far; best = [x, s + by]; } }
     if (!best || most > 9.5) return;
     const [x, at] = best; hold(x, at, .9);
-    charges.push({ p: [r2(x), r2(landAt(x, at) + .07), r2(-at)], show: r2(show), tilt: lieOf(x, at), ...(nitro ? { kind: 'nitro' as const } : {}) });
+    set(rock ? 'groverock' : 'grovefern', x, at, {
+      vr: Math.floor(at) % (rock ? 3 : 4), yaw: Math.round(360 * scale), w: r2(scale), y: r2(landAt(x, at) - .12),
+    });
   };
-  // (none so near to the lane that what goes up there could set it off, or it him; and none before the hall)
-  for (let s = 68, i = 0; s < SUMMIT - 6; s += roll(5, 8.4), i++) { const place = placeAt(s); if (place !== 'hall' && place !== 'street' && place !== 'ramp') bury(i % 2 ? 1 : -1, s, roll(2.4, 3.2), roll(.38, .64), i % 5 === 3); }
-  bury(1, PLACE.yard[0] + 1.5, 2.6, .55); bury(-1, PLACE.yard[0] + 2, 2.6, .5); // (and as soon as he has left the hall, on both hands)
-  // Close beside the way down, all along it: these do not go off. (They lie half way between those further out that do.)
-  for (let s = DESCENT + 20.6, i = 0; s < FOOT - 2; s += 8.6, i++) { const x = (i % 2 ? 1 : -1) * (halfAt(s) + 1.7); charges.push({ p: [r2(x), r2(landAt(x, s) + .07), r2(-s)], show: r2(.56 + .1 * (i % 3)), tilt: lieOf(x, s), ...(i % 5 === 3 ? { kind: 'nitro' as const } : {}) }); }
-  extra.push({ id: 25, p: [0, 0, r2(-(70 + FOOT) / 2)], s: [36, 500], charges, fuse: 1, ripple: .25, blast: 1.6, shove: 0 });
+  for (let s = 68, i = 0; s < SUMMIT - 6; s += roll(5, 8.4), i++) {
+    const place = placeAt(s);
+    if (place !== 'hall' && place !== 'street' && place !== 'ramp') fringe(i % 2 ? 1 : -1, s, roll(2.4, 3.2), roll(.66, .96), i % 5 === 3);
+  }
+  fringe(1, PLACE.yard[0] + 1.5, 2.6, .85); fringe(-1, PLACE.yard[0] + 2, 2.6, .8);
 
   // ------------------------------------------------------------------------------------------------ what grows
   const plant = (dkind: string, of: number, side: number, s: number, out: number, r: number, high: number, more: Extra = {}, sunk = .15): void => {

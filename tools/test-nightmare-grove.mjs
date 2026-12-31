@@ -16,6 +16,14 @@ await withGrove(async g => {
   const wrong = id => buried.list.filter(c => c.field === id && c.stepped && !c.dud);
 
   // ---- the level as data
+  // A bundle on the far side of a containment wall looks like a missed box.
+  for (const { p: [x, , z] } of [
+    ...data.minefields.flatMap(f => f.charges ?? []),
+    ...data.components.filter(c => c.t === 'crate' && (c.kind === 'tnt' || c.kind === 'nitro')),
+  ]) {
+    const side = x - bend(-z);
+    assert.ok(Math.abs(side) <= g.land.edgeAt(side, -z), `explosive beyond the road at ${x}, ${z}`);
+  }
   assert.ok(normalizeCustomLevelData(structuredClone(data))); assert.equal(FIELDS.length, 19); assert.equal(data.name, 'Nightmare Grove');
   assert.equal(data.components.filter(c => c.t === 'gate').length, 1); assert.equal(data.components.filter(c => c.t === 'crystal').length, 1); assert.equal(data.components.filter(c => c.t === 'bonusplatform').length, 1);
   // Its light is written along the course, every key at a place, and one after the other.
@@ -49,9 +57,8 @@ await withGrove(async g => {
   for (let i = 1; i < m.VIEWS.length; i++) assert.ok(m.VIEWS[i].from - 10 >= m.VIEWS[i - 1].to + 10, `views ${i} and ${i + 1} overlap`);
   // They are skipped through in the order of the course.
   for (let i = 1; i < l.checkpoints.length; i++) assert.ok(l.checkpoints[i].spawnPos.z < l.checkpoints[i - 1].spawnPos.z, `checkpoint ${i + 1} comes after the one before it`);
-  // From the first step to the last there is something in the ground that has not gone off. (Not before the hall, not at anybody's door
-  // in the street, where it lies under the covers of the field, not on the bridge, and not before the last mine of all.)
-  { const lies = data.minefields.flatMap(f => f.charges ?? []).filter(c => c.wake === undefined && !c.deep && c.drawn !== false && (c.show ?? 0) > .2).map(c => -c.p[2]); const bare = []; for (let s = 20; s < m.FOOT - 40; s += 5) if (s < FIELDS[3].to - 6 || s > FIELDS[4].to - 30 && s < FIELDS[7].hall - 34 || s > FIELDS[7].to - 6 && s < m.DESCENT - 36 || s > m.DESCENT) if (!lies.some(at => at > s && at < s + (s > m.FOOT - 40 ? 60 : 46))) bare.push(s); assert.deepEqual(bare, [], 'stations with nothing in the ground ahead of them');
+  // Keep explosives away from the doors of the houses.
+  {
     const doors = data.components.filter(c => ['grovefront', 'grovehall', 'grovegate', 'grovehut'].includes(c.dkind)), open = data.minefields.flatMap(f => f.charges ?? []).filter(c => !c.deep && c.drawn !== false && (c.show ?? 0) > 0); for (const c of open) for (const d of doors) assert.ok(Math.hypot(c.p[0] - d.p[0], c.p[2] - d.p[2]) > (d.dkind === 'grovefront' ? 5.6 : 9), `what lies at ${c.p[0]}, ${-c.p[2]} is at the door of the ${d.dkind} at ${d.p[0]}, ${-d.p[2]}`); }
   // Nobody comes back to life in reach of anything.
   for (const cp of l.checkpoints) { const at = cp.spawnPos; for (const c of buried.list) if (!c.dud && !c.data.deep) assert.ok(Math.hypot(c.pos.x - at.x, c.pos.z - at.z) > (c.data.plate ? Math.hypot(...c.data.plate) / 2 : 0) + c.rules.blast + .5, `checkpoint at ${-at.z} and charge ${c.index}`); for (const c of l.crates) if (c.tnt || c.nitro) assert.ok(c.mesh.position.distanceTo(at) > 3.4, `checkpoint at ${-at.z} and a TNT box`); }
@@ -159,8 +166,7 @@ await withGrove(async g => {
     // Along the middle of the dig nothing bites who keeps going, though it clicks once; and one plain jump does not carry him over it.
     for (let s = 45; s < 48.4; s += .3) { start(0, 44); let up = 0; for (let i = 0; i < 160 && -p.pos.z < 55 && !dead(); i++) { if (-p.pos.z >= s) up++; step({ ...toward(0, 60), jumpHeld: up > 0 && up < 4 }); } assert.ok(buried.list.some(c => c.field === m.PINCH_FIELD && c.stepped) && !dead(), `a hop at ${s.toFixed(1)} is heard`); }
     start(0, 0); assert.ok(along(2, 60)); assert.ok(buried.list.some(c => c.field === m.PINCH_FIELD && c.stepped), 'everybody hears the click once'); for (let i = 0; i < 90; i++) step(idle); assert.ok(!dead());
-    // What lies beside the way down stays where it is while the last of what was buried goes up behind it.
-    start(0, m.DESCENT - 4); assert.ok(along(m.DESCENT - 2, m.FOOT)); { const beside = buried.list.filter(c => c.field === 25 && -c.pos.z > m.DESCENT - 4); assert.ok(beside.length > 8 && beside.every(c => c.state === 'set')); assert.ok(buried.list.filter(c => c.field === m.END_FIELD && c.state === 'spent').length > 12); }
+    start(0, m.DESCENT - 4); assert.ok(along(m.DESCENT - 2, m.FOOT));
   }
 
   // ---- what the lens sees of the clues: the game's own camera, and the real shape of everything that stands about

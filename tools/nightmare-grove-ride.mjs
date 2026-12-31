@@ -8,8 +8,25 @@ export function rideAll(g) {
   const { p, l, m, data, buried, fields, FIELDS, bend, px, at, near, dead, idle, toward, balance } = g, F = id => FIELDS[id - 1]; let n = 0; const splits = [];
   const step = sample => { n++; g.step(sample); }, lost = what => { throw new Error(`lost ${what}: ${p.state} at ${px().toFixed(2)}, ${at().toFixed(1)} (height ${(p.pos.y - m.floorAt(at())).toFixed(2)})`); };
   const go = (x, s, what, { stay = false, max = 1200, board = false } = {}) => { for (let i = 0; i < max; i++) { if (dead()) lost(what); const d = near(x, s); if (d < (stay ? .25 : board ? 1.4 : .5)) return; step({ ...toward(x, s, stay ? Math.min(1, Math.max(.3, d / 2.2)) : 1), jumpHeld: board }); } lost(`${what}, he does not get there`); };
-  /** Down the middle of the road, wherever it winds. */
-  const road = (to, what, x = 0, board = false) => { while (at() < to - (board ? 1.6 : .6)) go(x, Math.min(to, at() + (board ? 7 : 3.4)), what, { board }); };
+  /** Take the raised route through the camps. Hop onto turtles, spin at the other patrols. */
+  const road = (to, what, x = 0, board = false) => {
+    const ahead = z => -z > at() && -z < to;
+    const jumps = data.components.filter(c => ahead(c.p[2]) && (c.t === 'platform' || c.foe === 'turtle')).sort((a, b) => b.p[2] - a.p[2]);
+    const guards = l.enemies.filter(e => e.kind !== 'turtle' && ahead(e.group.position.z));
+    if (!board && (jumps.length || guards.length)) {
+      let hold = 0;
+      for (let i = 0; i < 600 && at() < to - 1; i++) {
+        if (dead()) lost(what);
+        const next = jumps[0];
+        if (next && p.grounded && -next.p[2] - at() < (next.s?.[2] > 2 ? 5 : 3.8)) {
+          hold = next.p[1] + (next.s?.[1] ?? 0) / 2 > p.pos.y + 1.7 ? 8 : 3;
+          jumps.shift();
+        }
+        step({ ...toward(x, at() + 3.4), jumpHeld: hold-- > 0, spinHeld: guards.some(e => e.alive && e.group.position.distanceTo(p.pos) < 2.6) });
+      }
+    }
+    while (at() < to - (board ? 1.6 : .6)) go(x, Math.min(to, at() + (board ? 7 : 3.4)), what, { board });
+  };
   const wait = (steps, what) => { for (let i = 0; i < steps; i++) { step(idle); if (dead()) lost(what); } };
   const hop = (x, s, what, hold = 3) => { let air = 0; for (let i = 0; i < 170; i++) { const d = near(x, s); step({ ...(d < .15 ? idle : toward(x, s, Math.min(1, d / .6))), jumpHeld: i < hold }); if (dead()) lost(what); if (!p.grounded) air++; else if (air > 5) break; } if (near(x, s) > 1.4) lost(what); };
   const aside = (side, hold = 3, after = 8) => { for (let i = 0; i < hold; i++) step({ moveX: side || balance(), moveY: 0, jumpHeld: true }); for (let i = 0; i < 60 && !dead(); i++) { step({ moveX: side, moveY: 0, grindHeld: i >= after }); if (i > after && (p.grindRail || p.grounded)) break; } };

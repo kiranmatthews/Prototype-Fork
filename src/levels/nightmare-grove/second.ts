@@ -4,7 +4,7 @@ import { GROVE_PAINTED } from '../../nightmareGrove/ground';
 import { railSkin, SADDLE } from '../../nightmareGrove/mine';
 import { TUNNEL } from '../../nightmareGrove/ruins';
 import { bendAt, DESCENT, DOORS, FIELDS, FOOT, GATE, LAST, LEAP, LIDS, LINE, MOUTH, PALLET, PIPE, STUMP, YARD } from './fields';
-import { after, floorAt, halfAt, landAt, lieOf } from './land';
+import { after, floorAt, halfAt, landAt } from './land';
 
 // THE SECOND HALF, what bears him and what stops him: pipes on posts, stumps, pallets, fences, the boxes; and the end of the course.
 // What is buried, and what each paper shows, is in fields.ts; what only stands about is in dress2.ts. s is metres down the course, x
@@ -30,7 +30,7 @@ const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): n
 const GRIP = { groundSpeedLimit: 4 } as const;
 /** Where he sees nothing but the green, it is the green that lights what stands in it. */
 const GREEN = '#5fd83a';
-export const LAST_FIELD = 26, WAVE_FIELD = 27, BESIDE_FIELD = 28, PRACTICE = { x: 3.6, from: DESCENT + 54, to: DESCENT + 76 } as const;
+export const WAVE_FIELD = 27, PRACTICE = { x: 3.6, from: DESCENT + 54, to: DESCENT + 76 } as const;
 /** The two in the yard, as far apart as the first ones that matter: from the one on to the other there is time for a hop and a fresh grip. */
 export const TRY = [{ x: -1.7, from: FOOT + 7, to: FOOT + 21 }, { x: 1.7, from: FOOT + 15, to: FOOT + 29 }] as const;
 
@@ -186,16 +186,14 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
       boxes(x, doors.from + v, [[0, 0, 0], [0, 0, 1.05]], 'Well beside the way');
       shine(x * .8, 3.4, doors.from + v - 1.5, 4.5, '#ffbd84', 10);
     }
-    // The road goes up behind him: deep charges along its middle, one after another, at eleven metres in the second. Lightning into a bundle on
-    // the bank ahead of him starts it, and a cord carries it back under the road to where it begins.
+    // Lightning strikes the bank. A buried relay under the road starts the wave behind him.
+    // Keep the relay below blast range of both the rider and the charges above it.
     const row: NonNullable<MinefieldData['charges']> = [], at = (x: number, v: number, up = 0): [number, number, number] => [x, r3(floor + up), r3(-(doors.from + v))];
     const bank = halfAt(doors.from + 14) + 5.1, up = landAt(bank, doors.from + 14) - floor; // Clear of the rider collecting the first pair.
-    row.push({ p: at(bank, 14, up + .07), kind: 'nitro', show: .7, wake: r3(Math.hypot(bank, 12.6)) }, { p: at(bank, 15.6, up), deep: true, patch: 1 }); for (let v = -6; v < 122; v += 5) row.push({ p: at(0, v), deep: true, ...(v === -6 ? { patch: 1 } : {}) });
+    row.push({ p: at(2, 14, -8), drawn: false, wake: r3(Math.hypot(2, 12.6)) }, { p: at(2, 15.6, -8), deep: true, patch: 1 });
+    for (let v = -6; v < 122; v += 5) row.push({ p: at(0, v), deep: true, ...(v === -6 ? { patch: 1 } : {}) });
     side(WAVE_FIELD, [doors.from - 8, doors.to], floor, row, { fuse: .2, ripple: .14, blast: 5, shove: 0 });
     add({ t: 'bolt', p: [bank, r3(floor + up), r3(-(doors.from + 14))], bolt: { high: 120, lean: [30, -24], flash: 1, seconds: 1, thunder: 1 }, cue: { by: 'runner', zone: [0, floor + 4, -(doors.from + 1), 24, 16, 2], quake: .4 }, grp, nm: 'Into the bank' });
-    // And on either hand, ahead of him and out of his reach, what else was laid there.
-    const beside: NonNullable<MinefieldData['charges']> = []; for (let v = 22, i = 0; v < 122; v += 8, i++) for (const x of [-1, 1]) { const s = doors.from + v + (x > 0 ? 3 : 0), px = x * (halfAt(s) + 2.8); beside.push({ p: [r2(px), r2(landAt(px, s) + .07), r2(-s)], kind: 'nitro', show: .5, wake: 19, tilt: lieOf(px, s) }); }
-    side(BESIDE_FIELD, [doors.from, doors.to], floor, beside, { fuse: .3, ripple: .3, blast: 1.5, shove: 0 });
     for (let v = -30; v < 120; v += 10) shine(0, 6.4, doors.from + v, 6.6, '#ffbd84', 15);
     add({ t: 'checkpoint', p: [-1.3, floor, -(doors.from - DOORS.runUp)], grp, nm: `Before ${doors.name}` });
   }
@@ -218,11 +216,7 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
   }
 
   // ---------------------------------------------------------------------------------------------------- the last hundred metres
-  // Nothing is asked of him any more. What is left in the ground goes up on either hand, ahead of him, as it did on the way down.
   {
-    const charges: NonNullable<MinefieldData['charges']> = [];
-    for (let i = 0; i < 7; i++) { const s = LAST + 17 + i * 8.6; for (const x of [-1, 1]) { const px = x * (halfAt(s) + 2.7 + .5 * (i % 2)); charges.push({ p: [r2(px), r2(landAt(px, s) + .07), r2(-s)], show: .5, wake: 24, tilt: lieOf(px, s) }); } }
-    side(LAST_FIELD, [LAST + 6, MOUTH - 2], floorAt(LAST + 40), charges, { fuse: .35, ripple: .3, blast: 1.5, shove: 0 });
     for (let s = LAST + 8; s < MOUTH; s += 12) shine(0, 6.2, s, 4.6, '#ffbd84', 14);
     const floor = floorAt(MOUTH + 4); set('grovetunnel', 0, MOUTH, { y: floor, grp: G.end });
     for (const { centre: [x, y, z], size, yaw = 0 } of TUNNEL.solid) add({ t: 'wall', p: [r3(x), r3(floor + y - size[1] / 2), r3(-MOUTH + z)], s: [...size], yaw, invisible: true, containment: true, grp: G.end, nm: 'The rock' });
@@ -244,7 +238,7 @@ export function secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clu
   boxes(-5, after(11, 7.4), WALL(3, 2), 'Behind the pipes'); boxes(4.8, after(11, 19), PYRAMID, 'In the bend'); boxes(-4.8, after(11, 25.6), ROW(2), 'Before the green');
   boxes(4.6, after(12, 7), WALL(2, 2), 'On dry ground'); boxes(-5, after(12, 17.6), PYRAMID, 'By the store'); box('multihit', 4.9, after(12, 21), 'Worth a stop'); boxes(4.7, after(12, 26), ROW(2), 'Before the planks');
   boxes(-4.8, after(13, 6.6), PYRAMID, 'Off the loading floor'); boxes(5, after(13, 18), WALL(3, 2), 'In the bend'); box('tnt', 5, after(13, 14.6), 'Before the pile'); boxes(-4.8, after(13, 26), ROW(2), 'Before the pond');
-  boxes(4.8, after(14, 8), WALL(2, 3), 'Behind the pond'); boxes(-5, after(14, 20), PYRAMID, 'Where the trees begin'); boxes(4.8, after(14, 27.4), ROW(2), 'Before the dark'); box('multihit', -5, after(14, 12), 'Worth a stop');
+  boxes(6.05, after(14, 8), WALL(2, 3), 'Behind the pond'); boxes(-6.1, after(14, 20), PYRAMID, 'Where the trees begin'); boxes(4.8, after(14, 27.4), ROW(2), 'Before the dark'); box('multihit', -6.35, after(14, 12), 'Worth a stop');
   const clearing = after(dark.id, 3);
   add({ t: 'checkpoint', p: [2.4, r2(floorAt(clearing)), -clearing], grp: 100 + dark.id, nm: `After ${dark.name}` });
   boxes(-5, after(15, 9), WALL(3, 2), 'Burnt at the edges'); boxes(4.9, after(15, 19), PYRAMID, 'In the burnt wood'); boxes(-4.8, after(15, 26), ROW(2), 'Before the long line');

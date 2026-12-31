@@ -134,6 +134,23 @@ await withBlockworksRuntime(async r => {
       const hot = make(true), { p, on: steps, held } = ride(hot); assert.ok(steps > 10, 'he is on the pipe'); assert.equal(p.state, 'dead', 'whoever stays on it goes up with it'); assert.ok(held > 5 && held < 12, `after its stride (${held.toFixed(1)} m)`);
       assert.deepEqual(on(hot).list.filter(c => Math.abs(c.pos.x) > 5).map(c => c.state), Array(5).fill('set'), 'what lies further off has nothing to do with it');
       const cold = make(false), other = ride(cold); assert.ok(other.on > 30); assert.notEqual(other.p.state, 'dead', 'a pipe with no wire bears him'); assert.ok(on(cold).list.every(c => c.state === 'set'));
+      // A bed ordinarily spares a player standing above it. The wire carries
+      // the blast even when the walker stops well short of the stride limit.
+      for (const wired of [false, true]) {
+        const l = one([bed(0, -1), bed(7, -1)], { ...beds, fuse: .55 }, [pipe(0, wired)]);
+        let caught = false;
+        const walker = play(l, 0, 8, 130, (_, q) => {
+          if (q.tightropeWalking) {
+            caught = true;
+            assert.equal(on(l).list[0].state === 'set', !wired);
+            return {};
+          }
+          return { y: 1, jump: q.pos.z < 5.4 && q.pos.z > 4.9 };
+        });
+        assert.ok(caught && !walker.grindRail);
+        assert.equal(walker.state === 'dead', wired);
+        assert.equal(on(l).list[1].state, 'set', 'the distant bed stays quiet');
+      }
     }
     // What goes off by itself does so when he comes near, once.
     { const l = one([{ p: [3, 0, -14], wake: 12 }]), b = on(l); play(l, 0, 6, 30, () => ({})); assert.equal(b.list[0].state, 'set'); play(l, 0, -4, 90, () => ({})); assert.equal(b.list[0].state, 'spent'); }

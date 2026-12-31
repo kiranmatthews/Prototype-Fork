@@ -10692,13 +10692,12 @@ export class Player {
   private blastCheck(level: Level): void {
     const st = this.state as MoveState;
     if (st === 'dead' || st === 'gameover' || st === 'finished') return;
-    if(level.minefields?.contact(this.pos,this.prevPos,this.grounded,this.grindRail,this.isBailing)){
+    if (level.minefields?.contact(this.pos, this.prevPos, this.grounded, this.grindRail ?? this.tightropeRail, this.isBailing)) {
       this.die('blast',this.pos);return;
     }
     if (this.invulnTimer > 0 || this.invincible) return;
-    // Nitro under his foot is the end of him there and then: its blast grows more slowly than he runs.
-    const green = level.minefields?.buried.touched;
-    if (green) { this.die('blast', green.blow ?? green.pos); return; }
+    const hit = level.minefields?.buried.touched;
+    if (hit) { this.die('blast', hit.blow ?? hit.pos); return; }
     const center = BLAST_AT.set(this.pos.x, this.pos.y + 0.9, this.pos.z);
     for (const ex of level.explosions) {
       if (ex.safe || ex.t > CONST.blastGrow + 0.05) continue;

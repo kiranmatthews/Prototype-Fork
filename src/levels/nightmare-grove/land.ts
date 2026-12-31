@@ -138,9 +138,6 @@ export function landAt(x: number, s: number): number {
   to(floor + (9 * smooth((out - .3) / 2.4) + .5 * Math.max(0, Math.min(14, out) - 2)) * smooth((21 - out) / 8) + rough - 14 * smooth((out - 24) / 40), smooth((s - MOUTH - .4) / 2));
   return y;
 }
-/** How the ground lies at a place, for what is set into it: degrees about X and about Z. */
-export const lieOf = (x: number, s: number): [number, number] => { const e = .5, on = (at: number): number => landAt(x + bendAt(s) - bendAt(at), at); return [Math.round(Math.atan((on(s + e) - on(s - e)) / (2 * e)) * 180 / Math.PI), Math.round(Math.atan((landAt(x + e, s) - landAt(x - e, s)) / (2 * e)) * 180 / Math.PI)]; };
-
 /** 0 in a hall, 1 in a camp, and a pace and a half from the one to the other. */
 export const campAt = remembered(s => { let camp = 1; for (const f of FIELDS) camp = Math.min(camp, s < f.hall - .6 ? smooth((f.hall - .6 - s) / 1.5) : s > f.top ? smooth((s - f.top) / 1.5) : 0); return camp; });
 const WET: ReadonlySet<string> = new Set(['rafts', 'stones', 'red', 'line', 'dark']);

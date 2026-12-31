@@ -5,10 +5,11 @@ import { CAMP_MOUTH, DRUM_MOUTH, TORCH_MOUTH } from '../nightmareGrove/gear';
 import { GROVE_PAINTED } from '../nightmareGrove/ground';
 import { SHEET_LEAN, SHEET_LOW, SHEET_TURN, SHEETS } from '../nightmareGrove/prints';
 import { FLASH_AIR } from '../nightmareGrove/sky';
+import { campPaths } from './nightmare-grove/camps';
 import { dress } from './nightmare-grove/dress';
 import { dressSecond } from './nightmare-grove/dress2';
 import { BANK, BELT_TNT, bendAt, CHECK_BEFORE, CORD_CRATES, CORD_LINK, DESCENT, DOORS, FIELDS, FOOT, HANGS, LAST, MOUTH, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, turnAt, type GroveField } from './nightmare-grove/fields';
-import { after, edgeAt, floorAt, halfAt, LAND_END, landAt, layLand, lieOf, LOST, noise, placeAt } from './nightmare-grove/land';
+import { after, edgeAt, floorAt, halfAt, LAND_END, landAt, layLand, LOST, noise, placeAt } from './nightmare-grove/land';
 import { secondHalf } from './nightmare-grove/second';
 import { storm } from './nightmare-grove/storm';
 
@@ -206,7 +207,7 @@ for (const [x, v] of FIELDS[0].plan.route!.slice(1, -1)) fruit(x, FIELDS[0].from
 for (const [f, line] of [[FIELDS[6], [[0, 5], [0, 9.5], [.8, 14], [2, 18.5], [2.5, 22.75], [1.8, 27], [-.2, 31.5], [-2.1, 35], [-2.3, 38.5], [-1, 43], [1.2, 47.5], [2.5, 51], [1.6, 55], [.5, 59]]], [FIELDS[9], [[0, 4], [-1, 8], [-2, 12], [-.8, 16], [1.2, 19.5], [2, 23], [1, 27.5]]]] as const) for (const [x, v] of line) fruit(x, f.from + v);
 
 // ---------------------------------------------------------------------------------------------------- 0. THE DIG
-export const DIG_FIELD = 20, PINCH_FIELD = 21, BRANCH_FIELD = 22, LOST_FIELD = 23, END_FIELD = 24;
+export const DIG_FIELD = 20, PINCH_FIELD = 21, BRANCH_FIELD = 22, LOST_FIELD = 23;
 const extra: MinefieldData[] = [];
 const side = (id: number, s: [number, number], floor: number, charges: MinefieldData['charges'], rules: Partial<MinefieldData> = {}): number =>
   extra.push({ id, p: [0, floor, r2(-(s[0] + s[1]) / 2)], s: [26, r2(s[1] - s[0])], charges, ...rules });
@@ -308,22 +309,18 @@ boxes(-4.7, after(7, 5.1), PYRAMID, 'Where the houses begin'); boxes(4.6, after(
 // The bridge: the mountain is in view, and nothing up here bites.
 add({ t: 'checkpoint', p: [-2.3, SUMMIT_FLOOR, -(SUMMIT + 20)], grp: G.end, nm: 'On the bridge' });
 boxes(4.4, SUMMIT + 6.4, PYRAMID, 'On the bridge, near'); boxes(-5.4, SUMMIT + 19.6, WALL(2, 2), 'On the bridge, far');
-// The way down is his: boxes in lanes, and the last of what was buried going up on either hand ahead of him.
+// Boxes in lanes on the way down.
 for (const [s, x] of [[DESCENT + 14, -2.4], [DESCENT + 32, 2.4], [DESCENT + 42, -2.8], [DESCENT + 80, 2.8], [DESCENT + 52, -2.4], [DESCENT + 70, 2.4], [DESCENT + 88, -2.6]]) boxes(x, s, ROW(2), 'On the way down');
-{
-  const charges: NonNullable<MinefieldData['charges']> = [];
-  for (let s = DESCENT + 8, i = 0; s < FOOT + 6; s += 8.6, i++) for (const x of [-1, 1]) { const px = x * (halfAt(s) + 3.7 + .5 * (i % 2)); charges.push({ p: [r2(px), r2(landAt(px, s) + .07), r2(-s)], show: .5, wake: 24, tilt: lieOf(px, s) }); }
-  // (he rides fast here: the road ahead of him is lit as far as he needs)
-  for (let s = DESCENT + 14; s < FOOT + 4; s += 11) shine(0, 6.2, s, 5, '#ffbd84', 13);
-  side(END_FIELD, [DESCENT, FOOT + 10], 10, charges, { fuse: .35, ripple: .3, blast: 1.5, shove: 0 });
-}
+for (let s = DESCENT + 14; s < FOOT + 4; s += 11) shine(0, 6.2, s, 5, '#ffbd84', 13);
 
 // ---------------------------------------------------------------------------------------------------- THE SECOND HALF
 secondHalf({ add, set, stop, fire, fruit, boxes, box, shine, clue, side, groups: G });
+campPaths({ add, set, fruit, shine, groups: G });
 storm(add, G.storm);
 add({ t: 'clock', p: [3.1, 1.4, -6], grp: G.dig, nm: 'Time trial' });
 
-dress({ add, set, stop, fire, roll, components: C, extra, groups: G }); dressSecond({ add, set, stop, fire, roll, components: C, extra, groups: G });
+const scenery = { add, set, stop, fire, roll, components: C, groups: G };
+dress(scenery); dressSecond(scenery);
 set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, pts: [[SUMMIT - 15, FOOT + 4], [FIELDS[18].from + 14, MOUTH]], nm: 'Night over the mountains' });
 
 // The checkpoints in the order he comes to them, however they were set down: it is the order they are skipped through in.
@@ -334,7 +331,7 @@ set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, pts: [[SUMMIT - 15, FOOT + 4]
 
 export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
   v: 1, name: 'Nightmare Grove', crateLayoutRevision: 1, spawn: [0, .15, 0], killY: -30, startWarpPad: false,
-  // (without a fault or a stop it takes 242 seconds, with the board only down the hill and through the doors: tools/nightmare-grove-ride.mjs.
+  // (without a fault or a stop it takes about 240 seconds, with the board only down the hill and through the doors: tools/nightmare-grove-ride.mjs.
   // He who rides through the camps behind the bridge as well has some to spare)
   medalTimes: { gold: 250, silver: 305, bronze: 390 },
   // The dome painting is not used: the night over the mountains is drawn by the grove (dkind 'grovesky').

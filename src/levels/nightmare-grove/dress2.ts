@@ -1,12 +1,11 @@
 import type { CustomComponent } from '../../level';
-import type { MinefieldData } from '../../minefields';
 import { GROVE_PAINTED } from '../../nightmareGrove/ground';
 import { railSkin } from '../../nightmareGrove/mine';
 import { SHEETS } from '../../nightmareGrove/prints';
 import type { Dressing } from './dress';
 import { bendAt, FIELDS, FOOT, LAST, LEAP, MOUTH, turnAt } from './fields';
 import { TRY } from './second';
-import { after, campAt, DROWNED, edgeAt, floorAt, halfAt, landAt, lieOf, noise, PLACE, placeAt, smooth } from './land';
+import { after, campAt, DROWNED, edgeAt, floorAt, halfAt, landAt, noise, PLACE, placeAt, smooth } from './land';
 
 // WHAT STANDS BEFORE THE MOUNTAIN. Beyond the river the old road goes on to a quarry. Everybody has left that too, and as long ago: the yard
 // of the works with its crane, the pit that has filled with water, the loading floor, a pond, a wood that has burnt, a wood that stands in
@@ -24,7 +23,7 @@ type Extra = Partial<CustomComponent> & { y?: number };
 type Point = readonly [x: number, y: number, s: number];
 const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): number => Math.round(v * 1000) / 1000;
 
-export function dressSecond({ add, set, stop, fire, roll, components, extra, groups: G }: Dressing): void {
+export function dressSecond({ add, set, stop, fire, roll, components, groups: G }: Dressing): void {
   const any = (): number => Math.round(roll(0, 360)), pick = (n: number): number => Math.floor(roll(0, n)) % n, camp = { grp: G.camp };
   /** Turned from beside the road toward him; and to the lane. */
   const toHim = (side: number, more = 0): number => side < 0 ? 58 + more : -58 - more, toLane = (side: number): number => side < 0 ? 90 : -90;
@@ -204,18 +203,6 @@ export function dressSecond({ add, set, stop, fire, roll, components, extra, gro
   // Behind each bank it comes out of the ground and goes with the road for a few lengths; in the burnt wood half of it lies under black earth.
   // Well before the next field it has ended: nothing on the ground is to lead anybody on to a stump or a plank.
   for (const [id, d, x, vr] of [[11, 16.5, 1.4, 0], [11, 22.6, 1.4, 1], [13, 13, 2.3, 0], [13, 19, 2.3, 1], [14, 13, -2.4, 1], [14, 19, -2.4, 0], [15, 14, 2.3, 0], [15, 20, 2.3, 1], [17, 14, 2.3, 1], [17, 20, 2.3, 0], [17, 38, 2.3, 0], [17, 44, 2.3, 1], [17, 50, 2.3, 0], [17, 62, 2.3, 1]] as const) lay(x, after(id, d), vr, turnAt(after(id, d)), id === 14 ? .05 : 0);
-
-  // ------------------------------------------------------------------------------------------------ and it is still full of it
-  // Half-buried bundles beside the road, out of his reach, each near enough to a lamp to be seen; fewer than before the river, and only in the
-  // camps, away from what he has to step on.
-  const lamps = components.filter(c => c.t === 'torch' || c.dkind === 'grovelantern').map((c): [number, number] => [c.p[0] - bendAt(-c.p[2]), -c.p[2]]), charges: NonNullable<MinefieldData['charges']> = [];
-  for (const [s, side, out, show, nitro] of [[S(32), -1, 3.4, .5], [S(48), -1, 2.2, .42, true], [after(11, 5), 1, 3, .5], [after(11, 30), -1, 2.5, .44], [after(12, 19), 1, 2.6, .5], [after(12, 31), -1, 2.6, .4, true], [after(13, 6), 1, 2.8, .46], [after(14, 17), -1, 2.6, .5], [after(14, 26), -1, 2.6, .4], [after(14, 30), 1, 2.8, .44, true],
-    [after(15, 16), 1, 2.6, .5], [after(15, 27), 1, 2.6, .42, true], [after(16, 15), -1, 5, .56], [after(16, 23), -1, 2.6, .42, true], [after(17, 21), 1, 2.2, .5], [after(17, 29), 1, 2.2, .4, true]] as const) {
-    let best: [number, number] | null = null, most = 9.5;
-    for (const more of [0, .6, 1.2]) for (const by of [0, .8, -.8, 1.6, -1.6, 2.6, -2.6]) { const x = side * (edgeAt(side, s + by) + out + more); if (!room(x, s + by, .9) || !free(x, s + by, .8, 1.1)) continue; const far = Math.min(...lamps.map(([lx, ls]) => Math.hypot(lx - x, ls - s - by))) + Math.abs(by) * .3; if (far > 1.5 && far < most) { most = far; best = [x, s + by]; } }
-    if (best) { const [x, q] = best; hold(x, q, .9); charges.push({ p: [r2(x), on(x, q, .07), r2(-q)], show, tilt: lieOf(x, q), ...(nitro ? { kind: 'nitro' as const } : {}) }); }
-  }
-  extra.push({ id: 29, p: [0, 0, r2(-(FOOT + MOUTH) / 2)], s: [80, 500], charges, fuse: 1, ripple: .25, blast: 1.6, shove: 0 });
 
   // ------------------------------------------------------------------------------------------------ what grows
   const plant = (dkind: string, of: number, side: number, s: number, out: number, r: number, high: number, more: Extra = {}, sunk = .13): void => {

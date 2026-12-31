@@ -29,6 +29,24 @@ await withGrove(async g => {
     assert.equal(rails.length, pipes.length); for (const q of pipes) { const c = rails.find(c => Math.abs(across(c) - q.x) < .01 && Math.abs(-c.p[2] - f.from - q.from) < .01); assert.equal(c.minefieldTrap === undefined, q.right, `the pipe at ${q.x}, ${q.from} is wired just when there is a cross on it`); }
     for (const runUp of [6, 40]) { anew(0, f.from - runUp); const turns = [[10.5, -1], [21.5, 1], [32.5, 1]]; for (let i = 0; i < 1500 && !dead() && V(f) < 48; i++) { if (p.grindRail) { if (turns.length && V(f) > turns[0][0]) { hopAside(turns.shift()[1]); continue; } step({ moveX: balance(), moveY: 0, grindHeld: true }); } else step({ ...toward(0, at() + 3), grindHeld: V(f) > -4, jumpHeld: runUp > 20 && V(f) < -26 }); }
       assert.ok(!dead() && V(f) > 47, `${f.name}: along the arrows he gets across, from ${runUp} m`); assert.equal(turns.length, 0); assert.deepEqual(spent(11), [], 'and nothing clicks'); }
+    // Approach on foot without pressing Grind. The wire answers only when his feet catch a marked pipe.
+    for (const { x, right } of pipes.filter(q => q.from < 0)) {
+      anew(x, f.from - 8);
+      for (let i = 0; i < 130 && !p.tightropeWalking; i++) {
+        assert.equal(spent(f.id).length, 0, 'no click in the air');
+        step({ ...toward(x, at() + 3), jumpHeld: V(f) > -5.4 && V(f) < -4.9 });
+      }
+      assert.ok(p.tightropeWalking && !p.grindRail, 'caught the pipe on foot');
+      assert.equal(spent(f.id).some(c => c.state === 'lit'), !right, 'the same wires answer a walk and a grind');
+      const escape = !right && x < 0;
+      for (let i = 0; i < 120 && !dead(); i++) {
+        if (escape && i >= 18) step({ moveX: Math.abs(px()) > .18 ? -Math.sign(px()) : 0, moveY: .45, jumpHeld: i < 23 });
+        else step({ moveX: 0, moveY: 1 });
+      }
+      if (right) assert.equal(spent(f.id).length, 0, 'a walk down the safe pipe stays quiet');
+      if (escape) assert.ok(p.tightropeWalking && Math.abs(px()) < .2, 'a sideways hop beats the fuse');
+      assert.equal(dead(), !right && !escape, 'the wire reaches a walker who stays on the wrong pipe');
+    }
     // A wrong one: it clicks when he is on it. Whoever hops off it on to his neighbour lives; whoever stays on it does not.
     for (const late of [14, 24, 32, 999]) { anew(3.4, f.from - 6); let on = -1, late_ = null; for (let i = 0; i < 400 && !dead() && V(f) < 13; i++) { if (p.grindRail && on < 0) on = i; if (on >= 0 && i === on + late) { hopAside(-1); late_ = 0; break; } step(p.grindRail ? { moveX: balance(), moveY: 0, grindHeld: true } : { ...toward(3.4, at() + 3), grindHeld: V(f) > -4 }); } assert.ok(spent(11).length > 3, 'it is heard'); for (let i = 0; i < 120 && !dead() && V(f) < 23; i++) { if (p.grindRail && late_ === 0 && V(f) > 10.6) { late_ = 1; hopAside(-1); continue; } step({ moveX: p.grindRail ? balance() : 0, moveY: 0, grindHeld: true }); } assert.equal(dead(), late > 100, late > 100 ? 'who stays on a wired pipe goes up with it' : `hopping off it ${(late / 60).toFixed(2)} s after the catch is in time`); }
     // Whoever comes off a pipe has a second to get up again, and does it with Jump and Grind.

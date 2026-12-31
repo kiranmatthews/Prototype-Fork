@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { bundleGeometry } from './bundle';
 import { Dice, INK, clamp, contact, fbm, join, lerp, noise3, put, smooth, sway, sweep, type GroveModel, type GroveModelSpec } from './model';
 
 // THE QUARRY. Beyond the river the road goes on toward the mountain, and here is what it was made for: black rock was broken out of
@@ -581,13 +580,11 @@ function magazine(): GroveModel {
     return v(x + .12 * noise3(i * 1.3, j * .9) * t, lerp(y0, Math.max(crest, -.3), smooth(t * 2.1)) + .2 * noise3(x * .8, j * .8, 4) * smooth(t * 5) - (j === rows ? 1.8 : 0), lerp(z0, -4.6, t ** 1.15)); };
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) hill.face([ground(i, j), ground(i + 1, j), ground(i + 1, j + 1), ground(i, j + 1)], INK.mudDark, .9, v(0, 1, .4)); parts.push(hill.build());
   parts.push(...rubble(dice, [[2.9, 1.5, .34, .5], [-3.2, 1.7, .4, .6], [3.6, 1.2, .26, .4], [-2.6, 1.2, .2, .3]]));
-  const before = aged(join(parts), 33, { reach: .5, by: .4, moss: .25 });
-  // Three ordinary bundles, forgotten beside the door: one stands, one has tipped over, and one is still inside.
-  const red = [put(bundleGeometry(false), 1.42, -.04, .72, .3), put(put(bundleGeometry(false), 0, 0, 0, .4), 2.35, .46, 1.75, 2.5, 1, Math.PI / 2 - .05), put(bundleGeometry(false), .12, -.02, -1.15, .8)].map(g => tint(g, (p, _n2, c) => { contact(c, p.y, .5, .5); }));
+  const geometry = aged(join(parts), 33, { reach: .5, by: .4, moss: .25 });
   for (let i = 1; i < cols; i++) { const at = ground(i, i % 2).add(v(0, .02, 0)); if (at.y < 0) at.y = 0; if (i % 3 === 1) thin.fern(dice, at, 6, .8); else thin.tuft(dice, at, 7, .6); if (i % 2) thin.tuft(dice, ground(i, 2), 6, .7); }
   for (const [i, x] of [-2.3, -1.8, -1.2, .4, 1.5, 2.1, 2.5].entries()) { const l = [1.5, .8, 1.2, .5, .9, 1.7, 1.2][i]; thin.vine(dice, Array.from({ length: 8 }, (_, q) => v(x + .13 * noise3(q * .6, i), H + .32 - l * q / 7, .38 - .1 * smooth(q / 2))), .95, 1.05, .06); }
   thin.fern(dice, v(-2.2, 0, .8), 7, .9).fern(dice, v(3.1, 0, .9), 7, .85).tuft(dice, v(-1.6, 0, .5), 7, .5).tuft(dice, v(.95, 0, .5), 6, .35);
-  return { geometry: join([before, ...red]), leaf: thin.build() };
+  return { geometry, leaf: thin.build() };
 }
 
 // ------------------------------------------------------------------------------------------------------- what lightning left

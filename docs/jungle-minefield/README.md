@@ -56,9 +56,9 @@ The earth is too soft for wheels as far as the bridge, so the board does not hel
 | 723 | 9. Which cord. Three red boxes, three cords in a tangle overhead. One runs to the Nitro, one to a pile of boxes, one was cut. On the paper as overhead one is thick, one banded, one double. | The ramp of the bridge. |
 | 758 | 10. Last dash. | The ramp. |
 | 801 | A camp with a sky: a range of mountains with a volcano, black before its own smoke. | The bridge. |
-| 827 | The way down, on the board. Buried charges go up on either hand. | The far embankment. |
+| 827 | The way down, on the board. | The far embankment. |
 | 931 | Practise on the two pipes over bare ground. Jump towards the other pipe, release Grind and press it again in the air to catch the next pipe. | The quarry yard, its derrick and light railway. |
-| 993 | 11. The right rail. Ten pipes in five lanes over TNT, six of them wired. The paper has the way: three hops from pipe to pipe. | Pipes for water, out of the pit. |
+| 993 | 11. The right rail. Ten pipes in five lanes over TNT, six of them wired. Walking a wired pipe sets it ticking just as grinding it does. Hop off before it goes up. The paper shows three hops from pipe to pipe. | Pipes for water, out of the pit. |
 | 1089 | 12. Stepping stones. Stumps in Nitro, a natural hop apart. The rotten ones break. | The flooded pit. |
 | 1179 | 13. The torn page. Hatches over TNT, and a third of the plan is burnt away: what is left of it is enough. | The magazine. |
 | 1269 | 14. Red is right. Pallets in Nitro; those with a red box on them bear him, the others are wired. Bounce from box to box, or step round them. | A pond, lilies on it. |
@@ -67,10 +67,14 @@ The earth is too soft for wheels as far as the bridge, so the board does not hel
 | 1578 | 17. Put out the light. Lids, all alike; under the wrong ones it is green. Two big lamps drown that. As he passes under one it goes out. | The ground before the store. |
 | 1667 | 18. The doors. Ride through the door under the ring on each of three walls. Nitro stands two bundles high behind the others. The blast chasing him leaves three pairs of boxes to collect along the edges. | A gorge of basalt. |
 | 1827 | 19. The jump. A tilted slab and twenty-one metres of nothing, Nitro at the bottom of it. He has the speed. | The ravine. |
-| 1892 | The last charges go off on either hand. Spin the green switch just inside the tunnel on the right to clear the Nitro crate left on the long line. The way to the gate stays open either way. | Round the foot of the mountain. |
+| 1892 | Spin the green switch just inside the tunnel on the right to clear the Nitro crate left on the long line. The way to the gate stays open either way. | Round the foot of the mountain. |
 | 1996 | The gate. | Some steps inside the tunnel. |
 
 A checkpoint stands a few metres before each field, out of reach of everything, and another at the near end of each of the long camps.
+
+Ten camps give him something to do between puzzles. First a patrol crosses the road, then he jumps a low wall of sandbags. A turtle will bounce him up to the fruit. The duckboards climb in two steps by the water and cross the pipes in three behind the quarry. There is room at the sides to go after the boxes. The bonus hall, the lost load and the burning page have the road to themselves.
+
+Keep TNT and Nitro inside the playable road. Even a bundle laid out as scenery beyond the bank looks like a box he should be able to reach.
 
 ## The puzzles of the first course
 
@@ -111,9 +115,10 @@ The place is nobody's. Nothing says which country it is or which year: no words,
 | `src/levels/nightmare-grove/fields.ts` | The nineteen fields, and the line of the road. One table for each field makes what is buried, what lies over it and what is drawn, so they cannot disagree. |
 | `src/levels/nightmare-grove/land.ts` | The lie of the land, and what kind of country each stretch is. |
 | `src/levels/jungle-minefield.ts` | Fields, camps, boxes, cameras, lamps, the dig and the lost load. |
+| `src/levels/nightmare-grove/camps.ts` | Patrols, hurdles and raised duckboards between fields. |
 | `src/levels/nightmare-grove/second.ts` | The bodies of the second half: pipes, stumps, pallets, the giant, lamps, doors, the slab and the hole, and its camps. |
 | `src/levels/nightmare-grove/storm.ts` | Where lightning strikes, and when. |
-| `src/levels/nightmare-grove/{dress,dress2}.ts` | Jungle, houses, quarry, the road's own things, and the bundles along the banks: up to the bridge, and behind it. |
+| `src/levels/nightmare-grove/{dress,dress2}.ts` | Jungle, houses, quarry and roadside scenery on either side of the bridge. |
 | `src/buriedCharges.ts` | The rule of the charges. No picture depends on it and it depends on none. |
 | `src/nightmareGrove/prints.ts` | The clues, drawn from the field table onto canvas, and their frames. |
 | `src/nightmareGrove/{covers,bundle,chargeArt}.ts` | What lies on the ground, the one size of bundle there is, and what is seen of a charge. |

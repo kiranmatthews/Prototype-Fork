@@ -153,7 +153,7 @@ export class BuriedCharges {
   private burning: Charge[] = [];
   private smoke = 0;
   private lastBeep = 0;
-  /** The Nitro his foot is on, for the step in which it is: that is his end, whatever its blast then does (Player.blastCheck). */
+  /** Direct hit by a pressure plate, Nitro or a live wire, checked by Player.blastCheck. */
   touched: Charge | null = null;
   /** Right covers in a row, for the scale they knock. */
   private rung = 0;
@@ -234,7 +234,13 @@ export class BuriedCharges {
    * another in time is as good as a step back; so far on along it, and it goes under him whatever time is left. */
   wire(field: number, beside: (at: THREE.Vector3) => boolean, pos: THREE.Vector3): void {
     let lit: Charge | null = null;
-    for (const charge of this.list) if (charge.field === field && charge.state !== 'spent' && !charge.dud && !charge.data.deep && beside(charge.pos)) {
+    for (const charge of this.list) if (charge.field === field && !charge.dud && !charge.data.deep && beside(charge.pos)) {
+      // Raised footing normally shelters him from a bed. A wired pipe carries the
+      // blast for as long as it is live, even if he stood still through the fuse.
+      if (charge.state === 'spent') {
+        if (charge.t <= CONST.blastGrow + .05) this.touched = charge;
+        continue;
+      }
       if (charge.state === 'set') this.light(charge, charge.rules.fuse, lit === null);
       if (!lit || charge.pos.distanceToSquared(pos) < lit.pos.distanceToSquared(pos)) lit = charge;
     }
