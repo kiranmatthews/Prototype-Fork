@@ -47,7 +47,7 @@ tool('Save / load', 'save-load', 'Campaign save slots and save management.', 'sr
 tool('Level Select', 'level-select', 'Player-facing course selection and earned collectibles.', 'src/gameFlowUI.ts', 'Game & configuration', 'warproom');
 tool('Developer MENU', 'menu', 'All registered levels; new/import, run modes and life rules.', 'src/ui.ts');
 tool('Replay & video capture', 'tuning', 'Save replay (F8), load a replay, and start/stop WebM recording (F9).', 'src/replay.ts');
-tool('Level editor · inspect during play', 'editor', 'Keep playing while editing the current selection. R3 to pick. Includes a page API for Skydive.', 'src/editor.ts', 'Level authoring', 'wallplant-lab', 'playtest');
+tool('Level editor · inspect during play', 'editor', 'Place and edit objects through the gameplay camera. Point with the mouse or pick with R3. Includes a page API for Skydive.', 'src/editor.ts', 'Level authoring', 'wallplant-lab', 'playtest');
 for (const [name, section, description] of [
   ['Level editor · selection', 'selection', 'Select and inspect pieces; transforms, materials, movement and component properties.'],
   ['Level editor · project', 'project', 'Level name, spawn, death plane, sky, file import/export, restore original and project settings.'],

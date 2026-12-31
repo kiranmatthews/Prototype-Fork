@@ -1,96 +1,153 @@
 # Edit while playing
 
-[Open Wall Plant Lab with the inspector](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=wallplant-lab&tool=editor&section=playtest)
-or open a course and select **MENU → Inspect during play**. From the full editor,
-select one piece and choose **Inspect during play** to bring that selection into
-the game. The regular **Test** button still starts a playtest without the inspector.
+Open **MENU → Inspect during play** on an ordinary course. For Wall Plant Lab
+the route is `/?playtest&level=wallplant-lab&tool=editor&section=playtest`.
+The regular gameplay camera follows the rider. Controller movement and jumps
+continue while a field has focus and while Skydive edits the level.
 
-1. In a playtest, press the right stick **R3** to pick a landing ahead or the
-   piece supporting the rider. While hanging or grinding, R3 picks the support.
-   In a normal game, expose the debug controls with **M** first.
-2. Check the green outline and the piece number. Click another piece, or use
-   **Find component during play** and press **Enter**. Enter a name, type,
-   component number, `here` or `ahead`. A text search picks the nearest match.
-   The selection stays put as you move and jump.
-3. Type a value and press **Enter**, or drag a field up or down and release.
-   **Escape** cancels field entry. **Undo** and **Redo** work while playing.
-   With the inspector open and focus outside a field, use Ctrl/Cmd+Z or
-   Ctrl/Cmd+Shift+Z.
-4. **M** hides the tools and keeps the draft and undo history. **Save level**
-   validates and writes the course to the browser library. **Close inspector**
-   and switching courses also save. Save before refreshing the page. The full
-   check can briefly stall a large course, so keep the session open while
-   trying changes. A rejected save leaves the draft open for undo. If the
-   browser runs out of space, export the session copy from the full editor.
-   Edits stay in this browser until exported and integrated into the source.
+The full Level Editor keeps its orbit and 2D views. From there, **Inspect
+during play** brings a selected piece into the running game. **TEST** starts
+play without the panel. Entering the full editor still freezes the simulation.
+
+## Point, place and change
+
+- **Point** at the game with a mouse. The ring shows the cursor and the number
+  of the piece under it. Click to hold that selection as the camera moves.
+  **R3** picks a piece ahead or the rider's support. While hanging or grinding
+  it picks the support. In a normal game, show the developer controls with **M**
+  first. **Find component during play** accepts names, types, numbers,
+  `pointer`, `here` and `ahead`. Press Enter to take the nearest match.
+- **Add object** starts a stationary, collision-free preview near the rider.
+  Choose a kind. Click a surface in the game, use **At pointer** or **Near
+  rider**, or type X, Y and Z. Grid snapping rounds suggested X and Z to half
+  metres. **Place** adds the object to the running course. **Cancel** or Escape
+  discards the preview. It never enters the saved level or history by itself.
+- **Edit** the numbered selection using its fields. Type a value and press
+  Enter, or drag a field vertically and release. **Undo** and **Redo** work
+  during play. With focus outside a field, Ctrl/Cmd+Z undoes and
+  Ctrl/Cmd+Shift+Z redoes. **M** hides the panel and keeps the draft and history.
+- **Save level** validates the course and writes the local browser library.
+  Closing the inspector or switching courses also saves applied edits.
+  Save before refreshing. Validation can briefly stall a large course.
+  Rejected changes remain open for undo. **Session only** means browser storage
+  failed. Retry Save or export from the full editor before reloading.
 
 ## Skydive
 
-Use `window.__game.editorApi` in the game tab when the client can execute
-page JavaScript. The game provides the editing actions. Voice recognition and
-interpreting the player's request belong to the client. There is no network
-listener or sign-in. With UI access alone, use the labeled fields under
-`#level-editor-inspector[data-playtest]`. Each numeric field has a
-`data-property` matching its API key.
+Use `window.__game.editorApi` in the game tab. Skydive interprets the request
+and calls the page API. No network listener, microphone access or extra
+camera is required. With UI access alone, use the labeled controls in
+`#level-editor-inspector[data-playtest]`. Selection fields have
+`data-property` attributes matching their API keys.
 
-For a moving player, read the target once and edit by its returned number.
-Check the piece name, world bounds and field list before deciding what to
-change. If the target is ambiguous, use the player's R3 selection or ask.
+Read `context()` when the player indicates a target. It leaves the selection
+alone. For “this”, use the live mouse hit or a held selection. The player's
+support, the piece ahead and nearby candidates can resolve a request when
+the mouse is elsewhere. If the target is ambiguous, show the candidate with
+`await editor.inspect("pointer", true)` and confirm its number, or ask for a
+click. Pass the chosen number and course ID back to keep the target stable
+during movement.
 
 ```js
 const editor = window.__game.editorApi
-const piece = await editor.inspect("selected")
-if (piece.index >= 0 && "width" in piece.fields) {
-  const result = await editor.edit({ width: "+=0.5", y: "+=0.25" }, piece.index, piece.level)
-  console.log(result.fields)
+const view = await editor.context()
+const hit = view.pointer
+if (hit?.overCanvas && hit.editable) {
+  await editor.edit({ y: "+=0.25" }, hit.index, view.level)
 }
 ```
 
-For a known target a single call suffices, for example
-`await editor.edit({ speed: "*=0.8" }, ferryIndex, levelId)`.
-Editing several fields together makes one undo step. The response reports
-the actual inspector values, including any normal field limits.
+For “here”, preview immediately to pin the indicated spot. A later
+`create()` accepts that preview even if the player or mouse has moved.
+
+```js
+const draft = await editor.preview({ type: "crate", at: "pointer" }, view.level)
+console.log(draft.preview.position)
+const placed = await editor.create(undefined, draft.level)
+await editor.edit({ x: "-=0.5" }, placed.index, placed.level)
+```
+
+The camera can move while you clarify a request. To reuse the original
+surface point, take `const [x, y, z] = hit.point` from the earlier snapshot
+if it has a hit and pass `{ type: "crate", x, y, z }`. Using `at: "pointer"`
+reads the pointer at call time. Moving onto the controls retains the last
+game hit and sets `overCanvas` to false.
+
+When the location is unambiguous, create in one call with
+`await editor.create({ type: "crate", kind: "wood", at: "near" }, view.level)`.
+Use `at: "rider"` for the rider's X/Z, or give explicit world coordinates
+such as `{ type: "crate", kind: "nitro", x: 0, y: 0.5, z: 3 }`. Explosives
+become active immediately, including directly under the rider.
 
 | Method | Result |
 | --- | --- |
-| `await editor.inspect(target?, reveal = false)` | Current selection or an initial suggestion. Pass `true` to reveal the controls. |
-| `await editor.nearby(search = "", limit = 12)` | Course ID and matching editable pieces, up to 100. During play these are ordered by distance. `screen` is the projected centre in CSS pixels or null outside the view. It can be occluded. |
-| `await editor.edit(values, target = "selected", expectedLevel?)` | Apply the fields to one target and return the updated selection. Supply the level ID from inspection to reject a course change. |
-| `await editor.undo()`, `await editor.redo()` | Restore the previous or next edit, keeping the same live course. |
-| `await editor.save()` | Perform full validation and save. Check `storageHealthy` for a quota failure. |
-| `editor.close()` | Save and close the playtest inspector. Returns false on rejection. |
+| `await editor.context()` | Held selection, pointer, camera, rider, support, ahead, neighboring pieces and current preview. |
+| `await editor.pointer()` | Current cursor in viewport CSS pixels, the last game-canvas hit and its piece, or null before any pointer input. |
+| `await editor.inspect(target?, reveal = false)` | Select a target, read the held selection or get an initial suggestion. Pass true to show the panel. |
+| `await editor.nearby(search = "", limit = 12)` | Up to 100 editable matches ordered by distance in play. Each includes an index and projected `screen` centre, or null outside the view. A centre can be occluded. |
+| `await editor.preview(spec, expectedLevel?)` | Show a temporary preview without committing. |
+| `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
+| `await editor.cancelPreview()` | Remove the preview. |
+| `await editor.edit(values, target = "selected", expectedLevel?)` | Apply several numeric fields in one undo step and return the resulting selection. |
+| `await editor.undo()`, `await editor.redo()` | Restore a transform or placement in the same running level. |
+| `await editor.save()` | Validate and save. Check `saved` and `storageHealthy`. |
+| `editor.close()` | Save and close. Returns false on rejection. |
 
-Targets are an editor component index, `"selected"`, `"here"` for the current
-support, `"ahead"` for a nearby candidate along the rider's heading, or
-`{ x, y }` in viewport CSS pixels. An index of −1 means no matching target.
-The response includes `level`, `mode`, `index`, `name`, `type`, `fields`,
-`pending`, `canUndo` and `canRedo`. During play it also reports `rider`,
-`support`, `here`, `ahead` and the selected piece's world-space `bounds`.
-An unsupported contact can have a `support.reason` even with no selection.
-Invalid targets, unknown fields, invalid numbers and stale levels reject the
-request. API calls respect hidden controls. In the full editor, inspection
-and editing use its normal paused preview and commit behaviour.
+### Targets and status
 
-## Values and limits
+- Targets are a component index, `"selected"`, `"pointer"`, `"here"` for the
+  actual support, `"ahead"` along the rider's heading, or `{ x, y }` in viewport
+  CSS pixels. The pointer's `x` and `y` are the latest cursor coordinates.
+  `overCanvas` distinguishes a live aim from a pointer over the controls.
+  `canvas` retains the last game coordinates. `point` and `normal` describe
+  the surface in world space. A miss gives `point: null` and `index: -1`.
+  A pointer placement with no hit rejects. It never falls back to the rider.
+- The selection response includes `level`, `mode`, `index`, `name`, `type`,
+  `kind`, authored `position`, live `bounds`, `fields`, `canUndo` and `canRedo`.
+  The rider's `position`, `heading`, `state` and `grounded` describe that instant.
+  An unsupported contact can have a `support.reason`. Use `expectedLevel` to
+  reject a course change. Invalid targets, fields and numbers reject.
+- `applied` reports a selection in the running course. `renderState` starts
+  at `pending` after an edit. Read `context()` after a gameplay frame.
+  `rendered` means the visible shell, mesh or instance batch was submitted
+  in the camera frustum. It cannot rule out occlusion by other scenery.
+  Other states are `off screen`, `not drawn`, `broken` and `none`.
+  `pending` reports changes awaiting a save. `saved` requires a healthy
+  browser write and no pending changes. `preview.applied` is always false.
 
-Numbers are absolute, including negatives. Use `+=0.25`, `-=2`, `*=1.2`
-or `/=2` for relative changes. Signed percentages such as `+15%` or `-5%`
-change the current value proportionally. `125%` sets it to 1.25 times its
-current value. Units are metres and degrees unless a field says otherwise.
+### Placement and values
 
-**Y** moves a piece. **Height** resizes it. A box platform's Y is its centre,
-a wall's Y is its base and a moving platform's Y is its resting top. Use the
-actual `fields` returned for a piece. For example, a ramp has `rise` and
-`length`, and a mesh has `scaleY`. A percentage of a coordinate is relative
-to the world origin. For an upward translation, add a distance to Y.
+`type` can be `crate`, `platform`, `wall` or `ramp`. For a crate choose
+`wood` (default), `tnt`, `nitro`, `life`, `multihit`, `bouncy`, `metalbounce`,
+`metal` or `empty`. The optional `at` is `near` (default, ahead of the rider),
+`rider` or `pointer`. Explicit `x`, `y` and `z` override the corresponding
+suggestion. If Y is omitted, placement uses the pointed surface or the
+ground below the suggested spot. `snap: false` disables X/Z rounding and
+automatic crate seating. Edit dimensions after placement.
 
-Live fields cover independently mounted platforms, walls, ramps, meshes and
-simple moving platforms. Locked pieces, separate invisible collision shapes,
-complex scripted objects and structural edits stay outside this workflow.
-Use the full editor for changes that require rebuilding a course. Boss levels,
-the tutorial and cutscenes are excluded. Inspection suspends during a pause,
-death or results screen. Load the saved level afresh before recording an input
-replay or a time-trial best.
+Numbers are absolute, including negatives. Relative values include `+=0.25`,
+`-=2`, `*=1.2` and `/=2`. Signed percentages such as `+15%` and `-5%` change
+the current value proportionally. `125%` sets it to 1.25 times its current
+value. Units are metres and degrees unless the field says otherwise.
+
+**Y** translates. **Height** resizes. A platform's Y is its centre, a
+wall's Y is its base and a moving platform's Y is its resting top. Crates
+normally seat on nearby ground or another crate. During play the **y (base)**
+field and `fields.y` use the real bottom, `bounds.min[1]`. For example, a
+crate authored at Y = 0.5 can sit at 0. Raising it by 0.25 moves its base
+to 0.25. The original seating hint is in `position[1]` until edited.
+A deliberate Y edit that would otherwise snap back keeps its exact height
+on reload. These crates use the
+optional `exactCrateY` flag. Open exports containing that flag in an updated
+editor because older versions reject unknown fields. A ramp has `rise` and
+`length`. A mesh has `scaleY`. Check the selected piece's available fields.
+
+Live editing covers independent crates, platforms, walls, ramps, meshes
+and simple moving platforms. Use the full editor for wired, concealed,
+scripted or complex objects. Locked pieces stay protected. Boss levels,
+the tutorial and cutscenes are excluded. Inspection suspends while paused,
+dead or on a results screen. Load the saved level afresh before recording
+an input replay or a time-trial best.
 
 Run `npm run check:editor-playtest` for contact and history tests. With
 Playwright and Chrome available, run

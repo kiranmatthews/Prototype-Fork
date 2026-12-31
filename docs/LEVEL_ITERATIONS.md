@@ -23290,3 +23290,43 @@ draws. It reached the gate with all 20 checkpoints, five reserves and no
 deaths, bails or console errors. The rider stayed in frame at all six
 camera samples. The Sky Bridge level check and production build passed.
 The 973,128,501-byte release fit the hosting limit.
+
+## 2026-12-31 — Place and edit objects through the gameplay camera
+
+**Prompt to playable took about 19 minutes.** The brief arrived at 01:12 UTC.
+The Wall Plant Lab TEST rendering fix worked by 01:17 and live placement
+worked by 01:31. A simulated controller jump during placement passed by 01:34.
+This change stays local at the owner's request.
+
+The full editor applied its ghost visibility rule to the newly built play
+scene. The rule hid real crate art while the boxes still had collision.
+TEST now leaves gameplay visibility to the game. In Wall Plant Lab, two
+TNT crates at (−2, 0.5, 6) and (0, 0.5, 6) and a Nitro at (0, 0.5, 3)
+each drew once in the first gameplay frame. Before the fix their shell
+draw counts were all zero.
+
+**Inspect during play** now exposes the mouse hit, rider, camera and nearby
+pieces in the [Skydive API](EDITOR_PLAYTEST.md). Live placement uses the
+existing component builders and history. A deliberate small crate lift that
+would snap back to the floor records the optional `exactCrateY` flag. The
+previous full-editor views, level sources and movement tuning are unchanged.
+
+**Playtest.** In Chromium at MAX/native, the X, Y and Z work views and
+the 3D orbit view still worked. At 2× scale, the pointer at (640, 256)
+identified Nitro #27 on the 2560 × 1440 canvas. Pointing at the sky rejected
+placement. Lowering the Nitro 0.25 m and lifting it 0.5 m both worked from
+its actual base at zero. Undo restored its original 0.5 m seating hint.
+
+The search found all six editable crates in the modified lab. Charge line
+width changed from 3 to 3.5 and returned to 3. With a placement field focused,
+the simulated gamepad moved and jumped the rider while the API placed a crate
+at the preview, raised it 0.25 m, undid and redid the lift. The same player,
+camera and level stayed active. With controls hidden, one API call placed a
+crate at the mouse. Platforms, walls and ramps also passed placement,
+movement and undo.
+
+The user-course browser test covered hidden art, failed storage and retry,
+checkpoint respawn, finishing, reload and a file export imported as a new
+course. The raised crate kept its collision bounds and rendered in the copy.
+Both runs finished with clean browser consoles. The build, size check and
+focused tests passed locally. No physical controller was attached.

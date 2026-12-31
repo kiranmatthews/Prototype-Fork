@@ -28157,7 +28157,7 @@ export class Player {
       origin.y += .1;
       return level.raycastGround(new THREE.Raycaster(origin, LEDGE_DOWN, 0, .2))[0]?.object;
     }
-    return this.grounded ? this.groundHit?.mesh : undefined;
+    return this.grounded ? this.groundHit?.crate?.mesh ?? this.groundHit?.mesh : undefined;
   }
 
   /** A live height edit is a displacement, never a launch or a respawn. */

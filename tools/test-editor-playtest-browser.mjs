@@ -1,6 +1,7 @@
 // Run against Vite or the release. Exercise real UI events and the normal
 // gamepad polling path. Only the physical device is simulated.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = (process.argv.find(value => /^https?:/.test(value)) || 'http://127.0.0.1:5197/').replace(/\/$/, '');
 const browser = await chromium.launch({
@@ -35,6 +36,7 @@ const fixture = {
 const ready = () => page.waitForFunction(() =>
   window.__game && !__game.gameFlow.blocksGameplay && __game.player.grounded, null, { timeout: 360000 });
 const api = (method, ...args) => page.evaluate(([method, args]) => __game.editorApi[method](...args), [method, args]);
+const frame = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
 const press = id => page.evaluate(async id => {
   const button = testPad.buttons[id];
   button.pressed = true;
@@ -52,6 +54,7 @@ const ensureMenu = async row => {
 };
 const live = async () => {
   assert.ok(await page.evaluate(() => window.sameLevel === __game.getLevel() && window.sameRider === __game.player &&
+    __game.camera === window.sameCamera &&
     __game.player.totalDeaths === window.deaths && __game.player.lives === window.initialLives &&
     !__game.editor.active && !__game.gameFlow.blocksGameplay),
   'Editing must preserve the simulation, rider and live input');
@@ -85,12 +88,14 @@ try {
   await ready();
   if (await row.isVisible()) await menu.click();
   console.log('MENU loaded the imported user course at a supported spawn.');
-  await page.evaluate(() => {
+  const markRun = () => page.evaluate(() => {
     window.sameLevel = __game.getLevel();
     window.sameRider = __game.player;
+    window.sameCamera = __game.camera;
     window.deaths = __game.player.totalDeaths;
     window.initialLives = __game.player.lives;
   });
+  await markRun();
   await press(11);
   await inspector.waitFor({ state: 'visible' });
   const initial = await api('inspect');
@@ -194,7 +199,172 @@ try {
   assert.equal(await menu.getAttribute('aria-expanded'), 'false');
   console.log('Full editor returned the selected piece to live play.');
 
+  // TEST must put the visible art in the very first gameplay render, even
+  // when editor ghosts were previously on. Count actual shell submissions
+  // independently of inspector status, collision boxes and scene membership.
+  await api('close');
+  await ensureMenu(row);
+  await row.locator('.hud-leveleditbtn').click();
+  await page.waitForFunction(() => __game.editor.active);
+  const palette = page.locator('#level-editor-add');
+  if (!await palette.isVisible()) await page.locator('[aria-controls="level-editor-add"]').click();
+  const boxes = [];
+  for (const [label, x, z] of [['TNT', -2, 6], ['TNT', 0, 6], ['nitro', 0, 3]]) {
+    await palette.getByRole('button', { name: label, exact: true }).click();
+    const piece = await api('edit', { x, y: .5, z });
+    assert.equal(piece.type, 'crate');
+    assert.equal(piece.kind, label.toLowerCase());
+    boxes.push(piece.index);
+  }
+  const draws = await inspector.locator('.ed-test').evaluate((button, indices) => {
+    button.click();
+    const g = __game, level = g.getLevel(), drawn = new Set();
+    for (const crate of level.crates) {
+      const index = crate.mesh.userData.editorIdx;
+      if (!indices.includes(index)) continue;
+      const shell = crate.art.shell, before = shell.onBeforeRender;
+      shell.onBeforeRender = function (...args) {
+        if (args[2] === g.camera) drawn.add(index);
+        before.apply(this, args);
+      };
+    }
+    return new Promise(resolve => requestAnimationFrame(() => resolve([...drawn].sort((a,b) => a-b))));
+  }, boxes);
+  assert.deepEqual(draws, boxes, 'Every new TNT and Nitro mesh draws immediately on TEST');
+  await ready();
+  await markRun();
+  const afterTest = await storage();
+  const crates = (await api('nearby', 'crate', 100)).pieces;
+  assert.deepEqual(crates.map(c => c.index).sort((a,b) => a-b), boxes);
+  const nitro = crates.find(c => c.kind === 'nitro');
+  assert.ok(nitro?.screen);
+  await page.mouse.move(nitro.screen.x, nitro.screen.y);
+  const info = await api('context');
+  assert.deepEqual(info.pointer.canvas, nitro.screen);
+  assert.ok(info.pointer.overCanvas && info.pointer.editable && info.pointer.point.length === 3);
+  assert.equal(info.pointer.index, nitro.index);
+  assert.equal(info.pointer.kind, 'nitro');
+  assert.ok(info.nearby.some(c => c.index === nitro.index));
+  assert.equal((await api('inspect', 'pointer', true)).index, nitro.index);
+  await frame();
+  const picked = await api('inspect', 'selected');
+  assert.ok(picked.applied && picked.rendered && picked.saved);
+  assert.deepEqual(picked.position, nitro.position);
+  // A crate authored at .5 seats at 0. Relative changes use its real base.
+  // Even a lift back to the original authored value must move the collider.
+  assert.equal(picked.fields.y, picked.bounds.min[1]);
+  assert.notEqual(picked.position[1], picked.fields.y);
+  const lifted = await api('edit', { y: '+=0.5' }, nitro.index, level);
+  assert.ok(lifted.applied && !lifted.saved && lifted.renderState === 'pending');
+  assert.ok(Math.abs(lifted.bounds.min[1] - picked.bounds.min[1] - .5) < 1e-6);
+  await frame();
+  assert.ok((await api('inspect')).rendered);
+  assert.deepEqual((await api('undo')).bounds, picked.bounds);
+  const lowered = await api('edit', { y: '-=0.25' }, nitro.index, level);
+  assert.ok(Math.abs(lowered.bounds.min[1] - picked.bounds.min[1] + .25) < 1e-6);
+  assert.deepEqual((await api('undo')).position, picked.position);
+  // Reproduce the old failure condition. A live collider without its art
+  // must never appear as rendered in the inspector.
+  const setArt = visible => page.evaluate(([i, visible]) => {
+    __game.getLevel().crates.find(c => c.mesh.userData.editorIdx === i).art.root.visible = visible;
+  }, [nitro.index, visible]);
+  await setArt(false);
+  await frame();
+  assert.equal((await api('context')).renderState, 'not drawn');
+  await setArt(true);
+  await frame();
+  assert.equal((await api('context')).renderState, 'rendered');
+  await live();
+  console.log('Full editor TEST drew both TNTs and Nitro on frame one. Pointer, inspector, lift and undo passed.');
+
+  await assert.rejects(api('create', { type: 'crate' }, 'other-level'), /Course changed/);
+  await assert.rejects(api('create', { type: 'crate', kind: 'unknown' }), /Invalid placement/);
+  await assert.rejects(api('create'), /preview/);
+  const atPointer = await api('preview', { type: 'crate', at: 'pointer', snap: false }, level);
+  assert.equal(atPointer.preview.position[0], atPointer.pointer.point[0]);
+  assert.equal(atPointer.preview.applied, false);
+  const snap = inspector.getByRole('checkbox', { name: /snap/i });
+  await snap.check();
+  const snapped = await api('context');
+  assert.equal(snapped.preview.position[2], Math.round(atPointer.pointer.point[2]*2)/2);
+  assert.equal(snapped.pointer.overCanvas, false);
+  assert.deepEqual(snapped.pointer.canvas, atPointer.pointer.canvas);
+  const kindPicker = inspector.getByLabel('Object to place');
+  await kindPicker.selectOption('platform');
+  const platform = (await api('context')).preview;
+  assert.equal(platform.position[1], snapped.preview.position[1] + .5, 'Platform bottom stays at the marked spot');
+  await kindPicker.selectOption('wood');
+  await snap.uncheck();
+  assert.deepEqual((await api('context')).preview.position, atPointer.preview.position);
+  await snap.check();
+  assert.equal((await api('cancelPreview')).preview, null);
+  assert.equal((await api('nearby', 'crate')).pieces.length, boxes.length);
+  assert.equal(await storage(), afterTest);
+  await inspector.getByRole('button', { name: 'Add object' }).click();
+  await inspector.getByLabel('Object to place').selectOption('wood');
+  const draft = (await api('context')).preview;
+  assert.ok(draft.position[2] < fixture.spawn[2] && draft.position[2] * 2 % 1 === 0);
+  const placementX = inspector.getByLabel('Placement X');
+  await placementX.fill('3.5');
+  await page.evaluate(() => { testPad.axes[0] = .4; });
+  await press(0);
+  await page.waitForFunction(() => __game.player.state === 'air' && __game.input.moveX > 0);
+  assert.equal(await placementX.evaluate(el => el === document.activeElement), true);
+  const placement = await inspector.getByRole('button', { name: 'Place', exact: true }).evaluate(async button => {
+    const { player, input, editorApi } = __game;
+    const before = player.pos.toArray(), start = performance.now();
+    button.click();
+    const placed = await editorApi.inspect('selected');
+    const moved = await editorApi.edit({ z: '-=1' }, placed.index, placed.level);
+    return { before, placed, moved, after: player.pos.toArray(), state: player.state,
+      stick: input.moveX, ms: performance.now() - start };
+  });
+  assert.equal(placement.state, 'air');
+  assert.deepEqual(placement.after, placement.before);
+  assert.ok(placement.stick > 0 && placement.before[1] > 0);
+  assert.equal(placement.placed.kind, 'wood');
+  assert.equal(placement.placed.fields.x, 3.5);
+  assert.equal(placement.placed.fields.z, draft.position[2], 'The preview stays fixed during motion');
+  assert.equal(placement.moved.fields.z, draft.position[2] - 1);
+  await page.waitForFunction(x => __game.player.pos.x > x, placement.before[0]);
+  await page.evaluate(() => { testPad.axes[0] = 0; });
+  await ready();
+  await live();
+  assert.equal((await api('inspect')).rendered, true);
+  assert.deepEqual((await api('undo')).position, placement.placed.position);
+  await api('undo');
+  assert.equal((await api('nearby', 'crate')).pieces.length, boxes.length);
+  assert.deepEqual((await api('redo')).position, placement.placed.position);
+  assert.deepEqual((await api('redo')).position, placement.moved.position);
+  await api('undo');
+  await api('undo');
+  const ghost = await api('preview', { type: 'crate', kind: 'wood', x: 3, y: 0, z: 4 }, level);
+  const created = await api('create', undefined, level);
+  assert.deepEqual(created.position, ghost.preview.position);
+  assert.equal(created.preview, null);
+  const raised = await api('edit', { y: '+=.25' }, created.index, level);
+  assert.ok(Math.abs(raised.bounds.min[1] - .25) < .001, 'Small lifts must move the real crate');
+  assert.equal(await storage(), afterTest);
+  await frame();
+  const failedWrite = await page.evaluate(async () => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === 'solProtoUserLevels') throw new DOMException('Storage full', 'QuotaExceededError');
+      return set.call(this, key, value);
+    };
+    try { return await __game.editorApi.save(); }
+    finally { Storage.prototype.setItem = set; }
+  });
+  assert.ok(failedWrite.applied && !failedWrite.saved && !failedWrite.storageHealthy);
+  assert.equal(await storage(), afterTest, 'A failed save leaves the previous library intact');
+  assert.ok(await inspector.getByRole('button', {name: 'Save level'}).isEnabled());
+  assert.ok((await api('save')).saved);
+  await live();
+  console.log('Jump with placement field focused, UI placement and API move, landing, undo/redo and save passed. Place + move ' +
+    placement.ms.toFixed(2) + ' ms.');
+
   // Follow the ordinary checkpoint, death and finish paths with the same panel attached.
+  await api('inspect', initial.index);
   await page.keyboard.press('l');
   await page.waitForFunction(() => __game.getLevel().activeCheckpoint && __game.player.pos.z < 0);
   await page.keyboard.press('k');
@@ -233,14 +403,43 @@ try {
   const reopened = await api('inspect', initial.index);
   assert.equal(reopened.level, level);
   assert.equal(reopened.fields.width, kept.fields.width);
+  const restored = await api('inspect', created.index);
+  assert.equal(restored.kind, created.kind);
+  assert.deepEqual(restored.position, raised.position);
+  assert.deepEqual(restored.bounds, raised.bounds, 'The saved height survives automatic floor seating');
+  await frame();
+  assert.ok((await api('inspect')).rendered, 'Created crate survives a full reload');
   assert.equal(await api('close'), true);
   await ensureMenu(row);
   await page.getByRole('button', { name: /inspect during play/i }).click();
   await inspector.waitFor({ state: 'visible' });
-  assert.equal((await api('inspect')).index, initial.index);
+  assert.equal((await api('inspect')).index, reopened.ahead, 'The newly placed crate is now ahead of the rider');
+  assert.ok(boxes.includes(reopened.ahead));
   assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  await api('close');
+  await ensureMenu(row);
+  await row.locator('.hud-leveleditbtn').click();
+  await page.waitForFunction(() => __game.editor.active);
+  await inspector.getByRole('button', { name: 'PROJECT', exact: true }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    inspector.getByRole('button', { name: 'export', exact: true }).click(),
+  ]);
+  const buffer = await readFile(await download.path());
+  assert.equal(JSON.parse(buffer.toString()).components[created.index].exactCrateY, true);
+  await inspector.locator('input[type=file][accept=".json,application/json"]').setInputFiles({
+    name: 'playtest-copy.json', mimeType: 'application/json', buffer,
+  });
+  await page.waitForFunction(previous => __game.editor.targetId !== previous, level);
+  await inspector.locator('.ed-test').click();
+  await ready();
+  const imported = await api('inspect', created.index);
+  assert.notEqual(imported.level, level);
+  assert.deepEqual(imported.bounds, raised.bounds, 'Live placement survives file export and import as a new course');
+  await frame();
+  assert.ok((await api('inspect')).rendered);
   assert.deepEqual(errors, [], 'Browser console');
-  console.log('Reloaded edit, MENU inspection and browser console passed.');
+  console.log('Reloaded edit, MENU inspection, file export/import and browser console passed.');
 } catch (error) {
   console.error(error.message);
   console.error(await page.evaluate(() => ({

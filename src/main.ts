@@ -164,7 +164,7 @@ import { GrindSparks } from "./grindSparks";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
-import type { EditorTarget, EditorValues } from "./editorPlaytest";
+import type { EditorTarget, EditorValues, Placement, PointerSample } from "./editorPlaytest";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { puffs, PUFF_PRESETS } from "./puffs";
 import { swirls } from "./swirls";
@@ -1221,6 +1221,7 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
         }
       : undefined,
   );
+  if (loadedEditor?.inspectingPlaytest) loadedEditor.playtestFrame(renderer);
   graphicsResidency?.frameDrawn(loadingVortex.active || (gameFlow?.loadingPhase ?? null) !== null);
   if (overlayRan) return;
 
@@ -3426,10 +3427,28 @@ let editorExitAlreadyBuilt = false;
 // loads the first time it is opened, not with the game. `editor` stands in
 // for it until then: closed, unchanged, and every call a no-op.
 const editedPlaytests = new WeakSet<Level>();
+// Remember a point indicated *before* the first tool call, without loading
+// the editor or touching camera gestures. Screen units are client CSS pixels.
+const playPointers = new WeakMap<Level, PointerSample>();
+function trackPlayPointer(event: PointerEvent): void {
+  if (event.pointerType === "touch" || editor.active) return;
+  const x = event.clientX, y = event.clientY, overCanvas = event.target === renderer.domElement;
+  playPointers.set(level, { x, y, overCanvas, canvas: overCanvas ? { x, y } : playPointers.get(level)?.canvas });
+}
+for (const type of ["pointermove", "pointerdown"] as const)
+  window.addEventListener(type, trackPlayPointer, { passive: true, capture: true });
+renderer.domElement.addEventListener("pointerleave", () => {
+  const pointer = playPointers.get(level);
+  if (pointer) pointer.overCanvas = false;
+});
 const editorHooks: ConstructorParameters<typeof Editor>[4] = {
     canInspectCourse: () => inspectorCourse() && !!current.data,
     canInspect: () => canInspectInPlay(),
-    playtestChanged: () => editedPlaytests.add(level),
+    playPointer: () => playPointers.get(level),
+    playtestChanged: added => {
+      editedPlaytests.add(level);
+      if (added) applyShadowFlags(added);
+    },
     inspectInPlay: index => showInspector(index),
     preflight: prepared => preflightEditorWorking(prepared),
     rebuild: (committed = false) =>
@@ -3552,7 +3571,19 @@ function showInspector(index?: number): void {
 
 // Page-local, Promise-based interface for Skydive and other browser clients.
 // All writes go through the existing inspector's setters and commit pipeline.
+async function editingCourse(expectedLevel?: string): Promise<Editor> {
+  const instance = await inspector();
+  if (expectedLevel !== undefined && expectedLevel !== instance.targetId) throw new Error("Course changed");
+  return instance;
+}
 const editorApi = {
+  async context() {
+    const instance = await inspector();
+    return { ...instance.inspectSelection(), nearby: instance.nearby() };
+  },
+  async pointer() {
+    return (await inspector()).pointerContext();
+  },
   async inspect(target?: EditorTarget, reveal = false) {
     const instance = await inspector(reveal);
     instance.selectTarget(target);
@@ -3563,10 +3594,24 @@ const editorApi = {
     return { level: instance.targetId, pieces: instance.nearby(limit, search) };
   },
   async edit(values: EditorValues, target: EditorTarget = "selected", expectedLevel?: string) {
-    const instance = await inspector();
-    if (expectedLevel !== undefined && expectedLevel !== instance.targetId) throw new Error("Course changed");
+    const instance = await editingCourse(expectedLevel);
     instance.selectTarget(target);
     instance.editSelection(values);
+    return instance.inspectSelection();
+  },
+  async preview(spec: Placement, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.previewPlacement(spec);
+    return instance.inspectSelection();
+  },
+  async create(spec?: Placement, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.createPlacement(spec);
+    return instance.inspectSelection();
+  },
+  async cancelPreview() {
+    const instance = await inspector();
+    instance.cancelPlacement();
     return instance.inspectSelection();
   },
   async undo() {

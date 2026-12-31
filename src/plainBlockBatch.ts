@@ -71,6 +71,7 @@ function lookOf(material: THREE.Material | THREE.Material[]): string | null {
 export class PlainBlockBatch {
   readonly root = new THREE.Group();
   private readonly cells: Cell[] = [];
+  private readonly drawCells = new WeakMap<THREE.Mesh, THREE.InstancedMesh>();
   private readonly cube = new THREE.BoxGeometry(1, 1, 1);
   private readonly materials = new Map<string, THREE.MeshPhongMaterial>();
   private readonly matrix = new THREE.Matrix4();
@@ -126,6 +127,7 @@ export class PlainBlockBatch {
       mesh.layers.mask = source.layers.mask;
       mesh.renderOrder = source.renderOrder;
       this.root.add(mesh);
+      for (const row of rows) this.drawCells.set(row.block, mesh);
       this.cells.push({ mesh, rows });
     }
     owner.add(this.root);
@@ -173,6 +175,11 @@ export class PlainBlockBatch {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     if (count) mesh.computeBoundingSphere();
+  }
+
+  drawFor(block: THREE.Mesh): THREE.Mesh | undefined {
+    if (this.disposed || (block as Block).boundingSphere !== NOWHERE) return;
+    return this.drawCells.get(block);
   }
 
   /** One cell of each look, for the covered warm-up: every cell may lie outside the first view. */

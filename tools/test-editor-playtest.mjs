@@ -32,7 +32,7 @@ const close = (value, wanted, label) => assert.ok(Math.abs(value - wanted) < .00
 const down = (x, z) => new THREE.Raycaster(new THREE.Vector3(x, 25, z), new THREE.Vector3(0, -1, 0), 0, 60);
 
 await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionInput }) => {
-  const { PlaytestTargets, editorNumber } = await server.ssrLoadModule('/src/editorPlaytest.ts');
+  const { PlaytestTargets, editorNumber, liveCrates } = await server.ssrLoadModule('/src/editorPlaytest.ts');
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   for (const [text, expected] of [[2,2],['-3.75',-3.75],['+.25',.25],['+15%',2.3],['-25%',1.5],
     ['125%',2.5],['+= 3.2',5.2],['-=.1',1.9],['*=-.5',-1],['/=4',.5],['+=12%',2.24]]) {
@@ -56,7 +56,7 @@ await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionIn
     data.components[i] = structuredClone(snapshot.components[i]);
     assert.ok(session.apply(data,i));
   };
-  assert.deepEqual([...session.targets.keys()], [0,1,2,3,4,5,6,7,8,9,12,15,16]);
+  assert.deepEqual([...session.targets.keys()].sort((a,b) => a-b), [0,1,2,3,4,5,6,7,8,9,12,13,15,16]);
   assert.equal(session.here,0);
   assert.equal(session.ahead,1);
   assert.deepEqual(session.support(data), { index:0, name:'Start', type:'platform', editable:true, reason:undefined });
@@ -68,6 +68,73 @@ await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionIn
   assert.equal(session.apply(data, 0), null);
   session.resetField(data, 0);
   assert.deepEqual(data, snapshot);
+  assert.equal(session.nearby(data, 5, 'crate')[0].index, 13);
+  for (const spec of [{type:'bad'}, {type:'crate',kind:'BAD'}, {type:'crate',x:Infinity},
+      {type:'crate',y:'0'}, {type:'platform',locked:false}, {type:'wall',kind:'wood'}])
+    assert.throws(() => session.placement(spec));
+  assert.throws(() => session.placement({type:'crate', at:'pointer'}), /Point at/);
+  assert.deepEqual(session.placement({type:'crate',at:'pointer'},[1.27, .25, 6.4]).piece.p, [1.5,.25,6.5]);
+  const add = spec => session.create(data,session.placement(spec).piece);
+  const placed = add({type:'crate',kind:'tnt',x:2,y:.5,z:5});
+  const boxRef = get(placed.index).crate;
+  assert.equal(placed.index, snapshot.components.length);
+  assert.ok(boxRef.tnt && boxRef.mesh.visible && boxRef.art.root.visible);
+  close(boxRef.box.min.y,0,'new TNT rests on deck');
+  assert.equal(session.crateBottom(placed.index), 0, 'Live Y starts at the floor even for a .5 seating hint');
+  boxRef.fuse=2;
+  data.components[placed.index].p=[2.5,1.25,4];
+  const moved=session.apply(data,placed.index);
+  assert.equal(boxRef.fuse,2);
+  assert.equal(boxRef.homeX,2.5);
+  close(boxRef.box.min.y,1.25,'moved lid');
+  session.restore(data,placed.json);
+  close(boxRef.box.min.y,0,'undo move');
+  data.components[placed.index].p[1] = .2;
+  const raised = session.apply(data,placed.index);
+  close(boxRef.box.min.y,.2,'precise change survives normal auto-seating');
+  assert.equal(session.crateBottom(placed.index), .2);
+  const portable = structuredClone(l.captureData());
+  assert.equal(normalizeCustomLevelData(portable).components[placed.index].exactCrateY, true);
+  portable.components[placed.index].exactCrateY = 'yes';
+  assert.equal(normalizeCustomLevelData(portable), null, 'Reject malformed precise heights');
+  portable.components[placed.index].exactCrateY = true;
+  portable.components[0].exactCrateY = true;
+  assert.equal(normalizeCustomLevelData(portable), null, 'Only crates can opt out of automatic seating');
+  session.restore(data,placed.json);
+  assert.equal('exactCrateY' in data.components[placed.index], false);
+  close(boxRef.box.min.y,0,'undo precise height');
+  session.restore(data,raised);
+  close(boxRef.box.min.y,.2,'redo precise height');
+  session.restore(data,moved);
+  assert.equal(boxRef.homeZ,4);
+  session.restore(data,'[]');
+  assert.equal(l.crates.length,1);
+  assert.equal(boxRef.mesh.parent,null);
+  assert.deepEqual(l.captureData(),snapshot);
+  session.restore(data,placed.json);
+  assert.equal(get(placed.index).crate.fuse,undefined);
+  assert.equal(get(placed.index).crate.homeX,2);
+  session.restore(data,'[]');
+  const previousGround = l.groundMeshes.length, previousWalls = l.walls.length;
+  const previousEdges = l.surfaceEdgeRails.length, previousSolids = l.worldSolids.surfaces.size;
+  for (const type of ['platform','wall','ramp']) {
+    const { index, json } = add({type,x:175,y:1,z:-2});
+    assert.ok(normalizeCustomLevelData(l.captureData()));
+    assert.ok(get(index)?.mesh.visible);
+    if (type !== 'wall') assert.ok(ground(l, 175, -2) >= 1);
+    if (type !== 'ramp') assert.ok(boxes(index).length);
+    assert.ok(l.worldSolids.surfaces.size > previousSolids);
+    session.restore(data, '[]');
+    assert.equal(ground(l,175,-2), undefined);
+    assert.equal(l.worldSolids.surfaces.size, previousSolids);
+    assert.equal(l.groundMeshes.length,previousGround);
+    assert.equal(l.walls.length,previousWalls);
+    assert.equal(l.surfaceEdgeRails.length,previousEdges);
+    session.restore(data, json);
+    assert.ok(get(index));
+    session.restore(data,'[]');
+  }
+  assert.deepEqual(l.captureData(),snapshot);
   const root = l.pickRoot, checkpoint = l.checkpoints[0], crate = l.crates[0], mover = l.movers[0];
   const position = p.pos.clone(), edges = rails(1);
   assert.ok(edges.length && boxes(1).length && checkpoint && crate && mover);
@@ -197,5 +264,44 @@ await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionIn
   assert.equal(session.here, 16);
   restore(16);
   close(p.ledgeLip, lip, 'handhold restored');
-  console.log('Playtest field arithmetic, moving supports, clamber and collision parity passed. First adjustment ' + latency.toFixed(2) + ' ms.');
+  // The user may already have banked a checkpoint before asking for a crate.
+  l.activateCheckpoint(checkpoint,0,0,0,'silent');
+  const originalRows = checkpoint.savedAlive.slice();
+  const nitro = add({type:'crate',kind:'nitro',x:4,y:0,z:4});
+  const hazard = get(nitro.index).crate;
+  assert.ok(hazard.nitro);
+  assert.equal(checkpoint.savedAlive.length,l.crates.length);
+  assert.equal(session.nearby(data, 8, 'nitro')[0].index,nitro.index);
+  l.reset(false);
+  assert.ok(hazard.alive && hazard.mesh.visible && hazard.art.root.visible);
+  assert.equal(l.activeCheckpoint,checkpoint);
+  session.restore(data,'[]');
+  assert.deepEqual(checkpoint.savedAlive,originalRows);
+  assert.equal(l.crates.length,1);
+  assert.equal(l.nitroClearDiagnostics.generated,0);
+  assert.deepEqual(l.captureData(),snapshot);
+  for (const kind of Object.keys(liveCrates)) {
+    const item = add({type:'crate',kind,x:3,y:.3,z:6,snap:false});
+    close(get(item.index).crate.box.min.y,.3, 'free placement');
+    assert.ok(normalizeCustomLevelData(l.captureData()));
+    session.restore(data,'[]');
+    assert.deepEqual(l.captureData(),snapshot);
+  }
+  const metal = add({type:'crate',kind:'metal',x:-3,y:0,z:7});
+  const lid = get(metal.index).crate;
+  p.respawn(l, true, false, { position: new THREE.Vector3(-3,lid.box.max.y + .05,7), heading: new THREE.Vector3(0,0,-1) });
+  for (let i=0;i<16;i++) tick({});
+  assert.equal(session.here,metal.index,'The rider can indicate a crate underfoot');
+  const standLift = p.pos.y - lid.box.max.y; // keep the native standing clearance
+  change(metal.index,{p:[-2.75,.25,7]});
+  close(p.pos.y,lid.box.max.y + standLift,'rider follows lifted crate');
+  close(p.pos.x,-2.75,'rider follows shifted crate');
+  session.restore(data,metal.json);
+  close(p.pos.y,lid.box.max.y + standLift,'undo carries the rider back');
+  session.restore(data,'[]');
+  for (let i=0;i<40;i++) tick({});
+  assert.ok(p.grounded);
+  close(p.pos.y,0,'removing a ridden crate leaves no invisible support');
+  assert.deepEqual(l.captureData(),snapshot);
+  console.log('Playtest fields, crate placement, history, checkpoints, moving supports, clamber and collision parity passed. First adjustment ' + latency.toFixed(2) + ' ms.');
 }, {source: () => source, levelId: entry.id});

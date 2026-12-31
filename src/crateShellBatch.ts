@@ -24,6 +24,7 @@ const defaultBeforeRender = THREE.Object3D.prototype.onBeforeRender;
 export class CrateShellBatch {
   readonly root = new THREE.Group();
   private readonly cells: Cell[] = [];
+  private readonly drawCells = new WeakMap<THREE.Mesh, THREE.InstancedMesh>();
   private readonly inverse = new THREE.Matrix4();
   private readonly matrix = new THREE.Matrix4();
   private disposed = false;
@@ -72,6 +73,7 @@ export class CrateShellBatch {
       mesh.customDistanceMaterial = source.customDistanceMaterial;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.root.add(mesh);
+      for (const row of rows) this.drawCells.set(row.shell, mesh);
       this.cells.push({ mesh, geometry: source.geometry, material, rows });
     }
     this.sync();
@@ -114,6 +116,12 @@ export class CrateShellBatch {
       mesh.instanceMatrix.needsUpdate = true;
       if (count) mesh.computeBoundingSphere();
     }
+  }
+
+  /** The inspector checks the actual draw, including an instanced shell. */
+  drawFor(shell: THREE.Mesh): THREE.Mesh | undefined {
+    if (this.disposed || shell.visible || !this.drawn(shell)) return;
+    return this.drawCells.get(shell);
   }
 
   get diagnostics(): { cells: number; capacity: number; visible: number } {

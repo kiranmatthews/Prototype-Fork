@@ -45,6 +45,7 @@ await withBlockworksRuntime(async ({ l, p, tick, server, THREE }) => {
   ];
   scene.updateMatrixWorld(true);
   const batch = new PlainBlockBatch(owner, components);
+  assert.ok(batch.root.children.includes(batch.drawFor(plain[0])), 'playtest observes the instance cell');
   assert.deepEqual(batch.diagnostics, { cells: 3, capacity: 7, visible: 7 }, 'two looks near the start and the far pair');
 
   const camera = new THREE.OrthographicCamera(-4000, 4000, 4000, -4000, -4000, 4000);

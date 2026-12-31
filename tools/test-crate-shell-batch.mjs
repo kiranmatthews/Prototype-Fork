@@ -35,6 +35,8 @@ try {
   for (const c of crates.slice(0, 5)) assert.equal(c.art.shell.visible, false, 'batched shells hide their native draw');
   for (const c of crates.slice(5)) assert.equal(c.art.shell.visible, true, 'unbatched shells keep drawing natively');
   const cells = batch.root.children;
+  for (const c of crates.slice(0, 5)) assert.ok(cells.includes(batch.drawFor(c.art.shell)));
+  for (const c of crates.slice(5)) assert.equal(batch.drawFor(c.art.shell), undefined);
   const worldOf = (cell, i) => {
     const m = new THREE.Matrix4(); cell.getMatrixAt(i, m); return m.premultiply(cell.matrixWorld);
   };
@@ -51,8 +53,10 @@ try {
   crates[0].art.root.scale.set(1.1, .8, 1.1); crates[1].mesh.position.y -= .3; check();
   // Breaking, hiding (outline/pending) and relabelling return crates to native draws.
   crates[0].alive = false; check();
+  assert.equal(batch.drawFor(crates[0].art.shell), undefined);
   assert.equal(crates[0].art.shell.visible, true); assert.equal(batch.diagnostics.visible, 4);
   crates[1].art.root.visible = false; check();
+  assert.equal(batch.drawFor(crates[1].art.shell), undefined);
   assert.equal(crates[1].art.shell.visible, true); assert.equal(batch.diagnostics.visible, 3);
   crates[2].art.shell.material = metal; check();
   assert.equal(crates[2].art.shell.visible, true); assert.equal(batch.diagnostics.visible, 2);

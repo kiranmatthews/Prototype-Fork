@@ -1141,6 +1141,7 @@ export interface CustomComponent {
   n?: number; // decor: strand/piece count (hanging vines)
   outline?: boolean; // crate/solid mesh starts as a pass-through ghost; a grouped '!' makes it real
   strapped?: boolean; // wood crate: held shut by iron straps, so that only a body slam breaks it (and the ones strapped beside it)
+  exactCrateY?: true; // deliberately lifted or lowered off the automatic support height
   range?: number;
   speed?: number;
   omni?: boolean; // acquire a target behind the gun as well as ahead
@@ -3157,6 +3158,9 @@ export const MAX_LEVEL_FILE_BYTES = 32 * 1024 * 1024;
 export const MAX_LEVEL_PACK_BYTES = 96 * 1024 * 1024;
 export const MAX_USER_LEVELS = 128;
 const MAX_LEVEL_LABEL_LENGTH = 120;
+const MAX_COMPONENTS = 10_000;
+const MAX_CRATES = 2048;
+const MAX_CHECKPOINT_CRATE_STATES = 250_000;
 const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
@@ -3166,7 +3170,7 @@ const LEVEL_DATA_KEYS = new Set([
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gasTorches", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
-  "tide", "drift", "crawlUnder", "laneTurn",
+  "tide", "drift", "exactCrateY", "crawlUnder", "laneTurn",
   "orbit", "spin", "bounce", "legacyBounce",
   "minefieldTrap", "drive", "settle", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
@@ -3402,7 +3406,6 @@ export function normalizeCustomLevelData(value: unknown): CustomLevelData | null
 
 function normalizeLevelDataFields(value: unknown, migrate = true, options: { crateLayout?: boolean } = {}): CustomLevelData | null {
   const MAX_ABS = 100_000;
-  const MAX_COMPONENTS = 10_000;
   const MAX_POINTS = 4_096;
   const MAX_GROUPS = 512;
   const MAX_EDITOR_ID = 1_000_000;
@@ -3873,6 +3876,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
           component.vertices.some((v, i, a) => i % 3 === 1 && v !== a[1])) return null;
       tideIds.add(component.tide.id);
     }
+    if (component.exactCrateY !== undefined && (component.t !== 'crate' || component.exactCrateY !== true)) return null;
     if (component.drift !== undefined) {
       if (component.t !== 'crate' || !['wood', 'nitro', 'tnt'].includes(component.kind ?? 'wood') ||
           component.strapped || component.outline || component.invisible || component.bridgeSpan ||
@@ -3999,8 +4003,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.t === "rail" && (component.amp ?? 0) > 0) || component.cue !== undefined || component.turning !== undefined;
     if (dynamic && ++dynamicCount > 1024) return null;
     if (component.t === "checkpoint" && ++checkpointCount > 128) return null;
-    if (["crate", "outline", "metal"].includes(component.t) && ++crateCount > 2048) return null;
-    if (checkpointCount * crateCount > 250_000) return null;
+    if (["crate", "outline", "metal"].includes(component.t) && ++crateCount > MAX_CRATES) return null;
+    if (checkpointCount * crateCount > MAX_CHECKPOINT_CRATE_STATES) return null;
     const decorKind = component.dkind;
     // Cached visual assets share both geometry and materials. A placement
     // transforms eight bounds corners, then bounds/spheres for at most two
@@ -6632,10 +6636,11 @@ export class Level {
     // builds keep one pickable crate per component.
     if (!EDITOR_BUILD && this.crates.some(c => c.art)) {
       this.crateShellBatchWanted = true;
-      this.crateShellBatchReady = Promise.allSettled(this.crates.map(c => c.art?.ready)).then(() => {
+      const authored = this.crates.slice();
+      this.crateShellBatchReady = Promise.allSettled(authored.map(c => c.art?.ready)).then(() => {
         if (!this.crateShellBatchWanted) return; // disposed while sculpts loaded
         this.crateShellBatchWanted = false;
-        this.crateShellBatch = new CrateShellBatch(this.root, this.crates);
+        this.crateShellBatch = new CrateShellBatch(this.root, authored);
       });
     }
     // A large grey box is a thousand flat-coloured blocks. One that asks for it has
@@ -6995,11 +7000,178 @@ export class Level {
   wallSupport(box: THREE.Box3) { return this.worldWallSources.get(box); }
   isSurfaceEdgeRail(rail: Rail): boolean { return this.surfaceEdgeOwners.has(rail); }
 
+  private removeSurfaceEdges(mesh: THREE.Mesh): void {
+    for (let i = this.surfaceEdgeRails.length - 1; i >= 0; i--) {
+      const rail = this.surfaceEdgeRails[i];
+      if (this.edgeSupport(rail) !== mesh) continue;
+      rail.grindable = false;
+      rail.letsGo = true;
+      this.surfaceEdgeOwners.delete(rail);
+      this.surfaceEdgeRails.splice(i, 1);
+    }
+  }
+
   /** The play build has its own migrated copy. Mesh indices refer to that
    * copy, not to the possibly sparse, frozen entry in the library. */
   playtestComponent(mesh: THREE.Mesh): Readonly<CustomComponent> | undefined {
     if (mesh.parent !== this.root || this.builtFromData?.downhill) return;
     return this.builtFromData?.components[mesh.userData.editorIdx];
+  }
+
+  playtestCrateBase(p: CustomComponent["p"], skip?: Crate): number {
+    return this.crateSeat(...p, true, false, skip).base;
+  }
+
+  playtestDraw(mesh: THREE.Mesh, crate?: Crate): THREE.Mesh | undefined {
+    if (!mesh.visible) return;
+    if (crate) {
+      if (!crate.alive || !crate.art?.root.visible) return;
+      const shell = crate.art.shell;
+      return shell.visible ? shell : this.crateShellBatch?.drawFor(shell);
+    }
+    return this.plainBlockBatch?.drawFor(mesh) ?? mesh;
+  }
+
+  /** Moving an intact crate keeps its identity (including a running fuse),
+   * collider and checkpoint home together. Use the same seating as a reload. */
+  movePlaytestCrate(crate: Crate, next: CustomComponent): THREE.Matrix4 {
+    const { mesh, box } = crate;
+    const [x, deckY, z] = next.p;
+    const { base, groundBase } = this.crateSeat(x, deckY, z, true, !!next.exactCrateY, crate);
+    const y = base + CRATE_SIZE / 2;
+    const delta = new THREE.Vector3(x, y, z).sub(mesh.position);
+    const component = this.builtFromData!.components[mesh.userData.editorIdx];
+    component.p = [...next.p];
+    if (next.exactCrateY) component.exactCrateY = true;
+    else delete component.exactCrateY;
+    mesh.position.set(x, y, z);
+    mesh.userData.baseY = y;
+    mesh.userData.groundBaseY = groundBase;
+    // Repeat the constructor's calculation so edits and undo don't accumulate
+    // rounding differences between the collider and a fresh load.
+    box.setFromCenterAndSize(mesh.position, new THREE.Vector3().setScalar(CRATE_SIZE));
+    crate.homeX = x;
+    crate.homeY = y;
+    crate.homeZ = z;
+    crate.fallVel = undefined;
+    crate.lastDelta?.set(0, 0, 0);
+    mesh.updateWorldMatrix(true, true);
+    this.settleLiveCrates = -1;
+    this.crateRailsDirty = this.cartonStacksDirty = true;
+    this.crateShellBatch?.sync();
+    return new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z);
+  }
+
+  /** Rows in a banked checkpoint refer to crate-array positions. Update
+   * only the new/removed rows, never re-bank the player's current run. */
+  private editCheckpointRow(index: number, added?: Crate): void {
+    const checkpoints = new Set<CheckpointSnapshot>(this.checkpoints.filter(cp => cp.active));
+    if (this.activeCheckpoint) checkpoints.add(this.activeCheckpoint);
+    for (const cp of checkpoints) {
+      if (added) {
+        cp.savedAlive[index] = true;
+        cp.savedPending[index] = !!added.pending;
+        cp.savedBangUsed[index] = false;
+        cp.savedHitsRemaining[index] = added.hitsRemaining;
+        if (cp.savedFuse) cp.savedFuse[index] = undefined;
+      } else {
+        for (const row of [cp.savedAlive, cp.savedPending, cp.savedBangUsed, cp.savedHitsRemaining, cp.savedFuse])
+          row?.splice(index, 1);
+      }
+    }
+  }
+
+  /** Append only independent pieces supplied by the playtest palette. Never
+   * renumber authored indices, rebuild a level or respawn the player. */
+  appendPlaytestPiece(index: number, piece: CustomComponent): THREE.Mesh {
+    const data = this.builtFromData;
+    if (!data || data.downhill || index !== data.components.length || index >= MAX_COMPONENTS ||
+        !["platform", "wall", "ramp", "crate"].includes(piece.t) || !this.validPlaytestTransform(piece))
+      throw new Error("This placement needs the full editor");
+    const count = this.crates.length;
+    if (piece.t === "crate" && (count >= MAX_CRATES || (count + 1) * this.checkpoints.length > MAX_CHECKPOINT_CRATE_STATES))
+      throw new Error("Crate limit reached");
+    const c = structuredClone(piece);
+    const first = this.root.children.length;
+    data.components.push(c);
+    this.buildCustomComponents(data, index);
+    const mesh = this.root.children[first] as THREE.Mesh;
+    if (!mesh?.isMesh || mesh.userData.editorIdx !== index) {
+      data.components.pop();
+      throw new Error("This placement needs the full editor");
+    }
+    mesh.updateWorldMatrix(true, true);
+    if (c.t === "crate") {
+      if (c.kind === "nitro") this.placeSystemicEndNitroBang();
+      for (let i = count; i < this.crates.length; i++) {
+        const box = this.crates[i];
+        [box.homeX, box.homeY, box.homeZ] = box.mesh.position.toArray();
+        this.editCheckpointRow(i, box);
+      }
+      this.crateRailsDirty = true;
+    } else {
+      this.clearPlayFog();
+      if (this.componentEdgeGrinding(c)) {
+        this.addSurfaceEdges(mesh, c, [...this.rails, ...this.surfaceEdgeRails], false);
+        this.refreshGrindRailList();
+      }
+      this.standingSurfaces = null;
+      this.worldSurfaceBinding?.prepare();
+    }
+    return mesh;
+  }
+
+  /** Undo can only detach the newest append. This keeps stable indices for
+   * every existing editor selection, runtime mesh and checkpoint. */
+  undoPlaytestPiece(mesh: THREE.Mesh): void {
+    const data = this.builtFromData!;
+    if (mesh.parent !== this.root || mesh.userData.editorIdx !== data.components.length - 1)
+      throw new Error("Placement no longer matches this course");
+    const c = data.components.pop()!;
+    if (c.t === "crate") {
+      this.removePlaytestCrate(this.crates.find(box => box.mesh === mesh)!);
+      if (c.kind === "nitro" && !this.crates.some(box => box.nitro)) {
+        const generated = this.crates.find(box => box.systemicEndNitroBang);
+        if (generated) this.removePlaytestCrate(generated);
+      }
+      return;
+    }
+    this.removeSurfaceEdges(mesh);
+    this.refreshGrindRailList();
+    for (const list of [this.groundMeshes, this.obstacleEdgeMeshes]) {
+      const index = list.indexOf(mesh);
+      if (index >= 0) list.splice(index, 1);
+    }
+    for (let i = this.walls.length - 1; i >= 0; i--)
+      if (this.wallSupport(this.walls[i]) === c) this.walls.splice(i, 1);
+    this.standingSurfaces = null;
+    this.releasePlaytestMesh(mesh);
+    this.worldSurfaceBinding?.prepare();
+  }
+
+  private removePlaytestCrate(crate: Crate): void {
+    const index = this.crates.indexOf(crate);
+    this.editCheckpointRow(index);
+    this.crates.splice(index, 1);
+    crate.alive = false;
+    crate.art?.contents?.dispose();
+    this.releasePlaytestMesh(crate.mesh);
+    this.crateRailsDirty = this.cartonStacksDirty = true;
+  }
+
+  private releasePlaytestMesh(mesh: THREE.Mesh): void {
+    mesh.removeFromParent();
+    const kept = new Set<THREE.Material>(this.baseMats.values());
+    mesh.traverse(o => {
+      const part = o as THREE.Mesh;
+      if (!part.geometry) return;
+      if (!part.geometry.userData.shared) part.geometry.dispose();
+      for (const m of Array.isArray(part.material) ? part.material : [part.material]) {
+        if (m.userData.shared || kept.has(m)) continue;
+        kept.add(m);
+        m.dispose();
+      }
+    });
   }
 
   /** Fast, bounded preview of an existing inspector transform. Save still
@@ -7090,14 +7262,7 @@ export class Level {
     else if (yawChanged && mesh.userData.edgeGrinding !== false && this.componentEdgeGrinding(c) &&
         (this.groundMeshes.includes(mesh) || this.obstacleEdgeMeshes.includes(mesh))) {
       // Re-evaluate which sides follow the course when a block turns.
-      for (let i = this.surfaceEdgeRails.length - 1; i >= 0; i--) {
-        const rail = this.surfaceEdgeRails[i];
-        if (this.edgeSupport(rail) !== mesh) continue;
-        rail.grindable = false;
-        rail.letsGo = true;
-        this.surfaceEdgeOwners.delete(rail);
-        this.surfaceEdgeRails.splice(i, 1);
-      }
+      this.removeSurfaceEdges(mesh);
       this.addSurfaceEdges(mesh, c, [...this.rails, ...this.surfaceEdgeRails], false);
       this.refreshGrindRailList();
     } else {
@@ -9075,7 +9240,7 @@ export class Level {
   }
 
   /** Shared component builder, also used by source-owned native extensions. */
-  private buildCustomComponents(data: CustomLevelData): void {
+  private buildCustomComponents(data: CustomLevelData, only?: number): void {
     const deck = new THREE.MeshLambertMaterial({ color: 0xffffff });
     // tag every root child a component adds with that component's index
     const buildTagged = (idx: number, fn: () => void): void => {
@@ -9229,30 +9394,9 @@ export class Level {
     // nesting) a '!' switch. Breakable crates in these groups start as
     // outline ghosts automatically — no per-crate flag to remember.
     const bangGroups = new Set<number>();
-    for (const c of data.components) {
-      if (c.t === "crate" && c.kind === "bang")
-        for (const id of gameplayGroupChainOf(c, data)) bangGroups.add(id);
-    }
-    // Geometry is split once more around wood paths. Their terrain-seeking
-    // scaffold posts must see every ordinary floor no matter where either
-    // component appears in the authored array, then entities need to see the
-    // finished wood deck in turn.
-    // Side-on stretches first: a vert standing in one is seen across its
-    // section whichever of the two was authored before the other.
-    this.sideViewZones = data.components
-      .filter((c) => c.t === "zone" && c.sideOn === true && c.dir !== "N" && c.dir !== "S")
-      .map((c) => {
-        const s = c.s ?? [14, 1, 10];
-        return { xMin: c.p[0] - s[0] / 2, xMax: c.p[0] + s[0] / 2, zMin: c.p[2] - s[2] / 2, zMax: c.p[2] + s[2] / 2 };
-      });
-    for (const phase of [0, 1, 2] as const) {
-      if (phase > 0) this.root.updateMatrixWorld(true);
-      data.components.forEach((c, i) => {
-        const geometry = geomPass.has(c.t);
-        const wood = c.t === "woodpath";
-        const belongs =
-          phase === 0 ? geometry && !wood : phase === 1 ? wood : !geometry;
-        if (!belongs) return;
+    // Single placements use exactly the same builders and editor indices as
+    // a fresh load, without reinitializing the rest of the running course.
+    const buildPiece = (c: CustomComponent, i: number): void => {
         buildTagged(i, () => {
           if (!EDITOR_BUILD && isCarlisleShipyard(data) && isCarlisleMassing(c)) return;
           if (data.toonPark && (EDITOR_BUILD ? c.t === "mesh" && c.paint !== undefined || isPlant(c) : toonParkTakes(c))) return; // (toonPark.ts builds these)
@@ -9951,6 +10095,7 @@ export class Level {
                 groupIds: gids,
                 concealed: c.kind === "nitro" && c.invisible === true,
                 currentLayout: data.crateLayoutRevision === 1,
+                exactY: c.exactCrateY,
                 noAuto: true, // the data already carries the fruit crate
                 strapped: c.strapped && (c.kind ?? 'wood') === 'wood',
               },
@@ -10252,6 +10397,36 @@ export class Level {
             this.buildTerrain(c);
           }
         });
+    };
+    if (only !== undefined) {
+      buildPiece(data.components[only], only);
+      return;
+    }
+    for (const c of data.components) {
+      if (c.t === "crate" && c.kind === "bang")
+        for (const id of gameplayGroupChainOf(c, data)) bangGroups.add(id);
+    }
+    // Geometry is split once more around wood paths. Their terrain-seeking
+    // scaffold posts must see every ordinary floor no matter where either
+    // component appears in the authored array, then entities need to see the
+    // finished wood deck in turn.
+    // Side-on stretches first: a vert standing in one is seen across its
+    // section whichever of the two was authored before the other.
+    this.sideViewZones = data.components
+      .filter((c) => c.t === "zone" && c.sideOn === true && c.dir !== "N" && c.dir !== "S")
+      .map((c) => {
+        const s = c.s ?? [14, 1, 10];
+        return { xMin: c.p[0] - s[0] / 2, xMax: c.p[0] + s[0] / 2, zMin: c.p[2] - s[2] / 2, zMax: c.p[2] + s[2] / 2 };
+      });
+    for (const phase of [0, 1, 2] as const) {
+      if (phase > 0) this.root.updateMatrixWorld(true);
+      data.components.forEach((c, i) => {
+        const geometry = geomPass.has(c.t);
+        const wood = c.t === "woodpath";
+        const belongs =
+          phase === 0 ? geometry && !wood : phase === 1 ? wood : !geometry;
+        if (!belongs) return;
+        buildPiece(c, i);
       });
       this.bakeDecor(); // one mesh per shape per pass, when batching is on
       if (this.greenEcoVents.length && !this.greenEco) this.greenEco = new GreenEcoFire(this.root, this.greenEcoVents);
@@ -19551,6 +19726,61 @@ export class Level {
     }
   }
 
+  /** Shared by normal construction, ghost placement and live moves. A
+   * moving box can never become its own support. */
+  private crateSeat(x: number, deckY: number, z: number, currentLayout: boolean, exactY: boolean, skip?: Crate) {
+    // Preserve explicit edits and buried hazards through creation and reload.
+    if (exactY) return { base: deckY, groundBase: deckY };
+    // Seat the box: on top of an existing crate at this spot (stacks), else
+    // on the actual terrain (wavy jungle floors), else at the given height.
+    let base = deckY;
+    let onStack = false;
+    let stackGround: number | undefined; // column floor, inherited from below
+    const columnReach = (currentLayout ? CRATE_SIZE : LEGACY_CRATE_SIZE) * .625;
+    for (const other of this.crates) {
+      if (other === skip || other.cargo) continue;
+      const p = other.mesh.position;
+      if (Math.abs(p.x - x) < columnReach && Math.abs(p.z - z) < columnReach) {
+        const top = other.box.max.y - (other.mesh.userData.crateLayoutRevision === 1 ? 0 : CRATE_SIZE - LEGACY_CRATE_SIZE);
+        if (Math.abs(deckY - top) < 0.9) {
+          base = top;
+          onStack = true;
+          stackGround = other.mesh.userData.groundBaseY as number | undefined;
+        }
+      }
+    }
+    let groundBase = base;
+    if (!onStack) {
+      if (this.builtFromData) {
+        // captured/edited level: rest on the surface beneath (see crateRestSurface)
+        const surf = this.crateRestSurface(x, z, deckY);
+        base = surf !== null ? surf : deckY;
+      } else {
+        base = this.floorY(x, z, deckY);
+      }
+      groundBase = base;
+    } else {
+      // Stacked: remember the FLOOR under the column too, so that if everything
+      // below is smashed this crate knows where it is finally going to land.
+      // INHERIT it from the crate underneath rather than probing again from
+      // this crate's own stacked height — that probe cannot succeed. floorY
+      // only accepts a hit within 1.1 of the height you hand it and
+      // crateRestSurface only accepts one at or above deckY - 0.6, so from the
+      // third box of a column (or the second, in a captured level) the real
+      // deck is out of band and both just hand the height straight back.
+      // groundBaseY then equalled the crate's own base, settleCrates read
+      // "already seated", and the box hung in the air when its support was
+      // smashed — the exact stack-is-scenery read settleCrates exists to fix.
+      // The crate below has already resolved the floor once; take its answer.
+      groundBase =
+        stackGround ??
+        (this.builtFromData
+          ? (this.crateRestSurface(x, z, deckY) ?? deckY)
+          : this.floorY(x, z, deckY));
+    }
+    return { base, groundBase };
+  }
+
   private crate(
     x: number,
     deckY: number,
@@ -19566,7 +19796,7 @@ export class Level {
       | "empty"
       | "bang"
       | "nitrobang",
-    opts?: { outline?: boolean; groupIds?: number[]; noAuto?: boolean; concealed?: boolean; currentLayout?: boolean; strapped?: boolean },
+    opts?: { outline?: boolean; groupIds?: number[]; noAuto?: boolean; concealed?: boolean; currentLayout?: boolean; strapped?: boolean; exactY?: boolean },
   ): void {
     const concealed = kind === "nitro" && opts?.concealed === true;
     const size = CRATE_SIZE;
@@ -19630,55 +19860,7 @@ export class Level {
         map: this.plainTexture(),
       });
     }
-    // Seat the box: on top of an existing crate at this spot (stacks), else
-    // on the actual terrain (wavy jungle floors), else at the given height.
-    let base = deckY;
-    let onStack = false;
-    let stackGround: number | undefined; // column floor, inherited from below
-    const columnReach = (opts?.currentLayout ? CRATE_SIZE : LEGACY_CRATE_SIZE) * .625;
-    for (const other of this.crates) {
-      if (other.cargo) continue;
-      const p = other.mesh.position;
-      if (Math.abs(p.x - x) < columnReach && Math.abs(p.z - z) < columnReach) {
-        const top = other.box.max.y - (other.mesh.userData.crateLayoutRevision === 1 ? 0 : CRATE_SIZE - LEGACY_CRATE_SIZE);
-        if (Math.abs(deckY - top) < 0.9) {
-          base = top;
-          onStack = true;
-          stackGround = other.mesh.userData.groundBaseY as number | undefined;
-        }
-      }
-    }
-    let groundBase = base;
-    if (!onStack) {
-      if (this.builtFromData) {
-        // captured/edited level: rest on the surface beneath (see crateRestSurface)
-        const surf = this.crateRestSurface(x, z, deckY);
-        base = surf !== null ? surf : deckY;
-      } else {
-        base = this.floorY(x, z, deckY);
-      }
-      groundBase = base;
-    } else {
-      // Stacked: remember the FLOOR under the column too, so that if everything
-      // below is smashed this crate knows where it is finally going to land.
-      // INHERIT it from the crate underneath rather than probing again from
-      // this crate's own stacked height — that probe cannot succeed. floorY
-      // only accepts a hit within 1.1 of the height you hand it and
-      // crateRestSurface only accepts one at or above deckY - 0.6, so from the
-      // third box of a column (or the second, in a captured level) the real
-      // deck is out of band and both just hand the height straight back.
-      // groundBaseY then equalled the crate's own base, settleCrates read
-      // "already seated", and the box hung in the air when its support was
-      // smashed — the exact stack-is-scenery read settleCrates exists to fix.
-      // The crate below has already resolved the floor once; take its answer.
-      groundBase =
-        stackGround ??
-        (this.builtFromData
-          ? (this.crateRestSurface(x, z, deckY) ?? deckY)
-          : this.floorY(x, z, deckY));
-    }
-    // Buried pressure hazards must never be repaired onto the surface or stacked.
-    if (concealed) base = groundBase = deckY;
+    const { base, groundBase } = this.crateSeat(x, deckY, z, !!opts?.currentLayout, concealed || !!opts?.exactY);
     // Item boxes hover clear of steep road faces and are collected on contact.
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mat);
     if (art) {
