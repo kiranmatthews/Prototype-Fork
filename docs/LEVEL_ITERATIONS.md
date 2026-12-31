@@ -25007,3 +25007,44 @@ awarded a gem. The recovery and full routes both earned 29/29 and the
 gem. The linked run with `--all --slide --bonus` banked 142 + 29 for
 171/171. The Chromium run from MENU at MAX (1280 × 720) took 53.9 s
 on foot and earned 29/29 and the gem with no deaths or console errors.
+
+## 2027-01-01 — Powderkeg Peak (Grey Box) Bonus · Weigh station and solid mill steps
+
+About **five minutes from the follow-up to a first playable clear**.
+The [batch review](BONUS_UNIQUENESS.md) found that Rolling Bones and
+[Cold Storage](../src/levels/powderkeg-peak-greybox-bonus.json) shared
+an opening. The summit now teaches the live shot with a harmless load.
+
+Drop into the weigh station. Crawl under the roof, crouch-spin the wood
+and hit the switch once it falls. Back out to the dock, double jump onto
+the roof and jump at the last fruit. Two bounces take you to the freight
+shelf. Follow the two descending crates to the live stack. Crouch-spin
+its wooden support, jump through the life crate onto the TNT and retreat
+to the teal ledge. The blast sets off the magazine and reveals three
+high prizes. Use the wooden arrow to reach them before breaking it.
+
+In the first test, a body slam could trigger either switch from above.
+Lowering the practice bay and the firing plate put the switches beyond
+the shockwave. Slamming inside the live well is lethal.
+
+The press meets the ice at rest with 20 cm of clearance at each edge.
+The posts end at their caps. Short jumps used to pass through the sides
+of the breakaway trays. Two solid steps keep the same landing heights.
+Turning off automatic ledge grabs in this room stops underside hits from
+pulling the player out of the side-view lane.
+
+The validator passed with 114 components. All seven outlines were wired.
+Across 726 static triangles and a full press cycle there were no
+overlapping faces pointing the same way. All 51 platforms matched their
+side colliders and 459 top samples. The player passed 68 drops, 18
+underside hits, 132 side approaches and 24 seam crossings. The press
+stopped approaches from both sides. All three openings led to the pit.
+
+Six running takeoffs cleared the crate steps. Skipping the switch took
+the icy route for 9/31. The high blast missed the magazine. Breaking the
+arrow too soon left 28/31. Falling at 28 preserved parent inventory and
+awarded zero. Retrying paid all 31 at the summit checkpoint.
+
+From MENU at MAX/native (1280 × 720), Chromium reached the gate with
+31/31 and the gem in 50.6 seconds without deaths, bails or console
+errors. Replaying the 3,034 recorded frames reproduced the clear.
