@@ -23742,3 +23742,25 @@ on entry, on the gallery and after reload. The older source drew none of
 the five on entry despite the saved types and collision boxes. The same
 edit also passed on five supplies crates with this editor applied locally
 to the expanded Nightmare Grove from `6e45352ed`.
+
+## 2027-01-01 — Ripcord River (Grey Box) Bonus · Sluicekeeper’s Cache
+
+About **9 minutes from the prompt to the first playable 42-box clear**.
+Ripcord River already has four board chases, so this room returns to its
+side-view water mill on foot. Only the [grey box bonus](../src/levels/ripcord-river-greybox-bonus.json)
+changed.
+
+Jump into the hanging TNT from below to drop the first drawbridge. Ride a
+yellow bucket up and light the pair above the wheel. Their blast hits the
+switch and builds a spring stack on the far bank. Hold Jump on the spring
+to light the high fuse, then break the stack. The last blast lowers the
+bridge to the loft. Slam through the three strapped crates in the floor to
+land on the cargo below. The red timbers still lead out if the spring breaks
+too soon.
+
+The level validator and bonus checkpoint tests passed. From the level menu
+in Chromium at MAX (1600 × 900), a 44.1 s run earned the gem with 42/42
+crates, no deaths and no console errors. Physics tests covered seven wheel
+timings, both ways to miss the upper bridge and a fall after opening it.
+A fall with 37 crates left the parent inventory and checkpoint intact.
+The retry banked all 42 crates at the sluice house return point.
