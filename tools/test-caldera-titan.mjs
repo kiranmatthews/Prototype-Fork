@@ -57,6 +57,9 @@ await withBlockworksRuntime(async r => {
   // One side-on pipe with its decks, one gate, a checkpoint for each later round, and nothing he moves:
   // the encounter draws him and moves the world round the stage.
   assert.equal(r.source.encounter, 'titan'); assert.ok(boss, 'the level owns its encounter');
+  const palms = boss.rig.skin.hands;
+  assert.ok(palms.depthTest && palms.depthWrite && !palms.transparent && palms.opacity === 1);
+  assert.doesNotMatch(palms.fragmentShader, /\b(?:discard|gl_FragDepth(?:EXT)?)\b/, 'the fingers must draw at their actual depth');
   assert.deepEqual(rest.map(j => j.id), boss.rig.specs.map(j => j.id), 'fit the same joints that play the fight');
   assert.ok(rest.every(j => j.frame.length === 16 && j.frame.every(Number.isFinite)), 'finite bind matrices');
   const kinds = r.source.components.map(c => c.t);

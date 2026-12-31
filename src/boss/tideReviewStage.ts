@@ -138,7 +138,10 @@ export class ReviewStage {
     this.shot = { ...want }; this.fight = next; const missing = found.map(m => m.missing).filter(Boolean);
     if (want.bind) { if (!await this.stand(found.flatMap(m => m.rigs).filter(r => !want.rig || want.rig === r.id), mine)) return 'overtaken'; if (!this.bound.length && !this.trial) missing.push('no rigs: a part lists its own in RIGS'); }
     else {
-      this.drawn = new Set(names.filter((_n, i) => found[i].part)); this.shown = found.flatMap(m => m.part ? [m.part] : []); for (const p of this.shown) this.world.add(p.root); this.tell(p => { p.cut(next.scene); p.present(1, next.scene); }); this.take();
+      this.drawn = new Set(names.filter((_n, i) => found[i].part)); this.shown = found.flatMap(m => m.part ? [m.part] : []);
+      for (const p of this.shown) this.world.add(p.root);
+      for (const p of this.shown) { p.cut(next.scene); p.present(1, next.scene); }
+      this.take();
       if (this.slot) { this.room(this.slot, _box).getCenter(next.focus); const { x, y, z } = _box.getSize(_v); next.size = Math.max(1.6, y, x * .8, z * .8); }
       if (this.lens) { this.lens.opening = 1; this.lens.ending = want.act === 'marooned' ? 1 : 0; this.lens.cut(next.scene); } this.step((want.t ?? 0) - next.t);
     }
@@ -169,17 +172,19 @@ export class ReviewStage {
     for (let n = Math.round(seconds / dt); n > 0; n--) {
       const { fight, lens } = this; fight.step(dt);
       if (fight.cut) {
-        this.tell(p => { p.cut(fight.scene); }); lens?.cut(fight.scene); this.light(new THREE.Vector3(0, 0, fight.scene.king.at.z < -8 ? fight.scene.king.at.z : 0));
-      } else this.tell(p => { p.update(dt, fight.scene); });
+        for (const p of this.shown) p.cut(fight.scene);
+        lens?.cut(fight.scene); this.light(new THREE.Vector3(0, 0, fight.scene.king.at.z < -8 ? fight.scene.king.at.z : 0));
+      } else for (const p of this.shown) p.update(dt, fight.scene);
       lens?.update(dt, fight.scene);
     }
   }
-  /** Every part reads the scene. (The king lets one see the rider through him. Where the rider is not drawn that would be a hole in him for nobody: there he is told that there is none.) */
-  private tell(how: (part: TidePart) => void): void {
-    const { shot, fight: { scene: { rider } } } = this, was = rider.alive; if (shot.on || shot.alone) rider.alive = false; for (const p of this.shown) how(p); rider.alive = was;
-  }
   /** All of it from the beginning. */
-  again(): void { const { shot } = this; this.fight = new ReviewFight({ ...shot, part: shot.part === 'all' ? Object.keys(PARTS).join() : shot.part }); this.tell(p => { p.cut(this.fight.scene); }); this.lens?.cut(this.fight.scene); }
+  again(): void {
+    const { shot } = this;
+    this.fight = new ReviewFight({ ...shot, part: shot.part === 'all' ? Object.keys(PARTS).join() : shot.part });
+    for (const p of this.shown) p.cut(this.fight.scene);
+    this.lens?.cut(this.fight.scene);
+  }
 
   private light(at: THREE.Vector3): void {
     const { sky, sun, fill, fog, mood } = this, from = new THREE.Vector3(...(air.sunDirection ?? [.3, .8, .5]) as [number, number, number]);

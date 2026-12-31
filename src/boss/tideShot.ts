@@ -48,8 +48,8 @@ const MAN = 2.55, LEAST = .1;
 const NEXT = DOOR + .8;
 /** What takes his speed off a rider going up (m/s²). */
 const PULL = 33.9;
-/** Behind him in the sand, a rider is looked at over his shoulder. */
-const OVER = 52;
+/** On the sand, look over the crown when the rider is close behind the king. */
+const OVER = 52, CLOSE = 84;
 
 /** His crown over his soles, his crown over his seat, and what of him is over the water when he floats (m). */
 const TALL = 6.9, SEATED = 5.1, LYING = 2.3;
@@ -140,8 +140,9 @@ export class TideShot {
     go(this.deck, deck); go(this.spot[0], going.x); go(this.spot[1], top); go(this.spot[2], going.z);
     // (he is not to stand between the lens and the rider; when the rider has gone round him, it looks down over him)
     const dx = Math.abs(rider.x - k.at.x), behind = k.at.z - rider.z;
-    const hid = view === 'sand' && s.rider.alive ? (1 - smoothstep(dx, 2.4, 4)) * smoothstep(behind, .5, 2.5) * (1 - smoothstep(behind, 9, 11.5)) : 0;
-    go(this.pitch, lerp(look.pitch, OVER, hid)); go(this.min, look.min); go(this.max, look.max, view === 'back' ? QUICK : undefined);
+    const hid = view === 'sand' && s.rider.alive ? (1 - smoothstep(dx, 1.6, 4)) * smoothstep(behind, 0, 1.4) * (1 - smoothstep(behind, 9, 11.5)) : 0;
+    const over = lerp(CLOSE, OVER, smoothstep(behind, 1.5, 7.5));
+    go(this.pitch, lerp(look.pitch, over, hid)); go(this.min, look.min); go(this.max, look.max, view === 'back' ? QUICK : undefined);
     go(this.dead, s.rider.alive ? 0 : 1);
     if (this.fresh) { this.begun.set(this.opening); this.done.set(this.ending); } else { this.begun.follow(this.opening); this.done.follow(this.ending); }
     const feet = Math.max(rider.y, s.water.level - .3), rise = s.rider.alive && !s.rider.supported ? Math.max(0, s.rider.v.y) : 0;
@@ -197,11 +198,15 @@ export class TideShot {
     // A narrow picture holds the stools next to the rider in place of all of them.
     const wide = smoothstep(aspect, .8, 1.15), beside = lerp(8.4, 3, wide), begun = 1 - ease(this.begun.at(a)), done = ease(this.done.at(a));
 
-    this.look(pitch, aspect, rider.x, feet, rider.z);
+    // Over the crown, favour the sand behind the king over the far side of the ring.
+    // The portrait touch frame already places the rider lower in the picture.
+    const overhead = smoothstep(pitch, OVER, CLOSE), ring = wide * (1 - overhead);
+    this.look(pitch - (this.touch ? 7 * overhead * (1 - wide) : 0), aspect, rider.x, feet, rider.z);
+    if (overhead > 0) this.take(x, deck, z - 7 * wide * overhead, 0);
     this.take(x - beside, deck, z, 0); this.take(x + beside, deck, z, 0); this.take(x, deck, z + 2.2, 0); this.take(x, deck + this.room.at(a), z, .4); this.take(x, this.peak.at(a) + 3.3, z, .5);
-    for (const o of this.all) if (o !== held.band) this.keep(o, x, feet + 1.3, z, o.stool ? wide : 1);
+    for (const o of this.all) if (o !== held.band) this.keep(o, x, feet + 1.3, z, o.stool ? ring : 1);
     // (up in the air he is nearer the lens: the picture may be higher and he no smaller)
-    this.settle(eye, target, x * .35, this.min.at(a) * squeeze, this.max.at(a) * squeeze, deck, z, LEAST * wide * this.down.at(a), Math.max(0, .4 * (this.peak.at(a) - deck - 4), .5 * (this.room.at(a) - 9)));
+    this.settle(eye, target, x * .35, this.min.at(a) * squeeze, this.max.at(a) * squeeze, deck, z, LEAST * ring * this.down.at(a), Math.max(0, .4 * (this.peak.at(a) - deck - 4), .5 * (this.room.at(a) - 9)));
     if (begun > 0) {
       // The sleeper next to the rider, and behind the two of them what he will sit on.
       this.look(OPENING.pitch, aspect, rider.x, feet, rider.z);
@@ -257,9 +262,10 @@ export class TideShot {
     const { s, k, tx, alone: his } = this, him = -deck * s - z * k, up = deck * k - z * s, tall = 2 * HALF * least;
     const want = Math.max((this.top * this.tt + this.bottom * this.tb) / (this.tt + this.tb), (this.left + this.right) / 2);
     let most = max / 2 / HALF;
-    for (let i = 0; i < 3; i++) {
+    // Near overhead his projected height can vanish. Keep the arena distance there.
+    for (let i = 0; tall > 0 && i < 3; i++) {
       const back = clamp(want, min / 2 / HALF - him, most - him), far = back + him, y = this.rise(back), size = (up + MAN * k - y) / (far - MAN * s) - (up - y) / far;
-      if (size < tall) most = far * size / tall;
+      if (size > 0 && size < tall) most = far * size / tall;
     }
     const back = clamp(want, Math.min(min / 2 / HALF, most) - him, most + more / 2 / HALF - him), y = this.rise(back);
     const from = tx * (this.right - back), to = tx * (back - this.left);

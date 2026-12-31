@@ -27,7 +27,7 @@ His crown is nine pieces of beach junk, and one flies off with every hit, so his
 - **White rims** mark safe platforms as the tide comes in. Foam turns orange when it becomes dangerous.
 - **His staff** glows orange. It is drawn back on the side he carries it on and sets out away from the rider, who sees it come all the way round. When it is to come back, it stops at his side first and hangs there.
 - **Nothing white runs ahead of anything orange.** A white flash is a blow of the rider's.
-- **Whoever is behind him is seen through him**, with the stool that rider stands on.
+- **King, his staff and his crown stay solid.** The camera rises to look over his crown when you move behind him on the sand. It keeps facing north.
 - **Bubbles** round a log: it is about to go under, because you have stood on it too long, because its row ends there, or because the race has no room for it.
 - **The yellow X** shows what is directly under your feet, including the exposed crown or belly. During a high bounce the trampoline camera looks down to help judge depth.
 - Nothing hurts that is not marked. A blow is settled by where the rider is as it lands.

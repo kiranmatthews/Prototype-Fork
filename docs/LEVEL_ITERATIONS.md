@@ -17516,11 +17516,11 @@ The right stick can turn and tilt the park camera while swimming or paddling. At
 
 Playable at MAX/native in Chromium about 15 minutes after the report. The shared renderer version was playable in about 24 minutes. In the Shopify Beach take ending in 21-52-55, the rail crossed the camera's aim point at 8.25 seconds. The clearance solver pulled the eye from 6.20 to 1.44 metres from the rider's pivot in one tick. The old rail contact then moved the rider another 70 cm sideways.
 
-The chase and manual orbit now keep the requested distance in gameplay. The camera absorbs lateral collision corrections over several physics ticks and eases into an abrupt landing on a steep wall. The shared scenery pass opens a feathered window over the rider in chase and course shots. It uses fragment depth and the floor plane through the player's feet. It needs no extra rendering pass or per-level tags. The rider, editor, secondary cameras and physical collision remain separate. Wall rides no longer emit sparks on entry, during the ride or on release.
+The chase and manual orbit now keep the requested distance in gameplay. The camera absorbs lateral collision corrections over several physics ticks and eases into an abrupt landing on a steep wall. The temporary scenery effect tested here was removed later that day. See [Keep the rising chase camera](#2026-12-14--keep-the-rising-chase-camera) for the approach in use. Wall rides no longer emit sparks on entry, during the ride or on release.
 
 With the original contact rules, all 908 positions matched the supplied take's reference simulation. At 60 Hz the eye moved 0.22 m on the problem frame, down from 4.80 m. The closest view over the entire take was 6.04 m from the pivot. Geometry policy 6 keeps an unreachable high bevel from becoming a ramp and guides a grazing board along a raised rail as it bends. With the same inputs, the route first changes at tick 480 and the board rolls away at 12.16 m/s. The live heading and recorded heading runs agreed on all 908 positions. No level data or general movement tuning changed.
 
-The window follows the projected line between his feet and head, including sideways leans and falls. In 1280 × 720 Chromium the rider stayed visible through a wall added to Flats & Pipes during play. The course eye moved less than 1 mm. The Shopify Beach rail check stayed grounded, with less than 10 cm of lateral correction. The browser reported no errors.
+In the 1280 × 720 Chromium test of that retired effect, the rider stayed visible through a wall added to Flats & Pipes during play. The course eye moved less than 1 mm. The Shopify Beach rail check stayed grounded, with less than 10 cm of lateral correction. The browser reported no errors.
 
 Fourteen focused checks passed, including 30, 60 and 120 Hz camera tests, a streamed mesh and a second camera, high jumps, loops, waterpark and competition cameras, wall rides, trick and replay contacts. The high-air harness now supplies the launch, sightline and chase camera dependencies used by the game. The build and release size check passed.
 
@@ -22879,7 +22879,7 @@ who speaks it.
 - The ring he slaps out was harmless on a stool in round one and deadly in round two. It crosses the stools in both now, drawn as one line, and no white flash runs ahead of it.
 - A white light that ran ahead of his staff was jumped instead of the staff. It is gone. The staff is seen to come all the way round, and stops at his side before it comes back.
 - The five bounces shared one health point, so the first seemed not to have counted. Every hit takes the same piece of the bar now.
-- He hid the rider when it mattered most. He is seen through there.
+- King could hide the rider. The [current camera](KING_TIDE.md#reading-the-fight) looks over his crown on the sand.
 - All four would have hit him while he tugged at a staff that was in for good. He leaves it now, and stands there with nothing open.
 
 **A last look** by four more, at the finished copy: of the 67 findings two small ones were left and nine were gone in part. They found four new faults that mattered, all mended:
@@ -23610,3 +23610,22 @@ routes from checkpoint 19 matched their earlier runs frame for frame.
 The cloud-sea and sky reset checks passed. The editor atmosphere suite
 passed 445 of 449 checks. Its four Gouraud Vortex comparisons have no
 entry in the existing reference file.
+
+## 2026-12-31 — Keep King Tide and Monkey Luke solid
+
+**Prompt to playable** took about four minutes for the material change,
+seven minutes to the first MAX/native browser run and 25 minutes to
+check the revised sandbar view in Chromium.
+
+King, his crown and his staff stay opaque. On the sand the camera rises
+to see over his crown when Boneman goes behind him. It keeps facing
+north. Monkey Luke's fingers now draw at their actual depth. The project
+guardrails direct future work on blocked views to framing, posing and
+placement.
+
+In a fixed 1280 × 720 shot, moving Boneman behind King's body, crown
+or staff left every pixel of the model unchanged. The rig check also
+traces the sightline to Boneman's head in landscape and portrait.
+Both fights passed their input-only runs. A normal final landing still
+left King at one health, and the controller hint stayed up until the
+body slam.

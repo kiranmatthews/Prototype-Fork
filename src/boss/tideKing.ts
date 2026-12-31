@@ -18,8 +18,6 @@ const SPLASH = .3, DRIES = 14, WHITE = .32, FADES = 8;
 const HOT = { warms: .55, all: .88, low: [1, .17, .006], high: [1, .3, .03] } as const;
 /** What of him is open lights up in the colour of a chance: how far round it (m), and how brightly. */
 const OPENS = { r: 2.1, light: .85 };
-/** The rider is never lost behind him: how high up on the rider the middle of what has to be seen is (m), how much of the king goes for it, and how fast it does (per second). */
-const THROUGH = { up: 1.15, all: 1, fast: 9 };
 
 /** THE KING as he is seen: his body, and everything that is his. He reads the fight and nothing reads him. */
 export class TideKing implements TidePart {
@@ -35,8 +33,6 @@ export class TideKing implements TidePart {
   private readonly open = new THREE.Vector4();
   /** How far up on him it has been, as he is measured on his feet (m). */
   private soaked = 0;
-  /** The rider, a step ago and now, and how much of the king there has to be seen through (w). */
-  private readonly before = new THREE.Vector4(0, 0, 0, 0); private readonly now = new THREE.Vector4(0, 0, 0, 0);
 
   constructor() {
     this.root.name = 'The king'; this.root.add(this.rig.set.object, this.staff.set.object, this.crown.root, this.heap.set.object); this.wets();
@@ -58,7 +54,6 @@ export class TideKing implements TidePart {
     const shows = k.open === 'no' ? 0 : OPENS.light * (k.openFor > 0 && k.openFor < .6 ? .55 + .45 * Math.sin(scene.time * 30) : .7 + .3 * Math.sin(scene.time * 9));
     this.open.w = first ? shows : this.open.w + THREE.MathUtils.clamp(shows - this.open.w, -dt * 9, dt * 9);
     flash.w = first ? 0 : scene.events.some(e => e.kind === 'hit') ? WHITE : Math.max(0, flash.w - FADES * WHITE * dt);
-    const { before, now } = this, { at, alive } = scene.rider, sees = alive ? THROUGH.all : 0; before.copy(now); now.set(at.x, at.y + THROUGH.up, at.z, first ? sees : now.w + THREE.MathUtils.clamp(sees - now.w, -dt * THROUGH.fast, dt * THROUGH.fast)); if (first) before.copy(now);
   }
 
   /** Orange from the one step to the other in which it can hurt; and by the end of his winding up it is nearly that already, so that nobody has to be hit to know. */
@@ -69,7 +64,6 @@ export class TideKing implements TidePart {
 
   present(alpha: number): void {
     if (!this.root.visible) return;
-    for (const { veil } of [this.slot, this.staff.slot, ...this.crown.slots]) veil.lerpVectors(this.before, this.now, alpha);
     this.rig.set.present(alpha); if (this.staff.shown) this.staff.set.present(alpha); this.crown.present(alpha); if (this.heap.shown) this.heap.set.present(alpha);
   }
 
