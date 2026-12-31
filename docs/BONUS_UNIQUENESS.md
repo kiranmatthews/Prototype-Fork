@@ -1,11 +1,39 @@
-# Bonus room design review · December 2026 batch
+# Bonus room design review · 25-room batch
 
-These are review requests for the 25 parallel redesigns. The first pass uses
-playtest reports from work in progress. The published comparison is still
-open. Each row names one room to revisit so two designers needn't change
-opposite sides of the same puzzle. The normal per-room release process
-continues. All the listed copies are Grey Box bonuses except Sky Bridge
-and The Skystream.
+## Second pass · one follow-up for Uga Ambush
+
+Comparing the two published routes exposed a new match. In
+[Quayside Cargo](../src/levels/uga-ambush-greybox-bonus.json) at `44beb712e`
+and [The Hidden Spillway](../src/levels/waterfall-climb-greybox-bonus.json)
+at `c0dc2d6de`, the all-crate route rides a ferry east and back, launches
+from the west bank and crosses east a third time above the same water.
+Both switch orders work and an extra ferry trip recovers a miss. The
+different lids and cargo do give the two rooms different local actions.
+
+**Uga Ambush only.** Can the wharf keep the paired loads, high grind and
+low exit while changing the trip itself? One option is to pack a spring
+on the east bank, ride the timber ferry out once, slam the cargo there
+and grind back west to a payout over the starting wharf. Drop back to
+the ferry for the exit. An alternative that changes the required sequence
+and removes the shared west-bank relaunch works too. Test a rail-first
+attempt and recovery after a missed load. Keep the normal level untouched.
+Limewire keeps its moving leaf, hanging switch and balcony crossing.
+
+## First pass · recheck
+
+- **Sunset Safari and Deadwater Park** now have separate solutions.
+  `54285e368` reverses direction between wheels with no TNT.
+  `0adab45bc` keeps a spare floating charge and needs two bounces.
+- **Carlisle Coast and Nightmare Grove** demand opposite inputs.
+  Carlisle (`b1e81f5e2`) stays on through the green switch. Grove
+  (`936bd02e2`) has to jump off before Nitro and land on silver.
+  Riding straight through kills the Grove run at 21.
+- **Uga** removed the TNT relay. **The Skystream** is testing an
+  airborne descent. The complete batch comparison is still open.
+
+The questions below record the first pass, before those revisions.
+The usual per-room release process continues. All listed copies are
+Grey Box bonuses except Sky Bridge and The Skystream.
 
 ## Where the same solution may work twice
 
