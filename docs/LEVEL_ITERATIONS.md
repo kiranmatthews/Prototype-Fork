@@ -24643,3 +24643,25 @@ route alone finished with 22/45 and no gem.
 The level validator and crate audit passed. From MENU at MAX/native
 (1600 × 900), the full route earned the gem with 45/45 in 48.9 seconds
 of play, no deaths and no console errors.
+
+## 2027-01-01 — Cinder Vault (Grey Box) · Furnace crossing and collision check
+
+The first fix was playable about six minutes after the follow-up.
+Missing the second jump let the board pass through the lit pad. A second
+brass piston now catches the rider at its rim. Both numbered pistons,
+the belts and the fixed decks match the one-metre contact depth. Insetting
+the mill ramps removed two overlapping faces without moving the ride line.
+
+The [bonus](../src/levels/cinder-sanctum-greybox-bonus.json) passed the
+level check. Across 12 poses the scan found no competing faces between
+level pieces. Small overlaps inside the shared conveyor trim projected
+to about a tenth of a pixel at MAX. No flicker showed in the captures.
+
+Floor probes covered 9,030 points and both pistons through all 228 ticks.
+All 24 drops, 126 side approaches, 30 underside checks and 28 landings on
+steel crates and switches passed. Skipping the feed or leaving the middle
+row early paid 18/27. The lower route paid 6/27. A missed crossing reset
+all four switches and 20 outlines. The retry earned the gem.
+
+In Chromium at MAX (1280 × 720), the full route earned 27/27 and the gem
+in 15.92 seconds on the board with no deaths, bails or console errors.
