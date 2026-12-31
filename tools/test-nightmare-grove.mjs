@@ -160,9 +160,14 @@ await withGrove(async g => {
     // Wherever on it he comes down, he has lit it; beside it he may stand as long as he likes.
     for (const [dx, ds] of [[.8, 0], [-.8, .2], [.1, .8], [0, -.8], [.6, -.6]]) { start(x + dx, s + ds, floor + LOAD.top + .3); for (let i = 0; i < 10; i++) step(idle); assert.ok(p.pos.y > floor + .8 && buried.fuse(m.LOST_FIELD) !== null, `a foot on it at ${dx}, ${ds} lights it`); }
     start(x - 1.9, s); for (let i = 0; i < 40; i++) step(idle); assert.equal(buried.fuse(m.LOST_FIELD), null);
-    // The earth is too soft for wheels from the first step to the last bank, on top of the boxes as well; then the hill is his.
-    for (const [x, s, ups] of [...[2, 57.8, ...FIRST.slice(0, 8).map(f => f.top + 9)].map(s => [0, s, [0, 1.2, 2.4]]), ...[9, 13].flatMap(x => [-7, 0, 7].map(d => [x + (d ? 0 : 1), m.LOST.s + d, [0]])), [m.LOST.x, m.LOST.s, [LOAD.top]]]) for (const up of ups) { start(x, s, m.floorAt(s) + up); for (let i = 0; i < 40; i++) step({ moveX: 0, moveY: 1, jumpHeld: i < 30 }); assert.ok(!p.freeSkate, `no board at ${x.toFixed(0)}, ${s.toFixed(0)}, ${up.toFixed(1)} m up`); }
-    start(0, m.DESCENT + 6); for (let i = 0; i < 60; i++) step({ moveX: 0, moveY: 1, jumpHeld: i < 45 }); assert.ok(p.freeSkate, 'the way down is ridden');
+    // The same hold works on the way in, on top of the lost load and on the descent.
+    for (const [label, side, at, height] of [
+      ['start', 0, 0], ['first clue', 0, FIRST[0].hall], ['lost load', x, s, floor + LOAD.top], ['descent', 0, m.DESCENT + 6],
+    ]) {
+      start(side, at, height);
+      for (let i = 0; i < 90 && !p.freeSkate && !dead(); i++) step({ moveX: 0, moveY: 1, jumpHeld: true });
+      assert.ok(p.freeSkate, `can mount at the ${label}`);
+    }
     // Along the middle of the dig nothing bites who keeps going, though it clicks once; and one plain jump does not carry him over it.
     for (let s = 45; s < 48.4; s += .3) { start(0, 44); let up = 0; for (let i = 0; i < 160 && -p.pos.z < 55 && !dead(); i++) { if (-p.pos.z >= s) up++; step({ ...toward(0, 60), jumpHeld: up > 0 && up < 4 }); } assert.ok(buried.list.some(c => c.field === m.PINCH_FIELD && c.stepped) && !dead(), `a hop at ${s.toFixed(1)} is heard`); }
     start(0, 0); assert.ok(along(2, 60)); assert.ok(buried.list.some(c => c.field === m.PINCH_FIELD && c.stepped), 'everybody hears the click once'); for (let i = 0; i < 90; i++) step(idle); assert.ok(!dead());

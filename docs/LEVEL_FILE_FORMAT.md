@@ -521,7 +521,7 @@ takes hold and goes as one, after the `fuse`, or as soon as he is `stride` metre
 | `land` | Seconds left to whoever comes down on it from a jump, 0–8 (as for a step) |
 | `ripple` | Seconds a charge takes to answer a blast that reaches it, 0–2 (0.1): the pace of a chain |
 | `blast`, `shove` | Radius of one blast, 0.5–7 (1.7), and how far beyond it a body is thrown over unhurt, 0–4 (1.6). TNT under a plate kills whoever is on the plate and nobody beside it; there `blast` is only what it takes along |
-| `soft` | `true`: nobody gets on his board in the field, or on top of what stands in it, and whoever comes on to it riding has it under his arm and runs on. With an empty list of `charges` a field is soft ground and nothing else: lay some 16 m of it before one that is meant for feet, for he may jump as he gets off |
+| `soft` | Legacy `true` values round-trip with saved charge fields. This flag has no effect on mounting or riding. |
 | `lamps` | Up to 8 lamps over the field, `[x, y, z]` with `y` the ground under them. Each burns until he has come past it, and burns again on the next try (see `veil`) |
 
 A charge is `{p, …}`, `p` the point of the ground over it:

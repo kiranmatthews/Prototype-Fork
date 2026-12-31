@@ -23,7 +23,7 @@ try {
     const native = p.commitRenderStep.bind(p);
     p.commitRenderStep = (...args) => {
       native(...args); const w = window.stairWatch, path = l.treehouseStairPath, at = path.locate(p.pos);
-      w.frames++; w.mounted ||= path.blocksBoard(p.pos) && p.freeSkate; w.bailed ||= p.isBailing;
+      w.frames++; w.mounted ||= p.freeSkate; w.bailed ||= p.isBailing;
       if (at) w.maxOffset = Math.max(w.maxOffset, at.distance);
     };
   });
@@ -66,22 +66,28 @@ try {
     assert.ok(Math.hypot(...still.position.map((v, i) => v - stopped.position[i])) < .001, 'release comes to rest');
     for (const s of [0, 4.4, 11.5, 17.5]) {
       await place(s); await page.waitForTimeout(150);
-      await page.keyboard.down('Space'); await page.keyboard.down('ArrowDown'); await page.waitForTimeout(850);
+      await page.keyboard.down('Space'); await page.waitForFunction(() => window.__game.player.charging);
       const charge = await sample(`charge ${s}`); rows.push(charge); assert.equal(charge.board, false);
       await page.keyboard.up('Space');
       await page.waitForFunction(() => !window.__game.player.grounded, null, { timeout: 5000 });
-      await page.keyboard.up('ArrowDown');
       await page.waitForFunction(() => window.__game.player.grounded, null, { timeout: 5000 });
       rows.push(await sample(`landed jump ${s}`));
     }
     await place(7.8); await page.waitForTimeout(300);
     if (full) await page.screenshot({ path: `${out}/full-stairs.png` });
     for (const row of rows) {
-      assert.equal(row.watch.mounted, false, `${row.label}: mounted inside restricted area`);
+      assert.equal(row.watch.mounted, false, `${row.label}: mounted without a held push`);
       assert.equal(row.watch.bailed, false, `${row.label}: bailed`);
       assert.equal(row.deaths, 0, `${row.label}: died`);
       assert.ok(row.watch.maxOffset < .8, `${row.label}: strayed toward a stair edge`);
       assert.match(row.stamp, /Codex\/sol fork/);
+    }
+    for (const s of [0, length / 2]) {
+      await place(s); await page.waitForFunction(() => window.__game.player.grounded);
+      await page.keyboard.down('ArrowDown'); await page.keyboard.down('Space');
+      await page.waitForFunction(() => window.__game.player.freeSkate);
+      rows.push(await sample(`mounted ${s}`));
+      await page.keyboard.up('Space'); await page.keyboard.up('ArrowDown');
     }
   }
   if (process.argv.includes('--lifecycle') || lifecycleOnly) {

@@ -8,8 +8,9 @@ import { FLASH_AIR } from '../nightmareGrove/sky';
 import { campPaths } from './nightmare-grove/camps';
 import { dress } from './nightmare-grove/dress';
 import { dressSecond } from './nightmare-grove/dress2';
-import { BANK, BELT_TNT, bendAt, CHECK_BEFORE, CORD_CRATES, CORD_LINK, DESCENT, DOORS, FIELDS, FOOT, HANGS, LAST, MOUTH, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, turnAt, type GroveField } from './nightmare-grove/fields';
+import { BANK, BELT_TNT, bendAt, CHECK_BEFORE, CORD_CRATES, CORD_LINK, DESCENT, DOORS, FIELDS, FOOT, HANGS, LAST, MOUTH, PATHS, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, turnAt, type GroveField } from './nightmare-grove/fields';
 import { after, edgeAt, floorAt, halfAt, LAND_END, landAt, layLand, LOST, noise, placeAt } from './nightmare-grove/land';
+import { buildCrossings } from './nightmare-grove/paths';
 import { secondHalf } from './nightmare-grove/second';
 import { storm } from './nightmare-grove/storm';
 
@@ -72,6 +73,8 @@ for (const f of FIELDS) {
   // (where the way itself winds the lens goes with him: along the line, and where he runs over all of it)
   shot(f.hall - 4, to, over ? STEEP : f.glyph === 'line' ? [10, 6.6, 18] : OVER, `${f.name} · from under the leaves`, f.glyph !== 'line' && f.glyph !== 'run');
 }
+// Follow the rider across the broken bridges, then yield to the fixed clue view.
+for (const p of PATHS) shot(p.start, p.end - 18, [10.5, 7.6, 23], p.name);
 // From the bridge he sees where he is going: down the embankment, and to the mountain.
 shot(DESCENT - 14, FOOT - 9, [12, 7.4, 12], 'The way down · over the river');
 // Fast: low, and far enough ahead for the next wall and what hangs over it. It goes with him through the bends.
@@ -299,7 +302,7 @@ boxes(4.3, after(5, 6), [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [.5, 2, 0]]
   add({ t: 'mesh', p: [LOST.x, floor, z], yaw: -24, vertices: corners, indices: [4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7], tex: 'solid', invisible: true, solidSides: true, edgeGrinding: false, grp: G.lost, nm: 'The lost load · wood', cue: { by: 'blast', to: { move: [0, -8, 0] }, seconds: .08, gone: true } });
   add({ t: 'crystal', p: [LOST.x, top, z], grp: G.lost, nm: 'Over the lost load' });
   side(LOST_FIELD, [LOST.s - 9, LOST.s + 9], floor, [{ p: [LOST.x, top, z], plate: [r2(LOAD.half * 2 + 1.4), r2(LOAD.half * 2 + 1.4)], drawn: false, patch: 1 }, ...[[0, .4, 0], [-1.6, .3, .8], [1.5, .3, -.9]].map(([x, y, dz]) => ({ p: [r3(LOST.x + x), r3(floor + y), r3(z + dz)] as [number, number, number], deep: true as const, patch: 1 }))],
-    { p: [LOST.x, floor, z], s: [26, 42], soft: true, fuse: 6, ripple: .12, blast: 4.4, shove: 2.6 });
+    { p: [LOST.x, floor, z], s: [26, 42], fuse: 6, ripple: .12, blast: 4.4, shove: 2.6 });
 }
 
 // ---------------------------------------------------------------------------------------------------- camp 6 to the end
@@ -321,6 +324,7 @@ add({ t: 'clock', p: [3.1, 1.4, -6], grp: G.dig, nm: 'Time trial' });
 
 const scenery = { add, set, stop, fire, roll, components: C, groups: G };
 dress(scenery); dressSecond(scenery);
+buildCrossings({ add, set, fruit, shine });
 set('grovesky', 0, SUMMIT, { y: SUMMIT_FLOOR + 14, pts: [[SUMMIT - 15, FOOT + 4], [FIELDS[18].from + 14, MOUTH]], nm: 'Night over the mountains' });
 
 // The checkpoints in the order he comes to them, however they were set down: it is the order they are skipped through in.
@@ -370,5 +374,6 @@ export const JUNGLE_MINEFIELD_LEVEL: CustomLevelData = {
   components: C,
   groups: [{ id: G.earth, nm: 'The ground', editorOnly: true }, { id: G.wall, nm: 'Bounds', editorOnly: true }, { id: G.camera, nm: 'Camera', editorOnly: true }, { id: G.wood, nm: 'Jungle, road and houses', editorOnly: true },
     { id: G.camp, nm: 'Camps', editorOnly: true }, { id: G.box, nm: 'Boxes', editorOnly: true }, { id: G.dig, nm: 'The dig', editorOnly: true }, { id: G.lost, nm: 'The lost load', editorOnly: true }, { id: G.end, nm: 'The way out', editorOnly: true }, { id: G.light, nm: 'Light without a lamp', editorOnly: true }, { id: G.storm, nm: 'The storm', editorOnly: true },
+    ...PATHS.map(p => ({ id: 200 + p.after, nm: p.name, editorOnly: true })),
     ...FIELDS.map(f => ({ id: 100 + f.id, nm: `${f.id}. ${f.name}`, editorOnly: true }))],
 };

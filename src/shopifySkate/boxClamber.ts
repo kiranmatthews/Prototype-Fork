@@ -168,6 +168,9 @@ export class BoxClambers {
     // Grounded deliberate jump start stays the player's jump.
     if (grounded && (input.jumpPressed || input.jumpHeld || p.jumpBufferT > 0)) return;
     if (!this.stick(input, frame, this.dir)) return;
+    // The stair guide interprets a reversed stick along the flight. A probe
+    // along the raw stick here would pull a walker sideways onto the balcony.
+    if (grounded && level.treehouseStairPath?.locate(p.pos)) return;
 
     // Probe ankle, waist, and chest heights and pick the closest climbable face, so
     // recessed bases under benches, overhanging backrests, or angled barriers detect

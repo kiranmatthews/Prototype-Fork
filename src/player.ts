@@ -3631,10 +3631,9 @@ export class Player {
 
   private rawInput!: Input; // pre-remap stick (see step): slam/grab-spin/balance
   private readonly treehouseStairInput = new TreehouseStairInput();
-  private treehouseBoardBlocked = false;
+  // Location never takes the board away. Only equipment state or historical playback can gate a mount.
   private get boardMountBlocked(): boolean {
-    return this.kiteReleased && this.runLevel?.boss?.kite?.rides !== true || this.treehouseBoardBlocked || this.runLevel?.lostBoard?.waiting === true ||
-      ((!this.freeSkate || this.grounded) && this.runLevel?.minefields?.soft(this.pos) === true) || // (and whoever rolls on to it is off it at once)
+    return this.kiteReleased && this.runLevel?.boss?.kite?.rides !== true || this.runLevel?.lostBoard?.waiting === true ||
       (legacyFeetOnlyReplay() && !this.freeSkate && this.groundHit?.mesh?.userData.feetOnly === true);
   }
   // Travel axes, latched across zone boundaries: the course usually runs
@@ -7421,7 +7420,6 @@ export class Player {
     // (a park, a competition and the beach start him on the board, stood on it with a foot down)
     this.standOnArrival = level.mountedStart;
     this.treehouseStairInput.reset();
-    this.treehouseBoardBlocked = false;
     this.airMomentum = false;
     this.slingBridge = null;
     this.slingAir = false;
@@ -8958,7 +8956,6 @@ export class Player {
     // Keep buttons and analog magnitude intact; the ordinary motor still owns
     // acceleration, stopping, jump charge, gravity and collisions.
     const stairPath = level.treehouseStairPath;
-    this.treehouseBoardBlocked = stairPath?.blocksBoard(this.pos) ?? false;
     const guide = this.treehouseStairInput.sample(
       !this.freeSkate && !this.isBailing && !this.wallriding && this.slideTimer <= 0 &&
         !this.slideJumpAir && (this.state === 'ride' || this.state === 'air') ? stairPath : null,
@@ -12793,12 +12790,6 @@ export class Player {
       this.walkVelocity.copy(this.axisF).multiplyScalar(this.speed);
       this.walkTurnaround = false;
       this.walkIntent.set(0, 0, 0);
-      // Soft earth has taken the deck from under him. He runs it out from the pace he had; and a charge that he began while he stood on
-      // the deck, long ago, does not root him to the spot here.
-      if (this.grounded && !this.isBailing && this.speed > 2 && level.minefields?.soft(this.pos)) {
-        this.chargePlanted = false; this.walkRamp = 1; this.boardRunCarry = true; this.boardRunCarryT = .4;
-        sfx.play('dismount', .35); this.sound.hit(this.supportSound(), .29);
-      }
     }
     this.freeSkate = free;
     if (this.freeSkate && sidePipe && !this.isBailing) {
@@ -20606,8 +20597,7 @@ export class Player {
   }
 
   private tryGrind(pressed: boolean, level: Level, landing?: { rail: Rail; sample: RailSample }): boolean {
-    // A grind catch also mounts the board. Retain the authored grindable
-    // edges, but do not let this alternate entry bypass the opening walk zone.
+    // A grind catch also mounts the board, so it needs the same equipment.
     if (this.boardMountBlocked) return false;
     if (this.downhill?.over) return false; // (behind the line of a hill road there is only coming to a stand)
     const buffered = this.naturalGrindRail !== null && this.naturalGrindGrace > 0;

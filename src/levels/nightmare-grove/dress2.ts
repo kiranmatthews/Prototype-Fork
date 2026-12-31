@@ -5,7 +5,7 @@ import { SHEETS } from '../../nightmareGrove/prints';
 import type { Dressing } from './dress';
 import { bendAt, FIELDS, FOOT, LAST, LEAP, MOUTH, turnAt } from './fields';
 import { TRY } from './second';
-import { after, campAt, DROWNED, edgeAt, floorAt, halfAt, landAt, noise, PLACE, placeAt, smooth } from './land';
+import { after, campAt, DROWNED, edgeAt, floorAt, halfAt, landAt, noise, PLACE, placeAt, skipCrossing, smooth } from './land';
 
 // WHAT STANDS BEFORE THE MOUNTAIN. Beyond the river the old road goes on to a quarry. Everybody has left that too, and as long ago: the yard
 // of the works with its crane, the pit that has filled with water, the loading floor, a pond, a wood that has burnt, a wood that stands in
@@ -216,25 +216,25 @@ export function dressSecond({ add, set, stop, fire, roll, components, groups: G 
     if (!open(x, s) && thick > -.02 && free(x, s, .9, 1.9 * tall)) set('groverush', x, s, { vr: thick > .3 ? 1 : pick(2) * 2, w: r2(roll(.85, 1.15) * tall), y: on(x, s, -.03), yaw: any() }); else if (roll() < .4 && ground(x, s) < floorAt(s) - .04) set('grovelily', x, s, { vr: roll() < .72 ? 0 : 1, w: r2(roll(.9, 1.5)), y: on(x, s, .02), yaw: any() });
   };
   /** 1 in the yard, next to nothing before the mountain. */
-  const lush = (s: number): number => 1 - .92 * smooth((s - FOOT) / 720), dry = (s: number): boolean => { const place = placeAt(s); return place !== 'mire' && place !== 'pond' && place !== 'wood'; };
+  const lush = (s: number): number => 1 - .92 * smooth((s - FOOT) / (PLACE.cut[0] - FOOT)), dry = (s: number): boolean => { const place = placeAt(s); return place !== 'mire' && place !== 'pond' && place !== 'wood'; };
   for (const side of [-1, 1]) {
     // The edge of the jungle, far enough back to be only that: a black line with leaves in it. After the pond there is none. (`kept`: nor is there
     // any before the crane, the shed and the pipe.)
     const kept = (s: number): boolean => side < 0 ? s > S(12) && s < S(76) || s > POND.s - 34 && s < POND.s + 4 : s > PLACE.store[0] - 2 && s < after(12, 34);
-    for (let s = FOOT + 2; s < PLACE.burnt[0] - 4; s += roll(7, 10)) { const place = placeAt(s), x = side * (edgeAt(side, s) + (place === 'works' ? roll(12, 15) : place === 'store' ? roll(13, 16) : roll(17, 20))); if (!kept(s) && room(x, s, 4)) set('grovewall', x, s, { vr: pick(3), w: r2(roll(.85, 1.15)), y: on(x, s, -.7), yaw: toHim(side, Math.round(roll(-22, 14))) }); }
+    for (let s = FOOT + 2; s < PLACE.burnt[0] - 4; s = skipCrossing(s + roll(7, 10))) { const place = placeAt(s), x = side * (edgeAt(side, s) + (place === 'works' ? roll(12, 15) : place === 'store' ? roll(13, 16) : roll(17, 20))); if (!kept(s) && room(x, s, 4)) set('grovewall', x, s, { vr: pick(3), w: r2(roll(.85, 1.15)), y: on(x, s, -.7), yaw: toHim(side, Math.round(roll(-22, 14))) }); }
     // Trees with leaves on them, as far as the loading floor; from there on they are dead.
-    for (let s = FOOT + 4, i = 0; s < PLACE.pond[0]; s += roll(8, 13), i++) { if (!dry(s) || kept(s)) continue; const out = s < S(62) ? roll(11, 13) : roll(8, 12); if (i % 3 === 2) plant('grovebamboo', 4, side, s, out, 2.4, 9, { yaw: Math.round(180 + roll(-30, 30)) }); else plant('groverubber', 2, side, s, out, 1.6, 12); }
-    for (let s = PLACE.burnt[0] - 3; s < PLACE.burnt[1] - 8; s += roll(3.4, 5.4)) { const vr = roll() < .62 ? 2 : pick(2); plant('grovedead', 1, side, s, roll(4.2, 15), 1.7, 9, { vr, w: r2(roll(.75, 1.2)) }, .1); }
+    for (let s = FOOT + 4, i = 0; s < PLACE.pond[0]; s = skipCrossing(s + roll(8, 13)), i++) { if (!dry(s) || kept(s)) continue; const out = s < S(62) ? roll(11, 13) : roll(8, 12); if (i % 3 === 2) plant('grovebamboo', 4, side, s, out, 2.4, 9, { yaw: Math.round(180 + roll(-30, 30)) }); else plant('groverubber', 2, side, s, out, 1.6, 12); }
+    for (let s = PLACE.burnt[0] - 3; s < PLACE.burnt[1] - 8; s = skipCrossing(s + roll(3.4, 5.4))) { const vr = roll() < .62 ? 2 : pick(2); plant('grovedead', 1, side, s, roll(4.2, 15), 1.7, 9, { vr, w: r2(roll(.75, 1.2)) }, .1); }
     // THE WOOD IN THE WATER: great trees on both sides of the long line, none nearer to its middle than ten metres, for the lens goes there; and so
     // tall that nobody sees the top of one.
-    for (let s = PLACE.wood[0] + 3; s < FIELDS[15].to - 2; s += roll(6, 8.2)) for (const [back, wide] of [[0, 3.4], [5.6, 8]]) { const w = r2(back ? roll(1.4, 1.7) : roll(1.15, 1.45)), x = side * (Math.max(9.3 + 2.4 * w, edgeAt(side, s) + 1.6) + back + roll(0, wide)); if (free(x, s, 1.6, 13) && room(x, s, 1.7)) { set('grovetall', x, s, { vr: pick(3), w, yaw: any(), y: r2(Math.min(floorAt(s) - .1, ground(x, s)) - .3) }); hold(x, s, 1.8); } }
-    for (const [[a, b], rows, tall] of [[PLACE.mire, 4, 1.35], [PLACE.pond, 5, 1.55], [PLACE.wood, 1, 1.1]] as const) for (let s = a + 4; s < b - 2; s += 2.6) for (let row = 0; row < rows; row++) marsh(side * (halfAt(s) + 2.9 + row * 2.4 + roll(-1.1, 1.1)), s + roll(-1.2, 1.2), tall);
+    for (let s = PLACE.wood[0] + 3; s < FIELDS[15].to - 2; s = skipCrossing(s + roll(6, 8.2))) for (const [back, wide] of [[0, 3.4], [5.6, 8]]) { const w = r2(back ? roll(1.4, 1.7) : roll(1.15, 1.45)), x = side * (Math.max(9.3 + 2.4 * w, edgeAt(side, s) + 1.6) + back + roll(0, wide)); if (free(x, s, 1.6, 13) && room(x, s, 1.7)) { set('grovetall', x, s, { vr: pick(3), w, yaw: any(), y: r2(Math.min(floorAt(s) - .1, ground(x, s)) - .3) }); hold(x, s, 1.8); } }
+    for (const [[a, b], rows, tall] of [[PLACE.mire, 2, 1.35], [PLACE.pond, 3, 1.55], [PLACE.wood, 1, 1.1]] as const) for (let s = a + 4; s < b - 2; s = skipCrossing(s + 2.6)) for (let row = 0; row < rows; row++) marsh(side * (halfAt(s) + 2.9 + row * 4 + roll(-1.1, 1.1)), s + roll(-1.2, 1.2), tall);
     // Ferns, coarse grass, elephant ears: on what has burnt only the grass has come again, and in the rock there is hardly anything else.
-    for (let s = FOOT + 1; s < MOUTH - 6; s += roll(1.3, 2.6)) {
+    for (let s = FOOT + 1; s < MOUTH - 6; s = skipCrossing(s + roll(2.2, 3.6))) {
       if (!dry(s) || roll() > lush(s)) continue; const kind = roll();
       if (kind < .4 || placeAt(s) === 'burnt' || s > PLACE.cut[0] && kind < .85) plant('grovereed', 4, side, s, roll(.8, 8), .5, 2.4, { w: r2(roll(.7, 1.1)) }); else if (kind < .68 || s > PLACE.cut[0]) plant('grovefern', 4, side, s, roll(.6, 5), .5, 1); else if (kind < .84) plant('grovetaro', 4, side, s, roll(.8, 4), .6, 1.7); else if (s < PLACE.store[1]) plant('grovebanana', 4, side, s, roll(3, 7), 1.2, 4.4);
     }
     // And flat on the floor of the camps, beside where he runs: dead leaves, a creeper, a low plant.
-    for (let s = FOOT + 3; s < MOUTH - 10; s += roll(3, 6)) { const half = halfAt(s), x = side * roll(Math.min(4.8, half - .8), half - .1), kind = roll(), green = s < PLACE.burnt[0]; if (campAt(s) < .95 || roll() < .5 - .5 * lush(s) || !room(x, s, .8)) continue; if (kind < .3 && green) set('groveshoot', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) - .02) }); else if (kind < .75) set('grovelitter', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) + .01) }); else if (green) set('grovecreeper', x, s, { vr: pick(3), yaw: any(), w: .8, y: r2(floorAt(s) - .02) }); }
+    for (let s = FOOT + 3; s < MOUTH - 10; s = skipCrossing(s + roll(3, 6))) { const half = halfAt(s), x = side * roll(Math.min(4.8, half - .8), half - .1), kind = roll(), green = s < PLACE.burnt[0]; if (campAt(s) < .95 || roll() < .5 - .5 * lush(s) || !room(x, s, .8)) continue; if (kind < .3 && green) set('groveshoot', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) - .02) }); else if (kind < .75) set('grovelitter', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) + .01) }); else if (green) set('grovecreeper', x, s, { vr: pick(3), yaw: any(), w: .8, y: r2(floorAt(s) - .02) }); }
   }
 }

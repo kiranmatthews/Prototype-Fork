@@ -1,6 +1,6 @@
 import type { CustomComponent } from '../../level';
 import { GROVE_EARTH, UNDERFOOT } from '../../nightmareGrove/ground';
-import { BANK, BANK_RISE, bendAt, DESCENT, DOORS, FALLS, FIELDS, FOOT, HANGS, LANE, LAST, LEAP, LINE, MOUTH, STRIP, SUMMIT, SUMMIT_FLOOR } from './fields';
+import { BANK, BANK_RISE, bendAt, DESCENT, DOORS, FALLS, FIELDS, FOOT, HANGS, LANE, LAST, LEAP, LINE, MOUTH, PATHS, STRIP, SUMMIT, SUMMIT_FLOOR } from './fields';
 
 // THE LIE OF THE LAND. An old road to a town that everybody has left: through the last houses, the jungle that has closed over it,
 // a plantation, the yard of a big house, flooded fields, along a dyke, up a street and the ramp of the bridge, over the river, and down
@@ -20,6 +20,11 @@ const remembered = <T>(work: (s: number) => T): (s: number) => T => { const know
 export const LAND_END = MOUTH + 40, LAND_START = -34;
 /** A place in the camp behind field `id`: metres from the top of its bank. */
 export const after = (id: number, d: number): number => r2(FIELDS[id - 1].top + d);
+/** The washouts have their own planting. Continue a scatter run on the far bank. */
+export function skipCrossing(s: number): number {
+  const path = PATHS.find(p => s >= p.start && s < p.end);
+  return path ? s + path.length : s;
+}
 
 /** Where one kind of country goes over into the next. */
 const past = (id: number, d: number): number => r2(FIELDS[id - 1].top + d), short = (id: number, d: number): number => r2(FIELDS[id - 1].hall - d);
@@ -154,7 +159,7 @@ function groundAt(x: number, s: number): [number, number] {
     // Before the mountain less and less grows. The yards are trodden mud and broken stone, what has burnt is black, what was blasted out of the
     // rock is bare, and behind the first columns there is only rock.
     if (s > FOOT + 4) {
-      const wild = smooth((s - FOOT) / 640), yard = place === 'works' || place === 'store' && x > 0 || place === 'magazine';
+      const wild = smooth((s - FOOT) / (PLACE.magazine[0] - FOOT)), yard = place === 'works' || place === 'store' && x > 0 || place === 'magazine';
       if (yard) return [much(-.34 + .8 * m + .25 * n + .03 * (out - 6) - .3 * wild), UNDERFOOT.street + .74 + .34 * n];
       if (place === 'burnt') return [much(-.62 + .4 * m), UNDERFOOT.street + .5 + .42 * n];
       if (place === 'cut' || place === 'brink' || place === 'inside') return [much(-.64 + .3 * n + .3 * m), UNDERFOOT.street + (out > 6 || place === 'inside' ? .1 : .64) + .3 * n];
@@ -181,7 +186,9 @@ function groundAt(x: number, s: number): [number, number] {
  * where the road is: what `add` is given here is not moved again.) */
 export function layLand(add: (c: CustomComponent) => unknown, group: { earth: number; wall: number }): void {
   // Rows are a metre and a bit apart, and double where the colour or the slope of the ground turns on a line.
-  const rows: number[] = []; for (let s = LAND_START; s <= LAND_END; s += 1.25) rows.push(s);
+  const holes = PATHS.flatMap(p => p.spans.map(({ from, to }) => [r2(p.start + from), r2(p.start + to)]));
+  const lips = holes.flat(), rows = [...lips];
+  for (let s = LAND_START; s <= LAND_END; s += 1.25) if (!lips.some(edge => Math.abs(edge - s) < .05)) rows.push(s);
   for (const f of FIELDS) for (const edge of f.open ? [f.to] : [f.from, f.to, f.to + STRIP, f.top, f.hall]) rows.push(edge - .02, edge + .02);
   { const lip = FIELDS[FIELDS.length - 1].from + LEAP.flat + LEAP.slab; rows.push(lip - .02, lip + .02, MOUTH + .4, MOUTH + 2.4); }
   rows.sort((p, q) => p - q);
@@ -192,17 +199,44 @@ export function layLand(add: (c: CustomComponent) => unknown, group: { earth: nu
   const columns = across(0).length, most = Math.floor(4096 / (2 * (columns - 1))) + 1;
   for (let from = 0; from < s.length - 1; from += most - 1) {
     const part = s.slice(from, from + most), vertices: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [], origin = part[0];
-    part.forEach((at, i) => across(at).forEach((x, j) => {
-      // (where the road is turned, what rises to its side rises along the course as well)
-      const y = landAt(x, at), e = .3, dx = landAt(x + e, at) - landAt(x - e, at), ds = landAt(x, at + e) - landAt(x, at - e) - dx * (bendAt(at + e) - bendAt(at - e)) / (2 * e), l = Math.hypot(dx, 2 * e, ds);
-      vertices.push(r2(x + bendAt(at)), r2(y), r2(origin - at)); normals.push(r2(-dx / l), r2(2 * e / l), r2(ds / l));
-      uvs.push(...groundAt(x, at).map(r2));
-      if (i && j) { const k = i * columns + j; indices.push(k - columns - 1, k - columns, k - 1, k - columns, k, k - 1); }
-    }));
+    part.forEach((at, i) => {
+      // Keep complete rows for the lamplight map, but remove both the visible
+      // and the rideable triangles out to the far side of the containment wall.
+      const middle = i ? (at + part[i - 1]) / 2 : at;
+      const cut = i && holes.some(([a, b]) => middle > a && middle < b) ? halfAt(at) + .32 : 0;
+      const row = across(at);
+      row.forEach((x, j) => {
+        // (where the road is turned, what rises to its side rises along the course as well)
+        const y = landAt(x, at), e = .3, dx = landAt(x + e, at) - landAt(x - e, at), ds = landAt(x, at + e) - landAt(x, at - e) - dx * (bendAt(at + e) - bendAt(at - e)) / (2 * e), l = Math.hypot(dx, 2 * e, ds);
+        vertices.push(r2(x + bendAt(at)), r2(y), r2(origin - at)); normals.push(r2(-dx / l), r2(2 * e / l), r2(ds / l));
+        uvs.push(...groundAt(x, at).map(r2));
+        if (i && j && Math.abs((row[j - 1] + x) / 2) >= cut) { const k = i * columns + j; indices.push(k - columns - 1, k - columns, k - 1, k - columns, k, k - 1); }
+      });
+    });
     add({ t: 'mesh', p: [0, 0, r3(-origin)], vertices, normals, uvs, indices, tex: GROVE_EARTH, edgeGrinding: false, castShadow: false, grp: group.earth, nm: 'Grove earth · soil' });
   }
   for (const side of [-1, 1]) {
-    const pts: [number, number][] = []; for (let at = LAND_START; at <= LAND_END; at += 2) pts.push([r2(bendAt(at) + side * (edgeAt(side, at) + .25)), r2(-at)]);
-    for (let i = 0; i < pts.length - 1; i += 60) { const run = pts.slice(i, i + 61); add({ t: 'coastwall', p: [0, -4, 0], pts: run, w: .5, rise: 60, grp: group.wall, nm: `Foot of the ${side < 0 ? 'left' : 'right'} bank` }); }
+    // Sample every bend as before. Along a straight reach, one invisible
+    // wall follows the same bank without a coastwall knot every two metres.
+    const nm = `Foot of the ${side < 0 ? 'left' : 'right'} bank`;
+    const pts: [number, number][] = [];
+    for (let at = LAND_START; at <= LAND_END; at += 2) pts.push([r2(bendAt(at) + side * (edgeAt(side, at) + .25)), r2(-at)]);
+    let from = 0;
+    const bend = (to: number): void => {
+      for (let i = from; i < to; i += 60) add({ t: 'coastwall', p: [0, -4, 0], pts: pts.slice(i, Math.min(to, i + 60) + 1),
+        w: .5, rise: 60, grp: group.wall, nm });
+    };
+    for (let i = 0; i < pts.length; i++) {
+      const [x, z] = pts[i];
+      let end = i;
+      while (pts[end + 1]?.[0] === x) end++;
+      if (end - i < 3) continue;
+      bend(i);
+      add({ t: 'wall', p: [x, -4, (z + pts[end][1]) / 2], s: [.5, 60, z - pts[end][1]],
+        invisible: true, containment: true, grp: group.wall, nm });
+      from = end;
+      i = end;
+    }
+    bend(pts.length - 1);
   }
 }

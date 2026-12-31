@@ -2,7 +2,7 @@
 
 A place that everybody has left. Nobody says where it is, or when: a road that the jungle has closed over, a town with nobody in it, a bridge, and behind that a quarry with its light railway at the foot of a volcano. Somebody has mined it from end to end. It is black, and a storm goes over it. What is seen is what a few fires and lamps show, and for a moment what lightning does. Clues hang on paper beside the road, and the paper tells the truth. Play `/?playtest&level=jungle-minefield`.
 
-The course is just under two kilometres long, with nineteen fields and 27 checkpoints, and takes about four minutes without a fault. The camera looks straight ahead all the way. The road does not: it winds up to 29 m to the left and 15 m to the right of where he started, most of it between the fields, so that each puzzle lies more or less straight before him. It was rebuilt three times in December 2026: [why](#why-it-was-rebuilt).
+The road runs 3,746 metres through nineteen fields and 38 checkpoints. Eleven stretches of broken road separate the puzzles. Each has two chasms with a patrol on the bank between them. The camera looks straight ahead all the way. The road does not: it winds up to 29 m to the left and 15 m to the right of where he started, most of it between the fields, so that each puzzle lies more or less straight before him. It was rebuilt three times in December 2026: [why](#why-it-was-rebuilt).
 
 ## Two rules of the picture
 
@@ -24,7 +24,7 @@ The yellow cross that shows where a jump will end is a soft pool of light in thi
 
 A slip on TNT is forgiven: at a full run he has more than half a second to notice and turn round. Ignoring the paper is not. Every straight line over a clue field has more wrong ground on it in one piece than two jumps go (10.4 m with the button held), down the seams between the covers and along the edge too. Two ways past the paper are left open on purpose in the first half: a slide, two held jumps and a spin go 15 m for whoever has them in his fingers; and whoever sets wrong ground off, steps back and waits can walk over the craters. That takes as long as reading, and nobody is ever stuck.
 
-The earth is too soft for wheels as far as the bridge, so the board does not help either. The hill after it is there to be ridden, and so are the camps behind that. Some 16 m before a field that is meant for feet the ground turns soft again: he has the board under his arm and runs on.
+The board is available from the first step to the gate, including the camps, the lost load and every puzzle. Hold Jump with a direction to mount. A rider can brake to read the paper and push off again. The same pressure plates and wired rails answer to feet and wheels.
 
 ## The covers
 
@@ -44,35 +44,46 @@ The earth is too soft for wheels as far as the bridge, so the board does not hel
 |---|---|---|
 | 0 | The dig: TNT and Nitro sink into the ground step by step. A limb falls on a heap and shows what is in it. Between two walls of sandbags everybody hears the click, and runs on over it: behind it is firm ground. | The road's last houses, roots down their fronts. An old car with one lamp still on. |
 | 66 | 1. Watch your step. Everything is in sight, and the paper shows just that. | The jungle closes over the road. |
-| 142 | 2. Row by row. Plank hatches; a plan. A notice on the way there says that from now on he turns back from what glows. | Banyan, bamboo, banana. |
-| 219 | 3. Light it and run. A belt of Nitro too deep to jump; one red box clears it. | An old plantation. |
-| 288 | 4. The right cover. A key: the tray, wherever it lies. | The plantation. |
-| 332 | Rest, and the bonus round. Nothing here is mined. | An old hall, its door open. |
-| 376 | 5. Trust the map. Five by eighteen slabs, all alike, and four things standing on them. | The yard of a villa. |
-| 460 | 6. The rafts. A dry way over mined water, and the easy one: a hop that falls short is forgiven. | Flooded land. |
-| 545 | **The lost load.** A pallet of ordinary TNT under a net, no higher than his chest. The crystal hangs over it. Standing on it lights it, and then there are six seconds to be somewhere else. | A pocket in the jungle, a torn sheet in the trees. |
-| 568 | 7. Do not stop. Every row clicks; what goes off is behind him for as long as he runs. | The dyke road. |
-| 678 | 8. Read each row. A list: which cover is right in each. | An empty street. |
-| 723 | 9. Which cord. Three red boxes, three cords in a tangle overhead. One runs to the Nitro, one to a pile of boxes, one was cut. On the paper as overhead one is thick, one banded, one double. | The ramp of the bridge. |
-| 758 | 10. Last dash. | The ramp. |
-| 801 | A camp with a sky: a range of mountains with a volcano, black before its own smoke. | The bridge. |
-| 827 | The way down, on the board. | The far embankment. |
-| 931 | Practise on the two pipes over bare ground. Jump towards the other pipe, release Grind and press it again in the air to catch the next pipe. | The quarry yard, its derrick and light railway. |
-| 993 | 11. The right rail. Ten pipes in five lanes over TNT, six of them wired. Walking a wired pipe sets it ticking just as grinding it does. Hop off before it goes up. The paper shows three hops from pipe to pipe. | Pipes for water, out of the pit. |
-| 1089 | 12. Stepping stones. Stumps in Nitro, a natural hop apart. The rotten ones break. | The flooded pit. |
-| 1179 | 13. The torn page. Hatches over TNT, and a third of the plan is burnt away: what is left of it is enough. | The magazine. |
-| 1269 | 14. Red is right. Pallets in Nitro; those with a red box on them bear him, the others are wired. Bounce from box to box, or step round them. | A pond, lilies on it. |
-| 1361 | 15. By lightning. A flash reveals the route across the stumps every 4.2 seconds. Between flashes the firefly still shows where he stands. | A burnt wood. |
-| 1450 | 16. The long line. Two winding pipes, eighty metres of green under them. Lightning fells a dead giant, and that is the last of his way. | A wood in the water. |
-| 1578 | 17. Put out the light. Lids, all alike; under the wrong ones it is green. Two big lamps drown that. As he passes under one it goes out. | The ground before the store. |
-| 1667 | 18. The doors. Ride through the door under the ring on each of three walls. Nitro stands two bundles high behind the others. The blast chasing him leaves three pairs of boxes to collect along the edges. | A gorge of basalt. |
-| 1827 | 19. The jump. A tilted slab and twenty-one metres of nothing, Nitro at the bottom of it. He has the speed. | The ravine. |
-| 1892 | Spin the green switch just inside the tunnel on the right to clear the Nitro crate left on the long line. The way to the gate stays open either way. | Round the foot of the mountain. |
-| 1996 | The gate. | Some steps inside the tunnel. |
+| 137 | **Broken footbridge.** Jump to a broad landing, get past a grunt and climb three staggered decks. | Above a cut through the jungle. |
+| 257 | 2. Row by row. Plank hatches; a plan. A notice on the way there says that from now on he turns back from what glows. | Banyan, bamboo, banana. |
+| 328 | **The cane bridge.** Grind the bamboo or jump across the broken walkway on the left. A turtle guards the far bank. | Where the plantation starts. |
+| 486 | 3. Light it and run. A belt of Nitro too deep to jump; one red box clears it. | An old plantation. |
+| 549 | **Plantation steps.** Climb to the right, cross back above the hole and jump through a second flight past two guards. | Among rows of rubber trees. |
+| 708 | 4. The right cover. A key: the tray, wherever it lies. | The plantation. |
+| 751 | Rest, and the bonus round. Nothing here is mined. | An old hall, its door open. |
+| 795 | 5. Trust the map. Five by eighteen slabs, all alike, and four things standing on them. | The yard of a villa. |
+| 874 | **Floodgates.** Three jumps to a spiker. Two curved poles cross the spikes beyond it. The outside line carries more fruit. | The flooded fields. |
+| 1028 | 6. The rafts. A dry way over mined water, and the easy one: a hop that falls short is forgiven. | Flooded land. |
+| 1110 | **The lost load.** A pallet of ordinary TNT under a net, no higher than his chest. The crystal hangs over it. Standing on it lights it, and then there are six seconds to be somewhere else. | A pocket in the jungle, a torn sheet in the trees. |
+| 1135 | 7. Do not stop. Every row clicks; what goes off is behind him for as long as he runs. | The dyke road. |
+| 1240 | **The breach.** Ride a single winding pole and cross the bank to four rising and falling platforms. | The flooded dyke before the town. |
+| 1427 | 8. Read each row. A list: which cover is right in each. | An empty street. |
+| 1471 | 9. Which cord. Three red boxes, three cords in a tangle overhead. One runs to the Nitro, one to a pile of boxes, one was cut. On the paper as overhead one is thick, one banded, one double. | The ramp of the bridge. |
+| 1507 | 10. Last dash. | The ramp. |
+| 1550 | A camp with a sky: a range of mountains with a volcano, black before its own smoke. | The bridge. |
+| 1576 | The way down, on the board. | The far embankment. |
+| 1680 | Practise on the two pipes over bare ground. Jump towards the other pipe, release Grind and press it again in the air to catch the next pipe. | The quarry yard, its derrick and light railway. |
+| 1742 | 11. The right rail. Ten pipes in five lanes over TNT, six of them wired. Walking a wired pipe sets it ticking just as grinding it does. Hop off before it goes up. The paper shows three hops from pipe to pipe. | Pipes for water, out of the pit. |
+| 1831 | **Drowned quarry.** Double jump off the loading dock, bounce off the turtle and grind the long S above the stakes. | Behind the mains. |
+| 1998 | 12. Stepping stones. Stumps in Nitro, a natural hop apart. The rotten ones break. | The flooded pit. |
+| 2083 | **Loading docks.** Change direction on the decks and carry a second jump over the long gaps. | The edge of the flooded pit. |
+| 2249 | 13. The torn page. Hatches over TNT, and a third of the plan is burnt away: what is left of it is enough. | The magazine. |
+| 2333 | **The millpond.** Pick a pole, dodge or fight a grunt and a turtle, then jump back and forth over the cut. | Beside the pond. |
+| 2520 | 14. Red is right. Pallets in Nitro; those with a red box on them bear him, the others are wired. Bounce from box to box, or step round them. | A pond, lilies on it. |
+| 2607 | **Charred trestles.** Climb to the narrow high deck and jump from one side of the road to the other. | Dead trees below the burnt wood. |
+| 2761 | 15. By lightning. A flash reveals the route across the stumps every 4.2 seconds. Between flashes the firefly still shows where he stands. | A burnt wood. |
+| 2843 | **The causeway.** Jump from the third deck to the patrol, then balance round two bends above the spikes. | On the way into the drowned wood. |
+| 3017 | 16. The long line. Two winding pipes, eighty metres of green under them. Lightning fells a dead giant, and that is the last of his way. | A wood in the water. |
+| 3146 | 17. Put out the light. Lids, all alike; under the wrong ones it is green. Two big lamps drown that. As he passes under one it goes out. | The ground before the store. |
+| 3232 | **The blast cut.** Climb four decks. Take either of two 56 m bamboo lines and build speed on the bank for the doors. | The last cut through the basalt. |
+| 3417 | 18. The doors. Ride through the door under the ring on each of three walls. Nitro stands two bundles high behind the others. The blast chasing him leaves three pairs of boxes to collect along the edges. | A gorge of basalt. |
+| 3577 | 19. The jump. A tilted slab and twenty-one metres of nothing, Nitro at the bottom of it. He has the speed. | The ravine. |
+| 3642 | Spin the green switch just inside the tunnel on the right to clear the Nitro crate left on the long line. The way to the gate stays open either way. | Round the foot of the mountain. |
+| 3746 | The gate. | Some steps inside the tunnel. |
 
-A checkpoint stands a few metres before each field, out of reach of everything, and another at the near end of each of the long camps.
+Break the checkpoint box before a crossing to retry from solid ground. Land on the planks or grind the bamboo. The posts underneath give no foothold and the cuts reach both banks. A lantern catches the light at the corner of the highest steps. The fruit over a long gap marks the second jump. The new bamboo has no wires. At a fork either pole is safe.
 
-Ten camps give him something to do between puzzles. First a patrol crosses the road, then he jumps a low wall of sandbags. A turtle will bounce him up to the fruit. The duckboards climb in two steps by the water and cross the pipes in three behind the quarry. There is room at the sides to go after the boxes. The bonus hall, the lost load and the burning page have the road to themselves.
+The shorter camp challenges remain. Jump the sandbags, bounce off a turtle to reach the fruit, or take the two steps by the water and the three above the quarry pipes. There is room beside them to collect boxes. The bonus hall, the lost load and the burning page have the road to themselves.
 
 The right rail can be crossed on foot. Follow the same arrows, but jump earlier than on the board. A double jump buys enough distance to get to the next pipe before he loses his balance. Jump off the last one to the bank.
 
@@ -117,6 +128,8 @@ The place is nobody's. Nothing says which country it is or which year: no words,
 | `src/levels/nightmare-grove/fields.ts` | The nineteen fields, and the line of the road. One table for each field makes what is buried, what lies over it and what is drawn, so they cannot disagree. |
 | `src/levels/nightmare-grove/land.ts` | The lie of the land, and what kind of country each stretch is. |
 | `src/levels/jungle-minefield.ts` | Fields, camps, boxes, cameras, lamps, the dig and the lost load. |
+| `src/levels/nightmare-grove/crossings.ts` | Placement after each field, deck spacing, pole shapes and patrols. |
+| `src/levels/nightmare-grove/paths.ts` | Pits, trestles, bamboo, stakes, checkpoints and lighting for those crossings. |
 | `src/levels/nightmare-grove/camps.ts` | Patrols, hurdles and raised duckboards between fields. |
 | `src/levels/nightmare-grove/second.ts` | The bodies of the second half: pipes, stumps, pallets, the giant, lamps, doors, the slab and the hole, and its camps. |
 | `src/levels/nightmare-grove/storm.ts` | Where lightning strikes, and when. |
@@ -131,6 +144,8 @@ The place is nobody's. Nothing says which country it is or which year: no words,
 
 The data format is in [LEVEL_FILE_FORMAT.md](../LEVEL_FILE_FORMAT.md#mined-ground).
 
+**To change a crossing**, edit its entry in `CROSSINGS`. Jump runs use the lengths of their gaps and boards. Bamboo runs use offsets from the road centre. The field stations, ground cuts, camera, checkpoints and storm follow those lengths. Run `crossings` for retries and alternate routes, then `whole` for the full ride.
+
 **To change a field**, change its table in `fields.ts`. The charges, covers, clue and landmarks follow. For a clue field keep ten metres of wrong ground in one piece somewhere on every straight line, seams included, or it can be crossed blind. Where its paper hangs is `HANGS` in the same file. A sheet is whole in the picture until he is a step or two from it, so it stands where the ground it explains ends for him. Nothing may stand between the lens and a clue; the dressing keeps plants under that line and `land.ts` keeps the bank low there. Everything behind a field moves with its length.
 
 **Distances are his own.** A hop from a stand with the stick held comes down 5.1 m on, so stumps stand 5.35 m apart in field 12 and 4.6 m in field 15, where he has to wait for light. A bounce off a red box goes 5.7 m, and so far apart are the rows of field 14. Old wood holds his feet (`groundSpeedLimit`), or he would slide off it: letting go of the stick as he lands costs him nothing there.
@@ -144,7 +159,7 @@ node tools/test-minefields.mjs                 # the rules on small fixtures, bo
 node tools/test-storm.mjs                      # lightning, its beats included
 node tools/test-nightmare-grove.mjs            # the first ten fields, played: who reads gets across, who does not is blown up
 node tools/test-nightmare-grove.mjs 4 5 lens   # only those parts (load: the lost load, the dig and the way down; lens: what the lens sees of all the clues)
-node tools/test-nightmare-grove-second.mjs     # the nine behind the bridge (yard, 11 to 19, end, whole)
+node tools/test-nightmare-grove-second.mjs     # yard, 11 to 19, crossings, end, whole
 node tools/nightmare-grove-ride.mjs            # from the first step to the gate in one go, by input alone, with split times
 node tools/test-grove-bonus-entrance.mjs
 node tools/test-nightmare-grove-browser.mjs http://127.0.0.1:5259    # how dark it is, and that one clue is lit

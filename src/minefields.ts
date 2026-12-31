@@ -19,7 +19,7 @@ export interface MinefieldData extends ChargeRules {
   spots?:[number,number,number][]; // world x,z,radius
   rectangles?:[number,number,number,number][]; // world centre x,z,width,depth
   charges?:ChargeData[];
-  /** With charges: earth too soft for wheels. Nobody gets on his board while he stands in the field, and whoever rolls on to it is off it. */
+  /** @deprecated Retained for round-tripping old levels. Minefields never restrict the board. */
   soft?:true;
   /** With charges: lamps over the field, where they hang (world; y is the ground under them). Each burns until he has come past it. Which
    * charges it hides the green of, they say themselves (`veil`: 1 is the first one here). */
@@ -85,10 +85,6 @@ export class Minefields {
     bursts.sort((a,b)=>a.distanceToSquared(origin)-b.distanceToSquared(origin));
     for(const p of bursts)puffs.burst('boomTnt',p.x,p.y+.7,p.z,{count:2,strength:.55});
     sfx.play('tntBoom',1,.7);return true;
-  }
-  /** Soft ground under this point, or under the boxes he stands on: a deck will not roll away from here. */
-  soft(p:THREE.Vector3):boolean{
-    return this.data.some(f=>f.soft&&inMinefield(f,p.x,p.z)&&p.y>f.p[1]-1.5&&p.y<f.p[1]+9);
   }
   triggerAt(p:THREE.Vector3):void{
     for(const f of this.fields)if(inMinefield(f.data,p.x,p.z)&&Math.abs(p.y-f.data.p[1])<12)this.trigger(f.data.id,p);

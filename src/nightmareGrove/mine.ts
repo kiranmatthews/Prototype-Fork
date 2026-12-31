@@ -400,10 +400,10 @@ function saddle(variant: number): GroveModel {
   return { geometry: aged(join(parts), seed, { reach: .5, by: .45, moss: .3 }), leaf: thin.build() };
 }
 
-/** What a bar looks like. `look`: a pipe, or an old rail on its foot. `thick`: metres across a pipe, or from the foot of a rail to its
+/** What a bar looks like. `look`: a pipe, bamboo, or an old rail on its foot. `thick`: metres across a pipe, or from the foot of a rail to its
  * head. `every`: metres to a length of it. `soft`: a soft line through the points; false: straight from one to the next, as the game's own
  * `rail` goes (with a point every metre or less there is no difference). `tone`: how light. `at`: where the mesh is to have its `p`. */
-export interface RailLook { look?: 'pipe' | 'rail'; thick?: number; every?: number; seed?: number; soft?: boolean; at?: readonly [number, number, number]; tone?: number }
+export interface RailLook { look?: 'pipe' | 'rail' | 'bamboo'; thick?: number; every?: number; seed?: number; soft?: boolean; at?: readonly [number, number, number]; tone?: number }
 export interface RailMesh { p: [number, number, number]; vertices: number[]; colors: number[]; indices: number[] }
 /** THE BAR ITSELF, for a level's `mesh` with `tex: GROVE_PAINTED`: through `points` in world metres, which are its middle. It comes in short
  * lengths, each closed at both ends, with a coupling over each joint. Its upper side is worn pale, for that is what he looks for in the
@@ -415,18 +415,23 @@ export function railSkin(points: readonly (readonly [number, number, number])[],
   const point = (d: number): V => path.getPointAt(clamp(d / long, 0, 1)), way = (d: number): V => point(d + .05).sub(point(d - .05)).normalize();
   const push = (p: V, c: THREE.Color): number => { vertices.push(r3(p.x - at.x), r3(p.y - at.y), r3(p.z - at.z)); colors.push(r3(Math.min(1, c.r)), r3(Math.min(1, c.g)), r3(Math.min(1, c.b))); return vertices.length / 3 - 1; };
   // The section: [across, up, how light], round from the right over the top. A pipe is round; a rail has every edge twice, so that it stays hard.
-  const n = 8, pale = mix(RUST, '#d6d0c2', .94), low = mix(RUST, SCALE, .55), ring = Array.from({ length: n }, (_, j) => { const a = (j + .5) / n * TAU; return [Math.cos(a) * .5, Math.sin(a) * .5, smooth((Math.sin(a) + .25) / 1.1)] as const; }), hard = ([[.3, -.5], [.08, -.34], [.2, .16], [.18, .5], [-.18, .5], [-.2, .16], [-.08, -.34], [-.3, -.5]] as const).flatMap(([x, y], j, all) => { const [u, w] = all[(j + 1) % all.length], light = j === 3 ? 1 : j === 2 || j === 4 ? .5 : .1; return [[x, y, light] as const, [u, w, light] as const]; });
-  const plan = look === 'pipe' ? ring : hard, step = look === 'pipe' ? 1 : 2, m = plan.length;
+  const cane = look === 'bamboo', round = look !== 'rail';
+  const pale = cane ? mix(INK.bamboo, '#fbeaa3', .48) : mix(RUST, '#d6d0c2', .94);
+  const low = cane ? mix(INK.bambooDark, INK.leafDark, .64) : mix(RUST, SCALE, .55);
+  const n = 8, ring = Array.from({ length: n }, (_, j) => { const a = (j + .5) / n * TAU; return [Math.cos(a) * .5, Math.sin(a) * .5, smooth((Math.sin(a) + .25) / 1.1)] as const; }), hard = ([[.3, -.5], [.08, -.34], [.2, .16], [.18, .5], [-.18, .5], [-.2, .16], [-.08, -.34], [-.3, -.5]] as const).flatMap(([x, y], j, all) => { const [u, w] = all[(j + 1) % all.length], light = j === 3 ? 1 : j === 2 || j === 4 ? .5 : .1; return [[x, y, light] as const, [u, w, light] as const]; });
+  const plan = round ? ring : hard, step = round ? 1 : 2, m = plan.length;
   const loop = (d: number, scale: number, shade: number, flat = scale): number[] => { const p = point(d), t = way(d), side = v(-t.z, 0, t.x).normalize(), up = v(0, 0).crossVectors(side, t); return plan.map(([x, y, light], j) => { const c = low.clone().lerp(pale, clamp(light * (.92 + .2 * lot(d * 5 + seed, j < m / 2 ? 0 : 1, 4)), 0, 1)).multiplyScalar(shade * tone * (1 + .16 * lot(d * 3 + seed, j, 7))); return push(p.clone().addScaledVector(side, x * thick * scale).addScaledVector(up, y * thick * flat), c); }); };
   const tie = (a: readonly number[], b: readonly number[]): void => { for (let j = 0; j < m; j += step) { const k = step === 1 ? (j + 1) % m : j + 1; indices.push(a[j], b[j], a[k], a[k], b[j], b[k]); } };
   const lid = (d: number, scale: number, front: boolean): void => { const own = loop(d, scale, .3), c = push(point(d), SCALE), rim = step === 1 ? own : own.filter((_, j) => j % 2 === 0); rim.forEach((a, j) => { const b = rim[(j + 1) % rim.length]; indices.push(...(front ? [a, b, c] : [a, c, b])); }); };
   for (let i = 0; i < count; i++) {
     const from = long * i / count + (i ? .006 : 0), to = long * (i + 1) / count - (i < count - 1 ? .006 : 0), shade = 1 + .14 * lot(i, seed, 1), stops = [from];
     // (a ring wherever it has turned by some degrees, and one every metre and a half for its colours)
-    for (let d = from + .2, last = way(from), since = from; d < to - .15; d += .2) { const t = way(d); if (t.angleTo(last) > (look === 'pipe' ? .085 : .12) || d - since > 1.6) { stops.push(d); last = t; since = d; } } stops.push(to);
+    for (let d = from + .2, last = way(from), since = from; d < to - .15; d += .2) { const t = way(d); if (t.angleTo(last) > (round ? .085 : .12) || d - since > 1.6) { stops.push(d); last = t; since = d; } } stops.push(to);
     let before: number[] | null = null; for (const d of stops) { const now = loop(d, 1, shade); if (before) tie(before, now); before = now; }
     lid(from, 1, true); lid(to, 1, false);
-    if (i) { const d = long * i / count, dark = .72 + .1 * lot(i, seed, 3), rings = look === 'pipe' ? [loop(d - .12, .98, dark * .6), loop(d - .1, 1.34, dark), loop(d + .1, 1.34, dark), loop(d + .12, .98, dark * .6)] : [loop(d - .22, 1.02, dark * .6, .96), loop(d - .2, 1.7, dark, .84), loop(d + .2, 1.7, dark, .84), loop(d + .22, 1.02, dark * .6, .96)]; for (let k = 1; k < rings.length; k++) tie(rings[k - 1], rings[k]); }
+    if (i) { const d = long * i / count, dark = .72 + .1 * lot(i, seed, 3), rings = cane
+      ? [loop(d - .085, 1, .42), loop(d - .04, 1.12, 1.4), loop(d + .04, 1.12, 1.3), loop(d + .085, 1, .55)]
+      : round ? [loop(d - .12, .98, dark * .6), loop(d - .1, 1.34, dark), loop(d + .1, 1.34, dark), loop(d + .12, .98, dark * .6)] : [loop(d - .22, 1.02, dark * .6, .96), loop(d - .2, 1.7, dark, .84), loop(d + .2, 1.7, dark, .84), loop(d + .22, 1.02, dark * .6, .96)]; for (let k = 1; k < rings.length; k++) tie(rings[k - 1], rings[k]); }
   }
   if (vertices.length > 12288 || indices.length > 12288) throw new Error(`A bar of ${Math.round(long)} m is too long for one mesh: cut it in two`);
   return { p: [r3(at.x), r3(at.y), r3(at.z)], vertices, colors, indices };
