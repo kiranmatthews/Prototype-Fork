@@ -168,7 +168,8 @@ export function rider(plan, p, level, options = {}) {
       near(722, 870) ||
       (all && near(859, 920)) ||
       near(907, 1090);
-    if (enterRoom) q.jumpHeld = s < 975;
+    // Release just before the stripe so the descending ollie lands on the stone.
+    if (enterRoom) q.jumpHeld = s < 973;
     if (s >= 1278) {
       q.jumpHeld =
         near(1302, 1330) ||
@@ -185,6 +186,8 @@ export function rider(plan, p, level, options = {}) {
     q.spinHeld = [33, 321, 357, 400, 450, 786, 1345, 1917, 2022, 2047, 2055, 2287].some(t =>
       near(t - Math.max(4, p.speed * 0.26), t + 0.4)
     );
+    // The faster return line needs a spin to sweep both Typhoon stacks.
+    if (bonus && (near(1583, 1589) || near(1600, 1606))) q.spinHeld = true;
     q.grindHeld =
       all &&
       (near(291, 383) ||

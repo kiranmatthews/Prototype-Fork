@@ -24152,3 +24152,36 @@ In the linked session, a fall into the lime pool after 18 boxes and both
 switches preserved the previous checkpoint, lives and fruit. The next
 attempt banked all 46 at the spillway return point. Respawning there kept
 the payout and the 174-box total.
+
+## 2027-01-01 — Deadwater Park (Grey Box) Bonus · Valve House
+
+About **8 minutes to the first playable layout and 11 minutes to the first
+32-crate clear**. The park already has a giant vert, rail transfers and
+three board loops. Its [Valve House](../src/levels/deadwater-park-greybox-bonus.json)
+extends the shuttered arcade on foot, with a swim across the surge tank.
+
+The dry charge teaches how to hit a recessed valve. The second valve is
+high enough that a floating charge must explode near the crest. The two
+charges sit outside each other's blast radius. Save the arrow for two
+bounces, one straight up to ring the bell and one right onto the new
+strapped floor. Take the life, slam into the drain and hop back for the
+arrow before springing to the prize counter.
+
+- A late blast left the second charge available. That charge opened the
+  valve. Breaking the arrow early put the bell beyond a double jump.
+  A restart restored both charges and the outlines. The lower route took
+  22.8 seconds with 10/32, no gem and no deaths.
+- I tried Haunted Hassle's order and broke the arrow immediately after
+  ringing the bell. The double jump from the bank hit the underside of
+  the seals. The drain still led out with 23/32 and no deaths, leaving
+  the five seals and four prizes overhead.
+- At MAX in Chromium (1600 × 900), the counter covered part of a float
+  at low water. Raising the low mark left both fuses in view. The revised
+  room took 5,296 input frames for 32/32 and the gem with no deaths or
+  console errors. The validator and bonus checkpoint tests passed. The
+  crate report found all 14 outlines wired to the three switches.
+- `node tools/deadwater-park-greybox/play.mjs bonus` took the arcade
+  detour, returned all 32 and finished with 114 + 32, the crystal, the
+  gem, three loops and zero deaths. The bonus test releases Jump earlier
+  at the stone and spins at the Typhoon stacks. The main course and the
+  campaign Valve House are unchanged.

@@ -63,8 +63,19 @@ A death after pickup keeps the crystal for that run.
 At the end of the Flying Fish handrail, follow the left row of fruit and ollie from the
 short red stripe onto the round bonus stone. The room is this grey box's own
 [Deadwater Valve House](../src/levels/deadwater-park-greybox-bonus.json).
-Keep the last arrow box for the return trip from the switch. Bounce back up to the gallery
-before breaking it. The room banks its boxes on a successful return.
+Jump on the dry TNT and get clear. Its blast trips the valve behind it and fills
+the outlines on the first hatch. Slam through the strapped boxes.
+
+At the tank, light a floating charge at low water so it explodes up by the gold
+mark. Get back on the bank while the fuse burns. The other float gives you a
+second try. For all 32, set off both. You can also swim across and take the
+lower drain to the exit.
+
+The valve brings up the arrow box under the high striker. Hold Jump as you
+land on it, then double jump straight up to ring the bell. Bounce again, this
+time to the right. Collect the life before slamming through the upper hatch.
+Hop back left to break the arrow box, then take the red spring to the prize
+counter. The room banks its boxes on a successful return.
 
 The main count is **114** including 100 breakable boxes and 14 checkpoint boxes. The three ordinary switches
 and the green switch are separate. Add the Valve House's **32** to get **146**.

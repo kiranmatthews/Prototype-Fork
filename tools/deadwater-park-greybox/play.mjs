@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { withSkateRuntime } from '../jungle-cup-harness.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
-import { runValveHouseBonus } from '../valve-house-pilot.mjs';
+import { runValveHouse } from './valve-house.mjs';
 import { plan } from './path.mjs';
 import { rider } from './pilot.mjs';
 import { recoveries } from './recovery.mjs';
@@ -78,8 +78,7 @@ await withSkateRuntime(
       return enter;
     }
 
-    // Mirror the two world transitions in main.ts. The room earns its own
-    // boxes through Valve House's existing input pilot, including the return hop.
+    // Mirror the two world transitions in main.ts. The room earns its own boxes.
     function valveHouse() {
       assert(course.allowsBonus && !course.bonusRoundCompleted);
       p.bankFlyingFruit();
@@ -98,21 +97,14 @@ await withSkateRuntime(
         previous = {};
         l.update(0);
         scene.updateMatrixWorld(true);
-        const shelf = source.components.find(k => k.nm === 'Upper reward gallery');
-        const room = {
-          launchX: 67,
-          switchX: 83,
-          shelf: { a: shelf.p[0] - shelf.s[0] / 2, y: shelf.p[1] + shelf.s[1] / 2 },
-        };
         const runtime = {
           p,
           l,
           source,
-          course: { rooms: [null, null, room] },
           report: { actions: [], evidence: [] },
           frame: 0,
         };
-        for (const sample of runValveHouseBonus(runtime)) {
+        for (const sample of runValveHouse(runtime)) {
           tick(l, sample);
           runtime.frame++;
         }
