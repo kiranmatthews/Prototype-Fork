@@ -1160,6 +1160,7 @@ const PARK_WALL_GLUE_STEPS = [0.1524, 0.0762, 0.0381, 0, ...Array.from({ length:
 const PLANT_DECK_TOP = SKATEBOARD_GRIP_TOP;
 // How far up from a foot's lowest vertex still counts as "the sole".
 const SOLE_BAND = 0.03;
+const PROCEDURAL_HIP_Y = 0.71;
 // Additional animation pivot seated at the procedural rider's waist. The
 // legacy upper-body root stays at zero so existing gameplay poses are unchanged.
 const PROCEDURAL_SPINE_Y = 0.82;
@@ -3488,6 +3489,7 @@ export class Player {
   private headLookSocket: THREE.Object3D | null = null;
   private upperG: THREE.Bone | null = null; // legacy torso control below the lower spine
   private spineG: THREE.Bone | null = null; // lower-spine additive/keyframe bone
+  private posePivots: THREE.Bone[] = [];
   private headM: THREE.Bone | null = null; // semantic animated head bone above the profile mount
   private legs: THREE.Bone | null = null;
   private legL: THREE.Bone | null = null; // upper-leg bones
@@ -17274,6 +17276,13 @@ export class Player {
       sfx.play(grip.ladder.rope ? 'ropeGrip' : 'chainGrip', .18, 1 + .08 * (from % 2));
     if (grip.attacking) this.ropeSpinSmash(level);
     if (this.hangHazards(level)) return;
+    // Climbing bypasses floor collisions. Use the same hanging body as
+    // the other hazards, not the broad reach of a deliberate spin.
+    for (const crate of ladder.charges) {
+      if (!crateTouchable(crate) || !HANG_BOX.intersectsBox(crate.box)) continue;
+      if (crate.nitro && this.touchNitro(level, crate)) return;
+      if (crate.tnt) level.lightFuse(crate);
+    }
     if (this.pos.y < level.killY) { this.die('pit'); return; }
     if (!this.invincible && this.invulnTimer <= 0) for (const box of level.killBoxes) {
       if (box.intersectsBox(HANG_BOX) && !level.pitMissesPoly(box, this.pos.x, this.pos.z)) {
@@ -20552,6 +20561,9 @@ export class Player {
   }
 
   private deferNaturalGrind(rail: Rail): boolean {
+    // A turning bar will have left the predicted landing point by the
+    // time we descend. Use its actual catch envelope this tick.
+    if (rail.turning) return false;
     if (this.state !== 'air' || this.grounded || !this.canLandGrind ||
         this.slamActive || this.wallriding) return false;
     const lateral = this.slideAirLat + (this.grindExitAir ? this.grindAirLat : 0);
@@ -20685,7 +20697,7 @@ export class Player {
     // within two physics ticks. Inward catches at the same end remain valid.
     const velocity = this.railApproachVelocity(this.grindExitAir ? this.grindAirLat : 0);
     const along = velocity.x * s.tangent.x + velocity.z * s.tangent.z;
-    const remaining = along >= 0 ? candidate.rail.totalLength - s.t : s.t;
+    const remaining = candidate.rail.entryDirection(along, s.t) > 0 ? candidate.rail.totalLength - s.t : s.t;
     if (remaining <= Math.max(.08, Math.abs(along) * CONST.fixedStep * 2)) return false;
     if (!landing && this.deferNaturalGrind(candidate.rail)) return false;
     this.enterGrind(candidate.rail, s, level);
@@ -20801,7 +20813,7 @@ export class Player {
     // lets you meet a rail at any angle — a perpendicular clip should give a
     // gentle grind, never rocket you down the rail at full cross-speed.
     const alongVel = worldVx * sample.tangent.x + worldVz * sample.tangent.z;
-    this.grindDir = alongVel >= 0 ? 1 : -1;
+    this.grindDir = rail.entryDirection(alongVel, sample.t);
     this.state = 'grind';
     this.activeBeltVel.set(0, 0, 0);
     this.prevConveyorVel.set(0, 0, 0);
@@ -21390,7 +21402,10 @@ export class Player {
       // slide cancel replaces it. Keep the offset relative to the moving root.
       this.spinCrouched = this.crawling;
       this.ledgeSpin = this.state === 'hang';
-      this.spinOwnedByDeck = false;
+      // A flip queued behind a grab already owns the turn while the hand
+      // lets go. Drawing an attack turn until flipT starts would undo up
+      // to half a revolution in one frame. Keep the attack timer live.
+      this.spinOwnedByDeck = boardAir && this.grabPhase === 'exit' && !!this.queuedFlip && !this.specialGrab;
       this.crouchSpinStackRemainder.clear();
       this.spinStanceBounds.makeEmpty();
       if (this.riderG && (this.sliding || this.crawling || this.slidePose > 0.01 || this.crawlPose > 0.01)) {
@@ -36495,6 +36510,12 @@ export class Player {
     // Restore the ordinary sockets before the next baseline is captured.
     this.fitRungGrips(0);
     this.skateAnimation?.prepare();
+    // The catch has already sampled the outgoing pose. Give the next
+    // sample clean pivots even without an animation overlay to undo them.
+    // A side reach shifts and turns the hips. Carrying that correction
+    // into the next tick also reapplies leg length under the shorts.
+    this.legs?.position.set(0, PROCEDURAL_HIP_Y, 0);
+    for (const bone of this.posePivots) bone.quaternion.identity();
     // prepareLegacyPose restored the unadapted upper-body transform, so the
     // offset tracker must start clean before this frame's contact pass.
     this.crawlContactUpperOffset.set(0, 0, 0);
@@ -37553,10 +37574,6 @@ export class Player {
       // Hanging, the chest presses gently toward the wall instead.
       this.upperG.rotation.x = -0.07 * this.walkAmp - 0.12 * ropeHangW + (HS ? HS.spine * 0.7 * HS.w : 0.16 * ledgeW + 0.5 * mantle); // hang chest: clip or authored
     }
-    // Waist-seated additive spine layer. It is neutral until the full-body
-    // keyframe sampler supplies a rest-relative quaternion here; the legacy
-    // torso root above keeps all current gameplay poses unchanged.
-    this.spineG?.rotation.set(0, 0, 0);
     // Carry the landed arm spread into the supported roll. The legacy drop
     // filter closes a third of that spread in one tick, abruptly removing a
     // planted hand and dropping the head. Release on the recovery clock with
@@ -39383,7 +39400,7 @@ export class Player {
     // ankle, so future clips can plant and roll it without breaking the shin.
     const legs = new THREE.Bone();
     legs.name = 'hips';
-    legs.position.y = 0.71; // hip line
+    legs.position.y = PROCEDURAL_HIP_Y;
     for (const side of [-1, 1]) {
       // Rider-local forward is +Z, so +X is her anatomical left. The outer
       // Player group turns the finished rig toward world -Z at spawn.
@@ -39695,6 +39712,9 @@ export class Player {
     if (!(clavicleLeft instanceof THREE.Bone) || !(clavicleRight instanceof THREE.Bone)) {
       throw new Error('procedural character requires both conventional clavicles');
     }
+    // These bones have a neutral bind rotation and receive additive or
+    // partial turns (notably the chest brace on each lip-exit frame).
+    this.posePivots = [legs, spine, chest, neck, clavicleLeft, clavicleRight];
     if(this.rivalColor)this.rivalShirt=createRivalShirt({mount:riderG,torsoRoot:upper,spine,chest,neck},this.rivalColor);
     else this.meshyTorso = createMeshyTorso({
       mount: riderG,

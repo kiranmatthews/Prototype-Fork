@@ -23629,3 +23629,33 @@ traces the sightline to Boneman's head in landscape and portrait.
 Both fights passed their input-only runs. A normal final landing still
 left King at one health, and the controller hint stayed up until the
 body slam.
+
+## 2026-12-31 — The Ancient Gates, moving crossings and side-view animation
+
+The first playable pass took about **52 minutes from the request**. That included riding the opening, every intermediate room and the final sequence through the gate in sections. Further runs informed the landing heights, charge positions and timing windows.
+
+### Rider
+
+- A lip exit could add the chest turn again on every frame. The next pose now starts from the neutral pivots. During a grab release the flip animation takes over the turn as soon as the hand comes off the board.
+- At a climbing net the incoming pose is captured before restoring the hips. A side reach used to persist after the remount and pull the rider's collision bounds as much as 1.56 m below the board. A regression test now checks hip height, facing and hazard clearance after a failed climb, checkpoint return and successful crossing.
+- The 3,468 frames of the supplied replay on the previous layout matched the original X and Y positions to 1 mm, plus stance, ride state and trick timing. The final chest angle relative to the hips went from 126.9° to 36.5°. On frame 1,902, the turn at grab release fell from 168.6° to 8.7°. Movement tuning stayed unchanged.
+
+### The route
+
+- The 2,505.5 m side-view run keeps the four courts, Shopify daylight and 15 checkpoints. Seven of the 39 bowls lift. On the first lift, returning to the low wall earns an extra life. At Floodgates the two pistons move in opposition. At the last transfer the rail and the moving pipe run on different cycles so the next pump offers a new catch.
+- Five bars rise and fall. Three wheels carry eight rotating grind lines. Both ends can catch a rider. The gold marks point up towards the exit. The Coils line needs a jump over two charges and a return to the rail. On the Bridge of Stars the rider must time that jump against an oncoming enemy.
+- Three rope beds, four travelling swings, two moving cargo nets and thirteen enemies break up the pipe sequences. Fruit and charges are tied to the rungs. Turn up through the middle of Jade lattice. Stay below the middle pair on Serpent skin and climb the far edge.
+- The wall after Rattle moved 5.3 m along the deck to clear the touchdown at 22 m/s. At Clock face the rider catches a low rail and launches about four metres before the tip. At 26 m/s the board clears the TNT and Nitro and sweeps the upper row for a life. Grinding the three lids on the finish deck fires the green switch in the playable lane.
+- A rope bed and a moving shortcut change the 350.5 m Hoard. The **226 main boxes and 49 bonus boxes** share one box gem. The stock archive recognises the previous release by exact signature. Edited copies keep their changes.
+
+### Verification
+
+- The source test collected every main box and banked all 15 checkpoints with no bails or deaths, jumping and catching the same rail again at Venom sacs and Shooting star. The time trial took the high road and earned gold in 2:55.88 against a 3:20 target, also without a death.
+- The journey test checks every hold of the completed climb against 96 phases of the swinging web, with the hanging body padded by 20 cm. All 741 Jade holds and 918 Serpent holds cleared. The separate browser run sampled 814 holds across both nets. The closest clearances over the same phases were 49 cm on Jade and 30 cm on Serpent.
+- Seven arrival times cleared Clock face. Four approaches to the green switch all fired it. The contact tests covered a moving web, a burning fuse, a Nitro death, safe remount, live bar tangents and editor round trips. Crate checks covered 456 footing samples and 28 suspended boxes.
+- In Caldera Vert and Side Pipe Lab the native, controller and D+Park landing checks kept sole separation within 4 mm. Both mounted ladder animation checks passed.
+- A second collection run restarted from each of the 15 earned checkpoints. It finished in 21,368 input frames with all 226 main boxes. To repeat this test, run `node tools/test-ancient-gates-journey.mjs --restarts`.
+- Use `node tools/ancient-gates-browser.mjs http://127.0.0.1:5278 --record=path.json` against the development server to save a continuous run with the game's camera and input recorder. Add `--trial` for the upper route. The time trial must be unlocked to play back that route.
+- Dragging the 19,526-frame browser recording back into the game reproduced the main line in full. All 3,255 samples agreed within 5 mm per axis after rounding. Speed, rider state, rail and crate count matched. It finished with 226 course boxes, 15 checkpoints and no bails or deaths.
+- The 17,862-frame browser trial and its replay both took the high road and earned gold in 2:55.87. Both caught the same rail again after jumping the explosives on Coils and the oncoming trolley on the Bridge of Stars.
+- A full browser run at MAX (1600 × 900) opened the level from MENU with the previous stock layouts in storage. The source matched, Shopify toon lighting was active and the board started on solid ground. The Hoard returned all 49 boxes to the 102 already collected, with the main clock still at 153.5 s. The gate awarded the gem for 275 of 275 with 15 checkpoints, no deaths and no browser errors. A deliberate miss at Echo Door restored the saved board and box count. Opening the bridge on the retry led to Sun Wheel.

@@ -7832,7 +7832,7 @@ export class Editor {
       // Merely swapping X/Z changes which side of the course a ferry occupies
       // at a given time. Keep its clock intact, especially for ropes whose
       // swing and anchor travel may have separate phases.
-      if (c.t === "mover" || c.t === "rail" || c.t === "ropeswing") {
+      if (c.t === "mover" || (c.t === "rail" && !c.turning) || c.t === "ropeswing") {
         const axis = c.axis ?? "x", swing = c.amp ?? 4;
         const slanted = c.t === "mover" && !!c.orbit && axis === "x" && swing > 0;
         if (axis !== "y") {
@@ -9317,7 +9317,13 @@ export class Editor {
           15,
         );
       }
-        if (c.t === "rail") {
+        if (c.t === "rail" && c.turning) {
+          // The pivot is the component centre. A second, translating
+          // cycle would make this rail invalid on save.
+          num("turn °/s", () => c.turning!.speed,
+            v => { c.turning!.speed = THREE.MathUtils.clamp(v, -1080, 1080); }, 1);
+          num("drive m/s", () => c.drive ?? 0, v => { c.drive = THREE.MathUtils.clamp(v, 0, 30); }, .5);
+        } else if (c.t === "rail") {
           // travel > 0 sends the whole line ferrying on a cycle — a moving rail
           boolRow("float downstream", () => c.floating === true, (value) => {
             if (value) {

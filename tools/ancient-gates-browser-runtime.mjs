@@ -12,7 +12,8 @@ export function installAncientPilot(kind,options={}){
  const r={p,l,source,report,TUNING:g.TUNING,get frame(){return report.frame;}};
  const pilot=kind==='bonus'?runAncientGatesBonus(r,options):kind==='entrance'?approachAncientHoard(r):runAncientGates(r,options);
  let next=pilot.next(),last={},advanced=false;
- const original={step:p.step,commit:p.commitRenderStep,landing:l.consumeBonusLanding};
+ if(options.record&&!g.launchReview)throw Error('Replay recording requires the development review clock');
+ const original={step:p.step,commit:p.commitRenderStep,landing:l.consumeBonusLanding,before:g.launchReview?.beforeStep};
  // The swept landing can start the transition a frame before the rider's
  // centre gets inside the pad. Observe the actual entry exactly once.
  if(options.stopAtBonus)l.consumeBonusLanding=function(...args){
@@ -22,10 +23,10 @@ export function installAncientPilot(kind,options={}){
  };
  const restore=()=>{
   p.step=original.step;p.commitRenderStep=original.commit;
+  if(options.record)g.launchReview.beforeStep=original.before;
   if(options.stopAtBonus)l.consumeBonusLanding=original.landing;
  };
- p.step=function(dt,input,level){
-  if(report.done)return original.step.call(this,dt,input,level);
+ const sample=input=>{
   const s=next.value??{};input.moveX=s.moveX??0;input.moveY=s.moveY??0;
   const n=Math.hypot(input.moveX,input.moveY);if(n>1){input.moveX/=n;input.moveY/=n;}
   input.moveX=Math.round(input.moveX*100)/100;input.moveY=Math.round(input.moveY*100)/100;
@@ -33,7 +34,17 @@ export function installAncientPilot(kind,options={}){
    input[h]=s[h]??false;const e=h.replace('Held','Pressed');input[e]=s[e]??(input[h]&&!last[h]);
   }
   input.jumpReleased=s.jumpReleased??(!input.jumpHeld&&!!last.jumpHeld);input.restartPressed=false;
-  last={...s};original.step.call(this,dt,input,level);advanced=true;
+  last={...s};advanced=true;
+ };
+ // The replay recorder samples before Player.step. Send the actual
+ // controls through that capture point, on the live camera clock.
+ if(options.record)g.launchReview.beforeStep=()=>{
+  original.before?.();
+  if(!report.done)sample(g.input);
+ };
+ else p.step=function(dt,input,level){
+  if(!report.done)sample(input);
+  return original.step.call(this,dt,input,level);
  };
  p.commitRenderStep=function(...args){
   original.commit.apply(this,args);if(!advanced||report.done)return;advanced=false;report.frame++;

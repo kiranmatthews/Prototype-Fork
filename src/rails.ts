@@ -3,6 +3,7 @@
 // length at a constant authored grind speed.
 
 import * as THREE from 'three';
+import type { Turning } from './setPieces';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Batch visual segments within each rail, keeping the gameplay polyline and
@@ -43,6 +44,38 @@ export interface RailSharpCorner {
   outgoing: THREE.Vector3;
 }
 
+/** A mill bar turns in the same frame and on the same clock as a turning
+ * scenery mesh. Both the visible tube and the contact path are baked in
+ * world coordinates. Always work from the rest shape, never integrate deltas. */
+export class TurningRail {
+  private readonly axis: THREE.Vector3;
+  private readonly rate: number;
+  private readonly offsets: THREE.Vector3[];
+
+  constructor(readonly rail: Rail, private readonly pivot: THREE.Vector3, turn: Turning) {
+    rail.turning = true;
+    this.axis = new THREE.Vector3(...turn.axis).normalize();
+    this.rate = THREE.MathUtils.degToRad(turn.speed);
+    this.offsets = rail.points.map(p => p.clone().sub(pivot));
+  }
+
+  update(time: number): void {
+    const { object, points } = this.rail;
+    object.quaternion.setFromAxisAngle(this.axis, this.rate * time % (2 * Math.PI));
+    object.position.copy(this.pivot).negate().applyQuaternion(object.quaternion).add(this.pivot);
+    for (let i = 0; i < points.length; i++)
+      points[i].copy(this.offsets[i]).applyQuaternion(object.quaternion).add(this.pivot);
+    this.rail.rebake();
+  }
+}
+
+interface RailSupports {
+  inset: number;
+  height: number;
+  floating?: boolean;
+  stripe?: string;
+}
+
 export class Rail {
   readonly points: THREE.Vector3[];
   totalLength: number;
@@ -52,6 +85,14 @@ export class Rail {
   // plunge left them — a grindable line hanging in empty air where nothing is
   // drawn. Clearing this takes it out of every grind query until it restrings.
   grindable = true;
+  turning = false;
+
+  // A vertical hang has no speed along the line. Either end of a
+  // rotating bar can arrive at that lip, so take the longer way in.
+  entryDirection(along: number, t: number): 1 | -1 {
+    if (this.turning && !this.closed && Math.abs(along) < 1e-6) return t > this.totalLength / 2 ? -1 : 1;
+    return along >= 0 ? 1 : -1;
+  }
   // A ramp's flush lip is a grind target, not a freestanding street barrier.
   coping = false;
   /** Set as a trip hazard (a crash yard's crossbar): never clambered over. It keeps the older
@@ -113,7 +154,7 @@ export class Rail {
   private queryBoundsDirty = true;
 
   constructor(points: THREE.Vector3[], visual = true, readonly closed = false,
-    supports?: { inset: number; height: number; floating?: boolean }) {
+    supports?: RailSupports) {
     if (points.length < 2) throw new Error('rail needs at least 2 points');
     if (closed && points[0].distanceToSquared(points[points.length - 1]) > 1e-10)
       points = [...points, points[0].clone()];
@@ -158,11 +199,12 @@ export class Rail {
     this.queryBoundsDirty = true;
     let total = 0;
     for (let i = 0; i < this.points.length - 1; i++) {
-      const dir = this.points[i + 1].clone().sub(this.points[i]);
-      const len = dir.length();
+      const dir = this.segDirs[i] ??= new THREE.Vector3();
+      const len = dir.subVectors(this.points[i + 1], this.points[i]).length();
       this.cumLengths[i] = total;
       this.segLengths[i] = len;
-      this.segDirs[i] = len > 1e-9 ? dir.divideScalar(len) : dir.set(1, 0, 0);
+      if (len > 1e-9) dir.divideScalar(len);
+      else dir.set(1, 0, 0);
       total += len;
     }
     // (a living rail may have fewer nodes than it had)
@@ -364,11 +406,13 @@ export class Rail {
     for (const ring of rings.children) ring.scale.setScalar(.2 + 1.25 * t);
   }
 
-  private buildVisual(supports?: { inset: number; height: number }): THREE.Group {
+  private buildVisual(supports?: RailSupports): THREE.Group {
     const group = new THREE.Group();
-    const mat = new THREE.MeshLambertMaterial({ color: this.floating ? 0xf0faff : 0xc8d8e8, emissive: 0x223344 });
+    const stripe = supports?.stripe;
+    const mat = new THREE.MeshLambertMaterial({ color: stripe ?? (this.floating ? 0xf0faff : 0xc8d8e8),
+      emissive: stripe ? 0x532200 : 0x223344 });
     const up = new THREE.Vector3(0, 1, 0);
-    const radius = this.floating ? .135 : .09;
+    const radius = this.floating || stripe ? .135 : .09;
     for (let i = 0; i < this.segLengths.length; i++) {
       const geo = new THREE.CylinderGeometry(radius, radius, this.segLengths[i], 6);
       const mesh = new THREE.Mesh(geo, mat);
@@ -376,6 +420,25 @@ export class Rail {
       mesh.quaternion.setFromUnitVectors(up, this.segDirs[i]);
       group.add(mesh);
     }
+    if (stripe && this.totalLength > 3) {
+      group.userData.banded = true;
+      // Rings are part of the bar. They sweep, slide and change ends
+      // with the exact same parent transform as the contact tube.
+      const dark = new THREE.MeshLambertMaterial({ color: 0x382451 });
+      const bright = new THREE.MeshLambertMaterial({ color: 0xfff1c2, emissive: 0x683c14 });
+      for (const end of [0, this.totalLength]) {
+        for (const [offset, width, size, material] of [
+          [.46, .95, .175, dark], [.13, .27, .235, mat], [.51, .16, .18, bright], [.84, .12, .18, bright],
+        ] as const) {
+          const d = end ? end - offset : offset;
+          const ring = new THREE.Mesh(new THREE.CylinderGeometry(size, size, width, 10), material);
+          ring.position.copy(this.pointAt(d));
+          ring.quaternion.setFromUnitVectors(up, this.tangentAt(d));
+          group.add(ring);
+        }
+      }
+    }
+    if (supports?.height === 0) return group;
     // On a moving shell both posts stand on the carapace. The tube
     // still reaches the two original catch points.
     const postMat = new THREE.MeshLambertMaterial({ color: 0x55606d });

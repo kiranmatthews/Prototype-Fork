@@ -126,9 +126,10 @@ export function validCue(value: unknown, rolling = false): value is SetPieceCue 
 
 /** A trigger, a hinge, a stone's route and the wire to a ring are places in the world, but they belong to their piece: the editor
  * moves them with it. `place` maps a point; `direct` maps a shift or an axis when the piece turns or is scaled. */
-export function moveSetPiece(piece: { t: string; pts?: number[][]; cue?: SetPieceCue; bolt?: { wire?: Vec[]; lean?: [number, number] } }, place: (point: Vec) => Vec,
+export function moveSetPiece(piece: { t: string; pts?: number[][]; turning?: Turning; cue?: SetPieceCue; bolt?: { wire?: Vec[]; lean?: [number, number] } }, place: (point: Vec) => Vec,
   direct?: (way: Vec, axis: boolean) => Vec, turn = 0): void {
   const { cue, bolt } = piece;
+  if (piece.turning && direct && turn) piece.turning.axis = direct(piece.turning.axis, true);
   if (bolt?.wire) bolt.wire = bolt.wire.map(point => place(point));
   if (bolt?.lean && direct) { const [x, , z] = direct([bolt.lean[0], 0, bolt.lean[1]], false); bolt.lean = [x, z]; }
   if (!cue) return;

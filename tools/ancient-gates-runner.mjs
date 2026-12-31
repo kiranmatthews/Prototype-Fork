@@ -38,6 +38,10 @@ export function withGates(run, { bonus = false, checkpoint = 0, trial = false } 
       configResolved(config) { config.server.watch = null; },
     }],
     onTick(row, r) {
+      const grip = r.p.ladderGrip;
+      if (grip) r.trace.at(-1).hold = {
+        net: r.l.ladders.indexOf(grip.ladder), height: grip.height, across: grip.across,
+      };
       if (!bonus && r.l.consumeBonusLanding(r.p.pos, {
         enabled: !r.p.ttActive && !r.p.comboRun, grounded: row.grounded,
         jump: row.input.jumpPressed || row.input.jumpReleased, rising: row.verticalSpeed > .2,
