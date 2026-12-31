@@ -24335,3 +24335,31 @@ The level validator, bonus checkpoint and selected Powderkeg flow tests
 passed. All nine outlines are wired. The run from MENU in Chromium at MAX
 (1280 × 720) collected 31/31 in 46.3 seconds with no deaths, bails or
 console errors. The recorded inputs replayed to the gate with the gem.
+
+## 2027-01-01 — Rolling Bones (Grey Box) Bonus · Moonbone Vault
+
+About **17 minutes from prompt to the first 34-crate clear**. With five
+board chases in Rolling Bones, the [grey box bonus](../src/levels/rolling-bones-greybox-bonus.json)
+stays on foot. At the bell tower the player gets a turn at bowling.
+
+Stomp the TNT on the ivory floor and get clear. The blast rings the bell
+and reveals a steel spring. Bounce to the loft and hit the switch to feed
+one TNT crate onto the lane. Land on it at the three fruit marks. It travels
+seven metres before exploding over the ten pins below. A strike extends
+four fingers with one, two, three and four prizes. Use the wooden spring
+to reach the life and its neighbours before breaking it. Both routes cross
+the loose backbone into the garden.
+
+A slam at the far edge used to extend the fingers. Moving the trigger
+above the lane lets the same slam clear pins for partial credit while
+keeping the steps closed. Both the first pass and a full lap of the ball
+return gave 34/34. A late shot gave 14/34 via the moving room below.
+Skipping both shots gave 7/34. Breaking the spring early left 31/34 even
+with a charged double jump and spin. A fall after 30 reset the puzzle.
+
+Lowering the loft brought the moving target and the fruit into view.
+From MENU in Chromium at MAX (1600 × 900), the final run earned the gem
+with 34/34 in 53.8 seconds, with no deaths, bails or console errors.
+The level validator passed and all 15 outlines had a switch. The linked
+test returned to the bell tower with nothing banked on failure and all
+34 on success. The normal bonus still has 22 crates.
