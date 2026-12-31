@@ -24246,3 +24246,32 @@ the pier. The 369-box target still includes the same 21 bonus boxes.
 From MENU at MAX in Chromium (1440 × 810), the full run earned the gem
 in 14.75 seconds on the board. The low run finished with nine boxes.
 Neither run had a bail, death or console error.
+
+## 2027-01-01 — Uga Ambush (Grey Box) Bonus · Quayside Cargo
+
+About **6 minutes from the prompt to the first playable layout** and
+**28 minutes to the first 36-crate clear**. The [batch review](BONUS_UNIQUENESS.md)
+caught a shared fuse puzzle with Tribal Run. The [revised room](../src/levels/uga-ambush-greybox-bonus.json)
+keeps the sandstone banks and echoes Uga’s ravine with a high rail over
+a timber ferry. Uga already has long grinds, so the player explores on
+foot first.
+
+Jump past the spring. The switch under the west wharf loads three parcels
+on the rail and packs five around the far switch. Take the ferry across and
+slam that stack to load two more on the rail and bind the spring back west.
+Ride back, slam through the bindings, hold Jump and double jump to the
+lookout. Use the green switch to clear the Nitro, then grind through both
+loads into the final crate stair.
+
+Riding first paid 21/36. Leaving on foot paid 13 with both switches
+untouched and 18 after pressing both. Hitting the east switch first took
+an extra round trip and still paid 36. Jumping off an empty rail caused a
+bail on the east bank. Taking the ferry back saved the full clear.
+
+The validator and crate audit passed with all 15 outlines wired. The
+checkpoint and selected Uga bonus flow tests passed. In the linked room,
+falls after 10 and 15 crates preserved the parent inventory and checkpoint.
+The retry banked all 36 and set the checkpoint at the return landing.
+In Chromium at MAX (1600 × 900), the MENU run earned 36/36 in 52 seconds
+with no deaths, bails or console errors.
+The recorded run repeated the clear after fitting the timber supports.
