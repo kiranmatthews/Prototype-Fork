@@ -233,6 +233,22 @@ if (part('verbs')) await runtime(async r => {
     for (let i = 0; i < 100 * 60; i++) { tick(pilot(p, boss.diagnostics)); low = Math.min(low, boss.health); if (down(p) && !dead) deaths++; dead = down(p); }
     assert.ok(low >= wall, `he who never ${why} must not get past ${wall} (${low})`); console.log(`verbs: he who never ${why} is stuck at ${low} of 14 after 100 s, ${deaths} deaths`);
   }
+  // Play the whole finale without Grab. Even repeated landings on the navel must leave the slam to do.
+  const { p, l, boss, tick } = r, pilot = makePilot({ without: 'slam' });
+  r.afresh(); while (boss.round < 4) p.warpCheckpoint(l, 1);
+  let retries = 0;
+  for (let i = 0; i < 30 * 60 && retries < 2; i++) {
+    const b = boss.diagnostics, launch = boss.launchCamera?.id, input = pilot(p, b);
+    assert.ok(!input.grabHeld); tick(input);
+    assert.ok(!down(p) && !boss.defeated && boss.health >= 1);
+    if (b.health === 1 && b.open === 'navel' && boss.launchCamera && boss.launchCamera.id !== launch &&
+        boss.landingAt(p.pos.x, p.pos.z) !== null) {
+      assert.equal(boss.cue?.word, 'BODY SLAM');
+      retries++;
+    }
+  }
+  assert.equal(retries, 2, 'the last hit still needs a body slam after two soft landings');
+  console.log('verbs: two more belly bounces without a slam leave King at one health');
 }, 400);
 
 if (part('cuts')) await runtime(async r => {
