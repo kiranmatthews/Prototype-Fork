@@ -14,7 +14,7 @@ import { AVERAGE, GOOD, HANGS, makePilot, ROCK, ROUND } from './king-tide/pilot.
 //   stops   K and L through the four rounds and back, and from the middle of each to every other; and a death in every turn of the fight, after which it
 //           begins again where that round began, as if it had just been gone to; but a log that is out from under his throne stays out
 //   win     the whole fight by device input alone, played exactly, without a death, and three quarters of it from stool to stool; what he does in it, how often,
-//           and what comes of him after each of the last five bounces; that nothing kills the rider any more once it is won; and the new king, on a stool of his own
+//           and what comes of him after each of the five belly hits; that nothing kills the rider any more once it is won; and the new king, on a stool of his own
 //   people  the same by riders who are exact but not quick, have eight ways and no more, hold Spin in every air, or tap Jump at the very kick
 //   verbs   by riders who leave one thing out: none of them gets through the round that is about it
 //   cuts    after a dozen false starts, of which nothing may be left over; and the same try twice over, which has to be the same to a hair
@@ -298,6 +298,18 @@ if (part('throw')) await runtime(async r => {
   assert.ok(dx(8, 16) > 1 && Math.abs(2 * dx(0, 8) - dx(8, 16)) < .01, 'partial stick travel stays partial');
   assert.ok(a[24][1] - a[16][1] > 1 && dx(24, 32) < -1 && Math.abs(dx(32, 36)) < .01, 'turn, reverse and let go');
   assert.ok(thrown(1, 0, i => i < 0 ? {} : { moveX: -1 }).drowned, 'the stick can take him out over open water');
+
+  // An early second jump can shorten the launch. Stay over the log, land, and jump again while the crown is open.
+  let doubled = false;
+  const short = thrown(3, 0, i => {
+    if (i >= 0 && p.doubleJumpAir) doubled = true;
+    return { jumpHeld: i >= 0 && i < 3 };
+  });
+  assert.ok(doubled, 'an early Jump tap still uses the regular double jump');
+  assert.equal(short.on, 3);
+  const retry = makePilot();
+  r.until(() => d().act === 'crowned' || down(p), () => retry(p, d()), 120);
+  assert.equal(d().act, 'crowned', 'a fresh jump from the same log still reaches the crown');
 
   // The moving rows use real trampoline contacts, including their held-Jump and slam bonuses.
   const { rock, lane, sea } = KING;

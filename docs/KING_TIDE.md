@@ -32,7 +32,9 @@ His crown is nine pieces of beach junk, and one flies off with every hit, so his
 - **The yellow X** shows what is directly under your feet, including the exposed crown or belly. During a high bounce the trampoline camera looks down to help judge depth.
 - Nothing hurts that is not marked. A blow is settled by where the rider is as it lands.
 - **Steer as you would in a jump.** A launch gives you height. Aim for the platform itself and lead it as it moves. Letting go over water can mean a miss.
+- A quick tap of Jump as you rise spends your double jump and can cut the bounce short. If the yellow X is still on your log, land there and jump again while the crown is open.
 - **Fishing nets** alternate with solid timber. The near and far rows launch you at 20 and 23 m/s respectively. Both gain 2 m/s for the finale. Hold Jump or slam into a net for the usual 25% boost. The moored log is always solid.
+- If King surfaces too late to reach, steer with the moving net and take another bounce.
 - With **one hit left**, the tutorial button hint shows the current binding for a body slam. Jump first if standing, then press Grab in the air over the navel. The hint clears when the slam starts and returns if you miss.
 
 A death goes back to the start of the round, with the minions already beaten left out, and the logs already knocked out from under his throne stay out. `K` and `L` step through the four starts.
