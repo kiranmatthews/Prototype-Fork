@@ -24770,3 +24770,28 @@ the spring early paid 29.
 Chromium at MAX (1600 × 900) ran from the level menu to the gate on both
 routes without a death or console error. The loft route earned the gem
 in 43.7 seconds. The 29-box exit left the gem unearned.
+
+## 2027-01-01 — Dusty Road Bonus · solid landings and switch reach
+
+About **nine minutes from the follow-up to a playable clear**.
+In [Cactus Cache](../src/levels/dusty-road-bonus.ts), spinning into a
+bevel let the player inside the sandstone. The shelves now have vertical
+ends down into the pits. The timber deck has a separate rim so a jump
+from underneath hits the ceiling without grabbing a distant ledge.
+
+Offsetting the crossed braces and sharing the edge at the rail bend
+removed the competing faces. A scan of 1,096 structure triangles found
+no coplanar overlaps. Only the hidden bases of the gate and crates lay
+flush with the course. Across all seven landings, 10,550 support rays
+found the expected tops and 7,030 sweeps stopped at the ends.
+
+A charged crouch jump, second jump and spin used to reach both switches
+from the ground. The lift now needs the arrow. Follow the fruit up and
+spin, then break the tower. Chain the three stomps onto the trestle or
+use the steel steps and double jump. The freight switch sits at the
+bend in the rail, high above the wash.
+
+Both routes finished in Chromium at MAX (1280 × 800) with no deaths,
+loading failures or console errors. The grind earned the gem with 18/18
+in 26.27 seconds. Breaking the arrow first left 9/18 and no gem. The
+bonus regression test, level validator and TypeScript all passed.

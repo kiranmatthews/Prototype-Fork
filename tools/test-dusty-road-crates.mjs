@@ -23,9 +23,61 @@ if(!process.argv.includes('--main-only'))await withBlockworksRuntime(async r=>{
  assert.ok(l.crates.filter(c=>c.bang).every(c=>c.bangUsed));
  await writeFile(out+'/bonus.json',JSON.stringify(positive,null,2));
  reset();
+ verifyCachePlatforms(r);
  assert.equal(JSON.stringify(r.TUNING),tuning);
- console.log('PASS Cactus Cache: depleted stack, low trail, full freight grind, all-box gem and reset');
+ console.log('PASS Cactus Cache: both shortcuts blocked, low trail, full freight grind, all-box gem and reset');
 },{modulePath:'/src/levels/dusty-road-bonus.ts',source:m=>m.DUSTY_ROAD_BONUS_LEVEL,levelId:'bonus-bryce-canyon',controlFrame:()=>({x:0,z:-1}),maxFrames:18000});
+
+// Independent starting poses probe the faces that a clean run never touches.
+function verifyCachePlatforms({l,p,THREE,source,tick,stepFor}){
+ const place=(x,y,dir=1)=>{
+  p.respawn(l,true,false,{position:new THREE.Vector3(x,y,0),heading:new THREE.Vector3(dir,0,0)});
+  l.update(0);
+ };
+ const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
+ let platforms=0,checkedRoof=false;
+ for(const mesh of l.groundMeshes){
+  const c=source.components[mesh.userData.editorIdx];
+  if(c?.t!=='mesh'||c.nm==='High line · trestle rim')continue;
+  const {min,max}=new THREE.Box3().setFromObject(mesh),top=max.y;
+  platforms++;
+  for(let x=min.x+.05;x<max.x;x+=.1){
+   ray.set(new THREE.Vector3(x,top+.2,0),down);ray.far=.4;
+   const hit=l.raycastGround(ray)[0];
+   assert.ok(hit?.object===mesh&&Math.abs(hit.point.y-top)<.005,`${c.nm}: missing support at ${x}`);
+  }
+  place(min.x+1.5,top+1.6);
+  stepFor(25);
+  assert.ok(p.grounded&&Math.abs(p.pos.y-top)<.01,`${c.nm}: dropped through the top`);
+  // Spin just under each lip and try to jump back inside from a deep fall.
+  for(const dir of [1,-1])for(const depth of [.5,3.8]){
+   const edge=dir>0?min.x:max.x;
+   place(edge-dir*.62,top-depth,dir);
+   for(let i=0;i<24;i++){
+    tick({moveX:dir,spinHeld:depth<1,jumpHeld:depth>1&&i===6});
+    if(p.state==='dead'||p.state==='hang'||p.pos.y>=top-.25)break;
+    if(p.pos.y+2*p.hitboxHalf.y>min.y+.01)
+     assert.ok((p.pos.x-edge)*dir<=.01,`${c.nm}: entered the end face`);
+   }
+  }
+  if(c.nm==='High line · loading trestle'){
+   for(const x of [min.x+.8,c.p[0],max.x-.8]){
+    place(x,min.y-2);
+    let head=-Infinity;
+    for(let i=0;i<25;i++){
+     tick({jumpHeld:i===2});
+     assert.notEqual(p.state,'hang','caught the deck from underneath');
+     head=Math.max(head,p.pos.y+2*p.hitboxHalf.y);
+    }
+    assert.ok(Math.abs(head-min.y)<.01,'jump should stop at the timber underside');
+   }
+   checkedRoof=true;
+  }
+ }
+ assert.ok(checkedRoof,'no trestle tested');
+ console.log('PASS Dusty Road Bonus support, end faces and underside across',platforms,'platforms');
+}
+
 if(!process.argv.includes('--bonus-only'))await withBlockworksRuntime(async r=>{
  const {p,l,THREE,source,sourceModule:m}=r,report={harvests:[],maxFloorError:0};
  if(process.env.DUSTY_CRATE_BASELINE){

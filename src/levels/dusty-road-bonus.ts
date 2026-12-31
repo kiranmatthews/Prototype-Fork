@@ -17,8 +17,8 @@ const fruit = (x: number, y: number) => add({ t: 'wumpa', p: [x, y, 0], grp: 2 }
 const prop = (dkind: DecorKind, p: Point, s: Point, yaw: number, nm: string) =>
   add({ t: 'decor', dkind, p, s, yaw, scenerySolid: isDesertCactus(dkind) || dkind.startsWith('deserthoodoo'), grp: 90, nm });
 
-// Bevel the sandstone away from the flat riding line. Each pedestal ends
-// inside its own shelf so the real rock contacts leave the wash open.
+// The side sweep needs vertical faces. Round the corners in plan, keeping
+// the entire drop from the lip to the pedestal solid on the riding line.
 function shelf(nm: string, a: number, b: number, top: number) {
   const w = b - a, d = 6.4, x = (a + b) / 2;
   const vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
@@ -35,18 +35,20 @@ function shelf(nm: string, a: number, b: number, top: number) {
   };
   const r = Math.min(.7, w * .12);
   ring(w, d, 0, r);
-  ring(w + .28, d + .28, -.4, r + .14);
-  ring(w * .94, d * .88, -1.8, r);
-  const n = 20;
-  for (let i = 0; i < n; i++) {
-    const next = (i + 1) % n;
-    for (let band = 0; band < 2; band++) {
-      const j = band * n + i, k = band * n + next;
+  ring(w, d, -1.8, r);
+  // Keep the hoodoo silhouette in front. A narrower stone core takes
+  // the two end faces all the way below the pits, even on a late jump.
+  ring(w, 2.8, -2.25, r);
+  ring(w, 2.8, -15 - top, r);
+  const n = 20, bottom = vertices.length / 3 - n;
+  for (let band = 0; band < bottom; band += n) {
+    for (let i = 0; i < n; i++) {
+      const j = band + i, k = band + (i + 1) % n;
       indices.push(j, k, j+n, k, k+n, j+n);
     }
   }
-  for (let i = 1; i < n-1; i++) indices.push(0, i+1, i, n*2, n*2+i, n*2+i+1);
-  add({ t: 'mesh', nm, p: [x, top, 0], vertices, indices, uvs, tex: 'desert-sandstone', color: '#efba8c', grp: 1 });
+  for (let i = 1; i < n-1; i++) indices.push(0, i+1, i, bottom, bottom+i, bottom+i+1);
+  add({ t: 'mesh', nm, p: [x, top, 0], vertices, indices, uvs, solidSides: true, tex: 'desert-sandstone', color: '#efba8c', grp: 1 });
   const pillars = Math.ceil(w / 14), pitch = w / pillars;
   for (let i = 0; i < pillars; i++) {
     prop('deserthoodoobuttress', [a + (i + .5) * pitch, top - 16, -.4],
@@ -56,44 +58,53 @@ function shelf(nm: string, a: number, b: number, top: number) {
 
 // Like the road above the canyon, a high timber route and a low trail
 // share one view. Breaking the arrow early costs only the high line.
-shelf('Trailhead', -12, 1, 1.4);
+shelf('Trailhead', -12, 1, .3);
 shelf('Dry wash · loading yard', 3.5, 23, 0);
-shelf('Dry wash · first bench', 25.5, 34, -1.2);
-shelf('Dry wash · second bench', 36.5, 44, -2.4);
+shelf('Dry wash · first bench', 25.5, 34, -2.75);
+shelf('Dry wash · second bench', 36.5, 44, -3.6);
 shelf('Dry wash · last bench', 46.5, 52, -3.6);
 shelf('Lower canyon · rollout', 54.5, 93, -3.6);
 for (const x of [1, 23, 34, 44, 52]) {
   add({ t: 'pit', nm: 'Dry wash · fall', p: [x + 1.25, -9, 0], s: [2.5, 1, 8], invisible: true, grp: 1 });
 }
-for (const [x, y] of [[2.25, 3], [24.25, 1.6], [35.25, .4], [45.25, -.8], [53.25, -1.7]]) fruit(x, y);
+for (const [x, y] of [[2.25, 2], [24.25, 1.6], [35.25, -1], [45.25, -1.7], [53.25, -1.7]]) fruit(x, y);
 
-stack('Trail supplies', -3, 1.4, 2);
-// Hold Jump on the intact two-box tower to strike the overhead !.
-// Neither a double jump nor a spin from the bare yard reaches it.
+stack('Trail supplies', -3, .3, 2);
+// Hold Jump on the arrow and spin at the top of the fruit trail. Even
+// a charged crouch jump with a second jump and spin falls short without it.
 crate('Hoist · base', 9, 0);
 crate('Hoist · arrow', 9, .96, 'bouncy');
-crate('Hoist · lift switch', 9, 8.75, 'bang', LIFT);
-for (const y of [4, 5.7, 7.4]) fruit(9, y);
+crate('Hoist · lift switch', 9, 10.65, 'bang', LIFT);
+for (const y of [4.2, 6, 7.8, 9.3]) fruit(9, y);
 
 // Three fins like the climbing spines at the top of Dusty Road. Stomp
 // from cap to cap, or spin them off and use the steel to retry a jump.
 for (let i = 0; i < 3; i++) {
-  const x = 14 + i * 3.4, y = i * 2.1;
+  const x = 14 + i * 3.4, y = i * 2.6;
   crate('Trestle step ' + (i+1), x, y, 'metal', LIFT, true);
   crate('Trestle load ' + (i+1), x, y + .96, 'wood', LIFT, true);
 }
-const deckY = 7.4;
-add({ t: 'woodpath', nm: 'High line · loading trestle', p: [23, deckY, 0], pts: [[0, 0], [13, 0]],
-  s: [6.4, .32, 1], w: 6.4, curve: 'corner', structureStyle: 'beach', spacing: .66, tex: 'plank',
-  color: '#b99565', plankPalette: 'sunny-oak', polePalette: 'rustic-timber-rope', seed: 71115, grp: 1 });
+// Keep the deck and its rim separate. A full-footprint wall can grab
+// the player up onto a side ledge from directly beneath the centre.
+const deckY = 9.95;
+const timber = {
+  t: 'mesh', grp: 1, p: [29.5, deckY - .5, 0], s: [13, 1, 6.4],
+  vertices: [-.5,-.5,-.5, .5,-.5,-.5, .5,.5,-.5, -.5,.5,-.5,
+             -.5,-.5,.5, .5,-.5,.5, .5,.5,.5, -.5,.5,.5],
+} satisfies CustomComponent;
+add({ ...timber, nm: 'High line · loading trestle', tex: 'plank', color: '#c49256',
+  uvs: [0,0, 3,0, 3,0, 0,0, 0,1.5, 3,1.5, 3,1.5, 0,1.5],
+  indices: [3,7,6, 3,6,2, 0,1,5, 0,5,4] });
+add({ ...timber, nm: 'High line · trestle rim', tex: 'solid', color: '#9f5935', solidSides: true,
+  indices: [0,2,1, 0,3,2, 4,5,6, 4,6,7, 1,2,6, 1,6,5, 3,0,4, 3,4,7] });
 for (const x of [24.5, 27, 29.5, 32]) fruit(x, deckY + 1);
 
 // The second ! is on the bar itself. Grind the first pair to the switch,
 // then collect the newly solid freight on the steeper pitch into the wash.
-const start = 35, lip = deckY + .65;
-const railY = (dx: number) => lip - .3 * dx - .3 * Math.max(0, dx - 19);
+const start = 35, lip = deckY + .65, knots = [0, 10, 26];
+const railY = (dx: number) => lip - .25 * dx - .375 * Math.max(0, dx - 10);
 add({ t: 'rail', nm: 'High line · freight rail', p: [start, lip, 0], color: '#e49728', wobble: .55,
-  pts: [0, 19, 26].map(dx => [dx, 0, 0, railY(dx) - lip]), grp: 1 });
+  pts: knots.map(dx => [dx, 0, 0, railY(dx) - lip]), grp: 1 });
 for (const dx of [5, 7]) crate('Outbound freight', start + dx, railY(dx));
 crate('Freight switch', start + 10, railY(10), 'bang', FREIGHT);
 for (const dx of [15, 17, 21, 23]) {
@@ -115,14 +126,20 @@ function beam(nm: string, x1: number, y1: number, x2: number, y2: number, z: num
     indices: [0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7] });
 }
 for (const x of [26.5, 33]) {
-  beam('Trestle · post', x, -1.4, x, deckY, -2.4, .48, '#945039', '#411a0e');
-  beam('Trestle · brace', x, 2.8, 59.5 - x, deckY, -2.1, .32, '#ba7947', '#512815');
+  beam('Trestle · post', x, -2.85, x, deckY - .9, -2.4, .48, '#945039', '#411a0e');
+  beam('Trestle · brace', x, 2.8, 59.5 - x, deckY - .9, x === 26.5 ? -2.5 : -2.18, .32, '#ba7947', '#512815');
 }
-beam('Trestle · painted fascia', 23, deckY-.38, 36, deckY-.38, 3.1, .42, '#1eacb1', '#0a5559');
-beam('Trestle · sun stripe', 23, deckY-.64, 36, deckY-.64, 3.1, .1, '#fee6aa', '#c28249');
-for (const [a, b] of [[0, 19], [19, 26]]) {
-  beam('Freight rail · painted stringer', start+a, railY(a)-.29, start+b, railY(b)-.29, 0, .4, '#12838a', '#063b45');
+beam('Trestle · painted fascia', 23.06, deckY-.4, 35.94, deckY-.4, 3.27, .42, '#1eacb1', '#0a5559');
+beam('Trestle · sun stripe', 23.06, deckY-.7, 35.94, deckY-.7, 3.27, .1, '#fee6aa', '#c28249');
+// Use the rail's knots for a single painted strip. Both spans share the
+// edge at the pitch change, so no faces lie on top of one another there.
+const stringer: number[] = [];
+for (const dx of knots) {
+  stringer.push(start+dx, railY(dx)-.09, 0, start+dx, railY(dx)-.49, 0);
 }
+add({ t: 'mesh', nm: 'Freight rail · painted stringer', p: [0, 0, .14], vertices: stringer,
+  indices: [0,1,2,1,3,2,2,3,4,3,5,4], doubleSided: true, solid: false, tex: 'solid',
+  color: '#12838a', emissive: '#063b45', grp: 90 });
 
 // Both lines run out through Dusty Road's paired two- and three-high stacks.
 stack('Lower canyon · near supplies', 69, -3.6, 2);
@@ -131,7 +148,7 @@ add({ t: 'gate', nm: 'Cactus Cache · return to Dusty Road', p: [86, -3.6, 0], y
 for (const z of [-.83, .83]) {
   add({ t: 'wall', p: [40, -16, z], s: [140, 52, .6], invisible: true, grp: 3, nm: 'Side-view boundary' });
 }
-add({ t: 'camnode', p: [-14, 1.4, 0], radius: 0, grp: 3 });
+add({ t: 'camnode', p: [-14, .3, 0], radius: 0, grp: 3 });
 add({ t: 'camnode', p: [96, -3.6, 0], radius: 0, grp: 3 });
 add({ t: 'camnode', nm: 'Cactus Cache · south view', p: [40, 7, 0], s: [140, 50, 18], cameraView: true,
   radius: 1, cameraPosition: [2, 8.2, 22], cameraTarget: [2, 5.6, 0], cameraFollowDistance: 26,
@@ -147,17 +164,17 @@ for (let i = 0; i < 10; i++) {
   prop('deserthoodoobuttress', [x + 4, -31, -68 - i % 3 * 13],
     [30, 46 + i % 3 * 10, 27], i * 67, 'Sunlit distant canyon wall');
 }
-for (const [x, y] of [[-9, 1.4], [6, 0], [19, 0], [30, -1.2], [40, -2.4], [49, -3.6], [64, -3.6], [79, -3.6], [90, -3.6]]) {
+for (const [x, y] of [[-9, .3], [6, 0], [19, 0], [30, -2.75], [40, -3.6], [49, -3.6], [64, -3.6], [79, -3.6], [90, -3.6]]) {
   prop('deserttalus', [x, y-1.6, -4.5], [5.8, 2, 4.6], x * 13, 'Rooted planting shoulder');
   plant(x % 3 ? 'canyonpricklypear' : 'canyonsaguaro', [x, y-.1, -4.6], 3.3 + (x % 3 + 3) * .2, x * 29);
   plant('canyondrygrass', [x+1.9, y-.1, -3.8], 1.2, x * 17);
   plant('canyondryweed', [x-1.4, y-.1, -4.1], 1.35, x * 37);
 }
-plant('canyonbarrel', [-10.8, 1.3, 2.3], 2.2, 24);
+plant('canyonbarrel', [-10.8, .2, 2.3], 2.2, 24);
 plant('canyonpricklypear', [91, -3.7, 2.4], 3.4, 60);
 
 export const DUSTY_ROAD_BONUS_LEVEL: CustomLevelData = {
-  v: 1, name: 'Bonus: Cactus Cache', spawn: [-7, 1.52, 0], killY: -14, hudMode: 'bonus',
+  v: 1, name: 'Bonus: Cactus Cache', spawn: [-7, .42, 0], killY: -14, hudMode: 'bonus',
   startWarpPad: false, keepPlayFog: true, hugeDropBail: false, sky: 'bryce-golden-hour',
   cameraAirLift: .85, desertHeat: [], jungleStyle: 'painterly',
   atmosphere: { ...DESERT_CANYON_LEVEL.atmosphere, fogNear: 29, fogFar: 140, drawDistance: 480,

@@ -3,7 +3,7 @@ import { puzzleControls } from './puzzle-controls.mjs';
 function* enterYard(c) {
   yield* c.stepFor(20);
   yield* c.hit(c.crateNamed('Trail supplies · tier 1'), 'open the trail supplies');
-  yield* c.walk([-.2, 1.4, 0], 'trail lip');
+  yield* c.walk([-.2, .3, 0], 'trail lip');
   yield* c.hop([4.8, 0, 0], 'drop into the loading yard');
 }
 
@@ -22,7 +22,7 @@ export function* runCactusCache(r) {
   yield* c.walk([x - 1.7, 0, 0], 'preserve the arrow');
   yield* c.charge();
   yield* c.tick({ jumpReleased: true });
-  yield* c.until(() => lift.bangUsed, () => ({ ...c.steer([x, 0, 0]), jumpHeld: true }), { label: 'bounce up to the lift switch', limit: 140 });
+  yield* c.until(() => lift.bangUsed, () => ({ ...c.steer([x, 0, 0]), jumpHeld: true, spinHeld: p.pos.y > 7 }), { label: 'bounce and spin at the top of the fruit trail', limit: 140 });
   c.check(arrow.alive && steps.every(b => !b.pending) && sealed(), 'the lift must reveal only the steps');
   yield* c.until(() => p.grounded, () => c.steer([x - 2, 0, 0]), { label: 'land beside the hoist', limit: 180 });
   yield* c.stepFor(20);
@@ -32,7 +32,15 @@ export function* runCactusCache(r) {
     yield* c.hop([step.mesh.position.x, step.box.max.y, 0], 'spin the load and land on the steel', { airButtons: { spinHeld: true } });
   }
   c.check(steps.every(b => b.alive === !!b.metal), 'each step should retain only the steel');
-  yield* c.hop([24, 7.4, 0], 'reach the high trestle');
+  const deck = r.source.components.find(c => c.nm === 'High line · loading trestle');
+  const landing = [deck.p[0] - deck.s[0] / 2 + 1, deck.p[1] + deck.s[1] / 2, 0];
+  yield* c.charge();
+  yield* c.tick({ jumpReleased: true });
+  yield* c.until(() => p.vVel < .65, {}, { label: 'rise above the last steel step', limit: 60 });
+  yield* c.tick({ jumpHeld: true });
+  yield* c.tick({ jumpReleased: true });
+  yield* c.until(() => p.grounded, () => c.steer(landing), { label: 'double jump to the trestle', limit: 120 });
+  c.check(Math.abs(p.pos.y - landing[1]) < .05, 'missed the timber deck');
 
   const grind = () => {
     const lean = p.balance + p.balanceVel * .12;
@@ -52,7 +60,17 @@ export function* runCactusCache(r) {
   return { id: r.id, state: p.state, cratesBroken: p.cratesBroken, totalCrates: l.totalCrates, deaths: p.totalDeaths - deaths, gemEarned: p.gemEarned };
 }
 
-// Attacking the support first leaves a route to the finish, but no load.
+// A charged crouch jump gets much higher than the ordinary hop. Include
+// the second jump and the full spin reach when trying each switch.
+function* tryFromBelow(c, p, label) {
+  yield* c.charge(26, { grabHeld: true });
+  yield* c.tick({ jumpReleased: true });
+  yield* c.until(() => p.vVel < .65, {}, { label: 'crouch jump apex', limit: 90 });
+  yield* c.tick({ jumpHeld: true });
+  yield* c.tick({ jumpReleased: true });
+  yield* c.until(() => p.grounded, { spinHeld: true }, { label, limit: 120 });
+}
+
 export function* runDryWash(r) {
   const c = puzzleControls(r), { p, l } = r, deaths = p.totalDeaths;
   yield* enterYard(c);
@@ -61,15 +79,15 @@ export function* runDryWash(r) {
   yield* c.hit(base, 'spin the arrow before bouncing');
   c.check(!top.alive && !base.alive, 'the stack is still available');
   yield* c.walk([x, 0, 0], 'stand under the switch');
-  yield* c.charge();
-  yield* c.tick({ jumpReleased: true });
-  yield* c.until(() => p.vVel < .65, {}, { label: 'floor jump apex', limit: 90 });
-  yield* c.tick({ jumpHeld: true });
-  yield* c.tick({ jumpReleased: true });
-  yield* c.until(() => p.grounded, { spinHeld: true }, { label: 'try the lift switch from below', limit: 100 });
+  yield* tryFromBelow(c, p, 'try the lift switch without its arrow');
   c.check(!l.crates.some(b => b.bangUsed) && c.crateNamed('Trestle step 1').pending, 'floor jump bypassed the lift');
-  for (const [edge, y] of [[23, -1.2], [34, -2.4], [44, -3.6], [52, -3.6]]) {
+  const freightSwitch = c.crateNamed('Freight switch');
+  for (const [edge, y] of [[23, -2.75], [34, -3.6], [44, -3.6], [52, -3.6]]) {
     yield* c.walk([edge-1, p.pos.y, 0], 'walk the lower road');
+    if (Math.abs(edge - freightSwitch.mesh.position.x) < 2) {
+      yield* tryFromBelow(c, p, 'try the freight switch from the wash');
+      c.check(!freightSwitch.bangUsed, 'wash jump bypassed the high line');
+    }
     yield* c.hop([edge+3.8, y, 0], 'jump to the next bench');
   }
   for (const side of ['near', 'far']) yield* c.hit(c.crateNamed('Lower canyon · ' + side + ' supplies · tier 1'), 'open the roadside supplies');
