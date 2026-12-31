@@ -24870,3 +24870,37 @@ report found no unwired outlines. It missed the launch from the higher
 bank. The replay reached the switch and swept the line. Both archived
 stock saves picked up the new course and 14 edited variants kept their
 changes.
+
+## 2027-01-01 — The Captain’s Last Ledger · deck and puzzle checks
+
+About **eight minutes from follow-up to the first revised 48/48 clear** in
+[The Merchant Wreck (Grey Box) Bonus](../src/levels/merchant-wreck-greybox-bonus.json).
+Fast drops at either winch hatch seam could miss both decks. The new
+widths keep adjoining edges flush when the game rounds the vertices.
+The dispatch boat has a solid hull. The hoist has full-depth sides and
+low brass rims to catch a jump that meets it on the upstroke.
+
+The hatch trim, arrows, wheel spokes and ship frames now have separate
+faces. A scan of 4,107 triangles found no competing faces with the
+gangplank up or down. The hoist and wheel clear the surrounding timbers
+throughout their travel.
+
+The level and crate checks passed. The player landed on all 301 drops
+on foot, 28 extra drops along the hoist rims and 39 board drops. Two
+full lift cycles held the player steady. Both hatch slams left the
+player's feet on deck. The upright gangplank blocked the player and
+supported the crossing after a spin.
+
+A bounce off the purse used to let a slam break all eight straps from
+below. The strongbox now hangs 2.55 m higher. The longer rope keeps
+the knot at its original height. Follow the fruit up it, swing onto the
+lid and slam through both loads. The same bounce timing missed the
+raised cargo, and spins on the lid left all eight straps intact.
+
+The lower route paid 22/48. Striking the far end of the sling freed the
+life but left eleven outlines. Returning to the marked hatch gave 48/48,
+as did hitting the lower switch first and doubling back for the hoist.
+The linked session paid nothing on failure and 48 once on success.
+
+From the level menu in Chromium at MAX (1280 × 720), the full run
+cleared 48/48 in 26.9 seconds with no deaths or console errors.
