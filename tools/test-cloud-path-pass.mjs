@@ -27,6 +27,13 @@ try{
  };
  const restored=()=>{assert.equal(camera.layers.mask,1);assert.equal(cloud.layers.mask,5);assert.equal(solid.layers.mask,1);assert.equal(scene.background,background);assert.equal(target,null);assert.equal(scissored,true);assert.equal(alpha,.75);assert.deepEqual(viewport.toArray(),[0,400,1280,400]);assert.deepEqual(scissor.toArray(),viewport.toArray());assert.equal(renderer.autoClear,true);assert.equal(renderer.shadowMap.autoUpdate,true);assert.ok(!scene.children.some(o=>o.userData.cloudPathComposite));};
  assert.equal(pass.render(renderer,scene,camera,null),true);restored();assert.equal(pass.diagnostics.width,1152);assert.equal(pass.diagnostics.height,360);
+ // Trip below a bank, turn back, and reuse the original cloud targets.
+ scene.matrixWorldAutoUpdate=false;
+ cloud.geometry=new THREE.BoxGeometry(1,1,1);cloud.position.z=5;scene.updateMatrixWorld();
+ assert.equal(pass.render(renderer,scene,camera,null),false);restored();assert.equal(calls,2);
+ camera.rotation.y=Math.PI;
+ assert.equal(pass.render(renderer,scene,camera,null),true);restored();assert.equal(calls,4);assert.equal(disposals,0);
+ camera.rotation.y=0;scene.matrixWorldAutoUpdate=true;
  for(const phase of [1,2]){calls=0;fail=phase;assert.throws(()=>pass.render(renderer,scene,camera,null),/injected/);restored();}
  fail=0;calls=0;renderer.autoClear=mainAutoClear=false;
  assert.equal(pass.render(renderer,scene,camera,null),true);assert.equal(renderer.autoClear,false);

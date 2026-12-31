@@ -9,7 +9,8 @@ const options={modulePath:'/src/levels/sky-bridge.ts',source:m=>m.SKY_BRIDGE_LEV
 await withBlockworksRuntime(async r=>{
  const {l,source,THREE}=r;
  const boards=l.groundMeshes.filter(m=>m.children.some(c=>c.userData.suspensionDeck));
- assert.equal(boards.length,47,'all timber, rotten and frozen decks retain board skins');
+ assert.equal(boards.length,source.components.filter(c=>c.tex==='bridge-timber'||c.tex==='bridge-ice').length,
+  'all timber, rotten and frozen decks retain board skins');
  assert.equal(boards.filter(m=>source.components[m.userData.editorIdx].p[2]>-487).length,16);
  let aged=0,frozen=0,plankCount=0;
  for(const owner of boards){
@@ -22,8 +23,9 @@ await withBlockworksRuntime(async r=>{
   const bound=new THREE.Box3().setFromObject(planks);
   const target=c.p[1]+(c.t==='crumble'?0:c.s[1]/2)-(skin.frozen?.1:0);
   assert.ok(Math.abs(bound.max.y-target)<.04,'visual boards and collision differ vertically');
-  assert.ok(Math.abs(bound.min.y+.18)<.04,'boards must rest at the lower bearer rope crest');
-  assert.ok(bound.min.x<c.p[0]-1.72&&bound.max.x>c.p[0]+1.72,'boards do not cross both ropes');
+  assert.ok(Math.abs(bound.min.y-(target-.18))<.04,'boards must rest at the lower bearer rope crest');
+  const cross=c.yaw===90?'z':'x',centre=c.p[cross==='z'?2:0];
+  assert.ok(bound.min[cross]<centre-1.72&&bound.max[cross]>centre+1.72,'boards do not cross both ropes');
   for(const m of planks.children){plankCount+=m.count;
    if(skin.rotten)assert.ok(['plank-split','plank-chipped'].includes(m.userData.woodPathModel));}
   if(skin.rotten){aged++;assert.ok(materials.some(m=>m.name.startsWith('Rotten bridge boards')));}
@@ -107,11 +109,12 @@ await withBlockworksRuntime(async r=>{
  r.until(()=>p.grounded&&p.pos.z<-773.8,forward,{maxFrames:110,label:'land the short rebound'});
  reports.push({name:'early-slam',pass:true});
 
- start(0,.1,-1445);
  const end=l.crates.filter(c=>c.nitroBang);
  assert.equal(end.length,1);
+ const switchAt=end[0].mesh.position;
+ start(switchAt.x-4,source.components.find(c=>c.t==='gate').p[1]+.1,switchAt.z);
  r.until(()=>end[0].bangUsed,()=>({...r.steerToward(end[0].mesh.position,{pace:.6}),
-  spinHeld:r.distanceTo(end[0].mesh.position)<1.6}),{maxFrames:220,label:'observatory Nitro switch'});
+  spinHeld:r.distanceTo(end[0].mesh.position)<1.6}),{maxFrames:220,label:'finish Nitro switch'});
  assert.equal(l.crates.filter(c=>c.nitro&&!c.alive).length,8);
  assert.ok(p.grounded&&p.totalDeaths===0);
  reports.push({name:'finish-switch',pass:true,cleared:8});
@@ -214,16 +217,24 @@ function belfries(r){
 }
 
 // Take the opposite pair of suspension decks and the higher, eastern arch
-// at full speed. The cloud-extension test rides the lower western wire.
+// at full speed and stay on the board down to the forest. The cloud-extension
+// test rides the lower western wire and takes the final steps on foot.
 async function crossing(r){
- const {p,l}=r,pilot=createSkyBridgePilot(r.sourceModule,{ice:true,east:true});
+ const {p,l}=r,pilot=createSkyBridgePilot(r.sourceModule,{ice:true,east:true,skateDescent:true});
+ const landings=new Set();
  for(let i=0;i<10000&&p.state!=='finished';i++){
   r.tick(pilot.sample(p,l));pilot.observe(p,l);
   if(p.totalDeaths||p.isBailing)throw new Error('route failed '+JSON.stringify(r.snapshot()));
+  if(p.grounded&&p.freeSkate)landings.add(p.groundHit?.mesh?.userData.editorIdx);
  }
  const {ice,falling,jumps}=pilot.evidence,falls=new Set(falling);
  assert.equal(p.state,'finished');assert.equal(p.totalDeaths,0);assert.equal(ice.length,7);assert.equal(falls.size,22);
  assert.ok(l.checkpoints.every(c=>c.active));
+ for(const [i,c] of r.source.components.entries()){
+  if(c.t==='platform'&&c.solid!==false&&c.p[1]<-5&&c.p[2]>r.sourceModule.SKY_BRIDGE_FINISH[2])
+   assert.ok(landings.has(i),'board missed '+c.nm);
+ }
+ assert.ok(l.crates.some(c=>c.nitroBang&&c.bangUsed),'board missed the forest switch');
  assert.ok(r.trace.some(f=>f.state==='grind'&&f.position[0]>7&&f.position[2]<-1134),'east arch missed');
  const result={name:'continuous-route',pass:true,frames:r.trace.length,jumps,ice:ice.length,falling:falls.size,cratesBroken:p.cratesBroken,
   enemyDefeats:l.enemies.filter(e=>!e.alive).length,final:r.snapshot()};reports.push(result);

@@ -10,6 +10,19 @@ export function cloudPathSize(width:number,height:number){
   return {width:Math.max(1,Math.round(width*h/Math.max(1,height))),height:h};
 }
 
+// Read the same surface up to a metre away (or 2% of the distance).
+// Convert the cutoff back to projected depth once before comparing taps.
+const surfaceDepth=`
+uniform vec2 depthProjection;
+float viewDistance(float d){
+  return depthProjection.y/(2.0*d-1.0+depthProjection.x);
+}
+float surfaceLimit(float d){
+  float z=viewDistance(d);
+  return .5*(depthProjection.y/(z+max(1.0,z*.02))-depthProjection.x+1.0);
+}
+`;
+
 /** Low-resolution cloud colour/depth, composited against the full-resolution
  * scene depth. Opaque silhouettes stay crisp; only the cloud image is filtered.
  * The density field, geometry and ray spacing are independent of this target. */
@@ -20,56 +33,120 @@ export class CloudPathPass {
   private featherTarget:THREE.WebGLRenderTarget|null=null;
   private readonly clouds:THREE.Object3D[]=[];
   private readonly masks:number[]=[];
+  private readonly frustum=new THREE.Frustum();
+  private readonly projectionView=new THREE.Matrix4();
   private readonly viewport=new THREE.Vector4();
   private readonly scissor=new THREE.Vector4();
   private readonly physicalViewport=new THREE.Vector4();
   private readonly targetViewport=new THREE.Vector4();
   private readonly clearColor=new THREE.Color();
   private frames=0;
+  private readonly depthProjection=new THREE.Vector2();
   private readonly featherMaterial=new THREE.ShaderMaterial({
     name:'Cloud edge feather · 360p',depthTest:false,depthWrite:false,toneMapped:false,blending:THREE.NoBlending,
-    uniforms:{tCloud:{value:null},texel:{value:new THREE.Vector2()}},
+    glslVersion:THREE.GLSL3,
+    uniforms:{tCloud:{value:null},tDepth:{value:null},texel:{value:new THREE.Vector2()},depthProjection:{value:this.depthProjection}},
     vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`,
-    fragmentShader:`uniform sampler2D tCloud;uniform vec2 texel;varying vec2 vUv;
+    fragmentShader:`uniform sampler2D tCloud,tDepth;uniform vec2 texel;varying vec2 vUv;
+layout(location=0) out vec4 feather;
+layout(location=1) out vec4 surface;
+${surfaceDepth}
 void main(){
   vec4 c=texture2D(tCloud,vUv);
   vec4 l=texture2D(tCloud,vUv-vec2(texel.x,0.0)),r=texture2D(tCloud,vUv+vec2(texel.x,0.0));
   vec4 b=texture2D(tCloud,vUv-vec2(0.0,texel.y)),t=texture2D(tCloud,vUv+vec2(0.0,texel.y));
+  float cZ=texture(tDepth,vUv).r;
+  vec4 d=vec4(texture(tDepth,vUv-vec2(texel.x,0)).r,texture(tDepth,vUv+vec2(texel.x,0)).r,
+    texture(tDepth,vUv-vec2(0,texel.y)).r,texture(tDepth,vUv+vec2(0,texel.y)).r);
+  // Carry depth out as far as the feather. At the join of two clouds
+  // filter each separately to keep intervening solids visible.
+  float depth=cZ<1.0?cZ:min(min(d.x,d.y),min(d.z,d.w));
+  float z=viewDistance(depth);
+  vec4 separation=abs(depthProjection.y/(2.0*d-1.0+depthProjection.x)-z)/max(1.0,z*.02);
+  vec4 same=max(step(separation,vec4(1)),step(1.0,d));
+  l=mix(c,l,same.x);r=mix(c,r,same.y);b=mix(c,b,same.z);t=mix(c,t,same.w);
+  // Suppress small depth fluctuations where a solid pierces the mist.
+  // Do not pull the outline toward clear sky or another cloud.
+  vec4 weight=(1.0-smoothstep(.30,.85,separation))*(1.0-step(1.0,d));
+  depth+=dot(d-depth,weight)/(1.8+dot(weight,vec4(1)));
+  // Mark the lower-left corner of each 2x2 footprint that could need
+  // two depth tests. RGB holds 24-bit depth. Using RGBA8 here keeps
+  // this pass available on devices with only half-float colour buffers.
+  float diag=texture(tDepth,vUv+texel).r;
+  float lo=min(min(cZ,d.y),min(d.w,diag)),hi=max(max(cZ,d.y),max(d.w,diag));
+  uvec3 bits=uvec3(uint(round(depth*16777215.0)));
+  vec3 rgb=vec3((bits>>uvec3(16,8,0))&255u)/255.0;
+  // A steep, continuous face can also cut through a wall between
+  // samples. Mark a relative change of 0.3% without two extra divides.
+  float steep=step(.003*(.5-.5*depthProjection.x-lo),hi-lo);
+  float separate=float(hi>=1.0||hi>surfaceLimit(lo));
+  surface=vec4(rgb,lo>=1.0 ? 0.0 : max(.5*steep,separate));
   vec4 change=max(max(abs(c-l),abs(c-r)),max(abs(c-b),abs(c-t)));
   float edge=smoothstep(.025,.14,max(max(change.r,change.g),max(change.b,change.a)));
   // One low-resolution pixel of gradient at coverage/shading discontinuities.
   // Smooth cloud interiors pass through unchanged. Colour stays premultiplied.
-  gl_FragColor=mix(c,(c*4.0+l+r+b+t)/8.0,edge);
+  feather=mix(c,(c*4.0+l+r+b+t)/8.0,edge);
 }`,
   });
   private readonly featherQuad=new FullScreenQuad(this.featherMaterial);
   private readonly material=new THREE.ShaderMaterial({
     name:'Cloud path · smooth 360p composite',glslVersion:THREE.GLSL3,
-    uniforms:{tCloud:{value:null},tDepth:{value:null},depthProjection:{value:new THREE.Vector2()}},
+    uniforms:{tCloud:{value:null},tDepth:{value:null},feathered:{value:true},depthProjection:{value:this.depthProjection}},
     transparent:true,premultipliedAlpha:true,depthTest:true,depthWrite:true,
-    vertexShader:`varying vec2 vUv;
-void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`,
+    vertexShader:`varying vec2 vUv;flat out int behind;
+void main(){
+  vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0,1);
+  behind=gl_VertexID<3?1:0;
+}`,
     fragmentShader:`out vec4 cloudOutput;
 #define gl_FragColor cloudOutput
-uniform sampler2D tCloud,tDepth;uniform vec2 depthProjection;varying vec2 vUv;
-float viewDistance(float depth){return depthProjection.y/(depth*2.0-1.0+depthProjection.x);}
-float cloudDepth(){
-  ivec2 size=textureSize(tDepth,0);vec2 p=vUv*vec2(size)-.5,f=fract(p);ivec2 a=ivec2(floor(p));
-  vec4 d=vec4(texelFetch(tDepth,clamp(a,ivec2(0),size-1),0).r,
-    texelFetch(tDepth,clamp(a+ivec2(1,0),ivec2(0),size-1),0).r,
-    texelFetch(tDepth,clamp(a+ivec2(0,1),ivec2(0),size-1),0).r,
-    texelFetch(tDepth,clamp(a+ivec2(1,1),ivec2(0),size-1),0).r);
-  float nearDepth=min(min(d.x,d.y),min(d.z,d.w)),farDepth=max(max(d.x,d.y),max(d.z,d.w));
-  float nearest=f.y<.5?(f.x<.5?d.x:d.y):(f.x<.5?d.z:d.w);
-  // Interpolate continuous cloud surfaces, not empty sky or separate roads.
-  // Manual filtering also works on drivers without linear depth-texture reads.
-  if(farDepth>=1.0||viewDistance(farDepth)-viewDistance(nearDepth)>max(1.0,viewDistance(nearDepth)*.02))return nearest;
-  return mix(mix(d.x,d.y,f.x),mix(d.z,d.w,f.x),f.y);
+uniform sampler2D tCloud,tDepth;uniform bool feathered;varying vec2 vUv;flat in int behind;
+${surfaceDepth}
+float readDepth(vec4 sampleDepth){
+  // Each stored byte arrives normalized. 16777215 / 255 = 65793.
+  return feathered?dot(sampleDepth.rgb,vec3(65536,256,1))/65793.0:sampleDepth.r;
 }
 void main(){
+  ivec2 last=textureSize(tDepth,0)-1;
+  vec2 p=clamp(vUv*vec2(last+1)-.5,vec2(0),vec2(last)),f=fract(p);
+  ivec2 a=ivec2(p),b=min(a+1,last);
+  vec4 first=texelFetch(tDepth,a,0);
+  // Clear sky and ordinary faces reject the second depth test in one fetch.
+  if(behind!=0&&feathered&&first.a==0.0)discard;
   vec4 cloud=texture(tCloud,vUv);
   if(cloud.a<.001)discard;
-  gl_FragDepth=cloudDepth();
+  vec4 d=vec4(readDepth(first),readDepth(texelFetch(tDepth,ivec2(b.x,a.y),0)),
+    readDepth(texelFetch(tDepth,ivec2(a.x,b.y),0)),readDepth(texelFetch(tDepth,b,0)));
+  vec4 w=vec4(1.0-f.x,f.x,1.0-f.x,f.x)*vec4(1.0-f.y,1.0-f.y,f.y,f.y);
+  // Exclude the clear value from depth interpolation at the boundary.
+  float nearest=min(min(d.x,d.y),min(d.z,d.w));
+  w*=1.0-step(1.0,d);
+  if(!feathered||first.a>.75){
+    vec4 front=w*step(d,vec4(surfaceLimit(nearest))),back=w-front;
+    if(dot(back,vec4(1))>0.0){
+      // Resolve only the split footprint manually. Divide out the later
+      // foreground blend so both layers still sum to the filtered colour.
+      vec4 c0=texelFetch(tCloud,a,0),c1=texelFetch(tCloud,ivec2(b.x,a.y),0),
+           c2=texelFetch(tCloud,ivec2(a.x,b.y),0),c3=texelFetch(tCloud,b,0);
+      mat4 taps=mat4(c0,c1,c2,c3);
+      cloud=taps*front;
+      if(behind!=0)cloud=taps*back/max(1.0-cloud.a,.0001);
+      else if(cloud.a<.001)discard;
+      w=behind!=0?back:front;
+    }else if(behind!=0)discard;
+  }
+  float support=dot(w,vec4(1));
+  if(support<=0.0)discard;
+  float depth=nearest+dot(d-nearest,w)/support;
+  if(feathered&&first.a>0.0&&first.a<.75){
+    // On a steep face, test half the opacity on each side of a contact.
+    // Bound both depths to the four taps so a post in front stays sharp.
+    vec2 slope=abs(vec2(mix(d.y-d.x,d.w-d.z,f.y),mix(d.z-d.x,d.w-d.y,f.x)));
+    float radius=max(slope.x,slope.y)*.22;
+    depth=clamp(depth+(behind!=0?radius:-radius),nearest,max(max(d.x,d.y),max(d.z,d.w)));
+    cloud*=behind!=0 ? 1.0/(2.0-cloud.a) : .5;
+  }
+  gl_FragDepth=depth;
   // Filtering premultiplied colour avoids dark fringes at the cloud outline.
   gl_FragColor=vec4(cloud.rgb/max(cloud.a,.0001),cloud.a);
   #include <tonemapping_fragment>
@@ -77,7 +154,10 @@ void main(){
   #include <premultiplied_alpha_fragment>
 }`,
   });
-  private readonly composite=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.material);
+  // Ordered fullscreen triangles in a single draw. One for split pixels
+  // behind the front layer, then the normal cloud composite for all pixels.
+  private readonly composite=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',
+    new THREE.Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0, -1,-1,0, 3,-1,0, -1,3,0],3)),this.material);
 
   constructor(){
     this.composite.name='Cloud path · 360p layer';
@@ -92,7 +172,7 @@ void main(){
   get diagnostics(){return {enabled:this.enabled,featherEdges:this.featherEdges,heightLimit:CLOUD_PATH_HEIGHT,
     width:this.target?.width??0,height:this.target?.height??0,
     clouds:this.clouds.length,frames:this.frames,
-    targetBytes:this.target?this.target.width*this.target.height*(12+(this.featherTarget?8:0)):0};}
+    targetBytes:this.target?this.target.width*this.target.height*(12+(this.featherTarget?12:0)):0};}
 
   render(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.Camera,target:THREE.WebGLRenderTarget|null):boolean {
     this.clouds.length=this.masks.length=0;
@@ -104,6 +184,15 @@ void main(){
       }
     });
     if(!this.clouds.length){this.release();return false;}
+    // The world frame has already updated these matrices. When the camera
+    // goes below the bank and faces away, skip even the fullscreen work.
+    // Keep the targets for a turn back. Standalone renders can still have
+    // pending scene transforms, so let Three handle their culling.
+    if(!scene.matrixWorldAutoUpdate){
+      if(!camera.parent&&camera.matrixWorldAutoUpdate)camera.updateMatrixWorld();
+      this.frustum.setFromProjectionMatrix(this.projectionView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      if(!this.clouds.some(m=>!m.frustumCulled||this.frustum.intersectsObject(m)))return false;
+    }
     const previousTarget=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel();
     renderer.getViewport(this.viewport);renderer.getScissor(this.scissor);renderer.getCurrentViewport(this.physicalViewport);
     const scissorTest=renderer.getScissorTest(),autoClear=renderer.autoClear;
@@ -121,7 +210,9 @@ void main(){
       renderer.autoClear=true;renderer.setRenderTarget(this.target);renderer.setScissorTest(false);
       renderer.setClearColor(0,0);renderer.render(scene,camera);
 
+      this.depthProjection.set(camera.projectionMatrix.elements[10],camera.projectionMatrix.elements[14]);
       if(this.featherEdges){
+        this.featherMaterial.uniforms.tDepth.value=this.target!.depthTexture;
         this.featherMaterial.uniforms.tCloud.value=this.target!.texture;
         this.featherMaterial.uniforms.texel.value.set(1/size.width,1/size.height);
         renderer.setRenderTarget(this.featherTarget);this.featherQuad.render(renderer);
@@ -134,8 +225,8 @@ void main(){
       this.bindTarget(renderer,target,target===previousTarget?face:0,target===previousTarget?mip:0,target===previousTarget?this.physicalViewport:undefined);
       if(target===null){renderer.setViewport(this.viewport);renderer.setScissor(this.scissor);renderer.setScissorTest(scissorTest);}
       this.material.uniforms.tCloud.value=(this.featherEdges?this.featherTarget!:this.target!).texture;
-      this.material.uniforms.tDepth.value=this.target!.depthTexture;
-      this.material.uniforms.depthProjection.value.set(camera.projectionMatrix.elements[10],camera.projectionMatrix.elements[14]);
+      this.material.uniforms.tDepth.value=this.featherEdges?this.featherTarget!.textures[1]:this.target!.depthTexture;
+      this.material.uniforms.feathered.value=this.featherEdges;
       this.composite.layers.mask=cameraMask;scene.add(this.composite);
       // An ocean primary may already own the opaque colour/depth beneath us.
       // Clear the cloud target above, but preserve the caller's main-pass policy.
@@ -171,16 +262,19 @@ void main(){
       this.target.texture.name='Cloud path · 360p linear colour';
       this.target.depthTexture=new THREE.DepthTexture(width,height,THREE.UnsignedIntType);
       this.target.depthTexture.name='Cloud path · 360p depth';
-      // Keep depth sampling portable across WebGL drivers. Only cloud colour
-      // is feathered; opaque object silhouettes use the native scene depth.
+      // Keep depth filtering explicit and portable. Opaque object silhouettes
+      // always use the native scene depth.
       this.target.depthTexture.minFilter=this.target.depthTexture.magFilter=THREE.NearestFilter;
     }else if(this.target.width!==width||this.target.height!==height)this.target.setSize(width,height);
-    if(!this.featherTarget){
-      this.featherTarget=new THREE.WebGLRenderTarget(width,height,{type:THREE.HalfFloatType,
+    if(this.featherEdges&&!this.featherTarget){
+      this.featherTarget=new THREE.WebGLRenderTarget(width,height,{count:2,type:THREE.HalfFloatType,
         minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false});
       this.featherTarget.texture.name='Cloud path · feathered 360p colour';
-    }else if(this.featherTarget.width!==width||this.featherTarget.height!==height)this.featherTarget.setSize(width,height);
+      const depth=this.featherTarget.textures[1];
+      depth.name='Cloud path · edge depth';depth.type=THREE.UnsignedByteType;
+      depth.minFilter=depth.magFilter=THREE.NearestFilter;
+    }else if(this.featherTarget&&(this.featherTarget.width!==width||this.featherTarget.height!==height))this.featherTarget.setSize(width,height);
   }
-  release(){this.target?.dispose();this.featherTarget?.dispose();this.target=this.featherTarget=null;this.material.uniforms.tCloud.value=this.material.uniforms.tDepth.value=this.featherMaterial.uniforms.tCloud.value=null;this.clouds.length=this.masks.length=0;}
+  release(){this.target?.dispose();this.featherTarget?.dispose();this.target=this.featherTarget=null;this.material.uniforms.tCloud.value=this.material.uniforms.tDepth.value=this.featherMaterial.uniforms.tCloud.value=this.featherMaterial.uniforms.tDepth.value=null;this.clouds.length=this.masks.length=0;}
   dispose(){this.release();this.composite.geometry.dispose();this.material.dispose();this.featherMaterial.dispose();this.featherQuad.dispose();}
 }

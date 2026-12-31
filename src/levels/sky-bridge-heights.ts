@@ -298,7 +298,7 @@ export function extendSkyBridge({add,island,suspension}:BridgeKit){
   trail(24,'Keep the board rolling',0,[-1340,-1347,-1354,-1361,-1368,-1375]);
 
   // Pull off the board line for the caches, or keep the run-up clear and
-  // continue through. The last green switch is left of the final arch.
+  // continue through. The green switch is on the last forest bank.
   cache(19,'Bank after the bend',3.8,-1043,[4,3]);
   guard(19,'Spring shell at the east wind stash','turtle',-3,-1041,.7,1.4);
   cache(19,'Shell guard’s prize',-4.6,-1043,[3,2,1],'life');

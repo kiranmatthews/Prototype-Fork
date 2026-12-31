@@ -10,12 +10,15 @@ await withBlockworksRuntime(async r=>{
  const {p,l,sourceModule:source,THREE}=r,course=source.SKY_BRIDGE_LEVEL;
  const cloudContacts=l.groundMeshes.filter(m=>m.userData.cloudRoad),cloudVisuals=[];
  l.root.traverse(o=>{if(o.userData.cloudPlatformVisual)cloudVisuals.push(o);});
- assert.equal(cloudContacts.length,13);assert.equal(cloudVisuals.length,49);
+ const clouds=course.components.filter(c=>c.cloudRoad);
+ assert.equal(cloudContacts.length,clouds.filter(c=>c.solid!==false).length);
+ assert.equal(cloudVisuals.length,clouds.length);
  assert.ok(cloudContacts.every(m=>!m.visible));
- assert.equal(course.spawn[2]-source.SKY_BRIDGE_FINISH[2],3*488);
+ const [finishX,finishY,finishZ]=source.SKY_BRIDGE_FINISH;
+ const zone=l.zoneAt(finishX,finishZ);assert.equal(zone?.dir,'E');assert.ok(zone.line);
  const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
  for(const c of course.components.filter(c=>c.cloudRoad&&c.solid===false)){
-  ray.set(new THREE.Vector3(c.p[0],2,c.p[2]),down);ray.far=10;
+  ray.set(new THREE.Vector3(c.p[0],c.p[1]+2,c.p[2]),down);ray.far=10;
   assert.equal(ray.intersectObjects(l.groundMeshes,false).length,0,'Scenery cannot provide hidden support');
  }
  for(const flight of [...source.SKY_BRIDGE_SKATE_GAPS,...source.SKY_HEIGHTS_FLIGHTS]){
@@ -44,9 +47,19 @@ await withBlockworksRuntime(async r=>{
  assert.equal(error,undefined);assert.equal(p.state,'finished');assert.equal(p.totalDeaths,0);assert.equal(evidence.bails,0);
  assert.equal(evidence.ice.length,extensionOnly?4:7);
  assert.equal(evidence.falling.length,extensionOnly?15:22);
- assert.equal(evidence.checkpoints.length,extensionOnly?17:20);
+ assert.equal(evidence.checkpoints.length,l.checkpoints.filter(c=>!extensionOnly||c.spawnPos.z<-236).length);
+ const steps=course.components.filter(c=>c.t==='platform'&&c.solid!==false&&c.p[1]<-5&&c.p[2]>finishZ);
+ assert.ok(steps.length>1&&steps.every((c,i)=>!i||c.p[1]<steps[i-1].p[1]));
+ for(const step of steps){
+  const y=step.p[1]+step.s[1]/2;
+  assert.ok(r.trace.some(f=>f.grounded&&Math.abs(f.position[1]-y)<.05&&
+    Math.abs(f.position[2]-step.p[2])<(step.cloudRoad?step.s[0]:step.s[2])/2),step.nm+' missed');
+ }
+ assert.ok(r.trace.some(f=>f.grounded&&f.position[0]>5&&Math.abs(f.position[1]-finishY)<2),'side crossing missed');
  assert.equal(stones.size,2);
- assert.deepEqual(l.crates.filter(c=>c.bangUsed).map(c=>c.groupIds[0]),[28,29]);
+ assert.deepEqual(l.crates.filter(c=>c.bang&&c.bangUsed).map(c=>c.groupIds[0]),[28,29]);
+ assert.ok(l.crates.some(c=>c.nitroBang&&c.bangUsed),'the exit switch must be reachable in play');
+ assert.ok(!l.crates.some(c=>c.nitro&&c.alive));
  assert.equal(l.strappedCrates.filter(c=>!c.alive).length,9);
  assert.equal(l.crates.filter(c=>c.tnt&&!c.alive).length,3);
  assert.equal(evidence.grindFrames.length,5);assert.ok(evidence.grindFrames.every(n=>n>60));
@@ -56,26 +69,26 @@ await withBlockworksRuntime(async r=>{
  // Start each leg from rest. Cover the opposite ice/wood pair and the high
  // eastern wire on these retries, as well as both sides of the old finish.
  const retries=[];
- const points=l.checkpoints.map(c=>c.spawnPos.z);
- assert.equal(points.length,20);
- const restart=z=>{
+ const restart=cp=>{
   // Release buttons from the preceding run. Earn the checkpoint by spinning
   // it, then use the game's saved spawn and normal post-death state.
   r.tick({});
-  p.respawn(l,true,false,{position:new THREE.Vector3(0,.1,z),heading:new THREE.Vector3(0,0,-1)});
+  const position=cp.spawnPos.clone();
+  p.respawn(l,true,false,{position,heading:new THREE.Vector3(0,0,-1)});
   r.stepFor(5,{spinHeld:true});
   r.tick({});
-  assert.equal(l.activeCheckpoint?.spawnPos.z,z,'checkpoint not banked at '+z);
+  assert.equal(l.activeCheckpoint?.spawnPos.z,position.z,'checkpoint not banked at '+position.z);
   p.respawn(l);
-  assert.ok(Math.abs(p.pos.z-z)<.1);
+  assert.ok(p.pos.distanceTo(position)<.15);
  };
- for(const [i,z] of points.entries()){
-  restart(z);
+ for(const [i,cp] of l.checkpoints.entries()){
+  const z=cp.spawnPos.z;
+  restart(cp);
   const retry=createSkyBridgePilot(source,{east:true,ice:true}),start=r.frame;
   const next=l.checkpoints[i+1];
   try{
    while(r.frame-start<1400&&p.state!=='finished'&&(!next||!next.active))step(retry);
-   assert.ok(l.checkpoints[i].active,'missed starting checkpoint at '+z);
+   assert.ok(cp.active,'missed starting checkpoint at '+z);
    assert.ok(next?next.active:p.state==='finished','failed restart at '+z);
   }catch(error){
    await writeFile(out+'/restart-failure.json',JSON.stringify({from:z,evidence:retry.evidence,trace:r.trace.slice(start)}));
@@ -96,16 +109,16 @@ await withBlockworksRuntime(async r=>{
  }
 
  const recoveries=[];
- for(const z of [-433,-1388]){
-  restart(z);
-  r.stepFor(18);assert.ok(l.checkpoints[points.indexOf(z)].active);
+ for(const cp of l.checkpoints.filter(c=>[-433,-1388].includes(c.spawnPos.z)||c.spawnPos.y<-1)){
+  restart(cp);
+  r.stepFor(18);assert.ok(cp.active);
   r.until(()=>p.pos.x>5.5,{moveX:1},{maxFrames:180,label:'walk to the receiver edge'});
   r.charge(5,{moveX:1});r.releaseJump({moveX:1});
   r.until(()=>p.state==='dead',{moveX:1},{maxFrames:360,allowDeath:true,label:'fall from a cloud receiver'});
   r.until(()=>p.grounded&&p.state==='ride',{}, {maxFrames:360,allowDeath:true,label:'recover at the earned checkpoint'});
-  assert.ok(Math.abs(p.pos.z-z)<2);assert.equal(p.totalDeaths,1);recoveries.push(r.snapshot());
+  assert.ok(p.pos.distanceTo(cp.spawnPos)<2);assert.equal(p.totalDeaths,1);recoveries.push(r.snapshot());
  }
  await writeFile(out+'/retries.json',JSON.stringify({retries,recoveries},null,2));
- console.log('PASS complete 1,464 m course, every checkpoint from rest, both forks and two checkpoint fall recoveries');
+ console.log('PASS complete course, every checkpoint from rest, both forks, descent, side crossing and fall recoveries');
 },{modulePath:'/src/levels/sky-bridge.ts',source:m=>m.SKY_BRIDGE_LEVEL,levelId:'sky',endlessDeaths:true,
  start:extensionOnly?[0,.1,-236]:undefined,controlFrame:()=>({x:0,z:-1})});

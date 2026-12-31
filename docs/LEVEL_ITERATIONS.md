@@ -23530,3 +23530,83 @@ another try. The tutorial’s button cue calls for a body slam. The full
 input-only run finished in 135 seconds with zero deaths. The focused
 King Tide check covers all six crown approaches, neutral and reversed
 input, held-Jump and slam boosts, a soft landing and a finishing slam.
+
+## 2026-12-31 — Sky Bridge, below the cloud line
+
+**Prompt to playable** took about 16 minutes to the first MAX browser pass.
+A full-speed board run then overshot the seventh landing. The longer
+landings now catch that run as well as a series of short hops on foot.
+
+Daybreak leads into twelve drops of 11–18 m each, for a total descent
+of 180 m. Six cloud platforms have straight timber landing marks and
+chevrons at takeoff. Two stone courts divide the descent into flights
+of four. The last flight passes the treetops and lands on a forest trail.
+A fallen tree turns the route right for a 68 m side view with two jumps
+and one more sprung timber bridge.
+
+The previous 1,501 components keep their order. The exit and green Nitro
+switch moved to the clearing. Four new checkpoints and twenty wooden
+boxes bring the count to 375 including the bonus. The crystal, three
+foundry puzzles, 47 earlier suspended decks and medal times are unchanged.
+Invisible pits keep the old crossing's fall limit and step down with
+the route. Both stock copies of the previous course, before and after
+crate sizing, follow the new version. Edited copies stay with their owner.
+
+The cloud pass still marches at up to 360 lines. It now carries depth out
+to the feathered edge and separates overlapping clouds when an opaque
+object could be between them. Each volume stores a conservative distance
+through empty space in its unused alpha channel. This skips empty samples
+without moving the remaining samples. The pass also skips a view that
+has no clouds in its frustum.
+
+At 1920 × 1080 the largest adjacent brightness step on the diagonal
+white-on-black test fell from 191 to 64 out of 255. The overlap test
+found no blue behind the wall and no changes to the thin foreground
+post. Both views of the seeded cloud matched a full march within one
+colour step. The ordinary and ocean paths produced identical pixels, and
+an injected cloud draw failure left the next frame usable.
+
+All 720 rows in the steep wall test had a blended edge. Reusing the
+sun sampling offsets and the cloud shape calculations roughly halved
+the CPU time needed to prepare this level's clouds, even with the sixteen
+new volumes. All 40,073,544 samples retained their density and light.
+In Chromium's software renderer, nine alternating batches of three draws
+at 1080p averaged 12% less time for the three-cloud scene.
+
+Across 16 moving views of the same clouds against a wall, the count of
+green-channel changes over 90 out of 255 fell from 4,443 to 1,532.
+A wider nine-sample filter helped two overlapping opaque test sheets,
+but cost more time and produced more sharp contacts on the real clouds.
+The shipped filter keeps the four nearest samples at native resolution.
+
+A second board run after the high-speed skating update touched all twelve
+landings but caught the switch on the way down from the last jump. Moving
+it three metres towards the gate cleared the landing. The repeat run
+peaked at 30.5 m/s and finished without a wipeout. The four new caches
+passed the same support, collection and reset checks as the earlier ones.
+
+The western route finished in 163.58 s and the eastern board route in
+136.98 s. Both took all 24 checkpoints without dying. Every checkpoint
+worked from rest. Five deliberate falls returned to the earned checkpoint,
+including one from each temple and the trail. A separate run took the
+clock at spawn and earned gold in 148.17 s. Camera checks covered the
+descent and both forest jumps at 16:10, 16:9, 4:3 and 9:16.
+
+Looking straight down between clouds also exposed spokes from the last
+row of the painted sky. Fading that row still left a small star where the
+renderer sampled smaller mipmaps. The existing sky haze now reaches full
+fog at the bottom of the painting, fading across its lowest 6%. The two
+angles come from the panorama scale and horizon when the theme loads.
+
+At MAX (1280 × 800), Chromium loaded the stock archive through MENU,
+accepted L and K, and ran from spawn to the gate with no deaths, bails or
+console errors. All three foundry sequences worked, the deck flexed under
+the rider and the green switch cleared all eight Nitros. Cloud rendering
+stopped at the treetops and stayed off through the finish. The Sky Bridge
+validator, production build and release size check passed.
+
+After integrating the Grove and Treehouse changes, the foot and board
+routes from checkpoint 19 matched their earlier runs frame for frame.
+The cloud-sea and sky reset checks passed. The editor atmosphere suite
+passed 445 of 449 checks. Its four Gouraud Vortex comparisons have no
+entry in the existing reference file.

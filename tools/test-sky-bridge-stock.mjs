@@ -14,12 +14,25 @@ try {
   const {migrateCrateLayout} = await server.ssrLoadModule('/src/crateDimensions.ts');
   const {edgeGrindingFingerprint} = await server.ssrLoadModule('/src/edgeGrindingMigration.ts');
   const builtin = api.BUILTIN_LEVELS.find(e => e.id === 'sky');
-  assert.deepEqual(builtin.data.components.filter(c => c.t === 'gate').map(c => c.p), [[0,0,-1459]]);
-  assert.deepEqual(builtin.data.components.filter(c => c.kind === 'nitrobang').map(c => c.p), [[-3.2,0,-1452.8]]);
-  assert.equal(builtin.data.components.filter(c => c.t === 'checkpoint').length, 20);
+  const gates = builtin.data.components.filter(c => c.t === 'gate');
+  assert.equal(gates.length, 1);
+  const [gate] = gates;
+  assert.equal(gate.yaw, 90);
+  assert.ok(gate.p[0] > 0 && gate.p[1] < 0 && gate.p[1] > builtin.data.killY);
+  // Recover the last published stock copy from the unchanged prefix. The
+  // terminal pair moved together so the Nitro clear still pays out at the gate.
+  const heights = structuredClone(builtin.data);
+  heights.components.length = 1501;
+  heights.groups.length = 29;
+  heights.killY = -24;
+  const oldGate = heights.components.find(c => c.t === 'gate');
+  oldGate.p = [0,0,-1459]; oldGate.grp = 11; delete oldGate.yaw;
+  Object.assign(heights.components.find(c => c.kind === 'nitrobang'),
+    {p:[-3.2,0,-1452.8],nm:'Nitro clear beside the observatory landing',grp:11});
+  assert.equal(edgeGrindingFingerprint(heights), '667078:2b43398d:8b49d0f', 'all three crossings must survive');
   // Reconstruct the original course without another copy of its meshes.
   // Even the order of the original 479 components matters to saved editor IDs.
-  const old = structuredClone(builtin.data);
+  const old = structuredClone(heights);
   old.groups.length = 12;
   old.components.length = 479;
   delete old.medalTimes;
@@ -27,13 +40,15 @@ try {
   old.components.find(c => c.kind === 'nitrobang').p[2] = -476.8;
   assert.equal(edgeGrindingFingerprint(old), '252974:da49ed67:1e967903', 'the entire original 488 m must survive');
   const length = data => data.spawn[2] - data.components.find(c => c.t === 'gate').p[2];
-  assert.equal(length(builtin.data), 3 * length(old));
+  assert.equal(length(heights), 3 * length(old));
+  assert.ok(length(builtin.data) > length(heights));
   assert.ok(builtin.data.components.some(c => c.strapped));
   assert.equal(builtin.data.components.filter(c => c.t === 'spinbridge').length, 0);
   for (const file of ['sky-bridge-legacy.json', 'sky-bridge-placement-legacy.json',
-    'sky-bridge-cloud-v1.json.gz', 'sky-bridge-construction-v1.json.gz', 'sky-bridge-before-cloud-extension.json.gz', 'sky-bridge-before-crate-refresh.json.gz', '488m']) {
-    const bytes = file === '488m' ? null : await readFile(new URL('./fixtures/' + file, import.meta.url));
-    const raw = bytes ? JSON.parse(file.endsWith('.gz') ? gunzipSync(bytes) : bytes) : {id:'sky',name:old.name,data:old};
+    'sky-bridge-cloud-v1.json.gz', 'sky-bridge-construction-v1.json.gz', 'sky-bridge-before-cloud-extension.json.gz', 'sky-bridge-before-crate-refresh.json.gz', '488m', '1464m']) {
+    const data = file === '488m' ? old : file === '1464m' ? heights : null;
+    const bytes = data ? null : await readFile(new URL('./fixtures/' + file, import.meta.url));
+    const raw = bytes ? JSON.parse(file.endsWith('.gz') ? gunzipSync(bytes) : bytes) : {id:'sky',name:data.name,data};
     const alreadyMigrated = structuredClone(raw);
     migrateCrateLayout(alreadyMigrated.data);
     for (const entry of [raw, alreadyMigrated]) {
@@ -45,7 +60,7 @@ try {
       assert.equal(api.getUserLevels()[0].data.components.length, raw.data.components.length);
       const working = api.getEditData('sky');
       assert.equal(working.crateLayoutRevision, 1, 'editor uses enlarged crate coordinates');
-      assert.equal(working.components.find(c => c.t === 'gate').p[2], -1459);
+      assert.deepEqual(working.components.find(c => c.t === 'gate').p, gate.p);
       assert.equal(builtin.data.crateLayoutRevision, undefined, 'source remains untouched');
       for (const edit of [e => e.data.components[0].p[0] += .01,
         e => e.data.components[0].nm = 'My platform', e => e.data.spawn[0] += .01,
@@ -81,5 +96,5 @@ try {
     assert.ok(api.setUserLevels([edit]));
     assert.deepEqual(api.findLevel(entry.id).data, api.getUserLevels()[0].data, 'edited river must remain local');
   }
-  console.log('PASS 7 historical Sky Bridge versions, 14 raw/migrated saves, 98 authored variants, Carlisle/Ripcord stock selection, archive preservation and deferred crate layout.');
+  console.log('PASS historical and edited Sky Bridge saves, Carlisle/Ripcord stock selection, archive preservation and deferred crate layout.');
 } finally { await server.close(); }

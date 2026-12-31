@@ -840,7 +840,17 @@ function applyTheme(): void {
   skyHazeColor.value.copy(sceneFogColor);
   skyHazeStrength.value=(!level.water||level.isCampaignMap)&&atmosphere.backdrop==='painted sky'&&atmosphere.fogEnabled?(level.isCampaignMap ? .78 : 1):0;
   skyOpaqueBackdrop.value=atmosphere.backdrop==='painted sky'?1:0;
-  skyProjection.setHazeElevation(atmosphere.hazeElevation??SKY_PRESETS[skyPreset].hazeElevation??.26);
+  if (skyPreset === 'clouds' && !skystreamSkyActive && !level.water && atmosphere.backdrop === 'sky' && atmosphere.fogEnabled) {
+    // Looking down the descent stretches the panorama's clamped last row
+    // into spokes. Use the existing haze across the bottom 6% of the image.
+    // Invert cfgSkyTex so every mip meets the fog at the same angle.
+    const horizon = presetHorizonV(skyPreset);
+    const elevation = (v: number) => Math.sin((v - horizon) * Math.PI / SKY_K);
+    skyHazeStrength.value = 1;
+    skyProjection.setHazeElevation(elevation(.06), elevation(0));
+  } else {
+    skyProjection.setHazeElevation(atmosphere.hazeElevation??SKY_PRESETS[skyPreset].hazeElevation??.26);
+  }
   skyProjection.setStormGlow(0,Math.PI);stormSquall.stop();
   scene.fog = editorViewActive || !atmosphere.fogEnabled ? null :
     new THREE.Fog(sceneFogColor, atmosphere.fogNear, atmosphere.fogFar);

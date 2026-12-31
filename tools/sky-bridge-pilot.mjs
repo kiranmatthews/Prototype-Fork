@@ -1,6 +1,6 @@
 const clamp=(n,limit=1)=>Math.max(-limit,Math.min(limit,n));
 /** Ordinary controls for the bridge, both on foot and on the board. */
-export function createSkyBridgePilot(source,{east=false,ice=false}={}){
+export function createSkyBridgePilot(source,{east=false,ice=false,skateDescent=false}={}){
  const data=source.SKY_BRIDGE_LEVEL;
  const depth=c=>Math.abs(Math.cos((c.yaw??0)*Math.PI/180))*c.s[2]+Math.abs(Math.sin((c.yaw??0)*Math.PI/180))*c.s[0];
  const supports=data.components.filter(c=>['platform','crumble','mover'].includes(c.t)&&c.solid!==false)
@@ -8,6 +8,7 @@ export function createSkyBridgePilot(source,{east=false,ice=false}={}){
  const crossings=[...source.SKY_BRIDGE_GRIND_CROSSINGS,...(source.SKY_HEIGHTS_RAILS??[]).filter(c=>c.group!==21||c.x*(east?1:-1)>0)];
  const fork=crossings.find(c=>c.group===21);
  const flights=[...source.SKY_BRIDGE_SKATE_GAPS,...(source.SKY_HEIGHTS_FLIGHTS??[])];
+ const descent=supports.filter(c=>c.near<flights.at(-1).landing&&c.far>source.SKY_BRIDGE_FINISH[2]);
  const lanes=[
   [-9,-36,-1.25],[-104,-132,1.25],[-176,-198,-1.25],[-523,-551,1.15],
   [-564,-578,-1.6],[-578,-588,-3.4],[-588,-598,-1.6],
@@ -17,6 +18,24 @@ export function createSkyBridgePilot(source,{east=false,ice=false}={}){
  ];
  let hold=0,rest=0,air=null;
  const evidence={jumps:0,ice:[],falling:[],grindFrames:crossings.map(()=>0),gaps:[],checkpoints:[],bails:0};
+ function cascade(p,l,tap,spin){
+  const {x,z}=p.pos;
+  if(l.zoneAt(x,z)?.dir==='E'){
+   // Release the stored ollie earlier on a fast approach to the ravine.
+   const step=skateDescent ? x<12.5||x>46&&x<47.9 : x>16.65&&x<17.4||x>47.25&&x<48;
+   const crate=l.crates.some(c=>c.alive&&c.mesh.position.distanceTo(p.pos)<2.3);
+   return {moveX:1,jumpHeld:step,spinHeld:tap&&crate};
+  }
+  if(skateDescent)return {moveY:1,jumpHeld:p.grounded||p.rawInput.jumpHeld,spinHeld:spin};
+  // Lateral input in a board jump would start an air trick. Keep the
+  // deck straight through touchdown and steer onto the footpath after braking.
+  if(p.freeSkate)return {moveY:1,grabHeld:p.grounded,spinHeld:spin};
+  const next=descent.find(s=>z>s.far+6);
+  const lane=next?.x??0;
+  const ahead=descent.find(s=>z>s.far);
+  const jump=ahead&&z-ahead.far<1.8&&z-ahead.far>1;
+  return {moveY:1,moveX:clamp((lane-x)*.85-p.walkVelocity.x*.055,.58),jumpHeld:!!jump,spinHeld:spin};
+ }
  function foundry(p,l){
   const {x,z}=p.pos;
   const toward=target=>clamp((target-x)*.85-p.walkVelocity.x*.05,.78);
@@ -45,10 +64,11 @@ export function createSkyBridgePilot(source,{east=false,ice=false}={}){
   // the cooldown. Release and tap again until the next spin actually starts.
   const tap=p.spinning||!p.rawInput.spinHeld;
   const spin=tap&&l.checkpoints.some(c=>!c.active&&Math.abs(c.spawnPos.z-z)<2);
+  if(z<flights.at(-1).landing-1)return cascade(p,l,tap,spin);
   if(z<-721.25&&z>-802)return foundry(p,l);
   if(z>-235||(z<-469&&z>-968)){
-   // Brake on the old finish island before taking the low broken route.
-   if(z<-470&&z>-496&&p.grounded&&p.freeSkate)return {moveY:1,grabHeld:true,spinHeld:spin};
+   // Keep braking through the high-speed slide until the rider steps off.
+   if(z<-470&&p.grounded&&p.freeSkate)return {moveY:1,grabHeld:true,spinHeld:spin};
    const lane=lanes.find(([a,b])=>z<a&&z>b)?.[2]??0,dx=lane-p.pos.x;
    const moveX=p.grounded&&p.groundHit?.slippy?clamp(dx*.5-p.walkVelocity.x*.3,.6):clamp(dx*.85-p.walkVelocity.x*.055,.7);
    const ground=supports.find(c=>z<=c.near+.12&&z>=c.far-.12&&Math.abs(c.x-p.pos.x)<6);
@@ -65,7 +85,8 @@ export function createSkyBridgePilot(source,{east=false,ice=false}={}){
   const target=fork&&z<fork.near+20&&z>fork.far?fork.x:0;
   // Re-press on support, not during the landing buffer: an early airborne
   // press would intentionally queue another jump on touching down.
-  const steer=p.grounded?clamp((target-p.pos.x)*.65-p.lastVelX*.13,.4):0;
+  const straight=z<flights.at(-1).runup&&Math.abs(p.pos.x)<.1;
+  const steer=p.grounded&&!straight?clamp((target-p.pos.x)*.65-p.lastVelX*.13,.4):0;
   return {moveY:1,moveX:steer,jumpHeld:p.grounded&&!crossing&&!jumping,grindHeld:!!crossing,spinHeld:spin};
  },observe(p,l){
   const hit=p.groundHit,id=hit?.mesh?.userData.editorIdx;

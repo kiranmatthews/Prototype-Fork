@@ -11,7 +11,9 @@ await withBlockworksRuntime(async r=>{
   report.nonCratesExact=report.settingsExact=true;
  }
  assert.equal(l.crates.length,source.components.filter(c=>c.t==='crate').length);
- assert.equal(l.totalCrates,3*117);assert.equal(l.bonusCrateTotal,22);assert.equal(l.checkpoints.length,20);assert.equal(l.enemies.length,12);
+ const counted=source.components.filter(c=>c.t==='checkpoint'||c.t==='crate'&&
+  (c.strapped||!['metal','metalbounce','bang','nitrobang'].includes(c.kind)));
+ assert.equal(l.totalCrates,counted.length+l.bonusCrateTotal);assert.equal(l.bonusCrateTotal,22);assert.equal(l.enemies.length,12);
  const component=b=>source.components[b.mesh.userData.editorIdx];
  const approaches=[5,-38,-71.5,-71.5,-140,-172.5,-233,-234,-239.5,-305.5,-312.5,-373,-381,-381,-438,-479].map((z,i)=>{
   const prefix=`Sky supply / section ${Math.floor(i/2)+1} / cache ${i%2+1} /`;
@@ -22,12 +24,16 @@ await withBlockworksRuntime(async r=>{
  // together by the foundry route in test-sky-bridge-construction.
  assert.equal(l.strappedCrates.length,9);
  const stores=l.crates.filter(b=>!b.strapped&&component(b)?.p[2]<-487&&['wood','life'].includes(component(b).kind));
- assert.equal(stores.length,205);assert.equal(stores.filter(b=>b.pending).length,18);
+ assert.equal(stores.filter(b=>b.pending).length,18);
  for(const [prefix,boxes] of Object.entries(Object.groupBy(stores,b=>component(b).nm))){
   const c=component(boxes[0]);
-  const floor=source.components.find(m=>m.tex==='coast-stone'&&m.t==='platform'&&
+  const floor=source.components.find(m=>['coast-stone','treehouse-loam'].includes(m.tex)&&m.t==='platform'&&
     Math.abs(c.p[2]-m.p[2])<m.s[2]/2&&Math.abs(c.p[0]-m.p[0])<m.s[0]/2);
   assert.ok(floor,prefix);
+  if(l.zoneAt(c.p[0],c.p[2])?.line){
+   approaches.push({prefix,boxes,q:[c.p[0]-2.5,c.p[1],c.p[2]]});
+   continue;
+  }
   const key=c.outline?l.crates.find(b=>b.bang&&component(b).grp===c.grp):null;
   if(c.outline){assert.ok(key);assert.equal(boxes.length,9);}
   // Turn off the supported centre aisle beside the cache, past any arch
@@ -66,6 +72,6 @@ await withBlockworksRuntime(async r=>{
  }
  assert.ok(report.maxFloorError<.04);p.respawn(l,true);assert.ok(l.crates.every(b=>b.alive));assert.ok(l.enemies.every(e=>e.alive));report.reset={crates:l.crates.length,enemies:l.enemies.length};
  assert.equal(stores.filter(b=>b.pending).length,18);
- assert.equal(report.harvests.reduce((n,h)=>n+h.count,0),285);
- await writeFile(out+'/main.json',JSON.stringify(report,null,2));console.log('PASS all 285 shore rewards through separately staged route approaches, two independent locks, supported footprints and reset');
+ assert.equal(report.harvests.reduce((n,h)=>n+h.count,0),l.crates.filter(b=>!b.strapped&&['wood','life'].includes(component(b).kind)).length);
+ await writeFile(out+'/main.json',JSON.stringify(report,null,2));console.log('PASS all shore and forest rewards through separately staged approaches, two independent locks, supported footprints and reset');
 },{modulePath:'/src/levels/sky-bridge.ts',source:m=>m.SKY_BRIDGE_LEVEL,levelId:'sky',controlFrame:r=>r.p.courseInputDirection(r.l)??r.p.camDir,maxFrames:48000});

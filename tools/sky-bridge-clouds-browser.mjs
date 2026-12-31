@@ -8,7 +8,7 @@ const server=await createServer({appType:'custom',logLevel:'silent',server:{midd
 let source;
 try{
  const m=await server.ssrLoadModule('/src/levels/sky-bridge.ts');
- source={SKY_BRIDGE_LEVEL:{components:m.SKY_BRIDGE_LEVEL.components.filter(c=>['platform','crumble','mover'].includes(c.t))},
+ source={SKY_BRIDGE_FINISH:m.SKY_BRIDGE_FINISH,SKY_BRIDGE_LEVEL:{components:m.SKY_BRIDGE_LEVEL.components.filter(c=>['platform','crumble','mover','checkpoint'].includes(c.t))},
   SKY_BRIDGE_GRIND_CROSSINGS:m.SKY_BRIDGE_GRIND_CROSSINGS,SKY_BRIDGE_SKATE_GAPS:m.SKY_BRIDGE_SKATE_GAPS,
   SKY_HEIGHTS_RAILS:m.SKY_HEIGHTS_RAILS,SKY_HEIGHTS_FLIGHTS:m.SKY_HEIGHTS_FLIGHTS};
 }finally{await server.close();}
@@ -36,7 +36,11 @@ try{
  await page.waitForFunction(()=>window.__game.player.grounded&&window.__game.cloudPathPass.diagnostics.frames>0);
  report.spawn=await snap();assert.equal(report.spawn.grounded,true);assert.match(report.spawn.stamp,/Codex\/sol fork/);
  console.log('MENU → Sky Bridge',JSON.stringify(report.spawn));
- assert.equal(report.spawn.cloudContacts,13);assert.equal(report.spawn.cloudPass.clouds,49);assert.equal(report.spawn.cloudPass.height,360);assert.equal(report.spawn.gate[2],-1459);assert.equal(report.spawn.checkpoints,20);
+ const clouds=source.SKY_BRIDGE_LEVEL.components.filter(c=>c.cloudRoad);
+ const checkpoints=source.SKY_BRIDGE_LEVEL.components.filter(c=>c.t==='checkpoint');
+ assert.equal(report.spawn.cloudContacts,clouds.filter(c=>c.solid!==false).length);
+ assert.equal(report.spawn.cloudPass.clouds,clouds.length);assert.equal(report.spawn.cloudPass.height,360);
+ assert.deepEqual(report.spawn.gate,source.SKY_BRIDGE_FINISH);assert.equal(report.spawn.checkpoints,checkpoints.length);
  assert.equal(report.spawn.resolution,'max');
  if(!lite)assert.deepEqual(report.spawn.canvas,[1600,1000]);
  await page.screenshot({path:out+'/spawn-native.png'});
@@ -59,16 +63,17 @@ try{
   const rail=state.state==='grind'?rails.findIndex(c=>z<c.near-8&&z>c.far+2):-1;
   const gap=state.state==='air'?flights.findIndex(g=>z<g.takeoff-1&&z>g.landing):-1;
   const span=[[-483,'thaw'],[-564,'cloud-stair'],[-645,'weavers'],[-723,'bell'],[-758,'seal'],[-780,'fuse'],[-815,'stones'],
-   [-891,'belfries'],[-1120,'fork'],[-1334,'causeway']].find(([at])=>z<at&&z>at-7);
+   [-891,'belfries'],[-1120,'fork'],[-1334,'causeway'],[-1497,'cascade'],[-1588,'mist'],
+   [-1682,'treetops'],[-1725,'land']].find(([at])=>z<at&&z>at-7);
   const key=rail>=0?['windline-grind','cloudbell-grind','east-wind','west-arch','swallow'][rail]:
-   gap>=0?['cloudbreak-jump','last-flight','sunward','meltwater','daybreak'][gap]:span?.[1];
+   gap>=0?['cloudbreak-jump','last-flight','sunward','meltwater','daybreak'][gap]:state.position[0]>31?'forest':span?.[1];
   if(key&&!shots.has(key)){shots.add(key);await page.screenshot({path:`${out}/${key}-native.png`});}
   if(state.review.finished||state.review.failed)break;
  }
  report.route=state;
  await writeFile(out+'/route.json',JSON.stringify(report,null,2));
  assert.equal(state.review.failed,null);assert.equal(state.review.finished,true);assert.ok(state.review.evidence.grindFrames.every(n=>n>60));assert.equal(state.review.evidence.gaps.length,5);
- assert.equal(state.review.evidence.checkpoints.length,smoke?17:20);
+ assert.equal(state.review.evidence.checkpoints.length,checkpoints.filter(c=>!smoke||c.p[2]<-236).length);
  if(!smoke){assert.equal(state.review.evidence.ice.length,7);assert.equal(state.review.evidence.falling.length,22);}
  console.log('PASS course traversal');
  // Native and selected-resolution views of the same clouds; all non-cloud
