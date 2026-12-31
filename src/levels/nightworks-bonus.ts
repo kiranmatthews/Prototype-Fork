@@ -8,62 +8,104 @@ const NIGHTWORKS_ART: Record<string,{file:string;unlit?:boolean;cutout?:boolean;
 export const NIGHTWORKS_TEXTURE_KINDS=Object.keys(NIGHTWORKS_ART);
 export const nightworksArt=(kind:string|undefined)=>kind&&Object.prototype.hasOwnProperty.call(NIGHTWORKS_ART,kind)?NIGHTWORKS_ART[kind]:undefined;
 
-/** Retain the puzzle's exact supported route and switch groups, replacing the
- * thin rectangular floor with textured, faceted stone above the native kit. */
-function quarryShelf(c:CustomComponent):CustomComponent {
-  const [w,h,d]=c.s!,top=c.p[1]+h/2,vertices:number[]=[],uvs:number[]=[],indices:number[]=[];
-  const n=Math.max(2,Math.ceil(w/2.2));
-  for(let i=0;i<=n;i++) {
-    const x=-w/2+w*i/n,world=x+c.p[0],front=d/2+Math.sin(world*2.7)*.24,back=-d/2+Math.cos(world*1.9)*.22;
-    const bottom=-1.15-Math.abs(Math.sin(world*1.4))*.85;
-    for(const [y,z] of [[0,front],[0,back],[bottom,front*.78],[bottom-.3,back*.72]]){
-      vertices.push(x,y,z);uvs.push(world/4,(z-y*1.4)/4);
-    }
-    if(i<n){const a=i*4,b=a+4;indices.push(a,b+1,b,a,a+1,b+1, a,b,a+2,b,b+2,a+2, a+1,a+3,b+1,b+1,a+3,b+3, a+2,b+2,b+3,a+2,b+3,a+3);}
-  }
-  indices.push(0,2,3,0,3,1,n*4,n*4+3,n*4+2,n*4,n*4+1,n*4+3);
-  for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
-  return {...c,p:[c.p[0],top,c.p[2]],s:undefined,vertices,indices,uvs,tex:'night-quarry-slate',color:'#c7ced8',emissive:'#090e1b'};
-}
+type Kind = NonNullable<CustomComponent['kind']>;
 
-export function rebuildNightworksBonus(data:CustomLevelData):void {
-  // The room keeps no background scenery: the generic themed-bonus art (group
-  // 90) is dropped, and no rock decor, braziers or image mattes are added.
-  const gameplay=data.components.filter(c=>c.grp!==90);
-  data.components=gameplay.map(c=>{
-    if(c.t==='pit')return {...c,invisible:true};
-    if(c.t!=='mesh'||!c.s||c.solid===false)return c;
-    // The high reveal gallery must keep its exact collider and visibility
-    // circuit. No decorative duplicate is allowed to give the puzzle away.
-    if(c.outline)return {...c,tex:'night-quarry-slate',color:'#adb8ce'};
-    return quarryShelf(c);
-  });
-  // Without textured night rock in the room the Nightworks theme overrides no
-  // longer apply, so every lit value is set here. The plain fog backdrop
-  // replaces the painted night sky with the same colours.
-  data.sky='night';data.keepPlayFog=true;
-  data.atmosphere={fogEnabled:true,fogColor:'#1d2b49',fogNear:38,fogFar:155,
-    ambientSky:'#92b1ec',ambientGround:'#444255',ambientIntensity:1.4,
-    sunColor:'#b9d4ff',sunIntensity:1.7,fillColor:'#e8b46f',fillIntensity:.6,
-    shadowStrength:.68,drawDistance:340,backdrop:'fog',fallbackTop:'#111d36',fallbackBottom:'#304666'};
-}
+/** The Fuse Store. Build the springboard from below and blast the
+ * lantern switch down from above. Neither change alone is enough.
+ * Both lifts and the last stone keep Torchlight Trouble's eight-beat clock. */
+export function createNightworksBonus(name: string): BonusCourse {
+  const components: CustomComponent[] = [];
+  const round = 8 * 28 / 60;
+  const spring = 21, descent = 22;
+  const add = (c: CustomComponent): void => { components.push(c); };
+  const rock = (nm: string, x: number, y: number, width: number, height: number): void =>
+    add({ t: 'platform', dkind: 'nightplateau', p: [x, y - height / 2, 0], s: [width, height, 8], grp: 1, nm });
+  const torch = (x: number, y: number, rise = 1.8): void =>
+    add({ t: 'torch', p: [x, y, -2.6], rise, w: .95, grp: 1, nm: 'Landing torch' });
+  const fruit = (x: number, y: number): void => add({ t: 'wumpa', p: [x, y, 0], grp: 2 });
+  // The scales in the parent run on the far rim. This leaves room for a
+  // vertical line of boxes within spin reach, clear of both stone and rider.
+  const lift = (nm: string, x: number, y: number, amp: number, phase: number): void =>
+    add({ t: 'mover', dkind: 'nightsteppingrock', p: [x, y, 1.5], s: [6.6, 4.1, 5], axis: 'y',
+      amp, phase, speed: 2 * Math.PI / round, lit: true, grp: 1, nm });
+  const box = (nm: string, kind: Kind, x: number, y: number, z = 0, grp = 2): void =>
+    add({ t: 'crate', kind, p: [x, y, z], grp, nm, ...(grp !== 2 && kind !== 'bang' ? { outline: true } : {}) });
 
-/** Single-tier deliveries cannot replace the fuse cap or retained arrow.
- * Keep both original elevated targets and their independent reveal circuit. */
-export function arrangeNightworksBonusCrates(course:BonusCourse):void {
-  const C=course.data.components;
-  const row=(name:string,x:number,count:number)=>{
-    for(let i=0;i<count;i++)C.push({t:'crate',kind:'wood',
-      p:[x+i*.96,0,0],grp:2,nm:`Fuse Store cargo / ${name} / ${i+1}`});
+  // Spin through two heights on solid ground, then do it on the way up.
+  rock('The lower hearth', -3.5, 0, 18, 5);
+  torch(-9, 0); torch(3, 0);
+  box('Kindling foot', 'wood', 0, 0);
+  box('Kindling cap', 'wood', 0, .96);
+  fruit(4.1, 1.4); fruit(6.2, 2.7);
+  lift('The lamplighter', 10.5, 2, 2.4, Math.PI / 2);
+  box('Lower wick', 'wood', 10.2, 1, -1.42);
+  box('Raise the springboard', 'bang', 10.2, 3.4, -1.42, spring);
+  box('Lantern life', 'life', 10.2, 5.8, -1.42);
+  fruit(11.35, 2); fruit(11.35, 3.6); fruit(11.35, 5.2);
+  fruit(13, 5.8); fruit(15, 7);
+
+  // Only the match sits in the lane. A stomp carries the rider to the
+  // wooden catch while the blast climbs the far side of the bench.
+  rock('The fuse bench', 29.5, 4, 28.5, 7);
+  torch(17.8, 4); torch(40.8, 4);
+  box('The match', 'tnt', 21.5, 4);
+  box('Fuse tail', 'tnt', 22.7, 5.5, -2.4);
+  box('Fuse climb 1', 'tnt', 24.95, 7.73, -2.65);
+  box('Fuse climb 2', 'tnt', 27.35, 9.83, -2.65);
+  box('Fuse climb 3', 'tnt', 29.9, 11.78, -2.55);
+  box('Fuse head', 'tnt', 32.6, 13.45, -2.04);
+  box('Catch the rebound', 'wood', 27.35, 4, 0, spring);
+  fruit(20, 6.3); fruit(23.5, 7.7); fruit(25.4, 7.7); fruit(29.2, 7.4); fruit(31.1, 6.1);
+
+  // The last blast reaches both supports but misses the switch. It drops
+  // two box heights, just in reach of a stripe bounce, double jump and spin.
+  box('Springboard foot', 'wood', 35, 4, 0, spring);
+  box('Springboard stripe', 'multihit', 35, 4.96, 0, spring);
+  box('Lower support', 'wood', 35, 13);
+  box('Upper support', 'wood', 35, 13.96);
+  box('Light the descent', 'bang', 35, 14.92, 0, descent);
+  fruit(35, 8); fruit(35, 10); fruit(35, 11.5);
+  fruit(42, 5.5); fruit(44.1, 6.7);
+
+  // The return lift reverses the opening lesson. Staying on past the
+  // natural dismount earns the low life. The landing stays put for a retry.
+  lift('The snuffer', 48.5, 1.5, 3, -Math.PI / 2);
+  box('Upper lantern', 'wood', 48.2, 5, -1.42, descent);
+  box('Middle lantern', 'wood', 48.2, 2.55, -1.42, descent);
+  box('Ember life', 'life', 48.2, .1, -1.42, descent);
+  fruit(49.4, 4.4); fruit(49.4, 2.6); fruit(49.4, .8);
+  rock('The watch stone', 58.5, -1, 10, 5);
+  torch(55.8, -1); torch(61.3, -1, 1.1);
+  add({ t: 'phasepad', dkind: 'nightphaserock', p: [69, -1, 0], s: [5.5, 3.8, 5],
+    cycle: round, beat: 0, amp: .75, grp: 1, nm: 'Six beats alight' });
+  fruit(62.2, .4); fruit(64.7, 1.75); fruit(70.6, .4); fruit(73, 1.75);
+  rock('The last hearth', 84, -1, 20, 6);
+  torch(76.8, -1, 1.1); torch(85.5, -1);
+  box('Last coals foot', 'wood', 80, -1);
+  box('Last coals cap', 'wood', 80, -.04);
+  add({ t: 'gate', p: [88, -1, 0], yaw: 90, grp: 1, nm: 'Return to the yard' });
+
+  for (const z of [-.83, .83]) add({ t: 'wall', p: [41, -18, z], s: [120, 48, .6], invisible: true, grp: 3, nm: 'Side-view boundary' });
+  add({ t: 'camnode', p: [-14, 0, 0], radius: 0, grp: 3 });
+  add({ t: 'camnode', p: [98, -1, 0], radius: 0, grp: 3 });
+  add({ t: 'camnode', p: [41, 6, 0], s: [120, 50, 18], cameraView: true, radius: 1, grp: 3, nm: 'Fuse Store side view',
+    cameraPosition: [2, 8.2, 22], cameraTarget: [2, 5.6, 0], cameraFollowDistance: 26, cameraFollowTargetHeight: 5.3,
+    cameraIntroDistance: 0, cameraFov: 49, cameraAspect: 1.3 });
+
+  const data: CustomLevelData = {
+    v: 1, name, spawn: [-6, .12, 0], killY: -14, hudMode: 'bonus', sky: 'night', keepPlayFog: true,
+    gasTorches: true, ledgeAssist: .01, cameraAirLift: .85, components,
+    // Keep the Fuse Store's fill light. The hanging switch sits higher than
+    // the torches can light, silhouetted against the parent's night sky.
+    atmosphere: {
+      ambientSky: '#92b1ec', ambientGround: '#444255', ambientIntensity: 1.4,
+      sunColor: '#b9d4ff', sunIntensity: 1.7, fillColor: '#e8b46f', fillIntensity: .6, shadowStrength: .68,
+    },
+    groups: [
+      { id: 1, nm: 'Islands and fires', editorOnly: true }, { id: 2, nm: 'Boxes and fruit', editorOnly: true },
+      { id: 3, nm: 'Camera and boundaries', editorOnly: true },
+      { id: spring, nm: 'Build the springboard' }, { id: descent, nm: 'Light the descent' },
+    ],
   };
-  row('arrival',-4.44,4);
-  row('refuge',15.96,2);
-  row('dispatch',54.04,3);
-  row('exit',63.04,3);
-  const parcel=C.find(c=>c.nm==='Room 2 return: upper parcel')!;
-  parcel.p[0]=39.92;
-  course.rooms[1].crates.find(c=>c.role==='upper parcel')!.x=39.92;
-  const name='Room 2 return: upper wood';
-  C.push({t:'crate',kind:'wood',p:[38.96,9.6,0],grp:21,outline:true,nm:name});
-  course.rooms[1].crates.push({role:'upper wood',name,x:38.96,y:9.6,kind:'wood'});
+  return { data, rooms: [], actions: [] };
 }

@@ -1,4 +1,4 @@
-import { arrangeNightworksBonusCrates, rebuildNightworksBonus } from './nightworks-bonus';
+import { createNightworksBonus } from './nightworks-bonus';
 import { createCalderaBonus } from './nightworks-caldera-bonus';
 import type { CustomLevelData, LevelEntry, SkyPreset } from '../level';
 import { campaignLevelById, campaignLevelByKey, levelAllowsBonus } from '../campaign';
@@ -59,7 +59,7 @@ export const THEMED_BONUS_RECIPES: readonly BonusRecipe[] = [
   {parentId:'sky',key:'sky-bridge',name:'Bonus: Cloudtop Lockers',theme:'cloud',
     patterns:[],color:'#d4dde3',accent:'#9dbace',tex:'stone',sky:'day'},
   {parentId:'dark',key:'nightworks',name:'Bonus: Nightworks Fuse Store',theme:'nightworks',
-    patterns:['fuse','return'],color:'#77748a',accent:'#db963f',tex:'stone',sky:'night'},
+    patterns:[],color:'#77748a',accent:'#db963f',tex:'stone',sky:'night'},
   {parentId:'beachfront',key:'beachside-run',name:'Bonus: Lifeguard Lockup',theme:'beach',
     patterns:['bridge','upper'],color:'#d4b783',accent:'#79b6bd',tex:'plank',sky:'coast'},
   {parentId:'coastal-street-run',key:'coastal',name:'Bonus: Rooftop Deliveries',theme:'street',
@@ -79,6 +79,7 @@ export const THEMED_BONUS_RECIPES: readonly BonusRecipe[] = [
 export const THEMED_BONUS_COURSES = THEMED_BONUS_RECIPES.filter(recipe => recipe.parentId !== 'astra-chimeworks' && levelAllowsBonus(recipe.parentId)).map(recipe => {
   if(recipe.parentId==='sky')return {...createSkyBridgeBonus(recipe.name),parentId:recipe.parentId,progressKey:recipe.key,id:`bonus-${recipe.key}`,theme:recipe.theme};
   if(recipe.parentId==='bryce-canyon')return {...DUSTY_ROAD_BONUS_COURSE,parentId:recipe.parentId,progressKey:recipe.key,id:`bonus-${recipe.key}`,theme:recipe.theme};
+  if (recipe.parentId === 'dark') return {...createNightworksBonus(recipe.name),parentId:recipe.parentId,progressKey:recipe.key,id:`bonus-${recipe.key}`,theme:recipe.theme};
   if (recipe.parentId === 'nightworks-after-hours') return {...createCalderaBonus(),parentId:recipe.parentId,progressKey:recipe.key,id:`bonus-${recipe.key}`,theme:recipe.theme};
   const {name,patterns,color,accent,tex,sky,jungleAtmosphere}=recipe;
   const course=makeBonusCourse({name,patterns,style:{color,accent,tex,sky,jungleAtmosphere}});
@@ -102,8 +103,6 @@ export const THEMED_BONUS_COURSES = THEMED_BONUS_RECIPES.filter(recipe => recipe
   if (recipe.parentId === 'test') {rebuildCarlisleBonus(course.data);arrangeQuaysideCrates(course.data);}
   if (recipe.parentId === 'jungle') dressJungleBonus(course.data);
   if (recipe.parentId === 'beachfront') dressBananaBayBonus(course.data);
-  if (recipe.theme === 'nightworks' || recipe.theme === 'afterhours') rebuildNightworksBonus(course.data);
-  if (recipe.parentId === 'dark') arrangeNightworksBonusCrates(course);
   if (recipe.parentId === 'waterpark') arrangeValveHouseCrates(course.data);
   if (recipe.parentId === 'codex-lab') arrangeHauntedBonusCrates(course.data);
   return {...course,layout,parentId:recipe.parentId,progressKey:recipe.key,id:`bonus-${recipe.key}`,theme:recipe.theme};

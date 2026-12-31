@@ -23743,6 +23743,39 @@ the five on entry despite the saved types and collision boxes. The same
 edit also passed on five supplies crates with this editor applied locally
 to the expanded Nightmare Grove from `6e45352ed`.
 
+## 2027-01-01 — Torchlight Trouble Bonus · The Fuse Store
+
+About **five minutes from the brief to first playable**, ten minutes to
+the first continuous 20-box clear. After the [batch review](BONUS_UNIQUENESS.md)
+I replaced the broken fuse with a switch that falls when the blast takes
+out its supports.
+
+[Torchlight Trouble](TORCHLIGHT_TROUBLE.md) already has board crossings and
+stone grinds. The [bonus](../src/levels/nightworks-bonus.ts) takes the
+scales on foot. Both lifts and the blinking rock share the parent's eight
+beats. The room keeps its two lives and 20 counted boxes.
+
+Spin from the rising stone to build the wooden catch and striped stack.
+Stomp the first TNT and bounce off the catch to safety. The fire climbs
+behind the runner and knocks two boxes out from under the high switch.
+Save the stripe for a bounce, double jump and spin at the lowered switch.
+Break the stack on the way down. Ride the other stone down through the
+three lanterns for the second life, then cross the blinking rock.
+
+The [input tests](../tools/test-torchlight-bonus.mjs) reached the gate
+without the gem three ways. Jumping over the TNT and spinning at full
+height broke the supports but missed the switch on that pass (11/20).
+Skipping the first switch left 12/20. Breaking the springboard early
+left 17/20. Spinning into live TNT killed the runner. Each retry restored
+the original heights, outlines, hit counts and fuses.
+
+The level check, TypeScript, yard entrance and selected bonus flow tests
+passed. The flow test preserved the parent on failure and banked all 20
+on success. From MENU at MAX in Chromium (1600 × 900), the revised route
+took 35.8 seconds of play with 20/20, both lives, the gem, no deaths and
+no console errors. The upper switch was hard to read against the night sky,
+so the room keeps the old Fuse Store's brighter lighting.
+
 ## 2027-01-01 — Ripcord River (Grey Box) Bonus · Sluicekeeper’s Cache
 
 About **9 minutes from the prompt to the first playable 42-box clear**.

@@ -65,6 +65,9 @@ try {
       const room = course.id === 'bonus-bryce-canyon' ? await page.evaluate(() => {
         const base = window.__game.getCurrentLevel().data.components.find(c => c.nm === 'Hoist · base');
         return { index: 0, pattern: 'hoist', a: base.p[0] - 4, floorY: base.p[1] };
+      }) : course.id === 'bonus-nightworks' ? await page.evaluate(() => {
+        const match = window.__game.getCurrentLevel().data.components.find(c => c.nm === 'The match');
+        return { index: 0, pattern: 'falling switch', a: match.p[0] - 4, floorY: match.p[1] };
       }) : course.rooms[Math.floor(course.rooms.length / 2)];
       await page.evaluate(room => {
         const g = window.__game, p = g.player, l = g.getLevel();

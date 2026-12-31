@@ -1,5 +1,6 @@
 import { runPuzzleJourney } from './puzzle-trilogy-pilot.mjs';
 import { runSkyBridgeBonus } from './sky-bridge-bonus-pilot.mjs';
+import { runTorchlightBonus } from './torchlight-bonus-pilot.mjs';
 import { runCalderaBonusJourney } from './nightworks-caldera-pilot.mjs';
 import { runCactusCache } from './dusty-road-bonus-pilot.mjs';
 import { puzzleControls } from './puzzle-controls.mjs';
@@ -18,17 +19,11 @@ export function* runThemedBonusJourney(r) {
   if (r.course.parentId === 'drowned-crown') return yield* runLedgerBonus(r);
   if (r.course.parentId === 'test') return yield* runQuaysideBonus(r);
   if (r.course.layout) return yield* runPuzzleJourney(Object.assign(Object.create(r),{id:r.course.layout}));
+  if (r.course.parentId === 'dark') return yield* runTorchlightBonus(r);
   if (r.course.parentId === 'nightworks-after-hours') return yield* runCalderaBonusJourney(r);
   const c=puzzleControls(r), {p,l}=r, course=r.course;
   const deaths=p.totalDeaths;
   yield* c.stepFor(20);c.check(p.grounded,'bonus source spawn unsupported');
-  const cargo=function*(name){
-    const prefix=course.parentId==='dark'?'Fuse Store':null;
-    if(!prefix)return;
-    const boxes=l.crates.filter(b=>r.source.components[b.mesh.userData.editorIdx]?.nm?.startsWith(`${prefix} cargo / ${name} /`));
-    for(const b of boxes)if(b.alive)yield* c.hit(b,`${prefix} ${name} delivery`);
-  };
-  yield* cargo('arrival');
   const box=(room,role)=>c.crateNamed(room.crates.find(crate=>crate.role===role)?.name);
   const settle=function*(target,label){yield* c.until(()=>p.grounded,()=>c.steer(target),{label,limit:240});yield* c.stepFor(20);};
   for(const room of course.rooms) {
@@ -72,7 +67,6 @@ export function* runThemedBonusJourney(r) {
       if(room.pattern==='return') {
         yield* c.walk([room.switchX-2,0,0],`${label} spent-switch approach`);
         yield* c.hop([room.switchX+2.4,0,0],`${label} pass permanent switch`);
-        yield* cargo('dispatch');
       }
     } else if(room.pattern==='finite') {
       const upper=box(room,'upper finite support'),cap=box(room,'upper cap'),hits=upper.hitsRemaining,x=room.launchX;
@@ -87,7 +81,6 @@ export function* runThemedBonusJourney(r) {
       for(const role of ['upper finite support','lower finite support']) {
         const support=box(room,role);if(support.alive)yield* c.hit(support,`${label} spent ${role}`);
       }
-      yield* cargo('finite-exit');
     } else if(room.pattern==='bridge') {
       const button=box(room,'local switch');
       yield* c.hit(button,`${label} create visible bridge`);
@@ -111,7 +104,6 @@ export function* runThemedBonusJourney(r) {
       yield* settle([room.refugeX,0,0],`${label} leave blast radius`);
       yield* c.until(()=>!tnt.alive&&l.explosions.length===0,{}, {label:`${label} supported post-blast recovery`,limit:240});
       yield* c.hit(box(room,'refuge reward'),`${label} recovery reward`);
-      yield* cargo('refuge');
     } else if(room.pattern==='relay') {
       yield* c.walk([room.gap.a-1.2,0,0],`${label} inspect receiver chain`);
       for(const x of room.anchors) {
@@ -122,12 +114,10 @@ export function* runThemedBonusJourney(r) {
         c.check(anchor.alive&&!reward.alive,'relay failed to preserve permanent footing while harvesting');
       }
       yield* c.hop([room.gap.b+1.2,0,0],`${label} leave last steel receiver`);
-      yield* cargo('receiver');
     }
     yield* c.walk([room.b-1,0,0],`${label} supported room exit`);
     r.report.evidence.push({action:'room complete',pattern:room.pattern,index:room.index,position:p.pos.toArray()});
   }
-  yield* cargo('exit');
   yield* c.clearAll('all actual authored bonus crates');
   yield* c.until(()=>p.state==='finished',{moveX:1},{label:p.bonusMode?'cross real bonus gate to bank parent rewards':'collect earned gem and cross real bonus gate',limit:300});
   // Active detours bank their boxes into the parent's gem objective. The
@@ -141,6 +131,7 @@ export function* runThemedBonusJourney(r) {
 /** Negative inputs applied to a fresh source course. These retain the actual
  * runtime volumes and show the failure caused by each irreversible choice. */
 export function* runThemedBonusWrongOrder(r) {
+  if (r.course.parentId === 'dark') return yield* runTorchlightBonus(r, { spendStripe: true });
   const c=puzzleControls(r),{p,l}=r,room=r.course.rooms[0],pattern=room.pattern;
   const box=role=>c.crateNamed(room.crates.find(spec=>spec.role===role)?.name);
   yield* c.stepFor(20);yield* c.walk([room.a+1,0,0],`${pattern} negative observation`);
