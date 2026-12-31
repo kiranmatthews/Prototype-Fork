@@ -23890,3 +23890,26 @@ and checkpoint. The retry banked all 37 at the siding and set the return
 checkpoint. The checkpoint tests and the two selected bonus flow cases
 passed. The wider test stopped when the Titan fixture tried to set its
 read-only phase.
+
+## 2027-01-01 — Guptus Eruptus (Grey Box) Bonus · Caldera Counterweights
+
+The first playable layout took about **five minutes** and the first
+25-crate clear took about eight. The parent already spends long stretches
+on the board. Its [grey box bonus](../src/levels/guptus-eruptus-greybox-bonus.json)
+keeps the night craters, fire hops and rope catch, then puts the rider
+on foot between the two drops.
+
+Break the wood covering the steel arrow. The first switch fills the two
+sockets high above the second arrow. Keep the wood **under** that arrow,
+hold Jump on landing and spin through the pair and the switch between
+them. Follow the fruit back to the left. The TNT behind you is now solid.
+Stomp it and turn right to break the supports. The blast travels under
+the deck and fills a pyramid over the far lip as you drop into the crater.
+Jump the fire and take the three crates on the way out.
+
+The validator passed. All eleven outlines have switches. Skipping the
+puzzle and breaking the second stack early each left 14/25 at the gate.
+Three rope timings gave 25/25. Chromium at MAX (1600 × 900) cleared
+all 25 in 20.37 seconds with no bails, deaths or console errors.
+The bonus checkpoint and Guptus flow checks passed. The wider campaign
+test stopped when its Titan fixture tried to assign a read-only phase.
