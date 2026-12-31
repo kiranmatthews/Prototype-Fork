@@ -24823,3 +24823,50 @@ with 22/22, the gem, no deaths and no console errors. Across six poses
 from arrival to exit, including two on the moving bridge, the scan
 found no overlapping near-coplanar faces between separate opaque
 draws within 2 mm. The level validator and TypeScript passed.
+
+## 2027-01-01 — The Skystream Bonus · Cumulus Cache
+
+About **16 minutes from prompt to the first playable clear** and **32
+minutes to clear the revised flight**. The parent already keeps the player
+on the board through three loops. In the [bonus](../src/levels/skystream-bonus.ts),
+three fruit rings mark an on-foot shortcut above six clouds that descend
+19 m. A wooden crate at Pearl lets the player practise bouncing before
+spinning through a short arc.
+
+The [batch review](BONUS_UNIQUENESS.md) spotted the same spring hatch in
+the first draft and Sky Bridge. Skystream now asks for two landings in
+one flight. Jump from the high bank onto the switch. It fills in a life
+and eight boxes ahead. Land on the life. Near the top of its bounce,
+press Jump and Spin together. Hold Spin through the descending line.
+Follow the fruit down to the six-box stack. Spin from takeoff to collect
+the last three boxes on the way to the sanctuary.
+
+Holding right from three different takeoff points reached both landings
+and let the player collect the full row. In 17 attempts to fly straight
+from the switch, the best run collected four of eight. A double jump and
+spin from the lower cloud fell short of the switch and left 16/25 at the
+gate. Spinning away the life and trying to save the jump left 17/25.
+[Undershooting the final jump](../tools/test-cumulus-crates.mjs) reset
+the count and restored the switch, nine outlines and other boxes.
+
+The cloud tops initially let the player enter from the side below the
+lip. Hidden walls now fill each bank. The [collision checks](../tools/test-skystream-bonus.mjs)
+covered both lips of all six clouds with 12 drops and 48 side approaches.
+Eight falls exceeded 45 m/s. Twelve shallow misses ended with a climb
+onto the deck. All 10,125 surface samples had one cloud contact and no
+coplanar visible floors. The cloud volumes and crate boxes were
+disjoint. Eight native captures from spawn through the return pad showed
+no visible z-fighting.
+
+The standalone run earned the gem with 25/25 in 1,840 fixed steps
+(30.67 s), with no bails or deaths. In Chromium at MAX (1600 × 900),
+waiting until after the double jump to spin hit the first high box.
+Starting both together cleared the row. A failed detour preserved the
+parent inventory. The retry banked 25/25 back in The Skystream with
+no deaths or console errors.
+
+The level validator, TypeScript and editor capture passed. The crate
+report found no unwired outlines. It missed the launch from the higher
+bank. The replay reached the switch and swept the line. Both archived
+stock saves picked up the new course and 14 edited variants kept their
+changes.

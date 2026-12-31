@@ -8,11 +8,12 @@ globalThis.window={location:{search:'?lite'},addEventListener(){}};
 const server=await createServer({configFile:false,appType:'custom',logLevel:'silent',optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
 try{
  const api=await server.ssrLoadModule('/src/level.ts'),{migrateCrateLayout}=await server.ssrLoadModule('/src/crateDimensions.ts');
+ const {SKYSTREAM_BONUS_LEVEL}=await server.ssrLoadModule('/src/levels/skystream-bonus.ts');
  const entries=JSON.parse(gunzipSync(await readFile(new URL('./fixtures/cumulus-before-crate-refresh.json.gz',import.meta.url))));
  let saves=0,edits=0;
  for(const raw of entries){const migrated=structuredClone(raw);migrateCrateLayout(migrated.data);
   const builtin=api.BUILTIN_LEVELS.find(e=>e.id===raw.id);assert.ok(builtin);
-  assert.equal(builtin.data.components.filter(c=>c.t==='crate').length,25);
+  assert.equal(builtin.data,SKYSTREAM_BONUS_LEVEL);
   for(const entry of [raw,migrated]){
    assert.ok(api.setUserLevels([entry]));const stored=storage.get('solProtoUserLevels');
    assert.equal(api.findLevel(entry.id),builtin);assert.equal(api.isOverridden(entry.id),false);
