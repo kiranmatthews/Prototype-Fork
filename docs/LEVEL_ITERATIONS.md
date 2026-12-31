@@ -23947,6 +23947,19 @@ all 25 in 20.37 seconds with no bails, deaths or console errors.
 The bonus checkpoint and Guptus flow checks passed. The wider campaign
 test stopped when its Titan fixture tried to assign a read-only phase.
 
+**Collision and puzzle review.** The first playable fix took about six
+minutes. A short landing and a turn towards the rope crater could put
+the player inside the wall. Extended the rim over its footing, moved
+the rope clear and separated the deck faces and fuse chamber backing.
+The geometry check found no remaining competing faces. All 17 platform
+tops, 65,320 ground samples, 180 drop tests and side impacts passed.
+
+Four swing timings allowed a full clear. Skipping the first switch left
+23/25, ignoring the TNT left 16/25 and breaking the second spring early
+left 14/25 even with a double jump and spin. Each route still reached
+the gate. Chromium at MAX (1600 × 900) took 19.85 seconds for 25/25
+with three switches, no deaths and no console errors.
+
 ## 2027-01-01 — Sky Bridge Bonus · Cloudtop Lockers
 
 About **15 minutes from the prompt to the first 22/22 clear**. Sky Bridge
