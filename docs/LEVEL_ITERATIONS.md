@@ -24216,3 +24216,33 @@ The level validator, TypeScript and bonus checkpoint tests passed.
 All 18 outlines are wired. A run from MENU in Chromium at MAX
 (1600 × 900) took 12.1 seconds of play and earned 37/37 and the gem
 in six grinds with no deaths, bails or console errors.
+
+## 2027-01-01 — Carlisle Coast (Grey Box) Bonus · Springtide Skippers
+
+About **7 minutes from the prompt to the first playable 21-box clear**.
+Carlisle mainly climbs on rope nets and runs down ice on foot. The
+[harbour bonus](../src/levels/carlisle-coast-greybox-bonus.json) keeps
+that rhythm on the board. Both Carlisle courses and the campaign bonus
+keep their own layouts.
+
+Hold Jump on the first net to reach the signal cable. Grind through the
+silver switch to build a bridge of crate lids. At the red bands, release
+Jump and press Grind again to break the cargo under the board. Stay on
+through the green switch. The top Nitro in the pyramid sets off a second
+silver switch overhead. Ollie through the newly revealed life and its two
+neighbours. Ride down the ice and let the moving net throw you without
+holding Jump to catch the last load.
+
+The regular first bounce took the low route for 9/21. Riding off the
+first cable reached the catch nets for 11/21. Jumping off the freight
+early hit Nitro. Skipping the life jump left 18/21 and boosting the last
+net left 19/21. Five moving-net timings gave 21/21 without a bail.
+
+The level validator and bonus checkpoint tests passed. All ten outlines
+are linked. In a linked run, dying with ten crates kept the inventory and
+previous checkpoint. Retrying banked 21 boxes, 83 fruit and one life at
+the pier. The 369-box target still includes the same 21 bonus boxes.
+
+From MENU at MAX in Chromium (1440 × 810), the full run earned the gem
+in 14.75 seconds on the board. The low run finished with nine boxes.
+Neither run had a bail, death or console error.
