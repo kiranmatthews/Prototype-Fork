@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
 import { prepareCrateModels } from '../headless-crate-models.mjs';
 import { normalizeGameInput } from '../blockworks-runner.mjs';
-import { runHauntedBonus } from '../haunted-bonus-pilot.mjs';
+import { runHauntedBonus } from './bonus.mjs';
 import { locate, plan } from './route.mjs';
 import { pilot } from './pilot.mjs';
 const id = 'haunted-hassle-greybox';
@@ -162,8 +162,27 @@ async function withMidway(data, run) {
   );
 }
 
-// Keep the same rider and suspend the parent. Use the puzzle pilot for
-// the actual room, including the return arrow, switch and finite stack.
+function playRoom(p, bonus, room, step, mode) {
+  const r = {
+    p,
+    l: bonus,
+    source: room,
+    frame: 0,
+    report: { evidence: [], actions: [] },
+  };
+  let prior = {};
+  for (const sample of runHauntedBonus(r, { mode })) {
+    const input = normalizeGameInput(sample, prior);
+    step(input, bonus);
+    assert(!p.freeSkate, 'the ticket booth is completable on foot');
+    prior = input;
+    input.consumeEdges();
+    r.frame++;
+  }
+  return r.frame;
+}
+
+// Keep the same rider and suspend the parent while playing the ticket booth.
 async function clearBonus({ p, l, scene, server, bonus, room }, step) {
   const { mergeCompletedBonusInventory } = await server.ssrLoadModule('/src/campaign.ts');
   p.bankFlyingFruit();
@@ -181,22 +200,7 @@ async function clearBonus({ p, l, scene, server, bonus, room }, step) {
   await bonus.prepareJungleAssets();
   bonus.update(0);
   scene.updateMatrixWorld(true);
-  const r = {
-    p,
-    l: bonus,
-    source: room,
-    frame: 0,
-    report: { evidence: [], actions: [] },
-    course: { rooms: [{ launchX: 7, switchX: 23, shelf: { a: 10, y: 8.4 } }] },
-  };
-  let prior = {};
-  for (const sample of runHauntedBonus(r)) {
-    const input = normalizeGameInput(sample, prior);
-    step(input, bonus);
-    prior = input;
-    input.consumeEdges();
-    r.frame++;
-  }
+  const frames = playRoom(p, bonus, room, step, 'full');
   assert.equal(p.state, 'finished');
   assert.equal(p.cratesBroken, bonus.totalCrates);
   assert.equal(p.totalDeaths, 0);
@@ -219,7 +223,7 @@ async function clearBonus({ p, l, scene, server, bonus, room }, step) {
   l.setRunModesEnabled(true);
   l.update(0);
   scene.updateMatrixWorld(true);
-  return r.frame;
+  return frames;
 }
 
 export async function play(env, data, args, driver = pilot) {
@@ -296,6 +300,23 @@ export async function play(env, data, args, driver = pilot) {
     stage.update(dt);
     p.flushLevelCrateRewards(stage);
     p.commitRenderStep(stage);
+  }
+  if (flag('booth')) {
+    // A fresh visit must re-arm the till, TNT and cars even after a wrong order.
+    const { bonus, room } = env;
+    l.setActive(false);
+    bonus.setActive(true);
+    await bonus.prepareJungleAssets();
+    p.enterLevel('bonus-' + id);
+    for (const mode of ['shortcut', 'early', 'recover', 'full']) {
+      p.setCampaignRelics({ crystal: false, gem: false, combo: false });
+      p.respawn(bonus, true);
+      bonus.update(0);
+      scene.updateMatrixWorld(true);
+      const frames = playRoom(p, bonus, room, step, mode);
+      console.log(mode, frames, 'frames,', p.cratesBroken, 'boxes, gem:', p.gemEarned);
+    }
+    return;
   }
   if (flag('counter')) return underpass(p, l, step);
   const count = l.totalCrates - l.bonusCrateTotal;

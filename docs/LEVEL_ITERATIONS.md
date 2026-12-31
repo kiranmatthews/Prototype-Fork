@@ -23937,3 +23937,38 @@ hatch missed the bell. Slamming too early meant a fall and a fresh retry.
 The level validator, TypeScript, [crate tests](../tools/test-sky-bonus-crates.mjs),
 Sky Bridge entrance and selected bonus flow checks passed. The linked
 room paid out 22 on success and preserved the parent on failure.
+
+## 2027-01-01 — Haunted Hassle (Grey Box) Bonus · Last train
+
+The first all-box clear took about **12 minutes from the request**. The
+midway lets riders stay mounted for 133 of its 142 boxes, so the [bonus](../src/levels/haunted-hassle-greybox-bonus.json)
+expands the short trips on foot under the ticket counters.
+
+Slide left under the striped awning and spin the till switch. Hold Jump
+as you land on the spring, then jump again to ring the high bell. Break
+the spring on the way out. Follow the gold wire to three flying tickets.
+
+An earlier version used the bell to complete a TNT chain. Other rooms in
+this batch also repair fuses, so the train now starts fully loaded. The
+bell reveals the tickets. Stomp the TNT, ride the rebound to its peak,
+jump again and spin across all three. A short bounce has a second chance.
+Turn back after the blast, double jump from the deck and spin up through
+the remaining tickets. Smashing the spring before ringing the bell costs
+all three.
+
+Either way the blast brings out three cars. Bounce up the wooden lids to
+reach the prize pyramid. The steel bases stay put for another attempt.
+The lower track leads to the exit without either switch. Look back under
+the last awning for a life.
+
+The level validator passed and all ten outlines are wired. The static
+reach check missed the bell and the flying tickets. The controller reached
+both on foot. In Chromium at MAX (1280 × 720), a 53.3 s run from MENU
+collected 29/29 and the gem with no deaths or console errors.
+
+Run `node tools/haunted-hassle-greybox/play.mjs --booth` for the lower
+exit (2), early spring break (26), recovery (29) and full line (29).
+With `--all --slide --bonus`, the midway banked 142 + 29 for all 171
+and the gem. The checkpoint and Haunted Hassle campaign flow tests passed.
+The wider bonus suite stopped in an unrelated Titan test that assigns to
+the read-only `phase` property.
