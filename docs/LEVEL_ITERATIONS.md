@@ -24395,3 +24395,34 @@ with 34/34 in 53.8 seconds, with no deaths, bails or console errors.
 The level validator passed and all 15 outlines had a switch. The linked
 test returned to the bell tower with nothing banked on failure and all
 34 on success. The normal bonus still has 22 crates.
+
+## 2027-01-01 — The Ancient Gates Bonus · The Gatekeeper’s Hoard
+
+The first 52/52 ride took about **18 minutes from the prompt**, including
+seven minutes for the workspace to start. The [bonus](../src/levels/ancient-gates-bonus.ts)
+stays on the board through the same four courts as the parent. The ride
+shrinks from 350.5 to 240 metres, with five bowls and 13 crate groups.
+
+Learn the return swing under the sun disc. In the jade court, break the
+wooden support over the near lip. Stay in the bowl and come back up
+the same wall to hit the lowered switch. It fills both bowls with 14
+crates and builds the drawbridge.
+Sweep the first bowl, transfer into the treasury and come back up the
+shared wall for the life. Hold Jump on the casting net for the gold wings,
+then time the last return as the crown rises.
+
+Grinding on the first air skipped the lock for 27/52 in 24.4 seconds.
+Opening the lock and then grinding gave 34/52. The shortcut originally
+ran over the bridge and caught the board on the way down. Its upturned
+tip now sends the rider across the moat and leaves the landing clear.
+
+Transferring after just the first hit left all 14 crates out of reach and
+sent the rider into the moat at 17/52. A restart put the support and
+switch back in place. The retry earned the gem with all 52. The level,
+layout, crate, art and [bonus ride](../tools/test-ancient-gates-bonus.mjs)
+checks passed. The linked session test preserved the parent on failure
+and paid out the 52 crates once on success.
+
+In Chromium at MAX (1600 × 900), the final ride took 68.7 seconds of
+play and earned the gem with 52/52, two spine transfers, no deaths,
+no bails and no console errors.
