@@ -24582,3 +24582,36 @@ blast left the three reward crates above the rail.
 
 From MENU in Chromium at MAX (1440 × 810), the rider earned the gem,
 83 fruit and one life with 21/21, no bails, deaths or console errors.
+
+## 2027-01-01 — Tunnelbore Tracks (Grey Box) Bonus · Collision and route review
+
+**About four minutes from prompt to the first playable revision.** In
+[Willowmill Cache](../src/levels/tunnelbore-tracks-greybox-bonus.json),
+a double jump under the old balcony could pull the player sideways into a
+ledge grab. Moved two crates from the siding into the hoist, raised the
+gallery and recessed the service track. Climb to hit the high switch first.
+After the slam and the lower switch, hold Jump on the spring and jump again
+near the top of the rebound to reach the roof.
+
+Closed the sides of the practice hatch and the salvage shelf, gave both
+ladder exits more clearance and stepped the three red sleepers
+down to the exit. Separated the winding wheels, spillway strips and trim
+where faces shared a plane. Across 13 sampled poses, a scan of 2,142 faces
+found no overlapping faces with matching normals within 11 mm of each other.
+
+All 540 sweeps hit the expected faces. Seven double jumps under the decks
+landed in place. The sleepers carried the player at three walking speeds.
+Thirty-six high-speed falls landed on their intended deck. In a separate
+drop beside the waterline ladder, the player caught a rung first.
+
+The quick exit took 7/37 with neither switch. Striking the base of the hoist
+first still opened the siding but stranded the three outlines tied to the
+high switch. That run finished with 34/37. Breaking the roof stack first
+put the life above double-jump and spin reach. The level check passed and
+the crate report found no unwired outlines.
+
+The run from MENU in Chromium at MAX (1600 × 900) reached the exit with
+37/37 in 75.8 seconds of play, no deaths and no console errors. A fall
+at 33 reset the switches and all 12 outlines on standalone retry. The
+linked run preserved the parent checkpoint on failure and banked all 37
+at the siding on the next attempt.
