@@ -1,48 +1,79 @@
 import assert from 'node:assert/strict';
-import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {withThemedBonusRuntime} from './test-themed-bonus-puzzles.mjs';
-import {runInputPilot} from './test-puzzle-trilogy.mjs';
-import {runThemedBonusJourney,runThemedBonusWrongOrder} from './themed-bonus-pilot.mjs';
-const out=process.env.SKY_CRATES_OUTPUT??'/tmp/sky-crates';await mkdir(out,{recursive:true});
-await withThemedBonusRuntime('bonus-sky-bridge',async r=>{
- const {p,l,THREE}=r;
- if(process.env.SKY_CRATES_BONUS_BASELINE){
-  const before=JSON.parse(await readFile(process.env.SKY_CRATES_BONUS_BASELINE,'utf8')).data;
-  assert.equal(JSON.stringify(r.source.components.filter(c=>c.t!=='crate')),JSON.stringify(before.components.filter(c=>c.t!=='crate')));
-  assert.deepEqual(Object.fromEntries(Object.entries(r.source).filter(([k])=>k!=='components')),Object.fromEntries(Object.entries(before).filter(([k])=>k!=='components')));
- }
- assert.equal(l.totalCrates,22);assert.equal(l.crates.length,26);
- const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);let maxFloorError=0;
- for(const b of l.crates.filter(b=>r.source.components[b.mesh.userData.editorIdx]?.nm?.startsWith('Cloudtop cargo /')))
-  for(const dx of [-.556,.556])for(const dz of [-.556,.556]){
-   ray.set(b.mesh.position.clone().setY(3).add(new THREE.Vector3(dx,0,dz)),down);ray.far=6;
-   const h=l.raycastGround(ray)[0];assert.ok(h);maxFloorError=Math.max(maxFloorError,Math.abs(h.point.y-b.box.min.y));
-  }
- assert.ok(maxFloorError<.04);
- try{
-  const positive=runInputPilot(r,runThemedBonusJourney);
-  assert.equal(positive.state,'finished');assert.equal(positive.cratesBroken,22);assert.equal(positive.deaths,0);assert.ok(positive.gemEarned);
-  await writeFile(out+'/bonus.json',JSON.stringify({...positive,maxFloorError},null,2));
- }catch(error){await writeFile(out+'/bonus-failure.json',JSON.stringify({error:error.message,report:r.report,trace:r.trace},null,2));throw error;}
- const reset=position=>p.respawn(l,true,false,position?{position:new THREE.Vector3(...position),heading:new THREE.Vector3(1,0,0)}:undefined);
- reset([1,.12,0]);
- const relay=runInputPilot(r,runThemedBonusWrongOrder);assert.equal(p.state,'dead');
- await writeFile(out+'/bonus-wrong-relay.json',JSON.stringify(relay,null,2));
- reset([29,.12,0]);r.course={...r.course,rooms:[r.course.rooms[1]]};
- let actualDoubleJump=false;const tick=r.tick;r.tick=sample=>{const result=tick(sample);actualDoubleJump ||= p.airJumpUsed&&p.doubleJumpAir;return result;};
- const finite=runInputPilot(r,runThemedBonusWrongOrder);r.tick=tick;assert.ok(actualDoubleJump);
- await writeFile(out+'/bonus-wrong-finite.json',JSON.stringify({...finite,actualDoubleJump},null,2));
- reset([21.2,.12,0]);r.stepFor(25);
- const box=name=>l.crates.find(b=>r.source.components[b.mesh.userData.editorIdx]?.nm===name);
- const donor=box('Cloudtop cargo / receiver / 1'),cap=box('Room 2 finite: upper cap');
- r.charge(26);r.releaseJump();
- r.until(()=>!donor.alive&&p.vVel>0,()=>r.steerToward(donor.mesh.position,{pace:.65}),{maxFrames:180,label:'ordinary delivery rebound'});
- r.until(()=>p.vVel<.65,{}, {maxFrames:100,label:'delivery rebound apex'});
- r.tick({jumpHeld:true});r.tick({jumpHeld:false});assert.ok(p.doubleJumpAir&&p.airJumpUsed);
- let maxHead=p.crateBodyBox.max.y;
- r.until(()=>p.grounded,()=>{maxHead=Math.max(maxHead,p.crateBodyBox.max.y);return r.steerToward([22,0,0],{pace:.35});},{maxFrames:200,label:'cargo height cannot replace the finite stack'});
- assert.ok(cap.alive);assert.ok(maxHead<cap.box.min.y);
- reset();assert.ok(l.crates.every(b=>b.alive));assert.equal(p.cratesBroken,0);
- await writeFile(out+'/bonus-reset.json',JSON.stringify({physical:26,counted:22,allRestored:true,credit:0,actualCargoDoubleJump:true,maxHead,capBottom:cap.box.min.y},null,2));
- console.log('PASS continuous Cloudtop all-box journey, both wrong orders, cargo height exclusion and full retry');
+import { withThemedBonusRuntime } from './test-themed-bonus-puzzles.mjs';
+import { runInputPilot } from './test-puzzle-trilogy.mjs';
+import { runThemedBonusJourney } from './themed-bonus-pilot.mjs';
+import { runSkyBridgeBonus } from './sky-bridge-bonus-pilot.mjs';
+
+await withThemedBonusRuntime('bonus-sky-bridge', r => {
+  const {p,l,THREE}=r;
+  const key=l.crates.find(b=>b.bang&&b.box.min.y<5);
+  const bell=l.crates.find(b=>b.bang&&b!==key);
+  const springs=l.crates.filter(b=>b.metalBounce&&b.wasOutline);
+  const lockers=l.crates.filter(b=>b.wasOutline&&!b.metalBounce);
+  const hatch=l.strappedCrates.filter(b=>b.box.min.y>1);
+  const closed=()=>{
+    assert.equal(p.cratesBroken,0);
+    assert.ok(!key.bangUsed&&!bell.bangUsed);
+    assert.ok(l.crates.every(b=>b.alive));
+    assert.ok(springs.length&&springs.every(b=>b.pending));
+    assert.ok(lockers.length&&lockers.every(b=>b.pending));
+    assert.ok(l.crates.filter(b=>b.multiHit).every(b=>b.hitsRemaining===5));
+  };
+  assert.equal(l.totalCrates,r.sourceModule.bonusCrateCount('sky'));
+  closed();
+  // Run the partial exit first. A previously earned gem survives a restart.
+  const direct=runInputPilot(r,ctx=>runSkyBridgeBonus(ctx,{direct:true}));
+  assert.equal(direct.state,'finished');
+  assert.ok(direct.cratesBroken<l.totalCrates&&!direct.gemEarned);
+  assert.ok(!key.bangUsed&&!bell.bangUsed&&hatch.every(b=>b.alive));
+  assert.equal(direct.deaths,0);
+  console.log('PASS lower bridge with both locks shut',direct.cratesBroken,direct.frames);
+
+  p.respawn(l,true);
+  closed();
+  const all=runInputPilot(r,runThemedBonusJourney);
+  assert.equal(all.state,'finished');
+  assert.equal(all.cratesBroken,l.totalCrates);
+  assert.ok(all.gemEarned&&key.bangUsed&&bell.bangUsed);
+  assert.equal(all.deaths,0);
+  assert.ok(l.strappedCrates.every(b=>!b.alive));
+  assert.ok(springs.every(b=>b.alive&&!b.pending));
+  assert.ok(lockers.every(b=>!b.pending&&!b.alive));
+  console.log('PASS Cloudtop all-box route and gem',all.cratesBroken,all.frames-direct.frames);
+
+  p.respawn(l,true);
+  closed();
+
+  // Start on the highest available footing. A double jump and spin must
+  // miss the bell even at the apex of the jump from the unbroken lid.
+  const lid=hatch.find(b=>b.box.min.x<bell.mesh.position.x&&b.box.max.x>bell.mesh.position.x);
+  p.respawn(l,true,false,{position:new THREE.Vector3(bell.mesh.position.x,lid.box.max.y+.12,0),
+    heading:new THREE.Vector3(1,0,0)});
+  r.stepFor(20);
+  const jump=()=>{
+    assert.ok(p.grounded);
+    r.charge(26);r.releaseJump();
+    r.until(()=>p.vVel<.6,{}, {maxFrames:60,label:'hatch jump apex'});
+  };
+  jump();
+  r.tick({jumpHeld:true});r.tick({jumpHeld:false});
+  assert.ok(p.doubleJumpAir);
+  let reach=0;
+  r.until(()=>p.grounded,()=>{
+    if(p.spinning)reach=Math.max(reach,p.crateAttackBox.max.y);
+    return {spinHeld:p.vVel<6};
+  },{maxFrames:140,label:'try to bypass the spring bed'});
+  assert.ok(reach>0&&reach<bell.box.min.y&&!bell.bangUsed);
+
+  // Breaking the crossing before turning the catch on must really drop
+  // the player through it. No temple art or invisible floor can save it.
+  jump();
+  r.tick({grabHeld:true});
+  r.until(()=>p.state==='dead',{}, {maxFrames:160,label:'early slam',allowDeath:true});
+  assert.ok(hatch.every(b=>!b.alive)&&springs.every(b=>b.pending));
+  p.respawn(l,true);
+  r.stepFor(20);
+  closed();
+  assert.ok(p.grounded&&Math.abs(p.pos.x-r.source.spawn[0])<.1);
+  console.log('PASS closed-hatch spin misses, early slam falls, fresh attempt restored');
 },{maxFrames:16000});

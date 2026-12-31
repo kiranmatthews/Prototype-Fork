@@ -1,4 +1,5 @@
 import { runPuzzleJourney } from './puzzle-trilogy-pilot.mjs';
+import { runSkyBridgeBonus } from './sky-bridge-bonus-pilot.mjs';
 import { runCalderaBonusJourney } from './nightworks-caldera-pilot.mjs';
 import { puzzleControls } from './puzzle-controls.mjs';
 import { runQuaysideBonus } from './ambush-pilot.mjs';
@@ -9,6 +10,7 @@ import { runHauntedBonus } from './haunted-bonus-pilot.mjs';
 /** Each yield is an ordinary device sample. No position, physics, crate state,
  * hit counters, gem flags or finish state are changed by these pilots. */
 export function* runThemedBonusJourney(r) {
+  if (r.course.parentId === 'sky') return yield* runSkyBridgeBonus(r);
   if (r.course.parentId === 'codex-lab') return yield* runHauntedBonus(r);
   if (r.course.parentId === 'waterpark') return yield* runValveHouseBonus(r);
   if (r.course.parentId === 'drowned-crown') return yield* runLedgerBonus(r);
@@ -19,7 +21,7 @@ export function* runThemedBonusJourney(r) {
   const deaths=p.totalDeaths;
   yield* c.stepFor(20);c.check(p.grounded,'bonus source spawn unsupported');
   const cargo=function*(name){
-    const prefix=course.parentId==='dark'?'Fuse Store':course.parentId==='sky'?'Cloudtop':null;
+    const prefix=course.parentId==='dark'?'Fuse Store':null;
     if(!prefix)return;
     const boxes=l.crates.filter(b=>r.source.components[b.mesh.userData.editorIdx]?.nm?.startsWith(`${prefix} cargo / ${name} /`));
     for(const b of boxes)if(b.alive)yield* c.hit(b,`${prefix} ${name} delivery`);

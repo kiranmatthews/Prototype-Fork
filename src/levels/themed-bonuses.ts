@@ -22,7 +22,7 @@ import { decorateCoastalBonus } from './coastal-town-art';
 import { dressDrownedCrownBonus } from './drowned-crown-bonus';
 import { ROOFTOP_PORCH_BONUS } from './rooftop-porch-bonus';
 import { dressBananaBayBonus } from './banana-bay-bonus';
-import { arrangeSkyBridgeBonusCrates, dressSkyBridgeBonus } from './sky-bridge-bonus';
+import { createSkyBridgeBonus } from './sky-bridge-bonus';
 import { WATERFALL_CLIMB_BONUS } from './waterfall-climb-bonus';
 import { ANCIENT_GATES_BONUS } from './ancient-gates-bonus';
 import { SKYSTREAM_BONUS_LEVEL } from './skystream-bonus';
@@ -57,7 +57,7 @@ export const THEMED_BONUS_RECIPES: readonly BonusRecipe[] = [
   {parentId:'test',key:'test-course',name:'Bonus: Quayside Cargo',theme:'coast',
     patterns:['fuse','bridge'],color:'#ba976e',accent:'#7ba6b4',tex:'stone',sky:'coast'},
   {parentId:'sky',key:'sky-bridge',name:'Bonus: Cloudtop Lockers',theme:'cloud',
-    patterns:['relay','finite'],color:'#d4dde3',accent:'#9dbace',tex:'stone',sky:'day'},
+    patterns:[],color:'#d4dde3',accent:'#9dbace',tex:'stone',sky:'day'},
   {parentId:'dark',key:'nightworks',name:'Bonus: Nightworks Fuse Store',theme:'nightworks',
     patterns:['fuse','return'],color:'#77748a',accent:'#db963f',tex:'stone',sky:'night'},
   {parentId:'beachfront',key:'beachside-run',name:'Bonus: Lifeguard Lockup',theme:'beach',
@@ -77,6 +77,7 @@ export const THEMED_BONUS_RECIPES: readonly BonusRecipe[] = [
 ];
 
 export const THEMED_BONUS_COURSES = THEMED_BONUS_RECIPES.filter(recipe => recipe.parentId !== 'astra-chimeworks' && levelAllowsBonus(recipe.parentId)).map(recipe => {
+  if(recipe.parentId==='sky')return {...createSkyBridgeBonus(recipe.name),parentId:recipe.parentId,progressKey:recipe.key,id:`bonus-${recipe.key}`,theme:recipe.theme};
   if(recipe.parentId==='bryce-canyon')return {...DUSTY_ROAD_BONUS_COURSE,parentId:recipe.parentId,progressKey:recipe.key,id:`bonus-${recipe.key}`,theme:recipe.theme};
   if (recipe.parentId === 'nightworks-after-hours') return {...createCalderaBonus(),parentId:recipe.parentId,progressKey:recipe.key,id:`bonus-${recipe.key}`,theme:recipe.theme};
   const {name,patterns,color,accent,tex,sky,jungleAtmosphere}=recipe;
@@ -93,7 +94,6 @@ export const THEMED_BONUS_COURSES = THEMED_BONUS_RECIPES.filter(recipe => recipe
   const end=gate.p[0]+8;
   if(recipe.key==='coastal')decorateCoastalBonus(course.data,end);
   else if(recipe.theme==='blockworks')dressBlockworksBonus(course.data);
-  else if(recipe.parentId==='sky'){dressSkyBridgeBonus(course.data);arrangeSkyBridgeBonusCrates(course.data);}
   else if(recipe.parentId==='drowned-crown')dressDrownedCrownBonus(course.data,end);
   else{
     course.data.components.push(...bonusCourseArt(recipe.theme,end));

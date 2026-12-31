@@ -1,92 +1,132 @@
-import type { CustomComponent, CustomLevelData, DecorKind } from '../level';
+import type { CustomComponent, DecorKind } from '../level';
+import { CRATE_SIZE, LEGACY_CRATE_SIZE as pitch } from '../crateDimensions';
+import { SUSPENSION_BEARER_X, SUSPENSION_BEARER_Y, SUSPENSION_BEARER_RADIUS } from '../carlisleTimber';
+import type { BonusCourse } from './bonus-course-kit';
 import { SKY_BRIDGE_LEVEL } from './sky-bridge';
 
 type P = [number, number, number];
+const crest = 3.15;
+const springs = 20, lockers = 21;
 
-/** Cloudtop Lockers uses the parent's masonry, temples and soft cloud banks.
- * Only the supporting courts and scenery are dressed;
- * crate decisions, the relay chasm and the side-view camera remain authored. */
-export function dressSkyBridgeBonus(data: CustomLevelData): void {
-  const art: CustomComponent[] = [];
-  const put = (c: CustomComponent) => art.push({...c, solid:false, edgeGrinding:false, grp:90});
-  const asset = (dkind: DecorKind, p: P, s: P, nm: string, color='#d8dfd9', yaw=0) =>
-    put({t:'decor', dkind, p, s, nm, color, yaw});
-  const stone = (a:number, b:number, z=0, depth=6.4, top=0, scenic=false) => {
-    const w=b-a, x=w/2, d=depth/2, k=.35;
-    const c:CustomComponent={t:'platform',p:[(a+b)/2,top-.65,z],s:[w,1.3,depth],
+/** Cross the second hatch intact to arm the catch below it. Breaking it
+ * opens the way UP to the bell. The timber route always reaches the exit. */
+export function createSkyBridgeBonus(name: string): BonusCourse {
+  const components: CustomComponent[] = [];
+  const put = (c: CustomComponent) => components.push(c);
+  const asset = (dkind: DecorKind, p: P, s: P, nm: string, color='#ffffff', yaw=0) =>
+    put({t:'decor', dkind, p, s, nm, color, yaw, solid:false, scenerySolid:false, grp:90});
+  const fruit = (x:number, y:number) => put({t:'wumpa',p:[x,y,0],grp:2});
+  const crate = (nm:string, x:number, y:number, kind:CustomComponent['kind']='wood', grp=2, strapped=false) =>
+    put({t:'crate',p:[x,y,0],kind,nm,grp,...(strapped?{strapped}:{}),
+      ...(grp!==2 && kind!=='bang'?{outline:true}:{})});
+
+  const court = (a:number, b:number, top:number, nm:string, arch=false) => {
+    const w=b-a, mid=(a+b)/2, x=w/2, d=3.2, k=.35;
+    put({t:'platform',p:[mid,top-.65,0],s:[w,1.3,d*2],
       pts:[[-x+k,d],[x-k,d],[x,d-k],[x,-d+k],[x-k,-d],[-x+k,-d],[-x,-d+k],[-x,d-k]],
-      tex:'coast-stone',color:'#d6cfb8',grp:1,nm:'Cloudtop masonry anchor landing'};
-    if(scenic) {
-      const vertices:number[]=[],indices:number[]=[];
-      for(const y of [-.65,.65])for(const [x,z] of c.pts!)vertices.push(x,y,z);
-      for(let i=1;i<7;i++)indices.push(8,8+i,9+i,0,i+1,i);
-      for(let i=0;i<8;i++){const j=(i+1)%8;indices.push(i,j,8+j,i,8+j,8+i);}
-      put({t:'mesh',p:c.p,vertices,indices,tex:c.tex,color:c.color,nm:c.nm});
-    }else data.components.push(c);
-    asset('coastv2ledge',[(a+b)/2,top-13,z],[w+1.2,11.8,depth+1.4],'Cloudtop anchor cliff cap');
-    for(const [bottom,height,extra] of [[-35,27,1.8],[-65,39,3],[-110,52,5]])
-      asset('coastv2buttress',[(a+b)/2,top+bottom,z],[w+extra,height,depth+3],
-        'Continuous Cloudtop anchor shaft','#c8d4d5');
+      tex:'coast-stone',color:'#d6cfb8',grp:1,nm});
+    asset('coastv2ledge',[mid,top-13,0],[w+1.2,11.8,7.8],'Cloudtop anchor cliff cap','#d8dfd9');
+    asset('coastv2buttress',[mid,top-46,0],[w+1.8,37,9.4],'Cloudtop anchor shaft','#c8d4d5');
+    if(arch) asset('coastarch',[mid,top,-2.65],[11.8,8.2,2.1],'Cloudtop temple portal','#e4d8bd');
+    else asset('coastpillar',[mid,top,-2.55],[1.2,3.35,1.2],'Carved bridge marker','#ddd3bb');
+    put({t:'decor',dkind:'block',p:[mid,top+.19,-3],s:[w-.7,.38,.32],tex:'coast-stone',
+      color:'#bfb69c',nm:'Weathered rear temple coping',solid:false,grp:90});
+  };
+  const cloud = (a:number, b:number, top:number, seed:number, nm:string) => {
+    put({t:'platform',p:[(a+b)/2,top-.09,0],s:[b-a,.18,5.6],cloudRoad:true,tex:'solid',seed,grp:1,nm});
+    for(const side of [-1,1]) asset('trialsv2plank',[b-.78,top-.03,side*1.19],
+      [2.55,.16,.42],'Timber chevron at the cloud lip','#e5ae69',90-side*17);
   };
 
-  // The kit's original supported intervals are [-10,7] and [21,69].
-  // Keep those exact extents and the top at Y=0, including below the finite
-  // bounce stack. The four metal stepping stones still own the open chasm.
-  data.components=data.components.filter(c=>c.grp!==90 && !(c.t==='mesh'&&c.grp===1));
-  for(const c of data.components)if(c.t==='pit')c.invisible=true;
-  stone(-10,7);stone(52,69);
-  // The same exact flat support and crate puzzle, with two floating clouds
-  // replacing the receiver court and timber bridge. No cloud closes the relay.
-  for(const [i,[a,b]] of [[21,29],[29,52]].entries())
-    data.components.push({t:'platform',p:[(a+b)/2,-.09,0],s:[b-a,.18,6.4],cloudRoad:true,
-      seed:23747+i*1193,tex:'solid',grp:1,nm:'Cloudtop cumulus landing'});
-
-  // The relay is visibly rooted in slender carved piers, without new footing
-  // above or beside its existing metal crates, or a rope bypass over the gap.
-  for(const x of [9.2,12.4,15.6,18.8]) {
-    asset('coastpillar',[x,-12,0],[.82,12,.82],'Carved pier below a relay steel anchor','#ddd3bb');
-    asset('coastv2buttress',[x,-42,0],[1.5,31,1.7],'Relay pier root below the cloud line','#c8d4d5');
+  // The first hatch rests directly on a working bed. A slam removes all
+  // three straps and the steel kicks the player up through the hanging pair.
+  const firstHalf = 1.5*CRATE_SIZE;
+  court(-11,7-firstHalf,0,'Cloudhead temple',true);
+  court(7+firstHalf,13,0,'Lower bridgehead');
+  for(const side of [-1,1]){
+    crate('Temple offering',-1+side*pitch/2,0);
+    crate('Hanging pair',7+side*pitch/2,7.9);
   }
+  crate('Temple offering cap',-1,pitch);
+  for(const i of [-1,0,1]){
+    crate('Open spring',7+i*pitch,-CRATE_SIZE,'metalbounce');
+    crate('Practice hatch',7+i*pitch,pitch-CRATE_SIZE,'wood',2,true);
+  }
+  fruit(7,3.4);fruit(7,5.8);
 
-  for(const x of [-2,60.5])
-    asset('coastarch',[x,0,-2.65],[11.8,8.2,2.1],'Cloudtop temple portal on masonry','#e4d8bd');
-  // Coping along the back of each court stays clear of the jumping silhouette.
-  for(const [a,b] of [[-9.7,6.7],[52.3,68.7]])
-    put({t:'decor',dkind:'block',p:[(a+b)/2,.19,-3],s:[b-a,.38,.32],tex:'coast-stone',
-      color:'#bfb69c',nm:'Weathered rear temple coping'});
+  cloud(15,20.5,1.05,23747,'First cloud stair');
+  cloud(22.5,28.5,2.1,24940,'Upper cloud stair');
+  for(const [i,x] of [14,21.5,29.5].entries())fruit(x,2.4+1.05*i);
+  for(const side of [-1,1])crate('Stair supplies',25.5+side*pitch/2,2.1);
 
-  // Full-detail parent assets at several depths; no substitute silhouettes.
-  for(const [i,x] of [-24,14,44,83].entries()) {
+  // Leave air between the lid and the ghost springs. The lid must stay up
+  // until the slam, even while its catch is still just an outline.
+  const half = 2.5*CRATE_SIZE;
+  court(30.5,37-half,crest,'Bell tower approach');
+  court(37+half,47,crest,'Lock keeper’s court');
+  for(const i of [-2,-1,0,1,2]){
+    crate('Bell tower hatch',37+i*pitch,crest,'wood',2,true);
+    crate('Hidden spring',37+i*pitch,crest-.48-CRATE_SIZE,'metalbounce',springs);
+  }
+  crate('Lock keeper’s switch',43,crest,'bang',springs);
+  crate('Cloud bell',37,12.5,'bang',lockers);
+  for(const y of [5.9,7.65,9.4,11.15])fruit(37,y);
+  fruit(40.6,crest+1.5);
+
+  // The bell fills the arc above the loaded bridge. Either striped pier
+  // gives several tries at the crown before the player cashes in the stack.
+  court(57,63,crest,'Far bridgehead');
+  const bridgeSpan:CustomComponent['bridgeSpan']=[[47,crest,0],[57,crest,0]];
+  put({t:'platform',p:[52,crest-.09,0],s:[5,.18,10],yaw:90,bridgeSpan,
+    tex:'bridge-timber',color:'#ffffff',grp:1,nm:'Suspended locker bridge'});
+  for(const side of [-1,1]){
+    put({t:'decor',dkind:'braidedrope',bridgeSpan,solid:false,grp:90,yaw:90,
+      p:[52,crest+SUSPENSION_BEARER_Y,side*SUSPENSION_BEARER_X],
+      s:[2*SUSPENSION_BEARER_RADIUS,2*SUSPENSION_BEARER_RADIUS,10.8],nm:'Lower bearer rope'});
+    const x=52+side*6;
+    crate('Locker foot',x,crest,'wood',lockers);
+    crate('Striped pier',x,crest+pitch,'multihit',lockers);
+    crate('Crown wing',52+side*pitch,crest+8.65,'wood',lockers);
+    fruit(52+side*3.5,crest+5.6);
+  }
+  crate('Crown life',52,crest+8.65,'life',lockers);
+
+  // As in the parent's descent, the last cloud gives way to a green bank.
+  cloud(65,71,1.05,26133,'Leeward stair');
+  court(73,89,-1.05,'Moss temple',true);
+  for(const [x,y] of [[64,3.9],[67,2.15],[70,2.15],[72,1.7],[75,.05],[77,.05]])fruit(x,y);
+  for(const x of [74,87]){
+    asset('trialsv2treea',[x,-4,-14],[18,15,16],'Treetops below the cloud line');
+    asset('trialsv2fernb',[x,-1.2,-2.2],[4,2.4,3],'Ferns on the temple bank');
+  }
+  put({t:'gate',p:[81,-1.05,0],yaw:90,nm:'Return to Sky Bridge',grp:1});
+
+  for(const [i,x] of [-24,16,32,63,93].entries()){
     const z=-25-(i%2)*12;
-    asset('coastspire',[x,-42,z],[13,46+(i%2)*8,11],
-      'Cloud spire upper cliff','#dbe6eb',i*63);
-    asset('coastv2buttress',[x,-105,z],[18,76,16],
-      'Cloud spire continuing below view','#d0dfe4',i*63);
+    asset('coastspire',[x,-42,z],[13,46+(i%2)*8,11],'Cloud spire upper cliff','#dbe6eb',i*63);
+    asset('coastv2buttress',[x,-105,z],[18,76,16],'Cloud spire below view','#d0dfe4',i*63);
   }
-  stone(30,43,-22,9,1.8,true);
-  asset('coastarch',[36.5,1.8,-23],[12.4,8.6,3.5],
-    'Distant sister sanctuary above the clouds','#e4d8bd');
   for(const [i,[x,y,z,w,d]] of [[-15,-7,-18,18,12],[14,-6,-28,22,14],[45,-8,-16,20,12],[76,-5,-24,18,12]].entries())
     put({t:'platform',p:[x,y-.09,z],s:[w,.18,d],cloudRoad:true,tex:'solid',seed:30803+i*1723,
-      nm:'Cloudtop floating cumulus scenery'});
-  data.components.push(...art);
-  data.groups??=[];
-  data.groups.push({id:90,nm:'Sky Bridge temple and suspension construction',editorOnly:true});
-  data.sky=SKY_BRIDGE_LEVEL.sky;
-  data.keepPlayFog=true;
-  // The bonus camera sits about 20 m farther from the play plane. Offset
-  // distance fog by that amount so the same stone/wood palette stays clear
-  // at the player's feet while the rear temples retain the parent's haze.
-  data.atmosphere={...structuredClone(SKY_BRIDGE_LEVEL.atmosphere),
-    fogNear:SKY_BRIDGE_LEVEL.atmosphere!.fogNear!+20,
-    fogFar:SKY_BRIDGE_LEVEL.atmosphere!.fogFar!+20};
-}
+      solid:false,edgeGrinding:false,grp:90,nm:'Cloudtop floating cumulus scenery'});
 
-/** Single-tier deliveries mark arrival, relay recovery and the final court.
- * They cannot replace the two-high striped tool below the 9 m reward.
- * The steel relay and finite-stack components retain their authored positions. */
-export function arrangeSkyBridgeBonusCrates(data: CustomLevelData): void {
-  for(const [name,x] of [['arrival',-4.5],['receiver',23.5],['exit',55]] as const)
-    for(let i=0;i<5;i++)data.components.push({t:'crate',p:[x+i*.96,0,0],
-      kind:'wood',nm:`Cloudtop cargo / ${name} / ${i+1}`});
+  for(const z of [-.83,.83])put({t:'wall',p:[39,-14,z],s:[120,46,.6],invisible:true,grp:3,nm:'Bonus depth boundary'});
+  put({t:'camnode',p:[-14,0,0],radius:0,grp:3});
+  put({t:'camnode',p:[93,-1.05,0],radius:0,grp:3});
+  put({t:'camnode',p:[39,8,0],s:[120,48,18],cameraView:true,radius:1,
+    cameraPosition:[2,8.2,22],cameraTarget:[2,5.6,0],cameraFollowDistance:26,cameraFollowTargetHeight:5.3,
+    cameraIntroDistance:0,cameraFov:49,cameraAspect:1.3,grp:3,nm:'Cloudtop side view'});
+  const atmosphere=structuredClone(SKY_BRIDGE_LEVEL.atmosphere!);
+  // Offset the parent's fog for the longer side camera.
+  atmosphere.fogNear!+=20;
+  atmosphere.fogFar!+=20;
+  return {rooms:[],actions:[],data:{v:1,name,spawn:[-6,.12,0],killY:-10,hudMode:'bonus',
+    sky:SKY_BRIDGE_LEVEL.sky,keepPlayFog:true,atmosphere,cameraAirLift:.85,components,groups:[
+      {id:1,nm:'Stairs, temples and suspended bridge',editorOnly:true},
+      {id:2,nm:'Hatches and supplies',editorOnly:true},
+      {id:3,nm:'Side view',editorOnly:true},
+      {id:springs,nm:'Lock keeper · spring bed'},
+      {id:lockers,nm:'Cloud bell · hanging lockers'},
+      {id:90,nm:'Cliff roots and treetops',editorOnly:true},
+    ]}};
 }

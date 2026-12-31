@@ -23913,3 +23913,27 @@ Three rope timings gave 25/25. Chromium at MAX (1600 × 900) cleared
 all 25 in 20.37 seconds with no bails, deaths or console errors.
 The bonus checkpoint and Guptus flow checks passed. The wider campaign
 test stopped when its Titan fixture tried to assign a read-only phase.
+
+## 2027-01-01 — Sky Bridge Bonus · Cloudtop Lockers
+
+About **15 minutes from the prompt to the first 22/22 clear**. Sky Bridge
+already has long grinds and charged ollies. This [bonus](../src/levels/sky-bridge-bonus.ts)
+stays on foot and borrows the foundry’s strapped floor, cloud stairs and
+suspension bridge. The gem still counts 22 crates.
+
+Slam through the first hatch for the hanging pair. At the second hatch,
+the springs below are outlines. Cross the lid intact, hit the far switch,
+then come back and slam. Hold Jump for the high rebound, double jump
+and spin to ring the bell. It reveals seven crates over the timber deck.
+Bounce inward from either striped stack to take the life and its
+neighbours before breaking the stacks. The deck always leads to the gate.
+
+At MAX in Chromium (1280 × 720), the first inward spin took all three
+hanging crates. The input-only run finished in 63.95 s with 22/22, the
+gem, no deaths and no console errors. The short route took five crates
+and left both switches alone. A double jump and spin from the intact
+hatch missed the bell. Slamming too early meant a fall and a fresh retry.
+
+The level validator, TypeScript, [crate tests](../tools/test-sky-bonus-crates.mjs),
+Sky Bridge entrance and selected bonus flow checks passed. The linked
+room paid out 22 on success and preserved the parent on failure.
