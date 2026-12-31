@@ -24029,3 +24029,35 @@ MAX (1600 × 900), the room opened from MENU and the crossing took 21 s
 with 27/27, the gem, no deaths, no bails and no console errors. Running
 `node tools/sunset-safari-greybox/play.mjs --all --from=7 --to=7`
 banked all 27 at Giraffe Gate. The combined tally stays at 229.
+
+## 2027-01-01 — Banana Bay (Grey Box) Bonus · Lifeguard Lockup
+
+About **6 minutes from prompt to playable** and 12 minutes to the first
+all-crate clear. The [bonus](../src/levels/banana-bay-greybox-bonus.json)
+starts on foot like Banana Meadow, where the pad sits. The parent already
+has five rides. The planks, orange pennants, swimmable pools and two jets
+bring the Breathing Rocks back to the meadow.
+
+Hold Jump on the first blowhole to hit the high switch. That brings out
+the steel arrow. Stomp the deck charge while the dive stack is still an
+outline, then move clear. The second charge takes out three lockers below.
+Use the arrow to double back to the lookout, hit the switch and spin down
+through the six crates. The timing protects the life at the bottom. The
+second blowhole leads to a green switch above the last loaded shelf.
+Drop back to the lower walk to finish the count.
+
+The direct route gave 22/45. Lighting the charge after filling the stack
+destroyed the extra life. A jump and spin from below recovered the rest
+for 45/45 without a death. Dying in the blast reset all seven outlines.
+The validator and crate audit passed with no unwired outlines.
+
+In the linked test, the first attempt ended in the blast with nine crates.
+The return preserved the inventory and checkpoint. The retry banked all
+45 at Banana Meadow and set the new checkpoint there. The Grey Box parent
+counts 339 crates in total and the separate campaign bonus still has 48.
+
+In Chromium at MAX (1600 × 900), the run from MENU took 49.1 seconds of
+play and cleared 45/45 with no deaths or console errors. The checkpoint
+tests and the Banana Bay and editor bonus flow checks passed. The wider
+bonus suite stopped in the unrelated Titan test when it tried to set the
+read-only `phase` property.
