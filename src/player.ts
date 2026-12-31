@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyFeetOnlyReplay, legacyPadMountReplay, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled, screenNetVaultEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyStoodBoardReplay, legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailLedgeReplay, legacyStoodBoardReplay, legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -2320,6 +2320,7 @@ export class Player {
   // the body into the shoulder-roll recovery below. bailDownT is the complete
   // lifetime: ragActive can only be true inside it.
   private ragActive = false;
+  private bailDropY: number | null = null; // support left by this tumble, along teeterDirection
   private readonly bailMotion = new BailMotion();
   private readonly ragImpactPose = { patch: new BailContactPatch(), joints: new Array<THREE.Object3D | null>(16).fill(null),
     point: new THREE.Vector3(), impulse: new THREE.Vector3() };
@@ -9013,6 +9014,7 @@ export class Player {
       this.boardEjectTapT = Infinity; // ...and a tap in the air before it is no half of a double tap after it
       this.doubleJumpAir = false;
       this.rearmAirSpinGlide();
+      this.bailDropY = null;
       this.airborneT = 0; // the double-jump window clock starts at takeoff
       this.airPeakY = this.pos.y;
       this.bounceJump = false;
@@ -12102,6 +12104,7 @@ export class Player {
   }
 
   private resetTeeter(): void {
+    this.bailDropY = null;
     this.dropLip = null;
     this.strideDropWall = null;
     this.teetering = this.teeterCaught = false;
@@ -14062,6 +14065,9 @@ export class Player {
     } else if (departure || !this.catchBrink(level, input, dt, stepFromX, stepFromY, stepFromZ, atBrink === 'contact')) {
       if (!this.freeSkate && !legacyTeeterReplay()) {
         this.teeterDirection.set(this.pos.x - stepFromX, 0, this.pos.z - stepFromZ).normalize();
+        if (this.isBailing && this.grounded && previousGroundHit && previousGroundHit.normal.y >= .72 &&
+            !previousGroundHit.vert && !previousGroundHit.halfpipe && !this.railBailRef && !this.downhill?.fall.active)
+          this.bailDropY = stepFromY;
       }
       this.strideDrop = walking && lower && lower.normal.y >= TUNING.footGrip && !lower.lethal && !lower.outOfBounds &&
         !lower.vert && !lower.halfpipe && this.useGroundStride &&
@@ -23613,9 +23619,8 @@ export class Player {
   }
 
   /**
-   * A valid top-down stomp is an escape hatch from either failure air. Keep
-   * the loose board loose, but retire every cached tumble/eject judgment and
-   * hand the bounce to ordinary on-foot movement immediately.
+   * A top-down stomp or a last-second grip ends the tumble. Keep the
+   * loose board loose and hand control back to on-foot movement.
    */
   private retireAirRescueFailure(): boolean {
     if (!this.isBailing && !this.emergencyEjectLandingPending) return false;
@@ -26065,10 +26070,9 @@ export class Player {
     if (resolvedLip === null) return false;
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = resolvedLip.y;
-    this.ledgePiece = resolvedLip.piece; this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId; this.ledgeCrumbleId = resolvedLip.crumbleId; this.ledgeCrumbleVy = 0;
     this.ledgeAnchor.y = resolvedLip.y - LEDGE_HANG_DEPTH;
     if (!this.ledgeHasHangingRoom(level)) return false;
-    return this.commitLedgeCatch(level);
+    return this.commitLedgeCatch(level, resolvedLip);
   }
 
   /**
@@ -26101,7 +26105,7 @@ export class Player {
     // caught and hung from exactly as a platform's is, anywhere. (Never from the board: a rider
     // over a coping is in the pipe's own air. And running up the transition to it on foot is the
     // vert run-up, which reaches the same hang its own way.)
-    this.ledgeOnVert = !this.freeSkate && !this.airFromSkate;
+    this.ledgeOnVert = !this.freeSkate && !this.airFromSkate && !this.isBailing;
     this.ledgeCaughtVert = false;
     const caught = this.catchLedgeMesh(level, undefined, faceX, faceZ, waterline);
     this.ledgeOnVert = caught && this.ledgeCaughtVert;
@@ -26137,7 +26141,6 @@ export class Player {
       this.grabbing ||
       this.sliding ||
       this.crawling ||
-      this.isBailing ||
       this.ledgeCoolT > 0 ||
       this.comboRun ||
       this.rawInput.grindHeld // grind/wallride intent owns the wall
@@ -26154,8 +26157,19 @@ export class Player {
     const pl = Math.hypot(this.lastVelX, this.lastVelZ);
     let hx: number;
     let hz: number;
+    const bailDropY = this.isBailing ? this.bailDropY : null;
     const against = Math.hypot(faceX, faceZ); // (pressed to a face, his travel is a slide along it: the stick says where he is going)
-    if (pl > 1.5 && !against) {
+    if (this.isBailing) {
+      // Only reach back to the edge he slid off. Steering and wall impacts
+      // can reverse his velocity before the lip comes down to hand height.
+      // Read the recorded torso up-axis, so a different drawn pose on
+      // playback cannot turn a head-first tumble into a save.
+      if (legacyBailLedgeReplay() || bailDropY === null || !this.ragActive ||
+          this.grounded || this.vVel >= 0 || this.airRose || face || against || waterline !== undefined ||
+          !this.bailFeedback || this.bailFeedback.upright < Math.SQRT1_2) return false;
+      hx = -this.teeterDirection.x;
+      hz = -this.teeterDirection.z;
+    } else if (pl > 1.5 && !against) {
       hx = this.lastVelX / pl;
       hz = this.lastVelZ / pl;
     } else if (!this.freeSkate && this.walkIntent.lengthSq() > 0.09) {
@@ -26181,7 +26195,7 @@ export class Player {
     }
     // On the first step out of a vertical fall, last frame's velocity
     // cannot tell us which way Right is. Follow this step along the line.
-    const assistedDescent = level.ledgeAssist > 0 && this.state === 'air' &&
+    const assistedDescent = !this.isBailing && level.ledgeAssist > 0 && this.state === 'air' &&
       this.vVel < 0 && !legacyBankReachReplay();
     const depth = waterline !== undefined || assistedDescent ? this.sideLineDepthAxis(level) : null;
     // Pits run before the guides resolve drift. Only that early pass
@@ -26272,6 +26286,8 @@ export class Player {
       this.ledgeLanding,
     );
     if (resolvedLip === null) return false;
+    // A shallow step at the rim can put the last support below the deck.
+    if (bailDropY !== null && Math.abs(resolvedLip.y - bailDropY) > FOOT_STEP) return false;
     // (met on the board, a ledge he can go up with it is gone up with it: he is not taken off it to hang)
     if (this.boardLedgeOpen(level)) {
       const bx = this.pos.x, bz = this.pos.z;
@@ -26288,11 +26304,11 @@ export class Player {
       this.transitionBelowLip(level, fx, resolvedLip.y, fz, basis.nx, basis.nz));
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = resolvedLip.y;
-    this.ledgePiece = resolvedLip.piece; this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId; this.ledgeCrumbleId = resolvedLip.crumbleId; this.ledgeCrumbleVy = 0;
     this.ledgeAnchor.y = resolvedLip.y - LEDGE_HANG_DEPTH;
+    if (this.ledgeCaughtVert && this.isBailing) return false;
     if (!this.ledgeCaughtVert && !this.ledgeHasHangingRoom(level)) return false;
     if (!legacyGeometryReplay()) this.ledgeOnVert = this.ledgeCaughtVert;
-    return this.commitLedgeCatch(level);
+    return this.commitLedgeCatch(level, resolvedLip);
   }
 
   private transitionBelowLip(level: Level, x: number, y: number, z: number, nx: number, nz: number): boolean {
@@ -26316,7 +26332,7 @@ export class Player {
 
   // The catch itself, shared by the AABB and mesh variants: the detection has
   // set the anchor/normal/lip/box — this settles the body into the hang.
-  private commitLedgeCatch(level: Level): boolean {
+  private commitLedgeCatch(level: Level, lip: LedgeTop): boolean {
     // When leaping back up a ladder, a wall catch would put the rider
     // behind the bars. Leave the climbing face free to catch on descent.
     if (this.releasedLadder && ladderReachEnabled() &&
@@ -26325,6 +26341,19 @@ export class Player {
     // boundary of the course: he would be drawn through it, off the lane and out of the picture.
     if (!legacyFarFaceReplay() && Math.hypot(this.ledgeAnchor.x - this.pos.x, this.ledgeAnchor.z - this.pos.z) > FACE_REACH &&
         level.boundaryBetween(this.pos, this.ledgeAnchor)) return false;
+    // Leave a rejected catch tumbling. The rescue clears stale traversal
+    // state, so install the new grip and its moving support afterwards.
+    if (this.isBailing) {
+      this.retireAirRescueFailure();
+      this.resolveBailControlFrame(level);
+      this.axisF.copy(BAIL_CONTROL_F);
+      this.axisL.copy(BAIL_CONTROL_L);
+    }
+    this.ledgePiece = lip.piece;
+    this.ledgeMoverId = lip.moverId;
+    this.ledgeSlotStepId = lip.slotStepId;
+    this.ledgeCrumbleId = lip.crumbleId;
+    this.ledgeCrumbleVy = 0;
     const incoming = this.airFromSkate ? this.axisF.clone().multiplyScalar(this.speed) : this.walkVelocity.clone();
     const tangent = new THREE.Vector3(this.ledgeNormal.z, 0, -this.ledgeNormal.x);
     const along = incoming.lengthSq() > .01 ? incoming.normalize().dot(tangent) : 0;
@@ -26678,10 +26707,10 @@ export class Player {
         const held = this.resolveLedgeSupport(level, this.ledgeAnchor, basis, W.lipY, this.ledgeLanding);
         if (held) {
           this.ledgeNormal.set(basis.nx, 0, basis.nz);
-          this.ledgeLip = held.y; this.ledgePiece = held.piece; this.ledgeMoverId = held.moverId; this.ledgeSlotStepId = held.slotStepId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
+          this.ledgeLip = held.y; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
           // (caught from against the face: the catch eases him out from it onto his arms)
           this.pos.x -= dx * 0.2; this.pos.z -= dz * 0.2;
-          if (this.commitLedgeCatch(level)) return 'taken';
+          if (this.commitLedgeCatch(level, held)) return 'taken';
         }
         this.ledgeOnVert = false;
       }
@@ -26876,8 +26905,8 @@ export class Player {
       this.ledgeAnchor.copy(this.pos);
       const held = this.resolveLedgeSupport(level, this.ledgeAnchor, basis, run.plan.wall.lipY, this.ledgeLanding);
       if (held) {
-        this.ledgeLip = held.y; this.ledgePiece = held.piece; this.ledgeMoverId = held.moverId; this.ledgeSlotStepId = held.slotStepId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
-        this.commitLedgeCatch(level);
+        this.ledgeLip = held.y; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
+        this.commitLedgeCatch(level, held);
         // The hang's own catch opens by easing a falling body onto the lip and dropping it to its
         // dead hang. He is on the lip and in his dead hang already: it is entered there, and what
         // plays is its pull up onto bent arms.

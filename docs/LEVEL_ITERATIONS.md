@@ -23290,3 +23290,26 @@ draws. It reached the gate with all 20 checkpoints, five reserves and no
 deaths, bails or console errors. The rider stayed in frame at all six
 camera samples. The Sky Bridge level check and production build passed.
 The 973,128,501-byte release fit the hosting limit.
+
+## 2026-12-31 — Feet-first ledge grab after a wipeout
+
+**Prompt to playable** took about six minutes with the supplied Powderkeg
+Peak (Grey Box) replay. No course geometry or movement tuning changed.
+
+At Bristleback Crossing the rider slid off the deck, turned feet down
+and fell 53 cm from the lip. Both ledge probes excluded a rider in a
+wipeout. The mesh probe now looks back along the step off the deck once
+the falling torso comes within 45° of upright. It uses the recorded
+orientation and checks reach, support and room to hang before ending
+the tumble. The loose board stays behind.
+
+The original take still falls into the pit at frame 1061 under geometry
+policy 19. With policy 20 the same inputs and tumble readings match
+through frame 1048, catch the 6.9 m lip at 1049 and put both feet back
+on the deck at 1093.
+
+Chromium at MAX (1280 × 720) showed both hands on the edge and a return
+to standing with no console errors. TypeScript, ledge traversal, diagonal
+and slanted lips, replay bails, pit deaths and air rescues passed. The
+small deck in `test-bail-ledge.mjs` also checks head-first, sideways,
+airborne and out-of-reach misses, disabled grabs, grind and old playback.
