@@ -24275,3 +24275,29 @@ The retry banked all 36 and set the checkpoint at the return landing.
 In Chromium at MAX (1600 × 900), the MENU run earned 36/36 in 52 seconds
 with no deaths, bails or console errors.
 The recorded run repeated the clear after fitting the timber supports.
+
+## 2027-01-01 — Tribal Run (Grey Box) Bonus · The Resonance Vault
+
+About **11 minutes from prompt to the first playable 52-box clear**.
+The Drumline already starts on a board and centres on skating. The
+[grey box bonus](../src/levels/tribal-run-greybox-bonus.json) brings its
+orange drums, turquoise decks and Broken Keys to Rainwash on foot.
+
+Spin through the wood above the first drum. Hold Jump on the rebound to
+ring the bell. The original stack dropped a metal switch on the player
+during a boosted jump, so the bell now hangs above the fruit. Headbutt
+the lowest TNT over the second drum and move to the bank. Five blasts
+climb the pipes and fire the high switch. Ride the steel arrow to the
+brass gallery and hit the green switch to clear both Nitro groups. Hold
+Jump on the last drum for the life, then spin between the two moving keys.
+
+A double jump and spin from the bank missed the high switch. The lower
+route still reached the gate with 18/52. Waiting under the fuse cost the
+attempt. A fall after 47 boxes preserved the parent inventory and checkpoint.
+The retry banked all 52 at Rainwash and kept them after respawn.
+
+At MAX in Chromium (1600 × 900), the full route earned the gem with
+52/52 in 31.9 seconds, with no deaths, bails or console errors. The
+level check, crate audit, checkpoint tests and targeted Tribal Run flow
+test passed. All 28 outlines have switches. The wider flow test stopped
+when the Titan fixture tried to write its read-only `phase` property.
