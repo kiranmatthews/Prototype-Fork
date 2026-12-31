@@ -24740,3 +24740,33 @@ exit open. The MAX browser run at 1600 × 900 earned 32/32 and the gem
 with no deaths or console errors. The level validator passed and all 14
 outlines connected to one of the three switches. The linked
 ride banked all 32 for 146/146, the crystal and the gem.
+
+## 2027-01-01 — Ripcord River (Grey Box) Bonus · mill crossings and crate order
+
+About **6 minutes to the first playable repair** and **13 minutes to a
+42-box clear with both shortcuts closed**. The first sluice now spans
+18 m. A slide jump used to catch the dock before the lower drawbridge
+dropped. A crouch jump followed by a second jump could also light the
+loft fuse. The fuse is now 1.25 m higher and a held bounce on the revealed
+spring still reaches it.
+
+Both bridges wait behind the lane. The downstream pool and red gallery
+sit below the ramp with room for a boosted jump underneath. A missed
+spring leads to a safe landing, four breakaway boards and three solid
+steps back to the tailrace. The loft hatch opens with a slam.
+
+The [room](../src/levels/ripcord-river-greybox-bonus.json) passed the
+level validator. Separating pier tops, sill bands, wheel joints and the
+background masonry cleared 25 groups of coplanar faces. A second scan
+covered 37 bridge and wheel positions. Staggering the red boards by 8 cm
+cleared all 8,112 adjacent pairs of shake timings.
+
+All 56 player drops and 18,120 bucket side checks passed. Across a full
+turn, 41,718 downward probes found the expected support. A missed jump
+with 37 boxes preserved the parent inventory and checkpoint. The retry
+banked 42 at the sluice house. Skipping the wheel fuse paid 25. Breaking
+the spring early paid 29.
+
+Chromium at MAX (1600 × 900) ran from the level menu to the gate on both
+routes without a death or console error. The loft route earned the gem
+in 43.7 seconds. The 29-box exit left the gem unearned.
