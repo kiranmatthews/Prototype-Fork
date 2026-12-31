@@ -24615,3 +24615,31 @@ The run from MENU in Chromium at MAX (1600 × 900) reached the exit with
 at 33 reset the switches and all 12 outlines on standalone retry. The
 linked run preserved the parent checkpoint on failure and banked all 37
 at the siding on the next attempt.
+
+## 2027-01-01 — Banana Bay (Grey Box) Bonus · pier and route check
+
+About **7 minutes from the follow-up to a playable revision** of
+[Lifeguard Lockup](../src/levels/banana-bay-greybox-bonus.json).
+The first blowhole could send the player straight to the lookout.
+Lowering the jet and its switch kept the ordinary bounce to the pier.
+Of 20 attempts to bypass the steel arrow, 11 reached the lookout lip
+or crossed at its height before the change and none did after it.
+Hold Jump over the jet to unlock the arrow. Fire the TNT before
+materialising the dive stack to save the life at the bottom.
+
+Recessing the posts and rope ends cleared the pier’s depth conflicts.
+The depth check found competing faces between separate pieces in
+7 of 16 views before the fix and 0 of 24 afterwards. The last suspended
+shelf now extends down to the point where the player’s head stops.
+With crates out of the way, all 240 drops, 26 upward strikes and 78
+side approaches passed across 16 surfaces, including both blowholes.
+
+Lowering the landing beyond the tall pier gave swimmers a way out to
+the right. All 12 recovery trials across six pools passed. With crates
+back in play, missing the first switch, returning to hit it and walking
+off the pier into the water still allowed a deathless 45/45. The low
+route alone finished with 22/45 and no gem.
+
+The level validator and crate audit passed. From MENU at MAX/native
+(1600 × 900), the full route earned the gem with 45/45 in 48.9 seconds
+of play, no deaths and no console errors.
