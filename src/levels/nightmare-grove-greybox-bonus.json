@@ -130,8 +130,8 @@
   ],
   "crateLayoutRevision": 1,
   "components": [
-    {"t":"platform","p":[11,-3.5,0],"s":[34,7,8],"tex":"solid","color":"#8c8c8c","grp":1,"nm":"Refuge and first field"},
-    {"t":"wall","p":[-6,-7,0],"s":[1,10,8],"tex":"solid","color":"#a7a7a7","grp":1,"nm":"Back of the dugout"},
+    {"t":"platform","p":[11.25,-3.5,0],"s":[33.5,7,8],"tex":"solid","color":"#8c8c8c","grp":1,"nm":"Refuge and first field"},
+    {"t":"platform","p":[-6,-2,0],"s":[1,10,8],"tex":"solid","color":"#a7a7a7","grp":1,"nm":"Back of the dugout"},
     {"t":"crate","p":[5,0,0],"kind":"wood","grp":1,"nm":"Camp supplies"},
     {"t":"crate","p":[5,1.152,0],"kind":"wood","grp":1,"nm":"Camp supplies"},
     {"t":"mesh","p":[15.1,0.022,0],"vertices":[-0.9,0,-4,0.9,0,-4,0.9,0,4,-0.9,0,4],"indices":[0,2,1,0,3,2],"tex":"solid","color":"#e6e6e6","solid":false,"castShadow":false,"grp":1,"nm":"Cardboard boundary"},

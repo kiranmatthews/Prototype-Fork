@@ -24426,3 +24426,23 @@ and paid out the 52 crates once on success.
 In Chromium at MAX (1600 × 900), the final ride took 68.7 seconds of
 play and earned the gem with 52/52, two spine transfers, no deaths,
 no bails and no console errors.
+
+## 2027-01-01 — Tripwire Crossing · floor and route check
+
+**Prompt to playable took about three minutes.** The starting deck in
+[Nightmare Grove’s grey box bonus](../src/levels/nightmare-grove-greybox-bonus.json)
+extended half a metre into the back wall. The deck now ends flush with
+the wall, and the wall supports landings on top. The striped patch on
+the front face disappeared at spawn and as the camera moved.
+
+The level check passed. Ground probes found continuous support at the
+joins. Across 42 drops, 36 high-speed falls, 36 side approaches and 30
+steel lid landings, the rider stayed outside the solid geometry.
+
+Jumping over the first silver switch left the crossing empty. Riding
+through the live lid ended the run at 21. The low rail paid 24/37 and
+jumping over green after the high route paid 30/37. Landing on any of
+the three silver switches led to a full clear.
+
+The MAX browser run from MENU (1600 × 900) earned 37/37 and the gem
+on the board without a bail, death or console error.
