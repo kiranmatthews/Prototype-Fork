@@ -1,6 +1,25 @@
 # Bonus room design review · 25-room batch
 
-## Second pass · one follow-up for Uga Ambush
+## Third pass · Powderkeg Peak opening
+
+The published [Powderkeg Peak](../src/levels/powderkeg-peak-greybox-bonus.json)
+at `538eb483f` and [Rolling Bones](../src/levels/rolling-bones-greybox-bonus.json)
+at `955d2142e` share a longer sequence. Stomp the floor TNT, let a buried
+switch raise a steel spring, climb to an upper switch, load a second shot
+and use a saved wooden arrow for three high prizes. The second shots
+already differ. Rolling times a moving ball over pins. Powderkeg has to
+lower a stack by one crate.
+
+**Powderkeg Peak only.** Keep the crouch-spin, raised charge, exposed
+magazine, stamp press and icy route. Can the opening teach cutting a low
+support and getting a load into place without the starter TNT → hidden
+switch → steel spring → high dispatch switch sequence? A small practice
+load under a low lip, followed by the live stack already in place, would
+let the stamped plate decide the shot. An equivalent change to the
+required order is fine. Please check a high misfire, full clear, low exit
+and retry. Rolling Bones keeps the two-shot bowling lesson.
+
+## Second pass · Uga Ambush ferry route
 
 Comparing the two published routes exposed a new match. In
 [Quayside Cargo](../src/levels/uga-ambush-greybox-bonus.json) at `44beb712e`
