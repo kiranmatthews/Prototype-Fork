@@ -24427,6 +24427,14 @@ In Chromium at MAX (1600 × 900), the final ride took 68.7 seconds of
 play and earned the gem with 52/52, two spine transfers, no deaths,
 no bails and no console errors.
 
+A follow-up collision check found the deck undersides 20 cm below the
+head contact plane. The decks now match that plane without moving the
+riding surface. Recessing four lift posts by 6 cm separates their dark
+tops from the gold caps. The repeat scan found no competing paint on
+exposed faces. All 234 landing, side and underside tests and 60 seam
+crossings passed, including 12 positions of the lift. Leaving on the first
+return still gave no treasury crates. The full retry collected all 14.
+
 ## 2027-01-01 — Tripwire Crossing · floor and route check
 
 **Prompt to playable took about three minutes.** The starting deck in

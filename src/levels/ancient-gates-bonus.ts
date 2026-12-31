@@ -3,7 +3,15 @@ import { offering } from './ancient-gates-crates';
 import { GateRun } from './ancient-gates-kit';
 import { spring } from './ancient-gates-puzzles';
 
-const run = new GateRun(true);
+// The board checks ceilings one metre below the deck. Keep the visible
+// underside and the side walls at that height, including the exit deck.
+class Hoard extends GateRun {
+  override platform(name: string, a: number, b: number, y: number): void {
+    super.platform(name, a, b, y, 1);
+  }
+}
+
+const run = new Hoard(true);
 
 // The sun disc teaches the return above a safe bowl. On the next gate
 // the same vertical trail leads to the wooden foot of the lock.
@@ -56,6 +64,7 @@ run.section('The rising crown', 'crown', 10, 13);
 run.cache(run.x - 10, run.y, 'Steps to the throne', 'stair');
 // The jewels stay put as the stone rises beneath them. The receiver
 // stays level with the highest point of the east lip.
+const liftStart = run.x;
 const lift = { amp: 1.25, speed: 1.3, phase: .4 };
 run.y -= lift.amp;
 const crown = run.pipe('Royal scales', 3, 6.5, 6, [6, 0], lift);
@@ -67,3 +76,10 @@ run.plume(crown.east, run.y, 3.2, 1);
 run.cache(run.x + 12, run.y, 'The last offering', 'crown');
 
 export const ANCIENT_GATES_BONUS = run.finish('Return with the Gatekeeper’s Hoard');
+
+// Recess the lift shafts inside their gold collars. The kit otherwise
+// draws the dark shaft top and the gold cap in the very same plane.
+for (const post of ANCIENT_GATES_BONUS.shopifySet?.columns ?? []) {
+  const [paint, x] = post;
+  if (paint === 'dark' && x > liftStart && x < crown.east) post[5] -= .06;
+}
