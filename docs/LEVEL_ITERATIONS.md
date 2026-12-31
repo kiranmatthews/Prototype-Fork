@@ -24914,3 +24914,37 @@ The linked session paid nothing on failure and 48 once on success.
 
 From the level menu in Chromium at MAX (1280 × 720), the full run
 cleared 48/48 in 26.9 seconds with no deaths or console errors.
+
+## 2027-01-01 — Tribal Run (Grey Box) Bonus · Gallery clearance
+
+The first fix was playable **8 minutes after the prompt**. At **12 minutes**,
+the first run across the shorter gallery in [The Resonance Vault](../src/levels/tribal-run-greybox-bonus.json)
+cleared 52/52.
+
+A double jump under the gallery put the character's head through the trim.
+Raising the deck cleared the jump. Turning back from the final drum exposed
+the same problem at the edge, so I shortened the span and enabled the
+underpass clearance check. The fruit traces the boosted spring jump and
+the drop back to the lower deck.
+
+Recessing the four white lips, lifting the painted stripes and separating
+two river streaks removed the overlapping faces. The moving keys now
+carry their solid piers below the water. The drums have straight sides
+down to the bottom rim.
+
+The level and crate checks passed. All 52,488 samples across the twelve
+surfaces found support. Drops up to terminal speed, missed jumps, 600
+moving side contacts and 84 landings on switches and the steel arrow
+passed. The tightest of 16 double jumps cleared the trim by 0.67 m.
+The scan found no overlapping visible coplanar faces.
+
+Jumping back to the gallery from the last drum left the green switch
+inactive after skipping the bell (18/52) or missing the fuse (23/52).
+The five blasts armed the spring and the green switch, which cleared
+all five Nitro crates. Falling between the keys after 47 banked nothing.
+A retry banked 52 at Rainwash and kept them through respawn.
+
+In Chromium at MAX (1600 × 900), the full run earned the gem at 52/52.
+Two lower runs broke one and two crates over the first drum. They
+finished at 17/52 and 18/52 with all 28 outlines still inactive. All
+three runs finished without deaths, bails or console errors.
