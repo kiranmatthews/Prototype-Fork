@@ -23784,3 +23784,29 @@ or console errors. Both collection orders worked. A double jump and spin
 missed the high switch before the arrow appeared. Two quick exits left the
 gem unearned. A fall after three crates preserved the parent inventory and
 checkpoint. The retry credited all 28 at Mill Pool.
+
+## 2027-01-01 — Cinder Sanctum (Grey Box) Bonus · Cinder Vault
+
+About **14 minutes from the prompt to the first playable 27-box clear**.
+The parent spends most of its 1,115 m on foot. The [Grey Box Vault](../src/levels/cinder-sanctum-greybox-bonus.json)
+starts on the board and takes its two-storey mill, incoming loads and
+numbered furnace steps from that course.
+
+Grind the opening row through the switch to load the first belt. The
+uphill rail then builds a row of crates over the mill. Ollie onto its
+steel end and press Grind again. The wood breaks under the board. Stay
+on through the switch to build the higher row, then jump from the steel
+lip. Grinding through the last switch sends two pairs of crates, including
+a life, down the belt below. The stone apron gives room to brake and wait
+for the gold step and phase pad to take their turns.
+
+Jumping before the middle switch left the high row empty and paid 18/27.
+Skipping the grinds altogether reached the gate with 6/27. A fall with
+21 boxes reset all four switches and 20 outlines on a standalone retry.
+That retry and a separate run with a full cycle's wait both earned the gem.
+
+The level validator and bonus checkpoint tests passed. At MAX in Chromium
+(1280 × 720), the standalone clear took 15.92 s on the board with 27/27
+boxes, no deaths and no console errors. The linked run banked all 27 and
+returned on foot at the vault plaza. The Grey Box course now counts 137
+with its checkpoints. The campaign Vault still has 17.
