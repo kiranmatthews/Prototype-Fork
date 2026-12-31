@@ -116,8 +116,27 @@ and jump right again onto the same pink leaf.
 Ride the bounce to the far bank. Both routes feed into the narrow moss shelf beyond it.
 
 The course has 110 breakable boxes and 18 checkpoint boxes. Switches are uncounted.
-The original greybox bonus adds 46 for **174 total**. All pickups and times
+The Hidden Spillway adds 46 for **174 total**. All pickups and times
 stay outside campaign progress.
+
+## The Hidden Spillway
+
+Jump under the wooden plug on the dry bank. Jump again to light the
+lowered TNT and move clear. The first pink flower lifts you to the ferry.
+Ride the teal leaf across once for the short route to the lock.
+
+For all 46, spin the far **!** to build the two gold balconies. On the
+ride back, jump under the hanging column three times. Each broken box
+lowers the **!** and the two boxes it carries. Let it settle, then jump
+and spin into it while following the leaf. That completes the middle
+landing and reveals the steel arrow on the left bank. You can also work
+the column on the way out. It keeps its height between passes.
+
+Back on the left bank, hold Jump on the steel arrow and spin through the
+life row. Bounce again toward the gold balcony. Drop onto the spent
+switch and clear the remaining cargo on your way across. Spin the orange
+bridge down and hold Jump on the last flower for the three high boxes.
+Ride the moss runout on the board or spin through the last ten on foot.
 
 ## Racing for gold
 
@@ -194,6 +213,9 @@ From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with 
 | `--all --board` | The same full route with all three downhill clusters taken on the board |
 | `--trial` | Touch the stopwatch, ride the board down the right lane and beat the gold time |
 | `--bonus` | All 46 boxes and the return gate in the separate room |
+| `--bonus --bell-first` | Work the hanging switch on the outward crossing before hitting the bank switch |
+| `--bonus --retry --board --clock=1.33` | Leave the column partway down, finish it on the next pass and take the board down the outlet |
+| `--bonus --direct` | Reach the gate without using either puzzle switch |
 | `--from=3 --to=3 --entry=-12` | Start the Kingfisher run-up 12 frames early and take both logs. |
 | `--from=15 --to=15 --entry=75` | Start the Salmon Run approach 1.25 seconds late and reach the overlook in three grinds. Use `--entry=-75` for an early start. |
 | `--sealed` | Start just outside each side of the crystal frame and check that contact with live Nitro prevents pickup. |

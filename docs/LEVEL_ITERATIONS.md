@@ -24118,3 +24118,37 @@ In Chromium at MAX (1280 × 720), the run from the level menu cleared
 run let the life bounce six times before collecting it and still earned
 all 48. Falling into the water after 15 crates restored both switches,
 the 22 outlines and the life on top of its stack on retry.
+
+## 2027-01-01 — Limewire Lakes (Grey Box) Bonus · The Hidden Spillway
+
+About **11 minutes from prompt to the first playable 46-box clear**,
+and **29 minutes to clear the revised puzzle**. The
+[grey box bonus](../src/levels/waterfall-climb-greybox-bonus.json)
+uses the climb's moving leaves, lime pools, orange bridge and moss.
+Kingfisher, Salmon Run and the downhill comb already give the parent
+substantial board play. The bonus keeps the board optional for the
+last ten boxes.
+
+The first version sent a blast up a chain to a switch.
+The [batch review](BONUS_UNIQUENESS.md)
+showed how often that sequence appeared, so the rider now lowers the switch
+from a moving leaf. The far bank switch builds the two balconies.
+Break the bottom three boxes, then jump and spin into the lowered switch. It
+brings in the return spring and two narrow shelves level with its lid.
+Take the life, bounce again and cross the same stack from above.
+Thin shelves replaced steel side crates that could catch a late jump.
+
+Both switch orders, a skipped ferry pass with the stack partly lowered
+and the board runout gave 46/46. The direct crossing left both switches
+unused and collected 23. See the [route and test commands](WATERFALL_CLIMB_GREYBOX.md#the-hidden-spillway).
+
+The validator, shoreline and checkpoint checks passed. All 12 outline
+crates and four surfaces are wired. The static reach check missed the
+right box in the life row. In Chromium at MAX (1600 × 900), the menu run
+collected 46/46 and the gem in 39.8 seconds with no deaths, bails or
+console errors.
+
+In the linked session, a fall into the lime pool after 18 boxes and both
+switches preserved the previous checkpoint, lives and fruit. The next
+attempt banked all 46 at the spillway return point. Respawning there kept
+the payout and the 174-box total.

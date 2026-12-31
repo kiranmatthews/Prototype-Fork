@@ -2,7 +2,7 @@
 // The course and the bonus room use their own source data and can be checked separately.
 import assert from 'node:assert/strict';
 import { withBlockworksRuntime } from '../blockworks-runner.mjs';
-import { runWaterfallBonus } from '../waterfall-climb-pilot.mjs';
+import { runSpillway } from './bonus.mjs';
 import { inputs } from './line.mjs';
 import { project, frame, FOUNTAIN } from './course.mjs';
 import { checkCrystalCage, checkPools, checkTurns, watchCurrent } from './survey.mjs';
@@ -100,7 +100,10 @@ await withBlockworksRuntime(async r => {
     }
     assert.ok(p.ttActive && l.timeTrial, 'Missed the stopwatch');
   }
-  const samples = bonus ? runWaterfallBonus(r) : inputs(p, l, { from, all, board, keys, high, late, entry, mark });
+  const direct = bonus && args.includes('--direct');
+  const samples = bonus
+    ? runSpillway(r, { board, direct, retry: args.includes('--retry'), bellFirst: args.includes('--bell-first') })
+    : inputs(p, l, { from, all, board, keys, high, late, entry, mark });
   const cargo = () => p.cratesBroken - l.checkpoints.filter(cp => cp.active).length;
   const checkCurrent = bonus ? null : watchCurrent(l, source);
   let mounted = false, boardBoxes = 0;
@@ -128,7 +131,7 @@ await withBlockworksRuntime(async r => {
   const total = l.totalCrates - l.bonusCrateTotal;
   if (bonus || to === 19) {
     assert.equal(p.state, 'finished', 'Did not enter the gate');
-    if (bonus || (from === 1 && all)) assert.equal(p.cratesBroken, total, 'Missed a box');
+    if (bonus ? !direct : from === 1 && all) assert.equal(p.cratesBroken, total, 'Missed a box');
     if (!bonus && from <= 16) assert.equal(p.hasCrystal, all, 'Check the crystal detour');
   }
   if (trial) {
