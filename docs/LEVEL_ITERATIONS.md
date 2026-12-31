@@ -24688,3 +24688,29 @@ at MAX (1600 × 900), the full route took 35.7 seconds and earned the gem
 with 40/40, no deaths and no console errors. The level check passed with
 no unwired outlines in the crate report. The linked run banked all 40
 alongside 191 harbour crates and finished with the crystal and gem.
+
+## 2027-01-01 — Deadwater Park (Grey Box) Bonus · Valve House collision check
+
+The first playable fix for the [Valve House](../src/levels/deadwater-park-greybox-bonus.json)
+took **about six minutes**. Walking off the drain could skip the shallow
+spring and carry the player under the prize counter. The drain now drops
+1.6 m onto a wider spring. Fruit traces the bounce over the solid counter.
+Both outside decks run below the fall limit so a late turn cannot catch
+a player under the starting deck.
+
+The coping sits below the deck tops, bends in the pipes meet edge to edge,
+and the moving water clears the walls by 4.5 cm. The scan included the
+water sides generated at runtime. At low, middle and high tide it found
+no overlapping parallel faces within 7 mm of one another.
+
+All 72 ground samples hit the expected surface. Drops, side approaches,
+nine spring approaches and 36 midair reversals at each outside edge found
+no way through a platform. A slow approach allowed a ledge grab and climb.
+
+Missing the rising charge left the spare usable. Breaking the arrow just
+after ringing the bell left five seals and four prizes out of reach on
+the 23/32 run. Skipping both pumps gave 10/32. Both runs kept the low
+exit open. The MAX browser run at 1600 × 900 earned 32/32 and the gem
+with no deaths or console errors. The level validator passed and all 14
+outlines connected to one of the three switches. The linked
+ride banked all 32 for 146/146, the crystal and the gem.
