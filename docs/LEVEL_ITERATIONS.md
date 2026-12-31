@@ -24085,6 +24085,32 @@ TypeScript, checkpoint tests and the Beach Street and fallback flow cases
 passed. The wider flow test stopped in the unrelated Titan fixture when
 it tried to assign a read-only phase.
 
+### Platform contact and switch order
+
+About **9 minutes from the follow-up to a playable 37-crate clear**.
+The sloping faces on the ferry and five gondolas had no side contacts.
+Their sides are now vertical with clipped corners. Solid street fronts
+support the two roofs. Widening the wheel gives the player headroom
+above the hub, and separating the two struts removes a pair of
+overlapping faces. The final scan found no coincident outward faces
+or intersections in 1,441 samples of the moving decks.
+
+Both switches hang under the near edge where the side camera can see
+them. Slamming the first load reveals both the arrow and the green
+switch. Jumping back from a gondola cannot disarm the Nitro first.
+After that slam, jumping back works as a slower alternative to the
+arrow. Spinning below the hub leaves the delivery locked. All 18 test
+slams across the two loads worked. Riding past the delivery and coming
+around again earned the gem. Skipping the puzzle earned 16/37.
+
+The level and linked return checks passed, as did the moving platform
+test, 480 side sweeps and 331 player contacts at the tops, undersides
+and edges. Walking off the pier let the shoes brush the lip for four
+frames as the player fell clear. All 384 walk-off and reversal tests
+kept the player outside the decks. The final MAX browser run at
+1600 × 900 took 89.2 s and earned 37/37 and the gem without a death,
+a platform crossing or a console error.
+
 ## 2027-01-01 — Sunset Safari (Grey Box) Bonus · Willowmill Cache
 
 The first playable layout took about **5 minutes from the prompt**.
