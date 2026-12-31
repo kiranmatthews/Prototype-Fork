@@ -23313,3 +23313,22 @@ to standing with no console errors. TypeScript, ledge traversal, diagonal
 and slanted lips, replay bails, pit deaths and air rescues passed. The
 small deck in `test-bail-ledge.mjs` also checks head-first, sideways,
 airborne and out-of-reach misses, disabled grabs, grind and old playback.
+
+## 2026-12-31 — Settle a feet-first catch into a hang
+
+**Prompt to playable** took about six minutes on Powderkeg Peak (Grey Box).
+
+The catch now carries the last ragdoll pose, joint lengths and fall speed
+into a 0.4 s reach. On the recorded catch at frame 1049 the head travels
+13 cm in one tick, down from 2.98 m. The two gloves settle on the lip.
+
+Recovery presses during the reach no longer queue a pull-up. Each held
+control needs a release before it can act again. A fresh jump still works
+with the stick held. Grip time starts when control returns. Ordinary
+grabs keep their timing, and replay policies 19 and 20 keep the previous
+fall and early climb respectively.
+
+In Chromium at MAX (1280 × 720) the replay stayed in grip with both
+gloves planted and no console errors. With all 1,609 inputs, the later
+push away released the grip at frame 1257. TypeScript and the ledge
+suite passed, including the new motion and input checks on a small deck.

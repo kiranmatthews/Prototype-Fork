@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyFeetOnlyReplay, legacyPadMountReplay, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled, screenNetVaultEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailLedgeReplay, legacyStoodBoardReplay, legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailGripReplay, legacyBailLedgeReplay, legacyStoodBoardReplay, legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -1015,6 +1015,7 @@ function throughKeysAt(at: readonly number[], values: readonly number[], rates: 
 const LEDGE_HAND_HALF = 0.14;
 const LEGACY_LEDGE_TRAVERSE_SPEED = 2.4;
 const LEDGE_EASE = 0.12;
+const BAIL_LEDGE_SETTLE = .4;
 // Feet to raised fingertips at the baseline stature (shoulders 1.67 m, arm
 // 0.86 m, measured on the rig). A wall whose lip is lower than this above the
 // floor the skater STANDS on is not a ledge to him: bumped into from the
@@ -2974,6 +2975,7 @@ export class Player {
   private ledgeAwayT = 0; // stick held AWAY this long lets go (hop down, no X needed)
   private ledgeShimmy = 0; // live along-ledge slide input (-1..1) — drives the hand-over-hand
   private ledgeClimbQueued = false; // deliberate input buffered through the catch ease
+  private ledgeBailVy: number | null = null; // incoming fall speed for a ragdoll catch
   private readonly ledgeClimbInput = new LedgeClimbInput();
   private readonly ledgeEnvelope: LedgeCatchEnvelope =
     ledgeCatchEnvelope(TUNING.ledgeReach, 0);
@@ -7363,6 +7365,7 @@ export class Player {
     this.ledgeAwayT = 0;
     this.ledgeShimmy = 0;
     this.ledgeClimbQueued = false;
+    this.ledgeBailVy = null;
     this.ledgeClimbInput.reset();
     this.hangClipName = null;
     this.hangExitW = 0;
@@ -17642,7 +17645,10 @@ export class Player {
       this.ledgeHands.reset();this.ledgeVisualCentre=null;this.ledgeReachLift=this.ledgeReachNeed=0;this.vertHangLean=this.vertHangLegs=0;return;
     }
     const pullUp = this.ledgePhase === 'climb' && this.ledgeClimbLift > 0;
+    // The ragdoll handover already eases toward this pose. Give it a
+    // planted target throughout, so the elbows never chase a moving grip.
     const weight = this.ledgePhase === 'climb' ? 1 - THREE.MathUtils.smoothstep(this.ledgeClimbK, pullUp ? .39 : .45, .8)
+      : this.ledgeBailVy !== null && this.ledgePhase === 'grip' ? 1
       : THREE.MathUtils.smoothstep(this.ledgeEaseT / LEDGE_EASE, 0, 1);
     if (weight <= 0) { this.vertHangLean=this.vertHangLegs=0; return; }
     const basis = ledgeBasis(this.ledgeNormal, CONST.playerHalf.x, CONST.playerHalf.z);
@@ -26343,6 +26349,19 @@ export class Player {
         level.boundaryBetween(this.pos, this.ledgeAnchor)) return false;
     // Leave a rejected catch tumbling. The rescue clears stale traversal
     // state, so install the new grip and its moving support afterwards.
+    this.ledgeBailVy = this.isBailing && !legacyBailGripReplay() ? this.vVel : null;
+    if (this.ledgeBailVy !== null && this.riderG && this.legs && !this.playerAnimationBridge.previewActive) {
+      // The solver poses the ragdoll after the animation pass. Save the
+      // actual joints before clear() releases its rigid root transform.
+      this.handoverWas = 'bail-grip';
+      this.legs.getWorldPosition(this.drawnHips).sub(this.pos);
+      for (const [node, drawn] of this.drawnPose) drawn.copy(node.quaternion);
+      // Keep the turn outside the non-uniform body scale, as in rigidMatrix.
+      this.riderG.getWorldQuaternion(this.catchTurn);
+      this.drawnPose.get(this.riderG)?.identity();
+      this.catchLengths = this.playerAnimationBridge.currentDeformations;
+      this.holdRenderRewrite([this.bodyGroup, this.riderG]);
+    }
     if (this.isBailing) {
       this.retireAirRescueFailure();
       this.resolveBailControlFrame(level);
@@ -26374,7 +26393,7 @@ export class Player {
     this.ledgeAwayT = 0;
     this.ledgeShimmy = 0;
     this.ledgeClimbQueued = false;
-    this.ledgeClimbInput.reset(this.rawInput);
+    this.ledgeClimbInput.reset(this.rawInput, this.ledgeBailVy !== null);
     // A two-handed ledge catch cannot leave the deck mounted. Detach before
     // zeroing speed/vVel so the loose board inherits the actual catch flight.
     this.detachBoardForTraversal(level);
@@ -26791,6 +26810,7 @@ export class Player {
     this.vertRunScan = null;
     this.ledgeLip = W.lipY;
     this.ledgePiece = this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
+    this.ledgeBailVy = null;
     this.ledgePhase = 'vert';
     this.ledgeEaseT = 0; this.ledgeClimbT = 0; this.ledgeClimbK = 0; this.ledgeAwayT = 0; this.ledgeShimmy = 0;
     this.ledgeClimbQueued = false; this.ledgeSourceSeconds = 0; this.ledgeRestSeconds = 0; this.ledgeReachLift = this.ledgeReachNeed = 0;
@@ -27157,6 +27177,7 @@ export class Player {
       const catchLedge = now === 'hang' && (was === 'free' || fromReach) && this.catchLengths && this.ledgePhase === 'grip';
       this.catchTurning = !!catchLedge && this.catchTurn.angleTo(VERT_HANDOVER_Q.copy(this.group.quaternion).multiply(this.bodyGroup.quaternion)) > Math.PI / 2;
       const seconds = now === 'run-air' ? 0.16                         // flown into a wall, or dropped onto one
+        : was === 'bail-grip' && now === 'hang' ? BAIL_LEDGE_SETTLE
         : catchLedge ? (this.catchTurning ? .19 : .15)
         : jumpClimb && was === 'free' ? .16
         : was === 'planted-rise' && now === 'free' ? .18
@@ -27261,6 +27282,12 @@ export class Player {
         // The controller moves from the soles to the chest. Carry the
         // pelvis from the take-up point on the moving lip, once.
         placed.lerp(VERT_RUN_TO.copy(this.ledgeFrom).add(this.handoverHips), 1 - w);
+        if (this.ledgeBailVy !== null) {
+          // Let the fall brake over the first beat of the reach. The
+          // controller is already safe and the offset dies out at rest.
+          const t = this.ledgeSourceSeconds;
+          placed.y += THREE.MathUtils.clamp(this.ledgeBailVy, -9, 0) * t * Math.max(0, 1 - t / LEDGE_EASE) ** 3;
+        }
       }
       if (this.catchLengths && (now === 'hang' || now === 'ladder' && !this.ladderGrip?.board)) {
         // A spring's somersault is outside the rig. Keep turning through
@@ -28293,7 +28320,8 @@ export class Player {
     this.slamSquash = Math.max(0, this.slamSquash - dt);
     this.slamFlatT = Math.max(0, this.slamFlatT - dt);
     this.hangClipT += dt * this.hangClipRate;
-    this.updateSpin(dt, input);
+    const settling = this.ledgeBailVy !== null && this.ledgeSourceSeconds <= BAIL_LEDGE_SETTLE;
+    if (!settling) this.updateSpin(dt, input);
     // the time-trial clock keeps running — hanging is not a pause button
     if (this.ttActive) {
       if (this.ttFreeze > 0) this.ttFreeze = Math.max(0, this.ttFreeze - dt);
@@ -28374,9 +28402,10 @@ export class Player {
       // contract stable on every face: up/down follows a sideways ledge while
       // the direction toward/away from its landing climbs or dismounts.
       const basis = ledgeBasis(n, CONST.playerHalf.x, CONST.playerHalf.z);
+      const controls = this.ledgeClimbInput.controls(this.rawInput, settling);
       const gripIntent = ledgeScreenGripIntent(
-        this.rawInput.moveX,
-        this.rawInput.moveY,
+        controls.moveX,
+        controls.moveY,
         this.camDir,
         basis,
       );
@@ -28384,7 +28413,7 @@ export class Player {
         // On a first-steps course an edge is there to be climbed: any push up or toward it does that, and none
         // takes him along it (seen from the side, up would lead off the line and off the course).
         gripIntent.shim = 0;
-        gripIntent.pullingToward = gripIntent.away < -LEDGE_SHIM_INPUT_THRESHOLD || this.rawInput.moveY > LEDGE_SHIM_INPUT_THRESHOLD;
+        gripIntent.pullingToward = gripIntent.away < -LEDGE_SHIM_INPUT_THRESHOLD || controls.moveY > LEDGE_SHIM_INPUT_THRESHOLD;
         gripIntent.pullingAway &&= !gripIntent.pullingToward;
       }
       const { shim } = gripIntent;
@@ -28440,8 +28469,9 @@ export class Player {
       // actively shimmying holds the grip (you're re-setting your hands) —
       // requested motion that an actual end blocks does not create an infinite
       // hang: only real displacement refreshes the hands.
-      if (!didShimmy) this.ledgeT -= dt;
-      if (this.ledgeClimbInput.update(dt, this.rawInput, gripIntent.pullingToward))
+      // A rescue starts spending grip time once he can act again.
+      if (!didShimmy && !settling) this.ledgeT -= dt;
+      if (this.ledgeClimbInput.update(dt, controls, gripIntent.pullingToward))
         this.ledgeClimbQueued = true;
       const climbRequested =
         this.ledgeEaseT >= LEDGE_EASE && this.ledgeClimbQueued;
@@ -38852,8 +38882,9 @@ export class Player {
     if (this.catchLengths) {
       const age = this.state === 'hang' && this.ledgePhase === 'grip' ? this.ledgeSourceSeconds
         : this.state === 'rope' && this.ladderGrip ? this.ladderGrip.age : Infinity;
-      if (age < .11) {
-        const w = THREE.MathUtils.smoothstep(age, 0, .11);
+      const duration = this.state === 'hang' && this.ledgeBailVy !== null ? BAIL_LEDGE_SETTLE : .11;
+      if (age < duration) {
+        const w = THREE.MathUtils.smoothstep(age, 0, duration);
         const lengths = { ...this.playerAnimationBridge.currentDeformations };
         for (const [id] of ELASTIC_LENGTH_CONTROLS)
           lengths[id] = THREE.MathUtils.lerp(this.catchLengths[id] ?? 1, lengths[id] ?? 1, w);
