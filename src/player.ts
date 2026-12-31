@@ -1,6 +1,7 @@
 import {COLOURED_GEMS} from './colouredGems';
 import type { AnimationClip } from './animation/types';
 import { jakFootThrust, studyJumpVelocity, type OnFootJumpStudy } from './onFootJumpStudy';
+import { BailLedgeReach } from './animation/bailLedgeReach';
 import { LedgeHandMotion } from './animation/ledgeHands';
 import { airLedgeAhead, poseAirLedge, type AirLedge } from './animation/airLedge';
 import { PANCAKE_SLAM } from './animation/pancakeSlam';
@@ -2975,6 +2976,7 @@ export class Player {
   private ledgeAwayT = 0; // stick held AWAY this long lets go (hop down, no X needed)
   private ledgeShimmy = 0; // live along-ledge slide input (-1..1) — drives the hand-over-hand
   private ledgeClimbQueued = false; // deliberate input buffered through the catch ease
+  private bailLedgeReach: BailLedgeReach | null = null;
   private ledgeBailVy: number | null = null; // incoming fall speed for a ragdoll catch
   private readonly ledgeClimbInput = new LedgeClimbInput();
   private readonly ledgeEnvelope: LedgeCatchEnvelope =
@@ -7686,6 +7688,7 @@ export class Player {
     this.wallPlantBody?.restore();
     // A collision can pose the incoming jump and the new grip in the same
     // tick. Keep the turn and stretch from the last frame actually shown.
+    if (this.state !== 'hang') this.bailLedgeReach = null;
     if (this.state !== 'hang' && this.state !== 'rope') {
       this.catchLengths = null;
       if (this.state === 'air' && !this.airFromSkate && (this.handoverWas === 'free' || this.handoverWas === 'reach' && !legacyTeeterReplay()) &&
@@ -17712,6 +17715,10 @@ export class Player {
       leftTarget = leftTarget.clone().addScaledVector(side, step);
       rightTarget = rightTarget.clone().addScaledVector(side, step);
     }
+    if (this.bailLedgeReach) {
+      this.bailLedgeReach.left.copy(leftTarget);
+      this.bailLedgeReach.right.copy(rightTarget);
+    }
     const gripCentre=leftTarget.clone().add(rightTarget).multiplyScalar(.5);
     const left = this.gloveLeft.gripSocket, right = this.gloveRight.gripSocket;
     const midpoint = left.getWorldPosition(new THREE.Vector3()).add(right.getWorldPosition(new THREE.Vector3())).multiplyScalar(.5);
@@ -17730,6 +17737,8 @@ export class Player {
     // A platform's lip overhangs its side; a vert's coping is flush with the face under it. Hung
     // straight below his hands there he would be half inside the wall, so he hangs off it.
     if(this.ledgeOnVert)bodyCentre.addScaledVector(this.ledgeNormal,VERT_RUN_UP.hangOut-.02);
+    if (this.bailLedgeReach)
+      bodyCentre.addScaledVector(this.ledgeNormal, this.bailLedgeReach.clearance(this.ledgeSourceSeconds, this.ledgeClimbK));
     delta.x=(bodyCentre.x-hips.x)*weight;delta.z=(bodyCentre.z-hips.z)*weight;
     // Leave a small elbow bend on Bone Man's longer gloves; a perfectly
     // straight source arm otherwise puts the opposite grip beyond reach.
@@ -26348,10 +26357,22 @@ export class Player {
         level.boundaryBetween(this.pos, this.ledgeAnchor)) return false;
     // Leave a rejected catch tumbling. The rescue clears stale traversal
     // state, so install the new grip and its moving support afterwards.
+    this.bailLedgeReach = null;
     this.ledgeBailVy = this.isBailing && !legacyBailGripReplay() ? this.vVel : null;
     if (this.ledgeBailVy !== null && this.riderG && this.legs && !this.playerAnimationBridge.previewActive) {
       // The solver poses the ragdoll after the animation pass. Save the
       // actual joints before clear() releases its rigid root transform.
+      if (this.directScheme && this.authoredClip('player.hang')?.metadata?.jakLedge) {
+        const edge = ledgeEdgePoint(new THREE.Vector3(), this.ledgeAnchor,
+          ledgeBasis(this.ledgeNormal, CONST.playerHalf.x, CONST.playerHalf.z));
+        edge.y = this.ledgeLip;
+        this.bailLedgeReach = BailLedgeReach.plan(this.animationRig, edge, this.ledgeNormal, (from, to) => {
+          const hit = solidContact();
+          const wall = level.worldSolids.cast(from, to, {low: 0, high: 0, radius: .04, ignoreGround: true}, hit, false)
+            ? hit : this.wallBoxBetween(from, to, 0, hit);
+          return wall && wall.normal.dot(this.ledgeNormal) > .9 ? wall.point : null;
+        });
+      }
       this.handoverWas = 'bail-grip';
       this.legs.getWorldPosition(this.drawnHips).sub(this.pos);
       for (const [node, drawn] of this.drawnPose) drawn.copy(node.quaternion);
@@ -27248,7 +27269,9 @@ export class Player {
     const through = this.handoverFalling ? THREE.MathUtils.clamp((this.ledgeDropFromY - this.pos.y) / Math.max(0.3, this.ledgeDropFromY - this.ledgeDropToY), 0, 1) : 1;
     if (this.handoverT >= 0 && (this.handoverT < this.handoverSeconds || (this.handoverFalling && through < 1))) {
       const k = Math.min(1, (now === 'hang' ? this.ledgeSourceSeconds : this.handoverT) / this.handoverSeconds);
-      const w = now === 'ladder' || now === 'hang' || this.ladderReach
+      const lurch = now === 'hang' && this.ledgePhase === 'grip' && this.ledgeVisualCentre ? this.bailLedgeReach : null;
+      const w = lurch ? THREE.MathUtils.smoothstep(k, 0, .63)
+        : now === 'ladder' || now === 'hang' || this.ladderReach
         ? k * k * (3 - 2 * k) : k * k * k * (k * (k * 6 - 15) + 10);
       // (his feet as the new pose has them, before he is eased: where his soles are, and how his feet are turned in the world)
       const joints = this.animationRig.jointsById;
@@ -27280,8 +27303,10 @@ export class Player {
       if (now === 'hang' && placed) {
         // The controller moves from the soles to the chest. Carry the
         // pelvis from the take-up point on the moving lip, once.
-        placed.lerp(VERT_RUN_TO.copy(this.ledgeFrom).add(this.handoverHips), 1 - w);
-        if (this.ledgeBailVy !== null) {
+        const from = VERT_RUN_TO.copy(this.ledgeFrom).add(this.handoverHips);
+        if (lurch && this.ledgeBailVy !== null) lurch.place(k, from, placed, this.ledgeNormal, this.ledgeBailVy);
+        else placed.lerp(from, 1 - w);
+        if (!lurch && this.ledgeBailVy !== null) {
           // Let the fall brake over the first beat of the reach. The
           // controller is already safe and the offset dies out at rest.
           const t = this.ledgeSourceSeconds;
@@ -27349,6 +27374,7 @@ export class Player {
           solveTwoBoneIk({ root, mid, end, effector, target: this.handoverSoles[i], pole: rolling ? pole : mid.getWorldPosition(VERT_RUN_POLE), weight: 1, accountForParentScale: true, tolerance: 0.002 });
         }
       });
+      if (lurch) lurch.pose(k, this.animationRig, this.ledgeNormal);
       if (mounting?.entry === 'floor' && !mounting.board) {
         mountSoles(mounting, this.animationRig, this.handoverSoles, k, !!sideMount);
         if (sideMount) mountReach(mounting, this.animationRig, this.handoverReach, k);
@@ -38887,6 +38913,7 @@ export class Player {
         const lengths = { ...this.playerAnimationBridge.currentDeformations };
         for (const [id] of ELASTIC_LENGTH_CONTROLS)
           lengths[id] = THREE.MathUtils.lerp(this.catchLengths[id] ?? 1, lengths[id] ?? 1, w);
+        this.bailLedgeReach?.stretch(age / duration, lengths);
         this.playerAnimationBridge.applyDeformations(lengths);
       }
     }

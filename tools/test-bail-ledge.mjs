@@ -2,6 +2,8 @@
 // in reach. Drive the same per-tick body readings as a recorded wipeout so
 // changes to the release animation cannot decide which way he falls.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { withBlockworksRuntime } from './blockworks-runner.mjs';
 
 const level = {
@@ -14,11 +16,15 @@ const level = {
   ],
 };
 
-await withBlockworksRuntime(async ({ p, l, tick, stepFor, server, THREE }) => {
+await withBlockworksRuntime(async ({ p, l, tick, stepFor, server, THREE, dt }) => {
   const { GEOMETRY_POLICY, setGeometryReplayPolicy } = await server.ssrLoadModule('/src/footMovementPolicy.ts');
+  const { RigBinding, createPlayerStarterAnimationSuite } = await server.ssrLoadModule('/src/animation/index.ts');
+  const rig = RigBinding.fromSculptRuntime(p.animationRig.root).definition;
+  const hips = p.animationRig.jointsById.get('hips').node;
+  const hipY = () => hips.getWorldPosition(new THREE.Vector3()).y;
   const pose = () => [p.spineG, p.headM, p.wristL, p.wristR].map(joint => joint.getWorldPosition(new THREE.Vector3()));
   const motion = (before, after) => Math.max(...after.map((point, i) => point.distanceTo(before[i])));
-  function tumble({ upright = 1, speed = 3, policy = GEOMETRY_POLICY, grabs = true, grindHeld = false, airborne = false } = {}) {
+  function tumble({ upright = 1, speed = 3, policy = GEOMETRY_POLICY, grabs = true, grindHeld = false, airborne = false, low = false } = {}) {
     setGeometryReplayPolicy(policy);
     l.ledgeGrabs = grabs;
     p.respawn(l, true);
@@ -39,10 +45,20 @@ await withBlockworksRuntime(async ({ p, l, tick, stepFor, server, THREE }) => {
     assert.ok(board && p.isBailing);
     let previous;
     for (let i = 0; i < 40 && p.state !== 'hang' && p.pos.y > -3; i++) {
-      const replayBail = { vx: 0, vz: -speed, upright: p.pos.y < -.5 ? upright : -.5,
+      const replayBail = { vx: 0, vz: -speed, upright: !low && p.pos.y < -.5 ? upright : -.5,
         pinned: false, ready: false, canPush: false, perched: false };
       previous = pose();
       tick({ replayBail, grindHeld });
+      if (low && p.bailDropY !== null && p.pos.y < p.bailDropY - .7) {
+        // A tumble can leave the solved body far below the controller.
+        // Lower just the picture, then let the real detector take the lip.
+        p.offsetBailSkin(p.riderG, false, 0, p.bailDropY - 2.5 - hipY(), 0);
+        previous = pose();
+        p.bailFeedback.upright = upright;
+        assert.ok(p.tryLedgeGrabMesh(l));
+        p.finishVisualStep(p.rawInput, 0);
+        p.commitRenderStep(l);
+      }
     }
     if (p.state !== 'hang') {
       assert.ok(p.pos.y < -3 && p.isBailing && p.articulated.active, 'a miss must leave the fall live');
@@ -103,5 +119,47 @@ await withBlockworksRuntime(async ({ p, l, tick, stepFor, server, THREE }) => {
   assert.equal(tumble({ grindHeld: true }), false, 'grind intent');
   assert.equal(tumble({ policy: 19 }), false, 'older recordings keep the fall');
   setGeometryReplayPolicy(GEOMETRY_POLICY);
-  console.log('PASS feet-first bail settles into grip until a fresh climb, other tumbles and old takes retain their outcomes');
+
+  // Exercise the shipped D hang and its actual grip sockets on the same deck.
+  const { gameplayAnimationDocument } = await server.ssrLoadModule('/src/gameplayAnimationScheme.ts');
+  const { JAK_DIRECT_PHYSICS } = await server.ssrLoadModule('/src/animation/jakDirectMotion.ts');
+  const { createCharacterAnimationRuntime } = await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
+  const bank = JSON.parse(gunzipSync(await readFile(new URL('../public/motion-study/jak/motion.json.gz', import.meta.url))));
+  const runtime = createCharacterAnimationRuntime(p, gameplayAnimationDocument(createPlayerStarterAnimationSuite(rig), rig, bank));
+  p.onFootJumpStudy = { ...JAK_DIRECT_PHYSICS, flip: true };
+  assert.equal(tumble(), true);
+  assert.equal(p.bailLedgeReach, null, 'the short catch should not get a second launch');
+  assert.equal(tumble({ low: true }), true);
+  assert.ok(p.bailLedgeReach, 'low catch did not plan a reach');
+  const soles = ['left', 'right'].map(side => p.riderG.getObjectByName('socket-foot-' + side));
+  const plants = [0, 0];
+  const gloves = [p.gloveLeft.gripSocket, p.gloveRight.gripSocket];
+  const targets = [p.ledgeHands.left.clone(), p.ledgeHands.right.clone()];
+  const heights = [], contacts = [null, null];
+  const duration = Math.ceil(p.handoverSeconds / dt);
+  for (let frame = 0; frame <= duration + 6; frame++) {
+    if (frame) tick();
+    assert.ok(p.state === 'hang' && p.ledgePhase === 'grip');
+    heights.push(hipY());
+    if (contacts.every(time => time === null)) soles.forEach((sole, side) => {
+      // The vertical front face of this deck is at z = 0.
+      const z = sole.getWorldPosition(new THREE.Vector3()).z;
+      if (z >= -.05 && z <= 0) plants[side]++;
+    });
+    gloves.forEach((glove, hand) => {
+      const distance = glove.getWorldPosition(new THREE.Vector3()).distanceTo(targets[hand]);
+      assert.ok(Number.isFinite(distance));
+      if (distance < .01) contacts[hand] ??= frame;
+      if (contacts[hand] !== null) assert.ok(distance < .025, `hand ${hand} slipped by ${distance} m at ${frame}`);
+    });
+  }
+  assert.ok(Math.max(...plants) >= 2, 'the shoe must brace against the wall before the hands catch');
+  assert.ok(contacts.every(frame => frame !== null && frame < duration), 'both hands must plant before the settle ends');
+  const first = Math.min(...contacts), second = Math.max(...contacts);
+  assert.ok(first < second, 'the trailing glove must arrive after the first');
+  const low = Math.min(...heights.slice(0, first));
+  assert.ok(low < heights[0] - .08 && heights[first] > low + .5, 'missing low gather or upward drive');
+  assert.ok(heights[second] > Math.min(...heights.slice(second)) + .06, 'the arms did not give under load');
+  runtime.dispose();
+  console.log('PASS short and low catches settle into grip until a fresh climb, other tumbles and old takes retain their outcomes');
 }, { source: () => level, levelId: 'bail-ledge' });

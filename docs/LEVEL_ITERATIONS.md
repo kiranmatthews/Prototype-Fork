@@ -23361,3 +23361,25 @@ clues were clear. In the production build at 1280 × 720, MENU opened the
 level with eight enemies and six wired rails. Keyboard checks covered
 all 27 checkpoints, lamp reset on K, a fall and respawn at the ravine,
 and the tunnel gate. No console errors or failed assets.
+
+## 2026-12-31 — Reach back up to a high lip after a wipeout
+
+**Prompt to playable** took about nine minutes using the Powderkeg Peak
+(Grey Box) replay and the same side camera.
+
+The previous catch eased the whole body upward even when the lip was
+beyond the reach of an outstretched arm. The new motion measures the
+posed rider. He looks up, plants the opposite shoe against the wall,
+kicks off and reaches with the higher hand. The trailing arm sweeps up
+as the first takes his weight. With no wall to brace against, he tucks
+the knee. Short grabs keep the earlier motion.
+
+On the recorded fall the right glove lands at frame 1063, the left at
+1067. Both stay planted as the hips sink 21 cm. The animation fits the
+existing 0.4 s recovery and leaves him hanging until a fresh input.
+
+The production build and ledge checks passed. The small deck covers
+both a direct grab and a low catch with shoe contact, separate hand
+plants and a rebound. In Chromium at MAX (1280 × 720) the glove sockets
+stayed within 1 mm of their targets after contact through frame 1120.
+The replay finished the check in grip with no console errors.
