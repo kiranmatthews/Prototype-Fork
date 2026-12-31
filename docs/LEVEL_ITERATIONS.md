@@ -23764,3 +23764,23 @@ crates, no deaths and no console errors. Physics tests covered seven wheel
 timings, both ways to miss the upper bridge and a fall after opening it.
 A fall with 37 crates left the parent inventory and checkpoint intact.
 The retry banked all 42 crates at the sluice house return point.
+
+## 2027-01-01 — Treehouse Trail (Grey Box) Bonus · Canopy Cache
+
+About **13 minutes from prompt to the first playable 28-box clear**.
+The board carries the player across Mill Pool to the lift. The
+[bonus](../src/levels/treehouse-trail-greybox-bonus.json) continues on foot
+up Stump Stair, past the village porches and into the golden Home Tree.
+
+Cut away seven crates to lower the first switch. It brings in a second
+stack with a steel arrow on top. Clear the wood to lower the arrow and hold
+Jump on it to hit the high switch. Three branches lead to a life crate.
+Two boxes hang under the last branch, above a stump visible from both
+routes. The low path leads back to the climb or on to the exit.
+
+The level validator, crate audit and editor save and reload passed.
+At MAX in Chromium, the menu run collected 28/28 and the gem with no deaths
+or console errors. Both collection orders worked. A double jump and spin
+missed the high switch before the arrow appeared. Two quick exits left the
+gem unearned. A fall after three crates preserved the parent inventory and
+checkpoint. The retry credited all 28 at Mill Pool.
