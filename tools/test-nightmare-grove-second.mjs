@@ -47,6 +47,22 @@ await withGrove(async g => {
       if (escape) assert.ok(p.tightropeWalking && Math.abs(px()) < .2, 'a sideways hop beats the fuse');
       assert.equal(dead(), !right && !escape, 'the wire reaches a walker who stays on the wrong pipe');
     }
+    // On foot, leave each pipe earlier than a grind would. A double jump
+    // carries him to the next one even on a short balance window.
+    anew(0, f.from - 8);
+    for (let i = 0; i < 130 && !p.tightropeWalking; i++)
+      step({ ...toward(0, at() + 3), jumpHeld: V(f) > -3.8 && V(f) < -2.9 });
+    for (const [v, x, side, landing] of [[5.5, 0, -1.7, 14.1], [16.5, -1.7, 0, 25.1], [27.5, 0, 1.7, 36.1], [38.5, 1.7, 0, 48.5]]) {
+      assert.ok(p.tightropeWalking && Math.abs(px() - x) < .12, 'on the safe pipe');
+      for (let i = 0; i < 160 && V(f) < v; i++) step({ moveX: 0, moveY: 1 });
+      const to = f.from + landing;
+      for (let i = 0; i < 94 && !dead(); i++) {
+        step({ ...toward(side, to, Math.min(1, near(side, to) / .9)), jumpHeld: i < 11 || i >= 34 && i < 37 });
+        if (i > 12 && (p.tightropeWalking || p.grounded)) break;
+      }
+    }
+    assert.ok(p.grounded && !dead() && !p.isBailing && V(f) > 47, 'on the far bank without Grind');
+    assert.deepEqual(spent(11), [], 'the whole path is quiet on foot');
     // A wrong one: it clicks when he is on it. Whoever hops off it on to his neighbour lives; whoever stays on it does not.
     for (const late of [14, 24, 32, 999]) { anew(3.4, f.from - 6); let on = -1, late_ = null; for (let i = 0; i < 400 && !dead() && V(f) < 13; i++) { if (p.grindRail && on < 0) on = i; if (on >= 0 && i === on + late) { hopAside(-1); late_ = 0; break; } step(p.grindRail ? { moveX: balance(), moveY: 0, grindHeld: true } : { ...toward(3.4, at() + 3), grindHeld: V(f) > -4 }); } assert.ok(spent(11).length > 3, 'it is heard'); for (let i = 0; i < 120 && !dead() && V(f) < 23; i++) { if (p.grindRail && late_ === 0 && V(f) > 10.6) { late_ = 1; hopAside(-1); continue; } step({ moveX: p.grindRail ? balance() : 0, moveY: 0, grindHeld: true }); } assert.equal(dead(), late > 100, late > 100 ? 'who stays on a wired pipe goes up with it' : `hopping off it ${(late / 60).toFixed(2)} s after the catch is in time`); }
     // Whoever comes off a pipe has a second to get up again, and does it with Jump and Grind.
@@ -236,7 +252,23 @@ await withGrove(async g => {
   }
 
   // ---- all of it, in one go: nobody is put anywhere, nothing is reset
-  if (asked('whole')) { const { seconds } = rideAll(g); assert.ok(seconds < data.medalTimes.gold && seconds > data.medalTimes.gold * .85, `gold is within reach of him who makes no mistake, and of nobody else (${seconds.toFixed(1)} s)`); console.log(`all of it in one go: ${seconds.toFixed(1)} s`); }
+  if (asked('whole')) {
+    const decks = data.components.filter(c => c.t === 'platform' && c.nm === 'Duckboards · wood');
+    const landed = new Set(), defeated = new Set();
+    const { seconds } = rideAll({ ...g, step(sample) {
+      const wasGrounded = p.grounded;
+      step(sample);
+      if (!wasGrounded && p.grounded) {
+        const deck = decks.find(c => near(across(c), -c.p[2]) < 3 && Math.abs(p.pos.y - c.p[1] - c.s[1] / 2) < .05);
+        if (deck) landed.add(deck);
+      }
+      for (const enemy of l.enemies) if (!enemy.alive) defeated.add(enemy);
+    } });
+    assert.ok(decks.length && landed.size === decks.length, 'touch down on every raised boardwalk');
+    assert.ok(l.enemies.length && defeated.size === l.enemies.length, 'the patrols can all be beaten on the way');
+    assert.ok(seconds < data.medalTimes.gold && seconds > data.medalTimes.gold * .85, `gold is within reach of him who makes no mistake, and of nobody else (${seconds.toFixed(1)} s)`);
+    console.log(`all of it in one go: ${seconds.toFixed(1)} s, ${landed.size} decks, ${defeated.size} patrols`);
+  }
 
   // ---- and out
   if (asked('end')) {

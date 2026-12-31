@@ -74,6 +74,8 @@ A checkpoint stands a few metres before each field, out of reach of everything, 
 
 Ten camps give him something to do between puzzles. First a patrol crosses the road, then he jumps a low wall of sandbags. A turtle will bounce him up to the fruit. The duckboards climb in two steps by the water and cross the pipes in three behind the quarry. There is room at the sides to go after the boxes. The bonus hall, the lost load and the burning page have the road to themselves.
 
+The right rail can be crossed on foot. Follow the same arrows, but jump earlier than on the board. A double jump buys enough distance to get to the next pipe before he loses his balance. Jump off the last one to the bank.
+
 Keep TNT and Nitro inside the playable road. Even a bundle laid out as scenery beyond the bank looks like a box he should be able to reach.
 
 ## The puzzles of the first course

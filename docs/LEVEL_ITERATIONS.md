@@ -23332,3 +23332,32 @@ In Chromium at MAX (1280 × 720) the replay stayed in grip with both
 gloves planted and no console errors. With all 1,609 inputs, the later
 push away released the grip at frame 1257. TypeScript and the ledge
 suite passed, including the new motion and input checks on a small deck.
+
+## 2026-12-31 — Nightmare Grove between the puzzles
+
+**Prompt to playable** took about 24 minutes to the first clean run from
+spawn to gate. The final MAX/native browser check finished after about
+53 minutes.
+
+Ten camps now break up the puzzles with a sandbag wall, two water mains,
+seven raised duckboards and eight patrolling enemies. Fruit marks the
+jumps. A turtle can bounce the player onto the high boards before the long
+line. The bonus hall, lost load and burning page keep their quiet approaches.
+
+Removed TNT and Nitro beyond the road, including the bundles built into
+the magazine. The chase still starts with lightning and runs along the
+road. All 15 boxes around the three new decks after Red is right were
+collected in one pass.
+
+A tightrope walk on a wired pipe now starts the same fuse as a grind.
+In Chromium, the centre rail stayed safe. Lingering on a wired pipe
+triggered a blast and a sideways hop to the centre beat the fuse.
+The test also walks the whole route with early double jumps. A continuous
+run landed on all seven decks, beat all eight patrols and reached the gate
+in 240.2 s against the existing 250 s gold target.
+
+The focused level, minefield, camera and release checks passed. All 39
+clues were clear. In the production build at 1280 × 720, MENU opened the
+level with eight enemies and six wired rails. Keyboard checks covered
+all 27 checkpoints, lamp reset on K, a fall and respawn at the ravine,
+and the tunnel gate. No console errors or failed assets.
