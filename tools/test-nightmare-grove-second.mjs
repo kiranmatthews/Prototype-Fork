@@ -1,11 +1,11 @@
 // Nightmare Grove behind the bridge, played: nine fields, and in each of them who does what the paper says gets across, who does not is dead,
 // and nobody dies of what he could not know. Real Level and Player, stick and buttons only. (The first ten: test-nightmare-grove.mjs.)
-//   node tools/test-nightmare-grove-second.mjs            everything (some five minutes: better by parts, a few side by side)
+//   node tools/test-nightmare-grove-second.mjs            everything (for a focused check, select just the parts below)
 //   node tools/test-nightmare-grove-second.mjs 12 15      only these fields; `yard`: the pipes to practise on; `end`: from the ravine to the gate, and the bounds;
-//                                                         `whole`: from the first step to the gate in one go
+//                                                         `crossings`: side routes and pit retries; `whole`: from spawn to gate
 import assert from 'node:assert/strict';
 import { asker, withGrove } from './nightmare-grove-pilot.mjs';
-import { rideAll } from './nightmare-grove-ride.mjs';
+import { crossSpan, rideAll } from './nightmare-grove-ride.mjs';
 
 const asked = asker(process.argv.slice(2));
 await withGrove(async g => {
@@ -29,6 +29,40 @@ await withGrove(async g => {
     assert.equal(rails.length, pipes.length); for (const q of pipes) { const c = rails.find(c => Math.abs(across(c) - q.x) < .01 && Math.abs(-c.p[2] - f.from - q.from) < .01); assert.equal(c.minefieldTrap === undefined, q.right, `the pipe at ${q.x}, ${q.from} is wired just when there is a cross on it`); }
     for (const runUp of [6, 40]) { anew(0, f.from - runUp); const turns = [[10.5, -1], [21.5, 1], [32.5, 1]]; for (let i = 0; i < 1500 && !dead() && V(f) < 48; i++) { if (p.grindRail) { if (turns.length && V(f) > turns[0][0]) { hopAside(turns.shift()[1]); continue; } step({ moveX: balance(), moveY: 0, grindHeld: true }); } else step({ ...toward(0, at() + 3), grindHeld: V(f) > -4, jumpHeld: runUp > 20 && V(f) < -26 }); }
       assert.ok(!dead() && V(f) > 47, `${f.name}: along the arrows he gets across, from ${runUp} m`); assert.equal(turns.length, 0); assert.deepEqual(spent(11), [], 'and nothing clicks'); }
+    // Approach on foot without pressing Grind. The wire answers only when his feet catch a marked pipe.
+    for (const { x, right } of pipes.filter(q => q.from < 0)) {
+      anew(x, f.from - 8);
+      for (let i = 0; i < 130 && !p.tightropeWalking; i++) {
+        assert.equal(spent(f.id).length, 0, 'no click in the air');
+        step({ ...toward(x, at() + 3), jumpHeld: V(f) > -5.4 && V(f) < -4.9 });
+      }
+      assert.ok(p.tightropeWalking && !p.grindRail, 'caught the pipe on foot');
+      assert.equal(spent(f.id).some(c => c.state === 'lit'), !right, 'the same wires answer a walk and a grind');
+      const escape = !right && x < 0;
+      for (let i = 0; i < 120 && !dead(); i++) {
+        if (escape && i >= 18) step({ moveX: Math.abs(px()) > .18 ? -Math.sign(px()) : 0, moveY: .45, jumpHeld: i < 23 });
+        else step({ moveX: 0, moveY: 1 });
+      }
+      if (right) assert.equal(spent(f.id).length, 0, 'a walk down the safe pipe stays quiet');
+      if (escape) assert.ok(p.tightropeWalking && Math.abs(px()) < .2, 'a sideways hop beats the fuse');
+      assert.equal(dead(), !right && !escape, 'the wire reaches a walker who stays on the wrong pipe');
+    }
+    // On foot, leave each pipe earlier than a grind would. A double jump
+    // carries him to the next one even on a short balance window.
+    anew(0, f.from - 8);
+    for (let i = 0; i < 130 && !p.tightropeWalking; i++)
+      step({ ...toward(0, at() + 3), jumpHeld: V(f) > -3.8 && V(f) < -2.9 });
+    for (const [v, x, side, landing] of [[5.5, 0, -1.7, 14.1], [16.5, -1.7, 0, 25.1], [27.5, 0, 1.7, 36.1], [38.5, 1.7, 0, 48.5]]) {
+      assert.ok(p.tightropeWalking && Math.abs(px() - x) < .12, 'on the safe pipe');
+      for (let i = 0; i < 160 && V(f) < v; i++) step({ moveX: 0, moveY: 1 });
+      const to = f.from + landing;
+      for (let i = 0; i < 94 && !dead(); i++) {
+        step({ ...toward(side, to, Math.min(1, near(side, to) / .9)), jumpHeld: i < 11 || i >= 34 && i < 37 });
+        if (i > 12 && (p.tightropeWalking || p.grounded)) break;
+      }
+    }
+    assert.ok(p.grounded && !dead() && !p.isBailing && V(f) > 47, 'on the far bank without Grind');
+    assert.deepEqual(spent(11), [], 'the whole path is quiet on foot');
     // A wrong one: it clicks when he is on it. Whoever hops off it on to his neighbour lives; whoever stays on it does not.
     for (const late of [14, 24, 32, 999]) { anew(3.4, f.from - 6); let on = -1, late_ = null; for (let i = 0; i < 400 && !dead() && V(f) < 13; i++) { if (p.grindRail && on < 0) on = i; if (on >= 0 && i === on + late) { hopAside(-1); late_ = 0; break; } step(p.grindRail ? { moveX: balance(), moveY: 0, grindHeld: true } : { ...toward(3.4, at() + 3), grindHeld: V(f) > -4 }); } assert.ok(spent(11).length > 3, 'it is heard'); for (let i = 0; i < 120 && !dead() && V(f) < 23; i++) { if (p.grindRail && late_ === 0 && V(f) > 10.6) { late_ = 1; hopAside(-1); continue; } step({ moveX: p.grindRail ? balance() : 0, moveY: 0, grindHeld: true }); } assert.equal(dead(), late > 100, late > 100 ? 'who stays on a wired pipe goes up with it' : `hopping off it ${(late / 60).toFixed(2)} s after the catch is in time`); }
     // Whoever comes off a pipe has a second to get up again, and does it with Jump and Grind.
@@ -51,8 +85,10 @@ await withGrove(async g => {
     // A rotten one: he goes through it, it is dead certain, and it stays broken. It takes nothing else with it.
     for (const q of all.filter(q => !q.right)) { const from = way.filter(w => q.v > w.v + 1 && Math.hypot(w.x - q.x, w.v - q.v) < 5.9)[0]; if (from) { anew(from.x, f.from + from.v, f.floor + .8); hop(q.x, f.from + q.v); } else anew(q.x, f.from + q.v, f.floor + 1.5); for (let i = 0; i < 30 && !dead(); i++) step(idle); assert.ok(dead(), `${f.name}: the stump at ${q.x}, ${q.v} breaks`); const it = seen.find(c => Math.hypot(cx(c) - q.x, -c.pos.z - f.from - q.v) < .1); assert.equal(it.state, 'spent'); l.reset(false); assert.ok(it.found && it.state === 'set'); }
     nobody(f, [-5, -3.6, -2.2, -.9, 0, .9, 2.2, 3.6, 5]);
-    // The board is taken from him far enough before it, however fast he comes and whatever he holds: on foot, at a run, before the hall.
-    for (const held of [() => true, () => at() < f.hall - 16, () => at() < f.hall - 20]) { anew(0, f.hall - 35); let slow = null; for (let i = 0; i < 900 && !dead() && at() < f.from - 1; i++) { step({ ...toward(0, at() + 5), jumpHeld: held() }); if (slow === null && !p.freeSkate && p.grounded && at() > f.hall - 15) slow = at(); if (at() > f.from - 3.5) assert.ok(!p.freeSkate && (!p.grounded || p.speed < 9.6), `${f.name}: on foot before the hall (${p.speed.toFixed(1)} at ${(at() - f.hall).toFixed(1)})`); } assert.ok(at() > f.from - 1.2, `${f.name}: nothing holds him on the way to it`); }
+    // The first sound stump is a normal surface for a standing mount.
+    anew(way[0].x, f.from + way[0].v, f.floor + .8);
+    for (let i = 0; i < 90 && !p.freeSkate && !dead(); i++) step({ moveX: 0, moveY: 1, jumpHeld: true });
+    assert.ok(p.freeSkate, `${f.name}: can push off on a stump`);
     console.log(`${id} ${f.name}: played`);
   }
   if (asked(15)) { // Lightning over that page: the first one falls as he gets to the logs, on every try, and then it goes on.
@@ -217,8 +253,77 @@ await withGrove(async g => {
     console.log('19 the jump: played');
   }
 
+  // The full run takes the first pole at a fork. Play the other routes too.
+  if (asked('crossings')) {
+    const retried = new Set();
+    for (const path of fields.PATHS) {
+      const first = path.spans[0];
+      if (!retried.has(first.run.kind)) {
+        const cp = l.checkpoints.find(c => -c.spawnPos.z >= path.start && -c.spawnPos.z < path.start + first.from);
+        assert.ok(cp, `a restart before ${path.name}`);
+        const x = cp.spawnPos.x - g.bend(-cp.spawnPos.z), lip = path.start + first.from;
+        anew(x, path.start - 6);
+        for (let i = 0; i < 240 && at() < lip - 4 && !dead(); i++)
+          step({ ...toward(x, at() + 3), spinHeld: near(x, -cp.spawnPos.z) < 2.5 });
+        assert.ok(cp.active && cp.spawnPos.distanceTo(l.currentSpawn) < .1, path.name);
+        const side = first.run.kind === 'bamboo' ? 1 : -Math.sign(first.run.decks[0].x || 1);
+        const miss = side * (land.edgeAt(side, lip) - 2);
+        for (let i = 0; i < 180 && !dead(); i++) step(toward(miss, at() + 2.6));
+        assert.ok(dead() && at() > lip && p.pos.y < m.floorAt(lip) - 1, `fell through ${path.name}`);
+        for (let i = 0; i < 460 && (dead() || !p.grounded); i++) step(idle);
+        assert.ok(!dead() && p.grounded && cp.active && near(x, -cp.spawnPos.z) < .2, `retry ${path.name}`);
+        assert.ok(!buried.falls.has(path.after + 1), 'a missed jump cannot reveal the next puzzle');
+        retried.add(first.run.kind);
+      }
+      for (const span of path.spans) {
+        if (span.run.kind !== 'bamboo') continue;
+        const start = path.start + span.from;
+        for (let line = 1; line < span.run.lines.length; line++) {
+          anew(span.run.lines[line][0], start - 8);
+          crossSpan(g, path, span, line);
+          assert.ok(!dead() && p.grounded && at() > path.start + span.to, path.name);
+        }
+        if (span.run.footbridge) {
+          anew(0, start - 9);
+          crossSpan({ ...g, step(input) {
+            step(input);
+            assert.ok(!p.grindRail && !p.tightropeWalking, 'an independent route on foot');
+          } }, path, { ...span, run: span.run.footbridge });
+          assert.ok(!dead() && p.grounded && at() > path.start + span.to, path.name);
+        }
+      }
+    }
+    console.log('alternate crossings and checkpoint retries played');
+  }
+
   // ---- all of it, in one go: nobody is put anywhere, nothing is reset
-  if (asked('whole')) { const { seconds } = rideAll(g); assert.ok(seconds < data.medalTimes.gold && seconds > data.medalTimes.gold * .85, `gold is within reach of him who makes no mistake, and of nobody else (${seconds.toFixed(1)} s)`); console.log(`all of it in one go: ${seconds.toFixed(1)} s`); }
+  if (asked('whole')) {
+    // A fork's optional walkway has its own test above. This route should
+    // land on every deck of the jump runs as well as the old camp steps.
+    const jumps = fields.PATHS.flatMap(path => path.spans.filter(s => s.run.kind === 'jumps')
+      .map(s => [path.start + s.from, path.start + s.to]));
+    const decks = data.components.filter(c => c.t === 'platform' && (c.nm === 'Duckboards · wood' ||
+      jumps.some(([a, b]) => -c.p[2] > a && -c.p[2] < b)));
+    const landed = new Set(), defeated = new Set();
+    const { seconds } = rideAll({ ...g, step(sample) {
+      const wasGrounded = p.grounded;
+      step(sample);
+      if (!wasGrounded && p.grounded) {
+        const deck = decks.find(({ p: [x, y, z], s: [w, h, d], yaw = 0 }) => {
+          const a = yaw * Math.PI / 180, dx = p.pos.x - x, dz = p.pos.z - z;
+          return Math.abs(p.pos.y - y - h / 2) < .05 &&
+            Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < w / 2 + .3 &&
+            Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) < d / 2 + .3;
+        });
+        if (deck) landed.add(deck);
+      }
+      for (const enemy of l.enemies) if (!enemy.alive) defeated.add(enemy);
+    } });
+    assert.ok(decks.length && landed.size === decks.length, 'touch down on every raised boardwalk');
+    assert.ok(l.enemies.length && defeated.size === l.enemies.length, 'the patrols can all be beaten on the way');
+    assert.ok(seconds < data.medalTimes.gold && seconds > data.medalTimes.gold * .85, `gold is within reach of him who makes no mistake, and of nobody else (${seconds.toFixed(1)} s)`);
+    console.log(`all of it in one go: ${seconds.toFixed(1)} s, ${landed.size} decks, ${defeated.size} patrols`);
+  }
 
   // ---- and out
   if (asked('end')) {
@@ -237,8 +342,19 @@ await withGrove(async g => {
     assert.equal(p.state, 'finished', 'a collector can still leave');
     for (const ride of [true, false]) { anew(0, m.LAST + 6); for (let i = 0; i < 2000 && !dead() && p.state !== 'finished'; i++) step({ ...toward(0, at() + 4), jumpHeld: ride && i < 60 }); assert.equal(p.state, 'finished', `into the mountain ${ride ? 'on the board' : 'on foot'}`); }
     for (const x of [-3, -1.5, 1.5, 3]) { anew(x, m.MOUTH - 14); for (let i = 0; i < 900 && !dead() && p.state !== 'finished'; i++) step({ moveX: 0, moveY: 1 }); assert.equal(p.state, 'finished', `and from ${x} m beside the middle, straight on`); }
-    // Nowhere behind the bridge does anybody get over the edge of the road.
-    for (const side of [-1, 1]) for (let s = m.DESCENT + 6; s < m.MOUTH + 16; s += 11) { if (FIELDS.some(f => s > f.from - 2 && s < f.to + 1.5)) continue; anew(side * Math.max(1, land.edgeAt(side, s) - 2), s); for (let i = 0; i < 80 && !dead(); i++) step({ moveX: side, moveY: 0, jumpHeld: i % 38 < 14 }); assert.ok(!dead() && Math.abs(px()) < land.edgeAt(side, at()) + .6 && p.pos.y > m.floorAt(at()) - .6, `he stays on the road at ${s.toFixed(0)}, side ${side} (${px().toFixed(1)}, ${p.pos.y.toFixed(1)})`); }
+    // The banks contain a jump on firm ground. Over a cut there is no
+    // shoulder between the hole and the wall that would let him walk round.
+    const cuts = fields.PATHS.flatMap(path => path.spans.map(span => [path.start + span.from, path.start + span.to]));
+    for (const side of [-1, 1]) for (let s = m.DESCENT + 6; s < m.MOUTH + 16; s += 11) {
+      if (FIELDS.some(f => s > f.from - 2 && s < f.to + 1.5)) continue;
+      if (cuts.some(([a, b]) => Math.abs(s - a) < 1 || Math.abs(s - b) < 1)) continue;
+      const pit = cuts.some(([a, b]) => s > a && s < b);
+      anew(side * (land.edgeAt(side, s) - (pit ? .6 : 2)), s);
+      for (let i = 0; i < 80 && !dead(); i++) step({ moveX: side, moveY: 0, jumpHeld: !pit && i % 38 < 14 });
+      if (pit) assert.ok(dead(), `no dirt shoulder at ${s.toFixed(1)}, side ${side}`);
+      else assert.ok(!dead() && Math.abs(px()) < land.edgeAt(side, at()) + .6 && p.pos.y > m.floorAt(at()) - .6,
+        `he stays on the road at ${s.toFixed(0)}, side ${side} (${px().toFixed(1)}, ${p.pos.y.toFixed(1)})`);
+    }
     console.log('and into the mountain');
   }
   console.log(`PASS Nightmare Grove, second half${process.argv.length > 2 ? `: ${process.argv.slice(2).join(', ')}` : ''}.`);

@@ -39,6 +39,8 @@ export const KING = {
   throne: { r: 2.2, tall: 1.6, count: 3 },
   /** The race: two rows of logs, this far apart in each, that come round again after `wrap`; and the moored one he starts from. */
   race: { near: 0, far: -6.5, gap: 7.2, wrap: 28.8, awash: 12, moored: [0, 7.8] as readonly [number, number] },
+  /** Alternating fishing nets on the moving rows. Launch speeds in m/s before the usual held-Jump or slam boost. */
+  nets: { near: 20, far: 23, finaleExtra: 2 },
   /** For the finale the near row is pushed down to here, close to the moored one, and the king floats in the lane between the two rows. */
   lane: { near: 2.3, z: -2.1 },
   /** The sandbar: half its width and depth. And the one far out that the tide leaves him on: the middle of its top. */
@@ -112,6 +114,7 @@ export const KING_TIDE_LEVEL: CustomLevelData = {
   spawn: [0, K.stool.out + .12, .9], startWarpPad: false, killY: -40, hugeDropBail: false, keepPlayFog: true,
   // On foot from beginning to end: his board lies where nobody will find it.
   lostBoard: [0, -300, 0],
+  trampolineCamera: { weight: .45 },
   atmosphere: { backdrop: 'fog', fogEnabled: true, fogColor: '#c3d6da', fogNear: 95, fogFar: 430, drawDistance: 900,
     ambientSky: '#dbe8ee', ambientGround: '#8f8a78', ambientIntensity: 1.25,
     sunColor: '#fff3dc', sunIntensity: 2.1, sunDirection: [-.22, .94, .26],

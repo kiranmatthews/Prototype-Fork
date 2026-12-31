@@ -1,6 +1,6 @@
 import { CRATE_SIZE } from '../crateDimensions';
 import type { CustomComponent } from '../level';
-import { clamp, mix, smooth } from './course';
+import { clamp, mix } from './course';
 import type { DownhillRoad } from './road';
 
 /** What else is on a downhill road. The level lists it by the metre where he should meet it, and everything is
@@ -454,10 +454,4 @@ export class RoadTraffic {
     }
     if (cart.passed && after < -ROAD_TRAFFIC.behind || cart.s < 1 || cart.s > this.length - 1) cart.phase = 'gone';
   }
-}
-
-/** What a close shave is worth, by the room there was and how fast he went by. */
-export function shaveWorth(room: number, speed: number): number {
-  const close = 1 - clamp(room / ROAD_TRAFFIC.shave);
-  return Math.round(mix(100, 250, close * close) * mix(.7, 1.2, smooth(14, 34, speed)) / 10) * 10;
 }

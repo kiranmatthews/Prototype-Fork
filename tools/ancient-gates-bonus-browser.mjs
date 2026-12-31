@@ -16,11 +16,11 @@ await withBrowser(async ({ page, state, shot, ride, ready, checkpoint }) => {
   assert.equal(await page.evaluate(() => ancientParent === __game.getLevel()), true);
   assert.equal(after.deaths, parent.deaths);
   assert.equal(after.completed, !option('miss'));
-  assert.equal(after.bonusCrates, option('miss') ? 0 : 46);
+  assert.equal(after.bonusCrates, option('miss') ? 0 : result.totalCrates);
   assert.ok(after.grounded && after.position.every((v, i) => Math.abs(v - parent.position[i]) < .3));
   await shot('return');
   if (option('miss')) return;
-  assert.equal(result.cratesBroken, 46);
+  assert.equal(result.cratesBroken, result.totalCrates);
   if (full) {
     const finish = await ride('main', { requireAllMainBoxes: true });
     assert.equal(finish.state, 'finished');

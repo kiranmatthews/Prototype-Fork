@@ -46,26 +46,31 @@ await withSkateRuntime(async ({server, scene, Level, Player, CONST, THREE}) => {
     const level = new Level(scene,findLevel(id));
     scene.updateMatrixWorld(true);
     const stage = id === 'caldera-vert';
-    for (const native of [true,false]) {
+    // Isolate the controller as well. An overlay can hide a stale native
+    // joint for a complete ride, until the next unkeyed hang exposes it.
+    for (const mode of ['controller','native','D+Park']) {
+      const native = mode !== 'D+Park';
       const p = new Player(scene), board = p.boardG, joint = id => at(p.animationRig.jointsById.get(id).node);
       const rig = withSkatePresentationRig(RigBinding.fromSculptRuntime(p.animationRig.root,{strict:false}).definition);
       const doc = createPlayerStarterAnimationSuite(rig);
-      const runtime = createCharacterAnimationRuntime(p,native ? doc : gameplayAnimationDocument(doc,rig,jak));
+      const runtime = mode === 'controller' ? null : createCharacterAnimationRuntime(p,native ? doc : gameplayAnimationDocument(doc,rig,jak));
       const ink = new THREE.Texture();
       const presentation = native ? null : new GameplayAnimationPresentation(p,scene,{jak,skate,ink});
       const park = native ? null : new ParkRiderPose(p,board,{root:rider.scene,clips:clips.animations});
       park?.install(presentation.skate);
       try {
         for (const [speed, release, dir] of stage ? [[20,7,1],[20,21,-1],[20,46,1],[20,0,1]] : [[16,7,1],[25,7,1]]) {
-          const key = [id,speed,release,dir].join('/'), name = key + (native ? ' native' : ' D+Park');
+          const key = [id,speed,release,dir].join('/'), name = key + ' ' + mode;
           p.restoreRenderPose(); p.rawInput = makeInput();
           level.reset(true); level.update(dt);
           p.competitionMode = false; p.endlessDeaths = true; p.enterLevel(id); p.respawn(level,true);
           p.resetPosition(level,new THREE.Vector3(stage ? 0 : L1.cross,stage ? 0 : L1.floorY,0),new THREE.Vector3(dir,0,0));
           p.speed = speed; p.skateOn = true; p.invulnTimer = 0; p.stance = -dir; p.camDir.set(0,0,-1);
-          runtime.restart(); park?.reset();
+          runtime?.restart(); park?.reset();
           let air = 0, landed = -1, exit = false, gather = 0, brace = 0, sole = 0, slip = 0, marks;
           const frames = [], path = [];
+          const chest = p.animationRig.jointsById.get('chest').node;
+          const neutral = new THREE.Quaternion();
           for (let f = 0; f < 165; f++) {
             if (air || p.vertAir) air++;
             p.restoreRenderPose(); p.beginFixedStep();
@@ -76,6 +81,15 @@ await withSkateRuntime(async ({server, scene, Level, Player, CONST, THREE}) => {
             exit ||= p.vertBoardRelease.transferred && !p.vertAir;
             const motion = board.userData.flatTransfer;
             if (!release) assert.ok(!motion,name+' wall return claimed a flat transfer');
+            if (mode === 'controller' && (motion || landed >= 0)) {
+              // One sample of the brace, then a finite rebound to neutral.
+              const expected = motion ? p.stance * (.09 * motion.brace - .11 * motion.fold) : 0;
+              neutral.setFromAxisAngle(point.set(0, 1, 0), expected);
+              // The exiting wall pose can blend for a few ticks. Once
+              // fully braced the only chest turn is the current sample.
+              const tolerance = p.grounded || (motion?.brace ?? 0) > .75 ? .001 : .1;
+              assert.ok(neutral.angleTo(chest.quaternion) < tolerance, name + ' retained chest rotation at ' + f);
+            }
             if (motion && !p.grounded) {
               gather = Math.max(gather,motion.gather);
               brace = Math.max(brace,motion.brace);
@@ -112,7 +126,7 @@ await withSkateRuntime(async ({server, scene, Level, Player, CONST, THREE}) => {
             frames.push({hip:joint('hips').y-p.pos.y,head:joint('head').y-p.pos.y,knees});
           }
           assert.ok(landed > 0 && exit === !!release,name+' missed route');
-          if (native) paths.set(key,path);
+          if (mode === 'controller') paths.set(key,path);
           else assert.deepEqual(path,paths.get(key),name+' physical route changed');
           if (!release) continue;
           if (release === 7) assert.ok(gather > .6 && brace > .8,name+' missed tuck or pre-landing reach');
@@ -124,7 +138,33 @@ await withSkateRuntime(async ({server, scene, Level, Player, CONST, THREE}) => {
           assert.ok(sole < .005 && slip < .008,name+' sole gap '+sole+' slip '+slip);
           console.log('PASS',name,'compression',Math.round((frames[0].hip-low)*1000),'mm, sole gap',Math.round(sole*1000),'mm');
         }
-      } finally { presentation?.dispose(); runtime.dispose(); ink.dispose(); }
+        // Press Spin before the grab hand leaves the deck. The flip can
+        // start several ticks later, without cancelling a half-turn of
+        // the entire body at the handoff.
+        if (!stage) {
+          p.restoreRenderPose();
+          level.reset(true); level.update(dt); p.enterLevel(id); p.respawn(level,true);
+          p.resetPosition(level,new THREE.Vector3(L1.cross,L1.floorY,0),new THREE.Vector3(1,0,0));
+          p.speed = 25; p.skateOn = true; p.stance = -1; p.camDir.set(0,0,-1);
+          runtime?.restart(); park?.reset();
+          let hang = 0, release = 0, peak = 0;
+          for (let i = 0; i < 140; i++) {
+            if (p.vertAir) hang++;
+            const grab = hang > 0 && hang < 18, spin = hang >= 18;
+            const q = p.bodyGroup.quaternion.clone();
+            p.beginFixedStep();
+            p.step(dt,makeInput({moveX:.71,moveY:spin ? .71 : 0,grabHeld:grab,grabPressed:hang===1,
+              spinHeld:spin,spinPressed:hang===18}),level);
+            level.update(dt); p.flushLevelCrateRewards(level); p.commitRenderStep(level);
+            if (!spin) continue;
+            peak = Math.max(peak, q.angleTo(p.bodyGroup.quaternion));
+            if (p.flipT > 0) break;
+            if (p.queuedFlip && p.spinning) release++;
+          }
+          assert.ok(release > 1 && p.flipT > 0, mode + ' missed the buffered grab release');
+          assert.ok(peak < Math.PI / 3, mode + ' rider snapped by ' + peak + ' radians on release');
+        }
+      } finally { presentation?.dispose(); runtime?.dispose(); ink.dispose(); }
     }
     level.dispose();
   }

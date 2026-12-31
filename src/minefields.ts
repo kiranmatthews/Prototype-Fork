@@ -19,7 +19,7 @@ export interface MinefieldData extends ChargeRules {
   spots?:[number,number,number][]; // world x,z,radius
   rectangles?:[number,number,number,number][]; // world centre x,z,width,depth
   charges?:ChargeData[];
-  /** With charges: earth too soft for wheels. Nobody gets on his board while he stands in the field, and whoever rolls on to it is off it. */
+  /** @deprecated Retained for round-tripping old levels. Minefields never restrict the board. */
   soft?:true;
   /** With charges: lamps over the field, where they hang (world; y is the ground under them). Each burns until he has come past it. Which
    * charges it hides the green of, they say themselves (`veil`: 1 is the first one here). */
@@ -86,23 +86,19 @@ export class Minefields {
     for(const p of bursts)puffs.burst('boomTnt',p.x,p.y+.7,p.z,{count:2,strength:.55});
     sfx.play('tntBoom',1,.7);return true;
   }
-  /** Soft ground under this point, or under the boxes he stands on: a deck will not roll away from here. */
-  soft(p:THREE.Vector3):boolean{
-    return this.data.some(f=>f.soft&&inMinefield(f,p.x,p.z)&&p.y>f.p[1]-1.5&&p.y<f.p[1]+9);
-  }
   triggerAt(p:THREE.Vector3):void{
     for(const f of this.fields)if(inMinefield(f.data,p.x,p.z)&&Math.abs(p.y-f.data.p[1])<12)this.trigger(f.data.id,p);
   }
-  /** Called after native contact resolution, before ordinary blast handling. */
-  contact(pos:THREE.Vector3,previous:THREE.Vector3,grounded:boolean,grind:Rail|null,tumbling=false):boolean{
+  /** Called after contact resolution. A grind and a tightrope walk both put weight on a rail. */
+  contact(pos:THREE.Vector3,previous:THREE.Vector3,grounded:boolean,supportRail:Rail|null,tumbling=false):boolean{
     // Its blasts join the level's own explosions, and those decide who is hit.
     if(this.buried.list.length)this.buried.contact(pos,previous,grounded,tumbling);
     // A rail wired to a field of single charges clicks when he gets on it, and only what lies beside it answers.
-    const wired=grind&&this.trappedRails.find(({rail,id})=>rail===grind&&this.fields.every(f=>f.data.id!==id));
+    const wired=supportRail&&this.trappedRails.find(({rail,id})=>rail===supportRail&&this.fields.every(f=>f.data.id!==id));
     if(wired){const near=new THREE.Vector3();this.buried.wire(wired.id,at=>{const on=wired.rail.closest(near.copy(at).setY(wired.rail.points[0].y));return on.distance<WIRE_REACH;},pos);}else this.buried.unwire();
     for(const {rail,id}of this.trappedRails){
       if(this.fields.every(f=>f.data.id!==id))continue;
-      if(grind===rail){this.trigger(id,rail.closest(pos).point);continue;}
+      if(supportRail===rail){this.trigger(id,rail.closest(pos).point);continue;}
       const chest=pos.clone().add(new THREE.Vector3(0,.45,0));
       const contact=rail.closest(chest);
       if(contact.distance<.6)this.trigger(id,contact.point);

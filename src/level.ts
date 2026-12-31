@@ -156,7 +156,7 @@ export { SKY_BRIDGE_FOG_NEAR, SKY_BRIDGE_FOG_FAR } from "./levelAtmosphere";
 import { createCollectibleShell, CollectibleSpecularMaterial } from "./collectibleSpecular";
 import { createTimeMedal, timeMedalGeometry } from "./timeMedalModel";
 import { trackPresentationImage } from "./presentationLoading";
-import { Rail, batchRailVisuals } from "./rails";
+import { Rail, TurningRail, batchRailVisuals } from "./rails";
 import { DiscardedBoards } from "./skateboard/discarded";
 import { LostBoard } from "./lostBoard";
 import {
@@ -366,7 +366,7 @@ export interface Crate {
   // with it (no fruit or life). Set by the blast; every break clears it first (breakCrate).
   lostToBlast?: boolean;
   cargo?: boolean; // authored in the arms of a cargo bot (part of the enemy's own component, never saved as a crate)
-  held?: boolean; // it is in those arms now: it goes where they go, and does not fall
+  held?: boolean; // carried by a bot or lashed to rigging, excluded from stacks and crate rails
 }
 
 /** A box behind a conveyor curtain is still alive for counts, fuses and checkpoint saves. */
@@ -705,11 +705,8 @@ const LOOSE_FRUIT_SPIN = 1.4;
 // make its outline a cage).
 const PHASE_GHOST = { fill: 0.2, fillDue: 0.42, edge: 0.75, edgeDue: 1, edgeGoing: 0.85, warn: 0.9, fillColor: 0x3a9bff, edgeColor: 0x2b8cff, crease: 40 };
 
-// A grind line that travels. Rail geometry (segment directions, lengths, arc
-// length) is baked at construction and never recomputed, so the ONE motion
-// that stays correct is a rigid translation: every node moves by the same
-// delta, which leaves directions and lengths untouched. Rotating or stretching
-// a rail would desync the grind from the bar.
+// A translating grind line reuses its baked directions and lengths.
+// TurningRail handles rotations separately and refreshes those tangents.
 interface MovingRail extends Cycle {
   rail: Rail;
   object: THREE.Group; // the visual, whose children are baked at world coords
@@ -925,6 +922,7 @@ export type { Grindosaurus } from "./enemies/board";
 
 // Floating wumpa, Crash-style: touch to collect (side-scroll levels).
 export interface Pickup {
+  groupId?: number; // Explicitly grouped route fruit can follow a swinging net.
   // A Group, not a Mesh: the fruit is an authored model handed out by
   // src/wumpa.ts, which wraps it so the idle spin turns about its centre.
   mesh: THREE.Object3D;
@@ -1013,7 +1011,7 @@ export interface CustomComponent {
     | "pendulum" // swinging bob: p = [x, pivotY, z], len arm, amp radians, speed
     | "ladder" // fixed ladder: p = top rung at landing height, len down, yaw degrees (face toward local +Z). Provide a deck behind or beside it.
     | "ropeladder" // same anchors and controls, with two swinging cords: amp radians, speed rad/s (0 = natural), phase radians
-    | "rigging" // ship's climbing net: rope ladder controls plus sideways travel. w spans the outer ropes, amp 0 pins it in place.
+    | "rigging" // ship's climbing net: rope ladder controls plus sideways travel. w spans the outer ropes, amp 0 pins it in place. Group TNT, Nitro and fruit against the front to lash them to the web.
     | "ropeswing" // swinging grab-rope: p = [x, anchorY, z], len rope, amp radians, speed (0 = natural pendulum), phase, yaw = swing plane. `range` + `cycle` send the whole anchor TRAVELLING along `axis` — a swing that also ferries
     | "gate" // finish gate: crossing its plane ends the run; p = [x, deckY, z], yaw turns it with the course. One per level.
     | "clock" // time-trial activator: the stopwatch near the start; p = [x, deckY, z]. One per level.
@@ -1226,7 +1224,7 @@ export interface CustomComponent {
   cameraIntroDistance?: number; // legacy authoring value; gameplay starts in close follow
   radius?: number; // camnode: lane corner radius · stone: the boulder's radius
   cue?: SetPieceCue; // mesh: one scripted move or burst, set off by the runner or a boulder · stone: rolls its `pts` (floor points) once at `speed`
-  turning?: Turning; // mesh with solid:false: machinery that turns for ever about an axis through `p`
+  turning?: Turning; // a rail or a non-solid mesh rotating about an axis through `p`
   bolt?: BoltData; // bolt: its light, its height, the ring it burns into the road
   seen?: string; // mesh with solid:false: in sight only while a bolt that `shows` this name lights the picture
   materialStyle?: "unity-sand" | "water" | "jungle-stream" | "crown-quartz" | "lime-water"; // mesh only: registered material factory
@@ -3844,8 +3842,14 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     }
     // A route belongs to a stone that waits for its cue; a patrolling stone has none.
     if (component.t === 'stone' && (component.cue !== undefined) !== (component.pts !== undefined)) return null;
-    if (component.turning !== undefined && (component.t !== 'mesh' || component.solid !== false || !validTurning(component.turning) || component.breakable || component.outline ||
-      source.toonPark !== undefined && component.paint !== undefined)) return null;
+    if (component.turning !== undefined) {
+      if (!validTurning(component.turning)) return null;
+      if (component.t === 'rail') {
+        if (component.amp || component.floating || component.dkind || component.wreck || component.bridgeSpan ||
+            component.minefieldTrap !== undefined || source.toonPark !== undefined) return null;
+      } else if (component.t !== 'mesh' || component.solid !== false || component.breakable || component.outline ||
+          source.toonPark !== undefined && component.paint !== undefined) return null;
+    }
     // A bolt is set off like a stone, or strikes on a beat. A body that only its light shows is scenery that nothing else moves or batches.
     if ((component.t === 'bolt') !== (component.bolt !== undefined) || component.t === 'bolt' && !validBolt(component.bolt, component.cue)) return null;
     if (component.seen !== undefined && (component.t !== 'mesh' || component.solid !== false || !validFlashName(component.seen) ||
@@ -5301,6 +5305,7 @@ export class Level {
   phasePads: PhasePad[] = [];
   slotSteps: SlotStep[] = [];
   movingRails: MovingRail[] = [];
+  readonly turningRails: TurningRail[] = [];
   readonly pipeLifts: { pipe: Halfpipe; amp: number; speed: number; phase: number }[] = [];
   trickGates: TrickGate[] = [];
   trickRails: TrickRail[] = [];
@@ -6401,9 +6406,9 @@ export class Level {
     });
     let rockCopingMat:THREE.MeshStandardMaterial|undefined;
     for (const rail of this.rails) {
-      if (rail.floating) {
+      if (rail.floating || rail.object.userData.banded) {
         if (!EDITOR_BUILD) batchRailVisuals(rail.object);
-        continue; // keep the waterline floats and jump bands
+        continue; // keep the waterline floats and painted end bands
       }
       if (rail.object.userData.nightworksRock || rail.object.userData.cityRail) continue;
       rail.object.traverse((o) => {
@@ -6579,6 +6584,7 @@ export class Level {
     this.updateConveyors(0);
     for (const tide of this.tides) tide.bind(this.crates);
     this.ropeBridges.bindCrates(this.crates);
+    for (const ladder of this.ladders) ladder.bindRigging(this.crates, this.pickups);
     this.rebuildCrateRails(); // every crate is placed: derive the grind lines
     // All geometry and authoring transforms are now final. Build local-space
     // BVHs before the first gameplay tick so every ground consumer—landing,
@@ -10008,10 +10014,17 @@ export class Level {
               ];
             }
             const rail = new Rail(points, !c.invisible, !!c.pts && c.closed === true,
-              c.floating ? { inset: .48, height: .9, floating: true } : undefined);
+              c.floating ? { inset: .48, height: .9, floating: true }
+                : c.turning ? { inset: 0, height: 0, stripe: c.color ?? '#ffb42e' }
+                : data.shopifySet && c.amp && c.color ? { inset: 0, height: 1.2, stripe: c.color } : undefined);
             this.rails.push(rail);
             this.root.add(rail.object);
-            if (c.amp) this.attachRailMotion(
+            if (c.turning) {
+              this.turningRails.push(new TurningRail(rail, new THREE.Vector3(...c.p), c.turning));
+              // A powered spindle pulls through the upswing like a
+              // driven living rail. An unpowered bar keeps full gravity.
+              if (c.drive) rail.slopeGravity = 0;
+            } else if (c.amp) this.attachRailMotion(
               rail, c.axis ?? "x", c.amp, c.speed ?? .6, c.phase ?? 0, c.travelSign ?? 1,
             );
             if (c.floating && c.dkind === 'carvedlog' && !c.invisible && points.length === 2)
@@ -10359,7 +10372,7 @@ export class Level {
               c,
             );
           } else if (c.t === "ladder" || c.t === "ropeladder" || c.t === "rigging") {
-            const ladder = new Ladder(c);
+            const ladder = new Ladder(c, c.t === "rigging" ? gameplayGroupChainOf(c, data)[0] : undefined);
             this.ladders.push(ladder);
             this.root.add(ladder.root);
             if (!ladder.rope) {
@@ -10413,7 +10426,7 @@ export class Level {
             );
           } else if (c.t === "wumpa") {
             if (this.skateCollectathon?.mode === 'tokens') this.skateCollectathon.add(this.root, c.p, c.nm ?? 'Park token');
-            else this.pickup(c.p[0], c.p[1], c.p[2]);
+            else this.pickup(c.p[0], c.p[1], c.p[2], c.grp === undefined ? undefined : gameplayGroupChainOf(c, data)[0]);
           } else if (c.t === "camnode" && c.cameraView && c.s) {
             (c.cameraPresentationOnly?this.cameraPresentationViews:this.cameraViews).push({p:[...c.p],s:[...c.s],yaw:c.yaw??0,feather:c.radius??4,
               ...(c.cameraPosition ? {cameraPosition:[...c.cameraPosition] as [number,number,number]} : {}),
@@ -12103,6 +12116,8 @@ export class Level {
     }
     this.updateConveyors(dt);
 
+    for (const bar of this.turningRails) bar.update(this.time);
+
     // TRAVELLING RAILS: rigid translation only. The rail baked its segment
     // directions and arc length at construction, and translation leaves both
     // untouched — so nodes and visual move by the SAME delta and the grind
@@ -12495,7 +12510,7 @@ export class Level {
     this.time += dt;
     for (const thorn of this.thornClusters) thorn.update(this.time);
     for (const c of this.crates) {
-      if (!c.nitro || c.concealed || c.drift) continue;
+      if (!c.nitro || c.concealed || c.drift || c.held) continue;
       c.mesh.position.y = (c.mesh.userData.baseY as number) + (c.explosiveBundle || c.art ? 0 :
         Math.sin(this.time * 4 + c.mesh.position.z) * 0.12);
     }
@@ -13300,6 +13315,7 @@ export class Level {
     }
 
     for (const tide of this.tides) tide.reset();
+    for (const ladder of this.ladders) ladder.seatCargo();
     for (const c of this.crates) if (c.art) {
       c.art.pulse = 0; this.syncCrateArt(c); updateCrateArt(c.art, 0, this.time);
     }
@@ -21905,7 +21921,7 @@ export class Level {
   }
 
   // Complete fruit asset; collection rules retain their existing data IDs.
-  pickup(x: number, y: number, z: number): void {
+  pickup(x: number, y: number, z: number, groupId?: number): void {
     // The legacy editor proxy is retained for capture; live contact uses the
     // character silhouette and MILK_SIZE in Player.
     const mesh = milkBlob(MILK_SIZE, this.pickups.length);
@@ -21915,7 +21931,7 @@ export class Level {
     mesh.userData.spinPhase = this.pickups.length * 2.39996;
     this.root.add(mesh);
     this.pickups.push({
-      mesh,
+      mesh, groupId,
       alive: true,
       box: new THREE.Box3().setFromCenterAndSize(
         mesh.position.clone(),

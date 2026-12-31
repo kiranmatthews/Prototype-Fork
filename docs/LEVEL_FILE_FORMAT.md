@@ -381,6 +381,17 @@ Nightworks uses existing `platform`, `mover`, `phasepad`, `rail`, `ropeswing` an
 
 `ropeswing.travelPhase` optionally sets the travelling anchor's phase in radians independently of its swing `phase`. Omission retains the existing shared-phase behavior. The editor exposes this as “ferry phase”. Flexible rope rendering is global; no additional generated scripts, URLs or material definitions enter level data.
 
+A `rigging` net can carry TNT, Nitro and fruit. Put the net and each item in the
+same group. Place a charge with its back face touching the net at rest, within
+8 cm of the ropes. Crate positions mark the bottom of the box. Keep the centre
+between the outer ropes and within the height of the net. Place fruit up to
+0.8 m in front of the ropes. The fruit, explosives and their contact boxes follow
+the rungs as the net swings. Ungrouped items stay independent. The two nets in
+`src/levels/ancient-gates-puzzles.ts` show both climbing routes.
+
+In a `shopifySet` or `shopifyPark`, a plain `trampoline` with `tex: "wood"` keeps
+the timber frame and knotted rope bed. Its `bounce` still controls the launch.
+
 A `camnode` with `cameraView: true` is a fixed-view volume rather than a point in the camera spine. `p` is its centre; `s` gives local width/height/depth; `yaw` rotates the volume and view using Three.js Y rotation (0 looks toward -Z, -90 toward +X). `radius` is the boundary blend distance. Ordinary camnodes retain their existing meaning. View volumes do not create collision or travel-zone input remaps. Within levels using these volumes, continuously held directional input retains its camera frame through camera turns; releasing or deliberately changing direction adopts the current view. The editor exposes the volume's dimensions, view yaw and blend distance.
 
 A view volume may also author the shot: `cameraPosition` and `cameraTarget` give its eye line, `cameraFov` its lens (never wider than the rig's own), `cameraFollowDistance` how far the eye stands from the player and `cameraKeepDistance: true` holds that distance instead of letting the side-scroll rig pull in. The close rig stops at 18 m. `cameraTelephoto: true` (only accepted together with `cameraKeepDistance`) lifts that limit to 100 m, for a **long lens**: the same frame taken from far back through a narrow `cameraFov`, so depth behind the play plane barely changes scale and the picture reads flat. Side Pipe Lab frames its whole course this way (52 m through 18°, the frame an 18 m view has through 49°). The normaliser rejects the flag on a view that does not keep its distance. `cameraEaseSteps: true` (only with `cameraFollowDistance`) is for a view over ropes and bars: hands that close on one set him over by up to a metre in a single step, and the picture takes that in over a quarter of a second instead of jolting. Up to 13 m/s it follows him to the step; whoever rides faster than that is followed a little behind.
@@ -430,6 +441,14 @@ lights it.
 
 **`turning`** on a `mesh` with `solid: false` keeps it turning for ever: `{axis, speed}`, degrees a second (±1080) about an axis
 through `p`. A `mover` with `orbit` may turn the other way with a negative `speed`: that is how a wheel carries its buckets.
+
+A `rail` accepts the same `turning` field. For example,
+`"turning": { "axis": [0, 0, 1], "speed": 23 }` turns the bar in the XY plane about
+its `p` at 23 degrees per second. The drawn tube and grind path turn together.
+A rider dropping straight down can catch either tip. A positive `drive` pulls the rider through
+the rising part of the turn without losing speed to gravity. Keep `amp` at zero.
+Leave `floating`, `dkind`, `wreck`, `bridgeSpan` and `minefieldTrap` off the
+turning rail. Turning rails are unavailable inside `toonPark`.
 
 **After a death** the course looks as it did where he starts again. What the rider himself set off behind that place stays as it
 fell. Everything a boulder breaks is whole again from where the next boulder waits. In a level without a chase, whatever had happened
@@ -521,7 +540,7 @@ takes hold and goes as one, after the `fuse`, or as soon as he is `stride` metre
 | `land` | Seconds left to whoever comes down on it from a jump, 0–8 (as for a step) |
 | `ripple` | Seconds a charge takes to answer a blast that reaches it, 0–2 (0.1): the pace of a chain |
 | `blast`, `shove` | Radius of one blast, 0.5–7 (1.7), and how far beyond it a body is thrown over unhurt, 0–4 (1.6). TNT under a plate kills whoever is on the plate and nobody beside it; there `blast` is only what it takes along |
-| `soft` | `true`: nobody gets on his board in the field, or on top of what stands in it, and whoever comes on to it riding has it under his arm and runs on. With an empty list of `charges` a field is soft ground and nothing else: lay some 16 m of it before one that is meant for feet, for he may jump as he gets off |
+| `soft` | Legacy `true` values round-trip with saved charge fields. This flag has no effect on mounting or riding. |
 | `lamps` | Up to 8 lamps over the field, `[x, y, z]` with `y` the ground under them. Each burns until he has come past it, and burns again on the next try (see `veil`) |
 
 A charge is `{p, …}`, `p` the point of the ground over it:

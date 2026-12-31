@@ -2,6 +2,7 @@ import { sfx } from '../audio';
 import { JOINT, clamp, mix, smooth } from './course';
 import type { DownhillRoad } from './road';
 import type { DownhillRun } from './run';
+import type { DownhillRide } from './ride';
 
 /** The sound of a road ridden fast. None of it is a recording: air, asphalt and gravel are all noise, and what
  * tells them apart is where in the noise each one lies. It goes out through the game's effects bus as one managed
@@ -41,6 +42,7 @@ export const silence = (): RoadMix => ({ wind: 0, windPitch: 300, air: 0, airPit
 /** What the sound reads of the rider. */
 export interface RoadHeard {
   readonly downhill: DownhillRun | null;
+  readonly downhillMotion: { readonly ride: DownhillRide } | null;
   readonly speed: number;
   readonly state: string;
   readonly grounded: boolean;
@@ -193,9 +195,10 @@ export class DownhillSound {
    * not this ride. */
   update(rider: RoadHeard, road: DownhillRoad | null | undefined): boolean {
     const run = road && rider.downhill?.road === road ? rider.downhill : null;
-    if (!run) { this.stop(); return false; }
-    const slides = run.ride.sliding || run.ride.depth > .05;
-    const riding = !run.fall.active && rider.bailTimeLeft <= 0 && (rider.state === 'ride' || rider.state === 'air' || rider.state === 'finished') && rider.cameraSkateSpeed > 0;
+    const ride = run?.ride ?? (!rider.downhill ? rider.downhillMotion?.ride : null);
+    if (!ride) { this.stop(); return false; }
+    const slides = ride.sliding || ride.depth > .05;
+    const riding = !run?.fall.active && rider.bailTimeLeft <= 0 && (rider.state === 'ride' || rider.state === 'air' || rider.state === 'finished') && rider.cameraSkateSpeed > 0;
     if (!riding) { this.rest(); return slides; }
     if (this.voices) {
       // A pause or a menu cuts the sound at the bus and nobody says so: it is seen in the bus itself, and, for a page
@@ -207,14 +210,14 @@ export class DownhillSound {
     if (!this.voices) sfx.synth('lowRoad', this.build, LOUD);
     if (!this.voices) return slides; // (no sound yet: nobody has touched anything)
     const now = this.ctx!.currentTime;
-    this.listen(rider, run, now, clamp(now - this.heard, 0, .1));
+    this.listen(rider, run, ride, now, clamp(now - this.heard, 0, .1));
     this.heard = now; this.seen = this.sounded = performance.now(); this.quiet = false;
     this.voices.set(this.mix, now);
     return slides;
   }
 
-  private listen(rider: RoadHeard, run: DownhillRun, now: number, dt: number): void {
-    const { mix: m } = this, { ride } = run, v = Math.abs(rider.speed), wheels = rider.grounded && rider.state !== 'air' ? 1 : 0, { tuck, depth } = ride;
+  private listen(rider: RoadHeard, run: DownhillRun | null, ride: DownhillRide, now: number, dt: number): void {
+    const { mix: m } = this, v = Math.abs(rider.speed), wheels = rider.grounded && rider.state !== 'air' ? 1 : 0, { tuck, depth } = ride;
     // THE AIR. Up on the board it is broad and buffets him; folded away in a tuck it runs past thin and high.
     const fast = clamp((v - 11) / 25, 0, 1.15), gust = .82 + .18 * (Math.sin(now * .83) + Math.sin(now * 1.37 + 1) + .6 * Math.sin(now * 2.9 + 2)) / 1.6;
     m.wind = 1.3 * fast ** 1.1 * gust * (1 - .45 * tuck);
@@ -224,14 +227,14 @@ export class DownhillSound {
     m.whistle = .4 * fast ** 2 * tuck;
     m.whistlePitch = 820 + 860 * fast + 50 * Math.sin(now * 1.9);
     // THE WHEELS. They stop humming the moment they are dragged.
-    const rolls = wheels * (1 - .88 * smooth(.1, .8, depth));
+    const rolls = (run ? wheels : 0) * (1 - .88 * smooth(.1, .8, depth));
     m.roll = .16 * rolls * smooth(5, 24, v);
     m.rollPitch = 170 + v * 13;
-    const surface = run.road.data.surface, dirt = surface === 'dirt';
+    const surface = run?.road.data.surface, dirt = surface === 'dirt';
     m.hum = (surface ? .16 : .5) * rolls * smooth(8, 26, v);
     m.humPitch = 52 + v * 9.4;
     // The joints of the road go by under them, and closer together the faster he is: that is how the ear counts speed.
-    const laid = wheels && !surface ? Math.floor(run.spot.s / JOINT) : -1;
+    const laid = run && wheels && !surface ? Math.floor(run.spot.s / JOINT) : -1;
     if (laid !== this.laid && laid >= 0 && this.laid >= 0 && v > 3) {
       const loud = 1.9 * smooth(3, 24, v) * (1 - .4 * depth);
       this.voices!.knock(now, loud);
@@ -253,7 +256,7 @@ export class DownhillSound {
     const nerves = smooth(.12, .9, ride.strain) * wheels;
     m.rattle = .5 * nerves;
     m.rattlePitch = 10.5 + 9 * nerves;
-    const off = smooth(-.42, .05, Math.abs(run.spot.u) - run.halfWidth) * wheels * smooth(3, 14, v);
+    const off = run ? smooth(-.42, .05, Math.abs(run.spot.u) - run.halfWidth) * wheels * smooth(3, 14, v) : 0;
     m.gravel = surface === 'cloud' ? 0 : Math.max(.34 * off, dirt ? (.12 + .12 * depth) * wheels * smooth(3, 18, v) : 0);
     m.gravelPace = .75 + v / 45;
   }

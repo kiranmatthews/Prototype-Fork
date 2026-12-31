@@ -54,6 +54,7 @@ import { setLegacyVisualSurfaceFrictionReplay } from './surfaceFriction';
 import { setPaddleboardReplayPolicy, setLegacySwimmingReplay, WATER_POLICY, type WaterPolicy } from './swimming';
 import { setTrampolineReplayPolicy, TRAMPOLINE_POLICY, type TrampolinePolicy } from './trampolineSurface';
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
+import { setLegacyFastSkateReplay } from './downhill/fastSkate';
 import { setLegacyWallPlantPose, setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { SPIN_GLIDE_POLICY, setSpinGlideReplayPolicy, type SpinGlidePolicy } from './spinGlidePolicy';
 import { setRecordedMountPolicy, setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyLipRollReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay, setLegacyContactReplay, LADDER_POLICY, type LadderPolicy, setLadderReplayPolicy } from './boardRulesPolicy';
@@ -138,6 +139,8 @@ export interface ReplayFile {
   trampolinePolicy?: TrampolinePolicy;
   /** Extra skate speed earned from a sustained top-speed push or boost. */
   skateOverdrivePolicy?: 1;
+  /** Speed-gated tuck and powerslide on the free board. */
+  fastSkatePolicy?: 1;
   /** A timed X at a wall plants on it (wall kick / wallplant). 2 draws it after his contact bounds are taken,
    * and a late X makes up for the slide down the wall. */
   wallPlantPolicy?: 1 | 2;
@@ -226,6 +229,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.visited !== undefined && typeof value.visited !== 'boolean') return false;
   if (value.surfaceFrictionPolicy !== undefined && value.surfaceFrictionPolicy !== 1) return false;
   if (value.skateOverdrivePolicy !== undefined && value.skateOverdrivePolicy !== 1) return false;
+  if (value.fastSkatePolicy !== undefined && value.fastSkatePolicy !== 1) return false;
   if (value.wallPlantPolicy !== undefined && value.wallPlantPolicy !== 1 && value.wallPlantPolicy !== 2) return false;
   if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1 && value.spinGlidePolicy !== SPIN_GLIDE_POLICY) return false;
   if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1 && value.boardRulesPolicy !== 2 && value.boardRulesPolicy !== 3 && value.boardRulesPolicy !== 4 && value.boardRulesPolicy !== 5 && value.boardRulesPolicy !== 6 && value.boardRulesPolicy !== 7) return false;
@@ -466,6 +470,7 @@ export class Recorder {
       paddleboardPolicy: WATER_POLICY,
       trampolinePolicy: TRAMPOLINE_POLICY,
       skateOverdrivePolicy: 1,
+      fastSkatePolicy: 1,
       wallPlantPolicy: 2,
       spinGlidePolicy: SPIN_GLIDE_POLICY,
       boardRulesPolicy: 7,
@@ -535,6 +540,7 @@ export class Replayer {
     setPaddleboardReplayPolicy(data.paddleboardPolicy ?? 0);
     setTrampolineReplayPolicy(data.trampolinePolicy ?? 0);
     setLegacySkateOverdriveReplay(data.skateOverdrivePolicy !== 1);
+    setLegacyFastSkateReplay(data.fastSkatePolicy !== 1);
     setLegacyWallPlantReplay(data.wallPlantPolicy === undefined);
     setLegacyWallPlantPose(data.wallPlantPolicy !== 2);
     setSpinGlideReplayPolicy(data.spinGlidePolicy ?? 0);
@@ -650,6 +656,7 @@ export class Replayer {
     setPaddleboardReplayPolicy(WATER_POLICY);
     setTrampolineReplayPolicy(TRAMPOLINE_POLICY);
     setLegacySkateOverdriveReplay(false);
+    setLegacyFastSkateReplay(false);
     setLegacyWallPlantReplay(false);
     setLegacyWallPlantPose(false);
     setSpinGlideReplayPolicy(SPIN_GLIDE_POLICY);

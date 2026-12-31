@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
 import {createServer} from 'vite';
+import {courses} from './ancient-gates-sources.mjs';
 const storage=new Map();
 globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))};
 globalThis.window={location:{search:''},addEventListener(){}};
@@ -12,7 +13,8 @@ try{
  let saves=0,edits=0;
  for(const raw of entries){const migrated=structuredClone(raw);migrateCrateLayout(migrated.data);
   const builtin=api.BUILTIN_LEVELS.find(e=>e.id===raw.id);assert.ok(builtin);
-  assert.equal(builtin.data.components.filter(c=>c.t==='crate').length,raw.id==='jungle-gate-run'?150:47);
+  const course=courses[raw.id==='jungle-gate-run'?0:1];
+  assert.deepEqual(builtin.data.components,course.components,'the campaign must use the current course');
   for(const entry of [raw,migrated]){
    assert.ok(api.setUserLevels([entry]));const stored=storage.get('solProtoUserLevels');
    assert.equal(api.findLevel(entry.id),builtin);assert.equal(api.isOverridden(entry.id),false);

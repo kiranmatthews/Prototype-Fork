@@ -27,7 +27,7 @@ export function storm(add: (c: CustomComponent) => unknown, grp: number): void {
   let from = 6, i = 0; for (const [a, b] of [...own, [MOUTH - 8, MOUTH] as const]) {
     const n = Math.round((a - from) / 52); for (let k = 0; k < n; k++, i++) {
       const long = (a - from) / n, s = from + (k + .5) * long; if (s > SUMMIT - 16 && s < DESCENT) continue; // (the bridge has two of its own, and a stroke lights nothing that comes within a second of another)
-      const near = Math.min(1, s / 1300), aside = (i % 2 ? 1 : -1) * (76 - 38 * near + 14 * lot(i + 40));
+      const near = Math.min(1, s / FIELDS[13].to), aside = (i % 2 ? 1 : -1) * (76 - 38 * near + 14 * lot(i + 40));
       bolt(aside, s, { every: r2(11.5 - 4.5 * near + 3 * lot(i + 80)), phase: r2(.5 + 1.9 * lot(i + 7)), reach: r2(Math.hypot(aside, long / 2)), high: Math.round(110 + 60 * lot(i + 3)), lean: [Math.round(-aside * .4 * lot(i + 9)), Math.round(-30 - 40 * lot(i + 5))], flash: r2(.55 + .35 * near), seconds: r2(.8 + .4 * lot(i + 11)), thunder: r2(.35 + .4 * near) }, 'Lightning in the jungle');
     }
     from = b;

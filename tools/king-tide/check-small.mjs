@@ -37,7 +37,7 @@ try {
   const makeStools = () => [...KING.ring, [-22, -8], [22, -9]].map(([x, z], id) => ({ id, name: STOOL_NAMES[id], kind: 'log', r: KING.stool.r, tall: KING.stool.tall, at: V(x, KING.stool.out, z), tiltX: 0, tiltZ: 0, turn: id * 2.399 % (Math.PI * 2), rim: 'plain', heat: 0, arcs: 0, cracked: 0, state: 'whole', t: 0 }))
     .concat(Array.from({ length: 3 }, (_, i) => ({ id: 9 + i, name: `throne ${i + 1}`, kind: 'throne', r: KING.throne.r, tall: KING.throne.tall, at: V(KING.rock.x, KING.rock.top + KING.throne.tall * (i + 1), KING.rock.z), tiltX: 0, tiltZ: 0, turn: i, rim: 'plain', heat: 0, arcs: 0, cracked: 0, state: 'whole', t: 0 })));
   const makeScene = () => ({ time: 0, round: 1, king: {}, groms: Array.from({ length: 8 }, (_, id) => ({ id, kind: 'grom', act: 'off', t: 0, span: 1, serial: 0, at: V(), yaw: 0, heat: 0 })), stools: makeStools(), nuts: Array.from({ length: 3 }, (_, id) => ({ id, state: 'off', t: 0, at: V(), to: V(), spin: 0 })), waves: [], marks: [], events: [],
-    water: { level: KING.sea.low, before: KING.sea.low, race: 0, deep: 0, fins: 0, front: null }, plumb: { on: false, at: V(), y: 0, over: false }, rider: { at: V(4.2, 1.6, 5.8), v: V(), alive: true, supported: true }, band: { state: 'off', at: V(), lean: 0, turn: 0 } });
+    water: { level: KING.sea.low, before: KING.sea.low, race: 0, deep: 0, fins: 0, front: null }, rider: { at: V(4.2, 1.6, 5.8), v: V(), alive: true, supported: true }, band: { state: 'off', at: V(), lean: 0, turn: 0 } });
 
   if (only.includes('rigs')) for (const spec of [...BEASTS, ...THINGS]) {
     const build = greyBody(spec), plan = rigPlan(spec), g = build.geometry(), P = g.getAttribute('position'), N = g.getAttribute('normal'), J = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight'), F = g.index.array, set = new BoneSet(plan), used = new Set(), p = V(), q = V();
@@ -122,13 +122,21 @@ try {
   if (only.includes('props')) {
     const parts = [new TideProps(), new TideGromView()], [props] = parts, scene = makeScene(), roll = dice(3), top = V(), given = new Set(), owed = new Set(); let draws = 0, most = 0, triangles = 0, spent = 0, steps = 0;
     for (const part of parts) part.root.traverse(o => { if (!o.isMesh) return; draws++; for (const what of [o.geometry, o.material].flat()) if (!owed.has(what)) { owed.add(what); what.addEventListener('dispose', () => given.add(what)); } });
-    assert.ok(draws <= 54, `${draws} meshes`); for (const p of parts) p.cut(scene);
+    // Each of four pooled nets has a web and a float. Its log is hidden while it is up.
+    const beds = props.nets.beds;
+    assert.equal(beds.length, 4);
+    assert.ok(beds.every(b => b.net.mesh.geometry === beds[0].net.mesh.geometry), 'all four webs share the braid');
+    let netTriangles = 0;
+    beds[0].net.group.traverse(o => { if (o.isMesh) netTriangles += (o.geometry.index?.count ?? o.geometry.getAttribute('position').count) / 3; });
+    assert.ok(netTriangles <= 30000, `fishing net with its float: ${netTriangles} triangles`);
+    assert.ok(draws <= 54 + 2 * beds.length, `${draws} meshes`); for (const p of parts) p.cut(scene);
     const shown = () => { let n = 0, tris = 0; for (const p of parts) p.root.traverseVisible(o => { if (!o.isMesh || o.geometry.instanceCount === 0) return; n += [o.material].flat().filter(m => m.visible).length; tris += (o.geometry.index?.count ?? o.geometry.getAttribute('position').count) / 3; }); most = Math.max(most, n); triangles = Math.max(triangles, tris); };
     const kinds = ['plain', 'danger', 'chance', 'call'], acts = Object.keys(SPAN);
     for (let i = 0; i < 60 * 60; i++) {
       scene.time += DT; scene.water.level = scene.time < 20 ? KING.sea.low : scene.time < 40 ? KING.sea.flood : KING.sea.race; scene.water.deep = scene.time < 20 ? 0 : 1;
       for (const s of scene.stools) {
         s.t += DT; if (roll() < .004) { s.state = ['whole', 'broken', 'flying', 'away'][s.kind === 'log' ? Math.floor(roll() * 2) : Math.floor(roll() * 4)]; s.t = 0; } if (roll() < .02) s.rim = kinds[Math.floor(roll() * 4)]; s.heat = roll(); s.arcs = s.id % 5 === 0 ? 1 : 0; s.cracked = roll() < .5 ? 0 : s.cracked;
+        s.bounce = scene.time >= 40 && s.state === 'whole' && s.id > 0 && s.id < 9 && s.id % 2 === 0 ? KING.nets[s.id < 5 ? 'near' : 'far'] : 0;
         if (s.kind === 'log') { s.at.y = Math.max(0, scene.water.level) + KING.stool.out + .4 * Math.sin(scene.time * 2 + s.id); if (s.state !== 'flying') { s.tiltX = .15 * Math.sin(scene.time + s.id); s.tiltZ = .15 * Math.cos(scene.time * 1.3 + s.id); } }
         else if (s.state === 'flying') { s.at.x += .2; s.tiltZ -= .07; } else { s.at.x = 0; s.tiltZ = 0; }
       }
@@ -156,6 +164,13 @@ try {
       for (const [k, body] of view.pool.entries()) { const g = scene.groms[k]; if (g.act !== 'off') seen[g.act] = (seen[g.act] ?? 0) + 1; watch.look(body, g, `${g.act} at ${g.t.toFixed(2)} s, ${(frames / 60).toFixed(2)} s in (${boss.beat})`); if (g.act !== 'off') most = Math.max(most, view.pool.filter(o => o.shown).length); }
       for (const [k, body] of props.logs.entries()) {
         const s = scene.stools[k], { mesh } = boss.stools.all[k]; if (s.state !== 'whole' || !mesh) continue; const { set } = body.thing;
+        if (s.bounce) {
+          const { net } = props.nets.beds.find(b => b.id === k), light = props.lights[k], a = frames % 7 / 7;
+          assert.ok(!body.thing.shown && net.group.visible, 'the web replaces the timber top');
+          off = Math.max(off, net.group.position.distanceTo(up.lerpVectors(light.atWas, light.at, a)));
+          turned = Math.max(turned, net.group.quaternion.angleTo(way.slerpQuaternions(light.wayWas, light.way, a)));
+          continue;
+        }
         // The solid log hangs from the middle of its top too. (A mover goes to where it is put in the level's own next step: ask where that is.)
         up.set(0, s.tall / 2, 0).applyQuaternion(way.setFromEuler(mesh.rotation)).add(boss.stools.all[k].mover.base); off = Math.max(off, up.distanceTo(set.p[0])); up.set(0, 1, 0).applyQuaternion(way); turned = Math.max(turned, up.angleTo(V(0, 1, 0).applyQuaternion(set.q[0]))); set.p.forEach((o, i) => assert.ok(Number.isFinite(o.x + o.y + o.z + set.q[i].w + set.s[i].x)));
       }

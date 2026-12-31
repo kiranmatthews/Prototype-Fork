@@ -146,6 +146,8 @@ export interface StoolState {
   /** 0 fresh .. 1 about to be gone: somebody has stood on it for too long, or it is nearly at the end of its row and goes under there whoever is on it. Bubbles come up
    * round it from the first of it, and go along with it. */
   tired?: number;
+  /** Launch speed of a stretched fishing net. Zero or absent for solid timber. */
+  readonly bounce?: number;
 }
 
 export interface NutState {
@@ -191,10 +193,6 @@ export interface TideMark {
   heat: number;
 }
 
-/** Under a rider who has been thrown: a ring at the height of what he should come down on, and a line up to him. `to`: the top of the stool the throw is taking him to
- * (or of what is open, when he makes for that), as things stand; null for a throw that goes straight up. */
-export interface TidePlumb { on: boolean; readonly at: THREE.Vector3; y: number; over: boolean; to?: THREE.Vector3 | null; }
-
 /** Something that happened in this step. Heard as well as seen. */
 export type TideEventKind = 'boom' | 'pat' | 'slam' | 'wedge' | 'whoosh' | 'land' | 'thud' | 'kick' | 'throw' | 'hit' | 'crownOff' | 'sink' | 'break'
   | 'splash' | 'plunge' | 'nutBurst' | 'spunOut' | 'skip' | 'gromSpun' | 'gromFlat' | 'gromYelp' | 'gulp' | 'bandDrop' | 'pip' | 'tideIn' | 'tideOut' | 'squeezePop' | 'toe'
@@ -216,10 +214,9 @@ export interface TideScene {
   readonly waves: WaveState[];
   readonly water: WaterState;
   readonly marks: TideMark[];
-  readonly plumb: TidePlumb;
   /** Emptied at the start of every step. */
   readonly events: TideEvent[];
-  readonly rider: { readonly at: THREE.Vector3; readonly v: THREE.Vector3; alive: boolean; supported: boolean };
+  readonly rider: { readonly at: THREE.Vector3; readonly v: THREE.Vector3; alive: boolean; supported: boolean; thrown: number };
   /** The empty band of his crown, once all nine pieces are off it and it has left his head. */
   readonly band: { state: 'off' | 'air' | 'rolling' | 'worn'; readonly at: THREE.Vector3; lean: number; turn: number };
 }

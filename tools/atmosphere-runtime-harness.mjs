@@ -13,7 +13,10 @@ export function atmosphereRenderer(mainSource, atmosphereModule, lightingClass, 
   };
   const presetNode = ast.statements.find(n => ts.isVariableStatement(n) &&
     n.declarationList.declarations.some(d => d.name.getText(ast) === 'SKY_PRESETS'));
-  const code = ts.transpileModule(`${presetNode?.getText(ast) ?? 'const SKY_PRESETS = atmosphereModule.SKY_PRESETS;'}\n${getFunction('syncSkyBackdropVisibility')}\n${getFunction('applyTheme')}`, {
+  const projection = ast.statements.filter(n => ts.isVariableStatement(n) &&
+    n.declarationList.declarations.some(d => ['SKY_K','SKY_IMG_H','SKY_HORIZON_PX','presetHorizonV'].includes(d.name.getText(ast))))
+    .map(n => n.getText(ast)).join('\n');
+  const code = ts.transpileModule(`${presetNode?.getText(ast) ?? 'const SKY_PRESETS = atmosphereModule.SKY_PRESETS;'}\n${projection}\n${getFunction('syncSkyBackdropVisibility')}\n${getFunction('applyTheme')}`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const execute=new Function('level', 'current', 'settings', 'THREE', 'atmosphereModule', 'DrownedCrownLighting', 'MapIslandLighting', 'motuHeatLook', 'isDesertCanyonLevel', `
@@ -26,7 +29,7 @@ export function atmosphereRenderer(mainSource, atmosphereModule, lightingClass, 
     const sky=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial());
     const skyMist=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial());
     const skyHazeColor={value:new THREE.Color()},skyHazeStrength={value:0},skyOpaqueBackdrop={value:0};
-    const skyProjection={setHazeElevation(height){settings.onHazeElevation?.(height);},setStormGlow(){},setStormFlash(){},setDustHaze(){},setCloudRoadSky(){},
+    const skyProjection={setHazeElevation(height,start){settings.onHazeElevation?.(height,start,skyHazeStrength.value);},setStormGlow(){},setStormFlash(){},setDustHaze(){},setCloudRoadSky(){},
       setDesertSun(direction){settings.onDesertSun?.(direction);}};
     const setBananaBaySkySun=()=>{},bananaBaySun={visible:false};
     const stormSquall={stop(){}};

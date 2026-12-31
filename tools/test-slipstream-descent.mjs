@@ -263,7 +263,7 @@ function testControls(r, at) {
   }
   place(424, 0, 18);
   r.stepFor(32, { grabHeld: true, moveX: -.65 });
-  assert.ok(p.downhill.ride.sliding && p.downhill.scored && p.speed < 18, 'a held brake still scores a powerslide');
+  assert.ok(p.downhill.ride.sliding && !p.comboHasTrick && p.speed < 18, 'a held brake slows the rider without scoring a trick');
 
   // Take the obstructed lane on purpose. Hit the same cart twice, with
   // and without a spin.

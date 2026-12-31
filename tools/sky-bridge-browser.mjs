@@ -32,10 +32,13 @@ try{
     const l=window.__game.getLevel(),data=l.captureData(),skins=l.groundMeshes.flatMap(m=>m.children.filter(c=>c.userData.suspensionDeck).map(c=>c.userData.suspensionDeck));
     let postSockets=0;l.root.traverse(o=>{if(o.name==='Rope post socket on landing')postSockets++;});
     return {postSockets,components:data.components.length,bearers:data.components.filter(c=>c.dkind==='braidedrope').length,
+      expectedDecks:data.components.filter(c=>c.tex==='bridge-timber'||c.tex==='bridge-ice').length,
       decks:skins.length,rotten:skins.filter(s=>s.rotten).length,frozen:skins.filter(s=>s.frozen).length,
       enemies:l.enemies.length,tnt:l.crates.filter(c=>c.tnt).length,nitro:l.crates.filter(c=>c.nitro).length};
   });
-  assert.deepEqual({...report.construction,components:undefined},{postSockets:72,components:undefined,bearers:54,decks:47,rotten:25,frozen:8,enemies:12,tnt:7,nitro:8},'new construction release must be loaded');
+  const {postSockets,bearers,decks,expectedDecks,rotten,frozen,enemies,tnt,nitro}=report.construction;
+  assert.equal(decks,expectedDecks);assert.ok(bearers>=54);
+  assert.deepEqual({postSockets,rotten,frozen,enemies,tnt,nitro},{postSockets:72,rotten:25,frozen:8,enemies:12,tnt:7,nitro:8},'new construction release must be loaded');
 
   // Preserve the original bridge chapter regression; sky-bridge-clouds-browser
   // owns the complete course and finish-gate run.

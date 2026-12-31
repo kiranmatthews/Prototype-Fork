@@ -54,12 +54,20 @@ export function createCloudPlatform(width: number, depth: number, seed: number, 
     }
   }
   }
+  const volumes=lobes.map(b=>{
+    const m=Math.min(b.rx,b.ry,b.rz);
+    return {...b,m,limit:(1+1.5/m)**2,xz:0};
+  });
+  const nearby:typeof volumes=[];
   for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){
     const px=min.x+x/(nx-1)*size.x,pz=min.z+z/(nz-1)*size.z;
     // Cull contributors outside this column's entire iso-surface influence.
     // This changes construction cost only, never the density/render fidelity.
-    const nearby=lobes.map(b=>({...b,xz:((px-b.x)/b.rx)**2+((pz-b.z)/b.rz)**2,m:Math.min(b.rx,b.ry,b.rz)}))
-      .filter(b=>b.xz<(1+1.5/b.m)**2);
+    nearby.length=0;
+    for(const b of volumes){
+      b.xz=((px-b.x)/b.rx)**2+((pz-b.z)/b.rz)**2;
+      if(b.xz<b.limit)nearby.push(b);
+    }
     for(let y=0;y<ny;y++){
       const py=min.y+y/(ny-1)*size.y;
       let d=(Math.sqrt((px/(width*.47))**2+((py+2)/1.7)**2+(pz/(depth*(shape==='island'?.47:.29)))**2)-1)*1.7;
@@ -85,23 +93,44 @@ export function createCloudPlatform(width: number, depth: number, seed: number, 
       density[x+nx*(y+ny*z)]=THREE.MathUtils.smoothstep(-d,-.14,.32);
     }
   }
-  const sample=(x:number,y:number,z:number)=>{
-    if(x<0||y<0||z<0||x>=nx-1||y>=ny-1||z>=nz-1)return 0;
-    const ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z),fx=x-ix,fy=y-iy,fz=z-iz;
-    const at=(a:number,b:number,c:number)=>density[a+nx*(b+ny*c)];
-    return THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(ix,iy,iz),at(ix+1,iy,iz),fx),THREE.MathUtils.lerp(at(ix,iy+1,iz),at(ix+1,iy+1,iz),fx),fy),
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(ix,iy,iz+1),at(ix+1,iy,iz+1),fx),THREE.MathUtils.lerp(at(ix,iy+1,iz+1),at(ix+1,iy+1,iz+1),fx),fy),fz);
-  };
+  // All sun rays use the same offsets from integer grid positions. Reuse
+  // those trilinear weights across the entire volume.
   const sun=new THREE.Vector3(-.34,.38,-.86).normalize();
+  const taps=[];
+  for(let s=.24;s<8;s+=.48){
+    const x=sun.x*s/size.x*(nx-1),y=sun.y*s/size.y*(ny-1),z=sun.z*s/size.z*(nz-1);
+    const dx=Math.floor(x),dy=Math.floor(y),dz=Math.floor(z);
+    taps.push({dx,dy,dz,offset:dx+nx*(dy+ny*dz),fx:x-dx,fy:y-dy,fz:z-dz});
+  }
+  const lerp=THREE.MathUtils.lerp;
+  const layer=(i:number,fx:number,fy:number)=>lerp(
+    lerp(density[i],density[i+1],fx),lerp(density[i+nx],density[i+nx+1],fx),fy);
   for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
     const i=x+nx*(y+ny*z),v=density[i];if(v===0)continue;
     let opticalDepth=0;
-    for(let s=.24;s<8;s+=.48)opticalDepth+=sample(x+sun.x*s/size.x*(nx-1),y+sun.y*s/size.y*(ny-1),z+sun.z*s/size.z*(nz-1))*.48;
+    for(const tap of taps){
+      // Once this ray exits the grid, all later samples are empty.
+      if(x+tap.dx<0||x+tap.dx>=nx-1||y+tap.dy<0||y+tap.dy>=ny-1||z+tap.dz<0||z+tap.dz>=nz-1)break;
+      const j=i+tap.offset;
+      opticalDepth+=lerp(layer(j,tap.fx,tap.fy),layer(j+nx*ny,tap.fx,tap.fy),tap.fz)*.48;
+    }
     data[i*4]=Math.round(v*255);
     data[i*4+1]=Math.round(Math.exp(-opticalDepth*.72)*255);
     data[i*4+2]=Math.round(Math.exp(-opticalDepth*.16)*255);
-    data[i*4+3]=255;
+  }
+  // Store a conservative Manhattan distance to density in the spare alpha
+  // channel, in quarter-voxel units. Crossing row/slice boundaries in these
+  // two sweeps only shortens the bound, so needs no special edge handling.
+  const row=4*nx,slice=row*ny;
+  for(let i=3;i<data.length;i+=4){
+    if(data[i-3])continue;
+    data[i]=Math.min(255,4+Math.min(i>=4?data[i-4]:255,
+      i>=row?data[i-row]:255,i>=slice?data[i-slice]:255));
+  }
+  for(let i=data.length-1;i>=0;i-=4){
+    if(!data[i])continue;
+    data[i]=Math.min(data[i],4+Math.min(i+4<data.length?data[i+4]:255,
+      i+row<data.length?data[i+row]:255,i+slice<data.length?data[i+slice]:255));
   }
   const texture=new THREE.Data3DTexture(data,nx,ny,nz);
   texture.format=THREE.RGBAFormat;texture.type=THREE.UnsignedByteType;
@@ -131,21 +160,30 @@ void main(){
   float end=min(min(far.x,far.y),far.z);
   if(end<=start)discard;
   float ds=(end-start)/80.0;
+  float stride=dot(abs(ray)*vec3(textureSize(uVolume,0))/uSize,vec3(ds));
+  float stepsPerVoxel=1.0/max(.0001,stride);
   float jitter=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
   vec4 sum=vec4(0.0);float first=end;bool hit=false;
   for(int i=0;i<80;i++){
     float t=start+(float(i)+jitter)*ds;
     vec3 point=vOrigin+ray*t;
     vec3 uv=(point-uMin)/uSize;
-    vec3 cloud=texture(uVolume,uv).rgb;
-    if(cloud.r<.006)continue;
+    vec4 cloud=texture(uVolume,uv);
+    if(cloud.r<.006){
+      // Reserve three cells for trilinear support and one for rounding.
+      // Skip whole steps so the jittered samples in cloud stay identical.
+      i+=int(max(0.0,cloud.a*63.75-4.0)*stepsPerVoxel);
+      continue;
+    }
     float alpha=1.0-exp(-cloud.r*ds*2.5);
     vec3 light=vec3(.30,.40,.56)*.65+vec3(1.0,.97,.91)*(cloud.g*.49+cloud.b*.27);
     // A low-density sunward fringe has a soft silver lining, without specular.
     light+=vec3(.09,.10,.12)*(1.0-cloud.r)*cloud.g;
     float weight=(1.0-sum.a)*alpha;
     sum.rgb+=weight*light;sum.a+=weight;
-    if(!hit&&sum.a>.08){first=t;hit=true;}
+    // Locate the opacity threshold inside the step. Using the first
+    // jittered sample directly makes a solid cutting the cloud look serrated.
+    if(!hit&&sum.a>.08){first=t+ds*(.5-(sum.a-.08)/weight);hit=true;}
     if(sum.a>.995)break;
   }
   if(sum.a<.015)discard;

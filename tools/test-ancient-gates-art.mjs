@@ -10,6 +10,16 @@ for (const level of courses) {
   assert.ok(shopifySet.banners.length && shopifySet.columns.length && shopifySet.beams.length);
   assert.ok(floors.every(c => c.paint), 'Every deck, bowl and loop must use the Shopify materials');
   assert.ok(scenery.some(c => c.dkind === 'ancienttikigate'));
+  // The cue on each dial should trace the uphill crossing. A right
+  // mark below the axle would point the rider under the exit deck.
+  const dials = new Map(components.filter(c => c.t === 'rail' && c.turning).map(c => [c.p[0], c]));
+  for (const [x, bar] of dials) {
+    const y = bar.p[1], radius = Math.hypot(bar.pts[0][0], bar.pts[0][3]);
+    const tips = shopifySet.beams.filter(([color, u, v]) => color === 'yellow' &&
+      Math.abs(Math.hypot(u - x, v - y) - radius - 1.45) < .02);
+    assert.ok(tips.some(([, u, v]) => u < x && v < y), bar.nm + ' low catch');
+    assert.ok(tips.some(([, u, v]) => u > x && v > y), bar.nm + ' high exit');
+  }
   for (const prop of scenery) {
     assert.ok(prop.solid === false && prop.scenerySolid === false, prop.nm + ' affected collision');
     assert.ok(prop.s.every(n => Number.isFinite(n) && n > 0));

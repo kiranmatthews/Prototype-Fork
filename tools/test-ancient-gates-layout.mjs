@@ -46,7 +46,12 @@ for (const level of courses) {
     assert.deepEqual(motion(base), motion(pipe), pipe.nm + ' plinth follows its pipe');
     const next = pipes[i + 1];
     if (trail || !next || next.wallDeck[0] || next.wallRise[0] < 2) continue;
-    assert.ok(close(b, next.p[0] - next.w - next.wallRise[0]), pipe.nm + ' shared lip X');
+    const start = next.p[0] - next.w - next.wallRise[0];
+    if (!close(b, start)) {
+      assert.ok(start > b && of('pit').some(c => c.p[0] > b && c.p[0] < start),
+        pipe.nm + ' leads to an explicit crossing');
+      continue;
+    }
     assert.ok(close(y + right, next.p[1] + next.wallRise[0]), pipe.nm + ' shared lip Y');
     assert.deepEqual(motion(pipe), motion(next), pipe.nm + ' shared lips must move together');
     ++spines;
@@ -57,20 +62,60 @@ for (const level of courses) {
     assert.ok(bridge && !groups.get(key.grp).editorOnly && bridge.p[0] > key.p[0]);
     assert.ok(of('pit').some(c => Math.abs(c.p[0] - bridge.p[0]) < 1));
   }
-  const boxes = stops.length + of('crate').length - keys.length;
+  const switches = of('crate').filter(c => c.kind === 'nitrobang');
+  assert.equal(switches.length, +of('crate').some(c => c.kind === 'nitro'));
+  for (const c of switches) {
+    assert.ok(c.p[2] === 0 && supports(c.p), 'the green switch must be in the playable lane');
+    assert.ok(gates[0].p[0] - c.p[0] >= 6 && gates[0].p[0] - c.p[0] <= 12, 'room to pay out before the gate');
+  }
+  const boxes = stops.length + of('crate').length - keys.length - switches.length;
   const metrics = { bowls: pipes.length, spines, stops: stops.length, keys: keys.length, bars: of('rail').length, boxes };
-  assert.deepEqual(metrics, level === main
-    ? { bowls: 55, spines: 23, stops: 15, keys: 2, bars: 8, boxes: 163 }
-    : { bowls: 8, spines: 4, stops: 0, keys: 1, bars: 1, boxes: 46 });
+  assert.ok(spines && keys.length && of('trampoline').length, level.name);
+  for (const c of of('trampoline')) {
+    assert.equal(c.tex, 'wood', c.nm + ' keeps its timber frame and knotted rope bed');
+    assert.ok(c.bounce > 0 && c.amp > 1 && c.s[2] > 1, c.nm + ' supports charged bounces');
+    assert.ok(of('pit').some(p => Math.abs(p.p[0] - c.p[0]) < p.s[0] / 2 && p.p[1] < c.p[1]), c.nm);
+  }
+  for (const net of of('rigging')) {
+    const charges = of('crate').filter(c => c.grp === net.grp);
+    assert.ok(!groups.get(net.grp).editorOnly && net.amp && net.speed);
+    assert.ok(charges.some(c => c.kind === 'tnt') && charges.some(c => c.kind === 'nitro'));
+    for (const charge of charges) {
+      assert.ok(Math.abs(charge.p[0] - net.p[0]) < net.w / 2 && charge.p[1] >= net.p[1] - net.len &&
+        charge.p[1] < net.p[1], 'charge outside ' + net.nm);
+    }
+  }
+  for (const swing of of('ropeswing')) assert.ok(swing.range && swing.cycle && swing.axis === 'x');
+  for (const rail of of('rail').filter(c => c.turning)) {
+    assert.deepEqual(rail.turning.axis, [0, 0, 1]);
+    assert.ok(!rail.amp && rail.turning.speed && rail.drive && rail.pts.length === 2, rail.nm);
+    assert.ok(rail.pts[0].every((n, i) => close(n, -rail.pts[1][i])), 'bar must turn about its middle');
+  }
   results.push({ level: level.name, metres: gates[0].p[0], ...metrics });
 }
 assert.equal(hoard.hudMode, 'bonus');
 assert.ok(!hoard.components.some(c => c.t === 'clock' || c.t === 'bonusplatform'));
 assert.equal(main.components.filter(c => c.t === 'bonusplatform').length, 1);
-assert.equal(main.components.filter(c => c.t === 'vertramp' && c.amp).length, 6);
-assert.equal(main.components.filter(c => c.t === 'phasepad').length, 3);
-assert.equal(main.components.filter(c => c.t === 'crumble').length, 5);
-assert.deepEqual(main.components.filter(c => c.loopSide).map(c => c.loopRadius), [4, 5.5, 7]);
+const many = t => main.components.filter(c => c.t === t);
+for (const type of ['rigging', 'ropeswing', 'enemy', 'trampoline'])
+  assert.ok(many(type).length > 1, type + ' must recur');
+assert.ok(many('rail').some(c => c.amp) && many('rail').some(c => c.turning));
+// The lifting ends pass below as well as above the sill. Their low
+// position must clear the fascia, including the painted end bands.
+for (const [bar, deck] of [
+  ['Second strand', 'Thread the eye'], ['Rattle', 'Bronze landing'], ['Escapement', 'Clock face'],
+]) {
+  const rail = many('rail').find(c => c.nm === bar), landing = many('platform').find(c => c.nm === deck);
+  const [dx, , , dy] = rail.pts.at(-1);
+  const x = rail.p[0] + dx, y = rail.p[1] + dy, top = landing.p[1] + landing.s[1] / 2;
+  const flight = landing.p[0] - landing.s[0] / 2 - x;
+  assert.ok(rail.axis === 'y' && flight > 1 && flight < 2, bar + ' exits clear of its receiver');
+  assert.ok(y - rail.amp < top && y + rail.amp > top, bar + ' changes the landing');
+  assert.ok(many('pit').some(c => c.nm === bar + ' · abyss' && c.p[0] + c.s[0] / 2 > x + 12 &&
+    c.p[1] < y - rail.amp), bar + ' catches a fall at speed');
+}
+assert.ok(many('vertramp').some(c => c.amp));
+assert.ok(many('phasepad').length && many('crumble').length && main.components.some(c => c.loopSide));
 const cameras = main.components.filter(c => c.t === 'camnode');
 assert.equal(cameras.length, 1);
 const [view] = cameras;

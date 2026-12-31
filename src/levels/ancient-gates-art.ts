@@ -53,6 +53,7 @@ export function dressAncientGates(components: CustomComponent[], sections: Secti
     scenery.push({ t: 'torch', p: [r(x), r(y), z], rise: 2.2, w: .82, grp: 90, nm: 'Votive flame' });
   };
 
+  const axles = new Set<number>();
   // Overlook and bowl supports are spaced to leave windows onto the valley.
   for (const c of components) {
     const [x, y] = c.p, palette = stone[courtAt(x).court];
@@ -101,11 +102,63 @@ export function dressAncientGates(components: CustomComponent[], sections: Secti
         for (let i = 0; i < 3; ++i) column(palette.key, at, top - i - .45, -4.5, .42, .45);
       }
     }
-    if (c.t === 'rail' && c.pts && !c.amp) {
+    if (c.t === 'rail' && c.pts && c.turning && !axles.has(x)) {
+      // Open dials leave the counter-moving spokes and the valley in
+      // view. Two long gold marks show the catch and delivery heights.
+      axles.add(x);
+      const radius = Math.hypot(c.pts[0][0], c.pts[0][3] ?? 0);
+      column('dark', x, bed, -5, .7, y - bed, .48);
+      beam(palette.shade, x, y, -4, 3.5, 3.5, 2, 45);
+      beam('gold', x, y, -2.8, 2.6, 2.6, .65, 45);
+      beam('plum', x, y, -1.36, 1.6, 1.6, 2.3);
+      beam('yellow', x, y, -.37, 1.12, 1.12, .58, 45);
+      for (let j = 0; j < 24; ++j) {
+        const a = j * Math.PI / 12, mark = j === 13 || j === 1;
+        const length = mark ? 1.8 : j % 3 ? .38 : .82;
+        const d = radius + .55 + length / 2;
+        beam(mark ? 'yellow' : j % 3 ? 'cream' : palette.shade,
+          x + d * Math.cos(a), y + d * Math.sin(a), -4, length, mark ? .66 : .32, .45, j * 15);
+      }
+    } else if (c.t === 'rail' && c.pts && c.amp) {
+      // Travel limits and the high receiving mark stay still. The
+      // banded tips move between them with the rail's real sine.
+      for (const [dx, , , dy = 0] of [c.pts[0], c.pts[c.pts.length - 1]]) {
+        const at = x + dx, mid = y + dy;
+        beam('dark', at, mid, -2, .27, 2 * c.amp + 1.6, .54);
+        for (const sign of [-1, 1]) {
+          beam('gold', at, mid + sign * c.amp, -2, 1.25, .44, .8);
+          const target = dx === 0 ? sign < 0 : sign > 0;
+          beam(target ? 'mint' : 'coral', at, mid + sign * c.amp, -1.53, .94, .27, .16);
+        }
+      }
+    } else if (c.t === 'rail' && c.pts && !c.turning) {
       for (const [dx, , , dy = 0] of c.pts.slice(1, -1)) {
         const at = x + dx, ht = y + dy;
         column('dark', at, bed, -3.6, .26, ht - bed - .26);
         beam('yellow', at, ht - .22, -1.7, .28, .28, 4);
+      }
+    }
+    if (c.t === 'ropeswing' || c.t === 'rigging') {
+      // Suspended yard and end stops. The negative-Z posts leave both
+      // the catch and the dismount unobstructed in profile.
+      const reach = c.t === 'rigging' ? (c.w ?? 6.4) / 2 : (c.range ?? 0) + .6;
+      beam('post', x, y + .25, -1.3, reach * 2 + 1.65, .65, 3.2);
+      beam(palette.key, x, y + .43, .39, reach * 2 + 1.84, .22, .24);
+      for (const side of [-1, 1]) {
+        const tip = x + side * (reach + .4);
+        column(palette.shade, tip, bed, -5, .58, y - bed + .4, .4);
+        beam('post', tip, y + .02, -2.64, .74, .57, 5.7);
+        beam('gold', tip, y + .27, -.14, .44, .96, 1.6);
+        beam(palette.shade, tip, y + .22, .73, .4, .4, .3, 45);
+        beam(palette.key, tip, y + .15, -4.9, 1.4, 1.4, .8, 45);
+      }
+    }
+    if (c.t === 'trampoline' && c.s) {
+      for (const side of [-1, 1]) {
+        const tip = x + side * (c.s[0] / 2 - .45);
+        column('post', tip, bed, -1.94, .55, y - bed - .4);
+        beam(palette.shade, tip, y - 1, 0, 1, 1.3, 5.1);
+        beam('yellow', tip, y - .7, 0, 1.13, .3, 5.3);
       }
     }
     if (c.loopSide && c.loopRadius) {

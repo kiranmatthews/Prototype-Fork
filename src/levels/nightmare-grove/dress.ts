@@ -1,8 +1,7 @@
 import type { CustomComponent } from '../../level';
-import type { MinefieldData } from '../../minefields';
 import { GROVE_PAINTED } from '../../nightmareGrove/ground';
 import { bendAt, DESCENT, FIELDS, FOOT, SUMMIT, turnAt } from './fields';
-import { after, campAt, edgeAt, floorAt, halfAt, landAt, lieOf, LOST, noise, FLOOD, PLACE, placeAt } from './land';
+import { after, campAt, edgeAt, floorAt, halfAt, landAt, LOST, noise, FLOOD, PLACE, placeAt, skipCrossing } from './land';
 
 // WHAT STANDS ALONG THE ROAD. It once went to a town. The jungle closes over it from the first metre to the bridge; what sticks out
 // of the jungle belongs to the road: its last houses, its poles and wires, the stones that count down to something, what stopped on it
@@ -20,11 +19,11 @@ export interface Dressing {
   stop(x: number, s: number, w: number, d: number, h?: number, yaw?: number, grp?: number): unknown;
   fire(kind: 'torch' | 'short' | 'drum' | 'camp', x: number, s: number, w?: number): void;
   roll(a?: number, b?: number): number;
-  components: CustomComponent[]; extra: MinefieldData[]; groups: { wood: number; camp: number; end: number };
+  components: CustomComponent[]; groups: { wood: number; camp: number; end: number };
 }
 const r2 = (v: number): number => Math.round(v * 100) / 100, r3 = (v: number): number => Math.round(v * 1000) / 1000;
 
-export function dress({ add, set, stop, fire, roll, components, extra, groups: G }: Dressing): void {
+export function dress({ add, set, stop, fire, roll, components, groups: G }: Dressing): void {
   const any = (): number => Math.round(roll(0, 360)), pick = (n: number): number => Math.floor(roll(0, n)) % n, camp = { grp: G.camp };
   /** Turned from beside the road toward him: its front looks across the lane and back up it. */
   const toHim = (side: number, more = 0): number => side < 0 ? 58 + more : -58 - more, toLane = (side: number): number => side < 0 ? 90 : -90;
@@ -103,7 +102,7 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   for (const [x, v] of [[-7.6, 13], [7.7, 30], [-7.6, 45]]) set('grovelantern', x, wet.from + v, { vr: 2, y: wet.floor - .1, yaw: x < 0 ? 0 : 180, ...camp });
   /** Rushes in stands and lilies in the gaps between them, as they like it: nothing here was ever planted in rows. `low`: the bed of the water; no stand hides a clue. */
   const marsh = (x: number, s: number, low: number, more: Extra = {}): void => { const thick = noise(x * .21 + 40, s * .17) + .5 * noise(x * .6, s * .5); if (!room(x, s, .8)) return; if (thick > -.06 && free(x, s, .7, 1.7)) set('groverush', x, s, { vr: thick > .3 ? 1 : pick(2) * 2, w: r2(roll(.85, 1.2)), y: r2(low), yaw: any(), ...more }); else if (roll() < .42) set('grovelily', x, s, { vr: roll() < .72 ? 0 : 1, w: r2(roll(.8, 1.3)), y: r2(low + .035), yaw: any(), ...more }); };
-  for (let s = wet.hall - 4; s < wet.top + 4; s += 1.5) for (const side of [-1, 1]) for (let row = 0; row < 5; row++) marsh(side * (halfAt(s) + 2.7 + row * 1.6 + roll(-.7, .7)), s + roll(-.6, .6), floorAt(Math.min(wet.to, Math.max(wet.hall, s))) - .12);
+  for (let s = wet.hall - 4; s < wet.top + 4; s += 1.9) for (const side of [-1, 1]) for (let row = 0; row < 3; row++) marsh(side * (halfAt(s) + 2.7 + row * 2.5 + roll(-.7, .7)), s + roll(-.6, .6), floorAt(Math.min(wet.to, Math.max(wet.hall, s))) - .12);
   // Three shacks along the dyke. In the first there is a light on behind the boards.
   for (const [x, s, yaw, vr] of [[-20, dyke.from + 14, 62, 2], [20.5, dyke.from + 36, -66, 0], [-21, dyke.from + 53, 70, 0]]) put('grovehut', x, s, 6.4, { vr, y: r2(dyke.floor - 1.5), yaw, ...camp });
   put('groveboat', 9.4, dyke.from + 20, 2.6, { y: r2(dyke.floor - 1.66), yaw: 96, amp: -4, ...camp });
@@ -126,27 +125,26 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   for (let s = DESCENT + 5, i = 0; s < FOOT - 2; s += 11, i++) for (const side of [-1, 1]) put('grovelimed', side * (halfAt(s) + 1.9), s + (side > 0 ? 4 : 0), 1, { vr: (i + (side > 0 ? 1 : 0)) % 2, y: r2(landAt(side * (halfAt(s) + 1.9), s + (side > 0 ? 4 : 0)) - .3), yaw: any(), ...end });
   for (let s = DESCENT + 15, i = 0; s < FOOT; s += 13.4, i++) fire('drum', i % 2 ? 6.35 : -6.35, s); for (let s = DESCENT + 1; s < DESCENT + 24; s += 4) for (const side of [-1, 1]) set('groverail', side * (halfAt(s) + .45), s, { y: r2(floorAt(s) - .05), yaw: 90, ...end });
   // The same swamp below the embankment, and here and there a lamp on a cane, far out, where nobody can have any business.
-  for (let s = DESCENT + 24; s < FOOT - 8; s += 1.8) for (const side of [-1, 1]) for (let row = 0; row < 4; row++) { const x = side * (edgeAt(side, s) + 2.6 + (floorAt(s) - FLOOD) / .62 + row * 1.9 + roll(-.8, .8)); if (Math.abs(x) < 27) marsh(x, s + roll(-.6, .6), FLOOD - .08, end); }
+  for (let s = DESCENT + 24; s < FOOT - 8; s += 2.2) for (const side of [-1, 1]) for (let row = 0; row < 2; row++) { const x = side * (edgeAt(side, s) + 2.6 + (floorAt(s) - FLOOD) / .62 + row * 3.4 + roll(-.8, .8)); if (Math.abs(x) < 27) marsh(x, s + roll(-.6, .6), FLOOD - .08, end); }
   for (const [x, s] of [[-21, DESCENT + 36], [20.5, DESCENT + 48], [-19.5, DESCENT + 66], [20, DESCENT + 80], [-19, DESCENT + 92]]) { set('grovelantern', x, s, { vr: 2, y: FLOOD - .1, yaw: any(), ...end }); set('groveshine', x * .82, s + 3, { y: FLOOD + 3.4, w: 2.6, rise: 13, color: '#c9b48c', ...end }); }
 
-  // ------------------------------------------------------------------------------------------------ and it is full of it
-  // Half-buried bundles all along both banks, out of his reach, from the first field to the foot of the hill, each near enough to
-  // a lamp to be seen.
+  // Small ferns and mossy stones catch the lantern light along the banks.
   const lamps = components.filter(c => c.t === 'torch' || c.dkind === 'grovelantern' || c.dkind === 'grovestreetlamp' && !c.vr).map(aside);
-  const charges: NonNullable<MinefieldData['charges']> = [], bury = (side: number, s: number, out: number, show: number, nitro = false): void => {
+  const fringe = (side: number, s: number, out: number, scale: number, rock = false): void => {
     let best: [number, number] | null = null, most = 9e9;
     for (const more of [0, .6, 1.2]) for (const by of [0, .8, -.8, 1.6, -1.6, 2.6, -2.6]) { const x = side * (edgeAt(side, s + by) + out + more); if (!room(x, s + by, .9) || !free(x, s + by, .8, 1.1)) continue; // (none at the corner of a clue: what shines there would be read with it)
       const far = Math.min(...lamps.map(([lx, ls]) => Math.hypot(lx - x, ls - s - by))) + Math.abs(by) * .3; if (far > 1.5 && far < most) { most = far; best = [x, s + by]; } }
     if (!best || most > 9.5) return;
     const [x, at] = best; hold(x, at, .9);
-    charges.push({ p: [r2(x), r2(landAt(x, at) + .07), r2(-at)], show: r2(show), tilt: lieOf(x, at), ...(nitro ? { kind: 'nitro' as const } : {}) });
+    set(rock ? 'groverock' : 'grovefern', x, at, {
+      vr: Math.floor(at) % (rock ? 3 : 4), yaw: Math.round(360 * scale), w: r2(scale), y: r2(landAt(x, at) - .12),
+    });
   };
-  // (none so near to the lane that what goes up there could set it off, or it him; and none before the hall)
-  for (let s = 68, i = 0; s < SUMMIT - 6; s += roll(5, 8.4), i++) { const place = placeAt(s); if (place !== 'hall' && place !== 'street' && place !== 'ramp') bury(i % 2 ? 1 : -1, s, roll(2.4, 3.2), roll(.38, .64), i % 5 === 3); }
-  bury(1, PLACE.yard[0] + 1.5, 2.6, .55); bury(-1, PLACE.yard[0] + 2, 2.6, .5); // (and as soon as he has left the hall, on both hands)
-  // Close beside the way down, all along it: these do not go off. (They lie half way between those further out that do.)
-  for (let s = DESCENT + 20.6, i = 0; s < FOOT - 2; s += 8.6, i++) { const x = (i % 2 ? 1 : -1) * (halfAt(s) + 1.7); charges.push({ p: [r2(x), r2(landAt(x, s) + .07), r2(-s)], show: r2(.56 + .1 * (i % 3)), tilt: lieOf(x, s), ...(i % 5 === 3 ? { kind: 'nitro' as const } : {}) }); }
-  extra.push({ id: 25, p: [0, 0, r2(-(70 + FOOT) / 2)], s: [36, 500], charges, fuse: 1, ripple: .25, blast: 1.6, shove: 0 });
+  for (let s = 68, i = 0; s < SUMMIT - 6; s = skipCrossing(s + roll(5, 8.4)), i++) {
+    const place = placeAt(s);
+    if (place !== 'hall' && place !== 'street' && place !== 'ramp') fringe(i % 2 ? 1 : -1, s, roll(2.4, 3.2), roll(.66, .96), i % 5 === 3);
+  }
+  fringe(1, PLACE.yard[0] + 1.5, 2.6, .85); fringe(-1, PLACE.yard[0] + 2, 2.6, .8);
 
   // ------------------------------------------------------------------------------------------------ what grows
   const plant = (dkind: string, of: number, side: number, s: number, out: number, r: number, high: number, more: Extra = {}, sunk = .15): void => {
@@ -157,7 +155,7 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
   const open = (side: number, s: number): boolean => side < 0 && s > after(4, 3) && s < after(4, 28);
   for (const side of [-1, 1]) {
     // The roof of leaves, over the lane and to both sides of it, as far as the bridge; thinner over the street.
-    for (let s = -26; s < SUMMIT - 8; s += 7) {
+    for (let s = -26; s < SUMMIT - 8; s = skipCrossing(s + 7)) {
       // (over the street there are only wires, and above them it is as black as under the leaves; and where the load lies there is a sheet
       // over it instead)
       const place = placeAt(s), up = floorAt(Math.min(SUMMIT - 10, Math.max(0, s))) + (place === 'dyke' || place === 'flood' ? 10.1 : 9.3);
@@ -167,14 +165,14 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
       const at = s + roll(-2, 2), high = side < 0 && clues.some(([, cs]) => at > cs - 22 && at < cs + 6); set('groveroof', side * roll(9.4, 11.4), at, { vr: pick(4), y: r2(up + (high ? 1.9 : roll(-1.1, .6))), yaw: any() });
     }
     // Limbs that hang into the upper corners of the picture.
-    for (let s = -8; s < PLACE.dyke[1]; s += roll(8, 12)) { const x = side * roll(8.4, 9.4); if (free(x, s, 4) && !open(side, s)) set('grovecorner', x, s, { vr: pick(2), y: r2(floorAt(s) + roll(6.6, 7.8)), yaw: side < 0 ? Math.round(roll(-20, 20)) : Math.round(180 + roll(-20, 20)) }); }
-    for (let s = -20; s < PLACE.yard[1]; s += roll(6, 11)) { const x = side * roll(7.6, 11); if (placeAt(s) !== 'plantation' && free(x, s, 3) && !open(side, s)) set('groveliana', x, s, { vr: pick(3), y: r2(floorAt(s) + roll(8.6, 9.6)), yaw: toHim(side, Math.round(roll(-30, 30))) }); }
-    for (let s = -28; s < FOOT; s += roll(6, 9)) {
+    for (let s = -8; s < PLACE.dyke[1]; s = skipCrossing(s + roll(8, 12))) { const x = side * roll(8.4, 9.4); if (free(x, s, 4) && !open(side, s)) set('grovecorner', x, s, { vr: pick(2), y: r2(floorAt(s) + roll(6.6, 7.8)), yaw: side < 0 ? Math.round(roll(-20, 20)) : Math.round(180 + roll(-20, 20)) }); }
+    for (let s = -20; s < PLACE.yard[1]; s = skipCrossing(s + roll(6, 11))) { const x = side * roll(7.6, 11); if (placeAt(s) !== 'plantation' && free(x, s, 3) && !open(side, s)) set('groveliana', x, s, { vr: pick(3), y: r2(floorAt(s) + roll(8.6, 9.6)), yaw: toHim(side, Math.round(roll(-30, 30))) }); }
+    for (let s = -28; s < FOOT; s = skipCrossing(s + roll(6, 9))) {
       const place = placeAt(s), deep = place === 'plantation' || place === 'street' || place === 'ramp' || place === 'bridge' || place === 'bank' ? 0 : place === 'flood' || place === 'dyke' ? roll(12.5, 15) : place === 'hall' && side < 0 ? 19 : roll(7.4, 10);
       if (deep) { const x = side * (edgeAt(side, s) + deep); if (room(x, s, 2.5)) set('grovewall', x, s, { vr: pick(3), w: r2(roll(.9, 1.15)), y: r2(landAt(x, s) - .4), yaw: toHim(side, Math.round(roll(-22, 14))) }); }
     }
     // Giants, banyans and bamboo along the top of the banks.
-    for (let s = 44, i = 0; s < PLACE.dyke[0] + 4; s += roll(5.5, 8.5), i++) {
+    for (let s = 44, i = 0; s < PLACE.dyke[0] + 4; s = skipCrossing(s + roll(5.5, 8.5)), i++) {
       const place = placeAt(s); if (place === 'plantation' || place === 'hall' && side < 0) continue;
       if (place === 'flood') { plant('grovebamboo', 4, side, s, roll(4, 6.5), 1.6, 9, { yaw: side < 0 ? Math.round(roll(-25, 25)) : Math.round(180 + roll(-25, 25)), y: r2(floorAt(s) - .3) }); continue; }
       if (i % 5 === 2) plant('grovebanyan', 3, side, s, roll(7, 9), 3, 12, { w: r2(roll(.78, .95)) });
@@ -182,36 +180,38 @@ export function dress({ add, set, stop, fire, roll, components, extra, groups: G
       else plant('grovebamboo', 4, side, s, roll(2.6, 4.6), 1.6, 9, { yaw: side < 0 ? Math.round(roll(-30, 30)) : Math.round(180 + roll(-30, 30)) });
     }
     // The plantation: pale stems in rows, as exact as only people plant. Nobody has tapped them since.
-    for (let s = PLACE.plantation[0] - 4; s < PLACE.plantation[1] + 2; s += 5) for (const [k, x] of [7.6, 13.4, 19.2, 25].entries()) { const at = side * Math.max(x, edgeAt(side, s) + 1.4 + k * 5.8); if (free(at, s, .3, 5) && room(at, s, .9)) set('groverubber', at, s, { vr: (k + Math.round(s)) % 2, w: r2(roll(.94, 1.06)), yaw: Math.round(roll(-18, 18)), y: r2(landAt(at, s) - .2) }); }
+    for (let s = PLACE.plantation[0] - 4; s < PLACE.plantation[1] + 2; s = skipCrossing(s + 5)) for (const [k, x] of [7.6, 13.4, 19.2, 25].entries()) { const at = side * Math.max(x, edgeAt(side, s) + 1.4 + k * 5.8); if (free(at, s, .3, 5) && room(at, s, .9)) set('groverubber', at, s, { vr: (k + Math.round(s)) % 2, w: r2(roll(.94, 1.06)), yaw: Math.round(roll(-18, 18)), y: r2(landAt(at, s) - .2) }); }
     // Banana, nipa, elephant ears: the big leaves nearest to him, that the torches light.
-    for (let s = -18; s < PLACE.dyke[1]; s += roll(2.6, 4.6)) {
+    for (let s = -18; s < PLACE.dyke[1]; s = skipCrossing(s + roll(2.6, 4.6))) {
       const place = placeAt(s);
       if (place === 'plantation') { if (roll() < .3) plant('grovebanana', 4, side, s, roll(3, 8), 1.2, 4); continue; }
       if (place === 'flood') { if (roll() < .5) plant('grovenipa', 3, side, s, roll(7.4, 11), 1.6, 5, { y: r2(floorAt(s) - .4) }); continue; }
       if (place === 'dyke') { plant('grovenipa', 3, side, s, roll(2.6, 6), 1.1, 5, { y: r2(floorAt(s) - 2), w: r2(roll(1, 1.3)) }); continue; }
       plant('grovebanana', 4, side, s, roll(1.7, 4.4), 1.1, 4.2); if (roll() < .5) plant('grovebanana', 4, side, s + 1.4, roll(4.6, 7.4), 1.4, 4.2);
     }
-    for (let s = -20; s < PLACE.dyke[1]; s += roll(1.5, 2.9)) { const place = placeAt(s); if (place === 'flood' || place === 'dyke' && roll() < .6) continue; plant('grovetaro', 4, side, s, place === 'houses' ? roll(.6, 6) : roll(.7, 3.2), .5, 1.6); if (roll() < .6) plant('grovefern', 4, side, s + .7, roll(.5, 3.6), .4, 1); }
-    for (let s = -20; s < FOOT; s += roll(1.1, 2.3)) { const place = placeAt(s); if (place === 'street' || place === 'ramp' || place === 'bridge') continue; const kind = roll(); if (kind < .5) plant('grovereed', 4, side, s, place === 'bank' ? roll(3, 12) : place === 'flood' ? roll(.5, 1.7) : roll(1, 8), .3, 2.2); else if (kind < .8) plant('groveshoot', 4, side, s, roll(.15, 1.6), .2, .4); else plant('grovelitter', 4, side, s, roll(.2, 3), .3, .1); }
+    for (let s = -20; s < PLACE.dyke[1]; s = skipCrossing(s + roll(2.6, 4.6))) { const place = placeAt(s); if (place === 'flood' || place === 'dyke' && roll() < .6) continue; plant('grovetaro', 4, side, s, place === 'houses' ? roll(.6, 6) : roll(.7, 3.2), .5, 1.6); if (roll() < .6) plant('grovefern', 4, side, s + .7, roll(.5, 3.6), .4, 1); }
+    for (let s = -20; s < FOOT; s = skipCrossing(s + roll(2.4, 4.6))) { const place = placeAt(s); if (place === 'street' || place === 'ramp' || place === 'bridge') continue; const kind = roll(); if (kind < .5) plant('grovereed', 4, side, s, place === 'bank' ? roll(3, 12) : place === 'flood' ? roll(.5, 1.7) : roll(1, 8), .3, 2.2); else if (kind < .8) plant('groveshoot', 4, side, s, roll(.15, 1.6), .2, .4); else plant('grovelitter', 4, side, s, roll(.2, 3), .3, .1); }
     // The face of the bank: roots, stones, creepers down it and out over the road.
-    for (let s = 46; s < PLACE.yard[1]; s += roll(3, 5.6)) { if (placeAt(s) === 'plantation') continue; const kind = roll(); if (kind < .3) { const x = side * (edgeAt(side, s) + 1.1); if (room(x, s, .8) && landAt(x, s) - floorAt(s) > .7) set('grovesnarl', x, s, { vr: pick(4), y: r2(landAt(x, s) - .55), yaw: toLane(side) + Math.round(roll(-12, 12)) }); } else if (kind < .7) plant('groverock', 3, side, s, roll(.9, 3), .9, 1.2, { w: r2(roll(.5, 1)) }, .42); else plant('grovecreeper', 3, side, s, roll(.2, 1.4), .6, .3); }
-    for (let s = -16; s < SUMMIT; s += roll(2.2, 4.4)) { if (campAt(s) < .95 || placeAt(s) === 'street') continue; const half = halfAt(s), x = side * roll(Math.min(4.6, half - .8), half - .1), kind = roll(); if (!room(x, s, .6)) continue; if (kind < .4) set('groveshoot', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) - .02) }); else if (kind < .7) set('grovelitter', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) + .01) }); else set('grovecreeper', x, s, { vr: pick(3), yaw: any(), w: .8, y: r2(floorAt(s) - .02) }); }
+    for (let s = 46; s < PLACE.yard[1]; s = skipCrossing(s + roll(3, 5.6))) { if (placeAt(s) === 'plantation') continue; const kind = roll(); if (kind < .3) { const x = side * (edgeAt(side, s) + 1.1); if (room(x, s, .8) && landAt(x, s) - floorAt(s) > .7) set('grovesnarl', x, s, { vr: pick(4), y: r2(landAt(x, s) - .55), yaw: toLane(side) + Math.round(roll(-12, 12)) }); } else if (kind < .7) plant('groverock', 3, side, s, roll(.9, 3), .9, 1.2, { w: r2(roll(.5, 1)) }, .42); else plant('grovecreeper', 3, side, s, roll(.2, 1.4), .6, .3); }
+    for (let s = -16; s < SUMMIT; s = skipCrossing(s + roll(2.2, 4.4))) { if (campAt(s) < .95 || placeAt(s) === 'street') continue; const half = halfAt(s), x = side * roll(Math.min(4.6, half - .8), half - .1), kind = roll(); if (!room(x, s, .6)) continue; if (kind < .4) set('groveshoot', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) - .02) }); else if (kind < .7) set('grovelitter', x, s, { vr: pick(4), yaw: any(), y: r2(floorAt(s) + .01) }); else set('grovecreeper', x, s, { vr: pick(3), yaw: any(), w: .8, y: r2(floorAt(s) - .02) }); }
     // Palms, straight and thin, against the last of the light over the water.
-    for (const [a, b] of [PLACE.flood, PLACE.dyke]) for (let s = a + 4; s < b - 2; s += roll(8, 14)) { plant(roll() < .55 ? 'groveareca' : 'grovecoconut', 2, side, s, roll(9, 15), 1, 11, { y: r2(floorAt(s) - (a === PLACE.dyke[0] ? 1.9 : .3)) }); }
+    for (const [a, b] of [PLACE.flood, PLACE.dyke]) for (let s = a + 4; s < b - 2; s = skipCrossing(s + roll(8, 14))) { plant(roll() < .55 ? 'groveareca' : 'grovecoconut', 2, side, s, roll(9, 15), 1, 11, { y: r2(floorAt(s) - (a === PLACE.dyke[0] ? 1.9 : .3)) }); }
   }
   // The lost load lies under a sheet that somebody had put up over it, on ropes between the trees.
   for (const [x, s, w] of [[LOST.x + 1.5, LOST.s + 11.5, .9], [LOST.x + 6.4, LOST.s + 5, 1], [LOST.x + 6.6, LOST.s - 5, .95]]) set('grovewall', x, s, { vr: pick(3), w, yaw: -30 + Math.round(roll(-14, 14)) }); set('grovebough', LOST.x + 3.4, LOST.s - 3.6, { vr: 0, yaw: 50 }); set('grovebough', LOST.x - 3.8, LOST.s + 5.6, { vr: 1, yaw: 160 });
-  // What is as wide as a banyan or a thicket reaches far: beside the way from the lens to a clue it stands further back, or one leaf
-  // of it hangs before a corner of the paper.
+  // Keep broad leaves behind the line from the lens to the paper.
   for (const c of components) {
-    const [at, s] = aside(c); if (c.dkind !== 'grovebanyan' && c.dkind !== 'grovewall' || !clues.some(([cx, cs]) => at < cx && at > cx - 9 && s > cs - 12 && s < cs + 2)) continue;
+    if (c.dkind !== 'grovebanyan' && c.dkind !== 'grovewall' && c.dkind !== 'grovebanana') continue;
+    const [at, s] = aside(c);
+    if (!clues.some(([cx, cs]) => at < cx && at > cx - 9 && s > cs - 12 && s < cs + 2)) continue;
     const x = at - 2.8; c.p = [r2(x + bendAt(s)), r2(landAt(x, s) - (c.dkind === 'grovewall' ? .4 : .15)), c.p[2]];
   }
   // And where the road bends, what grows beside it, on either hand, stands in the straight line from the lens to a clue further on: that goes
   // back as well, until the line is clear. (How far each reaches with all its leaves: bamboo leans out over the road.)
-  const reach: Readonly<Record<string, number>> = { grovewall: 7, grovebamboo: 6, groverubber: 3, grovetall: 3, groveareca: 3, grovecoconut: 3 }, inBend = clues.filter(([, cs]) => Math.abs(turnAt(cs - 12)) > 4 || Math.abs(turnAt(cs - 6)) > 4);
+  const reach: Readonly<Record<string, number>> = { grovewall: 7, grovebanana: 4, grovebamboo: 6, groverubber: 3, grovetall: 3, groveareca: 3, grovecoconut: 3 }, inBend = clues.filter(([, cs]) => Math.abs(turnAt(cs - 12)) > 4 || Math.abs(turnAt(cs - 6)) > 4);
   for (const c of components) {
-    const wide = reach[c.dkind ?? '']; if (!wide) continue;
+    const span = reach[c.dkind ?? '']; if (!span) continue;
+    const wide = span * Math.max(1, c.w ?? 1);
     const s = -c.p[2], out = Math.sign(c.p[0] - bendAt(s)) || 1, sinks = c.p[1] - landAt(c.p[0] - bendAt(s), s), inTheWay = (x: number): boolean => inBend.some(([cx, cs]) => s < cs - 9 && [18, 14, 10].some(d => {
       const from = cs - d - 9, k = (s - from) / (cs - from), eye = bendAt(cs - d) - 3.4; return k > .06 && k < 1 && Math.abs(x + bendAt(s) - (eye + (cx + bendAt(cs) - eye) * k)) < wide; }));
     let x = c.p[0] - bendAt(s); if (!inTheWay(x)) continue; for (let i = 0; i < 8 && inTheWay(x); i++) x += out * 1.2;

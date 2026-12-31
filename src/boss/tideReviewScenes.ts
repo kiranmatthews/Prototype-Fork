@@ -173,7 +173,7 @@ export class ReviewFight {
     const nut = (id: number): NutState => ({ id, state: 'off', t: 0, at: new THREE.Vector3(), to: target.clone(), spin: 0 });
     this.scene = { time: 0, round, king: this.king, groms: this.groms, stools: this.stools, nuts: [nut(0), nut(1), nut(2)], waves: [], marks: [], events: [],
       water: { level: water, before: water, race: round >= 3 && !dry ? 1.6 : 0, deep: round === 1 || dry ? 0 : 1, fins: round === 1 ? 0 : 1, front: null },
-      plumb: { on: false, at: rider.clone(), y: 0, over: false }, rider: { at: rider, v: new THREE.Vector3(), alive: act !== 'laugh' && act !== 'cheer', supported: true }, band: { state: 'off', at: new THREE.Vector3(), lean: 0, turn: 0 } };
+      rider: { at: rider, v: new THREE.Vector3(), alive: act !== 'laugh' && act !== 'cheer', supported: true, thrown: 0 }, band: { state: 'off', at: new THREE.Vector3(), lean: 0, turn: 0 } };
     if (beasts) { const { go = 0, up = 0 } = GROM_SHEETS[act as 'idle']; this.size = 2.1 + Math.min(3, go * .3 + up * .45); this.focus.set(0, LOG.out + .75 + up * .4, .3); }
     else if (this.goes) { this.size = 6.8 + from.distanceTo(target) * .55; this.focus.copy(from).lerp(target, .5).y += 2.6; }
     else if (things) {

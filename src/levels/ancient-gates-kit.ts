@@ -24,6 +24,7 @@ export interface Bowl {
 }
 type Point = [number, number, number];
 type Lift = { amp: number; speed: number; phase: number };
+type Crossing = { intoPipe?: boolean; lift?: Lift; hurdle?: number; landingRise?: number };
 const DEPTH = 6;
 const VIEW = 80;
 const ART = 90;
@@ -156,32 +157,58 @@ export class GateRun {
 
   /** Bars catch the rider above the coping. The steep tip quickly turns
    * the last of the upward hang into speed along the rail. */
-  private bar(bowl: Bowl, name: string, span: number, fall: number, midFall: number, lift?: Lift): void {
+  private bar(bowl: Bowl, name: string, span: number, fall: number, midFall: number, { lift, hurdle }: Crossing) {
     const top = r(bowl.eastY + 3.1), start = r(bowl.east - .25);
     const path: [number, number][] = [[0, 0], [3, -2.6], [r(span * .6), -midFall], [span, -fall]];
     this.add({ t: 'rail', p: [start, top, 0], color: '#ffb42e', nm: name,
       ...(lift ? { axis: 'y', ...lift } : {}), pts: path.map(([x, y]) => [x, 0, 0, y]) });
-    if (lift) return;
+    // Crate soles, trolley wheels and fruit all use the same segments as
+    // the collision line. x is horizontal distance from the near tip.
+    const onBar = (x: number, height = 0): Point => {
+      const i = path.findIndex(([dx], k) => k > 0 && x <= dx);
+      const [a, from] = path[i - 1], [b, to] = path[i];
+      return [start + x, top + from + (to - from) * (x - a) / (b - a) + height, 0];
+    };
+    if (lift) return onBar;
     this.fruit(bowl.east, bowl.eastY + 1.1);
     for (let i = 1; i < path.length; ++i) {
-      const [a, from] = path[i - 1], [b, to] = path[i], n = Math.ceil((b - a) / 4);
-      for (let k = 1; k <= n; ++k) this.fruit(start + a + (b - a) * k / n, top + from + (to - from) * k / n + .85);
+      const [a] = path[i - 1], [b] = path[i], n = Math.ceil((b - a) / 4);
+      for (let k = 1; k <= n; ++k) {
+        const x = a + (b - a) * k / n;
+        if (hurdle && x > hurdle - 8 && x < hurdle + 11) continue;
+        this.fruit(start + x, onBar(x, .85)[1]);
+      }
     }
+    if (hurdle) {
+      // Release six metres short of the obstacle. The board rises a
+      // metre, crests over it and re-catches on the shallower grade.
+      const pop = hurdle - 6;
+      const y = onBar(pop)[1];
+      for (const [dx, dy] of [[0, .85], [3, 1.65], [6, 1.9], [9, 1.6], [12, .45], [15, -2.2]])
+        this.fruit(start + pop + dx, y + dy);
+    }
+    return onBar;
   }
 
   // Stay above the middle spine and let go three metres before the last
   // lip. Riders taking the lower line need a clear air over that lip.
-  shortcut(bowl: Bowl, name: string, span: number): void {
-    this.bar(bowl, name, span, 8, 3.2);
+  shortcut(bowl: Bowl, name: string, span: number, lift?: Lift): void {
+    this.bar(bowl, name, span, 8, 3.2, { lift });
   }
 
-  // A short bar delivers straight into a receiving pipe. A long one has
-  // a level run-out of its own where the player can let go of Grind.
-  crossing(bowl: Bowl, name: string, span: number, fall: number, intoPipe = false, lift?: Lift): void {
-    this.bar(bowl, name, span, fall, r(fall * .8), lift);
-    this.x = r(bowl.east - .25 + span - (intoPipe ? 1.5 : 4));
-    this.y = r(bowl.eastY + 3.1 - fall - (intoPipe ? .3 : 1.3) - (lift?.amp ?? 0));
-    this.pit(bowl.east + .8, this.x, this.y - 1, name + ' · abyss');
+  // Measure the landing from the last tip at rest. Fixed rails can
+  // overlap the deck, but the lift needs room to pass below its lip.
+  crossing(bowl: Bowl, name: string, span: number, fall: number, options: Crossing = {}) {
+    const { intoPipe, lift, landingRise = intoPipe ? -.3 : -1.3 } = options;
+    const onBar = this.bar(bowl, name, span, fall, r(fall * .8), options);
+    const [tip, endY] = onBar(span);
+    this.x = r(tip + (intoPipe ? -1.5 : lift ? 1.8 : -4));
+    this.y = r(endY + landingRise);
+    // A low exit at 20 m/s can still carry the rider under the deck.
+    // Catch that fall here, before the next checkpoint or pipe.
+    const low = Math.min(this.y - 1, endY - (lift?.amp ?? 0));
+    this.pit(bowl.east + .8, this.x + (lift && !intoPipe ? 15 : 0), low, name + ' · abyss');
+    return onBar;
   }
 
   /** The only depth changes are the automatic two lanes of the upright

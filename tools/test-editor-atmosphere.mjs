@@ -59,6 +59,20 @@ try{
   const renderLevel=(level,entry,painted=true,editor=false)=>render(level,entry,{painted,editor},THREE,atmosphere);
   const build=(data,id='atmosphere_copy')=>new api.Level(new THREE.Scene(),{id,name:data.name,data:clone(data)});
   {
+    const level=build({...dataFor('ordinary','clouds'),atmosphere:{backdrop:'sky',fogEnabled:true}});
+    try{
+      check('Cloud sea meets the fog below the horizon and leaves the cloud road sky alone',()=>{
+        const ranges=[];
+        render(level,{id:'cloud-copy'},{onHazeElevation:(end,start,strength)=>ranges.push({end,start,strength}),
+          transitionTo:{level,entry:{id:'skystream'}}},THREE,atmosphere);
+        const [sea,road]=ranges;
+        assert.ok(-1<sea.start&&sea.start<sea.end&&sea.end<0);
+        assert.equal(sea.strength,1);
+        assert.ok(road.end>0);assert.equal(road.start,undefined);assert.equal(road.strength,0);
+      });
+    }finally{level.dispose();}
+  }
+  {
     const data={...dataFor('ordinary','bryce-golden-hour'),atmosphere:{sunDirection:DESERT_SUN_DIRECTION}};
     const desert=build(data,'bryce-canyon'),plain=build(dataFor(),'ordinary');
     try {

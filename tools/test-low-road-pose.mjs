@@ -284,12 +284,59 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level, player: p, C
   assert.ok(p.state === 'dead' && !p.roadPose?.active, 'the slide is drawn on a dead man');
   place(170, 0, 22); ride(.3, {}); assert.ok(p.state === 'ride' && p.roadPose.slid === 0);
 
-  // NO ROAD, NO POSE.
+  // THE FREE BOARD borrows both poses above the speed threshold on plain ground.
   const flat = new Level(scene, { id: 'low-road-pose-flat', name: 'Flat', data: { v: 1, name: 'Flat', spawn: [0, .02, 0], killY: -20,
     components: [{ t: 'platform', p: [0, -.5, -60], s: [40, 1, 200] }, { t: 'gate', p: [0, 0, -150] }] } });
-  p.enterLevel?.('low-road-pose-flat'); p.respawn(flat, true, true, { position: V(0, .02, 0), heading: V(0, 0, -1) });
-  p.freeSkate = true; p.speed = 24;
-  for (let i = 0; i < 90; i++) { const input = makeInput(i < 45 ? { moveY: 1 } : { moveX: .5, grabHeld: true }); p.step(dt, input, flat); flat.update(dt); assert.ok(!p.downhill && !p.roadPose?.active); }
+  p.enterLevel?.('low-road-pose-flat');
+  flat.root.updateMatrixWorld(true); flat.prepareWorldSolids?.();
+  const straight = speed => {
+    p.respawn(flat, true, true, { position: V(0, .02, 0), heading: V(0, 0, -1) });
+    for (let i = 0; i < 6; i++) p.step(dt, makeInput(), flat);
+    p.freeSkate = true; p.speed = 12; p.camDir.set(0, 0, -1);
+    // Finish mounting before the run-in raises him above cruise.
+    skate(38, {});
+    p.speed = speed;
+  };
+  const skate = (n, keys, check) => {
+    for (let i = 0; i < n; i++) {
+      p.step(dt, makeInput(keys), flat); flat.update(dt);
+      assert.equal(p.downhill, null);
+      if (check && (i % 5 === 4 || i === 3 || i === 31 || i === 32)) clear(`${check} at frame ${i}`);
+    }
+  };
+  straight(12); skate(45, { moveY: 1 }); skate(26, { moveX: .5, grabHeld: true });
+  assert.ok(!p.roadPose?.active, 'a normal push or slow brake used the hill pose');
+  for (const push of [false, true]) for (const side of [-1, 1]) {
+    straight(25);
+    if (push) p.stance *= -1;
+    skate(45, { moveY: 1, jumpHeld: push }, 'free tuck');
+    note('free tuck', side, p.speed, p.roadPose.tucked);
+    assert.ok(p.roadPose.tucked > .85);
+    skate(36, { moveX: side, grabHeld: true, jumpHeld: push }, 'free slide');
+    note('free slide', side, p.speed, p.roadPose.slid, p.roadPose.glove.down, p.roadPose.glove.side);
+    assert.ok(p.roadPose.slid > .7 && p.roadPose.glove.down > .7 && p.roadPose.glove.side === side);
+    skate(56, { jumpHeld: push }, 'free slide recovery');
+    assert.ok(!p.roadPose.active && !p.roadPose.glove.down, 'free slide never let go');
+  }
+  // A crate spin can end in the middle of a brake. The stick stays forward
+  // as the slide runs out, just as it does before the Powderkeg works yard.
+  for (const brake of [false, true]) {
+    straight(30);
+    const along = { moveY: 1, jumpHeld: !brake };
+    skate(36, along);
+    skate(1, { ...along, spinPressed: true, spinHeld: true });
+    skate(6, along);
+    assert.ok(p.spinning && !p.roadPose.active && !p.roadPose.glove.down);
+    let returned = false, planted = false;
+    for (let i = 0; i < 115; i++) {
+      skate(1, { ...along, grabHeld: brake && i < 76 && p.speed > 6 });
+      if (!p.roadPose.active) continue;
+      returned ||= p.roadPose.tucked > .9;
+      planted ||= p.roadPose.glove.down > .8;
+      clear(`coming out of a spin into a ${brake ? 'slide' : 'tuck'}, frame ${i}`);
+    }
+    assert.ok(brake ? planted : returned, 'the spin never returned the rider to downhill control');
+  }
   flat.dispose();
   console.log('Low road poses pass:', JSON.stringify(slides));
 }, { animationScheme: 'D', levelEntry: { id: 'low-road-coast', name: data.name, data } });

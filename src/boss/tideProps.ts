@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TideNets } from './tideNets';
 import { TideArcs } from './tideMarks';
 import { LogBody, NutBody, NUT_RIG, STOOL_RIG, THRONE_RIG, poise } from './tidePropRigs';
 import type { RigSpec } from './tideProxy';
@@ -64,7 +65,11 @@ export class TideProps implements TidePart {
   private readonly spilt = Array.from({ length: NUTS }, () => ({ log: -1, t: 0, was: 0, burst: false }));
   private time = 0; private dt = 0;
 
-  constructor() {
+  private readonly nets: TideNets;
+
+  constructor(pads: readonly (THREE.Mesh | null)[] = []) {
+    this.nets = new TideNets(pads);
+    this.root.add(...this.nets.beds.map(b => b.net.group));
     this.root.name = 'King Tide props';
     this.logs = Array.from({ length: LOGS }, (_, i) => new LogBody(i, i < LOGS - 3 ? 'log' : 'throne')); this.nuts = Array.from({ length: NUTS }, (_, i) => new NutBody(i));
     const n = 56, at: number[] = [], part: number[] = [], index: number[] = []; for (const p of [0, 1]) for (let i = 0; i <= n; i++) for (const k of [0, 1]) { at.push(i / n * Math.PI * 2, k, 0); part.push(p); if (i < n && k === 0) { const v = p * (n + 1) * 2 + i * 2; index.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); } }
@@ -80,6 +85,7 @@ export class TideProps implements TidePart {
     const sea = scene.water.level;
     for (const [i, l] of this.logs.entries()) { const s = scene.stools[i]; if (!s) continue; l.step(dt, s, sea); this.light(this.lights[i], s, dt, sea, cut); }
     for (const [i, n] of this.nuts.entries()) { const o = scene.nuts[i]; if (o) { n.step(dt, o, sea); this.spill(this.spilt[i], o, scene); } }
+    this.nets.step(dt, scene.stools, cut);
     this.set.step(dt, scene, cut);
   }
 
@@ -98,6 +104,11 @@ export class TideProps implements TidePart {
   present(alpha: number, scene: TideScene): void {
     const a = clamp(alpha, 0, 1), time = this.time - (1 - a) * this.dt; let n = 0;
     for (const l of this.logs) l.present(a); for (const o of this.nuts) o.present(a); this.set.present(a);
+    for (const { net, id } of this.nets.beds) if (id >= 0) {
+      const l = this.lights[id];
+      net.group.position.lerpVectors(l.atWas, l.at, a);
+      net.group.quaternion.slerpQuaternions(l.wayWas, l.way, a);
+    }
     for (const [i, k] of this.spilt.entries()) if (k.log >= 0) { const l = this.lights[k.log]; this.put(n++, l, scene.stools[k.log].r, a); this.aSay.setXYZW(n - 1, 4, lerp(k.was, k.t, a) / DRY, i * 2.3 + this.lights.indexOf(l), 1); }
     for (const [i, l] of this.lights.entries()) {
       const shown = lerp(l.shownWas, l.shown, a), arcs = lerp(l.arcsWas, l.arcs, a), s = scene.stools[i]; if (!s || shown < .01 && arcs < .01) continue; _p.lerpVectors(l.atWas, l.at, a);
@@ -113,6 +124,7 @@ export class TideProps implements TidePart {
 
   cut(scene: TideScene): void { this.dt = 0; for (const l of this.logs) l.forget(); for (const o of this.nuts) o.forget(); this.step(0, scene, true); }
   dispose(): void {
+    this.nets.dispose();
     for (const o of [...this.logs, ...this.nuts]) o.dispose(); this.arcs.dispose(); this.rims.geometry.dispose(); this.rims.material.dispose(); this.set.dispose(); this.root.removeFromParent();
   }
 }

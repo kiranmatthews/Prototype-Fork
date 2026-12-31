@@ -7,6 +7,7 @@ import { skateboardSettings } from '../skateboard/settings';
 import { relativeRotation } from '../skateReferenceLab/retarget';
 import { clamp, mix, smooth } from './course';
 import type { DownhillRun } from './run';
+import type { FastSkate } from './fastSkate';
 
 /** What the ride of a downhill road looks like on him: folded in the tuck, thrown sideways with a glove on the
  * road, and leaning between the two. It is the last thing written over the riding pose and reads the ride only:
@@ -113,6 +114,7 @@ const lay = (x: number): number => Math.min(1.2, (Math.hypot(x, .16) - .16) / (M
 /** What of the player it reads. */
 export interface DownhillRider {
   readonly downhill: DownhillRun | null;
+  readonly downhillMotion: DownhillRun | FastSkate | null;
   readonly pos: THREE.Vector3;
   readonly axisF: THREE.Vector3;
   readonly stance: number;
@@ -222,10 +224,15 @@ export class DownhillPose {
   /** `riding`: the riding pose under this is the one to draw over (nobody else owns his body). `loose`: a foot is
    * off the deck, pushing. */
   step(dt: number, p: DownhillRider, riding: boolean, loose: boolean): boolean {
-    const run = p.downhill;
-    if (!run) { if (this.active || this.presence) this.reset(); return false; }
+    const run = p.downhillMotion;
+    // A spin, manual or rail takes the whole body. Rebuild the fold from
+    // that pose instead of advancing a hidden elbow or glove through it.
+    if (!run || !riding) {
+      if (this.active || this.presence) this.reset();
+      return false;
+    }
     const { ride } = run, { fold, slide } = this;
-    this.presence = riding ? Math.min(1, this.presence + dt / .16) : 0;
+    this.presence = Math.min(1, this.presence + dt / .16);
     this.clock += dt; this.dt = dt;
     this.air = p.grounded ? 0 : this.air + dt;
     const aloft = !p.grounded && (p.vVel > 0 || this.air > .1);
@@ -302,7 +309,7 @@ export class DownhillPose {
 
   /** Write it over the pose his joints and his board hold now. */
   draw(p: DownhillRider, measure: GloveMeasure | null): void {
-    const { road, fold, slide, presence: w } = this, { T, N, R } = road, run = p.downhill!;
+    const { road, fold, slide, presence: w } = this, { T, N, R } = road, run = p.downhillMotion!;
     if (p.grounded && p.groundHit) N.copy(p.groundHit.normal);
     T.copy(p.axisF).setY(0).normalize(); T.addScaledVector(N, -T.dot(N)).normalize();
     R.crossVectors(T, N);
@@ -352,6 +359,9 @@ export class DownhillPose {
     // Unweight the trailing leg as the board comes across, keeping the
     // hems above the shoes while the knees exchange the load.
     hip.addScaledVector(N, (.46 * clamp(laid) + .24 * folded * (1 - folded)) * (1 - clamp(laid)));
+    // As the knees fold over the leading shoe, lift the hem briefly. Settle
+    // back onto the planted glove once the board has come all the way round.
+    hip.addScaledVector(N, .035 * clamp(slide.hips.x * toeSide) * w * (1 - live));
     hip.addScaledVector(N, w * (live * (.026 * wave(.93) + .014 * wave(1.71, .3)) + .011 * rough * rattle(12.9, .7) + .10 * bite - .05 * shiver * (1 - .7 * clamp(fold.hips.x))))
       .addScaledVector(T, w * (live * .024 * wave(.61, .2) + .10 * bite))
       .addScaledVector(R, w * side * live * .030 * wave(.79, .55));
@@ -454,7 +464,7 @@ export class DownhillPose {
       }
       nodes.forEach((n, i) => n.quaternion.copy(start[i]));
       arm.root.updateWorldMatrix(false, true);
-      if (reaching > .001) this.gloveDown(arm, own, own === toeSide, reaching, this.touch[s], live * (.05 * wave(.71, .35)), run, p, measure);
+      if (reaching > .001) this.gloveDown(arm, own, own === toeSide, reaching, this.touch[s], live * (.05 * wave(.71, .35)), p, measure);
       const elbow = this.elbows[s];
       this.swingElbow(arm, elbow);
       // With the arm nearly straight its hinge can reverse in a frame.
@@ -629,7 +639,7 @@ export class DownhillPose {
 
   /** The road under a point of the plane his wheels stand on, as a height above that plane: a hill road is only flat
    * for as long as one of its pieces. */
-  private bump(run: DownhillRun, p: DownhillRider, at: THREE.Vector3): number {
+  private bump(p: DownhillRider, at: THREE.Vector3): number {
     const { N } = this.road, { ray, hits } = this;
     // (jumping, he takes his hand up with him: it is not left on the road until he is out of its reach)
     if (!p.grounded) return this.swell;
@@ -642,12 +652,14 @@ export class DownhillPose {
     const near = Math.min(...hits.map(h => h.distance));
     if (Math.abs(near - 1) < .25) return this.swell = 1 - near;
     // (past the edge of what he stands on: the line of the road)
+    const run = p.downhill;
+    if (!run) return this.swell = 0;
     const { s } = run.spot, ahead = at.clone().sub(p.pos), h = run.road.heading(s), along = ahead.x * Math.sin(h) - ahead.z * Math.cos(h);
     return this.swell = s > 0 ? (run.road.height(clamp(s + along, 0, run.road.length)) - run.road.height(s) - ahead.y) * N.y : 0;
   }
 
   /** The inside glove flat on the road, skimming. The wrist is measured in until the skin of the glove touches. */
-  private gloveDown(arm: Limb, side: 1 | -1, toeside: boolean, weight: number, touch: number, work: number, run: DownhillRun, p: DownhillRider, measure: GloveMeasure | null): void {
+  private gloveDown(arm: Limb, side: 1 | -1, toeside: boolean, weight: number, touch: number, work: number, p: DownhillRider, measure: GloveMeasure | null): void {
     const { N, T, R } = this.road, nodes = [arm.root, arm.mid, arm.end], start = nodes.map(n => n.quaternion.clone());
     const v = toeside ? POSE.glove.toe : POSE.glove.heel;
     const spot = this.place([v[0] - work, v[1] + work * .6, 0], side, p.pos, this.road);
@@ -657,7 +669,7 @@ export class DownhillPose {
     const long = this.reach(arm) * .98, room = Math.sqrt(Math.max(.01, long * long - high * high));
     if (flat.length() > room) flat.setLength(room);
     spot.copy(shoulder).add(flat); spot.addScaledVector(N, p.pos.clone().sub(spot).dot(N));
-    const floor = spot.clone().addScaledVector(N, this.bump(run, p, spot));
+    const floor = spot.clone().addScaledVector(N, this.bump(p, spot));
     const lift = .30 * (1 - touch), wrist = floor.clone().addScaledVector(N, .14 + lift);
     // The fingers trail up the hill and out, the heel of the hand toward the wheels.
     const y = T.clone().multiplyScalar(.80).addScaledVector(R, -side * .45).normalize().addScaledVector(N, .26 + .5 * (1 - touch)).normalize();
@@ -688,6 +700,9 @@ export class DownhillPose {
     // (from where the hand has got to, not from where it was sent: out of its reach, it was sent metres under the road)
     arm.end.getWorldPosition(wrist);
     nodes.forEach((n, i) => n.quaternion.copy(start[i])); arm.root.updateWorldMatrix(false, true);
-    this.carry(arm, wrist, pole, hand, full);
+    // Swing the tucked thumb clear of the ribs before the wrist accelerates
+    // down to the toe side. Widening the whole sweep makes the glove snap.
+    const around = toeside ? clamp(this.fold.arms.x) * (1 - smooth(.35, .52, weight)) : 0;
+    this.carry(arm, wrist, pole, hand, full, .38 + .08 * around);
   }
 }

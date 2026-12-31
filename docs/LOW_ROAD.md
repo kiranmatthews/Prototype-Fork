@@ -100,15 +100,15 @@ there too, up to 20 m from the asphalt, and a checkpoint he went by out there co
 Whoever wanders a long way down the bank, or round the barrier behind the start, is fetched back at the cost of one
 attempt.
 
-**The combo.** A slide is a trick (`Powerslide`) when it is held for half a second in a real bend, once in each bend,
-and pays more in a hard one. What a manual is on the flat, the tuck is here: while he stays down in it the combo is
-kept, so slides, rails, ollies and close shaves can be strung together all the way down. Standing up lets it go after
-about a second. The score and the names of the tricks are on screen here as they are in a skate park: what a slide or
-a close pass is worth is half of why one takes the risk.
+**HUD and rewards.** Riding downhill leaves the score and trick plates hidden. Tucking and sliding change the
+ride without starting or extending a combo. Pickups, checkpoints, the clock and balance indicators still work.
+Score challenges and competitions keep their usual displays.
 
-**The others.** Golf carts come up the road and potter down it. Passing one closely is a trick (`Close Shave`, or
-`Threaded` between two), and so is a spin that knocks one off the road (`Fore!`). Hitting one is a wipeout, not a
-death, and it takes him with it whatever he holds. Rolled up to gently it only holds him up: behind a slower one he
+On ordinary terrain the [free board can tuck and powerslide at speed](SKATE_PARK_TUNING.md#tucks-and-powerslides-at-speed).
+That includes both descents at Powderkeg Peak. The rules for the road itself only apply on a dedicated descent.
+
+**The others.** Golf carts come up the road and potter down it. A close pass has a rush of air. A spin can bat a cart
+off the road. Neither pays a bonus. Hitting a cart throws the rider and carries him with it. Behind a slower one he
 drops to its pace, and leaned on from the side it lets him roll on. On foot, standing on the board or lying in the road
 he cannot be run over: a cart stops for him until he is past it, and he cannot walk through it. The one that struck him
 waits until he is on his feet and out of its way, one that comes by later waits for whoever lies beside the road, and
@@ -148,7 +148,7 @@ The rule for every choice was that this should sit in BONE MAN as if it had alwa
 | Any fall starts the road again | Lives and checkpoints | A drop costs an attempt and a checkpoint puts him back. Beside the road he gets up |
 | A body falling by its own rules | The game's own ragdoll | The game's own ragdoll, launched the way the wheels catch, on a hillside that is really there |
 | Cars | No cars, but golf carts with drivers | The golf carts. A spin does to them what it does to anything in his way |
-| A chain of close passes, and points for slides | The combo and its multiplier | The combo. The tuck is its connector |
+| Slide and near-miss bonuses | The combo and its multiplier | Sound and wheel feedback only |
 | A rival to race | The trial clock, relics and medals | The clock at the top of each road |
 | Hands folded behind the back, a glove on the road | Stretch and squash on every move | Both, on the shared elasticity profiles |
 
@@ -221,9 +221,8 @@ ground fades into the painted sky without drowning a sun that hangs just above i
 - Two rules of this repository need the owner's yes. At speed these roads do not use the shared board physics that
   every level is meant to use. And the skull rock, the ribs, the arch and the old trees are shapes made in code, where
   complex pieces are meant to be generated models.
-- Then it needs what every level needs: campaign wiring, previews, translations of the new trick names (`Powerslide`,
-  `Close Shave`, `Threaded`, `Fore!`) and something to stand for SLOW on the road in other languages, and a listen to
-  every sound.
+- The remaining work includes campaign wiring, previews, a local equivalent of SLOW on the road in other
+  languages and a listen to every sound.
 
 ## Checks
 
@@ -236,7 +235,7 @@ inside a cart or have a cone between it and him, and his head must stay in the p
 riders at 8 to 36 m/s, and past two dozen who stop, stand about and fall. None may drive through another, through a
 crate, the end of a rail, a cone or a stone, or into him.
 
-On Coast the test also tries the combo a tuck carries, the guardrail from both sides of its limit, an ollie off it, a
+On Coast the test also checks that tucks, slides and near misses carry no bonus, the guardrail from both sides of its limit, an ollie off it, a
 cart struck, a cart batted away, one walked into, rolled up to, leaned on and jumped on, a walk down the road after a
 fall and a fall in front of one. And it guards what testing turned up: a checkpoint passed on the far side of the road
 counts, the dirt is no short cut, riding back up the hill neither throws him nor steers the wrong way, the stick held

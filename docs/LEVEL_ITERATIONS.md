@@ -17516,11 +17516,11 @@ The right stick can turn and tilt the park camera while swimming or paddling. At
 
 Playable at MAX/native in Chromium about 15 minutes after the report. The shared renderer version was playable in about 24 minutes. In the Shopify Beach take ending in 21-52-55, the rail crossed the camera's aim point at 8.25 seconds. The clearance solver pulled the eye from 6.20 to 1.44 metres from the rider's pivot in one tick. The old rail contact then moved the rider another 70 cm sideways.
 
-The chase and manual orbit now keep the requested distance in gameplay. The camera absorbs lateral collision corrections over several physics ticks and eases into an abrupt landing on a steep wall. The shared scenery pass opens a feathered window over the rider in chase and course shots. It uses fragment depth and the floor plane through the player's feet. It needs no extra rendering pass or per-level tags. The rider, editor, secondary cameras and physical collision remain separate. Wall rides no longer emit sparks on entry, during the ride or on release.
+The chase and manual orbit now keep the requested distance in gameplay. The camera absorbs lateral collision corrections over several physics ticks and eases into an abrupt landing on a steep wall. The temporary scenery effect tested here was removed later that day. See [Keep the rising chase camera](#2026-12-14--keep-the-rising-chase-camera) for the approach in use. Wall rides no longer emit sparks on entry, during the ride or on release.
 
 With the original contact rules, all 908 positions matched the supplied take's reference simulation. At 60 Hz the eye moved 0.22 m on the problem frame, down from 4.80 m. The closest view over the entire take was 6.04 m from the pivot. Geometry policy 6 keeps an unreachable high bevel from becoming a ramp and guides a grazing board along a raised rail as it bends. With the same inputs, the route first changes at tick 480 and the board rolls away at 12.16 m/s. The live heading and recorded heading runs agreed on all 908 positions. No level data or general movement tuning changed.
 
-The window follows the projected line between his feet and head, including sideways leans and falls. In 1280 × 720 Chromium the rider stayed visible through a wall added to Flats & Pipes during play. The course eye moved less than 1 mm. The Shopify Beach rail check stayed grounded, with less than 10 cm of lateral correction. The browser reported no errors.
+In the 1280 × 720 Chromium test of that retired effect, the rider stayed visible through a wall added to Flats & Pipes during play. The course eye moved less than 1 mm. The Shopify Beach rail check stayed grounded, with less than 10 cm of lateral correction. The browser reported no errors.
 
 Fourteen focused checks passed, including 30, 60 and 120 Hz camera tests, a streamed mesh and a second camera, high jumps, loops, waterpark and competition cameras, wall rides, trick and replay contacts. The high-air harness now supplies the launch, sightline and chase camera dependencies used by the game. The build and release size check passed.
 
@@ -22879,7 +22879,7 @@ who speaks it.
 - The ring he slaps out was harmless on a stool in round one and deadly in round two. It crosses the stools in both now, drawn as one line, and no white flash runs ahead of it.
 - A white light that ran ahead of his staff was jumped instead of the staff. It is gone. The staff is seen to come all the way round, and stops at his side before it comes back.
 - The five bounces shared one health point, so the first seemed not to have counted. Every hit takes the same piece of the bar now.
-- He hid the rider when it mattered most. He is seen through there.
+- King could hide the rider. The [current camera](KING_TIDE.md#reading-the-fight) looks over his crown on the sand.
 - All four would have hit him while he tugged at a staff that was in for good. He leaves it now, and stands there with nothing open.
 
 **A last look** by four more, at the finished copy: of the 67 findings two small ones were left and nine were gone in part. They found four new faults that mattered, all mended:
@@ -23291,12 +23291,381 @@ deaths, bails or console errors. The rider stayed in frame at all six
 camera samples. The Sky Bridge level check and production build passed.
 The 973,128,501-byte release fit the hosting limit.
 
+## 2026-12-31 — Feet-first ledge grab after a wipeout
+
+**Prompt to playable** took about six minutes with the supplied Powderkeg
+Peak (Grey Box) replay. No course geometry or movement tuning changed.
+
+At Bristleback Crossing the rider slid off the deck, turned feet down
+and fell 53 cm from the lip. Both ledge probes excluded a rider in a
+wipeout. The mesh probe now looks back along the step off the deck once
+the falling torso comes within 45° of upright. It uses the recorded
+orientation and checks reach, support and room to hang before ending
+the tumble. The loose board stays behind.
+
+The original take still falls into the pit at frame 1061 under geometry
+policy 19. With policy 20 the same inputs and tumble readings match
+through frame 1048, catch the 6.9 m lip at 1049 and put both feet back
+on the deck at 1093.
+
+Chromium at MAX (1280 × 720) showed both hands on the edge and a return
+to standing with no console errors. TypeScript, ledge traversal, diagonal
+and slanted lips, replay bails, pit deaths and air rescues passed. The
+small deck in `test-bail-ledge.mjs` also checks head-first, sideways,
+airborne and out-of-reach misses, disabled grabs, grind and old playback.
+
+## 2026-12-31 — Settle a feet-first catch into a hang
+
+**Prompt to playable** took about six minutes on Powderkeg Peak (Grey Box).
+
+The catch now carries the last ragdoll pose, joint lengths and fall speed
+into a 0.4 s reach. On the recorded catch at frame 1049 the head travels
+13 cm in one tick, down from 2.98 m. The two gloves settle on the lip.
+
+Recovery presses during the reach no longer queue a pull-up. Each held
+control needs a release before it can act again. A fresh jump still works
+with the stick held. Grip time starts when control returns. Ordinary
+grabs keep their timing, and replay policies 19 and 20 keep the previous
+fall and early climb respectively.
+
+In Chromium at MAX (1280 × 720) the replay stayed in grip with both
+gloves planted and no console errors. With all 1,609 inputs, the later
+push away released the grip at frame 1257. TypeScript and the ledge
+suite passed, including the new motion and input checks on a small deck.
+
+## 2026-12-31 — Nightmare Grove between the puzzles
+
+**Prompt to playable** took about 24 minutes to the first clean run from
+spawn to gate. The final MAX/native browser check finished after about
+53 minutes.
+
+Ten camps now break up the puzzles with a sandbag wall, two water mains,
+seven raised duckboards and eight patrolling enemies. Fruit marks the
+jumps. A turtle can bounce the player onto the high boards before the long
+line. The bonus hall, lost load and burning page keep their quiet approaches.
+
+Removed TNT and Nitro beyond the road, including the bundles built into
+the magazine. The chase still starts with lightning and runs along the
+road. All 15 boxes around the three new decks after Red is right were
+collected in one pass.
+
+A tightrope walk on a wired pipe now starts the same fuse as a grind.
+In Chromium, the centre rail stayed safe. Lingering on a wired pipe
+triggered a blast and a sideways hop to the centre beat the fuse.
+The test also walks the whole route with early double jumps. A continuous
+run landed on all seven decks, beat all eight patrols and reached the gate
+in 240.2 s against the existing 250 s gold target.
+
+The focused level, minefield, camera and release checks passed. All 39
+clues were clear. In the production build at 1280 × 720, MENU opened the
+level with eight enemies and six wired rails. Keyboard checks covered
+all 27 checkpoints, lamp reset on K, a fall and respawn at the ravine,
+and the tunnel gate. No console errors or failed assets.
+
+## 2026-12-31 — Reach back up to a high lip after a wipeout
+
+**Prompt to playable** took about nine minutes using the Powderkeg Peak
+(Grey Box) replay and the same side camera.
+
+The previous catch eased the whole body upward even when the lip was
+beyond the reach of an outstretched arm. The new motion measures the
+posed rider. He looks up, plants the opposite shoe against the wall,
+kicks off and reaches with the higher hand. The trailing arm sweeps up
+as the first takes his weight. With no wall to brace against, he tucks
+the knee. Short grabs keep the earlier motion.
+
+On the recorded fall the right glove lands at frame 1063, the left at
+1067. Both stay planted as the hips sink 21 cm. The animation fits the
+existing 0.4 s recovery and leaves him hanging until a fresh input.
+
+The production build and ledge checks passed. The small deck covers
+both a direct grab and a low catch with shoe contact, separate hand
+plants and a rebound. In Chromium at MAX (1280 × 720) the glove sockets
+stayed within 1 mm of their targets after contact through frame 1120.
+The replay finished the check in grip with no console errors.
+
+## 2026-12-31 — High-speed skating on Powderkeg Peak and the free board
+
+**Prompt to playable** took about 17 minutes for a first run of the
+new controls. A complete Powderkeg run passed after about 36 minutes.
+
+Low Road, Dusty Road, The Skystream and The Slipstream hide the points
+and trick plates. A tuck, slide, close pass or cart strike carries no
+bonus. Pickups retain their value. Manuals keep the balance gauge.
+Scoring events keep their HUD.
+
+The free board uses the [same gestures at speed](SKATE_PARK_TUNING.md#tucks-and-powerslides-at-speed)
+on any course. At the default tune they begin at 22.08 m/s and stay
+available down to 18.86 m/s. Both Powderkeg runs qualify through their
+terrain. Holding the direction of travel cuts air resistance. Tapping
+either brake while steering at 26 m/s turned 43° in half a second,
+against 30° carving. The steering checks cover eight directions, both
+locked side views and a chase facing the rider.
+
+The full journey took 206 seconds of simulated play with all 12
+checkpoints, 90 crates and zero deaths. The summit run sustained a full
+tuck for 13.2 seconds and slid into the works yard. The route test now
+steps off with Circle and times the ice crossing and stampers. Mesh
+checks covered both stances, both sliding hands and the transitions
+from a charged or uncharged tuck.
+
+The MAX Chromium run confirmed the hidden plates and ten clear pose
+samples on each of the six dedicated descents. Slipstream showed the
+manual gauge. In Ripcord River, Down and Space carried him toward the
+camera at 23 m/s. Right and I put a hand down and turned him toward
+screen-right. Powderkeg's L and K warps worked in both directions.
+Missing the first jump after the twin boulders returned him to the
+summit. Keeping the boulders and board on the same clock, all 2,144
+positions from checkpoint 9 to the gate matched the input test with
+no bails or browser errors.
+
+The longer checks caught a glove returning too soon after a spin
+and a kick lifting a shoe while the board was still sideways. Once the
+pose could restart cleanly and the kick waited, the mesh checks passed
+all 2,943 active pose frames across First Tracks, the summit and its
+optional rail route. All 92 boundary cases passed. The missed landing
+cost one reserve and left both feet on the summit platform.
+
+## 2026-12-31 — Smooth the rebound on a low ledge catch
+
+**Prompt to playable** took about ten minutes in Powderkeg Peak (Grey Box)
+at MAX, 1280 × 720.
+
+The hips now follow a single arc from the dip to the lip. The braced leg
+compresses first, the torso stretches into the reach and the free leg
+follows. Each glove unfolds from its own shoulder so the leading elbow
+can stay bent. The shoe peels off the wall before the knee locks.
+
+The ledge test now checks for a second acceleration during the rise and
+requires a smaller rebound after the hands take the weight. TypeScript
+and the ledge suite passed.
+
+On the recorded fall the hips dropped 19 cm from the top of the reach
+and rebounded 8 cm. The largest change in hip velocity between ticks fell
+from 6.3 to 4.0 m/s. The gloves landed on the same frames, 1063 and 1067,
+and stayed within 1 mm of their targets through frame 1120. Playing all
+1,609 inputs under the current rules left him hanging until the recorded
+push away at frame 1257. The recovery still takes 0.4 s.
+
+## 2026-12-31 — Keep the board on the trail and in the Grove
+
+**Prompt to playable** took about eight minutes. A held directional Jump
+now mounts on the Treehouse Trail balcony, landings and flights, at the
+Grove spawn, on the lost load and inside the puzzles. Entering mined ground
+on wheels keeps the board underfoot. An older level can still save and
+reload its `soft` flag. That flag no longer affects boarding or pressure
+plates.
+
+The guided stair walk still works in both directions. Reversing on a
+flight follows the path without automatically pulling the walker over
+the balcony edge. A stationary charge still jumps. The shared movement
+tuning is unchanged.
+
+Verified the mounts with keyboard input in MAX/native Chromium. A rider
+held the board across the old approach to Stepping stones. The focused
+checks also exercised the stair guide, the two stump fields, pressure
+plates and a saved charge field with the old flag.
+
+## 2026-12-31 — Nightmare Grove over the washouts
+
+**Prompt to playable** took about 14 minutes to the first extended layout
+and 48 minutes to the first continuous input run from spawn to the gate.
+
+The road grows from 1,996.3 to 3,745.8 m. After fields 1, 2, 3, 5, 7, 11,
+12, 13, 14, 15 and 17, two cuts across the road enclose a bank with a
+patrol. Each stretch adds 115–182 m and starts with a checkpoint. The
+bonus hall, the lost load and the linked puzzles on the bridge approach
+keep their pacing.
+
+Fifteen cuts have staggered decks. Seven have bamboo above sharpened stakes.
+Three fork, and the first has a slower route over broken boards alongside.
+The 52 new landings include that detour. Seventeen new enemies bring the
+total to 25. The course retains all 19 puzzles and the original box layout
+relative to them. All explosives stay inside the road.
+
+The first full run took 7:04.9 without a warp or death. Medal targets are
+7:20, 9:00 and 11:30. A fall between puzzles retries from a checkpoint
+without earning an answer on the next sheet. Straight lengths of bank
+use one wall each and the background plants have more space. The expanded
+level fits the original editor limits. A test copy kept an edited deck
+and a new platform through export and re-import.
+
+The MAX/native keyboard check took the first bamboo line from the
+approach to the far bank and rode away on the board. The browser also
+cleared the walkway on foot, triggered both outside wires at the first
+rail puzzle, escaped one by hopping to the centre and let the other
+detonate. Misses at the footbridge, cane bridge, floodgates and blast
+cut returned to their own checkpoints. The bounds check sampled both
+edges behind the quarry, including the open cuts, and finished through
+the tunnel on foot and on the board.
+
+With the high-speed skating changes from main, the same route took
+7:04.2. It landed on 49 new decks and the seven original camp decks
+and defeated all 25 patrols. The alternate route checks covered the
+other three decks and second poles. The runs use normal gameplay inputs
+and wait until the wheels touch down before braking.
+
+The gameplay run inside Chromium finished in 7:04.9 at MAX/native with
+the same 56 landings and 25 patrols, zero deaths, no failed asset requests
+and no console errors. All 39 sheets passed the visibility test.
+
+## 2026-12-31 — King Tide, fishing nets and a body-slam finish
+
+**Prompt to playable** took about 15 minutes for the first full run and
+23 minutes for the first MAX/native browser check.
+
+Boneman steers each throw with the ordinary jump controls. The yellow X
+tracks the open crown and belly using the same footprints as the hit test.
+The bright centre of the target and its second landing marker are gone.
+Orange warns of attacks, cyan marks openings and white rims mark safe
+platforms during the flood.
+
+Fishing nets alternate with solid logs on the two moving rows. The far
+row gives a higher bounce, and both rows gain height in the finale.
+The trampoline camera keeps the coconut wind-up in view on the crossing
+and looks down over the landing during attacks.
+
+A fifth normal belly landing leaves King at one health and gives Boneman
+another try. The tutorial’s button cue calls for a body slam. The full
+input-only run finished in 135 seconds with zero deaths. The focused
+King Tide check covers all six crown approaches, neutral and reversed
+input, held-Jump and slam boosts, a soft landing and a finishing slam.
+
+## 2026-12-31 — Sky Bridge, below the cloud line
+
+**Prompt to playable** took about 16 minutes to the first MAX browser pass.
+A full-speed board run then overshot the seventh landing. The longer
+landings now catch that run as well as a series of short hops on foot.
+
+Daybreak leads into twelve drops of 11–18 m each, for a total descent
+of 180 m. Six cloud platforms have straight timber landing marks and
+chevrons at takeoff. Two stone courts divide the descent into flights
+of four. The last flight passes the treetops and lands on a forest trail.
+A fallen tree turns the route right for a 68 m side view with two jumps
+and one more sprung timber bridge.
+
+The previous 1,501 components keep their order. The exit and green Nitro
+switch moved to the clearing. Four new checkpoints and twenty wooden
+boxes bring the count to 375 including the bonus. The crystal, three
+foundry puzzles, 47 earlier suspended decks and medal times are unchanged.
+Invisible pits keep the old crossing's fall limit and step down with
+the route. Both stock copies of the previous course, before and after
+crate sizing, follow the new version. Edited copies stay with their owner.
+
+The cloud pass still marches at up to 360 lines. It now carries depth out
+to the feathered edge and separates overlapping clouds when an opaque
+object could be between them. Each volume stores a conservative distance
+through empty space in its unused alpha channel. This skips empty samples
+without moving the remaining samples. The pass also skips a view that
+has no clouds in its frustum.
+
+At 1920 × 1080 the largest adjacent brightness step on the diagonal
+white-on-black test fell from 191 to 64 out of 255. The overlap test
+found no blue behind the wall and no changes to the thin foreground
+post. Both views of the seeded cloud matched a full march within one
+colour step. The ordinary and ocean paths produced identical pixels, and
+an injected cloud draw failure left the next frame usable.
+
+All 720 rows in the steep wall test had a blended edge. Reusing the
+sun sampling offsets and the cloud shape calculations roughly halved
+the CPU time needed to prepare this level's clouds, even with the sixteen
+new volumes. All 40,073,544 samples retained their density and light.
+In Chromium's software renderer, nine alternating batches of three draws
+at 1080p averaged 12% less time for the three-cloud scene.
+
+Across 16 moving views of the same clouds against a wall, the count of
+green-channel changes over 90 out of 255 fell from 4,443 to 1,532.
+A wider nine-sample filter helped two overlapping opaque test sheets,
+but cost more time and produced more sharp contacts on the real clouds.
+The shipped filter keeps the four nearest samples at native resolution.
+
+A second board run after the high-speed skating update touched all twelve
+landings but caught the switch on the way down from the last jump. Moving
+it three metres towards the gate cleared the landing. The repeat run
+peaked at 30.5 m/s and finished without a wipeout. The four new caches
+passed the same support, collection and reset checks as the earlier ones.
+
+The western route finished in 163.58 s and the eastern board route in
+136.98 s. Both took all 24 checkpoints without dying. Every checkpoint
+worked from rest. Five deliberate falls returned to the earned checkpoint,
+including one from each temple and the trail. A separate run took the
+clock at spawn and earned gold in 148.17 s. Camera checks covered the
+descent and both forest jumps at 16:10, 16:9, 4:3 and 9:16.
+
+Looking straight down between clouds also exposed spokes from the last
+row of the painted sky. Fading that row still left a small star where the
+renderer sampled smaller mipmaps. The existing sky haze now reaches full
+fog at the bottom of the painting, fading across its lowest 6%. The two
+angles come from the panorama scale and horizon when the theme loads.
+
+At MAX (1280 × 800), Chromium loaded the stock archive through MENU,
+accepted L and K, and ran from spawn to the gate with no deaths, bails or
+console errors. All three foundry sequences worked, the deck flexed under
+the rider and the green switch cleared all eight Nitros. Cloud rendering
+stopped at the treetops and stayed off through the finish. The Sky Bridge
+validator, production build and release size check passed.
+
+After integrating the Grove and Treehouse changes, the foot and board
+routes from checkpoint 19 matched their earlier runs frame for frame.
+The cloud-sea and sky reset checks passed. The editor atmosphere suite
+passed 445 of 449 checks. Its four Gouraud Vortex comparisons have no
+entry in the existing reference file.
+
+## 2026-12-31 — Keep King Tide and Monkey Luke solid
+
+**Prompt to playable** took about four minutes for the material change,
+seven minutes to the first MAX/native browser run and 25 minutes to
+check the revised sandbar view in Chromium.
+
+King, his crown and his staff stay opaque. On the sand the camera rises
+to see over his crown when Boneman goes behind him. It keeps facing
+north. Monkey Luke's fingers now draw at their actual depth. The project
+guardrails direct future work on blocked views to framing, posing and
+placement.
+
+In a fixed 1280 × 720 shot, moving Boneman behind King's body, crown
+or staff left every pixel of the model unchanged. The rig check also
+traces the sightline to Boneman's head in landscape and portrait.
+Both fights passed their input-only runs. A normal final landing still
+left King at one health, and the controller hint stayed up until the
+body slam.
+
+## 2026-12-31 — The Ancient Gates, moving crossings and side-view animation
+
+The first playable pass took about **52 minutes from the request**. That included riding the opening, every intermediate room and the final sequence through the gate in sections. Further runs informed the landing heights, charge positions and timing windows.
+
+### Rider
+
+- A lip exit could add the chest turn again on every frame. The next pose now starts from the neutral pivots. During a grab release the flip animation takes over the turn as soon as the hand comes off the board.
+- At a climbing net the incoming pose is captured before restoring the hips. A side reach used to persist after the remount and pull the rider's collision bounds as much as 1.56 m below the board. A regression test now checks hip height, facing and hazard clearance after a failed climb, checkpoint return and successful crossing.
+- The 3,468 frames of the supplied replay on the previous layout matched the original X and Y positions to 1 mm, plus stance, ride state and trick timing. The final chest angle relative to the hips went from 126.9° to 36.5°. On frame 1,902, the turn at grab release fell from 168.6° to 8.7°. Movement tuning stayed unchanged.
+
+### The route
+
+- The 2,505.5 m side-view run keeps the four courts, Shopify daylight and 15 checkpoints. Seven of the 39 bowls lift. On the first lift, returning to the low wall earns an extra life. At Floodgates the two pistons move in opposition. At the last transfer the rail and the moving pipe run on different cycles so the next pump offers a new catch.
+- Five bars rise and fall. Three wheels carry eight rotating grind lines. Both ends can catch a rider. The gold marks point up towards the exit. The Coils line needs a jump over two charges and a return to the rail. On the Bridge of Stars the rider must time that jump against an oncoming enemy.
+- Three rope beds, four travelling swings, two moving cargo nets and thirteen enemies break up the pipe sequences. Fruit and charges are tied to the rungs. Turn up through the middle of Jade lattice. Stay below the middle pair on Serpent skin and climb the far edge.
+- The wall after Rattle moved 5.3 m along the deck to clear the touchdown at 22 m/s. At Clock face the rider catches a low rail and launches about four metres before the tip. At 26 m/s the board clears the TNT and Nitro and sweeps the upper row for a life. Grinding the three lids on the finish deck fires the green switch in the playable lane.
+- A rope bed and a moving shortcut change the 350.5 m Hoard. The **226 main boxes and 49 bonus boxes** share one box gem. The stock archive recognises the previous release by exact signature. Edited copies keep their changes.
+
+### Verification
+
+- The source test collected every main box and banked all 15 checkpoints with no bails or deaths, jumping and catching the same rail again at Venom sacs and Shooting star. The time trial took the high road and earned gold in 2:55.88 against a 3:20 target, also without a death.
+- The journey test checks every hold of the completed climb against 96 phases of the swinging web, with the hanging body padded by 20 cm. All 741 Jade holds and 918 Serpent holds cleared. The separate browser run sampled 814 holds across both nets. The closest clearances over the same phases were 49 cm on Jade and 30 cm on Serpent.
+- Seven arrival times cleared Clock face. Four approaches to the green switch all fired it. The contact tests covered a moving web, a burning fuse, a Nitro death, safe remount, live bar tangents and editor round trips. Crate checks covered 456 footing samples and 28 suspended boxes.
+- In Caldera Vert and Side Pipe Lab the native, controller and D+Park landing checks kept sole separation within 4 mm. Both mounted ladder animation checks passed.
+- A second collection run restarted from each of the 15 earned checkpoints. It finished in 21,368 input frames with all 226 main boxes. To repeat this test, run `node tools/test-ancient-gates-journey.mjs --restarts`.
+- Use `node tools/ancient-gates-browser.mjs http://127.0.0.1:5278 --record=path.json` against the development server to save a continuous run with the game's camera and input recorder. Add `--trial` for the upper route. The time trial must be unlocked to play back that route.
+- Dragging the 19,526-frame browser recording back into the game reproduced the main line in full. All 3,255 samples agreed within 5 mm per axis after rounding. Speed, rider state, rail and crate count matched. It finished with 226 course boxes, 15 checkpoints and no bails or deaths.
+- The 17,862-frame browser trial and its replay both took the high road and earned gold in 2:55.87. Both caught the same rail again after jumping the explosives on Coils and the oncoming trolley on the Bridge of Stars.
+- A full browser run at MAX (1600 × 900) opened the level from MENU with the previous stock layouts in storage. The source matched, Shopify toon lighting was active and the board started on solid ground. The Hoard returned all 49 boxes to the 102 already collected, with the main clock still at 153.5 s. The gate awarded the gem for 275 of 275 with 15 checkpoints, no deaths and no browser errors. A deliberate miss at Echo Door restored the saved board and box count. Opening the bridge on the retry led to Sun Wheel.
+
 ## 2026-12-31 — Place and edit objects through the gameplay camera
 
 **Prompt to playable took about 19 minutes.** The brief arrived at 01:12 UTC.
 The Wall Plant Lab TEST rendering fix worked by 01:17 and live placement
 worked by 01:31. A simulated controller jump during placement passed by 01:34.
-This change stays local at the owner's request.
+The initial fix was tested locally.
 
 The full editor applied its ghost visibility rule to the newly built play
 scene. The rule hid real crate art while the boxes still had collision.
@@ -23335,8 +23704,7 @@ focused tests passed locally. No physical controller was attached.
 
 **Prompt to playable took about 17 minutes.** Work started at 03:44 UTC.
 The shared editor was playable at 04:01. By 04:05 a simulated gamepad jump
-worked while editing in the orbit view. This work stays local at the
-owner's request.
+worked while editing in the orbit view.
 
 Kept the existing palette, layers, selection, project and work cameras.
 The **Player camera** button switches only the view. The game still polls

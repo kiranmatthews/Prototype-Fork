@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { CustomComponent } from './level';
+import type { Crate, CustomComponent, Pickup } from './level';
 import { legacyContactReplay, legacyLadderReplay } from './boardRulesPolicy';
 import { LadderTraverse } from './animation/ladderTraverse';
 import { CONST } from './tuning';
@@ -58,7 +58,12 @@ export class Ladder {
   private readonly offset = new THREE.Matrix4();
   private readonly point = new THREE.Vector3();
 
-  constructor(c: CustomComponent) {
+  readonly charges: Crate[] = [];
+  private readonly cargo: {
+    item: Pick<Pickup, 'mesh' | 'box'>; height: number; across: number; outward: number; size: THREE.Vector3;
+  }[] = [];
+
+  constructor(c: CustomComponent, private readonly cargoGroup?: number) {
     this.anchor.fromArray(c.p);
     this.yaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
     this.out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -123,6 +128,37 @@ export class Ladder {
     this.update(0);
   }
 
+  /** Lash explosives by their back face and route fruit just in front of
+   * the ropes. Both stay on the same rungs as the net bows and swings. */
+  bindRigging(crates: Crate[], pickups: Pickup[]): void {
+    if (!this.rigging || this.cargoGroup === undefined) return;
+    const lash = (item: Pick<Pickup, 'mesh' | 'box'>, depth: number, tolerance: number) => {
+      const delta = this.point.subVectors(item.mesh.position, this.anchor);
+      const across = delta.dot(this.right), outward = delta.dot(this.out), height = this.len + delta.y;
+      if (Math.abs(outward - depth) > tolerance || Math.abs(across) > this.halfWidth ||
+          height < 0 || height > this.len) return false;
+      this.cargo.push({ item, height, across, outward, size: item.box.getSize(new THREE.Vector3()) });
+      return true;
+    };
+    for (const crate of crates) {
+      if (!(crate.tnt || crate.nitro) || crate.held || crate.drift || crate.concealed ||
+          crate.groupIds?.[0] !== this.cargoGroup) continue;
+      if (!lash(crate, (crate.box.max.y - crate.box.min.y) / 2, .08)) continue;
+      crate.held = true;
+      this.charges.push(crate);
+    }
+    for (const fruit of pickups) if (fruit.groupId === this.cargoGroup) lash(fruit, .4, .4);
+    this.seatCargo();
+  }
+
+  seatCargo(): void {
+    for (const { item, height, across, outward, size } of this.cargo) {
+      const at = this.at(height, item.mesh.position, across).addScaledVector(this.out, outward);
+      item.mesh.userData.baseY = at.y;
+      item.box.setFromCenterAndSize(at, size);
+    }
+  }
+
   update(time: number): void {
     if (this.sampledAt === time || (!this.amplitude && this.sampledAt !== -Infinity)) return;
     this.sampledAt = time;
@@ -141,6 +177,7 @@ export class Ladder {
       ropeLocalPoint(this.line, i * this.pitch, this.point);
       this.rungs.setMatrixAt(i, this.offset.identity().setPosition(this.point));
     }
+    this.seatCargo();
     this.rungs.instanceMatrix.needsUpdate = true;
     this.rungs.computeBoundingSphere();
     this.rungs.computeBoundingBox();

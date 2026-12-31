@@ -3,6 +3,7 @@ import { DEFAULT_SKATEBOARD_SETTINGS, type SkateboardSettingsValue } from '../sk
 import { clamp, mix, smooth } from './course';
 import type { DownhillRoad } from './road';
 import type { DownhillRun } from './run';
+import type { DownhillRide } from './ride';
 import { SkidMarks } from './skid';
 
 /** What a ride down a road raises from it: the dust of wheels dragged sideways, the thread behind a glove, gravel
@@ -310,6 +311,7 @@ export interface RoadRider {
   readonly pos: THREE.Vector3;
   readonly renderPosition: THREE.Vector3;
   readonly downhill: DownhillRun | null;
+  readonly downhillMotion: { readonly ride: DownhillRide } | null;
   readonly grounded: boolean;
   readonly roadContactNormal?: THREE.Vector3 | null;
   /** The road under him, while he stands on one. */
@@ -358,25 +360,34 @@ export class DownhillEffects {
   /** Once a frame, after he is posed for it. `road` is the level's own: what he keeps of an earlier one is not this ride. */
   update(camera: THREE.Camera, dt: number, rider: RoadRider, drawn: DrawnRider | null, sun: THREE.DirectionalLight | null, road: DownhillRoad | null | undefined): void {
     const run = road && rider.downhill?.road === road ? rider.downhill : null;
+    const ride = run?.ride ?? (!rider.downhill ? rider.downhillMotion?.ride : null);
     if (rider.renderSnapVersion !== this.snap) { this.snap = rider.renderSnapVersion; this.clear(); if (road) this.dust.earth(road.earth); }
-    if (road && !this.made) {
+    if ((road || ride) && !this.made) {
       // The first picture of the first road is drawn behind the loading screen. All of this is in it with nothing in it to
       // see, so the card makes its programs then and not in the middle of the first slide.
       this.made = this.had = true; this.was.copy(rider.renderPosition); this.marks.warm(); this.dust.end(camera, sun, true);
       return;
     }
-    if (!run) { if (this.had) this.clear(); return; }
     const step = Math.min(Math.max(dt, 0), .1);
+    if (!ride) {
+      // Wheel marks on an ordinary deck fade in place after the rider stands up.
+      if (this.had && !rider.downhill && !road && (this.marks.mesh.visible || this.dust.mesh.visible)) {
+        for (let i = 0; i < 4; i++) { this.marks.lift(i); this.wheels[i].down = false; }
+        this.marks.update(step); this.dust.begin(step); this.dust.end(camera, sun);
+        this.was.copy(rider.renderPosition);
+      } else if (this.had) this.clear();
+      return;
+    }
     if (step > 1e-5) {
       this.dust.begin(step);
       if (this.had) this.going.copy(rider.renderPosition).sub(this.was).divideScalar(dt); else this.going.set(0, 0, 0);
       const under = rider.loopPresentationFrame?.normal ?? rider.roadContactNormal;
       if (under) this.normal.copy(under);
-      if (run.blow.count !== this.blows) { this.blows = run.blow.count; if (this.blows) this.blow(run); }
-      if (run.fall.active) this.falling(step, rider, run);
+      if (run && run.blow.count !== this.blows) { this.blows = run.blow.count; if (this.blows) this.blow(run); }
+      if (run?.fall.active) this.falling(step, rider, run);
       else {
         this.fell = false;
-        if (under && drawn && this.had && this.going.lengthSq() < 80 * 80) this.riding(step, rider, run, drawn);
+        if (under && drawn && this.had && this.going.lengthSq() < 80 * 80) this.riding(step, rider, run, ride, drawn);
         else { for (let i = 0; i < 4; i++) { this.marks.lift(i); this.wheels[i].down = false; } this.palmDown = 0; }
       }
       this.was.copy(rider.renderPosition); this.had = true;
@@ -392,16 +403,16 @@ export class DownhillEffects {
     return now;
   }
 
-  private riding(dt: number, rider: RoadRider, run: DownhillRun, drawn: DrawnRider): void {
-    const { ride, road, spot } = run, { going, normal, wheels } = this, v = going.length(), { board } = drawn;
-    const cloud = road.data.surface === 'cloud';
+  private riding(dt: number, rider: RoadRider, run: DownhillRun | null, ride: DownhillRide, drawn: DrawnRider): void {
+    const { going, normal, wheels } = this, v = going.length(), { board } = drawn;
+    const surface = run?.road.data.surface, cloud = surface === 'cloud';
     this.heat += ((ride.sliding ? smooth(.1, .7, ride.slideTime) : 0) - this.heat) * (1 - Math.exp(-7 * dt));
     const pace = smooth(6, 22, v), hard = smooth(.1, .66, ride.depth) * pace * (.56 + .44 * this.heat);
     // His wheels as they are drawn, set down on the road under them. (The board's own matrix is still the last
     // step's: taken as it is, the lines would run ahead of the wheels.)
     board.updateWorldMatrix(true, false);
     const settings = (board.userData.settings ?? DEFAULT_SKATEBOARD_SETTINGS) as SkateboardSettingsValue, k = settings.overallScale;
-    const h = road.heading(spot.s), rx = Math.cos(h), rz = Math.sin(h), here = rider.renderPosition, edge = run.halfWidth - .15;
+    const h = run ? run.road.heading(run.spot.s) : 0, rx = Math.cos(h), rz = Math.sin(h), here = rider.renderPosition;
     let first = 0, second = 1;
     for (let i = 0; i < 4; i++) {
       const wheel = wheels[i], rolled = wheel.down;
@@ -413,7 +424,7 @@ export class DownhillEffects {
       wheel.press = board.visible ? 1 - .3 * smooth(.12, .25, high) - .7 * smooth(.32, .42, high) : 0;
       wheel.down = wheel.press > .05;
       wheel.behind = (wheel.at.x - here.x) * going.x + (wheel.at.y - here.y) * going.y + (wheel.at.z - here.z) * going.z;
-      wheel.off = Math.abs(spot.u + (wheel.at.x - here.x) * rx + (wheel.at.z - here.z) * rz) - edge;
+      wheel.off = run ? Math.abs(run.spot.u + (wheel.at.x - here.x) * rx + (wheel.at.z - here.z) * rz) - (run.halfWidth - .15) : -1;
       if (!rolled) wheel.was.copy(wheel.at);
       if (!cloud && wheel.down && wheel.off < .3) this.marks.drag(i, wheel.at, normal, hard * wheel.press); else this.marks.lift(i);
       if (i > 0 && wheel.behind < wheels[first].behind) { second = first; first = i; }
@@ -427,10 +438,10 @@ export class DownhillEffects {
       for (let n = Math.round(LOOK.breakaway * pace); n > 0; n--) this.wheelDust(wheels[n & 1 ? first : second], .5, 0, dt);
     } else if (ride.depth < .04) this.broke = false;
     // Even a straight run lifts a thin trail of earth from an unpaved road.
-    const dust = road.data.surface === 'dirt' ? Math.max(hard, pace * .09) : hard;
+    const dust = surface === 'dirt' ? Math.max(hard, pace * .09) : hard;
     if (dust > .02) for (let n = 0; n < 2; n++) {
       const wheel = wheels[n ? second : first];
-      if (wheel.down) for (let left = this.count(n, (LOOK.wheel[0] + LOOK.wheel[1] * v) * Math.min(1, dust * 2.2), dt); left > 0; left--) this.wheelDust(wheel, dust, Math.random(), dt, road.data.surface === 'dirt');
+      if (wheel.down) for (let left = this.count(n, (LOOK.wheel[0] + LOOK.wheel[1] * v) * Math.min(1, dust * 2.2), dt); left > 0; left--) this.wheelDust(wheel, dust, Math.random(), dt, surface === 'dirt');
     }
 
     // A cloud stirs a fine spray on a slide, with no grit, sparks or tyre marks.

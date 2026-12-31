@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Cue } from '../coach/types';
 import type { CustomLevelData, Level } from '../level';
 import { KING } from '../levels/king-tide';
 import type { EncounterRider } from './encounter';
@@ -17,9 +18,9 @@ import type { GromKind } from './tideTypes';
 // on them himself: the stools next door throw whoever is on them over his head, and that is open as long as he is out of breath.
 // Round two, the flood. The same over deep water: two leaps, then three, then four, as many as he has slapped his belly; and his
 // groms before them.
-// Round three, the race. The stools run past in two rows, and he sits on three more, out of reach, and throws coconuts. They
-// are spun out from under him, one after the other, and each time he comes down so hard that whoever did it is back where he set out.
-// The end. He is on his back in the water, and his own drum lies open. Five bounces on it beat the tide back out, and him with it:
+// Round three, the race. Two rows of logs and fishing nets run past. He sits on three more logs and throws coconuts.
+// Spin them out from under him, one after the other, and steer back to either row on the bounce.
+// The end. He is on his back in the water, and his own drum lies open. Four bounces and a body slam beat the tide back out:
 // the first drives him under, and he has to be gone after; the next sends him off along the lane, and is to be had again in the same
 // breath, and that drives him under the other way; and so on to the last.
 //
@@ -79,7 +80,9 @@ const out = (k: number): number => 1 - (1 - k) ** 3;
 const smooth = (t: number): number => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
 /** A clock that takes a moment to get going: what is hit is off at once, and yet not from one step to the next. */
 const underway = (t: number): number => t - .05 * (1 - Math.exp(-t / .05));
-const _v = new THREE.Vector3(), _bank = new THREE.Vector3(), _goal = new THREE.Vector3();
+const _v = new THREE.Vector3(), _bank = new THREE.Vector3();
+const SLAM_CUE: Cue = { word: 'BODY SLAM', keys: [{ action: 'grab', how: 'tap' }] };
+const JUMP_SLAM: Cue = { word: SLAM_CUE.word, keys: [{ action: 'jump', how: 'tap' }, ...SLAM_CUE.keys], join: '>' };
 
 export class TideEncounter extends TideStage {
   /** Seeded: the same try is the same try. */
@@ -91,6 +94,12 @@ export class TideEncounter extends TideStage {
   private gate: { x: number; y: number; z: number } | null = null;
 
   constructor(level: Level, root: THREE.Object3D, _data: CustomLevelData | null = null) { super(level, root); this.reset(true); }
+
+  get cue(): Cue | null {
+    const { rider } = this.scene;
+    if (this.health !== 1 || this.king.open !== 'navel' || !rider.alive || this.slamming) return null;
+    return rider.supported ? JUMP_SLAM : SLAM_CUE;
+  }
 
   override reset(hard: boolean): void {
     if (hard) this.seed = 0x51de;
@@ -325,10 +334,10 @@ export class TideEncounter extends TideStage {
 
   /** All the breath gone out of him, on a stool deep down, his bare crown a jump over the others. */
   private *winded(seconds: number): Script {
-    const { king: k, scene: { rider, plumb } } = this, seat = k.seat!;
+    const { king: k, scene: { rider } } = this, seat = k.seat!;
     k.openAt.set(seat.home.x, this.deck + BARE, seat.home.y); k.open = 'crown'; k.openFor = seconds;
     // (whoever is over him as he gets his breath back comes down on him yet: on his crown, or beside it, and that is one more than he can bear)
-    const over = (): boolean => plumb.on && rider.at.y > k.openAt.y - (Math.hypot(rider.at.x - k.openAt.x, rider.at.z - k.openAt.z) < 2.6 ? 1.6 : .3);
+    const over = (): boolean => rider.thrown > 0 && rider.at.y > k.openAt.y - (Math.hypot(rider.at.x - k.openAt.x, rider.at.z - k.openAt.z) < 2.6 ? 1.6 : .3);
     for (let t = 0, late = .8; !this.struck && (k.openFor > 0 || late > 0 && over()); t += this.dt) {
       k.openFor -= this.dt; if (k.openFor <= 0) { k.openFor = 0; late -= this.dt; }
       if (k.act === 'land' && t >= LINK.land) k.play('winded', seconds - t);
@@ -490,7 +499,7 @@ export class TideEncounter extends TideStage {
   }
 
   /** The last time it goes through the water too, and pushes the near row off, while the rider is still over it: there will be room for him to lie in. */
-  private *shoves(): Script { const { stools } = this, a = stools.near; stools.nearTo = KING.lane.near; yield* this.over(.9, (_, s) => { stools.near = lerp(a, stools.nearTo, s); }); }
+  private *shoves(): Script { const { stools } = this, a = stools.near; yield* this.over(.9, (_, s) => { stools.near = lerp(a, KING.lane.near, s); }); }
 
   // ---- the end -------------------------------------------------------------------------------------------------------
 
@@ -508,8 +517,7 @@ export class TideEncounter extends TideStage {
   /** He lies in the water, and his navel is as high over it as it is. */
   private floats(): void { const k = this.king; k.at.y = this.water.state.level; k.openAt.set(k.at.x, k.at.y + NAVEL, k.at.z); }
 
-  /** Five bounces. The first drives him under, and he comes up again further along the lane; the second sends him back along it, belly up, and can be had again in the same breath: and that one drives
-   * him under the other way. And left alone, he slaps for his tide. */
+  /** Four bounces and a slam. He dives after odd hits and slides back on even hits. Left alone, he slaps for his tide. */
   private *bellyUp(): Script {
     const { king: k, water } = this;
     for (let n = 1; n <= BOUNCES; n++) {
@@ -546,17 +554,19 @@ export class TideEncounter extends TideStage {
     const { king: k, water, stools } = this;
     if (k.open === 'belly') { this.health -= 1; this.wound(at); k.play('spun'); k.staff = 'wedged'; this.tell('boom', at); water.draw(); for (const s of stools.logs) if (s.solid && s !== this.on) s.knock(2.5); return; }
     if (k.open === 'crown') {
-      // (on over his head, the way the rider was going: from the stool he came from to one on the other side)
-      const { x, z } = k.at, dx = x - (this.last?.at.x ?? x), dz = z - (this.last?.at.z ?? z), on = 7.6 / (Math.hypot(dx, dz) || 1);
-      this.health -= 1; this.sends(rider, THROW.crown, x + dx * on, z + dz * on); this.wound(at); k.play('crowned'); return;
+      this.health -= 1; this.fling(rider, THROW.crown, .55); this.wound(at); k.play('crowned'); return;
     }
-    const n = BOUNCES + 1 - this.health, last = n === BOUNCES; this.health -= 1; if (last) { this.defeated = true; this.fences(1); }
+    const n = BOUNCES + 1 - this.health, last = n === BOUNCES;
+    // A soft landing leaves him exposed and gives the rider another full arc for the finishing slam.
+    if (last && !rider.slamming) { this.fling(rider, BOUNCE.off, .78); this.tell('bounce', at); return; }
+    this.health -= 1; if (last) { this.defeated = true; this.fences(1); }
     this.wound(at, rider.slamming ? 1.4 : 1); k.play('bounced', undefined, { count: n }); this.tell('boom', at, 1 + n / 10); this.tell('tideOut', at, n / BOUNCES); this.jolt(.55 + n * .09, true);
     this.ebb = n / BOUNCES; water.ring('splash', at.x, at.z, 1.7); if (last) water.leave(2.5); else water.rise(lerp(KING.sea.race, EBBS, n / (BOUNCES - 1)), 1.1);
-    // Off he goes. Either from under the rider, who is thrown to the row that runs the same way (and the second time it is the other way); or back again, and there he can be had in the same breath.
     if (last) this.fling(rider, BOUNCE.last);
-    else if (n % 2) { this.way = n > 1 ? -this.way as 1 | -1 : this.roll() < .5 ? 1 : -1; this.sends(rider, BOUNCE.under, k.at.x, this.way > 0 ? stools.near : KING.race.far); }
-    else this.sends(rider, BOUNCE.off, k.at.x, k.at.z, _goal.set(k.at.x - this.way * SHOOTS.far, water.goal + NAVEL, k.at.z));
+    else if (n % 2) {
+      this.way = n > 1 ? -this.way as 1 | -1 : this.roll() < .5 ? 1 : -1;
+      this.fling(rider, BOUNCE.under, .55);
+    } else this.fling(rider, BOUNCE.off, .78);
   }
 
   /** The tide goes out, and takes him with it. What he leaves behind has already found somebody. */

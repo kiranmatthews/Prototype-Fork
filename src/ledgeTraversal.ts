@@ -31,6 +31,7 @@ export const LEDGE_AWAY_INPUT_THRESHOLD = 0.55;
 export const LEDGE_AWAY_DOMINANCE_MARGIN = 0.05;
 
 export const LEDGE_CLIMB_HOLD_SECONDS = .75;
+const STICK_DEADZONE = .2;
 interface LedgeClimbControls {
   moveX: number; moveY: number;
   jumpHeld?: boolean; jumpPressed?: boolean;
@@ -47,24 +48,48 @@ export class LedgeClimbInput {
   private spinHeld = false;
   private towardSeconds = 0;
   private jumpSeconds = 0;
+  private rescueBlock: { stick: boolean; jump: boolean; spin: boolean } | null = null;
 
-  reset(input: LedgeClimbControls = {moveX: 0, moveY: 0}): void {
+  reset(input: LedgeClimbControls = {moveX: 0, moveY: 0}, rescued = false): void {
     const length = Math.hypot(input.moveX, input.moveY);
-    this.x = length > .2 ? input.moveX / length : 0;
-    this.y = length > .2 ? input.moveY / length : 0;
+    this.x = length > STICK_DEADZONE ? input.moveX / length : 0;
+    this.y = length > STICK_DEADZONE ? input.moveY / length : 0;
     this.jumpHeld = Boolean(input.jumpHeld || input.jumpPressed);
     this.spinHeld = Boolean(input.spinHeld || input.spinPressed);
     this.towardSeconds = this.jumpSeconds = 0;
+    this.rescueBlock = rescued ? { stick: length > STICK_DEADZONE, jump: this.jumpHeld, spin: this.spinHeld } : null;
+  }
+
+  /** Consume recovery mashing until the hands settle. Then each control
+   * re-arms independently, so a fresh jump can climb even with the stick
+   * still held. Filter before projection so the old stick cannot drop or
+   * shimmy the rider either. */
+  controls(input: LedgeClimbControls, settling: boolean): LedgeClimbControls {
+    const block = this.rescueBlock;
+    if (!block) return input;
+    block.stick = (settling || block.stick) && Math.hypot(input.moveX, input.moveY) > STICK_DEADZONE;
+    block.jump = (settling || block.jump) && Boolean(input.jumpHeld || input.jumpPressed);
+    block.spin = (settling || block.spin) && Boolean(input.spinHeld || input.spinPressed);
+    if (settling) return { moveX: 0, moveY: 0 };
+    if (!block.stick && !block.jump && !block.spin) {
+      this.rescueBlock = null;
+      return input;
+    }
+    return {
+      moveX: block.stick ? 0 : input.moveX, moveY: block.stick ? 0 : input.moveY,
+      jumpHeld: !block.jump && input.jumpHeld, jumpPressed: !block.jump && input.jumpPressed,
+      spinHeld: !block.spin && input.spinHeld, spinPressed: !block.spin && input.spinPressed,
+    };
   }
 
   update(dt: number, input: LedgeClimbControls, pullingToward: boolean): boolean {
     const length = Math.hypot(input.moveX, input.moveY);
-    const x = length > .2 ? input.moveX / length : 0;
-    const y = length > .2 ? input.moveY / length : 0;
+    const x = length > STICK_DEADZONE ? input.moveX / length : 0;
+    const y = length > STICK_DEADZONE ? input.moveY / length : 0;
     // Ignore analog jitter and strength changes. A neutral/repress or a clear
     // change of direction is a new request; the camera is not an input edge.
-    const freshDirection = length > .2 && (this.x === 0 && this.y === 0 || x * this.x + y * this.y < .8);
-    if (length <= .2 || freshDirection) { this.x = x; this.y = y; }
+    const freshDirection = length > STICK_DEADZONE && (this.x === 0 && this.y === 0 || x * this.x + y * this.y < .8);
+    if (length <= STICK_DEADZONE || freshDirection) { this.x = x; this.y = y; }
     this.towardSeconds = pullingToward ? (freshDirection ? dt : this.towardSeconds + dt) : 0;
     this.jumpSeconds = input.jumpHeld ? this.jumpSeconds + dt : 0;
     const requested = pullingToward && (freshDirection || this.towardSeconds > LEDGE_CLIMB_HOLD_SECONDS + 1e-8)

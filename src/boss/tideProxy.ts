@@ -322,25 +322,16 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _p = new THREE.Vector3
 
 // ---- the paint
 
-/** Nobody is behind it who has to be seen. */
-const OPAQUE = new THREE.Vector4(0, 0, 0, 0);
-/** Lights a whole body up for a moment: rgb, and how much of it (w), in any material. And lets somebody be seen who is behind it: where he is, and how much of it goes before him (w): a hole as
- * wide as he is, with a net for an edge. Numbers, not a new program: every material this has been done to shares the one its kind has. */
-export function tidePaint<M extends THREE.Material>(material: M, flash: THREE.Vector4, veil = OPAQUE): M {
+/** Hit and attack flashes change only the colour of the surface. */
+export function tidePaint<M extends THREE.Material>(material: M, flash: THREE.Vector4): M {
   material.onBeforeCompile = shader => {
-    shader.uniforms.tideFlash = { value: flash }; shader.uniforms.tideVeil = { value: veil };
-    shader.vertexShader = `varying vec3 tideHere;\n${shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ntideHere = mvPosition.xyz;')}`;
-    shader.fragmentShader = `uniform vec4 tideFlash, tideVeil; varying vec3 tideHere;
-      float tideNet(vec2 p) { vec2 q = mod(p, 2.); return q.x * .5 + q.y * .75 - q.x * q.y; }
-      ${shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (tideVeil.w > 0.) {
-        vec3 him = (viewMatrix * vec4(tideVeil.xyz, 1.)).xyz; vec2 off = (tideHere.xy * him.z / tideHere.z - him.xy) * vec2(1., .74), dot_ = floor(gl_FragCoord.xy);
-        if (tideHere.z > him.z + .7 && tideVeil.w * (1. - smoothstep(1., 1.5, length(off))) > tideNet(dot_) + .25 * tideNet(floor(dot_ / 2.)) + .03) discard;
-      }`).replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, tideFlash.rgb, tideFlash.w);\n#include <opaque_fragment>')}`;
+    shader.uniforms.tideFlash = { value: flash };
+    shader.fragmentShader = 'uniform vec4 tideFlash;\n' + shader.fragmentShader.replace(
+      '#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, tideFlash.rgb, tideFlash.w);\n#include <opaque_fragment>');
   };
   material.customProgramCacheKey = () => 'tide-flash';
   return material;
 }
 
 /** What the grey bodies are painted with: the colour in the points, lit, shadowed and hazed as the level's own plain solids are. */
-export const tideGrey = (flash = new THREE.Vector4(1, 1, 1, 0), veil?: THREE.Vector4): THREE.MeshLambertMaterial => tidePaint(new THREE.MeshLambertMaterial({ vertexColors: true }), flash, veil);
+export const tideGrey = (flash = new THREE.Vector4(1, 1, 1, 0)): THREE.MeshLambertMaterial => tidePaint(new THREE.MeshLambertMaterial({ vertexColors: true }), flash);

@@ -1,4 +1,6 @@
 import type * as THREE from 'three';
+import type { Cue } from '../coach/types';
+import type { LaunchCameraFrame, LaunchFraming } from '../launchCamera';
 import type { WipeoutCause } from '../character/wipeoutPolicy';
 import type { KiteFlightSpan } from '../kiteRoute';
 import type { KiteSail } from '../kiteTowVisual';
@@ -88,6 +90,8 @@ export interface EncounterRider {
   readonly grip: THREE.Object3D | null;
   /** A body slam is falling, or a spin attack is out. */
   readonly slamming: boolean;
+  /** A net has started a new flight, including a direct bounce without a grounded step. */
+  readonly springing: boolean;
   readonly spinning: boolean;
   /** Sliding along the ground on his feet, which goes through any enemy that a spin does. */
   readonly sliding: boolean;
@@ -214,8 +218,13 @@ export interface BossEncounter {
   readonly canFinish: boolean;
   /** Lens trauma, 0..1. */
   readonly shake: number;
-  /** It shows where the rider comes down itself, just now: the game's own cross is not drawn beside that. */
-  readonly plumbs?: boolean;
+  /** A surface the rider can land on that isn't part of the ground mesh. */
+  landingAt?(x: number, z: number): number | null;
+  /** A scripted launch can use the shared trampoline shot without changing the rider's movement. */
+  readonly launchCamera?: LaunchCameraFrame | null;
+  readonly launchFraming?: LaunchFraming;
+  /** A prompt from the same on-screen controls as the tutorial. */
+  readonly cue?: Cue | null;
   /** It has not come yet: its meter waits for it, and fills when it does. */
   readonly arriving?: boolean;
   /** Its own light, when it changes with the fight. */

@@ -16,7 +16,7 @@ assert.ok(only.every(name => PARTS.includes(name)), `parts, with commas between 
 
 const DT = 1 / 60, JOINT = .3, PLACE = .35, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const server = await createServer({ appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
-const { TideKing, RIGS } = await server.ssrLoadModule('/src/boss/tideKing.ts'), { ReviewFight, KING_SHEETS, staffOf } = await server.ssrLoadModule('/src/boss/tideReviewScenes.ts'), { KING_MEASURES } = await server.ssrLoadModule('/src/boss/tideKingRig.ts'), { ACT, AT, BOUNCES, LEAD, ROUND, SETS } = await server.ssrLoadModule('/src/boss/tideTimes.ts'), { rigPlan } = await server.ssrLoadModule('/src/boss/tideProxy.ts'), { exportRig, fitSkin, greyBody, readSkin } = await server.ssrLoadModule('/src/boss/tideSkin.ts');
+const { TideKing, RIGS } = await server.ssrLoadModule('/src/boss/tideKing.ts'), { ReviewFight, KING_SHEETS, staffOf } = await server.ssrLoadModule('/src/boss/tideReviewScenes.ts'), { KING_MEASURES } = await server.ssrLoadModule('/src/boss/tideKingRig.ts'), { ACT, AT, BOUNCES, LEAD, ROUND, SETS } = await server.ssrLoadModule('/src/boss/tideTimes.ts'), { rigPlan, tideGrey, tidePaint } = await server.ssrLoadModule('/src/boss/tideProxy.ts'), { exportRig, fitSkin, greyBody, readSkin } = await server.ssrLoadModule('/src/boss/tideSkin.ts');
 // (an exporter wants one)
 globalThis.FileReader ??= class { readAsArrayBuffer(blob) { void blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); }); } readAsDataURL(blob) { void blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString('base64')}`; this.onloadend?.(); }); } };
 const failures = [], fail = (what, how = '') => { failures.push(`${what} ${how}`); };
@@ -45,6 +45,18 @@ class Watch {
 const socket = (king, name) => king.rig.set.socket(name, V());
 
 if (only.includes('rigs')) {
+  // Both the proxy and a fitted skin keep their full silhouette when the king flashes.
+  const flash = new THREE.Vector4(1, 1, 1, .3);
+  for (const [material, source] of [
+    [tideGrey(flash), THREE.ShaderLib.lambert],
+    [tidePaint(new THREE.MeshStandardMaterial(), flash), THREE.ShaderLib.standard],
+  ]) {
+    const shader = { ...source, uniforms: {} };
+    material.onBeforeCompile(shader);
+    assert.ok(material.depthTest && material.depthWrite && !material.transparent && material.opacity === 1);
+    assert.doesNotMatch(shader.fragmentShader, /\b(?:discard|gl_FragDepth(?:EXT)?)\b/, 'the king must stay solid');
+    material.dispose();
+  }
   const hue = {}, colours = new Map();
   for (const spec of RIGS) {
     const plan = rigPlan(spec), body = greyBody(spec), g = body.geometry(), C = g.getAttribute('color').array, used = new Set(); let open = 0, inward = 0;
@@ -170,6 +182,22 @@ if (only.includes('pairs')) {
 
 if (only.includes('rest')) {
   const from = performance.now(), king = new TideKing(), built = performance.now() - from, times = [], prints = [];
+  // A stationary rider on the sand needs a real sightline past the crown, including on a phone.
+  const { TideShot } = await server.ssrLoadModule('/src/boss/tideShot.ts');
+  const { scene } = new ReviewFight({ part: 'king', act: 'idle' });
+  const feet = scene.rider.at, eye = V(), aim = V(), ray = new THREE.Raycaster(), solids = [];
+  king.cut(scene); king.present(1); king.root.updateMatrixWorld(true);
+  king.root.traverseVisible(o => { if (o.isMesh) solids.push(o); });
+  assert.ok(solids.length);
+  for (const aspect of [16 / 9, 428 / 926]) for (const behind of [2, 3.5, 5]) {
+    feet.copy(scene.king.at).add(V(0, 0, -behind));
+    const lens = new TideShot(aspect < 1);
+    lens.cut(scene); lens.solve(scene, feet, eye, aim, aspect);
+    assert.ok(eye.z > aim.z && eye.x === aim.x, 'the shot still faces north');
+    const toHead = V(0, 2.25, 0).add(feet).sub(eye);
+    ray.far = toHead.length(); ray.set(eye, toHead.normalize());
+    assert.equal(ray.intersectObjects(solids, false).length, 0, `king covers the rider ${behind} m behind him at aspect ${aspect}`);
+  }
   // The same fight twice over: the same king.
   for (let pass = 0; pass < 2; pass++) { const p = new Puppet(), out = []; p.play('idle'); king.cut(p.scene); for (const act of ACTS) { p.play(act); for (let i = 0; i < 24; i++) { p.step(); const t = performance.now(); king.update(DT, p.scene); times.push(performance.now() - t); } for (const s of ['socket_crown', 'palm_l', 'palm_r', 'sole_l']) out.push(...socket(king, s).toArray()); } prints.push(out); }
   { const i = prints[0].findIndex((x, i) => x !== prints[1][i]); if (i >= 0) fail('rest', `the same fight twice, and another king from ${ACTS[Math.floor(i / 12)]} on`); }

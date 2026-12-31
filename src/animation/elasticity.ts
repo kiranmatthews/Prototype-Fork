@@ -44,6 +44,7 @@ const PROFILES:Record<string,Amplitudes> = {
   'step-off':[.29,.61,.69,.12,.16],
   // Keyed D skid to a halt and standing jump charge: loose arms over legs that are working.
   'jak-skid':[.10,.10,.16,.07,.10], 'jak-charge':[.12,.08,.14,.08,.12],
+  'bail-ledge-reach':[.13,.30,.37,.10,.14], // wall kick, staggered reach and recoil
   'jak-ledge-catch':[.065,0,0,.035,.045], // hands stay planted while the hanging body rebounds
   'jak-ledge-climb':[.10,.03,.04,0,0], // supported feet retain their lengths during the settle
   fall:[.08,.06,.08,.08,.10], land:[.10,.06,.08,.10,.12],

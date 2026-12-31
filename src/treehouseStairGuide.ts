@@ -14,7 +14,7 @@ export class TreehouseStairPath {
   readonly segments: Segment[] = [];
   readonly length: number;
 
-  constructor(points: Point[], private readonly supports: CustomComponent[]) {
+  constructor(points: Point[]) {
     // Round only the flat landing corners; the actual ramp endpoints retain
     // their authored height and slope. The arc stays inside each landing.
     const rounded: Point[] = [points[0]];
@@ -63,16 +63,6 @@ export class TreehouseStairPath {
     }
     return best;
   }
-
-  blocksBoard(p: Point): boolean {
-    return this.supports.some(c => {
-      const angle = (c.yaw ?? 0) * Math.PI / 180, dx = p.x - c.p[0], dz = p.z - c.p[2];
-      const x = Math.cos(angle) * dx - Math.sin(angle) * dz, z = Math.sin(angle) * dx + Math.cos(angle) * dz;
-      const ramp = c.t === 'ramp', width = ramp ? c.w! : c.s![0], depth = ramp ? c.len! : c.s![2];
-      const floor = ramp ? c.p[1] + Math.max(0, Math.min(1, .5 - z / depth)) * c.rise! : c.p[1] + c.s![1] / 2;
-      return Math.abs(x) <= width / 2 + .25 && Math.abs(z) <= depth / 2 + .25 && p.y >= floor - .55 && p.y <= floor + 12;
-    });
-  }
 }
 
 export function createTreehouseStairPath(components: readonly CustomComponent[]): TreehouseStairPath | null {
@@ -92,7 +82,7 @@ export function createTreehouseStairPath(components: readonly CustomComponent[])
   }
   const last = flights[2], angle = (last.yaw ?? 0) * Math.PI / 180, exit = landings[3].s![0] / 2 + .45;
   points.push({ x: bottom.x + Math.sin(angle) * exit, y: bottom.y, z: bottom.z + Math.cos(angle) * exit });
-  return new TreehouseStairPath(points, [balcony, ...landings, ...flights]);
+  return new TreehouseStairPath(points);
 }
 
 /** Per-player direction latch: a held stick follows bends; releasing or

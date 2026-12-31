@@ -67,12 +67,17 @@ export async function withBrowser(test, start = main) {
         resolution: g.renderQualitySettings.regularResolution, toon: g.getShopifyToonDiagnostics(),
         set: l.shopifySet?.diagnostics, failed: g.getLoadingDiagnostics().failed, camera: g.camera.position.toArray() };
     });
+    // On a second visit the spawn can be grounded before the new
+    // Shopify set has drawn a frame. Check the new scene once it is live.
+    await page.waitForFunction(() => __game.player.freeSkate && __game.player.grounded &&
+      __game.getShopifyToonDiagnostics().active && __game.getLevel().shopifySet?.diagnostics?.clad > 0,
+      null, { polling: 250 });
     const arrival = await state();
+    console.log(arrival);
     assert.equal(arrival.resolution, 'max');
     assert.deepEqual(arrival.display, [viewport.width, viewport.height]);
     assert.ok(arrival.mounted && arrival.grounded && arrival.toon.active && arrival.set?.clad > 0);
     assert.deepEqual(arrival.failed, []);
-    console.log(arrival);
     const checkpoint = index => page.evaluate(index => {
       const g = __game, l = g.getLevel(), p = g.player;
       for (let i = 0; i < index; i++) if (!p.warpCheckpoint(l, 1)) throw Error('Bad checkpoint index');

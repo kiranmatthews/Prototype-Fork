@@ -4,12 +4,12 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { CarlisleMarineNet, marineFrameHeight, type MarineNetLayout } from './carlisleMarineNet';
 import { plainSpring, trampolineFloorClearance } from './ropeTrampolines';
 import { trampolineSurfacePresentations } from './trampolineSurface';
-import type { CustomLevelData } from './level';
+import type { CustomComponent, CustomLevelData } from './level';
 
 /**
- * THE TOON TRAMPOLINE: every trampoline in a park of the archived Shopify skate build (a level with `shopifyPark`, or a
- * course dressed as one: `shopifySet`), in
- * that park's own look instead of the rope trampoline's timber and knots.
+ * THE TOON TRAMPOLINE: the default spring in a park of the archived Shopify skate build
+ * (a level with `shopifyPark` or `shopifySet`). An explicit wood finish keeps the
+ * knotted rope bed and timber frame under the same toon light.
  *
  * A fat round cushion in the pad's own colour (the component's `color`), a dark bed with a pale ring and spot to aim
  * at, cream skirts and four stubby dark legs, each its own piece so that the park's toon light gives it a line of ink
@@ -20,6 +20,10 @@ import type { CustomLevelData } from './level';
  * and the whole of its top still throws a body that lands on it. The bed gives under a walker's weight and dips and
  * rings when it throws somebody, but no further than whatever lies under it.
  */
+
+function cushionSpring(c: CustomComponent | undefined): boolean {
+  return plainSpring(c) && c?.tex !== 'wood';
+}
 
 /** The cushion round the bed, as a share of the pad's shorter side, and its limits in metres. */
 const RIM = { share: 0.06, min: 0.3, max: 0.8 };
@@ -52,7 +56,7 @@ class ShopifyTrampolines {
       const pad = object as THREE.Mesh;
       if (!pad.isMesh || pad.userData.trampolineBounce === undefined || trampolineSurfacePresentations.has(pad)) continue;
       const c = data.components[pad.userData.editorIdx];
-      if (!c || !plainSpring(c)) continue;
+      if (!c || !cushionSpring(c)) continue;
       const [w, authored, d] = c.s ?? (c.t === 'mover' ? [6, 0.8, 6] : [5, 0.45, 5]);
       const thick = Math.max(0.08, authored), top = thick / 2;
       const rim = THREE.MathUtils.clamp(Math.min(w, d) * RIM.share, RIM.min, RIM.max), inset = rim - TUCK;
@@ -160,6 +164,6 @@ class ShopifyTrampolines {
 export function createShopifyTrampolines(data: CustomLevelData, ground: THREE.Object3D[]): ShopifyTrampolines | null {
   if (!data.shopifyPark && !data.shopifySet) return null;
   const plain = ground.some(object => object.userData.trampolineBounce !== undefined && !trampolineSurfacePresentations.has(object)
-    && plainSpring(data.components[object.userData.editorIdx]));
+    && cushionSpring(data.components[object.userData.editorIdx]));
   return plain ? new ShopifyTrampolines(data, ground) : null;
 }

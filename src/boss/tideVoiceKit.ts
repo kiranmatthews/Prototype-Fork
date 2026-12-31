@@ -587,8 +587,6 @@ export const cue = {
   }),
   /** Something of him is open. */
   open: (): Cue => make(.68, .5, (ctx, out, now) => { for (const [f, at] of [[784, 0], [1175, .07]] as const) { tone(ctx, out, now, { type: 'triangle', from: f * .97, to: f, gain: .24, attack: .02, glide: .05, decay: .34, at }); tone(ctx, out, now, { from: f * 2, to: f * 2, gain: .1, attack: .02, decay: .5, at }); } return .8; }),
-  /** The ring under a rider has come over what he is after. */
-  tick: (): Cue => make(.8, .09, (ctx, out, now) => { tone(ctx, out, now, { from: 2489, to: 2489, gain: .5, attack: .002, decay: .075 }); tone(ctx, out, now, { type: 'triangle', from: 4978, to: 4978, gain: .14, attack: .001, decay: .04 }); return .12; }),
   /** A piece of his crown on its way: a crack, and a board that hums as it turns, up there, once the blow is over: before that nobody hears it. */
   crownOff: (): Cue => make(1.4, .1, (ctx, out, now) => {
     wood(ctx, out, now, 310, .4); const hum = flutter(ctx, out, now + .4, 1.05, 23, 13, .92, 'sine');

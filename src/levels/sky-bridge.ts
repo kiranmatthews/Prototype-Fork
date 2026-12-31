@@ -3,7 +3,9 @@ import type { CustomComponent, CustomLevelData } from '../level';
 import { fallAwayPlatform, icePlatform } from '../surfaceBehavior';
 import { SUSPENSION_BEARER_X, SUSPENSION_BEARER_Y, SUSPENSION_BEARER_RADIUS, FROZEN_BOARD_GLAZE } from '../carlisleTimber';
 import { extendSkyBridge, SKY_HEIGHTS_GROUPS, type SkyIsland, type SkySpan } from './sky-bridge-heights';
+import { descendSkyBridge, SKY_DESCENT_GROUPS, SKY_BRIDGE_FINISH } from './sky-bridge-descent';
 export { SKY_HEIGHTS_FLIGHTS, SKY_HEIGHTS_RAILS } from './sky-bridge-heights';
+export { SKY_BRIDGE_FINISH } from './sky-bridge-descent';
 
 type P = [number,number,number];
 export const SKY_BRIDGE_ISLANDS = [
@@ -35,7 +37,6 @@ export const SKY_BRIDGE_SKATE_GAPS = [
   {name:'Cloudbreak',takeoff:-346,landing:-362,runup:-319,kicker:1.4},
   {name:'Last flight',takeoff:-457,landing:-473,runup:-446,kicker:1.6},
 ] as const;
-export const SKY_BRIDGE_FINISH: P = [0,0,-1459];
 const C: CustomComponent[] = [];
 const add = (c: CustomComponent) => C.push(c);
 const timber = (z:number,d:number,w=4.2,name='Lashed transverse boards',group=1) => {
@@ -75,7 +76,7 @@ ice(-122,16,3);add({t:'checkpoint',p:[0,0,-136],grp:3});
 timber(-149,5,4.2,'High-span boards one',4);timber(-157,5,4.2,'High-span boards two',4);
 falling(-165.5,6,4);ice(-189,15,4);add({t:'checkpoint',p:[0,0,-202],grp:5});
 falling(-215,7,5,1.05);falling(-224.5,7,5,1.05);
-add({t:'crystal',p:[0,.65,-479],grp:11});add({t:'gate',p:SKY_BRIDGE_FINISH,grp:11});
+add({t:'crystal',p:[0,.65,-479],grp:11});add({t:'gate',p:SKY_BRIDGE_FINISH,yaw:90,grp:33});
 add({t:'clock',p:[-2.7,0,5]});
 // The bonus remains outside both the ground route and the loaded grind rope.
 add({t:'platform',p:[5.1,-.65,-139],s:[4.2,1.3,6],tex:'coast-stone',color:'#d6cfb8',
@@ -140,8 +141,9 @@ for(const [i,[x,z]] of [
     add({t:'crate',p:[x,dy,z+dz],kind:'wood',
       nm:`Sky supply / section ${section} / cache ${i%2+1} / box ${j+1}`});
 }
-// Keep the final ollie's touchdown clear of the default centre-line switch.
-add({t:'crate',p:[-3.2,0,-1452.8],kind:'nitrobang',nm:'Nitro clear beside the observatory landing',grp:11});
+// Leave room between the last forest jump, the Nitro switch and the gate.
+add({t:'crate',p:[SKY_BRIDGE_FINISH[0]-5,SKY_BRIDGE_FINISH[1],SKY_BRIDGE_FINISH[2]],
+  kind:'nitrobang',nm:'Nitro clear at the forest gate',grp:33});
 for(const [i,[x,y,z,w,d]] of [
   [-12,-5,-12,16,12],[13,-9,-68,18,12],[-12,-7,-143,20,14],[14,-9,-216,18,12],
   [-13,-6,-276,20,12],[14,-9,-323,22,14],[-14,-7,-365,20,12],[14,-6,-408,22,14],
@@ -281,9 +283,10 @@ function suspension({near,far,x=0,width=4.2,group,boards,runway}:SkySpan){
   }
 }
 extendSkyBridge({add,island,suspension});
+descendSkyBridge(add);
 
 export const SKY_BRIDGE_LEVEL: CustomLevelData = {
-  v:1,name:'Sky Bridge',spawn:[0,.1,5],killY:-24,sky:'clouds',keepPlayFog:true,
+  v:1,name:'Sky Bridge',spawn:[0,.1,5],killY:SKY_BRIDGE_FINISH[1]-24,sky:'clouds',keepPlayFog:true,
   medalTimes:{gold:180,silver:207,bronze:234},
   cameraAirLift:.35,cameraLookAhead:5,
   atmosphere:{fogEnabled:true,fogNear:12,fogFar:64,fogColor:'#eef4f6',backdrop:'sky',
@@ -296,6 +299,6 @@ export const SKY_BRIDGE_LEVEL: CustomLevelData = {
     {id:6,nm:'Load-bearing ropes and grind handrails'},{id:7,nm:'Temple landings and continuous rock shafts',editorOnly:true},
     {id:8,nm:'VI · Windline grind'},{id:9,nm:'VII · Cloudbreak ollie'},
     {id:10,nm:'VIII · Cloudbell grind'},{id:11,nm:'IX · last flight'},
-    {id:12,nm:'Cumulus scenery banks',editorOnly:true},...SKY_HEIGHTS_GROUPS],
+    {id:12,nm:'Cumulus scenery banks',editorOnly:true},...SKY_HEIGHTS_GROUPS,...SKY_DESCENT_GROUPS],
   components:C,
 };

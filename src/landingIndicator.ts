@@ -109,6 +109,12 @@ export class LandingIndicator {
       normal.copy(UP);
       fatal = !!crate.nitro;
     }
+    const body = level.boss?.landingAt?.(x, z);
+    if (body != null && body <= top && body > floor) {
+      floor = body;
+      normal.copy(UP);
+      fatal = false;
+    }
     if (fatal) return null;
     // Ground under a boss's sea is nowhere to land: out there is a gap like any other.
     const sea = level.boss?.seaAt?.(x, z) ?? -Infinity;

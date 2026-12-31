@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { TITAN_DECK_Y, TITAN_END_X, TITAN_STAGE } from '../levels/caldera-vert';
+import { TITAN_END_X, TITAN_STAGE } from '../levels/caldera-vert';
 import { SEA, SPLASH_AT } from './lukeLagoon';
 import { biteShader, enamelShader, LukeTeeth } from './lukeTeeth';
 import type { LukePose } from './lukeActing';
@@ -965,7 +965,6 @@ const skinFragment = /* glsl */`
   ${enamelShader}
   #ifdef PALMS
     uniform vec4 rider;
-    uniform mat4 projectionMatrix;
     // The broad back of the hand has triangles larger than a wheel.
     // Evaluate the shadow where the light meets the skin, after both
     // have been interpolated. Keep it visible through the strike flash.
@@ -981,22 +980,6 @@ const skinFragment = /* glsl */`
       float gap = length(d*vec3(.76,1.65,.524));
       return max(sun, .70*(1.-smoothstep(.33,1.92,gap)));
     }
-    // A recoiling finger can pass between the skater and the camera.
-    // Reserve space behind the board along these rays only. Do this
-    // after interpolation so overlapping pads and their nails retain
-    // the same depth order, independent of their triangulation.
-    float behindSkater(vec3 eye) {
-      if (rider.w < .5 || abs(projectionMatrix[1].z) > .0001) return gl_FragCoord.z;
-      vec3 feet = (viewMatrix * vec4(rider.xyz,1.)).xyz;
-      vec2 delta = eye.xy*(feet.z/eye.z)-feet.xy;
-      float radius = length(delta-vec2(0.,1.1));
-      // Fingers below the coping must still wrap around its front.
-      float height = rider.y + dot(delta,viewMatrix[1].xy) - ${TITAN_DECK_Y.toFixed(2)};
-      float slot = (1.-smoothstep(2.37,4.22,radius))*smoothstep(1.09,1.76,height);
-      // Leave the palm ahead of the cuff even at the start of a rebound.
-      float push = slot*.916*max(0.,3.46-feet.z-eye.z);
-      return gl_FragCoord.z - .5*projectionMatrix[3].z*push/(eye.z*(eye.z+push));
-    }
   #endif
   uniform float cool;
   uniform vec4 splash;
@@ -1006,9 +989,6 @@ const skinFragment = /* glsl */`
   float kind(float i) { return 1. - smoothstep(.1, .9, abs(style.x - i)); }
   float sat(float x) { return clamp(x, 0., 1.); }
   void main() {
-    #ifdef PALMS
-      gl_FragDepth = behindSkater(toEye);
-    #endif
     vec3 n = normalize(surface), v = normalize(toEye);
     vec3 key = normalize(vec3(-.6, .68, .62));
     float fur = kind(0.), skin = kind(1.), gold = kind(2.), teal = kind(3.), teeth = kind(4.);

@@ -76,6 +76,7 @@ import { forgetRetiredFeatureData, installLocalResetListener } from "./localGame
 import { FIRST_LEVEL_ID, OPENS_NEW_GAME, firstSteps } from "./firstSteps";
 import type { Coach } from "./coach/coach";
 import { coachFor } from "./coach/courses";
+import { CoachScreen } from "./coach/screen";
 import { Input } from "./input";
 import { requiresTerrainSupportBuildCheck } from "./terrainSupportBudget";
 import {
@@ -839,7 +840,17 @@ function applyTheme(): void {
   skyHazeColor.value.copy(sceneFogColor);
   skyHazeStrength.value=(!level.water||level.isCampaignMap)&&atmosphere.backdrop==='painted sky'&&atmosphere.fogEnabled?(level.isCampaignMap ? .78 : 1):0;
   skyOpaqueBackdrop.value=atmosphere.backdrop==='painted sky'?1:0;
-  skyProjection.setHazeElevation(atmosphere.hazeElevation??SKY_PRESETS[skyPreset].hazeElevation??.26);
+  if (skyPreset === 'clouds' && !skystreamSkyActive && !level.water && atmosphere.backdrop === 'sky' && atmosphere.fogEnabled) {
+    // Looking down the descent stretches the panorama's clamped last row
+    // into spokes. Use the existing haze across the bottom 6% of the image.
+    // Invert cfgSkyTex so every mip meets the fog at the same angle.
+    const horizon = presetHorizonV(skyPreset);
+    const elevation = (v: number) => Math.sin((v - horizon) * Math.PI / SKY_K);
+    skyHazeStrength.value = 1;
+    skyProjection.setHazeElevation(elevation(.06), elevation(0));
+  } else {
+    skyProjection.setHazeElevation(atmosphere.hazeElevation??SKY_PRESETS[skyPreset].hazeElevation??.26);
+  }
   skyProjection.setStormGlow(0,Math.PI);stormSquall.stop();
   scene.fog = editorViewActive || !atmosphere.fogEnabled ? null :
     new THREE.Fog(sceneFogColor, atmosphere.fogNear, atmosphere.fogFar);
@@ -1187,7 +1198,7 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
   // His board is posed for this frame: the rail sparks are struck from where it rides.
   grindSparks.update(camera, dt, player.renderSnapVersion, gameplayAnimation?.skate.retarget.board ?? null,
     player.grindSparkRail);
-  if (level.downhillRoad) downhillEffects ??= new DownhillEffects(scene);
+  if (level.downhillRoad || player.fastSkate.active) downhillEffects ??= new DownhillEffects(scene);
   downhillEffects?.update(camera, dt, player, gameplayAnimation?.skate.retarget ?? null, sun, level.downhillRoad);
   if (renderer.getContext().isContextLost()) return;
   // Game-owned UI shares the world resolution on every device.
@@ -1575,11 +1586,23 @@ const bossUI = new BossPresentation();
 const gameInterface = new GameInterfaceSurface(competitionUI);
 /** The friend beside you on the first level (src/coach/). He belongs to one built Level, and every other has none. */
 let coach: Coach | null = null;
+// A boss can borrow the tutorial's device-aware button cues without its lessons or input assistance.
+let bossHints: CoachScreen | null = null;
+const hintSpot = new THREE.Vector3();
 function syncCoach(): void {
   if (coach?.level === level) return;
   coach?.dispose();
   coach = coachFor(level, firstSteps, import.meta.env.BASE_URL);
-  gameInterface.coach = coach?.screen ?? null;
+  if (!coach && level.boss?.cue !== undefined) {
+    if (!bossHints) {
+      bossHints = new CoachScreen();
+      bossHints.prepare(['jump', 'grab']);
+    }
+  } else if (bossHints) {
+    bossHints.dispose();
+    bossHints = null;
+  }
+  gameInterface.coach = coach?.screen ?? bossHints;
 }
 const campaign = new CampaignStore();
 let worldMapController: WorldMapController | null = null;
@@ -4761,11 +4784,11 @@ function updateCamera(dt: number): void {
   // a course that asks for more of this camera (trampolineCamera) has them
   // lifted over him about that line, never turned off it.
   const launch = level.hudMode==='bonus' || (level.verticalLoop&&!level.verticalLoop.launchCamera)
-    ? null : player.launchCameraPresentation;
+    ? null : player.launchCameraPresentation ?? level.boss?.launchCamera ?? null;
   const sideZone = zoneDirection==='E' || zoneDirection==='W';
   const sideShot = !!viewMatch && viewMatch.weight>.5 && cameraSideWeight(viewMatch.view,viewTravel)>.5;
   const sideLaunch = sideZone || (!!launch && sideShot);
-  launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch,level.trampolineCamera);
+  launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch,level.trampolineCamera,level.boss?.launchFraming);
   // The chase already includes scenery in its pitch and distance solve.
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,
     subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
@@ -5224,7 +5247,7 @@ function currentHudState(): HudState {
   const comboPreview = player.comboHudPreview;
   return {
     competitionFinishing: competition?.phase === 'finishing',
-    scoreChallengeActive: !!level.skateCollectathon || !!player.downhill, // (a slide or a close shave is worth seeing the name and the worth of)
+    scoreChallengeActive: !!level.skateCollectathon,
     parkGoal: level.skateCollectathon ? `${level.skateCollectathon.collected}/${level.skateCollectathon.tokens.length} ${level.skateCollectathon.exitReady ? 'EXIT OPEN' : level.skateCollectathon.noun}` : undefined,
     points: player.points,
     comboPoints: player.comboPoints,
@@ -5422,7 +5445,9 @@ function advanceFrame(nowMs: number): void {
   }
   if (!level.boss || editor.active) bossUI.render(level.boss, true, 0);
   // (a take plays back without him: it already holds whatever he pressed)
-  coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
+  const hideHints = gameFlow.blocksGameplay || editor.active || replayer.active;
+  coach?.frame(dt, paused, hideHints);
+  if (bossHints && (hideHints || paused)) bossHints.frame(0, true);
   if (gameFlow.blocksGameplay || editor.active || paused) ui.setEnemyLab();
   if (soundTraceEnabled && !gameFlow.blocksGameplay && !editor.active && !paused) {
     soundTraceHud ??= createSoundTraceHud();
@@ -5457,7 +5482,7 @@ function advanceFrame(nowMs: number): void {
     acc = 0;
     // (straight from a ride down a hill road into the editor, of that level or of another: its wind and its dust stay behind)
     if (downhillSound.playing) sfx.stopLoops();
-    downhillSound.stop(); downhillEffects?.update(camera, 0, player, null, null, null);
+    downhillSound.stop(); downhillEffects?.clear();
     sky.position.copy(camera.position);
     skyMist.position.copy(camera.position);
     updateSeaHorizon();
@@ -5815,6 +5840,12 @@ function advanceFrame(nowMs: number): void {
   // main water draw and coast-only post chain. In lite mode the ocean's
   // quality switch makes these hooks a cheap feature-disable path.
   coach?.place(camera, player, dt);
+  if (bossHints && !hideHints && !paused) {
+    const cue = level.boss?.cue ?? null;
+    bossHints.show(cue);
+    bossHints.frame(dt, !cue);
+    bossHints.place(camera, hintSpot.set(1.3, 1.45, 0).add(player.renderPosition), 1, dt);
+  }
   // Read the final physics step. Conversions, deaths and checkpoint jumps
   // must change the card on the very frame the player sees them.
   ui.setEnemyLab(current.id === 'enemy-lab' && !gameFlow.blocksGameplay && !editor.active && !paused &&

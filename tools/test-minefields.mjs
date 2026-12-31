@@ -97,13 +97,26 @@ await withBlockworksRuntime(async r => {
       l.activateCheckpoint(l.checkpoints[0], 0); b.light(b.list[3], .05); for (let i = 0; i < 20; i++) l.update(1 / 60); assert.equal(b.gone(7), true);
       l.reset(false); assert.deepEqual(b.list.map(c => c.state), ['spent', 'spent', 'spent', 'set']); l.reset(true); assert.ok(b.list.every(c => c.state === 'set'));
     }
-    // Nobody gets on his board in earth too soft for wheels. (Hold Jump and push: elsewhere that is a mount.)
-    for (const soft of [true, undefined]) { const l = one([{ p: [14, 0, -30] }], soft ? { soft } : {}), p = play(l, 0, 6, 90, () => ({ y: 1, jump: true })); assert.equal(p.freeSkate, !soft, `soft ${soft}`); }
-    // And whoever comes on to it riding has the board under his arm: he runs on a few steps with what way he had, and is not stopped dead.
+    // Old user levels may still carry the soft flag. Opening and saving one
+    // must preserve its charges without changing the normal mount or ride.
     {
-      const l = build(fixture([{ id: 7, p: [0, 0, -24], s: [30, 24], charges: [{ p: [14, 0, -30] }], soft: true }])); let rode = 0, off = null, run = 0;
-      play(l, 0, 6, 200, (_i, q) => { if (q.freeSkate) rode = q.speed; else if (rode && off === null) off = q.pos.z; if (off !== null) run = Math.max(run, off - q.pos.z); return { y: off === null ? 1 : 0, jump: true }; });
-      assert.ok(rode > 8, 'he was riding'); assert.ok(off !== null && off < -11.5 && off > -13.5, `the board is up where the soft ground begins (${off})`); assert.ok(run > .8 && run < 5, `and he runs it out (${run.toFixed(2)} m)`);
+      const source = fixture([{ id: 7, p: [0, 0, -24], s: [30, 24], charges: [bed(5, -24)], soft: true }]);
+      const saved = normalizeCustomLevelData(JSON.parse(JSON.stringify(build(source).captureData())));
+      assert.deepEqual(saved?.minefields, source.minefields);
+      const l = build(saved);
+      const push = () => ({ y: 1, jump: true });
+      const rider = play(l, 0, -15, 60, push);
+      assert.ok(rider.freeSkate && rider.pos.z < -15, 'a standing push inside the field mounts');
+      let mountedOutside = false;
+      const through = play(l, 0, 6, 180, (_, q) => {
+        if (mountedOutside) assert.ok(q.freeSkate, 'crossing a field never forces a dismount');
+        mountedOutside ||= q.freeSkate && q.pos.z > -12;
+        return push();
+      });
+      assert.ok(mountedOutside && through.freeSkate && through.pos.z < -15, 'rode into the field');
+      assert.equal(on(l).list[0].state, 'set');
+      play(l, 5, -15, 120, push);
+      assert.notEqual(on(l).list[0].state, 'set', 'the wheels still trigger pressure plates');
     }
     // Rotten wood: it breaks under him and nothing goes off. Broken it stays, for it is what he found, until the course begins anew.
     {
@@ -134,6 +147,23 @@ await withBlockworksRuntime(async r => {
       const hot = make(true), { p, on: steps, held } = ride(hot); assert.ok(steps > 10, 'he is on the pipe'); assert.equal(p.state, 'dead', 'whoever stays on it goes up with it'); assert.ok(held > 5 && held < 12, `after its stride (${held.toFixed(1)} m)`);
       assert.deepEqual(on(hot).list.filter(c => Math.abs(c.pos.x) > 5).map(c => c.state), Array(5).fill('set'), 'what lies further off has nothing to do with it');
       const cold = make(false), other = ride(cold); assert.ok(other.on > 30); assert.notEqual(other.p.state, 'dead', 'a pipe with no wire bears him'); assert.ok(on(cold).list.every(c => c.state === 'set'));
+      // A bed ordinarily spares a player standing above it. The wire carries
+      // the blast even when the walker stops well short of the stride limit.
+      for (const wired of [false, true]) {
+        const l = one([bed(0, -1), bed(7, -1)], { ...beds, fuse: .55 }, [pipe(0, wired)]);
+        let caught = false;
+        const walker = play(l, 0, 8, 130, (_, q) => {
+          if (q.tightropeWalking) {
+            caught = true;
+            assert.equal(on(l).list[0].state === 'set', !wired);
+            return {};
+          }
+          return { y: 1, jump: q.pos.z < 5.4 && q.pos.z > 4.9 };
+        });
+        assert.ok(caught && !walker.grindRail);
+        assert.equal(walker.state === 'dead', wired);
+        assert.equal(on(l).list[1].state, 'set', 'the distant bed stays quiet');
+      }
     }
     // What goes off by itself does so when he comes near, once.
     { const l = one([{ p: [3, 0, -14], wake: 12 }]), b = on(l); play(l, 0, 6, 30, () => ({})); assert.equal(b.list[0].state, 'set'); play(l, 0, -4, 90, () => ({})); assert.equal(b.list[0].state, 'spent'); }
@@ -165,6 +195,6 @@ await withBlockworksRuntime(async r => {
     assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [], spots: [[0, 0, 1]] }])), null, 'the two kinds do not mix');
     assert.ok(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8], charges: [{ p: [0, 0, 0], show: .5 }] }], [{ t: 'decor', dkind: 'groveload', p: [0, 0, 0], minefieldTrap: 1 }])));
     assert.equal(normalizeCustomLevelData(fixture([{ id: 1, p: [0, 0, 0], s: [8, 8] }], [{ t: 'decor', dkind: 'groveload', p: [0, 0, 0], minefieldTrap: 2 }])), null, 'a piece can only go up with a field that is there');
-    console.log('PASS pressure fields, hidden Nitro, and charges buried one by one: clicks, patches, seams, jumps, cords, checkpoints, soft ground, rotten wood, lamps, wired pipes, blasts and set pieces, replay and validation.');
+    console.log('PASS pressure fields, hidden Nitro, and charges buried one by one: clicks, patches, seams, jumps, cords, checkpoints, board access, rotten wood, lamps, wired pipes, blasts and set pieces, replay and validation.');
   } finally { setEditorBuild(false); for (const l of levels) l.dispose(); }
 }, { modulePath: '/src/levels/codex-lab.ts' });

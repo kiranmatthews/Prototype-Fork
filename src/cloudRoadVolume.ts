@@ -260,7 +260,9 @@ void main(){
     float alpha=1.0-exp(-cloud*ds*2.5),weight=(1.0-sum.a)*alpha;
     sum.rgb+=weight*light;sum.a+=weight;
     if(!assigned&&sum.a>.015){owner=s;assigned=true;if(owner<uRange.x-.005||owner>uRange.y+.005)discard;}
-    if(!hit&&sum.a>.08){first=t;hit=true;}if(sum.a>.995)break;
+    // Interpolate the first visible depth without moving chunk ownership.
+    if(!hit&&sum.a>.08){first=t+ds*(.5-(sum.a-.08)/weight);hit=true;}
+    if(sum.a>.995)break;
   }
   if(sum.a<.015||owner<uRange.x-.005||owner>uRange.y+.005)discard;
   vec4 view=modelViewMatrix*vec4(vOrigin+ray*first,1.0),clip=projectionMatrix*view;

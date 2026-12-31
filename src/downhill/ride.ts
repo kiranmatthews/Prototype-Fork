@@ -1,7 +1,7 @@
 import { clamp, mix, smooth } from './course';
 
-/** How a board goes down a road at speed. Only courses with a `downhill` field ride by these; the
- * shared movement tuning is untouched. Metres, seconds, m/s and m/s².
+/** The tuck and the slide are shared with the free board at speed. Only a road supplies bends,
+ * grip at the edges and automatic following. Metres, seconds, m/s and m/s².
  *
  * Three things a rider can be: up on the board (room to lean, the wind holds him back), folded in a
  * tuck (hardly any wind, hardly any lean: in a hard bend the wheels let go) or thrown sideways in a
@@ -52,12 +52,8 @@ export const DOWNHILL = Object.freeze({
   /** The slide begins above this speed. Below it a brake is only a brake. */
   slideFrom: 8.5,
   slideUntil: 6.5,
-  /** A slide is a trick in a bend that asks for this much, m/s², once it has been held this many seconds. */
-  worth: [3, .5] as const,
   /** Put back on the road after a fall he is already rolling this fast. */
   again: 14,
-  /** Seconds a line of tricks waits for the next one once he is neither sliding nor tucked. */
-  link: 1.1,
 });
 
 export interface DownhillControls {
@@ -148,8 +144,10 @@ export class DownhillRide {
     return mix(DOWNHILL.hold[0], tucked, this.tuck);
   }
 
-  step(dt: number, controls: DownhillControls, place: DownhillPlace): DownhillPush {
-    const { speed: v } = place, steer = clamp(controls.steer, -1, 1);
+  /** One brake gesture for both motors. The side is set at entry so steering back out
+   * of a slide doesn't swap the planted hand. Only roads can suggest an upcoming bend. */
+  gesture(dt: number, controls: DownhillControls, v: number, road?: DownhillPlace): void {
+    const steer = clamp(controls.steer, -1, 1);
     if (Math.abs(steer) > .35) this.lastSteer = steer > 0 ? 1 : -1;
 
     // THE BRAKE IS THE SLIDE. Let go within `tap` seconds it was a flick, which runs on by itself and turns him in.
@@ -157,7 +155,7 @@ export class DownhillRide {
     let slide = controls.brake && v > (this.sliding ? DOWNHILL.slideUntil : DOWNHILL.slideFrom);
     if (slide) {
       if (!this.sliding) {
-        const bend = place.bend(9);
+        const bend = road?.bend(9) ?? 0;
         this.side = Math.abs(steer) > .35 ? (steer > 0 ? 1 : -1) : Math.abs(bend) > .004 ? (bend > 0 ? 1 : -1) : this.lastSteer;
         this.slideTime = 0; this.tapped = false;
       }
@@ -171,7 +169,21 @@ export class DownhillRide {
     this.sliding = slide;
     this.slideTime = slide ? this.slideTime + dt : 0;
     this.ease(dt, slide ? 0 : clamp(controls.tuck), slide);
+  }
 
+  /** How far into the brief turn-in impulse he is, and speed lost to dragging the wheels. */
+  get bite(): number {
+    return this.sliding && this.slideTime < DOWNHILL.flick
+      ? smooth(0, .09, this.slideTime) * (1 - smooth(DOWNHILL.tap, DOWNHILL.flick, this.slideTime)) : 0;
+  }
+
+  scrub(speed: number): number {
+    return this.depth * (DOWNHILL.scrub[0] + DOWNHILL.scrub[1] * speed) * (this.tapped ? DOWNHILL.light : 1);
+  }
+
+  step(dt: number, controls: DownhillControls, place: DownhillPlace): DownhillPush {
+    const { speed: v } = place, steer = clamp(controls.steer, -1, 1);
+    this.gesture(dt, controls, v, place);
     const d = this.depth, t = this.tuck, bend = place.bend(0), need = v * v * bend;
     const grip = mix(this.hold(need, place.forgiven), DOWNHILL.slideHold, d);
     let across = need * mix(mix(DOWNHILL.follow[0], DOWNHILL.follow[1], t), DOWNHILL.follow[2], d)
@@ -179,8 +191,7 @@ export class DownhillRide {
       - place.drift * mix(DOWNHILL.settle[0], DOWNHILL.settle[1], d);
     across = clamp(across, -grip, grip);
     // a slide turns him in as it starts
-    if (slide && this.slideTime < DOWNHILL.flick)
-      across += this.side * DOWNHILL.tighten * smooth(0, .09, this.slideTime) * (1 - smooth(DOWNHILL.tap, DOWNHILL.flick, this.slideTime));
+    across += this.side * DOWNHILL.tighten * this.bite;
     // the edge helps whoever slides there, or stands up and steers for the middle
     const out = place.u < 0 ? -1 : 1, edge = Math.abs(place.u) - place.halfWidth + MEASURED_HALF;
     if (place.drift * out > -.4) {
@@ -199,7 +210,7 @@ export class DownhillRide {
 
     this.push.turn = across / Math.max(1, v);
     this.push.gain = DOWNHILL.pull * place.slope - mix(DOWNHILL.wind[0], DOWNHILL.wind[1], t) * v * v
-      - d * (DOWNHILL.scrub[0] + DOWNHILL.scrub[1] * v) * (this.tapped ? DOWNHILL.light : 1) - (Math.abs(across) > 5 ? DOWNHILL.leanCost : 0);
+      - this.scrub(v) - (Math.abs(across) > 5 ? DOWNHILL.leanCost : 0);
     return this.push;
   }
 }

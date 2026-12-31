@@ -629,7 +629,7 @@ export class PlayableSkateMotion {
    * proportions could no longer be taken off. */
   private stepRoadPose({deltaSeconds, applyDeformations}: PlayerAnimationOverlayContext, fresh: boolean): DownhillPose | null {
     const p = this.p;
-    if (!p.downhill) {p.roadPose?.reset(); return null;}
+    if (!p.downhillMotion) {p.roadPose?.reset(); return null;}
     const pose: DownhillPose = p.roadPose ??= new DownhillPose(this.retarget.rig.jointsById, this.body, this.retarget.board);
     const riding = this.enabled && this.nativeOwner === null && p.freeSkate && this.lastPose !== null && !this.iceBlend &&
       !this.standDismountActive && this.phase !== 'foot' && this.phase !== 'mount' && this.phase !== 'dismount';
@@ -1412,8 +1412,10 @@ export class PlayableSkateMotion {
       }
     } else if (mounted) {
       if (this.phase === 'foot' || this.phase === 'air') this.ride();
-      // (down a hill road at speed a stick held forward folds him into the tuck: only X still pushes)
-      const pushing = !parkHeld && !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25 && !p.downhill?.weight);
+      // The board is still coming round after a powerslide lets go. Keep both
+      // shoes planted until the pose settles before starting another kick.
+      const pushing = !parkHeld && !input.grabHeld && !p.fastSkate.active &&
+        (this.speedRecoveryPush || !charge && input.moveY > .25 && !p.downhill?.weight);
       const pushSpeedAllowed = this.speedRecoveryPush || Math.abs(p.speed)<19;
       // Riding and charging are one body on the same springs: going from one
       // to the other is not a cut, so nothing is faded.

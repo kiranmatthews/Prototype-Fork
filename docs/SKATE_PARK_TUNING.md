@@ -49,6 +49,44 @@ Shopify Beach and Shopify Atlantis (`shopifyPark` in level data) support crossin
 
 Rail grinds strike Shopify's continuous sparks from the board (`src/grindSparks.ts`) on top of the game's own bursts. Ropes strike none.
 
+## Tucks and powerslides at speed
+
+Hold the stick along the moving board to tuck. Tap a brake and steer to tighten a turn. Hold it longer to shed speed. Circle (Q) still steps off at a stop. L2 (I) holds the stopped board. X (Space) still pushes, charges and releases the ollie. The arrow keys and WASD follow the same directions as the stick.
+
+| Direction of travel on screen | Tuck | Straight brake |
+| --- | --- | --- |
+| Away from the camera | Up | Down |
+| Toward the camera in a chase | Down | Up |
+| Side view, traveling right | Right | Left |
+| Side view, traveling left | Left | Right |
+| Diagonal | Along the diagonal | Opposite diagonal |
+
+The stick passes through the same course or camera frame as a regular carve, including a held direction through a boulder camera cut. The forward component along the nose controls the tuck. The component across it determines the sliding side. Either brake button leaves the stick free to aim a turn. Braking straight keeps the heading. A locked side view keeps the rider on the line.
+
+### When it engages
+
+[FastSkate](../src/downhill/fastSkate.ts) reads the speed at the wheels on each supported step. It needs no course setting. Powderkeg Peak's First Tracks and Powderkeg Run both use this path.
+
+| At factory settings | What changes |
+| --- | --- |
+| 12 m/s cruise | Ordinary pushes, stops and carves |
+| Reach 22.08 m/s | Enable the two gestures at 96% of Board Charged Speed |
+| Stay above 18.86 m/s | Keep them available through a runout or small speed dip, down to 82% |
+| Fall below that band | A slide in progress can continue down to 6.5 m/s. The ordinary brake finishes the stop |
+
+The lower bound for both thresholds is the greater of 8.5 m/s and 2 m/s above the effective cruise speed. This keeps a slow custom tune from turning every push into a tuck. The thresholds are separate so crossing one seam repeatedly won't pump the arms. A steep drop, a long push in a chase or a boost can all qualify. A slope requirement would lose the turn just as the hill flattens out.
+
+- **Tuck.** Between 60% and 94% forward stick, the rider folds progressively. At full tuck the two quadratic drag terms fall to about 41% of normal, the same wind ratio as [Low Road](LOW_ROAD.md). The wheels retain their rolling resistance. Gravity, push speed, the earned X overdrive and surface speed limits still apply. The tuck alone never accelerates a board on the flat. Pushing uphill uses the climb rules.
+- **Slide.** A release within 0.24 s completes a light 0.4 s flick. A hold blends into full braking over the existing brake ramp. The initial bite and board angle can increase the tuner's turn rate by up to 5/3, stopping at the requested heading. The glove side stays fixed during a slide. The pose, glove contact, skid marks and wind use the same code as the hill roads.
+- **Other controls.** Walking, balancing a manual, grinding, jumping, bailing, wall riding, loops, vert and the pipe landing grace keep their own controls. So do ice, sticky ground, deep sand, conveyors, moving supports and trampolines. A quick up/down manual flick still wins. Landing requires a fresh speed check. A spin, manual or rail can take the rider out of the pose immediately. The next tuck or slide starts from the visible pose. After a slide both shoes stay planted until the board straightens, even if the stick is already asking for another push.
+- **Dedicated descents.** A [downhill run](../src/downhill/run.ts) keeps its own handling at its existing speeds. A free board never receives road following, a road camera, road checkpoints, traffic or road fall rules. Neither gesture awards points or starts a combo. The score and trick plates stay in scoring events.
+
+### Reproducing the checks
+
+`node tools/test-fast-skate.mjs` drives a plain ramp, a runout, eight directions under two camera frames, both side views and a chase facing the rider. At 26 m/s a 0.1 s tap into a right turn covers 43° in half a second, compared with 30° carving. Starting at 30 m/s on the flat, a second of forward stick leaves 26.77 m/s tucked and 24.74 m/s upright. The upright comparison replays the same inputs under the previous rules.
+
+`POWDERKEG_START=summit node tools/test-powderkeg-journey.mjs` rides the final descent, brakes into the works yard, steps off, opens the gate and finishes. `npm run check:low-road` covers the dedicated runs, both stances, the two sliding hands and wheel contact.
+
 ## Park camera and mounting
 
 Park and competition levels (and any non-boulder level with Chase Camera enabled) are filmed by the Shopify park camera (`src/parkChaseCamera.ts`): Shopify's chase arm on the flat and on foot, its orbit on the right stick or mouse drag, and BoneMan's own wall frame blended over both on banks and in vert air by how steep he stands. Boulder chases keep their own camera, and linear levels keep the course camera.
@@ -66,6 +104,8 @@ Hang time off a park's vert stays on that vert, round its curves as well as alon
 Abandon Ship (a rapid double tap of X in an ollie's air) works in a free-roam park and in a judged competition run as it does on a course; the pair's first tap is the board's double jump, as one tap is in every level. A vert air's third release throws the board there too. A take recorded before the board rules keeps a competition rider on the board through both: there the double tap's second press is spent, and so is a vert air's third release.
 
 ## Existing saves and recordings
+
+New recordings carry `fastSkatePolicy` version 1. An older recording plays with its original free-board drag, steering and braking, independently of its overdrive version.
 
 An edited platforming value takes precedence when an old save contains conflicting drive settings. If only the former park slider was edited, its value becomes the shared setting. Old recordings also map changes to those four sliders onto the shared controls. Recordings made with the former park motor can follow a different route under the shared physics.
 

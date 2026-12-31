@@ -53,6 +53,8 @@ as ended when that batch is done.
 
 ## Guardrails
 
+- Keep solid characters and scenery opaque when they pass between the camera and Boneman. Do not cut or fade a window around him, change fragment depth to reveal him, or draw him through solid objects. Improve the sightline with camera framing, animation or placement.
+
 - **Use Tripo or Meshy for modelling and rigging.** Follow the tool named in the brief. When either tool is suitable, use the one available on the owner’s account. On Tripo, use Smart Mesh and the web app’s plan credits. On Meshy, select smart topology and set the target polygon budget. Generate complex props, architecture pieces, enemy skins and characters as separate assets. Build simple rectangles, walls, frames, transparent doors and glass by hand. Use a Crash 4 aesthetic imagegen pass for each modelling reference. Set the budget before generation and check the exported triangle count before integration. **30,000 triangles is the maximum per model.** A small prop such as a pizza slice should use about 5,000 or fewer. Keep the approved geometry at every viewing distance.
 
 - World units are approximately metres; Three.js is right-handed, Y-up, and the normal corridor direction is negative Z.
