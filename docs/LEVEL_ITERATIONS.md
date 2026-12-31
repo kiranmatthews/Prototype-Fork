@@ -23839,3 +23839,28 @@ to skate through the last two loads.
   `node tools/hogsworth-harbour-greybox/play.mjs boxes` collected all 191
   harbour crates, banked the 40 bonus crates and finished with the crystal
   and gem.
+
+## 2027-01-01 — Jungle Ruins (Grey Box) Bonus · Fern Reliquary
+
+About **14 minutes from prompt to the first playable all-crate clear**.
+The [room](../src/levels/jungle-ruins-greybox-bonus.json) turns Sunken
+Plaza, the Great Temple and the Sun Rail into one side view. The parent
+already has long board sections and 18 rails, so the climb stays on foot.
+Each of three overhead switches adds a pair of crates to the final grind.
+
+Bounce up through the outlines and break the column as it appears on the
+way down. The first switch caps the three diamonds in the well. Keep the
+wooden arrow for the second switch, which builds the striped stair. Bounce
+once on the striped crate to fill the jade gallery and again to catch its
+lip. Clear the supports on the way back down. Breaking the arrow or stair
+early puts its switch beyond a double jump. The floor still leads to the
+keystone lift and the exit.
+
+The level validator passed and all 29 outlines were wired. In Chromium at
+MAX (1280 × 720), the menu run earned the gem with 49/49 in 58.4 seconds,
+no deaths, bails or console errors. Skipping all three switches in the
+physics test gave 20/49. Falls at the well and the rail reset the puzzle.
+The linked session test preserved the parent inventory and checkpoint on
+failure and banked 49 at Sunken Plaza on success. The Jungle Ruins checks
+passed. The broader bonus test stopped in the Monkey Luke fixture when it
+tried to set the read-only `TitanEncounter.phase` property.
