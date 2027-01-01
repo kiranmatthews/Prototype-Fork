@@ -25072,3 +25072,28 @@ as did the level validator. The crate audit found no unwired outlines.
 From MENU at MAX (1600 × 900), the input replay earned the gem with
 40/40 in 33.4 seconds, no deaths and no console errors. The linked run
 banked the 40 alongside all 191 harbour crates.
+
+## 2027-01-01 — Dusty Road Bonus · two trips off the winch
+
+About **four and a half minutes from prompt to first playable clear**.
+In [Cactus Cache](../src/levels/dusty-road-bonus.ts) the first arrow
+teaches a held bounce. The three-high tower on the trestle needs to
+last for two launches. Follow the fruit right and spin into the switch.
+Come back to the same arrow and take the left branch through the cargo.
+Only then break the tower and grind through the downhill freight.
+
+A wider deck leaves room to turn before catching the rail. I extended
+the bench and moved the supports, downhill run and exit together.
+The seven landing surfaces passed 11,350 support checks and 7,030
+side sweeps. The platform, brace and rail scan found no overlapping faces.
+
+Breaking the tower on arrival left four outlines. Breaking it after the
+first launch left four solid crates beyond a charged double jump and spin.
+Both mistakes gave 21/25 after the full grind. The low route gave 9/25.
+None of eight repeated jump and spin patterns hit the right switch when
+aimed straight at the tower. Retrying restored all three switches.
+
+Chromium at MAX (1280 × 800) confirmed 25/25 with the gem in 38.63
+seconds and 21/25 without it after the early cut. Both runs finished
+without deaths, bails, failed loads or console errors. The Dusty Road
+bonus tests, level validation and TypeScript passed.

@@ -3,14 +3,14 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
 import {runInputPilot} from './test-puzzle-trilogy.mjs';
 import {runThemedBonusJourney} from './themed-bonus-pilot.mjs';
-import {runDryWash} from './dusty-road-bonus-pilot.mjs';
+import {runCactusCache,runDryWash} from './dusty-road-bonus-pilot.mjs';
 const out=process.env.DUSTY_CRATE_OUTPUT??'/tmp/dusty-crates';await mkdir(out,{recursive:true});
 if(!process.argv.includes('--main-only'))await withBlockworksRuntime(async r=>{
  r.course=r.sourceModule.DUSTY_ROAD_BONUS_COURSE;r.id='bonus-bryce-canyon';
  const tuning=JSON.stringify(r.TUNING), {p,l}=r;
  const reset=()=>{
   p.respawn(l,true);l.update(0);
-  assert.ok(l.crates.every(c=>c.alive && !c.bangUsed && !!c.pending===!!c.wasOutline),'restore crates and both circuits');
+  assert.ok(l.crates.every(c=>c.alive && !c.bangUsed && !!c.pending===!!c.wasOutline),'restore crates and all switches');
   assert.equal(p.cratesBroken,0);
  };
  const lower=runInputPilot(r,runDryWash);
@@ -18,6 +18,20 @@ if(!process.argv.includes('--main-only'))await withBlockworksRuntime(async r=>{
  assert.ok(l.crates.filter(c=>c.wasOutline).every(c=>c.pending),'the lower trail must leave the hoist and freight locked');
  await writeFile(out+'/bonus-negative.json',JSON.stringify(lower,null,2));
  reset();
+ // One player spins through the tower. The other fires the loading switch
+ // and cuts down the arrow one bounce too soon. Both still ride the whole rail.
+ for(const mistake of ['rush','cut']){
+  const run=runInputPilot(r,ctx=>runCactusCache(ctx,{mistake}));
+  const missed=l.crates.filter(b=>b.alive&&!b.metal&&!b.bang);
+  assert.equal(run.state,'finished');
+  assert.equal(run.deaths,0);
+  assert.equal(run.gemEarned,false);
+  assert.ok(missed.length>0 && missed.every(b=>r.source.components[b.mesh.userData.editorIdx].nm==='Return cargo'));
+  assert.ok(missed.every(b=>b.pending===(mistake==='rush')),'cargo should be solid only after the first launch');
+  assert.equal(run.cratesBroken+missed.length,l.totalCrates);
+  await writeFile(out+'/bonus-'+mistake+'.json',JSON.stringify(run,null,2));
+  reset();
+ }
  const positive=runInputPilot(r,runThemedBonusJourney);
  assert.equal(positive.state,'finished');assert.equal(positive.cratesBroken,l.totalCrates);assert.equal(positive.deaths,0);assert.equal(positive.gemEarned,true);
  assert.ok(l.crates.filter(c=>c.bang).every(c=>c.bangUsed));
@@ -25,7 +39,7 @@ if(!process.argv.includes('--main-only'))await withBlockworksRuntime(async r=>{
  reset();
  verifyCachePlatforms(r);
  assert.equal(JSON.stringify(r.TUNING),tuning);
- console.log('PASS Cactus Cache: both shortcuts blocked, low trail, full freight grind, all-box gem and reset');
+ console.log('PASS Cactus Cache: low trail, both early cuts, two-way winch, freight grind, all-box gem and reset');
 },{modulePath:'/src/levels/dusty-road-bonus.ts',source:m=>m.DUSTY_ROAD_BONUS_LEVEL,levelId:'bonus-bryce-canyon',controlFrame:()=>({x:0,z:-1}),maxFrames:18000});
 
 // Independent starting poses probe the faces that a clean run never touches.

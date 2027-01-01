@@ -7,13 +7,33 @@ function* enterYard(c) {
   yield* c.hop([4.8, 0, 0], 'drop into the loading yard');
 }
 
-/** Drive the same two switches in a standalone room or a live detour. */
-export function* runCactusCache(r) {
+// Clear the three-high tower without spinning, then steer the rebound.
+// Use the same arrow in both directions before taking down the supports.
+function* swing(c, p, arrow, floor, target, label) {
+  const x = arrow.mesh.position.x, dir = Math.sign(target - x);
+  yield* c.walk([x - dir * 1.9, floor, 0], label + ' approach');
+  yield* c.charge();
+  yield* c.tick({ jumpReleased: true });
+  yield* c.until(() => p.vVel < .7, {}, { label: 'rise beside the winch', limit: 60 });
+  yield* c.tick({ jumpHeld: true });
+  yield* c.tick({ jumpReleased: true });
+  yield* c.until(() => p.vVel > 15, () => ({ ...c.steer([x, floor, 0]), jumpHeld: true }),
+    { label: 'land on the intact arrow', limit: 90 });
+  yield* c.until(() => p.grounded, () => ({
+    ...c.steer([p.pos.y > floor + 6.5 ? target : x, floor, 0]), spinHeld: p.pos.y > floor + 7,
+  }), { label, limit: 160 });
+  c.check(arrow.alive && Math.abs(p.pos.y - floor) < .05, 'lost the tower or missed the deck');
+  yield* c.stepFor(30);
+}
+
+/** Play through the rail and gate even after wasting the winch. */
+export function* runCactusCache(r, { mistake } = {}) {
   const c = puzzleControls(r), { p, l } = r, deaths = p.totalDeaths;
   const arrow = c.crateNamed('Hoist · arrow'), lift = c.crateNamed('Hoist · lift switch');
+  const winch = c.crateNamed('Winch · arrow'), loading = c.crateNamed('Loading switch');
   const dispatch = c.crateNamed('Freight switch');
-  const steps = l.crates.filter(b => b.wasOutline && b.mesh.position.x < dispatch.mesh.position.x);
-  const freight = l.crates.filter(b => b.wasOutline && b.mesh.position.x > dispatch.mesh.position.x);
+  const wiredTo = key => l.crates.filter(b => b.wasOutline && b.groupIds.some(id => key.groupIds.includes(id)));
+  const steps = wiredTo(lift), cargo = wiredTo(loading), freight = wiredTo(dispatch);
   const sealed = () => freight.length > 0 && freight.every(b => b.pending);
   yield* enterYard(c);
   c.check(steps.length && steps.every(b => b.pending) && sealed(), 'crates active before their switch');
@@ -23,7 +43,7 @@ export function* runCactusCache(r) {
   yield* c.charge();
   yield* c.tick({ jumpReleased: true });
   yield* c.until(() => lift.bangUsed, () => ({ ...c.steer([x, 0, 0]), jumpHeld: true, spinHeld: p.pos.y > 7 }), { label: 'bounce and spin at the top of the fruit trail', limit: 140 });
-  c.check(arrow.alive && steps.every(b => !b.pending) && sealed(), 'the lift must reveal only the steps');
+  c.check(arrow.alive && steps.every(b => !b.pending) && cargo.length && cargo.every(b => b.pending) && sealed(), 'the lift must reveal only the steps');
   yield* c.until(() => p.grounded, () => c.steer([x - 2, 0, 0]), { label: 'land beside the hoist', limit: 180 });
   yield* c.stepFor(20);
   yield* c.hit(arrow, 'dismantle the hoist');
@@ -42,11 +62,29 @@ export function* runCactusCache(r) {
   yield* c.until(() => p.grounded, () => c.steer(landing), { label: 'double jump to the trestle', limit: 120 });
   c.check(Math.abs(p.pos.y - landing[1]) < .05, 'missed the timber deck');
 
+  if (mistake !== 'rush') {
+    yield* swing(c, p, winch, landing[1], loading.mesh.position.x - 1, 'bounce east to load the return cargo');
+    c.check(loading.bangUsed && cargo.every(b => !b.pending && b.alive) && sealed(), 'the winch must load only the west row');
+  }
+  const west = Math.min(...cargo.map(b => b.mesh.position.x));
+  if (!mistake) {
+    yield* swing(c, p, winch, landing[1], west + .35, 'bounce back west and spin through the cargo');
+    c.check(cargo.every(b => !b.alive), 'missed the return cargo');
+  }
+  yield* c.hit(c.crateNamed('Winch · support · tier 1'), 'cut down the winch');
+  c.check(!winch.alive, 'the winch arrow survived');
+  if (mistake) {
+    const target = mistake === 'rush' ? loading.mesh.position.x : west + 1.5;
+    yield* c.walk([target, landing[1], 0], 'stand beneath the missed load');
+    yield* tryFromBelow(c, p, 'try to salvage the load with a charged double jump and spin');
+    c.check(loading.bangUsed === (mistake !== 'rush') && cargo.every(b => b.alive), 'deck jump replaced the arrow');
+  }
+
   const grind = () => {
     const lean = p.balance + p.balanceVel * .12;
     return { moveX: p.state !== 'grind' ? 1 : Math.abs(lean) < .05 ? 0 : -Math.sign(lean), grindHeld: true };
   };
-  yield* c.until(() => p.pos.x >= 32, { moveX: 1 }, { label: 'run to the brass rail', limit: 180 });
+  yield* c.until(() => p.pos.x >= deck.p[0] + deck.s[0] / 2 - 4, { moveX: 1 }, { label: 'run to the brass rail', limit: 180 });
   yield* c.until(() => p.state === 'grind', grind, { label: 'catch the freight rail', limit: 90 });
   c.check(!dispatch.bangUsed && sealed(), 'freight loaded before grinding the switch');
   yield* c.until(() => dispatch.bangUsed, grind, { label: 'grind through the freight switch', limit: 180 });
@@ -55,8 +93,8 @@ export function* runCactusCache(r) {
   c.check(p.state === 'grind', 'left the rail before collecting its last crate');
   yield* c.until(() => p.grounded && p.state !== 'grind', grind, { label: 'land on the rollout', limit: 150 });
   yield* c.until(() => p.state === 'finished', { moveX: 1 }, { label: 'collect the roadside stacks and cross the gate', limit: 350 });
-  c.check(p.cratesBroken === l.totalCrates && p.totalDeaths === deaths, 'incomplete freight delivery');
-  c.check(p.gemEarned === !p.bonusMode, 'incorrect gem credit');
+  c.check(p.cratesBroken === l.totalCrates - (mistake ? cargo.length : 0) && p.totalDeaths === deaths, 'incorrect freight tally');
+  c.check(p.gemEarned === (!p.bonusMode && !mistake), 'incorrect gem credit');
   return { id: r.id, state: p.state, cratesBroken: p.cratesBroken, totalCrates: l.totalCrates, deaths: p.totalDeaths - deaths, gemEarned: p.gemEarned };
 }
 
@@ -82,7 +120,7 @@ export function* runDryWash(r) {
   yield* tryFromBelow(c, p, 'try the lift switch without its arrow');
   c.check(!l.crates.some(b => b.bangUsed) && c.crateNamed('Trestle step 1').pending, 'floor jump bypassed the lift');
   const freightSwitch = c.crateNamed('Freight switch');
-  for (const [edge, y] of [[23, -2.75], [34, -3.6], [44, -3.6], [52, -3.6]]) {
+  for (const [edge, y] of [[23, -2.75], [38, -3.6], [48, -3.6], [56, -3.6]]) {
     yield* c.walk([edge-1, p.pos.y, 0], 'walk the lower road');
     if (Math.abs(edge - freightSwitch.mesh.position.x) < 2) {
       yield* tryFromBelow(c, p, 'try the freight switch from the wash');
