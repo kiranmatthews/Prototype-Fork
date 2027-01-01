@@ -25120,3 +25120,29 @@ The level and platform checks passed, with no coplanar overlaps in
 145 sampled poses. An intentional fall restored the parent inventory.
 On separate finishes, Waterfall Climb banked 40 and 46 respectively.
 Chromium at MAX (1280 × 720) awarded the gem in 43.1 seconds.
+
+## 2027-01-01 — Jungle Ruins (Grey Box) Bonus · save the west arrow
+
+About **three minutes to the first playable 49/49** in this ten-minute
+pass on [Fern Reliquary](../src/levels/jungle-ruins-greybox-bonus.json).
+The well teaches the difference between bouncing and spinning. Hold Jump
+on the middle arrow for the high crate, then break the support. All 12
+spin timings missed the crate. The run that broke the arrow and tried
+a double jump finished one short.
+
+Keep the temple arrow even after ringing the west bell. The east bell
+fills both jade galleries. Double back and take the same arrow left for
+the five crates above the entrance. A long jump from that balcony could
+salvage the well crate, so the outer lip moved in 1.6 m. All 17 repeat
+attempts missed. The landing side stayed put. The return court is 16 m
+shorter to keep the pace up after the grind.
+
+Breaking the arrow after the west bell paid 44/49. Spinning through
+the striped stair paid 33/49. Skipping every switch paid 9/49. Falls
+at the well and the final rail restored all 40 outlines. The linked
+test banked zero on failure and paid the full 49 once on success.
+
+The validator and 15 deck landings passed. The scan found no competing
+faces across 65 lift positions.
+From MENU at MAX in Chromium (1280 × 720), the revised balcony run
+collected 49/49 and the gem in 67.6 seconds with no deaths or bails.
