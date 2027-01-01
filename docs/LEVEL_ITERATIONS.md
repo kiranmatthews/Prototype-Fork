@@ -25443,3 +25443,29 @@ gem in 54.5 seconds with no deaths, bails or console errors.
 In the linked run, dying in the blast banked zero and preserved the
 parent checkpoint and inventory. The retry banked 45. A separate
 early blast run banked 43 at Banana Meadow.
+
+## 2027-01-01 — Carlisle Coast (Grey Box) Bonus · The last hoist
+
+It took about six minutes from the prompt to the first 21/21 clear
+in a ten-minute pass on [Springtide Skippers](../src/levels/carlisle-coast-greybox-bonus.json).
+
+The home cable now forks. The regular net bounce lines up the rider with
+a low silver switch. Stay down until it raises the cargo, then ollie at
+the red bands and catch the steel lids. Grind through all four wooden
+boxes to the delivery switch. Its two parcels appear under the drop to
+the quay. Two boxes moved out of the starting stack to keep the total
+at 21. The last mast now carries both the cable and the high switch.
+
+The original line still reached the exit on the board for 15/21. Three
+takeoffs spanning four metres each collected all seven boxes at the
+fork. Tapping Jump and Spin at three rates on the home cable gave
+14 or 15 out of 21. Jumping off the upper row early gave 18/21.
+
+All 18 outlines are wired. Restarting hid the six raised crates and
+the two delivery parcels again. Ground checks passed at 26,985 points,
+as did 72 landings on the new steel lids and switches. The geometry
+scan found no overlapping faces at 17 times in the moving net’s cycle.
+
+Selecting the bonus from MENU at MAX/native in Chromium (1440 × 810)
+gave 21/21, the gem, 85 fruit and a life. The rider stayed mounted with
+no deaths, bails or console errors. The level validator passed.
