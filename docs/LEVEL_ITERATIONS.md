@@ -25634,3 +25634,29 @@ mistakes still gave 24/27 and 23/27.
 The direct playtest link loaded the revised bonus in Chromium at MAX
 (1600 × 900). The replay finished in 1,740 frames with both switches,
 27/27 and the gem. No deaths, bails, failed loads or console errors.
+
+## 2027-01-01 — Deadwater Park (Grey Box) Bonus · Two return blasts
+
+About **four minutes from prompt to the first playable revision** of the
+[Valve House](../src/levels/deadwater-park-greybox-bonus.json) during a
+20-minute design pass. The dry lids give the crouch jump enough height
+to spin the first switch. Its teal pipe leads back to two outlines behind
+the charge. At the tank, the left float has to reach the crest with a lit
+fuse. Cross over the right float and ring the bell to fill its two outlines.
+Those boxes came from the prize counter, keeping the total at 32. Each bank
+extends 45 cm farther into the tank.
+
+- Detonating either charge before its pair appeared left 30/32. Spending
+  both early left 28/32. Spins and slams aimed at the back row could no
+  longer reach those boxes. A fresh attempt earned the gem.
+- A mistimed intake left 20/32 even after timing the other float correctly.
+  Breaking the arrow after the bell left 23/32. Skipping both pumps left
+  8/32. All three runs got out through the drain without a death.
+- Four boosted jumps from the lid tripped the switch. Eight attempts from
+  bare ground missed the two high switches. All 72 support checks passed.
+  Drops, side approaches and the full run showed no platform pass-through.
+  The face check found no overlaps within 7 mm at low, middle or high tide.
+- The level validator passed. All 18 outlines have switches. At MAX/native
+  in Chromium (1600 × 900), the run earned 32/32 and the gem in 5,928
+  steps with no deaths or console errors.
+  The linked ride banked 32 for 146/146, the crystal and the gem.

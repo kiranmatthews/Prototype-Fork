@@ -63,19 +63,28 @@ A death after pickup keeps the crystal for that run.
 At the end of the Flying Fish handrail, follow the left row of fruit and ollie from the
 short red stripe onto the round bonus stone. The room is this grey box's own
 [Deadwater Valve House](../src/levels/deadwater-park-greybox-bonus.json).
-Jump on the dry TNT and get clear. Its blast trips the valve behind it and fills
-the outlines on the first hatch. Slam through the strapped boxes.
 
-At the tank, light a floating charge at low water so it explodes up by the gold
-mark. Get back on the bank while the fuse burns. The other float gives you a
-second try. For all 32, set off both. You can also swim across and take the
-lower drain to the exit.
+Jump over the dry TNT. Crouch on the left strapped lid and fully charge
+your jump. Jump again near the peak and spin at the high **!**. The teal
+pipe leads back to two boxes that just appeared behind the TNT.
+Slam the lids, clear the delivery, then go back to light the dry charge
+and get clear. If it explodes while the boxes are outlines, the pair
+stays out of reach.
 
-The valve brings up the arrow box under the high striker. Hold Jump as you
-land on it, then double jump straight up to ring the bell. Bounce again, this
-time to the right. Collect the life before slamming through the upper hatch.
-Hop back left to break the arrow box, then take the red spring to the prize
-counter. The room banks its boxes on a successful return.
+At the tank, jump on the **left** charge at low water. Retreat to the bank.
+The three-second fuse lets the water lift the blast to the gold valve.
+Follow the orange pipe to the arrow, double jumping over the right charge.
+Hold Jump as you land on the arrow, jump again near the peak and spin
+to ring the bell. Steer left on the way down to save the arrow.
+
+The bell fills the upper hatch and a second pair of boxes at the end of
+the teal pipe. Go left, light the **right** charge at low water and return
+to the bank. The second blast clears that pair. If you miss them, the
+low drain and red spring still lead out.
+
+Go right on the second arrow bounce. Collect the life before slamming
+through the upper hatch. Hop back left to break the arrow box, then take
+the red spring to the prize counter. The room banks its boxes on return.
 
 The main count is **114** including 100 breakable boxes and 14 checkpoint boxes. The three ordinary switches
 and the green switch are separate. Add the Valve House's **32** to get **146**.
@@ -178,6 +187,7 @@ node tools/deadwater-park-greybox/map.mjs > /tmp/deadwater-map.svg
 node tools/deadwater-park-greybox/play.mjs tour
 node tools/deadwater-park-greybox/play.mjs keys --record=/tmp/deadwater-crystal.json
 node tools/deadwater-park-greybox/play.mjs bonus
+node tools/deadwater-park-greybox/valve-house-order.mjs
 node tools/deadwater-park-greybox/play.mjs trial
 node tools/deadwater-park-greybox/play.mjs recovery
 node tools/deadwater-park-greybox/play.mjs restarts
@@ -188,7 +198,8 @@ node tools/crate-placement-report.mjs --levels deadwater-park-greybox --json /tm
 The pilots read the editor source and feed controls at the game's fixed step. `tour` takes
 the low road with three ticks of button delay. `keys` uses digital directions for the
 main boxes and crystal. `boxes` does that ride with a stick. `bonus` also plays the Valve
-House and checks the gem. `trial` takes the watch and races the gold time. `recovery`
+House and checks the gem. `valve-house-order.mjs` checks each early blast, both early
+blasts together and a full retry. `trial` takes the watch and races the gold time. `recovery`
 checks the uncharged vert, early ollie, landings on both sides, countersteering, both canopy
 routes, the falling awning, missed rail catches, switch clearance and checkpoint restores. It also takes early
 and late ollies through the Typhoon boxes, rolls off the same ramp and rides the three loops
