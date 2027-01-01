@@ -252,7 +252,7 @@ import {
   validRelicTime,
   resolveMedalTimes, validMedalTimes, defaultMedalTimes,
   type MedalTimes, type TimeMedal,
-  isCampaignLevel, campaignLevelById, previousCourseForId, levelAllowsBonus, levelAllowsCrystal,
+  isCampaignLevel, campaignLevelById, previousCourseForId, defaultStartWarpPad, levelAllowsBonus, levelAllowsCrystal,
   type CampaignLevelProgress,
 } from "./campaign";
 import {
@@ -6602,7 +6602,8 @@ export class Level {
       if(entry.id !== 'enemy-lab' && !this.builtFromData?.emberCourt&&!this.gentle)this.placeClock(); // no trial watch on the practice wharf
       this.placeComboOrb(); // optional, explicitly authored secret challenge
     }
-    if((isCampaignLevel(entry.id)||previousCourseForId(entry.id))&&this.hudMode!=='bonus'&&this.hudMode!=='hub'&&!this.isBossLevel&&!this.skatepark)
+    if ((this.builtFromData?.startWarpPad ?? defaultStartWarpPad(entry.id)) &&
+        this.hudMode !== 'bonus' && this.hudMode !== 'hub' && !this.isBossLevel && !this.skatepark)
       this.placeStartWarpPad();
     this.bakeDecor(); // any batched decor the builder didn't flush itself
     this.jungleAssets?.flush();
@@ -11558,10 +11559,13 @@ export class Level {
       const angle=THREE.MathUtils.degToRad(c.yaw??0);
       this.checkpointTrips.push({center:new THREE.Vector3(...c.p),forward:new THREE.Vector3(-Math.sin(angle),0,-Math.cos(angle)),width:size[0],minY:c.p[1]-size[1]/2,maxY:c.p[1]+size[1]/2});
     }else this.tumbleBoxes.push(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...c.p),new THREE.Vector3(...size)));
-    const ghost = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({
+    // The ejector tests a directed crossing through its centre, not the
+    // entire box. Keep the editor footprint aligned with that native plane.
+    const ghost = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], c.checkpointTrip ? .12 : size[2]), new THREE.MeshBasicMaterial({
       color: 0xffb54b, transparent: true, opacity: 0.18, depthWrite: false,
     }));
     ghost.position.set(...c.p);
+    if (c.checkpointTrip) ghost.rotation.y = THREE.MathUtils.degToRad(c.yaw ?? 0);
     ghost.visible = false;
     ghost.userData.editorGhost = true;
     this.root.add(ghost);
@@ -22734,7 +22738,7 @@ export class Level {
   }
 
   private placeStartWarpPad():void {
-    if(!this.gateSpec||this.startWarpPosition||this.builtFromData?.startWarpPad===false)return;
+    if(!this.gateSpec||this.startWarpPosition)return;
     this.root.updateMatrixWorld(true);
     const spawn=this.spawnPos, floor=this.nearbyFloorY(spawn.x,spawn.z,spawn.y);
     // Do not manufacture a platform across an intentionally unsupported spawn.

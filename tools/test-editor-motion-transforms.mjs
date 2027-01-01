@@ -505,7 +505,7 @@ try {
     editor.playtest = {};
     editor.hooks.canInspect = () => true;
     const before = JSON.stringify(editor.data);
-    editor.editCourse({startOnBoard:false,ledgeGrabs:true,wallPlants:true,ledgeAssist:0});
+    editor.editCourse({startOnBoard:false,startWarpPad:false,ledgeGrabs:true,wallPlants:true,ledgeAssist:0});
     assert.equal(editor.commits,0);
     for (const bad of [{spawnY:10,ledgeGrabs:1},{startOnBoard:true,spawnZ:"bad"},{wallPlants:false,ledgeAssist:2},{foe:"carrier"}]) {
       assert.throws(()=>editor.editCourse(bad));
@@ -513,12 +513,13 @@ try {
       assert.equal(editor.commits,0);
     }
     const x = editor.data.spawn[0];
-    editor.editCourse({spawnX:"+=2",killY:-25,startOnBoard:true,wallPlants:false,ledgeAssist:.4,perfectGrindBoost:true});
+    editor.editCourse({spawnX:"+=2",killY:-25,startOnBoard:true,startWarpPad:true,wallPlants:false,ledgeAssist:.4,perfectGrindBoost:true});
     assert.equal(editor.commits,1);
     assert.deepEqual(editor.sel,[0]);
     assert.equal(editor.data.spawn[0],x+2);
     assert.equal(editor.data.killY,-25);
     assert.equal(editor.data.alwaysSkate,true);
+    assert.equal(editor.data.startWarpPad,true);
     assert.equal(editor.data.wallPlants,false);
     assert.equal(editor.data.ledgeAssist,.4);
     assert.equal(editor.data.perfectGrindBoost,true);
@@ -571,6 +572,8 @@ try {
       {sideOn:true,fatalOnFoot:true,wallRise:[3,5],wallDeck:[0,1.5],axis:"y",amp:2.5,rails:false}],
     ["liftPipe",{sideOn:false},{sideOn:undefined,axis:undefined,amp:undefined,speed:undefined}],
     ["quarterpipe",{shape:"half",copingRails:false,radius:8,skateCamera:true},{vkind:"half",rails:false,rise:8,skateCamera:true}],
+    ["tumblezone",{yaw:-90,checkpointTrip:true,width:8,height:5},{s:[8,5,6],checkpointTrip:true,yaw:-90}],
+    ["boardTrip",{depth:9,checkpointTrip:false},{s:[6,4,9],checkpointTrip:undefined,yaw:undefined}],
     ["checkpoint",{boards:true},{boards:true}],
     ["grindosaurus",{range:5,speed:2,yaw:35,coverage:.7},{range:5,speed:2,yaw:35,coverage:.7}],
     ["enemy",{foe:"carrier",carry:"tnt",range:8,speed:3,yaw:90},{foe:"carrier",carry:"tnt",range:8,speed:3,yaw:90}],
@@ -614,6 +617,28 @@ try {
       assert.equal(editor.commits,0);
     }
   });
+  check("return arrows use the gameplay heading at both the portal and the safe floor", () => {
+    for (const type of ["returnportal","returnFloor"]) {
+      const c = { ...elementPresets[type].make([0,0,0]), to:[4,2,-1], exitYaw:90 };
+      const guide = platformGuide(c);
+      const pos = guide.geometry.attributes.position;
+      const direction = new THREE.Vector3().fromBufferAttribute(pos,3)
+        .sub(new THREE.Vector3().fromBufferAttribute(pos,2)).normalize();
+      vectorNear(direction,new THREE.Vector3(1,0,0),type + " exit");
+      guide.geometry.dispose();
+      guide.material.dispose();
+    }
+  });
+  check("a boarding threshold turns its direction without swapping its width", () => {
+    const editor = traversalEditor("boardTrip");
+    editor.editSelection({width:11,yaw:30});
+    const c = editor.data.components[0];
+    editor.rotateSelection(90);
+    assert.equal(c.yaw,120);
+    assert.equal(c.s[0],11);
+    assert.ok(!editor.selectionFields().has("depth"));
+    assert.equal(editor.handleDefsFor(c).filter(h=>h.apply).length,4);
+  });
   check("sloped wall endpoints rotate and scale with their cap", () => {
     const editor=traversalEditor("slopedWall");
     editor.editSelection({yaw:90,length:8,startHeight:1,endHeight:3});
@@ -627,7 +652,7 @@ try {
     assert.ok(normalizeCustomLevelData(editor.data));
   });
   check("native traversal guides and resize handles use metres and preserve shape", () => {
-    for (const type of ["ladder","rigging","ferryRope","pendulum","movingRail","rope","suspensionBridge","loop","sideLoop","wallLoop","sideZone","liftPipe"]) {
+    for (const type of ["ladder","rigging","ferryRope","pendulum","movingRail","rope","suspensionBridge","loop","sideLoop","wallLoop","sideZone","liftPipe","boardTrip"]) {
       const editor=traversalEditor(type), c=editor.data.components[0];
       const guide=platformGuide(c);
       assert.ok(guide && guide.geometry.attributes.position.array.every(Number.isFinite),type);

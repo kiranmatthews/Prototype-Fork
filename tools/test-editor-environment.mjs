@@ -27,6 +27,7 @@ new Function('exports', 'require', atmosphereCode)(atmosphereExports, name => {
   assert.equal(name, 'three'); return THREE;
 });
 new Function('exports', 'document', 'require', code)(exports, { createElement: tag => new Element(tag) }, name => {
+  if (name === './campaign') return {defaultStartWarpPad: id => id === 'campaign-test'};
   assert.equal(name, './levelAtmosphere'); return atmosphereExports;
 });
 const { EditorEnvironment, straightenOceanShoreline } = exports;
@@ -96,6 +97,18 @@ const choose = (label, value) => {
   field.listeners.change();
 };
 assert.equal(select('start on board').value, 'off');
+assert.equal(select('arrival pad at spawn').value, 'off');
+choose('arrival pad at spawn','on');
+assert.equal(data.startWarpPad,true);
+choose('arrival pad at spawn','off');
+assert.equal(data.startWarpPad,undefined);
+levelId='campaign-test'; env.sync();
+assert.equal(select('arrival pad at spawn').value,'on');
+choose('arrival pad at spawn','off');
+assert.equal(data.startWarpPad,false);
+choose('arrival pad at spawn','on');
+assert.equal(data.startWarpPad,undefined);
+levelId='environment-test'; env.sync();
 assert.equal(select('automatic ledge grabs').value, 'on');
 assert.equal(select('wall plants').value, 'on');
 choose('wall plants','off');

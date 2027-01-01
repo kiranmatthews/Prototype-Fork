@@ -94,10 +94,21 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
   } else if ((c.outOfBounds || c.t === 'returnportal' || c.t === 'bonusplatform') && c.to) {
     const exit = new THREE.Vector3(...c.to);
     line(base,exit);
-    const angle = THREE.MathUtils.degToRad(c.exitYaw ?? 0);
-    const end = local(0,-1.5,exit,angle);
-    line(exit,end);
-    for (const sign of [-1,1]) line(end,local(.45*sign,-.8,exit,angle));
+    if (c.t === 'returnportal' || c.exitYaw !== undefined) {
+      // Exit headings use +X at 90 degrees, opposite a mesh's local yaw.
+      const angle = -THREE.MathUtils.degToRad(c.exitYaw ?? 0);
+      const end = local(0,-1.5,exit,angle);
+      line(exit,end);
+      for (const sign of [-1,1]) line(end,local(.45*sign,-.8,exit,angle));
+    } else {
+      line(local(-.5,0,exit),local(.5,0,exit));
+      line(local(0,-.5,exit),local(0,.5,exit));
+    }
+  } else if (c.checkpointTrip) {
+    const half = (c.s?.[0] ?? 6)/2;
+    line(local(-half,0),local(half,0));
+    line(local(0,1.5),local(0,-1.5));
+    for (const sign of [-1,1]) line(local(0,-1.5),local(.55*sign,-.7));
   } else if (c.t === 'zone') {
     const dir = c.dir ?? 'E', alongX = dir === 'E' || dir === 'W';
     const v = alongX ? new THREE.Vector3(dir === 'E' ? 1 : -1,0,0) : new THREE.Vector3(0,0,dir === 'S' ? 1 : -1);

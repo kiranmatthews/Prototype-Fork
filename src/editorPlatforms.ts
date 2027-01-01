@@ -1,4 +1,4 @@
-import { elementPresets, isElementPreset, type ElementPreset } from './editorElements';
+import { elementPresets, isElementPreset, sheetSize, type ElementPreset } from './editorElements';
 import type { CustomComponent } from './level';
 import { EMISSIVE_COMPONENT_TYPES, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import { DEFAULT_TRAMPOLINE_BOUNCE } from './trampolineSurface';
@@ -46,6 +46,8 @@ export function mechanismOffset(c: Preset['piece']): number | undefined {
   if (c.t === 'pendulum') return (c.len ?? 5) + 2;
   if (c.t === 'rope') return elementPresets.rope.offset;
   if (c.t === 'vertramp' && !c.pts) return c.axis === 'y' ? c.amp ?? 0 : 0;
+  if (c.t === 'mesh' && c.solid !== false && (c.lethal || c.outOfBounds) && sheetSize(c))
+    return (c.lethal ? elementPresets.deathFloor : elementPresets.returnFloor).offset;
   if (c.t === 'mesh' && (c.loopRadius !== undefined || c.swimDepth !== undefined)) return 0;
   if (c.t === 'platform' && c.crawlUnder) return 1.7 + (c.s?.[1] ?? 1)/2;
   if (c.t === 'platform' && c.bridgeSpan) return -(c.s?.[1] ?? 1)/2;

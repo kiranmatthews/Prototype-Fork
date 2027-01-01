@@ -7,7 +7,7 @@ import {
 import { editorField, editorNumber, liveCrateKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
 import { elementControls, type ElementFlag, type ElementChoice } from "./editorElementControls";
-import { elementPresets, elementType, isElementPreset, makeEnemy, rebuildLoop, loopYaw, resizeSheet, sheetSize, deckPins, selfPinned, type ElementPreset } from "./editorElements";
+import { elementPresets, elementType, pieceSearch, isElementPreset, makeEnemy, rebuildLoop, loopYaw, resizeSheet, sheetSize, deckPins, selfPinned, type ElementPreset } from "./editorElements";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
 import {meshScenerySolid,decorScenerySolid} from './worldSurfaceBinding';
@@ -1779,6 +1779,10 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         ...elementItem("bonusplatform"),
       },
       {
+        label: "one-way board trip", ...elementItem("boardTrip", "dismount eject threshold checkpoint line"),
+        icon: x => glyph(x, "⇥", "#ffb54b"),
+      },
+      {
         label: "ragdoll zone",
         icon: x => glyph(x, "↯", "#e7a5ff"),
         ...elementItem("tumblezone"),
@@ -2698,9 +2702,9 @@ export class Editor {
         return { ...piece, screen };
       });
     }
-    const term = (search ?? "").toLowerCase();
+    const matches = pieceSearch(search ?? "");
     return this.data.components.map((c, index) => ({ index, name: c.nm ?? "", type: c.t, locked: !!c.lk }))
-      .filter(c => !c.locked && ("#" + c.index + " " + c.type + " " + c.name).toLowerCase().includes(term))
+      .filter(c => !c.locked && matches(`#${c.index} ${c.type} ${c.name} ${pieceLabel(this.data.components[c.index])}`))
       .slice(0, Math.min(100, Math.max(1, limit ?? 12)));
   }
 
@@ -2745,7 +2749,7 @@ export class Editor {
       .filter(([, key]) => Object.prototype.hasOwnProperty.call(fields, key))) : {};
     return {
       level: this.targetId, course: this.targetName, mode: "editor", view: this.view,
-      courseSettings: courseSettings(this.data),
+      courseSettings: courseSettings(this.data, this.targetId),
       selection: [...this.sel], index: this.selected, name: c?.nm || (c?.t === "crate" ? pieceLabel(c) : undefined),
       type: c?.t, preset: c && elementType(c), kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined), position: c?.p.slice(),
       ...this.playtest?.describe(this.data, this.selected),
@@ -2830,15 +2834,16 @@ export class Editor {
     this.requireLiveTools();
     if (!values || typeof values !== "object" || Array.isArray(values) || !Object.keys(values).length)
       throw new Error("Provide course settings");
-    const current = courseSettings(this.data);
+    const current = courseSettings(this.data, this.targetId);
     const draft: CustomLevelData = { ...this.data, spawn: [...this.data.spawn] };
     let changed = false;
     for (const [key, value] of Object.entries(values)) {
       const option = traversalSwitches.find(([name]) => name === key);
       if (option) {
         if (typeof value !== "boolean") throw new Error("Expected true or false for " + key);
+        if (current[option[0]] === undefined) throw new Error("Unavailable course setting " + key);
         if (value === current[option[0]]) continue;
-        setTraversalSwitch(draft, option[0], value);
+        setTraversalSwitch(draft, option[0], value, this.targetId);
       } else {
         if (key !== "spawnX" && key !== "spawnY" && key !== "spawnZ" && key !== "killY" && key !== "ledgeAssist")
           throw new Error("Unknown course setting " + key);
@@ -5780,18 +5785,10 @@ export class Editor {
         0,
         0.5,
       );
-      face(
-        loc(0, 0, 1),
-        P.clone().addScaledVector(loc(0, 0, 1), s[2] / 2),
-        2,
-        0.5,
-      );
-      face(
-        loc(0, 0, -1),
-        P.clone().addScaledVector(loc(0, 0, -1), s[2] / 2),
-        2,
-        0.5,
-      );
+      if (!c.checkpointTrip) for (const sign of [-1,1]) {
+        const dir = loc(0, 0, sign);
+        face(dir, P.clone().addScaledVector(dir, s[2] / 2), 2, 0.5);
+      }
       face(new THREE.Vector3(0, 1, 0), P.clone().setY(P.y + s[1] / 2), 1, 0.5);
       face(new THREE.Vector3(0, -1, 0), P.clone().setY(P.y - s[1] / 2), 1, 0.5);
     } else if (c.t === "wall") {
@@ -7315,12 +7312,12 @@ export class Editor {
     const paletteRows: { heading: HTMLElement; grid: HTMLElement; items: { button: HTMLButtonElement; text: string }[] }[] = [];
     const empty = h('<div class="ed-dim" hidden>No matching pieces.</div>');
     search.addEventListener("input", () => {
-      const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      const matchesPiece = pieceSearch(search.value);
       let matches = 0;
       for (const row of paletteRows) {
         let shown = 0;
         for (const item of row.items) {
-          const match = terms.every(term => item.text.includes(term));
+          const match = matchesPiece(item.text);
           item.button.style.display = match ? "" : "none"; if (match) shown++;
         }
         row.heading.style.display = row.grid.style.display = shown ? "" : "none";
@@ -7382,7 +7379,7 @@ export class Editor {
           b.blur();
         });
         pal.appendChild(b);
-        items.push({ button: b, text: `${sect.title} ${p.label} ${p.keywords ?? ""}`.toLowerCase() });
+        items.push({ button: b, text: `${sect.title} ${p.label} ${p.keywords ?? ""}` });
       }
       popAdd.appendChild(pal);
     }
@@ -8371,6 +8368,8 @@ export class Editor {
             ? { W: "N", N: "E", E: "S", S: "W" }
             : { E: "N", N: "W", W: "S", S: "E" };
         c.dir = map[c.dir ?? "E"];
+      } else if (c.checkpointTrip) {
+        c.yaw = ((c.yaw ?? 0) + deg + 360) % 360;
       } else if (c.t === "crusher" || c.t === "tumblezone") {
         if (c.s) c.s = [c.s[2], c.s[1], c.s[0]];
       } else if (c.t === "mover" || c.t === "phasepad") {
@@ -9591,11 +9590,15 @@ export class Editor {
           }, 0.1);
       }
     } else if (c.t === "tumblezone") {
-      sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
-      const note = document.createElement("div");
-      note.className = "ed-dim";
-      note.textContent = "invisible ragdoll trigger volume — its ghost shows the full affected region";
-      this.propsEl.appendChild(note);
+      switchRow("checkpointTrip", "one-way board trip");
+      sizeRow(0, "width"); sizeRow(1, "height");
+      if (c.checkpointTrip) {
+        num("yaw °", () => c.yaw ?? 0, v => { c.yaw = v; }, 15);
+        help(elementPresets.boardTrip.hint + " Yaw 0 faces −Z. Yaw −90 faces east.");
+      } else {
+        sizeRow(2, "depth");
+        help("The invisible ragdoll zone affects the full volume shown in work views.");
+      }
     } else if (c.t === "coastwall") {
       nodeRows();
       num("thickness", () => c.w ?? 0.5, v => { c.w = Math.max(0.1, v); }, 0.1);

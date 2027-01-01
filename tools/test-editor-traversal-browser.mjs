@@ -27,7 +27,12 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   if (!await catalogue.isVisible()) await addTab.click();
   const workKeys = await catalogue.locator('button[data-preset]').evaluateAll(nodes => nodes.map(n => n.dataset.preset));
   for (const type of Object.keys(help.elements)) assert.ok(workKeys.includes(type),type+' missing in ADD');
-  await catalogue.getByLabel('Find a piece').fill('ladder');
+  const filter = catalogue.getByLabel('Find a piece');
+  for (const [query,key] of [['moving platforms','mover'],['withdrawing platforms','slotstep'],
+      ['vanishing platforms','phasepad'],['sticky floors','sticky'],['loops','loop'],['ropes','ropeswing'],['ladders','ropeladder']]) {
+    await filter.fill(query);
+    assert.ok(await catalogue.locator('button[data-preset="'+key+'"]').first().isVisible(),query);
+  }
   await catalogue.getByRole('button',{name:/rope ladder/i}).click();
   console.log('Found rope ladder in the work palette');
   const suggested = (await api('context')).preview;
@@ -53,9 +58,11 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await setNumber('length',7);
   assert.equal((await api('context')).fields.length,7);
   assert.equal((await change(ladder,{yaw:90})).fields.yaw,90);
-  const project = await api('editCourse',{startOnBoard:true,wallPlants:false,ledgeAssist:.35},id);
+  const project = await api('editCourse',{startOnBoard:true,startWarpPad:true,wallPlants:false,ledgeAssist:.35},id);
   assert.equal(project.index,ladder);
   assert.equal(project.courseSettings.startOnBoard,true);
+  assert.equal(project.courseSettings.startWarpPad,true);
+  assert.ok(await page.evaluate(()=>!!__game.getLevel().startWarpPosition));
   assert.equal(project.courseSettings.wallPlants,false);
   await frame();
   assert.deepEqual(await page.evaluate(()=>[__game.getLevel().mountedStart,__game.getLevel().wallPlants]),[true,false]);
@@ -64,11 +71,15 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal((await api('context')).courseSettings.spawnX,0);
   await api('undo');
   assert.equal((await api('context')).courseSettings.wallPlants,true);
+  assert.equal(await page.evaluate(()=>__game.getLevel().startWarpPosition),null);
   await api('redo');
   await button('PROJECT').click();
   const env = panel.locator('.ed-environment');
   if (!await env.evaluate(el=>el.open)) await env.locator('summary').click();
   assert.equal(await choose('start on board').inputValue(),'on');
+  await choose('arrival pad at spawn').selectOption('off');
+  await frame();
+  assert.equal((await api('context')).courseSettings.startWarpPad,false);
   await choose('start on board').selectOption('off');
   await frame();
   assert.equal((await api('context')).courseSettings.startOnBoard,false);
@@ -150,6 +161,9 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal(barrier.fields.height,7);
   console.log('PASS travel, profile rebuilding, validation, moving pipes, grind tuning and water');
 
+  const trip = await add('boardTrip',380,{width:10,height:6,yaw:90});
+  assert.equal(trip.fields.checkpointTrip,true);
+  assert.equal(trip.fields.yaw,90);
   const wedge = await add('slopedWall',280,{startHeight:0,endHeight:5,length:13,thickness:2.5});
   assert.equal(wedge.fields.slopedTop,true);
   await setNumber('endHeight',6);
@@ -240,6 +254,7 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal((await api('inspect',span.index)).fields.suspended,true);
   assert.equal((await api('inspect',gem.index)).fields.gemColour,'green');
   assert.equal((await api('inspect',enemy.index)).fields.foe,'carrier');
+  assert.equal((await api('inspect',trip.index)).fields.checkpointTrip,true);
   assert.equal((await api('inspect',wedge.index)).fields.endHeight,6);
   assert.equal((await api('inspect',glass.index)).fields.breakable,'sign');
   assert.equal((await api('inspect',red.index)).fields.returnYaw,90);

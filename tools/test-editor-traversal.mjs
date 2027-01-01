@@ -65,6 +65,11 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
       assert.ok(box && !box.isEmpty() && [...box.min,...box.max].every(Number.isFinite),type+' bounds');
       assert.ok(live.nearby(draft,100,elementPresets[type].label).some(c=>c.index===i),type+' search');
     }
+    for (const [query,keys] of [['ladders',['ladder','ropeladder']],['ropes',['rope','ropeswing']],
+        ['sticky floors',['sticky']],['loops',['loop','sideLoop','wallLoop']]]) {
+      const found = live.nearby(draft,100,query).map(item => item.index);
+      for (const key of keys) assert.ok(found.includes(ids[key]),query+' should find '+key);
+    }
     assert.equal(all.ladders.length,3);
     assert.equal(all.ropeSwings.length,2);
     assert.equal(all.ropes.length,1);
@@ -112,6 +117,44 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
     assert.equal(defeated.grindosauri[0].rail.grindable,false);
     console.log('PASS moving spines, patrols, cargo, defeated enemies and gem discoveries after reindex');
   } finally { oldThreats.dispose(); newThreats.dispose(); defeated.dispose(); }
+
+  const padded = load({...base,startWarpPad:true});
+  const plain = load({...base,startWarpPad:false});
+  try {
+    assert.ok(padded.startWarpPosition && padded.groundMeshes.some(mesh=>mesh.userData.startWarpPad));
+    assert.equal(plain.startWarpPosition,null);
+    assert.ok(!plain.groundMeshes.some(mesh=>mesh.userData.startWarpPad));
+    assert.deepEqual(plain.spawnPos.toArray(),base.spawn);
+    assert.ok(padded.spawnPos.y>plain.spawnPos.y);
+    assert.deepEqual(padded.captureData().spawn,base.spawn);
+    console.log('PASS arrival pad adds support while preserving the authored custom spawn');
+  } finally { padded.dispose(); plain.dispose(); }
+
+  const line = {...place('boardTrip',0,2,0), yaw:-90, s:[7,4,3]};
+  const crossing = load(fixture(line));
+  try {
+    assert.equal(crossing.tumbleBoxes.length,0);
+    assert.equal(crossing.checkpointTrips.length,1);
+    const direction = crossing.checkpointTrips[0].forward;
+    assert.ok(direction.x>.999 && Math.abs(direction.z)<.001);
+    const ghost = new PlaytestTargets(crossing,player).box(2).getSize(new THREE.Vector3());
+    assert.ok(ghost.x<.13 && Math.abs(ghost.z-7)<.01,'guide should match the rotated crossing plane');
+    for (const [state,forward,z,expected] of [
+      ['foot',true,0,false],['ride',false,0,false],['ride',true,4,false],
+      ['ride',true,0,true],['air',true,0,true],
+    ]) {
+      player.respawn(crossing,true);
+      player.prevPos.set(forward?-.5:.5,state==='air'?2:.05,z);
+      player.pos.set(forward ? .5 : -.5,player.prevPos.y,z);
+      player.speed=18;
+      player.axisF.set(1,0,0); player.axisL.set(0,0,1);
+      player.state=state==='air'?'air':'ride';
+      player.freeSkate=state==='ride'; player.airFromSkate=state==='air';
+      assert.equal(player.checkpointTrip(crossing),expected,state+' '+forward+' '+z);
+      assert.equal(!!player.isBailing,expected);
+    }
+    console.log('PASS rotated trip line ejects boards on forward crossings only, including in the air');
+  } finally { crossing.dispose(); }
 
   const mounted = load({...base,alwaysSkate:true,ledgeGrabs:false,wallPlants:false,ledgeAssist:.4});
   try {
@@ -241,10 +284,12 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   // A fall onto the authored sheet must resolve through the normal rider,
   // including the distinction between burns, drowning and a safe return.
   for (const type of ['deathFloor','deepWater','lava','returnFloor']) {
-    const hazard = place(type,0,0,0);
+    const solid = type === 'returnFloor' || type === 'deathFloor';
+    const hazard = targets.placement({type, at:'pointer'},[0,0,0]).piece;
+    if (solid) assert.ok(hazard.p[1]>0 && hazard.p[1]<.1);
     if (type === 'returnFloor') Object.assign(hazard,{to:[9,0,0],exitYaw:90});
-    const room = load({...base,spawn:[9,.05,0],components:[hazard,base.components[1],
-      {t:'platform',p:[9,-.5,0],s:[4,1,8]}]});
+    const room = load({...base,spawn:[9,.05,0],components:solid ? [...structuredClone(base.components),hazard] :
+      [hazard,base.components[1],{t:'platform',p:[9,-.5,0],s:[4,1,8]}]});
     const original = player.die;
     let cause;
     try {

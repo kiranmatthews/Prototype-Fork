@@ -755,6 +755,12 @@ export function isCampaignLevel(id: string): boolean {
   return !!level && !level.placeholder;
 }
 
+/** Arrival pads are implicit on campaign courses and their older versions.
+ * Other courses get a pad only when the author turns it on. */
+export function defaultStartWarpPad(id: string): boolean {
+  return isCampaignLevel(id) || !!previousCourseForId(id);
+}
+
 export interface CampaignLevelProgress {
   cleared: boolean;
   crystal: boolean;

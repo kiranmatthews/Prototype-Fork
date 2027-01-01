@@ -11,7 +11,7 @@ import { DECK_TRICKS } from './skateTricks';
 export const elementChoices = ['surface','waterUse','waterMotion','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry'] as const;
 export const elementFlags = [
   'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','edgeGrinding',
-  'lethal','outOfBounds','fixedReturn','slopedTop',
+  'lethal','outOfBounds','fixedReturn','slopedTop','checkpointTrip',
   'gravityTrack','skateCamera','loopSide','suspended','floating','carvedLog','trip',
   'vert','sideOn','pipeLift','separateWalls','fatalOnFoot','hangLock',
   'scaffold','supports','rails','berms','boards','airOnly','omni','aloft','terrainSupports',
@@ -92,6 +92,10 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
   }
   const painted = data?.toonPark !== undefined && c.t === 'mesh' && c.paint !== undefined;
   const loop = c.loopRadius !== undefined;
+  if (c.t === 'tumblezone') flags.checkpointTrip = { value: !!c.checkpointTrip, set(on) {
+    if (on) c.checkpointTrip = true;
+    else { delete c.checkpointTrip; delete c.yaw; }
+  } };
   if (c.t === 'wallpath' && c.pts?.length === 2 && !c.closed && c.curve !== 'spline' &&
       !c.pts.some(p => p[2]) && c.collisionHeight === undefined)
     flags.slopedTop = { value: !!c.wallHeights, set(on) {

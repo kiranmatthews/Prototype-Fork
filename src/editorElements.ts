@@ -51,7 +51,7 @@ export function setLoopProfile(c: CustomComponent, profile: LoopProfile): void {
 
 // Keep metre dimensions for rectangular pools, landing zones and shatter
 // panels. Irregular coastlines and compound meshes keep the vertex tools.
-export function sheetSize(c: CustomComponent) {
+export function sheetSize(c: Shape) {
   const v = c.vertices;
   if (c.t !== 'mesh' || v?.length !== 12 || c.copies || c.tide?.channels || c.paint ||
       !(c.breakable || c.burns || c.lethal || c.outOfBounds ||
@@ -220,10 +220,12 @@ export const elementPresets = {
   lava: preset(danger, 'Lava pool', 0,
     'XYZ marks the surface. Place over open space. Falling through the surface burns the player.',
     { ...sheet, solid: false, lethal: true, burns: true, tex: 'solid', color: '#ff6621', emissive: '#d83100' }),
-  deathFloor: preset(danger, 'Lethal floor', 0,
+  // Leave a small step above a clicked floor, so its original triangles
+  // cannot tie the hazard on a downward ray. Explicit Y is always exact.
+  deathFloor: preset(danger, 'Lethal floor', .03,
     'XYZ marks the landing. Touching the surface costs a life. Place slightly above any other ground.',
     { ...sheet, solid: true, lethal: true, color: '#ce365a', edgeGrinding: false }),
-  returnFloor: preset(danger, 'Safe return floor', 0,
+  returnFloor: preset(danger, 'Safe return floor', .03,
     'XYZ marks the landing. Breaks the combo and returns the player to safety without a death. Optionally choose a destination.',
     { ...sheet, solid: true, outOfBounds: true, color: '#7155b8', edgeGrinding: false }),
   glass: preset(danger, 'Breakable glass', 0,
@@ -240,6 +242,9 @@ export const elementPresets = {
   firetiki: preset(danger, 'Sweeping fire head', 0, 'XYZ marks the base. Set the fire reach, sweep and timing.',
     { t: 'firetiki', range: 7.1, amp: 28, cycle: 7.8, w: 1 }),
   torch: preset(danger, 'Torch', 0, 'XYZ marks the base. Change the post height and flame size.', { t: 'torch', rise: 2.2, w: 1 }),
+  boardTrip: preset(danger, 'One-way board trip', 2,
+    'XYZ marks the crossing line. Following the arrow knocks a rider off the board, including during hops and grinds. On foot the crossing is safe.',
+    { t: 'tumblezone', checkpointTrip: true, s: [6,4,6], yaw: 0 }),
   tumblezone: preset(danger, 'Ragdoll zone', 2, 'XYZ marks the centre of the trigger volume.', { t: 'tumblezone', s: [6,4,6] }),
 
   checkpoint: preset(route, 'Checkpoint', .5, 'XYZ marks the crate centre. Set whether the player returns on a board.', { t: 'checkpoint' }),
@@ -263,6 +268,21 @@ export const elementPresets = {
   camnode: preset(route, 'Camera node', 1.5, 'XYZ marks a point on the camera lane. Nodes link in course order.', { t: 'camnode' }),
 };
 
+// Compile once for the catalogue or a nearby query. Keep literal names
+// and aliases searchable while accepting "sticky floors" or "moving boxes".
+export function pieceSearch(query: string) {
+  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean).map(word => {
+    const single = word.endsWith('ies') ? word.slice(0,-3)+'y' :
+      /(?:xes|ches|shes|sses)$/.test(word) ? word.slice(0,-2) :
+      word.length > 3 && /[^s]s$/.test(word) ? word.slice(0,-1) : word;
+    return [word,single];
+  });
+  return (candidate: string) => {
+    const text = candidate.toLowerCase();
+    return words.every(([word,single]) => text.includes(word) || text.includes(single));
+  };
+}
+
 export type ElementPreset = keyof typeof elementPresets;
 export function isElementPreset(value: unknown): value is ElementPreset {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(elementPresets, value);
@@ -278,7 +298,7 @@ export const elementAliases = {
   movingRope: 'ferryRope', rotatingRail: 'turningRail', sideOnZone: 'sideZone',
   bonusPlatform: 'bonusplatform', colouredGem: 'colouredgem', coloredGem: 'colouredgem',
   lethalWater: 'deepWater', lavaPool: 'lava', lethalFloor: 'deathFloor', safeReturn: 'returnFloor',
-  breakableGlass: 'glass', wedgeWall: 'slopedWall',
+  breakableGlass: 'glass', wedgeWall: 'slopedWall', checkpointTrip: 'boardTrip',
   safetyWall: 'coastwall', lightning: 'bolt', thorns: 'thorn',
 } as const satisfies Record<string, ElementPreset>;
 
@@ -290,6 +310,7 @@ export function elementKey(value: unknown): ElementPreset | undefined {
 
 export function elementType(c: CustomComponent): ElementPreset | undefined {
   if (c.t === 'metal') return 'metalBlock';
+  if (c.t === 'tumblezone' && c.checkpointTrip) return 'boardTrip';
   if (c.t === 'wallpath' && c.wallHeights) return 'slopedWall';
   if (c.t === 'mesh') {
     if (c.breakable) return c.breakable === 'glass' ? 'glass' : 'breakableSign';

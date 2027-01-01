@@ -2,7 +2,7 @@ import { isPlatformPreset, makePlatform, placementOffset, platformControls, plat
   type PlatformPreset } from './editorPlatforms';
 import { elementControls, elementChoices, elementFlags } from './editorElementControls';
 import { elementPreview } from './editorElementPreview';
-import { elementKey, elementPresets, elementType, isElementPreset, type ElementPreset } from './editorElements';
+import { elementKey, elementPresets, elementType, pieceSearch, isElementPreset, type ElementPreset } from './editorElements';
 import * as THREE from 'three';
 import { CRATE_SIZE } from './crateDimensions';
 import { ENEMY_NAMES } from './enemies/catalog';
@@ -463,7 +463,7 @@ export class PlaytestTargets {
   }
 
   nearby(data: CustomLevelData, limit = 12, search = '') {
-    const term = search.trim().toLowerCase();
+    const matches = search.trim() ? pieceSearch(search) : undefined;
     const candidates = [];
     const captured = this.capture || data.downhill;
     const point = new THREE.Vector3();
@@ -471,13 +471,14 @@ export class PlaytestTargets {
       const t = this.target(index);
       if (c.lk || (!t && !captured) || (t?.crate && !t.crate.alive)) continue;
       const label = pieceLabel(c), name = c.nm || label;
-      const aliases = c.t === 'slotstep' ? 'withdraw sliding' : c.t === 'phasepad' ? 'disappear vanish' :
+      const aliases = c.t === 'slotstep' ? 'withdraw withdrawing retract retracting sliding platform' :
+        c.t === 'phasepad' ? 'disappear disappearing vanish vanishing platform' :
         c.t === 'enemy' ? c.foe ?? 'grunt' : c.t === 'colouredgem' ? 'colored gem secret' :
         c.t === 'coastwall' ? 'invisible barrier coast wall' : c.t === 'grindosaurus' ? 'enemy moving grind rail' :
         c.t === 'mover' ? 'moving platform ' + (c.spin ? 'spin turntable' : '') :
         c.t === 'rigging' ? 'rope net ladder' : c.t === 'ropeswing' ? 'swing rope ' + (c.range ? 'ferry rope' : '') :
         c.bridgeSpan ? 'suspended rope bridge' : c.t === 'rope' ? 'sag tightrope' : c.t === 'vertramp' ? 'vert ' + c.vkind : '';
-      if (term && !('#' + index + ' ' + c.t + ' ' + label + ' ' + aliases + ' ' + (elementType(c) ?? '') + ' ' + name).toLowerCase().includes(term)) continue;
+      if (matches && !matches(`#${index} ${c.t} ${label} ${aliases} ${elementType(c) ?? ''} ${name}`)) continue;
       const distance = t ? this.bounds(t).distanceToPoint(this.player.pos) : point.fromArray(c.p).distanceTo(this.player.pos);
       candidates.push({ index, name, type: c.t, preset: elementType(c), kind: c.kind ?? (c.t === 'crate' ? 'wood' : undefined), position: [...c.p], distance });
     }

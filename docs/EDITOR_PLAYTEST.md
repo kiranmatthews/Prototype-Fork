@@ -218,14 +218,20 @@ console.log(saved.saved, saved.storageHealthy)
 ### Climbing, surfaces and skate lines
 
 Under **PROJECT → Environment → Traversal**, set **Start on board** for a
-skating line. It takes effect on a fresh start. Automatic ledge grabs and
+skating line. It takes effect on a fresh start. **Arrival pad at spawn**
+puts a warp pad on supported ground at the start of a course with a finish
+gate. Custom courses start with it off. Campaign courses use it by default.
+The pad raises the player's starting position without moving the spawn marker.
+Automatic ledge grabs and
 wall plants are separate switches. Turn on ledge grabs for the course
 and use **Allow ledge grabs** on individual blocks. Ledge assist ranges
 from 0 to 1. Existing parks keep their mounted start by default.
 
 Skydive can read `(await editor.context()).courseSettings` and use
 `await editor.editCourse({startOnBoard: true, wallPlants: false}, level)`.
-The other switches are `ledgeGrabs`, `allBalanceCrates` and `perfectGrindBoost`.
+The other switches are `startWarpPad`, `ledgeGrabs`, `allBalanceCrates` and
+`perfectGrindBoost`. The pad is unavailable in hubs, bonuses, boss fights
+and skateparks.
 The numeric keys are `spawnX`, `spawnY`, `spawnZ`, `killY` and `ledgeAssist`.
 Spawn coordinates refer to the rider's feet. Changing the spawn keeps the
 current rider in place.
@@ -248,11 +254,12 @@ of the inspector to jump to a piece's settings. Work views show cyan guides.
 | Grind | `rail`, `movingRail`, `floatingRail`, `turningRail`, `trickrail`, `trickgate` | Place the rail centre at grind height. Use yaw to point a straight rail and the travel axis for motion. A floating log travels downstream and sinks as it cycles. |
 | Guide the route | `zone`, `sideZone`, `camnode`, `returnportal` | A zone covers its footprint. Choose E or W for a side-on line. Camera nodes link in course order. A return portal has a separate destination. |
 | Taper a wall | `slopedWall` | Click the first foot and set the height at each end. Set one end to zero for a triangle. The top follows the taper. Turn off **Independent end heights** to make a bendy wall. |
-| Set a fall penalty | `deathFloor`, `deepWater`, `lava`, `returnFloor` | Place a lethal floor above existing ground or leave space under a drowning or burning pool. A safe return floor ends the combo without a death. Check **Choose the return spot** and set the destination on safe ground. |
+| Set a fall penalty | `deathFloor`, `deepWater`, `lava`, `returnFloor` | Click to place a lethal or safe return floor 3 cm above the surface. An explicit Y sets its exact height. Leave space under a drowning or burning pool. A safe return floor ends the combo without a death. Check **Choose the return spot** and set the destination on safe ground. |
 | Break through | `glass`, `breakableSign` | Place the base on the floor. Set width, height and yaw. The player can shatter the panel from either side. Broken pieces stay broken through unrelated edits until the run restarts. |
 | Contain the route | `coastwall`, `metalBlock` | The continuous safety wall starts at its first point and stays invisible during play. Double-click to shape it. A steel block stands on its base and uses the native crate dimensions. |
 | Set a challenge | `grindosaurus`, `enemy`, `bolt`, `thorn` | The Grindosaurus has a rideable spine and a lethal body. The lightning marker sits at impact. Thorns are visual. Place a smaller pit inside to make a lethal core. |
 | Hide a secret | `colouredgem`, `bonusplatform` | Click the floor. The game remembers gem discoveries by course and colour. A course has one bonus entrance. Position the return point on safe ground. |
+| Trip a board | `boardTrip` | The arrow marks the direction of the crossing. Riding, jumping or grinding through it in that direction ejects the board. Walking or crossing back is safe. Turn off **One-way board trip** to use a ragdoll volume. |
 | Add hazards and rewards | `pit`, `crusher`, `stone`, `firetiki`, `torch`, `tumblezone`, `wumpa`, `crystal`, `comboorb`, `clock`, `gate`, `checkpoint` | Read each placement hint for its pivot. Leave a hole above a death pit. Placing another finish gate or clock moves the existing one. A checkpoint can respawn the rider on a board. |
 
 For a side loop, put a **Side-scrolling zone** over the approach, both feet
@@ -289,6 +296,7 @@ const result = await editor.inspect(swing.index)
 | Rope or suspended deck | `length`, `sag`, `breakSeconds` on a grind rope. On an eligible block, `suspended` pins the two depth ends. Change `depth`, `height`, `width` and `yaw` to resize and turn the whole span. |
 | Surface | `surface` takes `normal`, `slow`, `sticky` or `ice`. Set `pace` in m/s for slow or sticky ground. Set `iceGrip` and `slipGravity` for ice. Use `ledgeGrab`, `feetOnly`, `crawlUnder` or `edgeGrinding` where offered. |
 | Tapered wall | Set `length`, `yaw`, `thickness`, `startHeight`, `endHeight` and `walkableTop`. A straight two-node wall with no separate collision height can enable `slopedTop`. |
+| Board trip | Enable `checkpointTrip` on a `tumblezone` to switch to a one-way trigger. Set `width`, `height` and `yaw`. Yaw 0 faces −Z and −90 faces east. |
 | Fall penalties | Set `lethal` or `outOfBounds` on a solid mesh. Use `{outOfBounds:true, fixedReturn:true, returnX:2, returnY:0, returnZ:4, returnYaw:90}` for a specific recovery point. Leave `fixedReturn` off to use the last safe ground. |
 | Breakable panels | Set `width`, `height` and `yaw`. On a single panel, `breakable` selects `glass` or `sign`. |
 | Water | Use `waterUse` to choose `swim`, `deadly` or `scenery`. Changing away from swimming removes the tide and depth. Linked tides keep their swimming volume. Set `depth` for swimming. A rectangular pool also has `width` and `length` in metres. For eligible flat water set `waterMotion` to `still`, `low`, `crest` or `drain`. A tide adds `tideRise`, `wake`, `low`, `high`, `travel`, `flowX` and `flowZ`. Linked channels and floating crates need their tide. |

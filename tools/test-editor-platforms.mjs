@@ -336,6 +336,8 @@ await withSkateRuntime(async ({ server, THREE, Level, player, level, CONST }) =>
     } finally { fresh.dispose(); }
     for (const key of ['phasepad','slotstep','conveyor','spinbridge','crumble','orbit','lift','trampoline','speedpad'])
       assert.ok(live.nearby(draft,100).some(p => p.index === ids[key]), 'missing from search ' + key);
+    for (const [query,key] of [['moving platforms','mover'],['withdrawing platforms','slotstep'],['vanishing platforms','phasepad']])
+      assert.ok(live.nearby(draft,100,query).some(p => p.index === ids[key]),'missing from search ' + query);
     // The plate must remain the only support even with the work view's
     // pickable panels. Build the actual pointer placement on a solid floor.
     const pickup = test.placement({ type:'pickupLift', at:'pointer' }, [0, 0, 0]).piece;

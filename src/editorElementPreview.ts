@@ -112,7 +112,7 @@ export function elementPreview(c: CustomComponent): THREE.BufferGeometry {
     case 'checkpoint': box(1,1,1); break;
     default: {
       const [w,h,d] = c.s!;
-      box(w,h,d,0,c.t === 'crusher' ? h/2 : 0);
+      box(w,h,c.checkpointTrip ? .12 : d,0,c.t === 'crusher' ? h/2 : 0);
     }
   }
   if (parts.length === 1) return parts[0];

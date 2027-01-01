@@ -1,4 +1,5 @@
 import type { CustomLevelData, CustomOceanData } from "./level";
+import { defaultStartWarpPad } from "./campaign";
 import { ATMOSPHERE_NUMBERS, ATMOSPHERE_COLORS, SKY_PRESETS, atmosphereColorHex, resolveDataAtmosphere, usesNightworksAtmosphere,
   type AtmosphereColor, type CustomAtmosphereData } from "./levelAtmosphere";
 
@@ -31,26 +32,33 @@ export function straightenOceanShoreline(ocean: CustomOceanData): boolean {
 type Point = [number, number, number];
 export const traversalSwitches = [
   ["startOnBoard", "start on board"],
+  ["startWarpPad", "arrival pad at spawn"],
   ["ledgeGrabs", "automatic ledge grabs"],
   ["wallPlants", "wall plants"],
   ["allBalanceCrates", "crates on balance paths"],
   ["perfectGrindBoost", "perfect grind boost"],
 ] as const;
 
+function canUseArrivalPad(d: CustomLevelData) {
+  return !(d.skatepark || d.encounter || d.hudMode === "bonus" || d.hudMode === "hub");
+}
+
 /** Reflect the play build's defaults without writing them into an untouched file. */
-export function courseSettings(d: CustomLevelData) {
+export function courseSettings(d: CustomLevelData, id = "") {
   return {
     spawnX: d.spawn[0], spawnY: d.spawn[1], spawnZ: d.spawn[2], killY: d.killY,
     startOnBoard: d.alwaysSkate ?? !!d.skatepark,
+    startWarpPad: canUseArrivalPad(d) ? d.startWarpPad ?? defaultStartWarpPad(id) : undefined,
     ledgeGrabs: d.ledgeGrabs !== false, wallPlants: d.wallPlants !== false,
     ledgeAssist: d.ledgeAssist ?? 0,
     allBalanceCrates: !!d.allBalanceCrates, perfectGrindBoost: !!d.perfectGrindBoost,
   };
 }
 
-export function setTraversalSwitch(d: CustomLevelData, key: typeof traversalSwitches[number][0], on: boolean): void {
+export function setTraversalSwitch(d: CustomLevelData, key: typeof traversalSwitches[number][0], on: boolean, id = ""): void {
   const field = key === "startOnBoard" ? "alwaysSkate" : key;
-  const normal = field === "alwaysSkate" ? !!d.skatepark : field === "ledgeGrabs" || field === "wallPlants";
+  const normal = field === "alwaysSkate" ? !!d.skatepark : field === "startWarpPad"
+    ? defaultStartWarpPad(id) : field === "ledgeGrabs" || field === "wallPlants";
   if (on === normal) delete d[field];
   else d[field] = on;
 }
@@ -80,7 +88,7 @@ export class EditorEnvironment {
 
   private structureKey(): string {
     const d = this.hooks.data();
-    return `${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
+    return `${canUseArrivalPad(d)}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
   }
 
   sync(): void {
@@ -149,9 +157,11 @@ export class EditorEnvironment {
     ] as const)
       choice(label, ["off", "on"], () => (data()[key] ?? (key === "keepPlayFog" && (this.hooks.levelId?.() === "sky" || !!data().jungleAtmosphere || usesNightworksAtmosphere(data())))) ? "on" : "off", v => { data()[key] = v === "on"; });
     heading("TRAVERSAL");
-    for (const [key, label] of traversalSwitches)
-      choice(label, ["off", "on"], () => courseSettings(data())[key] ? "on" : "off",
-        v => setTraversalSwitch(data(), key, v === "on"));
+    for (const [key, label] of traversalSwitches) {
+      if (key === "startWarpPad" && !canUseArrivalPad(d)) continue;
+      choice(label, ["off", "on"], () => courseSettings(data(), this.hooks.levelId?.())[key] ? "on" : "off",
+        v => setTraversalSwitch(data(), key, v === "on", this.hooks.levelId?.()));
+    }
     num("ledge assist", () => data().ledgeAssist ?? 0, v => { data().ledgeAssist = Math.min(1, Math.max(0, v)); }, 0.05);
 
     heading("ATMOSPHERE");
