@@ -22388,7 +22388,8 @@ export class Player {
       // every box touching the wheels while crossing the seam.
       const stepLid = this.metalStep?.crate ?? this.boardLedge?.metal?.crate;
       if (stepLid && solid && Math.abs(stepLid.box.max.y - c.box.max.y) < .02) continue;
-      const crateTouch = crateStompContacts.has(c) || (solid ? this.playerBox : this.crateBodyBox).intersectsBox(c.box);
+      const crateTouch = crateStompContacts.has(c) || (c.posedHeadbutt && crateBonkContacts.has(c)) ||
+        (solid ? this.playerBox : this.crateBodyBox).intersectsBox(c.box);
       // Falling metal is fatal outside invincibility or recovery grace.
       if (
         solid &&
@@ -24626,7 +24627,11 @@ export class Player {
           faces.push({ crate: c, index, face: c.box.max.y, distance: dx * dx + dz * dz });
         }
       } else {
-        if ((solid?this.playerBox:this.crateBodyBox).intersectsBox(c.box) && this.isBonking(c.box,level,!solid))
+        // A floating switch can opt into the posed head reach. Keep the
+        // steel footprint strict so an arm or board beside it cannot fire it.
+        const headHit = c.posedHeadbutt && this.bodyUnderBox(c.box, 0) &&
+          this.characterHeadBounds.intersectsBox(c.box) && this.isBonking(c.box, level);
+        if (headHit || ((solid ? this.playerBox : this.crateBodyBox).intersectsBox(c.box) && this.isBonking(c.box, level, !solid)))
           faces.push({ crate: c, index, face: c.box.min.y, distance: 0 });
       }
     }

@@ -343,6 +343,7 @@ export interface Crate {
   hitsRemaining?: number; // live multi-hit counter (starts at five)
   hitPulse?: number; // presentation squash after a non-breaking hit
   bang?: boolean; // metal '!' SWITCH: hitting it materializes its group's outline crates; never breaks, uncounted
+  posedHeadbutt?: boolean; // floating switch also responds to a rising skull under its bottom face
   bangUsed?: boolean; // the switch fires once, then dims
   fallVel?: number; // >0 while the crate is settling down a smashed stack
   homeX?: number; // authored X, so a respawn restores conveyor-carried crates
@@ -1142,6 +1143,7 @@ export interface CustomComponent {
   n?: number; // decor: strand/piece count (hanging vines)
   outline?: boolean; // crate/solid mesh starts as a pass-through ghost; a grouped '!' makes it real
   strapped?: boolean; // wood crate: held shut by iron straps, so that only a body slam breaks it (and the ones strapped beside it)
+  posedHeadbutt?: boolean; // bang crate: use the visible head for underside hits
   exactCrateY?: true; // deliberately lifted or lowered off the automatic support height
   range?: number;
   speed?: number;
@@ -8894,6 +8896,7 @@ export class Level {
         kind: kind === "wood" ? "wood" : (kind as CustomComponent["kind"]),
         outline: cr.wasOutline || undefined,
         strapped: cr.strapped || undefined,
+        ...(cr.posedHeadbutt ? { posedHeadbutt: true } : {}),
         invisible: cr.concealed || undefined,
         grp: gids[0],
       });
@@ -10342,6 +10345,7 @@ export class Level {
                 strapped: c.strapped && (c.kind ?? 'wood') === 'wood',
               },
             );
+            if (c.kind === 'bang' && c.posedHeadbutt === true) this.crates[this.crates.length - 1].posedHeadbutt = true;
             if (c.drift && !EDITOR_BUILD) this.crates[this.crates.length - 1].drift = c.drift;
             if(c.dkind==='bw-steel-block'&&c.kind==='metal'){
               const crate=this.crates[this.crates.length-1];

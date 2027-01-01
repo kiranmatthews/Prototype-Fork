@@ -91,7 +91,9 @@ export function createSkyBridgeBonus(name: string): BonusCourse {
   // bounce the bell would pass behind the bonus heading during the hit.
   for(const side of [-1,1])crate('Bell perch',33.4+side*pitch/2,12.35,'metal',perch);
   crate('Lock keeper’s switch',43,crest,'bang',perch);
-  crate('Cloud bell',33.4,20.1,'bang',lockers);
+  // A quick double jump from the perch should ring the bell on head
+  // contact. A fully charged air jump and spin off the net must fall short.
+  put({t:'crate',nm:'Cloud bell',p:[33.4,19.85,0],kind:'bang',grp:lockers,posedHeadbutt:true});
   for(const [x,y] of [[37,5.9],[37,8],[37,10.1],[37,12.2],[35.7,14.1],[33.4,15.3],[33.4,17],[33.4,18.7]])fruit(x,y);
   fruit(40.6,crest+1.5);
 

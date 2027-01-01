@@ -106,17 +106,41 @@ function checkShortcuts(r,key,bell,perch,lockers) {
     return {grindHeld:p.pos.y>tower[0].box.max.y+3};
   },{maxFrames:110,label:'try to grab the high rail'});
 
-  // An early slam now returns the player to the court. Even a fully
-  // boosted net launch must leave the bell and the bridge outlines locked.
+  // Start charging the air jump during the ascent. Steer under the bell
+  // before releasing at the apex so the spin really overlaps it in X.
   spawn(centre(tower),tower[0].box.max.y);
   r.stepFor(16);r.charge(26);r.releaseJump();apex();r.tick({grabHeld:true});
   r.until(()=>p.vVel>18,{}, {maxFrames:85,label:'early slam into the net'});
   assert.ok(tower.every(b=>!b.alive)&&perch.every(b=>b.pending));
   const towardBell=()=>Math.max(-1,Math.min(1,(bell.mesh.position.x-p.pos.x)*1.5));
-  apex();double(towardBell());
-  r.until(()=>p.grounded,()=>({moveX:towardBell(),spinHeld:true}),{maxFrames:155,label:'try to ring without the keeper'});
+  r.until(()=>p.pos.y>tower[0].box.max.y+3,{jumpHeld:true},{maxFrames:65,label:'charge off the net'});
+  r.until(()=>p.vVel<.6,()=>({moveX:towardBell(),jumpHeld:true}),{maxFrames:65,label:'steer under the bell'});
+  r.releaseJump({moveX:towardBell()});
+  assert.ok(p.airJumpUsed);
+  const spinAtBell=()=>({moveX:towardBell(),spinHeld:true});
+  r.until(()=>p.spinning&&p.pos.y>perch[0].box.max.y&&p.pos.x>=bell.box.min.x&&p.pos.x<=bell.box.max.x,
+    spinAtBell,{maxFrames:50,label:'spin directly under the bell'});
+  r.until(()=>p.grounded,spinAtBell,{maxFrames:155,label:'try to ring without the keeper'});
   assert.ok(!bell.bangUsed&&!key.bangUsed&&lockers.every(b=>b.pending));
   console.log('PASS charged crouch, board, grind, rail grab and early slam cannot skip the locks');
+
+  // Walk against each depth boundary and jump from slightly off centre.
+  // A headbutt must fire while the movement hull is still below the bell.
+  for(const moveY of [-1,1]){
+    spawn(bell.mesh.position.x+moveY*.3,perch[0].box.max.y);
+    l.triggerBang(key);
+    r.stepFor(16);
+    r.stepFor(18,{moveY});
+    r.stepFor(10);
+    assert.ok(p.grounded&&p.pos.z*moveY<0);
+    r.charge(8);r.releaseJump();r.stepFor(5);r.charge(7);r.releaseJump();
+    r.until(()=>bell.bangUsed,{}, {maxFrames:40,label:'headbutt at the depth boundary'});
+    assert.ok(!p.spinning&&p.vVel<0&&p.playerBox.max.y<bell.box.min.y);
+    assert.ok(lockers.every(b=>!b.pending));
+    r.until(()=>p.grounded,{}, {maxFrames:60,label:'return to the perch'});
+    assert.ok(Math.abs(p.pos.y-perch[0].box.max.y)<.1);
+  }
+  console.log('PASS unassisted headbutts at both depth boundaries');
 
   // Stage the bridge after the bell. Destroy the launchers first and
   // try again directly under the life, with the hanging row still live.

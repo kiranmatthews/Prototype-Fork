@@ -55,13 +55,17 @@ export function* runSkyBridgeBonus(r, { direct=false }={}) {
     yield* c.until(()=>p.grounded,()=>c.steer(catchPoint),{label:'Land on the bell perch',limit:75});
     c.check(Math.abs(p.pos.y-catchPoint[1])<.1,'Missed the bell perch');
     yield* c.walk(catchPoint,'Line up under the bell');
-    yield* c.charge();
+    // Reproduce the two short presses in the missed headbutt. No spin.
+    yield* c.charge(8);
     yield* c.tick({jumpReleased:true});
-    yield* c.until(()=>p.vVel<.6,{}, {label:'Jump from the perch',limit:60});
-    yield* c.tick({jumpHeld:true});
+    yield* c.stepFor(5);
+    yield* c.charge(7);
     yield* c.tick({jumpReleased:true});
-    yield* c.until(()=>bell.bangUsed,{spinHeld:true},{label:'Ring the high bell',limit:65});
-    yield* c.until(()=>p.grounded,()=>c.steer([41,3.15,0]),{label:'Land on the far bank',limit:180});
+    yield* c.until(()=>bell.bangUsed,{}, {label:'Headbutt the bell',limit:40});
+    c.check(!p.spinning&&p.vVel<0,'Expected a headbutt');
+    yield* c.until(()=>p.grounded,{}, {label:'Land back on the perch',limit:75});
+    c.check(Math.abs(p.pos.y-catchPoint[1])<.1,'Missed the perch on the way down');
+    yield* c.hop([41,3.15,0],'Land on the far bank');
   }
   yield* c.hop([44.4,3.15,0],'Clear the keeper’s switch');
   if(direct)c.check(!key.bangUsed&&!bell.bangUsed,'Both switches still closed');

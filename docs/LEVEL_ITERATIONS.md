@@ -25863,3 +25863,32 @@ undo, redo, file export, import and reload. The rider travelled with the
 converted spawn deck and landed on the catch platform when the deck
 vanished. TEST kept the rider and all the mechanisms in the course. The
 browser reported no errors. Course layouts and movement tuning are unchanged.
+## 2027-01-01 — Sky Bridge Bonus · headbutting the Cloud bell
+
+About **11 minutes from the replay report to the first verified
+headbutt** and **16 minutes to the full browser clear**. The rider
+was under the switch throughout the missed jump. The visible head
+reached the crate while the shorter steel collision box stayed below it.
+Lowering the bell to that box let a charged air jump and spin from the
+net skip the keeper.
+
+Only the [Cloud bell](../src/levels/sky-bridge-bonus.ts) opts into
+contact with the rising head. The rider must be under the switch,
+with an unobstructed path to its underside. The bell moved down 25 cm
+to give a quick double jump some clearance. The depth walls stayed put.
+
+The two MAX/native Chromium runs matched through frame 1216. On frame
+1217 the first double jump rang the bell. The original run needed a spin
+on frame 1608. The revised run finished all 4,726 frames with 22 crates,
+no deaths and no console or asset errors.
+
+The [route](../tools/sky-bridge-bonus-pilot.mjs) now uses two short jump
+presses and lands back on the perch. The [physics tests](../tools/test-sky-bonus-crates.mjs)
+cover both depth limits and a charged air jump directly under the bell.
+In 36 attempts from the net, the highest spin fell 60 cm short. The
+five-crate exit, full gem route, board and grind checks, platform contacts,
+level validation and TypeScript all passed.
+
+After integration, the automated browser run earned the gem with all
+22 crates and no deaths. The tower scan found no overlapping opaque
+faces within 2 mm, including the bell and hatch straps.
