@@ -123,12 +123,16 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.pointer()` | Current cursor in viewport CSS pixels, the last game-canvas hit and its piece, or null before any pointer input. |
 | `await editor.inspect(target?, reveal = false)` | Select a target or ordered array of indices, read the held selection or get an initial suggestion. Pass true to show the panel. |
 | `await editor.nearby(search = "", limit = 12)` | Up to 100 editable matches ordered by distance in play. Each includes an index and projected `screen` centre, or null outside the view. A centre can be occluded. |
+| `await editor.duplicate(indices, [dx, dy, dz], expectedLevel)` | [Copy a piece or assembly](#copy-or-remove-a-crossing) in world metres. Read the returned `selection` for the new indices. |
+| `await editor.remove(indices, expectedLevel)` | Remove the specified pieces in one undo step. Recheck indices before a subsequent edit. |
 | `await editor.group(indices, expectedLevel?)` | Group two or more unlocked pieces. To nest an existing group, include all its `groupIndices`. |
 | `await editor.ungroup(indices, expectedLevel?)` | Dissolve one outer group level. Include every member of each group. |
 | `await editor.preview(spec, expectedLevel?)` | Show a temporary preview without committing. |
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
 | `await editor.editCourse(values, expectedLevel?)` | Change spawn, traversal, the exit goal or follow camera in one undo step. Keeps the component selection. |
+| `await editor.railForks(expectedLevel?)` | Read a copy of the [rail forks](#rail-forks) and their shared camera line, or `null`. |
+| `await editor.editRailFork(change, expectedLevel?)` | Bind alternate paths to real grind rails, change the split and merge, or unlink one fork. |
 | `await editor.downhill(expectedLevel?)` | Read a copy of the downhill road rules, traffic and free skate areas, or `null`. |
 | `await editor.editDownhill(change, expectedLevel?)` | Set up a [downhill road](#downhill-roads-and-traffic), change traffic or return to ordinary steering. |
 | `await editor.kite(expectedLevel?)` | Read the route, `{straight:true}` for a straight tow, or `null` for no kite. |
@@ -145,6 +149,31 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.undo()`, `await editor.redo()` | Restore a transform, type change, placement or structural edit in the current session. |
 | `await editor.save()` | Validate and save. Check `saved` and `storageHealthy`. |
 | `editor.close()` | Save and close. Returns false on rejection. |
+
+### Copy or remove a crossing
+
+Select the pieces together. **Duplicate** offsets them 3 m on X and Z.
+Skydive can specify any non-zero offset, including a change in height.
+Pass the current level ID and a single component index or list of indices.
+Include every member of each group. Inspect `groupIndices` first.
+
+```js
+const editor = window.__game.editorApi
+const {level, selection} = await editor.context()
+const copy = await editor.duplicate(selection, [8, 2, 0], level)
+await new Promise(requestAnimationFrame)
+console.table(copy.selection)
+```
+
+A copied yellow switch and its grouped targets get a separate circuit.
+Copy a pool together with its floating crates for a separate tide.
+A return portal takes its destination with it. Unique pieces, such as
+the finish gate, stay in place and prevent the whole duplication.
+
+Use `await editor.remove(copy.selection, copy.level)` to remove that copy
+while its indices are current. This rejects a partial group, a locked
+piece, a gate, clock or map, the last required goal, or a rail still used
+by a fork. Use `await editor.undo()` to recover the entire deletion.
 
 ### Targets and status
 
@@ -264,6 +293,14 @@ Use `park.level` for subsequent edits. The new course has its own history.
 encounters. The trial clock and the box gem are inactive. Disable this
 option to get the course's clock back.
 
+**Medal times** are seconds, from 0.01 to 86,400. Try
+`await editor.editCourse({goldTime:36, silverTime:45, bronzeTime:53}, level)`.
+A change to one target moves neighbouring times as needed. Supplying
+conflicting targets in one call rejects the whole edit. Use
+`{customMedals:false}` to restore the defaults. The same method takes
+`sky` from `courseOptions.sky` and the switches `gasTorches`, `keepPlayFog`
+and `jungleAtmosphere`.
+
 ### Climbing, surfaces and skate lines
 
 Under **PROJECT → Jump to section → Traversal**, set **Start on board** for a
@@ -342,6 +379,15 @@ editor separates overlapping lanes when you change the profile or dimensions.
 Leave a clear board run-up and a landing at the exit. A speed pad can provide
 the approach speed. The normal gravity and contact rules still apply.
 
+**Try a loop from a standing start.** In a new skate course, put the
+vertical loop at the origin with yaw 0°. Make a 6 m wide approach with
+its top at Y = 0, from Z = 20 to Z = 0. Spawn on the board at
+`[0, 0.06, 16]`. Put a speed pad at `[0, 0.055, 7]`, just above the deck.
+Centre a 6 × 1 × 36 m landing platform at `[7, -0.5, -17]` to catch the
+default exit. Hold forward from spawn through the turn. For the banked
+wall loop, move the landing to `[0, -5.5, -17]` to catch the 5 m drop.
+If you change the offset or yaw, line up the landing with the exit arrow.
+
 **Skydive** can read `editor.help().elements` for labels, groups, hints and
 `floorOffset`. `editor.help().elementAliases` lists alternate placement names.
 The `type` field reports the file component, such as `mesh` for loops and
@@ -390,6 +436,43 @@ player at upright faces. **Catch fast landings** (`sweptLanding`)
 checks the flight between frames for contact with steep slopes. With
 **Grindable edges** on, **Grind convex ridges** (`ridgeGrinding`) also
 lets the rider grind along raised creases in the deck.
+
+### Rail forks
+
+To offer a choice of grind lines, select two or more stationary open
+rails and choose **PROJECT → Rail forks → Fork selected rails**.
+Each rail starts as one branch. In a work view, the pale arrows trace the
+shared camera line and the coloured arrows trace the choices. Skate either
+branch to steer and frame the camera along that line. A fork leaves the
+rails, their grind direction and the gaps between them intact.
+
+- Choose **Branch** and **Show branch rails** to select an existing line.
+  To connect several rails in sequence, select them in travel order and
+  click **Use selection for branch**. A rail can belong to one branch.
+- **Fit fork to rails** positions the split and merge around both ends.
+  Move those points to the junctions on the ground. Keep the merge after
+  the split. **Refresh camera line** copies the ordered camera nodes or,
+  without two nodes, draws the line from spawn to the finish.
+- **Unlink fork** keeps the physical rails. Unlink before giving a linked
+  rail a motor, closing its path or deleting it. Forks use ordinary course
+  steering. Unlink them before setting up a downhill road, kite or park.
+
+For Skydive, use current component indices for `left`, `right` and `exit`.
+The second line below takes two rails in succession.
+
+```js
+await editor.editRailFork({paths:[[left], [right, exit]]}, level)
+const {forks} = await editor.railForks(level)
+const index = forks.length - 1
+await editor.editRailFork({index, from:[0,0,1], to:[0,0,-26]}, level)
+```
+
+Omit `index` to add a fork. Include it to edit a fork. `paths` replaces
+all its branches. Use `{index, fit:true}`, `{index, line:"course"}` or
+`{index, remove:true}` to refit, refresh or unlink. A custom `line` is
+an ordered list of `[x,y,z,width]` guide points, shared by all forks.
+The limits are 16 forks per course, 2 to 12 branches per fork and
+1 to 12 rails per branch.
 
 ### Downhill roads and traffic
 

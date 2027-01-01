@@ -12183,7 +12183,7 @@ export class Level {
   // arc length to each lane point, so "how far along the course" is metres
   private laneArc: number[] = [];
   get laneActive(): boolean {
-    return this.lanePts.length >= 2;
+    return this.lanePts.length >= 2 || !!this.railNavigation?.railChoices?.length;
   }
 
   /** Rebuild the arc-length table. Called wherever lanePts is assigned. */

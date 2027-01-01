@@ -86,7 +86,8 @@ To reveal a bridge on impact, pair a yellow **!** crate with a
 Select the switch to see which pieces it controls.
 Search ADD for **Board pickup**, [Mined ground](docs/EDITOR_PLAYTEST.md#mined-ground),
 [Vertical wrap](docs/EDITOR_PLAYTEST.md#repeating-a-course-vertically),
-[Kite tow](docs/EDITOR_PLAYTEST.md#kite-tow), **Boulder chase** or
+[Kite tow](docs/EDITOR_PLAYTEST.md#kite-tow), **Boulder chase**,
+[Rail forks](docs/EDITOR_PLAYTEST.md#rail-forks) or
 [Downhill road](docs/EDITOR_PLAYTEST.md#downhill-roads-and-traffic).
 Under **PROJECT → Traversal, hazards & environment**, use **Jump to section**
 to find those controls, [exit goals](docs/EDITOR_PLAYTEST.md#exit-goals-and-beginner-rules)

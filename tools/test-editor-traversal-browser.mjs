@@ -47,6 +47,23 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
     await filter.fill(query);
     assert.ok(await catalogue.locator('button[data-preset="'+key+'"]').first().isVisible(),query);
   }
+  await filter.fill('rail rider');
+  await catalogue.locator('button[data-preset="enemy"]').filter({hasText:/rail rider/i}).click();
+  const railThreat = (await api('context')).preview;
+  assert.equal(railThreat.foe,'railRider');
+  if (await catalogue.isVisible()) await addTab.click();
+  const foe = choose('Enemy to place');
+  assert.equal(await foe.inputValue(),'railRider');
+  assert.deepEqual(await foe.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),Object.keys(help.foes));
+  await foe.selectOption('sentry');
+  const sentry = (await api('context')).preview;
+  assert.equal(sentry.foe,'sentry');
+  assert.ok(Math.abs(sentry.position[1]-railThreat.position[1]-.5)<1e-5);
+  await foe.selectOption('skimmer');
+  assert.deepEqual((await api('context')).preview.position,railThreat.position);
+  await button('Cancel').click();
+  await addTab.click();
+  await filter.fill('rope ladder');
   await catalogue.getByRole('button',{name:/rope ladder/i}).click();
   console.log('Found rope ladder in the work palette');
   const suggested = (await api('context')).preview;
@@ -98,6 +115,31 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await choose('start on board').selectOption('off');
   await frame();
   assert.equal((await api('context')).courseSettings.startOnBoard,false);
+  await choose('custom framing').selectOption('on');
+  await frame();
+  assert.ok((await api('context')).courseSettings.cameraRig);
+  const framed = await api('editCourse',{camHeight:5.6,camPitch:26,camDist:6,camFov:52,
+    cameraAirLift:.4,cameraLookAhead:6,trampolineWeight:.65,trampolineSideTilt:23,holdJumpHeight:true},id);
+  assert.equal(framed.courseSettings.trampolineCamera,true);
+  await frame();
+  assert.equal(await choose('follow distance (m)').inputValue(),'6');
+  assert.equal(await choose('trampoline view').inputValue(),'on');
+  const shots = () => page.evaluate(()=>{
+    const l=__game.getLevel();
+    return [l.cameraRig?.camDist,l.cameraRig?.holdJumpHeight,l.cameraAirLift,l.cameraLookAhead,l.trampolineCamera?.weight,l.trampolineCamera?.sideTilt];
+  });
+  assert.deepEqual(await shots(),[6,true,.4,6,.65,23]);
+  await assert.rejects(api('editCourse',{camDist:8,trampolineSideTilt:-5},id));
+  assert.deepEqual(await shots(),[6,true,.4,6,.65,23]);
+  await api('undo');
+  assert.equal((await api('context')).courseSettings.trampolineCamera,false);
+  await api('redo');
+  await frame();
+  assert.deepEqual(await shots(),[6,true,.4,6,.65,23]);
+  await choose('custom framing').selectOption('off');
+  await api('editCourse',{airLiftOverride:false,cameraLookAhead:0},id);
+  assert.equal(await page.evaluate(()=>__game.getLevel().cameraRig),undefined);
+  console.log('PASS course cameras, settings rollback, history, launch limits and tuner reset');
   await choose('repeat vertically').selectOption('on');
   await frame();
   const wrap = await api('editCourse',{wrapHeight:90,wrapBottom:-40,wrapYaw:20,wrapCenterX:14,landingPool:true},id);
@@ -188,7 +230,7 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   const lane = await add('zone',68,{direction:'W',sideOn:true});
   await assert.rejects(change(lane.index,{direction:'S',sideOn:true}),/sideOn/);
   assert.equal((await api('inspect',lane.index)).fields.dir,'W');
-  const pipe = await add('halfpipe',96,{leftRadius:3,rightRadius:5,rightDeck:1.5,liftTravel:2.5,
+  const pipe = await add('halfpipe',96,{arcSteps:18,leftRadius:3,rightRadius:5,rightDeck:1.5,liftTravel:2.5,
     pipeLift:true,separateWalls:true,fatalOnFoot:true,sideOn:true});
   assert.equal(pipe.fields.rightRadius,5);
   assert.equal(pipe.fields.liftTravel,2.5);
@@ -260,8 +302,27 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal((await api('context')).fields.gemColour,'green');
   const spine = await add('grindosaurus',230,{range:6,coverage:.5});
   assert.equal(spine.fields.requiredCoverage,.5);
-  const enemy = await add('enemy',250,{foe:'carrier',carry:'multihit',speed:1.5,range:4});
+  await api('preview',{type:'enemy',foe:'carrier',x:250,y:.5,z:-10},id);
+  assert.equal((await api('context')).preview.foe,'carrier');
+  const placed = await api('create',undefined,id);
+  assert.equal(placed.fields.foe,'carrier');
+  const enemy = await change(placed.index,{carry:'multihit',speed:1.5,range:4});
   assert.equal(enemy.fields.carry,'multihit');
+  const params = review => new URL(review.approach,page.url()).searchParams;
+  assert.equal(params(spine.enemyReview).get('coverage'),'0.5');
+  assert.equal(params(enemy.enemyReview).get('carry'),'multihit');
+  const gun = await change(enemy.index,{fireRange:24.5,omni:true,foe:'sentry'});
+  assert.equal(gun.fields.fireRange,24.5);
+  assert.equal(gun.fields.carry,undefined);
+  assert.equal(params(gun.enemyReview).get('fireRange'),'24.5');
+  assert.equal(params(gun.enemyReview).get('omni'),'1');
+  assert.ok(gun.enemyReview.reach.includes('24.5'));
+  const links = await page.evaluate(() => Array.from(__game.editor.propsEl.querySelectorAll('a'),a=>a.href));
+  for (const path of [gun.enemyReview.scale,gun.enemyReview.approach])
+    assert.ok(links.includes(new URL(path,page.url()).href));
+  const carrier = await change(enemy.index,{foe:'carrier',carry:'multihit',speed:1.5,range:4});
+  assert.ok(!('fireRange' in carrier.fields) && !('omni' in carrier.fields));
+  console.log('PASS enemy presets, attack limits and approach links match Skydive');
   const barrier = await add('coastwall',260,{height:7,thickness:.8});
   assert.equal(barrier.fields.height,7);
   console.log('PASS travel, profile rebuilding, validation, moving pipes, grind tuning and water');
@@ -339,6 +400,22 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.deepEqual(paired.groupIndices,group);
   assert.ok(paired.selectedPieces.every(p=>p.group===paired.group && p.group!==undefined));
   assert.deepEqual((await api('inspect',buttonBox.index)).switchLinks.targets,[bridge.index]);
+  await assert.rejects(api('duplicate',group,[0,0,20],id+'-stale'),/Course changed/);
+  await assert.rejects(api('remove',group));
+  await assert.rejects(api('remove',[bridge.index],id),/every member/);
+  await assert.rejects(api('duplicate',[buttonBox.index],[4,0,0],id),/every member/);
+  const duplicate=await api('duplicate',group,[0,0,20],id);
+  const clone=duplicate.selection;
+  assert.equal(clone.length,2);
+  assert.notEqual(duplicate.group,paired.group);
+  assert.deepEqual((await api('inspect',clone[0])).switchLinks.targets,[clone[1]]);
+  assert.deepEqual((await api('inspect',group[0])).switchLinks.targets,[group[1]]);
+  await api('remove',clone,id);
+  await api('undo');
+  assert.deepEqual((await api('inspect',clone[1])).switchLinks.switches,[clone[0]]);
+  await api('redo');
+  await assert.rejects(api('inspect',clone[1]));
+  console.log('PASS atomic group copy, independent yellow switches, remove and undo');
   await assert.rejects(api('ungroup',[bridge.index],id),/every member/);
   await assert.rejects(api('group',[buttonBox.index,green.index],id),/every member/);
   assert.deepEqual((await api('ungroup',group,id)).groupIndices,[]);
@@ -393,7 +470,9 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await button('PROJECT').click();
   const [download] = await Promise.all([page.waitForEvent('download'), button('export').click()]);
   const buffer = await readFile(await download.path());
-  const {components, minefields} = JSON.parse(buffer.toString());
+  const {components, minefields, trampolineCamera} = JSON.parse(buffer.toString());
+  assert.deepEqual(trampolineCamera,{weight:.65,sideTilt:23});
+  assert.equal(components[pipe.index].arcSteps,18);
   assert.deepEqual(minefields,traps);
   assert.equal(components[rail.index].minefieldTrap,minefieldId);
   assert.deepEqual(components[rail.index].pts[1],[5,0,1.5,3]);
@@ -443,6 +522,10 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal(restored.courseSettings.fallRecoveryDrop,18);
   assert.equal(restored.courseSettings.startOnBoard,false);
   assert.equal(restored.courseSettings.boardX,-4);
+  assert.equal(restored.courseSettings.trampolineWeight,.65);
+  assert.equal(restored.courseSettings.trampolineSideTilt,23);
+  assert.equal(restored.courseSettings.cameraRig,false);
+  assert.equal((await api('inspect',pipe.index)).fields.arcSteps,18);
   assert.equal(restored.courseSettings.hugeDropBail,false);
   assert.equal((await api('inspect',tide.index)).fields.waterMotion,'crest');
   assert.equal((await api('inspect',raft.index)).fields.landings,'3');

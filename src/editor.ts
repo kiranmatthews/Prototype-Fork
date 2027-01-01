@@ -1,8 +1,9 @@
+import { forkRailNames, railForkDraft, railForkProblem, readRailForks } from "./editorRailForks";
 import { downhillDraft, writeDownhill } from "./editorDownhill";
 import { kiteDraft, readKite, writeKite } from "./editorKite";
 import { chaseDraft } from "./editorChase";
 import { planMinefieldChange } from "./editorMinefields";
-import { chaseGuide, downhillGuide, kiteGuide, minefieldGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
+import { chaseGuide, downhillGuide, kiteGuide, minefieldGuide, railForkGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
 import { defaultPathPoints, drawPath, inspectPath, nodeLocalOffset, nodeWorldPosition, planPath, type EditorPath } from "./editorPaths";
 import {
   canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset,
@@ -45,12 +46,12 @@ import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/dire
 import { canCopyAsPark, goalOptions, parkCopy, setCourseGoal } from "./editorGoals";
 import { cameraSettingKeys, editCourseCamera } from "./editorCourseCamera";
 import { validVerticalLoop } from "./verticalLoop";
-import { EditorEnvironment, courseSettings, portableCourseCopy, setTraversalSwitch, traversalSwitches, wrapForSpawn } from "./editorEnvironment";
+import { EditorEnvironment, courseSettings, effectSwitches, portableCourseCopy, setTraversalSwitch, traversalSwitches, wrapForSpawn } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
 import { LADDER, RIGGING } from "./ladder";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TUNING } from "./tuning";
-import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
+import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, validRelicTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
 import {
   Level,
   CustomComponent,
@@ -2025,6 +2026,8 @@ export function setComponentPosition(c: CustomComponent, p: CustomComponent["p"]
   c.p = [...p];
 }
 
+const singletonTypes = ["crystal", "gate", "clock", "comboorb", "worldmap", "bonusplatform"] as const;
+
 // Preferences must never prevent editing or exporting when storage is blocked/full.
 const editorStorage = {
   getItem(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } },
@@ -2305,6 +2308,7 @@ export class Editor {
   private pursuitGuide?: THREE.LineSegments;
   private towGuide?: THREE.LineSegments;
   private roadGuide?: THREE.LineSegments;
+  private forkGuide?: THREE.LineSegments;
   private snap = true;
   // drag state — a grab on any selected component moves the WHOLE selection
   private dragging = false;
@@ -2838,10 +2842,11 @@ export class Editor {
       .filter(([, key]) => Object.prototype.hasOwnProperty.call(fields, key))) : {};
     return {
       level: this.targetId, course: this.targetName, mode: "editor", view: this.view,
-      courseSettings: courseSettings(this.data, this.targetId),
-      courseOptions: { objective: goalOptions(this.data), copyAsPark: canCopyAsPark(this.data) },
+      courseSettings: { ...courseSettings(this.data, this.targetId), sky: asSkyPreset(this.data.sky) },
+      courseOptions: { sky: [...SKY_PRESETS], objective: goalOptions(this.data), copyAsPark: canCopyAsPark(this.data) },
       minefieldIds: this.data.minefields?.map(f => f.id) ?? [],
       chaseNodes: this.data.boulderChase?.path.length ?? 0,
+      railForkCount: this.data.railNavigation?.railChoices?.length ?? 0,
       downhill: !!this.data.downhill, roadLength: this.getLevel().downhillRoad?.length ?? 0,
       roadNodes: this.data.components.flatMap((piece,i) => piece.t === "camnode" && !piece.cameraView ? [i] : []),
       kiteTow: !!this.data.kiteTow, kiteNodes: this.data.kiteRoute?.path.length ?? 0,
@@ -2963,6 +2968,21 @@ export class Editor {
     return inspectPath(c)?.nodes.map(({x,y,z}): CustomComponent["p"] => [x,y ?? c.p[1],z]);
   }
 
+  railForks() {
+    return readRailForks(this.data);
+  }
+
+  editRailFork(change: unknown) {
+    this.requireLiveTools();
+    this.changeRailFork(change);
+  }
+
+  private changeRailFork(change: unknown) {
+    const draft = railForkDraft(this.data, change, i => this.isLockedIdx(i));
+    this.data = draft;
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Rail fork change rejected");
+  }
+
   downhill() {
     return structuredClone(this.data.downhill ?? null);
   }
@@ -3052,7 +3072,45 @@ export class Editor {
       throw new Error("Remove the board pickup to start on the board");
     const wrapKeys = ["wrapHeight", "wrapBottom", "wrapCamera", "wrapYaw", "wrapCenterX", "wrapCenterZ"];
     const current = courseSettings(draft, this.targetId);
+    const tiers = TIME_MEDALS.filter(t => keys.includes(t + "Time"));
+    if (keys.includes("customMedals") && typeof values.customMedals !== "boolean")
+      throw new Error("Expected true or false for customMedals");
+    if (values.customMedals === false) {
+      if (tiers.length) throw new Error("Cannot reset and set medal times together");
+      if (current.customMedals) changed = true;
+      delete draft.medalTimes;
+      delete draft.relicTime;
+    } else if (tiers.length || values.customMedals === true) {
+      // All relative inputs use the pre-edit targets. Adjust omitted neighbours
+      // like the inspector, but never overwrite an explicit conflicting time.
+      const base = resolveMedalTimes(this.targetId, draft);
+      const next = tiers.map(t => {
+        const v = values[t + "Time"];
+        const seconds = typeof v === "boolean" ? NaN : editorNumber(v, base[t]);
+        if (!validRelicTime(seconds)) throw new Error("Invalid time in seconds for " + t);
+        return seconds;
+      });
+      if (next.some((value,i) => i > 0 && value < next[i-1]))
+        throw new Error("Gold must be at least as fast as silver, and silver as fast as bronze");
+      draft.medalTimes = tiers.reduce((times,t,i) => editMedalTime(times,t,next[i]), base);
+      delete draft.relicTime;
+      changed = true;
+    }
     for (const [key, value] of Object.entries(values)) {
+      if (key === "customMedals" || tiers.some(t => key === t + "Time")) continue;
+      if (key === "sky") {
+        if (typeof value !== "string" || asSkyPreset(value) !== value) throw new Error("Unknown sky preset");
+        draft.sky = asSkyPreset(value);
+        changed = true;
+        continue;
+      }
+      const effect = effectSwitches.find(([name]) => name === key);
+      if (effect) {
+        if (typeof value !== "boolean") throw new Error("Expected true or false for " + key);
+        draft[effect[0]] = value;
+        changed = true;
+        continue;
+      }
       if (key === "objective") {
         if (setCourseGoal(draft, value)) changed = true;
         continue;
@@ -3645,7 +3703,7 @@ export class Editor {
     if (this.spawnMarker) {
       this.removeHelper(this.spawnMarker);
       this.spawnMarker = null;
-      this.mineGuide = this.pursuitGuide = this.towGuide = this.roadGuide = undefined;
+      this.mineGuide = this.pursuitGuide = this.towGuide = this.roadGuide = this.forkGuide = undefined;
     }
   }
 
@@ -3798,6 +3856,14 @@ export class Editor {
   private syncProjectFields(): void {
     if (this.playtest) this.syncSelectionFields();
     this.environment?.sync();
+    if (this.skySelect) this.skySelect.value = asSkyPreset(this.data.sky);
+    if (this.medalTimeInputs) {
+      const times = resolveMedalTimes(this.targetId, this.data);
+      for (const tier of TIME_MEDALS) {
+        const input = this.medalTimeInputs[tier];
+        if (input) input.value = String(times[tier]);
+      }
+    }
     for (const input of this.panel?.querySelectorAll<HTMLInputElement>('input[data-property]') ?? []) {
       const get = this.numberGetters.get(input);
       if (get) input.value = String(get());
@@ -3807,11 +3873,6 @@ export class Editor {
   private syncSkySelect(): void {
     this.environment?.render();
     this.syncProjectFields();
-    if (this.skySelect) this.skySelect.value = asSkyPreset(this.data.sky);
-    for (const tier of TIME_MEDALS) {
-      const input = this.medalTimeInputs[tier];
-      if (input) input.value = String(resolveMedalTimes(this.targetId, this.data)[tier]);
-    }
   }
 
   /** Reset/delete read differently on a built-in than on a level you made. */
@@ -4031,6 +4092,14 @@ export class Editor {
       return true;
     }
     if (this.archived()) { this.restoreCommittedData(); return false; }
+    // Linked names are part of native steering. Reject broken references
+    // before staging a save. Keep an already-invalid legacy file editable.
+    const problem = railForkProblem(this.data);
+    if (problem && problem !== railForkProblem(JSON.parse(previous))) {
+      this.restoreCommittedData();
+      this.showMessage("RAIL FORK", problem);
+      return false;
+    }
     const special = (this.forkOnFirstCommit && this.targetId === this.initialTargetId) ||
       (this.pristineBuiltin && this.targetId === this.initialTargetId && beforePrune === this.initialJson);
     let prepared = special ? null : this.prepareDraft(this.targetId, this.draftName(), this.data);
@@ -4292,6 +4361,10 @@ export class Editor {
 
   // append a batch (duplicate/paste) as ONE undo step and select the copies.
   // The one-crystal / one-gate rules hold: one in the batch replaces the level's.
+  private uniquePiece(type: string): boolean {
+    return singletonTypes.some(t => t === type && (t !== "crystal" || !this.data.crystalTrials));
+  }
+
   private addBatch(
     batch: CustomComponent[],
     commit = true,
@@ -4305,8 +4378,8 @@ export class Editor {
     }
     let clean = batch;
     const replacing = new Set<string>();
-    for (const t of ["crystal", "gate", "clock", "comboorb", "worldmap", "bonusplatform"] as const) {
-      if (t === "crystal" && this.data.crystalTrials) continue;
+    for (const t of singletonTypes) {
+      if (!this.uniquePiece(t)) continue;
       const last = clean.map((c) => c.t).lastIndexOf(t);
       if (last >= 0) {
         clean = clean.filter((c, i) => c.t !== t || i === last);
@@ -4349,6 +4422,11 @@ export class Editor {
       }
       for (const c of clean) if (c.drift) c.drift.pool = ids.get(c.drift.pool) ?? c.drift.pool;
     }
+    // A pasted or duplicated rail is a new bar, outside the original fork.
+    if (this.data.railNavigation) {
+      const bound = forkRailNames(this.data);
+      for (const c of clean) if (c.t === "rail" && c.nm && bound.has(c.nm)) delete c.nm;
+    }
     this.remapGroups(clean, sourceGroups);
     this.data.components = [...retained, ...clean];
     if (commit && !this.commit()) {
@@ -4365,6 +4443,35 @@ export class Editor {
     return true;
   }
 
+  /** The API must never silently apply just the editable part of an assembly. */
+  private checkAssembly(target: number | number[]): number[] {
+    this.requireLiveTools();
+    const indices = Array.isArray(target) ? target : [target];
+    this.checkSelection(indices);
+    const selected = new Set(indices);
+    for (const root of new Set(indices.map(i => this.rootGroupOf(i))))
+      if (root !== undefined && this.groupMembers(root).some(i => !selected.has(i)))
+        throw new Error("Include every member of the group listed in groupIndices");
+    return indices;
+  }
+
+  duplicateTargets(target: number | number[], delta: number[]): void {
+    const indices = this.checkAssembly(target);
+    if (!Array.isArray(delta) || delta.length !== 3 ||
+        !Array.from(delta).every(v => Number.isFinite(v) && Math.abs(v) <= 200000) ||
+        !delta.some(v => v !== 0)) throw new Error("Use a non-zero [dx, dy, dz] offset in metres");
+    if (!this.duplicatePieces(indices, delta)) throw new Error(this.statusEl?.textContent || "Duplication rejected");
+    this.cancelPlacement();
+  }
+
+  removeTargets(target: number | number[]): void {
+    const indices = this.checkAssembly(target);
+    if (indices.some(i => ["gate","clock","worldmap"].includes(this.data.components[i].t)))
+      throw new Error("The finish gate, clock and campaign map cannot be removed");
+    if (!this.deletePieces(indices)) throw new Error(this.statusEl?.textContent || "Removal rejected");
+    this.cancelPlacement();
+  }
+
   private deleteSelected(): void {
     if (this.sel.length === 0) return;
     // The gate and stopwatch are required furniture; secret activators are
@@ -4372,35 +4479,51 @@ export class Editor {
     const KEEP = new Set(["gate", "clock"]);
     const dying = [...this.sel]
       .filter((i) => this.data.components[i] && !this.isLockedIdx(i) &&
-        !KEEP.has(this.data.components[i].t))
-      .sort((a, b) => b - a);
+        !KEEP.has(this.data.components[i].t));
     if (this.sel.some(i => KEEP.has(this.data.components[i]?.t)))
       this.showMessage(
         "GATE & ACTIVATORS STAY",
         "every level keeps its gate and stopwatch — move them instead",
       );
-    if (dying.length === 0) return;
+    if (dying.length) this.deletePieces(dying);
+  }
+
+  private deletePieces(dying: number[]): boolean {
     const required = this.data.skateCollectathon ? "wumpa" : this.data.crystalTrials === "challenge" ? "crystal" : undefined;
     if (required) {
       const removing = new Set(dying);
       if (!this.data.components.some((c,i) => c.t === required && !removing.has(i))) {
         this.showMessage("LAST GOAL", "change the exit goal in Project before removing all " + (required === "wumpa" ? "tokens" : "crystals"));
-        return;
+        return false;
       }
     }
-    for (const i of dying) this.data.components.splice(i, 1);
+    const previous = this.sel, resize = this.resizeIdx;
+    const discard = new Set(dying);
+    this.data.components = this.data.components.filter((_, i) => !discard.has(i));
     this.select(-1);
-    this.commit();
+    if (this.commit()) return true;
+    this.setSelection(previous);
+    this.resizeIdx = resize;
+    this.refreshHandles();
+    return false;
   }
 
   private duplicateSelected(): void {
-    if (this.sel.length === 0) return;
-    const copies = this.sel.map((i) => {
+    if (this.sel.length) this.duplicatePieces(this.sel, [3, 0, 3]);
+  }
+
+  private duplicatePieces(indices: number[], delta: number[]): boolean {
+    // The paste path relocates unique furniture. A duplicate must always
+    // add a piece, never replace the original or a different singleton.
+    if (indices.some(i => this.uniquePiece(this.data.components[i].t))) {
+      this.showMessage("UNIQUE PIECE", "move the original or exclude it from the copy");
+      return false;
+    }
+    return this.addBatch(indices.map(i => {
       const copy = deepClone(this.data.components[i]);
-      setComponentPosition(copy, [copy.p[0] + 3, copy.p[1], copy.p[2] + 3]);
+      setComponentPosition(copy, [copy.p[0]+delta[0], copy.p[1]+delta[1], copy.p[2]+delta[2]]);
       return copy;
-    });
-    this.addBatch(copies);
+    }));
   }
 
   // ---- clipboard ----
@@ -4502,17 +4625,13 @@ export class Editor {
   /** API writes address complete groups only. The work-view gesture can
    * intentionally pull out a single member by drilling into its group. */
   groupTargets(indices: number[], dissolve = false): void {
-    this.requireLiveTools();
     if (!Array.isArray(indices) || (!dissolve && indices.length < 2))
       throw new Error("Group at least two distinct component indices");
-    this.checkSelection(indices);
-    const selected = new Set(indices);
+    this.checkAssembly(indices);
     const roots = new Set(indices.map(i => this.rootGroupOf(i)));
     if (dissolve && roots.has(undefined)) throw new Error("Choose only grouped pieces");
     if (!dissolve && !roots.has(undefined) && roots.size === 1)
       throw new Error("These pieces are already grouped");
-    for (const root of roots) if (root !== undefined && this.groupMembers(root).some(i => !selected.has(i)))
-      throw new Error("Include every member of the group listed in groupIndices");
     this.selectTarget(indices);
     if (!(dissolve ? this.ungroupSelection() : this.groupSelection())) throw new Error("Group change rejected");
   }
@@ -7501,7 +7620,7 @@ export class Editor {
       this.data.spawn[1],
       this.data.spawn[2],
     );
-    for (const guide of [this.mineGuide,this.roadGuide,this.towGuide,this.pursuitGuide]) {
+    for (const guide of [this.mineGuide,this.roadGuide,this.towGuide,this.pursuitGuide,this.forkGuide]) {
       if (!guide) continue;
       guide.removeFromParent();
       this.removeHelper(guide);
@@ -7515,7 +7634,8 @@ export class Editor {
     this.roadGuide = road ? downhillGuide(road,level.roadTraffic?.rules) : undefined;
     this.towGuide = tow ? kiteGuide(tow) : undefined;
     this.pursuitGuide = chase ? chaseGuide(chase) : undefined;
-    for (const guide of [this.mineGuide,this.roadGuide,this.towGuide,this.pursuitGuide]) {
+    this.forkGuide = this.data.railNavigation && level.railChoices ? railForkGuide(level.railChoices) : undefined;
+    for (const guide of [this.mineGuide,this.roadGuide,this.towGuide,this.pursuitGuide,this.forkGuide]) {
       if (!guide) continue;
       guide.position.copy(this.spawnMarker.position).negate();
       this.spawnMarker.add(guide);
@@ -7741,6 +7861,7 @@ export class Editor {
     // Course-owned objects live outside the layers list. Search them here
     // and open the same controls used by PROJECT without creating duplicates.
     const projectLinks = [
+      ["RAIL FORKS", "Rail forks", "forks railway rails branches junctions alternate grind lines split merge camera steering"],
       ["DOWNHILL ROAD", "Downhill road", "downhill traffic vehicles golf carts cones rockfall falling stones free skate racing road edges"],
       ["KITE TOW", "Kite tow", "kite aerial flight pickup mooring sail swing release launch route"],
       ["BOULDER CHASE", "Boulder chase", "pursuit route falling rolling rocks shelters refuges head start"],
@@ -7980,6 +8101,19 @@ export class Editor {
     lvl.appendChild(surfBtn);
     projPane2.appendChild(lvl);
     this.environment = new EditorEnvironment({
+      forkActions: {
+        selected: () => [...this.sel],
+        show: indices => {
+          try {
+            this.selectTarget(indices);
+            if (!this.playerView) this.frameSelection();
+          } catch (error) { this.showMessage("RAIL FORK", (error as Error).message); }
+        },
+        apply: change => {
+          try { this.changeRailFork(change); return true; }
+          catch (error) { this.showMessage("RAIL FORK", (error as Error).message); return false; }
+        },
+      },
       road: () => this.getLevel().downhillRoad,
       addRoad: fromSelection => {
         try { this.changeDownhill(fromSelection ? {fromSelection:true} : {halfWidth:5}); }
@@ -8377,7 +8511,7 @@ export class Editor {
     input.addEventListener("blur", () => {
       this.renaming = null;
       done(input.value.trim());
-      this.commit(false);
+      this.commit(!!this.data.railNavigation);
       this.renderLayers();
     });
     setTimeout(() => {
@@ -8423,6 +8557,10 @@ export class Editor {
       if (this.renaming?.kind === "item" && this.renaming.id === idx) {
         row.appendChild(
           this.renameField(this.itemLabel(idx), (v) => {
+            if (c.t === "rail" && c.nm && v && this.data.railNavigation) {
+              for (const fork of this.data.railNavigation.railChoices ?? [])
+                fork.paths = fork.paths.map(path => path.map(name => name === c.nm ? v : name));
+            }
             if (v) c.nm = v;
             else delete c.nm;
           }),

@@ -465,6 +465,60 @@ try {
     assert.equal(editor.data.components[0].lk, true);
     assert.equal(editor.data.components.filter(c => c.t === "crate").length, 1);
   });
+  check("assembly copies keep relative landings and groups and removal is one reversible edit", () => {
+    const editor = editorFor(base([
+      {t:"returnportal",p:[0,0,0],to:[1,2,3],grp:3},
+      {t:"ladder",p:[5,4,3],len:4,grp:3},
+      {t:"gate",p:[0,0,-20]},{t:"clock",p:[1,0,-1]},{t:"crate",p:[4,.6,0],lk:true}
+    ],[{id:3,nm:"Crossing"}]));
+    editor.requireLiveTools = () => ({});
+    const original=clone(editor.data);
+    for (const indices of [[],[0],[0,1,2],[0,1,3],[0,1,4],[0,1,1],[-1],[10_000]]) {
+      assert.throws(()=>editor.duplicateTargets(indices,[1,0,1]));
+      assert.throws(()=>editor.removeTargets(indices));
+    }
+    for (const delta of [[],[0,0,0],[1,2],[Infinity,0,2],["3",0,1],[,0,1]])
+      assert.throws(()=>editor.duplicateTargets([0,1],delta));
+    assert.deepEqual(editor.data,original);
+    assert.equal(editor.builds,0);
+    editor.sel=[0,1,2];
+    editor.duplicateSelected();
+    assert.deepEqual(editor.data,original,"the unique gate must not move");
+    editor.duplicateTargets([1,0],[6,3,-9]);
+    const [ladder,portal]=editor.sel;
+    assert.equal(editor.builds,1);
+    assert.deepEqual(editor.data.components[ladder].p,[11,7,-6]);
+    assert.deepEqual(editor.data.components[portal].to,[7,5,-6]);
+    assert.notEqual(editor.rootGroupOf(ladder),editor.rootGroupOf(0));
+    assert.equal(editor.rootGroupOf(ladder),editor.rootGroupOf(portal));
+    const copy=clone(editor.data);
+    editor.removeTargets([ladder,portal]);
+    assert.equal(editor.builds,2);
+    assert.deepEqual(editor.data.components,original.components);
+    editor.undo();
+    assert.deepEqual(editor.data,copy);
+    editor.undo();
+    assert.deepEqual(editor.data,original);
+  });
+  check("fork references survive duplication and reject removing or closing one of the rails", () => {
+    const editor=editorFor(base([{t:"rail",p:[-3,1,-8],len:10},{t:"rail",p:[3,1,-8],len:10},{t:"gate",p:[0,0,-24]}]));
+    editor.requireLiveTools = () => ({});
+    editor.editRailFork({paths:[[0],[1]]});
+    const linked=clone(editor.data);
+    assert.throws(()=>editor.removeTargets(1));
+    assert.deepEqual(editor.data,linked);
+    editor.data.components[1].closed=true;
+    assert.equal(editor.commit(),false);
+    assert.deepEqual(editor.data,linked);
+    editor.duplicateTargets(0,[6,1,0]);
+    assert.deepEqual(editor.railForks().forks[0].paths,[[0],[1]]);
+    assert.ok(!editor.data.components[editor.sel[0]].nm);
+    editor.editRailFork({index:0,remove:true});
+    editor.removeTargets(0);
+    assert.equal(editor.railForks(),null);
+    editor.undo(); editor.undo(); editor.undo();
+    assert.deepEqual(editor.data,linked);
+  });
   check("pasting a singleton cannot replace its locked original", () => {
     const editor = editorFor();
     const gate = editor.data.components.find(c => c.t === "gate");

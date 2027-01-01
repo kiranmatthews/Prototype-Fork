@@ -188,6 +188,34 @@ export function chaseGuide(chase: BoulderChase): THREE.LineSegments {
   return courseLines(positions,colors);
 }
 
+/** Use the actual rounded rails in travel order, including the joins.
+ * Place arrows above the chrome so both the fork and direction read in plan. */
+export function railForkGuide(forks: import('./railChoices').RailChoices): THREE.LineSegments {
+  const positions:number[]=[], colors:number[]=[];
+  const stroke = (a: THREE.Vector3,b: THREE.Vector3,color: THREE.Color) => {
+    positions.push(a.x,a.y+.25,a.z,b.x,b.y+.25,b.z);
+    colors.push(color.r,color.g,color.b,color.r,color.g,color.b);
+  };
+  const draw = (path: typeof forks.course, color: THREE.Color) => {
+    let a = path.sample(0);
+    for (const knot of path.knots.slice(1)) {
+      const b = new THREE.Vector3(knot[0],knot[1],knot[2]);
+      stroke(a,b,color);
+      a = b;
+    }
+    // Keep guide geometry bounded even on a very long course.
+    const step = Math.max(6,path.length/64);
+    for (let s=Math.min(3,path.length/2);s<path.length;s+=step) {
+      const head=path.sample(s);
+      for (const side of [-.5,.5]) stroke(head,path.sample(Math.max(0,s-1),side),color);
+    }
+  };
+  draw(forks.course,new THREE.Color(0xd7dedf));
+  for (const {course,index} of forks.paths)
+    draw(course,new THREE.Color().setHSL((index*.38+.43)%1,.98,.62));
+  return courseLines(positions,colors);
+}
+
 function courseLines(positions:number[], colors:number[]) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

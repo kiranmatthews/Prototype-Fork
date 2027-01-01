@@ -1,8 +1,9 @@
 import type { CustomLevelData, CustomOceanData } from "./level";
-import { defaultStartWarpPad } from "./campaign";
+import { defaultStartWarpPad, resolveMedalTimes } from "./campaign";
 import { canCopyAsPark, courseGoal, goalHint, goalLabels, goalOptions, ordinaryCourse, setCourseGoal } from "./editorGoals";
 import { cameraNumbers, clampCamera, courseCameraSettings, editCourseCamera } from "./editorCourseCamera";
 import { EditorMinefields, type ProjectRows } from "./editorMinefields";
+import { EditorRailForks, type ForkActions } from "./editorRailForks";
 import { EditorDownhill } from "./editorDownhill";
 import type { DownhillRoad } from "./downhill/road";
 import { EditorKite } from "./editorKite";
@@ -65,10 +66,27 @@ export function portableCourseCopy(data: CustomLevelData, sourceId: string): Cus
     ? { ...copy, startWarpPad: true } : copy;
 }
 
+export const effectSwitches = [
+  ["jungleAtmosphere", "jungle atmosphere"],
+  ["keepPlayFog", "keep authored fog"],
+  ["gasTorches", "gas flames on torches"],
+] as const;
+
+function effects(d: CustomLevelData, id = "") {
+  return {
+    jungleAtmosphere: !!d.jungleAtmosphere,
+    keepPlayFog: d.keepPlayFog ?? (id === "sky" || !!d.jungleAtmosphere || usesNightworksAtmosphere(d)),
+    gasTorches: !!d.gasTorches,
+  };
+}
+
 /** Reflect the play build's defaults without writing them into an untouched file. */
 export function courseSettings(d: CustomLevelData, id = "") {
+  const times = resolveMedalTimes(id, d);
   return {
-    ...courseCameraSettings(d),
+    ...courseCameraSettings(d), ...effects(d,id),
+    customMedals: d.medalTimes !== undefined || d.relicTime !== undefined,
+    goldTime: times.gold, silverTime: times.silver, bronzeTime: times.bronze,
     objective: courseGoal(d), gentle: !!d.gentle,
     spawnX: d.spawn[0], spawnY: d.spawn[1], spawnZ: d.spawn[2], killY: d.killY,
     startOnBoard: !d.lostBoard && (d.alwaysSkate ?? !!d.skatepark),
@@ -108,6 +126,7 @@ interface EnvironmentHooks {
   riderFeet?: () => Point | undefined;
   nearGround?: () => Point | undefined;
   copyAsPark?: () => void;
+  forkActions?: ForkActions;
   road?: () => DownhillRoad | null;
   addRoad?: (fromSelection: boolean) => void;
   kiteFromSelection?: () => void;
@@ -119,6 +138,7 @@ interface EnvironmentHooks {
 export class EditorEnvironment {
   readonly element = document.createElement("details");
   private mines = new EditorMinefields();
+  private forks = new EditorRailForks();
   private downhill = new EditorDownhill();
   private kite = new EditorKite();
   private chase = new EditorChase();
@@ -141,6 +161,7 @@ export class EditorEnvironment {
     const d = this.hooks.data();
     const goal = [courseGoal(d), ...goalOptions(d), canCopyAsPark(d), !!d.skatepark].join(",");
     return [
+      d.railNavigation && JSON.stringify([d.components.length, d.railNavigation.railChoices?.map(g => g.paths)]),
       goal, this.chase.structureKey(d), this.kite.structureKey(d), this.downhill.structureKey(d), this.mines.structureKey(d),
       !!d.cameraRig, d.cameraAirLift !== undefined, !!d.trampolineCamera, !!d.verticalLoop, !!d.verticalLoop?.twist,
       !!d.lostBoard, !!this.hooks.riderFeet?.(), canUseArrivalPad(d), !!d.fallRecoveryDrop,
@@ -231,12 +252,9 @@ export class EditorEnvironment {
     } else choice("collection HUD", ["standard", "bonus"], () => data().hudMode ?? "standard", v => {
       if (v === "bonus") data().hudMode = "bonus"; else delete data().hudMode;
     });
-    choice("jungle atmosphere", ["off", "on"], () => data().jungleAtmosphere ? "on" : "off", v => { data().jungleAtmosphere = v === "on"; });
-    for (const [key, label] of [
-      ["keepPlayFog", "keep authored fog"],
-      ["gasTorches", "gas flames on torches"],
-    ] as const)
-      choice(label, ["off", "on"], () => (data()[key] ?? (key === "keepPlayFog" && (this.hooks.levelId?.() === "sky" || !!data().jungleAtmosphere || usesNightworksAtmosphere(data())))) ? "on" : "off", v => { data()[key] = v === "on"; });
+    for (const [key, label] of effectSwitches)
+      choice(label, ["off", "on"], () => effects(data(), this.hooks.levelId?.())[key] ? "on" : "off",
+        v => { data()[key] = v === "on"; });
     if (ordinaryCourse(d)) {
       heading("COURSE GOAL");
       choice("exit goal", goalOptions(d), () => courseGoal(data()), v => { setCourseGoal(data(), v); }, goalLabels);
@@ -378,8 +396,19 @@ export class EditorEnvironment {
       },
     };
     this.chase.render(project, this.hooks.chaseFromSelection);
-    this.kite.render(project, this.hooks.kiteFromSelection);
-    if (this.hooks.road && this.hooks.addRoad) this.downhill.render(project,this.hooks.road,this.hooks.addRoad);
+    if (this.hooks.forkActions) this.forks.render(project, this.hooks.forkActions);
+    if (!d.railNavigation || d.kiteTow) this.kite.render(project, this.hooks.kiteFromSelection);
+    else {
+      heading("KITE TOW");
+      project.note("Unlink all rail forks before adding a kite.");
+    }
+    if (this.hooks.road && this.hooks.addRoad) {
+      if (!d.railNavigation || d.downhill) this.downhill.render(project,this.hooks.road,this.hooks.addRoad);
+      else {
+        heading("DOWNHILL ROAD");
+        project.note("Unlink all rail forks before adding a downhill road.");
+      }
+    }
     this.mines.render(project);
 
     heading("ATMOSPHERE");

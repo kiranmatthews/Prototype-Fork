@@ -58,7 +58,7 @@ export function goalHint(d: CustomLevelData): string {
 }
 
 export function canCopyAsPark(d: CustomLevelData): boolean {
-  return !d.skatepark && ordinaryCourse(d) && !d.kiteTow && !d.boulderChase && !d.downhill;
+  return !d.skatepark && ordinaryCourse(d) && !d.kiteTow && !d.boulderChase && !d.downhill && !d.railNavigation;
 }
 
 /** Park imports omit the trial-only objects. Keep the source and its

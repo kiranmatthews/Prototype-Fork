@@ -552,6 +552,28 @@ try {
     assert.equal(editor.data.skateCollectathon,undefined);
     assert.equal(editor.data.crystalTrials,"archive");
   });
+  check("trial targets, gas flames and sky commit together and conflicting times never overwrite a draft", () => {
+    const editor=editorFor(fixture([elementPresets.torch.make([4,0,0])]));
+    editor.requireLiveTools=()=>({});
+    editor.data.relicTime=55;
+    editor.editCourse({bronzeTime:48,silverTime:42,goldTime:36,sky:"sunset",gasTorches:true,keepPlayFog:false});
+    assert.equal(editor.data.relicTime,undefined);
+    assert.deepEqual(editor.data.medalTimes,{gold:36,silver:42,bronze:48});
+    assert.ok(editor.data.gasTorches && !editor.data.keepPlayFog && editor.data.sky==="sunset");
+    assert.equal(editor.commits,1);
+    const before=JSON.stringify(editor.data);
+    for (const patch of [{goldTime:44,bronzeTime:40},{goldTime:true},{silverTime:0},{bronzeTime:99999},
+      {goldTime:30,customMedals:false},{customMedals:1},{sky:"no-preset"},{gasTorches:"false"}]) {
+      assert.throws(()=>editor.editCourse({spawnX:5,...patch}));
+      assert.equal(JSON.stringify(editor.data),before);
+    }
+    editor.editCourse({silverTime:"+=8"});
+    assert.deepEqual(editor.data.medalTimes,{gold:36,silver:50,bronze:50});
+    assert.ok(normalizeCustomLevelData(editor.data));
+    editor.editCourse({customMedals:false,gasTorches:false});
+    assert.equal(editor.data.medalTimes,undefined);
+    assert.equal(editor.data.gasTorches,false);
+  });
   check("camera overrides commit together, reset independently and leave old settings intact on errors", () => {
     const editor = editorFor(fixture([elementPresets.ladder.make([0,7,0])]));
     editor.requireLiveTools = () => ({});

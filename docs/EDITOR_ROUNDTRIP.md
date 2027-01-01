@@ -105,8 +105,16 @@ The board pickup, repeating vertical space and mined ground belong to
 the course. Search ADD to reach their Project controls. Wiring uses a
 stable minefield ID. A field with links cannot be removed. Safe zones,
 plates and lamps use world coordinates and move with their parent.
-An editor outline never acts as ground. For controls and example calls
-see [Edit while playing](EDITOR_PLAYTEST.md#mined-ground).
+The minefield guides are visual aids. For controls and example calls
+see [Mined ground](EDITOR_PLAYTEST.md#mined-ground).
+
+A [switch platform](EDITOR_PLAYTEST.md#switches-and-outline-platforms)
+is a native outlined mesh. Its group links, dimensions and contact
+settings survive export. A used switch stays active across a live
+rebuild and reveals new targets connected to it. The checkpoint stores
+the switches for that run. Reloading the course starts them unused.
+The work view draws the same links that Skydive reports and the game
+evaluates. Groups marked `editorOnly` never connect a switch.
 
 ## Choosing a regression check
 
@@ -123,6 +131,20 @@ has its own library. The campaign owns the map table. The old `pipe`,
 `npm run check:editor-traversal-browser -- <url>` exercises the two
 placement menus and Skydive together, then exports the course, imports
 the file and reopens the edited copy.
+`npm run check:editor-goals-browser -- <url>` switches between crystal
+objectives, tests a two-run boulder chase, a kite pickup and a downhill
+lane with all three traffic types. It verifies that a new skatepark and
+its source reopen independently with their own goals and trial objects.
+`npm run check:editor-rides-browser -- <url>` uses a virtual gamepad
+to walk from sticky ground onto a rope ladder, climb to a landing,
+jump to a swing and skate a loop from a standing start. It also checks
+live edits while the player holds a rope or rides the loop.
+`npm run check:editor-native-copies-browser -- <url>` places a rope
+ladder in Jungle and Beachfront. It compares live wall boxes, plant and
+ride flags, invisible barriers and rail paths before the edit, after
+the first save and after undo. The full hand-built levels can take
+several minutes to load. `EDITOR_READY_TIMEOUT_MS` sets the wait for
+a playable rider in the editor browser checks.
 
 For a browser check, pass the running game URL to
 `node tools/test-editor-compatibility-browser.mjs <url> --level=flats`.
@@ -145,9 +167,10 @@ events. All other kite routes retain the 20 km limit. The editor security
 tests reopen the built-in course and reject oversized and scripted variants.
 
 `check:editor-capture` is the deliberately strict audit of legacy hand-built
-conversion fidelity. Those courses are protected by the automatic-copy rule,
-so its remaining diagnostics describe representational limits rather than a
-way to damage the shipped levels.
+conversion fidelity. Those courses are protected by the automatic-copy
+rule. The regular round trip independently checks Jungle and Beachfront
+wall bounds, visibility, wall rides, wall plants, rail paths, foundations
+and support.
 
 The current-component checks exercise real inspector callbacks, loop and bridge
 geometry, fitted asset transforms and thin dimensions. Runtime integration

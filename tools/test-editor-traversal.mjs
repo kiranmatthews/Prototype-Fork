@@ -33,6 +33,71 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   };
   const shifted = {t:'platform',p:[-55,0,0],s:[4,1,4]};
   {
+    const {railForkDraft,readRailForks,railForkProblem}=await server.ssrLoadModule('/src/editorRailForks.ts');
+    const {railForkGuide}=await server.ssrLoadModule('/src/editorPlatformGuide.ts');
+    // The default +Z bar runs backwards relative to this course. The other
+    // side of the fork uses two shorter rails authored the other way.
+    const raw={...fixture(
+      place('rail',-3,2,-8),
+      {...place('rail',3,2,-5),yaw:180,len:6,nm:'Upper right'},
+      {...place('rail',3,2,-11),yaw:180,len:6}),
+      spawn:[0,.05,4],startWarpPad:false,alwaysSkate:true};
+    const before=JSON.stringify(raw);
+    const change={paths:[[2],[3,4]]};
+    const author=(patch,d=raw)=>railForkDraft(d,patch,i=>!!d.components[i]?.lk);
+    const data=author(change);
+    assert.equal(JSON.stringify(raw),before);
+    assert.equal(data.components[3].nm,'Upper right');
+    assert.deepEqual(readRailForks(data).forks[0].paths,change.paths);
+    assert.equal(railForkProblem(data),undefined);
+    const snapshot=readRailForks(data);
+    snapshot.line[0][0]=91;
+    snapshot.forks[0].paths[0][0]=0;
+    assert.equal(data.railNavigation.line[0][0],0);
+    for (const patch of [{paths:[[0],[3]]},{paths:[[2],[2]]},{paths:[[3]]},{...change,extra:true},
+      {index:0,from:[0,0,-16],to:[0,0,2]}, {index:1,remove:true},{index:0,remove:true,fit:true},
+      {index:0,line:[[0,0,10,4],[0,0,-10,0]]}]) assert.throws(()=>author(patch,data));
+    for (const values of [{lk:true},{amp:3},{closed:true},{turning:{axis:[0,1,0],speed:60}}]) {
+      const other=structuredClone(raw);
+      Object.assign(other.components[2],values);
+      assert.throws(()=>author(change,other));
+    }
+    const broken=structuredClone(data);
+    broken.components.pop();
+    assert.match(railForkProblem(broken),/Unlink/);
+    assert.equal(readRailForks(author({index:0,remove:true},data)),null);
+    const course=load(data),after=load({...data,components:[shifted,...data.components]});
+    try {
+      assert.equal(course.railChoices.paths.length,2);
+      assert.equal(course.laneActive,true);
+      const overlay=railForkGuide(course.railChoices);
+      assert.ok(overlay.geometry.getAttribute('position').count>16);
+      overlay.geometry.dispose(); overlay.material.dispose();
+      for (const [route,index] of [[0,2],[1,3],[1,4]]) {
+        const rail=course.rails.find(r=>r.object.userData.editorIdx===index);
+        const at=rail.pointAt(rail.totalLength/2),cursor={s:-1};
+        const dir=course.laneDirAt(at.x,at.y,at.z,cursor);
+        assert.equal(cursor.route,route);
+        assert.ok(dir.z<-.999,'steer forward on either rail direction');
+        const ahead=course.cameraLanePointAhead(cursor,1,new THREE.Vector3());
+        assert.ok(Math.abs(ahead.x-at.x)<.01 && Math.abs(ahead.z-at.z+1)<.01);
+        player.respawn(course,true,true,{position:at.clone().add(new THREE.Vector3(0,.15,0)),heading:new THREE.Vector3(0,0,-1)});
+        player.freeSkate=player.airFromSkate=true;
+        player.state='air';player.grounded=false;player.speed=8;player.vVel=0;
+        step(course,{grindHeld:true,grindPressed:true,moveY:1});
+        assert.equal(player.state,'grind');
+        assert.equal(new PlaytestTargets(course,player).here,index);
+        moveWorld(course,after);
+        assert.equal(new PlaytestTargets(after,player).here,index+1);
+        step(after,{grindHeld:true,moveY:1});
+        assert.equal(player.state,'grind');
+        assert.ok(player.pos.z<at.z);
+        moveWorld(after,level);
+      }
+      console.log('PASS rail forks, opposite authored directions, live camera and steering, catches and grind transfer');
+    } finally {course.dispose();after.dispose();}
+  }
+  {
     const {downhillDraft,writeDownhill} = await server.ssrLoadModule('/src/editorDownhill.ts');
     const {downhillGuide} = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
     const {ROAD_TRAFFIC} = await server.ssrLoadModule('/src/downhill/traffic.ts');

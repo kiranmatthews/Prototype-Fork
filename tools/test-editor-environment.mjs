@@ -26,9 +26,9 @@ new Function('exports', 'require', atmosphereCode)(atmosphereExports, name => {
   if (name === './nightworksRocks') return { isNightworksSurface: kind => !!kind && Object.hasOwn(nightworksShapes, kind) };
   assert.equal(name, 'three'); return THREE;
 });
-const modules = { three: THREE, './levelAtmosphere': atmosphereExports, './audio': {}, './puffs': {}, './tuning': {TUNING:{camDist:6,camHeight:4,camPitch:23,camFov:50,camAirLift:.15}} };
+const modules = { three: THREE, './level': {},  './levelAtmosphere': atmosphereExports, './audio': {}, './puffs': {}, './tuning': {TUNING:{camDist:6,camHeight:4,camPitch:23,camFov:50,camAirLift:.15}} };
 for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCourseCamera', 'editorGoals', 'roadLight', 'boulderCameraRun', 'boulderChase', 'editorCoursePath', 'editorChase', 'kiteTow', 'kiteRoute', 'editorKite', 'crateDimensions',
-    'downhill/course', 'downhill/traffic', 'downhill/road', 'editorDownhill']) {
+    'downhill/course', 'downhill/traffic', 'downhill/road', 'editorDownhill','coursePath','editorPaths','editorRailForks']) {
   const compiled = ts.transpileModule(await readFile(new URL('../src/' + file + '.ts', import.meta.url), 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
@@ -41,7 +41,8 @@ for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCo
 }
 new Function('exports', 'document', 'require', code)(exports, { createElement: tag => new Element(tag) }, name => {
   if (name in modules) return modules[name];
-  if (name === './campaign') return {defaultStartWarpPad: id => id === 'campaign-test'};
+  if (name === './campaign') return {defaultStartWarpPad: id => id === 'campaign-test',
+    resolveMedalTimes: (_id, d) => d.medalTimes ?? {gold:60,silver:69,bronze:78}};
   assert.equal(name, './levelAtmosphere'); return atmosphereExports;
 });
 const { EditorEnvironment, straightenOceanShoreline, portableCourseCopy } = exports;
@@ -49,13 +50,21 @@ let data = { v: 1, name: 'Environment regression', spawn: [0, 1, 0], killY: -30,
 const clone = value => JSON.parse(JSON.stringify(value));
 const history = [];
 let last = clone(data);
-let env;
+let env, selected=[];
 let levelId = "environment-test";
 const commits = () => { history.push(last); last = clone(data); env.sync(); };
 env = new EditorEnvironment({
   data: () => data,
   levelId: () => levelId,
   cameraFocus: () => [12, 3, -25],
+  forkActions: {
+    selected: () => selected.slice(), show: ids => {selected=ids;},
+    apply: change => {
+      data=modules['./editorRailForks'].railForkDraft(data,change,()=>false);
+      commits();
+      return true;
+    },
+  },
   road: () => data.downhill ? new modules['./downhill/road'].DownhillRoad(
     data.components.filter(c=>c.t==='camnode').map(c=>({x:c.p[0],y:c.p[1],z:c.p[2]})),data.downhill) : null,
   addRoad: fromSelection => {
@@ -118,6 +127,37 @@ const choose = (label, value) => {
   field.value = value;
   field.listeners.change();
 };
+{
+  const original = clone(data);
+  data.components.push(...[-3,3,6,9].map(x=>({t:'rail',p:[x,2,-9],len:8})));
+  selected=[1,2];
+  button('fork selected rails');
+  const read=()=>modules['./editorRailForks'].readRailForks(data);
+  assert.deepEqual(read().forks[0].paths,[[1],[2]]);
+  edit('split z',-1);
+  edit('merge z',-19);
+  assert.equal(read().forks[0].from[2],-1);
+  assert.equal(read().forks[0].to[2],-19);
+  selected=[3];
+  button('add selected branch');
+  assert.deepEqual(read().forks[0].paths,[[1],[2],[3]]);
+  selected=[4,3];
+  button('use selection for branch');
+  assert.deepEqual(read().forks[0].paths[2],[4,3]);
+  selected=[];
+  button('show branch rails');
+  assert.deepEqual(selected,[4,3]);
+  button('fit fork to rails');
+  assert.ok(read().forks[0].from[2]>-5 && read().forks[0].to[2]<-13);
+  button('remove branch');
+  assert.deepEqual(read().forks[0].paths,[[1],[2]]);
+  button('unlink fork');
+  assert.equal(read(),null);
+  assert.equal(data.components.length,5);
+  data=original;
+  env.sync();
+  console.log('PASS rail fork creation, junctions, branch order, refit and unlink without deleting rails');
+}
 {
   const original = clone(data);
   const {validDownhill}=modules['./downhill/road'];

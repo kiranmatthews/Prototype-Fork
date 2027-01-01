@@ -3666,10 +3666,13 @@ const editorApi = {
       elementAliases: { ...elementAliases },
       foes: Object.fromEntries(ENEMY_KINDS.map(foe => [foe, { name: ENEMY_NAMES[foe], floorOffset: enemyOffset(foe) }])),
       enemies: "Use type enemy with foe from help().foes, or edit foe from options.foe. Set range, speed and yaw for patrols. Use fireRange in metres for sentry and burst, or 0 to restore the default. Inspect enemyReview for reach and links to compare size or test the current approach on a flat lane.",
+      assemblies: "Use duplicate(indices, [dx,dy,dz], level) to copy a set in one edit. Read the returned selection for its new indices. remove(indices, level) deletes only those pieces, in one edit. Pass a single index or a list, including all groupIndices. Both require the current level ID. Re-check indices after deletion, undo or redo.",
       wiring: "Use switchCrate (yellow !) and switchPlatform, or set outline on a supported mesh or crate. Ungrouped yellow switches activate ungrouped outlines. group([switchIndex, ...targetIndices], level) wires a separate set and automatically outlines ordinary crates in it. Converting a loop to an outline or scenery keeps its mesh and removes its automatic ride. Read switchLinks.targets or .switches. Include all groupIndices to nest or ungroup an existing group. nitroSwitch detonates Nitro course-wide.",
+      trials: "Use editCourse with goldTime, silverTime or bronzeTime in seconds. A target can adjust the omitted neighbours. Set customMedals:false to reset. To change the sky, use courseOptions.sky. gasTorches, keepPlayFog and jungleAtmosphere take booleans.",
       objectives: "Use editCourse with gentle for beginner rules, or objective from courseOptions.objective. Archive allows independent crystals. Challenge requires all crystals. Tokens turns Wumpa into park goals. copyAsPark(level) saves this course and switches to a separate skatepark without the trial clock and combo orb. Only use it when asked for a new park.",
       camera: "Use editCourse to set camDist, camHeight, camPitch, camFov and holdJumpHeight. Set cameraLookAhead (0–30 m), cameraAirLift (0–1), trampolineWeight (0–1) or trampolineSideTilt (0–60 degrees). Disable cameraRig, airLiftOverride or trampolineCamera to restore automatic settings.",
       verticalWrap: "Use editCourse with wrapHeight 32 to 2048 m to repeat a course vertically. Keep a clear gap at wrapBottom and the top. wrapHeight 0 turns this off. wrapYaw rotates successive copies by up to 45 degrees either way around wrapCenterX, wrapCenterZ. wrapCamera enables the spring camera. landingPool selects a soft landing marker.",
+      forks: "Use editRailFork({paths:[[a],[b,c]]}, level) with stationary open grind rail indices. This guides the camera and steering, one line over a, another over b then c. Read railForks(level). Pass index to patch a fork, fit:true to refit, line:'course' to recopy camera nodes or remove:true to unlink. Set from and to as [x,y,z].",
       downhill: "Use downhill(level) to read the road and editDownhill({halfWidth:5,traffic:[{kind:'cart',at:60,way:'up',speed:7},{kind:'stones',at:110,from:-1},{kind:'cones',at:140,side:1,length:20}]},level). Uses 3+ camera nodes at floor height. With none it adds a lane from spawn to exit or use fromSelection:true. Inspect roadNodes, then edit roadWidth on a node (full width or 0 for default). Lists replace whole lists. Use {remove:true} to disable downhill rules, keeping nodes.",
       kite: "Read kite(level) for the active tow. editKite({path:[[x,y,z],...], pickup:4, release:58, speeds:[[0,16]], flights:[{at:[8,40],rope:9,swing:56}]},level) uses horizontal metres from the first node. Use fromSelection:true for terrain, wood path or routed boulder. Optional pulse is [period,offset] seconds. Lists replace whole lists. Clear optional fields with null. Use {straight:true} or {remove:true} alone.",
       chase: "Use chase(level) to read the pursuit. editChase({path:[[x,y,z],...], radius:2.5, speed:8, headStart:12},level) sets a rolling floor route. Use fromSelection:true to copy a terrain, wood path or routed boulder. Arrays replace whole lists. Use {remove:true} alone to remove the chase.",
@@ -3685,7 +3688,7 @@ const editorApi = {
         motion: "Set axis and orbit before or with the matching radius fields. A Y orbit uses radiusX and radiusZ. Enable pickupLift on an eligible vertical mover, disable it before changing its route. Use walkableTop on visible solid walls.",
       },
       methods: [
-        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)", "copyAsPark(level)", "downhill(level)", "editDownhill(change, level)", "kite(level)", "editKite(change, level)", "chase(level)", "editChase(change, level)", "minefields(level)", "editMinefield(change, level)",
+        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)", "copyAsPark(level)", "railForks(level)", "editRailFork(change, level)", "downhill(level)", "editDownhill(change, level)", "kite(level)", "editKite(change, level)", "chase(level)", "editChase(change, level)", "minefields(level)", "editMinefield(change, level)",
         "editPath({nodes: [{x: 0, y: 1, z: 0}, {x: 3, y: 2, z: -10}]}, railIndex, level)",
         "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
         "edit({tidePool: pool.tideId, landings: 3, stop2X: 3, stop3Z: 2}, crate, level)",
@@ -3693,6 +3696,7 @@ const editorApi = {
         "edit({pickupLift: true, pickupFloorY: 0}, index, level)", "edit({walkableTop: true}, index, level)",
         "edit({surface: 'sticky', pace: 1.4}, index, level)", "edit({loopKind: 'side', loopRadius: 5, loopWidth: 2, loopExitOffset: 3.2}, index, level)",
         "edit({length: 6, swingAmp: .7, ferryRange: 5, axis: 'x'}, index, level)", "edit({sideOn: true, fatalOnFoot: true}, halfpipe, level)",
+        "duplicate([index, ...], [3, 0, 0], level)", "remove([index, ...], level)",
         "group([switchIndex, platformIndex], level)", "ungroup(state.groupIndices, level)",
         "convert('mover', target, level)", "sequence('takeTurns', [first, second], level)",
         "preview({type: 'crate', at: 'pointer'}, level)", "create(spec, level) or create(undefined, level) to place the preview",
@@ -3728,6 +3732,14 @@ const editorApi = {
     if (Array.isArray(target)) throw new Error("Edit one path at a time");
     instance.selectTarget(target);
     instance.editPath(value);
+    return instance.inspectSelection();
+  },
+  async railForks(expectedLevel?: string) {
+    return (await editingCourse(expectedLevel)).railForks();
+  },
+  async editRailFork(change: unknown, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.editRailFork(change);
     return instance.inspectSelection();
   },
   async downhill(expectedLevel?: string) {
@@ -3771,6 +3783,18 @@ const editorApi = {
   async editCourse(values: EditorValues, expectedLevel?: string) {
     const instance = await editingCourse(expectedLevel);
     instance.editCourse(values);
+    return instance.inspectSelection();
+  },
+  async duplicate(indices: number | number[], offset: number[], expectedLevel: string) {
+    if (!expectedLevel) throw new Error("Pass the current level ID to duplicate pieces");
+    const instance = await editingCourse(expectedLevel);
+    instance.duplicateTargets(indices, offset);
+    return instance.inspectSelection();
+  },
+  async remove(indices: number | number[], expectedLevel: string) {
+    if (!expectedLevel) throw new Error("Pass the current level ID to remove pieces");
+    const instance = await editingCourse(expectedLevel);
+    instance.removeTargets(indices);
     return instance.inspectSelection();
   },
   async group(indices: number[], expectedLevel?: string) {
