@@ -25469,3 +25469,32 @@ scan found no overlapping faces at 17 times in the moving net’s cycle.
 Selecting the bonus from MENU at MAX/native in Chromium (1440 × 810)
 gave 21/21, the gem, 85 fruit and a life. The rider stayed mounted with
 no deaths, bails or console errors. The level validator passed.
+
+## 2027-01-01 — The Merchant Wreck (Grey Box) Bonus · seal the ledger
+
+The new route was playable **about five minutes after the follow-up**.
+In [The Captain’s Last Ledger](../src/levels/merchant-wreck-greybox-bonus.json),
+the winch hatch now supplies a single loose box on a strapped stack.
+Bounce on that box, double jump to the crow’s nest and stamp the ledger.
+The seal fills three outlines under the lid and three on the boat.
+Jump back left as the arrows show, then slam through both loads.
+
+The longer dispatch boat caught all eight missed jumps in the timing
+sweep. Fifteen consecutive double-jump timings reached the nest.
+The nest stayed out of reach in 30 repeated spin and jump tests and
+55 attempts from the bare supports. Spinning away the launch box or
+slamming first gave 40/48. Skipping the return after the seal gave
+35/48. The highest bounce and slam from the purse missed the
+suspended cargo by 44 cm.
+
+Automatic ledge grabs are off in this room to prevent a catch from
+underneath the nest. All 319 landing tests, 108 side approaches and
+36 checks under the nest passed. Scanning 4,465 triangles with
+the gangplank up and down found no competing faces. The level validator
+accepted all 151 components and the crate audit found all 25 outlines wired.
+
+Linked finishes banked 35, 40 and 48 against the same 200-crate parent
+total. Failing restored the parent inventory and allowed a retry.
+From the level menu at MAX (1280 × 720), Chromium cleared 48/48 and
+finished the early-spin run with 40/48. Neither run had a death,
+a failed load or a console error.
