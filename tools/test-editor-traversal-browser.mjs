@@ -53,6 +53,26 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await setNumber('length',7);
   assert.equal((await api('context')).fields.length,7);
   assert.equal((await change(ladder,{yaw:90})).fields.yaw,90);
+  const project = await api('editCourse',{startOnBoard:true,wallPlants:false,ledgeAssist:.35},id);
+  assert.equal(project.index,ladder);
+  assert.equal(project.courseSettings.startOnBoard,true);
+  assert.equal(project.courseSettings.wallPlants,false);
+  await frame();
+  assert.deepEqual(await page.evaluate(()=>[__game.getLevel().mountedStart,__game.getLevel().wallPlants]),[true,false]);
+  await assert.rejects(api('editCourse',{spawnX:5,wallPlants:0},id));
+  await assert.rejects(api('editCourse',{spawnX:5},id+'-old'));
+  assert.equal((await api('context')).courseSettings.spawnX,0);
+  await api('undo');
+  assert.equal((await api('context')).courseSettings.wallPlants,true);
+  await api('redo');
+  await button('PROJECT').click();
+  const env = panel.locator('.ed-environment');
+  if (!await env.evaluate(el=>el.open)) await env.locator('summary').click();
+  assert.equal(await choose('start on board').inputValue(),'on');
+  await choose('start on board').selectOption('off');
+  await frame();
+  assert.equal((await api('context')).courseSettings.startOnBoard,false);
+  await button('SELECTION').click();
   console.log('PASS shared palette, live preview, manual placement and ladder inspector');
   const add = async (type,x,patch) => {
     const spot = {type,x,y:help.elements[type].floorOffset,z:-10};
@@ -172,6 +192,7 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal(components[gem.index].gemColour,'green');
   assert.equal(components[enemy.index].carry,'multihit');
   assert.equal(components[spine.index].coverage,.5);
+  assert.equal(JSON.parse(buffer.toString()).wallPlants,false);
   assert.deepEqual(components[span.index].bridgeSpan.map(p=>p[0]),[181,199]);
   await panel.locator('input[type=file][accept=".json,application/json"]').setInputFiles({
     name:'traversal-course.json',mimeType:'application/json',buffer,
@@ -185,6 +206,9 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   const restored = await api('inspect',loop.index);
   assert.equal(restored.preset,'sideLoop');
   assert.equal(restored.fields.loopRadius,7);
+  assert.equal(restored.courseSettings.wallPlants,false);
+  assert.equal(restored.courseSettings.ledgeAssist,.35);
+  assert.equal(restored.courseSettings.startOnBoard,false);
   assert.equal((await api('inspect',tide.index)).fields.waterMotion,'crest');
   assert.equal((await api('inspect',span.index)).fields.suspended,true);
   assert.equal((await api('inspect',gem.index)).fields.gemColour,'green');

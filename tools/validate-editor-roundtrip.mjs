@@ -1108,7 +1108,7 @@ const server = await createServer({
   appType: "custom",
   logLevel: "silent",
   root: ROOT,
-  server: { middlewareMode: true },
+  server: { middlewareMode: true, watch: null },
 });
 
 let failures = 0;
@@ -1604,6 +1604,16 @@ try {
     "checkpoint warp can carry stale sentry orbs into the destination",
   );
 
+  // The game registers on-demand campaign courses (and their rooms) when
+  // opened. Include them in the editor fixtures before testing the roster.
+  const { isGreyboxLevel, loadGreyboxLevel } = await server.ssrLoadModule("/src/greyboxLevels.ts");
+  for (const { levelId, placeholder } of CAMPAIGN_LEVELS) {
+    if (placeholder || !isGreyboxLevel(levelId)) continue;
+    const { entry, bonusEntry } = await loadGreyboxLevel(levelId);
+    levelModule.registerLevelSource(entry);
+    if (bonusEntry) levelModule.registerLevelSource(bonusEntry);
+  }
+
   const cases = [
     {
       data: starterCustomLevel(),
@@ -1705,12 +1715,9 @@ try {
   }
 
   // Ordinary campaign destinations keep their authored or default bonus pad;
-  // bosses and competitions exclude the detour. Build against source entries
-  // and the published pack for editor-owned destinations such as Test Course.
+  // bosses and competitions exclude the detour. Use the actual game sources.
   for (const definition of CAMPAIGN_LEVELS.filter(level => !level.placeholder)) {
-    const source =
-      BUILTIN_LEVELS.find((entry) => entry.id === definition.levelId) ??
-      cases.find((entry) => entry.id === definition.levelId);
+    const source = BUILTIN_LEVELS.find((entry) => entry.id === definition.levelId);
     assert.ok(source, `campaign level ${definition.levelId} is unavailable`);
     const campaignLevel = new Level(new THREE.Scene(), {
       id: definition.levelId,
@@ -1969,7 +1976,7 @@ try {
   // are made lossless. A lazy, unsaved preview can keep no-op entry safe while
   // this separate capture-fidelity audit still reports conversion limitations.
   assert.equal(
-    BUILTIN_LEVELS.filter((entry) => entry.name === "Beachside Run").length,
+    BUILTIN_LEVELS.filter((entry) => entry.id === "beachfront").length,
     1,
     "Beachside must have one canonical menu row",
   );

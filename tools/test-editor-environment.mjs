@@ -89,6 +89,34 @@ assert.ok(!env.element.children.some(e => e.textContent === 'ocean width'), 'res
 // Scalar/select changes do not alter the form's structure, but must still
 // follow restored or canonicalized data instead of retaining render defaults.
 const select = label => env.element.children.flatMap(row => row.children).find(input => input.attributes?.['aria-label'] === label);
+const choose = (label, value) => {
+  const field = select(label);
+  assert.ok(field, label);
+  field.value = value;
+  field.listeners.change();
+};
+assert.equal(select('start on board').value, 'off');
+assert.equal(select('automatic ledge grabs').value, 'on');
+assert.equal(select('wall plants').value, 'on');
+choose('wall plants','off');
+choose('automatic ledge grabs','off');
+choose('start on board','on');
+assert.equal(data.wallPlants,false);
+assert.equal(data.ledgeGrabs,false);
+assert.equal(data.alwaysSkate,true);
+choose('wall plants','on');
+choose('automatic ledge grabs','on');
+choose('start on board','off');
+assert.equal(data.wallPlants,undefined);
+assert.equal(data.ledgeGrabs,undefined);
+assert.equal(data.alwaysSkate,undefined);
+data.skatepark=true;
+env.sync();
+assert.equal(select('start on board').value,'on');
+choose('start on board','off');
+assert.equal(data.alwaysSkate,false);
+delete data.skatepark;
+delete data.alwaysSkate;
 data.hudMode = 'bonus'; data.jungleAtmosphere = true; env.sync();
 assert.equal(select('collection HUD').value, 'bonus');
 assert.equal(select('jungle atmosphere').value, 'on');
@@ -105,7 +133,6 @@ for (const shore of [[[0, 0, 1, 0], [2, 2, 1, 0], [0, 0, 1, 0]], [[0, 0, 1, 0], 
 }
 data = { v: 1, name: 'Atmosphere controls', spawn: [0, 1, 0], killY: -30, components: [{ t: 'gate', p: [0, 0, -20] }] };
 env.render();
-const choose = (label, value) => { const input = select(label); assert.ok(input, label); input.value = value; input.listeners.change(); };
 assert.equal(select('atmosphere settings').value, 'level defaults');
 const beforeDefault = clone(data); env.sync(); assert.deepEqual(data, beforeDefault, 'inspection materialized atmosphere defaults');
 choose('atmosphere settings', 'custom');

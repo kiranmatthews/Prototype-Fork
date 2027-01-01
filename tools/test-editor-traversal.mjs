@@ -113,6 +113,16 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
     console.log('PASS moving spines, patrols, cargo, defeated enemies and gem discoveries after reindex');
   } finally { oldThreats.dispose(); newThreats.dispose(); defeated.dispose(); }
 
+  const mounted = load({...base,alwaysSkate:true,ledgeGrabs:false,wallPlants:false,ledgeAssist:.4});
+  try {
+    player.competitionMode = false;
+    player.respawn(mounted,true);
+    assert.ok(mounted.mountedStart && player.freeSkate,'mounted start');
+    assert.ok(!mounted.ledgeGrabs && !mounted.wallPlants);
+    assert.equal(mounted.ledgeAssist,.4);
+    console.log('PASS authored board start and level traversal rules');
+  } finally { mounted.dispose(); }
+
   const trudge = load({...base,components:[place('sticky',0,-.15,0),base.components[1]]});
   try {
     player.competitionMode = false;

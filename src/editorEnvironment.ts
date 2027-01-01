@@ -29,6 +29,32 @@ export function straightenOceanShoreline(ocean: CustomOceanData): boolean {
 }
 
 type Point = [number, number, number];
+export const traversalSwitches = [
+  ["startOnBoard", "start on board"],
+  ["ledgeGrabs", "automatic ledge grabs"],
+  ["wallPlants", "wall plants"],
+  ["allBalanceCrates", "crates on balance paths"],
+  ["perfectGrindBoost", "perfect grind boost"],
+] as const;
+
+/** Reflect the play build's defaults without writing them into an untouched file. */
+export function courseSettings(d: CustomLevelData) {
+  return {
+    spawnX: d.spawn[0], spawnY: d.spawn[1], spawnZ: d.spawn[2], killY: d.killY,
+    startOnBoard: d.alwaysSkate ?? !!d.skatepark,
+    ledgeGrabs: d.ledgeGrabs !== false, wallPlants: d.wallPlants !== false,
+    ledgeAssist: d.ledgeAssist ?? 0,
+    allBalanceCrates: !!d.allBalanceCrates, perfectGrindBoost: !!d.perfectGrindBoost,
+  };
+}
+
+export function setTraversalSwitch(d: CustomLevelData, key: typeof traversalSwitches[number][0], on: boolean): void {
+  const field = key === "startOnBoard" ? "alwaysSkate" : key;
+  const normal = field === "alwaysSkate" ? !!d.skatepark : field === "ledgeGrabs" || field === "wallPlants";
+  if (on === normal) delete d[field];
+  else d[field] = on;
+}
+
 interface EnvironmentHooks {
   data: () => CustomLevelData;
   levelId?: () => string;
@@ -118,12 +144,14 @@ export class EditorEnvironment {
     });
     choice("jungle atmosphere", ["off", "on"], () => data().jungleAtmosphere ? "on" : "off", v => { data().jungleAtmosphere = v === "on"; });
     for (const [key, label] of [
-      ["allBalanceCrates", "crates on balance paths"],
-      ["perfectGrindBoost", "perfect grind boost"],
       ["keepPlayFog", "keep authored fog"],
       ["gasTorches", "gas flames on torches"],
     ] as const)
       choice(label, ["off", "on"], () => (data()[key] ?? (key === "keepPlayFog" && (this.hooks.levelId?.() === "sky" || !!data().jungleAtmosphere || usesNightworksAtmosphere(data())))) ? "on" : "off", v => { data()[key] = v === "on"; });
+    heading("TRAVERSAL");
+    for (const [key, label] of traversalSwitches)
+      choice(label, ["off", "on"], () => courseSettings(data())[key] ? "on" : "off",
+        v => setTraversalSwitch(data(), key, v === "on"));
     num("ledge assist", () => data().ledgeAssist ?? 0, v => { data().ledgeAssist = Math.min(1, Math.max(0, v)); }, 0.05);
 
     heading("ATMOSPHERE");

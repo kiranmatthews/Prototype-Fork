@@ -121,6 +121,7 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.preview(spec, expectedLevel?)` | Show a temporary preview without committing. |
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
+| `await editor.editCourse(values, expectedLevel?)` | Change the course's starting point and traversal rules in one undo step. Keeps the component selection. |
 | `await editor.edit(values, target = "selected", expectedLevel?)` | Set numbers, switches and travel axis together. With an array, pass one action alone using `{ kind }` for crates, `{ convertTo }` or `{ sequence }`. |
 | `await editor.convert(type, target = "selected", expectedLevel?)` | Convert one block or an ordered array of blocks. See `options.convertTo` for compatible presets. |
 | `await editor.sequence(mode, indices = "selected", expectedLevel?)` | Set one clock for two or more pieces. See `options.sequence` for compatible modes. |
@@ -215,6 +216,19 @@ console.log(saved.saved, saved.storageHealthy)
   shares and slide durations.
 
 ### Climbing, surfaces and skate lines
+
+Under **PROJECT → Environment → Traversal**, set **Start on board** for a
+skating line. It takes effect on a fresh start. Automatic ledge grabs and
+wall plants are separate switches. Turn on ledge grabs for the course
+and use **Allow ledge grabs** on individual blocks. Ledge assist ranges
+from 0 to 1. Existing parks keep their mounted start by default.
+
+Skydive can read `(await editor.context()).courseSettings` and use
+`await editor.editCourse({startOnBoard: true, wallPlants: false}, level)`.
+The other switches are `ledgeGrabs`, `allBalanceCrates` and `perfectGrindBoost`.
+The numeric keys are `spawnX`, `spawnY`, `spawnZ`, `killY` and `ledgeAssist`.
+Spawn coordinates refer to the rider's feet. Changing the spawn keeps the
+current rider in place.
 
 Use **Find a piece** in ADD or choose a group under **Add object**. Pick a
 surface to place a preview. Its hint tells you where the native origin sits.

@@ -3661,6 +3661,7 @@ const editorApi = {
         ". phasepad vanishes, slotstep withdraws. Use at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
       fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose selectors from state.options, including axis, loopKind, surface, dir and vkind. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
       elementAliases: { ...elementAliases },
+      courseSettings: "Use editCourse(values, level) with keys from state.courseSettings. Spawn and startOnBoard apply on a fresh start. Ledge assist is 0 to 1. Other switches take booleans.",
       elements: Object.fromEntries(Object.entries(elementPresets).map(([type, preset]) =>
         [type, { label: preset.label, group: preset.group, floorOffset: preset.offset, hint: preset.hint }])),
       platforms: {
@@ -3669,7 +3670,7 @@ const editorApi = {
         motion: "Set axis and orbit before or with the matching radius fields. A Y orbit uses radiusX and radiusZ. Enable pickupLift on an eligible vertical mover, disable it before changing its route. Use walkableTop on visible solid walls.",
       },
       methods: [
-        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])",
+        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)",
         "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
         "edit({axis: 'y', orbit: true, radiusX: 5, radiusZ: 3}, index, level)",
         "edit({pickupLift: true, pickupFloorY: 0}, index, level)", "edit({walkableTop: true}, index, level)",
@@ -3704,6 +3705,11 @@ const editorApi = {
     return { level: instance.targetId, pieces: instance.nearby(limit, search) };
   },
   edit: editInspection,
+  async editCourse(values: EditorValues, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.editCourse(values);
+    return instance.inspectSelection();
+  },
   convert(type: DeckVariant, target: EditorTarget | number[] = "selected", expectedLevel?: string) {
     return editInspection({ convertTo: type }, target, expectedLevel);
   },

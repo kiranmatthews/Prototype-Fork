@@ -500,6 +500,30 @@ try {
       }
     }
   });
+  check("course traversal settings validate atomically, preserve selection and ignore no-op edits", () => {
+    const editor = editorFor(fixture([elementPresets.ladder.make([0,7,0])]));
+    editor.playtest = {};
+    editor.hooks.canInspect = () => true;
+    const before = JSON.stringify(editor.data);
+    editor.editCourse({startOnBoard:false,ledgeGrabs:true,wallPlants:true,ledgeAssist:0});
+    assert.equal(editor.commits,0);
+    for (const bad of [{spawnY:10,ledgeGrabs:1},{startOnBoard:true,spawnZ:"bad"},{wallPlants:false,ledgeAssist:2},{foe:"carrier"}]) {
+      assert.throws(()=>editor.editCourse(bad));
+      assert.equal(JSON.stringify(editor.data),before);
+      assert.equal(editor.commits,0);
+    }
+    const x = editor.data.spawn[0];
+    editor.editCourse({spawnX:"+=2",killY:-25,startOnBoard:true,wallPlants:false,ledgeAssist:.4,perfectGrindBoost:true});
+    assert.equal(editor.commits,1);
+    assert.deepEqual(editor.sel,[0]);
+    assert.equal(editor.data.spawn[0],x+2);
+    assert.equal(editor.data.killY,-25);
+    assert.equal(editor.data.alwaysSkate,true);
+    assert.equal(editor.data.wallPlants,false);
+    assert.equal(editor.data.ledgeAssist,.4);
+    assert.equal(editor.data.perfectGrindBoost,true);
+    assert.ok(normalizeCustomLevelData(editor.data));
+  });
   const traversalEditor = type => {
     const piece = elementPresets[type].make([0,4,0]);
     const editor = editorFor(fixture([piece]));

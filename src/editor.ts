@@ -33,7 +33,7 @@ import { COLOURED_GEMS } from "./colouredGems";
 import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
 import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
-import { EditorEnvironment } from "./editorEnvironment";
+import { EditorEnvironment, courseSettings, setTraversalSwitch, traversalSwitches } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
 import { LADDER, RIGGING } from "./ladder";
 import { withPortableAtmosphere } from "./levelAtmosphere";
@@ -2714,6 +2714,7 @@ export class Editor {
       .filter(([, key]) => Object.prototype.hasOwnProperty.call(fields, key))) : {};
     return {
       level: this.targetId, course: this.targetName, mode: "editor", view: this.view,
+      courseSettings: courseSettings(this.data),
       selection: [...this.sel], index: this.selected, name: c?.nm || (c?.t === "crate" ? pieceLabel(c) : undefined),
       type: c?.t, preset: c && elementType(c), kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined), position: c?.p.slice(),
       ...this.playtest?.describe(this.data, this.selected),
@@ -2790,6 +2791,38 @@ export class Editor {
     if (!this.commit()) throw new Error(this.statusEl?.textContent || "Platform change rejected");
     this.setSelection(indices);
     if (this.playtest) this.showPlaytestStatus();
+  }
+
+  /** A project edit has no component target and keeps the current selection.
+   * Only the top-level settings and the spawn tuple can change here. */
+  editCourse(values: EditorValues): void {
+    this.requireLiveTools();
+    if (!values || typeof values !== "object" || Array.isArray(values) || !Object.keys(values).length)
+      throw new Error("Provide course settings");
+    const current = courseSettings(this.data);
+    const draft: CustomLevelData = { ...this.data, spawn: [...this.data.spawn] };
+    let changed = false;
+    for (const [key, value] of Object.entries(values)) {
+      const option = traversalSwitches.find(([name]) => name === key);
+      if (option) {
+        if (typeof value !== "boolean") throw new Error("Expected true or false for " + key);
+        if (value === current[option[0]]) continue;
+        setTraversalSwitch(draft, option[0], value);
+      } else {
+        if (key !== "spawnX" && key !== "spawnY" && key !== "spawnZ" && key !== "killY" && key !== "ledgeAssist")
+          throw new Error("Unknown course setting " + key);
+        const next = typeof value === "boolean" ? NaN : editorNumber(value, current[key]);
+        if (!Number.isFinite(next) || Math.abs(next) > 100000 || (key === "ledgeAssist" && (next < 0 || next > 1)))
+          throw new Error("Invalid value for " + key);
+        if (current[key] === next) continue;
+        if (key === "killY" || key === "ledgeAssist") draft[key] = next;
+        else draft.spawn[key === "spawnX" ? 0 : key === "spawnY" ? 1 : 2] = next;
+      }
+      changed = true;
+    }
+    if (!changed) return;
+    this.data = draft;
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Course change rejected");
   }
 
   /** One call, one normal editor transaction. Validate every field before
@@ -3441,7 +3474,7 @@ export class Editor {
   private syncProjectFields(): void {
     if (this.playtest) this.syncSelectionFields();
     this.environment?.sync();
-    for (const input of this.panel?.querySelectorAll<HTMLInputElement>('input[type="number"]') ?? []) {
+    for (const input of this.panel?.querySelectorAll<HTMLInputElement>('input[data-property]') ?? []) {
       const get = this.numberGetters.get(input);
       if (get) input.value = String(get());
     }
