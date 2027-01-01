@@ -11,6 +11,7 @@ type World=Pick<Level,'playerPos'|'nearbyFloorY'|'projectilePathBlocked'|'walls'
 const {size:[w,h]}=ENEMY_ROSTER.runner;
 export const RUNNER_SIGHT=8.7;
 const NOTICE=.5, TURN=.35, REST=1.25, MAX_RUN=9, CELL=.25, SOLE=.34, EDGE=.6, EPS=1e-6;
+export const fleeBudget=(speed:number)=>Math.min(MAX_RUN,1.55*speed);
 
 // A reset replaces EnemyMind and therefore drops the sampled strip too.
 // Sample just beyond braking distance. Never raycast the entire lane at once.
@@ -127,7 +128,7 @@ export function stepRunner(e:Enemy,world:World,dt:number){
     if(!m.cooldown&&e.speed>0&&e.x1>e.x0&&(closing>.45*range||m.firstPass&&range<=3)&&sees(e,world,RUNNER_SIGHT)){
       // The glance gives away the choice. Crossing behind cannot flip it.
       e.dir=Math.sign(p[k]-player[k])||Math.sign(m.playerVelocity[k])||e.dir;
-      const budget=Math.min(MAX_RUN,1.55*e.speed);
+      const budget=fleeBudget(e.speed);
       plan(e,e.dir>0?Math.min(e.x1,p[k]+budget):Math.max(e.x0,p[k]-budget));
       enter(e,'glance');
     }

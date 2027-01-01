@@ -17,7 +17,7 @@ const descriptions = {
   'jump-review.html': ['Jump A/B/C/D playtest', 'Compare Bone Man and Jak jumps, hybrid run, ledges and eco. D also includes Skate mounts, riding, pickups and reversible board scribbles.', 'Labs & studios'],
   'spin-lab.html': ['Spin smear lab', 'Character spin smears, orbital rings, colours, mesh shape and animation preview.', 'Labs & studios'],
   'milk-review.html': ['Fruit / milk pickup lab', 'Pickup model, appearance and motion review.', 'Labs & studios'],
-  'tools/enemies/motion-review.html': ['Enemy lab · current roster', 'Move a test player, inspect attack volumes and export procedural skeletons for skinning.', 'Labs & studios'],
+  'tools/enemies/motion-review.html': ['Enemy lab · current roster', 'Compare sizes with Boneman, test approach speeds, inspect attacks and export skeletons for skinning.', 'Labs & studios'],
   'tools/king-tide/rig-review.html': ['King Tide · rigs, skins and the beach', 'See every rig of the beach boss bound and in motion and every piece of its beach in place, take out grey models and reference pictures, and put a Tripo or Meshy model on while it plays.', 'Labs & studios'],
   'jak-lab.html': ['Jak & Daxter effects lab', 'Browse the effects preview by category, including particle, HUD and disappearance effects.', 'Labs & studios'],
   'jak-particle-study.html': ['Jak particle / HUD study', 'Recovered progress-menu particles: six layouts, original transitions, source icon animation and Original / Gouraud comparison.', 'Labs & studios'],

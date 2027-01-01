@@ -1,3 +1,4 @@
+import { SHOT_CONE_COS } from './ranges';
 import { frame, shell, metal as seam, pad, tool, hazard, type XYZ, type Part, type Joint } from './proxy';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -58,7 +59,7 @@ export function stepSeeker(e:Enemy,world:World & Pick<Level,'projectiles'>,dt:nu
     }else{
       const charge=e.state==='charge', lock=charge&&e.stateT>=TRACK-EPS;
       let valid=world.enemyTargetLive&&d>=MIN-EPS&&d<=(m.locked?20:RANGE)&&
-        sign*(player[forward]-p[forward])>=.75*d&&Math.abs(dy)<=(m.locked?5:2.4);
+        sign*(player[forward]-p[forward])>=SHOT_CONE_COS*d&&Math.abs(dy)<=(m.locked?5:2.4);
       if(!m.locked){
         aim.copy(player).y+=HEIGHT;
         if(valid&&(!charge||lock)){

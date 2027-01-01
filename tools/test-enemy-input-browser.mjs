@@ -108,6 +108,17 @@ try {
   const picker=page.locator('#enemy-lab-picker');
   assert.equal(await picker.locator('option').count(),42);
   assert.match(await picker.locator('option:checked').textContent(),/stomp only/i);
+  async function links(kind,setup='wharf'){
+    for(const view of ['scale','range']){
+      const a=page.locator('#enemy-lab-'+view);
+      const url=new URL(await a.getAttribute('href'));
+      assert.ok(url.pathname.endsWith('/tools/enemies/motion-review.html'));
+      assert.equal(url.searchParams.get('kind'),kind);
+      assert.equal(url.searchParams.get('view'),view);
+      assert.equal(url.searchParams.get('setup'),view==='range'?setup:null);
+    }
+  }
+  await links('stompOnly');
   await page.waitForFunction(()=>document.querySelector('#enemy-lab-hud').getBoundingClientRect().left>=
     document.querySelector('.side-wrap.left').getBoundingClientRect().right);
   if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE.replace(/\.png$/,'-chooser.png')});
@@ -125,8 +136,11 @@ try {
   }
   await choose('Directional guard',82);
   await choose('Patrol · group',167);
+  await links('striker','group');
   await choose('Direct fire · 360°',720);
+  await links('sentry','omni');
   await choose('Laser beam · 360°',980);
+  await links('burst','omni');
   await choose('Board blocker',1121,true);
   const before=await page.evaluate(()=>{const p=window.__game.player;return [p.bumps,p.lives];});
   await page.keyboard.down('ArrowUp');

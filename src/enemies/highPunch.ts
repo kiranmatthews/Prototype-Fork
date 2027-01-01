@@ -141,6 +141,10 @@ function intercept(e:Enemy,world:World){
   return (trial.x-p.x)*(player.x-p.x)+(trial.z-p.z)*(player.z-p.z)>0;
 }
 
+function hasPunchRoom(e:Enemy,player:Vector3,separation:number){
+  return separation>.75&&Math.abs(e.group.position.y-player.y)<1;
+}
+
 /** A committed punch owns the opening through the first part of recovery.
  * Then the closest pursuer advances. Credit time holding a flank to rotate
  * the lead, and yield it as soon as cover or a ledge stalls the chase. */
@@ -153,12 +157,14 @@ function leader(world:World){
     const r=patrols.get(a.mind)!;
     const d=distance(a.group.position,world.playerPos);
     if(r.stuck>.3)continue;
-    // A sentry on a short post can see the player but may have no way
-    // to land a punch. Let it hold a flank instead of starving the pack.
-    // Still give it a turn if the approach enters its reach.
+    // A short post may leave no room to back up. Check the farthest
+    // possible stance before giving it the turn, then allow for an
+    // approaching player who will enter reach during the warning.
     const home=a.speed?a.homePosition!:a.group.position;
-    const limit=(a.speed?leash(a):0)+STRIKER.commit;
-    if(distance(home,world.playerPos)>limit&&(!intercept(a,world)||distance(home,trial)>limit))continue;
+    const radius=a.speed?leash(a):0,fromHome=distance(home,world.playerPos);
+    if(!hasPunchRoom(a,world.playerPos,fromHome+radius))continue;
+    const limit=radius+STRIKER.commit;
+    if(fromHome>limit&&(!intercept(a,world)||distance(home,trial)>limit))continue;
     // Use the common simulation clock. Counting wait ticks per actor can
     // make two equally distant flankers both defer to the other forever.
     const cost=d+r.queuedAt*1.4-(a.state==='chase'?1:0);
@@ -274,7 +280,7 @@ function update(e:Enemy,world:World,r:Patrol,dt:number){
   }
   const aim=distance(p,goal)>.01?Math.atan2(goal.x-p.x,goal.z-p.z):yaw;
   faceYaw(e,aim,dt,11);
-  if(ready&&visible&&d>.75&&Math.abs(p.y-player.y)<1&&Math.cos(aim-e.group.rotation.y)>1-EPS){
+  if(ready&&visible&&hasPunchRoom(e,player,d)&&Math.cos(aim-e.group.rotation.y)>1-EPS){
     m.origin.copy(p);
     m.target.set(Math.sin(aim),0,Math.cos(aim)).multiplyScalar(STRIKER.reach).add(p);
     m.velocity.setScalar(0);m.spent=false;

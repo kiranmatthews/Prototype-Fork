@@ -10,7 +10,8 @@ type World=Pick<Level,'nearbyFloorY'>;
 const {size:[width,height]}=ENEMY_ROSTER.airlane;
 // The visible running head peaks near 2.9 m, well above the short movement
 // hull. Placements over nets and ropes already specify their own underside.
-const CLEARANCE=3.05, ALOFT_HEIGHT=.68, BRAKE=.26, SAMPLE=.38;
+export const AIR_CLEARANCE=3.05;
+const ALOFT_HEIGHT=.68, BRAKE=.26, SAMPLE=.38;
 const TAU=Math.PI*2, EPS=1e-7;
 
 /** Clock distance includes half a braking interval at either end. Integrate
@@ -54,7 +55,7 @@ function floor(e:Enemy,world:World){
     m.pathDirection=e.dir;
     a.copy(p);
     b.copy(p)[k]=Math.max(e.x0,Math.min(e.x1,p[k]+SAMPLE*e.dir));
-    const base=e.aloft?e.baseY-CLEARANCE:e.baseY;
+    const base=e.aloft?e.baseY-AIR_CLEARANCE:e.baseY;
     const start=world.nearbyFloorY(a.x,a.z,base);
     const end=start===null||Math.abs(b[k]-a[k])<EPS?start:world.nearbyFloorY(b.x,b.z,start);
     m.locked=start!==null&&end!==null&&Math.abs(end-start)<.3;
@@ -71,7 +72,7 @@ export function stepAirlane(e:Enemy,world:World,dt:number){
   traverse(e,dt);
   floor(e,world);
   e.mind.firstPass=false;
-  e.group.position.y=e.baseY+(e.aloft?0:CLEARANCE);
+  e.group.position.y=e.baseY+(e.aloft?0:AIR_CLEARANCE);
 }
 const sides=['Left','Right'] as const;
 

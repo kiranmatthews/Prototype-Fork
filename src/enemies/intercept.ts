@@ -1,6 +1,7 @@
 import { frame, pad, tool, type Joints, type Part, type Joint, type Solve } from './proxy';
 import { Vector3, type Box3, type Group } from 'three';
 import type { Enemy, Level } from '../level';
+import { TUNING } from '../tuning';
 import { ENEMY_ROSTER } from './catalog';
 import { enemyFacing, shortestTurn } from './direction';
 import { enemyElasticPulse, flex } from './elasticity';
@@ -10,7 +11,7 @@ import type { EnemyAnimationFrame } from './types';
 
 type World=Pick<Level,'playerPos'|'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'>;
 const {size:[w,h]}=ENEMY_ROSTER.intercept;
-export const CUT_SIGHT=12.2;
+export const CUT_SIGHT=12.2, CUT_MARGIN=1.3;
 const STEP=.2, LOAD=.3, CUT=.4, PLANT=.65, REST=.85, EPS=1e-6;
 const EDGE=w/2, SHOE=.34, CROSS=.31, SAMPLE=.24;
 // The bent elbows need a little more clearance than the live crossbar.
@@ -80,16 +81,22 @@ function plan(e:Enemy,world:World,destination:number,state:'mirror'|'load'|'retu
 function readLane(e:Enemy,world:World,depth:number){
   const {side:k,forward,sign}=enemyFacing(e);
   const m=e.mind,player=world.playerPos,home=e.homePosition!;
-  const visible=depth>1.15&&depth<=CUT_SIGHT&&player[k]>e.x0-1.3&&player[k]<e.x1+1.3&&sees(e,world,15);
+  const visible=depth>1.15&&depth<=CUT_SIGHT&&player[k]>e.x0-CUT_MARGIN&&player[k]<e.x1+CUT_MARGIN&&sees(e,world,15);
   if(!visible){
     if(e.state==='mirror')plan(e,world,home[k],'return');
     else m.cooldown=.1;
     return;
   }
   if(e.state==='watch')m.playerVelocity.setScalar(0);
-  const closing=-sign*m.playerVelocity[forward];
+  const closing=-sign*m.playerVelocity[forward],previous=-sign*m.velocity[forward];
+  m.velocity.copy(m.playerVelocity);
+  // From a standing start the smoothed pace lags the runner. Two closing
+  // steps let us anticipate one more step of acceleration before the
+  // next lane read, without extending the lateral lead or chasing a board.
+  const approach=previous>0&&closing>previous&&closing<TUNING.walkSpeed
+    ?Math.min(TUNING.walkSpeed,closing+(closing-previous)):closing;
   const horizon=Math.max(LOAD,e.windup??0)+CUT;
-  if(e.state==='mirror'&&closing>-.35&&depth<=Math.max(3.6,closing*(horizon+.18))){
+  if(e.state==='mirror'&&closing>-.35&&depth<=Math.max(3.6,approach*(horizon+.18))){
     // One prediction from the last observed velocity. Even a reversal
     // during the loading pose cannot steer the stop.
     const lead=clamp(m.playerVelocity[k]*.36,1.15);

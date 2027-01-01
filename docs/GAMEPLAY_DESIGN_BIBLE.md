@@ -500,7 +500,7 @@ in the editor takes the next turn of its clock.
 | Rope chains | Allow for about 6.8 m of carry from a 6 m rope. Its half-second recatch lock also covers another rope within 1.7 m. |
 | Pendulums | `yaw: 0` shows the whole swing along a side-scrolling route. At 90° the swing crosses the route and reads as high and low. Leave clearance for its posts, 7.2 m to either side in the standard setup. |
 | Climbable ball chain | Provide at least 4.7 m of chain and a raised approach. The hold extends from 1 m below the post to 3.3 m above the ball. Climb speed is 2.4 m/s. A 2.4 m ledge ending 3.2 m short of the post gives a running tap a catch. At `yaw: 100` the near post leaves the climber visible from the side. |
-| Sentry and overhead cover | A sentry sees 32 m forward and backward and shoots 0.7 m above the floor. A rear wall above its muzzle or a 1.6 m dip can provide cover on one line. Leave at least 2.6 m under a roof for a walking route. |
+| Sentry and overhead cover | A sentry aims 0.7 m above the player’s feet within an 18 m forward half-space by default. The 360° variant also watches the rear. A rear wall above its muzzle or a 1.6 m dip can provide cover on one line. Leave at least 2.6 m under a roof for a walking route. |
 | Portals and checkpoints | Sink a grounded portal 0.3 m to meet the walker's feet. Any movement input on a board banks a checkpoint on contact. A neutral 12 m/s coast rebounds. A fast coast, spin, slide or stomp also banks it. |
 | Rope and spin bridges (`bridgeSpan`, `spinbridge`) | Allow sag on a rope span. On a 22 m span the centre can drop 1.4 m on a landing. For a folding `spinbridge`, allow 7 m of floor behind the hinge and 8 m overhead. A rider thrown by the leaf loses the board and gets up on the bank. |
 | Boardwalk supports (`woodpath`) | Use `baySpacing` near 4.5 m. Over water or pits, set `supportBaseY` just under the surface for level pile feet. The deck and the end columns supply collision. Keep 2.3 m of under-deck clearance for a walking route. |
@@ -906,9 +906,12 @@ Three engine facts drive every pattern here:
 
 ### XVII.6 Cover crates — the sentry shoots only what it can see
 
-- **Engine.** A `sentry` tracks for ≥ 1.3 s, charges for 0.55 s and fires a 10.5 m/s orb (range
-  32 m) about every 2.7 s, but only along a clear line: walls, live crates and ground block both the
-  aim and the shot.
+- **Engine.** On its default clock a `sentry` spends 78 ticks tracking and 34 charging at 60 Hz.
+  It locks 20 ticks into the charge. With continuous sight it releases a 10.5 m/s orb at tick 112
+  and repeats every 164 ticks. A `burst` laser charges for 56 ticks. Use `fireRange` for reach
+  from the pivot (8–32 m, defaults of 18 m and 20 m respectively). Inside 5.8 m a charge cancels.
+  Walls, live crates and ground block aim and fire. Test both sides of a 360° post and any custom
+  `wake`, `phase` or `cycle` with the [approach inspector](ENEMY_SCALE_AND_REACH.md).
 - **Recipe.** Put a row of 2–3 crates (1 high on foot, 2 high on the board) between the sentry and
   the approach, 4–8 m in front of it. A spin, a steered board or a fast coast breaks the wooden cover, pays out and exposes the player. A steel crate is permanent cover. A route that
   breaks cover just after a shot (the 2.7 s cycle) reaches the sentry safely.
@@ -1331,8 +1334,8 @@ geometry checks below.
 - [ ] Its counter is readable at the approach speed: a charger's windup is visible before the dash can
   arrive; a floater swoops while the rider is on its rail (XVII.4–XVII.5).
 - [ ] On a board line it is a hazard with a counter (contact is a hit), never a surprise at cruise.
-- [ ] A `sentry` cannot see a checkpoint: it sees 32 m in front of it AND behind (a wall at its back; a
-  hole 1.6 m deep is cover on one line: XV.11).
+- [ ] Check each checkpoint from the gun pivot. Verify the configured reach and facing, including
+  the rear of a 360° post. Confirm the actual wall or dip breaks sight on the respawn line (XV.11).
 - [ ] A tool enemy (turtle shell, crab carcass, enemy step) cannot walk off its strip, and losing it never
   soft-locks the route.
 

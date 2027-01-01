@@ -29,6 +29,8 @@ import {BLOCKWORKS_ASSET_KINDS, type BlockworksAssetKind} from './blockworksAsse
 import * as THREE from "three";
 import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
+import { enemyGuide, reachText } from './enemies/placementGuide';
+import { corridorLane, reviewPath } from './enemies/corridor';
 import {fireReach, GUN} from './enemies/ranges';
 import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
 import { EditorEnvironment } from "./editorEnvironment";
@@ -1596,8 +1598,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         label: ENEMY_NAMES[kind],
         keywords: `enemy ${kind}`,
         make: at=>({t:'enemy',p:[at.x,at.y+(kind==='skimmer'||kind==='railRider'?0:.5),at.z],foe:kind,
-          range: ENEMY_ROSTER[kind].range, speed: ENEMY_ROSTER[kind].speed,
-          ...(kind==='runner'?{yaw:90}:{}),
+          ...corridorLane(kind),
+          ...(kind==='runner'?{yaw:90}:kind==='sideswipe'?{yaw:180}:{}),
         }),
       })),
       {
@@ -2659,7 +2661,7 @@ export class Editor {
     const { piece, origin } = this.resolvePlacement(spec);
     const mesh = this.placement?.mesh ?? this.previewBox();
     if (this.placement?.guide) this.removeHelper(this.placement.guide);
-    const guide = platformGuide(piece);
+    const guide = platformGuide(piece) ?? enemyGuide(piece, undefined, piece.foe === "railRider" ? this.getLevel() : undefined);
     this.placement = { piece, mesh, guide };
     if (guide) this.scene.add(guide);
     this.playtest!.posePreview(mesh, piece);
@@ -4478,7 +4480,8 @@ export class Editor {
     if (this.motionGuide) this.removeHelper(this.motionGuide);
     const selected = this.data.components[this.selected];
     this.motionGuide = selected && this.sel.length === 1 && !this.playerView && this.toolsVisible ?
-      platformGuide(selected) : undefined;
+      platformGuide(selected) ?? enemyGuide(selected, selected.t === 'enemy' ?
+        this.getLevel().enemies.find(e => e.group.userData.editorIdx === this.selected)?.homePosition?.y : undefined, selected.foe === "railRider" ? this.getLevel() : undefined) : undefined;
     if (this.motionGuide) this.scene.add(this.motionGuide);
     if (this.playtest && !this.toolsVisible) {
       for (const box of this.selBoxes) this.removeHelper(box);
@@ -9105,6 +9108,33 @@ export class Editor {
       row.append(label, checkbox);
       this.propsEl.appendChild(row);
     };
+    const reviewEnemy = () => {
+      const row = document.createElement("div");
+      row.className = "ed-row";
+      const compare = document.createElement("a"), approach = document.createElement("a");
+      for (const link of [compare, approach]) {
+        link.style.color = "#8ce5e0";
+        link.target = "_blank";
+        link.rel = "noopener";
+        row.appendChild(link);
+      }
+      compare.textContent = "Size vs Boneman →";
+      compare.href = reviewPath(c, 'scale');
+      approach.textContent = "Test approach →";
+      approach.title = "Test these settings on a flat lane. The course and its cover stay in the editor.";
+      this.propsEl.appendChild(row);
+      const limits = document.createElement("div");
+      limits.className = "ed-dim";
+      limits.title = "Limits at the post on level ground. Speed, height, cover and footing can change the encounter.";
+      this.propsEl.appendChild(limits);
+      const sync = () => {
+        approach.href = reviewPath(c, 'range');
+        limits.textContent = reachText(c.t === 'grindosaurus' ? c.t : c.foe ?? 'grunt', c);
+      };
+      sync();
+      approach.addEventListener('click', sync);
+      return sync;
+    };
     const { flags, axis } = platformControls(c);
     const togglePlatform = (key: PlatformFlag, label: string): void => {
       const toggle = flags[key];
@@ -10699,15 +10729,16 @@ export class Editor {
       if (!PROP_FAMILIES.includes(dk as PropFamily))
         this.propsEl.appendChild(note);
     } else if (c.t === "grindosaurus") {
-      num("patrol ±", () => c.range ?? 4, (v) => (c.range = Math.max(0, v)), 0.5);
-      num("patrol speed", () => c.speed ?? 1.5, (v) => (c.speed = Math.max(0, v)), 0.25);
+      const sync = reviewEnemy();
+      num("patrol ±", () => c.range ?? 4, v => { c.range = Math.max(0, v); sync(); }, 0.5);
+      num("patrol speed", () => c.speed ?? 1.5, v => { c.speed = Math.max(0, v); sync(); }, 0.25);
       num(
         "required coverage",
         () => c.coverage ?? 0.65,
-        (v) => (c.coverage = THREE.MathUtils.clamp(v, 0.1, 1)),
+        v => { c.coverage = THREE.MathUtils.clamp(v, 0.1, 1); sync(); },
         0.05,
       );
-      num("patrol yaw °", () => c.yaw ?? 0, (v) => (c.yaw = v), 15);
+      num("patrol yaw °", () => c.yaw ?? 0, v => { c.yaw = v; sync(); }, 15);
       const note = document.createElement("div");
       note.className = "ed-dim";
       note.textContent =
@@ -10726,11 +10757,12 @@ export class Editor {
         sel.appendChild(o);
       }
       sel.addEventListener("change", () => {
+        const start = corridorLane(c.foe ?? 'grunt');
         c.foe = sel.value as EnemyKind;
         const next = ENEMY_ROSTER[c.foe];
-        if (next.movement !== role.movement || (c.range===role.range && c.speed===role.speed)) {
-          c.range = next.range;
-          c.speed = next.speed;
+        if (next.movement !== role.movement || (c.range===role.range && c.speed===role.speed) ||
+            (c.range===start.range && c.speed===start.speed) || (c.speed===undefined && c.range===undefined)) {
+          Object.assign(c, corridorLane(c.foe));
         }
         delete c.windup;
         delete c.recovery;
@@ -10744,10 +10776,17 @@ export class Editor {
       const hint = document.createElement("div");
       hint.className = "ed-dim";
       hint.textContent = role.counter + (c.foe==='railRider'?
-        ' Place its base within 0.4 m of a single grindable rail, clear of the ends.':
+        ' Place its base within 0.4 m of a single grindable rail, clear of the ends. A red ring means no usable rail.':
         c.foe==='sideswipe'?' Face along the rider’s direction of travel.':
         c.foe==='roadblock'?' Face oncoming riders.':'');
       this.propsEl.appendChild(hint);
+      const sync = reviewEnemy();
+      const key = document.createElement("div");
+      key.className = "ed-dim";
+      const refreshKey = () => { key.innerHTML = c.foe === "railRider" ? '<span style="color:#54eeff">Travel</span> · <span style="color:#ff826e">Unbound</span>' : '<span style="color:#54eeff">Travel</span> · <span style="color:#ffce69">Notice</span> · <span style="color:#ff826e">Reach</span>' +
+        (c.wake ? ' · <span style="color:#cdabff">Wake</span>' : ''); };
+      refreshKey();
+      this.propsEl.appendChild(key);
       const stationary = role.movement === "post";
       const radial = role.movement === "radius";
       const quarter = enemyQuarter(c.yaw);
@@ -10757,24 +10796,26 @@ export class Editor {
           role.movement === "pool" ? "swim radius" :
             c.foe === "guard" ? (alongZ ? "block ±z" : "block ±x") : c.foe === "orbit" ? "loop radius (m)" : c.foe==="striker" ? "chase radius (m)" : radial ? "reach (m)" : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? role.range,
-          (v) => (c.range = Math.max(0, v)),
+          v => { c.range = Math.max(0, v); sync(); },
         );
         num(
           "speed",
           () => c.speed ?? role.speed,
-          (v) => (c.speed = Math.max(0, v)),
+          v => { c.speed = Math.max(0, v); sync(); },
         );
       }
       if (c.foe === "sentry" || c.foe === "burst") {
         num("fire reach (m)", () => fireReach(c.foe!, c.fireRange), v => {
           if (v <= 0) delete c.fireRange;
           else c.fireRange = fireReach(c.foe!, v);
+          sync();
         }, .5);
         hint.textContent += ' Fires from ' + GUN.inner + ' m out. Set reach between ' +
           GUN.min + ' and ' + GUN.max + ' m. Zero restores ' + fireReach(c.foe) + ' m. Wake starts the clock.';
         boolRow("360° aim", () => !!c.omni, v => {
           if (v) c.omni = true;
           else delete c.omni;
+          sync();
         });
       }
       if (c.foe === "carrier") {
@@ -10787,17 +10828,18 @@ export class Editor {
           o.selected = (c.carry ?? "wood") === kind;
           box.appendChild(o);
         }
-        box.addEventListener("change", () => { c.carry = box.value as CarriedKind; this.commit(); });
+        box.addEventListener("change", () => { c.carry = box.value as CarriedKind; sync(); this.commit(); });
         this.propsEl.appendChild(box);
       }
       // (0 stands for "not given": the round is the kind's own, and begins with the level)
       const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
-        num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
+        num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; sync(); refreshKey(); }, step);
       if (c.foe && ['striker','shover','swoop','bounder','runner','intercept','pounce','duelist','nest','cable','dropper','roadblock','sideswipe','railRider','antiAir'].includes(c.foe)) {
         for (const key of ['windup','recovery'] as const) {
           num(key + ' s (0 = default)', () => c[key] ?? 0, v => {
             if (v <= 0) delete c[key];
             else c[key] = Math.max(.25,Math.min(v,key==='windup' ? 5 : 8));
+            sync();
           },.05);
         }
       }

@@ -1,3 +1,4 @@
+import { SHOT_CONE_COS } from './ranges';
 import { frame, shell, metal as seam, pad, tool, hazard, type XYZ, type Part, type Joint } from './proxy';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -48,7 +49,7 @@ export function stepDisc(e:Enemy,world:World,dt:number):boolean {
   // After lock the player can jump or step out of the original firing line.
   const charging=e.state==='charge', locking=charging&&e.stateT>=TRACK-EPS;
   const valid=world.enemyTargetLive && d>=DISC_SIGHT.min && d<=(m.locked?20:DISC_SIGHT.max) &&
-    sign*(player[forward]-p[forward])>=.75*d && Math.abs(dy)<=(m.locked?5:2.4);
+    sign*(player[forward]-p[forward])>=SHOT_CONE_COS*d && Math.abs(dy)<=(m.locked?5:2.4);
   let clear=valid;
   if(!m.locked&&valid){
     target.copy(player).y+=HEIGHT;

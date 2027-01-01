@@ -10,6 +10,7 @@ import type { EnemyAnimationFrame } from './types';
 type World = Pick<Level,'enemyTargetLive'|'playerPos'|'walls'|'crates'|'nearbyFloorY'|'projectilePathBlocked'|'cameraDirAt'|'zoneAt'>;
 const {clamp,lerp}=MathUtils;
 const HIGH=3.15, LOW=.38, LIFT=.37, HALF=ENEMY_ROSTER.swoop.size[0]/2;
+export const DIVE_MIN=4*HALF;
 const WIND=.5, DIVE=.45, BANK=1.5, REST=.85;
 const EPS=1e-6, TAU=2*Math.PI;
 const bearing=new Vector3(), launch=new Vector3(), next=new Vector3();
@@ -211,7 +212,7 @@ export function stepSwoop(e:Enemy,world:World,dt:number){
     e.stateT+=dt;
     if(e.state==='hover'){
       orbit(e,world,dt,range);
-      if(!m.cooldown&&range>=4*HALF&&e.speed>0&&acquire(e,world,range))enter(e,'lock');
+      if(!m.cooldown&&range>=DIVE_MIN&&e.speed>0&&acquire(e,world,range))enter(e,'lock');
     }else fly(e,world,dt);
     e.vy=(p.y-y)/dt;
   }

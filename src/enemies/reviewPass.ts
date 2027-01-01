@@ -1,79 +1,39 @@
-import type { CustomComponent, Enemy, Grindosaurus } from '../level';
+import type { Enemy, Grindosaurus, CustomComponent } from '../level';
 import { ENEMY_LAB_LEVEL, LAB_APPROACHES } from '../levels/enemy-lab';
 import { TUNING, CONST } from '../tuning';
 import { SWIMMING } from '../swimming';
-import { ENEMY_ROSTER } from './catalog';
-import { fireReach, GUN } from './ranges';
-import { MORTAR } from './mortar';
-import { STRIKER } from './highPunch';
-import { reach, SHOVE_HAND } from './tactics';
-import { CABLE_REACH } from './cable';
-import { GUARD_SIGHT } from './guard';
-import { RAIL_TRAVEL } from './railRider';
-import { BARRIER_SIGHT } from './roadblock';
-import { SHOULDER_SIGHT } from './sideswipe';
-import { JET_REACH } from './jet';
-import { DISC_SIGHT } from './disc';
-import { SEEKER_SIGHT, SEEKER_NEAR } from './seeker';
-import { NEST_SIGHT } from './nest';
-import { RUNNER_SIGHT } from './runner';
-import { CUT_SIGHT } from './intercept';
-import { PULSE } from './pulse';
-import { FUSE } from './fuse';
-import { SPINNER } from './spinner';
-import { FIN } from './skimmer';
-import { DROPPER } from './dropper';
-import { DUELIST } from './duelist';
+import { reachText, metres } from './placementGuide';
 import type { RigKind } from './types';
+import { corridorLane, editorSettings, laneHeading } from './corridor';
 
 const el=(id:string)=>document.getElementById(id)!;
+// Sample the same speeds as the current movement tuner. In these passes
+// the speed is held throughout, including on the flat inspection deck.
+export const approachSpeeds=()=>({
+  run:TUNING.walkSpeed,ride:Math.min(TUNING.cruiseSpeed,TUNING.maxSpeed),
+  charge:TUNING.maxSpeed,downhill:TUNING.downhillMax,grind:TUNING.perfectGrindSpeed,swim:SWIMMING.fastSpeed,
+});
+type Pace=keyof ReturnType<typeof approachSpeeds>;
 const set=(id:string,text:string)=>{const node=el(id);if(node.textContent!==text)node.textContent=text;};
-const metres=(m:number)=>+m.toFixed(2)+' m';
-
-// Travel, weapon reach and the start of an animation are different
-// measurements. Never present patrol travel as a perception radius.
-function reachText(kind:RigKind,config?:CustomComponent){
-  if(kind==='grindosaurus')return 'Travel ±'+metres(config?.range??2.35);
-  const role=ENEMY_ROSTER[kind];
-  const range=config?.range??role.range,speed=config?.speed??role.speed;
-  switch(kind){
-    case 'sentry':case 'burst':return 'Pivot '+GUN.inner+'–'+fireReach(kind,config?.fireRange)+' m'+(config?.omni?' · 360°':'');
-    case 'striker':return 'Sight '+metres(STRIKER.sight)+' on foot · glove '+metres(STRIKER.reach);
-    case 'shover':return 'Brace within '+metres(reach.shover.sight)+' · palms '+metres(SHOVE_HAND.reach);
-    case 'guard':return 'Sight '+metres(GUARD_SIGHT)+' · block ±'+metres(range);
-    case 'cable':return 'Wire '+metres(CABLE_REACH);
-    case 'disc':return 'Aim '+DISC_SIGHT.min+'–'+DISC_SIGHT.max+' m';
-    case 'seeker':return 'Aim '+SEEKER_NEAR+'–'+SEEKER_SIGHT+' m';
-    case 'nest':return 'Launch within '+metres(NEST_SIGHT);
-    case 'jet':return 'Jet '+metres(JET_REACH);
-    case 'railRider':return 'On the same rail · travel '+metres(RAIL_TRAVEL);
-    case 'roadblock':return 'Track up to '+metres(BARRIER_SIGHT)+' · on board';
-    case 'sideswipe':return 'Pace up to '+metres(SHOULDER_SIGHT)+' · on board';
-    case 'runner':return 'Flee within '+metres(RUNNER_SIGHT)+' · travel ±'+metres(range);
-    case 'intercept':return 'Front '+metres(CUT_SIGHT)+' · cut ±'+metres(range);
-    case 'antiAir':return 'Rising targets · travel ±'+metres(range);
-    case 'mortar':return 'Aim '+MORTAR.min+'–'+MORTAR.max+' m · blast '+metres(MORTAR.radius);
-    case 'spinner':return 'Extended radius '+metres(SPINNER.radius);
-    case 'pulse':return 'Sense '+metres(PULSE.sense)+' · full disk '+metres(PULSE.radius);
-    case 'fuse':return 'Trigger '+metres(FUSE.trigger)+' · blast '+metres(FUSE.radius);
-    case 'duelist':return 'After a spin · glove '+metres(DUELIST.reach);
-    case 'dropper':return 'Trigger radius '+metres(DROPPER.trigger);
-    case 'skimmer':return 'Rush up to '+metres(FIN.reach);
-    default:return (role.movement==='lane'?'Travel ±':'Radius ')+metres(range)+' · '+speed+' m/s';
-  }
-}
 
 type Mark='lock'|'change'|'touch';
 const colours={lock:'#ffd278',change:'#9fc2ff',touch:'#ff937e'};
-const finish=-5;
+// Several actors also use mind.locked to display a floor projection,
+// announce an ongoing sweep or identify a valid outlet. Those cues are
+// not an aim decision. Only record locks that commit to an attack.
+export const commits=new Set<RigKind>([
+  'striker','shover','antiAir','intercept','pounce','swoop','skimmer','duelist',
+  'sentry','burst','mortar','disc','seeker','nest','dropper','fuse',
+  'sideswipe','roadblock','railRider',
+]);
 // Keep the nearest lesson in front of the origin. Use the authored
 // placement and its lab start, without importing the rest of the level
 // into this isolated simulation.
-function wharf(kind:RigKind,omni:boolean){
-  const key=omni?(kind==='sentry'?'sentry360':'laser360'):kind;
+function wharf(kind:RigKind,omni:boolean,group:boolean){
+  const key=group?'patrolGroup':omni?(kind==='sentry'?'sentry360':'laser360'):kind;
   const start=LAB_APPROACHES.find(a=>a.kind===key)!;
   const component=ENEMY_LAB_LEVEL.components.find(c=>kind==='grindosaurus'?c.t===kind:
-    c.t==='enemy'&&c.foe===kind&&!!c.omni===omni)!;
+    c.t==='enemy'&&c.foe===kind&&!!c.omni===omni&&(!group||c.p[0]===0&&-c.p[2]>start.distance))!;
   return { start:-component.p[2]-start.distance, lane:start.x, component, key };
 }
 
@@ -81,9 +41,12 @@ function wharf(kind:RigKind,omni:boolean){
  * no spin, no player response to a hit and no generated velocity from
  * rounding the range input to its display step. */
 export class PassReview {
+  private post='';
+  private editor?:CustomComponent;
   readonly select=el('pace') as HTMLSelectElement;
   readonly setup=el('setup') as HTMLSelectElement;
   private start=30;
+  private finish=-5;
   private readonly trace=el('trace');
   private readonly dot=el('probe-dot');
   private readonly events:Partial<Record<Mark,number>>={};
@@ -94,46 +57,63 @@ export class PassReview {
   private frame=0;
   active=false;
   get speed(){
-    return this.select.value==='run'?TUNING.walkSpeed:
-      this.select.value==='charge'?TUNING.maxSpeed:
-      this.select.value==='swim'?SWIMMING.fastSpeed:Math.min(TUNING.cruiseSpeed,TUNING.maxSpeed);
+    return approachSpeeds()[this.select.value as Pace];
   }
-  get mounted(){return this.select.value==='ride'||this.select.value==='charge';}
+  get mounted(){return this.select.value!=='run'&&this.select.value!=='swim';}
 
-  configure(k:RigKind,entering:boolean){
+  configure(k:RigKind,query:URLSearchParams){
     const riding=k==='roadblock'||k==='railRider'||k==='sideswipe'||k==='grindosaurus';
-    const chosen=entering?'':this.select.value;
     this.select.replaceChildren();
-    const add=(name:string,key:string,n:number)=>this.select.add(new Option(name+' · '+n+' m/s',key));
-    if(k==='skimmer')add('Swim','swim',SWIMMING.fastSpeed);
+    const speeds=approachSpeeds();
+    const add=(name:string,key:Pace)=>this.select.add(new Option(name+' · '+speeds[key]+' m/s',key));
+    if(k==='skimmer')add('Swim','swim');
     else{
-      add('Run','run',TUNING.walkSpeed);
-      add('Cruise','ride',Math.min(TUNING.cruiseSpeed,TUNING.maxSpeed));
-      add('Charged','charge',TUNING.maxSpeed);
-      this.select.value=chosen&&chosen!=='swim'?chosen:riding?'ride':'run';
+      add('Run','run');
+      add('Cruise','ride');
+      add('Charged','charge');
+      add('Downhill','downhill');
+      add('Rail exit','grind');
+      this.select.value=riding?'ride':'run';
     }
     const last=this.setup.value;
-    this.setup.replaceChildren(new Option('Default lane','flat'),new Option('Wharf settings','wharf'));
+    this.editor=editorSettings(k,query);
+    const post=Number(query.get('post'));
+    this.post=this.editor&&query.has('course')&&Number.isSafeInteger(post)&&post>=0?'Course · '+String(post+1).padStart(2,'0'):'';
+    this.setup.replaceChildren(new Option('Default lane','flat'),new Option('New placement','corridor'),new Option('Wharf settings','wharf'));
     if(k==='sentry'||k==='burst')this.setup.add(new Option('Wharf · 360°','omni'));
-    this.setup.value=last==='omni'&&this.setup.options.length===2?'wharf':last||'flat';
+    if(k==='striker')this.setup.add(new Option('Wharf group · centre only','group'));
+    if(this.editor)this.setup.add(new Option(this.post||'Editor settings','editor'));
+    this.setup.value=Array.from(this.setup.options).some(o=>o.value===last)?last:last==='omni'||last==='group'?'wharf':'flat';
   }
 
   prepare(k:RigKind){
-    const lab=this.setup.value==='flat'?undefined:wharf(k,this.setup.value==='omni');
-    const cfg=lab?.component;
-    this.start=lab?.start??(k==='roadblock'||k==='sideswipe'?42:30);
+    const setup=this.setup.value;
+    const lab=setup==='wharf'||setup==='omni'||setup==='group'?wharf(k,setup==='omni',setup==='group'):undefined;
+    const fresh:CustomComponent|undefined=setup!=='corridor'?undefined:k==='grindosaurus'?
+      {t:k,p:[0,0,0],range:4,speed:1.5,coverage:.65}:
+      {t:'enemy',foe:k,p:[0,0,0],...corridorLane(k),yaw:laneHeading(k,k==='runner')};
+    const cfg=lab?.component??fresh??(setup==='editor'?this.editor:undefined);
+    this.start=lab?.start??Math.max(k==='roadblock'||k==='sideswipe'?42:30,(cfg?.fireRange??0)+4,Math.min(60,(cfg?.wake??0)+2));
+    // The shoulder cut travels down-course with the rider. Its lock and
+    // impact can both come after the original placement.
+    this.finish=k==='sideswipe'?-25:-5;
     const details=reachText(k,cfg);
     set('travel',details);
-    const timing=[lab?'Wharf':'Default',metres(this.start)+' to post'];
+    const timing=[lab?'Wharf':fresh?'New placement':cfg?this.post||'Editor':'Default',metres(this.start)+' to post'];
+    if(cfg?.speed&&!details.includes('m/s'))timing.push(cfg.speed+' m/s');
+    if(cfg?.aloft&&k==='airlane')timing.push('fixed height');
+    if(cfg?.carry)timing.push(cfg.carry);
     if(cfg?.wake)timing.push('wake '+metres(cfg.wake));
     if(cfg?.phase)timing.push('phase '+cfg.phase+' s');
     set('setup-info',timing.join(' · '));
-    return lab;
+    return {lab,component:cfg};
   }
 
   get startZ(){return this.start;}
+  get endZ(){return this.finish;}
+  get durationTicks(){return Math.ceil((this.start-this.finish)/(this.speed*CONST.fixedStep));}
 
-  private fraction(z:number){return 100*(this.start-z)/(this.start-finish)+'%';}
+  private fraction(z:number){return 100*(this.start-z)/(this.start-this.finish)+'%';}
   private mark(key:Mark){
     if(this.events[key]!==undefined)return;
     this.events[key]=this.frame;
@@ -158,12 +138,13 @@ export class PassReview {
       delete this.events[k];set(k,'—');el(k).title='';
     }
     this.dot.style.left='0%';
+    el('post-mark').style.left=this.fraction(0);
     set('to-post',metres(this.start));
     set('pass','Restart');
     set('observation','Constant speed · positive distances are before the post. Sidestep to test a dodge.');
   }
   advance(){
-    this.z=Math.max(finish,this.start-++this.frame*CONST.fixedStep*this.speed);
+    this.z=Math.max(this.finish,this.start-++this.frame*CONST.fixedStep*this.speed);
     return this.z;
   }
   observe(actor:Enemy|Grindosaurus,overlap:string){
@@ -174,7 +155,7 @@ export class PassReview {
       this.mark('change');
       el('change').title+=' · '+actor.state;
     }
-    if('mind' in actor&&actor.mind.locked)this.mark('lock');
+    if('mind' in actor&&commits.has(actor.kind)&&actor.mind.locked)this.mark('lock');
     if(overlap&&this.events.touch===undefined){
       this.mark('touch');
       const lock=this.events.lock;
@@ -182,9 +163,9 @@ export class PassReview {
         ' · '+((this.frame-lock)*CONST.fixedStep).toFixed(2)+' s after lock ('+(this.frame-lock)+' ticks)');
       set('observation',this.outcome);
     }
-    if(this.z<=finish){
+    if(this.z<=this.finish){
       this.active=false;
-      set('observation',this.outcome||'Clear through 5 m past the post. Try a different speed or lane.');
+      set('observation',this.outcome||'Clear through '+metres(-this.finish)+' past the post. Try a different speed or lane.');
       set('pass','Replay');
     }
   }

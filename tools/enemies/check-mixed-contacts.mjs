@@ -111,16 +111,24 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
       if(action==='stomp')assert.ok(p.vVel===TUNING.crateBounce&&!p.airJumpUsed,label);
     }
   }
-  // The counter fighter's glove side retains its normal body reach.
-  // Only the thinner rear half is inset, including after a turn.
+  // The counter fighter keeps the full guard in front and has a
+  // thinner back, including after a turn. A rising foot above the
+  // shoulder must only take damage if it actually clips the head.
   reset(0,0,6);
   const centre=duelist.group.position;
   const r=duelist.mind.contactBox.max.x-centre.x+hurtAt(new T.Vector3()).max.x;
   for(const yaw of [0,.7,-Math.PI/2,Math.PI]){
     duelist.group.rotation.y=yaw;
     const axis=new T.Vector3(Math.sin(yaw),0,Math.cos(yaw));
-    const at=d=>enemyBodyHits(duelist,hurtAt(centre.clone().addScaledVector(axis,d)));
+    const side=new T.Vector3(axis.z,0,-axis.x);
+    const at=(d,dir=axis,y=0)=>enemyBodyHits(duelist,
+      hurtAt(centre.clone().addScaledVector(dir,d).setY(centre.y+y)));
     assert.ok(at(r-.01)&&at(.16-r)&&!at(.08-r),'thin back, full front at '+yaw);
+    const head=duelist.box.max.y-centre.y-.19;
+    for(const dir of [axis,side,side.clone().negate()]){
+      assert.ok(at(r-.01,dir),'lost shoulder contact at '+yaw);
+      assert.ok(!at(r-.01,dir,head)&&at(r-.12,dir,head),'crown clearance at '+yaw);
+    }
   }
   for(const reverse of [false,true]){
     if(reverse)level.enemies.reverse();

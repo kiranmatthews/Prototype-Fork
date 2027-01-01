@@ -17,6 +17,15 @@ const byId=(id:string)=>document.getElementById(id)!;
 const label=(id:string,s:string)=>{const node=byId(id);if(node.textContent!==s)node.textContent=s;};
 const metres=(x:number)=>x.toFixed(2)+' m';
 
+/** Measure before the renderer runs. Root and Proxy are siblings under
+ * Bearing. Refresh both, including the skinned mesh's inverse bind matrix. */
+export function posedSkinBounds(mesh:T.Object3D,out:T.Box3){
+  const rig=mesh.parent??mesh;
+  rig.parent?.updateWorldMatrix(true,false);
+  rig.updateMatrixWorld(true);
+  return out.setFromObject(mesh,true);
+}
+
 /** Orthographic elevation. Only translate the observer and the reference,
  * never reparent, rescale or otherwise disturb the actor under test. */
 export class ScaleReview {
@@ -69,8 +78,7 @@ export class ScaleReview {
     const hero=this.hero, real=hero?.height??2.72, camera=this.camera;
     // Measure only the skin, excluding reticles, projectiles, boxes and
     // gameplay helpers. A drone and its launcher do share one skin.
-    mesh.updateWorldMatrix(true,true);
-    const box=this.bounds.setFromObject(mesh,true);
+    const box=posedSkinBounds(mesh,this.bounds);
     if(box.isEmpty())return;
     const dims=box.getSize(this.dims);
     const p=bind?this.avoid.setScalar(0):actor.group.position;

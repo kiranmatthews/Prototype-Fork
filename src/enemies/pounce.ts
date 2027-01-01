@@ -11,7 +11,11 @@ type World=Pick<Level,'playerPos'|'nearbyFloorY'|'projectilePathBlocked'|'walls'
   'enemyTargetBoard'|'enemyTargetGrounded'|'enemyBoardVelocity'>;
 const {size:[w,h]}=ENEMY_ROSTER.pounce;
 const WIND=.6, TRACK=.25, FLIGHT=.6, REST=1.05, MIN=1.65, TURN=5.4, EPS=1e-6;
-const reach=(e:Enemy)=>Math.min((e.x1-e.x0)/2,.95*e.speed);
+export function leapLimit(range:number,speed:number){
+  const r=Math.min(range,.95*speed);
+  return r>=MIN?r:0;
+}
+const reach=(e:Enemy)=>leapLimit((e.x1-e.x0)/2,e.speed);
 const duration=(e:Enemy,d:number)=>Math.max(FLIGHT,d/e.speed);
 const recovery=(seconds?:number)=>Math.max(.65,seconds??REST);
 const height=(d:number)=>1.45+.12*d;
@@ -26,7 +30,7 @@ const approach=new PlayerApproach();
 function aim(e:Enemy,world:World,left:number){
   const m=e.mind,p=e.group.position,at=world.playerPos;
   const dx=at.x-p.x,dz=at.z-p.z,d=Math.hypot(dx,dz),radius=reach(e);
-  if(radius<MIN||d<MIN||Math.abs(at.y-p.y)>2.4)return false;
+  if(!radius||d<MIN||Math.abs(at.y-p.y)>2.4)return false;
   const v=approach.read(e,world);
   let lo=FLIGHT,hi=duration(e,radius);
   const furthest=approach.leadTime(left+hi);

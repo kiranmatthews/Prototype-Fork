@@ -9,12 +9,13 @@ const data={v:1,name:'Incoming shots',spawn:[0,.4,-8],killY:-12,components:[
   {t:'enemy',foe:'sentry',p:[0,0,0],omni:true,yaw:180},
   {t:'enemy',foe:'disc',p:[-50,0,0]},
   {t:'enemy',foe:'seeker',p:[50,0,0]},
+  {t:'enemy',foe:'dropper',p:[30,0,20]},
   {t:'gate',p:[0,0,-36]},
 ]};
 
 await withSkateRuntime(async runtime=>{
   const {level:l,player:p,server,THREE:T,CONST}=runtime;
-  const [gun,disc,ring]=l.enemies,dt=CONST.fixedStep;
+  const [gun,disc,ring,dropper]=l.enemies,dt=CONST.fixedStep;
   const {CameraPortraitFraming}=await server.ssrLoadModule('/src/cameraPortraitFraming.ts');
   const portrait=new CameraPortraitFraming(),rig=await createCourseCameraHarness({...runtime,l,p},16/9);
   const {camera}=rig,ray=new T.Raycaster();
@@ -149,5 +150,22 @@ await withSkateRuntime(async runtime=>{
   until(()=>gun.mind.locked);
   p.respawn(l,true);
   assert.ok(!gun.signal.visible&&!marks(gun).length);
+  // Size review runs before rendering. The falling shoe translates the rig
+  // and the landing compresses its joints independently on successive ticks.
+  const {posedSkinBounds}=await server.ssrLoadModule('/src/enemies/reviewScale.ts');
+  const skin=dropper.group.getObjectByName('Proxy'),rendered=new T.Box3();
+  l.playerPos.copy(dropper.homePosition);
+  let landed=false;
+  for(let n=0;n<5/dt;n++){
+    l.update(dt);
+    posedSkinBounds(skin,bounds);
+    dropper.group.updateMatrixWorld(true);
+    rendered.setFromObject(skin,true);
+    assert.ok(bounds.equals(rendered),'posed skin differs from rendered '+dropper.state+' at tick '+n);
+    if(dropper.state==='grounded')landed=true;
+    if(landed&&dropper.state==='raised')break;
+  }
+  assert.ok(landed&&dropper.state==='raised','measured a full moving cycle');
+  console.log('PASS moving rig and posed skin bounds before rendering');
   console.log('PASS direct, return and guided shot bearings, raised deck, rear camera, touch, cover and cancellation');
 },{levelEntry:{id:'check-sightlines',name:data.name,data},animationScheme:'D'});

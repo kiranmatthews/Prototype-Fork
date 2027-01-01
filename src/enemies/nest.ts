@@ -11,6 +11,7 @@ type World=Pick<Level,'playerPos'|'enemyTargetLive'|'zoneAt'|'cameraDirAt'|'proj
   'nearbyFloorY'|'walls'|'crates'|'groundMeshes'>;
 const {clamp,lerp,damp}=T.MathUtils;
 const HATCH=.50, CHASE=2.65, ARC=.65, LOCK=.37, DIVE=.40, FOLD=.23, REST=1.4;
+export const NEST_NEAR=3;
 const RANGE=18, LEASH=19.5, SPEED=8.5, ACCEL=38, ORBIT=2.38, PARK=.77, HOVER=2.02;
 export { RANGE as NEST_SIGHT };
 const HEIGHT=.44, RADIUS=.34, EPS=1e-6;
@@ -60,7 +61,7 @@ function retire(e:Enemy){
 
 function acquire(e:Enemy,world:World){
   const p=e.group.position, m=e.mind, player=world.playerPos, d=distance(p,player);
-  if(!world.enemyTargetLive||e.asleep||m.cooldown>EPS||d<3||d>RANGE||Math.abs(player.y-p.y)>2.5)return;
+  if(!world.enemyTargetLive||e.asleep||m.cooldown>EPS||d<NEST_NEAR||d>RANGE||Math.abs(player.y-p.y)>2.5)return;
   approach(e,world);
   if(ahead(p,player)<2)return;
   m.cooldown=.16;

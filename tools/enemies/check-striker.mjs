@@ -216,26 +216,37 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
     if(action==='stomp')assert.ok(p.vVel>0&&!p.airJumpUsed);
   }
 
-  // The closest patrol is confined to a 90 cm radius. It can see
-  // this player but can't land a hit. A mobile teammate must take over,
-  // whichever member was authored first.
+  // A close post can see the player yet have no room to back up or no
+  // way to reach their height. Check both placement orders and make sure
+  // a stationary fighter still takes its turn when the player is in reach.
   const [post,mobile,spare]=team;
-  const limits={x0:post.x0,x1:post.x1,speed:post.speed};
-  Object.assign(post,{x0:-.9,x1:.9,speed:1.15});
-  for(const reverse of [false,true]){
+  const limits={x0:post.x0,x1:post.x1,speed:post.speed,aloft:post.aloft};
+  const {x:homeX,y:homeY,z:homeZ}=post.homePosition;
+  const pairs=[
+    {name:'beyond the post',range:.9,speed:1.15,x:-1,z:-174},
+    {name:'inside the stance',range:0,speed:0,x:homeX+.6},
+    {name:'no room to back up',range:.5,speed:1.15,x:homeX+.1},
+    {name:'above the player',range:.5,speed:1.15,x:homeX+1.25,lift:1.2},
+    {name:'within reach',range:0,speed:0,x:homeX+1.25,first:post},
+  ];
+  for(const {name,range,speed,x,z=homeZ,lift=0,first=mobile} of pairs)for(const reverse of [false,true]){
+    Object.assign(post,{x0:homeX-range,x1:homeX+range,speed,aloft:lift>0});
+    post.homePosition.y=homeY+lift;
     if(reverse)level.enemies.reverse();
-    reset(-174);place(-174,-1);level.killEnemy(spare);
+    reset(z);place(z,x);level.killEnemy(spare);
+    const other=first===post?mobile:post;
     let struck=false;
     for(let n=0;n<190;n++){
       tick();
-      assert.ok(!post.mind.locked);
+      assert.ok(!other.mind.locked,name);
       shape.setFromCenterAndSize(at.copy(p.pos).setY(.46),size.set(.8,.8,.8));
-      if(enemyAttackHits(mobile,shape,2,origin,level)){struck=true;break;}
+      if(enemyAttackHits(first,shape,2,origin,level)){struck=true;break;}
     }
-    assert.ok(struck,'a patrol stuck on its post cannot monopolize the attack');
+    assert.ok(struck,'no contact from the eligible fighter when '+name);
     if(reverse)level.enemies.reverse();
   }
   Object.assign(post,limits);
+  post.homePosition.y=homeY;
 
   // A real trio at the Enemy Lab spacing. Every turn has a single live
   // glove, space either side to evade, and an opening before the next cue.

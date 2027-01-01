@@ -428,6 +428,7 @@ export interface Enemy {
   stateT: number; // seconds accumulated in the current state / cycle
   baseY: number; // deck level; hop/float/dash offsets work from here
   terrainSupports?: boolean; // opt-in patrol support on curved/sloping ground
+  footing?: { home: THREE.Vector3; normal: THREE.Vector3 }; // world normals for the planted feet
   cross: number; // fixed cross-axis coordinate (facing / aim reference)
   body: THREE.Object3D; // stable aiming pivot; presentation owns segment deformation
   visual: EnemyVisual;
@@ -939,6 +940,12 @@ export interface Pickup {
 
 /** What of a cargo bot meets a wall, and a look ahead of it for the side of a higher floor (Level.stopsCarrier). */
 const CARRIER_BODY = { box: new THREE.Box3(), size: new THREE.Vector3(CARRIER.width - .04, 1, CARRIER.width - .04), ahead: new THREE.Raycaster() };
+
+const FOOT_NORMAL_MATRIX = new THREE.Matrix3();
+function readFootNormal(hit: THREE.Intersection, out: THREE.Vector3): void {
+  if (hit.face) out.copy(hit.face.normal).applyNormalMatrix(FOOT_NORMAL_MATRIX.getNormalMatrix(hit.object.matrixWorld));
+  else out.set(0, 1, 0);
+}
 
 const BURIED_BLAST = new THREE.Vector3();
 const TORCHLIGHT = new THREE.Color(0xffa542);
@@ -15094,7 +15101,7 @@ export class Level {
 
     this.checkpoint(gy(-116),-116,gx(-116));
     cargo(-124,-2.4,3,'COUNT / stock just after the checkpoint');
-    this.enemy(.3,2.9,gy(-140),-140,1.6,'x','turtle',{terrainSupports:true}); // shell lesson; clear left opt-out
+    this.enemy(.3,2.9,gy(-139),-139,1.6,'x','turtle',{terrainSupports:true}); // shell lesson; clear left opt-out
     cargo(-146,2.4,3,'TEST / harvest beyond the shell patrol');
     for(let i=0;i<4;i++)fruitAt(-146-i*2.4,0,1.5);
     cargo(-164,-2.5,4,'PREPARE / trunk departure harvest');
@@ -15126,7 +15133,7 @@ export class Level {
     this.checkpoint(gy(-580),-580,gx(-580));
     this.log(gx(-592)-6.5,gx(-592)+6.5,gy(-592),-592);
     cargo(-604,2.4,4,'COUNT / harvest behind the log');
-    this.enemy(-3,-.6,gy(-616),-616,1.8,'x','turtle',{terrainSupports:true}); // shell reprise; right-hand clear route
+    this.enemy(-3,-.6,gy(-618.5),-618.5,1.8,'x','turtle',{terrainSupports:true}); // shell reprise; right-hand clear route
     for(let i=0;i<4;i++)fruitAt(-622-i*2.4,0,1.5);
     // A visible Nitro frame on the left. The centre/right route stays open;
     // the final green switch credits this optional stock after checkpoint retry.
@@ -15207,6 +15214,10 @@ export class Level {
   }
 
   nearbyFloorY(x: number, z: number, fallback: number): number | null {
+    return this.nearbyFloorHit(x, z, fallback)?.point.y ?? null;
+  }
+
+  private nearbyFloorHit(x: number, z: number, fallback: number): THREE.Intersection | null {
     const ray = new THREE.Raycaster(
       new THREE.Vector3(x, fallback + 6, z),
       new THREE.Vector3(0, -1, 0),
@@ -15215,9 +15226,7 @@ export class Level {
     );
     const hits = ray.intersectObjects(this.groundMeshes, false);
     if (hits.length === 0) return null;
-    return Math.abs(hits[0].point.y - fallback) <= 1.1
-      ? hits[0].point.y
-      : null;
+    return Math.abs(hits[0].point.y - fallback) <= 1.1 ? hits[0] : null;
   }
 
   // Enemies are grounded actors (aerial lanes add their height above this base).
@@ -15225,7 +15234,7 @@ export class Level {
   // entire relocated section away from their support: Test Course shipped an
   // old +22 Y offset. Choose the vertically nearest real floor at this X/Z so
   // one bad scalar cannot become an immutable mid-air reset home.
-  private enemyRestSurface(x: number, z: number, authoredY: number): number {
+  private enemyRestSurface(x: number, z: number, authoredY: number, normal?: THREE.Vector3): number {
     this.root.updateMatrixWorld(true);
     const originY = Math.max(512, authoredY + 256, this.spawnPos.y + 256);
     const ray = new THREE.Raycaster(
@@ -15241,6 +15250,7 @@ export class Level {
       const distance = Math.abs(hit.point.y - authoredY);
       if (distance >= bestDistance) continue;
       best = hit.point.y;
+      if (normal) readFootNormal(hit, normal);
       bestDistance = distance;
     }
     return best;
@@ -21725,8 +21735,10 @@ export class Level {
     const gx = axis === "z" ? cross : mid;
     const gz = axis === "z" ? mid : cross;
     const aloft = options.aloft === true || kind==="railRider";
+    const footing = terrainSupports && !aloft && (kind === "grunt" || kind === "turtle" || kind === "spiker")
+      ? { home: new THREE.Vector3(0, 1, 0), normal: new THREE.Vector3() } : undefined;
     const gy = kind === "skimmer" ? this.swimmingSurfaceAt(gx, gz) ?? deckY :
-      aloft ? deckY : this.enemyRestSurface(gx, gz, deckY);
+      aloft ? deckY : this.enemyRestSurface(gx, gz, deckY, footing?.home);
     group.position.set(gx, gy, gz);
     group.userData.baseY = gy;
     if (ENEMY_ROSTER[kind].movement === "post") {
@@ -21750,6 +21762,7 @@ export class Level {
       stateT: 0,
       baseY: gy,
       terrainSupports,
+      footing,
       cross,
       body,
       visual,
@@ -21825,6 +21838,7 @@ export class Level {
 
   /** Puts an enemy at the start of its round: asleep, if it waits for him, and otherwise as far into it as it was authored. */
   private startEnemyRound(e: Enemy): void {
+    if (e.footing) e.footing.normal.copy(e.footing.home);
     e.asleep = e.wake !== undefined;
     if (ENEMY_ROSTER[e.kind].movement === 'lane') this.faceDir(e,1);
     e.roundT = e.cycle && (e.kind === "sentry" || e.kind === "burst") ? 0 : undefined;
@@ -21933,12 +21947,15 @@ export class Level {
     if (e.terrainSupports && !e.aloft && FOLLOWS_LANE_FLOOR.has(e.kind) &&
         (x !== p.x || z !== p.z)) {
       const lift = p.y - e.baseY;
-      const floor = this.nearbyFloorY(p.x, p.z, e.baseY);
-      if (floor === null || Math.abs(floor - e.baseY) > .48) {
+      const floor = this.nearbyFloorHit(p.x, p.z, e.baseY);
+      if (!floor || Math.abs(floor.point.y - e.baseY) > .48) {
         p.x = x;
         p.z = z;
         e.dir *= -1;
-      } else e.baseY = floor;
+      } else {
+        e.baseY = floor.point.y;
+        if (e.footing) readFootNormal(floor, e.footing.normal);
+      }
       p.y = e.baseY + lift;
     }
     // Seat cargo once, after accepting or rejecting the move. Its delta
@@ -22036,6 +22053,7 @@ export class Level {
     const m=e.mind;
     e.visual.update(dt,{
       state:e.state,stateTime:e.shell?.bounceT ?? (e.shell ? 1 : e.stateT),time:this.time,
+      groundNormal:e.footing?.normal,
       speed,verticalVelocity:e.vy,warning:m.warning,omni:e.omni,aimPitch:m.pitch,blades:m.blades,
       guardRecoil:m.recoil,holding:e.cargo?.held && e.cargo.alive,aloft:e.aloft,
       alive:e.alive,flung:e.flungT!==undefined,burning:e.cargo?.fuse!==undefined,

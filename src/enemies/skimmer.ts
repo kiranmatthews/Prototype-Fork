@@ -8,7 +8,7 @@ import { frame, shell, metal, pad, hazard, tool, light, type Joints, type Joint,
 import { enter, faceYaw, withinPost } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
-export const FIN = {track:.2, warning:.75, rush:.6, recovery:.8, rearm:1.18, reach:6.2} as const;
+export const FIN = {track:.2, warning:.75, rush:.6, recovery:.8, rearm:1.18, reach:6.2, min:1.25, max:7.5, minimumPath:.9} as const;
 
 type World = Pick<Level,'enemyTargetLive'|'playerPos'|'projectilePathBlocked'|'swimmingSurfaceAt'|'walls'|'crates'>;
 const {lerp,damp}=MathUtils, EPS=1e-6, TAU=2*Math.PI;
@@ -62,13 +62,13 @@ function aim(e:Enemy,world:World){
   const depth=e.baseY-player.y;
   if(depth>SWIMMING.idleImmersion+.43||depth<-.65)return false;
   const d=distance(player,p);
-  if(d>7.5||d<1.25)return false;
+  if(d>FIN.max||d<FIN.min)return false;
   // Follow a stroke briefly. A water jump or a board pass cannot pull the
   // bearing farther ahead than a swimmer can travel during this interval.
   target.copy(m.playerVelocity).clampLength(0,SWIMMING.fastSpeed).multiplyScalar(.34).add(player).y=e.baseY;
   withinPost(e,target);
   target.sub(m.origin).clampLength(0,FIN.reach).add(m.origin);
-  return distance(p,target)>.9;
+  return distance(p,target)>FIN.minimumPath;
 }
 
 /** Verify the marked stroke out to the front edge of the head. A bank in

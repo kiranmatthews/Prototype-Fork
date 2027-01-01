@@ -13,7 +13,7 @@ type World=Pick<Level,'playerPos'|'enemyTargetLive'|'enemyTargetBoard'|'enemyBoa
   'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'>;
 const {size:[,h]}=ENEMY_ROSTER.sideswipe;
 const {clamp,lerp}=MathUtils;
-export const SHOULDER_SIGHT=36;
+export const SHOULDER_SIGHT=36, SHOULDER_MIN_SPEED=3;
 const PACE=.4, LOCK=.5, CUT=.55, COAST=.42, EPS=1e-6;
 const AXLE=.076, TRUCK=.397, GRIP=.204, PAD=.215;
 const sides=['Left','Right'] as const;
@@ -99,7 +99,7 @@ function approach(e:Enemy,world:World,f:EnemyFacing,r:Ride,dt:number,wind:number
   const p=e.group.position,q=world.playerPos,depth=sign*(p[forward]-q[forward]);
   const v=sign*world.enemyBoardVelocity[forward];
   const board=world.enemyTargetLive&&world.enemyTargetBoard;
-  if(!board||v<3||depth<=.3||depth>SHOULDER_SIGHT||q[side]<e.x0||q[side]>e.x1||e.speed<3||e.x0===e.x1){
+  if(!board||v<3||depth<=.3||depth>SHOULDER_SIGHT||q[side]<e.x0||q[side]>e.x1||e.speed<SHOULDER_MIN_SPEED||e.x0===e.x1){
     r.previous=r.acceleration=0;
     return;
   }

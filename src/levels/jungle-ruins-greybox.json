@@ -2088,7 +2088,7 @@
     {"t":"crate","p":[119.4,5.352,34.024],"kind":"wood","grp":112},
     {"t":"crate","p":[119.4,6.504,34.6],"kind":"wood","grp":112},
     {"t":"enemy","foe":"grunt","p":[109.8,4.2,17.4],"range":2.6,"speed":1.8,"yaw":180,"nm":"Sea Wall and Home Gate: crab in the court","grp":112},
-    {"t":"enemy","foe":"turtle","p":[116.4,4.2,34],"range":2,"speed":1.6,"yaw":90,"nm":"Sea Wall and Home Gate: turtle at the crates","grp":112},
+    {"t":"enemy","foe":"turtle","p":[116.4,4.2,33.3],"range":2,"speed":1.6,"yaw":90,"nm":"Sea Wall and Home Gate: turtle at the crates","grp":112},
     {"t":"wall","p":[97.7,-0.6,11.05],"s":[13.4,1.2,6.1],"tex":"solid","color":"#39463f","nm":"Sea Wall and Home Gate: jungle floor","solid":false,"grp":112},
     {"t":"ramp","p":[97.7,0.62,11.05],"len":6.1,"w":13.4,"rise":0,"invisible":true,"edgeGrinding":false,"nm":"Sea Wall and Home Gate: under the pit","grp":112},
     {"t":"pit","p":[97.7,2,11.05],"s":[13.4,1,6.1],"invisible":true,"nm":"Sea Wall and Home Gate: crack","grp":112},
