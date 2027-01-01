@@ -146,7 +146,9 @@ function build(previous?:{x:string;y:string;low:boolean}){
   // on a neutral inspection floor, without course lighting, HUD or scenery.
   const world=new T.Scene();
   level=new Level(world,{id:lab?'enemy-lab':'enemy-test',name:'Inspection',data:{
-    v:1,name:'Inspection',spawn:[0,.1,8],killY:-18,components:[
+    // This detached scene has no player or trial. Omit the automatic
+    // stopwatch and its asset request on every role change.
+    v:1,name:'Inspection',gentle:true,spawn:[0,.1,8],killY:-18,components:[
       {t:'platform',p:[0,aquatic?-3.3:-.5,0],s:[42,1,136]},
       ...(kind==='railRider'?[{t:'rail' as const,p:[0,.8,practiceRail.z] as [number,number,number],len:practiceRail.len}]:[]),
       cfg?{...cfg,p:[px,py,0],aloft:aquatic||cfg.aloft||undefined}:kind==='grindosaurus'?

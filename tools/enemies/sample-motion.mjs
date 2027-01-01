@@ -1,5 +1,6 @@
 // Optional skinning tool. Keep the renderer and the game independent of Blender.
 // See tools/enemies/README.md. The GLBs and this checkout must describe the same rigs.
+import {writeViewer} from './offline/pack.mjs';
 import {withSkateRuntime} from '../jungle-cup-harness.mjs';
 import {spawnSync} from 'node:child_process';
 import {join,resolve} from 'node:path';
@@ -21,6 +22,7 @@ try {
   ],{stdio:'inherit'});
   if(result.error)throw result.error;
   assert.equal(result.status,0,'Blender library check failed');
+  await writeViewer(temp,output);
 } finally {
   rmSync(temp,{recursive:true,force:true});
 }

@@ -8,7 +8,11 @@ const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
 page.setDefaultTimeout(160000);
 page.on('pageerror',e=>{console.error(e.message);errors.push(e.message);});
 page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text());}});
-page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),new URL(r.url()).pathname]);});
+page.on('response',r=>{
+  const path=new URL(r.url()).pathname;
+  if(r.status()>=400)errors.push([r.status(),path]);
+  if(path.includes('/props/trial-clock/'))errors.push(['unwanted time trial artwork',path]);
+});
 const url=new URL('tools/enemies/motion-review.html',process.env.BASE_URL??'http://127.0.0.1:5291/');
 async function open(query){
   url.search=query;

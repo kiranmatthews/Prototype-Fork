@@ -36,6 +36,8 @@ This is why the checks include height, cover and the landing line in side view. 
 
 ## The scale reference
 
+**Size vs Boneman** also measures [rolling](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=railRider&view=scale&reference=ride) and [tucked](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=roadblock&view=scale&reference=charge) poses. These single frames include the board from wheels to crown, 2.79 m and 2.20 m respectively. The same 0.88 m blocker rises from 32% to 40% of that silhouette. The live rider measurements below use the character alone.
+
 We sampled the default sculpt and its animation at 60 Hz. The lab loads a detached Boneman, applies the first idle key from scheme D and places his soles on the ruler. It uses his live materials, hand pose and vertical scale. The posed skin is measured before rendering, after updating the rig and bind matrices. The camera is orthographic. It follows the enemy without stretching the rig or zooming to each breath. The 2.18 m design measurement precedes vertical scaling and the final pose. The movement hull is much shorter.
 
 | Reference | Height | Width | Use |
@@ -71,15 +73,15 @@ The table compares a matched initial game pose before and after this pass. The p
 
 | Behaviour | Before (m) | Now (m) | Boneman | Width (m) | Top or rail (m) |
 |---|---:|---:|---:|---:|---:|
-| [Walker](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=grunt&view=scale) | 1.10 | 1.40 | 51% | 0.82 | 1.40 |
-| [Walker · spin only](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=spiker&view=scale) | 1.12 | 1.32 | 48% | 1.41 | 1.32 |
+| [Walker](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=grunt&view=scale) | 1.10 | 1.40 | 51% | 0.97 | 1.40 |
+| [Walker · spin only](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=spiker&view=scale) | 1.12 | 1.32 | 48% | 1.40 | 1.32 |
 | [Walker · stomp only](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=stompOnly&view=scale) | 1.18 | 1.36 | 50% | 1.74 | 1.36 |
 | [Walker · slide only](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=slider&view=scale) | 1.80 | 1.80 | 66% | 1.10 | 1.80 |
 | [Mobile spring](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=turtle&view=scale) | 0.90 | 1.06 | 39% | 1.74 | 1.06 |
 | [Aerial crossing](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=airlane&view=scale) | 0.40 | 0.40 | 15% | 1.42 | 3.45 |
-| [Directional guard](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=guard&view=scale) | 1.57 | 1.85 | 68% | 1.52 | 1.85 |
+| [Directional guard](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=guard&view=scale) | 1.57 | 1.85 | 68% | 1.55 | 1.85 |
 | [Shove · no damage](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=shover&view=scale) | 1.67 | 1.87 | 69% | 1.81 | 1.87 |
-| [Patrol](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=striker&view=scale) | 2.03 | 2.03 | 75% | 0.68 | 2.03 |
+| [Patrol](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=striker&view=scale) | 2.03 | 2.03 | 75% | 0.99 | 2.03 |
 | [Vertical trap](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=dropper&view=scale) | 1.35 | 1.35 | 50% | 1.44 | 4.80 |
 | [Direct fire](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=sentry&view=scale) | 1.22 | 1.64 | 60% | 1.26 | 1.64 |
 | [Laser beam](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=burst&view=scale) | 1.36 | 1.76 | 65% | 1.34 | 1.76 |
@@ -107,7 +109,7 @@ The table compares a matched initial game pose before and after this pass. The p
 | [Sweeping jet](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=jet&view=scale) | 1.46 | 1.46 | 54% | 1.30 | 1.46 |
 | [Jump interceptor](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=antiAir&view=scale) | 0.64 | 0.64 | 24% | 1.34 | 3.74 |
 | [Board blocker](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=roadblock&view=scale) | 0.88 | 0.88 | 32% | 1.12 | 0.88 |
-| [Shoulder check](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=sideswipe&view=scale) | 1.35 | 1.59 | 59% | 1.29 | 1.59 |
+| [Shoulder check](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=sideswipe&view=scale) | 1.35 | 1.59 | 58% | 1.29 | 1.59 |
 | [Rail rider](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=railRider&view=scale) | 1.01 | 1.01 | 37% | 1.00 | 0.86 above rail |
 | [Moving grind rail](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=grindosaurus&view=scale) | 2.28 | 2.28 | 84% | 4.21 | 2.15 rail |
 
@@ -150,7 +152,7 @@ The course picker shows source order, coordinates, yaw and timing. Selecting a p
 | Patrol | 10 m base sight. Observed approach speed adds up to 2.85 m. Chase travel can be only a couple of metres. The forward glove reaches 1.75 m. | Try a standstill restart, running entry, crouch, late turn and charged ride. In a pack check who can actually plant and strike. |
 | Lane interceptor | Sees up to 12.2 m in front with 1.3 m margin beside the cut. | Check the first opening from rest and both locked dodge directions. On the Wharf, ±5 m passed unseen, ±4.6 m escaped the cut and ±3.8 m could get caught. |
 | Targeted leap and diving flier | A leap needs 1.65 m and can use at most 0.95 times the assigned speed in metres. A dive needs 2.68 m of radius. | Dodge across the marked landing. A short lane or low speed can deliberately leave the actor waiting or hovering. |
-| Jump interceptor and fish | A rise within 6 m can draw a cut. At 3.2 m half-span the perch centres are ±2.58 m. A fish can acquire at 1.25–7.5 m and rush up to 6.2 m within its pool. | Run under the cut, then try jump-spin. Swim fast across the marked rush, spin in the water or descend onto the fish after a water jump. |
+| Jump interceptor and fish | A rise within 6 m can draw a cut. A closing board extends sight according to speed and time to mid-lane. At 3.2 m half-span the perch centres are ±2.58 m. A fish can acquire at 1.25–7.5 m and rush up to 6.2 m within its pool. | Run under the cut, then try jump-spin. Swim fast across the marked rush, spin in the water or descend onto the fish after a water jump. |
 | Direct fire and laser | Defaults 18 and 20 m, adjustable from 8 to 32 m. Both measure from the pivot to the aim point, with an inner 5.8 m cancellation zone. 360° aim is optional. | Compare a fresh clock, a phased post, a crate and an open approach. At the Wharf, rear fire stops 12 m behind each full-circle post. |
 | Return shot, guided shot, mortar, drone | Aim bands of 6–16, 6–14, 3–22 and 3–18 m respectively. A mortar blast reaches 1.55 m. | Move at lock, return a disc, clear the guided shot, and compare a drone with its launcher. Preserve a way around the landing area. |
 | Ground wave, fuse and spinner | The wave senses at 6.5 m and fills the disk out to 4.54 m. Fuse triggers at 3.75 m with a 3 m blast. Extended spin radius is 1.70 m. | Verify the centre, rim and a point just outside. Moving inside the wave’s rim is dangerous until the live phase ends. |
@@ -166,7 +168,8 @@ Single passive passes at 60 Hz in the **Wharf settings** test, starting at each 
 | Approach | First change (m) | Lock (m) | Contact (m) | Lock to touch |
 |---|---:|---:|---:|---:|
 | Shove | 9.3 | 7.7 | 1.2 | 43 ticks · 0.72 s |
-| Patrol | 9.8 | 7.7 | 1.5 | 41 ticks · 0.68 s |
+| Patrol | 9.8 | 8.0 | 1.7 | 42 ticks · 0.70 s |
+| Diving flier | 14.4 | 14.4 | 4.2 | 68 ticks · 1.13 s |
 | Direct fire | 14.6 | 11.6 | 5.7 | 39 ticks · 0.65 s |
 | Laser | 15.8 | 12.8 | 7.2 | 37 ticks · 0.62 s |
 | Targeted leap | 15.8 | 13.6 | 4.4 | 61 ticks · 1.02 s |
@@ -179,6 +182,26 @@ Single passive passes at 60 Hz in the **Wharf settings** test, starting at each 
 The direct-fire post holds aim for 14 ticks after committing. Flight time makes up the rest of the warning. At the moment a ready gun starts its 34-tick charge it needs about 10.9 m to shoot at a runner and 18.83 m at 23 m/s, including the 5.8 m cancellation radius. The 56-tick laser needs about 14.2 m and 27.27 m respectively. Those are straight-line estimates, before extra tracking time, pitch and occlusion. A player who gets inside the weapon can earn a clean pass. The longer reach in the side-view cover exercise is explicit.
 
 ## Contact, visibility and course checks
+
+### Follow-up controller trials
+
+The [Crash 4 hands-on](https://blog.playstation.com/?p=334717) describes a landing shadow for mid-jump correction. Here the X follows the pad directly beneath the feet. The extra edge allowance stays available without painting empty space as a target. [Reynolds on steering](https://www.red3d.com/cwr/steer/gdc99/) describes predicting an intercept from relative motion. We lead a moving approach before commitment and keep the line fixed once the tell locks. [Dawe on coordinated attacks](https://www.gameaipro.com/GameAIPro/GameAIPro_Chapter28_Beyond_the_Kung-Fu_Circle_A_Flexible_System_for_Managing_NPC_Attacks.pdf) separates room to manoeuvre from permission to attack. Patrols check both before spending a turn.
+
+| Trial | Result and design implication |
+|---|---|
+| Posed damage boundary | Across 18 roles, 72 bearings and four heights, 229,279 sampled body contacts had no separating gap against the clipped skin’s convex outline and the movement square. The earlier sweep found 6,053 gaps over 8 cm in 225,288 samples without the jump interceptor. Samples change when attacks start or stop. This checks the outer boundary only. Use the landing and weapon checks separately. |
+| Patrols | At 14 course posts, 13 straight approaches drew a hit, up from seven. The close start slipped by. Duck, spin and sidestep each worked at all 14. No two attackers locked together in 210 group trials. |
+| Guard | Both Merchant Wreck guards could push from either side. Contact cost no life or bail in 296 approaches. A player can still be pushed into a hazard. Allow for 1.35 m of travel over nine ticks. |
+| Fish | At 6.2 m/s, 10 of 42 timed water jumps produced stomps, up from three. Across 304 locked rushes, the tip stayed within its warning stripe. On the Wharf a straight swim can miss the rush entirely. The default flat swim made contact 43 ticks after lock. |
+| Gun and beam | Both default posts used to cancel on a straight running approach. They now fire with time to sidestep or break sight. A very fast board can still cross the inner limit before release. The gun checks the swept radius of the orb against cover. |
+| Flight | A diving flier met a 23 m/s approach from 32 m after 66 locked ticks. Starting at 19 m can beat the dive. The high interceptor keeps a 19-tick harmless draw and leaves the ground lane open. |
+| Board blocker | 23 of 24 seeded approaches at eight posts met the bar, up from 16. The short downhill entry at The Ancient Gates left too little time to warn. Spin and ollie each worked at all eight posts at 23 m/s. |
+| Shoulder check | On 138 matched supported entries the number of contacts rose from 32 to 44, including nine oblique approaches. All ten posts were reachable in the expanded test. Commit to a crossing point so braking remains a real answer. |
+| Rail rider | On eight authored rails, all 56 forward approaches met the buffer. A last-tick spin and an ollie each worked in 12 seeded fast trials. Check reverse sight lines separately. |
+
+The course sweep matched 275 opponents to 200 distinct starts, including 49 mounted starts. It checked grounding, 36 ticks at rest, respawn and restart. It does not play through the whole distance from every checkpoint. Reproduce with `node --expose-gc tools/enemies/check-practice-starts.mjs` and `node tools/enemies/measure-contact.mjs`.
+
+### Earlier placement checks
 
 - **Body, weapon and top.** The walker, slide-only walker, switching armour and counter fighter now use rounded body contacts. The shield checks the guard’s body and its two live plates separately. In a sweep of 37 poses and 72 bearings, contact with over 8 cm of separation fell from 168 to zero for the walker, 166 to zero for the guard and 140 to zero for open switching armour. These tests compare the 1 m movement square to a horizontal projection of the posed enemy skin. They do not guarantee that every moving finger or skate touches.
 - **Spin counter.** Its back sits 15 cm closer to the hip. The shoulders taper 10 cm over the upper 40 cm. On a rising jump 16 cm below the crown the largest measured separation fell from 12.85 to 3.10 cm. Across 192 running jumps, deaths with more than 8 cm of clearance fell from 11 to zero. All 64 close jumps still hit and all 32 approaches from 4.65 m still stomped. The glove’s centre reaches 1.68 m and its rim 1.96 m.

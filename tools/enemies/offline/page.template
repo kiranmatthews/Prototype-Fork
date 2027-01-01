@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boneman · Enemy motion studies</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;--bg:#111923;--ink:#f3f7ff;--dim:#a4b6cc;--mint:#84efcd;--stroke:#36475a;--orange:#ffc45b;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.48 system-ui,-apple-system,sans-serif}
+header,nav,.flex,.row{display:flex;align-items:center;gap:12px}
+.wrap{display:grid;grid-template-rows:auto 1fr;height:100dvh;min-height:585px}
+header{padding:12px 21px;border-bottom:1px solid var(--stroke);justify-content:space-between}
+header b{font-size:17px;letter-spacing:-.4px}header .over{font-size:10px;padding-left:17px;border-left:1px solid var(--stroke)}
+.over{font:600 11px/1.5 var(--mono);letter-spacing:.12em;color:var(--mint);text-transform:uppercase}
+input,button,select{font:inherit;accent-color:var(--mint)}
+button,select,a{border-radius:7px;cursor:pointer;white-space:nowrap}
+button,select{background:#213043;border:1px solid var(--stroke);color:var(--ink);padding:8px 12px;font-size:14px;font-weight:550}
+button:hover,select:hover,button.selected{background:#34495f;border-color:#7890a3}
+button:disabled{opacity:.4;pointer-events:none}
+button.action,.chips .current{background:var(--mint);border-color:var(--mint);color:#0c2422}
+a{color:var(--mint);font-weight:550;text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+#roles{min-width:192px}
+main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+#work{min-height:0;display:grid;grid-template-rows:1fr auto}
+#stage{position:relative;background:radial-gradient(ellipse at 47% 45%,#2e465f 0%,#182939 52%,#111c2b);isolation:isolate;min-height:290px;overflow:hidden}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
+#cap,#pose,#hint,#metrics{position:absolute;pointer-events:none;text-shadow:1px 1px 4px #101928}
+#cap{top:5%;left:4%}#pose{right:4%;top:5%;background:#172332d9;color:var(--orange);padding:5px 10px;border-radius:6px;font:600 14px/1.5 var(--mono);text-transform:capitalize}
+h1{margin:3px 0 0 0;font-size:clamp(24px,2.4vw,37px);line-height:1.14;letter-spacing:-1px}
+#hint,#metrics{bottom:4%;font-size:13px;color:#bccad8}
+#hint{left:4%}#metrics{right:4%;font:600 13px var(--mono);color:white}
+aside{min-width:0;border-left:1px solid var(--stroke);padding:20px;overflow:auto;scrollbar-width:thin}
+aside section{padding:15px 0 18px;border-top:1px solid var(--stroke)}
+aside section:first-child{padding-top:0;border:0}
+section p{font-size:14px;margin:7px 0 0}
+section small{display:block;margin-top:7px;font-size:12px;color:var(--dim)}
+.row{gap:8px;flex-wrap:wrap;margin-top:11px}
+.row button{flex:auto;font-size:13px}label{display:flex;align-items:center;gap:7px;font-size:14px}label input{margin:0;width:16px;height:16px}
+.row label{flex:1;min-width:109px}
+#bone{margin-top:9px;width:100%}#location,#position{white-space:pre-line}#position{font-variant-numeric:tabular-nums;min-height:39px}
+#facts{color:var(--dim)}aside a{font-size:14px}
+#deck{border-top:1px solid var(--stroke);padding:15px 24px 19px}
+#play{min-width:79px}#scrub{margin:0;width:100%;height:31px;cursor:ew-resize}
+#deck .flex{justify-content:space-between}#deck nav{gap:7px}
+#frame{font:600 13px var(--mono);color:var(--ink);text-align:right}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:4px}
+.chips button{padding:4px 10px;font-weight:500;font-size:13px}
+.chips span{font-family:var(--mono);margin-right:6px;font-size:11px;opacity:.75}
+.chips .current{font-weight:650}
+#problem{position:absolute;left:10%;top:40%;width:80%;padding:12px;background:#712d38;border-radius:8px}
+@media(max-width:950px){main{grid-template-columns:minmax(0,1fr) 260px}#hint,header .over{display:none}aside{padding:15px}#deck{padding:10px 14px 13px}.chips{gap:5px}.chips button{font-size:12px}#deck nav{gap:5px}#deck nav button,#deck nav select{padding:7px}#play{min-width:52px}#frame{font-size:12px}}
+@media(max-width:740px){.wrap{display:block;min-height:0;height:auto}main{display:block}#stage{height:49dvh;min-height:340px}aside{border:0;border-top:1px solid var(--stroke)}header{padding:10px;flex-wrap:wrap;gap:7px}header nav{width:100%;gap:7px}header b{font-size:14px}#roles{flex:auto;min-width:0;width:100px}#pose{font-size:12px;top:20%;left:4%;right:auto}#metrics{font-size:12px}#deck .flex{flex-wrap:wrap;gap:8px}#deck{padding:12px}#frame{text-align:left}#deck nav{width:100%}#deck nav button,#deck nav select{flex:1}section{padding:13px 0}#cap{top:3%}h1{font-size:22px}#hint{display:none}}
+</style>
+<div class="wrap">
+<header><div class="flex"><b>Boneman / Motion studies</b><span class="over">Enemy lab &nbsp;·&nbsp; 60 Hz</span></div>
+<nav><button id="previous" aria-label="Previous role">←</button><select id="roles" aria-label="Enemy type"></select><button id="next" aria-label="Next role">→</button></nav></header>
+<main><div id="work">
+<div id="stage"><canvas id="viewport" aria-label="3D joint and motion viewer"></canvas><div id="cap"><div id="tag" class="over"></div><h1 id="title">Loading rig…</h1></div>
+<div id="pose"></div><div id="hint">Drag to orbit &nbsp;·&nbsp; Wheel to zoom &nbsp;·&nbsp; Space to play</div>
+<div id="metrics"></div><div id="problem" hidden></div></div>
+<div id="deck"><div class="flex"><nav>
+<button id="play" class="action">Play</button>
+<button id="back" aria-label="Previous frame" title="Previous frame">−1</button><button id="step" aria-label="Next frame" title="Next frame">+1</button>
+<button id="bind">Bind</button><select id="speed" aria-label="Playback speed"><option value=".1">0.1×</option><option value=".25">0.25×</option><option selected value=".5">0.5×</option><option value="1">1×</option></select></nav>
+<div id="frame"></div></div>
+<input type="range" id="scrub" aria-label="Animation frame" min="0" max="240" step="1" value="0"><div class="chips" id="markers"></div></div>
+</div>
+<aside>
+<section><div class="over">In play</div><p id="counter"></p><small id="reach"></small><div class="row"><a id="playgame" target="_blank" rel="noopener">Play on the Wharf ↗</a></div></section>
+<section><div class="over">View</div>
+<div class="row" id="cameras"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="angle">¾</button><button data-view="top">Top</button></div>
+<div class="row"><label><input type="checkbox" id="follow" checked> Follow rig</label><label><input type="checkbox" id="path"> Travel path</label><label><input type="checkbox" id="bones"> Skeleton</label><label><input type="checkbox" id="loop" checked> Loop</label></div>
+<small>Each grid square is 0.5 m. Turn off Follow rig to see the whole route.</small></section>
+<section><div class="over">Joint inspection</div>
+<select id="bone" aria-label="Highlight joint"></select><small id="position"></small><small id="facts"></small></section>
+<section><div class="over">Skinning files</div><div class="row"><a id="glb">Save bind GLB ↓</a><a id="inspect" target="_blank" rel="noopener">Live lab ↗</a></div>
+<small id="location"></small><small>Frame 0 holds the bind. This take records one encounter. The game supplies separate props, projectiles and effects.</small></section>
+</aside></main></div>
+<script>const PACK=__RECORDS__;</script>
+<script>__ENGINE__</script></html>
