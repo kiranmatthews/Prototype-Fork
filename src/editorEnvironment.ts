@@ -50,7 +50,7 @@ export function courseSettings(d: CustomLevelData, id = "") {
     startOnBoard: d.alwaysSkate ?? !!d.skatepark,
     startWarpPad: canUseArrivalPad(d) ? d.startWarpPad ?? defaultStartWarpPad(id) : undefined,
     ledgeGrabs: d.ledgeGrabs !== false, wallPlants: d.wallPlants !== false,
-    ledgeAssist: d.ledgeAssist ?? 0,
+    ledgeAssist: d.ledgeAssist ?? 0, fallRecoveryDrop: d.fallRecoveryDrop ?? 0,
     allBalanceCrates: !!d.allBalanceCrates, perfectGrindBoost: !!d.perfectGrindBoost,
   };
 }
@@ -88,7 +88,7 @@ export class EditorEnvironment {
 
   private structureKey(): string {
     const d = this.hooks.data();
-    return `${canUseArrivalPad(d)}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
+    return `${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
   }
 
   sync(): void {
@@ -163,6 +163,19 @@ export class EditorEnvironment {
         v => setTraversalSwitch(data(), key, v === "on", this.hooks.levelId?.()));
     }
     num("ledge assist", () => data().ledgeAssist ?? 0, v => { data().ledgeAssist = Math.min(1, Math.max(0, v)); }, 0.05);
+    choice("end void falls", ["off", "on"], () => data().fallRecoveryDrop ? "on" : "off", v => {
+      if (v === "off") delete data().fallRecoveryDrop;
+      else data().fallRecoveryDrop ??= 24;
+    });
+    if (d.fallRecoveryDrop) {
+      num("fall limit (m)", () => data().fallRecoveryDrop ?? 24, v => {
+        data().fallRecoveryDrop = Math.min(120, Math.max(8, v));
+      }, 1);
+      const note = document.createElement("div");
+      note.className = "ed-dim";
+      note.textContent = "End the fall after 8–120 m if the rider can no longer reach a landing.";
+      this.element.append(note);
+    }
 
     heading("ATMOSPHERE");
     const resolved = () => resolveDataAtmosphere(data(), this.hooks.levelId?.());

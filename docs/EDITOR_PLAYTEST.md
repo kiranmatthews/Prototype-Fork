@@ -122,6 +122,7 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
 | `await editor.editCourse(values, expectedLevel?)` | Change the course's starting point and traversal rules in one undo step. Keeps the component selection. |
+| `await editor.editPath(path, target = "selected", expectedLevel?)` | Reshape one route or outline. Read `path` from the selection first. |
 | `await editor.edit(values, target = "selected", expectedLevel?)` | Set numbers, switches and travel axis together. With an array, pass one action alone using `{ kind }` for crates, `{ convertTo }` or `{ sequence }`. |
 | `await editor.convert(type, target = "selected", expectedLevel?)` | Convert one block or an ordered array of blocks. See `options.convertTo` for compatible presets. |
 | `await editor.sequence(mode, indices = "selected", expectedLevel?)` | Set one clock for two or more pieces. See `options.sequence` for compatible modes. |
@@ -232,9 +233,12 @@ Skydive can read `(await editor.context()).courseSettings` and use
 The other switches are `startWarpPad`, `ledgeGrabs`, `allBalanceCrates` and
 `perfectGrindBoost`. The pad is unavailable in hubs, bonuses, boss fights
 and skateparks.
-The numeric keys are `spawnX`, `spawnY`, `spawnZ`, `killY` and `ledgeAssist`.
-Spawn coordinates refer to the rider's feet. Changing the spawn keeps the
-current rider in place.
+The numeric keys are `spawnX`, `spawnY`, `spawnZ`, `killY`, `ledgeAssist`
+and `fallRecoveryDrop`. Spawn coordinates refer to the rider's feet.
+Changing the spawn keeps the current rider in place. On a tall course,
+**End void falls** can end a fall early when there is no reachable landing
+below the rider. Set 8–120 metres from the highest point of the jump.
+Set the API value to 0 or switch the option off to keep just the normal kill plane.
 
 Use **Find a piece** in ADD or choose a group under **Add object**. Pick a
 surface to place a preview. Its hint tells you where the native origin sits.
@@ -307,6 +311,82 @@ const result = await editor.inspect(swing.index)
 | Enemy | Use `options.foe` for the roster. Choose `foe` then inspect its controls. Patrols can expose `range`, `speed`, `yaw`, `aloft` or `terrainSupports`. Cargo bots offer `carry`. Sentries and burst shooters offer `omni`. |
 | Hazards | Lightning uses `mark`, `flash`, `seconds`. Thorns use `width`, `height`, `depth`, `yaw`, `color` in #rrggbb and an integer `seed`. Set `seed` to an empty string to restore the original variation. |
 | Boundary and rewards | Use `height` and `thickness` for a coast wall. A gem lists `options.gemColour`. The bonus return point travels with the entrance until you adjust it separately. |
+
+On solid meshes, **Solid vertical sides** (`solidSides`) blocks the
+player at upright faces. **Catch fast landings** (`sweptLanding`)
+checks the flight between frames for contact with steep slopes. With
+**Grindable edges** on, **Grind convex ridges** (`ridgeGrinding`) also
+lets the rider grind along raised creases in the deck.
+
+### Floating crates
+
+Place a **Tidal pool** or give a swimming pool a water cycle. Place a wood,
+TNT or Nitro crate on a dry landing at low water. Select **Float on tide**
+on the crate and choose the pool by its number. Set **Landings** to 2–8.
+The first landing is the crate's position. Double-click the crate in a work
+view and use the cyan handles to change the remaining stops. Each X and Z
+offset is measured from the first landing. Keep the stops on level ground
+within 96 m of the start. Leave room for the crossing at high water.
+
+Skydive can read `tideId` on the pool and link one crate in a single edit.
+The following three-stop route returns to the first landing on the third tide.
+
+```js
+const editor = window.__game.editorApi
+const pool = await editor.inspect(poolIndex)
+await editor.edit({
+  tidePool: pool.tideId, landings: 3,
+  stop2X: 3, stop2Z: 0, stop3X: 2, stop3Z: -2
+}, crateIndex, pool.level)
+```
+
+Moving the crate moves every stop with it. While it floats, `bounds`
+tracks its current position and `fields.y` edits the dry landing. A linked
+crate can change between the three supported kinds on its own. Re-linking
+keeps the stops. Choose **Off** or `{tidePool: "off"}` to remove the route
+before removing its pool.
+
+### Shaping a route
+
+Select a straight rail, trick rail, bendy wall or ordinary pipe. **Edit
+path nodes** keeps the ends at the same world positions. **Edit outline
+nodes** starts a polygon from the four corners of an ordinary platform,
+wall or pit. Double-click an existing path to show its handles. Select
+a node, then **+ insert node** to split the next segment. With the last
+point selected, that button extends an open path. A rail with at least
+three points can become a **Closed grind loop**.
+
+Skydive can edit these paths, coast walls, terrain strips, bowls and
+timber roads. Inspect a single piece and check for `path`. This example
+bends a straight rail by raising the middle one metre and shifting it
+two metres sideways. Use the index from the current course.
+
+```js
+const editor = window.__game.editorApi
+const rail = await editor.inspect(railIndex)
+const [a, b] = rail.path.nodes
+const length = Math.hypot(b.x - a.x, b.z - a.z)
+const bend = {
+  x: (a.x + b.x) / 2 + 2 * (b.z - a.z) / length,
+  y: (a.y + b.y) / 2 + 1,
+  z: (a.z + b.z) / 2 - 2 * (b.x - a.x) / length,
+  radius: 1
+}
+await editor.editPath({nodes: [a, bend, b]}, rail.index, rail.level)
+await new Promise(requestAnimationFrame)
+const result = await editor.inspect(rail.index)
+```
+
+- Each `nodes` list replaces the whole path in one undo step. Use absolute
+  world metres for X, Y and Z, even on a rotated pipe. On a moving piece
+  these are the positions at rest. Keep the fields returned on each node.
+  Omitting Y uses the piece's base height. Radius and bank default to zero.
+  Bank is in degrees. Timber widths default to the piece's width.
+- Pass `{closed: true}` to join the ends or `{curve: "spline"}` to smooth
+  a path where those keys appear. Use `"corner"` for straight segments.
+  Closing needs at least three points. Supply each corner once.
+- Tapered walls keep two ends. Side-on and lifting pipes need straight
+  spines. Turn those options off before bending the pipe.
 
 ### Placement and values
 

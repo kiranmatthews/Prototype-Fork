@@ -4,6 +4,7 @@ import { rebuildLoop, resizeSheet, sheetSize } from './editorElements';
 import { LADDER, RIGGING } from './ladder';
 import { LOOP_TURN, sampleLoop } from './loopRide';
 import { SHELL_BODY, SPINE_RAIL } from './enemies/grindosaurus';
+import { CRATE_SIZE } from './crateDimensions';
 import type { CustomComponent } from './level';
 
 /** Work-view only. Sample the same displacement as gameplay, and show the
@@ -36,7 +37,19 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
       last = next;
     }
   };
-  if (c.bridgeSpan) {
+  if (c.drift) {
+    const route = [base, ...c.drift.stops.map(([x,z]) => local(x,z,base,0))];
+    route.forEach((point,i) => {
+      outline(point, CRATE_SIZE, CRATE_SIZE);
+      const next = route[(i+1)%route.length];
+      line(point, next);
+      const d = next.clone().sub(point);
+      if (d.length() < CRATE_SIZE) return;
+      const arrow = point.clone().lerp(next,.6);
+      for (const sign of [-1,1])
+        line(arrow,arrow.clone().addScaledVector(d.clone().normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, sign*.45),-.37));
+    });
+  } else if (c.bridgeSpan) {
     const [a,b] = c.bridgeSpan.map(p => new THREE.Vector3(...p).add(new THREE.Vector3(0,.08,0)));
     line(a,b);
     for (const p of [a,b]) line(p,p.clone().setY(p.y+.65));
@@ -163,6 +176,18 @@ export function traversalHandles(c: CustomComponent) {
   const yaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
   const local = (x: number,y: number,z: number) =>
     new THREE.Vector3(x,y,z).applyAxisAngle(THREE.Object3D.DEFAULT_UP,yaw);
+  if (c.drift) {
+    for (const [i,[x,z]] of c.drift.stops.entries()) for (const axis of [0,1] as const) {
+      const dir = new THREE.Vector3(1-axis,0,axis);
+      const pos = origin.clone().add(new THREE.Vector3(x,.06,z)).addScaledVector(dir,CRATE_SIZE/2);
+      handles.push({ pos, dir, motion:true,
+        apply(orig: CustomComponent, target: CustomComponent, delta: number) {
+          const stop = orig.drift!.stops[i];
+          const limit = Math.sqrt(Math.max(0, 96*96 - stop[1-axis] ** 2));
+          target.drift!.stops[i][axis] = THREE.MathUtils.clamp(stop[axis]+delta, -limit, limit);
+        } });
+    }
+  }
   if (c.loopRadius !== undefined) {
     const wall = c.loopKind === 'wall', w = c.w!, offset = c.loopOffset!;
     const up = wall ? local(1,0,0) : local(0,1,0);

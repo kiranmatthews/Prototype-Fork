@@ -507,13 +507,13 @@ try {
     const before = JSON.stringify(editor.data);
     editor.editCourse({startOnBoard:false,startWarpPad:false,ledgeGrabs:true,wallPlants:true,ledgeAssist:0});
     assert.equal(editor.commits,0);
-    for (const bad of [{spawnY:10,ledgeGrabs:1},{startOnBoard:true,spawnZ:"bad"},{wallPlants:false,ledgeAssist:2},{foe:"carrier"}]) {
+    for (const bad of [{spawnY:10,ledgeGrabs:1},{startOnBoard:true,spawnZ:"bad"},{wallPlants:false,ledgeAssist:2},{fallRecoveryDrop:7},{fallRecoveryDrop:121},{foe:"carrier"}]) {
       assert.throws(()=>editor.editCourse(bad));
       assert.equal(JSON.stringify(editor.data),before);
       assert.equal(editor.commits,0);
     }
     const x = editor.data.spawn[0];
-    editor.editCourse({spawnX:"+=2",killY:-25,startOnBoard:true,startWarpPad:true,wallPlants:false,ledgeAssist:.4,perfectGrindBoost:true});
+    editor.editCourse({spawnX:"+=2",killY:-25,fallRecoveryDrop:18,startOnBoard:true,startWarpPad:true,wallPlants:false,ledgeAssist:.4,perfectGrindBoost:true});
     assert.equal(editor.commits,1);
     assert.deepEqual(editor.sel,[0]);
     assert.equal(editor.data.spawn[0],x+2);
@@ -522,8 +522,58 @@ try {
     assert.equal(editor.data.startWarpPad,true);
     assert.equal(editor.data.wallPlants,false);
     assert.equal(editor.data.ledgeAssist,.4);
+    assert.equal(editor.data.fallRecoveryDrop,18);
+    editor.editCourse({fallRecoveryDrop:0});
+    assert.equal(editor.data.fallRecoveryDrop,undefined);
     assert.equal(editor.data.perfectGrindBoost,true);
     assert.ok(normalizeCustomLevelData(editor.data));
+  });
+  check("path transaction rejects locks, active gestures and invalid shapes without mutating the source", () => {
+    const editor = editorFor(fixture([{t:"rail",p:[12,3,4],len:8,yaw:90}]));
+    const before = structuredClone(editor.data.components[0]);
+    const nodes = [{x:8,y:3,z:4},{x:12,y:6,z:9,radius:2},{x:16,y:3,z:4}];
+    editor.data.components[0].lk = true;
+    assert.throws(() => editor.editPath({nodes}), /unlocked/);
+    delete editor.data.components[0].lk;
+    editor.editPointerId = 4;
+    assert.throws(() => editor.editPath({nodes}), /gesture/);
+    editor.editPointerId = null;
+    assert.throws(() => editor.editPath({nodes:[...nodes,{}]}));
+    assert.equal(editor.commits,0);
+    assert.deepEqual(editor.data.components[0],before);
+    editor.editPath({nodes});
+    nodes[1].x = 1000;
+    assert.equal(editor.commits,1);
+    assert.deepEqual(editor.data.components[0].pts[1],[0,5,2,3]);
+    assert.ok(normalizeCustomLevelData(editor.data));
+  });
+  check("float a crate, reshape the landings, re-link and remove the tide", () => {
+    const pool = elementPresets.tidalPool.make([0,0,0]);
+    const other = elementPresets.tidalPool.make([30,0,0]);
+    other.tide.id = 17;
+    const editor = editorFor(fixture([{t:"crate",kind:"wood",p:[0,0,0]},pool,other]));
+    editor.renderProps = Editor.prototype.renderProps;
+    editor.renderProps();
+    const box = () => editor.data.components[0];
+    for (const bad of [{tidePool:19},{landings:3},{tidePool:17,landings:9},{tidePool:17,stop3Z:2}]) {
+      assert.throws(() => editor.editSelection(bad));
+      assert.equal(editor.commits,0);
+      assert.equal(box().drift,undefined);
+    }
+    editor.editSelection({stop3Z:1,stop2X:3,landings:3,tidePool:17});
+    assert.equal(editor.commits,1);
+    assert.deepEqual(box().drift,{pool:17,stops:[[3,0],[2,1]]});
+    const handles = editor.handleDefsFor(box()).filter(h => h.motion), moved = clone(box());
+    assert.equal(handles.length,4);
+    handles[3].apply(box(),moved,2);
+    assert.deepEqual(moved.drift.stops,[[3,0],[2,3]]);
+    editor.editSelection({tidePool:String(pool.tide.id)});
+    assert.deepEqual(box().drift,{pool:pool.tide.id,stops:[[3,0],[2,1]]});
+    assert.ok(normalizeCustomLevelData(editor.data));
+    editor.editSelection({landings:2});
+    assert.deepEqual(box().drift.stops,[[3,0]]);
+    editor.editSelection({tidePool:"off"});
+    assert.equal(box().drift,undefined);
   });
   const traversalEditor = type => {
     const piece = elementPresets[type].make([0,4,0]);
@@ -533,6 +583,8 @@ try {
     return editor;
   };
   for (const [type, values, expected] of [
+    ["deathFloor",{ridgeGrinding:true,sweptLanding:true,solidSides:true,edgeGrinding:true},
+      {ridgeGrinding:true,sweptLanding:true,solidSides:true,edgeGrinding:undefined}],
     ["ladder",{length:8,yaw:45},{len:8,yaw:45}],
     ["ropeladder",{length:6,amplitude:.25,speed:2,phase:.2},{len:6,amp:.25,speed:2,phase:.2}],
     ["rigging",{width:8,swing:0},{w:8,amp:0}],

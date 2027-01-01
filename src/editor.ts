@@ -1,4 +1,5 @@
 import { moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
+import { defaultPathPoints, drawPath, inspectPath, nodeLocalOffset, nodeWorldPosition, planPath, type EditorPath } from "./editorPaths";
 import {
   canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset,
   platformControls, platformPresets, sequenceLabels, sequenceOptions, sequencePlatforms,
@@ -6,7 +7,7 @@ import {
 } from "./editorPlatforms";
 import { editorField, editorNumber, liveCrateKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
-import { elementControls, type ElementFlag, type ElementChoice } from "./editorElementControls";
+import { elementControls, tideCrateKind, type ElementFlag, type ElementChoice } from "./editorElementControls";
 import { elementPresets, elementType, pieceSearch, isElementPreset, makeEnemy, rebuildLoop, loopYaw, resizeSheet, sheetSize, deckPins, selfPinned, type ElementPreset } from "./editorElements";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
@@ -2775,7 +2776,7 @@ export class Editor {
         liveFields: [...this.playtest.fields(this.selected)],
         saved: !this.pendingEdits && !this.sessionOnly && userLevelStorageHealthy(),
       }),
-      fields, aliases,
+      fields, aliases, path: single && inspectPath(single), tideId: single?.tide?.id,
       options: {
         ...choices,
         ...(controls?.axis && { axis: controls.axis.choices }),
@@ -2786,23 +2787,25 @@ export class Editor {
     };
   }
 
-  /** An explicit set of crate IDs is one transaction. Reject the entire
-   * request on a stale, wired or locked member before changing selection. */
+  /** A floating crate can change kind individually through a rebuild.
+   * Never unlink one implicitly as part of a batch. */
   editCrates(indices: number[], kind: unknown): void {
     const session = this.requireLiveTools();
     if (!liveCrateKind(kind)) throw new Error("Invalid crate kind");
+    const linked = indices.length === 1 && !!this.data.components[indices[0]]?.drift;
+    if (linked && !tideCrateKind(kind)) throw new Error("A floating crate needs wood, TNT or Nitro");
     const rebuild = this.forkOnFirstCommit || this.data.downhill;
     if (!indices.length || new Set(indices).size !== indices.length ||
         indices.some(i => {
           const c = this.data.components[i];
-          return !Number.isInteger(i) || c?.t !== "crate" || c.lk || c.outline || c.strapped || c.drift ||
-            !liveCrateKind(c.kind ?? "wood") || (!rebuild && !session.canChangeCrate(i));
+          return !Number.isInteger(i) || c?.t !== "crate" || c.lk || c.outline || c.strapped || (c.drift && !linked) ||
+            !liveCrateKind(c.kind ?? "wood") || (!rebuild && !session.canChangeCrate(i, linked));
         }))
       throw new Error("Choose distinct, unlocked, independent crates");
     this.cancelPlacement();
     const changed = indices.filter(i => (this.data.components[i].kind ?? "wood") !== kind);
     for (const i of changed) this.data.components[i].kind = kind;
-    if (changed.length && !(rebuild ? this.commit() : this.commitInPlay("", changed)))
+    if (changed.length && !(rebuild || linked ? this.commit() : this.commitInPlay("", changed)))
       throw new Error("Crate change rejected");
     this.setSelection(indices);
     this.showPlaytestStatus();
@@ -2845,13 +2848,18 @@ export class Editor {
         if (value === current[option[0]]) continue;
         setTraversalSwitch(draft, option[0], value, this.targetId);
       } else {
-        if (key !== "spawnX" && key !== "spawnY" && key !== "spawnZ" && key !== "killY" && key !== "ledgeAssist")
+        if (key !== "spawnX" && key !== "spawnY" && key !== "spawnZ" && key !== "killY" &&
+            key !== "ledgeAssist" && key !== "fallRecoveryDrop")
           throw new Error("Unknown course setting " + key);
         const next = typeof value === "boolean" ? NaN : editorNumber(value, current[key]);
-        if (!Number.isFinite(next) || Math.abs(next) > 100000 || (key === "ledgeAssist" && (next < 0 || next > 1)))
+        if (!Number.isFinite(next) || Math.abs(next) > 100000 || (key === "ledgeAssist" && (next < 0 || next > 1)) ||
+            (key === "fallRecoveryDrop" && next !== 0 && (next < 8 || next > 120)))
           throw new Error("Invalid value for " + key);
         if (current[key] === next) continue;
-        if (key === "killY" || key === "ledgeAssist") draft[key] = next;
+        if (key === "fallRecoveryDrop") {
+          if (next === 0) delete draft.fallRecoveryDrop;
+          else draft.fallRecoveryDrop = next;
+        } else if (key === "killY" || key === "ledgeAssist") draft[key] = next;
         else draft.spawn[key === "spawnX" ? 0 : key === "spawnY" ? 1 : 2] = next;
       }
       changed = true;
@@ -2859,6 +2867,25 @@ export class Editor {
     if (!changed) return;
     this.data = draft;
     if (!this.commit()) throw new Error(this.statusEl?.textContent || "Course change rejected");
+  }
+
+  editPath(value: Partial<EditorPath>): void {
+    if (this.sel.length !== 1 || this.isLockedIdx(this.selected)) throw new Error("Select one unlocked piece");
+    if (this.cancelScrub || this.editPointerId != null) throw new Error("Finish the current gesture first");
+    const original = this.data.components[this.selected];
+    const draft = planPath(original, value);
+    if (draft !== original && !this.commitPath(draft))
+      throw new Error(this.statusEl?.textContent || "Path change rejected");
+  }
+
+  private commitPath(draft: CustomComponent, showNodes = false): boolean {
+    this.cancelPlacement();
+    this.selVtxs.clear();
+    this.data.components[this.selected] = draft;
+    if (showNodes) this.resizeIdx = this.selected;
+    const applied = this.commit();
+    this.renderProps();
+    return applied;
   }
 
   /** One call, one normal editor transaction. Validate every field before
@@ -5587,10 +5614,7 @@ export class Editor {
 
   private defaultPointsFor(c: CustomComponent): CustomComponent["pts"] {
     if (c.t === "worldmap") return worldMapComponentPoints();
-    if (c.t === "terrain") return [[0, 0], [0, -40]];
-    if (c.t === "woodpath") return [[0, 0], [0, -24]];
-    if (c.t === "coastwall") return [[0, 0], [0, -12]];
-    return undefined;
+    return defaultPathPoints(c);
   }
 
   private meshVertexWorldPosition(c: CustomComponent, index: number): THREE.Vector3 {
@@ -5609,22 +5633,6 @@ export class Editor {
     // Stored normals describe the old triangles; the runtime regenerates
     // them from the edited surface when this optional array is absent.
     delete c.normals;
-  }
-
-  // Most drawn knots use world-aligned offsets. Vert spines are the one
-  // exception: their local X/Z route also rotates with the component yaw.
-  private nodeWorldPosition(c: CustomComponent, point: number[]): THREE.Vector3 {
-    const offset = new THREE.Vector3(point[0], point[3] ?? 0, point[1]);
-    if (c.t === "vertramp" || c.t === "worldmap" || c.t === "terrain")
-      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(c.yaw ?? 0));
-    return offset.add(new THREE.Vector3(...c.p));
-  }
-
-  private nodeLocalOffset(c: CustomComponent, world: THREE.Vector3): THREE.Vector3 {
-    const offset = world.clone().sub(new THREE.Vector3(...c.p));
-    if (c.t === "vertramp" || c.t === "worldmap" || c.t === "terrain")
-      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), -THREE.MathUtils.degToRad(c.yaw ?? 0));
-    return offset;
   }
 
   private deleteSelectedNodes(): boolean {
@@ -5659,7 +5667,7 @@ export class Editor {
     }
     if (c.t === "worldmap")
       return (c.pts ?? worldMapComponentPoints()).map((point, vtx) => ({
-        pos: this.nodeWorldPosition(c, point),
+        pos: nodeWorldPosition(c, point),
         dir: new THREE.Vector3(0, 1, 0),
         vtx,
       }));
@@ -5689,7 +5697,7 @@ export class Editor {
             : c.p[1] + 0.15;
       // rail nodes ride their own height offsets (climbing grind lines)
       defs.push(...c.pts.map((pt, i) => {
-        const pos = this.nodeWorldPosition(c, pt);
+        const pos = nodeWorldPosition(c, pt);
         pos.y = isPath
           ? c.t === "coastwall" ? c.p[1] + (c.rise ?? 12)
             : pos.y + (c.t === "wallpath" ? c.wallHeights?.[i] ?? c.rise ?? 5 : 0.1)
@@ -6131,7 +6139,7 @@ export class Editor {
     }
     const hit = this.pick(e as PointerEvent);
     const c = this.data.components[hit];
-    if (hit >= 0 && (RESIZABLE.has(c.t) || c.loopRadius !== undefined || sheetSize(c))) {
+    if (hit >= 0 && (RESIZABLE.has(c.t) || c.drift || c.loopRadius !== undefined || sheetSize(c))) {
       this.select(hit);
       this.setResize(hit);
       if (!this.resizeHintShown) {
@@ -6739,13 +6747,13 @@ export class Editor {
           const op = orig.pts[vi];
           if (!op) continue;
           const nt = [...op] as typeof op;
-          const world = this.nodeWorldPosition(orig, op).add(delta);
+          const world = nodeWorldPosition(orig, op).add(delta);
           if (this.snap) {
             if (this.viewMode !== "x") world.x = snapHalf(world.x);
             if (this.viewMode !== "z") world.z = snapHalf(world.z);
             if (this.viewMode === "x" || this.viewMode === "z") world.y = snapHalf(world.y);
           }
-          const local = this.nodeLocalOffset(c, world);
+          const local = nodeLocalOffset(c, world);
           nt[0] = local.x;
           nt[1] = local.z;
           if ((this.viewMode === "x" || this.viewMode === "z") &&
@@ -8622,6 +8630,7 @@ export class Editor {
     }
     for (const k of CRATE_KINDS) {
       if (multi && !liveCrateKind(k)) continue;
+      if (c.drift && !tideCrateKind(k)) continue;
       const o = document.createElement("option");
       o.value = k;
       o.textContent =
@@ -8638,7 +8647,7 @@ export class Editor {
       sel.appendChild(o);
     }
     sel.addEventListener("change", () => {
-      if (multi || (this.playtest?.crateBottom(indices[0]) !== undefined && liveCrateKind(sel.value))) {
+      if (multi || (this.playtest && (c.drift || this.playtest.crateBottom(indices[0]) !== undefined) && liveCrateKind(sel.value))) {
         try {
           this.editCrates(indices, sel.value);
           this.saveInspection();
@@ -9309,14 +9318,14 @@ export class Editor {
           c.pts![vi] = nt;
         };
         const setWorldAxis = (vi: number, axis: "x" | "z", value: number): void => {
-          const world = this.nodeWorldPosition(c, points()[vi]);
+          const world = nodeWorldPosition(c, points()[vi]);
           world[axis] = value;
-          const local = this.nodeLocalOffset(c, world);
+          const local = nodeLocalOffset(c, world);
           mutate(vi, (nt) => { nt[0] = local.x; nt[1] = local.z; });
         };
         num(
           `${tag} · x`,
-          () => this.nodeWorldPosition(c, points()[picked[0]]).x,
+          () => nodeWorldPosition(c, points()[picked[0]]).x,
           (v) => {
             for (const vi of picked) setWorldAxis(vi, "x", v);
           },
@@ -9340,7 +9349,7 @@ export class Editor {
         }
         num(
           `${tag} · z`,
-          () => this.nodeWorldPosition(c, points()[picked[0]]).z,
+          () => nodeWorldPosition(c, points()[picked[0]]).z,
           (v) => {
             for (const vi of picked) setWorldAxis(vi, "z", v);
           },
@@ -9426,6 +9435,19 @@ export class Editor {
     };
     if(c.t==="decor"||c.t==="wall"||(c.t==="mesh"&&!painted))boolRow("hide in side view",()=>c.cameraCutaway===true,value=>{if(value)c.cameraCutaway=true;else delete c.cameraCutaway;});
     switchRow("edgeGrinding", "grindable edges");
+    if (!c.pts && !defaultPathPoints(c) && drawPath(c)) {
+      const outline = ["platform", "wall", "pit"].includes(c.t);
+      const edit = document.createElement("button");
+      edit.className = "ed-btn";
+      edit.textContent = outline ? "edit outline nodes" : "edit path nodes";
+      edit.title = outline ? "Turn the four corners into editable points" :
+        "Keep both ends in place and add knots to bend the route";
+      edit.addEventListener("click", () => {
+        const draft = drawPath(c);
+        if (draft && !this.isLockedIdx(this.selected)) this.commitPath(draft, true);
+      });
+      this.propsEl.appendChild(edit);
+    }
     if (c.t === "wall" || c.t === "wallpath") {
       settings("Collision");
       togglePlatform("walkableTop", "walkable top");
@@ -9518,11 +9540,9 @@ export class Editor {
         else makeScenery();
         this.renderProps();
       });
-      if (c.solid !== false && meshScenerySolid(c)) {
-        boolRow("solid vertical sides", () => !!c.solidSides, value => {
-          if (value) c.solidSides = true; else delete c.solidSides;
-        });
-      }
+      switchRow("solidSides", "solid vertical sides");
+      switchRow("sweptLanding", "catch fast landings");
+      switchRow("ridgeGrinding", "grind convex ridges");
       if (!painted && !c.tide && !c.breakable) boolRow("starts as !-switch outline", () => c.outline === true, value => {
         c.outline = value;
         if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
@@ -10036,6 +10056,8 @@ export class Editor {
         note.textContent = `rail path · ${c.pts.length} nodes — double-click to drag them`;
         this.propsEl.appendChild(note);
         nodeRows();
+        if (c.t === "rail" && c.pts.length >= 3)
+          boolRow("closed grind loop", () => !!c.closed, on => { c.closed = on; });
       } else {
         num(
           "length",
@@ -10293,11 +10315,18 @@ export class Editor {
     } else if (c.t === "crate") {
       this.crateKindControl();
       const drift = c.drift;
+      if (elements.choices.tidePool) {
+        const names: Record<string,string> = { off: "Off" };
+        for (const pool of this.data.components) if (pool.tide) {
+          const at = pool.nm || Math.round(pool.p[0]) + ", " + Math.round(pool.p[2]);
+          names[pool.tide.id] = "Tide " + pool.tide.id + " · " + at;
+        }
+        choiceRow("tidePool", "float on tide", names);
+      }
       if (drift) {
-        boolRow("float on tide " + drift.pool, () => !!c.drift, enabled => {
-          if (!enabled) delete c.drift;
-          this.renderProps();
-        });
+        const landings = elements.choices.landings;
+        if (landings) choiceRow("landings", "landings", Object.fromEntries(landings.choices.map(n => [n, n])));
+        help("XYZ is the first dry landing. All stops are offsets from there, up to 96 m away. Double-click the crate in a work view to drag them.");
         drift.stops.forEach((stop, i) => {
           num(`stop ${i + 2} Δx`, () => stop[0], v => stop[0] = v, .1);
           num(`stop ${i + 2} Δz`, () => stop[1], v => stop[1] = v, .1);

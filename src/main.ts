@@ -169,6 +169,7 @@ import type { Editor } from "./editor";
 import { elementAliases, elementPresets } from "./editorElements";
 import { deckVariants, platformFlags, platformPresets, sequenceLabels, type DeckVariant, type PlatformSequence } from "./editorPlatforms";
 import type { EditorTarget, EditorValues, EditorView, Placement, PointerSample } from "./editorPlaytest";
+import type { EditorPath } from "./editorPaths";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { puffs, PUFF_PRESETS } from "./puffs";
 import { swirls } from "./swirls";
@@ -3661,7 +3662,9 @@ const editorApi = {
         ". phasepad vanishes, slotstep withdraws. Use at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
       fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose selectors from state.options, including axis, loopKind, surface, dir and vkind. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
       elementAliases: { ...elementAliases },
-      courseSettings: "Use editCourse(values, level) with keys from state.courseSettings. Spawn and startOnBoard apply on a fresh start. Ledge assist is 0 to 1. Other switches take booleans.",
+      tides: "Inspect a tidal pool for tideId. On a wood, Nitro or TNT crate, edit tidePool and landings (2 to 8). stop2X, stop2Z etc. are offsets from its dry home. Use tidePool: 'off' to detach.",
+      path: "When inspect() returns path, use editPath(path, index, level). Replace nodes as a list in world metres. Keep x and z, plus y, radius, bank (degrees) and width where shown. Use closed or curve (corner/spline) only where shown.",
+      courseSettings: "Use editCourse(values, level) with keys from state.courseSettings. Spawn and startOnBoard apply on a fresh start. Ledge assist is 0 to 1. fallRecoveryDrop takes 8 to 120 metres or 0 to disable. Other switches take booleans.",
       elements: Object.fromEntries(Object.entries(elementPresets).map(([type, preset]) =>
         [type, { label: preset.label, group: preset.group, floorOffset: preset.offset, hint: preset.hint }])),
       platforms: {
@@ -3671,7 +3674,9 @@ const editorApi = {
       },
       methods: [
         "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)",
+        "editPath({nodes: [{x: 0, y: 1, z: 0}, {x: 3, y: 2, z: -10}]}, railIndex, level)",
         "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
+        "edit({tidePool: pool.tideId, landings: 3, stop2X: 3, stop3Z: 2}, crate, level)",
         "edit({axis: 'y', orbit: true, radiusX: 5, radiusZ: 3}, index, level)",
         "edit({pickupLift: true, pickupFloorY: 0}, index, level)", "edit({walkableTop: true}, index, level)",
         "edit({surface: 'sticky', pace: 1.4}, index, level)", "edit({loopKind: 'side', loopRadius: 5, loopWidth: 2, loopExitOffset: 3.2}, index, level)",
@@ -3705,6 +3710,13 @@ const editorApi = {
     return { level: instance.targetId, pieces: instance.nearby(limit, search) };
   },
   edit: editInspection,
+  async editPath(value: Partial<EditorPath>, target: EditorTarget = "selected", expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    if (Array.isArray(target)) throw new Error("Edit one path at a time");
+    instance.selectTarget(target);
+    instance.editPath(value);
+    return instance.inspectSelection();
+  },
   async editCourse(values: EditorValues, expectedLevel?: string) {
     const instance = await editingCourse(expectedLevel);
     instance.editCourse(values);

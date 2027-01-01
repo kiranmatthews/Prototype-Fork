@@ -35,7 +35,10 @@ export type PointerSample = { x: number; y: number; overCanvas: boolean; canvas?
 type Point = CustomComponent['p'];
 
 export function pieceLabel(c: CustomComponent): string {
-  if (c.t === 'crate') return liveCrates[(c.kind ?? 'wood') as keyof typeof liveCrates] ?? c.kind + ' crate';
+  if (c.t === 'crate') {
+    const name = liveCrates[(c.kind ?? 'wood') as keyof typeof liveCrates] ?? c.kind + ' crate';
+    return c.drift ? name + ' · floating on tide ' + c.drift.pool : name;
+  }
   const element = elementType(c);
   if (element) {
     const name = elementPresets[element].label;
@@ -91,6 +94,9 @@ export function editorField(label: string): string {
 // short names used by the other decks and the inspector's switch labels.
 export function platformAliases(c: CustomComponent): Record<string, string> {
   switch (c.t) {
+    case 'crate': return Object.fromEntries(Array.from({length: 7}, (_, i) =>
+      ['x','z'].map(axis => ['stop' + (i+2) + axis.toUpperCase(), editorField('stop ' + (i+2) + ' Δ' + axis)]),
+    ).flat());
     case 'colouredgem': return { gemColor: 'gemColour' };
     case 'returnportal': return { yaw: 'entranceYaw' };
     case 'grindosaurus': return { range: 'patrol ±', speed: 'patrolSpeed', yaw: 'patrolYaw', coverage: 'requiredCoverage' };
@@ -198,7 +204,8 @@ export function planPlatformEdit(c: CustomComponent, values: EditorValues, data?
   }
   for (const key of elementChoices) {
     if (!inputs.has(key)) continue;
-    const choice = elementControls(draft, data).choices[key], value = inputs.get(key);
+    const choice = elementControls(draft, data).choices[key], input = inputs.get(key);
+    const value = (key === 'landings' || key === 'tidePool') && typeof input === 'number' ? String(input) : input;
     if (!choice || typeof value !== 'string' || !choice.choices.includes(value)) throw new Error('Invalid option for ' + key);
     if (choice.value !== value) { choice.set(value); changed = true; }
     inputs.delete(key);
@@ -357,6 +364,10 @@ export class PlaytestTargets {
       if (c && !c.lk && (c.t === 'wall' || c.t === 'wallpath' || c.t === 'trampoline' || c.t === 'speedpad'))
         this.composite.set(mesh.userData.editorIdx, { mesh, fields: [], bounds: new THREE.Box3() });
       const crate = crates.get(mesh);
+      // Show a floating crate at its current location. Its numeric fields
+      // still edit the dry home and its stops through a full transaction.
+      if (c?.drift && crate && !c.lk)
+        this.composite.set(mesh.userData.editorIdx, { mesh, crate, fields: [], bounds: new THREE.Box3() });
       const fields = c && supported(c, mesh, crate);
       if (!fields) continue;
       const index = mesh.userData.editorIdx;
@@ -371,9 +382,9 @@ export class PlaytestTargets {
 
   fields(index: number) { return this.targets.get(index)?.fields ?? []; }
 
-  canChangeCrate(index: number): boolean {
-    const c = this.targets.get(index)?.crate;
-    return !!c?.alive && !c.chute && !c.afloat && !c.held;
+  canChangeCrate(index: number, linked = false): boolean {
+    const c = this.target(index)?.crate;
+    return !!c?.alive && !c.chute && (linked ? !!c.drift : !c.afloat && !c.drift) && !c.held;
   }
 
   /** A crate's authored Y is a seating hint. A live nudge must start at
@@ -530,7 +541,7 @@ export class PlaytestTargets {
       support, here, ahead: this.findAhead(here),
       rider: { state: this.player.state, position: this.player.pos.toArray(), grounded: this.player.grounded,
         heading: this.player.skateCameraHeading.toArray() },
-      alive: this.targets.get(index)?.crate?.alive,
+      alive: this.target(index)?.crate?.alive,
       bounds: box && { min: box.min.toArray(), max: box.max.toArray() },
     };
   }

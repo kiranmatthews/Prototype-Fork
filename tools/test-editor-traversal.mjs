@@ -10,7 +10,9 @@ const entry = data => ({id:'__traversal',name:data.name,data});
 await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   const { PlaytestTargets } = await server.ssrLoadModule('/src/editorPlaytest.ts');
   const { elementPresets, elementType, elementAliases } = await server.ssrLoadModule('/src/editorElements.ts');
-  const { parseCustomLevelJson } = await server.ssrLoadModule('/src/level.ts');
+  const { parseCustomLevelJson, CUSTOM_COMPONENT_TYPES } = await server.ssrLoadModule('/src/level.ts');
+  const { platformPresets } = await server.ssrLoadModule('/src/editorPlatforms.ts');
+  const { drawPath, inspectPath, planPath } = await server.ssrLoadModule('/src/editorPaths.ts');
   const { sampleLoop } = await server.ssrLoadModule('/src/loopRide.ts');
   const targets = new PlaytestTargets(level, player);
   const place = (type,x,y,z) => targets.placement({type,x,y,z}).piece;
@@ -29,6 +31,66 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
     player.commitRenderStep(world);
   };
   const shifted = {t:'platform',p:[-55,0,0],s:[4,1,4]};
+  // Compare actual placement with the native file contract. A new gameplay
+  // piece needs a route into the palette, even if its type differs from its
+  // preset name. Art, the campaign map and historical saves have other paths.
+  const placed = new Set(['crate', ...Object.keys(elementPresets), ...Object.keys(platformPresets)]
+    .map(type => place(type,10,2,3).t));
+  const separate = new Set(['decor','worldmap','pipe','outline','rock']);
+  assert.deepEqual([...CUSTOM_COMPONENT_TYPES].filter(t => !placed.has(t) && !separate.has(t)), [],
+    'native gameplay components missing from the live editor');
+  console.log('PASS placement coverage of ' + placed.size + ' native types');
+  {
+    for (const type of ['rail','trickrail','turningRail','movingRail','quarterpipe','halfpipe','wallpath',
+        'coastwall','bowl','slopedWall','woodpath','terrain','pit','platform','wall']) {
+      const c = place(type,20,4,30), before = structuredClone(c);
+      if (!c.pts) c.yaw = before.yaw = 37;
+      const path = inspectPath(c);
+      assert.ok(path?.nodes.length >= 2, type);
+      assert.equal(planPath(c, path), c, type + ' readback is a no-op');
+      if (!c.pts) assert.deepEqual(inspectPath(drawPath(c)),path,type + ' preserves its geometry');
+      assert.deepEqual(c,before,'inspecting and drawing preserve the original');
+    }
+    for (const type of ['sidePipe','liftPipe','suspensionBridge','crawlRoof','loop','ladder'])
+      assert.equal(inspectPath(place(type,0,0,0)),undefined,type);
+    const rail = { ...place('rail',30,4,1), yaw:90 };
+    const straight = inspectPath(rail);
+    const [a,b] = straight.nodes;
+    assert.ok(Math.abs(a.x-24)<1e-6 && Math.abs(b.x-36)<1e-6);
+    const bent = planPath(rail,{nodes:[a,{x:30,y:8,z:8,radius:1},b]});
+    assert.equal(bent.yaw,undefined);
+    assert.deepEqual(bent.pts[1],[0,7,1,4]);
+    assert.equal(rail.pts,undefined);
+    const path = inspectPath(bent);
+    path.nodes[1].y = 10;
+    assert.equal(inspectPath(bent).nodes[1].y,8,'no shared references');
+    for (const bad of [{}, {nodes:[]}, {closed:true}, {curve:'spline'}, {nodes:[a,a]},
+        {nodes:[a,{...b,radius:-2}]}, {nodes:[a,{...b,bank:2}]}, {nodes:[a,{...b,y:NaN}]},
+        {nodes:[a,{...b,x:'2'}]}, {nodes:[a,{...b,z:1e9}]}, {nodes:[a,,b]}])
+      assert.throws(()=>planPath(rail,bad));
+    const wood = planPath(place('woodpath',80,2,0),{curve:'spline',nodes:[
+      {x:80,y:2,z:0,width:3},{x:77,y:4,z:-10,bank:5,width:6},{x:80,y:2,z:-22,width:8},
+    ]});
+    assert.deepEqual(wood.pts[1],[-3,-10,0,2,5]);
+    assert.deepEqual(wood.widths,[3,6,8]);
+    const wall = planPath(place('wall',50,0,0),{nodes:[
+      {x:44,z:-6},{x:56,z:-6},{x:44,z:6},
+    ]});
+    const pipe = planPath({...place('quarterpipe',100,1,0),yaw:90},{nodes:[
+      {x:90,y:1,z:0},{x:100,y:3,z:7,bank:9,radius:5},{x:110,y:4,z:0},
+    ]});
+    const mid = inspectPath(pipe).nodes[1];
+    assert.ok(Math.abs(mid.x-100)<1e-6 && Math.abs(mid.z-7)<1e-6 && mid.y===3 && mid.bank===9);
+    const routes = load(fixture(bent,wood,wall,pipe));
+    try {
+      const line = routes.rails.find(r=>r.points.some(p=>Math.abs(p.x-24)<1e-5));
+      assert.ok(line.points.length>3 && line.points.some(p=>p.y>7),'real grind line follows the bend');
+      const down = x=>new THREE.Raycaster(new THREE.Vector3(x,10,0),new THREE.Vector3(0,-1,0))
+        .intersectObjects(routes.groundMeshes,false)[0]?.point.y;
+      assert.ok(Math.abs(down(46)-4)<1e-5 && down(54)===undefined,'wall follows the drawn triangle');
+    } finally { routes.dispose(); }
+    console.log('PASS rotated lines, path widths, node editing, real grind bends and polygon cap');
+  }
   for (const [alias,type] of Object.entries(elementAliases))
     assert.deepEqual(place(alias,1,2,3),place(type,1,2,3),alias);
   const draft = structuredClone(base), ids = {};
@@ -374,14 +436,34 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   } finally { pool.dispose(); }
 
   const water = place('tidalPool',0,0,0);
-  const tide = load(fixture(water)), tideNext = load(fixture(shifted,water));
+  const raft = {...place('crate',0,0,0),drift:{pool:water.tide.id,stops:[[3,0]]}};
+  const tide = load(fixture(water,raft)), tideNext = load(fixture(shifted,water,raft));
   try {
     const surface = tide.swimmingPools[0];
+    const lowWater = surface.bounds.max.y;
+    tide.update(CONST.fixedStep);
+    assert.equal(surface.bounds.max.y, lowWater, 'tide waits for the rider to approach');
+    player.respawn(tide,true);
     for(let i=0;i<Math.round((water.tide.low+water.tide.travel*.5)/CONST.fixedStep);i++) tide.update(CONST.fixedStep);
-    assert.ok(surface.bounds.max.y>0 && surface.bounds.max.y<water.tide.rise,'active waterline should rise');
+    assert.ok(Math.abs(surface.bounds.max.y-lowWater-water.tide.rise/2)<.02,'mid-rise waterline');
+    const floating = tide.crates[0];
+    assert.ok(floating.afloat && floating.box.min.y > 0);
+    const floatingTargets = new PlaytestTargets(tide,player);
+    assert.equal(floatingTargets.canChangeCrate(3,true),true);
+    assert.equal(floatingTargets.canChangeCrate(3),false);
+    assert.ok(floatingTargets.box(3).containsPoint(floating.mesh.position));
     tideNext.inheritPlaytestProgress(tide);
+    tideNext.playerPos.copy(player.pos);
     assert.ok(Math.abs(tideNext.swimmingPools[0].bounds.max.y-surface.bounds.max.y)<1e-6);
-    console.log('PASS tidal waterline height and clock after structural edit');
+    const box = tideNext.crates[0];
+    assert.ok(floating.mesh.position.distanceTo(box.mesh.position)<1e-6);
+    const {low,high,travel} = water.tide;
+    for (const [duration,x] of [[high+1.5*travel+.1,3],[low+high+2*travel,0]]) {
+      for (let i=0;i<Math.round(duration/CONST.fixedStep);i++) tideNext.update(CONST.fixedStep);
+      assert.ok(!box.afloat && Math.abs(box.mesh.position.x-x)<1e-5 && Math.abs(box.box.min.y)<1e-5,
+        'drift ends at the dry stop with the collision box attached');
+    }
+    console.log('PASS floating crate crossings, tidal waterline height and clock after structural edit');
   } finally { tide.dispose(); tideNext.dispose(); }
 
   const span = place('suspensionBridge',0,-.2,0);

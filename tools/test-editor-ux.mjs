@@ -75,6 +75,7 @@ const server = await createServer({ root, appType: "custom", logLevel: "silent",
 let failures = 0;
 try {
   const { Editor, setComponentPosition } = await server.ssrLoadModule("/src/editor.ts");
+  const { nodeWorldPosition } = await server.ssrLoadModule("/src/editorPaths.ts");
   const { Level, migrateCustomLevel, normalizeCustomLevelData, DECOR_KINDS, saveUserLevel, findLevel, worldMapComponentPoints } = await server.ssrLoadModule("/src/level.ts");
   const base = components => ({ v: 1, name: "Editor regression", spawn: [0, 1, 0], killY: -30, components, groups: [] });
   const editorFor = data => {
@@ -187,7 +188,7 @@ try {
     assert.equal(Number(inputFor(editor, "node 2 · y").value), 6);
     const x = inputFor(editor, "node 2 · x");
     x.value = "9"; x.dispatch("change");
-    const world = editor.nodeWorldPosition(editor.data.components[0], editor.data.components[0].pts[1]);
+    const world = nodeWorldPosition(editor.data.components[0], editor.data.components[0].pts[1]);
     assert.ok(world.distanceTo(new THREE.Vector3(9, 6, 18)) < 1e-8, "editing world X changed another world axis");
   });
   check("translation keeps return points, support feet and shore waterlines attached", () => {

@@ -5,13 +5,14 @@ import { ENEMY_ROSTER } from './enemies/catalog';
 import { COLOURED_GEMS, isColouredGemColour } from './colouredGems';
 import { ICE_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import { DECK_TRICKS } from './skateTricks';
+import { meshScenerySolid } from './worldSurfaceBinding';
 
 // Keep the order explicit. A selector can reveal a flag, and a flag can
 // reveal numeric rows. The inspector and the page API share these setters.
-export const elementChoices = ['surface','waterUse','waterMotion','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry'] as const;
+export const elementChoices = ['surface','waterUse','waterMotion','tidePool','landings','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry'] as const;
 export const elementFlags = [
   'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','edgeGrinding',
-  'lethal','outOfBounds','fixedReturn','slopedTop','checkpointTrip',
+  'lethal','outOfBounds','fixedReturn','slopedTop','checkpointTrip','solidSides','sweptLanding','ridgeGrinding',
   'gravityTrack','skateCamera','loopSide','suspended','floating','carvedLog','trip',
   'vert','sideOn','pipeLift','separateWalls','fatalOnFoot','hangLock',
   'scaffold','supports','rails','berms','boards','airOnly','omni','aloft','terrainSupports',
@@ -58,9 +59,44 @@ export function canUseSidePipe(c: CustomComponent): boolean {
   return !c.pts && c.vert !== false && (c.arc ?? 90) === 90 && !c.outerBank && (c.yaw ?? 0) % turn === 0;
 }
 
+export function tideCrateKind(kind: CustomComponent['kind']): boolean {
+  return !kind || kind === 'wood' || kind === 'nitro' || kind === 'tnt';
+}
+
+// Stops are offsets from the dry home. Keep new stops close to that home,
+// first downstream, then around it. Re-linking never resets authored stops.
+function setLandings(drift: NonNullable<CustomComponent['drift']>, count: number, pools: CustomComponent[]) {
+  const spec = pools.find(c => c.tide?.id === drift.pool)!.tide!;
+  const [x, z] = spec.current;
+  const length = Math.hypot(x, z);
+  const dx = length ? 2 * x / length : 2, dz = length ? 2 * z / length : 0;
+  const offsets = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1]];
+  drift.stops.splice(count - 1);
+  while (drift.stops.length < count - 1) {
+    const [along, across] = offsets[drift.stops.length];
+    drift.stops.push([along * dx - across * dz, along * dz + across * dx]);
+  }
+}
+
 export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLevelData,'toonPark'|'skatepark'|'components'>>) {
   const flags: Partial<Record<ElementFlag, Toggle>> = {};
   const choices: Partial<Record<ElementChoice, Selector>> = {};
+  if (c.t === 'crate' && tideCrateKind(c.kind) && !c.strapped && !c.outline && !c.invisible && !c.bridgeSpan) {
+    const pools = data?.components?.filter(p => p.tide) ?? [];
+    if (pools.length) {
+      choices.tidePool = selector(c.drift ? String(c.drift.pool) : 'off',
+        ['off', ...pools.map(p => String(p.tide!.id))], value => {
+          if (value === 'off') delete c.drift;
+          else if (c.drift) c.drift.pool = Number(value);
+          else {
+            c.drift = { pool: Number(value), stops: [] };
+            setLandings(c.drift, 2, pools);
+          }
+        });
+      if (c.drift) choices.landings = selector(String(c.drift.stops.length + 1),
+        ['2','3','4','5','6','7','8'], value => setLandings(c.drift!, Number(value), pools));
+    }
+  }
   if (c.t === 'colouredgem') choices.gemColour = selector(c.gemColour ?? 'yellow',
     Object.keys(COLOURED_GEMS).filter(isColouredGemColour), colour => { c.gemColour = colour; });
   if (c.t === 'enemy') {
@@ -190,6 +226,14 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
     flags.edgeGrinding = { value: c.edgeGrinding ?? normal, set(on) {
       if (on === normal) delete c.edgeGrinding; else c.edgeGrinding = on;
     } };
+  }
+  if (c.t === 'mesh' && c.solid !== false && meshScenerySolid(c)) {
+    for (const key of ['solidSides', 'sweptLanding', 'ridgeGrinding'] as const) {
+      if (key === 'ridgeGrinding' && !flags.edgeGrinding?.value) continue;
+      flags[key] = { value: !!c[key], set(on) {
+        if (on) c[key] = true; else delete c[key];
+      } };
+    }
   }
   if (!painted && (c.t === 'mesh' || c.t === 'vertramp') && c.solid !== false) {
     if (!loop) flags.gravityTrack = { value: !!c.gravityTrack, set(on) {
