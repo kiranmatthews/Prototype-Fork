@@ -26024,3 +26024,28 @@ steps. Undo restored the individual timing overrides. After a reload,
 the rider could turn the floor underfoot into a ferry, travel with it
 and undo that conversion without changing cameras. The browser console
 was clear.
+## 2027-01-01 — Headbutts under regular and Nitro switches
+
+About **four minutes from the global request to the first passing
+jump tests**. The shared collision code treated switches as steel
+during both hit detection and activation. A rising head could reach the
+underside well before the movement box. The first test reproduced that
+miss with an ordinary switch outside Sky Bridge.
+
+Both types of `!` now accept a rising head directly beneath the box.
+The player must be inside its footprint, with no intervening platform or
+crate. A low switch still accepts the original movement contact. Sky
+Bridge uses a regular switch at the existing height. The level and
+editor no longer need a per-crate setting.
+
+The [headbutt fixture](../tools/test-crate-headbutt-under.mjs) passed
+17 checks with both switch colours, including a raised hand, a low
+ceiling, side misses and jumps under planks and steel. The side-contact
+and Nitro suites passed. Cold Storage finished 17/17 and Cloudtop
+Lockers 22/22 with no deaths. Sky Bridge's short exit and shortcut
+checks, level validation and TypeScript also passed.
+
+In MAX/native Chromium the Sky Bridge replay still activated the bell
+on frame 1217. In a temporary copy with a green switch at the same
+height, the same jump cleared the remote Nitro on that frame and left
+all seven ordinary outlines locked.

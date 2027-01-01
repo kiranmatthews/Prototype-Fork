@@ -7,7 +7,8 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 // a three-crate stack broke its top crate "from below", and the crate above
 // then broke on the rider's head as it dropped into the gap, with the body's
 // centre 0.54 m outside the stack and only the posed limbs reaching over it.
-const data={v:1,name:'Crate headbutt from under',spawn:[0,.1,12],killY:-20,components:[
+const switches=[{x:20,kind:'bang'},{x:30,kind:'nitrobang'}];
+const data={v:1,name:'Crate headbutt from under',spawn:[0,.1,12],killY:-20,groups:[{id:1}],components:[
  {t:'platform',p:[0,-.5,0],s:[80,1,80]},
  // [0..3] a four-crate stack standing on the floor
  ...[0,1,2,3].map(n=>({t:'crate',p:[-10,n*1.152,0],kind:'wood'})),
@@ -16,23 +17,41 @@ const data={v:1,name:'Crate headbutt from under',spawn:[0,.1,12],killY:-20,compo
  // [5] a crate resting on a thin plank at the same height
  {t:'platform',p:[10,2.725,0],s:[3,.15,3]},
  {t:'crate',p:[10,2.8,0],kind:'wood'},
+ // Only the posed head can reach these switches on a single jump.
+ ...switches.flatMap(({kind,x})=>[
+  {t:'crate',kind,p:[x,4.5,0],grp:1},
+  {t:'platform',p:[x,4.425,10],s:[3,.15,3]},
+  {t:'crate',kind,p:[x,4.5,10],grp:1},
+  {t:'crate',kind:'metal',p:[x,4.5-1.152,-10]},
+  {t:'crate',kind,p:[x,4.5,-10],grp:1},
+  {t:'crate',kind,p:[x,1.6,20],grp:1},
+ ]),
+ {t:'crate',p:[-20,0,0],kind:'wood',outline:true,grp:1},
+ {t:'crate',p:[-30,0,0],kind:'nitro'},
  {t:'gate',p:[0,0,-30]},
 ]};
 await withSkateRuntime(async({player:p,level,CONST})=>{
  p.competitionMode=false;p.endlessDeaths=true;
  // The posed silhouette the reported take measured: limbs about 0.8 m out
  // from the body's centre and 2.6 m tall (the movement collider is 1 m wide).
- p.interactionMeasure.measure=(rig,out)=>{const g=p.group.position;out.min.set(g.x-.8,g.y,g.z-.8);out.max.set(g.x+.8,g.y+2.6,g.z+.8);return true;};
- const crates=level.crates;assert.equal(crates.length,6);
+ p.interactionMeasure.measure=(rig,out,ready,bail,support,head,skull)=>{
+  const g=p.group.position;
+  // At the switches a raised hand extends above the skull.
+  out.min.set(g.x-.8,g.y,g.z-.8);out.max.set(g.x+.8,g.y+(g.x>15?3.5:2.6),g.z+.8);
+  if(skull){skull.min.set(g.x-.3,g.y+2,g.z-.3);skull.max.set(g.x+.3,g.y+2.6,g.z+.3);}
+  return true;
+ };
+ const crates=level.crates;
  const stand=(x,z)=>{
   p.respawn(level,true);p.freeSkate=p.airFromSkate=false;p.speed=0;
   p.pos.set(x,0,z);p.prevPos.copy(p.pos);p.state='ride';p.grounded=true;p.groundHit=p.queryGround(level);
   for(let i=0;i<8;i++){const input=makeInput();p.rawInput=input;p.step(CONST.fixedStep,input,level);level.update(CONST.fixedStep);}
  };
- const jump=(frames=50)=>{
-  for(let f=0;f<frames;f++){
+ const jump=untilHit=>{
+  for(let f=0;f<50;f++){
    const input=makeInput({jumpPressed:f===0,jumpHeld:f<20,jumpReleased:f===20});p.rawInput=input;
    p.step(CONST.fixedStep,input,level);level.update(CONST.fixedStep);
+   if(untilHit?.bangUsed)break;
   }
  };
  const alive=()=>crates.map(c=>c.alive);
@@ -63,5 +82,27 @@ await withSkateRuntime(async({player:p,level,CONST})=>{
  level.reset(true);stand(10,0);assert.ok(crates[5].alive);jump();
  assert.equal(crates[5].alive,true,'a headbutt must not reach a crate through the plank it rests on');
  checks++;
- console.log(`PASS ${checks} headbutt contacts: none from beside a stack or through a plank, still from under a box.`);
+ const outline=crates.find(c=>c.wasOutline),nitro=crates.find(c=>c.nitro);
+ for(const {x,kind} of switches){
+  const at=z=>crates.find(c=>c.mesh.position.x===x&&c.mesh.position.z===z&&(c.bang||c.nitroBang));
+  const target=at(0);
+  stand(x,0);
+  assert.ok(!target.bangUsed&&outline.pending&&nitro.alive);
+  jump(target);
+  assert.ok(target.bangUsed&&p.vVel<0&&!p.spinning,kind+' missed a rising head');
+  assert.ok(p.playerBox.max.y<target.box.min.y,'waited for the movement hull');
+  assert.ok(p.characterHeadBounds.max.y>=target.box.min.y,'a raised hand fired the switch');
+  assert.equal(outline.pending,kind==='nitrobang');
+  assert.equal(nitro.alive,kind==='bang');
+  checks++;
+  stand(x,20);jump(at(20));
+  assert.ok(at(20).bangUsed&&p.vVel<0,kind+' missed a low ceiling hit');
+  checks++;
+  for(const [dx,z,label] of [[.75,0,'beside'],[0,10,'through a plank'],[0,-10,'through steel']]){
+   stand(x+dx,z);jump();
+   assert.ok(!at(z).bangUsed&&outline.pending&&nitro.alive,kind+' triggered '+label);
+   checks++;
+  }
+ }
+ console.log(`PASS ${checks} headbutt checks including both switch colours, side misses and blocked undersides`);
 },{levelEntry:{id:'__crate_headbutt_under',name:data.name,data}});

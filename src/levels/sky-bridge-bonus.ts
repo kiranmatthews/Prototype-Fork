@@ -93,7 +93,7 @@ export function createSkyBridgeBonus(name: string): BonusCourse {
   crate('Lock keeper’s switch',43,crest,'bang',perch);
   // A quick double jump from the perch should ring the bell on head
   // contact. A fully charged air jump and spin off the net must fall short.
-  put({t:'crate',nm:'Cloud bell',p:[33.4,19.85,0],kind:'bang',grp:lockers,posedHeadbutt:true});
+  crate('Cloud bell',33.4,19.85,'bang',lockers);
   for(const [x,y] of [[37,5.9],[37,8],[37,10.1],[37,12.2],[35.7,14.1],[33.4,15.3],[33.4,17],[33.4,18.7]])fruit(x,y);
   fruit(40.6,crest+1.5);
 

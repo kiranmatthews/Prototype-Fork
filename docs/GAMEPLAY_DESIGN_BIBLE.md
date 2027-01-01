@@ -114,6 +114,8 @@ Use Nitro to shape a lane, frame a reward or block a rail with a solvable obstac
 
 Show an outline before the switch if the player should remember it. A remote switch needs a route back. Build a bridge in view when the player needs immediate confirmation. Check group membership, blast activation, and what a death restores.
 
+Both colours of `!` can be hit from below. A rising head activates the switch when the player's centre is under its footprint and the underside is clear. Test the jump from the floor and from any nearby crate that could provide a shortcut.
+
 ### V.4 Reinforced structures
 
 Use the actual crate types in Part II. A multi-hit support or steel and a switch can supply a durable structure. Test the available attacks before making one move the only solution.
