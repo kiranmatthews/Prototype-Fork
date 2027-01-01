@@ -1050,6 +1050,7 @@ export interface CustomComponent {
   // Slip only, 0.02..1: fraction of dry steering/braking/drive. Omitted = ICE_SURFACE.grip.
   iceGrip?: number;
   slipGravity?: number; // slippery surface only, 0..2: gravity-driven vector slide; omitted retains legacy ice
+  ledgeGrab?: boolean; // false keeps this platform solid without offering its rim as a handhold
   edgeGrinding?: boolean; // enable travel-aligned boundary grinds, or opt out for this surface
   ridgeGrinding?: boolean; // mesh: convex creases in the designated top are safe surface grinds
   flatShading?: boolean; // mesh: preserve crisp faces when untextured render vertices are shared
@@ -3176,7 +3177,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "tide", "drift", "exactCrateY", "crawlUnder", "laneTurn",
   "orbit", "pathYaw", "spin", "bounce", "legacyBounce",
   "minefieldTrap", "drive", "settle", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "walkableTop", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
-  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
+  "ledgeGrab", "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
   "lit", "fire", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
@@ -3647,7 +3648,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder", "walkableTop",
     "slip", "closed", "vert", "lit", "cold", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment", "glide",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
-    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "loopSide",
+    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraCutaway", "ledgeGrab", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
   let aggregateSamples = source.ocean
@@ -3905,6 +3906,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         (component.phase??0)+(component.len??24)/24>1.0001||![0,1,2].includes(component.vr??0)||
         component.pts.some(p=>!finiteTuple(p,2,5)))return null;
     }
+    if (component.ledgeGrab !== undefined && component.t !== "platform") return null;
     if(component.hangLock!==undefined&&(component.t!=='vertramp'||component.vert===false))return null;
     if (component.laneTurn !== undefined &&
         (component.t !== 'zone' || component.sideOn || !component.s ||
@@ -8605,6 +8607,7 @@ export class Level {
             slipGravity: m.userData.slipGravity as number | undefined,
             groundSpeedLimit: m.userData.groundSpeedLimit as number | undefined,
             feetOnly: m.userData.feetOnly === true ? true : undefined,
+            ledgeGrab: m.userData.ledgeGrab as boolean | undefined,
             crawlUnder: m.userData.crawlUnder === true ? true : undefined,
             ...edgeInfo(m),
           });
@@ -9502,6 +9505,10 @@ export class Level {
             attached:crumble?()=>crumble.state==='idle'||crumble.state==='shake':undefined,
           });
         }
+      }
+      if (surface.t === 'platform' && surface.ledgeGrab !== undefined) {
+        for (let g = groundBefore; g < this.groundMeshes.length; g++)
+          this.groundMeshes[g].userData.ledgeGrab = surface.ledgeGrab;
       }
       if (surface.feetOnly) for (let g=groundBefore;g<this.groundMeshes.length;g++) this.groundMeshes[g].userData.feetOnly=true;
       if (surface.groundSpeedLimit !== undefined) for (let g=groundBefore;g<this.groundMeshes.length;g++) {

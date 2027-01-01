@@ -26216,3 +26216,18 @@ for a course total of 227. Breaking the floating crate early and trying
 a charged double jump and spin left just the high crate behind at 24/25.
 The MAX/native browser run hit all four switches and finished with
 25/25, no deaths and no console errors.
+
+## 2027-01-01 — The Ancient Gates Bonus · Running up the pipe on foot
+
+The first playable fix took about three minutes from the report. Disabling
+ledge grabs across the Hoard to protect late jumps under two balconies
+also disabled the on-foot run up every pipe. Only those two platforms
+now exclude their rims from automatic grabs. Their collision stays solid.
+
+After braking to dismount, both approaches in each of the five bowls
+played the climb or the fall and recovery. In MAX/native Chromium the
+opening bowl’s west deck took a running climb and a jumping catch into a
+hang and clamber. Its east spine sent the runner sliding and tumbling
+back to standing. The board route earned 52/52 with no deaths or console
+errors. The shortcut earned 22/52. All 54 balcony contact tests and
+4,320 upper and lower route probes passed.

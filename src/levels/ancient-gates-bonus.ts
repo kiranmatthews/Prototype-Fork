@@ -98,9 +98,11 @@ run.cache(run.x + 12, run.y, 'The last offering', 'crown');
 
 export const ANCIENT_GATES_BONUS = run.finish('Return with the Gatekeeper’s Hoard');
 
-// A late pop should carry the board under the shelf. An automatic grab
-// can otherwise pull the rider into its underside from the lower lane.
-ANCIENT_GATES_BONUS.ledgeGrabs = false;
+// Keep late pops under the balconies. The pipes need the normal ledge
+// checks for running up the wall, catching the lip and falling back.
+for (const c of ANCIENT_GATES_BONUS.components) {
+  if (c.t === 'platform' && c.nm === 'Reliquary balcony') c.ledgeGrab = false;
+}
 
 // Recess the lift shafts inside their gold collars. The kit otherwise
 // draws the dark shaft top and the gold cap in the very same plane.
