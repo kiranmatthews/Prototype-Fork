@@ -26420,3 +26420,26 @@ a cold start with its 25-crate Willowmill Cache bonus and medal targets.
 The new Jungle's Edge descents arrived while this work was in progress.
 The current layout keeps both descents, Cold Storage and the blue gem.
 The green gem in Jungle Ruins also counts toward completion.
+
+## 2027-01-01 — Rolling Bones · Boneman bowls
+
+The first giant was playable in about 18 minutes. The new performance,
+including the hand and shoe inserts, was playable after 37 minutes
+(18 minutes after the request to redo the poses). The first full ride
+finished around minute 42.
+
+[Rolling Bones](ROLLING_BONES_GREYBOX.md#pieces-that-belong-together)
+now gives the bowler his own instance of Boneman’s rig, about 110 m tall.
+He sets the rider down, bowls, runs behind the viaduct and finally throws
+his own head. The follow-through keeps his stance foot planted across two
+flashes. At the last door the light comes through his sockets and teeth,
+then his crown and jaw break up with the debris. The level data, collision
+surfaces and recording of the player’s inputs are unchanged.
+
+Checked all 41 shots, the moving grips, the skull handoff, retries and
+player isolation with `node tools/test-rolling-bones-bowler.mjs`. The
+2,956 m route ran without a death, including a stop to watch the finale.
+A separate run recovered from deliberate misses at 300 m and 900 m.
+Level validation, storm, set pieces, Character Lab and all 52 player clips
+passed. The separate waterwheel editing and chase turn tests also failed
+on the unchanged parent revision.

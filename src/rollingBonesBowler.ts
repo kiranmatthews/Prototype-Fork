@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { BoulderChase } from './boulderChase';
 import { bowlerClip, type InsertArm, type Point } from './character/bowlerClips';
+import { BowlerFragments } from './character/bowlerFragments';
 import { BowlerMotion } from './character/bowlerMotion';
 import { BowlerSkull } from './character/bowlerSkull';
 import { paintedStone } from './hazardVisuals';
@@ -16,7 +17,7 @@ const RACK = 'The hand in the roof', SOLE = 'A sole passes over';
 const TABLE = 'His hand over the table', FLIP = 'Two fingers that flip the boards';
 const ROOM = 'His hand under the room';
 const LID = 'The lid in his hand', BOARDS = 'His hand full of planks';
-const SPARE = 'The other stone';
+const SPARE = 'The other stone', HEAP = 'A hill of bones';
 const INSERTS = new Set([HAND, FIST, WALL, SOLE, 'Slap 2']);
 const GRIPS = new Set([RACK, TABLE, FLIP, 'Slap 1', 'Slap 3']);
 const DETAILS = new Set(['His forefinger', 'His thumb', 'His ring', 'The ring on it', 'Drumming finger']);
@@ -37,6 +38,9 @@ export class RollingBonesBowler {
   private readonly embers: THREE.Mesh[] = [];
   private chase?: BoulderChase;
   private beam?: SetPieceBody;
+  private fragments?: BowlerFragments;
+  private replaceHeapHand = false;
+  private strike?: SetPieceBody;
   private lid?: THREE.Mesh;
   private boards?: THREE.Mesh;
   private readonly stone = paintedStone({ color: '#4a4660', band: '#e9dfc8', face: 'holes' });
@@ -61,7 +65,14 @@ export class RollingBonesBowler {
   /** Return the remaining scenery, if any. The source meshes stay intact
    * for editing, saving and export. No solid component is ever reskinned. */
   bind(c: CustomComponent): CustomComponent | null {
-    if (c.solid !== false || !c.seen || !Object.prototype.hasOwnProperty.call(BOWLER_SHOTS, c.seen)) return c;
+    if (c.solid !== false) return c;
+    // Keep the pile and exposed ribs. The last twelve shafts and wrist
+    // belong to the open hand, which settles on top after the collapse.
+    if (c.nm === HEAP && c.cue && c.indices?.length === 2400) {
+      this.replaceHeapHand = true;
+      return { ...c, indices: c.indices.slice(0, 1884) };
+    }
+    if (!c.seen || !Object.prototype.hasOwnProperty.call(BOWLER_SHOTS, c.seen)) return c;
     const key = BOWLER_SHOTS[c.seen];
     const marker = key.name ?? 'The bowler: ' + c.seen;
     if (c.nm === marker) {
@@ -110,6 +121,15 @@ export class RollingBonesBowler {
         held.userData.visualOnly = held.userData.noShadow = true;
         this.spare.add(held);
       }
+      if (name === 'His head, in pieces' && body.cue.burst && this.rollingSkull.mesh.parent) {
+        this.fragments = new BowlerFragments(body, this.rollingSkull);
+        this.root.add(this.fragments.skin);
+      }
+      if (name === HEAP && this.replaceHeapHand) this.grips.push(body);
+      if (name === 'White from within') {
+        this.strike = body;
+        mesh.layers.disableAll();
+      }
       if (INSERTS.has(name)) this.inserts.set(name, body);
       if (GRIPS.has(name)) this.grips.push(body);
       if (name === 'Drumming finger') this.taps.push(body);
@@ -125,7 +145,9 @@ export class RollingBonesBowler {
     // These grips can overlap a flash, for example the fingers drumming
     // on the table while the other hand appears behind the next window.
     const grip = this.grips.find(body => body.mesh.visible && !body.idle);
-    if (grip) this.grip(grip);
+    if (grip) this.grip(grip, shown.get('heap'));
+    this.rollingSkull.impact.value = this.strike?.mesh.visible && !this.strike.idle ? 1 : 0;
+    this.fragments?.update();
     let shot: StormBolt | undefined;
     for (const [name, bolt] of shown) {
       if (this.markers.has(name) && (!shot || bolt.time < shot.time)) shot = bolt;
@@ -178,7 +200,10 @@ export class RollingBonesBowler {
       const hand = pose.body!.right;
       const loosen = ease(elapsed, -2.04, -1.28);
       hand.release = .39 * loosen + .61 * ease(elapsed, -.24, .12);
-      hand.wrist[1] += 1.42 * loosen;
+      hand.wrist[0] -= loosen;
+      hand.wrist[1] += 5.65 * loosen;
+      hand.fingers![1] -= .05 * loosen;
+      hand.palm![2] -= .09 * loosen;
     }
     if (name === 'fist' && this.beam) {
       // Follow the beam as it pivots, including the last fraction of the
@@ -310,10 +335,21 @@ export class RollingBonesBowler {
     }
   }
 
-  private grip(body: SetPieceBody): void {
+  private grip(body: SetPieceBody, heap?: StormBolt): void {
     const progress = ease(body.time, 0, body.cue.seconds ?? 1);
     const { mesh } = body;
     switch (mesh.name) {
+      case HEAP: {
+        const t = heap ? heap.time / heap.seconds * (heap.echo ? 1 : 1.72) : body.phase === 'moving' ? 0 : 1;
+        const reach = ease(t, .02, .22) - ease(t, .22, .57);
+        const fall = ease(t, .3, .65);
+        this.motion.grip(mesh, 'right', {
+          wrist: [-28 - 3 * fall, 39 + 4 * reach - 6 * fall, 12.5], pole: [-31, 19, 12], shoulder: [-17, 5, 8],
+          fingers: [.23 - .7 * fall, 1, .2 - .46 * reach], palm: [-.2, -.25, 1],
+          gesture: 'splay', curl: .31 - .27 * reach + .04 * fall, size: 1.23,
+        });
+        break;
+      }
       case RACK:
         this.motion.grip(mesh, 'right', { wrist: [-1.4, -3.3, -6.3], pole: [3, 23, 9], shoulder: [12, 48, -7], fingers: [0, -.25, 1],
           palm: [0, -1, -.25], curl: body.phase === 'moving' ? .18 + .34 * progress : .52, size: 1 });
@@ -373,6 +409,7 @@ export class RollingBonesBowler {
     this.root.removeFromParent();
     this.stone.dispose();
     this.ball.material.dispose();
+    this.fragments?.dispose();
     this.rollingSkull.dispose();
     this.motion.dispose();
   }

@@ -214,6 +214,11 @@ const GRAVITY = 26;
 const SETTLE = .36;
 const PIECE_LIFE = 5;
 
+/** Both the broken body and any attached skin shrink during the last second. */
+export function fragmentScale(time: number): number {
+  return THREE.MathUtils.clamp(PIECE_LIFE - time, 0, 1);
+}
+
 /** Scripted world changes for authored courses: pillars that topple into
  * bridges, faces that burst, floors that leave, extra boulders that cross the
  * road. They run on the fixed step, so a replay and a retry see the same thing. */
@@ -617,8 +622,7 @@ export class SetPieces {
 
   private write(body: SetPieceBody): void {
     const geometry = body.pieces!.geometry, position = geometry.getAttribute('position') as THREE.BufferAttribute;
-    // Blocks sink away over the last second instead of blinking out.
-    const shrink = THREE.MathUtils.clamp((PIECE_LIFE - body.time) / 1, 0, 1);
+    const shrink = fragmentScale(body.time);
     for (const block of body.blocks!) {
       this.turn.setFromAxisAngle(block.axis, block.angle);
       for (let i = 0; i < block.vertices.length; i += 3) {

@@ -13,7 +13,8 @@ export const BOWLER_SHOTS: Record<string, Marker> = {
   'arm back': { offset: [3, -43, 1], yaw: 166 },
   'bends down': { offset: [-1.5, 9, 4], yaw: 178, name: 'He bends down to him' },
   'let go': { offset: [7, -37, 5], yaw: 168 },
-  'finish': { offset: [11, -58, 29], yaw: 168, scale: 1.35 },
+  // These two flashes can overlap. The stance foot stays in one place.
+  'finish': { offset: [17, 0, 26], yaw: 168 },
   'english': { offset: [7, -64.453, -1], yaw: -170, scale: 1.35 },
   'strike': { offset: [4, -64.406, -3], yaw: -171 },
   'astride': { offset: [6, -40.944, -4], yaw: 180 },

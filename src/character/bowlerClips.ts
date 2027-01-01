@@ -14,6 +14,7 @@ export interface Arm {
   fingers?: Point;
   palm?: Point;
   release?: number;
+  point?: number;
   support?: number;
   size?: number;
   taps?: [number, number, number, number];
@@ -49,6 +50,7 @@ export interface BowlerPose {
   spare?: Point;
   // Time and intensity of the compression, extension and recoil accents.
   accent?: number;
+  carryThrough?: boolean;
   scatter?: number;
 }
 
@@ -83,10 +85,10 @@ function pin(t: number): BowlerPose {
   // of recognition he cocks his head, then pulls back from the lens.
   const peer = ease(t, 0, .38), recoil = ease(t, .49, .91), squint = beat(t, .18, .28, .46);
   return {
-    face: [29 - 7 * peer + 4 * recoil, -9 + 11 * peer, -14 + 20 * ease(t, .13, .62)],
-    jaw: 13 - 10 * peer + 17 * recoil, heat: 1.3 + 2 * squint, radius: 14,
+    face: [37 - 7 * peer + 4 * recoil, -15 + 11 * peer, -14 + 20 * ease(t, .13, .62)],
+    jaw: 13 - 10 * peer + 17 * recoil, heat: 1.3 + 2 * squint, radius: 12.75,
     body: {
-      hips: [-8, -6, -73], neck: [1 - 2 * peer, 21 - 6 * peer + 4 * recoil, -55 + 7 * peer - 5 * recoil], twist: 16,
+      hips: [-8, 1.3, -73], neck: [12 - 2 * peer, 38 - 6 * peer + 4 * recoil, -64 + 7 * peer - 5 * recoil], twist: 16,
       left: arm([29, 0, -32], [42, 8, -48], .36, [.3, -1, .25], [-1, 0, .12]),
       right: arm([2, 10.48, -8.38], [-16, 21, -23], .35, [-.616, -.543, .57], [.514, -.826, -.231], 'pinch'),
       legL: foot(17, -66, 15, -43), legR: foot(-17, -87, -24, -43),
@@ -121,23 +123,25 @@ function bowl(t: number, headless: boolean): BowlerPose {
   // cross behind the sliding leg and brake with the free arm.
   const sink = beat(t, 0, .13, .4), rise = ease(t, .14, .61), settle = beat(t, .43, .59, .84);
   const sweep = ease(t, .025, .57), follow = ease(t, .11, .68);
-  const a = (-52 + 101 * sweep) * Math.PI / 180;
+  const a = THREE.MathUtils.degToRad(-52 + 101 * sweep);
+  const swingY = Math.sin(a) + Math.sin(THREE.MathUtils.degToRad(52));
+  const swingZ = Math.cos(a) - Math.cos(THREE.MathUtils.degToRad(52));
   const x = headless ? -6 : -3, y = headless ? 12 : 13, z = headless ? 50 : 42;
   const heel = ease(t, .09, .56);
   return {
     face: headless ? undefined : [26 - 10 * rise, 3 + 6 * follow, -15 + 12 * sweep],
     jaw: 9 + 17 * sweep - 13 * follow, accent: .22,
     body: {
-      hips: [2 + 4 * rise, 32 - 4 * sink + 5 * rise, 8 + 5 * rise],
-      neck: [4 + 5 * follow, 54 - 4 * sink + 11 * rise + 2 * settle, 30 - 5 * rise],
+      hips: [2 + 4 * rise, 32 - 4 * sink + (headless ? 3 : 1) * rise, 8 + 5 * rise],
+      neck: [4 + 5 * follow, 54 - 4 * sink + (headless ? 7 : 3) * rise + 2 * settle, 30 - 5 * rise],
       twist: 22 + 24 * follow,
-      right: arm([x - 14 * Math.sin(sweep * Math.PI) + 2 * follow,
-        y + 32 * (Math.sin(a) + .788), z + 34 * (Math.cos(a) - .616)],
-        [-26, 24 + 49 * sweep, 29 + 13 * sweep], .06 + .27 * follow,
-        [.12 + .5 * follow, -.1 + 1.4 * sweep, 1 - sweep], [.3, 1 - sweep, -sweep], 'splay'),
-      left: arm([44 - 12 * follow, 61 + 12 * sink - 18 * follow, 8 - 18 * follow], [30, 72, 3], .16),
+      right: arm([x - 12 * Math.sin(sweep * Math.PI) - 14 * follow,
+        y + 31 * swingY + (headless ? 6.2 : 2.2) * follow, z + 34 * swingZ - 7.37 * follow],
+        [-26, 24 + 35 * sweep, 29 + 16 * sweep], .06 + .27 * follow,
+        [.12 + .18 * follow, -.1 + 1.1 * sweep, 1 - .52 * sweep], [.3 + .7 * sweep, 1 - sweep, -.5 * sweep], 'splay'),
+      left: arm([44 - 6 * follow, 61 + 12 * sink - 11 * follow, 8 - 15 * follow], [30, 72 - 21 * follow, 3], .16 + .06 * follow),
       legL: foot(10, 24, -6, 4.2, 0, 0, [12, 20, 48]),
-      legR: foot(-13 + 31 * heel, -21 + 9 * heel, -28 - 29 * heel, onToe(28 + 23 * heel) + 6 * heel, 28 + 23 * heel, -10 * heel),
+      legR: foot(-13 + 30 * heel, -21 + 6 * heel, -28 - 30 * heel, onToe(28 + 15 * heel) + 6 * heel, 28 + 15 * heel, -14 * heel),
     },
   };
 }
@@ -148,16 +152,28 @@ function balance(t: number, name: string): BowlerPose {
   // ball with a full-body lean. Only the planted left sole takes weight.
   const lean = ease(t, .02, .43) + .17 * beat(t, .26, .44, .68);
   const recover = ease(t, .5, .88), punch = ease(t, .11, .38) - .11 * ease(t, .43, .7);
-  if (finish) return {
-    face: [12 + 8 * lean, -6, -17 + 15 * recover], jaw: 16 - 12 * lean,
-    body: {
-      hips: [6, 34 + 3 * recover, 12], neck: [11 - 4 * lean, 61 + 5 * recover, 30 - 4 * recover], twist: 39,
-      right: arm([-18 + 3 * lean, 79 - 10 * recover, 34 + 6 * lean], [-22, 68, 36], .09 + .35 * recover,
-        [.27 + .39 * recover, .92 - .82 * recover, .68], [1, 0, -.45], 'point'),
-      left: arm([38 - 4 * lean, 50 - 5 * lean, -7], [30, 51, 3], .28),
-      legL: foot(10, 18, -8), legR: foot(17 + 5 * lean, -15, -58, 19 - 5 * recover, 43, -14),
-    },
-  };
+  if (finish) {
+    // Pick up the very last frame of the release. The next flash can
+    // strike while the first one still lights his fingers and the shoe.
+    const pose = bowl(1, false), b = pose.body!, right = b.right;
+    pose.carryThrough = true;
+    pose.face = [16 + 9 * lean, 9 - 15 * lean, -3 - 14 * lean + 15 * recover];
+    pose.jaw = 13 - 9 * lean;
+    b.hips[1] += 3 * recover;
+    b.neck[0] -= 4 * lean;
+    b.neck[1] += 9 * recover - 4 * lean;
+    b.neck[2] += 8 * lean - 5 * recover;
+    b.twist -= 7 * lean;
+    right.wrist[0] -= 4 * lean;
+    right.wrist[1] += 4 * lean - 9 * recover;
+    right.wrist[2] += 8 * lean;
+    right.fingers = [.3 + .36 * recover, 1 - .88 * recover, .48 + .34 * lean];
+    right.point = ease(t, .03, .24);
+    b.left.wrist = [38 - 4 * lean, 50 - 5 * lean, -7];
+    b.legR!.ankle[0] += 5 * lean;
+    b.legR!.ankle[1] -= 5 * recover;
+    return pose;
+  }
   if (won) return {
     face: [19 - 42 * punch, -12, -18 + 22 * recover], jaw: 6 + 23 * punch, accent: .23,
     body: {

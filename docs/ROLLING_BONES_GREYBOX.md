@@ -1,8 +1,8 @@
 # Rolling Bones (Grey Box): the layout
 
-A 2.9 km ride through one stormy night: the last and hardest boulder chase. A skeleton as tall as a cathedral bowls boulders at you, and
-you only ever see him in lightning. Five chases, five refuges, a house on foot seen from the side, and a quiet garden at the end. Play it at
-`/?playtest&level=rolling-bones-greybox`.
+A skeleton as tall as a cathedral bowls boulders at you over 2.9 km on a stormy night.
+Lightning reveals the bowler. Five chases and five refuges take you through a house on foot and into a quiet garden.
+Play **Rolling Bones** on Secret Island or use `/?playtest&level=rolling-bones-greybox`.
 
 The data is [`src/levels/rolling-bones-greybox.json`](../src/levels/rolling-bones-greybox.json). Edit that file, by hand or
 with the in-game editor. Each scene is an editor group.
@@ -137,6 +137,7 @@ soft light that goes with the rider (`rider`). A new scene needs keys at both of
 - **The performance** lives in [bowlerClips.ts](../src/character/bowlerClips.ts). Key the wrists, elbow directions, stance, gaze and expression in metres with +Z forward and +X towards his left. [BowlerMotion](../src/character/bowlerMotion.ts) solves the spine and limbs on the bolt’s clock. The opening pinch, wall ramp, moving room, drum roll and beam strike follow the actual set pieces. The original solid meshes still govern riding and collision.
 - **His head** turns once in 72.3 m (2π × 11.5 m). It leaves the hand at `releases[4].thrown.hand`, the place where the last flash of the eye shows it.
   The stations where it looks at the rider, the light on the road and the leap depend on that and on its pace.
+  [The crowned skull](../src/character/bowlerSkull.ts) carries the hand’s orientation and the jaw pose into flight. At the door, *White from within* lights the sockets and teeth. [The fracture](../src/character/bowlerFragments.ts) binds the skull triangles to the blocks in *His head, in pieces*. The set piece controls their flight, bounce and disappearance.
 - **The burning ball** is a loose `stone` with bodies that ride with it. Its marks in the wood are the black rut.
 - **The room at his ear** is a `mover`, with its lid, its walls and his hand on the same clock.
 - **Small stones called *Trigger: …*** are messengers nobody sees. One sends the finger stair away, two shut the eye. Move or delete one and that piece

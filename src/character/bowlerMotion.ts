@@ -208,7 +208,8 @@ export class BowlerMotion {
     r.head.visible = !!face;
     r.upper.visible = true;
     const accent = shot.accent ?? .18;
-    const springAt = (delay: number) => spring(time - delay - (accent - .18) * .45);
+    const weight = shot.carryThrough ? ease(time, 0, .18) : 1;
+    const springAt = (delay: number) => weight * spring(time - delay - (accent - .18) * .45);
     const load = springAt(0), trail = springAt(.07), burst = shot.scatter ?? 0;
     const hips = new V().fromArray(b?.hips ?? [0, 0, 0]);
     const neck = new V().fromArray(b?.neck ?? [0, 0, 0]);
@@ -346,10 +347,15 @@ export class BowlerMotion {
     const pose = blendCartoonGlovePose(CARTOON_GLOVE_POSES.open, CARTOON_GLOVE_POSES.fist, key.curl);
     switch (key.gesture) {
       case 'thumb': pose.thumbCurl = 0; pose.thumbOpposition = 0; break;
-      case 'point': pose.indexCurl = .02; pose.middleCurl = .75; pose.outerCurl = .86; break;
       case 'scratch': pose.indexCurl = key.curl * .36; pose.outerCurl = .84; break;
       case 'splay': pose.spread = .8; pose.thumbOpposition = .07; break;
       case 'pinch': Object.assign(pose, { middleCurl: .16, outerCurl: .25, spread: .74 }); break;
+    }
+    if (key.gesture === 'point' || key.point) {
+      const extend = key.point ?? 1;
+      pose.indexCurl += (.02 - pose.indexCurl) * extend;
+      pose.middleCurl += (.75 - pose.middleCurl) * extend;
+      pose.outerCurl += (.86 - pose.outerCurl) * extend;
     }
     if (key.taps) {
       // The table runs from the little finger to the thumb in +X.

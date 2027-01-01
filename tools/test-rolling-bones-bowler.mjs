@@ -9,7 +9,8 @@ const data = JSON.parse(await readFile(new URL('../src/levels/' + id + '.json', 
 // The animation fixture needs the real blocking and chase, not remote
 // crate sculpts, collectible effects or decorative geometry.
 const props = new Set(['His fist', 'His hand: wrist', 'Beam over the pier', 'His hand under the room',
-  'His hand over the table', 'Drumming finger', 'The other stone', 'The other stone: the fire in it']);
+  'His hand over the table', 'Drumming finger', 'The other stone', 'The other stone: the fire in it',
+  'His head, in pieces', 'A hill of bones', 'White from within']);
 data.components = data.components.filter(c => c.t === 'bolt' || c.t === 'bonusplatform' || props.has(c.nm) ||
   c.t === 'mesh' && (c.seen || c.cue?.holds));
 await withSkateRuntime(async ({ THREE, level, player, server }) => {
@@ -165,6 +166,15 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
   show('lid', 0);
   checkPoint(at(actor.lid).sub(at(rig.arms.right.wrist)), grab.toArray(), 'repeatable grip');
 
+  // At speed these cuts can touch. The stance, silhouette and grip must
+  // carry through on both strokes, including the lightning's second pulse.
+  const joints = [rig.neck, skull.mesh, rig.arms.right.wrist, rig.arms.right.glove.fingers.index.distal,
+    rig.arms.left.wrist, rig.lower.left.ankle, rig.lower.right.ankle];
+  show('let go', 1);
+  const follow = joints.map(at);
+  show('finish', 0);
+  joints.forEach((node, i) => checkPoint(at(node), follow[i].toArray(), 'follow-through ' + node.name));
+
   const { actors } = level.boulder.course;
   for (const [name, index] of [['let go', 0], ['overhead', 1], ['stride 1', 2], ['two stones', 3]]) {
     const release = actors[index];
@@ -206,7 +216,61 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
   stone.stuck = stone.breaks;
   level.skullShow.update(level.boulder.course);
   assert.ok(gasp > jaw(), 'mouth closes before the skull breaks');
-  stone.stone.mesh.visible = false;
+  // The impact cue starts just before the jam expires. Keep one face
+  // throughout, then let the exact same triangles follow the road debris.
+  const wreck = setPieces.bodies.find(b => b.mesh.name === 'His head, in pieces');
+  assert.ok(wreck && !wreck.physical && actor.fragments);
+  const heat = body('White from within');
+  heat.mesh.visible = true;
+  actor.show(new Map());
+  assert.ok(!heat.mesh.layers.mask && actor.rollingSkull.impact.value > 0, 'the bolt illuminates actual sockets');
+  setPieces.rest(heat);
+  const skin = actor.fragments.skin;
+  const sphere = stone.stone.mesh;
+  wreck.bounds.getCenter(sphere.position);
+  sphere.quaternion.identity();
+  setPieces.shatter(wreck);
+  actor.show(new Map());
+  assert.ok(!skin.visible && !wreck.pieces.layers.mask, 'no overlap with the intact skull');
+  sphere.visible = false;
+  actor.show(new Map());
+  wreck.pieces.updateMatrixWorld(true);
+  assert.ok(skin.visible && skin.parent === wreck.pieces);
+  assert.equal(skin.geometry.attributes.position.count, rolling.geometry.index.count);
+  assert.equal(skin.skeleton.bones.length, wreck.blocks.length);
+  const vertex = i => skin.getVertexPosition(i, v()).applyMatrix4(skin.matrixWorld);
+  const seen = new Set();
+  for (let i = 0; i < rolling.geometry.index.count; i += 3) {
+    const block = skin.geometry.attributes.skinIndex.getX(i);
+    assert.equal(block, skin.geometry.attributes.skinIndex.getX(i + 1));
+    assert.equal(block, skin.geometry.attributes.skinIndex.getX(i + 2));
+    if (seen.has(block)) continue;
+    seen.add(block);
+    const shape = rolling.getVertexPosition(rolling.geometry.index.getX(i), v()).applyMatrix4(rolling.matrixWorld);
+    checkPoint(vertex(i), shape.toArray(), 'crown stays intact at impact');
+  }
+  assert.ok(seen.size > 1);
+  const piece = wreck.blocks[skin.geometry.attributes.skinIndex.getX(0)];
+  const rest = vertex(0), shift = v().set(4, 1, 0);
+  piece.position.add(shift);
+  actor.show(new Map());
+  wreck.pieces.updateMatrixWorld(true);
+  checkPoint(vertex(0), rest.add(shift).toArray(), 'follows its own piece');
+  setPieces.fly(wreck, 10);
+  actor.show(new Map());
+  assert.ok(!skin.visible && !wreck.pieces, 'fragments retire on the cue clock');
+  assert.equal(actor.rollingSkull.impact.value, 0);
+  const heap = body('A hill of bones'), bolt = boltFor('heap');
+  heap.mesh.visible = true;
+  heap.phase = 'done';
+  const hand = () => at(grips.right.wrist);
+  const settle = time => actor.show(new Map([['heap', { ...bolt, time: time * bolt.seconds, echo: true }]]));
+  settle(.22);
+  const reaching = hand();
+  assert.equal(grips.right.root.parent, heap.mesh);
+  settle(.7);
+  assert.ok(hand().y < reaching.y, 'the last hand falls back into the bones');
+  setPieces.rest(heap);
 
   show('arm back', .43);
   const replay = rig.arms.left.wrist.matrixWorld.clone();

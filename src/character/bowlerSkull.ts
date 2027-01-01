@@ -34,6 +34,7 @@ export class BowlerSkull {
   private readonly releaseFace = new THREE.Vector3();
   private readonly releaseRotation = new THREE.Quaternion();
   readonly mesh: HeadMesh;
+  readonly impact = new THREE.Uniform(0);
 
   constructor(mesh: HeadMesh = createMeshyHead().mesh, light = new THREE.Uniform(.68)) {
     this.mesh = mesh;
@@ -67,9 +68,10 @@ export class BowlerSkull {
     // that bridge the hinge. The original amber pixels mask the two coals.
     material.onBeforeCompile = shader => {
       shader.uniforms.bowlerFace = { value: this.face };
+      shader.uniforms.bowlerImpact = this.impact;
       shader.vertexShader = 'varying vec4 vSkull;\n' + shader.vertexShader.replace(
         '#include <morphtarget_vertex>', '#include <morphtarget_vertex>\n vSkull = vec4(position, transformed.y);');
-      shader.fragmentShader = 'varying vec4 vSkull; uniform vec3 bowlerFace;\n' + shader.fragmentShader.replace(
+      shader.fragmentShader = 'varying vec4 vSkull; uniform vec3 bowlerFace; uniform float bowlerImpact;\n' + shader.fragmentShader.replace(
         '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float curve = .95 * vSkull.x * vSkull.x;
         float lip = vSkull.w + .296 + curve;
@@ -85,10 +87,17 @@ export class BowlerSkull {
                   * smoothstep(-.008, .007, crease - .116 * (1. - close) + .008);
         totalEmissiveRadiance += diffuseColor.rgb * bowlerFace.z * (eye - lid);
         vec3 shell = vec3(.41,.316,.247) * (.055 + .945 * smoothstep(.004, .018, crease));
-        diffuseColor.rgb = mix(diffuseColor.rgb, shell, lid);`).replace(
+        diffuseColor.rgb = mix(diffuseColor.rgb, shell, lid);
+
+        // The stroke at the door shines through the real eye sockets,
+        // nose and teeth. Keep the crack of light on the surface as it turns.
+        float flash = bowlerImpact * smoothstep(.02, .18, vSkull.z);
+        float recess = 1. - smoothstep(.014, .11, dot(diffuseColor.rgb, vec3(.3, .59, .11)));
+        float cavity = max(eye, recess * (1. - smoothstep(-.13, .08, vSkull.y)));
+        totalEmissiveRadiance += flash * vec3(.52, .77, 1.) * (.29 + 6. * cavity);`).replace(
         '#include <tonemapping_fragment>', `
         float inside = gl_FrontFacing ? bite * smoothstep(.01, .17, bowlerFace.x) : 1.;
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.004, .002, .006), inside);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.004, .002, .006) + flash * vec3(1.5, 2.6, 3.), inside);
         #include <tonemapping_fragment>`);
     };
     material.customProgramCacheKey = () => 'bowler-skull-v3';
