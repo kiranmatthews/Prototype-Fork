@@ -25596,3 +25596,41 @@ normals within 11 mm of each other.
 From MENU in Chromium at MAX/native (1280 × 720), the 37/37 route took
 84.7 seconds with no deaths or console errors. Falling after 33 crates
 kept the parent checkpoint and banked zero. The retry banked all 37.
+
+## 2027-01-01 — Sunset Safari (Grey Box) Bonus · Save the spring
+
+The first breakable spring was playable about **one minute after the
+prompt**. The [revised bonus](../src/levels/sunset-safari-greybox-bonus.json)
+had a full clear in the physics test after about three minutes.
+
+The wider jetty has a hoist with three crates above a wooden arrow.
+Hold Jump on the bounce, spin through the load and slam the arrow on
+the way down. At the mill, the far switch now reveals two crates and
+another wooden arrow. Spin once on the return jump. Follow the fruit
+upstream on the rebound, reverse at the high switch and slam down to
+a passing paddle. Both wheels start at a new angle to catch that route.
+
+The [replay](../tools/sunset-safari-greybox/ride.mjs) collected 27/27.
+Spinning through the jetty spring cost three crates. Spamming spin on
+the return jump cost the four behind the high switch. Those runs still
+reached the gate with 24/27 and 23/27 respectively. Doing both gave
+20/27. Even a single extra spin just before the second spring gave
+23/27. A charged double jump and spin directly below each target
+failed to recover the missed load.
+
+The scan found no overlapping coplanar faces in 3,612 triangles. Support
+and side checks covered full turns of both wheels. The closest paddle
+stayed 63 cm from the crates. All 72 drops and underside jumps, 152
+side approaches and eight bank climbs passed.
+
+The level check passed. The linked playtest returned all 27 to Giraffe
+Gate, keeping the course total at 229. The first browser attempt caught
+a paddle edge and rode down into the pit. With the full slam and climb
+animations, the replay now pauses on the island for the next paddle.
+That run reached the gate in 29 seconds and stayed clear of the paddle
+interiors across 980 frames. With those animations the two deliberate
+mistakes still gave 24/27 and 23/27.
+
+The direct playtest link loaded the revised bonus in Chromium at MAX
+(1600 × 900). The replay finished in 1,740 frames with both switches,
+27/27 and the gem. No deaths, bails, failed loads or console errors.

@@ -380,8 +380,20 @@ export function* willowmill(p) {
   const right = { x: 1 }, left = { x: -1 };
   const jump = { ...right, jump: true }, back = { ...left, jump: true };
   const walk = (x, input = right) => until(() => p.pos.x >= x, 'x=' + x, input);
-  const upstream = x => until(() => p.pos.x <= x, 'x=' + x, left);
+  const upstream = (x, input = left) => until(() => p.pos.x <= x, 'x=' + x, input);
   const swim = x => walk(x, f => ({ x: 1, spin: f % 18 === 0 }));
+
+  // The jetty teaches the order on solid ground. Spare the wooden
+  // arrow, spin through the overhead load, then slam the arrow.
+  const approach = { x: 1, spin: false };
+  yield* walk(-15, approach);
+  yield* hold(10, jump);
+  yield* walk(-11.8, approach);
+  yield* until(() => p.bounceJump && p.pos.y > 6.8, 'the jetty spring', { jump: true });
+  yield { spin: true, jump: true };
+  yield* hold(8);
+  yield { grab: true };
+  yield* until(() => p.grounded, 'the dock');
 
   // The faster second current brings the rider to the rising wheel.
   yield* walk(-6);
@@ -397,12 +409,14 @@ export function* willowmill(p) {
   yield* walk(65);
   yield { x: 1, spin: true };
 
-  // Pass the outlines. Hit the far switch, then ride its wheel back
-  // towards the island and spin through the newly solid row on the left.
-  yield* walk(65.7);
+  // The full slam and climb animations put us on a different paddle.
+  // Let it pass and jump from the middle of the island in that case.
+  if (p.directScheme) yield* hold(26);
+  yield* walk(p.directScheme ? 67.2 : 65.7);
   yield* hold(21, jump);
   yield* hold(26, right);
   yield* hold(2, jump);
+  // Hit the far switch and ride its wheel back towards the island.
   yield* walk(73.25);
   yield { x: 1, spin: true };
   yield* walk(76.7);
@@ -411,20 +425,28 @@ export function* willowmill(p) {
   yield* hold(12, back);
   yield* upstream(67.8);
   yield* hold(18, back);
-  // Spin on takeoff to clear the first crate at head height. Spin again
-  // after the double jump to clear the pair beside the steel arrow.
+  // One spin clears the pair. A second can destroy the spring before use.
+  yield* hold(3, left);
   yield { x: -1, spin: true };
-  yield* hold(24, left);
+  yield* hold(21, left);
   yield* hold(2, back);
-  yield left;
-  yield { x: -1, spin: true };
-  yield* upstream(58.6);
+  yield* upstream(59.1);
 
-  // Hold Jump through the rebound. Reverse direction in the air to
-  // hit the high switch and land back on the island.
-  yield* until(() => p.bounceJump && p.pos.y > 9, 'the steel arrow', { jump: true });
-  yield* walk(61.6, jump);
+  // Keep going left on the rebound. Reverse at the switch, slam the
+  // spring and let the paddle carry you back toward the island.
+  yield* until(() => p.bounceJump && p.pos.y > 9, 'the mill spring', { jump: true });
+  yield* upstream(56.4, back);
+  yield* hold(6, { jump: true });
   yield { x: 1, jump: true, spin: true };
+  yield* walk(58.15);
+  yield { grab: true };
+  yield* until(() => p.grounded, 'the paddle under the spring');
+  if (p.directScheme) yield* until(() => p.slamFlatT <= 0, 'slam recovery');
+  else yield* hold(10);
+  yield* walk(59);
+  yield* hold(p.directScheme ? 11 : 14, jump);
+  yield* hold(21, right);
+  yield* hold(2, jump);
   yield* walk(66.35);
   yield* until(() => p.grounded, 'the island');
   yield* walk(67.1);
