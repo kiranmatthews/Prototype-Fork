@@ -142,6 +142,15 @@ export class BodyLensRun implements LensImpactRun {
   }
 
   get hitAge(): number { return Math.max(0, this.elapsed - this.duration); }
+  get slideAge(): number { return Math.max(0, this.hitAge - HOLD); }
+
+  /** Distance down the glass in metres. The palms use the same travel
+   * as the skull so a planted glove can hang on as the head slides. */
+  get slideDistance(): number {
+    const s = this.slideAge / SLIDE;
+    return 2 * this.stop * this.halfHeight * (s < 1 ? s * s : 2 * s - 1);
+  }
+
   get watchSeconds(): number { return Math.max(this.duration + 2.3, this.minWatch); }
   /** How far into its splat on the glass the body has spread: none as it leaves the stage, all of it before it
    * lands (the player poses it). */
@@ -205,9 +214,7 @@ export class BodyLensRun implements LensImpactRun {
       this.point.copy(_end).addScaledVector(this.cameraDirection, -this.skull.front * (1 - _squash.z));
       // ...a breath, and then down it, slowly at first, a frame's height in SLIDE seconds (down the shot,
       // which a stage's tilt rolls).
-      const s = Math.max(0, this.hitAge - HOLD) / SLIDE;
-      const frame = 2 * this.stop * this.halfHeight;
-      this.point.addScaledVector(this.cameraUp, -frame * (s < 1 ? s * s : 2 * s - 1));
+      this.point.addScaledVector(this.cameraUp, -this.slideDistance);
     }
     root.copy(this.point).add(this.rootOffset);
     // (the shot this step placed it against)

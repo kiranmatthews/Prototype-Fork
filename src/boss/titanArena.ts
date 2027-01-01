@@ -26,7 +26,48 @@ function along(x: number): number {
 
 const FRONT_Z = 3.04; // the stage's front face (the pipe and its slab are 6 m deep)
 const TARGET_Z = -1.42; // keep airborne warnings behind the rider and the board
-const MARK_HOT = new THREE.Color(0xff2335), MARK_COLD = new THREE.Color(0xef001a);
+// The four corners close as he commits to one spot. Keep the middle
+// empty, especially when Bone Man and the pipe are visible through it.
+function warningRing() {
+  return new THREE.Mesh(new THREE.PlaneGeometry(3.24,3.24),new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false,
+    uniforms: { pulse: { value: 0 }, heat: { value: 0 }, lock: { value: -1 } },
+    vertexShader: `
+      varying vec2 p;
+      void main() {
+        p = position.xy;
+        gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }
+    `,
+    fragmentShader: `
+      uniform float pulse, heat, lock;
+      varying vec2 p;
+      void main() {
+        float seat = smoothstep(-.037,.084,lock);
+        float ping = seat*(1.-smoothstep(.087,.216,lock));
+        float d = length(p);
+        float edge = abs(d-.912)-.058;
+        // Cut the corner teeth on the diagonal, keeping the one below
+        // the mark off the coping even on the shallow side of the bowl.
+        vec2 q = abs(p);
+        q = .707107*vec2(q.x+q.y,abs(q.x-q.y));
+        float along = q.x - (1.213-.338*seat-.067*ping+.036*pulse);
+        float tooth = max((q.y-.775*along)*.791,along-.289+.38*q.y);
+        float shape = min(edge,tooth);
+        float aa = max(.003,.58*fwidth(shape));
+        float opacity = 1.-smoothstep(.041-aa,.041+aa,shape);
+        float face = 1.-smoothstep(-aa,aa,shape);
+        float glint = 1.-smoothstep(-.044-aa,-.044+aa,shape);
+        vec3 red = vec3(.87+.13*heat,.002+.009*heat,.012+.019*heat);
+        vec3 color = mix(vec3(.151,.001,.011),red,face);
+        float key = .19+.55*ping+.21*heat+.074*pulse+.11*p.y;
+        color = mix(color,vec3(1.,.37,.164),key*glint);
+        gl_FragColor = vec4(color,opacity*(.861+.139*heat));
+        #include <colorspace_fragment>
+      }
+    `,
+  }));
+}
 
 export type MarkKind = 'strike' | 'beam' | 'sweep' | 'ring';
 
@@ -35,12 +76,15 @@ export class TitanMark {
   readonly group = new THREE.Group();
   private readonly band: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly beam: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  private readonly ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  private readonly ring = warningRing();
+  private lock = -1;
+  private priorLock = -1;
   /** 0 hidden .. 1 about to land. */
   heat = 0;
   /** Drawn by a move this step (a mark no move draws goes out). */
   touched = false;
   private pulse = 0;
+  private previousPulse = 0;
   private left = NaN;
   private right = NaN;
 
@@ -51,20 +95,6 @@ export class TitanMark {
     this.band = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, BAND_STEPS), material(0xffffff,warning));
     this.band.material.forceSinglePass = true;
     this.beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), material(0xff001c, gradient));
-    // A bright inner wire with a dark lip on each side. At the opening camera
-    // distance the full stroke is only about five pixels across.
-    const segments = 64;
-    const intensity = [.16, .47, 1, 1, .76, .32, .082];
-    const ring = new THREE.RingGeometry(.82, 1, segments, intensity.length - 1);
-    const colors = new THREE.BufferAttribute(new Float32Array(ring.attributes.position.count * 3), 3);
-    for (let i = 0; i < colors.count; ++i) {
-      const value = intensity[Math.floor(i / (segments + 1))];
-      colors.setXYZ(i, value, value, value);
-    }
-    ring.setAttribute('color', colors);
-    this.ring = new THREE.Mesh(ring, material(0xff001c, null));
-    this.ring.material.vertexColors = true;
-    this.ring.material.forceSinglePass = true;
     for (const mesh of [this.band, this.beam, this.ring]) { mesh.renderOrder = 6; mesh.frustumCulled = false; this.group.add(mesh); }
     this.group.visible = false;
   }
@@ -128,13 +158,15 @@ export class TitanMark {
   }
 
   /** A ring facing the lens round level (x, y). */
-  circle(x: number, y: number, radius: number): void {
+  circle(x: number, y: number, radius: number, lockedFor: number): void {
+    this.priorLock = this.group.visible && this.ring.visible ? this.lock : lockedFor;
+    this.lock = lockedFor;
     this.band.visible = false; this.beam.visible = false; this.ring.visible = true;
     this.ring.position.set(x, y, TARGET_Z + .02); this.ring.scale.setScalar(radius);
     this.group.visible = true; this.touched = true;
   }
 
-  hide(): void { this.heat = 0; this.group.visible = false; }
+  hide(): void { this.previousPulse = this.pulse = this.heat = 0; this.group.visible = false; }
 
   reflect(zone: THREE.Vector3): boolean {
     if (!this.group.visible || !this.beam.visible) return false;
@@ -142,16 +174,23 @@ export class TitanMark {
     return true;
   }
 
-  present(dt: number): void {
+  advance(dt: number): void {
+    this.previousPulse = this.pulse;
+    if (this.group.visible) this.pulse += dt*(6+14*this.heat);
+  }
+
+  present(alpha: number): void {
     if (!this.group.visible) return;
-    this.pulse += dt * (6 + this.heat * 14);
-    const flicker = .856 + .144 * Math.sin(this.pulse);
+    const phase = THREE.MathUtils.lerp(this.previousPulse,this.pulse,alpha);
+    const flicker = .856+.144*Math.sin(phase);
     const k = THREE.MathUtils.clamp(this.heat, 0, 1);
     this.band.material.opacity = (.78+.22*k)*(.41+.59*flicker);
     this.beam.material.opacity = (.27 + .342 * k) * flicker;
-    this.ring.material.opacity = (.82 + .18 * k) * (.35 + .65 * flicker);
+    const u = this.ring.material.uniforms;
+    u.heat.value = k;
+    u.pulse.value = Math.sin(phase);
+    u.lock.value = THREE.MathUtils.lerp(this.priorLock,this.lock,alpha);
     this.band.material.color.setScalar(.844+.383*k*k);
-    this.ring.material.color.copy(MARK_COLD).lerp(MARK_HOT,k*k);
   }
 
   dispose(): void {
@@ -164,6 +203,7 @@ export class TitanArena {
   private readonly stone: LukeStage;
   private readonly island: LukeIsland;
   private clock = 0;
+  private step = 0;
   readonly world = new THREE.Group();
   readonly stage = new THREE.Group();
   /** The first round's pillar and the fulcrum it rocks the stage on (world). */
@@ -174,7 +214,7 @@ export class TitanArena {
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly textures: THREE.Texture[] = [];
-  private pillarFall = -1;
+  private pillarStart = -1;
   private readonly pillarHome = new THREE.Vector3();
   /** The rock shelf the stage is dropped onto at the end (world). */
   private readonly shelf = new THREE.Group();
@@ -220,7 +260,7 @@ export class TitanArena {
     for (const band of this.flingBands) band.visible = round === 1;
     this.slick = round > 1;
     this.island.leaves?.clear();
-    this.pillarFall = -1;
+    this.pillarStart = -1;
     this.pillar.visible = round === 1;
     this.shelf.visible = false;
     this.pillar.position.copy(this.pillarHome);
@@ -231,31 +271,36 @@ export class TitanArena {
   showShelf(): void { this.shelf.visible = true; }
 
   /** The pillar breaks under the stage as he tears it away, and drops into the abyss. */
-  dropPillar(): void { if (this.pillar.visible && this.pillarFall < 0) this.pillarFall = 0; }
+  dropPillar(): void { if (this.pillar.visible && this.pillarStart < 0) this.pillarStart = this.clock; }
 
   scatterLeaves(height: number, speed: number, gravity: number): void {
     this.island.leaves?.release(this.clock,height,speed,gravity);
   }
 
-  update(dt: number, defeatTime: number): void {
+  update(dt: number): void {
     this.clock += dt;
-    this.island.update(this.clock, defeatTime);
-    if (this.pillarFall >= 0) {
-      this.pillarFall += dt;
-      const t = this.pillarFall;
-      this.pillar.position.set(this.pillarHome.x + t * 1.6, this.pillarHome.y - 9 * t * t, this.pillarHome.z - t * 2);
-      this.pillar.rotation.z = -.18 * t * t;
-      if (t > 4) { this.pillar.visible = false; this.pillarFall = -1; }
-    }
+    this.step = dt;
+    for (const mark of this.marks) mark.advance(dt);
   }
 
-  present(dt: number, rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[]): void {
-    this.stone.wet(this.slick, this.clock);
+  /** Sample the same instant as the stage and the rider. Multiple draws
+   * at one time (including pause and hit-stop) must not advance a pulse,
+   * a sheet of spray, or a leaf falling past the lip. */
+  present(alpha: number, defeat: number, rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[]): void {
+    const time = this.clock-(1-alpha)*this.step;
+    if (this.pillarStart >= 0) {
+      const t = Math.max(0,time-this.pillarStart);
+      this.pillar.position.set(this.pillarHome.x+1.6*t,this.pillarHome.y-9*t*t,this.pillarHome.z-2*t);
+      this.pillar.rotation.z = -.18*t*t;
+      this.pillar.visible = t <= 4;
+    }
+    this.island.update(time,defeat);
+    this.stone.wet(this.slick,time);
     this.stone.contact(rider, head, feet);
     let i = 0;
     const zones = this.stone.warnings;
     for (const mark of this.marks) {
-      mark.present(dt);
+      mark.present(alpha);
       if (i < zones.length && mark.reflect(zones[i])) ++i;
     }
     while (i < zones.length) zones[i++].z = 0;

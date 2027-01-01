@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { sfx } from '../audio';
 import { colossusVoice } from './calderaVoice';
+import { LukeGestures } from './lukeGestures';
+import type { LukeMove } from './titanEncounter';
+import { topple } from './lukeKnockout';
 import { LukeRecoil, stroke } from './lukeRecoil';
 import { SLAP_DELAY } from './lukeSlap';
 import type { Side } from './titanRig';
@@ -62,6 +65,7 @@ function vowel(call: Call, t: number): number {
 }
 
 export interface LukePose {
+  readonly gesture: LukeGestures;
   readonly recoil: LukeRecoil;
   /** Anger, amusement, nose compression, vocal effort. */
   readonly face: THREE.Vector4;
@@ -79,6 +83,8 @@ export interface LukePose {
   /** Which pose the striking hand needs to reach next. */
   recovery: 'free' | 'flick' | 'carry';
   hp: number;
+  /** Simulation time at the start of the latest damaging contact. */
+  hitAt: number;
   restart: number;
   time: number;
   /** Extra travel during the hold, paid back before the head settles. */
@@ -87,6 +93,8 @@ export interface LukePose {
   yaw: number;
   roll: number;
   gape: number;
+  /** Curl behind the lower incisors, in the gap left by the bite. */
+  curl: number;
   flare: number;
   /** Hold the bite partway shut on a blast, almost closed on a shot. */
   snort: number;
@@ -107,17 +115,24 @@ export class LukeActing {
   private buffer: AudioBuffer | null = null;
   private nose: AudioBuffer | null = null;
   private readonly pose: LukePose = {
-    recoil: new LukeRecoil(),
-    damage: new THREE.Vector4(), hp: 9, restart: 0, time: 0, impactLead: 0,
+    gesture: new LukeGestures(), recoil: new LukeRecoil(),
+    damage: new THREE.Vector4(), hp: 9, hitAt: -Infinity, restart: 0, time: 0, impactLead: 0,
     dizzy: new THREE.Vector3(), stomp: new THREE.Vector3(), peek: 0, slap: 10, hand: 'l', recovery: 'free',
-    face: new THREE.Vector4(), pitch: 0, yaw: 0, roll: 0, gape: 0, flare: 0, snort: 0, shoulders: 0, drawBack: 0,
+    face: new THREE.Vector4(), pitch: 0, yaw: 0, roll: 0, gape: 0, curl: 0, flare: 0, snort: 0, shoulders: 0, drawBack: 0,
     wipe: -10, drops: [], lastDrop: 0, press: 0,
   };
   private call: Call = 'roar';
   private since = -Infinity;
+  private swatAt = -Infinity;
+  private swatX = 0;
+  private swatSpeed = 0;
   private carry = 0;
+  private heldCurl = 0;
   private hurtAt = -Infinity;
   private slapAt = -Infinity;
+  private liftAt = -Infinity;
+  private flickAt = -Infinity;
+  private lifted: Side = 'l';
   private laughAt = -Infinity;
   private breathAt = 0;
   private secondLaugh = false;
@@ -139,12 +154,12 @@ export class LukeActing {
   reset(): void {
     this.stop?.(); this.stop = null;
     this.since = this.hurtAt = this.slapAt = this.laughAt = -Infinity;
-    this.breathAt = -Infinity;
+    this.breathAt = this.liftAt = this.flickAt = this.swatAt = -Infinity;
     this.secondLaugh = false;
     this.lens = false;
     this.pose.restart++;
     this.pose.slap = 10;
-    this.carry = 0;
+    this.carry = this.heldCurl = 0;
     this.step = 0;
   }
 
@@ -155,6 +170,24 @@ export class LukeActing {
    * injuries all change on the second beat, when his hand lands. */
   shownHealth(hp: number): number {
     return this.now < this.slapAt-1e-7 ? hp+1 : hp;
+  }
+
+  /** One double take for a whole cluster caught in the same spin. */
+  swatted(x: number, speed: number): void {
+    if (this.now-this.swatAt < .672) return;
+    this.swatAt = this.now;
+    this.swatX = x;
+    this.swatSpeed = speed;
+  }
+
+  aimFlick(x: number, y: number, delay: number): void {
+    this.pose.gesture.mark.set(x,y);
+    this.flickAt = this.now+delay;
+  }
+
+  liftFist(hand: Side): void {
+    this.lifted = hand;
+    this.liftAt = this.now;
   }
 
   pop(hand: Side, recovery: LukePose['recovery'], x: number, y: number): void {
@@ -220,16 +253,20 @@ export class LukeActing {
     return this.carry*(1-ease(age,0,.16));
   }
 
+  private curl(time: number, open: number, lag: number): number {
+    return this.heldCurl*(1-ease(time-this.since,0,.14)) + .47*lag + .52*(lag-open);
+  }
+
   /** One throat. Damage and a kill interrupt a wind-up, never the reverse. */
-  private sing(name: Call, rate: number, volume: number, delay = 0): void {
+  private sing(name: Call, rate: number, volume: number, delay = 0, cut = this.now-this.step): void {
     this.stop?.(); this.stop = null;
     // The incoming performance replaces the previous one at alpha
     // zero. Sample that exact point in the outgoing vowel, even when
     // the preceding display frame was skipped.
-    const cut = this.now-this.step;
-    const t = Math.max(0,cut-this.since)*this.rate;
+    const t = Math.min(3,Math.max(0,cut-this.since)*this.rate);
     const open = this.laughing || t >= clips[this.call][1] ? 0 : vowel(this.call,t);
     this.carry = open + (1-open)*this.effort(cut);
+    this.heldCurl = this.curl(cut,vowel(this.call,t),vowel(this.call,Math.max(0,t-.114)));
     this.call = name; this.since = this.now; this.rate = rate;
     if (this.buffer) this.play(name, volume, rate, true, delay);
     else if (this.laughing) colossusVoice.laugh();
@@ -263,7 +300,9 @@ export class LukeActing {
     // cackle for the reveal as Bone Man slides down the glass.
     this.lastLaugh = !lens && !this.lastLaugh;
     this.secondLaugh = true;
-    this.sing(this.lastLaugh ? 'cackle' : 'chuckle', this.lastLaugh ? 1.048 : 1.096, .99);
+    // A kill arrives before the next fixed step, so inherit the vowel
+    // at the end of this step rather than replaying its first frame.
+    this.sing(this.lastLaugh ? 'cackle' : 'chuckle', this.lastLaugh ? 1.048 : 1.096, .99, 0, this.now);
     this.breathAt = this.now+clips[this.call][1]/this.rate;
   }
 
@@ -286,7 +325,7 @@ export class LukeActing {
   }
 
   sample(alpha: number, wipe: number, defeat: number, drops: readonly number[],
-    sneeze = -10, small = false, hp = 9, reply = -10, catchShot = false, held = 0): LukePose {
+    sneeze: number, small: boolean, hp: number, reply: number, catchShot: boolean, held: number, move: LukeMove): LukePose {
     const pose = this.pose, time = this.now-(1-alpha)*this.step;
     const slap = pose.slap = this.slapTime(alpha,held);
     hp = this.shownHealth(hp);
@@ -309,17 +348,12 @@ export class LukeActing {
     const fury = pulse(age,.042,.246,1.814,2.731)*(1-ease(defeat,.32,1.024));
     const tension = Math.max(fury,voice*.58,1-ease(age,.081,.239))*(1-laugh);
     const clench = fury*pulse(age,1.272,1.566,1.67,2.08);
-    pose.pitch = -.164*voice - laugh*(.102+.092*open) + .111*fury + .043*clench;
-    // One continuous sway across both takes, even when the local
-    // syllable clock (t) resets for the second laugh.
-    pose.yaw = .079*laugh*Math.sin(6*gloat);
-    pose.roll = .086*laugh*Math.sin(5*gloat+.41);
-    pose.gape = Math.max(voice*.692, laugh*(.099+.504*open), clench*.116);
-    pose.shoulders = laugh*(.116+.884*open)+.42*voice+.29*fury+.34*clench;
+    pose.pitch = -.164*voice + .111*fury + .043*clench;
+    pose.yaw = pose.roll = 0;
+    pose.gape = Math.max(voice*.692, clench*.116);
+    pose.shoulders = .42*voice+.29*fury+.34*clench;
     pose.drawBack = this.laughing && this.lens ? pulse(gloat,.647,1.363,2.293,2.965) : 0;
-    pose.yaw += .129*laugh*Math.sin(gloat*2.57);
-    pose.pitch += .116*pose.peek+.097*laugh*pulse(gloat,1.81,2.31,2.44,2.86);
-    pose.wipe = wipe - (1-alpha)*this.step;
+    pose.wipe = wipe;
     pose.drops = drops;
     pose.lastDrop = Math.max(...drops);
     const scrub = pulse(pose.wipe,-.868,-.677,-.419,-.206);
@@ -333,7 +367,9 @@ export class LukeActing {
       .57*pulse(s,-1.34,-.97,-.92,-.61) + pulse(s,-.71,-.34,-.12,-.018);
     const blow = pulse(s,-.056,.096,.147,small ? .37 : .53);
     const settle = pulse(s,.196,.405,.453,.716);
-    const power = (small ? .67 : 1)*(1-laugh);
+    const shown = Math.max(0,move.t-(1-alpha)*this.step);
+    const strength = (1-laugh)*(small ? ease(shown,0,.164) : 1);
+    const power = (small ? .67 : 1)*strength;
     pose.flare = power*(blow-.28*hitch);
     pose.pitch += power*(-.176*hitch+.155*blow-.062*settle);
     pose.roll += power*(.098*hitch-.081*blow+.022*settle);
@@ -342,8 +378,8 @@ export class LukeActing {
     const pinch = pulse(s,-.238,-.039,.108,small ? .24 : .45);
     // The pressure goes through the nose in the final exchange. Lead
     // with the chin, bite down into the blast and let go on the rebound.
-    pose.snort = (small ? pulse(s,-.838,-.289,.142,.397) : .626*pulse(s,-.25,-.015,.173,.485))*(1-laugh);
-    if (small) pose.pitch -= (.206*pulse(s,-.92,-.457,-.14,.104)+.046*pinch)*(1-laugh);
+    pose.snort = (small ? pulse(s,-.838,-.289,.142,.397) : .626*pulse(s,-.25,-.015,.173,.485))*strength;
+    if (small) pose.pitch -= (.206*pulse(s,-.92,-.457,-.14,.104)+.046*pinch)*strength;
     pose.face.set(tension, laugh, Math.min(1,scrub+.24*snuff+(.38*hitch+pinch)*(1-laugh)), Math.max(open,voice));
     // A new bruise comes up under the palm. Earlier ones stay put.
     // Scrubbing back to a checkpoint restores the whole expression.
@@ -352,9 +388,8 @@ export class LukeActing {
     const anger = hp <= 6 ? (hp === 6 ? show : 1-bruised) : 0;
     const last = hp <= 1 ? (hp === 1 ? show : 1) : 0;
     const ko = ease(defeat,.171,.494);
-    pose.time = time; pose.hp = hp;
+    pose.time = time; pose.hp = hp; pose.hitAt = this.hurtAt-this.step;
     pose.damage.set(anger,bruised,last,ko);
-    pose.roll -= ko*(.31-.07*Math.sin(time*7.4));
     pose.recoil.sample(pose,age,reply,catchShot);
     const glare = hp < 9 ? .57+.14*anger+.273*bruised+.11*last : 0;
     // A slap leaves him cross-eyed. On a direct return his pupils
@@ -365,6 +400,22 @@ export class LukeActing {
     pose.gape = Math.max(pose.gape,.14*grit+.321*pose.dizzy.x);
     pose.flare += .25*grit*(.6+.4*Math.sin(7.6*time));
     pose.shoulders += .181*grit;
+    pose.gesture.sample(pose, move, shown, this.laughing ? gloat : 0, s, small);
+    if (defeat > 0) topple(pose,defeat);
+    if (move.kind === 'brood' && time-this.swatAt < .672)
+      pose.gesture.swatted(pose,time-this.swatAt,this.swatX,this.swatSpeed);
+    // The tongue rides up with the first consonant, falls back on
+    // each open vowel, then curls into the breath between calls.
+    const lag = vowel(this.call,Math.max(0,t-.114));
+    pose.curl = this.curl(time,open,lag) + .42*blow*power - .38*hitch*power;
+    if (this.laughing) {
+      const chest = vowel(this.call,Math.max(0,t-.057));
+      if (this.lens) pose.gesture.flickFollow = gloat;
+      pose.gesture.gloat(pose, gloat, time-this.breathAt, this.call === 'cackle', open, chest, lag);
+    }
+    const flickTime = move.kind === 'flick' ? shown-move.windup : time-this.flickAt;
+    if (flickTime < 1.279) pose.gesture.flick(pose,flickTime,shown,move.kind === 'flick');
+    if (time-this.liftAt < 1.06) pose.gesture.liftFist(time-this.liftAt,this.lifted);
     return pose;
   }
 }

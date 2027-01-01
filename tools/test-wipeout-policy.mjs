@@ -98,7 +98,8 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       });
       return near;
     };
-    const seen = { near: Infinity, wander: [], gloves: [] };
+    const seen = { near: Infinity, wander: [], gloves: [], caught: false, peeled: false };
+    const wristHeight = side => screen(joints.get(`wrist-${side}`)).y;
     const centre = joints.get('socket-head-visual-center');
     for (let i = 0; i < 600 && p.state === 'dead'; i++) {
       // (as main draws a frame: the shot, the crack's knock on it, and the body held to the shot as drawn)
@@ -116,6 +117,14 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         x: mount.scale.x / rest.x, z: mount.scale.z / rest.z };
       if (run.hit && age <= .2) seen.wander.push(screen(centre).toArray().slice(0, 2));
       if (run.hit && age <= .5) seen.gloves.push(gloves());
+      // On the slide one hand catches. While it holds, the other
+      // already slips. The very last fingers should then lift free.
+      if (run.hit && age > .5 && age < 1.4) {
+        const left = wristHeight('left'), right = wristHeight('right');
+        if (!seen.caught && Math.abs(left - seen.hands[0][1]) < .035 &&
+          right < seen.hands[1][1] - .25 && Math.abs(gloves()) < .05) seen.caught = true;
+        if (seen.caught && left < seen.hands[0][1] - .45 && gloves() > .09) seen.peeled = true;
+      }
       if (run.hit && age >= 2 && !seen.slid) seen.slid = screen(centre).y;
       p.restoreRenderPose();
       // A pause draws the last step's pose without the frame's interpolation: the face still on the glass.
@@ -142,6 +151,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     assert.ok(paused < .02, `a pause should leave the face on the glass: ${JSON.stringify(seen.paused)} against ${held.centre}`);
     const glass = [Math.min(...seen.gloves), Math.max(...seen.gloves)];
     assert.ok(glass[0] > -.03 && glass[1] < .05, `the gloves should stay on the glass beside the face: ${glass}`);
+    assert.ok(seen.caught && seen.peeled, 'one glove hangs on before both peel off the lens');
     assert.ok(seen.slid < -1, `the face should slide down out of the frame: ${seen.slid}`);
     assert.ok(seen.near > camera.near * 10, `the body came within the lens's near plane: ${seen.near}`);
     assert.notEqual(p.state, 'dead', 'the flicked rider never came back');

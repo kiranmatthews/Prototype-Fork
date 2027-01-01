@@ -24,6 +24,10 @@ export function stroke(...points: [number, number][]): (time: number) => number 
 const ease = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
+/** Ease in, hold, then release. Times are in the same units as the stroke. */
+export const pulse = (t: number, start: number, on: number, off: number, end: number) =>
+  ease(t,start,on)*(1-ease(t,off,end));
+
 // The palm packs the cheek, then carries the jaw sideways. Maximum head
 // turn falls between the end of contact and the weight arriving at the
 // shoulders. The chin continues past the turn on both changes of direction.

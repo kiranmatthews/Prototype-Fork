@@ -194,7 +194,7 @@ export class LukeLagoon {
       new THREE.ShaderMaterial({
         name: 'Luke · lagoon', uniforms: { ...sun.uniforms, clock, noiseMap: { value:this.noise },
           shore: { value:this.shore }, ripples: { value:this.ripples }, impact: this.impact,
-          foundation: this.foundation, stance: this.stance,
+          foundation: this.foundation, stance: this.stance, stride: { value:waterline.rig.stride },
           lake: { value:this.reflection.texture }, reflectVP: { value:this.projection }, mouths: { value:mouths } },
         defines: { FALL_COUNT:mouths.length },
         vertexShader: seaVertex, fragmentShader: seaFragment,
@@ -245,8 +245,13 @@ export class LukeLagoon {
     mirror.aspect = main.aspect;
     mirror.near = main.near;
     mirror.far = main.far;
-    mirror.clearViewOffset();
-    mirror.updateProjectionMatrix();
+    // Portrait play offsets the composition above the controls. The
+    // bottom of that off-centre view reflects the TOP of the mirror.
+    // Keep its centre in the guard band as we crop unused rows below.
+    const imageWidth = main.aspect;
+    const offsetX = .5*imageWidth*main.projectionMatrix.elements[8];
+    const offsetY = .5*main.projectionMatrix.elements[9];
+    mirror.setViewOffset(imageWidth,1,offsetX,offsetY,imageWidth,1);
     mirror.updateMatrixWorld();
     this.projection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     const original = renderer.getRenderTarget();
@@ -260,13 +265,12 @@ export class LukeLagoon {
     const projection = mirror.projectionMatrix.elements;
     const slope = up.y / projection[5];
     const horizon = slope > .001 ? (height/mirror.far + up.z -
-      Math.abs(up.x / projection[0])*1.05)/slope : -1;
+      Math.abs(up.x / projection[0])*(1.05+Math.abs(projection[8])))/slope - projection[9] : -1;
     const skip = Math.max(0,Math.floor(heightPx*(.411+.5*horizon))-2);
     if (skip >= heightPx) return;
     const rows = heightPx-skip;
     if (skip > 0) {
-      const span = heightPx * mirror.aspect;
-      mirror.setViewOffset(span,heightPx,0,0,span,rows);
+      mirror.setViewOffset(imageWidth,1,offsetX,offsetY,imageWidth,rows/heightPx);
     }
     this.reflection.viewport.set(0,skip,width,rows);
     this.reflection.scissor.set(0,skip,width,rows);
@@ -389,6 +393,30 @@ const seaVertex = /* glsl */`
   }
 `;
 
+// Both legs belong to the existing pelvis joint. The coat and the
+// advancing edge of the foam must agree on where each calf enters.
+export const legShader = /* glsl */`
+  uniform vec4 stride;
+  vec3 legOffset(float t, float side) {
+    float planted = smoothstep(.143,.829,t);
+    float bend = smoothstep(.132,.451,t)*(1.-smoothstep(.497,.858,t));
+    float load = (stride.w-.236*side*stride.x)*bend;
+    vec2 shift = planted*stride.xz+vec2(.416*side,1.)*load;
+    return vec3(shift.x, -stride.y*max(t-.16,0.), shift.y);
+  }
+`;
+
+// Short cross-waves run up the coat, then break into the same
+// eddies on the water. Coordinates and time are in island space.
+export const washShader = /* glsl */`
+  float washHeight(vec2 xz, float t) {
+    float surge = sin(dot(xz,vec2(.746,.983))-t*2.63);
+    float crossWave = sin(dot(xz,vec2(-1.497,1.21))-t*3.71+.66*surge);
+    return .264 + .27*surge + .156*crossWave
+      + .103*sin(3.32*xz.x+2.08*xz.y+t*4.56-.83*crossWave);
+  }
+`;
+
 const seaFragment = /* glsl */`
   varying vec4 reflected;
   varying vec3 lakePos, toEye;
@@ -396,7 +424,18 @@ const seaFragment = /* glsl */`
   uniform sampler2D noiseMap, lake, shore, ripples;
   uniform float clock, impact;
   uniform vec3 mouths[FALL_COUNT], stance;
+  ${legShader}
+  ${washShader}
   uniform vec4 foundation;
+
+  // A static island shadow cannot follow a moving leg. The lower
+  // coat blocks sky near the waterline. Project its shadow along
+  // the sun vector and soften the edge with distance from the foot.
+  float wetShade(vec2 p, float radius, float reach) {
+    float run = clamp(dot(p,vec2(.809,-.587)),0.,reach);
+    float edge = length(p-vec2(.809,-.587)*run) - radius;
+    return (1.-smoothstep(-1.2,.78+run*.17,edge))*(1.-.64*run/reach);
+  }
 
   void main() {
     vec2 p = lakePos.xz - vec2(0.,473.);
@@ -428,24 +467,36 @@ const seaFragment = /* glsl */`
     vec2 distort = vec2(a.g-b.g, wave*4.72+.29*(a.r-b.r));
     distort += vec2(.73*(windrows.g-runnels.r),1.79*through)*(.57+.43*fetch);
     float depth = texture2D(shore, (p+vec2(192.,352.))/384.).r * 18.;
-    float still = 0.;
+    float still = 0., contact = 0., shade = 0.;
     float stepRing = 0.;
     if (p.y > -76.) {
       vec2 footing = max(vec2(0.),abs(p-foundation.xy)-foundation.zw);
       float pier = foundation.z > 0. ? length(footing) : 50.;
       // The centreline follows each curved haunch down to the water.
-      float leg = clamp((stance.y+25.565)/25.85,0.,1.);
+      // Invert the extension below the hem to find the waterline
+      // on the authored curve, then add the planted knee motion.
+      float leg = clamp((stance.y+25.565+.16*stride.y)/(25.85+stride.y),0.,1.);
       float bend = exp(-pow(abs(leg-.471)/.194,2.));
       vec2 pad = vec2(1.591+1.277*leg+.297*bend,.819*bend-.539*leg)*2.5;
       vec2 at = p-stance.xz;
-      float calf = length(vec2(abs(at.x),at.y)-pad) - mix(3.67,2.65,smoothstep(.31,.73,leg));
+      vec2 nearL = at-legOffset(leg,1.).xz-pad;
+      vec2 nearR = at-legOffset(leg,-1.).xz-vec2(-pad.x,pad.y);
+      float radius = mix(3.67,2.65,smoothstep(.31,.73,leg));
+      float calf = min(length(nearL),length(nearR)) - radius;
       float body = length(at*vec2(.77,1.)) - mix(5.7,8.61,smoothstep(0.,12.,-stance.y-28.));
-      float feet = max(0.,mix(body,calf,smoothstep(.09,.33,leg)));
+      float rising = smoothstep(.09,.33,leg);
+      float feet = max(0.,mix(body,calf,rising));
+      vec2 wash = .98*(a.rg-.5)+.56*(b.rg-.5)+.43*(roll.rg-.5);
+      float lee = max(wetShade(nearL+wash,radius,21.),wetShade(nearR+wash,radius,21.));
+      shade = mix(wetShade(at+wash,7.42,13.),lee,rising);
+      contact = 1.-smoothstep(.0,12.48,feet+.79*wave);
       float lap = min(pier,feet);
-      depth = min(depth,lap);
+      float swash = washHeight(p,t);
+      float fold = .52*swash + .28*(roll.g-.5);
+      depth = min(depth,min(pier,feet-fold));
       still = 1.-smoothstep(2.1,11.,lap);
-      float ripple = .5+.5*cos(4.*lap+.82*a.g+2.*b.g-3.2*t);
-      stepRing = ripple*ripple*(1.-smoothstep(1.34,5.76,lap));
+      float ripple = .5+.5*cos(3.51*lap+.82*a.g+2.*b.g-3.91*t+2.*fold);
+      stepRing = ripple*ripple*(1.-smoothstep(1.34,6.12,lap))*(.37+1.12*b.b);
     }
     float beach = 1. - smoothstep(.0,16.,depth);
     float fringe = 1. - smoothstep(.2,1.7,depth);
@@ -467,13 +518,15 @@ const seaFragment = /* glsl */`
     breakUp = mix(breakUp,breakUp*.601+wrinkle*mix(.29,1.,smoothstep(0.,5.,depth)),focus);
     // Average over the reflected footprint plus the fine roughness between
     // resolved waves. Bound the footprint inside the mirror's guard band.
+    breakUp *= 1.-.58*contact;
     vec2 footprint = fwidth(breakUp)*vec2(textureSize(lake,0));
     float spread = min(4.43,.5*log2(14.+dot(footprint,footprint)));
     vec3 reflectedLight = textureLod(lake,clamp(uv+breakUp,.001,.999),spread).rgb;
     vec3 blue = mix(vec3(.004,.216,.356), vec3(.017,.749,.622), smoothstep(.219,.896,shallow));
     blue = mix(blue,vec3(.068,.894,.643),beach*.57);
-    float fresnel = .238+.411*smoothstep(97.,536.,range);
-    vec3 c = mix(blue,reflectedLight*vec3(.748,.931,.981),min(.792,fresnel+.094*wave+.396*still));
+    float fresnel = .258+.412*smoothstep(97.,536.,range);
+    float mirror = min(.836,fresnel+.094*wave+.332*still+.232*contact);
+    vec3 c = mix(blue,reflectedLight*vec3(.799,.95,.99),mirror);
     c += vec3(.051,.189,.167)*smoothstep(.089,.313,wave);
     float lightChop = .561*a.g+.214*b.b+.225*c0.b;
     c += vec3(.048,.131,.118)*(lightChop-.483);
@@ -494,13 +547,14 @@ const seaFragment = /* glsl */`
                      texture(sunDepth,pick+dv)+texture(sunDepth,pick-dv);
       sun = mix(sun,.25*nearby,.63);
     }
-    sun = mix(sun,1.,.41*distant);
+    sun = mix(sun,1.,.41*distant)*(1.-.87*shade);
+    c *= 1.-.356*contact;
     c *= mix(vec3(.228,.477,.699),vec3(1.),sun)*(1.-fringe*.44);
     // A sharp line pulls up the beach. Loose broken foam lingers behind it.
     float run = depth-.92*a.r-.38*b.r+.48*sin(p.x*.73+p.y*.35+clock*2.68);
     float edge = (1.-smoothstep(-.21,.73,run))*(.33+.67*smoothstep(.19,.74,b.r));
     float foam = smoothstep(.373,.817,c0.g)*exp(-.51*max(0.,run));
-    float lace = .205*stepRing + .52*edge + .751*foam;
+    float lace = .218*stepRing + .52*edge + .751*foam;
     c = mix(c,vec3(.742,1.,.938),clamp(lace,0.,1.));
     float farLight = sun*(1.-.938*focus);
     float glint = smoothstep(.62,.793,.397*a.b+.214*b.g+.389*c0.g);
@@ -530,8 +584,12 @@ const seaFragment = /* glsl */`
     float wink = smoothstep(.312,.413,rippleLight)*(.398+.602*smoothstep(.31,.72,b.g));
     wink *= 1.-smoothstep(.046,.204,abs(slit));
     float cusp = smoothstep(.157,.297,spray)*smoothstep(-.126,.214,-faceTilt);
-    c += mix(vec3(.374,.81,.77),vec3(3.732,3.134,2.211),sunTrack)*wink*sun*focus;
-    c += vec3(.307,.564,.591)*cusp*focus*sun;
+    // Let sun glitter break off in patches. The lee of the island
+    // and the smoother water by the feet catch fewer bright pinpoints.
+    float glitter = sun*focus*(1.-.76*contact);
+    wink *= .268+.732*smoothstep(.245,.681,roll.g-.38*(crossSea.g-.5));
+    c += mix(vec3(.374,.81,.77),vec3(3.732,3.134,2.211),sunTrack)*wink*glitter;
+    c += vec3(.267,.483,.511)*cusp*glitter;
     for (int i=0; i<FALL_COUNT; i++) {
       vec2 offset = (p-mouths[i].xy)/mouths[i].z;
       float d = length(offset*vec2(1.,1.51))+.21*(a.r-.5)+.06*(a.g-.5);

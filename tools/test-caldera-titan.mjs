@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { withBlockworksRuntime } from './blockworks-runner.mjs';
 
-// Monkey Luke, the Uga Isles boss, side on. A halfpipe stage with a deck either side, and the titan
+// Monkey Luke, the Motu Motu boss, side on. A halfpipe stage with a deck either side, and the titan
 // behind it who rocks it on its pillar, tears it off and tilts it in one hand, then throws and catches
 // it. The whole fight runs on the production Level and Player; the stage never moves in level space,
 // the encounter hands the rider the pull its motion would give him.
@@ -128,13 +128,30 @@ await withBlockworksRuntime(async r => {
   // The fingers can clear the rider yet still line up with his skull.
   // Follow the actual phone shot through the press against the cheek.
   const phone = new r.THREE.PerspectiveCamera(24,428/926,.17,r.source.atmosphere.drawDistance);
-  const closeup = new ColossusCamera(), sight = new r.THREE.Ray();
+  const closeup = new ColossusCamera(), sight = new r.THREE.Ray(), view = new r.THREE.Line3();
+  // A narrow browser and a touch screen share the viewport shape.
+  // Only touch gets the extra lens shift and width for thumb controls.
+  const { CameraPortraitFraming } = await r.server.ssrLoadModule('/src/cameraPortraitFraming.ts');
+  const touch = Object.assign(Object.create(boss), { touch: true, consumeCameraCut: () => false });
+  const portrait = new CameraPortraitFraming(), mobile = phone.clone(), closer = new ColossusCamera();
+  const fingerView = view.clone(), fingerSight = sight.clone();
+  function touchShot(first, seconds) {
+    portrait.restore(mobile);
+    closer.restore(mobile);
+    closer.apply(mobile,touch,p.pos,seconds,first);
+    portrait.apply(mobile,true);
+  }
   function checkRecoil(side, firstFrame, seconds = dt) {
     const { rig } = boss;
     rig.bone('hand_'+side).getWorldQuaternion(wrist);
     if (!firstFrame) assert.ok(previous.angleTo(wrist) < .5,
       `the wrist turned ${previous.angleTo(wrist)} radians in one frame at ${time()} s`);
     previous.copy(wrist);
+    checkClearance(side, firstFrame, seconds, false);
+  }
+
+  function checkClearance(side, firstFrame, seconds, wiping) {
+    const { rig } = boss;
     intoPipe.copy(rig.object.parent.matrixWorld).invert().premultiply(boss.frameInverse);
     body.start.copy(p.pos);
     p.headM.getWorldPosition(body.end);
@@ -143,18 +160,52 @@ await withBlockworksRuntime(async r => {
     sight.origin.copy(phone.position);
     sight.direction.subVectors(body.end,phone.position).normalize();
     const slap = boss.acting.reaction.slap;
+    view.set(phone.position,body.end);
+    touchShot(firstFrame,seconds);
+    fingerView.set(mobile.position,body.end);
+    fingerSight.origin.copy(mobile.position);
+    fingerSight.direction.subVectors(body.end,mobile.position).normalize();
     let i = 0;
     for (const finger of rig.handRigs[side].digits) for (const joint of finger.bones) {
       const segment = rig.elasticById.get(joint.name), pad = rig.colliders.hands[side].fingers[i++];
       for (const u of [0, .5, 1]) {
         point.set(0, u*segment.length*segment.shown, 0).applyMatrix4(joint.matrixWorld).applyMatrix4(intoPipe);
-        if (slap >= 0 && slap < .08) assert.ok(sight.distanceToPoint(point) > pad.r+.38,
+        if (wiping) {
+          // The fist belongs behind a high jump during the nose wipe.
+          view.closestPointToPoint(point,true,nearest);
+          assert.ok(nearest.distanceTo(point) > pad.r+.38, `${joint.name} hides a jump at ${time()} s`);
+          fingerView.closestPointToPoint(point,true,nearest);
+          assert.ok(nearest.distanceTo(point) > pad.r+.38, `${joint.name} hides a jump on touch at ${time()} s`);
+        } else if (slap >= 0 && slap < .08) assert.ok(Math.min(sight.distanceToPoint(point),fingerSight.distanceToPoint(point)) > pad.r+.38,
           `${joint.name} crosses the sight line to the rider's head in portrait at ${time()} s`);
         body.closestPointToPoint(point, true, nearest);
-        assert.ok(point.distanceTo(nearest) > pad.r+.38, `${joint.name} crosses the rider on the return at ${time()} s`);
+        assert.ok(point.distanceTo(nearest) > pad.r+.38, `${joint.name} crosses the rider during ${boss.move.kind} at ${time()} s`);
       }
     }
   }
+  // The simulation hits on a disc. The drawn finger has to cross that
+  // same mark, including the long reach to the opposite deck. Track the
+  // shoulder too, as a folded elbow can flip while the wrist stays put.
+  const arm = new r.THREE.Quaternion(), lastArm = arm.clone();
+  const fingerMark = new r.THREE.Vector2();
+  let shots = 0;
+  function checkFlick(before, d) {
+    const { rig } = boss;
+    boss.present(1);
+    rig.bone('upperarm_l').getWorldQuaternion(arm);
+    if (before.move === 'flick') assert.ok(arm.angleTo(lastArm) < .5,
+      `shoulder flips while lining up the flick at ${time()} s`);
+    lastArm.copy(arm);
+    if (before.moveT < d.windup+.18 && d.moveT >= d.windup+.18) {
+      boss.flickPoint(d.target,fingerMark);
+      intoPipe.copy(rig.object.parent.matrixWorld).invert().premultiply(boss.frameInverse);
+      rig.bone('middle_03_l').getWorldPosition(point).applyMatrix4(intoPipe);
+      assert.ok(point.z > 0 && Math.abs(point.x-fingerMark.x) < .5 && Math.abs(point.y-fingerMark.y) < 2,
+        `finger missed the mark at ${time()} s`);
+      shots++;
+    }
+  }
+
   // Compare the end of one rendered step to the beginning of the next,
   // including the instant the health meter changes and hit-stop begins.
   function performanceAt(alpha) {
@@ -163,6 +214,12 @@ await withBlockworksRuntime(async r => {
     const hands = ['hand_l','hand_r'].flatMap(name => boss.rig.bone(name).getWorldPosition(point).toArray());
     return [pitch,yaw,roll,...face,...recoil.lids,...recoil.brows,...recoil.tissue,...recoil.neck,...recoil.chest,
       recoil.jawWeight,recoil.bite,recoil.chin,...hands];
+  }
+
+  function shotAt(alpha) {
+    boss.present(alpha);
+    const { group, rock, halo } = boss.bomb;
+    return [...group.position,...rock.scale,halo.scale.x,rock.material.uniforms.returned.value];
   }
 
   function stance() {
@@ -328,6 +385,7 @@ await withBlockworksRuntime(async r => {
     }
     if (!release) return;
     const { rig } = boss, { wipe } = rig;
+    if (p.state !== 'dead') checkClearance('l', before.move !== 'brood' || before.beat !== 0, dt, true);
     if (d.moveT === 0) wiped = false;
     if (wipe.time < 0 && wipe.knuckle.distanceTo(wipe.nose) < 1) {
       const finger = rig.bone('index_02_l');
@@ -349,11 +407,18 @@ await withBlockworksRuntime(async r => {
     [p.pos.clone().set(0,0,0), p.pos.clone().set(-13.46,DECK,0), p.pos.clone().set(13.46,DECK,0), p.pos].map(subject => ({
       subject, lens: new ColossusCamera(), camera: new r.THREE.PerspectiveCamera(24,aspect,.17,r.source.atmosphere.drawDistance),
     })));
+  const lastTips = ['l','r'].map(() => new r.THREE.Quaternion());
   function checkEnding(t) {
     boss.present(.5);
     // Check the fitted pads. A wrist alone can clear the kerb while the
     // curled fingers still come up through the stone under the rider.
     const pads = boss.rig.palmShadows.fingers;
+    for (const [i,side] of ['l','r'].entries()) {
+      boss.rig.bone('middle_03_'+side).getWorldQuaternion(wrist);
+      if (t > 2 && t < 4.28)
+        assert.ok(lastTips[i].angleTo(wrist) < .27, `finger snaps back during the fall at ${round(t)} s`);
+      lastTips[i].copy(wrist);
+    }
     assert.equal(pads.length,30);
     for (const [i, pad] of pads.entries()) {
       const age = t - DROP_SLIP - (i < 15 ? 0 : DROP_LETGO);
@@ -382,6 +447,7 @@ await withBlockworksRuntime(async r => {
     const toSlap = boss.acting.slapAt-boss.acting.now;
     const approach = (toSlap > 1e-6 && toSlap <= dt+1e-6) || (before.move === 'volley' && before.beat === 2);
     const incoming = approach && performanceAt(1);
+    const ball = before.move === 'volley' && ['held','fly'].includes(before.bomb.state) && shotAt(1);
     p.beginFixedStep();
     r.tick(sample);
     const d = boss.diagnostics, pos = p.pos.toArray().map(round);
@@ -390,9 +456,39 @@ await withBlockworksRuntime(async r => {
       assert.ok(incoming.every((v,i) => Math.abs(v-outgoing[i]) < .002),
         `no pose jump across the hit during ${before.move} at ${time()} s`);
     }
+    if (ball && (d.bomb.state === 'fly' && before.bomb.state === 'held' || d.bomb.state === 'back')) {
+      const next = shotAt(0);
+      assert.ok(next.every((v,i) => Math.abs(v-ball[i]) < .002),
+        `jump in the shot at ${before.bomb.state} to ${d.bomb.state} at ${time()} s`);
+    }
     checkActing(before,d);
+    if (d.move === 'flick') checkFlick(before,d);
     checkHeldFrames();
+    if (d.move === 'hammer' && before.beat === 0 && d.beat === 0 && d.moveT < .25) {
+      const warning = boss.marks.find(mark => mark.group.visible);
+      if (warning) {
+        boss.present(.5);
+        const opacity = warning.band.material.opacity;
+        boss.present(1);
+        boss.present(.5);
+        assert.equal(warning.band.material.opacity,opacity,'redrawing an instant must hold the warning pulse');
+      }
+    }
     if (d.move === 'defeat') checkEnding(d.moveT);
+    if (d.move === 'heave') {
+      boss.present(1);
+      touchShot(before.move !== 'heave',dt);
+      if (d.moveT > 2.76 && d.moveT < 3.39) {
+        const left = point.set(-END,DECK,0).project(mobile).x;
+        const right = point.set(END,DECK,0).project(mobile).x;
+        assert.ok(right-left > .66 && left > -.93 && right < .93,
+          'the thrown stage fills at least a third of the phone without clipping');
+        for (const pad of boss.rig.palmShadows.fingers) {
+          point.copy(pad).project(mobile);
+          assert.ok(Math.abs(point.x) < 1, `fingers out of shot at the apex at ${time()} s`);
+        }
+      }
+    }
     // A quick hop across the flat can arrive at the other wall before
     // the drawn pipe tilt has settled. The belly of the curve also catches
     // the ragdoll after the toss. Check an in-between frame of each.
@@ -673,6 +769,7 @@ await withBlockworksRuntime(async r => {
   // The heave was caught, and the catch knocked the rider down; its flight floated him, but kept him on the stage.
   assert.ok(heave.caught !== null && heave.downAt !== null && heave.downAt - heave.caught < 2.6, `the catch knocks him down (${JSON.stringify(heave)})`);
   assert.ok(heave.top < 19, `the float keeps him under the stage's end walls (${round(heave.top)} m)`);
+  assert.ok(shots >= 2, 'checked a follow-through on successive flicks');
   // The flick's mark followed him into the bowl (a rider who sits in the pipe is not safe from it).
   assert.ok(flicks.length >= 2 && flicks.some(x => Math.abs(x) < LIP), `flicks laid in the bowl (${flicks})`);
   // The stage was dropped onto the rock below, came to rest there, and the results waited a beat after that.
@@ -692,7 +789,7 @@ await withBlockworksRuntime(async r => {
   assert.ok(boss.diagnostics.broodDone[0]);
   p.respawn(l);
   p.cam = camera;
-  let flight, onGlass = 0, lockedFov, revealFov = 0;
+  let flight, onGlass = 0, flash = 0, lockedFov, revealFov = 0;
   const onDeath = p.onDeath;
   p.onDeath = () => {
     assert.equal(boss.diagnostics.move, 'flick');
@@ -710,6 +807,10 @@ await withBlockworksRuntime(async r => {
     if (p.state === 'dead') {
       boss.present(alpha);
       lens.hold(camera, boss, dt, p.lensNearLimit);
+      if (boss.snap.visible) {
+        assert.ok(flight.elapsed < .18, 'only the contact gets a spark');
+        flash++;
+      }
       if (flight.elapsed < 3) assert.equal(camera.fov, lockedFov, 'no zoom while the skull is on the lens');
       else if (flight.elapsed < flight.watchSeconds) revealFov = camera.fov;
       assert.equal(p.holdingBossDeath, false, 'only the cracked display drives the flick fade');
@@ -729,6 +830,7 @@ await withBlockworksRuntime(async r => {
     if (flight && p.state !== 'dead') break;
   }
   assert.ok(revealFov > 27, 'return to the laugh after the slide');
+  assert.ok(flash > 2, 'show the contact as the flick launches the rider');
   assert.ok(onGlass >= 28, 'skull visible throughout the hold');
   assert.equal(glass.diagnostics.impacts, 1);
   assert.equal(p.lensNearLimit, undefined);

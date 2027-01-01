@@ -386,6 +386,7 @@ export class LukeIsland {
     // A little salt haze over the most distant mountains.
     this.sky.material.onBeforeCompile = shader => {
       shader.uniforms.windClock = this.clock;
+      shader.uniforms.cloudNoise = { value:this.noise };
       // At 16:9 the 931 m painting already spans the lens. Fit it to the wider
       // frustum on phones, including the pull-in just after rotating out of portrait.
       // Keep a fixed span through the fight so stage motion can't pump the skyline.
@@ -401,7 +402,7 @@ export class LukeIsland {
         diffuseColor.rgb *= mix(vec3(1.),vec3(.688,.841,.788),smoothstep(.366,.934,vMapUv.y));
         float upper = smoothstep(.817,1.141,vMapUv.y);
         vec3 blue = mix(vec3(.0,.121,.647),vec3(.006,.043,.338),smoothstep(1.,2.93,vMapUv.y));
-        diffuseColor.rgb = mix(diffuseColor.rgb,blue,upper);
+        diffuseColor.rgb = mix(diffuseColor.rgb,cirrus(vMapUv,blue),upper);
         float veil = 1. - smoothstep(.076,.504,vMapUv.y);
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.211,.711,.875),.536*veil);
         diffuseColor.rgb = mix(vec3(.264,.763,.86),diffuseColor.rgb,smoothstep(.073,.108,vMapUv.y));
@@ -617,6 +618,24 @@ function palmFronds(source: THREE.BufferGeometry): THREE.BufferGeometry {
 // a flapping stroke, a gliding stroke and a slower independent bank.
 const skyBirds = /* glsl */`
   uniform float windClock;
+  uniform sampler2D cloudNoise;
+  // Carry the high wisps in the painted sky through the low-angle
+  // shots. Shear the fibres under a much slower bank of cirrus.
+  vec3 cirrus(vec2 uv, vec3 blue) {
+    if (uv.y < .81) return blue;
+    vec2 sky = uv-vec2(.5+.00092*windClock,0.);
+    vec4 bank = texture2D(cloudNoise,sky*vec2(.423,.182));
+    vec2 p = vec2(sky.x,uv.y-.561*sky.x+.17*bank.r+.014*bank.g);
+    vec4 mass = texture2D(cloudNoise,p*vec2(.664,.841));
+    vec4 wisp = texture2D(cloudNoise,p*vec2(.631,1.867)+vec2(.00043*windClock,.051*mass.r));
+    float fibre = dot(wisp,vec4(.38,.31,.217,.093));
+    float veil = dot(mass,vec4(.45,.33,.17,.05));
+    float crest = .17*bank.g+.31*bank.r+.36*veil+.16*fibre;
+    float streak = smoothstep(.517,.817,crest+.21*(fibre-.5));
+    vec2 sun = uv-vec2(-.27,1.31);
+    float light = exp(-2.8*dot(sun,sun));
+    return blue+light*vec3(.027,.097,.103)+streak*(.035+.104*fibre)*vec3(.571,.919,.801);
+  }
   float tern(vec2 p, float span, float phase, float pixel) {
     p /= span;
     float beat = windClock*(6.36+.52*sin(phase))+phase;
@@ -873,7 +892,7 @@ class LooseLeaves {
       this.particles.push({
         x: s*x, y: random(-3.46,-2.71), drift: s*random(-2.16,4.22),
         spin: random(3.42,8.69)*s, phase: random(-3.14,3.14),
-        size: random(.21,.735), drag: random(.16,.378), loft: random(.573,1.033),
+        size: random(.359,1.139), drag: random(.16,.378), loft: random(.573,1.033),
         colour: colours[i%colours.length],
       });
     }
@@ -906,14 +925,22 @@ class LooseLeaves {
       const terminal = this.pull*p.loft/p.drag;
       const fall = (1-Math.exp(-p.drag*t))/p.drag;
       const rise = (this.speed+2.48+p.spin*.393+terminal)*fall - terminal*t;
-      const spread = .674*(1-Math.exp(-t*5.5));
+      // The gust carries the leaf first. Its blade then rocks
+      // around its stem, turning edge-on just once per half roll.
+      const spread = .983*(1-Math.exp(-t*4.84));
+      const sweep = Math.sin(flutter*.786+p.phase);
       w.position.set(p.x+p.drift*fall+Math.sin(flutter)*spread,
-        this.y+p.y+rise+.37*Math.cos(flutter)*spread,3.11+(1.17+Math.sin(p.phase))*t);
-      w.rotation.set(flutter*.83,p.phase+.47*flutter,flutter);
-      w.scale.setScalar(p.size*(1-THREE.MathUtils.smoothstep(t,2.51,3.12)));
+        this.y+p.y+rise+.37*Math.cos(flutter)*spread,3.11+(1.88+1.364*Math.sin(p.phase))*t+.317*sweep*spread);
+      w.rotation.set(.745*sweep,p.phase+.372*flutter+.317*Math.sin(flutter),
+        p.phase+.567*flutter+.392*sweep,'ZXY');
+      w.scale.setScalar(p.size*THREE.MathUtils.smoothstep(t,0,.106)*(1-THREE.MathUtils.smoothstep(t,2.51,3.12)));
       w.updateMatrix();
       this.mesh.setMatrixAt(i,w.matrix);
-      const light = .716+.354*Math.sin(flutter*.74);
+      // The warmer top and the cooler underside trade places with
+      // the actual roll. A grazing silhouette still transmits light.
+      const normal = w.matrix.elements;
+      const facing = (normal[10]*.48+normal[9]*.712-normal[8]*.512)/p.size;
+      const light = .796+.231*facing+.147*Math.abs(facing);
       this.mesh.setColorAt(i,this.tint.setHex(p.colour).multiplyScalar(light));
     }
     this.mesh.instanceMatrix.needsUpdate = true;

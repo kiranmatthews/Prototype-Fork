@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { touchControlsRequested } from '../touch';
 import type { WipeoutCause } from '../character/wipeoutPolicy';
 import type { Checkpoint, CustomLevelData, Level } from '../level';
 import { TITAN_DECK_Y, TITAN_END_X, TITAN_LIP_X, TITAN_STAGE } from '../levels/caldera-vert';
 import { LukeActing, LUKE_LAUGH_TIME } from './lukeActing';
 import { SPLASH_AT } from './lukeLagoon';
+import { reel } from './lukeKnockout';
 import { LukeGust } from './lukeGust';
 import { LukeSlap, SLAP_DELAY } from './lukeSlap';
 import { DROP_LETGO, DROP_SLIP } from './lukeRecoil';
@@ -15,7 +17,7 @@ import { TitanPipePose } from './titanPipePose';
 import { TITAN_SHELF, TitanArena, type TitanMark } from './titanArena';
 import { TitanBrood, SCATTER_DELAYS, THROW_DELAYS, type ImpPace } from './titanBrood';
 import { MagmaBomb, TitanEmbers } from './titanMagma';
-import { DIGITS, HAND_SHAPES, SIDES, TitanRig, blendHandShape, copyHandShape, createHandShape, type HandShape, type Side } from './titanRig';
+import { DIGITS, FLICK_LOAD, FLICK_SNAP, HAND_SHAPES, SIDES, TitanRig, blendHandShape, copyHandShape, createHandShape, type HandShape, type Side } from './titanRig';
 import { StageFrame, placeOnStage, type StagePose, type Vec2 } from './titanStage';
 
 // THE TITAN OF THE CALDERA: a side-on boss fight on one halfpipe stage.
@@ -132,19 +134,6 @@ const FLAT_HOLD = flatShape(shape => {
 /** Closing on nothing as a grab lands, the thumb kept in as it is pressed flat: the claw's own thumb reached over the
  * coping into the pipe's wall. */
 const GRAB_CLAW = (() => { const shape = createHandShape(HAND_SHAPES.claw); shape.thumb = FLAT_HOLD.thumb; shape.curl.thumb = [...FLAT_HOLD.curl.thumb]; return shape; })();
-/** The flicking hand closed, the middle finger cocked behind the thumb; and the flick, that finger alone flung straight.
- * (Its other fingers loose and then flung straight with it, as they were, they hung out under the stage over the pipe
- * and stood out over the decks either side of the mark.) */
-const FLICK_LOAD = (() => {
-  const shape = createHandShape(HAND_SHAPES.fist);
-  shape.curl.middle = [.85, 1, .9]; shape.curl.thumb = [.5, .7, .55]; shape.thumb = .85;
-  return shape;
-})();
-const FLICK_SNAP = (() => {
-  const shape = createHandShape(HAND_SHAPES.fist);
-  shape.curl.middle = [-.2, -.1, 0]; shape.curl.thumb = [.45, .6, .4]; shape.thumb = .7;
-  return shape;
-})();
 /** A blow into the pipe fills it to just inside its copings and this high: a vert air over a coping is clear. */
 const PIPE_CLEAR = LIP - .7, PIPE_TOP = DECK + 3;
 /** The see-saw's pillar gives under a blow into the pipe and springs the stage back up (Hz, damping). */
@@ -258,12 +247,17 @@ interface Move {
   beat: number;
   /** When the move's last beat began (a hand lifting away), in move time. */
   since: number;
+  /** Keep the catch for the animation after 'since' switches to the lift. */
+  caught?: number;
   /** The rider stomped the hand this move laid down: it is snatched away, not dragged free. */
   stung: boolean;
 }
 
+/** Presentation samples the simulation's move and never advances it. */
+export type LukeMove = Readonly<Move>;
+
 /** What one hand is told to do this step, before it is carried into the world. */
-interface HandIntent {
+export interface HandIntent {
   stage: boolean;
   at: THREE.Vector3;
   aim: THREE.Vector3;
@@ -346,6 +340,8 @@ export class TitanEncounter implements BossEncounter {
   private readonly acting = new LukeActing();
   private readonly gust = new LukeGust();
   private wipe = -10;
+  private previousWipe = -10;
+  private wipeLead = 0;
   private shown = 0;
   private readonly arena: TitanArena;
   private readonly checkpoints: Checkpoint[];
@@ -371,9 +367,9 @@ export class TitanEncounter implements BossEncounter {
   private lostAt = -Infinity;
   private lostSide = 1;
   private lostToLens = false;
+  private readonly touch = typeof matchMedia === 'function' && touchControlsRequested();
   private viewport = 720;
   private bankDue = true;
-  private lastPresent = 0;
 
   // The rider, as last seen.
   private readonly riderPos = new THREE.Vector3();
@@ -454,7 +450,9 @@ export class TitanEncounter implements BossEncounter {
   private readonly marks: TitanMark[];
   // The brood, the finale's rock and the embers both throw.
   private readonly embers = new TitanEmbers();
-  private readonly crush = new LukeSlap(.993, true);
+  private readonly snap = new LukeSlap(.494, 'flick');
+  private snapAt = -Infinity;
+  private readonly crush = new LukeSlap(.993, 'deck');
   private crushAt = -Infinity;
   private readonly brood: TitanBrood;
   private readonly bomb: MagmaBomb;
@@ -516,7 +514,7 @@ export class TitanEncounter implements BossEncounter {
     this.world.add(this.arena.world, this.rig.object);
     this.brood = new TitanBrood(titanSurfaceY, this.acting, { lip: LIP, end: END });
     this.bomb = new MagmaBomb(this.embers);
-    root.add(this.world, this.arena.stage, this.brood.group, this.bomb.group, this.embers.mesh, this.gust, this.crush);
+    root.add(this.world, this.arena.stage, this.brood.group, this.bomb.group, this.embers.mesh, this.gust, this.crush, this.snap);
     this.marks = this.arena.marks;
     // His checkpoints are the round starts and the finale's: invisible and untouchable, banked by the fight itself.
     this.checkpoints = level.checkpoints.slice(0, 3);
@@ -599,9 +597,13 @@ export class TitanEncounter implements BossEncounter {
     const spitBack = m.kind === 'volley' && m.extra && m.beat === 1;
     const reply = returning ? Math.min(0,this.shown-m.since+this.stepDt-RETURN_FLIGHT*(m.extra ? .8 : 1)) :
       spitBack ? Math.max(0,this.shown-m.since+this.stepDt) : -10;
-    const performancePose = this.acting.sample(alpha, this.wipe, defeat, drops, sneeze, volley,
+    // The second wave starts on a fixed tick. Its lead-in can end a
+    // fraction of a tick earlier, with his fist already against his nose.
+    const wipe = Math.abs(this.wipe-this.previousWipe) < .1 ?
+      THREE.MathUtils.lerp(this.previousWipe,this.wipe,alpha) : this.wipe;
+    const performancePose = this.acting.sample(alpha, wipe, defeat, drops, sneeze, volley,
       this.health, reply, spitBack || (returning && this.volleyHits === 2 && !m.extra),
-      returning ? 0 : this.squeezeTime);
+      returning ? 0 : this.squeezeTime, m);
     const swing = this.shown-m.windup;
     // Lift his chin clear of his chest for the roar, then square up a
     // little on each inhale. His eyes stay on the growing glob.
@@ -615,25 +617,32 @@ export class TitanEncounter implements BossEncounter {
     this.rig.present(alpha, this.frame.inverse, defeat, rider, performancePose);
     this.world.matrix.copy(this.frame.inverse);
     this.world.matrixWorldNeedsUpdate = true;
-    const now = performance.now() / 1000;
-    const dt = this.lastPresent > 0 ? Math.min(.1, Math.max(0, now - this.lastPresent)) : 0;
-    this.lastPresent = now;
     this.brood.present(alpha, this.rig.wipe, drops);
     this.gust.present(sneeze-(1-alpha)*this.stepDt, this.rig.nostrils, volley);
-    this.arena.present(dt, rider, this.pipePose.head, this.brood.feet);
+    this.arena.present(alpha, defeat, rider, this.pipePose.head, this.brood.feet);
     this.bomb.present(alpha,performancePose.time,this.rig.nostrils[this.volleyHits%2],this.rig.lips,
       m.extra,this.stepDt,performancePose.impactLead,performancePose.recoil.catchTime);
     if (this.bomb.state === 'held' || this.bomb.state === 'fly' || this.bomb.state === 'back')
       this.rig.trackLob(this.bomb.group.position,smooth(this.shown/.38));
-    this.embers.present(alpha,this.rig.lips,performancePose.impactLead);
-    this.crush.presentDeck(this.time - (1-alpha)*this.stepDt - this.crushAt);
+    this.embers.present(alpha,this.rig.lips,performancePose.impactLead,this.bomb.origin);
+    const now = this.time - (1-alpha)*this.stepDt;
+    this.crush.presentBurst(now - this.crushAt);
+    this.snap.presentBurst((now - this.snapAt)*1.49);
   }
 
   setViewport(height: number): void { this.viewport = height; }
   consumeCameraCut(): boolean { const cut = this.cut; this.cut = false; return cut; }
 
   shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3, aspect: number): EncounterShot {
-    return this.solveShot(this.frame.drawnPose, rider, eye, target, aspect);
+    const shot = this.solveShot(this.frame.drawnPose, rider, eye, target, aspect);
+    if (this.touch && aspect < 1) {
+      // The touch lens also raises the horizon. Tilt up for the crown
+      // and keep the eyes below the meter, without moving the camera
+      // through the sight line between the board and the fingertips.
+      const span = 2*(eye.z-target.z)*Math.tan(shot.fov*Math.PI/360);
+      target.y += .293*(1-aspect)*span;
+    }
+    return shot;
   }
 
   /** The shot on a pose of the stage, round the rider's world point. */
@@ -646,7 +655,11 @@ export class TitanEncounter implements BossEncounter {
     // lens trailed it by its speed over 2.4, 19 m behind a stage at 46 m/s, and lost the rider off the frame.
     const flying = this.flying;
     const tall = flying ? FLY_TALL : this.round === 3 ? 36 : 31;
-    const height = Math.max(tall, 46 / Math.max(.3, aspect));
+    // CameraPortraitFraming already widens an upright touch viewport
+    // to a square and gives the extra height to the controls below.
+    // Backing up a second time shrinks the rider to half his size.
+    const aperture = Math.max(this.touch ? 1 : .3, aspect);
+    const height = Math.max(tall, 46 / aperture);
     const fov = 24;
     const distance = height / 2 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
     const lead = flying ? 1 / FLY_RESPONSE : 0;
@@ -655,12 +668,19 @@ export class TitanEncounter implements BossEncounter {
     const cy = _p2.y + (this.round === 3 ? 8.5 : 7) + above * (flying ? .45 : .3) + this.stageVel.y * lead;
     target.set(cx, cy, 0);
     eye.set(cx, cy + distance * .05, distance);
-    // Leave the playing shot unmodified through attacks, free flight
-    // and all parry windows. Only direct the camera in a safe beat.
+    // Hold the playing shot through attacks and parry windows.
+    // Direct the camera only when the rider has a safe beat.
     const m = this.move, t = Math.min(this.shown,m.t);
+    if (m.kind === 'sneeze' && !this.riderDead) {
+      // Make room above the diadem as he draws breath. Keep the
+      // same angle and scale, and ease back down ahead of the gust.
+      const h = 2.41*smooth((t-m.windup+1.184)/.736)*(1-smooth((t-m.windup+.31)/.469));
+      const lift = h*(1-smooth((height-36)/5));
+      target.y += lift;
+      eye.y += lift;
+    }
     const nose = this.rig.nose;
     const focus = placeOnStage(pose,nose.x,nose.y,_q2);
-    const aperture = Math.max(.3,aspect);
     // A phone has much more headroom. Let the face fill the space
     // between moves while the riding shot still shows both lips.
     const portrait = 1-smooth((aperture-.58)/.72);
@@ -710,7 +730,8 @@ export class TitanEncounter implements BossEncounter {
       const depth = span*.5/Math.tan(lens*Math.PI/360);
       target.lerp(_v.set(x,y,z),k);
       eye.lerp(_u.set(x+slide,y+tilt,z+depth),k);
-      return { fov: fov+(lens-fov)*k, response: 5.4+2.7*k, near: 4.25 };
+      const follow = m.kind === 'heave' ? (flying ? FLY_RESPONSE : 2.4) : 5.4;
+      return { fov: fov+(lens-fov)*k, response: follow+(8.1-follow)*k, near: 4.25 };
     };
     if (m.kind === 'intro') {
       // Over the west coping, almost at board height. Arc across his
@@ -718,17 +739,25 @@ export class TitanEncounter implements BossEncounter {
       const arc = smoother(t/3.19);
       const hero = smooth((t-1.27)/1.58);
       const lift = smooth((t-1.46)/1.52);
-      const x = -6.37+3.06*arc;
+      // From a phone the gap under the pipe is in shot. Start
+      // tight on the rider beside the hand. Pull around the pillar
+      // as the crown peeks over the lip.
+      const narrow = this.touch ? 1-smooth((aspect-.736)/.264) : 0;
+      const west = narrow*(1-smoother((t-1.014)/.841));
+      const x = -6.37+3.06*arc-5.28*west;
       // Hold the bottom of the stage below frame until he peeks over
       // the coping. Otherwise the smile arrives beneath it before the eyes.
-      const y = 9.57 + 4.32*lift;
+      const y = 9.57 + 4.32*lift-2.97*west;
       const easeOut = 1-smoother((t-2.66)/.95);
       // On a tall screen, open on the rider at the lip. Widen to the
       // whole spread once Luke's chin is safely behind the stonework.
       const width = 31.8-5.8*hero;
-      const reveal = THREE.MathUtils.lerp(Math.min(width,21.7*aperture),width,smoother((t-1.42)/.93));
-      return push(easeOut,x,y,-.83-4.17*hero,21.7-3.48*hero,reveal,
-        25.8+5.6*hero,-9.3+11.67*arc,-5.77-3.84*hero);
+      const high = 21.7-3.48*hero-10.84*west;
+      const reveal = THREE.MathUtils.lerp(Math.min(width,(21.7-10.84*west)*aperture),width,smoother((t-1.42)/.93));
+      const around = narrow*(1-smoother((t-1.42)/1.176));
+      const slide = THREE.MathUtils.lerp(-9.3+11.67*arc,-x+1.27-2.13*west,around);
+      return push(easeOut,x,y,-.83-4.17*hero,high,reveal,
+        25.8+5.6*hero-12.32*west,slide,-5.77-3.84*hero+1.84*west);
     }
     // Ride the ricochet off the deck into his cheek. Track the hand's
     // side of the face until impact, then look across to the recoil.
@@ -776,14 +805,30 @@ export class TitanEncounter implements BossEncounter {
       const k = smooth(t/.806)*(1-smoother((t-(tear ? 2.563 : 1.831))/1.05));
       const grip = placeOnStage(pose,side*GRIP_X,GRIP_Y,_f2);
       const x = THREE.MathUtils.lerp(grip.x*.72,focus.x*.69,rise);
-      const y = THREE.MathUtils.lerp(grip.y+(tear ? 7.97 : 6.934),focus.y-3.52,rise);
-      return push(k,x,y,-1.34,22.91+2.1*rise,33.57+4.1*rise-6.3*portrait,30.4,
+      const y = THREE.MathUtils.lerp(grip.y+(tear ? 12.18 : 9.15),focus.y-(tear ? 1.1 : .17),rise);
+      return push(k,x,y,-1.34,(tear ? 27.24 : 26.11)+.946*rise,33.57+4.1*rise-6.3*portrait,30.4,
         side*(14.9-18.1*rise),-8.68+10.6*rise);
     }
     if (m.kind === 'heave' && t < HEAVE_DIP) {
       // Drop into the crouch with Luke and leave time to see the launch.
       const k = smooth(t/.55)*(1-smoother((t-.681)/.66));
       return push(k,cx,cy-1.42,-1.53,23.4,36.6,32.3,this.heaveSide*9.12,-9.86);
+    }
+    if (m.kind === 'heave' && t >= HEAVE_DIP) {
+      // From underneath the falling pipe we can see the catch coming.
+      // Track its travel all the way through the arc and return to
+      // playing height before his hands close around the stage.
+      const flight = t-HEAVE_DIP-HEAVE_THRUST;
+      const rise = smoother((flight+.12)/1.13);
+      const fall = smoother((flight-HEAVE_FLIGHT+1.278)/1.125);
+      const k = rise*(1-fall);
+      const arc = smoother(flight/HEAVE_FLIGHT);
+      const y = cy-21.194+.056*above;
+      // On a near-square screen the reach is wider than the slab.
+      // Follow the loft from farther underneath so the palms fan
+      // out on both sides and the pipe clears the eyes at its apex.
+      const room = 1-smooth((aperture-1)/.58);
+      return push(k,cx*.786,y,0,42.3,43.7+22.47*room,29.6,this.heaveSide*(12.9-25.8*arc)*(1-.26*room),-10.946-13.97*room);
     }
     if (m.kind === 'fury') {
       const u = t/m.windup;
@@ -792,13 +837,13 @@ export class TitanEncounter implements BossEncounter {
       // His jaw lifts several metres in the roar. Widen with the
       // inhale, keeping his eyes above the glow and the rider below it.
       const room = smoother((u-.167)/.208);
-      return push(k,focus.x,focus.y-1.53,-2.73,17.82+5.46*room,27.3-8.3*portrait,31.5,-10.16+17.98*arc,-9.61+4.46*arc);
+      return push(k,focus.x,focus.y-1.04,-2.73,22.43+3.57*room,27.3-8.3*portrait,31.5,-10.16+17.98*arc,-9.61+4.46*arc);
     }
     if (this.wipe > -1.97 || m.kind === 'brood') {
       // A modest push during each wave. Follow the knuckles in world space,
       // so the hand crossing the face carries the lens along the same arc.
       const rub = this.rig.wipe;
-      const w = this.wipe;
+      const w = this.acting.reaction.wipe;
       const active = m.kind === 'brood' ? 1 : smooth((w+1.97)/.64);
       const follow = rub.reach*smooth((w+1.41)/.49)*(1-smooth((w+.44)/.61));
       const cutIn = smooth((w+1.65)/.72)*(1-smoother((w+.66)/.86));
@@ -835,19 +880,25 @@ export class TitanEncounter implements BossEncounter {
       // See the knockout before widening to catch *both* the rider and
       // Luke falling after him, then settle at the landing for the splash.
       const wide = smoother((t-.56)/.994);
-      const k = smooth(t/.347)*(1-smoother((t-3.641)/.999));
+      const release = 3.641+.551*portrait;
+      const k = smooth(t/.347)*(1-smoother((t-release)/(4.64-release)));
       const bottom = _p2.y-7;
       const top = Math.max(bottom+34,focus.y+10.6);
       // Give the board some space below its wheels through the first
       // lurch, especially if the rider parried from the far lip.
-      const y = THREE.MathUtils.lerp(focus.y-1.15,(bottom+top)*.5-.715,wide);
-      const span = THREE.MathUtils.lerp(22.6,top-bottom+4,wide);
+      const reach = smoother((t-1.724)/.617)*(1-smoother((t-3.46)/.878));
+      // Rise with the escaping hands. Splitting the extra span
+      // above and below leaves room for the rebound off the shelf.
+      const flail = smoother((t-1.813)/.653)*(1-smoother((t-3.895)/.564));
+      const y = THREE.MathUtils.lerp(focus.y-.846,(bottom+top)*.5-.715,wide)+1.49*reach+1.209*flail;
+      const span = THREE.MathUtils.lerp(23.83,top-bottom+4,wide)+4.36*reach+1.73*flail;
       // The last return can come from the floor or either lip. Open
       // the frame downwards if the rider starts low on the falling side.
       const room = Math.max(0,y-rider.y-span*.342)*(1-smoother((t-1.576)/.49));
       const x = focus.x*(1-wide);
       const crop = Math.max(0,Math.min(9.63,36-2.54*(Math.abs(rider.x-x)+1.34)));
-      const width = 36+10*wide-portrait*crop*(1-wide);
+      const arms = smoother((t-1.743)/.713);
+      const width = 36+10*wide-portrait*crop*(1-wide)+(17.12+9.38*portrait)*arms;
       return push(k,x,y-.63*room,-2.37,span+room,width,
         27.6,-3.62+7.37*wide,-3.16+6.817*wide);
     }
@@ -891,7 +942,7 @@ export class TitanEncounter implements BossEncounter {
   }
 
   private startRound(round: number, opening: MoveKind, settle: boolean): void {
-    if (settle) { this.plate.restart++; this.acting.reset(); this.wipe = -10; }
+    if (settle) { this.plate.restart++; this.acting.reset(); this.previousWipe = this.wipe = -10; }
     this.round = round;
     this.roundOver = false;
     this.pattern = 0;
@@ -903,6 +954,7 @@ export class TitanEncounter implements BossEncounter {
     this.tossY = 0; this.tossRho = 0; this.tossRate = 0; this.tossRhoRate = 0; this.breath = 0; this.breathRate = 0;
     this.window = 0; this.windowKind = null; this.vulnerable = false;
     this.brood.clear(); this.bomb.clear(); this.embers.clear(); this.bombEvent = null;
+    this.snapAt = -Infinity; this.snap.visible = false;
     this.crushAt = -Infinity; this.crush.visible = false;
     this.impactHold = this.squeezeTime = 0;
     this.volleyHits = 0;
@@ -948,6 +1000,7 @@ export class TitanEncounter implements BossEncounter {
     this.solidGeometry.dispose(); this.solidMaterial.dispose();
     this.acting.reset();
     this.brood.dispose(); this.bomb.dispose(); this.embers.dispose();
+    this.snap.removeFromParent(); this.snap.dispose();
     this.crush.removeFromParent(); this.crush.dispose();
     this.gust.dispose();
     this.arena.dispose();
@@ -1120,6 +1173,10 @@ export class TitanEncounter implements BossEncounter {
       }
       rider.kill(hazard.cause, _v);
       const m = this.move;
+      if (!rider.alive && d && hazard.cause === 'flick') {
+        this.snapAt = this.time - this.stepDt*.4;
+        this.snap.position.set(d.x,d.y,-.23);
+      }
       if (!rider.alive && hazard.cause === 'crush' && (m.kind === 'hammer' || m.kind === 'grab' || m.kind === 'toss')) {
         // His thumb can end the run before the flat of his hand comes
         // down. Time the drawing to the palm crossing the skater's head.
@@ -1221,7 +1278,7 @@ export class TitanEncounter implements BossEncounter {
     this.measureFace();
     this.support = this.supportNow();
     this.toLevel(this.rig.colliders.mouth, this.mouth);
-    this.arena.update(dt, this.move.kind === 'defeat' ? this.move.t : 0);
+    this.arena.update(dt);
     this.hideCheckpoints();
     this.vulnerable = !this.riderDead && this.windowKind !== null && this.window > 0;
     this.rig.glow.eyes = THREE.MathUtils.lerp(this.rig.glow.eyes, this.defeated ? .05 : this.finale ? 1 : .55, 1 - Math.exp(-dt * 6));
@@ -2002,6 +2059,7 @@ export class TitanEncounter implements BossEncounter {
       return;
     }
     hand.pin = false; hand.follow = 2.8; hand.damping = .7;
+    if (this.crossed(W+STRIKE+PLANT)) this.acting.liftFist(side);
     hand.at.set(strike.x, strike.y + 12, depth);
     const lifting = after - STRIKE - PLANT;
     if (lifting > .19) copyHandShape(hand.shape, HAND_SHAPES.relaxed);
@@ -2077,6 +2135,7 @@ export class TitanEncounter implements BossEncounter {
       if (a > FLICK_WALL && a < FLICK_IN) { m.x = m.s * (a - FLICK_WALL < FLICK_IN - a ? FLICK_WALL : FLICK_IN); this.flickRun = TitanEncounter.flickRunAt(m.x); }
     }
     const at = this.flickPoint(m.x, _f2), floor = titanSurfaceY(at.x);
+    if (this.crossed(W-FLICK_LOCK)) this.acting.aimFlick(at.x,at.y,W-m.t);
     // The cocked finger's knuckle is steered onto the mark: what the last step missed by is taken off this one.
     // (Only once the mark has stopped and the hand has come down: a mark on the move, or the way down, is no miss.)
     const fix = this.aimFix[side], knuckle = this.flickKnuckle[side];
@@ -2097,7 +2156,7 @@ export class TitanEncounter implements BossEncounter {
       hand.at.set(wx, wy + 7 * (1 - k), wz - 4 * (1 - k)); hand.follow = 3.4; hand.damping = .65; hand.pin = m.t > W - .12;
       mark.heat = clamp(m.t / W, .1, 1);
       mark.strike(at.x - FLICK_HALF - .1, at.x + FLICK_HALF + .1, floor, 3.2);
-      ring.heat = mark.heat; ring.circle(at.x, at.y, 1.05 + .25 * (1 - mark.heat));
+      ring.heat = mark.heat; ring.circle(at.x, at.y, 1.05 + .25 * (1 - mark.heat),m.t-W+FLICK_LOCK);
       if (this.crossed(W - FLICK_LOCK)) this.acting.roar('bark', 1.06);
       return;
     }
@@ -2109,7 +2168,7 @@ export class TitanEncounter implements BossEncounter {
       const u = clamp(after / SNAP, 0, 1);
       hand.pin = true; hand.at.set(wx, wy, wz + 1.4 * smooth(u));
       mark.heat = 1; ring.heat = 1;
-      if (after < SNAP) { mark.strike(at.x - FLICK_HALF - .1, at.x + FLICK_HALF + .1, floor, 3.2); ring.circle(at.x, at.y, 1.05); }
+      if (after < SNAP) { mark.strike(at.x - FLICK_HALF - .1, at.x + FLICK_HALF + .1, floor, 3.2); ring.circle(at.x, at.y, 1.05,after+FLICK_LOCK); }
       if (u > .45) this.hazards.push({ box: { x0: at.x - FLICK_REACH, x1: at.x + FLICK_REACH, y0: at.y - FLICK_REACH, y1: at.y + FLICK_REACH },
         cause: 'flick', disc: { x: at.x, y: at.y, r: FLICK_REACH } });
       if (m.beat === 0 && u > .45) { m.beat = 1; voice.kick(); this.shake = Math.max(this.shake, .35); }
@@ -2291,7 +2350,7 @@ export class TitanEncounter implements BossEncounter {
     if (this.defeated) { this.leaveFrom(); this.begin('defeat'); return; }
     // Settled. He lets go of one end and comes over the deck the rider is on (the pipe is safe from it).
     const s = this.riderPos.x >= 0 ? 1 : -1, hits = ROUND_HEALTH[2] - this.health;
-    m.beat = 3; m.since = m.t;
+    m.beat = 3; m.since = m.caught = m.t;
     m.s = s; m.side = s > 0 ? 'l' : 'r'; m.x = s * PRONE_X;
     m.windup = [1.3, 1.15, 1][Math.min(2, hits)] + this.escapeTime(s);
   }
@@ -2439,15 +2498,20 @@ export class TitanEncounter implements BossEncounter {
   /** Start the lift during the existing anticipation before each wave. Keep
    * the same release ticks, including a restart from either checkpoint. */
   private cueWipe(m: Move): void {
-    const last = this.wipe;
+    const last = this.previousWipe = this.wipe;
     this.wipe = -10;
     if (this.round < 2 || this.broodDone[this.round] || this.finale || this.defeated) return;
     const release = this.round === 2 ? THROW : SCATTER;
     if (m.kind === 'idle' || m.kind === 'ready')
       this.wipe = m.t - (m.kind === 'ready' ? 1.5+this.stepDt : m.windup) - release;
     else if (m.kind === 'brood') {
-      if (m.beat !== 2) this.wipe = m.t-release;
-      else if (m.x === 0) this.wipe = m.t-m.since-.9-release-this.stepDt*.5;
+      if (m.beat !== 2) {
+        // The wait for the next wave can end on either side of the
+        // half-step. Keep the wrist speed continuous through the join
+        // and ease the small difference out before the actual release.
+        if (m.t === 0) this.wipeLead = Math.abs(last+release) < .05 ? last+release+this.stepDt : 0;
+        this.wipe = m.t-release+this.wipeLead*(1-smooth(m.t/.33));
+      } else if (m.x === 0) this.wipe = m.t-m.since-.9-release-this.stepDt*.5;
     }
     if (this.riderDead || this.wipe < -1.5) return;
     if (last < -1.33 && this.wipe >= -1.33) this.acting.wet('sniff', .65, 1.31);
@@ -2645,7 +2709,13 @@ export class TitanEncounter implements BossEncounter {
     this.wantFace(0, FACE_Y, smooth(m.t / Math.min(1.2, T * .5)));
     this.lookOn = 1; this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
     if (this.crossed(.1)) { this.tossRate -= 2.4; this.shake = Math.max(this.shake, .4); }
-    if (this.crossed(roarAt)) { this.acting.roar('growl', 1.08); this.shake = Math.max(this.shake, .7); this.rig.glow.flash = .6; }
+    if (this.crossed(roarAt)) {
+      // The restart has only 1.12 seconds left here. The snarl
+      // crests half a second in, on the shortened jaw accent.
+      if (T < 2) this.acting.roar('snarl', 1.19);
+      else this.acting.roar('growl', 1.08);
+      this.shake = Math.max(this.shake, .7); this.rig.glow.flash = .6;
+    }
     const roaring = clamp((m.t - roarAt) / .25, 0, 1) * clamp((T - .2 - m.t) / .4, 0, 1);
     this.jawWant = roaring;
     this.pitchWant = -.22 * roaring;
@@ -2677,7 +2747,7 @@ export class TitanEncounter implements BossEncounter {
       this.rig.glow.maw = Math.max(this.rig.glow.maw, .45 + .55 * k);
       this.bomb.hold(this.mouth, k);
       m.x = this.rockAim();
-      this.rockMarks(m.x, .15 + .85 * k);
+      this.rockMarks(m.x, .15 + .85 * k,m.t-W);
       this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
       if (m.t < W) return;
       this.acting.breath('volley', 1.04-.068*hits);
@@ -2691,7 +2761,7 @@ export class TitanEncounter implements BossEncounter {
       const after = m.t-m.since;
       this.jawWant = .2+.6*Math.exp(-after*5)+(m.extra ? .58*Math.sin(after*16-1.36)*Math.exp(-after*3.3) : 0);
       this.pitchWant = .22 * Math.exp(-(m.t - m.since) * 4);
-      this.rockMarks(m.x, 1);
+      this.rockMarks(m.x, 1,after);
       this.toWorld(this.bomb.pos.x, this.bomb.pos.y, 0, this.lookWant);
       if (this.bomb.state === 'back') { m.beat = 2; m.since = m.t; mark.hide(); ring.hide(); return; }
       if (this.bombEvent === 'landed') { this.burstRock(); m.beat = 3; m.since = m.t; mark.hide(); ring.hide(); return; }
@@ -2748,11 +2818,11 @@ export class TitanEncounter implements BossEncounter {
 
   /** The rock's mark: a beam over where it will land, as wide as its burst reaches a body (BLAST_REACH and a
    * body's half width). Keep the ring a finger's width above the coping. */
-  private rockMarks(x: number, heat: number): void {
+  private rockMarks(x: number, heat: number, lockedFor: number): void {
     const floor = titanSurfaceY(x), mark = this.marks[3], ring = this.marks[5];
     mark.heat = heat; mark.strike(x - BLAST_REACH - .5, x + BLAST_REACH + .5, floor, 4.5);
     const radius = 1.18+.41*(1-heat);
-    ring.heat = heat; ring.circle(x, floor+radius+.235, radius);
+    ring.heat = heat; ring.circle(x, floor+radius+.235, radius,lockedFor);
   }
 
   /** Spit the rock from his mouth to land on x, `flight` seconds on, lobbed over the line between them. */
@@ -2765,7 +2835,7 @@ export class TitanEncounter implements BossEncounter {
     this.shake = Math.max(this.shake, .3);
     const extra = this.move.extra;
     const p = this.toLevel(extra ? this.rig.fixedFace.lips : this.rig.fixedFace.nose,_v);
-    this.embers.burst(p.x+(extra ? 0 : this.volleyHits%2 ? 1.24 : -1.24),p.y-(extra ? 0 : .94),p.z+1,10,7,.25,1,.7);
+    this.embers.sneeze(p.x+(extra ? 0 : this.volleyHits%2 ? 1.24 : -1.24),p.y-(extra ? 0 : .94),p.z+1,flight);
   }
 
   /** A rock bursts where it is (landed, or walked into). */
@@ -2824,33 +2894,16 @@ export class TitanEncounter implements BossEncounter {
       this.carry(to, m.t / 2.4, 2.4, this.frame.pose);
       if (this.drop.rest < 0 && m.t > 2.4) this.drop.rest = m.t;
     }
+    const head = this.rig.colliders.head.center;
+    for (const side of SIDES) reel(this.intents[side],side,head,m.t,dropping);
     if (m.t < 2.4) {
-      // Reeling: his hands to his face, each once it has let go of the stage, staggering back.
-      const head = this.rig.colliders.head.center;
-      for (const side of SIDES) {
-        // (a hand still on its end keeps its grip: idleIntents')
-        if (dropping && m.t < DROP_SLIP + (side === 'l' ? 0 : DROP_LETGO)) continue;
-        const hand = this.intents[side], k = sideSign(side);
-        hand.stage = false; hand.pin = false; hand.follow = 2.2; hand.damping = .65; hand.fingerFollow = 4;
-        // Cradle his temples, squeeze once, then fling his hands wide.
-        // The stunned eyes need a beat in the clear before the scramble.
-        const alarm = smooth((m.t-1.19)/.49)*(1-smooth((m.t-1.83)/.48));
-        hand.at.set(head.x+k*(15.4-9.9*alarm),head.y-4.8+alarm*3.3+Math.sin(m.t*5+k)*.8,head.z+6);
-        hand.aim.set(-k*(.16+.54*alarm),.85-.35*alarm,-.4).normalize(); hand.dorsal.set(k * .3, 0, 1).normalize();
-        copyHandShape(hand.shape, HAND_SHAPES.claw);
-      }
       this.bodyForce.set(Math.sin(m.t * 2.3) * 2.2, -1 - m.t * .6, -1 - m.t * 1.6); this.bodyForced = true;
       this.pitchWant = -.18 - .1 * Math.sin(m.t * 3);
     } else {
       // Toppling back into the abyss, arms thrown up.
       const f = m.t - 2.4;
-      for (const side of SIDES) {
-        const hand = this.intents[side], k = sideSign(side);
-        hand.stage = false; hand.pin = false; hand.follow = 1.6; hand.damping = .7; hand.fingerFollow = 3;
-        hand.at.set(k * (14 + f * 3), 8 - f * f * 9, -14 - f * 5);
-        copyHandShape(hand.shape, HAND_SHAPES.open);
-      }
-      this.bodyForce.set(0, -2.4 - f * f * 10, -4.8 - f * 7); this.bodyForced = true;
+      const sway = 2.2*Math.sin(m.t*2.3)*(1-smooth(f/.63));
+      this.bodyForce.set(sway, -2.44-.6*f-f*f*9.65, -4.84-1.6*f-5.4*f*smooth(f/.55)); this.bodyForced = true;
       this.pitchWant = -.4;
       if (m.t > SPLASH_AT) {
         // The water catches his weight. A delayed second crest tips
@@ -2861,7 +2914,7 @@ export class TitanEncounter implements BossEncounter {
         this.bodyForce.x = 1.27*rise*Math.sin(1.3*u);
         // Carry the fall's backward speed into the splash. Water
         // checks it before he can slide out of the final shot.
-        this.bodyForce.z = -4.8-7*(SPLASH_AT-2.4)-2.8*(1-Math.exp(-2.5*u));
+        this.bodyForce.z = -4.84-7*(SPLASH_AT-2.4)-2.8*(1-Math.exp(-2.5*u));
         this.pitchWant += rise*(.069-.134*wave);
       }
     }

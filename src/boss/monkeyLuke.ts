@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { TITAN_END_X, TITAN_STAGE } from '../levels/caldera-vert';
-import { SEA, SPLASH_AT } from './lukeLagoon';
+import { legShader, SEA, SPLASH_AT, washShader } from './lukeLagoon';
 import { biteShader, enamelShader, LukeTeeth } from './lukeTeeth';
 import type { LukePose } from './lukeActing';
 import { DROP_LETGO, DROP_SLIP, stroke } from './lukeRecoil';
@@ -35,7 +35,7 @@ const armFit = {
 const GRIP = [
   { digit: 'index',  seat: [-.05, .50,-.63], root: [  2.6,15.9], curl: [ 7.9,58.1], tip: .81, roll: 23, give: .23 },
   { digit: 'middle', seat: [-.06, .15,-1.1], root: [  1.3,12.3], curl: [15.8,61.7], tip: .74, roll: 24, give: .24 },
-  { digit: 'ring',   seat: [-.10, .12,-.53], root: [ -2.1, 8.7], curl: [21.2,60.4], tip: .83, roll: 27, give: .21 },
+  { digit: 'ring',   seat: [-.10, .12,-.34], root: [ -2.1, 8.7], curl: [21.2,60.4], tip: .83, roll: 27, give: .21 },
   { digit: 'pinky',  seat: [-.36,1.26,-.12], root: [-10.9, 5.2], curl: [17.5,49.5], tip: .72, roll: 31, give: .09 },
 ] as const;
 
@@ -57,6 +57,7 @@ export class MonkeyLuke {
   private readonly jawRest: THREE.Quaternion;
   private readonly chinRest = new THREE.Vector3();
   private readonly eyes: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>[] = [];
+  private readonly fingerShade = { value: [] as THREE.Vector3[] };
   private readonly sunshade = { value: new THREE.Vector3() };
   private readonly left = { value: new THREE.Vector3() };
   private readonly right = { value: new THREE.Vector3() };
@@ -65,6 +66,13 @@ export class MonkeyLuke {
   private readonly joint = new THREE.Matrix4();
   private readonly grain = brushing();
   private readonly heat = { value: new THREE.Vector4() };
+  private readonly lastHeat = new THREE.Vector4();
+  private readonly nextHeat = new THREE.Vector4();
+  private readonly sight = { value: new THREE.Vector4() };
+  private readonly lastSight = new THREE.Vector4();
+  private readonly nextSight = new THREE.Vector4();
+  private readonly attention = { value: new THREE.Vector4(0,0,0,0) };
+  private readonly hair = { value: new THREE.Vector3() };
   private readonly rider = { value: new THREE.Vector4(0, 0, 0, 0) };
   private readonly cool = { value: 0 };
   private readonly splash = { value: new THREE.Vector4(-SPLASH_AT, 0, 0, 0) };
@@ -85,12 +93,12 @@ export class MonkeyLuke {
   private readonly skin = new THREE.ShaderMaterial({
     name: 'Luke · island sunlight',
     uniforms: {
-      flare: { value: 0 }, tonguePose: { value: new THREE.Vector3() }, restHead: { value: new THREE.Matrix4() },
-      damage: this.damage, tissue: this.tissue, brows: this.brows, headFromRig: { value: new THREE.Matrix4() }, jawShape: { value: new THREE.Vector2() },
+      flare: { value: 0 }, pressure: { value: 0 }, tonguePose: { value: new THREE.Vector4() }, restHead: { value: new THREE.Matrix4() },
+      damage: this.damage, tissue: this.tissue, brows: this.brows, hair: this.hair, headFromRig: { value: new THREE.Matrix4() }, jawShape: { value: new THREE.Vector2() },
       grain: { value: this.grain }, heat: this.heat, cool: this.cool,
       rider: this.rider, wince: this.wince, mood: this.mood, splash: this.splash,
       cuff: this.cuff, sleeve: this.sleeve, cuffAxis: this.cuffAxis, cuffNormal: this.cuffNormal,
-      muzzle: this.sunshade, leftHand: this.left, rightHand: this.right, rigScale: { value: 1 }, aboveSea: { value: -SEA },
+      muzzle: this.sunshade, leftHand: this.left, rightHand: this.right, pads: this.fingerShade, rigScale: { value: 1 }, aboveSea: { value: new THREE.Vector3() },
     },
     vertexColors: true, vertexShader: skinVertex, fragmentShader: skinFragment,
   });
@@ -111,6 +119,8 @@ export class MonkeyLuke {
     const { bones, boneInverses } = rig.skeleton;
     this.palette = new THREE.Skeleton(bones, boneInverses.map(bind => bind.clone()));
     this.skin.uniforms.restHead.value.copy(boneInverses[bones.indexOf(rig.bone('head'))]).invert();
+    this.skin.uniforms.stride = { value: rig.stride };
+    this.skin.uniforms.pelvis = { value: bones.indexOf(rig.bone('pelvis')) };
     this.jaw = bones.indexOf(rig.bone('jaw'));
     this.jawRest = bones[this.jaw].quaternion.clone();
     this.chinRest.set(0, -.64, 3.26).multiplyScalar(rig.size)
@@ -125,6 +135,7 @@ export class MonkeyLuke {
           const rest = new THREE.Vector3(0, y*rig.size, 0).applyMatrix4(scaled.copy(boneInverses[index]).invert());
           this.pads.push({ index, rest });
           this.palms.fingers.push(new THREE.Vector3(0,-100,0));
+          this.fingerShade.value.push(new THREE.Vector3(0,-100,0));
         }
       }
     }
@@ -175,8 +186,10 @@ export class MonkeyLuke {
     const sign = side === 'l' ? 1 : -1;
     const eye = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), new THREE.ShaderMaterial({
       name: 'Luke · amber eyes', vertexShader: eyeVertex, fragmentShader: eyeFragment,
-      uniforms: { expression: { value: new THREE.Vector4() }, signX: { value: sign }, peek: { value: 0 }, damage: this.damage,
-        mood: this.mood, glance: this.glance, dizzy: this.dizzy, lids: this.lids },
+      uniforms: { expression: this.sight, signX: { value: sign }, peek: { value: 0 }, crosses: { value: 0 }, damage: this.damage,
+        eyeInRig: { value: new THREE.Matrix4() }, rigScale: this.skin.uniforms.rigScale,
+        leftHand: this.left, rightHand: this.right, pads: this.fingerShade,
+        mood: this.mood, glance: this.glance, attention: this.attention, dizzy: this.dizzy, lids: this.lids },
     }));
     // +Y comes out of the eye socket, +Z is up. Keep a little cornea above the eyelid.
     eye.name = `Luke · eye ${side}`;
@@ -189,10 +202,17 @@ export class MonkeyLuke {
 
   /** Add to this frame's interpolated look. Leave the fixed-step hit volumes,
    * rock socket and original jaw spring alone. */
-  act(pose?: LukePose): void {
+  act(pose: LukePose | undefined, alpha: number): void {
     this.pose = pose;
+    this.heat.value.lerpVectors(this.lastHeat,this.nextHeat,alpha);
+    this.sight.value.lerpVectors(this.lastSight,this.nextSight,alpha);
+    for (const eye of this.eyes) {
+      eye.material.uniforms.peek.value = pose?.peek ?? 0;
+      eye.material.uniforms.crosses.value = pose?.gesture.crosses ?? 0;
+    }
     this.palms.press = pose?.press ?? 0;
     this.skin.uniforms.flare.value = pose?.flare ?? 0;
+    this.skin.uniforms.pressure.value = pose?.gesture.pressure ?? 0;
     if (!pose) {
       this.tissue.value.set(0,0,0,0);
       this.lids.value.set(0,0,0,0);
@@ -201,9 +221,13 @@ export class MonkeyLuke {
       this.mood.value.set(0,0,0,0);
       this.dizzy.value.set(0,0,0);
       this.glance.value.z = 0;
+      this.attention.value.set(0,0,0,0);
+      this.hair.value.set(0,0,0);
       return;
     }
-    const { recoil } = pose;
+    const { recoil, gesture } = pose;
+    this.attention.value.copy(gesture.eyes);
+    this.hair.value.copy(gesture.hair);
     this.tissue.value.copy(recoil.tissue);
     this.lids.value.copy(recoil.lids);
     this.brows.value.copy(recoil.brows);
@@ -219,10 +243,11 @@ export class MonkeyLuke {
     const follow = smooth(t,-.371,-.194)*(1-smooth(t-pose.lastDrop,.126,.571));
     const fall = smooth(t,-.083,.311);
     const down = pose.drops.length === 3 ? .117 : .057;
-    this.glance.value.set(.288-.365*fall,-down-.274*fall,follow*.91);
-    if (pose.slap < 0) {
+    this.glance.value.copy(gesture.glance);
+    this.focus(.414-.379*fall,-down-.316*fall,follow*.945);
+    if (pose.slap < 0 && pose.slap > -.475) {
       const spot = smooth(pose.slap,-.45,-.22);
-      this.glance.value.set((pose.hand === 'l' ? .43 : -.43),-.35+.425*spot,
+      this.focus(pose.hand === 'l' ? .43 : -.43,-.35+.425*spot,
         smooth(pose.slap,-.475,-.286)*(1-smooth(pose.slap,-.143,-.012)));
     }
     head.rotateX(pose.pitch+.106*smooth(t,.033,.413)*follow);
@@ -242,7 +267,7 @@ export class MonkeyLuke {
   present(stretches: ReadonlyMap<string, { shown: number }>, deckFromWorld?: THREE.Matrix4, defeat = 0,
     rider?: THREE.Vector3): void {
     const size = this.rig.size;
-    this.skin.uniforms.aboveSea.value = this.rig.object.position.y - SEA;
+    this.skin.uniforms.aboveSea.value.copy(this.rig.object.position).y -= SEA;
     this.skin.uniforms.headFromRig.value.copy(this.rig.bone('head').matrixWorld).invert()
       .multiply(this.rig.object.matrixWorld);
     this.joint.copy(this.rig.object.matrixWorld).invert();
@@ -257,7 +282,7 @@ export class MonkeyLuke {
     }
     if (deckFromWorld) {
       this.contact(deckFromWorld);
-      const focus = this.pose?.recoil.focus;
+      const focus = this.pose && Math.max(this.pose.recoil.focus, this.pose.gesture.track);
       if (focus && rider) this.track(rider,focus,1.38);
     }
     this.cool.value = THREE.MathUtils.smoothstep(defeat, 3.61, 4.39);
@@ -265,11 +290,11 @@ export class MonkeyLuke {
     // Bunch the muzzle on impact, then let it settle over the open jaw.
     const age = defeat - SPLASH_AT;
     const smooth = THREE.MathUtils.smoothstep;
-    const delay = Math.max(0,defeat-.421);
     const settle = Math.max(0,age-.104);
-    this.skin.uniforms.tonguePose.value.set(smooth(delay,0,.362),
-      .39*Math.sin(14*delay)*Math.exp(-2.36*delay) + .25*Math.sin(16*settle)*Math.exp(-2.71*settle),
-      .23*Math.sin(9*delay)*Math.exp(-1.44*delay));
+    const tip = this.pose?.gesture.tip;
+    this.skin.uniforms.tonguePose.value.set(this.pose?.gesture.loll ?? 0,
+      (tip?.x ?? 0)+.31*Math.sin(16*settle)*Math.exp(-2.71*settle),
+      (tip?.y ?? 0), this.pose?.curl ?? 0);
     this.splash.value.set(age, smooth(age,.012,.204)*(1-smooth(age,.207,.578)),
       smooth(age,.284,1.163), this.rig.root.position.z);
     const slump = THREE.MathUtils.smoothstep(defeat, 1.46, 2.62);
@@ -303,10 +328,14 @@ export class MonkeyLuke {
       }
       if (deckFromWorld) p.applyMatrix4(this.toDeck);
     }
-    if (deckFromWorld) for (let i=0; i<this.pads.length; i++) {
+    for (const eye of this.eyes)
+      eye.material.uniforms.eyeInRig.value.multiplyMatrices(this.joint,eye.matrixWorld);
+    for (let i=0; i<this.pads.length; i++) {
       const { index, rest } = this.pads[i];
-      this.palms.fingers[i].copy(rest).applyMatrix4(this.palette.boneInverses[index])
-        .applyMatrix4(this.palette.bones[index].matrixWorld).applyMatrix4(this.toDeck);
+      const point = this.palms.fingers[i].copy(rest).applyMatrix4(this.palette.boneInverses[index])
+        .applyMatrix4(this.palette.bones[index].matrixWorld);
+      this.fingerShade.value[i].copy(point).applyMatrix4(this.joint).divideScalar(size);
+      if (deckFromWorld) point.applyMatrix4(this.toDeck);
     }
     if (rider) this.rider.value.set(rider.x, rider.y, rider.z, 1);
     else this.rider.value.w = 0;
@@ -317,11 +346,11 @@ export class MonkeyLuke {
     const open = jaw.quaternion.angleTo(this.jawRest);
     // Let the fixed recoil, roar and jaw motion carry into the soft tissue.
     // Keep the inner brows down during an attack, release them on a hit.
-    const strike = this.rig.glow.flash;
+    const strike = this.heat.value.z;
     const flinch = strike * (1 - THREE.MathUtils.smoothstep(strike,.862,1.068)) * (1-this.lids.value.w);
     const shout = THREE.MathUtils.smoothstep(open,.14,.668);
     this.skin.uniforms.jawShape.value.set(this.jaw, THREE.MathUtils.smoothstep(open,.054,.549));
-    const tension = THREE.MathUtils.smoothstep(this.rig.glow.eyes,.58,.986);
+    const tension = THREE.MathUtils.smoothstep(this.sight.value.w-strike*.8,.58,.986);
     const nod = -this.skin.uniforms.headFromRig.value.elements[6];
     const fold = THREE.MathUtils.smoothstep(open,.216,.802) * THREE.MathUtils.smoothstep(nod,.027,.361);
     const { x: anger, y: laugh, z: sniff, w: effort } = this.mood.value;
@@ -428,7 +457,8 @@ export class MonkeyLuke {
       const { x,y,z } = gaze;
       // This fist deliberately meets the muzzle. Fade the usual clearance
       // correction out as the elbow lifts into its contact pose.
-      const clearance = (1-this.rig.cheekContact[side])*(side === 'l' ? 1-this.rig.wipe.reach : 1);
+      const clearance = (1-this.rig.cheekContact[side])*(side === 'l' ?
+        1-Math.max(this.rig.wipe.reach,this.pose?.gesture.flickWeight ?? 0) : 1);
       const reach = (1-smooth(y,1.33,3.13)) * (1-smooth(sign*x,4.06,5.87))*clearance;
       const back = (1-smooth(z,-1.38,1.62)) * smooth(y,-3.82,-2.28) * reach;
       const inward = (1-smooth(sign*palm.elements[4],-.39,.05)) * (1-smooth(palm.elements[6],.63,1.));
@@ -518,29 +548,38 @@ export class MonkeyLuke {
     const smooth = THREE.MathUtils.smoothstep;
     const height = palm.y + TITAN_STAGE.keel + .9;
     const distance = Math.hypot((sign*palm.x - TITAN_END_X - 1)/5.31, height/7.93, (palm.z+.65)/3.71);
-    const hold = (1-smooth(distance,.093,1)) * smooth(index.z-palm.z,3.87,7.45);
+    // Ease the fingers off the sill before turning the wrist up for
+    // the wipe, then hook them back around it in the reverse order.
+    // Distance alone would unroll all four by 110 degrees in five frames.
+    const pose = this.pose;
+    const wipe = side === 'l' && pose?.drops.length === 4 && pose.wipe >= -1.459 &&
+      pose.wipe <= pose.lastDrop+.862;
+    const seat = pose?.gesture.lifting.grip[side] ?? -1;
+    const hold = seat >= 0 ? seat : wipe ? 1-smooth(pose.wipe,-1.459,-1.184)+smooth(pose.wipe-pose.lastDrop,.562,.862) :
+      (1-smooth(distance,.093,1)) * smooth(index.z-palm.z,3.87,7.45);
     if (hold <= 0) return;
     // As the deck drops into his hands the wrist springs past the resting
     // point. Take up that travel in the pads, then let the fingers relax.
-    const pressure = smooth(height,.024,.864);
+    const pressure = wipe ? 0 : smooth(height,.024,.864)*hold;
     const lift = -Math.min(.91, Math.max(height,0))*.962;
     const { original, correction, contact, aim } = handFit;
     const { bones, boneInverses } = this.palette;
+    let pad = hold;
     const shift = (x: number, y: number, z: number) =>
-      correction.makeTranslation(sign*x*hold,(y+lift)*hold,z*hold);
+      correction.makeTranslation(sign*x*pad,(y+lift)*pad,z*pad);
     const fit = (id: string, up = 0, inward = 0, roll = 0) => {
       const bone = this.rig.bone(id);
       original.multiplyMatrices(this.toDeck,bone.matrixWorld);
       if (up || inward) {
         contact.setFromMatrixPosition(original);
         aim.set(-up,-sign*inward,0);
-        const angle = aim.length() * THREE.MathUtils.DEG2RAD * hold * (1+.053*pressure);
+        const angle = aim.length() * THREE.MathUtils.DEG2RAD * pad * (1+.053*pressure);
         correction.multiply(scaled.makeTranslation(contact))
           .multiply(scaled.makeRotationAxis(aim.normalize(),angle));
         if (roll) {
           // Turn the nail with the pad as the last knuckle hooks in.
           aim.setFromMatrixColumn(original,1).normalize();
-          correction.multiply(scaled.makeRotationAxis(aim,roll*sign*hold*THREE.MathUtils.DEG2RAD));
+          correction.multiply(scaled.makeRotationAxis(aim,roll*sign*pad*THREE.MathUtils.DEG2RAD));
         }
         correction.multiply(scaled.makeTranslation(contact.negate()));
       }
@@ -552,10 +591,15 @@ export class MonkeyLuke {
     shift(0,0,0);
     fit(`hand_${side}`);
     for (let i=1; i<=3; i++) {
-      shift(-(.728+.052*pressure)*(.24+.76*i/3),0,-1.887*i/3);
+      shift(-(.563+.052*pressure)*(.24+.76*i/3),0,-1.887*i/3);
       fit(`thumb_0${i}_${side}`);
     }
+    // Unhook from the index out to the pinky. On the catch the
+    // little finger feels the stone first. All meet the full grip.
+    const wave = seat >= 0 && pose ? pose.gesture.lifting.peel*hold*(1-hold) : 0;
+    let order = 0;
     for (const { digit, seat, root, curl, tip, roll, give } of GRIP) {
+      pad = hold+wave*(.164*order++-.25);
       const [x,y,z] = seat;
       shift(.6*x,.71*y,.65*z);
       fit(`${digit}_metacarpal_${side}`);
@@ -602,6 +646,20 @@ export class MonkeyLuke {
         this.fitArm(side,correction,wrist,.28);
         continue;
       }
+      const lift = this.pose?.gesture.lifting;
+      if (lift && (lift.clap || lift.spread || lift.homeWeight)) {
+        const { correction, original, wrist, contact } = handFit;
+        contact.set(sign*lift.spread,lift.clap,0);
+        if (lift.homeWeight > 0) {
+          read(`hand_${side}`,wrist);
+          slide.copy(lift.home); slide.x *= sign;
+          contact.lerp(slide.sub(wrist),lift.homeWeight);
+        }
+        correction.makeTranslation(contact)
+          .premultiply(original.copy(this.toDeck).invert()).multiply(this.toDeck);
+        wrist.setFromMatrixPosition(this.rig.bone(`hand_${side}`).matrixWorld).applyMatrix4(correction);
+        this.fitArm(side,correction,wrist,.344);
+      }
       this.cradle(side,sign,gaze,chin);
       const out = THREE.MathUtils.smoothstep(sign*gaze.x,16,18.83) *
         (1-THREE.MathUtils.smoothstep(Math.abs(chin.y-1.2),4.11,6.13)) *
@@ -627,6 +685,20 @@ export class MonkeyLuke {
     }
   }
 
+  /** Blend each new look over the one already in progress. This keeps
+   * the previous aim as a target fades out, even when the next one
+   * only has a fraction of a percent of influence. The remaining
+   * weight still goes to the underlying look from the skeleton. */
+  private focus(x: number, y: number, strength: number): void {
+    if (strength <= 0) return;
+    const aim = this.glance.value;
+    const total = strength + (1-strength)*aim.z;
+    const blend = strength/total;
+    aim.x += (x-aim.x)*blend;
+    aim.y += (y-aim.y)*blend;
+    aim.z = total;
+  }
+
   /** The neck follows the slower physical arc. Let the eyes lead it,
    * especially as the bouncing glob comes back towards his open mouth. */
   track(point: THREE.Vector3, strength: number, height = 0): void {
@@ -636,12 +708,17 @@ export class MonkeyLuke {
     gaze.z -= 2.48;
     gaze.normalize();
     const clamp = THREE.MathUtils.clamp;
-    this.glance.value.set(clamp(gaze.x*.884,-.427,.427),clamp(.774*gaze.y-.18,-.54,.33),strength);
+    this.focus(clamp(gaze.x*.884,-.427,.427),clamp(.774*gaze.y-.18,-.54,.33),strength);
   }
 
-  expression(time: number, look: THREE.Vector3, eyeHeat: number, rage: number, maw: number): void {
+  /** Store the physical gaze with the two animation samples. Even when
+   * several simulation steps pass between draws, the eyes and face share
+   * a clock. A checkpoint cut replaces both ends of the interval. */
+  expression(time: number, look: THREE.Vector3, eyeHeat: number, rage: number, maw: number, blend: boolean): void {
     const glow = this.rig.glow;
-    this.heat.value.set(rage, maw, glow.flash, time);
+    this.lastSight.copy(this.nextSight);
+    this.lastHeat.copy(this.nextHeat);
+    this.nextHeat.set(rage, maw, glow.flash, time);
     // The eye bones keep their authored pose. Offset the pupils inside them as Luke tracks
     // the skater and narrow the eyelids on the same pulse as the impact flinch.
     gaze.copy(look);
@@ -652,14 +729,13 @@ export class MonkeyLuke {
     gaze.y -= 2.18*offset;
     gaze.z -= 2.48*offset;
     gaze.normalize();
-    const cycle = time % 8.35;
-    const blink = 1 - THREE.MathUtils.smoothstep(Math.min(Math.abs(cycle - 1.8), Math.abs(cycle - 6.96)), .025, .112);
-    for (const eye of this.eyes) {
-      eye.material.uniforms.peek.value = this.pose?.peek ?? 0;
-      eye.material.uniforms.expression.value.set(
-        THREE.MathUtils.clamp(gaze.x * .798, -.418, .418),
-        THREE.MathUtils.clamp(gaze.y * .619, -.313, .331),
-        Math.max(blink, Math.min(1,glow.flash * 1.16), 1 - THREE.MathUtils.smoothstep(glow.eyes, .05, .22)), eyeHeat);
+    this.nextSight.set(
+      THREE.MathUtils.clamp(gaze.x * .798, -.418, .418),
+      THREE.MathUtils.clamp(gaze.y * .619, -.313, .331),
+      Math.max(Math.min(1,glow.flash * 1.16), 1 - THREE.MathUtils.smoothstep(glow.eyes, .05, .22)), eyeHeat);
+    if (!blend) {
+      this.lastSight.copy(this.nextSight);
+      this.lastHeat.copy(this.nextHeat);
     }
   }
 
@@ -736,17 +812,55 @@ function brushing(): THREE.DataTexture {
   return tex;
 }
 
+// Evaluate contact in rig space. A moving hand can be almost edge-on to
+// the cheek. Test both phalanges, so a curled fingertip and an open
+// palm cast different shapes. The same shade crosses the brow and eye.
+const fingersShader = /* glsl */`
+  uniform vec3 leftHand, rightHand, pads[30];
+  float fingerShade(vec3 a, vec3 b) {
+    vec3 ab = b-a;
+    vec3 d = a - ab*clamp(dot(a,ab)/max(.0001,dot(ab,ab)),-1.,0.);
+    float contact = 1.-smoothstep(.122,1.829,dot(d,d));
+    vec3 sun = normalize(vec3(-.6,.784,.42));
+    float h = dot(d,sun);
+    float penumbra = .549+.321*max(h,0.);
+    vec3 offset = d - h*sun;
+    float projected = 1.-smoothstep(.027,penumbra*penumbra,dot(offset,offset));
+    float beam = projected*smoothstep(-.021,.394,h)*(1.-smoothstep(.481,2.826,h));
+    return max(.667*contact,.774*beam);
+  }
+  float underFingers(vec3 p) {
+    float shade = 0.;
+    for (int hand=0;hand<2;hand++) {
+      vec3 palm = hand==0 ? leftHand : rightHand;
+      float range = dot(p-palm,p-palm);
+      if (range > 57.) continue;
+      float falloff = 1.-smoothstep(36.,57.,range);
+      for (int i=0;i<5;i++) {
+        int j = hand*15+i*3;
+        vec3 a = pads[j]-p, b = pads[j+1]-p, c = pads[j+2]-p;
+        shade = max(shade,falloff*max(fingerShade(a,b),fingerShade(b,c)));
+      }
+    }
+    return shade;
+  }
+`;
+
 const skinVertex = /* glsl */`
   #include <common>
   #include <skinning_pars_vertex>
   attribute vec2 uv1;
-  uniform float rigScale, aboveSea, flare;
+  uniform float rigScale, flare, pressure, pelvis;
+  uniform vec3 aboveSea;
+  ${legShader}
   uniform vec3 wince;
   uniform vec4 splash, mood, damage, tissue;
+  uniform vec3 hair;
   uniform vec2 jawShape, brows;
   uniform mat4 headFromRig, restHead;
-  uniform vec3 tonguePose;
-  uniform vec3 muzzle, leftHand, rightHand;
+  uniform vec4 tonguePose;
+  uniform vec3 muzzle;
+  ${fingersShader}
   uniform vec4 cuff;
   uniform vec3 cuffAxis, cuffNormal;
   uniform vec2 sleeve;
@@ -759,6 +873,7 @@ const skinVertex = /* glsl */`
     return core * smoothstep(-.68*radius,.36*radius,height) * (1.-smoothstep(2.,6.,height));
   }
   varying float dry, sky, seam;
+  varying vec2 seaPoint;
   varying vec2 brush, style, shade;
   varying vec3 pigment, surface, toEye, cheekPoint;
   void main() {
@@ -778,12 +893,14 @@ const skinVertex = /* glsl */`
       float u = .883*min(uv.y*18./13.,1.)+.117*sin(cap);
       float a = 1.-u;
       vec3 base = vec3(-.15,-.292,1.741);
-      vec3 bend = vec3(-1.28+tonguePose.z,-.671+tonguePose.y,4.93);
-      vec3 centre = a*a*a*base + 3.*a*a*u*vec3(-.41,1.08,3.05)
-                  + 3.*a*u*u*vec3(-.82,1.065,4.29)+u*u*u*bend;
-      float angle = 2.076*u-.811;
-      vec3 up = vec3(0.,cos(angle),sin(angle));
-      vec3 tangent = normalize(vec3(-.27,-up.z,up.y));
+      vec3 stem = vec3(-.41,1.08,3.05);
+      vec3 bend = vec3(-.82+.348*tonguePose.z,1.065+.263*tonguePose.y,4.29);
+      vec3 end = vec3(-1.28+tonguePose.z,-.671+tonguePose.y,4.93+.231*tonguePose.y);
+      vec3 centre = a*a*a*base + 3.*a*a*u*stem + 3.*a*u*u*bend + u*u*u*end;
+      // Follow the tangent along the flexing blade. Keep the furrow,
+      // rolled rim and wet highlight on the same side of the tongue.
+      vec3 tangent = normalize(a*a*(stem-base)+2.*a*u*(bend-stem)+u*u*(end-bend));
+      vec3 up = normalize(vec3(0.,tangent.z,-tangent.y));
       vec3 side = cross(up,tangent);
       float polar = uv.x*6.2831853;
       vec2 q = vec2(cos(polar),sin(polar))*cos(cap);
@@ -798,8 +915,15 @@ const skinVertex = /* glsl */`
       style.y = -3.; // Inherit the same lip curl as the root, below.
       tip = vec4(vec3(.837,.107,.094)*(.34+.62*u+.231*q.y)*(1.-.53*crease),1.);
     } else if (uv1.x == 6.) {
-      // Round the gum against the incisors, including when the tongue
-      // rolls down out of sight on a snarl.
+      // Lift and cup the free part of the blade. Pin the gum to
+      // the roots, including when he laughs with his jaw crooked.
+      float s = uv.x-.515;
+      float blade = (1.-smoothstep(.153,.338,abs(s)))*smoothstep(.08,.418,uv.y)
+                  * (1.-smoothstep(.491,.699,uv.y))*jawShape.y*(1.-tonguePose.x);
+      float curl = tonguePose.w;
+      vec3 flex = vec3(-.038-.293*curl*s,.077+.319*curl+.278*s*curl,.058+.121*curl);
+      transformed += flex*(blade*rigScale);
+      objectNormal.yz += vec2(-.265,.36)*(blade*curl);
       float root = smoothstep(.63,.761,uv.y)*(1.-smoothstep(.857,.987,uv.y));
       transformed.yz += vec2(.078,.028)*root*max(mood.x,mood.y)*rigScale;
     } else if (uv1.y == 1.5) {
@@ -828,6 +952,29 @@ const skinVertex = /* glsl */`
       transformed += vec3(delta,0.)*mat3(headFromRig)*rigScale;
     }
     #ifndef PALMS
+    // Comb each lock from its root. Its guard hairs share the same
+    // displacement so the silhouette stays together on a head snap.
+    if (style.x == 0. && style.y >= 0. && style.y < 1.7) {
+      vec3 q = cheekPoint;
+      float tipWeight = smoothstep(.21,1.,uv.y);
+      float crest = smoothstep(3.48,5.52,q.y)*(.42+.58*tipWeight);
+      float beard = style.y == 1.5 ? tipWeight : 0.;
+      float ruff = smoothstep(1.82,2.99,abs(q.x))*(1.-smoothstep(1.03,2.16,q.y))*tipWeight;
+      vec3 d = vec3(.451*hair.x,.303*hair.y-.142*q.x*hair.x,.441*hair.z)*crest;
+      d += vec3(-.29*hair.x,.223*hair.y,-.209*hair.z)*beard;
+      d += vec3(-.148*hair.x+.107*sign(q.x)*hair.y,.169*hair.y,-.15*hair.z)*ruff;
+      transformed += d*mat3(headFromRig)*rigScale;
+    }
+    // Trapped air pushes out the muzzle just before the jaw snaps
+    // shut. Pin the corners to the hinge and leave the hard bite alone.
+    if (pressure != 0. && (style.x == 1. || style.x == 0.) && style.y < 1.7) {
+      vec3 q = cheekPoint;
+      float side = abs(q.x);
+      float pad = smoothstep(1.62,2.48,q.z)*(1.-smoothstep(.28,1.303,abs(q.y-.319)));
+      if (style.x == 0.) pad *= smoothstep(1.83,2.418,side)*.51;
+      vec3 swell = vec3(.174*q.x,.086*(q.y-.35),.217+.083*side);
+      transformed += swell*mat3(headFromRig)*(pressure*pad*rigScale);
+    }
     // Carry the skin over the underlying bite in head space. Keep
     // cheekPoint in the material's original coordinates so the plaster,
     // bruise and skin grain all travel with the compressed cheek.
@@ -874,10 +1021,20 @@ const skinVertex = /* glsl */`
       inside = max(inside,.81*cheek);
       float depth = 1.024-.418*clamp(-q.y+.42,0.,2.07);
       float press = inside*max(0.,q.z-depth);
+      // On the first intake the throat comes right down onto the
+      // breast. Keep the tips of the coat behind the open mouth.
+      float throat = (1.-smoothstep(.79,1.62,abs(q.x)))*smoothstep(-1.74,-.732,q.y);
+      press = max(press,throat*max(0.,q.z-.72));
       // When he leans forward to spit, the open jaw meets the breast
       // below the collar. Let the fur give as the lip rolls over it.
       float jaw = (1.-smoothstep(1.44,2.364,abs(q.x)))*smoothstep(-3.38,-1.74,q.y);
       press += jaw*.815*max(0.,q.z-press-1.027);
+      // Only the collar and breast can meet the underside of the chin.
+      // On a low nod the cuff can project inside the same silhouette, a
+      // full forearm in front of him. Bind the falloff to the coat.
+      vec2 rest = position.xy/rigScale;
+      float collar = smoothstep(2.28,5.09,rest.y)*(1.-smoothstep(4.43,5.45,abs(rest.x)));
+      press *= collar;
       transformed -= vec3(headFromRig[0].z,headFromRig[1].z,headFromRig[2].z)
                      * (rigScale*press);
       // The cheek strike folds his arm right across the deltoid. Comb
@@ -943,13 +1100,25 @@ const skinVertex = /* glsl */`
       transformed += vec3(headFromRig[0].y,headFromRig[1].y,headFromRig[2].y)
           * (rigScale*(style.y < -3.5 ? raised : lips));
     }
-    dry = transformed.y + aboveSea;
+    if (skinIndex.x == pelvis && position.y < -2.28*rigScale) {
+      // The wrap, guard hairs and fur share the same longitudinal
+      // coordinate. Bend the normals along with the weighted calf.
+      float len = 10.34*rigScale;
+      float t = (-position.y-.974*rigScale)/len;
+      float side = sign(position.x);
+      transformed += legOffset(t,side);
+      vec3 slope = (legOffset(t+.005,side)-legOffset(t-.005,side))/(.01*len);
+      objectNormal.y = (objectNormal.y+dot(slope.xz,objectNormal.xz))/(1.-slope.y);
+    }
+    dry = transformed.y + aboveSea.y;
+    seaPoint = transformed.xz + aboveSea.xz;
     seam = transformed.x+.26*(transformed.z-splash.w);
     vec3 p = transformed/rigScale;
     shade.x = style.y >= 2. ? shadow(muzzle-p,2.42) : 0.;
     bool hand = abs(abs(style.y)-1.125) < .14;
     if (!hand) {
       shade.x = max(shade.x,.88*max(shadow(leftHand-p,2.28),shadow(rightHand-p,2.28)));
+      if (style.y < 1.9) shade.x = max(shade.x,underFingers(p));
     }
     brush = uv;
     surface = normalize(normalMatrix * objectNormal);
@@ -963,6 +1132,7 @@ const skinFragment = /* glsl */`
   uniform sampler2D grain;
   uniform vec4 heat, mood, damage;
   ${enamelShader}
+  ${washShader}
   #ifdef PALMS
     uniform vec4 rider;
     // The broad back of the hand has triangles larger than a wheel.
@@ -984,6 +1154,7 @@ const skinFragment = /* glsl */`
   uniform float cool;
   uniform vec4 splash;
   varying float dry, sky, seam;
+  varying vec2 seaPoint;
   varying vec2 brush, style, shade;
   varying vec3 pigment, surface, toEye, cheekPoint;
   float kind(float i) { return 1. - smoothstep(.1, .9, abs(style.x - i)); }
@@ -1044,6 +1215,18 @@ const skinFragment = /* glsl */`
       float worn = .48+.52*smoothstep(-.42,.13,hide.g+.24*stroke.g);
       handRidge = (.161*lip-.354*crease-.229*fold*span)*span*(.51+.49*dorsal)*worn;
       base *= (1.+handRidge+.051*hide.b)*vec3(.965,.972,.998);
+    }
+    if (nail > .94) {
+      // A pale free edge catches the light above the knuckle. Use
+      // the nail's own chart so the crescent stays put in a fist.
+      vec2 q = brush*vec2(.974,1.);
+      float aa = max(.026,.47*fwidth(q.y));
+      float arc = q.y+.187*q.x*q.x+.045*q.x;
+      float edge = smoothstep(.633-aa,.75+aa,arc)*(1.-smoothstep(.83,1.,abs(q.x)));
+      float cuticle = exp(-64.*pow(abs(q.y+.726-.21*q.x*q.x),2.));
+      float satin = (1.-smoothstep(.56,1.01,length(q)))*(.5+.5*hide.g);
+      base *= vec3(.864,.944,.99)*(1.+.154*satin-.212*cuticle);
+      base += vec3(.206,.161,.079)*edge+.041*stroke.g;
     }
     // A narrow, woven island border around the hems and the sash. The two
     // patterns use local garment coordinates and soften below pixel size.
@@ -1110,27 +1293,63 @@ const skinFragment = /* glsl */`
                  + mix(vec3(.943, .627, .27), vec3(.54, 1.4, 1.66), gem) * shine, metal);
     }
     float throat = shade.y;
-    result = mix(result,base*.69+vec3(.009,.001,.003),throat*.945);
-    vec3 flesh = base*(.594+.491*light);
-    if (tongue > .5 && damage.w > 0.) {
-      // The curled tip catches a pair of broad highlights, broken at
-      // the central furrow. Keep the reflected light out of the throat.
-      float wet = smoothstep(1.52,3.43,cheekPoint.z)*damage.w;
-      flesh += wet*(vec3(.23,.092,.062)*pow(halfway,14.) + .072*edge);
-      flesh *= 1.+wet*(.22*stroke.g+.093*hide.g);
+    float glow = (1.-cool)*heat.y;
+    if (throat > 0.) {
+      // Bowl the dark palate behind the bite. During a charge, licks
+      // of lime rise from the throat and light the underside of the arch.
+      vec2 p = brush*vec2(1.,1.23);
+      float radius = length(p);
+      float rim = smoothstep(.226,.557,radius);
+      vec3 deep = base*vec3(.65,.382,.51)+vec3(.003,.0001,.003);
+      vec3 folds = base*vec3(.93,.576,.713)+vec3(.014,.002,.006);
+      vec3 bowl = mix(deep,folds,rim)*(.9+.13*stroke.g);
+      if (glow > 0.) {
+        float b = heat.w;
+        float jet = .49+.106*sin(6.14*b)+.058*sin(10.7*b);
+        float lift = smoothstep(-.24,.147,p.y);
+        float bend = p.x+.073*lift*sin(11.6*p.y-6.36*b)+.019*sin(8.9*p.y+3.73*b);
+        float wisp = sin(28.*bend+1.69*b)+.31*sin(32.*p.x+4.28*b);
+        float wave = .918*p.y+.117-(.057+.064*lift)*wisp;
+        float front = length(vec2(bend,wave))+.017*stroke.g;
+        float coal = 1.-smoothstep(.034,.541,radius);
+        float flame = 1.-smoothstep(.213*jet,.281+.233*jet,front);
+        float spark = 1.-smoothstep(.067,.297*jet+.094,front+.067*wisp);
+        vec3 source = vec3(.007,.281,.059)*coal + vec3(.157,.798,.015)*flame
+                    + vec3(.972,1.324,.137)*spark*jet;
+        bowl += glow*source;
+      }
+      result = mix(result,bowl,throat);
     }
-    result = mix(result,flesh,tongue*.954);
+    if (tongue > .5) {
+      // Split the reflection across the furrow. The light dies
+      // against the roots and rolls over onto the knockout tongue.
+      float roll = smoothstep(1.52,3.43,cheekPoint.z)*damage.w;
+      float s = abs(brush.x-.515);
+      float tip = (1.-smoothstep(.172,.325,s))*smoothstep(.183,.449,brush.y)
+                * (1.-smoothstep(.569,.713,brush.y));
+      float arch = .486+1.876*(s-.079)*(s-.079)+.018*sin(15.*brush.x);
+      float crest = 1.-smoothstep(.006,.064,abs(brush.y-arch));
+      float groove = smoothstep(.004,.064,s);
+      float polish = tip*groove*crest*(.237+.64*halfway);
+      float gum = smoothstep(.64,.748,brush.y);
+      vec3 flesh = base*(.589+.453*light+.27*tip-.107*gum);
+      float ridge = cos((brush.x-.5)*42.57);
+      float root = gum*(.45+.224*ridge)*(1.-smoothstep(.821,.942,brush.y));
+      flesh *= 1.+.146*stroke.g+.082*hide.g-.354*root*(1.-roll);
+      flesh += vec3(.028,.007,.003)*gum*(1.-roll)*(.669+.361*ridge);
+      flesh += vec3(.131,.034,.024)*polish*(1.-roll);
+      flesh += vec3(.254,.094,.068)*pow(halfway,14.)*mix(.66*tip+.31*gum,1.,roll);
+      flesh += .072*edge*roll;
+      float beam = (1.-smoothstep(.261,.694,brush.y))*(1.-smoothstep(.121,.455,s));
+      flesh += glow*(vec3(.028,.048,.001)+vec3(.372,.687,.038)*beam*beam);
+      result = mix(result,flesh,tongue*.954);
+    }
     float gum = skin*step(style.y,-2.91)*smoothstep(.27,.524,.78-pigment.g);
     result = mix(result,base*(.733+.265*light),gum*(1.-throat)*.56);
-    result = mix(result,enamel(base,light),teeth);
+    result = mix(result,enamel(base,light,halfway),teeth);
     result = mix(result, base * .56, snout * (1. - smoothstep(.007, .061, pigment.r)));
     result *= mix(vec3(1.),vec3(.309,.366,.518),shade.x*.91);
-    float core = 1.-smoothstep(.027,.623,length(brush*vec2(.983,1.198)));
-    float fire = core*(.867+.096*sin(heat.w*11.)+.154*nap.r+.082*stroke.g);
-    vec3 embers = mix(vec3(.002,.068,.008),vec3(.661,1.62,.087),fire*fire);
-    float throatEdge = (1.-smoothstep(.12,.418,brush.y))*(1.-smoothstep(.177,.481,abs(brush.x-.5)));
-    vec3 radiant = mix(vec3(.019,.105,.006),vec3(.422,.817,.017),throatEdge);
-    result += (1.-cool)*heat.y*(throat*embers+tongue*radiant+teeth*vec3(.069,.183,.014));
+    result += teeth*glow*backlight(n,v);
     float reflected = (1.-smoothstep(.39,2.014,length(cheekPoint-vec3(0.,.85,3.45))))*max(snout,skin);
     // The upper lip shields the dark nose from the glow. Catch just
     // a thin bounce on its underside and leave the nostrils black.
@@ -1176,10 +1395,17 @@ const skinFragment = /* glsl */`
       result *= mix(vec3(1.),vec3(.442,.518,.605),reach*(.758+.242*fizz));
       result += reach*sheen*(.124+.876*film)*(.314+.58*pelt);
     }
-    float wet = 1.-smoothstep(.011,2.57,dry);
-    float foam = 1.-smoothstep(.0,.91,dry+.446*nap.r+.414*stroke.g);
-    result = mix(result,result*vec3(.251,.562,.833)+vec3(.018,.141,.24),wet);
-    result = mix(result,vec3(.693,1.,1.),foam*.82);
+    // Keep the salt rim irregular as it climbs the flexing calf.
+    // A thinner wet band trails each receding wave.
+    if (dry < 3.64) {
+      float lap = washHeight(seaPoint,heat.w);
+      float edge = dry - lap - .128*(stroke.b-.43);
+      float wet = 1.-smoothstep(-.23,2.49,edge);
+      float foam = 1.-smoothstep(-.07,.86,edge+.421*nap.r+.389*stroke.g);
+      float bubbles = smoothstep(.366,.727,.52*stroke.b+.48*nap.g);
+      result = mix(result,result*vec3(.257,.561,.761)+vec3(.01,.09,.14),wet);
+      result = mix(result,vec3(.776,1.,.985),foam*(.721+.216*bubbles));
+    }
     #ifdef FRINGE
       gl_FragColor = vec4(result, .71*fibres.a);
     #else
@@ -1190,9 +1416,14 @@ const skinFragment = /* glsl */`
 `;
 
 const eyeVertex = /* glsl */`
+  ${fingersShader}
+  uniform mat4 eyeInRig;
+  uniform float rigScale;
+  varying float shadow;
   varying vec3 ball, viewer;
   void main() {
     ball = position;
+    shadow = underFingers((eyeInRig*vec4(position,1.)).xyz/rigScale);
     vec3 scale = vec3(length(modelViewMatrix[0].xyz),length(modelViewMatrix[1].xyz),length(modelViewMatrix[2].xyz));
     viewer = normalize((-modelViewMatrix[3].xyz * mat3(modelViewMatrix)) / scale);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
@@ -1200,9 +1431,10 @@ const eyeVertex = /* glsl */`
 `;
 const eyeFragment = /* glsl */`
   varying vec3 ball, viewer;
-  uniform vec4 expression, mood, damage, lids;
+  uniform vec4 expression, mood, damage, lids, attention;
   uniform vec3 glance, dizzy;
-  uniform float signX, peek;
+  uniform float signX, peek, crosses;
+  varying float shadow;
   float disc(float d, float r, float aa) { return 1. - smoothstep(r - aa, r + aa, d); }
   void main() {
     vec2 aim = mix(expression.xy,glance.xy,glance.z);
@@ -1222,7 +1454,7 @@ const eyeFragment = /* glsl */`
     vec3 rel = ball - vec3(offset,sqrt(1.-dot(offset,offset)));
     vec2 q = mix(p-offset,vec2(dot(rel,along),dot(rel,across)),.686*steep);
     float bruise = signX < 0. ? damage.y : 0.;
-    float d = length(q)*(1.+.507*dizzy.x+.143*damage.z);
+    float d = length(q)*(1.+.507*dizzy.x+.143*damage.z+attention.z);
     float heat = max(mood.x, smoothstep(.55, 1.1, expression.w));
     vec3 white = mix(vec3(1., .922, .764), vec3(.53, .284, .157), smoothstep(.43, 1., length(p)));
     vec3 iris = mix(vec3(.23, .053, .009), vec3(1., .398, .026), smoothstep(-.3, .4, -q.y));
@@ -1232,15 +1464,20 @@ const eyeFragment = /* glsl */`
     c = mix(c, iris, disc(d, .472, aa));
     c = mix(c, vec3(.011, .004, .003), disc(d, .304 - heat * .063, aa));
     float top = .257 + .158*smoothstep(-.31,.11,aim.y) + .414 * signX * p.x - .136 * p.x * p.x;
+    top += attention.x + attention.y*signX;
     top += mood.x*(.264*signX*p.x-.187) + .284*mood.y;
     // A bruised lid still angles inward. The pupils spin up for an
     // instant, then the good eye locks back onto the skater.
     top = mix(top, .805+.159*signX*p.x-.21*p.x*p.x,dizzy.x);
     top -= bruise*(.25+.105*dizzy.x)*(1.-mood.y);
-    float squeeze = max(expression.z, max(mood.z, mood.y*(.97+.09*mood.w)));
+    float squeeze = max(max(expression.z,attention.w), max(mood.z, mood.y*(.97+.09*mood.w)));
     squeeze = mix(squeeze,signX > 0. ? lids.x : lids.y,lids.w);
     squeeze = mix(squeeze,signX > 0. ? .278 : .978,peek);
-    float crease = mix(-.414 + .33*p.x*p.x + .037*signX*p.x, .026-.493*p.x*p.x, max(mood.y,mood.z));
+    // When his cheek bunches up the line of the blink rolls up
+    // with it. The lower lash is thicker under the centre of the lid.
+    float squint = max(mood.z,smoothstep(.18,.764,mood.y));
+    float curve = p.x*p.x;
+    float crease = mix(-.414+.33*curve+.037*signX*p.x,.083-.622*curve-.077*signX*p.x,squint);
     float shut = min(1.,1.071*squeeze);
     float lid = mix(top, crease, shut);
     c *= mix(vec3(.207,.124,.091),vec3(1.),smoothstep(-.114,.637,lid - p.y));
@@ -1248,11 +1485,14 @@ const eyeFragment = /* glsl */`
     c += vec3(.74, .44, .23) * disc(length(q - vec2(.232, -.191)), .053, aa);
     // Round out the closed lid and roll it into the shadow under the brow.
     // A glancing amber catch on its bottom edge follows the crease.
-    float arch = smoothstep(-.61,.148,p.y-.19*p.x*p.x)*(1.-smoothstep(.08,.52,p.y-.41*signX*p.x));
+    float taper = 1.-smoothstep(.286,.964,abs(p.x));
+    float arch = smoothstep(-.651,.127,p.y-.15*curve)*(1.-smoothstep(.11,.538,p.y-.369*signX*p.x));
     vec3 skin = mix(vec3(.168,.04,.019), vec3(.544,.164,.067), arch);
     skin = mix(skin,mix(vec3(.077,.011,.049),vec3(.49,.119,.211),arch),bruise);
     skin *= 1.-.461*smoothstep(.24,.901,length(p));
-    skin += vec3(.079,.024,.004)*disc(abs(p.y-lid-.141),.025,aa);
+    float fold = p.y-lid-.17;
+    skin *= 1.-.165*taper*disc(abs(fold-.198+.088*curve),.037,.033+aa);
+    skin += vec3(.151,.046,.012)*disc(abs(fold),.043,aa+.029)*taper;
     // The lower lid travels to the crease. Keep both lids opaque even on
     // the first frame of reopening, when the catchlight is still behind them.
     float cheek = -.911+.131*p.x*p.x+.136*mood.x+.294*bruise;
@@ -1261,13 +1501,14 @@ const eyeFragment = /* glsl */`
     lower = mix(lower,vec3(.31,.064,.184)*(1.-.47*smoothstep(.05,.38,bottom-p.y)),bruise);
     c = mix(c, lower, 1.-smoothstep(bottom-aa,bottom+aa,p.y));
     c = mix(c, vec3(.047,.011,.007), smoothstep(lid - aa, lid + aa, p.y));
-    float thickness = .058+.039*smoothstep(.776,.98,squeeze);
+    float thickness = mix(.044,.073,taper)+.064*taper*smoothstep(.776,.98,squeeze);
     c = mix(c, skin, smoothstep(lid + thickness - aa, lid + thickness + aa, p.y));
     // Painted crosses roll with the eyeballs on the knockout beat.
     vec2 mark = p+vec2(.051*signX,.049);
     float x = max(abs(abs(mark.x)-abs(.89*mark.y))*.73-.123,length(mark)-.629);
-    c = mix(c,white,smoothstep(0.,.43,damage.w));
-    c = mix(c,vec3(.081,.021,.009),smoothstep(.42,.797,damage.w)*(1.-smoothstep(-aa,aa,x)));
+    c = mix(c,white,smoothstep(.0,.433,crosses));
+    c = mix(c,vec3(.081,.021,.009),smoothstep(.42,.891,crosses)*(1.-smoothstep(-aa,aa,x)));
+    c *= mix(vec3(1.),vec3(.354,.394,.531),shadow*.834);
     gl_FragColor = vec4(c, 1.);
     #include <colorspace_fragment>
   }

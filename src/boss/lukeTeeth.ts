@@ -42,8 +42,13 @@ export const biteShader = /* glsl */`
 // The light on an incisor should not change just because it has
 // switched from the skinned jaw to a tumbling piece.
 export const enamelShader = /* glsl */`
-  vec3 enamel(vec3 base, float light) {
-    return base * (vec3(.865,.773,.749) + light*.653) + .064;
+  vec3 enamel(vec3 base, float light, float halfway) {
+    vec3 ivory = base * (vec3(.792,.663,.599) + light*.712) + vec3(.062,.049,.058);
+    return ivory + vec3(.179,.148,.123)*pow(halfway,18.);
+  }
+  vec3 backlight(vec3 n, vec3 v) {
+    float wrap = 1.-clamp(dot(n,v),0.,1.);
+    return vec3(.082,.281,.024)*(.311+1.196*wrap*(2.-wrap));
   }
 `;
 
@@ -115,13 +120,14 @@ function enamel(centre: THREE.Vector3): THREE.ShaderMaterial {
         vec3 key = normalize(vec3(-.6,.68,.62));
         float light = smoothstep(-.44,.93,dot(n,key));
         float rim = pow(1.-clamp(dot(n,v),0.,1.),2.15);
-        vec3 base = enamel(pigment,light);
+        float halfway = clamp(dot(n,normalize(key+v)),0.,1.);
+        vec3 base = enamel(pigment,light,halfway);
         // Leave the green reflected light behind as the tooth
         // clears the lip. A narrow glint tracks its rolling edge.
-        vec3 spill = heat.y*vec3(.069,.183,.014)
+        vec3 spill = heat.y*backlight(n,v)
           + heat.x*(pigment*vec3(.343,.153,.042)+(.04+.287*rim)*vec3(.372,.741,.034));
         spill += heat.z*.138*(vec3(1.,.397,.106)*(.083+rim*1.32)+(base+spill)*.621);
-        float shine = pow(max(0.,dot(n,normalize(key+v))),28.);
+        float shine = pow(halfway,28.);
         vec3 sky = vec3(.207,.249,.36)*rim+vec3(.387,.298,.214)*shine;
         sky += vec3(.127,.098,.079)*(1.-light);
         gl_FragColor = vec4(base+mix(spill,sky,escape),1.);
@@ -166,7 +172,7 @@ export class LukeTeeth {
   private knockLoose(chip: Chip, pose: LukePose, toDeck: THREE.Matrix4): void {
     const { bones, boneInverses } = this.face.skeleton;
     const i = chip.joint, u = chip.piece.material.uniforms, skin = this.skin.uniforms;
-    chip.since = pose.time+pose.impactLead;
+    chip.since = chip.release;
     chip.launch.multiplyMatrices(toDeck,this.head.matrixWorld);
     toHead.copy(this.head.matrixWorld).invert();
     u.socket.value.multiplyMatrices(toHead,bones[i].matrixWorld).multiply(boneInverses[i]);
@@ -205,17 +211,17 @@ export class LukeTeeth {
       } else if (this.last < chip.loss) {
         // For a slap, let the heel of the hand lift and the jaw unlock.
         // On a return they break loose almost together inside the blast.
-        chip.release = time + (chip.loss <= 2 ? .069+.022*chip.order : .036+.023*chip.order);
+        // Anchor the release to the hit. A dropped frame or a jump to
+        // a later move must not knock out a whole earlier row again.
+        const delay = chip.loss <= 2 ? .069+.022*chip.order : .036+.023*chip.order;
+        chip.release = chip.loss === lost && (hp === 3 || hp <= 1) ? pose.hitAt+delay : -Infinity;
       }
       if (lost >= chip.loss && time >= chip.release) {
         count = chip.start;
-        if (chip.release > -Infinity) {
-          if (time-chip.release < .22) this.knockLoose(chip,pose,toDeck);
-          chip.release = -Infinity;
-        }
+        if (chip.since < chip.release && time-chip.release < .091) this.knockLoose(chip,pose,toDeck);
       }
       const t = time-chip.since;
-      chip.piece.visible = t >= 0 && t < 1.32;
+      chip.piece.visible = t >= 0 && t < 1.33;
       if (!chip.piece.visible) continue;
       const s = chip.side, n = chip.order;
       flight.setFromMatrixPosition(chip.launch).addScaledVector(chip.velocity,t);

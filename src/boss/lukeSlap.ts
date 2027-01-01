@@ -26,13 +26,23 @@ const CRUSH = [
   [0,0,1.97,-2],
 ];
 
+// A sharper, smaller spark behind the rider at the instant the flick
+// catches. The long pair of strokes traces the line of the finger.
+const FLICK = [
+  [.126,4.38,.186,0], [.421,3.06,.121,.013],
+  [1.954,3.86,.159,0], [2.264,4.39,.249,.003],
+  [3.266,3.87,.182,0], [3.522,3.06,.099,.008],
+  [5.154,3.43,.149,0], [5.431,4.68,.263,0],
+  [0,0,1.64,-2],
+];
+
 /** One camera-facing batch. On a cheek the wrist, the skater and
  * the flying teeth all pass in front of the strokes. */
 export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial> {
-  constructor(private readonly size: number, deck = false) {
+  constructor(private readonly size: number, kind: 'palm' | 'deck' | 'flick' = 'palm') {
     const geometry = new THREE.BufferGeometry();
     const quad: number[] = [], cue: number[] = [], indices: number[] = [];
-    for (const stroke of deck ? CRUSH : STROKES) {
+    for (const stroke of kind === 'flick' ? FLICK : kind === 'deck' ? CRUSH : STROKES) {
       const i = quad.length/3;
       quad.push(-1,-1,0, 1,-1,0, 1,1,0, -1,1,0);
       for (let v=0;v<4;v++) cue.push(...stroke);
@@ -43,7 +53,7 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
     geometry.setIndex(indices);
     super(geometry,new THREE.ShaderMaterial({
       name: 'Luke · seeing stars', transparent: true, depthWrite: false, toneMapped: false,
-      side: THREE.DoubleSide, depthTest: !deck,
+      side: THREE.DoubleSide, depthTest: kind !== 'deck',
       uniforms: { age: { value: 0 }, hand: { value: 1 }, unit: { value: size }, tuck: { value: 0 } },
       vertexShader: `
         uniform float age, hand, unit, tuck;
@@ -117,7 +127,7 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
         }
       `,
     }));
-    this.name = deck ? 'Luke · deck impact' : 'Luke · palm impact';
+    this.name = `Luke · ${kind} impact`;
     this.frustumCulled = false;
     this.renderOrder = 4;
     this.visible = false;
@@ -136,7 +146,7 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
     this.material.uniforms.tuck.value = pose.recovery === 'flick' || pose.hp < 3 ? .86 : 0;
   }
 
-  presentDeck(age: number): void {
+  presentBurst(age: number): void {
     this.visible = age >= 0 && age < .214;
     this.material.uniforms.age.value = age;
   }
