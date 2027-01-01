@@ -5,8 +5,8 @@ import { Paint, Surface, type Deformation } from './surface';
 
 const {abs, sin, cos, PI, pow, sqrt} = Math;
 
-/** Motion of the two real holes. The lifted lower edge carries the
- * smile. Flatten it into a slit to blink, drop it to make a full oval. */
+/** At rest, carve two round holes. The lower lid only lifts into an arch
+ * with a deliberate squeeze. Move both rims to one crease on a blink. */
 function arc(p: Side, f: Face, u: number, s: number, c: number) {
   const wide = p.wide*(1-p.blink), shut = mix(p.squint*(.88-.108*p.crescent), 1, p.blink);
   const tilt = (.106*p.down + .027*p.outer - .024*p.inner + .035*p.lookX)*s;
@@ -14,8 +14,19 @@ function arc(p: Side, f: Face, u: number, s: number, c: number) {
   const low = divider(f,u) + .014;
   const center = Math.max(low+.016,base+tilt+(1-shut)*Math.max(0,low+.043-base-tilt));
   const cheek = clamp(.57 + .7*p.cheek + .62*p.squint - .99*wide - .33*p.down);
-  const pinch = ((.115+.023*p.squint)*cheek - .129*p.blink*(1-smooth(.046,.32,p.cheek)) - .028*p.down)*(1-s*s);
+  const single = ((.115+.023*p.squint)*cheek - .129*p.blink*(1-smooth(.046,.32,p.cheek)) - .028*p.down)*(1-s*s);
+  const paired = Math.min(f.left.blink,f.right.blink);
+  const crease = .008 + .054*(f.left.cheek+f.right.cheek);
+  const pinch = mix(single, crease*(1-s*s), paired);
   const lid = Math.max(low+.021,center+pinch*shut);
+  // Correct for the slope of the spherical shell. A speaking smile
+  // moves the cheek without taking the whole bottom out of the hole.
+  const tension = Math.max(smooth(.185,.87,p.squint), smooth(.14,.96,p.wide),
+    smooth(.23,.84,p.down));
+  const origin = .374 + .016*s + .03*p.lookY + .024*f.round;
+  const radial = .226 + .022*wide - .027*p.squint;
+  const tick = origin + .32*tilt + radial*c;
+  const hole = mix(tick, lid + (c>0 ? .015 : .02)*c, p.blink);
   if (c>0) {
     // Ease the upper arc into the space below the physical brow. Limit
     // its reach before drawing the arc so wide eyes keep a round top.
@@ -24,13 +35,13 @@ function arc(p: Side, f: Face, u: number, s: number, c: number) {
       + (.036+.034*p.outer)*s + .071*s*s;
     const lift = .463 + .015*wide - .075*p.down - .04*f.round - .018*s*(1-wide);
     const reach = clamp(limit-lid,.046,lift);
-    return Math.min(.81, lid + mix(reach*pow(c,1.059), .015*c, shut));
+    return mix(Math.min(Math.max(limit,lid+.015),hole), Math.min(.81, lid + mix(reach*pow(c,1.059), .015*c, shut)), tension);
   }
   const reach = .253-.058*wide;
   const lower = reach*pow(-c,.65+.35*wide);
   const curl = .253*cheek*pow(-c,2.33);
   const depth = clamp((center-low-.007)/Math.max(.132,reach-.195*cheek));
-  return Math.max(low,lid + mix(depth*(curl-lower),.02*c,shut));
+  return Math.max(low,mix(hole,lid + mix(depth*(curl-lower),.02*c,shut), tension));
 }
 
 /** Distance to the curved cut measured across its local chart.

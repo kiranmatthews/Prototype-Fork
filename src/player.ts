@@ -5398,7 +5398,9 @@ export class Player {
     }
   }
 
-  private syncRiggedCartoonHands(): void {
+  /** Refresh the glove meshes after a late finger pose, without
+   * reapplying body proportions over the cutscene's contact solve. */
+  syncRiggedCartoonHands(): void {
     if (!this.riggedCartoonHands || !this.gloveLeft || !this.gloveRight) return;
     this.riggedCartoonHands.left.syncFrom(this.gloveLeft);
     this.riggedCartoonHands.right.syncFrom(this.gloveRight);

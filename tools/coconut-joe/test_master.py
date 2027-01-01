@@ -33,8 +33,8 @@ for row in plan["frames"]:
     np.column_stack((points[:, 0], points[:, 2], -points[:, 1])).tofile(folder / f"{frame}.bin")
 assert all(f.driver.is_valid for f in obj.animation_data.drivers)
 
-# Key a pair of imported facial poses in the scratch space after both
-# strips, save and reopen. Export both original takes and the new keys.
+# Key a pair of imported facial poses in the scratch space after the
+# performances, save and reopen. Export the original takes and the new keys.
 first = plan["takes"][-1]["end"] + 12
 last = first + 30
 copy = folder / "edit.blend"
@@ -42,9 +42,12 @@ bridge["import_poses"](controls, [(first, folder/"pose0.json"), (last, folder/"p
 bpy.ops.wm.open_mainfile(filepath=str(copy))
 controls = bpy.data.objects["Animate Joe"]
 plan["takes"].append(dict(clip="keys", start=first, end=last, label="Imported poses"))
-# Mixing limits the scene to the audio range. Export the voice last.
-for take in sorted(plan["takes"], key=lambda t: t["clip"] == "dialogue"):
+# The mixer narrows the render range. Restore it for the next strip.
+end_frame = bpy.context.scene.frame_end
+for take in plan["takes"]:
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = end_frame
     name = take["clip"]
     args = SimpleNamespace(frames=(take["start"], take["end"]), name=take["label"],
-                           sound=name == "dialogue", output=folder / f"{name}.json")
+                           sound=name in ("dialogue", "challenge"), output=folder / f"{name}.json")
     bridge["export_take"](controls, args)

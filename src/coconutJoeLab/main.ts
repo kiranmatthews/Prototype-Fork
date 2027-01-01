@@ -1,5 +1,6 @@
 import './style.css';
 import { performJoe, TAKES, type Take } from '../character/coconutJoe/performance';
+import { BUMBA_CAPTIONS, BUMBA_VOICE } from '../character/coconutJoe/bumbaMan';
 import { CAPTIONS, VOICE } from '../character/coconutJoe/oneLittlePop';
 import { clamp } from '../character/coconutJoe/controls';
 import { makeStage } from './stage';
@@ -21,13 +22,21 @@ async function start() {
   const line = element<HTMLOutputElement>('line'), time = element<HTMLOutputElement>('time');
   const scrub = element<HTMLInputElement>('scrub');
   const tabs = document.querySelectorAll<HTMLButtonElement>('[data-take]');
+  const scene = element<HTMLAnchorElement>('scene');
   const args = new URLSearchParams(location.search);
   const dialogue = new Audio(import.meta.env.BASE_URL+VOICE);
-  dialogue.preload = 'auto';
+  const challenge = new Audio(import.meta.env.BASE_URL+BUMBA_VOICE);
+  const requested = args.get('take');
+  const lines = { dialogue:CAPTIONS, challenge:BUMBA_CAPTIONS };
+  const voices = { dialogue, challenge };
+  for (const sound of Object.values(voices)) {
+    sound.preload = 'auto';
+    sound.onended = ended;
+  }
   let custom:ArtistTake | undefined;
   let customAudio:HTMLAudioElement | undefined;
-  let clip:Clip = args.get('take')==='reactions'?'reactions':'dialogue';
-  const audioFor = () => clip==='dialogue' ? dialogue : clip==='custom' ? customAudio : undefined;
+  let clip:Clip = requested==='reactions' || requested==='challenge' ? requested : 'dialogue';
+  const audioFor = () => clip==='custom' ? customAudio : clip==='reactions' ? undefined : voices[clip];
   let t = 0, last = 0, painted = -1;
   let playing = false, looping = false, showCaptions = true;
   let scheduled = false, revision = 0;
@@ -69,8 +78,8 @@ async function start() {
     scrub.style.setProperty('--value', (100*t/length())+'%');
     time.value = timeLabel(t)+'  ·  F'+String(frame).padStart(3,'0');
     scrub.setAttribute('aria-valuetext', 'Frame '+frame+' at '+timeLabel(t));
-    const cue = showCaptions && !isolated && clip==='dialogue'
-      ? CAPTIONS.find(([start,end])=>t>=start&&t<end)?.[2] : '';
+    const cue = showCaptions && !isolated && (clip==='challenge' || clip==='dialogue')
+      ? lines[clip].find(([start,end])=>t>=start&&t<end)?.[2] : '';
     const text = message || cue || '';
     if (line.value!==text) line.value = text;
     line.hidden = !text;
@@ -124,7 +133,6 @@ async function start() {
   function ended(e:Event) {
     if (playing && e.currentTarget===audioFor()) complete();
   }
-  dialogue.onended = ended;
   function releaseVoice() {
     if (!customAudio) return;
     customAudio.pause();
@@ -178,10 +186,13 @@ async function start() {
     pause();
     message = '';
     clip = take;
+    const link = new URL(scene.href);
+    link.searchParams.set('cutscene',clip==='challenge' ? 'bumba-man' : 'coconut-joe');
+    scene.href = link.href;
     seek(0);
     scrub.max = String(Math.round(length()*60));
     element('title').textContent = current().label;
-    captions.disabled = clip!=='dialogue';
+    captions.disabled = clip!=='dialogue' && clip!=='challenge';
     for (const tab of tabs) tab.setAttribute('aria-pressed',String(tab.dataset.take===take));
   };
   const step = (delta:number) => seek((Math.round(t*60)+delta)/60);

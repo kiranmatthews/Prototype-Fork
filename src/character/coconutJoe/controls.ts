@@ -72,7 +72,7 @@ export function resolveFace(weights: Weights) {
     const cheek = clamp(w('cheekSquint' + which as Control) + .53*grin + .33*puff + .26*dimple + .65*tense);
     const wide = clamp(w('eyeWide' + which as Control) + .86*fear + .18*worry);
     const squint = clamp(w('eyeSquint' + which as Control) + .22*cheek + .88*tense
-      + .45*irked + .31*cross + (isLeft ? .36 : 0)*wry);
+      + .45*irked + .31*cross + (isLeft ? .079 : 0)*wry);
     const blink = w('eyeBlink' + which as Control);
     const crescent = smooth(.29,.94,squint)*smooth(.24,.88,cheek)*(1-blink);
     const lookX = w('eyeLookOut' + which as Control) - w('eyeLookIn' + which as Control);

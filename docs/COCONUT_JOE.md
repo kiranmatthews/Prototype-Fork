@@ -1,12 +1,15 @@
 # Coconut Joe
 
-Joe is a floating coconut who teaches Bone Man to pop the board. He stays
-completely calm about the height of the jump until he has to look up.
+Joe is a floating coconut head. Both sockets and the mouth are empty.
+His brows, lips and the tilt of his shell carry the performance. Bone Man
+is the skater in both scenes.
 
-[Watch One Little Pop in Banana Bay](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=beachfront&cutscene=coconut-joe)
-or [open the Face Lab](https://kiranmatthews.github.io/Prototype-Fork/coconut-joe.html).
-Both links also live in Character Lab under **Coconut Joe**. This is an optional
-scene at the start of Banana Bay. Finishing or skipping returns to the run.
+- [BUMBA Man!](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=beachfront&cutscene=bumba-man) · Joe winds up Bone Man, then laughs as the skater scoops up his board.
+- [One Little Pop](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=beachfront&cutscene=coconut-joe) · Joe's lesson goes a little too well.
+- [Face Lab](https://kiranmatthews.github.io/Prototype-Fork/coconut-joe.html?take=challenge) · Watch the entire delivery on Joe alone.
+
+Find all three in Character Lab under **Coconut Joe**. Both scenes use the
+start of Banana Bay. Finishing or skipping returns to the run.
 
 ## Direct a performance
 
@@ -15,8 +18,11 @@ server's base URL.
 
 | Path | What to look for |
 | --- | --- |
-| `?playtest&level=beachfront&cutscene=coconut-joe` | The full five-shot scene. Listen for the board hitting the ground just as Bone Man takes off. |
-| `coconut-joe.html` | **Dialogue** plays the 16.6 s voice take. **Reactions** plays the 9.2 s silent double take. |
+| `?playtest&level=beachfront&cutscene=bumba-man` | The five-shot challenge. The board taps the sand at 6.30 s and reaches Bone Man's glove at 6.70 s. |
+| `coconut-joe.html?take=challenge` | **Bumba** plays the 10.6 s Denzel take. Try **Play in game** to see it in context. |
+| `coconut-joe.html?take=challenge&t=3.84&yaw=40` | Step from the held B through the release and the second lip seal. |
+| `?playtest&level=beachfront&cutscene=coconut-joe` | Listen for the board hitting the ground just as Bone Man takes off. |
+| `coconut-joe.html` | **Dialogue** plays the 16.6 s lesson. **Reactions** plays the 9.2 s silent double take. |
 | `coconut-joe.html?t=9.1&yaw=40` | Step through the two closures in “pop”. |
 | `coconut-joe.html?take=reactions&t=3.4&yaw=90` | Check the projection of the rounded lips in profile. |
 | `coconut-joe.html?clean&t=12.4` | The laugh with all controls hidden. |
@@ -26,6 +32,23 @@ In Face Lab, press **Space** to play, **←** or **→** to step one frame,
 Drag to orbit and pinch or scroll to zoom. **1**, **2** and **3** show
 front, 40° and 90°. **0** fits the head. **H** hides or restores the UI.
 Double-click the clean view to bring the controls back.
+
+### BUMBA Man!
+
+**Spoken**
+“Mi thought yuh name was Bone Man, not BUMBA Man! Pick up yuh board an’ show dem Utu boys who run tings!”
+
+**Caption**
+“Me thought your name was Bone Man, not BUMBA Man! Pick up your board and show them Utu boys who run things!”
+
+The uploaded recording begins 450 ms into the take. Its tempo and pitch
+stay intact. The five caption cues follow the two clauses, the pause for
+laughter and the much faster second sentence. Compare the held B at 3.64 s,
+the release at 3.95 s and the short M at 4.39 s. The last chuckle ends
+in a wink. [Speech and gesture keys](../src/character/coconutJoe/bumbaMan.ts)
+are in seconds, measured from the start of the scene.
+
+### Pose Joe
 
 Open **Face controls** and try **Listening**. Turn on **Handles** and drag a
 brow, opening, lip, corner or jaw. The link button moves paired handles
@@ -40,7 +63,7 @@ elasticity and optional audio.
 ### Animate in Blender
 
 Open [Coconut-Joe.blend](../art/coconut-joe/Coconut-Joe.blend) in Blender 4.3.
-The voice, ink, coir grain and two design sheets are packed. The viewport
+Both voices, ink, coir grain and two design sheets are packed. The viewport
 filters fine grain for scrubbing. **F12** uses the full 4K textures.
 The face evaluates with Python auto-execution disabled. The **START HERE**
 text inside the file lists the controls.
@@ -51,11 +74,11 @@ text inside the file lists the controls.
 | Timing | Check the profile and front together against the audio waveform. |
 | Portrait | Check the camera. **F12** renders with ink, contact shading and rim lights. Disable Compositing for alpha. |
 
-The two takes run at 60 fps. One Little Pop occupies frames 1–996, Double
-Take 997–1548. The frame after each strip is its resting endpoint. In the
+The three takes run at 60 fps. One Little Pop occupies frames 1–996, Double
+Take 997–1548 and BUMBA Man! 1549–2184. The frame after each strip is its resting endpoint. In the
 NLA Editor, enter the matching **Acting** and **Drift** strips to edit
 their keys. For a new performance, save a copy, disable Preview Range and
-start at 1561. Key locations on the control bones and the transform of the
+start at 2197. Key locations on the control bones and the transform of the
 **Coconut Joe** mesh for nods and turns. Use **Place Joe** for scene
 placement. Left and right always refer to Joe's sides.
 
@@ -75,8 +98,12 @@ to settle. The game amplitudes live in the `coconut-joe` profile in
 | E / F | Round for Oh, then narrow and push forward for Oo. |
 | G / H | Tuck the lower cushion for F or V, or lift the upper edge for L. |
 
-Joe's three coconut holes stay empty. The eyes act through the cuts,
-lids and brows. The gaze channels steer those cuts. Rounded speech rolls
+Joe's three coconut holes stay empty. The two round sockets hold their
+shape through ordinary speech. Lead questions with a raised brow.
+Use both lids for a blink or laugh. In BUMBA Man! the wink is Joe's
+answer after the last line. The gaze channels steer the cuts.
+
+Rounded speech rolls
 the corners forward, and the two cushions meet at a shared depth on a
 stop. Keep the black linings and the lips together when editing the
 surface. The crest bends independently above the rigid bone pin.
@@ -95,6 +122,7 @@ blender -b --factory-startup --disable-autoexec art/coconut-joe/Coconut-Joe.blen
 Load the result in Face Lab with **Load pose or take**. **Custom** plays the
 take through the live solver. Supply both endpoints, up to 60 seconds at
 60 fps. For Double Take use `--frames 997 1549` and omit `--sound`.
+For BUMBA Man! use `--frames 1549 2185 --name "BUMBA Man!" --sound`.
 Sound is an opt-in 48 kHz mono mix. No external audio URLs are loaded.
 
 To go the other way, save two expressions from Face Lab as
@@ -103,7 +131,7 @@ To go the other way, save two expressions from Face Lab as
 ```sh
 blender -b --factory-startup --disable-autoexec art/coconut-joe/Coconut-Joe.blend \
   --python-exit-code 1 -P tools/coconut-joe/transfer.py -- \
-  --put 1561 /tmp/listen.json --put 1591 /tmp/wink.json --output /tmp/reply.blend
+  --put 2197 /tmp/listen.json --put 2227 /tmp/wink.json --output /tmp/reply.blend
 ```
 
 The browser and the Blender master have separate implementations of the
@@ -126,9 +154,10 @@ both implementations and run the master comparison below.
   stable. The game uses four samples for this scene on supported desktop
   render targets up to 2.5 megapixels. Larger and touch views keep their
   native pixel dimensions and the full geometry.
-- [The sequence](../public/characters/coconut-joe/one-little-pop.json)
-  uses a spawnable with `appearance.head` set to `coconut-joe` and
-  `appearance.joeTake` set to `dialogue` or `reactions`. It loads the
+- [One Little Pop](../public/characters/coconut-joe/one-little-pop.json) and
+  [BUMBA Man!](../public/characters/coconut-joe/bumba-man.json)
+  use a spawnable with `appearance.head` set to `coconut-joe` and
+  `appearance.joeTake` set to `dialogue`, `challenge` or `reactions`. The sequencer loads the
   character on demand. Use the head pitch, yaw and roll in a procedural
   acting beat to aim Joe at a scene partner while preserving his nods.
   [The performance](../src/character/coconutJoe/performance.ts)
@@ -140,6 +169,11 @@ both implementations and run the master comparison below.
   preview borrows the skater. Its fitted shoes and shorts use temporary
   geometry and are released on exit. The animation leaves skating physics,
   saves and the level source alone.
+- [BoardPickup](../src/cutscene/boardPickup.ts) is for the primary skater.
+  Set `deckStance` and give `pickupAt` in seconds. The skater steps on the
+  tail, the board pivots and the arm reaches ahead of the catch. The
+  fingers wrap around the nose at staggered times. Joe's actor owns only
+  the coconut head.
 
 ## Checks
 
@@ -155,9 +189,9 @@ command. Set `CHROME_BIN` if needed. The master check needs Blender on
 PATH or `BLENDER_BIN`. It opens a copy in a clean folder, compares evaluated
 vertices, inserts two poses and plays back exported data through the
 browser rig. Set `JOE_FRAME_STEP=1` to compare every frame. The regular
-face check covers both full clips, seam continuity, lip and eye closures,
+face check covers all three clips, seam continuity, lip and eye closures,
 the Storm mapping and paired controls. The stance test uses the game
-skater and checks contact through the whole jump and cleanup.
+skater and checks contacts through the jump and pickup, seeking and cleanup.
 
 ## Asset record
 
@@ -165,8 +199,9 @@ skater and checks contact through the whole jump and cleanup.
 [expressions](../art/coconut-joe/joe-poses.webp) are original ImageGen
 modelling studies. The palette combines surf-skate ink, a warm side light
 and a cool edge. [The painted coir](../public/characters/coconut-joe/coir.webp)
-is also from ImageGen. The spoken performance and effects were generated
-with Sound. The character has an original voice.
+is also from ImageGen. **BUMBA Man!** uses the supplied ElevenLabs Denzel
+recording. Sound supplied the voice for **One Little Pop**, the surf and
+the board effects. The two scenes have separate audio masters.
 
 The shell starts with the largest connected pod of the project's Tripo
 Studio Smart Mesh [barrel cactus](../public/desert-canyon/plants/barrel-cactus.glb).

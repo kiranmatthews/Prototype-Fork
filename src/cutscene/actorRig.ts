@@ -354,7 +354,7 @@ export class CutsceneActorInstance {
       this.initialScale.copy(this.player.group.scale);
     }
     if (this.board && this.spec.proceduralActing?.deckStance) {
-      this.stance = new DeckStance(this.player.animationRig.root, this.player.group, opts.scene);
+      this.stance = new DeckStance(this.player.animationRig.root, this.player.group, opts.scene, this.spec.proceduralActing.pickupAt);
     }
   }
 
@@ -593,7 +593,8 @@ export class CutsceneActorInstance {
     }
 
     this.player.syncCharacterAppearance(hasBodyMotion ? { upperArmRestAngleWeight: 0 } : undefined);
-    this.stance?.apply(beat?.kneeBend ?? 0, takeOverride === undefined ? beat?.tailPop ?? 0 : 0);
+    this.stance?.apply(beat?.kneeBend ?? 0, takeOverride === undefined ? beat?.tailPop ?? 0 : 0, time);
+    if (proc?.pickupAt !== undefined) this.player.syncRiggedCartoonHands();
 
     if (this.stormFace) {
       this.readEar(this.currentEar);

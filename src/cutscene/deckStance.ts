@@ -1,4 +1,5 @@
 import { Box3, Matrix4, MathUtils, Mesh, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, SkinnedMesh, Vector3 } from 'three';
+import { BoardPickup } from './boardPickup';
 import { solveTwoBoneIk } from '../animation/ik';
 import { fitTrims, seatOnGrip } from './gripFit';
 
@@ -159,6 +160,7 @@ function fitDenim(rig:Object3D) {
  * board. The two ankle targets ride with the grip, independent of the
  * idle clip's weight shift and the compression of the torso. */
 export class DeckStance {
+  private readonly pickup?: BoardPickup;
   private readonly board;
   private readonly rider;
   private readonly legs;
@@ -179,8 +181,9 @@ export class DeckStance {
   private contact?: DeckContact;
   private floor = 0;
 
-  constructor(private readonly rig:Object3D, private readonly group:Object3D, private readonly scene:Object3D) {
+  constructor(private readonly rig:Object3D, private readonly group:Object3D, private readonly scene:Object3D, strike?:number) {
     this.board = rig.getObjectByName('board')!;
+    if (strike !== undefined) this.pickup = new BoardPickup(rig,group,this.board,strike);
     this.rider = rig.getObjectByName('procedural-rider')!;
     this.hips = rig.getObjectByName('hips')!;
     this.restoreDenim = fitDenim(rig);
@@ -220,6 +223,7 @@ export class DeckStance {
     const rear = rearTruckLocalZ*overallScale, radius = settings.wheelRadius*overallScale;
     group.worldToLocal(this.hinge.set(0,radius,rear).applyMatrix4(this.board.matrixWorld));
     this.maxPitch = tailContact(this.board,rear,radius);
+    this.pickup?.plant(this.maxPitch);
     const contact = (side:number, z:number) => {
       const p = new Vector3(side*wheelTrackHalfWidth,0,z).multiplyScalar(overallScale)
         .applyMatrix4(this.board.matrixWorld).sub(group.position).applyAxisAngle(up, yaw);
@@ -246,13 +250,17 @@ export class DeckStance {
     group.position.y += contact*this.floor;
   }
 
-  apply(bend:number, pop:number) {
+  apply(bend:number, pop:number, time=0) {
     const amount = MathUtils.clamp(bend,0,1);
     const {board,rider,rig,offset,orientation,target,pole,group} = this;
     board.visible = true;
     board.position.set(0,0,0);
     board.quaternion.setFromAxisAngle(up,deckYaw);
     rider.position.set(.017*(.4-amount), -.094-.194*amount, -.02-.105*amount);
+    if (this.pickup) {
+      rider.position.y -= .136;
+      rider.position.z += .049;
+    }
     rider.quaternion.identity();
     const angle = this.maxPitch*MathUtils.clamp(pop,0,1);
     if (angle > 0) {
@@ -284,6 +292,7 @@ export class DeckStance {
     this.skull.position.y -= .094;
     this.skull.position.z -= .016;
     rig.updateWorldMatrix(true,true);
+    this.pickup?.apply(time);
     this.contact?.update(board);
     // Frame at rail height, then use each shoe's own support offset.
     // gripTop is the centreline at the bottom of the concave.
@@ -294,8 +303,9 @@ export class DeckStance {
       leg.contact ??= shoeContact(end);
       // The nonuniform visual scale lives above both joints. Keep the
       // ankle's orientation and the shoe offset in that common space.
+      if (this.pickup) this.pickup.foot(time,sign,target,toe);
+      else target.set(0,leg.height ?? contactY,sign*.302).applyMatrix4(board.matrixWorld);
       offset.copy(leg.contact).multiply(end.scale).applyQuaternion(toe);
-      target.set(0,leg.height ?? contactY,sign*.302).applyMatrix4(board.matrixWorld);
       rig.worldToLocal(target).sub(offset);
       rig.localToWorld(target);
       pole.set(sign*.44,.5,1).applyMatrix4(rig.matrixWorld);
@@ -329,6 +339,7 @@ export class DeckStance {
     this.contact = undefined;
     this.board.position.copy(this.deckPosition);
     this.board.quaternion.copy(this.deckRotation);
+    this.pickup?.restore();
     for (const {cuff,rest,restoreTrims} of this.legs) {
       restoreTrims?.();
       if (!cuff || !rest) continue;

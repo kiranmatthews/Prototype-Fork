@@ -386,7 +386,8 @@ class CharacterLab implements CharacterLabHandle {
     this.panel.appendChild(element('div', 'clab-section', 'Coconut Joe'));
     const joe = element('div', 'clab-actions');
     for (const [title, path] of [
-      ['Banana Bay scene', '?playtest&level=beachfront&cutscene=coconut-joe'],
+      ['One Little Pop', '?playtest&level=beachfront&cutscene=coconut-joe'],
+      ['BUMBA Man!', '?playtest&level=beachfront&cutscene=bumba-man'],
       ['Face Lab', 'coconut-joe.html'],
     ]) {
       const link = element('a', 'clab-button', title);

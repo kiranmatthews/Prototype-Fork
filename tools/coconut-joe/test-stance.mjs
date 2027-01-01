@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { MeshBVH } from 'three-mesh-bvh';
 import { withSkateRuntime } from '../jungle-cup-harness.mjs';
 
 await withSkateRuntime(async ({ THREE, server, scene, player }) => {
@@ -239,4 +240,84 @@ await withSkateRuntime(async ({ THREE, server, scene, player }) => {
   assert.ok(group.position.distanceTo(origin) < 1e-6 && group.quaternion.angleTo(rotation) < 1e-6);
   assert.equal(deck.visible, show);
   console.log('One Little Pop • deck contacts and clean exit', { grounded, airborne, maxSoleError, maxWheelError, maxSkate, tailGap, noseLift });
+
+  // The same skater can start a new take immediately after the first.
+  // Pin the tail on a cross-slope, catch the board, rewind and skip.
+  const challenge = JSON.parse(readFileSync(new URL('bumba-man.json', sceneFile), 'utf8'));
+  const pickup = challenge.actors.find(a => a.role === 'primary-player');
+  const strike = pickup.proceduralActing.pickupAt;
+  const cue = sampleTransformKeys(pickup.offset,pickup.yawDeg,pickup.transformKeys,0);
+  const place = new THREE.Vector3().fromArray(cue.offset).applyQuaternion(rotation).add(origin);
+  const auto = deck.matrixAutoUpdate;
+  const hand = root.getObjectByName('wrist-left');
+  const curl = root.getObjectByName('finger-middle-proximal-left');
+  const grab = new CutsceneActorInstance({
+    spec: pickup, scene, primaryPlayer: player, primaryBinding: binding, idleClip,
+    sampleGroundY: (x,z) => place.y + .071*(x-place.x) - .04*(z-place.z),
+  });
+  grab.sample(0,stage,anchors,'framing');
+  grab.plantDeck(place,cue.yawDeg);
+  const snapshot = t => {
+    grab.sample(t,stage,anchors);
+    group.updateMatrixWorld(true);
+    return [deck,hand,curl,player.ankleL,player.ankleR].flatMap(n => n.matrixWorld.toArray());
+  };
+  const start = snapshot(0);
+  const open = curl.quaternion.clone();
+  // The cuff can cut through the artwork on the deck even when the leg
+  // joints clear both rails. Include the skater's live proportion morphs.
+  const collisionDeck = tail.geometry.clone();
+  const deckTree = new MeshBVH(collisionDeck);
+  const denim = new THREE.BufferGeometry();
+  const positions = shorts.geometry.attributes.position.clone();
+  denim.setAttribute('position',positions);
+  denim.setIndex(shorts.geometry.index.clone());
+  denim.boundsTree = new MeshBVH(denim);
+  function checkDenim(i) {
+    for (let v=0; v<positions.count; v++) {
+      shorts.getVertexPosition(v,point);
+      positions.setXYZ(v,point.x,point.y,point.z);
+    }
+    denim.boundsTree.refit();
+    inverse.copy(tail.matrixWorld).invert().multiply(shorts.matrixWorld);
+    assert.ok(!deckTree.intersectsGeometry(denim,inverse),'Shorts crossed the deck at '+i);
+  }
+  let last, caught, impactClearance, highest = -Infinity;
+  const vertices = tail.geometry.attributes.position;
+  for (let i=-40; i<=Math.floor((challenge.metadata.duration-strike)*60); i++) {
+    const frame = snapshot(strike+i/60);
+    assert.ok(frame.every(Number.isFinite));
+    checkDenim(i);
+    let low = Infinity;
+    for (let v=0; v<vertices.count; v++) {
+      point.fromBufferAttribute(vertices,v).applyMatrix4(tail.matrixWorld);
+      low = Math.min(low,point.sub(place).dot(floorNormal));
+    }
+    assert.ok(low >= -.00001, 'Tail sank into sand at '+i);
+    if (i===0) impactClearance = low;
+    if (i>30) {
+      highest = Math.max(highest,low);
+      const axis = point.setFromMatrixColumn(deck.matrixWorld,2).normalize();
+      assert.ok(axis.dot(floorNormal)>.95, 'Dropped deck after catch');
+      const wrist = deck.worldToLocal(hand.getWorldPosition(point));
+      assert.ok(wrist.distanceTo(new THREE.Vector3(0,deck.userData.gripTop,settings.deckNoseLength*overallScale))<.32);
+      assert.ok(curl.quaternion.angleTo(open)>.4, 'Fingers stayed open');
+      caught ??= { t: strike+i/60, frame };
+    }
+    last = frame;
+  }
+  assert.ok(Math.abs(impactClearance)<.00001 && highest>.05);
+  const compare = (a,b) => assert.ok(a.every((v,i) => Math.abs(v-b[i])<1e-6), 'Pickup changed on seek');
+  compare(start,snapshot(0));
+  compare(caught.frame,snapshot(caught.t));
+  compare(last,snapshot(strike+Math.floor((challenge.metadata.duration-strike)*60)/60));
+  grab.dispose();
+  denim.dispose();
+  collisionDeck.dispose();
+  assert.equal(deck.matrixAutoUpdate,auto);
+  assert.equal(deck.visible,show);
+  assert.equal(shorts.geometry,original);
+  assert.equal(scene.getObjectByName('Deck • contact'),undefined);
+  assert.ok(group.position.distanceTo(origin)<1e-6 && group.quaternion.angleTo(rotation)<1e-6);
+  console.log('BUMBA Man! • pickup, seeking and exit', {impactClearance,highest});
 });

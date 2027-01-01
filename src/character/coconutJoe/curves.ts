@@ -69,13 +69,13 @@ export function gestures(keys: readonly Gesture[]) {
   });
 }
 
-type Blink = readonly [close:number, hold:number, open:number, delay?:number, duration?:number];
+type Blink = readonly [close:number, hold:number, open:number, delay?:number, duration?:number, depth?:number];
 export function blinks(keys:readonly Blink[]) {
   function eye(side:number) {
     const frames:Key[] = [];
-    for (const [start,shut,end,offset=.012,hold=.031] of keys) {
+    for (const [start,shut,end,offset=.012,hold=.031,depth=1] of keys) {
       const lag = side*offset;
-      frames.push([start+lag,0],[shut+lag,1],[shut+lag+hold,1],[end+lag*.56,0]);
+      frames.push([start+lag,0],[shut+lag,depth],[shut+lag+hold,depth],[end+lag*.56,0]);
     }
     return track(frames);
   }

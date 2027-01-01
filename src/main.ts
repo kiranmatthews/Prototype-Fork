@@ -1181,7 +1181,7 @@ function drawPrimaryScene(
       const frozenCup=competition&&!competition.simulating&&competition.phase!=="countdown"&&
         (!gameFlow.blocksGameplay||preparingCompetitionPresentation())&&!gameFlow.developerChromeVisible&&!editor.active;
       coastPost.setFrozenScene(frozenCup?`${level.pickRoot.uuid}:${competition!.phase}:${competition!.runNumber}`:null);
-      coastPost.setPortraitInk(!TOUCH_PRESENTATION && !!stormCutscene && lastStormSequence === 'coconut-joe');
+      coastPost.setPortraitInk(!TOUCH_PRESENTATION && !!stormCutscene && isJoeScene(lastStormSequence));
       coastPost.render(dt, preCrtOverlay, sceneRender);
     }
     else if (!sceneRender?.(renderer, scene, camera, renderer.getRenderTarget()))
@@ -3760,6 +3760,9 @@ let lastStormLevel: typeof level | null = null;
 let lastStormTake: StormTake = DEFAULT_STORM_TAKE;
 let lastStormCompare = false;
 let lastStormSequence: import('./stormDialogue/main').StormSequenceId = 'rusty-rails';
+function isJoeScene(id: string | null): id is 'coconut-joe' | 'bumba-man' {
+  return id === 'coconut-joe' || id === 'bumba-man';
+}
 let lastStormCameraMode: 'auto' | string = 'auto';
 let stormReplayHint: StormReplayHint | undefined;
 function replayStormDialogue(): void {
@@ -3793,7 +3796,7 @@ async function openStormDialogue(
     stormCutscene = startStormCutscene({
       player, scene, camera, binding: playerAnimationBinding,
       take, compare, sequence, cameraMode,
-      stageMark: sequence === 'coconut-joe' && current.id === 'beachfront'
+      stageMark: isJoeScene(sequence) && current.id === 'beachfront'
         ? { position: owner.spawnPos.clone(), yaw: Math.PI } : undefined,
       sampleGroundY: (x, z, fallbackY) => {
         groundOrigin.set(x, fallbackY + 2.5, z);
@@ -3808,9 +3811,9 @@ async function openStormDialogue(
       volume: gameAudioOptions.sfxVolume,
       onFinish(restart) {
         stormCutscene = null;
-        if (sequence === 'coconut-joe') coastPost?.setPortraitInk(false);
+        if (isJoeScene(sequence)) coastPost?.setPortraitInk(false);
         if (!restart || level !== owner) return;
-        if (sequence === 'coconut-joe') {
+        if (isJoeScene(sequence)) {
           // This optional scene borrows the current run, including the
           // rider's checkpoint and collection state. Resume in place.
           input.armMenuReleaseGuard();
@@ -6092,7 +6095,7 @@ async function prepareStartupPresentation(): Promise<void> {
   releaseSceneryLoads();
   const requestedCutscene = playtestRequested ? playtestParams.get('cutscene') : null;
   if (queuedDebugLevel) applyQueuedDebugLevel();
-  else if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study' || requestedCutscene === 'storm-heads' || requestedCutscene === 'coconut-joe') {
+  else if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study' || requestedCutscene === 'storm-heads' || isJoeScene(requestedCutscene)) {
     await openStormDialogue(
       stormTake(playtestParams.get('take')),
       playtestParams.has('compare'),

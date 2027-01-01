@@ -1,6 +1,7 @@
 import { clamp, poses, type Weights } from './controls';
 import { blinks, gaze, gestures, layer } from './curves';
 import { DIALOGUE_LENGTH, speech } from './oneLittlePop';
+import { challenge } from './bumbaMan';
 import type { CoconutJoe } from './index';
 
 const {Welcome, Listening, Doubt, Concern, Wink, Laugh} = poses;
@@ -158,6 +159,7 @@ export const TAKES = {
   dialogue: { label:'One Little Pop', duration:DIALOGUE_LENGTH, head:delivery,
     layers:[coach,coachEyes,coachBlink,coachWink,speech] },
   reactions: { label:'Double Take', duration:9.2, head:doubleTake, layers:[reaction,reactionEyes,reactionBlink] },
+  challenge,
 } as const;
 export type Take = keyof typeof TAKES;
 

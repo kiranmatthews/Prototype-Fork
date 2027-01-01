@@ -26539,3 +26539,16 @@ his knees, taps the tail and shoots out of frame. The shoe fit follows
 the curved grip through the launch. Checks covered the stance, the
 voice and caption timing, the full game at native resolution, and the
 return to the run on finish and on skip.
+
+## 2027-01-01 — Banana Bay · BUMBA Man!
+
+The first playable pass took 42 minutes from the dialogue brief,
+including the wait for the supplied Denzel take. Open [BUMBA Man!](COCONUT_JOE.md)
+from Character Lab for the five-shot exchange or choose the same
+take in Face Lab to isolate Joe's performance.
+
+Joe is a floating head. He winds up the joke with a lip press,
+chuckles and turns back to Bone Man for a wink. Bone Man pops his
+board off the sand and catches it. The scene follows the recording
+through the pause and both laughs. Checks covered the caption cues,
+the grip, clearance from the shorts, and the return to normal play.

@@ -1,0 +1,187 @@
+{
+  "version": 2,
+  "metadata": {
+    "id": "bumba_man",
+    "title": "BUMBA Man!",
+    "duration": 10.6,
+    "fps": 60,
+    "coordinateSystem": "three-rh-yup-m",
+    "unrealTarget": {
+      "axisConversion": "three-yup-m-to-ue-zup-cm",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "targetEngine": "Unreal Engine 5.4+ Sequencer"
+    }
+  },
+  "actors": [
+    {
+      "id": "bone",
+      "displayName": "Bone Man",
+      "role": "primary-player",
+      "appearance": {"head": "skull", "showBoard": true},
+      "offset": [-6.88, 0, 0.76],
+      "yawDeg": 23,
+      "snapToGround": true,
+      "idleClipId": "player.idle",
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Skull",
+      "transformKeys": [{"t": 0, "offset": [-6.88, 0, 0.76], "yawDeg": 23}, {"t": 10.6, "offset": [-6.88, 0, 0.76], "yawDeg": 23}],
+      "proceduralActing": {
+        "breathRateHz": 0.438,
+        "breathPhase": 0.24,
+        "breathAmp": 0.46,
+        "beats": [
+          {"t": 0, "headPitchDeg": 14, "headYawDeg": 5, "headRollDeg": 11, "torsoPitchDeg": 13, "torsoYawDeg": 0, "torsoRollDeg": -5, "leftArmRaise": 0.03, "rightArmRaise": 0, "leftArmOut": 0.253, "rightArmOut": 0.31, "leftElbowBendDeg": 12, "rightElbowBendDeg": 4, "kneeBend": 0.47, "torsoElastic": -0.09, "armElastic": -0.16},
+          {"t": 0.49, "headPitchDeg": 24, "headYawDeg": 0, "headRollDeg": 8, "torsoPitchDeg": 17, "torsoYawDeg": 0, "torsoRollDeg": -4, "leftArmRaise": 0, "rightArmRaise": -0.02, "leftArmOut": 0.258, "rightArmOut": 0.29, "leftElbowBendDeg": 10, "rightElbowBendDeg": 7, "kneeBend": 0.57, "torsoElastic": -0.23, "armElastic": -0.08},
+          {"t": 0.961, "headPitchDeg": 20, "headYawDeg": 9, "headRollDeg": 7, "torsoPitchDeg": 14, "torsoYawDeg": 2, "torsoRollDeg": -6, "leftArmRaise": 0.03, "rightArmRaise": 0.07, "leftArmOut": 0.24, "rightArmOut": 0.31, "leftElbowBendDeg": 11, "rightElbowBendDeg": 9, "kneeBend": 0.43, "torsoElastic": -0.08, "armElastic": 0.19},
+          {"t": 1.609, "headPitchDeg": 2, "headYawDeg": 27, "headRollDeg": -7, "torsoPitchDeg": 5, "torsoYawDeg": 9, "torsoRollDeg": -3, "leftArmRaise": 0.04, "rightArmRaise": 0.04, "leftArmOut": 0.18, "rightArmOut": 0.26, "leftElbowBendDeg": 17, "rightElbowBendDeg": 19, "kneeBend": 0.29, "torsoElastic": 0.21, "armElastic": 0.07},
+          {"t": 1.995, "headPitchDeg": -6, "headYawDeg": 28, "headRollDeg": -4, "torsoPitchDeg": 1, "torsoYawDeg": 12, "torsoRollDeg": 0, "leftArmRaise": 0.04, "rightArmRaise": 0.04, "leftArmOut": 0.23, "rightArmOut": 0.35, "leftElbowBendDeg": 17, "rightElbowBendDeg": 22, "kneeBend": 0.23, "torsoElastic": 0.08, "armElastic": -0.06},
+          {"t": 2.352, "headPitchDeg": -4, "headYawDeg": 29, "headRollDeg": 7, "torsoPitchDeg": 0, "torsoYawDeg": 10, "torsoRollDeg": 4, "leftArmRaise": 0.058, "rightArmRaise": 0.15, "leftArmOut": 0.18, "rightArmOut": 0.32, "leftElbowBendDeg": 19, "rightElbowBendDeg": 36, "kneeBend": 0.17, "torsoElastic": 0.13, "armElastic": 0.12},
+          {"t": 2.812, "headPitchDeg": -4, "headYawDeg": 32, "headRollDeg": 10, "torsoPitchDeg": -4, "torsoYawDeg": 11, "torsoRollDeg": 4, "leftArmRaise": 0.104, "rightArmRaise": 0.29, "leftArmOut": 0.19, "rightArmOut": 0.36, "leftElbowBendDeg": 21, "rightElbowBendDeg": 49, "kneeBend": 0.13, "torsoElastic": 0.22, "armElastic": 0.24},
+          {"t": 3.383, "headPitchDeg": -5, "headYawDeg": 30, "headRollDeg": 7, "torsoPitchDeg": -1, "torsoYawDeg": 10, "torsoRollDeg": 3, "leftArmRaise": 0.084, "rightArmRaise": 0.23, "leftArmOut": 0.19, "rightArmOut": 0.39, "leftElbowBendDeg": 20, "rightElbowBendDeg": 45, "kneeBend": 0.17, "torsoElastic": 0.09, "armElastic": 0.1},
+          {"t": 3.828, "headPitchDeg": -4, "headYawDeg": 31, "headRollDeg": 8, "torsoPitchDeg": 0, "torsoYawDeg": 10, "torsoRollDeg": 3, "leftArmRaise": 0.089, "rightArmRaise": 0.24, "leftArmOut": 0.19, "rightArmOut": 0.39, "leftElbowBendDeg": 18, "rightElbowBendDeg": 46, "kneeBend": 0.19, "torsoElastic": 0.04, "armElastic": 0.06},
+          {"t": 4.076, "headPitchDeg": -13, "headYawDeg": 26, "headRollDeg": -10, "torsoPitchDeg": -9, "torsoYawDeg": 3, "torsoRollDeg": -8, "leftArmRaise": 0.241, "rightArmRaise": 0.364, "leftArmOut": 0.42, "rightArmOut": 0.59, "leftElbowBendDeg": 29, "rightElbowBendDeg": 37, "kneeBend": 0.29, "torsoElastic": 0.53, "armElastic": 0.39},
+          {"t": 4.316, "headPitchDeg": 5, "headYawDeg": 27, "headRollDeg": -6, "torsoPitchDeg": 6, "torsoYawDeg": 2, "torsoRollDeg": -6, "leftArmRaise": 0.129, "rightArmRaise": 0.284, "leftArmOut": 0.39, "rightArmOut": 0.44, "leftElbowBendDeg": 12, "rightElbowBendDeg": 28, "kneeBend": 0.54, "torsoElastic": -0.44, "armElastic": -0.37},
+          {"t": 4.622, "headPitchDeg": 1, "headYawDeg": 27, "headRollDeg": 0, "torsoPitchDeg": 2, "torsoYawDeg": 7, "torsoRollDeg": 0, "leftArmRaise": 0.11, "rightArmRaise": 0.126, "leftArmOut": 0.32, "rightArmOut": 0.37, "leftElbowBendDeg": 11, "rightElbowBendDeg": 18, "kneeBend": 0.25, "torsoElastic": 0.09, "armElastic": 0.15},
+          {"t": 5.166, "headPitchDeg": 2, "headYawDeg": 31, "headRollDeg": -4, "torsoPitchDeg": 4, "torsoYawDeg": 8, "torsoRollDeg": -2, "leftArmRaise": 0.083, "rightArmRaise": 0.147, "leftArmOut": 0.25, "rightArmOut": 0.29, "leftElbowBendDeg": 12, "rightElbowBendDeg": 19, "kneeBend": 0.21, "torsoElastic": 0.13, "armElastic": 0.08},
+          {"t": 5.638, "headPitchDeg": 5, "headYawDeg": 18, "headRollDeg": 4, "torsoPitchDeg": 3, "torsoYawDeg": 5, "torsoRollDeg": 3, "leftArmRaise": 0.074, "rightArmRaise": 0.06, "leftArmOut": 0.34, "rightArmOut": 0.39, "leftElbowBendDeg": 9, "rightElbowBendDeg": 11, "kneeBend": 0.29, "torsoElastic": -0.06, "armElastic": 0},
+          {"t": 6.047, "headPitchDeg": 30, "headYawDeg": 8, "headRollDeg": 3, "torsoPitchDeg": 10, "torsoYawDeg": 1, "torsoRollDeg": 8, "leftArmRaise": 0.071, "rightArmRaise": 0.017, "leftArmOut": 0.4, "rightArmOut": 0.51, "leftElbowBendDeg": 26, "rightElbowBendDeg": 25, "kneeBend": 0.43, "torsoElastic": -0.13, "armElastic": -0.08},
+          {"t": 6.214, "headPitchDeg": 24, "headYawDeg": 9, "headRollDeg": 0, "torsoPitchDeg": 9, "torsoYawDeg": 4, "torsoRollDeg": 6, "leftArmRaise": 0.193, "rightArmRaise": 0.062, "leftArmOut": 0.42, "rightArmOut": 0.64, "leftElbowBendDeg": 37, "rightElbowBendDeg": 29, "kneeBend": 0.27, "torsoElastic": 0.21, "armElastic": 0.08},
+          {"t": 6.3, "headPitchDeg": 32, "headYawDeg": 9, "headRollDeg": 4, "torsoPitchDeg": 16, "torsoYawDeg": 3, "torsoRollDeg": 1, "leftArmRaise": 0.22, "rightArmRaise": 0.095, "leftArmOut": 0.31, "rightArmOut": 0.52, "leftElbowBendDeg": 42, "rightElbowBendDeg": 19, "kneeBend": 0.52, "torsoElastic": -0.36, "armElastic": -0.27},
+          {"t": 6.5, "headPitchDeg": 14, "headYawDeg": 11, "headRollDeg": -6, "torsoPitchDeg": 10, "torsoYawDeg": 4, "torsoRollDeg": -1, "leftArmRaise": 0.31, "rightArmRaise": 0.057, "leftArmOut": 0.24, "rightArmOut": 0.36, "leftElbowBendDeg": 51, "rightElbowBendDeg": 16, "kneeBend": 0.29, "torsoElastic": 0.24, "armElastic": 0.2},
+          {"t": 6.689, "headPitchDeg": 3, "headYawDeg": 13, "headRollDeg": -4, "torsoPitchDeg": 1, "torsoYawDeg": 1, "torsoRollDeg": -3, "leftArmRaise": 0.28, "rightArmRaise": 0.053, "leftArmOut": 0.25, "rightArmOut": 0.26, "leftElbowBendDeg": 46, "rightElbowBendDeg": 26, "kneeBend": 0.13, "torsoElastic": 0.28, "armElastic": 0.09},
+          {"t": 6.858, "headPitchDeg": 9, "headYawDeg": 9, "headRollDeg": -1, "torsoPitchDeg": 6, "torsoYawDeg": 1, "torsoRollDeg": -2, "leftArmRaise": 0.27, "rightArmRaise": 0.077, "leftArmOut": 0.22, "rightArmOut": 0.23, "leftElbowBendDeg": 43, "rightElbowBendDeg": 29, "kneeBend": 0.28, "torsoElastic": -0.28, "armElastic": -0.23},
+          {"t": 7.097, "headPitchDeg": 1, "headYawDeg": 18, "headRollDeg": -4, "torsoPitchDeg": 1, "torsoYawDeg": 5, "torsoRollDeg": 1, "leftArmRaise": 0.27, "rightArmRaise": 0.029, "leftArmOut": 0.23, "rightArmOut": 0.21, "leftElbowBendDeg": 46, "rightElbowBendDeg": 36, "kneeBend": 0.144, "torsoElastic": 0.132, "armElastic": 0.05},
+          {"t": 7.331, "headPitchDeg": -4, "headYawDeg": 28, "headRollDeg": -7, "torsoPitchDeg": -1, "torsoYawDeg": 7, "torsoRollDeg": 2, "leftArmRaise": 0.26, "rightArmRaise": 0.04, "leftArmOut": 0.24, "rightArmOut": 0.22, "leftElbowBendDeg": 47, "rightElbowBendDeg": 29, "kneeBend": 0.19, "torsoElastic": 0.06, "armElastic": 0.09},
+          {"t": 7.73, "headPitchDeg": -4, "headYawDeg": 26, "headRollDeg": -6, "torsoPitchDeg": -2, "torsoYawDeg": 6, "torsoRollDeg": 2, "leftArmRaise": 0.26, "rightArmRaise": 0.02, "leftArmOut": 0.26, "rightArmOut": 0.24, "leftElbowBendDeg": 46, "rightElbowBendDeg": 34, "kneeBend": 0.19, "torsoElastic": 0.01, "armElastic": 0.012},
+          {"t": 7.92, "headPitchDeg": -8, "headYawDeg": 2, "headRollDeg": -2, "torsoPitchDeg": 1, "torsoYawDeg": -11, "torsoRollDeg": -4, "leftArmRaise": 0.25, "rightArmRaise": 0.034, "leftArmOut": 0.21, "rightArmOut": 0.41, "leftElbowBendDeg": 54, "rightElbowBendDeg": 26, "kneeBend": 0.23, "torsoElastic": -0.04, "armElastic": -0.02},
+          {"t": 8.229, "headPitchDeg": -3, "headYawDeg": 0, "headRollDeg": -5, "torsoPitchDeg": -1, "torsoYawDeg": -13, "torsoRollDeg": -2, "leftArmRaise": 0.26, "rightArmRaise": 0.066, "leftArmOut": 0.23, "rightArmOut": 0.38, "leftElbowBendDeg": 46, "rightElbowBendDeg": 41, "kneeBend": 0.17, "torsoElastic": 0.12, "armElastic": 0.05},
+          {"t": 8.522, "headPitchDeg": 3, "headYawDeg": -3, "headRollDeg": 3, "torsoPitchDeg": 3, "torsoYawDeg": -14, "torsoRollDeg": 1, "leftArmRaise": 0.25, "rightArmRaise": 0.079, "leftArmOut": 0.26, "rightArmOut": 0.37, "leftElbowBendDeg": 41, "rightElbowBendDeg": 44, "kneeBend": 0.28, "torsoElastic": -0.22, "armElastic": -0.09},
+          {"t": 8.78, "headPitchDeg": -7, "headYawDeg": -9, "headRollDeg": 1, "torsoPitchDeg": -5, "torsoYawDeg": -12, "torsoRollDeg": 6, "leftArmRaise": 0.25, "rightArmRaise": 0.151, "leftArmOut": 0.18, "rightArmOut": 0.21, "leftElbowBendDeg": 39, "rightElbowBendDeg": 63, "kneeBend": 0.099, "torsoElastic": 0.36, "armElastic": 0.31},
+          {"t": 9.104, "headPitchDeg": -3, "headYawDeg": -11, "headRollDeg": 2, "torsoPitchDeg": -3, "torsoYawDeg": -12, "torsoRollDeg": 5, "leftArmRaise": 0.23, "rightArmRaise": 0.127, "leftArmOut": 0.22, "rightArmOut": 0.24, "leftElbowBendDeg": 41, "rightElbowBendDeg": 56, "kneeBend": 0.147, "torsoElastic": 0.06, "armElastic": -0.067},
+          {"t": 9.634, "headPitchDeg": 1, "headYawDeg": 14, "headRollDeg": 8, "torsoPitchDeg": 0, "torsoYawDeg": -7, "torsoRollDeg": 4, "leftArmRaise": 0.24, "rightArmRaise": 0.105, "leftArmOut": 0.24, "rightArmOut": 0.21, "leftElbowBendDeg": 42, "rightElbowBendDeg": 43, "kneeBend": 0.22, "torsoElastic": -0.094, "armElastic": -0.13},
+          {"t": 10.102, "headPitchDeg": -6, "headYawDeg": 24, "headRollDeg": 1, "torsoPitchDeg": -2, "torsoYawDeg": -3, "torsoRollDeg": 1, "leftArmRaise": 0.24, "rightArmRaise": 0.141, "leftArmOut": 0.25, "rightArmOut": 0.22, "leftElbowBendDeg": 43, "rightElbowBendDeg": 52, "kneeBend": 0.159, "torsoElastic": 0.16, "armElastic": 0.14},
+          {"t": 10.6, "headPitchDeg": -5, "headYawDeg": 25, "headRollDeg": 0, "torsoPitchDeg": -1, "torsoYawDeg": -2, "torsoRollDeg": 2, "leftArmRaise": 0.24, "rightArmRaise": 0.12, "leftArmOut": 0.23, "rightArmOut": 0.21, "leftElbowBendDeg": 41, "rightElbowBendDeg": 44, "kneeBend": 0.16, "torsoElastic": 0.09, "armElastic": 0.03}
+        ],
+        "deckStance": true,
+        "pickupAt": 6.3
+      }
+    },
+    {
+      "id": "joe",
+      "displayName": "Coconut Joe",
+      "role": "spawnable",
+      "appearance": {"head": "coconut-joe", "joeTake": "challenge"},
+      "offset": [-4.495, 1.894, 0.052],
+      "yawDeg": -40,
+      "scale": 0.49,
+      "snapToGround": false,
+      "unrealAssetPath": "/Game/Characters/CoconutJoe/SK_CoconutJoe",
+      "transformKeys": [
+        {"t": 0, "offset": [-4.495, 1.894, 0.052], "yawDeg": -40, "easing": "smoothstep"},
+        {"t": 0.52, "offset": [-4.577, 1.8, 0.134], "yawDeg": -42, "easing": "smoothstep"},
+        {"t": 1.565, "offset": [-4.427, 1.919, 0.133], "yawDeg": -36, "easing": "smoothstep"},
+        {"t": 2.747, "offset": [-4.498, 1.911, 0.135], "yawDeg": -37, "easing": "smoothstep"},
+        {"t": 3.487, "offset": [-4.177, 1.915, 0.091], "yawDeg": -25, "easing": "smoothstep"},
+        {"t": 4.024, "offset": [-4.471, 1.859, 0.251], "yawDeg": -28, "easing": "smoothstep"},
+        {"t": 4.732, "offset": [-4.353, 1.948, 0.188], "yawDeg": -26, "easing": "smoothstep"},
+        {"t": 5.297, "offset": [-4.278, 1.991, 0.123], "yawDeg": -27, "easing": "smoothstep"},
+        {"t": 6.08, "offset": [-4.546, 1.813, 0.144], "yawDeg": -37, "easing": "smoothstep"},
+        {"t": 6.478, "offset": [-4.419, 1.83, 0.106], "yawDeg": -44, "easing": "smoothstep"},
+        {"t": 6.811, "offset": [-4.179, 1.971, 0.074], "yawDeg": -34, "easing": "smoothstep"},
+        {"t": 7.262, "offset": [-4.029, 1.954, 0.117], "yawDeg": -5, "easing": "smoothstep"},
+        {"t": 7.73, "offset": [-3.924, 1.88, 0.148], "yawDeg": 3, "easing": "smoothstep"},
+        {"t": 8.316, "offset": [-4.078, 1.904, 0.117], "yawDeg": -27, "easing": "smoothstep"},
+        {"t": 8.787, "offset": [-4.195, 1.965, 0.174], "yawDeg": -32, "easing": "smoothstep"},
+        {"t": 9.28, "offset": [-4.187, 1.865, 0.177], "yawDeg": -33, "easing": "smoothstep"},
+        {"t": 9.817, "offset": [-4.463, 1.942, 0.195], "yawDeg": -38, "easing": "smoothstep"},
+        {"t": 10.6, "offset": [-4.513, 1.881, 0.124], "yawDeg": -38, "easing": "smoothstep"}
+      ],
+      "proceduralActing": {
+        "beats": [
+          {"t": 0, "headPitchDeg": 9},
+          {"t": 0.812, "headPitchDeg": 11},
+          {"t": 1.66, "headPitchDeg": 6},
+          {"t": 2.74, "headPitchDeg": 8},
+          {"t": 3.81, "headPitchDeg": 5},
+          {"t": 4.32, "headPitchDeg": 5.6},
+          {"t": 5, "headPitchDeg": 6},
+          {"t": 5.44, "headPitchDeg": 3},
+          {"t": 6.18, "headPitchDeg": 14},
+          {"t": 6.555, "headPitchDeg": 11},
+          {"t": 6.91, "headPitchDeg": 5},
+          {"t": 7.355, "headPitchDeg": -4},
+          {"t": 7.969, "headPitchDeg": -1},
+          {"t": 8.33, "headPitchDeg": 5},
+          {"t": 9.359, "headPitchDeg": 7},
+          {"t": 10.6, "headPitchDeg": 6}
+        ]
+      }
+    }
+  ],
+  "cameras": [
+    {
+      "id": "question",
+      "label": "Whose board?",
+      "keys": [
+        {"t": 0, "target": "stage", "lookAtOffset": [-5.745, 1.847, 0.55], "positionOffset": [-0.009, -0.139, 1.0], "fitHeightMul": 4.265, "fitAspectWidthMul": 6.045, "fovDeg": 24.3},
+        {"t": 3.18, "target": "stage", "lookAtOffset": [-5.672, 1.963, 0.464], "positionOffset": [0.064, -0.191, 0.9979], "fitHeightMul": 3.809, "fitAspectWidthMul": 6.134, "fovDeg": 24.3}
+      ]
+    },
+    {
+      "id": "tease",
+      "label": "BUMBA Man!",
+      "keys": [
+        {"t": 3.18, "target": "stage", "lookAtOffset": [-4.398, 2.172, 0.139], "positionOffset": [0.027, -0.194, 0.9996], "fitHeightMul": 3.546, "fitAspectWidthMul": 2.856, "fovDeg": 25.15},
+        {"t": 5.716, "target": "stage", "lookAtOffset": [-4.471, 2.221, 0.197], "positionOffset": [0.074, -0.217, 0.9973], "fitHeightMul": 3.459, "fitAspectWidthMul": 2.75, "fovDeg": 25.15}
+      ]
+    },
+    {
+      "id": "pickup",
+      "label": "Pick up your board",
+      "keys": [
+        {"t": 5.716, "target": "stage", "lookAtOffset": [-5.79, 1.278, 0.631], "positionOffset": [-0.072, 0.059, 0.9974], "fitHeightMul": 5.959, "fitAspectWidthMul": 6.515, "fovDeg": 24.4},
+        {"t": 7.066, "target": "stage", "lookAtOffset": [-5.663, 1.459, 0.633], "positionOffset": [-0.016, -0.044, 0.9999], "fitHeightMul": 6.012, "fitAspectWidthMul": 6.643, "fovDeg": 24.4}
+      ]
+    },
+    {
+      "id": "utu",
+      "label": "The Utu boys",
+      "keys": [
+        {"t": 7.066, "target": "stage", "lookAtOffset": [-4.238, 2.217, 0.108], "positionOffset": [0.048, -0.241, 0.9988], "fitHeightMul": 3.517, "fitAspectWidthMul": 3.186, "fovDeg": 24.8},
+        {"t": 9.083, "target": "stage", "lookAtOffset": [-4.237, 2.211, 0.172], "positionOffset": [0.029, -0.229, 0.9996], "fitHeightMul": 3.491, "fitAspectWidthMul": 3.201, "fovDeg": 24.8}
+      ]
+    },
+    {
+      "id": "answer",
+      "label": "He can take it",
+      "keys": [
+        {"t": 9.083, "target": "stage", "lookAtOffset": [-5.556, 1.868, 0.517], "positionOffset": [0.014, -0.166, 0.9999], "fitHeightMul": 4.258, "fitAspectWidthMul": 6.421, "fovDeg": 23.5},
+        {"t": 10.6, "target": "stage", "lookAtOffset": [-5.681, 1.981, 0.553], "positionOffset": [0.058, -0.188, 0.9983], "fitHeightMul": 3.819, "fitAspectWidthMul": 6.146, "fovDeg": 23.5}
+      ]
+    }
+  ],
+  "cameraCuts": [
+    {"start": 0, "end": 3.18, "cameraId": "question", "label": "Whose board?"},
+    {"start": 3.18, "end": 5.716, "cameraId": "tease", "label": "BUMBA Man!"},
+    {"start": 5.716, "end": 7.066, "cameraId": "pickup", "label": "Pick up your board"},
+    {"start": 7.066, "end": 9.083, "cameraId": "utu", "label": "The Utu boys"},
+    {"start": 9.083, "end": 10.6, "cameraId": "answer", "label": "He can take it"}
+  ],
+  "lights": [],
+  "audio": [{"id": "joe", "src": "bumba-man.mp3", "start": 0, "volume": 1, "masterClock": true}],
+  "subtitles": [
+    {"start": 0.48, "end": 3.17, "text": "Me thought your name was Bone Man,"},
+    {"start": 3.26, "end": 5.41, "text": "not BUMBA Man!"},
+    {"start": 5.88, "end": 6.95, "text": "Pick up your board"},
+    {"start": 6.95, "end": 8.147, "text": "and show them Utu boys"},
+    {"start": 8.147, "end": 9.54, "text": "who run things!"}
+  ],
+  "directorCues": [
+    {"t": 0, "name": "The wind-up", "notes": "He can barely hide the grin."},
+    {"t": 3.641, "name": "Hold", "notes": "Gather both lips before the first B."},
+    {"t": 4.882, "name": "Break", "notes": "Joe loses his composure. Bone Man needs a second."},
+    {"t": 6.3, "name": "Tail", "notes": "The rear kick touches the sand."},
+    {"t": 6.704, "name": "Catch", "notes": "The glove meets the nose."},
+    {"t": 8.78, "name": "Reply", "notes": "Bone Man squares up. Joe rewards him with a wink."}
+  ]
+}

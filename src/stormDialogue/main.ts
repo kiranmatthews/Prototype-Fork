@@ -11,7 +11,7 @@ import { STORM_TAKES, type StormTake } from './takes';
 const base = import.meta.env.BASE_URL + 'characters/storm-head/';
 const takeRevision = '?take=rusty-rails-v5';
 
-export type StormSequenceId = 'rusty-rails' | 'storm-trio' | 'storm-face-study' | 'storm-heads' | 'coconut-joe';
+export type StormSequenceId = 'rusty-rails' | 'storm-trio' | 'storm-face-study' | 'storm-heads' | 'coconut-joe' | 'bumba-man';
 
 export const STORM_SEQUENCES: Record<StormSequenceId, string> = {
   'rusty-rails': 'sequence-rusty-rails.json',
@@ -19,6 +19,7 @@ export const STORM_SEQUENCES: Record<StormSequenceId, string> = {
   'storm-face-study': 'sequence-face-study.json',
   'storm-heads': 'sequence-storm-heads.json',
   'coconut-joe': 'one-little-pop.json',
+  'bumba-man': 'bumba-man.json',
 };
 
 export type StormCutscene = CutsceneHandle;
@@ -56,11 +57,12 @@ export function startStormCutscene({
   onTake,
   onFinish,
 }: CutsceneContext): StormCutscene {
-  const joe = sequence === 'coconut-joe';
+  const joe = sequence === 'coconut-joe' || sequence === 'bumba-man';
+  const joeId = sequence === 'bumba-man' ? sequence : 'one-little-pop';
   return startCutsceneSequence({
     assetBase: joe ? import.meta.env.BASE_URL + 'characters/coconut-joe/' : base,
     sequenceFile: STORM_SEQUENCES[sequence] ?? STORM_SEQUENCES['rusty-rails'],
-    cacheQuery: joe ? '?take=pop-v1' : takeRevision,
+    cacheQuery: joe ? `?take=${joeId}-v1` : takeRevision,
     player,
     scene,
     camera,
@@ -72,7 +74,7 @@ export function startStormCutscene({
     compare: compare && !joe,
     useGameLanguage: sequence === 'rusty-rails' && !compare,
     takes: joe ? [] : STORM_TAKES,
-    initialTakeId: joe ? 'one-little-pop' : take,
+    initialTakeId: joe ? joeId : take,
     framingTakeId: 'audio',
     initialCameraMode: cameraMode,
     onTake: selected => onTake(selected as StormTake),

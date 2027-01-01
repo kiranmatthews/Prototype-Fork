@@ -1,5 +1,5 @@
 // Optional integration test. Needs Blender 4.3 and the authoring checkout.
-// Sample every frame with JOE_FRAME_STEP=1. The two transfer files always
+// Sample every frame with JOE_FRAME_STEP=1. The transfer files always
 // include the complete motion, including the final resting pose.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -48,7 +48,7 @@ try {
     const take = imported[clip] = readTake(loadJson(clip+'.json'));
     assert.equal(take.label,label);
     assert.equal(take.duration,TAKES[clip].duration);
-    assert.equal(!!take.sound,clip==='dialogue');
+    assert.equal(!!take.sound,clip==='dialogue' || clip==='challenge');
     if (take.sound) {
       const samples = new Int16Array(await take.sound.arrayBuffer(),44);
       assert.ok(samples.some(x=>Math.abs(x)>1000),'The packed voice track is silent');

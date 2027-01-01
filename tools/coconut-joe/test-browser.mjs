@@ -31,25 +31,28 @@ try {
 
   // Decode the distributed MP3s with the same browser. Encoder padding,
   // a shifted mix or a stale voice take would move the lip closures.
-  const sources = ['one-little-pop.mp3', audio.find(a => a.masterClock).src];
-  const files = await Promise.all(sources.map(async name =>
-    (await readFile(new URL('../../public/characters/coconut-joe/' + name,import.meta.url))).toString('base64')));
-  const alignment = await page.evaluate(async data => {
-    const context = new OfflineAudioContext(1, 1, 48000);
-    const [dry, bay] = await Promise.all(data.map(s =>
-      context.decodeAudioData(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer)));
-    const a = dry.getChannelData(0), b = bay.getChannelData(0);
-    let aa = 0, bb = 0, ab = 0;
-    for (let i = 0; i < a.length; i++) {
-      aa += a[i] * a[i];
-      bb += b[i] * b[i];
-      ab += a[i] * b[i];
-    }
-    return {dry: dry.duration, bay: bay.duration, correlation: ab / Math.sqrt(aa * bb)};
-  }, files);
-  assert.ok(Math.abs(alignment.dry - metadata.duration) < .001, JSON.stringify(alignment));
-  assert.equal(alignment.bay, alignment.dry);
-  assert.ok(alignment.correlation > .96, JSON.stringify(alignment));
+  async function checkAudio(dryName, {metadata,audio}) {
+    const sources = [dryName, audio.find(a => a.masterClock).src];
+    const files = await Promise.all(sources.map(async name =>
+      (await readFile(new URL('../../public/characters/coconut-joe/' + name,import.meta.url))).toString('base64')));
+    const alignment = await page.evaluate(async data => {
+      const context = new OfflineAudioContext(1, 1, 48000);
+      const [dry, bay] = await Promise.all(data.map(s =>
+        context.decodeAudioData(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer)));
+      const a = dry.getChannelData(0), b = bay.getChannelData(0);
+      let aa = 0, bb = 0, ab = 0;
+      for (let i = 0; i < a.length; i++) {
+        aa += a[i] * a[i];
+        bb += b[i] * b[i];
+        ab += a[i] * b[i];
+      }
+      return {dry: dry.duration, bay: bay.duration, correlation: ab / Math.sqrt(aa * bb)};
+    }, files);
+    assert.ok(Math.abs(alignment.dry - metadata.duration) < .001, JSON.stringify(alignment));
+    assert.equal(alignment.bay, alignment.dry);
+    assert.ok(alignment.correlation > .96, JSON.stringify(alignment));
+  }
+  await checkAudio('one-little-pop.mp3', {metadata,audio});
   const slider = page.locator('#scrub');
   assert.equal(Number(await slider.getAttribute('max')), Math.round(metadata.duration * metadata.fps));
   for (const cue of subtitles) {
@@ -165,6 +168,23 @@ try {
   assert.equal((await api()).time, metadata.duration);
   const gameLink = await page.locator('#scene').evaluate(a => new URL(a.href).searchParams.get('cutscene'));
   assert.equal(gameLink, 'coconut-joe');
+  const challenge = JSON.parse(await readFile(new URL('../../public/characters/coconut-joe/bumba-man.json',import.meta.url)));
+  await checkAudio('bumba-man-voice.mp3', challenge);
+  await page.locator('[data-take="challenge"]').click();
+  assert.equal((await api()).clip,'challenge');
+  assert.equal(Number(await slider.getAttribute('max')), Math.round(challenge.metadata.duration * challenge.metadata.fps));
+  const newLink = await page.locator('#scene').evaluate(a=>new URL(a.href).searchParams.get('cutscene'));
+  assert.equal(newLink, 'bumba-man');
+  for (const cue of challenge.subtitles) {
+    await page.evaluate(t=>window.__coconutJoe.seek(t), (cue.start+cue.end)*.5);
+    await frame();
+    assert.equal(await page.locator('#line').textContent(),cue.text);
+  }
+  await page.evaluate(t=>window.__coconutJoe.seek(t), challenge.metadata.duration-.35);
+  await page.locator('#play').click();
+  await page.waitForFunction(()=>!window.__coconutJoe.playing);
+  assert.equal((await api()).time,challenge.metadata.duration);
+  await page.locator('[data-take="dialogue"]').click();
 
   // Native rig takes may include a local mono mix. Keep the last good
   // performance and the artist's overrides on a failed import.

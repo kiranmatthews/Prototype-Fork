@@ -39,7 +39,7 @@ export interface CutsceneMetadata {
 
 export interface CutsceneActorAppearance {
   readonly head: 'storm' | 'skull' | 'rival' | 'coconut-joe';
-  readonly joeTake?: 'dialogue' | 'reactions';
+  readonly joeTake?: 'dialogue' | 'reactions' | 'challenge';
   /**
    * Which design of the Storm head to wear. The designs share one facial rig,
    * so any performance plays on any of them. Defaults to the supplied head.
@@ -93,6 +93,8 @@ export interface ProceduralActingBeat {
 
 export interface ProceduralActingTrack {
   readonly deckStance?: boolean;
+  /** Seconds at tail impact for the on-foot skater's board pickup. */
+  readonly pickupAt?: number;
   readonly lookAtTarget?: string;
   readonly breathRateHz?: number;
   readonly breathPhase?: number;
@@ -293,8 +295,13 @@ export function validateCutsceneSequence(seq: CutsceneSequence): string[] {
     const joe = actor.appearance?.head === 'coconut-joe';
     if (joe && actor.role !== 'spawnable') errors.push('Coconut Joe must be a supporting actor');
     const take = actor.appearance?.joeTake;
-    if (take !== undefined && (!joe || (take !== 'dialogue' && take !== 'reactions'))) {
+    if (take !== undefined && (!joe || (take !== 'dialogue' && take !== 'reactions' && take !== 'challenge'))) {
       errors.push(`Invalid Coconut Joe take on actor ${actor.id}`);
+    }
+    const strike = actor.proceduralActing?.pickupAt;
+    if (strike !== undefined && (!Number.isFinite(strike) || strike < 0 || strike > seq.metadata?.duration
+      || !actor.proceduralActing?.deckStance || actor.role !== 'primary-player')) {
+      errors.push(`Invalid board pickup on actor ${actor.id}`);
     }
     const sculpt = actor.appearance?.stormSculpt;
     if (sculpt !== undefined && !Object.prototype.hasOwnProperty.call(STORM_SCULPTS, sculpt)) {

@@ -32,6 +32,27 @@ try {
     assert.equal(a.role, 'spawnable');
     assert.ok(a.appearance.joeTake in TAKES);
   }
+  const { BUMBA_CAPTIONS, BUMBA_VOICE } = await load('bumbaMan');
+  const challenge = JSON.parse(file('coconut-joe/bumba-man.json'));
+  assert.deepEqual(validateCutsceneSequence(challenge), []);
+  const speaking = challenge.actors.find(a => a.appearance.head==='coconut-joe');
+  assert.equal(speaking.role, 'spawnable');
+  assert.equal(speaking.appearance.joeTake, 'challenge');
+  assert.equal(speaking.proceduralActing.pickupAt, undefined);
+  assert.equal(challenge.metadata.duration, TAKES.challenge.duration);
+  const mix = challenge.audio.find(a=>a.masterClock);
+  assert.ok(file(BUMBA_VOICE.replace(/^characters\//, '')).length);
+  assert.equal(mix.start, 0);
+  assert.ok(file('coconut-joe/' + mix.src).length);
+  assert.deepEqual(challenge.subtitles.map(c=>[c.start,c.end,c.text]), BUMBA_CAPTIONS);
+  const skater = challenge.actors.find(a=>a.role==='primary-player');
+  const strike = skater.proceduralActing.pickupAt;
+  assert.ok(strike>0 && strike<challenge.metadata.duration);
+  skater.proceduralActing.pickupAt = Infinity;
+  assert.ok(validateCutsceneSequence(challenge).length);
+  skater.proceduralActing.pickupAt = strike;
+  speaking.proceduralActing.pickupAt = strike;
+  assert.ok(validateCutsceneSequence(challenge).length);
   const invalid = structuredClone(seq);
   const npc = invalid.actors.find(a => a.appearance.head === 'coconut-joe');
   npc.appearance.joeTake = 'missing';
@@ -201,6 +222,36 @@ try {
     const upper = center + 3 * cavity.rows * (cavity.cols + 1);
     assert.ok(Math.abs(p[center+1]-p[upper+1]) < .02, 'Unclosed ' + key);
   }
+  // Measure the cut itself. A smile or smirk used to close one side
+  // even if both blink channels were zero.
+  const sockets = ['left','right'].map(side => region(side + ' socket cut'));
+  function aperture({ first, cols }) {
+    let twice = 0, length = 0;
+    for (let i=3*first, end=i+3*cols; i<end; i+=3) {
+      twice += p[i] * p[i+4] - p[i+1] * p[i+3];
+      length += Math.hypot(p[i+3]-p[i],p[i+4]-p[i+1]);
+    }
+    const area = Math.abs(twice)/2;
+    return { area, circularity: 4 * Math.PI * area / (length*length) };
+  }
+  for (const weights of [{}, poses.Welcome, {Face_Smirk:.46,viseme_C:.75}]) {
+    joe.apply(weights);
+    for (const socket of sockets) {
+      assert.ok(aperture(socket).circularity > .94, 'Resting coconut holes should be round');
+    }
+  }
+  let winking = false, winks = 0;
+  function checkWink(time) {
+    const [a,b] = sockets.map(aperture);
+    const balance = Math.min(a.area,b.area)/Math.max(a.area,b.area);
+    if (time < BUMBA_CAPTIONS.at(-1)[1]) {
+      assert.ok(balance > .6, 'One eye squeezed shut during speech at '+time);
+    }
+    const now = balance < .3;
+    if (now && !winking) winks++;
+    winking = now;
+  }
+
   // A moving seal can turn the shading normal through a right angle
   // while the rolled edge itself travels just a few millimetres.
   const lip = region('lips');
@@ -213,6 +264,7 @@ try {
     const previous = p.slice();
     for (let frame = 0; frame <= end; frame++) {
       performJoe(joe, take, frame / 60);
+      if (take === 'challenge') checkWink(frame/60);
       const label = take + ' frame ' + frame;
       check(label);
       if (!frame) first = p.slice();
@@ -233,6 +285,7 @@ try {
     performJoe(joe, take, sample / 60);
     assert.deepEqual(p, pose, take + ' depends on playback history');
   }
+  assert.equal(winks, 1, 'Keep the single wink for the end of the line');
   const { readTake } = await server.ssrLoadModule('/src/coconutJoeLab/transfer.ts');
   const data = {
     character:'Coconut Joe', format:'take', version:1, frames:2, fps:60, label:'Turn',
