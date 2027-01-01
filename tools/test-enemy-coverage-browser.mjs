@@ -227,6 +227,35 @@ try{
     console.log(k,skin.skeleton.bones.length,skin.geometry.index.count/3);
     await download.delete();
   }
+  // The two maps sample one frozen pose. Changing mode or trying a
+  // close miss cannot wind the clock or retrigger a counter.
+  await page.goto(new URL('tools/enemies/motion-review.html?kind=turtle&map=landing',root).href,
+    {waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('#map-height')?.textContent.includes('Vertical drop'));
+  const mark=async (x,z)=>{
+    await page.locator('#x').fill(String(x));
+    await page.locator('#z').fill(String(z));
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    return page.textContent('#contact');
+  };
+  assert.equal(await page.textContent('#play'),'Play');
+  const at=await page.textContent('#time');
+  assert.match(await mark(0,0),/^Landing/);
+  assert.match(await mark(0,.9),/^Toe catch/);
+  assert.match(await mark(0,2),/^No landing/);
+  assert.equal(await page.textContent('#time'),at);
+  await page.selectOption('#role','spiker');
+  assert.match(await mark(0,0),/^Spikes/);
+  await page.check('#map');
+  assert.equal(await page.isChecked('#drop'),false);
+  assert.equal(new URL(page.url()).searchParams.get('map'),'contact');
+  await page.selectOption('#role','guard');
+  assert.match(await mark(0,0),/^Push without damage/);
+  await page.locator('#y').fill('3');
+  await page.waitForFunction(()=>document.querySelector('#map-height')?.textContent.includes('No contact'));
+  assert.match(await page.textContent('#contact'),/^Clear/);
+  await page.check('#bind');
+  await page.waitForFunction(()=>document.querySelector('#map-key').hidden);
   assert.deepEqual(errors,[]);
-  console.log('PASS native review, archive and GLB round trip for all roles');
+  console.log('PASS native review, passive and landing samples, archive and GLB round trip for all roles');
 }finally{await browser.close();}

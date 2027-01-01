@@ -93,6 +93,12 @@ A runner moving at 9 m/s covers 7.2 m during the default shove windup. A post th
 5. **Preserve a low route.** A fixed-height aerial crossing and a high sweep both invite staying low. A low sweep reverses that decision. Offset their timing so the first jump has a safe landing. Check both approach directions and repeat after a checkpoint restart.
 6. **Build up board pressure.** Teach one action at a time. Ask for a carve or ollie, then a brake or spin, then a rail hop. A single mistake should cost speed or position. Give the player space to recover and reaccelerate before the next commitment.
 
+## Practise a course placement
+
+Choose **Browse courses** in the [lab](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?view=range&browse). **Practise here** opens a separate playtest with the selected opponent on the bottom card. Try the [Uga Ambush spring](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=test&encounter=5-1rm7j7i), [Merchant Wreck guard](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=merchant-wreck-greybox&encounter=4-27c476) or [Deadwater Park blocker](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=deadwater-park-greybox&encounter=3-xwqxn). Press **M** to reveal debug controls, then **R** to retry the selected approach even after passing another checkpoint.
+
+The picker estimates travel along the route, including room for a warning or a run-up. The card measures current horizontal distance and top height relative to Boneman’s feet. Those distances differ on bends and in side rooms. If an edit masks the source or the post changed, the link falls back to the course start. Your saved layout stays intact.
+
 ## Practice route
 
 | Distance along the wharf | What to try |

@@ -4,19 +4,21 @@ import type { Enemy, Level } from '../level';
 import { ENEMY_ROSTER } from './catalog';
 import { enemyElasticPulse, flex } from './elasticity';
 import { ease } from './motion';
-import { enter, faceYaw, withinPost } from './tactics';
+import { enter, faceYaw, PlayerApproach, withinPost } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
-type World = Pick<Level,'enemyTargetLive'|'playerPos'|'walls'|'crates'|'nearbyFloorY'|'projectilePathBlocked'|'cameraDirAt'|'zoneAt'>;
+type World = Pick<Level,'enemyTargetLive'|'enemyTargetBoard'|'enemyTargetGrounded'|'enemyBoardVelocity'|
+  'playerPos'|'walls'|'crates'|'nearbyFloorY'|'projectilePathBlocked'|'cameraDirAt'|'zoneAt'>;
 const {clamp,lerp}=MathUtils;
 const HIGH=3.15, LOW=.38, LIFT=.37, HALF=ENEMY_ROSTER.swoop.size[0]/2;
 export const DIVE_MIN=4*HALF;
-const WIND=.5, DIVE=.45, BANK=1.5, REST=.85;
+const WIND=.5, DIVE=.45, RELEASE=.2, BANK=1.5, REST=.85;
 const EPS=1e-6, TAU=2*Math.PI;
 const bearing=new Vector3(), launch=new Vector3(), next=new Vector3();
 const entry=new Vector3(), exit=new Vector3();
 const from=new Vector3(), to=new Vector3(), last=new Vector3(), sample=new Vector3();
 const sweep=new Box3();
+const approach=new PlayerApproach(), travel=new Vector3();
 const distance=(a:Vector3,b:Vector3)=>Math.hypot(a.x-b.x,a.z-b.z);
 const high=(e:Enemy)=>e.baseY+(e.aloft?0:HIGH);
 const wind=(e:Enemy)=>Math.max(.35,e.windup??WIND);
@@ -111,20 +113,30 @@ function acquire(e:Enemy,world:World,range:number){
   const m=e.mind, player=world.playerPos, home=e.homePosition!, p=e.group.position;
   const d=distance(home,player), floor=high(e)-HIGH;
   const arrival=wind(e)+DIVE, length=Math.min(3.35,range*.58,range-2*HALF);
-  if(d<1.1||d>range+12*arrival||Math.abs(player.y-floor)>2.5)return false;
-  // Project only until the low crossing. A player already racing past the
-  // post can outrun the dive. Never turn around to follow a late dodge.
-  const v=m.playerVelocity;
+  const sight=Math.max(range+12*arrival,world.enemyTargetBoard?40:0);
+  if(d<1.1||d>sight||Math.abs(player.y-floor)>2.5)return false;
+  // The observer caps foot speed at 12 m/s. A mounted approach can
+  // already be through the post by then. Read actual board travel once,
+  // including its pickup to cruise, and keep the entire warning intact.
+  const v=travel.copy(approach.read(e,world)),lead=approach.leadTime(arrival);
+  // On a late wake the first observation has no displacement. Remove
+  // that zero's weight before predicting an already running approach.
+  if(!world.enemyTargetBoard&&m.velocityWeight)v.divideScalar(m.velocityWeight);
   bearing.subVectors(player,home).setY(0);
-  if(bearing.dot(v)>d||bearing.addScaledVector(v,arrival).length()>range||
+  if(bearing.dot(v)>d||bearing.addScaledVector(v,lead).length()>range||
       ahead(world,home)<1.05)return false;
-  bearing.addScaledVector(v,passTime(e,length)/2);
+  // Aim for mid-pass unless the two bodies would meet sooner even
+  // starting at the near end. A fast rider can clear the whole strip
+  // in half a pass. Never turn around to chase one who has gone by.
+  const pass=passTime(e,length),speed=length/pass;
+  const meet=clamp((bearing.length()-HALF)/(v.length()+speed),0,pass/2);
+  bearing.addScaledVector(v,approach.leadTime(arrival+meet)-lead);
   if(bearing.x*(player.x-home.x)+bearing.z*(player.z-home.z)<d*.6)return false;
   m.cooldown=.2;
   from.copy(p).y+=.4;
   to.copy(player).y+=.68;
   if(world.projectilePathBlocked(from,to))return false;
-  const end=clamp(bearing.length()+length/2+HALF,2*HALF+length,range);
+  const end=clamp(bearing.length()+length-speed*meet+HALF,2*HALF+length,range);
   bearing.normalize();
   m.origin.copy(home).addScaledVector(bearing,end-length-2*HALF);
   m.target.copy(home).addScaledVector(bearing,end);
@@ -149,10 +161,18 @@ function orbit(e:Enemy,world:World,dt:number,range:number){
 }
 
 function abort(e:Enemy){
-  e.mind.velocity.copy(e.group.position);
-  e.mind.spent=true;
-  e.mind.pathPhase=0;
-  enter(e,'bank');
+  const m=e.mind;
+  m.velocity.copy(e.group.position);
+  m.spent=true;
+  if(e.state==='lock'||e.state==='dive'){
+    // Hold the last clear pose while the wings fold for the escape.
+    // The same two continuous keys run 0–1 in lock and 1–2 in dive.
+    if(e.state==='dive')m.pathPhase+=1;
+    enter(e,'recover');
+  }else{
+    m.pathPhase=0;
+    enter(e,'bank');
+  }
 }
 
 function fly(e:Enemy,world:World,dt:number){
@@ -185,11 +205,10 @@ function fly(e:Enemy,world:World,dt:number){
   }
   faceYaw(e,yaw,dt,11);
   if(e.stateT<duration-EPS)return;
+  if(state==='lock'&&!clearRoute(e,world))return abort(e);
   m.pathPhase=0;
-  if(state==='lock'){
-    if(clearRoute(e,world))enter(e,'dive');
-    else abort(e);
-  }else if(state==='dive')enter(e,'pass');
+  if(state==='lock')enter(e,'dive');
+  else if(state==='dive')enter(e,'pass');
   else if(state==='pass')enter(e,'bank');
   else{
     e.dir*=-1;
@@ -207,18 +226,24 @@ export function stepSwoop(e:Enemy,world:World,dt:number){
     m.hoverFrom=e.group.rotation.y;
     m.firstPass=false;
   }
-  if(dt>0){
+  if(dt>0&&!e.asleep){
     const y=p.y;
     e.stateT+=dt;
     if(e.state==='hover'){
       orbit(e,world,dt,range);
       if(!m.cooldown&&range>=DIVE_MIN&&e.speed>0&&acquire(e,world,range))enter(e,'lock');
-    }else fly(e,world,dt);
+    }else if(e.state==='recover'){
+      if(e.stateT>=RELEASE-EPS){
+        m.pathPhase=m.pitch=m.blades=0;
+        enter(e,'bank');
+      }
+    }else if(world.enemyTargetLive===false&&e.state!=='bank')abort(e);
+    else fly(e,world,dt);
     e.vy=(p.y-y)/dt;
   }
-  m.locked=e.state!=='hover'&&e.state!=='bank';
-  m.warning=e.state==='lock'?ease(m.pathPhase):e.state==='dive'?1-ease(m.pathPhase):0;
-  e.touchHurt=e.state==='pass';
+  m.locked=!e.asleep&&world.enemyTargetLive!==false&&(e.state==='lock'||e.state==='dive'||e.state==='pass');
+  m.warning=!m.locked?0:e.state==='lock'?ease(m.pathPhase):e.state==='dive'?1-ease(m.pathPhase):0;
+  e.touchHurt=m.locked&&e.state==='pass';
   e.spinKill=e.stompKill=true;
   e.meleeKill=e.slamKill=false;
 }
@@ -264,16 +289,19 @@ export function buildSwoop(j:Joints,part:Part,w:number,h:number,joint:Joint){
 }
 
 export function poseSwoop(j:Joints,f:EnemyAnimationFrame){
-  const [,h]=ENEMY_ROSTER.swoop.size, u=f.flight??0;
-  const lock=f.state==='lock', dive=f.state==='dive', pass=f.state==='pass', bank=f.state==='bank';
+  const [,h]=ENEMY_ROSTER.swoop.size, phase=f.flight??0, recover=f.state==='recover';
+  const hold=recover?1-ease(f.stateTime/RELEASE):1;
+  const lock=f.state==='lock'||recover&&phase<1, dive=f.state==='dive'||recover&&phase>=1;
+  const u=recover&&dive?phase-1:phase, pass=f.state==='pass', bank=f.state==='bank';
   const lift=bank?Math.sin(Math.PI*ease((u-.09)/.55)):0;
-  const glide=bank?ease((u-.58)/.42):f.state==='hover'?1:lock?1-ease(u/.4):0;
-  const load=lock?ease(u/.68)*(1-ease((u-.72)/.28)):0;
-  const fold=lock?TUCK*ease((u-.55)/.45):dive?lerp(TUCK,SKIM,ease((u-.65)/.35)):
+  const glide=bank?ease((u-.58)/.42):f.state==='hover'?1:lock?hold*(1-ease(u/.4)):0;
+  const load=lock?hold*ease(u/.68)*(1-ease((u-.72)/.28)):0;
+  const sweepBack=lock?TUCK*ease((u-.55)/.45):dive?lerp(TUCK,SKIM,ease((u-.65)/.35)):
     pass?SKIM:bank?SKIM*(1-ease(u/.25)):0;
-  const plunge=dive?Math.sin(Math.PI*u):0;
+  const fold=lerp(SKIM,sweepBack,hold);
+  const plunge=dive?hold*Math.sin(Math.PI*u):0;
   const shock=pass?enemyElasticPulse(f.stateTime,.31):bank?enemyElasticPulse(f.stateTime,.51):0;
-  const roll=f.blades??0, pitch=f.aimPitch??0;
+  const roll=hold*(f.blades??0), pitch=hold*(f.aimPitch??0);
   const beat=f.time*TAU*1.7;
   const stroke=flex.impulse[0]*(shock-load+.86*lift);
   const stretch=stroke+flex.idle[0]*glide*Math.sin(beat);

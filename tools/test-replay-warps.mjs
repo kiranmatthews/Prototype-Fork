@@ -89,6 +89,46 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.ok(plain.warps.length === 0 && Math.max(...jumps) < 1, `...and it plays without a warp (largest step ${Math.max(...jumps).toFixed(2)} m)`);
   assert.equal(plain.out.findIndex((row, k) => k < 60 && row.some((v, i) => v !== trace[k][i])), -1, '...exactly as the take did up to its first warp');
 
+  // The practice link starts at one native stop with no transient skips
+  // through earlier checkpoints. Playback receives this edge just once.
+  fresh();
+  recorder.start(ID, true);
+  const attempt=[];
+  for (let n=0;n<64;n++) {
+    const input=makeInput({moveX:1});
+    input.warpForwardPressed=n===19;
+    input.restartPressed=n===38;
+    input.practiceStart=n===0||input.restartPressed?2:0;
+    recorder.record(input,p.camDir);
+    tick(input);
+    if(n===19) assert.equal(level.activeCheckpoint,level.checkpoints[2]);
+    if(!n||input.restartPressed){
+      assert.equal(level.activeCheckpoint,level.checkpoints[1]);
+      assert.equal(level.checkpoints[1].mesh.visible,false,'a practice start consumes its checkpoint');
+      assert.equal(level.checkpoints[0].mesh.visible,true,'other checkpoints stay available');
+      assert.equal(level.checkpoints[0].active,false);
+      assert.equal(level.checkpoints[2].active,false);
+    }
+    attempt.push([p.pos.x,p.pos.y,p.pos.z,p.state]);
+    input.consumeEdges();
+  }
+  const practice=recorder.export();
+  assert.ok(isReplayFile(practice));
+  assert.equal(practice.practiceStart,2);
+  assert.ok(Math.hypot(...attempt[38].slice(0,3).map((n,i)=>n-attempt[37][i]))>10,'restart must leave the old stop');
+  const repeat=play(practice);
+  assert.deepEqual(repeat.out,attempt);
+  assert.deepEqual(repeat.warps,[19]);
+  for(const value of [0,-1,129,1.5,NaN,Infinity,'1',null])
+    assert.ok(!isReplayFile({...practice,practiceStart:value}));
+  for(const change of [{level:'enemy-lab'},{truncated:true}])
+    assert.ok(!isReplayFile({...practice,...change}));
+  recorder.start(ID,true);
+  recorder.record(makeInput());
+  assert.ok(!('practiceStart' in recorder.export()));
+  assert.ok(!('practiceStart' in take));
+  console.log('PASS practice checkpoint, first step, exact replay, malformed files and new take');
+
   level.dispose();
   console.log(`PASS replay warps: K/L are recorded on the step they are carried out (bits ${Math.log2(ON)}, ${Math.log2(BACK)}); a take of ${take.frames} frames with ` +
     `${warped.length} warps plays back exactly; keys pressed during it change nothing; a take without the channels still plays; checked in ${((Date.now() - started) / 1000).toFixed(0)} s`);

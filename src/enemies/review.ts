@@ -7,6 +7,7 @@ import { SWIMMING } from '../swimming';
 import { AIR_CLEARANCE } from './airlane';
 import { characterCollisionHeight } from '../character/collisionDimensions';
 import { characterProportionSettings } from '../character/settings';
+import { ContactMap, dropTest } from './reviewContact';
 import { ScaleReview } from './reviewScale';
 import { PassReview, commits } from './reviewPass';
 import { reachText } from './placementGuide';
@@ -45,6 +46,7 @@ const actions:Partial<Record<RigKind,string>>={
 const stage=el('stage');
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,.06,110);
 const scaleReview=new ScaleReview(scene), pass=new PassReview();
+const contactMap=new ContactMap(scene);
 const rangeCamera=new T.OrthographicCamera(-18,18,6,-6,.02,120);
 const renderer=new T.WebGLRenderer({antialias:true});
 stage.append(renderer.domElement);
@@ -86,7 +88,7 @@ const wall=new T.Box3().setFromObject(cover);
 const opening=new T.Box3(), landingPlane=new T.Box3();
 const probeBody=new T.Box3(), probeHurt=new T.Box3(), feet=new T.Vector3(), previousFeet=new T.Vector3();
 const contact=el('contact');
-const pointer=new T.Vector3();
+const pointer=new T.Vector3(),dropPoint=new T.Vector3();
 const immersion=()=>view==='range'?SWIMMING.strokeImmersion:SWIMMING.idleImmersion;
 let lastHit=false,passContact:string|undefined;
 scene.add(key,rim,new T.HemisphereLight(0xffffff,0xc6d0e5,1.65),floor,grid,probe,cover);
@@ -144,7 +146,9 @@ function build(previous?:{x:string;y:string;low:boolean}){
   // on a neutral inspection floor, without course lighting, HUD or scenery.
   const world=new T.Scene();
   level=new Level(world,{id:lab?'enemy-lab':'enemy-test',name:'Inspection',data:{
-    v:1,name:'Inspection',spawn:[0,.1,8],killY:-18,components:[
+    // This detached scene has no player or trial. Omit the automatic
+    // stopwatch and its asset request on every role change.
+    v:1,name:'Inspection',gentle:true,spawn:[0,.1,8],killY:-18,components:[
       {t:'platform',p:[0,aquatic?-3.3:-.5,0],s:[42,1,136]},
       ...(kind==='railRider'?[{t:'rail' as const,p:[0,.8,practiceRail.z] as [number,number,number],len:practiceRail.len}]:[]),
       cfg?{...cfg,p:[px,py,0],aloft:aquatic||cfg.aloft||undefined}:kind==='grindosaurus'?
@@ -173,7 +177,8 @@ function build(previous?:{x:string;y:string;low:boolean}){
   el('name').textContent=role.name;
   el('hint').textContent=role.counter;
   el('rig').textContent=role.rig+' / '+preview.skeleton.bones.length+' joints / '+(preview.mesh.geometry.index!.count/3).toLocaleString()+' triangles';
-  input('x').step=lab?'.05':'.1';
+  input('x').step=lab||view==='motion'?'.05':'.1';
+  input('z').step=view==='motion'?'.05':'.1';
   input('x').value=previous?.x??String(lab?.lane??(kind==='cable'?2:0));
   el('height-label').textContent=aquatic?'Feet relative to water':'Feet above floor';
   input('y').min=aquatic?'-2.5':'0';
@@ -189,6 +194,10 @@ function build(previous?:{x:string;y:string;low:boolean}){
   input('z').max=view==='range'?String(pass.startZ):riding()?'22':'32';
   input('z').min=view==='range'?String(pass.endZ):riding()?'-25':'-12';
   input('z').value=String(distances[kind]??1.7);
+  if(view==='motion'&&input('drop').checked&&level.enemies[0]){
+    input('x').value=String(e.group.position.x);
+    input('z').value=String(e.group.position.z);
+  }
   const wide=['sentry','burst','disc','seeker','nest','mortar','pounce','swoop','bounder','cable','runner','grindosaurus','orbit','crossing','antiAir'].includes(kind);
   const along=['disc','seeker','swoop','nest','mortar','jet'].includes(kind);
   const scale=wide?1.82:Math.max(['pulse','dropper'].includes(kind)?1.55:1,role.movement==='lane'?role.range/3:1);
@@ -209,6 +218,9 @@ function applyView(){
   (el('step') as HTMLButtonElement).disabled=false;
   el('approach').hidden=!range;
   el('finish-pass').hidden=!range;
+  el('map-option').hidden=el('drop-option').hidden=view!=='motion';
+  if(view==='motion'&&(input('map').checked||input('drop').checked))pause(true);
+  el('lock-option').hidden=!range||!commits.has(kind);
   input('z').disabled=range;
   input('bind').disabled=range;
   for(const id of ['near','far'])(el(id) as HTMLButtonElement).disabled=range;
@@ -228,6 +240,10 @@ function applyView(){
   else url.searchParams.delete('pace');
   if(range&&pass.setup.value!=='flat')url.searchParams.set('setup',pass.setup.value);
   else url.searchParams.delete('setup');
+  if(view==='motion'&&(input('map').checked||input('drop').checked))
+    url.searchParams.set('map',input('drop').checked?'landing':'contact');
+  else url.searchParams.delete('map');
+  scaleReview.syncLink(url);
   history.replaceState(null,'',url);
 }
 
@@ -274,6 +290,7 @@ function setCover(){
 }
 function toggleBind(){
   const bind=input('bind').checked;
+  input('map').disabled=input('drop').disabled=bind;
   preview.group.visible=bind;
   if(kind==='carrier'&&bind){
     // The live overlay drives our proxy. Recreate its neutral bind before showing it.
@@ -295,7 +312,7 @@ function placeProbe(){
 }
 // Inspect passive overlaps only. The probe never attacks, scores, dies or
 // changes a target's guard, so a frame can be compared at different heights.
-function probeOverlap(a=view==='range'?feet:placeProbe()){
+function probeOverlap(a=view==='range'?feet:placeProbe(),torso=shoulders()){
   const e=level.enemies[0];
   probeBody.min.set(a.x-half.x,a.y,a.z-half.z);
   probeBody.max.set(a.x+half.x,a.y+lower,a.z+half.z);
@@ -304,7 +321,10 @@ function probeOverlap(a=view==='range'?feet:placeProbe()){
   if(kind==='skimmer'&&a.y<0)hurt.max.y=a.y+immersion()+.12;
   if(!e)return level.grindosauri[0].touches(hurt)?'Body contact':'';
   if(!e.alive)return '';
-  if(enemyAttackHits(e,hurt,shoulders(),undefined,level)){
+  if(e.kind==='railRider'&&Math.abs(a.x)>=.1)return '';
+  // The always-blocking guard shoves the short movement hull. Like
+  // Player.collide, bypass the extension for raised punches here.
+  if(enemyAttackHits(e,hurt,e.kind==='guard'?0:torso,undefined,level)){
     return e.kind==='railRider'?'Grind interrupted':e.kind==='roadblock'?'Speed cut':e.kind==='sideswipe'?'Sideways shove':e.kind==='shover'||e.kind==='guard'?'Push without damage':'Attack contact';
   }
   if(enemyBodyHits(e,hurt))return 'Body contact';
@@ -347,7 +367,8 @@ function tick(){
   passContact=straight?probeOverlap():undefined;
   level.update(CONST.fixedStep);time+=CONST.fixedStep;
   if(straight){
-    pass.observe(actor(),passContact!);
+    const justLocked=pass.observe(actor(),passContact!);
+    if(justLocked&&input('freeze-lock').checked){pause(true);accumulator=0;}
     if(!pass.active){
       pause(true);
       (el('step') as HTMLButtonElement).disabled=true;
@@ -376,9 +397,10 @@ function draw(){
   bones.visible=input('bones').checked;
   if(kind==='carrier'&&(bones.visible||view==='scale')&&!bind)sampleCarrierPose(preview,e.visual);
   for(const axis of ['x','y','z']){
+    if(axis==='y'&&input('y').disabled)continue;
     const distance=axis==='z'&&view==='range'?feet.z:input(axis).valueAsNumber;
     const node=el('read-'+axis),value=distance.toFixed(
-      axis==='y'||axis==='x'&&input('x').step==='.05'?2:1)+' m';
+      axis==='y'||input(axis).step==='.05'?2:1)+' m';
     if(node.textContent!==value)node.textContent=value;
   }
   reaction.disabled=bind||(!e.alive&&!foe?.shell)||
@@ -417,11 +439,34 @@ function draw(){
   const pos=range?pointer.set(input('x').valueAsNumber,input('y').valueAsNumber,feet.z):placeProbe();
   const overlap=bind?'':range&&feet.equals(pos)&&passContact!==undefined?passContact:probeOverlap(pos);
   const height=kind==='skimmer'&&pos.y<0?immersion()+.12:shoulders()||lower;
-  probe.position.copy(pos).y+=height/2;
+  const showMap=view==='motion'&&!bind&&!running&&(input('map').checked||input('drop').checked);
+  const drop=showMap&&input('drop').checked;
+  const mark=drop?dropTest(level.enemies,pos):overlap;
+  el('map-key').hidden=!showMap;
+  el('landing-key').hidden=!drop;
+  el('contact-key').hidden=drop;
+  const plane=foe?.shell?.box??foe?.box;
+  const displayed=drop&&plane&&!plane.isEmpty()?dropPoint.copy(pos).setY(plane.max.y):pos;
+  if(input('y').disabled!==drop)input('y').disabled=drop;
+  if(drop){
+    if(el('height-label').textContent!=='Drop through top')el('height-label').textContent='Drop through top';
+    const h=displayed.y.toFixed(2)+' m';
+    if(el('read-y').textContent!==h)el('read-y').textContent=h;
+  }else if(el('height-label').textContent==='Drop through top'){
+    el('height-label').textContent=kind==='skimmer'?'Feet relative to water':'Feet above floor';
+  }
+  if(showMap){
+    const torso=shoulders();
+    const stamp=[drop,time,displayed.y,torso,cover.visible,!!level.enemyGrindRail].join('/');
+    contactMap.update(level,stamp,displayed,drop,at=>drop?dropTest(level.enemies,at):probeOverlap(at,torso));
+  }else contactMap.hide();
+  probe.position.copy(displayed).y+=height/2;
   probe.scale.y=height/upper;
-  probe.material.color.setHex(overlap?0xff6d56:0x8ab4ff);
-  if(contact.dataset.hit!==String(!!overlap))contact.dataset.hit=String(!!overlap);
-  const verdict=bind?'Bind pose':(overlap||'Clear')+'  ·  frame '+Math.round(time/CONST.fixedStep);
+  const safe=mark==='Landing'||mark==='Toe catch';
+  probe.material.color.setHex(safe?0x5df2c3:mark?0xff6d56:0x8ab4ff);
+  const hit=String(!!mark&&!safe);
+  if(contact.dataset.hit!==hit)contact.dataset.hit=hit;
+  const verdict=bind?'Bind pose':(mark||(drop?'No landing':'Clear'))+'  ·  frame '+Math.round(time/CONST.fixedStep);
   if(!range)lastHit=!!overlap;
   if(contact.textContent!==verdict)contact.textContent=verdict;
   const status=railLoad?'  ·  loaded':m?.locked&&commits.has(kind)?'  ·  locked':'';
@@ -512,6 +557,8 @@ el('browse-courses').onclick=async()=>{
   // resolve after a keyboard change on a newly reopened dialog.
   el('course-status').textContent='Loading courses…';
   el('play-course').hidden=true;
+  el('practise-placement').hidden=true;
+  el('practise-placement').removeAttribute('href');
   el('post-card').hidden=true;
   (el('course') as HTMLSelectElement).disabled=true;
   (el('placement') as HTMLSelectElement).disabled=true;
@@ -551,7 +598,7 @@ el('step').onclick=()=>{
 };
 el('finish-pass').onclick=()=>{
   if(view!=='range'||!pass.active)return;
-  // Replay all fixed steps, including the user's pause-on-contact break.
+  // Replay all fixed steps, honouring either requested breakpoint.
   pause(false);
   const budget=pass.durationTicks+1;
   for(let i=0;i<budget&&running&&pass.active;i++)tick();
@@ -560,6 +607,22 @@ el('finish-pass').onclick=()=>{
 el('reset').onclick=()=>build();
 input('bind').onchange=toggleBind;
 input('cover').onchange=setCover;
+for(const id of ['map','drop']){
+  input(id).onchange=()=>{
+    if(input(id).checked)input(id==='map'?'drop':'map').checked=false;
+    applyView();
+  };
+}
+const start=new T.Vector2();
+renderer.domElement.addEventListener('pointerdown',e=>start.set(e.clientX,e.clientY));
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(e.button!==0||el('map-key').hidden||Math.hypot(start.x-e.clientX,start.y-e.clientY)>4)return;
+  const at=contactMap.place(camera,renderer.domElement,e.clientX,e.clientY);
+  if(at){
+    input('x').value=String(at.x);
+    input('z').value=String(at.z);
+  }
+});
 input('z').oninput=stopRun;
 input('y').oninput=()=>{jumpTime=-1;};
 el('near').onclick=()=>{stopRun();input('x').value='0';input('z').value=kind==='guard'?'1':'1.4';};
@@ -635,6 +698,10 @@ async function exportRigs(all:boolean){
     saveOne.disabled=saveAll.disabled=false;
     saveAll.textContent=archiveTitle;
   }
+}
+if(view==='motion'){
+  input('map').checked=params.get('map')==='contact';
+  input('drop').checked=params.get('map')==='landing';
 }
 saveOne.onclick=()=>exportRigs(false);
 saveAll.onclick=()=>exportRigs(true);

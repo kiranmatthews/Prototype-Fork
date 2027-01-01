@@ -40,6 +40,10 @@ export function resolveSound(name: string, channel?: string): string | null {
   return soundRoutes.has(name) ? soundRoutes.get(name)! : name;
 }
 
-// Start at the low-level lead-in just before the first shoe transient.
-// Seconds in the source, independent of the device's decoded sample rate.
-export const attackOffset: Readonly<Record<string, number>> = { footstep1: .00817, footstep2: .01025 };
+// Start at the low-level lead-in just before the first transient.
+// The brace recording's first strong click is 241 ms into the file.
+// Keep the rise but put the click within two ticks of the visual tell.
+// All offsets are source seconds, independent of the decoded sample rate.
+export const attackOffset: Readonly<Record<string, number>> = {
+  footstep1: .00817, footstep2: .01025, enemyBrace: .21258,
+};

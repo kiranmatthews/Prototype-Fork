@@ -11,6 +11,7 @@ const data={v:1,name:'Jump interceptor',spawn:[0,.1,10],killY:-12,components:[
 const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
 await withSkateRuntime(async({THREE:T,level,server,player:p,step,CONST,TUNING})=>{
   const {crossesEnemyTop,enemyBodyHits,enemyHurtBox}=await server.ssrLoadModule('/src/enemies/combat.ts');
+  const {SKY_SIGHT,SKY_BOARD_SIGHT}=await server.ssrLoadModule('/src/enemies/antiAir.ts');
   const [cross,side,asleep]=level.enemies,dt=CONST.fixedStep,feet=level.playerPos;
   const mesh=cross.group.getObjectByName('Proxy'),triangles=mesh.geometry.index.count/3;
   const j=cross.visual.joints;
@@ -102,6 +103,11 @@ await withSkateRuntime(async({THREE:T,level,server,player:p,step,CONST,TUNING})=
           assert.ok(hits(e,at),'lost side graze');
           at[c]+=.002;
           assert.ok(!hits(e,at),'hit with harmless vane');
+          // The keel is round. Preserve a shallow miss in the corner
+          // under the plate even though the enclosing boxes overlap.
+          const corner=g.position.clone().setY(m.contactBox.min.y-2*half.y+.1);
+          for(const axis of [k,c])corner[axis]=m.contactBox.max[axis]+half.x-.12;
+          assert.ok(!hits(e,corner)&&hurt.intersectsBox(m.contactBox),'empty underside corner');
           const a=last.setY(top+.1),b=g.position.clone().setY(top-.25);
           a[c]=b[c]=e.box.max[c]+.419;
           assert.ok(crossesEnemyTop(e,a,b)&&!crossesEnemyTop(e,b,a));
@@ -243,6 +249,13 @@ await withSkateRuntime(async({THREE:T,level,server,player:p,step,CONST,TUNING})=
     assert.equal(jump(e,{spin:full.t}).result,'spin','lost last-frame counter');
     assert.equal(jump(e,{dx:1.65,crouch:true}).result,'stomp','charged crouch jump');
     assert.equal(jump(e,{dx:4.75}).lock,-1,'targeted safe line');
+    // Mirror the same run one body width either side of centre. On
+    // the far side, the old slow draw missed the entire high arc.
+    for(const dx of [-1,1]){
+      const far=jump(e,{dx,run:true,depth:4});
+      assert.ok(far.result==='hit'&&far.t-far.lock>=19,'high approach '+[e.axis,dx,far.result]);
+      assert.equal(jump(e,{dx,run:true,depth:4,spin:far.t}).result,'spin');
+    }
   }
   assert.equal(jump(cross,{crouch:true,hold:6}).result,'stomp','centre stomp');
   const running=jump(cross,{run:true,depth:4}),early=jump(cross,{run:true,depth:6});
@@ -256,6 +269,40 @@ await withSkateRuntime(async({THREE:T,level,server,player:p,step,CONST,TUNING})=
     starts++;
   }
   assert.ok(starts>=24&&interrupts>=16);
+
+  // Charging an ollie also accelerates the board. The cutter reads
+  // that motion, then keeps its height and bearing even if the rider
+  // takes the second jump. The ordinary ollie passes harmlessly below.
+  function ride(speed,startZ,double,spin=-1){
+    start(0,startZ);
+    for(let i=0;i<12;i++)step(makeInput());
+    p.startMounted(false);p.speed=speed;
+    const charge=Math.round(TUNING.jumpChargeTime/dt);
+    let lock,cut,distance,apex=0;
+    for(let i=0;i<140&&p.pos.z>-3;i++){
+      const t=i-charge;
+      step(makeInput({moveY:1,
+        jumpPressed:i===0||double&&t===18,jumpHeld:t<0||double&&t===18,
+        jumpReleased:t===0||double&&t===19,spinPressed:i===spin,spinHeld:i===spin}));
+      if(cross.state==='lock'&&lock===undefined){lock=i;distance=p.pos.z;}
+      if(cross.state==='cut')cut??=i;
+      apex=Math.max(apex,p.pos.y);
+      if(!cross.alive||p.state==='dead')return {lock,cut,distance,apex,t:i,result:cross.alive?'hit':'spin'};
+      assert.ok(p.boardCombat&&!p.isBailing,'lost the board during the pass');
+    }
+    assert.ok(p.pos.z<0);
+    return {lock,cut,distance,apex,result:'safe'};
+  }
+  const warnings=[];
+  for(const [speed,depth] of [[TUNING.cruiseSpeed,14],[TUNING.maxSpeed,22]]){
+    const low=ride(speed,depth,false),high=ride(speed,depth,true);
+    assert.ok(low.result==='safe'&&low.cut>low.lock&&low.apex+2*half.y<height,'single ollie hit');
+    assert.ok(high.result==='hit'&&high.cut-high.lock===19&&high.t-high.lock>=21,'high ollie missed');
+    assert.ok(high.distance>SKY_SIGHT&&high.distance<=SKY_BOARD_SIGHT,'mounted sight at '+high.distance);
+    assert.equal(ride(speed,depth,true,high.t).result,'spin','lost last-frame board spin');
+    warnings.push(high.t-high.lock);
+  }
   console.log('PASS antiAir',triangles,'triangles,',cuts,'active frames,',(height-head).toFixed(3),'m headroom,',
-    starts,'spin starts,',interrupts,'before release,',running.t-running.lock,'ticks from lock to contact');
+    starts,'spin starts,',interrupts,'before release,',running.t-running.lock,'ticks from lock to contact,',
+    warnings.join('/'),'mounted');
 },{levelEntry:{id:'antiAir-test',name:data.name,data},vitePlugins,animationScheme:'D'});

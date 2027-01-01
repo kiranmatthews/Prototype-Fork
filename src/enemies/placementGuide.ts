@@ -11,7 +11,7 @@ import { CABLE_REACH } from './cable';
 import { GUARD_SIGHT } from './guard';
 import { bindCarriage, RAIL_TRAVEL, SEAT } from './railRider';
 import { BARRIER_SLIDE, BARRIER_SIGHT, BARRIER_WIDTH } from './roadblock';
-import { perchLimit, SKY_SIGHT } from './antiAir';
+import { perchLimit, SKY_SIGHT, SKY_BOARD_SIGHT } from './antiAir';
 import { DIVE_MIN } from './swoop';
 import { SHOULDER_MIN_SPEED, SHOULDER_SIGHT } from './sideswipe';
 import { JET_REACH, JET_ARC } from './jet';
@@ -65,7 +65,7 @@ export function reachText(kind:RigKind,config?:CustomComponent){
     case 'sideswipe':return range?'Pace up to '+metres(SHOULDER_SIGHT)+' · on board':'No cut at this range or speed';
     case 'runner':return 'Flee within '+metres(RUNNER_SIGHT)+' · travel ±'+metres(range);
     case 'intercept':return 'Front '+metres(CUT_SIGHT)+' · cut ±'+metres(range);
-    case 'antiAir':return range?'Rise within '+metres(SKY_SIGHT)+' · fly ±'+metres(range):'Perch only';
+    case 'antiAir':return range?'Rise '+metres(SKY_SIGHT)+' on foot · up to '+metres(SKY_BOARD_SIGHT)+' on board · fly ±'+metres(range):'Perch only';
     case 'mortar':return 'Aim '+MORTAR.min+'–'+MORTAR.max+' m · blast '+metres(MORTAR.radius);
     case 'spinner':return 'Extended radius '+metres(SPINNER.radius);
     case 'pulse':return 'Sense '+metres(PULSE.sense)+' · full disk '+metres(PULSE.radius);
@@ -124,10 +124,11 @@ export function enemyGuide(c:CustomComponent,floor=c.p[1],world?:Pick<Level,'rai
     }
     if(inner)arc(ink,inner,span,0,false);
   }
-  function lane(depth:number,width:number){
+  function lane(depth:number,width:number,capOnly=false){
     const across=Math.cos(f.yaw)*width, back=-Math.sin(f.yaw)*width;
     const dx=Math.sin(f.yaw)*depth,dz=Math.cos(f.yaw)*depth;
     segment('notice',dx-across,dz-back,dx+across,dz+back);
+    if(capOnly)return;
     for(const s of [-1,1]){
       const a=s*across,b=s*back;
       for(let i=0;i<Math.abs(depth);i++){
@@ -190,7 +191,12 @@ export function enemyGuide(c:CustomComponent,floor=c.p[1],world?:Pick<Level,'rai
     case 'duelist':arc('attack',DUELIST.reach+DUELIST.radius);break;
     case 'roadblock':lane(BARRIER_SIGHT,BARRIER_WIDTH);break;
     case 'sideswipe':if(r)lane(-SHOULDER_SIGHT,span);break;
-    case 'antiAir':if(r){lane(SKY_SIGHT,span);lane(-SKY_SIGHT,span);}break;
+    case 'antiAir':
+      if(r)for(const side of [-1,1]){
+        lane(side*SKY_SIGHT,span,true);
+        lane(side*SKY_BOARD_SIGHT,span);
+      }
+      break;
     case 'skimmer':if(2*r>FIN.minimumPath)arc('notice',FIN.max,full,FIN.min);break;
     case 'intercept':lane(CUT_SIGHT,span+CUT_MARGIN);break;
   }

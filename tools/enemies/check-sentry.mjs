@@ -5,15 +5,16 @@ import { makeInput, withSkateRuntime } from '../jungle-cup-harness.mjs';
 const data={v:1,name:'Direct fire',spawn:[0,.1,10],killY:-12,components:[
   {t:'platform',p:[0,-.5,-37],s:[160,1,166]},
   {t:'enemy',foe:'sentry',p:[0,0,0]},
-  {t:'platform',p:[0,1,-80],s:[2,2,2]},
-  {t:'enemy',foe:'sentry',p:[0,2,-80],yaw:90},
+  {t:'platform',p:[0,1.9,-80],s:[2,3.8,2]},
+  {t:'enemy',foe:'sentry',p:[0,3.8,-80],yaw:90},
   {t:'enemy',foe:'sentry',p:[50,0,0],yaw:180,omni:true},
   {t:'enemy',foe:'sentry',p:[-50,0,0],yaw:270},
   {t:'gate',p:[0,0,-111]},
 ]};
 
-await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
+await withSkateRuntime(async({level,player:p,step,CONST,TUNING,THREE:T,server})=>{
   const [gun,high,omni,west]=level.enemies, dt=CONST.fixedStep, j=gun.visual.joints;
+  const {GUN}=await server.ssrLoadModule('/src/enemies/ranges.ts');
   const proxy=gun.group.getObjectByName('Proxy'), triangles=proxy.geometry.index.count/3;
   const pt=new T.Vector3(), dir=new T.Vector3(), bounds=new T.Box3();
   const near=(a,b,label='')=>assert.ok(Math.abs(a-b)<1e-6,label+' '+a+' vs '+b);
@@ -94,6 +95,42 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
     if(death)assert.ok(death>=159&&death<=163,'unexpected contact at '+death);
   }
 
+  // Run or ride from the edge of sight. Also enter a sleeping gun's
+  // short wake at speed with just four spare ticks before cancellation.
+  for(const e of [gun,omni])for(const mode of ['run','ride','wake'])for(const dodge of [false,true]){
+    const mounted=mode==='ride',late=mode==='wake';
+    if(late)e.wake=GUN.inner+TUNING.walkSpeed*(GUN.charge+4*dt);
+    const position=e.homePosition.clone().add(new T.Vector3(0,.1,GUN.gun+(late?GUN.inner:0)));
+    const heading=new T.Vector3(0,0,-1);
+    p.respawn(level,true,false,{position,heading});
+    if(mounted){p.resetPosition(level,p.pos,heading);p.invulnTimer=0;}
+    const input=makeInput({moveY:1});
+    let start,lock,fire;
+    for(let n=1;n<=240&&p.state!=='dead'&&p.pos.z>0;n++){
+      input.moveX=dodge&&lock&&(n-lock)*dt>=.2&&p.pos.x<position.x+2?1:0;
+      step(input);
+      if(n===1)assert.equal(p.boardCombat,mounted);
+      if(e.state==='charge')start??=n;
+      if(e.mind.locked)lock??=n;
+      if(e.state==='fire')fire??=n;
+    }
+    assert.ok(start&&lock&&fire,'cold approach should draw a shot');
+    near((lock-start)*dt,GUN.lock,'closing track');
+    near((fire-start)*dt,GUN.charge,'closing charge');
+    if(dodge)assert.ok(p.state!=='dead'&&p.pos.z<=0,'sidestep after lock');
+    else assert.ok(p.state==='dead'&&p.pos.z>e.box.max.z+1,'shot before post');
+    if(late)e.wake=undefined;
+  }
+
+  // A crossing outside the cancellation zone is no reason to rush a
+  // fresh post, even if the player is moving at a full run.
+  reset(-5,0,GUN.inner+1);
+  for(let n=1;n<Math.round(GUN.tracking/dt);n++){
+    level.playerPos.x+=TUNING.walkSpeed*dt;
+    tick();
+    assert.equal(gun.state,'track','tangential pass');
+  }
+
   // A forward mount cannot swivel into its blind half. An all-around
   // mount follows the same release and lock rules from every quadrant.
   for(const [e,x,z] of [[gun,0,-10],[high,-10,-80],[west,-40,0]]){
@@ -114,6 +151,32 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
     checkSocket(e,level.projectiles[0],bearing);
   }
 
+  // A high ladder is reachable. Looking almost straight up used to
+  // put the drawn lens inside the landing pad and fire through its top.
+  reset(0,8,.1);tick(130);
+  assert.ok(gun.state==='track'&&!gun.signal.visible&&!level.projectiles.length);
+  reset(6,0,-80);tick(130);
+  assert.ok(high.state==='track'&&!high.signal.visible&&!level.projectiles.length,'plinth blocks steep decline');
+  reset(0,11.2,6);tick(98);
+  assert.ok(gun.mind.locked);
+  gun.group.updateMatrixWorld(true);
+  const pad=proxy.skeleton.bones.indexOf(j.Pad),lens=proxy.skeleton.bones.indexOf(j.Lens);
+  const skins=proxy.geometry.attributes.skinIndex;
+  const up=new T.Vector3(0,gun.mind.velocity.z,-gun.mind.velocity.y);
+  let underside=Infinity,edgeOfLens=-Infinity;
+  for(let i=0;i<skins.count;i++){
+    const joint=skins.getX(i);
+    if(joint!==pad&&joint!==lens)continue;
+    proxy.getVertexPosition(i,pt).applyMatrix4(proxy.matrixWorld);
+    const offset=pt.sub(gun.mind.origin).dot(up);
+    if(joint===pad)underside=Math.min(underside,offset);
+    else edgeOfLens=Math.max(edgeOfLens,offset);
+  }
+  assert.ok(Number.isFinite(underside)&&underside>edgeOfLens&&edgeOfLens>0,'pad clears high sight');
+  near(j.Pad.getWorldPosition(pt).y,gun.box.max.y,'stomp height');
+  tick(14);checkSocket(gun,level.projectiles[0],gun.mind.velocity);
+  tick(50);near(j.Pad.scale.z,1,'lid restored after the shot');
+
   // An actual rear approach costs a life if the player ignores the tell.
   reset(50,0,10);
   p.pos.copy(level.playerPos);p.prevPos.copy(p.pos);
@@ -130,6 +193,16 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
     level.walls.push(wall(z));tick(12);level.walls.pop();
     assert.ok(!gun.mind.locked&&!gun.signal.visible&&!gun.mind.volley&&!level.projectiles.length);
     tick(18);near(j.Barrel.scale.z,1,'abort settle');
+  }
+  // Grazing cover can interrupt the tell or the locked hold. Removing
+  // it immediately must not revive a shot whose warning disappeared.
+  const edge=wall(4);edge.min.x=.2;
+  reset();level.walls.push(edge);tick(130);level.walls.pop();
+  assert.ok(gun.state==='track'&&!gun.signal.visible&&!level.projectiles.length);
+  for(const n of [84,104]){
+    reset();tick(n);assert.ok(gun.signal.visible);
+    level.walls.push(edge);tick();level.walls.pop();tick(112-n);
+    assert.ok(!gun.signal.visible&&!gun.mind.locked&&!gun.mind.volley&&!level.projectiles.length);
   }
   reset();tick(112);
   const [blocked]=level.projectiles;

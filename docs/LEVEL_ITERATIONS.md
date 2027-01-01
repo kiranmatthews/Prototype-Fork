@@ -26705,3 +26705,19 @@ The Project controls refit, reordered and unlinked branches without
 removing the rails. Skydive can duplicate or remove an assembly in a
 single transaction, set medal times and select the sky and torch effects.
 The assembly methods require the current course ID and whole groups.
+
+## 2027-01-01 — Enemy contacts, approach timing and practice starts
+
+The first playable field tests passed after about 88 minutes. The complete
+native Wharf run passed about 126 minutes after the extended brief.
+[Field results](ENEMY_SCALE_AND_REACH.md#follow-up-controller-trials) cover
+damage boundaries, the spring, aerial and water timing, coordinated patrols,
+the guard, guns and the three skating encounters. The selected opponent now
+has a [course practice link](ENEMY_ENCOUNTERS.md#practise-a-course-placement)
+and a live bottom card. No level sources, saved layouts or player tuning changed.
+
+All 200 distinct starts for 275 opponents passed entry, settling, respawn
+and restart. Native browser checks included checkpoint advances and returns
+on foot in Uga Ambush and on a board in Deadwater Park. The offline viewer
+and Blender library matched the simulated poses at 38,090 sampled points.
+The [rig guide](../tools/enemies/README.md) covers playback and skinning.

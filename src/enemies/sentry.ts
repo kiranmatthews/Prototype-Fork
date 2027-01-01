@@ -4,19 +4,42 @@ import { ENEMY_ROSTER } from './catalog';
 import { enemyElasticPulse, flex } from './elasticity';
 import { ease } from './motion';
 import { enemyFacing, shortestTurn } from './direction';
-import { LASER, laserVisible, traceLaser } from './laser';
+import { LASER, laserHasSight, laserVisible, traceLaser } from './laser';
+import { orbPathBlocked } from './orbPath';
 import { frame, shell, metal, pad, hazard, tool, light, type Joints, type Joint, type Part } from './proxy';
-import { enter } from './tactics';
+import { enter, PlayerApproach } from './tactics';
 import { fireReach, GUN } from './ranges';
 import type { EnemyAnimationFrame } from './types';
 
-type World=Pick<Level,'playerPos'|'enemyTargetLive'|'projectilePathBlocked'|'enemyMuzzle'|'walls'|'crates'|'groundMeshes'>;
+type World=Pick<Level,'playerPos'|'enemyTargetLive'|'projectilePathBlocked'|'enemyMuzzle'|'walls'|'crates'|'groundMeshes'>
+  & Partial<Pick<Level,'enemyTargetBoard'|'enemyTargetGrounded'|'enemyBoardVelocity'>>;
 const {clamp}=T.MathUtils;
 const {lock:LOCK,pivot:PIVOT,tracking:TRACK,charge:CHARGE,inner:MIN}=GUN;
 // Direct fire keeps the fixed-step beats in Pier Pressure. Its orb's
 // travel supplies the rest of the dodge window after the 14-tick hold.
-const KICK=10/60, HEIGHT=10, EPS=1e-6, CLEARANCE=4.8;
+const KICK=10/60, HEIGHT=11, EPS=1e-6, CLEARANCE=4.8, SLEW=12, TILT=6;
 const pivot=new T.Vector3(), aim=new T.Vector3(), delta=new T.Vector3();
+const approach=new PlayerApproach(), travel=new T.Vector3();
+
+/** A fresh unphased post can spend its entire tracking interval watching
+ * a runner get inside the barrel. Begin the first tell when the approach
+ * would reach the inner ring within one charge plus one tracking beat.
+ * This only advances the start. The tell and the locked hold stay whole. */
+function ready(e:Enemy,world:World,charge:number):boolean {
+  if(e.cycle&&e.roundT!==undefined)return e.roundT>e.cycle-charge-.5/60;
+  if(e.stateT>=TRACK-EPS)return true;
+  if(!e.mind.firstPass||e.headStart!==undefined)return false;
+  const v=travel.copy(approach.read(e,world));
+  // The first sample on wake has no displacement. Remove its weight
+  // so a full-speed runner is recognised on the next observation.
+  if(!world.enemyTargetBoard&&e.mind.velocityWeight)v.divideScalar(e.mind.velocityWeight);
+  const speedSq=v.lengthSq();
+  if(speedSq<EPS)return false;
+  const nearest=-delta.subVectors(aim,pivot).dot(v)/speedSq;
+  if(nearest<=0)return false;
+  const t=Math.min(nearest,approach.leadTime(charge+LOCK));
+  return delta.addScaledVector(v,t).lengthSq()<MIN*MIN;
+}
 
 function cancel(e:Enemy,dt:number){
   const m=e.mind;
@@ -26,6 +49,11 @@ function cancel(e:Enemy,dt:number){
   enter(e,'cooldown');
 }
 
+function levelBarrel(e:Enemy,dt:number){
+  const m=e.mind;
+  m.pitch+=clamp(-m.pitch,-TILT*dt,TILT*dt);
+}
+
 /** Check the actual release pose on both sides of the socket. Obstructed
  * shots return to rest without firing, recoiling or making a sound. */
 function release(e:Enemy,world:World):boolean {
@@ -33,11 +61,11 @@ function release(e:Enemy,world:World):boolean {
   enter(e,'fire');
   const muzzle=world.enemyMuzzle(e);
   const depth=delta.subVectors(m.target,muzzle).dot(m.velocity);
-  const valid=depth>=CLEARANCE && Math.abs(delta.y)<HEIGHT &&
+  const valid=depth>=CLEARANCE &&
     delta.addScaledVector(m.velocity,-depth).lengthSq()<EPS*EPS &&
     delta.subVectors(aim,muzzle).lengthSq()>=CLEARANCE**2 &&
     delta.x*m.velocity.x+delta.z*m.velocity.z>EPS &&
-    !world.projectilePathBlocked(pivot,muzzle) && !world.projectilePathBlocked(muzzle,m.target);
+    !orbPathBlocked(world,pivot,muzzle) && !orbPathBlocked(world,muzzle,m.target);
   if(!valid){
     e.stateT=t;
     return false;
@@ -59,6 +87,8 @@ export function stepSentry(e:Enemy,world:World,dt:number,canAim=true,rearReach=I
   e.stateT+=dt;
   if(e.roundT!==undefined)e.roundT+=dt;
   if(e.state==='cooldown'){
+    // Let the barrel finish its return stroke before restoring the lid.
+    if(e.stateT>=.30)levelBarrel(e,dt);
     if(e.stateT>=(laser?LASER.rest:42/60)-EPS){
       m.volley=m.pathPhase=m.blades=0;
       enter(e,'track');
@@ -78,42 +108,61 @@ export function stepSentry(e:Enemy,world:World,dt:number,canAim=true,rearReach=I
   const charging=e.state==='charge', depth=aim.distanceTo(pivot), reach=fireReach(e.kind,e.fireRange);
   const behind=!e.omni&&(aim[facing.forward]-p[facing.forward])*facing.sign<=0;
   const close=!canAim||!world.enemyTargetLive||d<.01||depth<MIN;
-  if(close||!m.locked&&(behind||Math.abs(dy)>=HEIGHT+1||depth>reach)){
+  // At a 1:2 downslope the drawn lens just clears the plinth. The lid
+  // can retract for a steeper 2:1 climb on the high ladders.
+  const steep=2*dy < -d || dy > 2*d;
+  if(close||!m.locked&&(behind||steep||Math.abs(dy)>=HEIGHT||depth>reach)){
     if(charging)cancel(e,dt);
-    else if(!e.omni){
-      e.body.rotation.y+=clamp(-e.body.rotation.y,-12*dt,12*dt);
-      m.pitch+=clamp(-m.pitch,-6*dt,6*dt);
+    else {
+      if(!e.omni)e.body.rotation.y+=clamp(-e.body.rotation.y,-SLEW*dt,SLEW*dt);
+      levelBarrel(e,dt);
     }
     return false;
   }
   const tracking=!m.locked;
+  let aligned=false;
   if(tracking){
+    if(m.cooldown>EPS){levelBarrel(e,dt);return false;}
+    const starts=!charging&&ready(e,world,charge);
+    // A disappearing sightline must cost the lock. Otherwise a screen
+    // can hide all but the last tick of a charge and still let it fire.
+    const blocked=laser
+      ? world.projectilePathBlocked(pivot,aim)||starts&&!laserHasSight(e,world,pivot,aim)
+      : orbPathBlocked(world,pivot,aim);
+    if(blocked){
+      if(charging)cancel(e,dt);
+      else m.cooldown=.08;
+      return false;
+    }
     const turn=shortestTurn(Math.atan2(dx,dz)-facing.yaw-e.body.rotation.y);
     const pitch=Math.atan2(dy,d)-m.pitch;
-    e.body.rotation.y+=clamp(turn,-12*dt,12*dt);
-    m.pitch+=clamp(pitch,-6*dt,6*dt);
+    aligned=Math.abs(turn)<=SLEW*dt+EPS&&Math.abs(pitch)<=TILT*dt+EPS;
+    e.body.rotation.y+=clamp(turn,-SLEW*dt,SLEW*dt);
+    m.pitch+=clamp(pitch,-TILT*dt,TILT*dt);
     const bore=facing.yaw+e.body.rotation.y;
     m.velocity.set(Math.sin(bore)*Math.cos(m.pitch),Math.sin(m.pitch),Math.cos(bore)*Math.cos(m.pitch));
     m.target.copy(aim);
     m.origin.copy(pivot);
     if(!charging){
-      const ready=e.cycle&&e.roundT!==undefined?e.roundT>e.cycle-charge-.5/60:e.stateT>=TRACK-EPS;
-      if(!ready||m.cooldown>EPS)return false;
-      if(world.projectilePathBlocked(pivot,aim)){m.cooldown=.08;return false;}
+      if(!starts)return false;
+      m.firstPass=false;
       enter(e,'charge');
     }else if(e.stateT>=LOCK-EPS){
       // Reject a discontinuous target instead of snapping to it.
-      if(Math.abs(turn)>12*dt+EPS||Math.abs(pitch)>6*dt+EPS||world.projectilePathBlocked(pivot,aim)){
+      if(!aligned){
         cancel(e,dt);
         return false;
       }
       m.locked=true;
     }
+  }else if(!laser&&e.stateT<charge-EPS&&orbPathBlocked(world,pivot,m.target)){
+    cancel(e,dt);
+    return false;
   }
   if(laser){
     const limit=m.velocity.z<0?Math.min(reach,-rearReach/m.velocity.z):reach;
     traceLaser(e,world,tracking?limit:m.pathPhase);
-    if(tracking&&m.locked&&m.pathPhase<depth-EPS){
+    if(tracking&&aligned&&m.pathPhase<depth-EPS){
       cancel(e,dt);
       return false;
     }
@@ -134,9 +183,14 @@ export function stepSentry(e:Enemy,world:World,dt:number,canAim=true,rearReach=I
   return !laser;
 }
 
+const LID={
+  sentry:{centre:0,    rim:[.94,.085,.86], face:[.83,.05,.76]},
+  burst: {centre:-.12, rim:[.92,.088,.65], face:[.84,.055,.61]},
+} as const;
+
 /** The full-circle variant exposes a striped bearing around the entire
  * pedestal. On directional posts it sits inside the dark housing. */
-export function buildTurretBase(j:Joints,part:Part,w:number,h:number,joint:Joint){
+export function buildTurretBase(j:Joints,part:Part,w:number,h:number,joint:Joint,kind:keyof typeof LID){
   part(j.Root,'pin',frame,[w,.16*h,w],[0,.08*h,0]);
   const ring=joint('Azimuth',j.Root,0,.083*h);
   for(let i=0;i<12;i++){
@@ -149,24 +203,33 @@ export function buildTurretBase(j:Joints,part:Part,w:number,h:number,joint:Joint
   const yaw=joint('Turntable',j.Root,0,.2*h);
   part(yaw,'pin',metal,[.82*w,.095*h,.82*w]);
   part(yaw,'pin',frame,[.76*w,.17*h,.76*w],[0,.09*h,0]);
+  const {centre,rim,face}=LID[kind];
+  const cap=joint('Pad',yaw,0,.8*h,centre*w);
+  part(cap,'pin',frame,[rim[0]*w,rim[1]*h,rim[2]*w],[0,-(.05+rim[1]/2)*h,0]);
+  part(cap,'pin',pad,[face[0]*w,face[1]*h,face[2]*w],[0,-face[1]*h/2,0]);
   return yaw;
 }
 
-export function poseTurretBase(j:Joints,f:EnemyAnimationFrame){
+export function poseTurretBase(j:Joints,f:EnemyAnimationFrame,kind:keyof typeof LID){
   const radius=f.omni?1:.8;
   j.Azimuth.scale.set(radius,1,radius);
+  // Pull the front lip back as the sight rises. Keep the rear edge and
+  // landing height fixed. A fully drawn lens must still see past the pad.
+  const [w,h]=ENEMY_ROSTER[kind].size, lid=LID[kind];
+  const pitch=f.aimPitch??0, span=lid.rim[2]*w, centre=lid.centre*w;
+  const underside=(.95-lid.rim[1]-PIVOT)*h;
+  const retreat=pitch>0?clamp(centre+span/2-(underside*Math.cos(pitch)-.124*w)/Math.sin(pitch),0,span/2):0;
+  j.Pad.position.z=centre-retreat/2;
+  j.Pad.scale.z=1-retreat/span;
 }
 
 const REST=.62, DRAW=.45, RELEASE=.745;
 const sights=['TopSight','LeftSight','BottomSight','RightSight'] as const;
 
 /** A single telescopic barrel. Four radial sight blades turn from a
- * diagonal to a cross at lock. The landing pad is fixed to the yoke. */
+ * diagonal to a cross at lock. */
 export function buildSentry(j:Joints,part:Part,w:number,h:number,joint:Joint){
-  const yaw=buildTurretBase(j,part,w,h,joint);
-  const cap=joint('Pad',yaw,0,.8*h);
-  part(cap,'pin',frame,[.94*w,.085*h,.86*w],[0,-.0925*h,0]);
-  part(cap,'pin',pad,[.83*w,.05*h,.76*w],[0,-.025*h,0]);
+  const yaw=buildTurretBase(j,part,w,h,joint,'sentry');
   for(const sign of [-1,1]){
     const side=joint(sign>0?'LeftYoke':'RightYoke',yaw,.355*sign*w,.37*h,0);
     part(side,'box',shell,[.22*w,.64*h,.47*w]);
@@ -196,7 +259,7 @@ export function buildSentry(j:Joints,part:Part,w:number,h:number,joint:Joint){
 }
 
 export function poseSentry(j:Joints,f:EnemyAnimationFrame){
-  poseTurretBase(j,f);
+  poseTurretBase(j,f,'sentry');
   const t=f.stateTime, fire=f.state==='fire', abort=f.state==='cooldown'&&!f.volley;
   const wind=fire?CHARGE:abort?f.blades??0:f.state==='charge'?t:0;
   const hold=fire?1-ease(t/.12):abort?1-ease(t/.24):1;

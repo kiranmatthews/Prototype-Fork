@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { RigKind } from './types';
+import type { ReferencePose } from './bonemanReference';
 import type { Enemy, Grindosaurus } from '../level';
 import { SPINE_RAIL } from './grindosaurus';
 
@@ -39,14 +40,44 @@ export class ScaleReview {
   private readonly ticks:HTMLElement[]=[];
   private readonly avoid=new T.Vector3();
   private disposed=false;
+  readonly stance=byId('reference-pose') as HTMLSelectElement;
+  private requested=0;
 
   constructor(private readonly scene:T.Scene){
+    this.stance.onchange=()=>void this.updatePose();
+    const requested=new URLSearchParams(location.search).get('reference');
+    if(requested==='ride'||requested==='charge')this.stance.value=requested;
     for(let i=-1;i<=6;i++){
       const tick=document.createElement('span');
       tick.textContent=i+' m';
       this.ruler.append(tick);
       this.ticks.push(tick);
     }
+  }
+
+  private async updatePose(){
+    const hero=this.hero, key=this.stance.value as ReferencePose;
+    if(!hero)return;
+    const ticket=++this.requested;
+    this.syncLink();
+    label('hero-size','Loading…');
+    try{
+      await hero.change(key);
+    }catch{
+      if(this.disposed||ticket!==this.requested)return;
+      this.stance.value='idle';
+      this.syncLink();
+      await hero.change('idle');
+      label('view-help','Board capture unavailable. Showing the standing pose. Select a board pose to retry.');
+    }
+    if(ticket===this.requested&&!this.disposed)label('hero-size',metres(hero.height));
+  }
+
+  syncLink(url?:URL){
+    const target=url??new URL(location.href);
+    if(!this.guide.hidden&&this.stance.value!=='idle')target.searchParams.set('reference',this.stance.value);
+    else target.searchParams.delete('reference');
+    if(!url)history.replaceState(null,'',target);
   }
 
   async show(enabled:boolean){
@@ -61,7 +92,8 @@ export class ScaleReview {
       this.hero=hero;
       hero.group.visible=!this.guide.hidden;
       this.scene.add(hero.group);
-      label('hero-size',metres(hero.height));
+      if(this.stance.value!=='idle')await this.updatePose();
+      else label('hero-size',metres(hero.height));
     }catch{
       label('hero-size','Unavailable');
     }finally{
@@ -88,7 +120,7 @@ export class ScaleReview {
     const low=water?-1:0;
     // Leave room for swinging arms and a stationary character on the
     // left. Keep the scale stable through normal breaths and footfalls.
-    const spread=spacing[kind]??2.3;
+    const spread=(spacing[kind]??2.3)+Math.max(0,(hero?.width??1)-1)*.5;
     const shift=kind==='cable'&&!bind?2.25:0;
     const x=p.x-spread*.5+shift;
     const left=p.x-spread;
@@ -117,7 +149,7 @@ export class ScaleReview {
     });
     const ratio=Math.round(100*dims.y/real);
     label('enemy-size',metres(dims.y));
-    label('relative-size',hero?ratio+'% of Boneman':'Measuring…');
+    label('relative-size',hero&&byId('hero-size').textContent?.includes(' m')?ratio+'% of Boneman':'Measuring…');
     label('span-size',metres(dims.x)+' across');
     const surface=water?'water':rail?'rail':'floor';
     const body='mind' in actor ? actor.shell?.box??actor.box : actor.body;

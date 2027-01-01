@@ -87,6 +87,7 @@ import {
   defaultLevel,
   setEditorBuild,
   levelList,
+  isOverridden,
   findLevel,
   saveUserLevel,
   deleteUserLevel,
@@ -109,6 +110,7 @@ import {
   type PlayerWorldFruitSnapshot,
 } from "./player";
 import { UI, type HudState } from "./ui";
+import type { Opponent } from "./enemies/labHud";
 import { GameFlowUI, type ResultsScreenState } from "./gameFlowUI";
 import {
   WorldMapController,
@@ -1735,7 +1737,10 @@ ui.setLifeCheatEnabled(shellBypass);
 // Resolve the destination before constructing any world. Even a locally edited
 // greybox needs its source registered first for migrations and Restore Original.
 const linkedLevelId = playtestRequested ? playtestParams.get("level") : null;
-const reopenEditor = !linkedTool && localStorage.getItem("solProtoEditorOpen") === "1";
+// A separate placement practice tab should neither resume nor clear the
+// editor the designer still has open in the original tab.
+const practiceKey = linkedLevelId && playtestParams.get('encounter');
+const reopenEditor = !linkedTool && !practiceKey && localStorage.getItem("solProtoEditorOpen") === "1";
 const editorTarget = reopenEditor ? localStorage.getItem("solProtoEditorTarget") : null;
 async function resolveStartupLevel(): Promise<LevelEntry> {
   const candidates = [
@@ -2101,6 +2106,26 @@ if (shellBypass) gameFlow.hide();
 else gameFlow.showLaunch();
 syncCompetitionLevel(false);
 
+let practice: { level: Level; focus: Opponent; stop: number; pending: boolean } | undefined;
+if (practiceKey && linkedLevelId === current.id && isCampaignLevel(current.id) &&
+    !level.boss && !level.runMode && !linkedTool && !playtestParams.has('cutscene')) {
+  const edited = isOverridden(current.id);
+  if (!edited) {
+    try {
+      const { coursePractice } = await import('./enemies/coursePlacements');
+      const { practiceOpponent } = await import('./enemies/practice');
+      const post = (await coursePractice(current.id)).find(p => p.key === practiceKey);
+      const focus = post && practiceOpponent(level, post);
+      if (post && focus) practice = { level, focus, stop: post.stop, pending: true };
+    } catch (error) {
+      console.warn('Could not match the practice placement.', error);
+    }
+  }
+  if (!practice) ui.showDebugMessage('debug-control', 'COURSE START',
+    edited ? 'Playing your local edit. Practice links use the published course.' :
+      'This placement changed. Choose it again in the Enemy Lab.', 4500);
+}
+
 // Every solid mesh in the world both casts and receives. It's a whole-scene
 // traverse rather than per-builder flags because the builders are hundreds of
 // call sites and a missed one reads as a hole in the lighting. Things that are
@@ -2205,6 +2230,7 @@ function rememberLevel(id: string): void {
   const url = new URL(window.location.href);
   if (!url.searchParams.has("playtest") || !url.searchParams.has("level") || url.searchParams.get("level") === id) return;
   url.searchParams.set("level", id);
+  url.searchParams.delete("encounter");
   try { history.replaceState(history.state, "", url); }
   catch { /* Embedded previews can restrict history writes. */ }
 }
@@ -5793,6 +5819,11 @@ function advanceFrame(nowMs: number): void {
       if(current.id==='enemy-lab')input.enemyLabRole=ui.selectEnemyLesson(requestedEnemy);
       requestedEnemy=null;
     }
+    if (practice && recording && (practice.pending || input.restartPressed)) {
+      if (practice.level === level && !editor.active && !competition && !level.runMode &&
+          (input.restartPressed || !recorder.frames)) input.practiceStart = practice.stop;
+      practice.pending = false;
+    }
     if (recording) { coach?.lend(input); recorder.record(input, player.camDir); }
     // The board's wall kick as the Shopify park draws it, wherever its rules hold (takes from before wallPlantBody.ts).
     player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
@@ -5977,9 +6008,10 @@ function advanceFrame(nowMs: number): void {
   }
   // Read the final physics step. Conversions, deaths and checkpoint jumps
   // must change the card on the very frame the player sees them.
-  ui.setEnemyLab(current.id === 'enemy-lab' && !gameFlow.blocksGameplay && !editor.active && !paused &&
+  if (practice && (practice.level !== level || editor.active || replayer.active || level.runMode)) practice = undefined;
+  ui.setEnemyLab((current.id === 'enemy-lab' || practice) && !gameFlow.blocksGameplay && !editor.active && !paused &&
     player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished' ? level : undefined,
-    player.pos.z, player.pos.x, player.boardCombat);
+    player.pos.z, player.pos.x, player.boardCombat, practice?.focus, player.pos.y);
   renderGameplayScene(dt, true, level.hudMode !== "hub");
   // Fruit, icons and the HUD were composed together above.
     frameStats.cameraTargetX = camTarget.x;

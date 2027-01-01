@@ -10,7 +10,7 @@ const right=new Vector3(), up=new Vector3(), normal=new Vector3(), edge=new Vect
 const basis=[new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1)];
 const axes=Array.from({length:4+3*SIDES/2},()=>({n:new Vector3(),speed:0,pad:0}));
 const bounds=new Box3(), span=new Box3(), extent=new Vector3();
-const centre=new Vector3(), half=new Vector3(), base=new Vector3();
+const centre=new Vector3(), half=new Vector3(), base=new Vector3(), sight=new Vector3();
 const ray=new Raycaster(), hits:Intersection[]=[];
 
 /** The twelve vertices of the rendered beam are also the profile swept
@@ -68,8 +68,7 @@ function entry(box:Box3,start:Vector3,end:number){
 }
 
 type Cover=Pick<Level,'walls'|'crates'|'groundMeshes'>;
-function clearance(e:Enemy,world:Cover,end:number,cratesOnly=false){
-  const d=e.mind.velocity;
+function clearance(e:Enemy,world:Cover,end:number,cratesOnly=false,d=e.mind.velocity){
   laserRim(d);
   // Check from inside the turntable, so sliding cover over the lens
   // also blanks the light instead of starting it on the far side.
@@ -100,6 +99,13 @@ function clearance(e:Enemy,world:Cover,end:number,cratesOnly=false){
     }
   }
   return end;
+}
+
+/** Check the proposed line even while a 360° lens is still turning.
+ * A crate grazing the outer rim can block an otherwise clear centre. */
+export function laserHasSight(e:Enemy,world:Cover,pivot:Vector3,target:Vector3){
+  const depth=sight.subVectors(target,pivot).length();
+  return clearance(e,world,depth,false,sight.normalize())>=depth-EPS;
 }
 
 function setEnd(e:Enemy,end:number){

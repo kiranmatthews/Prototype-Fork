@@ -106,6 +106,7 @@ import { stepSideswipe } from './enemies/sideswipe';
 import { stepRailRider } from './enemies/railRider';
 import { stepRoadblock } from './enemies/roadblock';
 import { stepStriker } from './enemies/highPunch';
+import { orbPathBlocked } from './enemies/orbPath';
 import { stepSentry } from './enemies/sentry';
 import { stepSweeper, reclipSweeperCrates } from './enemies/sweeper';
 import { stepSpinner } from './enemies/spinner';
@@ -22427,7 +22428,8 @@ export class Level {
       pr.mesh.update(step);
       pr.box.setFromCenterAndSize(pr.mesh.position, SHOT_SIZE);
       const blocked = pr.mesh.position.y < this.killY - 4 ||
-        this.projectilePathBlocked(pr.previous, pr.mesh.position);
+        (!pr.mode && !pr.lob ? orbPathBlocked(this, pr.previous, pr.mesh.position)
+          : this.projectilePathBlocked(pr.previous, pr.mesh.position));
       if (pr.mode==='return' && !blocked && pr.owner.alive && this.enemyTargetLive &&
           pr.owner.box.distanceToPoint(pr.mesh.position)<=.3) {
         // Only a real arrival scores. Removing the owner disposes its

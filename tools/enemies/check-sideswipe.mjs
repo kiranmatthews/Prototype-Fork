@@ -10,7 +10,7 @@ const levelEntry={id:'enemy-lab',name:'Shoulder check',data:{
     {t:'gate',p:[0,0,-1228]},
   ]}};
 const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
-await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
+await withSkateRuntime(async ({THREE:T,server,level,Level,player:p,CONST,TUNING,step})=>{
   const {enemyAttackHits}=await server.ssrLoadModule('/src/enemies/combat.ts');
   const {enemyFacing}=await server.ssrLoadModule('/src/enemies/direction.ts');
   const {labRoleId}=await server.ssrLoadModule('/src/enemies/types.ts');
@@ -29,7 +29,7 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
   const feet=['LeftAnkle','LeftToe','RightAnkle','RightToe'].map(name=>({
     bone:j[name],at:j.Deck.worldToLocal(j[name].getWorldPosition(new T.Vector3())),
   }));
-  let slip=0,lid=0,peak=0,passes=0;
+  let slip=0,lid=0,peak=0,turn=0,passes=0;
   function resetCheck(){
     assert.ok(e.alive&&!e.touchHurt&&!e.mind.spent&&!e.mind.locked&&!e.signal.visible);
     assert.equal(e.state,'idle');
@@ -81,6 +81,7 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
       if(e.mind.spent&&!firstHit){
         firstHit=p.speed;
         assert.ok(p.boardCombat&&p.axisF.x<-.25&&!e.signal.visible&&e.attackBox.isEmpty());
+        assert.ok(e.mind.recoil>0,'the pad yields on contact');
       }
       if(!e.alive||e.state==='rest'||route==='walk'&&p.pos.z<-1188)break;
     }
@@ -97,6 +98,7 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
     assert.equal(e.alive,route!=='stomp'&&route!=='spin',route);
     if(shove){
       assert.ok(p.boardCombat&&p.grounded&&(route==='recover'?p.pos.x>-.5:p.pos.x<-.5&&p.pos.x>-3),route+' controllable shove');
+      assert.equal(e.mind.recoil,0,'the shoulder settles after a single impact');
       assert.ok(firstHit>=(route==='cruise'?11.9:22.9));
       offsets[route]=p.pos.x.toFixed(2);
     }
@@ -129,8 +131,11 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
   }
   function move(){
     from.copy(pos);
+    const yaw=e.group.rotation.y;
     player.addScaledVector(level.enemyBoardVelocity,dt);
     level.updateEnemies(dt);
+    const angle=e.group.rotation.y-yaw;
+    turn=Math.max(turn,Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle))));
     peak=Math.max(peak,Math.hypot(from.x-pos.x,from.z-pos.z)/dt);
     assert.ok(pos[e.axis]>=e.x0-1e-6&&pos[e.axis]<=e.x1+1e-6);
     assert.ok(e.spinKill&&e.stompKill&&!e.touchHurt&&!e.meleeKill&&!e.slamKill);
@@ -149,8 +154,13 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
         if(enemyAttackHits(e,body,2,pt,level)){
           touches++;
           assert.ok(e.state==='cut'&&e.mind.sweeping&&e.attackBox.containsPoint(pt));
+          const guard=e.mind.blades>0?j.LeftGuard:j.RightGuard;
+          assert.ok(pt.distanceTo(guard.getWorldPosition(from))<1e-6,'only the leading pad');
           assert.equal(e.dir,Math.sign(lateral)||f.sideSign);
           assert.ok(!enemyAttackHits(e,body,2,pt,{projectilePathBlocked:()=>true}));
+          assert.ok(!enemyAttackHits(e,body,2,pt,{projectilePathBlocked:()=>false,enemyGrindRail:{}}));
+          body.setFromCenterAndSize(e.attackBox.max,from.setScalar(.01));
+          assert.ok(!enemyAttackHits(e,body),'clear a corner of the enclosing cube');
         }
         move();
         if(speed===12&&direction===-1&&axis==='x'&&e.state!=='idle'){
@@ -169,11 +179,34 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
       passes++;
     }
   }
-  assert.ok(peak<e.speed+1e-5&&slip<1e-5&&lid<1e-5,JSON.stringify({peak,slip,lid}));
+  // Both approaches cross the post diagonally. Only the rider who keeps
+  // the same heading should be checked. After the tell, carve farther
+  // away at a radian per second, keeping the board's speed unchanged.
+  for(const axis of ['x','z'])for(const sign of [-1,1])for(const speed of [12,23])for(const evade of [false,true]){
+    const f=place(axis,sign,-sign*3,speed);
+    const drift=sign*speed*.1;
+    level.enemyBoardVelocity[axis]=drift;
+    until('lock');
+    const launch=e.mind.origin.clone(),end=e.mind.target.clone();
+    let hit=false;
+    for(let i=0;i<140&&e.state!=='rest';i++){
+      if(evade&&i>7){
+        const angle=Math.min(.52,(i-7)*dt);
+        level.enemyBoardVelocity[axis]=drift*Math.cos(angle)+sign*speed*Math.sin(angle);
+        level.enemyBoardVelocity[f.forward]=sign*speed*Math.cos(angle)-drift*Math.sin(angle);
+      }
+      move();
+      assert.ok(e.mind.origin.equals(launch)&&e.mind.target.equals(end),'late turn moved the cut');
+      body.setFromCenterAndSize(pt.copy(player).setY(.8),from.set(.8,1.48,.8));
+      hit||=enemyAttackHits(e,body,2,pt,level);
+    }
+    assert.equal(hit,!evade,JSON.stringify({axis,sign,speed,evade}));
+  }
+  assert.ok(peak<e.speed+1e-5&&slip<1e-5&&lid<1e-5&&turn<Math.PI/4,JSON.stringify({peak,slip,lid,turn}));
 
   // Do not activate on a stationary, receding, screened or higher rider.
   const wall=new T.Box3(new T.Vector3(-4,0,-1179.3),new T.Vector3(4,2,-1179.2));
-  for(const reason of ['park','retreat','high','dead','wall','behind','outside']){
+  for(const reason of ['park','retreat','high','dead','wall','behind','outside','grind']){
     place();
     player.z=-1178;
     if(reason==='wall')level.walls.push(wall);
@@ -181,14 +214,39 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
     if(reason==='dead')level.enemyTargetLive=false;
     if(reason==='behind')player.z=-1182;
     if(reason==='outside')player.x=-2.4;
+    if(reason==='grind')level.enemyGrindRail={};
     if(reason==='park')level.enemyBoardVelocity.z=0;
     if(reason==='retreat')level.enemyBoardVelocity.z=12;
     // Keep the wall between the rider and skater.
     for(let i=0;i<(reason==='wall'?4:25);i++)move();
     resetCheck();
     if(reason==='wall')level.walls.pop();
+    level.enemyGrindRail=null;
   }
+  // A high rider can be grounded on a different deck. Without an
+  // intervening ramp this should never count as a downhill approach.
+  place('x',-1,-2.6,TUNING.downhillMax);
+  level.enemyTargetGrounded=true;
+  player.y=4;
+  for(let i=0;i<60;i++)move();
+  resetCheck();
   const floor=level.nearbyFloorY;
+  // The diagonally opposite corner shares the cut's bounding rectangle,
+  // but a skater on the stripe never touches this crate.
+  place();until('lock');
+  const corner=e.mind.target.clone().setX(e.mind.origin.x).setY(.5);
+  place();
+  level.crates.push({alive:true,box:new T.Box3().setFromCenterAndSize(corner,new T.Vector3(.6,1,.6))});
+  until('cut');
+  level.crates.pop();
+  // A bank just beyond the rider should shorten only the follow-through.
+  const full=e.mind.target.x;
+  place();
+  level.nearbyFloorY=x=>x<full+.1?null:0;
+  until('lock');
+  assert.ok(e.mind.target.x>full&&e.mind.target.x<player.x);
+  until('cut');
+  level.nearbyFloorY=floor;
   for(const obstacle of ['wall','crate','edge']){
     place();until('lock');
     // Intersect only the outside wheel during the run out to the stripe.
@@ -203,23 +261,86 @@ await withSkateRuntime(async ({THREE:T,server,level,player:p,CONST,step})=>{
     if(obstacle==='crate')level.crates.pop();
     level.nearbyFloorY=floor;
   }
-  place();until('cut');
-  const mark=e.mind.target.clone();
-  level.enemyTargetBoard=false;move();level.enemyTargetBoard=true;
-  for(let i=0;i<120;i++){
+  place('x',-1,2.6);until('lock');
+  for(let i=0;i<25;i++)move();
+  const loaded=j.Spine.quaternion.clone();
+  level.enemyGrindRail={};
+  move();
+  assert.ok(!e.signal.visible&&!e.mind.sweeping&&loaded.angleTo(j.Spine.quaternion)<.4,'unwind an interrupted check');
+  level.enemyGrindRail=null;
+  for(const grind of [true,false]){
+    place();until('cut');
+    const mark=e.mind.target.clone();
+    if(grind)level.enemyGrindRail={};
+    else level.enemyTargetBoard=false;
     move();
-    assert.ok(!e.mind.sweeping&&!e.signal.visible,'remount cannot rearm');
+    level.enemyTargetBoard=true;
+    level.enemyGrindRail=null;
+    for(let i=0;i<120;i++){
+      move();
+      assert.ok(!e.mind.sweeping&&!e.signal.visible,'remount or rail exit cannot rearm');
+    }
+    assert.ok(Math.abs(pos.x-mark.x)<1e-6&&pos.z<mark.z);
+    assert.equal(e.state,'rest');
   }
-  assert.ok(Math.abs(pos.x-mark.x)<1e-6&&pos.z<mark.z);
-  assert.equal(e.state,'rest');
-  level.nearbyFloorY=(_x,z)=>.08*(home.z-z);
+  level.nearbyFloorY=(x,z)=>.08*(home.z-z)+.05*(x-home.x);
+  const normal=new T.Vector3(-.05,1,.08).normalize(),rotation=new T.Quaternion();
   place();until('cut');
+  const stripe=e.signal.mesh;
+  for(let i=0;i<stripe.geometry.drawRange.count;i++){
+    pt.fromBufferAttribute(stripe.geometry.attributes.position,i).add(stripe.position);
+    const lift=pt.y-level.nearbyFloorY(pt.x,pt.z);
+    assert.ok(lift>0&&lift<.08,'both sides of the stripe stay above the bank');
+  }
   for(let i=0;i<20;i++){
     move();
-    assert.ok(Math.abs(pos.y-.08*(home.z-pos.z))<1e-6);
-    assert.ok(j.Deck.rotation.x<-.05);
+    assert.ok(Math.abs(pos.y-level.nearbyFloorY(pos.x,pos.z))<1e-6);
+    j.Deck.getWorldQuaternion(rotation);
+    assert.ok(pt.set(0,1,0).applyQuaternion(rotation).dot(normal)>1-1e-6,'both trucks follow the bank');
+    for(const foot of feet){
+      j.Deck.worldToLocal(foot.bone.getWorldPosition(pt));
+      assert.ok(pt.distanceTo(foot.at)<1e-5,'planted while turning downhill');
+    }
   }
   level.nearbyFloorY=floor;
   place();
-  console.log('PASS shoulder check',offsets,passes,'passes,',triangles,'triangles, deck slip',slip,'lid error',lid);
+
+  // Approach already charged so the board uses its high-speed brake.
+  // A real descent separates the riders by more than one storey at
+  // launch. Both brakes must still work a quarter second into the tell.
+  function fastPass(course,speed,route,grade=0){
+    const [actor]=course.enemies;
+    const heading=new T.Vector3(0,0,-1),position=actor.homePosition.clone().add(new T.Vector3(-2.6,36*grade+.03,36));
+    p.respawn(course,true,false,{position,heading});
+    p.startMounted(false);p.speed=speed;p.invulnTimer=0;p.grounded=true;
+    const bumps=p.bumps,lives=p.lives;
+    let lock=-1;
+    for(let i=0;i<240;i++){
+      const react=lock>=0&&(i-lock)*dt>=.25;
+      const input=makeInput({moveY:react&&route==='pull'?-1:1,brakeHeld:react&&route==='brake',
+        jumpPressed:i===0,jumpHeld:true});
+      p.step(dt,input,course);
+      course.update(dt);
+      if(actor.state==='lock'&&lock<0){
+        lock=i+1;
+        assert.ok(actor.signal.visible&&p.boardCombat);
+      }
+      if(actor.mind.spent||actor.state==='rest')break;
+    }
+    assert.ok(lock>0&&p.boardCombat&&!p.isBailing&&p.lives===lives,route);
+    assert.equal(actor.mind.spent,route==='straight',route);
+    assert.equal(p.bumps-bumps,route==='straight'?1:0);
+  }
+  const rampEntry=structuredClone(levelEntry);
+  const length=rampEntry.data.components[0].s[2],rise=.12*length;
+  rampEntry.data.components[0]={t:'ramp',p:[0,-rise/2,home.z],len:length,rise,w:80,yaw:180};
+  const scene=new T.Scene(),ramp=new Level(scene,rampEntry);
+  scene.updateMatrixWorld(true);
+  try{
+    for(const route of ['straight','pull','brake']){
+      fastPass(level,TUNING.maxSpeed,route);
+      fastPass(ramp,TUNING.downhillMax,route,rise/length);
+    }
+  }finally{ramp.dispose();}
+  console.log('PASS shoulder check',offsets,passes,'straight passes, diagonal reads, fast brakes,',triangles,'triangles, deck slip',slip,'lid error',lid);
 },{levelEntry,vitePlugins});
