@@ -131,7 +131,7 @@ export function* runThemedBonusJourney(r) {
 /** Negative inputs applied to a fresh source course. These retain the actual
  * runtime volumes and show the failure caused by each irreversible choice. */
 export function* runThemedBonusWrongOrder(r) {
-  if (r.course.parentId === 'dark') return yield* runTorchlightBonus(r, { spendStripe: true });
+  if (r.course.parentId === 'dark') return yield* runTorchlightBonus(r, { route: 'shortcut' });
   const c=puzzleControls(r),{p,l}=r,room=r.course.rooms[0],pattern=room.pattern;
   const box=role=>c.crateNamed(room.crates.find(spec=>spec.role===role)?.name);
   yield* c.stepFor(20);yield* c.walk([room.a+1,0,0],`${pattern} negative observation`);

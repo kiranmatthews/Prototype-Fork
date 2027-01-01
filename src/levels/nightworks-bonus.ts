@@ -9,110 +9,130 @@ export const NIGHTWORKS_TEXTURE_KINDS=Object.keys(NIGHTWORKS_ART);
 export const nightworksArt=(kind:string|undefined)=>kind&&Object.prototype.hasOwnProperty.call(NIGHTWORKS_ART,kind)?NIGHTWORKS_ART[kind]:undefined;
 
 type Kind = NonNullable<CustomComponent['kind']>;
+type Knot = [number, number];
 
-/** The Fuse Store. Turn back off the match to load the fuse before it
- * burns through. Then use the saved springboard on the lowered switch.
- * Both lifts and the last stone keep Torchlight Trouble's eight-beat clock. */
+/** The Lantern Line. Pop onto the wick, drop into the trough, pop back
+ * up. The three forks tell one story from left to right in the bonus view. */
 export function createNightworksBonus(name: string): BonusCourse {
   const components: CustomComponent[] = [];
-  const round = 8 * 28 / 60;
-  const spring = 21, descent = 22, fuse = 23;
   const add = (c: CustomComponent): void => { components.push(c); };
-  const rock = (nm: string, x: number, y: number, width: number, height: number): void =>
-    add({ t: 'platform', dkind: 'nightplateau', p: [x, y - height / 2, 0], s: [width, height, 8], grp: 1, nm });
+  const fuse = 21, crown = 22;
+  // The bonus camera remembers the last grounded height during a grind.
+  // Keep the docks level and the bars between the tally and balance meter.
+  const rock = (nm: string, a: number, b: number): void => {
+    // The dedicated bar must win over the pointed grindable rim on entry.
+    add({ t: 'platform', dkind: 'nightplateau', p: [(a+b)/2, -3, 0], s: [b-a, 6, 8],
+      edgeGrinding: false, nm, grp: 1 });
+  };
   const torch = (x: number, y: number, rise = 1.8): void =>
-    add({ t: 'torch', p: [x, y, -2.6], rise, w: .95, grp: 1, nm: 'Landing torch' });
-  const fruit = (x: number, y: number): void => add({ t: 'wumpa', p: [x, y, 0], grp: 2 });
-  // On the parent's scales, the boxes line the far rim. Keep the fitted
-  // stone clear of their front faces throughout the ride, within spin reach.
-  const lift = (nm: string, x: number, y: number, amp: number, phase: number): void =>
-    add({ t: 'mover', dkind: 'nightsteppingrock', p: [x, y, 1.66], s: [6.6, 4.1, 5], axis: 'y',
-      amp, phase, speed: 2 * Math.PI / round, lit: true, grp: 1, nm });
-  const box = (nm: string, kind: Kind, x: number, y: number, z = 0, grp = 2): void =>
-    add({ t: 'crate', kind, p: [x, y, z], grp, nm, ...(grp !== 2 && kind !== 'bang' ? { outline: true } : {}) });
+    add({ t: 'torch', p: [x, y, -2.65], rise, w: .95, grp: 3, nm: 'Landing torch' });
+  const beacon = (x: number, y: number): void => {
+    add({ t: 'decor', dkind: 'nightanchorrock', p: [x, y-2, -2.65], s: [2, 2, 2],
+      scenerySolid: false, grp: 3, nm: 'Beacon crag' });
+    torch(x, y, 1.25);
+  };
+  const fruit = (x: number, y: number): void => add({ t: 'wumpa', p: [x,y,0], grp: 2 });
+  const box = (nm: string, kind: Kind, x: number, y: number, grp = 2, z = 0): void =>
+    add({ t: 'crate', nm, p: [x,y,z], kind, exactCrateY: true, grp,
+      ...(grp !== 2 && kind !== 'bang' ? { outline: true } : {}) });
 
-  // Spin through two heights on solid ground, then do it on the way up.
-  rock('The lower hearth', -3.5, 0, 18, 5);
-  torch(-9, 0); torch(3, 0);
-  box('Kindling foot', 'wood', 0, 0);
-  box('Kindling cap', 'wood', 0, .96);
-  fruit(4.1, 1.4); fruit(6.2, 2.7);
-  lift('The lamplighter', 10.5, 2, 2.4, Math.PI / 2);
-  box('Lower wick', 'wood', 10.2, 1, -1.42);
-  box('Raise the springboard', 'bang', 10.2, 3.4, -1.42, spring);
-  box('Lantern life', 'life', 10.2, 5.8, -1.42);
-  fruit(11.35, 2); fruit(11.35, 3.6); fruit(11.35, 5.2);
-  fruit(13, 5.8); fruit(15, 7);
+  // The painted web uses exactly the bar's bends. Warm brass carries the
+  // boxes and the blue line lets a missed transfer run out to the next dock.
+  function rail(nm: string, path: Knot[], bypassFrom = Infinity): void {
+    const [x,y] = path[0];
+    add({ t: 'rail', nm, p: [x,y,0], pts: path.map(([a,b]) => [a-x,0,0,b-y]),
+      wobble: .24, drive: 13, settle: 26, grp: 1 });
+    function band(points: Knot[], warm: boolean) {
+      if (points.length < 2) return;
+      const vertices: number[] = [], indices: number[] = [];
+      points.forEach(([a,b],i) => {
+        vertices.push(a-x,b-y-.08,0, a-x,b-y-.42,0);
+        const k = 2*i;
+        if (k) indices.push(k-2,k-1,k, k,k-1,k+1);
+      });
+      add({ t: 'mesh', nm: nm+' · enamel', p: [x,y,.09], vertices, indices, solid: false, doubleSided: true,
+        tex: 'solid', color: warm ? '#ffa331' : '#5186bb', emissive: warm ? '#9b3706' : '#102648', grp: 3 });
+    }
+    band(path.filter(([at]) => at <= bypassFrom), true);
+    band(path.filter(([at]) => at >= bypassFrom), false);
+  }
 
-  // Follow the fruit back left on the TNT rebound. Only a high spin
-  // can ring the bell. The torch below it marks safe ground to wait on.
-  rock('The fuse bench', 29.5, 4, 28.5, 7);
-  torch(17.4, 4); torch(40.8, 4);
-  box('Load the fuse', 'bang', 18.25, 12.24, -1.45, fuse);
-  fruit(21.4, 6.45); fruit(21, 7.95); fruit(19.95, 9.3); fruit(18.8, 10.65);
-  // Each outline is one step above the flame and outside the spin lane.
-  // Leaving them ghosted until after the blast loses both for this run.
-  box('The match', 'tnt', 21.5, 4);
-  box('Fuse tail', 'tnt', 22.7, 5.5, -2.4);
-  box('Fuse climb 1', 'tnt', 24.95, 7.73, -2.65);
-  box('Fuse climb 2', 'tnt', 27.35, 9.83, -2.65);
-  box('Fuse climb 3', 'tnt', 29.9, 11.78, -2.55);
-  box('Fuse head', 'tnt', 32.6, 13.45, -2.04);
-  box('First fuse pocket', 'wood', 24.95, 10.25, -2.65, fuse);
-  box('Second fuse pocket', 'wood', 27.35, 12.35, -2.65, fuse);
-  torch(27.35, 4, 1.1);
-  fruit(24.95, 5); fruit(27.35, 5); fruit(29.9, 5);
+  rock('Lamplighter’s runway', -10, 20);
+  torch(-6,0); torch(12,0);
+  box('Runway pair', 'wood', 6,0); box('Runway pair', 'wood', 8.2,0);
+  fruit(11,1.1); fruit(14,1.6);
+  rail('First climb', [[15,.85],[26,1.6],[38,1.6],[51,-.65],[62,-.65],[73,.85]],38);
+  box('First sparks', 'wood', 27,1.75); box('First sparks', 'wood', 29.3,1.75);
+  beacon(36,.3);
+  fruit(33,2.7); fruit(36,3.25); fruit(39,4.9); fruit(42,5.35);
+  rail('High wick', [[43,3.2],[48,5.2],[59,5.2],[66,3.45],[71,2.5]]);
+  box('Wick crate', 'wood', 50,5.35); box('Wick life', 'life', 52.3,5.35);
+  box('Fill the fuse', 'bang', 56,5.35,fuse);
+  fruit(61,5.65); fruit(65,4.65); fruit(69,3.8);
 
-  // The last blast reaches both supports but misses the switch. It drops
-  // two box heights, just in reach of a stripe bounce, double jump and spin.
-  box('Springboard foot', 'wood', 35, 4, 0, spring);
-  box('Springboard stripe', 'multihit', 35, 4.96, 0, spring);
-  box('Lower support', 'wood', 35, 13);
-  box('Upper support', 'wood', 35, 13.96);
-  box('Light the descent', 'bang', 35, 14.92, 0, descent);
-  fruit(35, 8); fruit(35, 10); fruit(35, 11.5);
-  fruit(42, 5.5); fruit(44.1, 6.7);
+  // Run off the tongue without jumping. A deliberate pop takes the fast
+  // bridge above the green switch and leaves the lanterns hanging below.
+  rock('Twin fires', 70, 96);
+  torch(75,0); torch(85,0);
+  fruit(78,1.2); fruit(82,1.2); fruit(86,1.2);
+  rail('Torch tongue', [[89,.85],[100,1.6],[109,3.4],[112,3.4]]);
+  box('Tongue pair', 'wood', 96,1.5); box('Tongue pair', 'wood', 98.3,1.65);
+  fruit(105,3.65); fruit(109,4.45); fruit(113,3.7); fruit(116,1.9);
+  rail('Cold shortcut', [[118,4.85],[122,5.55],[132,5.55],[146,2.85]],118);
+  rail('Firebox', [[113,1.15],[121,.35],[133,.35],[143,.85],[151,.85]]);
+  box('Fire the lanterns', 'nitrobang', 124,.5);
+  box('Firebox pair', 'wood', 128,.5); box('Firebox pair', 'wood', 130.4,.5);
+  // A single live green charge. It can only reach the second switch via
+  // both red outlines. The board passes safely outside all three blasts.
+  box('Pilot light', 'nitro', 131,-3.1,2,-3);
+  box('First lantern', 'tnt', 133.85,-3.5,fuse,-3);
+  box('Second lantern', 'tnt', 136.7,-3.1,fuse,-3);
+  box('First pendant', 'wood', 133.85,-5.6,fuse,-3);
+  box('Second pendant', 'wood', 136.7,-5.2,fuse,-3);
+  box('Light the crown', 'bang', 139.55,-2.65,crown,-3);
+  fruit(136,1.6); fruit(140,1.85); fruit(144,1.95);
 
-  // The return lift reverses the opening lesson. Staying on past the
-  // natural dismount earns the low life. The landing stays put for a retry.
-  lift('The snuffer', 48.5, 1.5, 3, -Math.PI / 2);
-  box('Upper lantern', 'wood', 48.2, 5, -1.42, descent);
-  box('Middle lantern', 'wood', 48.2, 2.55, -1.42, descent);
-  box('Ember life', 'life', 48.2, .1, -1.42, descent);
-  fruit(49.4, 4.4); fruit(49.4, 2.6); fruit(49.4, .8);
-  rock('The watch stone', 58.5, -1, 10, 5);
-  torch(55.8, -1); torch(61.3, -1, 1.1);
-  add({ t: 'phasepad', dkind: 'nightphaserock', p: [69, -1, 0], s: [5.5, 3.8, 5],
-    cycle: round, beat: 0, amp: .75, grp: 1, nm: 'Six beats alight' });
-  fruit(62.2, .4); fruit(64.7, 1.75); fruit(66.8, 1.25); fruit(70.6, .4);
-  // Finish with the same airborne spin on the way off the blinking stone.
-  box('Last coal', 'wood', 73.7, 1.35);
-  fruit(75.6, 1.6); fruit(77.6, .35);
-  rock('The last hearth', 82, -1, 16, 6);
-  torch(76.8, -1, 1.1); torch(82.7, -1);
-  add({ t: 'gate', p: [84, -1, 0], yaw: 90, grp: 1, nm: 'Return to the yard' });
+  rock('Crown approach', 146, 169);
+  torch(152,0); torch(159,0,1);
+  rail('Crown run', [[162,.85],[173,1.6],[178,1.6],[189,-.85],[201,-.85],[214,.85]],178);
+  beacon(176,.3);
+  fruit(173,2.7); fruit(176,3.25); fruit(179,4.9); fruit(182,5.35);
+  rail('Lantern crown', [[183,3.2],[192,5.55],[201,5.55],[212,2.9]]);
+  box('Crown left', 'wood', 193,5.7,crown);
+  box('Crown life', 'life', 196.5,5.7,crown);
+  box('Crown right', 'wood', 200,5.7,crown);
+  fruit(204,5.85); fruit(208,4.9); fruit(212,3.9);
 
-  for (const z of [-.83, .83]) add({ t: 'wall', p: [41, -18, z], s: [120, 48, .6], invisible: true, grp: 3, nm: 'Side-view boundary' });
-  add({ t: 'camnode', p: [-14, 0, 0], radius: 0, grp: 3 });
-  add({ t: 'camnode', p: [98, -1, 0], radius: 0, grp: 3 });
-  add({ t: 'camnode', p: [41, 6, 0], s: [120, 50, 18], cameraView: true, radius: 1, grp: 3, nm: 'Fuse Store side view',
-    cameraPosition: [2, 8.2, 22], cameraTarget: [2, 5.6, 0], cameraFollowDistance: 26, cameraFollowTargetHeight: 5.3,
-    cameraIntroDistance: 0, cameraFov: 49, cameraAspect: 1.3 });
+  // A last moving stone bar on the parent's eight-beat clock. Pop to
+  // collect the two boxes over its middle, then catch the same stone.
+  rock('West abutment', 210, 231);
+  torch(217,0); torch(226,0,1);
+  add({ t: 'rail', dkind: 'nightrockridge', nm: 'Pendulum rail', p: [243,.75,0], len: 24, yaw: 90,
+    amp: .45, axis: 'y', speed: 2*Math.PI/(8*28/60), phase: 0, wobble: .22, drive: 13, settle: 26, grp: 1 });
+  fruit(229,1.1); fruit(233,1.85); fruit(237,2.35); fruit(240,3.8);
+  box('Last sparks', 'wood', 243,4.9); box('Last sparks', 'wood', 245.25,4.9);
+  fruit(249,3.75); fruit(252,2.35);
+  rock('East abutment', 255, 282);
+  torch(259,0); torch(272,0);
+  add({ t: 'gate', p: [273,0,0], yaw: 90, grp: 1, nm: 'Return to the yard' });
 
+  for (const [x,y,w,h] of [[52,-19,39,25],[129,-22,52,30],[194,-20,38,29],[244,-17,23,21]])
+    add({ t: 'decor', dkind: 'nightdistantarch', p: [x,y,-18], s: [w,h,10], color: '#788ebb',
+      scenerySolid: false, grp: 3, nm: 'Night viaduct' });
+  add({ t: 'zone', p: [135,0,0], s: [310,1,12], dir: 'E', sideOn: true, grp: 4, nm: 'Skate east' });
+  for (const z of [-.83,.83]) add({ t: 'wall', p: [135,-35,z], s: [310,80,.6],
+    invisible: true, containment: true, grp: 4, nm: 'Play plane' });
   const data: CustomLevelData = {
-    v: 1, name, spawn: [-6, .12, 0], killY: -14, hudMode: 'bonus', sky: 'night', keepPlayFog: true,
-    gasTorches: true, ledgeAssist: .01, cameraAirLift: .85, components,
-    // Keep the Fuse Store's fill light. The hanging switch sits higher than
-    // the torches can light, silhouetted against the parent's night sky.
+    v: 1, name, spawn: [0,.12,0], alwaysSkate: true, killY: -21, hudMode: 'bonus', sky: 'night',
+    gasTorches: true, keepPlayFog: true, cameraAirLift: .75, components,
     atmosphere: {
-      ambientSky: '#92b1ec', ambientGround: '#444255', ambientIntensity: 1.4,
-      sunColor: '#b9d4ff', sunIntensity: 1.7, fillColor: '#e8b46f', fillIntensity: .6, shadowStrength: .68,
+      ambientSky: '#a6c6ff', ambientGround: '#554055', ambientIntensity: 1.6,
+      sunColor: '#cee0ff', sunIntensity: 1.8, fillColor: '#ffba74', fillIntensity: .7, shadowStrength: .68,
     },
     groups: [
-      { id: 1, nm: 'Islands and fires', editorOnly: true }, { id: 2, nm: 'Boxes and fruit', editorOnly: true },
-      { id: 3, nm: 'Camera and boundaries', editorOnly: true },
-      { id: spring, nm: 'Build the springboard' }, { id: descent, nm: 'Light the descent' },
-      { id: fuse, nm: 'Load the fuse' },
+      { id: 1, nm: 'Rock and rail', editorOnly: true }, { id: 2, nm: 'Crates and fruit', editorOnly: true },
+      { id: 3, nm: 'Torchlight and arches', editorOnly: true }, { id: 4, nm: 'Side view', editorOnly: true },
+      { id: fuse, nm: 'Fill the fuse' }, { id: crown, nm: 'Light the crown' },
     ],
   };
   return { data, rooms: [], actions: [] };

@@ -23821,6 +23821,37 @@ From MENU in Chromium at MAX (1280 × 720), the two outlines became
 wood on the turn. The runner reached the gate in 38.7 seconds with all
 20 boxes, both lives, the gem, no deaths and no console errors.
 
+## 2027-01-01 — Torchlight Trouble Bonus · The Lantern Line
+
+About **four minutes to the first playable route** from the request to
+start over on the board. [The Lantern Line](../src/levels/nightworks-bonus.ts)
+starts mounted. Eight rails cross the torchlit quarry. The brass lines
+carry the prizes. Blue lines let a missed transfer run out to the next
+stone. Level landings keep the low grinds above the crate counter.
+
+Jump at the first beacon and catch the upper rail to fill two TNT outlines.
+Ride off the next lip into the low green switch. The chain clears two
+hanging crates and fills the crown over the next gap. Jump at the second
+beacon to collect it. Ollie through the last pair and catch the moving
+stone again. It follows the parent’s eight-beat clock.
+
+The [input test](../tools/test-torchlight-bonus.mjs) earned 20/20 and
+both lives on the board at two timings. The first run spent 786 of
+1,314 frames grinding. Holding the low line gave 9/20. Jumping at
+every fork gave 10/20. Missing the first switch, the crown or the last
+ollie gave 11, 17 or 18. All five reached the exit without the gem.
+Missing a catch dropped the rider into the quarry. Retrying restored
+the switches, outlines and cargo.
+
+Ground checks followed the ridge through a full cycle. Contact tests
+covered drops, undersides, sides and two cycles riding the moving stone.
+The rendered quarry rocks matched their collision meshes. The geometry
+check found no overlapping coplanar faces on the route.
+At MAX in Chromium (1280 × 720), the skater reached the gate with
+20/20, both lives, the gem, no dismounts, no deaths and no console
+errors. Level validation, TypeScript, parent entry, payout and return
+checks passed.
+
 ## 2027-01-01 — Ripcord River (Grey Box) Bonus · Sluicekeeper’s Cache
 
 About **9 minutes from the prompt to the first playable 42-box clear**.

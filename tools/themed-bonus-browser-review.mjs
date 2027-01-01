@@ -66,8 +66,8 @@ try {
         const base = window.__game.getCurrentLevel().data.components.find(c => c.nm === 'Hoist · base');
         return { index: 0, pattern: 'hoist', a: base.p[0] - 4, floorY: base.p[1] };
       }) : course.id === 'bonus-nightworks' ? await page.evaluate(() => {
-        const match = window.__game.getCurrentLevel().data.components.find(c => c.nm === 'The match');
-        return { index: 0, pattern: 'falling switch', a: match.p[0] - 4, floorY: match.p[1] };
+        const dock = window.__game.getCurrentLevel().data.components.find(c => c.nm === 'Twin fires');
+        return { index: 0, pattern: 'rail landing', a: dock.p[0] - 9, floorY: dock.p[1] + dock.s[1] / 2 };
       }) : course.rooms[Math.floor(course.rooms.length / 2)];
       await page.evaluate(room => {
         const g = window.__game, p = g.player, l = g.getLevel();

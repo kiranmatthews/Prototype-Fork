@@ -58,7 +58,7 @@ export const THEMED_BONUS_RECIPES: readonly BonusRecipe[] = [
     patterns:['fuse','bridge'],color:'#ba976e',accent:'#7ba6b4',tex:'stone',sky:'coast'},
   {parentId:'sky',key:'sky-bridge',name:'Bonus: Cloudtop Lockers',theme:'cloud',
     patterns:[],color:'#d4dde3',accent:'#9dbace',tex:'stone',sky:'day'},
-  {parentId:'dark',key:'nightworks',name:'Bonus: Nightworks Fuse Store',theme:'nightworks',
+  {parentId:'dark',key:'nightworks',name:'Bonus: The Lantern Line',theme:'nightworks',
     patterns:[],color:'#77748a',accent:'#db963f',tex:'stone',sky:'night'},
   {parentId:'beachfront',key:'beachside-run',name:'Bonus: Lifeguard Lockup',theme:'beach',
     patterns:['bridge','upper'],color:'#d4b783',accent:'#79b6bd',tex:'plank',sky:'coast'},
