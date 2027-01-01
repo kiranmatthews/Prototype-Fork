@@ -907,6 +907,26 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
     console.log('PASS actual walking speed on sticky goo');
   } finally { trudge.dispose(); }
 
+  {
+    const floor={...place('sticky',0,-.5,4),s:[12,1,18],groundSpeedLimit:2.5};
+    const rungs={...place('ropeladder',0,4,.3),len:4};
+    const exit={...place('platform',0,3.5,-4.8),s:[6,1,9]};
+    const first=load({...base,startWarpPad:false,spawn:[0,.05,5],components:[floor,rungs,exit,{t:'gate',p:[0,4,-8]}]});
+    try {
+      player.respawn(first,true);
+      let climbing=false,sticky=false;
+      for(let i=0;i<550;i++) {
+        step(first,{moveY:1});
+        sticky ||= !!player.groundHit?.sticky;
+        climbing ||= !!player.heldLadder;
+        if (climbing && !player.heldLadder && player.grounded && player.pos.z< -1) break;
+      }
+      assert.ok(sticky && climbing && player.grounded && !player.heldLadder && player.pos.z< -1);
+      assert.ok(Math.abs(player.pos.y-4)<.05);
+      console.log('PASS sticky approach, grip a swinging ladder and walk onto its upper landing');
+    } finally {first.dispose();}
+  }
+
   const ladder = {...place('ladder',0,4,0),len:4,yaw:90};
   const course = load(fixture(ladder));
   const after = load(fixture(shifted,ladder));
@@ -1238,19 +1258,25 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
 
   for (const type of ['loop','sideLoop','wallLoop']) {
     const side = type==='sideLoop';
-    const shape = place(type,0,.02,0);
-    const extras = side ? [place('sideZone',0,0,shape.loopOffset/2)] : [];
-    const first = load(fixture(shape,...extras)), next = load(fixture(shifted,shape,...extras));
+    const wall = type==='wallLoop', shape = place(type,0,0,0);
+    const input = side ? {moveX:1} : {moveY:1};
+    // Start from rest on a real approach. The pad is proud of the
+    // entrance by 5.5 cm so contact with it wins the ground query.
+    const data = {...fixture(), startWarpPad:false, alwaysSkate:true,
+      spawn:side ? [-16,.06,0] : [0,.06,16],
+      components:[
+        {t:'platform',p:side?[-10,-.5,0]:[0,-.5,10],s:side?[20,1,6]:[6,1,20]},
+        {...place('speedpad',side?-7:0,.055,side?0:7),yaw:side?-90:0},
+        shape,
+        {t:'platform',p:side?[17,-.5,shape.loopOffset]:wall?[0,shape.loopOffset-.5,-17]:[shape.loopOffset,-.5,-17],
+          s:side?[36,1,5]:[6,1,36]},
+        ...(side?[place('sideZone',0,0,shape.loopOffset/2)]:[]),
+        {t:'gate',p:side?[30,0,shape.loopOffset]:wall?[0,shape.loopOffset,-30]:[shape.loopOffset,0,-30]}
+      ]};
+    const first=load(data),next=load({...data,components:[shifted,...data.components]});
     try {
-      first.update(0);
       player.respawn(first,true);
-      player.pos.set(0,.02,0);
-      player.axisF.set(side?1:0,0,side?0:-1);
-      player.speed=55;
-      player.state='ride';
-      player.freeSkate=player.skateOn=player.grounded=true;
-      const steer=makeInput({jumpHeld:true});
-      for (let i=0;i<5;i++) assert.ok(player.stepLoopRide(CONST.fixedStep,steer,first),type+' entry');
+      for (let i=0;i<300 && player.loopStatus.progress<.2;i++) step(first,input);
       assert.ok(player.loopRide?.mesh===first.loopMeshes[0]);
       assert.equal(!!player.loopRide.side,side);
       const angle=player.loopRide.angle;
@@ -1260,11 +1286,16 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
       assert.equal(new PlaytestTargets(next,player).here,3);
       let maxAngle=angle;
       for(let i=0;i<300 && player.loopRide;i++) {
-        player.stepLoopRide(CONST.fixedStep,steer,next);
+        step(next,input);
         maxAngle=Math.max(maxAngle,player.loopRide?.angle??0);
       }
       assert.ok(maxAngle>5.9 && !player.loopRide,type+' should finish riding the rebuilt loop');
-      console.log('PASS '+type+' board entry, live rebind and full turn');
+      for (let i=0;i<10;i++) step(next,input);
+      assert.equal(player.loopStatus.completed,1);
+      assert.ok(player.grounded && !player.isBailing,'ride onto the offset exit');
+      assert.ok((side ? player.pos.x : -player.pos.z)>3);
+      assert.ok(Math.abs(player.pos.y - (wall ? shape.loopOffset : 0))<.1);
+      console.log('PASS '+type+' speed pad approach, live rebind, full turn and landing');
     } finally { first.dispose(); next.dispose(); }
   }
   {
