@@ -34,6 +34,8 @@ export class DownhillRun implements DownhillPlace {
   /** Seconds he has stood behind the line. Below zero nobody is waiting for that. */
   stood = -1;
   private ridden = false;
+  /** Furthest uphill visited on this leg, including a rider who doubled back. */
+  private first = Infinity;
   private readonly marks = new Map<StandingBox, number>();
 
   constructor(readonly road: DownhillRoad) {}
@@ -45,13 +47,17 @@ export class DownhillRun implements DownhillPlace {
 
   reset(): void {
     this.ride.reset(); this.fall.end();
-    this.spot.s = -1; this.spot.u = 0;
+    this.spot.s = -1; this.spot.u = 0; this.first = Infinity;
     this.weight = this.speed = this.drift = this.slope = this.thrown = 0;
     this.ridden = this.onceOnRoad = this.cutting = this.over = false;
     this.heading = 1; this.stood = -1;
   }
 
-  locate(x: number, z: number, y?: number): RoadSpot { return this.road.locate(x, z, this.spot.s, this.spot, 45, y); }
+  locate(x: number, z: number, y?: number): RoadSpot {
+    this.road.locate(x, z, this.spot.s, this.spot, 45, y);
+    this.first = Math.min(this.first, this.spot.s);
+    return this.spot;
+  }
 
   /** On the asphalt or a wheel's width off it, between its two ends. */
   get onRoad(): boolean {
@@ -70,7 +76,11 @@ export class DownhillRun implements DownhillPlace {
   }
   /** He is on the road and has come by it, and it stands farther down than the `last` one he came by. */
   passed(thing: StandingBox, last: StandingBox | undefined): boolean {
-    return this.onRoad && this.spot.s > this.metre(thing) - .4 && (!last || this.metre(thing) > this.metre(last));
+    // A road can start after a climb or resume after a walking section.
+    // Its pass-by rule must never award a missed box on foot.
+    if (!this.onRoad) return false;
+    const s = this.metre(thing);
+    return s >= this.first && this.spot.s > s - .4 && (!last || s > this.metre(last));
   }
 
   /** He is over the line, on the road or on the twenty metres of ground on either side of it. */

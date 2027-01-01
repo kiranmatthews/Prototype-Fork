@@ -1,4 +1,4 @@
-// node tools/powderkeg-greybox/play.mjs [tour|boxes|bridges] [--record=path]
+// node tools/powderkeg-greybox/play.mjs [tour|boxes|bridges|restarts] [--record=path]
 // tour and boxes take the actual level from spawn to gate in one attempt.
 // Only the isolated crossing tests start a fresh player near each feature.
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { oldAdit } from './adit.mjs';
 
 const mode = process.argv[2] ?? 'tour';
 const record = process.argv.find((a) => a.startsWith('--record='))?.slice(9);
-assert(['tour', 'boxes', 'bridges'].includes(mode), 'Use tour, boxes or bridges');
+assert(['tour', 'boxes', 'bridges', 'restarts'].includes(mode), 'Use tour, boxes, bridges or restarts');
 const collect = mode === 'boxes';
 
 function source({ course }) {
@@ -21,6 +21,7 @@ function source({ course }) {
 
 await withBlockworksRuntime(
   async (r) => {
+    if (mode === 'restarts') return restarts(r);
     if (mode === 'bridges') {
       const { crossings } = await import('./bridges.mjs');
       return crossings(r);
@@ -68,3 +69,27 @@ await withBlockworksRuntime(
       (['E', 'W'].includes(l.zoneAt(p.pos.x, p.pos.z)?.dir) ? { x: 0, z: -1 } : p.camDir),
   },
 );
+
+function restarts(r) {
+  const { p, l } = r;
+  p.respawn(l, true);
+  assert(!p.downhill && !l.finishOnRoad, 'Start and finish on foot');
+  let rolling = 0;
+  for (const [i, cp] of l.checkpoints.entries()) {
+    const name = 'C' + (i + 1);
+    assert(p.warpCheckpoint(l, 1) && l.activeCheckpoint === cp, name + ' not reachable');
+    p.respawn(l, false);
+    if (!cp.boards) {
+      assert(!p.downhill && !p.freeSkate, name + ' needs a walking restart');
+      continue;
+    }
+    const run = p.downhill;
+    assert(run && p.freeSkate && p.speed > 0, name + ' needs a rolling restart');
+    const s = run.spot.s;
+    r.stepFor(45);
+    assert(p.grounded && run.spot.s > s && run.onRoad && !p.isBailing, name + ' rolls down the piste');
+    rolling++;
+  }
+  assert(rolling > 0);
+  console.log('PASS', rolling, 'rolling restarts and', l.checkpoints.length - rolling, 'on foot');
+}

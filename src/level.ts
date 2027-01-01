@@ -45,7 +45,7 @@ import { createIceMaterial } from './surfacePresentation';
 import { addMasonryLook, isMasonryTexture } from './masonryMaterial';
 import {BoulderLightning} from './boulderLightning';
 import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderChase';
-import { DownhillRoad, validDownhill, type DownhillData } from './downhill/road';
+import { DownhillRoad, downhillAt, validDownhill, type DownhillData } from './downhill/road';
 import { obstaclesOn } from './downhill/traffic';
 import { RoadTrafficView } from './downhill/trafficView';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
@@ -5160,6 +5160,8 @@ export class Level {
   readonly laneTurns: Level["zones"] = [];
   /** The side-on stretches of the level being built, known before any of its parts is. */
   private sideViewZones: { xMin: number; xMax: number; zMin: number; zMax: number }[] = [];
+  /** Only a gate on the road itself replaces the warp pad with a finish line. */
+  finishOnRoad = false;
   finishBox = new THREE.Box3();
   // The pad's plasma column. Jumping through this ends the run too — you do
   // not have to touch down on the masonry.
@@ -22628,6 +22630,7 @@ export class Level {
 
   private finishGate(deckY: number, z: number, cx = 0, yawDeg = 0): void {
     this.gateSpec = { x: cx, y: deckY, z };
+    this.finishOnRoad = downhillAt(this.builtFromData?.downhill, cx, z);
     this.gateYaw = yawDeg;
     const yawR = THREE.MathUtils.degToRad(yawDeg);
     // the trigger slab (14 across the posts, 2 through) turns with the gate;
@@ -22672,7 +22675,7 @@ export class Level {
       m.userData.vert = false; // masonry, never a transition
       m.userData.finishPad = true; // standing on THIS is what ends the run
       // (the finish of a hill road is a line across it: there is no stone under the asphalt for him to ride up onto)
-      if (!this.builtFromData?.downhill) this.groundMeshes.push(m);
+      if (!this.finishOnRoad) this.groundMeshes.push(m);
     }
     // No relic scoreboard here. The floating crystal/gem pair belonged to the
     // old checkered gate — they hung off its crossbar. The warp pad is the

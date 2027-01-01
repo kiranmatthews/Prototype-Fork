@@ -58,8 +58,13 @@ export function walker(r) {
     if (stop)
       until(
         () => !p.freeSkate && p.grounded,
-        () => ({ grabHeld: p.grounded }),
-        { label: 'Brake after grinding', maxFrames: 200 },
+        () => {
+          // Brake back towards the middle of the road before the next nitro gate.
+          const run = p.downhill;
+          const steer = run && p.grounded && p.speed > 9 ? -run.u * .6 - run.drift * .34 : 0;
+          return { grabHeld: p.grounded, moveX: Math.max(-1, Math.min(1, steer)) };
+        },
+        { label: 'Brake after grinding', maxFrames: 360 },
       );
   }
   function bounce(x, z, far, chargeFrames = 12) {

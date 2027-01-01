@@ -43,6 +43,11 @@ export function validDownhill(value: unknown): value is DownhillData {
     d.forgiving.every(finite) && d.forgiving[0] >= 0 && d.forgiving[1] > d.forgiving[0] && d.forgiving[1] <= 100000;
 }
 
+/** Also used when building the gate, before the camera lane is ready. */
+export function downhillAt(data: DownhillData | undefined, x: number, z: number): boolean {
+  return !!data && !data.freeSkate?.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+}
+
 /** Where something is on the road: metres along it, and metres to the right of its middle. */
 export interface RoadSpot { s: number; u: number; }
 
@@ -96,7 +101,7 @@ export class DownhillRoad {
 
   /** A detour or a different kind of ride can share the same ordered camera lane. */
   ridesAt(x: number, z: number): boolean {
-    return !this.data.freeSkate?.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+    return downhillAt(this.data, x, z);
   }
 
   private segment(s: number): number {

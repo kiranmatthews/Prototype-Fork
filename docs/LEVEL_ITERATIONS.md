@@ -26358,3 +26358,31 @@ the minefield fixtures and the bonus transfer test passed.
 At MAX/native (1600 × 900) Chromium listed one Nightmare Grove pair in
 MENU. The former Grey Box bonus link loaded the campaign room and the
 full ride earned the gem and 37/37 without a death, bail or console error.
+
+## 2027-01-01 — Jungle's Edge (Grey Box) · Low Road descents
+
+**Prompt to playable** took about twelve minutes to the first clean
+spawn-to-gate run and sixteen minutes to the native browser ride.
+
+Renamed the [independent Grey Box](../src/levels/powderkeg-peak-greybox.json)
+and kept its ID, summit bonus and map slot. Saved copies of the earlier
+free-board layout move to a separate level. The campaign course remains
+Powderkeg Peak.
+
+First Tracks and Powderkeg Run now use the Low Road chase camera, tuck,
+curve following, grip warning and powerslide. The camera lane samples the
+existing snow surface every six metres. The opening bends allow more grip.
+Coming back from the mill, ease off before the summit bend and slide left
+after the fast boulder for the Long Fuse grind. The tarn and works yard
+return to the regular camera. The green switch and finish pad still work
+on foot.
+
+The direct route took 176 seconds. The collection run took 258 seconds
+and earned all 208 main-course crates, the crystal and the blue gem. Both
+cleared all 12 checkpoints without a bail or death. The four on the slopes
+restarted rolling and the other eight on foot. Joining
+a descent no longer banks earlier checkpoints. Both grind edges, short and
+long approaches, four off-centre stomps per crossing and the two bridge
+restoration tests passed. At MAX (1280 × 720), Chromium showed both new
+menu labels and both downhill camera transitions. The summit ride reached
+the pad without a death. No console errors or failed assets appeared.

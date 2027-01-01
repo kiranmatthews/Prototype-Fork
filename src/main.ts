@@ -2934,11 +2934,11 @@ function startBonusDeparture(kind:'enter'|'exit'|'level-exit',receipt?:BonusRece
   return new Promise(finish=>{
     player.collapseRenderInterpolation();
     // (behind the line of a hill road the shot has come to rest on him already)
-    if(kind==='level-exit'&&!level.downhillRoad)updateCamera(1);
+    if(kind==='level-exit'&&!level.finishOnRoad)updateCamera(1);
     document.body.classList.add('bonus-travel-active');
     const pad=level.bonusPlatformDiagnostics;
     // (behind the line of a hill road he is taken from where he came to a stand)
-    const origin=kind==='enter'&&player.kiteBonusDocked||kind==='level-exit'&&level.downhillRoad?player.pos.clone():kind==='enter'&&pad?new THREE.Vector3(pad.x,pad.topY,pad.z)
+    const origin=kind==='enter'&&player.kiteBonusDocked||kind==='level-exit'&&level.finishOnRoad?player.pos.clone():kind==='enter'&&pad?new THREE.Vector3(pad.x,pad.topY,pad.z)
       :new THREE.Vector3((level.finishBox.min.x+level.finishBox.max.x)/2,level.finishBox.min.y+WARP_PAD_TOP,(level.finishBox.min.z+level.finishBox.max.z)/2);
     const eye=camera.position.clone(),direction=camera.getWorldDirection(new THREE.Vector3()).negate();
     const focus=origin.clone().add(new THREE.Vector3(0,1.6,0));

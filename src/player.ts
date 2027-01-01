@@ -23645,7 +23645,8 @@ export class Player {
     const finishReady = !level.kiteTow || this.kiteAway || this.kiteReleased && (!!level.kiteRoute || this.kiteFinishJump);
     // (down a hill road it is a line, and it runs on over the ground on both sides: the clock stops as he crosses it, and
     // he finishes whatever he is in the middle of)
-    const hill = level.downhillRoad, run = hill && this.downhill?.road === hill ? this.downhill : null;
+    const hill = level.finishOnRoad ? level.downhillRoad : null;
+    const run = hill && this.downhill?.road === hill ? this.downhill : null;
     if (run && !run.over) run.over = run.finished(this.pos.x, this.pos.z);
     if (run?.over && this.state === 'grind') this.exitGrind(2.5, level); // (the edge he is on goes on behind it, his run does not)
     const touchingFinish = finishReady && (hill ? !!run?.over && this.grounded && !this.isBailing && !run.fall.active

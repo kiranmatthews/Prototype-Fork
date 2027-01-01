@@ -122,7 +122,7 @@ to separate rooms.
 | [Carlisle Coast](../src/levels/carlisle-coast-greybox-bonus.json) | `7f1f42d2d` | 21 | Board | Stay on until the explosion clears the cable. The two nets demand opposite Jump inputs. |
 | [Hogsworth Harbour](../src/levels/hogsworth-harbour-greybox-bonus.json) | `42d82b30e` | 40 | Mixed | Time two launches from circulating springs. The first hits the stationary fuse and the second lands on its payoff. |
 | [Cinder Sanctum](../src/levels/cinder-sanctum-greybox-bonus.json) | `e34c3caff` | 27 | Board | A grind consumes one row while building the next. The last switch sends the prize down instead of up. |
-| [Powderkeg Peak](../src/levels/powderkeg-peak-greybox-bonus.json) | `bf5a35ca1` | 31 | Foot | The harmless first cut teaches the live cut. The magazine is complete, but its charge must drop exactly one crate to fire it. |
+| [Jungle's Edge](../src/levels/powderkeg-peak-greybox-bonus.json) | `bf5a35ca1` | 31 | Foot | The harmless first cut teaches the live cut. The magazine is complete, but its charge must drop exactly one crate to fire it. |
 | [Dusty Road](../src/levels/dusty-road-bonus.ts) | `c35419523` | 18 | Mixed | The breakable stair has a durable second solution before a downhill rail delivery. |
 | [Nightmare Grove](../src/levels/nightmare-grove/tripwire.json) | `6d822fe9f` | 37 | Board | Read the departure and land on a switch. The green detonator comes after the new row and cannot create it. |
 | [Guptus Eruptus](../src/levels/guptus-eruptus-greybox-bonus.json) | `4ea71c81b` | 25 | Mixed | Clear above one arrow and preserve below the other. Only the high move arms the charge behind you. |

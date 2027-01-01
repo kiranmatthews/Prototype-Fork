@@ -175,9 +175,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     load: () => import('./levels/cinder-sanctum-greybox').then(module => (
       { level: module.CINDER_SANCTUM_GREYBOX_LEVEL, bonus: module.CINDER_SANCTUM_GREYBOX_BONUS })) },
   // Powderkeg Peak's campaign entry has the progress key of its Maynard Quay slot, 'maynard-boss'.
-  { id: 'powderkeg-peak-greybox', name: 'Powderkeg Peak (Grey Box)', parentKey: 'maynard-boss',
+  { id: 'powderkeg-peak-greybox', name: "Jungle's Edge (Grey Box)", parentKey: 'maynard-boss',
     bonusName: 'Bonus: Cold Storage (Grey Box)',
-    outdated: edit => !edit.greyboxColours,
+    // Keep edits of the former free-board layout as separate levels.
+    outdated: edit => !edit.greyboxColours || !edit.downhill,
     load: () => import('./levels/powderkeg-peak-greybox').then(module => (
       { level: module.POWDERKEG_PEAK_GREYBOX_LEVEL, bonus: module.POWDERKEG_PEAK_GREYBOX_BONUS })) },
   // Guptus Eruptus's campaign entry keeps the progress key of its data name, Nightworks After Hours.

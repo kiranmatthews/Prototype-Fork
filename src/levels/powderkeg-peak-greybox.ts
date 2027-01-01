@@ -1,3 +1,4 @@
+// Jungle's Edge (Grey Box) keeps its original ID for links and saved edits.
 // Independent, editable port reference. Keep the two JSON files separate
 // from the campaign and from one another. Neither is regenerated from a
 // campaign source. The loader in greyboxLevels.ts links the summit bonus pad
@@ -9,6 +10,11 @@
 // The Old Adit is a separate gallery at x=500. The upper ledges return
 // west into the screen, then Powderkeg Run turns south to the gate.
 // Cold Storage runs along X at z=0.
+//
+// Group 9 follows both piste centres at roughly six-metre intervals.
+// Downhill steering and the chase camera read the same bends. Keep
+// the freeSkate rectangles over the gully, tarn, mill and works yard
+// when moving a run. The gate belongs inside the last rectangle.
 //
 // Keep the banks and marker poles lined up with the invisible piste
 // fences. Group 3 draws the slopes and group 5 holds the colliders.

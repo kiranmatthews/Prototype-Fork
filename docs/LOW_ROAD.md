@@ -65,6 +65,25 @@ the full descent and the shoulder falls. For the cloud road, run
 for deaths and restarts, and `node tools/test-skystream-shortcuts.mjs` and
 `node tools/test-skystream-drop-camera.mjs` for the optional landings.
 
+## Jungle's Edge (Grey Box)
+
+[The Grey Box](../src/levels/powderkeg-peak-greybox.json) keeps its original
+`?playtest&level=powderkeg-peak-greybox` link. First Tracks and Powderkeg Run
+have their own downhill stretches on one camera lane. Follow the red flags.
+Tuck on the straights, come up before a bend and tap the brake while steering
+to tighten the turn. The first bends give the rider more grip. On the summit
+run, start the slide early and let the fast boulder pass before lining up
+with the left-hand crate bridge.
+
+The gully, tarn, mill, summit bonus and works yard use the walking and
+free-board controls. The four checkpoints on the slopes put the rider back
+on the board. The other eight restart on foot. The gate in the yard is a warp
+pad, so the rider can stop for the green switch before finishing.
+
+Run `node tools/powderkeg-greybox/play.mjs tour` for the direct route. Use
+`boxes` for all the main-course crates, `bridges` for both edges of each
+crossing and `restarts` for the checkpoint returns.
+
 ## Riding it
 
 Every control keeps the meaning it has in the rest of the game. Only what it does at speed is new.
@@ -105,7 +124,7 @@ ride without starting or extending a combo. Pickups, checkpoints, the clock and 
 Score challenges and competitions keep their usual displays.
 
 On ordinary terrain the [free board can tuck and powerslide at speed](SKATE_PARK_TUNING.md#tucks-and-powerslides-at-speed).
-That includes both descents at Powderkeg Peak. The rules for the road itself only apply on a dedicated descent.
+That includes both descents in the separate campaign course, Powderkeg Peak.
 
 **The others.** Golf carts come up the road and potter down it. A close pass has a rush of air. A spin can bat a cart
 off the road. Neither pays a bonus. Hitting a cart throws the rider and carries him with it. Behind a slower one he

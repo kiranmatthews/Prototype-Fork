@@ -33,6 +33,10 @@ try {
     check(outdated(await kept(entry, plain)), `${entry.name}: an edit of the layout before it moves aside`);
     check(!outdated(await kept(entry, data)) && !outdated(await kept(entry, half)), `${entry.name}: an edit of the present layout stays, even with half of it deleted`);
   }
+  const edge = await loadGreyboxLevel('powderkeg-peak-greybox');
+  const former = { ...edge.entry.data };
+  delete former.downhill;
+  check(edge.outdated(await kept(edge.entry, former)), 'Jungle’s Edge keeps edits of the earlier free-board slopes separately');
   const harbour = await loadGreyboxLevel('hogsworth-harbour-greybox');
   const regatta = nm => kept(harbour.entry, { ...plain, greyboxColours: true, groups: [{ id: 302, nm, editorOnly: true }] });
   check(harbour.outdated(await regatta('03 · Regatta Row · Follow the roof around the hook')), 'Hogsworth Harbour keeps the first coloured skyline as a separate level');

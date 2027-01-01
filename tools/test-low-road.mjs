@@ -44,7 +44,7 @@ console.log(`Low Road, ${part}: ok (${took()})`);
 
 async function rules() {
   const entry = `export * from './src/downhill/course'; export * from './src/downhill/road'; export * from './src/downhill/ride';
-    export * from './src/downhill/fall'; export * from './src/downhill/traffic';`;
+    export * from './src/downhill/fall'; export * from './src/downhill/run'; export * from './src/downhill/traffic';`;
   const { outputFiles } = await build({ stdin: { contents: entry, resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'ts' }, bundle: true, format: 'esm', write: false });
   const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
 
@@ -70,6 +70,21 @@ async function rules() {
     !m.validDownhill({ halfWidth: 4, forgiving: [9, 2] }) && !m.validDownhill({ halfWidth: 4, traffic: [{ kind: 'cart', at: 5, way: 'over', speed: 9 }] }), 'only a road is taken for a road');
   assert.ok(m.validDownhill({ halfWidth: 4, earth: '#b4603a' }) && !m.validDownhill({ halfWidth: 4, earth: 'red' }) && !m.validDownhill({ halfWidth: 4, earth: 7 }), 'its earth has a colour');
   assert.ok(new m.DownhillRoad(nodes, { halfWidth: 4, earth: '#b4603a' }).earth === '#b4603a' && /^#[0-9a-f]{6}$/.test(road.earth), 'or the usual one');
+
+  // On a mixed course the next downhill leg starts partway along the camera lane.
+  const marker = s => {
+    const at = road.place(s, 0, {});
+    return { box: { min: at, max: at } };
+  };
+  const leg = new m.DownhillRun(road), early = marker(20), later = marker(80);
+  const visit = s => { const { x, y, z } = road.place(s, 1, {}); leg.locate(x, z, y); };
+  visit(10);
+  leg.reset();
+  visit(60);
+  assert.ok(!leg.passed(early) && !leg.passed(later), 'joining a descent skips no boxes on foot');
+  visit(82);
+  assert.ok(leg.passed(later) && !leg.passed(early), 'passing a checkpoint banks just this leg');
+  assert.ok(!leg.passed(later, later), 'the same checkpoint only counts once');
 
   // ---- the ride: a point on wheels down a road of one bend and one slope ------
   const roll = ({ v, bend = 0, slope = .16, tuck = 0, brake = 0, steer = 0, seconds, forgiven = 0 }) => {
