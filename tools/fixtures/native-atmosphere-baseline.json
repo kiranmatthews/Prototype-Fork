@@ -783,6 +783,104 @@
       }
     }
   },
+  "gouraud-vortex": {
+    "painted": {
+      "fog": {
+        "near": 24,
+        "far": 150,
+        "color": [
+          0.0006070539670588235,
+          0.0009105809505882353,
+          0.0030352698352941175
+        ]
+      },
+      "background": [
+        0.0006070539670588235,
+        0.0009105809505882353,
+        0.0030352698352941175
+      ],
+      "drawDistance": 400,
+      "ambientSky": [
+        0.8,
+        0.8,
+        1
+      ],
+      "ambientGround": [
+        0.55,
+        0.14,
+        0.65
+      ],
+      "ambientIntensity": 1.45,
+      "sunColor": [
+        1,
+        0.85,
+        0.94
+      ],
+      "sunIntensity": 1.595,
+      "shadowStrength": 1,
+      "fillColor": [
+        0.32,
+        0.7,
+        1
+      ],
+      "fillIntensity": 0.24200000000000002,
+      "skyVisible": false,
+      "mistVisible": false,
+      "fallback": null
+    },
+    "fallback": {
+      "fog": {
+        "near": 24,
+        "far": 150,
+        "color": [
+          0.0006070539670588235,
+          0.0009105809505882353,
+          0.0030352698352941175
+        ]
+      },
+      "background": [
+        0.0006070539670588235,
+        0.0009105809505882353,
+        0.0030352698352941175
+      ],
+      "drawDistance": 400,
+      "ambientSky": [
+        0.8,
+        0.8,
+        1
+      ],
+      "ambientGround": [
+        0.55,
+        0.14,
+        0.65
+      ],
+      "ambientIntensity": 1.45,
+      "sunColor": [
+        1,
+        0.85,
+        0.94
+      ],
+      "sunIntensity": 1.595,
+      "shadowStrength": 1,
+      "fillColor": [
+        0.32,
+        0.7,
+        1
+      ],
+      "fillIntensity": 0.24200000000000002,
+      "skyVisible": false,
+      "mistVisible": false,
+      "fallback": {
+        "skyTop": "#0fa3c2",
+        "skyBottom": "#ffe6ae",
+        "fog": 13666942,
+        "stars": false,
+        "sunColorHex": "#fff0b8",
+        "sunU": 0.3,
+        "sunV": 0.4
+      }
+    }
+  },
   "default:ordinary:day": {
     "painted": {
       "fog": {
