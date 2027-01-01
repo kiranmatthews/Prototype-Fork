@@ -35,7 +35,7 @@ function section(d: number, out = 0): [number, number] {
 }
 
 /** The wall with the hole in it, the arch, what holds the rock back on either hand, and the lining of the first metres. */
-function portal(parts: THREE.BufferGeometry[], dice: Dice): void {
+function portal(parts: THREE.BufferGeometry[], dice: Dice, inset: boolean): void {
   const wet = damp(31, { moss: .55, reach: 1.9 }), old: typeof wet = (p, n, c) => { damp(24, { moss: .75, reach: 3.4 })(p, n, c); c.multiplyScalar(.95 + .35 * noise3(p.x * .8, p.y * .7, p.z * .8)); }, inside: typeof wet = (p, n, c) => { damp(47, { moss: .3, reach: 1 })(p, n, c); c.lerp(_c.set('#4a3b2e'), .3); };
   const R = HALF + .5, gap = (y: number): number => y <= SPRING ? R : y >= SPRING + R ? .02 : Math.sqrt(R * R - (y - SPRING) ** 2);
   parts.push(masonry({ heights: coursing(-.3, HIGH, .63, 4), long: 1.2, seed: 21, gone: .035, rough: .09, shade: wet, to: (u, w, out) => v(u, w, out), course: (a, b): Course[] => gap(a) < .1 ? [{ low: [-WIDE, WIDE], high: [-WIDE, WIDE] }] : [{ low: [-WIDE, -gap(a)], high: [-WIDE, -gap(b)] }, { low: [gap(a), WIDE], high: [gap(b), WIDE] }] }));
@@ -53,13 +53,15 @@ function portal(parts: THREE.BufferGeometry[], dice: Dice): void {
   arch.face([v(-.3, SPRING + HALF + .55, .6), v(.3, SPRING + HALF + .55, .6), v(.34, SPRING + HALF + 1.12, .6), v(-.34, SPRING + HALF + 1.12, .6)], '#57544c', .8, v(0, 0, 1)); parts.push(arch.build());
   // A ledge over it, and what is left of the parapet on that. One stone of it lies on the ground.
   for (let i = 0; i < 8; i++) { const x = -7.1 + i * 2.03, y = HIGH + .13 + .03 * dice.range(-1, 1); parts.push(tint(beam(v(x - 1, y, .1), v(x + 1, y + dice.range(-.03, .03), .1), '#7d796f', { wide: 1, deep: .34, cut: .07, steps: 2, seed: i + 3 }), wet)); if (![2, 3, 6].includes(i)) { const h = dice.range(.55, .95); parts.push(tint(beam(v(x - .92, y + .15 + h / 2, 0), v(x + .9, y + .15 + h / 2, .03), '#6e6a62', { wide: .55, deep: h, cut: .07, steps: 1, seed: i + 9 }), wet)); } }
-  parts.push(put(tint(beam(v(-.8, .3), v(.8, .34), '#6e6a62', { wide: .55, deep: .7, cut: .07, steps: 1, seed: 77 }), wet), -5.8, -.02, 2.8, .7, 1, .1, .16));
-  // The walls on either hand come out toward him and go down in steps, each with a slab on it; at their end stands a post of stone.
-  for (const s of [-1, 1]) {
-    const c = Math.cos(WING.turn), q = Math.sin(WING.turn), to = (u: number, w: number, out: number): V => v(s * (WIDE - .15 + c * u - q * out), w, -.05 + q * u + c * out), high = (u: number): number => lerp(HIGH - 1.1, WING.end, smooth(u / WING.long)), far = (y: number): number => { let u = WING.long; while (u > .4 && high(u) + .5 * noise3(y * 2.3, s * 5) < y) u -= .1; return Math.max(0, u - .35 * Math.max(0, noise3(y * 5.1, 4, s))); };
-    const heights = coursing(-.3, HIGH - 1.1, .66, 8 + s); parts.push(masonry({ heights, long: 1.3, seed: 60 + s, gone: .05, rough: .13, ink: '#5e5c56', shade: old, to, course: (_a, b): Course[] => { const e = far(b - .02); return e < .5 ? [] : [{ low: [0, e], high: [0, e] }]; } }));
-    for (let i = 1; i < heights.length; i++) { const e = far(heights[i] - .02), next = i < heights.length - 1 ? far(heights[i + 1] - .02) : 0; if (e < .5 || e - next < .1) continue; const y = heights[i] + .06; parts.push(tint(beam(to(Math.max(0, next - .1), y, -.3), to(e + .08, y, -.3), '#7f7b71', { wide: .86, deep: .16, cut: .04, steps: 1, seed: i }), wet)); }
-    const post = to(WING.long + .35, 0, -.25); parts.push(tint(beam(post.clone().setY(-.4), post.clone().setY(2.15), '#716d64', { wide: 1, cut: .09, steps: 3, seed: 5 + s, roll: s * .6 }), wet), tint(beam(post.clone().setY(2.15), post.clone().setY(2.42), '#87837a', { wide: 1.24, cut: .1, steps: 1, seed: 7 + s, roll: s * .6 }), wet));
+  if (!inset) {
+    parts.push(put(tint(beam(v(-.8, .3), v(.8, .34), '#6e6a62', { wide: .55, deep: .7, cut: .07, steps: 1, seed: 77 }), wet), -5.8, -.02, 2.8, .7, 1, .1, .16));
+    // The walls on either hand come out toward him and go down in steps, each with a slab on it; at their end stands a post of stone.
+    for (const s of [-1, 1]) {
+      const c = Math.cos(WING.turn), q = Math.sin(WING.turn), to = (u: number, w: number, out: number): V => v(s * (WIDE - .15 + c * u - q * out), w, -.05 + q * u + c * out), high = (u: number): number => lerp(HIGH - 1.1, WING.end, smooth(u / WING.long)), far = (y: number): number => { let u = WING.long; while (u > .4 && high(u) + .5 * noise3(y * 2.3, s * 5) < y) u -= .1; return Math.max(0, u - .35 * Math.max(0, noise3(y * 5.1, 4, s))); };
+      const heights = coursing(-.3, HIGH - 1.1, .66, 8 + s); parts.push(masonry({ heights, long: 1.3, seed: 60 + s, gone: .05, rough: .13, ink: '#5e5c56', shade: old, to, course: (_a, b): Course[] => { const e = far(b - .02); return e < .5 ? [] : [{ low: [0, e], high: [0, e] }]; } }));
+      for (let i = 1; i < heights.length; i++) { const e = far(heights[i] - .02), next = i < heights.length - 1 ? far(heights[i + 1] - .02) : 0; if (e < .5 || e - next < .1) continue; const y = heights[i] + .06; parts.push(tint(beam(to(Math.max(0, next - .1), y, -.3), to(e + .08, y, -.3), '#7f7b71', { wide: .86, deep: .16, cut: .04, steps: 1, seed: i }), wet)); }
+      const post = to(WING.long + .35, 0, -.25); parts.push(tint(beam(post.clone().setY(-.4), post.clone().setY(2.15), '#716d64', { wide: 1, cut: .09, steps: 3, seed: 5 + s, roll: s * .6 }), wet), tint(beam(post.clone().setY(2.15), post.clone().setY(2.42), '#87837a', { wide: 1.24, cut: .1, steps: 1, seed: 7 + s, roll: s * .6 }), wet));
+    }
   }
   // The lining: it is laid in rings, and at its far end some of them have come down.
   parts.push(masonry({ heights: coursing(0, AROUND, .78, 6), long: 1.3, seed: 33, gone: .06, rough: .05, ink: '#6b6459', shade: inside, to: (u, w, out) => { const [x, y] = section(w, -out); return v(x, y - (w < .01 || w > AROUND - .01 ? .3 : 0), -.35 - u); }, course: (a): Course[] => { const e = LINED - .35 + .55 * noise3(a * 2.7, 3); return [{ low: [0, e], high: [0, e] }]; } }));
@@ -95,14 +97,19 @@ function roots(parts: THREE.BufferGeometry[]): void {
   grip([[-6.6, 10.2, -.8], [-6.5, 9.7, .4], [-6.4, 9.0, .74], [-6.9, 7.2, .2], [-6.3, 5.2, .18], [-6.8, 3.1, .22], [-6.5, 1.3, .25], [-7.0, -.2, .7]], .17, 31); grip([[-6.6, 6.2, .16], [-5.9, 5.0, .18], [-6.0, 3.4, .2], [-5.6, 2.0, .3]], .08, 37);
 }
 
-function tunnel(): GroveModel {
+// In a crosscut the surrounding rock belongs to the gallery. Reuse the same
+// stone ring, lining, timber frames and lamps without the mountain or side wings.
+function tunnel(variant: number): GroveModel {
+  const inset = variant === 1;
   const dice = new Dice(5150), kit = new Kit(dice), parts: THREE.BufferGeometry[] = [], thin = new Thin(), glow = new Kit(new Dice(3)), frames = [-5.6, -8.7, -11.9, -15.1, -18.4, -23, -28];
-  portal(parts, dice); bore(parts, frames); mountain(parts); roots(parts);
-  parts.push(...rubble(dice, [[-5.4, 1.6, .5, .9], [-6.6, 3.9, .62, 1.1], [-7.9, 3.2, .4, .7], [6.1, 2.2, .46, .8], [7.6, 4.4, .6, 1], [5.2, 1.3, .24, .4], [8.6, 5.8, .36, .6], [-9.2, 5.6, .5, .8]]).map(g => weathered(g, 8)));
-  // ---- It was boarded up, and has been broken open: what is left of the boards on either side, and some on the ground.
-  const plank = (a: V, b: V, seed: number, ragged: readonly [number, number]): void => { parts.push(beam(a, b, '#6d5a45', { wide: .27, deep: .055, steps: 2, seed, ragged, roll: Math.abs(a.y - b.y) < .6 && a.y > .2 ? Math.PI / 2 : 0, paint: rotten(seed, .25) })); };
-  for (const s of [-1, 1]) { parts.push(beam(v(s * 3.95, -.2, .5), v(s * 3.98, 4.55, .5), '#5a4a3a', { wide: .22, cut: .03, seed: s + 4, paint: rotten(s + 9, .4) })); for (let i = 0; i < 7; i++) { const long = s > 0 ? [1.3, .8, 1.05, 0, .7, 1.25, .9][i] : [.9, 1.2, .7, 1.1, .8, 0, 1.3][i]; if (!long) continue; const y = .45 + i * .62, tip = s * (4.05 - long), drop = i === 4 ? .5 : .12 * noise3(i * 3, s); plank(v(s * 4.12, y, .64), v(tip, y - drop, .66 + .1 * noise3(i, s)), i * 3 + s + 20, [.02, .26]); } }
-  plank(v(-3.9, .05, 2.3), v(-2.0, .06, 3.6), 61, [.1, .2]); plank(v(3.0, .05, 1.5), v(4.2, .07, 3.0), 62, [.2, .1]); plank(v(4.1, .1, 2.0), v(2.7, .12, 2.5), 63, [.15, .1]);
+  portal(parts, dice, inset); bore(parts, frames); if (!inset) mountain(parts); roots(parts);
+  if (!inset) parts.push(...rubble(dice, [[-5.4, 1.6, .5, .9], [-6.6, 3.9, .62, 1.1], [-7.9, 3.2, .4, .7], [6.1, 2.2, .46, .8], [7.6, 4.4, .6, 1], [5.2, 1.3, .24, .4], [8.6, 5.8, .36, .6], [-9.2, 5.6, .5, .8]]).map(g => weathered(g, 8)));
+  if (!inset) {
+    // ---- It was boarded up, and has been broken open: what is left of the boards on either side, and some on the ground.
+    const plank = (a: V, b: V, seed: number, ragged: readonly [number, number]): void => { parts.push(beam(a, b, '#6d5a45', { wide: .27, deep: .055, steps: 2, seed, ragged, roll: Math.abs(a.y - b.y) < .6 && a.y > .2 ? Math.PI / 2 : 0, paint: rotten(seed, .25) })); };
+    for (const s of [-1, 1]) { parts.push(beam(v(s * 3.95, -.2, .5), v(s * 3.98, 4.55, .5), '#5a4a3a', { wide: .22, cut: .03, seed: s + 4, paint: rotten(s + 9, .4) })); for (let i = 0; i < 7; i++) { const long = s > 0 ? [1.3, .8, 1.05, 0, .7, 1.25, .9][i] : [.9, 1.2, .7, 1.1, .8, 0, 1.3][i]; if (!long) continue; const y = .45 + i * .62, tip = s * (4.05 - long), drop = i === 4 ? .5 : .12 * noise3(i * 3, s); plank(v(s * 4.12, y, .64), v(tip, y - drop, .66 + .1 * noise3(i, s)), i * 3 + s + 20, [.02, .26]); } }
+    plank(v(-3.9, .05, 2.3), v(-2.0, .06, 3.6), 61, [.1, .2]); plank(v(3.0, .05, 1.5), v(4.2, .07, 3.0), 62, [.2, .1]); plank(v(4.1, .1, 2.0), v(2.7, .12, 2.5), 63, [.15, .1]);
+  }
   // ---- The lamps: bulbs in cages under the caps of the frames, on one cable. The first is dead.
   const hang = (z: number, y: number, lit: boolean): V => { const at = v(.25, y, z); parts.push(rod([v(.22, 4.5, z), v(.27, (4.5 + y) / 2 + .1, z), v(.25, y + .16, z)], .016, '#17171a', 3)); kit.tube(.05, .3, .2, 9, '#434a46', { x: at.x, y: at.y + .16, z: at.z }, .1, true); for (let k = 0; k < 4; k++) kit.box(.012, .26, .012, '#5a605d', { x: at.x + Math.cos(k * 1.571) * .11, y: at.y - .05, z: at.z + Math.sin(k * 1.571) * .11 }); if (lit) glow.ball(.1, INK.bulb, { x: at.x, y: at.y - .02, z: at.z }, [8, 6]); else kit.ball(.09, INK.glass, { x: at.x, y: at.y - .02, z: at.z }, [7, 5]); return at; };
   hang(frames[0], 3.95, false); const lamp = hang(frames[1], 3.9, true), next = hang(frames[3], 3.9, true), last = hang(frames[6], 3.9, true);
@@ -110,7 +117,7 @@ function tunnel(): GroveModel {
   // ---- What hangs down over the arch: creepers, and they stir; ferns in the joints, grass on the ledges.
   for (let i = 0; i < 26; i++) { const x = dice.range(-7, 7), over = Math.abs(x) < HALF ? SPRING + Math.sqrt(HALF * HALF - x * x) : 2.4, from = HIGH + .35, long = Math.max(.8, Math.min(from - .9, (from - over) * dice.range(.5, 1) + dice.range(0, .9))), n = Math.max(5, Math.round(long / .42)); thin.vine(dice, Array.from({ length: n + 1 }, (_, k) => v(x + .28 * noise3(i * 3.1, k * .45), from - long * k / n, .66 - .14 * smooth(k / 3) + .12 * noise3(k * .7, i))), 1.05, 1.15, .12); }
   for (let i = 0; i < 12; i++) { const x = dice.range(-7.4, 7.4); if (i % 2) thin.fern(dice, v(x, HIGH + .3, .2), 6, .9); else thin.tuft(dice, v(x, HIGH + .3, .3), 8, .7); }
-  for (const [x, y, z] of [[-6.2, 0, 1.4], [6.8, 0, 1.6], [-8.2, 0, 2.6], [8.8, 0, 3.4], [-4.9, 0, .8], [10.4, 0, 5], [-10.2, 0, 4.9]] as const) thin.fern(dice, v(x, y, z), 7, dice.range(.7, 1.05));
+  if (!inset) for (const [x, y, z] of [[-6.2, 0, 1.4], [6.8, 0, 1.6], [-8.2, 0, 2.6], [8.8, 0, 3.4], [-4.9, 0, .8], [10.4, 0, 5], [-10.2, 0, 4.9]] as const) thin.fern(dice, v(x, y, z), 7, dice.range(.7, 1.05));
   // Three of its lamps are seen from far off. What of their light falls out on to the road is given by two more that nobody sees.
   return { geometry: join([...parts, kit.build()]), leaf: thin.build(), glow: glow.build(), lamps: [
     { at: [lamp.x, lamp.y - .1, lamp.z], colour: '#ffb866', power: 12, reach: 17 }, { at: [next.x, next.y - .1, next.z], colour: '#ffb866', power: 12, reach: 17 }, { at: [last.x, last.y - .1, last.z], colour: '#ffb866', power: 18, reach: 19 },
@@ -118,5 +125,5 @@ function tunnel(): GroveModel {
 }
 
 export const GROVE_RUINS: Record<string, GroveModelSpec> = {
-  grovetunnel: { label: 'The way out: mouth of a tunnel', variants: 1, size: [64, 25, 46], build: tunnel },
+  grovetunnel: { label: 'The way out: mouth of a tunnel', variants: 2, size: [64, 25, 46], build: tunnel },
 };

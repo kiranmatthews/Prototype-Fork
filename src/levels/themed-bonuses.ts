@@ -29,6 +29,7 @@ import { SKYSTREAM_BONUS_LEVEL } from './skystream-bonus';
 import { CARLISLE_HARBOUR_BONUS } from './carlisle-harbour-bonus';
 import { DUSTY_ROAD_BONUS_COURSE } from './dusty-road-bonus';
 import { CINDER_VAULT_BONUS_LEVEL } from './cinder-vault-bonus';
+import { TRIPWIRE_CROSSING } from './nightmare-grove/tripwire';
 import { POWDERKEG_BONUS_LEVEL } from './powderkeg-bonus';
 
 interface BonusRecipe {
@@ -134,6 +135,8 @@ BONUS_LEVEL_ENTRIES.push({id:'bonus-rolling-bones',name:ROLLING_BONES_BONUS_LEVE
 // Cinder Sanctum authors its own five-room exam of the course's vocabulary.
 BONUS_BY_PARENT_ID.set('cinder-sanctum',CINDER_VAULT_BONUS_LEVEL);
 BONUS_LEVEL_ENTRIES.push({id:'bonus-cinder-sanctum',name:CINDER_VAULT_BONUS_LEVEL.name,data:CINDER_VAULT_BONUS_LEVEL});
+BONUS_BY_PARENT_ID.set('jungle-minefield',TRIPWIRE_CROSSING);
+BONUS_LEVEL_ENTRIES.push({id:'bonus-jungle-minefield',name:TRIPWIRE_CROSSING.name,data:TRIPWIRE_CROSSING});
 BONUS_BY_PARENT_ID.set('powderkeg-peak',POWDERKEG_BONUS_LEVEL);
 BONUS_LEVEL_ENTRIES.push({id:'bonus-powderkeg-peak',name:POWDERKEG_BONUS_LEVEL.name,data:POWDERKEG_BONUS_LEVEL});
 

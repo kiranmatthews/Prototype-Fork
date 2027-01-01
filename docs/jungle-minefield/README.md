@@ -50,7 +50,7 @@ The board is available from the first step to the gate, including the camps, the
 | 486 | 3. Light it and run. A belt of Nitro too deep to jump; one red box clears it. | An old plantation. |
 | 549 | **Plantation steps.** Climb to the right, cross back above the hole and jump through a second flight past two guards. | Among rows of rubber trees. |
 | 708 | 4. The right cover. A key: the tray, wherever it lies. | The plantation. |
-| 751 | Rest, and the bonus round. Nothing here is mined. | An old hall, its door open. |
+| 751 | Rest, and the entrance to Tripwire Crossing. Nothing here is mined. | Two torches at the mouth of a side tunnel opposite the old hall. |
 | 795 | 5. Trust the map. Five by eighteen slabs, all alike, and four things standing on them. | The yard of a villa. |
 | 874 | **Floodgates.** Three jumps to a spiker. Two curved poles cross the spikes beyond it. The outside line carries more fruit. | The flooded fields. |
 | 1028 | 6. The rafts. A dry way over mined water, and the easy one: a hop that falls short is forgiven. | Flooded land. |
@@ -83,13 +83,21 @@ The board is available from the first step to the gate, including the camps, the
 
 Break the checkpoint box before a crossing to retry from solid ground. Land on the planks or grind the bamboo. The posts underneath give no foothold and the cuts reach both banks. A lantern catches the light at the corner of the highest steps. The fruit over a long gap marks the second jump. The new bamboo has no wires. At a fork either pole is safe.
 
-The shorter camp challenges remain. Jump the sandbags, bounce off a turtle to reach the fruit, or take the two steps by the water and the three above the quarry pipes. There is room beside them to collect boxes. The bonus hall, the lost load and the burning page have the road to themselves.
+The shorter camp challenges remain. Jump the sandbags, bounce off a turtle to reach the fruit, or take the two steps by the water and the three above the quarry pipes. There is room beside them to collect boxes. The tunnel entrance opposite the hall, the lost load and the burning page have the road to themselves.
 
 The right rail can be crossed on foot. Follow the same arrows, but jump earlier than on the board. A double jump buys enough distance to get to the next pipe before he loses his balance. Jump off the last one to the bank.
 
 A clean route over the decks and bamboo takes about 7 minutes and 5 seconds, including the patrols. The medal targets are 7:20 for gold, 9:00 for silver and 11:30 for bronze.
 
 Keep TNT and Nitro inside the playable road. Even a bundle laid out as scenery beyond the bank looks like a box he should be able to reach.
+
+### Tripwire Crossing
+
+At the camp after field 4, jump onto the question stone in the torchlit arch on the right. [Tripwire Crossing](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=bonus-jungle-minefield) runs east under the hill. Read the four sheets in the light of the railway lamps. Here each patch of pressure plates goes up as a whole.
+
+Grind the first switch to build the takeoff. Jump at the first double arrow to reach the upper railway. Jump again at the second arrow, clear the Nitro and land on the centre switch with Grind released. The rebound breaks two boxes overhead. Grind the six on the high line, drop onto the lower rail, ride through the green switch and jump the last field for 37. Catching the lower rail early still brings him home with a partial count.
+
+The return is on the road past the arch. A death leaves the stone available. A finish banks only the crates broken and closes the entrance for the run.
 
 ## The puzzles of the first course
 
@@ -127,6 +135,7 @@ The place is nobody's. Nothing says which country it is or which year: no words,
 
 | File | What it owns |
 |---|---|
+| `src/levels/nightmare-grove/tripwire.json` and `tripwire.ts` | The bonus layout, crosscuts, torches, timber bays and rail surfaces. |
 | `src/levels/nightmare-grove/fields.ts` | The nineteen fields, and the line of the road. One table for each field makes what is buried, what lies over it and what is drawn, so they cannot disagree. |
 | `src/levels/nightmare-grove/land.ts` | The lie of the land, and what kind of country each stretch is. |
 | `src/levels/jungle-minefield.ts` | Fields, camps, boxes, cameras, lamps, the dig and the lost load. |
@@ -152,7 +161,7 @@ The data format is in [LEVEL_FILE_FORMAT.md](../LEVEL_FILE_FORMAT.md#mined-groun
 
 **Distances are his own.** A hop from a stand with the stick held comes down 5.1 m on, so stumps stand 5.35 m apart in field 12 and 4.6 m in field 15, where he has to wait for light. A bounce off a red box goes 5.7 m, and so far apart are the rows of field 14. Old wood holds his feet (`groundSpeedLimit`), or he would slide off it: letting go of the stick as he lands costs him nothing there.
 
-No picture and no model file is loaded for the level's own scenery. The fires are the Fire Lab's own, unchanged. `src/groveAssets.ts` and `public/grove/` belong to the first course; the greybox and the Banana Bay greybox still use them.
+The course builds its scenery in code and uses the Fire Lab flames. The Banana Bay grey box still uses the original grove assets in `src/groveAssets.ts` and `public/grove/`.
 
 ## Checks
 
@@ -163,7 +172,8 @@ node tools/test-nightmare-grove.mjs            # the first ten fields, played: w
 node tools/test-nightmare-grove.mjs 4 5 lens   # only those parts (load: the lost load, the dig and the way down; lens: what the lens sees of all the clues)
 node tools/test-nightmare-grove-second.mjs     # yard, 11 to 19, crossings, end, whole
 node tools/nightmare-grove-ride.mjs            # from the first step to the gate in one go, by input alone, with split times
-node tools/test-grove-bonus-entrance.mjs
+node tools/test-grove-bonus-entrance.mjs       # one landing, linked room, return and old playtest links
+BONUS_PARENTS=jungle-minefield node tools/test-themed-bonus-flow.mjs
 node tools/test-nightmare-grove-browser.mjs http://127.0.0.1:5259    # how dark it is, and that one clue is lit
 ```
 

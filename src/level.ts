@@ -3049,6 +3049,7 @@ const RETIRED_COURSE_ALIASES = new Set([
   'inside-your-room', 'backport-lab', 'warehouse-reference', 'mall', 'cave-collapse',
   'meshylook-thorns', 'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming',
   'crab-chief', 'bonus-crab-chief',
+  'nightmare-grove-greybox', 'bonus-nightmare-grove-greybox',
   // Deleted courses whose campaign slots stay as placeholders (17 December 2026).
   'ghost-train', 'mayfield-mall', 'bonus-mayfield-mall',
   // Deleted courses whose campaign slots went too (17 December 2026): Factory Fuss,
@@ -4771,10 +4772,11 @@ export function findLevel(id: string): LevelEntry | null {
   const levels = levelList();
   const exact = levels.find((level) => level.id === id);
   if (exact) return exact;
-  // Archived beach/island selections now open the combined Beachside course.
-  return id === "beachside-run" || id === 'island-hopper'
-    ? levels.find((level) => level.id === "beachfront") ?? null
-    : null;
+  // Keep old selections and playtest links working without duplicate picker entries.
+  const target = id === "beachside-run" || id === "island-hopper" ? "beachfront"
+    : id === "nightmare-grove-greybox" ? "jungle-minefield"
+    : id === "bonus-nightmare-grove-greybox" ? "bonus-jungle-minefield" : null;
+  return target ? levels.find(level => level.id === target) ?? null : null;
 }
 
 /** Lowest free "uN" — stable across sessions, never reuses a live id. */

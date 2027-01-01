@@ -73,6 +73,18 @@ export const halfAt = remembered(s => {
   for (const [a, b, wide] of CAMPS) if (s > a && s < b) half = Math.max(half, HALL + (wide - HALL) * smooth((s - a) / 6) * smooth((b - s) / 6));
   return half - .9 * smooth((s - MOUTH + 6) / 5); // (the tunnel is not as wide as the road)
 });
+/** A straight railway spur through the bank opposite the old hall.
+ * Convert from road coordinates before cutting the slope or clearing brush. */
+export const SPUR = { x: 6.4, s: after(4, 16), yaw: -58 } as const;
+const angle = SPUR.yaw * Math.PI / 180, sin = Math.sin(angle), cos = Math.cos(angle);
+export function spurCut(x: number, s: number): number {
+  const dz = SPUR.s - s;
+  if (x < 0 || Math.abs(dz) > 16) return 0;
+  const dx = x + bendAt(s) - SPUR.x - bendAt(SPUR.s);
+  const across = dx * cos - dz * sin, depth = -dx * sin - dz * cos;
+  return smooth((5 - Math.abs(across)) / 1.5) * smooth(depth + 1) * smooth((19 - depth) / 4);
+}
+
 /** THE LOST LOAD lies in a pocket of the jungle, to the right of the sixth camp. */
 export const LOST = { x: 11, s: after(6, 22.5), reach: 15.6 } as const;
 /** How far the floor goes to either side (x < 0: to his left). */
@@ -141,6 +153,7 @@ export function landAt(x: number, s: number): number {
   // behind it it is as high as that hides, and no wider: or a wall of earth would stand beside the mountain.
   if (x > 0) to(floor + .5 * rough - .1 * Math.max(0, out - 8) - 14 * smooth((out - 24) / 40), smooth((s - MOUTH + 46) / 38));
   to(floor + (9 * smooth((out - .3) / 2.4) + .5 * Math.max(0, Math.min(14, out) - 2)) * smooth((21 - out) / 8) + rough - 14 * smooth((out - 24) / 40), smooth((s - MOUTH - .4) / 2));
+  to(floor, spurCut(x, s));
   return y;
 }
 /** 0 in a hall, 1 in a camp, and a pace and a half from the one to the other. */
@@ -149,6 +162,7 @@ const WET: ReadonlySet<string> = new Set(['rafts', 'stones', 'red', 'line', 'dar
 /** What lies on the ground at a place, for the shader that paints it (ground.ts): how much is grown over, and what is under it. */
 function groundAt(x: number, s: number): [number, number] {
   const half = edgeAt(x, s), a = Math.abs(x), n = noise(x * .55, s * .55), m = noise(x * .16 + 7, s * .16), place = placeAt(s), much = (v: number): number => Math.max(0, Math.min(1, .5 + v)), town = place === 'street' || place === 'ramp' || place === 'bridge';
+  if (spurCut(x, s) > .4) return [0, UNDERFOOT.dug];
   if (a > half + .02) {
     const out = a - half;
     if (place === 'flood' && out > 1.7 || place === 'dyke' && out > 2.4 || (place === 'mire' || place === 'pond' || place === 'wood') && out > (place === 'wood' ? 1.5 : 2.1) && landAt(x, s) < floorAt(s) + .06) return [0, UNDERFOOT.water];

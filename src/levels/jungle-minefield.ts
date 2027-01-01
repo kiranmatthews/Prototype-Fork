@@ -9,7 +9,7 @@ import { campPaths } from './nightmare-grove/camps';
 import { dress } from './nightmare-grove/dress';
 import { dressSecond } from './nightmare-grove/dress2';
 import { BANK, BELT_TNT, bendAt, CHECK_BEFORE, CORD_CRATES, CORD_LINK, DESCENT, DOORS, FIELDS, FOOT, HANGS, LAST, MOUTH, PATHS, RAFT, STRIP, SUMMIT, SUMMIT_FLOOR, turnAt, type GroveField } from './nightmare-grove/fields';
-import { after, edgeAt, floorAt, halfAt, LAND_END, landAt, layLand, LOST, noise, placeAt } from './nightmare-grove/land';
+import { after, edgeAt, floorAt, halfAt, LAND_END, landAt, layLand, LOST, noise, placeAt, SPUR } from './nightmare-grove/land';
 import { buildCrossings } from './nightmare-grove/paths';
 import { secondHalf } from './nightmare-grove/second';
 import { storm } from './nightmare-grove/storm';
@@ -264,9 +264,31 @@ boxes(4.4, after(1, 9.9), [[-1, 0, 2.2], [0, 0, 2.2], [1, 0, 2.2], [2.2, 0, -1],
 boxes(-5, after(2, 7.4), PYRAMID, 'At the edge of the plantation'); boxes(4.8, after(2, 0.6), ROW(2), 'Off the trailer'); box('tnt', -5, after(2, 4.7), 'Before the pile');
 // Camp 3: the far side of the blast.
 boxes(-5.2, after(3, 7.6), WALL(3, 2), 'Behind the blast'); box('tnt', -4.9, after(3, 19), 'A step up'); box('life', -4.9, after(3, 19), 'Over the red box: a stomp and a second jump', 5.4); boxes(-5.6, after(3, 2.8), ROW(2), 'Off to one side');
-// Camp 4: the old hall. Nothing here is mined, and nothing red stands across from it. The way to the bonus round is a stone before it.
-const BONUS = after(4, 18.5);
-add({ t: 'bonusplatform', p: [6.2, r2(floorAt(BONUS)), -BONUS], to: [2.2, r2(floorAt(BONUS) + .1), -(BONUS + 1)], grp: G.camp, nm: 'Bonus round' });
+// Camp 4. Across from the hall a branch of the quarry railway disappears
+// into the bank. Place the stone at its threshold. The road bends here,
+// so lay out the rigid stonework from one world-space origin.
+{
+  const { s, yaw } = SPUR, y = r2(floorAt(s)), scale = .72;
+  const angle = yaw * Math.PI / 180, sin = Math.sin(angle), cos = Math.cos(angle);
+  const x = bendAt(s) + SPUR.x;
+  const local = (across: number, up: number, out: number): CustomComponent['p'] =>
+    [r3(x + across * cos + out * sin), r3(y + up), r3(-s - across * sin + out * cos)];
+  // Return on the centre line beyond the far jamb, clear of its collision box.
+  const to: CustomComponent['p'] = [0, y + .1, -after(4, 20)];
+  C.push({ t: 'bonusplatform', p: local(0, 0, 0), to: besideRoad(to), grp: G.camp, nm: 'Tripwire Crossing · threshold' },
+    { t: 'decor', dkind: 'grovetunnel', vr: 1, p: local(0, -.06, -.65), yaw, w: scale, scenerySolid: false, grp: G.camp, nm: 'Tripwire Crossing · mine entrance' });
+  for (let i = 0; i < 3; i++) {
+    C.push({ t: 'decor', dkind: 'grovetrack', p: local(0, .035, -1.67 - (i + .5) * 6 * scale),
+      yaw, w: scale, scenerySolid: false, grp: G.camp, nm: 'Mine entrance · track' });
+  }
+  for (const side of [-1, 1]) {
+    // Two solid jambs, clear of the landing and the open road.
+    C.push({ t: 'wall', p: local(side * 4.35, -.25, -.7), s: [2.64, 7, .94], yaw, invisible: true, containment: true, grp: G.wall, nm: 'Mine entrance · abutment' },
+      { t: 'decor', dkind: 'grovetorch', p: local(side * 3.65, 0, .15), w: .86, scenerySolid: false, grp: G.camp, nm: 'Mine entrance · torch' },
+      { t: 'torch', p: local(side * 3.65, .86 * TORCH_MOUTH[0] - .06, .15), rise: 0, w: .78, fire: 'torch', grp: G.camp, nm: 'Mine entrance · fire' },
+      { t: 'decor', dkind: 'grovebasalt', p: local(side * 5.35, -.34, -2.6), w: 1.17, vr: 1, yaw, scenerySolid: false, grp: G.wood, nm: 'Mine entrance · rock' });
+  }
+}
 boxes(-3.4, after(4, 8.9), WALL(3, 2), 'The clearing, near'); boxes(3.2, after(4, 27.1), PYRAMID, 'The clearing, far'); box('wood', 3.2, after(4, 24.4), 'Before the far pile');
 // Camp 5: the water's edge.
 boxes(4.3, after(5, 6), [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [.5, 2, 0]], 'At the water'); boxes(-4.8, after(5, 2.1), ROW(3), 'By the nets'); box('tnt', 4.9, after(5, 3.2), 'Before the pile');

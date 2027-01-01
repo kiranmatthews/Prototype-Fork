@@ -97,18 +97,31 @@ export class GroveLight {
     this.baked = this.lamps.length;
     if (!this.lamps.length) return;
     let from = Infinity, to = -Infinity; for (const { at, reach } of this.lamps) { from = Math.min(from, -at.z - reach); to = Math.max(to, -at.z + reach); }
-    const start = Math.floor(from), rows = Math.min(4096, Math.ceil(to - start) + 1), wide = COLUMNS * LAYERS, light = new Float32Array(wide * rows * 4), way = new Float32Array(wide * rows * 4);
+    const start = Math.floor(from), rows = Math.min(4096, Math.ceil(to - start) + 1);
+    // A side-on mine has no road to follow. Fit its lamps across X instead of
+    // repeating the light from the last column down the rest of the tunnel.
+    // Keep within the road's existing texture budget even for editor placements.
+    let left = LEFT, columns = COLUMNS;
+    if (!this.floor.length && rows <= 512) {
+      let right = LEFT + COLUMNS - 1;
+      for (const { at, reach } of this.lamps) {
+        left = Math.min(left, Math.floor(at.x - reach));
+        right = Math.max(right, Math.ceil(at.x + reach));
+      }
+      columns = Math.min(COLUMNS * 8, right - left + 1);
+    }
+    const wide = columns * LAYERS, light = new Float32Array(wide * rows * 4), way = new Float32Array(wide * rows * 4);
     const floors = Float32Array.from({ length: rows }, (_, row) => this.floorAt(start + row)), middles = Float32Array.from({ length: rows }, (_, row) => this.middleAt(start + row));
-    const of = `${start} ${rows} ${this.lamps.map(({ at, colour, power, reach }) => [at.x, at.y, at.z, colour.r, colour.g, colour.b, power, reach].map(v => v.toFixed(3)).join()).join(' ')} ${floors.join()} ${middles.join()}`, last = GroveLight.last;
+    const of = `${start} ${rows} ${left} ${columns} ${this.lamps.map(({ at, colour, power, reach }) => [at.x, at.y, at.z, colour.r, colour.g, colour.b, power, reach].map(v => v.toFixed(3)).join()).join(' ')} ${floors.join()} ${middles.join()}`, last = GroveLight.last;
     if (last?.of === of) { this.free(); this.uniforms.uGroveLight.value = last.light.clone(); this.uniforms.uGroveWay.value = last.way.clone(); this.uniforms.uGrovePlan.value.copy(last.plan); return; }
     for (const { at, colour, power, reach } of this.lamps) {
       const s0 = Math.max(0, Math.ceil(-at.z - reach - start)), s1 = Math.min(rows - 1, Math.floor(-at.z + reach - start)), bright = brightness(colour);
-      for (let row = s0; row <= s1; row++) for (let layer = 0, edge = middles[row] + LEFT, x0 = Math.max(0, Math.ceil(at.x - reach - edge)), x1 = Math.min(COLUMNS - 1, Math.floor(at.x + reach - edge)); layer < LAYERS; layer++) {
+      for (let row = s0; row <= s1; row++) for (let layer = 0, edge = middles[row] + left, x0 = Math.max(0, Math.ceil(at.x - reach - edge)), x1 = Math.min(columns - 1, Math.floor(at.x + reach - edge)); layer < LAYERS; layer++) {
         const dy = at.y - floors[row] - lift(layer), dz = at.z + start + row, flat = dy * dy + dz * dz;
         if (flat >= reach * reach) continue;
         for (let column = x0; column <= x1; column++) {
           const dx = at.x - edge - column, r = Math.sqrt(flat + dx * dx); if (r >= reach) continue;
-          const much = power * comes(r, reach), i = (row * wide + layer * COLUMNS + column) * 4, k = much * bright / Math.max(r, .2);
+          const much = power * comes(r, reach), i = (row * wide + layer * columns + column) * 4, k = much * bright / Math.max(r, .2);
           light[i] += much * colour.r; light[i + 1] += much * colour.g; light[i + 2] += much * colour.b;
           way[i] += k * dx; way[i + 1] += k * dy; way[i + 2] += k * dz; way[i + 3] += much * bright;
         }
@@ -119,7 +132,7 @@ export class GroveLight {
     for (let row = 0; row < rows; row++) for (let i = 0; i < wide; i++) { light[(row * wide + i) * 4 + 3] = floors[row]; way[(row * wide + i) * 4 + 3] = middles[row]; }
     this.free();
     this.uniforms.uGroveLight.value = half(light, wide, rows, 'Light over the course'); this.uniforms.uGroveWay.value = half(way, wide, rows, 'Where it comes from');
-    this.uniforms.uGrovePlan.value.set(LEFT, start, COLUMNS, rows);
+    this.uniforms.uGrovePlan.value.set(left, start, columns, rows);
     if (GroveLight.keep) GroveLight.last = { of, light: (this.uniforms.uGroveLight.value as THREE.DataTexture).clone(), way: (this.uniforms.uGroveWay.value as THREE.DataTexture).clone(), plan: this.uniforms.uGrovePlan.value.clone() };
   }
 

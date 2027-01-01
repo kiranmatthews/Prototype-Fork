@@ -124,7 +124,7 @@ to separate rooms.
 | [Cinder Sanctum](../src/levels/cinder-sanctum-greybox-bonus.json) | `e34c3caff` | 27 | Board | A grind consumes one row while building the next. The last switch sends the prize down instead of up. |
 | [Powderkeg Peak](../src/levels/powderkeg-peak-greybox-bonus.json) | `bf5a35ca1` | 31 | Foot | The harmless first cut teaches the live cut. The magazine is complete, but its charge must drop exactly one crate to fire it. |
 | [Dusty Road](../src/levels/dusty-road-bonus.ts) | `c35419523` | 18 | Mixed | The breakable stair has a durable second solution before a downhill rail delivery. |
-| [Nightmare Grove](../src/levels/nightmare-grove-greybox-bonus.json) | `6d822fe9f` | 37 | Board | Read the departure and land on a switch. The green detonator comes after the new row and cannot create it. |
+| [Nightmare Grove](../src/levels/nightmare-grove/tripwire.json) | `6d822fe9f` | 37 | Board | Read the departure and land on a switch. The green detonator comes after the new row and cannot create it. |
 | [Guptus Eruptus](../src/levels/guptus-eruptus-greybox-bonus.json) | `4ea71c81b` | 25 | Mixed | Clear above one arrow and preserve below the other. Only the high move arms the charge behind you. |
 | [Torchlight Trouble](../src/levels/nightworks-bonus.ts) | `a1e45cdfb` | 20 | Foot | The fuse changes the switch height. The saved striped stack supplies the remaining reach. |
 | [Sky Bridge](../src/levels/sky-bridge-bonus.ts) | `283985ec2` | 22 | Foot | Delay the move the first hatch taught you to use immediately. A second order decision awaits on the bridge. |

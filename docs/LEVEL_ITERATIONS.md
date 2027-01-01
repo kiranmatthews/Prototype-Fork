@@ -24499,7 +24499,7 @@ arrow before springing to the prize counter.
 
 ## 2027-01-01 — Nightmare Grove (Grey Box) Bonus · Tripwire Crossing
 
-The [grey box bonus](../src/levels/nightmare-grove-greybox-bonus.json)
+The [grey box bonus](../src/levels/nightmare-grove/tripwire.json)
 took **about nine minutes from prompt to the first 37-crate clear**.
 The [batch review](BONUS_UNIQUENESS.md) prompted a second pass. The
 switch landing was playable 28 minutes into the brief.
@@ -24828,7 +24828,7 @@ return still gave no treasury crates. The full retry collected all 14.
 ## 2027-01-01 — Tripwire Crossing · floor and route check
 
 **Prompt to playable took about three minutes.** The starting deck in
-[Nightmare Grove’s grey box bonus](../src/levels/nightmare-grove-greybox-bonus.json)
+[Nightmare Grove’s grey box bonus](../src/levels/nightmare-grove/tripwire.json)
 extended half a metre into the back wall. The deck now ends flush with
 the wall, and the wall supports landings on top. The striped patch on
 the front face disappeared at spawn and as the camera moved.
@@ -25418,7 +25418,7 @@ collected 49/49 and the gem in 67.6 seconds with no deaths or bails.
 ## 2027-01-01 — Tripwire Crossing · let the switch bounce
 
 The first full clear on the new rebound took **about two minutes from
-the request**. The [Nightmare Grove grey box bonus](../src/levels/nightmare-grove-greybox-bonus.json)
+the request**. The [Nightmare Grove grey box bonus](../src/levels/nightmare-grove/tripwire.json)
 now marks both takeoffs with double arrows. Jump from the second mark
 over Nitro and release Grind. Only the middle switch is solid. It fills
 the two steel outlines beside it and ten outlines overhead. Let it
@@ -26318,3 +26318,43 @@ From MENU at MAX/native (1600 × 900), Chromium earned the gem in
 bails, deaths or console errors. Falling off the first row banked zero
 and kept the Banana Meadow checkpoint and inventory. The retry banked
 45 toward the parent’s 339. The normal bonus still has 48.
+
+## 2027-01-01 — Nightmare Grove · Tripwire Crossing under the hill
+
+The tunnel version of [Tripwire Crossing](../src/levels/nightmare-grove/tripwire.json)
+was playable about **eight minutes after the request**. The first linked
+37/37 run took about eleven minutes from the request. The campaign
+[road](../src/levels/jungle-minefield.ts) keeps its progress key. Jump onto
+the stone between two torches opposite the old hall after field 4.
+The two old Grey Box links lead to this pair. Willowmill Cache remains
+available to the other courses that use it.
+
+A branch of the quarry railway runs through the arch. Nine side tunnels
+meet the ride, two of them stacked behind the rebound. The roof rises
+over the takeoff, then drops over the last pressure plates. Both rails
+remain visible at the fork. Thirty-two Fire Lab flames, the railway lamps
+and the light on the paper carry through the whole side view. The first
+camera pass caught a stone over the second arrow. Lifting the stratum
+opened the picture and exposed the arch behind the high line.
+
+The board route still needs six grinds. Taking the lower wire gave 22/37.
+Catching Grind before the rebound gave 29/37. Of 36 repeated-input trials,
+two reached the gate and none collected more than 29. A death banked
+zero and left the entrance open. Two retries carried 29 and 37 back to
+the 305-crate campaign tally.
+
+The platform checks covered 21,657 ground rays, 78 drops, 36 side impacts
+and 33 landings on steel. None clipped. The surface scan caught flush
+brace ends and cable joints. The final pass found no competing faces
+on the platform markings or the axis-aligned timber faces.
+
+The entrance check jumped from the road and triggered the stone once.
+The first return brushed the far jamb. Moving the landing to the centre
+of the road removed 23 cm of sideways displacement. The player landed
+on solid ground with all fields still armed. The original campaign boxes
+and minefield data matched the previous revision. Both level checks,
+the minefield fixtures and the bonus transfer test passed.
+
+At MAX/native (1600 × 900) Chromium listed one Nightmare Grove pair in
+MENU. The former Grey Box bonus link loaded the campaign room and the
+full ride earned the gem and 37/37 without a death, bail or console error.

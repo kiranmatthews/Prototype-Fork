@@ -1,7 +1,6 @@
-// Mined ground, both kinds of it, on small fixtures with the real Level and Player: pressure fields (one trap, as the Nightmare Grove
-// greybox uses them), native Nitro hidden in the ground, and explosives buried one by one (src/buriedCharges.ts).
+// Mined ground, both kinds of it, on small fixtures with the real Level and Player: pressure fields (one trap, as Tripwire Crossing
+// uses them), native Nitro hidden in the ground, and explosives buried one by one (src/buriedCharges.ts).
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { withBlockworksRuntime } from './blockworks-runner.mjs';
 
 const floor = { t: 'platform', p: [0, -.5, -20], s: [40, 1, 90] }, gate = { t: 'gate', p: [0, 0, -60] };
@@ -26,9 +25,14 @@ await withBlockworksRuntime(async r => {
     return p;
   };
   try {
-    // ---- the grey box still has the old kind of field: one trap, set off as a whole
-    const greybox = JSON.parse(await readFile(new URL('../src/levels/nightmare-grove-greybox.json', import.meta.url), 'utf8')), old = (greybox.data ?? greybox).minefields;
-    assert.equal(old.length, 10); assert.ok(old.every(f => !f.charges)); assert.ok(new Minefields(old).mineCount > 3000);
+    // A whole field goes up together. Keep round and rectangular refuges
+    // and a large field that exceeds the particle pool in this fixture.
+    const old = [
+      { id: 1, p: [0, 0, -18], s: [12, 22], spots: [[0, -18, 1.5]] },
+      { id: 2, p: [0, 0, -56], s: [12, 24], rectangles: [[2, -55, 2, 3]] },
+      { id: 3, p: [0, 0, -200], s: [24, 210] },
+    ];
+    assert.ok(new Minefields(old).mineCount > 3000);
     const burst = puffs.burst, emitted = []; puffs.burst = (name, x, y, z, options) => emitted.push({ name, x, y, z, options });
     try {
       for (const f of old) {
