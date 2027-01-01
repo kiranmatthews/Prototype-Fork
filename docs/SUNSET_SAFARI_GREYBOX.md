@@ -52,7 +52,7 @@ For the box total, take the row on the island and follow its slope down to the t
 
 Wait on a dry lip and look up at the two falls. One swells before the water rises. Its stream carries any surviving boxes across the pool as the flood peaks. When the waterfall dwindles, the water runs out through the cut between the red posts. The foam gathers there even when the open current runs the other way. **Swim away from the posts early** or jump onto a shelf before the pull takes over.
 
-There are **229 counted boxes**, including 27 in Willowmill Cache. All eleven pools have wood you need to break in the water. Two quiet pools bookend the course. Look behind the middle toe at the start and just beyond the trunk at the end.
+There are **227 counted boxes**, including 25 in Willowmill Cache. All eleven pools have wood you need to break in the water. Two quiet pools bookend the course. Look behind the middle toe at the start and just beyond the trunk at the end.
 
 The other nine pools have three arrangements each. The second flood brings some cargo back. The third returns it to the first layout. A broken box stays broken. A retry resets the wave and keeps the boxes you banked.
 
@@ -107,7 +107,7 @@ node tools/sunset-safari-greybox/map.mjs > docs/SUNSET_SAFARI_GREYBOX.svg
 
 With no output path the builder checks the last generated file’s hash before writing to the editable course. The map reads the saved course. The pilot uses the game’s Level and Player, supplies stick and button inputs, and runs at the fixed physics rate. `--from` and `--to` select stretches **1–23**. Stretch 1 starts at spawn and stretch 23 starts at checkpoint 22. `--delay` waits a number of frames before moving.
 
-The ordinary run takes the low fork and the moving paddles at Willowmill. `--early` sets how many metres before a marked lip the pilot releases a charged jump. The default is 0.52 m. `--all` also visits Willowmill Cache, breaks all 229 counted boxes including checkpoints and bonus boxes, and collects the crystal.
+The ordinary run takes the low fork and the moving paddles at Willowmill. `--early` sets how many metres before a marked lip the pilot releases a charged jump. The default is 0.52 m. `--all` also visits Willowmill Cache, breaks all 227 counted boxes including checkpoints and bonus boxes, and collects the crystal.
 
 `--tides` checks for wood in swimming depth in every pool, traces the banks at high water and tests nine outlets, 27 arrangements, drift direction and moving platform clearance. It tests all 13 counted boxes through the sluice from each TNT position, a moving fuse and chain reaction, a Nitro collision, swimming against the current, washout, the green switch and checkpoint recovery.
 

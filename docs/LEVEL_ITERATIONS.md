@@ -26189,3 +26189,16 @@ limits, a smaller radius, ordinary landings, spin, outlines and retry.
 The 48 single-landing cases, life and multi-hit checks and TypeScript
 passed. In Chromium at MAX/native (1280 × 720), both edited rooms
 finished from MENU with all crates, no deaths and no console errors.
+
+## 2027-01-01 — Sunset Safari (Grey Box) Bonus · One return target
+
+The [bonus](../src/levels/sunset-safari-greybox-bonus.json) was playable
+in under a minute. Removed the two outer crates above the reversing
+current. The centre crate still lines up with the fruit trail. The first
+pool, the switch and the timing of the floating crate are unchanged.
+
+The level check passed. The linked replay banked 25/25 at Giraffe Gate
+for a course total of 227. Breaking the floating crate early and trying
+a charged double jump and spin left just the high crate behind at 24/25.
+The MAX/native browser run hit all four switches and finished with
+25/25, no deaths and no console errors.
