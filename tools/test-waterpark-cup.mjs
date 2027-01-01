@@ -16,7 +16,7 @@ await withWaterparkRuntime(async r=>{
   assert.equal(deadwater.islandId,campaignLevelByKey('waterpark').islandId);
   assert.ok(deadwater.competition);
   assert.deepEqual(deadwater.unlockAfter,['codex-switchback']);
-  assert.deepEqual(campaignLevelByKey('hollowwake-descent').unlockAfter,[deadwater.progressKey]);
+  assert.deepEqual(campaignLevelByKey('rumblewater-run').unlockAfter,[deadwater.progressKey]);
   const {loadGreyboxLevel}=await server.ssrLoadModule('/src/greyboxLevels.ts');
   for(const course of [motu,deadwater]){
     const {entry,bonus}=await loadGreyboxLevel(course.levelId);

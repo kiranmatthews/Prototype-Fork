@@ -3,7 +3,7 @@
 The waterfront of an island town, dressed for a skate competition. It has the scale and the toon light of the archived Shopify
 Beach and Atlantis parks, and everything on it is drawn for Motu Beach.
 
-Play this competition on Motu Motu after Ripcord River. Winning the cup opens Jungle Ruins.
+Play this competition on Motu Motu after Tunnelbore Tracks. Winning the cup opens Jungle Ruins.
 The direct link is `/?playtest&level=motu-beach-invitational-greybox`. The [earlier park](JUNGLE_CUP.md)
 remains in the debug picker as **Motu Beach Invitational-old version**.
 

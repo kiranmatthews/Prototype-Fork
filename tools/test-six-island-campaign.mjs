@@ -18,7 +18,8 @@ assert.equal(c.campaignLevelById('country-club'),null);
 assert.equal(byKey('secret-6'),null);
 assert.equal(c.campaignLevelById('coconut-cart-rally'),null);
 assert.deepEqual(byKey('secret-7').unlockAfter,['secret-5']);
-assert.deepEqual(byKey('hollowwake-descent').unlockAfter,['waterpark-cup']);
+assert.deepEqual(byKey('rumblewater-run').unlockAfter,['waterpark-cup']);
+assert.deepEqual(byKey('slipstream').unlockAfter,['rumblewater-run']);
 assert.deepEqual(byKey('waterpark-cup').unlockAfter,['codex-switchback']);
 assert.deepEqual(byKey('maynard-course-5').unlockAfter,['rooftop-relay']);
 assert.deepEqual(byKey('maynard-boss').unlockAfter,['maynard-course-5']);
@@ -55,6 +56,12 @@ assert.deepEqual(c.migrateCampaignMapPoints(beforeDeadwater),currentPoints);
 const customPoints=structuredClone(oldPoints);customPoints[0][0]+=3;
 assert.equal(c.migrateCampaignMapPoints(customPoints),customPoints);
 assert.equal(c.migrateCampaignMapPoints(currentPoints),currentPoints);
+const preSwap = structuredClone(currentPoints);
+const tracks = c.campaignMapPointIndex('hollowwake-descent'), river = c.campaignMapPointIndex('rumblewater-run');
+[preSwap[tracks], preSwap[river]] = [preSwap[river], preSwap[tracks]];
+assert.deepEqual(c.migrateCampaignMapPoints(preSwap),currentPoints);
+preSwap[river][0] += .01;
+assert.equal(c.migrateCampaignMapPoints(preSwap),preSwap,'preserve edited positions across the chase swap');
 // Actual published captures retain stable point identities while the two
 // course positions exchange slots. A local map edit must remain untouched.
 const previousMotu=JSON.parse(await readFile(new URL('./fixtures/motu-before-ripcord-reorder.json',import.meta.url),'utf8'));
@@ -97,8 +104,8 @@ desertProgress.commitClear('bryce-canyon',{crystal:true,boxGem:false,comboGem:fa
 assert.equal(desertProgress.levelPlayable('jungle-minefield'),true);
 desertProgress.saveActive();const desertReload=new CampaignStore();desertReload.load(4);
 assert.equal(desertReload.levelProgress('bryce-canyon').crystal,true);
-assert.deepEqual(byKey('rumblewater-run').unlockAfter,['beachside-run']);
-assert.deepEqual(byKey('jungle-cup').unlockAfter,['rumblewater-run']);
+assert.deepEqual(byKey('hollowwake-descent').unlockAfter,['beachside-run']);
+assert.deepEqual(byKey('jungle-cup').unlockAfter,['hollowwake-descent']);
 assert.deepEqual(byKey('jungle').unlockAfter,['jungle-cup']);
 assert.deepEqual(byKey('coastal').unlockAfter,['jungle']);
 const oldMotuSave=new CampaignStore();oldMotuSave.newGame(2);
@@ -107,14 +114,14 @@ oldMotuSave.commitTimeTrial(byKey('jungle').levelId,{time:73,medal:'gold'});oldM
 const jungleAwards=structuredClone(oldMotuSave.levelProgress(byKey('jungle').levelId));
 const reloadedMotu=new CampaignStore();reloadedMotu.load(2);
 assert.deepEqual(reloadedMotu.levelProgress(byKey('jungle').levelId),jungleAwards);
-assert.equal(reloadedMotu.levelProgress(byKey('rumblewater-run').levelId).cleared,false,'Jungle rewards moved to Ripcord');
+assert.equal(reloadedMotu.levelProgress(byKey('hollowwake-descent').levelId).cleared,false,'Jungle rewards moved to Tunnelbore');
 assert.equal(reloadedMotu.levelPlayable('jungle'),true,'a completed Jungle Ruins was relocked');
 assert.equal(reloadedMotu.recommendedMapLevelKey(),'jungle','remembered course identity moved to another level');
 const beforeJungle=new CampaignStore();beforeJungle.newGame(3);
 for(const id of ['shore-thing',byKey('treehouse-trail').levelId,byKey('beachside-run').levelId])beforeJungle.commitClear(id,{});
 beforeJungle.active.mapFocus='jungle';beforeJungle.saveActive();
 const frontier=new CampaignStore();frontier.load(3);
-assert.equal(frontier.recommendedMapLevelKey(),'rumblewater-run','old unfinished Jungle focus must recover to the new unlocked frontier');
+assert.equal(frontier.recommendedMapLevelKey(),'hollowwake-descent','old unfinished Jungle focus must recover to the new unlocked frontier');
 const fresh=new CampaignStore();fresh.newGame(1);
 assert.equal(fresh.recommendedMapLevelKey(),'shore-thing');
 assert.equal(fresh.levelPlayable('treehouse-trail'),false);
@@ -127,8 +134,9 @@ assert.equal(fresh.levelPlayable('beachside-run'),false);
 fresh.commitClear(byKey('treehouse-trail').levelId,{crystal:true,boxGem:true,comboGem:false});
 assert.equal(fresh.levelPlayable('beachside-run'),true);assert.equal(fresh.levelPlayable('jungle'),false);
 fresh.commitClear(byKey('beachside-run').levelId,{crystal:false,boxGem:false,comboGem:false});
-assert.equal(fresh.levelPlayable('rumblewater-run'),true);assert.equal(fresh.levelPlayable('jungle'),false);
-fresh.commitClear(byKey('rumblewater-run').levelId,{crystal:false,boxGem:false,comboGem:false});
+assert.equal(fresh.levelPlayable('rumblewater-run'),false);
+assert.equal(fresh.levelPlayable('hollowwake-descent'),true);assert.equal(fresh.levelPlayable('jungle'),false);
+fresh.commitClear(byKey('hollowwake-descent').levelId,{crystal:false,boxGem:false,comboGem:false});
 assert.equal(fresh.levelPlayable('jungle-cup'),true);
 assert.equal(fresh.levelPlayable('jungle'),false);
 fresh.commitCompetitionWin(byKey('jungle-cup').levelId);
@@ -244,6 +252,25 @@ for(const d of levels.filter(level=>level.colouredGem)){
  save.levels[d.progressKey].colouredGem=true;
 }
 assert.equal(c.secretRequirementMet('secret-8',save),true,'finale requires its own rewards');
+// Reordering the chases must not turn an old Motu time into a Tunnelbore
+// medal, or allow an early Ripcord clear to bypass the Deadwater Cup.
+const oldRiver=new CampaignStore();oldRiver.newGame(4);
+for(const key of ['shore-thing','treehouse-trail','beachside-run'])oldRiver.commitClear(byKey(key).levelId,{});
+oldRiver.commitClear(byKey('rumblewater-run').levelId,{crystal:true,boxGem:true,comboGem:false});
+oldRiver.commitTimeTrial(byKey('rumblewater-run').levelId,{time:125,medal:'gold'});
+oldRiver.setMapFocus('rumblewater-run');
+oldRiver.saveActive();
+const resumed=new CampaignStore();resumed.load(4);
+assert.equal(resumed.recommendedMapLevelKey(),'hollowwake-descent','old Motu save stranded on Spooky Shores');
+assert.deepEqual(resumed.levelProgress(byKey('rumblewater-run').levelId),oldRiver.levelProgress(byKey('rumblewater-run').levelId));
+assert.equal(resumed.levelProgress(byKey('hollowwake-descent').levelId).cleared,false);
+assert.equal(resumed.levelPlayable('rumblewater-run'),true);
+assert.equal(resumed.levelPlayable('slipstream'),false);
+resumed.commitCompetitionWin(byKey('waterpark-cup').levelId);
+assert.equal(resumed.levelPlayable('slipstream'),true);
+resumed.setMapFocus('rumblewater-run');resumed.saveActive();
+const spooky=new CampaignStore();spooky.load(4);
+assert.equal(spooky.recommendedMapLevelKey(),'rumblewater-run','reachable Ripcord focus moved back to Motu');
 // A completed older course remains available without inventing prerequisite clears.
 const older=new CampaignStore();older.startEphemeral();older.active.levels['hollowwake-descent'].cleared=true;
 assert.equal(older.levelPlayable('hollowwake-descent'),true);assert.equal(older.active.levels['crab-chief'].cleared,false);

@@ -133,11 +133,11 @@ export interface CampaignIslandDefinition {
 
 export const CAMPAIGN_ISLANDS: readonly CampaignIslandDefinition[] = [
   { id: 'island-1', name: 'Motu Motu', subtitle: 'JUNGLE · RIVER · BEACH', centre: [-155,0,110],
-    levelKeys: ['shore-thing','treehouse-trail','beachside-run','rumblewater-run','jungle-cup','jungle','coastal','crab-chief'] },
+    levelKeys: ['shore-thing','treehouse-trail','beachside-run','hollowwake-descent','jungle-cup','jungle','coastal','crab-chief'] },
   { id: 'island-2', name: 'The Uga Isles', subtitle: 'SUNSET · TRIBES · SHIPWRECKS', centre: [-175,0,-110],
     levelKeys: ['custard-creek','tribal-run','waterfall-climb','test-course','drowned-crown','king-tide'] },
   { id: 'island-3', name: 'Spooky Shores', subtitle: 'GHOSTS · RUINS · RAILWAYS', centre: [35,0,-200],
-    levelKeys: ['waterpark','codex-switchback','waterpark-cup','hollowwake-descent','slipstream','ghost-train'] },
+    levelKeys: ['waterpark','codex-switchback','waterpark-cup','rumblewater-run','slipstream','ghost-train'] },
   { id: 'island-4', name: 'Maynard Quay', subtitle: 'OUTER BANKS · CLUBS · HARBOURS', centre: [150,0,25],
     levelKeys: ['carlisle-coast','country-club','rooftop-relay','maynard-course-5','maynard-boss','maynard-course-4'] },
   { id: 'island-5', name: 'Quagmire Caverns', subtitle: 'FACTORIES · NIGHTMARES · FIRE', centre: [50,0,195],
@@ -527,6 +527,12 @@ export function migrateCampaignMapPoints(points: number[][]): number[][] {
   // prefix, while preserving complete current maps and all authored edits.
   if(points.every((p,i)=>p.length===4&&p.every((v,a)=>v===current[i][a])))
     return points.length===current.length?points:current;
+  // Before the chase swap these two point IDs occupied each other's pads.
+  // Only upgrade an exact stock capture, never a map with hand-edited coordinates.
+  const tracks = campaignMapPointIndex('hollowwake-descent'), river = campaignMapPointIndex('rumblewater-run');
+  const beforeSwap = current.slice();
+  [beforeSwap[tracks], beforeSwap[river]] = [current[river], current[tracks]];
+  if (points.every((p,i) => p.length === 4 && p.every((v,a) => v === beforeSwap[i][a]))) return current;
   // Compare old captures using their own keys and island assignments.
   if (points.length > campaignMapPointIndex('shore-thing')) return points;
   const archivedKeys = [...LEGACY_CAMPAIGN_MAP_HUBS.map(hub => hub.progressKey), ...originalAdditions, 'bryce-canyon'].slice(0, points.length);
@@ -1222,6 +1228,12 @@ export class CampaignStore {
       const nearby = route && [route.to, route.from].find(key => this.levelPlayable(key));
       this.activeValue.mapFocus = nearby ?? this.recommendedMapLevelKey();
     }
+    // Stay on the Motu pad if a saved Ripcord replay would leave the player
+    // on Spooky Shores with both neighbouring stops locked.
+    if (focus === 'rumblewater-run' && this.levelPlayable('hollowwake-descent') &&
+        !this.levelUnlocked('waterpark-cup') && !this.levelUnlocked('slipstream')) {
+      this.activeValue.mapFocus = 'hollowwake-descent';
+    }
     this.dirtyValue = false;
     this.lastSlot = save.slot;
     writeLastSlot(save.slot);
@@ -1353,6 +1365,9 @@ export class CampaignStore {
     const cleared = definition.unlockAfter.map(key => {
       const prerequisite = campaignLevelByKey(key), progress = this.activeValue?.levels[key];
       if (prerequisite?.competition) return progress?.cup === true;
+      // A Ripcord clear earned on Motu Motu still counts for replays and awards.
+      // It cannot open the rest of Spooky Shores before the Deadwater Cup win.
+      if (key === 'rumblewater-run' && !this.activeValue?.levels['waterpark-cup']?.cup) return false;
       return progress?.cleared === true;
     });
     return definition.unlockMode === "any"

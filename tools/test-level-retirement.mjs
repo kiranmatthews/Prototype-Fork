@@ -122,6 +122,8 @@ try {
     assert.equal(row.number, menu[i - 1].number);
   }
   for (const [title, course, bonus] of [
+    ['Tunnelbore Tracks', 'tunnelbore-tracks-greybox', 'bonus-tunnelbore-tracks-greybox'],
+    ['Ripcord River', 'ripcord-river-greybox', 'bonus-ripcord-river-greybox'],
     ['Current Affair', 'sunset-safari-greybox', 'bonus-sunset-safari-greybox'],
     ['Slimewire Stream', 'waterfall-climb-greybox', 'bonus-waterfall-climb-greybox'],
     ['Uga Ambush', 'test', 'bonus-uga-ambush-greybox'],

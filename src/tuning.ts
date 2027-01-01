@@ -145,8 +145,8 @@ export const TUNING = {
   sketchyTolerance: 55, // degrees off-line before a SKETCHY landing becomes a full bail — between spinTolerance and this you ride away wobbling with a speed tax and half the spin points (THPS's middle tier)
   milkMagnetRange: 1.75, // activation distance from the current character bounds, in metres
   crateBounce: 14, // vertical pop from stomping a crate — tuned for chaining crate to crate
-  crateHopSpeed: 14, // how hard an arrow crate throws a BOX that lands on it (0 = the box just sits there)
-  crateHopGravity: 28, // gravity on crate-on-Arrow loops; 14/28 produces the stable ~59-tick cadence
+  crateHopSpeed: 13, // launch speed of a box thrown by an arrow crate (0 parks it)
+  crateHopGravity: 22, // both halves of the hop, from arrow contact to landing
   boardSpeed: 8.5, // speed gate on the transition-carve SFX only — the board VISUAL and the rolling loop follow the skate state, not a speed
   skateHoldTime: 0.55, // X held this long (with a direction) before skate drive engages
   skateEntrySpeed: 5, // must also be moving this fast for the skate transition
@@ -283,7 +283,8 @@ export type TuningKey = keyof typeof TUNING;
 // the keys the user actually MOVED off those defaults are re-applied — every
 // untouched key follows the new build. (The spineDrift saga: a snapshot from
 // an old build silently kept a retired mechanic alive for days.)
-export const TUNING_VERSION = 33; // v33: lower wooden smash speed and separate TNT detonation speed
+export const TUNING_VERSION = 34; // v34: slower, higher crate-on-arrow bounces
+// v33: lower wooden smash speed and separate TNT detonation speed
 // v32: on-foot mid-air spin glide (slowed descent + extended air time off the board)
 // v31: one board tuning profile for every level
 // v27: halfpipe high-speed steering endpoint
@@ -857,9 +858,9 @@ export const TUNING_INFO: Record<TuningKey, string> = {
     'The SKETCHY net under spinTolerance: land off-line beyond spinTolerance but inside this and you keep it — with a wobble, a speed tax, and half the spin points. Past this = the full bail. Must be above spinTolerance to matter.',
   crateBounce: 'Vertical pop from stomping a crate — tune so crate-to-crate chains feel right.',
   crateHopSpeed:
-    'How hard an Arrow crate throws a BOX that lands on it. The fixed launch is re-applied on every contact, so the hop never decays. The shipped 14 launch with 28 gravity produces a stable roughly 59-tick cadence. 0 parks the box on the pad.',
+    'How fast an arrow crate launches a box. Each bounce starts at the same speed. Set to 0 to park the box on the arrow.',
   crateHopGravity:
-    'Gravity used only by crates falling and bouncing in stacks. Together with crateHopSpeed it owns the height and rhythm of a crate-on-Arrow loop; 28 with launch 14 is the authored stable cadence.',
+    'Gravity during a box’s bounce off a wooden or steel arrow. Lower values give a higher, longer bounce. The initial drop and player jumps are independent.',
   boardSpeed:
     'Speed gate on the transition-carve sound effect. It NO LONGER controls whether the board is drawn or whether the wheels roll — both of those follow the skate state (freeSkate), so the deck is out exactly when you are skating and stowed exactly when you are not. The walk/skate physics boundary is walkSpeed.',
   skateHoldTime:
@@ -1159,6 +1160,7 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
 export const CONST = {
   carveBrakeAngle: 2.7, // radians from the heading (about 25° either side of directly opposite)
   fixedStep: 1 / 60, // deterministic chunky update rate
+  crateFallGravity: 28, // unsupported stacks fall at their original rate until an arrow launches them
   bailDownTime: 1.1, // knocked-down beat after a bail before getting up
   deathWatchTime: 1.5, // visible corpse motion before the existing death fade
   respawnDelay: 0.7, // quick Crash-style respawn

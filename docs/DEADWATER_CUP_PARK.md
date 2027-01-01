@@ -3,7 +3,7 @@
 A pleasure pier that burnt years ago, and what its skaters have made of it. It has the scale and the toon light of the
 [Motu Beach park](MOTU_BEACH_PARK.md), and everything on it is drawn for Deadwater.
 
-Play this competition on Spooky Shores after Haunted Hassle. Winning the cup opens Tunnelbore Tracks.
+Play this competition on Spooky Shores after Haunted Hassle. Winning the cup opens Ripcord River.
 The direct link is `/?playtest&level=deadwater-cup-greybox`. The [earlier park](DEADWATER_CUP.md)
 remains in the debug picker as **Deadwater Cup-old version**. [Deadwater Park](DEADWATER_PARK_GREYBOX.md)
 is the downhill course that opens the island.

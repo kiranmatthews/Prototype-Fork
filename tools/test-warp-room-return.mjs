@@ -903,8 +903,8 @@ try {
   assert.equal(selections.at(-1).directions.right,true);assert.equal(controller.navigate(1,0),true);settle();
   assert.equal(controller.selectedKey,"beachside-run");
   controllerStore.commitClear('banana-bay-greybox',{});controller.refresh();assert.equal(controller.navigate(1,0),true);settle();
-  assert.equal(controller.selectedKey,"rumblewater-run");assert.equal(controllerStore.recommendedMapLevelKey(),"rumblewater-run");
-  controllerStore.commitClear('ripcord-river-greybox',{});controller.refresh();assert.equal(navigateTo("jungle-cup"),true);settle();
+  assert.equal(controller.selectedKey,"hollowwake-descent");assert.equal(controllerStore.recommendedMapLevelKey(),"hollowwake-descent");
+  controllerStore.commitClear('tunnelbore-tracks-greybox',{});controller.refresh();assert.equal(navigateTo("jungle-cup"),true);settle();
   controllerStore.commitCompetitionWin('motu-beach-invitational-greybox');controller.refresh();assert.equal(navigateTo("jungle"),true);settle();
   assert.equal(controller.selectedKey,"jungle");assert.equal(controllerStore.recommendedMapLevelKey(),"jungle");
   assert.ok(controllerModes.includes("walk"));

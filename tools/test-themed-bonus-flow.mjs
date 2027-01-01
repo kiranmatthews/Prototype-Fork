@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { createServer } from 'vite';
 import * as THREE from 'three';
+import { loadCampaignCourse } from './campaign-test-module.mjs';
 
 const harness = await readFile(new URL('./validate-editor-roundtrip.mjs', import.meta.url), 'utf8');
 new Function(harness.slice(harness.indexOf('function installHeadlessDom()'),
@@ -34,16 +35,24 @@ try {
   assert.equal(bonusCrateCount('unknown-editor-parent'), 27);
   for (const entry of BONUS_LEVEL_ENTRIES)
     assert.equal(findLevel(entry.id)?.data, entry.data, `room ${entry.id} has no direct editor entry`);
+  // The two previous chase layouts must keep their original rooms, even
+  // after loading the current campaign courses with their themed bonuses.
+  const oldRiverRoom = resolveBonusLevel('rumblewater-run');
+  const { isGreyboxLevel } = await server.ssrLoadModule('/src/greyboxLevels.ts');
   for (const parent of CAMPAIGN_LEVELS.filter(entry => levelAllowsBonus(entry.levelId))) {
-    // Unassigned entrances share the terrace route without adding duplicate menu entries.
-    if (parent.levelId === 'hollowwake-descent') {
-      assert.equal(authoredBonusLevel(parent.levelId), undefined);
-      assert.equal(resolveBonusLevel(parent.levelId), defaultRoom);
-      continue;
+    await loadCampaignCourse(server, parent);
+    if (isGreyboxLevel(parent.levelId)) {
+      const direct = findLevel('bonus-' + parent.levelId);
+      assert.ok(direct?.data, parent.name + ' missing its room in the editor');
+      assert.equal(resolveBonusLevel(parent.levelId), direct.data, parent.name + ' entered another room');
     }
     assert.ok(authoredBonusLevel(parent.levelId), `${parent.name} still uses the shared fallback`);
     if (parent.fallbackLevelId) assert.equal(resolveBonusLevel(parent.fallbackLevelId), resolveBonusLevel(parent.levelId));
   }
+
+  assert.equal(resolveBonusLevel('rumblewater-run'), oldRiverRoom);
+  assert.equal(authoredBonusLevel('hollowwake-descent'), undefined);
+  assert.equal(resolveBonusLevel('hollowwake-descent'), defaultRoom);
 
   let rooms = 0, blocked = 0;
   for (const parentId of [...CAMPAIGN_LEVELS.filter(entry => !entry.placeholder).map(entry => entry.levelId), 'unknown-editor-parent']) {

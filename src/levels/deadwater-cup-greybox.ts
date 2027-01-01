@@ -14,7 +14,7 @@
 // It carries `toonPark`: it is ridden by the rules of the archived Shopify parks and drawn in their toon light and ink, with
 // paints, weather, sky and sea of its own (docs/LEVEL_FILE_FORMAT.md).
 //
-// The Spooky Shores competition runs here. Its cup opens Tunnelbore Tracks.
+// The Spooky Shores competition runs here. Its cup opens Ripcord River.
 import { deadwaterCupPark } from './deadwater-cup-park/park';
 
 export const DEADWATER_CUP_GREYBOX_LEVEL = deadwaterCupPark();

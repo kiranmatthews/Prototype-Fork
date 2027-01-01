@@ -26482,3 +26482,38 @@ kept the original centre and speed with 40 cm less travel at each end.
 The lab exported all 39 bind poses and motion takes to Blender. At
 native resolution, Chromium checked all 35 courses, both directions of
 fire and undo, redo, save and reload of a gun’s reach in a user course.
+
+## 2027-01-01 — Tunnelbore Tracks and Ripcord River change islands
+
+The new route was playable locally about two minutes after the request.
+Tunnelbore Tracks follows Banana Bay at stop 4 on Motu Motu. The harder
+Ripcord River chase follows Deadwater Cup at stop 18 on Spooky Shores.
+Both keep their course IDs, medal times and authored rooms.
+
+Untouched maps adopt the new positions. Custom map coordinates survive.
+A saved Ripcord clear keeps its rewards and replay access. If both roads
+out of Ripcord are locked, a player saved there can resume at the same
+Motu Motu pad. The earlier clear opens Slipstream once Deadwater Cup is won.
+
+The campaign tests checked the route, old saves and both cup gates.
+At MAX/native, Chromium launched both courses from Level Select, entered
+Willowmill Cache (37 crates) and Sluicekeeper’s Cache (42 crates), and
+returned to the same parent runs with no console errors.
+
+## 2027-01-01 — More time under bouncing crates
+
+About three minutes from the request to the first playable change.
+Boxes launched by a wooden or steel arrow now rise 3.73 m every 70 ticks,
+up from 3.38 m every 59 ticks at 60 Hz. That gives a rider 47 ticks
+with at least two metres of clearance, up from 38. Ordinary stack drops
+keep their original gravity. Player jumps and stomps are unchanged.
+
+In Banana Bay Bonus, pulling back for 22 ticks after the green switch
+used to put the rider under the first descending weight. The same inputs
+at MAX/native now clear both and earn 45/45 with no bails, deaths or
+console errors. Riding straight through also earned 45/45. Skipping the
+high switch still left 42/45.
+
+TypeScript and the crate jump checks passed. The [tower fixture](../tools/test-crate-jump-parity.mjs)
+also checks that a box keeps its bounce gravity after the wooden arrow
+breaks and returns to ordinary gravity on reset.
