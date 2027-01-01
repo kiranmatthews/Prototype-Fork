@@ -20,6 +20,10 @@ export function addSpringPad(back:T.Bone,post:T.Bone,part:Part,w:number,h:number
 // stops and piston halves are rigid. Only the exposed coil changes length.
 const width=1.65, depth=2, top=1.4, base=.2, cap=.25, gap=top-base-cap;
 
+export function springStroke(time?:number){
+  return time===undefined ? 0 : gap*(flex.impulse[0]+flex.impulse[1])*enemyElasticPulse(time,.45);
+}
+
 export function createSpring(j:Readonly<Record<string,T.Bone>>,h:number){
   const group=new T.Group();
   group.name='Spring';group.visible=false;
@@ -77,9 +81,9 @@ export function createSpring(j:Readonly<Record<string,T.Bone>>,h:number){
   }
   function update(time:number){
     // Use the existing bounce clock even on a zero-dt render or replay.
-    const stroke=(flex.impulse[0]+flex.impulse[1])*enemyElasticPulse(time,.45);
-    coil.scale.y=1+stroke;
-    deck.position.y=top-cap+gap*stroke;
+    const offset=springStroke(time);
+    coil.scale.y=1+offset/gap;
+    deck.position.y=top-cap+offset;
   }
   function reset(){
     group.visible=false;

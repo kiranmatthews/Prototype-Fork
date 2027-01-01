@@ -20,6 +20,14 @@ export class BoulderLightning {
   }
   this.light.position.y=2;if(lamp)this.group.add(this.light);
  }
+ inheritPlaytestState(old:BoulderLightning):void {
+  this.strikes=old.strikes;
+  if(!old.group.visible)return;
+  // The strike pattern is deterministic for its index.
+  this.strikes--;
+  this.strike(old.group.position);
+  this.update(old.age);
+ }
  strike(at:THREE.Vector3):void {
   this.age=0;this.strikes++;this.group.position.copy(at);this.group.visible=true;
   const points=Array.from({length:19},(_,i)=>new THREE.Vector3(i===0?0:Math.sin(i*12.3+this.strikes)*(.4+i*.035),.8+i*2,

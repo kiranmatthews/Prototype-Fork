@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Enemy, Level } from '../level';
+import { ORB_RADIUS, sweptSphereHitsBox } from './orbPath';
+import { acceptsStomp } from './landing';
 import { BEATS, enter } from './tactics';
 import { ENEMY_ROSTER } from './catalog';
 import { fitSkimmerBoxes, touchesSkimmer } from './skimmer';
@@ -55,7 +57,7 @@ export function enemyHurtBox(out: THREE.Box3, body: THREE.Box3): THREE.Box3 {
   return out.copy(body).expandByVector(HURT_INSET);
 }
 
-const relative=new THREE.Vector3(), motion=new THREE.Vector3(), nearest=new THREE.Vector3(), sample=new THREE.Vector3();
+const relative=new THREE.Vector3();
 
 /** Player and projectile each moved once. Work in the current player's
  * frame. Clip broad misses first, then minimize distance to the rounded
@@ -64,26 +66,12 @@ export function enemyProjectileHits(player:THREE.Box3,pr:Level['projectiles'][nu
     before?:THREE.Vector3, after?:THREE.Vector3, spin=false):boolean {
   if(pr.mode==='return'||(spin&&!pr.mode))return false;
   const p=pr.mesh.position;
-  if(!pr.mode)return player.intersectsBox(pr.box)&&player.distanceToPoint(p)<=.32;
+  if(!pr.mode)return player.intersectsBox(pr.box)&&player.distanceToPoint(p)<=ORB_RADIUS;
   const r=spin?.4:.30;
   if(player.distanceToPoint(p)<=r)return true;
   if(!before||!after||before.distanceToSquared(after)>4||!pr.previous)return false;
   relative.subVectors(after,before).add(pr.previous);
-  for(const k of ['x','y','z'] as const){
-    if(Math.max(p[k],relative[k])+r<player.min[k]||Math.min(p[k],relative[k])-r>player.max[k])return false;
-  }
-  if(player.distanceToPoint(relative)<=r)return true;
-  motion.subVectors(p,relative);
-  let lo=0,hi=1;
-  for(let i=0;i<10;i++){
-    const u=(lo+hi)/2;
-    sample.copy(relative).addScaledVector(motion,u);
-    player.clampPoint(sample,nearest);
-    if(nearest.distanceToSquared(sample)<=r*r)return true;
-    if(nearest.sub(sample).dot(motion)>0)lo=u;
-    else hi=u;
-  }
-  return false;
+  return sweptSphereHitsBox(relative,p,player,r);
 }
 
 export function enemyBodyHits(e:Enemy, hurt:THREE.Box3):boolean {
@@ -92,11 +80,17 @@ export function enemyBodyHits(e:Enemy, hurt:THREE.Box3):boolean {
   if(e.kind==='spiker')return touchesSpiker(e,hurt);
   if(e.kind==='crossing')return touchesCrossing(e,hurt);
   if(e.kind==='orbit')return touchesOrbit(e,hurt);
-  if(e.kind==='slider'||e.kind==='grunt'||e.kind==='shutters'||e.kind==='duelist')return touchesRoundBody(e,hurt);
   if(e.kind==='sweeper')return touchesSweeper(e,hurt);
   if(e.kind==='spinner')return touchesSpinner(e,hurt);
   if(e.kind==='dropper')return touchesDropper(e,hurt);
-  return hurt.intersectsBox(e.mind.contactBox);
+  if(e.kind==='slider'||e.kind==='grunt'||e.kind==='shutters'||e.kind==='duelist'){
+    if(!touchesRoundBody(e,hurt))return false;
+    // These three already have rounded shoulders and a stable front
+    // through every stride. Clip the moving feet under a ledge, not
+    // the band between a runner's shoulders and the slide-only rim.
+    if(e.kind!=='shutters'&&hurt.min.y>=e.box.min.y)return true;
+  }else if(!hurt.intersectsBox(e.mind.contactBox))return false;
+  return e.visual?.overlapsBody?.(hurt)??true;
 }
 
 export function deflectSpin(e: Enemy, token: object): boolean {
@@ -254,7 +248,7 @@ export function firstEnemyLanding(enemies:readonly Enemy[],before:THREE.Vector3,
     const e=enemies[i];
     if(!e.alive&&!e.shell)continue;
     const spike=e.kind==='spiker';
-    if(!spike&&!e.shell&&!(slam?e.slamKill:e.stompKill||e.kind==='press'))continue;
+    if(!spike&&!e.shell&&!acceptsStomp(e,slam))continue;
     const lid=e.shell?.box??e.box;
     if(after.y>lid.max.y+.05000001)continue;
     const t=enemyTopTime(e,before,after);

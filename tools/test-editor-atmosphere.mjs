@@ -8,8 +8,9 @@ import { atmosphereRenderer } from './atmosphere-runtime-harness.mjs';
 // before the shared resolver change. Only `dark` was intentionally refreshed
 // from 55edc03's pristine Level/renderer when Nightworks became a floating-rock
 // data-backed course. Warproom, Beachfront and the four default-map sky cases
-// were refreshed for the intentional b358c213 island/shore art. All other
-// scenarios retain their existing baselines; no lighting was retuned here.
+// were refreshed for the intentional b358c213 island/shore art. The newer
+// Gouraud Vortex uses the unmodified aabe49c34 renderer in both detail modes.
+// All other scenarios retain their existing baselines.
 // This prevents source/copy tests from sharing the same accidental drift.
 const baseline = JSON.parse(await readFile(new URL('./fixtures/native-atmosphere-baseline.json', import.meta.url),'utf8'));
 // The stored baseline crosses CPU/OS/Node versions. Math.pow in Three's sRGB

@@ -87,6 +87,7 @@ import {
   defaultLevel,
   setEditorBuild,
   levelList,
+  isOverridden,
   findLevel,
   saveUserLevel,
   deleteUserLevel,
@@ -109,6 +110,7 @@ import {
   type PlayerWorldFruitSnapshot,
 } from "./player";
 import { UI, type HudState } from "./ui";
+import type { Opponent } from "./enemies/labHud";
 import { GameFlowUI, type ResultsScreenState } from "./gameFlowUI";
 import {
   WorldMapController,
@@ -166,8 +168,12 @@ import { GrindSparks } from "./grindSparks";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
+import { elementAliases, elementPresets, enemyOffset } from "./editorElements";
+import { ENEMY_KINDS } from "./enemies/types";
+import { ENEMY_NAMES } from "./enemies/catalog";
 import { deckVariants, platformFlags, platformPresets, sequenceLabels, type DeckVariant, type PlatformSequence } from "./editorPlatforms";
 import type { EditorTarget, EditorValues, EditorView, Placement, PointerSample } from "./editorPlaytest";
+import type { EditorPath } from "./editorPaths";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { puffs, PUFF_PRESETS } from "./puffs";
 import { swirls } from "./swirls";
@@ -1580,7 +1586,7 @@ let soundTraceHud: ReturnType<typeof createSoundTraceHud> | undefined;
   }
   ui.syncTuningReadouts();
 }
-const crackedDisplay=new CrackedDisplay();
+const crackedDisplay=new CrackedDisplay(TOUCH_PRESENTATION);
 let competition: JungleCupEvent | null = null;
 const competitionUI = new CompetitionPresentation(handleCompetitionAction, {
   bonusAvailable: () => level.allowsBonus && !level.bonusRoundCompleted,
@@ -1731,7 +1737,10 @@ ui.setLifeCheatEnabled(shellBypass);
 // Resolve the destination before constructing any world. Even a locally edited
 // greybox needs its source registered first for migrations and Restore Original.
 const linkedLevelId = playtestRequested ? playtestParams.get("level") : null;
-const reopenEditor = !linkedTool && localStorage.getItem("solProtoEditorOpen") === "1";
+// A separate placement practice tab should neither resume nor clear the
+// editor the designer still has open in the original tab.
+const practiceKey = linkedLevelId && playtestParams.get('encounter');
+const reopenEditor = !linkedTool && !practiceKey && localStorage.getItem("solProtoEditorOpen") === "1";
 const editorTarget = reopenEditor ? localStorage.getItem("solProtoEditorTarget") : null;
 async function resolveStartupLevel(): Promise<LevelEntry> {
   const candidates = [
@@ -2097,6 +2106,26 @@ if (shellBypass) gameFlow.hide();
 else gameFlow.showLaunch();
 syncCompetitionLevel(false);
 
+let practice: { level: Level; focus: Opponent; stop: number; pending: boolean } | undefined;
+if (practiceKey && linkedLevelId === current.id && isCampaignLevel(current.id) &&
+    !level.boss && !level.runMode && !linkedTool && !playtestParams.has('cutscene')) {
+  const edited = isOverridden(current.id);
+  if (!edited) {
+    try {
+      const { coursePractice } = await import('./enemies/coursePlacements');
+      const { practiceOpponent } = await import('./enemies/practice');
+      const post = (await coursePractice(current.id)).find(p => p.key === practiceKey);
+      const focus = post && practiceOpponent(level, post);
+      if (post && focus) practice = { level, focus, stop: post.stop, pending: true };
+    } catch (error) {
+      console.warn('Could not match the practice placement.', error);
+    }
+  }
+  if (!practice) ui.showDebugMessage('debug-control', 'COURSE START',
+    edited ? 'Playing your local edit. Practice links use the published course.' :
+      'This placement changed. Choose it again in the Enemy Lab.', 4500);
+}
+
 // Every solid mesh in the world both casts and receives. It's a whole-scene
 // traverse rather than per-builder flags because the builders are hundreds of
 // call sites and a missed one reads as a hole in the lighting. Things that are
@@ -2201,6 +2230,7 @@ function rememberLevel(id: string): void {
   const url = new URL(window.location.href);
   if (!url.searchParams.has("playtest") || !url.searchParams.has("level") || url.searchParams.get("level") === id) return;
   url.searchParams.set("level", id);
+  url.searchParams.delete("encounter");
   try { history.replaceState(history.state, "", url); }
   catch { /* Embedded previews can restrict history writes. */ }
 }
@@ -3657,19 +3687,44 @@ const editorApi = {
       version: 2,
       guidance: "Skydive, use the editor API first. Run const editor = window.__game.editorApi and const state = await editor.context(). Keep the current camera unless asked to switch.",
       targets: "Check state.course and state.level. Use state.pointer.index for a mouse hit, state.index for the selection, state.here for support or state.ahead. Confirm an ambiguous target with await editor.inspect(index, true).",
-      placement: "Use type crate or " + Object.keys(platformPresets).join(", ") +
+      placement: "Use type crate or " + [...Object.keys(platformPresets), ...Object.keys(elementPresets)].join(", ") +
         ". phasepad vanishes, slotstep withdraws. Use at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
-      fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose axis from state.options.axis. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
+      fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose selectors from state.options, including axis, loopKind, surface, dir and vkind. liveFields update in place. For crates use kind alone with a value from options.kind. Only change switch kinds on one independent crate at a time.",
+      elementAliases: { ...elementAliases },
+      foes: Object.fromEntries(ENEMY_KINDS.map(foe => [foe, { name: ENEMY_NAMES[foe], floorOffset: enemyOffset(foe) }])),
+      enemies: "Use type enemy with foe from help().foes, or edit foe from options.foe. Set range, speed and yaw for patrols. Use fireRange in metres for sentry and burst, or 0 to restore the default. Inspect enemyReview for reach and links to compare size or test the current approach on a flat lane.",
+      assemblies: "Use duplicate(indices, [dx,dy,dz], level) to copy a set in one edit. Read the returned selection for its new indices. remove(indices, level) deletes only those pieces, in one edit. Pass a single index or a list, including all groupIndices. Both require the current level ID. Re-check indices after deletion, undo or redo.",
+      wiring: "Use switchCrate (yellow !) and switchPlatform, or set outline on a supported mesh or crate. Ungrouped yellow switches activate ungrouped outlines. group([switchIndex, ...targetIndices], level) wires a separate set and automatically outlines ordinary crates in it. Converting a loop to an outline or scenery keeps its mesh and removes its automatic ride. Read switchLinks.targets or .switches. Include all groupIndices to nest or ungroup an existing group. nitroSwitch detonates Nitro course-wide.",
+      trials: "Use editCourse with goldTime, silverTime or bronzeTime in seconds. A target can adjust the omitted neighbours. Set customMedals:false to reset. To change the sky, use courseOptions.sky. gasTorches, keepPlayFog and jungleAtmosphere take booleans.",
+      objectives: "Use editCourse with gentle for beginner rules, or objective from courseOptions.objective. Archive allows independent crystals. Challenge requires all crystals. Tokens turns Wumpa into park goals. copyAsPark(level) saves this course and switches to a separate skatepark without the trial clock and combo orb. Only use it when asked for a new park.",
+      camera: "Use editCourse to set camDist, camHeight, camPitch, camFov and holdJumpHeight. Set cameraLookAhead (0–30 m), cameraAirLift (0–1), trampolineWeight (0–1) or trampolineSideTilt (0–60 degrees). Disable cameraRig, airLiftOverride or trampolineCamera to restore automatic settings.",
+      verticalWrap: "Use editCourse with wrapHeight 32 to 2048 m to repeat a course vertically. Keep a clear gap at wrapBottom and the top. wrapHeight 0 turns this off. wrapYaw rotates successive copies by up to 45 degrees either way around wrapCenterX, wrapCenterZ. wrapCamera enables the spring camera. landingPool selects a soft landing marker.",
+      forks: "Use editRailFork({paths:[[a],[b,c]]}, level) with stationary open grind rail indices. This guides the camera and steering, one line over a, another over b then c. Read railForks(level). Pass index to patch a fork, fit:true to refit, line:'course' to recopy camera nodes or remove:true to unlink. Set from and to as [x,y,z].",
+      downhill: "Use downhill(level) to read the road and editDownhill({halfWidth:5,traffic:[{kind:'cart',at:60,way:'up',speed:7},{kind:'stones',at:110,from:-1},{kind:'cones',at:140,side:1,length:20}]},level). Uses 3+ camera nodes at floor height. With none it adds a lane from spawn to exit or use fromSelection:true. Inspect roadNodes, then edit roadWidth on a node (full width or 0 for default). Lists replace whole lists. Use {remove:true} to disable downhill rules, keeping nodes.",
+      kite: "Read kite(level) for the active tow. editKite({path:[[x,y,z],...], pickup:4, release:58, speeds:[[0,16]], flights:[{at:[8,40],rope:9,swing:56}]},level) uses horizontal metres from the first node. Use fromSelection:true for terrain, wood path or routed boulder. Optional pulse is [period,offset] seconds. Lists replace whole lists. Clear optional fields with null. Use {straight:true} or {remove:true} alone.",
+      chase: "Use chase(level) to read the pursuit. editChase({path:[[x,y,z],...], radius:2.5, speed:8, headStart:12},level) sets a rolling floor route. Use fromSelection:true to copy a terrain, wood path or routed boulder. Arrays replace whole lists. Use {remove:true} alone to remove the chase.",
+      minefields: "Read minefields(level). Use editMinefield({p:[x,y,z],s:[width,depth]}, level) for mined ground. Add spots [[x,z,radius]] and rectangles [[x,z,width,depth]] for safe areas, or charges [{p:[x,y,z],plate:[width,depth],cover:'hatch'}] for individual TNT (kind 'nitro' or 'dud' optional). Pass id from minefieldIds to update. Moving p carries children unless replacing their lists in world coordinates. Wire a rail with minefieldTrap set to an id or 'off'. Remove with {id,remove:true}.",
+      tides: "Inspect a tidal pool for tideId. On a wood, Nitro or TNT crate, edit tidePool and landings (2 to 8). stop2X, stop2Z etc. are offsets from its dry home. Use tidePool: 'off' to detach.",
+      path: "When inspect() returns path, use editPath(path, index, level). Replace nodes as a list in world metres. Keep x and z, plus y, radius, bank (degrees) and width where shown. Use closed or curve (corner/spline) only where shown.",
+      courseSettings: "Use editCourse(values, level) with keys from state.courseSettings. Spawn and startOnBoard apply on a fresh start. Set boardX, boardY, boardZ to require a board pickup at those feet coordinates. Remove with boardPickup: false. Ledge assist is 0 to 1. fallRecoveryDrop takes 8 to 120 metres or 0 to disable. hugeDropBail controls big spring landings. Other switches take booleans.",
+      elements: Object.fromEntries(Object.entries(elementPresets).map(([type, preset]) =>
+        [type, { label: preset.label, group: preset.group, floorOffset: preset.offset, hint: preset.hint }])),
       platforms: {
         switches: [...platformFlags], conversionTypes: [...deckVariants], sequences: { ...sequenceLabels },
         guide: "Inspect an index or ordered list first. options.convertTo and options.sequence list valid actions. The first piece sets the clock. Use convertTo or sequence alone in edit, or call convert or sequence. Read selectedPieces[].timing to verify each turn.",
         motion: "Set axis and orbit before or with the matching radius fields. A Y orbit uses radiusX and radiusZ. Enable pickupLift on an eligible vertical mover, disable it before changing its route. Use walkableTop on visible solid walls.",
       },
       methods: [
-        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])",
+        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)", "copyAsPark(level)", "railForks(level)", "editRailFork(change, level)", "downhill(level)", "editDownhill(change, level)", "kite(level)", "editKite(change, level)", "chase(level)", "editChase(change, level)", "minefields(level)", "editMinefield(change, level)",
+        "editPath({nodes: [{x: 0, y: 1, z: 0}, {x: 3, y: 2, z: -10}]}, railIndex, level)",
         "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
+        "edit({tidePool: pool.tideId, landings: 3, stop2X: 3, stop3Z: 2}, crate, level)",
         "edit({axis: 'y', orbit: true, radiusX: 5, radiusZ: 3}, index, level)",
         "edit({pickupLift: true, pickupFloorY: 0}, index, level)", "edit({walkableTop: true}, index, level)",
+        "edit({surface: 'sticky', pace: 1.4}, index, level)", "edit({loopKind: 'side', loopRadius: 5, loopWidth: 2, loopExitOffset: 3.2}, index, level)",
+        "edit({length: 6, swingAmp: .7, ferryRange: 5, axis: 'x'}, index, level)", "edit({sideOn: true, fatalOnFoot: true}, halfpipe, level)",
+        "duplicate([index, ...], [3, 0, 0], level)", "remove([index, ...], level)",
+        "group([switchIndex, platformIndex], level)", "ungroup(state.groupIndices, level)",
         "convert('mover', target, level)", "sequence('takeTurns', [first, second], level)",
         "preview({type: 'crate', at: 'pointer'}, level)", "create(spec, level) or create(undefined, level) to place the preview",
         "cancelPreview()", "undo()", "redo()", "save()", "view('player' | '3d' | 'x' | 'y' | 'z')", "close()",
@@ -3699,6 +3754,86 @@ const editorApi = {
     return { level: instance.targetId, pieces: instance.nearby(limit, search) };
   },
   edit: editInspection,
+  async editPath(value: Partial<EditorPath>, target: EditorTarget = "selected", expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    if (Array.isArray(target)) throw new Error("Edit one path at a time");
+    instance.selectTarget(target);
+    instance.editPath(value);
+    return instance.inspectSelection();
+  },
+  async railForks(expectedLevel?: string) {
+    return (await editingCourse(expectedLevel)).railForks();
+  },
+  async editRailFork(change: unknown, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.editRailFork(change);
+    return instance.inspectSelection();
+  },
+  async downhill(expectedLevel?: string) {
+    return (await editingCourse(expectedLevel)).downhill();
+  },
+  async editDownhill(change: unknown, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.editDownhill(change);
+    return instance.inspectSelection();
+  },
+  async kite(expectedLevel?: string) {
+    return (await editingCourse(expectedLevel)).kite();
+  },
+  async editKite(change: unknown, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.editKite(change);
+    return instance.inspectSelection();
+  },
+  async chase(expectedLevel?: string) {
+    return (await editingCourse(expectedLevel)).chase();
+  },
+  async editChase(change: unknown, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.editChase(change);
+    return instance.inspectSelection();
+  },
+  async minefields(expectedLevel?: string) {
+    return (await editingCourse(expectedLevel)).minefields();
+  },
+  async editMinefield(change: unknown, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    const minefieldId = instance.editMinefield(change);
+    return { ...instance.inspectSelection(), minefieldId };
+  },
+  async copyAsPark(expectedLevel: string) {
+    if (!expectedLevel) throw new Error("Pass the source level ID to copy as a skatepark");
+    const instance = await editingCourse(expectedLevel);
+    instance.copyAsPark();
+    return instance.inspectSelection();
+  },
+  async editCourse(values: EditorValues, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.editCourse(values);
+    return instance.inspectSelection();
+  },
+  async duplicate(indices: number | number[], offset: number[], expectedLevel: string) {
+    if (!expectedLevel) throw new Error("Pass the current level ID to duplicate pieces");
+    const instance = await editingCourse(expectedLevel);
+    instance.duplicateTargets(indices, offset);
+    return instance.inspectSelection();
+  },
+  async remove(indices: number | number[], expectedLevel: string) {
+    if (!expectedLevel) throw new Error("Pass the current level ID to remove pieces");
+    const instance = await editingCourse(expectedLevel);
+    instance.removeTargets(indices);
+    return instance.inspectSelection();
+  },
+  async group(indices: number[], expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.groupTargets(indices);
+    return instance.inspectSelection();
+  },
+  async ungroup(indices: number[], expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.groupTargets(indices, true);
+    return instance.inspectSelection();
+  },
   convert(type: DeckVariant, target: EditorTarget | number[] = "selected", expectedLevel?: string) {
     return editInspection({ convertTo: type }, target, expectedLevel);
   },
@@ -5687,6 +5822,11 @@ function advanceFrame(nowMs: number): void {
       if(current.id==='enemy-lab')input.enemyLabRole=ui.selectEnemyLesson(requestedEnemy);
       requestedEnemy=null;
     }
+    if (practice && recording && (practice.pending || input.restartPressed)) {
+      if (practice.level === level && !editor.active && !competition && !level.runMode &&
+          (input.restartPressed || !recorder.frames)) input.practiceStart = practice.stop;
+      practice.pending = false;
+    }
     if (recording) { coach?.lend(input); recorder.record(input, player.camDir); }
     // The board's wall kick as the Shopify park draws it, wherever its rules hold (takes from before wallPlantBody.ts).
     player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
@@ -5871,9 +6011,10 @@ function advanceFrame(nowMs: number): void {
   }
   // Read the final physics step. Conversions, deaths and checkpoint jumps
   // must change the card on the very frame the player sees them.
-  ui.setEnemyLab(current.id === 'enemy-lab' && !gameFlow.blocksGameplay && !editor.active && !paused &&
+  if (practice && (practice.level !== level || editor.active || replayer.active || level.runMode)) practice = undefined;
+  ui.setEnemyLab((current.id === 'enemy-lab' || practice) && !gameFlow.blocksGameplay && !editor.active && !paused &&
     player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished' ? level : undefined,
-    player.pos.z, player.pos.x, player.boardCombat);
+    player.pos.z, player.pos.x, player.boardCombat, practice?.focus, player.pos.y);
   renderGameplayScene(dt, true, level.hudMode !== "hub");
   // Fruit, icons and the HUD were composed together above.
     frameStats.cameraTargetX = camTarget.x;

@@ -95,6 +95,15 @@ export class DownhillRoad {
     for (let i = 1; i <= last; i++) this.headings[i] = this.headings[i - 1] + wrap(this.headings[i] - this.headings[i - 1]);
   }
 
+  /** The player and the traffic keep their distance only on the same
+   * physical route. A speed, edge or colour edit leaves distances intact. */
+  samePath(other: DownhillRoad): boolean {
+    return this.nodes.length === other.nodes.length && this.nodes.every((p,i) => {
+      const q = other.nodes[i];
+      return p.x===q.x && p.y===q.y && p.z===q.z;
+    });
+  }
+  get stations(): readonly number[] { return this.arc; }
   get halfWidth(): number { return this.data.halfWidth; }
   get earth(): string { return this.data.earth ?? '#a07c5c'; }
   halfWidthAt(s: number): number { return this.read(this.widths, s); }

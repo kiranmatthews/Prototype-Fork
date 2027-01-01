@@ -129,7 +129,7 @@ export function validChargeRules(value: ChargeRules): boolean {
 }
 
 /** A foot sets a charge off within this of its middle; a bundle's own half width and half a shoe. */
-const FOOT_REACH = .78;
+export const FOOT_REACH = .78;
 /** So much of a bed's edge may be trodden on for nothing, where there is good ground beside it. Two wrong beds side by side
  * have no such seam between them: there is no line to run along. */
 export const BED_EDGE = .4;
@@ -394,6 +394,41 @@ export class BuriedCharges {
     return gone;
   }
   /** Back to life at a checkpoint: what was a crater when it was banked still is. What he found with his feet is marked. */
+  /** A live edit rebuilds the course, sometimes inserting charges before an
+   * active fuse. Preserve each unchanged charge once, in ignition order, and
+   * return its old index for checkpoint banks. Never reuse the old objects. */
+  inheritPlaytestState(previous: BuriedCharges): number[] {
+    const byPlace = new Map<string, Charge[]>();
+    const key = (c: Charge) => c.field + "/" + JSON.stringify(c.data);
+    for (const c of previous.list) {
+      const id = key(c), entries = byPlace.get(id);
+      if (entries) entries.push(c); else byPlace.set(id, [c]);
+    }
+    const matched = new Map<Charge, Charge>();
+    const indices = this.list.map(c => {
+      const old = byPlace.get(key(c))?.shift();
+      if (!old) return -1;
+      matched.set(old, c);
+      c.state = old.state; c.t = old.t; c.stepped = old.stepped; c.found = old.found;
+      c.blow = old.blow?.clone();
+      if (previous.falls.has(c.field)) this.falls.set(c.field, previous.falls.get(c.field)!);
+      return old.index;
+    });
+    for (const lamp of this.lamps) {
+      const old = previous.lamps.find(l => lamp.field === l.field && lamp.at.equals(l.at));
+      if (old) lamp.out = old.out;
+    }
+    this.burning = previous.burning.flatMap(old => matched.get(old) ?? []);
+    this.touched = previous.touched && matched.get(previous.touched) || null;
+    this.listener.copy(previous.listener);
+    this.aloft = previous.aloft;
+    if (this.burning.some(c => c.state === 'lit')) {
+      this.trod.copy(previous.trod); this.treading = previous.treading;
+      this.wiredAt.copy(previous.wiredAt); this.wiredFor = previous.wiredFor;
+    }
+    return indices;
+  }
+
   reset(hard: boolean, banked?: readonly boolean[], fell?: number): void {
     if (hard) this.falls.clear();
     else {

@@ -78,6 +78,20 @@ the pointer. **M** hides the tools. Skydive should always start with the
 [in-page editor API](docs/EDITOR_PLAYTEST.md#skydive), even with the tools hidden.
 Use [Skydive's platform controls](docs/EDITOR_PLAYTEST.md#platform-controls-for-skydive)
 to change routes, convert blocks and sequence steps in the running game.
+See [Climbing, surfaces and skate lines](docs/EDITOR_PLAYTEST.md#climbing-surfaces-and-skate-lines)
+for ladders, rigging, ropes, suspension bridges, water, sticky floors, loops and pipes.
+The ADD palette, **Add object** and the Skydive API share these presets.
+To reveal a bridge on impact, pair a yellow **!** crate with a
+[switch platform](docs/EDITOR_PLAYTEST.md#switches-and-outline-platforms).
+Select the switch to see which pieces it controls.
+Search ADD for **Board pickup**, [Mined ground](docs/EDITOR_PLAYTEST.md#mined-ground),
+[Vertical wrap](docs/EDITOR_PLAYTEST.md#repeating-a-course-vertically),
+[Kite tow](docs/EDITOR_PLAYTEST.md#kite-tow), **Boulder chase**,
+[Rail forks](docs/EDITOR_PLAYTEST.md#rail-forks) or
+[Downhill road](docs/EDITOR_PLAYTEST.md#downhill-roads-and-traffic).
+Under **PROJECT → Traversal, hazards & environment**, use **Jump to section**
+to find those controls, [exit goals](docs/EDITOR_PLAYTEST.md#exit-goals-and-beginner-rules)
+and [camera settings](docs/EDITOR_PLAYTEST.md#follow-camera).
 
 To [build a moving or timed section](docs/EDITOR_PLAYTEST.md#designing-moving-and-timed-obstacles),
 choose **Add object** or select an existing block and use **Convert to**.

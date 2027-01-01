@@ -16,7 +16,7 @@ export interface RailChoiceProjection {
  * This never moves a rider or changes the native rail/collision physics. */
 export class RailChoices {
   readonly paths:RailChoicePath[]=[];
-  private bindings=new Map<Rail,{path:RailChoicePath;start:number}[]>();
+  private bindings=new Map<Rail,{path:RailChoicePath;start:number;reverse:boolean}[]>();
   constructor(readonly course:CoursePath,data:RailNavigationData,rails:readonly Rail[],readonly planar=false) {
     const byName=new Map(rails.map(rail=>[rail.object.userData.sourceName as string,rail]));
     for(const group of data.railChoices??[]) {
@@ -25,7 +25,7 @@ export class RailChoices {
       for(const names of group.paths) {
         const strand=names.map(name=>byName.get(name));
         if(strand.some(rail=>!rail))continue;
-        const knots:CourseKnot[]=[[...group.from,28]],spans:{rail:Rail;start:number}[]=[];
+        const knots:CourseKnot[]=[[...group.from,28]],spans:{rail:Rail;start:number;reverse:boolean}[]=[];
         let length=0;
         const append=(p:THREE.Vector3)=>{
           const previous=knots[knots.length-1],d=Math.hypot(p.x-previous[0],p.y-previous[1],p.z-previous[2]);
@@ -33,14 +33,21 @@ export class RailChoices {
           length+=d;knots.push([p.x,p.y,p.z,12]);
         };
         for(const rail of strand as Rail[]) {
-          append(rail.points[0]);const begin=length;
-          for(const p of rail.points.slice(1))append(p);
-          spans.push({rail,start:begin});
+          // A yaw-zero bar is authored toward +Z, while a course commonly
+          // runs toward -Z. Orient the guide only. The rider's rail, grind
+          // direction and physical distance along that rail stay untouched.
+          const [x,y,z] = knots[knots.length-1], previous = new THREE.Vector3(x,y,z);
+          const last = rail.points.length-1;
+          const reverse = previous.distanceToSquared(rail.points[last]) < previous.distanceToSquared(rail.points[0]);
+          append(rail.points[reverse ? last : 0]);
+          const begin=length;
+          for(let i=1;i<=last;i++) append(rail.points[reverse ? last-i : i]);
+          spans.push({rail,start:begin,reverse});
         }
         append(new THREE.Vector3(...group.to));
         const path:RailChoicePath={index:this.paths.length,start,end,course:new CoursePath(knots,planar)};
         this.paths.push(path);
-        for(const span of spans){const list=this.bindings.get(span.rail)??[];list.push({path,start:span.start});this.bindings.set(span.rail,list);}
+        for(const span of spans){const list=this.bindings.get(span.rail)??[];list.push({path,start:span.start,reverse:span.reverse});this.bindings.set(span.rail,list);}
       }
     }
   }
@@ -84,7 +91,8 @@ export class RailChoices {
     const bindings=rail?this.bindings.get(rail):undefined;
     const binding=bindings?.find(({path})=>previous===undefined||previous>=path.start-80&&previous<=path.end+80)??bindings?.[0];
     if(binding){
-      const along=binding.start+(railT??rail!.closest(position).t),path=binding.path;
+      const distance=railT??rail!.closest(position).t;
+      const along=binding.start+(binding.reverse?rail!.totalLength-distance:distance),path=binding.path;
       return {s:this.progress(path,along),distance:rail!.closestDistance(position),offset:0,route:path.index,along};
     }
     const base=this.course.project(position,previous,80);

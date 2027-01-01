@@ -214,8 +214,10 @@ try {
   for (const [direction, phase, sign] of [["rising", 0, 1], ["falling", Math.PI, -1]]) {
     level.time = 0;
     mover.phase = mover.axisV.y > 0 ? phase : phase + Math.PI;
-    level.update(CONST.fixedStep);
     player.respawn(level, true);
+    // Reset also poses the lift at the current level clock. Advance that
+    // clock once afterwards so the next step actually moves its surface.
+    level.update(CONST.fixedStep);
     player.pos.set(mover.mesh.position.x, liftTop() + 2, mover.mesh.position.z);
     player.prevPos.copy(player.pos);
     player.state = "air";

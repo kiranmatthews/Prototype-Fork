@@ -1,3 +1,4 @@
+import { practicePlacements } from './practice';
 import { CAMPAIGN_LEVELS } from '../campaign';
 import { isGreyboxLevel, loadGreyboxLevel } from '../greyboxLevels';
 import { migrateCustomLevel, type CustomLevelData } from '../level';
@@ -17,8 +18,12 @@ async function source(id:string):Promise<CustomLevelData>{
   return data;
 }
 
-export async function coursePlacements(id:string){
+export async function coursePractice(id:string){
   // Migration removes retired roles. Never run it on the editor's live copy.
   const data=migrateCustomLevel(structuredClone(await source(id)),{crateLayout:false});
-  return data.components.filter(c=>c.t==='enemy'||c.t==='grindosaurus');
+  return practicePlacements(data);
+}
+
+export async function coursePlacements(id:string){
+  return (await coursePractice(id)).map(p=>p.component);
 }

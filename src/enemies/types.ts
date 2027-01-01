@@ -56,6 +56,7 @@ export interface EnemyVisual {
   skeleton:THREE.Skeleton;
   joints:Readonly<Record<string,THREE.Bone>>;
   planted:Record<string,boolean>;
+  overlapsBody?(hurt:THREE.Box3):boolean;
   getMuzzlePosition(target:THREE.Vector3):boolean;
   getAttackPosition(target:THREE.Vector3,side?:'Left'|'Right'):boolean;
   update(dt:number,frame:EnemyAnimationFrame):void;

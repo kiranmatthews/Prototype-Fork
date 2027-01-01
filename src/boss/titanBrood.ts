@@ -112,7 +112,6 @@ export class TitanBrood {
     imp.heat = .6; imp.squash = 1; imp.squashRate = 0; imp.tilt = 0; imp.lean = 0;
     imp.x = x; imp.y = y; imp.z = z;
     imp.finger = finger; imp.yaw = .51 * imp.face;
-    this.slime.arm(finger);
     this.remember(imp);
   }
 
@@ -364,6 +363,7 @@ export class TitanBrood {
       // (a stomp is a fall onto one from the air: rolling down a wall over one is not)
       if (falling && !rider.supported && prevY >= top - .18 && p.y <= top + .3 && Math.abs(dx) < STOMP_HALF) {
         imp.state = 'squash'; imp.t = 0; imp.squash = .4; imp.squashRate = 0;
+        this.acting.swatted(imp.x,0);
         this.acting.wet('splat', .71, 1.17 + .05*imp.finger);
         this.slime.burst(imp.x, imp.y + .34, imp.z, 9, 4.6, .168);
         rider.stomped();
@@ -394,6 +394,7 @@ export class TitanBrood {
     imp.state = 'flung'; imp.t = 0;
     imp.vx = away * 15 * power; imp.vy = 9 + 3 * power; imp.vz = 7 * power;
     imp.spinRate = -away * 18; imp.heat = .2;
+    this.acting.swatted(imp.x,imp.vx);
     this.acting.wet('splat', .62, .93 + .1*imp.finger);
     this.slime.burst(imp.x, imp.y + .54, imp.z, 13, 5.7, .154);
   }

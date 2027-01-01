@@ -57,6 +57,17 @@ export class SkateCollectathon {
     }
   }
 
+  /** Restore each unchanged pickup once after a live rebuild. Authoring a
+   * new marker should never require revisiting all the earlier ones. */
+  inheritPlaytestProgress(old: SkateCollectathon, sourceIndices: number[]): void {
+    this.tokens.forEach((token, i) => {
+      if (!old.tokens[sourceIndices[i]]?.collected) return;
+      token.collected = true;
+      token.group.visible = false;
+    });
+    this.paintProgress();
+  }
+
   collect(box: THREE.Box3): string[] {
     const names: string[] = [];
     // Earn the actual high area, rather than touching its pickup through the

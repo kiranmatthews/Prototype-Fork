@@ -8,7 +8,7 @@ const fixture = {
   components:[
     {t:'platform',p:[0,-.5,4],s:[14,1,14]},
     {t:'wall',p:[5,1,-17],s:[5,2,4],nm:'Bank',yaw:24},
-    {t:'platform',p:[-4,2,-10],s:[6,2,3],nm:'Landing'},
+    {t:'platform',p:[0,2,-10],s:[6,2,3],nm:'Landing'},
     {t:'platform',p:[18,-.5,0],s:[6,1,6],lk:true},
     {t:'gate',p:[0,0,-60]},
   ],
@@ -39,6 +39,11 @@ await withPlatformCourse(fixture, {visible:false}, async ({page, api, panel, fra
       assert.equal(got.fields[key],value,'#'+index+' '+key);
     return got;
   };
+  await hidden();
+  assert.equal(initial.ahead,2);
+  const ahead = await inspect('ahead');
+  assert.equal(ahead.index,2);
+  assert.equal(ahead.name,'Landing');
   await hidden();
   const a = await make('mover',-12), b = await make('lift',0);
   const pad = await make('phasepad',12), path = await make('wallpath',24), belt = await make('conveyor',36);

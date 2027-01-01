@@ -34,6 +34,14 @@ class Tumble {
   readonly spin = new THREE.Vector3();
   resting = false;
   constructor(readonly pose: Pose, private readonly radius: number) {}
+  copy(old: Tumble): void {
+    this.pose.at.copy(old.pose.at);
+    this.pose.turn.copy(old.pose.turn);
+    this.pose.drop();
+    this.v.copy(old.v);
+    this.spin.copy(old.spin);
+    this.resting=old.resting;
+  }
   step(dt: number, ground: Ground): void {
     if (this.resting) return;
     const { at, turn } = this.pose;
@@ -219,6 +227,58 @@ export class RoadTrafficView {
       this.carts.push({ group, shade, wheels, driver, pose, tumble: new Tumble(pose, 1.05 * ROAD_TRAFFIC.cart.scale), lift: 0, placed: false });
       this.group.add(group);
     }
+  }
+
+  /** Match individual encounters, including duplicates, when an edit
+   * renumbers the scene. Keep the new road's blockers and art. */
+  inheritPlaytestState(old: RoadTrafficView): void {
+    if (!this.road.samePath(old.road) || this.road.halfWidth !== old.road.halfWidth) return;
+    this.time=old.time;
+    this.near=old.near;
+    const match = <T>(prior: T[], current: T[], key: (item:T) => string) => {
+      const map = new Map<string,number[]>();
+      prior.forEach((item,i) => {
+        const name=key(item);
+        const list=map.get(name);
+        if (list) list.push(i);
+        else map.set(name,[i]);
+      });
+      return current.map(item => map.get(key(item))?.shift() ?? -1);
+    };
+    const carts=match(old.rules.carts,this.rules.carts,c => JSON.stringify(c.meeting));
+    const models=carts.map(i => old.carts[i]);
+    this.rules.carts.forEach((cart,i) => {
+      const previous=old.rules.carts[carts[i]];
+      if (previous) Object.assign(cart,previous,{meeting:cart.meeting,look:cart.look});
+    });
+    // Model creation is asynchronous and the old group is disposed at
+    // the end of this transaction. Keep just the pose for that first draw.
+    if (models.length) void this.ready.then(() => {
+      if (this.disposed) return;
+      this.carts.forEach((cart,i) => {
+        const previous=models[i];
+        if (!previous) return;
+        cart.tumble.copy(previous.tumble);
+        cart.lift=previous.lift;
+        cart.placed=previous.placed;
+        this.move(cart,this.rules.carts[i],0);
+      });
+    });
+    const falls=match(old.rules.stones,this.rules.stones,f => f.at+"/"+f.stones[0]?.from);
+    this.rules.stones.forEach((fall,i) => {
+      const previous=old.rules.stones[falls[i]];
+      if (!previous) return;
+      fall.rolling=previous.rolling;
+      fall.stones.forEach((stone,j) => Object.assign(stone,previous.stones[j]));
+    });
+    this.placeStones(true);
+    const cones=match(old.rules.cones,this.rules.cones,c => c.s0+"/"+c.u0);
+    this.rules.cones.forEach((cone,i) => {
+      const previous=old.rules.cones[cones[i]];
+      if (!previous || previous.flung<0) return;
+      Object.assign(cone,previous);
+      this.cones!.tumbles[i].copy(old.cones!.tumbles[cones[i]]);
+    });
   }
 
   /** Before he sets off, or again from `s` after a fall. */

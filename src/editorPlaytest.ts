@@ -1,7 +1,14 @@
 import { isPlatformPreset, makePlatform, placementOffset, platformControls, platformFlags, platformPresets,
   type PlatformPreset } from './editorPlatforms';
+import { elementControls, elementChoices, elementFlags } from './editorElementControls';
+import { isDeckBlock } from './editorCues';
+import { elementPreview } from './editorElementPreview';
+import { elementKey, elementPresets, elementType, pieceSearch, isElementPreset, makeEnemy, type ElementPreset } from './editorElements';
 import * as THREE from 'three';
 import { CRATE_SIZE } from './crateDimensions';
+import { ENEMY_NAMES } from './enemies/catalog';
+import { ENEMY_KINDS } from './enemies/types';
+import { COLOURED_GEMS } from './colouredGems';
 import { buildBendyWallGeometry, type Crate, type CustomComponent, type CustomLevelData, type Level } from './level';
 import type { Player } from './player';
 
@@ -17,9 +24,13 @@ export const liveCrates = {
 export function liveCrateKind(value: unknown): value is keyof typeof liveCrates {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(liveCrates, value);
 }
+export function switchKind(kind: unknown): kind is 'bang' | 'nitrobang' {
+  return kind === 'bang' || kind === 'nitrobang';
+}
 export interface Placement {
-  type: 'crate' | PlatformPreset;
-  kind?: keyof typeof liveCrates;
+  type: 'crate' | PlatformPreset | ElementPreset;
+  kind?: keyof typeof liveCrates | 'bang' | 'nitrobang';
+  foe?: CustomComponent['foe'];
   at?: 'near' | 'rider' | 'pointer';
   x?: number;
   y?: number;
@@ -30,7 +41,17 @@ export type PointerSample = { x: number; y: number; overCanvas: boolean; canvas?
 type Point = CustomComponent['p'];
 
 export function pieceLabel(c: CustomComponent): string {
-  if (c.t === 'crate') return liveCrates[(c.kind ?? 'wood') as keyof typeof liveCrates] ?? c.kind + ' crate';
+  if (c.t === 'crate' && !switchKind(c.kind)) {
+    const name = liveCrates[(c.kind ?? 'wood') as keyof typeof liveCrates] ?? c.kind + ' crate';
+    return c.drift ? name + ' · floating on tide ' + c.drift.pool : c.outline ? name + ' · outline' : name;
+  }
+  const element = elementType(c);
+  if (element) {
+    const name = elementPresets[element].label;
+    if (c.t === 'enemy') return name + ' · ' + ENEMY_NAMES[c.foe ?? 'grunt'];
+    if (c.t === 'colouredgem' && c.gemColour) return name + ' · ' + COLOURED_GEMS[c.gemColour].label;
+    return name;
+  }
   if (c.t === 'wall' && c.invisible) return platformPresets.invisibleWall.label;
   if (c.t === 'platform' && c.tex === 'ice') return platformPresets.ice.label;
   if (c.t === 'mover') {
@@ -80,10 +101,48 @@ export function editorField(label: string): string {
 // short names used by the other decks and the inspector's switch labels.
 export function platformAliases(c: CustomComponent): Record<string, string> {
   switch (c.t) {
+    case 'crate': return Object.fromEntries(Array.from({length: 7}, (_, i) =>
+      ['x','z'].map(axis => ['stop' + (i+2) + axis.toUpperCase(), editorField('stop ' + (i+2) + ' Δ' + axis)]),
+    ).flat());
+    case 'colouredgem': return { gemColor: 'gemColour' };
+    case 'gate': return { width: 'openingWidth' };
+    case 'woodpath': return { width: 'defaultWidth', supportBaseY: 'supportFootY', structure: 'structureStyle',
+      baySpacing: 'scaffoldBay', spacing: 'plankSpacing' };
+    case 'returnportal': return { yaw: 'entranceYaw' };
+    case 'grindosaurus': return { range: 'patrol ±', speed: 'patrolSpeed', yaw: 'patrolYaw', coverage: 'requiredCoverage' };
+    case 'coastwall': return { w: 'thickness', rise: 'height' };
+    case 'bolt': return { mark: editorField('ring radius (0: none)'), flash: editorField('light 0–1'), seconds: editorField('lit for (s)'),
+      delay: 'delay (s)', every: 'every (s)', phase: 'phaseSeconds', reach: 'wakeDistance', warn: 'warningSeconds' };
+    case 'torch': return { delay: 'delay (s)' };
+    case 'stone': return { delay: 'delay (s)', axis: 'patrolAxis', range: 'patrol ±', 'patrol ±z': 'patrol ±' };
+    case 'enemy': return { wake: 'wakesWithinM', phase: 'roundBegunS', cycle: 'roundS',
+      windup: editorField('windup s (0 = default)'), recovery: editorField('recovery s (0 = default)') };
+    case 'ladder': case 'ropeladder': case 'rigging': return { len: 'length', swing: 'swingAmp', amplitude: 'swingAmp' };
+    case 'ropeswing': return { length: 'ropeLen', len: 'ropeLen', swing: 'swingAmp', amplitude: 'swingAmp',
+      travel: 'ferryRange', range: 'ferryRange', travelSpeed: 'ferrySpeed', travelPhase: 'ferryPhase', travelAxis: 'axis', ferryAxis: 'axis' };
+    case 'rope': return { breakTime: 'breakSecs', breakSeconds: 'breakSecs', len: 'length' };
+    case 'rail': return { travelAxis: 'axis', turnSpeed: editorField('turn °/s'), drive: 'driveM/s', settle: 'settleM/s²', wobble: 'balanceWobble', len: 'length' };
+    case 'zone': return { direction: 'dir' };
+    case 'camnode': return c.cameraView ? { yaw: 'viewYaw', radius: 'blendDistance',
+      width: 'viewWidth', height: 'viewHeight', depth: 'viewDepth',
+      cameraFov: editorField('vertical FOV'), cameraAspect: 'frameAspect',
+      cameraFollowDistance: 'followDistance', cameraFollowTargetHeight: 'targetHeight',
+      cameraFollowLead: 'lookAhead', cameraFollowAcross: 'followAcross' } : { radius: 'cornerRadius' };
+    case 'vertramp': return { radius: 'wallRadius', shape: 'vkind', copingRails: 'rails', boardOnly: 'fatalOnFoot' };
+    case 'mesh':
+      if (c.cue) return { delay: 'delay (s)', shake: 'shakeSeconds', seconds: 'moveSeconds',
+        burst: 'burstSpeed', lasts: 'solidSeconds', back: 'leaveSeconds', groundSpeedLimit: editorField('soft ground pace (m/s)') };
+      if (c.loopRadius !== undefined) return { radius: 'loopRadius', width: 'loopWidth', offset: 'loopExitOffset', loopOffset: 'loopExitOffset', profile: 'loopKind' };
+      if (c.swimDepth !== undefined || c.materialStyle === 'water' || c.materialStyle === 'jungle-stream') return { depth: 'waterDepth', tideRise: 'tideRiseM', wake: 'wakeRangeM',
+        low: 'lowHoldS', high: 'highHoldS', travel: editorField('rise / fall s'),
+        flowX: editorField('flow x m/s'), flowZ: editorField('flow z m/s') };
+      return { groundSpeedLimit: editorField('soft ground pace (m/s)'), pace: editorField('soft ground pace (m/s)') };
+    case 'platform': return { ...(c.bridgeSpan && { length: 'depth' }), groundSpeedLimit: editorField('soft ground pace (m/s)'), pace: editorField('soft ground pace (m/s)') };
     case 'conveyor': return { travelAxis: 'axis', speed: 'speedM/s', crateChutes: 'chutes' };
     case 'mover': return { travelAxis: 'axis', pickupPanels: 'pickupLift', burning: 'lit', bounce: 'bounceM/s' };
     case 'slotstep': return { depth: 'depthOutOfTheWall' };
-    case 'wallpath': return { solidCollision: 'solid' };
+    case 'wall': return { noWallrides: 'containment' };
+    case 'wallpath': return { solidCollision: 'solid', heightStart: 'startHeight', heightEnd: 'endHeight' };
     case 'spinbridge': return { openingTime: editorField('opening time (s)'), openDuration: editorField('open duration (s; 0 = latched)') };
     case 'trampoline': return { bounce: 'bounceM/s', heldJump: 'heldJump ×' };
     default: return {};
@@ -93,13 +152,28 @@ export function platformAliases(c: CustomComponent): Record<string, string> {
 /** Plan switches against an isolated piece before looking up the numeric
  * setters. The available axes, radii and lift controls depend on the final
  * configuration, never on the caller's object key order. */
-export function planPlatformEdit(c: CustomComponent, values: EditorValues) {
+export function planPlatformEdit(c: CustomComponent, values: EditorValues, data?: CustomLevelData) {
   const aliases = platformAliases(c);
   const inputs = new Map<string, EditorValues[string]>();
   for (const [name, value] of Object.entries(values)) {
     const key = Object.prototype.hasOwnProperty.call(aliases, name) ? aliases[name] : name;
     if (inputs.has(key)) throw new Error('Duplicate field ' + key);
     inputs.set(key, value);
+  }
+  // Translation carries linked world-space anchors. Apply any explicit
+  // overrides to those anchors after the move, in either input order.
+  if (inputs.has('x') || inputs.has('y') || inputs.has('z')) {
+    for (const [key, value] of [...inputs]) if (key !== 'x' && key !== 'y' && key !== 'z') {
+      inputs.delete(key); inputs.set(key, value);
+    }
+  }
+  if (c.cue && c.t === 'mesh') {
+    // Rotation carries world-space offsets. Explicit trigger and motion
+    // coordinates override it. Shake is bounded by the updated delay.
+    for (const [key,value] of [...inputs]) if (!['x','y','z','yaw','delay (s)'].includes(key)) {
+      inputs.delete(key); inputs.set(key,value);
+    }
+    if (inputs.has('solidSeconds') && !inputs.has('timedExit')) inputs.set('timedExit',true);
   }
   if (c.t === 'phasepad' || c.t === 'slotstep') {
     // A turn index and a slide duration are bounded by the new clock.
@@ -117,11 +191,77 @@ export function planPlatformEdit(c: CustomComponent, values: EditorValues) {
       inputs.set(key, value);
     }
   }
-  if (!inputs.has('axis') && !platformFlags.some(key => inputs.has(key))) return { inputs };
+  if (c.loopRadius !== undefined && inputs.has('loopExitOffset')) {
+    const offset = inputs.get('loopExitOffset')!;
+    inputs.delete('loopExitOffset');
+    inputs.set('loopExitOffset', offset);
+  }
+  if (c.t === 'woodpath' && inputs.has('supportFootY') && !inputs.has('fixedFoot'))
+    inputs.set('fixedFoot', true);
+  if (c.t === 'wallpath' && inputs.get('glide') === true && !inputs.has('containment'))
+    inputs.set('containment', true);
+  if (inputs.get('fullWallContact') === true && !inputs.has('invisible')) inputs.set('invisible', true);
+  if (c.t === 'platform' && c.stepDepth === undefined && inputs.has('stepDepth') && !inputs.has('stepBlock'))
+    inputs.set('stepBlock', true);
+  if (inputs.has('iceGrip') && !inputs.has('customIceGrip')) inputs.set('customIceGrip', true);
+  if (inputs.has('slipGravity') && !inputs.has('gravitySlide')) inputs.set('gravitySlide', true);
+  if (inputs.has(editorField('soft ground pace (m/s)')) && c.groundSpeedLimit === undefined &&
+      !inputs.has('surface') && !inputs.has('sticky') && !inputs.has('slippery'))
+    inputs.set('surface', c.tex === 'goo' ? 'sticky' : 'slow');
+  const variation = c.t === 'thorn' && (inputs.has('seed') || inputs.has('color'));
+  if (!variation && !inputs.has('axis') && ![...platformFlags, ...elementFlags, ...elementChoices].some(key => inputs.has(key)))
+    return { inputs };
+  if (['surface','slippery','sticky'].filter(key => inputs.has(key)).length > 1)
+    throw new Error('Choose one floor behavior');
+  if (inputs.get('lethal') === true && inputs.get('outOfBounds') === true)
+    throw new Error('Choose either lethal contact or a safe return');
+  if (inputs.has('loopKind') && inputs.has('loopSide')) throw new Error('Choose one loop profile');
   if (inputs.get('autoSlide') === true && inputs.has('slide'))
     throw new Error('Choose automatic slide or a slide duration');
   const draft = structuredClone(c);
   let changed = false;
+  if (variation && inputs.has('color')) {
+    const color = inputs.get('color');
+    if (typeof color !== 'string' || !/^#[a-f\d]{6}$/i.test(color)) throw new Error('Choose a #rrggbb glow color');
+    if (color !== c.color) { draft.color = color; changed = true; }
+    inputs.delete('color');
+  }
+  if (variation && inputs.has('seed')) {
+    const value = inputs.get('seed');
+    if (value === '') delete draft.seed;
+    else {
+      if (typeof value !== 'string' && typeof value !== 'number') throw new Error('Choose a numeric seed');
+      const n = editorNumber(value, c.seed ?? 0);
+      if (!Number.isInteger(n) || Math.abs(n) > 100000) throw new Error('Seed must be an integer from -100000 to 100000');
+      draft.seed = n;
+    }
+    if (c.seed !== draft.seed) changed = true;
+    inputs.delete('seed');
+  }
+  const applyElementFlag = (key: typeof elementFlags[number]) => {
+    if (!inputs.has(key)) return;
+    const flag = elementControls(draft, data).flags[key], value = inputs.get(key);
+    if (!flag) throw new Error('Unavailable control: ' + key);
+    if (typeof value !== 'boolean') throw new Error('Expected true or false for ' + key);
+    if (flag.value !== value) { flag.set(value); changed = true; }
+    inputs.delete(key);
+  };
+  // Clear incompatible crate features before attaching a tide. A scenery
+  // mesh must become a floor before choosing its contact or switch.
+  for (const key of ['outline','strapped','concealed'] as const)
+    if (inputs.get(key) === false && elementControls(draft, data).flags[key]) applyElementFlag(key);
+  if (inputs.get('solidCollision') === true) applyElementFlag('solidCollision');
+  if (inputs.get('solidCollision') === false && inputs.has('surface'))
+    throw new Error('Choose solid collision before setting floor behaviour');
+  for (const key of elementChoices) {
+    if (!inputs.has(key)) continue;
+    const choice = elementControls(draft, data).choices[key], input = inputs.get(key);
+    const value = (key === 'landings' || key === 'tidePool' || key === 'minefieldTrap') && typeof input === 'number' ? String(input) : input;
+    if (!choice || typeof value !== 'string' || !choice.choices.includes(value)) throw new Error('Invalid option for ' + key);
+    if (choice.value !== value) { choice.set(value); changed = true; }
+    inputs.delete(key);
+  }
+  for (const key of elementFlags) applyElementFlag(key);
   const apply = (key: typeof platformFlags[number]) => {
     if (!inputs.has(key)) return;
     const flag = platformControls(draft).flags[key], value = inputs.get(key);
@@ -175,16 +315,17 @@ function supported(c: Readonly<CustomComponent>, mesh: THREE.Mesh, crate?: Crate
     if (mesh.geometry.type !== (c.pts ? 'ExtrudeGeometry' : 'BoxGeometry')) return;
     const fields = c.pts ? [c.t === 'wall' ? 'height' : 'thickness'] : ['width', 'height', 'depth', 'yaw'];
     if (c.t === 'wall') fields.push('collisionHeight');
+    if (c.stepDepth !== undefined) fields.push('stepDepth');
     return [...position, ...fields];
   }
   if (c.t === 'ramp' && mesh.userData.nativeRampDeck) return [...position, 'width', 'length', 'rise', 'yaw'];
-  if (c.t === 'mesh' && !c.vert && !c.gravityTrack && !c.ridgeGrinding && c.loopRadius === undefined &&
+  if (c.t === 'mesh' && !isDeckBlock(c) && !c.vert && !c.gravityTrack && !c.ridgeGrinding && c.loopRadius === undefined &&
       c.tex !== 'rally-cloth' && c.tex !== 'treehouse-canvas') return [...position, 'scaleX', 'scaleY', 'scaleZ', 'yaw'];
 }
 
 // History contains only changed transforms and new pieces. Never serialize
 // the whole course on the input thread.
-const dimensions = ['yaw', 'rise', 'len', 'w', 'collisionHeight', 'amp', 'speed', 'phase', 'spin', 'pathYaw', 'cycle', 'beats', 'beat'] as const;
+const dimensions = ['yaw', 'rise', 'len', 'w', 'collisionHeight', 'stepDepth', 'amp', 'speed', 'phase', 'spin', 'pathYaw', 'cycle', 'beats', 'beat'] as const;
 type Transform = Pick<CustomComponent, 'p' | 's' | 'exactCrateY' | 'kind' | typeof dimensions[number]>;
 function transform(c: Readonly<CustomComponent>): Transform {
   const out: Transform = { p: [...c.p] };
@@ -197,7 +338,22 @@ function transform(c: Readonly<CustomComponent>): Transform {
 
 type Change = Transform & Partial<Pick<CustomComponent, 't'>>;
 export type EditorSnapshot = string | { base: string; delta: string };
-interface Target { mesh: THREE.Mesh; fields: string[]; bounds: THREE.Box3; crate?: Crate }
+interface Target {
+  mesh: THREE.Mesh;
+  fields: string[];
+  bounds: THREE.Box3;
+  crate?: Crate;
+  roots?: never;
+  ahead?: boolean;
+}
+// Climbables, rails, pipes and triggers can have several rendered parts
+// and a separate contact owner. An invisible rail has no mesh at all.
+type Assembly = Omit<Target,'mesh'|'roots'> & {
+  mesh: THREE.Object3D;
+  roots: THREE.Object3D[];
+  points?: THREE.Vector3[];
+  fixed: boolean;
+};
 
 /** A lookup from the regular editor's component numbers to the running
  * simulation. The Editor owns selection, field setters, validation, saving
@@ -206,7 +362,7 @@ export class PlaytestTargets {
   private readonly targets = new Map<number, Target>();
   // Pieces with multiple owners use the full validated commit. They still
   // participate in search, support selection and live bounds reporting.
-  private readonly composite = new Map<number, Target>();
+  private readonly composite = new Map<number, Target | Assembly>();
   private readonly original = new Map<number, Transform>();
   private readonly changes = new Map<number, Change>();
   private readonly projection = new THREE.Matrix4();
@@ -222,6 +378,7 @@ export class PlaytestTargets {
     // numbers cannot be assumed to identify meshes in the original world.
     if (capture) return;
     const crates = new Map(level.crates.map(crate => [crate.mesh, crate]));
+    const lines = new Map<THREE.Object3D, THREE.Vector3[]>(level.rails.map(rail => [rail.object, rail.points]));
     const seen = new Set<number>();
     for (const item of [...level.movers, ...level.crumbles, ...level.phasePads, ...level.slotSteps,
         ...level.spinBridges, ...level.conveyors]) {
@@ -229,12 +386,33 @@ export class PlaytestTargets {
       if (Number.isInteger(i)) this.composite.set(i, { mesh, fields: [], bounds: new THREE.Box3() });
     }
     for (const child of level.pickRoot.children) {
+      const c = level.playtestComponent(child);
+      if (c && !c.lk && c.t !== 'crate' && (elementType(c) || isDeckBlock(c) || c.outline) && (c.t !== 'platform' || c.bridgeSpan)) {
+        const index = child.userData.editorIdx;
+        const part = this.composite.get(index);
+        if (part?.roots) part.roots.push(child);
+        else {
+          this.composite.set(index, {
+            mesh: child, fields: [], bounds: new THREE.Box3(), roots: [child],
+            points: c.t === 'rail' && c.invisible ? lines.get(child) : undefined,
+            fixed: !c.turning && !c.bridgeSpan && !c.tide && !c.cue && !c.amp &&
+              (['ladder','rail','zone','woodpath','camnode','trickrail','vertramp'].includes(c.t) || c.t === 'mesh'),
+            ahead: !c.invisible && (['ladder','ropeladder','rigging','rope','ropeswing','vertramp','rail','trickrail',
+              'woodpath','terrain','grindosaurus','metal','bonusplatform'].includes(c.t) || c.loopRadius !== undefined ||
+              c.groundSpeedLimit !== undefined || !!c.bridgeSpan || !!c.outline || isDeckBlock(c)),
+          });
+        }
+        continue;
+      }
       const mesh = child as THREE.Mesh;
       if (!mesh.isMesh) continue;
-      const c = level.playtestComponent(mesh);
       if (c && !c.lk && (c.t === 'wall' || c.t === 'wallpath' || c.t === 'trampoline' || c.t === 'speedpad'))
         this.composite.set(mesh.userData.editorIdx, { mesh, fields: [], bounds: new THREE.Box3() });
       const crate = crates.get(mesh);
+      // Wired and floating crates are selectable at their live location.
+      // Changes rebuild their links instead of moving one collision box.
+      if (c && crate && !c.lk && (c.drift || crate.wasOutline || c.strapped || crate.concealed || switchKind(c.kind)))
+        this.composite.set(mesh.userData.editorIdx, { mesh, crate, fields: [], bounds: new THREE.Box3() });
       const fields = c && supported(c, mesh, crate);
       if (!fields) continue;
       const index = mesh.userData.editorIdx;
@@ -249,16 +427,16 @@ export class PlaytestTargets {
 
   fields(index: number) { return this.targets.get(index)?.fields ?? []; }
 
-  canChangeCrate(index: number): boolean {
-    const c = this.targets.get(index)?.crate;
-    return !!c?.alive && !c.chute && !c.afloat && !c.held;
+  canChangeCrate(index: number, linked = false): boolean {
+    const c = this.target(index)?.crate;
+    return !!c?.alive && !c.chute && (linked ? !!c.drift : !c.afloat && !c.drift) && !c.held;
   }
 
   /** A crate's authored Y is a seating hint. A live nudge must start at
    * the bottom the player sees, even after a stack has settled. */
-  crateBottom(index: number) {
-    const box = this.targets.get(index)?.crate?.box;
-    return box && Number(box.min.y.toFixed(8));
+  crateBottom(index: number, includeWired = false) {
+    const crate = (includeWired ? this.target(index) : this.targets.get(index))?.crate;
+    return crate && !crate.drift ? Number(crate.box.min.y.toFixed(8)) : undefined;
   }
 
   box(index: number, out = new THREE.Box3()) {
@@ -266,10 +444,18 @@ export class PlaytestTargets {
     return target && out.copy(this.bounds(target));
   }
 
+  private owns(index: number, contact: THREE.Object3D): boolean {
+    const t = this.target(index);
+    if (!t?.roots) return t?.mesh === contact;
+    for (let object: THREE.Object3D | null = contact; object; object = object.parent)
+      if (t.roots.includes(object)) return true;
+    return false;
+  }
+
   get here(): number {
     const mesh = this.player.playtestSupport(this.level);
     const i = mesh?.userData.editorIdx;
-    return mesh && this.target(i)?.mesh === mesh ? i : -1;
+    return mesh && this.owns(i, mesh) ? i : -1;
   }
 
   /** Distinguish a separate collision proxy from the visible piece. Never
@@ -279,13 +465,21 @@ export class PlaytestTargets {
     if (!mesh) return null;
     const index = mesh.userData.editorIdx as number | undefined;
     const c = index === undefined ? undefined : data.components[index];
-    const editable = index !== undefined && !c?.lk && this.target(index)?.mesh === mesh;
+    const editable = index !== undefined && !c?.lk && this.owns(index, mesh);
     const reason = editable ? undefined : c?.lk ? "Locked" : c?.invisible || mesh.userData.editorGhost ?
       "Separate invisible support" : "Not editable during play";
-    return { index, name: c?.nm || (c?.t === 'crate' ? pieceLabel(c) : mesh.name), type: c?.t, editable, reason };
+    return { index, name: c?.nm || (c ? pieceLabel(c) : mesh.name), type: c?.t, editable, reason };
   }
 
-  private bounds(t: Target): THREE.Box3 {
+  private bounds(t: Target | Assembly): THREE.Box3 {
+    if (t.roots) {
+      if (t.fixed && !t.bounds.isEmpty()) return t.bounds;
+      if (t.points?.length) return t.bounds.setFromPoints(t.points).expandByScalar(.08);
+      t.bounds.makeEmpty();
+      for (const part of t.roots) t.bounds.expandByObject(part);
+      if (t.bounds.isEmpty()) t.bounds.expandByPoint(t.mesh.getWorldPosition(new THREE.Vector3()));
+      return t.bounds;
+    }
     if (!t.fields.length || t.mesh.userData.moverId !== undefined) {
       const mesh = t.mesh;
       const crumble = this.level.crumbles[mesh.userData.crumbleId];
@@ -325,7 +519,7 @@ export class PlaytestTargets {
   }
 
   nearby(data: CustomLevelData, limit = 12, search = '') {
-    const term = search.trim().toLowerCase();
+    const matches = search.trim() ? pieceSearch(search) : undefined;
     const candidates = [];
     const captured = this.capture || data.downhill;
     const point = new THREE.Vector3();
@@ -333,11 +527,16 @@ export class PlaytestTargets {
       const t = this.target(index);
       if (c.lk || (!t && !captured) || (t?.crate && !t.crate.alive)) continue;
       const label = pieceLabel(c), name = c.nm || label;
-      const aliases = c.t === 'slotstep' ? 'withdraw sliding' : c.t === 'phasepad' ? 'disappear vanish' :
-        c.t === 'mover' ? 'moving platform ' + (c.spin ? 'spin turntable' : '') : '';
-      if (term && !('#' + index + ' ' + c.t + ' ' + label + ' ' + aliases + ' ' + name).toLowerCase().includes(term)) continue;
+      const aliases = c.t === 'slotstep' ? 'withdraw withdrawing retract retracting sliding platform' :
+        c.t === 'phasepad' ? 'disappear disappearing vanish vanishing platform' :
+        c.t === 'enemy' ? c.foe ?? 'grunt' : c.t === 'colouredgem' ? 'colored gem secret' :
+        c.t === 'coastwall' ? 'invisible barrier coast wall' : c.t === 'grindosaurus' ? 'enemy moving grind rail' :
+        c.t === 'mover' ? 'moving platform ' + (c.spin ? 'spin turntable' : '') :
+        c.t === 'rigging' ? 'rope net ladder' : c.t === 'ropeswing' ? 'swing rope ' + (c.range ? 'ferry rope' : '') :
+        c.bridgeSpan ? 'suspended rope bridge' : c.t === 'rope' ? 'sag tightrope' : c.t === 'vertramp' ? 'vert ' + c.vkind : '';
+      if (matches && !matches(`#${index} ${c.t} ${label} ${aliases} ${elementType(c) ?? ''} ${name}`)) continue;
       const distance = t ? this.bounds(t).distanceToPoint(this.player.pos) : point.fromArray(c.p).distanceTo(this.player.pos);
-      candidates.push({ index, name, type: c.t, kind: c.kind ?? (c.t === 'crate' ? 'wood' : undefined), position: [...c.p], distance });
+      candidates.push({ index, name, type: c.t, preset: elementType(c), kind: c.kind ?? (c.t === 'crate' ? 'wood' : undefined), position: [...c.p], distance });
     }
     return candidates.sort((a, b) => a.distance - b.distance).slice(0, Math.min(100, Math.max(1, limit)))
       .map(piece => ({ ...piece, distance: +piece.distance.toFixed(2) }));
@@ -355,10 +554,10 @@ export class PlaytestTargets {
     let best = -1, score = Infinity;
     for (const group of [this.targets, this.composite]) for (const [index, t] of group) {
       if (group === this.composite && this.targets.has(index)) continue;
-      if (index === support || t.mesh.userData.visualOnly || (t.crate && !t.crate.alive)) continue;
+      if (t.ahead === false || index === support || t.mesh.userData.visualOnly || (t.crate && !t.crate.alive)) continue;
       const u = t.mesh.userData;
       if (u.editorGhost || this.level.playtestComponent(t.mesh)?.lk) continue;
-      if ((u.phasePad || u.slotStepId !== undefined || u.crumbleId !== undefined) &&
+      if (!t.roots && (u.phasePad || u.slotStepId !== undefined || u.crumbleId !== undefined) &&
           !this.level.groundMeshes.includes(t.mesh)) continue;
       const b = this.bounds(t), dy = b.max.y - pos.y;
       if (b.max.y - b.min.y < .05 || dy < -6 || dy > 14) continue;
@@ -375,7 +574,7 @@ export class PlaytestTargets {
 
   get suggested(): number {
     const here = this.here;
-    if (this.player.state === 'hang' || this.player.state === 'grind') return here;
+    if (this.player.state === 'hang' || this.player.state === 'grind' || this.player.state === 'rope') return here;
     const next = this.findAhead(here);
     return next < 0 ? here : next;
   }
@@ -387,7 +586,7 @@ export class PlaytestTargets {
       support, here, ahead: this.findAhead(here),
       rider: { state: this.player.state, position: this.player.pos.toArray(), grounded: this.player.grounded,
         heading: this.player.skateCameraHeading.toArray() },
-      alive: this.targets.get(index)?.crate?.alive,
+      alive: this.target(index)?.crate?.alive,
       bounds: box && { min: box.min.toArray(), max: box.max.toArray() },
     };
   }
@@ -398,6 +597,15 @@ export class PlaytestTargets {
     const target = this.target(index);
     if (!target) return 'none';
     if (target.crate && !target.crate.alive) return 'broken';
+    if (target.roots) {
+      let rendered = false;
+      for (const root of target.roots) root.traverseVisible(part => {
+        if (submitted.has(part.id)) rendered = true;
+      });
+      if (rendered) return 'rendered';
+      this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      return this.view.setFromProjectionMatrix(this.projection).intersectsBox(this.bounds(target)) ? 'not drawn' : 'off screen';
+    }
     const belt = this.level.conveyors[target.mesh.userData.conveyorId];
     const draw = belt?.top ?? this.level.playtestDraw(target.mesh, target.crate);
     if (!draw) return 'not drawn';
@@ -406,69 +614,82 @@ export class PlaytestTargets {
     return submitted.has(draw.id) ? 'rendered' : 'not drawn';
   }
 
+  /** The actual floor contact before a preset adds its own height offset. */
+  private floorAt(x: number, y: number, z: number): number {
+    this.ray.ray.origin.set(x, y + 1, z);
+    this.ray.ray.direction.set(0, -1, 0);
+    this.ray.far = 24;
+    return this.level.raycastGround(this.ray)[0]?.point.y ?? y;
+  }
+
+  private positionAhead(distance: number): THREE.Vector3 {
+    const heading = this.player.skateCameraHeading.clone().setY(0).normalize();
+    return this.player.pos.clone().addScaledVector(heading, distance);
+  }
+
+  groundAhead(): Point {
+    const p = this.positionAhead(7);
+    const x = Math.round(p.x * 2) / 2, z = Math.round(p.z * 2) / 2;
+    return [x, +this.floorAt(x, p.y, z).toFixed(4), z];
+  }
+
   /** An absolute placement is reproducible while the rider moves. In the UI
    * the first suggestion becomes an editable, stationary preview. */
   placement(spec: Placement, pointer?: Point): { piece: CustomComponent; origin: Point } {
+    const type = elementKey(spec?.type);
+    if (type && spec.type !== type && !Array.isArray(spec)) spec = { ...spec, type };
     if (!spec || typeof spec !== 'object' || Array.isArray(spec) ||
-        Object.keys(spec).some(key => !['type', 'kind', 'at', 'x', 'y', 'z', 'snap'].includes(key)) ||
-        (spec.type !== 'crate' && !isPlatformPreset(spec.type)) ||
+        Object.keys(spec).some(key => !['type', 'kind', 'foe', 'at', 'x', 'y', 'z', 'snap'].includes(key)) ||
+        (spec.type !== 'crate' && !isPlatformPreset(spec.type) && !isElementPreset(spec.type)) ||
         !['near', 'rider', 'pointer'].includes(spec.at ?? 'near') ||
         (spec.snap !== undefined && typeof spec.snap !== 'boolean') ||
-        (spec.kind !== undefined && (spec.type !== 'crate' || !liveCrateKind(spec.kind)))) throw new Error('Invalid placement or crate kind');
+        (spec.foe !== undefined && (spec.type !== 'enemy' || !ENEMY_KINDS.includes(spec.foe))) ||
+        (spec.kind !== undefined && (spec.type !== 'crate' || (!liveCrateKind(spec.kind) && !switchKind(spec.kind))))) throw new Error('Invalid placement, enemy or crate kind');
     if (spec.at === 'pointer' && !pointer) throw new Error('Point at a surface in the game');
     for (const v of [spec.x, spec.y, spec.z])
       if (v !== undefined && (!Number.isFinite(v) || Math.abs(v) > 100000)) throw new Error('Invalid placement coordinates');
-    const at = this.player.pos.clone();
-    if (spec.at === 'pointer') at.fromArray(pointer!);
-    else if (spec.at !== 'rider') {
-      const heading = this.player.skateCameraHeading.clone().setY(0).normalize();
-      at.addScaledVector(heading, spec.type === 'crate' || spec.type === 'wall' || spec.type === 'invisibleWall' ? 4 : 7);
-    }
+    const at = spec.at === 'pointer' ? new THREE.Vector3(...pointer!) : spec.at === 'rider' ? this.player.pos :
+      this.positionAhead(spec.type === 'crate' || spec.type === 'wall' || spec.type === 'invisibleWall' ? 4 : 7);
     const snap = (v: number) => spec.snap === false ? v : Math.round(v * 2) / 2;
     const x = spec.x ?? snap(at.x), z = spec.z ?? snap(at.z);
     let y = spec.y;
     if (y === undefined) {
-      y = at.y;
-      if (spec.at !== 'pointer') {
-        this.ray.ray.origin.set(x, at.y + 1, z);
-        this.ray.ray.direction.set(0, -1, 0);
-        this.ray.far = 24;
-        y = this.level.raycastGround(this.ray)[0]?.point.y ?? at.y;
-      }
-      y += placementOffset(spec.type);
-      y = +y.toFixed(4);
+      const floor = spec.at === 'pointer' ? at.y : this.floorAt(x, at.y, z);
+      y = +(floor + placementOffset(spec.type, spec.foe)).toFixed(4);
     }
     if (![x,y,z].every(v => Number.isFinite(v) && Math.abs(v) <= 100000)) throw new Error('Invalid placement coordinates');
     const origin: Point = [spec.x ?? at.x, y, spec.z ?? at.z], p: Point = [x,y,z];
-    switch (spec.type) {
-      case 'crate': {
-        const piece: CustomComponent = { t: 'crate', kind: spec.kind ?? 'wood', p };
-        if (spec.snap === false && Math.abs(this.level.playtestCrateBase(p) - y) > 1e-5) piece.exactCrateY = true;
-        return { piece, origin };
-      }
-      default: return { piece: makePlatform(spec.type, p), origin };
-    }
+    const piece: CustomComponent = spec.type === 'crate' ? { t: 'crate', kind: spec.kind ?? 'wood', p } :
+      spec.type === 'enemy' ? makeEnemy(spec.foe ?? 'grunt',p) :
+      isElementPreset(spec.type) ? elementPresets[spec.type].make(p) : makePlatform(spec.type, p);
+    if (piece.t === 'crate' && spec.snap === false && Math.abs(this.level.playtestCrateBase(p) - y) > 1e-5)
+      piece.exactCrateY = true;
+    return { piece, origin };
   }
 
   posePreview(mesh: THREE.Mesh, c: CustomComponent): void {
     mesh.position.fromArray(c.p);
     mesh.rotation.set(0,0,0);
-    // The wall builder produces a world-space sweep. Build the unshifted
-    // preset once so a drag can move its real bends without rebuilding it.
-    const swept = c.t === 'wallpath';
-    if (swept !== !!mesh.userData.wallPathPreview) {
-      const geometry = swept ? buildBendyWallGeometry({ ...c, p: [0, 0, 0] }).geometry : new THREE.BoxGeometry();
+    const preset = c.t !== 'platform' && c.t !== 'crate' && elementType(c);
+    const shape = c.t === 'enemy' ? 'enemy:' + c.foe :
+      c.t === 'vertramp' ? preset + ':' + (c.arcSteps ?? (this.level.skatepark ? 24 : 8)) :
+      preset || (c.t === 'wallpath' ? 'wallpath' : undefined);
+    if (mesh.userData.previewShape !== shape) {
+      const geometry = c.t === 'wallpath' ? buildBendyWallGeometry({ ...c, p: [0, 0, 0] }).geometry :
+        shape ? elementPreview(c, this.level.skatepark) : new THREE.BoxGeometry();
       mesh.geometry.dispose();
       mesh.geometry = geometry;
-      mesh.userData.wallPathPreview = swept;
+      mesh.userData.previewShape = shape;
       const lines = mesh.children[0] as THREE.LineSegments | undefined;
       if (lines?.isLineSegments) {
         lines.geometry.dispose();
         lines.geometry = new THREE.EdgesGeometry(geometry);
       }
     }
-    if (swept) {
-      mesh.scale.setScalar(1);
+    if (shape) {
+      if (c.t === 'mesh' && c.s) mesh.scale.fromArray(c.s);
+      else mesh.scale.setScalar(1);
+      mesh.rotation.y = THREE.MathUtils.degToRad(c.yaw ?? 0);
     } else if (c.t === 'crate') {
       mesh.scale.setScalar(CRATE_SIZE);
       mesh.position.y = (c.exactCrateY ? c.p[1] : this.level.playtestCrateBase(c.p)) + CRATE_SIZE / 2;

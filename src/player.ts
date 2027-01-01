@@ -20,6 +20,7 @@ import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
 import { LOOP_TURN, loopAngleAt, loopContactPressure, sampleLoop, stepLoopMotion, type LoopForces, type LoopShape } from './loopRide';
 import { SIDE_LOOP_LANES, SideLoop, sideLoopsOf, type SideLane } from './sideLoop';
 import { sampleTeeterMotion, teeterHandOpen, sampleBoardTeeterMotion, probeTeeterEdge, probeBoardTeeterEdge, teeterFooting, teeterDepth, teeterExtent, type FootTeeter } from './teeterMotion';
+import { acceptsStomp } from './enemies/landing';
 import { LandingIndicator } from './landingIndicator';
 import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlantPushProgress, WALL_PLANT_CROUCH,
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
@@ -272,6 +273,7 @@ import { captureSpinCharacter } from './spin-effects/smear';
 import { withSpinArmPose, SPIN_ELBOW_BEND_DEGREES } from './spin-effects/armPose';
 import { SPIN_SMEAR_POSE_REVISION } from './spin-effects/storageKeys';
 import { BodyLensRun, type LensSkull } from './lensRun';
+import { LensExpression } from './character/lensSkull';
 import { CharacterBreakApart } from './character/breakApart';
 import { BailMotion } from './character/bailMotion';
 import { resolveBailGroundVelocity, stepBailGroundSpin } from './character/bailGroundContact';
@@ -1523,7 +1525,7 @@ const _splatShoulderQ = new THREE.Quaternion(), _splatElbowQ = new THREE.Quatern
  * to its head, shoulders shrugged up, and legs splayed below like a frog's on a window. */
 const LENS_SPLAT_TURNS: ReadonlyArray<readonly [string, number, number, number]> = [
   ['hips', 0, 0, 0], ['torso-root', 0, 0, 0], ['spine', 0, 0, 0], ['chest', 0, 0, 0], ['neck', 0, 0, 0], ['head', 0, 0, 0],
-  ['clavicle-left', 0, 0, .2], ['hip-left', .1, 0, .85], ['knee-left', .3, 0, -.75], ['ankle-left', .6, 0, 0],
+  ['clavicle-left', 0, 0, .091], ['hip-left', -.146, 0, .214], ['knee-left', .782, 0, .163], ['ankle-left', .265, 0, 0],
 ];
 /** ...and its hands, flat on the glass either side of its face: where each wrist goes (rider units: out to that
  * hand's side of the skull's visual centre, up from it, and back from the glass its face is pressed to, so that
@@ -2225,6 +2227,7 @@ export class Player {
   /** Turned to stone: whatever did it shows the statue in his place. */
   private turnedToStone = false;
   private lensRun: BodyLensRun | null = null;
+  private lensExpression: LensExpression | null = null;
   /** Where the last step drew a flicked body's root on its lens run (a pause draws it there), and how a frame
    * drew it before holding it to the shot (holdLensRunToShot; put back after the draw). */
   private readonly lensDrawnAt = new THREE.Vector3();
@@ -4685,6 +4688,11 @@ export class Player {
       this.lensHeld = true;
     }
     this.lensRun.holdToShot(this.group, camera, alpha);
+    if (this.meshyHead?.mesh.visible) {
+      this.lensExpression ??= new LensExpression(this.meshyHead.mesh);
+      const time = this.lensRun.elapsed - (1 - alpha) * CONST.fixedStep;
+      this.lensExpression.show(time - this.lensRun.duration, this.lensRun.duration);
+    }
   }
 
   // Pose, lift and the final exit share one clock, including on older takes
@@ -4725,6 +4733,8 @@ export class Player {
       for (const { joint } of b.turns) stand(joint);
       for (const { shoulder, elbow, wrist } of b.arms) { stand(shoulder); stand(elbow); stand(wrist); }
     }
+    this.lensExpression?.dispose();
+    this.lensExpression = null;
     this.lensFlick = false; this.lensRun = null;
   }
 
@@ -4825,7 +4835,16 @@ export class Player {
   private poseLensSplat(run: BodyLensRun): void {
     const b = this.lensRig(), w = Math.min(1, run.spread);
     if (!b || !this.riderG || !(w > 0)) return;
-    for (const { joint, turn } of b.turns) joint.quaternion.slerp(turn, w);
+    const ease = THREE.MathUtils.smoothstep, age = run.slideAge;
+    // The left palm catches on the glass. Pull up the collarbone as
+    // his weight comes onto the arm, then let the elbow give way.
+    const tug = ease(age,.014,.382)*(1-ease(age,.426,.641));
+    const slide = run.slideDistance / (this.riderG.scale.y * this.bodyGroup.scale.y * this.group.scale.y);
+    for (const { joint, turn } of b.turns) {
+      joint.quaternion.slerp(turn, w);
+      if (tug && joint.name === 'clavicle-left') joint.rotateZ(.2*tug);
+      run.splay(joint, w);
+    }
     this.riderSpace(b.centre, _splatCentre, _splatParent);
     const hand = LENS_SPLAT_HAND, fingers = hand.fingers, bend = hand.elbow;
     // The glass, out from the skull's centre: where its face stands out to, flattened against it (rider units).
@@ -4837,11 +4856,23 @@ export class Player {
       this.riderSpace(shoulder, _splatShoulder, _splatParent);
       _splatParent.multiply(_splatTurn.copy(shoulder.quaternion).invert());
       const upper = elbow.position.length(), fore = wrist.position.length();
-      _splatReach.set(side * hand.wrist.out, hand.wrist.up, glass - hand.wrist.back).add(_splatCentre).sub(_splatShoulder);
+      // The other glove slips first. Let the planted wrist lag by the
+      // distance the skull has dropped, until it runs out of reach.
+      const catchHand = side > 0;
+      const slip = run.gloveSlip(catchHand);
+      const peel = ease(slip,0,.271);
+      const flop = ease(slip,.107,.337);
+      const settle = ease(slip,.348,.658);
+      const stick = catchHand ? Math.min(.124,slide)*(1-ease(slip,0,.213)) : 0;
+      const out = hand.wrist.out + .057*peel + .037*flop - .049*settle;
+      const up = hand.wrist.up + stick - .131*peel - .052*flop + .064*settle;
+      const back = hand.wrist.back + .175*peel - .041*settle;
+      _splatReach.set(side * out, up, glass - back).add(_splatCentre).sub(_splatShoulder);
       if (upper < 1e-4 || fore < 1e-4 || _splatReach.lengthSq() < 1e-8) continue;
       const reach = THREE.MathUtils.clamp(_splatReach.length(), Math.abs(upper - fore) + 1e-4, (upper + fore) * .999);
       _splatReach.normalize();
-      _splatPole.set(side * bend[0], bend[1], bend[2]).addScaledVector(_splatReach, -_splatPole.dot(_splatReach)).normalize();
+      _splatPole.set(side * bend[0], bend[1]+.325*peel, bend[2]-.382*peel)
+        .addScaledVector(_splatReach, -_splatPole.dot(_splatReach)).normalize();
       const cos = (upper * upper + reach * reach - fore * fore) / (2 * upper * reach);
       _splatUpper.copy(_splatReach).multiplyScalar(cos).addScaledVector(_splatPole, Math.sqrt(Math.max(0, 1 - cos * cos)));
       _splatFore.copy(_splatReach).multiplyScalar(reach).addScaledVector(_splatUpper, -upper).normalize();
@@ -4852,9 +4883,16 @@ export class Player {
       _splatElbowQ.setFromUnitVectors(_splatAxis.copy(wrist.position).normalize(),
         _splatFore.applyQuaternion(_splatTurn.copy(_splatParent).invert()));
       _splatParent.multiply(_splatElbowQ);
-      // The hand flat on the glass: its palm (the mount's -z) at it, its fingers (the mount's -y) up and out.
-      _splatPalm.set(0, 0, 1);
-      _splatFingers.set(side * fingers[0], fingers[1], fingers[2]).addScaledVector(_splatPalm, -fingers[2]).normalize();
+      // First the heel of the glove comes off, then the fingertips
+      // roll away from the lens and the limp hand swings out.
+      const t = run.elapsed-run.duration-(catchHand ? .007 : -.011);
+      const brace = 1-ease(t,-.18,.016);
+      const recoil = ease(t,.051,.123)*(1-ease(t,.142,.256));
+      const tilt = .237*brace + .038*recoil - .246*peel + .929*flop - .172*settle;
+      const fan = .174*peel + .831*flop - .332*settle;
+      _splatPalm.set(0,Math.sin(tilt),Math.cos(tilt));
+      _splatFingers.set(side * (fingers[0]+fan), fingers[1]-.364*flop, fingers[2]);
+      _splatFingers.addScaledVector(_splatPalm, -_splatFingers.dot(_splatPalm)).normalize();
       _splatAxis.crossVectors(_splatFingers, _splatPalm);
       _splatWristQ.setFromRotationMatrix(_lensBasis.makeBasis(_splatAxis, _splatFingers.negate(), _splatPalm.negate()))
         .premultiply(_splatTurn.copy(_splatParent).invert()).multiply(_splatTurn.copy(mount.quaternion).invert());
@@ -5342,7 +5380,7 @@ export class Player {
     const proportions = this.localHeadStyleOverride
       ? { ...baseProportions, ...characterProportionSettings.headProfiles[this.localHeadStyleOverride] }
       : baseProportions;
-    this.characterProportionLayer.apply(proportions, {
+    this.characterProportionLayer.apply(this.lensRun?.fit(proportions) ?? proportions, {
       upperArmRestAngleWeight,
       crawlPalmWeight: options.crawlPalmWeight ?? this.authoredCrawlPalmWeight,
       // (a face flattened on the glass of the lens it was flicked into: the head alone, reapplied each pass)
@@ -6137,6 +6175,7 @@ export class Player {
   /** Put authoritative fixed-step transforms back immediately after drawing. */
   restoreRenderPose(): void {
     if (this.lensHeld) {
+      this.lensExpression?.restore();
       this.group.position.copy(this.lensHeldAt);
       this.group.quaternion.copy(this.lensHeldTurn);
       this.lensHeld = false;
@@ -6830,7 +6869,7 @@ export class Player {
     }
     if (endlessScore !== null) this.points = endlessScore;
     this.settle(level, placement?.heading);
-    if(!hard&&!placement&&(level.activeCheckpoint?.boards||level.enemyLessonMounted))
+    if(!hard&&!placement&&!level.lostBoard?.waiting&&(level.activeCheckpoint?.boards||level.enemyLessonMounted))
       this.startMounted(level.id==='enemy-lab');
     // After a fall down a hill road he is put back already rolling: it is the going down it that he wants to try again.
     if (!hard && !placement && this.downhill && this.freeSkate) { this.standOnArrival = false; this.speed = DOWNHILL.again; }
@@ -7053,6 +7092,17 @@ export class Player {
     }
   }
 
+  private resetKite(level: Level): void {
+    this.kiteDock = null; this.kiteMotion.reset(level.boss?.kite?.seed); this.kiteVisual?.reset();
+    this.kiteFinishJump = false;
+    this.kiteSwing.reset(); this.kiteDrama.reset(); this.kiteStage?.reset(); this.kiteSandT = this.kiteClipT = this.kiteGrace = 0;
+    this.kiteD = level.syncKiteRoute(this.pos);
+    // A restart past the dismount is already on foot; the kite is not flown away a second time.
+    this.kiteReleaseT = level.kiteRoute && (this.kiteD >= level.kiteRoute.data.release || level.boss?.kite?.gone) ? 5 : -1;
+    this.kiteAway = level.kiteRoute?.handed === true && this.kiteD < 0; this.kiteTakeT = Infinity; this.kiteHoldT = -1; this.kiteReachV = null;
+    if (level.kiteRoute?.handed) this.seedKiteGusts(level.kiteRoute);
+  }
+
   // Everything a body has to LET GO OF when it is put down somewhere new:
   // every timer, every latch, every hold on a rail/rope/ledge, and the frame
   // it faces. Shared by the death respawn and the checkpoint warp, because a
@@ -7064,14 +7114,7 @@ export class Player {
     this.runLevel = level;
     this.endLensRun(); // (a debug stop's warp brings a flicked rider back without a respawn)
     this.rideRules?.release(level);
-    this.kiteDock = null; this.kiteMotion.reset(level.boss?.kite?.seed); this.kiteVisual?.reset();
-    this.kiteFinishJump = false;
-    this.kiteSwing.reset(); this.kiteDrama.reset(); this.kiteStage?.reset(); this.kiteSandT = this.kiteClipT = this.kiteGrace = 0;
-    this.kiteD = level.syncKiteRoute(this.pos);
-    // A restart past the dismount is already on foot; the kite is not flown away a second time.
-    this.kiteReleaseT = level.kiteRoute && (this.kiteD >= level.kiteRoute.data.release || level.boss?.kite?.gone) ? 5 : -1;
-    this.kiteAway = level.kiteRoute?.handed === true && this.kiteD < 0; this.kiteTakeT = Infinity; this.kiteHoldT = -1; this.kiteReachV = null;
-    if (level.kiteRoute?.handed) this.seedKiteGusts(level.kiteRoute);
+    this.resetKite(level);
     this.syncDownhill(level, true);
     this.breakApart?.reset();
     this.competitionFinishT = -1;
@@ -7513,7 +7556,8 @@ export class Player {
   // crate snapshot it takes is the honest one for having got here without
   // breaking anything on the way.
   private warpedTo: { level: Level; stop: number; spawn: THREE.Vector3 } | null = null; // the last skip, for as long as he has banked nothing since
-  warpCheckpoint(level: Level, dir: number): boolean {
+  warpCheckpoint(level: Level, dir: number, practiceStart?: number): boolean {
+    if (practiceStart !== undefined && (level.boss || level.id === 'enemy-lab')) return false;
     if (level.runMode || this.competitionMode) return false; // no checkpoints in a trial/combo run
     const stops = [{ cp: null as Checkpoint | null, at: level.spawnPos }];
     for (const cp of level.checkpoints) stops.push({ cp, at: cp.spawnPos });
@@ -7533,7 +7577,7 @@ export class Player {
       near = 0;
       while (near+1<stops.length && this.pos.z<=stops[near+1].at.z+.3) near++;
     }
-    const i = near + (dir < 0 ? -1 : 1);
+    const i = practiceStart ?? near + (dir < 0 ? -1 : 1);
     if (!Number.isInteger(i) || i < 0 || i >= stops.length) return false;
     const stop = stops[i];
     this.laneCursor.s = -1; this.viewInput.reset(); this.turnedInput.reset(); // a teleport invalidates the lane's continuity bias
@@ -7555,7 +7599,7 @@ export class Player {
     }
     else if (stop.cp && (!stop.cp.active || level.id==='enemy-lab')) {
       const passed = dir < 0 && !stop.cp.active;
-      level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab ? 'silent' : 'pop');
+      level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab || practiceStart ? 'silent' : 'pop');
       // Back to a box he ran past: there it is as at the last one he did take before it, not as he has left it since.
       // (What a blast has opened stays open: its boxes are banked as they are now.)
       if (passed) stop.cp.savedSetPieces = level.setPiecesFrom(stops.slice(0, i).filter(s => s.cp?.active).pop()?.cp?.savedSetPieces, stop.cp.savedSetPieces);
@@ -7563,7 +7607,8 @@ export class Player {
     else if (stop.cp) { level.currentSpawn.copy(stop.cp.spawnPos); level.skippedBackTo = { savedSetPieces: stop.cp.savedSetPieces, savedKiteDistance: level.kiteDistance }; }
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
     if (inLab) level.currentSpawn.x = this.pos.x;
-    if (level.id==='enemy-lab') {
+    if (inLab || practiceStart) {
+      // A silent checkpoint has no pop animation to remove the crate.
       level.enemyLessonMounted=false;
       if(stop.cp)stop.cp.mesh.visible=false;
       else level.activeCheckpoint=null;
@@ -7756,7 +7801,10 @@ export class Player {
 
   /** His clothes take the wind of this step's travel; it blows from behind while he rolls switch. */
   private stepClothWind(dt: number): void {
-    this.clothWind?.step(this.pos, this.boardRolling && this.stance !== DEFAULT_SKATE_STANCE, dt);
+    // The trip to the lens covers most of a level in under a second.
+    // Settle the vest as the chest comes square to the glass.
+    const exposure = this.lensRun ? .165 * (1 - this.lensRun.spread) : 1;
+    this.clothWind?.step(this.pos, this.boardRolling && this.stance !== DEFAULT_SKATE_STANCE, dt, exposure);
   }
 
   private stepBody(dt: number, input: Input, level: Level): void {
@@ -7770,6 +7818,16 @@ export class Player {
     this.previousCrawlStepUp.copy(this.crawlStepUp);
     const warp = input.warpForwardPressed ? 1 : input.warpBackPressed ? -1 : 0;
     if(input.enemyLabRole)this.startEnemyLesson(level,input.enemyLabRole);
+    else if (input.practiceStart && !level.runMode && !this.competitionMode && !level.boss && level.id !== 'enemy-lab') {
+      // Retry the whole approach, even after a closer checkpoint. The
+      // take retains its selected start and records the normal R edge.
+      if (input.restartPressed) this.respawn(level, true);
+      this.warpCheckpoint(level, 1, input.practiceStart);
+      if (input.restartPressed) {
+        this.finishVisualStep(input, dt);
+        return;
+      }
+    }
     else if (warp && this.warpCheckpoint(level, warp)) this.warpedThisStep = warp;
     if (this.grounded) this.footJumpStudyLaunch = null;
     this.runLevel = level;
@@ -15534,7 +15592,7 @@ export class Player {
     // A pickup lift opens around a rider jumping out of its recess, then
     // catches the descent through the ordinary landing check below.
     if (hit && this.vVel > 0 && hit.normal.y >= 0.4 && !isPickupLift(hit) &&
-        hit.undersideThickness === undefined && !hit.mesh?.userData.nativeRampDeck) {
+        hit.undersideThickness === undefined && !hit.mesh?.userData.nativeRampDeck && !hit.mesh?.userData.hasUnderside) {
       const underside =
         hit.y -
         (hit.undersideThickness ?? 1) * Math.max(0.1, hit.normal.y);
@@ -22824,7 +22882,7 @@ export class Player {
         }
         continue;
       }
-      const canStomp = this.slamActive ? e.slamKill : e.stompKill || e.kind === 'press';
+      const canStomp = acceptsStomp(e, this.slamActive);
       const landing = falling && (canStomp || e.kind === 'spiker') && crossesEnemyTop(e, this.prevPos, this.pos);
       const validStomp = landing && canStomp;
       // The crown wins a vertical approach. A spin reaching sideways stays safe.
@@ -22850,9 +22908,9 @@ export class Player {
         // One impulse per impact. Stay solid if the player is pinned against
         // scenery, and accept a new contact immediately after separation.
         if(!body&&!spin){
-          if(e.mind.guardContact&&!this.feetBox.intersectsBox(target)&&
-              !e.attackBox?.intersectsBox(this.feetBox)&&!e.mind.otherHand.intersectsBox(this.feetBox))
-            e.mind.guardContact=false;
+          // Keep the full shoe margin while touching, but the extra
+          // attack reach must not suppress a new hit around a corner.
+          if(e.mind.guardContact&&!guardHits(e,this.feetBox,undefined,level))e.mind.guardContact=false;
           continue;
         }
         if(!e.mind.guardContact||spin&&e.mind.blockedSpin!==this.debrisSpinToken){
@@ -23000,10 +23058,18 @@ export class Player {
       // Keep ordinary hazards live and finish testing other enemies before
       // applying the shove. An active glide must not erase it on the next tick.
       this.endAirSpinGlide(false);
-      const impulse=guardShove(push,level,this.feetBox,this.enemyBump);
+      const impulse=guardShove(push,level,this.feetBox,this.enemyBump,this.prevPos);
       playEnemySound(push,'guard',this.pos);
       push.mind.contactBox.clampPoint(this.feetBox.getCenter(PUFF_C),PUFF_C);
       puffs.burst('spark',PUFF_C.x,PUFF_C.y,PUFF_C.z,{count:6,strength:.85});
+      // A board measures lateral travel towards the rider's left. The
+      // walking frame on a camera lane points right. Resolve the shove
+      // in the frame that will carry it after stepping off the board.
+      if(this.boardCombat){
+        this.resolveBailControlFrame(level);
+        this.axisF.copy(BAIL_CONTROL_F);
+        this.axisL.copy(BAIL_CONTROL_L);
+      }
       this.bumpedBack(push.group.position,impulse,GUARD_LIFT);
     }else if(push)this.bumpedBack(push.group.position,shoveVelocity(push,level,this.playerBox,this.enemyBump));
     else if(boardHit){
@@ -23652,7 +23718,7 @@ export class Player {
     if (run && !run.over) run.over = run.finished(this.pos.x, this.pos.z);
     if (run?.over && this.state === 'grind') this.exitGrind(2.5, level); // (the edge he is on goes on behind it, his run does not)
     const touchingFinish = finishReady && (hill ? !!run?.over && this.grounded && !this.isBailing && !run.fall.active
-      : onPad || this.playerBox.intersectsBox(level.finishGlow));
+      : onPad || level.intersectsFinishGlow(this.playerBox));
     const parkGoalsComplete = !level.skateCollectathon || level.skateCollectathon.exitReady;
     if (touchingFinish && !parkGoalsComplete && !this.parkGoalHintShown) {
       this.parkGoalHintShown = true;
@@ -28319,7 +28385,19 @@ export class Player {
   /** Read the support actually in use, including a grind or a handhold.
    * A stationary lip has no mover ID, so probe its validated landing point. */
   playtestSupport(level: Level): THREE.Object3D | undefined {
-    if (this.state === 'grind' && this.grindRail) return level.edgeSupport(this.grindRail);
+    if (this.state === 'rope') {
+      if (this.ladderGrip) return this.ladderGrip.ladder.root;
+      if (this.ropeObj) return 'pivot' in this.ropeObj ? this.ropeObj.pivot :
+        level.pendulums.find(pd => pd.chain === this.ropeObj)?.pivot;
+    }
+    if (this.loopRide) return this.loopRide.mesh;
+    // Analytic wall contacts and lip stalls can have no raycast mesh.
+    if (this.grounded) {
+      const pipe = this.lipPipe ?? this.groundHit?.halfpipe ?? this.groundHit?.mesh?.userData.pipeDeck?.pipe;
+      if (pipe) return pipe.object;
+    }
+    if (this.state === 'grind' && this.grindRail) return level.edgeSupport(this.grindRail) ??
+      level.ropes.find(r => r.rail === this.grindRail)?.group ?? this.grindRail.object;
     if (this.state === 'hang' && this.ledgePhase !== 'vert') {
       const origin = this.ledgeLanding.clone();
       origin.y += .1;
@@ -28331,16 +28409,157 @@ export class Player {
   /** The live editor removed or hid the surface under the rider. Let the
    * next ground query decide whether there is another floor underneath. */
   releasePlaytestSupport(level: Level): void {
-    if (this.state === 'hang') this.ledgeLetGo(this.ledgeCrumbleVy);
+    if (this.state === 'rope' || this.loopRide) {
+      const grip = this.ladderGrip;
+      this.ladderGrip = null;
+      this.ladderHop = null;
+      this.ropeObj = this.ropeBodyRope = null;
+      this.ropeBody.reset();
+      this.ropeClimbDirection = 0;
+      this.loopRide = this.sideLane = null;
+      this.charging = false;
+      this.chargeTimer = 0;
+      this.state = 'air';
+      this.grounded = false;
+      this.groundHit = null;
+      this.airborneT = this.launchVy = this.vVel = 0;
+      this.airPeakY = this.pos.y;
+      this.restoreFootControlFrame(level);
+      if (grip?.board) this.resumeLadderBoard(grip, false, level);
+      this.prevPos.copy(this.pos);
+    } else if (this.state === 'hang') this.ledgeLetGo(this.ledgeCrumbleVy);
     else if (this.state === 'grind' && this.grindRail) this.exitGrind(0, level);
     else if (this.grounded) this.groundHit = null;
   }
 
   /** A structural edit can renumber a mechanism even if its pose stayed
    * identical. Transfer the player's contact before the next carry tick. */
-  rebindPlaytestDecks(previous: Level, level: Level, decks: ReadonlyMap<THREE.Object3D, THREE.Mesh>): void {
+  rebindPlaytestDecks(previous: Level, level: Level, decks: ReadonlyMap<THREE.Object3D, THREE.Object3D>): void {
+    this.runLevel = level;
+    if (level.kiteTow !== previous.kiteTow ||
+        (level.kiteRoute ? !level.kiteRoute.continues(previous.kiteRoute) : !!previous.kiteRoute)) {
+      if (this.kiteSwing.active) this.leaveKiteFlight();
+      this.resetKite(level);
+    }
+    const road = level.downhillRoad;
+    if (this.downhill && road?.ridesAt(this.pos.x,this.pos.z) && road.samePath(this.downhill.road))
+      this.downhill.rebind(road);
+    else if (this.downhill || road) this.syncDownhill(level,true);
+    // A rising metal lid, a crate carried around a conveyor, and each
+    // member of a grindable row belong to the replacement world too.
+    const nextCrate = (old: Crate) => {
+      const mesh = decks.get(old.mesh);
+      return mesh && level.crates.find(c => c.mesh === mesh && crateTouchable(c));
+    };
+    if (this.crateFloor) {
+      this.crateFloor = nextCrate(this.crateFloor) ?? null;
+      if (!this.crateFloor) this.crateFloorT = 0;
+    }
+    if (this.metalStep) {
+      const crate = nextCrate(this.metalStep.crate);
+      this.metalStep = crate ? {...this.metalStep,crate} : null;
+    }
+    if (this.groundHit?.crate) {
+      const crate = nextCrate(this.groundHit.crate);
+      if (crate && crate.box.min.distanceToSquared(this.groundHit.crate.box.min) < 1e-8) this.groundHit.crate = crate;
+      else this.groundHit = null;
+    }
+    if (this.grindRun) {
+      const current = new Set<Crate>();
+      for (const c of this.grindRun) {
+        const crate = nextCrate(c);
+        if (crate) current.add(crate);
+      }
+      this.grindRun = current;
+      if (this.grindCrate) this.grindCrate = nextCrate(this.grindCrate) ?? null;
+      if (!current.size && this.state === 'grind' && this.grindRail) this.exitGrind(0,level);
+    }
+    // Rungs, grips and loop lanes keep references into the old world.
+    // Transfer the actual attachment, never the nearest piece or old index.
+    const nextLadder = (old: Ladder) => level.ladders.find(l => l === old || l.root === decks.get(old.root));
+    const nextLine = (old: GrabLine): GrabLine | null => {
+      if ('pivot' in old) return level.ropeSwings.find(r => r.pivot === decks.get(old.pivot)) ?? null;
+      const owner = previous.pendulums.find(pd => pd.chain === old);
+      return owner ? level.pendulums.find(pd => pd.pivot === decks.get(owner.pivot))?.chain ?? null : null;
+    };
+    if (this.releasedLadder) this.releasedLadder = nextLadder(this.releasedLadder) ?? null;
+    if (this.ladderSpot) {
+      const ladder = nextLadder(this.ladderSpot.grip.ladder);
+      if (ladder) this.ladderSpot.grip.ladder = ladder;
+      else this.ladderSpot = null;
+    }
+    if (this.ropeReachRope) this.ropeReachRope = nextLine(this.ropeReachRope);
+    if (this.ropeBodyRope) this.ropeBodyRope = nextLine(this.ropeBodyRope);
+    for (let i = this.ropeCoolRopes.length - 1; i >= 0; i--) {
+      const line = nextLine(this.ropeCoolRopes[i]);
+      if (line) this.ropeCoolRopes[i] = line; else this.ropeCoolRopes.splice(i, 1);
+    }
+    if (this.state === 'rope') {
+      if (this.ladderGrip) {
+        const next = nextLadder(this.ladderGrip.ladder);
+        if (next) this.ladderGrip.ladder = next;
+        else this.releasePlaytestSupport(level);
+      } else if (this.ropeObj) {
+        this.ropeObj = nextLine(this.ropeObj);
+        if (!this.ropeObj) this.releasePlaytestSupport(level);
+      }
+    }
+    if (this.sideLane) {
+      const mesh = decks.get(this.sideLane.loop.mesh);
+      const side = mesh && SideLoop.of(mesh);
+      if (side) this.sideLane.loop = side; else this.sideLane = null;
+    }
+    if (this.loopRide) {
+      const mesh = decks.get(this.loopRide.mesh);
+      if (!mesh) this.releasePlaytestSupport(level);
+      else {
+        this.loopRide.mesh = mesh;
+        this.loopRide.side = SideLoop.of(mesh);
+        if (this.groundHit) this.groundHit.mesh = mesh;
+      }
+    }
+    // A lift carries both decks and a stalled board at the lip. A new
+    // analytic pipe owns those contacts even when the wall has no mesh hit.
+    const nextPipe = (old: Halfpipe) => level.halfpipes.find(p => p.object === decks.get(old.object)) ?? null;
+    if (this.lipPipe) {
+      this.lipPipe = nextPipe(this.lipPipe);
+      if (!this.lipPipe && this.lipStallT > 0) {
+        this.lipStallT = this.balance = this.balanceCritT = 0;
+        this.dropInPerch = this.dropInPerchFromFoot = false;
+        this.dropInTipT = -1;
+        this.groundHit = null;
+        this.grounded = false;
+        this.state = 'air';
+        this.airFromSkate = true;
+        this.airGrav = 'board';
+        this.airborneT = this.launchVy = this.vVel = 0;
+        this.airPeakY = this.pos.y;
+      }
+    }
+    if (this.hangPipe) {
+      this.hangPipe = nextPipe(this.hangPipe);
+      if (!this.hangPipe) this.pipeHang = false;
+    }
+    if (this.lipRollOff?.pipe) this.lipRollOff.pipe = nextPipe(this.lipRollOff.pipe);
+    if (this.dropInDeck?.pipe) {
+      const pipe = nextPipe(this.dropInDeck.pipe);
+      this.dropInDeck = pipe ? { ...this.dropInDeck, pipe, key: pipe } : null;
+    }
+    if (this.dropInFlyPipe instanceof Halfpipe) this.dropInFlyPipe = nextPipe(this.dropInFlyPipe);
+    if (this.dropInSetup?.key instanceof Halfpipe) {
+      const key = nextPipe(this.dropInSetup.key);
+      this.dropInSetup = key ? { ...this.dropInSetup, key } : null;
+    }
     const hit = this.groundHit;
-    if (hit?.mesh && this.grounded && hit.mesh.userData.editorIdx !== undefined &&
+    const oldPipe: Halfpipe | undefined = hit?.halfpipe ?? hit?.mesh?.userData.pipeDeck?.pipe;
+    if (hit && oldPipe) {
+      const pipe = nextPipe(oldPipe);
+      if (!pipe) this.groundHit = null;
+      else {
+        if (hit.halfpipe) hit.halfpipe = pipe;
+        if (hit.mesh) hit.mesh = decks.get(hit.mesh);
+      }
+    } else if (hit?.mesh && !this.loopRide && this.grounded && hit.mesh.userData.editorIdx !== undefined &&
         !decks.has(hit.mesh) && previous.groundMeshes.includes(hit.mesh as THREE.Mesh)) {
       // Even a stationary floor is a new mesh after a structural edit. An
       // immediate follow-up API call must see the real contact, not a
@@ -28367,6 +28586,15 @@ export class Player {
           r.points.every((p, i) => p.distanceToSquared(old.points[i]) < 1e-8));
         if (rail) this.grindRail = rail;
         else this.exitGrind(0, level);
+      } else {
+        const rope = previous.ropes.find(r => r.rail === old);
+        const root = rope?.group ?? old.object;
+        if (root.userData.editorIdx !== undefined) {
+          const next = decks.get(root);
+          const rail = rope ? level.ropes.find(r => r.group === next)?.rail : level.rails.find(r => r.object === next);
+          if (rail?.grindable) this.grindRail = rail;
+          else this.exitGrind(0, level);
+        }
       }
     }
     if (this.state !== 'hang') return;
@@ -32682,7 +32910,9 @@ export class Player {
       }
       if (hungOver && (h.object.userData.pipeDeck as { pipe: Halfpipe } | undefined)?.pipe === hungOver) continue;
       const groundedQuery = this.state === 'ride' && this.grounded;
-      const closedDeck = h.object.userData.solidSides ||
+      // A thin tunnel roof can fall inside the downward probe's 2.5 m
+      // headroom. Ignore its unreachable top so the floor below can win.
+      const closedDeck = h.object.userData.solidSides || h.object.userData.crawlUnder ||
         (h.object.userData.nativeRampDeck && groundedQuery);
       if (closedDeck && h.face) {
         // Skip the underside of a closed deck and any unreachable overhead face.
@@ -32859,7 +33089,8 @@ export class Player {
       this.shadowGroundY = this.queryShadowGround(level, true);
       if (this.swimming) this.landingX.reset();
       else this.landingX.commit(level, this.pos, this.shadowHits,
-        this.grounded ? 'grounded' : this.state === 'air' ? 'air' : 'attached');
+        this.grounded ? 'grounded' : this.state === 'air' ? 'air' : 'attached', this.slamActive,
+        this.spinning ? this.debrisSpinToken : undefined);
       this.shadowHits.length = 0;
     }
     if (this.shadowGroundY !== null) this.lastGroundY = this.shadowGroundY;
@@ -37774,7 +38005,11 @@ export class Player {
     if (wallOpen > 0.01) glovePose = blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, wallOpen);
     // On a swing rope each hand closes round it, and opens as it reaches for its next hold.
     const [ropeGripRight, ropeGripLeft] = this.ropeBody.grip;
-    if (onFootTeeter && this.teeterPose > 0 && teeterAllowed) {
+    if (this.lensRun && this.lensRun.spread > 0) {
+      const run = this.lensRun;
+      if (this.gloveLeft) setCartoonGlovePose(this.gloveLeft, blendCartoonGlovePose(glovePose, run.fingers(true), run.spread));
+      if (this.gloveRight) setCartoonGlovePose(this.gloveRight, blendCartoonGlovePose(glovePose, run.fingers(false), run.spread));
+    } else if (onFootTeeter && this.teeterPose > 0 && teeterAllowed) {
       // Relax the fingers as the elbow comes in. These remain underneath
       // authored finger tracks, just like the other procedural hand poses.
       const amount = (sign: number) => teeterHandOpen(this.teeterPhase, this.teeterPose,

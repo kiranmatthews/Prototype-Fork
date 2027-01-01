@@ -445,6 +445,29 @@ export class SetPieces {
   /** What a checkpoint remembers: which bodies have had their moment by now. (One that sits this try out has not.) */
   happened(): boolean[] { return this.bodies.map(body => body.phase !== 'ready' && !body.idle); }
 
+  /** Resume unchanged mechanisms in a rebuilt scene. A spent body stays
+   * absent. Leave any purely visual debris with the scene that owns it. */
+  inheritPlaytestState(previous: SetPieces, rows: number[]): void {
+    this.visited = previous.visited;
+    this.bodies.forEach((body,i) => {
+      const old = previous.bodies[rows[i]];
+      if (!old) return;
+      body.idle = old.idle;
+      if (old.phase === 'broken') { this.gone(body); return; }
+      body.phase = old.phase;
+      body.time = old.time;
+      body.away = old.away;
+      body.mesh.position.copy(old.mesh.position);
+      body.mesh.quaternion.copy(old.mesh.quaternion);
+      body.mesh.visible = old.mesh.visible;
+      body.mesh.userData.inPlace = old.mesh.userData.inPlace;
+      body.mesh.updateWorldMatrix(true,false);
+      this.setSolid(body,old.solid);
+      const blast = previous.blast.get(old);
+      if (blast) this.blast.set(body,{from:blast.from.clone(),travel:blast.travel.clone()});
+    });
+  }
+
   /** `behind` answers whether a place lies before the restart, for a cue set off by the rider or by a
    * boulder: what already happened there stays, or what has begun its `delay`; everything ahead is whole again.
    * `passed`: he was put beyond them (a skip), as if he had come by and set them off; without a chase nobody can say

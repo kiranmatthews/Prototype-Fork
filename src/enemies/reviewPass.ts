@@ -148,14 +148,20 @@ export class PassReview {
     return this.z;
   }
   observe(actor:Enemy|Grindosaurus,overlap:string){
-    if(!this.active)return;
+    if(!this.active)return false;
     this.dot.style.left=this.fraction(this.z);
     set('to-post',this.z.toFixed(1)+' m');
     if(this.initial!==actor.state&&this.events.change===undefined){
       this.mark('change');
       el('change').title+=' · '+actor.state;
     }
-    if('mind' in actor&&commits.has(actor.kind)&&actor.mind.locked)this.mark('lock');
+    const firstLock=this.events.lock===undefined&&'mind' in actor&&commits.has(actor.kind)&&actor.mind.locked;
+    if(firstLock)this.mark('lock');
+    if(!overlap&&!this.outcome&&this.events.lock!==undefined){
+      const age=this.frame-this.events.lock;
+      set('observation',age?'After lock · '+age+' ticks · '+(age*CONST.fixedStep).toFixed(2)+' s':
+        'Locked on tick '+this.frame+' · Change lanes or crouch to test the response.');
+    }
     if(overlap&&this.events.touch===undefined){
       this.mark('touch');
       const lock=this.events.lock;
@@ -168,5 +174,6 @@ export class PassReview {
       set('observation',this.outcome||'Clear through '+metres(-this.finish)+' past the post. Try a different speed or lane.');
       set('pass','Replay');
     }
+    return firstLock;
   }
 }

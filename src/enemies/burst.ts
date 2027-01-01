@@ -2,7 +2,7 @@ import { ENEMY_ROSTER } from './catalog';
 import { enemyElasticPulse, flex } from './elasticity';
 import { LASER } from './laser';
 import { ease } from './motion';
-import { frame, shell, metal, pad, hazard, tool, light, type Joints, type Joint, type Part } from './proxy';
+import { frame, shell, metal, hazard, tool, light, type Joints, type Joint, type Part } from './proxy';
 import { buildTurretBase, poseTurretBase } from './sentry';
 import type { EnemyAnimationFrame } from './types';
 
@@ -14,10 +14,7 @@ const step=2*Math.PI/leaves.length;
 /** The legacy burst key now drives a single lens. Six focusing leaves
  * close at lock and open together around the live aperture. */
 export function buildBurst(j:Joints,part:Part,w:number,h:number,joint:Joint){
-  const yaw=buildTurretBase(j,part,w,h,joint);
-  const cap=joint('Pad',yaw,0,.8*h,-.12*w);
-  part(cap,'pin',frame,[.92*w,.088*h,.65*w],[0,-.094*h,0]);
-  part(cap,'pin',pad,[.84*w,.055*h,.61*w],[0,-.0275*h,0]);
+  const yaw=buildTurretBase(j,part,w,h,joint,'burst');
   for(const sign of [-1,1]){
     const side=joint(sign>0?'LeftBrace':'RightBrace',yaw,.352*sign*w,.37*h,-.065*w);
     part(side,'box',shell,[.22*w,.65*h,.46*w]);
@@ -48,7 +45,7 @@ export function buildBurst(j:Joints,part:Part,w:number,h:number,joint:Joint){
 }
 
 export function poseBurst(j:Joints,f:EnemyAnimationFrame){
-  poseTurretBase(j,f);
+  poseTurretBase(j,f,'burst');
   const t=f.stateTime, fire=f.state==='fire', rest=f.state==='cooldown';
   const wind=fire||rest&&f.volley?charge:rest?f.blades??0:f.state==='charge'?t:0;
   const hold=rest?1-ease(t/.30):1;

@@ -1,7 +1,8 @@
 import { Box3, MathUtils, Vector3 } from 'three';
 import type { Enemy, Level } from '../level';
+import { TUNING } from '../tuning';
 import { ENEMY_ROSTER } from './catalog';
-import { enemyFacing, type EnemyFacing } from './direction';
+import { enemyFacing, shortestTurn, type EnemyFacing } from './direction';
 import { enemyElasticPulse, flex } from './elasticity';
 import { ease } from './motion';
 import { frame, hazard, light, metal, pad, shell, tool, type Joint, type Joints, type Part } from './proxy';
@@ -9,23 +10,109 @@ import { enter, sees } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
 type World=Pick<Level,'enemyTargetLive'|'enemyTargetBoard'|'enemyBoardVelocity'|'playerPos'|
-  'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'|'isLaneGuide'>;
+  'enemyTargetGrounded'|'laneDirAt'|'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'|'isLaneGuide'>;
 const {size:[width,height]}=ENEMY_ROSTER.roadblock;
 const {clamp,lerp}=MathUtils;
 const WIND=.55, EXTEND=.3, HOLD=1, RETRACT=.25, REST=.9, EPS=1e-6;
 export const BARRIER_SIGHT=40, BARRIER_WIDTH=6, BARRIER_SLIDE=2.3;
 const OFFSET=.39, DEPTH=.17, LOW=.06, HIGH=.46, FOLDED=.54, REACH=1.76;
 const point=new Vector3(), wheel=new Vector3(), hub=new Vector3();
+const up=new Vector3(0,1,0), normal=new Vector3();
 
-/** Check the leading corners of the carriage and both edges of the
- * extending bumper before publishing a line. */
+/** Measure gain along the board, so steering into a bend is not mistaken
+ * for acceleration. A push from rest tops out at cruise. Holding a charge
+ * can continue to accelerate beyond that, but a downhill entry can already
+ * be faster than either limit. Never predict that it slows to the cap. */
+function leadTime(e:Enemy,world:World,dt:number,seconds:number){
+  const v=world.enemyBoardVelocity,speed=v.length();
+  if(e.state!=='track'||!world.enemyTargetGrounded)return seconds;
+  const {chargeBoost,chargeDecay,cruiseSpeed,maxSpeed}=TUNING;
+  // The final pickup tick can be a partial step. Its reduced gain is
+  // not evidence that a charge will continue past cruise.
+  if(speed>=maxSpeed||Math.abs(speed-cruiseSpeed)<EPS)return seconds;
+  const gain=clamp((speed-e.mind.velocity.length())/dt,0,Math.max(chargeBoost,chargeDecay));
+  if(gain<EPS)return seconds;
+  const push=speed<cruiseSpeed&&Math.abs(gain-chargeDecay)<Math.abs(gain-chargeBoost);
+  const top=push?Math.min(cruiseSpeed,maxSpeed):maxSpeed;
+  const ramp=clamp((top-speed)/gain,0,seconds);
+  return seconds+gain*ramp*(seconds-.5*ramp)/speed;
+}
+
+/** Sight follows the riding line. The carriage, mark and collision stay on
+ * the authored axis. On a bend the average of the two road tangents points
+ * along the chord, so a rider following the road is still in the centre. */
+function approach(e:Enemy,world:World,f:EnemyFacing,dt:number,wind:number){
+  const {side,forward,sign}=f,home=e.homePosition!,p=e.group.position;
+  const q=world.playerPos,v=world.enemyBoardVelocity;
+  const front=(q[forward]-home[forward])*sign,lateral=q[side]-home[side];
+  if(front<=OFFSET+.65||front**2+lateral**2>BARRIER_SIGHT**2||sign*v[forward]>=0||v.lengthSq()<4)return false;
+  let distance=front-OFFSET,speed=-sign*v[forward],across=lateral,drift=v[side],lane=lateral;
+  const end=world.laneDirAt(home.x,home.y,home.z);
+  if(end&&-sign*end[forward]>.5){
+    const start=world.laneDirAt(q.x,q.y,q.z);
+    if(start&&-sign*start[forward]>0){
+      const a=-(start[forward]+end[forward])*sign,b=start[side]+end[side],length=Math.hypot(a,b);
+      speed=start.x*v.x+start.z*v.z;
+      drift=sign*(start[side]*v[forward]-start[forward]*v[side]);
+      across=(a*lateral+b*front)/length;
+      distance=(a*front-b*lateral)/length-OFFSET/(-sign*end[forward]);
+      lane=(across-OFFSET*end[side])/(-sign*end[forward]);
+    }
+  }
+  if(speed<2||distance<=.65||Math.abs(across)>=BARRIER_WIDTH)return false;
+  // A long, steep approach can start more than a storey higher. Only
+  // extend sight on an actual road, never to a jump or a separate deck.
+  const elevation=Math.abs(q.y-p.y);
+  if(elevation>2.5){
+    if(!world.enemyTargetGrounded||elevation>.36*distance)return false;
+    point.lerpVectors(q,p,.5);
+    if(world.nearbyFloorY(point.x,point.z,point.y)===null)return false;
+  }
+  if(!sees(e,world,BARRIER_SIGHT,Math.max(2.5,elevation),.64))return false;
+  const forecast=leadTime(e,world,dt,wind+.42);
+  if(e.state==='idle')enter(e,'track');
+  e.mind.velocity.copy(v);
+  const lead=clamp(drift*Math.min(.55,distance/speed),-1.4,1.4);
+  const left=Math.max(e.x0,home[side]-BARRIER_SLIDE),right=Math.min(e.x1,home[side]+BARRIER_SLIDE);
+  steer(e,world,f,clamp(home[side]+lane+lead,left,right),dt);
+  if(distance<=.65+speed*forecast)commit(e,world,f);
+  return true;
+}
+
+/** The tyres, warning stripe and buffers all use the same deck plane.
+ * Opposing samples distinguish a continuous grade from a lip or kerb.
+ * A parked carriage only needs this solve again after it moves. */
+function fitDeck(e:Enemy,world:World){
+  if(e.aloft)return;
+  const p=e.group.position,r=width*.4;
+  function slope(axis:'x'|'z'){
+    point.copy(p)[axis]+=r;
+    const a=world.nearbyFloorY(point.x,point.z,p.y);
+    point[axis]-=2*r;
+    const b=world.nearbyFloorY(point.x,point.z,p.y);
+    if(a===null||b===null||Math.abs(a+b-2*p.y)>.04)return 0;
+    return clamp((a-b)/(2*r),-.35,.35);
+  }
+  const deck=e.footing??={normal:up.clone(),home:up.clone()};
+  deck.normal.set(-slope('x'),1,-slope('z')).normalize();
+  if(p.equals(e.homePosition!))deck.home.copy(deck.normal);
+}
+
+function rise(e:Enemy,f:EnemyFacing,d:number,front:number){
+  const n=e.footing?.normal??up;
+  return -(n[f.side]*d+n[f.forward]*f.sign*front)/n.y;
+}
+
+// Check against the grade rather than the height at the pivot. A straight
+// bar may follow a bank, but cannot bridge missing ground or cut a step.
 function supported(e:Enemy,world:World,f:EnemyFacing,d:number,front:number){
   if(e.aloft)return true;
   point.copy(e.group.position);
   point[f.side]+=d;
   point[f.forward]+=front*f.sign;
+  point.y+=rise(e,f,d,front);
   const y=world.nearbyFloorY(point.x,point.z,point.y);
-  return y!==null&&Math.abs(y-point.y)<.12;
+  return y!==null&&Math.abs(y-point.y)<.06;
 }
 
 const sweep=new Box3();
@@ -37,7 +124,7 @@ function blocked(world:World){
 }
 
 function steer(e:Enemy,world:World,f:EnemyFacing,lane:number,dt:number){
-  const p=e.group.position,k=f.side;
+  const p=e.group.position,k=f.side,base=p.y;
   const delta=clamp(lane-p[k],-e.speed*dt,e.speed*dt);
   if(Math.abs(delta)<EPS)return;
   const r=width/2, edge=delta+Math.sign(delta)*r;
@@ -53,7 +140,11 @@ function steer(e:Enemy,world:World,f:EnemyFacing,lane:number,dt:number){
     p.y=e.baseY=y;
   }
   p[k]+=delta;
+  fitDeck(e,world);
   e.dir=Math.sign(delta);
+  // Roll by distance along the deck. Crossing a bank covers more than
+  // just the horizontal change in lane position.
+  e.mind.pitch+=e.dir*f.sideSign*Math.hypot(delta,p.y-base);
 }
 
 // Each half can stop at its own kerb or obstruction. Clearing cover after
@@ -62,13 +153,17 @@ function reach(e:Enemy,world:World,f:EnemyFacing,dir:number){
   const p=e.group.position,k=f.side;
   point.copy(p);
   point[f.forward]+=f.sign*OFFSET;
-  sweep.min.copy(point).setY(p.y+LOW);
-  sweep.max.copy(point).setY(p.y+HIGH);
+  const centre=p.y+rise(e,f,0,OFFSET);
+  sweep.min.copy(point);
+  sweep.max.copy(point);
   sweep.min[f.forward]-=DEPTH;
   sweep.max[f.forward]+=DEPTH;
-  let length=FOLDED;
-  for(let i=1;i<=8;i++){
+  let length=0;
+  for(let i=0;i<=8;i++){
     const d=FOLDED+(REACH-FOLDED)*i/8;
+    const y=p.y+rise(e,f,dir*d,OFFSET);
+    sweep.min.y=Math.min(y,centre)+LOW;
+    sweep.max.y=Math.max(y,centre)+HIGH;
     (dir>0?sweep.max:sweep.min)[k]=p[k]+dir*d;
     if(blocked(world)||!supported(e,world,f,dir*d,OFFSET-DEPTH)||!supported(e,world,f,dir*d,OFFSET+DEPTH))break;
     length=d;
@@ -78,11 +173,16 @@ function reach(e:Enemy,world:World,f:EnemyFacing,dir:number){
 
 function commit(e:Enemy,world:World,f:EnemyFacing){
   const m=e.mind,p=e.group.position;
+  if(!supported(e,world,f,0,0)||!supported(e,world,f,0,OFFSET))return;
+  const left=-f.sideSign*reach(e,world,f,-f.sideSign),right=f.sideSign*reach(e,world,f,f.sideSign);
+  if(!left||!right)return;
   m.origin.copy(p);
   m.origin[f.forward]+=f.sign*OFFSET;
   m.target.copy(m.origin);
-  m.origin[f.side]-=f.sideSign*reach(e,world,f,-f.sideSign);
-  m.target[f.side]+=f.sideSign*reach(e,world,f,f.sideSign);
+  m.origin[f.side]+=left;
+  m.origin.y+=rise(e,f,left,OFFSET);
+  m.target[f.side]+=right;
+  m.target.y+=rise(e,f,right,OFFSET);
   m.spent=false;
   enter(e,'lock');
 }
@@ -105,21 +205,11 @@ export function stepRoadblock(e:Enemy,world:World,dt:number){
   const board=world.enemyTargetLive&&world.enemyTargetBoard&&!e.asleep;
   e.touchHurt=false;
   e.group.rotation.y=f.yaw;
+  if(!e.footing)fitDeck(e,world);
   if(dt>0){
     e.stateT+=dt;
     if(e.state==='idle'||e.state==='track'){
-      const v=world.enemyBoardVelocity;
-      const speed=board?-sign*v[forward]:0;
-      const track=speed>=2&&depth>.65&&Math.abs(q[side]-home)<BARRIER_WIDTH&&sees(e,world,BARRIER_SIGHT,2.5,.64);
-      if(track){
-        if(e.state==='idle')enter(e,'track');
-        // Lead the lateral component of the actual board velocity. Bound
-        // both the prediction and the slide so both outer lines stay open.
-        const lead=clamp(v[side]*Math.min(.55,depth/speed),-1.4,1.4);
-        const lane=clamp(q[side]+lead,Math.max(e.x0,home-BARRIER_SLIDE),Math.min(e.x1,home+BARRIER_SLIDE));
-        steer(e,world,f,lane,dt);
-        if(depth<=.65+speed*(wind+.42))commit(e,world,f);
-      }else{
+      if(!board||!approach(e,world,f,dt,wind)){
         if(e.state==='track')enter(e,'idle');
         steer(e,world,f,home,dt);
       }
@@ -127,17 +217,24 @@ export function stepRoadblock(e:Enemy,world:World,dt:number){
       const release=e.state==='lock'&&e.stateT>=wind-EPS;
       barBox(e,sweep);
       let obstructed=blocked(world);
-      // Recheck the floor at deployment. Never extend through a new
-      // obstacle or rearm if it disappears before the rider arrives.
+      // A moving floor can leave after the bar has opened. Probe the
+      // centre and each outer half before keeping a live wheel contact.
+      if(release||e.state==='block'){
+        const a=m.origin[side]-p[side],b=m.target[side]-p[side];
+        obstructed||=!supported(e,world,f,0,0)||!supported(e,world,f,0,OFFSET)||
+          !supported(e,world,f,a,OFFSET)||!supported(e,world,f,b,OFFSET)||
+          !supported(e,world,f,a/2,OFFSET)||!supported(e,world,f,b/2,OFFSET);
+      }
       if(obstructed||release){
         const left=reach(e,world,f,-sideSign),right=reach(e,world,f,sideSign);
         obstructed||=(p[side]-m.origin[side])*sideSign>left+EPS||(m.target[side]-p[side])*sideSign>right+EPS;
-        m.pathPhase=Math.min(m.pathPhase,left);
-        m.blades=Math.min(m.blades,right);
+        m.pathPhase=Math.max(FOLDED,Math.min(m.pathPhase,left));
+        m.blades=Math.max(FOLDED,Math.min(m.blades,right));
       }
       if(!board||m.spent||depth<0||obstructed||e.state==='block'&&e.stateT>=HOLD-EPS){
-        // Preserve the current extension on an interrupted windup.
-        m.velocity.set(m.pathPhase,0,m.blades);
+        // Start from the last visible spring load and extension, even
+        // when a dismount cuts the warning short by just one tick.
+        m.velocity.set(m.pathPhase,m.velocity.y,m.blades);
         enter(e,'recover');
       }else if(release)enter(e,'block');
     }else if(e.state==='recover'){
@@ -146,14 +243,15 @@ export function stepRoadblock(e:Enemy,world:World,dt:number){
     }
   }
   m.locked=e.state==='lock'||e.state==='block';
-  m.warning=e.state==='lock'?ease(e.stateT/wind):0;
-  m.pitch=(p[side]-home)*sideSign;
   if(m.locked){
+    m.warning=e.state==='lock'?ease(e.stateT/wind):1-ease(e.stateT/.14);
+    m.velocity.y=m.warning;
     const extension=e.state==='block'?1:ease((e.stateT-wind+EXTEND)/EXTEND);
     m.pathPhase=lerp(FOLDED,(p[side]-m.origin[side])*sideSign,extension);
     m.blades=lerp(FOLDED,(m.target[side]-p[side])*sideSign,extension);
   }else{
     const hold=e.state==='recover'?1-ease(e.stateT/RETRACT):0;
+    m.warning=m.velocity.y*hold;
     m.pathPhase=lerp(FOLDED,m.velocity.x,hold);
     m.blades=lerp(FOLDED,m.velocity.z,hold);
   }
@@ -171,13 +269,25 @@ export function roadblockHits(e:Enemy,player:Box3,origin?:Vector3,
     world?:Pick<World,'projectilePathBlocked'>&Partial<Pick<World,'enemyTargetLive'|'enemyTargetBoard'>>){
   if(world?.enemyTargetLive===false||world?.enemyTargetBoard===false)return false;
   if(!e.alive||e.asleep||e.mind.spent||e.state!=='block'||!e.attackBox?.intersectsBox(player))return false;
-  const {forward,sign}=enemyFacing(e);
-  hub.copy(e.group.position);
+  const f=enemyFacing(e),{forward,sign,side}=f,p=e.group.position;
+  // A banked bar's enclosing box includes air above the low end. Only
+  // test the section under the wheels, through the top of the deck
+  // (18 cm above the pavement, 12 cm above the inset contact floor).
+  const a=Math.max(player.min[side],e.attackBox.min[side]);
+  const b=Math.min(player.max[side],e.attackBox.max[side]);
+  const lo=p.y+rise(e,f,a-p[side],OFFSET),hi=p.y+rise(e,f,b-p[side],OFFSET);
+  if(player.min.y>Math.max(lo,hi)+HIGH||player.min.y+.12<Math.min(lo,hi)+LOW)return false;
+  hub.copy(p);
   hub[forward]+=sign*OFFSET;
-  hub.y+=(HIGH+LOW)*.5;
-  player.getCenter(wheel).setY(hub.y);
+  hub.y+=rise(e,f,0,OFFSET)+(HIGH+LOW)*.5;
+  player.getCenter(wheel);
+  wheel.y=player.min.y+.2;
   if(world?.projectilePathBlocked(hub,wheel))return false;
-  if(origin)e.attackBox.clampPoint(wheel,origin);
+  if(origin){
+    e.attackBox.clampPoint(wheel,origin);
+    const y=p.y+rise(e,f,origin[side]-p[side],OFFSET);
+    origin.y=clamp(wheel.y,y+LOW,y+HIGH);
+  }
   return true;
 }
 
@@ -212,12 +322,14 @@ export function buildRoadblock(j:Joints,part:Part,w:number,h:number,joint:Joint)
     part(tyre,'pin',metal,[.21,.03,.21],[0,0,-.29],Math.PI/2);
     part(tyre,'box',tool,[.167,.045,.02],[0,0,-.31]);
     const rail=joint(side+'Rail',bumper,s*.37);
-    part(rail,'box',frame,[1,.31,.24],[s*.5,0,0]);
-    part(rail,'box',tool,[1,.24,.02],[s*.5,0,.123]);
+    part(rail,'box',frame,[1,HIGH-LOW-.012,.30],[s*.5,-.006,0]);
+    part(rail,'box',tool,[1,.29,.02],[s*.5,0,.151]);
     for(let i=0;i<4;i++){
-      const rib=joint(side+'Band'+i,rail,s*(i+.5)/4,0,.14);
+      const x=s*(i+.5)/4;
+      part(rail,'box',tool,[.12,.012,.23],[x,.194,0]);
+      const rib=joint(side+'Band'+i,rail,x,0,.162);
       rib.rotation.z=-s*.41;
-      part(rib,'box',frame,[.095,.275,.024]);
+      part(rib,'box',frame,[.095,.275,.016]);
     }
     const cap=joint(side+'Cap',bumper,s*(FOLDED-.08));
     part(cap,'box',hazard,[.16,HIGH-LOW,DEPTH*2]);
@@ -227,22 +339,34 @@ export function buildRoadblock(j:Joints,part:Part,w:number,h:number,joint:Joint)
 
 export function poseRoadblock(j:Joints,f:EnemyAnimationFrame){
   const t=f.stateTime,block=f.state==='block',recover=f.state==='recover';
-  const wind=f.state==='lock'?ease(t/Math.max(WIND,f.windup??0)):block?1-ease(t/.14):0;
-  const spring=block?enemyElasticPulse(t,.38):recover?enemyElasticPulse(t,.32):0;
-  const idle=f.locked?0:Math.sin(f.time*3.6);
+  const wind=f.warning??0;
+  const spring=block?-enemyElasticPulse(t,.38)*.55:recover?enemyElasticPulse(t,.32):0;
+  const idle=(f.locked?0:recover?ease(t/RETRACT):1)*Math.sin(f.time*3.6);
   const stretch=flex.idle[0]*idle+flex.impulse[0]*(spring-1.45*wind);
   j.Spring.scale.set(1-.42*stretch,1+stretch,1-.42*stretch);
-  j.Eye.position.x=f.state==='track'?clamp(f.lookYaw??0,-.26,.26):idle*.09;
+  j.Eye.position.x=f.state==='track'?clamp(shortestTurn(f.lookYaw??0),-.26,.26):idle*.09;
   j.Eye.scale.y=1+flex.impulse[1]*(spring-.65*wind);
+  // Keep the crown level. Each tyre rolls on the plane, and each striped
+  // rail tilts independently between the level housing and upright cap.
+  const n=f.groundNormal??up,front=j.Root.getWorldDirection(point);
+  const cross=(front.x*n.z-front.z*n.x)/n.y,along=-(front.x*n.x+front.z*n.z)/n.y;
+  normal.set(-cross,1,-along).normalize();
+  j.Bumper.position.y=(LOW+HIGH)*.5+along*OFFSET;
   for(const side of sides){
     const s=side==='Left'?-1:1;
     const length=Math.max(FOLDED,(s<0?f.flight:f.blades)??0);
     // A twelve-sided tyre rolls from vertex to vertex. Seat the
     // lowest point even when a pair of vertices straddle the axle.
     const wheel=j[side+'Wheel'],a=-(f.aimPitch??0)/AXLE,step=Math.PI/6;
-    wheel.rotation.z=a;
-    wheel.position.y=AXLE*Math.cos(a-Math.round(a/step)*step);
-    j[side+'Rail'].scale.x=length-.48;
-    j[side+'Cap'].position.x=s*(length-.08);
+    wheel.quaternion.setFromUnitVectors(up,normal);
+    wheel.rotateZ(a);
+    const seat=AXLE*Math.cos(a-Math.round(a/step)*step);
+    wheel.position.y=cross*wheel.position.x+along*wheel.position.z+seat/normal.y;
+    const rail=j[side+'Rail'],cap=j[side+'Cap'];
+    rail.position.y=rail.position.x*cross;
+    rail.rotation.z=Math.atan(cross);
+    rail.scale.x=(length-.48)*Math.hypot(1,cross);
+    cap.position.x=s*(length-.08);
+    cap.position.y=cap.position.x*cross;
   }
 }

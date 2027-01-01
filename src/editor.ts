@@ -1,16 +1,25 @@
-import { moverHandles, platformGuide } from "./editorPlatformGuide";
+import { forkRailNames, railForkDraft, railForkProblem, readRailForks } from "./editorRailForks";
+import { downhillDraft, writeDownhill } from "./editorDownhill";
+import { kiteDraft, readKite, writeKite } from "./editorKite";
+import { chaseDraft } from "./editorChase";
+import { planMinefieldChange } from "./editorMinefields";
+import { chaseGuide, downhillGuide, kiteGuide, minefieldGuide, railForkGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
+import { defaultPathPoints, drawPath, inspectPath, nodeLocalOffset, nodeWorldPosition, planPath, type EditorPath } from "./editorPaths";
 import {
   canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset,
   platformControls, platformPresets, sequenceLabels, sequenceOptions, sequencePlatforms,
   type DeckVariant, type PlatformFlag,
 } from "./editorPlatforms";
-import { editorField, editorNumber, liveCrateKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
+import { editorField, editorNumber, liveCrateKind, switchKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
+import { elementControls, makeMeshScenery, tideCrateKind, type ElementFlag, type ElementChoice } from "./editorElementControls";
+import { deckAction, isDeckBlock } from "./editorCues";
+import { elementPresets, elementType, pieceSearch, isElementPreset, makeEnemy, enemyOffset, rebuildLoop, loopYaw, resizeSheet, sheetSize, deckPins, selfPinned, type ElementPreset } from "./editorElements";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
-import {meshScenerySolid,decorScenerySolid} from './worldSurfaceBinding';
+import {decorScenerySolid} from './worldSurfaceBinding';
 import { trampolineBounce } from './trampolineSurface';
-import { ICE_SURFACE, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
+import { FALL_AWAY_SURFACE } from './surfaceBehavior';
 import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksSurfaces';
 // One in-game editor over source-owned level data. Fast changes update the
 // native world from a working copy. Structural edits rebuild from that copy.
@@ -27,24 +36,25 @@ import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksS
 
 import {BLOCKWORKS_ASSET_KINDS, type BlockworksAssetKind} from './blockworksAssets';
 import * as THREE from "three";
+import { COLOURED_GEMS } from "./colouredGems";
 import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
 import { enemyGuide, reachText } from './enemies/placementGuide';
-import { corridorLane, reviewPath } from './enemies/corridor';
+import { reviewPath } from './enemies/corridor';
 import {fireReach, GUN} from './enemies/ranges';
 import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
-import { EditorEnvironment } from "./editorEnvironment";
+import { canCopyAsPark, goalOptions, parkCopy, setCourseGoal } from "./editorGoals";
+import { cameraSettingKeys, editCourseCamera } from "./editorCourseCamera";
+import { validVerticalLoop } from "./verticalLoop";
+import { EditorEnvironment, courseSettings, effectSwitches, portableCourseCopy, setTraversalSwitch, traversalSwitches, wrapForSpawn } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
 import { LADDER, RIGGING } from "./ladder";
-import { createLoopMeshData } from "./loopRide";
-import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TUNING } from "./tuning";
-import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
+import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, validRelicTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
 import {
   Level,
   CustomComponent,
-  EnemyKind,
   CustomLevelData,
   CustomGroup,
   DECK_TRICKS,
@@ -54,8 +64,6 @@ import {
   migrateCustomLevel,
   normalizeCustomLevelData,
   CARRIED_KINDS,
-  FOLLOWS_LANE_FLOOR,
-  type CarriedKind,
   prepareUserLevelChange,
   commitPreparedUserLevelChange,
   PreparedUserLevelChange,
@@ -64,7 +72,7 @@ import {
   getUserLevels,
   parseCustomLevelJson,
   cleanLevelName,
-  groupChainOf,
+  groupChainOf, gameplayGroupChainOf, switchMatches,
   TEX_KINDS,
   EMISSIVE_COMPONENT_TYPES,
   slotStepMaxSlide,
@@ -584,7 +592,33 @@ const DECOR_DEFAULTS: Record<DecorKind, Partial<CustomComponent>> = {
   slab: { w: 1 },
 };
 
-const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
+// Both work-view palette buttons and player-camera previews start here.
+function elementItem(type: ElementPreset, keywords = ""): Pick<PalItem, "preview" | "keywords" | "make"> {
+  const preset = elementPresets[type];
+  return {
+    preview: type, keywords: [type, preset.label, keywords].join(" "),
+    make: at => preset.make([at.x, at.y + preset.offset, at.z]),
+  };
+}
+
+function loopItem(type: "loop" | "sideLoop" | "wallLoop"): PalItem {
+  return {
+    ...elementItem(type, "ring banked skate ride"),
+    label: elementPresets[type].label.toLowerCase(),
+    icon: x => {
+      x.strokeStyle = "#ffc14e";
+      x.lineWidth = 2;
+      x.beginPath();
+      x.ellipse(9, 8, 6, type === "wallLoop" ? 3 : 6, type === "wallLoop" ? -.3 : 0, 0, Math.PI * 2);
+      x.stroke();
+      x.fillStyle = "#7fd4e8";
+      x.fillRect(0, 14, 9, 2); x.fillRect(9, type === "wallLoop" ? 10 : 14, 9, 2);
+      if (type === "sideLoop") glyph(x, "→", "#fff2c4");
+    },
+  };
+}
+
+export const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
   {
     title: "TERRAIN",
     items: [
@@ -604,6 +638,38 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         label: "ice platform", preview: "ice", keywords: "slippery frozen",
         icon: x => box(x, "#a2edff", "#4399ca"),
         make: at => makePlatform("ice", at.toArray()),
+      },
+      {
+        label: "sticky floor", ...elementItem("sticky", "glue slime soft trudge"),
+        icon: x => {
+          x.fillStyle = "#f66bb6";
+          x.fillRect(1, 5, 16, 5);
+          for (const [xx, len] of [[3,4],[8,7],[14,3]]) x.fillRect(xx, 9, 2, len);
+          x.fillStyle = "#ffd9ed"; x.fillRect(3, 6, 8, 1);
+        },
+      },
+      {
+        label: "slow floor", ...elementItem("slowFloor", "speed limit soft ground"),
+        icon: x => { box(x, "#58b8af", "#286f7e"); glyph(x, "≪", "#e7ffff"); },
+      },
+      {
+        label: "raised step", ...elementItem("raisedStep", "stairs ledge temple block foundation"),
+        icon: x => {
+          x.fillStyle = "#a88769"; x.fillRect(1, 11, 16, 5); x.fillRect(6, 6, 11, 5); x.fillRect(11, 1, 6, 5);
+          x.fillStyle = "#ffdd95"; x.fillRect(1, 11, 5, 2); x.fillRect(6, 6, 5, 2); x.fillRect(11, 1, 6, 2);
+        },
+      },
+      {
+        label: "crawl tunnel roof", ...elementItem("crawlRoof", "crouch slide under low ceiling"),
+        icon: x => { x.fillStyle = "#98a7bc"; x.fillRect(1, 2, 16, 6); glyph(x, "→", "#68dcf6"); },
+      },
+      {
+        label: "swimmable water", ...elementItem("water", "swim pool lake"),
+        icon: x => { box(x, "#2c86b8", "#55cbe5"); glyph(x, "≈", "#d8f3ff"); },
+      },
+      {
+        label: "tidal pool", ...elementItem("tidalPool", "water rising tide current swim"),
+        icon: x => { box(x, "#2388af", "#54bfed"); glyph(x, "↕", "#caffff"); },
       },
       {
         label: "spin bridge",
@@ -642,21 +708,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(17, 6);
           x.stroke();
         },
-        make: (at) => ({
-          t: "terrain",
-          p: [at.x, at.y, at.z],
-          w: 12,
-          amp: 0.45,
-          berms: true,
-          pts: [
-            [0, 0],
-            [2.5, -14],
-            [1, -28],
-            [-2, -42],
-            [-2.5, -56],
-            [0, -70],
-          ] as [number, number][],
-        }),
+        ...elementItem("terrain"),
       },
       {
         label: "draw ground",
@@ -699,25 +751,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
             x.stroke();
           }
         },
-        make: (at) => ({
-          t: "woodpath",
-          p: [at.x, at.y, at.z],
-          w: 6,
-          curve: "spline",
-          scaffold: true,
-          supports: true,
-          rails: true,
-          spacing: 0.55,
-          baySpacing: 4.5,
-          supportDepth: 3,
-          pts: [
-            [0, 0, 0, 0, 0],
-            [2, -12, 0, 1, 3],
-            [-1, -24, 0, 2.5, -3],
-            [0, -36, 0, 3, 0],
-          ],
-          widths: [6, 6.5, 5.5, 6],
-        }),
+        ...elementItem("woodpath"),
       },
       {
         label: "ramp",
@@ -753,6 +787,13 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           }
         },
         make: (at) => makePlatform("wall", at.toArray()),
+      },
+      {
+        label: "sloped wall", ...elementItem("slopedWall", "wedge triangle angled height taper"),
+        icon: x => {
+          x.fillStyle = "#99846b"; x.beginPath(); x.moveTo(1,15); x.lineTo(17,2); x.lineTo(17,15); x.fill();
+          x.strokeStyle = "#f9e6bf"; x.beginPath(); x.moveTo(1,15); x.lineTo(17,2); x.stroke();
+        },
       },
       {
         label: "bendy wall",
@@ -801,134 +842,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(13, 14);
           x.stroke();
         },
-        make: (at) => ({
-          t: "rail",
-          p: [at.x, at.y + 1, at.z],
-          len: 12,
-          yaw: 0,
-        }),
-      },
-      {
-        label: "halfpipe",
-        icon: (x) => {
-          x.strokeStyle = "#aab4ba";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.moveTo(2, 4);
-          x.quadraticCurveTo(2, 15, 9, 15);
-          x.quadraticCurveTo(16, 15, 16, 4);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          len: 36,
-          rise: 6,
-          w: 3,
-          vkind: "half",
-        }),
-      },
-      {
-        label: "quarter vert",
-        icon: (x) => {
-          x.strokeStyle = "#7fd4e8";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.moveTo(2, 15);
-          x.lineTo(8, 15);
-          x.quadraticCurveTo(16, 15, 16, 4);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          len: 30,
-          rise: 6,
-          w: 3,
-          vkind: "quarter",
-        }),
-      },
-      {
-        label: "half vert",
-        icon: (x) => {
-          x.strokeStyle = "#7fd4e8";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.moveTo(2, 4);
-          x.quadraticCurveTo(2, 15, 9, 15);
-          x.quadraticCurveTo(16, 15, 16, 4);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          len: 30,
-          rise: 6,
-          w: 3,
-          vkind: "half",
-        }),
-      },
-      // bowl parts: a quarter swept round a filleted corner, and a whole pool.
-      // Both stop short of vertical (arc 60) and carry a deck — pool rules.
-      {
-        label: "bowl corner",
-        icon: (x) => {
-          x.strokeStyle = "#7fd4e8";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.arc(3, 3, 12, 0, Math.PI / 2);
-          x.stroke();
-          x.strokeStyle = "#3d6b78";
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.arc(3, 3, 6, 0, Math.PI / 2);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          pts: [
-            [-12, -12, 0, 0],
-            [12, -12, 10, 0],
-            [12, 12, 0, 0],
-          ],
-          rise: 6,
-          w: 2,
-          vkind: "quarter",
-          arc: 60,
-          deck: 2.3,
-        }),
-      },
-      {
-        label: "bowl",
-        icon: (x) => {
-          x.strokeStyle = "#7fd4e8";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.ellipse(9, 9, 7, 5.5, 0, 0, 7);
-          x.stroke();
-          x.strokeStyle = "#3d6b78";
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.ellipse(9, 9, 3.4, 2.6, 0, 0, 7);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          pts: [
-            [-13, -8, 5, 0],
-            [13, -8, 5, 0],
-            [13, 8, 5, 0],
-            [-13, 8, 5, 0],
-          ],
-          rise: 6,
-          w: 2,
-          vkind: "quarter",
-          arc: 60,
-          deck: 2.3,
-          closed: true,
-        }),
+        ...elementItem("rail", "bar"),
       },
       {
         label: "crumble",
@@ -949,6 +863,30 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         make: at => makePlatform("crumble", [at.x, at.y + 1, at.z]),
       },
       {
+        label: "safe return floor", ...elementItem("returnFloor", "out of bounds reset recovery"),
+        icon: x => { box(x,"#7155b8","#b8a6ff"); glyph(x,"↩","#ffffff"); },
+      },
+      {
+        label: "lethal floor", ...elementItem("deathFloor", "danger death kill touch"),
+        icon: x => { box(x,"#ce365a","#861635"); glyph(x,"×","#ffffff"); },
+      },
+      {
+        label: "deadly water", ...elementItem("deepWater", "death lethal drown deep pool"),
+        icon: x => { box(x,"#245080","#5286cd"); glyph(x,"×","#ffffff"); },
+      },
+      {
+        label: "lava pool", ...elementItem("lava", "death lethal burn hot molten"),
+        icon: x => { box(x,"#dd3614","#ff8224"); glyph(x,"≈","#ffeea0"); },
+      },
+      {
+        label: "breakable glass", ...elementItem("glass", "shatter smash pane window"),
+        icon: x => { box(x,"#54acc9","#a6e4f7"); glyph(x,"ϟ","#ffffff"); },
+      },
+      {
+        label: "breakable sign", ...elementItem("breakableSign", "shatter smash boards"),
+        icon: x => { box(x,"#cc8941","#ffcc7a"); glyph(x,"ϟ","#fff3cc"); },
+      },
+      {
         label: "death pit",
         icon: (x) => {
           x.fillStyle = "#b0402a";
@@ -956,10 +894,166 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fillStyle = "#0a0a10";
           x.fillRect(3.5, 7.5, 11, 4);
         },
-        make: (at) => ({ t: "pit", p: [at.x, at.y, at.z], s: [6, 1, 6] }),
+        ...elementItem("pit"),
       },
       // (No rock, boulder or spire: the faceted boulder is no longer offered. The sand and sandstone
       // outcrops already placed in levels still select, edit and save.)
+    ],
+  },
+  {
+    title: "CLIMBING & ROPES",
+    items: [
+      ...(["ladder", "ropeladder"] as const).map((t): PalItem => ({
+        label: t === "ladder" ? "fixed ladder" : "rope ladder",
+        icon: (x) => {
+          x.fillStyle = t === "ladder" ? "#f69323" : "#a8845a";
+          for (const rail of [4, 12]) x.fillRect(rail, 1, 2, 16);
+          x.fillStyle = t === "ladder" ? "#dce8ef" : "#ffbe68";
+          for (let y = 2; y <= 14; y += 4) x.fillRect(3, y, 12, 1.5);
+        },
+        ...elementItem(t, "climb rungs"),
+      })),
+      {
+        label: "climbing net · rigging",
+        icon: (x) => {
+          x.fillStyle = "#a8845a";
+          for (let i = 2; i <= 14; i += 4) x.fillRect(i, 2, 1.5, 15);
+          x.fillStyle = "#ffbe68";
+          for (let y = 3; y <= 15; y += 4) x.fillRect(2, y, 14, 1.5);
+          x.fillStyle = "#d62831";
+          for (const i of [0, 14]) x.fillRect(i, 1, 4, 4);
+        },
+        ...elementItem("rigging", "web cargo ladder rope"),
+      },
+      {
+        label: "rope swing",
+        icon: (x) => {
+          x.strokeStyle = "#a8845a";
+          x.lineWidth = 1.5;
+          x.beginPath();
+          x.moveTo(8, 2);
+          x.quadraticCurveTo(9, 8, 12, 13);
+          x.stroke();
+          x.fillStyle = "#7a5c3a";
+          x.fillRect(11, 6, 2.4, 1.6);
+          x.beginPath();
+          x.arc(12.2, 13.5, 1.8, 0, 7);
+          x.fill();
+        },
+        ...elementItem("ropeswing"),
+      },
+      {
+        label: "ferry rope",
+        icon: (x) => {
+          x.strokeStyle = "#6a7078"; // the travelling anchor track
+          x.lineWidth = 1.5;
+          x.beginPath();
+          x.moveTo(2, 3);
+          x.lineTo(16, 3);
+          x.stroke();
+          x.strokeStyle = "#a8845a";
+          x.beginPath();
+          x.moveTo(9, 3);
+          x.quadraticCurveTo(10, 8, 12, 13);
+          x.stroke();
+          x.fillStyle = "#7a5c3a";
+          x.beginPath();
+          x.arc(12.2, 13.5, 1.8, 0, 7);
+          x.fill();
+          glyph(x, "↔", "#c8d4ff");
+        },
+        ...elementItem("ferryRope"),
+      },
+      {
+        label: "grind rope",
+        icon: (x) => {
+          x.strokeStyle = "#c2a878";
+          x.lineWidth = 2;
+          x.beginPath();
+          x.moveTo(2, 5);
+          x.quadraticCurveTo(9, 13, 16, 5);
+          x.stroke();
+          x.fillStyle = "#6b4a2a";
+          x.fillRect(1, 4, 2, 8);
+          x.fillRect(15, 4, 2, 8);
+        },
+        ...elementItem("rope", "tightrope sag grindable snap"),
+      },
+      {
+        label: "suspension bridge", ...elementItem("suspensionBridge", "rope swing hanging deck planks"),
+        icon: x => {
+          x.strokeStyle = "#e1ae66"; x.lineWidth = 2;
+          x.beginPath(); x.moveTo(1,5); x.quadraticCurveTo(9,15,17,5); x.stroke();
+          x.fillStyle = "#8ddad8"; x.fillRect(1,3,2,11); x.fillRect(15,3,2,11);
+        },
+      },
+    ],
+  },
+  {
+    title: "LOOPS & VERT",
+    items: [
+      loopItem("loop"), loopItem("sideLoop"), loopItem("wallLoop"),
+      ...(["halfpipe", "sidePipe", "liftPipe"] as const).map((type): PalItem => ({
+        label: elementPresets[type].label.toLowerCase(),
+        icon: (x) => {
+          x.strokeStyle = "#aab4ba";
+          x.lineWidth = 2.5;
+          x.beginPath();
+          x.moveTo(2, 4);
+          x.quadraticCurveTo(2, 15, 9, 15);
+          x.quadraticCurveTo(16, 15, 16, 4);
+          x.stroke();
+          if (type !== "halfpipe") glyph(x, type === "sidePipe" ? "↔" : "↕", "#68dcf6");
+        },
+        ...elementItem(type, "half vert half pipe"),
+      })),
+      {
+        label: "quarter vert",
+        icon: (x) => {
+          x.strokeStyle = "#7fd4e8";
+          x.lineWidth = 2.5;
+          x.beginPath();
+          x.moveTo(2, 15);
+          x.lineTo(8, 15);
+          x.quadraticCurveTo(16, 15, 16, 4);
+          x.stroke();
+        },
+        ...elementItem("quarterpipe", "quarterpipe"),
+      },
+      // bowl parts: a quarter swept round a filleted corner, and a whole pool.
+      // Both stop short of vertical (arc 60) and carry a deck — pool rules.
+      {
+        label: "bowl corner",
+        icon: (x) => {
+          x.strokeStyle = "#7fd4e8";
+          x.lineWidth = 2.5;
+          x.beginPath();
+          x.arc(3, 3, 12, 0, Math.PI / 2);
+          x.stroke();
+          x.strokeStyle = "#3d6b78";
+          x.lineWidth = 1.5;
+          x.beginPath();
+          x.arc(3, 3, 6, 0, Math.PI / 2);
+          x.stroke();
+        },
+        ...elementItem("bowlCorner"),
+      },
+      {
+        label: "bowl",
+        icon: (x) => {
+          x.strokeStyle = "#7fd4e8";
+          x.lineWidth = 2.5;
+          x.beginPath();
+          x.ellipse(9, 9, 7, 5.5, 0, 0, 7);
+          x.stroke();
+          x.strokeStyle = "#3d6b78";
+          x.lineWidth = 1.5;
+          x.beginPath();
+          x.ellipse(9, 9, 3.4, 2.6, 0, 0, 7);
+          x.stroke();
+        },
+        ...elementItem("bowl", "pool"),
+      },
     ],
   },
   {
@@ -1070,11 +1164,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           box(x, "#b5762f", "#7a4a18");
           glyph(x, "!", "#ffd934");
         },
-        make: (at) => ({
-          t: "crate",
-          p: [at.x, at.y + 0.5, at.z],
-          kind: "bang",
-        }),
+        ...elementItem("switchCrate", "yellow metal switch bang outline wire"),
       },
       {
         label: "nitro !",
@@ -1082,11 +1172,19 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           box(x, "#2fae44", "#0e4a18");
           glyph(x, "!", "#eafff0");
         },
-        make: (at) => ({
-          t: "crate",
-          p: [at.x, at.y + 0.5, at.z],
-          kind: "nitrobang",
-        }),
+        ...elementItem("nitroSwitch", "green nitro switch nitrobang detonate"),
+      },
+      {
+        ...elementItem("switchPlatform", "ghost outline wire bridge yellow !"),
+        label: "switch platform",
+        icon: x => {
+          x.strokeStyle = "#ffcf66";
+          x.lineWidth = 1.5;
+          x.setLineDash([3, 2]);
+          x.strokeRect(2, 7, 20, 11);
+          x.setLineDash([]);
+          glyph(x, "!", "#ffcf66");
+        },
       },
       {
         label: "metal block",
@@ -1101,7 +1199,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           ])
             x.fillRect(rx, ry, 2, 2);
         },
-        make: (at) => ({ t: "metal", p: [at.x, at.y, at.z] }),
+        ...elementItem("metalBlock"),
       },
       {
         label: "checkpoint",
@@ -1109,7 +1207,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           box(x, "#2a5a8a", "#123049");
           glyph(x, "C", "#cfe8ff");
         },
-        make: (at) => ({ t: "checkpoint", p: [at.x, at.y + 0.5, at.z] }),
+        ...elementItem("checkpoint", "respawn board"),
       },
     ],
   },
@@ -1273,27 +1371,6 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         },
         penDraw: "woodpath",
       },
-      {
-        label: "rope",
-        icon: (x) => {
-          x.strokeStyle = "#c2a878";
-          x.lineWidth = 2;
-          x.beginPath();
-          x.moveTo(2, 5);
-          x.quadraticCurveTo(9, 13, 16, 5);
-          x.stroke();
-          x.fillStyle = "#6b4a2a";
-          x.fillRect(1, 4, 2, 8);
-          x.fillRect(15, 4, 2, 8);
-        },
-        make: (at) => ({
-          t: "rope",
-          p: [at.x, at.y + 2.5, at.z],
-          len: 12,
-          amp: 1.2,
-          shake: 3,
-        }),
-      },
     ],
   },
   {
@@ -1395,16 +1472,19 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
           glyph(x, "↔", "#8ac8ff");
         },
-        make: (at) => ({
-          t: "rail",
-          p: [at.x, at.y + 1.7, at.z],
-          len: 14,
-          yaw: 0,
-          axis: "x",
-          amp: 5,
-          speed: 0.55,
-          phase: 0,
-        }),
+        ...elementItem("movingRail"),
+      },
+      {
+        label: "floating rail", ...elementItem("floatingRail", "water log drift"),
+        icon: x => { box(x, "#286f7e", "#55cbe5"); glyph(x, "↔", "#a7f7ff"); },
+      },
+      {
+        label: "rotating rail", ...elementItem("turningRail", "spin pivot turning grind"),
+        icon: x => glyph(x, "↻", "#e4d17a"),
+      },
+      {
+        label: "fire head", ...elementItem("firetiki", "flame tiki turret hazard"),
+        icon: x => { box(x, "#ae4732", "#ffc14e"); glyph(x, "♨", "#fff2c4"); },
       },
       {
         label: "torch",
@@ -1426,12 +1506,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.closePath();
           x.fill();
         },
-        make: (at) => ({
-          t: "torch",
-          p: [at.x, at.y, at.z],
-          rise: 2.2,
-          w: 1,
-        }),
+        ...elementItem("torch"),
       },
       {
         label: "vanishing pad",
@@ -1469,89 +1544,44 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         },
         make: at => makePlatform("slotstep", at.toArray()),
       },
-      ...(["ladder", "ropeladder"] as const).map((t): PalItem => ({
-        label: t === "ladder" ? "fixed ladder" : "rope ladder",
-        icon: (x) => {
-          x.fillStyle = t === "ladder" ? "#f69323" : "#a8845a";
-          for (const rail of [4, 12]) x.fillRect(rail, 1, 2, 16);
-          x.fillStyle = t === "ladder" ? "#dce8ef" : "#ffbe68";
-          for (let y = 2; y <= 14; y += 4) x.fillRect(3, y, 12, 1.5);
-        },
-        make: (at) => ({ t, p: [at.x, at.y + LADDER.length, at.z], len: LADDER.length }),
-      })),
-      {
-        label: "ship rigging",
-        icon: (x) => {
-          x.fillStyle = "#a8845a";
-          for (let i = 2; i <= 14; i += 4) x.fillRect(i, 2, 1.5, 15);
-          x.fillStyle = "#ffbe68";
-          for (let y = 3; y <= 15; y += 4) x.fillRect(2, y, 14, 1.5);
-          x.fillStyle = "#d62831";
-          for (const i of [0, 14]) x.fillRect(i, 1, 4, 4);
-        },
-        make: (at) => ({ t: "rigging", p: [at.x, at.y + LADDER.length, at.z], len: LADDER.length, w: RIGGING.width }),
-      },
-      {
-        label: "rope swing",
-        icon: (x) => {
-          x.strokeStyle = "#a8845a";
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.moveTo(8, 2);
-          x.quadraticCurveTo(9, 8, 12, 13);
-          x.stroke();
-          x.fillStyle = "#7a5c3a";
-          x.fillRect(11, 6, 2.4, 1.6);
-          x.beginPath();
-          x.arc(12.2, 13.5, 1.8, 0, 7);
-          x.fill();
-        },
-        make: (at) => ({
-          t: "ropeswing",
-          p: [at.x, at.y + 8, at.z],
-          len: 6,
-          amp: 0.85,
-          speed: 0,
-          phase: 0,
-        }),
-      },
-      {
-        label: "ferry rope",
-        icon: (x) => {
-          x.strokeStyle = "#6a7078"; // the travelling anchor track
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.moveTo(2, 3);
-          x.lineTo(16, 3);
-          x.stroke();
-          x.strokeStyle = "#a8845a";
-          x.beginPath();
-          x.moveTo(9, 3);
-          x.quadraticCurveTo(10, 8, 12, 13);
-          x.stroke();
-          x.fillStyle = "#7a5c3a";
-          x.beginPath();
-          x.arc(12.2, 13.5, 1.8, 0, 7);
-          x.fill();
-          glyph(x, "↔", "#c8d4ff");
-        },
-        make: (at) => ({
-          t: "ropeswing",
-          p: [at.x, at.y + 8, at.z],
-          len: 7,
-          amp: 0.7,
-          speed: 0,
-          phase: 0,
-          range: 5.5,
-          axis: "x",
-          cycle: 0.45,
-        }),
-      },
     ],
+  },
+  {
+    title: "TRIGGERED PLATFORMS",
+    items: (["arrivalPlatform", "withdrawWall", "temporaryPlatform", "burstFloor"] as const).map((type): PalItem => ({
+      label: elementPresets[type].label.toLowerCase(),
+      ...elementItem(type, {
+        arrivalPlatform: "arrive raise lift pop up appear deck",
+        withdrawWall: "withdraw retract opening door gate barrier",
+        temporaryPlatform: "appear vanish timed disappearing deck",
+        burstFloor: "collapse breaking shatter fall away deck",
+      }[type]),
+      icon: x => {
+        x.fillStyle = type === "burstFloor" ? "#ff996d" : "#72e6ba";
+        if (type === "withdrawWall") x.fillRect(2, 2, 4, 14);
+        else if (type === "burstFloor") {
+          x.fillRect(1, 5, 5, 4); x.fillRect(7, 11, 4, 4); x.fillRect(12, 5, 5, 4);
+          return;
+        } else x.fillRect(1, 13, 16, 4);
+        glyph(x, type === "withdrawWall" ? "→" : type === "arrivalPlatform" ? "↑" : "↕", "#d3f5ff");
+      },
+    })),
   },
   {
     title: "CAMERA",
     items: [
+      {
+        label: "follow camera", ...elementItem("cameraView", "view camera lens shot zone"),
+        icon: x => {
+          x.fillStyle = "#ee87cf"; x.fillRect(1, 4, 10, 10);
+          x.beginPath(); x.moveTo(12, 7); x.lineTo(17, 4); x.lineTo(17, 14); x.lineTo(12, 11); x.fill();
+          x.fillStyle = "#4f335f"; x.fillRect(3, 6, 5, 4);
+        },
+      },
+      {
+        label: "camera turn", ...elementItem("cameraTurn", "view yaw turn rotate steering zone"),
+        icon: x => glyph(x, "↻", "#ee87cf"),
+      },
       {
         label: "cam node",
         icon: (x) => {
@@ -1570,7 +1600,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(17, 9);
           x.stroke();
         },
-        make: (at) => ({ t: "camnode", p: [at.x, at.y + 1.5, at.z] }),
+        ...elementItem("camnode"),
       },
       {
         label: "travel zone",
@@ -1582,12 +1612,11 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.strokeRect(2, 5, 14, 9);
           glyph(x, "→", "#c9b2ff");
         },
-        make: (at) => ({
-          t: "zone",
-          p: [at.x, at.y, at.z],
-          s: [14, 1, 10],
-          dir: "E",
-        }),
+        ...elementItem("zone", "side scroll direction"),
+      },
+      {
+        label: "side-scrolling zone", ...elementItem("sideZone", "east west play line side on"),
+        icon: x => { x.fillStyle = "#6249ba"; x.fillRect(1, 4, 16, 10); glyph(x, "↔", "#e8eaff"); },
       },
     ],
   },
@@ -1596,23 +1625,13 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     items: [
       ...ENEMY_KINDS.map((kind):PalItem=>({
         label: ENEMY_NAMES[kind],
+        preview: "enemy",
         keywords: `enemy ${kind}`,
-        make: at=>({t:'enemy',p:[at.x,at.y+(kind==='skimmer'||kind==='railRider'?0:.5),at.z],foe:kind,
-          ...corridorLane(kind),
-          ...(kind==='runner'?{yaw:90}:kind==='sideswipe'?{yaw:180}:{}),
-        }),
+        make: at => makeEnemy(kind, [at.x, at.y + enemyOffset(kind), at.z]),
       })),
       {
-        label: "Moving grind rail",
-        keywords: "enemy grindosaurus",
-        make: (at) => ({
-          t: "grindosaurus",
-          p: [at.x, at.y, at.z],
-          range: 4,
-          speed: 1.5,
-          coverage: 0.65,
-          yaw: 0,
-        }),
+        label: "Grindosaurus · moving spine",
+        ...elementItem("grindosaurus", "enemy moving grind rail"),
       },
     ],
   },
@@ -1620,19 +1639,22 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     title: "HAZARDS & THINGS",
     items: [
       {
+        label: "thorn cluster",
+        ...elementItem("thorn", "spikes thorns brambles"),
+        icon: x => {
+          x.fillStyle = THORN_DEFAULT_COLOR;
+          x.beginPath(); x.moveTo(1,15); x.lineTo(3,5); x.lineTo(6,12); x.lineTo(9,1);
+          x.lineTo(12,12); x.lineTo(16,5); x.lineTo(17,15); x.fill();
+        },
+      },
+      {
         label: "crusher",
         icon: (x) => {
           x.fillStyle = "#8f8f98";
           x.fillRect(3, 2, 12, 7);
           glyph(x, "↓", "#2a2a30");
         },
-        make: (at) => ({
-          t: "crusher",
-          p: [at.x, at.y, at.z],
-          s: [4, 3, 3],
-          cycle: 3.2,
-          phase: 0,
-        }),
+        ...elementItem("crusher"),
       },
       {
         label: "boulder",
@@ -1643,13 +1665,16 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fill();
           glyph(x, "↕", "#3a2f26");
         },
-        make: (at) => ({
-          t: "stone",
-          p: [at.x, at.y, at.z],
-          range: 20,
-          speed: 6,
-          radius: 0.9,
-        }),
+        ...elementItem("stone"),
+      },
+      {
+        label: "triggered boulder", ...elementItem("routedStone", "rolling rock route nodes path chase"),
+        icon: x => {
+          x.fillStyle = "#d49e6b"; x.beginPath(); x.arc(6, 7, 5, 0, Math.PI * 2); x.fill();
+          x.strokeStyle = "#ffdf99"; x.lineWidth = 1.5;
+          x.beginPath(); x.moveTo(2, 14); x.lineTo(10, 14); x.lineTo(16, 8);
+          x.lineTo(12, 8); x.moveTo(16, 8); x.lineTo(16, 12); x.stroke();
+        },
       },
       {
         label: "pendulum",
@@ -1665,14 +1690,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.arc(13.5, 13, 3, 0, 7);
           x.fill();
         },
-        make: (at) => ({
-          t: "pendulum",
-          p: [at.x, at.y + 7, at.z],
-          len: 5,
-          amp: 1.0,
-          speed: 1.6,
-          phase: 0,
-        }),
+        ...elementItem("pendulum", "chain grab swinging ball"),
       },
       {
         label: "trampoline pad",
@@ -1704,13 +1722,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
           glyph(x, "F", "#ff75a6");
         },
-        make: (at) => ({
-          t: "trickgate",
-          p: [at.x, at.y + 3, at.z],
-          s: [12, 8, 0.6],
-          trick: "kick",
-          radius: 2.2,
-        }),
+        ...elementItem("trickgate"),
       },
       {
         label: "trick rail",
@@ -1723,13 +1735,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
           glyph(x, "F", "#ff75a6");
         },
-        make: (at) => ({
-          t: "trickrail",
-          p: [at.x, at.y + 1, at.z],
-          len: 12,
-          yaw: 0,
-          trick: "kick",
-        }),
+        ...elementItem("trickrail"),
       },
       {
         label: "return portal",
@@ -1741,14 +1747,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
           glyph(x, "↪", "#efe8ff");
         },
-        make: (at) => ({
-          t: "returnportal",
-          p: [at.x, at.y, at.z],
-          s: [3, 4, 1.2],
-          to: [at.x, at.y, at.z + 12],
-          exitYaw: 180,
-          airOnly: false,
-        }),
+        ...elementItem("returnportal"),
       },
       {
         label: "wumpa",
@@ -1760,7 +1759,12 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fillStyle = "#3a9a4a";
           x.fillRect(8, 3, 2, 3);
         },
-        make: (at) => ({ t: "wumpa", p: [at.x, at.y + 1.2, at.z] }),
+        ...elementItem("wumpa"),
+      },
+      {
+        label: "coloured gem",
+        ...elementItem("colouredgem", "colored gem secret hidden exploration"),
+        icon: x => glyph(x, "◆", "#ffda44"),
       },
       {
         label: "crystal",
@@ -1774,7 +1778,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.closePath();
           x.fill();
         },
-        make: (at) => ({ t: "crystal", p: [at.x, at.y + 0.5, at.z] }),
+        ...elementItem("crystal"),
       },
       {
         label: "finish gate",
@@ -1787,7 +1791,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
             x.fillRect(5 + i * 2, 4, 2, 3);
           }
         },
-        make: (at) => ({ t: "gate", p: [at.x, at.y, at.z] }),
+        ...elementItem("gate", "exit portal doorway finish line warp pad"),
       },
       {
         label: "tt clock",
@@ -1810,7 +1814,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(12, 10);
           x.stroke();
         },
-        make: (at) => ({ t: "clock", p: [at.x, at.y, at.z] }),
+        ...elementItem("clock"),
       },
       {
         label: "combo orb",
@@ -1822,7 +1826,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fillRect(7, 3, 4, 13);
           x.fillRect(3, 8, 13, 4);
         },
-        make: (at) => ({ t: "comboorb", p: [at.x, at.y, at.z] }),
+        ...elementItem("comboorb"),
       },
     ],
   },
@@ -1837,22 +1841,26 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
       {
         label: "bonus entrance",
         icon: x => glyph(x, "?", "#ffbd67"),
-        make: at => ({ t: "bonusplatform", p: [at.x, at.y, at.z], to: [at.x, at.y, at.z + 4] }),
+        ...elementItem("bonusplatform"),
+      },
+      {
+        label: "one-way board trip", ...elementItem("boardTrip", "dismount eject threshold checkpoint line"),
+        icon: x => glyph(x, "⇥", "#ffb54b"),
       },
       {
         label: "ragdoll zone",
         icon: x => glyph(x, "↯", "#e7a5ff"),
-        make: at => ({ t: "tumblezone", p: [at.x, at.y, at.z], s: [6, 4, 6] }),
+        ...elementItem("tumblezone"),
       },
       {
         label: "lightning",
         icon: x => glyph(x, "ϟ", "#74ecff"),
-        make: at => ({ t: "bolt", p: [at.x, at.y, at.z], cue: { by: "runner", zone: [at.x, at.y + 10, at.z, 40, 40, 1] }, bolt: { mark: 2.5 } }),
+        ...elementItem("bolt", "storm"),
       },
       {
         label: "coast safety wall",
         icon: x => glyph(x, "∣", "#86d9ee"),
-        make: at => ({ t: "coastwall", p: [at.x, at.y, at.z], pts: [[0, 0], [0, -12]], w: 0.5, rise: 12 }),
+        ...elementItem("coastwall", "invisible barrier"),
       },
       {
         label: "editable mesh",
@@ -2017,6 +2025,8 @@ export function setComponentPosition(c: CustomComponent, p: CustomComponent["p"]
   moveSetPiece(c, ([x, y, z]) => [x + delta[0], y + delta[1], z + delta[2]]);
   c.p = [...p];
 }
+
+const singletonTypes = ["crystal", "gate", "clock", "comboorb", "worldmap", "bonusplatform"] as const;
 
 // Preferences must never prevent editing or exporting when storage is blocked/full.
 const editorStorage = {
@@ -2294,6 +2304,11 @@ export class Editor {
   private pointer = new THREE.Vector2();
   private selBoxes: THREE.Box3Helper[] = [];
   private spawnMarker: THREE.Group | null = null;
+  private mineGuide?: THREE.LineSegments;
+  private pursuitGuide?: THREE.LineSegments;
+  private towGuide?: THREE.LineSegments;
+  private roadGuide?: THREE.LineSegments;
+  private forkGuide?: THREE.LineSegments;
   private snap = true;
   // drag state — a grab on any selected component moves the WHOLE selection
   private dragging = false;
@@ -2589,7 +2604,7 @@ export class Editor {
       this.playtest?.box(this.selected, this.selBoxes[0].box)?.expandByScalar(.15);
       const input = this.liveCrateY;
       if (input && !this.cancelScrub && document.activeElement !== input) {
-        const base = this.playtest?.crateBottom(this.selected);
+        const base = this.playtest?.crateBottom(this.selected, true);
         if (base !== undefined && Number(input.value) !== base) input.value = String(base);
       }
     }
@@ -2628,7 +2643,7 @@ export class Editor {
     return {
       level: this.targetId, x, y, overCanvas, canvas: canvas ? { ...canvas } : null,
       point: hit ? [...hit.point] as CustomComponent["p"] : null,
-      normal: hit?.normal?.slice(), index, name: c?.nm || (c && pieceLabel(c)), type: c?.t,
+      normal: hit?.normal?.slice(), index, name: c?.nm || (c && pieceLabel(c)), type: c?.t, preset: c && elementType(c),
       kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined),
       editable: !!c && !this.isLockedIdx(index),
       live: !!this.playtest?.fields(index).length,
@@ -2649,7 +2664,7 @@ export class Editor {
   private previewBox(): THREE.Mesh {
     const geometry = new THREE.BoxGeometry();
     const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-      color: 0x48e7ff, transparent: true, opacity: .32, depthWrite: false,
+      color: 0x48e7ff, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide,
     }));
     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0xb5faff })));
     mesh.userData.noShadow = true;
@@ -2665,7 +2680,7 @@ export class Editor {
     this.placement = { piece, mesh, guide };
     if (guide) this.scene.add(guide);
     this.playtest!.posePreview(mesh, piece);
-    this.placementControls?.preview(piece, spec.snap, origin, spec.type);
+    this.placementControls?.preview(piece, spec.snap, origin, elementType(piece) ?? spec.type);
     this.updatePlaytestStatus();
     this.showMessage("Click a surface to move the preview");
   }
@@ -2685,7 +2700,7 @@ export class Editor {
     if (!piece) throw new Error("Provide an object or preview one first");
     // Composite pieces own clocks, rail paths, materials and sometimes a hierarchy.
     // Use the same validated transaction and native builder as palette placement.
-    if (this.forkOnFirstCommit || this.data.downhill || piece.invisible || piece.slip ||
+    if (this.forkOnFirstCommit || this.data.downhill || piece.invisible || piece.slip || elementType(piece) ||
         !["crate", "wall", "platform", "ramp"].includes(piece.t)) {
       if (!this.addBatch([this.takeNextTimedTurn(piece)])) throw new Error("Placement rejected");
       this.cancelPlacement();
@@ -2759,9 +2774,9 @@ export class Editor {
         return { ...piece, screen };
       });
     }
-    const term = (search ?? "").toLowerCase();
+    const matches = pieceSearch(search ?? "");
     return this.data.components.map((c, index) => ({ index, name: c.nm ?? "", type: c.t, locked: !!c.lk }))
-      .filter(c => !c.locked && ("#" + c.index + " " + c.type + " " + c.name).toLowerCase().includes(term))
+      .filter(c => !c.locked && matches(`#${c.index} ${c.type} ${c.name} ${pieceLabel(this.data.components[c.index])}`))
       .slice(0, Math.min(100, Math.max(1, limit ?? 12)));
   }
 
@@ -2780,27 +2795,75 @@ export class Editor {
 
   /** Public, serializable observations only. Avoid returning scene objects or
    * arrays of vertices to a tool that just needs the numbers in front of it. */
+  private switchLinks(piece: CustomComponent) {
+    const yellow = piece.t === "crate" && piece.kind === "bang";
+    const green = piece.t === "crate" && piece.kind === "nitrobang";
+    if (!yellow && !green && !piece.outline && (piece.t !== "crate" || piece.grp === undefined)) return;
+    const groups = gameplayGroupChainOf(piece, this.data);
+    const indices: number[] = [];
+    this.data.components.forEach((c, i) => {
+      if (green) {
+        if (c.t === "crate" && c.kind === "nitro") indices.push(i);
+        return;
+      }
+      if (yellow) {
+        if (c.t === "crate" ? switchKind(c.kind) || (!groups.length && !c.outline) : c.t !== "mesh" || !c.outline) return;
+      } else if (c.t !== "crate" || c.kind !== "bang" || (!piece.outline && !groups.length)) return;
+      if (switchMatches(groups, gameplayGroupChainOf(c, this.data))) indices.push(i);
+    });
+    if (!yellow && !green && !piece.outline && !indices.length) return;
+    return yellow || green ? { targets: indices } : { switches: indices };
+  }
+
   inspectSelection() {
     const c = this.data.components[this.selected];
     const preview = this.placement?.piece;
     const pieces = this.sel.map(i => this.data.components[i]);
-    const single = pieces.length === 1 && c;
+    const single = pieces.length === 1 ? c : undefined;
+    const group = c && this.rootGroupOf(this.selected);
     const fields: EditorValues = Object.fromEntries([...this.selectionFields()].map(([key, f]) => [key, f.get()]));
+    if (single?.t === "thorn") {
+      fields.color = single.color ?? THORN_DEFAULT_COLOR;
+      fields.seed = single.seed ?? "";
+    }
     const controls = single ? platformControls(single) : undefined;
+    const extra = single ? elementControls(single, this.data) : undefined;
+    const choices: Record<string, string[]> = {};
+    if (extra) {
+      for (const [key, option] of Object.entries(extra.choices)) {
+        fields[key] = option.value;
+        choices[key] = option.choices;
+      }
+      for (const [key, flag] of Object.entries(extra.flags)) fields[key] = flag.value;
+    }
     if (controls?.axis) fields.axis = controls.axis.value;
     if (controls) for (const [key, flag] of Object.entries(controls.flags)) fields[key] = flag.value;
     const aliases = single ? Object.fromEntries(Object.entries(platformAliases(single))
       .filter(([, key]) => Object.prototype.hasOwnProperty.call(fields, key))) : {};
     return {
       level: this.targetId, course: this.targetName, mode: "editor", view: this.view,
+      courseSettings: { ...courseSettings(this.data, this.targetId), sky: asSkyPreset(this.data.sky) },
+      courseOptions: { sky: [...SKY_PRESETS], objective: goalOptions(this.data), copyAsPark: canCopyAsPark(this.data) },
+      minefieldIds: this.data.minefields?.map(f => f.id) ?? [],
+      chaseNodes: this.data.boulderChase?.path.length ?? 0,
+      railForkCount: this.data.railNavigation?.railChoices?.length ?? 0,
+      downhill: !!this.data.downhill, roadLength: this.getLevel().downhillRoad?.length ?? 0,
+      roadNodes: this.data.components.flatMap((piece,i) => piece.t === "camnode" && !piece.cameraView ? [i] : []),
+      kiteTow: !!this.data.kiteTow, kiteNodes: this.data.kiteRoute?.path.length ?? 0,
+      group, groupIndices: group === undefined ? [] : this.groupMembers(group),
+      switchLinks: c && this.switchLinks(c),
+      enemyReview: single && (single.t === "enemy" || single.t === "grindosaurus") ? {
+        reach: reachText(single.t === "grindosaurus" ? single.t : single.foe ?? "grunt", single),
+        scale: reviewPath(single, "scale"), approach: reviewPath(single, "range"),
+      } : undefined,
       selection: [...this.sel], index: this.selected, name: c?.nm || (c?.t === "crate" ? pieceLabel(c) : undefined),
-      type: c?.t, kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined), position: c?.p.slice(),
+      type: c?.t, preset: c && elementType(c), kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined), position: c?.p.slice(),
       ...this.playtest?.describe(this.data, this.selected),
       ...(this.playtest && {
         pointer: this.pointerContext(),
         camera: { position: this.camera.position.toArray(), direction: this.camera.getWorldDirection(new THREE.Vector3()).toArray(),
           viewport: this.dom.getBoundingClientRect().toJSON() },
-        preview: preview ? { type: preview.t, kind: preview.kind, position: preview.p.slice(), applied: false } : null,
+        preview: preview ? { type: preview.t, preset: elementType(preview), kind: preview.kind, ...(preview.foe && { foe: preview.foe }), position: preview.p.slice(), applied: false } : null,
         applied: !!c, renderState: this.renderState, rendered: this.renderState === "rendered",
         // Report each member of a batch. The top-level fields describe
         // the primary selection only, even when the rest are off camera.
@@ -2812,14 +2875,16 @@ export class Editor {
               cycle: part.cycle ?? 4, turns: part.beats ?? 2, itsTurn: part.beat ?? 0, phase: part.phase ?? 0,
               ...(part.t === "slotstep" ? { autoSlide: part.slide === undefined } : { customLitShare: part.amp !== undefined }),
             } : undefined;
-          return { index, type: part.t, timing, kind: part.kind ?? (part.t === "crate" ? "wood" : undefined),
+          return { index, type: part.t, group: this.rootGroupOf(index), timing, kind: part.kind ?? (part.t === "crate" ? "wood" : undefined),
             position: part.p.slice(), renderState, rendered: renderState === "rendered" };
         }) }),
         liveFields: [...this.playtest.fields(this.selected)],
         saved: !this.pendingEdits && !this.sessionOnly && userLevelStorageHealthy(),
       }),
-      fields, aliases,
+      fields, aliases, path: single && inspectPath(single), tideId: single?.tide?.id,
       options: {
+        ...choices,
+        ...(single?.t === "crate" && { kind: this.crateKinds(single) }),
         ...(controls?.axis && { axis: controls.axis.choices }),
         convertTo: this.conversionOptions(pieces), sequence: sequenceOptions(pieces),
       },
@@ -2828,23 +2893,40 @@ export class Editor {
     };
   }
 
-  /** An explicit set of crate IDs is one transaction. Reject the entire
-   * request on a stale, wired or locked member before changing selection. */
+  private crateKinds(c: CustomComponent, multi = false) {
+    return CRATE_KINDS.filter(kind => {
+      if (multi) return liveCrateKind(kind);
+      if (c.drift) return tideCrateKind(kind);
+      if (c.strapped || c.invisible || c.dkind) return kind === (c.kind ?? "wood");
+      if (switchKind(kind) || switchKind(c.kind))
+        return kind === c.kind || (c.grp === undefined && !c.outline && !c.bridgeSpan);
+      return true;
+    });
+  }
+
+  /** Changing a switch or a floating crate rebuilds its native links.
+   * Never unlink one implicitly as part of a batch. */
   editCrates(indices: number[], kind: unknown): void {
     const session = this.requireLiveTools();
-    if (!liveCrateKind(kind)) throw new Error("Invalid crate kind");
+    if (!liveCrateKind(kind) && !switchKind(kind)) throw new Error("Invalid crate kind");
+    this.checkSelection(indices);
+    const single = indices.length === 1 ? this.data.components[indices[0]] : undefined;
+    const linked = !!single?.drift;
+    if (linked && !tideCrateKind(kind)) throw new Error("A floating crate needs wood, TNT or Nitro");
     const rebuild = this.forkOnFirstCommit || this.data.downhill;
-    if (!indices.length || new Set(indices).size !== indices.length ||
-        indices.some(i => {
-          const c = this.data.components[i];
-          return !Number.isInteger(i) || c?.t !== "crate" || c.lk || c.outline || c.strapped || c.drift ||
-            !liveCrateKind(c.kind ?? "wood") || (!rebuild && !session.canChangeCrate(i));
-        }))
+    const special = single && (linked || switchKind(kind) || switchKind(single.kind) ||
+      single.outline || this.switchLinks(single)?.switches?.length);
+    if (indices.some(i => {
+      const c = this.data.components[i];
+      return c.t !== "crate" || c.strapped || c.invisible || c.dkind || !this.crateKinds(c, !single).includes(kind) ||
+        (!single && (c.drift || c.outline || switchKind(c.kind))) ||
+        (!rebuild && (!session.canChangeCrate(i, linked) || (!special && session.crateBottom(i) === undefined)));
+    }))
       throw new Error("Choose distinct, unlocked, independent crates");
     this.cancelPlacement();
     const changed = indices.filter(i => (this.data.components[i].kind ?? "wood") !== kind);
     for (const i of changed) this.data.components[i].kind = kind;
-    if (changed.length && !(rebuild ? this.commit() : this.commitInPlay("", changed)))
+    if (changed.length && !(rebuild || special ? this.commit() : this.commitInPlay("", changed)))
       throw new Error("Crate change rejected");
     this.setSelection(indices);
     this.showPlaytestStatus();
@@ -2870,6 +2952,250 @@ export class Editor {
     if (this.playtest) this.showPlaytestStatus();
   }
 
+  chase() {
+    return structuredClone(this.data.boulderChase ?? null);
+  }
+
+  editChase(change: unknown) {
+    this.requireLiveTools();
+    this.changeChase(change);
+  }
+
+  private selectedRoute() {
+    const c = this.data.components[this.selected];
+    if (this.sel.length !== 1 || !c ||
+        (c.t !== "terrain" && c.t !== "woodpath" && !(c.t === "stone" && c.cue))) return;
+    return inspectPath(c)?.nodes.map(({x,y,z}): CustomComponent["p"] => [x,y ?? c.p[1],z]);
+  }
+
+  railForks() {
+    return readRailForks(this.data);
+  }
+
+  editRailFork(change: unknown) {
+    this.requireLiveTools();
+    this.changeRailFork(change);
+  }
+
+  private changeRailFork(change: unknown) {
+    const draft = railForkDraft(this.data, change, i => this.isLockedIdx(i));
+    this.data = draft;
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Rail fork change rejected");
+  }
+
+  downhill() {
+    return structuredClone(this.data.downhill ?? null);
+  }
+
+  editDownhill(change: unknown) {
+    this.requireLiveTools();
+    this.changeDownhill(change);
+  }
+
+  private changeDownhill(change: unknown) {
+    const draft = downhillDraft(this.data,change,() => this.selectedRoute());
+    if (!draft.nodes.length && JSON.stringify(draft.road) === JSON.stringify(this.data.downhill)) return;
+    writeDownhill(this.data,draft);
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Downhill change rejected");
+  }
+
+  kite() {
+    return readKite(this.data);
+  }
+
+  editKite(change: unknown) {
+    this.requireLiveTools();
+    this.changeKite(change);
+  }
+
+  private changeKite(change: unknown) {
+    const draft = kiteDraft(this.data, change, () => this.selectedRoute());
+    if (JSON.stringify(draft) === JSON.stringify(this.kite())) return;
+    writeKite(this.data,draft);
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Kite change rejected");
+  }
+
+  private changeChase(change: unknown) {
+    const draft = chaseDraft(this.data, change, () => this.selectedRoute());
+    if (JSON.stringify(draft) === JSON.stringify(this.data.boulderChase)) return;
+    if (draft) this.data.boulderChase = draft;
+    else delete this.data.boulderChase;
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Chase change rejected");
+  }
+
+  minefields() {
+    return structuredClone(this.data.minefields ?? []);
+  }
+
+  editMinefield(change: unknown): number {
+    this.requireLiveTools();
+    const { id, fields } = planMinefieldChange(this.data, change);
+    if (JSON.stringify(fields) === JSON.stringify(this.data.minefields ?? [])) return id;
+    if (fields.length) this.data.minefields = fields;
+    else delete this.data.minefields;
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Minefield change rejected");
+    if (this.data.components[this.selected]?.t === "rail") this.renderProps();
+    return id;
+  }
+
+  /** A project edit has no component target and keeps the current selection.
+   * Work on fresh tuples so a rejected multi-field change is all-or-nothing. */
+  editCourse(values: EditorValues): void {
+    this.requireLiveTools();
+    if (!values || typeof values !== "object" || Array.isArray(values) || !Object.keys(values).length)
+      throw new Error("Provide course settings");
+    const draft: CustomLevelData = { ...this.data, spawn: [...this.data.spawn] };
+    let changed = false;
+    const keys = Object.keys(values);
+    const boardKeys = ["boardX", "boardY", "boardZ"];
+    const hasCoords = boardKeys.some(key => keys.includes(key));
+    if (keys.includes("boardPickup") && typeof values.boardPickup !== "boolean")
+      throw new Error("Expected true or false for boardPickup");
+    if (values.boardPickup === false) {
+      if (hasCoords) throw new Error("Cannot move and remove a board pickup together");
+      changed = !!draft.lostBoard;
+      delete draft.lostBoard;
+    } else if (hasCoords || values.boardPickup === true) {
+      const old = draft.lostBoard;
+      const at: [number, number, number] = [0, 0, 0];
+      boardKeys.forEach((key, i) => {
+        if (!old && !keys.includes(key)) throw new Error("Place the board with boardX, boardY and boardZ");
+        const value = values[key];
+        const n = !keys.includes(key) ? old![i] : typeof value === "boolean" ? NaN : editorNumber(value, old?.[i] ?? NaN);
+        if (!Number.isFinite(n) || Math.abs(n) > 100000) throw new Error("Invalid value for " + key);
+        if (n !== old?.[i]) changed = true;
+        at[i] = n;
+      });
+      draft.lostBoard = at;
+    }
+    if (draft.lostBoard && values.startOnBoard === true)
+      throw new Error("Remove the board pickup to start on the board");
+    const wrapKeys = ["wrapHeight", "wrapBottom", "wrapCamera", "wrapYaw", "wrapCenterX", "wrapCenterZ"];
+    const current = courseSettings(draft, this.targetId);
+    const tiers = TIME_MEDALS.filter(t => keys.includes(t + "Time"));
+    if (keys.includes("customMedals") && typeof values.customMedals !== "boolean")
+      throw new Error("Expected true or false for customMedals");
+    if (values.customMedals === false) {
+      if (tiers.length) throw new Error("Cannot reset and set medal times together");
+      if (current.customMedals) changed = true;
+      delete draft.medalTimes;
+      delete draft.relicTime;
+    } else if (tiers.length || values.customMedals === true) {
+      // All relative inputs use the pre-edit targets. Adjust omitted neighbours
+      // like the inspector, but never overwrite an explicit conflicting time.
+      const base = resolveMedalTimes(this.targetId, draft);
+      const next = tiers.map(t => {
+        const v = values[t + "Time"];
+        const seconds = typeof v === "boolean" ? NaN : editorNumber(v, base[t]);
+        if (!validRelicTime(seconds)) throw new Error("Invalid time in seconds for " + t);
+        return seconds;
+      });
+      if (next.some((value,i) => i > 0 && value < next[i-1]))
+        throw new Error("Gold must be at least as fast as silver, and silver as fast as bronze");
+      draft.medalTimes = tiers.reduce((times,t,i) => editMedalTime(times,t,next[i]), base);
+      delete draft.relicTime;
+      changed = true;
+    }
+    for (const [key, value] of Object.entries(values)) {
+      if (key === "customMedals" || tiers.some(t => key === t + "Time")) continue;
+      if (key === "sky") {
+        if (typeof value !== "string" || asSkyPreset(value) !== value) throw new Error("Unknown sky preset");
+        draft.sky = asSkyPreset(value);
+        changed = true;
+        continue;
+      }
+      const effect = effectSwitches.find(([name]) => name === key);
+      if (effect) {
+        if (typeof value !== "boolean") throw new Error("Expected true or false for " + key);
+        draft[effect[0]] = value;
+        changed = true;
+        continue;
+      }
+      if (key === "objective") {
+        if (setCourseGoal(draft, value)) changed = true;
+        continue;
+      }
+      if (key === "boardPickup" || boardKeys.includes(key) || wrapKeys.includes(key) || cameraSettingKeys.has(key)) continue;
+      const option = traversalSwitches.find(([name]) => name === key);
+      if (option) {
+        if (typeof value !== "boolean") throw new Error("Expected true or false for " + key);
+        if (current[option[0]] === undefined) throw new Error("Unavailable course setting " + key);
+        if (value === current[option[0]]) continue;
+        setTraversalSwitch(draft, option[0], value, this.targetId);
+      } else {
+        if (key !== "spawnX" && key !== "spawnY" && key !== "spawnZ" && key !== "killY" &&
+            key !== "ledgeAssist" && key !== "fallRecoveryDrop")
+          throw new Error("Unknown course setting " + key);
+        const next = typeof value === "boolean" ? NaN : editorNumber(value, current[key]);
+        if (!Number.isFinite(next) || Math.abs(next) > 100000 || (key === "ledgeAssist" && (next < 0 || next > 1)) ||
+            (key === "fallRecoveryDrop" && next !== 0 && (next < 8 || next > 120)))
+          throw new Error("Invalid value for " + key);
+        if (current[key] === next) continue;
+        if (key === "fallRecoveryDrop") {
+          if (next === 0) delete draft.fallRecoveryDrop;
+          else draft.fallRecoveryDrop = next;
+        } else if (key === "killY" || key === "ledgeAssist") draft[key] = next;
+        else draft.spawn[key === "spawnX" ? 0 : key === "spawnY" ? 1 : 2] = next;
+      }
+      changed = true;
+    }
+    if (keys.some(k => wrapKeys.includes(k))) {
+      const read = (key: string, start: number) => {
+        if (!keys.includes(key)) return start;
+        const v = values[key], n = typeof v === "boolean" ? NaN : editorNumber(v, start);
+        if (!Number.isFinite(n)) throw new Error("Invalid value for " + key);
+        return n;
+      };
+      const height = read("wrapHeight", current.wrapHeight);
+      if (!height) {
+        if (wrapKeys.slice(1).some(k => keys.includes(k))) throw new Error("Provide wrapHeight to configure vertical wrap");
+        delete draft.verticalLoop;
+      } else {
+        const loop = draft.verticalLoop = structuredClone(draft.verticalLoop ?? wrapForSpawn(draft.spawn[1], height)) as NonNullable<CustomLevelData["verticalLoop"]>;
+        loop.height = height;
+        loop.minY = read("wrapBottom", loop.minY);
+        if (keys.includes("wrapCamera")) {
+          if (typeof values.wrapCamera !== "boolean") throw new Error("Expected true or false for wrapCamera");
+          if (values.wrapCamera) loop.launchCamera = true;
+          else delete loop.launchCamera;
+        }
+        const degrees = read("wrapYaw", current.wrapYaw);
+        if (degrees || (!keys.includes("wrapYaw") && loop.twist)) {
+          const [x, z] = loop.twist?.center ?? [draft.spawn[0], draft.spawn[2]];
+          loop.twist = { degrees, center: [read("wrapCenterX", x), read("wrapCenterZ", z)] };
+        } else {
+          if (keys.includes("wrapCenterX") || keys.includes("wrapCenterZ")) throw new Error("Set wrapYaw before the turn centre");
+          delete loop.twist;
+        }
+        if (!validVerticalLoop(loop)) throw new Error("Invalid vertical wrap height, turn or centre");
+      }
+      changed ||= JSON.stringify(draft.verticalLoop) !== JSON.stringify(this.data.verticalLoop);
+    }
+    if (editCourseCamera(draft, values, editorNumber)) changed = true;
+    if (!changed) return;
+    this.data = draft;
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Course change rejected");
+  }
+
+  editPath(value: Partial<EditorPath>): void {
+    if (this.sel.length !== 1 || this.isLockedIdx(this.selected)) throw new Error("Select one unlocked piece");
+    if (this.cancelScrub || this.editPointerId != null) throw new Error("Finish the current gesture first");
+    const original = this.data.components[this.selected];
+    const draft = planPath(original, value);
+    if (draft !== original && !this.commitPath(draft))
+      throw new Error(this.statusEl?.textContent || "Path change rejected");
+  }
+
+  private commitPath(draft: CustomComponent, showNodes = false): boolean {
+    this.cancelPlacement();
+    this.selVtxs.clear();
+    this.data.components[this.selected] = draft;
+    if (showNodes) this.resizeIdx = this.selected;
+    const applied = this.commit();
+    this.renderProps();
+    return applied;
+  }
+
   /** One call, one normal editor transaction. Validate every field before
    * invoking any of the exact setters used by the visible inspector. */
   editSelection(values: EditorValues): void {
@@ -2878,7 +3204,7 @@ export class Editor {
     if (!values || typeof values !== "object" || Array.isArray(values) || !Object.keys(values).length)
       throw new Error("Provide inspector fields and values");
     const index = this.selected, original = this.data.components[index];
-    const { inputs, draft } = this.sel.length === 1 ? planPlatformEdit(original, values) :
+    const { inputs, draft } = this.sel.length === 1 ? planPlatformEdit(original, values, this.data) :
       { inputs: new Map(Object.entries(values)), draft: undefined };
     // A switch can expose new numeric rows (e.g. radius Z or pickup floor).
     // Bind those setters to the draft. Invalid combinations leave the old
@@ -2909,7 +3235,7 @@ export class Editor {
     const live = !draft && this.sel.length === 1 && [...inputs.keys()].every(k => this.playtest?.fields(index).includes(k));
     if (!(live ? this.commitInPlay("") : this.commit()))
       throw new Error(this.statusEl?.textContent || "Change rejected");
-    if (draft || original.t === "mover") this.renderProps();
+    if (draft || original.t === "mover" || original.t === "vertramp" || elementType(original)) this.renderProps();
   }
 
   enter(target: LevelEntry, initialData?: CustomLevelData, player?: Player, follow = false): void {
@@ -3152,7 +3478,7 @@ export class Editor {
         : `${originalName} edit`;
     const previousName = this.data.name;
     this.data.name = forkName;
-    const prepared = this.prepareDraft("", forkName, this.data);
+    const prepared = this.prepareDraft("", forkName, portableCourseCopy(this.data, this.targetId));
     const draftJson = JSON.stringify(this.data);
     if (!prepared || !this.hooks.preflight(prepared.entry) || JSON.stringify(this.data) !== draftJson) {
       this.data.name = previousName;
@@ -3377,6 +3703,7 @@ export class Editor {
     if (this.spawnMarker) {
       this.removeHelper(this.spawnMarker);
       this.spawnMarker = null;
+      this.mineGuide = this.pursuitGuide = this.towGuide = this.roadGuide = this.forkGuide = undefined;
     }
   }
 
@@ -3470,6 +3797,16 @@ export class Editor {
     return this.pick({ clientX, clientY } as PointerEvent);
   }
 
+  copyAsPark(): void {
+    if (!this.active || this.cancelScrub || this.editPointerId != null || this.archived())
+      throw new Error("Finish the current edit on a playable course first");
+    const original = this.targetId;
+    const copy = parkCopy(portableCourseCopy(this.data, this.targetId));
+    this.importLevel(copy, copy.name);
+    if (original === this.targetId) throw new Error(this.statusEl?.textContent || "Park copy rejected");
+    if (userLevelStorageHealthy()) this.showMessage("SKATEPARK CREATED", this.targetName);
+  }
+
   // Adopt a level file as a NEW level in the menu, then edit it. Never
   // overwrites the level that happens to be open.
   importLevel(d: CustomLevelData, name?: string): void {
@@ -3519,7 +3856,15 @@ export class Editor {
   private syncProjectFields(): void {
     if (this.playtest) this.syncSelectionFields();
     this.environment?.sync();
-    for (const input of this.panel?.querySelectorAll<HTMLInputElement>('input[type="number"]') ?? []) {
+    if (this.skySelect) this.skySelect.value = asSkyPreset(this.data.sky);
+    if (this.medalTimeInputs) {
+      const times = resolveMedalTimes(this.targetId, this.data);
+      for (const tier of TIME_MEDALS) {
+        const input = this.medalTimeInputs[tier];
+        if (input) input.value = String(times[tier]);
+      }
+    }
+    for (const input of this.panel?.querySelectorAll<HTMLInputElement>('input[data-property]') ?? []) {
       const get = this.numberGetters.get(input);
       if (get) input.value = String(get());
     }
@@ -3528,11 +3873,6 @@ export class Editor {
   private syncSkySelect(): void {
     this.environment?.render();
     this.syncProjectFields();
-    if (this.skySelect) this.skySelect.value = asSkyPreset(this.data.sky);
-    for (const tier of TIME_MEDALS) {
-      const input = this.medalTimeInputs[tier];
-      if (input) input.value = String(resolveMedalTimes(this.targetId, this.data)[tier]);
-    }
   }
 
   /** Reset/delete read differently on a built-in than on a level you made. */
@@ -3752,6 +4092,14 @@ export class Editor {
       return true;
     }
     if (this.archived()) { this.restoreCommittedData(); return false; }
+    // Linked names are part of native steering. Reject broken references
+    // before staging a save. Keep an already-invalid legacy file editable.
+    const problem = railForkProblem(this.data);
+    if (problem && problem !== railForkProblem(JSON.parse(previous))) {
+      this.restoreCommittedData();
+      this.showMessage("RAIL FORK", problem);
+      return false;
+    }
     const special = (this.forkOnFirstCommit && this.targetId === this.initialTargetId) ||
       (this.pristineBuiltin && this.targetId === this.initialTargetId && beforePrune === this.initialJson);
     let prepared = special ? null : this.prepareDraft(this.targetId, this.draftName(), this.data);
@@ -3969,6 +4317,7 @@ export class Editor {
   private addComponent(c: CustomComponent, preset?: Placement["type"]): void {
     const kind = c.kind ?? "wood";
     let spec: Placement | undefined = preset ? { type: preset } : undefined;
+    if (preset === "enemy") spec = { type: preset, foe: c.foe };
     if (c.t === "crate" && liveCrateKind(kind) && Object.keys(c).every(k => ["t", "p", "kind"].includes(k)))
       spec = { type: "crate", kind };
     if (this.playtest && spec) {
@@ -4012,16 +4361,25 @@ export class Editor {
 
   // append a batch (duplicate/paste) as ONE undo step and select the copies.
   // The one-crystal / one-gate rules hold: one in the batch replaces the level's.
+  private uniquePiece(type: string): boolean {
+    return singletonTypes.some(t => t === type && (t !== "crystal" || !this.data.crystalTrials));
+  }
+
   private addBatch(
     batch: CustomComponent[],
     commit = true,
     sourceGroups: CustomGroup[] = this.data.groups ?? [],
   ): boolean {
     if (batch.length === 0) return false;
+    const noTrial = this.data.skatepark || this.data.hudMode === "bonus" || this.data.hudMode === "hub";
+    if (batch.some(c => c.t === "clock" && (noTrial || this.data.gentle) || c.t === "comboorb" && noTrial)) {
+      this.showMessage("ACTIVATOR UNAVAILABLE", noTrial ? "trial activators need a standard course" : "turn off beginner rules to place a clock");
+      return false;
+    }
     let clean = batch;
     const replacing = new Set<string>();
-    for (const t of ["crystal", "gate", "clock", "comboorb", "worldmap", "bonusplatform"] as const) {
-      if (t === "crystal" && this.data.crystalTrials) continue;
+    for (const t of singletonTypes) {
+      if (!this.uniquePiece(t)) continue;
       const last = clean.map((c) => c.t).lastIndexOf(t);
       if (last >= 0) {
         clean = clean.filter((c, i) => c.t !== t || i === last);
@@ -4064,6 +4422,11 @@ export class Editor {
       }
       for (const c of clean) if (c.drift) c.drift.pool = ids.get(c.drift.pool) ?? c.drift.pool;
     }
+    // A pasted or duplicated rail is a new bar, outside the original fork.
+    if (this.data.railNavigation) {
+      const bound = forkRailNames(this.data);
+      for (const c of clean) if (c.t === "rail" && c.nm && bound.has(c.nm)) delete c.nm;
+    }
     this.remapGroups(clean, sourceGroups);
     this.data.components = [...retained, ...clean];
     if (commit && !this.commit()) {
@@ -4080,6 +4443,35 @@ export class Editor {
     return true;
   }
 
+  /** The API must never silently apply just the editable part of an assembly. */
+  private checkAssembly(target: number | number[]): number[] {
+    this.requireLiveTools();
+    const indices = Array.isArray(target) ? target : [target];
+    this.checkSelection(indices);
+    const selected = new Set(indices);
+    for (const root of new Set(indices.map(i => this.rootGroupOf(i))))
+      if (root !== undefined && this.groupMembers(root).some(i => !selected.has(i)))
+        throw new Error("Include every member of the group listed in groupIndices");
+    return indices;
+  }
+
+  duplicateTargets(target: number | number[], delta: number[]): void {
+    const indices = this.checkAssembly(target);
+    if (!Array.isArray(delta) || delta.length !== 3 ||
+        !Array.from(delta).every(v => Number.isFinite(v) && Math.abs(v) <= 200000) ||
+        !delta.some(v => v !== 0)) throw new Error("Use a non-zero [dx, dy, dz] offset in metres");
+    if (!this.duplicatePieces(indices, delta)) throw new Error(this.statusEl?.textContent || "Duplication rejected");
+    this.cancelPlacement();
+  }
+
+  removeTargets(target: number | number[]): void {
+    const indices = this.checkAssembly(target);
+    if (indices.some(i => ["gate","clock","worldmap"].includes(this.data.components[i].t)))
+      throw new Error("The finish gate, clock and campaign map cannot be removed");
+    if (!this.deletePieces(indices)) throw new Error(this.statusEl?.textContent || "Removal rejected");
+    this.cancelPlacement();
+  }
+
   private deleteSelected(): void {
     if (this.sel.length === 0) return;
     // The gate and stopwatch are required furniture; secret activators are
@@ -4087,27 +4479,51 @@ export class Editor {
     const KEEP = new Set(["gate", "clock"]);
     const dying = [...this.sel]
       .filter((i) => this.data.components[i] && !this.isLockedIdx(i) &&
-        !KEEP.has(this.data.components[i].t))
-      .sort((a, b) => b - a);
+        !KEEP.has(this.data.components[i].t));
     if (this.sel.some(i => KEEP.has(this.data.components[i]?.t)))
       this.showMessage(
         "GATE & ACTIVATORS STAY",
         "every level keeps its gate and stopwatch — move them instead",
       );
-    if (dying.length === 0) return;
-    for (const i of dying) this.data.components.splice(i, 1);
+    if (dying.length) this.deletePieces(dying);
+  }
+
+  private deletePieces(dying: number[]): boolean {
+    const required = this.data.skateCollectathon ? "wumpa" : this.data.crystalTrials === "challenge" ? "crystal" : undefined;
+    if (required) {
+      const removing = new Set(dying);
+      if (!this.data.components.some((c,i) => c.t === required && !removing.has(i))) {
+        this.showMessage("LAST GOAL", "change the exit goal in Project before removing all " + (required === "wumpa" ? "tokens" : "crystals"));
+        return false;
+      }
+    }
+    const previous = this.sel, resize = this.resizeIdx;
+    const discard = new Set(dying);
+    this.data.components = this.data.components.filter((_, i) => !discard.has(i));
     this.select(-1);
-    this.commit();
+    if (this.commit()) return true;
+    this.setSelection(previous);
+    this.resizeIdx = resize;
+    this.refreshHandles();
+    return false;
   }
 
   private duplicateSelected(): void {
-    if (this.sel.length === 0) return;
-    const copies = this.sel.map((i) => {
+    if (this.sel.length) this.duplicatePieces(this.sel, [3, 0, 3]);
+  }
+
+  private duplicatePieces(indices: number[], delta: number[]): boolean {
+    // The paste path relocates unique furniture. A duplicate must always
+    // add a piece, never replace the original or a different singleton.
+    if (indices.some(i => this.uniquePiece(this.data.components[i].t))) {
+      this.showMessage("UNIQUE PIECE", "move the original or exclude it from the copy");
+      return false;
+    }
+    return this.addBatch(indices.map(i => {
       const copy = deepClone(this.data.components[i]);
-      setComponentPosition(copy, [copy.p[0] + 3, copy.p[1], copy.p[2] + 3]);
+      setComponentPosition(copy, [copy.p[0]+delta[0], copy.p[1]+delta[1], copy.p[2]+delta[2]]);
       return copy;
-    });
-    this.addBatch(copies);
+    }));
   }
 
   // ---- clipboard ----
@@ -4206,11 +4622,25 @@ export class Editor {
     return (this.data.groups ?? []).reduce((m, g) => Math.max(m, g.id), -1) + 1;
   }
 
+  /** API writes address complete groups only. The work-view gesture can
+   * intentionally pull out a single member by drilling into its group. */
+  groupTargets(indices: number[], dissolve = false): void {
+    if (!Array.isArray(indices) || (!dissolve && indices.length < 2))
+      throw new Error("Group at least two distinct component indices");
+    this.checkAssembly(indices);
+    const roots = new Set(indices.map(i => this.rootGroupOf(i)));
+    if (dissolve && roots.has(undefined)) throw new Error("Choose only grouped pieces");
+    if (!dissolve && !roots.has(undefined) && roots.size === 1)
+      throw new Error("These pieces are already grouped");
+    this.selectTarget(indices);
+    if (!(dissolve ? this.ungroupSelection() : this.groupSelection())) throw new Error("Group change rejected");
+  }
+
   // ⌘G: bundle the selection. Fully-selected existing groups nest INTO the
   // new group; loose components join it directly (a component that's only
   // partially group-selected is pulled out of its old group — Figma rules).
-  groupSelection(): void {
-    if (this.sel.length < 2) return;
+  groupSelection(): boolean {
+    if (this.sel.length < 2) return false;
     if (!this.data.groups) this.data.groups = [];
     const G = this.nextGroupId();
     const selSet = new Set(this.sel);
@@ -4240,25 +4670,26 @@ export class Editor {
       if (g) g.parent = G;
     }
     this.data.groups.push({ id: G });
-    if (!this.commit()) return;
+    if (!this.commit()) return false;
     this.showMessage(
       `GROUPED ${this.sel.length}`,
-      'a "!" crate in a group wires its outline crates',
+      'a yellow ! switch reveals the group’s crates and outline platforms',
     );
+    return true;
   }
 
   // ⌘⇧G: dissolve the selection's outermost group(s) one level
-  ungroupSelection(): void {
-    if (!this.data.groups) return;
+  ungroupSelection(): boolean {
+    if (!this.data.groups) return false;
     const roots = new Set<number>();
     for (const idx of this.sel) {
       const r = this.rootGroupOf(idx);
       if (r !== undefined) roots.add(r);
     }
-    if (roots.size === 0) return;
+    if (roots.size === 0) return false;
     if ([...roots].some(root => this.groupMembers(root).some(index => this.isLockedIdx(index)))) {
       this.showMessage("GROUP LOCKED", "unlock every member before dissolving its group");
-      return;
+      return false;
     }
     for (const r of roots) {
       for (const c of this.data.components) if (c.grp === r) c.grp = undefined;
@@ -4266,8 +4697,9 @@ export class Editor {
         if (g.parent === r) g.parent = undefined;
       this.data.groups = this.data.groups.filter((g) => g.id !== r);
     }
-    if (!this.commit()) return;
+    if (!this.commit()) return false;
     this.showMessage("UNGROUPED");
+    return true;
   }
 
   // drop group entries no component chain references (post delete/ungroup)
@@ -4476,12 +4908,29 @@ export class Editor {
     return null;
   }
 
+  private selectionGuide() {
+    if (this.playerView || !this.toolsVisible) return;
+    // A normal click on a wired switch also selects the rest of its group.
+    const index = this.sel.length === 1 ? this.selected : this.sel.find(i => switchKind(this.data.components[i]?.kind));
+    if (index === undefined) return;
+    const c = this.data.components[index];
+    if (!c) return;
+    const links = this.switchLinks(c);
+    const connected = links?.targets ?? links?.switches;
+    if (!connected?.length) return platformGuide(c) ?? enemyGuide(c,
+      c.t === "enemy" ? this.getLevel().enemies.find(e => e.group.userData.editorIdx === index)?.homePosition?.y : undefined,
+      c.foe === "railRider" ? this.getLevel() : undefined);
+    const anchor = (i: number) => {
+      const box = this.boxFor(i);
+      if (!box || box.isEmpty()) return new THREE.Vector3(...this.data.components[i].p);
+      return box.getCenter(new THREE.Vector3()).setY(box.max.y + .18);
+    };
+    return platformGuide(c, { from: anchor(index), to: connected.map(anchor), nitro: c.kind === "nitrobang" });
+  }
+
   private refreshSelectionBox(): void {
     if (this.motionGuide) this.removeHelper(this.motionGuide);
-    const selected = this.data.components[this.selected];
-    this.motionGuide = selected && this.sel.length === 1 && !this.playerView && this.toolsVisible ?
-      platformGuide(selected) ?? enemyGuide(selected, selected.t === 'enemy' ?
-        this.getLevel().enemies.find(e => e.group.userData.editorIdx === this.selected)?.homePosition?.y : undefined, selected.foe === "railRider" ? this.getLevel() : undefined) : undefined;
+    this.motionGuide = this.selectionGuide();
     if (this.motionGuide) this.scene.add(this.motionGuide);
     if (this.playtest && !this.toolsVisible) {
       for (const box of this.selBoxes) this.removeHelper(box);
@@ -4655,12 +5104,10 @@ export class Editor {
     const sLocZ = Math.hypot(sn * sx, cs * sz);
     const horizontal = (sLocX + sLocZ) / 2;
     if (c.t === "mesh" && c.loopRadius !== undefined) {
-      c.loopRadius *= sy;
+      c.loopRadius *= c.loopKind === "wall" ? sLocZ : sy;
       c.w = (c.w ?? 12) * sLocX;
-      c.loopOffset = (c.loopOffset ?? 0) * sLocX;
-      Object.assign(c, createLoopMeshData(c.loopRadius, c.w, c.loopOffset,
-        (c.vertices?.length ?? 966) / 6 - 1));
-      c.s = [1, 1, 1];
+      c.loopOffset = (c.loopOffset ?? 0) * (c.loopKind === "wall" ? sy : sLocX);
+      rebuildLoop(c);
       return;
     }
     if (c.t === "mesh" && c.vertices) {
@@ -4809,6 +5256,11 @@ export class Editor {
         if (c.w != null) c.w = Math.max(0.1, c.w * normalMean);
         if (!c.pts && c.len != null) c.len = Math.max(1, c.len * sLocZ);
         if (c.rise != null) c.rise = Math.max(0.2, c.rise * sy);
+        if (c.wallHeights) {
+          const scale = Math.max(sy, .2 / Math.max(...c.wallHeights));
+          c.wallHeights = [c.wallHeights[0] * scale, c.wallHeights[1] * scale];
+          c.rise = Math.max(...c.wallHeights);
+        }
         if (c.collisionHeight != null)
           c.collisionHeight = Math.max(0.2, c.collisionHeight * sy);
         break;
@@ -4909,8 +5361,10 @@ export class Editor {
       if (!c || c.t !== "mesh" || c.loopRadius === undefined) continue;
       const a = THREE.MathUtils.degToRad(c.yaw ?? 0), cs = Math.cos(a), sn = Math.sin(a);
       const localX = Math.hypot(cs * sx, sn * sz), localZ = Math.hypot(sn * sx, cs * sz);
-      const radius = c.loopRadius * sy, width = (c.w ?? 12) * localX, offset = (c.loopOffset ?? 0) * localX;
-      if (Math.abs(cs * sn * (sx - sz)) > 1e-7 || Math.abs(localZ - sy) > 1e-7 ||
+      const wall = c.loopKind === "wall";
+      const radius = c.loopRadius * (wall ? localZ : sy), width = (c.w ?? 12) * localX;
+      const offset = (c.loopOffset ?? 0) * (wall ? sy : localX);
+      if (Math.abs(cs * sn * (sx - sz)) > 1e-7 || Math.abs(localZ - sy) > 1e-7 || (wall && Math.abs(localX - localZ) > 1e-7) ||
           radius < 4 || radius > 80 || width < 2 || width > 40 || Math.abs(offset) > 80) {
         this.showMessage("KEEP THE LOOP CIRCULAR", "use proportional scaling or edit its radius, width, and exit offset in the inspector");
         return;
@@ -5592,10 +6046,7 @@ export class Editor {
 
   private defaultPointsFor(c: CustomComponent): CustomComponent["pts"] {
     if (c.t === "worldmap") return worldMapComponentPoints();
-    if (c.t === "terrain") return [[0, 0], [0, -40]];
-    if (c.t === "woodpath") return [[0, 0], [0, -24]];
-    if (c.t === "coastwall") return [[0, 0], [0, -12]];
-    return undefined;
+    return defaultPathPoints(c);
   }
 
   private meshVertexWorldPosition(c: CustomComponent, index: number): THREE.Vector3 {
@@ -5616,22 +6067,6 @@ export class Editor {
     delete c.normals;
   }
 
-  // Most drawn knots use world-aligned offsets. Vert spines are the one
-  // exception: their local X/Z route also rotates with the component yaw.
-  private nodeWorldPosition(c: CustomComponent, point: number[]): THREE.Vector3 {
-    const offset = new THREE.Vector3(point[0], point[3] ?? 0, point[1]);
-    if (c.t === "vertramp" || c.t === "worldmap" || c.t === "terrain")
-      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(c.yaw ?? 0));
-    return offset.add(new THREE.Vector3(...c.p));
-  }
-
-  private nodeLocalOffset(c: CustomComponent, world: THREE.Vector3): THREE.Vector3 {
-    const offset = world.clone().sub(new THREE.Vector3(...c.p));
-    if (c.t === "vertramp" || c.t === "worldmap" || c.t === "terrain")
-      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), -THREE.MathUtils.degToRad(c.yaw ?? 0));
-    return offset;
-  }
-
   private deleteSelectedNodes(): boolean {
     const c = this.data.components[this.resizeIdx];
     if (!c || this.selVtxs.size === 0) return false;
@@ -5649,6 +6084,7 @@ export class Editor {
       return true;
     }
     c.pts = points.filter((_, i) => !picked.has(i));
+    if (c.t === "stone" && picked.has(0)) c.p = [c.pts[0][0], c.pts[0][1], c.pts[0][2]!];
     if (c.widths) c.widths = c.widths.filter((_, i) => !picked.has(i));
     this.selVtxs.clear();
     this.commit();
@@ -5657,14 +6093,14 @@ export class Editor {
   }
 
   private handleDefsFor(c: CustomComponent): HandleDef[] {
-    const defs: HandleDef[] = [];
+    const defs: HandleDef[] = traversalHandles(c);
     if (!c.pts) {
       const points = this.defaultPointsFor(c);
       if (points) return this.handleDefsFor({ ...c, pts: points });
     }
     if (c.t === "worldmap")
       return (c.pts ?? worldMapComponentPoints()).map((point, vtx) => ({
-        pos: this.nodeWorldPosition(c, point),
+        pos: nodeWorldPosition(c, point),
         dir: new THREE.Vector3(0, 1, 0),
         vtx,
       }));
@@ -5678,7 +6114,8 @@ export class Editor {
     const isPath =
       c.pts &&
       c.pts.length >= 2 &&
-      (c.t === "rail" ||
+      (c.t === "stone" ||
+        c.t === "rail" ||
         c.t === "trickrail" ||
         c.t === "terrain" ||
         c.t === "vertramp" ||
@@ -5694,10 +6131,10 @@ export class Editor {
             : c.p[1] + 0.15;
       // rail nodes ride their own height offsets (climbing grind lines)
       defs.push(...c.pts.map((pt, i) => {
-        const pos = this.nodeWorldPosition(c, pt);
+        const pos = nodeWorldPosition(c, pt);
         pos.y = isPath
           ? c.t === "coastwall" ? c.p[1] + (c.rise ?? 12)
-            : pos.y + (c.t === "wallpath" ? c.rise ?? 5 : 0.1)
+            : pos.y + (c.t === "wallpath" ? c.wallHeights?.[i] ?? c.rise ?? 5 : 0.1)
           : y;
         return { pos, dir: new THREE.Vector3(0, 1, 0), vtx: i };
       }));
@@ -5727,11 +6164,12 @@ export class Editor {
           ns[idx] = v;
           cc.s = ns;
           const g = anchor ? (v - os[idx]) / 2 : 0;
-          cc.p = [
+          setComponentPosition(cc, [
             orig.p[0] + u.x * g,
             orig.p[1] + u.y * g,
             orig.p[2] + u.z * g,
-          ];
+          ]);
+          if (selfPinned(orig)) cc.bridgeSpan = deckPins(cc);
         },
       });
     };
@@ -5775,7 +6213,14 @@ export class Editor {
           cc.s = [orig.s![0], height, orig.s![2]];
           cc.p = [orig.p[0], orig.p[1] - (height - orig.s![1]), orig.p[2]];
         } });
-    } else if (c.t === "platform" || c.t === "rock" || c.t === "tumblezone") {
+    } else if (c.t === "gate" && c.invisible && c.w !== undefined && !this.data.downhill && !this.data.encounter) {
+      // Widen the opening symmetrically. The pad and finish anchor stay put.
+      for (const sign of [-1, 1]) {
+        const dir = loc(sign,0,0);
+        defs.push({ dir, pos: P.clone().setY(P.y + 2).addScaledVector(dir, c.w / 2),
+          apply(orig, target, delta) { target.w = Math.max(1, orig.w! + 2 * delta); } });
+      }
+    } else if (c.t === "platform" || c.t === "rock" || c.t === "tumblezone" || isDeckBlock(c)) {
       const s = c.s ?? this.defaultSizeFor(c)!;
       face(
         loc(1, 0, 0),
@@ -5789,18 +6234,10 @@ export class Editor {
         0,
         0.5,
       );
-      face(
-        loc(0, 0, 1),
-        P.clone().addScaledVector(loc(0, 0, 1), s[2] / 2),
-        2,
-        0.5,
-      );
-      face(
-        loc(0, 0, -1),
-        P.clone().addScaledVector(loc(0, 0, -1), s[2] / 2),
-        2,
-        0.5,
-      );
+      if (!c.checkpointTrip) for (const sign of [-1,1]) {
+        const dir = loc(0, 0, sign);
+        face(dir, P.clone().addScaledVector(dir, s[2] / 2), 2, 0.5);
+      }
       face(new THREE.Vector3(0, 1, 0), P.clone().setY(P.y + s[1] / 2), 1, 0.5);
       face(new THREE.Vector3(0, -1, 0), P.clone().setY(P.y - s[1] / 2), 1, 0.5);
     } else if (c.t === "wall") {
@@ -5930,12 +6367,12 @@ export class Editor {
     } else if (c.t === "rail" || c.t === "trickrail" || c.t === "rope") {
       const u = loc(0, 0, 1); // (sin yaw, 0, cos yaw): the run of the line
       const len = c.len ?? 12;
-      span(u, P.clone().addScaledVector(u, len / 2), "len", 1, true);
+      span(u, P.clone().addScaledVector(u, len / 2), "len", c.t === "rope" ? 2 : 1, true);
       span(
         u.clone().negate(),
         P.clone().addScaledVector(u, -len / 2),
         "len",
-        1,
+        c.t === "rope" ? 2 : 1,
         true,
       );
     } else if (c.t === "vertramp") {
@@ -6142,7 +6579,9 @@ export class Editor {
       return;
     }
     const hit = this.pick(e as PointerEvent);
-    if (hit >= 0 && RESIZABLE.has(this.data.components[hit].t)) {
+    const c = this.data.components[hit];
+    if (hit >= 0 && (RESIZABLE.has(c.t) || c.drift || c.loopRadius !== undefined || sheetSize(c) || isDeckBlock(c) ||
+        (c.t === "gate" && c.invisible && c.w !== undefined && !this.data.downhill && !this.data.encounter))) {
       this.select(hit);
       this.setResize(hit);
       if (!this.resizeHintShown) {
@@ -6150,7 +6589,7 @@ export class Editor {
         this.showMessage(
           "RESIZE MODE",
           this.hdlDefs.some(d => d.motion)
-            ? "gold resizes the deck · cyan adjusts travel · Esc to finish"
+            ? "gold resizes the piece · cyan adjusts travel or exit · Esc to finish"
             : "drag the gold handles · Esc or click away to finish",
         );
       }
@@ -6750,13 +7189,18 @@ export class Editor {
           const op = orig.pts[vi];
           if (!op) continue;
           const nt = [...op] as typeof op;
-          const world = this.nodeWorldPosition(orig, op).add(delta);
+          const world = nodeWorldPosition(orig, op).add(delta);
           if (this.snap) {
             if (this.viewMode !== "x") world.x = snapHalf(world.x);
             if (this.viewMode !== "z") world.z = snapHalf(world.z);
             if (this.viewMode === "x" || this.viewMode === "z") world.y = snapHalf(world.y);
           }
-          const local = this.nodeLocalOffset(c, world);
+          if (c.t === "stone") {
+            c.pts[vi] = world.toArray();
+            if (vi === 0) c.p = world.toArray();
+            continue;
+          }
+          const local = nodeLocalOffset(c, world);
           nt[0] = local.x;
           nt[1] = local.z;
           if ((this.viewMode === "x" || this.viewMode === "z") &&
@@ -7176,6 +7620,26 @@ export class Editor {
       this.data.spawn[1],
       this.data.spawn[2],
     );
+    for (const guide of [this.mineGuide,this.roadGuide,this.towGuide,this.pursuitGuide,this.forkGuide]) {
+      if (!guide) continue;
+      guide.removeFromParent();
+      this.removeHelper(guide);
+    }
+    const level = this.getLevel();
+    const road = this.data.downhill && level.downhillRoad;
+    const tow = this.data.kiteRoute && level.kiteRoute;
+    const chase = this.data.boulderChase && level.boulder?.course;
+    const fields = this.data.minefields?.length && level.minefields;
+    this.mineGuide = fields ? minefieldGuide(fields) : undefined;
+    this.roadGuide = road ? downhillGuide(road,level.roadTraffic?.rules) : undefined;
+    this.towGuide = tow ? kiteGuide(tow) : undefined;
+    this.pursuitGuide = chase ? chaseGuide(chase) : undefined;
+    this.forkGuide = this.data.railNavigation && level.railChoices ? railForkGuide(level.railChoices) : undefined;
+    for (const guide of [this.mineGuide,this.roadGuide,this.towGuide,this.pursuitGuide,this.forkGuide]) {
+      if (!guide) continue;
+      guide.position.copy(this.spawnMarker.position).negate();
+      this.spawnMarker.add(guide);
+    }
   }
 
   // ---- panel ----
@@ -7323,12 +7787,12 @@ export class Editor {
     const paletteRows: { heading: HTMLElement; grid: HTMLElement; items: { button: HTMLButtonElement; text: string }[] }[] = [];
     const empty = h('<div class="ed-dim" hidden>No matching pieces.</div>');
     search.addEventListener("input", () => {
-      const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      const matchesPiece = pieceSearch(search.value);
       let matches = 0;
       for (const row of paletteRows) {
         let shown = 0;
         for (const item of row.items) {
-          const match = terms.every(term => item.text.includes(term));
+          const match = matchesPiece(item.text);
           item.button.style.display = match ? "" : "none"; if (match) shown++;
         }
         row.heading.style.display = row.grid.style.display = shown ? "" : "none";
@@ -7362,6 +7826,8 @@ export class Editor {
         const lab = document.createElement("span");
         lab.textContent = p.label;
         b.appendChild(lab);
+        if (p.preview) b.dataset.preset = p.preview;
+        if (isElementPreset(p.preview)) b.title = elementPresets[p.preview].hint;
         b.addEventListener("click", () => {
           if (p.penDraw) {
             if (this.playerView) {
@@ -7388,10 +7854,44 @@ export class Editor {
           b.blur();
         });
         pal.appendChild(b);
-        items.push({ button: b, text: `${sect.title} ${p.label} ${p.keywords ?? ""}`.toLowerCase() });
+        items.push({ button: b, text: `${sect.title} ${p.label} ${p.keywords ?? ""}` });
       }
       popAdd.appendChild(pal);
     }
+    // Course-owned objects live outside the layers list. Search them here
+    // and open the same controls used by PROJECT without creating duplicates.
+    const projectLinks = [
+      ["RAIL FORKS", "Rail forks", "forks railway rails branches junctions alternate grind lines split merge camera steering"],
+      ["DOWNHILL ROAD", "Downhill road", "downhill traffic vehicles golf carts cones rockfall falling stones free skate racing road edges"],
+      ["KITE TOW", "Kite tow", "kite aerial flight pickup mooring sail swing release launch route"],
+      ["BOULDER CHASE", "Boulder chase", "pursuit route falling rolling rocks shelters refuges head start"],
+      ["COURSE GOAL", "Course goal", "exit objective crystal challenge all crystals practice park tokens skatepark copy exploration"],
+      ["BOARD PICKUP", "Board pickup", "lost skateboard start mount"],
+      ["MINED GROUND", "Mined ground", "minefields landmines mines pressure fields plates buried TNT nitro traps explosives safe areas"],
+      ["TRAVERSAL", "Traversal", "wall plants ledge grabs balance grinds start on board arrival warp pad gentle beginner rules free retries"],
+      ["FOLLOW CAMERA", "Follow camera", "rig framing jump height trampoline launch field of view fov lens pitch tilt look ahead"],
+      ["VERTICAL WRAP", "Vertical wrap", "endless falling vertical loops repeat course twist"],
+      ["OCEAN", "Ocean", "water waves sea shoreline"],
+      ["SAND PATCHES", "Sand patches", "beach island sand"],
+      ["SHORE FOAM", "Shore foam", "beach waves"],
+      ["ATMOSPHERE", "Atmosphere", "sky lighting fog stars"],
+    ];
+    const projectHeading = h('<div class="ed-sect">PROJECT TOOLS</div>');
+    const grid = h('<div class="ed-grid"></div>');
+    const items = projectLinks.map(([section, label, keywords]) => {
+      const button = h('<button class="ed-btn ed-palbtn"></button>') as HTMLButtonElement;
+      button.textContent = label + " →";
+      button.title = "Open in Project";
+      button.addEventListener("click", () => {
+        this.setPop("");
+        this.setPanelTab("proj");
+        this.environment?.reveal(section);
+      });
+      grid.appendChild(button);
+      return { button, text: label + " " + keywords };
+    });
+    paletteRows.push({ heading: projectHeading, grid, items });
+    popAdd.append(projectHeading, grid);
     popAdd.appendChild(empty);
     this.popAdd = popAdd;
     wrap.appendChild(popAdd);
@@ -7601,10 +8101,45 @@ export class Editor {
     lvl.appendChild(surfBtn);
     projPane2.appendChild(lvl);
     this.environment = new EditorEnvironment({
+      forkActions: {
+        selected: () => [...this.sel],
+        show: indices => {
+          try {
+            this.selectTarget(indices);
+            if (!this.playerView) this.frameSelection();
+          } catch (error) { this.showMessage("RAIL FORK", (error as Error).message); }
+        },
+        apply: change => {
+          try { this.changeRailFork(change); return true; }
+          catch (error) { this.showMessage("RAIL FORK", (error as Error).message); return false; }
+        },
+      },
+      road: () => this.getLevel().downhillRoad,
+      addRoad: fromSelection => {
+        try { this.changeDownhill(fromSelection ? {fromSelection:true} : {halfWidth:5}); }
+        catch (error) { this.showMessage("ROAD REJECTED", (error as Error).message); }
+      },
+      kiteFromSelection: () => {
+        try { this.changeKite({ fromSelection: true }); }
+        catch (error) { this.showMessage("KITE REJECTED", (error as Error).message); }
+      },
+      chaseFromSelection: () => {
+        try { this.changeChase({ fromSelection: true }); }
+        catch (error) { this.showMessage("CHASE REJECTED", (error as Error).message); }
+      },
+      copyAsPark: () => {
+        try { this.copyAsPark(); }
+        catch (error) { this.showMessage("PARK COPY REJECTED", (error as Error).message); }
+      },
       levelId: () => this.targetId,
       data: () => this.data,
       number: (label, get, set, step) => this.numRow(label, get, set, step),
-      commit: () => { this.commit(); },
+      commit: () => {
+        this.commit();
+        if (this.data.components[this.selected]?.t === "rail") this.renderProps();
+      },
+      nearGround: () => this.playerView ? this.playtest?.groundAhead() : undefined,
+      riderFeet: () => this.playtest?.player.pos.toArray(),
       cameraFocus: () => (this.controls?.target.toArray() ?? this.data.spawn).map(v => +v.toFixed(4)) as [number, number, number],
       focus: point => {
         const center = new THREE.Vector3(point[0], point[1], point[2]);
@@ -7630,7 +8165,7 @@ export class Editor {
     mk("export", () => {
       this.cancelScrub?.(); this.rollbackActiveGesture(true);
       const checked = normalizeCustomLevelData(this.data);
-      const portable = checked && withPortableAtmosphere(checked, this.targetId);
+      const portable = checked && portableCourseCopy(checked, this.targetId);
       const data = portable === checked ? checked : normalizeCustomLevelData(portable);
       if (!data) { this.showMessage("EXPORT FAILED", "finish or undo the invalid edit first"); return; }
       const pretty = JSON.stringify(data, null, 1);
@@ -7733,7 +8268,7 @@ export class Editor {
       const id = saveUserLevel({
         id: "",
         name: `${this.targetName} copy`,
-        data: withPortableAtmosphere(this.data, this.targetId),
+        data: portableCourseCopy(this.data, this.targetId),
       });
       if (!findLevel(id)?.data) { this.showMessage("LEVEL LIMIT REACHED", "export and remove an unused level first"); return; }
       const persisted = userLevelStorageHealthy();
@@ -7976,7 +8511,7 @@ export class Editor {
     input.addEventListener("blur", () => {
       this.renaming = null;
       done(input.value.trim());
-      this.commit(false);
+      this.commit(!!this.data.railNavigation);
       this.renderLayers();
     });
     setTimeout(() => {
@@ -8022,6 +8557,10 @@ export class Editor {
       if (this.renaming?.kind === "item" && this.renaming.id === idx) {
         row.appendChild(
           this.renameField(this.itemLabel(idx), (v) => {
+            if (c.t === "rail" && c.nm && v && this.data.railNavigation) {
+              for (const fork of this.data.railNavigation.railChoices ?? [])
+                fork.paths = fork.paths.map(path => path.map(name => name === c.nm ? v : name));
+            }
             if (v) c.nm = v;
             else delete c.nm;
           }),
@@ -8169,7 +8708,8 @@ export class Editor {
     options: [string, string][],
     get: () => string,
     set: (v: string) => void,
-    anyLabel: string,
+    anyLabel?: string,
+    title?: (value: string) => string,
   ): HTMLElement {
     const row = document.createElement("div");
     row.className = "ed-row";
@@ -8177,13 +8717,12 @@ export class Editor {
     lab.textContent = label;
     const sel = document.createElement("select");
     sel.setAttribute("aria-label", label);
-    for (const [value, text] of [
-      ["", anyLabel] as [string, string],
-      ...options,
-    ]) {
+    const rows = anyLabel === undefined ? options : [["", anyLabel], ...options];
+    for (const [value, text] of rows) {
       const opt = document.createElement("option");
       opt.value = value;
       opt.textContent = text;
+      if (title) opt.title = title(value);
       sel.appendChild(opt);
     }
     sel.value = get();
@@ -8259,6 +8798,7 @@ export class Editor {
     sel.addEventListener("change", () => {
       set(assetDefault ? sel.value || undefined : sel.value === "checker" ? undefined : sel.value);
       this.commit();
+      this.renderProps();
     });
     row.appendChild(lab);
     row.appendChild(sel);
@@ -8267,6 +8807,7 @@ export class Editor {
 
   /** A yaw typed into the panel turns a piece about its own point, and its trigger, hinge and motion with it. */
   private setYaw(c: CustomComponent, yaw: number): void {
+    if (c.loopSide) yaw = loopYaw(yaw);
     const by = yaw - (c.yaw ?? 0), a = THREE.MathUtils.degToRad(by), cos = Math.cos(a), sin = Math.sin(a), [cx, , cz] = c.p;
     const turned = (x: number, z: number): [number, number] => [x * cos + z * sin, z * cos - x * sin];
     if (Number.isFinite(by)) moveSetPiece(c, ([x, y, z]) => { const [tx, tz] = turned(x - cx, z - cz); return [Math.round((cx + tx) * 100) / 100, y, Math.round((cz + tz) * 100) / 100]; },
@@ -8282,6 +8823,10 @@ export class Editor {
   private rotateSelection(deg: 90 | -90): void {
     const comps = this.sel.map((i) => this.data.components[i]);
     if (comps.length === 0) return;
+    if (comps.some(c => c.loopSide || (c.t === "zone" && (c.sideOn || c.laneTurn)))) {
+      this.showMessage("SIDE VIEW NEEDS AN EAST–WEST LINE", "change the loop profile or the zone direction first");
+      return;
+    }
     let cx = 0;
     let cz = 0;
     for (const c of comps) {
@@ -8373,6 +8918,8 @@ export class Editor {
             ? { W: "N", N: "E", E: "S", S: "W" }
             : { E: "N", N: "W", W: "S", S: "E" };
         c.dir = map[c.dir ?? "E"];
+      } else if (c.checkpointTrip) {
+        c.yaw = ((c.yaw ?? 0) + deg + 360) % 360;
       } else if (c.t === "crusher" || c.t === "tumblezone") {
         if (c.s) c.s = [c.s[2], c.s[1], c.s[0]];
       } else if (c.t === "mover" || c.t === "phasepad") {
@@ -8455,13 +9002,13 @@ export class Editor {
     get: () => number,
     set: (v: number) => void,
     step = 0.5,
+    key = editorField(label),
   ): HTMLElement {
     const row = document.createElement("div");
     row.className = "ed-row";
     const lab = document.createElement("label");
     lab.textContent = label;
     const input = document.createElement("input");
-    const key = editorField(label);
     const live = this.sel.length === 1 && !!this.playtest?.fields(this.selected).includes(key);
     if (live && key === "y" && this.data.components[this.selected]?.t === "crate") {
       lab.textContent = "y (base)";
@@ -8623,8 +9170,9 @@ export class Editor {
       option.disabled = option.selected = true;
       sel.appendChild(option);
     }
-    for (const k of CRATE_KINDS) {
-      if (multi && !liveCrateKind(k)) continue;
+    const kinds = this.crateKinds(c, multi);
+    sel.disabled = kinds.length === 1;
+    for (const k of kinds) {
       const o = document.createElement("option");
       o.value = k;
       o.textContent =
@@ -8636,12 +9184,13 @@ export class Editor {
               ? "extra life"
               : k === "multihit"
                 ? "5-hit wood"
-                : k;
+                : k === "bang" ? "Yellow ! switch" : k === "nitrobang" ? "Nitro ! switch" : k;
       if (!mixed && (c.kind ?? "wood") === k) o.selected = true;
       sel.appendChild(o);
     }
     sel.addEventListener("change", () => {
-      if (multi || (this.playtest?.crateBottom(indices[0]) !== undefined && liveCrateKind(sel.value))) {
+      if (multi || (this.playtest && (c.drift || switchKind(sel.value) ||
+          this.playtest.crateBottom(indices[0], true) !== undefined))) {
         try {
           this.editCrates(indices, sel.value);
           this.saveInspection();
@@ -9018,7 +9567,7 @@ export class Editor {
     const head = document.createElement("div");
     head.className = "ed-selhead";
     const inGroup = this.chainOf(this.selected).length > 0;
-    head.textContent = `#${this.selected} · ${this.playtest ? pieceLabel(c) : c.t}${c.nm ? " · " + c.nm : ""}${inGroup ? " · in group" : ""}`;
+    head.textContent = `#${this.selected} · ${this.playtest || elementType(c) ? pieceLabel(c) : c.t}${c.nm ? " · " + c.nm : ""}${inGroup ? " · in group" : ""}`;
     this.propsEl.appendChild(head);
     this.deckConversionControl();
     // Keep the common transform fields in their usual order and provide
@@ -9043,8 +9592,9 @@ export class Editor {
       get: () => number,
       set: (v: number) => void,
       step = 0.5,
+      key?: string,
     ): void =>
-      void this.propsEl.appendChild(this.numRow(label, get, set, step));
+      void this.propsEl.appendChild(this.numRow(label, get, set, step, key));
     const bounceRow = (): void => num("bounce m/s", () => trampolineBounce(c), (v) => {
       if (c.t === "mover" && v <= 0) {
         delete c.bounce;
@@ -9061,7 +9611,7 @@ export class Editor {
     );
     num(
       "y",
-      () => this.playtest?.crateBottom(this.selected) ?? c.p[1],
+      () => this.playtest?.crateBottom(this.selected, true) ?? c.p[1],
       (v) => {
         // Even the former seating hint can be a new, deliberate height.
         // PlaytestTargets removes the flag when normal seating already agrees.
@@ -9080,9 +9630,11 @@ export class Editor {
         label,
         () => c.s?.[idx] ?? defaults[idx],
         (v) => {
+          const pinned = selfPinned(c);
           const size = c.s ? [...c.s] : [...defaults];
           size[idx] = deckDimension(c, idx, v);
           c.s = size as [number, number, number];
+          if (pinned) c.bridgeSpan = deckPins(c);
         },
       );
     };
@@ -9097,6 +9649,7 @@ export class Editor {
       const label = document.createElement("label");
       label.textContent = labelText;
       const checkbox = document.createElement("input");
+      label.htmlFor = checkbox.id = "ed-toggle-" + this.propsEl.children.length;
       checkbox.type = "checkbox";
       checkbox.checked = checked();
       checkbox.setAttribute("aria-label", labelText);
@@ -9136,22 +9689,81 @@ export class Editor {
       return sync;
     };
     const { flags, axis } = platformControls(c);
+    const elements = elementControls(c, this.data);
+    const switchRow = (key: ElementFlag, label: string) => {
+      const flag = elements.flags[key];
+      if (flag) boolRow(label, () => flag.value, flag.set, true);
+    };
+    const choiceRow = (key: ElementChoice, label: string, names: Record<string, string>) => {
+      const option = elements.choices[key];
+      if (!option) return;
+      this.propsEl.appendChild(this.pickRow(label, option.choices.map(v => [v, names[v]]),
+        () => option.value, option.set, undefined,
+        key === "foe" ? v => ENEMY_ROSTER[v as keyof typeof ENEMY_ROSTER].counter : undefined));
+    };
+    const help = (message: string) => {
+      const note = document.createElement("div");
+      note.className = "ed-dim";
+      note.textContent = message;
+      this.propsEl.appendChild(note);
+    };
+    const wiring = this.switchLinks(c);
+    if (wiring) {
+      const indices = wiring.targets ?? wiring.switches ?? [];
+      const noun = wiring.targets ? c.kind === "nitrobang" ? "Nitro crate" : "target" : "switch";
+      if (!indices.length) help("No linked " + noun + " yet.");
+      else {
+        const label = indices.length + " linked " + noun + (indices.length > 1 ? noun === "switch" ? "es" : "s" : "");
+        if (indices.some(i => this.isLockedIdx(i))) help(label + " · includes locked pieces");
+        else {
+          const show = document.createElement("button");
+          show.type = "button";
+          show.className = "ed-btn";
+          show.textContent = "Select " + label;
+          show.addEventListener("click", () => this.setSelection([...indices, this.selected]));
+          this.propsEl.appendChild(show);
+        }
+        if (c.t === "crate" && !c.outline && wiring.switches)
+          help("The group automatically outlines this crate until a switch is hit.");
+      }
+    }
+    const triggerRows = () => {
+      choiceRow("trigger", "trigger", { always: "Always lit", runner: "Rider enters", boulder: "Boulder enters",
+        beat: "Repeat on timer", checkpoint: "Active checkpoint", blast: "Explosion" });
+      const cue = c.cue;
+      if (!cue) return;
+      choiceRow("visit", "on retry", { every: "Every try", first: "First try only", again: "After first try" });
+      switchRow("cold", "start unlit");
+      switchRow("hiddenUntilTriggered", "hide until triggered");
+      switchRow("stayInZone", "require rider at strike");
+      num("delay (s)", () => cue.delay ?? 0, v => {
+        cue.delay = THREE.MathUtils.clamp(v,c.bolt?.still ? .05 : 0,30);
+        if (cue.shake !== undefined) cue.shake = Math.min(cue.shake, cue.delay);
+      }, .05);
+      if (!cue.zone) {
+        help("An impact on this piece starts the delay.");
+        return;
+      }
+      for (const [i, key] of ["x","y","z","width","height","depth","yaw °"].entries())
+        num("trigger " + key, () => cue.zone![i] ?? 0, v => cue.zone![i] = THREE.MathUtils.clamp(v, i >= 3 && i < 6 ? 1 : -10000, 10000), i === 6 ? 15 : .5);
+      help("The trigger box uses world coordinates and moves with this piece. The delay starts on entry.");
+    };
     const togglePlatform = (key: PlatformFlag, label: string): void => {
       const toggle = flags[key];
       if (toggle) boolRow(label, () => toggle.value, toggle.set, true);
     };
     const travelAxis = (): void => {
       if (!axis) return;
-      const names = c.t === "mover" ? { x: "X · across", y: "Y · lift", z: "Z · depth" } : { x: "X", y: "Y", z: "Z" };
+      const names = c.t !== "conveyor" ? { x: "X · across", y: "Y · lift", z: "Z · depth" } : { x: "X", y: "Y", z: "Z" };
       this.propsEl.appendChild(this.pickRow("travel axis",
-        axis.choices.filter(key => key !== "x").map(key => [key, names[key]]),
-        () => axis.value === "x" ? "" : axis.value, value => axis.set(value || "x"), names.x));
+        axis.choices.map(key => [key, names[key]]), () => axis.value, axis.set));
     };
-    const wallVisibility = (): void => togglePlatform("invisible", "invisible in play");
-    const boundaryRow = (): void => boolRow("no wallrides", () => c.containment === true, (value) => {
-      if (value) c.containment = true;
-      else delete c.containment;
-    });
+    const wallVisibility = (): void => {
+      togglePlatform("invisible", "invisible in play");
+      togglePlatform("fullWallContact", "full wall contact");
+      if (flags.fullWallContact) help("Use full contact behind scenery to allow wall plants and stop a rider falling off a rail.");
+    };
+    const boundaryRow = (): void => togglePlatform("containment", "no wallrides");
     const colorRow = (): void => {
       const row = document.createElement("div");
       row.className = "ed-row";
@@ -9169,7 +9781,7 @@ export class Editor {
       this.propsEl.appendChild(row);
       // TEXTURE: every paintable surface picks from the shared kind list —
       // the tint above colors the texture, so the two knobs compose
-      if (c.materialStyle !== "unity-sand" && c.materialStyle !== 'lime-water') this.propsEl.appendChild(
+      if (!c.tide && c.materialStyle !== "unity-sand" && c.materialStyle !== 'lime-water') this.propsEl.appendChild(
         this.texRow(
           () => c.tex,
           (v) => (c.tex = v),
@@ -9179,69 +9791,123 @@ export class Editor {
     };
     // (the board rides a painted part by its park's own rules, and its paint is its whole look: rows it has no use for stay away)
     const painted = this.painted(c);
-    if ((c.t === 'mesh' || c.t === 'platform') && c.solid !== false && !c.slip && !painted) {
-      boolRow('deep soft ground', () => c.groundSpeedLimit !== undefined, value => {
-        if(value)c.groundSpeedLimit=2.4;else delete c.groundSpeedLimit;
-        this.renderProps();
-      });
-      if(c.groundSpeedLimit!==undefined)
-        num('soft ground pace (m/s)',()=>c.groundSpeedLimit!,value=>{c.groundSpeedLimit=Math.min(12,Math.max(.25,value));},.1);
-    }
-    if (SLIPPERY_COMPONENT_TYPES.includes(c.t) && c.solid !== false && !c.materialStyle && !painted) {
-      boolRow("slippery surface", () => c.slip === true, value => {
-        if (value) { c.slip = true; delete c.groundSpeedLimit; }
-        else { delete c.slip; delete c.iceGrip; delete c.slipGravity; }
-        this.renderProps();
-      });
-      if (c.slip) {
-        boolRow("custom ice grip", () => c.iceGrip !== undefined, value => {
-          if (value) c.iceGrip = ICE_SURFACE.grip;
-          else delete c.iceGrip;
-          this.renderProps();
-        });
-        if (c.iceGrip !== undefined)
-          num("ice grip", () => c.iceGrip!, value => { c.iceGrip = Math.min(1, Math.max(0.02, value)); }, 0.02);
+    if (c.t === "mesh") {
+      if (!c.cue && isDeckBlock(c)) {
+        sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
+        num("yaw °", () => c.yaw ?? 0, v => this.setYaw(c, v), 15);
       }
-    }
-    if ((c.t === "mesh" || c.t === "vertramp") && c.solid !== false) {
-      if (c.loopRadius === undefined && !painted)
-        boolRow("retain gravity speed", () => c.gravityTrack === true, value => {
-          if (value) c.gravityTrack = true; else delete c.gravityTrack;
-        });
-      if (!painted) boolRow("skate surface camera", () => c.skateCamera === true, value => {
-        if (value) c.skateCamera = true; else delete c.skateCamera;
-      });
-      if (c.t === "mesh" && !c.copies) {
-        boolRow("lethal surface", () => c.lethal === true, value => {
-          if (value) { c.lethal = true; delete c.outOfBounds; delete c.to; delete c.exitYaw; }
-          else delete c.lethal;
-          this.renderProps();
-        });
-        boolRow("return to safe ground", () => c.outOfBounds === true, value => {
-          if (value) { c.outOfBounds = true; delete c.lethal; }
-          else { delete c.outOfBounds; delete c.to; delete c.exitYaw; }
-          this.renderProps();
-        });
-        if (c.outOfBounds) {
-          boolRow("choose the return spot", () => c.to !== undefined, value => {
-            if (value) c.to = [...c.p]; else { delete c.to; delete c.exitYaw; }
-            this.renderProps();
-          });
-          if (c.to) {
-            for (const [axis, name] of ["x", "y", "z"].entries())
-              num(`return ${name}`, () => c.to![axis], value => { c.to = c.to!.map((v, i) => i === axis ? value : v) as [number, number, number]; }, 0.5);
-            num("return yaw °", () => c.exitYaw ?? 0, value => (c.exitYaw = value), 15);
-          }
+      if (c.cue) {
+        const cue = c.cue;
+        settings("Triggered motion");
+        if (deckAction(c)) {
+          choiceRow("deckAction", "action", { arrive: "Arrive", withdraw: "Withdraw", temporary: "Arrive then leave", burst: "Break away" });
+          sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
+          num("yaw °", () => c.yaw ?? 0, v => this.setYaw(c,v), 15);
+          help("XYZ marks the solid position. The deck catches landings after it settles. Contact stops as it leaves.");
         }
+        triggerRows();
+        num("shake seconds", () => cue.shake ?? 0, v => cue.shake = THREE.MathUtils.clamp(v,0,cue.delay ?? 0), .05);
+        const curves = { fall: "Accelerate", launch: "Slow to a stop", slide: "Ease both ends", linear: "Constant speed" };
+        if (cue.from || cue.to) {
+          choiceRow("ease", "motion", curves);
+          num("move seconds", () => cue.seconds ?? 1.2, v => cue.seconds = THREE.MathUtils.clamp(v,.05,30), .05);
+          help("From and to are world offsets in metres from the solid position.");
+        }
+        for (const end of ["from","to"] as const) {
+          const pose = cue[end];
+          if (!pose) continue;
+          for (const [i,key] of ["x","y","z"].entries())
+            num(end + " " + key, () => pose.move?.[i] ?? 0, v => {
+              (pose.move ??= [0,0,0])[i] = THREE.MathUtils.clamp(v,-400,400);
+            }, .5);
+          if (pose.turn !== undefined)
+            num(end + " turn °", () => pose.turn!, v => pose.turn = THREE.MathUtils.clamp(v,-3600,3600), 15);
+        }
+        switchRow("timedExit", "leave after a delay");
+        if (cue.lasts !== undefined)
+          num("solid seconds", () => cue.lasts!, v => cue.lasts = THREE.MathUtils.clamp(v,0,60), .1);
+        if (cue.from && cue.to) {
+          choiceRow("leaves", "departure", curves);
+          num("leave seconds", () => cue.back ?? cue.seconds ?? 1.2, v => cue.back = THREE.MathUtils.clamp(v,.05,30), .05);
+        }
+        if (cue.burst !== undefined)
+          num("burst speed", () => cue.burst!, v => cue.burst = THREE.MathUtils.clamp(v,0,60), .5);
+        switchRow("gone", "hide after departure");
       }
+      if (c.loopRadius !== undefined) {
+        settings("Loop");
+        choiceRow("loopKind", "loop profile", { vertical: "Vertical", side: "Side-scrolling", wall: "Banked wall" });
+        num("loop radius", () => c.loopRadius!, value => { c.loopRadius = value; rebuildLoop(c); });
+        num("loop width", () => c.w!, value => { c.w = value; rebuildLoop(c); });
+        num("loop exit offset", () => c.loopOffset!, value => { c.loopOffset = value; rebuildLoop(c); });
+        help(c.loopSide ? "Yaw −90 enters east, 90 enters west. Keep the two lanes farther apart than the width. Add a side-on travel zone." :
+          c.loopKind === "wall" ? "The exit offset is vertical. A negative value drops the exit below the entry." :
+          "The exit is offset across the track. A speed pad can launch the board into the loop.");
+        num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), c.loopSide ? 180 : 15);
+      }
+      const rectangle = sheetSize(c);
+      if (rectangle) {
+        const panel = !!c.breakable;
+        settings(panel ? "Breakable obstacle" : c.burns ? "Lava" : c.solid === false ? "Water" : "Landing");
+        const other = panel ? 1 : 2;
+        num("width", () => rectangle[0] * (c.s?.[0] ?? 1), v => resizeSheet(c, 0, v, rectangle[0]));
+        num(panel ? "height" : "length", () => rectangle[other] * (c.s?.[other] ?? 1),
+          v => resizeSheet(c, other, v, rectangle[other]));
+        num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
+        const key = elementType(c);
+        if (key) help(elementPresets[key].hint);
+      }
+      choiceRow("breakable", "shatters as", { glass: "Glass", sign: "Wooden sign" });
+    }
+    if (elements.choices.surface) {
+      choiceRow("surface", "floor type", { normal: "Normal", sticky: "Sticky goo", slow: "Slow ground", ice: "Ice" });
+      if (c.groundSpeedLimit !== undefined) {
+        num("soft ground pace (m/s)", () => c.groundSpeedLimit!, value => {
+          c.groundSpeedLimit = THREE.MathUtils.clamp(value, .25, 12);
+        }, .1);
+        help(c.tex === "goo" ? "Goo holds walkers, crawlers and boards to this pace. Change floor type to remove it." :
+          "Ground speed is capped. Choose Sticky goo for a sticking walk and trails.");
+      }
+    }
+    if (elements.flags.slippery) {
+      if (!elements.choices.surface || c.slip) switchRow("slippery", "slippery surface");
+      if (c.slip) {
+        switchRow("customIceGrip", "custom ice grip");
+        if (c.iceGrip !== undefined)
+          num("ice grip", () => c.iceGrip!, value => { c.iceGrip = THREE.MathUtils.clamp(value, .02, 1); }, .02);
+        switchRow("gravitySlide", "slide downhill");
+        if (c.slipGravity !== undefined)
+          num("slip gravity", () => c.slipGravity!, value => { c.slipGravity = THREE.MathUtils.clamp(value, 0, 2); }, .1);
+      }
+    }
+    switchRow("ledgeGrab", "allow ledge grabs");
+    switchRow("feetOnly", "climb ledge on foot only");
+    switchRow("stepBlock", "extend step sides");
+    if (c.stepDepth !== undefined) {
+      num("foundation (m)", () => c.stepDepth!, value => { c.stepDepth = Math.max(0, value); }, .1, "stepDepth");
+      help("The foundation blocks movement below the visible step. Use 0 for a flush base. Keep yaw in 90° steps.");
+    }
+    switchRow("crawlUnder", "check crawl clearance");
+    switchRow("suspended", "suspend between ends");
+    if (selfPinned(c)) help(elementPresets.suspensionBridge.hint);
+    if (c.crawlUnder) help("The underside blocks anyone too tall to pass. Leave 1.7 m below for crawling, 1.9 m for sliding. Keep yaw in 90° steps.");
+    switchRow("gravityTrack", "retain gravity speed");
+    switchRow("skateCamera", "skate surface camera");
+    switchRow("lethal", "lethal surface");
+    switchRow("outOfBounds", "return to safe ground");
+    switchRow("fixedReturn", "choose the return spot");
+    if (c.outOfBounds && c.to) {
+      for (const [axis, name] of ["x", "y", "z"].entries())
+        num(`return ${name}`, () => c.to![axis], value => { c.to![axis] = value; }, 0.5);
+      num("return yaw °", () => c.exitYaw ?? 0, value => (c.exitYaw = value), 15);
     }
     if(c.t==='mesh'&&c.solid===false&&['water','jungle-stream'].includes(c.materialStyle??'')){
-      boolRow('swimmable water',()=>c.swimDepth!==undefined,value=>{
-        if(value){c.swimDepth=4;delete c.lethal;delete c.burns;}else delete c.swimDepth;this.renderProps();
-      });
+      choiceRow("waterUse", "water contact", { swim: "Swim", deadly: "Deadly", scenery: "Scenery only" });
+      choiceRow("waterMotion", "water cycle", { still: "Still", low: "Tide · low", crest: "Tide · high", drain: "Tide · draining" });
       if(c.swimDepth!==undefined)num('water depth',()=>c.swimDepth!,value=>{c.swimDepth=Math.min(100,Math.max(2,value));},.25);
       const t = c.tide;
       if (t) {
+        help("Tide " + t.id + " · XYZ marks low water. Rise and fall use the same duration. Current is measured on world X and Z.");
         const feeds = t.channels;
         num("tide rise m", () => t.rise, v => {
           const cap = feeds ? Math.min(20, ...feeds.falls.map(f => f[2] - .01)) : 20;
@@ -9311,20 +9977,29 @@ export class Editor {
           mut(nt);
           c.pts![vi] = nt;
         };
-        const setWorldAxis = (vi: number, axis: "x" | "z", value: number): void => {
-          const world = this.nodeWorldPosition(c, points()[vi]);
+        const setWorldAxis = (vi: number, axis: "x" | "y" | "z", value: number): void => {
+          const world = nodeWorldPosition(c, points()[vi]);
           world[axis] = value;
-          const local = this.nodeLocalOffset(c, world);
-          mutate(vi, (nt) => { nt[0] = local.x; nt[1] = local.z; });
+          if (c.t === "stone") {
+            c.pts![vi] = world.toArray();
+            if (vi === 0) c.p = world.toArray();
+            return;
+          }
+          const local = nodeLocalOffset(c, world);
+          mutate(vi, (nt) => {
+            if (axis === "y") nt[3] = local.y;
+            else { nt[0] = local.x; nt[1] = local.z; }
+          });
         };
         num(
           `${tag} · x`,
-          () => this.nodeWorldPosition(c, points()[picked[0]]).x,
+          () => nodeWorldPosition(c, points()[picked[0]]).x,
           (v) => {
             for (const vi of picked) setWorldAxis(vi, "x", v);
           },
         );
         if (
+          c.t === "stone" ||
           c.t === "rail" ||
           c.t === "trickrail" ||
           c.t === "terrain" ||
@@ -9335,20 +10010,20 @@ export class Editor {
         ) {
           num(
             `${tag} · y`,
-            () => c.p[1] + (points()[picked[0]][3] ?? 0),
+            () => nodeWorldPosition(c, points()[picked[0]]).y,
             (v) => {
-              for (const vi of picked) mutate(vi, (nt) => (nt[3] = v - c.p[1]));
+              for (const vi of picked) setWorldAxis(vi, "y", v);
             },
           );
         }
         num(
           `${tag} · z`,
-          () => this.nodeWorldPosition(c, points()[picked[0]]).z,
+          () => nodeWorldPosition(c, points()[picked[0]]).z,
           (v) => {
             for (const vi of picked) setWorldAxis(vi, "z", v);
           },
         );
-        if (c.t !== "woodpath" && c.t !== "terrain" && c.t !== "worldmap")
+        if (c.t !== "stone" && c.t !== "woodpath" && c.t !== "terrain" && c.t !== "worldmap" && !c.wallHeights)
           num(
             `${tag} · radius`,
             () => points()[picked[0]][2] ?? 0,
@@ -9393,7 +10068,7 @@ export class Editor {
             : "double-click, then grab a node (shift adds · drag empty space = box-select nodes): edit its position + corner radius here";
         this.propsEl.appendChild(tip);
       }
-      if (c.t === "worldmap") return; // destinations have a fixed campaign order
+      if (c.t === "worldmap" || c.wallHeights) return; // fixed campaign order or two endpoints
       const insert = document.createElement("button");
       insert.className = "ed-btn";
       insert.textContent = "+ insert node";
@@ -9406,7 +10081,7 @@ export class Editor {
         const b = next >= 0 ? points[next] : points[Math.max(0, index - 1)];
         const point = Array.from({ length: Math.max(a.length, b.length) }, (_, axis) =>
           next >= 0 ? ((a[axis] ?? 0) + (b[axis] ?? 0)) / 2
-            : (axis === 0 || axis === 1 || axis === 3)
+            : (c.t === "stone" || axis === 0 || axis === 1 || axis === 3)
               ? 2 * (a[axis] ?? 0) - (b[axis] ?? 0) : a[axis] ?? 0,
         ) as typeof a;
         if (c.widths) c.widths.splice(index + 1, 0,
@@ -9427,34 +10102,21 @@ export class Editor {
         this.propsEl.appendChild(remove);
       }
     };
-    if(c.t==="decor"||c.t==="wall"||(c.t==="mesh"&&!painted))boolRow("hide in side view",()=>c.cameraCutaway===true,value=>{if(value)c.cameraCutaway=true;else delete c.cameraCutaway;});
-    if (
-      c.t === "platform" ||
-      (c.t === "mesh" && !painted) ||
-      c.t === "ramp" ||
-      c.t === "wall" ||
-      c.t === "terrain" ||
-      c.t === "woodpath" ||
-      c.t === "mover" ||
-      c.t === "crumble" ||
-      c.t === "phasepad" ||
-      c.t === "spinbridge" ||
-      c.t === "trampoline" ||
-      c.t === "speedpad" ||
-      c.t === "rock" ||
-      c.t === "metal"
-    ) {
-      const defaultEdgeGrinding =
-        !(c.t === "mesh" && c.solid === false) && !c.invisible &&
-        !(c.t === "platform" && c.shoreProfile === true);
-      boolRow(
-        "grindable edges",
-        () => c.edgeGrinding ?? defaultEdgeGrinding,
-        (value) => {
-          if (value === defaultEdgeGrinding) delete c.edgeGrinding;
-          else c.edgeGrinding = value;
-        },
-      );
+    switchRow("cameraCutaway", "hide in side view");
+    if (c.t === "platform" || c.t === "pit" || c.t === "ramp") wallVisibility();
+    switchRow("edgeGrinding", "grindable edges");
+    if (!c.pts && !defaultPathPoints(c) && drawPath(c)) {
+      const outline = ["platform", "wall", "pit"].includes(c.t);
+      const edit = document.createElement("button");
+      edit.className = "ed-btn";
+      edit.textContent = outline ? "edit outline nodes" : "edit path nodes";
+      edit.title = outline ? "Turn the four corners into editable points" :
+        "Keep both ends in place and add knots to bend the route";
+      edit.addEventListener("click", () => {
+        const draft = drawPath(c);
+        if (draft && !this.isLockedIdx(this.selected)) this.commitPath(draft, true);
+      });
+      this.propsEl.appendChild(edit);
     }
     if (c.t === "wall" || c.t === "wallpath") {
       settings("Collision");
@@ -9474,11 +10136,6 @@ export class Editor {
       num("shore waterline y", () => c.shoreSeaLevel ?? c.p[1] - 1.41, v => { c.shoreSeaLevel = v; }, 0.1);
       num("shore variation phase", () => c.shorePhase ?? 0, v => { c.shorePhase = v; }, 0.1);
     }
-    const reverseTravel = () => boolRow("reverse travel", () => c.travelSign === -1, value => {
-      if (value) c.travelSign = -1;
-      else delete c.travelSign;
-    });
-    if (c.t === "rail" || c.t === "ropeswing") reverseTravel();
     if (EMISSIVE_COMPONENT_TYPES.includes(c.t) && !(c.t === "wall" && c.invisible) && !painted) {
       const emissionRow = document.createElement("label"); emissionRow.className = "ed-row";
       const emissionLabel = document.createElement("span"); emissionLabel.textContent = "surface glow";
@@ -9487,7 +10144,12 @@ export class Editor {
       emission.addEventListener("change", () => { c.emissive = emission.value; this.commit(); });
       emissionRow.append(emissionLabel, emission); this.propsEl.appendChild(emissionRow);
     }
+    if (c.t === "colouredgem") {
+      choiceRow("gemColour", "gem colour", Object.fromEntries(Object.entries(COLOURED_GEMS).map(([key,v]) => [key,v.label])));
+      help(elementPresets.colouredgem.hint);
+    }
     if (c.t === "thorn") {
+      help(elementPresets.thorn.hint);
       sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
       num("yaw °", () => c.yaw ?? 0, value => { c.yaw = value; }, 15);
       const color = document.createElement("input"); color.type = "color";
@@ -9520,48 +10182,36 @@ export class Editor {
       note.textContent = "Visual warning only. Select its pit too when moving or rotating the complete hazard.";
       this.propsEl.appendChild(note);
     } else if (c.t === "mesh") {
-      const clearLoop = (): void => { delete c.loopRadius; delete c.loopOffset; };
-      const makeScenery = (): void => {
-        c.solid = false; delete c.outline; delete c.solidSides; delete c.sweptLanding;
-        delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal; delete c.burns; delete c.to; delete c.exitYaw;
-        if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
-        clearLoop();
-      };
       if (this.data.toonPark) this.propsEl.appendChild(this.paintRow([c]));
-      if (!painted) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
+      if (c.loopRadius !== undefined && elements.flags.solidCollision)
+        help("An outline or scenery conversion keeps the mesh and removes the automatic loop ride. Undo restores the ride.");
+      if (!painted && !c.tide && !c.breakable && !c.cue)
+        this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }
           else if (value === "crown-quartz") {c.materialStyle=value;c.tex="solid";delete c.swimDepth;}
           else if (value === "water" || value === "jungle-stream" || value === 'lime-water') {
             c.materialStyle = value; c.tex = "solid";
             if (value === 'lime-water') c.scenerySolid = false;
-            makeScenery();
+            makeMeshScenery(c);
           }
           else {delete c.materialStyle;delete c.swimDepth;}
         }, "Surface texture"));
-      boolRow("solid collision", () => meshScenerySolid(c), value => {
-        c.scenerySolid=value;
-        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
-        else makeScenery();
-        this.renderProps();
-      });
-      if (c.solid !== false && meshScenerySolid(c)) {
-        boolRow("solid vertical sides", () => !!c.solidSides, value => {
-          if (value) c.solidSides = true; else delete c.solidSides;
-        });
-      }
-      if (!painted) boolRow("starts as !-switch outline", () => c.outline === true, value => {
-        c.outline = value;
-        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
-        this.renderProps();
-      });
-      if (!painted) boolRow("material fog", () => c.fog ?? true, value => { c.fog = value; });
-      if(c.materialStyle!=='jungle-stream')boolRow("cast sun shadow",()=>c.castShadow??true,value=>{c.castShadow=value;});
+      switchRow("solidCollision", "solid collision");
+      switchRow("solidSides", "solid vertical sides");
+      switchRow("sweptLanding", "catch fast landings");
+      switchRow("ridgeGrinding", "grind convex ridges");
+      switchRow("outline", "starts as !-switch outline");
+      if (c.outline) help("Hit a yellow ! switch to make this platform solid. Group it with its switch to control it separately.");
+      switchRow("fog", "material fog");
+      switchRow("castShadow", "cast sun shadow");
       if (!painted) num("opacity", () => c.opacity ?? (String(c.materialStyle) === "jungle-stream" ? 0.48 : 1), value => { c.opacity = Math.max(0, Math.min(1, value)); }, .05);
       const count = Math.floor((c.vertices?.length ?? 0) / 3);
       const note = document.createElement("div");
       note.className = "ed-dim";
-      note.textContent = c.loopRadius !== undefined
+      note.textContent = c.tide
+        ? "A tidal pool needs a flat waterline. Keep the water surface clear of other floors."
+        : c.loopRadius !== undefined
         ? "The circular loop profile owns its mesh and ride contact. Edit its dimensions together here."
         : `${count} vertices · ${Math.floor((c.indices?.length ?? count) / 3)} triangles · scale factors keep the exact authored surface`;
       this.propsEl.appendChild(note);
@@ -9577,30 +10227,19 @@ export class Editor {
         // (what gives way or moves is one thing in each place: its parts and rails would have to be taken apart together)
         this.propsEl.append(where, ...(c.wreck ? [] : [apart]));
       }
-      if (c.loopRadius !== undefined) {
-        const rebuildLoop = (): void => {
-          Object.assign(c, createLoopMeshData(c.loopRadius!, c.w!, c.loopOffset!, count / 2 - 1));
-          c.s = [1, 1, 1];
-        };
-        num("loop radius", () => c.loopRadius!, value => { c.loopRadius = Math.max(4, Math.min(80, value)); rebuildLoop(); });
-        num("loop width", () => c.w!, value => { c.w = Math.max(2, Math.min(40, value)); if (c.loopSide && Math.abs(c.loopOffset ?? 0) <= c.w) c.loopOffset = Math.sign(c.loopOffset || 1) * Math.min(80, c.w * 1.6); rebuildLoop(); });
-        // (a side loop's two feet stand side by side across the line: its offset is kept wider than its ribbon)
-        const sideOffset = (): void => { if (c.loopSide && Math.abs(c.loopOffset ?? 0) <= c.w!) c.loopOffset = Math.sign(c.loopOffset || 1) * Math.min(80, c.w! * 1.6); };
-        num("loop exit offset", () => c.loopOffset!, value => { c.loopOffset = Math.max(-80, Math.min(80, value)); sideOffset(); rebuildLoop(); });
-        if (c.loopKind !== 'wall') boolRow("side loop (on a side-scrolling line)", () => c.loopSide === true, value => {
-          if (value) { c.loopSide = true; sideOffset(); rebuildLoop(); } else delete c.loopSide;
-        });
-      } else for (const [axis, label] of [[0, "scale x"], [1, "scale y"], [2, "scale z"]] as const)
+      if (c.loopRadius === undefined && !sheetSize(c) && !deckAction(c) && (c.cue || !isDeckBlock(c))) {
+        for (const [axis, label] of [[0, "scale x"], [1, "scale y"], [2, "scale z"]] as const)
           num(label, () => c.s?.[axis] ?? 1, value => {
             const scale: [number, number, number] = [...(c.s ?? [1, 1, 1])];
             scale[axis] = Math.max(0.001, value); c.s = scale;
           }, 0.1);
-      num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
-      if (!painted) boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
-      if (!painted) boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
-      boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
+        num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
+      }
+      switchRow("beachSand", "beach sand friction");
+      switchRow("doubleSided", "double-sided surface");
+      wallVisibility();
       if (!painted) colorRow();
-      if (count > 0 && c.loopRadius === undefined) {
+      if (count > 0 && c.loopRadius === undefined && !c.tide) {
         this.meshVertexIndex = Math.min(count - 1, Math.max(0, this.meshVertexIndex || 0));
         const row = document.createElement("div"); row.className = "ed-row";
         const label = document.createElement("label"); label.textContent = `vertex (1–${count})`;
@@ -9626,11 +10265,15 @@ export class Editor {
           }, 0.1);
       }
     } else if (c.t === "tumblezone") {
-      sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
-      const note = document.createElement("div");
-      note.className = "ed-dim";
-      note.textContent = "invisible ragdoll trigger volume — its ghost shows the full affected region";
-      this.propsEl.appendChild(note);
+      switchRow("checkpointTrip", "one-way board trip");
+      sizeRow(0, "width"); sizeRow(1, "height");
+      if (c.checkpointTrip) {
+        num("yaw °", () => c.yaw ?? 0, v => { c.yaw = v; }, 15);
+        help(elementPresets.boardTrip.hint + " Yaw 0 faces −Z. Yaw −90 faces east.");
+      } else {
+        sizeRow(2, "depth");
+        help("The invisible ragdoll zone affects the full volume shown in work views.");
+      }
     } else if (c.t === "coastwall") {
       nodeRows();
       num("thickness", () => c.w ?? 0.5, v => { c.w = Math.max(0.1, v); }, 0.1);
@@ -9650,22 +10293,32 @@ export class Editor {
       num("thickness", () => c.w ?? 1.2, (v) => (c.w = Math.max(0.1, v)), 0.1);
       if (!c.pts)
         num("length", () => c.len ?? 30, (v) => (c.len = Math.max(1, v)), 1);
-      num("height", () => c.rise ?? 5, (v) => (c.rise = Math.max(0.2, v)), 0.25);
-      num(
-        "collision height",
-        () => c.collisionHeight ?? c.rise ?? 5,
-        (v) => (c.collisionHeight = Math.max(0.2, v)),
-        0.25,
-      );
+      switchRow("slopedTop", "independent end heights");
+      if (c.wallHeights && c.pts) {
+        for (const [i, label] of ["start height", "end height"].entries()) {
+          num(label, () => c.wallHeights![i], v => {
+            c.wallHeights![i] = Math.max(0, v);
+            c.rise = Math.max(...c.wallHeights!);
+          }, .25);
+        }
+        const [a, b] = c.pts;
+        const length = () => Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const angle = () => Math.atan2(a[0] - b[0], a[1] - b[1]);
+        const align = (distance: number, yaw: number) => {
+          b[0] = a[0] - distance * Math.sin(yaw);
+          b[1] = a[1] - distance * Math.cos(yaw);
+        };
+        num("length", length, v => align(Math.max(.1, v), angle()), .25);
+        num("yaw °", () => THREE.MathUtils.radToDeg(angle()), v => align(length(), THREE.MathUtils.degToRad(v)), 15);
+        help("The cap and side collision follow both heights. Set one height to zero for a wedge. Turn off independent heights to add corners.");
+      } else {
+        num("height", () => c.rise ?? 5, (v) => (c.rise = Math.max(0.2, v)), 0.25);
+        num("collision height", () => c.collisionHeight ?? c.rise ?? 5,
+          v => c.collisionHeight = Math.max(0.2, v), 0.25);
+      }
       togglePlatform("solid", "solid collision");
-      boolRow("contain player", () => c.containment === true, (value) => {
-        if (value) c.containment = true;
-        else { delete c.containment; delete c.glide; }
-      }, true);
-      if (c.containment) boolRow("leads riders", () => c.glide === true, (value) => {
-        if (value) c.glide = true;
-        else delete c.glide;
-      });
+      togglePlatform("containment", "contain player");
+      togglePlatform("glide", "leads riders");
       wallVisibility();
       const toggle = (text: () => string, action: () => void): void => {
         const button = document.createElement("button");
@@ -9678,11 +10331,11 @@ export class Editor {
         });
         this.propsEl.appendChild(button);
       };
-      toggle(
+      if (!c.wallHeights) toggle(
         () => `bends: ${c.curve === "spline" ? "smooth spline" : "filleted corners"}`,
         () => (c.curve = c.curve === "spline" ? "corner" : "spline"),
       );
-      toggle(
+      if (!c.wallHeights) toggle(
         () => `path: ${c.closed ? "closed loop" : "open"}`,
         () => {
           const path = c.pts;
@@ -9716,7 +10369,7 @@ export class Editor {
         }
         return c.pts;
       };
-      pathAction("+ add end knot", () => {
+      if (!c.wallHeights) pathAction("+ add end knot", () => {
         const path = points();
         const last = path[path.length - 1];
         const before = path[path.length - 2] ?? [last[0], last[1] + 8];
@@ -9727,23 +10380,23 @@ export class Editor {
           (last[3] ?? 0) + ((last[3] ?? 0) - (before[3] ?? 0)),
         ]);
       });
-      pathAction("− remove end knot", () => {
+      if (!c.wallHeights) pathAction("− remove end knot", () => {
         const path = points();
         if (path.length > (c.closed ? 3 : 2)) path.pop();
       });
-      pathAction("reverse route", () => points().reverse());
-      pathAction("preset: straight", () => {
+      pathAction("reverse route", () => { points().reverse(); c.wallHeights?.reverse(); });
+      if (!c.wallHeights) pathAction("preset: straight", () => {
         c.pts = [[0, 10], [0, -10]];
         delete c.yaw;
         c.closed = false;
       });
-      pathAction("preset: curved", () => {
+      if (!c.wallHeights) pathAction("preset: curved", () => {
         c.pts = [[0, 10], [4, 4], [-3, -3], [0, -10]];
         delete c.yaw;
         c.curve = "spline";
         c.closed = false;
       });
-      pathAction("preset: enclosure", () => {
+      if (!c.wallHeights) pathAction("preset: enclosure", () => {
         c.pts = [[-8, -6, 2], [8, -6, 2], [8, 6, 2], [-8, 6, 2]];
         delete c.yaw;
         c.curve = "corner";
@@ -9781,11 +10434,7 @@ export class Editor {
           (v) => (c.supportDepth = Math.max(0.8, v)),
           0.25,
         );
-        boolRow("fixed support foot height", () => c.supportBaseY !== undefined, value => {
-          if (value) c.supportBaseY = c.p[1] - (c.supportDepth ?? c.rise ?? 3.5);
-          else delete c.supportBaseY;
-          this.renderProps();
-        });
+        switchRow("fixedFoot", "fixed support foot height");
         if (c.supportBaseY !== undefined)
           num("support foot y", () => c.supportBaseY!, v => { c.supportBaseY = v; }, 0.25);
         num(
@@ -9816,34 +10465,15 @@ export class Editor {
           });
           this.propsEl.appendChild(button);
         };
-        toggle(
-          () => `construction profile: ${c.structureStyle ?? "light"}`,
-          () => {
-            const styles = ["light", "island", "beach"] as const;
-            const index = styles.indexOf(c.structureStyle ?? "light");
-            c.structureStyle = styles[(index + 1) % styles.length];
-          },
-        );
+        choiceRow("structureStyle", "construction profile", { light: "Light", island: "Island", beach: "Beach" });
         toggle(
           () => `path: ${c.curve === "spline" ? "smooth spline" : "linear"}`,
           () => (c.curve = c.curve === "spline" ? "corner" : "spline"),
         );
-        toggle(
-          () => `scaffold: ${c.scaffold ? "on" : "off"}`,
-          () => (c.scaffold = !c.scaffold),
-        );
-        toggle(
-          () => `support collision: ${(c.supports ?? c.scaffold) ? "on" : "off"}`,
-          () => (c.supports = !(c.supports ?? c.scaffold)),
-        );
-        toggle(
-          () => `post feet: ${c.terrainSupports ? "raycast to ground" : "fixed depth"}`,
-          () => (c.terrainSupports = !c.terrainSupports),
-        );
-        toggle(
-          () => `grind handrails: ${(c.rails ?? c.scaffold) ? "on" : "off"}`,
-          () => (c.rails = !(c.rails ?? c.scaffold)),
-        );
+        switchRow("scaffold", "scaffold");
+        switchRow("supports", "support collision");
+        switchRow("terrainSupports", "set post feet on terrain");
+        switchRow("rails", "grind handrails");
         const pathAction = (label: string, action: () => void): void => {
           const button = document.createElement("button");
           button.className = "ed-btn";
@@ -9950,9 +10580,13 @@ export class Editor {
       num(
         "yaw °",
         () => c.yaw ?? 0,
-        (v) => (c.yaw = v),
-        15,
-      ); // platforms AND walls spin freely now
+        v => {
+          const pinned = selfPinned(c);
+          c.yaw = c.crawlUnder || c.stepDepth !== undefined ? Math.round(v / 90) * 90 : v;
+          if (pinned) c.bridgeSpan = deckPins(c);
+        },
+        c.crawlUnder || c.stepDepth !== undefined ? 90 : 15,
+      );
       if (c.t === "wall") {
         wallVisibility();
         boundaryRow();
@@ -10048,6 +10682,8 @@ export class Editor {
         note.textContent = `rail path · ${c.pts.length} nodes — double-click to drag them`;
         this.propsEl.appendChild(note);
         nodeRows();
+        if (c.t === "rail" && c.pts.length >= 3)
+          boolRow("closed grind loop", () => !!c.closed, on => { c.closed = on; });
       } else {
         num(
           "length",
@@ -10061,57 +10697,35 @@ export class Editor {
           15,
         );
       }
-        if (c.t === "rail" && c.turning) {
-          // The pivot is the component centre. A second, translating
-          // cycle would make this rail invalid on save.
+      if (c.t === "rail") {
+        settings("Rail");
+        if (elements.choices.minefieldTrap) {
+          const names: Record<string, string> = { off: "Off" };
+          for (const f of this.data.minefields ?? []) names[f.id] = "#" + f.id + (f.charges ? " · Charges" : " · Pressure");
+          choiceRow("minefieldTrap", "wired minefield", names);
+          if (c.minefieldTrap) help("Rail contact triggers this pressure field or ignites nearby charges.");
+        }
+        if (c.turning) {
+          choiceRow("turnAxis", "turn axis", { x: "X", y: "Y", z: "Z" });
           num("turn °/s", () => c.turning!.speed,
             v => { c.turning!.speed = THREE.MathUtils.clamp(v, -1080, 1080); }, 1);
-          num("drive m/s", () => c.drive ?? 0, v => { c.drive = THREE.MathUtils.clamp(v, 0, 30); }, .5);
-        } else if (c.t === "rail") {
-          // travel > 0 sends the whole line ferrying on a cycle — a moving rail
-          boolRow("float downstream", () => c.floating === true, (value) => {
-            if (value) {
-              c.floating = true;
-              if (c.axis === "y") c.axis = "x";
-              if ((c.amp ?? 0) <= 0) c.amp = 6;
-              if ((c.speed ?? .6) <= 0) c.speed = .6;
-            } else {
-              delete c.floating;
-              if (c.dkind === 'carvedlog') delete c.dkind;
-            }
-            this.renderProps();
-          });
-          if (c.floating && (!c.pts || c.pts.length === 2) && (!c.dkind || c.dkind === 'carvedlog'))
-            boolRow('vine-wrapped log', () => c.dkind === 'carvedlog', on => {
-              if (on) c.dkind = 'carvedlog'; else delete c.dkind;
-            });
-          const axisBtn = document.createElement("button");
-          axisBtn.className = "ed-btn";
-          axisBtn.textContent = `travel: ${(c.axis ?? "x").toUpperCase()}${c.axis === "y" ? " (lift)" : ""}`;
-          axisBtn.title = c.floating
-            ? "Direction of the current. Place the bar 1 m above the water."
-            : "which way the whole rail slides — X / Z slide, Y lifts (travel 0 = a fixed rail)";
-          axisBtn.addEventListener("click", () => {
-            const axis = c.axis ?? "x";
-            c.axis = axis === "x" ? "z" : axis === "z" && !c.floating ? "y" : "x";
-            this.commit();
-            this.renderProps();
-          });
-          this.propsEl.appendChild(axisBtn);
+        } else {
+          switchRow("floating", "float downstream");
+          switchRow("carvedLog", "vine-wrapped log");
+          travelAxis();
+          togglePlatform("reverseTravel", "reverse travel");
           num("travel", () => c.amp ?? 0, (v) => (c.amp = Math.max(c.floating ? .1 : 0, v)), 0.5);
           num("speed", () => c.speed ?? 0.6, (v) => (c.speed = Math.max(c.floating ? .01 : 0, v)), 0.1);
           num("phase", () => c.phase ?? 0, (v) => (c.phase = v), 0.2);
         }
-      if (c.t === "rail")
-        boolRow("invisible grind line", () => c.invisible === true, (value) => {
-          if (value) c.invisible = true;
-          else delete c.invisible;
-        });
-      if (c.t === "rail" && this.data.toonPark)
-        boolRow("coping (its wall on its right)", () => c.coping === true, (value) => {
-          if (value) c.coping = true;
-          else delete c.coping;
-        });
+        num("balance wobble", () => c.wobble ?? 1, v => { c.wobble = THREE.MathUtils.clamp(v, 0, 1); }, .05);
+        num("drive m/s", () => c.drive ?? 0, v => { c.drive = THREE.MathUtils.clamp(v, 0, 30); }, .5);
+        num("settle m/s²", () => c.settle ?? 0, v => { c.settle = THREE.MathUtils.clamp(v, 0, 60); }, .5);
+        togglePlatform("invisible", "invisible grind line");
+        switchRow("trip", "trip hazard");
+        help("Drive accelerates a slower grind. Settle eases a faster grind back to that speed. Leave both at zero for a free grind.");
+      }
+      switchRow("coping", "coping (its wall on its right)");
       if (c.t === "trickrail") {
         this.appendTrickPicker(c);
       }
@@ -10126,10 +10740,10 @@ export class Editor {
       } else {
         num("boost speed", () => c.speed ?? 48, (v) => (c.speed = Math.max(0.1, v)), 1);
         num("hold seconds", () => c.cycle ?? 3.9, (v) => (c.cycle = Math.max(0.05, v)), 0.1);
-        boolRow("turn riders back along the arrows", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
+        switchRow("boards", "turn riders back along the arrows");
       }
     } else if (c.t === "checkpoint") {
-      boolRow("he comes back on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
+      switchRow("boards", "he comes back on his board");
     } else if (c.t === "trickgate") {
       sizeRow(0, "barrier width");
       sizeRow(1, "barrier height");
@@ -10161,20 +10775,8 @@ export class Editor {
       num("exit y", () => destination()[1], (v) => setDestination(1, v), 0.5);
       num("exit z", () => destination()[2], (v) => setDestination(2, v), 0.5);
       if (c.t === "returnportal") {
-      num("exit yaw °", () => c.exitYaw ?? 0, (v) => (c.exitYaw = v), 15);
-      const row = document.createElement("div");
-      row.className = "ed-row";
-      const label = document.createElement("label");
-      label.textContent = "airborne only";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = c.airOnly === true;
-      checkbox.addEventListener("change", () => {
-        c.airOnly = checkbox.checked;
-        this.commit();
-      });
-      row.append(label, checkbox);
-      this.propsEl.appendChild(row);
+        num("exit yaw °", () => c.exitYaw ?? 0, (v) => (c.exitYaw = v), 15);
+        switchRow("airOnly", "airborne only");
       }
     } else if (c.t === "gate") {
       num(
@@ -10183,11 +10785,13 @@ export class Editor {
         (v) => (c.yaw = v),
         15,
       );
-      const note = document.createElement("div");
-      note.className = "ed-dim";
-      note.textContent =
-        "finish gate — crossing its plane ends the run (one per level; yaw turns it with the course)";
-      this.propsEl.appendChild(note);
+      choiceRow("finishStyle", "finish contact", { pad: "Warp pad", hiddenPad: "Hidden pad", doorway: "Doorway" });
+      if (elements.choices.finishStyle) {
+        if (c.invisible && c.w !== undefined) {
+          num("opening width (m)", () => c.w!, v => { c.w = Math.max(1, v); }, .5, "openingWidth");
+          help("Cross the cyan box to finish. Yaw turns the doorway. The hidden pad still supports a landing.");
+        } else help("Land on the pad or jump through its glow to finish. Hiding the pad keeps both contacts.");
+      } else help("The course rules control the finish.");
     } else if (c.t === "clock") {
       const note = document.createElement("div");
       note.className = "ed-dim";
@@ -10203,35 +10807,15 @@ export class Editor {
     } else if (c.t === "zone") {
       sizeRow(0, "width");
       sizeRow(2, "depth");
-      const dirBtn = document.createElement("button");
-      dirBtn.className = "ed-btn";
-      const dirLabel = (d: string): string =>
-        d === "E"
-          ? "side-scroll → (east)"
-          : d === "W"
-            ? "side-scroll ← (west)"
-            : d === "N"
-              ? "run AT the camera"
-              : "normal corridor (south)";
-      dirBtn.textContent = dirLabel(c.dir ?? "E");
-      dirBtn.addEventListener("click", () => {
-        const cycle: Record<string, "E" | "W" | "N" | "S"> = {
-          E: "W",
-          W: "N",
-          N: "S",
-          S: "E",
-        };
-        c.dir = cycle[c.dir ?? "E"];
-        this.commit();
-        this.renderProps();
-      });
-      this.propsEl.appendChild(dirBtn);
+      choiceRow("dir", "course direction", { E: "East →", W: "West ←", N: "Toward camera", S: "Normal corridor" });
+      switchRow("sideOn", "side-on play line");
       const note = document.createElement("div");
       note.className = "ed-dim";
       note.textContent =
         "inside this region the course TURNS: east/west = classic side-scroll, camera holds its corridor view · run-at-camera = boulder-chase framing, forward charges the lens";
       this.propsEl.appendChild(note);
     } else if (c.t === "rope") {
+      settings("Grind rope");
       num(
         "length",
         () => c.len ?? 12,
@@ -10261,7 +10845,36 @@ export class Editor {
         "a grindable rope strung between posts: it sags under a grind, snaps after the break time, and restrings itself";
       this.propsEl.appendChild(note);
     } else if (c.t === "vertramp") {
-      num("yaw °", () => c.yaw ?? 0, (v) => (c.yaw = v), 15);
+      settings("Vert");
+      choiceRow("vkind", "pipe shape", { quarter: "Quarter", half: "Half" });
+      switchRow("vert", "vert tricks");
+      switchRow("sideOn", "side-on pipe");
+      switchRow("fatalOnFoot", "require board below coping");
+      switchRow("pipeLift", "lifting pipe");
+      if (elements.flags.pipeLift?.value) {
+        num("lift travel", () => c.amp ?? 2, v => { c.amp = THREE.MathUtils.clamp(v, 0, 60); });
+        num("lift speed", () => c.speed ?? .6, v => { c.speed = Math.max(.01, v); }, .1);
+        num("lift phase", () => c.phase ?? 0, v => { c.phase = v; }, .1);
+      }
+      switchRow("rails", "coping rails");
+      switchRow("hangLock", "hold coping around bends");
+      switchRow("separateWalls", "separate left and right walls");
+      if (elements.flags.separateWalls?.value) {
+        for (const i of [0,1] as const) {
+          const name = i ? "right" : "left";
+          num(name + " radius", () => c.wallRise?.[i] ?? c.rise ?? 6, v => {
+            c.wallRise ??= [c.rise ?? 6, c.rise ?? 6];
+            c.wallRise[i] = v <= 0 && c.wallRise[1-i] ? 0 : THREE.MathUtils.clamp(v, .5, 60);
+          });
+          num(name + " deck", () => c.wallDeck?.[i] ?? c.deck ?? 0, v => {
+            c.wallDeck ??= [c.deck ?? 0, c.deck ?? 0];
+            c.wallDeck[i] = THREE.MathUtils.clamp(v, 0, 60);
+          });
+        }
+        help("Radius 0 opens that side. The other wall stays in place.");
+      }
+      const turn = c.vkind === "half" && !c.lipRise ? 90 : 180;
+      num("yaw °", () => c.yaw ?? 0, v => { c.yaw = c.sideOn ? Math.round(v / turn) * turn : v; }, c.sideOn ? turn : 15);
       if (!c.pts)
         num(
           "length",
@@ -10274,20 +10887,23 @@ export class Editor {
         () => c.w ?? 3,
         (v) => (c.w = Math.max(0, v)),
       );
-      num(
+      if (!elements.flags.separateWalls?.value) num(
         "wall radius",
         () => c.rise ?? 6,
         (v) => (c.rise = Math.max(0.5, v)),
       );
-      num('vertical top', () => c.lipRise ?? 0, (v) => (c.lipRise = Math.max(0, Math.min(8, v))), 0.1);
-      num('outside bank run', () => c.outerBank ?? 0, (v) => (c.outerBank = Math.max(0, Math.min(40, v))), 0.25);
-      num(
+      if (!c.sideOn || (c.yaw ?? 0) % 180 === 0)
+        num('vertical top', () => c.lipRise ?? 0, (v) => (c.lipRise = Math.max(0, Math.min(8, v))), 0.1);
+      if (!c.sideOn) num('outside bank run', () => c.outerBank ?? 0, (v) => (c.outerBank = Math.max(0, Math.min(40, v))), 0.25);
+      if (!c.sideOn) num(
         "arc °",
         () => c.arc ?? 90,
         (v) => (c.arc = Math.max(5, Math.min(90, v))),
         5,
       );
-      num(
+      num("curve segments", () => c.arcSteps ?? (this.data.skatepark ? 24 : 8),
+        v => { c.arcSteps = Math.max(8, Math.min(48, Math.round(v))); }, 1, "arcSteps");
+      if (!elements.flags.separateWalls?.value) num(
         "deck",
         () => c.deck ?? 0,
         (v) => (c.deck = Math.max(0, v)),
@@ -10311,15 +10927,6 @@ export class Editor {
         });
         this.propsEl.appendChild(b);
       };
-      toggle(
-        () => `shape: ${c.vkind ?? "quarter"}`,
-        () =>
-          (c.vkind = (c.vkind ?? "quarter") === "quarter" ? "half" : "quarter"),
-      );
-      toggle(
-        () => `coping rails: ${c.rails === false ? "off" : "on"}`,
-        () => (c.rails = c.rails === false),
-      );
       if (c.pts && c.pts.length > 2) {
         toggle(
           () => `path: ${c.closed ? "closed loop" : "open"}`,
@@ -10331,10 +10938,6 @@ export class Editor {
           () => (c.curve = c.curve === "spline" ? "corner" : "spline"),
         );
       }
-      toggle(
-        () => `surface: ${c.vert === false ? "banked road" : "VERT"}`,
-        () => (c.vert = c.vert === false ? undefined : false),
-      );
       const vnote = document.createElement("div");
       vnote.className = "ed-dim";
       vnote.textContent = c.pts
@@ -10344,46 +10947,34 @@ export class Editor {
     } else if (c.t === "crate") {
       this.crateKindControl();
       const drift = c.drift;
+      if (elements.choices.tidePool) {
+        const names: Record<string,string> = { off: "Off" };
+        for (const pool of this.data.components) if (pool.tide) {
+          const at = pool.nm || Math.round(pool.p[0]) + ", " + Math.round(pool.p[2]);
+          names[pool.tide.id] = "Tide " + pool.tide.id + " · " + at;
+        }
+        choiceRow("tidePool", "float on tide", names);
+      }
       if (drift) {
-        boolRow("float on tide " + drift.pool, () => !!c.drift, enabled => {
-          if (!enabled) delete c.drift;
-          this.renderProps();
-        });
+        const landings = elements.choices.landings;
+        if (landings) choiceRow("landings", "landings", Object.fromEntries(landings.choices.map(n => [n, n])));
+        help("XYZ is the first dry landing. All stops are offsets from there, up to 96 m away. Double-click the crate in a work view to drag them.");
         drift.stops.forEach((stop, i) => {
           num(`stop ${i + 2} Δx`, () => stop[0], v => stop[0] = v, .1);
           num(`stop ${i + 2} Δz`, () => stop[1], v => stop[1] = v, .1);
         });
       }
-      if (c.kind === "bang") {
-        const note = document.createElement("div");
-        note.className = "ed-dim";
-        note.textContent =
-          "metal switch: hit it in play to materialize the OUTLINE crates in its group (⌘G). ungrouped = fires all ungrouped outlines. never breaks, not counted";
-        this.propsEl.appendChild(note);
-      } else if (!drift) {
-        // outline state: any crate can start as a pass-through ghost
-        const row = document.createElement("div");
-        row.className = "ed-row";
-        const lab = document.createElement("label");
-        lab.textContent = "outline";
-        const chk = document.createElement("input");
-        chk.type = "checkbox";
-        chk.checked = !!c.outline;
-        chk.addEventListener("change", () => {
-          if (chk.checked) c.outline = true;
-          else delete c.outline;
-          this.commit();
-        });
-        row.appendChild(lab);
-        row.appendChild(chk);
-        this.propsEl.appendChild(row);
-        if (c.outline) {
-          const note = document.createElement("div");
-          note.className = "ed-dim";
-          note.textContent =
-            'ghost (no collision) until a "!" crate in its group is hit';
-          this.propsEl.appendChild(note);
-        }
+      if (c.kind === "bang")
+        help("Hit to reveal ungrouped outlines. Group with platforms or crates (Ctrl/⌘ G) to wire a separate set. Ordinary crates in that group start as outlines.");
+      else if (c.kind === "nitrobang")
+        help("Hit to detonate all remaining Nitro crates on this course.");
+      else {
+        switchRow("strapped", "reinforced wood");
+        if (c.strapped) help("A body slam breaks this crate. Ordinary spins cannot.");
+        switchRow("concealed", "concealed Nitro");
+        if (c.invisible) help("Hidden during play. Set Y to the exact burial height.");
+        switchRow("outline", "starts as !-switch outline");
+        if (c.outline) help("A yellow ! switch reveals this crate. Group it with its switch to control it separately.");
       }
     } else if (c.t === "rock") {
       sizeRow(0, "width");
@@ -10406,18 +10997,51 @@ export class Editor {
       this.propsEl.appendChild(shuffle);
       colorRow();
     } else if (c.t === "camnode" && c.cameraView && c.s) {
-      boolRow("change movement direction", () => !c.cameraPresentationOnly, value => {
-        if (value) delete c.cameraPresentationOnly; else c.cameraPresentationOnly = true;
-      });
-      const note = document.createElement("div");
-      note.className = "ed-dim";
-      note.textContent = "With this off, the view only changes framing. Movement keeps the course direction.";
-      this.propsEl.appendChild(note);
+      switchRow("changeMovement", "change movement direction");
+      help(c.cameraPresentationOnly ? "Movement follows the course. Yaw rotates the volume." :
+        "Yaw turns the controls inside the volume. Use −90° to face east, 90° west and 0° along −Z.");
       num("view yaw °",()=>c.yaw??0,v=>c.yaw=v,15);
       num("blend distance",()=>c.radius??4,v=>c.radius=Math.max(.01,v));
       for(const [i,label] of ["view width","view height","view depth"].entries())
         num(label,()=>c.s![i],v=>c.s![i]=Math.max(.1,v));
+      if (c.cameraPosition && c.cameraTarget) {
+        help("The line from eye to target sets the viewing angle. Both points move with the volume.");
+        for (const [i, axis] of ["x","y","z"].entries()) {
+          num("eye " + axis, () => c.cameraPosition![i], v => c.cameraPosition![i] = v, .1);
+          num("target " + axis, () => c.cameraTarget![i], v => c.cameraTarget![i] = v, .1);
+        }
+        num("follow distance", () => c.cameraFollowDistance ??
+          new THREE.Vector3(...c.cameraPosition!).distanceTo(new THREE.Vector3(...c.cameraTarget!)),
+          v => c.cameraFollowDistance = THREE.MathUtils.clamp(v,2,100), .5);
+        switchRow("cameraFollowCourse", "turn with course");
+        if (c.cameraFollowDistance !== undefined) {
+          num("target height", () => c.cameraFollowTargetHeight ?? 1.3, v => c.cameraFollowTargetHeight = THREE.MathUtils.clamp(v,0,8), .1);
+          num("look ahead", () => c.cameraFollowLead ?? 0, v => c.cameraFollowLead = THREE.MathUtils.clamp(v,0,.7), .05);
+          num("follow across", () => c.cameraFollowAcross ?? 1, v => c.cameraFollowAcross = THREE.MathUtils.clamp(v,0,1), .05);
+          switchRow("cameraKeepDistance", "hold distance through turns");
+          switchRow("cameraTelephoto", "long lens");
+          switchRow("cameraEaseSteps", "smooth rope and bar catches");
+          help("The usual follow limit is 18 m. Hold distance and use a long lens for up to 100 m.");
+        }
+      }
+      if (c.cameraPosition || c.cameraFov !== undefined) {
+        num("vertical FOV", () => c.cameraFov ?? 46, v => c.cameraFov = THREE.MathUtils.clamp(v,10,120), 1);
+        if (c.cameraFov !== undefined) num("frame aspect", () => c.cameraAspect ?? 0, v => {
+          if (v <= 0) delete c.cameraAspect;
+          else c.cameraAspect = THREE.MathUtils.clamp(v,.5,3);
+        }, .05);
+      }
     } else if (c.t === "camnode") {
+      if (this.data.downhill) {
+        num("road width", () => c.w ?? 0, v => {
+          if (v<=0) delete c.w;
+          else c.w = THREE.MathUtils.clamp(v,3,40);
+        },.5);
+        const hint = document.createElement("div");
+        hint.className = "ed-dim";
+        hint.textContent = "Full riding width in metres. Zero uses the road's default. Y follows the road surface.";
+        this.propsEl.appendChild(hint);
+      }
       num(
         "corner radius",
         () => c.radius ?? 0,
@@ -10520,6 +11144,7 @@ export class Editor {
       }
       kindSel.addEventListener("change", () => {
         c.dkind = kindSel.value as DecorKind;
+        if (c.dkind !== "roofedtemple" && !(c.dkind === "hollowcavebore" && c.pts?.length)) delete c.openFloor;
         // carry over the new prop's defaults for anything it needs and the
         // old one never had (a fern has no height; a tree does)
         const bag = c as unknown as Record<string, unknown>;
@@ -10530,6 +11155,7 @@ export class Editor {
       });
       this.propsEl.appendChild(kindSel);
       const dk = (c.dkind ?? "fern") as DecorKind;
+      switchRow("openFloor", dk === "roofedtemple" ? "omit base and steps" : "open tunnel floor");
       // LIBRARY FAMILIES. One kind, many models: the panel gets a model picker
       // and a colour picker, plus the size/spin/lean every one of them takes.
       // 'any' on both means the prop keeps rolling its own from where it
@@ -10745,34 +11371,9 @@ export class Editor {
         "fatal patrol body — catch its moving spine rail and ride the required fraction to defeat it";
       this.propsEl.appendChild(note);
     } else if (c.t === "enemy") {
-      const sel = document.createElement("select");
-      sel.className = "ed-select";
+      settings("Enemy");
       const role = ENEMY_ROSTER[c.foe ?? "grunt"];
-      for (const kind of ENEMY_KINDS) {
-        const o = document.createElement("option");
-        o.value = kind;
-        o.textContent = ENEMY_NAMES[kind];
-        o.title = ENEMY_ROSTER[kind].counter;
-        if ((c.foe ?? "grunt") === kind) o.selected = true;
-        sel.appendChild(o);
-      }
-      sel.addEventListener("change", () => {
-        const start = corridorLane(c.foe ?? 'grunt');
-        c.foe = sel.value as EnemyKind;
-        const next = ENEMY_ROSTER[c.foe];
-        if (next.movement !== role.movement || (c.range===role.range && c.speed===role.speed) ||
-            (c.range===start.range && c.speed===start.speed) || (c.speed===undefined && c.range===undefined)) {
-          Object.assign(c, corridorLane(c.foe));
-        }
-        delete c.windup;
-        delete c.recovery;
-        if (c.foe !== "carrier") delete c.carry;
-        if (c.foe !== "sentry" && c.foe !== "burst") { delete c.omni; delete c.fireRange; }
-        if (!next.timed) delete c.cycle;
-        this.commit();
-        this.renderProps();
-      });
-      this.propsEl.appendChild(sel);
+      choiceRow("foe", "enemy type", ENEMY_NAMES);
       const hint = document.createElement("div");
       hint.className = "ed-dim";
       hint.textContent = role.counter + (c.foe==='railRider'?
@@ -10796,7 +11397,7 @@ export class Editor {
           role.movement === "pool" ? "swim radius" :
             c.foe === "guard" ? (alongZ ? "block ±z" : "block ±x") : c.foe === "orbit" ? "loop radius (m)" : c.foe==="striker" ? "chase radius (m)" : radial ? "reach (m)" : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? role.range,
-          v => { c.range = Math.max(0, v); sync(); },
+          v => { c.range = Math.max(0, v); sync(); }, .5, "range",
         );
         num(
           "speed",
@@ -10812,25 +11413,10 @@ export class Editor {
         }, .5);
         hint.textContent += ' Fires from ' + GUN.inner + ' m out. Set reach between ' +
           GUN.min + ' and ' + GUN.max + ' m. Zero restores ' + fireReach(c.foe) + ' m. Wake starts the clock.';
-        boolRow("360° aim", () => !!c.omni, v => {
-          if (v) c.omni = true;
-          else delete c.omni;
-          sync();
-        });
+        switchRow("omni", "360° aim");
       }
-      if (c.foe === "carrier") {
-        const box = document.createElement("select");
-        box.className = "ed-select";
-        for (const kind of CARRIED_KINDS) {
-          const o = document.createElement("option");
-          o.value = kind;
-          o.textContent = `carries: ${kind}`;
-          o.selected = (c.carry ?? "wood") === kind;
-          box.appendChild(o);
-        }
-        box.addEventListener("change", () => { c.carry = box.value as CarriedKind; sync(); this.commit(); });
-        this.propsEl.appendChild(box);
-      }
+      if (c.foe === "carrier")
+        choiceRow("carry", "carries", Object.fromEntries(CARRIED_KINDS.map(kind => [kind, kind])));
       // (0 stands for "not given": the round is the kind's own, and begins with the level)
       const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
         num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; sync(); refreshKey(); }, step);
@@ -10846,21 +11432,11 @@ export class Editor {
       given("wakes within m", "wake", 1, 200);
       given("round begun s", "phase", 0.1, 60);
       if (role.timed) given("round s", "cycle", 0.1, 60);
-      if (role.movement !== "pool" && c.foe!=="railRider") {
-        boolRow("keeps its height", () => c.aloft === true, v => {
-          if (v) c.aloft = true;
-          else delete c.aloft;
-          this.renderProps();
-        });
-        if (!c.aloft && (FOLLOWS_LANE_FLOOR.has(c.foe ?? "grunt") || c.foe === "airlane" || c.foe === "sweeper")) {
-          boolRow("follow slopes", () => c.terrainSupports === true, v => {
-            if (v) c.terrainSupports = true;
-            else delete c.terrainSupports;
-          });
-        }
-      }
+      switchRow("aloft", "keeps its height");
+      switchRow("terrainSupports", "follow slopes");
       const directional = isDirectionalEnemy(c.foe);
       if (directional || c.foe==='striker' || !stationary && !radial && role.movement !== "pool") {
+        num("yaw °", () => c.yaw ?? 0, v => { c.yaw = enemyQuarter(v) * 90; sync(); }, 90);
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";
         axisBtn.textContent = directional
@@ -10993,6 +11569,7 @@ export class Editor {
       num("phase seconds",()=>c.phase??0,v=>c.phase=v,.2);
       num("turn arc",()=>c.amp??28,v=>c.amp=Math.max(0,Math.min(60,v)),2);
     } else if (c.t === "torch") {
+      triggerRows();
       num(
         "post height",
         () => c.rise ?? 2.2,
@@ -11135,14 +11712,28 @@ export class Editor {
       }
     } else if (c.t === "bolt" && c.bolt) {
       const bolt = c.bolt;
+      triggerRows();
       num("ring radius (0: none)", () => bolt.mark ?? 0, v => { if (v < .5) { delete bolt.mark; delete bolt.warn; delete bolt.wire; } else bolt.mark = Math.min(12, v); }, 0.1);
       num("light 0–1", () => lightOf(bolt), v => (bolt.flash = THREE.MathUtils.clamp(v, 0, 1)), 0.05);
       num("lit for (s)", () => bolt.seconds ?? .62, v => (bolt.seconds = THREE.MathUtils.clamp(v, .3, 2)), 0.05);
-      if (bolt.every !== undefined) num("every (s)", () => bolt.every!, v => (bolt.every = THREE.MathUtils.clamp(v, 1.5, 60)), 0.1);
-      else if (c.cue) num("delay (s)", () => c.cue!.delay ?? 0, v => (c.cue!.delay = THREE.MathUtils.clamp(v, 0, 30)), 0.05);
+      if (bolt.mark !== undefined) num("warning seconds", () => bolt.warn ?? (c.cue ? -1 : 1), v => {
+        if (v < 0) delete bolt.warn;
+        else bolt.warn = Math.min(5,v);
+      }, .1);
+      if (bolt.every !== undefined) {
+        num("every (s)", () => bolt.every!, v => (bolt.every = THREE.MathUtils.clamp(v, 1.5, 60)), 0.1);
+        num("phase seconds", () => bolt.phase ?? 0, v => bolt.phase = THREE.MathUtils.clamp(v,0,60), .1);
+        num("wake distance", () => bolt.reach ?? 0, v => {
+          if (v <= 0) delete bolt.reach;
+          else bolt.reach = THREE.MathUtils.clamp(v,10,600);
+        });
+        help("A positive wake distance starts a local timer on approach. Zero uses the course clock.");
+      } else if (bolt.mark !== undefined) help("Set warning seconds to −1 for a ring that brightens on approach.");
     } else if (c.t === "stone") {
+      triggerRows();
+      choiceRow("patrolAxis", "patrol axis", { x: "X", z: "Z" });
       if (!c.cue) num(
-        "patrol ±z",
+        "patrol ±",
         () => c.range ?? 20,
         (v) => (c.range = Math.max(1, v)),
         1,
@@ -11150,7 +11741,7 @@ export class Editor {
       num(
         "speed",
         () => c.speed ?? (c.cue ? 20 : 6),
-        (v) => (c.speed = Math.max(0, v)),
+        (v) => (c.speed = Math.max(c.cue ? .1 : 0, v)),
         0.5,
       );
       num(
@@ -11159,6 +11750,7 @@ export class Editor {
         (v) => (c.radius = Math.max(0.2, v)),
         0.1,
       );
+      if (c.cue) nodeRows();
     } else if (c.t === "pendulum") {
       num(
         "arm len",
@@ -11190,6 +11782,8 @@ export class Editor {
         15,
       ); // spins the whole gallows + swing plane
     } else if (c.t === "ladder" || c.t === "ropeladder" || c.t === "rigging") {
+      settings(c.t === "rigging" ? "Climbing net" : "Ladder");
+      help(elementPresets[c.t].hint);
       num("length", () => c.len ?? LADDER.length, (v) => (c.len = THREE.MathUtils.clamp(v, LADDER.min, LADDER.max)));
       if (c.t === "rigging") {
         num("width", () => c.w ?? RIGGING.width,
@@ -11204,6 +11798,8 @@ export class Editor {
         num("phase", () => c.phase ?? 0, (v) => (c.phase = v), .2);
       }
     } else if (c.t === "ropeswing") {
+      settings("Swing");
+      help("XYZ marks the anchor. Swing amplitude and phase are in radians. Speed 0 uses the natural pendulum for this length.");
       num(
         "rope len",
         () => c.len ?? 6,
@@ -11235,18 +11831,9 @@ export class Editor {
       ); // spins the swing plane
       // ferry range > 0 sends the whole anchor TRAVELLING on its own cycle —
       // a swing that also carries you across a gap
-      const ferryBtn = document.createElement("button");
-      ferryBtn.className = "ed-btn";
-      ferryBtn.textContent = `ferry: ${(c.axis ?? "x").toUpperCase()}`;
-      ferryBtn.title =
-        "which way the anchor travels (ferry range 0 = a fixed swing)";
-      ferryBtn.addEventListener("click", () => {
-        const axis = c.axis ?? "x";
-        c.axis = axis === "x" ? "z" : axis === "z" ? "y" : "x";
-        this.commit();
-        this.renderProps();
-      });
-      this.propsEl.appendChild(ferryBtn);
+      travelAxis();
+      togglePlatform("reverseTravel", "reverse travel");
+      help("Ferry range moves the anchor along the chosen axis. Zero keeps it in place.");
       num(
         "ferry range",
         () => c.range ?? 0,
@@ -11274,7 +11861,7 @@ export class Editor {
       "decor", "crusher", "mover", "conveyor", "phasepad", "slotstep", "zone", "stone",
       "terrain", "woodpath", "wallpath", "worldmap", "bonusplatform", "tumblezone", "coastwall", "mesh",
     ]);
-    if (rotatable.has(c.t)) {
+    if (rotatable.has(c.t) && !c.loopSide && !(c.t === "zone" && (c.sideOn || c.laneTurn))) {
       const rot = document.createElement("button");
       rot.className = "ed-btn";
       rot.textContent = "rotate 90°";
@@ -11347,7 +11934,10 @@ export class Editor {
       }
       .ed-panel[data-playtest] .ed-row { min-height: 26px; }
       .ed-panel[data-playtest] input:not([type=checkbox]) { min-height: 25px; }
-      .ed-panel .ed-row input[type=checkbox] { width: 16px; height: 16px; accent-color: #58e08a; }
+      .ed-panel .ed-row:has(> input[type=checkbox]) { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+      .ed-panel .ed-row:has(> input[type=checkbox]) label[for] { cursor: pointer; padding: 4px 0; }
+      .ed-panel .ed-row:has(> input[type=checkbox]):hover label { color: #ddf9ff; }
+      .ed-panel .ed-row input[type=checkbox] { margin: 2px 4px 2px 0; cursor: pointer; width: 16px; height: 16px; accent-color: #58e08a; }
       .ed-panel[data-playtest] .ed-props:not(:empty)::after { content: "Enter a value, ±%, +=, −=, *= or /="; display: block; font-size: 10px; color: #afc1d6; margin-top: 6px; }
       .ed-panel > .ed-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
       .ed-panel .ed-row > input, .ed-panel .ed-row > select, .ed-select { box-sizing: border-box; min-width: 0; }
@@ -11385,6 +11975,9 @@ export class Editor {
       .ed-environment summary { cursor: pointer; color: #9edab7; line-height: 1.5; }
       .ed-environment > .ed-btn { margin: 3px 2px 3px 0; }
       .ed-environment select { min-width: 0; max-width: 135px; }
+      .ed-environment select.ed-jump { position: sticky; top: 0; z-index: 3; display: block; width: 100%; max-width: none;
+        margin: 6px 0; border-color: #417889; background-color: #142736; color: #b6efff; }
+      .ed-environment > :is(.ed-sect, .ed-row, .ed-btn, .ed-select) { scroll-margin-top: 44px; }
       .ed-row label { cursor: default; }
 
       .ed-test { width: 100%; margin-top: 10px; color: #58e08a; font-weight: bold; padding: 8px; }

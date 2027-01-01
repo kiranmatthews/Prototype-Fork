@@ -1,3 +1,4 @@
+import { elementPresets, enemyOffset, isElementPreset, sheetSize, type ElementPreset } from './editorElements';
 import type { CustomComponent } from './level';
 import { EMISSIVE_COMPONENT_TYPES, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import { DEFAULT_TRAMPOLINE_BOUNCE } from './trampolineSurface';
@@ -40,6 +41,16 @@ export function makePlatform(type: PlatformPreset, p: CustomComponent['p']): Cus
 // Use the lowest pose of the deck, independent of clock, moving props and
 // the slot's sleeve. A pickup plate closes 0.5 m above the waiting floor.
 export function mechanismOffset(c: Preset['piece']): number | undefined {
+  if (c.t === 'ladder' || c.t === 'ropeladder' || c.t === 'rigging') return c.len ?? elementPresets[c.t].offset;
+  if (c.t === 'ropeswing') return (c.len ?? 6) + (c.range ? 1 : 2) + (c.axis === 'y' ? c.range ?? 0 : 0);
+  if (c.t === 'pendulum') return (c.len ?? 5) + 2;
+  if (c.t === 'rope') return elementPresets.rope.offset;
+  if (c.t === 'vertramp' && !c.pts) return c.axis === 'y' ? c.amp ?? 0 : 0;
+  if (c.t === 'mesh' && c.solid !== false && (c.lethal || c.outOfBounds) && sheetSize(c))
+    return (c.lethal ? elementPresets.deathFloor : elementPresets.returnFloor).offset;
+  if (c.t === 'mesh' && (c.loopRadius !== undefined || c.swimDepth !== undefined)) return 0;
+  if (c.t === 'platform' && c.crawlUnder) return 1.7 + (c.s?.[1] ?? 1)/2;
+  if (c.t === 'platform' && c.bridgeSpan) return -(c.s?.[1] ?? 1)/2;
   if (c.t === 'mover' && !c.pts && !c.vertices && !c.dkind) {
     const travelY = c.axis === 'y' ? c.amp ?? 4 : c.orbit?.[c.axis === 'z' ? 1 : 0] ?? 0;
     return travelY + (c.pickupLift ? .5 : c.s?.[1] ?? .8);
@@ -50,7 +61,9 @@ export function mechanismOffset(c: Preset['piece']): number | undefined {
 }
 
 /** Floor point to native origin. Explicit XYZ always means the native origin. */
-export function placementOffset(type: PlatformPreset | 'crate'): number {
+export function placementOffset(type: PlatformPreset | ElementPreset | 'crate', foe?: CustomComponent['foe']): number {
+  if (type === 'enemy') return enemyOffset(foe);
+  if (isElementPreset(type)) return elementPresets[type].offset;
   if (type === 'crate') return 0;
   const { piece }: Preset = platformPresets[type];
   if (piece.t === 'wall' || piece.t === 'wallpath' || piece.t === 'ramp') return 0;
@@ -59,7 +72,8 @@ export function placementOffset(type: PlatformPreset | 'crate'): number {
 
 // The same bounds apply to drag handles and inspector fields.
 export function deckDimension(c: CustomComponent, axis: number, value: number): number {
-  const min = c.pickupLift && axis !== 1 ? 2.4 : .001;
+  if (c.bridgeSpan && c.t === 'platform' && axis === 2) return Math.max(.1,Math.min(value,2000));
+  const min = c.pickupLift && axis !== 1 ? 2.4 : (c.crawlUnder || c.stepDepth !== undefined) && axis === 1 ? .26 : .001;
   const max = c.pickupLift && axis === 1 ? 1 :
     c.t === 'slotstep' ? [40, 4, 24][axis] :
     c.t === 'conveyor' ? [200, 16, 200][axis] : Infinity;
@@ -106,7 +120,7 @@ export function convertDeck(c: CustomComponent, size: NonNullable<CustomComponen
 // These are the switches offered by the inspector, not arbitrary component
 // properties. Re-evaluate them after a change that reveals another control.
 export const platformFlags = [
-  'pickupLift', 'orbit', 'reverseTravel', 'lit', 'chutes', 'invisible', 'solid',
+  'pickupLift', 'orbit', 'reverseTravel', 'lit', 'chutes', 'invisible', 'solid', 'containment', 'glide', 'fullWallContact',
   'walkableTop', 'customLitShare', 'autoSlide',
 ] as const;
 export type PlatformFlag = typeof platformFlags[number];
@@ -116,6 +130,11 @@ type Axis = NonNullable<CustomComponent['axis']>;
 export function platformControls(c: CustomComponent) {
   const flags: Partial<Record<PlatformFlag, Toggle>> = {};
   let axes: Axis[] = [];
+  if (c.t === 'mover' || c.t === 'ropeswing' || c.t === 'rail' && !c.turning) {
+    flags.reverseTravel = { value: c.travelSign === -1, set(on) {
+      if (on) c.travelSign = -1; else delete c.travelSign;
+    } };
+  }
   if (c.t === 'mover') {
     const [width, height, depth] = c.s ?? [6, .8, 6];
     if (c.axis === 'y' && !c.orbit && !c.spin && !c.lit && !c.dkind && !c.pts &&
@@ -123,9 +142,6 @@ export function platformControls(c: CustomComponent) {
       flags.pickupLift = { value: !!c.pickupLift, set(on) {
         if (on) c.pickupLift = true; else delete c.pickupLift;
       } };
-    flags.reverseTravel = { value: c.travelSign === -1, set(on) {
-      if (on) c.travelSign = -1; else delete c.travelSign;
-    } };
     if (!c.pickupLift) {
       axes = ['x', 'y', 'z'];
       flags.orbit = { value: !!c.orbit, set(on) {
@@ -136,17 +152,29 @@ export function platformControls(c: CustomComponent) {
         if (on) c.lit = true; else delete c.lit;
       } };
     }
+  } else if (c.t === 'ropeswing' || c.t === 'rail') {
+    if (!c.turning) axes = c.floating ? ['x', 'z'] : ['x','y','z'];
+    if (c.t === 'rail') flags.invisible = { value: !!c.invisible, set(on) {
+      if (on) c.invisible = true; else delete c.invisible;
+    } };
   } else if (c.t === 'conveyor') {
     axes = ['x', 'z'];
     flags.chutes = { value: c.chutes !== false, set(on) {
       if (on) delete c.chutes; else c.chutes = false;
     } };
   } else if (c.t === 'wall' || c.t === 'wallpath') {
-    flags.invisible = { value: !!c.invisible, set(on) {
-      if (on) c.invisible = true; else delete c.invisible;
+    flags.containment = { value: !!c.containment, set(on) {
+      if (on) {
+        c.containment = true;
+        if (c.t === 'wallpath') delete c.fullWallContact;
+      } else { delete c.containment; delete c.glide; }
+    } };
+    if (c.t === 'wallpath' && c.containment) flags.glide = { value: !!c.glide, set(on) {
+      if (on) c.glide = true; else delete c.glide;
     } };
     if (c.t === 'wallpath') flags.solid = { value: c.solid !== false, set(on) {
-      if (on) delete c.solid; else c.solid = false;
+      if (on) delete c.solid;
+      else { c.solid = false; delete c.fullWallContact; }
     } };
     if (!c.invisible && c.solid !== false)
       flags.walkableTop = { value: c.walkableTop ?? (c.t === 'wall' && !!c.pts), set(on) { c.walkableTop = on; } };
@@ -158,6 +186,18 @@ export function platformControls(c: CustomComponent) {
     flags.autoSlide = { value: c.slide === undefined, set(on) {
       if (on) delete c.slide; else c.slide ??= (c.cycle ?? 4) / (c.beats ?? 2) / 2;
     } };
+  }
+  if (c.t === 'wall' || c.t === 'wallpath' || c.t === 'pit' || c.t === 'ramp' ||
+      (c.t === 'platform' && !c.bridgeSpan && !c.dkind && !c.cloudRoad && !c.artProxy) ||
+      (c.t === 'mesh' && !c.tide && !c.breakable && !c.cue)) {
+    flags.invisible = { value: !!c.invisible, set(on) {
+      if (on) c.invisible = true;
+      else { delete c.invisible; delete c.fullWallContact; }
+    } };
+    if (c.invisible && (c.t === 'wall' || c.t === 'wallpath' && !c.containment && c.solid !== false || c.t === 'platform'))
+      flags.fullWallContact = { value: !!c.fullWallContact, set(on) {
+        if (on) c.fullWallContact = true; else delete c.fullWallContact;
+      } };
   }
   const axis = axes.length ? {
     value: c.axis === 'z' || (c.axis === 'y' && axes.includes('y')) ? c.axis : 'x',

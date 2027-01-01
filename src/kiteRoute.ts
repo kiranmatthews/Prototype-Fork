@@ -122,18 +122,23 @@ const list = (v: unknown, max: number, ok: (item: never) => boolean): boolean =>
   v === undefined || Array.isArray(v) && v.length <= max && v.every(item => !!item && typeof item === 'object' && ok(item as never));
 
 /** Level files are shared: check every field before anything is built from it. */
-export function validKiteRoute(value: unknown): value is KiteRouteData {
+export function validKiteRoute(value: unknown, hankTow = false): value is KiteRouteData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const d = value as KiteRouteData;
   if (!only(d, ['path', 'pickup', 'pulse', 'release', 'speeds', 'wind', 'fall', 'flights', 'shots', 'setPieces'])) return false;
-  if (!Array.isArray(d.path) || d.path.length < 2 || d.path.length > 4096 || !d.path.every(p => p3(p))) return false;
+  if (!Array.isArray(d.path) || d.path.length < 2 || d.path.length > 4096) return false;
+  // Hank's long straight tow has one segment and no authored events. It
+  // uses the same two samples regardless of distance. Keep ordinary paths,
+  // altitude, and every scripted route within the original import bounds.
+  const limit = hankTow && d.path.length === 2 && only(d, ['path','release','wind','fall']) ? 40_000 : 20_000;
+  if (!d.path.every(p => p3(p, limit) && Math.abs(p[1]) <= 20_000)) return false;
   let length = 0;
   for (let i = 1; i < d.path.length; i++) {
     const run = Math.hypot(d.path[i][0] - d.path[i - 1][0], d.path[i][2] - d.path[i - 1][2]);
     if (run < .01) return false;
     length += run;
   }
-  if (length > 20_000 || !num(d.release, 0, length)) return false;
+  if (length > limit || !num(d.release, 0, length)) return false;
   if (d.pickup !== undefined && (!num(d.pickup, 0, length) || d.pickup >= d.release)) return false;
   if (d.pulse !== undefined && (d.pickup === undefined || !Array.isArray(d.pulse) || d.pulse.length !== 2 ||
       !num(d.pulse[0], .4, 20) || !num(d.pulse[1], 0, d.pulse[0]))) return false;
@@ -186,6 +191,19 @@ export class KiteRoute {
     this.length = this.arc[this.arc.length - 1];
     this.handed = data.pickup !== undefined;
     this.mooring = this.sample(data.pickup ?? 0);
+  }
+
+  /** Route distance and the launch clock still mean the same thing after
+   * a scenery, wind, speed or flight edit. A new path needs a fresh pickup. */
+  continues(old: KiteRoute | null): boolean {
+    return !!old && old.data.pickup === this.data.pickup &&
+      JSON.stringify(old.data.pulse) === JSON.stringify(this.data.pulse) &&
+      JSON.stringify(old.data.path) === JSON.stringify(this.data.path);
+  }
+
+  inheritFraming(old: KiteRoute): void {
+    this.filmed = old.filmed;
+    this.film = old.film && {...old.film};
   }
 
   /** Whether feet at `at` have the bar of the kite moored at the pickup in reach. */
@@ -249,6 +267,8 @@ export class KiteRoute {
     const late = d <= from + KITE_PICKUP.past ? 0 : this.ride(from, meet, pickUp) - this.ride(d, meet, pickUp);
     return (((at + late - clock) % period) + period) % period;
   }
+
+  get stations(): readonly number[] { return this.arc; }
 
   private index(d: number): number {
     let lo = 0, hi = this.arc.length - 2;

@@ -1,11 +1,15 @@
 import { isPlatformPreset, placementOffset, platformPresets } from "./editorPlatforms";
+import { elementPresets, elementType, isElementPreset } from "./editorElements";
 import { liveCrates, type Placement } from "./editorPlaytest";
 import type { CustomComponent } from "./level";
+import { ENEMY_KINDS } from "./enemies/types";
+import { ENEMY_NAMES, ENEMY_ROSTER } from "./enemies/catalog";
 
 /** Small controls inside the existing selection inspector. No controller
  * bindings. The Editor owns the actual draft, history and scene helpers. */
 export class PlacementControls {
   private readonly kind = document.createElement("select");
+  private readonly foe = document.createElement("select");
   private readonly snap = document.createElement("input");
   private readonly coords: HTMLInputElement[] = [];
   private readonly aim = document.createElement("div");
@@ -58,6 +62,20 @@ export class PlacementControls {
         ["phasepad","slotstep","crumble","spinbridge"].includes(key) ? timed : moving;
       section.appendChild(new Option(preset.label, key));
     }
+    const sections = new Map<string, HTMLOptGroupElement>([['Walls', walls]]);
+    for (const [key, preset] of Object.entries(elementPresets)) {
+      if (!sections.has(preset.group)) sections.set(preset.group, group(preset.group));
+      sections.get(preset.group)!.appendChild(new Option(preset.label, key));
+    }
+    this.foe.className = "ed-select";
+    this.foe.setAttribute("aria-label", "Enemy to place");
+    this.foe.hidden = true;
+    for (const kind of ENEMY_KINDS) {
+      const option = new Option(ENEMY_NAMES[kind], kind);
+      option.title = ENEMY_ROSTER[kind].counter;
+      this.foe.add(option);
+    }
+    this.foe.value = "grunt";
     this.hint.className = "ed-dim";
     const anchors = document.createElement("div");
     anchors.className = "ed-grid";
@@ -85,12 +103,13 @@ export class PlacementControls {
         if (!this.place.disabled) this.run(() => this.reposition());
       });
     }
-    this.kind.addEventListener("change", () => this.run(() => this.refreshAnchor(false)));
+    for (const picker of [this.kind, this.foe])
+      picker.addEventListener("change", () => this.run(() => this.refreshAnchor(false)));
     const confirm = document.createElement("div");
     confirm.className = "ed-grid";
     confirm.append(button("Place", actions.create, this.place), button("Cancel", actions.cancel));
     this.place.classList.add("ed-confirm");
-    form.append(this.kind, anchors, grid, xyz, this.hint, confirm);
+    form.append(this.kind, this.foe, anchors, grid, xyz, this.hint, confirm);
     root.append(add, form);
     panel.append(root);
     this.aim.className = "ed-live-aim";
@@ -106,7 +125,8 @@ export class PlacementControls {
 
   private spec(): Placement {
     const type = this.kind.value;
-    if (isPlatformPreset(type)) return { type, snap: this.snap.checked };
+    if (type === "enemy") return { type, foe: this.foe.value as Placement["foe"], snap: this.snap.checked };
+    if (isPlatformPreset(type) || isElementPreset(type)) return { type, snap: this.snap.checked };
     return { type: "crate", kind: type as keyof typeof liveCrates, snap: this.snap.checked };
   }
 
@@ -123,7 +143,7 @@ export class PlacementControls {
     const spec = this.spec();
     const axis = (i: 0 | 2) => !toggleGrid ? this.coords[i].valueAsNumber :
       spec.snap ? Math.round(origin[i] * 2) / 2 : origin[i];
-    const y = origin[1] + placementOffset(spec.type);
+    const y = origin[1] + placementOffset(spec.type, spec.foe);
     this.actions.preview({ ...spec, x: axis(0), y, z: axis(2) });
     this.origin = origin;
   }
@@ -134,10 +154,17 @@ export class PlacementControls {
 
   preview(c?: CustomComponent, snap = true, origin?: CustomComponent["p"], type?: Placement["type"]): void {
     if (!c || !type) { delete this.panel.dataset.placing; this.origin = undefined; return; }
-    this.origin = origin && [origin[0], origin[1] - placementOffset(type), origin[2]];
+    this.origin = origin && [origin[0], origin[1] - placementOffset(type, c.foe), origin[2]];
     this.panel.dataset.placing = "true";
+    if (type === "crate") type = elementType(c) ?? type;
     this.kind.value = type === "crate" ? c.kind ?? "wood" : type;
-    this.hint.textContent = c.t === "spinbridge" ? "XYZ marks the hinge. Spin to lower the bridge toward +X." :
+    this.foe.hidden = type !== "enemy";
+    if (type === "enemy") this.foe.value = c.foe ?? "grunt";
+    this.hint.textContent = c.foe === "railRider" ? "Aim at one grindable rail, clear of its ends. Red means the enemy cannot bind here." :
+      c.foe === "skimmer" ? "Mark the waterline. Check that the swim radius stays inside the pool." :
+      c.t === "enemy" ? ENEMY_ROSTER[c.foe ?? "grunt"].counter :
+      isElementPreset(type) ? elementPresets[type].hint :
+      c.t === "spinbridge" ? "XYZ marks the hinge. Spin to lower the bridge toward +X." :
       c.t === "platform" ? "XYZ marks the centre of the block." :
       c.t === "wallpath" ? "XYZ marks the base. Double-click in a work view to edit the path." :
       c.t === "slotstep" ? "XYZ marks the extended top. The slot sits on the −Z side before yaw." :

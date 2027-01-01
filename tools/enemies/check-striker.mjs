@@ -151,6 +151,26 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
   assert.ok(enemyAttackHits(e,shape)&&!enemyAttackHits(e,shape,0,origin,level));
   level.walls.pop();level.walls.push(wall(-1,1,.8));tick();assert.ok(e.attackBox.isEmpty());level.walls.pop();
 
+  // Hiding during a punch spends the same memory as hiding in a chase.
+  // After a brief loss, pursue the last sighting, never the glove tip.
+  for(const hidden of [.25,.75]){
+    reset();until('brace');
+    const mark=e.mind.target.clone();
+    place(5,2);const seen=p.pos.clone();
+    until('recover');tick(Math.ceil(STRIKER.rest/dt)-Math.round(hidden/dt));
+    assert.ok(e.mind.target.equals(mark));
+    level.walls.push(wall(-6,6,2));place(6,-3);
+    tick(Math.ceil(hidden/dt));
+    if(hidden<STRIKER.memory)assert.ok(e.state==='chase'&&e.mind.target.equals(seen));
+    else assert.equal(e.state,'return');
+    level.walls.pop();
+  }
+  reset();until('brace');tick(15);level.enemyTargetLive=false;
+  for(let i=0;i<46;i++){
+    tick();
+    assert.ok(!e.mind.locked&&!e.mind.warning&&!e.signal.visible&&!e.mind.sweeping);
+  }
+
   // Let the player see 12 frames of the shortest tell before responding.
   for(const yaw of [0,Math.PI/4])for(const action of ['stand','duck',-1,1]){
     e.windup=.25;reset(1.55,yaw);
@@ -196,13 +216,26 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
       }
     }
   }
-  Object.assign(e,saved);
-  level.enemyTargetBoard=false;level.enemyBoardVelocity.setScalar(0);
   console.log('PASS',reachCases.length,'small-post approaches, both axes, countersteps and fast passes');
-  reset(12);
-  const run=makeInput({moveY:1});
-  for(let i=0;i<135&&p.state!=='dead';i++)step(run);
-  assert.equal(p.state,'dead','unopposed head-on run reaches the glove');
+  // Use controller acceleration, including a mounted start from rest.
+  // A direct approach meets the glove while an early sidestep still wins.
+  for(const [start,mounted] of [[12,false],[7.2,false],[13.5,true]])for(const dodge of [false,true]){
+    Object.assign(e,mounted?{x0:-3,x1:3,speed:4,axis:'z'}:saved);
+    reset(start);
+    if(mounted)p.startMounted(true);
+    let lock,active;
+    for(let i=0;i<160&&p.state!=='dead'&&p.pos.z>-1;i++){
+      const age=lock===undefined?-1:i-lock;
+      step(makeInput({moveY:1,moveX:dodge&&age>=15&&age<33?1:0}));
+      if(e.mind.locked&&e.signal.visible)lock??=i;
+      if(e.mind.sweeping)active??=i;
+    }
+    const sample=JSON.stringify({start,mounted,dodge,lock,active,at:p.pos.toArray()});
+    assert.ok(active-lock>=40,sample);
+    assert.equal(p.state==='dead',!dodge,sample);
+    if(dodge)assert.ok(p.pos.z<=-1&&!p.isBailing,sample);
+  }
+  Object.assign(e,saved);
   for(const action of ['spin','stomp','slide']){
     reset();until('strike');tick(8);place(.75);
     if(action==='spin'){p.spinTimer=.2;p.debrisSpinToken={};}
@@ -248,9 +281,51 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
   Object.assign(post,limits);
   post.homePosition.y=homeY;
 
+  const homes=team.map(a=>a.homePosition.clone());
+  for(const reverse of [false,true]){
+    if(reverse)level.enemies.reverse();
+    // The approaching player will get past the near fighter during the
+    // tell. Leave the opening to the one who can complete a punch.
+    // Try both a simultaneous wake and a second, later sighting.
+    for(const [gap,start] of [[3,10],[9,13]]){
+      post.homePosition.set(0,homeY,homeZ+gap);mobile.homePosition.set(0,homeY,homeZ);
+      reset(homeZ+start);level.killEnemy(spare);
+      let hit=false;
+      for(let i=0;i*9*dt<start;i++){
+        place(homeZ+start-9*i*dt);tick();
+        assert.ok(!post.mind.locked);
+        shape.setFromCenterAndSize(at.copy(p.pos).setY(.46),size.set(.8,.8,.8));
+        hit||=enemyAttackHits(mobile,shape,2,origin,level);
+      }
+      assert.ok(hit,'rear fighter can cover the run');
+    }
+
+    // A ledge stops the nearest fighter. It must yield the turn long
+    // enough for the unobstructed partner to get in, even after a miss.
+    post.homePosition.set(0,homeY,homeZ);mobile.homePosition.set(3,homeY,homeZ+3);
+    level.nearbyFloorY=(x,z,y)=>x<1.5&&z>homeZ+.85&&z<homeZ+1.4?null:floor.call(level,x,z,y);
+    reset(homeZ+2.5);level.killEnemy(spare);
+    let punches=0;
+    for(let i=0;i<300;i++){
+      tick();
+      assert.ok(!post.mind.locked&&post.group.position.z<=homeZ+.85);
+      if(mobile.state==='brace'&&!mobile.stateT)punches++;
+    }
+    assert.ok(punches>=2,'clear partner takes over');
+    level.nearbyFloorY=floor;
+    if(reverse)level.enemies.reverse();
+  }
+  team.forEach((a,i)=>a.homePosition.copy(homes[i]));
+  // A post can fit planted feet closer to the lip than a running stride.
+  level.nearbyFloorY=(x,z,y)=>Math.abs(x)>3.1?null:floor.call(level,x,z,y);
+  reset(homeZ+2.5);tick(480);place(-160);tick(360);
+  assert.ok(team.every(a=>a.state==='patrol'&&a.group.position.z===a.homePosition.z));
+  level.nearbyFloorY=floor;
+
   // A real trio at the Enemy Lab spacing. Every turn has a single live
   // glove, space either side to evade, and an opening before the next cue.
   reset(-173);
+  const tells=new Set(),line=new T.Line3(),hand=new T.Vector3();
   let previous=-100,lastHit=-100;
   for(let n=0;n<565;n++){
     tick();
@@ -258,17 +333,31 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
     assert.ok(locked.length<=1);
     for(const a of team){
       for(const b of team)if(b!==a)stats.spacing=Math.min(stats.spacing,a.group.position.distanceTo(b.group.position));
+      a.visual.joints.RightHand.getWorldPosition(hand);
+      assert.ok(hand.y-STRIKER.glove>a.baseY);
+      assert.ok(hand.distanceTo(a.visual.joints.RightKnee.getWorldPosition(at))>STRIKER.glove);
+      if((a.state==='chase'||a.state==='flank')&&a.stateT>.21){
+        const left=a.visual.joints.LeftHand.getWorldPosition(at);
+        assert.ok(!a.signal.visible&&(a.state==='chase'?hand.y>left.y:left.y>hand.y));
+        tells.add(a.state);
+      }
       if(a.state==='brace'&&!a.stateT){
         assert.ok(n-previous>=75&&n-lastHit>=24);
         stats.turns.push(team.indexOf(a));previous=n;
       }
       if(a.mind.sweeping){
+        line.set(a.group.position,a.mind.target);
+        for(const b of team)if(a!==b){
+          line.closestPointToPoint(b.group.position,true,at);
+          assert.ok(at.distanceTo(b.group.position)>STRIKER.halfWidth+b.box.getSize(size).x/2);
+        }
         shape.setFromCenterAndSize(at.copy(p.pos).setY(.46),size.set(.8,.8,.8));
         if(enemyAttackHits(a,shape,2,origin,level))lastHit=n;
       }
       if(a.state==='recover'&&!a.stateT)assert.ok(lastHit>previous,'unopposed punch missed');
     }
   }
+  assert.equal(tells.size,2,'the pursuer and flanker show different guards');
   assert.ok(stats.spacing>1.54&&stats.turns.length>=5&&new Set(stats.turns.slice(0,3)).size===3,JSON.stringify(stats));
   place(-160);tick(360);
   assert.ok(team.every(a=>a.state==='patrol'&&!a.mind.locked&&a.group.position.z===a.homePosition.z));

@@ -41,7 +41,7 @@ export class LukeSlime {
   readonly group = new THREE.Group();
   readonly feet = Array.from({length: 4}, () => new THREE.Vector3(0,-100,0));
   private readonly blobs: THREE.InstancedMesh;
-  private readonly spray = slimeDroplets(BEADS + 12);
+  private readonly spray = slimeDroplets(BEADS + 16);
   private readonly drops = Array.from({length: BEADS}, () =>
     ({ at: new THREE.Vector3(), velocity: new THREE.Vector3(), start: -10, life: 0, radius: 0 }));
   private index = 0;
@@ -49,7 +49,7 @@ export class LukeSlime {
   private now = 0;
   private foot = 0;
   private readonly drips = Array.from({length: 4}, () => ({
-    pad: new THREE.Vector3(), origin: new THREE.Vector3(), end: new THREE.Vector3(), radius: 0, held: false,
+    pad: new THREE.Vector3(), origin: new THREE.Vector3(), end: new THREE.Vector3(), radius: 0, age: 0,
   }));
   private readonly meshes: readonly THREE.InstancedMesh[];
 
@@ -69,8 +69,6 @@ export class LukeSlime {
   }
 
   step(dt: number): void { this.time += dt; }
-
-  arm(finger: number): void { this.drips[finger].held = false; }
 
   burst(x: number, y: number, z: number, count: number, kick: number, radius: number): void {
     // A repeatable fan in the plane of play. Never draw from gameplay's random stream.
@@ -103,19 +101,19 @@ export class LukeSlime {
     }
   }
 
-  private bead(center: THREE.Vector3, turn: THREE.Quaternion, radius: number, length: number, sag = 0): void {
+  private bead(center: THREE.Vector3, turn: THREE.Quaternion, radius: number, length: number, sag = 0, pinch = 0): void {
     if (radius < .003) return;
     const i = this.spray.count++;
     this.spray.setMatrixAt(i, matrix.compose(center,turn,size.set(radius,length,radius)));
-    this.spray.setColorAt(i,pigment.setRGB(sag/radius,0,0));
+    this.spray.setColorAt(i,pigment.setRGB(sag/radius,pinch,0));
   }
 
-  private strand(from: THREE.Vector3, to: THREE.Vector3, radius: number, sag = 0): void {
+  private strand(from: THREE.Vector3, to: THREE.Vector3, radius: number, sag = 0, pinch = 0): void {
     point.lerpVectors(from,to,.5);
     axis.subVectors(to,from);
     const length = axis.length()*.5;
     rotation.setFromUnitVectors(up,axis.normalize());
-    this.bead(point,rotation,radius,Math.max(radius,length+radius*.32),sag);
+    this.bead(point,rotation,radius,Math.max(radius,length+radius*.32),sag,pinch);
   }
 
   /** The thumb side of the curled fist draws a string out of the nostril.
@@ -136,7 +134,7 @@ export class LukeSlime {
     if (gather <= 0) return;
     for (let i=0; i<delays.length; i++) {
       const drip = this.drips[i], anchor = drip.pad;
-      const age = t-delays[i];
+      const age = drip.age = t-delays[i];
       // Only the first drop rolls around his index knuckle. The others
       // well up on their own pads as each fingertip turns into view.
       const spread = i === 0 ? smooth(t,-.211,-.06) : smooth(t,-.178+i*.028,-.071+i*.027);
@@ -157,19 +155,24 @@ export class LukeSlime {
           this.strand(arc,anchor,r,.57*smooth(length,.55,4.82));
         }
       }
-      const stretch = spread*(.315*Math.sin(t*17+i*2.56)+.358*smooth(age,-.107,0));
       const mass = i === 0 ? gather : spread;
-      const r = (.729+spread*(.591*HEFT[i]-.729))*mass*(1-smooth(age,.008,.114));
-      // Remember the last wet contact. Once the drop breaks free it cannot
-      // be lifted by the fingers on their way back to the stage.
-      if (age <= .024 || !drip.held) {
-        drip.origin.copy(anchor);
-        drip.origin.y -= 1.563*mass+(.421+1.83*(PULL[i]-1))*spread+stretch;
-        drip.origin.x += spread*(.15*Math.sin(12*t+3*i)-.253*(1-smooth(t,-.041,.146)));
-        drip.held = true;
+      const r = (.729+spread*(.591*HEFT[i]-.729))*mass*(1-smooth(age,.022,.128));
+      // The elastic neck follows the finger, the heavy end lags
+      // behind, and the free drop starts on the exact release pose.
+      // This is also well-defined on the first draw after a skipped frame.
+      const detach = smooth(age,-.047,0);
+      const held = t-age*detach;
+      drip.origin.copy(anchor);
+      if (detach > 0) {
+        arc.copy(wipe.releases[i]);
+        arc.y -= .814;
+        drip.origin.lerp(arc,detach);
       }
+      const drag = .315*Math.sin(held*17+i*2.56)+.358*smooth(age,-.107,0);
+      drip.origin.y -= 1.563*mass+(.421+1.83*(PULL[i]-1)+drag)*spread;
+      drip.origin.x += spread*(.15*Math.sin(12*held+3*i)-.253*(1-smooth(held,-.041,.146)));
       drip.end.copy(drip.origin);
-      drip.radius = r/Math.sqrt(1+stretch*.47);
+      drip.radius = r/Math.sqrt(1+spread*drag*.47);
     }
     // A web between the first two pads necks down as the fist opens.
     // End it before either release. A last pinhead drops off the waist.
@@ -227,8 +230,25 @@ export class LukeSlime {
   }
 
   finish(): void {
-    for (const drip of this.drips) {
-      if (drip.radius > 0) this.strand(drip.pad,drip.end,drip.radius);
+    for (const {pad,end,age,radius} of this.drips) {
+      if (radius <= 0) continue;
+      // The two ends separate at the thin waist. A small bead breaks
+      // free as the neck recoils to the finger, with a shorter tail on
+      // the falling glob. Sample the same split on a skipped frame.
+      const pull = smooth(age,-.015,.041);
+      const part = smooth(age,.033,.061);
+      const snap = smooth(age,.039,.116);
+      tip.lerpVectors(end,pad,.483*part+.46*snap);
+      this.strand(pad,tip,radius,0,pull*(1-snap));
+      if (part > 0) {
+        const tail = smooth(age,.044,.092);
+        root.lerpVectors(pad,end,.429+.552*tail);
+        this.strand(root,end,radius*part*(.74+.186*tail),0,1-tail);
+        arc.lerpVectors(pad,end,.478+.063*snap);
+        arc.x -= .312*snap;
+        const r = .153*part*(1-smooth(age,.075,.128));
+        this.bead(arc,rotation.identity(),r,r*(1.44-.52*snap));
+      }
     }
     this.group.visible = !!(this.blobs.count || this.spray.count);
     this.blobs.visible = this.blobs.count > 0;
@@ -342,7 +362,12 @@ const vertex = /* glsl */`
       // Under tension the neck thins and its liquid pools at the free end.
       float sag = instanceColor.r;
       float taper = .937+.462*p.y, slope = .462;
-      if (sag > 0.) {
+      float pinch = instanceColor.g;
+      if (pinch > 0.) {
+        float y2 = p.y*p.y;
+        taper = mix(taper,.159+.316*p.y+y2*(1.238+1.438*y2),pinch);
+        slope = mix(slope,.316+p.y*(2.476+5.752*y2),pinch);
+      } else if (sag > 0.) {
         // Plump ends flow into a thin, hanging waist. Bend the normals
         // through the same curve, so the glint runs along the filament.
         float y2 = p.y*p.y;

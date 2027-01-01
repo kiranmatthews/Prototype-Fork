@@ -73,7 +73,7 @@ const sides=['Right','Left'] as const;
 export function buildDuelist(j:Joints,part:Part,w:number,h:number,joint:Joint){
   const d=2*DUELIST.radius;
   const crown=joint('Crown',j.Root,0,h);
-  part(crown,'pin',pad,[.55*w,.04*h,.49*w],[0,-.02*h,0]);
+  part(crown,'pin',pad,[.62*w,.04*h,.54*w],[0,-.02*h,0]);
   for(const side of sides)
     part(j[side+'Ankle'],'box',pad,[.26*w,.068*h,.27*w],[0,.014*h,0]);
   // A round striking mitt and a flat catching palm read differently in

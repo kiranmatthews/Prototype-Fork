@@ -45,12 +45,17 @@ await withSkateRuntime(async ({ server, THREE, Level, player, level, CONST }) =>
   add('thin', { t: 'platform', p: [-120, 5, 0], s: [7, .1, 7] });
   add('thinBoost', { t: 'speedpad', p: [-140, 5, 0], s: [6, .08, 3] });
   add('slopedBounce', { t: 'trampoline', p: [-160, 5, 0], s: [4, .4, 6], yaw: -36 });
+  add('backing', { t: 'wall', p: [-180, 5, 0], s: [8, 4, 1], invisible: true, fullWallContact: true });
+  add('masonry', { t: 'platform', p: [-200, 5, 0], s: [8, 4, 5], invisible: true, fullWallContact: true, stepDepth: 1 });
+  add('guide', { t: 'wall', p: [-220, 5, 0], s: [8, 4, 1], containment: true });
   const reload = d => {
     const parsed = parseCustomLevelJson(JSON.stringify(d));
     assert.ok(parsed, 'import rejected');
     return new Level(new THREE.Scene(), entry(parsed));
   };
   for (const bad of [
+    { t: 'wall', fullWallContact: true }, {t:'wall',invisible:true,fullWallContact:1},
+    { t: 'rail', invisible: true, fullWallContact: true },
     { t: 'wall', walkableTop: 1 }, { t: 'platform', walkableTop: true },
     { t: 'mover', pathYaw: '30' }, { t: 'wall', pathYaw: 30 },
   ]) {
@@ -140,7 +145,20 @@ await withSkateRuntime(async ({ server, THREE, Level, player, level, CONST }) =>
     // catch deliberately brings the body closer than free movement does,
     // but it must still keep the rider on the approach side of the rim.
     player.competitionMode = false;
-    const barriers = ['wall', 'invisibleWall', 'movingWall', 'slant', 'thin', 'polyWall', 'polygon',
+    for (const key of ['backing','masonry','invisibleWall']) {
+      const support = native(key);
+      const b = l.walls.find(box => box.containsPoint(support.position));
+      assert.ok(b, key);
+      assert.equal(support.visible,false);
+      assert.equal(l.wallPlantSurface(b),key !== 'invisibleWall');
+      assert.equal(l.isInvisibleWall(b),key === 'invisibleWall');
+    }
+    const guide = component('guide');
+    guide.p[0] -= 4;
+    assert.ok(live.apply(draft,ids.guide));
+    const stop = l.walls.find(b => b.containsPoint(native('guide').position));
+    assert.ok(stop && !l.wallRideSurface(stop),'live transforms preserve wallride restrictions');
+    const barriers = ['wall', 'invisibleWall', 'backing', 'masonry', 'guide', 'movingWall', 'slant', 'thin', 'polyWall', 'polygon',
       'phasepad', 'conveyor', 'slotstep', 'mover', 'turntable', 'crumble', 'trampoline', 'speedpad',
       'thinBoost', 'slopedBounce'];
     for (const key of barriers) {
@@ -241,7 +259,7 @@ await withSkateRuntime(async ({ server, THREE, Level, player, level, CONST }) =>
     console.log('PASS '+probes+' curved wall and end-cap approaches, cap landings and sloping ramp thickness');
     // Drop onto the modelled face, then rise into it from below. Work in
     // world space for the lift, rotating deck, hinge and nested slot mesh.
-    const decks = ['platform','wall','path','ice','mover','lift','orbit','turntable','movingWall',
+    const decks = ['platform','masonry','wall','path','ice','mover','lift','orbit','turntable','movingWall',
       'phasepad','slotstep','crumble','conveyor','spinbridge','trampoline','speedpad','polygon','polyWall','ceiling','thin','thinBoost','slopedBounce'];
     for (const key of decks) {
       for (const above of [true,false]) {
@@ -336,6 +354,8 @@ await withSkateRuntime(async ({ server, THREE, Level, player, level, CONST }) =>
     } finally { fresh.dispose(); }
     for (const key of ['phasepad','slotstep','conveyor','spinbridge','crumble','orbit','lift','trampoline','speedpad'])
       assert.ok(live.nearby(draft,100).some(p => p.index === ids[key]), 'missing from search ' + key);
+    for (const [query,key] of [['moving platforms','mover'],['withdrawing platforms','slotstep'],['vanishing platforms','phasepad']])
+      assert.ok(live.nearby(draft,100,query).some(p => p.index === ids[key]),'missing from search ' + query);
     // The plate must remain the only support even with the work view's
     // pickable panels. Build the actual pointer placement on a solid floor.
     const pickup = test.placement({ type:'pickupLift', at:'pointer' }, [0, 0, 0]).piece;

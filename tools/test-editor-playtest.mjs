@@ -59,6 +59,10 @@ await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionIn
   assert.deepEqual([...session.targets.keys()].sort((a,b) => a-b), [0,1,2,3,4,5,6,7,8,9,12,13,15,16]);
   assert.equal(session.here,0);
   assert.equal(session.ahead,1);
+  const floor = session.groundAhead();
+  assert.deepEqual(floor,session.placement({type:'bolt',at:'near'}).piece.p);
+  assert.equal(session.ahead,1,'suggesting a ground position must not change the ahead target');
+  assert.deepEqual(session.describe(data,0).ahead,session.ahead);
   assert.deepEqual(session.support(data), { index:0, name:'Start', type:'platform', editable:true, reason:undefined });
   assert.equal(session.nearby(data,3,'ledge')[0].index,1);
   assert.equal(session.apply(data, 10), null, 'Locked pieces are never live targets');
@@ -70,10 +74,32 @@ await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionIn
   assert.deepEqual(data, snapshot);
   assert.equal(session.nearby(data, 5, 'crate')[0].index, 13);
   for (const spec of [{type:'bad'}, {type:'crate',kind:'BAD'}, {type:'crate',x:Infinity},
-      {type:'crate',y:'0'}, {type:'platform',locked:false}, {type:'wall',kind:'wood'}])
+      {type:'crate',y:'0'}, {type:'platform',locked:false}, {type:'wall',kind:'wood'},
+      {type:'wall',foe:'grunt'}, {type:'enemy',foe:'bogus'}, {type:'enemy',foe:'constructor'},
+      {type:'enemy',foe:['carrier']}, {type:'enemy',kind:'wood'}])
     assert.throws(() => session.placement(spec));
   assert.throws(() => session.placement({type:'crate', at:'pointer'}), /Point at/);
   assert.deepEqual(session.placement({type:'crate',at:'pointer'},[1.27, .25, 6.4]).piece.p, [1.5,.25,6.5]);
+  const { ENEMY_KINDS } = await server.ssrLoadModule('/src/enemies/types.ts');
+  const { ENEMY_ROSTER } = await server.ssrLoadModule('/src/enemies/catalog.ts');
+  const { corridorLane } = await server.ssrLoadModule('/src/enemies/corridor.ts');
+  const proxy = new THREE.Mesh();
+  for (const foe of ENEMY_KINDS) {
+    const {piece} = session.placement({type:'enemy',foe,at:'pointer'},[1,3,0]);
+    assert.equal(piece.foe,foe);
+    assert.deepEqual(piece.p,[1,['skimmer','railRider'].includes(foe) ? 3 : 3.5,0]);
+    assert.deepEqual({range:piece.range,speed:piece.speed},corridorLane(foe));
+    if (foe==='sideswipe') assert.equal(piece.yaw,180);
+    if (foe==='runner') assert.equal(piece.yaw,90);
+    session.posePreview(proxy,piece);
+    const size = new THREE.Box3().setFromObject(proxy).getSize(new THREE.Vector3());
+    const [width,height] = ENEMY_ROSTER[foe].size;
+    assert.ok(Math.abs(size.x-width)<1e-5 && Math.abs(size.y-height)<1e-5,foe+' preview size');
+    assert.equal(session.placement({type:'enemy',foe,x:0,y:8,z:0}).piece.p[1],8);
+  }
+  proxy.geometry.dispose();
+  proxy.material.dispose();
+  console.log('PASS',ENEMY_KINDS.length,'enemy previews, base heights, corridor defaults and size changes');
   const add = spec => session.create(data,session.placement(spec).piece);
   // Kind edits must preserve the native support, switch the art immediately
   // and undo a stack as one action, including sparse and appended crates.

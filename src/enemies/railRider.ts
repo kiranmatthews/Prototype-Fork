@@ -1,7 +1,7 @@
 import { Box3, MathUtils, Vector3 } from 'three';
 import type { Enemy, Level } from '../level';
 import type { Rail } from '../rails';
-import { CONST } from '../tuning';
+import { CONST, TUNING } from '../tuning';
 import { enemyElasticPulse, flex } from './elasticity';
 import { ease } from './motion';
 import { frame, hazard, light, metal, pad, shell, tool, type Joint, type Joints, type Part } from './proxy';
@@ -13,10 +13,11 @@ type World=Pick<Level,'rails'|'enemyGrindRail'|'enemyTargetLive'|'enemyTargetBoa
 const {clamp}=MathUtils;
 const LOCK=.5, RUN=.48, TRAVEL=3.4, WITHDRAW=.2, RETURN=.72, EPS=1e-6;
 export { TRAVEL as RAIL_TRAVEL };
-const TUBE=.09, ROLLER=.105, BUFFER=.16;
+const TUBE=.09, ROLLER=.105, BUFFER=.16, AXLE=.19, SNAP=.38;
 export const SEAT=.34;
 const ends=['Front','Rear'] as const, sides=['Left','Right'] as const;
 const from=new Vector3(),to=new Vector3(),point=new Vector3(),sweep=new Box3();
+const xAxis=new Vector3(1,0,0),yAxis=new Vector3(0,1,0);
 
 // The post binds by authored distance, independent of the player's catch
 // radius and rail magnets. An ambiguous crossing stays unarmed. In particular
@@ -33,10 +34,11 @@ export function bindCarriage(world:Pick<World,'rails'>,home:Vector3){
   if(!rail?.grindable||rail.totalLength<2*SEAT)return null;
   const {t}=rail.closest(home);
   if(!rail.closed&&(t<SEAT||t>rail.totalLength-SEAT))return null;
-  return {rail,home:t,travel:0,stop:0,load:0,stroke:0};
+  return {rail,home:t,travel:0,stop:0,load:0,stroke:0,distance:0,speed:0,
+    axleOffset:new Vector3(),halfBase:AXLE,treadArc:0};
 }
 type Trolley=NonNullable<ReturnType<typeof bindCarriage>>;
-const trolleys=new WeakMap<Enemy['mind'],Trolley|null>();
+const trolleys=new WeakMap<Joints,Trolley|null>();
 
 // Sweep the whole carriage against posts and live crates, even if they
 // miss the centre sight line. Also test the track through solid scenery.
@@ -50,29 +52,63 @@ function blocked(world:World,a:Vector3,b:Vector3){
   return world.projectilePathBlocked(from.copy(a).setY(a.y+.34),to.copy(b).setY(b.y+.34));
 }
 
-function approach(e:Enemy,world:World,r:Trolley,wind:number){
-  const {rail,home}=r,p=e.group.position,q=world.playerPos;
+// Use the tangent under the rider. On a bend the board can be closing
+// at full speed while moving perpendicular to the carriage's wheels.
+function readGrind(world:World,r:Trolley){
+  const {rail,home}=r,q=world.playerPos;
   const sample=rail.closest(point.copy(q).setY(q.y-CONST.railRideHeight));
   const v=world.enemyBoardVelocity,t=sample.tangent,xz=t.x*t.x+t.z*t.z;
-  if(sample.distance>.38||xz<EPS)return;
+  if(sample.distance>SNAP||xz<EPS)return;
   // The controller publishes horizontal displacement. Restore the speed
   // along the grade before budgeting the warning in seconds.
-  const speed=(v.x*t.x+v.z*t.z)/xz,dir=-Math.sign(speed);
-  let distance=(sample.t-home)*dir;
-  if(rail.closed)distance=rail.wrapDistance(distance);
-  if(Math.abs(speed)<2||distance>32||distance>2.9+Math.abs(speed)*(wind+.3)||
-      distance<1.1+Math.abs(speed)*(wind+.1))return;
+  const along=(v.x*t.x+v.z*t.z)/xz,dir=-Math.sign(along);
+  if(!dir)return;
+  return {dir,distance:rail.wrapDistance((sample.t-home)*dir),speed:Math.abs(along),descent:dir*t.y};
+}
+
+// The board can reach its grind floor or downhill speed cap before
+// the piston opens. Only extrapolate acceleration until then.
+function lead(speed:number,acceleration:number,seconds:number){
+  if(!acceleration)return speed*seconds;
+  const limit=acceleration<0?CONST.grindMinSpeed:TUNING.downhillMax;
+  const ramp=clamp((limit-speed)/acceleration,0,seconds);
+  return speed*seconds+acceleration*ramp*(seconds-.5*ramp);
+}
+
+function approach(e:Enemy,world:World,r:Trolley,wind:number,dt:number){
+  const {rail,home}=r,p=e.group.position,q=world.playerPos;
+  const grind=readGrind(world,r);
+  if(!grind){r.speed=0;return;}
+  const {speed,dir,distance,descent}=grind;
+  // A snap onto the rail can add sideways velocity for a few frames.
+  // Only count a measured change that the slope could actually supply.
+  const gravity=descent*TUNING.groundGravity*rail.slopeGravity;
+  const acceleration=r.speed?clamp((speed-r.speed)/dt,Math.min(0,gravity),Math.max(0,gravity)):gravity;
+  r.speed=speed;
+  // After the full brace the buffer needs two ticks to open, then the
+  // controller gets its next chance to spin or jump before contact.
+  if(speed<2||distance>32||distance>2.9+lead(speed,acceleration,wind+.3)||
+      distance<1.1+lead(speed,acceleration,wind+3*CONST.fixedStep))return;
   if(world.projectilePathBlocked(from.copy(p).setY(p.y+.41),to.copy(q).setY(q.y+.27)))return;
   const room=rail.closed?TRAVEL:(dir>0?rail.totalLength-home:home)-SEAT;
-  const length=Math.min(TRAVEL,room,distance-1.1);
-  if(length<.5||rail.sharpCornerBetween(home,home+dir*length,.35))return;
+  let length=Math.min(TRAVEL,room,distance-1.1);
+  const corner=rail.sharpCornerBetween(home,home+dir*(length+SEAT),.35);
+  if(corner)length=Math.min(length,Math.abs(corner.t-home)-SEAT);
+  // A post beside the rail can shorten a stroke. Never advertise travel
+  // beyond it, even if the obstruction disappears during the windup.
   let a=p;
   for(let d=0;d<length;){
-    d=Math.min(length,d+.4);
-    const b=rail.pointAt(home+dir*d);
-    if(blocked(world,a,b))return;
+    const next=Math.min(length,d+.4),b=rail.pointAt(home+dir*next);
+    // The warning stripe joins two points. On a tight bend stop before
+    // its centre line would miss the rail by a whole buffer radius.
+    const bent=rail.points.length>2&&
+      rail.pointAt(home+dir*next/2).distanceToSquared(point.lerpVectors(p,b,.5))>BUFFER*BUFFER;
+    if(bent||blocked(world,a,b)){length=d;break;}
+    d=next;
     a=b;
   }
+  if(length<.5)return;
+  r.distance=distance;
   r.travel=dir*length;
   e.dir=dir;
   e.mind.spent=false;
@@ -85,14 +121,42 @@ function withdraw(e:Enemy,r:Trolley){
   enter(e,'recover');
 }
 
+// Bridge each bend with the wheelbase. Using just the tangent at the
+// pivot snaps all four rollers sideways as a polyline knot passes under it.
+function seatCarriage(e:Enemy,r:Trolley){
+  const station=r.home+e.mind.pathPhase;
+  const front=r.rail.pointAt(station+AXLE),rear=r.rail.pointAt(station-AXLE);
+  const tangent=point.subVectors(front,rear);
+  r.halfBase=tangent.length()/2;
+  tangent.normalize();
+  e.group.rotation.y=Math.atan2(tangent.x,tangent.z);
+  e.mind.pitch=-Math.asin(clamp(tangent.y,-1,1));
+  // The pivot stays on the actual rail. The axle midpoint is a little
+  // inside the turn, in carriage space.
+  r.axleOffset.lerpVectors(front,rear,.5).sub(e.group.position)
+    .applyAxisAngle(yAxis,-e.group.rotation.y).applyAxisAngle(xAxis,-e.mind.pitch);
+  // The outside tread travels farther around the tube. Measure the turn
+  // from the live home bearing so rotating the whole rail adds no spin.
+  r.treadArc=0;
+  if(e.mind.pathPhase&&r.rail.points.length>2){
+    const start=point.subVectors(r.rail.pointAt(r.home+AXLE),r.rail.pointAt(r.home-AXLE));
+    const yaw=e.group.rotation.y-Math.atan2(start.x,start.z);
+    r.treadArc=TUBE*Math.atan2(Math.sin(yaw),Math.cos(yaw))*Math.cos(e.mind.pitch);
+  }
+}
+
 /** One committed stroke along the bound rail. Leaving it cancels the
  * buffer immediately, even on a transfer to a parallel line. */
 export function stepRailRider(e:Enemy,world:World,dt:number){
   const m=e.mind,p=e.group.position;
   e.touchHurt=e.meleeKill=e.slamKill=e.spinRecoil=false;
   e.spinKill=e.stompKill=true;
-  let r=trolleys.get(m);
-  if(r===undefined)trolleys.set(m,r=bindCarriage(world,e.homePosition!));
+  const j=e.visual.joints;
+  if(m.firstPass){
+    trolleys.set(j,bindCarriage(world,e.homePosition!));
+    m.firstPass=false;
+  }
+  const r=trolleys.get(j);
   if(!r)return;
   const {rail,home}=r;
   const live=rail.grindable&&world.rails.includes(rail);
@@ -103,7 +167,8 @@ export function stepRailRider(e:Enemy,world:World,dt:number){
     e.stateT+=dt;
     const t=e.stateT;
     if(e.state==='idle'){
-      if(rider)approach(e,world,r,wind);
+      if(rider)approach(e,world,r,wind,dt);
+      else r.speed=0;
     }else if(e.state==='recover'){
       const duration=Math.max(RETURN,e.recovery??0);
       const u=ease((t-WITHDRAW)/duration),d=r.stop*(1-u);
@@ -114,28 +179,31 @@ export function stepRailRider(e:Enemy,world:World,dt:number){
       else {
         m.pathPhase=d;
         p.copy(next);
-        if(u===1)enter(e,'idle');
+        if(u===1){r.speed=0;enter(e,'idle');}
       }
     }else{
-      const q=world.playerPos,tip=rail.tangentAt(home+m.pathPhase);
-      const ahead=e.dir*point.subVectors(q,p).dot(tip);
-      const closing=e.dir*world.enemyBoardVelocity.dot(tip)<0;
-      if(!rider||m.spent||!closing||ahead<=0||
+      const q=world.playerPos,grind=rider&&readGrind(world,r);
+      // Wrapping past the post puts the rider a lap away. A different
+      // branch of a folded line cannot inherit the warning either.
+      if(!grind||m.spent||grind.dir!==e.dir||grind.distance<=Math.abs(m.pathPhase)||
+          grind.distance>r.distance+SNAP||r.distance-grind.distance>grind.speed*dt+SNAP||
           world.projectilePathBlocked(from.copy(p).setY(p.y+.41),to.copy(q).setY(q.y+.27))){
         withdraw(e,r);
-      }else if(e.state==='lock'){
-        if(t>=wind-EPS)enter(e,'rush');
-      }else if(e.state==='rush'){
-        const d=r.travel*ease(t/RUN),next=rail.pointAt(home+d);
-        if(t>=RUN+.28||blocked(world,p,next))withdraw(e,r);
-        else {m.pathPhase=d;p.copy(next);}
+      }else{
+        r.distance=grind.distance;
+        r.speed=grind.speed;
+        if(e.state==='lock'){
+          if(t>=wind-EPS)enter(e,'rush');
+        }else if(e.state==='rush'){
+          const d=r.travel*ease(t/RUN),next=rail.pointAt(home+d);
+          if(t>=RUN+.28||blocked(world,p,next))withdraw(e,r);
+          else {m.pathPhase=d;p.copy(next);}
+        }
       }
     }
   }
-  const tangent=rail.tangentAt(home+m.pathPhase);
+  if(live)seatCarriage(e,r);
   e.baseY=p.y;
-  e.group.rotation.y=Math.atan2(tangent.x,tangent.z);
-  m.pitch=-Math.asin(clamp(tangent.y,-1,1));
   const t=e.stateT,rush=e.state==='rush',back=e.state==='recover'?1-ease(t/WITHDRAW):0;
   m.locked=e.state==='lock'||rush;
   m.warning=e.state==='lock'?ease(t/wind):rush?1-ease(t/.14):r.load*back;
@@ -173,7 +241,7 @@ export function buildRailRider(j:Joints,part:Part,w:number,h:number,joint:Joint)
     part(fin,'pin',tool,[.182,.152,.182]);
     part(fin,'box',light,[.112,.042,.186]);
     for(const end of ends){
-      const z=end==='Front'?.19:-.19;
+      const z=end==='Front'?AXLE:-AXLE;
       const wheel=joint(side+end+'Roller',cart,s*(TUBE+ROLLER),0,z);
       part(wheel,'pin',frame,[2*ROLLER,.188,2*ROLLER]);
       part(wheel,'pin',metal,[.11,.29,.11]);
@@ -210,6 +278,7 @@ export function buildRailRider(j:Joints,part:Part,w:number,h:number,joint:Joint)
 }
 
 export function poseRailRider(j:Joints,f:EnemyAnimationFrame){
+  const r=trolleys.get(j);
   const t=f.stateTime,load=f.warning??0,stroke=f.blades??0,pitch=f.aimPitch??0;
   const impulse=f.state==='rush'?-enemyElasticPulse(t,.36):f.state==='recover'?enemyElasticPulse(t,.4):0;
   const idle=Math.sin(f.time*3.7)*(1-load)*(1-Math.abs(stroke));
@@ -219,27 +288,37 @@ export function poseRailRider(j:Joints,f:EnemyAnimationFrame){
   j.Cabin.position.y=.59+.46*flexion;
   j.Spring.scale.y=1+1.8*flexion;
   j.Crown.position.y=.86+.66*flexion;
+  // The lamps open beyond the cabin during the brace and stay out
+  // through the stroke, visible from behind a mounted rider.
+  const spread=load+(1-load)*Math.abs(stroke);
   for(const side of sides){
-    const s=side==='Left'?1:-1;
-    j[side+'Fin'].rotation.z=-s*(.11+.65*load+.22*impulse);
-    const a=-s*(f.flight??0)/ROLLER,step=Math.PI/6;
+    const s=side==='Left'?1:-1,fin=j[side+'Fin'];
+    fin.rotation.z=-s*(.11+1.07*spread+.16*impulse);
+    fin.position.x=s*(.355+.05*spread);
+    fin.scale.y=1+1.08*spread;
+    const a=((r?.treadArc??0)-s*(f.flight??0))/ROLLER,step=Math.PI/6;
     for(const end of ends){
       const wheel=j[side+end+'Roller'];
       wheel.rotation.y=a;
       // The twelve-sided tread keeps contact between successive vertices.
-      wheel.position.x=s*(TUBE+ROLLER*Math.cos(a-Math.round(a/step)*step));
+      const radius=ROLLER*Math.cos(a-Math.round(a/step)*step);
+      wheel.position.set(s*(TUBE+radius),0,(end==='Front'?1:-1)*(r?.halfBase??AXLE));
+      if(r)wheel.position.add(r.axleOffset);
     }
   }
   for(const end of ends){
     const s=end==='Front'?1:-1,drive=Math.max(0,s*stroke);
+    const leading=s*(r?.travel??stroke)>0;
     const reach=.364-.061*load+.268*drive+.022*impulse;
     j[end+'Piston'].scale.z=reach/.36;
     j[end+'Buffer'].position.z=s*reach;
     j[end+'Eye'].position.x=.081*idle;
-    j[end+'Eye'].scale.y=1+flex.impulse[1]*impulse-.37*load;
+    j[end+'Eye'].scale.y=1+flex.impulse[1]*impulse-(leading?.46:.14)*load;
+    // The selected shutter unfolds before the piston moves. The other
+    // end stays tucked even if the player's bearing changes on a bend.
     for(const side of sides){
       const dir=side==='Left'?1:-1;
-      j[end+side+'Wing'].rotation.y=s*dir*(.89+.23*load-.89*drive);
+      j[end+side+'Wing'].rotation.y=s*dir*(.89+(leading?-.68:.23)*load)*(1-drive);
     }
   }
 }
@@ -259,12 +338,18 @@ export function fitRailRiderBoxes(e:Enemy){
 
 export function railRiderHits(e:Enemy,player:Box3,origin?:Vector3,
     world?:Pick<World,'projectilePathBlocked'>&Partial<Pick<World,'enemyGrindRail'|'enemyTargetBoard'|'enemyTargetLive'>>){
-  const rail=trolleys.get(e.mind)?.rail;
-  if(!rail?.grindable||!e.alive||e.asleep||!e.mind.sweeping||e.mind.spent||!e.attackBox?.intersectsBox(player))return false;
+  const r=trolleys.get(e.visual.joints);
+  if(!r?.rail.grindable||!e.alive||e.asleep||!e.mind.sweeping||e.mind.spent||!e.attackBox?.intersectsBox(player))return false;
   if(world?.enemyTargetLive===false||world?.enemyTargetBoard===false||
-      world?.enemyGrindRail!==undefined&&world.enemyGrindRail!==rail)return false;
+      world?.enemyGrindRail!==undefined&&world.enemyGrindRail!==r.rail)return false;
   e.attackBox.getCenter(point);
-  if(player.distanceToPoint(point)>BUFFER||world?.projectilePathBlocked(point,player.getCenter(to).setY(point.y)))return false;
+  if(player.distanceToPoint(point)>BUFFER)return false;
+  // A folded rail can bring two parts of the same polyline into one
+  // buffer sphere. The controller tests the last published pose with
+  // the next player position, so allow one board step along the rail.
+  const reach=point.distanceTo(e.group.position)+BUFFER+.5*player.getSize(to).length();
+  if(r.distance-Math.abs(e.mind.pathPhase)>reach+r.speed*CONST.fixedStep||
+      world?.projectilePathBlocked(point,player.getCenter(to).setY(point.y)))return false;
   origin?.copy(point);
   return true;
 }

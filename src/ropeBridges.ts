@@ -103,6 +103,22 @@ export class RopeBridges {
     if(!span){span=new RopeBridgeSpan(anchors,gain);this.byAnchors.set(key,span);this.spans.push(span);}
     return span;
   }
+  /** Live rebuilds can renumber all the boards on a span. Its two fixed
+   * world anchors still identify the suspension. Re-pose the fresh collision
+   * strips before the rider queries them, without replaying an impact. */
+  inheritMotion(previous:RopeBridges):void {
+    const changed=new Set<RopeBridgeSpan>();
+    for(const [key,span] of this.byAnchors){
+      const old=previous.byAnchors.get(key);
+      if(!old||old.gain!==span.gain)continue;
+      span.physics.inheritMotion(old.physics);
+      changed.add(span);
+    }
+    if(!changed.size)return;
+    this.apply(changed);
+    this.update(0);
+    this.updateCrates();
+  }
   bind(data:CustomLevelData,root:THREE.Group,ground:THREE.Mesh[]):void {
     this.ground=ground;root.updateMatrixWorld(true);
     const native=new Set(ground);

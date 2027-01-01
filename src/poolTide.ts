@@ -152,6 +152,13 @@ export class PoolTide {
     this.reset();
   }
 
+  inheritClock(previous: PoolTide): void {
+    this.elapsed = previous.elapsed;
+    this.awake = previous.awake;
+    this.place(0);
+    for (const c of this.crates) c.lastDelta!.setScalar(0);
+  }
+
   reset(): void {
     const { start, low, travel } = this.spec;
     // Approach a full pool either as the boxes set out or just as the

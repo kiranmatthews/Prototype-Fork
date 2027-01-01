@@ -3,8 +3,32 @@ import * as THREE from 'three';
 import type {LensImpactRun} from './lensRun';
 import type {GameHudFrameState} from './gameHudSurface';
 import {sfx} from './audio';
+import {portraitViewLift} from './cameraPortraitFraming';
 
 export const CRACK_VARIANTS=['cracks-a.png','cracks-b.png','cracks-c.png'] as const;
+// Impact in each of the original drawings, as a share of its width and height.
+const FRACTURES = [[.494, .535], [.639, .452], [.427, .666]] as const;
+
+/** Centre the star on the bridge of the rider's nose. Keep the mark fixed
+ * as he slides off it. Turn the wide artwork on a phone so its longest
+ * cracks still reach the edges without stretching the splinters. */
+function faceCrack(ctx: CanvasRenderingContext2D, image: HTMLImageElement, variant: number,
+                   width: number, height: number, offset: number, touch: boolean): void {
+  const [x, y] = FRACTURES[variant], aspect = width / height;
+  const impact = .5 + offset * Math.min(aspect, 1) - (touch ? portraitViewLift(aspect) : 0);
+  const turn = aspect < 1 ? (x > .5 ? -1 : 1) : 0;
+  // Extents on the image axes. In portrait, keep the longer spokes below the impact.
+  const w = turn ? height : width, h = turn ? width : height;
+  const u = turn === 0 ? .5 : turn === 1 ? impact : 1 - impact, v = turn ? .5 : impact;
+  const ratio = image.naturalHeight / image.naturalWidth;
+  const span = Math.max(w * u / x, w * (1 - u) / (1 - x), h * v / (y * ratio), h * (1 - v) / ((1 - y) * ratio));
+  ctx.save();
+  ctx.translate(width * .5, height * impact);
+  if (turn) ctx.rotate(turn * Math.PI / 2);
+  ctx.drawImage(image, -x * span, -y * span * ratio, span, span * ratio);
+  ctx.restore();
+}
+
 /** Paint the fracture into the game image, before its shared fade and CRT. */
 export class CrackedDisplay {
  private readonly rotation=new THREE.Quaternion();
@@ -19,6 +43,7 @@ export class CrackedDisplay {
  variant=0;
  impacts=0;
  private readonly images:HTMLImageElement[]=[];
+ constructor(private readonly touch=false){}
  prepare():void {
   if(this.images.length)return;
   for(const file of CRACK_VARIANTS){const image=new Image();image.src=releaseImageUrl(import.meta.env.BASE_URL+'boulder-camera/'+file);this.images.push(image);void image.decode().catch(()=>{});}
@@ -50,7 +75,12 @@ export class CrackedDisplay {
  }
  private readonly paint:NonNullable<GameHudFrameState['drawBeforeFade']>=(ctx,size)=>{
   const image=this.images[this.variant];if(!this.shown||!image?.complete||!image.naturalWidth)return;
-  ctx.drawImage(image,0,0,size.width,size.height);
+  const alpha=ctx.globalAlpha;
+  ctx.globalAlpha*=this.run?.glassOpacity??1;
+  const offset=this.run?.fractureOffset;
+  if(offset===undefined)ctx.drawImage(image,0,0,size.width,size.height);
+  else faceCrack(ctx,image,this.variant,size.width,size.height,offset,this.touch);
+  ctx.globalAlpha=alpha;
   const flash=.17*Math.max(0,1-(this.run?.hitAge??1)/.085);
   if(flash>0){ctx.fillStyle=`rgba(232,245,255,${flash})`;ctx.fillRect(0,0,size.width,size.height);}
  };

@@ -26,13 +26,23 @@ const CRUSH = [
   [0,0,1.97,-2],
 ];
 
+// A sharper, smaller spark behind the rider at the instant the flick
+// catches. The long pair of strokes traces the line of the finger.
+const FLICK = [
+  [.126,4.38,.186,0], [.421,3.06,.121,.013],
+  [1.954,3.86,.159,0], [2.264,4.39,.249,.003],
+  [3.266,3.87,.182,0], [3.522,3.06,.099,.008],
+  [5.154,3.43,.149,0], [5.431,4.68,.263,0],
+  [0,0,1.64,-2],
+];
+
 /** One camera-facing batch. On a cheek the wrist, the skater and
  * the flying teeth all pass in front of the strokes. */
 export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial> {
-  constructor(private readonly size: number, deck = false) {
+  constructor(private readonly size: number, kind: 'palm' | 'deck' | 'flick' = 'palm') {
     const geometry = new THREE.BufferGeometry();
     const quad: number[] = [], cue: number[] = [], indices: number[] = [];
-    for (const stroke of deck ? CRUSH : STROKES) {
+    for (const stroke of kind === 'flick' ? FLICK : kind === 'deck' ? CRUSH : STROKES) {
       const i = quad.length/3;
       quad.push(-1,-1,0, 1,-1,0, 1,1,0, -1,1,0);
       for (let v=0;v<4;v++) cue.push(...stroke);
@@ -43,16 +53,20 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
     geometry.setIndex(indices);
     super(geometry,new THREE.ShaderMaterial({
       name: 'Luke · seeing stars', transparent: true, depthWrite: false, toneMapped: false,
-      side: THREE.DoubleSide, depthTest: !deck,
-      uniforms: { age: { value: 0 }, hand: { value: 1 }, unit: { value: size }, tuck: { value: 0 } },
+      side: THREE.DoubleSide, depthTest: kind !== 'deck',
+      uniforms: { age: { value: 0 }, hand: { value: 1 }, unit: { value: size }, tuck: { value: 0 }, heel: { value: 0 } },
       vertexShader: `
-        uniform float age, hand, unit, tuck;
+        uniform float age, hand, unit, tuck, heel;
         attribute vec4 cue;
         varying vec2 p;
         varying float star;
         void main() {
           p = position.xy;
-          vec2 aim = vec2(cos(cue.x),sin(cue.x));
+          // A low hit sprays up the cheek. A high slap bends the
+          // short strokes back down. Keep each pair together as it
+          // opens and keep the stars curling above his ear.
+          float angle = cue.x + heel*(.22+.085*cos(3.*cue.x));
+          vec2 aim = vec2(cos(angle),sin(angle));
           vec2 offset;
           star = step(cue.w,-.001);
           if (cue.w < -1.) {
@@ -74,7 +88,7 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
             // of the brush catches up and erases it from the inside.
             float flare = .034*smoothstep(0.,.032,age)*(1.-smoothstep(.04,.17,age));
             float t = clamp((age+flare-cue.w)/.194,0.,1.);
-            float end = cue.y*(.965+.241*t*(2.-t));
+            float end = cue.y*(.965+.241*t*(2.-t))*(1.+heel*(.062+.141*sin(cue.x*5.)));
             float start = mix(1.24,end,smoothstep(.063,1.,t));
             float width = cue.z*(1.-smoothstep(.095,.926,t));
             offset = aim*mix(start,end,.5+.5*p.x)+vec2(-aim.y,aim.x)*p.y*width;
@@ -85,6 +99,7 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
           }
           vec4 at = modelViewMatrix[3];
           at.xy += offset*vec2(hand,1.)*unit;
+          if (star < .5) at.z -= 1.24*abs(heel)*unit;
           gl_Position = projectionMatrix*at;
         }
       `,
@@ -117,7 +132,7 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
         }
       `,
     }));
-    this.name = deck ? 'Luke · deck impact' : 'Luke · palm impact';
+    this.name = `Luke · ${kind} impact`;
     this.frustumCulled = false;
     this.renderOrder = 4;
     this.visible = false;
@@ -127,16 +142,18 @@ export class LukeSlap extends THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMateri
     this.visible = !!pose && pose.slap >= 0 && pose.slap < .62;
     if (!this.visible || !pose) return;
     const hand = pose.hand === 'l' ? 1 : -1;
-    this.position.set(1.83*hand,1.02,3.397).multiplyScalar(this.size);
+    const heel = pose.recoil.heel;
+    this.position.set(1.83*hand,1.02-.572*heel,3.397).multiplyScalar(this.size);
+    this.material.uniforms.heel.value = heel;
     this.material.uniforms.hand.value = hand;
     this.material.uniforms.age.value = pose.slap;
     // On the two grabs before a flick and the last two throws, the board
     // crosses under the chin. Fan the lower strokes along the jaw so
     // their tips don't appear to come out of the skater's head.
-    this.material.uniforms.tuck.value = pose.recovery === 'flick' || pose.hp < 3 ? .86 : 0;
+    this.material.uniforms.tuck.value = pose.recovery === 'flick' || pose.hp < 3 ? .86 : Math.max(0,heel);
   }
 
-  presentDeck(age: number): void {
+  presentBurst(age: number): void {
     this.visible = age >= 0 && age < .214;
     this.material.uniforms.age.value = age;
   }

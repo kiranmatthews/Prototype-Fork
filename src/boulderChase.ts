@@ -100,6 +100,7 @@ const SHOT_DEFAULTS:Record<ShotValue,number>={distance:32,height:9.5,fov:48,orbi
 export type ResolvedShot=Record<ShotValue,number>;
 const smooth=(value:number)=>{const t=THREE.MathUtils.clamp(value,0,1);return t*t*(3-2*t);};
 const validPoint=(p:unknown):p is Point=>Array.isArray(p)&&p.length===3&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=10000);
+export { projection as projectChasePath };
 function projection(path:Point[],p:{x:number;z:number}):number {
   let best=Infinity,result=0,arc=0;
   for(let i=1;i<path.length;i++){
@@ -502,6 +503,47 @@ export class BoulderChase {
     const section=this.shelters.filter(r=>this.project(respawn)>=r.entry).length;this.sectionDeaths[section]++;
   }
   consumeLightning():boolean {const pending=this.lightningPending;this.lightningPending=false;return pending;}
+  /** The editor can replace an entire world while the stone is moving.
+   * Continue an unchanged pursuit on the new stone meshes and wall boxes.
+   * A changed route starts with the normal head start at the rider. */
+  inheritPlaytestState(old:BoulderChase | undefined, rider:THREE.Vector3):boolean {
+    if (!old || JSON.stringify(this.data)!==JSON.stringify(old.data) ||
+        this.actors.some((a,i)=>a.start!==old.actors[i]?.start)) {
+      this.reset(rider,true);
+      return false;
+    }
+    this.stage=old.stage;
+    this.playerProgress=old.playerProgress;
+    this.lightningPending=old.lightningPending;
+    this.lightningSpent=old.lightningSpent;
+    this.overtakenSeconds=old.overtakenSeconds;
+    this.cameraRun=old.cameraRun;
+    this.forks.forEach((f,i)=>{
+      f.choice=old.forks[i].choice;
+      f.locked=old.forks[i].locked;
+    });
+    this.actors.forEach((a,i)=>{
+      const source=old.actors[i];
+      this.sectionDeaths[i]=old.sectionDeaths[i];
+      const {pace,trigger,progress,speed,phase,drop,verticalSpeed,release,settle,reveal,aloft,stuck}=source;
+      Object.assign(a,{pace,trigger,progress,speed,phase,drop,verticalSpeed,release,settle,reveal,aloft,stuck});
+      a.jamBox.copy(source.jamBox);
+      a.crushBox.copy(source.crushBox);
+      a.jamRotation.copy(source.jamRotation);
+      a.restRotation.copy(source.restRotation);
+      a.previousPosition.copy(source.previousPosition);
+      const stone=a.stone, before=source.stone;
+      stone.mesh.position.copy(before.mesh.position);
+      stone.mesh.quaternion.copy(before.mesh.quaternion);
+      stone.mesh.visible=before.mesh.visible;
+      stone.box.copy(before.box);
+      stone.dir=before.dir;
+      stone.speed=before.speed;
+      stone.crushed=before.crushed;
+    });
+    return true;
+  }
+
   reset(spawn:THREE.Vector3,hard=false):void {
     if(hard)this.sectionDeaths.fill(0);
     this.cameraRun=null;

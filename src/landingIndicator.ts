@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { enemySurfaceAt } from './enemies/landing';
 import type { Halfpipe } from './halfpipe';
 import type { Level } from './level';
 
@@ -15,6 +16,12 @@ export class LandingIndicator {
   private readonly fixedNormal = new THREE.Vector3();
   private readonly drawnNormal = new THREE.Vector3();
   private fixedY: number | null = null;
+  private terrainY: number | null = null;
+  private slam = false;
+  private spin?: object;
+  private overPad = false;
+  private fixedPad = false;
+  private outline?: THREE.Group;
   private gapY: number | null = null;
   private support: Support = 'grounded';
   private interpolated = false;
@@ -37,25 +44,48 @@ export class LandingIndicator {
     for (const child of this.marker.children) child.visible = (child === this.pool) === on;
   }
 
+  /** Dark backing against a bright lid. Both layers use the normal depth
+   * test. Never enlarge the pad itself or carry the border onto terrain. */
+  private showBorder(visible: boolean): void {
+    if (visible && !this.outline) {
+      this.outline = new THREE.Group();
+      const ink = new THREE.MeshBasicMaterial({ color: 0x101628, transparent: true, opacity: .9, depthWrite: false });
+      const bar = new THREE.PlaneGeometry(.61, .14);
+      for (const angle of [Math.PI / 4, -Math.PI / 4]) {
+        const edge = new THREE.Mesh(bar, ink);
+        edge.rotation.z = angle;
+        edge.renderOrder = 1;
+        edge.userData.noShadow = true;
+        this.outline.add(edge);
+      }
+      this.marker.add(this.outline);
+    }
+    if (this.outline) this.outline.visible = visible;
+  }
+
   reset(): void {
     this.marker.visible = this.interpolated = false;
     this.support = 'grounded';
-    this.fixedY = this.gapY = null;
+    this.terrainY = this.fixedY = this.gapY = null;
   }
 
   translateY(dy: number): void {
+    if (this.terrainY !== null) this.terrainY += dy;
     if (this.fixedY !== null) this.fixedY += dy;
     if (this.gapY !== null) this.gapY += dy;
   }
 
   /** Reuse the camera's sorted floor hits. The camera starts above the
    * rider and can follow a crate by sole overlap. The X needs the centre. */
-  commit(level: Level, feet: THREE.Vector3, hits: THREE.Intersection[], support: Support): void {
+  commit(level: Level, feet: THREE.Vector3, hits: THREE.Intersection[], support: Support, slam = false, spin?: object): void {
+    this.spin = spin;
+    this.slam = slam;
     this.support = support;
     this.interpolated = false;
     this.asPool(level.landingPool);
-    this.gapY = this.fixedY;
-    this.fixedY = this.surface(level, feet, hits, this.fixedNormal);
+    this.gapY = this.terrainY;
+    this.fixedY = this.surface(level, feet, hits, this.fixedNormal, true);
+    this.fixedPad = this.overPad;
     this.draw(feet, this.fixedY, this.fixedNormal);
   }
 
@@ -72,12 +102,14 @@ export class LandingIndicator {
 
   restore(feet: THREE.Vector3): void {
     if (!this.interpolated) return;
+    this.overPad = this.fixedPad;
     this.interpolated = false;
     this.draw(feet, this.fixedY, this.fixedNormal);
   }
 
-  private surface(level: Level, feet: THREE.Vector3, hits: THREE.Intersection[], normal: THREE.Vector3): number | null {
+  private surface(level: Level, feet: THREE.Vector3, hits: THREE.Intersection[], normal: THREE.Vector3, commit = false): number | null {
     const { x, y, z } = feet;
+    this.overPad = false;
     const top = y + EPSILON;
     let floor = level.killY, fatal = false;
     for (const hit of hits) {
@@ -115,7 +147,22 @@ export class LandingIndicator {
       normal.copy(UP);
       fatal = false;
     }
+    // An actor may cross a gap, stand under a bridge or be above a crate.
+    // Keep only the terrain result for the next tick's gap reference.
+    const pad = this.support === 'air' ? enemySurfaceAt(level.enemies, feet, floor, this.slam, this.spin) : undefined;
+    const terrain = this.terrain(level, feet, floor, normal, fatal);
+    if (commit) this.terrainY = terrain;
+    if (pad === undefined) return terrain;
+    if (pad === null || pad > top || this.inPit(level, feet, pad)) return null;
+    this.overPad = true;
+    normal.copy(UP);
+    return pad;
+  }
+
+  private terrain(level: Level, feet: THREE.Vector3, floor: number, normal: THREE.Vector3, fatal: boolean): number | null {
     if (fatal) return null;
+    const { x, y, z } = feet;
+    const top = y + EPSILON;
     // Ground under a boss's sea is nowhere to land: out there is a gap like any other.
     const sea = level.boss?.seaAt?.(x, z) ?? -Infinity;
     if (floor < sea) floor = level.killY;
@@ -127,11 +174,16 @@ export class LandingIndicator {
       if (floor < sea) return null;
       normal.copy(UP);
     }
+    return this.inPit(level, feet, floor) ? null : floor;
+  }
+
+  private inPit(level: Level, feet: THREE.Vector3, floor: number): boolean {
+    const { x, y, z } = feet;
     for (const pit of level.pitBoxes) {
       if (pit.max.y >= floor && pit.min.y <= y && x >= pit.min.x && x <= pit.max.x &&
-          z >= pit.min.z && z <= pit.max.z && !level.pitMissesPoly(pit, x, z)) return null;
+          z >= pit.min.z && z <= pit.max.z && !level.pitMissesPoly(pit, x, z)) return true;
     }
-    return floor;
+    return false;
   }
 
   private draw(feet: THREE.Vector3, floor: number | null, normal: THREE.Vector3): void {
@@ -139,12 +191,14 @@ export class LandingIndicator {
     marker.visible = false;
     if (floor === null || this.support === 'grounded') return;
     const height = Math.max(0, feet.y - floor);
+    const plate = this.overPad && !this.pool?.visible;
+    this.showBorder(plate);
     const fade = THREE.MathUtils.clamp((height - .3) / 1.5, 0, 1);
-    this.material.opacity = .85 * (this.support === 'air' ? Math.max(.5, fade) : fade);
+    this.material.opacity = plate ? 1 : .85 * (this.support === 'air' ? Math.max(.5, fade) : fade);
     if (this.pool) this.pool.material.opacity = this.material.opacity;
     marker.visible = this.material.opacity > .02;
     marker.position.set(feet.x, floor + .05, feet.z);
     marker.quaternion.setFromUnitVectors(UP, normal).multiply(FLAT);
-    marker.scale.setScalar(Math.min(1.6, .9 + height * .06));
+    marker.scale.setScalar(plate ? 1 : Math.min(1.6, .9 + height * .06));
   }
 }

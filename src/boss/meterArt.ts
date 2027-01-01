@@ -74,8 +74,8 @@ function face(c: Pen, meter: BossMeter, motion: boolean, shine: number): void {
   const { id } = plate.cast, stand = stands[id], { size } = stand, cel = meter.portrait(motion);
   const out = meter.down, age = motion ? time - lastHit : Infinity;
   const t = motion ? meter.breath : 0;
-  // Hank is thrown before he is out. His last drawing starts the clock again.
-  const since = id === 'hank' && motion ? time - changed : age;
+  // Hank's fall and Luke's stagger outlast the last pip.
+  const since = motion && (id === 'hank' || (id === 'luke' && out)) ? time - changed : age;
   const settle = ease((since - .28) / .34);
   const breathe = Math.sin(t) * (out ? 1 - settle : 1);
   // Crunch on contact, spring clear, compress for the change of drawing, then settle.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { orbPathBlocked } from './orbPath';
 import type { Enemy, Level, Projectile } from '../level';
 import { STRIKER } from './highPunch';
 import { SHOVER } from './shover';
@@ -8,6 +9,7 @@ import { PULSE, PulseFootprint } from './pulse';
 import { SPINNER } from './spinner';
 import { FUSE } from './fuse';
 import { LASER, laserRim, laserVisible } from './laser';
+import { skimmerRushEnd } from './skimmer';
 import { ease } from './motion';
 
 const HOT = new THREE.Color(0xff6331), GOLD = new THREE.Color(0xffc332), LIGHT = new THREE.Color(0xfff6ba);
@@ -89,15 +91,17 @@ export class EnemySignal {
     }
   }
 
-  /** A stripe connects the two endpoints, including their difference in height. */
-  private tracks(to:THREE.Vector3, width:number, active:boolean):void {
+  /** Keep the centre line fixed between the two locked endpoints. Across
+   * its width, follow the road so the near edge cannot sink into a bank. */
+  private tracks(to:THREE.Vector3, width:number, active:boolean, normal?:Readonly<THREE.Vector3>):void {
     const p=this.mesh.position, dx=to.x-p.x, dz=to.z-p.z;
     const length=Math.hypot(dx,dz);
     if(length<.05)return;
-    this.extent=Math.max(this.extent,length+Math.abs(to.y-p.y)+width+.16);
     const s=dx/length, c=dz/length, rise=(to.y-p.y)/length;
+    const bank=normal&&normal.y>.001?(s*normal.z-c*normal.x)/normal.y:0;
+    this.extent=Math.max(this.extent,length+Math.abs(to.y-p.y)+width*Math.hypot(1,bank)+.16);
     const point=(x:number,z:number,colour:THREE.Color,alpha:number)=>{
-      this.positions.setXYZ(this.count,c*x+s*z,z*rise,c*z-s*x);
+      this.positions.setXYZ(this.count,c*x+s*z,z*rise+x*bank,c*z-s*x);
       this.colours.setXYZW(this.count++,colour.r,colour.g,colour.b,alpha);
     };
     const bar=(left:number,right:number,a:number,b:number,colour:THREE.Color,alpha:number)=>{
@@ -190,10 +194,12 @@ export class EnemySignal {
     // The darts sit short of the rider to clear their silhouette.
     // Test the rest of the projected path to the rider too. A wall
     // immediately in front of them can stop a shot after it passes a dart.
-    if(shot&&limit>0&&ahead>0&&level?.projectilePathBlocked(at,
-        sightTo.copy(at).addScaledVector(v,Math.min(ahead/speed,limit)))){
-      this.endFlight(shot);
-      return;
+    if(shot&&limit>0&&ahead>0&&level){
+      sightTo.copy(at).addScaledVector(v,Math.min(ahead/speed,limit));
+      if(shot.mode?level.projectilePathBlocked(at,sightTo):orbPathBlocked(level,at,sightTo)){
+        this.endFlight(shot);
+        return;
+      }
     }
     const slot=this.bearing(shot);
     if(!shot)this.sight=slot;
@@ -209,7 +215,7 @@ export class EnemySignal {
     const p=this.mesh.position;
     const {target,locked}=m;
     const origin=sentry?m.origin:sightFrom.copy(p).setY(p.y+AIM_HEIGHT);
-    if(level&&(!level.enemyTargetLive||level.projectilePathBlocked(origin,target)))return;
+    if(level&&(!level.enemyTargetLive||(sentry?orbPathBlocked(level,origin,target):level.projectilePathBlocked(origin,target))))return;
     const floor=target.y-AIM_HEIGHT;
     const y=level&&Math.abs(floor-p.y)>.015 ? level.nearbyFloorY(target.x,target.z,floor)??p.y : p.y;
     this.tracks(this.guide.copy(target).setY(y),locked?.30:.43,locked);
@@ -267,7 +273,7 @@ export class EnemySignal {
     this.positions.needsUpdate = this.colours.needsUpdate = true;
   }
 
-  update(e: Pick<Enemy,'kind'|'state'|'stateT'|'mind'|'baseY'|'group'|'alive'|'asleep'|'attackBox'>, level?: Level): void {
+  update(e: Pick<Enemy,'kind'|'state'|'stateT'|'mind'|'baseY'|'group'|'alive'|'asleep'|'attackBox'|'footing'>, level?: Level): void {
     const p = this.mesh.position.copy(e.group.position).setY(e.baseY);
     if (!e.alive || e.asleep) { this.hide(); return; }
     if(this.sight){this.sight.mesh.visible=false;this.sight=undefined;}
@@ -278,7 +284,7 @@ export class EnemySignal {
       this.tracks(m.target,.32,state==='rush');
     }else if((kind==='roadblock'||kind==='sideswipe')&&m.locked&&!m.spent){
       p.copy(m.origin);
-      this.tracks(m.target,kind==='roadblock'?.24:.55,state==='block'||state==='cut');
+      this.tracks(m.target,kind==='roadblock'?.24:.55,state==='block'||state==='cut',e.footing?.normal);
     }else if(kind==='jet'&&m.locked){
       this.guide.copy(m.target).setY(p.y);
       this.tracks(this.guide,.21,state==='live');
@@ -343,8 +349,7 @@ export class EnemySignal {
     } else if (kind === 'skimmer') {
       const flare = state === 'flare';
       if(m.locked&&(flare||state==='rush')){
-        this.guide.copy(m.target).setY(p.y);
-        this.tracks(this.guide,.42,state==='rush');
+        this.tracks(skimmerRushEnd(m,this.guide).setY(p.y),.42,state==='rush');
       }
       if (flare&&!m.locked) {
         p.copy(m.target);

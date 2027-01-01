@@ -122,6 +122,16 @@ export class Minefields {
     for(const f of this.fields)if(f.detonated)f.age+=dt;
     if(explosions&&this.buried.list.length)this.buried.update(dt,explosions,eruption);
   }
+  inheritPlaytestState(previous: Minefields): number[] {
+    for (const field of this.fields) {
+      const old = previous.fields.find(f => f.data.id === field.data.id);
+      if (old && JSON.stringify(old.data) === JSON.stringify(field.data)) {
+        field.detonated = old.detonated;
+        field.age = old.age;
+      }
+    }
+    return this.buried.inheritPlaytestState(previous.buried);
+  }
   /** `fell`: where he died. It counts for that field, whatever it was that killed him there. */
   reset(hard=true,banked?:readonly boolean[],fell?:THREE.Vector3):void{
     for(const f of this.fields){f.detonated=false;f.age=0;}

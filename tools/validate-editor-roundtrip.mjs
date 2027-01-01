@@ -340,6 +340,9 @@ function contractValue(value, seen = new WeakSet()) {
   const out = {};
   for (const key of Object.keys(value).sort()) {
     if (OMIT_OBJECT_KEYS.has(key)) continue;
+    // Enemy rigs build a fresh Three.js skeleton on every load. Keep all
+    // bones, inverse bind matrices and poses, excluding its random handle.
+    if (key === "uuid" && value instanceof THREE.Skeleton) continue;
     out[key] = contractValue(value[key], seen);
   }
   seen.delete(value);
@@ -1108,7 +1111,7 @@ const server = await createServer({
   appType: "custom",
   logLevel: "silent",
   root: ROOT,
-  server: { middlewareMode: true },
+  server: { middlewareMode: true, watch: null },
 });
 
 let failures = 0;
@@ -1323,8 +1326,9 @@ function assertCoastalStreet(data, level) {
   );
 }
 
-// The frozen Test Course exercises the legacy sentries and their repaired
-// positions. The source-owned course has its own encounters.
+// The frozen pack keeps the legacy Test Course roster, sentries included.
+// The campaign reuses the ID for Uga Ambush. Compare its actors to the
+// current source, since their reset homes change with the layout.
 const LEGACY_TEST_ROSTER = {
   // Migration removes the retired floater that used to stand at -2270.
   corrected: [
@@ -1334,15 +1338,10 @@ const LEGACY_TEST_ROSTER = {
   ],
   sentryFixture: true,
 };
-const REFRESHED_TEST_ROSTER = {
-  corrected: [],
-  sentryFixture: false,
-};
+const testEnemies = data => data.components.filter(c => c.t === "enemy");
 
 function assertTestEnemyReset(data, level, roster) {
-  const enemyComponents = data.components.filter(
-    (component) => component.t === "enemy",
-  );
+  const enemyComponents = testEnemies(data);
   for (const stale of [
     [0, -252, 4],
     [0, -556, 5],
@@ -1356,7 +1355,7 @@ function assertTestEnemyReset(data, level, roster) {
       false,
       `legacy malformed enemy survived migration: ${stale.join(",")}`,
     );
-  for (const expected of roster.corrected)
+  for (const expected of roster.corrected ?? [])
     assert.equal(
       enemyComponents.some((component) =>
         component.p.every((value, index) => value === expected[index]),
@@ -1365,6 +1364,14 @@ function assertTestEnemyReset(data, level, roster) {
       `corrected Test Course enemy is missing: ${expected.join(",")}`,
     );
   assert.ok(enemyComponents.length, "Test Course lost its enemies during migration");
+  if (roster.source) {
+    assert.deepStrictEqual(enemyComponents, roster.source, "editor changed the campaign patrols");
+    if (level) assert.equal(level.enemies.length, roster.source.length, "play dropped a campaign patrol");
+  }
+  // The snapshot's final post was a floater, retired by migration. Exercise
+  // the position repair separately below with an actor the game still uses.
+  if (roster.sentryFixture)
+    assert.ok(!enemyComponents.some(c => c.foe === "floater"), "retired floater survived migration");
   if (!level) return;
   assert.deepEqual(
     level.enemies.map((enemy) => enemy.kind),
@@ -1418,10 +1425,7 @@ function assertTestEnemyReset(data, level, roster) {
   }
 
   const sentry = level.enemies.find((enemy) => enemy.kind === "sentry");
-  if (!roster.sentryFixture) {
-    assert.equal(sentry, undefined, "refreshed Test Course regained a sentry");
-    return;
-  }
+  if (!roster.sentryFixture) return;
   assert.ok(sentry, "Test Course sentry fixture is missing");
   assert.equal(sentry.fireRange, undefined, "the legacy post uses the default firing range");
   // The legacy post faces uphill along +Z. Put the target on the actual
@@ -1567,7 +1571,47 @@ try {
     "checkpoint warp can carry stale sentry orbs into the destination",
   );
 
+  // The game registers on-demand campaign courses (and their rooms) when
+  // opened. Include them in the editor fixtures before testing the roster.
+  const { isGreyboxLevel, loadGreyboxLevel } = await server.ssrLoadModule("/src/greyboxLevels.ts");
+  for (const { levelId, placeholder } of CAMPAIGN_LEVELS) {
+    if (placeholder || !isGreyboxLevel(levelId)) continue;
+    const { entry, bonusEntry } = await loadGreyboxLevel(levelId);
+    levelModule.registerLevelSource(entry);
+    if (bonusEntry) levelModule.registerLevelSource(bonusEntry);
+  }
+
+  // A single user course takes every placement factory across the actual
+  // editor save boundary together. Separate the pieces so linkage, picking
+  // and generated contact owners aren't ambiguous.
+  const { elementPresets } = await server.ssrLoadModule("/src/editorElements.ts");
+  const { platformPresets, makePlatform } = await server.ssrLoadModule("/src/editorPlatforms.ts");
+  const catalogue = {
+    v: 1, name: "Native editor catalogue", spawn: [0,.1,4], killY: -80,
+    secretComboGem: true, wallPlants: false, startWarpPad: true, ledgeAssist: .4,
+    fallRecoveryDrop: 20, lostBoard: [0,0,-4], hugeDropBail: false,
+    minefields: [
+      { id: 1, p: [0,0,-6], s: [10,4], spots: [[-3,-6,1]], rectangles: [[2,-6,3,4]] },
+      { id: 4, p: [0,0,7], s: [12,4], fuse: 1.2, charges: [
+        {p:[-4,0,7],plate:[2,2],cover:"hatch",patch:3}, {p:[0,0,7],kind:"dud",plate:[2,2]},
+        {p:[4,0,7],kind:"nitro",show:.3},
+      ] },
+    ],
+    components: [
+      {t:"platform", p:[0,-.5,0], s:[14,1,20]},
+      ...Object.entries(elementPresets).map(([type,p],i) => ({
+        ...p.make([50*(i+1),p.offset,0]), ...(type === "rail" && {minefieldTrap: 4}),
+      })),
+      ...Object.keys(platformPresets).map((k,i) => makePlatform(k,[-50*(i+1),1,0])),
+    ],
+  };
   const cases = [
+    {
+      data: catalogue,
+      id: "editor-catalogue",
+      name: catalogue.name,
+      source: "user fixture",
+    },
     {
       data: starterCustomLevel(),
       id: "starter",
@@ -1635,7 +1679,8 @@ try {
     (entry) => entry.id === "test" && entry.source === "source-owned built-in",
   );
   assert.ok(sourceTest, "source-owned Test Course is missing");
-  sourceTest.verify = (data, level) => assertTestEnemyReset(data, level, REFRESHED_TEST_ROSTER);
+  const sourcePatrols = clone(testEnemies(sourceTest.data));
+  sourceTest.verify = (data, level) => assertTestEnemyReset(data, level, { source: sourcePatrols });
 
   // Existing browsers can retain the pre-fix synced Test Course indefinitely.
   // Migration must heal those exact stale signatures without a cloud restore.
@@ -1647,12 +1692,14 @@ try {
     components: [
       { t: "enemy", p: [0, -252, 4], foe: "sentry", range: 0, speed: 0 },
       { t: "enemy", p: [109, 6, -1720], foe: "sentry", range: 0, speed: 5 },
+      { t: "enemy", p: [152, -4, -2270], foe: "grunt", range: 0, speed: 0 },
       { t: "gate", p: [0, 0, -20] },
     ],
   };
   const healedEnemyData = migrateCustomLevel(clone(legacyEnemyData));
   assert.deepEqual(healedEnemyData.components[0].p, [0, -8.69, -252]);
   assert.deepEqual(healedEnemyData.components[1].p, [109, -16, -1720]);
+  assert.deepEqual(healedEnemyData.components[2].p, [152, -26, -2270]);
   assert.deepEqual(
     migrateCustomLevel(clone(healedEnemyData)),
     healedEnemyData,
@@ -1668,12 +1715,9 @@ try {
   }
 
   // Ordinary campaign destinations keep their authored or default bonus pad;
-  // bosses and competitions exclude the detour. Build against source entries
-  // and the published pack for editor-owned destinations such as Test Course.
+  // bosses and competitions exclude the detour. Use the actual game sources.
   for (const definition of CAMPAIGN_LEVELS.filter(level => !level.placeholder)) {
-    const source =
-      BUILTIN_LEVELS.find((entry) => entry.id === definition.levelId) ??
-      cases.find((entry) => entry.id === definition.levelId);
+    const source = BUILTIN_LEVELS.find((entry) => entry.id === definition.levelId);
     assert.ok(source, `campaign level ${definition.levelId} is unavailable`);
     const campaignLevel = new Level(new THREE.Scene(), {
       id: definition.levelId,
@@ -1932,7 +1976,7 @@ try {
   // are made lossless. A lazy, unsaved preview can keep no-op entry safe while
   // this separate capture-fidelity audit still reports conversion limitations.
   assert.equal(
-    BUILTIN_LEVELS.filter((entry) => entry.name === "Beachside Run").length,
+    BUILTIN_LEVELS.filter((entry) => entry.id === "beachfront").length,
     1,
     "Beachside must have one canonical menu row",
   );
@@ -2056,6 +2100,47 @@ try {
         captured,
         "captured JSON is not stable after rebuild",
       );
+      // Art can be batched differently after conversion. Every gameplay
+      // slab must still occupy the same volume, including the invisible
+      // cliff, adaptive berms, step foundations and flush ledge lips.
+      if (entry.id === "jungle" || entry.id === "beachfront") {
+        const points = values => values.map(v => round(v, 5)).join(",");
+        const walls = level => level.walls.map(b =>
+          points([...b.min.toArray(), ...b.max.toArray(), +level.wallPlantSurface(b),
+            +level.wallRideSurface(b), +level.isInvisibleWall(b)])).sort();
+        const expected = walls(original), actual = walls(rebuilt);
+        assert.equal(actual.length, expected.length, "wall count changed on capture");
+        for (let i = 0; i < expected.length; ++i)
+          assert.equal(actual[i], expected[i], "wall bounds changed on capture");
+        const railPaths = level => level.rails.map(r => points(r.points.flatMap(p => p.toArray()))).sort();
+        assert.deepEqual(railPaths(rebuilt), railPaths(original), "grind lines drifted on capture");
+        const supports = level => ({
+          movers: level.movers.map(m => points([...m.base.toArray(), ...m.axisV.toArray(), m.amp, m.speed, m.phase])),
+          crumbles: level.crumbles.map(c => points([...c.base.toArray(), c.yaw ?? 0, c.shakeTime, c.fallSpeed, c.respawn])),
+          ropes: level.ropes.map(r => points([...r.rest.flatMap(p => p.toArray()), r.sagAmt, r.breakTime])),
+          spawn: points(level.spawnPos.toArray()),
+          lane: level.lanePts.map(p => points([p.x, p.y, p.z])),
+          checkpoints: level.checkpoints.map(cp => points(cp.spawnPos.toArray())),
+        });
+        assert.deepEqual(supports(rebuilt), supports(original), "traversal changed on capture");
+        if (original.startWarpOriginalSpawn)
+          assert.equal(validCapture.startWarpPad, true, "copy depends on the original ID for the arrival pad");
+        if (entry.id === "beachfront") {
+          const slabs = validCapture.components.filter(c => c.t === "wall" && c.invisible && c.grp !== undefined);
+          assert.ok(slabs.length && slabs.length === original.capturedCliffWalls.length);
+          assert.equal(new Set(slabs.map(c => c.grp)).size, 1, "cliff must move as one");
+          assert.ok(validCapture.groups.some(g => g.id === slabs[0].grp && g.editorOnly), "cliff linked to a switch");
+          assert.ok(slabs.every(c => c.fullWallContact && !c.edgeGrinding));
+          assert.equal(rebuilt.walls.filter(w => rebuilt.wallSupport(w)?.grp === slabs[0].grp).length, slabs.length);
+        } else {
+          const terrain = level => level.groundMeshes.filter(m => m.userData.terrainComp)
+            .map(m => points(Array.from(m.geometry.attributes.position.array)));
+          assert.deepEqual(terrain(rebuilt), terrain(original), "rolling terrain changed shape on capture");
+          const occupants = level => level.enemies.map(e => points(e.group.position.toArray()));
+          assert.deepEqual(occupants(rebuilt), occupants(original), "patrols lost their floor contacts");
+        }
+        console.log(`PASS ${label} (${actual.length} wall boxes, ${rebuilt.rails.length} grind lines, native supports)`);
+      }
       const changed = changedTopLevelKeys(
         levelContract(original),
         levelContract(rebuilt),

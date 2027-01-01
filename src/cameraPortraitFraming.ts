@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+/** Upward displacement of the optical centre in screen heights. */
+export const portraitViewLift = (aspect: number): number => .30 * Math.max(0, 1 - aspect);
+
 /** Viewport-only framing over the final authored shot. Keep the short-edge
  * pixel scale when a phone rotates, and put 80% of the extra vertical view
  * below the landscape composition for the thumb controls. Never move or
@@ -29,7 +32,7 @@ export class CameraPortraitFraming {
       enabled: true, fullWidth: aspect, fullHeight: 1,
       offsetX: 0, offsetY: 0, width: aspect, height: 1,
     });
-    view.offsetY += (1 - aspect) * .30 * view.height;
+    view.offsetY += portraitViewLift(aspect) * view.height;
     camera.view = view;
     camera.updateProjectionMatrix();
   }
