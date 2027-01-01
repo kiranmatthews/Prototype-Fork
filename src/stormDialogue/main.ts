@@ -3,6 +3,7 @@ import type { AnimationClip, RigBinding } from '../animation';
 import {
   startCutsceneSequence,
   type CutsceneHandle,
+  type StartCutsceneSequenceOptions,
 } from '../cutscene';
 import type { Player } from '../player';
 import { STORM_TAKES, type StormTake } from './takes';
@@ -10,13 +11,14 @@ import { STORM_TAKES, type StormTake } from './takes';
 const base = import.meta.env.BASE_URL + 'characters/storm-head/';
 const takeRevision = '?take=rusty-rails-v5';
 
-export type StormSequenceId = 'rusty-rails' | 'storm-trio' | 'storm-face-study' | 'storm-heads';
+export type StormSequenceId = 'rusty-rails' | 'storm-trio' | 'storm-face-study' | 'storm-heads' | 'coconut-joe';
 
 export const STORM_SEQUENCES: Record<StormSequenceId, string> = {
   'rusty-rails': 'sequence-rusty-rails.json',
   'storm-trio': 'sequence-storm-trio.json',
   'storm-face-study': 'sequence-face-study.json',
   'storm-heads': 'sequence-storm-heads.json',
+  'coconut-joe': 'one-little-pop.json',
 };
 
 export type StormCutscene = CutsceneHandle;
@@ -28,6 +30,7 @@ interface CutsceneContext {
   binding: RigBinding;
   idle?: AnimationClip;
   sampleGroundY?: (x: number, z: number, fallbackY: number) => number;
+  stageMark?: StartCutsceneSequenceOptions['stageMark'];
   volume: number;
   take: StormTake;
   compare: boolean;
@@ -44,6 +47,7 @@ export function startStormCutscene({
   binding,
   idle,
   sampleGroundY,
+  stageMark,
   volume,
   take,
   compare,
@@ -52,21 +56,23 @@ export function startStormCutscene({
   onTake,
   onFinish,
 }: CutsceneContext): StormCutscene {
+  const joe = sequence === 'coconut-joe';
   return startCutsceneSequence({
-    assetBase: base,
+    assetBase: joe ? import.meta.env.BASE_URL + 'characters/coconut-joe/' : base,
     sequenceFile: STORM_SEQUENCES[sequence] ?? STORM_SEQUENCES['rusty-rails'],
-    cacheQuery: takeRevision,
+    cacheQuery: joe ? '?take=pop-v1' : takeRevision,
     player,
     scene,
     camera,
     binding,
     idleClip: idle,
     sampleGroundY,
+    stageMark,
     volume,
-    compare,
+    compare: compare && !joe,
     useGameLanguage: sequence === 'rusty-rails' && !compare,
-    takes: STORM_TAKES,
-    initialTakeId: take,
+    takes: joe ? [] : STORM_TAKES,
+    initialTakeId: joe ? 'one-little-pop' : take,
     framingTakeId: 'audio',
     initialCameraMode: cameraMode,
     onTake: selected => onTake(selected as StormTake),

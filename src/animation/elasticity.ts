@@ -24,6 +24,7 @@ const PROFILES:Record<string,Amplitudes> = {
   'vert-pump':[.055,.025,.045,0,0],
   'bowler':[.064,.10,.14,.065,.09], // lightning poses, with planted soles and supported stones solved last
   'storm-avatar':[.075,.12,.14,0,0], // expressive cartoon rib-cage squash/stretch and raised-arm reach; planted feet stay fixed
+  'coconut-joe':[.092,.34,.29,.24,0], // shell, lateral and fore-aft plume bend, then tip recoil
   'spine-transfer':[.065,.035,.055,0,0], // planted deck contacts keep both leg lengths
   'vert-air':[.045,.055,.085,0,0], // a thrown arm lengthens and the trunk gives with the tuck; the deck keeps both leg lengths
   'ice-walk':[.045,.025,.055,.008,.012], // delayed balance arms, restrained leg lengths keep low scuffs

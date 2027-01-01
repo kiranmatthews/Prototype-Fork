@@ -11,6 +11,7 @@ import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from '../anima
 import type { StormHead, StormHeadDesign } from '../character/stormHead';
 import { Player } from '../player';
 import { DialoguePerformance } from '../stormDialogue/performance';
+import { DeckStance } from './deckStance';
 import {
   evalEasing,
   type CutsceneActorSpec,
@@ -45,6 +46,8 @@ export interface EvaluatedProceduralBeat {
   rightElbowBendDeg: number;
   torsoElastic: number;
   armElastic: number;
+  kneeBend: number;
+  tailPop: number;
   lookWeight: number;
 }
 
@@ -63,6 +66,8 @@ const ZERO_BEAT: EvaluatedProceduralBeat = {
   rightElbowBendDeg: 0,
   torsoElastic: 0,
   armElastic: 0,
+  kneeBend: 0,
+  tailPop: 0,
   lookWeight: 0.65,
 };
 
@@ -256,12 +261,15 @@ export class CutsceneActorInstance {
   private readonly wristLeft: THREE.Object3D | null;
   private readonly wristRight: THREE.Object3D | null;
   private readonly board: THREE.Object3D | null;
+  private readonly stance?: DeckStance;
   private readonly boardInitiallyVisible?: boolean;
   private readonly restEar = new THREE.Vector3();
   private readonly currentEar = new THREE.Vector3();
   private readonly earOffset = new THREE.Vector3();
   private readonly sampleGroundY?: (x: number, z: number, fallbackY: number) => number;
   private readonly initialScale = new THREE.Vector3();
+  private readonly blockingOrigin?: {position:THREE.Vector3; rotation:THREE.Quaternion};
+  private readonly restoreStormHead: boolean = false;
   /** The hero's own head design, to put back when the sequence lets go of it. */
   private heroHeadDesign: StormHeadDesign | null = null;
 
@@ -288,8 +296,19 @@ export class CutsceneActorInstance {
           this.player.setStormHeadDesign(opts.spec.appearance.stormSculpt);
         }
         this.player.setCharacterHeadStyle('storm', false);
+      } else if (opts.spec.appearance.head === 'skull' && this.player.characterHeadStyle === 'storm') {
+        // A skull role can be played while testing Storm. Borrow the
+        // skull for this shot without changing the saved head choice.
+        this.restoreStormHead = true;
+        this.player.setCharacterHeadStyle('skull', false);
       }
       const rig = this.player.enterAnimationPreview();
+      if (opts.spec.transformKeys?.length) {
+        this.blockingOrigin = {
+          position: this.player.group.position.clone(),
+          rotation: this.player.group.quaternion.clone(),
+        };
+      }
       this.binding = opts.primaryBinding;
       this.headBone = rig.root.getObjectByName('head')!;
       this.neckBone = this.headBone.parent!;
@@ -333,6 +352,9 @@ export class CutsceneActorInstance {
         this.player.group.scale.setScalar(opts.spec.scale);
       }
       this.initialScale.copy(this.player.group.scale);
+    }
+    if (this.board && this.spec.proceduralActing?.deckStance) {
+      this.stance = new DeckStance(this.player.animationRig.root, this.player.group, opts.scene);
     }
   }
 
@@ -398,9 +420,15 @@ export class CutsceneActorInstance {
     }
   }
 
-  /** Position spawned actor in stage-local coordinates (with ground-plane snapping when requested). */
+  plantDeck(mark:THREE.Vector3, yawDeg:number):void {
+    if (this.sampleGroundY) {
+      this.stance?.plant(this.player.group,mark,THREE.MathUtils.degToRad(yawDeg),this.sampleGroundY);
+    }
+  }
+
+  /** Position an actor in stage-local coordinates (with ground-plane snapping when requested). */
   placeOnStage(stage: StageFrame, time: number): void {
-    if (!this.isSpawned) return;
+    if (!this.isSpawned && !this.blockingOrigin) return;
     const { offset, yawDeg } = sampleTransformKeys(
       this.spec.offset,
       this.spec.yawDeg,
@@ -408,12 +436,13 @@ export class CutsceneActorInstance {
       time,
     );
     _vWorld.set(offset[0], 0, offset[2]).applyQuaternion(stage.quaternion).add(stage.origin);
-    const groundY = this.spec.snapToGround !== false && this.sampleGroundY
+    const groundY = this.isSpawned && this.spec.snapToGround !== false && this.sampleGroundY
       ? this.sampleGroundY(_vWorld.x, _vWorld.z, stage.origin.y)
       : stage.origin.y;
     this.player.group.position.set(_vWorld.x, groundY + offset[1], _vWorld.z);
     _qYaw.setFromAxisAngle(_upAxis, THREE.MathUtils.degToRad(yawDeg));
     this.player.group.quaternion.copy(stage.quaternion).multiply(_qYaw);
+    this.stance?.align(this.player.group,offset[1]);
     this.player.group.updateMatrixWorld(true);
   }
 
@@ -425,7 +454,9 @@ export class CutsceneActorInstance {
     takeOverride?: string,
   ): void {
     if (this.disposed) return;
-    this.placeOnStage(stage, time);
+    // The first framing probe establishes the stage from the untouched
+    // player transform. Root blocking belongs only to the preview.
+    if (this.isSpawned || takeOverride === undefined) this.placeOnStage(stage, time);
 
     const perfId = takeOverride ?? this.activeTakeId;
     const perf = perfId ? this.performances.get(perfId) : undefined;
@@ -562,6 +593,7 @@ export class CutsceneActorInstance {
     }
 
     this.player.syncCharacterAppearance(hasBodyMotion ? { upperArmRestAngleWeight: 0 } : undefined);
+    this.stance?.apply(beat?.kneeBend ?? 0, takeOverride === undefined ? beat?.tailPop ?? 0 : 0);
 
     if (this.stormFace) {
       this.readEar(this.currentEar);
@@ -590,6 +622,7 @@ export class CutsceneActorInstance {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.stance?.restore();
     this.stormFace?.apply({});
     if (this.isSpawned) {
       this.player.exitAnimationPreview();
@@ -599,8 +632,13 @@ export class CutsceneActorInstance {
       if (this.board && this.boardInitiallyVisible !== undefined) {
         this.board.visible = this.boardInitiallyVisible;
       }
+      if (this.blockingOrigin) {
+        this.player.group.position.copy(this.blockingOrigin.position);
+        this.player.group.quaternion.copy(this.blockingOrigin.rotation);
+      }
       this.player.group.scale.copy(this.initialScale);
       this.player.exitAnimationPreview();
+      if (this.restoreStormHead) this.player.setCharacterHeadStyle('storm', false);
       if (this.heroHeadDesign) this.player.setStormHeadDesign(this.heroHeadDesign);
     }
   }

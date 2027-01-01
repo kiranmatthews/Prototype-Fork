@@ -381,6 +381,23 @@ class CharacterLab implements CharacterLabHandle {
     ));
     this.refreshHeadStyleButtons();
 
+    // The scene is blocked on the open sand at the Banana Bay start.
+    // Leave the running level and Character Lab adjustments in this tab.
+    this.panel.appendChild(element('div', 'clab-section', 'Coconut Joe'));
+    const joe = element('div', 'clab-actions');
+    for (const [title, path] of [
+      ['Banana Bay scene', '?playtest&level=beachfront&cutscene=coconut-joe'],
+      ['Face Lab', 'coconut-joe.html'],
+    ]) {
+      const link = element('a', 'clab-button', title);
+      link.href = import.meta.env.BASE_URL + path;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.title = 'Open ' + title + ' in a new tab';
+      joe.appendChild(link);
+    }
+    this.panel.appendChild(joe);
+
     this.panel.appendChild(element('div', 'clab-section', 'Hand rig preview'));
     const handViews = element('div', 'clab-actions');
     for (const [label, view] of [

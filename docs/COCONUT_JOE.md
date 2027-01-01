@@ -1,0 +1,187 @@
+# Coconut Joe
+
+Joe is a floating coconut who teaches Bone Man to pop the board. He stays
+completely calm about the height of the jump until he has to look up.
+
+[Watch One Little Pop in Banana Bay](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=beachfront&cutscene=coconut-joe)
+or [open the Face Lab](https://kiranmatthews.github.io/Prototype-Fork/coconut-joe.html).
+Both links also live in Character Lab under **Coconut Joe**. This is an optional
+scene at the start of Banana Bay. Finishing or skipping returns to the run.
+
+## Direct a performance
+
+Start the local game with `npm run dev`. Use the following paths under the
+server's base URL.
+
+| Path | What to look for |
+| --- | --- |
+| `?playtest&level=beachfront&cutscene=coconut-joe` | The full five-shot scene. Listen for the board hitting the ground just as Bone Man takes off. |
+| `coconut-joe.html` | **Dialogue** plays the 16.6 s voice take. **Reactions** plays the 9.2 s silent double take. |
+| `coconut-joe.html?t=9.1&yaw=40` | Step through the two closures in “pop”. |
+| `coconut-joe.html?take=reactions&t=3.4&yaw=90` | Check the projection of the rounded lips in profile. |
+| `coconut-joe.html?clean&t=12.4` | The laugh with all controls hidden. |
+
+In Face Lab, press **Space** to play, **←** or **→** to step one frame,
+**L** to loop and **C** for captions. Use the speed menu to slow playback.
+Drag to orbit and pinch or scroll to zoom. **1**, **2** and **3** show
+front, 40° and 90°. **0** fits the head. **H** hides or restores the UI.
+Double-click the clean view to bring the controls back.
+
+Open **Face controls** and try **Listening**. Turn on **Handles** and drag a
+brow, opening, lip, corner or jaw. The link button moves paired handles
+together. With a handle focused, use the arrows for 5% steps or hold
+**Shift** for 1%. Choose **Live take** to work over a performance. A changed
+slider holds its value through the take. Double-click it to release it.
+Play or scrub to leave an isolated expression. Undo and redo work on pose
+edits. Use the camera for a transparent PNG or save the face as JSON before
+closing the tab. A pose contains facial weights. A take also carries motion,
+elasticity and optional audio.
+
+### Animate in Blender
+
+Open [Coconut-Joe.blend](../art/coconut-joe/Coconut-Joe.blend) in Blender 4.3.
+The voice, ink, coir grain and two design sheets are packed. The viewport
+filters fine grain for scrubbing. **F12** uses the full 4K textures.
+The face evaluates with Python auto-execution disabled. The **START HERE**
+text inside the file lists the controls.
+
+| Workspace | Use |
+| --- | --- |
+| Acting | In Pose Mode on **Animate Joe**, select a coloured handle and press **G**. Slide it along its rail. **Alt G** releases a selected handle. |
+| Timing | Check the profile and front together against the audio waveform. |
+| Portrait | Check the camera. **F12** renders with ink, contact shading and rim lights. Disable Compositing for alpha. |
+
+The two takes run at 60 fps. One Little Pop occupies frames 1–996, Double
+Take 997–1548. The frame after each strip is its resting endpoint. In the
+NLA Editor, enter the matching **Acting** and **Drift** strips to edit
+their keys. For a new performance, save a copy, disable Preview Range and
+start at 1561. Key locations on the control bones and the transform of the
+**Coconut Joe** mesh for nods and turns. Use **Place Joe** for scene
+placement. Left and right always refer to Joe's sides.
+
+Both rigs accept [the 65 named channels](../src/character/coconutJoe/controls.ts),
+including all 48 names from Storm. The amber expression handles combine
+several channels at once. Regular rails run from 0 to 1. The four
+secondary-motion controls run from −1 to +1. Try a short compression,
+a smaller spring back and a delayed tip bend. Bring all four to zero
+to settle. The game amplitudes live in the `coconut-joe` profile in
+[elasticity.ts](../src/animation/elasticity.ts).
+
+| Speech | Use |
+| --- | --- |
+| A | Seal for M, B or P. Lead the sound slightly and hold until the release. |
+| B / C | Narrow for S or Z, then spread for E. |
+| D | Open the jaw for Ah. |
+| E / F | Round for Oh, then narrow and push forward for Oo. |
+| G / H | Tuck the lower cushion for F or V, or lift the upper edge for L. |
+
+Joe's three coconut holes stay empty. The eyes act through the cuts,
+lids and brows. The gaze channels steer those cuts. Rounded speech rolls
+the corners forward, and the two cushions meet at a shared depth on a
+stop. Keep the black linings and the lips together when editing the
+surface. The crest bends independently above the rigid bone pin.
+
+### Exchange takes and poses
+
+Run these examples from the repository root. Use new output filenames.
+The bridge never saves over the master. Its explicit script runs locally.
+
+```sh
+blender -b --factory-startup --disable-autoexec art/coconut-joe/Coconut-Joe.blend \
+  --python-exit-code 1 -P tools/coconut-joe/transfer.py -- \
+  --frames 1 997 --name "One Little Pop" --sound --output /tmp/pop.json
+```
+
+Load the result in Face Lab with **Load pose or take**. **Custom** plays the
+take through the live solver. Supply both endpoints, up to 60 seconds at
+60 fps. For Double Take use `--frames 997 1549` and omit `--sound`.
+Sound is an opt-in 48 kHz mono mix. No external audio URLs are loaded.
+
+To go the other way, save two expressions from Face Lab as
+`/tmp/listen.json` and `/tmp/wink.json`. Key both in a new copy.
+
+```sh
+blender -b --factory-startup --disable-autoexec art/coconut-joe/Coconut-Joe.blend \
+  --python-exit-code 1 -P tools/coconut-joe/transfer.py -- \
+  --put 1561 /tmp/listen.json --put 1591 /tmp/wink.json --output /tmp/reply.blend
+```
+
+The browser and the Blender master have separate implementations of the
+same surface. The bridge transfers animation values. If a rig formula,
+rest mesh, elasticity default or published performance changes, update
+both implementations and run the master comparison below.
+
+## Runtime
+
+- [CoconutJoe](../src/character/coconutJoe/index.ts) owns the material and
+  one indexed surface of 29,902 triangles. The outer ink pass reuses that
+  geometry. There is no distance swap. Attach `root` to the scene and
+  let `performJoe(joe, 'dialogue', seconds)` animate `pivot`. For direct
+  posing, use `joe.apply(weights, flex)`. Call `joe.dispose()` on removal.
+- [Facial geometry](../src/character/coconutJoe/features.ts) builds the
+  three openings on the shell. A signed-area test keeps the face from
+  folding when the lip gets squeezed against a raised cheek. [The ink
+  shader](../src/character/coconutJoe/ink.ts) draws the grain across
+  moving charts. Normal sharing across texture seams keeps the silhouette
+  stable. The game uses four samples for this scene on supported desktop
+  render targets up to 2.5 megapixels. Larger and touch views keep their
+  native pixel dimensions and the full geometry.
+- [The sequence](../public/characters/coconut-joe/one-little-pop.json)
+  uses a spawnable with `appearance.head` set to `coconut-joe` and
+  `appearance.joeTake` set to `dialogue` or `reactions`. It loads the
+  character on demand. Use the head pitch, yaw and roll in a procedural
+  acting beat to aim Joe at a scene partner while preserving his nods.
+  [The performance](../src/character/coconutJoe/performance.ts)
+  and [speech keys](../src/character/coconutJoe/oneLittlePop.ts) are
+  sampled from absolute time. The mix with quiet surf and the board cue
+  is the scene clock. The lab uses the same voice alone.
+- [DeckStance](../src/cutscene/deckStance.ts) fits the board to the sand,
+  the soles to the curved grip and the tail strike to the rear axle. The
+  preview borrows the skater. Its fitted shoes and shorts use temporary
+  geometry and are released on exit. The animation leaves skating physics,
+  saves and the level source alone.
+
+## Checks
+
+```sh
+node tools/coconut-joe/test-joe.mjs
+node tools/coconut-joe/test-stance.mjs
+node tools/coconut-joe/test-master.mjs
+node tools/coconut-joe/test-browser.mjs http://localhost:5173/
+```
+
+Use the actual running server URL including its base path for the last
+command. Set `CHROME_BIN` if needed. The master check needs Blender on
+PATH or `BLENDER_BIN`. It opens a copy in a clean folder, compares evaluated
+vertices, inserts two poses and plays back exported data through the
+browser rig. Set `JOE_FRAME_STEP=1` to compare every frame. The regular
+face check covers both full clips, seam continuity, lip and eye closures,
+the Storm mapping and paired controls. The stance test uses the game
+skater and checks contact through the whole jump and cleanup.
+
+## Asset record
+
+[Key art](../art/coconut-joe/joe-key.webp) and
+[expressions](../art/coconut-joe/joe-poses.webp) are original ImageGen
+modelling studies. The palette combines surf-skate ink, a warm side light
+and a cool edge. [The painted coir](../public/characters/coconut-joe/coir.webp)
+is also from ImageGen. The spoken performance and effects were generated
+with Sound. The character has an original voice.
+
+The shell starts with the largest connected pod of the project's Tripo
+Studio Smart Mesh [barrel cactus](../public/desert-canyon/plants/barrel-cactus.glb).
+[Its manifest](../public/desert-canyon/plants/manifest.json) records task
+`5e59e45d-1797-4d94-83f4-5fadbf5e7b3b`, 4,341 source triangles and
+100 mesh plus 10 texture credits on the original job. The Tripo web app
+was inaccessible during this brief. Reusing that source cost zero new
+Tripo credits. [fit_husk.py](../tools/coconut-joe/fit_husk.py) resculpts
+the pod as a 96 × 49 radial field. Run it from the root with Python 3,
+NumPy and SciPy to rebuild `husk.bin`. The facial loops, topknot, rig,
+drawn surface and animation were authored for Joe. No new provider rig
+was generated. The master and studies stay in `art/`, outside Pages.
+
+| File | SHA-256 |
+| --- | --- |
+| Tripo source GLB | `50e11a7afd0603ce30e186cbb9ffabc258a8fa9c3984f2eb2ad68a0eceff52a0` |
+| husk.bin | `dee58f667cbed1ee40d6247d4841a9333aab2b879c01da153b1b5161f2f1e4da` |
+| Coconut-Joe.blend | `6dbdda18788afff3e6ef630826673c48ec7f911364721d5cffb4b7a4c5c06a5f` |

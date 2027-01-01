@@ -38,7 +38,8 @@ export interface CutsceneMetadata {
 }
 
 export interface CutsceneActorAppearance {
-  readonly head: 'storm' | 'skull' | 'rival';
+  readonly head: 'storm' | 'skull' | 'rival' | 'coconut-joe';
+  readonly joeTake?: 'dialogue' | 'reactions';
   /**
    * Which design of the Storm head to wear. The designs share one facial rig,
    * so any performance plays on any of them. Defaults to the supplied head.
@@ -77,6 +78,10 @@ export interface ProceduralActingBeat {
   /** Elastic squash/stretch accents (-1..+1, planted legs always remain 0). */
   readonly torsoElastic?: number;
   readonly armElastic?: number;
+  /** 0 = standing, 1 = loaded crouch with both shoes planted on the deck. */
+  readonly kneeBend?: number;
+  /** Fraction of the roll from level wheels to tail contact in a deck stance. */
+  readonly tailPop?: number;
   /** Weight [0..1] blending head orientation toward lookAtTarget. */
   readonly lookWeight?: number;
   /** Optional independent facial morph targets (for supporting StormHead instances). */
@@ -87,6 +92,7 @@ export interface ProceduralActingBeat {
 }
 
 export interface ProceduralActingTrack {
+  readonly deckStance?: boolean;
   readonly lookAtTarget?: string;
   readonly breathRateHz?: number;
   readonly breathPhase?: number;
@@ -284,6 +290,12 @@ export function validateCutsceneSequence(seq: CutsceneSequence): string[] {
     if (actorIds.has(actor.id)) errors.push(`Duplicate actor id: ${actor.id}`);
     actorIds.add(actor.id);
     if (actor.role === 'primary-player') primaryCount++;
+    const joe = actor.appearance?.head === 'coconut-joe';
+    if (joe && actor.role !== 'spawnable') errors.push('Coconut Joe must be a supporting actor');
+    const take = actor.appearance?.joeTake;
+    if (take !== undefined && (!joe || (take !== 'dialogue' && take !== 'reactions'))) {
+      errors.push(`Invalid Coconut Joe take on actor ${actor.id}`);
+    }
     const sculpt = actor.appearance?.stormSculpt;
     if (sculpt !== undefined && !Object.prototype.hasOwnProperty.call(STORM_SCULPTS, sculpt)) {
       errors.push(`Actor ${actor.id} has unknown stormSculpt ${String(sculpt)}`);

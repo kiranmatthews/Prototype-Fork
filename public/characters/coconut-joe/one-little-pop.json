@@ -1,0 +1,181 @@
+{
+  "version": 2,
+  "metadata": {
+    "id": "coconut_joe",
+    "title": "One Little Pop",
+    "duration": 16.6,
+    "fps": 60,
+    "coordinateSystem": "three-rh-yup-m",
+    "unrealTarget": {
+      "axisConversion": "three-yup-m-to-ue-zup-cm",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "targetEngine": "Unreal Engine 5.4+ Sequencer"
+    }
+  },
+  "actors": [
+    {
+      "id": "bone",
+      "displayName": "Bone Man",
+      "role": "primary-player",
+      "appearance": {"head": "skull", "showBoard": true},
+      "offset": [-6.88, 0, 0.76],
+      "yawDeg": 36.5,
+      "snapToGround": true,
+      "idleClipId": "player.idle",
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Skull",
+      "transformKeys": [
+        {"t": 0, "offset": [-6.88, 0, 0.76], "yawDeg": 36.5, "easing": "smoothstep"},
+        {"t": 9.17, "offset": [-6.88, 0, 0.76], "yawDeg": 36.5, "easing": "smoothstep"},
+        {"t": 9.254, "offset": [-6.8945, 0.3948, 0.7627], "yawDeg": 36.277, "easing": "easeIn"},
+        {"t": 11.051, "offset": [-7.2045, 8.84, 0.8201], "yawDeg": 31.5, "easing": "easeOut"}
+      ],
+      "proceduralActing": {
+        "breathRateHz": 0.29,
+        "breathPhase": 0.36,
+        "breathAmp": 0.63,
+        "beats": [
+          {"t": 0, "headPitchDeg": -1, "headYawDeg": 21, "headRollDeg": -4, "torsoPitchDeg": 0, "torsoYawDeg": 6, "torsoElastic": -0.06, "armElastic": 0, "leftArmOut": 0.208, "rightArmOut": 0.348, "leftElbowBendDeg": 8, "rightElbowBendDeg": 2, "kneeBend": 0.16},
+          {"t": 0.41, "headPitchDeg": -6, "headYawDeg": 34, "headRollDeg": 6, "torsoPitchDeg": -4, "torsoYawDeg": 10, "torsoElastic": 0.24, "armElastic": 0.08, "leftArmOut": 0.398, "rightArmOut": 0.458, "leftElbowBendDeg": 18, "rightElbowBendDeg": 6, "kneeBend": 0.07},
+          {"t": 1.23, "headPitchDeg": -1, "headYawDeg": 32, "headRollDeg": 5, "torsoPitchDeg": 1, "torsoYawDeg": 12, "torsoElastic": -0.14, "armElastic": -0.06, "leftArmOut": 0.258, "rightArmOut": 0.398, "leftElbowBendDeg": 9, "rightElbowBendDeg": 8, "kneeBend": 0.15},
+          {"t": 1.94, "headPitchDeg": -4, "headYawDeg": 34, "headRollDeg": -7, "torsoPitchDeg": -2, "torsoYawDeg": 12, "torsoElastic": 0.14, "armElastic": 0.06, "leftArmOut": 0.208, "rightArmOut": 0.408, "leftElbowBendDeg": 7, "rightElbowBendDeg": 11, "kneeBend": 0.14},
+          {"t": 2.37, "headPitchDeg": 8, "headYawDeg": 30, "headRollDeg": -4, "torsoPitchDeg": 4, "torsoYawDeg": 11, "torsoElastic": -0.34, "armElastic": -0.09, "leftArmOut": 0.308, "rightArmOut": 0.518, "leftElbowBendDeg": 12, "rightElbowBendDeg": 17, "kneeBend": 0.23},
+          {"t": 2.72, "headPitchDeg": -3, "headYawDeg": 33, "headRollDeg": 0, "torsoPitchDeg": -3, "torsoYawDeg": 10, "torsoElastic": 0.15, "armElastic": 0.12, "leftArmOut": 0.218, "rightArmOut": 0.398, "leftElbowBendDeg": 6, "rightElbowBendDeg": 11, "kneeBend": 0.11},
+          {"t": 3.69, "headPitchDeg": -8, "headYawDeg": 18, "headRollDeg": -2, "torsoPitchDeg": -7, "torsoYawDeg": 8, "torsoElastic": 0.31, "armElastic": 0.17, "leftArmOut": 0.298, "rightArmOut": 0.518, "leftElbowBendDeg": 10, "rightElbowBendDeg": 7, "kneeBend": 0.04},
+          {"t": 4.52, "headPitchDeg": 6, "headYawDeg": 24, "headRollDeg": 1, "torsoPitchDeg": 3, "torsoYawDeg": 8, "torsoElastic": -0.15, "armElastic": -0.05, "leftArmOut": 0.168, "rightArmOut": 0.378, "leftElbowBendDeg": 8, "rightElbowBendDeg": 9, "kneeBend": 0.14},
+          {"t": 5.23, "headPitchDeg": 16, "headYawDeg": 6, "headRollDeg": 2, "torsoPitchDeg": 11, "torsoYawDeg": 2, "torsoElastic": -0.4, "armElastic": -0.08, "leftArmOut": 0.328, "rightArmOut": 0.598, "leftElbowBendDeg": 18, "rightElbowBendDeg": 7, "kneeBend": 0.455},
+          {"t": 5.71, "headPitchDeg": 20, "headYawDeg": 0, "headRollDeg": -2, "torsoPitchDeg": 13, "torsoYawDeg": 1, "torsoElastic": -0.44, "armElastic": -0.11, "leftArmOut": 0.53, "rightArmOut": 0.568, "leftElbowBendDeg": 14, "rightElbowBendDeg": 16, "kneeBend": 0.56},
+          {"t": 6.14, "headPitchDeg": -2, "headYawDeg": 32, "headRollDeg": -5, "torsoPitchDeg": 1, "torsoYawDeg": 10, "torsoElastic": 0.2, "armElastic": 0.15, "leftArmOut": 0.268, "rightArmOut": 0.448, "leftElbowBendDeg": 5, "rightElbowBendDeg": 11, "kneeBend": 0.29},
+          {"t": 6.56, "headPitchDeg": -6, "headYawDeg": 31, "headRollDeg": 4, "torsoPitchDeg": -1, "torsoYawDeg": 11, "torsoElastic": 0.11, "armElastic": 0, "leftArmOut": 0.338, "rightArmOut": 0.458, "leftElbowBendDeg": 7, "rightElbowBendDeg": 8, "kneeBend": 0.19},
+          {"t": 7.66, "headPitchDeg": 8, "headYawDeg": 15, "headRollDeg": -4, "torsoPitchDeg": 5, "torsoYawDeg": 7, "torsoElastic": -0.21, "armElastic": -0.08, "leftArmOut": 0.368, "rightArmOut": 0.578, "leftElbowBendDeg": 12, "rightElbowBendDeg": 14, "kneeBend": 0.35},
+          {"t": 8.13, "headPitchDeg": 13, "headYawDeg": 3, "headRollDeg": -1, "torsoPitchDeg": 8, "torsoYawDeg": 3, "torsoElastic": -0.32, "armElastic": -0.12, "leftArmOut": 0.428, "rightArmOut": 0.518, "leftElbowBendDeg": 19, "rightElbowBendDeg": 8, "kneeBend": 0.4},
+          {"t": 8.65, "headPitchDeg": 3, "headYawDeg": 31, "headRollDeg": 3, "torsoPitchDeg": 3, "torsoYawDeg": 9, "torsoElastic": 0.05, "armElastic": 0.16, "leftArmOut": 0.34, "rightArmOut": 0.405, "leftElbowBendDeg": 9, "rightElbowBendDeg": 16, "kneeBend": 0.31},
+          {"t": 9.083, "headPitchDeg": 9, "headYawDeg": 3, "headRollDeg": -3, "torsoPitchDeg": 19, "torsoYawDeg": 1, "torsoElastic": -0.84, "armElastic": -0.26, "leftArmOut": 1, "rightArmOut": 1, "leftElbowBendDeg": 15, "rightElbowBendDeg": 12, "kneeBend": 0.91, "leftArmRaise": -0.17, "rightArmRaise": -0.14},
+          {"t": 9.17, "headPitchDeg": -1, "headYawDeg": 6, "headRollDeg": 0, "torsoPitchDeg": 15, "torsoYawDeg": 2, "torsoElastic": -0.4, "armElastic": -0.28, "leftArmOut": 1, "rightArmOut": 0.91, "leftElbowBendDeg": 11, "rightElbowBendDeg": 18, "tailPop": 1, "kneeBend": 0.38, "leftArmRaise": 0.12, "rightArmRaise": 0.068},
+          {"t": 9.33, "headPitchDeg": -10, "headYawDeg": 8, "headRollDeg": 5, "torsoPitchDeg": -7, "torsoYawDeg": 4, "torsoElastic": 0.53, "armElastic": 0.22, "leftArmOut": 0.694, "rightArmOut": 0.61, "leftElbowBendDeg": 18, "rightElbowBendDeg": 17, "leftArmRaise": 0.36, "rightArmRaise": 0.32, "tailPop": 0.14, "kneeBend": 0.09},
+          {"t": 9.59, "headPitchDeg": -9, "headYawDeg": 11, "headRollDeg": 0, "torsoPitchDeg": -4, "torsoYawDeg": 3, "torsoElastic": 0.48, "armElastic": 0.41, "leftArmOut": 0.66, "rightArmOut": 0.71, "leftElbowBendDeg": 16, "rightElbowBendDeg": 13, "leftArmRaise": 0.81, "rightArmRaise": 0.73, "kneeBend": 0.19}
+        ],
+        "deckStance": true
+      }
+    },
+    {
+      "id": "joe",
+      "displayName": "Coconut Joe",
+      "role": "spawnable",
+      "appearance": {"head": "coconut-joe", "joeTake": "dialogue"},
+      "offset": [-4.7402, 2.01, 0.0685],
+      "yawDeg": -32.5,
+      "scale": 0.49,
+      "snapToGround": false,
+      "unrealAssetPath": "/Game/Characters/CoconutJoe/SK_CoconutJoe",
+      "transformKeys": [
+        {"t": 0, "offset": [-4.7402, 2.01, 0.0685], "yawDeg": -32.5, "easing": "smoothstep"},
+        {"t": 2.4, "offset": [-4.7526, 2.02, 0.1114], "yawDeg": -32.5, "easing": "smoothstep"},
+        {"t": 4.5, "offset": [-4.7231, 2.0, 0.106], "yawDeg": -31.5, "easing": "smoothstep"},
+        {"t": 5.42, "offset": [-4.7795, 1.91, 0.0758], "yawDeg": -42.5, "easing": "smoothstep"},
+        {"t": 6.6, "offset": [-4.7562, 2.03, 0.0918], "yawDeg": -41.5, "easing": "smoothstep"},
+        {"t": 8.86, "offset": [-4.7347, 1.95, 0.098], "yawDeg": -39.5, "easing": "smoothstep"},
+        {"t": 9.3, "offset": [-4.7427, 1.99, 0.1096], "yawDeg": -39.5, "easing": "smoothstep"},
+        {"t": 9.64, "offset": [-4.7409, 2.01, 0.1195], "yawDeg": -39.5, "easing": "smoothstep"},
+        {"t": 10.25, "offset": [-4.7143, 2.1, 0.0433], "yawDeg": -32.5, "easing": "smoothstep"},
+        {"t": 11.47, "offset": [-4.7322, 2.06, 0.0568], "yawDeg": -31.5, "easing": "smoothstep"},
+        {"t": 11.94, "offset": [-4.7223, 2.05, 0.055], "yawDeg": -6.5, "easing": "smoothstep"},
+        {"t": 13.32, "offset": [-4.7267, 2.042, 0.0863], "yawDeg": -10.5, "easing": "smoothstep"},
+        {"t": 13.94, "offset": [-4.7537, 2.06, 0.0506], "yawDeg": -26.5, "easing": "smoothstep"},
+        {"t": 15.42, "offset": [-4.7617, 2.04, 0.0623], "yawDeg": -22.5, "easing": "smoothstep"},
+        {"t": 15.9, "offset": [-4.7285, 2.01, 0.0765], "yawDeg": -6.5, "easing": "smoothstep"},
+        {"t": 16.6, "offset": [-4.7402, 2.01, 0.0685], "yawDeg": -6.5, "easing": "smoothstep"}
+      ],
+      "proceduralActing": {
+        "beats": [
+          {"t": 0, "headPitchDeg": 8.4},
+          {"t": 1.52, "headPitchDeg": 8.4},
+          {"t": 2.45, "headPitchDeg": 11.8},
+          {"t": 4.4, "headPitchDeg": 11.8},
+          {"t": 5.72, "headPitchDeg": 6},
+          {"t": 6.6, "headPitchDeg": 1.8},
+          {"t": 8.42, "headPitchDeg": 2.1},
+          {"t": 9.35, "headPitchDeg": 0},
+          {"t": 9.58, "headPitchDeg": 1.5, "headYawDeg": 2.5, "headRollDeg": 0.4},
+          {"t": 9.84, "headPitchDeg": 7.3, "headYawDeg": 13.1, "headRollDeg": 1.8},
+          {"t": 10.11, "headPitchDeg": 11.2, "headYawDeg": 14.45, "headRollDeg": 2.3},
+          {"t": 10.62, "headPitchDeg": 10.6, "headYawDeg": 13.2, "headRollDeg": 2.3},
+          {"t": 11.462, "headPitchDeg": 14.1, "headYawDeg": 14.1, "headRollDeg": 1.85},
+          {"t": 11.958, "headPitchDeg": 0, "headYawDeg": 0, "headRollDeg": 0},
+          {"t": 13.43, "headPitchDeg": 0, "headYawDeg": 0, "headRollDeg": 0},
+          {"t": 13.86, "headPitchDeg": 4.65, "headYawDeg": 7.8, "headRollDeg": 1.85},
+          {"t": 14.76, "headPitchDeg": 5.9, "headYawDeg": 9.7, "headRollDeg": 1.8},
+          {"t": 15.418, "headPitchDeg": 6, "headYawDeg": 9.65, "headRollDeg": 1.55},
+          {"t": 15.9, "headPitchDeg": 0, "headYawDeg": 0, "headRollDeg": 0}
+        ]
+      }
+    }
+  ],
+  "cameras": [
+    {
+      "id": "pair",
+      "label": "Easy, Bone Man",
+      "keys": [
+        {"t": 0, "target": "stage", "lookAtOffset": [-5.7822, 1.94, 0.4548], "positionOffset": [-0.0283, -0.198, 0.9999], "fitHeightMul": 4.12, "fitAspectWidthMul": 6, "fovDeg": 24.5},
+        {"t": 2.5, "target": "stage", "lookAtOffset": [-5.7527, 2, 0.4494], "positionOffset": [-0.0539, -0.209, 0.9985], "fitHeightMul": 3.98, "fitAspectWidthMul": 5.87, "fovDeg": 24.5}
+      ]
+    },
+    {
+      "id": "breath",
+      "label": "Breathe",
+      "keys": [
+        {"t": 2.5, "target": "stage", "lookAtOffset": [-4.6751, 2.282, 0.0574], "positionOffset": [-0.0324, -0.216, 0.9996], "fitHeightMul": 3.4, "fitAspectWidthMul": 2.6, "fovDeg": 29.5},
+        {"t": 4.55, "target": "stage", "lookAtOffset": [-4.7074, 2.292, 0.0532], "positionOffset": [-0.0396, -0.222, 0.9989], "fitHeightMul": 3.305, "fitAspectWidthMul": 2.6, "fovDeg": 29.5}
+      ]
+    },
+    {
+      "id": "listen",
+      "label": "Bend your knees",
+      "keys": [
+        {"t": 4.55, "target": "stage", "lookAtOffset": [-6.8727, 0.534, 0.7993], "positionOffset": [0.3452, 0.331, 0.9022], "fitHeightMul": 2.57, "fitAspectWidthMul": 3.55, "fovDeg": 22},
+        {"t": 6.64, "target": "stage", "lookAtOffset": [-6.8727, 0.462, 0.7993], "positionOffset": [0.289, 0.302, 0.9228], "fitHeightMul": 2.32, "fitAspectWidthMul": 3.42, "fovDeg": 22}
+      ]
+    },
+    {
+      "id": "pop",
+      "label": "A little pop",
+      "keys": [
+        {"t": 6.64, "target": "stage", "lookAtOffset": [-5.7589, 1.32, 0.4709], "positionOffset": [-0.0663, -0.0812, 0.9978], "fitHeightMul": 6.14, "fitAspectWidthMul": 6.49, "fovDeg": 20.16},
+        {"t": 9.82, "target": "stage", "lookAtOffset": [-5.7509, 1.34, 0.4592], "positionOffset": [-0.0725, -0.0842, 0.9974], "fitHeightMul": 6.11, "fitAspectWidthMul": 6.46, "fovDeg": 20.16}
+      ]
+    },
+    {
+      "id": "rise",
+      "label": "Say hello to the moon",
+      "keys": [
+        {"t": 9.82, "target": "stage", "lookAtOffset": [-4.9145, 2.338, 0.0336], "positionOffset": [-0.0741, -0.189, 0.9941], "fitHeightMul": 3.423, "fitAspectWidthMul": 2.85, "fovDeg": 27.5},
+        {"t": 16.6, "target": "stage", "lookAtOffset": [-4.7336, 2.242, 0.0439], "positionOffset": [-0.0835, -0.207, 0.9928], "fitHeightMul": 3.202, "fitAspectWidthMul": 2.61, "fovDeg": 27.5}
+      ]
+    }
+  ],
+  "cameraCuts": [
+    {"start": 0, "end": 2.5, "cameraId": "pair", "label": "Easy, Bone Man"},
+    {"start": 2.5, "end": 4.55, "cameraId": "breath", "label": "Breathe"},
+    {"start": 4.55, "end": 6.64, "cameraId": "listen", "label": "Bend your knees"},
+    {"start": 6.64, "end": 9.82, "cameraId": "pop", "label": "A little pop"},
+    {"start": 9.82, "end": 16.6, "cameraId": "rise", "label": "Say hello to the moon"}
+  ],
+  "lights": [],
+  "audio": [
+    {"id": "joe", "src": "one-little-pop-bay.mp3", "start": 0, "volume": 1, "masterClock": true}
+  ],
+  "subtitles": [
+    {"start": 0.61, "end": 2.46, "text": "Easy, Bone Man.", "speakerId": "joe"},
+    {"start": 2.95, "end": 4.16, "text": "Breathe.", "speakerId": "joe"},
+    {"start": 4.81, "end": 6.63, "text": "Bend your knees,", "speakerId": "joe"},
+    {"start": 7.06, "end": 9.69, "text": "and give the board a little pop.", "speakerId": "joe"},
+    {"start": 10.46, "end": 11.38, "text": "Oh!", "speakerId": "joe"},
+    {"start": 12.24, "end": 13.05, "text": "[chuckles]", "speakerId": "joe"},
+    {"start": 13.71, "end": 15.99, "text": "Say hello to the moon for me.", "speakerId": "joe"}
+  ],
+  "directorCues": [
+    {"t": 0, "name": "Coach", "notes": "Keep Bone Man on the left of the axis."},
+    {"t": 9.17, "name": "Launch", "notes": "The pop sends Bone Man past the top of frame. Joe follows him with his gaze."},
+    {"t": 15.7, "name": "Wink", "notes": "Break eyeline to share the joke with the audience."}
+  ]
+}
