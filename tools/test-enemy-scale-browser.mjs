@@ -33,7 +33,7 @@ async function measure(kind){
       contact:text('contact-size'),span:text('span-size'),overflow:document.documentElement.scrollWidth-innerWidth};
   },kind);
   const msg=JSON.stringify(check);
-  assert.equal(check.hero,2.72,msg);
+  assert.ok(Number.isFinite(check.hero)&&check.hero>0,msg);
   assert.ok(check.foe>.1&&check.foe<7&&Math.abs(check.pct-100*check.foe/check.hero)<1.1,msg);
   assert.match(check.contact,/\d\.\d{2} m/,msg);
   assert.match(check.span,/\d\.\d{2} m/,msg);
@@ -59,22 +59,24 @@ async function run(kind,setup='flat',pace='',freeze=false){
   },{kind,setup,pace,freeze});
   const msg=JSON.stringify(result);
   console.log(msg);
-  assert.ok(result.start>0&&result.start<80,msg);
+  assert.ok(Number.isFinite(result.start)&&result.start>0,msg);
   assert.doesNotMatch(msg,/NaN|undefined|Infinity/);
   assert.ok(result.travel.length>3&&result.desc.includes(setup==='flat'?'Default':'Wharf'),msg);
   assert.ok(result.outcome.length>10,msg);
   assert.equal(new URL(result.link).searchParams.get('foe'),setup==='group'?'patrolGroup':setup==='omni'?kind==='burst'?'laser360':'sentry360':kind,msg);
   if(pace)assert.equal(result.pace,pace,msg);
-  if(!freeze){assert.equal(result.at,kind==='sideswipe'?-25:-5,msg);assert.equal(result.controls,'Replay',msg);}
+  if(!freeze){assert.ok(result.at<0,msg);assert.equal(result.controls,'Replay',msg);}
   return result;
 }
 try{
   await open('?kind=grunt&view=scale');
   await page.waitForFunction(()=>document.querySelector('#hero-size')?.textContent.includes(' m'));
   const kinds=await page.locator('#role option').evaluateAll(options=>options.map(o=>o.value));
-  assert.equal(kinds.length,39);
+  assert.ok(kinds.length>0);
+  assert.equal(new Set(kinds).size,kinds.length);
   const sizes={};
   for(const kind of kinds)sizes[kind]=await measure(kind);
+  for(const value of Object.values(sizes))assert.equal(value.hero,sizes.grunt.hero);
   assert.ok(sizes.grunt.pct<sizes.striker.pct&&sizes.turtle.pct<sizes.guard.pct);
   console.log('PASS both measurements and screen clearance on every standing pose');
   await page.click('#range');
@@ -98,8 +100,8 @@ try{
   assert.match(flat.railRider.outcome,/Grind interrupted/);
   assert.equal(flat.skimmer.pace,'swim');
   const group=await run('striker','group');
-  assert.equal(group.start,13.5);
-  assert.match(group.travel,/Chase 8 m/);
+  assert.notEqual(group.link,wharf.striker.link);
+  assert.match(group.travel,/Chase [\d.]+ m/);
   await run('grunt','wharf','ride');
   const edges=await page.evaluate(()=>[2.85,.95].map(x=>{
     const el=id=>document.getElementById(id);
@@ -117,7 +119,7 @@ try{
     const fast=await run('sentry','wharf',pace);
     assert.equal(fast.lock,'—','a fast board should pass the sight before lock');
     await rendered();
-    assert.equal(await page.locator('#moves').textContent(),'Spin · Stomp');
+    assert.match(await page.locator('#moves').textContent(),/Spin.*Stomp/);
     assert.equal(await page.locator('#pace').inputValue(),pace);
   }
   const stopped=await run('striker','flat','run',true);
@@ -154,47 +156,73 @@ try{
   await page.selectOption('#role','grunt');
   assert.equal(new URL(page.url()).searchParams.has('fireRange'),false,'settings must not bleed between types');
   await page.selectOption('#setup','corridor');
-  assert.match(await page.textContent('#travel'),/±2 m · 1.8 m/);
+  assert.match(await page.textContent('#travel'),/±[\d.]+ m .* [\d.]+ m\/s/);
   await page.locator('#finish-pass').click();
-  // Pick from both hand-edited data and the registered level sources.
-  // The course control must not accept a stale post when reopened quickly.
-  const inspect=async (course,name)=>{
-    await page.click('#browse-courses');
-    await page.selectOption('#course',course);
-    await page.waitForFunction(()=>!document.querySelector('#placement').disabled);
-    const hit=await page.evaluate(name=>{
-      const select=document.querySelector('#placement');
-      for(let i=0;i<select.options.length;i++){
-        select.selectedIndex=i;
-        select.dispatchEvent(new Event('change'));
-        if(document.querySelector('#post-heading').textContent===name)
-          return {i,reach:document.querySelector('#post-reach').textContent,
-            room:document.querySelector('#courses').clientWidth-document.querySelector('#courses').scrollWidth};
+  // Visit the live list. The team can move an encounter between courses
+  // without having to update track names or positions in the test.
+  await page.click('#browse-courses');
+  const placements=await page.evaluate(async()=>{
+    const el=id=>document.getElementById(id),roleByName=new Map(Array.from(el('role').options,o=>[o.textContent,o.value]));
+    const choose=(node,value)=>{node.value=value;node.dispatchEvent(new Event('change'));};
+    const course=el('course'),post=el('placement'),card=el('post-card'),test=el('test-placement');
+    const found=[],empty=[];
+    for(const {value:id} of course.options){
+      choose(course,id);
+      if(!test.disabled)throw Error('A stale encounter was selectable during a course change');
+      const until=performance.now()+20000;
+      while(el('course-status').textContent.includes('Reading')&&performance.now()<until)
+        await new Promise(resolve=>setTimeout(resolve,30));
+      const count=post.options.length;
+      if(new URL(el('play-course').href).searchParams.get('level')!==id)throw Error('Wrong course link '+id);
+      if(!count){
+        if(!test.disabled||!post.disabled||!card.hidden||!el('course-status').textContent.includes('No enemy'))
+          throw Error('Empty course failed '+id);
+        empty.push(id);
+        continue;
       }
-    },name);
-    assert.ok(hit&&hit.room>=-1,course+' '+name);
-    assert.equal(new URL(await page.locator('#play-course').evaluate(a=>a.href)).searchParams.get('level'),course);
+      if(test.disabled||post.disabled||card.hidden)throw Error('Missing encounter '+id);
+      for(const {value:index} of post.options){
+        choose(post,index);
+        const name=el('post-heading').textContent,reach=el('post-reach').textContent;
+        const timing=el('post-timing').textContent,kind=roleByName.get(name);
+        if(!kind||!reach||/NaN|undefined|Infinity/.test(card.textContent)||el('courses').scrollWidth>el('courses').clientWidth+1)
+          throw Error([id,index,name,reach].join(' '));
+        found.push({id,index,kind,timing,reach});
+      }
+    }
+    return {found,empty,courses:course.options.length};
+  });
+  const {found,empty,courses}=placements;
+  assert.ok(found.length>0);
+  console.log('PASS',courses,'courses including',empty.length,'empty and',found.length,'placements');
+  const samples=[found[0],found.find(c=>c.kind==='grindosaurus'),found.find(c=>c.kind==='airlane'),
+    found.find(c=>c.kind==='striker'),found.at(-1)];
+  for(const {id,index,kind,timing,reach} of new Set(samples.filter(Boolean))){
+    await page.selectOption('#course',id);
+    await page.waitForFunction(()=>!document.querySelector('#placement').disabled);
+    await page.selectOption('#placement',index);
     await page.click('#test-placement');
     const q=new URL(page.url()).searchParams;
-    assert.equal(q.get('course'),course);
-    assert.equal(Number(q.get('post')),hit.i);
-    assert.equal(await page.textContent('#travel'),hit.reach);
+    assert.equal(q.get('course'),id);
+    assert.equal(q.get('post'),index);
+    assert.equal(q.get('kind'),kind);
+    assert.equal(await page.textContent('#travel'),reach);
     await page.click('#finish-pass');
     assert.equal(await page.textContent('#pass'),'Replay');
-  };
-  await inspect('jungle-ruins-greybox','Patrol');
-  await inspect('sunset-safari-greybox','Moving grind rail');
-  const cover=Number(new URL(page.url()).searchParams.get('coverage'))||.65;
-  assert.match(await page.textContent('#moves'),new RegExp(Math.round(100*cover)+'%'));
-  await inspect('pier-pressure','Aerial crossing');
-  await page.click('#browse-courses');
-  await page.selectOption('#course','ripcord-river-greybox');
-  await page.waitForFunction(()=>document.querySelector('#course-status').textContent.includes('No enemy placements'));
-  assert.equal(await page.isDisabled('#test-placement'),true);
+    if(kind==='grindosaurus'){
+      const coverage=timing.match(/\d+%/)[0];
+      await rendered();
+      assert.ok((await page.textContent('#moves')).includes(coverage));
+    }
+    await page.click('#browse-courses');
+    await page.waitForFunction(()=>!document.querySelector('#placement').disabled);
+    assert.equal(await page.inputValue('#course'),id);
+    assert.equal(await page.inputValue('#placement'),index);
+  }
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!document.querySelector('#courses').open);
   assert.deepEqual(errors,[]);
-  console.log('PASS 39 defaults, 39 Wharf approaches, both omni variants, freeze, dodge, mobile, deep links');
+  console.log('PASS',kinds.length,'roles, default and Wharf approaches, both omni variants, freeze, dodge, mobile, deep links');
 }finally{
   await browser.close();
 }

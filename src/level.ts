@@ -15133,7 +15133,8 @@ export class Level {
     this.checkpoint(gy(-580),-580,gx(-580));
     this.log(gx(-592)-6.5,gx(-592)+6.5,gy(-592),-592);
     cargo(-604,2.4,4,'COUNT / harvest behind the log');
-    this.enemy(-3,-.6,gy(-618.5),-618.5,1.8,'x','turtle',{terrainSupports:true}); // shell reprise; right-hand clear route
+    // Turn inside the bank seam so both diagonal boots stay on the ground.
+    this.enemy(-2.6,-1,gy(-618.5),-618.5,1.8,'x','turtle',{terrainSupports:true});
     for(let i=0;i<4;i++)fruitAt(-622-i*2.4,0,1.5);
     // A visible Nitro frame on the left. The centre/right route stays open;
     // the final green switch credits this optional stock after checkpoint retry.

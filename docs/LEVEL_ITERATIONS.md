@@ -26472,3 +26472,13 @@ The tightest interceptor warning from rest grew from 23 to 29 ticks.
 Seventeen current placements gained floor following. The campaign
 census used source data. Controller tests targeted changed encounters
 and nearby checkpoints.
+
+On the original Jungle Ruins course the last spring now turns inside
+a terrain seam. Its worst sole error dropped from 10.3 to 3.0 cm.
+The same controller tested ten arrivals each for a pass, a spin and a
+stomp on each of five paths. All 150 trials worked. The retained path
+kept the original centre and speed with 40 cm less travel at each end.
+
+The lab exported all 39 bind poses and motion takes to Blender. At
+native resolution, Chromium checked all 35 courses, both directions of
+fire and undo, redo, save and reload of a gun’s reach in a user course.
