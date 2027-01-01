@@ -344,12 +344,17 @@ export class BowlerMotion {
     const facing = key.palm ? new V(...key.palm) : new V(-sign, .23, .22);
     wrist.quaternion.copy(parent).invert().multiply(palm(direction, facing));
     wrist.scale.setScalar(key.size ?? (key.gesture === 'pinch' ? 1.2245 : 1.1));
-    const pose = blendCartoonGlovePose(CARTOON_GLOVE_POSES.open, CARTOON_GLOVE_POSES.fist, key.curl);
+    let pose = blendCartoonGlovePose(CARTOON_GLOVE_POSES.open, CARTOON_GLOVE_POSES.fist, key.curl);
     switch (key.gesture) {
       case 'thumb': pose.thumbCurl = 0; pose.thumbOpposition = 0; break;
-      case 'scratch': pose.indexCurl = key.curl * .36; pose.outerCurl = .84; break;
       case 'splay': pose.spread = .8; pose.thumbOpposition = .07; break;
       case 'pinch': Object.assign(pose, { middleCurl: .16, outerCurl: .25, spread: .74 }); break;
+    }
+    if (key.grip) {
+      const { weight, curls: [thumbCurl, indexCurl, middleCurl, outerCurl] } = key.grip;
+      pose = blendCartoonGlovePose(pose, {
+        thumbCurl, indexCurl, middleCurl, outerCurl, thumbOpposition: .05, spread: .28, cup: .15,
+      }, weight);
     }
     if (key.gesture === 'point' || key.point) {
       const extend = key.point ?? 1;

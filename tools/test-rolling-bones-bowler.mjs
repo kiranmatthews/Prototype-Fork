@@ -2,6 +2,7 @@
 // or golden coordinates: the contacts are read back from the current clip.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { withSkateRuntime } from './jungle-cup-harness.mjs';
 
 const id = 'rolling-bones-greybox';
@@ -10,6 +11,8 @@ const data = JSON.parse(await readFile(new URL('../src/levels/' + id + '.json', 
 // crate sculpts, collectible effects or decorative geometry.
 const props = new Set(['His fist', 'His hand: wrist', 'Beam over the pier', 'His hand under the room',
   'His hand over the table', 'Drumming finger', 'The other stone', 'The other stone: the fire in it',
+  'The hand in the roof', 'The biggest stone', 'A sole passes over',
+  'His eyes', 'His eyes, on his palm', 'His eyes, behind his shoulder',
   'His head, in pieces', 'A hill of bones', 'White from within']);
 data.components = data.components.filter(c => c.t === 'bolt' || c.t === 'bonusplatform' || props.has(c.nm) ||
   c.t === 'mesh' && (c.seen || c.cue?.holds));
@@ -52,6 +55,7 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
   assert.equal(pinch.mesh.layers.mask, 0);
   assert.ok(actor.root.visible);
   assert.ok(!rig.head.visible && rig.arms.right.shoulder.visible);
+  assert.equal(actor.reserves.visible, false, 'the lantern reveals only the gripping arm');
   const open = boltFor('setter');
   const runner = open.trigger.centre.clone();
   storm.update(.01, runner, [], 0);
@@ -62,18 +66,23 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
   assert.ok(!rig.head.visible);
   storm.reset(null);
 
-  for (const name of Object.keys(BOWLER_SHOTS)) {
+  const { actors } = level.boulder.course;
+  for (const [name, key] of Object.entries(BOWLER_SHOTS)) {
     const start = new THREE.Matrix4();
     for (let i = 0; i <= 20; i++) {
       const t = i / 20;
       // Contacts follow the actual flight clock. A player can wait under
       // the raised ball or pass through before the second flash.
-      const overhead = level.boulder.course.actors[1];
-      overhead.aloft = Math.max(0, (t - .33) * boltFor(name).seconds);
-      const pose = bowlerClip(name, t, name === 'overhead' ? overhead.aloft : undefined);
+      const thrower = actors[key.release];
+      if (thrower) {
+        const release = name === 'overhead' ? .33 : name === 'his arm' ? .88 : name === 'two stones' ? .86 : 0;
+        thrower.aloft = Math.max(0, (t - release) * boltFor(name).seconds);
+      }
+      const pose = bowlerClip(name, t, thrower?.aloft);
       show(name, t);
       assert.ok(scale.equals(rig.riderG.scale), name + ' may not scale the skeleton');
       assert.equal(rig.head.visible, !!pose.face, name + ' head visibility');
+      assert.equal(actor.reserves.visible, !!key.rack, name + ' stones follow the chest');
       actor.root.traverseVisible(node => {
         assert.ok(node.matrixWorld.elements.every(Number.isFinite), name + ' invalid ' + node.name);
         if (!node.isMesh) return;
@@ -134,6 +143,56 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
   actor.show(new Map());
   checkPoint(at(palm), onWall.toArray(), 'palm on the wall between flashes');
   setPieces.rest(wall);
+
+  // The roof slides past a planted shoe. Read its world-space ankle and
+  // orientation from the rig, not the position of the cue that carries it.
+  const crossing = body('A sole passes over');
+  const ankle = rig.lower.left.ankle;
+  crossing.mesh.visible = true;
+  crossing.phase = 'moving';
+  function stepAcross(t) {
+    crossing.time = t * crossing.cue.seconds;
+    setPieces.step(crossing);
+    actor.show(new Map());
+    assert.ok(actor.root.visible && rig.lower.left.hip.visible);
+    ankle.updateWorldMatrix(true, false);
+    return ankle.matrixWorld.clone();
+  }
+  const planted = stepAcross(.29), under = at(crossing.mesh);
+  const through = stepAcross(.43);
+  assert.ok(under.distanceTo(at(crossing.mesh)) > 1, 'the cue travels during the plant');
+  assert.ok(planted.elements.every((v, i) => Math.abs(v - through.elements[i]) < 1e-4), 'planted sole');
+  const heel = at(ankle).y;
+  stepAcross(.91);
+  assert.ok(at(ankle).y > heel, 'the heel lifts after contact');
+  setPieces.rest(crossing);
+
+  // The departing hand and the stone are independent moving cues. The
+  // glove must ride up with the stone for the entire lift.
+  const rack = body('The hand in the roof'), biggest = body('The biggest stone');
+  rack.mesh.visible = true;
+  rack.phase = 'moving';
+  rack.time = rack.cue.seconds;
+  setPieces.step(rack);
+  actor.show(new Map());
+  const liftHand = actor.motion.props.right;
+  assert.equal(liftHand.root.parent, rack.mesh);
+  const hold = at(liftHand.wrist).sub(at(biggest.mesh));
+  const floor = at(biggest.mesh);
+  rack.phase = 'leaving';
+  rack.away = true;
+  biggest.phase = 'moving';
+  for (const t of [.1, .5, .85]) {
+    rack.time = t * rack.cue.back;
+    biggest.time = t * biggest.cue.seconds;
+    setPieces.step(rack);
+    setPieces.step(biggest);
+    actor.show(new Map());
+    checkPoint(at(liftHand.wrist).sub(at(biggest.mesh)), hold.toArray(), 'the stone stays in the glove');
+  }
+  assert.ok(at(biggest.mesh).y > floor.y + 1, 'the stone rises');
+  setPieces.rest(rack);
+  setPieces.rest(biggest);
   setPieces.rest(pinch);
 
   // A moving support and a drumming hand can both remain on the screen
@@ -170,32 +229,86 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
   // carry through on both strokes, including the lightning's second pulse.
   const joints = [rig.neck, skull.mesh, rig.arms.right.wrist, rig.arms.right.glove.fingers.index.distal,
     rig.arms.left.wrist, rig.lower.left.ankle, rig.lower.right.ankle];
-  show('let go', 1);
-  const follow = joints.map(at);
-  show('finish', 0);
-  joints.forEach((node, i) => checkPoint(at(node), follow[i].toArray(), 'follow-through ' + node.name));
+  for (const [out, into] of [['let go', 'finish'], ['puzzled', 'offer'], ['offer', 'his arm'], ['like a pin', 'apart']]) {
+    if (into === 'his arm') actors[BOWLER_SHOTS[into].release].aloft = 0;
+    show(out, 1);
+    const follow = joints.map(at);
+    show(into, 0);
+    joints.forEach((node, i) => checkPoint(at(node), follow[i].toArray(), out + ' → ' + into + ' ' + node.name));
+  }
 
-  const { actors } = level.boulder.course;
+  // Load the same skinned artist hands as the browser. A wrist can be
+  // exactly on its mark while a thumb passes right through the ball.
+  const { createRiggedCartoonHandPairFromScene, attachAndSyncRiggedCartoonHandPair, RIGGED_CARTOON_HAND_ASSET_PATH } =
+    await server.ssrLoadModule('/src/character/riggedCartoonHand.ts');
+  const bytes = await readFile(new URL('../public/' + RIGGED_CARTOON_HAND_ASSET_PATH, import.meta.url));
+  navigator.userAgent ??= 'node'; // The headless gamepad stub omits the field that GLTFLoader reads.
+  const source = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  const pair = createRiggedCartoonHandPairFromScene(source.scene);
+  attachAndSyncRiggedCartoonHandPair(pair, rig.arms.left.glove, rig.arms.right.glove);
+  function clearance(side, centre, radius) {
+    const hand = pair[side], point = v();
+    hand.syncFrom(rig.arms[side].glove);
+    hand.root.updateWorldMatrix(true, true);
+    let gap = Infinity;
+    for (const mesh of hand.meshes) {
+      mesh.skeleton.update();
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+        mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+        gap = Math.min(gap, point.distanceTo(centre) - radius);
+      }
+    }
+    return gap;
+  }
   for (const [name, index] of [['let go', 0], ['overhead', 1], ['stride 1', 2], ['two stones', 3]]) {
     const release = actors[index];
     release.aloft = 0;
     show(name, name === 'two stones' ? 1 : .25);
     assert.ok(actor.ball.visible, 'held until launch: ' + name);
     checkPoint(at(actor.ball), release.hand.toArray(), name + ' release point');
+    const ready = at(rig.arms.right.wrist);
+    show(name, 1);
+    checkPoint(at(rig.arms.right.wrist), ready.toArray(), name + ' maintains the hold if the rider waits');
+    const sides = name === 'overhead' ? ['left', 'right'] : ['right'];
+    const { r, mesh } = release.stone;
+    for (const side of sides)
+      assert.ok(Math.abs(clearance(side, release.hand, r)) < .02 * r, name + ' ' + side + ' cups the ball');
     release.phase = 'dropping';
-    show(name, .3);
-    assert.ok(!actor.ball.visible, 'no second ball in flight: ' + name);
+    for (let i = 0; i < 18; i++) {
+      level.boulder.course.update(1 / 60, player.pos);
+      show(name, Math.min(1, (release.delay + release.aloft) / boltFor(name).seconds));
+      assert.ok(!actor.ball.visible, 'no second ball in flight: ' + name);
+      for (const side of sides) {
+        const gap = clearance(side, at(mesh), r);
+        assert.ok(gap > -.02 * r, name + ' ' + side + ' clips the throw by ' + -gap + ' m');
+      }
+    }
     release.phase = 'waiting';
   }
+  pair.left.root.removeFromParent();
+  pair.right.root.removeFromParent();
 
   const stone = level.boulder.course.actors.find(a => a.stone.mesh.userData.bowlerSkull);
   assert.ok(stone && stone.hand);
   assert.equal(actor.rollingSkull.mesh.parent, stone.stone.mesh);
   assert.equal(actor.rollingSkull.mesh.scale.y, 2 * stone.stone.r);
+  stone.aloft = 0;
+  const { body: coals, pair: eyes } = actor.eyes.get('his arm');
+  coals.phase = 'waiting';
+  coals.time = coals.cue.delay + coals.cue.seconds + .01;
+  setPieces.step(coals);
+  assert.equal(coals.phase, 'done');
   show('his arm', 1);
   checkPoint(skull.mesh.getWorldPosition(v()), stone.hand.toArray(), 'release marker');
   const orientation = node => node.getWorldQuaternion(new THREE.Quaternion());
-  const held = orientation(skull.mesh);
+  const held = orientation(skull.mesh), heldJaw = skull.mesh.morphTargetInfluences[0];
+  assert.ok(!eyes.glow.visible, 'only the real sockets during a flash');
+  const light = skull.mesh.localToWorld(v().set(0, -.051, .18));
+  actor.show(new Map());
+  assert.ok(eyes.glow.visible, 'his eyes can remain in the dark');
+  const embers = eyes.glow.geometry.attributes.position, centre = v();
+  for (let i = 0; i < embers.count; ++i) centre.add(v().fromBufferAttribute(embers, i));
+  checkPoint(eyes.glow.localToWorld(centre.divideScalar(embers.count)), light.toArray(), 'coals sit in the sockets');
   const rolling = actor.rollingSkull.mesh;
   const jaw = () => rolling.morphTargetInfluences[0];
   stone.stone.mesh.visible = true;
@@ -203,9 +316,12 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
   stone.aloft = 0;
   level.skullShow.update(level.boulder.course);
   assert.ok(held.angleTo(orientation(rolling)) < 1e-5, 'no change of orientation at the hand');
-  assert.ok(Math.abs(jaw() - skull.mesh.morphTargetInfluences[0]) < 1e-5, 'no jaw pop at release');
+  assert.ok(Math.abs(jaw() - heldJaw) < 1e-5, 'no jaw pop at release');
   show('his arm', .75);
   assert.equal(rig.head.visible, false, 'no double head in flight');
+  actor.show(new Map());
+  assert.ok(!eyes.glow.visible, 'no eyes left behind when the skull flies');
+  setPieces.rest(coals);
   stone.aloft = stone.flight;
   level.skullShow.update(level.boulder.course);
   assert.ok(orientation(rolling).angleTo(orientation(stone.stone.mesh)) < 1e-5, 'road owns the final spin');
@@ -287,5 +403,5 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
   level.resetSetPieces(true);
   assert.ok(setPieces.visited && !pinch.mesh.visible, 'the opening hold only plays once per visit');
   assert.equal(actor.root.visible, false, 'a retry cannot strand a giant hand over the player');
-  console.log('Rolling Bones bowler passed • %d shots, live rig contacts, replay, skull release and player isolation', Object.keys(BOWLER_SHOTS).length);
+  console.log('Rolling Bones bowler passed • %d shots, skinned grips and releases, replay, skull release and player isolation', Object.keys(BOWLER_SHOTS).length);
 }, { levelEntry: { id, name: data.name, data } });

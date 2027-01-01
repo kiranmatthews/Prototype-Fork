@@ -3,7 +3,7 @@ import type { BoulderChase } from './boulderChase';
 import { bowlerClip, type InsertArm, type Point } from './character/bowlerClips';
 import { BowlerFragments } from './character/bowlerFragments';
 import { BowlerMotion } from './character/bowlerMotion';
-import { BowlerSkull } from './character/bowlerSkull';
+import { BowlerEyes, BowlerSkull } from './character/bowlerSkull';
 import { paintedStone } from './hazardVisuals';
 import type { CustomComponent } from './level';
 import { BOWLER_SHOTS } from './levels/rolling-bones-bowler';
@@ -20,6 +20,11 @@ const LID = 'The lid in his hand', BOARDS = 'His hand full of planks';
 const SPARE = 'The other stone', HEAP = 'A hill of bones';
 const INSERTS = new Set([HAND, FIST, WALL, SOLE, 'Slap 2']);
 const GRIPS = new Set([RACK, TABLE, FLIP, 'Slap 1', 'Slap 3']);
+const EYES = new Map([
+  ['His eyes catch fire', 'rim'], ['His eyes over the tower', 'two stones'],
+  ['His eyes over the hill', 'cheers'], ['His eyes, wide open', 'spare'],
+  ['His eyes', 'puzzled'], ['His eyes, on his palm', 'offer'], ['His eyes, behind his shoulder', 'his arm'],
+]);
 const DETAILS = new Set(['His forefinger', 'His thumb', 'His ring', 'The ring on it', 'Drumming finger']);
 
 /** The greybox's editable bodies mark the blocking of each lightning shot.
@@ -36,6 +41,7 @@ export class RollingBonesBowler {
   private readonly grips: SetPieceBody[] = [];
   private readonly taps: SetPieceBody[] = [];
   private readonly embers: THREE.Mesh[] = [];
+  private readonly eyes = new Map<string, { body: SetPieceBody; pair: BowlerEyes }>();
   private chase?: BoulderChase;
   private beam?: SetPieceBody;
   private fragments?: BowlerFragments;
@@ -47,6 +53,8 @@ export class RollingBonesBowler {
   private readonly ball = new THREE.Mesh(this.stone,
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, fog: false }));
   private readonly spare = new THREE.Group();
+  private readonly reserves = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2),
+    new THREE.MeshStandardMaterial({ color: '#4a4660', roughness: .8, metalness: .12, fog: false }), 4);
 
   constructor() {
     this.root.name = 'The bowler';
@@ -54,7 +62,18 @@ export class RollingBonesBowler {
     this.root.visible = false;
     this.root.add(this.stage);
     this.stage.add(this.motion.rig.riderG, this.ball, this.spare);
-    for (const stone of [this.ball, this.spare]) {
+    // The rack empties as the storm progresses. Fit it inside the real
+    // ribcage and inherit the chest's bend and twist on every frame.
+    const { chest, riderG } = this.motion.rig;
+    const seats = [[-4, -3, .35, 3.25], [4, -3, .35, 3.25], [3.85, 3.74, -1.55, 3.05], [-3.85, 3.74, -1.55, 3.05]];
+    seats.forEach(([x, y, z, r], i) => {
+      const s = r / riderG.scale.x;
+      this.reserves.setMatrixAt(i, new THREE.Matrix4().makeScale(s, s, s)
+        .setPosition(new V(x, y, z).divideScalar(riderG.scale.x)));
+    });
+    this.reserves.computeBoundingSphere();
+    chest.add(this.reserves);
+    for (const stone of [this.ball, this.spare, this.reserves]) {
       stone.name = 'The bowler’s stone';
       stone.userData.visualOnly = true;
       stone.raycast = () => {};
@@ -133,11 +152,16 @@ export class RollingBonesBowler {
       if (INSERTS.has(name)) this.inserts.set(name, body);
       if (GRIPS.has(name)) this.grips.push(body);
       if (name === 'Drumming finger') this.taps.push(body);
-      if (name.startsWith('His eyes') || name.endsWith(' in the eye')) this.embers.push(mesh);
+      const shot = EYES.get(name);
+      if (shot && this.markers.has(shot)) this.eyes.set(shot, { body, pair: new BowlerEyes(mesh, body.home) });
+      else if (name.startsWith('His eyes') || name.endsWith(' in the eye')) this.embers.push(mesh);
       // Leave visibility to SetPieces. In particular the opening pinch
       // holds movement exactly as long as the original body is visible.
       if (INSERTS.has(name) || GRIPS.has(name) || DETAILS.has(name) || name.startsWith('His hand: ')) mesh.layers.disableAll();
     }
+    // A pair can light up before the first flash, including on a retry.
+    for (const name of this.eyes.keys()) this.perform(name, 0, true);
+    this.show(new Map());
   }
 
   show(shown: ReadonlyMap<string, StormBolt>, flash = 0): void {
@@ -154,8 +178,14 @@ export class RollingBonesBowler {
     }
     // The detached coals are visible only between the flashes.
     for (const ember of this.embers) if (shot) ember.layers.disableAll(); else ember.layers.enable(0);
+    const thrown = this.chase?.actors[BOWLER_SHOTS['his arm'].release!];
+    for (const [name, { body, pair }] of this.eyes) {
+      const airborne = thrown && thrown.phase !== 'waiting' && name === 'his arm';
+      pair.glow.visible = !shot && !airborne;
+      if (body.phase === 'ready' && body.mesh.visible) pair.reset();
+    }
     this.root.visible = false;
-    this.ball.visible = this.spare.visible = false;
+    this.ball.visible = this.spare.visible = this.reserves.visible = false;
     if (shot) {
       const name = shot.data.shows!;
       // Without a second pulse the key light has gone by 48% of the
@@ -171,6 +201,7 @@ export class RollingBonesBowler {
         if (!this.markers.has(key)) continue;
         this.perform(key, 1);
         this.motion.cropToHand();
+        this.reserves.visible = false;
         // The arm leaves on the set piece's pivot, under its existing
         // easing and contact clock. The actor is never its own timer.
         const q = body.mesh.quaternion.clone().multiply(body.home.quaternion.clone().invert());
@@ -181,7 +212,7 @@ export class RollingBonesBowler {
     }
   }
 
-  private perform(name: string, t: number): void {
+  private perform(name: string, t: number, opening = false): void {
     const marker = this.markers.get(name)!, key = BOWLER_SHOTS[name];
     this.root.visible = true;
     this.root.position.fromArray(marker.p);
@@ -190,7 +221,9 @@ export class RollingBonesBowler {
     this.stage.position.fromArray(key.offset);
     this.stage.rotation.set(0, rad(key.yaw), 0);
     this.stage.scale.setScalar(key.scale ?? 1);
-    const throwing = name === 'overhead' ? this.chase?.actors[1] : undefined;
+    this.reserves.count = key.rack ?? 0;
+    this.reserves.visible = this.reserves.count > 0;
+    const throwing = key.release === undefined ? undefined : this.chase?.actors[key.release];
     const pose = bowlerClip(name, t, throwing?.aloft);
     const pinch = this.inserts.get(HAND);
     if (name === 'setter' && pinch) {
@@ -236,8 +269,7 @@ export class RollingBonesBowler {
       hand.size = 1.1 + (reach.size! - 1.1) * take;
     }
     if (pose.ball || name === 'let go' || name === 'stride 1') {
-      const release = name === 'overhead' ? 1 : name === 'stride 1' ? 2 : name === 'two stones' ? 3 : 0;
-      const actor = this.chase?.actors[release];
+      const actor = throwing ?? this.chase?.actors[0];
       const hand = actor?.hand;
       if ((!actor || actor.phase === 'waiting') && (pose.ball || hand)) {
         this.ball.visible = true;
@@ -247,9 +279,9 @@ export class RollingBonesBowler {
         if (pose.ball) this.ball.position.fromArray(pose.ball);
         else this.ball.position.copy(this.stage.worldToLocal(hand!.clone()));
         this.ball.rotation.set(-.65 + .42 * t, .42, -.38);
-        if (actor && (release !== 0 || name === 'let go')) {
+        if (actor && key.release !== undefined) {
           const q = this.stage.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(actor.stone.mesh.quaternion);
-          this.ball.quaternion.slerp(q, !pose.ball ? 1 : release === 1 ? ease(t, 0, .2) : ease(t, .31, .68));
+          this.ball.quaternion.slerp(q, !pose.ball ? 1 : name === 'overhead' ? ease(t, 0, .2) : ease(t, .31, .68));
         }
       }
     }
@@ -259,6 +291,8 @@ export class RollingBonesBowler {
       this.spare.rotation.set(-.4 * (1 - ease(t, .18, .65)), -.7 * (1 - ease(t, 0, .65)), 0);
     }
     this.motion.pose(pose, t);
+    this.eyes.get(name)?.pair.follow(this.motion.skull.mesh, opening);
+    if (opening) return;
     const rig = this.motion.rig;
     // If the echo overlaps the launch, his head is already in flight.
     if (name === 'his arm' || name === 'offer') {
@@ -320,12 +354,18 @@ export class RollingBonesBowler {
     this.stage.rotation.set(0, 0, 0);
     this.stage.scale.setScalar(1);
     this.motion.pose({}, 0);
-    const progress = ease(body.time, 0, body.cue.seconds ?? 1);
     switch (name) {
-      case SOLE:
-        this.motion.shoe([-2, 3.4 + 4 * Math.sin(progress * Math.PI), 0], [1, 29, -7],
-          [-13 + 32 * progress, 179, 6 - 12 * progress]);
+      case SOLE: {
+        // The cue travels across the room at constant speed. Arrest the
+        // foot over the opening while the knee keeps passing overhead.
+        const t = body.time / (body.cue.seconds ?? 1);
+        const land = 1 - ease(t, 0, .25), lift = ease(t, .47, .94);
+        const plant = body.mesh.worldToLocal(body.home.position.clone()).add(new V(-1.1, 1.44, -29.5));
+        const ankle = plant.lerp(new V(-1.1, 9, -6), land).lerp(new V(-3, 11, -5), lift);
+        const knee = ankle.clone().add(new V(2, 28, -5 - 14 * land + 11 * lift));
+        this.motion.shoe(ankle.toArray(), knee.toArray(), [22 * lift - 10 * land, 166, 0], true);
         break;
+      }
       case 'Slap 2':
         this.motion.hand(this.roofSlap(body), 'left');
         break;
@@ -351,8 +391,11 @@ export class RollingBonesBowler {
         break;
       }
       case RACK:
-        this.motion.grip(mesh, 'right', { wrist: [-1.4, -3.3, -6.3], pole: [3, 23, 9], shoulder: [12, 48, -7], fingers: [0, -.25, 1],
-          palm: [0, -1, -.25], curl: body.phase === 'moving' ? .18 + .34 * progress : .52, size: 1 });
+        // Grip the 4.8 m stone on the camera side of the roof beam. The
+        // thumb opposes the fingers, with the ring clear of the lintel.
+        this.motion.grip(mesh, 'right', { wrist: [-3.415, -2.492, .608], pole: [3, 20, 12], shoulder: [9, 48, 1],
+          fingers: [.385, -.573, -.723], palm: [-.19, -.816, .546],
+          curl: body.phase === 'moving' ? .18 + .14 * progress : .32, size: .937 });
         break;
       case TABLE:
         this.motion.grip(mesh, 'right', { wrist: [1, -1.46, 1.26], pole: [5, 24, -16], shoulder: [23, 45, -27], curl: .2,
@@ -409,6 +452,9 @@ export class RollingBonesBowler {
     this.root.removeFromParent();
     this.stone.dispose();
     this.ball.material.dispose();
+    this.reserves.geometry.dispose();
+    this.reserves.material.dispose();
+    this.reserves.dispose();
     this.fragments?.dispose();
     this.rollingSkull.dispose();
     this.motion.dispose();

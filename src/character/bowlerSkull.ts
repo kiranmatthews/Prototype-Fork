@@ -139,3 +139,55 @@ export class BowlerSkull {
     this.mesh.material.dispose();
   }
 }
+
+/** The level draws pairs of coals in the dark. Keep their cue, colours
+ * and motion, but register the two equal halves about the centres of the
+ * amber patches in the Meshy head. The next flash replaces them. */
+export class BowlerEyes {
+  readonly glow: THREE.Mesh;
+  private readonly sockets = new THREE.Matrix4();
+  private readonly rest: THREE.Matrix4;
+  private readonly start = new THREE.Matrix4();
+  private readonly inverse = new THREE.Matrix4();
+
+  constructor(private readonly source: THREE.Mesh, home: { position: THREE.Vector3; quaternion: THREE.Quaternion }) {
+    const attribute = source.geometry.getAttribute('position'), half = attribute.count / 2;
+    const mean = (offset: number) => {
+      const sum = new THREE.Vector3(), point = new THREE.Vector3();
+      for (let i = offset; i < offset + half; ++i) sum.add(point.fromBufferAttribute(attribute, i));
+      return sum.divideScalar(half);
+    };
+    const a = mean(0), b = mean(half), mid = a.clone().lerp(b, .5);
+    const axis = b.sub(a), span = axis.length();
+    this.sockets.compose(new THREE.Vector3(0, -.051, .18),
+      new THREE.Quaternion().setFromUnitVectors(axis.normalize(), new THREE.Vector3(1, 0, 0)),
+      new THREE.Vector3().setScalar(.311 / Math.max(span, .001)));
+    this.sockets.multiply(new THREE.Matrix4().makeTranslation(-mid.x, -mid.y, -mid.z));
+    this.rest = new THREE.Matrix4().compose(home.position, home.quaternion, source.scale).invert();
+    const glow = this.glow = new THREE.Mesh(source.geometry, source.material);
+    glow.name = source.name + ' (sockets)';
+    glow.matrixAutoUpdate = false;
+    glow.userData.visualOnly = glow.userData.noShadow = true;
+    glow.raycast = () => {};
+    source.layers.disableAll();
+    source.add(glow);
+  }
+
+  follow(head: THREE.Mesh, opening = false): void {
+    head.updateWorldMatrix(true, false);
+    const { matrix } = this.glow;
+    matrix.copy(head.matrixWorld);
+    if (this.source.parent) {
+      this.source.parent.updateWorldMatrix(true, false);
+      matrix.premultiply(this.inverse.copy(this.source.parent.matrixWorld).invert());
+    }
+    matrix.premultiply(this.rest).multiply(this.sockets);
+    if (opening) this.start.copy(matrix);
+    this.glow.matrixWorldNeedsUpdate = true;
+  }
+
+  reset(): void {
+    this.glow.matrix.copy(this.start);
+    this.glow.matrixWorldNeedsUpdate = true;
+  }
+}

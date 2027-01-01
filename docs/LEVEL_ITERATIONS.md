@@ -26431,15 +26431,21 @@ finished around minute 42.
 [Rolling Bones](ROLLING_BONES_GREYBOX.md#pieces-that-belong-together)
 now gives the bowler his own instance of Boneman’s rig, about 110 m tall.
 He sets the rider down, bowls, runs behind the viaduct and finally throws
-his own head. The follow-through keeps his stance foot planted across two
-flashes. At the last door the light comes through his sockets and teeth,
-then his crown and jaw break up with the debris. The level data, collision
-surfaces and recording of the player’s inputs are unchanged.
+his own head. His foot stays planted through the follow-through, and
+his fingers stay with the skull from the temple to the backswing. At the
+last door the light comes through his sockets and teeth, then his crown
+and jaw break up with the debris. The level data, collision surfaces
+and recording of the player’s inputs are unchanged.
 
 Checked all 41 shots, the moving grips, the skull handoff, retries and
 player isolation with `node tools/test-rolling-bones-bowler.mjs`. The
-2,956 m route ran without a death, including a stop to watch the finale.
-A separate run recovered from deliberate misses at 300 m and 900 m.
-Level validation, storm, set pieces, Character Lab and all 52 player clips
-passed. The separate waterwheel editing and chase turn tests also failed
-on the unchanged parent revision.
+test loads the skinned hands and follows each stone through the first
+18 frames of flight. At MAX/native, the production build played the
+opening, jumped to the next checkpoint and back, and restarted from
+the menu without a page error. The 2,956 m ride finished without a death,
+including a stop to watch the finale. A separate run recovered from
+deliberate misses at 300 m and 900 m.
+
+Level validation, Character Lab, all 52 player clips, `test-storm.mjs`
+and `test-set-pieces.mjs` passed. The waterwheel editing and chase
+turn tests failed here and on the unchanged parent revision.

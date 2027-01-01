@@ -16,9 +16,10 @@ export interface Arm {
   release?: number;
   point?: number;
   support?: number;
+  grip?: { weight: number; curls: FingerCurls };
   size?: number;
   taps?: [number, number, number, number];
-  gesture?: 'pinch' | 'thumb' | 'point' | 'scratch' | 'splay';
+  gesture?: 'pinch' | 'thumb' | 'point' | 'splay';
 }
 export type InsertArm = Arm & { shoulder: Point };
 export interface Leg {
@@ -73,11 +74,57 @@ function onToe(pitch: number): number {
 }
 const up: Point = [0, 1, 0], down: Point = [0, -1, 0], ahead: Point = [0, 0, 1];
 
-// Palm shelf below the equator. Slide the wrist back along the fingers
-// by one palm length so the thumb and outer digit cup the sides.
-function carry(center: Point, radius: number, pole: Point, dx: number, dz: number): Arm {
-  const [x, y, z] = center;
-  return arm([x - 7 * dx, y - radius - 2.4, z - 7 * dz], pole, .27, [dx, 0, dz], up);
+// Measured against Boneman’s skinned glove. The vector from the wrist
+// to the centre has three components, across the palm, out of it and
+// along the fingers. A closing thumb displaces a stone towards the outer
+// digit. A single curl for all four digits pushes the thumb through it.
+type FingerCurls = [thumb: number, index: number, middle: number, outer: number];
+interface Grip { seat: Point; curls: FingerCurls }
+const lane: Grip = { seat: [1.4, 9.62, 8.14], curls: [.126, .383, .246, .199] };
+const high: Grip = { seat: [1.31, 9.32, 8.08], curls: [.125, .39, .254, .21] };
+const running: Grip = { seat: [.71, 7.92, 8.45], curls: [.124, .353, .236, .215] };
+const fire: Grip = { seat: [.38, 7.37, 8.57], curls: [.122, .338, .216, .231] };
+
+function cup(hand: Arm, center: Point, grip: Grip, weight = 1, left = false): Arm {
+  if (weight <= 0) return hand;
+  const [across, height, length] = grip.seat;
+  const reach = new THREE.Vector3(...hand.fingers!).normalize();
+  const edge = new THREE.Vector3(...hand.palm!).cross(reach).normalize();
+  const normal = new THREE.Vector3().crossVectors(reach, edge);
+  const seat = new THREE.Vector3(...center).addScaledVector(edge, left ? across : -across)
+    .addScaledVector(normal, -height).addScaledVector(reach, -length);
+  hand.wrist = new THREE.Vector3(...hand.wrist).lerp(seat, weight).toArray();
+  hand.grip = { weight, curls: grip.curls };
+  return hand;
+}
+
+function carry(center: Point, grip: Grip, pole: Point, dx: number, dz: number, left = false): Arm {
+  return cup(arm(center, pole, .25, [dx, 0, dz], up), center, grip, 1, left);
+}
+
+function aim(face: Point): THREE.Euler {
+  const [x, y, z] = face.map(THREE.MathUtils.degToRad);
+  return new THREE.Euler(x, y, z, 'YXZ');
+}
+
+// Keep the heel of the hand under the skull as it turns. The fingertips
+// under the jaw give way as the mouth opens, even in the backswing.
+function carryHead(center: Point, face: Point, jaw: number, pole: Point, tilt = 0): Arm {
+  const open = ease(jaw, 0, 19);
+  const rotation = aim(face);
+  const direction = (p: Point): Point => new THREE.Vector3(...p).applyEuler(rotation).toArray();
+  // Rotate the grip from the side of the head to the underside of
+  // the chin without sending the wrist through the neck.
+  const a = Math.PI / 3 * tilt, c = Math.cos(a), s = Math.sin(a);
+  const hand = arm(center, pole, .27, direction([.27 * c, -.27 * s, .96]), direction([s, c, 0]));
+  const shift = tilt * (1 - tilt);
+  return cup(hand, center, {
+    seat: [3.91 - .75 * open - 3.76 * tilt - .35 * shift,
+      12.35 + 1.33 * open + 1.05 * tilt - 2.6 * shift,
+      6.72 - 1.05 * open - 2.94 * tilt + 6.5 * shift],
+    curls: [.14 + .069 * open + .09 * tilt, .33 + .11 * open + .37 * tilt,
+      .05 + .02 * open + .47 * tilt ** 3, .01 + .44 * tilt ** 4],
+  });
 }
 
 function pin(t: number): BowlerPose {
@@ -108,7 +155,7 @@ function windup(t: number, waiting: boolean): BowlerPose {
     body: {
       hips: [-5 - 3 * swing, 40 - 4 * load, -4], neck: [-1 - 6 * swing, 72 + 6 * swing - 5 * load, 7],
       twist: -27 - 12 * swing,
-      right: carry(ball, 8.5, [-34, 55 + 9 * swing, -23], -.9, -.43),
+      right: carry(ball, lane, [-34, 55 + 9 * swing, -23], -.9, -.43),
       left: waiting
         ? arm([24, 68 + 4 * flick, 29], [26, 51, 16], .16 + .6 * flick, [-.1, .3 + flick, 1], up, 'point')
         : arm([26 + 4 * lift, 55 - 12 * swing, 28 - 5 * swing], [23, 48, 20], .16, [.6, -.49, .62], down, 'splay'),
@@ -128,7 +175,7 @@ function bowl(t: number, headless: boolean): BowlerPose {
   const swingZ = Math.cos(a) - Math.cos(THREE.MathUtils.degToRad(52));
   const x = headless ? -6 : -3, y = headless ? 12 : 13, z = headless ? 50 : 42;
   const heel = ease(t, .09, .56);
-  return {
+  const pose: BowlerPose = {
     face: headless ? undefined : [26 - 10 * rise, 3 + 6 * follow, -15 + 12 * sweep],
     jaw: 9 + 17 * sweep - 13 * follow, accent: .22,
     body: {
@@ -144,6 +191,20 @@ function bowl(t: number, headless: boolean): BowlerPose {
       legR: foot(-13 + 30 * heel, -21 + 6 * heel, -28 - 30 * heel, onToe(28 + 15 * heel) + 6 * heel, 28 + 15 * heel, -14 * heel),
     },
   };
+  if (!headless) {
+    // Trail the ball with the heel of the hand. Unroll the fingers as
+    // the wrist swings outside the launch line, then lift at the elbow.
+    const side = beat(t, 0, .21, .53);
+    const hand = pose.body!.right, cradle = 1 - ease(t, 0, .28);
+    hand.wrist[0] -= 12 * side;
+    hand.wrist[2] -= 6 * side;
+    hand.fingers![0] -= .06 * cradle;
+    hand.fingers![1] -= .73 * cradle;
+    hand.palm![0] -= .52 * cradle;
+    hand.palm![2] += .93 * cradle;
+    cup(hand, [-2.944, 24, 48.676], lane, 1 - ease(t, 0, .18));
+  }
+  return pose;
 }
 
 function balance(t: number, name: string): BowlerPose {
@@ -167,7 +228,9 @@ function balance(t: number, name: string): BowlerPose {
     right.wrist[0] -= 4 * lean;
     right.wrist[1] += 4 * lean - 9 * recover;
     right.wrist[2] += 8 * lean;
-    right.fingers = [.3 + .36 * recover, 1 - .88 * recover, .48 + .34 * lean];
+    right.fingers![0] += .36 * recover;
+    right.fingers![1] -= .88 * recover;
+    right.fingers![2] += .34 * lean;
     right.point = ease(t, .03, .24);
     b.left.wrist = [38 - 4 * lean, 50 - 5 * lean, -7];
     b.legR!.ankle[0] += 5 * lean;
@@ -213,11 +276,15 @@ function rack(t: number, name: string, flight?: number): BowlerPose {
     // The second ball is released just after the reveal. Gather it behind
     // the crown, stretch onto the front foot and whip both arms through.
     const raise = ease(t, 0, .2), aloft = flight ?? (t - .33) * 1.1;
-    const release = ease(aloft, 0, .34), spread = ease(aloft, .02, .26);
+    // His left hand has to clear the diagonal path of the ball before
+    // either wrist sweeps forwards. Let the elbows lead the follow-through.
+    const release = ease(aloft, 0, .42), spread = ease(aloft, .01, .22);
+    const whip = ease(aloft, .075, .45);
     const ball: Point = [0, 115 + 8.4 * raise, -10 + 16 * raise];
-    const throwArm = (s: number) => arm([s * (11.5 + 14 * spread), ball[1] - 8 - 48 * release, ball[2] + 41 * release],
+    const throwArm = (s: number) => cup(arm([s * (11.5 + 14 * spread), ball[1] - 8 - 48 * release, ball[2] + 41 * whip],
       [s * 29, 94 - 17 * release, 12 + 12 * release], .29 - .25 * spread,
-      [-.13 * s, 1 - 1.3 * release, 1.3 * release], [-s, .4 - release, 0], 'splay');
+      [-.13 * s, 1 - 1.3 * whip, 1.3 * whip], [-s, .4 - release, .99 * (1 - whip)], 'splay'),
+      ball, high, 1 - ease(aloft, .035, .27), s > 0);
     return {
       ball, face: [-25 + 42 * release, -8 + 14 * release, -7 + 12 * release], jaw: 7 + 20 * release,
       accent: .13, body: {
@@ -348,8 +415,10 @@ function stride(t: number, n: number): BowlerPose {
     const blend = (a: Point, b: Point): Point => new THREE.Vector3(...a).lerp(new THREE.Vector3(...b), leave).toArray();
     front.wrist = blend([-14, 94, 49], front.wrist);
     front.elbow = blend([-22, 81, 32], front.elbow!);
-    front.fingers = blend([.15, .4, 1], front.fingers!);
+    front.fingers = blend([-.25, -.29, 1], front.fingers!);
+    front.palm = blend([-.86, .55, .04], front.palm!);
     front.curl *= leave;
+    cup(front, [-14, 99, 59], running, 1 - ease(t, .06, .24));
   }
   return {
     shadow: true, face: [11 - 10 * flight, -33 - 11 * swing, 6 * sign * phase], jaw: 14 + 9 * flight, accent: .21,
@@ -413,14 +482,16 @@ function tower(t: number, name: string): BowlerPose {
   };
   if (name === 'two stones') {
     const weigh = beat(t, .03, .29, .68), show = ease(t, 0, .65);
+    const turn = ease(t, .35, .82);
     const ball: Point = [-40 - 5 * weigh, 113 - 14 * weigh, 8 - 8 * weigh];
     const spare: Point = [41 - show, 96 + 17 * show + 8 * weigh, 6 + 2 * show];
     return {
       ball, spare, face: [15, -24 + 47 * show, 14 - 26 * show], jaw: 7 + 12 * weigh,
       body: {
         hips: [-2 + 4 * show, 48, 0], neck: [4 - 7 * show, 85 - 3 * weigh, 2], twist: -12 + 21 * show,
-        left: carry(spare, 6.5, [32, 68, -2], .86, .5),
-        right: carry(ball, 8.5, [-34, 73 - 7 * weigh, 4], -.86, .5),
+        left: carry(spare, fire, [32, 68, -2], .86, .5, true),
+        right: cup(arm(ball, [-34, 73 - 7 * weigh, 4], .25,
+          [-.86, .15 * turn, .5 - .16 * turn], [.32 * turn, 1 - 1.14 * turn, turn]), ball, lane),
         legL: foot(17, 8, 16), legR: foot(-17, -8, -18),
       },
     };
@@ -450,54 +521,92 @@ function tower(t: number, name: string): BowlerPose {
   };
 }
 
-function headTrick(t: number, name: string): BowlerPose {
-  const glance = ease(t, .04, .41), lean = beat(t, 0, .29, .67);
+function headTrick(t: number, name: string, flight = 0): BowlerPose {
+  // One continuous performance. At each cut, reuse the last mark of the
+  // preceding beat, including the size of the head and both planted feet.
+  const radius = 11.5;
+  const stance = { legL: foot(16, 3, 14), legR: foot(-15, -10, -17) };
+  const ready: Point = [13, -4, -8], collar: Point = [-1, 81, 6];
+  const lean = beat(t, 0, .29, .67);
   if (name === 'puzzled') {
-    // Two deliberately unequal scratches, then the idea strikes.
+    // Two unequal scratches. Key the contact in the moving temple's
+    // frame. The eyes widen a beat before he reaches around the jaw.
     const scratch = beat(t, .04, .18, .3) + .67 * beat(t, .27, .4, .55);
-    const idea = ease(t, .49, .69);
+    const idea = ease(t, .47, .64), take = ease(t, .53, .93);
+    const face: Point = [34 - 21 * idea, 21 - 25 * ease(t, .04, .41), 14 + 4 * scratch - 22 * idea];
+    const neck: Point = [1 - 4 * lean - 2 * take, 78 - 4 * lean + 3 * idea, 6 + 5 * lean];
+    const turn = aim(face);
+    const center = new THREE.Vector3(0, radius * .66, 2).applyEuler(turn).add(new THREE.Vector3(...neck));
+    const head = center.toArray(), jaw = 2 + 15 * idea - 14 * take;
+    const right = carryHead(head, face, jaw, [-36, 69 + 5 * take, 5], 1);
+    const from = new THREE.Vector3(-20.75 - 1.13 * scratch, 2.5 - 3 * scratch, 8).applyEuler(turn).add(center);
+    right.wrist = from.lerp(new THREE.Vector3(...right.wrist), take).toArray();
+    right.wrist[0] -= 7 * Math.sin(take * Math.PI);
+    // Swing the palm through the short arc, keeping the index extended
+    // until the hand has moved away from the spikes.
+    const grasp = (f: Point, p: Point) => new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().lookAt(new THREE.Vector3(...f), new THREE.Vector3(), new THREE.Vector3(...p)));
+    const roll = new THREE.Quaternion().setFromEuler(turn).multiply(grasp([1, .28, 0], [0, -1, .5]))
+      .slerp(grasp(right.fingers!, right.palm!), take);
+    right.fingers = new THREE.Vector3(0, 0, 1).applyQuaternion(roll).toArray();
+    right.palm = new THREE.Vector3(0, 1, 0).applyQuaternion(roll).toArray();
+    right.grip!.weight = take;
+    right.curl = .42;
+    right.point = 1 - take;
     return {
-      face: [34 - 27 * idea, 21 - 26 * glance, 14 + 4 * scratch - 21 * idea],
-      jaw: 2 + 13 * idea, heat: 1 + 2.3 * idea, accent: .55,
+      head, radius, face, jaw, heat: 1 + 2.3 * idea - 1.2 * take, accent: .45,
       body: {
-        hips: [4, 44, 0], neck: [1 - 4 * lean, 78 - 4 * lean + 4 * idea, 6 + 5 * lean], twist: -13,
-        right: arm([-21 - 2 * scratch, 99 + 4 * scratch, 7], [-36, 79, 3], .51 - .26 * scratch, [1, .48, 0], down, 'scratch'),
-        left: arm([11, 62, 16], [32, 58, -1], .29, [-1, .24, .2], up),
-        legL: foot(14, 4, 20), legR: foot(-17, -6, -25),
+        ...stance, hips: [4 - 4 * take, 44, 2 * take], neck, twist: -13 + 21 * take, right,
+        left: { ...arm([16 + 4 * take, 55 + 26 * take, 16 - 3 * take], [31, 64, 4],
+          .29 - .02 * take, [-1 + .58 * take, -.1 + .6 * take, .2 + .54 * take], [-take, 1 - 1.17 * take, -.1 * take]),
+          elbow: [31, 56 + 8 * take, 4] },
       },
     };
   }
+  const offered: Point = [-18, 65, 49], look: Point = [9, -1, 5];
   if (name === 'offer') {
-    // Unseat the skull at the collar and roll it onto the palm. Ease the
-    // fingers under it before extending towards camera, jaw trailing.
-    const free = ease(t, 0, .21), present = ease(t, .1, .64);
-    const head: Point = [-5 - 14 * free + 4 * present, 94 + 9 * free - 38 * present, 15 + 11 * free + 33 * present];
+    // Start seated on the neck. Peel up and out to clear the shoulder
+    // while the hand slides underneath, then push the face towards camera.
+    const free = ease(t, .025, .27), present = ease(t, .18, .69);
+    const start = new THREE.Vector3(0, radius * .66, 2).applyEuler(aim(ready)).add(new THREE.Vector3(...collar));
+    const head = start.lerp(new THREE.Vector3(-19, 104, 26), free).lerp(new THREE.Vector3(...offered), present).toArray();
+    const face: Point = [13 + 18 * free - 22 * present, -4 + 25 * free - 22 * present, -8 - 21 * free + 34 * present];
+    const jaw = 3 + 16 * lean + 4 * present;
+    const right = carryHead(head, face, jaw, [-36, 74 - 25 * present, 5 + 12 * free + 19 * present], 1 - free);
     return {
-      head, face: [31 - 22 * present, 21 - 22 * glance, -29 + 34 * present], radius: 11.5,
-      jaw: 1 + 16 * lean + 6 * present, heat: 2.1,
+      head, face, radius, jaw, heat: 2.1, carryThrough: true,
       body: {
-        hips: [0, 44 - 4 * present, 2], neck: [-4, 80 - 13 * present, 4 + 19 * present], twist: 8 + 15 * present,
-        right: carry(head, 11.5, [-36, 65 - 16 * present, 17 + 19 * present], .27, .96),
-        // Guide the elbow around the outside of the chest as the wrist
-        // passes shoulder height. A free pole flips at this crossing.
-        left: { ...arm([15 + 19 * present, 90 - 38 * ease(t, .06, .51), 12 - 18 * present],
-          [33, 69, 3], .44 - .29 * free, [1 - present, -.47 - .45 * present, .42], [-1, -.5, 0]),
-          elbow: [27 + 2 * lean, 73 - 10 * present, 5 - 18 * present] },
-        legL: foot(16, 3, 14), legR: foot(-15, -10, -17),
+        ...stance, right, hips: [0, 44 - 4 * present, 2], neck: [-1 - 3 * present, 81 - 14 * present, 6 + 17 * present],
+        twist: 8 + 15 * present,
+        left: { ...arm([20 + 14 * present, 81 + 7 * lean - 29 * present, 13 - 19 * present], [31, 64, 4],
+          .27 - .12 * free, [-.42 + .42 * present, .5 - 1.42 * present, .74 - .32 * present], [-1, -.17 - .33 * present, -.1 + .1 * present]),
+          elbow: [31, 64 - 2 * present, 4 - 13 * present] },
       },
     };
   }
-  // The last pose ends at the exact launch point of the physical skull.
-  const pull = ease(t, 0, .64), cock = beat(t, .22, .52, .79);
-  const head: Point = [-29 - 31 * pull, 76 + 28 * pull + 3 * cock, 25 - 33 * pull];
+  // Draw the palm back without changing hands. End at the physical
+  // skull's launch position, matching its orientation and open jaw.
+  const pull = ease(t, 0, .68), cock = beat(t, .22, .49, .74);
+  const head: Point = [offered[0] - 32 * pull, offered[1] + 41 * pull + 3 * cock, offered[2] - 36 * pull];
+  const face: Point = [look[0] + 2.31 * pull, look[1] + pull, look[2] - 5 * pull];
+  const jaw = 7 + 12 * pull;
+  const right = carryHead(head, face, jaw, [-36 - 5 * pull, 49 + 25 * pull, 36 - 52 * pull]);
+  if (flight > 0) {
+    const follow = 1 - (1 - Math.min(1, flight / .42)) ** 2;
+    right.wrist[0] += 8 * follow;
+    right.wrist[1] -= 16 * follow;
+    right.wrist[2] += 7 * follow;
+    right.curl = .04;
+    right.grip!.weight = 1 - ease(flight, 0, .15);
+  }
   return {
-    head, face: [1 + 10.31 * pull, 24 - 24 * pull, 21 - 21 * pull], radius: 11.5,
-    jaw: 3 + 16 * pull, heat: 2.4, accent: .36,
+    head, face, radius, jaw, heat: 2.1 + .3 * pull, accent: .36, carryThrough: true,
     body: {
-      hips: [2 - 10 * pull, 44 - 5 * cock, 3], neck: [-7 - 4 * pull, 74 + 4 * pull, 12 - 13 * pull], twist: -12 - 31 * pull,
-      left: arm([29, 60 + 11 * pull, 19 + 9 * pull], [24, 57, 6], .12, [.4, .3, 1], down),
-      right: carry(head, 11.5, [-31, 55 + 19 * pull, -5 - 11 * pull], -1, 0),
-      legL: foot(17, 16, 12), legR: foot(-18, -13, -32),
+      ...stance, right, hips: [-8 * pull, 40 + 4 * pull - 5 * cock, 2 + pull],
+      neck: [-4 - 7 * pull, 67 + 11 * pull, 23 - 24 * pull], twist: 23 - 66 * pull,
+      left: { ...arm([34 - 5 * pull, 52 + 19 * pull, -6 + 34 * pull], [31, 62, -9],
+        .15 - .03 * pull, [.4 * pull, -.92 + 1.22 * pull, .42 + .58 * pull], [-1 + pull, -.5 - .5 * pull, 0]),
+        elbow: [31 - 2 * pull, 62 - 6 * pull, -9 + 16 * pull] },
     },
   };
 }
@@ -532,7 +641,7 @@ function lost(t: number, name: string): BowlerPose {
   const clutch = (s: number) => arm([s * (21 - 9 * find), 62 + 20 * find + 3 * shrug, 9 - 6 * find],
     [s * 32, 59 + 8 * find, -2], .43 + .14 * shrug, [-s, .21, -.3], [0, 0, -1]);
   return {
-    scatter: burst,
+    scatter: burst, carryThrough: end,
     body: {
       hips: [0, 43 - 7 * grope, 0], neck: [0, 81 - 9 * grope + 5 * shrug, 2], twist: 0,
       left: clutch(1), right: clutch(-1), legL: foot(6, 0, 4), legR: foot(-6, 0, -4),
@@ -556,15 +665,19 @@ export function bowlerClip(name: string, time: number, flight?: number): BowlerP
     };
     case 'setter': return pin(time);
     case 'waits': case 'arm back': return windup(time, name === 'waits');
-    case 'let go': case 'it lands': return bowl(time, name === 'it lands');
+    // The runner may pause on the edge of the trigger. Keep the grip
+    // closed until the boulder has actually left, then catch the beat.
+    case 'let go': return bowl(Math.min(time, flight ?? time), false);
+    case 'it lands': return bowl(time, true);
     case 'finish': case 'english': case 'strike': return balance(time, name);
     case 'astride': case 'overhead': case 'one eye': case 'upside down': return rack(time, name, flight);
     case 'bends down': case 'palm': case 'ear': case 'turned': return portrait(time, name);
     case 'lid': case 'fist': return house(time, name);
-    case 'stride 1': case 'stride 2': case 'stride 3': case 'stride 4': return stride(time, Number(name.slice(-1)));
+    case 'stride 1': return stride(Math.min(time, (flight ?? time) * 1.4), 1);
+    case 'stride 2': case 'stride 3': case 'stride 4': return stride(time, Number(name.slice(-1)));
     case 'slap': case 'his hand': case 'howl': return wall(time, name);
     case 'rim': case 'two stones': case 'cheers': case 'spare': return tower(time, name);
-    case 'puzzled': case 'offer': case 'his arm': return headTrick(time, name);
+    case 'puzzled': case 'offer': case 'his arm': return headTrick(time, name, flight);
     case 'fours': case 'blind': case 'like a pin': case 'apart': return lost(time, name);
     default: throw new Error('Unknown bowler shot ' + name);
   }
