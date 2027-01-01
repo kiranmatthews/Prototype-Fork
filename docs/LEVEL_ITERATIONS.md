@@ -26083,3 +26083,34 @@ returned 27 crates to Giraffe Gate and kept the course total at 229.
 The level validator passed. In Chromium at MAX/native, the menu playtest
 hit all four switches and finished with 27/27, no deaths, no bails and
 no console errors.
+
+## 2027-01-01 — Headbutts under all crate types
+
+About **seven minutes from the request to the first playable fix**.
+The [jump tests](../tools/test-crate-headbutt-under.mjs) reproduced
+missed high steel and low wooden crates, early hits from a raised hand,
+missed checkpoints and hits through a lower crate.
+
+The shared check uses the skull for raised undersides and keeps the
+movement box for low ceilings. It checks the exposed part of the box for
+intervening platforms and crates. Nitro still detonates on direct contact.
+Both arrows, steel and strapped boxes stop a jump from below. A multi-hit
+crate loses one hit and TNT lights its fuse.
+
+Steering could turn a blocked hit into a side smash. The first correction
+also suppressed a valid airborne smash. Checking the previous approach
+restored that hit and kept the overlap after a headbutt from counting
+twice. No level, lane or jump settings changed.
+
+All 104 underside cases passed, including steered board contact. The
+mounted side, crouch spin, life and multi-hit, jump, fast landing and
+TypeScript checks passed. Cloudtop Lockers cleared 22/22 and Cold Storage
+17/17 with no deaths. Sky Bridge’s short exit and shortcut checks passed.
+After integrating the new Sunset Safari greybox route, the linked bonus
+returned 27/27 to Giraffe Gate.
+
+In MAX/native Chromium, a jump under each crate type and a checkpoint
+gave the expected response. A steered board hit left four hits on the
+multi-hit crate through the descent. The original replay activated the
+upper switch on frame 1217 without a spin and finished 22/22 with no
+deaths or browser errors.

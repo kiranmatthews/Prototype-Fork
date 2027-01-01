@@ -22380,7 +22380,10 @@ export class Player {
       // every box touching the wheels while crossing the seam.
       const stepLid = this.metalStep?.crate ?? this.boardLedge?.metal?.crate;
       if (stepLid && solid && Math.abs(stepLid.box.max.y - c.box.max.y) < .02) continue;
-      const crateTouch = crateStompContacts.has(c) || (solid ? this.playerBox : this.crateBodyBox).intersectsBox(c.box);
+      const bonk = crateBonkContacts.has(c);
+      const bodyTouch = (solid ? this.playerBox : this.crateBodyBox).intersectsBox(c.box);
+      if (bodyTouch && !bonk && !c.nitro && !c.fallVel && this.boardBelowCrate(c.box, level)) continue;
+      const crateTouch = crateStompContacts.has(c) || bonk || bodyTouch;
       // Falling metal is fatal outside invincibility or recovery grace.
       if (
         solid &&
@@ -22388,7 +22391,7 @@ export class Player {
         c.fallVel !== undefined &&
         c.fallVel > 0 &&
         c.box.min.y > this.pos.y + this.hitboxHalf.y &&
-        crateTouch &&
+        bodyTouch &&
         this.isCenteredFallingMetalContact(c.box)
       ) {
         if (!this.invincible && this.invulnTimer <= 0) {
@@ -22486,7 +22489,9 @@ export class Player {
         break;
       }
       if (c.nitro) {
-        if (crateTouch && this.touchNitro(level, c)) return;
+        // Any exposed limb can set off Nitro, including a hand above the
+        // skull. A supporting plank or crate still separates it from us.
+        if (crateTouch && (bonk || !this.crateOverheadBlocked(c.box, level)) && this.touchNitro(level, c)) return;
         continue;
       }
       if (c.tnt) {
@@ -22528,7 +22533,7 @@ export class Player {
               this.charging = false;
               this.chargeTimer = 0;
             }
-          } else if (crateBonkContacts.has(c)) {
+          } else if (bonk) {
             level.lightFuse(c);
             this.vVel = -1;
           } else {
@@ -22603,7 +22608,7 @@ export class Player {
             level.bounceCrateArt(c, perfect ? 1.2 : 1);
             sfx.play('bouncyBounce', 0.9, perfect ? 1.3 : 1);
             if (perfect) this.emitSparks(6, 0xfff3d0, 1.4);
-          } else if (crateBonkContacts.has(c)) {
+          } else if (bonk) {
             this.vVel = -1; // head bonk on the underside
           } else if (
             c.bouncy &&
@@ -22632,7 +22637,7 @@ export class Player {
         if (crateTouch) {
           if (this.isBailing) {
             if (this.grounded) this.pushOutOfCrate(c.box); // a tumbling body: scenery
-          } else if (crateBonkContacts.has(c)) {
+          } else if (bonk) {
             this.vVel = Math.min(this.vVel, -1);
           } else if (this.state === 'grind') {
             // a slab across the rail line knocks you off like any other
@@ -22651,7 +22656,7 @@ export class Player {
         // The green switch sets off every Nitro. Neither switch is counted.
         if (this.spinHitsCrate(level, c)) {
           level.triggerBang(c);
-        } else if (crateTouch || crateBonkContacts.has(c)) {
+        } else if (crateTouch) {
           if (this.isBailing) {
             // tumbling body: the switch is scenery (no mid-ragdoll bounce)
             if (this.grounded) this.pushOutOfCrate(c.box);
@@ -22666,7 +22671,7 @@ export class Player {
             this.charging = false;
             this.chargeTimer = 0;
             sfx.play('crateBounce', 0.7);
-          } else if (crateBonkContacts.has(c)) {
+          } else if (bonk) {
             level.triggerBang(c);
             this.vVel = -1;
           } else if (this.state === 'grind') {
@@ -22716,7 +22721,7 @@ export class Player {
             this.grounded = false;
             this.bounceRefresh(c);
           }
-        } else if (crateBonkContacts.has(c)) {
+        } else if (bonk) {
           // A true underside crossing breaks wood regardless of where the
           // separately simulated loose deck landed.
           if (c.multiHit && !this.ttActive && !this.comboRun) {
@@ -23456,9 +23461,11 @@ export class Player {
       // above the movement box, where the same mounted smash rules apply.
       const raisedHead = cp.box.min.y > this.playerBox.max.y && !this.isBailing &&
         this.characterHeadBounds.intersectsBox(cp.box);
+      const bonk = this.isBonking(cp.box, level);
+      if (raisedHead && !bonk && this.boardBelowCrate(cp.box, level)) continue;
       if (this.spinning && this.spinBox.intersectsBox(cp.box)) {
         this.bankCheckpoint(level, cp);
-      } else if (raisedHead || this.playerBox.intersectsBox(cp.box)) {
+      } else if (bonk || raisedHead || this.playerBox.intersectsBox(cp.box)) {
         if (this.isBailing) {
           // tumbling body: no banking, no bounce — scenery
           if (this.grounded) this.pushOutOf(cp.box);
@@ -23472,7 +23479,7 @@ export class Player {
           this.state = 'air';
           this.grounded = false;
           this.bounceRefresh(cp);
-        } else if (this.isBonking(cp.box, level)) {
+        } else if (bonk) {
           this.bankCheckpoint(level, cp);
           this.vVel = Math.min(this.vVel, 2);
         } else if (raisedHead && this.state !== 'grind' && !this.slamActive && (!this.freeSkate || legacyContact)) {
@@ -24617,14 +24624,8 @@ export class Player {
           const dz = z - (c.box.min.z + c.box.max.z) / 2;
           faces.push({ crate: c, index, face: c.box.max.y, distance: dx * dx + dz * dz });
         }
-      } else {
-        // A rising skull can reach either switch before the movement hull.
-        // Keep steel's strict footprint and its normal low-ceiling contact.
-        let contact = solid ? this.playerBox : this.crateBodyBox;
-        if ((c.bang || c.nitroBang) && c.box.min.y > this.playerBox.max.y)
-          contact = this.characterHeadBounds.isEmpty() ? this.crateBodyBox : this.characterHeadBounds;
-        if (contact.intersectsBox(c.box) && this.isBonking(c.box, level, solid, contact.max.y))
-          faces.push({ crate: c, index, face: c.box.min.y, distance: 0 });
+      } else if (this.isBonking(c.box, level, solid)) {
+        faces.push({ crate: c, index, face: c.box.min.y, distance: 0 });
       }
     }
     if (faces.length === 0)
@@ -24650,36 +24651,55 @@ export class Player {
     };
   }
 
-  // Rising and our head is at the target's bottom face = a headbutt from below.
-  // The posed silhouette decides how HIGH the head reaches (a big head bonks
-  // sooner), but only the body's own column decides whether it is UNDER the
-  // box: a hand, an arm or a board brushing a stack's side from beside it is
-  // not. Nor can the head reach a box that rests on something — the deck or
-  // plank between them is what it meets.
-  private isBonking(box: THREE.Box3, level: Level, solid = false, currentHead = this.crateBodyBox.max.y): boolean {
+  // Directly below a raised crate, steering must not turn a raised hand,
+  // a blocked headbutt or the first frame after a bonk into a side smash.
+  private boardBelowCrate(box: THREE.Box3, level: Level): boolean {
+    return this.freeSkate && this.state === 'air' && !this.spinning && !this.slamActive && !this.invincible &&
+      box.min.y > this.playerBox.max.y && this.bodyUnderBox(box, CRATE_BONK_MARGIN) &&
+      (this.approachedFromBelow(box, this.crateHeadBox.max.y, CRATE_BONK_MARGIN) ||
+        this.crateOverheadBlocked(box, level));
+  }
+
+  private get crateHeadBox(): THREE.Box3 {
+    return this.characterHeadBounds.isEmpty() || this.crawling || (this.spinning && this.spinCrouched)
+      ? this.crateBodyBox : this.characterHeadBounds;
+  }
+
+  // The posed skull reaches high undersides before the movement hull. Under a
+  // low box the skull may already be inside it when the jump starts, so keep
+  // the hull crossing too.
+  private isBonking(box: THREE.Box3, level: Level, solid = false): boolean {
     if (this.isBailing || this.state !== 'air' || this.vVel <= 0) return false;
-    const previousHead = solid || this.previousCharacterBounds.isEmpty()
-      ? currentHead + this.prevPos.y - this.pos.y : this.previousCharacterBounds.max.y;
-    if (currentHead < box.min.y || previousHead > box.min.y + 0.75)
-      return false;
+    const contact = box.min.y <= this.playerBox.max.y ? this.playerBox : this.crateHeadBox;
     const margin = solid ? 0 : CRATE_BONK_MARGIN;
-    if (!this.bodyUnderBox(box, margin)) return false;
-    // A crown already beside the box must not gain an underside hit simply
-    // by travelling inward while rising. Keep the old vertical tolerance
-    // for jumps that actually began under the box.
-    if (previousHead > box.min.y + .05 && !this.bodyUnderBox(box, margin, this.prevPos)) return false;
-    const top = this.pos.y + this.hitboxHalf.y * 2, gap = box.min.y - top;
+    return contact.intersectsBox(box) && this.bodyUnderBox(box, margin) &&
+      this.approachedFromBelow(box, contact.max.y, margin) && !this.crateOverheadBlocked(box, level);
+  }
+
+  // Compare the same contact height at both positions. A hand or the board
+  // can be higher in the previous pose. Keep the overlap tolerance only for
+  // jumps already under the box, so a rider entering sideways can smash it.
+  private approachedFromBelow(box: THREE.Box3, height: number, margin: number): boolean {
+    const previous = height + this.prevPos.y - this.pos.y;
+    return previous <= box.min.y + .75 &&
+      (previous <= box.min.y + .05 || this.bodyUnderBox(box, margin, this.prevPos));
+  }
+
+  private crateOverheadBlocked(box: THREE.Box3, level: Level): boolean {
+    const top = this.playerBox.max.y, gap = box.min.y - top;
     if (gap > 0.02) {
-      // The ceiling ray excludes crates. A box between the hull and the
-      // switch must still block an underside hit until it moves or breaks.
-      if (solid && level.crates.some(c => crateTouchable(c) && c.box.min.y < box.min.y &&
-          c.box.max.y > top && this.bodyUnderBox(c.box, 0))) return false;
-      BONK_RAY_O.set(this.pos.x, top, this.pos.z);
+      // Check the part of the target actually over the body, including
+      // partial hits near an edge. Crates are absent from the ceiling ray.
+      const x = THREE.MathUtils.clamp(this.pos.x, box.min.x, box.max.x);
+      const z = THREE.MathUtils.clamp(this.pos.z, box.min.z, box.max.z);
+      BONK_RAY_O.set(x, top, z);
+      if (level.crates.some(c => crateTouchable(c) && c.box.min.y < box.min.y &&
+          c.box.max.y > top && this.bodyUnderBox(c.box, 0, BONK_RAY_O))) return true;
       this.raycaster.set(BONK_RAY_O, VERT_UP);
       this.raycaster.far = gap - 0.01;
-      if (this.raycaster.intersectObjects(level.groundMeshes, false).length) return false;
+      if (this.raycaster.intersectObjects(level.groundMeshes, false).length) return true;
     }
-    return true;
+    return false;
   }
 
   /** The body's own column (not its posed limbs) stands within this box's
