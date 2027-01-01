@@ -1334,7 +1334,6 @@ const LEGACY_TEST_ROSTER = {
     [0, -8.69, -252],
     [0, -13, -556],
     [109, -16, -1720],
-    [152, -26, -2270],
   ],
   sentryFixture: true,
 };
@@ -1367,6 +1366,10 @@ function assertTestEnemyReset(data, level, roster) {
     assert.deepStrictEqual(enemyComponents, roster.source, "editor changed the campaign patrols");
     if (level) assert.equal(level.enemies.length, roster.source.length, "play dropped a campaign patrol");
   }
+  // The snapshot's final post was a floater, retired by migration. Exercise
+  // the position repair separately below with an actor the game still uses.
+  if (roster.sentryFixture)
+    assert.ok(!enemyComponents.some(c => c.foe === "floater"), "retired floater survived migration");
   if (!level) return;
 
   level.root.updateMatrixWorld(true);
@@ -1437,14 +1440,19 @@ function assertTestEnemyReset(data, level, roster) {
   sentry.group.position.y = sentry.baseY + 22;
   sentry.state = "track";
   sentry.stateT = 0;
-  // The current Test Course has solid side walls. Aim down its open corridor;
-  // the former sideways target correctly fails the line-of-sight test.
-  level.playerPos.set(
-    sentry.group.position.x,
-    sentry.baseY,
-    sentry.group.position.z - 20,
-  );
-  for (let frame = 0; frame < 240; frame++) level.sentryStep(sentry, 1 / 60);
+  // The first post of the frozen course faces +Z. Exercise the native
+  // targeting and release path, including its terrain obstruction check.
+  const waitForFire = distance => {
+    // This is an uphill lane. A level ray at the muzzle's elevation would
+    // aim underground, so stand on the terrain at the target point.
+    ray.set(new THREE.Vector3(sentry.group.position.x, sentry.baseY + 9, sentry.group.position.z + distance), down);
+    ray.far = 18;
+    const target = ray.intersectObjects(level.groundMeshes, false)[0];
+    assert.ok(target, "Test Course sentry needs a supported target");
+    level.playerPos.copy(target.point);
+    for (let frame = 0; frame < 240; frame++) level.stepEnemy(sentry, 1 / 60);
+  };
+  waitForFire(20);
   assert.equal(
     level.projectiles.length,
     0,
@@ -1454,12 +1462,7 @@ function assertTestEnemyReset(data, level, roster) {
   sentry.group.position.y = sentry.baseY;
   sentry.state = "track";
   sentry.stateT = 0;
-  level.playerPos.set(
-    sentry.group.position.x,
-    sentry.baseY,
-    sentry.group.position.z - 40,
-  );
-  for (let frame = 0; frame < 240; frame++) level.sentryStep(sentry, 1 / 60);
+  waitForFire(40);
   assert.equal(
     level.projectiles.length,
     0,
@@ -1467,12 +1470,7 @@ function assertTestEnemyReset(data, level, roster) {
   );
   sentry.state = "track";
   sentry.stateT = 0;
-  level.playerPos.set(
-    sentry.group.position.x,
-    sentry.baseY,
-    sentry.group.position.z - 20,
-  );
-  for (let frame = 0; frame < 240; frame++) level.sentryStep(sentry, 1 / 60);
+  waitForFire(20);
   assert.ok(
     level.projectiles.length > 0,
     "visible supported sentry can no longer fire",
@@ -1701,12 +1699,14 @@ try {
     components: [
       { t: "enemy", p: [0, -252, 4], foe: "sentry", range: 0, speed: 0 },
       { t: "enemy", p: [109, 6, -1720], foe: "sentry", range: 0, speed: 5 },
+      { t: "enemy", p: [152, -4, -2270], foe: "grunt", range: 0, speed: 0 },
       { t: "gate", p: [0, 0, -20] },
     ],
   };
   const healedEnemyData = migrateCustomLevel(clone(legacyEnemyData));
   assert.deepEqual(healedEnemyData.components[0].p, [0, -8.69, -252]);
   assert.deepEqual(healedEnemyData.components[1].p, [109, -16, -1720]);
+  assert.deepEqual(healedEnemyData.components[2].p, [152, -26, -2270]);
   assert.deepEqual(
     migrateCustomLevel(clone(healedEnemyData)),
     healedEnemyData,
