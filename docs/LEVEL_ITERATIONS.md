@@ -25565,3 +25565,34 @@ The lava now extends beyond the camera at both ends.
 Chromium at 1280 × 720 earned the gem in 18.55 seconds with no deaths,
 bails or console errors. Entering from the parent and taking a weak
 bounce banked 22 crates and returned the rider to the plaza on foot.
+
+## 2027-01-01 — Tunnelbore Tracks (Grey Box) Bonus · Save the first spring
+
+**About ten minutes from prompt to a playable layout.** [Willowmill Cache](../src/levels/tunnelbore-tracks-greybox-bonus.json)
+keeps its 37 crates and the on-foot hoist puzzle. Jump over the first
+wooden arrow. Slam the hatch to switch on three crates above the wheel,
+then follow the yellow arrows back. Hold Jump on impact, jump again near
+the top and spin through the row before breaking the launcher. A solid
+divider blocks the glide from the ladder.
+
+Hit the high switch from the raised steel spring before dropping the hoist.
+The siding now steps down into a dry pit. Its wooden arrow reaches a switch
+eight metres above the floor that loads the nine roof crates. A slam above
+the pit cannot trip it. If the second arrow breaks, a jump from the return
+step can still reach the switch. Reuse the lowered steel spring and climb
+the cargo for the life before slamming the stack.
+
+A crouch jump, double jump and spin reached 9.99 m. Raising the entrance
+row to 10.56 m and the life to 10.5 m above the roof put both beyond that
+attack. Losing the first arrow left 34/37. Slamming the roof cargo too soon
+left 36/37. Spinning through both arrows and trying ordinary double jumps
+from the floor still allowed a deathless exit at 25/37.
+
+The validator passed and all 15 outlines were wired. All 612 sweeps hit
+the expected faces and 42 fast drops landed on their intended surfaces.
+A scan of 2,226 faces at 13 poses found no overlapping faces with matching
+normals within 11 mm of each other.
+
+From MENU in Chromium at MAX/native (1280 × 720), the 37/37 route took
+84.7 seconds with no deaths or console errors. Falling after 33 crates
+kept the parent checkpoint and banked zero. The retry banked all 37.
