@@ -367,7 +367,7 @@ export function route(from, to, all, margin) {
 }
 
 // Willowmill Cache. The caller supplies ordinary ground spins via respond().
-export function* willowmill(p) {
+export function* willowmill(p, room) {
   function* until(ready, target, input = {}) {
     for (let f = 0; !ready(); f++) {
       if (f >= 600) throw Error('Stopped in Willowmill Cache before ' + target);
@@ -381,7 +381,6 @@ export function* willowmill(p) {
   const jump = { ...right, jump: true }, back = { ...left, jump: true };
   const walk = (x, input = right) => until(() => p.pos.x >= x, 'x=' + x, input);
   const upstream = (x, input = left) => until(() => p.pos.x <= x, 'x=' + x, input);
-  const swim = x => walk(x, f => ({ x: 1, spin: f % 18 === 0 }));
 
   // The jetty teaches the order on solid ground. Spare the wooden
   // arrow, spin through the overhead load, then slam the arrow.
@@ -395,11 +394,45 @@ export function* willowmill(p) {
   yield { grab: true };
   yield* until(() => p.grounded, 'the dock');
 
-  // The faster second current brings the rider to the rising wheel.
+  // Ring the exposed switch. Swim against the rising flow so the
+  // first gold marker stays overhead as the water lifts us.
   yield* walk(-6);
-  yield* swim(5);
-  yield* walk(16);
-  yield* swim(42);
+  yield* walk(-.16, f => ({ x: 1, spin: f % 18 === 0 }));
+  yield* until(() => p.swimming, 'the first flood');
+  yield* until(() => p.pos.y > -.1, 'the first crest', left);
+  yield* hold(21, back);
+  yield* hold(12, left);
+  yield* hold(7);
+  yield { spin: true };
+  yield* hold(3);
+  yield* hold(2, { jump: true });
+  yield* hold(21);
+
+  // Pass under the rising timber. Start charging at the gold post
+  // and let the eastbound surge deliver us to the high switch.
+  const timber = room.crates.find(c => c.drift?.pool === 2);
+  yield* walk(28.45, approach);
+  yield* hold(21, jump);
+  yield* hold(23, right);
+  yield jump;
+  yield* until(() => p.swimming, 'the downstream splash');
+  yield* until(() => room.swimmingSurfaceAt(29, 0) < -1, 'the ebb');
+
+  // Hop over the beached crate and face into the reversing current.
+  // Hold station until the timber approaches the two striped posts.
+  const spare = { x: -1, spin: false };
+  yield* upstream(39, spare);
+  yield* hold(8, back);
+  yield* upstream(32.35, spare);
+  yield* until(() => p.swimming, 'the return flood', { spin: false });
+  yield* until(() => timber.mesh.position.x < 33.53, 'the returning timber', right);
+  yield* hold(21, jump);
+  yield* until(() => p.bounceJump, 'the moving crate', { spin: false });
+  yield* hold(22, left);
+  yield* hold(2, back);
+  yield { x: -1, spin: true };
+  yield* upstream(24.72);
+  yield* hold(14);
   yield* walk(47);
   yield* hold(10, jump);
   yield* walk(52.8);

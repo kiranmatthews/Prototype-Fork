@@ -26049,3 +26049,37 @@ In MAX/native Chromium the Sky Bridge replay still activated the bell
 on frame 1217. In a temporary copy with a green switch at the same
 height, the same jump cleared the remote Nitro on that frame and left
 all seven ordinary outlines locked.
+
+## 2027-01-01 — Sunset Safari (Grey Box) Bonus · Catch the return tide
+
+The first [playable layout](../src/levels/sunset-safari-greybox-bonus.json)
+took about **three minutes from the prompt**. The first 27/27 physics
+run followed about two minutes later.
+
+The small pool teaches the timing. Spin through the timber and hit the
+switch on the exposed bed. Swim against the flow under the gold arrows
+and jump from the crest to clear the three crates above the water.
+
+In the long pool, follow the first surge under the rising wooden crate.
+Jump to hit the downstream switch from below. When the water recedes,
+hop back over the crate. The opposite waterfall announces the return
+current. Swim right against it to stay at the gold post. Release the
+charged jump as the crate passes the mint post, bounce off it and follow
+the fruit left to the three high crates.
+
+The [replay](../tools/sunset-safari-greybox/ride.mjs) cleared 27/27 with
+both movement schemes. One extra spin under the rising crate still let
+the player finish with 24/27. Spinning straight through both pools missed
+all six overhead crates. Without countersteering, the current carried
+the player seven metres past the launch point. None of 48 double jumps
+from the banks reached the return load.
+
+The scan of 4,418 triangles found no overlapping coplanar faces. At high
+water the animated spill sheet moved flush with the front bank. Moving
+the water edges inward 20 cm cleared that flicker. Support, side and
+underside checks passed on both wheels and the banks. The linked run
+returned 27 crates to Giraffe Gate and kept the course total at 229.
+
+The level validator passed. In Chromium at MAX/native, the menu playtest
+hit all four switches and finished with 27/27, no deaths, no bails and
+no console errors.

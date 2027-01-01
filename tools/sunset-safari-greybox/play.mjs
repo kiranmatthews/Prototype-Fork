@@ -150,7 +150,7 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player
     p.bonusMode = true;
     p.endlessDeaths = false;
     p.lives = p.fruit = 0;
-    play(room, settle(willowmill(p)));
+    play(room, settle(willowmill(p, room)));
     assert.equal(p.state, 'finished');
     assert.equal(p.cratesBroken, course.bonusCrateTotal);
     console.log(seconds(), 'Willowmill Cache', p.cratesBroken);
