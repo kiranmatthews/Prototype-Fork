@@ -6,7 +6,7 @@ import { CharacterInteractionBounds } from './interactionBounds';
 import type { Point3 } from './skaterRagdoll';
 
 export interface CrateContact {
-  kind: 'trip' | 'wall' | 'head';
+  kind: 'trip' | 'wall';
   box: Box3;
   nx: number;
   nz: number;
@@ -70,9 +70,9 @@ export class CrateImpact {
     this.scale = clamp((ankle.distanceTo(knee) + joints[8]!.getWorldPosition(this.target).distanceTo(knee)) / .94, .72, 1.4);
     this.lead = joints[13]!.getWorldPosition(this.target).sub(ankle).dot(this.normal) >= 0 ? 1 : -1;
     this.power = smoothstep(speed, 5, 22);
-    this.duration = (airborne ? 20 : kind === 'trip' ? 24 : kind === 'head' ? 20 : 21) / 60 -
+    this.duration = (airborne ? 20 : kind === 'trip' ? 24 : 21) / 60 -
       Math.round(this.power * (airborne ? 1 : 3)) / 60;
-    if (kind === 'trip' || kind === 'wall' && box.min.y < drawnRoot.y + .5) {
+    if (kind === 'trip' || box.min.y < drawnRoot.y + .5) {
       for (const side of [1, -1]) {
         const arm = side === 1 ? 2 : 5;
         const wrist = joints[arm + 2]!;
@@ -109,7 +109,7 @@ export class CrateImpact {
 
   pose(joints: Joints, carriers: Joints, root: Vector3, hipTarget: Vector3, orientation: Quaternion): void {
     const { kind, box, nx, nz } = this.contact;
-    const trip = kind === 'trip', head = kind === 'head';
+    const trip = kind === 'trip';
     const t = this.t, energy = this.power, lead = this.lead, size = this.scale;
     const key = (...values: number[]) => throughKeys(trip ? TRIP : SPLAT, values, t);
     const gap = root.dot(this.normal) - this.plane;
@@ -128,16 +128,13 @@ export class CrateImpact {
       fold = key(.24, .39, .48, .44, .48, .33, .19);
       chin = key(0, .15, -.3, -.46, -.18, .08, .18);
     } else {
-      // A running forehead stops before the heels do. Against a stack the
-      // whole front side crumples first, then the shoulder peels away.
-      distance = head ? key(initial, .59, .48, .61, .88, 1.13)
-        : key(initial, .53, .47, .63, .93 + .11 * energy, 1.15 + .18 * energy);
+      // Against a stack the whole front side crumples first, then the shoulder peels away.
+      distance = key(initial, .53, .47, .63, .93 + .11 * energy, 1.15 + .18 * energy);
       height = key(this.hips.y, .93 * size, .84 * size, (1.03 + .08 * energy) * size, 1.02 * size, .87 * size);
-      pitch = head ? key(0, .04, -.1, -.6, -1.04, -1.28)
-        : key(0, .03, .02, -.37, -.85 - .12 * energy, -1.13 - .16 * energy);
+      pitch = key(0, .03, .02, -.37, -.85 - .12 * energy, -1.13 - .16 * energy);
       roll = key(0, -.04, -.06, .06, .19, .28);
-      fold = head ? key(.44, .36, .28, .06, .26, .32) : key(.22, .24, .31, .13, .19, .3);
-      chin = head ? key(-.3, -.32, -.49, -.26, .22, .47) : key(0, .21, .24, -.34, -.15, .1);
+      fold = key(.22, .24, .31, .13, .19, .3);
+      chin = key(0, .21, .24, -.34, -.15, .1);
       if (this.airborne) {
         // The palm arrests a rising ollie before the shoulder arrives.
         // Keep the jump's vertical motion while the knees tuck and kick.
@@ -158,7 +155,7 @@ export class CrateImpact {
     const turn = (joint: Object3D | null, w: number, x: number, y = 0, z = 0) => {
       if (joint) joint.quaternion.slerp(this.turn.setFromEuler(this.angles.set(x, y, z)), w);
     };
-    const torso = smoothstep(t, 0, head ? .39 : .53);
+    const torso = smoothstep(t, 0, .53);
     const twist = lead * (trip ? key(.45, .42, .26, .08, .07, -.12, -.23) : key(.36, .27, .22, .12, -.1, -.23));
     turn(carriers[0], torso, 0, twist);
     turn(carriers[1], torso, .18 * fold);
@@ -181,14 +178,11 @@ export class CrateImpact {
         stride = front ? key(-.49, -.86, -.52, -.31, -.29, -.44, -.52) : key(-.35, -.62, -.22, .12, .12, .02, -.19);
         knee = front ? key(.68, 1.26, 1.29, .96, .79, 1.05, 1.27) : key(.8, 1.22, 1.47, 1.29, 1.1, .98, .76);
       } else {
-        swing = head ? (front ? key(-.77, -1.04, -1.3, -1.63, -.81, -.28) : key(.4, .63, .05, -1.12, -1.29, -.84))
-          : (front ? key(-.19, -.65, -.85, -1.27, -.31, .36) : key(.1, .45, .34, -.44, -.66, -.12));
+        swing = front ? key(-.19, -.65, -.85, -1.27, -.31, .36) : key(.1, .45, .34, -.44, -.66, -.12);
         open = front ? key(.45, .74, .79, 1.09, .74, .46) : key(.46, .7, .96, 1.25, 1, .71);
         bend = front ? key(.62, 1.18, 1.44, .79, .43, .56) : key(.65, .94, 1.23, 1.07, .66, .35);
-        stride = head ? (front ? key(-.91, -1.1, -1.26, -1.1, -.58, -.39) : key(.48, .32, .06, -.42, -.74, -.86))
-          : (front ? key(-.43, -.72, -.79, -.31, -.07, -.27) : key(-.31, -.42, -.61, -.41, -.52, -.67));
-        knee = head ? (front ? key(.71, .92, .98, .59, .42, .63) : key(1.4, 1.56, 1.46, 1.36, 1.04, .78))
-          : (front ? key(.72, 1.17, 1.41, 1.16, .82, .68) : key(.81, 1.18, 1.52, 1.37, 1.24, 1.03));
+        stride = front ? key(-.43, -.72, -.79, -.31, -.07, -.27) : key(-.31, -.42, -.61, -.41, -.52, -.67);
+        knee = front ? key(.72, 1.17, 1.41, 1.16, .82, .68) : key(.81, 1.18, 1.52, 1.37, 1.24, 1.03);
       }
       // At a raised panel the hands swing below its underside.
       if (kind === 'wall' && !this.hands.length) {

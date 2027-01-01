@@ -1751,13 +1751,13 @@ export class SkaterRagdollRig {
    * raised (or lowered) its own pose to stand it on the floor once the get-up is over: what he arrives at.
    */
   poseRig(joints: readonly (Object3D | null)[], rider: Object3D, phase: number, root: Vector3,
-    seat = 0, dt = 1 / 60, support?: BailSurface | null, keepFeetPlanted = false): void {
+    seat = 0, dt = 1 / 60, support?: BailSurface | null): void {
     if (phase >= 0) {
       // While control returns the root can already be striding up a bank.
       // Keep the takeoff orientation for the roll but project planted limbs
       // from the current tangent plane, not the one at the foot of the bank.
       if (riseSupport(support)) this.riseFloor = support;
-      this.poseRise(joints, rider, clamp(phase, 0, 1), root, seat, dt, keepFeetPlanted);
+      this.poseRise(joints, rider, clamp(phase, 0, 1), root, seat, dt);
       return;
     }
     // The simulated body: each joint as the solver has it, hung from the pivots it was released on.
@@ -1935,7 +1935,7 @@ export class SkaterRagdollRig {
   /** One frame of the get-up at time `t` of it (0..1). On arrival the rig holds the game's own
    * pose for the frame, which is what he is doing when this is over: that is read first. */
   private poseRise(joints: readonly (Object3D | null)[], rider: Object3D, t: number, root: Vector3,
-    seat: number, dt: number, keepFeetPlanted: boolean): void {
+    seat: number, dt: number): void {
     const n = this.riseNormal, mode = this.riseMode, bank = this.risingOnBank;
     // ---- is the game carrying him along the floor? (once a step: a step can be posed more than once)
     const stepped = t !== this.lastRiseT;
@@ -2105,9 +2105,7 @@ export class SkaterRagdollRig {
     const hold = RISE.hold, gather = RISE.gather;
     const held = smooth((t - hold[0]) / (hold[1] - hold[0])) * (1 - this.riseMoving);
     const lead = this.footStand[0].z >= this.footStand[1].z ? 0 : 1;
-    // A run can begin with both heels up. While the get-up still holds the
-    // shoes flat, keep them under the hips and let the first stride lift them.
-    const exact = keepFeetPlanted ? 0 : bank ? handOver : smooth((t - gather.exact[0]) / (gather.exact[1] - gather.exact[0]));
+    const exact = bank ? handOver : smooth((t - gather.exact[0]) / (gather.exact[1] - gather.exact[0]));
     this.reachMost = RISE.most + (1 - RISE.most) * smooth((t - RISE.lock[0]) / (RISE.lock[1] - RISE.lock[0]));
     for (let k = 0; k < 2; k++) {
       const late = k === lead ? 0 : RISE.stagger;

@@ -329,7 +329,7 @@ When a board breaks a crate, play the full smash animation with pieces of its pa
 |---|---|
 | Ordinary wood, wooden arrow or checkpoint, stick neutral | Below `smashSpeed` (8.5 m/s), a head-on coast rocks the rider back and turns the board away. At or above smash speed the board breaks the wood or banks the checkpoint. |
 | Wood stack | A board can clear several boxes in the same contact. One fixed-step side smash takes 8% of board speed, shared across the overlapping ordinary boxes. |
-| Raised box | On foot, a side impact with the skull causes a bail and leaves the box intact. On a board, a wooden face follows the same smash and rebound rules at head height. A stomp, headbutt from beneath, spin, grind, slide or slam keeps its usual effect. |
+| Raised box | On foot, head contact stops movement into the side and leaves the box intact. A mounted rider rebounds from head-height metal. Wood follows the usual mounted smash and rebound rules at head height. A stomp, headbutt from beneath, spin, grind, slide or slam keeps its usual effect. |
 | Metal | From `crateTripSpeed` (6 m/s), rolling squarely into a low metal crate trips the rider. A short jump lets the rider step onto the lid with the board in hand. A higher stack or a low ceiling blocks the step and causes a wall impact. |
 | TNT | A slow board bump above 1.5 m/s lights the fuse. A side hit or grind at `tntSmashSpeed` (12.5 m/s) detonates it. |
 | Nitro, steel, switches | Nitro detonates on contact. Steel remains solid. Switches keep their own activation rules. |

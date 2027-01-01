@@ -211,29 +211,48 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST, TUNING, serve
       const target = x === 144 ? level.checkpoints[1] : crateAt(x);
       const box = target.box;
       approach(x, board ? 14 : 9, { board, z: dir * 4 });
-      for (let i = 0; i < 36 && !player.isBailing; i++) step(makeInput({ moveY: board ? 0 : dir }));
-      assert.deepEqual(bails, ['wall'], 'side-on head strike missed the raised box');
-      assert.ok(player.isBailing && player.ragActive, `missing ragdoll at x=${x}, board=${board}`);
-      assert.equal(player.crateBailContact.kind, board ? 'wall' : 'head');
-      // The empty corner of a rotated bounding box used to trigger the
-      // fall with a visible gap of a fifth of a metre to the forehead.
       const face = dir > 0 ? box.max : box.min;
-      const gap = player.interactionMeasure.minimumPlaneDistance(player.headM, new THREE.Vector3(0, 0, dir), face);
-      assert.ok(gap >= -1e-5 && gap < .045, `skull missed the struck face by ${gap} m`);
-      for (let i = 0; i < 24; i++) {
-        const skull = player.characterHeadBounds;
-        if (skull.max.y > box.min.y && skull.min.y < box.max.y)
-          assert.ok(dir > 0 ? skull.min.z >= face.z - 1e-5 : skull.max.z <= face.z + 1e-5,
-            'skull entered the box during the ragdoll');
-        step(makeInput());
+      const normal = new THREE.Vector3(0, 0, dir);
+      let closest = Infinity;
+      for (let i = 0; i < 45; i++) {
+        step(makeInput({ moveY: board ? 0 : dir }));
+        assert.ok(!player.isBailing && !player.ragActive, `head graze bailed at x=${x}, board=${board}`);
+        assert.equal(player.freeSkate, board);
+        const gap = player.interactionMeasure.minimumPlaneDistance(player.headM, normal, face);
+        closest = Math.min(closest, gap);
+        // Once the board turns away the head can pass below the bottom
+        // edge. The plane distance alone only measures the approach.
+        if (board && dir * player.axisF.z * player.speed > 0) break;
       }
-      assert.ok(x === 144 ? !target.active : target.alive, 'head strike later broke the box');
+      assert.ok(closest >= -1e-5 && closest < .045, `head missed the raised face by ${closest} m at x=${x}`);
+      if (board) {
+        assert.ok(dir * player.axisF.z * player.speed > 0, 'head-height metal did not deflect the board');
+      } else {
+        const stopped = player.pos.z;
+        assert.ok(Math.abs(player.speed) < .25, 'held run pushed through the face');
+        ride({ moveY: -dir }, 12);
+        assert.ok(dir * (player.pos.z - stopped) > .5, 'could not immediately move away');
+      }
+      assert.ok(x === 144 ? !target.active : target.alive, 'head graze consumed the box');
       assert.equal(player.cratesBroken, 0);
-      assert.equal(bails.length, 1, 'head strike triggered twice');
+      assert.deepEqual(bails, []);
     }
   }
+  // A running jump can brush a corner on either half of the arc.
+  for (const vy of [5, -5]) {
+    approach(96, 9, { board: false, y: .45, z: .88 });
+    player.state = 'air'; player.grounded = false; player.airFromSkate = false; player.vVel = vy;
+    step(makeInput({ moveY: 1 }));
+    assert.deepEqual(bails, []);
+    assert.ok(player.state === 'air' && player.vVel * vy > 0 && Math.abs(player.speed) < .25,
+      'head graze interrupted the jump or passed through wood');
+    assert.ok(crateAt(96).alive && player.cratesBroken === 0);
+    step(makeInput({ spinPressed: true, spinHeld: true }));
+    assertFullSmash(crateAt(96));
+  }
   jumpInto(104, 8);
-  assert.deepEqual(bails, ['wall'], 'rising beside steel counted as a headbutt');
+  assert.deepEqual(bails, [], 'rising beside suspended steel caused a mounted bail');
+  assert.ok(player.freeSkate);
   assert.ok(crateAt(104).alive);
   jumpInto(96, 8);
   assert.deepEqual(bails, [], 'rising beside raised wood caused a mounted bail');
@@ -325,4 +344,4 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST, TUNING, serve
   }
   localStorage.removeItem('solProtoTuning');
 }, { levelEntry });
-console.log('Passed wood rebounds, head strikes, metal steps and bails, typed launches, checkpoints and grinds.');
+console.log('Passed wood rebounds, head clearance, metal steps and bails, typed launches, checkpoints and grinds.');

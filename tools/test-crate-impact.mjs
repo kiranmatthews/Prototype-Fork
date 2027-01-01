@@ -38,17 +38,6 @@ await withSkateRuntime(async ({ player: p, level, THREE, CONST, step }) => {
     return gap;
   }
 
-  function soleGap() {
-    let floor = Infinity;
-    for (const { sole } of p.proceduralFootwear) {
-      sole.updateWorldMatrix(true, false);
-      const points = sole.geometry.attributes.position;
-      for (let k = 0; k < points.count; k++)
-        floor = Math.min(floor, at.fromBufferAttribute(points, k).applyMatrix4(sole.matrixWorld).y);
-    }
-    return floor;
-  }
-
   function run(x, speed, stance, direction, jump = -10, releaseStick = false) {
     const mounted = x !== 24;
     const label = [x, speed, stance, direction, jump, releaseStick].join('/');
@@ -80,13 +69,11 @@ await withSkateRuntime(async ({ player: p, level, THREE, CONST, step }) => {
     for (const c of level.crates) if (Math.abs(c.mesh.position.x - x) < 1) box.union(c.box);
     const joints = p.ragdollPoseJoints();
     const previous = v(), velocity = v(), travel = v();
-    const chest = p.animationRig.jointsById.get('chest').node;
-    const ankles = [joints[10], joints[13]], lastAnkles = [v(), v()];
-    let lastChest = 0, upright = -1;
-    let hit = -1, released = -1, rising = false, left = false;
-    let closest = Infinity, deck = Infinity, rest = Infinity;
+    const raised = x === 24 || x === 36;
+    let hit = -1, released = -1, rising = false;
+    let closest = Infinity, deck = Infinity;
     for (let i = 0; i < 360; i++) {
-      const away = hit >= 0 && i - hit > 160 && i - hit <= 188;
+      const away = raised && hit >= 0 && i - hit > 36;
       const pad = p.rawInput = makeInput({ moveY: mounted || releaseStick && hit >= 0 ? 0 : direction * (away ? 1 : -1),
         jumpPressed: i === jump - 3, jumpHeld: i >= jump - 3 && i < jump, jumpReleased: i === jump });
       p.restoreRenderPose();
@@ -95,14 +82,25 @@ await withSkateRuntime(async ({ player: p, level, THREE, CONST, step }) => {
       p.flushLevelCrateRewards(level);
       p.commitRenderStep(level);
       p.applyRenderInterpolation(1);
+      if (raised) {
+        // Check the drawn head while pressing into the face and on the
+        // very next move. A safe contact must still stop at the crate.
+        assert.ok(!p.isBailing && !p.ragActive && !p.looseBoard && p.freeSkate === mounted, label);
+        assert.equal(p.cratesBroken, 0, label);
+        const gap = distance(joints[1], box);
+        assert.ok(gap >= -.012, 'Head inside raised crate by ' + -gap + ' m ' + label + ' at tick ' + i);
+        if (hit < 0 && gap < .08) hit = i;
+        if (hit < 0) continue;
+        if (!mounted && !away) assert.ok(Math.abs(p.pos.z) < 1.3, 'Lost contact ' + label);
+        if (i - hit === 54) {
+          if (!releaseStick) assert.ok(-direction * p.pos.z > 1.8, 'Failed to move away ' + label);
+          return;
+        }
+        continue;
+      }
       if (hit < 0 && p.isBailing) hit = i;
       if (hit < 0) continue;
       const f = i - hit;
-      if (f > 160) {
-        left ||= Math.abs(p.pos.z) > 2.3;
-        if (left && p.isBailing) return;
-        continue;
-      }
       const frame = label + ' at tick ' + f;
       assert.equal(p.state === 'dead', false, frame);
       const skull = joints[1].getWorldPosition(at);
@@ -116,32 +114,13 @@ await withSkateRuntime(async ({ player: p, level, THREE, CONST, step }) => {
       }
       velocity.copy(travel);
       rising ||= p.bailRecoverT >= 0;
-      if (!mounted && rising) {
-        if (!p.isBailing && upright < 0) upright = f;
-        // Both heels can be high in the underlying run cycle. While the
-        // get-up holds the shoes flat there should still be a support foot.
-        const handoff = upright < 0 ? p.bailRecoverT >= .95 * p.bailRecoverDuration : f - upright <= 3;
-        if (handoff) {
-          const gap = soleGap();
-          assert.ok(gap >= -.012 && gap < .065, 'Sole clearance ' + gap + ' m ' + frame);
-        }
-        const height = chest.getWorldPosition(at).y;
-        if (handoff) assert.ok(Math.abs(height - lastChest) < .075, 'Chest snapped ' + frame);
-        lastChest = height;
-        for (const [k, ankle] of ankles.entries()) {
-          ankle.getWorldPosition(at);
-          if (handoff) assert.ok(at.distanceTo(lastAnkles[k]) < .15, 'Ankle snapped ' + frame);
-          lastAnkles[k].copy(at);
-        }
-      }
       for (const id of [1, 4, 7, 10, 13]) {
         const gap = distance(joints[id], box);
         assert.ok(gap > -.012, 'Joint ' + id + ' inside crate by ' + -gap + ' m ' + frame);
-        if (!p.isBailing && f >= 115 && id === 1) rest = Math.min(rest, gap);
         if (f < 20 && (x === 0 ? id === 4 || id === 7 : id === 1 || id === 4 || id === 7))
           closest = Math.min(closest, gap);
       }
-      if (mounted && f < 15 && p.looseBoard) {
+      if (f < 15 && p.looseBoard) {
         const gap = distance(p.looseBoard.root, box);
         assert.ok(gap > -.015, 'Loose deck inside steel ' + frame);
         deck = Math.min(deck, gap);
@@ -149,14 +128,11 @@ await withSkateRuntime(async ({ player: p, level, THREE, CONST, step }) => {
       if (f === 160) {
         assert.ok(released > 0 && rising && !p.isBailing && p.grounded, 'Incomplete recovery ' + frame);
         assert.ok(closest < .08, 'Missed visual contact ' + frame);
-        if (x < 24) assert.ok(deck < .1, 'Deck missed the impact ' + frame);
-        if (mounted || releaseStick) return;
-        // The idle animation can tip the chin down or sway back after touching.
-        assert.ok(rest < .1 && Math.abs(p.pos.z) < 1.25 && Math.abs(p.speed) < .25,
-          'Held run failed to rest at the face ' + frame);
+        assert.ok(deck < .1, 'Deck missed the impact ' + frame);
+        return;
       }
     }
-    assert.fail('Missing impact or fresh run-up ' + label);
+    assert.fail('Missing crate contact ' + label);
   }
 
   for (const dir of [-1, 1]) {
@@ -168,4 +144,4 @@ await withSkateRuntime(async ({ player: p, level, THREE, CONST, step }) => {
   run(12, 16, 1, -1, 8);
   run(36, 14, -1, -1);
 }, { levelEntry: { id: 'crate-impacts', name: data.name, data }, animationScheme: process.env.GAMEPLAY_ANIMATION_SCHEME ?? 'D' });
-console.log('Passed crate impact contacts, handoff to physics, recovery, held input and fresh run-up.');
+console.log('Passed crate impact contacts, handoff to physics, recovery and safe head contact.');

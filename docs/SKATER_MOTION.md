@@ -56,13 +56,14 @@ The [player controller](../src/player.ts) decides the outcome from contact, mate
 
 | Contact | Result at the default settings |
 | --- | --- |
-| Run into the side of a suspended crate on foot | The head recoils and the rider falls. The box survives. Holding forward stops the rider at the face after getting up. Move away to start another approach. |
+| Run into the side of a suspended crate on foot | Stop at the face. The box survives and the player can move away or attack immediately. A jump keeps its vertical speed. |
 | Stomp, upward headbutt, spin, grind or slam | Keep the attack or vertical hit. Wood breaks according to its kind. A lid bounce and the jump taken from it have separate poses. |
 | Ride at wood with a direction held, or coast at 8.5 m/s or faster | Break through, even at head height. Checkpoints bank once. A slow steered hit keeps the existing arm swing. |
 | Coast squarely into wood below 8.5 m/s | Bend the knees, bob away and turn on the board. Wood cannot cause a trip. |
 | Ride squarely into low metal at 6 m/s or faster | Trip. A slower contact stops at the face. |
 | Jump into low metal | A short jump can reach the rim. Brace with one glove, carry the deck in the other and plant a shoe on the lid. Bring the board back beneath the feet. An ollie that clears the lid keeps its trajectory. |
-| Hit metal too high to step, or try to step under a blocked ceiling | Take the wall impact. The step cannot pull the rider through a second crate or through the ceiling. |
+| Brush suspended metal with just the head while riding | Deflect away on the board, even in midair. |
+| Ride into a tall metal wall or try to step under a blocked ceiling | Take the wall impact. The step cannot pull the rider through a second crate or through the ceiling. |
 
 Explosives, switches and multi-hit boxes retain their own rules. A side or grind hit on TNT still needs 12.5 m/s for direct detonation. The tuner now separates `smashSpeed` from `tntSmashSpeed`. An earlier custom value initializes both. See the [crate design table](GAMEPLAY_DESIGN_BIBLE.md).
 
@@ -81,7 +82,7 @@ Use the event that started each action as time zero. Sample in seconds, then int
 | Wood side | Keep the ride, push or turn running. A bump lasts 0.42 s. A fast smash loads the legs and torso, then settles in 0.29 s. Use the speed at the hit so a slow break never adds a late reaction. |
 | [Lid bounce](../src/skateCrateRebound.ts) | Brace up to 0.145 s before a predicted contact. Fit the loaded truck to the moving lid and check the trailing truck against adjacent boxes. Follow the launch through its apex for 0.45–0.72 s. A second jump inherits the current bend and adds a 0.44 s push and catch. |
 | [Metal clamber](../src/skateMetalClamber.ts) | Allow 34–40 ticks at 60 Hz for the assisted step, according to entry speed and missing rise. Find the rim across adjacent lids. Place the supporting palm and sole there. Turn the carried deck clear of the corner before bringing the wheels down. On leaving the far edge, let the knees absorb the drop before balancing again. On the 1.15 m test box, the hips sink another 19 cm in the first five ticks after landing. The short truck lift remains for special lids and active tricks. |
-| [Crate impact](../src/character/crateImpact.ts) | Drive the first 17–24 ticks from the incoming pose and actual box face. A low trip rolls over the hands. A high wall stops the palms and throws the deck back. A head strike starts from the skull. Pass each segment’s last position, rotation and measured speeds to the ragdoll. |
+| [Crate impact](../src/character/crateImpact.ts) | Drive the first 17–24 ticks from the incoming pose and actual box face. A low trip rolls over the hands. A high wall stops the palms and throws the deck back. Pass each segment’s last position, rotation and measured speeds to the ragdoll. |
 | [Getting up on a bank](WIPEOUT_BEHAVIOR.md) | Measure the push of the hips along the slope normal. On a steep bank start bringing the body into its walking alignment with the first step. On shallower ground wait for the second. Follow each toe around the curve and carry the turn into the first free stride. |
 | [Pushing up on a hand](../tools/test-bail-human-getup.mjs) | Take the lean from the current fall. A spread glove may extend below the floor while the wrist is still above it. Check the wrist against the support plane, then fold the elbow until the fingertips clear. Repeat after a knockdown from the other side. |
 | Timed bridge throw | The bridge launches the rider over its hinge. Match the rotation to the distance along the leaf. The first rebound uses the full bounce setting. At impact, [seat the first glove, shoe or shoulder on the bank](WIPEOUT_BEHAVIOR.md) before the other limbs follow. |

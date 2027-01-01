@@ -8337,14 +8337,7 @@ export class Player {
     }
     if (this.competitionFinishT >= 0) { this.stepCompetitionFinish(dt, level); return; }
     this.previousCharacterBounds.copy(this.characterBounds);
-    // A held direction through the get-up is still the same encounter.
-    // Keep just the raised face until he leaves it or changes action.
-    if (!this.isBailing && this.crateBailContact) {
-      const { box } = this.crateBailContact;
-      if (legacyContactReplay() || this.freeSkate || this.state !== 'ride' || this.sliding || this.crawling || this.spinning ||
-          box.min.y <= this.playerBox.max.y || !this.bodyUnderBox(box, 1.5))
-        this.crateBailContact = null;
-    }
+    if (!this.isBailing) this.crateBailContact = null;
     if (this.crateMotion) {
       this.crateMotion.t += dt;
       if (this.crateMotion.t >= this.crateMotion.duration || !this.freeSkate ||
@@ -11192,8 +11185,7 @@ export class Player {
     if (delta <= maxChange || delta <= 1e-6) this.bailVelocity.copy(BAIL_TARGET);
     else this.bailVelocity.addScaledVector(BAIL_DELTA, maxChange / delta);
 
-    // A held stick can run the recovering feet under the very box that
-    // caught the skull. Leave standing room until the rise is complete.
+    // Leave standing room at the metal face until the rise is complete.
     if (this.crateBailContact && this.articulated?.active && !legacyContactReplay()) {
       const { box, nx, nz } = this.crateBailContact;
       const gap = nx ? nx * (this.pos.x - (nx > 0 ? box.max.x : box.min.x))
@@ -24983,30 +24975,26 @@ export class Player {
     return this.characterHeadBounds.intersectsBox(box);
   }
 
+  // Brushing a raised face is a solid contact, even mid-jump. Leave
+  // vertical travel and the player's next action alone.
   private meetCrateWithHead(box: THREE.Box3, dt: number): void {
-    if (this.isBailing) return;
-    const held = this.crateBailContact;
-    if (held?.box === box && !this.freeSkate) {
-      // Rest at the face instead of starting another fall. Tangential
-      // motion and moving back from the crate keep their full response.
-      const { nx, nz } = held;
-      const depth = Math.max(this.crateHeadOverlap(box, nx, nz), this.crateGloveDepth(box, nx, nz));
-      if (depth <= 0) return;
+    if (this.isBailing || !this.headMeetsCrate(box)) return;
+    const { nx, nz, depth } = crateSide(box, this.characterHeadBounds);
+    const into = (this.prevPos.x - this.pos.x) * nx + (this.prevPos.z - this.pos.z) * nz;
+    if (into <= .1 * dt) return; // moving away, jumping beside it or just leaning
+
+    const shift = depth + .012;
+    this.pos.x += nx * shift;
+    this.pos.z += nz * shift;
+    this.translateCollisionBoxes(nx * shift, 0, nz * shift);
+    if (this.freeSkate) {
+      this.softSkateImpact(nx, nz, this.speed, Infinity, true);
+    } else {
       const inward = Math.max(0, -(this.walkVelocity.x * nx + this.walkVelocity.z * nz));
       this.walkVelocity.x += nx * inward;
       this.walkVelocity.z += nz * inward;
       this.speed = this.walkVelocity.dot(this.axisF);
-      const shift = depth + .012;
-      this.pos.x += nx * shift;
-      this.pos.z += nz * shift;
-      this.translateCollisionBoxes(nx * shift, 0, nz * shift);
-      return;
     }
-    if (!this.headMeetsCrate(box)) return;
-    const { nx, nz, depth } = crateSide(box, this.characterHeadBounds);
-    const into = ((this.prevPos.x - this.pos.x) * nx + (this.prevPos.z - this.pos.z) * nz) / Math.max(dt, .0001);
-    if (into <= .1) return; // jumping beside a stack or the pose alone moving
-    this.crateWallBail(box, nx, nz, depth, into, this.freeSkate ? 'wall' : 'head');
   }
 
   private crateHeadOverlap(box: THREE.Box3, nx: number, nz: number): number {
@@ -25016,8 +25004,8 @@ export class Player {
               : (nz > 0 ? box.max.z - head.min.z : head.max.z - box.min.z);
   }
 
-  private crateWallBail(box: THREE.Box3, nx: number, nz: number, depth: number, into: number, kind: 'wall' | 'head' = 'wall'): void {
-    this.beginCrateBail({ box, nx, nz, kind }, depth, into);
+  private crateWallBail(box: THREE.Box3, nx: number, nz: number, depth: number, into: number): void {
+    this.beginCrateBail({ box, nx, nz, kind: 'wall' }, depth, into);
     if (!this.isBailing) return;
     this.airFromSkate = false;
     this.airMomentum = true;
@@ -25076,12 +25064,11 @@ export class Player {
 
   private beginCrateBail(contact: CrateContact, depth: number, into: number): void {
     const { box, nx, nz, kind } = contact;
-    const trip = kind === 'trip', head = kind === 'head';
+    const trip = kind === 'trip';
     const posed = this.bailPhysics === 'active' && !legacyContactReplay();
-    const high = head || box.min.y > this.playerBox.max.y;
-    const at = high ? this.characterHeadBounds.getCenter(new THREE.Vector3()) : this.pos.clone();
-    const deck = high ? -Infinity : this.crateDeckDepth(box, nx, nz, this.boardG, at);
-    const following = !trip && !high && Number.isFinite(deck) && depth > deck + .065;
+    const at = this.pos.clone();
+    const deck = this.crateDeckDepth(box, nx, nz, this.boardG, at);
+    const following = !trip && Number.isFinite(deck) && depth > deck + .065;
     if (following) this.crateGloveDepth(box, nx, nz, at);
     box.clampPoint(at, at);
     if (nx) at.x = (nx > 0 ? box.max.x : box.min.x) + nx * .025;
@@ -25102,7 +25089,7 @@ export class Player {
           this.playerAnimationBridge.currentDeformations, into, !this.grounded);
         // The trucks stop at the same face as the rider. Scatter the free
         // board back and out to the side, clear of the falling legs.
-        if (this.looseBoard && !head) {
+        if (this.looseBoard) {
           this.looseBoard.root.position.x += nx * retreat;
           this.looseBoard.root.position.z += nz * retreat;
           if (following) {
@@ -35661,7 +35648,6 @@ export class Player {
         this.mountedTorsoSpin.set(0,0,0);
       }
     }
-    const headRise = this.crateBailContact?.kind === 'head' && this.grounded && !legacyContactReplay();
     if (activeRig && this.riderG) {
       const rising = this.ragActive ? -1 : this.bailRecoverT / Math.max(.05,this.bailRecoverDuration);
       // What he is handed back as when he is up: the game's own pose, stood on the floor the way the game will stand
@@ -35673,7 +35659,7 @@ export class Player {
           REACH_C.set(this.pos.x, this.groundHit.y, this.pos.z));
         if (Number.isFinite(clear)) seat = (.025 - clear) / this.groundHit.normal.y;
       }
-      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos,seat,dt,this.groundHit,headRise);
+      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos,seat,dt,this.groundHit);
       const lid = this.crateBailContact?.kind === 'trip' && this.crateBailContact.box;
       if (!this.ragActive && this.bailRecoverT >= 0 && this.grounded)
         activeRig.plantRise(this.ragdollPoseJoints(), rising, lid ? () => this.clearTripLid(lid) : undefined);
@@ -35786,8 +35772,8 @@ export class Player {
     if (physicalPose && this.crateBailContact && activeRig)
       activeRig.recordCrateImpact(this.ragdollPoseJoints(), physicalPose, this.pos, dt);
     if (this.isBailing && this.bailRecoverT >= 0 && this.riderG && !this.playerAnimationBridge.previewActive) {
-      if (activeRig && (headRise || this.runLevel && sideLoopsOf(this.runLevel.loopMeshes).some(loop => loop.holds(this.pos) && loop.outOfRing(this.pos) < .05))) {
-        // After a head strike or a rise on a curved bank, turn into the first
+      if (activeRig && this.runLevel && sideLoopsOf(this.runLevel.loopMeshes).some(loop => loop.holds(this.pos) && loop.outOfRing(this.pos) < .05)) {
+        // After a rise on a curved bank, turn into the first
         // stride from the final planted pose, including its world orientation.
         this.handoverWas = 'planted-rise';
         this.riderG.getWorldQuaternion(this.plantedRiseTurn);
