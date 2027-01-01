@@ -7230,6 +7230,7 @@ export class Level {
       crate.fuse = cargo.fuse;
       crate.hitsRemaining = cargo.hitsRemaining;
       crate.fallVel = cargo.fallVel;
+      crate.arrowHop = cargo.arrowHop;
       crate.mesh.visible = cargo.mesh.visible;
       crate.mesh.position.copy(cargo.mesh.position);
       crate.mesh.rotation.copy(cargo.mesh.rotation);
@@ -7275,7 +7276,14 @@ export class Level {
     match(previous.movers, this.movers);
     match(previous.phasePads, this.phasePads);
     match(previous.slotSteps, this.slotSteps);
-    match(previous.conveyors, this.conveyors);
+    const conveyors = match(previous.conveyors, this.conveyors);
+    this.conveyors.forEach((belt,i) => {
+      const old = previous.conveyors[conveyors[i]];
+      if (!old) return;
+      belt.lastDelta.copy(old.lastDelta);
+      belt.uvOffset = old.uvOffset;
+      belt.beltTexture.offset.copy(old.beltTexture.offset);
+    });
     this.storm.inheritPlaytestState(previous.storm);
     const charges = previous.minefields && this.minefields?.inheritPlaytestState(previous.minefields);
     // Keep a growing blast alive for neighbouring crates, mines and cues.
@@ -7347,6 +7355,7 @@ export class Level {
     this.updateSlotSteps(false);
     const key = (c: Crate) => [c.homeX, c.homeY, c.homeZ, c.art?.kind,
       !!c.wasOutline, !!c.strapped, !!c.concealed, !!c.cargo].join("/");
+    const belts = new Map<THREE.Object3D, Conveyor>(this.conveyors.map(b => [b.mesh,b]));
     const homes = new Map<string, number[]>();
     previous.crates.forEach((c, i) => {
       const id = key(c);
@@ -7357,8 +7366,25 @@ export class Level {
     const rows = this.crates.map(c => {
       const i = homes.get(key(c))?.shift() ?? -1;
       const old = previous.crates[i];
-      if (old && !c.cargo && !c.chute) {
+      if (old) decks.set(old.mesh,c.mesh);
+      if (old && !c.cargo) {
         c.alive = old.alive;
+        c.lostToBlast = old.lostToBlast;
+        const beltMesh = old.chute && decks.get(old.chute.belt.mesh);
+        const belt = beltMesh && belts.get(beltMesh);
+        // A box in a stack or on the return bend can be far from its
+        // authored home. Preserve the pose and velocity only on the same
+        // support. Floating loads are already posed by the new tide clock.
+        if (c.alive && !old.drift && !c.drift && !c.held && !old.held &&
+            (old.chute ? !!belt : old.mesh.userData.groundBaseY === c.mesh.userData.groundBaseY)) {
+          if (old.chute && belt) c.chute = {...old.chute,belt};
+          c.fallVel = old.fallVel;
+          c.arrowHop = old.arrowHop;
+          c.lastDelta = old.lastDelta?.clone();
+          c.mesh.position.copy(old.mesh.position);
+          c.mesh.userData.baseY = old.mesh.userData.baseY;
+          c.box.copy(old.box);
+        }
         if (!c.alive) c.mesh.visible = false;
         c.hitsRemaining = old.hitsRemaining;
         c.bangUsed = old.bangUsed;

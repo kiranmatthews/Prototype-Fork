@@ -33,6 +33,55 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   };
   const shifted = {t:'platform',p:[-55,0,0],s:[4,1,4]};
   {
+    const {CRATE_SIZE:size}=await server.ssrLoadModule('/src/crateDimensions.ts');
+    const crate=(x,y,kind)=>({t:'crate',p:[x,y,0],kind});
+    const course={...fixture(crate(0,0,'bouncy'),crate(0,size,'wood'),crate(0,2*size,'metal'),
+      place('conveyor',14,1,0),crate(14,1,'metal'),crate(14,1+size,'wood')),crateLayoutRevision:1};
+    const first = load(course);
+    const copy = structuredClone(course);
+    copy.components.unshift(shifted,place('conveyor',30,4,0));
+    const next = load(copy);
+    try {
+      const [arrow,wood,lid,belt,box]=first.crates, dt=CONST.fixedStep;
+      player.respawn(first,true);
+      first.breakCrate(wood);
+      for (let i=0;i<150 && !lid.arrowHop;i++) first.update(dt);
+      assert.ok(lid.arrowHop && lid.fallVel<0,'lid should be rising');
+      first.breakCrate(arrow);
+      assert.ok(belt.chute && box.chute);
+      assert.notEqual(belt.mesh.position.x,14);
+      // Ride the rising lid even after its launch crate has broken.
+      player.pos.set(0,lid.box.max.y,0);
+      player.grounded=true;
+      player.standOnCrate(lid);
+      moveWorld(first,next);
+      assert.equal(player.groundHit.crate,next.crates[2]);
+      assert.equal(player.crateFloor,next.crates[2]);
+      const compare = () => {
+        for (let i=0;i<5;i++) {
+          const a=first.crates[i],b=next.crates[i];
+          assert.equal(b.alive,a.alive);
+          if (!a.alive) continue;
+          assert.ok(a.mesh.position.distanceTo(b.mesh.position)<1e-7,'crate pose '+i);
+          assert.ok(a.box.min.distanceTo(b.box.min)<1e-7,'crate collider '+i);
+          assert.equal(a.arrowHop,b.arrowHop);
+          assert.equal(a.fallVel,b.fallVel);
+          if (a.chute) {
+            assert.equal(b.chute.belt,next.conveyors[1]);
+            assert.equal(b.chute.inside,a.chute.inside);
+          }
+        }
+        assert.equal(next.conveyors[1].uvOffset,first.conveyors[0].uvOffset);
+      };
+      compare();
+      for (let i=0;i<200;i++) { first.update(dt); next.update(dt); compare(); }
+      next.reset(true);
+      assert.equal(next.crates[2].arrowHop,undefined);
+      assert.equal(next.crates[4].mesh.position.x,14);
+      console.log('PASS rising metal support, arrow gravity and moving crate stacks on reindexed conveyors');
+    } finally {first.dispose();next.dispose();}
+  }
+  {
     const {kiteDraft,readKite,writeKite} = await server.ssrLoadModule('/src/editorKite.ts');
     const {kiteGuide} = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
     const course = {...fixture(),startWarpPad:false,components:[

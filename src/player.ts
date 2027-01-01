@@ -28377,6 +28377,35 @@ export class Player {
       if (this.kiteSwing.active) this.leaveKiteFlight();
       this.resetKite(level);
     }
+    // A rising metal lid, a crate carried around a conveyor, and each
+    // member of a grindable row belong to the replacement world too.
+    const nextCrate = (old: Crate) => {
+      const mesh = decks.get(old.mesh);
+      return mesh && level.crates.find(c => c.mesh === mesh && crateTouchable(c));
+    };
+    if (this.crateFloor) {
+      this.crateFloor = nextCrate(this.crateFloor) ?? null;
+      if (!this.crateFloor) this.crateFloorT = 0;
+    }
+    if (this.metalStep) {
+      const crate = nextCrate(this.metalStep.crate);
+      this.metalStep = crate ? {...this.metalStep,crate} : null;
+    }
+    if (this.groundHit?.crate) {
+      const crate = nextCrate(this.groundHit.crate);
+      if (crate && crate.box.min.distanceToSquared(this.groundHit.crate.box.min) < 1e-8) this.groundHit.crate = crate;
+      else this.groundHit = null;
+    }
+    if (this.grindRun) {
+      const current = new Set<Crate>();
+      for (const c of this.grindRun) {
+        const crate = nextCrate(c);
+        if (crate) current.add(crate);
+      }
+      this.grindRun = current;
+      if (this.grindCrate) this.grindCrate = nextCrate(this.grindCrate) ?? null;
+      if (!current.size && this.state === 'grind' && this.grindRail) this.exitGrind(0,level);
+    }
     // Rungs, grips and loop lanes keep references into the old world.
     // Transfer the actual attachment, never the nearest piece or old index.
     const nextLadder = (old: Ladder) => level.ladders.find(l => l === old || l.root === decks.get(old.root));
