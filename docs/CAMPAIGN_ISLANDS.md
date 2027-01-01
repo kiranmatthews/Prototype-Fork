@@ -11,6 +11,7 @@ course IDs. [Course versions](../src/courseVersions.ts) lists the promoted
 layouts and their medal targets. The `-greybox` suffix is part of an editor ID.
 The game shows the current course name and loads its bonus with the course.
 
+- Tunnelbore Tracks on Motu Motu opens Willowmill Cache (`bonus-tunnelbore-tracks-greybox`). Ripcord River on Spooky Shores opens Sluicekeeper’s Cache (`bonus-ripcord-river-greybox`).
 - Current Affair uses `sunset-safari-greybox`. Slimewire Stream uses `waterfall-climb-greybox`.
 - Uga Ambush uses the rebuilt depot and docks course (`test`) with the newer Quayside Cargo room (`bonus-uga-ambush-greybox`).
 - Nightmare Grove uses `jungle-minefield` with Tripwire Crossing (`bonus-jungle-minefield`).
@@ -30,7 +31,7 @@ Spaghetti Rails keeps its grey pad. The route passes over it without stopping. T
 | Motu Motu | Shore Thing | Tutorial · `shore-thing` |
 | | Treehouse Trail | `treehouse-trail-greybox` |
 | | Banana Bay | `banana-bay-greybox` |
-| | Ripcord River | `ripcord-river-greybox` |
+| | Tunnelbore Tracks | `tunnelbore-tracks-greybox` |
 | | Motu Beach Invitational — competition | `motu-beach-invitational-greybox` |
 | | Jungle Ruins | `jungle-ruins-greybox` |
 | | Beach Street | `beach-street-greybox` |
@@ -44,7 +45,7 @@ Spaghetti Rails keeps its grey pad. The route passes over it without stopping. T
 | Spooky Shores | Deadwater Park | `deadwater-park-greybox` |
 | | Haunted Hassle | `haunted-hassle-greybox` |
 | | Deadwater Cup — competition | `deadwater-cup-greybox` |
-| | Tunnelbore Tracks | `tunnelbore-tracks-greybox` |
+| | Ripcord River | `ripcord-river-greybox` |
 | | Slipstream | The Slipstream · `slipstream-descent` (a forest dirt road with a tunnel under the ribbon loop, a high grind over the river for the crystal, a clear gem and a time trial) |
 | | Petra Fye — boss | `rusty-rails` · Grind along the ruined viaduct to catch Madame Petra Fye and her vanity wagon. |
 | Maynard Quay | Carlisle Coast | `carlisle-coast-greybox` |
@@ -103,7 +104,7 @@ The last two conditions count rewards from playable main courses and earlier pla
 - Level Stats and Level Select hide locked levels and undiscovered islands. Once an island is discovered, its inactive rows show the original number and name in grey. These rows cannot receive focus or launch a course, even in debug or local inspection. An inactive row alone never reveals an island.
 - Planned slots remain inspectable when unlocked. The menu, host transition and map entry independently block unavailable gameplay. An unbuilt boss still gates progression.
 - A fresh campaign begins with Shore Thing. Its first clear opens Treehouse Trail and selects it on the map. See [Shore Thing](SHORE_THING.md).
-- Motu Beach Invitational and Deadwater Cup each award a cup for an overall win. The following courses are Jungle Ruins and Tunnelbore Tracks respectively.
+- Motu Beach Invitational and Deadwater Cup each award a cup for an overall win. The following courses are Jungle Ruins and Ripcord River respectively. A Ripcord River clear from Motu Motu retains its rewards and allows a replay. Slipstream requires the Deadwater Cup win as well as the Ripcord clear.
 - Campaign progress keys can differ from the backing level IDs. In particular, `crab-chief` opens Monkey Luke, `ghost-train` opens Petra Fye, `country-club` opens Pier Pressure and `maynard-course-4` opens The Last Straw. Only the active roster contributes to progress.
 - Planned cards use the shared Coming Soon illustration. Shore Thing, Pier Pressure and King Tide each use a preview captured from the course.
 

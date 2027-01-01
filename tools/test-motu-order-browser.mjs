@@ -19,22 +19,30 @@ try {
   await ready('warproom');
   await page.evaluate(() => {const g=window.__game;g.campaign.setDebugUnlockAll(true);g.campaign.setMapFocus('beachside-run');g.switchLevel('warproom');});
   await page.waitForFunction(() => window.__game.getWorldMapDiagnostics().selected==='beachside-run');
-  for(const [key,direction] of [['rumblewater-run','ArrowRight'],['jungle','ArrowRight'],['coastal','ArrowRight'],['jungle','ArrowLeft'],['rumblewater-run','ArrowLeft']]) {
+  for(const [key,direction] of [['hollowwake-descent','ArrowRight'],['jungle-cup','ArrowRight'],['jungle','ArrowRight'],['coastal','ArrowRight'],['jungle','ArrowLeft'],['jungle-cup','ArrowLeft'],['hollowwake-descent','ArrowLeft']]) {
     await page.keyboard.press(direction);
     await page.waitForFunction(key => {const d=window.__game.getWorldMapDiagnostics();return d.selected===key&&!d.moving;},key,{timeout:20000});
     report.travel.push({key,direction});
-    if(full && direction==='ArrowRight' && ['rumblewater-run','jungle'].includes(key)) await page.screenshot({path:join(out,key+'-map.png')});
+    if(full && direction==='ArrowRight' && ['hollowwake-descent','jungle'].includes(key)) await page.screenshot({path:join(out,key+'-map.png')});
   }
-  await page.evaluate(() => {const g=window.__game;g.gameFlow.showMapSection('level-select');g.gameFlow.levelSelectIsland='island-1';g.gameFlow.levelSelectKey='rumblewater-run';g.gameFlow.render();});
+  await page.evaluate(() => {const g=window.__game;g.gameFlow.showMapSection('level-select');g.gameFlow.levelSelectIsland='island-1';g.gameFlow.levelSelectKey='hollowwake-descent';g.gameFlow.render();});
   report.menu = await page.locator('.game-level-row').evaluateAll(rows => rows.map(row=>({key:row.dataset.levelKey,text:row.textContent})));
-  assert.deepEqual(report.menu.map(row=>row.key),['treehouse-trail','beachside-run','rumblewater-run','jungle','coastal','jungle-cup']);
-  assert.match(report.menu[2].text,/Ripcord River/i);assert.match(report.menu[3].text,/Jungle Ruins/i);
-  const catalogue = await page.locator('.hud-levelplay').allTextContents();
-  assert.ok(catalogue.includes('3· Ripcord River'));assert.ok(catalogue.includes('4· Jungle Ruins'));
-  assert.ok(catalogue.indexOf('3· Ripcord River')<catalogue.indexOf('4· Jungle Ruins'));
-  report.catalogue = catalogue.filter(text=>/Ripcord River|Jungle Ruins/.test(text));
+  const chase = report.menu.findIndex(row => row.key === 'hollowwake-descent');
+  assert.deepEqual(report.menu.slice(chase - 1, chase + 2).map(row=>row.key),['beachside-run','hollowwake-descent','jungle-cup']);
+  assert.match(report.menu[chase].text,/Tunnelbore Tracks/i);
+  assert.ok(!report.menu.some(row => row.key === 'rumblewater-run'));
+  const catalogue = await page.locator('.hud-levelplay').evaluateAll(buttons => buttons.map(b => ({
+    id: b.parentElement.dataset.levelId, title: b.title, number: b.textContent.split('·')[0],
+  })));
+  for (const id of ['tunnelbore-tracks-greybox', 'ripcord-river-greybox']) {
+    const i = catalogue.findIndex(row => row.id === id);
+    assert.ok(i >= 0);
+    assert.equal(catalogue[i+1].id, 'bonus-'+id);
+    assert.equal(catalogue[i+1].number, catalogue[i].number);
+  }
+  report.catalogue = catalogue.filter(row => /ripcord-river|tunnelbore-tracks/.test(row.id));
   await page.screenshot({path:join(out,'motu-level-select.png')});
-  if(!full) for(const [key,id,name] of [['rumblewater-run','rumblewater-run','Ripcord River'],['jungle','jungle','Jungle Ruins']]) {
+  if(!full) for(const [key,id,name] of [['hollowwake-descent','tunnelbore-tracks-greybox','Tunnelbore Tracks'],['jungle','jungle-ruins-greybox','Jungle Ruins']]) {
     await page.evaluate(key => {const g=window.__game;g.campaign.setMapFocus(key);if(g.getCurrentLevel().id!=='warproom')g.switchLevel('warproom');g.gameFlow.showMapSection('level-select');g.gameFlow.levelSelectIsland='island-1';g.gameFlow.levelSelectKey=key;g.gameFlow.render();},key);
     await page.locator(`[data-level-key="${key}"]`).dblclick();await ready(id);
     await page.waitForFunction(() => window.__game.player.grounded,null,{timeout:20000});

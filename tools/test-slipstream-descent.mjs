@@ -25,8 +25,8 @@ await withBlockworksRuntime(async r => {
   assert.equal(campaign.campaignHasTimeTrial(slot), true);
   assert.equal(campaign.levelAllowsCrystal(ID), true);
   assert.equal(campaign.levelAllowsBonus(ID), false);
-  assert.deepEqual(slot.unlockAfter, ['hollowwake-descent']);
-  assert.deepEqual(campaign.campaignLevelByKey('waterpark-cup').unlockAfter, ['slipstream']);
+  assert.deepEqual(slot.unlockAfter, ['rumblewater-run']);
+  assert.deepEqual(campaign.campaignLevelByKey('rumblewater-run').unlockAfter, ['waterpark-cup']);
   assert.deepEqual(campaign.validateCampaignMapGraph(), []);
   assert.deepEqual(campaign.resolveMedalTimes(ID, r.source), { gold: 160, silver: 210, bronze: 285 });
   assert.equal(l.isBossLevel, false); assert.equal(l.allowsCrystal, true);

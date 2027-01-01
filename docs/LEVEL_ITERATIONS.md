@@ -26482,3 +26482,20 @@ kept the original centre and speed with 40 cm less travel at each end.
 The lab exported all 39 bind poses and motion takes to Blender. At
 native resolution, Chromium checked all 35 courses, both directions of
 fire and undo, redo, save and reload of a gun’s reach in a user course.
+
+## 2027-01-01 — Tunnelbore Tracks and Ripcord River change islands
+
+The new route was playable locally about two minutes after the request.
+Tunnelbore Tracks follows Banana Bay at stop 4 on Motu Motu. The harder
+Ripcord River chase follows Deadwater Cup at stop 18 on Spooky Shores.
+Both keep their course IDs, medal times and authored rooms.
+
+Untouched maps adopt the new positions. Custom map coordinates survive.
+A saved Ripcord clear keeps its rewards and replay access. If both roads
+out of Ripcord are locked, a player saved there can resume at the same
+Motu Motu pad. The earlier clear opens Slipstream once Deadwater Cup is won.
+
+The campaign tests checked the route, old saves and both cup gates.
+At MAX/native, Chromium launched both courses from Level Select, entered
+Willowmill Cache (37 crates) and Sluicekeeper’s Cache (42 crates), and
+returned to the same parent runs with no console errors.
