@@ -25536,3 +25536,32 @@ coplanar faces.
 From MENU in Chromium at MAX (1600 × 900), the full clear earned the
 gem in 62.35 seconds. The 34-box run took 46.17 seconds and earned
 no gem. Both finished without a death or a console error.
+
+## 2027-01-01 — Cinder Vault (Grey Box) · Ride the spring, then break it
+
+About **four minutes to the first playable 27/27** and nine to the
+signalled version of the [bonus](../src/levels/cinder-sanctum-greybox-bonus.json).
+The first two pairs of chevrons point up for ollies. The last pair points
+down. Grind through the release switch and roll off the rail. Hold Jump
+as the wooden arrow catches you. Grind the overhead row through its switch
+to fill the last two outlines. The same arrow comes back on the belt.
+Break it on the way to the gate.
+
+A weak bounce or an ollie off the release rail paid 22/27. Leaving the
+high row early paid 24/27. After losing the arrow, a double jump could
+still break wood from below. None of 32 attempts from either direction
+reached the switch. Ten repeated jump patterns with Grind held missed
+the gem. Waiting a full piston cycle and retrying after a fall both
+worked for 27/27.
+
+The level check and editor round trip passed. All 24 belt crossings,
+34 drops, 126 side hits, 36 underside hits and 36 crate landings passed.
+The floor held across 10,530 samples and 45 joins. Both pistons matched
+their visible decks through all 228 ticks. Narrowing the first sign
+cleared the overlapping faces. The shared conveyor trim
+still has an overlap about 0.11 pixels wide. No flicker showed at MAX.
+The lava now extends beyond the camera at both ends.
+
+Chromium at 1280 × 720 earned the gem in 18.55 seconds with no deaths,
+bails or console errors. Entering from the parent and taking a weak
+bounce banked 22 crates and returned the rider to the plaza on foot.
