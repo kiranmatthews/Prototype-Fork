@@ -657,6 +657,12 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
     sampleAt = evaluateFrame;
     evaluateFrame(0);
     timePainted = 0;
+    if (loadedSeq.actors.some(a => a.appearance.head === 'coconut-joe')) {
+      // Let the first portrait render and compile Joe's ink before the
+      // audio clock starts. Otherwise a cold shader can eat the first word.
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      if (closed) return;
+    }
     ready = true;
     void playVoice();
   }

@@ -129,7 +129,9 @@ both implementations and run the master comparison below.
 - [The sequence](../public/characters/coconut-joe/one-little-pop.json)
   uses a spawnable with `appearance.head` set to `coconut-joe` and
   `appearance.joeTake` set to `dialogue` or `reactions`. It loads the
-  character on demand. [The performance](../src/character/coconutJoe/performance.ts)
+  character on demand. Use the head pitch, yaw and roll in a procedural
+  acting beat to aim Joe at a scene partner while preserving his nods.
+  [The performance](../src/character/coconutJoe/performance.ts)
   and [speech keys](../src/character/coconutJoe/oneLittlePop.ts) are
   sampled from absolute time. The mix with quiet surf and the board cue
   is the scene clock. The lab uses the same voice alone.

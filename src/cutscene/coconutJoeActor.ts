@@ -1,7 +1,7 @@
-import { MathUtils, Quaternion, Scene, Vector3 } from 'three';
+import { Euler, MathUtils, Quaternion, Scene, Vector3 } from 'three';
 import { createCoconutJoe, type CoconutJoe } from '../character/coconutJoe';
 import { performJoe } from '../character/coconutJoe/performance';
-import { sampleTransformKeys } from './actorRig';
+import { sampleProceduralBeat, sampleTransformKeys } from './actorRig';
 import type { StageFrame } from './cameraEvaluator';
 import type { CutsceneActorSpec } from './schema';
 
@@ -12,6 +12,7 @@ const up = new Vector3(0,1,0);
 export class CoconutJoeActor {
   readonly id: string;
   private readonly turn = new Quaternion();
+  private readonly gaze = new Euler();
   private readonly head = new Vector3();
   private readonly center = new Vector3();
 
@@ -34,6 +35,14 @@ export class CoconutJoeActor {
     joe.root.position.fromArray(key.offset).applyQuaternion(stage.quaternion).add(stage.origin);
     joe.root.quaternion.copy(stage.quaternion).multiply(this.turn);
     performJoe(joe,spec.appearance.joeTake??'dialogue',time);
+    if (spec.proceduralActing) {
+      // Aim the take in actor space. Keep the nod and the vertical travel
+      // independent, including when a director scrubs backwards.
+      const beat = sampleProceduralBeat(spec.proceduralActing,time);
+      this.gaze.set(MathUtils.degToRad(beat.headPitchDeg),MathUtils.degToRad(beat.headYawDeg),
+        MathUtils.degToRad(beat.headRollDeg),'YXZ');
+      joe.pivot.quaternion.premultiply(this.turn.setFromEuler(this.gaze));
+    }
     joe.root.updateWorldMatrix(true,true);
   }
 

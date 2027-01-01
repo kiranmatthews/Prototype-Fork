@@ -85,7 +85,30 @@
         {"t": 15.42, "offset": [-4.7617, 2.04, 0.0623], "yawDeg": -22.5, "easing": "smoothstep"},
         {"t": 15.9, "offset": [-4.7285, 2.01, 0.0765], "yawDeg": -6.5, "easing": "smoothstep"},
         {"t": 16.6, "offset": [-4.7402, 2.01, 0.0685], "yawDeg": -6.5, "easing": "smoothstep"}
-      ]
+      ],
+      "proceduralActing": {
+        "beats": [
+          {"t": 0, "headPitchDeg": 8.4},
+          {"t": 1.52, "headPitchDeg": 8.4},
+          {"t": 2.45, "headPitchDeg": 11.8},
+          {"t": 4.4, "headPitchDeg": 11.8},
+          {"t": 5.72, "headPitchDeg": 6},
+          {"t": 6.6, "headPitchDeg": 1.8},
+          {"t": 8.42, "headPitchDeg": 2.1},
+          {"t": 9.35, "headPitchDeg": 0},
+          {"t": 9.58, "headPitchDeg": 1.5, "headYawDeg": 2.5, "headRollDeg": 0.4},
+          {"t": 9.84, "headPitchDeg": 7.3, "headYawDeg": 13.1, "headRollDeg": 1.8},
+          {"t": 10.11, "headPitchDeg": 11.2, "headYawDeg": 14.45, "headRollDeg": 2.3},
+          {"t": 10.62, "headPitchDeg": 10.6, "headYawDeg": 13.2, "headRollDeg": 2.3},
+          {"t": 11.462, "headPitchDeg": 14.1, "headYawDeg": 14.1, "headRollDeg": 1.85},
+          {"t": 11.958, "headPitchDeg": 0, "headYawDeg": 0, "headRollDeg": 0},
+          {"t": 13.43, "headPitchDeg": 0, "headYawDeg": 0, "headRollDeg": 0},
+          {"t": 13.86, "headPitchDeg": 4.65, "headYawDeg": 7.8, "headRollDeg": 1.85},
+          {"t": 14.76, "headPitchDeg": 5.9, "headYawDeg": 9.7, "headRollDeg": 1.8},
+          {"t": 15.418, "headPitchDeg": 6, "headYawDeg": 9.65, "headRollDeg": 1.55},
+          {"t": 15.9, "headPitchDeg": 0, "headYawDeg": 0, "headRollDeg": 0}
+        ]
+      }
     }
   ],
   "cameras": [
@@ -101,8 +124,8 @@
       "id": "breath",
       "label": "Breathe",
       "keys": [
-        {"t": 2.5, "target": "stage", "lookAtOffset": [-4.6751, 2.248, 0.0574], "positionOffset": [-0.0324, -0.216, 0.9996], "fitHeightMul": 3.3, "fitAspectWidthMul": 2.6, "fovDeg": 29.5},
-        {"t": 4.55, "target": "stage", "lookAtOffset": [-4.7074, 2.258, 0.0532], "positionOffset": [-0.0396, -0.222, 0.9989], "fitHeightMul": 3.205, "fitAspectWidthMul": 2.6, "fovDeg": 29.5}
+        {"t": 2.5, "target": "stage", "lookAtOffset": [-4.6751, 2.282, 0.0574], "positionOffset": [-0.0324, -0.216, 0.9996], "fitHeightMul": 3.4, "fitAspectWidthMul": 2.6, "fovDeg": 29.5},
+        {"t": 4.55, "target": "stage", "lookAtOffset": [-4.7074, 2.292, 0.0532], "positionOffset": [-0.0396, -0.222, 0.9989], "fitHeightMul": 3.305, "fitAspectWidthMul": 2.6, "fovDeg": 29.5}
       ]
     },
     {

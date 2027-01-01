@@ -11,6 +11,34 @@ await withSkateRuntime(async ({ THREE, server, scene, player }) => {
   const { metadata, actors } = JSON.parse(readFileSync(sceneFile, 'utf8'));
   const spec = actors.find(actor => actor.role === 'primary-player');
   assert.ok(spec.proceduralActing.deckStance && spec.snapToGround && spec.transformKeys.length);
+
+  // The director's head aim rotates the performance in Joe's local frame.
+  // Sampling out of order must leave both the bob and the stage mark intact.
+  {
+    const { CoconutJoeActor } = await server.ssrLoadModule('/src/cutscene/coconutJoeActor.ts');
+    const { CoconutJoe } = await server.ssrLoadModule('/src/character/coconutJoe/index.ts');
+    const { performJoe } = await server.ssrLoadModule('/src/character/coconutJoe/performance.ts');
+    const joe = new CoconutJoe(new Int8Array(readFileSync(new URL('husk.bin', sceneFile))), new THREE.Texture());
+    const acting = { beats: [{ t: 0 }, { t: 2, headPitchDeg: 12, headYawDeg: -9, headRollDeg: 3 }] };
+    const guest = actors.find(a => a.appearance.head === 'coconut-joe');
+    const actor = new CoconutJoeActor({ ...guest, proceduralActing: acting }, joe);
+    const stage = { origin: new THREE.Vector3(4, 1, 6), quaternion: new THREE.Quaternion().setFromAxisAngle(joe.root.up, 1.1) };
+    performJoe(joe, guest.appearance.joeTake, 1);
+    const bob = joe.pivot.position.clone();
+    const angle = Math.PI / 360;
+    const aim = new THREE.Quaternion().setFromEuler(new THREE.Euler(12 * angle, -9 * angle, 3 * angle, 'YXZ'));
+    const target = aim.multiply(joe.pivot.quaternion);
+    actor.sample(1, stage);
+    const mark = joe.root.matrixWorld.clone();
+    for (const time of [1, 2, 0, 1.7, 0.3]) {
+      actor.sample(time, stage);
+      actor.sample(1, stage);
+      assert.ok(target.angleTo(joe.pivot.quaternion) < 1e-6);
+      assert.ok(joe.pivot.position.equals(bob) && joe.root.matrixWorld.equals(mark));
+    }
+    actor.dispose();
+  }
+
   const root = player.animationRig.root;
   // Match the mounted player and retargeted idle clip used in main.ts.
   const { withSkatePresentationRig } = await server.ssrLoadModule('/src/animation/skateCatalog.ts');
