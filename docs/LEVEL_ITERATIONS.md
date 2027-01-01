@@ -24534,7 +24534,8 @@ The final five still require a return to the east quay.
 ## 2027-01-01 — Uga Ambush (Grey Box) Bonus · Two trips to the loft
 
 About **two minutes from follow-up to a playable layout** and **three
-minutes to the first 36-crate clear** in the 20-minute pass. The six
+minutes to the first 36-crate clear**. Testing the underside and fixing
+two shortcuts ran beyond the requested 20 minutes. The six
 easy market crates became a wooden arrow and five outlines on a timber
 loft. Follow the fruit up and left. Hit the loft switch to put the
 spring and its bindings on the far bank. Leave the arrow intact.
@@ -24542,8 +24543,9 @@ spring and its bindings on the far bank. Leave the arrow intact.
 The wharf switches load the rail and the market stair. The westbound
 grind hits a new switch that fills the loft, including the life crate.
 Brake at the market with 25 crates. Dismount, use the arrow a second
-time, clear the loft, then break the arrow for crate 31. Take the ferry
-east for the last five.
+time and land on the low strapped case. Jump from there and slam the
+middle. Break the arrow for crate 31. Take the ferry east for the last
+five.
 
 Spinning or slamming through the arrow on approach earned 10/36 at
 the gate. Breaking it after the first launch or coasting through it
@@ -24552,14 +24554,26 @@ left all five loft crates out of reach. The gate stayed open in every
 case. Both immediate braking and braking 18 frames after the rail
 allowed a full clear.
 
-All 22 outlines had switches. All 252 player collision tests, 17,517
+A charged slide jump, double jump and spin could reach through the
+deck without a landing. Repeating that move used to clear all five.
+Straps stopped the spin, but a midair slam still hit the bottom row.
+A raised wooden base now holds the switch and stack above both attacks.
+The landing edge stays low. All 16 spins and 16 slams from below left
+the cargo intact. Another 16 spins missed the switch before delivery.
+
+Under the raised base, 18 upward jumps stopped 12.4 cm inside the
+original loft collider. Reducing the collider depth from 60 to 44 cm
+kept the same takeoff and landing heights.
+
+All 22 outlines had switches. All 270 player collision tests, 17,865
 floor samples and 198 ferry side sweeps passed. The surface scan found
 no competing deck faces. In the linked room, falls after 4 and 31 crates
 preserved the parent inventory and checkpoint. The successful retry
 banked 36. Coasting through the arrow and finishing banked only 31.
 At MAX (1600 × 900), the player could see the loaded loft and the intact
 arrow together while braking. The MENU run took 70 seconds and cleared
-all 36 without a death, bail or console error.
+all 36 without a death, bail or console error. The saved replay repeated
+the clear after the collision adjustment.
 
 ## 2027-01-01 — Tribal Run (Grey Box) Bonus · The Resonance Vault
 
