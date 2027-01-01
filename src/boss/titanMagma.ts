@@ -12,7 +12,9 @@ const DRAG = 1.4;
 const SPIT = 3, WAKE = 4, JET = 5;
 const fromFace = (u: number) => 1-THREE.MathUtils.smoothstep(u,0,.18);
 const launch = stroke([0,-.144],[.062,.186],[.132,-.077],[.207,.034],[.283,-.009],[.352,0]);
-const parry = stroke([0,0],[.028,-.156],[.084,.182],[.169,-.071],[.245,.028],[.354,0]);
+// Pin the near edge to the spin, then send the stretch back up the
+// outgoing arc. Leave a smaller ripple in the shell after it releases.
+const parry = stroke([0,0],[.032,-.31],[.045,-.274],[.086,.223],[.156,-.083],[.224,.034],[.314,0]);
 const intoBite = (u: number) => THREE.MathUtils.smoothstep(u,.34,.982);
 const BITE_DEPTH = 1.28;
 // The last return is caught between his teeth, then spat out again.
@@ -138,6 +140,29 @@ export class TitanEmbers {
       this.spark[i] = SPIT;
       this.span[i] = this.life[i] = (jet ? .214 : .35)+.434*this.random();
       this.size[i] = (jet ? .092 : .159)+.167*this.random();
+    }
+  }
+
+  /** Flick a pinch of the hot crust off either side of the contact.
+   * These sparks share the return's clock while the simulation pauses. */
+  parry(at: THREE.Vector3, tilt: number): void {
+    const sin = Math.sin(tilt), cos = Math.cos(tilt);
+    for (let n=0; n<14; n++) {
+      const i = this.next, k = i*3;
+      this.next = (i+1)%EMBER_COUNT;
+      const side = n%2 ? 1 : -1, speed = 7+this.random()*14;
+      const dx = side*(.65+.388*this.random()), dy = -1.09+.327*this.random();
+      const vx = side*speed, vy = speed*(this.random()-.281)*.912;
+      this.pos[k] = this.prev[k] = at.x+dx*cos-dy*sin;
+      this.pos[k+1] = this.prev[k+1] = at.y+dx*sin+dy*cos;
+      this.pos[k+2] = this.prev[k+2] = at.z+.71*this.random();
+      this.vel[k] = vx*cos-vy*sin;
+      this.vel[k+1] = vx*sin+vy*cos;
+      this.vel[k+2] = 2+this.random()*6;
+      this.spark[i] = WAKE;
+      this.start[k] = 0;
+      this.span[i] = this.life[i] = .167+.219*this.random();
+      this.size[i] = .089+.093*this.random();
     }
   }
 
@@ -302,6 +327,7 @@ export class MagmaBomb {
   private prevSpin = 0;
   private readonly bite = new THREE.Group();
   private spinRate = 0;
+  private tilt = 0;
   private boomT = 0;
   private readonly rock: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly drops = slimeDroplets(4);
@@ -370,14 +396,22 @@ export class MagmaBomb {
   }
 
   /** Batted back from where it is to `to` (his mouth) in `flight` seconds: white hot, spinning hard. */
-  sendBack(to: THREE.Vector3, flight: number): void {
+  sendBack(to: THREE.Vector3, flight: number, rider: THREE.Vector3): void {
     // Take the tangent before replacing the flight. A parry can
     // arrive without a draw of the last few incoming frames.
     this.incoming.setFromUnitVectors(_axis,this.wakeDirection(Math.min(1,this.t/this.flight)));
     this.state = 'back'; this.t = 0;
     this.from.copy(this.pos); this.to.copy(to); this.flight = flight; this.lift = 1.5;
     this.spinRate = -22;
-    this.embers.burst(this.pos.x, this.pos.y, this.pos.z, 14, 9, .2, 2);
+    this.tilt = THREE.MathUtils.clamp(Math.atan2(rider.x-this.pos.x,Math.max(.7,this.pos.y-rider.y-.9)),-.66,.66);
+    this.embers.parry(this.pos,this.tilt);
+  }
+
+  /** Take the squash out of the pause, returning the borrowed time
+   * before the jaw can close on the incoming rock. Only the surface
+   * and sparks share this offset. The lob stays on its fixed clock. */
+  returnLead(alpha: number, dt: number, held: number): number {
+    return .63*Math.min(.07,held)*(1-THREE.MathUtils.smoothstep(this.t-(1-alpha)*dt,0,.216));
   }
 
   /** Steer a returning rock's end to where his mouth is now. */
@@ -431,6 +465,7 @@ export class MagmaBomb {
     const boom = this.state === 'boom', held = this.state === 'held', back = this.state === 'back';
     const age = Math.max(0,this.t-(1-alpha)*dt);
     const u = Math.min(1,age/this.flight);
+    const strikeAge = back ? age+impactLead : age;
     this.drops.visible = this.rock.visible = this.halo.visible = !boom;
     this.flash.visible = boom;
     const centre = this.group.position.lerpVectors(this.prev,this.pos,alpha);
@@ -464,20 +499,29 @@ export class MagmaBomb {
     centre.lerp(this.origin,contact);
     const pinch = crunch(catchTime);
     const shake = .06*cling*Math.cos(time*14);
-    const give = back ? parry(age) : extra ? 0 : shake+
+    const give = back || extra ? 0 : shake+
       (held ? -.144*THREE.MathUtils.smoothstep(growth,.811,.953) : launch(age));
     centre.y += .326*pinch;
     centre.z -= .486*pinch;
     // Start flecks on the squeezed surface during the spit-back, too.
     this.origin.y += .326*pinch;
     this.origin.z -= .486*pinch;
-    this.bite.rotation.z = -.183*pinch;
-    this.bite.scale.set(1+.216*pinch,1-.48*pinch,1+.106*pinch);
+    const yieldY = back ? parry(strikeAge) : 0;
+    const lean = this.tilt*(1-THREE.MathUtils.smoothstep(strikeAge,.041,.105));
+    const anchor = this.radius*Math.min(0,yieldY)*(1-THREE.MathUtils.smoothstep(strikeAge,.041,.071));
+    centre.x -= Math.sin(lean)*anchor;
+    centre.y += Math.cos(lean)*anchor;
+    // Work in the impact plane while the seams keep turning underneath.
+    // Equal area on both transverse axes keeps the volume of the rock.
+    const breadth = 1/Math.sqrt(1+yieldY);
+    this.bite.rotation.z = (back ? lean : 0) - .183*pinch;
+    this.bite.scale.set(breadth+.216*pinch,1+yieldY-.48*pinch,breadth+.106*pinch);
     const girth = size/Math.sqrt(1+give);
     this.rock.scale.set(girth,size*(1+give),girth);
-    this.spinQ.setFromAxisAngle(this.axis,THREE.MathUtils.lerp(this.prevSpin,this.spin,alpha));
+    const spin = THREE.MathUtils.lerp(this.prevSpin,this.spin,alpha);
+    this.spinQ.setFromAxisAngle(this.axis,spin-(back ? 10*impactLead : 0));
     this.rock.quaternion.copy(this.bite.quaternion).invert().multiply(this.spinQ);
-    const struck = back ? THREE.MathUtils.smoothstep(age,0,.024) : 0;
+    const struck = back ? THREE.MathUtils.smoothstep(strikeAge,0,.031) : 0;
     const warmth = back ? struck : extra ? 1-THREE.MathUtils.smoothstep(catchTime,0,.086) : 0;
     const pulse = .936+.064*THREE.MathUtils.lerp(Math.sin(time*14),Math.sin(time*21),warmth);
     this.rock.material.uniforms.returned.value = warmth;
@@ -492,17 +536,17 @@ export class MagmaBomb {
       // Fold in the incoming tail, turn it inside the crust and
       // stretch a new one out behind the hard return. Keep the drops
       // on that same arc, even through the pause at the board.
-      const fold = back ? 1-THREE.MathUtils.smoothstep(age,0,.049) : 0;
-      const grow = THREE.MathUtils.smoothstep(age,back ? .061 : 0,back ? .156 : .135);
+      const fold = back ? 1-THREE.MathUtils.smoothstep(strikeAge,0,.049) : 0;
+      const grow = THREE.MathUtils.smoothstep(strikeAge,back ? .061 : 0,back ? .156 : .135);
       const wake = held ? 0 : fold+grow;
       const wick = size*(1-.99*THREE.MathUtils.smoothstep(catchTime,-.102,0)
         *(1-THREE.MathUtils.smoothstep(catchTime,.037,.128)));
       fire.scale.set(wick*1.63,wick*(.41+(1.167+.313*struck)*wake),wick*1.63);
       fire.quaternion.setFromUnitVectors(_axis,velocity);
-      if (back) fire.quaternion.slerp(this.incoming,1-THREE.MathUtils.smoothstep(age,.023,.094));
+      if (back) fire.quaternion.slerp(this.incoming,1-THREE.MathUtils.smoothstep(strikeAge,.029,.093));
       else if (!extra) fire.quaternion.slerp(_q.identity(),1-wake);
       fire.position.copy(_axis).applyQuaternion(fire.quaternion).multiplyScalar(.44*size*(back ? wake : 1));
-      fire.update(time);
+      fire.update(back ? time+impactLead : time);
       // A wet edge survives the crust. Pull two beads into the flame,
       // then pinch them off on slightly different beats. Align this
       // wake with the lob so a parry reverses it with the rock.

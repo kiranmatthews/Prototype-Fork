@@ -48,6 +48,7 @@ export class LukeLifting {
   clap = 0;
   spread = 0;
   clapTime = -1;
+  strain = 0;
   scoop = -1;
   airborne = -1;
   homeWeight = 0;
@@ -57,7 +58,7 @@ export class LukeLifting {
   sample(p: LukePose, m: LukeMove, time: number, weight: number): void {
     const grip = this.grip;
     grip.l = grip.r = -1;
-    this.clap = this.spread = this.peel = this.homeWeight = 0;
+    this.strain = this.clap = this.spread = this.peel = this.homeWeight = 0;
     this.airborne = this.clapTime = this.scoop = -1;
     switch (m.kind) {
       case 'tear':
@@ -92,7 +93,9 @@ export class LukeLifting {
       }
       case 'heave':
         this.airborne = time-1.8;
-        grip.l = grip.r = 1-pulse(time,1.721,2.125,3.991,4.358);
+        // Keep the stone in the crook of the fingers for the last
+        // shove. The palm takes the catch before the tips close.
+        grip.l = grip.r = 1-pulse(time,1.767,2.213,4.057,4.467);
         this.peel = time < 3 ? 1 : -1;
         this.throwStage(p,time,true,false,weight);
         break;
@@ -108,6 +111,7 @@ export class LukeLifting {
     const { gesture: g, recoil: r } = p;
     const side = tear ? -1 : 1;
     const effort = wrench(t)*weight;
+    this.strain = Math.max(0,effort);
     const lean = side*balance(tear ? t : 1.174*t)*weight;
     const eyes = pulse(t,.287,.729,1.359,1.893)*weight;
     const snap = bob(t-1.445)*weight;
@@ -152,6 +156,9 @@ export class LukeLifting {
     const settle = high ? weight : weight*(1-ease(landing,.437,.752));
     const catchUp = brace(landing)*heavy*settle;
     const nod = bob(landing)*heavy*settle;
+    // Let the knuckles pale through the exertion and then flush again
+    // after the impulse, even as the hard contact is already over.
+    this.strain = Math.max(-load,.887*pulse(landing,-.007,.084,.171,.449)*settle);
     g.arch += .637*load+.395*catchUp;
     g.shift += .349*twist;
     r.chest.x += -.172*load+.112*brake-.157*catchUp;

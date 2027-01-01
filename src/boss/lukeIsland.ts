@@ -6,7 +6,8 @@ import {
 } from '../jungleAssets';
 import { LukeSun, sunlight } from './lukeSun';
 import { islandTexture } from './lukeStage';
-import { islandNoise, LukeLagoon, SEA, type Cascade, type Waterline } from './lukeLagoon';
+import { stroke } from './lukeRecoil';
+import { islandNoise, LukeLagoon, SEA, SPLASH_AT, type Cascade, type Waterline } from './lukeLagoon';
 
 type Placement = { matrix: THREE.Matrix4; tint: THREE.Color; attached?: boolean; summit?: THREE.Matrix4 };
 type Point = [number, number, number];
@@ -15,6 +16,11 @@ const foliage = new Set<JungleAssetKind>([
   'trialsv2treeb', 'trialsv3bough', 'sunnyhibiscus', 'bayvine',
 ]);
 const rocks = new Set<JungleAssetKind>(['coastcliff', 'treehousemossrock', 'ancientcanyonrock']);
+
+// Air displaced by the leading hand, followed by a much shorter
+// gust as the splash hits the dock. Leave the far braziers alone.
+const backwash = stroke([-.267,0],[-.12,.689],[-.044,1],[.089,.869],[.198,.773],
+  [.363,.927],[.642,.827],[.737,.74],[.915,-.169],[1.118,.076],[1.398,0]);
 
 /** The islands are fixed in the boss's world. Each shore curves around the open water.
  * A seeded pass scatters understory, lianas and palms on the actual stone surfaces.
@@ -28,6 +34,7 @@ export class LukeIsland {
   private readonly surfaces = new Map<JungleAssetKind, THREE.ShaderMaterial>();
   private readonly clock = { value: 0 };
   private readonly dawn = new THREE.Group();
+  private readonly draft = { value: new THREE.Vector2() };
   private readonly flutter = { value: 0 };
   readonly leaves?: LooseLeaves;
   private readonly falls: Cascade[] = [];
@@ -129,7 +136,9 @@ export class LukeIsland {
     this.put('ancienttikishrine', -61,22,-155, 17.8,21.9,16.1, 21);
     this.put('ancienttikipier', -72,21,-146, 5.32,15.9,5.03, 21,-4);
     this.put('ancienttikipier', -53.2,21,-158, 4.04,11.3,4.19, 21,5);
-    this.put('ancienttikipier', -38,9,-184, 4.51,12.7,4.64, -11,-11);
+    // Inside the bridge landing so the flame clears the skater on
+    // the west lip during the low opening shot.
+    this.put('ancienttikipier', -25.87,8.71,-181.8, 4.51,12.7,4.64, -11,-11);
     this.causeway([-56,23.18,-156],[-33,11.75,-178]);
     this.grove(-62,24,-145,15,5);
     // A river spills through the arch. The downstream spur breaks the fall into two fans.
@@ -528,7 +537,7 @@ export class LukeIsland {
     const leaf = foliage.has(kind);
     return new THREE.ShaderMaterial({
       name: 'Luke · tropical sunlight',
-      uniforms: { ...this.sun.uniforms, clock: this.clock, flutter: this.flutter, weathering: {value:this.noise}, atlas: { value: source.map }, foliage: {value: leaf ? 1 : 0},
+      uniforms: { ...this.sun.uniforms, clock: this.clock, flutter: this.flutter, draft: this.draft, weathering: {value:this.noise}, atlas: { value: source.map }, foliage: {value: leaf ? 1 : 0},
         breeze: { value: leaf && JUNGLE_ASSETS[kind].wind ? (kind==='crowntropicalpalm' ? .022:.043) : 0 },
         rockDetail: {value:source.normalMap}, stone: { value: rocks.has(kind) ? 1 : 0 } },
       defines: {
@@ -553,7 +562,18 @@ export class LukeIsland {
     this.clock.value = time;
     this.flutter.value = this.leaves?.update(time) ?? 0;
     this.water?.splashdown(defeatTime);
-    for (const fire of this.fires) if (fire.parent?.visible) fire.update(time);
+    const air = defeatTime - SPLASH_AT;
+    this.draft.value.set(backwash(air+.043),backwash(air-.144));
+    for (const fire of this.fires) if (fire.parent?.visible) {
+      if (fire.parent === this.waterline.shelf) {
+        const side = Math.sign(fire.position.x);
+        const t = air + (side < 0 ? .162 : .012);
+        const gust = backwash(t);
+        fire.rotation.z = -1.248*side*gust;
+        fire.scale.y = fire.scale.x*(1-.68*backwash(t-.097));
+      }
+      fire.update(time);
+    }
   }
 
   dispose(): void {
@@ -668,6 +688,7 @@ const islandVertex = /* glsl */`
     varying vec3 blade;
   #endif
   uniform float flutter;
+  uniform vec2 draft;
   varying vec3 point, tint, facing, rest;
   varying vec2 st;
   varying float elevation;
@@ -687,6 +708,12 @@ const islandVertex = /* glsl */`
     float weight = min(sqrt(lengths.y),22.) * aJungleFlex * breeze;
     point.x += weight*(sin(gust)*.78 + sin(gust*2.13 - .4*clock)*.22);
     point.y += weight*.33*cos(gust*1.69);
+    // A second, delayed movement in the broad leaves at his feet.
+    vec3 root = instanceMatrix[3].xyz;
+    if (root.z > 1. && root.y < -16. && abs(root.x) < 27.) {
+      float air = (root.x < 0. ? draft.x : draft.y)*aJungleFlex;
+      point.xyz += vec3(.46*sign(root.x),-.433,.665)*air;
+    }
     #ifdef VINE
       if (point.z>2.5 && point.y>-6.) {
         point.y -= flutter*aJungleFlex*.401;

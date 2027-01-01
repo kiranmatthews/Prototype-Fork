@@ -518,6 +518,11 @@ const cup = stroke([.145,0],[.287,-.083],[.705,.726],[1.049,.917],
 // On the way back the palms come up to meet the corners first.
 const followStone = stroke([0,0],[.038,.226],[.107,.814],[.162,1],[.294,.76],
   [.435,.199],[.596,0],[1.812,0],[2.057,.575],[2.211,.77],[2.334,.591],[2.467,.21],[2.549,0]);
+// Keep the outside pads under the rising corners until he has
+// pushed the stone clear. On its way back, meet it with the heel.
+const support = stroke([.102,0],[.138,.058],[.186,.613],[.261,1.374],
+  [.334,1.21],[.497,0],[2.04,0],[2.268,1.41],[2.362,1.713],[2.449,1.028],
+  [2.514,.486],[2.56,.046],[2.579,0]);
 const tipStone = stroke([0,0],[.058,.349],[.162,1],[.228,.88],[.405,.364],[.528,0],
   [1.86,0],[2.19,.691],[2.291,.759],[2.403,.186],[2.516,0]);
 const elbowKick = stroke([-.133,0],[.012,-.19],[.071,.456],[.158,1],[.27,.666],[.409,-.164],[.58,0]);
@@ -887,7 +892,13 @@ export class TitanRig {
       // the clavicles in chest space to keep both arm solves in place.
       _q.setFromEuler(_euler.set(chest.x,chest.y,chest.z));
       const chestBone = this.bone('spine_03');
-      const pull = acting.gesture.arch*this.size;
+      // On the last grab the stage can still be on its way up.
+      // Rock back over the planted arm as he spots the palm. This
+      // keeps the skater below the little finger even at full tilt.
+      const braceHigh = deckFromWorld && acting.recovery === 'carry' && acting.slap < .58
+        ? .743*THREE.MathUtils.smoothstep(-deckFromWorld.elements[13],5.29,7.51)*pulse(acting.slap,-.424,-.024,.106,.58)
+        : 0;
+      const pull = (acting.gesture.arch+braceHigh)*this.size;
       // Take the extra travel out of the forearm solve at the elbow.
       // Both hands can still carry the slab during the first sniff.
       _u.set(acting.gesture.shift*this.size,.537*pull,-1.443*pull);
@@ -1611,7 +1622,8 @@ export class TitanRig {
       const clear = 1.318*THREE.MathUtils.smoothstep(t,.37,.719)*(1-THREE.MathUtils.smoothstep(t,.931,1.304));
       const heel = followStone(t);
       const spring = tipStone(t);
-      _target.set(sign*(5.11*out+clear-.783*lead+.441*heel),13.582*high+.81*sink+3.43*lead+2.043*heel,
+      const press = support(t);
+      _target.set(sign*(5.11*out+clear-.783*lead+.441*heel-.665*press),13.582*high+.81*sink+3.43*lead+2.043*heel+.82*press,
         -1.888*high-2.416*lead).applyQuaternion(_q).add(hand.getWorldPosition(_v));
       _q4.premultiply(_q2.setFromAxisAngle(_v.set(1,0,0).applyQuaternion(_q),-.211*spring));
       _pole.set(sign*5.33*out,3.17*high+1.6*lead,-2.284*out).applyQuaternion(_q).add(lower.getWorldPosition(_v));
@@ -1620,6 +1632,9 @@ export class TitanRig {
       hand.rotateY(sign*(-.517*out+.217*lead));
       hand.rotateX(-.59*palm-.273*lead);
       hand.rotateZ(-sign*(.107*high+.176*lead));
+      // Make a pocket for the descending corner, then let the thumb
+      // slide up the end face as the weight folds the elbow.
+      digits[0].bones[0].rotateZ(-.066*this.handRigs[side].thumbSign*pulse(t,2.349,2.49,2.516,2.582));
       for (let i=1; i<digits.length; i++) {
         const { bones } = digits[i];
         const delay = u-.027*i;
@@ -1965,6 +1980,16 @@ export class TitanRig {
     hand.getWorldQuaternion(_q4);
     _pole.set(10.1,4.53,3.31).multiplyScalar(this.size).applyMatrix4(this.object.matrixWorld);
     _pole.lerp(lower.getWorldPosition(_u),1-carry);
+    // As the fist opens, sweep the elbow out behind the wrist. The
+    // forearm takes the turn before the fingers tip down to let go.
+    // Rotate round the reach so all the release sockets stay put.
+    const settle = smooth(t-pose.lastDrop,cradle ? .282 : .403,cradle ? .659 : .786);
+    const wind = smooth(t,-.292,-.046)*(1-settle);
+    if (wind) {
+      const shoulder = upper.getWorldPosition(_u);
+      const axis = _w.subVectors(_target,shoulder).normalize();
+      _pole.sub(shoulder).applyAxisAngle(axis,(1.061+.124*smooth(t,-.04,.434))*wind).add(shoulder);
+    }
     solveTwoBoneIk({root:upper,mid:lower,end:hand,target:_target,pole:_pole,weight:1});
 
     // The elbow takes the twist. Let the palm lead the fingers into the

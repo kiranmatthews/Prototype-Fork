@@ -148,8 +148,11 @@ export class LukeRecoil {
     const near = Math.max(nearLid(t)+.486*flinch,under*blink);
     const far = farLid(t+.024*under*pulse(t,.067,.143,.192,.291))+.229*flinch;
     this.lids.set(left ? near : far,left ? far : near,sign*daze,ease(t,-.5,-.459)*(1-ease(t,.74,.959)));
-    const good = arch(t)+.219*blink*under;
-    const stunned = .399*arch(t-.052)-.484*blink*heel;
+    // The far brow releases before the dazed pupils drift apart.
+    // Keep the struck brow dragging, then sharpen both on refocus.
+    const surprise = pulse(t,.107,.22,.316,.451);
+    const good = arch(t)+.549*surprise+.169*blink*under;
+    const stunned = .455*arch(t-.068)+.179*pulse(t,.223,.307,.371,.476)-.446*blink*heel;
     this.brows.set(left ? stunned : good,left ? good : stunned);
     this.tissue.set(side*press,sign*flesh(t)*(1+.211*under),sign*follow(t)*(1+.184*heel),0);
     // A glancing hit tips the head down. Let the shoulders carry

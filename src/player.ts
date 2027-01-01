@@ -4859,7 +4859,7 @@ export class Player {
       // The other glove slips first. Let the planted wrist lag by the
       // distance the skull has dropped, until it runs out of reach.
       const catchHand = side > 0;
-      const slip = age - (catchHand ? .413 : .047);
+      const slip = run.gloveSlip(catchHand);
       const peel = ease(slip,0,.271);
       const flop = ease(slip,.107,.337);
       const settle = ease(slip,.348,.658);
@@ -4885,7 +4885,10 @@ export class Player {
       _splatParent.multiply(_splatElbowQ);
       // First the heel of the glove comes off, then the fingertips
       // roll away from the lens and the limp hand swings out.
-      const tilt = -.246*peel + .929*flop - .172*settle;
+      const t = run.elapsed-run.duration-(catchHand ? .007 : -.011);
+      const brace = 1-ease(t,-.18,.016);
+      const recoil = ease(t,.051,.123)*(1-ease(t,.142,.256));
+      const tilt = .237*brace + .038*recoil - .246*peel + .929*flop - .172*settle;
       const fan = .174*peel + .831*flop - .332*settle;
       _splatPalm.set(0,Math.sin(tilt),Math.cos(tilt));
       _splatFingers.set(side * (fingers[0]+fan), fingers[1]-.364*flop, fingers[2]);
@@ -37832,7 +37835,11 @@ export class Player {
     if (wallOpen > 0.01) glovePose = blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, wallOpen);
     // On a swing rope each hand closes round it, and opens as it reaches for its next hold.
     const [ropeGripRight, ropeGripLeft] = this.ropeBody.grip;
-    if (onFootTeeter && this.teeterPose > 0 && teeterAllowed) {
+    if (this.lensRun && this.lensRun.spread > 0) {
+      const run = this.lensRun;
+      if (this.gloveLeft) setCartoonGlovePose(this.gloveLeft, blendCartoonGlovePose(glovePose, run.fingers(true), run.spread));
+      if (this.gloveRight) setCartoonGlovePose(this.gloveRight, blendCartoonGlovePose(glovePose, run.fingers(false), run.spread));
+    } else if (onFootTeeter && this.teeterPose > 0 && teeterAllowed) {
       // Relax the fingers as the elbow comes in. These remain underneath
       // authored finger tracks, just like the other procedural hand poses.
       const amount = (sign: number) => teeterHandOpen(this.teeterPhase, this.teeterPose,

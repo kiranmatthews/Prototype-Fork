@@ -632,11 +632,13 @@ export class TitanEncounter implements BossEncounter {
     const flight = this.riderDead && this.lostToLens ? now-this.lostAt : 0;
     const closeUp = smooth((flight-.07)/.413)*(1-smooth((flight-2.43)/.81));
     this.arena.present(alpha, defeat, rider, this.pipePose.head, this.brood.feet, closeUp);
+    const lead = this.bomb.state === 'back' ?
+      this.bomb.returnLead(alpha,this.stepDt,this.squeezeTime) : performancePose.impactLead;
     this.bomb.present(alpha,performancePose.time,this.rig.nostrils[this.volleyHits%2],this.rig.lips,
-      m.extra,this.stepDt,performancePose.impactLead,performancePose.recoil.catchTime);
+      m.extra,this.stepDt,lead,performancePose.recoil.catchTime);
     if (this.bomb.state === 'held' || this.bomb.state === 'fly' || this.bomb.state === 'back')
       this.rig.trackLob(this.bomb.group.position,smooth(this.shown/.38));
-    this.embers.present(alpha,this.rig.lips,performancePose.impactLead,this.bomb.origin);
+    this.embers.present(alpha,this.rig.lips,lead,this.bomb.origin);
     this.crush.presentBurst(now - this.crushAt);
     this.snap.presentBurst((now - this.snapAt)*1.49);
   }
@@ -667,8 +669,14 @@ export class TitanEncounter implements BossEncounter {
     // small to read against him.
     // A stage in flight (thrown, dropped) is followed closer and led by its own speed: at the ordinary response the
     // lens trailed it by its speed over 2.4, 19 m behind a stage at 46 m/s, and lost the rider off the frame.
-    const flying = this.flying;
-    const tall = flying ? FLY_TALL : this.round === 3 ? 36 : 31;
+    const m = this.move, t = Math.min(this.shown,m.t);
+    // Let the lens pick up the extra height and lead over several
+    // frames. The actual stage goes into (or out of) flight in one.
+    const raised = this.round === 3 ? 1 : m.kind === 'shift' ? smoother((t-2.03)/.84) : 0;
+    const settle = m.kind === 'heave' && m.beat === 4 ? smooth((HEAVE_SETTLE-(t-m.since))/.514) : 1;
+    const flying = this.flying && (m.kind === 'heave' || m.kind === 'defeat') ? smooth(t/.279)*settle : 0;
+    const tall = THREE.MathUtils.lerp(31+5*raised,FLY_TALL,flying);
+    const response = THREE.MathUtils.lerp(2.4,FLY_RESPONSE,flying);
     // CameraPortraitFraming already widens an upright touch viewport
     // to a square and gives the extra height to the controls below.
     // Backing up a second time shrinks the rider to half his size.
@@ -676,15 +684,14 @@ export class TitanEncounter implements BossEncounter {
     const height = Math.max(tall, 46 / aperture);
     const fov = 24;
     const distance = height / 2 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
-    const lead = flying ? 1 / FLY_RESPONSE : 0;
+    const lead = flying / FLY_RESPONSE;
     const cx = _p2.x + (rider.x - _p2.x) * .2 + this.stageVel.x * lead;
     const above = clamp(rider.y - (_p2.y + 4), 0, 30);
-    const cy = _p2.y + (this.round === 3 ? 8.5 : 7) + above * (flying ? .45 : .3) + this.stageVel.y * lead;
+    const cy = _p2.y + 7 + 1.5*raised + above*(.3+.15*flying) + this.stageVel.y*lead;
     target.set(cx, cy, 0);
     eye.set(cx, cy + distance * .05, distance);
     // Hold the playing shot through attacks and parry windows.
     // Direct the camera only when the rider has a safe beat.
-    const m = this.move, t = Math.min(this.shown,m.t);
     if (m.kind === 'sneeze' && !this.riderDead) {
       // Make room above the diadem as he draws breath. Keep the
       // same angle and scale, and ease back down ahead of the gust.
@@ -748,7 +755,10 @@ export class TitanEncounter implements BossEncounter {
       const depth = span*.5/Math.tan(lens*Math.PI/360);
       target.lerp(_v.set(x,y,z),k);
       eye.lerp(_u.set(x+slide,y+tilt,z+depth),k);
-      const follow = m.kind === 'heave' ? (flying ? FLY_RESPONSE : 2.4) : 5.4;
+      // Match the playing camera's speed at both ends of the push.
+      // A fast follow rate right up to the cut used to halve the speed
+      // of the pullback in a single frame.
+      const follow = m.kind === 'heave' ? response : THREE.MathUtils.lerp(response,5.4,smooth(k/.247));
       return { fov: fov+(lens-fov)*k, response: follow+(8.1-follow)*k, near: 4.25 };
     };
     if (m.kind === 'intro') {
@@ -813,8 +823,15 @@ export class TitanEncounter implements BossEncounter {
       const high = carry ? 18.12 : 18.8;
       const width = 28.2-(grab ? 14.1 : 11.05)*portrait;
       const back = Math.max(0,width/(aperture*high)-1);
-      return push(k,focus.x+side*(4.5-5.35*pan),y,grab ? -5.39 : -2.21,
+      const shot = push(k,focus.x+side*(4.5-5.35*pan),y,grab ? -5.39 : -2.21,
         high,width,28.1-1.29*cross,side*slide*(1+back),tilt*(1+back*(grab ? 1.32 : 1)));
+      // On a phone the overhead swing can tuck his crest under the
+      // portrait. Tilt about the eye, keeping the board clear of the hand.
+      if (this.touch && aspect < 1 && !toss) {
+        const room = (1-smooth((aspect-.525)/.475))*k;
+        target.y += room*(grab ? 4.69 : 2.49);
+      }
+      return shot;
     }
     if (m.kind === 'tear' || m.kind === 'shift') {
       // Approach the hand closing on the lip, dip below it for the
@@ -822,7 +839,10 @@ export class TitanEncounter implements BossEncounter {
       const tear = m.kind === 'tear';
       const side = tear ? -1 : 1;
       const rise = smoother((t-1.16)/(tear ? 2.1 : 1.425));
-      const k = smooth(t/.806)*(1-smoother((t-(tear ? 2.563 : 1.831))/1.05));
+      // The last palm is still coming off his cheek as the shift
+      // begins. Let that shot return before following his other hand.
+      const wait = tear ? 0 : .216;
+      const k = smooth((t-wait)/(.861-wait))*(1-smoother((t-(tear ? 2.563 : 1.831))/1.05));
       const grip = placeOnStage(pose,side*GRIP_X,GRIP_Y,_f2);
       const x = THREE.MathUtils.lerp(grip.x*.72,focus.x*.69,rise);
       const y = THREE.MathUtils.lerp(grip.y+(tear ? 12.18 : 9.15),focus.y-(tear ? 1.1 : .17),rise);
@@ -883,7 +903,11 @@ export class TitanEncounter implements BossEncounter {
       // so the hand crossing the face carries the lens along the same arc.
       const rub = this.rig.wipe;
       const w = this.acting.reaction.wipe;
-      const active = m.kind === 'brood' ? 1 : smooth((w+1.97)/.64);
+      // The last snarl leads back to the full pipe. A new wave
+      // stays close, following the hand across his nose instead.
+      const last = m.kind === 'brood' && m.beat === 2 && m.x+1 >= BROOD[this.round === 2 ? 2 : 3].length;
+      const active = m.kind === 'brood' ? last ? 1-smoother((t-m.since-.317)/.924) : 1
+        : smooth((w+1.97)/.64)*smooth(t/.418);
       const follow = rub.reach*smooth((w+1.41)/.49)*(1-smooth((w+.44)/.61));
       const cutIn = smooth((w+1.65)/.72)*(1-smoother((w+.66)/.86));
       const hand = placeOnStage(pose,rub.knuckle.x,rub.knuckle.y,_f2);
@@ -941,7 +965,7 @@ export class TitanEncounter implements BossEncounter {
       return push(k,x,y-.63*room,-2.37,span+room,width,
         27.6,-3.62+7.37*wide,-3.16+6.817*wide);
     }
-    return { fov, response: flying ? FLY_RESPONSE : 2.4, near: 4.25 };
+    return { fov, response, near: 4.25 };
   }
 
   worldDirectionToLevel(direction: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
@@ -1124,11 +1148,10 @@ export class TitanEncounter implements BossEncounter {
     if (rock.state !== 'fly' || this.defeated) return;
     const p = rider.position, d = Math.hypot(rock.pos.x - p.x, rock.pos.y - (p.y + .9));
     if (rider.spinning && d < RETURN_REACH) {
-      rock.sendBack(this.mouth, RETURN_FLIGHT * (this.move.extra ? .8 : 1));
+      rock.sendBack(this.mouth, RETURN_FLIGHT * (this.move.extra ? .8 : 1),p);
       sfx.play('fruitSpun', 1, .75, 0);
       sfx.play('boulderCameraHit2', .45, 1.5, .05);
-      this.shake = Math.max(this.shake, .35);
-      this.hitStop = Math.max(this.hitStop, .07);
+      this.holdImpact(Math.max(this.hitStop,.07),.35);
       return;
     }
     if (!rider.guarded && d < rock.radius + .45) {

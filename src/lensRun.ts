@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { characterElasticityAmplitudes } from './animation/elasticity';
+import type { CartoonGlovePose } from './character/cartoonGlove';
 import type { CharacterProportionSettingsValue } from './character/settings';
 
 /** Something flying into the lens and cracking it: what CrackedDisplay reads (a chase boulder's run, a rider
@@ -14,6 +15,8 @@ export interface LensImpactRun {
   readonly watchSeconds: number;
   /** Ease the fracture out of focus when the subject behind it takes over the shot. */
   readonly glassOpacity?: number;
+  /** Where the face breaks the glass, in frame heights below the optical centre. */
+  readonly fractureOffset?: number;
   /** The loop heard on the way in (none for a silent approach) and the hits heard at the glass, one per
    * crack variant. Left out, the boulder's own. */
   readonly sounds?: { readonly rush: string | null; readonly hits: readonly string[] };
@@ -147,6 +150,7 @@ export class BodyLensRun implements LensImpactRun {
   }
 
   get hitAge(): number { return Math.max(0, this.elapsed - this.duration); }
+  readonly fractureOffset = .032;
   get glassOpacity(): number { return 1 - .647 * THREE.MathUtils.smootherstep(this.hitAge, .687, 1.388); }
   get slideAge(): number { return Math.max(0, this.hitAge - HOLD); }
 
@@ -195,6 +199,33 @@ export class BodyLensRun implements LensImpactRun {
       joint.rotateZ(w * sign * (.062*check + .066*kick));
     } else if (name.startsWith('knee-')) joint.rotateX(w * (.53*kick + .37*check));
     else joint.rotateX(w * (-.284*kick + .242*check));
+  }
+
+  /** The first glove comes off with the start of the slide. The other
+   * stays behind as the arm stretches, then lets go a digit at a time. */
+  gloveSlip(catching: boolean): number {
+    return this.slideAge - (catching ? .413 : .047);
+  }
+
+  fingers(catching: boolean): CartoonGlovePose {
+    const t = this.elapsed - this.duration - (catching ? .007 : -.011);
+    const fall = this.gloveSlip(catching);
+    const ease = THREE.MathUtils.smoothstep;
+    // Reach with the index first. Press flat from palm to tips, spread
+    // from the impact, then try to catch the glass on the way down.
+    const slap = ease(t,-.18,.041) - .397*ease(t,.074,.244);
+    const tug = ease(fall,-.099,.073) * (1-ease(fall,.104,.286));
+    const curl = (lead: number) => (.24+.88*lead)*(1-ease(t,-.33+lead,-.129+lead))
+      + (.31+1.09*lead)*ease(fall+lead,.117,.307)*(1-.427*ease(fall+lead,.319,.61));
+    return {
+      indexCurl: curl(0),
+      middleCurl: curl(.032),
+      outerCurl: curl(.067),
+      thumbCurl: curl(.018),
+      thumbOpposition: .291*(1-ease(t,-.242,-.061))+.327*ease(fall,.071,.233),
+      spread: .162+.635*slap-.254*tug-.463*ease(fall,.076,.295),
+      cup: .093*(1-ease(t,-.291,-.067))+.358*ease(fall,.081,.204),
+    };
   }
 
   /** Distance down the glass in metres. The palms use the same travel

@@ -101,7 +101,7 @@ export class MonkeyLuke {
     uniforms: {
       dilation: { value: new THREE.Vector2() }, pressure: { value: 0 }, tonguePose: { value: new THREE.Vector4() }, restHead: { value: new THREE.Matrix4() },
       hoop: { value: new THREE.Matrix3() },
-      landing: { value: new THREE.Vector2() }, stoneFromRig: { value: new THREE.Matrix4() },
+      landing: { value: new THREE.Vector4() }, stoneFromRig: { value: new THREE.Matrix4() },
       palmL: { value: new THREE.Matrix4() }, palmR: { value: new THREE.Matrix4() },
       damage: this.damage, tissue: this.tissue, heel: { value: 0 }, brows: this.brows, hair: this.hair, headFromRig: { value: new THREE.Matrix4() }, jawShape: { value: new THREE.Vector2() },
       grain: { value: this.grain }, heat: this.heat, cool: this.cool,
@@ -309,14 +309,16 @@ export class MonkeyLuke {
       const y = joint.shown, x = 1 / Math.sqrt(y);
       this.palette.boneInverses[i].multiplyMatrices(scaled.makeScale(x, y, x), inv[i]);
     }
+    const pads = this.skin.uniforms.landing.value;
+    // xy for the striking hand, zw for the pressure of each grip.
+    pads.set(0,0,0,0);
     if (deckFromWorld) {
+      pads.x = this.pose?.gesture.landing ?? 0;
+      pads.y = this.palms.press;
       this.contact(deckFromWorld);
       const focus = this.pose && Math.max(this.pose.recoil.focus, this.pose.gesture.track);
       if (focus && rider) this.track(rider,focus,1.38);
     }
-    const pads = this.skin.uniforms.landing.value;
-    if (deckFromWorld) pads.set(this.pose?.gesture.landing ?? 0,this.palms.press);
-    else pads.set(0,0);
     if (pads.x || pads.y)
       this.skin.uniforms.stoneFromRig.value.multiplyMatrices(this.toDeck,this.rig.object.matrixWorld);
     this.cool.value = THREE.MathUtils.smoothstep(defeat, 3.61, 4.39);
@@ -595,6 +597,7 @@ export class MonkeyLuke {
     // As the deck drops into his hands the wrist springs past the resting
     // point. Take up that travel in the pads, then let the fingers relax.
     const pressure = wipe ? 0 : smooth(height,.024,.864)*hold;
+    this.skin.uniforms.landing.value[side === 'l' ? 'z' : 'w'] = hold*(.427+.573*(pose?.gesture.lifting.strain ?? 0));
     const lift = -Math.min(.91, Math.max(height,0))*.962;
     const { original, correction, contact, aim } = handFit;
     const { bones, boneInverses } = this.palette;
@@ -924,7 +927,7 @@ const skinVertex = /* glsl */`
   uniform mat3 hoop;
   #ifdef PALMS
     uniform mat4 palmL, palmR, stoneFromRig;
-    uniform vec2 landing;
+    uniform vec4 landing;
     varying vec3 palmPoint;
   #endif
   uniform vec4 tonguePose;
@@ -943,7 +946,8 @@ const skinVertex = /* glsl */`
   }
   varying float dry, sky, seam;
   varying vec2 seaPoint;
-  varying vec2 brush, style, shade;
+  varying vec2 brush, style;
+  varying vec3 shade;
   varying vec3 pigment, surface, toEye, cheekPoint;
   void main() {
     #include <beginnormal_vertex>
@@ -1024,7 +1028,7 @@ const skinVertex = /* glsl */`
     #include <skinning_vertex>
     pigment = mix(color.rgb,tip.rgb,tip.w);
     #ifdef PALMS
-      vec2 press = max(vec2(0.),sign(style.y)*landing);
+      vec2 press = max(vec2(0.),sign(style.y)*landing.xy);
       if (press.x > 0. || press.y > 0.) {
         vec3 d = (stoneFromRig*vec4(transformed,1.)).xyz;
         float end = abs(d.x);
@@ -1177,6 +1181,9 @@ const skinVertex = /* glsl */`
       // full forearm in front of him. Bind the falloff to the coat.
       vec2 rest = position.xy/rigScale;
       float collar = smoothstep(2.28,5.09,rest.y)*(1.-smoothstep(4.43,5.45,abs(rest.x)));
+      // When he bends over the wipe, the coarse collar folds under
+      // the chin before the short nap of the breast does.
+      if (style.y < 2.5) press += .113*jaw*smoothstep(.17,.853,press);
       press *= collar;
       transformed -= vec3(headFromRig[0].z,headFromRig[1].z,headFromRig[2].z)
                      * (rigScale*press);
@@ -1241,6 +1248,9 @@ const skinVertex = /* glsl */`
       }
       float arch = q.x > 0. ? brows.x : brows.y;
       float raised = wince.y*brow + arch*(.194+.632*brow);
+      // The slack brow still rides down with the splash. Let the
+      // outer edge clear the last stroke of the painted cross.
+      raised += tonguePose.x*(q.x < 0. ? .219 : .127);
       transformed += vec3(headFromRig[0].y,headFromRig[1].y,headFromRig[2].y)
           * (rigScale*(style.y < -3.5 ? raised : lips));
     }
@@ -1258,11 +1268,20 @@ const skinVertex = /* glsl */`
     seaPoint = transformed.xz + aboveSea.xz;
     seam = transformed.x+.26*(transformed.z-splash.w);
     vec3 p = transformed/rigScale;
+    shade.z = 0.;
     shade.x = style.y >= 2. ? shadow(muzzle-p,2.42) : 0.;
     bool hand = abs(abs(style.y)-1.125) < .14;
     if (!hand) {
       shade.x = max(shade.x,.88*max(shadow(leftHand-p,2.28),shadow(rightHand-p,2.28)));
       if (style.y < 1.9) shade.x = max(shade.x,underFingers(p));
+      // The pads block the soft light as they sink into the muzzle.
+      // Use the same pressure patch as the squash so the occlusion
+      // moves up to the brow or down to the jaw with the strike.
+      if (tissue.x != 0. && (style.y < -1.9 || style.x == 7. || (style.y == 0. && style.x <= 1.))) {
+        float load = cheekLoad(cheekPoint);
+        float cover = smoothstep(.0,.627,shade.x);
+        shade.z = .77*load + (.578-.37*load)*cover*abs(tissue.x);
+      }
     }
     if (tip.w > 0.) style.y = -6.;
     brush = uv;
@@ -1280,7 +1299,7 @@ const skinFragment = /* glsl */`
   ${washShader}
   #ifdef PALMS
     varying vec3 palmPoint;
-    uniform vec4 rider;
+    uniform vec4 rider, landing;
     // The broad back of the hand has triangles larger than a wheel.
     // Evaluate the shadow where the light meets the skin, after both
     // have been interpolated. Keep it visible through the strike flash.
@@ -1301,7 +1320,8 @@ const skinFragment = /* glsl */`
   uniform vec4 splash;
   varying float dry, sky, seam;
   varying vec2 seaPoint;
-  varying vec2 brush, style, shade;
+  varying vec2 brush, style;
+  varying vec3 shade;
   varying vec3 pigment, surface, toEye, cheekPoint;
   float kind(float i) { return 1. - smoothstep(.1, .9, abs(style.x - i)); }
   float sat(float x) { return clamp(x, 0., 1.); }
@@ -1346,6 +1366,11 @@ const skinFragment = /* glsl */`
     }
     // A pair of short, tapered folds at each bend. The UVs count individual
     // finger segments so the strokes follow the pads as they curl.
+    float squeeze = 0.;
+    #ifdef PALMS
+      squeeze = max(style.y > 0. ? landing.z : landing.w,
+                    max(.57*sign(style.y)*landing.x,.81*sign(style.y)*landing.y));
+    #endif
     float handRidge = 0.;
     if (hand && skin > .9) {
       float x = brush.x;
@@ -1381,7 +1406,8 @@ const skinFragment = /* glsl */`
       float scuff = 1.-smoothstep(.013-width,.027+width,abs(ridge+.149));
       float lines = (1.-smoothstep(.089,.351,abs(d.x+.027*(1.-knuckle))))*(.844+.482*hide.g);
       base *= 1.+dorsalFace*lines*(.163*scuff-.321*crinkle-.188*crease2);
-      base += vec3(.067,.016,.005)*dorsalFace*pad;
+      base += (vec3(.067,.016,.005)+squeeze*vec3(.193,.093,.057))*dorsalFace*pad;
+      base += vec3(.127,.061,.028)*squeeze*dorsal*span*(1.-smoothstep(.079,.301,abs(arc)));
       // Two soft folds over the palm pad. Keep both ends tapered.
       float heel = (1.-smoothstep(.87,1.461,abs(p.x)))*smoothstep(.114,.384,-p.z);
       float curl = p.y+.125*(p.x-.183)*(p.x-.183)-.071*p.x;
@@ -1399,10 +1425,16 @@ const skinFragment = /* glsl */`
       float aa = max(.026,.47*fwidth(q.y));
       float arc = q.y+.187*q.x*q.x+.045*q.x;
       float edge = smoothstep(.633-aa,.75+aa,arc)*(1.-smoothstep(.83,1.,abs(q.x)));
-      float cuticle = exp(-64.*pow(abs(q.y+.726-.21*q.x*q.x),2.));
-      float satin = (1.-smoothstep(.56,1.01,length(q)))*(.5+.5*hide.g);
-      base *= vec3(.864,.944,.99)*(1.+.154*satin-.212*cuticle);
-      base += vec3(.206,.161,.079)*edge+.041*stroke.g;
+      // Keep a warm, translucent strip where the plate meets the pad.
+      // The pale half moon spreads forward under load, then recedes.
+      float bed = q.y+.723-.343*q.x*q.x;
+      float soft = 1.-smoothstep(.011,.218+aa,abs(bed));
+      float core = (1.-smoothstep(.536,1.039,abs(q.x)))*smoothstep(-.114-aa,.147+aa,bed);
+      float moon = core*(1.-smoothstep(.228-aa,.394+aa,bed-.433*squeeze));
+      float satin = core*(.38+.443*hide.g+.32*smoothstep(.22,.74,q.y));
+      base = base*vec3(.912,.851,.878)+vec3(.172,.126,.097)*satin;
+      base += vec3(.155,.118,.089)*moon+.022*stroke.g;
+      base += vec3(.247,.174,.102)*edge+vec3(.137,.041,.017)*soft;
     }
     // A narrow, woven island border around the hems and the sash. The two
     // patterns use local garment coordinates and soften below pixel size.
@@ -1551,6 +1583,7 @@ const skinFragment = /* glsl */`
     result = mix(result,enamel(base,light,halfway),teeth);
     result = mix(result, base * .56, snout * (1. - smoothstep(.007, .061, pigment.r)));
     result *= mix(vec3(1.),vec3(.309,.366,.518),shade.x*.91);
+    result *= 1.-vec3(.521,.773,.727)*shade.z;
     result += teeth*glow*backlight(n,v);
     float reflected = (1.-smoothstep(.39,2.014,length(cheekPoint-vec3(0.,.85,3.45))))*max(snout,skin);
     // The upper lip shields the dark nose from the glow. Catch just
@@ -1624,16 +1657,20 @@ const eyeVertex = /* glsl */`
   uniform float rigScale;
   varying float shadow;
   varying vec3 ball, viewer;
+  varying vec2 axis;
   void main() {
     ball = position;
     shadow = underFingers((eyeInRig*vec4(position,1.)).xyz/rigScale);
     vec3 scale = vec3(length(modelViewMatrix[0].xyz),length(modelViewMatrix[1].xyz),length(modelViewMatrix[2].xyz));
+    vec2 right = modelViewMatrix[0].xy / scale.x;
+    axis = normalize(vec2(.38+.62*max(0.,right.x),.62*right.y));
     viewer = normalize((-modelViewMatrix[3].xyz * mat3(modelViewMatrix)) / scale);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
   }
 `;
 const eyeFragment = /* glsl */`
   varying vec3 ball, viewer;
+  varying vec2 axis;
   uniform vec4 expression, mood, damage, lids, attention;
   uniform vec3 glance, dizzy;
   uniform float signX, peek, crosses;
@@ -1722,9 +1759,11 @@ const eyeFragment = /* glsl */`
     c = mix(c, vec3(.047,.011,.007), smoothstep(lid - aa, lid + aa, p.y));
     float thickness = mix(.044,.073,taper)+.064*taper*smoothstep(.776,.98,squeeze);
     c = mix(c, skin, smoothstep(lid + thickness - aa, lid + thickness + aa, p.y));
-    // Painted crosses roll with the eyeballs on the knockout beat.
-    vec2 mark = p+vec2(.051*signX,.049);
-    float x = max(abs(abs(mark.x)-abs(.89*mark.y))*.73-.123,length(mark)-.629);
+    // Let each cross roll with the socket, but lag the head tilt so
+    // the diagonals stay legible when his head falls to one side.
+    vec2 mark = p+vec2(.045*signX,.076+.024*bruise);
+    mark = mat2(axis.x,axis.y,-axis.y,axis.x)*mark;
+    float x = max(abs(abs(mark.x)-abs(.962*mark.y))*.722-.116,length(mark)-.607);
     c = mix(c,white,smoothstep(.0,.433,crosses));
     c = mix(c,vec3(.081,.021,.009),smoothstep(.42,.891,crosses)*(1.-smoothstep(-aa,aa,x)));
     c *= mix(vec3(1.),vec3(.354,.394,.531),shadow*.834);

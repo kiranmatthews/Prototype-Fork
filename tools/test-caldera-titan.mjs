@@ -220,6 +220,15 @@ await withBlockworksRuntime(async r => {
       recoil.jawWeight,recoil.bite,recoil.chin,recoil.heel,...hands];
   }
 
+  // Returning to play should pick up both distance and follow speed.
+  // A change in the latter alone can brake the lens in a single frame.
+  const lensEye = spawn.clone(), lensTarget = spawn.clone();
+  function measureExit() {
+    boss.present(1);
+    const shot = boss.shot(p.pos,lensEye,lensTarget,16/9);
+    return { depth: lensEye.z, response: shot.response, fov: shot.fov };
+  }
+
   function shotAt(alpha) {
     boss.present(alpha);
     const { group, rock, halo } = boss.bomb;
@@ -246,6 +255,22 @@ await withBlockworksRuntime(async r => {
     const { rig } = boss, hp = boss.meterHealth;
     const actor = boss.acting.reaction;
     boss.present(.5);
+    if (boss.bomb.state === 'back') {
+      const { bomb } = boss, rockAt = bomb.pos.clone();
+      const ink = bomb.rock.material.uniforms.returned;
+      let min = 1;
+      while (boss.impactHold > 0) {
+        assert.ok(boss.scaleTime(1/120) < 1/120);
+        boss.present(.5);
+        const { scale } = bomb.bite;
+        min = Math.min(min,scale.y);
+        assert.ok(Math.abs(scale.x*scale.y*scale.z-1) < .001, 'keep the volume of the molten core');
+        assert.ok(rockAt.equals(bomb.pos) && boss.meterHealth === hp, 'no physics or damage in the display hold');
+      }
+      assert.ok(min < .731 && bomb.bite.scale.y > min && ink.value > .98,
+        'compress on the spin, then spring back hot before the pause ends');
+      return;
+    }
     const hand = 'hand_'+actor.hand;
     const wrist = rig.bone(hand), digit = rig.bone('index_02_'+actor.hand);
     const eye = rig.bone('head').quaternion.clone();
@@ -406,6 +431,12 @@ await withBlockworksRuntime(async r => {
       assert.ok(finger.quaternion.angleTo(rig.rest.get(finger.name).quaternion) > 1.2, 'wipe with a closed fist');
       wiped = true;
     }
+    if (wipe.time >= -.178 && wipe.time <= pose.lastDrop+.211) {
+      // The fingers are tipping down. The elbow must have moved out of
+      // the way or the gold rim will be sticking through the knuckles.
+      const turn = rig.bone('hand_l').quaternion;
+      assert.ok(1-2*(turn.x**2 + turn.z**2) > -.06, `collapsed wrist over the slime at ${time()} s`);
+    }
     const dropping = imp => imp.state === 'drop';
     if (d.imps.some(dropping) && !before.imps.some(dropping)) {
       assert.ok(wiped, 'each wave starts at his nose');
@@ -458,6 +489,9 @@ await withBlockworksRuntime(async r => {
   /** One fixed step, with everything the fight did in it written down and its standing rules checked. */
   const step = sample => {
     const before = boss.diagnostics;
+    const leaving = before.move === 'intro' && before.moveT > 3.4 ||
+      before.move === 'brood' && before.beat === 2 && boss.move.x > 0;
+    const exit = leaving && p.state !== 'dead' && measureExit();
     const toSlap = boss.acting.slapAt-boss.acting.now;
     const approach = (toSlap > 1e-6 && toSlap <= dt+1e-6) || (before.move === 'volley' && before.beat === 2);
     const incoming = approach && performanceAt(1);
@@ -465,6 +499,11 @@ await withBlockworksRuntime(async r => {
     p.beginFixedStep();
     r.tick(sample);
     const d = boss.diagnostics, pos = p.pos.toArray().map(round);
+    if (exit && d.move !== before.move && p.state !== 'dead') {
+      const opening = measureExit();
+      assert.ok(Math.abs(opening.depth-exit.depth) < .32 && Math.abs(opening.fov-exit.fov) < .04 &&
+        Math.abs(opening.response-exit.response) < .12, `ease the lens from ${before.move} into ${d.move}`);
+    }
     if (incoming && (before.move !== 'volley' || d.beat !== 2)) {
       const outgoing = performanceAt(0);
       assert.ok(incoming.every((v,i) => Math.abs(v-outgoing[i]) < .002),
@@ -501,6 +540,17 @@ await withBlockworksRuntime(async r => {
     if (d.move === 'heave') {
       boss.present(1);
       touchShot(before.move !== 'heave',dt);
+      const { grip } = boss.acting.pose.gesture.lifting;
+      for (const side of ['l','r']) {
+        if (d.moveT > 1.88 && d.moveT < 1.969)
+          assert.ok(grip[side] > .5, 'push off the fingertips before opening the hand');
+        if (d.moveT > 4.365 && d.moveT < 4.397) {
+          const heel = boss.rig.palmShadows[side];
+          assert.ok(Math.abs(Math.abs(heel.x)-END-1) < .15 && Math.abs(heel.y+TITAN_STAGE.keel+.9) < .24,
+            'meet the returning stage with both palms');
+          assert.ok(grip[side] > .75 && grip[side] < .96, 'let the fingers close after the catch');
+        }
+      }
       if (d.moveT > 2.76 && d.moveT < 3.39) {
         const left = point.set(-END,DECK,0).project(mobile).x;
         const right = point.set(END,DECK,0).project(mobile).x;

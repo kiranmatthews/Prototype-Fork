@@ -702,9 +702,31 @@ const seaFragment = /* glsl */`
       c = mix(c,vec3(.811,1.,1.),collar*smoothstep(.274,.631,c0.g+.123*sin(rim*5.-t*8.)));
     }
     if (impact > 0.) {
-      float d = length((p-vec2(0.,-34.))*vec2(.93,1.34))+a.g+2.*b.r;
-      float froth = smoothstep(.0,.24,impact) * (1.-smoothstep(8.,14.,abs(d-impact*22.-6.)));
-      c = mix(c,vec3(.659,1.,.954),froth*(.64+.26*wave+.21*cos(d*1.94-t*16.)));
+      // A bow wave crosses the foreground on tall screens. Carry the
+      // crest forward faster than the islands of foam left behind it.
+      vec2 radial = (p-vec2(0.,-34.))*vec2(.93,1.34);
+      float d = length(radial);
+      float life = smoothstep(.0,.24,impact)*(1.-.31*smoothstep(.827,3.139,impact));
+      float front = d-22.*impact-5.+1.79*(a.g-.5)+2.38*(b.r-.5)+1.28*(roll.g-.5);
+      vec2 driftOut = radial*(impact*6.71/((1.+.21*impact)*max(3.,d)));
+      vec4 swirl = texture2D(noiseMap,(inlet-driftOut)*vec2(.029,.037)+.031*windrows.rg);
+      vec4 grain = texture2D(noiseMap,(inlet-driftOut*.57)*vec2(.143,.178)+.05*swirl.gr+.027*facet);
+      float veins = .417*swirl.g+.309*c0.g+.274*swirl.b+.186*shortWave.r;
+      float froth = smoothstep(.435,.682,veins+.239*(grain.r-.5));
+      float filaments = 1.-smoothstep(.023,.096,abs(veins+.132*(grain.g-.5)-.563));
+      float broken = front+1.327*(veins-.5)+.761*facetY;
+      float lip = 1.-smoothstep(.024,1.865,abs(broken));
+      float curl = 1.-smoothstep(.04,1.114,abs(broken+3.29));
+      float tail = smoothstep(-13.,-2.,front)*(1.-smoothstep(-2.,1.3,front));
+      float lee = 1.-smoothstep(.641,4.35,abs(front-1.8));
+      c *= 1.-.218*life*lee;
+      c = mix(c,vec3(.182,.832,.923),life*(.107+.243*swirl.r)*(lip+tail));
+      float scum = lip*(.31+.65*froth)+tail*froth*(.27+.48*curl);
+      float frothEdge = max(lip,tail)*filaments*(.136+.437*grain.g);
+      float bubbles = smoothstep(.56,.85,grain.b+.178*(grain.g-.5));
+      float fill = lightChop*.27 + grain.g*.53 + grain.b*.2;
+      vec3 sprayTint = mix(vec3(.371,.816,.839),vec3(1.03,1.076,.995),fill+.351*bubbles);
+      c = mix(c,sprayTint,clamp(life*(scum+frothEdge)*(.693+.472*fill+.51*bubbles),0.,1.));
     }
     c += vec3(.036,.096,.056)*smoothstep(209.,480.,range)*drift.g;
     // The far end of the water meets the painted shore at the same height.

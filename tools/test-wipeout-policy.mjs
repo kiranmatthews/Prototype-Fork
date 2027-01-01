@@ -36,7 +36,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     const camera = new THREE.PerspectiveCamera(24, 16 / 9, .1, 500);
     camera.position.set(0, 9, 60); camera.lookAt(0, 1, 0); camera.updateMatrixWorld(true);
     const view = camera.getWorldDirection(new THREE.Vector3());
-    const eye = camera.position.clone(), aim = camera.quaternion.clone(), crack = new CrackedDisplay();
+    const eye = camera.position.clone(), aim = camera.quaternion.clone(), crack = new CrackedDisplay(true);
     p.cam = camera; // (as main sets it: the shot a pause holds a body on the lens to)
     // (the shot as its owner places it every frame, a boss's held one, before the crack knocks it)
     const shoot = () => { camera.position.copy(eye); camera.quaternion.copy(aim); camera.updateMatrixWorld(true); };
@@ -150,6 +150,11 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       // already slips. The very last fingers should then lift free.
       if (run.hit && age > .5 && age < 1.4) {
         const left = wristHeight('left'), right = wristHeight('right');
+        const leftDigits = p.gloveLeft.fingers, rightDigits = p.gloveRight.fingers;
+        if (rightDigits.outer.proximal.rotation.x > .26 && leftDigits.outer.proximal.rotation.x < .035)
+          seen.oneLoose = true;
+        if (seen.oneLoose && leftDigits.outer.proximal.rotation.x > leftDigits.index.proximal.rotation.x + .12)
+          seen.lastFinger = true;
         if (!seen.caught && Math.abs(left - seen.hands[0][1]) < .035 &&
           right < seen.hands[1][1] - .25 && Math.abs(gloves()) < .05) seen.caught = true;
         if (seen.caught && left < seen.hands[0][1] - .45 && gloves() > .09) seen.peeled = true;
@@ -179,8 +184,30 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     assert.ok(wander < .01, `the crack's knock should leave the face where it is under the crack: ${wander}`);
     const paused = Math.hypot(seen.paused[0] - held.centre[0], seen.paused[1] - held.centre[1]);
     assert.ok(paused < .02, `a pause should leave the face on the glass: ${JSON.stringify(seen.paused)} against ${held.centre}`);
+    // The three drawings break in different places. Re-project that point
+    // through the canvas transform, including the phone's extra headroom.
+    const origins = [[.494, .535], [.639, .452], [.427, .666]];
+    for (const [variant, [u, v]] of origins.entries()) {
+      crack.variant = variant;
+      crack.images[variant] = { complete: true, naturalWidth: 3840, naturalHeight: 2160 };
+      for (const [width, height, landing] of [[1600, 900, .532], [856, 1852, .353], [768, 1024, .449]]) {
+        const shift = new THREE.Vector2(), origin = new THREE.Vector2();
+        let turn = 0, mark;
+        crack.paintFrame({
+          globalAlpha: 1, save() {}, restore() {}, fillRect() {},
+          translate(x, y) { shift.set(x, y); }, rotate(angle) { turn = angle; },
+          drawImage(_image, x, y, w, h) {
+            assert.ok(Math.abs(w / h - 16 / 9) < 1e-6, 'the fracture stretched');
+            mark = new THREE.Vector2(x + w * u, y + h * v).rotateAround(origin, turn).add(shift);
+          },
+        }, { width, height });
+        assert.ok(Math.abs(mark.x / width - .5) < .002 && Math.abs(mark.y / height - landing) < .002,
+          `crack ${variant} missed the nose at ${width}×${height}: ${mark.toArray()}`);
+      }
+    }
     const glass = [Math.min(...seen.gloves), Math.max(...seen.gloves)];
     assert.ok(glass[0] > -.03 && glass[1] < .05, `the gloves should stay on the glass beside the face: ${glass}`);
+    assert.ok(seen.oneLoose && seen.lastFinger, 'the catching glove peels away last, index finger after the others');
     assert.ok(seen.caught && seen.peeled, 'one glove hangs on before both peel off the lens');
     assert.ok(seen.slid < -1, `the face should slide down out of the frame: ${seen.slid}`);
     assert.ok(seen.near > camera.near * 10, `the body came within the lens's near plane: ${seen.near}`);
