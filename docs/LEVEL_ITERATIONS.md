@@ -26242,3 +26242,33 @@ hang and clamber. Its east spine sent the runner sliding and tumbling
 back to standing. The board route earned 52/52 with no deaths or console
 errors. The shortcut earned 22/52. All 54 balcony contact tests and
 4,320 upper and lower route probes passed.
+
+## 2027-01-01 — Banana Bay (Grey Box) Bonus · skating through Lifeguard Lockup
+
+About **four minutes from the skate request to the first playable 45/45**
+and seven to a clear with the return swing. The [bonus](../src/levels/banana-bay-greybox-bonus.json)
+starts on the board. Five side-on bowls use the Boatyard’s orange hulls
+and timber ribs. Pennants mark four crate rows, two of them over water.
+
+Grind through the first switch to load one locker. Let the first wall
+send the board back up the fruit trail to the high switch. That fills
+the other two lockers and puts a crate over the first spine. Transfer
+across and pop out to the green switch. It blows both Nitro supports,
+leaving the steel crates bouncing on steel arrows. At cruising speed
+the 11.8 m between them takes one bounce. Grind the TNT row to fire
+the second charge under the pier, transfer over the two remaining
+spines and take the life crate on the last grind.
+
+Crossing the first spine immediately gave 42/45. After the blast, a
+late switch and three slams from the deck left both missed lockers
+intact. Eight repeated Jump patterns with Grind held failed to clear
+the first bowl. The level check and crate audit passed. All 594 deck,
+wall, edge and ridge probes passed. Narrow coping extensions separated
+the pipe backs. The depth check found no competing faces between
+separate pieces in 73 views.
+
+From MENU at MAX/native (1600 × 900), Chromium earned the gem in
+24.9 seconds with four grinds, three spine transfers and no dismounts,
+bails, deaths or console errors. Falling off the first row banked zero
+and kept the Banana Meadow checkpoint and inventory. The retry banked
+45 toward the parent’s 339. The normal bonus still has 48.
