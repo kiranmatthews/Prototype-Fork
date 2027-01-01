@@ -347,6 +347,7 @@ export interface Crate {
   bang?: boolean; // metal '!' SWITCH: hitting it materializes its group's outline crates; never breaks, uncounted
   bangUsed?: boolean; // the switch fires once, then dims
   fallVel?: number; // >0 while the crate is settling down a smashed stack
+  arrowHop?: boolean; // stays set through the descent, even if the arrow breaks mid-flight
   homeX?: number; // authored X, so a respawn restores conveyor-carried crates
   homeY?: number; // authored height, so a respawn can undo settleCrates
   homeZ?: number; // authored Z, so a respawn restores conveyor-carried crates
@@ -7273,6 +7274,7 @@ export class Level {
     crate.homeY = y;
     crate.homeZ = z;
     crate.fallVel = undefined;
+    crate.arrowHop = undefined;
     crate.lastDelta?.set(0, 0, 0);
     mesh.updateWorldMatrix(true, true);
     this.settleLiveCrates = -1;
@@ -7881,6 +7883,7 @@ export class Level {
   // extent so odd-sized crates keep their size.
   private restoreCrateHome(c: Crate): void {
     c.fallVel = undefined;
+    c.arrowHop = undefined;
     c.chute = undefined;
     const hx = c.homeX ?? c.mesh.position.x;
     const hy = c.homeY ?? c.mesh.position.y;
@@ -12900,6 +12903,7 @@ export class Level {
       crate: Crate;
       y: number;
       fallVel: number | undefined;
+      arrowHop?: boolean;
       moving: boolean;
       sound: "bounce" | "land" | null;
     }[] = [];
@@ -12937,8 +12941,6 @@ export class Level {
           // same height every time: the box neither damps out nor runs away,
           // it just bounces there. Which is what an arrow crate is for.
           const seatedY = rest + halfHeight;
-          // TUNING.crateHopSpeed sets the height, and with it the PERIOD —
-          // the window you time a jump through. 0 parks the box on the pad.
           if (TUNING.crateHopSpeed <= 0) {
             plans.push({
               crate: c,
@@ -12954,6 +12956,7 @@ export class Level {
             crate: c,
             y: Math.max(rest + halfHeight, seatedY - velocity * dt),
             fallVel: velocity,
+            arrowHop: true,
             moving: true,
             sound: "bounce",
           });
@@ -12974,11 +12977,13 @@ export class Level {
       }
       // in the air with a gap under it: fall
       falling++;
-      const velocity = (state.fallVel ?? 0) + TUNING.crateHopGravity * dt;
+      const gravity = c.arrowHop ? TUNING.crateHopGravity : CONST.crateFallGravity;
+      const velocity = (state.fallVel ?? 0) + gravity * dt;
       plans.push({
         crate: c,
         y: Math.max(rest + halfHeight, state.y - velocity * dt),
         fallVel: velocity,
+        arrowHop: c.arrowHop,
         moving: true,
         sound: null,
       });
@@ -12988,6 +12993,7 @@ export class Level {
       const moved = Math.abs(p.y - plan.y) > 1e-9;
       p.y = plan.y;
       plan.crate.fallVel = plan.fallVel;
+      plan.crate.arrowHop = plan.arrowHop;
       plan.crate.mesh.userData.baseY = p.y;
       plan.crate.box.setFromCenterAndSize(
         p.clone(),

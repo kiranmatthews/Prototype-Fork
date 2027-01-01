@@ -169,7 +169,7 @@ function closeTo(actual, expected, message, tolerance = 1e-6) {
   );
 }
 
-function towerData() {
+function towerData(arrowKind = "metalbounce") {
   return {
     v: 1,
     name: "Crate jump parity fixture",
@@ -177,7 +177,7 @@ function towerData() {
     killY: -20,
     components: [
       { t: "platform", p: [0, -0.5, 0], s: [20, 1, 20] },
-      { t: "crate", p: [0, 0, 0], kind: "metalbounce" },
+      { t: "crate", p: [0, 0, 0], kind: arrowKind },
       { t: "crate", p: [0, 0.96, 0], kind: "wood" },
       { t: "crate", p: [0, 1.92, 0], kind: "metal" },
       { t: "gate", p: [0, 0, -8] },
@@ -231,9 +231,9 @@ try {
   const { CONST, TUNING } = await server.ssrLoadModule("/src/tuning.ts");
   const dt = CONST.fixedStep;
 
-  const createTower = () => {
+  const createTower = (arrowKind) => {
     const scene = new THREE.Scene();
-    const data = towerData();
+    const data = towerData(arrowKind);
     const level = new Level(scene, {
       id: "crate-jump-parity",
       name: data.name,
@@ -242,8 +242,8 @@ try {
     const player = new Player(scene);
     player.respawn(level, true);
     fixtures.push(level);
-    const arrow = level.crates.find((crate) => crate.metalBounce);
-    const wood = level.crates.find((crate) => !crate.metalBounce && !crate.metal);
+    const arrow = level.crates.find((crate) => crate.metalBounce || crate.bouncy);
+    const wood = level.crates.find((crate) => crate !== arrow && !crate.metal);
     const lid = level.crates.find((crate) => crate.metal);
     assert.ok(arrow && wood && lid, "fixture tower did not build all three crate kinds");
     return { level, player, arrow, wood, lid };
@@ -415,8 +415,31 @@ try {
     closeTo(shallow.player.pos.y, shallowTop + 0.02, "valid shallow lid catch height");
   }
 
+  // The slower gravity starts at launch and lasts through the descent, even
+  // if the wooden arrow disappears. A reset restores the ordinary first drop.
+  {
+    const { level, wood, lid, arrow } = createTower("bouncy");
+    const drop = () => {
+      level.breakCrate(wood);
+      level.update(dt);
+      closeTo(lid.fallVel, CONST.crateFallGravity * dt, "unsupported lid used hop gravity");
+    };
+    drop();
+    for (let i = 0; i < 120 && lid.fallVel >= 0; i++) level.update(dt);
+    closeTo(lid.fallVel, -TUNING.crateHopSpeed + TUNING.crateHopGravity * dt, "wooden arrow launch");
+    level.breakCrate(arrow);
+    assert.equal(arrow.alive, false);
+    for (let i = 0; i < 120 && lid.fallVel <= 0; i++) level.update(dt);
+    assert.ok(lid.fallVel > 0, "lid never started descending");
+    const descending = lid.fallVel;
+    level.update(dt);
+    closeTo(lid.fallVel - descending, TUNING.crateHopGravity * dt, "gravity changed mid-hop");
+    level.reset(true);
+    drop();
+  }
+
   // Remove the middle Wood support and wait for the Metal lid to enter its
-  // persistent 14/28 Arrow cycle. Land while it is rising, then stay planted
+  // persistent Arrow cycle. Land while it is rising, then stay planted
   // through the apex, descent and next Arrow reversal without lateral shove.
   {
     const f = createTower();
@@ -480,7 +503,7 @@ try {
     closeTo(
       reversalVelocity,
       -TUNING.crateHopSpeed + TUNING.crateHopGravity * dt,
-      "Arrow support did not reapply the authored 14/28 launch",
+      "Arrow support did not reapply the configured launch",
     );
 
     // Jump is still an ordinary grounded charge/release and inherits none of
