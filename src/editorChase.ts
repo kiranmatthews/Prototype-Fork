@@ -2,18 +2,9 @@ import { projectChasePath, validBoulderChase, type BoulderChaseData } from "./bo
 import type { CustomLevelData } from "./level";
 import type { ProjectRows } from "./editorMinefields";
 
-type Point = [number,number,number];
+import { CourseNodes, coursePoint, planDistance as distance, planLength, between, type CoursePoint as Point } from "./editorCoursePath";
 type Route = BoulderChaseData;
 const stationOnPath = (path: Point[], p: Point) => projectChasePath(path,{x:p[0],z:p[2]});
-const distance = (a: Point, b: Point) => Math.hypot(b[0]-a[0], b[2]-a[2]);
-const between = (a: Point, b: Point, t: number): Point =>
-  [a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1]), a[2]+t*(b[2]-a[2])];
-
-// The chase measures stations in plan, independently of road grade.
-export function chaseLength(path: Point[]): number {
-  return path.reduce((s,p,i) => i ? s + distance(path[i-1],p) : 0, 0);
-}
-
 function onPath(path: Point[], at: number): Point {
   for (let i=1;i<path.length;i++) {
     const length = distance(path[i-1],path[i]);
@@ -68,7 +59,7 @@ export function chaseDraft(d: CustomLevelData, change: unknown, selectedPath: ()
 /** The course owns one chase. Keep indices here and read the current draft
  * through data() after every change, including undo and restored files. */
 export class EditorChase {
-  private node = 0;
+  private nodes = new CourseNodes();
   private refuge = 0;
   private leg = 0;
 
@@ -79,7 +70,7 @@ export class EditorChase {
   }
 
   render(rows: ProjectRows, fromSelection?: () => void) {
-    const {data, heading, note, num, change, button, list, at, focus, choice} = rows;
+    const {data, heading, note, num, change, button, list, choice} = rows;
     const course = () => data().boulderChase!;
     heading("BOULDER CHASE");
     if (!data().boulderChase) {
@@ -89,28 +80,16 @@ export class EditorChase {
       }
       note("Roll a pursuit boulder from behind spawn toward the exit. Set the route at floor height. Or copy nodes from a terrain, wood path or triggered boulder. Supply the ground separately.");
       button("add chase", () => change(() => {
-        this.node = this.leg = this.refuge = 0;
+        this.nodes.index = this.leg = this.refuge = 0;
         data().boulderChase = starterChase(data());
       }));
       if (fromSelection) button("use selected path", fromSelection);
       return;
     }
-    const b = course(), count = b.path.length, rooms = b.shelters?.length ?? 0;
-    this.node = Math.min(this.node,count-1);
+    const b = course(), rooms = b.shelters?.length ?? 0;
     this.refuge = Math.max(0,Math.min(this.refuge,rooms-1));
     this.leg = Math.min(this.leg,rooms);
-    const path = () => course().path;
-    const node = () => path()[this.node];
     const clip = (v:number,min:number,max:number) => Math.max(min, Math.min(max, v));
-    const point = (label: string, get: () => Point) => {
-      for (const [i,axis] of ["x","y","z"].entries())
-        num(label+" "+axis, () => get()[i], v => { get()[i] = v; }, .5);
-      button("focus "+label, () => focus(get()));
-      button("move "+label+" here", () => change(() => {
-        const p = at();
-        for (let i=0;i<3;i++) get()[i] = p[i];
-      }));
-    };
     note("Orange arrows follow the rock. Teal marks refuges. The path must exceed twice the head start. Allow at least two radii plus 4 m for the head start. The stone falls off at the end.");
     num("rock radius (m)", () => course().radius, v => {
       course().radius = clip(v,1,12);
@@ -133,24 +112,13 @@ export class EditorChase {
     if (b.paceKeys) note("Speed keys override the pace on their own runs.");
     if (b.brink || b.shots || b.releases || b.forks)
       note("This course has extra staging. Check its release, exit and camera positions when moving the route.");
-    list("chase node",count,this.node,i => { this.node = i; });
-    point("node",node);
-    if (count < 1024) button(this.node+1<count ? "insert chase node" : "extend chase", () => change(() => {
-      const i = this.node;
-      const p = i+1<count ? between(node(),path()[i+1],.5) :
-        between(path()[i-1],node(),1+12/distance(path()[i-1],node()));
-      path().splice(++this.node,0,p);
-    }));
-    if (count>2) button("remove chase node", () => change(() => {
-      path().splice(this.node,1);
-      this.node = Math.min(this.node,path().length-1);
-    }));
+    this.nodes.render(rows,"chase",() => course().path,1024,"node");
     // A refuge ends the incoming stone and releases a new one at its exit.
     // Leave authored per-run staging in place when adding a final run.
     if (rooms) {
       list("refuge",rooms,this.refuge,i => { this.refuge = i; });
       for (const which of ["entry","exit"] as const)
-        point(which, () => course().shelters![this.refuge][which]);
+        coursePoint(rows, which, () => course().shelters![this.refuge][which]);
       button("remove refuge", () => change(() => {
         const c = course();
         c.shelters!.splice(this.refuge,1);
@@ -176,7 +144,7 @@ export class EditorChase {
   private nextRefuge(b: Route) {
     const exit = b.shelters?.[b.shelters.length-1]?.exit;
     const start = exit ? stationOnPath(b.path,exit) : 0;
-    const end = b.brink ? stationOnPath(b.path,b.brink) : chaseLength(b.path);
+    const end = b.brink ? stationOnPath(b.path,b.brink) : planLength(b.path);
     const a = start + b.radius*3 + 31, z = end - b.radius*3 - 21;
     if (z-a < 20) return;
     const mid = (a+z)/2;

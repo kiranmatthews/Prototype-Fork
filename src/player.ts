@@ -7051,6 +7051,17 @@ export class Player {
     }
   }
 
+  private resetKite(level: Level): void {
+    this.kiteDock = null; this.kiteMotion.reset(level.boss?.kite?.seed); this.kiteVisual?.reset();
+    this.kiteFinishJump = false;
+    this.kiteSwing.reset(); this.kiteDrama.reset(); this.kiteStage?.reset(); this.kiteSandT = this.kiteClipT = this.kiteGrace = 0;
+    this.kiteD = level.syncKiteRoute(this.pos);
+    // A restart past the dismount is already on foot; the kite is not flown away a second time.
+    this.kiteReleaseT = level.kiteRoute && (this.kiteD >= level.kiteRoute.data.release || level.boss?.kite?.gone) ? 5 : -1;
+    this.kiteAway = level.kiteRoute?.handed === true && this.kiteD < 0; this.kiteTakeT = Infinity; this.kiteHoldT = -1; this.kiteReachV = null;
+    if (level.kiteRoute?.handed) this.seedKiteGusts(level.kiteRoute);
+  }
+
   // Everything a body has to LET GO OF when it is put down somewhere new:
   // every timer, every latch, every hold on a rail/rope/ledge, and the frame
   // it faces. Shared by the death respawn and the checkpoint warp, because a
@@ -7062,14 +7073,7 @@ export class Player {
     this.runLevel = level;
     this.endLensRun(); // (a debug stop's warp brings a flicked rider back without a respawn)
     this.rideRules?.release(level);
-    this.kiteDock = null; this.kiteMotion.reset(level.boss?.kite?.seed); this.kiteVisual?.reset();
-    this.kiteFinishJump = false;
-    this.kiteSwing.reset(); this.kiteDrama.reset(); this.kiteStage?.reset(); this.kiteSandT = this.kiteClipT = this.kiteGrace = 0;
-    this.kiteD = level.syncKiteRoute(this.pos);
-    // A restart past the dismount is already on foot; the kite is not flown away a second time.
-    this.kiteReleaseT = level.kiteRoute && (this.kiteD >= level.kiteRoute.data.release || level.boss?.kite?.gone) ? 5 : -1;
-    this.kiteAway = level.kiteRoute?.handed === true && this.kiteD < 0; this.kiteTakeT = Infinity; this.kiteHoldT = -1; this.kiteReachV = null;
-    if (level.kiteRoute?.handed) this.seedKiteGusts(level.kiteRoute);
+    this.resetKite(level);
     this.syncDownhill(level, true);
     this.breakApart?.reset();
     this.competitionFinishT = -1;
@@ -28368,6 +28372,11 @@ export class Player {
    * identical. Transfer the player's contact before the next carry tick. */
   rebindPlaytestDecks(previous: Level, level: Level, decks: ReadonlyMap<THREE.Object3D, THREE.Object3D>): void {
     this.runLevel = level;
+    if (level.kiteTow !== previous.kiteTow ||
+        (level.kiteRoute ? !level.kiteRoute.continues(previous.kiteRoute) : !!previous.kiteRoute)) {
+      if (this.kiteSwing.active) this.leaveKiteFlight();
+      this.resetKite(level);
+    }
     // Rungs, grips and loop lanes keep references into the old world.
     // Transfer the actual attachment, never the nearest piece or old index.
     const nextLadder = (old: Ladder) => level.ladders.find(l => l === old || l.root === decks.get(old.root));

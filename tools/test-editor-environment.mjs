@@ -27,7 +27,7 @@ new Function('exports', 'require', atmosphereCode)(atmosphereExports, name => {
   assert.equal(name, 'three'); return THREE;
 });
 const modules = { three: THREE, './levelAtmosphere': atmosphereExports, './audio': {}, './puffs': {}, './tuning': {TUNING:{camDist:6,camHeight:4,camPitch:23,camFov:50,camAirLift:.15}} };
-for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCourseCamera', 'editorGoals', 'roadLight', 'boulderCameraRun', 'boulderChase', 'editorChase']) {
+for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCourseCamera', 'editorGoals', 'roadLight', 'boulderCameraRun', 'boulderChase', 'editorCoursePath', 'editorChase', 'kiteTow', 'kiteRoute', 'editorKite']) {
   const compiled = ts.transpileModule(await readFile(new URL('../src/' + file + '.ts', import.meta.url), 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
@@ -108,6 +108,62 @@ const choose = (label, value) => {
   field.value = value;
   field.listeners.change();
 };
+{
+  const {validKiteRoute} = modules['./kiteRoute'];
+  button('add kite route');
+  assert.ok(data.kiteTow && validKiteRoute(data.kiteRoute));
+  edit('pickup at (m)',4);
+  edit('release at (m)',18);
+  edit('kite wind',.15);
+  edit('fall below (m)',10);
+  choose('wait for beat','on');
+  edit('beat interval (s)',3);
+  edit('launch offset (s)',1);
+  button('insert kite node');
+  assert.equal(data.kiteRoute.path.length,3);
+  edit('kite node x',1);
+  button('focus kite node');
+  button('remove kite node');
+  assert.equal(data.kiteRoute.path.length,2);
+  button('focus pickup');
+  button('focus release');
+  button('add flight');
+  edit('flight from (m)',5);
+  edit('flight to (m)',15);
+  edit('flight rope (m)',12);
+  edit('flight swing °',65);
+  button('focus flight');
+  edit('cruise (m/s)',18);
+  button('add speed key');
+  edit('speed at (m)',14);
+  edit('cruise (m/s)',22);
+  assert.deepEqual(data.kiteRoute.speeds,[[0,18],[14,22]]);
+  assert.deepEqual(data.kiteRoute.flights,[{at:[5,15],rope:12,swing:65}]);
+  assert.deepEqual(data.kiteRoute.pulse,[3,1]);
+  assert.ok(validKiteRoute(data.kiteRoute));
+  const kept=clone(data);
+  button('remove flight');
+  assert.equal(data.kiteRoute.flights,undefined);
+  choose('speed key','0');
+  button('remove speed key');
+  assert.deepEqual(data.kiteRoute.speeds,[[14,22]]);
+  button('remove speed key');
+  assert.equal(data.kiteRoute.speeds,undefined);
+  choose('kite start','spawn');
+  assert.equal(data.kiteRoute.pulse,undefined);
+  assert.equal(data.kiteRoute.pickup,undefined);
+  data=clone(kept);
+  env.sync();
+  edit('flight rope (m)',9);
+  assert.equal(data.kiteRoute.flights[0].rope,9);
+  assert.equal(kept.kiteRoute.flights[0].rope,12);
+  button('remove kite');
+  assert.equal(data.kiteTow,undefined);
+  button('straight tow from spawn');
+  assert.ok(data.kiteTow && !data.kiteRoute);
+  button('remove kite');
+  console.log('PASS kite path, mooring, launch beat, flight sections, speed keys and document replacement');
+}
 button('add chase');
 const {validBoulderChase} = modules['./boulderChase'];
 assert.ok(validBoulderChase(data.boulderChase));

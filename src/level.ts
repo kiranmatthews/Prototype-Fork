@@ -7151,6 +7151,12 @@ export class Level {
     if (!this.builtFromData || !previous.builtFromData) return decks;
     this.time = previous.time;
     this.posedAt = previous.posedAt;
+    const sameTow = this.kiteRoute?.continues(previous.kiteRoute);
+    if (sameTow && this.kiteRoute && previous.kiteRoute) {
+      this.kiteDistance = previous.kiteDistance;
+      this.kiteRoute.inheritFraming(previous.kiteRoute);
+      this.kiteSetPieces?.inheritPlaytestState(previous.kiteSetPieces,this.kiteDistance);
+    }
     if (this.lostBoard && previous.lostBoard?.waiting === false &&
         this.lostBoard.position.equals(previous.lostBoard.position)) this.lostBoard.give();
     // Structural history may have inserted or removed an earlier deck.
@@ -7378,7 +7384,8 @@ export class Level {
       savedSpinBridges: bridges.map(i => old.savedSpinBridges[i] ?? false),
       savedSetPieces: savedBodies(old.savedSetPieces),
       savedCharges: old.savedCharges && charges?.map(i => old.savedCharges![i] ?? false),
-      savedKiteDistance: old.savedKiteDistance, savedCratesBroken: old.savedCratesBroken,
+      savedKiteDistance: sameTow ? old.savedKiteDistance : this.kiteRoute?.startAt(old.spawnPos),
+      savedCratesBroken: old.savedCratesBroken,
       savedFruit: old.savedFruit, savedPoints: old.savedPoints,
     });
     for (const cp of this.checkpoints) {
@@ -7396,7 +7403,8 @@ export class Level {
     if (this.activeCheckpoint) {
       this.currentSpawn.copy(previous.currentSpawn);
       this.skippedBackTo = previous.skippedBackTo && {
-        ...previous.skippedBackTo, savedSetPieces: savedBodies(previous.skippedBackTo.savedSetPieces),
+        savedSetPieces: savedBodies(previous.skippedBackTo.savedSetPieces),
+        savedKiteDistance: sameTow ? previous.skippedBackTo.savedKiteDistance : this.kiteRoute?.startAt(this.currentSpawn),
       };
     }
     return decks;

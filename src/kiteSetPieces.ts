@@ -55,6 +55,22 @@ export class KiteSetPieces {
     piece.pivot.updateMatrixWorld(true);
   }
 
+  /** Carry the point reached in a keyed animation, including which
+   * impacts have fired. Repose the new pivot without firing them again. */
+  inheritPlaytestState(old: KiteSetPieces | null, distance: number): void {
+    this.reset(distance);
+    if (!old) return;
+    this.shake = old.shake;
+    const before = new Map(old.pieces.map(piece => [JSON.stringify(piece.data),piece]));
+    for (const piece of this.pieces) {
+      const match = before.get(JSON.stringify(piece.data));
+      if (!match) continue;
+      piece.age = match.age;
+      piece.next = match.next;
+      this.pose(piece);
+    }
+  }
+
   /** Pieces behind a restart stand finished; the ones ahead wait again. */
   reset(distance: number): void {
     this.shake = 0;

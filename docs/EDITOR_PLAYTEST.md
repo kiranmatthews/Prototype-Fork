@@ -20,7 +20,7 @@ that same editor directly on the rider. The pencil starts in the work view.
   first. **Find component during play** accepts names, types, numbers,
   `pointer`, `here` and `ahead`. Press Enter to take the nearest match.
 - **ADD → Find a piece** also searches Project tools. For a board pickup,
-  mined ground, vertical wrap, water, sand or lighting, follow the arrow to
+  kite tow, boulder chase, mined ground, vertical wrap or lighting, follow the arrow to
   the corresponding section. These settings belong to the course and stay
   out of the layers list.
 - **Add object** starts a stationary, collision-free preview near the rider.
@@ -128,6 +128,8 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
 | `await editor.editCourse(values, expectedLevel?)` | Change spawn, traversal, the exit goal or follow camera in one undo step. Keeps the component selection. |
+| `await editor.kite(expectedLevel?)` | Read the route, `{straight:true}` for a straight tow, or `null` for no kite. |
+| `await editor.editKite(change, expectedLevel?)` | Add, change or remove a [kite tow](#kite-tow) in one undo step. |
 | `await editor.chase(expectedLevel?)` | Read a copy of the course's pursuit route and staging, or `null`. |
 | `await editor.editChase(change, expectedLevel?)` | Create or patch the pursuit, or use `{remove:true}` alone. |
 | `await editor.copyAsPark(expectedLevel)` | Save the course and open a separate skatepark. Requires the source ID. Read the returned `level` before editing. |
@@ -311,6 +313,7 @@ of the inspector to jump to a piece's settings. Work views show cyan guides.
 | Build stairs | `raisedStep` | Click the base of each step. Stack another on the first landing to rise 2.3 m per step. The cyan guide shows how far solid sides extend below the visible block. |
 | Duck or swim | `crawlRoof`, `water`, `tidalPool` | Click a floor to leave a 1.7 m crawling gap. Water starts at the waterline and extends down by its swimming depth. Leave space underneath it and provide banks to exit. |
 | Wire a bridge | `switchCrate`, `switchPlatform`, `nitroSwitch` | Place a switch at its base and an outline platform at its centre. The yellow switch controls outlines. The green switch detonates Nitro. |
+| Fly a gap | [Kite tow](#kite-tow) in Project | Choose the pickup and release on a route and set which sections lift the rider. |
 | Build a track | `terrain`, `woodpath` | XYZ is the start of the path. Double-click to move its nodes. Adjust berms, supports, scaffolding or side rails in the inspector. |
 | Loop | `loop`, `sideLoop`, `wallLoop` | XYZ is the entry at floor height. Follow the direction arrows. Double-click to drag radius, width or exit offset. The offset runs across an upright loop and vertically on a banked wall loop. |
 | Curve resolution | Set `arcSteps` on a vert ramp | Use 8–48 segments. The default is 24 in a skatepark and 8 elsewhere. |
@@ -383,6 +386,49 @@ player at upright faces. **Catch fast landings** (`sweptLanding`)
 checks the flight between frames for contact with steep slopes. With
 **Grindable edges** on, **Grind convex ridges** (`ridgeGrinding`) also
 lets the rider grind along raised creases in the deck.
+
+### Kite tow
+
+Search **kite** in ADD, or open **PROJECT → Environment → Kite tow**.
+**Add kite route** starts with a line from the spawn toward the exit.
+**Use selection for kite** copies the nodes of a terrain, wood path or
+triggered boulder. Editing the original afterwards leaves the tow alone.
+
+Set node heights at the rider's feet. The cyan box shows the reach of
+the moored bar. Riding or running into it mounts the board. Use **Wait
+for beat** to time takeoff to the same clock as the platforms. The normal
+steering controls work again after the gold release line. Keep a landing
+under the end of a flight. The kite adds no floor.
+
+- Measure pickup, release and flight sections along the horizontal path,
+  in metres from the first node. Shorten these distances before shortening
+  the path. Each speed key sets the cruise speed at one distance. The
+  game interpolates between keys.
+- **Add flight** lifts the rider over a gap. Set the start, end, rope
+  length and maximum swing. The pink arc shows the swing at mid-flight.
+  Leave room above it for jumps. Add another flight for a second gap.
+- **Straight tow from spawn** is the legacy course-wide tow along −Z.
+  Use a route for turns, a moored pickup and a finish on foot.
+
+For Skydive, read `await editor.kite(level)` first. A new route has a
+pickup by default. Supply `pickup:null` to start under tow. An array
+replaces the entire list. Use `null` for an optional field to clear it,
+including the pulse when removing a timed pickup.
+
+```js
+await editor.editKite({
+  path: [[0,0,0], [0,0,-42], [12,1,-84]],
+  pickup: 8, release: 74, pulse: [3, .5], wind: .2, fall: 8,
+  speeds: [[0,14], [60,18]],
+  flights: [{at:[10,50], rope:9, swing:45}]
+}, level)
+```
+
+Use `{fromSelection:true}` to copy the selected course path,
+`{straight:true}` to replace the route with a straight tow or
+`{remove:true}` to remove the kite. Speed and wind changes preserve the
+current flight. Changing the path, pickup or launch clock places the
+kite again using the rider's position.
 
 ### Follow camera
 

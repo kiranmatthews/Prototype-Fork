@@ -33,6 +33,79 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   };
   const shifted = {t:'platform',p:[-55,0,0],s:[4,1,4]};
   {
+    const {kiteDraft,readKite,writeKite} = await server.ssrLoadModule('/src/editorKite.ts');
+    const {kiteGuide} = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
+    const course = {...fixture(),startWarpPad:false,components:[
+      {t:'platform',p:[2,-.5,-4],s:[14,1,28]},
+      {t:'platform',p:[2,-.5,-59],s:[14,1,42]},
+      {t:'gate',p:[2,0,-75]},
+    ]};
+    const path = [[2,0,0],[2,0,-25],[2,0,-66]];
+    const flight = {at:[5,44],rope:8,swing:45};
+    const empty = load(course);
+    writeKite(course,kiteDraft(course,{fromSelection:true,pickup:7,release:56,speeds:[[0,14],[46,12]],wind:0,
+      flights:[flight], setPieces:[{id:'moving',grp:1,trigger:10,pivot:[0,20,-20],keys:[{t:3,p:[0,-4,0]}]}]},()=>structuredClone(path)));
+    const snapshot = structuredClone(course);
+    assert.deepEqual(readKite(course).path,path);
+    readKite(course).path[0][1]=20;
+    for (const bad of [{fromSelection:true},{path:[[0,1,0],[0,2,0]]},{path:[null,0]},{path:[[],[]]},
+      {pickup:56},{release:222},{speeds:[[0,9],[0,7]]},{pulse:[3,4]},{flights:[{at:[12,54],swing:90}]},
+      {flights:[{at:[12,54],free:{}}]},{wind:NaN},{straight:true,speeds:null},{remove:true,fall:4},{other:null}]) {
+      assert.throws(()=>kiteDraft(course,bad,()=>undefined));
+      assert.deepEqual(course,snapshot);
+    }
+    const before = load(course);
+    const later = structuredClone(course);
+    later.components.unshift(shifted);
+    const after = load(later);
+    writeKite(later,kiteDraft(later,{wind:.1,speeds:[[0,17]],shots:null},()=>undefined));
+    const faster = load(later);
+    writeKite(later,kiteDraft(later,{remove:true},()=>undefined));
+    assert.equal(readKite(later),null);
+    const removed = load(later);
+    try {
+      const guide = kiteGuide(before.kiteRoute);
+      assert.ok(guide.geometry.attributes.position.count > 60);
+      assert.ok(guide.geometry.attributes.position.array.every(Number.isFinite));
+      guide.geometry.dispose(); guide.material.dispose();
+      player.respawn(empty,true);
+      for (let i=0;i<8;i++) step(empty);
+      moveWorld(empty,before);
+      step(before);
+      assert.ok(!player.kiteTowing && player.kiteVisual.moored);
+      for (let i=0;i<420 && !player.kiteFlying;i++) step(before,{moveY:1});
+      assert.ok(player.kiteFlying && player.kiteTowing && player.freeSkate);
+      for (let i=0;i<420 && player.kiteRouteDistance<22;i++) step(before);
+      const d = player.kiteRouteDistance, v = player.speed, pos = player.pos.clone();
+      assert.ok(d>=22 && d<25 && player.kiteFlying);
+      const scenery=before.kiteSetPieces.pieces[0];
+      assert.ok(scenery.age>0 && scenery.age<3);
+      moveWorld(before,after);
+      assert.ok(player.kiteFlying && player.kiteTowing && player.pos.equals(pos));
+      assert.equal(player.speed,v);
+      assert.equal(player.kiteRouteDistance,d);
+      assert.equal(after.kiteDistance,before.kiteDistance);
+      assert.equal(after.kiteSetPieces.pieces[0].age,scenery.age);
+      assert.ok(after.kiteSetPieces.pieces[0].pivot.position.equals(scenery.pivot.position));
+      step(after);
+      assert.ok(player.kiteRouteDistance>d && player.kiteFlying);
+      moveWorld(after,faster);
+      step(faster);
+      assert.ok(player.kiteFlying && player.kiteRouteDistance>d);
+      for (let i=0;i<600 && player.kiteTowing;i++) step(faster);
+      assert.ok(!player.kiteTowing && player.pos.z<=-55 && player.state!=='dead');
+      player.respawn(faster,true);
+      step(faster);
+      assert.ok(!player.kiteTowing && player.kiteVisual.moored);
+      for (let i=0;i<420 && !player.kiteFlying;i++) step(faster,{moveY:1});
+      assert.ok(player.kiteFlying);
+      moveWorld(faster,removed);
+      step(removed);
+      assert.ok(!player.kiteTowing && !player.kiteFlying && !player.kiteVisual.root.visible);
+      console.log('PASS kite pickup, airborne gap, live edit, keyed scenery, cruise change, release, restart and removal');
+    } finally { for (const world of [empty,before,after,faster,removed]) world.dispose(); }
+  }
+  {
     const {chaseDraft,starterChase} = await server.ssrLoadModule('/src/editorChase.ts');
     const {chaseGuide} = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
     const {validBoulderChase} = await server.ssrLoadModule('/src/boulderChase.ts');

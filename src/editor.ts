@@ -1,6 +1,7 @@
+import { kiteDraft, readKite, writeKite } from "./editorKite";
 import { chaseDraft } from "./editorChase";
 import { planMinefieldChange } from "./editorMinefields";
-import { chaseGuide, minefieldGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
+import { chaseGuide, kiteGuide, minefieldGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
 import { defaultPathPoints, drawPath, inspectPath, nodeLocalOffset, nodeWorldPosition, planPath, type EditorPath } from "./editorPaths";
 import {
   canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset,
@@ -2301,6 +2302,7 @@ export class Editor {
   private spawnMarker: THREE.Group | null = null;
   private mineGuide?: THREE.LineSegments;
   private pursuitGuide?: THREE.LineSegments;
+  private towGuide?: THREE.LineSegments;
   private snap = true;
   // drag state — a grab on any selected component moves the WHOLE selection
   private dragging = false;
@@ -2838,6 +2840,7 @@ export class Editor {
       courseOptions: { objective: goalOptions(this.data), copyAsPark: canCopyAsPark(this.data) },
       minefieldIds: this.data.minefields?.map(f => f.id) ?? [],
       chaseNodes: this.data.boulderChase?.path.length ?? 0,
+      kiteTow: !!this.data.kiteTow, kiteNodes: this.data.kiteRoute?.path.length ?? 0,
       group, groupIndices: group === undefined ? [] : this.groupMembers(group),
       switchLinks: c && this.switchLinks(c),
       enemyReview: single && (single.t === "enemy" || single.t === "grindosaurus") ? {
@@ -2949,13 +2952,31 @@ export class Editor {
     this.changeChase(change);
   }
 
+  private selectedRoute() {
+    const c = this.data.components[this.selected];
+    if (this.sel.length !== 1 || !c ||
+        (c.t !== "terrain" && c.t !== "woodpath" && !(c.t === "stone" && c.cue))) return;
+    return inspectPath(c)?.nodes.map(({x,y,z}): CustomComponent["p"] => [x,y ?? c.p[1],z]);
+  }
+
+  kite() {
+    return readKite(this.data);
+  }
+
+  editKite(change: unknown) {
+    this.requireLiveTools();
+    this.changeKite(change);
+  }
+
+  private changeKite(change: unknown) {
+    const draft = kiteDraft(this.data, change, () => this.selectedRoute());
+    if (JSON.stringify(draft) === JSON.stringify(this.kite())) return;
+    writeKite(this.data,draft);
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Kite change rejected");
+  }
+
   private changeChase(change: unknown) {
-    const draft = chaseDraft(this.data, change, () => {
-      const c = this.data.components[this.selected];
-      if (this.sel.length !== 1 || !c ||
-          (c.t !== "terrain" && c.t !== "woodpath" && !(c.t === "stone" && c.cue))) return;
-      return inspectPath(c)?.nodes.map(({x,y,z}): CustomComponent["p"] => [x,y ?? c.p[1],z]);
-    });
+    const draft = chaseDraft(this.data, change, () => this.selectedRoute());
     if (JSON.stringify(draft) === JSON.stringify(this.data.boulderChase)) return;
     if (draft) this.data.boulderChase = draft;
     else delete this.data.boulderChase;
@@ -3604,7 +3625,7 @@ export class Editor {
     if (this.spawnMarker) {
       this.removeHelper(this.spawnMarker);
       this.spawnMarker = null;
-      this.mineGuide = this.pursuitGuide = undefined;
+      this.mineGuide = this.pursuitGuide = this.towGuide = undefined;
     }
   }
 
@@ -7465,6 +7486,17 @@ export class Editor {
       this.removeHelper(this.mineGuide);
       this.mineGuide = undefined;
     }
+    if (this.towGuide) {
+      this.towGuide.removeFromParent();
+      this.removeHelper(this.towGuide);
+      this.towGuide = undefined;
+    }
+    const tow = this.data.kiteRoute && this.getLevel().kiteRoute;
+    if (tow) {
+      this.towGuide = kiteGuide(tow);
+      this.towGuide.position.copy(this.spawnMarker.position).negate();
+      this.spawnMarker.add(this.towGuide);
+    }
     if (this.pursuitGuide) {
       this.pursuitGuide.removeFromParent();
       this.removeHelper(this.pursuitGuide);
@@ -7703,6 +7735,7 @@ export class Editor {
     // Course-owned objects live outside the layers list. Search them here
     // and open the same controls used by PROJECT without creating duplicates.
     const projectLinks = [
+      ["KITE TOW", "Kite tow", "kite aerial flight pickup mooring sail swing release launch route"],
       ["BOULDER CHASE", "Boulder chase", "pursuit route falling rolling rocks shelters refuges head start"],
       ["COURSE GOAL", "Course goal", "exit objective crystal challenge all crystals practice park tokens skatepark copy exploration"],
       ["BOARD PICKUP", "Board pickup", "lost skateboard start mount"],
@@ -7940,6 +7973,10 @@ export class Editor {
     lvl.appendChild(surfBtn);
     projPane2.appendChild(lvl);
     this.environment = new EditorEnvironment({
+      kiteFromSelection: () => {
+        try { this.changeKite({ fromSelection: true }); }
+        catch (error) { this.showMessage("KITE REJECTED", (error as Error).message); }
+      },
       chaseFromSelection: () => {
         try { this.changeChase({ fromSelection: true }); }
         catch (error) { this.showMessage("CHASE REJECTED", (error as Error).message); }

@@ -7,6 +7,7 @@ import { SHELL_BODY, SPINE_RAIL } from './enemies/grindosaurus';
 import { CRATE_SIZE } from './crateDimensions';
 import { finishGlowBounds, FINISH_DOOR_DEPTH } from './warpPad';
 import type { CustomComponent } from './level';
+import { KITE_PICKUP, KITE_SWING, type KiteRoute } from './kiteRoute';
 import type { BoulderChase } from './boulderChase';
 import type { Minefields } from './minefields';
 import { FOOT_REACH } from './buriedCharges';
@@ -44,6 +45,57 @@ export function minefieldGuide(mines: Minefields): THREE.LineSegments {
     } else circle(color, x, y, z, FOOT_REACH);
   }
   return courseLines(positions, colors);
+}
+
+/** Show the actual handoff volume, release line and swing clearance in
+ * world space. No helper participates in picking or in native contact. */
+export function kiteGuide(kite: KiteRoute): THREE.LineSegments {
+  const positions: number[] = [], colors: number[] = [];
+  const tow = new THREE.Color(0x56efff), air = new THREE.Color(0xfd8eed), end = new THREE.Color(0xffc056);
+  const line = (a: THREE.Vector3,b: THREE.Vector3,c: THREE.Color) => {
+    positions.push(...a.toArray(),...b.toArray());
+    colors.push(c.r,c.g,c.b,c.r,c.g,c.b);
+  };
+  const across = (at: number) => {
+    const f = kite.sample(at);
+    return (side: number, up = 0, along = 0) => new THREE.Vector3(
+      f.x - side*f.fz + along*f.fx, f.y + up, f.z + side*f.fx + along*f.fz);
+  };
+  const {pickup = 0, release, flights = []} = kite.data;
+  const stops = [pickup,release,...kite.stations,...flights.flatMap(f => f.at)].sort((a,b) => a-b);
+  for (let i=1;i<stops.length;i++) {
+    const a=stops[i-1], b=stops[i];
+    if (a<pickup || b>release || b<=a) continue;
+    const mid=(a+b)/2, color=kite.flightAt(mid) ? air : tow;
+    line(across(a)(0),across(b)(0),color);
+    if (b-a>2) {
+      const p=across(mid);
+      for (const sign of [-1,1]) line(p(0),p(sign*.6,0,-1),color);
+    }
+  }
+  if (kite.handed) {
+    const p=across(pickup), {side,short,past,above,below}=KITE_PICKUP;
+    for (const d of [-short,past]) for (const h of [-below,above]) {
+      line(p(-side,h,d),p(side,h,d),tow);
+      if (h===above) for (const s of [-side,side]) line(p(s,-below,d),p(s,above,d),tow);
+      if (d===past) for (const s of [-side,side]) line(p(s,h,-short),p(s,h,past),tow);
+    }
+  }
+  const finish=across(release);
+  line(finish(-3),finish(3),end);
+  for (const s of [-3,3]) line(finish(s),finish(s,2),end);
+  for (const f of flights) {
+    const from=Math.max(pickup,f.at[0]), to=Math.min(release,f.at[1]);
+    if (from>=to) continue;
+    const p=across((from+to)/2), rope=f.rope ?? KITE_SWING.rope;
+    const arc=(step:number) => {
+      const angle=THREE.MathUtils.degToRad((f.swing ?? KITE_SWING.swing)*step/12);
+      return p(rope*Math.sin(angle),rope*(1-Math.cos(angle)));
+    };
+    for (let i=-12;i<12;i++) line(arc(i),arc(i+1),air);
+    for (const i of [-12,12]) line(arc(i),p(0,rope),air);
+  }
+  return courseLines(positions,colors);
 }
 
 /** Use the runtime's projected stations, including the reserved refuge

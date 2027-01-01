@@ -3,6 +3,7 @@ import { defaultStartWarpPad } from "./campaign";
 import { canCopyAsPark, courseGoal, goalHint, goalLabels, goalOptions, ordinaryCourse, setCourseGoal } from "./editorGoals";
 import { cameraNumbers, clampCamera, courseCameraSettings, editCourseCamera } from "./editorCourseCamera";
 import { EditorMinefields, type ProjectRows } from "./editorMinefields";
+import { EditorKite } from "./editorKite";
 import { EditorChase } from "./editorChase";
 import { ATMOSPHERE_NUMBERS, ATMOSPHERE_COLORS, SKY_PRESETS, atmosphereColorHex, resolveDataAtmosphere, usesNightworksAtmosphere, withPortableAtmosphere,
   type AtmosphereColor, type CustomAtmosphereData } from "./levelAtmosphere";
@@ -105,6 +106,7 @@ interface EnvironmentHooks {
   riderFeet?: () => Point | undefined;
   nearGround?: () => Point | undefined;
   copyAsPark?: () => void;
+  kiteFromSelection?: () => void;
   chaseFromSelection?: () => void;
 }
 
@@ -113,6 +115,7 @@ interface EnvironmentHooks {
 export class EditorEnvironment {
   readonly element = document.createElement("details");
   private mines = new EditorMinefields();
+  private kite = new EditorKite();
   private chase = new EditorChase();
   private sandIndex = 0;
   private foamIndex = 0;
@@ -132,7 +135,7 @@ export class EditorEnvironment {
   private structureKey(): string {
     const d = this.hooks.data();
     const goal = [courseGoal(d), ...goalOptions(d), canCopyAsPark(d), !!d.skatepark].join(",");
-    return `${goal}:${this.chase.structureKey(d)}:${this.mines.structureKey(d)}:${!!d.cameraRig}:${d.cameraAirLift !== undefined}:${!!d.trampolineCamera}:${!!d.verticalLoop}:${!!d.verticalLoop?.twist}:${!!d.lostBoard}:${!!this.hooks.riderFeet?.()}:${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
+    return `${goal}:${this.chase.structureKey(d)}:${this.kite.structureKey(d)}:${this.mines.structureKey(d)}:${!!d.cameraRig}:${d.cameraAirLift !== undefined}:${!!d.trampolineCamera}:${!!d.verticalLoop}:${!!d.verticalLoop?.twist}:${!!d.lostBoard}:${!!this.hooks.riderFeet?.()}:${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
   }
 
   sync(): void {
@@ -330,6 +333,7 @@ export class EditorEnvironment {
       },
     };
     this.chase.render(project, this.hooks.chaseFromSelection);
+    this.kite.render(project, this.hooks.kiteFromSelection);
     this.mines.render(project);
 
     heading("ATMOSPHERE");

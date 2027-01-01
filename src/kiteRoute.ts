@@ -193,6 +193,19 @@ export class KiteRoute {
     this.mooring = this.sample(data.pickup ?? 0);
   }
 
+  /** Route distance and the launch clock still mean the same thing after
+   * a scenery, wind, speed or flight edit. A new path needs a fresh pickup. */
+  continues(old: KiteRoute | null): boolean {
+    return !!old && old.data.pickup === this.data.pickup &&
+      JSON.stringify(old.data.pulse) === JSON.stringify(this.data.pulse) &&
+      JSON.stringify(old.data.path) === JSON.stringify(this.data.path);
+  }
+
+  inheritFraming(old: KiteRoute): void {
+    this.filmed = old.filmed;
+    this.film = old.film && {...old.film};
+  }
+
   /** Whether feet at `at` have the bar of the kite moored at the pickup in reach. */
   reaches(at: { x: number; y: number; z: number }): boolean {
     const m = this.mooring, dx = at.x - m.x, dz = at.z - m.z, along = dx * m.fx + dz * m.fz, up = at.y - m.y;
@@ -254,6 +267,8 @@ export class KiteRoute {
     const late = d <= from + KITE_PICKUP.past ? 0 : this.ride(from, meet, pickUp) - this.ride(d, meet, pickUp);
     return (((at + late - clock) % period) + period) % period;
   }
+
+  get stations(): readonly number[] { return this.arc; }
 
   private index(d: number): number {
     let lo = 0, hi = this.arc.length - 2;
