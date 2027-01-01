@@ -391,7 +391,7 @@ function grovelily(variant: number): GroveModel {
   for (const [n, out, up] of [[8, 1, .5], [6, .62, .95]] as const) for (let i = 0; i < n; i++) { const a = i / n * TURN + out, at = (w: number, r: number, h: number): V => flower.clone().add(v(Math.cos(a + w) * r, h, Math.sin(a + w) * r)), foot = k.dot(flower, mix(white, INK.straw, .5), .01), tip = k.dot(at(0, .17 * out, .13 * up), white, .012); k.tri(foot, tip, k.dot(at(-.34, .11 * out, .05 * up), white, .01)).tri(foot, k.dot(at(.34, .11 * out, .05 * up), white, .01), tip); }
   return { leaf: k.build() };
 }
-/** Lotus: it stands on the lime water of Limewire Lakes. (The grove itself has water lilies.) */
+/** Lotus: it stands on the lime water of Slimewire Stream. (The grove itself has water lilies.) */
 function grovelotus(variant: number): GroveModel {
   const which = wrap(variant, 2), dice = new Dice(0x68c9 + which * 911), solid: THREE.BufferGeometry[] = [];
   if (which) {

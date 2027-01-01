@@ -9,7 +9,7 @@ import { crown } from './crown.mjs';
 import { wetland } from './wetland.mjs';
 
 const level = {
-  v: 1, crateLayoutRevision: 1, name: 'Limewire Lakes (Grey Box)', spawn: [0, 1.92, 0],
+  v: 1, crateLayoutRevision: 1, name: 'Slimewire Stream (Grey Box)', spawn: [0, 1.92, 0],
   startWarpPad: false, killY: -19, fallRecoveryDrop: 32, hugeDropBail: false,
   ledgeAssist: .6,
   sky: 'day', keepPlayFog: true, cameraAirLift: .52, trampolineCamera: { weight: .38 },

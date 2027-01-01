@@ -26114,3 +26114,16 @@ gave the expected response. A steered board hit left four hits on the
 multi-hit crate through the descent. The original replay activated the
 upper switch on frame 1217 without a spin and finished 22/22 with no
 deaths or browser errors.
+
+## 2027-01-01 — Slimewire Stream · grey box course and bonus
+
+The [course](../src/levels/waterfall-climb-greybox.json) and its
+[bonus](../src/levels/waterfall-climb-greybox-bonus.json) took about
+**one minute from prompt to the local rename**. Both keep their original
+IDs. Only the title changed in each level file. The loader still accepts
+the previous layouts as current edits.
+
+Both level checks and TypeScript passed. In Chromium at MAX (1280 × 720),
+the direct bonus link opened with 46 boxes and the course opened from MENU
+with 174 total. The two Slimewire Stream rows appeared alongside Waterfall
+Climb and Waterfall Climb Bonus. The console reported no errors.

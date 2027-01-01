@@ -1,7 +1,7 @@
-# Limewire Lakes (Grey Box)
+# Slimewire Stream (Grey Box)
 
-Play [Limewire Lakes](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=waterfall-climb-greybox)
-or choose **Limewire Lakes (Grey Box)** in MENU. The 1,815 m route climbs 160.7 m from the first
+Play [Slimewire Stream](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=waterfall-climb-greybox)
+or choose **Slimewire Stream (Grey Box)** in MENU. The 1,815 m route climbs 160.7 m from the first
 stone to the gate. The chase camera follows the bends, pulling out for three climbs along the cliff.
 With debug controls visible, K and L move between checkpoints.
 
@@ -71,7 +71,7 @@ and start at spawn or the scene’s checkpoint. They measure horizontal travel a
 | 101 | 2. Counterbank | Slip past the keeper to the left jetty. Let the leaf carry you right. Take the first flower to the upper bank. |
 | 216 | 3. Running upstream | Grind across Kingfisher Pool in two catches. Jump from the landing to a pair of leaves that follow each other around the bend. |
 | 307 | 4. The sluice | Spin through the boxes at the hinge. This bridge stays down. Pass the keeper on the slick and line up the spring. |
-| 399 | 5. The water clock | Four leaves circle the life on the island. Ride past a missed exit and it comes round again. Beyond the arch the waterfall parts. Go left for **The Hidden Spillway**, right for the climb. |
+| 399 | 5. The water clock | Four leaves circle the life on the island. Ride past a missed exit and it comes round again. Beyond the arch the waterfall parts. Go left for the **Slimewire Stream bonus**, right for the climb. |
 | 492 | 6. Petal steps | Bounce up one terrace, then try a held bounce on the second for the two high boxes. |
 | 571 | 7. The spill stair | Drop a timed bridge, cross to the flower and work back up to a short slick shelf. |
 | 666 | 8. On the lip | A spring lands you on a moving teal lily pad in the next pool. Jump to the second spring. A keeper guards the rest before the two fins. |
@@ -116,10 +116,14 @@ and jump right again onto the same pink leaf.
 Ride the bounce to the far bank. Both routes feed into the narrow moss shelf beyond it.
 
 The course has 110 breakable boxes and 18 checkpoint boxes. Switches are uncounted.
-The Hidden Spillway adds 46 for **174 total**. All pickups and times
+The Slimewire Stream bonus adds 46 for **174 total**. All pickups and times
 stay outside campaign progress.
 
-## The Hidden Spillway
+<a id="the-hidden-spillway"></a>
+
+## Slimewire Stream bonus
+
+[Play Slimewire Stream (Grey Box) Bonus](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=bonus-waterfall-climb-greybox)
 
 Jump under the wooden plug on the dry bank. Jump again to light the
 lowered TNT and move clear. The first pink flower lifts you to the ferry.
@@ -166,7 +170,7 @@ The targets for the longer route are **3:25** for gold, **4:10** for silver and 
 Edit [the level data](../src/levels/waterfall-climb-greybox.json) directly or export it from
 the editor. The original `waterfall-climb-greybox` ID keeps play links and editor
 saves working. A local copy of the old monochrome layout moves aside as
-**Old Limewire Lakes**. The
+**Old Slimewire Stream**. The
 [bonus room](../src/levels/waterfall-climb-greybox-bonus.json) is a separate file.
 Groups 101–104 hold the riverbanks and curtains. Group 105 contains the steering lane,
 the six camera views and the boundaries between river and cliff. Moving the ordinary

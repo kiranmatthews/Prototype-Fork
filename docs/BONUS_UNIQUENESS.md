@@ -5,7 +5,7 @@
 This review covers the 25 redesigned bonus rooms through
 [bf5a35ca1](https://github.com/kiranmatthews/Prototype-Fork/tree/bf5a35ca13a8b9b18c8842e21cb7c67dddee4807).
 Six overlaps prompted changes in five rooms. Uga’s first revision introduced a new
-match with Limewire, which led to a second revision. All six now require different
+match with Slimewire Stream, which led to a second revision. All six now require different
 decisions on the all-crate route.
 
 The [iteration log](LEVEL_ITERATIONS.md) records the clears, shortcuts and failed attempts. The original requests are in the [first review](https://github.com/kiranmatthews/Prototype-Fork/blob/8e8da9c43b823cc60b0b8d23902a3b8f78e9d841/docs/BONUS_UNIQUENESS.md), [ferry review](https://github.com/kiranmatthews/Prototype-Fork/blob/3626948a0fa690f65e87e353c62531ae533f5f4e/docs/BONUS_UNIQUENESS.md) and [two-shot review](https://github.com/kiranmatthews/Prototype-Fork/blob/0226a92d9aa97c762b70c0ef4778f63d93d4596a/docs/BONUS_UNIQUENESS.md).
@@ -26,17 +26,17 @@ and 28 after losing the arrow. A high shot missed the magazine. Rolling cleared
 34/34 or 14 on a late shot. A slam can clear pins but cannot extend the fingers.
 Keep the shared final arrow in view on future edits.
 
-### Uga Ambush and Limewire Lakes
+### Uga Ambush and Slimewire Stream
 
-The first published Uga at 44beb712e and Limewire at c0dc2d6de both took players
+The first published Uga at 44beb712e and Slimewire Stream at c0dc2d6de both took players
 east and back on a ferry, then launched from the west to cross east overhead. Either
 switch order and a spare trip worked in both.
 
 Uga’s revision at 886c5ec78 launches on the east bank, grinds west to a life over
-the starting market, brakes and drops to the ferry for the exit. Limewire still uses
+the starting market, brakes and drops to the ferry for the exit. Slimewire Stream still uses
 the moving leaf to lower a switch and cross the lowered pier from above. Uga cleared
 36/36 after either missed load. The later deck fix at 0010f8bc6 still leaves five
-crates beyond the market. Limewire cleared 46/46 in both orders and after a missed
+crates beyond the market. Slimewire Stream cleared 46/46 in both orders and after a missed
 leaf. The high crossings go in opposite directions.
 
 ### Nightmare Grove and Carlisle Coast
@@ -86,7 +86,7 @@ Uga replaced the entire TNT line with two freight switches. Both the first publi
 wharf at 44beb712e and the revised westbound version at 886c5ec78 use a slam and a
 grind to deliver the cargo. Both wharves cleared 36/36 without the fuse. Tribal’s
 low exit gave 18/52 and its full drum route gave 52/52. A second comparison with
-Limewire changed the direction of the grind.
+Slimewire Stream changed the direction of the grind.
 
 ## Board routes
 
@@ -101,7 +101,7 @@ part of the route.
 
 Names link to the bonus sources. All are Grey Box copies except Dusty Road,
 Torchlight Trouble, Sky Bridge, The Ancient Gates and The Skystream. In particular,
-Limewire Lakes uses the Waterfall Climb file. The two Willowmill Cache titles belong
+Slimewire Stream uses the Waterfall Climb file. The two Willowmill Cache titles belong
 to separate rooms.
 
 | Bonus | Last level edit | Crates | Focus | Defining decision |
@@ -113,7 +113,7 @@ to separate rooms.
 | [Beach Street](../src/levels/beach-street-greybox-bonus.json) | `ce57328c8` | 37 | Foot | Change from the rim to the centre, then collect under the axle. Ripcord uses the crest. |
 | [Sunset Safari](../src/levels/sunset-safari-greybox-bonus.json) | `5ee6f798e` | 27 | Foot | Two changes of direction on turning paddles replace the floating fuse entirely. |
 | [Tribal Run](../src/levels/tribal-run-greybox-bonus.json) | `3baf60514` | 52 | Foot | Strike two overhead targets from different drums, then escape a fuse travelling up the pipes. |
-| [Limewire Lakes](../src/levels/waterfall-climb-greybox-bonus.json) | `c46634b20` | 46 | Foot / optional board | Work underneath the pier until its cargo settles level with two high shelves. Pick up six crates from above on the next pass. |
+| [Slimewire Stream](../src/levels/waterfall-climb-greybox-bonus.json) | `c46634b20` | 46 | Foot / optional board | Work underneath the pier until its cargo settles level with two high shelves. Pick up six crates from above on the next pass. |
 | [Uga Ambush](../src/levels/uga-ambush-greybox-bonus.json) | `0010f8bc6` | 36 | Mixed | The high rail brings you back to the starting market. Braking over the wharf puts you in position for the last crossing. |
 | [The Merchant Wreck](../src/levels/merchant-wreck-greybox-bonus.json) | `68bff56b0` | 48 | Foot | The slam position determines whether one blow releases both prizes. The life itself bounces. |
 | [Deadwater Park](../src/levels/deadwater-park-greybox-bonus.json) | `6ece28a23` | 32 | Foot | Time ignition against rising water, with a spare for a miss. The spring must last beyond the bell. |
@@ -145,8 +145,8 @@ a grind. Jungle needs three bells and a finite stair to fill three rail pairs.
 Dusty’s steel steps work with or without the caps. Its freight is loaded by the
 rider on the rail itself.
 
-**Sunset Safari and Limewire Lakes.** Both bring the player back to a newly revealed
-spring. Sunset has a forced far-to-near wheel transfer and reversal. Limewire allows
+**Sunset Safari and Slimewire Stream.** Both bring the player back to a newly revealed
+spring. Sunset has a forced far-to-near wheel transfer and reversal. Slimewire Stream allows
 either switch order, and the player has to drop the bell from a moving leaf before
 crossing its steel pier overhead.
 
