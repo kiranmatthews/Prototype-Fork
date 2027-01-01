@@ -24130,6 +24130,38 @@ kept the player outside the decks. The final MAX browser run at
 1600 × 900 took 89.2 s and earned 37/37 and the gem without a death,
 a platform crossing or a console error.
 
+### Save the pier arrow for the return trip
+
+About **5 minutes from the prompt to the first playable 38-crate clear**.
+The market roof teaches the wooden arrow. Breaking that one early still
+leaves a double jump to the first pair. The gold strip on the pier marks
+a second arrow. Bounce straight up to clear the Nitro, then leave it intact.
+
+The hub slam fills seven outlines. Collect three under the axle, turn back
+for two over the break in the pier and follow the fruit left off the saved
+arrow to the pair under the crane. Break the arrow last. High crossing
+crates let 12 of 84 test jumps bypass the arrow. At deck height none did.
+None of 60 jumps back from a gondola hit the green switch.
+
+On the finish terrace, bounce from the striped tower, double jump and pull
+up onto the hoist. Slam the bound load, then jump back to clear the tower.
+The earlier floating load broke from below. The solid upper landing keeps
+it out of reach once the player spends the tower.
+
+Breaking the arrow just after green or clearing the tower first left
+36/38. The linked run banked 36 and closed the bonus. A failed visit
+restored the attempt and a full clear banked all 38 toward 158.
+Repeated spins through both supports left 14/38 with no gem. Both the
+direct solve and the extra wheel lap earned 38/38. A fall and a Nitro
+hit each restored all nine outlines.
+
+The level check, 18 slam positions, 347 platform contacts and 480 moving
+side sweeps passed. The geometry scan found no overlapping front faces
+or moving deck intersections. The MAX browser run from MENU at 1600 × 900
+earned 38/38 and the gem in 124.2 s with no deaths or console errors.
+The only contact flagged by the overlap check was the ledge grab at
+the hoist. The player pulled up onto the deck without passing through.
+
 ## 2027-01-01 — Sunset Safari (Grey Box) Bonus · Willowmill Cache
 
 The first playable layout took about **5 minutes from the prompt**.
