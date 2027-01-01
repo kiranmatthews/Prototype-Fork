@@ -25,7 +25,7 @@ export function coconutInk(grain: Texture) {
         vec3 local=normal;
         vec3 radial=normalize(position*vec3(.86,1.,1.066));
         if (int(paint.x+.5)==${Paint.Tuft}) {
-          local=mix(radial,normal,smoothstep(.505,.89,paint.w));
+          local=mix(radial,normal,smoothstep(.464,.876,paint.w));
         } else if (int(paint.x+.5)==${Paint.Coir}) {
           float outer=smoothstep(.79,1.11,abs(mod(uv.x+3.14159265,6.2831853)-3.14159265));
           local=mix(normal,radial,.98*max(outer,smoothstep(.704,1.,uv.y)));
@@ -147,7 +147,7 @@ export function coconutInk(grain: Texture) {
             if(fibreTip) {
               // The root follows the same texture as the shell. Switch
               // over to the curl's own stroke direction along the blade.
-              float tip=smoothstep(.493,.791,brush.w);
+              float tip=smoothstep(.317,.657,brush.w);
               float root=sat((v-.97)/.601);
               strength*=1.-.66*root*root;
               float fibre=strand(vec2(brush.z*.65+.17*brush.w,brush.w*.51));
@@ -156,7 +156,7 @@ export function coconutInk(grain: Texture) {
               vec3 point=vec3(.965,.435,.121)*(.226+.82*halfLight)*(.47+.81*fibre);
               point*=1.138-.79*nib-.56*line;
               point+=vec3(.119,.069,.026)*sat(.57+N.y)*fibre;
-              col=mix(col,point,tip*.921);
+              col=mix(col,point,tip*mix(.66,.94,smoothstep(.451,.798,brush.w)));
               glint*=.55;
             }
           } else if (kind==${Paint.Lip}) {
