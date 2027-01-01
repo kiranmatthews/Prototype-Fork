@@ -23991,6 +23991,25 @@ left 14/25 even with a double jump and spin. Each route still reached
 the gate. Chromium at MAX (1600 × 900) took 19.85 seconds for 25/25
 with three switches, no deaths and no console errors.
 
+**Ten-minute puzzle pass.** The first playable return climb took about
+two minutes. The final layout took eight. The first switch now fills two
+wooden steps above the fuse. Leave the raised wooden arrow intact, hold
+Jump as you land on it and steer left along the fruit. Stomp both steps,
+double jump and spin through the switch and life. Drop onto the TNT below
+and clear the counterweights on the way out.
+
+A glide could skip the first step and a double jump could skip the second.
+Moving one counterweight beside the arrow lowered the launch. Raising the
+switch beyond the first step’s reach and recessing it with the prize kept
+both in view on approach. Nine turn timings reached both targets. None
+of 51 jump and glide shortcuts or 16 repeated-input patterns did.
+
+Repeated spins and mixed jump and spin inputs each finished at 13/25.
+Slamming the first or second step left 14/25 and 15/25 respectively.
+Skipping the TNT left 16/25. The 107-component validator check passed.
+Chromium at MAX (1600 × 900) cleared 25/25 in 20.63 seconds with all
+three switches, no deaths and no console errors.
+
 ## 2027-01-01 — Sky Bridge Bonus · Cloudtop Lockers
 
 About **15 minutes from the prompt to the first 22/22 clear**. Sky Bridge
